@@ -16,6 +16,8 @@ import zlib
 import numpy as np
 
 from . import shape_study_core
+from .i18n import Text, english, tfmt, tjoin, tr, trn
+from .saved_words import known_all, known_words
 
 
 class GenerativeError(ValueError):
@@ -28,11 +30,11 @@ STIFF = "stiff"  # the stiffest part of a given mass
 GOALS = (LIGHT, STIFF)
 FREE, PRINT, MILL, CUT = "free", "print", "mill", "cut"
 WAYS = (FREE, PRINT, MILL, CUT)
-WAY_TITLES = {FREE: "Unrestricted", PRINT: "3D print", MILL: "Milling", CUT: "Cutting"}
+WAY_TITLES = {FREE: tr("Unrestricted"), PRINT: tr("3D print"), MILL: tr("Milling"), CUT: tr("Cutting")}
 SIDES = ("+x", "-x", "+y", "-y", "+z", "-z")
 AXES = ("x", "y", "z")
 DETAILS = {"draft": 15000, "standard": 60000, "fine": 200000}  # about so many cubes in the space
-DETAIL_TITLES = {"draft": "Draft", "standard": "Standard", "fine": "Fine"}
+DETAIL_TITLES = {"draft": tr("Draft", about="how finely a shape is worked out"), "standard": tr("Standard"), "fine": tr("Fine")}
 FORMAT = 1
 
 DEFAULTS = {
@@ -86,13 +88,13 @@ def _merge(base, new, where=""):
 
 def _number(value, what, low=None, high=None, over=None):
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        raise GenerativeError("%s has to be a number." % what)
+        raise GenerativeError(tr("{setting} has to be a number.", setting=what))
     if over is not None and not value > over:
-        raise GenerativeError("%s has to be more than %s." % (what, fmt(over)))
+        raise GenerativeError(tr("{setting} has to be more than {value}.", setting=what, value=fmt(over)))
     if low is not None and value < low:
-        raise GenerativeError("%s has to be at least %s." % (what, fmt(low)))
+        raise GenerativeError(tr("{setting} has to be at least {value}.", setting=what, value=fmt(low)))
     if high is not None and value > high:
-        raise GenerativeError("%s can be %s at most." % (what, fmt(high)))
+        raise GenerativeError(tr("{setting} can be {value} at most.", setting=what, value=fmt(high)))
     return float(value)
 
 
@@ -104,7 +106,7 @@ def _choices(values, allowed, what):
         if value in AXES and allowed is SIDES:
             value = "+" + value
         if value not in allowed:
-            raise GenerativeError("%s: %s is not one of %s." % (what, value, ", ".join(allowed)))
+            raise GenerativeError("%s: %s is not one of %s." % (what, value, ", ".join(allowed)))  # no-tr
         if value not in out:
             out.append(value)
     return out
@@ -121,31 +123,31 @@ def settings(saved=None, changes=None):
     light, stiff, ways = out["light"], out["stiff"], out["ways"]
     for row in (light, stiff, *ways.values()):
         row["on"] = bool(row["on"])
-    light["safety"] = _number(light["safety"], "The safety factor", low=1.0, high=MOST_SAFE)
+    light["safety"] = _number(light["safety"], tr("The safety factor"), low=1.0, high=MOST_SAFE)
     if light["movement"] is not None:
-        light["movement"] = _number(light["movement"], "The largest movement", over=0.0)
+        light["movement"] = _number(light["movement"], tr("The largest movement"), over=0.0)
     if stiff["mass"] is not None:
-        stiff["mass"] = _number(stiff["mass"], "The target mass", over=0.0)
-    ways[PRINT]["up"] = _choices(ways[PRINT]["up"], SIDES, "The build direction")
-    ways[PRINT]["angle"] = _number(ways[PRINT]["angle"], "The overhang angle", *ANGLES)
-    ways[MILL]["ways"] = _choices(ways[MILL]["ways"], SIDES, "The tool's directions")
-    ways[MILL]["tool"] = _number(ways[MILL]["tool"], "The tool's diameter", 0.0, 1000.0)
+        stiff["mass"] = _number(stiff["mass"], tr("The target mass"), over=0.0)
+    ways[PRINT]["up"] = _choices(ways[PRINT]["up"], SIDES, "The build direction")  # no-tr
+    ways[PRINT]["angle"] = _number(ways[PRINT]["angle"], tr("The overhang angle"), *ANGLES)
+    ways[MILL]["ways"] = _choices(ways[MILL]["ways"], SIDES, "The tool's directions")  # no-tr
+    ways[MILL]["tool"] = _number(ways[MILL]["tool"], tr("The tool's diameter"), 0.0, 1000.0)
     if ways[MILL]["depth"] is not None:
-        ways[MILL]["depth"] = _number(ways[MILL]["depth"], "The tool's reach", over=0.0)
-    ways[CUT]["along"] = _choices(ways[CUT]["along"], AXES, "The cutting direction")
+        ways[MILL]["depth"] = _number(ways[MILL]["depth"], tr("The tool's reach"), over=0.0)
+    ways[CUT]["along"] = _choices(ways[CUT]["along"], AXES, "The cutting direction")  # no-tr
     out["holes"] = bool(out["holes"])
     out["materials"] = list(dict.fromkeys(str(m) for m in out["materials"] or []))
     out["mirror"] = [bool(m) for m in (list(out["mirror"] or []) + [False] * 3)[:3]]
     out["planes"] = [
-        None if p is None else _number(p, "A symmetry plane's place") for p in (list(out["planes"] or []) + [None] * 3)[:3]
+        None if p is None else _number(p, tr("A symmetry plane's place")) for p in (list(out["planes"] or []) + [None] * 3)[:3]
     ]
     if out["margin"] is not None:
-        out["margin"] = _number(out["margin"], "The margin", low=0.0)
-    out["clearance"] = _number(out["clearance"], "The clearance", low=0.0)
+        out["margin"] = _number(out["margin"], tr("The margin"), low=0.0)
+    out["clearance"] = _number(out["clearance"], tr("The clearance"), low=0.0)
     if out["thinnest"] is not None:
-        out["thinnest"] = _number(out["thinnest"], "The thinnest wall", over=0.0)
+        out["thinnest"] = _number(out["thinnest"], tr("The thinnest wall"), over=0.0)
     if out["detail"] not in DETAILS:
-        raise GenerativeError("The detail is one of %s." % ", ".join(DETAILS))
+        raise GenerativeError("The detail is one of %s." % ", ".join(DETAILS))  # no-tr
     return out
 
 
@@ -153,16 +155,16 @@ def missing(chosen):
     """What the settings still lack, in sentences ([] = ready)."""
     out = []
     if not (chosen["light"]["on"] or chosen["stiff"]["on"]):
-        out.append("Choose an objective: a light part, the stiffest part, or both.")
+        out.append(tr("Choose an objective: a light part, the stiffest part, or both."))
     ways = chosen["ways"]
     if not any(row["on"] for row in ways.values()):
-        out.append("Choose at least one way of making the part.")
+        out.append(tr("Choose at least one way of making the part."))
     if ways[PRINT]["on"] and not ways[PRINT]["up"]:
-        out.append("3D print: choose at least one build direction.")
+        out.append(tr("3D print: choose at least one build direction."))
     if ways[MILL]["on"] and not ways[MILL]["ways"]:
-        out.append("Milling: choose at least one direction the tool comes from.")
+        out.append(tr("Milling: choose at least one direction the tool comes from."))
     if ways[CUT]["on"] and not ways[CUT]["along"]:
-        out.append("Cutting: choose at least one direction.")
+        out.append(tr("Cutting: choose at least one direction."))
     return out
 
 
@@ -197,8 +199,7 @@ def _same(one, two):
     return {k: sorted(v) if isinstance(v, list) else v for k, v in one.items()} == {k: sorted(v) if isinstance(v, list) else v for k, v in two.items()}
 
 
-CHANGED = "The study or a body was changed since: these numbers are of what it was before. Generate again."
-ONE_MESH = " for the limits of today, only for those it was made for. Generate again."
+CHANGED = tr("The study or a body was changed since: these numbers are of what it was before. Generate again.")
 
 
 def judged(row, chosen):
@@ -213,27 +214,27 @@ def judged(row, chosen):
     else:
         today["mass"] = stiff["mass"]
     if not (light if goal["goal"] == LIGHT else stiff)["on"]:
-        row.update(stale=True, stale_why="The study does not ask for %s any more." % ("the lightest part" if goal["goal"] == LIGHT else "the stiffest part"))
+        row.update(stale=True, stale_why=tr("The study does not ask for the lightest part any more.") if goal["goal"] == LIGHT else tr("The study does not ask for the stiffest part any more."))
     elif not any(_same(row["making"], m) for m in makings(chosen)):
         way = row["making"]["way"]
-        row.update(stale=True, stale_why="The study does not ask for this way of making any more." if not chosen["ways"][way]["on"] else
-                   "The settings of %s were changed since it was made. Generate again." % WAY_TITLES[way])
+        row.update(stale=True, stale_why=tr("The study does not ask for this way of making any more.") if not chosen["ways"][way]["on"] else
+                   tr("The settings of {way} were changed since it was made. Generate again.", way=WAY_TITLES[way]))
     target, weight = today.get("mass"), row.get("mass") or 0.0
     if today == goal:
         return row
     row.update(goal=today, made_for=goal)
     weighed = bool(target or goal.get("mass"))
-    words = "It was made for other limits: %s. Today's are %s." % (_limits(goal, weighed), _limits(today, weighed))
+    words = tr("It was made for other limits: {old}. Today's are {today}.", old=_limits(goal, weighed), today=_limits(today, weighed))
     row["notes"] = [words] + list(row.get("notes") or [])
     if goal.get("mass") and not target:
-        row.update(stale=True, stale_why="It was made for a target mass of %s g, and none is asked now. Generate again." % fmt(1e3 * goal["mass"], 4))
+        row.update(stale=True, stale_why=tr("It was made for a target mass of {mass} g, and none is asked now. Generate again.", mass=fmt(1e3 * goal["mass"], 4)))
     if target and target != goal.get("mass") and weight < 0.99 * target:
-        row.update(stale=True, stale_why="The target mass is %s g now; this part has %s g. Generate again." % (fmt(1e3 * target, 4), fmt(1e3 * weight, 4)))
+        row.update(stale=True, stale_why=tr("The target mass is {target} g now; this part has {mass} g. Generate again.", target=fmt(1e3 * target, 4), mass=fmt(1e3 * weight, 4)))
     if row.get("safety") is None:
         return row  # (no study could judge it: still so)
     row["state"], row["why"] = _verdict(row, today, goal)
     if row["state"] == MEETS and target and target != goal.get("mass") and weight > 1.01 * target:
-        row.update(state=BELOW, why="It weighs %s g, and the target mass is %s g now. Generate again." % (fmt(1e3 * weight, 4), fmt(1e3 * target, 4)))
+        row.update(state=BELOW, why=tr("It weighs {mass} g, and the target mass is {target} g now. Generate again.", mass=fmt(1e3 * weight, 4), target=fmt(1e3 * target, 4)))
     elif row["state"] == MEETS and row.get("unmade"):
         row.update(state=UNMADE, why=row["unmade"])
     return row
@@ -251,9 +252,9 @@ def say_heavy_prints(rows):
     for row in held(PRINT):
         same = [r["mass"] for r in held(FREE) if r["material_key"] == row["material_key"] and r["goal"] == row["goal"]]
         if same and row["mass"] > HEAVY_PRINT * min(same):
-            row["notes"] = ["It weighs %s g, and the unrestricted part %s g. Often most of the extra weight only holds up what would otherwise "
-                            "hang in the air while it is printed. Another build direction may save some of it: tick one more in Ways of Making." % (
-                                fmt(1e3 * row["mass"], 3), fmt(1e3 * min(same), 3))] + list(row.get("notes") or [])
+            row["notes"] = [tr("It weighs {mass} g, and the unrestricted part {other} g. Often most of the extra weight only holds up what would otherwise "
+                            "hang in the air while it is printed. Another build direction may save some of it: tick one more in Ways of Making.", 
+                                mass=fmt(1e3 * row["mass"], 3), other=fmt(1e3 * min(same), 3))] + list(row.get("notes") or [])
 
 
 RIB_SPARE = 2.0  # times: a thin rib that holds so much more than asked may be judged by elements as long as it is thick. (One element across
@@ -284,7 +285,7 @@ def _verdict(row, goal, made_for=None):
     asked = asked_of(goal)
     answers = row.get("answers") or [{"safety": row["safety"], "movement": row.get("movement") or 0.0}]
     more = shape_study_core.once_more(answers, *asked) or _raised(answers, asked, made_for)
-    found = shape_study_core.together(answers, *asked, (row.get("broke") or ONE_MESH.strip()) if more else None)
+    found = shape_study_core.together(answers, *asked, (row.get("broke") or "one mesh") if more else None)  # no-tr
     found["coarse"] = rough_rib(answers, asked[0]) if any(a.get("rib") for a in answers) else row.get("coarse") or ""
     state, why = shape_study_core.verdict(found, *asked)
     if state == shape_study_core.GOOD:
@@ -292,7 +293,8 @@ def _verdict(row, goal, made_for=None):
     if state == shape_study_core.WEAK:
         return BELOW, below(goal, found)
     if more and not row.get("broke"):  # (the sentence about a check that failed is not true here)
-        why = "Close to the limit: safety factor %s, wanted %s, and it was not checked on a finer mesh%s" % (shape_study_core.shown(found["safety"], asked[0]), fmt(asked[0], 3), ONE_MESH)
+        why = tr("Close to the limit: safety factor {safety}, wanted {wanted}, and it was not checked on a finer mesh for the limits of today, only for those it was made for. "
+                 "Generate again.", safety=shape_study_core.shown(found["safety"], asked[0]), wanted=fmt(asked[0], 3))
     return UNCHECKED, why
 
 
@@ -303,9 +305,9 @@ def form_state(row):
     if not form:
         return None
     if form.get("broke") == CANCELLED:
-        return UNCHECKED, "Its Static Stress check was cancelled. Check it before you rely on it."
+        return UNCHECKED, tr("Its Static Stress check was cancelled. Check it before you rely on it.")
     if form.get("safety") is None:
-        return UNCHECKED, "Its Static Stress study could not be done. Check it before you rely on it."
+        return UNCHECKED, tr("Its Static Stress study could not be done. Check it before you rely on it.")
     state, why = _verdict(form, row["goal"], row.get("made_for"))
     if state == MEETS and form.get("make") and form["make"]["level"] == 2:
         return UNMADE, form["make"]["words"]
@@ -331,7 +333,7 @@ def taken(row):
     most = row["goal"].get("mass") if row["goal"]["goal"] == STIFF else None
     if most and (form.get("mass") or 0.0) > 1.01 * most:
         return None
-    return dict(row, take=FORM, whole=row, state=MEETS, why="", title="The editable form of %s" % row["title"], mass=form.get("mass") or row.get("mass"),
+    return dict(row, take=FORM, whole=row, state=MEETS, why="", title=tr("The editable form of {title}", title=row["title"]), mass=form.get("mass") or row.get("mass"),
                 safety=form["safety"], movement=form.get("movement"), make=form.get("make") or row["make"])
 
 
@@ -342,16 +344,18 @@ def form_line(row, short=False):
         return ""
     words = _aside(dict(row, state=state[0], why=state[1], make=row["form"].get("make") or row["make"]))
     if short:
-        return "form holds, SF %s" % safety_text(dict(row["form"], goal=row["goal"])) if state[0] == MEETS else "form: %s" % words
-    return "editable form: %s%s" % (words, ", safety factor %s" % safety_text(dict(row["form"], goal=row["goal"])) if state[0] == MEETS else "")
+        return tr("form holds, SF {safety}", safety=safety_text(dict(row["form"], goal=row["goal"]))) if state[0] == MEETS else tr("form: {state}", state=words)
+    if state[0] == MEETS:
+        return tr("editable form: {state}, safety factor {safety}", state=words, safety=safety_text(dict(row["form"], goal=row["goal"])))
+    return tr("editable form: {state}", state=words)
 
 
 def _limits(goal, weighed):
-    out = ["a safety factor of %s" % fmt(goal["safety"], 3)]
+    out = [tr("a safety factor of {safety}", safety=fmt(goal["safety"], 3))]
     if goal.get("movement"):
-        out.append("%s mm of movement" % fmt(goal["movement"], 3))
+        out.append(tr("{length} mm of movement", length=fmt(goal["movement"], 3)))
     if weighed:
-        out.append("a target mass of %s g" % fmt(1e3 * goal["mass"], 4) if goal.get("mass") else "no target mass")
+        out.append(tr("a target mass of {mass} g", mass=fmt(1e3 * goal["mass"], 4)) if goal.get("mass") else tr("no target mass"))
     return _listed(out)
 
 
@@ -360,14 +364,20 @@ def below(goal, found):
     out, missed = [], shape_study_core._missed
     if found.get("safety") is not None and found["safety"] < goal.get("safety", 1.0):
         surely = max(found["safety"], found.get("surely") or 0.0)  # (without the careful bound of a place nobody can judge)
-        said = "between %s and %s" % (shape_study_core.shown(found["safety"], goal["safety"]), missed(surely, goal["safety"])) if surely > found["safety"] * 1.001 else (
-            "of %s" % missed(found["safety"], goal["safety"]))
-        out.append("a safety factor %s was found where %s was asked" % (said, fmt(goal["safety"], 3)))
-        if surely < 1:
-            out[-1] += ", so it breaks or bends for good"
+        wanted = fmt(goal["safety"], 3)
+        if surely > found["safety"] * 1.001:
+            low, high = shape_study_core.shown(found["safety"], goal["safety"]), missed(surely, goal["safety"])
+            out.append(tr("a safety factor between {low} and {high} was found where {wanted} was asked, so it breaks or bends for good", low=low, high=high, wanted=wanted) if surely < 1 else
+                       tr("a safety factor between {low} and {high} was found where {wanted} was asked", low=low, high=high, wanted=wanted))
+        else:
+            safety = missed(found["safety"], goal["safety"])
+            out.append(tr("a safety factor of {safety} was found where {wanted} was asked, so it breaks or bends for good", safety=safety, wanted=wanted) if surely < 1 else
+                       tr("a safety factor of {safety} was found where {wanted} was asked", safety=safety, wanted=wanted))
     if goal.get("movement") and (found.get("movement") or 0) > goal["movement"]:
-        out.append("it moves %s mm where %s mm were allowed" % (missed(found["movement"], goal["movement"]), fmt(goal["movement"], 3)))
-    return "Checked with a Static Stress study: %s." % (", and ".join(out) or "the limits are not kept")
+        out.append(tr("it moves {moved} mm where {allowed} mm were allowed", moved=missed(found["movement"], goal["movement"]), allowed=fmt(goal["movement"], 3)))
+    if len(out) > 1:
+        return tr("Checked with a Static Stress study: {first}, and {second}.", first=out[0], second=out[1])
+    return tr("Checked with a Static Stress study: {found}.", found=out[0]) if out else tr("Checked with a Static Stress study: the limits are not kept.")
 
 
 def safety_text(row):
@@ -376,16 +386,57 @@ def safety_text(row):
     return "-" if row.get("safety") is None else shape_study_core._missed(row["safety"], asked) if row["safety"] < asked else fmt(row["safety"], 3)
 
 
+def form_head(row):
+    """form_line at the start of a line."""
+    if not form_line(row):
+        return ""
+    state, why = form_state(row)
+    words = _aside(dict(row, state=state, why=why, make=row["form"].get("make") or row["make"]))
+    if state == MEETS:
+        return tr("Editable form: {state}, safety factor {safety}", state=words, safety=safety_text(dict(row["form"], goal=row["goal"])))
+    return tr("Editable form: {state}", state=words)
+
+
+def not_made_words(making, make):
+    """Why a part that is strong enough cannot be made as asked. make: makeability()'s."""
+    return tfmt("{state}: {reason}", state=state_text({"state": UNMADE, "make": make, "making": making}), reason=make["words"])
+
+
+def first_part(note):
+    """A note without what follows its colon, to stand in another sentence."""
+    def cut(text):
+        return text.partition(":")[0].rstrip(".")
+
+    note = known_words(note)
+    return Text(cut(note.english), lambda: cut(note.shown)) if isinstance(note, Text) else cut(note)
+
+
+def in_words(row):
+    """A saved outcome with its sentences in the window's language. (They equal the English that was saved.)"""
+    def said(part, *keys):
+        part.update((k, known_words(part[k])) for k in keys if part.get(k))
+
+    said(row, "why", "unmade", "no_form")
+    row["notes"] = known_all(row.get("notes"))
+    said(row["make"], "words")
+    if isinstance(row.get("form"), dict):
+        said(row["form"], "near")
+        if isinstance(row["form"].get("make"), dict):
+            said(row["form"]["make"], "words")
+    if row.get("unmade") and row["make"]["level"] == 2:
+        words = not_made_words(row["making"], row["make"])
+        row.update((k, words) for k in ("why", "unmade") if row.get(k) == words)
+
+
 def way_text(making):
     """ "3D print, up +Z" """
-    title = WAY_TITLES[making["way"]]
     if making["way"] == PRINT:
-        return "%s, up %s" % (title, SIDE_WORDS[making["up"]])
+        return tr("3D print, up {direction}", direction=SIDE_WORDS[making["up"]])
     if making["way"] == MILL:
-        return "%s from %s" % (title, ", ".join(SIDE_WORDS[w] for w in making["ways"]))
+        return tr("Milling from {directions}", directions=", ".join(SIDE_WORDS[w] for w in making["ways"]))
     if making["way"] == CUT:
-        return "%s along %s" % (title, making["along"].upper())
-    return title
+        return tr("Cutting along {axis}", axis=making["along"].upper())
+    return WAY_TITLES[making["way"]]
 
 
 def plan(chosen, materials):
@@ -417,25 +468,29 @@ def how_long(wishes, rows, step=None):
     if not count:
         return ""
     known = [r["seconds"] / r["tries"] for r in rows if r.get("seconds") and r.get("tries") and step and r.get("cube") and abs(r["cube"] / step - 1.0) < 0.1]
-    each = "one weight" if max(count) == 1 else "up to %d weights" % max(count)
+    most = max(count)
     if known:
         whole = max(known) * sum(count)
-        said = "Each outcome takes %s, about %s each on this computer the last time: up to about %s in all." % (each, _time(max(known)), _time(whole))
+        said = [tr("Each outcome takes one weight, about {time} each on this computer the last time: up to about {whole} in all.", time=_time(max(known)), whole=_time(whole)) if most == 1 else
+                tr("Each outcome takes up to {count} weights, about {time} each on this computer the last time: up to about {whole} in all.", count=most, time=_time(max(known)), whole=_time(whole))]
     else:
-        said = "Each outcome takes %s, and a small part took about 3 minutes for each: up to about %s in all. Bigger parts and a finer Detail take longer." % (
-            each, _time(200.0 * sum(count)))
+        whole = _time(200.0 * sum(count))
+        said = [tr("Each outcome takes one weight, and a small part took about 3 minutes for each: up to about {whole} in all.", whole=whole) if most == 1 else
+                tr("Each outcome takes up to {count} weights, and a small part took about 3 minutes for each: up to about {whole} in all.", count=most, whole=whole),
+                tr("Bigger parts and a finer Detail take longer.")]
     formed = [r["form_seconds"] for r in rows if r.get("form") and r.get("form_seconds") and step and r.get("cube") and abs(r["cube"] / step - 1.0) < 0.1]
-    return "%s After that come the editable forms, about %s each%s, up to three times that close to the limit. You can use the solids meanwhile." % (
-        said, _time(max(formed) if formed else FORM_TIME), " the last time" if formed else " for a small part")
+    after = (tr("After that come the editable forms, about {time} each the last time, up to three times that close to the limit.", time=_time(max(formed))) if formed else
+             tr("After that come the editable forms, about {time} each for a small part, up to three times that close to the limit.", time=_time(FORM_TIME)))
+    return tjoin(" ", said + [after, tr("You can use the solids meanwhile.")])
 
 
 def _time(seconds):
     if seconds < 90:
-        return "a minute" if seconds > 40 else "half a minute"
+        return tr("a minute") if seconds > 40 else tr("half a minute")
     if seconds < 5400:
         minutes = seconds / 60.0
-        return "%d minutes" % (round(minutes) if minutes < 10 else 5 * round(minutes / 5.0))
-    return "%s hours" % fmt(round(seconds / 1800.0) / 2.0, 2)
+        return trn("{n} minute", "{n} minutes", round(minutes) if minutes < 10 else 5 * round(minutes / 5.0))
+    return trn("{n} hour", "{n} hours", round(seconds / 1800.0) / 2.0, n=fmt(round(seconds / 1800.0) / 2.0, 2))
 
 
 # -- the space -------------------------------------------------------------------------------------
@@ -564,8 +619,13 @@ def mass_for(goal, tries, least=0.0, most=float("inf")):
 
 def heading(row):
     """The first line about an outcome: its state, and its form's where that is another one."""
-    form = form_line(row)
-    return "%s: %s%s" % (row["title"], status(row), ". Its " + form if form else "")
+    if not form_line(row):
+        return tfmt("{title}: {state}", title=row["title"], state=status(row))
+    state, why = form_state(row)
+    words = _aside(dict(row, state=state, why=why, make=row["form"].get("make") or row["make"]))
+    if state == MEETS:
+        return tr("{title}: {state}. Its editable form: {form}, safety factor {safety}", title=row["title"], state=status(row), form=words, safety=safety_text(dict(row["form"], goal=row["goal"])))
+    return tr("{title}: {state}. Its editable form: {form}", title=row["title"], state=status(row), form=words)
 
 
 def form_text(row, length=None, mass=None):
@@ -574,25 +634,25 @@ def form_text(row, length=None, mass=None):
     if not form:
         return ""
     if form.get("safety") is None and form.get("broke") == CANCELLED:
-        return "As an editable form: its Static Stress check was cancelled. Check it before you rely on it."
+        return tr("As an editable form: its Static Stress check was cancelled. Check it before you rely on it.")
     if form.get("safety") is None:
-        return "As an editable form: its Static Stress study could not be done. Check it before you rely on it."
+        return tr("As an editable form: its Static Stress study could not be done. Check it before you rely on it.")
     asked, most = asked_of(goal)
-    out = "As an editable form: safety factor %s, %s." % (safety_text(dict(form, goal=goal)), (mass or (lambda kg: "%s g" % fmt(1e3 * kg, 4)))(form["mass"] or 0.0))
-    state, why = form_state(row)
+    out = tr("As an editable form: safety factor {safety}, {mass}.", safety=safety_text(dict(form, goal=goal)), mass=(mass or (lambda kg: "%s g" % fmt(1e3 * kg, 4)))(form["mass"] or 0.0))
+    out, (state, why), other = [out], form_state(row), neither(row)
     if asked and form["safety"] < asked:
-        out += " That is below the %s that was asked%s" % (fmt(asked, 3), ". " + neither(row) if neither(row) else (
-            ": take the solid body, or make the form a little thicker and check it again."))
+        out += [tr("That is below the {wanted} that was asked.", wanted=fmt(asked, 3)), other] if other else [
+            tr("That is below the {wanted} that was asked: take the solid body, or make the form a little thicker and check it again.", wanted=fmt(asked, 3))]
     if most and (form.get("movement") or 0.0) > most:
-        out += " It moves %s, more than was asked." % (length or (lambda mm: "%s mm" % fmt(mm, 3)))(form["movement"])
+        out.append(tr("It moves {length}, more than was asked.", length=(length or (lambda mm: "%s mm" % fmt(mm, 3)))(form["movement"])))
     if state == UNCHECKED:
-        out += " It is not good enough yet: %s" % why
-        out += " " + neither(row) if neither(row) else ""
+        out.append(tr("It is not good enough yet: {reason}", reason=why))
+        out += [other] if other else []
     if form.get("near"):
-        out += " " + form["near"]
+        out.append(form["near"])
     if form.get("make") and form["make"]["level"] > row["make"]["level"]:
-        out += " It is harder to make than the solid body: %s" % form["make"]["words"]
-    return out
+        out.append(tr("It is harder to make than the solid body: {reason}", reason=form["make"]["words"]))
+    return tjoin(" ", out)
 
 
 def neither(row):
@@ -601,11 +661,12 @@ def neither(row):
     state = form_state(row)
     if state is None or state[0] == MEETS or row["state"] == MEETS and row["make"]["level"] < 2:
         return ""
-    solid = {UNCHECKED: "The solid body is not proven either, it is %s" % _aside(row) if close_words(row.get("why")) else
-             "The solid body is not proven either, its check could not settle whether it holds",
-             BELOW: "The solid body does not hold either"}.get(row["state"], "The solid body holds, but it is not as you asked")
-    more = "a larger target mass" if row["goal"]["goal"] == STIFF and row["goal"].get("mass") else "a higher safety factor makes it heavier"
-    return "%s: take another outcome that holds, or ask for a bit more weight (%s) and generate again." % (solid, more)
+    solid = {UNCHECKED: tr("The solid body is not proven either, it is {state}", state=_aside(row)) if close_words(row.get("why")) else
+             tr("The solid body is not proven either, its check could not settle whether it holds"),
+             BELOW: tr("The solid body does not hold either")}.get(row["state"], tr("The solid body holds, but it is not as you asked"))
+    if row["goal"]["goal"] == STIFF and row["goal"].get("mass"):
+        return tr("{reason}: take another outcome that holds, or ask for a bit more weight (a larger target mass) and generate again.", reason=solid)
+    return tr("{reason}: take another outcome that holds, or ask for a bit more weight (a higher safety factor makes it heavier) and generate again.", reason=solid)
 
 
 def used(tries, refused=()):
@@ -729,45 +790,52 @@ def next_try(goal, tries, least=0.0, most=float("inf"), refused=(), thinner=True
 
 
 def _listed(words):
-    return words[0] if len(words) == 1 else "%s and %s" % (", ".join(words[:-1]), words[-1])
+    return words[0] if len(words) == 1 else tr("{list} and {last}", list=tjoin(", ", words[:-1]), last=words[-1])
 
 
 UNSURE_WORDS = {  # shape_study_core's reasons for "not checked" -> what is said of a lighter part that was left for it
-    "ONCE": "could not be checked on a finer mesh",
-    "UNSEEN": "has a small inside corner that is still measured too coarsely to rule it out",
-    "COARSE": "has a rib too thin for the finest mesh to judge (%s mm)",
-    "RISING": "got weaker with every finer mesh",
-    "SHARP": "is stressed most at a sharp inside corner of a body you drew, where no mesh settles",
-    "OWN": "may be weakest at a sharp inside corner of a body you drew, where no mesh settles",
-    "CUT": "may be weakest at a sharp corner that a body to avoid, or the starting shape, cuts into it",
-    "MET": "may be weakest at a sharp corner where its skin runs into a round face, where no mesh settles",
-    "UNJUDGED": "has a corner of its skin whose stress nobody can judge",
-    "DOUBT": "has a corner whose stress no mesh settles (a safety factor between %s and %s)",
+    # ({part}: "this shape with 45 g" or "another shape with 45 g"; unsure() keeps what stands behind it)
+    "ONCE": tr("{part} could not be checked on a finer mesh"),
+    "UNSEEN": tr("{part} has a small inside corner that is still measured too coarsely to rule it out"),
+    "COARSE": tr("{part} has a rib too thin for the finest mesh to judge ({thickness} mm)"),
+    "RISING": tr("{part} got weaker with every finer mesh"),
+    "SHARP": tr("{part} is stressed most at a sharp inside corner of a body you drew, where no mesh settles"),
+    "OWN": tr("{part} may be weakest at a sharp inside corner of a body you drew, where no mesh settles"),
+    "CUT": tr("{part} may be weakest at a sharp corner that a body to avoid, or the starting shape, cuts into it"),
+    "MET": tr("{part} may be weakest at a sharp corner where its skin runs into a round face, where no mesh settles"),
+    "UNJUDGED": tr("{part} has a corner of its skin whose stress nobody can judge"),
+    "DOUBT": tr("{part} has a corner whose stress no mesh settles (a safety factor between {low} and {high})"),
 }
 
 
 def unsure(found, goal):
-    """Why the shared verdict calls a body not checked, for the middle of a sentence; "" when it does not."""
+    """Why the shared verdict calls a body not checked, for the middle of a sentence (English: it is kept with the tries, and _left_for()
+    says it); "" when it does not."""
     state, text = shape_study_core.verdict(found, *asked_of(goal))
     if state != shape_study_core.UNKNOWN:
         return ""
     for kind, words in UNSURE_WORDS.items():  # (its own sentence tells: no second list of what comes first)
-        pattern = ".*?".join(re.escape(part) for part in getattr(shape_study_core, kind).replace("%%", "%").split("%s"))
+        pattern = ".*?".join(re.escape(part) for part in re.split(r"\{\w+\}", getattr(shape_study_core, kind)))
         if re.fullmatch(pattern, text, re.S):
-            return words % {"COARSE": (found.get("coarse"),), "DOUBT": (shape_study_core.shown(found["safety"], asked_of(goal)[0]), fmt(found.get("surely"), 3))}.get(kind, ())
-    return CLOSE_CALL
+            return words[len("{part} "):].format(thickness=found.get("coarse"), low=shape_study_core.shown(found["safety"], asked_of(goal)[0]), high=fmt(found.get("surely"), 3))  # stays-english (saved with the outcome, known_words)
+    return CLOSE_CALL[len("{part} "):]  # stays-english
 
 
-CLOSE_CALL = "is too close to the limit to rely on"
+CLOSE_CALL = tr("{part} is too close to the limit to rely on")
 
 
 def _left_for(tried, goal, say, own, named):
     """"this shape with 45 g did not hold": a lighter part that was tried, and why it is not the one. named: those said before it."""
     close = tried.get("doubt") or tried.get("unsure") and (tried.get("found") or 0) >= goal["safety"]
-    who = "%s with %s" % ("this shape" if own else "another shape", say(tried["mass"]))
-    if close and tried.get("reason") and any(t.get("reason") == tried["reason"] for t in named):
-        return "the same goes for %s" % who
-    return "%s %s" % (who, (tried.get("reason") or CLOSE_CALL) if close else "did not hold")
+    mass = say(tried["mass"])
+    if not close:
+        return tr("this shape with {mass} did not hold", mass=mass) if own else tr("another shape with {mass} did not hold", mass=mass)
+    part = tr("this shape with {mass}", mass=mass) if own else tr("another shape with {mass}", mass=mass)
+    if tried.get("reason") and any(t.get("reason") == tried["reason"] for t in named):
+        return tr("the same goes for {part}", part=part)
+    if not tried.get("reason"):
+        return tr(CLOSE_CALL, part=part)  # no-tr (marked above)
+    return known_words("%s %s" % (english(part), english(tried["reason"])))
 
 
 def no_lighter(goal, tries, best, refused=(), least=0.0, say=None, thinner=True, form=None):
@@ -791,26 +859,33 @@ def no_lighter(goal, tries, best, refused=(), least=0.0, say=None, thinner=True,
         elif own:
             floor = any(t.get("floor") for t in mine)
             if floor:
-                why.append("this shape gets no lighter at this Detail")
+                why.append(tr("this shape gets no lighter at this Detail"))
         elif floor:  # (what is true of other shapes, once this one is at its end)
             others = [t for t in tries if t.get("shape") != best.get("shape") and (t.get("searched") or t["mass"]) < best["mass"]]
-            why.append("another shape searched with less came out heavier" if others else "no other shape was searched with less")
+            why.append(tr("another shape searched with less came out heavier") if others else tr("no other shape was searched with less"))
     last = min((t for t in lighter if t.get("reason")), key=lambda t: t["mass"], default=None)  # (the lightest that nobody found too weak)
     if last is not None and not any(last is t for t in named):
         why.append(_left_for(last, goal, say, last.get("shape") == best.get("shape"), named))
     held = min((t for t in tries if t["good"] and not t.get("met", True) and t["mass"] and t["mass"] < WORTH * best["mass"]), key=lambda t: t["mass"], default=None)
     if held is not None:
-        why.append("one with %s held but is not what was asked%s" % (say(held["mass"]), " (%s)" % held["missed"] if held.get("missed") else ""))
+        why.append(tr("one with {mass} held but is not what was asked ({reason})", mass=say(held["mass"]), reason=known_words(held["missed"])) if held.get("missed") else
+                   tr("one with {mass} held but is not what was asked", mass=say(held["mass"])))
     if not thinner:
-        why.append("thinner ribs would go under the thinnest wall you asked for")
+        why.append(tr("thinner ribs would go under the thinnest wall you asked for"))
     if any(t["mass"] < best["mass"] for t in refused):
-        why.append("lighter ones did not come out sound")
+        why.append(tr("lighter ones did not come out sound"))
     if used(tries, refused) >= TRIES:
-        why.append("all %d weights one part may try were used" % TRIES)
+        why.append(trn(
+            "all {n} weight one part may try was used",
+            "all {n} weights one part may try were used",
+            TRIES,
+        ))
     if not why:
-        why.append("almost all of it is what you keep" if best["mass"] < 1.1 * least else "no lighter one was found")
+        why.append(tr("almost all of it is what you keep") if best["mass"] < 1.1 * least else tr("no lighter one was found"))
     why = _listed(why)
-    return ("The editable form" if form else "It") + " is stronger than asked, a safety factor of %s for %s: %s." % (fmt(best["found"], 3), fmt(goal["safety"], 3), why)
+    found, wanted = fmt(best["found"], 3), fmt(goal["safety"], 3)
+    return (tr("The editable form is stronger than asked, a safety factor of {safety} for {wanted}: {reasons}.", safety=found, wanted=wanted, reasons=why) if form else
+            tr("It is stronger than asked, a safety factor of {safety} for {wanted}: {reasons}.", safety=found, wanted=wanted, reasons=why))
 
 
 def no_stronger(goal, tries, refused=(), most=float("inf")):
@@ -818,20 +893,26 @@ def no_stronger(goal, tries, refused=(), most=float("inf")):
     if goal["goal"] != LIGHT and goal.get("mass") or not tries:
         return ""
     checked, failed, heavy = len(tries), len(refused), max(t["mass"] or 0.0 for t in tries)
-    count = "%d %s checked%s" % (checked, "body was" if checked == 1 else "bodies were",
-                                ", %d more did not come out sound" % failed if failed else "")
+    count = trn("{n} body was checked", "{n} bodies were checked", checked)
+    if failed:
+        count = tjoin(", ", [count, tr("{count} more did not come out sound", count=failed)])
     if used(tries, refused) >= TRIES:
-        return "All %d tries are used up: %s." % (TRIES, count)
+        return tr("All {tries} tries are used up: {checked}.", tries=TRIES, checked=count)
     if heavy * THICKER_BY > most:
-        return "The space has no room for much more than that (%s)." % count
-    return "The shapes that were found cannot be made any heavier, and no other weight was left to try (%s)." % count
+        return tr("The space has no room for much more than that ({checked}).", checked=count)
+    return tr("The shapes that were found cannot be made any heavier, and no other weight was left to try ({checked}).", checked=count)
 
 
 def short_words(words):
     """The optimizer's progress for one line of a list: "Try 1, 31.0 % of the material: Round 53: 31.0 % of ..." says how
     much twice."""
-    head, mark, tail = (words or "").partition(": Round ")
-    return "%s, round %s" % (head, tail.partition(":")[0]) if mark else words
+    head, mark, tail = english(words or "").partition(": Round ")
+    if not mark:
+        return known_words(words)
+    number, one = tail.partition(":")[0], re.fullmatch(r"Try (\d+), (\S+) % of the material", head)
+    if one:
+        return tr("Try {number}, {share} % of the material, round {round}", number=one.group(1), share=one.group(2), round=number)
+    return tr("{doing}, round {number}", doing=known_words(head), number=number)
 
 
 def good(goal, found):
@@ -1042,14 +1123,14 @@ REACHED = 0.01  # milling and cutting: no supports help there, so more than what
 
 # what is said when only the kept bodies are in the way: what grew is fine, the part as a whole is not
 _ALONE = {
-    PRINT: "What was added prints without supports.",
-    MILL: "The cutter reaches all that was added.",
-    CUT: "What was added has one outline all through.",
+    PRINT: tr("What was added prints without supports."),
+    MILL: tr("The cutter reaches all that was added."),
+    CUT: tr("What was added has one outline all through."),
 }
 _OWN = {
-    PRINT: " The bodies you keep need supports: %s %% of the surface.",
-    MILL: " The bodies you keep have places it cannot reach: %s %% of the surface.",
-    CUT: " The bodies you keep have steps or slopes that a cut leaves out: %s %% of the surface.",
+    PRINT: tr("The bodies you keep need supports: {share} % of the surface."),
+    MILL: tr("The bodies you keep have places it cannot reach: {share} % of the surface."),
+    CUT: tr("The bodies you keep have steps or slopes that a cut leaves out: {share} % of the surface."),
 }
 
 
@@ -1058,33 +1139,33 @@ def makeability(points, triangles, making, kept=()):
     kept: [(points, triangles)] of the kept bodies: what is wrong there the person drew so; it is counted apart ("kept": its share)."""
     way = making["way"]
     if way == FREE:
-        return {"share": 0.0, "area": 0.0, "level": 0, "kept": 0.0, "words": "Any shape was allowed: check yourself how to make it."}
+        return {"share": 0.0, "area": 0.0, "level": 0, "kept": 0.0, "words": tr("Any shape was allowed: check yourself how to make it.")}
     if way == PRINT:
         bad, area = _hanging(points, triangles, making["up"], making["angle"])
-        what = "of its surface hangs over flatter than %s degrees and needs supports" % fmt(making["angle"])
-        none = "It prints without supports."
+        what = tr("{share} % of its surface hangs over flatter than {angle} degrees and needs supports.")
+        values = {"angle": fmt(making["angle"])}
+        none = tr("It prints without supports.")
     elif way == MILL:
         bad, area = mill_unreached(points, triangles, making["ways"], making["tool"], making.get("depth"))
-        what = "of its surface cannot be reached by a %s mm cutter from %s" % (
-            fmt(making["tool"]),
-            ", ".join(SIDE_WORDS[w] for w in making["ways"]),
-        )
-        none = "The cutter reaches everything."
+        what = tr("{share} % of its surface cannot be reached by a {diameter} mm cutter from {directions}.")
+        values = {"diameter": fmt(making["tool"]), "directions": ", ".join(SIDE_WORDS[w] for w in making["ways"])}
+        none = tr("The cutter reaches everything.")
     else:
         bad, area = _not_along(points, triangles, making["along"])
-        what = "of its surface does not follow the cut along %s" % making["along"].upper()
-        none = "One outline all through."
+        what = tr("{share} % of its surface does not follow the cut along {axis}.")
+        values = {"axis": making["along"].upper()}
+        none = tr("One outline all through.")
     yours = _kept(points, triangles, bad, kept)
     if way == CUT and (bad & ~yours).any():
-        what = "of its surface is neither a wall along %s nor one of the sheet's two flat sides" % making["along"].upper()
+        what = tr("{share} % of its surface is neither a wall along {axis} nor one of the sheet's two flat sides.")
     total = max(float(area.sum()), 1e-300)
     share, own = float(area[bad & ~yours].sum() / total), float(area[yours].sum() / total)
     level = (0 if share <= EASY else 1 if share <= HARD else 2) if way == PRINT else 0 if share <= REACHED else 2
-    words = none if share < 0.002 else "%s %% %s." % (fmt(100.0 * share, 2), what)
+    words = none if share < 0.002 else tr(what, share=fmt(100.0 * share, 2), **values)  # no-tr (marked above)
     if own >= 0.002:
         if words == none:
             words = _ALONE[way]
-        words += _OWN[way] % fmt(100.0 * own, 2)
+        words = tjoin(" ", [words, tr(_OWN[way], share=fmt(100.0 * own, 2))])  # no-tr (marked above)
     return {"share": share, "area": float(area[bad & ~yours].sum()), "level": level, "kept": own, "words": words}
 
 
@@ -1092,19 +1173,19 @@ def makeability(points, triangles, making, kept=()):
 # (UNCHECKED: the check left it open, state_text says how; CANCELLED is also a form's "broke")
 MEETS, UNMADE, BELOW, UNCHECKED, FAILED, CANCELLED = "meets", "unmade", "below", "unchecked", "failed", "cancelled"
 STATES = {
-    MEETS: "Meets the limits",
-    UNMADE: "Strong enough, but not as asked",  # (the way of making, or the thinnest wall: state_text says which)
-    BELOW: "Below the limits",
-    UNCHECKED: "Not checked",
-    FAILED: "Failed",
-    CANCELLED: "Cancelled",
+    MEETS: tr("Meets the limits"),
+    UNMADE: tr("Strong enough, but not as asked"),  # (the way of making, or the thinnest wall: state_text says which)
+    BELOW: tr("Below the limits"),
+    UNCHECKED: tr("Not checked"),
+    FAILED: tr("Failed"),
+    CANCELLED: tr("Cancelled"),
 }
 
 
 _NOT_SO = {
-    PRINT: "Strong enough, but printed like this it needs many supports",
-    MILL: "Strong enough, but cannot be milled like this",
-    CUT: "Strong enough, but cannot be cut like this",
+    PRINT: tr("Strong enough, but printed like this it needs many supports"),
+    MILL: tr("Strong enough, but cannot be milled like this"),
+    CUT: tr("Strong enough, but cannot be cut like this"),
 }
 
 
@@ -1112,7 +1193,7 @@ def status(row):
     """An outcome's state in the lists: what the check found stays to be seen when it is out of date."""
     if not row.get("stale"):
         return state_text(row)
-    return "Out of date" if row["state"] == MEETS else "%s, out of date" % state_text(row)
+    return tr("Out of date") if row["state"] == MEETS else tr("{state}, out of date", state=state_text(row))
 
 
 def state_text(row):
@@ -1122,23 +1203,48 @@ def state_text(row):
     return row["state"] == UNCHECKED and close_words(row.get("why")) or STATES[row["state"]]
 
 
-CLOSE_TO = "Close to the limit"
+CLOSE_TO = tr("Close to the limit")
 
 
 def close_words(why):
     """What a body is called whose check has an answer that is not settled, "Close to the limit: between 1.95 and 2.34", or "": the check has
     none (cancelled, no memory, a rib or a corner too small for its mesh: "Not checked"). why: the shared check's sentence, which says it."""
-    why = why or ""
-    if not why.startswith(CLOSE_TO) or shape_study_core.ONCE.partition(", and ")[2].partition("%s")[0] in why:
+    found = _close(why)
+    if found is None:
         return ""
-    between = re.search(r"somewhere (between \S+ and \S+), wanted", why)
-    return CLOSE_TO + (": " + between.group(1) if between else "")
+    return tr("Close to the limit: between {low} and {high}", low=found[0], high=found[1]) if found else CLOSE_TO
+
+
+def _close(why):
+    """Between which two safety factors, () where the sentence names none, or None: it is not that kind of sentence."""
+    why = english(why or "")
+    if not why.startswith(CLOSE_TO) or shape_study_core.NOT_FINER in why:
+        return None
+    between = re.search(r"somewhere between (\S+) and (\S+), wanted", why)
+    return between.groups() if between else ()
+
+
+_ASIDE = {  # STATES and _NOT_SO in the middle of a sentence
+    MEETS: tr("meets the limits"),
+    UNMADE: tr("strong enough, but not as asked"),
+    BELOW: tr("below the limits"),
+    UNCHECKED: tr("not checked"),
+    FAILED: tr("failed"),
+    CANCELLED: tr("cancelled"),
+    PRINT: tr("strong enough, but printed like this it needs many supports"),
+    MILL: tr("strong enough, but cannot be milled like this"),
+    CUT: tr("strong enough, but cannot be cut like this"),
+}
 
 
 def _aside(row):
     """state_text for the middle of a sentence."""
-    words = state_text(row).lower()
-    return words.replace(": ", ", ", 1) if row["state"] == UNCHECKED else words
+    if row["state"] == UNMADE and row["make"]["level"] == 2:
+        return _ASIDE.get(row["making"]["way"], _ASIDE[UNMADE])
+    found = _close(row.get("why")) if row["state"] == UNCHECKED else None
+    if found is None:
+        return _ASIDE[row["state"]]
+    return tr("close to the limit, between {low} and {high}", low=found[0], high=found[1]) if found else tr("close to the limit")
 
 
 def fmt(value, digits=4):
@@ -1149,7 +1255,7 @@ def fmt(value, digits=4):
     if value == 0:
         return "0"
     if not math.isfinite(value):
-        return "no limit"
+        return tr("no limit")
     places = max(0, digits - 1 - int(math.floor(math.log10(abs(value)))))
     text = "%.*f" % (min(places, 9), value)
     return text.rstrip("0").rstrip(".") if "." in text else text
@@ -1173,12 +1279,16 @@ def all_hidden(every, asked):
     """Why nothing is left of the outcomes `every`. asked: the ones of the ways of making and materials that were asked for, before the ones
     that miss the limits were hidden."""
     if not every:
-        return "There is no outcome yet: Generate makes them."
+        return tr("There is no outcome yet: Generate makes them.")
     if not asked:
-        return "None of the %d outcomes is of this way of making and this material." % len(every) if len(every) > 1 else "The only outcome is of another way of making or another material."
+        return tr("None of the {count} outcomes is of this way of making and this material.", count="%d" % (len(every)),) if len(every) > 1 else tr("The only outcome is of another way of making or another material.")
     if len(asked) == 1:
-        return "The only outcome of these does not meet what is asked today, so it is hidden."
-    return "None of these %d outcomes meets what is asked today, so all %d are hidden." % (len(asked), len(asked))
+        return tr("The only outcome of these does not meet what is asked today, so it is hidden.")
+    return trn(
+        "This {n} outcome does not meet what is asked today, so it is hidden.",
+        "None of these {n} outcomes meets what is asked today, so all {n} are hidden.",
+        len(asked),
+    )
 
 
 def ranked(rows):
@@ -1209,9 +1319,9 @@ def _freer(rows, say_mass):
             other = min((r for r in rows if r["making"]["way"] != FREE and r["goal"] == row["goal"] and r["material"] == row["material"]),
                         key=lambda r: r["mass"], default=None)
             if other is not None and row["mass"] > 1.02 * other["mass"]:
-                out.append("%s had no printer or cutter to suit and still came out %s %% heavier than %s (%s and %s): its search had less luck, "
-                           "so it does not show how light such a part can be." % (
-                               row["title"], fmt(100 * (row["mass"] / other["mass"] - 1), 2), other["title"], say_mass(row["mass"]), say_mass(other["mass"])))
+                out.append(tr("{title} had no printer or cutter to suit and still came out {percent} % heavier than {other} ({mass} and {other_mass}): its search had less luck, "
+                              "so it does not show how light such a part can be.",
+                              title=row["title"], percent=fmt(100 * (row["mass"] / other["mass"] - 1), 2), other=other["title"], mass=say_mass(row["mass"]), other_mass=say_mass(other["mass"])))
     return out
 
 
@@ -1223,63 +1333,62 @@ def reasons(rows, say_mass=None, say_length=None):
     checked = [r for r in rows if r["state"] in (MEETS, BELOW)]
     if not best:
         if not rows:
-            return None, "There is no outcome yet: Generate makes them."
+            return None, tr("There is no outcome yet: Generate makes them.")
         if any(r.get("stale") for r in rows):
-            return None, "The study was changed since these outcomes were made: Generate again."
+            return None, tr("The study was changed since these outcomes were made: Generate again.")
         unmade = [r for r in rows if r["state"] == UNMADE]
         if unmade:
-            words = "None is recommended. " + " ".join("%s: %s" % (r["title"], r["why"]) for r in unmade[:3])
+            words = [tr("None is recommended.")] + [tfmt("{title}: {reason}", title=r["title"], reason=r["why"]) for r in unmade[:3]]
             if any(r["make"]["level"] == 2 for r in unmade):
-                words += " More tool directions, another build direction or another way of making may do it."
-            return None, words
+                words.append(tr("More tool directions, another build direction or another way of making may do it."))
+            return None, tjoin(" ", words)
         if checked:
             return None, (
-                "None is recommended: no outcome kept the limits when it was checked with a Static Stress study. "
-                "A stronger material, more room or a lower safety factor helps."
+                tr("None is recommended: no outcome kept the limits when it was checked with a Static Stress study. "
+                "A stronger material, more room or a lower safety factor helps.")
             )
         if any(r.get("safety") is not None for r in rows):
-            return None, ("None is recommended: %s. " % (
-                "too close to the limit for the check to settle whether they hold" if any(state_text(r).startswith(CLOSE_TO) for r in rows) else
-                "the check could not settle whether these outcomes hold") +
-                          "A bit more weight helps (a higher safety factor or a larger target mass), or another Detail.")
-        return None, "None is recommended: no outcome could be checked."
+            return None, tjoin(" ", [
+                tr("None is recommended: too close to the limit for the check to settle whether they hold.") if any(state_text(r).startswith(CLOSE_TO) for r in rows) else
+                tr("None is recommended: the check could not settle whether these outcomes hold."),
+                tr("A bit more weight helps (a higher safety factor or a larger target mass), or another Detail.")])
+        return None, tr("None is recommended: no outcome could be checked.")
     row = best[0]
     light = row["goal"]["goal"] == LIGHT
     same = [r for r in best if r["goal"]["goal"] == row["goal"]["goal"]]
-    words = "%s: " % row["title"]
-    if light:
-        words += "the lightest of these" if len(same) > 1 and row["mass"] <= min(r["mass"] for r in same) else "light"
-        if len(best) == 1:
-            words = "%s: the only one that keeps the limits" % row["title"]
-        elif len(same) == 1:
-            words = "%s: the only one made to be light that keeps the limits" % row["title"]
-        words += " at %s" % say_mass(row["mass"])
+    title, mass = row["title"], say_mass(row["mass"])
+    heavy = max([r["mass"] for r in same[1:]], default=0.0) if light else 0.0
+    percent = fmt(100 * (1 - row["mass"] / heavy), 2) if heavy > row["mass"] * 1.02 else ""
+    if not light:
+        words = [tr("{title}: it gives way the least, {movement}, at {mass}.", title=title, movement=say_length(row["movement"]), mass=mass)]
+    elif len(best) == 1:
+        words = [tr("{title}: the only one that keeps the limits at {mass}.", title=title, mass=mass)]
+    elif len(same) == 1:
+        words = [tr("{title}: the only one made to be light that keeps the limits at {mass}.", title=title, mass=mass)]
+    elif row["mass"] <= min(r["mass"] for r in same):
+        words = [tr("{title}: the lightest of these at {mass} (up to {percent} % less than the others that hold).", title=title, mass=mass, percent=percent) if percent else
+                 tr("{title}: the lightest of these at {mass}.", title=title, mass=mass)]
     else:
-        words += "it gives way the least, %s, at %s" % (say_length(row["movement"]), say_mass(row["mass"]))
-    others = [r["mass"] for r in same[1:]]
-    if light and others:
-        heavy = max(others)
-        if heavy > row["mass"] * 1.02:
-            words += " (up to %s %% less than the others that hold)" % fmt(100 * (1 - row["mass"] / heavy), 2)
+        words = [tr("{title}: light at {mass} (up to {percent} % less than the others that hold).", title=title, mass=mass, percent=percent) if percent else
+                 tr("{title}: light at {mass}.", title=title, mass=mass)]
     if row.get("safety"):
-        words += ". The Static Stress check found a safety factor of %s" % fmt(row["safety"], 3)
-        if light:
-            words += " (%s asked)" % fmt(row["goal"]["safety"], 3)
-    words += ". " + row["make"]["words"]
+        safety = fmt(row["safety"], 3)
+        words.append(tr("The Static Stress check found a safety factor of {safety} ({wanted} asked).", safety=safety, wanted=fmt(row["goal"]["safety"], 3)) if light else
+                     tr("The Static Stress check found a safety factor of {safety}.", safety=safety))
+    words.append(row["make"]["words"])
     if row["whole"].get("form"):
         other, open_ = form_state(row["whole"]) if row["take"] == SOLID else (row["whole"]["state"], "")
         if row["take"] == FORM:
-            words += " Take the editable form, not the solid body: that one is %s." % _aside(row["whole"])
+            words.append(tr("Take the editable form, not the solid body: that one is {state}.", state=_aside(row["whole"])))
         elif other == MEETS:
-            words += " Take the solid body; its editable form holds too, with a safety factor of %s." % safety_text(dict(row["form"], goal=row["goal"]))
+            words.append(tr("Take the solid body; its editable form holds too, with a safety factor of {safety}.", safety=safety_text(dict(row["form"], goal=row["goal"]))))
         else:
-            words += " Take the solid body: its editable form is %s." % _aside(dict(row, state=other, why=open_, make=row["form"].get("make") or row["make"]))
+            words.append(tr("Take the solid body: its editable form is {state}.", state=_aside(dict(row, state=other, why=open_, make=row["form"].get("make") or row["make"]))))
     lighter = [r for r in rows if r is not row["whole"] and not r.get("stale") and r["state"] in (MEETS, UNMADE) and r["mass"] and light
                and r["mass"] < row["mass"] and r["make"]["level"] > row["make"]["level"]]
     if lighter:
-        words += " %s is lighter but harder to make." % lighter[0]["title"]
-    words += "".join(" " + w for w in _freer(best, say_mass))
-    return row["whole"], words
+        words.append(tr("{title} is lighter but harder to make.", title=lighter[0]["title"]))
+    return row["whole"], tjoin(" ", words + _freer(best, say_mass))
 
 
 # -- a mesh in the design file ---------------------------------------------------------------------
@@ -1291,7 +1400,7 @@ def pack(points, triangles):
     p = np.asarray(points, float).reshape(-1, 3)
     t = np.asarray(triangles, np.int64).reshape(-1, 3)
     if not len(t):
-        raise GenerativeError("The body is empty.")
+        raise GenerativeError(tr("The body is empty."))
     order = np.lexsort(np.round((p - p.min(axis=0)) / max(np.ptp(p, axis=0).max() / 128.0, 1e-9)).astype(np.int64).T)
     place = np.empty(len(p), np.int64)
     place[order] = np.arange(len(p))
@@ -1323,7 +1432,7 @@ def unpack(text):
     try:
         kind, _, data = text.partition(":")
         if kind != "1":
-            raise ValueError("format %s" % kind[:8])
+            raise ValueError("format %s" % kind[:8])  # no-tr
         head, _, raw = zlib.decompress(base64.b64decode(data)).partition(b"\n")
         head = json.loads(head)
         np_, nt = int(head["p"]), int(head["t"])
@@ -1332,7 +1441,7 @@ def unpack(text):
         a = np.cumsum(t[0])
         triangles = np.stack([a, a + t[1], a + t[2]], axis=1)
         if triangles.min() < 0 or triangles.max() >= np_:
-            raise ValueError("a corner that is not there")
+            raise ValueError("a corner that is not there")  # no-tr
         return points * GRAIN, triangles
     except Exception as exc:
-        raise GenerativeError("This outcome's shape cannot be read from the file (%s): generate it again." % exc)
+        raise GenerativeError(tr("This outcome's shape cannot be read from the file ({error}): generate it again.", error=exc))

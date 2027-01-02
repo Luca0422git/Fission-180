@@ -193,20 +193,20 @@ CRASHED = "crashed"
 def judge(plain, lit):
     """(ok, reason) from the middle rows drawn without and with the shader (pure)."""
     if plain is None or lit is None:
-        return False, "the test picture could not be drawn off screen"
+        return False, "the test picture could not be drawn off screen"  # no-tr
     plain_rim, lit_rim = _rim_red(plain), _rim_red(lit)
     if plain_rim is None or lit_rim is None:
-        return False, "the test sphere was not drawn"
+        return False, "the test sphere was not drawn"  # no-tr
     edge, centre = lit_rim
     if edge < plain_rim[0] + 40:
-        return False, "the shader had no effect (did it compile?): rim %d vs %d" % (edge, plain_rim[0])
+        return False, "the shader had no effect (did it compile?): rim %d vs %d" % (edge, plain_rim[0])  # no-tr
     if centre > edge:
-        return False, "the shader drew the wrong picture: centre %d, rim %d" % (centre, edge)
+        return False, "the shader drew the wrong picture: centre %d, rim %d" % (centre, edge)  # no-tr
     middle = _SIZE // 2
     off = max(abs(a - b) for a, b in zip(lit[middle], plain[middle]))
     if off > CENTRE_TOLERANCE:
-        return False, "the face colour does not reach the shader: centre %s vs %s" % (lit[middle], plain[middle])
-    return True, "rim light drawn (rim red %d, without it %d)" % (edge, plain_rim[0])
+        return False, "the face colour does not reach the shader: centre %s vs %s" % (lit[middle], plain[middle])  # no-tr
+    return True, "rim light drawn (rim red %d, without it %d)" % (edge, plain_rim[0])  # no-tr
 
 
 def check():
@@ -215,7 +215,7 @@ def check():
         plain = _render(_scene(False))
         lit = _render(_scene(True))
     except Exception as exc:
-        return False, "the test picture could not be drawn: %s" % exc
+        return False, "the test picture could not be drawn: %s" % exc  # no-tr
     return judge(plain, lit)
 
 
@@ -265,17 +265,17 @@ def self_test():
 
         flag = _flag()
         if os.environ.get("FISSION180_NEON_NO_SHADER") == "1":
-            result = (False, "switched off by FISSION180_NEON_NO_SHADER")
+            result = (False, "switched off by FISSION180_NEON_NO_SHADER")  # no-tr
         elif flag in (TESTING, CRASHED):
             if flag == TESTING:
                 _set_flag(CRASHED)
-            result = (False, "the self-test did not finish in an earlier session (a graphics driver crash?)")
+            result = (False, "the self-test did not finish in an earlier session (a graphics driver crash?)")  # no-tr
         else:
             _set_flag(TESTING)
             try:
                 result = check()
             except Exception as exc:
-                result = (False, "self-test failed: %s" % exc)
+                result = (False, "self-test failed: %s" % exc)  # no-tr
             _set_flag("")
         _state["result"] = result
         if result[0]:

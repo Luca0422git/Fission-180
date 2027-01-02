@@ -16,6 +16,7 @@ from . import bodies, commands, log, ui_icon_path, warn
 from . import generative as gen
 from . import generative_core as core
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 NAME = "generative"
 TICK_MS = 500
@@ -86,7 +87,7 @@ def set_active_study(study):
 def require_study():
     study = active_study()
     if study is None:
-        commands.tell("Make a study first: STUDY > New Study.")
+        commands.tell(tr("Make a study first: STUDY > New Study."))
     return study
 
 
@@ -94,7 +95,7 @@ def require_kept():
     """The active study with something to hold and load, or None after saying what is missing."""
     study = require_study()
     if study is not None and not gen.kept(study):
-        commands.tell("Choose the bodies to keep first (DESIGN SPACE > Keep): the part is held and loaded on them.")
+        commands.tell(tr("Choose the bodies to keep first (DESIGN SPACE > Keep): the part is held and loaded on them."))
         return None
     return study
 
@@ -116,7 +117,7 @@ def enter_workspace():
     try:
         doc = _doc()
         if doc is None:
-            commands.tell("Open a design first: the Generative Design workspace works on a design.")
+            commands.tell(tr("Open a design first: the Generative Design workspace works on a design."))
             return False
         reason = not_ready()
         if reason:
@@ -143,7 +144,7 @@ def enter_workspace():
         STATE["docs"][doc.Name] = True
         _apply(True)
         if active_study(doc) is None:
-            commands.tell("Generative Design: STUDY > New Study starts one.")
+            commands.tell(tr("Generative Design: STUDY > New Study starts one."))
         return True
     except Exception as exc:
         warn("generative workspace: %s" % exc)
@@ -441,7 +442,7 @@ def new_study(doc=None, **space):
     def change():
         made["study"] = gen.create_study(doc, **space)
 
-    _transaction(doc, "New Generative Study", change)
+    _transaction(doc, tr("New Generative Study"), change)
     log("new generative study: %s" % made["study"].Label)
     set_active_study(made["study"])
     return made["study"]
@@ -457,8 +458,8 @@ def _picked_bodies(doc):
 
 
 class NewStudyCommand(_Command):
-    label, icon = "New Study", "gen_new_study"
-    tip = "Start a generative study: Fission 180 works out parts that join the bodies you keep"
+    label, icon = tr("New Study"), "gen_new_study"
+    tip = tr("Start a generative study: Fission 180 works out parts that join the bodies you keep")
 
     def run(self):
         if not commands.finish_open_dialog():
@@ -492,32 +493,32 @@ def _item(category):
 
 
 class KeepCommand(_Command):
-    label, icon = "Keep", "gen_keep"
-    tip = "The bodies the part must have, such as the bosses round its bolts"
+    label, icon = tr("Keep"), "gen_keep"
+    tip = tr("The bodies the part must have, such as the bosses round its bolts")
     run = _panel("open_space", "keep")
 
 
 class AvoidCommand(_Command):
-    label, icon = "Avoid", "gen_avoid"
-    tip = "The bodies the part must stay out of: other parts, tools, the way of a moving part"
+    label, icon = tr("Avoid"), "gen_avoid"
+    tip = tr("The bodies the part must stay out of: other parts, tools, the way of a moving part")
     run = _panel("open_space", "avoid")
 
 
 class StartCommand(_Command):
-    label, icon = "Starting Shape", "gen_start"
-    tip = "A body the part is made out of (optional): it never grows past it"
+    label, icon = tr("Starting Shape"), "gen_start"
+    tip = tr("A body the part is made out of (optional): it never grows past it")
     run = _panel("open_space", "start")
 
 
 class SymmetryCommand(_Command):
-    label, icon = "Symmetry", "gen_symmetry"
-    tip = "Make the part the same on both sides of a plane"
+    label, icon = tr("Symmetry"), "gen_symmetry"
+    tip = tr("Make the part the same on both sides of a plane")
     run = _panel("open_symmetry")
 
 
 class PreviewSpaceCommand(_Command):
-    label, icon = "Preview Space", "gen_space"
-    tip = "Show the room the part may use"
+    label, icon = tr("Preview Space"), "gen_space"
+    tip = tr("Show the room the part may use")
 
     def run(self):
         from . import generative_view
@@ -531,20 +532,20 @@ class PreviewSpaceCommand(_Command):
 
 
 class ConstraintsCommand(_Command):
-    label, icon = "Structural Constraints", "sim_constraints"
-    tip = "Where the part is held: faces of the kept bodies"
+    label, icon = tr("Structural Constraints"), "sim_constraints"
+    tip = tr("Where the part is held: faces of the kept bodies")
     run = _item("constraint")
 
 
 class LoadsCommand(_Command):
-    label, icon = "Structural Loads", "sim_loads"
-    tip = "What pushes and pulls on the part: faces of the kept bodies"
+    label, icon = tr("Structural Loads"), "sim_loads"
+    tip = tr("What pushes and pulls on the part: faces of the kept bodies")
     run = _item("load")
 
 
 class LoadCaseCommand(_Command):
-    label, icon = "New Load Case", "sim_loadcase"
-    tip = "Another way the part is loaded, at another time: it must hold in every one"
+    label, icon = tr("New Load Case"), "sim_loadcase"
+    tip = tr("Another way the part is loaded, at another time: it must hold in every one")
 
     def run(self):
         study = require_kept()
@@ -556,8 +557,8 @@ class LoadCaseCommand(_Command):
 
 
 class GravityCommand(_Command):
-    label, icon = "Gravity", "sim_gravity"
-    tip = "The part's own weight, and which way it pulls"
+    label, icon = tr("Gravity"), "sim_gravity"
+    tip = tr("The part's own weight, and which way it pulls")
 
     def run(self):
         study = require_kept()
@@ -568,32 +569,32 @@ class GravityCommand(_Command):
 
 
 class ObjectiveCommand(_Command):
-    label, icon = "Objective", "gen_objective"
-    tip = "A light part that is strong enough, or the stiffest part of a given mass"
+    label, icon = tr("Objective"), "gen_objective"
+    tip = tr("A light part that is strong enough, or the stiffest part of a given mass")
     run = _panel("open_objective")
 
 
 class WaysCommand(_Command):
-    label, icon = "Ways of Making", "gen_ways"
-    tip = "3D print, milling, cutting or any shape: each way gives outcomes of its own"
+    label, icon = tr("Ways of Making"), "gen_ways"
+    tip = tr("3D print, milling, cutting or any shape: each way gives outcomes of its own")
     run = _panel("open_ways")
 
 
 class MaterialsCommand(_Command):
-    label, icon = "Study Materials", "sim_materials"
-    tip = "What the part may be made of: each material gives outcomes of its own"
+    label, icon = tr("Study Materials"), "sim_materials"
+    tip = tr("What the part may be made of: each material gives outcomes of its own")
     run = _panel("open_materials")
 
 
 class SettingsCommand(_Command):
-    label, icon = "Study Settings", "sim_settings"
-    tip = "The detail, the room round the kept bodies, clearance and the thinnest wall"
+    label, icon = tr("Study Settings"), "sim_settings"
+    tip = tr("The detail, the room round the kept bodies, clearance and the thinnest wall")
     run = _panel("open_settings")
 
 
 class PrecheckCommand(_Command):
-    label, icon = "Pre-check", "sim_precheck"
-    tip = "What is still missing before Generate"
+    label, icon = tr("Pre-check"), "sim_precheck"
+    tip = tr("What is still missing before Generate")
 
     def run(self):
         study = require_study()
@@ -604,8 +605,8 @@ class PrecheckCommand(_Command):
 
 
 class GenerateCommand(_Command):
-    label, icon = "Generate", "gen_generate"
-    tip = "Work out the outcomes, each checked with a Static Stress study"
+    label, icon = tr("Generate"), "gen_generate"
+    tip = tr("Work out the outcomes, each checked with a Static Stress study")
 
     def run(self):
         study = require_study()
@@ -616,8 +617,8 @@ class GenerateCommand(_Command):
 
 
 class ExploreCommand(_Command):
-    label, icon = "Explore", "gen_explore"
-    tip = "Compare the outcomes and take one into the design"
+    label, icon = tr("Explore"), "gen_explore"
+    tip = tr("Compare the outcomes and take one into the design")
 
     def run(self):
         study = require_study()
@@ -628,8 +629,8 @@ class ExploreCommand(_Command):
 
 
 class WorkspaceCommand(_Command):
-    label = "Generative Design Workspace"
-    tip = "Switch to the Generative Design workspace"
+    label = tr("Generative Design Workspace")
+    tip = tr("Switch to the Generative Design workspace")
 
 
 def space_on():

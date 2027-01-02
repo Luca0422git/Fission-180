@@ -46,6 +46,7 @@ from collections import deque
 from fractions import Fraction
 
 import numpy as np
+from .i18n import tr
 
 OPERATIONS = ("Join", "Cut", "Intersect")
 
@@ -104,7 +105,7 @@ def boolean(points_a, facets_a, points_b, facets_b, operation, progress=None):
     (points, facets), facets counter-clockwise seen from outside. `progress(fraction)` is
     called now and then; it may raise Cancelled. Raises BooleanError when this way cannot."""
     if operation not in OPERATIONS:
-        raise ValueError("unknown operation %r" % (operation,))
+        raise ValueError(tr("unknown operation {operation}", operation="%r" % (operation,),))
     return _Engine(points_a, facets_a, points_b, facets_b, operation, progress).run()
 
 
@@ -123,7 +124,7 @@ def untangle(points, facets, progress=None):
     cannot."""
     p = np.asarray(points, dtype=float).reshape(-1, 3)
     if not len(p):
-        raise BooleanError("a body has no faces")
+        raise BooleanError(tr("a body has no faces"))
     lo, hi = p.min(axis=0), p.max(axis=0)
     span = float((hi - lo).max()) or 1.0
     # a small tetrahedron well away from the body, joined: the body's own crossings are
@@ -151,7 +152,7 @@ def _scale_exponent(values):
     if not v.size:
         return 0
     if not np.all(np.isfinite(v)):
-        raise BooleanError("a body has a point at infinity")
+        raise BooleanError(tr("a body has a point at infinity"))
     mant, expo = np.frexp(np.abs(v))
     whole = (mant * 2.0**53).astype(np.int64)  # exact: 53 bits
     low = whole & -whole
@@ -179,11 +180,11 @@ class _Engine:
         fa = np.asarray(fa, dtype=np.int64).reshape(-1, 3)
         fb = np.asarray(fb, dtype=np.int64).reshape(-1, 3)
         if not len(fa) or not len(fb):
-            raise BooleanError("a body has no faces")
+            raise BooleanError(tr("a body has no faces"))
         self.around = around  # (cut_part: A is open, this is the winding number of the whole of it)
         whole_a = around is None
         if (whole_a and not is_closed(fa)) or not is_closed(fb):
-            raise BooleanError("a body is not closed")
+            raise BooleanError(tr("a body is not closed"))
         # outward facing (a body turned inside out would swap inside and outside)
         if whole_a and signed_volume(pa, fa) < 0:
             fa = fa[:, ::-1].copy()
@@ -213,14 +214,14 @@ class _Engine:
         ]
         for number, part in enumerate(parts):
             if not part or (whole_a or number) and not is_closed(np.array(part, dtype=np.int64)):
-                raise BooleanError("a body is not closed")
+                raise BooleanError(tr("a body is not closed"))
         # facets of no area (corners in a line): the facet across their longest side is
         # split at the middle corner instead, so they go and the body stays closed
         parts = [self._unflatten(part) for part in parts]
         self.ma = len(parts[0])
         self.T = parts[0] + parts[1]
         if whole_a and not is_closed(np.array(self.T, dtype=np.int64)):
-            raise BooleanError("a body is not closed")
+            raise BooleanError(tr("a body is not closed"))
         self.border = set() if whole_a else _open_edges(parts[0])
         self.F = np.array(self.T, dtype=np.int64)  # (point numbers from here on)
         self.P = self._floats()
@@ -258,7 +259,7 @@ class _Engine:
             vx, vy, vz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
             nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
             if nx == 0 and ny == 0 and nz == 0:
-                raise BooleanError("a body has a facet of no area (its corners in a line)")
+                raise BooleanError(tr("a body has a facet of no area (its corners in a line)"))
             found = (nx, ny, nz, nx * a[0] + ny * a[1] + nz * a[2])
             self._planes[t] = found
         return found
@@ -301,7 +302,7 @@ class _Engine:
                         for k in range(3):
                             edge[(new[k], new[(k + 1) % 3])] = len(tris) - 1
             tris = [t for t, a in zip(tris, alive) if a]
-        raise BooleanError("a body has facets of no area that could not be taken out")
+        raise BooleanError(tr("a body has facets of no area that could not be taken out"))
 
     def _ends(self, t):
         """A facet with its corners in a line turned round to (end, end, middle)."""
@@ -784,7 +785,7 @@ class _Engine:
         for d in directed:
             for (u, v), c in d.items():
                 if d.get((v, u), 0) != c and (u, v) not in self.border:
-                    raise BooleanError("splitting the faces left a gap")
+                    raise BooleanError(tr("splitting the faces left a gap"))
         groups = {}
         for i in range(count):
             groups.setdefault(find(i), []).append(i)
@@ -807,11 +808,11 @@ class _Engine:
                 best = list(members)
             candidates[root] = best
         if self.around is not None and self.crossed[0]:
-            raise BooleanError("the body cuts itself here")
+            raise BooleanError(tr("the body cuts itself here"))
         if use_winding or self.around is not None:
             self._sides_by_winding(pieces, jumps, candidates, decided)
         if self.around is not None and len(decided) < len(candidates):
-            raise BooleanError("a piece could not be told inside or outside")
+            raise BooleanError(tr("a piece could not be told inside or outside"))
         self._sides_by_rays(pieces, jumps, candidates, decided)
         sides = [None] * count
         for root, members in groups.items():
@@ -919,7 +920,7 @@ class _Engine:
                     if root not in decided and (root, 0) in known and (root, 1) in known:
                         decided[root] = (known[(root, 0)], known[(root, 1)])
         if any(root not in decided for root in candidates):
-            raise BooleanError("a piece could not be told inside or outside")
+            raise BooleanError(tr("a piece could not be told inside or outside"))
 
     def _index(self, m, k):
         cache = self.__dict__.setdefault("_indexes", {})
@@ -949,7 +950,7 @@ class _Engine:
             return np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64)
         f = np.array(tris, dtype=np.int64)
         if not is_closed(f) if self.around is None else _open_edges(tris) != self.border:
-            raise BooleanError("the result is not closed")
+            raise BooleanError(tr("the result is not closed"))
         used, inverse = np.unique(f.reshape(-1), return_inverse=True)
         points = self._floats()[used]
         return points, inverse.reshape(-1, 3)
@@ -1469,7 +1470,7 @@ class _Triangulation:
             u, v = (a, b) if o1 == 0 else ((b, c) if o2 == 0 else (c, a))
             self._split_edge(u, v, p)
             return
-        raise BooleanError("a point fell outside its triangle")
+        raise BooleanError(tr("a point fell outside its triangle"))
 
     def _split_edge(self, u, v, p):
         for x, y in ((u, v), (v, u)):
@@ -1489,7 +1490,7 @@ class _Triangulation:
         o1, o2 = f.orient(a, b, u), f.orient(a, b, v)
         if o1 * o2 >= 0:
             if (o1 == 0 and f.between(a, b, u)) or (o2 == 0 and f.between(a, b, v)):
-                raise BooleanError("a point lies on a cut line it was not split at")
+                raise BooleanError(tr("a point lies on a cut line it was not split at"))
             return False
         return f.orient(u, v, a) * f.orient(u, v, b) < 0
 
@@ -1501,18 +1502,18 @@ class _Triangulation:
             if u < v and self._crosses(a, b, u, v):
                 crossing.append((u, v))
         if not crossing:
-            raise BooleanError("a cut line could not be put in")
+            raise BooleanError(tr("a cut line could not be put in"))
         guard = 0
         limit = 50 * (len(crossing) + 4) ** 2
         f = self.f
         while crossing:
             guard += 1
             if guard > limit:
-                raise BooleanError("cut lines cross each other (a body may cut itself)")
+                raise BooleanError(tr("cut lines cross each other (a body may cut itself)"))
             u, v = crossing.popleft()
             k1, k2 = self.edge.get((u, v)), self.edge.get((v, u))
             if k1 is None or k2 is None:
-                raise BooleanError("cut lines cross each other (a body may cut itself)")
+                raise BooleanError(tr("cut lines cross each other (a body may cut itself)"))
             t1, t2 = self.tris[k1], self.tris[k2]
             w = [p for p in t1 if p != u and p != v][0]
             x = [p for p in t2 if p != u and p != v][0]

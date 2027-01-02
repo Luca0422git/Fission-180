@@ -24,36 +24,38 @@ import time
 
 from . import appearance, bodies
 from . import transactions, typed_number
+from .find_words import fits
+from .i18n import tfmt, tr
 
 # (key, label, FreeCAD library material, look key, group)
 LIBRARY = [
-    ("steel", "Steel", "Steel-Generic", "steel_satin", "Metal"),
-    ("stainless", "Stainless Steel", "Steel-X5CrNi18-10", "stainless", "Metal"),
-    ("iron", "Iron", "Iron-Generic", "cast_iron", "Metal"),
-    ("aluminium", "Aluminium", "Aluminum-Generic", "aluminium_satin", "Metal"),
-    ("aluminium_6061", "Aluminium 6061", "Aluminum-6061-T6", "aluminium_satin", "Metal"),
+    ("steel", tr("Steel"), "Steel-Generic", "steel_satin", "Metal"),
+    ("stainless", tr("Stainless Steel"), "Steel-X5CrNi18-10", "stainless", "Metal"),
+    ("iron", tr("Iron"), "Iron-Generic", "cast_iron", "Metal"),
+    ("aluminium", tr("Aluminium"), "Aluminum-Generic", "aluminium_satin", "Metal"),
+    ("aluminium_6061", tr("Aluminium 6061"), "Aluminum-6061-T6", "aluminium_satin", "Metal"),
     # (the 5000 series VEX metal is made of, 5052-H32: FreeCAD's AlMg3 card is its close
     # neighbour, yield 180 MPa against 193; Study Materials then has a real yield strength)
-    ("aluminium_almg3", "Aluminium AlMg3 (5754)", "AlMg3F24", "aluminium_satin", "Metal"),
-    ("copper", "Copper", "Copper-Generic", "copper", "Metal"),
-    ("titanium", "Titanium", "Ti-6Al-4V", "titanium", "Metal"),
-    ("abs", "ABS Plastic", "ABS-Generic", "plastic_white", "Plastic"),
+    ("aluminium_almg3", tr("Aluminium AlMg3 (5754)"), "AlMg3F24", "aluminium_satin", "Metal"),
+    ("copper", tr("Copper", about="the metal"), "Copper-Generic", "copper", "Metal"),
+    ("titanium", tr("Titanium"), "Ti-6Al-4V", "titanium", "Metal"),
+    ("abs", tr("ABS Plastic"), "ABS-Generic", "plastic_white", "Plastic"),
     ("pla", "PLA", "PLA-Generic", "plastic_grey", "Plastic"),
     ("pet", "PET / PETG", "PET-Generic", "plastic_clear", "Plastic"),
-    ("nylon", "Nylon 6", "PA6-Generic", "plastic_matte_white", "Plastic"),
-    ("polycarbonate", "Polycarbonate", "PC-Molded", "plastic_clear", "Plastic"),
-    ("acetal", "Acetal (POM)", "POM-Copolymer-Generic", "plastic_matte_white", "Plastic"),
-    ("acrylic", "Acrylic (PMMA)", "PMMA-Generic", "plastic_clear", "Plastic"),
-    ("polypropylene", "Polypropylene", "PP-Generic", "plastic_matte_white", "Plastic"),
+    ("nylon", tr("Nylon 6"), "PA6-Generic", "plastic_matte_white", "Plastic"),
+    ("polycarbonate", tr("Polycarbonate"), "PC-Molded", "plastic_clear", "Plastic"),
+    ("acetal", tr("Acetal (POM)"), "POM-Copolymer-Generic", "plastic_matte_white", "Plastic"),
+    ("acrylic", tr("Acrylic (PMMA)"), "PMMA-Generic", "plastic_clear", "Plastic"),
+    ("polypropylene", tr("Polypropylene"), "PP-Generic", "plastic_matte_white", "Plastic"),
     ("ptfe", "PTFE", "PTFE-Generic", "plastic_matte_white", "Plastic"),
     ("peek", "PEEK", "PEEK-Generic", "plastic_matte_black", "Plastic"),
-    ("wood", "Wood", "Wood-Generic", "wood_light", "Other"),
-    ("glass", "Glass", "Glass-Generic", "glass_clear", "Other"),
+    ("wood", tr("Wood"), "Wood-Generic", "wood_light", "Other"),
+    ("glass", tr("Glass"), "Glass-Generic", "glass_clear", "Other"),
     # (wave 7: more of FreeCAD's own cards)
-    ("aluminium_7075", "Aluminium 7075", "Aluminum-7075-T6", "aluminium_satin", "Metal"),
-    ("cast_iron", "Cast Iron", "Steel-EN-GJL-200", "cast_iron", "Metal"),
+    ("aluminium_7075", tr("Aluminium 7075"), "Aluminum-7075-T6", "aluminium_satin", "Metal"),
+    ("cast_iron", tr("Cast Iron"), "Steel-EN-GJL-200", "cast_iron", "Metal"),
     ("pvc", "PVC", "PVC-Generic", "plastic_matte_grey", "Plastic"),
-    ("concrete", "Concrete", "Concrete-Generic", "concrete", "Other"),
+    ("concrete", tr("Concrete"), "Concrete-Generic", "concrete", "Other"),
 ]
 
 # Materials FreeCAD's library has no card with a density for. Typical values from public
@@ -61,18 +63,18 @@ LIBRARY = [
 # MPa, ultimate tensile strength MPa; None where a value means nothing for the material).
 # (key, label, the LIBRARY key it is built on, look key, group, values)
 OWN = [
-    ("brass", "Brass", "copper", "brass", "Metal", (8.5, 100.0, 0.34, 135.0, 330.0)),
-    ("bronze", "Bronze", "copper", "bronze", "Metal", (8.8, 110.0, 0.34, 125.0, 240.0)),
-    ("gold", "Gold", "copper", "gold", "Metal", (19.32, 79.0, 0.42, 30.0, 120.0)),
-    ("silver", "Silver", "copper", "silver", "Metal", (10.49, 83.0, 0.37, 54.0, 140.0)),
-    ("zinc", "Zinc", "copper", "zinc", "Metal", (7.14, 108.0, 0.25, 110.0, 150.0)),
-    ("lead", "Lead", "copper", "lead", "Metal", (11.34, 16.0, 0.44, 12.0, 18.0)),
-    ("magnesium", "Magnesium", "aluminium", "magnesium", "Metal", (1.74, 45.0, 0.35, 160.0, 260.0)),
-    ("nickel", "Nickel", "copper", "nickel", "Metal", (8.9, 200.0, 0.31, 150.0, 460.0)),
-    ("tungsten", "Tungsten", "steel", "tungsten", "Metal", (19.25, 400.0, 0.28, 750.0, 980.0)),
+    ("brass", tr("Brass"), "copper", "brass", "Metal", (8.5, 100.0, 0.34, 135.0, 330.0)),
+    ("bronze", tr("Bronze"), "copper", "bronze", "Metal", (8.8, 110.0, 0.34, 125.0, 240.0)),
+    ("gold", tr("Gold"), "copper", "gold", "Metal", (19.32, 79.0, 0.42, 30.0, 120.0)),
+    ("silver", tr("Silver"), "copper", "silver", "Metal", (10.49, 83.0, 0.37, 54.0, 140.0)),
+    ("zinc", tr("Zinc"), "copper", "zinc", "Metal", (7.14, 108.0, 0.25, 110.0, 150.0)),
+    ("lead", tr("Lead", about="the metal"), "copper", "lead", "Metal", (11.34, 16.0, 0.44, 12.0, 18.0)),
+    ("magnesium", tr("Magnesium"), "aluminium", "magnesium", "Metal", (1.74, 45.0, 0.35, 160.0, 260.0)),
+    ("nickel", tr("Nickel"), "copper", "nickel", "Metal", (8.9, 200.0, 0.31, 150.0, 460.0)),
+    ("tungsten", tr("Tungsten"), "steel", "tungsten", "Metal", (19.25, 400.0, 0.28, 750.0, 980.0)),
     (
         "aluminium_anodized_clear",
-        "Aluminium, anodized clear",
+        tr("Aluminium, anodized clear"),
         "aluminium_6061",
         "aluminium_clear",
         "Metal",
@@ -80,7 +82,7 @@ OWN = [
     ),
     (
         "aluminium_anodized_black",
-        "Aluminium, anodized black",
+        tr("Aluminium, anodized black"),
         "aluminium_6061",
         "aluminium_black",
         "Metal",
@@ -88,7 +90,7 @@ OWN = [
     ),
     (
         "aluminium_anodized_red",
-        "Aluminium, anodized red",
+        tr("Aluminium, anodized red"),
         "aluminium_6061",
         "aluminium_red",
         "Metal",
@@ -96,7 +98,7 @@ OWN = [
     ),
     (
         "aluminium_anodized_blue",
-        "Aluminium, anodized blue",
+        tr("Aluminium, anodized blue"),
         "aluminium_6061",
         "aluminium_blue",
         "Metal",
@@ -104,7 +106,7 @@ OWN = [
     ),
     (
         "aluminium_anodized_gold",
-        "Aluminium, anodized gold",
+        tr("Aluminium, anodized gold"),
         "aluminium_6061",
         "aluminium_gold",
         "Metal",
@@ -112,7 +114,7 @@ OWN = [
     ),
     (
         "aluminium_anodized_green",
-        "Aluminium, anodized green",
+        tr("Aluminium, anodized green"),
         "aluminium_6061",
         "aluminium_green",
         "Metal",
@@ -120,17 +122,17 @@ OWN = [
     ),
     (
         "carbon_fibre",
-        "Carbon Fibre",
+        tr("Carbon Fibre"),
         "abs",
         "carbon_twill",
         "Composite",
         (1.6, 70.0, 0.3, 300.0, 600.0),
     ),
-    ("fibreglass", "Fibreglass", "abs", "fibreglass", "Composite", (1.9, 20.0, 0.25, 150.0, 300.0)),
-    ("rubber", "Rubber", "abs", "rubber_black", "Plastic", (1.1, 0.05, 0.49, None, 20.0)),
+    ("fibreglass", tr("Fibreglass"), "abs", "fibreglass", "Composite", (1.9, 20.0, 0.25, 150.0, 300.0)),
+    ("rubber", tr("Rubber"), "abs", "rubber_black", "Plastic", (1.1, 0.05, 0.49, None, 20.0)),
     (
         "rubber_soft",
-        "Rubber, soft",
+        tr("Rubber, soft"),
         "abs",
         "rubber_soft",
         "Plastic",
@@ -138,7 +140,7 @@ OWN = [
     ),
     (
         "silicone",
-        "Silicone Rubber",
+        tr("Silicone Rubber"),
         "abs",
         "silicone_red",
         "Plastic",
@@ -146,7 +148,7 @@ OWN = [
     ),
     (
         "polystyrene",
-        "Polystyrene",
+        tr("Polystyrene"),
         "abs",
         "plastic_white",
         "Plastic",
@@ -154,7 +156,7 @@ OWN = [
     ),
     (
         "polystyrene_foam",
-        "Polystyrene Foam",
+        tr("Polystyrene Foam"),
         "abs",
         "polystyrene",
         "Plastic",
@@ -162,20 +164,24 @@ OWN = [
     ),
     (
         "hdpe",
-        "Polyethylene (HDPE)",
+        tr("Polyethylene (HDPE)"),
         "abs",
         "plastic_matte_white",
         "Plastic",
         (0.95, 1.0, 0.42, 26.0, 30.0),
     ),
-    ("oak", "Oak", "wood", "wood_oak", "Wood", (0.75, 11.0, 0.35, None, 95.0)),
-    ("pine", "Pine", "wood", "wood_pine", "Wood", (0.5, 9.0, 0.35, None, 80.0)),
-    ("mahogany", "Mahogany", "wood", "wood_mahogany", "Wood", (0.6, 10.0, 0.35, None, 85.0)),
-    ("walnut", "Walnut", "wood", "wood_walnut", "Wood", (0.65, 11.6, 0.35, None, 100.0)),
-    ("leather", "Leather", "abs", "leather_brown", "Other", (0.86, 0.1, 0.4, None, 20.0)),
+    ("oak", tr("Oak"), "wood", "wood_oak", "Wood", (0.75, 11.0, 0.35, None, 95.0)),
+    ("pine", tr("Pine"), "wood", "wood_pine", "Wood", (0.5, 9.0, 0.35, None, 80.0)),
+    ("mahogany", tr("Mahogany"), "wood", "wood_mahogany", "Wood", (0.6, 10.0, 0.35, None, 85.0)),
+    ("walnut", tr("Walnut", about="the wood"), "wood", "wood_walnut", "Wood", (0.65, 11.6, 0.35, None, 100.0)),
+    ("leather", tr("Leather"), "abs", "leather_brown", "Other", (0.86, 0.1, 0.4, None, 20.0)),
 ]
+GROUPS = {
+    name: name
+    for name in (tr("Metal"), tr("Plastic"), tr("Wood"), tr("Composite"), tr("Other"))
+}  # (a row says "Metal"; entry() gives the one with its translation)
 OWN_FOLDER = "Fission180Library"  # in FreeCAD's User material library (saved: keep it)
-OWN_MARK = "Fission 180 library material"
+OWN_MARK = "Fission 180 library material"  # no-tr (saved in FreeCAD's library: read back)
 OWN_VALUES = (
     ("Density", "g/cm^3"),
     ("YoungsModulus", "GPa"),
@@ -184,7 +190,7 @@ OWN_VALUES = (
     ("UltimateTensileStrength", "MPa"),
 )
 DEFAULT_KEY = "steel"
-DEFAULT_PREF = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"
+DEFAULT_PREF = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"  # no-tr
 FREECAD_DEFAULT_UUID = "7f9fd73b-50c9-41d8-b7b2-575a030c1eeb"
 
 
@@ -202,16 +208,16 @@ THERMAL_MODEL = "9959d007-a970-4ea7-bae4-3eb1b8b883c7"  # FreeCAD's Thermal
 # mechanical ones; the thermal ones are on the card for a thermal study and FreeCAD's tools):
 # (property, unit on the card, label, lowest, highest, model, shown = card value x scale)
 COPY_VALUES = (
-    ("YoungsModulus", "GPa", "Young's Modulus (GPa)", 0.0, 2000.0, ELASTIC_MODEL, 1.0),
-    ("PoissonRatio", "", "Poisson's Ratio", 0.0, 0.5, ELASTIC_MODEL, 1.0),
-    ("YieldStrength", "MPa", "Yield Strength (MPa)", 0.0, 1e5, ELASTIC_MODEL, 1.0),
-    ("UltimateTensileStrength", "MPa", "Ultimate Tensile Strength (MPa)", 0.0, 1e5, ELASTIC_MODEL, 1.0),
-    ("ThermalConductivity", "W/m/K", "Thermal Conductivity (W/m·K)", 0.0, 1e4, THERMAL_MODEL, 1.0),
-    ("SpecificHeat", "J/kg/K", "Specific Heat (J/kg·K)", 0.0, 1e5, THERMAL_MODEL, 1.0),
+    ("YoungsModulus", "GPa", tr("Young's Modulus (GPa)"), 0.0, 2000.0, ELASTIC_MODEL, 1.0),
+    ("PoissonRatio", "", tr("Poisson's Ratio"), 0.0, 0.5, ELASTIC_MODEL, 1.0),
+    ("YieldStrength", "MPa", tr("Yield Strength (MPa)"), 0.0, 1e5, ELASTIC_MODEL, 1.0),
+    ("UltimateTensileStrength", "MPa", tr("Ultimate Tensile Strength (MPa)"), 0.0, 1e5, ELASTIC_MODEL, 1.0),
+    ("ThermalConductivity", "W/m/K", tr("Thermal Conductivity (W/m·K)"), 0.0, 1e4, THERMAL_MODEL, 1.0),
+    ("SpecificHeat", "J/kg/K", tr("Specific Heat (J/kg·K)"), 0.0, 1e5, THERMAL_MODEL, 1.0),
     (
         "ThermalExpansionCoefficient",
         "1/K",
-        "Thermal Expansion (µm/m·K)",
+        tr("Thermal Expansion (µm/m·K)"),
         -100.0,
         1000.0,
         THERMAL_MODEL,
@@ -317,7 +323,7 @@ def entry(key):
                 "label": row[1],
                 "freecad": row[2],
                 "look": row[3],
-                "group": row[4],
+                "group": GROUPS.get(row[4], row[4]),
             }
     for row in OWN:
         if row[0] == key:
@@ -326,7 +332,7 @@ def entry(key):
                 "label": row[1],
                 "freecad": row[1],
                 "look": row[3],
-                "group": row[4],
+                "group": GROUPS.get(row[4], row[4]),
                 "base": row[2],
                 "own": dict(zip([name for name, _unit in OWN_VALUES], row[5])),
             }
@@ -357,7 +363,7 @@ def _own_material(row):
     if found is None:
         base = material_of(entry(row["base"]))
         if base is None:
-            raise MaterialError("FreeCAD's material library has no %s." % row["base"])
+            raise MaterialError(tr("FreeCAD's material library has no {material}.", material=row["base"]))
         mat = manager.inheritMaterial(base.UUID)
         mat.Name = row["label"]
         mat.Description = OWN_MARK
@@ -379,7 +385,7 @@ def _own_material(row):
         _refresh(manager)
         found = _find_own(_manager(), row["label"])
         if found is None:
-            raise MaterialError("%s was saved but FreeCAD does not list it." % row["label"])
+            raise MaterialError(tr("{name} was saved but FreeCAD does not list it.", name=row["label"]))
     _OWN_MADE[key] = found
     return found
 
@@ -474,7 +480,7 @@ def _read_user_entries():
                     "freecad": full.Name,
                     "look": _look_of_parent(getattr(full, "Parent", "")),
                     "base": _base_of_parent(getattr(full, "Parent", ""))[0],
-                    "group": "My Materials",
+                    "group": tr("My Materials"),
                     "uuid": uuid,
                 }
             )
@@ -543,16 +549,16 @@ def copy_values(values):
         try:
             number = typed_number.number(str(text).strip())
         except ValueError as exc:
-            raise MaterialError("%s: %s" % (label, exc)) from None
+            raise MaterialError(tfmt("{label}: {error}", label=label, error=str(exc))) from None
         if number != number or number in (float("inf"), float("-inf")):
-            raise MaterialError("%s is a number." % label)
+            raise MaterialError(tr("{label} is a number.", label=label))
         if prop == "PoissonRatio":
             if not low <= number <= high:
-                raise MaterialError("Poisson's Ratio is from 0 to 0.5.")
+                raise MaterialError(tr("Poisson's Ratio is from 0 to 0.5."))
         elif low >= 0.0 and not low < number <= high:
-            raise MaterialError("%s must be more than 0 (at most %g)." % (label, high))
+            raise MaterialError(tr("{label} must be more than 0 (at most {high}).", label=label, high="%g" % (high,)))
         elif not low <= number <= high:
-            raise MaterialError("%s is from %g to %g." % (label, low, high))
+            raise MaterialError(tr("{label} is from {low} to {high}.", label=label, low="%g" % (low,), high="%g" % (high,)))
         out[prop] = number / scale
     # (no rule between yield and ultimate: FreeCAD's own cards have yield above ultimate for PLA
     # and PET, so such a rule refused Edit a Copy of them with their own values)
@@ -599,7 +605,7 @@ def shown_value(number, unit, doc=None, digits=4):
         unit, factor = INCH_VALUES[unit]
         number = number * factor
         if number >= 1000.0:
-            return "{:,.0f} {}".format(float("%.*g" % (digits, number)), unit)
+            return "%s %s" % (typed_number.counted(float("%.*g" % (digits, number))), unit)
     return ("%.*g %s" % (digits, number, unit)).strip().replace("^3", "³")
 
 
@@ -612,13 +618,13 @@ def _checked_density(value):
     try:
         number = typed_number.number(str(value).strip())
     except (TypeError, ValueError) as exc:
-        raise MaterialError("The density is a number in g/cm³ (%s)" % exc) from None
+        raise MaterialError(tr("The density is a number in g/cm³ ({error})", error=str(exc))) from None
     if number != number:
-        raise MaterialError("The density is a number in g/cm³.")
+        raise MaterialError(tr("The density is a number in g/cm³."))
     if number <= 0:
-        raise MaterialError("The density must be more than 0 g/cm³.")
+        raise MaterialError(tr("The density must be more than 0 g/cm³."))
     if number > MAX_DENSITY:
-        raise MaterialError("The density can be at most %g g/cm³." % MAX_DENSITY)
+        raise MaterialError(tr("The density can be at most {max_density} g/cm³.", max_density="%g" % (MAX_DENSITY),))
     return number
 
 
@@ -629,16 +635,16 @@ def create_user_material(name, base_key, density, values=None):
     kept in FreeCAD's User library (so FreeCAD's own tools see it too). Returns its key."""
     name = (name or "").strip()
     if not name:
-        raise MaterialError("Give the new material a name.")
+        raise MaterialError(tr("Give the new material a name."))
     if any(c in name for c in '\\/:*?"<>|'):
-        raise MaterialError("A material's name cannot have \\ / : * ? \" < > |.")
+        raise MaterialError(tr("A material's name cannot have \\ / : * ? \" < > |."))
     if name.lower() in taken_names():
-        raise MaterialError("There is already a material called %s." % name)
+        raise MaterialError(tr("There is already a material called {name}.", name=name))
     density = _checked_density(density)
     copy_values(values)  # (a wrong value says so before anything is made)
     base = material_of(entry(base_key))
     if base is None:
-        raise MaterialError("Pick the material it is based on.")
+        raise MaterialError(tr("Pick the material it is based on."))
     manager = _manager()
     mat = manager.inheritMaterial(base.UUID)
     mat.Name = name
@@ -654,7 +660,7 @@ def create_user_material(name, base_key, density, values=None):
     for row in user_entries():
         if row["label"] == name:
             return row["key"]
-    raise MaterialError("%s was saved but FreeCAD does not list it." % name)
+    raise MaterialError(tr("{name} was saved but FreeCAD does not list it.", name=name))
 
 
 def user_material_file(row):
@@ -700,7 +706,7 @@ def update_user_material(key, density, values=None, dialog_doc=None):
     takes it back). Returns the bodies changed."""
     row = entry(key)
     if row is None or not row.get("uuid"):
-        raise MaterialError("Only a material of your own can be edited (make a copy first).")
+        raise MaterialError(tr("Only a material of your own can be edited (make a copy first)."))
     density = _checked_density(density)
     typed = copy_values(values)
     _write_card(row, density, typed)
@@ -740,7 +746,7 @@ def _give_again(row, dialog_doc=None):
             continue
         own = doc is not dialog_doc and not getattr(doc, "HasPendingTransaction", False)
         if own:
-            doc.openTransaction("Edit Material")
+            doc.openTransaction("Edit Material")  # no-tr
         try:
             for body in users:
                 body.ShapeMaterial = mat
@@ -853,8 +859,8 @@ def available():
 def search(text, rows=None):
     """The rows whose name or group has every word typed ("alu anod", "brass")."""
     rows = available() if rows is None else rows
-    words = [w for w in str(text or "").lower().replace(",", " ").split() if w]
-    return [r for r in rows if all(w in (r["label"] + " " + r["group"]).lower() for w in words)]
+    typed = str(text or "").replace(",", " ")
+    return [r for r in rows if fits(typed, r["label"], r["group"])]
 
 
 def _card_thermal(mat):
@@ -1064,7 +1070,7 @@ def effective(body):
         if ruled:
             return entry(ruled)["label"], density_of(ruled)
         default = default_key()
-        return entry(default)["label"] + " (default)", density_of(default)
+        return tr("{material} (default)", material=entry(default)["label"]), density_of(default)
     return name, bodies.density(body)
 
 
@@ -1122,7 +1128,7 @@ def assign(body, key):
     """Make the body of this material (and give it the material's look)."""
     row = entry(key)
     if row is None:
-        raise MaterialError("Unknown material %r." % key)
+        raise MaterialError(tr("Unknown material {material}.", material=repr(key)))
     if _is_mesh(body):
         from . import mesh_copies
 
@@ -1133,7 +1139,7 @@ def assign(body, key):
         return
     mat = material_of(row)
     if mat is None:
-        raise MaterialError("FreeCAD's material library has no %s." % row["freecad"])
+        raise MaterialError(tr("FreeCAD's material library has no {material}.", material=row["freecad"]))
     try:
         current = body.ShapeMaterial.UUID
     except Exception:

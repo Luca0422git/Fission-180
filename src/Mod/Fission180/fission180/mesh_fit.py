@@ -19,7 +19,8 @@ made a solid and given the tolerances their meeting edges need (ShapeFix)."""
 
 import math
 
-from . import log
+from . import log, typed_number
+from .i18n import tr
 
 # progress(fraction) -> False to stop: given by the caller, else the window's own (below)
 PROGRESS = None
@@ -46,7 +47,7 @@ class _Window:
         from .progress_window import ProgressWindow
 
         self.window = ProgressWindow(
-            "Convert Mesh: %s triangles..." % "{:,}".format(triangles),
+            tr("Convert Mesh: {triangles} triangles...", triangles=typed_number.counted(triangles)),
             name="Fission180ConvertMeshProgress",
             after_ms=700,
         )
@@ -110,7 +111,7 @@ def beside(work, progress):
         worker.join(0.03)  # (until it is done, at most; then the window's turn)
         if progress(state["fraction"]) is False:
             state["go on"] = False
-            raise fc.Cancelled("Convert Mesh was cancelled")
+            raise fc.Cancelled("Convert Mesh was cancelled")  # no-tr
     if "error" in state:
         raise state["error"]
     return state["value"]
@@ -183,7 +184,7 @@ def surface(face):
             3,
         )
         return s
-    raise ValueError("no surface for %s" % m.kind)
+    raise ValueError("no surface for %s" % m.kind)  # no-tr
 
 
 def _chain_edges(ch, pos, vertex):
@@ -236,7 +237,7 @@ def _chain_edges(ch, pos, vertex):
         pts = pts[keep]
         try:
             if len(pts) < (3 if ch["closed"] else 2):
-                raise ValueError("too few points")
+                raise ValueError("too few points")  # no-tr
             curve = Part.BSplineCurve()
             if ch["closed"]:
                 curve.interpolate([_vec(p) for p in pts], PeriodicFlag=True)
@@ -498,7 +499,7 @@ def build(found, mesh_points, progress=None):
 
     def look():
         if progress is not None and progress(0.9) is False:
-            raise fc.Cancelled("Convert Mesh was cancelled")
+            raise fc.Cancelled("Convert Mesh was cancelled")  # no-tr
 
     edges = []
     failed = set()
@@ -523,7 +524,7 @@ def build(found, mesh_points, progress=None):
                 loop = []
                 for c, forward in items:
                     if edges[c] is None:
-                        raise ValueError("an edge could not be made")
+                        raise ValueError("an edge could not be made")  # no-tr
                     if forward:
                         loop.extend(edges[c])
                     else:
@@ -532,7 +533,7 @@ def build(found, mesh_points, progress=None):
             areas = [fc.convert._loop_area(mesh_points, lp) for lp in f["outline"]]
             face = _face(f, wires, areas)
             if face.isNull():
-                raise ValueError("no face")
+                raise ValueError("no face")  # no-tr
         except Exception:
             if r not in broken:
                 failed.add(r)
@@ -622,7 +623,7 @@ def solid(mesh, tolerance=None, progress=None, organic=False):
     stats = {"triangles": len(facets)}
     STATE["last"] = stats
     if not convert.closed_two_manifold(facets):
-        stats["why"] = "not a closed mesh"
+        stats["why"] = "not a closed mesh"  # no-tr
         return None, stats
     if not organic:
         scan = beside(lambda progress: _scan(points, facets, progress, stats), progress)
@@ -646,10 +647,10 @@ def solid(mesh, tolerance=None, progress=None, organic=False):
             kinds[info["kind"]] = kinds.get(info["kind"], 0) + 1
     stats.update(tolerance=tol, regions=len(models), kinds=kinds)
     if not any(k != "plane" for k in kinds):
-        stats["why"] = "no round area found"
+        stats["why"] = "no round area found"  # no-tr
         return None, stats
     if _hardly_round(m, region, models):
-        stats.update(why="next to nothing of it is round", hardly_round=True)
+        stats.update(why="next to nothing of it is round", hardly_round=True)  # no-tr
         log("Convert Mesh: thousands of faces and next to nothing round: flat faces instead")
         return None, stats
     models = beside(lambda _progress: fc.tidy(m, region, models, tol), progress)
@@ -661,7 +662,7 @@ def solid(mesh, tolerance=None, progress=None, organic=False):
     out = None
     for attempt in range(MAX_REBUILDS):
         if progress is not None and progress(0.9) is False:
-            raise fc.Cancelled("Convert Mesh was cancelled")
+            raise fc.Cancelled("Convert Mesh was cancelled")  # no-tr
         found = beside(lambda _progress: fc.outline(m, region, models, tol), progress)
         out, bad, why = _assemble(found, points, m, tol, mesh, progress)
         if out is not None:
@@ -675,7 +676,7 @@ def solid(mesh, tolerance=None, progress=None, organic=False):
         region = np.asarray(found["region"])
         counts = np.bincount(region, minlength=int(max(bad)) + 1)
         named = ", ".join(
-            "%s of %d triangles" % (found["faces"][r]["model"].kind, counts[r]) for r in sorted(bad)
+            "%s of %d triangles" % (found["faces"][r]["model"].kind, counts[r]) for r in sorted(bad)  # no-tr (the log)
         )
         region, models = fc.demote(region, models, bad)
         demoted |= bad
@@ -688,7 +689,7 @@ def solid(mesh, tolerance=None, progress=None, organic=False):
     stats["faces"] = len(out.Faces)
     stats["round_faces"] = sum(1 for f in out.Faces if f.Surface.TypeId != "Part::GeomPlane")
     if not stats["round_faces"]:
-        stats["why"] = "no round face could be fitted"
+        stats["why"] = "no round face could be fitted"  # no-tr
         return None, stats
     log(
         "Convert Mesh: %d triangles -> %d faces (%s), %d of them round%s"
@@ -735,7 +736,7 @@ def _scan(points, facets, progress, stats):
         def tell(fraction):
             if progress is not None:
                 if progress(start + (end - start) * min(max(fraction, 0.0), 1.0)) is False:
-                    raise fc.Cancelled("Convert Mesh was cancelled")
+                    raise fc.Cancelled("Convert Mesh was cancelled")  # no-tr
 
         return tell
 
@@ -754,7 +755,7 @@ def _scan(points, facets, progress, stats):
     try:
         made = mesh_scan_core.sharpened(m, region, models, tol, part(0.7, 0.85))
         if made is None:
-            out["why"] = "a part of the scan lies on no flat or round face"
+            out["why"] = "a part of the scan lies on no flat or round face"  # no-tr
             return out
         points, region, models, info = made
         flat = fc.Mesh(points, F, region)
@@ -789,7 +790,7 @@ def _sharp(scan, progress, stats):
             why = str(exc)
     if out is None:  # (fitting its narrow rounds too took minutes and ended in triangles)
         log("Convert Mesh: the scan's big faces alone make no solid: %s" % why)
-        stats["why"] = "a noisy scan with areas that are neither flat nor round"
+        stats["why"] = "a noisy scan with areas that are neither flat nor round"  # no-tr
         return None
     kinds, info = {}, scan["info"]
     for one in scan["models"]:
@@ -828,7 +829,7 @@ def _assemble(found, points, m, tol, mesh, progress=None):
     found["areas"] = areas
     faces, regions, failed = build(found, points, progress)
     if failed:
-        return None, failed, "%d face(s) could not be made" % len(failed)
+        return None, failed, "%d face(s) could not be made" % len(failed)  # no-tr
     # each fitted face must cover what its triangles cover (a face made on the wrong side of
     # its outline, or a sliver squeezed between two surfaces, does not)
     chords = fc.chord_slack(found)
@@ -846,7 +847,7 @@ def _assemble(found, points, m, tol, mesh, progress=None):
         if abs(face.Area - mine) > slack:
             off.add(r)
     if off:
-        return None, off, "%d fitted face(s) do not cover their triangles" % len(off)
+        return None, off, "%d fitted face(s) do not cover their triangles" % len(off)  # no-tr
     # (sewn only now: on a big mesh that takes far longer than every check before it)
     joined = sew(faces, tol)
     shells = joined.Shells
@@ -863,7 +864,7 @@ def _assemble(found, points, m, tol, mesh, progress=None):
                 if sh is not biggest:
                     free += [f.CenterOfMass for f in sh.Faces]
         bad = _narrow(_near_regions(free, faces, regions, tol), faces, regions, found)
-        return None, bad, "the fitted faces do not close into one shell (%d shells)" % len(shells)
+        return None, bad, "the fitted faces do not close into one shell (%d shells)" % len(shells)  # no-tr
     from .shell_solid import solid_of
 
     out = solid_of(shells[0])
@@ -886,7 +887,7 @@ def _assemble(found, points, m, tol, mesh, progress=None):
                 for f, r in zip(faces, regions)
                 if found["faces"][r]["model"].kind != "plane" and not f.isValid()
             }
-        return None, bad, "the fitted solid is not valid"
+        return None, bad, "the fitted solid is not valid"  # no-tr
     from . import mesh as mesh_steps
 
     volume = mesh if isinstance(mesh, float) else mesh_steps.volume(mesh)  # (right far from the origin too)
@@ -896,6 +897,6 @@ def _assemble(found, points, m, tol, mesh, progress=None):
         return (
             None,
             set(fc.volume_suspects(m, found)[:1]),
-            "volume %.6g instead of the mesh's %.6g (allowed %.3g)" % (out.Volume, volume, allowed),
+            "volume %.6g instead of the mesh's %.6g (allowed %.3g)" % (out.Volume, volume, allowed),  # no-tr
         )
     return out, None, ""

@@ -11,6 +11,7 @@ import FreeCAD as App
 
 from .. import design_save, log, warn
 from . import catalog, journal
+from ..i18n import tr
 
 COPY_COST = 5.0  # a copy is saved when the calls since the last took this many times as long
 _state = {"journal": None, "since": 0.0, "copy_s": 0.0, "copies": 0, "quiet": False}
@@ -156,7 +157,7 @@ def restore(into, host, tell=None, opened=None):
             if tell is not None:
                 tell(k, len(calls))
             if not _again(call, host, executor):
-                out["stopped_at"] = "%s (step %d of %d)" % (call["tool"], k + 1, len(calls))
+                out["stopped_at"] = tr("{tool} (step {n} of {count})", tool=call["tool"], n=k + 1, count=len(calls))
                 break
             out["calls"] += 1
     finally:

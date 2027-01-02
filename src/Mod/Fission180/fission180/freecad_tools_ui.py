@@ -15,6 +15,7 @@ import FreeCADGui as Gui
 from . import commands, log, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtWidgets
 from . import pointer
+from .i18n import tr
 
 FISSION180 = "Fission180Workbench"
 # not offered: Fission 180 itself, FreeCAD's empty one, and the Sketcher (Fission 180's sketches
@@ -53,13 +54,13 @@ def switch(name):
         if not _state["told"]:
             _state["told"] = True
             commands.tell(
-                "This is FreeCAD's own interface: all of its menus and tools. Your designs "
-                "stay open. Back to Fission 180: the button at the top left."
+                tr("This is FreeCAD's own interface: all of its menus and tools. Your designs "
+                "stay open. Back to Fission 180: the button at the top left.")
             )
         return True
     except Exception as exc:
         warn("FreeCAD tools: %s: %s" % (name, exc))
-        commands.tell("FreeCAD's %s could not be opened: %s" % (name, exc))
+        commands.tell(tr("FreeCAD's {workbench} could not be opened: {error}", workbench=name, error=str(exc)))
         return False
 
 
@@ -75,16 +76,16 @@ def back():
 
 def menu(parent=None):
     """The menu of FreeCAD's workbenches (UTILITIES > FreeCAD Tools, the app menu)."""
-    found = QtWidgets.QMenu("FreeCAD Tools", parent)
+    found = QtWidgets.QMenu(tr("FreeCAD Tools"), parent)
     found.setObjectName("Fission180FreeCADMenu")
     found.setIcon(ui_icon("freecad_tools"))
     found.setToolTipsVisible(True)
-    title = found.addAction("Switch to FreeCAD's interface:")
+    title = found.addAction(tr("Switch to FreeCAD's interface:"))
     title.setEnabled(False)
     for name, text in workbenches():
         action = found.addAction(text)
         action.setData(name)
-        action.setToolTip("FreeCAD's %s with its own menus and toolbars" % text)
+        action.setToolTip(tr("FreeCAD's {workbench} with its own menus and toolbars", workbench=text))
         action.triggered.connect(lambda *_a, n=name: QtCore.QTimer.singleShot(0, lambda: switch(n)))
     return found
 
@@ -97,16 +98,16 @@ def _main():
 def back_bar():
     bar = _main().findChild(QtWidgets.QToolBar, BAR)
     if bar is None:
-        bar = QtWidgets.QToolBar("Back to Fission 180", _main())
+        bar = QtWidgets.QToolBar(tr("Back to Fission 180"), _main())
         bar.setObjectName(BAR)
         bar.setMovable(False)
         bar.toggleViewAction().setVisible(False)  # not listed, never saved as hidden
         button = QtWidgets.QToolButton()
         button.setObjectName("Fission180BackButton")
-        button.setText("Back to Fission 180")
+        button.setText(tr("Back to Fission 180"))
         button.setIcon(ui_icon("qa_home"))
         button.setToolButtonStyle(QtCore.Qt.ToolButtonTextBesideIcon)
-        button.setToolTip("Leave FreeCAD's interface: Fission 180's ribbon, browser and timeline")
+        button.setToolTip(tr("Leave FreeCAD's interface: Fission 180's ribbon, browser and timeline"))
         button.clicked.connect(lambda *_: QtCore.QTimer.singleShot(0, back))
         bar.addWidget(button)
         _main().addToolBar(QtCore.Qt.TopToolBarArea, bar)
@@ -141,9 +142,9 @@ def follow(name):
 class FreeCADToolsCommand:
     def GetResources(self):
         return {
-            "MenuText": "FreeCAD Tools",
-            "ToolTip": "All of FreeCAD's tools: switch to one of its workbenches (Part Design, "
-            "Part, TechDraw, FEM...). Your designs stay open; Back to Fission 180 returns.",
+            "MenuText": tr("FreeCAD Tools"),
+            "ToolTip": tr("All of FreeCAD's tools: switch to one of its workbenches (Part Design, "
+            "Part, TechDraw, FEM...). Your designs stay open; Back to Fission 180 returns."),
             "Pixmap": ui_icon_path("freecad_tools"),
         }
 
@@ -162,8 +163,8 @@ class FreeCADToolsCommand:
 class BackCommand:
     def GetResources(self):
         return {
-            "MenuText": "Back to Fission 180",
-            "ToolTip": "Leave FreeCAD's interface: Fission 180's ribbon, browser and timeline",
+            "MenuText": tr("Back to Fission 180"),
+            "ToolTip": tr("Leave FreeCAD's interface: Fission 180's ribbon, browser and timeline"),
             "Pixmap": ui_icon_path("qa_home"),
         }
 

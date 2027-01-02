@@ -13,13 +13,14 @@
 #   2d. FreeCAD's own tests (--only freecad, for a program we compiled: freecad_tests.py)
 #
 #   tools/fission180/run_tests.sh [--freecad DIR] [--out DIR]
-#                               [--only unit|golden|headless|sim|recognize|speed|freecad|gui|gui-base|scenarios|base|checks]
+#                               [--only unit|golden|headless|sim|recognize|speed|freecad|languages|gui|gui-base|scenarios|base|checks]
 #                               [--scenario NAME[,NAME...]]   (files of Fission180Tests/gui/
 #                                                   scenarios, each in a fresh profile)
 #                               [--shard K/N]       (the K-th of N shares of the scenarios, or of --only unit)
 #                               [--repeat N]        (the scenarios N times each)
 #                               [--red-of FILE]     (of the share only what was red in the last run)
 #                               [--stress]          (on a slow machine on purpose)
+#                               [--language CODE]   (the program with a window in this language)
 #
 # --freecad  folder from tools/fission180/get_freecad.sh (default .fission180-cache/freecad),
 #            an unpacked Fission 180 AppImage, or a Fission 180 install prefix containing
@@ -44,10 +45,16 @@
 #            loops (default 2) share with them.
 #            A scenario that waits for the app's state passes just as well when slow; one
 #            that waits a fixed time shows its race here first.
+# --language the parts with a window (gui-base, scenarios) run in this language: xx is a made-up one, every
+#            translated text in brackets and longer, xr the same from right to left, de ... a real one. The
+#            tests read English in every language (fission180/i18n_qt.py), so what passes in English
+#            must pass in it. With FISSION180_UNSHOWN=/path/list.txt the texts that are not translated are
+#            added to that file (Fission180Tests/gui/unshown.py). FISSION180_LANGUAGE=xx does the same
 #
 # FreeCAD runs with a throw-away user profile, so your own FreeCAD settings are untouched.
 set -uo pipefail
 LC_COLLATE=C  # the same scenario order everywhere
+export FISSION180_LANGUAGE="${FISSION180_LANGUAGE:-en}"  # the tests read English, whatever this computer's language is
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 FREECAD_DIR="${REPO}/.fission180-cache/freecad"
@@ -58,6 +65,7 @@ SHARD_COUNT=1
 REPEAT=1
 STRESS=0
 RED_OF=""
+export FISSION180_LANGUAGE="${FISSION180_LANGUAGE:-en}"  # the tests read English, whatever this computer's language is
 while [ $# -gt 0 ]; do
     case "$1" in
         --freecad) FREECAD_DIR="$2"; shift 2 ;;
@@ -71,6 +79,7 @@ while [ $# -gt 0 ]; do
             fi
             shift 2 ;;
         --stress) STRESS=1; shift ;;
+        --language) FISSION180_LANGUAGE="$2"; shift 2 ;;
         --red-of) RED_OF="$2"; shift 2 ;;
         --shard)
             SHARD_INDEX="${2%/*}"; SHARD_COUNT="${2#*/}"
@@ -178,7 +187,7 @@ run_unit() {
     # failed and why (unit.log has everything)
     local share="1/1"  # (--shard counts here only with --only unit; else it means the scenarios)
     [ "${ONLY}" = unit ] && share="${SHARD_INDEX}/${SHARD_COUNT}"
-    python3 "${REPO}/tools/fission180/unit_parallel.py" --log "${OUT}/unit.log" --share "${share}" || FAILED+=("unit")
+    FISSION180_LANGUAGE=en python3 "${REPO}/tools/fission180/unit_parallel.py" --log "${OUT}/unit.log" --share "${share}" || FAILED+=("unit")
 }
 
 need_freecad() {
@@ -277,6 +286,17 @@ EOF_REBUILD
         > "${OUT}/rebuild-mcp.log" 2>&1 || FAILED+=("rebuild e2e (MCP)")
     grep -aoE "\[Fission 180\] rebuild-mcp (FAIL|summary).*" "${OUT}/rebuild-mcp.log"
     run_recognize  # (at-recognize, beta 3: part of --only headless and base)
+    run_languages  # (part of --only headless and base)
+}
+
+# A design is the same file in every language: models, AI tools and exports in English, a pseudo language, German and
+# Arabic, each opened and changed in another one (Fission180Tests/headless/languages_check.py). Also --only languages.
+run_languages() {
+    echo "== [Fission 180] the same design in every language (headless)"
+    need_freecad languages || return
+    timeout 1800 python3 "${MODULE}/Fission180Tests/headless/languages_check.py" --out "${OUT}" -- "${FC_CMD[@]}" \
+        > "${OUT}/languages.log" 2>&1 || FAILED+=("languages")
+    grep -aoE "\[Fission 180\] languages (FAIL|summary).*" "${OUT}/languages.log"
 }
 
 # Auto Timeline (beta 3, at-recognize): parts built, sent through STEP / STL and back,
@@ -431,7 +451,34 @@ run_gui_base() {
         FISSION180_QUIT_CASE="${case}" run_gui_script quit quit_gui.py \
             "quit-${case}.log" "quit-${case}.json"
     done
+    run_gui_languages
     return 0
+}
+
+# The same clicks in a window in English and in a program where nothing is: our texts in the pseudo language, FreeCAD's
+# in German, a German computer (1,5 for 1.5). The designs they leave must be the same files
+# (Fission180Tests/saved_design.py, docs/fission180/dev/languages-neutral.md; without a window: languages_check.py).
+LANGUAGE_SCENARIOS="hole drawing_workflow joints_components languages_ai"
+run_gui_languages() {
+    local out="${OUT}/languages-gui" name german="${MODULE}/Fission180Tests/fixtures/german.user.cfg"
+    echo "== [Fission 180] GUI: the same design in every language"
+    rm -rf "${out}"
+    mkdir -p "${out}"
+    localedef -i de_DE -f UTF-8 "${out}/de_DE.UTF-8" 2>/dev/null
+    for name in ${LANGUAGE_SCENARIOS}; do
+        FISSION180_LANGUAGE=en FISSION180_KEEP_DESIGNS="${out}/en" \
+            run_one_scenario "${MODULE}/Fission180Tests/gui/scenarios/${name}.py" "${name}" "${out}/english" "" &
+        (
+            if [ -d "${out}/de_DE.UTF-8" ]; then
+                export LOCPATH="${out}" LC_ALL=de_DE.UTF-8 LANG=de_DE.UTF-8
+            fi
+            FISSION180_LANGUAGE=xx FISSION180_KEEP_DESIGNS="${out}/xx" SCENARIO_CFG="${german}" \
+                FISSION180_TEST_FREECAD_IN=German \
+                run_one_scenario "${MODULE}/Fission180Tests/gui/scenarios/${name}.py" "${name}" "${out}/other" ""
+        ) || FAILED+=("gui in another language: ${name}")
+        wait $! || FAILED+=("gui languages: ${name}")
+    done
+    python3 "${MODULE}/Fission180Tests/saved_design.py" "${out}/xx" "${out}/en" || FAILED+=("gui languages: the designs differ")
 }
 
 # Scenario tests (Fission180Tests/gui/scenarios/*.py, see harness.py): each one a
@@ -448,6 +495,7 @@ run_one_scenario() {
     if [ -f "${MODULE}/Fission180Tests/fixtures/${name}.user.cfg" ]; then
         cp "${MODULE}/Fission180Tests/fixtures/${name}.user.cfg" "${profile}/user.cfg"
     fi
+    [ -n "${SCENARIO_CFG:-}" ] && cp "${SCENARIO_CFG}" "${profile}/user.cfg"  # (run_gui_languages)
     # Through the launcher: a scenario that does not even load fails at once instead of
     # leaving FreeCAD open until the timeout. The harness ends a stuck step itself (with
     # what was on screen) long before this 15-minute kill (screenshots.sh, which waits for whole
@@ -632,11 +680,12 @@ case "${ONLY}" in
     freecad) run_freecad ;;
     gui) run_gui ;;
     gui-base) run_gui_base ;;
+    languages) run_languages; run_gui_languages ;;
     scenarios) run_scenarios ;;
     base) run_unit; run_golden; run_headless; run_sim; run_gui_base ;;
     checks) run_golden; run_headless; run_sim; run_gui_base ;;
     "") run_unit; run_golden; run_headless; run_sim; run_gui ;;
-    *) echo "--only must be unit, golden, headless, sim, recognize, speed, freecad, gui, gui-base, scenarios, base or checks" >&2; exit 2 ;;
+    *) echo "--only must be unit, golden, headless, sim, recognize, speed, freecad, languages, gui, gui-base, scenarios, base or checks" >&2; exit 2 ;;
 esac
 
 echo "== [Fission 180] reports in ${OUT}"

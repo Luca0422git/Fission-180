@@ -5,6 +5,7 @@ its original (the same pairs FreeCAD's SketchObject::addSymmetric makes when ask
 symmetry constraints, which its Python binding cannot ask for)."""
 
 import math
+from .i18n import tfmt, tjoin, tr, trn
 
 LINE = "Part::GeomLineSegment"
 CIRCLE = "Part::GeomCircle"
@@ -236,37 +237,57 @@ def substitution_order(candidates):
     return [c[0] for c in sorted(usable, key=lambda c: (not c[2], c[0]))]
 
 
+# the constraints a mirror ties or takes out, for a note
+CONSTRAINT_NAMES = {
+    "Symmetric": tr("Symmetric"),
+    "Equal": tr("Equal"),
+    "Coincident": tr("Coincident"),
+    "PointOnObject": tr("PointOnObject"),
+    "Horizontal": tr("Horizontal"),
+    "Vertical": tr("Vertical"),
+    "Parallel": tr("Parallel"),
+    "Perpendicular": tr("Perpendicular"),
+}
+
+
 def link_words(before, target, after, kept, replaced):
     """What tying the curves that were already there did, in words (no curve numbers: the
     caller says which curves): before / target / after are the sketch's degrees of freedom
     before, with every tie (redundant ones counted once) and now; kept: the kinds of the
     ties kept; replaced: the kinds of the constraints a tie took the place of."""
     if target is None or before is None or after is None:
-        return "nothing to tie"
+        return tr("nothing to tie")
     if target >= before:
-        return "already held symmetric by the sketch's own constraints (nothing to tie)"
+        return tr("already held symmetric by the sketch's own constraints (nothing to tie)")
     if after >= before:
-        return "could not be tied: every tie would repeat or fight what the sketch says"
+        return tr("could not be tied: every tie would repeat or fight what the sketch says")
     counts = {}
     for kind in kept:
         counts[kind] = counts.get(kind, 0) + 1
-    shown = []
+    ties = []
     for kind in ("Symmetric", "Equal", "Coincident", "PointOnObject"):
         if counts.get(kind):
-            shown.append(kind if counts[kind] == 1 else "%s x%d" % (kind, counts[kind]))
-    text = "tied symmetric"
-    if shown:
-        text += " (%s)" % ", ".join(shown)
+            name = CONSTRAINT_NAMES[kind]
+            ties.append(name if counts[kind] == 1 else tfmt("{name} x{count}", name=name, count=counts[kind]))
+    if ties:
+        said = [tr("tied symmetric ({constraints})", constraints=tjoin(", ", ties))]
+    else:
+        said = [tr("tied symmetric")]
     if replaced:
-        names = sorted(set(replaced))
-        text += "; %s that would now say the same twice %s taken out" % (
-            " and ".join("a %s" % n for n in names) if len(replaced) == 1 else
-            "%d constraints (%s)" % (len(replaced), ", ".join(names)),
-            "was" if len(replaced) == 1 else "were",
+        names = [CONSTRAINT_NAMES.get(kind, kind) for kind in sorted(set(replaced))]
+        said.append(
+            trn(
+                "a {constraints} that would now say the same twice was taken out",
+                "{n} constraints ({constraints}) that would now say the same twice were taken out",
+                len(replaced),
+                constraints=tjoin(", ", names),
+            )
         )
     if after > target:
-        text += "; %d degree(s) of freedom of the mirror could not be tied" % (after - target)
-    return text
+        said.append(
+            tr("{count} degree(s) of freedom of the mirror could not be tied", count=after - target)
+        )
+    return tjoin("; ", said)
 
 
 def _numbers(curves):
@@ -282,8 +303,9 @@ def landed_text(landed, words, numbers=False):
     others = sorted((g, t) for g, t in landed.items() if g != t)
     selves = sorted(g for g, t in landed.items() if g == t)
     parts = []
-    if others:
-        if numbers:
+    if numbers:  # (for the AI: English)
+        # no-tr: begin
+        if others:
             parts.append(
                 "%s already there (the mirror image%s of %s)"
                 % (
@@ -292,20 +314,32 @@ def landed_text(landed, words, numbers=False):
                     _numbers([g for g, _t in others]),
                 )
             )
-        else:
-            parts.append(
-                "the mirror image of %d curve%s was already there"
-                % (len(others), "" if len(others) == 1 else "s")
-            )
-    if selves:
-        own = "is its own mirror image" if len(selves) == 1 else "are their own mirror images"
-        if numbers:
+        if selves:
+            own = "is its own mirror image" if len(selves) == 1 else "are their own mirror images"
             parts.append("%s %s" % (_numbers(selves), own))
-        else:
-            parts.append("%d curve%s %s" % (len(selves), "" if len(selves) == 1 else "s", own))
-    head = " and ".join(parts)
-    head = head[:1].upper() + head[1:]
-    return "%s, so no copy was made: %s." % (head, words)
+        head = " and ".join(parts)
+        return "%s, so no copy was made: %s." % (head[:1].upper() + head[1:], words)
+        # no-tr: end
+    if others:
+        parts.append(
+            trn(
+                "The mirror image of {n} curve was already there",
+                "The mirror image of {n} curves was already there",
+                len(others),
+            )
+        )
+    if selves:
+        parts.append(
+            trn("{n} curve is its own mirror image", "{n} curves are their own mirror images", len(selves))
+        )
+    if len(parts) == 2:
+        return tr(
+            "{already_there} and {own_images}, so no copy was made: {ties}.",
+            already_there=parts[0],
+            own_images=parts[1],
+            ties=words,
+        )
+    return tr("{reason}, so no copy was made: {ties}.", reason=tjoin("", parts), ties=words)
 
 
 KEPT = ("InternalAlignment", "Coincident")

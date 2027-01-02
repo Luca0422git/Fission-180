@@ -28,6 +28,7 @@ apart (no tidy-up of faces in one plane: it would merge them again).
 import FreeCAD as App
 
 from . import bodies, change_log, curves, presspull_core, seam_edges, stood
+from .i18n import tr
 
 TYPE = "PartDesign::FeaturePython"
 FISSION180_TYPE = "SplitFace"
@@ -37,9 +38,9 @@ LINE_TYPES = ("App::Line", "PartDesign::Line", "Part::DatumLine")
 ROUND_SURFACES = ("Cylinder", "Cone", "Toroid", "SurfaceOfRevolution")
 SPLIT_TYPES = ("surface", "vector", "closest")
 SPLIT_TYPE_LABELS = {
-    "surface": "Split with Surface",
-    "vector": "Along Vector",
-    "closest": "Closest Point",
+    "surface": tr("Split with Surface"),
+    "vector": tr("Along Vector"),
+    "closest": tr("Closest Point"),
 }
 DEFAULTS = {
     "faces": None,
@@ -466,8 +467,8 @@ def tool_curves(tool):
     if bodies.is_body(obj):
         return list(_design_shape(obj).Edges)
     raise SplitFaceError(
-        "Along Vector and Closest Point project curves: pick a sketch, a sketch curve, an "
-        "edge or a face (its edges)."
+        tr("Along Vector and Closest Point project curves: pick a sketch, a sketch curve, an "
+        "edge or a face (its edges).")
     )
     return [Part.Shape()]
 
@@ -500,12 +501,12 @@ def tool_surface(tool, extend, around):
             moved.translate(normal * -size)
             swept.append(moved.extrude(normal * (2 * size)))
         if not swept:
-            raise SplitFaceError("The sketch has no curves to split with.")
+            raise SplitFaceError(tr("The sketch has no curves to split with."))
         return Part.makeCompound(swept)
     if bodies.is_body(obj) or (not sub and obj.isDerivedFrom("Part::Feature")):
         shape = _design_shape(obj)
         if shape.isNull():
-            raise SplitFaceError("%s has no faces to split with." % obj.Label)
+            raise SplitFaceError(tr("{name} has no faces to split with.", name=obj.Label))
         return Part.makeCompound(shape.Faces)
     if sub.startswith("Face"):
         face = _global(obj, obj.Shape.getElement(sub))
@@ -524,7 +525,7 @@ def tool_surface(tool, extend, around):
                     0
                 ]
         return face
-    raise SplitFaceError("Split with a sketch, a plane, a face or a body.")
+    raise SplitFaceError(tr("Split with a sketch, a plane, a face or a body."))
 
 
 def _plane(point, normal, around, size):
@@ -690,19 +691,19 @@ def split_edges(faces, options, around):
             try:
                 found += _crossing_edges(face, surface, drawn)
             except Exception as exc:
-                raise SplitFaceError("The splitting tool cannot be crossed with a face: %s" % exc)
+                raise SplitFaceError(tr("The splitting tool cannot be crossed with a face: {error}", error=str(exc)))
     else:
         curves_ = tool_curves(tool)
         if not curves_:
-            raise SplitFaceError("The splitting tool has no curves to project.")
+            raise SplitFaceError(tr("The splitting tool has no curves to project."))
         for face in faces:
             try:
                 if kind == "vector":
                     direction = direction_of(options["direction"])
                     if direction is None:
                         raise NeedsPick(
-                            "Pick the direction: a straight edge, a flat face, a plane or an "
-                            "axis."
+                            tr("Pick the direction: a straight edge, a flat face, a plane or an "
+                            "axis.")
                         )
                     # curve by curve: OpenCASCADE projects an edge or a wire, never several
                     # curves in one compound ("projected shape is neither wire nor edge":
@@ -716,7 +717,7 @@ def split_edges(faces, options, around):
             except SplitFaceError:
                 raise
             except Exception as exc:
-                raise SplitFaceError("The tool cannot be projected onto a face: %s" % exc)
+                raise SplitFaceError(tr("The tool cannot be projected onto a face: {error}", error=str(exc)))
     return [e for e in found if e.Length > 1e-6]
 
 
@@ -751,8 +752,8 @@ def split(base, faces, options):
     edges = split_edges(faces, options, base)
     if not edges:
         raise SplitFaceError(
-            "The splitting tool does not cross the faces. Pick a tool that crosses them, "
-            "turn on Extend Splitting Tool, or try another Split Type."
+            tr("The splitting tool does not cross the faces. Pick a tool that crosses them, "
+            "turn on Extend Splitting Tool, or try another Split Type.")
         )
     try:
         for _try in range(4):
@@ -769,33 +770,33 @@ def split(base, faces, options):
             edges = dividing  # (again without the loose ends: a stub can hang on a stub)
             if not edges:
                 raise SplitFaceError(
-                    "The splitting tool ends in the middle of the face, so it does not divide "
-                    "it. Draw it right across, or turn on Extend Splitting Tool."
+                    tr("The splitting tool ends in the middle of the face, so it does not divide "
+                    "it. Draw it right across, or turn on Extend Splitting Tool.")
                 )
     except SplitFaceError:
         raise
     except Exception as exc:
-        raise SplitFaceError("The faces cannot be split there: %s" % exc)
+        raise SplitFaceError(tr("The faces cannot be split there: {error}", error=str(exc)))
     if not base.Solids:
         return _split_open(base, result)  # a surface body (surface-4)
     solids = [s for s in result.Solids if s.Volume > TOL]
     if len(solids) != len(base.Solids) or not solids:
-        raise SplitFaceError("Splitting the faces broke the solid. Try another splitting tool.")
+        raise SplitFaceError(tr("Splitting the faces broke the solid. Try another splitting tool."))
     out = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
     if not out.isValid():
-        raise SplitFaceError("Splitting the faces gave an invalid solid. Try another tool.")
+        raise SplitFaceError(tr("Splitting the faces gave an invalid solid. Try another tool."))
     if any(type(e.Curve).__name__ == "BSplineCurve" for e in edges) and (
         presspull_core._clean(base) and not presspull_core._clean(out)
     ):
         # (a ball or a cone across the seam of a round wall: half of the cut-out face missing)
         raise SplitFaceError(
-            "OpenCASCADE cannot divide this round face cleanly with that tool. Split with a "
-            "sketch of the outline instead (Along Vector)."
+            tr("OpenCASCADE cannot divide this round face cleanly with that tool. Split with a "
+            "sketch of the outline instead (Along Vector).")
         )
     if len(out.Faces) <= len(base.Faces):
         raise SplitFaceError(
-            "The splitting tool only touches the faces' edges: nothing to split. Pick a tool "
-            "that crosses them."
+            tr("The splitting tool only touches the faces' edges: nothing to split. Pick a tool "
+            "that crosses them.")
         )
     return out
 
@@ -814,13 +815,13 @@ def _split_open(base, result):
         [f for f in base.Faces if not base.ancestorsOfType(f, Part.Shell)]
     )
     if out.isNull() or not out.Faces or pieces != before:
-        raise SplitFaceError("Splitting the faces broke the surface. Try another splitting tool.")
+        raise SplitFaceError(tr("Splitting the faces broke the surface. Try another splitting tool."))
     if abs(out.Area - base.Area) > 1e-6 * max(1.0, base.Area):
-        raise SplitFaceError("Splitting the faces changed the surface. Try another tool.")
+        raise SplitFaceError(tr("Splitting the faces changed the surface. Try another tool."))
     if len(out.Faces) <= len(base.Faces):
         raise SplitFaceError(
-            "The splitting tool only touches the faces' edges: nothing to split. Pick a tool "
-            "that crosses them."
+            tr("The splitting tool only touches the faces' edges: nothing to split. Pick a tool "
+            "that crosses them.")
         )
     return out
 
@@ -841,6 +842,7 @@ class SplitFaceFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkSub", "Faces", "The faces divided")
         add("App::PropertyLinkSubGlobal", "Tool", "The splitting tool")
         if add("App::PropertyBool", "Extend", "Extend Splitting Tool"):
@@ -849,6 +851,7 @@ class SplitFaceFeature:
             obj.SplitType = list(SPLIT_TYPES)
             obj.SplitType = "surface"
         add("App::PropertyLinkSubGlobal", "Direction", "Along Vector's direction")
+        # no-tr: end
         bodies.mark(obj, FISSION180_TYPE)
         try:
             install()  # the steps after a Split Face keep it split (also without the GUI)
@@ -869,15 +872,15 @@ class SplitFaceFeature:
     def _build(self, obj):
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Faces:
-            raise SplitFaceError("There is no solid or surface before this step.")
+            raise SplitFaceError(tr("There is no solid or surface before this step."))
         curves.refind(obj, ("Faces",))
         link = obj.Faces
         if not link or not link[1]:
-            raise SplitFaceError("Select the faces to split.")
+            raise SplitFaceError(tr("Select the faces to split."))
         tool = obj.Tool
         if not tool or tool[0] is None:
             raise SplitFaceError(
-                "Its splitting tool is gone (deleted?). Edit the Split Face and pick a tool."
+                tr("Its splitting tool is gone (deleted?). Edit the Split Face and pick a tool.")
             )
         source, names = link[0], list(link[1])
         body = bodies.body_of(obj)
@@ -888,8 +891,8 @@ class SplitFaceFeature:
                 faces.append(_global(source, source.Shape.getElement(name)))
             except Exception:
                 raise SplitFaceError(
-                    "The face %s no longer exists (an earlier step changed the model). Edit "
-                    "the Split Face and pick the faces again." % name
+                    tr("The face {name} no longer exists (an earlier step changed the model). Edit "
+                    "the Split Face and pick the faces again.", name=name)
                 )
         direction = obj.Direction
         options = with_defaults(
@@ -920,11 +923,11 @@ class SplitFaceFeature:
 
 def check(options):
     if not options["faces"] or not options["faces"][1]:
-        raise NeedsPick("Select the faces to split.")
+        raise NeedsPick(tr("Select the faces to split."))
     if options["tool"] is None:
-        raise NeedsPick("Select the splitting tool: a sketch, a plane, a face or a body.")
+        raise NeedsPick(tr("Select the splitting tool: a sketch, a plane, a face or a body."))
     if options["split_type"] == "vector" and options["direction"] is None:
-        raise NeedsPick("Select the direction: a straight edge, a flat face, a plane or an axis.")
+        raise NeedsPick(tr("Select the direction: a straight edge, a flat face, a plane or an axis."))
 
 
 @stood.asked_for("feature")
@@ -935,7 +938,7 @@ def build(options, feature=None, name="SplitFace"):
     source, names = options["faces"]
     body = bodies.body_of(source)
     if body is None:
-        raise SplitFaceError("The faces must be faces of a body.")
+        raise SplitFaceError(tr("The faces must be faces of a body."))
     if feature is not None and bodies.alive(feature) and bodies.body_of(feature) is not body:
         bodies.remove_step(feature)
         feature = None

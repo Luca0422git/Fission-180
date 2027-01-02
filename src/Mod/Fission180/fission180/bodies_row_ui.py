@@ -15,7 +15,16 @@ and the click rules are extrude_bodies_core.py. Never lets an exception out (war
 from . import bodies, extrude_bodies, log, warn
 from . import extrude_bodies_core as core
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
+# what a dialog calls what it makes, inside a sentence (the primitives' names come as they are: primitives.word)
+WHAT = {
+    "part": tr("part", about="noun: what a code makes"),
+    "loft": tr("loft", about="noun"),
+    "pipe": tr("pipe", about="noun"),
+    "revolve": tr("revolve", about="noun"),
+    "sweep": tr("sweep", about="noun"),
+}
 OPENING = 0.08  # seconds an opening dialog asks about the bodies in the way; the rest is asked once it is open
 
 
@@ -74,11 +83,11 @@ class BodiesRow:
     def __init__(self, panel, form, field, what):
         self.panel = panel
         self.field = field
-        self.what = what
+        self.what = WHAT.get(what, what)
         self.label = QtWidgets.QLabel(core.row_label("cut"))
         field.button.setToolTip(
-            "The bodies this %s changes. Click here, then click a body in the view to leave "
-            "it out or take it back." % what
+            tr("The bodies this {what} changes. Click here, then click a body in the view to leave "
+            "it out or take it back.", what=self.what)
         )
         form.addRow(self.label, field.widget)
         self.names = QtWidgets.QLabel("")
@@ -244,8 +253,7 @@ class BodiesRow:
         names = core.participants(touched, self.excluded)
         if touched and not names:
             raise ValueError(
-                "%s is empty. Click it, then click a body to take it back."
-                % core.row_label(operation)
+                tr("{row} is empty. Click it, then click a body to take it back.", row=core.row_label(operation))
             )
         found = [self.panel.doc.getObject(n) for n in names]
         return [b for b in found if b is not None]
@@ -281,14 +289,15 @@ class BodiesRow:
             labels = [obj.Label if obj is not None else n for n, obj in zip(names, found)]
         self.field.set_text(core.count_text(len(labels)))
         elsewhere = self._elsewhere() if operation == "join" else ""
-        text = extrude_bodies.row_text(labels, operation, "The %s goes through no body." % self.what, elsewhere)
-        if not labels:
-            if self.hidden:  # (wave 7, fix-10) it reaches hidden bodies: say so
-                text = text.replace("no body", "no shown body")
-                if operation == "join":  # (a refused Cut says it in the dialog's message)
-                    text += "\n" + extrude_bodies.hidden_note(self.hidden, operation)
+        if self.hidden:  # (wave 7, fix-10) it reaches hidden bodies: say so
+            passes = tr("The {what} goes through no shown body.", what=self.what)
+        else:
+            passes = tr("The {what} goes through no body.", what=self.what)
+        text = extrude_bodies.row_text(labels, operation, passes, elsewhere, bool(self.hidden))
+        if not labels and self.hidden and operation == "join":  # (a refused Cut says it in the dialog's message)
+            text += "\n" + extrude_bodies.hidden_note(self.hidden, operation)
         if active:
-            text += "\nClick a body to leave it out or take it back."
+            text += "\n" + tr("Click a body to leave it out or take it back.")
         self.names.setText(text)
 
     def _elsewhere(self):
@@ -391,11 +400,11 @@ class BodiesRow:
         body = bodies.body_of(obj)
         solid = bodies.is_body(obj) or "BaseFeature" in obj.PropertiesList
         if body is None or not solid:  # a sketch or a plane is no body
-            return "Click a body to leave it out or take it back."
+            return tr("Click a body to leave it out or take it back.")
         touched = self.touched(operation) or []
         excluded, what = core.toggle(touched, self.excluded, body.Name)
         if what == "not_in_way":
-            return "%s is not in the %s's way, so it cannot change it." % (body.Label, self.what)
+            return tr("{body} is not in the {what}'s way, so it cannot change it.", body=body.Label, what=self.what)
         self.excluded = excluded
         log(
             "%s: %s %s" % (self.what, body.Label, "left out" if what == "dropped" else "taken back")

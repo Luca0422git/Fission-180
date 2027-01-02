@@ -13,6 +13,7 @@ D  Create Face Group: a click; OK: two groups. Undo twice: the ring again.
 """
 
 import math
+import re
 
 import FreeCAD as App
 
@@ -119,7 +120,7 @@ def a_painted():
     h.check("the mesh was read once, no list of all its faces", calls["read"] == 1
             and calls["topology"] == 0, calls)
     h.check("Before / After from the background check", calls["analyze"] == 0
-            and "100,000" in p.info.text().replace("100000", "100,000"), (calls, p.info.text()))
+            and re.search("100[\u00a0 ,]?000", p.info.text()), (calls, p.info.text()))
 
 
 # -- B ----------------------------------------------------------------------------------------

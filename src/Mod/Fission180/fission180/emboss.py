@@ -40,6 +40,7 @@ from . import kernel_offset, stood
 from . import emboss_core as core
 from . import extrude, flat_faces, warn
 from . import merge_faces
+from .i18n import tr, trn
 
 TYPE = "PartDesign::FeaturePython"
 KIND = "Emboss"
@@ -68,22 +69,22 @@ def profile_frame(profiles, body):
     """(faces, origin, normal, x axis, y axis) of the profiles in `body`'s coordinates:
     the faces to wrap and the profile's own axes (its sketch's) at the middle of them."""
     if not profiles:
-        raise EmbossError("Pick a sketch profile: click inside a closed sketch area or a text.")
+        raise EmbossError(tr("Pick a sketch profile: click inside a closed sketch area or a text."))
     to_body = stood.place_of(body).inverse() if body is not None else App.Placement()
     faces = []
     for obj, sub in profiles:
         try:
             found = extrude.local_faces(obj, sub)
         except Exception as exc:
-            raise EmbossError("%s cannot be used: %s" % (obj.Label, exc))
+            raise EmbossError(tr("{profile} cannot be used: {error}", profile=obj.Label, error=str(exc)))
         for face in found:
             face = extrude._to_global(face, obj).copy()
             face.transformShape(to_body.toMatrix())
             faces.append(face)
     if not faces:
         raise EmbossError(
-            "The picked profile has no closed area. Close the sketch's outline, or use a font "
-            "that is not a single-line one."
+            tr("The picked profile has no closed area. Close the sketch's outline, or use a font "
+            "that is not a single-line one.")
         )
     first = profiles[0][0]
     if extrude.is_sketch(first) or _is_text(first):
@@ -100,7 +101,7 @@ def profile_frame(profiles, body):
     # (the middle of the box lies in the profiles' plane)
     for face in faces:
         if abs(face_normal_at_middle(face).dot(normal)) < 1.0 - 1e-6:
-            raise EmbossError("All profiles must lie in one sketch plane.")
+            raise EmbossError(tr("All profiles must lie in one sketch plane."))
     return faces, origin, normal, x_axis, y_axis
 
 
@@ -230,7 +231,7 @@ class Wrap:
         dv = App.Vector(self.surface.getDN(self.u0, self.v0, 0, 1))
         if du.Length < 1e-12 or dv.Length < 1e-12:
             if self.kind != "other":
-                raise EmbossError("The profile lands on a pinched point of the face: move it.")
+                raise EmbossError(tr("The profile lands on a pinched point of the face: move it."))
             # (a ball's pole: a projection needs no parameter directions; any two do)
             du = self.face_normal.cross(App.Vector(1, 0, 0))
             if du.Length < 1e-6:
@@ -251,9 +252,9 @@ class Wrap:
         self.affine = self.kind in ("plane", "cylinder")
         if self.kind == "other":
             self.note = (
-                "This face is curved in two directions: the profile is projected onto it "
+                tr("This face is curved in two directions: the profile is projected onto it "
                 "along the sketch's direction (Fusion wraps only onto flat, cylindrical and "
-                "conical faces). Letters stretch where the face is steep."
+                "conical faces). Letters stretch where the face is steep.")
             )
 
     def _anchor(self):
@@ -297,7 +298,7 @@ class Wrap:
             if best is None or d < best[0]:
                 best = (d, App.Vector(points[0][0]), face)
         if best is None:
-            raise EmbossError("The profile cannot be laid onto the picked faces.")
+            raise EmbossError(tr("The profile cannot be laid onto the picked faces."))
         return best[1], best[2]
 
     # -- maps ----------------------------------------------------------------------------------
@@ -340,8 +341,8 @@ class Wrap:
         hits = [v.Point for v in section.Vertexes] if section is not None else []
         if not hits:
             raise EmbossError(
-                "Part of the profile does not land on the face: move it (Horizontal / "
-                "Vertical Distance) or make it smaller."
+                tr("Part of the profile does not land on the face: move it (Horizontal / "
+                "Vertical Distance) or make it smaller.")
             )
         hit = min(hits, key=lambda q: (q - self.anchor).Length)
         return self.surface.parameter(hit)
@@ -483,7 +484,7 @@ def _on_axis(origin, targets, normal):
     from there (FromAxis), so that each distance from the axis is a length round the face, however far out it is."""
     face = next((t for t in targets if surface_kind(t) == "cylinder"), None)
     if face is None or abs(App.Vector(face.Surface.Axis).dot(normal)) > 1e-7:
-        raise EmbossError("Measured from the axis: that needs a cylinder, and a sketch along its axis.")
+        raise EmbossError(tr("Measured from the axis: that needs a cylinder, and a sketch along its axis."))
     around = App.Vector(normal).cross(face.Surface.Axis).normalize()
     return origin - around * (origin - face.Surface.Center).dot(around)
 
@@ -507,9 +508,9 @@ def _check_on_face(profile_faces, wrap):
             break
     if outside:
         raise EmbossError(
-            "The profile goes past the edge of the picked face%s. Move it (Horizontal / "
-            "Vertical Distance), make it smaller, or pick the faces next to it too."
-            % ("s" if len(wrap.targets) > 1 else "")
+            trn("The profile goes past the edge of the picked face. Move it (Horizontal / "
+            "Vertical Distance), make it smaller, or pick the faces next to it too.", "The profile goes past the edge of the picked faces. Move it (Horizontal / "
+            "Vertical Distance), make it smaller, or pick the faces next to it too.", len(wrap.targets))
         )
 
 
@@ -526,8 +527,8 @@ def tool_shape(profile_faces, wrap, depth, effect):
             around = [sum(around, [])]
         if any(row and not core.fits_around(max(row) - min(row), wrap.surface.Radius) for row in around):
             raise EmbossError(
-                "The profile is longer than the way round the cylinder (%.1f mm): make it "
-                "smaller." % (2.0 * math.pi * wrap.surface.Radius)
+                tr("The profile is longer than the way round the cylinder ({length} mm): make it "
+                "smaller.", length="%.1f" % (2.0 * math.pi * wrap.surface.Radius))
             )
     _check_on_face(profile_faces, wrap)
     if wrap.kind == "other":
@@ -546,7 +547,7 @@ def tool_shape(profile_faces, wrap, depth, effect):
             else:
                 on = _face_on(face, wrap, base)
         except Exception as exc:
-            raise EmbossError("A profile could not be laid on the face: %s" % exc)
+            raise EmbossError(tr("A profile could not be laid on the face: {error}", error=str(exc)))
         try:
             if wrap.kind == "plane":
                 # a flat face: a straight prism along the face's normal
@@ -562,12 +563,11 @@ def tool_shape(profile_faces, wrap, depth, effect):
                 thick = kernel_offset.offset(on, reach, 1e-6, False, False, 0, 0, True)
         except Exception as exc:
             raise EmbossError(
-                "The profile cannot be made %s mm thick on this face: %s. Try a smaller depth."
-                % (_number(depth), exc)
+                tr("The profile cannot be made {depth} mm thick on this face: {error}. Try a smaller depth.", depth=_number(depth), error=str(exc))
             )
         found = [s for s in thick.Solids if s.Volume > TOL]
         if not found:
-            raise EmbossError("The profile made no solid on this face. Try a smaller depth.")
+            raise EmbossError(tr("The profile made no solid on this face. Try a smaller depth."))
         solids += found
     return Part.Compound(solids)
 
@@ -598,8 +598,8 @@ def _projected_tool(profile_faces, wrap, depth, effect):
                 hit = wrap.hit(p)
                 if hit is None:
                     raise EmbossError(
-                        "Part of the profile does not land on the face: move it (Horizontal "
-                        "/ Vertical Distance) or make it smaller."
+                        tr("Part of the profile does not land on the face: move it (Horizontal "
+                        "/ Vertical Distance) or make it smaller.")
                     )
                 spans.append((hit - p).dot(normal))
     margin = 5.0 * (depth + core.EPS) + 0.2
@@ -618,16 +618,15 @@ def _projected_tool(profile_faces, wrap, depth, effect):
             skins.append(_skin(target, into, thick))
         except Exception as exc:
             raise EmbossError(
-                "The face cannot be made %s mm thick here: %s. Try a smaller depth."
-                % (_number(depth), exc)
+                tr("The face cannot be made {depth} mm thick here: {error}. Try a smaller depth.", depth=_number(depth), error=str(exc))
             )
     try:
         tool = Part.Compound(prisms).common(Part.Compound(skins))
     except Exception as exc:
-        raise EmbossError("The profile cannot be laid onto this face: %s" % exc)
+        raise EmbossError(tr("The profile cannot be laid onto this face: {error}", error=str(exc)))
     found = [x for x in tool.Solids if x.Volume > TOL]
     if not found:
-        raise EmbossError("The profile made no solid on this face. Try a smaller depth.")
+        raise EmbossError(tr("The profile made no solid on this face. Try a smaller depth."))
     return Part.Compound(found)
 
 
@@ -657,9 +656,9 @@ def build(base_shape, profiles, targets, options, body=None):
     """(result shape, tool shape, Wrap) of an emboss on `base_shape` (body coordinates).
     `targets`: the faces (Part faces, body coordinates) to emboss on. Raises EmbossError."""
     if base_shape is None or base_shape.isNull() or not base_shape.Solids:
-        raise EmbossError("Emboss needs a solid before it in the timeline.")
+        raise EmbossError(tr("Emboss needs a solid before it in the timeline."))
     if not targets:
-        raise EmbossError("Pick the faces of the body to emboss on.")
+        raise EmbossError(tr("Pick the faces of the body to emboss on."))
     depth, effect = core.effect_of(options.get("depth", core.DEFAULT_DEPTH), options["effect"])
     core.check_depth(depth)
     faces, origin, normal, x_axis, y_axis = profile_frame(profiles, body)
@@ -676,17 +675,18 @@ def build(base_shape, profiles, targets, options, body=None):
             result = base_shape.cut(tool)
         result = merge_faces.refined(result)
     except Exception as exc:
-        raise EmbossError("The emboss could not be joined to the part: %s" % exc)
+        raise EmbossError(tr("The emboss could not be joined to the part: {error}", error=str(exc)))
     if result.isNull() or not result.Solids:
-        raise EmbossError("Nothing is left of the part. Make the deboss shallower.")
+        raise EmbossError(tr("Nothing is left of the part. Make the deboss shallower."))
     if len(result.Solids) > 1:
         raise EmbossError(
-            "The emboss would leave %d separate pieces; a body holds one solid. "
-            "Change the depth or the profile." % len(result.Solids)
+            trn("The emboss would leave {n} separate piece; a body holds one solid. "
+            "Change the depth or the profile.", "The emboss would leave {n} separate pieces; a body holds one solid. "
+            "Change the depth or the profile.", len(result.Solids))
         )
     solid = result.Solids[0]
     if abs(solid.Volume - base_shape.Volume) < 1e-9:
-        raise EmbossError("The emboss does not touch the part: pick the faces under the profile.")
+        raise EmbossError(tr("The emboss does not touch the part: pick the faces under the profile."))
     return solid, tool, wrap
 
 
@@ -768,6 +768,7 @@ class EmbossFeature:
 
     @staticmethod
     def ensure_properties(obj):
+        # no-tr: begin
         _add(obj, "App::PropertyLinkSubList", "Profiles", "The sketch profiles and texts")
         _add(obj, "App::PropertyLinkSubList", "Faces", "The faces to emboss on")
         if _add(obj, "App::PropertyEnumeration", "Effect", "Emboss adds, Deboss removes"):
@@ -782,6 +783,7 @@ class EmbossFeature:
         if _add(obj, "App::PropertyBool", "Refine", "Merge faces that end up in one plane"):
             obj.Refine = True
         if _add(obj, "App::PropertyBool", "FromAxis", "Lengths round a cylinder count from its axis, not from the middle"):
+        # no-tr: end
             obj.FromAxis = False
         if META not in obj.PropertiesList:
             obj.addProperty("App::PropertyString", META, "Fission180", "Remembered faces", 0)
@@ -797,7 +799,7 @@ class EmbossFeature:
     def execute(self, obj):
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
-            raise EmbossError("Emboss needs a solid before it in the timeline.")
+            raise EmbossError(tr("Emboss needs a solid before it in the timeline."))
         profiles = []
         for linked, subs in obj.Profiles:
             for sub in subs or [""]:
@@ -844,8 +846,8 @@ def target_faces(obj):
             hit = find_face(shape, sub, sigs.get(sub.lstrip("?")))
             if hit is None:
                 raise EmbossError(
-                    "The face %s the emboss was on is gone (an earlier step changed the "
-                    "part). Edit the emboss and pick the face again." % sub.lstrip("?")
+                    tr("The face {face} the emboss was on is gone (an earlier step changed the "
+                    "part). Edit the emboss and pick the face again.", face=sub.lstrip("?"))
                 )
             found.append(hit[1])
     return found
@@ -945,7 +947,7 @@ def apply(feature, base, profiles, face_names, options, formulas=None):
 def make(body, base, profiles, face_names, options, name="Emboss", formulas=None):
     """A new Emboss at the end of `body`, on `base` (normally body.Tip). Not recomputed."""
     if base is None or base.Shape.isNull() or not base.Shape.Solids:
-        raise EmbossError("Emboss needs a solid: make the part first.")
+        raise EmbossError(tr("Emboss needs a solid: make the part first."))
     obj = body.newObject(TYPE, name)
     EmbossFeature(obj)
     _attach_view_provider(obj)

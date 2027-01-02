@@ -1,0 +1,998 @@
+# Fission 180 in Korean (한국어): vr.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/android_update.py
+#: fission180/command_options.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_dialogs.py
+msgid "OK"
+msgstr "확인"
+
+#: fission180/android_update_core.py
+msgid "Could not reach GitHub, so Fission 180 could not look for updates. Check the internet connection."
+msgstr "GitHub에 연결하지 못해 Fission 180이 업데이트를 확인하지 못했습니다. 인터넷 연결을 확인하세요."
+
+#: fission180/android_update_core.py
+#: fission180/update_ui.py
+msgid "Could not read GitHub's answer, so Fission 180 could not look for updates. Try again later."
+msgstr "GitHub의 응답을 읽지 못해 Fission 180이 업데이트를 확인하지 못했습니다. 나중에 다시 시도하세요."
+
+#: fission180/android_update_core.py
+#: fission180/update_ui.py
+msgid "Fission 180 is already checking. Wait a moment."
+msgstr "Fission 180이 이미 확인하고 있습니다. 잠시 기다려 주세요."
+
+#: fission180/android_update_core.py
+#: fission180/update_core.py
+msgid "Fission 180 update"
+msgstr "Fission 180 업데이트"
+
+#: fission180/android_update_core.py
+msgid "Fission 180 {installed} is up to date."
+msgstr "Fission 180 {installed}: 최신 버전입니다."
+
+#: fission180/android_update_core.py
+msgid "Fission 180 {version} is out."
+msgstr "Fission 180 {version} 버전이 나왔습니다."
+
+#: fission180/android_update_core.py
+msgid "GitHub is limiting requests right now, so Fission 180 could not look for updates. Try again in an hour."
+msgstr "지금은 GitHub에서 요청을 제한하고 있어 Fission 180이 업데이트를 확인하지 못했습니다. 한 시간 뒤에 다시 시도하세요."
+
+#: fission180/android_update_core.py
+#: fission180/update_core.py
+msgid "GitHub's answer could not be read."
+msgstr "GitHub의 응답을 읽지 못했습니다."
+
+#: fission180/android_update_core.py
+#: fission180/update_core.py
+msgid "GitHub's answer was not a list of releases."
+msgstr "GitHub의 응답이 릴리스 목록이 아닙니다."
+
+#: fission180/android_update_core.py
+#: fission180/home_update_ui.py
+#: fission180/update_ui.py
+#: fission180/versions_ui.py
+msgid "Later"
+msgstr "나중에"
+
+#: fission180/android_update_core.py
+msgid "The browser is downloading Fission 180 {version}: open the download to install it over this app. Your designs and settings stay."
+msgstr "브라우저에서 Fission 180 {version} 버전을 다운로드하고 있습니다. 다운로드한 파일을 열어 이 앱 위에 설치하세요. 디자인과 설정은 그대로 유지됩니다."
+
+#: fission180/android_update_core.py
+#: fission180/home_update_ui.py
+#: fission180/ribbon_ui.py
+#: fission180/update_ui.py
+msgid "Update now"
+msgstr "지금 업데이트"
+
+#: fission180/android_update_core.py
+msgid "You have {installed}."
+msgstr "설치된 버전: {installed}."
+
+#: fission180/neon_boot.py
+msgid "ARMED"
+msgstr "가동됨"
+
+#: fission180/neon_boot.py
+msgid "CHARGED"
+msgstr "충전됨"
+
+#: fission180/neon_boot.py
+msgid "CLICK OR PRESS ANY KEY TO SKIP"
+msgstr "건너뛰려면 클릭하거나 아무 키나 누르세요"
+
+#: fission180/neon_boot.py
+msgid "CONSTRAINT SOLVER"
+msgstr "구속조건 솔버"
+
+#: fission180/neon_boot.py
+msgid "FISSION//180 CORE"
+msgstr "FISSION//180 코어"
+
+#: fission180/neon_boot.py
+msgid "GEOMETRY KERNEL"
+msgstr "형상 커널"
+
+#: fission180/neon_boot.py
+msgid "INITIALISING WORKSPACE"
+msgstr "작업공간 초기화 중"
+
+#: fission180/neon_boot.py
+msgid "LINKED"
+msgstr "연결됨"
+
+#: fission180/neon_boot.py
+msgid "NEON LATTICE"
+msgstr "네온 래티스"
+
+#: fission180/neon_boot.py
+msgid "ONLINE"
+msgstr "온라인"
+
+#: fission180/neon_boot.py
+msgid "READY"
+msgstr "준비 완료"
+
+#: fission180/neon_boot.py
+#: fission180/vr_menus_core.py
+msgid "WORKSPACE"
+msgstr "작업공간"
+
+#: fission180/neon_palette.py
+msgid "amber, after old amber terminals"
+msgstr "호박색, 옛 호박색 단말기에서 따온 색"
+
+#: fission180/neon_palette.py
+msgid "aqua and violet, after Ghost in the Shell"
+msgstr "아쿠아와 보라, 공각기동대에서 따온 색"
+
+#: fission180/neon_palette.py
+msgid "blood red and steel, after Cyberpunk 2077's corporation"
+msgstr "핏빛 빨강과 강철색, 사이버펑크 2077의 기업에서 따온 색"
+
+#: fission180/neon_palette.py
+msgid "cyan and orange, after Tron: Legacy"
+msgstr "시안과 주황, 영화 트론: 새로운 시작에서 따온 색"
+
+#: fission180/neon_palette.py
+msgid "falling-code green, after The Matrix"
+msgstr "떨어지는 코드의 녹색, 영화 매트릭스에서 따온 색"
+
+#: fission180/neon_palette.py
+msgid "gold and orange, after Deus Ex"
+msgstr "금색과 주황, 게임 데이어스 엑스에서 따온 색"
+
+#: fission180/neon_palette.py
+msgid "hot pink and cyan, the classic cyberpunk pair"
+msgstr "핫핑크와 시안, 사이버펑크의 대표적인 조합"
+
+#: fission180/neon_palette.py
+msgid "magenta and sunset orange, synthwave"
+msgstr "마젠타와 노을빛 주황, 신스웨이브"
+
+#: fission180/neon_palette.py
+msgid "magenta and teal, after Judy of Cyberpunk 2077"
+msgstr "마젠타와 틸, 사이버펑크 2077의 주디에게서 따온 색"
+
+#: fission180/neon_palette.py
+msgid "neon red and cyan-blue, after V of Cyberpunk 2077"
+msgstr "네온 빨강과 청록빛 파랑, 사이버펑크 2077의 V에게서 따온 색"
+
+#: fission180/neon_palette.py
+msgid "Night City"
+msgstr "나이트 시티"
+
+#: fission180/neon_palette.py
+msgid "orange haze and teal, after Blade Runner 2049"
+msgstr "주황빛 안개와 틸, 영화 블레이드 러너 2049에서 따온 색"
+
+#: fission180/neon_palette.py
+msgid "phosphor green, after Fallout"
+msgstr "형광 녹색, 게임 폴아웃에서 따온 색"
+
+#: fission180/neon_palette.py
+msgid "pink and aqua, after Hotline Miami"
+msgstr "분홍과 아쿠아, 게임 핫라인 마이애미에서 따온 색"
+
+#: fission180/neon_palette.py
+msgid "pink and cyan, vaporwave"
+msgstr "분홍과 시안, 베이퍼웨이브"
+
+#: fission180/neon_palette.py
+msgid "red and blue, after Stranger Things"
+msgstr "빨강과 파랑, 드라마 기묘한 이야기에서 따온 색"
+
+#: fission180/neon_palette.py
+msgid "red and sky blue, after Akira"
+msgstr "빨강과 하늘색, 아키라에서 따온 색"
+
+#: fission180/neon_palette.py
+msgid "Red Pill"
+msgstr "빨간 약"
+
+#: fission180/neon_palette.py
+msgid "The Grid"
+msgstr "그리드"
+
+#: fission180/neon_palette.py
+msgid "Upside Down"
+msgstr "뒤집힌 세계"
+
+#: fission180/neon_palette.py
+msgid "yellow and electric blue, after Johnny of Cyberpunk 2077"
+msgstr "노랑과 일렉트릭 블루, 사이버펑크 2077의 조니에게서 따온 색"
+
+#: fission180/neon_prefs_core.py
+msgid "A colour set called {name} exists already."
+msgstr "“{name}” 색상 세트가 이미 있습니다."
+
+#: fission180/neon_prefs_core.py
+msgid "A faint curved-screen shade at the window's edges."
+msgstr "창 가장자리에 휘어진 화면 같은 옅은 그늘을 표시합니다."
+
+#: fission180/neon_prefs_core.py
+msgid "A soft halo around frames, lines and the active controls."
+msgstr "테두리, 선, 활성 컨트롤 둘레에 부드러운 빛 번짐을 표시합니다."
+
+#: fission180/neon_prefs_core.py
+msgid "Alert"
+msgstr "경고"
+
+#: fission180/neon_prefs_core.py
+msgid "Choose the colour set to rename."
+msgstr "이름을 바꿀 색상 세트를 선택하세요."
+
+#: fission180/neon_prefs_core.py
+msgid "Custom (based on {name})"
+msgstr "사용자 지정({name} 기반)"
+
+#: fission180/neon_prefs_core.py
+msgctxt "the window's look"
+msgid "Dark"
+msgstr "어둡게"
+
+#: fission180/neon_prefs_core.py
+msgid "Fine horizontal lines, like an old monitor."
+msgstr "오래된 모니터처럼 가는 가로줄을 표시합니다."
+
+#: fission180/neon_prefs_core.py
+msgid "Glitch"
+msgstr "글리치"
+
+#: fission180/neon_prefs_core.py
+msgctxt "a soft halo round lines on the screen"
+msgid "Glow"
+msgstr "글로우"
+
+#: fission180/neon_prefs_core.py
+msgctxt "the window's look"
+msgid "Light"
+msgstr "밝게"
+
+#: fission180/neon_prefs_core.py
+msgid "Now and then a short flicker; never while you drag, pick or type."
+msgstr "가끔 짧게 깜박입니다. 끌거나 선택하거나 입력하는 동안에는 깜박이지 않습니다."
+
+#: fission180/neon_prefs_core.py
+msgctxt "the lines along the edges of a body in the 3D view"
+msgid "Outline"
+msgstr "윤곽선"
+
+#: fission180/neon_prefs_core.py
+msgid "Primary"
+msgstr "주요"
+
+#: fission180/neon_prefs_core.py
+msgid "Scan lines"
+msgstr "주사선"
+
+#: fission180/neon_prefs_core.py
+msgid "Secondary"
+msgstr "보조"
+
+#: fission180/neon_prefs_core.py
+msgid "The edges of bodies in the 3D view (the same as Primary until you set it)."
+msgstr "3D 뷰에 있는 바디의 모서리입니다(따로 설정하기 전에는 “주요” 색상과 같음)."
+
+#: fission180/neon_prefs_core.py
+msgid "The main glow: frames, the active tab, the focused field, selected rows."
+msgstr "중심이 되는 빛입니다. 테두리, 활성 탭, 입력 중인 칸, 선택한 행에 사용합니다."
+
+#: fission180/neon_prefs_core.py
+msgid "The near-black ground of the panels and the 3D view."
+msgstr "패널과 3D 뷰의 검정에 가까운 바탕입니다."
+
+#: fission180/neon_prefs_core.py
+msgid "The second accent: hover, icon accents, timeline markers, progress."
+msgstr "두 번째 강조 색상입니다. 마우스를 올린 항목, 아이콘 강조, 타임라인 마커, 진행률에 사용합니다."
+
+#: fission180/neon_prefs_core.py
+msgid "The words. Kept readable on the background whatever you pick."
+msgstr "글자입니다. 어떤 색을 선택해도 배경 위에서 읽을 수 있게 유지됩니다."
+
+#: fission180/neon_prefs_core.py
+msgid "Type a colour like {example}."
+msgstr "{example}처럼 색상을 입력하세요."
+
+#: fission180/neon_prefs_core.py
+msgid "Type the new name first."
+msgstr "먼저 새 이름을 입력하세요."
+
+#: fission180/neon_prefs_core.py
+msgid "Warnings and errors: hazard stripes, error boxes."
+msgstr "경고와 오류입니다. 경고 줄무늬와 오류 상자에 사용합니다."
+
+#: fission180/neon_prefs_core.py
+msgid "{typed} is not a colour: type # and six of 0-9 / a-f, like {example}."
+msgstr "{typed}: 색상이 아닙니다. {example}처럼 #과 0-9 / a-f 중 여섯 자를 입력하세요."
+
+#: fission180/neon_prefs_ui.py
+msgid "// colours: {name}"
+msgstr "// 색상: {name}"
+
+#: fission180/neon_prefs_ui.py
+msgid "3D view"
+msgstr "3D 뷰"
+
+#: fission180/neon_prefs_ui.py
+msgid "A colour set called {name} exists already. Replace its colours with the ones in use?"
+msgstr "“{name}” 색상 세트가 이미 있습니다. 세트의 색상을 사용 중인 색상으로 바꿀까요?"
+
+#: fission180/neon_prefs_ui.py
+msgid "A faint bright band that runs down the screen now and then."
+msgstr "옅고 밝은 띠가 가끔 화면을 따라 내려갑니다."
+
+#: fission180/neon_prefs_ui.py
+msgid "A name for your colours"
+msgstr "내 색상의 이름"
+
+#: fission180/neon_prefs_ui.py
+msgid "A short start-up animation when Fission 180 opens in Neon Lights (any key or click skips it)."
+msgstr "네온 조명에서 Fission 180을 열 때 짧은 시작 애니메이션을 표시합니다(아무 키나 누르거나 클릭하면 건너뜀)."
+
+#: fission180/neon_prefs_ui.py
+msgid "All the effects below on or off at once."
+msgstr "아래의 모든 효과를 한 번에 켜거나 끕니다."
+
+#: fission180/neon_prefs_ui.py
+msgid "Animated Home"
+msgstr "홈 애니메이션"
+
+#: fission180/neon_prefs_ui.py
+msgid "Based on {preset}"
+msgstr "{preset} 기반"
+
+#: fission180/neon_prefs_ui.py
+msgid "Based on {preset} with your own colours"
+msgstr "{preset} 기반, 직접 고른 색상 포함"
+
+#: fission180/neon_prefs_ui.py
+msgid "Bodies as see-through glowing wireframes, like a hologram (display only: nothing in the design changes)."
+msgstr "바디를 홀로그램처럼 빛나는 반투명 와이어프레임으로 표시합니다(화면 표시만 바뀌며 디자인은 변경되지 않음)."
+
+#: fission180/neon_prefs_ui.py
+msgid "Boot-up sequence"
+msgstr "부팅 화면"
+
+#: fission180/neon_prefs_ui.py
+msgid "Choose the colour set to delete."
+msgstr "삭제할 색상 세트를 선택하세요."
+
+#: fission180/neon_prefs_ui.py
+msgid "Colours"
+msgstr "색상"
+
+#: fission180/neon_prefs_ui.py
+msgid "Delete the colour set {name}? This cannot be undone."
+msgstr "“{name}” 색상 세트를 삭제할까요? 이 작업은 실행 취소할 수 없습니다."
+
+#: fission180/neon_prefs_ui.py
+msgid "Effects over the 3D view"
+msgstr "3D 뷰 위의 효과"
+
+#: fission180/neon_prefs_ui.py
+msgid "Extras"
+msgstr "추가 기능"
+
+#: fission180/neon_prefs_ui.py
+msgid "Hologram bodies"
+msgstr "홀로그램 바디"
+
+#: fission180/neon_prefs_ui.py
+msgid "Home's background moves gently (the grid and scan lines)."
+msgstr "홈의 배경이 은은하게 움직입니다(격자와 주사선)."
+
+#: fission180/neon_prefs_ui.py
+msgid "How strong the effects are over the 3D view, where you model (kept lower so fine edges stay clear)."
+msgstr "모델링하는 3D 뷰 위에 표시되는 효과의 강도입니다(가는 모서리가 잘 보이도록 더 낮게 유지됨)."
+
+#: fission180/neon_prefs_ui.py
+msgid "In use: {title}. Hover a preset to see what it is named after."
+msgstr "사용 중: {title}. 프리셋에 마우스를 올리면 이름의 유래를 볼 수 있습니다."
+
+#: fission180/neon_prefs_ui.py
+msgid "Keep it"
+msgstr "유지"
+
+#: fission180/neon_prefs_ui.py
+msgid "Keep the colours in use under your own name, and come back to them with a click."
+msgstr "사용 중인 색상을 원하는 이름으로 보관하고 클릭 한 번으로 다시 불러옵니다."
+
+#: fission180/neon_prefs_ui.py
+msgid "Moving scan band"
+msgstr "움직이는 주사 띠"
+
+#: fission180/neon_prefs_ui.py
+#: fission180/prefs_core.py
+msgid "Neon Lights"
+msgstr "네온 조명"
+
+#: fission180/neon_prefs_ui.py
+msgid "Over the 3D view"
+msgstr "3D 뷰 위"
+
+#: fission180/neon_prefs_ui.py
+msgid "Pick a colour"
+msgstr "색상 선택"
+
+#: fission180/neon_prefs_ui.py
+msgid "Pick the {name} colour. {tip}"
+msgstr "{name} 색상을 선택하세요. {tip}"
+
+#: fission180/neon_prefs_ui.py
+msgid "Presets"
+msgstr "프리셋"
+
+#: fission180/neon_prefs_ui.py
+msgid "Reset to preset"
+msgstr "프리셋으로 재설정"
+
+#: fission180/neon_prefs_ui.py
+#: fission180/qt_words.py
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Save"
+msgstr "저장"
+
+#: fission180/neon_prefs_ui.py
+msgid "Screen effects"
+msgstr "화면 효과"
+
+#: fission180/neon_prefs_ui.py
+msgid "Short soft sounds for clicks, opening panels and finishing commands."
+msgstr "클릭할 때, 패널을 열 때, 명령을 완료할 때 짧고 부드러운 소리를 냅니다."
+
+#: fission180/neon_prefs_ui.py
+msgid "Switch to Neon Lights"
+msgstr "네온 조명으로 전환"
+
+#: fission180/neon_prefs_ui.py
+msgid "The chosen set gets the name typed on the left."
+msgstr "선택한 세트의 이름을 왼쪽에 입력한 이름으로 바꿉니다."
+
+#: fission180/neon_prefs_ui.py
+msgid "The {name} colour as #rrggbb (Enter to use it)."
+msgstr "{name} 색상의 #rrggbb 값(Enter 키를 누르면 적용)."
+
+#: fission180/neon_prefs_ui.py
+msgid "These settings are for the Neon Lights look (a cyberpunk window in colours you choose). The look in use now is {look}."
+msgstr "네온 조명 모양(직접 고른 색으로 꾸미는 사이버펑크 창)의 설정입니다. 현재 사용 중인 모양: {look}."
+
+#: fission180/neon_prefs_ui.py
+msgid "Type a name for your colours first."
+msgstr "먼저 내 색상의 이름을 입력하세요."
+
+#: fission180/neon_prefs_ui.py
+msgid "UI sounds"
+msgstr "UI 소리"
+
+#: fission180/neon_prefs_ui.py
+msgctxt "loudness"
+msgid "Volume"
+msgstr "음량"
+
+#: fission180/neon_prefs_ui.py
+#: fission180/properties_ui.py
+#: fission180/simulation_results.py
+#: fission180/simulation_studies_core.py
+msgid "Yes"
+msgstr "예"
+
+#: fission180/neon_prefs_ui.py
+msgid "Your colour sets"
+msgstr "내 색상 세트"
+
+#: fission180/neon_prefs_ui.py
+msgid "Your own colours go; the preset's come back."
+msgstr "직접 고른 색은 없어지고 프리셋의 색으로 돌아갑니다."
+
+#: fission180/neon_prefs_ui.py
+msgid "Your Text colour is too faint on this Background: the look shows it a little brighter so words stay readable."
+msgstr "텍스트 색상이 이 배경에서 너무 흐립니다. 글자를 읽을 수 있도록 조금 더 밝게 표시합니다."
+
+#: fission180/neon_prefs_ui.py
+msgid "{effect} strength"
+msgstr "{effect} 강도"
+
+#: fission180/neon_prefs_ui.py
+msgid "{name} colour"
+msgstr "{name} 색상"
+
+#: fission180/neon_prefs_ui.py
+msgid "▸ More"
+msgstr "▸ 더 보기"
+
+#: fission180/neon_prefs_ui.py
+msgid "▾ More"
+msgstr "▾ 더 보기"
+
+#: fission180/quest_android_core.py
+msgid "(VR said: {detail})"
+msgstr "(VR 메시지: {detail})"
+
+#: fission180/quest_android_core.py
+msgid "Designs are saved in Fission's own folder on this device, not in {folder} ({reason}). Android deletes that folder when Fission 180 is uninstalled. To keep designs in the shared Documents folder, turn on {setting}, then start Fission 180 again."
+msgstr "디자인이 {folder} 폴더가 아니라 이 기기의 Fission 전용 폴더에 저장됩니다({reason}). Fission 180을 제거하면 Android가 이 전용 폴더를 삭제합니다. 디자인을 공유 Documents 폴더에 보관하려면 {setting} 설정을 켠 다음 Fission 180을 다시 시작하세요."
+
+#: fission180/quest_android_core.py
+msgid "Designs: {folder}"
+msgstr "디자인: {folder}"
+
+#: fission180/quest_android_core.py
+msgid "Fission 180 has no all-files access"
+msgstr "Fission 180에 모든 파일 액세스 권한이 없습니다"
+
+#: fission180/quest_android_core.py
+msgid "Fission 180 {version} is starting."
+msgstr "Fission 180 {version} 버전을 시작하는 중입니다."
+
+#: fission180/quest_android_core.py
+msgid "Fission 180 {version} started."
+msgstr "Fission 180 {version} 버전을 시작했습니다."
+
+#: fission180/quest_android_core.py
+msgid "On a phone or tablet Fission 180 opens its own window next (flat mode); on a headset it shows itself only in VR."
+msgstr "휴대폰이나 태블릿에서는 다음으로 Fission 180의 창이 열립니다(평면 모드). 헤드셋에서는 VR에서만 표시됩니다."
+
+#: fission180/quest_android_core.py
+msgid "Settings > Apps > Fission 180 > All files access"
+msgstr "설정 > 앱 > Fission 180 > 모든 파일 액세스"
+
+#: fission180/quest_android_core.py
+msgid "Start steps:"
+msgstr "시작 단계:"
+
+#: fission180/quest_android_core.py
+msgid "the shared Documents folder cannot be written"
+msgstr "공유 Documents 폴더에 쓸 수 없습니다"
+
+#: fission180/quest_android_core.py
+msgid "the shared Documents folder cannot be written ({error})"
+msgstr "공유 Documents 폴더에 쓸 수 없습니다({error})"
+
+#: fission180/quest_android_core.py
+msgid "this build of Fission 180 has no VR module"
+msgstr "이 Fission 180 빌드에는 VR 모듈이 없습니다"
+
+#: fission180/quest_android_core.py
+msgid "this device has no VR runtime"
+msgstr "이 기기에는 VR 런타임이 없습니다"
+
+#: fission180/quest_android_core.py
+msgid "this device has no VR runtime (it is not a VR headset)"
+msgstr "이 기기에는 VR 런타임이 없습니다(VR 헤드셋이 아님)"
+
+#: fission180/quest_android_core.py
+msgid "This device is not a VR headset: Fission 180 opens its own window when the start is done (flat mode)."
+msgstr "이 기기는 VR 헤드셋이 아닙니다. 시작이 끝나면 Fission 180의 창이 열립니다(평면 모드)."
+
+#: fission180/quest_android_core.py
+msgid "VR could not start on this device: {problem}."
+msgstr "이 기기에서 VR을 시작하지 못했습니다: {problem}."
+
+#: fission180/quest_android_core.py
+msgid "VR did not say why"
+msgstr "VR에서 이유를 알려 주지 않았습니다"
+
+#: fission180/quest_android_core.py
+msgid "{n} design saved earlier is still in Fission's own folder ({folder}), which Android deletes when Fission 180 is uninstalled: open it and save it into the shared Documents folder to keep it."
+msgid_plural "{n} designs saved earlier are still in Fission's own folder ({folder}), which Android deletes when Fission 180 is uninstalled: open each and save it into the shared Documents folder to keep it."
+msgstr[0] "이전에 저장한 디자인 {n}개가 아직 Fission 전용 폴더({folder})에 있습니다. Fission 180을 제거하면 Android가 이 폴더를 삭제합니다. 보관하려면 디자인을 하나씩 열어 공유 Documents 폴더에 저장하세요."
+
+#: fission180/quest_mode_core.py
+msgid "Capture Image is not available on the Quest: {reason}, so the 3D view takes no pictures"
+msgstr "Quest에서는 이미지 캡처를 사용할 수 없어 3D 뷰의 이미지를 만들지 않습니다: {reason}"
+
+#: fission180/quest_mode_core.py
+msgid "Esc in the View workspace"
+msgstr "보기 작업공간의 Esc 키"
+
+#: fission180/quest_mode_core.py
+msgid "Export Everything writes no picture on the Quest ({reason}); the other files are written"
+msgstr "Quest에서는 모두 내보내기가 이미지를 저장하지 않습니다({reason}). 다른 파일은 저장됩니다"
+
+#: fission180/quest_mode_core.py
+msgid "on the Quest only VR may draw the design (one OpenGL context: VR's)"
+msgstr "Quest에서는 VR만 디자인을 그릴 수 있음(하나뿐인 OpenGL 컨텍스트를 VR이 사용)"
+
+#: fission180/quest_mode_core.py
+msgid "Publishing a video is not available on the Quest: {reason}, so the 3D view renders no frames"
+msgstr "Quest에서는 동영상 게시를 사용할 수 없어 3D 뷰의 프레임을 렌더링하지 않습니다: {reason}"
+
+#: fission180/quest_mode_core.py
+msgid "Quest: {what} does not end VR here (VR is the only screen on the Quest; ≡ > {command} ends Fission)"
+msgstr "Quest: 여기에서는 다음 방법으로 VR을 끝낼 수 없습니다: {what}(Quest의 화면은 VR뿐입니다. ≡ > {command} 명령을 선택하면 Fission이 종료됩니다)"
+
+#: fission180/quest_mode_core.py
+msgid "Quit Fission 180"
+msgstr "Fission 180 종료"
+
+#: fission180/quest_mode_core.py
+msgid "Saving a simulation animation is not available on the Quest: {reason}, so the 3D view renders no frames"
+msgstr "Quest에서는 시뮬레이션 애니메이션을 저장할 수 없어 3D 뷰의 프레임을 렌더링하지 않습니다: {reason}"
+
+#: fission180/quest_mode_core.py
+msgid "The simulation report has no pictures of the 3D view on the Quest ({reason})"
+msgstr "Quest에서는 시뮬레이션 보고서에 3D 뷰의 이미지가 들어가지 않습니다({reason})"
+
+#: fission180/quest_mode_core.py
+msgid "the VR command or View's VR button"
+msgstr "VR 명령 또는 보기의 VR 버튼"
+
+#: fission180/quest_mode_core.py
+msgid "{what}: not on the Quest ({reason})"
+msgstr "{what}: Quest에서는 사용할 수 없습니다({reason})"
+
+#: fission180/quest_shell_core.py
+#: fission180/update_ui.py
+msgid "Check for Updates"
+msgstr "업데이트 확인"
+
+#: fission180/quest_shell_core.py
+msgid "Fission 180 is updated with its new .apk: in the browser open {address}, download the newest .apk and open it to install it over this app. Your designs and settings stay."
+msgstr "새 .apk 파일로 Fission 180을 업데이트합니다. 브라우저에서 {address} 주소를 열고 최신 .apk 파일을 다운로드한 다음, 파일을 열어 이 앱 위에 설치하세요. 디자인과 설정은 그대로 유지됩니다."
+
+#: fission180/quest_shell_core.py
+msgid "On the Quest no folder window opens: it is in {folder}"
+msgstr "Quest에서는 폴더 창이 열리지 않습니다. 위치: {folder}"
+
+#: fission180/quest_shell_core.py
+msgid "On the Quest, Fission 180 is updated with its new .apk: in the headset's browser open {address}, download the newest .apk and open it to install it over this one. Your designs and settings stay."
+msgstr "Quest에서는 새 .apk 파일로 Fission 180을 업데이트합니다. 헤드셋의 브라우저에서 {address} 주소를 열고 최신 .apk 파일을 다운로드한 다음, 파일을 열어 현재 버전 위에 설치하세요. 디자인과 설정은 그대로 유지됩니다."
+
+#: fission180/quest_shell_core.py
+msgid "Simulation, Generative Design and Render are on the PC"
+msgstr "시뮬레이션, 제너레이티브 디자인, 렌더링은 PC에서 사용할 수 있습니다"
+
+#: fission180/quest_shell_core.py
+msgid "Simulation, Generative Design and Render are on the PC: open this design there to use them (its studies and scene settings are kept)"
+msgstr "시뮬레이션, 제너레이티브 디자인, 렌더링은 PC에서 사용할 수 있습니다. 사용하려면 PC에서 이 디자인을 여세요(스터디와 장면 설정은 유지됨)"
+
+#: fission180/quest_shell_core.py
+msgid "≡  ›  Home, New or Open"
+msgstr "≡  ›  홈, 새로 만들기 또는 열기"
+
+#: fission180/quest_shell_core.py
+msgid "≡ is the menu button on your left controller"
+msgstr "≡ 버튼은 왼쪽 컨트롤러의 메뉴 버튼입니다"
+
+#: fission180/touchpad_core.py
+msgid "Reversed"
+msgstr "반대 방향"
+
+#: fission180/vr_ai_core.py
+#: fission180/vr_home.py
+msgid "Type it on the keyboard"
+msgstr "키보드로 입력하세요"
+
+#: fission180/vr_app_core.py
+msgid "your headset's program did not answer ({code}). Start Virtual Desktop's streamer, SteamVR or Meta's PC app, put the headset on, and try again."
+msgstr "헤드셋 프로그램이 응답하지 않았습니다({code}). Virtual Desktop Streamer, SteamVR 또는 Meta의 PC 앱을 시작하고 헤드셋을 착용한 다음 다시 시도하세요."
+
+#: fission180/vr_app_core.py
+msgid "your headset's program did not answer. Start Virtual Desktop's streamer, SteamVR or Meta's PC app, put the headset on, and try again."
+msgstr "헤드셋 프로그램이 응답하지 않았습니다. Virtual Desktop Streamer, SteamVR 또는 Meta의 PC 앱을 시작하고 헤드셋을 착용한 다음 다시 시도하세요."
+
+#: fission180/vr_beta.py
+msgid "Start VR"
+msgstr "VR 시작"
+
+#: fission180/vr_beta.py
+msgid ""
+"VR shows your design in a VR headset at true size, with Fission 180's tools in your hands. It is a beta: it works, but it is not finished, and it has been tested on one setup only.\n"
+"\n"
+"Tested: a Meta Quest 3 through Virtual Desktop on Windows (Virtual Desktop's own OpenXR runtime, VDXR).\n"
+"Not tested yet: SteamVR, Quest Link and Windows Mixed Reality headsets. They may work; if yours does not, please tell us (Help > Report a Problem).\n"
+"Linux: only an X11 desktop works, not Wayland.\n"
+"\n"
+"Before you start: open your headset's PC app (for the Quest 3, the Virtual Desktop Streamer), put the headset on and connect it to this computer, then press Start VR."
+msgstr ""
+"VR은 VR 헤드셋에서 디자인을 실제 크기로 보여 주고 Fission 180의 도구를 손에 쥐고 사용할 수 있게 합니다. 베타 기능입니다. 작동은 하지만 아직 완성되지 않았으며 한 가지 환경에서만 시험했습니다.\n"
+"\n"
+"시험함: Windows에서 Virtual Desktop을 통한 Meta Quest 3(Virtual Desktop 자체 OpenXR 런타임, VDXR).\n"
+"아직 시험하지 않음: SteamVR, Quest Link, Windows Mixed Reality 헤드셋. 작동할 수도 있습니다. 작동하지 않으면 알려 주세요(도움말 > 문제 신고).\n"
+"Linux: X11 데스크톱에서만 작동하며 Wayland에서는 작동하지 않습니다.\n"
+"\n"
+"시작하기 전에: 헤드셋의 PC 앱(Quest 3은 Virtual Desktop Streamer)을 열고, 헤드셋을 착용하여 이 컴퓨터에 연결한 다음 VR 시작을 누르세요."
+
+#: fission180/vr_beta.py
+msgid "Your design in a VR headset, at true size; again to end VR. A beta: tested with a Meta Quest 3 through Virtual Desktop on Windows (start the Virtual Desktop Streamer first)."
+msgstr "VR 헤드셋에서 디자인을 실제 크기로 봅니다. 다시 누르면 VR을 끝냅니다. 베타 기능이며 Windows에서 Virtual Desktop을 통해 Meta Quest 3으로 시험했습니다(먼저 Virtual Desktop Streamer를 시작하세요)."
+
+#: fission180/vr_keyboard_core.py
+#: fission180/vr_keypad_core.py
+msgctxt "a key"
+msgid "Enter"
+msgstr "Enter"
+
+#: fission180/vr_keyboard_core.py
+msgctxt "a key"
+msgid "Esc"
+msgstr "Esc"
+
+#: fission180/vr_keyboard_core.py
+msgctxt "a key"
+msgid "Hide"
+msgstr "숨기기"
+
+#: fission180/vr_keyboard_core.py
+#: fission180/vr_keypad_core.py
+msgctxt "a key"
+msgid "Next"
+msgstr "다음"
+
+#: fission180/vr_keypad_core.py
+msgctxt "a key"
+msgid "unit"
+msgstr "단위"
+
+#: fission180/vr_menus.py
+msgid "Fission 180 is still working: wait for it, or press Cancel."
+msgstr "Fission 180이 아직 작업 중입니다. 기다리거나 취소를 누르세요."
+
+#: fission180/vr_menus_core.py
+msgid "AI panel"
+msgstr "AI 패널"
+
+#: fission180/vr_menus_core.py
+msgid "As is"
+msgstr "그대로"
+
+#: fission180/vr_menus_core.py
+msgctxt "move backwards"
+msgid "Back"
+msgstr "뒤로"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgid "Black"
+msgstr "검정"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgid "Blue"
+msgstr "파란색"
+
+#: fission180/vr_menus_core.py
+msgid "City"
+msgstr "도시"
+
+#: fission180/vr_menus_core.py
+msgid "Close VR"
+msgstr "VR 닫기"
+
+#: fission180/vr_menus_core.py
+msgid "CONTROLLER POSITION"
+msgstr "컨트롤러 위치"
+
+#: fission180/vr_menus_core.py
+msgid "CONTROLLER SIZE"
+msgstr "컨트롤러 크기"
+
+#: fission180/vr_menus_core.py
+msgid "Display & grid"
+msgstr "표시 및 격자"
+
+#: fission180/vr_menus_core.py
+msgid "DISPLAY & GRID"
+msgstr "표시 및 격자"
+
+#: fission180/vr_menus_core.py
+msgid "DRAW STYLE"
+msgstr "그리기 스타일"
+
+#: fission180/vr_menus_core.py
+msgid "FILE"
+msgstr "파일"
+
+#: fission180/vr_menus_core.py
+msgid "Flat lines"
+msgstr "음영 및 모서리"
+
+#: fission180/vr_menus_core.py
+msgctxt "move forwards"
+msgid "Forward"
+msgstr "앞으로"
+
+#: fission180/vr_menus_core.py
+msgid "Fwd {distance} cm"
+msgstr "앞 {distance} cm"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgid "Gradient"
+msgstr "그라데이션"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgid "Green"
+msgstr "녹색"
+
+#: fission180/vr_menus_core.py
+msgid "GREEN SCREEN"
+msgstr "그린 스크린"
+
+#: fission180/vr_menus_core.py
+msgid "Hidden line"
+msgstr "은선 제거"
+
+#: fission180/vr_menus_core.py
+msgctxt "move up"
+msgid "Higher"
+msgstr "위로"
+
+#: fission180/vr_menus_core.py
+msgid "Hologram"
+msgstr "홀로그램"
+
+#: fission180/vr_menus_core.py
+msgid "Keep the picture moving while Fission computes"
+msgstr "Fission이 계산하는 동안에도 화면을 계속 움직이기"
+
+#: fission180/vr_menus_core.py
+msgctxt "green screen: the headset makes the chosen colour see-through"
+msgid "Keying"
+msgstr "크로마키"
+
+#: fission180/vr_menus_core.py
+msgid "Keying off: a plain dark void"
+msgstr "크로마키 꺼짐: 어두운 빈 공간"
+
+#: fission180/vr_menus_core.py
+msgid "Keying off: passthrough shows your room"
+msgstr "크로마키 꺼짐: 패스스루로 방이 보임"
+
+#: fission180/vr_menus_core.py
+msgctxt "move down"
+msgid "Lower"
+msgstr "아래로"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgid "Magenta"
+msgstr "마젠타"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgctxt "strength"
+msgid "Normal"
+msgstr "보통"
+
+#: fission180/vr_menus_core.py
+msgid "Nothing yet: refusals, tool prompts and problems are listed here."
+msgstr "아직 없습니다. 거부된 작업, 도구 안내, 문제가 여기에 표시됩니다."
+
+#: fission180/vr_menus_core.py
+msgid "Passthrough"
+msgstr "패스스루"
+
+#: fission180/vr_menus_core.py
+msgid "Passthrough: see your room"
+msgstr "패스스루: 방 보기"
+
+#: fission180/vr_menus_core.py
+msgid "PICTURE"
+msgstr "화면"
+
+#: fission180/vr_menus_core.py
+msgid "Reset to true size"
+msgstr "실제 크기로 재설정"
+
+#: fission180/vr_menus_core.py
+msgid "Set Virtual Desktop's green screen to these numbers"
+msgstr "Virtual Desktop의 그린 스크린을 이 숫자로 설정하세요"
+
+#: fission180/vr_menus_core.py
+msgid "SKYBOX"
+msgstr "스카이박스"
+
+#: fission180/vr_menus_core.py
+msgctxt "against the hand's shaking"
+msgid "SMOOTHING"
+msgstr "흔들림 보정"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgctxt "strength"
+msgid "Strong"
+msgstr "강하게"
+
+#: fission180/vr_menus_core.py
+msgid "TOOLBAR"
+msgstr "도구 모음"
+
+#: fission180/vr_menus_core.py
+msgid "Up {distance} cm"
+msgstr "위 {distance} cm"
+
+#: fission180/vr_menus_core.py
+msgid "VR settings"
+msgstr "VR 설정"
+
+#: fission180/vr_menus_core.py
+msgid "YOUR ROOM"
+msgstr "내 방"
+
+#: fission180/vr_menus_core.py
+msgid "‹ Back"
+msgstr "‹ 뒤로"
+
+#: fission180/vr_menus_core.py
+msgid "⚠ Near the key in this look: {colours}"
+msgstr "⚠ 이 모양에 크로마키 색과 비슷한 색이 있음: {colours}"
+
+#: fission180/vr_messages_core.py
+msgid "A step"
+msgstr "단계"
+
+#: fission180/vr_messages_core.py
+msgid "{n} more step failed too."
+msgid_plural "{n} more steps failed too."
+msgstr[0] "이 외에도 단계 {n}개가 실패했습니다."
+
+#: fission180/vr_messages_core.py
+msgid "{step} failed."
+msgstr "{step} 실패."
+
+#: fission180/vr_messages_core.py
+msgid "{step} failed: {reason}."
+msgstr "{step} 실패: {reason}."
+
+#: fission180/vr_settings_core.py
+msgid "Fission closed last time while it kept the picture moving. That is off now, until the next version or until you switch it on again on the VR page"
+msgstr "지난번에 화면을 계속 움직이는 동안 Fission이 종료되었습니다. 이 기능은 다음 버전이 나오거나 VR 페이지에서 다시 켤 때까지 꺼져 있습니다"
+
+#: fission180/vr_settings_core.py
+msgid "Geometric city"
+msgstr "기하학적 도시"
+
+#: fission180/vr_settings_core.py
+msgid "Passthrough stopped: the headset cannot show your room right now"
+msgstr "패스스루가 중지되었습니다. 지금은 헤드셋이 방을 표시할 수 없습니다"
+
+#: fission180/vr_settings_core.py
+msgid "The picture is kept moving from the next start of VR"
+msgstr "다음에 VR을 시작할 때부터 화면이 계속 움직입니다"
+
+#: fission180/vr_settings_core.py
+msgid "White"
+msgstr "흰색"
+
+#: fission180/vr_view.py
+msgid "Open a design first: VR shows the design in front."
+msgstr "먼저 디자인을 여세요. VR은 맨 앞에 있는 디자인을 표시합니다."
+
+#: fission180/vr_view.py
+msgid "This build of Fission 180 has no VR support."
+msgstr "이 Fission 180 빌드는 VR을 지원하지 않습니다."
+
+#: fission180/vr_view.py
+msgid "VR could not get OpenGL: {error}"
+msgstr "VR이 OpenGL을 사용하지 못했습니다: {error}"
+
+#: fission180/vr_view.py
+msgid "VR did not start: {reason}"
+msgstr "VR이 시작되지 않았습니다: {reason}"
+
+#: fission180/vr_windows.py
+msgid ""
+"Open a design to see\n"
+"its browser and timeline"
+msgstr ""
+"브라우저와 타임라인을 보려면\n"
+"디자인을 여세요"
+
+#: fission180/vr_windows.py
+msgid "Type the name on the keyboard"
+msgstr "키보드로 이름을 입력하세요"

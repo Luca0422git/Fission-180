@@ -28,6 +28,7 @@ import FreeCAD as App
 from . import bodies, components, instances, log, pattern, stood, warn
 from . import pattern_core as core
 from .pattern_core import PatternError
+from .i18n import tr
 
 OBJECT = "App::FeaturePython"
 PROPS = pattern.BODY_PROPS
@@ -219,7 +220,7 @@ def all_moves(kind, options, source, shift=None):
         center = frame.inverse().multVec(middle)
         local = pattern.path_placements(options, None, center)
         return [frame.multiply(m).multiply(frame.inverse()) for m in local]
-    raise PatternError("A pattern of components can be rectangular, circular or on a path.")
+    raise PatternError(tr("A pattern of components can be rectangular, circular or on a path."))
 
 
 def moves(kind, options, source, shift=None):
@@ -245,20 +246,20 @@ class ComponentPatternFeature:
             return False
 
         for prop, _key in ENUM_PROPS:
-            if add("App::PropertyEnumeration", prop, "Dialog choice (Fusion's field)"):
+            if add("App::PropertyEnumeration", prop, "Dialog choice (Fusion's field)"):  # no-tr
                 setattr(obj, prop, pattern.ENUMS[prop])
-        add("App::PropertyLinkGlobal", "Source", "The component that is repeated")
+        add("App::PropertyLinkGlobal", "Source", "The component that is repeated")  # no-tr
         for prop, _key, _kinds in PROPS:
             add("App::PropertyLinkSubGlobal", prop, prop)
-        if add("App::PropertyInteger", "Quantity", "Instances (the original included)"):
+        if add("App::PropertyInteger", "Quantity", "Instances (the original included)"):  # no-tr
             obj.Quantity = 2
-        if add("App::PropertyInteger", "Quantity2", "Instances in direction 2"):
+        if add("App::PropertyInteger", "Quantity2", "Instances in direction 2"):  # no-tr
             obj.Quantity2 = 1
-        add("App::PropertyDistance", "Distance", "Distance (extent or spacing)")
-        add("App::PropertyDistance", "Distance2", "Distance in direction 2")
-        if add("App::PropertyAngle", "Angle", "Total angle of a circular pattern"):
+        add("App::PropertyDistance", "Distance", "Distance (extent or spacing)")  # no-tr
+        add("App::PropertyDistance", "Distance2", "Distance in direction 2")  # no-tr
+        if add("App::PropertyAngle", "Angle", "Total angle of a circular pattern"):  # no-tr
             obj.Angle = 360.0
-        add("App::PropertyIntegerList", "SuppressedCopies", "Copies left out (Suppression)")
+        add("App::PropertyIntegerList", "SuppressedCopies", "Copies left out (Suppression)")  # no-tr
         # a mirror's plane, design coordinates (worked out here, read by the copy)
         if "MirrorBase" not in obj.PropertiesList:
             obj.addProperty("App::PropertyVector", "MirrorBase", "Pattern", "", 4)
@@ -277,8 +278,8 @@ class ComponentPatternFeature:
         source = source_of(obj)
         if source is None:
             raise PatternError(
-                "The component it repeated was deleted; its copies stay as they are. Delete "
-                "this step, or undo the delete."
+                tr("The component it repeated was deleted; its copies stay as they are. Delete "
+                "this step, or undo the delete.")
             )
         found, plane = _worked_out(obj, source)
         if plane is not None:
@@ -379,39 +380,63 @@ def check(kind, options):
     """Raise pattern.NeedsPick / PatternError when the pattern cannot be built yet (the
     references are checked by pattern.check)."""
     found = _components(options)
-    verb = "mirror" if kind == "mirror" else "pattern"
+    mirror = kind == "mirror"
     if not found:
-        raise pattern.NeedsPick("Select the component to %s." % verb)
+        raise pattern.NeedsPick(
+            tr("Select the component to mirror.") if mirror else tr("Select the component to pattern.")
+        )
     if len(found) > 1:
-        raise PatternError("Select one component: each component gets its own %s." % verb)
+        raise PatternError(
+            tr("Select one component: each component gets its own mirror.")
+            if mirror
+            else tr("Select one component: each component gets its own pattern.")
+        )
     source = found[0]
     from . import design_insert
 
     if design_insert.is_linked_row(source):
         linked = design_insert.linked_around(source)
         raise PatternError(
-            "%s is part of %s, which is linked to another design: %s the whole %s."
-            % (source.Label, linked.Label, verb, linked.Label)
+            tr(
+                "{part} is part of {linked}, which is linked to another design: mirror the whole {linked}.",
+                part=source.Label,
+                linked=linked.Label,
+            )
+            if mirror
+            else tr(
+                "{part} is part of {linked}, which is linked to another design: pattern the whole {linked}.",
+                part=source.Label,
+                linked=linked.Label,
+            )
         )
     if components.is_holder(source):
         # (wave 7, components-2) a part inside a copy of a subassembly stands for the
         # original's part: that one is patterned (every copy then shows its copies)
+        original = components.stands_for(source).Label
         raise PatternError(
-            "%s is part of a copy: %s the original's %s."
-            % (source.Label, verb, components.stands_for(source).Label)
+            tr("{part} is part of a copy: mirror the original's {original}.", part=source.Label, original=original)
+            if mirror
+            else tr(
+                "{part} is part of a copy: pattern the original's {original}.",
+                part=source.Label,
+                original=original,
+            )
         )
     if instances.is_instance(source):
         raise PatternError(
-            "%s is a copy of %s: pattern the original component."
-            % (source.Label, (instances.source_of(source) or source).Label)
+            tr(
+                "{part} is a copy of {original}: pattern the original component.",
+                part=source.Label,
+                original=(instances.source_of(source) or source).Label,
+            )
         )
     if kind == "mirror":
         if options.get("plane") is None:
-            raise pattern.NeedsPick("Select the mirror plane: a plane or a flat face.")
+            raise pattern.NeedsPick(tr("Select the mirror plane: a plane or a flat face."))
     from . import mesh_copies
 
     if not instances.source_bodies(source) and not mesh_copies.meshes_in(source):
-        raise PatternError("%s has no body to repeat yet." % source.Label)
+        raise PatternError(tr("{component} has no body to repeat yet.", component=source.Label))
 
 
 def build(kind, options, feature=None, name=None):

@@ -14,6 +14,7 @@ from . import simulation_io as sio
 from . import simulation_studies as studies
 from . import simulation_studies_core as rules
 from . import simulation_time_core as time_core
+from .i18n import tjoin, tr
 
 SimulationError = core.SimulationError
 WATCH_SECONDS = 0.5
@@ -90,11 +91,12 @@ class HeatOverTime(studies.Heat):
             done = float(last[4])
         except (OSError, IndexError, ValueError):
             return
-        self.job.message = "Heat over time: %s of %s (solve %d of %d)" % (
-            time_core.time_text(done),
-            time_core.time_text(self.times[-1]),
-            len(self.solves) + 1,
-            len(time_core.STEPS),
+        self.job.message = tr(
+            "Heat over time: {time} of {duration} (solve {number} of {count})",
+            time=time_core.time_text(done),
+            duration=time_core.time_text(self.times[-1]),
+            number=len(self.solves) + 1,
+            count=len(time_core.STEPS),
         )
 
     # -- the results
@@ -117,7 +119,7 @@ class HeatOverTime(studies.Heat):
                 values[keep][:, 0] if name == "NDTEMP" else values[keep][:, :3]
             )
         if len(temps) != len(self.times) - 1 or len(fluxes) != len(temps):
-            raise SimulationError("the solver's result file has not every moment.")
+            raise SimulationError(tr("the solver's result file has not every moment."))
         temps, fluxes = np.array(temps), np.array(fluxes)
         if not np.isfinite(temps).all() or (temps < -1.0).any():
             wrong = SimulationError(
@@ -250,7 +252,7 @@ class HeatOverTime(studies.Heat):
             "shown": ids[-1],
             "load": load,
             "judged": None,
-            "said": " ".join(time_core.sentences(dict(load, **by_case[ids[-1]]))),
+            "said": tjoin(" ", time_core.sentences(dict(load, **by_case[ids[-1]]))),
         }
 
     def _heat_at(self, k):
@@ -259,7 +261,7 @@ class HeatOverTime(studies.Heat):
             return None
         rows = list(self.flows[k])
         net = sum(r["watts"] for r in rows)
-        rows.append({"label": "The model itself", "kind": "stored", "watts": -net})
+        rows.append({"label": tr("The model itself"), "kind": "stored", "watts": -net})
         return rules.heat_balance(rows)
 
     def _notes(self, span):
@@ -271,7 +273,4 @@ class HeatOverTime(studies.Heat):
         if self.limits is not None:
             off, until = time_core.outside(self.fields, *self.limits, self.times)
             if off:
-                self._note(
-                    time_core.MESH_COARSE
-                    % (time_core.time_text(until), time_core.change_text(off))
-                )
+                self._note(time_core.mesh_coarse(until, off))

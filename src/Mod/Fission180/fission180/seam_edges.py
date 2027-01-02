@@ -452,7 +452,7 @@ def _goes_on(a, b, edge, sa, sb):
     if other is None or middle is None or _type(sa) not in FREE_FORM:
         return one_surface(a, b, edge, sa=sa, sb=sb)
     at = tuple(round(x, 6) for x in middle)
-    return face_facts.kept(a, ("goes on", other, at), lambda: one_surface(a, b, edge, sa=sa, sb=sb))
+    return face_facts.kept(a, ("goes on", other, at), lambda: one_surface(a, b, edge, sa=sa, sb=sb))  # no-tr
 
 
 def hidden(shape, keep=None, many=MANY_EDGES):

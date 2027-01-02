@@ -3,16 +3,17 @@
 a fixed Low, Medium or High. display_detail.py does the work."""
 
 from . import commands, display_detail, warn
+from .i18n import tr
 
-MENU_TEXT = "Display Detail Control"
+MENU_TEXT = tr("Display Detail Control")
 ENTRIES = (
-    ("adaptive", "Adaptive", "As fine as its size asks for"),
-    ("low", "Fixed: Low", "Far fewer triangles: a heavy part turns more smoothly"),
-    ("medium", "Fixed: Medium", "Finer than normal"),
-    ("high", "Fixed: High", "Round circles from near; more work for the graphics card"),
+    ("adaptive", tr("Adaptive"), tr("As fine as its size asks for")),
+    ("low", tr("Fixed: Low"), tr("Far fewer triangles: a heavy part turns more smoothly")),
+    ("medium", tr("Fixed: Medium"), tr("Finer than normal")),
+    ("high", tr("Fixed: High"), tr("Round circles from near; more work for the graphics card")),
 )
 NAMES = {level: text for level, text, _tip in ENTRIES}
-NO_BODY = "There is no body in it to draw"
+NO_BODY = tr("There is no body in it to draw")
 
 
 def add_menu(menu, objects, handlers):
@@ -46,7 +47,7 @@ def set_now(objects, level):
     try:
         if display_detail.set_detail(objects, level):
             names = ", ".join(o.Label for o in objects)
-            commands.tell("Display detail of %s: %s." % (names, NAMES[level]))
+            commands.tell(tr("Display detail of {bodies}: {detail}.", bodies=names, detail=NAMES[level]))
     except Exception as exc:
         warn("display detail: %s" % exc)
-        commands.tell("The display detail could not be changed: %s" % exc)
+        commands.tell(tr("The display detail could not be changed: {error}", error=str(exc)))

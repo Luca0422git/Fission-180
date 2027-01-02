@@ -25,14 +25,15 @@ is on a plane of the grid (the first three) or on a diagonal one (the last three
 import numpy as np
 
 from .lattice_core import LatticeError, Marcher
+from .i18n import tr
 
 X, Y, Z, XY, YZ, XZ = range(6)
 TRIPLES = ((X, Y, XY), (Y, Z, YZ), (X, Z, XZ))  # first - second = third
 PAIR = {XY: (X, Y), YZ: (Y, Z), XZ: (X, Z)}
 STILL = 0.03  # the formula's values at the grid's points keep this part of a step away from 0 (or some
 # triangles would be too small for the single precision numbers of meshes)
-NOT_CLEAN = ("The body could not be cut cleanly along the lattice. Move the cells a little (Move or Turn "
-             "the Cells), or give it a skin.")
+NOT_CLEAN = (tr("The body could not be cut cleanly along the lattice. Move the cells a little (Move or Turn "
+             "the Cells), or give it a skin."))
 
 
 class Unlucky(Exception):
@@ -906,7 +907,7 @@ def cut(points, faces, grid, spaces, inside, progress=None):
     nx, ny, nz = grid.n
     low = body.strip[:, :3]
     if np.any(low < 0) or np.any(low >= np.array([nx, ny, nz]) - 1):
-        raise ValueError("the grid does not go round the body")
+        raise ValueError("the grid does not go round the body")  # no-tr
     cell = low[:, 0] + nx * (low[:, 1].astype(np.int64) + ny * low[:, 2].astype(np.int64))
     ahead = [body.strip[:, f] == body.strip[:, a] - body.strip[:, b] for f, (a, b) in
              ((XY, (X, Y)), (YZ, (Y, Z)), (XZ, (X, Z)))]

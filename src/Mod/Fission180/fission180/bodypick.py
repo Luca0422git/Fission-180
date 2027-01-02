@@ -8,6 +8,7 @@ Also draws things over the part (on_top) for the analyses' view providers.
 import FreeCADGui as Gui
 
 from . import analysis, bodies, components, construct, hole_common, pickpanel, warn
+from .i18n import tr, trn
 
 
 class _Gate:
@@ -127,12 +128,12 @@ class BodyPickPanel(Tones, pickpanel.PickPanel):
     def bodies_changed(self):
         pass
 
-    def picked_text(self, empty="Select"):
+    def picked_text(self, empty=tr("Select")):
         if not self.picked:
             return empty
         if len(self.picked) == 1:
             return self.picked[0].Label
-        return "%d bodies" % len(self.picked)
+        return trn("{n} body", "{n} bodies", len(self.picked))
 
 
 def on_top(root):

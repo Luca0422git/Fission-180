@@ -25,6 +25,7 @@ import copy as _copy
 import dataclasses
 import uuid
 from dataclasses import dataclass, field
+from ..i18n import Text, tjoin, tr
 
 
 
@@ -36,11 +37,34 @@ class Fact(str):
     colour of all text. Everything else that is told (refused, still open, found) is orange there. "%" and "+" make a plain str of
     one again: put Fact() round the finished words."""
 
+    def __new__(cls, words=""):
+        if isinstance(words, Text):  # (a Fact keeps the translation of its words)
+            return Text.__new__(_ShownFact, words.english, lambda: words.shown)
+        return str.__new__(cls, words)
+
+
+class _ShownFact(Fact, Text):
+    """A Fact that knows how it reads in the language of the window."""
+
 
 def told(notes):
     """Several remarks as one: a Fact when all of them are."""
-    words = " ".join(notes)
+    words = tjoin(" ", notes)
     return Fact(words) if all(isinstance(one, Fact) for one in notes) else words
+
+
+def and_all(names):
+    """"a and b and c"."""
+    words = ""
+    for one in names:
+        words = tr("{first} and {second}", first=words, second=one) if words else one
+    return words
+
+
+def some(names, most=6):
+    """The first of a list of names, and how many more there are."""
+    words = tjoin(", ", names[:most])
+    return tr("{names} and {count} more", names=words, count=len(names) - most) if len(names) > most else words
 
 
 def new_uid():
@@ -980,7 +1004,7 @@ TECH_LAYERS = (
 def default_layers(copper=2):
     """The layers of a new board with 2, 4, 6... copper layers."""
     if copper < 2 or copper > 32 or copper % 2:
-        raise ValueError("a board has 2, 4, 6 ... 32 copper layers")
+        raise ValueError(tr("a board has 2, 4, 6 ... 32 copper layers"))
     found = [Layer("F.Cu", "signal", "", 0)]
     found += [Layer("In%d.Cu" % n, "signal", "", 2 + 2 * n) for n in range(1, copper - 1)]
     found.append(Layer("B.Cu", "signal", "", 2))
@@ -993,14 +1017,14 @@ def default_stack(copper=2, thickness=1_600_000):
     names = ["F.Cu"] + ["In%d.Cu" % n for n in range(1, copper - 1)] + ["B.Cu"]
     left = thickness - copper * cu - 2 * mask
     each, rest = divmod(left, copper - 1)
-    stack = [StackLayer("F.Mask", "Top Solder Mask", mask)]
+    stack = [StackLayer("F.Mask", "Top Solder Mask", mask)]  # no-tr (KiCad's own names of the layers)
     for index, name in enumerate(names):
         stack.append(StackLayer(name, "copper", cu))
         if index < copper - 1:
             kind = "core" if copper == 2 or index % 2 else "prepreg"
             deep = each + (rest if index == 0 else 0)
-            stack.append(StackLayer("dielectric %d" % (index + 1), kind, deep, "FR4", 4.5, 0.02))
-    stack.append(StackLayer("B.Mask", "Bottom Solder Mask", mask))
+            stack.append(StackLayer("dielectric %d" % (index + 1), kind, deep, "FR4", 4.5, 0.02))  # no-tr
+    stack.append(StackLayer("B.Mask", "Bottom Solder Mask", mask))  # no-tr
     return stack
 
 

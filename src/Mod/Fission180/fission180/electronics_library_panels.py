@@ -12,22 +12,24 @@ from .electronics_canvas import fill_menu
 from .electronics_pcb_dialogs import Form, Window
 from .electronics_pcb_panels import MIXED, Inspector, Row
 from .electronics_sch_panels import STYLE, Picture, _label
+from .find_words import fits
+from .i18n import tfmt, tjoin, tr, trn
 
 ROLE = QtCore.Qt.UserRole
 MM = 1_000_000
 KINDS = [
-    ("Input", "input"), ("Output", "output"), ("Both ways", "bidirectional"), ("Three states", "tri_state"), ("Passive", "passive"),
-    ("Supply in", "power_in"), ("Supply out", "power_out"), ("Open collector", "open_collector"), ("Open emitter", "open_emitter"),
-    ("Not connected", "no_connect"), ("Free", "free"), ("Not said", "unspecified"),
+    (tr("Input", about="kind of a pin"), "input"), (tr("Output", about="kind of a pin"), "output"), (tr("Both ways"), "bidirectional"), (tr("Three states"), "tri_state"), (tr("Passive", about="kind of a pin"), "passive"),
+    (tr("Supply in"), "power_in"), (tr("Supply out"), "power_out"), (tr("Open collector"), "open_collector"), (tr("Open emitter"), "open_emitter"),
+    (tr("Not connected"), "no_connect"), (tr("Free", about="kind of a pin"), "free"), (tr("Not said"), "unspecified"),
 ]
-SIDES = [("Left", "left"), ("Right", "right"), ("Top", "top"), ("Bottom", "bottom")]
+SIDES = [(tr("Left"), "left"), (tr("Right"), "right"), (tr("Top"), "top"), (tr("Bottom"), "bottom")]
 SHAPES = [
-    ("Line", "line"), ("Inverted", "inverted"), ("Clock", "clock"), ("Inverted clock", "inverted_clock"), ("Input low", "input_low"), ("Clock low", "clock_low"),
-    ("Output low", "output_low"), ("Falling clock", "edge_clock_high"), ("Not logic", "non_logic"),
+    (tr("Line", about="how a pin is drawn"), "line"), (tr("Inverted", about="how a pin is drawn"), "inverted"), (tr("Clock", about="how a pin is drawn"), "clock"), (tr("Inverted clock"), "inverted_clock"), (tr("Input low"), "input_low"), (tr("Clock low"), "clock_low"),
+    (tr("Output low"), "output_low"), (tr("Falling clock"), "edge_clock_high"), (tr("Not logic"), "non_logic"),
 ]
-PAD_KINDS = [("smd", "SMD"), ("thru", "PTH (plated hole)"), ("npth", "Hole without copper")]
-PAD_SHAPES = [("roundrect", "Rounded corners"), ("rect", "Rectangle"), ("circle", "Circle"), ("oval", "Oval")]
-NOT_SAID = "not stated"
+PAD_KINDS = [("smd", "SMD"), ("thru", tr("PTH (plated hole)")), ("npth", tr("Hole without copper"))]
+PAD_SHAPES = [("roundrect", tr("Rounded corners")), ("rect", tr("Rectangle")), ("circle", tr("Circle", about="shape of a pad, filled")), ("oval", tr("Oval"))]
+NOT_SAID = tr("not stated")
 
 
 def _button(text, tip, run, name=""):
@@ -70,7 +72,7 @@ class ListPanel(QtWidgets.QWidget):
         over.setContentsMargins(8, 8, 8, 8)
         self.search = QtWidgets.QLineEdit()
         self.search.setObjectName("Fission180ElecLibSearch")
-        self.search.setPlaceholderText("Search: led 0805, op amp, usb...")
+        self.search.setPlaceholderText(tr("Search: led 0805, op amp, usb..."))
         self.search.setClearButtonEnabled(True)
         self.category = QtWidgets.QComboBox()
         self.category.setObjectName("Fission180ElecLibCategory")
@@ -93,11 +95,11 @@ class ListPanel(QtWidgets.QWidget):
         layout_items.add_layout(over, both, 1)
         over.addWidget(self.words)
         row = QtWidgets.QHBoxLayout()
-        self.new = _button("New Part", "A part of your own: symbol, footprint, 3D model", page.new_component)
-        self.edit = _button("Edit a Copy", "Fission 180's own parts stay as they are: a copy of it is yours to change", self._edit, "Edit")
-        self.more = QtWidgets.QPushButton("More")
+        self.new = _button(tr("New Part"), tr("A part of your own: symbol, footprint, 3D model"), page.new_component)
+        self.edit = _button(tr("Edit a Copy"), tr("Fission 180's own parts stay as they are: a copy of it is yours to change"), self._edit, "Edit")
+        self.more = QtWidgets.QPushButton(tr("More"))
         self.more.setObjectName("Fission180ElecLibMore")
-        self.more.setToolTip("Variants, import, export, updates")
+        self.more.setToolTip(tr("Variants, import, export, updates"))
         menu = QtWidgets.QMenu(self.more)
         menu.setToolTipsVisible(True)
         menu.aboutToShow.connect(lambda: (menu.clear(), fill_menu(menu, page.list_menu())))
@@ -126,7 +128,7 @@ class ListPanel(QtWidgets.QWidget):
     def refresh(self):
         """After a change of the design: the list only when something in it is new."""
         design = self.page.design
-        state = [(one.name, getattr(one.thing, "description", ""), len(one.gaps)) for one in lib_ops.entries(design, "", "In this design")]
+        state = [(one.name, getattr(one.thing, "description", ""), len(one.gaps)) for one in lib_ops.entries(design, "", tr("In this design"))]
         if state != self.shown:
             self.shown = state
             self.fill()
@@ -139,7 +141,7 @@ class ListPanel(QtWidgets.QWidget):
         now = self.category.currentData()
         self.category.blockSignals(True)
         self.category.clear()
-        self.category.addItem("All categories", None)
+        self.category.addItem(tr("All categories"), None)
         for name in lib_ops.categories(design):
             self.category.addItem(name, name)
         self.category.setCurrentIndex(max(0, self.category.findData(now)))
@@ -155,25 +157,27 @@ class ListPanel(QtWidgets.QWidget):
                     head = heads[entry.group] = QtWidgets.QTreeWidgetItem([entry.group])
                     head.setFlags(QtCore.Qt.ItemIsEnabled)
                     self.tree.addTopLevelItem(head)
-                label = entry.name + (" (symbol)" if entry.kind == "symbol" else " (footprint)" if entry.kind == "footprint" else "")
+                label = entry.name
+                if entry.kind in ("symbol", "footprint"):
+                    label = tr("{name} (symbol)", name=entry.name) if entry.kind == "symbol" else tr("{name} (footprint)", name=entry.name)
                 item = QtWidgets.QTreeWidgetItem([label])
                 item.setData(0, ROLE, (entry.kind, entry.name, entry.own))
                 bad = [words for serious, words in entry.gaps if serious]
-                item.setToolTip(0, "\n".join([getattr(entry.thing, "description", "")] + bad).strip())
+                item.setToolTip(0, tjoin("\n", [getattr(entry.thing, "description", "")] + bad).strip())
                 if bad:
-                    item.setText(0, label + "  - not finished")
+                    item.setText(0, tr("{name}  - not finished", name=label))
                 head.addChild(item)
                 if entry.kind == "part" and entry.name == self.page.name:
                     chosen = item
             for name, head in heads.items():
-                head.setText(0, "%s (%d)" % (name, head.childCount()))
+                head.setText(0, tfmt("{group} ({count})", group=name, count=head.childCount()))
                 head.setExpanded(bool(text) or name == "In this design" or len(heads) == 1)
             if chosen is not None:
                 chosen.parent().setExpanded(True)
                 self.tree.setCurrentItem(chosen)
         finally:
             self.tree.blockSignals(False)
-        self._told("" if found else "Nothing found for %s." % text)
+        self._told("" if found else tr("Nothing found for {search}.", search=text))
 
     def entry(self):
         """("part"/"symbol"/"footprint", name, own) that is chosen, or None."""
@@ -191,22 +195,22 @@ class ListPanel(QtWidgets.QWidget):
         page, entry = self.page, self.entry()
         symbol = footprint = None
         self.edit.setEnabled(page.part is not None)
-        self.edit.setText("Edit" if page.is_own() else "Edit a Copy")
+        self.edit.setText(tr("Edit") if page.is_own() else tr("Edit a Copy"))
         try:
             if entry is not None and entry[0] != "part":
                 many = page.design.library.symbols if entry[0] == "symbol" else page.design.library.footprints
                 one = next((one for one in many if one.id == entry[1]), None)
                 symbol, footprint = (one, None) if entry[0] == "symbol" else (None, one)
-                words = "" if one is None else "%s\nNo part uses it.\n%s" % (one.id, origin_words(page.design, one))
+                words = "" if one is None else tjoin("\n", [one.id, tr("No part uses it."), origin_words(page.design, one)])
             elif page.part is not None:
                 symbol, footprint = page.symbol, page.footprint
-                lines = [page.part.description or page.part.name] + ([page.part.footprint.split(":")[-1]] if page.part.footprint else ["No footprint"])
-                words = words or "\n".join(lines + [origin_words(page.design, page.part)])
-            self.symbol.show_scene(lib_draw.symbol_scene(symbol) if symbol is not None else None, "No symbol")
-            self.footprint.show_scene(lib_draw.footprint_scene(footprint) if footprint is not None else None, "No footprint")
+                lines = [page.part.description or page.part.name] + ([page.part.footprint.split(":")[-1]] if page.part.footprint else [tr("No footprint")])
+                words = words or tjoin("\n", lines + [origin_words(page.design, page.part)])
+            self.symbol.show_scene(lib_draw.symbol_scene(symbol) if symbol is not None else None, tr("No symbol"))
+            self.footprint.show_scene(lib_draw.footprint_scene(footprint) if footprint is not None else None, tr("No footprint"))
         except Exception as exc:
             warn("electronics library, preview: %s" % exc)
-        self.words.setText(words or "Choose a part to look at it, or make one of your own.")
+        self.words.setText(words or tr("Choose a part to look at it, or make one of your own."))
 
     def _edit(self):
         if self.page.part is None:
@@ -231,7 +235,7 @@ class ListPanel(QtWidgets.QWidget):
 
 def origin_words(design, one):
     license_, source = lib_ops.origin_of(design, one)
-    return "License: %s\nSource: %s" % (license_ or NOT_SAID, source or NOT_SAID)
+    return tr("License: {license}\nSource: {source}", license=license_ or NOT_SAID, source=source or NOT_SAID)
 
 
 # ------------------------------------------------------------------------------------------------- the part's data
@@ -252,8 +256,8 @@ class PartPanel(QtWidgets.QWidget):
         over.addWidget(self.state)
         row = QtWidgets.QHBoxLayout()
         row.setContentsMargins(8, 0, 8, 8)
-        self.place = _button("Place in Schematic", "It hangs on the pointer in the schematic", page.place_it, "Place")
-        self.update_ = _button("Update Placed", "The ones that are placed become what the library has now", page.update_placed, "Update")
+        self.place = _button(tr("Place in Schematic"), tr("It hangs on the pointer in the schematic"), page.place_it, "Place")
+        self.update_ = _button(tr("Update Placed"), tr("The ones that are placed become what the library has now"), page.update_placed, "Update")
         row.addWidget(self.place)
         row.addWidget(self.update_)
         layout_items.add_layout(over, row)
@@ -261,7 +265,7 @@ class PartPanel(QtWidgets.QWidget):
     def refresh(self):
         page, part = self.page, self.page.part
         if part is None:
-            self.box.show_rows("No part chosen", [Row("", "info", "Choose one in the Library, or make a new one.")])
+            self.box.show_rows(tr("No part chosen"), [Row("", "info", tr("Choose one in the Library, or make a new one."))])
             self.state.setText("")
             self.place.setEnabled(False)
             self.update_.setEnabled(False)
@@ -273,40 +277,40 @@ class PartPanel(QtWidgets.QWidget):
             return Row(label, "text", value, (lambda text, key=key: page.step(name or label, lib_ops.set_info, key, text)) if mine else None, hint=hint)
 
         rows = [
-            Row("Name", "text", part.name, page.rename_to if mine else None),
-            row("Description", "description", part.description),
-            row("Value", "value", part.value, "What a placed one shows: 10k, LM317..."),
-            row("Prefix", "prefix", m.field_value(page.symbol, "Reference") if page.symbol is not None else "", "The letters before the number: R, U, J..."),
-            row("Category", "category", part.category),
-            row("Manufacturer", "Manufacturer", part.fields.get("Manufacturer", "")),
-            row("Part number", "MPN", part.fields.get("MPN", ""), "The maker's own number (MPN), for the parts list"),
-            row("Data sheet", "datasheet", part.datasheet, "A web address or a file"),
+            Row(tr("Name"), "text", part.name, page.rename_to if mine else None),
+            row(tr("Description"), "description", part.description),
+            row(tr("Value"), "value", part.value, tr("What a placed one shows: 10k, LM317...")),
+            row(tr("Prefix"), "prefix", m.field_value(page.symbol, "Reference") if page.symbol is not None else "", tr("The letters before the number: R, U, J...")),
+            row(tr("Category"), "category", part.category),
+            row(tr("Manufacturer"), "Manufacturer", part.fields.get("Manufacturer", "")),
+            row(tr("Part number"), "MPN", part.fields.get("MPN", ""), tr("The maker's own number (MPN), for the parts list")),
+            row(tr("Data sheet"), "datasheet", part.datasheet, tr("A web address or a file")),
         ]
         rows += [row(name, name, text) for name, text in part.fields.items() if name not in lib_ops.FIELDS]
         if mine:
-            rows.append(Row("Add Attribute...", "button", apply=page.add_attribute, hint="A further field of your own"))
+            rows.append(Row(tr("Add Attribute..."), "button", apply=page.add_attribute, hint=tr("A further field of your own")))
         rows += [
-            Row("Where it is from", "head"),
-            row("License", "license", license_, "Under which license it may be used and passed on. Empty: shown as not stated"),
-            row("Source", "source", source, "Who drew it, or where it was taken from. Empty: shown as not stated"),
-            row("Checked with", "facts", part.source, "Where its pins and sizes are from: the data sheet, its page"),
-            Row("Simulation", "head"),
+            Row(tr("Where it is from"), "head"),
+            row(tr("License"), "license", license_, tr("Under which license it may be used and passed on. Empty: shown as not stated")),
+            row(tr("Source", about="who made a library part, where it was taken from"), "source", source, tr("Who drew it, or where it was taken from. Empty: shown as not stated")),
+            row(tr("Checked with"), "facts", part.source, tr("Where its pins and sizes are from: the data sheet, its page")),
+            Row(tr("Simulation"), "head"),
             Row("SPICE", "info", spice_words(part.spice), hint=spice_design.says(part.spice.get("card"))),
         ]
         if mine:
-            rows.append(Row("Simulation Model...", "button", apply=lambda: SpiceWindow(page).show_()))
-        self.box.show_rows(part.name + ("" if mine else " (Fission 180's own: edit a copy)"), rows)
+            rows.append(Row(tr("Simulation Model..."), "button", apply=lambda: SpiceWindow(page).show_()))
+        self.box.show_rows(part.name if mine else tr("{name} (Fission 180's own: edit a copy)", name=part.name), rows)
         gaps = lib_ops.gaps(page.design, part) if mine else []
         bad = [text for serious, text in gaps if serious]
-        words = ["Not finished: " + " ".join(bad)] if bad else ["Ready to place."]
+        words = [tr("Not finished: {what}", what=tjoin(" ", bad))] if bad else [tr("Ready to place.")]
         words += [text for serious, text in gaps if not serious]
-        self.state.setText("\n".join(words))
+        self.state.setText(tjoin("\n", words))
         self.state.setStyleSheet("color: #ffb74d;" if bad else "")
         self.place.setEnabled(not bad)
-        self.place.setToolTip(" ".join(bad) or "It hangs on the pointer in the schematic")
+        self.place.setToolTip(tjoin(" ", bad) or tr("It hangs on the pointer in the schematic"))
         count = len(lib_ops._placed(page.design, part)) if mine else 0
         self.update_.setEnabled(bool(count) and not bad)
-        self.update_.setToolTip("%d placed: they become what the library has now" % count if count else "None of them is placed.")
+        self.update_.setToolTip(tr("{count} placed: they become what the library has now", count="%d" % (count),) if count else tr("None of them is placed."))
 
     def look(self, label):
         """The row is ready to type in."""
@@ -322,8 +326,10 @@ class PartPanel(QtWidgets.QWidget):
 
 def spice_words(spice):
     if not spice:
-        return "none: the simulation leaves it out"
-    return "%s, pins %s%s" % (spice["device"], " ".join(spice["pins"]), ", model %s" % spice["model"] if spice.get("model") else "")
+        return tr("none: the simulation leaves it out")
+    if spice.get("model"):
+        return tr("{device}, pins {pins}, model {model}", device=spice["device"], pins=" ".join(spice["pins"]), model=spice["model"])
+    return tr("{device}, pins {pins}", device=spice["device"], pins=" ".join(spice["pins"]))
 
 
 # ------------------------------------------------------------------------------------------------- the pins
@@ -332,7 +338,7 @@ class _Choices(QtWidgets.QStyledItemDelegate):
 
     def __init__(self, table, choices):
         super().__init__(table)
-        self.choices = choices
+        self.table, self.choices = table, choices
 
     def createEditor(self, parent, _option, _index):
         box = QtWidgets.QComboBox(parent)
@@ -342,10 +348,10 @@ class _Choices(QtWidgets.QStyledItemDelegate):
         return box
 
     def setEditorData(self, box, index):
-        box.setCurrentIndex(max(0, box.findText(index.data() or "")))
+        box.setCurrentIndex(max(0, box.findText(self.table.item(index.row(), index.column()).text())))
 
-    def setModelData(self, box, table, index):
-        table.setData(index, box.currentText())
+    def setModelData(self, box, _model, index):
+        self.table.item(index.row(), index.column()).setText(box.currentText())  # (by the item: it knows its English again)
 
 
 class PinsPanel(QtWidgets.QWidget):
@@ -362,7 +368,7 @@ class PinsPanel(QtWidgets.QWidget):
         self.unit = QtWidgets.QComboBox()
         self.unit.activated.connect(lambda n: page.show_unit(n + 1))
         over.addWidget(self.unit)
-        self.table = _table(["Pin", "Name", "Kind", "Side"], 1)
+        self.table = _table([tr("Pin"), tr("Name"), tr("Kind"), tr("Side")], 1)
         self.table.setObjectName("Fission180ElecLibPins")
         for column, wide in ((0, 48), (2, 92), (3, 62)):
             self.table.setColumnWidth(column, wide)
@@ -372,8 +378,8 @@ class PinsPanel(QtWidgets.QWidget):
         self.table.itemSelectionChanged.connect(self._marked)
         over.addWidget(self.table, 3)
         row = QtWidgets.QHBoxLayout()
-        row.addWidget(_button("Paste Pins...", "A list from the data sheet or a spreadsheet: number, name, kind, side", lambda: PinsWindow(page).show_()))
-        self.again = _button("Draw Box Again", "Every pin back to its place round the box; what you drew by hand stays", page.redraw_box)
+        row.addWidget(_button(tr("Paste Pins..."), tr("A list from the data sheet or a spreadsheet: number, name, kind, side"), lambda: PinsWindow(page).show_()))
+        self.again = _button(tr("Draw Box Again"), tr("Every pin back to its place round the box; what you drew by hand stays"), page.redraw_box)
         row.addWidget(self.again)
         layout_items.add_layout(over, row)
         self.box = Inspector(page)
@@ -388,7 +394,7 @@ class PinsPanel(QtWidgets.QWidget):
             self.unit.setVisible(units > 1)
             if units > 1 and self.unit.count() != units:
                 self.unit.clear()
-                self.unit.addItems(["Unit %s" % (symbol.unit_names.get(str(n)) or n) for n in range(1, units + 1)])
+                self.unit.addItems([tr("Unit {name}", name=symbol.unit_names.get(str(n)) or n) for n in range(1, units + 1)])
             self.unit.setCurrentIndex(page.symbol_unit - 1)
             pins = list(enumerate(symbol.pins)) if symbol is not None else []
             self.rows = [n for n, pin in sorted(pins, key=lambda one: lib_ops.natural(one[1].number)) if pin.unit in (0, page.symbol_unit)]
@@ -407,12 +413,12 @@ class PinsPanel(QtWidgets.QWidget):
                         item.setText(text)
                     flags = QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsEnabled
                     item.setFlags(flags | QtCore.Qt.ItemIsEditable if mine and (pin is not None or column < 2) else flags)
-                    item.setToolTip("Type a number here for a new pin" if pin is None else "")
+                    item.setToolTip(tr("Type a number here for a new pin") if pin is None else "")
             self.mark(page.canvas.selection)
         finally:
             self._filling = False
         self.again.setEnabled(mine and bool(pins) and not lib_ops.draws_itself(symbol))
-        self.again.setToolTip("Every pin back to its place round the box; what you drew by hand stays" if self.again.isEnabled() else "The box draws itself already.")
+        self.again.setToolTip(tr("Every pin back to its place round the box; what you drew by hand stays") if self.again.isEnabled() else tr("The box draws itself already."))
         self.look_at(page.canvas.selection)
 
     def _typed(self, row, column):
@@ -425,11 +431,11 @@ class PinsPanel(QtWidgets.QWidget):
         page = self.page
         if row >= len(self.rows):
             if text:
-                page.do("Pin", lib_ops.add_pin, **({"number": text} if column == 0 else {"label": text}), unit=page.symbol_unit)
+                page.do(tr("Pin"), lib_ops.add_pin, **({"number": text} if column == 0 else {"label": text}), unit=page.symbol_unit)
                 self.table.setCurrentCell(self.table.rowCount() - 1, 0)
             return
         value = dict(KINDS).get(text, text) if column == 2 else dict(SIDES).get(text, text.lower()) if column == 3 else text
-        if page.do("Pin", lib_ops.set_pin, self.rows[row], **{self.KEYS[column]: value}) is None:
+        if page.do(tr("Pin"), lib_ops.set_pin, self.rows[row], **{self.KEYS[column]: value}) is None:
             self.refresh()
 
     def _marked(self):
@@ -458,11 +464,11 @@ class PinsPanel(QtWidgets.QWidget):
         pins = [key[1] for key in keys if key[0] == "pin" and symbol is not None and key[1] < len(symbol.pins)]
         others = [key[1] for key in keys if key[0] == "graphic"]
         if others and not pins and symbol is not None:
-            self.box.show_rows("%d drawing%s" % (len(others), "" if len(others) == 1 else "s"), page.graphic_rows(symbol, others))
+            self.box.show_rows(trn("{n} drawing", "{n} drawings", len(others)), page.graphic_rows(symbol, others))
             return
         if not pins:
-            text = "Click a pin, or type in the table. The last line makes a new pin; the box draws itself." if page.is_own() else ""
-            self.box.show_rows("No pin chosen", [Row("", "info", text)])
+            text = tr("Click a pin, or type in the table. The last line makes a new pin; the box draws itself.") if page.is_own() else ""
+            self.box.show_rows(tr("No pin chosen"), [Row("", "info", text)])
             return
         many = [symbol.pins[n] for n in pins]
         mine = page.is_own()
@@ -471,17 +477,17 @@ class PinsPanel(QtWidgets.QWidget):
             return (lambda value: page.step("Pin", lib_ops.set_pin, pins, **{key: value})) if mine else None
 
         rows = [
-            Row("Drawn as", "choice", shared(p.shape for p in many), put("shape"), [(value, text) for text, value in SHAPES]),
-            Row("Length", "choice", shared(p.length for p in many), put("length"), _lengths(many)),
-            Row("Hidden", "bool", shared(p.hidden for p in many), put("hidden"), hint="A supply pin that is not drawn. It still needs its net"),
+            Row(tr("Drawn as"), "choice", shared(p.shape for p in many), put("shape"), [(value, text) for text, value in SHAPES]),
+            Row(tr("Length"), "choice", shared(p.length for p in many), put("length"), _lengths(many)),
+            Row(tr("Hidden"), "bool", shared(p.hidden for p in many), put("hidden"), hint=tr("A supply pin that is not drawn. It still needs its net")),
         ]
         if len(many) == 1:
             rows += [Row("X", "length", many[0].x, put("x")), Row("Y", "length", many[0].y, put("y"))]
-        self.box.show_rows("Pin %s" % many[0].number if len(many) == 1 else "%d pins" % len(many), rows)
+        self.box.show_rows(tr("Pin {number}", number=many[0].number) if len(many) == 1 else trn("{n} pin", "{n} pins", len(many)), rows)
 
 
 def _lengths(pins):
-    steps = [(0, "None"), (2_540_000, "2.54 mm"), (5_080_000, "5.08 mm"), (7_620_000, "7.62 mm")]
+    steps = [(0, tr("None", about="no length")), (2_540_000, "2.54 mm"), (5_080_000, "5.08 mm"), (7_620_000, "7.62 mm")]
     return steps + [(one, "%g mm" % (one / MM)) for one in sorted({p.length for p in pins} - {value for value, _t in steps})]
 
 
@@ -503,10 +509,10 @@ class PadsPanel(QtWidgets.QWidget):
         over.addWidget(self.name)
         grid = QtWidgets.QGridLayout()
         self.buttons = [
-            _button("Generator...", "A package by its sizes, with its 3D shape: SOIC, QFN, header, chip...", page.generator),
-            _button("Existing...", "A footprint that is in the library already", page.existing_footprint),
-            _button("Outline...", "The part's body on the silkscreen and the document layer, with the courtyard round it", page.outline),
-            _button("Courtyard", "The room the part takes: 0.25 mm round the pads and the outline", page.courtyard),
+            _button(tr("Generator..."), tr("A package by its sizes, with its 3D shape: SOIC, QFN, header, chip..."), page.generator),
+            _button(tr("Existing..."), tr("A footprint that is in the library already"), page.existing_footprint),
+            _button(tr("Outline..."), tr("The part's body on the silkscreen and the document layer, with the courtyard round it"), page.outline),
+            _button(tr("Courtyard"), tr("The room the part takes: 0.25 mm round the pads and the outline"), page.courtyard),
         ]
         for n, one in enumerate(self.buttons):
             grid.addWidget(one, n // 2, n % 2)
@@ -522,10 +528,13 @@ class PadsPanel(QtWidgets.QWidget):
         for one in self.buttons[2:]:
             one.setEnabled(mine and footprint is not None and bool(footprint.pads))
         if footprint is None:
-            self.name.setText("No footprint yet." if page.part is None or not page.part.footprint else "%s is in no library here." % page.part.footprint)
+            self.name.setText(tr("No footprint yet.") if page.part is None or not page.part.footprint else tr("{footprint} is in no library here.", footprint=page.part.footprint))
         else:
             own = footprint.library != lib_ops.FISSION
-            self.name.setText("%s, %d pads%s" % (footprint.name, len(footprint.pads), "" if own or not mine else ". Fission 180's own: it becomes a copy when you change it"))
+            if own or not mine:
+                self.name.setText(trn("{name}, {n} pad", "{name}, {n} pads", len(footprint.pads), name=footprint.name))
+            else:
+                self.name.setText(trn("{name}, {n} pad. Fission 180's own: it becomes a copy when you change it", "{name}, {n} pads. Fission 180's own: it becomes a copy when you change it", len(footprint.pads), name=footprint.name))
         self.look_at(page.canvas.selection)
 
     def look_at(self, keys):
@@ -534,13 +543,13 @@ class PadsPanel(QtWidgets.QWidget):
         others = [key[1] for key in keys if key[0] == "graphic"]
         mine = page.is_own()
         if others and not pads and footprint is not None:
-            self.box.show_rows("%d drawing%s" % (len(others), "" if len(others) == 1 else "s"), page.graphic_rows(footprint, others))
+            self.box.show_rows(trn("{n} drawing", "{n} drawings", len(others)), page.graphic_rows(footprint, others))
             return
         if not pads:
             if not mine:
-                self.box.show_rows("No pad chosen", [])
+                self.box.show_rows(tr("No pad chosen"), [])
                 return
-            self.box.show_rows("The next pad", self.next_rows())
+            self.box.show_rows(tr("The next pad"), self.next_rows())
             return
         many = [footprint.pads[n] for n in pads]
 
@@ -548,23 +557,23 @@ class PadsPanel(QtWidgets.QWidget):
             return (lambda value: page.step("Pad", lib_ops.set_pad, pads, **{key: value})) if mine else None
 
         plain = all(p.shape not in ("custom", "trapezoid") for p in many)
-        rows = [Row("Number", "text", many[0].number, put("number"))] if len(many) == 1 else []
+        rows = [Row(tr("Number"), "text", many[0].number, put("number"))] if len(many) == 1 else []
         if plain:
             rows += [
-                Row("Kind", "choice", shared(p.kind for p in many), put("kind"), PAD_KINDS),
-                Row("Shape", "choice", shared(p.shape for p in many), put("shape"), PAD_SHAPES),
-                Row("Width", "length", shared(p.width for p in many), put("width")),
-                Row("Height", "length", shared(p.height for p in many), put("height")),
+                Row(tr("Kind"), "choice", shared(p.kind for p in many), put("kind"), PAD_KINDS),
+                Row(tr("Shape"), "choice", shared(p.shape for p in many), put("shape"), PAD_SHAPES),
+                Row(tr("Width"), "length", shared(p.width for p in many), put("width")),
+                Row(tr("Height"), "length", shared(p.height for p in many), put("height")),
             ]
             if all(p.kind != "smd" for p in many):
-                rows += [Row("Hole", "length", shared(p.drill for p in many), put("drill")), Row("Slot", "length", shared(p.drill_height for p in many), put("slot"), hint="The hole's other size; 0: round")]
+                rows += [Row(tr("Hole"), "length", shared(p.drill for p in many), put("drill")), Row(tr("Slot"), "length", shared(p.drill_height for p in many), put("slot"), hint=tr("The hole's other size; 0: round"))]
             if all(p.shape == "roundrect" for p in many):
-                rows.append(Row("Roundness", "number", shared(p.corner for p in many), put("corner"), hint="The corner's radius against the shorter side, 0 to 0.5"))
+                rows.append(Row(tr("Roundness"), "number", shared(p.corner for p in many), put("corner"), hint=tr("The corner's radius against the shorter side, 0 to 0.5")))
         else:
-            rows.append(Row("Shape", "info", "a shape of its own"))
+            rows.append(Row(tr("Shape"), "info", tr("a shape of its own")))
         rows += [Row("X", "length", shared(p.x for p in many), put("x")), Row("Y", "length", shared(-p.y for p in many), (lambda value: put("y")(-value)) if mine else None),
-                 Row("Turn", "angle", shared(p.angle for p in many), put("angle"))]
-        self.box.show_rows("Pad %s" % many[0].number if len(many) == 1 else "%d pads" % len(many), rows)
+                 Row(tr("Turn", about="noun: how far it is turned"), "angle", shared(p.angle for p in many), put("angle"))]
+        self.box.show_rows(tr("Pad {number}", number=many[0].number) if len(many) == 1 else trn("{n} pad", "{n} pads", len(many)), rows)
 
     def next_rows(self):
         """What the pad tools put down."""
@@ -574,17 +583,17 @@ class PadsPanel(QtWidgets.QWidget):
         def put(kind, key):
             def take(value):
                 if value <= 0 and key != "height":
-                    raise ValueError("It must be more than nothing.")
+                    raise ValueError(tr("It must be more than nothing."))
                 how[kind][key] = value
                 QtCore.QTimer.singleShot(0, page.canvas.update)
 
             return take
 
         rows = []
-        for kind, title, keys in (("smd", "SMD Pad", ("width", "height")), ("thru", "PTH Pad", ("width", "height", "drill")), ("npth", "Hole", ("drill",))):
+        for kind, title, keys in (("smd", tr("SMD Pad"), ("width", "height")), ("thru", tr("PTH Pad"), ("width", "height", "drill")), ("npth", tr("Hole"), ("drill",))):
             rows.append(Row(title, "head"))
-            names = {"width": "Width", "height": "Height", "drill": "Hole"}
-            rows += [Row(names[key] if kind != "npth" else "Diameter", "length", how[kind][key], put(kind, key)) for key in keys]
+            names = {"width": tr("Width"), "height": tr("Height"), "drill": tr("Hole")}
+            rows += [Row(names[key] if kind != "npth" else tr("Diameter"), "length", how[kind][key], put(kind, key)) for key in keys]
         return rows
 
 
@@ -601,10 +610,10 @@ class ModelPanel(QtWidgets.QWidget):
         over.addWidget(self.words)
         grid = QtWidgets.QGridLayout()
         self.buttons = [
-            _button("STEP File...", "A 3D model from a file. It is kept in the design: the file is not needed later", page.model_from_file),
-            _button("Body of Design...", "A body you modelled here, as it is now", page.model_from_body),
-            _button("Generator...", "A package by its sizes: pads and 3D shape", page.generator, "ModelGenerator"),
-            _button("No Model", "Take the 3D model away", page.no_model),
+            _button(tr("STEP File..."), tr("A 3D model from a file. It is kept in the design: the file is not needed later"), page.model_from_file),
+            _button(tr("Body of Design..."), tr("A body you modelled here, as it is now"), page.model_from_body),
+            _button(tr("Generator..."), tr("A package by its sizes: pads and 3D shape"), page.generator, "ModelGenerator"),
+            _button(tr("No Model"), tr("Take the 3D model away"), page.no_model),
         ]
         for n, one in enumerate(self.buttons):
             grid.addWidget(one, n // 2, n % 2)
@@ -620,28 +629,32 @@ class ModelPanel(QtWidgets.QWidget):
             one.setEnabled(mine)
         self.buttons[3].setEnabled(mine and have)
         if not have:
-            self.words.setText("No 3D model: on the board a plain box shows the part's room.")
+            self.words.setText(tr("No 3D model: on the board a plain box shows the part's room."))
             self.box.show_rows("", [])
             return
         one = footprint.models[0]
-        more = ". And %d more" % (len(footprint.models) - 1) if len(footprint.models) > 1 else ""
-        self.words.setText(library.model_words(page.obj, one) + more + (". " + "; ".join(page.model_said) if page.model_said else ""))
+        words = [library.model_words(page.obj, one)]
+        if len(footprint.models) > 1:
+            words.append(tr("And {count} more", count=len(footprint.models) - 1))
+        if page.model_said:
+            words.append(tjoin("; ", page.model_said))
+        self.words.setText(tjoin(". ", words))
 
         def put(key, axis):
             def take(value):
                 values = list(getattr(page.footprint.models[0], key))
                 values[axis] = value / MM if key == "offset" else value
-                page.step("Align Package", lib_ops.set_model, **{key: values})
+                page.step(tr("Align Package"), lib_ops.set_model, **{key: values})
 
             return take if mine else None
 
-        rows = [Row("Place", "head")]
+        rows = [Row(tr("Place", about="noun: where it stands"), "head")]
         rows += [Row(axis, "length", int(round(one.offset[n] * MM)), put("offset", n)) for n, axis in enumerate("XYZ")]
-        rows.append(Row("Turn", "head"))
-        rows += [Row("About %s" % axis, "angle", one.rotate[n], put("rotate", n)) for n, axis in enumerate("XYZ")]
+        rows.append(Row(tr("Turn", about="noun: how far it is turned"), "head"))
+        rows += [Row(tr("About {axis}", axis=axis), "angle", one.rotate[n], put("rotate", n)) for n, axis in enumerate("XYZ")]
         if mine:
-            rows.append(Row("Middle of Pads, on Board", "button", apply=page.model_to_middle, hint="Over the middle of the pads, its underside on the board"))
-        self.box.show_rows("Align Package", rows)
+            rows.append(Row(tr("Middle of Pads, on Board"), "button", apply=page.model_to_middle, hint=tr("Over the middle of the pads, its underside on the board")))
+        self.box.show_rows(tr("Align Package"), rows)
 
 
 # ------------------------------------------------------------------------------------------------- pins to pads
@@ -654,7 +667,7 @@ class ConnectPanel(QtWidgets.QWidget):
         self.setStyleSheet(STYLE)
         over = QtWidgets.QVBoxLayout(self)
         over.setContentsMargins(8, 8, 8, 8)
-        self.table = _table(["Pin", "Name", "Pads"], 1)
+        self.table = _table([tr("Pin"), tr("Name"), tr("Pads")], 1)
         self.table.setObjectName("Fission180ElecLibConnect")
         self.table.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
         self.table.setColumnWidth(0, 48)
@@ -665,8 +678,8 @@ class ConnectPanel(QtWidgets.QWidget):
         self.words.setObjectName("Fission180ElecLibConnectWords")
         over.addWidget(self.words)
         row = QtWidgets.QHBoxLayout()
-        self.click = _button("Click Pads", "Click the pads one after the other for the pin that is marked; Shift: a further pad for it", page.connect_pads)
-        self.by_name = _button("Connect by Name", "Every pin to the pad called as its number, or as its name", page.connect_by_name)
+        self.click = _button(tr("Click Pads"), tr("Click the pads one after the other for the pin that is marked; Shift: a further pad for it"), page.connect_pads)
+        self.by_name = _button(tr("Connect by Name"), tr("Every pin to the pad called as its number, or as its name"), page.connect_by_name)
         row.addWidget(self.click)
         row.addWidget(self.by_name)
         layout_items.add_layout(over, row)
@@ -700,7 +713,7 @@ class ConnectPanel(QtWidgets.QWidget):
         finally:
             self._filling = False
         gaps = lib_ops.gaps(page.design, part) if part is not None else []
-        self.words.setText("\n".join(text for _serious, text in gaps) or ("Every pin has its pad." if ready else ""))
+        self.words.setText(tjoin("\n", [text for _serious, text in gaps]) or (tr("Every pin has its pad.") if ready else ""))
         self.words.setStyleSheet("color: #ffb74d;" if any(serious for serious, _text in gaps) else "")
 
     def current(self):
@@ -717,7 +730,7 @@ class ConnectPanel(QtWidgets.QWidget):
             return
         pads = [one.strip() for one in self.table.item(row, 2).text().replace(";", ",").replace(" ", ",").split(",") if one.strip()]
         number = self.numbers[row]
-        QtCore.QTimer.singleShot(0, lambda: _run(lambda: self.page.do("Connect", lib_ops.connect, number, pads) or self.refresh()))
+        QtCore.QTimer.singleShot(0, lambda: _run(lambda: self.page.do(tr("Connect"), lib_ops.connect, number, pads) or self.refresh()))
 
     def _marked(self):
         if not self._filling:
@@ -753,12 +766,12 @@ class LibForm(Form):
 
 class PinsWindow(LibWindow):
     def __init__(self, page):
-        super().__init__(page, "Fission180ElecLibPaste", "Paste Pins", "Make Pins")
-        self.over.addWidget(_label("One pin on each line: number, name, kind, side. Kind and side may be left out.\nExample:  1  VCC  power  top"))
+        super().__init__(page, "Fission180ElecLibPaste", tr("Paste Pins"), tr("Make Pins"))
+        self.over.addWidget(_label(tr("One pin on each line: number, name, kind, side. Kind and side may be left out.\nExample:  1  VCC  power  top")))
         self.text = QtWidgets.QPlainTextEdit()
         self.text.setObjectName("Fission180ElecLibPasteText")
         self.over.addWidget(self.text, 1)
-        self.add = QtWidgets.QCheckBox("Keep the pins that are there")
+        self.add = QtWidgets.QCheckBox(tr("Keep the pins that are there"))
         self.over.addWidget(self.add)
         self.finish()
         self.resize(420, 380)
@@ -771,11 +784,11 @@ class PinsWindow(LibWindow):
 
 
 class SpiceWindow(LibWindow):
-    LETTERS = [("Leave it out", ""), ("Resistor (R)", "R"), ("Capacitor (C)", "C"), ("Inductor (L)", "L"), ("Diode (D)", "D"), ("Transistor (Q)", "Q"),
-               ("MOSFET (M)", "M"), ("JFET (J)", "J"), ("Circuit of its own (X)", "X")]
+    LETTERS = [(tr("Leave it out"), ""), (tr("Resistor (R)"), "R"), (tr("Capacitor (C)"), "C"), (tr("Inductor (L)"), "L"), (tr("Diode (D)"), "D"), (tr("Transistor (Q)"), "Q"),
+               ("MOSFET (M)", "M"), ("JFET (J)", "J"), (tr("Circuit of its own (X)"), "X")]
 
     def __init__(self, page):
-        super().__init__(page, "Fission180ElecLibSpice", "Simulation Model")
+        super().__init__(page, "Fission180ElecLibSpice", tr("Simulation Model"))
         said = page.part.spice
         form = QtWidgets.QFormLayout()
         self.device = QtWidgets.QComboBox()
@@ -783,31 +796,31 @@ class SpiceWindow(LibWindow):
             self.device.addItem(text, value)
         self.device.setCurrentIndex(max(0, self.device.findData(said.get("device", ""))))
         self.pins = QtWidgets.QLineEdit(" ".join(said.get("pins", ())))
-        self.pins.setPlaceholderText("Pin numbers in the order of the model's nodes: 1 2 3")
+        self.pins.setPlaceholderText(tr("Pin numbers in the order of the model's nodes: 1 2 3"))
         self.model = QtWidgets.QLineEdit(said.get("model", ""))
         self.card = QtWidgets.QPlainTextEdit(said.get("card", ""))
-        self.card.setPlaceholderText(".model NAME D(IS=... N=...)\nor .subckt NAME ... .ends, as the maker gives it")
-        form.addRow("Works as", self.device)
-        form.addRow("Pins", self.pins)
-        form.addRow("Model", self.model)
-        form.addRow("Model text", self.card)
+        self.card.setPlaceholderText(tr(".model NAME D(IS=... N=...)\nor .subckt NAME ... .ends, as the maker gives it"))
+        form.addRow(tr("Works as"), self.device)
+        form.addRow(tr("Pins"), self.pins)
+        form.addRow(tr("Model"), self.model)
+        form.addRow(tr("Model text"), self.card)
         layout_items.add_layout(self.over, form, 1)
-        self.over.addWidget(_label("R, C and L take the part's value and need no model.", quiet=True))
+        self.over.addWidget(_label(tr("R, C and L take the part's value and need no model."), quiet=True))
         self.finish()
         self.resize(460, 380)
 
     def take(self):
-        self.editor.step("Simulation Model", lib_ops.set_spice, self.device.currentData(), self.pins.text(), self.model.text(), self.card.toPlainText())
+        self.editor.step(tr("Simulation Model"), lib_ops.set_spice, self.device.currentData(), self.pins.text(), self.model.text(), self.card.toPlainText())
 
 
 class ChooseWindow(LibWindow):
     """One of many, with a search and a picture. `rows(text)` -> [(value, text, tip)]; `scene(value)`; `done(value)`."""
 
-    def __init__(self, page, title, rows, scene, done, ok="Use", now=None):
+    def __init__(self, page, title, rows, scene, done, ok=tr("Use"), now=None):
         super().__init__(page, "Fission180ElecLibChoose", title, ok)
         self.rows, self.scene, self.done_ = rows, scene, done
         self.search = QtWidgets.QLineEdit()
-        self.search.setPlaceholderText("Search")
+        self.search.setPlaceholderText(tr("Search"))
         self.search.setObjectName("Fission180ElecLibChooseSearch")
         self.list = QtWidgets.QListWidget()
         self.list.setObjectName("Fission180ElecLibChooseList")
@@ -839,14 +852,14 @@ class ChooseWindow(LibWindow):
         if self.scene is None:
             return
         try:
-            self.picture.show_scene(self.scene(item.data(ROLE)) if item is not None else None, "Nothing found")
+            self.picture.show_scene(self.scene(item.data(ROLE)) if item is not None else None, tr("Nothing found"))
         except Exception as exc:
             warn("electronics library, preview: %s" % exc)
 
     def take(self):
         item = self.list.currentItem()
         if item is None:
-            raise ValueError("Choose one first.")
+            raise ValueError(tr("Choose one first."))
         self.done_(item.data(ROLE))
 
 
@@ -854,7 +867,7 @@ class GeneratorWindow(LibWindow):
     """Package Generator: the family, a ready-made size, the values, and the picture of what comes out."""
 
     def __init__(self, page):
-        super().__init__(page, "Fission180ElecLibGenerator", "Package Generator", "Make Footprint")
+        super().__init__(page, "Fission180ElecLibGenerator", tr("Package Generator"), tr("Make Footprint"))
         from .ecad.parts import packages
 
         self.families = packages.FAMILIES
@@ -866,8 +879,8 @@ class GeneratorWindow(LibWindow):
             self.family.addItem(one.title, name)
         self.ready = QtWidgets.QComboBox()
         self.ready.setObjectName("Fission180ElecLibPreset")
-        form.addRow("Package", self.family)
-        form.addRow("Ready-made", self.ready)
+        form.addRow(tr("Package"), self.family)
+        form.addRow(tr("Ready-made"), self.ready)
         layout_items.add_layout(self.over, form)
         both = QtWidgets.QHBoxLayout()
         self.box = Inspector(self)
@@ -894,7 +907,7 @@ class GeneratorWindow(LibWindow):
 
     def _family(self, values=None):
         self.ready.clear()
-        self.ready.addItem("My own sizes", None)
+        self.ready.addItem(tr("My own sizes"), None)
         for name in self.one.presets:
             self.ready.addItem(name, name)
         self.values = self.one.values(values)
@@ -929,7 +942,7 @@ class GeneratorWindow(LibWindow):
                 rows.append(Row(one.label, "length", int(round(value * MM)), put(one)))
             else:
                 rows.append(Row(one.label, "number", value, put(one)))
-        rows.append(Row("Sizes from", "info", self.one.source))
+        rows.append(Row(tr("Sizes from"), "info", self.one.source))
         try:
             self.box.show_rows(self.one.title, rows)
             self.picture.show_scene(lib_draw.footprint_scene(self.one.make(self.values)))
@@ -938,72 +951,74 @@ class GeneratorWindow(LibWindow):
             self.say_wrong(str(exc))
 
     def take(self):
-        self.editor.step("Package Generator", lib_ops.use_family, self.family.currentData(), self.values)
+        self.editor.step(tr("Package Generator"), lib_ops.use_family, self.family.currentData(), self.values)
         self.editor.show_view("footprint")
 
-
-def _count(n, what):
-    return "%d %s%s" % (n, what, "" if n == 1 else "s")
 
 
 class ImportWindow(LibWindow):
     """What an opened KiCad library has: which of it, under which license, from where."""
 
     def __init__(self, page, opened, notes, place):
-        super().__init__(page, "Fission180ElecLibImport", "Import Library", "Import")
+        super().__init__(page, "Fission180ElecLibImport", tr("Import Library"), tr("Import"))
         self.opened, self.place = opened, place
-        self.over.addWidget(_label("%s: %s, %s" % (place, _count(len(opened.symbols), "symbol"), _count(len(opened.footprints), "footprint")), head=True))
+        symbols, footprints = trn("{n} symbol", "{n} symbols", len(opened.symbols)), trn("{n} footprint", "{n} footprints", len(opened.footprints))
+        self.over.addWidget(_label(tfmt("{file}: {symbols}, {footprints}", file=place, symbols=symbols, footprints=footprints), head=True))
         if notes:
-            self.over.addWidget(_label("\n".join(notes[:6]), quiet=True))
+            self.over.addWidget(_label(tjoin("\n", notes[:6]), quiet=True))
         self.search = QtWidgets.QLineEdit()
-        self.search.setPlaceholderText("Search")
+        self.search.setPlaceholderText(tr("Search"))
         self.list = QtWidgets.QListWidget()
         self.list.setObjectName("Fission180ElecLibImportList")
         self.list.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
         for one in list(opened.symbols) + list(opened.footprints):
-            item = QtWidgets.QListWidgetItem(one.name + (" (footprint)" if isinstance(one, m.Footprint) else ""))
+            item = QtWidgets.QListWidgetItem(tr("{name} (footprint)", name=one.name) if isinstance(one, m.Footprint) else one.name)
             item.setData(ROLE, one.id)
-            item.setToolTip(m.field_value(one, "Description") if isinstance(one, m.Symbol) else one.description)
+            item.setToolTip(m.field_value(one, "Description") if isinstance(one, m.Symbol) else one.description)  # no-tr
             self.list.addItem(item)
         if self.list.count() <= 40:
             self.list.selectAll()
         self.over.addWidget(self.search)
         self.over.addWidget(self.list, 1)
-        self.over.addWidget(_label("Marked ones are taken in (Ctrl or Shift: several)." + ("" if self.list.count() <= 40 else " None is marked yet: there are many."), quiet=True))
+        words = tr("Marked ones are taken in (Ctrl or Shift: several).")
+        if self.list.count() > 40:
+            words = tjoin(" ", [words, tr("None is marked yet: there are many.")])
+        self.over.addWidget(_label(words, quiet=True))
         said = lib_ops.said_origin(opened)
         form = QtWidgets.QFormLayout()
         self.license = QtWidgets.QLineEdit(said[0])
         self.license.setObjectName("Fission180ElecLibLicense")
-        self.license.setPlaceholderText("As its maker says: CC-BY-SA 4.0, MIT, my own...")
+        self.license.setPlaceholderText(tr("As its maker says: CC-BY-SA 4.0, MIT, my own..."))
         self.source = QtWidgets.QLineEdit(said[1])
         self.source.setObjectName("Fission180ElecLibSource")
-        self.source.setPlaceholderText("Who made it, where it is from")
-        form.addRow("License", self.license)
-        form.addRow("Source", self.source)
+        self.source.setPlaceholderText(tr("Who made it, where it is from"))
+        form.addRow(tr("License"), self.license)
+        form.addRow(tr("Source", about="who made a library part, where it was taken from"), self.source)
         layout_items.add_layout(self.over, form)
-        differ = "Some of them state their own: those keep it, this is for the others. " if lib_ops.says_different(opened) else ""
-        self.over.addWidget(_label(differ + "Both are kept with the parts and shown. Left empty, the parts show “not stated”.", quiet=True))
+        words = tr("Both are kept with the parts and shown. Left empty, the parts show “not stated”.")
+        if lib_ops.says_different(opened):
+            words = tjoin(" ", [tr("Some of them state their own: those keep it, this is for the others."), words])
+        self.over.addWidget(_label(words, quiet=True))
         self.into = QtWidgets.QComboBox()
         self.into.setObjectName("Fission180ElecLibInto")
-        self.into.addItem("This design", "")
-        self.into.addItem("My Library (every design can place it)", "mine")
-        form.addRow("Into", self.into)
-        self.replace = QtWidgets.QCheckBox("Replace the ones of the same name that are there")
+        self.into.addItem(tr("This design"), "")
+        self.into.addItem(tr("My Library (every design can place it)"), "mine")
+        form.addRow(tr("Into", about="the library that parts are imported into"), self.into)
+        self.replace = QtWidgets.QCheckBox(tr("Replace the ones of the same name that are there"))
         self.over.addWidget(self.replace)
         self.finish()
         self.search.textChanged.connect(self._look)
         self.resize(460, 620)
 
     def _look(self, text):
-        words = text.lower().split()
         for n in range(self.list.count()):
             item = self.list.item(n)
-            item.setHidden(not all(word in (item.text() + " " + item.toolTip()).lower() for word in words))
+            item.setHidden(not fits(text, item.text(), item.toolTip()))
 
     def take(self):
         names = {item.data(ROLE) for item in self.list.selectedItems()}
         if not names:
-            raise ValueError("Mark what is to be taken in.")
+            raise ValueError(tr("Mark what is to be taken in."))
         page = self.editor
         if self.into.currentData():
             from . import electronics_my_library
@@ -1011,12 +1026,12 @@ class ImportWindow(LibWindow):
             title = self.place.rsplit(".", 1)[0]
             entries, notes = electronics_my_library.add_library(
                 self.opened, title, names, self.replace.isChecked(), license=self.license.text(), source=self.source.text())
-            said = "%s is in My Library." % entries[0].name if len(entries) == 1 else "%d parts are in My Library." % len(entries)
-            page.notes_window("Imported", [said] + notes)
+            said = tr("{name} is in My Library.", name=entries[0].name) if len(entries) == 1 else trn("{n} part is in My Library.", "{n} parts are in My Library.", len(entries))
+            page.notes_window(tr("Imported"), [said] + notes)
             return
         more = library.read_chosen(self.opened, names)
-        did = page.step("Import Library", lambda design: lib_ops.take_in(design, self.opened, names, self.license.text(), self.source.text(), self.replace.isChecked()), bare=True)
-        page.notes_window("Imported", did.notes + more)
+        did = page.step(tr("Import Library"), lambda design: lib_ops.take_in(design, self.opened, names, self.license.text(), self.source.text(), self.replace.isChecked()), bare=True)
+        page.notes_window(tr("Imported"), did.notes + more)
         first = next((one.name for one in did.added if isinstance(one, m.Part)), None)
         if first:
             page.show_part(first)
@@ -1029,7 +1044,7 @@ class NotesWindow(LibWindow):
     def __init__(self, page, title, notes):
         super().__init__(page, "Fission180ElecLibNotes", title)
         self.buttons.button(QtWidgets.QDialogButtonBox.Cancel).hide()
-        words = _label("\n\n".join(notes))
+        words = _label(tjoin("\n\n", notes))
         words.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
         words.setMinimumWidth(380)
         self.over.addWidget(words)

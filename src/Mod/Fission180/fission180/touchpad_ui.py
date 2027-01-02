@@ -33,9 +33,9 @@ from . import log, warn
 from . import touchpad_core as core
 from .compat import QtCore, QtGui, QtWidgets
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"  # prefs_core.PREFS
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"  # prefs_core.PREFS  # no-tr
 KEY = "Touchpad"
-VIEW_PARAMS = "User parameter:BaseApp/Preferences/View"
+VIEW_PARAMS = "User parameter:BaseApp/Preferences/View"  # no-tr
 VIEWER = "Gui::View3DInventorViewer"
 
 _state = {"filter": None, "area": None, "on": False}
@@ -166,7 +166,7 @@ class _Filter(QtCore.QObject):
         if view is None:
             return False
         self._tell(
-            "scroll %s (angle %d, %d; pixels %d, %d; phase %d)"
+            "scroll %s (angle %d, %d; pixels %d, %d; phase %d)"  # no-tr
             % (what, angle.x(), angle.y(), pixel.x(), pixel.y(), _phase(event))
         )
         if what in (core.PAN, core.ORBIT):

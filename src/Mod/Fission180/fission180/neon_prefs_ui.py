@@ -18,7 +18,8 @@ The data of the page (rows, checks) is neon_prefs_core.py.
 from PySide import QtCore, QtGui, QtWidgets
 
 from . import log, neon_palette, neon_prefs_core as core, neon_settings, theme, warn
-from . import layout_items, screens
+from . import layout_items, mirror, screens
+from .i18n import tfmt, tr
 
 _pages = []  # the live pages (theme_changed() brings them up to date)
 _SNAPSHOT_KEYS = tuple(k for k in neon_settings.DEFAULTS if k != "RimLight")
@@ -152,6 +153,7 @@ class Banner(QtWidgets.QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        mirror.keep(self)  # (a picture)
         self.setObjectName("Fission180NeonBanner")
         self.setMinimumHeight(64)
         self.subtitle = ""
@@ -183,16 +185,16 @@ class Banner(QtWidgets.QWidget):
             text_rect = r.adjusted(18, 6, -110, -24)
             for dx, dy, a in ((0, 0, 70), (1.5, 0, 40), (-1.5, 0, 40), (0, 1.5, 40)):
                 painter.setPen(_c(p["primary"], a))
-                painter.drawText(text_rect.translated(dx, dy), QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter, "Neon Lights")
+                painter.drawText(text_rect.translated(dx, dy), QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter, tr("Neon Lights"))
             ink = core.inks(p)
             painter.setPen(_c(ink["primary_hot_ink"]))
-            painter.drawText(text_rect, QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter, "Neon Lights")
+            painter.drawText(text_rect, QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter, tr("Neon Lights"))
             small = _display_font(7.5, bold=False)
             painter.setFont(small)
             painter.setPen(_c(ink["secondary_ink"]))
             painter.drawText(
                 r.adjusted(18, 0, -20, -7), QtCore.Qt.AlignLeft | QtCore.Qt.AlignBottom,
-                "// colours: " + self.subtitle,
+                tr("// colours: {name}", name=self.subtitle),
             )
             stripes = QtCore.QRectF(r.right() - 120, r.top() + 10, 86, 8)
             _hazard(painter, stripes, p["alert"], p["background"])
@@ -257,13 +259,14 @@ class PresetCard(QtWidgets.QAbstractButton):
 
     def __init__(self, key, parent=None):
         super().__init__(parent)
+        mirror.keep(self)  # (a picture)
         self.key = key
         preset = neon_palette.PRESETS[key]
         self.setObjectName("Fission180NeonPreset_" + key)
         self.setCheckable(True)
         self.setFixedSize(CARD)
         self.setCursor(QtCore.Qt.PointingHandCursor)
-        self.setToolTip("%s: %s" % (preset["name"], preset["after"]))
+        self.setToolTip(tfmt("{name}: {colours}", name=preset["name"], colours=preset["after"]))
         self.setAccessibleName(preset["name"])
         self.based = False  # the base of the person's own colours
 
@@ -364,7 +367,8 @@ class Gallery(QtWidgets.QWidget):
         cols = self._cols(self.width())
         for i, card in enumerate(self.cards):
             row, col = divmod(i, cols)
-            card.move(col * (CARD.width() + GAP), row * (CARD.height() + GAP))
+            left = mirror.across(self.width(), col * (CARD.width() + GAP), CARD.width())
+            card.move(left, row * (CARD.height() + GAP))
         if cols != self._columns:
             self._columns = cols
             self.setMinimumHeight(self.heightForWidth(self.width()))
@@ -396,6 +400,7 @@ class Segments(QtWidgets.QSlider):
     def _to(self, event):
         try:
             x = event.position().x() if hasattr(event, "position") else event.x()
+            x = mirror.across(self.width() - 1.0, x)
             self.setValue(int(round(max(0.0, min(1.0, x / max(1.0, self.width() - 1.0))) * 100)))
         except Exception as exc:
             warn("Neon Lights settings: strength: %s" % exc)
@@ -410,7 +415,7 @@ class Segments(QtWidgets.QSlider):
             w = self.width() / float(self.COUNT)
             lit = int(round(self.value() / 100.0 * self.COUNT))
             for i in range(self.COUNT):
-                x = i * w
+                x = mirror.across(self.width(), i * w, w)
                 seg = QtGui.QPolygonF(
                     [
                         QtCore.QPointF(x + 3, 3),
@@ -446,7 +451,7 @@ class Swatch(QtWidgets.QPushButton):
         self.setObjectName("Fission180NeonSwatch_" + role)
         self.setFixedSize(46, 24)
         self.setCursor(QtCore.Qt.PointingHandCursor)
-        self.setToolTip("Pick a colour")
+        self.setToolTip(tr("Pick a colour"))
 
     def set_colour(self, colour):
         self.colour = colour
@@ -581,14 +586,14 @@ class NeonPage(QtWidgets.QWidget):
         layout = QtWidgets.QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         self.off_line = QtWidgets.QLabel(
-            "These settings are for the Neon Lights look (a cyberpunk window in colours you "
-            "choose). The look in use now is %s." % theme.name().capitalize()
+            tr("These settings are for the Neon Lights look (a cyberpunk window in colours you "
+            "choose). The look in use now is {look}.", look=core.look_name(theme.name()))
         )
         self.off_line.setObjectName("Fission180NeonOffLine")
         self.off_line.setWordWrap(True)
         layout.addWidget(self.off_line)
         row = QtWidgets.QHBoxLayout()
-        self.switch_button = QtWidgets.QPushButton("Switch to Neon Lights")
+        self.switch_button = QtWidgets.QPushButton(tr("Switch to Neon Lights"))
         self.switch_button.setObjectName("Fission180NeonSwitch")
         self.switch_button.clicked.connect(_safely(self.switch_to_neon))
         row.addWidget(self.switch_button)
@@ -607,7 +612,7 @@ class NeonPage(QtWidgets.QWidget):
         layout.addWidget(self.banner)
 
         # presets
-        box = HudBox("Presets", name="Fission180NeonPresets")
+        box = HudBox(tr("Presets"), name="Fission180NeonPresets")
         self.preset_line = _caption("", "Fission180NeonPresetName")
         self.preset_line.setProperty("neonRole", "note")
         box.body.addWidget(self.preset_line)
@@ -618,7 +623,7 @@ class NeonPage(QtWidgets.QWidget):
         layout.addWidget(box)
 
         # colours
-        box = HudBox("Colours", name="Fission180NeonColours")
+        box = HudBox(tr("Colours"), name="Fission180NeonColours")
         grid = QtWidgets.QGridLayout()
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(6)
@@ -626,7 +631,7 @@ class NeonPage(QtWidgets.QWidget):
         for i, (role, label, tip) in enumerate(core.COLOUR_ROWS):
             self._colour_row(grid, i, role, label, tip)
         layout_items.add_layout(box.body, grid)
-        self.more_button = QtWidgets.QPushButton("▸ More")
+        self.more_button = QtWidgets.QPushButton(tr("▸ More"))
         self.more_button.setObjectName("Fission180NeonMore")
         self.more_button.setProperty("neonRole", "more")
         self.more_button.setCheckable(True)
@@ -642,24 +647,24 @@ class NeonPage(QtWidgets.QWidget):
         self.more.setVisible(False)
         box.body.addWidget(self.more)
         self.readable_note = _caption(
-            "Your Text colour is too faint on this Background: the look shows it a little "
-            "brighter so words stay readable.",
+            tr("Your Text colour is too faint on this Background: the look shows it a little "
+            "brighter so words stay readable."),
             "Fission180NeonReadable",
         )
         self.readable_note.setProperty("neonRole", "note")
         box.body.addWidget(self.readable_note)
         row = QtWidgets.QHBoxLayout()
-        self.reset_button = self._action("Reset to preset", "Fission180NeonReset", self.reset_to_preset)
-        self.reset_button.setToolTip("Your own colours go; the preset's come back.")
+        self.reset_button = self._action(tr("Reset to preset"), "Fission180NeonReset", self.reset_to_preset)
+        self.reset_button.setToolTip(tr("Your own colours go; the preset's come back."))
         row.addWidget(self.reset_button)
         row.addStretch(1)
         layout_items.add_layout(box.body, row)
         layout.addWidget(box)
 
         # saved sets
-        box = HudBox("Your colour sets", name="Fission180NeonSets")
+        box = HudBox(tr("Your colour sets"), name="Fission180NeonSets")
         box.body.addWidget(
-            _caption("Keep the colours in use under your own name, and come back to them with a click.")
+            _caption(tr("Keep the colours in use under your own name, and come back to them with a click."))
         )
         self.sets = QtWidgets.QListWidget()
         self.sets.setObjectName("Fission180NeonSetList")
@@ -669,13 +674,13 @@ class NeonPage(QtWidgets.QWidget):
         row = QtWidgets.QHBoxLayout()
         self.set_name = Field()
         self.set_name.setObjectName("Fission180NeonSetName")
-        self.set_name.setPlaceholderText("A name for your colours")
+        self.set_name.setPlaceholderText(tr("A name for your colours"))
         self.set_name.returnPressed.connect(_safely(self.save_set))
         row.addWidget(self.set_name, 1)
-        self.save_button = self._action("Save", "Fission180NeonSave", self.save_set)
-        self.rename_button = self._action("Rename", "Fission180NeonRename", self.rename_set)
-        self.delete_button = self._action("Delete", "Fission180NeonDelete", self.delete_set)
-        self.rename_button.setToolTip("The chosen set gets the name typed on the left.")
+        self.save_button = self._action(tr("Save"), "Fission180NeonSave", self.save_set)
+        self.rename_button = self._action(tr("Rename"), "Fission180NeonRename", self.rename_set)
+        self.delete_button = self._action(tr("Delete"), "Fission180NeonDelete", self.delete_set)
+        self.rename_button.setToolTip(tr("The chosen set gets the name typed on the left."))
         for button in (self.save_button, self.rename_button, self.delete_button):
             row.addWidget(button)
         layout_items.add_layout(box.body, row)
@@ -686,8 +691,8 @@ class NeonPage(QtWidgets.QWidget):
         self.confirm_text = _caption("", "Fission180NeonConfirmText")
         self.confirm_text.setProperty("neonRole", "message")
         ask.addWidget(self.confirm_text, 1)
-        self.confirm_yes = self._action("Yes", "Fission180NeonConfirmYes", lambda: self._ask_done(True))
-        self.confirm_no = self._action("Keep it", "Fission180NeonConfirmNo", lambda: self._ask_done(False))
+        self.confirm_yes = self._action(tr("Yes"), "Fission180NeonConfirmYes", lambda: self._ask_done(True))
+        self.confirm_no = self._action(tr("Keep it"), "Fission180NeonConfirmNo", lambda: self._ask_done(False))
         ask.addWidget(self.confirm_yes)
         ask.addWidget(self.confirm_no)
         self.confirm.setVisible(False)
@@ -700,16 +705,16 @@ class NeonPage(QtWidgets.QWidget):
         layout.addWidget(box)
 
         # 3D view
-        box = HudBox("3D view", name="Fission180NeonView")
-        self._switch(box.body, "Hologram", "Hologram bodies",
-                     "Bodies as see-through glowing wireframes, like a hologram (display only: "
-                     "nothing in the design changes).")
+        box = HudBox(tr("3D view"), name="Fission180NeonView")
+        self._switch(box.body, "Hologram", tr("Hologram bodies"),
+                     tr("Bodies as see-through glowing wireframes, like a hologram (display only: "
+                     "nothing in the design changes)."))
         layout.addWidget(box)
 
         # effects
-        box = HudBox("Screen effects", name="Fission180NeonEffects")
-        self._switch(box.body, "Effects", "Screen effects",
-                     "All the effects below on or off at once.")
+        box = HudBox(tr("Screen effects"), name="Fission180NeonEffects")
+        self._switch(box.body, "Effects", tr("Screen effects"),
+                     tr("All the effects below on or off at once."))
         grid = QtWidgets.QGridLayout()
         grid.setHorizontalSpacing(12)
         grid.setVerticalSpacing(6)
@@ -718,33 +723,33 @@ class NeonPage(QtWidgets.QWidget):
         for i, (switch, strength, label, tip) in enumerate(core.EFFECTS):
             check = self._switch(None, switch, label, tip)
             grid.addWidget(check, i, 0)
-            self._strength(grid, i, strength, label + " strength")
+            self._strength(grid, i, strength, tr("{effect} strength", effect=label))
         i = len(core.EFFECTS)
-        label = QtWidgets.QLabel("Over the 3D view")
-        label.setToolTip("How strong the effects are over the 3D view, where you model "
-                         "(kept lower so fine edges stay clear).")
+        label = QtWidgets.QLabel(tr("Over the 3D view"))
+        label.setToolTip(tr("How strong the effects are over the 3D view, where you model "
+                         "(kept lower so fine edges stay clear)."))
         grid.addWidget(label, i, 0)
-        self._strength(grid, i, "ViewStrength", "Effects over the 3D view")
-        check = self._switch(None, "ScanBand", "Moving scan band",
-                             "A faint bright band that runs down the screen now and then.")
+        self._strength(grid, i, "ViewStrength", tr("Effects over the 3D view"))
+        check = self._switch(None, "ScanBand", tr("Moving scan band"),
+                             tr("A faint bright band that runs down the screen now and then."))
         grid.addWidget(check, i + 1, 0, 1, 3)
         layout_items.add_layout(box.body, grid)
         self.effect_rows = grid
         layout.addWidget(box)
 
         # extras
-        box = HudBox("Extras", name="Fission180NeonExtras")
-        self._switch(box.body, "Boot", "Boot-up sequence",
-                     "A short start-up animation when Fission 180 opens in Neon Lights "
-                     "(any key or click skips it).")
-        self._switch(box.body, "HomeAnimation", "Animated Home",
-                     "Home's background moves gently (the grid and scan lines).")
+        box = HudBox(tr("Extras"), name="Fission180NeonExtras")
+        self._switch(box.body, "Boot", tr("Boot-up sequence"),
+                     tr("A short start-up animation when Fission 180 opens in Neon Lights "
+                     "(any key or click skips it)."))
+        self._switch(box.body, "HomeAnimation", tr("Animated Home"),
+                     tr("Home's background moves gently (the grid and scan lines)."))
         sound = QtWidgets.QGridLayout()
         sound.setHorizontalSpacing(12)
         sound.setColumnStretch(1, 1)
-        sound.addWidget(self._switch(None, "Sounds", "UI sounds",
-                                     "Short soft sounds for clicks, opening panels and finishing commands."), 0, 0)
-        self._strength(sound, 0, "Volume", "Volume")
+        sound.addWidget(self._switch(None, "Sounds", tr("UI sounds"),
+                                     tr("Short soft sounds for clicks, opening panels and finishing commands.")), 0, 0)
+        self._strength(sound, 0, "Volume", tr("Volume", about="loudness"))
         layout_items.add_layout(box.body, sound)
         layout.addWidget(box)
         layout.addStretch(1)
@@ -762,13 +767,13 @@ class NeonPage(QtWidgets.QWidget):
         name.setProperty("neonRole", "row")
         name.setToolTip(tip)
         swatch = Swatch(role)
-        swatch.setToolTip("Pick the %s colour. %s" % (label, tip))
+        swatch.setToolTip(tr("Pick the {name} colour. {tip}", name=label, tip=tip))
         swatch.clicked.connect(_safely(lambda _=False, r=role: self.pick(r)))
         field = Field()
         field.setObjectName("Fission180NeonHex_" + role)
         field.setMaxLength(9)
         field.setFixedWidth(96)
-        field.setToolTip("The %s colour as #rrggbb (Enter to use it)." % label)
+        field.setToolTip(tr("The {name} colour as #rrggbb (Enter to use it).", name=label))
         field.textEdited.connect(_safely(lambda text, r=role: self._typed(r, text)))
         field.editingFinished.connect(_safely(lambda r=role: self._typed_done(r)))
         message = QtWidgets.QLabel("")
@@ -811,8 +816,8 @@ class NeonPage(QtWidgets.QWidget):
         self.off_page.setVisible(not neon)
         self.on_page.setVisible(neon)
         self.off_line.setText(
-            "These settings are for the Neon Lights look (a cyberpunk window in colours you "
-            "choose). The look in use now is %s." % theme.name().capitalize()
+            tr("These settings are for the Neon Lights look (a cyberpunk window in colours you "
+            "choose). The look in use now is {look}.", look=core.look_name(theme.name()))
         )
         self.setStyleSheet(_qss(_pal()) if neon else "")
         if neon:
@@ -835,7 +840,7 @@ class NeonPage(QtWidgets.QWidget):
             roles = neon_palette.roles(preset, custom)
             title = core.preset_title(preset, custom)
             self.preset_line.setText(
-                "In use: %s. Hover a preset to see what it is named after." % title
+                tr("In use: {title}. Hover a preset to see what it is named after.", title=title)
             )
             self.banner.set_subtitle(title)
             for card in self.gallery.cards:
@@ -864,8 +869,9 @@ class NeonPage(QtWidgets.QWidget):
         self.sets.clear()
         for s in sets:
             item = QtWidgets.QListWidgetItem(s["name"])
-            item.setToolTip("Based on %s%s" % (
-                core.preset_name(s.get("preset")), " with your own colours" if s.get("custom") else ""))
+            preset = core.preset_name(s.get("preset"))
+            item.setToolTip(tr("Based on {preset} with your own colours", preset=preset) if s.get("custom")
+                            else tr("Based on {preset}", preset=preset))
             self.sets.addItem(item)
             if s["name"] == chosen:
                 item.setSelected(True)
@@ -958,7 +964,7 @@ class NeonPage(QtWidgets.QWidget):
         picker.setObjectName("Fission180NeonPicker")
         picker.setAttribute(QtCore.Qt.WA_DeleteOnClose)  # (one per click: gone when closed)
         picker.setOption(QtWidgets.QColorDialog.DontUseNativeDialog, True)
-        picker.setWindowTitle("%s colour" % dict((r, l) for r, l, _t in core.COLOUR_ROWS + core.MORE_ROWS)[role])
+        picker.setWindowTitle(tr("{name} colour", name=dict((r, l) for r, l, _t in core.COLOUR_ROWS + core.MORE_ROWS)[role]))
         picker.currentColorChanged.connect(_safely(lambda c, r=role: self.set_colour(r, c.name())))
 
         def done(result, r=role):
@@ -976,7 +982,7 @@ class NeonPage(QtWidgets.QWidget):
 
     def _more(self, on):
         self.more.setVisible(bool(on))
-        self.more_button.setText("▾ More" if on else "▸ More")
+        self.more_button.setText(tr("▾ More") if on else tr("▸ More"))
 
     # -- saved sets -------------------------------------------------------------------------
     def _say(self, text):
@@ -1003,12 +1009,12 @@ class NeonPage(QtWidgets.QWidget):
     def save_set(self):
         name = self.set_name.text().strip()
         if not name:
-            self._say("Type a name for your colours first.")
+            self._say(tr("Type a name for your colours first."))
             return
         if neon_settings.has_set(name):
             self._say("")
-            self._ask("A colour set called %s exists already. Replace its colours with the ones in use?" % name,
-                      "Replace", lambda: self._save(name))
+            self._ask(tr("A colour set called {name} exists already. Replace its colours with the ones in use?", name=name),
+                      tr("Replace"), lambda: self._save(name))
             return
         self._save(name)
 
@@ -1033,10 +1039,10 @@ class NeonPage(QtWidgets.QWidget):
     def delete_set(self):
         name = self.chosen_set()
         if not name:
-            self._say("Choose the colour set to delete.")
+            self._say(tr("Choose the colour set to delete."))
             return
         self._say("")
-        self._ask("Delete the colour set %s? This cannot be undone." % name, "Delete",
+        self._ask(tr("Delete the colour set {name}? This cannot be undone.", name=name), tr("Delete"),
                   lambda: self._delete(name))
 
     def _delete(self, name):

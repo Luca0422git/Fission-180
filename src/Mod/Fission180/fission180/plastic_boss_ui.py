@@ -15,70 +15,45 @@ import FreeCADGui as Gui
 
 from . import commands, curve_pick, curves, extrude, log, plastic, plastic_boss as pb, preview
 from . import design_units
-from . import plastic_hold, profile_pick, ui_icon_path, value_limits, warn
+from . import plastic_boss_core as core, plastic_core, plastic_hold, profile_pick, ui_icon_path, value_limits, warn
 from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
 from .number_box import WholeBox
+from . import wide_lists
+from .i18n import tfmt, tjoin, tr, trn
 
 safe = curve_pick.safe("boss")
 
 SHAPE_LABELS = [
-    ("Blank (no hole)", "blank"),
-    ("Constant Diameter", "constant_diameter"),
-    ("Constant Thickness (Fission 180 extra)", "constant_thickness"),
+    (tr("Blank (no hole)"), "blank"),
+    (tr("Constant Diameter"), "constant_diameter"),
+    (tr("Constant Thickness (Fission 180 extra)"), "constant_thickness"),
 ]
-HOLE_LABELS = [("Simple", "simple"), ("Counterbore", "counterbore"), ("Countersink", "countersink")]
-EXTENT_LABELS = [("Through", "through"), ("From Top", "from_top"), ("From Bottom", "from_bottom")]
-STEP_LABELS = [("None", "none"), ("In", "in"), ("Out", "out")]
+HOLE_LABELS = [
+    (tr("Simple", about="kind of hole: plain, no counterbore, no thread"), "simple"),
+    (tr("Counterbore"), "counterbore"),
+    (tr("Countersink"), "countersink"),
+]
+EXTENT_LABELS = [(tr("Through"), "through"), (tr("From Top"), "from_top"), (tr("From Bottom"), "from_bottom")]
+STEP_LABELS = [
+    (tr("None"), "none"),
+    (tr("In", about="a boss's alignment step: a recess in its tip"), "in"),
+    (tr("Out", about="a boss's alignment step: a spigot on its tip"), "out"),
+]
 # Fusion's rib shapes: chamfered or filleted top corner (its None means no ribs: the Side
 # check boxes here)
-RIB_PROFILE_LABELS = [("Chamfer", "chamfer"), ("Fillet", "fillet")]
+RIB_PROFILE_LABELS = [(tr("Chamfer"), "chamfer"), (tr("Fillet"), "fillet")]
 HEAD_LABELS = [
-    ("Pan", "pan"),
-    ("Round", "round"),
-    ("Flat (countersunk)", "flat"),
-    ("Hex", "hex"),
-    ("Hex Washer", "hex_washer"),
+    (tr("Pan", about="a screw's head"), "pan"),
+    (tr("Round", about="a screw's head"), "round"),
+    (tr("Flat (countersunk)"), "flat"),
+    (tr("Hex", about="a screw's head"), "hex"),
+    (tr("Hex Washer"), "hex_washer"),
 ]
-EACH_LABELS = [("By Length", "length"), ("To Next", "to_next"), ("Suppressed", "suppressed")]
-RIB_EXTENT_LABELS = [("Length", "length"), ("To Next", "to_next")]
-
-SIDE_FIELDS = [
-    ("diameter", "Outer Diameter", "mm"),
-    ("wall", "Wall Thickness", "mm"),
-    ("draft", "Draft Angle", "deg"),
-    ("hole_diameter", "Hole Diameter", "mm"),
-    ("hole_draft", "Hole Draft Angle", "deg"),
-    ("hole_depth", "Hole Depth", "mm"),
-    ("major_diameter", "Major Diameter", "mm"),
-    ("major_depth", "Major Depth", "mm"),
-    ("major_draft", "Major Draft Angle", "deg"),
-    ("countersink_angle", "Countersink Angle", "deg"),
-    ("step_diameter", "Alignment Diameter", "mm"),
-    ("step_depth", "Alignment Depth", "mm"),
-    ("step_draft", "Alignment Draft Angle", "deg"),
-    ("clearance", "Offset Clearance", "mm"),
-    ("root_radius", "Root Radius", "mm"),
-    ("tip_radius", "Tip Radius", "mm"),
-    ("hole_start_radius", "Hole Start Radius", "mm"),
-    ("hole_end_radius", "Hole End Radius", "mm"),
-    ("step_tip_radius", "Alignment Tip Radius", "mm"),
-    ("step_root_radius", "Alignment Root Radius", "mm"),
-    ("major_tip_radius", "Major Tip Radius", "mm"),
-    ("major_root_radius", "Major Root Radius", "mm"),
-]
-RIB_FIELDS = [
-    ("rib_total_angle", "Total Angle", "deg"),
-    ("rib_rotation", "Rotation Angle", "deg"),
-    ("rib_thickness", "Thickness", "mm"),
-    ("rib_draft", "Draft Angle", "deg"),
-    ("rib_length", "Rib Length", "mm"),
-    ("rib_offset", "Step Offset", "mm"),
-    ("rib_cut", "Cut Size", "mm"),
-    ("rib_chamfer_angle", "Chamfer Angle", "deg"),
-    ("rib_outer_draft", "Outer Draft Angle", "deg"),
-]
+EACH_LABELS = [(tr("By Length"), "length"), (tr("To Next"), "to_next"), (tr("Suppressed"), "suppressed")]
+RIB_EXTENT_LABELS = [(tr("Length"), "length"), (tr("To Next"), "to_next")]
+SIDE_FIELDS, RIB_FIELDS = core.SIDE_FIELDS, core.RIB_FIELDS
 
 
 def selected_points():
@@ -96,7 +71,7 @@ def selected_points():
 
 
 class BossPanel(Panel):
-    title = "Boss"
+    title = tr("Boss")
     icon = "pl_boss"
     last = None
 
@@ -106,7 +81,7 @@ class BossPanel(Panel):
         return box is not None and box != "points"
 
     def __init__(self, doc, feature=None):
-        super().__init__(doc, "Boss" if feature is None else "Edit Boss")
+        super().__init__(doc, "Boss" if feature is None else "Edit Boss")  # no-tr (the undo step)
         BossPanel.last = self
         self.escape = preview.EscapeCancels(self)
         self.undo_guard = preview.UndoCancels(self)
@@ -173,50 +148,50 @@ class BossPanel(Panel):
         # the Boss tab: placement
         page = QtWidgets.QWidget()
         grid = QtWidgets.QFormLayout(page)
-        self.field = SelectionField(self, "points", "Select points")
+        self.field = SelectionField(self, "points", tr("Select points"))
         self.field.button.setObjectName("Fission180Boss_points")
         self.field.clear.setObjectName("Fission180Boss_clear_points")
         self.field.set_active(True)
-        grid.addRow("Points", self.field.widget)
-        self.flip = curve_pick.checkbox("Flip", self.options.get("flip", False))
+        grid.addRow(tr("Points"), self.field.widget)
+        self.flip = curve_pick.checkbox(tr("Flip"), self.options.get("flip", False))
         self.flip.setObjectName("Fission180Boss_flip")
-        self.flip.setToolTip("Swap the head side and the thread side")
+        self.flip.setToolTip(tr("Swap the head side and the thread side"))
         grid.addRow("", self.flip)
         self.offset = self._distance(
             self.options.get("offset", 0.0), "mm", self._offset_typed, "Fission180Boss_offset"
         )
-        grid.addRow("Offset Position", self.offset.widget)
+        grid.addRow(tr("Offset Position"), self.offset.widget)
         self.screw = self._distance(
             self.options.get("screw", 3.0), "mm", self._screw_typed, "Fission180Boss_screw"
         )
         self.screw.widget.setToolTip(
-            "The screw's nominal diameter: sets the hole and boss sizes of both sides"
+            tr("The screw's nominal diameter: sets the hole and boss sizes of both sides")
         )
-        grid.addRow("Thread Diameter", self.screw.widget)
+        grid.addRow(tr("Thread Diameter"), self.screw.widget)
         # Fusion's participant bodies: found by themselves (the nearest visible body along
         # each side's direction), or picked here (click the box, then the body)
         self.body_fields = {}
         for side in (1, 2):
-            field = SelectionField(self, "body%d" % side, "Auto")
+            field = SelectionField(self, "body%d" % side, tr("Auto"))
             field.button.setObjectName("Fission180Boss_body%d" % side)
             field.clear.setObjectName("Fission180Boss_clear_body%d" % side)
             field.button.setToolTip(
-                "The body this side joins: Auto finds the nearest one; click here, then a body"
+                tr("The body this side joins: Auto finds the nearest one; click here, then a body")
             )
             self.body_fields[side] = field
-            grid.addRow("Side %d Body" % side, field.widget)
+            grid.addRow(tr("Side {side} Body", side="%d" % (side),), field.widget)
         # Fusion's Fastener section: a screw at every boss, in a component of its own
-        self.fastener = curve_pick.checkbox("Create Component (screws)", False)
+        self.fastener = curve_pick.checkbox(tr("Create Component (screws)"), False)
         self.fastener.setObjectName("Fission180Boss_fastener")
-        self.fastener.setToolTip("A simple screw at every boss, in a new component")
-        grid.addRow("Fastener", self.fastener)
+        self.fastener.setToolTip(tr("A simple screw at every boss, in a new component"))
+        grid.addRow(tr("Fastener"), self.fastener)
         self.head = curve_pick.combo(HEAD_LABELS, "pan")
         self.head.setObjectName("Fission180Boss_head")
-        self.head_label = QtWidgets.QLabel("Head Type")
+        self.head_label = QtWidgets.QLabel(tr("Head Type"))
         grid.addRow(self.head_label, self.head)
         self.length = self._distance(0.0, "mm", self._fastener_typed, "Fission180Boss_length")
-        self.length.widget.setToolTip("The screw's length; 0 = to 0.5 mm above the hole's bottom")
-        self.length_label = QtWidgets.QLabel("Length (0 = Auto)")
+        self.length.widget.setToolTip(tr("The screw's length; 0 = to 0.5 mm above the hole's bottom"))
+        self.length_label = QtWidgets.QLabel(tr("Length (0 = Auto)"))
         grid.addRow(self.length_label, self.length.widget)
         self.fastener.toggled.connect(self._fastener_typed)
         self.head.currentIndexChanged.connect(self._fastener_typed)
@@ -227,22 +202,22 @@ class BossPanel(Panel):
         self.rule_label = QtWidgets.QLabel("")
         self.rule_label.setWordWrap(True)
         grid.addRow(self.rule_label)
-        self.tabs.addTab(page, "Boss")
+        self.tabs.addTab(page, tr("Boss"))
         # the two sides
         self.side_widgets = {}
         for side in (1, 2):
             page = QtWidgets.QWidget()
             grid = QtWidgets.QFormLayout(page)
             w = {}
-            w["enabled"] = curve_pick.checkbox("Make this side", True)
+            w["enabled"] = curve_pick.checkbox(tr("Make this side"), True)
             w["shape"] = curve_pick.combo(SHAPE_LABELS)
             w["hole"] = curve_pick.combo(HOLE_LABELS)
             w["extent"] = curve_pick.combo(EXTENT_LABELS)
             w["step"] = curve_pick.combo(STEP_LABELS)
             grid.addRow("", w["enabled"])
-            grid.addRow("Shape", w["shape"])
-            grid.addRow("Hole Type", w["hole"])
-            grid.addRow("Hole Extent", w["extent"])
+            grid.addRow(tr("Shape"), w["shape"])
+            grid.addRow(tr("Hole Type"), w["hole"])
+            grid.addRow(tr("Hole Extent"), w["extent"])
             labels = {}
             for key, text, unit in SIDE_FIELDS:
                 field = self._distance(
@@ -254,7 +229,7 @@ class BossPanel(Panel):
                 w[key] = field
                 labels[key] = QtWidgets.QLabel(text)
                 if key == "step_diameter":
-                    grid.addRow("Step Type", w["step"])
+                    grid.addRow(tr("Step Type"), w["step"])
                 grid.addRow(labels[key], field.widget)
             for key in ("enabled", "shape", "hole", "extent", "step"):
                 widget = w[key]
@@ -270,40 +245,41 @@ class BossPanel(Panel):
             scroll = QtWidgets.QScrollArea()
             scroll.setWidgetResizable(True)
             scroll.setWidget(page)
-            self.tabs.addTab(scroll, "Side %d (%s)" % (side, "Head" if side == 1 else "Thread"))
+            wide_lists.whole(scroll)
+            self.tabs.addTab(scroll, tr("Side 1 (Head)") if side == 1 else tr("Side 2 (Thread)"))
         # the ribs
         page = QtWidgets.QWidget()
         grid = QtWidgets.QFormLayout(page)
         self.rib_on = {}
         for side in (1, 2):
-            box = curve_pick.checkbox("Side %d" % side, False)
+            box = curve_pick.checkbox(tr("Side {side}", side="%d" % (side),), False)
             box.setObjectName("Fission180Boss_s%d_ribs" % side)
             box.toggled.connect(lambda *_a, s=side: self._side_typed(s, "ribs"))
             self.rib_on[side] = box
-            grid.addRow("" if side == 2 else "Ribs on", box)
-        self.rib_side = curve_pick.combo([("Side 1", 1), ("Side 2", 2)], 1)
+            grid.addRow("" if side == 2 else tr("Ribs on"), box)
+        self.rib_side = curve_pick.combo([(tr("Side {side}", side=n), n) for n in (1, 2)], 1)
         self.rib_side.setObjectName("Fission180Boss_rib_side")
         self.rib_side.currentIndexChanged.connect(lambda *_a: self._show_ribs())
-        grid.addRow("Edit the ribs of", self.rib_side)
+        grid.addRow(tr("Edit the ribs of"), self.rib_side)
         self.rib_count = WholeBox()
         self.rib_count.setRange(1, 36)
         self.rib_count.setObjectName("Fission180Boss_rib_count")
         self.rib_count.valueChanged.connect(lambda *_a: self._rib_typed("rib_count"))
-        grid.addRow("Quantity", self.rib_count)
+        grid.addRow(tr("Quantity"), self.rib_count)
         self.rib_profile = curve_pick.combo(RIB_PROFILE_LABELS)
         self.rib_profile.setObjectName("Fission180Boss_rib_profile")
         self.rib_profile.currentIndexChanged.connect(lambda *_a: self._rib_typed("rib_profile"))
-        grid.addRow("Profile", self.rib_profile)
+        grid.addRow(tr("Profile"), self.rib_profile)
         self.rib_extent = curve_pick.combo(RIB_EXTENT_LABELS)
         self.rib_extent.setObjectName("Fission180Boss_rib_extent")
         self.rib_extent.currentIndexChanged.connect(lambda *_a: self._rib_typed("rib_extent"))
-        grid.addRow("Extent", self.rib_extent)
+        grid.addRow(tr("Extent"), self.rib_extent)
         # Fusion sets each rib's extent: By Length, To Next or Suppressed
         self.each_box = QtWidgets.QWidget()
         self.each_layout = QtWidgets.QGridLayout(self.each_box)
         self.each_layout.setContentsMargins(0, 0, 0, 0)
         self.each_combos = []
-        grid.addRow("Each Rib", self.each_box)
+        grid.addRow(tr("Each Rib"), self.each_box)
         self.rib_fields = {}
         self.rib_labels = {}
         for key, text, unit in RIB_FIELDS:
@@ -313,7 +289,7 @@ class BossPanel(Panel):
             self.rib_fields[key] = field
             self.rib_labels[key] = QtWidgets.QLabel(text)
             grid.addRow(self.rib_labels[key], field.widget)
-        self.tabs.addTab(page, "Ribs")
+        self.tabs.addTab(page, tr("Ribs"))
         form.addRow(self.tabs)
         # a value held at the largest (smallest) that fits says so (plastic_hold)
         self.limit_note = value_limits.note_label()
@@ -377,7 +353,7 @@ class BossPanel(Panel):
         for i, extent in enumerate(extents[:12]):
             combo = curve_pick.combo(EACH_LABELS, extent)
             combo.setObjectName("Fission180Boss_rib_each_%d" % (i + 1))
-            combo.setToolTip("Rib %d" % (i + 1))
+            combo.setToolTip(tr("Rib {number}", number=i + 1))
             combo.currentIndexChanged.connect(lambda *_a, k=i: self._rib_each_typed(k))
             # (two in a row: three made the dialog 110 pixels wider than its panel, the right
             # end of every field and the X buttons outside the window)
@@ -401,7 +377,11 @@ class BossPanel(Panel):
         name = plastic.assigned_rule_name(
             self.doc, plastic.components.container_of(body) if body is not None else None
         )
-        return name or ("%s (default; no rule assigned)" % plastic.default_rule_name())
+        if name:
+            return plastic_core.rule_label(name)
+        return tr(
+            "{rule} (default; no rule assigned)", rule=plastic_core.rule_label(plastic.default_rule_name())
+        )
 
     def _side_body(self, side):
         return (self.participants or {}).get(self._toward(side))
@@ -416,10 +396,12 @@ class BossPanel(Panel):
                 if body is not None:
                     names[side] = self._rule_name(body)
             if len(set(names.values())) > 1:
-                text = "; ".join("Side %d: %s" % (side, names[side]) for side in sorted(names))
+                text = tjoin(
+                    "; ", [tr("Side {side}: {rule}", side=side, rule=names[side]) for side in sorted(names)]
+                )
             else:
                 text = list(names.values())[0] if names else self._rule_name(self.body)
-            self.rule_label.setText("Plastic rule: %s" % text)
+            self.rule_label.setText(tr("Plastic rule: {rule}", rule=text))
         except Exception:
             self.rule_label.setText("")
 
@@ -480,10 +462,10 @@ class BossPanel(Panel):
             if side == 1:
                 w["extent"].setEnabled(False)
             w["labels"]["hole_depth"].setText(
-                "Floor Thickness" if s["extent"] == "from_bottom" else "Hole Depth"
+                tr("Floor Thickness") if s["extent"] == "from_bottom" else tr("Hole Depth")
             )
             w["labels"]["major_depth"].setText(
-                "Material Under Head" if side == 1 else "Counterbore Depth"
+                tr("Material Under Head") if side == 1 else tr("Counterbore Depth")
             )
         making = self.fastener.isChecked()
         for widget in (self.head, self.head_label, self.length.widget, self.length_label):
@@ -562,7 +544,7 @@ class BossPanel(Panel):
             return
         screw = float(self.screw.value())
         if screw <= 0.1:
-            self.message.setText("⚠ The thread diameter must be more than 0.1 mm.")
+            self.message.setText(tr("⚠ The thread diameter must be more than 0.1 mm."))
             return
         # the sizes follow the screw (the rule-linked values stay linked)
         self.options["screw"] = screw
@@ -674,7 +656,7 @@ class BossPanel(Panel):
             for s, base, frames in self._geometry(options):
                 if not s.get("enabled", True):
                     continue
-                label = "Side %d" % s["side"]
+                label = tr("Side {side}", side=s["side"])
                 for frame in frames:
                     pb.side_shapes(base, frame, s, label, quick=True)
                 if build:
@@ -693,7 +675,8 @@ class BossPanel(Panel):
         unit = getattr(field, "unit", None) or ("mm" if path[-1] != "draft" else "deg")
         if len(path) == 2:
             name = dict((k, t) for k, t, _u in SIDE_FIELDS + RIB_FIELDS).get(path[1], "")
-            name = ("%s %s" % (path[0].replace("side", "Side "), name)).strip()
+            side = path[0].replace("side", "")
+            name = tr("Side {side} {option}", side=side, option=name) if name else tr("Side {side}", side=side)
         context = json.dumps(self._with(path, None), sort_keys=True, default=str)
         if path[-1] in self.BUILD_KEYS:
             # judged by the preview's own build (show_status: _hold_built), not before it:
@@ -712,7 +695,7 @@ class BossPanel(Panel):
                     if how == "typed" and field is not None:
                         value_limits.show_held(self.holder.shower, path, field, value, limit)
                     value_limits.show_note(
-                        self.limit_note, ("%s: %s" % (name, note)) if name else note
+                        self.limit_note, tfmt("{name}: {note}", name=name, note=note) if name else note
                     )
                     self._build_edit = None
                     return limit
@@ -784,7 +767,7 @@ class BossPanel(Panel):
                     box.set_value(limit)
                 finally:
                     self._quiet = False
-        value_limits.show_note(self.limit_note, ("%s: %s" % (name, note)) if name else note)
+        value_limits.show_note(self.limit_note, tfmt("{name}: {note}", name=name, note=note) if name else note)
         self._changed(arrow=path == ("offset",))
         return True
 
@@ -801,7 +784,7 @@ class BossPanel(Panel):
         for side, field in self.body_fields.items():
             field.set_active(name == "body%d" % side)
         if name != "points":
-            self.message.setText("Click the body Side %s joins." % name[-1])
+            self.message.setText(tr("Click the body Side {side} joins.", side=name[-1]))
 
     def clear_field(self, name):
         if name == "points":
@@ -822,7 +805,7 @@ class BossPanel(Panel):
         side = int(self.active_box[-1])
         body = obj if pb.bodies.is_body(obj) else pb.bodies.body_of(obj)
         if body is None or not pb.bodies.has_solid(body):
-            self.message.setText("⚠ Click a solid body for Side %d." % side)
+            self.message.setText(tr("⚠ Click a solid body for Side {side}.", side="%d" % (side),))
             return
         self.picked_bodies[side] = body
         self.body_fields[side].set_text(body.Label)
@@ -832,7 +815,7 @@ class BossPanel(Panel):
 
     def _start(self):
         if self.body is None:
-            self.message.setText("Make the part first, then sketch points on its parting plane.")
+            self.message.setText(tr("Make the part first, then sketch points on its parting plane."))
         self.refs = selected_points()
         try:
             Gui.Selection.clearSelection()
@@ -886,17 +869,17 @@ class BossPanel(Panel):
             return
         if not curves.is_sketch(obj):
             self.message.setText(
-                "⚠ A boss sits on sketch points: draw points on the parting plane and click "
-                "them."
+                tr("⚠ A boss sits on sketch points: draw points on the parting plane and click "
+                "them.")
             )
             return
         names = [short] if short.startswith("Vertex") else ([] if short else pb.point_names(obj))
         if not names:
-            self.message.setText("⚠ Click a sketch point (not a line).")
+            self.message.setText(tr("⚠ Click a sketch point (not a line)."))
             return
         if self.refs and self.refs[0][0] is not obj:
             self.message.setText(
-                "⚠ The points must be in one sketch. Clear the box to start with another one."
+                tr("⚠ The points must be in one sketch. Clear the box to start with another one.")
             )
             return
         keys = {(o.Name, s) for o, s in self.refs}
@@ -915,16 +898,16 @@ class BossPanel(Panel):
 
         body = pb.bodies.body_of(obj)
         if body is None:
-            self.message.setText("⚠ Click a face of a part's body.")
+            self.message.setText(tr("⚠ Click a face of a part's body."))
             return
         face = obj.Shape.getElement(short)
         if face.Surface.TypeId != "Part::GeomPlane":
-            self.message.setText("⚠ A boss on a face needs a flat face (or sketch points).")
+            self.message.setText(tr("⚠ A boss on a face needs a flat face (or sketch points)."))
             return
         sketch = self.face_sketch if pb.bodies.alive(self.face_sketch) else None
         if self.refs and (sketch is None or self.refs[0][0] is not sketch):
             self.message.setText(
-                "⚠ The points must be in one sketch. Clear the box to start with another one."
+                tr("⚠ The points must be in one sketch. Clear the box to start with another one.")
             )
             return
         if sketch is not None:
@@ -935,7 +918,7 @@ class BossPanel(Panel):
             n = gface.normalAt(*gface.Surface.parameter(App.Vector(point)))
             off = abs((App.Vector(point) - place.Base).dot(normal))
             if abs(abs(n.dot(normal)) - 1.0) > 1e-6 or off > 1e-4:
-                self.message.setText("⚠ The points of one boss must lie on one face.")
+                self.message.setText(tr("⚠ The points of one boss must lie on one face."))
                 return
         if sketch is None:
             sketch = body.newObject("Sketcher::SketchObject", "BossPoints")
@@ -965,7 +948,7 @@ class BossPanel(Panel):
 
     def _refresh_picks(self):
         n = len(self.refs)
-        self.field.set_text("%d point%s" % (n, "" if n == 1 else "s") if n else "")
+        self.field.set_text(trn("{n} point", "{n} points", n) if n else "")
 
     def _picks_changed(self):
         self._refresh_picks()
@@ -978,7 +961,7 @@ class BossPanel(Panel):
                 self.auto_found = None
                 self.schedule()
             self._remove_arrow()
-            self.error = "Pick the boss points." if self.editing else ""
+            self.error = tr("Pick the boss points.") if self.editing else ""
             self.message.setText(("⚠ " + self.error) if self.error else "")
             return
         self._changed(arrow=True)
@@ -999,7 +982,7 @@ class BossPanel(Panel):
                 self._arrow_due = False
                 self._make_arrow()
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
 
     def _apply(self):
         if not self.refs:
@@ -1025,19 +1008,19 @@ class BossPanel(Panel):
         except pb.BossError as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "This boss cannot be built: %s" % exc
+            self.error = tr("This boss cannot be built: {error}", error=str(exc))
 
     def _show_bodies(self):
         parts = []
         for toward in (1, -1):
             body = (self.participants or {}).get(toward)
             side = pb.side_of(self.options, toward)
+            joined = body.Label if body else tr("no body")
             parts.append(
-                "Side %d (%s): %s"
-                % (side, "head" if side == 1 else "thread", body.Label if body else "no body")
+                tr("Side 1 (head): {body}", body=joined) if side == 1 else tr("Side 2 (thread): {body}", body=joined)
             )
         parts.sort()
-        self.bodies_label.setText("\n".join(parts))
+        self.bodies_label.setText(tjoin("\n", parts))
 
     def feature(self):
         return self.steps[0] if self.steps else None
@@ -1062,7 +1045,7 @@ class BossPanel(Panel):
                 return
         # built, with something done differently from what was asked (rib ends left square)
         notes = [n for step in self.steps for n in pb.notes_of(step)]
-        self.message.setText("\n".join(notes))
+        self.message.setText(tjoin("\n", notes))
 
     # -- the offset arrow --------------------------------------------------------------------------
     def _remove_arrow(self):
@@ -1131,13 +1114,13 @@ class BossPanel(Panel):
             return self._accept()
         except Exception as exc:
             warn("Boss OK: %s" % exc)
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
 
     def _accept(self):
         self.holder.show_now()  # (a number typed and held: the box shows the value used)
         if not self.refs:
-            self.message.setText("⚠ Pick the boss points first (sketch points).")
+            self.message.setText(tr("⚠ Pick the boss points first (sketch points)."))
             return False
         self._timer.stop()
         if self.dirty or not self.steps:
@@ -1147,7 +1130,7 @@ class BossPanel(Panel):
             self.message.setText("⚠ " + self.error)
             return False
         if not self.steps:
-            self.message.setText("⚠ This boss cannot be built.")
+            self.message.setText(tr("⚠ This boss cannot be built."))
             return False
         preview.recompute(self.doc)
         for step in self.steps:
@@ -1301,7 +1284,7 @@ def edit_fastener(obj):
     try:
         steps = [s for s in getattr(obj, "Bosses", []) if pb.is_boss(s)]
         if not steps:
-            commands.tell("The boss of these screws is gone.")
+            commands.tell(tr("The boss of these screws is gone."))
             return
         edit(steps[0])
     except Exception as exc:
@@ -1313,10 +1296,10 @@ def _start():
         if not commands.finish_open_dialog():
             return
         if App.ActiveDocument is None:
-            commands.tell("Open or create a design first.")
+            commands.tell(tr("Open or create a design first."))
             return
         if not pb.bodies.solid_bodies(App.ActiveDocument):
-            commands.tell("Boss needs a part: make the enclosure (and its lid) first.")
+            commands.tell(tr("Boss needs a part: make the enclosure (and its lid) first."))
             return
         Gui.Control.showDialog(BossPanel(App.ActiveDocument))
         log("boss started")
@@ -1327,9 +1310,9 @@ def _start():
 class BossCommand:
     def GetResources(self):
         return {
-            "MenuText": "Boss",
-            "ToolTip": "Screw bosses at sketch points on the parting plane: the head side, the "
-            "thread side, holes, alignment and ribs",
+            "MenuText": tr("Boss"),
+            "ToolTip": tr("Screw bosses at sketch points on the parting plane: the head side, the "
+            "thread side, holes, alignment and ribs"),
             "Pixmap": ui_icon_path("pl_boss"),
         }
 
@@ -1357,9 +1340,9 @@ def _register():
 
         # (Boss and Rest stay out of Change Parameters: their rule-linked values would
         # override a number typed there)
-        timeline_core.KINDS.setdefault("boss", ("Boss", "pl_boss"))
-        timeline_core.KINDS.setdefault("rest", ("Rest", "pl_rest"))
-        timeline_core.KINDS.setdefault("boss_fastener", ("Fastener", "hardware"))
+        timeline_core.KINDS.setdefault("boss", (tr("Boss"), "pl_boss"))
+        timeline_core.KINDS.setdefault("rest", (tr("Rest"), "pl_rest"))
+        timeline_core.KINDS.setdefault("boss_fastener", (tr("Fastener"), "hardware"))
     except Exception as exc:
         warn("boss registration: %s" % exc)
 

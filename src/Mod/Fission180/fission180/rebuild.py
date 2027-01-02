@@ -60,10 +60,11 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, kernel_outside, log, shape_id, warn
+from . import bodies, kernel_outside, log, shape_id, typed_number, warn
 from . import rebuild_core as core
 from .ai import progress
 from . import merge_faces
+from .i18n import tjoin, tr, trn
 
 
 class RebuildError(ValueError):
@@ -110,6 +111,7 @@ class ReferenceFeature:
         import Part  # noqa: F401  (Part::PropertyPartShape)
 
         add = bodies.add_prop
+        # no-tr: begin (what each property is, kept in the design)
         add(obj, "Part::PropertyPartShape", SHAPE, "Rebuild", "The original's solid, frozen")
         add(obj, "App::PropertyString", "SourceName", "Rebuild", "The original body or mesh")
         add(obj, "App::PropertyString", "SourceLabel", "Rebuild", "The original's name")
@@ -127,6 +129,7 @@ class ReferenceFeature:
                 pass
         if add(obj, "App::PropertyBool", "Shown", "Rebuild", "Drawn faint in the 3D view"):
             obj.Shown = True
+        # no-tr: end
         bodies.mark(obj, REFERENCE)
         bodies.hide_from_timeline(obj)
 
@@ -164,10 +167,13 @@ def reference_shape(ref):
     rebuilt body's component since it was frozen (QA: a jointed part driven while it was
     rebuilt left the reference behind, and compare and the plan went wrong)."""
     if not is_reference(ref) or not bodies.alive(ref):
-        raise RebuildError("That is not a rebuild reference (start_rebuild makes one).")
+        raise RebuildError(core.Said(
+            "That is not a rebuild reference (start_rebuild makes one).",  # no-tr
+            tr("That is not a rebuild reference (Rebuild with Timeline (AI)... makes one)."),
+        ))
     shape = getattr(ref, SHAPE, None)
     if shape is None or shape.isNull() or not shape.Solids:
-        raise RebuildError("The reference %s holds no solid." % ref.Label)
+        raise RebuildError(tr("The reference {reference} holds no solid.", reference=ref.Label))
     motion = moved_by(ref)
     if motion is None:
         return shape.copy()
@@ -231,11 +237,11 @@ def under_rebuilds(doc):
     try:
         for ref in active_references(doc):
             if target_of(ref) is not None and getattr(ref, "SourceName", ""):
-                out[ref.SourceName] = "being rebuilt, hidden under the rebuild"
+                out[ref.SourceName] = "being rebuilt, hidden under the rebuild"  # no-tr
         for obj in doc.Objects:
             name = getattr(obj, KEPT_UNDER, "") if KEPT_UNDER in obj.PropertiesList else ""
             if name and doc.getObject(name) is not None and not obj.Visibility:
-                out[obj.Name] = "the original, kept hidden under its rebuild"
+                out[obj.Name] = "the original, kept hidden under its rebuild"  # no-tr
     except Exception as exc:
         warn("rebuild: %s" % exc)
     return out
@@ -303,9 +309,9 @@ def find(doc, body=None):
     if not live:
         kept = references(doc)
         return kept[0] if len(kept) == 1 else None
-    names = ", ".join("%s (rebuilt into %s)" % (r.Name, r.TargetName) for r in live)
+    names = ", ".join("%s (rebuilt into %s)" % (r.Name, r.TargetName) for r in live)  # no-tr
     raise RebuildError(
-        "This design has %d rebuilds going on (%s): say which reference, or make its rebuilt "
+        "This design has %d rebuilds going on (%s): say which reference, or make its rebuilt "  # no-tr
         "body the active one." % (len(live), names)
     )
 
@@ -334,16 +340,15 @@ def _original(source):
             return "body", found[0]
         if found:
             raise RebuildError(
-                "%s holds %d bodies (%s): pick the one to rebuild by its id."
-                % (
-                    source.Label,
-                    len(found),
-                    ", ".join("%s (%s)" % (b.Label, b.Name) for b in found),
+                trn(
+                    "{body} holds {n} body ({bodies}): pick the one to rebuild by its id.",
+                    "{body} holds {n} bodies ({bodies}): pick the one to rebuild by its id.",
+                    len(found), body=source.Label, bodies=", ".join("%s (%s)" % (b.Label, b.Name) for b in found),
                 )
             )
     raise RebuildError(
-        "%s is not a body or a mesh body: pick the body to rebuild (an imported STEP body, "
-        "any solid body, or a mesh body)." % getattr(source, "Label", source)
+        tr("{body} is not a body or a mesh body: pick the body to rebuild (an imported STEP body, "
+        "any solid body, or a mesh body).", body=getattr(source, "Label", source))
     )
 
 
@@ -385,17 +390,16 @@ def _solid_of(kind, source):
         solid = _fitted(mesh) if big and mesh.isSolid() else None
         if big and solid is None and not _mesh_problem(mesh):
             raise RebuildError(
-                "%s is a mesh of %s triangles: turning that many into a solid takes many "
+                tr("{body} is a mesh of {count} triangles: turning that many into a solid takes many "
                 "minutes (the time grows much faster than the count), so it is not rebuilt. "
-                "Reduce it to under %s triangles first (MESH tab > Reduce), or export it again "
-                "from its CAD program with a coarser setting, then try again."
-                % (source.Label, "{:,}".format(mesh.CountFacets), "{:,}".format(MESH_TRIANGLES))
+                "Reduce it to under {most} triangles first (MESH tab > Reduce), or export it again "
+                "from its CAD program with a coarser setting, then try again.", body=source.Label, count=typed_number.counted(mesh.CountFacets), most=typed_number.counted(MESH_TRIANGLES))
             )
         broken = _mesh_problem(mesh)
         if broken:
             raise RebuildError(
-                "%s cannot be rebuilt: %s, so it does not close into a solid. Repair the mesh "
-                "first (MESH tab > Repair), then try again." % (source.Label, broken)
+                tr("{body} cannot be rebuilt: {problem}, so it does not close into a solid. Repair the mesh "
+                "first (MESH tab > Repair), then try again.", body=source.Label, problem=broken)
             )
         try:
             solid = solid or _fitted(mesh)
@@ -403,12 +407,12 @@ def _solid_of(kind, source):
             if solid is None:
                 solid = insert.solid_from_mesh(mesh, "Prismatic", fit=False)
         except insert.InsertError as exc:
-            raise RebuildError("%s cannot be rebuilt: %s" % (source.Label, exc))
+            raise RebuildError(tr("{body} cannot be rebuilt: {error}", body=source.Label, error=str(exc)))
         if not _same_size(solid, mesh):
             raise RebuildError(
-                "%s cannot be rebuilt: its triangles do not close into a solid of the mesh's "
+                tr("{body} cannot be rebuilt: its triangles do not close into a solid of the mesh's "
                 "size (a mesh that is not watertight). Repair the mesh first (MESH tab > "
-                "Repair), then try again." % source.Label
+                "Repair), then try again.", body=source.Label)
             )
         try:
             place = source.getGlobalPlacement()
@@ -417,9 +421,9 @@ def _solid_of(kind, source):
         if not place.isIdentity():
             solid = bodies.baked(solid)
             solid.transformShape(place.toMatrix(), True)
-        note = "made from the mesh's %d triangles (%s)" % (
+        note = "made from the mesh's %d triangles (%s)" % (  # no-tr
             source.Mesh.CountFacets,
-            "its round areas fitted as true round faces" if fitted else "flat facets",
+            "its round areas fitted as true round faces" if fitted else "flat facets",  # no-tr
         )
         said = insert.scan_note() if fitted else ""
         if said:
@@ -427,8 +431,8 @@ def _solid_of(kind, source):
     else:
         if not bodies.has_solid(source):
             raise RebuildError(
-                "%s has no solid to rebuild (an empty body or a surface body): Auto Timeline "
-                "rebuilds solids." % source.Label
+                tr("{body} has no solid to rebuild (an empty body or a surface body): Rebuild with "
+                "Timeline takes solids and meshes.", body=source.Label)
             )
         shape = bodies.global_shape(source)
         solids = list(shape.Solids)
@@ -445,12 +449,12 @@ def _solid_of(kind, source):
         if fixed.isValid():
             solid = fixed
             said = (
-                "the original's solid has flaws (OpenCASCADE: %s): a repaired copy is the "
+                "the original's solid has flaws (OpenCASCADE: %s): a repaired copy is the "  # no-tr
                 "reference, and the rebuild will be a valid solid" % flaws
             )
         else:
             said = (
-                "the original's solid has flaws (OpenCASCADE: %s), so comparisons may be less "
+                "the original's solid has flaws (OpenCASCADE: %s), so comparisons may be less "  # no-tr
                 "exact" % flaws
             )
         note = (note + "; " if note else "") + said
@@ -520,11 +524,11 @@ def _mesh_problem(mesh):
     """Why a mesh cannot become a solid, in words ("" when it can)."""
     try:
         if mesh.CountFacets == 0:
-            return "the mesh has no triangles"
+            return tr("the mesh has no triangles")
         if not mesh.isSolid():
-            return "the mesh is not watertight (it has holes or loose edges)"
+            return tr("the mesh is not watertight (it has holes or loose edges)")
         if mesh.hasNonManifolds():
-            return "the mesh has edges shared by more than two triangles"
+            return tr("the mesh has edges shared by more than two triangles")
     except Exception:
         return ""
     return ""
@@ -566,19 +570,19 @@ def start(doc, source, label=None):
     from . import components
 
     if doc is None:
-        raise RebuildError("No design is open.")
+        raise RebuildError(tr("No design is open."))
     if source is None or not bodies.alive(source):
-        raise RebuildError("Pick the body to rebuild.")
+        raise RebuildError(tr("Pick the body to rebuild."))
     if is_reference(source):
-        raise RebuildError("%s is a rebuild reference itself; pick a body." % source.Label)
+        raise RebuildError(tr("{body} is a rebuild reference itself; pick a body.", body=source.Label))
     kind, source = _original(source)
     linked = _linked_design(source)
     if linked:
         raise RebuildError(
-            "%s comes from the design %s (it is in a component linked to that design, and "
-            "follows it): open %s and rebuild it there (every linked copy follows), or Break "
+            tr("{body} comes from the design {design} (it is in a component linked to that design, and "
+            "follows it): open {design} and rebuild it there (every linked copy follows), or Break "
             "Link first (the component's right-click in the browser) to rebuild this copy on "
-            "its own." % (source.Label, linked, linked)
+            "its own.", body=source.Label, design=linked)
         )
     ref = reference_for(source)
     if ref is not None and not getattr(ref, "Shown", True):
@@ -586,13 +590,16 @@ def start(doc, source, label=None):
     if ref is not None:
         if getattr(ref, "TargetName", "") == source.Name:
             raise RebuildError(
-                "%s is the rebuild of %s: rebuild the original, or finish this rebuild first."
-                % (source.Label, ref.SourceLabel)
+                tr("{body} is the rebuild of {original}: rebuild the original, or finish this rebuild first.", body=source.Label, original=ref.SourceLabel)
             )
         if target_of(ref) is not None:
             raise RebuildError(
-                "%s is already being rebuilt in %s (reference %s): carry on there, or "
-                "finish_rebuild first." % (source.Label, target_of(ref).Label, ref.Name)
+                core.Said(
+                    "%s is already being rebuilt in %s (reference %s): carry on there, or finish_rebuild first."  # no-tr
+                    % (source.Label, target_of(ref).Label, ref.Name),
+                    tr("{body} is already being rebuilt in {rebuilt} (reference {reference}): carry on there, or "
+                       "Finish Rebuild first.", body=source.Label, rebuilt=target_of(ref).Label, reference=ref.Name),
+                )
             )
     solid, note = _solid_of(kind, source)
     container = components.container_of(source)
@@ -742,21 +749,28 @@ def rolled_back_steps(target):
 
 
 def _not_rolled_back(target, what):
-    """RebuildError when the history marker leaves steps of the rebuild out (beta 3 QA: with
+    """(what: "compared" or "finished") RebuildError when the history marker leaves steps of the rebuild out (beta 3 QA: with
     the marker rolled back, compare and Finish said the rebuild was still empty, and an AI
     would build the plan a second time)."""
     rolled = rolled_back_steps(target)
     if rolled:
+        steps = ", ".join(rolled[:4]) + (" ..." if len(rolled) > 4 else "")
+        values = {"count": "%d" % len(rolled), "body": target.Label, "steps": steps}
         raise RebuildError(
-            "The history marker is rolled back: %d step(s) of %s (%s) are not computed, so "
-            "the rebuild cannot be %s as it is. Move the marker to the end (roll_timeline "
-            "with to: end; in the window, drag the history marker to the end of the "
-            "timeline), then try again."
-            % (
-                len(rolled),
-                target.Label,
-                ", ".join(rolled[:4]) + (" ..." if len(rolled) > 4 else ""),
-                what,
+            core.Said(
+                # no-tr: begin (for an AI)
+                "The history marker is rolled back: %s step(s) of %s (%s) are not computed, so "
+                "the rebuild cannot be %s as it is. Move the marker to the end (roll_timeline "
+                "with to: end; in the window, drag the history marker to the end of the "
+                "timeline), then try again." % (values["count"], values["body"], steps, what),
+                # no-tr: end
+                tr("The history marker is rolled back: {count} step(s) of {body} ({steps}) are not computed, so "
+                   "the rebuild cannot be compared as it is. Move the marker to the end (drag the history marker to "
+                   "the end of the timeline), then try again.", **values)
+                if what == "compared"
+                else tr("The history marker is rolled back: {count} step(s) of {body} ({steps}) are not computed, so "
+                        "the rebuild cannot be finished as it is. Move the marker to the end (drag the history marker to "
+                        "the end of the timeline), then try again.", **values),
             )
         )
 
@@ -769,7 +783,7 @@ def _target_shape(target):
         return None, target if not target.isNull() and target.Solids else None
     body = target if bodies.is_body(target) else bodies.body_of(target)
     if body is None:
-        raise RebuildError("Compare with a body (the rebuilt one).")
+        raise RebuildError(tr("Compare with a body (the rebuilt one)."))
     if not bodies.has_solid(body):
         return body, None
     shape = bodies.global_shape(body)
@@ -786,14 +800,21 @@ def compare(ref, target=None, options=None):
     if target is None:
         target = target_of(ref)
         if target is None:
+            said = "The rebuilt body of %s is gone (deleted?): undo that, or call start_rebuild on %s again for a new one."  # no-tr
             raise RebuildError(
-                "The rebuilt body of %s is gone (deleted?): undo that, or call start_rebuild "
-                "on %s again for a new one." % (ref.Label, ref.SourceLabel or "the original")
+                core.Said(
+                    said % (ref.Label, ref.SourceLabel or "the original"),  # no-tr
+                    tr("The rebuilt body of {reference} is gone (deleted?): undo that, or use Rebuild with Timeline (AI)... "
+                       "on {body} again for a new one.", reference=ref.Label, body=ref.SourceLabel)
+                    if ref.SourceLabel
+                    else tr("The rebuilt body of {reference} is gone (deleted?): undo that, or use Rebuild with Timeline (AI)... "
+                            "on the original again for a new one.", reference=ref.Label),
+                )
             )
     _not_rolled_back(target, "compared")
     body, rebuilt = _target_shape(target)
     place = frame(body=body) if body is not None else App.Placement()
-    progress.step("reading the original's faces")
+    progress.step(tr("reading the original's faces"))
     known = _reference_facts(ref, place)  # (measured once for all the compares of a rebuild)
     reference = known["shape"]
     tol = float(opts["tolerance"] or getattr(ref, "Tolerance", 0.0) or core.FACE_TOL)
@@ -802,7 +823,7 @@ def compare(ref, target=None, options=None):
     result = {
         "reference": ref.Name,
         "rebuilt": body.Name if body is not None else None,
-        "frame": "design" if place.isIdentity() else "the rebuilt body's own coordinates",
+        "frame": "design" if place.isIdentity() else "the rebuilt body's own coordinates",  # no-tr
         "tolerance": tol,
     }
     if rebuilt is None:
@@ -840,7 +861,7 @@ def compare(ref, target=None, options=None):
     opts["_flat"] = None  # (its flat faces, for the hole calls)
     opts["_fixes"] = {"missing": 0, "extra": 0}
     opts["_index"] = dict(known["index"])  # (selector indexes, built once: _refs)
-    progress.step("matching the faces")
+    progress.step(tr("matching the faces"))
     faces = _match_faces(reference, rebuilt, tol, mesh, opts, rows)
     if not mesh and _same_solid(faces, v_ref, v_new):
         # every face of each part lies on a face of the other and the volumes agree: the same
@@ -849,7 +870,7 @@ def compare(ref, target=None, options=None):
         method = "faces"
     else:
         # (a copy: an OpenCASCADE boolean may touch its arguments' tolerances)
-        progress.step("splitting both solids by each other (one OpenCASCADE step)")
+        progress.step(tr("splitting both solids by each other (one OpenCASCADE step)"))
         v_common, v_missing, v_extra, missing, extra, method = _kept_pieces(
             reference, rebuilt, rows, (v_ref, v_new)
         )
@@ -857,7 +878,7 @@ def compare(ref, target=None, options=None):
     match = max(0.0, min(1.0, v_common / union)) if union > 1e-12 else 0.0
     missing = sorted(missing, key=lambda pair: -pair[1])  # ([(solid, volume)], biggest first)
     extra = sorted(extra, key=lambda pair: -pair[1])
-    progress.step("describing what is missing and what is extra")
+    progress.step(tr("describing what is missing and what is extra"))
     regions_missing = [_region(s, "missing", rebuilt, tol, opts, v) for s, v in missing]
     regions_extra = [_region(s, "extra", rebuilt, tol, opts, v) for s, v in extra]
     regions_missing = [r for r in regions_missing if r is not None]
@@ -909,11 +930,14 @@ def compare(ref, target=None, options=None):
     result["seconds"] = round(time.perf_counter() - began, 3)
     if method == "sampled":
         result["note"] = (
-            "OpenCASCADE could not split these two solids by each other, so the volumes were "
+            "OpenCASCADE could not split these two solids by each other, so the volumes were "  # no-tr
             "measured along 4096 rays through them (about 1 % exact) and the regions are not "
             "listed."
         )
-        result["verdict"] = "(Volumes sampled, about 1 % exact: see note.) " + result["verdict"]
+        result["verdict"] = core.Said(
+            "(Volumes sampled, about 1 % exact: see note.) " + result["verdict"],  # no-tr
+            tjoin(" ", [tr("(Volumes sampled, about 1 % exact.)"), core.person_words(result["verdict"])]),
+        )
     if opts.get("show", True):
         _notify(
             "compare",
@@ -1115,7 +1139,7 @@ def _pieces(a, b, rows=None, volumes=None):
         noise = 0.0
         pieces = result.Solids
         for n, piece in enumerate(pieces):
-            progress.step("sorting the pieces", n, len(pieces))
+            progress.step(tr("sorting the pieces"), n, len(pieces))
             volume = piece.Volume
             if abs(volume) <= 1e-7 * scale:
                 # a sliver between faces that lie on each other within a hair (a mesh's facets
@@ -2233,14 +2257,14 @@ def _match_faces(reference, rebuilt, tol, mesh, opts, rows=None):
         for mine, theirs in ((rows_a, rows_b), (rows_b, rows_a)):
             near = _BoxIndex(theirs, tol)
             for n, row in enumerate(mine):
-                progress.step("matching the faces", n, len(mine))
+                progress.step(tr("matching the faces"), n, len(mine))
                 same = [o for o in near(row) if _same_surface(row, o, tol)]
                 row.matched = _covered(row, same, tol) or _near_surfaces(row, theirs, tol, near)
     else:
         for mine, theirs in ((rows_a, rows_b), (rows_b, rows_a)):
             near = _BoxIndex(theirs, tol)
             for n, row in enumerate(mine):
-                progress.step("matching the faces", n, len(mine))
+                progress.step(tr("matching the faces"), n, len(mine))
                 same = [o for o in near(row) if _same_surface(row, o, tol)]
                 row.matched = _covered(row, same, tol)
                 if not row.matched and (row.key is None or row.kind in ("cone", "torus")):
@@ -2431,7 +2455,7 @@ def _face_list(shape, rows, limit, opts):
         out.append(
             {
                 "kind": "more",
-                "describe": "%d more faces" % (len(rows) - limit),
+                "describe": trn("{n} more face", "{n} more faces", len(rows) - limit),
                 "selector": None,
                 "area": _r(sum(r.area for r in rows[limit:])),
             }
@@ -2505,11 +2529,14 @@ def finish(ref, target=None, keep_reference=False, keep_original=False):
     from . import components, insert
 
     if not is_reference(ref) or not bodies.alive(ref):
-        raise RebuildError("There is no rebuild to finish (start_rebuild makes one).")
+        raise RebuildError(core.Said(
+            "There is no rebuild to finish (start_rebuild makes one).",  # no-tr
+            tr("There is no rebuild to finish (Rebuild with Timeline (AI)... makes one)."),
+        ))
     if not getattr(ref, "Shown", True):
         raise RebuildError(
-            "The rebuild of %s is finished already (its reference was kept, hidden, to compare "
-            "with later)." % (getattr(ref, "SourceLabel", "") or ref.Label)
+            tr("The rebuild of {body} is finished already (its reference was kept, hidden, to compare "
+            "with later).", body=(getattr(ref, "SourceLabel", "") or ref.Label))
         )
     doc = ref.Document
     target = target if target is not None else target_of(ref)
@@ -2517,14 +2544,20 @@ def finish(ref, target=None, keep_reference=False, keep_original=False):
         target = bodies.body_of(target)
     if target is None:
         raise RebuildError(
-            "The rebuilt body of %s is gone: there is nothing to finish (start_rebuild again)."
-            % (ref.SourceLabel or ref.Label)
+            core.Said(
+                "The rebuilt body of %s is gone: there is nothing to finish (start_rebuild again)."  # no-tr
+                % (ref.SourceLabel or ref.Label),
+                tr("The rebuilt body of {body} is gone: there is nothing to finish (Rebuild with Timeline (AI)... again).",
+                   body=ref.SourceLabel or ref.Label),
+            )
         )
     _not_rolled_back(target, "finished")
     if not bodies.has_solid(target):
         raise RebuildError(
-            "%s is still empty: build the part first (describe_reference gives the plan)."
-            % target.Label
+            core.Said(
+                "%s is still empty: build the part first (describe_reference gives the plan)." % target.Label,  # no-tr
+                tr("{body} is still empty: build the part first.", body=target.Label),
+            )
         )
     source = source_of(ref)
     # the original's name as it is now (beta 3 QA: renamed while it was rebuilt, the rebuild
@@ -2559,7 +2592,7 @@ def finish(ref, target=None, keep_reference=False, keep_original=False):
             report["kept_because"] = users
         report["kept_original"] = bool(keep_original)
         if keep_original:
-            new_label = "%s (original)" % label
+            new_label = "%s (original)" % label  # no-tr
             if insert.is_mesh_body(source):
                 from . import mesh
 
@@ -2627,11 +2660,10 @@ def stop(ref, keep_rebuilt=False):
     from . import components, timeline_ops
 
     if not is_reference(ref) or not bodies.alive(ref):
-        raise RebuildError("There is no rebuild to stop.")
+        raise RebuildError(tr("There is no rebuild to stop."))
     if not getattr(ref, "Shown", True):
         raise RebuildError(
-            "The rebuild of %s is finished already: there is nothing to stop."
-            % (getattr(ref, "SourceLabel", "") or ref.Label)
+            tr("The rebuild of {body} is finished already: there is nothing to stop.", body=(getattr(ref, "SourceLabel", "") or ref.Label))
         )
     doc = ref.Document
     source = source_of(ref)
@@ -2746,7 +2778,7 @@ def _timeline_place(doc, source, target):
             try:
                 if bodies.alive(obj):
                     timeline_ops._add_prop(
-                        obj, "App::PropertyFloat", timeline_ops.RANK, "Place in the design timeline"
+                        obj, "App::PropertyFloat", timeline_ops.RANK, "Place in the design timeline"  # no-tr
                     )
                     setattr(obj, timeline_ops.RANK, float(key))
             except Exception as exc:

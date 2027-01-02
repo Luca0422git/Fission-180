@@ -16,6 +16,7 @@ downloaded". Nothing here goes online.
 import json
 import os
 from urllib.parse import quote
+from .i18n import tfmt, tr, trn
 
 # A name and its website. "{}" is where a part number or search words go (left out when
 # nothing was typed). Only addresses: no data of theirs is in Fission 180.
@@ -26,8 +27,8 @@ DEFAULT_SUPPLIERS = (
 )
 EXTENSIONS = (".step", ".stp", ".iges", ".igs")
 INFO = (
-    "The catalogue is the supplier's own website: find the part there, download its 3D "
-    "model as STEP, then insert the file here."
+    tr("The catalogue is the supplier's own website: find the part there, download its 3D "
+    "model as STEP, then insert the file here.")
 )
 
 
@@ -40,13 +41,13 @@ def clean_address(address):
     web addresses (http, https) are taken."""
     address = (address or "").strip()
     if not address:
-        raise CatalogueError("Give the supplier's web address (https://...).")
+        raise CatalogueError(tr("Give the supplier's web address (https://...)."))
     if "://" not in address:
         address = "https://" + address
     if not address.lower().startswith(("https://", "http://")):
-        raise CatalogueError("Only a web address (https://...) can be opened.")
+        raise CatalogueError(tr("Only a web address (https://...) can be opened."))
     if any(c.isspace() for c in address):
-        raise CatalogueError("A web address has no spaces.")
+        raise CatalogueError(tr("A web address has no spaces."))
     return address
 
 
@@ -132,13 +133,13 @@ def age_text(seconds):
     """ "just now", "5 min ago", "3 h ago", "2 days ago"."""
     seconds = max(0.0, float(seconds))
     if seconds < 90:
-        return "just now"
+        return tr("just now")
     if seconds < 3600 * 1.5:
-        return "%d min ago" % round(seconds / 60.0)
+        return tr("{count} min ago", count=round(seconds / 60.0))
     if seconds < 86400 * 1.5:
-        return "%d h ago" % round(seconds / 3600.0)
-    return "%d days ago" % round(seconds / 86400.0)
+        return tr("{count} h ago", count=round(seconds / 3600.0))
+    return trn("{n} day ago", "{n} days ago", round(seconds / 86400.0))
 
 
 def file_label(path, changed, now):
-    return "%s  (%s)" % (os.path.basename(path), age_text(now - changed))
+    return tfmt("{file}  ({age})", file=os.path.basename(path), age=age_text(now - changed))

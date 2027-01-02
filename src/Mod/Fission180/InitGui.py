@@ -11,13 +11,38 @@ try:
 except Exception as _exc:
     FreeCAD.Console.PrintWarning("[Fission 180] crash log not started: %s\n" % _exc)
 
+# The window's language, before the first text is shown (fission180/i18n_qt.py; nothing happens in English).
+try:
+    from fission180 import i18n_qt as _i18n_qt
+
+    _i18n_qt.install()
+except Exception as _exc:
+    FreeCAD.Console.PrintWarning("[Fission 180] the window's language: %s\n" % _exc)
+
+# Numbers with a point in every box, and read with a comma too (fission180/number_signs.py).
+try:
+    from fission180 import number_signs as _number_signs
+
+    _number_signs.install()
+except Exception as _exc:
+    FreeCAD.Console.PrintWarning("[Fission 180] the signs of numbers: %s\n" % _exc)
+
+# FreeCAD's own names inside a design (planes, units, drawing views) stay English (fission180/i18n_freecad.py).
+try:
+    from fission180 import i18n_freecad as _i18n_freecad
+
+    _i18n_freecad.install()
+except Exception as _exc:
+    FreeCAD.Console.PrintWarning("[Fission 180] FreeCAD's names in English: %s\n" % _exc)
+
 
 class Fission180Workbench(FreeCADGui.Workbench):
     def __init__(self):
         import fission180
+        from fission180.i18n import shown, tr  # (here: FreeCAD runs this file so that its own names are not seen in here)
 
         self.__class__.MenuText = "Fission 180"
-        self.__class__.ToolTip = "Fusion-style workflow layer for FreeCAD"
+        self.__class__.ToolTip = shown(tr("Fusion-style workflow layer for FreeCAD"))
         self.__class__.Icon = fission180.icon_path("fission180.svg")
 
     def Initialize(self):

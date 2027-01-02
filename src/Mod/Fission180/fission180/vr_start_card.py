@@ -22,7 +22,7 @@ from . import log, vr_look
 from . import quest_shell_core as core
 from .compat import QtCore, QtGui
 
-NAME = "start card"
+NAME = "start card"  # no-tr
 PX_PER_M = 1600
 LOOK_EVERY = 30  # frames: the look (Dark, Light, Neon; the green-screen key) can change while VR runs
 

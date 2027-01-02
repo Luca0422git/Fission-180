@@ -28,6 +28,7 @@ from . import bodies, edge_faces, log, modify_bodies, plastic, stood
 from . import plastic_lip_core as core
 from .plastic_snap import assign_shape, follower_execute
 from . import blend_beside, merge_faces, some_picks
+from .i18n import tr, trn
 
 V = App.Vector
 FP_TYPE = "PartDesign::FeaturePython"
@@ -38,11 +39,11 @@ WARNING = "Fission180Warning"
 # the flat face that carries the lip, where whoever made it said which one (option "rim_face"; an
 # edge between two flat faces does not tell: the narrow one is taken then)
 RIM_FACE = "RimFace"
-EDGE_GONE = "Edge %s is gone after an earlier change: edit the Lip and pick the edges again."
-FACE_GONE = "The face that carries the lip is gone after an earlier change: edit the Lip and pick the edges again."
+FACE_GONE = tr("The face that carries the lip is gone after an earlier change: edit the Lip and pick the edges again.")
 TOL = 1e-6
 
 PROPS = [
+    # no-tr: begin (property descriptions stay English)
     ("LipType", "type", core.TYPE_TITLES, "Lip, Groove or Lip And Groove"),
     ("GuideType", "guide", core.GUIDE_TITLES, "Pull Direction or Face Guide"),
     ("Swap", "swap", "bool", "Lip And Groove: the lip on the other body"),
@@ -56,6 +57,7 @@ PROPS = [
     ("OuterDraft", "outer_draft", "angle", "Draft of the side away from the edges"),
     ("TipRadius", "tip_radius", "length", "Round on the lip's top edges"),
     ("RootRadius", "root_radius", "length", "Blend where the lip meets the rim"),
+    # no-tr: end
 ]
 PROP_OF = {key: prop for prop, key, _k, _d in PROPS}
 
@@ -68,22 +70,29 @@ class NotFlatError(LipError):
     """The picked edges are on no flat rim (they may be on a curved or stepped one)."""
 
 
+def _edge_gone(edge):
+    return tr("Edge {edge} is gone after an earlier change: edit the Lip and pick the edges again.", edge=edge)
+
+
 def _not_one_chain(edges):
     """Why the picked edges are no rim: how many chains they make (the whole top of a shelled
     box: its outer and its inner outline)."""
     import Part
 
-    text = "The picked edges must join end to end into one chain"
+    text = tr("The picked edges must join end to end into one chain.")
     try:
         sizes = [len(chain) for chain in Part.sortEdges([e.copy() for e in edges])]
     except Exception:
-        return text + "."
+        return text
     if len(sizes) < 2:
-        return text + "."
-    return "%s: these make %d separate ones (of %s edges). Pick the outer or the inner outline." % (
-        text,
-        len(sizes),
-        " and ".join(str(n) for n in sizes[:6]),
+        return text
+    edges_of = str(sizes[0])
+    for size in sizes[1:6]:
+        edges_of = tr("{first} and {second}", first=edges_of, second=size)
+    return trn(
+        "The picked edges must join end to end into one chain: these make {n} separate one (of {sizes} edges). Pick the outer or the inner outline.",
+        "The picked edges must join end to end into one chain: these make {n} separate ones (of {sizes} edges). Pick the outer or the inner outline.",
+        len(sizes), sizes=edges_of,
     )
 
 
@@ -101,7 +110,7 @@ class Rim:
 
         self.wanted = wanted
         if not edges:
-            raise LipError("Pick the edges of the rim where the two halves meet.")
+            raise LipError(tr("Pick the edges of the rim where the two halves meet."))
         try:
             sorted_edges = Part.__sortEdges__([e.copy() for e in edges])
             wire = Part.Wire(sorted_edges)
@@ -185,7 +194,7 @@ class Rim:
         if self.wanted is not None:
             rims = [row for row in rims if any(f.isSame(self.wanted) for f in row[1])]
             if not rims:
-                raise LipError("The edges do not all lie on the flat face that is to carry the lip.")
+                raise LipError(tr("The edges do not all lie on the flat face that is to carry the lip."))
         if rims:
             # a straight edge lies on the wall beside it as well: the rim is the narrow one
             # (the lip stood out of the wall when the part listed the wall first)
@@ -194,8 +203,8 @@ class Rim:
             first, self.faces = rims[pick]
             return first
         raise NotFlatError(
-            "The edges must all lie on the flat rim of the body (where the two halves meet), "
-            "in one plane. Pick the inside edges of the rim."
+            tr("The edges must all lie on the flat rim of the body (where the two halves meet), "
+            "in one plane. Pick the inside edges of the rim.")
         )
 
     def slab(self, a, b, move):
@@ -234,7 +243,7 @@ class Rim:
         if along.Length < TOL or any(
             type(e.Curve).__name__ not in ("Line", "LineSegment") for e in self.wire.Edges
         ):
-            raise LipError("These edges give no flat band: pick edges of the flat rim.")
+            raise LipError(tr("These edges give no flat band: pick edges of the flat rim."))
         along.normalize()
         side = self.normal.cross(along) * d
         return Part.Face(Part.makePolygon([start, end, end + side, start + side, start]))
@@ -337,7 +346,7 @@ def section_solid(rim, bottom, top, height, vector):
             return big.cut(small)
         except Exception as exc:
             raise LipError(
-                "The drafted section could not be built here (%s): set the drafts to 0." % exc
+                tr("The drafted section could not be built here ({error}): set the drafts to 0.", error=str(exc))
             )
     try:
         low = rim.band(*bottom)
@@ -345,8 +354,8 @@ def section_solid(rim, bottom, top, height, vector):
         return Part.makeLoft([low.OuterWire, lifted(high.OuterWire)], True, True)
     except Exception as exc:
         raise LipError(
-            "Drafts on an open chain could not be built (%s): set the drafts to 0 or pick the "
-            "whole loop." % exc
+            tr("Drafts on an open chain could not be built ({error}): set the drafts to 0 or pick the "
+            "whole loop.", error=str(exc))
         )
 
 
@@ -374,7 +383,7 @@ def round_tip(solid, rim, height, up, radius):
             return out, ""
     except Exception:
         pass
-    return solid, "the tip radius could not be made: try a smaller one"
+    return solid, tr("the tip radius could not be made: try a smaller one")
 
 
 def _is_corner(solid, edge):
@@ -404,7 +413,7 @@ def direction_of(rim, picked=None):
     if d.dot(rim.normal) < 0:
         d = d * -1.0
     if d.dot(rim.normal) < 0.2:
-        raise LipError("The pull direction runs along the rim: pick a plane across it.")
+        raise LipError(tr("The pull direction runs along the rim: pick a plane across it."))
     return d
 
 
@@ -456,12 +465,20 @@ def check_fit(rim, options):
     # the other body's wall right through
     if rim.fits(a, b + SHOULDER):
         return ""
-    what, width = ("Groove Width", o["groove_width"]) if groove else ("Lip Width", o["lip_width"])
-    wall = " (%.2f mm)" % rim.wall if rim.wall else ""
-    return "%s (%.2f mm) must be less than the wall%s at the selected edges." % (
-        what,
-        width,
-        wall,
+    width = "%.2f" % (o["groove_width"] if groove else o["lip_width"])
+    if not rim.wall:
+        if groove:
+            return tr("Groove Width ({width} mm) must be less than the wall at the selected edges.", width=width)
+        return tr("Lip Width ({width} mm) must be less than the wall at the selected edges.", width=width)
+    wall = "%.2f" % rim.wall
+    if groove:
+        return tr(
+            "Groove Width ({width} mm) must be less than the wall ({wall} mm) at the selected edges.",
+            width=width,
+            wall=wall,
+        )
+    return tr(
+        "Lip Width ({width} mm) must be less than the wall ({wall} mm) at the selected edges.", width=width, wall=wall
     )
 
 
@@ -487,13 +504,13 @@ def groove_trouble(shape, rim, options, groove, sign):
         if alone:
             return ""  # (check_fit's words)
         return (
-            "The groove is as wide as the other body's wall (Lip Width and Clearance, %.2f mm "
-            "together): make one of them smaller." % (options["lip_width"] + options["clearance"])
+            tr("The groove is as wide as the other body's wall (Lip Width and Clearance, {width} mm "
+            "together): make one of them smaller.", width="%.2f" % ((options["lip_width"] + options["clearance"],)))
         )
     if under < 1e-9:
-        return "The groove would go right through the %s: make %s smaller." % (
-            ("part", "Groove Depth") if alone else ("other body", "Lip Height")
-        )
+        if alone:
+            return tr("The groove would go right through the part: make Groove Depth smaller.")
+        return tr("The groove would go right through the other body: make Lip Height smaller.")
     return ""
 
 
@@ -666,10 +683,10 @@ def picked_edges(obj):
     """The picked edges (design coordinates) and the shape they are on."""
     link = obj.Edges
     if not link or link[0] is None:
-        raise LipError("The Lip's edges are gone: edit the Lip and pick the rim's edges again.")
+        raise LipError(tr("The Lip's edges are gone: edit the Lip and pick the rim's edges again."))
     gone = some_picks.lost_pick(obj, "Edges")
     if gone:
-        raise LipError(EDGE_GONE % gone)
+        raise LipError(_edge_gone(gone))
     if some_picks.lost_pick(obj, RIM_FACE):
         raise LipError(FACE_GONE)
     source, names = link[0], [n.lstrip("?") for n in link[1] if n]
@@ -679,7 +696,7 @@ def picked_edges(obj):
         try:
             edges.append(shape.getElement(name))
         except Exception:
-            raise LipError(EDGE_GONE % name)
+            raise LipError(_edge_gone(name))
     return shape, edges
 
 
@@ -785,12 +802,12 @@ def wall_lean(rim, tol=0.05):
             m.normalize()
             found.append(math.degrees(math.asin(max(-1.0, min(1.0, m.dot(n))))))
     if not found:
-        raise LipError("Face Guide needs the wall beside the edges: use Pull Direction.")
+        raise LipError(tr("Face Guide needs the wall beside the edges: use Pull Direction."))
     if max(found) - min(found) > tol:
         raise LipError(
-            "Face Guide follows the wall beside the edges, and these walls lean by different "
-            "angles (%.2f to %.2f degrees): use Pull Direction, or pick edges along walls of "
-            "one draft." % (min(found), max(found))
+            tr("Face Guide follows the wall beside the edges, and these walls lean by different "
+            "angles ({least} to {most} degrees): use Pull Direction, or pick edges along walls of "
+            "one draft.", least="%.2f" % (min(found),), most="%.2f" % (max(found),))
         )
     return sum(found) / len(found)
 
@@ -811,7 +828,7 @@ class LipFeature:
                 return True
             return False
 
-        add("App::PropertyLinkSub", "Edges", "The rim's edges")
+        add("App::PropertyLinkSub", "Edges", "The rim's edges")  # no-tr
         defaults = core.defaults()
         for prop, key, kind, doc in PROPS:
             if isinstance(kind, dict):
@@ -826,7 +843,7 @@ class LipFeature:
                     setattr(obj, prop, defaults[key])
             elif add("App::PropertyBool", prop, doc):
                 setattr(obj, prop, defaults[key])
-        if add("App::PropertyBool", "Refine", "Merge coplanar faces, like Fusion"):
+        if add("App::PropertyBool", "Refine", "Merge coplanar faces, like Fusion"):  # no-tr
             obj.Refine = True
         bodies.mark(obj, KIND)
 
@@ -838,7 +855,7 @@ class LipFeature:
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
             bodies.pass_through(obj)
-            raise LipError("A Lip needs a part: make the part first.")
+            raise LipError(tr("A Lip needs a part: make the part first."))
         try:
             options = current_options(obj)
             sync_linked(obj, options)
@@ -872,7 +889,7 @@ def build_own(obj, options, base):
     made = tools(rim, options, pull, lean_of(rim, options))
     result, note = apply(bodies.global_shape(base), rim, options, made, own=True)
     if not result.Solids:
-        raise LipError("The lip could not be joined to the part.")
+        raise LipError(tr("The lip could not be joined to the part."))
     return bodies.to_local(result, bodies.body_of(obj)), note
 
 
@@ -906,19 +923,17 @@ def apply(shape, rim, options, made, own):
     if r > 1e-9 and options["type"] != "groove":
         b = options["lip_width"]
         if "lip" in roles:
-            result, extra = _round_at(result, rim, b, r, "the root radius")
+            result, extra = _round_at(result, rim, b, r)
             note = extra or note
         if "groove" in roles:
-            result, extra = _round_at(
-                result, rim, b + options["clearance"], r, "the groove's mouth"
-            )
+            result, extra = _round_at(result, rim, b + options["clearance"], r, mouth=True)
             note = extra or note
     return result, note
 
 
-def _round_at(shape, rim, offset, radius, what):
+def _round_at(shape, rim, offset, radius, mouth=False):
     """Round the edges of `shape` lying in the rim's plane `offset` mm from the picked chain
-    (the lip's root, a groove's mouth); (shape, note)."""
+    (the lip's root, a groove's `mouth`); (shape, note)."""
 
     level = 1e-3 if rim.curved else 1e-5
     even = 1e-2 if rim.curved else 1e-4
@@ -949,7 +964,9 @@ def _round_at(shape, rim, offset, radius, what):
             return out, ""
     except Exception:
         pass
-    return shape, "%s could not be rounded: try a smaller Root Radius" % what
+    if mouth:
+        return shape, tr("the groove's mouth could not be rounded: try a smaller Root Radius")
+    return shape, tr("the root radius could not be rounded: try a smaller Root Radius")
 
 
 class LipGrooveFollower(modify_bodies._Follower):
@@ -1080,8 +1097,8 @@ def preflight(source, names, options, mate=None):
         mate = find_mate(source.Document, body, rim, opts)
         if mate is None:
             raise LipError(
-                "Lip And Groove needs the other half touching the rim along the selected "
-                "edges: no body touches it there (or use Lip alone)."
+                tr("Lip And Groove needs the other half touching the rim along the selected "
+                "edges: no body touches it there (or use Lip alone).")
             )
     _check_groove(shape, mate, rim, opts, pull)
     return rim, mate, opts
@@ -1106,7 +1123,7 @@ def make(source, names, options=None, mate=None, name="Lip"):
     usually its Tip). Not recomputed. Returns the lead feature."""
     body = bodies.body_of(source)
     if body is None:
-        raise LipError("The edges must belong to a body.")
+        raise LipError(tr("The edges must belong to a body."))
     rim, mate, opts = preflight(source, names, options, mate)
     feature = bodies.insert_after_tip(body, FP_TYPE, name)
     LipFeature(feature)

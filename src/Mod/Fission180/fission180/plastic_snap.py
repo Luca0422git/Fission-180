@@ -25,6 +25,7 @@ import FreeCAD as App
 from . import bodies, log, modify_bodies, plastic, stood
 from . import plastic_snap_core as core
 from . import merge_faces, plastic_walls
+from .i18n import known_text, tjoin, tr, trn
 
 V = App.Vector
 FP_TYPE = "PartDesign::FeaturePython"
@@ -35,6 +36,7 @@ WARNING = "Fission180Warning"
 FAR = 1000.0  # mm: how far "To Next" looks for the body
 
 # property -> (option key, kind); kind: "length", "angle", "bool", or an enum's titles
+# no-tr: begin (property descriptions stay English)
 PROPS = [
     (
         "SnapType",
@@ -63,6 +65,7 @@ PROPS = [
     ("Clearance", "clearance", "length", "Gap between the catch and the other body"),
     ("LoopThickness", "loop_thickness", "length", "Thickness of the loop's frame"),
 ]
+# no-tr: end
 PROP_OF = {key: prop for prop, key, _k, _d in PROPS}
 
 
@@ -133,8 +136,8 @@ def indices_of(feature):
     found = [where[g] for g in ids if g in where]
     if not found:
         raise SnapError(
-            "The points picked for this Snap Fit are gone from %s: edit the Snap Fit and "
-            "pick points." % sketch.Label
+            tr("The points picked for this Snap Fit are gone from {sketch}: edit the Snap Fit and "
+            "pick points.", sketch=sketch.Label)
         )
     return found
 
@@ -382,7 +385,7 @@ def fillet_roots(shape, hooks, options, old=None):
                 return out, ""
         except Exception:
             continue
-    return shape, "the base fillet (%.2f mm) could not be made there: try a smaller radius" % r
+    return shape, tr("the base fillet ({radius} mm) could not be made there: try a smaller radius", radius="%.2f" % (r),)
 
 
 def groove_tool(origin, axes, options):
@@ -535,6 +538,15 @@ def current_options(obj):
     return options if rule is None else core.follow_rule(options, rule)
 
 
+def _and_note(note, more):
+    return tjoin("; ", [note, more]) if note else more
+
+
+def notes_in(note):
+    """The notes a step's warning holds (a design keeps them in English, "; " between them), for people."""
+    return [known_text(one) for one in note.split("; ") if one]
+
+
 def _note(obj, text):
     try:
         if WARNING not in obj.PropertiesList:
@@ -565,10 +577,10 @@ def follower_execute(proxy, obj):
     """modify_bodies._Follower.execute with the shape put in as assign_shape does."""
     base = obj.BaseFeature
     body = bodies.body_of(obj)
-    label = body.Label if body is not None else "this body"
+    label = body.Label if body is not None else tr("this body", about="in place of a body's name")
     if base is None or base.Shape.isNull() or not base.Shape.Solids:
         bodies.pass_through(obj)
-        raise modify_bodies.FollowerError("%s has no solid here for the step to act on." % label)
+        raise modify_bodies.FollowerError(tr("{label} has no solid here for the step to act on.", label=label))
     lead = modify_bodies.lead_of(obj)
     if lead is None or getattr(obj, "Suppressed", False):
         assign_shape(obj, base.Shape)
@@ -578,7 +590,7 @@ def follower_execute(proxy, obj):
     except Exception as exc:
         bodies.pass_through(obj)
         raise modify_bodies.FollowerError(
-            "%s cannot be applied to %s: %s" % (lead.Label, label, exc)
+            tr("{lead} cannot be applied to {label}: {error}", lead=lead.Label, label=label, error=str(exc))
         )
     if bool(getattr(obj, "Refine", True)):
         try:
@@ -604,9 +616,9 @@ class SnapFitFeature:
                 return True
             return False
 
-        add("App::PropertyLinkGlobal", "Sketch", "The sketch with the points")
-        add("App::PropertyIntegerList", "PointIndices", "Manual: the picked points")
-        add("App::PropertyFloatList", "Angles", "Independent: an angle per snap fit")
+        add("App::PropertyLinkGlobal", "Sketch", "The sketch with the points")  # no-tr
+        add("App::PropertyIntegerList", "PointIndices", "Manual: the picked points")  # no-tr
+        add("App::PropertyFloatList", "Angles", "Independent: an angle per snap fit")  # no-tr
         defaults = core.defaults()
         for prop, key, kind, doc in PROPS:
             if isinstance(kind, dict):
@@ -621,7 +633,7 @@ class SnapFitFeature:
                     setattr(obj, prop, defaults[key])
             elif add("App::PropertyBool", prop, doc):
                 setattr(obj, prop, defaults[key])
-        if add("App::PropertyBool", "Refine", "Merge coplanar faces, like Fusion"):
+        if add("App::PropertyBool", "Refine", "Merge coplanar faces, like Fusion"):  # no-tr
             obj.Refine = True
         bodies.mark(obj, KIND)
 
@@ -633,7 +645,7 @@ class SnapFitFeature:
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
             bodies.pass_through(obj)
-            raise SnapError("A Snap Fit needs a part to hold the hook: make the part first.")
+            raise SnapError(tr("A Snap Fit needs a part to hold the hook: make the part first."))
         try:
             options = current_options(obj)
             sync_linked(obj, options)
@@ -676,10 +688,10 @@ def build_hooks(obj, options, base):
         raise SnapError(problems[0])
     sketch = obj.Sketch
     if sketch is None or not bodies.alive(sketch):
-        raise SnapError("The Snap Fit's sketch is gone: edit the Snap Fit and pick a sketch.")
+        raise SnapError(tr("The Snap Fit's sketch is gone: edit the Snap Fit and pick a sketch."))
     placed = frames(sketch, options, indices_of(obj))
     if not placed:
-        raise SnapError("The sketch has no points: add sketch points where the snap fits go.")
+        raise SnapError(tr("The sketch has no points: add sketch points where the snap fits go."))
     body = bodies.body_of(obj)
     shape = bodies.global_shape(base)
     if not options["hook"]:
@@ -711,14 +723,19 @@ def build_hooks(obj, options, base):
         pass
     result, note = fillet_roots(result, hooks, options, shape)
     if not result.Solids:
-        raise SnapError("The hooks could not be joined to the part.")
+        raise SnapError(tr("The hooks could not be joined to the part."))
     if len(result.Solids) > len(shape.Solids):
-        note = (note + "; " if note else "") + "a hook does not touch the part"
+        note = _and_note(note, tr("a hook does not touch the part"))
     if skipped:
         which = ", ".join(str(k + 1) for k in skipped)
-        note = (note + "; " if note else "") + (
-            "snap fit %s left out: no part behind %s point"
-            % (which, "its" if len(skipped) == 1 else "their")
+        note = _and_note(
+            note,
+            trn(
+                "snap fit {which} left out: no part behind its point",
+                "snap fit {which} left out: no part behind their point",
+                len(skipped),
+                which=which,
+            ),
         )
     out = bodies.to_local(result, body)
     if getattr(obj, "Refine", True):
@@ -764,8 +781,8 @@ def hook_base(shape, origin, axes, options, k=0):
     hit = ray_hit(shape, centre + ez * 1e-3, ez * -1.0)
     if hit is None:
         raise SnapError(
-            "Snap fit %d: no part behind the sketch point to hold the hook. Put the point "
-            "against the hook body, or use Flip or a Distance extent." % (k + 1)
+            tr("Snap fit {number}: no part behind the sketch point to hold the hook. Put the point "
+            "against the hook body, or use Flip or a Distance extent.", number=k + 1)
         )
     distance, inside = hit
     distance = max(0.0, distance - 1e-3)
@@ -846,26 +863,41 @@ def other_side(lead, options, shape):
         pass
     note = ""
     if missed:
-        note = "%d of %d snap fits found nothing of this body to %s" % (
-            missed,
-            len(placed),
-            "stand the loop on" if options["type"] == "loop" else "cut the groove in",
-        )
+        if options["type"] == "loop":
+            note = tr(
+                "{missed} of {count} snap fits found nothing of this body to stand the loop on",
+                missed=missed,
+                count=len(placed),
+            )
+        else:
+            note = tr(
+                "{missed} of {count} snap fits found nothing of this body to cut the groove in",
+                missed=missed,
+                count=len(placed),
+            )
     if loose:
         # (a lid whose catches only touched the wall: "4 grooves in Box", and it fell off, 2026-12-23)
         gap = max(g for _k, g in loose)
-        note = (note + "; " if note else "") + (
-            "the catch of snap fit %s does not hold: it reaches %.3g mm into the wall, not its %.3g. Move the "
-            "point %.3g mm toward the wall (a point is the middle of the beam's catch side)"
-            % (", ".join(str(k + 1) for k, _g in loose), round(max(0.0, options["catch_depth"] - gap), 3) + 0.0,
-               options["catch_depth"], gap - options["clearance"])
+        note = _and_note(
+            note,
+            tr(
+                "the catch of snap fit {which} does not hold: it reaches {reach} mm into the wall, not its {depth}. "
+                "Move the point {move} mm toward the wall (a point is the middle of the beam's catch side)",
+                which=", ".join(str(k + 1) for k, _g in loose),
+                reach="%.3g" % (round(max(0.0, options["catch_depth"] - gap), 3) + 0.0),
+                depth="%.3g" % options["catch_depth"],
+                move="%.3g" % (gap - options["clearance"]),
+            ),
         )
     clashes = hooks_into(placed, options, result) if options["hook"] else []
     if clashes:
         # research 2.4 (G): a beam longer than the room it has is warned about
-        note = (note + "; " if note else "") + (
-            "the hook of snap fit %s runs into this body: shorten Beam Length or move the "
-            "point" % ", ".join(str(k + 1) for k in clashes)
+        note = _and_note(
+            note,
+            tr(
+                "the hook of snap fit {which} runs into this body: shorten Beam Length or move the point",
+                which=", ".join(str(k + 1) for k in clashes),
+            ),
         )
     return result, note
 
@@ -1043,7 +1075,7 @@ def make(sketch, options=None, indices=(), hook_body=None, groove_body=None, nam
     """A new Snap Fit at the sketch's points (all, or `indices`). The hook body and the other
     body are found when not given. Not recomputed. Returns the lead feature."""
     if sketch is None:
-        raise SnapError("Pick a sketch with points on the parting plane.")
+        raise SnapError(tr("Pick a sketch with points on the parting plane."))
     doc = sketch.Document
     if hook_body is None:
         rule = rule_of(bodies.body_of(sketch))
@@ -1056,13 +1088,13 @@ def make(sketch, options=None, indices=(), hook_body=None, groove_body=None, nam
     if problems:
         raise SnapError(problems[0])
     if not chosen_points(sketch, indices):
-        raise SnapError("The sketch has no points: add sketch points where the snap fits go.")
+        raise SnapError(tr("The sketch has no points: add sketch points where the snap fits go."))
     if hook_body is None:
         hook_body = find_hook_body(doc, sketch, opts, indices)
     if hook_body is None:
         raise SnapError(
-            "No body lies behind the first point to hold the hook: put the sketch on the "
-            "parting plane against the hook body (or use Flip)."
+            tr("No body lies behind the first point to hold the hook: put the sketch on the "
+            "parting plane against the hook body (or use Flip).")
         )
     feature = bodies.insert_after_tip(hook_body, FP_TYPE, name)
     SnapFitFeature(feature)

@@ -338,7 +338,7 @@ def _group(coin, group, display, kinds, box, normals=None, whole=None):
     clear = max(0.0, min(1.0, float(group.get("transparency", 0.0))))
     sep = coin.SoSeparator()
     info = coin.SoInfo()  # (drawn(): how many triangles the pattern covers)
-    info.string = "triangles %d" % _covered(layers)
+    info.string = "triangles %d" % _covered(layers)  # no-tr
     sep.addChild(info)
     sep.addChild(texture)
     for number, item in enumerate(layers):

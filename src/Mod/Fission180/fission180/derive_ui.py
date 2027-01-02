@@ -30,10 +30,11 @@ from . import bodies, commands, log, taskui, ui_icon_path, warn
 from . import transactions
 from . import derive, derive_core as core
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 # Tests put a function(kind) -> path here instead of the file dialog.
 FILE_PICKER = None
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 INFO_STYLE = "color: #9fb3c8;"
 _told = {}  # (document, Derive) -> the source stamp already reported as newer
 
@@ -49,7 +50,7 @@ def pick_design(title):
         if not start or not os.path.isdir(start):
             start = versions_ui.project_folder()
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
-            Gui.getMainWindow(), title, start, "Designs (*.FCStd *.fcstd)"
+            Gui.getMainWindow(), title, start, tr("Designs (*.FCStd *.fcstd)")
         )
         if path:
             App.ParamGet(PREFS).SetString("LastDeriveFolder", os.path.dirname(path))
@@ -103,7 +104,11 @@ def read_source_version(path, number=0):
     info = versions_ui.number_to_info(path, number)
     if info is None:
         raise core.DeriveError(
-            "v%d of %s was not found in its versions." % (number, core.design_name(path))
+            tr(
+                "v{number} of {design} was not found in its versions.",
+                number="%d" % number,
+                design=core.design_name(path),
+            )
         )
     folder = tempfile.mkdtemp(prefix="fission180-derive-v")
     try:
@@ -125,7 +130,7 @@ class DerivePanel(taskui.Panel):
     def __init__(self, doc, mode, source=None, master=None, preselect=()):
         self.mode = mode
         self.master = master
-        self.title = {"insert": "Insert Derive", "create": "Derive", "edit": "Edit Derive"}[mode]
+        self.title = {"insert": tr("Insert Derive"), "create": tr("Derive"), "edit": tr("Edit Derive")}[mode]
         super().__init__(doc, self.title)
         DerivePanel.last = self
         self.form.setWindowTitle(self.title)
@@ -157,7 +162,7 @@ class DerivePanel(taskui.Panel):
                 self.version = 0  # that version is gone from the history: the latest
                 self.data = read_source_version(self.source, 0)
         elif mode != "edit":
-            raise core.DeriveError("Pick the design to derive from.")
+            raise core.DeriveError(tr("Pick the design to derive from."))
         name = (
             master.SourceName
             if mode == "edit"
@@ -166,7 +171,7 @@ class DerivePanel(taskui.Panel):
         self.source_label = QtWidgets.QLabel(name)
         self.source_label.setObjectName("Fission180DeriveSource")
         self.layout.addRow(
-            QtWidgets.QLabel("Source" if mode != "create" else "Design"), self.source_label
+            QtWidgets.QLabel(tr("Source") if mode != "create" else tr("Design")), self.source_label
         )
         if mode == "create":
             self._destination_rows()
@@ -178,10 +183,10 @@ class DerivePanel(taskui.Panel):
         self.tree.setHeaderHidden(True)
         self.tree.setMinimumHeight(220)
         self.layout.addRow(self.tree)
-        self.origin = QtWidgets.QCheckBox("Place Objects At Origin")
+        self.origin = QtWidgets.QCheckBox(tr("Place Objects At Origin"))
         self.origin.setObjectName("Fission180DeriveAtOrigin")
         self.origin.setToolTip(
-            "Each object at its own component's origin instead of where it is in the source"
+            tr("Each object at its own component's origin instead of where it is in the source")
         )
         self.origin.setChecked(bool(master.PlaceAtOrigin) if master is not None else False)
         self.layout.addRow(self.origin)
@@ -195,14 +200,14 @@ class DerivePanel(taskui.Panel):
             row = QtWidgets.QWidget()
             box = QtWidgets.QHBoxLayout(row)
             box.setContentsMargins(0, 0, 0, 0)
-            self.update_button = QtWidgets.QPushButton("Update")
+            self.update_button = QtWidgets.QPushButton(tr("Update"))
             self.update_button.setObjectName("Fission180DeriveUpdate")
-            self.update_button.setToolTip("Bring in what was saved in the source since")
+            self.update_button.setToolTip(tr("Bring in what was saved in the source since"))
             self.update_button.clicked.connect(lambda: self._guarded(self.update_now))
-            self.break_button = QtWidgets.QPushButton("Break Link")
+            self.break_button = QtWidgets.QPushButton(tr("Break Link"))
             self.break_button.setObjectName("Fission180DeriveBreak")
             self.break_button.setToolTip(
-                "Keep the derived objects as they are; they never follow the source again"
+                tr("Keep the derived objects as they are; they never follow the source again")
             )
             self.break_button.clicked.connect(lambda: self._guarded(self.break_now))
             box.addWidget(self.update_button)
@@ -224,8 +229,8 @@ class DerivePanel(taskui.Panel):
         self.version_combo = QtWidgets.QComboBox()
         self.version_combo.setObjectName("Fission180DeriveVersion")
         self.version_combo.setToolTip(
-            "Derive the latest saved version of the source, or an older one (it then shows "
-            "that a newer version exists)"
+            tr("Derive the latest saved version of the source, or an older one (it then shows "
+            "that a newer version exists)")
         )
         listed = source_versions(self.source)
         newest = listed[-1].number if listed else 0
@@ -233,7 +238,7 @@ class DerivePanel(taskui.Panel):
         for info in reversed(listed):
             text = core.version_words(info.number, newest)
             if info.milestone:
-                text += "  \u2691 milestone"
+                text += "  \u2691 " + tr("milestone")
             if info.description:
                 text += "  %s" % info.description
             self.version_combo.addItem(text, info.number)
@@ -242,7 +247,7 @@ class DerivePanel(taskui.Panel):
         self.version_combo.currentIndexChanged.connect(
             lambda *_: self._guarded(self._version_changed)
         )
-        self.layout.addRow(QtWidgets.QLabel("Version"), self.version_combo)
+        self.layout.addRow(QtWidgets.QLabel(tr("Version")), self.version_combo)
 
     def chosen_version(self):
         if self.version_combo is None:
@@ -255,24 +260,22 @@ class DerivePanel(taskui.Panel):
         self.data = read_source_version(self.source, self.chosen_version())
         self._fill(ticks)
         self.info.setText(
-            "Reads %s of %s."
-            % (
-                (
-                    "the latest version"
-                    if not self.chosen_version()
-                    else "v%d" % self.chosen_version()
-                ),
-                core.design_name(self.source),
+            tr("Reads the latest version of {design}.", design=core.design_name(self.source))
+            if not self.chosen_version()
+            else tr(
+                "Reads v{number} of {design}.",
+                number=self.chosen_version(),
+                design=core.design_name(self.source),
             )
         )
 
     def _destination_rows(self):
         self.dest_combo = QtWidgets.QComboBox()
         self.dest_combo.setObjectName("Fission180DeriveDestination")
-        self.dest_combo.addItems(["New Design", "Existing Design"])
+        self.dest_combo.addItems([tr("New Design"), tr("Existing Design")])
         self.dest_combo.currentIndexChanged.connect(lambda *_: self._guarded(self._dest_changed))
-        self.layout.addRow(QtWidgets.QLabel("Destination"), self.dest_combo)
-        self.dest_label = QtWidgets.QLabel("A new design in its own tab")
+        self.layout.addRow(QtWidgets.QLabel(tr("Destination")), self.dest_combo)
+        self.dest_label = QtWidgets.QLabel(tr("A new design in its own tab"))
         self.dest_label.setObjectName("Fission180DeriveDestinationFile")
         self.dest_button = QtWidgets.QPushButton("...")
         self.dest_button.setObjectName("Fission180DeriveDestinationPick")
@@ -290,13 +293,13 @@ class DerivePanel(taskui.Panel):
         self.dest_button.setEnabled(existing)
         if not existing:
             self.destination = None
-            self.dest_label.setText("A new design in its own tab")
+            self.dest_label.setText(tr("A new design in its own tab"))
         elif self.destination is None:
-            self.dest_label.setText("Click ... to pick the design")
+            self.dest_label.setText(tr("Click ... to pick the design"))
             self._pick_destination()
 
     def _pick_destination(self):
-        path = pick_design("Derive into")
+        path = pick_design(tr("Derive into"))
         if not path:
             return
         derive.check(path, self.doc.FileName)  # the destination must not feed the source
@@ -334,7 +337,7 @@ class DerivePanel(taskui.Panel):
                         item.setDisabled(True)
                 group.setExpanded(True)
             if not rows:
-                QtWidgets.QTreeWidgetItem(self.tree, ["(nothing to derive: no bodies yet)"])
+                QtWidgets.QTreeWidgetItem(self.tree, [tr("(nothing to derive: no bodies yet)")])
         finally:
             self.tree.blockSignals(False)
 
@@ -369,14 +372,17 @@ class DerivePanel(taskui.Panel):
     def _ticks_changed(self):
         keys = self.ticked()
         self.message.setText("")
-        self.info.setText("Brings in %s." % core.summary(keys) if keys else "")
+        self.info.setText(tr("Brings in {items}.", items=core.summary(keys)) if keys else "")
 
     def _show_state(self):
         if self.mode != "edit":
             name = core.design_name(self.source if self.mode == "insert" else self.doc.FileName)
             self.info.setText(
-                "Tick what to bring in. It stays linked to %s: when %s is saved again, the "
-                "Derive shows that it is out of date." % (name, name)
+                tr(
+                    "Tick what to bring in. It stays linked to {design}: when {design} is saved again, the "
+                    "Derive shows that it is out of date.",
+                    design=name,
+                )
             )
             return
         current = derive.state(self.master)
@@ -396,10 +402,10 @@ class DerivePanel(taskui.Panel):
         try:
             fn()
         except core.DeriveError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
 
     # -- edit actions -----------------------------------------------------------------------
     def update_now(self):
@@ -415,8 +421,12 @@ class DerivePanel(taskui.Panel):
         _told.pop((self.doc.Name, self.master.Name), None)
         self._show_state()
         self.info.setText(
-            "Updated from %s." % self.master.SourceName
-            + (" Some items are no longer there and kept their last shape." if gone else "")
+            tr(
+                "Updated from {design}. Some items are no longer there and kept their last shape.",
+                design=self.master.SourceName,
+            )
+            if gone
+            else tr("Updated from {design}.", design=self.master.SourceName)
         )
         _refresh()
 
@@ -424,7 +434,7 @@ class DerivePanel(taskui.Panel):
         derive.break_link(self.master)
         self._fill(())
         self._show_state()
-        self.info.setText("The derived objects stay; they no longer follow the source.")
+        self.info.setText(tr("The derived objects stay; they no longer follow the source."))
         _refresh()
 
     # -- OK / Cancel ------------------------------------------------------------------------
@@ -442,11 +452,11 @@ class DerivePanel(taskui.Panel):
             else:
                 done = self._accept_edit()
         except core.DeriveError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
         if not done:
             return False
@@ -458,7 +468,7 @@ class DerivePanel(taskui.Panel):
         keys = self.ticked()
         if not keys:
             raise core.DeriveError(
-                "Tick at least one body, sketch, construction object or parameter."
+                tr("Tick at least one body, sketch, construction object or parameter.")
             )
         return keys
 
@@ -477,14 +487,14 @@ class DerivePanel(taskui.Panel):
         )
         self.doc.recompute()
         check_doc(self.doc, tell=False)
-        commands.tell("Derived %s from %s." % (core.summary(keys), master.SourceName))
+        commands.tell(tr("Derived {items} from {design}.", items=core.summary(keys), design=master.SourceName))
         return True
 
     def _accept_create(self):
         keys = self._keys_or_say()
         if self.dest_combo.currentIndex() == 1:
             if not self.destination:
-                raise core.DeriveError("Pick the existing design to derive into (...).")
+                raise core.DeriveError(tr("Pick the existing design to derive into (...)."))
             target = _open_design(self.destination)
         else:
             target = App.newDocument("Design")
@@ -499,7 +509,7 @@ class DerivePanel(taskui.Panel):
         transactions.close(target)
         name = target.Name
         QtCore.QTimer.singleShot(0, lambda: _show_design(name))
-        commands.tell("Derived %s into %s." % (core.summary(keys), target.Label or target.Name))
+        commands.tell(tr("Derived {items} into {design}.", items=core.summary(keys), design=target.Label or target.Name))
         log("derive from %s into %s (%s)" % (master.SourceName, target.Name, master.Name))
         return True
 
@@ -510,7 +520,7 @@ class DerivePanel(taskui.Panel):
         added, removed, _kept = core.plan_edit(master.Items, self.ticked())
         if not self.ticked():
             raise core.DeriveError(
-                "A Derive needs at least one item. To remove it, delete it in the timeline."
+                tr("A Derive needs at least one item. To remove it, delete it in the timeline.")
             )
         if removed:
             derive.remove_items(master, removed)
@@ -599,7 +609,7 @@ def _show_panel(panel_class, doc, *args, **kwargs):
     except Exception as exc:
         _abort(doc)
         warn("Derive could not start: %s" % exc)
-        commands.tell("Derive could not start: %s" % exc)
+        commands.tell(tr("Derive could not start: {error}", error=exc))
         return None
     try:
         Gui.Control.showDialog(panel)
@@ -633,21 +643,21 @@ def insert_derive(path=None):
     if doc is None:
         doc = App.newDocument("Design")
     if _older_version(doc):
-        commands.tell("This is an older version opened read-only: nothing can be derived into it.")
+        commands.tell(tr("This is an older version opened read-only: nothing can be derived into it."))
         return None
     if not doc.FileName:
         _save_first(
             doc,
             lambda: insert_derive(path),
-            "Save the design first: the design it derives from is kept relative to this file.",
+            tr("Save the design first: the design it derives from is kept relative to this file."),
         )
         return None
     if path is None:
-        path = pick_design("Insert Derive")
+        path = pick_design(tr("Insert Derive"))
         if not path:
             return None
     if not os.path.isfile(path):
-        commands.tell("The design %s was not found." % path)
+        commands.tell(tr("The design {file} was not found.", file=path))
         return None
     try:
         derive.check(doc.FileName, path)
@@ -680,16 +690,16 @@ def create_derive():
         return None
     doc = App.ActiveDocument
     if doc is None:
-        commands.tell("Open the design to derive from first.")
+        commands.tell(tr("Open the design to derive from first."))
         return None
     if _older_version(doc):
-        commands.tell("Open the design itself (not an older version) to derive from it.")
+        commands.tell(tr("Open the design itself (not an older version) to derive from it."))
         return None
     if not doc.FileName or _modified(doc):
         _save_first(
             doc,
             create_derive,
-            "Save the design first: Derive takes the saved design, as Fusion does.",
+            tr("Save the design first: Derive takes the saved design, as Fusion does."),
         )
         return None
     picked = _preselected(doc)
@@ -707,7 +717,7 @@ def update_derive(master):
     try:
         current = derive.state(master)
         if current == core.UP_TO_DATE:
-            commands.tell("%s is up to date with %s." % (master.Label, master.SourceName))
+            commands.tell(tr("{derive} is up to date with {design}.", derive=master.Label, design=master.SourceName))
             return False
         if current != core.NEWER:
             commands.tell(core.state_words(current, master.SourceName))
@@ -715,7 +725,7 @@ def update_derive(master):
         if not commands.finish_open_dialog():
             return False
         doc = master.Document
-        doc.openTransaction("Update Derive")
+        doc.openTransaction("Update Derive")  # no-tr
         try:
             gone = derive.update(master)
             doc.recompute()
@@ -725,8 +735,13 @@ def update_derive(master):
         transactions.close(doc)
         _told.pop((doc.Name, master.Name), None)
         commands.tell(
-            "%s updated from %s%s."
-            % (master.Label, master.SourceName, " (some items are gone there)" if gone else "")
+            tr(
+                "{derive} updated from {design} (some items are gone there).",
+                derive=master.Label,
+                design=master.SourceName,
+            )
+            if gone
+            else tr("{derive} updated from {design}.", derive=master.Label, design=master.SourceName)
         )
         _refresh()
         return True
@@ -734,7 +749,7 @@ def update_derive(master):
         commands.tell(str(exc))
     except Exception as exc:
         warn("Update Derive: %s" % exc)
-        commands.tell("Update Derive did not work: %s" % exc)
+        commands.tell(tr("Update Derive did not work: {error}", error=exc))
     return False
 
 
@@ -750,12 +765,12 @@ def find_source(master):
 def break_derive_link(master):
     try:
         if master.LinkBroken:
-            commands.tell("%s no longer follows %s already." % (master.Label, master.SourceName))
+            commands.tell(tr("{derive} no longer follows {design} already.", derive=master.Label, design=master.SourceName))
             return False
         if not commands.finish_open_dialog():
             return False
         doc = master.Document
-        doc.openTransaction("Break Link")
+        doc.openTransaction("Break Link")  # no-tr
         try:
             derive.break_link(master)
         except Exception:
@@ -763,7 +778,11 @@ def break_derive_link(master):
             raise
         transactions.close(doc)
         commands.tell(
-            "%s keeps its objects; they no longer follow %s." % (master.Label, master.SourceName)
+            tr(
+                "{derive} keeps its objects; they no longer follow {design}.",
+                derive=master.Label,
+                design=master.SourceName,
+            )
         )
         _refresh()
         return True
@@ -796,8 +815,12 @@ def check_doc(doc, tell=True):
                 ):
                     _told[key] = current + _stamp_now(master)
                     commands.tell(
-                        "%s is out of date: %s was saved again. Right-click it in the "
-                        "timeline > Update Derive." % (master.Label, master.SourceName)
+                        tr(
+                            "{derive} is out of date: {design} was saved again. Right-click it in the "
+                            "timeline > Update Derive.",
+                            derive=master.Label,
+                            design=master.SourceName,
+                        )
                     )
             elif mine:
                 derive.set_warning(master, "")
@@ -943,10 +966,10 @@ class _Command:
 
 
 class DeriveCommand(_Command):
-    text = "Derive"
+    text = tr("Derive")
     tip = (
-        "Bodies, sketches, planes and parameters of this design into a new or existing "
-        "design, linked: they update when this design is saved again"
+        tr("Bodies, sketches, planes and parameters of this design into a new or existing "
+        "design, linked: they update when this design is saved again")
     )
 
     def run(self):
@@ -954,10 +977,10 @@ class DeriveCommand(_Command):
 
 
 class InsertDeriveCommand(_Command):
-    text = "Insert Derive"
+    text = tr("Insert Derive")
     tip = (
-        "Bodies, sketches, planes and parameters of another saved design into this one, "
-        "linked: they update when that design is saved again"
+        tr("Bodies, sketches, planes and parameters of another saved design into this one, "
+        "linked: they update when that design is saved again")
     )
 
     def run(self):
@@ -974,8 +997,8 @@ def _selected_master():
 
 
 class UpdateDerivesCommand(_Command):
-    text = "Update Derives"
-    tip = "Bring in what was saved in the source designs of this design's out-of-date Derives"
+    text = tr("Update Derives")
+    tip = tr("Bring in what was saved in the source designs of this design's out-of-date Derives")
 
     def IsActive(self):
         return App.ActiveDocument is not None
@@ -984,7 +1007,7 @@ class UpdateDerivesCommand(_Command):
         doc = App.ActiveDocument
         late = [m for m in derive.masters(doc) if derive.state(m) == core.NEWER]
         if not late:
-            commands.tell("Every Derive of this design is up to date.")
+            commands.tell(tr("Every Derive of this design is up to date."))
             return
         for master in late:
             update_derive(master)
@@ -1005,16 +1028,16 @@ MENU_EXTRAS = {
     "Fission180::"
     + derive.TYPE: [
         (
-            "Update Derive",
+            tr("Update Derive"),
             update_derive,
             lambda obj: not obj.LinkBroken and derive.state(obj, refresh=False) == core.NEWER,
         ),
         (
-            "Find Design",
+            tr("Find Design"),
             find_source,
             lambda obj: not obj.LinkBroken and derive.state(obj, refresh=False) == core.MISSING,
         ),
-        ("Break Link", break_derive_link, lambda obj: not obj.LinkBroken),
+        (tr("Break Link"), break_derive_link, lambda obj: not obj.LinkBroken),
     ]
 }
 

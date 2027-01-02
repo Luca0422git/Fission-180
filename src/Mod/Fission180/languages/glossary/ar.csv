@@ -1,0 +1,1589 @@
+english,translation,meaning,note
+body,جسم,general,"m., pl. أجسام. Not قطعة (part)"
+component,مكون,general,"m., pl. مكونات"
+assembly,تجميعة,general,f.; the product put together. The group title ASSEMBLE (the action) is تجميع
+occurrence,مثيل,general,"m., pl. مثيلات; one placed instance of a component. Not نسخة (copy), not إصدار (version)"
+sketch,اسكتش,general,"m., pl. اسكتشات. FreeCAD mixes اسكتشات and رسمة; رسمة is too close to رسم (drawing)"
+profile,مقطع,general,"m., pl. مقاطع; the closed sketch area. FreeCAD's الملف الشخصي is a user profile: wrong. Section (cut view) is قطاع"
+feature,ميزة,general,"f., pl. ميزات. FreeCAD mixes ميزة and خاصية; خاصية is property"
+timeline,خط زمني,general,m.; with the article: الخط الزمني
+step,خطوة,in the timeline,"f., pl. خطوات. Thread pitch is خطوة السن"
+browser,متصفح,the tree on the left,m.; the tree on the left: المتصفح. For a web browser write متصفح الويب
+ribbon,شريط الأوامر,general,m.
+workspace,مساحة عمل,general,"f., pl. مساحات عمل"
+tab,علامة تبويب,general,"f., pl. علامات تبويب"
+face,وجه,general,"m., pl. أوجه (always this plural, not وجوه)"
+edge,حافة,general,"f., pl. حواف"
+vertex,رأس,general,"m., pl. رؤوس. FreeCAD's قمة الرأس is doubled"
+loop,حلقة,general,"f., pl. حلقات. Not the hardware washer (وردة)"
+tangent chain,سلسلة متماسة,general,f.
+solid body,جسم مصمت,general,m.; مصمت = solid geometry. FreeCAD's صلب means hard/steel
+surface body,جسم سطحي,general,m.
+mesh body,جسم شبكي,general,m.
+construction plane,مستوى مساعد,general,"m., pl. مستويات مساعدة. مساعد for all construction geometry, so it does not read like إنشاء (Create)"
+construction axis,محور مساعد,general,"m., pl. محاور مساعدة"
+construction point,نقطة مساعدة,general,"f., pl. نقاط مساعدة"
+origin,نقطة الأصل,general,"f., pl. نقاط الأصل. FreeCAD's bare الأصل can be read as ""the original"""
+axis,محور,general,"m., pl. محاور"
+plane,مستوى,general,"m., pl. مستويات. FreeCAD's سطح is surface: wrong"
+normal,ناظم,general,m.; the direction square to a face. FreeCAD's عادي (ordinary) is wrong. In a first explanation: الناظم (العمودي على الوجه)
+radius,نصف قطر,general,"m., pl. أنصاف أقطار"
+diameter,قطر,general,"m., pl. أقطار"
+angle,زاوية,general,"f., pl. زوايا. A sheet metal or board corner is ركن"
+taper angle,زاوية الاستدقاق,general,"f. Taper = استدقاق, draft = إمالة"
+draft angle,زاوية الإمالة,general,"f.; FreeCAD زاوية التميل, same root, corrected form"
+distance,مسافة,general,f.
+offset,إزاحة,general,"f.; as FreeCAD. Same word as displacement (the standard physics term); where both stand in one text, offset is إزاحة موازية"
+thickness,سماكة,general,"f. FreeCAD mixes سمك and سماكة; سمك without vowels also reads as ""fish"""
+height,ارتفاع,general,m.
+width,عرض,general,m. Spelled like عرض (display): beside it write العَرض with the vowel. Show is always إظهار
+depth,عمق,general,m.
+length,طول,general,m.
+pitch,خطوة السن,thread,f.
+thread,سن لولبي,general,"m., pl. أسنان لولبية. Workshop word: قلاووظ. Not the coil (ملف حلزوني)"
+tapped hole,ثقب ملولب,general,m.
+clearance hole,ثقب خلوص,general,m.; clearance = خلوص
+counterbore,تخويش أسطواني,general,m.; the flat-bottomed one
+countersink,تخويش مخروطي,general,m.; the conical one
+through all,نافذ بالكامل,general,
+symmetric,متماثل,general,adjective; symmetry is تماثل
+one side,جانب واحد,general,
+two sides,جانبان,general,dual: جانبين after a verb or preposition
+To object,حتى كائن,general,
+start,بداية,general,f.
+extent,مدى,general,m.; how far it goes
+direction,اتجاه,general,m. FreeCAD's الأتجاه is misspelled
+operation,عملية,general,"f., pl. عمليات"
+New Body,جسم جديد,general,
+Join,ضم,general,"the operation that adds to a body. Not وصلة (joint), not دمج (combine)"
+Cut,اقتطاع,general,as FreeCAD's more frequent one; قطع is also the plural of قطعة (part)
+Intersect,تقاطع,general,
+New Component,مكون جديد,general,
+constraint,قيد,general,"m., pl. قيود (sketch). FreeCAD mixes قيد and تقييد"
+dimension,بُعد,sketch,"m., pl. أبعاد. Always with the damma: بعد without it reads ""after"""
+driven dimension,بُعد تابع,general,m.; its value follows from the geometry
+fully constrained,مقيد بالكامل,general,f. مقيدة بالكامل
+over-constrained,زائد التقييد,general,f. زائدة التقييد
+coincident,انطباق,general,"constraint names are nouns, so they need no gender: قيد الانطباق"
+collinear,استقامة واحدة,general,قيد الاستقامة الواحدة; in a sentence: على استقامة واحدة
+concentric,تمركز مشترك,general,in a sentence: متحدا المركز
+parallel,توازٍ,general,with the article: التوازي. FreeCAD's موازى is misspelled
+perpendicular,تعامد,general,"in a sentence: عمودي على. Vertical is رأسي, never عمودي"
+tangent,تماس,general,the constraint. The tangent line itself is مماس (FreeCAD)
+equal,تساوٍ,general,with the article: التساوي
+symmetry,تماثل,general,m.
+horizontal,أفقي,general,f. أفقية
+vertical,رأسي,general,f. رأسية. Not عمودي (perpendicular)
+midpoint,نقطة المنتصف,general,f.
+fix / unfix,تثبيت / إلغاء التثبيت,general,
+curvature,انحناء,G2,m. Sheet metal bend is ثني
+spline,منحنى سبلاين,general,"m., pl. منحنيات سبلاين. FreeCAD: منحنى B, which is only the B-spline"
+control point,نقطة تحكم,general,"f., pl. نقاط تحكم"
+fit point,نقطة مرور,general,f.; the curve goes through it
+arc,قوس,general,"m., pl. أقواس"
+circle,دائرة,general,"f., pl. دوائر. An electronic circuit is also دائرة: there always دائرة إلكترونية"
+ellipse,إهليج,general,m. FreeCAD's بيضوي is any oval; it says إهليج elsewhere
+slot,مجرى,general,"m., pl. مجارٍ. FreeCAD's فتحة is any opening. Groove is أخدود"
+polygon,مضلع,general,"m., pl. مضلعات"
+construction line,خط مساعد,general,"m., pl. خطوط مساعدة"
+centerline,خط المركز,general,m.
+trim,تقليم,general,as FreeCAD
+extend,تمديد,general,as FreeCAD
+break,كسر,general,cuts a curve in two at a point. Not تقسيم (split)
+project,إسقاط,geometry into a sketch,FreeCAD's المشروع is a project folder: wrong here
+parameter,معلمة,general,"f., pl. معلمات. FreeCAD's عوامل means factors; معامل is a coefficient (K factor, safety factor)"
+user parameter,معلمة مستخدم,general,f. FreeCAD's إعدادات المستخدم means user settings: wrong
+formula / expression,صيغة / تعبير,general,f. / m.
+unit,وحدة,general,"f., pl. وحدات"
+value,قيمة,general,"f., pl. قيم"
+selection,تحديد,general,"m.; the verb for picking in the window is حدد, for choosing an option اختر"
+selection filter,مرشح التحديد,general,"m., pl. مرشحات التحديد"
+preview,معاينة,general,f.
+suppress,إخماد,general,"the step stays but has no effect. Not تعطيل (disable), not تجميد (freeze)"
+unsuppress,إلغاء الإخماد,general,
+rollback,إرجاع الخط الزمني,general,Undo is تراجع
+roll history marker here,نقل مؤشر الخط الزمني إلى هنا,general,
+recompute,إعادة الحساب,general,
+joint,وصلة,general,"f., pl. وصلات. Not ضم (join)"
+rigid,جاسئة,general,"agrees with وصلة (f.); m. جاسئ. The mechanics word, kept apart from مصمت (solid)"
+revolute,دورانية,general,agrees with وصلة (f.)
+slider,انزلاقية,joint,agrees with وصلة (f.)
+cylindrical,أسطوانية,joint,agrees with وصلة (f.)
+pin-slot,مسمار في مجرى,general,
+planar,مستوية,joint,agrees with وصلة (f.)
+ball,كروية,joint,agrees with وصلة (f.)
+as-built joint,وصلة في الموضع الحالي,general,f.; the components stay where they are
+motion,حركة,general,f.
+drive joints,تحريك الوصلات,general,
+contact,تلامس,general,m.
+interference,تداخل,general,m.
+ground,تثبيت في المكان,a component,holds a component still. The floor in a scene is أرضية
+gusset,دعامة زاوية,general,f.
+rib,ضلع تقوية,general,"m., pl. أضلاع تقوية. A polygon's side is ضلع alone"
+web,عصب تقوية,general,"m., pl. أعصاب تقوية. FreeCAD writes الويب"
+boss,نتوء تثبيت,general,m.; plastic post for a screw. Not النقش البارز (emboss)
+snap fit,مشبك تعشيق,general,m. Grid snap is انجذاب
+lip,شفة,general,f. Sheet metal flange is جناح
+groove,أخدود,general,"m., pl. أخاديد. FreeCAD's بثق is extrude: wrong"
+rest,سطح ارتكاز,plastic,m.
+flange,جناح,general,"m., pl. أجنحة. Not شفة (lip)"
+bend,ثني,general,"m.; one bend: ثنية, pl. ثنيات"
+bend radius,نصف قطر الثني,general,m.
+bend relief,تخفيف الثني,general,m.; the small cut beside a bend
+corner relief,تخفيف الركن,general,m.
+hem,حافة مطوية,general,f.
+unfold,فرد,general,
+refold,إعادة الثني,general,
+flat pattern,الشكل المفرود,general,"m.; there is one per part, so it keeps the article. Pattern here is not تكرار"
+rip,فتح درز,general,opens a seam so the sheet can be unfolded. Not slot (مجرى)
+sheet metal rule,قاعدة الصفائح المعدنية,general,f.
+K factor,معامل K,general,m.
+patch,ترقيع,general,the result is رقعة
+stitch,خياطة,general,joins surfaces along their edges
+unstitch,فك الخياطة,general,
+thicken,تسميك,general,surface to solid; thickness is سماكة
+ruled surface,سطح مسطر,general,m.
+trim,تقليم,cut away part of a surface,same as the sketch command: one word for both
+extrude,بثق,general,as FreeCAD
+revolve,تدوير محوري,general,FreeCAD's تدور حول is a verb. Rotate is تدوير alone
+sweep,سحب على مسار,general,a profile along a path. Pull in the form workspace is سحب alone. FreeCAD's لف is wrong
+loft,تشكيل بين مقاطع,general,FreeCAD's دور علوي means upper floor: wrong
+fillet,استدارة,general,f. FreeCAD's تنعيم الحافة reads like Smooth
+chamfer,شطف,general,"FreeCAD شطف الحافة, shortened"
+shell,تفريغ,general,hollows a body out
+draft,إمالة,general,tilts faces so the part leaves the mould. FreeCAD's مسودة is a rough copy: wrong
+scale,تغيير المقياس,general,the command. The noun is مقياس. FreeCAD's السلم means ladder/scale bar
+combine,دمج,general,"of bodies. Merge (faces, edges) is توحيد, Join is ضم"
+mirror,انعكاس,general,"Reverse / invert is عكس, flip is قلب"
+pattern,تكرار,general,"as FreeCAD's انشاء تكرار; not نمط (style, mode)"
+split,تقسيم,general,as FreeCAD
+press pull,ضغط وسحب,general,
+move/copy,نقل / نسخ,general,
+align,محاذاة,general,
+emboss,نقش بارز,general,"engrave (milling) is حفر نقش, boss is نتوء تثبيت"
+coil,ملف حلزوني,general,m. Not a thread (سن لولبي)
+torus,طارة,general,"f., as FreeCAD"
+knurl,تخريش,general,
+gear,ترس,general,"m., pl. تروس"
+lattice,بنية شبيكية,general,"f.; with ي, from شبيكة. Not شبكة (mesh)"
+gyroid,جيرويد,general,m.
+strut,قضيب رابط,general,"m., pl. قضبان رابطة"
+infill,حشو,general,m.; of a 3D print
+form,شكل حر,sculpted body,"m.; the sculpted body. FreeCAD's إستمارة is a paper form: wrong. ""Shape"" alone is شكل"
+crease,طية حادة,general,f.
+edge loop,حلقة حواف,general,f.
+subdivide,تجزئة,general,
+appearance,مظهر,general,"m., pl. مظاهر"
+material,مادة,general,"f., pl. مواد"
+physical material,مادة فيزيائية,general,f.
+render,تصيير,general,
+environment,بيئة,general,"f., pl. بيئات"
+scene,مشهد,general,m.
+ray tracing,تتبع الأشعة,general,
+denoise,إزالة التشويش,general,
+camera,كاميرا,general,f.
+exploded view,منظر مفكك,general,m.
+storyboard,لوحة قصة,general,"f., pl. لوحات قصة; with the article: لوحة القصة. Base form without the article, as in New Storyboard"
+transform,تغيير الموضع,animation,moves and turns a component. FreeCAD's تحويل is kept for Convert
+trail line,خط أثر الحركة,general,m.
+drawing,رسم هندسي,general,"m., pl. رسوم هندسية; the document with views. After the first mention رسم is enough"
+drawing sheet,ورقة رسم,general,"f., pl. أوراق رسم"
+title block,خانة العنوان,general,f.
+border,إطار,general,m.
+base view,مسقط أساسي,general,"m. A view in a drawing is مسقط, pl. مساقط; a view in the 3D window is منظر"
+projected view,مسقط مشتق,general,m.; from the base view
+section view,مسقط قطاعي,general,m.; section = قطاع
+detail view,مسقط تفصيلي,general,m.
+break view,مسقط مختصر,general,m.; a long part drawn shortened with a break. Not the breakout section
+hidden lines,خطوط مخفية,general,
+center mark,علامة المركز,general,f.
+bill of materials,قائمة المواد,BOM,f.; BOM may follow in brackets
+balloon,بالون ترقيم,general,"m., pl. بالونات ترقيم"
+parts list,قائمة القطع,general,f.; in a drawing. In electronics قائمة المواد
+tolerance,تفاوت,general,"m., pl. تفاوتات"
+surface finish,تشطيب السطح,general,m.
+datum,مرجع إسناد,general,m.
+leader,خط دلالة,general,m.; the line from a note to the part
+annotation,تعليق توضيحي,general,"m., as FreeCAD"
+simulation,محاكاة,general,f.
+study,دراسة,general,"f., pl. دراسات"
+static stress,إجهاد ساكن,general,m.
+modal frequencies,ترددات طبيعية,general,the usual engineering name
+buckling,انبعاج,general,m.
+thermal,حراري,general,f. حرارية
+nonlinear,لاخطي,general,f. لاخطية
+event simulation,محاكاة حدث,general,f.
+injection molding,قولبة بالحقن,general,f.
+load,حمل,general,"m., pl. أحمال. FreeCAD's تحميل is loading a file; the fixed term حالة تحميل (load case) stays"
+force,قوة,general,"f., pl. قوى"
+pressure,ضغط,general,m.
+moment,عزم,general,"m., pl. عزوم"
+bearing load,حمل على سطح المحمل,general,m.; a shaft pressing on its bore
+gravity,جاذبية,general,f.
+support / constraint,مسند / قيد,simulation,m. / m.
+pinned,تثبيت مفصلي,general,m.
+frictionless,بلا احتكاك,general,
+mesh,شبكة,simulation,"f., pl. شبكات. The sketch grid is شبكة إرشادية, an electronic net شبكة توصيل"
+element,عنصر,general,"m., pl. عناصر"
+node,عقدة,general,"f., pl. عقد"
+stress,إجهاد,general,m.
+von Mises stress,إجهاد فون ميزس,general,m.
+strain,انفعال,general,m.
+displacement,إزاحة,general,"same word as offset; it is the physics term in both FreeCAD and textbooks, and the two do not stand side by side. If they do: offset = إزاحة موازية"
+safety factor,معامل الأمان,general,m.
+reaction force,قوة رد الفعل,general,f.
+yield strength,مقاومة الخضوع,general,f.
+tensile strength,مقاومة الشد,general,f.
+Young's modulus,معامل يونغ,general,m.
+Poisson's ratio,نسبة بواسون,general,f.
+density,كثافة,general,f.
+shape optimization,تحسين الشكل,general,
+generative design,تصميم توليدي,general,m.
+preserve geometry,هندسة الإبقاء,general,"f.; what must stay. Not محفوظة (that is also ""saved"")"
+obstacle geometry,هندسة العوائق,general,f.; where no material may go
+manufacture,تصنيع,general,the workspace
+setup,تجهيز,general,"m., pl. تجهيزات. Settings is إعدادات"
+stock,خامة,general,f.; the raw block
+toolpath,مسار الأداة,general,"m., pl. مسارات الأدوات"
+tool library,مكتبة الأدوات,general,f.
+end mill,فريزة طرفية,general,f.
+feed rate,معدل التغذية,general,m.
+spindle speed,سرعة عمود الدوران,general,f.
+stepover,خطوة جانبية,general,f.
+stepdown,خطوة العمق,general,f.
+roughing,تخشين,general,
+finishing,تشطيب,general,"the last cut. Finish (a command, a sketch) is إنهاء"
+facing,تسوية الوجه,general,
+contour,محيط,general,m.
+pocket,تجويف,general,"m., as FreeCAD"
+drilling,تثقيب,general,
+post processor,معالج لاحق,general,m.
+G-code,G-code,general,stays Latin
+electronics,إلكترونيات,general,
+schematic,مخطط الدائرة,general,m.
+PCB / board,لوحة PCB / لوحة,general,"f. A drawing sheet is ورقة, a side panel لوحة جانبية where it could be misread"
+netlist / net,قائمة شبكات التوصيل / شبكة توصيل,general,"f., pl. شبكات توصيل. Bare شبكة is the mesh"
+footprint,بصمة,general,"f., pl. بصمات"
+symbol,رمز,schematic,"m., pl. رموز"
+pad,وسادة,general,"f., pl. وسائد. FreeCAD's قائم is its Pad (extrude) command: wrong here"
+via,ثقب موصل,general,"m., pl. ثقوب موصلة"
+trace / track,مسار نحاسي,general,"m., pl. مسارات نحاسية; both English words. The milling command Trace is تتبع منحنى"
+copper pour,صبة نحاس,general,f.
+airwire,سلك وهمي,general,"m., pl. أسلاك وهمية"
+silkscreen,طبقة الطباعة,general,f.
+solder mask,قناع اللحام,general,m.
+design rule check,فحص قواعد التصميم,DRC,m.; DRC may follow in brackets
+electrical rule check,فحص القواعد الكهربائية,ERC,m.; ERC may follow in brackets
+bolt,مسمار ملولب,general,"m., pl. مسامير ملولبة; goes with a nut"
+screw,برغي,general,"m., pl. براغٍ"
+nut,صامولة,general,"f., pl. صواميل"
+washer,وردة,general,"f., pl. ورد. حلقة is loop"
+insert,وليجة ملولبة,threaded,f. The command Insert is إدراج
+nozzle,فوهة,general,f.
+layer height,ارتفاع الطبقة,general,m.
+slicer,برنامج التقطيع إلى طبقات,general,m.
+3D print,طباعة ثلاثية الأبعاد,general,f.
+export,تصدير,general,
+import,استيراد,general,
+design,تصميم,a file,"m., pl. تصاميم"
+version,إصدار,general,"m., pl. إصدارات. FreeCAD's النسخة also means copy"
+save,حفظ,general,
+recover,استرداد,general,
+autosave,حفظ تلقائي,general,
+recent designs,التصاميم الأخيرة,general,
+project folder,مجلد المشروع,general,m.
+cloud place,موقع سحابي,general,m.
+preferences,تفضيلات,general,with the article in a menu: التفضيلات
+shortcut,اختصار,general,"m., pl. اختصارات"
+command,أمر,general,"m., pl. أوامر"
+search,بحث,general,
+tooltip,تلميح,general,m.
+dialog,مربع حوار,general,m.
+OK,موافق,general,FreeCAD mostly حسناً; موافق is what Windows and Office show
+Cancel,إلغاء,general,
+Apply,تطبيق,general,
+Close,إغلاق,general,
+Delete,حذف,general,Remove is إزالة
+Rename,إعادة تسمية,general,
+Undo,تراجع,general,
+Redo,إعادة,general,
+Edit,تحرير,general,FreeCAD says تعديل; that is kept for Modify
+Show,إظهار,general,
+Hide,إخفاء,general,
+isolate,عزل,general,
+opacity,عتامة,general,f.
+section analysis,تحليل القطاع,general,
+measure,قياس,general,
+center of mass,مركز الكتلة,general,m.
+zebra analysis,تحليل خطوط الزيبرا,general,
+curvature comb,مشط الانحناء,general,m.
+draft analysis,تحليل الإمالة,general,
+undercut,قطع سفلي,general,m.; a place the mould cannot leave
+view cube,مكعب العرض,general,m.
+orbit,دوران المنظر,general,
+pan,تحريك جانبي,general,as FreeCAD
+zoom,تكبير / تصغير,general,
+fit,ملاءمة,general,of the view to the window
+grid,شبكة إرشادية,general,"f. FreeCAD says شبكة, which here is the mesh"
+snap,انجذاب,general,"FreeCAD mixes انجذاب, كبس and التقاط; التقاط is capture"
+laser pointer,مؤشر ليزر,VR,m.
+headset,نظارة الواقع الافتراضي,general,f.
+controller,ذراع التحكم,VR,f.; the hand-held VR controller
+AI connector,موصل الذكاء الاصطناعي,general,m.
+chat,محادثة,general,f.
+update,تحديث,general,
+installer,برنامج التثبيت,general,m.
+error,خطأ,general,"m., pl. أخطاء"
+warning,تحذير,general,"m., pl. تحذيرات"
+could not be computed,تعذر الحساب,general,in a sentence: تعذر حساب ... (style page)
+self-intersecting,متقاطع مع نفسه,general,f. متقاطعة مع نفسها
+watertight,محكم الإغلاق,general,f. محكمة الإغلاق
+boundary edge,حافة حدودية,general,"f., pl. حواف حدودية"
+triangle,مثلث,general,"m., pl. مثلثات"
+Create Callout,إنشاء وسيلة شرح,menu ANNOTATION,
+Auto Explode: All Levels,تفكيك تلقائي: كل المستويات,ANIM_MARKING_LIST,
+Manual Explode,تفكيك يدوي,ANIM_MARKING_LIST,
+New Storyboard,لوحة قصة جديدة,ANIM_MARKING_LIST,
+Look At,النظر عموديًا,ANIM_MARKING_LIST,turns the view square to a face; النظر إلى alone ends in a preposition and says nothing
+Set Orbit Center,تعيين مركز دوران المنظر,ANIM_MARKING_LIST,orbit is دوران المنظر; مركز الدوران alone is the center of a rotation
+Reset Orbit Center,إعادة تعيين مركز دوران المنظر,ANIM_MARKING_LIST,as Set Orbit Center
+Repeat,تكرار الأمر الأخير,runs the last command again,not the pattern command (تكرار)
+Transform Components,تغيير موضع المكونات,ANIM_MARKING_MENU,
+Show/Hide,إظهار / إخفاء,ANIM_MARKING_MENU,
+Auto Explode: One Level,تفكيك تلقائي: مستوى واحد,ANIM_MARKING_MENU,
+Restore Home,إعادة إلى الموضع الأصلي,sends components back to where the design has them,
+Publish Video,نشر الفيديو,ANIM_MARKING_MENU,
+PUBLISH,نشر,ribbon group,
+VIEW,منظر,ribbon group: how the 3D window looks at the model,FreeCAD's عرض is spelled like width; Show is إظهار
+ASSEMBLE,تجميع,ribbon group,
+Joint Origin,نقطة أصل الوصلة,menu ASSEMBLE,f.
+Rigid Group,مجموعة جاسئة,menu ASSEMBLE,f.
+Tangent Relationship,علاقة تماس,menu ASSEMBLE,f.
+Duplicate With Joints,نسخ مع الوصلات,menu ASSEMBLE,
+Motion Link,ربط الحركة,menu ASSEMBLE,
+Enable Contact Sets,تمكين مجموعات التلامس,menu ASSEMBLE,"enable = تمكين, disable = تعطيل"
+Enable All Contact,تمكين كل التلامس,menu ASSEMBLE,
+Disable Contact,تعطيل التلامس,menu ASSEMBLE,
+New Contact Set,مجموعة تلامس جديدة,menu ASSEMBLE,
+Motion Study,دراسة الحركة,menu ASSEMBLE,
+Capture Position,تسجيل الموضع,records where components stand as a step,
+Revert Position,إرجاع الموضع,menu ASSEMBLE,
+2D,2D,ribbon group,stays Latin in labels; ثنائي الأبعاد in running text
+2D Adaptive Clearing,إخلاء متكيف 2D,menu 2D,
+2D Pocket,تجويف 2D,menu 2D,
+2D Contour,محيط 2D,menu 2D,
+Trace,تتبع منحنى,milling: the tool follows a curve,not a copper trace (مسار نحاسي)
+Bore,توسيع ثقب,milling: a round hole by a helix,
+Circular,دائري,milling strategy round a cylinder,
+Engrave,حفر نقش,menu 2D,Emboss is نقش بارز
+2D Chamfer,شطف 2D,menu 2D,
+3D,3D,ribbon group,stays Latin in labels; ثلاثي الأبعاد in running text
+Adaptive Clearing,إخلاء متكيف,menu 3D,clearing = إخلاء; تفريغ is Shell
+Pocket Clearing,إخلاء التجويف,menu 3D,
+Scallop,تباعد متساوٍ,milling: passes evenly spaced over a surface,خطوات متساوية read like equal steps; the point is the even spacing between passes
+Pencil,تنظيف الأركان,milling: along inner corners,
+Spiral,حلزوني,milling strategy: outward in a spiral,FreeCAD's لولب is a screw/helix
+Radial,شعاعي,milling strategy: passes like spokes,
+ACTIONS,إجراءات,ribbon group,
+Generate,توليد,menu ACTIONS,
+Simulate,محاكاة,menu ACTIONS,same word as simulation: Arabic has one noun for both; the workspace is المحاكاة with the article
+Post Process,معالجة لاحقة,menu ACTIONS,
+NC Program,برنامج NC,menu ACTIONS,
+Setup Sheet,ورقة التجهيز,menu ACTIONS,
+Drill,تثقيب,menu DRILLING,same as drilling: one term; the hole itself is ثقب
+MANAGE,إدارة,ribbon group,
+New Setup,تجهيز جديد,CAM_MARKING_MENU,
+CONFIGURE,تكوين,ribbon group,configurations = تكوينات
+Create Configured Design,إنشاء تصميم بتكوينات,menu CONFIGURE,
+Configuration Table,جدول التكوينات,menu CONFIGURE,
+Export Configurations,تصدير التكوينات,menu CONFIGURE,
+CONSTRUCT,عناصر مساعدة,"ribbon group: planes, axes, points","matches مستوى مساعد, محور مساعد, نقطة مساعدة"
+User Coordinate System,نظام إحداثيات المستخدم,menu CONSTRUCT,
+Offset Plane,مستوى بإزاحة,menu CONSTRUCT,
+Plane at Angle,مستوى بزاوية,menu CONSTRUCT,
+Tangent Plane,مستوى مماس,menu CONSTRUCT,
+Midplane,مستوى المنتصف,menu CONSTRUCT,
+Plane Tangent to Face at Point,مستوى مماس لوجه عند نقطة,menu CONSTRUCT,
+Plane Through Two Edges,مستوى عبر حافتين,menu CONSTRUCT,
+Plane Through Three Points,مستوى عبر ثلاث نقاط,menu CONSTRUCT,
+Plane Along Path,مستوى على مسار,menu CONSTRUCT,
+Axis Through Cylinder/Cone/Torus,محور أسطوانة / مخروط / طارة,menu CONSTRUCT,
+Axis Perpendicular to Face at Point,محور عمودي على وجه عند نقطة,menu CONSTRUCT,
+Axis Through Two Planes,محور عبر مستويين,menu CONSTRUCT,
+Axis Through Two Points,محور عبر نقطتين,menu CONSTRUCT,
+Axis Through Edge,محور عبر حافة,menu CONSTRUCT,
+Point at Vertex,نقطة عند رأس,menu CONSTRUCT,
+Point Through Two Edges,نقطة عند تقاطع حافتين,menu CONSTRUCT,
+Point Through Three Planes,نقطة عند تقاطع ثلاثة مستويات,menu CONSTRUCT,
+Point at Center of Circle/Sphere/Torus,نقطة عند مركز دائرة / كرة / طارة,menu CONSTRUCT,
+Point at Edge and Plane,نقطة عند تقاطع حافة ومستوى,menu CONSTRUCT,
+Point Along Path,نقطة على مسار,menu CONSTRUCT,
+CREATE,إنشاء,ribbon group,
+Auxiliary View,مسقط مساعد,menu CREATE,m.
+Create Sketch,إنشاء اسكتش,menu CREATE,
+Breakout Section View,مسقط بقطاع جزئي,menu CREATE,not the break view (مسقط مختصر)
+DIMENSIONS,أبعاد,ribbon group,
+Linear Dimension,بُعد خطي,menu DIMENSIONS,
+Aligned Dimension,بُعد محاذٍ,menu DIMENSIONS,
+Angular Dimension,بُعد زاوي,menu DIMENSIONS,
+Radius Dimension,بُعد نصف القطر,menu DIMENSIONS,
+Diameter Dimension,بُعد القطر,menu DIMENSIONS,
+Arc Length Dimension,بُعد طول القوس,menu DIMENSIONS,
+Ordinate Dimension,بُعد إحداثي,menu DIMENSIONS,
+Baseline Dimension,أبعاد من خط أساس,menu DIMENSIONS,
+Chain Dimension,أبعاد متسلسلة,menu DIMENSIONS,
+Arrange Dimensions,ترتيب الأبعاد,menu DIMENSIONS,
+Edit Dimension,تحرير البُعد,menu DIMENSIONS,
+Print,طباعة,menu EXPORT,
+Export PDF,تصدير PDF,menu EXPORT,
+Export DXF,تصدير DXF,menu EXPORT,
+Export DWG,تصدير DWG,menu EXPORT,
+Export CSV,تصدير CSV,menu EXPORT,
+GEOMETRY,أشكال هندسية,"ribbon group: center marks, centerlines, edge extensions",
+Center Mark Pattern,تكرار علامات المركز,menu GEOMETRY,
+Edge Extension,امتداد الحافة,menu GEOMETRY,
+Move,نقل,DRAWING_MARKING_LIST,
+Text,نص,DRAWING_MARKING_MENU,
+MODIFY,تعديل,ribbon group,Edit is تحرير
+Edit View,تحرير المسقط,changes a drawing view,
+Title Block Layout,تخطيط خانة العنوان,menu MODIFY,
+Document Settings,إعدادات المستند,menu MODIFY,
+Rotate,تدوير,menu MODIFY,Revolve is تدوير محوري
+SYMBOLS,رموز,ribbon group,
+Surface Texture,ملمس السطح,drawing symbol for roughness,
+Feature Control Frame,إطار التفاوت الهندسي,GD&T frame,
+Datum Identifier,معرف مرجع الإسناد,menu SYMBOLS,
+Welding Symbol,رمز اللحام,menu SYMBOLS,
+Revision Marker,علامة المراجعة,menu SYMBOLS,revision = مراجعة; version = إصدار
+Revision Cloud,سحابة المراجعة,menu SYMBOLS,
+TABLES,جداول,ribbon group,
+Table,جدول,menu TABLES,
+Bend Table,جدول الثنيات,menu TABLES,
+Hole Table,جدول الثقوب,menu TABLES,
+Revision Table,جدول المراجعات,menu TABLES,
+Renumber,إعادة ترقيم,menu TABLES,
+Align Balloons,محاذاة البالونات,menu TABLES,
+Hole and Thread Note,ملاحظة الثقب والسن اللولبي,menu TEXT,
+Bend Note,ملاحظة الثني,menu TEXT,
+PCB Hole,ثقب لوحة PCB,menu CREATE,
+Create Enclosure from Board,إنشاء علبة من اللوحة,menu CREATE,enclosure = علبة
+Move Component,نقل المكون,menu MODIFY,
+Flip Component,قلب المكون,menu MODIFY,
+PCB,لوحة PCB,ribbon group,f.
+New Electronics Design,تصميم إلكتروني جديد,menu PCB,
+Import Electronics,استيراد الإلكترونيات,menu PCB,
+Export KiCad Project,تصدير مشروع KiCad,menu PCB,
+2D PCB,لوحة PCB 2D,menu PCB,
+Push to 2D PCB,إرسال إلى لوحة PCB 2D,menu PCB,
+Link to 2D PCB,ربط بلوحة PCB 2D,menu PCB,
+3D PCB Settings,إعدادات لوحة PCB 3D,menu PCB,
+Re-associate Derived Outline,إعادة ربط الحد الخارجي المشتق,menu PCB,outline = حد خارجي
+CONNECT,توصيل,ribbon group,
+Add Part,إضافة مكون,menu CONNECT,electronics: a part of a circuit is مكون
+New Variant,بديل جديد,menu CONNECT,"variant = بديل, pl. بدائل"
+Prefix,بادئة,"the letters before a part's number: R, C, U",f.
+Attribute,سمة,menu CONNECT,"f., pl. سمات. Properties is خصائص"
+Create New Component,إنشاء مكون جديد,menu CREATE,
+Create New Symbol,إنشاء رمز جديد,menu CREATE,
+Create New Footprint,إنشاء بصمة جديدة,menu CREATE,
+Create New Package,إنشاء غلاف جديد,menu CREATE,
+Package Generator,مولد الأغلفة,menu CREATE,
+SMD Pad,وسادة SMD,menu FOOTPRINT,
+SMD Pad Array,مصفوفة وسائد SMD,menu FOOTPRINT,
+PTH Pad,وسادة PTH,menu FOOTPRINT,
+PTH Pad Array,مصفوفة وسائد PTH,menu FOOTPRINT,
+Hole,ثقب,menu FOOTPRINT,"m., pl. ثقوب"
+PACKAGE,غلاف,the 3D body of an electronic part,"m., pl. أغلفة"
+Align Package,محاذاة الغلاف,menu PACKAGE,
+Finish,إنهاء,menu PACKAGE,not the machining تشطيب
+Pin,طرف,menu SYMBOL,"m., pl. أطراف; the pin of an electronic part. The pin of a pin-slot joint is مسمار"
+Pin Array,مصفوفة أطراف,menu SYMBOL,
+DOCUMENT,مستند,ribbon group,
+Line,خط,menu DOCUMENT,
+Rectangle,مستطيل,menu DOCUMENT,
+Polygon Shape,شكل مضلع,menu DOCUMENT,
+LIBRARY,مكتبة,ribbon group,
+Open Library Manager,فتح مدير المكتبات,menu LIBRARY,
+Update Design from All Libraries,تحديث التصميم من كل المكتبات,menu LIBRARY,
+MANUFACTURING,تصنيع,ribbon group,same as manufacture: one term
+CAM Preview,معاينة CAM,menu MANUFACTURING,
+CAM Processor,معالج CAM,menu MANUFACTURING,
+"Export Gerber, NC Drill, Assembly and Drawing Outputs",تصدير ملفات Gerber و NC Drill والتجميع والرسم,menu MANUFACTURING,space after و before a Latin name
+Export ODB++,تصدير ODB++,menu MANUFACTURING,the program keeps the ++ on its side: type no direction mark
+Pick-and-Place List,قائمة الالتقاط والوضع,menu MANUFACTURING,
+Flip,قلب,menu MODIFY,
+Align Left,محاذاة لليسار,menu MODIFY,"left on the drawing, not of the window: never swap it for the mirrored layout"
+Align Right,محاذاة لليمين,menu MODIFY,as Align Left
+Align Top,محاذاة لأعلى,menu MODIFY,
+Align Bottom,محاذاة لأسفل,menu MODIFY,
+Align in a Column,محاذاة في عمود,menu MODIFY,
+Align in a Row,محاذاة في صف,menu MODIFY,
+Distribute Across,توزيع أفقي,menu MODIFY,
+Distribute Down,توزيع رأسي,menu MODIFY,
+Array,مصفوفة,menu MODIFY,f. Pattern is تكرار
+Name,اسم,menu MODIFY,m. FreeCAD's الإسم is misspelled
+Replace,استبدال,menu MODIFY,FreeCAD's إستبدال is misspelled
+Miter,شطف الركن,cuts the corner off a wire or trace,
+Optimize,تحسين,menu MODIFY,
+Slice,قص المسارات,cuts traces in two along a drawn line,
+PLACE,وضع,ribbon group,"""mode"" is نمط, never وضع"
+Board Shape,شكل اللوحة,menu PLACE,
+Lock,قفل,menu PLACE,
+Lock All,قفل الكل,menu PLACE,
+Copper Pour from Outline,صبة نحاس من حد خارجي,menu COPPER POUR,
+Copper Pour Cutout,فتحة في صبة النحاس,menu COPPER POUR,
+QUICK ROUTE,توجيه سريع,ribbon group,routing traces = توجيه
+QuickRoute Airwire,توجيه سريع لسلك وهمي,menu QUICK ROUTE,
+QuickRoute Signal,توجيه سريع لإشارة,menu QUICK ROUTE,
+QuickRoute Multiple,توجيه سريع متعدد,menu QUICK ROUTE,
+QuickRoute Guided,توجيه سريع موجه بمسار,menu QUICK ROUTE,
+QuickRoute Smooth,تنعيم التوجيه السريع,menu QUICK ROUTE,
+Autorouter,موجه تلقائي,menu QUICK ROUTE,m.
+ROUTE,توجيه,ribbon group,
+Route Manual,توجيه يدوي,menu ROUTE,
+Route Differential Pair,توجيه زوج تفاضلي,menu ROUTE,
+Route Multiple,توجيه متعدد,menu ROUTE,
+Via Stitching,توزيع ثقوب موصلة,menu ROUTE,not خياطة: that is Stitch for surfaces
+Fanout Device,تفريع المكون,menu ROUTE,
+Fanout Signal,تفريع الإشارة,menu ROUTE,
+Meander,تعرج,a winding trace that sets its length,
+Ratsnest,تحديث الأسلاك الوهمية,fills the pours again and counts what is left to route,
+RULES,قواعد,ribbon group,
+Design Rules,قواعد التصميم,menu RULES,
+DRC,DRC,menu RULES,stays Latin; spelled out: فحص قواعد التصميم
+Errors,أخطاء,menu RULES,
+Net Classes,فئات شبكات التوصيل,menu RULES,
+Layer Stack Manager,مدير ترتيب الطبقات,menu RULES,
+Design Preferences,تفضيلات التصميم,menu RULES,
+SELECT,تحديد,ribbon group,"same word as selection, as in FreeCAD and Windows"
+Info,معلومات,menu SELECT,
+Grid Settings,إعدادات الشبكة الإرشادية,menu SELECT,
+Display Layers,إظهار الطبقات,menu SELECT,
+View from Below,منظر من الأسفل,menu SELECT,
+SWITCH,تبديل,ribbon group,
+Switch to Schematic Document,التبديل إلى مستند المخطط,menu SWITCH,
+Push to 3D PCB,إرسال إلى لوحة PCB 3D,menu SWITCH,
+Push to 3D PCB with Options,إرسال إلى لوحة PCB 3D بخيارات,menu SWITCH,
+Update from Schematic,تحديث من المخطط,menu SWITCH,
+Reference a PCB,ربط لوحة PCB كمرجع,menu SWITCH,
+UNROUTE,إلغاء التوجيه,ribbon group,
+Ripup,فك المسار,menu UNROUTE,takes a trace back
+Ripup Connected,فك المسارات المتصلة,menu UNROUTE,
+Ripup Part to Part,فك المسار بين مكونين,menu UNROUTE,
+Ripup All,فك كل المسارات,menu UNROUTE,
+AUTOMATE,أتمتة,ribbon group,
+Run ULP,تشغيل ULP,menu AUTOMATE,
+Run Script,تشغيل نص برمجي,menu AUTOMATE,script = نص برمجي
+Net,شبكة توصيل,menu CONNECT,f. Bare شبكة is the mesh
+Label,تسمية,menu CONNECT,f.; shows the net's name. FreeCAD's عنوان is title/address
+Junction,نقطة وصل,menu CONNECT,f.
+No Connect,غير موصول,menu CONNECT,
+Net Breakout,إخراج شبكات التوصيل,open pins get short nets with names,
+Bus,ناقل,menu CONNECT,"m., pl. نواقل"
+Bus Breakout,إخراج شبكات الناقل,menu CONNECT,
+Module,وحدة مخطط,schematic: a box with a page of its own,f. Bare وحدة is unit. A gear's module is موديول
+Port,منفذ,menu CONNECT,"m., pl. منافذ"
+Pin Swap,تبديل الأطراف,menu MODIFY,
+Gate Swap,تبديل البوابات,menu MODIFY,
+Renumber Designators,إعادة ترقيم معرفات المكونات,menu MODIFY,
+Place Component,وضع مكون,menu PLACE,
+Insert Electronic Design,إدراج تصميم إلكتروني,menu PLACE,
+Add Model,إضافة نموذج,menu SIMULATE,model = نموذج
+Voltage Probe,مجس الجهد,menu SIMULATE,
+Phase Probe,مجس الطور,menu SIMULATE,
+Source Setup,ضبط المصدر,menu SIMULATE,not تجهيز: that is a machining setup
+Switch to PCB Document,التبديل إلى مستند لوحة PCB,menu SWITCH,
+3D PCB,لوحة PCB 3D,menu SWITCH,
+Reference a Schematic,ربط مخطط كمرجع,menu SWITCH,
+VALIDATE,تحقق,ribbon group,
+ERC,ERC,menu VALIDATE,stays Latin; spelled out: فحص القواعد الكهربائية
+Class,فئة,the net class a net belongs to,f.
+Home,الصفحة الرئيسية,FILE_MENU,
+New Design,تصميم جديد,FILE_MENU,
+New Drawing,رسم هندسي جديد,FILE_MENU,
+New Drawing From Animation,رسم هندسي جديد من رسوم متحركة,FILE_MENU,
+New Drawing Template,قالب رسم هندسي جديد,FILE_MENU,template = قالب
+Open,فتح,FILE_MENU,
+Upload,رفع,FILE_MENU,
+Recover Documents,استرداد المستندات,FILE_MENU,
+Save As,حفظ باسم,FILE_MENU,
+Save As Latest,حفظ كأحدث إصدار,FILE_MENU,
+Version History,سجل الإصدارات,FILE_MENU,
+Export Everything,تصدير كل شيء,FILE_MENU,
+Capture Image,التقاط صورة,FILE_MENU,
+Insert Mesh,إدراج شبكة,FILE_MENU,
+Insert STEP,إدراج STEP,FILE_MENU,
+Insert SVG,إدراج SVG,FILE_MENU,
+Insert DXF,إدراج DXF,FILE_MENU,
+Canvas,صورة خلفية,a picture laid on a plane to trace over,"f., pl. صور خلفية"
+Insert Design,إدراج تصميم,FILE_MENU,
+Project and Recovery Settings,إعدادات المشروع والاسترداد,FILE_MENU,
+Connect a Cloud or NAS,ربط سحابة أو NAS,FILE_MENU,
+AI Panel,لوحة الذكاء الاصطناعي,FILE_MENU,
+Add an AI App,إضافة تطبيق ذكاء اصطناعي,FILE_MENU,
+AI Activity,نشاط الذكاء الاصطناعي,FILE_MENU,
+AI Chat,محادثة الذكاء الاصطناعي,FILE_MENU,
+FreeCAD Tools,أدوات FreeCAD,FILE_MENU,
+Show Data Panel,إظهار لوحة البيانات,FILE_VIEW_MENU,
+Show Browser,إظهار المتصفح,FILE_VIEW_MENU,
+Show Text Commands,إظهار الأوامر النصية,FILE_VIEW_MENU,
+Show Navigation Bar,إظهار شريط التنقل,FILE_VIEW_MENU,
+Show ViewCube,إظهار مكعب العرض,FILE_VIEW_MENU,
+Show Timeline,إظهار الخط الزمني,FILE_VIEW_MENU,
+Reset to Default Layout,إعادة إلى التخطيط الافتراضي,FILE_VIEW_MENU,
+FINISH FLAT PATTERN,إنهاء الشكل المفرود,ribbon group,
+FINISH SKETCH,إنهاء الاسكتش,ribbon group,
+Finish with AutoConstrain,إنهاء مع تقييد تلقائي,menu FINISH SKETCH,
+Toggle Construction,تبديل عادي / مساعد,menu FINISH SKETCH,"works both ways and also on arcs and circles, not only a line"
+Export STEP,تصدير STEP,menu EXPORT,
+Edit Flat Pattern,تحرير الشكل المفرود,menu MODIFY,
+Box,صندوق,menu CREATE,
+Cylinder,أسطوانة,menu CREATE,
+Sphere,كرة,menu CREATE,"FreeCAD جسم كروى, long and misspelled"
+Quadball,كرة بأوجه رباعية,ball made only of four-sided faces,
+Pipe,أنبوب,menu CREATE,
+Wrap Mesh,تغليف الشبكة,menu CREATE,
+FINISH FORM,إنهاء الشكل الحر,ribbon group,
+Cancel Form,إلغاء الشكل الحر,menu FINISH FORM,
+Bridge,جسر,FORM_MARKING_LIST,
+Fill Hole,ملء ثقب,FORM_MARKING_LIST,
+Show as Box,إظهار كصندوق,FORM_MARKING_LIST,
+Show Control Frame,إظهار إطار التحكم,FORM_MARKING_LIST,
+Show Smooth,إظهار بشكل ناعم,FORM_MARKING_LIST,
+Insert Edge,إدراج حافة,FORM_MARKING_MENU,
+Edit Form,تحرير الشكل الحر,FORM_MARKING_MENU,
+Sculpt,نحت,menu MODIFY,
+Insert Point,إدراج نقطة,menu MODIFY,
+Merge Edge,توحيد الحواف,menu MODIFY,
+Erase And Fill,مسح وملء,menu MODIFY,
+Weld Vertices,لحام الرؤوس,menu MODIFY,
+UnWeld Edges,فك لحام الحواف,menu MODIFY,
+UnCrease,إزالة الطية الحادة,menu MODIFY,
+Bevel Edge,كسر حدة الحافة,form: replaces an edge by a strip of faces,not شطف (chamfer): this one works on a form
+Slide Edge,تزليق الحافة,menu MODIFY,
+Smooth,تنعيم,menu MODIFY,
+Cylindrify,تشكيل أسطواني,makes picked faces round about an axis,
+Pull,سحب,pulls form points onto a target body,
+Flatten,تسطيح,menu MODIFY,the flat pattern is الشكل المفرود
+Straighten,اصطفاف على خط,menu MODIFY,picked points into one line. تقويم alone reads as calendar or evaluation
+Match,مطابقة,an open rim onto a curve or edge,
+Interpolate,استيفاء,menu MODIFY,
+Freeze,تجميد,menu MODIFY,
+UnFreeze,إلغاء التجميد,menu MODIFY,
+Mirror - Internal,انعكاس - داخلي,menu SYMMETRY,
+Circular - Internal,دائري - داخلي,menu SYMMETRY,
+Mirror - Duplicate,انعكاس - نسخ,menu SYMMETRY,
+Circular - Duplicate,دائري - نسخ,menu SYMMETRY,
+Clear Symmetry,مسح التماثل,menu SYMMETRY,
+Isolate Symmetry,عزل التماثل,menu SYMMETRY,
+UTILITIES,أدوات مساعدة,ribbon group,FreeCAD's خدمات is used for UTILITY
+Display Mode,نمط العرض,menu UTILITIES,mode = نمط
+Control Frame,إطار التحكم,menu UTILITIES,
+Clay Analysis,تحليل الشكل الحر,"thin walls, tight bends in colours",
+Repair Body,إصلاح الجسم,menu UTILITIES,
+Make Uniform,توزيع منتظم,menu UTILITIES,
+Convert,تحويل,menu UTILITIES,
+Enable Better Performance,تمكين أداء أفضل,menu UTILITIES,
+CONDITIONS,شروط,ribbon group,
+Structural Constraints,قيود إنشائية,menu CONDITIONS,structural = إنشائي
+Structural Loads,أحمال إنشائية,menu CONDITIONS,
+New Load Case,حالة تحميل جديدة,menu CONDITIONS,load case = حالة تحميل
+CRITERIA,معايير,ribbon group,
+Objective,هدف,menu CRITERIA,
+Ways of Making,طرق التصنيع,menu CRITERIA,
+EXPLORE,استكشاف,ribbon group,
+Pre-check,فحص مسبق,menu GENERATE,
+Study Materials,مواد الدراسة,GEN_MARKING_LIST,
+Preview Space,معاينة الحيز,GEN_MARKING_LIST,
+Keep,إبقاء,generative design: bodies the part must have,
+Avoid,تجنب,generative design: bodies the part must stay out of,
+MATERIALS,مواد,ribbon group,
+Manage Physical Materials,إدارة المواد الفيزيائية,menu MATERIALS,
+DESIGN SPACE,حيز التصميم,ribbon group,workspace is مساحة عمل
+Starting Shape,الشكل الابتدائي,menu DESIGN SPACE,
+New Study,دراسة جديدة,menu STUDY,
+Study Settings,إعدادات الدراسة,menu STUDY,
+Decal,ملصق,menu INSERT,"m., pl. ملصقات"
+Insert Component,إدراج مكون,menu INSERT,
+Insert Derive,إدراج مشتق,menu INSERT,
+Hardware...,عناصر التثبيت...,"screws, nuts, washers",
+Insert Catalogue Part...,إدراج قطعة من كتالوج...,menu INSERT,
+My Library...,مكتبتي...,menu INSERT,
+INSPECT,فحص وقياس,ribbon group,فحص alone is the check in DRC / ERC
+Curvature Comb Analysis,تحليل مشط الانحناء,menu INSPECT,
+Curvature Map Analysis,تحليل خريطة الانحناء,menu INSPECT,
+Isocurve Analysis,تحليل منحنيات UV,menu INSPECT,
+Accessibility Analysis,تحليل وصول الأداة,menu INSPECT,shows where a tool can reach. إمكانية الوصول is accessibility for disabled people
+Minimum Radius Analysis,تحليل أصغر نصف قطر,menu INSPECT,
+Environmental Map Analysis,تحليل خريطة البيئة,menu INSPECT,
+Display Component Colors,إظهار ألوان المكونات,menu INSPECT,
+Component Color Swatch,عينات ألوان المكونات,menu INSPECT,
+Display Mesh Face Groups,إظهار مجموعات أوجه الشبكة,menu INSPECT,
+Properties,خصائص,menu INSPECT,
+Show All,إظهار الكل,MARKING_LIST,FreeCAD عرض الكل; Show is إظهار everywhere
+Find in Browser,بحث في المتصفح,MARKING_LIST,
+Find in Window,بحث في النافذة,MARKING_LIST,
+Select Other,تحديد عنصر آخر,MARKING_LIST,
+Convert Mesh,تحويل الشبكة,menu CONVERT,
+Tessellate,تحويل إلى مثلثات,menu CREATE,
+Create Mesh Section Sketch,إنشاء اسكتش من قطاع الشبكة,menu CREATE,
+FINISH DIRECT EDITING,إنهاء التحرير المباشر,ribbon group,
+Reverse Normal,عكس الناظم,menu MODIFY,
+PREPARE,تحضير,ribbon group,
+Create Face Group,إنشاء مجموعة أوجه,menu PREPARE,
+Grow,توسيع التحديد,menu SELECT,
+Shrink,تقليص التحديد,menu SELECT,
+Invert,عكس,menu SELECT,
+Expand To Face Group,توسيع إلى مجموعة الأوجه,menu SELECT,
+Expand To Connected,توسيع إلى الأوجه المتصلة,menu SELECT,
+Clear Selection,مسح التحديد,menu SELECT,
+Remesh,إعادة بناء الشبكة,menu MODIFY,
+Reduce,تقليل الأوجه,menu MODIFY,
+Plane Cut,اقتطاع بمستوى,menu MODIFY,
+Scale Mesh,تغيير مقياس الشبكة,menu MODIFY,
+Separate,فصل,menu MODIFY,Split is تقسيم
+Direct Edit,تحرير مباشر,menu MODIFY,
+Delete Faces,حذف الأوجه,menu MODIFY,
+Make Closed Mesh,إنشاء شبكة مغلقة,menu MODIFY,
+Generate Face Groups,توليد مجموعات الأوجه,menu PREPARE,
+Combine Face Groups,دمج مجموعات الأوجه,menu PREPARE,
+Repair,إصلاح,menu PREPARE,
+Constrained Orbit,دوران مقيد,NAV_BAR,
+Free Orbit,دوران حر,NAV_BAR,
+Zoom Window,تكبير منطقة,NAV_BAR,تكبير نافذة reads as enlarging a program window
+Display Settings,إعدادات العرض,NAV_BAR,
+Visual Style,النمط المرئي,NAV_BAR,
+Shaded,مظلل,NAV_BAR,
+Shaded with Hidden Edges,مظلل مع الحواف المخفية,NAV_BAR,
+Shaded with Visible Edges Only,مظلل مع الحواف المرئية فقط,NAV_BAR,
+Wireframe,إطار سلكي,NAV_BAR,
+Wireframe with Hidden Edges,إطار سلكي مع الحواف المخفية,NAV_BAR,
+Wireframe with Visible Edges Only,إطار سلكي مع الحواف المرئية فقط,NAV_BAR,
+Theme,نسق الواجهة,NAV_BAR,"not سمة (attribute), not مظهر (appearance)"
+Photo Booth,كشك التصوير,NAV_BAR,names of ready-made scenes are translated
+River Rubicon,نهر روبيكون,NAV_BAR,
+Dark Sky,سماء داكنة,NAV_BAR,
+Infinity Pool,مسبح لا نهائي,NAV_BAR,
+Grey Room,غرفة رمادية,NAV_BAR,
+Tranquility Blue,أزرق هادئ,NAV_BAR,
+Cool Light,ضوء بارد,NAV_BAR,
+Rim Highlights,إضاءة الحواف,NAV_BAR,
+Soft Light,ضوء ناعم,NAV_BAR,
+Sharp Highlights,إضاءة حادة,NAV_BAR,
+Warm Light,ضوء دافئ,NAV_BAR,
+Effects,تأثيرات,NAV_BAR,
+Ground Plane,مستوى الأرضية,NAV_BAR,
+Ground Shadow,ظل على الأرضية,NAV_BAR,
+Ground Reflection,انعكاس على الأرضية,NAV_BAR,
+Object Shadow,ظل الكائنات,NAV_BAR,
+Ambient Occlusion,تظليل محيطي,NAV_BAR,
+Anti-Aliasing,منع التسنن,NAV_BAR,not تنعيم الحواف: reads like fillet or smooth
+Object Visibility,رؤية الكائنات,NAV_BAR,
+Origins,نقاط الأصل,NAV_BAR,
+Analysis,تحليل,NAV_BAR,
+Joints,وصلات,NAV_BAR,
+Joint Origins,نقاط أصل الوصلات,NAV_BAR,
+Sketches,اسكتشات,NAV_BAR,
+Construction Planes,مستويات مساعدة,NAV_BAR,
+Construction Axes,محاور مساعدة,NAV_BAR,
+Construction Points,نقاط مساعدة,NAV_BAR,
+Canvases,صور خلفية,NAV_BAR,
+Mesh Bodies,أجسام شبكية,NAV_BAR,
+Orthographic,إسقاط متعامد,NAV_BAR,
+Perspective,إسقاط منظوري,NAV_BAR,
+Perspective with Ortho Faces,إسقاط منظوري مع أوجه متعامدة,NAV_BAR,
+Ground Plane Offset,إزاحة مستوى الأرضية,NAV_BAR,
+Enter Full Screen,ملء الشاشة,NAV_BAR,
+Grid and Snaps,الشبكة الإرشادية والانجذاب,NAV_BAR,
+Layout Grid,شبكة التخطيط,NAV_BAR,
+Layout Grid Lock,قفل شبكة التخطيط,NAV_BAR,
+Snap to Grid,انجذاب إلى الشبكة الإرشادية,NAV_BAR,
+Incremental Move,نقل بخطوات,NAV_BAR,
+Set Increments,تعيين الخطوات,NAV_BAR,
+Viewports,منافذ العرض,NAV_BAR,port (schematic) is منفذ alone
+Single View,منظر واحد,NAV_BAR,
+Two Views Horizontal,منظران أفقيًا,NAV_BAR,
+Two Views Vertical,منظران رأسيًا,NAV_BAR,
+Multiple Views,مناظر متعددة,NAV_BAR,
+Rectangular Pattern,تكرار مستطيل,menu CREATE,
+Circular Pattern,تكرار دائري,menu CREATE,
+Pattern on Path,تكرار على مسار,menu CREATE,
+Design Advice,نصائح التصميم,menu INSPECT,
+Rule Fillet,استدارة بقاعدة,menu MODIFY,
+Offset Face,إزاحة وجه,menu MODIFY,
+Replace Face,استبدال وجه,menu MODIFY,
+Split Face,تقسيم وجه,menu MODIFY,
+Split Body,تقسيم جسم,menu MODIFY,
+Silhouette Split,تقسيم بخط الظل,splits a body along its outline seen from a direction,
+Manage Materials,إدارة المواد,menu MODIFY,
+Change Parameters,تغيير المعلمات,menu MODIFY,
+Compute All,حساب الكل,menu MODIFY,
+Assign Plastic Rule,تعيين قاعدة البلاستيك,menu SETUP,
+Manage Plastic Rules,إدارة قواعد البلاستيك,menu SETUP,
+Data Panel,لوحة البيانات,QUICK_ACCESS,
+Menu,قائمة,QUICK_ACCESS,
+New,جديد,QUICK_ACCESS,
+IN-CANVAS RENDER,تصيير في النافذة,ribbon group,"canvas here is the 3D window, not صورة خلفية"
+Lamps,مصابيح,RENDER_MARKING_LIST,
+Turntable,منصة دوارة,RENDER_MARKING_LIST,
+Texture Map Controls,عناصر تحكم خريطة النسيج,RENDER_MARKING_LIST,texture on a model = نسيج; the drawing symbol is ملمس السطح
+Scene Settings,إعدادات المشهد,RENDER_MARKING_MENU,
+Window Selection,تحديد بنافذة,menu SELECT,
+Freeform Selection,تحديد حر,menu SELECT,
+Paint Selection,تحديد بالفرشاة,menu SELECT,
+Selection Filters,مرشحات التحديد,menu SELECT,
+Select Through,تحديد عبر الأجسام,menu SELECT,also picks what lies behind
+Bodies,أجسام,menu SELECT,
+Body Faces,أوجه الأجسام,menu SELECT,
+Body Edges,حواف الأجسام,menu SELECT,
+Body Vertices,رؤوس الأجسام,menu SELECT,
+Sketch Curves,منحنيات الاسكتش,menu SELECT,
+Sketch Points,نقاط الاسكتش,menu SELECT,
+Work Geometry,عناصر مرجعية,menu SELECT,"planes, axes and points that can be picked"
+Components,مكونات,menu SELECT,
+Decals,ملصقات,menu SELECT,
+Selection Priority,أولوية التحديد,menu SELECT,
+Select Body Priority,أولوية تحديد الأجسام,menu SELECT,
+Select Face Priority,أولوية تحديد الأوجه,menu SELECT,
+Select Edge Priority,أولوية تحديد الحواف,menu SELECT,
+Select Component Priority,أولوية تحديد المكونات,menu SELECT,
+Selection Tools,أدوات التحديد,menu SELECT,
+Invert Selection,عكس التحديد,menu SELECT,
+Select By Size,تحديد حسب الحجم,menu SELECT,
+Select By Boundary,تحديد حسب الحدود,menu SELECT,
+Select All,تحديد الكل,menu SELECT,
+Component Drag,سحب المكونات بالمؤشر,menu SELECT,not Pull (سحب)
+Lofted Flange,جناح بين مقاطع,menu CREATE,
+Join by Bend,ضم بثنية,menu CREATE,
+Create Flat Pattern,إنشاء الشكل المفرود,menu CREATE,
+Derive,اشتقاق,menu CREATE,
+Corner Closure,إغلاق الركن,menu MODIFY,
+Convert to Sheet Metal,تحويل إلى صفائح معدنية,menu MODIFY,
+Sheet Metal Rules,قواعد الصفائح المعدنية,menu MODIFY,
+COOLING,تبريد,ribbon group,
+Cooling Results,نتائج التبريد,menu COOLING,
+DEFORMATION,تشوه,ribbon group,
+Undeformed,بلا تشوه,menu DEFORMATION,
+Actual,فعلي,the true size of the displacement,
+Adjusted x 0.5,مضبوط × 0.5,menu DEFORMATION,
+Adjusted,مضبوط,displacement drawn larger so it can be seen,
+Adjusted x 2,مضبوط × 2,menu DEFORMATION,
+Adjusted x 5,مضبوط × 5,menu DEFORMATION,
+DISPLAY,عرض,ribbon group,"same letters as width (العَرض): here a group title, never beside a size box; as FreeCAD"
+Show Mesh,إظهار الشبكة,menu DISPLAY,
+Undeformed Model,نموذج بلا تشوه,menu DISPLAY,
+Loads and Constraints,أحمال وقيود,menu DISPLAY,
+FINISH RESULTS,إنهاء النتائج,ribbon group,
+Surface Probes,مجسات السطح,menu INSPECT,
+Show Min/Max,إظهار الأدنى / الأقصى,menu INSPECT,
+Slice Plane,مستوى القص,menu INSPECT,
+Point Probes,مجسات النقاط,menu INSPECT,
+Iso-surface,سطح متساوي القيمة,menu INSPECT,
+Heat Curve,منحنى الحرارة,menu INSPECT,
+Shake Curve,منحنى الاهتزاز,menu INSPECT,
+Step Curve,منحنى الخطوات,menu INSPECT,
+Solver Data,بيانات برنامج الحل,menu INSPECT,
+Animate,تحريك النتائج,SIMR_MARKING_MENU,
+Results Details,تفاصيل النتائج,SIMR_MARKING_MENU,
+Report,تقرير,SIMR_MARKING_MENU,
+Create Body,إنشاء جسم,menu SHAPE OPTIMIZATION,
+Create Mesh Body,إنشاء جسم شبكي,menu SHAPE OPTIMIZATION,
+Shape Criteria,معايير الشكل,menu SHAPE OPTIMIZATION,
+RESULT TOOLS,أدوات النتائج,ribbon group,
+Convergence Plot,مخطط التقارب,menu RESULT TOOLS,
+Legend Min/Max,حدود مفتاح الألوان,menu RESULT TOOLS,the values the colours run between
+Compare,مقارنة,menu RESULT TOOLS,
+CONSTRAINTS,قيود,ribbon group,
+Bolt Connector,موصل بمسمار ملولب,menu CONSTRAINTS,
+Rigid Body Connector,موصل جسم جاسئ,menu CONSTRAINTS,
+Rigid Bodies,أجسام جاسئة,menu CONSTRAINTS,
+Prescribed Translation,انتقال مفروض,menu CONSTRAINTS,
+Prescribed Rotation,دوران مفروض,menu CONSTRAINTS,
+CONTACTS,تلامسات,ribbon group,
+Automatic Contacts,تلامسات تلقائية,menu CONTACTS,
+Manual Contacts,تلامسات يدوية,menu CONTACTS,
+Contact Manager,مدير التلامسات,menu CONTACTS,
+Airflow Settings,إعدادات تدفق الهواء,menu COOLING,
+DOF View,عرض درجات الحرية,menu DISPLAY,degrees of freedom = درجات الحرية
+LOADS,أحمال,ribbon group,
+Thermal Loads,أحمال حرارية,menu LOADS,
+Injection Locations,مواقع الحقن,menu LOADS,
+Toggle Gravity On/Off,تشغيل / إيقاف الجاذبية,menu LOADS,
+Linear Global Load,حمل عام خطي,the whole model speeds up in a straight line,
+Angular Global Load,حمل عام زاوي,menu LOADS,
+Point Mass (Auto),كتلة نقطية (تلقائية),menu LOADS,
+Point Mass (Manual),كتلة نقطية (يدوية),menu LOADS,
+Initial Linear Velocity,سرعة خطية ابتدائية,menu LOADS,
+Initial Angular Velocity,سرعة زاوية ابتدائية,menu LOADS,
+Drop Test,اختبار السقوط,menu LOADS,
+Settings,إعدادات,menu MANAGE,a machining setup is تجهيز
+Local Mesh Control,تحكم محلي في الشبكة,menu MANAGE,
+Load Case Attributes,سمات حالة التحميل,menu MANAGE,
+Process Settings,إعدادات العملية,menu MANAGE,
+Generate Mesh,توليد الشبكة,SIM_MARKING_LIST,
+Solve,حل,SIM_MARKING_MENU,
+Preserve Region,منطقة الإبقاء,menu SHAPE OPTIMIZATION,
+SIMPLIFY,تبسيط,ribbon group,
+Replace with Primitives,استبدال بأشكال أولية,menu SIMPLIFY,
+Setup Summary,ملخص الإعداد,menu SOLVE,simulation: what the study is made of; not a machining setup
+Solve Configurations,حل التكوينات,menu SOLVE,
+Job Status,حالة المهمة,menu SOLVE,
+New Simulation Study,دراسة محاكاة جديدة,menu STUDY,
+Fix/Unfix,تثبيت / إلغاء التثبيت,menu CONSTRAINTS,"same term as ""fix / unfix"""
+Horizontal/Vertical,أفقي / رأسي,menu CONSTRAINTS,
+AutoConstrain,تقييد تلقائي,menu CONSTRAINTS,
+Midpoint Line,خط من المنتصف,menu CREATE,
+2-Point Rectangle,مستطيل بنقطتين,menu CREATE,
+3-Point Rectangle,مستطيل بثلاث نقاط,menu CREATE,
+Center Rectangle,مستطيل من المركز,menu CREATE,
+Center Diameter Circle,دائرة بالمركز والقطر,menu CREATE,
+2-Point Circle,دائرة بنقطتين,menu CREATE,
+3-Point Circle,دائرة بثلاث نقاط,menu CREATE,
+2-Tangent Circle,دائرة بمماسين,menu CREATE,
+3-Tangent Circle,دائرة بثلاثة مماسات,menu CREATE,
+3-Point Arc,قوس بثلاث نقاط,menu CREATE,
+Center Point Arc,قوس من المركز,menu CREATE,
+Tangent Arc,قوس مماس,menu CREATE,
+Circumscribed Polygon,مضلع خارج الدائرة,menu CREATE,its sides touch the circle
+Inscribed Polygon,مضلع داخل الدائرة,menu CREATE,its corners lie on the circle
+Edge Polygon,مضلع من ضلع,menu CREATE,
+Center to Center Slot,مجرى من مركز إلى مركز,menu CREATE,
+Overall Slot,مجرى بالطول الكلي,menu CREATE,
+Center Point Slot,مجرى من نقطة المركز,menu CREATE,
+Three Point Arc Slot,مجرى قوسي بثلاث نقاط,menu CREATE,
+Center Point Arc Slot,مجرى قوسي من المركز,menu CREATE,
+Fit Point Spline,منحنى سبلاين بنقاط مرور,menu CREATE,
+Control Point Spline,منحنى سبلاين بنقاط تحكم,menu CREATE,
+Conic Curve,منحنى مخروطي,menu CREATE,
+Point,نقطة,menu CREATE,
+Project / Include,إسقاط / تضمين,menu CREATE,
+Include 3D Geometry,تضمين هندسة 3D,menu CREATE,
+Project to Surface,إسقاط على سطح,menu CREATE,
+Spun Profile,مقطع دوراني,outline a body sweeps when it spins about an axis,
+Isoparametric Curve,منحنى UV,menu CREATE,a curve of constant U or V on a face
+Intersection Curve,منحنى التقاطع,menu CREATE,
+Fit Curves to Mesh Section,ملاءمة منحنيات لقطاع الشبكة,menu CREATE,
+Sketch Dimension,بُعد الاسكتش,menu CREATE,
+Sketch Scale,تغيير مقياس الاسكتش,menu MODIFY,
+Create Form,إنشاء شكل حر,menu CREATE,
+Code,كود برمجي,a part made by a program the person writes,
+Boundary Fill,ملء الحيز المحصور,fills the space closed in by surfaces and planes,
+Create Base Feature,إنشاء ميزة أساسية,menu CREATE,
+Finish Base Feature,إنهاء الميزة الأساسية,menu CREATE,
+Create PCB,إنشاء لوحة PCB,menu CREATE,
+Create Associative PCB,إنشاء لوحة PCB مرتبطة,menu CREATE,
+Create Independent PCB,إنشاء لوحة PCB مستقلة,menu CREATE,
+Volumetric Lattice,بنية شبيكية حجمية,menu MODIFY,
+Remove,إزالة,menu MODIFY,Delete is حذف
+Ruled,سطح مسطر,menu CREATE,"same term as ""ruled surface"""
+Untrim,إلغاء التقليم,menu MODIFY,
+Merge,توحيد,makes neighbouring faces of a surface body one face,FreeCAD دمج; that is Combine here
+SOLID,مصمت,ribbon group,FreeCAD's صلب means hard/steel
+SURFACE,سطح,ribbon group,"m., pl. أسطح. FreeCAD's المساحة is area: wrong"
+SHEET METAL,صفائح معدنية,ribbon group,
+PLASTIC,بلاستيك,ribbon group,"FreeCAD لدائن, rarely used by makers"
+MAKE,صنع,ribbon group: send to a 3D printer or a service,
+ADD-INS,إضافات,ribbon group,
+Scripts and Add-Ins,النصوص البرمجية والإضافات,menu ADD-INS,
+Add-on Manager,مدير الإضافات,menu ADD-INS,
+AI,الذكاء الاصطناعي,ribbon group,
+Rebuild with Timeline (AI)...,إعادة البناء بخط زمني (AI)...,menu AI,
+Compare with Reference,مقارنة بالمرجع,menu AI,
+Finish Rebuild,إنهاء إعادة البناء,menu AI,
+Stop Rebuild...,إيقاف إعادة البناء...,menu AI,
+FREECAD,FreeCAD,ribbon group,product name
+UTILITY,خدمات,ribbon group,
+Find Design,البحث عن تصميم,menu UTILITY,
+Fission 180 Diagnostics,تشخيص Fission 180,menu UTILITY,
+Report a Problem,الإبلاغ عن مشكلة,menu UTILITY,
+Command Search,البحث عن أمر,menu UTILITY,
+VR (beta),الواقع الافتراضي (تجريبي),menu UTILITY,"does not start with Latin letters, so the line direction stays right"
+DIRECT MESH EDITING,تحرير الشبكة المباشر,ribbon group,
+RESULTS,نتائج,ribbon group,
+MILLING,تفريز,ribbon group,
+ANIMATION,رسوم متحركة,ribbon group,
+wall thickness,سماكة الجدار,general,"f.; wall = جدار, pl. جدران"
+size,مقاس,"of a screw, a hole, a tool","m., pl. مقاسات. Of a file or an amount: حجم. Scale is مقياس"
+volume,حجم,the space a body fills,"m., pl. حجوم. Where size stands beside it: size = مقاس"
+area,مساحة,general,f. Workspace is مساحة عمل; a region is منطقة
+mass,كتلة,general,f. Not وزن (weight)
+weight,وزن,of a loft end or spline handle; the force,m. Mass is كتلة
+temperature,درجة الحرارة,general,"f., pl. درجات الحرارة"
+type,نوع,the noun: kind of,"m., pl. أنواع. The verb is a row of its own"
+orientation,توجّه,which way a thing is turned,"m.; with the shadda, since توجيه is routing. Direction is اتجاه"
+position,موضع,general,"m., pl. مواضع. Placing (PLACE) is وضع"
+extent type,نوع المدى,"Distance, To Object, All",
+to next,حتى الوجه التالي,extent of an extrude or a hole,
+flip direction,عكس الاتجاه,general,"here عكس, not قلب: the arrow points the other way"
+rotation angle,زاوية الدوران,general,f. The command Rotate is تدوير
+twist angle,زاوية الالتواء,"sweep, extrude",f.
+guide rail,مسار توجيه,second curve that steers a sweep or loft,"m., pl. مسارات توجيه"
+path,مسار,the curve a sweep or pattern follows,"m., pl. مسارات. A file path is مسار الملف"
+helix,لولب,a curve,"m. Coil is ملف حلزوني, thread is سن لولبي"
+chord length,طول الوتر,fillet by chord,m.
+parting line,خط الفصل,where two mould halves meet,m.; parting plane = مستوى الفصل
+pull direction,اتجاه السحب من القالب,the way the mould opens,m.; not bare سحب (Pull)
+clearance,خلوص,gap between parts,m.
+teeth,أسنان,of a gear,pl. of سن; number of teeth = عدد الأسنان. Thread is always سن لولبي
+hinge,مفصلة,two parts turning on a pin,"f., pl. مفصلات. Joint is وصلة"
+instance,نسخة,one copy in a pattern,"f., pl. نسخ. An occurrence of a component is مثيل"
+target body,الجسم الهدف,"combine, split",m.
+tool body,جسم الأداة,"combine, split","m., pl. أجسام الأدوات; the body that cuts or is added"
+chain selection,تحديد متسلسل,takes the curves joined to the clicked one,
+playhead,رأس التشغيل,marker of the animation timeline,m. Marker of the design timeline is مؤشر الخط الزمني
+refinement,دقة الشبكة,how fine a mesh is,"f.; coarse = خشنة, fine = دقيقة"
+tetrahedron,رباعي أوجه,mesh element of a simulation,"m., pl. رباعيات أوجه"
+solver,برنامج الحل,computes a study,m.
+degrees of freedom,درجات الحرية,general,
+heat transfer coefficient,معامل انتقال الحرارة,thermal,m.
+overhang,بروز بلا دعم,"3D printing, generative",m.; overhang angle = زاوية البروز
+machining boundary,حد منطقة التشغيل,milling: where the tool may go,m.; حد التشغيل alone reads as an operating limit. machining = تشغيل آلي
+rest machining,تشغيل البقايا,milling what a larger tool left,m. The plastic feature Rest is سطح ارتكاز
+stock to leave,زيادة متبقية,milling: material left for a later cut,f.; stock = خامة
+flute,شفرة,cutting edge of a mill,"f., pl. شفرات; number of flutes = عدد الشفرات"
+lead-in / lead-out,دخول الأداة / خروج الأداة,milling,m. / m.
+ramp,نزول مائل,milling: the tool enters at a slant,m.; helical ramp = نزول حلزوني
+coolant,سائل التبريد,milling,m.
+clearance height,ارتفاع الأمان,milling: the tool moves freely there,m.
+tap,لولبة,cutting a thread in a hole,f.; the tool is ذكر لولبة
+courtyard,حيز المكون,footprint: room kept free round a part,m.
+designator,معرف المكون,"R1, C3, U2","m., pl. معرفات المكونات"
+resistor,مقاومة,electronics,"f., pl. مقاومات. Strength (yield, tensile) is مقاومة too, always with its second word"
+capacitor,مكثف,electronics,"m., pl. مكثفات"
+diode,دايود,electronics,m.; the everyday word; ثنائي alone also means two-sided. LED stays LED
+power supply,مصدر الطاقة,electronics,m.
+sheet,ورقة,of a drawing or a schematic,"f., pl. أوراق. Sheet metal is صفائح معدنية"
+third angle / first angle,الزاوية الثالثة / الزاوية الأولى,drawing projection,with إسقاط: إسقاط الزاوية الثالثة
+template,قالب,"drawing, design","m., pl. قوالب. A mould is قالب too: there write قالب الحقن"
+default,افتراضي,general,f. افتراضية
+favorites,المفضلة,"materials, appearances",
+download,تنزيل,general,Upload is رفع; تحميل is not used for either
+Reset,إعادة الضبط,back to the values at the start,
+Break Link,فك الارتباط,a derived or inserted design,not كسر (the sketch command Break)
+Edit In Place,تحرير في الموضع,a component inside the assembly,
+Selection Set,مجموعة تحديد,named set of picked things,"f., pl. مجموعات تحديد"
+CONSTRAINTS,قيود,"ribbon group in a sketch: parallel, tangent, equal",context: sketch
+CONSTRAINTS,قيود التثبيت,"ribbon group in a simulation: fixed, pinned, frictionless",context: simulation; they hold the part. In «أحمال وقيود» short قيود is enough
+SETUP,إعداد,"tab or ribbon group in plastic, render and simulation",context: everywhere except machining
+SETUP,تجهيز,ribbon group in Manufacture; a machining setup,context: machining
+DISPLAY,عرض,ribbon group title,context: ribbon group. As a verb or command (Display Layers) it is إظهار
+Draft,إمالة,the command that tilts faces,context: solid and plastic
+Draft,مسودة,"a quality level: Draft, Medium, Fine","context: quality of a mesh, lattice or calculation"
+Type,اكتب,the verb: type a value,context: sentence to the person; the label is نوع
+Open,مفتوح,"adjective: open curve, open profile","context: state, f. مفتوحة; the command is فتح"
+Home,المنظر الرئيسي,the view cube's home view,context: 3D view; the start page is الصفحة الرئيسية; a component's home is الموضع الأصلي
+Slice,شريحة,depth of a section view in a drawing: only what lies in the plane,"context: section view, list Full / Slice / Distance; f.; the command that cuts traces is قص المسارات"
+Slice,قص عند المستوى,sketch option: shows the part cut open at the sketch plane,context: Sketch Palette
+Fit,توافق,how tight a shaft or screw sits in a hole,context: hole and hardware; the view command is ملاءمة
+Tab,لسان تثبيت,milling: a bridge that holds the part; sheet metal: a tongue,"context: machining, sheet metal; in a dialog علامة تبويب; the key is Tab"
+Lead,طرف توصيل,metal leg of an electronic package,"context: electronics, pl. أطراف توصيل; lead-in of a tool is دخول الأداة"
+Slider,شريط تمرير,the control in a dialog,context: dialog; the joint is انزلاقية
+Step,خطوة زمنية,simulation: one point in time,context: event simulation; in a series of values مقدار الخطوة
+Drill,مثقاب,the tool in the tool library,context: tool; the operation is تثقيب
+Animate,تشغيل الحركة,plays a joint's or a mechanism's motion,context: joints; in simulation results تحريك النتائج
+Normal,عادي,"ordinary, neither coarse nor fine",context: a level; the direction square to a face is ناظم
+Key,مفتاح,the access key of an AI service,"context: AI settings; a key on the keyboard is also مفتاح, the shortcut اختصار"
+Clear,مسح,empties a selection box,context: button in a dialog; clearing in milling is إخلاء
+Module,موديول,gear: pitch diameter divided by teeth,context: gear; the schematic module is وحدة مخطط
+Theme Table,جدول نسق,"configurations: a table of appearances, materials",context: configurations; the look of the program is نسق الواجهة
+GENERATIVE,توليدي,workspace name,the workspace in full: تصميم توليدي
+workbench,منضدة عمل,FreeCAD's name for a workspace,"f., pl. مناضد عمل; Fission 180's own is مساحة عمل"
+layer,طبقة,general,"f., pl. طبقات"
+handle,مقبض,what the person drags in the 3D view,"m., pl. مقابض"
+milestone,معلم رئيسي,a version marked as important,"m., pl. معالم رئيسية"
+Mark as Milestone,وضع علامة معلم رئيسي,version menu,
+Milestones only,المعالم الرئيسية فقط,filter in the version list,
+Promote,ترقية,makes an old version the latest,
+scan,نموذج ممسوح ضوئيًا,the mesh a 3D scanner made,"m.; the adjective is ممسوح ضوئيًا, the act المسح الضوئي. Never مسح alone (= clear)"
+clay,شكل حر,other word for the form body,never صلصال as a name; only in a comparison: «كالطين»
+rim,حافة,the edge round an opening,an open rim is حافة مفتوحة; the edges round a hole are محيط الفتحة
+machine,ماكينة,"mill, lathe, 3D printer","f., pl. ماكينات; not آلة"
+computer,كمبيوتر,general,"m.; not حاسوب, not حاسب"
+mouse,ماوس,the device,m.; not فأرة
+right-click,انقر بزر الماوس الأيمن فوق,general,noun: النقر بزر الماوس الأيمن. Not بالزر الأيمن. Right-click X > Y: «انقر بزر الماوس الأيمن فوق X، ثم فوق «Y»»
+double-click,انقر نقرًا مزدوجًا فوق,general,noun: النقر المزدوج
+drag,اسحب,with the mouse,noun: سحب
+hold (a key),اضغط باستمرار على,general,
+press (a key),اضغط على,general,
+tick,ضع علامة عند,a box in a dialog,"«ضع علامة عند «مجوف»». State: عليه علامة. Not أشّر, فعّل, حدد"
+untick,أزل العلامة عن,a box in a dialog,«أزل العلامة عن «معاينة»»
+check box,خانة اختيار,general,"f., pl. خانات اختيار"
+switch on / switch off,شغّل / أوقف,a function,noun: تشغيل / إيقاف
+side panel,لوحة جانبية,general,f.
+selection box,إطار التحديد,the frame dragged in the 3D view,m.; «اسحب إطارًا». The box in a dialog that takes a selection is خانة
+region,منطقة,a part of a sketch or a surface,"f., pl. مناطق"
+area,منطقة,"a closed sketch area, a grey area",context: a place; the measured size in mm² is مساحة
+flat,مستوٍ,"flat face, flat side",context: a face or side; المستوي، مستوية، مستويان; not مسطح. The hem type Flat is مسطحة
+smooth,ناعم,"surface, edge, curvature comb","context: adjective, not سلس; the command Smooth is تنعيم, the adverb بسلاسة"
+edits,تعديلات,changes made to a design,the command Edit stays تحرير
+out of date,قديم,"toolpath, copy, result, version",f. قديمة
+up to date,محدَّث,general,f. محدَّثة
+read-only,للقراءة فقط,general,
+verdict,تقييم,the sentence that sums up a result,
+outcome,نتيجة,generative design: one finished shape,"f., pl. نتائج"
+legend,مفتاح الألوان,colours of a result,
+data sheet,ورقة البيانات,of an electronic part or material,f.
+supplier,مورّد,who sells a part,"m., pl. موردون"
+part number,رقم القطعة,also in electronics,
+finding,نتيجة,one line of a rule check,"f., pl. نتائج الفحص"
+Findings,نتائج الفحص,dialog tab in electronics,
+part,مكون,on a schematic or a board,context: electronics; elsewhere قطعة. A piece of a trace is قطعة
+parts list,قائمة المواد,the BOM of a board,context: electronics; in a drawing قائمة القطع
+flange,فلنجة,of a pipe or a shaft,context: pipe; in sheet metal جناح
+tag,بطاقة,the small sign at a result's highest and lowest value,context: simulation; the hole tag in a drawing is وسم
+boss,بروز أسطواني,a round raised part in general,context: geometry; the plastic command Boss is نتوء تثبيت
+fastener,عنصر تثبيت,"screw, nut, washer","m., pl. عناصر تثبيت; not أداة"
+mold,قالب,for injection molding,"m.; a file template is also قالب, so say قالب الحقن where it could be misread"
+scale bar,شريط المقياس,general,
+named view,منظر مسمى,general,pl. مناظر مسماة
+standoff,عمود تثبيت,general,m.
+kink,انكسار,a sudden bend in a curve,m.
+outline,حد خارجي,of a face or a body,m.
+history,سجل,general,m.
+revision,مراجعة,of a drawing,f.; a saved state of a design is إصدار
+quantity,العدد,field of a pattern: how many,"context: pattern, copies; in a parts list and an order الكمية"
+Count,العدد,field,
+Counts,النطاق,field title: what a search or check counts,English is unclear; check the place
+Type,النوع,field: Pick the Type,"context: label; as a verb in a sentence اكتب, never أدخل"
+Center,مركز,a place,context: geometry
+Center,توسيط,button that puts something in the middle,context: button; the place is مركز
+Fixed,تثبيت كامل,simulation: the face cannot move,context: simulation constraint type; in a sketch مثبت; a size that does not change is ثابت
+Prescribed Displacement,إزاحة مفروضة,simulation constraint,
+Friction,احتكاك,general,m.
+Remote Force,قوة عن بُعد,simulation load,
+Convection,انتقال بالحمل,heat carried away by air or liquid,never حمل alone (= load)
+Radiation,إشعاع,heat,
+Heat Source,مصدر حرارة,simulation load,
+Internal Heat,حرارة داخلية,simulation load,
+heat flux,تدفق حراري,general,
+Applied Temperature,درجة حرارة مفروضة,simulation load,
+Contact Type,نوع التلامس,field,
+Bonded,ملتصق,contact type,
+Offset Bonded,ملتصق بإزاحة,contact type,
+Separation,انفصال,contact type,
+Sliding,انزلاق,contact type,
+Rough,خشن,contact type,context: contact; Roughing in milling is تخشين
+No Contact,بلا تلامس,contact type,
+Adaptive Mesh Refinement,تحسين متكيف للشبكة,study settings,
+Average Element Size,متوسط حجم العنصر,study settings,
+element size,حجم العنصر,simulation mesh,
+Study Material,مادة الدراسة,table column,
+Model Material,مادة النموذج,table column,
+In Study,ضمن الدراسة,table column,
+Ultimate Tensile Strength,مقاومة الشد القصوى,material,
+Nonlinear Static Stress,إجهاد ساكن لاخطي,study type,
+Structural Buckling,انبعاج إنشائي,study type,
+Thermal Stress,إجهاد حراري,study type,
+Electronics Cooling,تبريد الإلكترونيات,study type,
+Heat over Time,الحرارة عبر الزمن,study type,
+Shake at a Frequency,اهتزاز عند تردد,study type,
+steady state,حالة مستقرة,heat,
+transient,عابر,changing over time,
+quasi-static,شبه ساكن,event simulation,
+load case,حالة تحميل,general,"f., pl. حالات تحميل"
+Clone Load Case,استنساخ حالة التحميل,command,
+Clone Study,استنساخ الدراسة,command,
+Multiplier Curve,منحنى المضاعف,load over time,
+Fan,مروحة,electronics cooling,"f., pl. مراوح"
+Vent,فتحة تهوية,electronics cooling,"f., pl. فتحات تهوية"
+Air Speed,سرعة الهواء,field,
+Air Temperature,درجة حرارة الهواء,field,
+Airflow lines,خطوط تدفق الهواء,general,
+weld line,خط التحام,injection molding: where two flows meet,
+gate,بوابة حقن,injection molding: where the plastic enters,context: molding; a logic gate is بوابة
+melt temperature,درجة حرارة المصهور,injection molding,
+Injection Time,زمن الحقن,injection molding,
+Specified,محدد,option next to Automatic,
+Anchor Point,نقطة الارتكاز,field,
+Pivot,نقطة الارتكاز,general,f.
+Coarse,خشن,mesh quality,"context: a level; of a thread خشن too, of a file size أقل دقة"
+Medium,متوسط,a level,
+Fine,دقيق,mesh quality,context: a level; with شبكة: دقيقة
+Fast,سريع,method,
+Accurate,دقيق,method,
+Low,منخفض,a level,with دقة: منخفضة
+High,عالٍ,a level,with دقة: عالية
+Detail,الدقة,field: how fine a result is,"context: quality field, not تفاصيل; Results Details is تفاصيل النتائج"
+Quality,الجودة,field,
+Custom,مخصص,option,
+Automatic,تلقائي,option,
+Manual,يدوي,option,
+Advanced,متقدم,section of a dialog,
+General,عام,section of a dialog,
+None,بلا,option in a list,where a noun is meant: لا شيء
+Total Angle,الزاوية الكلية,field,
+Full,كامل,extent,
+Partial,جزئي,extent,
+Spacing,التباعد,field,
+Two Side,جانبان,extent,
+Side 1,الجانب 1,field,Side One is the same: الجانب 1
+Side 2,الجانب 2,field,
+Direction 1,الاتجاه 1,field,
+Direction 2,الاتجاه 2,field,
+Direction Type,نوع الاتجاه,field,
+Flip Side,عكس الجانب,option,the option Flip alone is قلب
+Reverse,عكس,"direction, order, normal",
+Move to Ground,نقل إلى الأرضية,insert dialog,
+Move to Trash,نقل إلى سلة المهملات,command,
+Create Copy,إنشاء نسخة,option,
+Keep Tools,إبقاء الأدوات,option,
+Remove Tools,إزالة الأدوات,option,
+Keep Copy,إبقاء نسخة,option,
+Keep Body,إبقاء الجسم,option,
+Scale Factor,معامل المقياس,field,
+Uniform,منتظم,option,
+Non Uniform,غير منتظم,option,
+Unit Type,نوع الوحدة,field,
+Stays in Place,النقطة الثابتة,field of Scale: the point that does not move,
+Move Type,نوع النقل,field,
+Point to Point,من نقطة إلى نقطة,option,
+Center Point,نقطة المركز,field,
+Start Point,نقطة البداية,field,
+Mirror Line,خط الانعكاس,field,
+Mirror Plane,مستوى الانعكاس,field,
+Pattern Type,نوع التكرار,field,
+Features,ميزات,option,
+Suppression,إخماد,option,
+Path + Guide Rail,مسار + مسار توجيه,sweep type,
+Path + Guide Surface,مسار + سطح توجيه,sweep type,
+Guide Surface,سطح توجيه,field,
+Rails,مسارات التوجيه,field,
+Interior Rails / Points,مسارات / نقاط داخلية,field,
+Continuity,الاستمرارية,field,
+Connected,متصل,continuity G0,
+Tangency Weight,وزن التماس,field of a loft,
+Takeoff Weight,وزن الانطلاق,field of a loft,
+Takeoff Angle,زاوية الانطلاق,field of a loft,
+Extend Type,نوع التمديد,field,
+Natural,طبيعي,extend type,
+Extend Curves,تمديد المنحنيات,option,
+Internal Edges,الحواف الداخلية,option,
+External Edges,الحواف الخارجية,option,
+All Edges,كل الحواف,option,
+Between Faces/Features,بين الأوجه / الميزات,option,
+Splitting Tool,أداة التقسيم,field,
+Extend Splitting Tool,تمديد أداة التقسيم,option,
+Split Type,نوع التقسيم,field,
+Split Faces Only,تقسيم الأوجه فقط,option,
+Split Solid Body,تقسيم جسم مصمت,option,
+Split Shelled Body,تقسيم جسم مفرغ,option,
+Source Faces,الأوجه المصدر,field,
+Target Faces,الأوجه الهدف,field,
+Tool Bodies,أجسام الأدوات,field,
+View Direction,اتجاه النظر,field,
+Depth Options,خيارات العمق,field,
+Effect,التأثير,field,
+Deboss,نقش غائر,letters or a pattern sunk into a face,Emboss is نقش بارز
+Horizontal Distance,مسافة أفقية,field,
+Vertical Distance,مسافة رأسية,field,
+Text On Path,نص على مسار,sketch text type,
+Font,خط الكتابة,field,not خط alone (= line)
+Typeface,نمط الخط,"bold, italic",
+Bold,غامق,font,
+Italic,مائل,font,
+Linetype,نوع الخط,of a sketch or drawing line,
+Hole Type,نوع الثقب,field,
+Hole Tap Type,نوع لولبة الثقب,field,
+Hole Diameter,قطر الثقب,field,
+From Sketch (Multiple Holes),من اسكتش (ثقوب متعددة),hole placement,
+Placement,الموضع,field,
+Thread Type,نوع السن اللولبي,field,
+Thread Diameter,قطر السن اللولبي,field,
+Thread Length,طول السن اللولبي,field,
+Designation,التسمية,field: M6x1,context: thread
+Full Length,الطول الكامل,option,
+Modeled,مجسم,real thread teeth in the solid,not منمذج
+Fastener Type,نوع عنصر التثبيت,field,
+Tip Angle,زاوية الطرف,of a drill,
+Number of Teeth,عدد الأسنان,gear,
+Spur,عدل,gear type,
+Rack,جريدة مسننة,gear type,
+Internal,داخلي,gear type,
+External,خارجي,general,
+Pitch Diameter,قطر الخطوة,gear,
+Diametral Pitch,الخطوة القطرية,gear,
+Pressure Angle,زاوية الضغط,gear,
+Backlash,خلوص الأسنان,gear,
+Root Fillet Radius,نصف قطر استدارة الجذر,gear,
+Inner Diameter,القطر الداخلي,field,
+Torus Diameter,قطر الطارة,field,
+Revolutions,عدد اللفات,coil,
+Revolution and Height,لفات وارتفاع,coil type,
+Revolution and Pitch,لفات وخطوة,coil type,
+Height and Pitch,ارتفاع وخطوة,coil type,
+Section,القطاع,field of a coil or pipe,
+Section Size,مقاس القطاع,field,
+Section Thickness,سماكة القطاع,field,
+Hollow,مجوف,option,
+Inside Thickness,السماكة الداخلية,field of a shell,
+Outside Thickness,السماكة الخارجية,field of a shell,
+Inside,داخلي,direction,also a position (bend; hem; flange)
+Outside,خارجي,direction,also a position (bend; hem; flange)
+Both,كلاهما,direction,
+Chamfer Type,نوع الشطف,field,
+Equal Distance,مسافة متساوية,chamfer type,
+Two Distances,مسافتان,chamfer type,
+Distance and Angle,مسافة وزاوية,chamfer type,
+Full Round Fillet,استدارة كاملة,fillet type,
+Variable,متغير,fillet type,
+Setback,تراجع الركن,fillet corner,context: fillet; at a hem مسافة التراجع
+Thin Extrude,بثق رقيق,option,
+Cells,الخلايا,field of Boundary Fill,
+Cell Shape,شكل الخلية,lattice,
+Cell Size,مقاس الخلية,lattice,
+Solidity,نسبة الامتلاء,lattice,
+Blend Distance,مسافة المزج,lattice,
+Drain Holes,ثقوب التصريف,lattice,
+Lip And Groove,شفة وأخدود,type,
+Lip Width,عَرض الشفة,field,
+Lip Height,ارتفاع الشفة,field,
+Reveal Height,ارتفاع الفاصل الظاهر,the visible gap between two halves of a case,
+Sharp Offset,إزاحة حادة,corners stay sharp,
+Rounded Offset,إزاحة مستديرة,corners become round,
+Nominal Radius,نصف القطر الاسمي,plastic rule,
+Template Rule,قاعدة نموذجية,rule list,
+In This Design,في هذا التصميم,rule list,
+Save Rule,حفظ القاعدة,button,
+Set Active,تعيين كنشط,button,with قاعدة: تعيين كنشطة
+Set As Default,تعيين كافتراضي,button,
+Reset to Default,إعادة إلى الافتراضي,button,
+Hook and Loop,خطاف وحلقة,snap fit type,
+Parallel Hook and Groove,خطاف متوازٍ وأخدود,snap fit type,
+Perpendicular Hook and Groove,خطاف متعامد وأخدود,snap fit type,
+Beam Length,طول ذراع الخطاف,snap fit,
+Catch Depth,عمق التعشيق,snap fit,
+Thickness at Root,السماكة عند القاعدة,snap fit,
+Bend Line,خط الثني,sheet metal,
+Bend Position,موضع الثني,field,
+Use Rule Bend Radius,استخدام نصف قطر الثني من القاعدة,option,
+Relief Shape,شكل التخفيف,field,
+Rule Gap,فجوة القاعدة,field,
+Gap,الفجوة,field,
+Gap Distance,مسافة الفجوة,field,
+Miter/Rip/Seam Gap,فجوة شطف الركن / فتح الدرز / الدرز,field,
+Miter Corners,شطف الأركان,option,
+Symmetric Gap,فجوة متماثلة,option,
+Overlap,تراكب,option,
+Dominant Edge,الحافة السائدة,field,
+Submissive Edge,الحافة التابعة,field,
+Stationary Face,الوجه الثابت,unfold,
+Stationary Side,الجانب الثابت,bend,
+Stationary Entity,العنصر الثابت,unfold,
+Unfold All Bends,فرد كل الثنيات,option,
+First Edge,الحافة الأولى,field,
+Second Edge,الحافة الثانية,field,
+Along Edge,على طول حافة,rip type,
+Between Points,بين نقطتين,rip type,
+Forming Type,نوع التشكيل,lofted flange,
+Brake Form,تشكيل بمكبس الثني,forming type,
+Die Form,تشكيل بالقالب,forming type,
+Facet Control,التحكم في الأوجه المستوية,field,
+Open,مفتوحة,hem type,"context: hem, with حافة مطوية"
+Flat,مسطحة,hem type,"context: hem, pressed shut; a flat face is مستوٍ"
+Rolled,ملفوفة,hem type,
+Teardrop,دمعية,hem type,
+Rope,حبلية,hem type,
+Double,مزدوجة,hem type,
+Repair Type,نوع الإصلاح,mesh,
+Close Holes,إغلاق الثقوب,mesh repair type,
+Stitch and Remove,خياطة وإزالة,mesh repair type,
+Wrap,تغليف,mesh repair type,
+Rebuild,إعادة البناء,mesh repair type; also of a design,
+Compare Again,مقارنة مرة أخرى,button,
+Fill Type,نوع الملء,mesh,
+Minimal,أدنى حد,mesh fill type,
+Face Group,مجموعة أوجه,mesh,"f., pl. مجموعات أوجه"
+Select Face Groups,تحديد مجموعات أوجه,option,
+Mesh Shells,قشور الشبكة,option,
+Remesh Type,نوع إعادة بناء الشبكة,field,
+Adaptive,متكيف,option,
+Preserve Sharp Edges,الحفاظ على الحواف الحادة,option,
+Face Count,عدد الأوجه,reduce target,
+Number of Triangles,عدد المثلثات,general,
+Proportion,نسبة,reduce target,
+Brush Size,حجم الفرشاة,field,
+Smoothness,نعومة,field,
+Prismatic,موشوري,convert mesh method,
+Faceted,مضلع الأوجه,convert mesh method,
+Mesh Base Feature,ميزة شبكة أساسية,timeline step,
+Fit Tolerance,تفاوت الملاءمة,field,
+Max Deviation,أقصى انحراف,field,
+Fit Curve Type,نوع منحنى الملاءمة,field,
+Lines and Arcs,خطوط وأقواس,option,
+Maximum Edge Length,أقصى طول للحافة,field,
+Minimum Size,أصغر مقاس,field,
+Maximum Size,أكبر مقاس,field,
+pass,تمريرة,milling,"f., pl. تمريرات; the dialog tab Passes is تمريرات"
+Optimal Load,الحمل الأمثل,milling,
+Cusp Height,ارتفاع التموج,milling,
+Angular Step,الخطوة الزاوية,milling,
+Inner Limit,الحد الداخلي,milling,
+Maximum Stepover,أقصى خطوة جانبية,milling,
+Multiple Depths,أعماق متعددة,milling,
+Bottom Height,ارتفاع القاع,milling heights,in short: القاع
+Retract Height,ارتفاع الرجوع,milling heights,
+Feed Height,ارتفاع بدء التغذية,milling heights,
+Plunge Feedrate,معدل تغذية النزول,milling,
+climb milling,تفريز موافق للتغذية,milling,
+conventional milling,تفريز معاكس للتغذية,milling,
+flute length,طول الشفرة,tool,
+tool holder,حامل الأداة,milling,
+Cutting Data,بيانات القطع,tool dialog,
+New Tool,أداة جديدة,tool library,
+Relative size box,صندوق بمقاس نسبي,stock,
+Fixed size box,صندوق بمقاس ثابت,stock,
+Machine the Other Side,تشغيل آلي للجانب الآخر,command,
+post,المعالج اللاحق,Pick the Post: the file for one machine,context: machining
+Post,معالجة,button: writes the G-code,context: button; the command Post Process is معالجة لاحقة
+Output Folder,مجلد الإخراج,field,
+Program Name/Number,اسم / رقم البرنامج,field,
+NC Programs,برامج NC,browser folder,
+Next Move,الحركة التالية,toolpath simulation,
+To End,إلى النهاية,toolpath simulation,
+Play,تشغيل,of a motion or simulation,
+Stop,إيقاف,of a motion or calculation,
+Pause,إيقاف مؤقت,of a motion or calculation,
+Play Once,تشغيل مرة واحدة,animation,
+Mirror Loop,تكرار ذهابًا وإيابًا,animation,
+Loop,تكرار مستمر,plays without end,context: animation; of edges حلقة
+Storyboard Type,نوع لوحة القصة,field,
+Explosion Scale,مقياس التفكيك,field,
+Trail Line Visibility,إظهار خط أثر الحركة,option,
+Duration,المدة,field,
+Video Scope,نطاق الفيديو,field,
+Video Resolution,دقة الفيديو,field,
+File Type,نوع الملف,field,
+Frame Rate,معدل الإطارات,field,
+Save Picture,حفظ الصورة,button,
+Picture Size,حجم الصورة,field,
+Generate Preview,توليد معاينة,button,
+Soft Box,صندوق إضاءة ناعمة,lamp,
+Spot,كشاف,lamp,
+Light,ضوء,general,m.
+Brightness,السطوع,field,
+Reflections,انعكاسات,option,
+Reflection Strength,شدة الانعكاس,field,
+Background,خلفية,general,f.
+Transparent Background,خلفية شفافة,option,
+Focal Length,البُعد البؤري,camera,
+Exposure,التعريض,camera,
+Height Angle,زاوية الارتفاع,lamp,
+New Material,مادة جديدة,button,
+Assign to Selection,تعيين للتحديد,button,
+Apply To,تطبيق على,field,
+Bodies/Components,أجسام / مكونات,option,
+Offset U,إزاحة U,appearance,
+Offset V,إزاحة V,appearance,
+Planar,مستوٍ,projection of an appearance,context: projection of an appearance; the joint type is مستوية
+Cylindrical,أسطواني,general,context: projection of an appearance; the joint type is أسطوانية
+Spherical,كروي,general,
+Update Derive,تحديث الاشتقاق,menu,
+Destination,الوجهة,field,
+Existing Design,تصميم موجود,option,
+Calibrate,معايرة,canvas,
+Canvas Opacity,عتامة الصورة الخلفية,field,
+Activate,تنشيط,component,
+From Bodies,من أجسام,new component,
+Parent,الأصل,the component above,
+Ground to Parent,تثبيت على الأصل,component,
+Edit Feature,تحرير الميزة,menu,
+Edit Sketch,تحرير الاسكتش,menu,
+Explode Text,تفكيك النص,menu,text becomes curves
+Contact Set,مجموعة تلامس,joints,"f., pl. مجموعات تلامس"
+Expression,التعبير,what is typed as a value: d1 * 2,"m., pl. تعبيرات; the expression itself is never translated"
+Comment,تعليق,general,"m., pl. تعليقات"
+Add Series,إضافة سلسلة,configurations,
+Check All,فحص الكل,configurations,
+Description,الوصف,field,
+Location,الموقع,where a file is saved,
+Color,اللون,field,
+Shape,الشكل,field,
+Method,الطريقة,field,
+Magnitude,المقدار,field,
+Middle,الوسط,option,
+Standard,قياسي,option,
+Metric,متري,units,
+Inch,بوصة,units,
+Get Latest,الحصول على أحدث إصدار,linked designs,
+Get Add-Ons,الحصول على إضافات,menu,
+Diagnostics,تشخيص,dialog,
+Save report,حفظ التقرير,button,
+Copy to Clipboard,نسخ إلى الحافظة,button,
+Add to Favorites,إضافة إلى المفضلة,menu,
+Add to My Library,إضافة إلى مكتبتي,menu,
+Keyboard Shortcuts,اختصارات لوحة المفاتيح,menu,
+Snap Points,نقاط الانجذاب,measure,
+AI control,تحكم الذكاء الاصطناعي,general,
+Save key,حفظ المفتاح,button,AI service key
+Run on Startup,تشغيل عند البدء,add-ins,
+Trace the picture,تتبع الصورة,general,
+Style,نمط,of a drawing,
+Representation,التمثيل,drawing view,
+Section Depth,عمق القطاع,drawing,
+Hatch,التهشير,drawing,
+Save as Template,حفظ كقالب,drawing,
+Characteristic,الخاصية,geometric tolerance,
+Roughness,الخشونة,surface,
+Repeats,التكرارات,zebra stripes,
+Lock Stripes,قفل الخطوط,zebra stripes,
+Add Power Flag,إضافة علامة طاقة,schematic,
+Power,طاقة,supply of a circuit,context: electronics; heat a part makes is القدرة
+current,تيار,electricity,context: electronics; the adjective is حالي
+wire,سلك,"schematic, harness","m., pl. أسلاك; a wire on the board is مسار نحاسي"
+differential pair,زوج تفاضلي,electronics,m.
+keep-out,منطقة محظورة,electronics,f.
+Thermals,الوصلات الحرارية,a pad joined to a pour by thin spokes,spokes: أذرع
+Filled,مملوء,copper pour,
+plated,مطلي,hole or pad,f. مطلية
+solder paste,معجون اللحام,electronics,
+unrouted,غير موصّل,net without copper yet,f. غير موصّلة
+sheet pin,طرف ورقة,schematic,
+New Class,فئة جديدة,net classes,
+Approve,اعتماد,accepts a finding,
+Disapprove,إلغاء الاعتماد,takes an acceptance back,
+Fanout,تفريع,electronics,
+set screw,برغي تثبيت بلا رأس,hardware,
+retaining ring,حلقة احتجاز,hardware,"f., pl. حلقات احتجاز"
+bounding box,الصندوق المحيط,general,
+first angle,الزاوية الأولى,projection of a drawing,
+third angle,الزاوية الثالثة,projection of a drawing,
+Setback,مسافة التراجع,field of a hem,context: hem; at a fillet corner تراجع الركن
+Off,متوقف,a state or an option,in an explaining sentence «إيقاف:»
+Off,بلا حد,a limit that is not set,context: limit
+selection field,خانة,the box in a dialog that takes a selection or a value,f.; «انقر فوق خانة «الكائنات»». A text box is مربع نص
+circuit board,لوحة PCB,general,"f., pl. لوحات PCB; not لوحة دوائر"
+Along Vector,على متجه,projection of a curve,
+Paste New,لصق كجديد,menu of a component,
+root,المستوى الأعلى,the top of a design,context: component tree; a gear or thread has جذر
+Pin,تثبيت بدبوس,hold a component where it is,context: component; a design in a list or a tool is تثبيت
+Unpin,نزع الدبوس,let a component move again,context: component; a design in a list or a tool is إلغاء التثبيت
+scratch zone,المنطقة التمهيدية,animation,f.
+cosmetic thread,سن لولبي شكلي,general,m.; the real one is مجسم
+Passthrough,الرؤية التمريرية,VR,f.
+Keying,عزل اللون,VR: green screen,m.
+rim,إطار,the outer ring of a gear or wheel,context: gear
+hub,صُرّة,the middle of a gear or wheel,context: gear; f.
+purple,بنفسجي,projected sketch curves,magenta is أرجواني
+anodized,مؤنود,aluminium,m.
+fiducial,علامة مرجعية,circuit board,f.
+missing file,ملف مفقود,general,m.
+Convection Value,معامل الانتقال بالحمل,field,
+stiffest,الأعلى جساءة,shape study,stiffness = جساءة
+Dissolve,إذابة الميزة,timeline,
+Compute Option,خيار الحساب,field of a pattern,
+Identical,متطابق,Compute Option,
+Aspect Ratio,نسبة العرض إلى الارتفاع,of a picture,context: render
+aspect ratio,نسبة استطالة,of a mesh element,context: mesh
+Lock Aspect Ratio,قفل نسبة الأبعاد,tick box,
+skin,قشرة,the outside layer of a solid,f.
+Physical,فيزيائي,tab and distance type,
+Values For,القيم تخص,field: which line or material the values belong to,
+Modify Geometry,تعديل الأشكال الهندسية,tick box,
+Clear Faces,مسح تحديد الأوجه,button,
+Own table,جدول خاص,multiplier curve,
+Slice alone,وجه القص وحده,slice plane of results,
+Mark as Unused,وضع علامة غير مستخدم,command,context: pin of a schematic
+edges,حواف,plural of حافة,never حوافًا: the word takes no tanween
+broken view,مسقط مختصر,a drawing view,its break is كسر
+seals,حلقات إحكام,hardware,f.
+too hot,ساخن أكثر من اللازم,cooling,not ساخن جدًا

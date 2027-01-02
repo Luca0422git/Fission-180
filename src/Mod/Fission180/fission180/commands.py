@@ -7,8 +7,10 @@ import FreeCADGui as Gui
 
 from . import busy, config, icon_path, log, registry, warn
 from . import design_units
+from . import i18n_qt
 from . import pointer
 from . import vr_beta  # (pure: its texts; FreeCAD and Qt only inside its functions)
+from .i18n import Text, english, pair, shown, tr
 
 
 def active_body():
@@ -191,15 +193,20 @@ def solid_words(msg):
         if not found:
             return msg
         if any(mesh.is_step(obj) and mesh.kind(obj) == lattice.KIND for obj in found):
-            what = ("the body here is a lattice, which is a mesh and no solid. Do this before the lattice: "
-                    "drag the marker in the timeline to just before the Volumetric Lattice step")
+            instead = tr("The body here is a lattice, which is a mesh and no solid. Do this before the lattice: "
+                         "drag the marker in the timeline to just before the Volumetric Lattice step.")
         else:
-            what = ("the body here is a mesh and no solid. Use the tools of the MESH tab, or make a solid "
-                    "of it with MESH > Convert Mesh")
+            instead = tr("The body here is a mesh and no solid. Use the tools of the MESH tab, or make a solid "
+                         "of it with MESH > Convert Mesh.")
+        whole = english(instead).rstrip(".")  # (`msg` has its own full stop)
+        what = whole[0].lower() + whole[1:]
         said = _MAKE_A_SOLID.sub(lambda _found: what, msg)
         at = said.find(what)
         start = said[:at].strip("⚠ ")
-        return said if start else said[:at] + what[0].upper() + said[at + 1:]
+        said = said if start else said[:at] + whole[0] + said[at + 1:]
+        if not isinstance(instead, Text):
+            return said
+        return pair(said, ("⚠ " if said.startswith("⚠") else "") + shown(instead))
     except Exception as exc:
         warn("what a tool needs: %s" % exc)
         return msg
@@ -412,7 +419,7 @@ def _finish_open_dialog():
     except Exception as exc:
         warn("could not finish the change: %s" % exc)
     if Gui.Control.activeDialog():
-        tell("Finish the open command first (OK or Cancel in the panel on the right).")
+        tell(tr("Finish the open command first (OK or Cancel in the panel on the right)."))
         return False
     return True
 
@@ -477,7 +484,7 @@ KEEPS_SKETCH_TOOL = (
 )
 
 
-NOTHING_TO = {"Std_Undo": "Nothing to undo.", "Std_Redo": "Nothing to redo."}
+NOTHING_TO = {"Std_Undo": tr("Nothing to undo."), "Std_Redo": tr("Nothing to redo.")}
 
 
 def _own_tool_running(session, name):
@@ -612,7 +619,7 @@ def make_way_for(name):
 
     if name in search_core.NEVER_ASK:
         # FreeCAD crashes when it only asks this one whether it can run (search_core)
-        tell("%s is a FreeCAD command that cannot run in Fission 180." % name)
+        tell(tr("{command} is a FreeCAD command that cannot run in Fission 180.", command=name))
         log("command %s not run: FreeCAD would crash" % name)
         return False
     try:
@@ -656,7 +663,7 @@ def make_way_for(name):
 
             if preview.dialog_takes(name):
                 if name == "Std_Redo":
-                    tell("Nothing to redo while a command is open: finish or cancel it first.")
+                    tell(tr("Nothing to redo while a command is open: finish or cancel it first."))
                 return False
         except Exception as exc:
             warn("%s with a dialog open: %s" % (name, exc))
@@ -729,7 +736,7 @@ def make_way_for(name):
 
 def _label_of(cmd, name):
     try:
-        return (cmd.getInfo().get("menuText") or name).replace("&", "")
+        return i18n_qt.menu_text(name, cmd.getInfo().get("menuText") or name).replace("&", "")
     except Exception:
         return name
 
@@ -746,7 +753,7 @@ def _on_home(cmd, name):
     except Exception as exc:
         warn("on Home: %s" % exc)
         return False
-    tell("%s works in a design: open one, or click New design." % _label_of(cmd, name))
+    tell(tr("{command} works in a design: open one, or click New design.", command=_label_of(cmd, name)))
     return True
 
 
@@ -760,21 +767,22 @@ def say_why_not(name, label, note=""):
     """Says why `name` (shown as `label`; `note`: its menu entry's) cannot start now. `name` is
     None for an entry whose command this copy does not have."""
     if not name:
-        tell("%s is not part of this copy of Fission 180." % label)
+        tell(tr("{command} is not part of this copy of Fission 180.", command=label))
         return
     from . import search_core
 
     never = search_core.why_never(name)
     if never:
-        tell("%s cannot start now. %s" % (label, never))
+        tell(tr("{command} cannot start now. {why}", command=label, why=never))
     elif App.ActiveDocument is None:
-        tell("%s works in a design: open one, or click New design." % label)
+        tell(tr("{command} works in a design: open one, or click New design.", command=label))
     elif _is_sketch_command(name) and not _in_sketch():
-        tell("%s works inside a sketch: click Create Sketch (or edit a sketch) first." % label)
+        tell(tr("{command} works inside a sketch: click Create Sketch (or edit a sketch) first.", command=label))
     else:
         from . import search_ui
 
-        tell("%s cannot start now. %s" % (label, search_core.why_greyed(name, note, search_ui._facts())))
+        why = search_core.why_greyed(name, note, search_ui._facts())
+        tell(tr("{command} cannot start now. {why}", command=label, why=why))
 
 
 def _design_in_front():
@@ -1033,8 +1041,8 @@ class _Command:
 
 
 class NewDesign(_Command):
-    title = "New Design"
-    tip = "Start a design: creates a document and a body if needed"
+    title = tr("New Design")
+    tip = tr("Start a design: creates a document and a body if needed")
     icon = "design.svg"
 
     def Activated(self):
@@ -1042,8 +1050,8 @@ class NewDesign(_Command):
 
 
 class NewSketch(_Command):
-    title = "Create Sketch"
-    tip = "Create a sketch: click an origin plane or a flat face (creates a body if needed)"
+    title = tr("Create Sketch")
+    tip = tr("Create a sketch: click an origin plane or a flat face (creates a body if needed)")
     icon = "sketch.svg"
 
     def Activated(self):
@@ -1057,8 +1065,8 @@ class NewSketch(_Command):
 
 
 class CommandSearch(_Command):
-    title = "Search Commands"
-    tip = "Find and run any command by name"
+    title = tr("Search Commands")
+    tip = tr("Find and run any command by name")
     icon = "search.svg"
 
     def Activated(self):
@@ -1068,8 +1076,8 @@ class CommandSearch(_Command):
 
 
 class ToggleTimeline(_Command):
-    title = "Toggle Timeline"
-    tip = "Show or hide the feature timeline"
+    title = tr("Toggle Timeline")
+    tip = tr("Show or hide the feature timeline")
     icon = "timeline.svg"
 
     def Activated(self):
@@ -1079,8 +1087,8 @@ class ToggleTimeline(_Command):
 
 
 class ResetShortcuts(_Command):
-    title = "Restore Original Shortcuts"
-    tip = "Undo the Fusion-style shortcut map"
+    title = tr("Restore Original Shortcuts")
+    tip = tr("Undo the Fusion-style shortcut map")
 
     def Activated(self):
         from . import shortcuts
@@ -1089,8 +1097,8 @@ class ResetShortcuts(_Command):
 
 
 class Diagnostics(_Command):
-    title = "Diagnostics"
-    tip = "Show versions and any commands Fission 180 could not find"
+    title = tr("Diagnostics")
+    tip = tr("Show versions and any commands Fission 180 could not find")
 
     def Activated(self):
         from . import diagnostics
@@ -1204,7 +1212,8 @@ def _said(command):
 
     def activated(*args):
         try:
-            title = getattr(command, "title", "") or command.GetResources().get("MenuText", "")
+            resources = getattr(command, "fission180_resources", command.GetResources)  # (i18n_qt: the Texts)
+            title = getattr(command, "title", "") or resources().get("MenuText", "")  # no-tr
         except Exception:
             title = ""
         with busy.command(title):

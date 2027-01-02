@@ -20,6 +20,7 @@ Written from Autodesk's published DXF Reference."""
 import math
 import re
 import struct
+from .i18n import tr
 
 BINARY = b"AutoCAD Binary DXF\r\n\x1a\x00"
 FULL = 2.0 * math.pi
@@ -80,9 +81,9 @@ def _number(value):
     try:
         found = float(value)
     except ValueError:
-        raise DxfError("a number cannot be read (%s)" % str(value)[:20])
+        raise DxfError(tr("a number cannot be read ({text})", text=str(value)[:20]))
     if not math.isfinite(found):
-        raise DxfError("a number cannot be read (%s)" % value)
+        raise DxfError(tr("a number cannot be read ({text})", text=value))
     return found
 
 
@@ -159,7 +160,7 @@ def pairs(data):
     if data.startswith(BINARY):
         return _binary_pairs(data)
     if b"SECTION" not in data[:200000]:
-        raise DxfError("this is not a DXF file")
+        raise DxfError(tr("this is not a DXF file"))
     head = data[:100000]
     lines = data.decode(_encoding(head), "replace").lstrip("\ufeff").splitlines()
     found = []
@@ -169,7 +170,7 @@ def pairs(data):
         except ValueError:
             if found and found[-1] == (0, "EOF"):
                 break
-            raise DxfError("line %d is no DXF" % (i + 1))
+            raise DxfError(tr("line {number} is no DXF", number=i + 1))
         value = lines[i + 1]
         found.append((code, value.strip() if code != 1 else value))
         if code == 0 and found[-1][1] == "EOF":
@@ -180,7 +181,7 @@ def pairs(data):
 def _whole(found):
     """The pairs of a file that has its end; one cut off is never taken for a smaller drawing."""
     if not found or found[-1] != (0, "EOF"):
-        raise DxfError("the file stops early")
+        raise DxfError(tr("the file stops early"))
     return found
 
 
@@ -231,7 +232,7 @@ def _binary_pairs(data):
             if code == 1 and len(found) > 1 and found[-2] == (9, "$ACADVER") and value >= "AC1021":
                 encoding = "utf-8"
     except (struct.error, ValueError, IndexError):
-        raise DxfError("the file stops early")
+        raise DxfError(tr("the file stops early"))
     return _whole(found)
 
 
@@ -352,7 +353,7 @@ class Drawing:
                     self.curves.append((own, moved))
                     self.lines.append(line)
             if len(self.curves) > MOST:
-                raise DxfError("it holds more than %d curves" % MOST)
+                raise DxfError(tr("it holds more than {most} curves", most=MOST))
             if kind == "POLYLINE" and entity.flags(70) & 80:
                 self._count(self.unsupported, "MESH")
         elif kind in ("TEXT", "MTEXT", "ATTRIB", "DIMENSION", "LEADER", "MLEADER", "MULTILEADER"):
@@ -372,7 +373,7 @@ class Drawing:
             self._count(self.unsupported, "INSERT")  # (a block, or a file, that is not here)
             return
         if depth > DEEPEST:
-            raise DxfError("its blocks are in each other without an end")
+            raise DxfError(tr("its blocks are in each other without an end"))
         x, y, z = object_axes(entity.point(210, (0.0, 0.0, 1.0)))
         frame = (x, y, z, (0.0, 0.0, 0.0))
         turn = math.radians(entity.number(50))
@@ -508,7 +509,7 @@ def _spline(entity):
     through = entity.points(11)
     if len(through) >= 2:
         return [("through", through)]
-    raise DxfError("a spline is not complete")
+    raise DxfError(tr("a spline is not complete"))
 
 
 CURVE_OF = {

@@ -9,16 +9,17 @@ import FreeCADGui as Gui
 from . import commands, electronics, electronics_files, electronics_ui, ui_icon_path, warn
 from .compat import QtWidgets
 from .electronics_files import FileError, active
+from .i18n import tr
 
 # Tests put a function here instead of a dialog: () -> path; (start folder) -> folder; ([file names], folder) -> bool
 IMPORT_PICKER = None
 FOLDER_PICKER = None
 ASK_REPLACE = None
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 IMPORT_FILTER = (
-    "KiCad and EAGLE files (*.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd *.kicad_sym *.kicad_mod *.lib *.lbr *.zip);;"
+    tr("KiCad and EAGLE files (*.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd *.kicad_sym *.kicad_mod *.lib *.lbr *.zip);;"
     "KiCad designs (*.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch);;KiCad libraries (*.kicad_sym *.kicad_mod *.lib);;Parts of a website (*.zip);;"
-    "EAGLE files (*.sch *.brd *.lbr);;All files (*)"
+    "EAGLE files (*.sch *.brd *.lbr);;All files (*)")
 )
 
 
@@ -27,17 +28,19 @@ def _pick_folder(start):
         return FOLDER_PICKER(start)
     from . import export_ui
 
-    return export_ui._folder_dialog("Export KiCad Project: choose a folder", start)
+    return export_ui._folder_dialog(tr("Export KiCad Project: choose a folder"), start)
 
 
 def _may_replace(names, folder):
     if ASK_REPLACE is not None:
         return ASK_REPLACE(names, folder)
-    shown = "\n".join(names[:12]) + ("\n... and %d more" % (len(names) - 12) if len(names) > 12 else "")
-    box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Question, "Export KiCad Project",
-                                "These files are in %s already and would be replaced:\n\n%s" % (folder, shown),
+    shown = "\n".join(names[:12])
+    if len(names) > 12:
+        shown = tr("{names}\n... and {count} more", names=shown, count=len(names) - 12)
+    box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Question, tr("Export KiCad Project"),
+                                tr("These files are in {folder} already and would be replaced:\n\n{files}", folder=folder, files=shown),
                                 parent=Gui.getMainWindow())  # fmt: skip
-    replace = box.addButton("Replace", QtWidgets.QMessageBox.AcceptRole)
+    replace = box.addButton(tr("Replace"), QtWidgets.QMessageBox.AcceptRole)
     box.setDefaultButton(box.addButton(QtWidgets.QMessageBox.Cancel))
     box.exec_() if hasattr(box, "exec_") else box.exec()
     return box.clickedButton() is replace
@@ -62,7 +65,7 @@ def pick_import():
         return IMPORT_PICKER()
     prefs = App.ParamGet(PREFS)
     start = prefs.GetString("LastElectronicsFolder", "") or os.path.expanduser("~")
-    path, _ = QtWidgets.QFileDialog.getOpenFileName(Gui.getMainWindow(), "Import Electronics", start, IMPORT_FILTER)
+    path, _ = QtWidgets.QFileDialog.getOpenFileName(Gui.getMainWindow(), tr("Import Electronics"), start, IMPORT_FILTER)
     if path:
         prefs.SetString("LastElectronicsFolder", os.path.dirname(path))
     return path or None
@@ -70,8 +73,8 @@ def pick_import():
 
 class ImportCommand:
     def GetResources(self):
-        return {"MenuText": "Import Electronics", "Pixmap": ui_icon_path("elec_import"),
-                "ToolTip": "Bring a KiCad or EAGLE design, or a library, into the design that is open"}  # fmt: skip
+        return {"MenuText": tr("Import Electronics"), "Pixmap": ui_icon_path("elec_import"),
+                "ToolTip": tr("Bring a KiCad or EAGLE design, or a library, into the design that is open")}  # fmt: skip
 
     def IsActive(self):
         return App.ActiveDocument is not None
@@ -87,13 +90,13 @@ class ImportCommand:
             commands.tell(str(exc))
         except Exception as exc:
             warn("Import Electronics failed: %s" % exc)
-            commands.tell("The file could not be imported: %s" % exc)
+            commands.tell(tr("The file could not be imported: {error}", error=str(exc)))
 
 
 class ExportKiCadCommand:
     def GetResources(self):
-        return {"MenuText": "Export KiCad Project", "Pixmap": ui_icon_path("elec_export_kicad"),
-                "ToolTip": "Write the electronics design as a KiCad project: schematic, board, rules and libraries"}  # fmt: skip
+        return {"MenuText": tr("Export KiCad Project"), "Pixmap": ui_icon_path("elec_export_kicad"),
+                "ToolTip": tr("Write the electronics design as a KiCad project: schematic, board, rules and libraries")}  # fmt: skip
 
     def IsActive(self):
         try:
@@ -112,7 +115,7 @@ class ExportKiCadCommand:
             commands.tell(str(exc))
         except Exception as exc:
             warn("Export KiCad Project failed: %s" % exc)
-            commands.tell("The KiCad project was not written: %s" % exc)
+            commands.tell(tr("The KiCad project was not written: {error}", error=str(exc)))
 
 
 COMMANDS = {

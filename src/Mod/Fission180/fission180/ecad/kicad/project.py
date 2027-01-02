@@ -21,6 +21,7 @@ from pathlib import Path
 from .. import model, together
 from . import kept, old, pieces, sch, sexpr, sym
 from .pieces import KiCadFileError, q
+from ...i18n import tfmt, tjoin, tr, trn
 
 MOST_BYTES = 200_000_000  # of one file
 MOST_LIBRARY = 12_000_000  # of the project's own footprints together: more stays in its files
@@ -40,7 +41,7 @@ class Report:
     name: str = ""
 
     def text(self):
-        return "\n".join(self.notes)
+        return tjoin("\n", self.notes)
 
 
 # ------------------------------------------------------------------------------------------------- reading files
@@ -70,11 +71,11 @@ class Folder:
         if path is None:
             return default
         if path.stat().st_size > MOST_BYTES:
-            raise KiCadFileError("%s is larger than %d MB: that is no file of a design" % (name, MOST_BYTES // 1_000_000))
+            raise KiCadFileError(tr("{file} is larger than {size} MB: that is no file of a design", file=name, size="%d" % (MOST_BYTES // 1_000_000,)))
         try:
             text = path.read_bytes().decode("utf-8-sig")
         except UnicodeDecodeError as problem:
-            raise KiCadFileError("%s is not a text file (or damaged): %s" % (name, problem)) from problem
+            raise KiCadFileError(tr("{name} is not a text file (or damaged): {problem}", name=name, problem=str(problem))) from problem
         self.names.append(name)
         return text
 
@@ -94,22 +95,22 @@ def find(path):
     path = Path(path)
     if path.is_file():
         if path.suffix.lower() not in (".kicad_pro", ".kicad_sch", ".kicad_pcb", ".pro", ".sch", ".kicad_dru", ".kicad_prl"):
-            raise KiCadFileError("%s is no KiCad project: choose its .kicad_pro file or its folder" % path.name)
+            raise KiCadFileError(tr("{file} is no KiCad project: choose its .kicad_pro file or its folder", file=path.name))
         return path.parent, _project_of(path)
     if not path.is_dir():
-        raise KiCadFileError("%s is not there" % path)
+        raise KiCadFileError(tr("{file} is not there", file=path))
     for ending in (".kicad_pro", ".kicad_sch", ".kicad_pcb", ".pro", ".sch"):
         found = sorted(one.stem for one in path.iterdir() if one.suffix.lower() == ending and one.is_file())
         if ending in (".kicad_sch", ".sch") and len(found) > 1 and path.name not in found:
             roots = _roots(path, found, ending)
             if len(roots) > 1:
                 raise KiCadFileError(
-                    "%s has no project file and more than one schematic (%s): choose one of them" % (path.name, ", ".join(roots))
+                    tr("{file} has no project file and more than one schematic ({schematics}): choose one of them", file=path.name, schematics=", ".join(roots))
                 )
             found = roots or found
         if found:
             return path, path.name if path.name in found else found[0]
-    raise KiCadFileError("there is no KiCad project in %s" % (path.name or path))
+    raise KiCadFileError(tr("there is no KiCad project in {folder}", folder=(path.name or path)))
 
 
 def _project_of(path):
@@ -146,8 +147,8 @@ def open_project(path, tell=None):
     files = Folder(folder)
     report = Report(folder=str(folder), name=name)
     if Path(path).suffix.lower() in (".kicad_sch", ".sch") and Path(path).stem != name:
-        report.notes.append("%s is a sheet of the project %s: the whole project is open." % (Path(path).name, name))
-    tell(0.02, "The schematic")
+        report.notes.append(tr("{file} is a sheet of the project {name}: the whole project is open.", file=Path(path).name, name=name))
+    tell(0.02, tr("The schematic"))
     design = model.Design(name=name)
     kicad = design.extra["kicad"] = {}
     _open_rules(design, files, name, report)
@@ -165,15 +166,15 @@ def open_project(path, tell=None):
     else:
         design.schematic = model.Schematic(root=root, sheets={root: model.Sheet()}, project=name)
         blank.append("schematic")
-        report.notes.append("There is no schematic %s: the design starts with an empty one." % root)
-    tell(0.4, "The board")
+        report.notes.append(tr("There is no schematic {file}: the design starts with an empty one.", file=root))
+    tell(0.4, tr("The board"))
     text = files.get(name + ".kicad_pcb")
     if text is not None and "schematic" not in blank and _too_old(text):
-        report.notes.append("The board %s.kicad_pcb is of KiCad 4 or older, which is not read here: only the schematic is open. "
-                            "Saved once with KiCad 5 or newer, the board opens too." % name)  # fmt: skip
+        report.notes.append(tr("The board {name}.kicad_pcb is of KiCad 4 or older, which is not read here: only the schematic is open. "
+                            "Saved once with KiCad 5 or newer, the board opens too.", name=name))  # fmt: skip
         text = None
     elif text is None:
-        report.notes.append("There is no board %s.kicad_pcb: the design starts with an empty one." % name)
+        report.notes.append(tr("There is no board {name}.kicad_pcb: the design starts with an empty one.", name=name))
     if text is None:
         design.board = _blank_board()
         blank.append("board")
@@ -187,11 +188,11 @@ def open_project(path, tell=None):
             design.rules = found.rules
         if "schematic" not in blank and files.path(root) is None:
             old.board_bars(design.board, design.rules)
-    tell(0.85, "The libraries")
+    tell(0.85, tr("The libraries"))
     design.rules.custom = files.get(name + ".kicad_dru") or ""
     _open_libraries(design, files, kicad, report)
     for asked, found in files.changed.items():
-        report.notes.append("The file %s was found as %s." % (asked, found))
+        report.notes.append(tr("The file {asked} was found as {found}.", asked=asked, found=found))
     _say_newer(design, report)
     report.files = sorted(set(files.names))
     report.notes += kept.notes(design)
@@ -217,10 +218,11 @@ def _open_old(files, name, report):
     drawings = old.Drawings(files.get, name, libraries)
     schematic = old.read(_Sheets(files, ".sch"), name + ".sch", drawings, name, report.notes)
     many = len(schematic.sheets)
-    report.notes.insert(0, (
-        "The schematic is of KiCad 5 or older. It is saved in today's format, in %s: the old file%s."
-        % ("%s.kicad_sch" % name if many == 1 else "%d new files" % many, " stays as it is" if many == 1 else "s stay as they are")
-    ))
+    if many == 1:
+        said = tr("The schematic is of KiCad 5 or older. It is saved in today's format, in {file}: the old file stays as it is.", file="%s.kicad_sch" % name)
+    else:
+        said = trn("The schematic is of KiCad 5 or older. It is saved in today's format, in {n} new file: the old files stay as they are.", "The schematic is of KiCad 5 or older. It is saved in today's format, in {n} new files: the old files stay as they are.", many)
+    report.notes.insert(0, said)
     return schematic
 
 
@@ -245,9 +247,9 @@ def _named(read, text, name):
         return read(text)
     except KiCadFileError as problem:
         said = str(problem)
-        raise KiCadFileError(said if said.startswith(name) else "%s: %s" % (name, said)) from problem
+        raise KiCadFileError(said if said.startswith(name) else tfmt("{file}: {problem}", file=name, problem=said)) from problem
     except (ValueError, IndexError, KeyError, TypeError, OverflowError, AttributeError, RecursionError) as problem:
-        raise KiCadFileError("%s cannot be read: %s" % (name, problem)) from problem
+        raise KiCadFileError(tr("{name} cannot be read: {problem}", name=name, problem=str(problem))) from problem
 
 
 def _open_rules(design, files, name, report):
@@ -256,7 +258,7 @@ def _open_rules(design, files, name, report):
     text = files.get(name + ".kicad_pro")
     if text is None:
         if files.path(name + ".pro") is None:
-            report.notes.append("There is no project file %s.kicad_pro: net classes and limits are the usual ones." % name)
+            report.notes.append(tr("There is no project file {name}.kicad_pro: net classes and limits are the usual ones.", name=name))
     else:
         design.rules = _named(pro.read, text, name + ".kicad_pro")
 
@@ -280,8 +282,8 @@ def _other_tops(design, files, name, kicad, report):
     kicad.setdefault("files", {}).update(kept)
     if others:
         report.notes.append(
-            "The project has %d top sheets. %s.kicad_sch is shown here; %s stay as they are and are saved with the project."
-            % (len(others) + 1, name, ", ".join(others))
+            trn("The project has {n} top sheet. {name}.kicad_sch is shown here; {others} stay as they are and are saved with the project.",
+                "The project has {n} top sheets. {name}.kicad_sch is shown here; {others} stay as they are and are saved with the project.", len(others) + 1, name=name, others=", ".join(others))
         )
 
 
@@ -289,7 +291,7 @@ def _say_newer(design, report):
     newest = max([sheet.version for sheet in design.schematic.sheets.values()] or [0])
     if newest > pieces.KICAD_10:
         report.notes.append(
-            "The schematic was made with a KiCad newer than 10. What is new in it is kept, but not shown or checked here."
+            tr("The schematic was made with a KiCad newer than 10. What is new in it is kept, but not shown or checked here.")
         )
 
 
@@ -324,7 +326,7 @@ def _open_libraries(design, files, kicad, report):
         try:
             rows = read_table(text)
         except ValueError as problem:
-            report.notes.append("The list of libraries %s cannot be read (%s): it is left as it is." % (table, problem))
+            report.notes.append(tr("The list of libraries {table} cannot be read ({problem}): it is left as it is.", table=table, problem=str(problem)))
             tables[kind] = text
             continue
         tables[kind] = text
@@ -340,10 +342,10 @@ def _open_libraries(design, files, kicad, report):
                     tables[kind] = _todays(tables[kind], row["name"], local[kind][row["name"]]["file"])
                 except ValueError as problem:
                     asides[place] = row["name"]
-                    report.notes.append('The library "%s" cannot be read: %s' % (row["name"], problem))
+                    report.notes.append(tr('The library "{library}" cannot be read: {problem}', library=row["name"], problem=str(problem)))
                 continue
             if row["type"].lower() != "kicad":
-                report.notes.append('The library "%s" is of the kind %s, which is not read here.' % (row["name"], row["type"]))
+                report.notes.append(tr('The library "{library}" is of the kind {kind}, which is not read here.', library=row["name"], kind=row["type"]))
                 asides[place] = row["name"]
                 continue
             read = _open_symbols if kind == "symbols" else _open_footprints
@@ -351,12 +353,12 @@ def _open_libraries(design, files, kicad, report):
                 read(design, files, row["name"], place, local[kind], large, report, asides)
             except ValueError as problem:
                 asides[place] = row["name"]
-                report.notes.append('The library "%s" cannot be read: %s' % (row["name"], problem))
+                report.notes.append(tr('The library "{library}" cannot be read: {problem}', library=row["name"], problem=str(problem)))
     if large:
-        report.notes.append("Not loaded, because large: %s. The board has its own copy of every footprint it uses." % ", ".join(large))
+        report.notes.append(tr("Not loaded, because large: {libraries}. The board has its own copy of every footprint it uses.", libraries=", ".join(large)))
     if elsewhere:
         names = ", ".join(sorted(set(elsewhere)))
-        report.notes.append("These libraries lie outside of the project and are not loaded: %s." % names)
+        report.notes.append(tr("These libraries lie outside of the project and are not loaded: {libraries}.", libraries=names))
     used = {symbol.library for symbol in design.schematic.symbols.values()}
     used |= {part.symbol.split(":", 1)[0] for sheet in design.schematic.sheets.values() for part in sheet.symbols}
     used |= {one.library for one in design.board.footprints}
@@ -368,7 +370,7 @@ def _open_old_symbols(design, files, name, place, local, report):
     """A library of KiCad 5 or older: it is saved in today's format beside the old file."""
     text = files.get(place)
     if text is None:
-        raise KiCadFileError("%s is missing" % place)
+        raise KiCadFileError(tr("{file} is missing", file=place))
     said = old.read_descriptions(files.get(re.sub(r"\.lib\Z", "", place) + ".dcm") or "")
     design.library.symbols += _named(lambda text: old.read_symbols(text, name, said, place, report.notes), text, place)
     local[name] = {"file": re.sub(r"\.lib\Z", "", place) + ".kicad_sym", "version": 0, "extra": []}
@@ -387,7 +389,7 @@ def _todays(table, name, file):
 def _open_symbols(design, files, name, place, local, _large, _report, _asides):
     text = files.get(place)
     if text is None:
-        raise KiCadFileError("%s is missing" % place)
+        raise KiCadFileError(tr("{file} is missing", file=place))
     library = _named(lambda text: sym.read(text, name), text, place)
     local[name] = {"file": place, "version": library.version, "extra": library.extra}
     design.library.symbols += library.symbols
@@ -398,7 +400,7 @@ def _open_footprints(design, files, name, place, local, large, report, asides):
 
     folder = files.folder / place
     if not folder.is_dir():
-        raise KiCadFileError("the folder %s is missing" % place)
+        raise KiCadFileError(tr("the folder {folder} is missing", folder=place))
     found = sorted(one for one in folder.iterdir() if one.suffix == ".kicad_mod" and one.is_file())
     if sum(one.stat().st_size for one in found) > MOST_LIBRARY:
         large.append(name)
@@ -410,7 +412,7 @@ def _open_footprints(design, files, name, place, local, large, report, asides):
         try:
             footprint = _named(mod.read, files.get(file), file)
         except ValueError as problem:
-            report.notes.append("One footprint is left out: %s" % problem)
+            report.notes.append(tr("One footprint is left out: {problem}", problem=str(problem)))
             asides[file] = name
             continue
         footprint.name, footprint.library = one.stem, name
@@ -424,7 +426,7 @@ def open_library(path):
     path = Path(path)
     report = Report(folder=str(path.parent), name=path.stem)
     if not path.exists():
-        raise KiCadFileError("%s is not there" % path)
+        raise KiCadFileError(tr("{file} is not there", file=path))
     library = model.Library(name=path.stem, source=path.name)
     if path.suffix == ".kicad_sym":
         library = _named(lambda text: sym.read(text, path.stem), Folder(path.parent).get(path.name), path.name)
@@ -444,7 +446,7 @@ def open_library(path):
             except KiCadFileError as problem:
                 if path.is_file():
                     raise
-                report.notes.append("Left out: %s" % problem)
+                report.notes.append(tr("Left out: {problem}", problem=str(problem)))
                 continue
             footprint.name, footprint.library = one.stem, inside
             library.footprints.append(footprint)
@@ -455,14 +457,14 @@ def open_library(path):
             try:
                 part, _said = open_library(one)
             except KiCadFileError as problem:
-                report.notes.append("Left out: %s" % problem)
+                report.notes.append(tr("Left out: {problem}", problem=str(problem)))
                 continue
             library.symbols += part.symbols
             library.footprints += part.footprints
         if not found:
-            raise KiCadFileError("there is no KiCad library in %s" % path.name)
+            raise KiCadFileError(tr("there is no KiCad library in {folder}", folder=path.name))
     else:
-        raise KiCadFileError("%s is no KiCad library: a .kicad_sym file or a .pretty folder is one" % path.name)
+        raise KiCadFileError(tr("{file} is no KiCad library: a .kicad_sym file or a .pretty folder is one", file=path.name))
     return library, report
 
 
@@ -493,7 +495,7 @@ def _renamed_sheets(schematic, name, report):
         taken.add(made.lower())
         new[key] = made
         if made != key and key != schematic.root:
-            report.notes.append("The sheet file %s is saved as %s, inside the project's folder." % (key, made))
+            report.notes.append(tr("The sheet file {file} is saved as {new}, inside the project's folder.", file=key, new=made))
     schematic.sheets = {new[key]: sheet for key, sheet in schematic.sheets.items()}
     schematic.root, schematic.project = new[schematic.root], name
     for sheet in schematic.sheets.values():
@@ -508,7 +510,7 @@ def save_project(design, folder, name="", version=0, look=False, tell=None):
     are those that are there already and would be replaced (to ask the person first). tell(fraction, text) is called
     before each step and never once files are being put in their places: what it raises stops the saving with nothing done."""
     tell = tell or _quiet
-    tell(0.02, "The schematic")
+    tell(0.02, tr("The schematic"))
     folder = Path(folder)
     report = Report(folder=str(folder))
     name = report.name = safe_name(posixpath.basename(sch.clean(name or design.schematic.project or design.name)))
@@ -521,21 +523,21 @@ def save_project(design, folder, name="", version=0, look=False, tell=None):
     _missing_sheets(schematic, folder, texts, report)
     from . import pcb, pro
 
-    tell(0.3, "The board")
+    tell(0.3, tr("The board"))
     if "board" not in blank:
         texts[name + ".kicad_pcb"], notes = pcb.save(design.board, design.rules)
         report.notes += notes
     texts[name + ".kicad_pro"] = _project_text(pro.write(design.rules, name), schematic, name, "schematic" in blank)
     if design.rules.custom:
         texts[name + ".kicad_dru"] = design.rules.custom
-    tell(0.7, "The libraries")
+    tell(0.7, tr("The libraries"))
     _library_texts(design, kicad, version, texts, report, Folder(folder))
     _leave_unchanged(design, folder, texts)
     _missing_models(design, folder, report)
     for place, library in sorted((kicad.get("asides") or {}).items()):
         if not (folder / place).exists():
-            report.notes.append('%s (library "%s") was not loaded, so it is not in this folder: copy it from the old one.' % (place, library))
-    tell(0.95, "The files")
+            report.notes.append(tr('{file} (library "{library}") was not loaded, so it is not in this folder: copy it from the old one.', file=place, library=library))
+    tell(0.95, tr("The files"))
     report.files = _write_all(folder, texts, look)
     return report
 
@@ -544,7 +546,7 @@ def _missing_sheets(schematic, folder, texts, report):
     for sheet in schematic.sheets.values():
         for box in sheet.sheets:
             if box.file and box.file not in texts and not (folder / box.file).is_file():
-                report.notes.append('The sheet "%s" still has no file: %s.' % (box.name, box.file))
+                report.notes.append(tr('The sheet "{sheet}" still has no file: {file}.', sheet=box.name, file=box.file))
 
 
 def _missing_models(design, folder, report):
@@ -556,8 +558,10 @@ def _missing_models(design, folder, report):
             if place and not (folder / place).is_file():
                 gone.add(place)
     if gone:
-        shown = ", ".join(sorted(gone)[:5]) + (" and %d more" % (len(gone) - 5) if len(gone) > 5 else "")
-        report.notes.append("3D models that belong in this folder too, to be copied from the old one: %s." % shown)
+        files = ", ".join(sorted(gone)[:5])
+        if len(gone) > 5:
+            files = tr("{names} and {count} more", names=files, count="%d" % (len(gone) - 5))
+        report.notes.append(tr("3D models that belong in this folder too, to be copied from the old one: {files}.", files=files))
 
 
 def _project_text(text, schematic, name, blank=False):
@@ -620,7 +624,7 @@ def _table(text, there, tag, rows, report):
     places = {row["name"]: _local(row["uri"]) for row in read_table(text)} if text else {}
     for name, file in rows:
         if name in places and places[name] != file:
-            report.notes.append('The list of libraries has a library "%s" at another place: ours is in %s, choose in KiCad which one counts.' % (name, file))
+            report.notes.append(tr('The list of libraries has a library "{name}" at another place: ours is in {file}, choose in KiCad which one counts.', name=name, file=file))
     return text if text and all(name in places for name, _file in rows) else _longer_table(text, tag, rows)
 
 
@@ -716,7 +720,7 @@ def _longer_table(text, tag, rows, nodes=()):
     for name, file in rows:
         if name not in known:
             uri = "${KIPRJMOD}/" + file
-            more = [["type", q("KiCad")], ["uri", q(uri)], ["options", q("")], ["descr", q("Made with Fission 180")]]
+            more = [["type", q("KiCad")], ["uri", q(uri)], ["options", q("")], ["descr", q("Made with Fission 180")]]  # no-tr
             tree.append(["lib", ["name", q(name)]] + more)
     tree += nodes
     return _table_text(tree, tag)
@@ -739,7 +743,7 @@ def _write_all(folder, texts, look=False):
     for name, text in sorted(texts.items()):
         goal = top / name
         if not goal.parent.resolve().is_relative_to(top) or ".." in Path(name).parts or Path(name).is_absolute():
-            raise KiCadFileError("%s would lie outside of the folder %s: nothing was saved" % (name, folder))
+            raise KiCadFileError(tr("{file} would lie outside of the folder {folder}: nothing was saved", file=name, folder=folder))
         data = text.encode("utf-8", "surrogatepass")
         try:
             if goal.is_file() and not goal.is_symlink() and goal.read_bytes() == data:
@@ -751,7 +755,7 @@ def _write_all(folder, texts, look=False):
         return [goal.relative_to(top).as_posix() for goal in goals if goal.exists()]
     for goal in goals:
         if goal.is_dir():
-            raise KiCadFileError("%s is a folder, a file has to go there: nothing was saved" % goal.name)
+            raise KiCadFileError(tr("{name} is a folder, a file has to go there: nothing was saved", name=goal.name))
         goal.parent.mkdir(parents=True, exist_ok=True)
     together.write(goals)
     return [goal.relative_to(top).as_posix() for goal in goals]

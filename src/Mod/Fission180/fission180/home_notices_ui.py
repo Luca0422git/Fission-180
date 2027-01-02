@@ -8,6 +8,9 @@ docs/fission180/dev/briefs/beta-release.md, R2 and R4):
         Welcome to Fission 180 0.1.0-beta. It works like Fusion: the ribbon, the timeline, S for
         search. This is a beta: save often.   [Cheat sheet] [Open an example]
         [Report a problem] [x]
+  * the first time Fission 180 starts in another language than English (language_ui.py):
+        Fission 180 ist jetzt auf Deutsch. ... / Fission 180 is now in German. Change it in
+        Preferences.   [English] [Preferences] [x]
 No popup, no tour. home_ui.HomeView holds one Notices widget; each line hides itself when
 there is nothing to say. The rules are notices_core.py, the crash log is crashlog.py.
 
@@ -21,10 +24,11 @@ import shutil
 from . import ROOT, __version__, log, warn
 from . import notices_core as core
 from .compat import QtCore, QtGui, QtWidgets
-from . import layout_items, screens
+from . import language_fonts, layout_items, screens
+from .i18n import tr
 
 ROOT_OF_MODULE = os.path.dirname(ROOT)  # src/Mod/Fission180 (installed: Mod/Fission180)
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 OPEN_URL = None
 
 # the recovery banner's look (home_ui: #Fission180HomeRecovery); %s is the line's object name
@@ -122,29 +126,37 @@ class Notices(QtWidgets.QWidget):
         self.crash = Line(
             "Fission180HomeCrash",
             [
-                ("Report it", "Fission180HomeCrashReport", report),
-                ("Dismiss", "Fission180HomeCrashDismiss", self.dismiss_crash),
+                (tr("Report it"), "Fission180HomeCrashReport", report),
+                (tr("Dismiss"), "Fission180HomeCrashDismiss", self.dismiss_crash),
             ],
         )
         self.crash.text.setText(core.CRASH_TEXT)
         self.welcome = Line(
             "Fission180HomeWelcome",
             [
-                ("Cheat sheet", "Fission180HomeWelcomeSheet", open_cheat_sheet),
-                ("Open an example", "Fission180HomeWelcomeExample", open_example),
-                ("Report a problem", "Fission180HomeWelcomeReport", report),
+                (tr("Cheat sheet"), "Fission180HomeWelcomeSheet", open_cheat_sheet),
+                (tr("Open an example"), "Fission180HomeWelcomeExample", open_example),
+                (tr("Report a problem"), "Fission180HomeWelcomeReport", report),
                 ("x", "Fission180HomeWelcomeClose", self.close_welcome),
             ],
         )
         close = self.welcome.buttons["Fission180HomeWelcomeClose"]
         close.setFixedWidth(28)
         close.setStyleSheet("padding: 4px 0px;")
-        close.setToolTip("Hide this for good")
+        close.setToolTip(tr("Hide this for good"))
         self.welcome.text.setText(core.welcome_text(__version__))
         if not core.module_file(ROOT_OF_MODULE, core.EXAMPLE_FILE):
             self.welcome.buttons["Fission180HomeWelcomeExample"].hide()  # not installed: no button
+        self.no_font = Line("Fission180HomeNoFont", [])  # (the window's language has no font here)
+        self.no_font.text.setText(language_fonts.lacking())
+        from . import language_ui
+
+        self.language = language_ui.Notice(Line)
         column.addWidget(self.crash)
+        column.addWidget(self.no_font)
+        column.addWidget(self.language.line)
         column.addWidget(self.welcome)
+        self.no_font.setVisible(bool(language_fonts.lacking()))
         self.refresh()
 
     def refresh(self):
@@ -158,6 +170,7 @@ class Notices(QtWidgets.QWidget):
         except Exception as exc:
             warn("home notices: crash line: %s" % exc)
         try:
+            self.language.refresh()
             self.welcome.setVisible(welcome().visible())
         except RuntimeError:
             return
@@ -230,7 +243,7 @@ class CheatSheet(QtWidgets.QDialog):
     def __init__(self, parent, markdown):
         super().__init__(parent)
         self.setObjectName("Fission180CheatSheet")
-        self.setWindowTitle("Fission 180 cheat sheet")
+        self.setWindowTitle(tr("Fission 180 cheat sheet"))
         self.resize(*_size_on(parent, 820, 700))
         column = QtWidgets.QVBoxLayout(self)
         self.browser = QtWidgets.QTextBrowser()
@@ -241,7 +254,7 @@ class CheatSheet(QtWidgets.QDialog):
         column.addWidget(self.browser, 1)
         row = QtWidgets.QHBoxLayout()
         row.addStretch(1)
-        close = QtWidgets.QPushButton("Close")
+        close = QtWidgets.QPushButton(tr("Close"))
         close.setObjectName("Fission180CheatSheetClose")
         close.clicked.connect(self.close)
         row.addWidget(close)

@@ -15,6 +15,7 @@ from . import gerber, stroke_font
 from .model import TextStyle
 from .place import cos_sin, footprint_matrix, apply
 from .units import INCH
+from ..i18n import tr
 
 
 @dataclass
@@ -69,7 +70,7 @@ def holes(board, notes=None):
     for via in board.vias:
         if via.drill <= 0:
             if notes is not None:
-                notes.append("A via at %s has no drill size: it is not in the drill file." % _where(via.x, via.y))
+                notes.append(tr("A via at {position} has no drill size: it is not in the drill file.", position=_where(via.x, via.y)))
             continue
         ends = (1, len(copper))
         if via.kind != "through" and all(name in copper for name in via.layers):
@@ -80,7 +81,7 @@ def holes(board, notes=None):
         for pad in placed.pads:
             if pad.drill <= 0 or pad.kind in ("smd", "edge"):
                 if pad.drill > 0 and notes is not None:
-                    notes.append("Pad %s of %s has a hole, but is a pad for soldering on top: the hole is not drilled." % (pad.number, placed.reference))
+                    notes.append(tr("Pad {number} of {part} has a hole, but is a pad for soldering on top: the hole is not drilled.", number=pad.number, part=placed.reference))
                 continue
             x, y = apply(matrix, pad.x, pad.y)
             hole = Hole(x, y, pad.drill, plated=pad.kind != "npth", layers=(1, len(copper)), use="component",
@@ -192,16 +193,16 @@ def _excellon(design, found, pair, plating, options):
     date = options.date or gerber._now(options)
     lines = [
         "M48",
-        "; DRILL file Fission 180 %s date %s" % (options.version, date[:19]),
-        "; FORMAT={-:-/ absolute / %s / decimal}" % ("metric" if metric else "inch"),
-        "; #@! TF.CreationDate,%s" % date,
-        "; #@! TF.GenerationSoftware,%s,%s,%s" % (gerber.SOFTWARE + (options.version,)),
-        "; #@! TF.FileFunction,%s" % _function(design, pair, plating),
+        "; DRILL file Fission 180 %s date %s" % (options.version, date[:19]),  # no-tr
+        "; FORMAT={-:-/ absolute / %s / decimal}" % ("metric" if metric else "inch"),  # no-tr
+        "; #@! TF.CreationDate,%s" % date,  # no-tr
+        "; #@! TF.GenerationSoftware,%s,%s,%s" % (gerber.SOFTWARE + (options.version,)),  # no-tr
+        "; #@! TF.FileFunction,%s" % _function(design, pair, plating),  # no-tr
         "FMAT,2",
         "METRIC" if metric else "INCH",
     ]
     for tool in tools:
-        lines.append("; #@! TA.AperFunction,%s" % _use(tool, pair, len(design.board.copper)))
+        lines.append("; #@! TA.AperFunction,%s" % _use(tool, pair, len(design.board.copper)))  # no-tr
         lines.append("T%dC%s" % (tool.number, "%.3f" % (tool.size / 1e6) if metric else "%.4f" % (tool.size / INCH)))
     lines += ["%", "G90", "G05"]
 
@@ -256,7 +257,9 @@ def _mark(index, r):
 
 
 def drill_map(design, options=None):
-    """A drawing for people: the outline, a sign for each tool at its holes, and the table of the tools."""
+    """A drawing for people: the outline, a sign for each tool at its holes, and the table of the tools. In English, whatever
+    the window's language: it goes to the board house, and the letters of a stroke font are few."""
+    # no-tr: begin
     options = options or Options()
     layers = gerber.Layers(design)
     ops = layers.ops("Edge.Cuts")
@@ -287,5 +290,6 @@ def drill_map(design, options=None):
             " (%d slot%s)" % (slots, "" if slots == 1 else "s") if slots else "", "" if tool.plated else ", not plated",
         )  # fmt: skip
         put(stroke_font.strokes(text, style), box[0] + 3_000_000, y)
+    # no-tr: end
     opts = gerber.Options(origin=options.origin, date=options.date, version=options.version)
     return gerber.write(design, ops, opts, "Drillmap")

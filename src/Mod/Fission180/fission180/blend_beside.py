@@ -25,6 +25,7 @@ import math
 import FreeCAD as App
 
 from . import blend, edge_faces, edge_kind, failed_steps, log, shape_read, tries_outside
+from .i18n import known_text, tr
 
 AT = (0.02, 0.2, 0.4, 0.6, 0.8, 0.98)  # the places of an edge that are looked at
 SHARE = 0.95  # of the radius a face bends with, or of the way along the edge
@@ -262,12 +263,12 @@ def made(kind, shape, items, work, within=None):
     items = [[int(index), float(a), float(b)] for index, a, b in items]
     question = [__name__, "tried", [shape], [kind, items]]
     try:
-        key = ("" if within is None else "within %g s: " % within) + named(kind, shape, items)
+        key = ("" if within is None else "within %g s: " % within) + named(kind, shape, items)  # no-tr
         return tries_outside.vetted(key, question, work, within or _patience(shape))
     except tries_outside.Fatal:
         from . import fillet_sets
 
-        raise fillet_sets.KernelError("OpenCASCADE never comes back from it")
+        raise fillet_sets.KernelError(tr("OpenCASCADE never comes back from it"))
 
 
 def round_edges(shape, edges, radius):
@@ -287,8 +288,8 @@ def tried(shapes, kind, items):
 
 
 # -- all of a dialog's size in one question ----------------------------------------------------------
-GAVE_UP = "This size is too big here, or one that FreeCAD's geometry kernel gives up on."
-WHOLE = "all of it: "
+GAVE_UP = tr("This size is too big here, or one that FreeCAD's geometry kernel gives up on.")
+WHOLE = "all of it: "  # no-tr (how a key begins)
 _TOLD = []  # [[shape, key, None while it is asked, else "" (it fits) or why it does not]], newest first
 
 
@@ -358,7 +359,7 @@ def heard(key, answer):
         return tries_outside.heard(key, answer)
     for known in _TOLD:
         if known[1] == key and known[2] is None and answer.fits is not None:
-            known[2] = "" if answer.fits else answer.why or GAVE_UP
+            known[2] = "" if answer.fits else known_text(answer.why) or GAVE_UP
             return True
     return False
 
@@ -374,9 +375,20 @@ def told(kind, shape, spec, groups, refs2, features, features2, route_only):
 # -- FreeCAD's own steps -----------------------------------------------------------------------------
 STEPS = {"PartDesign::Fillet": "fillet", "PartDesign::Chamfer": "chamfer"}
 SIZES = {"fillet": ("Radius",), "chamfer": ("Size", "Size2"), "angle": ("Size", "Angle")}
-NEVER_ENDS = (
-    "FreeCAD's geometry kernel never finishes this %s of %s, so it was not made. Use a slightly smaller or larger size."
-)
+
+
+def _never_ends(kind, size):
+    if kind == "fillet":
+        return tr(
+            "FreeCAD's geometry kernel never finishes this fillet of {size}, so it was not made. "
+            "Use a slightly smaller or larger size.",
+            size=size,
+        )
+    return tr(
+        "FreeCAD's geometry kernel never finishes this chamfer of {size}, so it was not made. "
+        "Use a slightly smaller or larger size.",
+        size=size,
+    )
 
 
 def _now(step, prop):
@@ -439,7 +451,7 @@ def comes_back(step):
         tries_outside.vetted(named(kind, shape, items, flip), ask, lambda: None, _patience(shape))
         return ""
     except tries_outside.Fatal:
-        return NEVER_ENDS % ("fillet" if kind == "fillet" else "chamfer", blend.size_text(items[0][1], step.Document))
+        return _never_ends(kind, blend.size_text(items[0][1], step.Document))
 
 
 def stepped(shapes, type_id, numbers, props):
@@ -487,7 +499,7 @@ class _Watch:
                 failed_steps.not_tried(step, why)
                 log("%s: %s" % (step.Label, why))
         except tries_outside.Later:
-            why = "It is being tried."  # (a dialog, which makes it again when that is heard)
+            why = "It is being tried."  # no-tr (a dialog, which makes it again when that is heard)
         except Exception as exc:
             log("%s: not looked at before it is computed: %s" % (step.Label, exc))
             return

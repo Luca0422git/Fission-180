@@ -19,16 +19,17 @@ import FreeCADGui as Gui
 from . import neon_qss_panels, sketch_mode, theme, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
+from .i18n import tjoin, tr, trn
 
 ROWS = [
-    ("grid", "Sketch Grid", "Show the grid on the sketch plane"),
-    ("snap", "Snap", "Snap the pointer to the grid"),
-    ("slice", "Slice", "Cut away the part in front of the sketch plane so the sketch is visible"),
-    ("profile", "Show Profile", "Shade closed areas (profiles) light blue"),
-    ("points", "Show Points", "Show the sketch points"),
-    ("dimensions", "Show Dimensions", "Show the sketch dimensions"),
-    ("constraints", "Show Constraints", "Show the constraint symbols"),
-    ("projected", "Show Projected Geometries", "Show geometry projected from the part"),
+    ("grid", tr("Sketch Grid"), tr("Show the grid on the sketch plane")),
+    ("snap", tr("Snap"), tr("Snap the pointer to the grid")),
+    ("slice", tr("Slice", about="show a sketch with the part cut open at its plane"), tr("Cut away the part in front of the sketch plane so the sketch is visible")),
+    ("profile", tr("Show Profile"), tr("Shade closed areas (profiles) light blue")),
+    ("points", tr("Show Points"), tr("Show the sketch points")),
+    ("dimensions", tr("Show Dimensions"), tr("Show the sketch dimensions")),
+    ("constraints", tr("Show Constraints"), tr("Show the constraint symbols")),
+    ("projected", tr("Show Projected Geometries"), tr("Show geometry projected from the part")),
 ]
 
 STYLE = """
@@ -79,7 +80,7 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
         outer = QtWidgets.QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 6)
         outer.setSpacing(2)
-        title = QtWidgets.QLabel("SKETCH PALETTE")
+        title = QtWidgets.QLabel(tr("SKETCH PALETTE"))
         title.setProperty("role", "title")
         outer.addWidget(title)
 
@@ -89,7 +90,7 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
 
         self.section = QtWidgets.QToolButton()
         self.section.setProperty("role", "section")
-        self.section.setText("▾ Options")
+        self.section.setText(tr("▾ Options"))
         self.section.setCheckable(True)
         self.section.setChecked(True)
         self.section.toggled.connect(self._fold)
@@ -104,9 +105,9 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
 
         self.construction = self._tool_button(
             "sk_line",
-            "Construction (X): turn the selected curves into construction "
+            tr("Construction (X): turn the selected curves into construction "
             "curves, or (nothing selected) draw new curves as construction. "
-            "Orange while new curves are construction.",
+            "Orange while new curves are construction."),
         )
         self.construction.setObjectName("Fission180PaletteConstruction")
         self.construction.setCheckable(True)
@@ -116,9 +117,9 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
         # lines drawn from now on
         self.centerline = self._tool_button(
             "dw_centerline",
-            "Centerline: turn the selected lines into centerlines (dashed), or (nothing "
+            tr("Centerline: turn the selected lines into centerlines (dashed), or (nothing "
             "selected) draw new lines as centerlines. A dimension to a centerline is a "
-            "diameter; Revolve takes a sketch's one centerline as its axis.",
+            "diameter; Revolve takes a sketch's one centerline as its axis."),
         )
         self.centerline.setObjectName("Fission180PaletteCenterline")
         self.centerline.setCheckable(True)
@@ -131,17 +132,17 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
         row.addWidget(self.construction)
         row.addWidget(self.centerline)
         row.addStretch(1)
-        form.addRow("Linetype", linetype)
+        form.addRow(tr("Linetype"), linetype)
         self._mode = self.construction.isChecked()
         self._mode_timer = QtCore.QTimer(self)
         self._mode_timer.setInterval(300)
         self._mode_timer.timeout.connect(self._refresh_mode)
         self._mode_timer.start()
 
-        self.look_at = self._tool_button("nav_lookat", "Look straight at the sketch")
+        self.look_at = self._tool_button("nav_lookat", tr("Look straight at the sketch"))
         self.look_at.setObjectName("Fission180PaletteLookAt")
         self.look_at.clicked.connect(lambda: QtCore.QTimer.singleShot(0, session.look_at))
-        form.addRow("Look At", self.look_at)
+        form.addRow(tr("Look At"), self.look_at)
 
         self.boxes = {}
         for key, label, tip in ROWS:
@@ -159,20 +160,20 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
         from . import sketch3d_ui
 
         tip = (
-            "Draw lines and splines in 3D: the manipulator's planes choose the plane the "
-            "next point goes on; a click on a 3D point shows arrows to move it"
+            tr("Draw lines and splines in 3D: the manipulator's planes choose the plane the "
+            "next point goes on; a click on a 3D point shows arrows to move it")
         )
         self.sketch3d = QtWidgets.QCheckBox()
         self.sketch3d.setObjectName("Fission180Palette_sketch3d")
         self.sketch3d.setChecked(sketch3d_ui.is_on(session))
         self.sketch3d.setToolTip(tip)
         self.sketch3d.toggled.connect(self._sketch3d)
-        label3d = QtWidgets.QLabel("3D Sketch")
+        label3d = QtWidgets.QLabel(tr("3D Sketch"))
         label3d.setToolTip(tip)
         form.addRow(label3d, self.sketch3d)
         outer.addWidget(self.body)
 
-        self.finish = QtWidgets.QPushButton("Finish Sketch")
+        self.finish = QtWidgets.QPushButton(tr("Finish Sketch"))
         self.finish.setProperty("role", "finish")
         self.finish.setObjectName("Fission180PaletteFinish")
         self.finish.clicked.connect(lambda: self._later("Fission180_FinishSketch"))
@@ -222,7 +223,7 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
 
     def _fold(self, open_):
         self.body.setVisible(open_)
-        self.section.setText(("▾ " if open_ else "▸ ") + "Options")
+        self.section.setText(tr("▾ Options") if open_ else tr("▸ Options"))
 
     def _construction_clicked(self, *_):
         # the button shows the drawing mode; FreeCAD's command decides (selected curves
@@ -315,10 +316,10 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
                 from . import commands
 
                 commands.tell(
-                    "New curves are construction curves (orange, no profiles). "
-                    "X again (or Linetype in the palette) for normal curves."
+                    tr("New curves are construction curves (orange, no profiles). "
+                    "X again (or Linetype in the palette) for normal curves.")
                     if mode
-                    else "New curves are normal curves again."
+                    else tr("New curves are normal curves again.")
                 )
         except Exception as exc:
             self._mode_timer.stop()
@@ -396,14 +397,16 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
 
 
 FREEDOM_TIP = (
-    "How many ways the sketch's curves can still move or change size (degrees of "
-    "freedom). Add dimensions and constraints until it says Fully constrained."
+    tr("How many ways the sketch's curves can still move or change size (degrees of "
+    "freedom). Add dimensions and constraints until it says Fully constrained.")
 )
-LOOSE_TIP = FREEDOM_TIP + " Click to select the curves and points that can still move."
+LOOSE_TIP = tjoin(
+    " ", [FREEDOM_TIP, tr("Click to select the curves and points that can still move.")]
+)
 BAD_TIP = (
-    "Click to see which constraints, highlighted in the sketch. #100 is the constraint's "
+    tr("Click to see which constraints, highlighted in the sketch. #100 is the constraint's "
     "place in the sketch's constraint list, counted from 0, as the AI tools and the timeline "
-    "number them."
+    "number them.")
 )
 
 
@@ -459,7 +462,7 @@ def _solver_failed(label=None):
         if label is None:
             return False
         failed = QtCore.QCoreApplication.translate(
-            "SketcherGui::ViewProviderSketch", "Solver failed to converge"
+            "SketcherGui::ViewProviderSketch", "Solver failed to converge"  # no-tr
         )
         return label.text().strip() == failed
     except Exception:
@@ -480,12 +483,25 @@ def show_bad_constraints(sketch):
         if partial:
             indices = partial
             named, _n = sketch_explain.words(sketch, partial)
-            text = "The sketch has %s%s%s, highlighted: together they say part of the same " \
-                "thing. Delete one of them." % (
-                    "a partly redundant constraint" if len(partial) == 1
-                    else "partly redundant constraints",
-                    (" (%s)" % named) if named else "",
-                    " " + ", ".join("#%d" % i for i in partial),
+            numbers = ", ".join("#%d" % i for i in partial)
+            if named:
+                text = trn(
+                    "The sketch has a partly redundant constraint ({names}) {numbers}, highlighted: together they say part of the same "
+                    "thing. Delete one of them.",
+                    "The sketch has partly redundant constraints ({names}) {numbers}, highlighted: together they say part of the same "
+                    "thing. Delete one of them.",
+                    len(partial),
+                    names=named,
+                    numbers=numbers,
+                )
+            else:
+                text = trn(
+                    "The sketch has a partly redundant constraint {numbers}, highlighted: together they say part of the same "
+                    "thing. Delete one of them.",
+                    "The sketch has partly redundant constraints {numbers}, highlighted: together they say part of the same "
+                    "thing. Delete one of them.",
+                    len(partial),
+                    numbers=numbers,
                 )
     if indices:
         commands.tell(text)
@@ -495,8 +511,7 @@ def show_bad_constraints(sketch):
     if state["dof"] and state["dof"] > 0 and not state["failed"]:
         Gui.runCommand("Sketcher_SelectElementsWithDoFs")
         commands.tell(
-            "The curves and points that can still move are selected (%d left to define)."
-            % state["dof"]
+            tr("The curves and points that can still move are selected ({count} left to define).", count=state["dof"])
         )
         return True
     return False
@@ -539,13 +554,13 @@ class FeatureOptions(QtWidgets.QWidget):
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 2)
         layout.setSpacing(2)
-        self.header = QtWidgets.QLabel("▾ Feature Options")
+        self.header = QtWidgets.QLabel(tr("▾ Feature Options"))
         self.header.setObjectName("Fission180PaletteFeaturesTitle")
         neon_qss_panels.style(self.header, "font-weight: bold; padding: 4px 6px;", "caption")
         layout.addWidget(self.header)
         self.kind = QtWidgets.QLabel("")
         self.kind.setObjectName("Fission180PaletteFeaturesKind")
-        neon_qss_panels.style(self.kind, "padding: 0 10px; color: #c9d1dc;", "dim_label")
+        neon_qss_panels.style(self.kind, "padding: 0 10px; color: #c9d1dc;", "dim_label")  # no-tr
         layout.addWidget(self.kind)
         self.grid_host = QtWidgets.QWidget()
         self.grid = QtWidgets.QGridLayout(self.grid_host)
@@ -591,13 +606,13 @@ class FeatureOptions(QtWidgets.QWidget):
                 widget.deleteLater()
         self.buttons = {}
         self.family = family
-        self.kind.setText("%s type" % family)
+        self.kind.setText(tr("{shape} type", shape=family))
         for n, (label, command, short, icon) in enumerate(self.families.get(family, [])):
             button = QtWidgets.QToolButton()
             button.setObjectName("Fission180Feature_" + label.replace(" ", "_"))
             button.setProperty("role", "option")
             button.setText(short)
-            button.setToolTip("Draw a %s (the tool goes on)" % label)
+            button.setToolTip(tr("Draw a {shape} (the tool goes on)", shape=label))
             button.setCheckable(True)
             button.setFocusPolicy(QtCore.Qt.NoFocus)
             style = QtCore.Qt.ToolButtonTextOnly

@@ -7,6 +7,7 @@ boxes are that near are measured, and the answer is the same.
 COUNTS says how much was measured (tests count it: seconds differ from computer to computer)."""
 
 import FreeCAD as App
+from .i18n import tr
 
 ROOM = 1e-3  # mm: added to what is looked at, for what rounding leaves
 SHARED = 1e-6  # of the smaller body (and mm3): less than this in common is none
@@ -27,7 +28,7 @@ def looked_at(pairs):
     for k, pair in enumerate(pairs):
         if STEP[0] is not None:
             STEP[0](k, len(pairs))
-        progress.step("looking at which bodies touch", k, len(pairs))
+        progress.step(tr("looking at which bodies touch"), k, len(pairs))
         yield pair
 
 

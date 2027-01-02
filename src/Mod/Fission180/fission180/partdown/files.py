@@ -16,6 +16,7 @@ import zipfile
 
 from . import text as text_
 from .text import FIRST_LINE, MAX_TEXT, Trouble
+from ..i18n import tfmt, tjoin, tr
 
 MAX_ALL = 5000000  # bytes of all files together
 MAX_ENTRIES = 2000  # files looked at in a folder or a zip
@@ -26,7 +27,7 @@ FINISHED = (".step", ".stp")  # the finished shapes of a design
 DRAWINGS = (".svg", ".dxf")  # what an import() in a sketch can name
 MAX_DRAWING = 2000000  # bytes of one of them
 SKIPPED = (".git", "__MACOSX", "node_modules")  # folders that hold no design
-MESH = "It holds the numbers of a mesh, which the design itself does not need."
+MESH = tr("It holds the numbers of a mesh, which the design itself does not need.")
 
 _USES = re.compile(r'"([^"\n]{1,200}?\.(?:part|asm|step|stp))(?:\.txt)?"', re.IGNORECASE)
 _DRAWS = re.compile(r'"([^"\n]{1,200}?\.(?:svg|dxf))"', re.IGNORECASE)
@@ -47,13 +48,13 @@ def read(source):
         return _texts(source)
     path = os.fspath(source)
     if "\0" in path:
-        raise Refused("This is not a path.")
+        raise Refused(tr("This is not a path."))
     if os.path.isdir(path):
         return _folder(path)
     if not os.path.exists(path):
-        raise Refused("There is no such file: %s" % path)
+        raise Refused(tr("There is no such file: {path}", path=path))
     if not os.path.isfile(path):
-        raise Refused("This is not a file that can be read: %s" % path)
+        raise Refused(tr("This is not a file that can be read: {path}", path=path))
     if zipfile.is_zipfile(path):
         return _zip(path)
     return _one(path)
@@ -100,14 +101,14 @@ def plain_name(name):
     name = str(name).replace("\\", "/")
     parts = name.split("/")
     if "\0" in name or any(ord(c) < 32 for c in name) or len(name) > 400:
-        raise Refused("A file has a name that cannot be used: %r" % said)
+        raise Refused(tr("A file has a name that cannot be used: {name}", name="%r" % (said),))
     if name.startswith("/") or _DRIVE.match(name):
-        raise Refused("This name leads outside the design's own folder: %s" % said)
+        raise Refused(tr("This name leads outside the design's own folder: {name}", name=said))
     if ".." in parts:
-        raise Refused("This name climbs out of the design's own folder: %s" % said)
+        raise Refused(tr("This name climbs out of the design's own folder: {name}", name=said))
     parts = [p for p in parts if p not in ("", ".")]
     if not parts:
-        raise Refused("A file has no name.")
+        raise Refused(tr("A file has no name."))
     name = "/".join(parts)
     return name[:-4] if name.lower().endswith((".part.txt", ".asm.txt")) else name
 
@@ -148,18 +149,18 @@ class _Taken:
         source = source.replace("\r\n", "\n").replace("\r", "\n")  # (the same files saved on Windows are the same)
         said = text_.version(source)
         if said is None:
-            self.leave(name, "It is not a Partdown file: its first line is not %s." % FIRST_LINE)
+            self.leave(name, tr("It is not a Partdown file: its first line is not {line}.", line=FIRST_LINE))
             return
         if not name.lower().endswith((".part", ".asm")):
             kind = re.search(r"^[ \t]*(part|assembly)\b", source, re.MULTILINE)
             name = re.sub(r"\.txt$", "", name) + (".asm" if kind and kind.group(1) == "assembly" else ".part")
         if name in self.files:
-            raise Refused("Two files have the same name: %s" % name)
+            raise Refused(tr("Two files have the same name: {name}", name=name))
         self.size += len(source)
         if self.size > MAX_ALL:
-            raise Refused("These files are too large together: more than %d MB." % (MAX_ALL // 1000000))
+            raise Refused(tr("These files are too large together: more than {size} MB.", size=MAX_ALL // 1000000))
         if len(self.files) >= MAX_TAKEN:
-            raise Refused("These are more than %d files." % MAX_TAKEN)
+            raise Refused(tr("These are more than {most} files.", most=MAX_TAKEN))
         self.files[name] = source
 
     def draw(self):
@@ -175,20 +176,22 @@ class _Taken:
                     self.leave(here[0], refused.reason)
                     continue
                 except OSError as error:
-                    self.leave(here[0], "It could not be read (%s)." % (error.strerror or "no access"))
+                    self.leave(here[0], tr("It could not be read ({reason}).", reason=(error.strerror or tr("no access"))))
                     continue
                 self.size += len(data)
                 if self.size > MAX_ALL:
-                    raise Refused("These files are too large together: more than %d MB." % (MAX_ALL // 1000000))
+                    raise Refused(tr("These files are too large together: more than {size} MB.", size=MAX_ALL // 1000000))
                 if len(self.files) >= MAX_TAKEN:
-                    raise Refused("These are more than %d files." % MAX_TAKEN)
+                    raise Refused(tr("These are more than {most} files.", most=MAX_TAKEN))
                 self.files[here[0]] = data.decode("latin-1")
 
     def done(self, main=None):
         self.draw()
         if not self.files:
-            known = "; ".join("%s: %s" % (o["file"], o["reason"]) for o in self.left_out[:3])
-            raise Refused("There is no Partdown file here.%s" % (" (%s)" % known if known else ""))
+            known = [tfmt("{file}: {reason}", file=o["file"], reason=o["reason"]) for o in self.left_out[:3]]
+            if known:
+                raise Refused(tr("There is no Partdown file here. ({files})", files=tjoin("; ", known)))
+            raise Refused(tr("There is no Partdown file here."))
         files, top = self.files, _common(self.files)
         if top:  # (a zip of a folder: the folder's own name says nothing)
             files = {name[len(top) :]: source for name, source in files.items()}
@@ -219,7 +222,7 @@ def _drawn_by(user, source):
 
 def _a_drawing(data, name):
     if len(data) > MAX_DRAWING:
-        raise Refused("%s is too large: more than %d MB." % (name.rsplit("/", 1)[-1], MAX_DRAWING // 1000000))
+        raise Refused(tr("{file} is too large: more than {size} MB.", file=name.rsplit("/", 1)[-1], size=MAX_DRAWING // 1000000))
     return data
 
 
@@ -241,12 +244,12 @@ def _decoded(data, name, cut=False):
     else:
         coding = "utf-8-sig"
         if b"\0" in data:
-            raise Refused("This is not a text file: %s" % name)
+            raise Refused(tr("This is not a text file: {name}", name=name))
     try:
         return data.decode(coding, "ignore" if cut else "strict")
     except UnicodeDecodeError as error:
         line = data.count(b"\n", 0, error.start) + 1
-        raise Refused("%s is not saved as UTF-8 text (line %d)." % (name, line))
+        raise Refused(tr("{name} is not saved as UTF-8 text (line {line}).", name=name, line="%d" % (line,)))
 
 
 def _bytes(path, limit, cut=False):
@@ -255,10 +258,10 @@ def _bytes(path, limit, cut=False):
     handle = os.open(path, flags)
     with os.fdopen(handle, "rb") as opened:
         if not stat.S_ISREG(os.fstat(handle).st_mode):
-            raise Refused("This is not a plain file: %s" % path)
+            raise Refused(tr("This is not a plain file: {path}", path=path))
         data = opened.read(limit + (0 if cut else 1))
     if len(data) > limit:
-        raise Refused("%s is too large: more than %d MB." % (os.path.basename(path), limit // 1000000))
+        raise Refused(tr("{file} is too large: more than {size} MB.", file=os.path.basename(path), size=limit // 1000000))
     return data
 
 
@@ -268,7 +271,7 @@ def _bytes(path, limit, cut=False):
 def _texts(source):
     out = _Taken()
     if len(source) > MAX_ENTRIES:
-        raise Refused("These are more than %d files." % MAX_ENTRIES)
+        raise Refused(tr("These are more than {most} files.", most=MAX_ENTRIES))
     for name, content in source.items():
         name = plain_name(name)
         _look, reason = _wanted(name)
@@ -276,9 +279,9 @@ def _texts(source):
             out.leave(name, reason)
             continue
         if not isinstance(content, str):
-            raise Refused("%s has to come as a text." % name)
+            raise Refused(tr("{name} has to come as a text.", name=name))
         if len(content) > MAX_TEXT:
-            raise Refused("%s is too large: more than %d characters." % (name, MAX_TEXT))
+            raise Refused(tr("{name} is too large: more than {most} characters.", name=name, most=MAX_TEXT))
         if name.lower().endswith(DRAWINGS):
             out.drawings[name] = lambda name=name, content=content: _a_drawing(content.encode("utf-8"), name)
             continue
@@ -299,7 +302,7 @@ def _folder(path):
             seen += 1
             if seen > MAX_ENTRIES:
                 raise Refused(
-                    "This folder holds more than %d files. Choose the folder of the design itself." % MAX_ENTRIES
+                    tr("This folder holds more than {most} files. Choose the folder of the design itself.", most=MAX_ENTRIES)
                 )
             _look_at(out, os.path.join(folder, name), inner + name)
     return out.done()
@@ -319,7 +322,7 @@ def _look_at(out, path, name):
     try:
         if not stat.S_ISREG(os.stat(path, follow_symlinks=False).st_mode):
             if named:
-                out.leave(name, "It is a link to another place, and links are not followed.")
+                out.leave(name, tr("It is a link to another place, and links are not followed."))
             return
         if name.lower().endswith(FINISHED):
             out.steps.append({"name": name, "path": path})
@@ -332,14 +335,14 @@ def _look_at(out, path, name):
             out.leave(name, refused.reason)
         return
     except OSError as error:
-        out.leave(name, "It could not be read (%s)." % (error.strerror or "no access"))
+        out.leave(name, tr("It could not be read ({reason}).", reason=(error.strerror or tr("no access"))))
         return
     out.add(plain_name(name), source)
 
 
 def _drawing_at(path):
     if os.path.islink(path):
-        raise Refused("It is a link to another place, and links are not followed.")
+        raise Refused(tr("It is a link to another place, and links are not followed."))
     return _bytes(path, MAX_DRAWING)
 
 
@@ -350,23 +353,23 @@ def _zip(path):
         with zipfile.ZipFile(path) as packed:
             entries = packed.infolist()
             if len(entries) > MAX_ENTRIES:
-                raise Refused("This zip holds more than %d files." % MAX_ENTRIES)
+                raise Refused(tr("This zip holds more than {most} files.", most=MAX_ENTRIES))
             for entry in entries:  # (all names first: one that climbs out refuses the whole zip)
                 plain_name(entry.filename)
                 if stat.S_ISLNK(entry.external_attr >> 16):
-                    raise Refused("This zip has a link to another place in it: %s" % entry.filename[:200])
+                    raise Refused(tr("This zip has a link to another place in it: {name}", name=entry.filename[:200]))
             left = MAX_ALL * 2
             for entry in entries:
                 left -= _unpacked(out, packed, entry, left)
             out.draw()  # (as long as the zip is open)
     except (zipfile.BadZipFile, zipfile.LargeZipFile, NotImplementedError, EOFError, OSError) as error:
-        raise Refused("This zip cannot be read (%s)." % (str(error)[:100] or "it is damaged"))
+        raise Refused(tr("This zip cannot be read ({reason}).", reason=(str(error)[:100] or tr("it is damaged"))))
     except RuntimeError:
-        raise Refused("This zip is locked with a password.")
+        raise Refused(tr("This zip is locked with a password."))
     except Exception as error:
         if isinstance(error, Trouble):
             raise
-        raise Refused("This zip cannot be read: it is damaged (%s)." % type(error).__name__)
+        raise Refused(tr("This zip cannot be read: it is damaged ({error}).", error=type(error).__name__))
     return out.done()
 
 
@@ -393,7 +396,7 @@ def _unpacked(out, packed, entry, left):
             return len(data)
         data += opened.read(limit - len(data) + 1) if limit > len(data) else b"x"
     if len(data) > limit:
-        raise Refused("%s in this zip is too large when it is unpacked." % name)
+        raise Refused(tr("{name} in this zip is too large when it is unpacked.", name=name))
     try:
         out.add(name, _decoded(data, name))
     except Refused as refused:
@@ -414,7 +417,7 @@ def _one(path):
     base = os.path.basename(path)
     source = _decoded(_bytes(os.path.realpath(path), MAX_TEXT * 4), base)
     if text_.version(source) is None:
-        raise Refused("%s is not a Partdown file: its first line is not %s." % (base, FIRST_LINE))
+        raise Refused(tr("{file} is not a Partdown file: its first line is not {line}.", file=base, line=FIRST_LINE))
     first = plain_name(base)
     out.add(first, source)
     main = next(iter(out.files))
@@ -496,14 +499,14 @@ class Portions:
         for name, content in files.items():
             name = plain_name(name)
             if not isinstance(content, str):
-                raise Refused("%s has to come as a text." % name)
+                raise Refused(tr("{name} has to come as a text.", name=name))
             before = self.texts.get(name, "")
             whole = content if _begins(name, content) else before + content
             size = self.size + len(whole) - len(before)
             if size > MAX_ALL:
-                raise Refused("These files are too large together: more than %d MB." % (MAX_ALL // 1000000))
+                raise Refused(tr("These files are too large together: more than {size} MB.", size=MAX_ALL // 1000000))
             if name not in self.texts and len(self.texts) >= MAX_TAKEN:
-                raise Refused("These are more than %d files." % MAX_TAKEN)
+                raise Refused(tr("These are more than {most} files.", most=MAX_TAKEN))
             self.size, self.texts[name] = size, whole
         return sorted(self.texts)
 

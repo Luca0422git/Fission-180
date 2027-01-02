@@ -10,6 +10,7 @@ import collections
 import dataclasses
 
 from .. import drawings
+from ...i18n import tjoin, tr, trn
 
 USED = {
     "attr", "dimension", "do_not_autoplace", "duplicate_pad_numbers_are_jumpers", "embedded_fonts", "fields_autoplaced", "general",
@@ -17,24 +18,21 @@ USED = {
     "sheetfile", "sheetname", "solder_mask_margin", "table", "target", "teardrop", "uuid",
 }  # fmt: skip
 DRAWN = {"dimension", "table", "target"}  # (by ecad/drawings.py, unless one is damaged)
-KNOWN = {  # KiCad's name: (one, several) of it, with what is missing here
-    "capping": ("via with closed or filled holes (the maker does not hear of it from here)",
-                "vias with closed or filled holes (the maker does not hear of it from here)"),
-    "component_classes": ("part in a component class", "parts in component classes"),
-    "die_length": ("pad with a length inside the chip (not counted in trace lengths)",
-                   "pads with a length inside the chip (not counted in trace lengths)"),
-    "embedded_files": ("place with files inside the project", "places with files inside the project"),
-    "generated": ("tuned trace or other pattern (its copper is there, but it is not tuned again)",
-                  "tuned traces and other patterns (their copper is there, but they are not tuned again)"),
-    "href": ("link on a text", "links on texts"),
-    "loss_tangent": ("electric value of the board's material", "electric values of the board's material"),
-    "placement": ("area that places parts", "areas that place parts"),
-    "point": ("reference point (not drawn)", "reference points (not drawn)"),
-    "teardrops": ("teardrop setting", "teardrop settings"),
-    "tenting": ("pad with its own solder mask cover", "pads with their own solder mask cover"),
-    "undrawn": ("dimension, table or mark that cannot be read (not drawn)", "dimensions, tables or marks that cannot be read (not drawn)"),
-    "units": ("package that says which pads belong to which unit", "packages that say which pads belong to which unit"),
-    "zone_layer_connections": ("via that is joined to some layers only", "vias that are joined to some layers only"),
+KNOWN = {  # KiCad's name: what n of it are called, with what is missing here
+    "capping": lambda n: trn("{n} via with closed or filled holes (the maker does not hear of it from here)", "{n} vias with closed or filled holes (the maker does not hear of it from here)", n),
+    "component_classes": lambda n: trn("{n} part in a component class", "{n} parts in component classes", n),
+    "die_length": lambda n: trn("{n} pad with a length inside the chip (not counted in trace lengths)", "{n} pads with a length inside the chip (not counted in trace lengths)", n),
+    "embedded_files": lambda n: trn("{n} place with files inside the project", "{n} places with files inside the project", n),
+    "generated": lambda n: trn("{n} tuned trace or other pattern (its copper is there, but it is not tuned again)", "{n} tuned traces and other patterns (their copper is there, but they are not tuned again)", n),
+    "href": lambda n: trn("{n} link on a text", "{n} links on texts", n),
+    "loss_tangent": lambda n: trn("{n} electric value of the board's material", "{n} electric values of the board's material", n),
+    "placement": lambda n: trn("{n} area that places parts", "{n} areas that place parts", n),
+    "point": lambda n: trn("{n} reference point (not drawn)", "{n} reference points (not drawn)", n),
+    "teardrops": lambda n: trn("{n} teardrop setting", "{n} teardrop settings", n),
+    "tenting": lambda n: trn("{n} pad with its own solder mask cover", "{n} pads with their own solder mask cover", n),
+    "undrawn": lambda n: trn("{n} dimension, table or mark that cannot be read (not drawn)", "{n} dimensions, tables or marks that cannot be read (not drawn)", n),
+    "units": lambda n: trn("{n} package that says which pads belong to which unit", "{n} packages that say which pads belong to which unit", n),
+    "zone_layer_connections": lambda n: trn("{n} via that is joined to some layers only", "{n} vias that are joined to some layers only", n),
 }  # fmt: skip
 SAME = {"covering": "capping", "filling": "capping", "plugging": "capping"}  # (one via has all four)
 
@@ -73,11 +71,12 @@ def _says(extra, head):
 
 def notes(design):
     found = names(design)
-    known = ["%d %s" % (found[name], KNOWN[name][found[name] != 1]) for name in KNOWN if found[name]]
+    known = [KNOWN[name](found[name]) for name in KNOWN if found[name]]
     new = ["%s (%d)" % (name, found[name]) for name in sorted(found) if name not in KNOWN]
     out = []
     if known:
-        out.append("Kept for KiCad, but not used here: %s." % ", ".join(known))
+        out.append(tr("Kept for KiCad, but not used here: {things}.", things=tjoin(", ", known)))
     if new:
-        out.append("Not understood, but kept as it is for KiCad: %s." % ", ".join(new[:12]) + (" And %d more." % (len(new) - 12) if len(new) > 12 else ""))
+        more = [tr("And {count} more.", count="%d" % (len(new) - 12))] if len(new) > 12 else []
+        out.append(tjoin(" ", [tr("Not understood, but kept as it is for KiCad: {entries}.", entries=", ".join(new[:12]))] + more))
     return out

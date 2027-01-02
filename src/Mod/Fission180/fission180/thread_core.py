@@ -23,6 +23,7 @@ where w(r) is the groove's width along the axis at radius r (only where there wa
 """
 
 import math
+from .i18n import tr
 
 TAN30 = math.tan(math.radians(30.0))
 
@@ -109,10 +110,10 @@ def _custom_groove(r, p, internal, form):
     over = fundamental_height(p) / 16.0
     mouth = root + 2.0 * depth * slope
     if not 0.0 < angle < 179.0 and angle:
-        raise ValueError("The angle between the flanks must be between 0 and 179 degrees.")
+        raise ValueError(tr("The angle between the flanks must be between 0 and 179 degrees."))
     if mouth >= p - 1e-9:
-        raise ValueError("The groove is %.3g mm wide at the surface, and the next turn begins after %.3g mm: "
-                         "make it less deep, steeper or the pitch larger." % (mouth, p))  # fmt: skip
+        raise ValueError(tr("The groove is {width} mm wide at the surface, and the next turn begins after {pitch} mm: "
+                            "make it less deep, steeper or the pitch larger.", width="%.3g" % mouth, pitch="%.3g" % p))  # fmt: skip
     wide = min(mouth / 2.0 + over * slope, 0.499 * p)
     if internal:
         inner, outer, inner_half, outer_half = r - depth - over, r, wide, root / 2.0
@@ -134,7 +135,7 @@ def moved_groove(corners, distance):
         dr, dz = r1 - r0, z1 - z0
         length = math.hypot(dr, dz)
         if length < 1e-12:
-            raise ValueError("a side of the groove has no length")
+            raise ValueError("a side of the groove has no length")  # no-tr
         # counter-clockwise: the outside is to the right of the direction of travel
         nr, nz = dz / length, -dr / length
         lines.append(((r0 + nr * distance, z0 + nz * distance), (dr, dz)))
@@ -143,14 +144,14 @@ def moved_groove(corners, distance):
         (p, d), (q, e) = lines[i - 1], lines[i]
         cross = d[0] * e[1] - d[1] * e[0]
         if abs(cross) < 1e-12:
-            raise ValueError("two sides of the groove are parallel")
+            raise ValueError("two sides of the groove are parallel")  # no-tr
         t = ((q[0] - p[0]) * e[1] - (q[1] - p[1]) * e[0]) / cross
         moved.append((p[0] + d[0] * t, p[1] + d[1] * t))
     for i in range(count):  # every side still runs the way it did
         (r0, z0), (r1, z1) = corners[i], corners[(i + 1) % count]
         (m0, w0), (m1, w1) = moved[i], moved[(i + 1) % count]
         if (r1 - r0) * (m1 - m0) + (z1 - z0) * (w1 - w0) <= 1e-12:
-            raise ValueError("the groove closes up")
+            raise ValueError("the groove closes up")  # no-tr
     return moved
 
 
@@ -164,7 +165,7 @@ def fitted_groove(corners, pitch, crest):
     (r_in, z_in), (r_out, z_out) = corners[0], corners[1]
     half_in, half_out = abs(z_in), abs(z_out)
     if abs(half_out - half_in) < 1e-12 or abs(r_out - r_in) < 1e-12:
-        raise ValueError("the groove's flanks do not open")
+        raise ValueError("the groove's flanks do not open")  # no-tr
     slope = (half_out - half_in) / (r_out - r_in)  # half width gained per radius
     limit = 0.499 * pitch
     over = fundamental_height(pitch) / 16.0
@@ -176,11 +177,11 @@ def fitted_groove(corners, pitch, crest):
     if slope > 0:  # opens outwards (a shaft's thread)
         r_open = min(crest + over, r_cap)
         if r_open <= crest + 1e-6 or r_open <= r_in:
-            raise ValueError("the grooves meet")
+            raise ValueError("the grooves meet")  # no-tr
         return [corners[0], (r_open, -half(r_open)), (r_open, half(r_open)), corners[3]]
     r_open = max(crest - over, r_cap)  # opens towards the axis (a hole's thread)
     if r_open >= crest - 1e-6 or r_open >= r_out:
-        raise ValueError("the grooves meet")
+        raise ValueError("the grooves meet")  # no-tr
     return [(r_open, -half(r_open)), corners[1], corners[2], (r_open, half(r_open))]
 
 
@@ -212,7 +213,7 @@ def moved_profile(corners, pitch, internal, crest, offset):
     d_crest, d_root, d_lower, d_upper = by_side(offset)
     (r0, low0), (r1, low1), (_r, up1), (_s, up0) = corners
     if abs(r1 - r0) < 1e-12:
-        raise ValueError("the groove has no depth")
+        raise ValueError("the groove has no depth")  # no-tr
     slope_low, slope_up = (low1 - low0) / (r1 - r0), (up1 - up0) / (r1 - r0)
     # the material lies outside the groove: a flank that moves out of it makes the groove narrower
     shift_low = d_lower * math.hypot(1.0, slope_low)
@@ -227,7 +228,7 @@ def moved_profile(corners, pitch, internal, crest, offset):
     outward = -1.0 if internal else 1.0  # from the root to the crest, along the radius
     opening = outward * (slope_up - slope_low)  # width gained per radius towards the crest
     if opening <= 1e-12:
-        raise ValueError("the groove's flanks do not open")
+        raise ValueError("the groove's flanks do not open")  # no-tr
 
     def where(width):  # the radius at which the groove is this wide
         return r0 + outward * (width - (up(r0) - low(r0))) / opening
@@ -239,7 +240,7 @@ def moved_profile(corners, pitch, internal, crest, offset):
     if up(crest) - low(crest) > (1.0 - SHARP) * pitch:
         crest = where((1.0 - SHARP) * pitch)
     if outward * (crest - root) < LEAST_DEPTH * pitch:
-        raise ValueError("no thread is left")
+        raise ValueError("no thread is left")  # no-tr
     over = fundamental_height(pitch) / 16.0
     opened = crest + outward * over
     cap = where(0.998 * pitch)

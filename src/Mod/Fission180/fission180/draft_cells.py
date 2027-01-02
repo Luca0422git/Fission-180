@@ -96,7 +96,7 @@ def _whole(surface, room):
     low, high = middle - size / math.cos(lean), middle + size / math.cos(lean)
     low, high = (max(low, tip), high) if lean > 0 else (low, min(high, tip))
     if high - low <= SAME:
-        raise _Out("the other half of a cone")
+        raise _Out("the other half of a cone")  # no-tr
     return surface.toShape(0.0, 2.0 * math.pi, low, high)
 
 
@@ -149,7 +149,7 @@ class _Flat:
         lean = out.dot(pull)
         across = out - pull * lean
         if across.Length < 1e-6:
-            raise _Out("across the pull")
+            raise _Out("across the pull")  # no-tr
         across = _unit(across)
         self.old = surface
         self.was, self.way = (surface.Position, out), across
@@ -182,7 +182,7 @@ class _Round:
         surface = face.Surface
         axis = _unit(surface.Axis)
         if abs(axis.dot(pull)) < PARALLEL:
-            raise _Out("not about the pull")
+            raise _Out("not about the pull")  # no-tr
         self.pull, self.old = pull, surface
         self.center = surface.Center - pull * (surface.Center - origin).dot(pull)
         u0, u1, v0, v1 = face.ParameterRange
@@ -199,7 +199,7 @@ class _Round:
         start = surface.value(0.0, 0.0) - surface.Center
         self.seam = _unit(start - axis * start.dot(axis))
         if self.r0 <= SAME or min(self.r0 + h * self.slope for h in heights) <= 1e-6 * max(1.0, self.r0):
-            raise _Out("narrows to a point")
+            raise _Out("narrows to a point")  # no-tr
 
     def sides(self, point):
         height = (point - self.center).dot(self.pull)
@@ -248,10 +248,10 @@ def _draft(shape, names, hinge, pull, angle):
     from .drafting import _inner_point
 
     if len(shape.Solids) != 1:
-        raise _Out("not one solid")
+        raise _Out("not one solid")  # no-tr
     origin, normal = hinge
     if abs(_unit(normal).dot(pull)) < PARALLEL:
-        raise _Out("a fixed plane that is not square to the pull")
+        raise _Out("a fixed plane that is not square to the pull")  # no-tr
     tan_a = math.tan(math.radians(angle))
     faces = shape.Faces
     chosen = {int(name[4:]) - 1 for name in names}
@@ -285,7 +285,7 @@ def _draft(shape, names, hinge, pull, angle):
             others.setdefault(key, face.Surface)
         those.setdefault(key, []).append(face)
     if len(others) + 2 * len(walls) > MOST:
-        raise _Out("too many faces")
+        raise _Out("too many faces")  # no-tr
     keys, wall_at = list(walls) + list(others), list(walls.values())
     beside = _beside([those[key] for key in keys])
     yield
@@ -389,7 +389,7 @@ def _draft(shape, names, hinge, pull, angle):
         was.append(shape.isInside(point, SAME, False))
         before, after = sides(point)
         if before == after and answer.setdefault(head(i), was[i]) != was[i]:
-            raise _Out("a room that is part and air")
+            raise _Out("a room that is part and air")  # no-tr
     yield
     todo = True
     while todo:
@@ -403,18 +403,18 @@ def _draft(shape, names, hinge, pull, angle):
     for bound, (a, b) in walled:
         a, b = answer.get(head(a)), answer.get(head(b))
         if a is None or b is None or (a == b) == bool(bound):
-            raise _Out("a bound that is not clear")
+            raise _Out("a bound that is not clear")  # no-tr
     adds, cuts = [], []
     for i, cell in enumerate(cells):
         now = answer.get(head(i))
         if now is None:
-            raise _Out("a room that was not there before")
+            raise _Out("a room that was not there before")  # no-tr
         if now != was[i]:
             if i in border:
-                raise _Out("it goes on past the room")
+                raise _Out("it goes on past the room")  # no-tr
             (adds if now else cuts).append(cell)
     if not adds and not cuts:
-        raise _Out("nothing moves")
+        raise _Out("nothing moves")  # no-tr
     result = shape
     if cuts:
         result = result.cut(_joined(cuts))
@@ -424,7 +424,7 @@ def _draft(shape, names, hinge, pull, angle):
         yield
     solids = [s for s in result.Solids if s.Volume > TINY]
     if len(solids) != 1:
-        raise _Out("%d solids" % len(solids))
+        raise _Out("%d solids" % len(solids))  # no-tr
     due = shape.Volume + sum(c.Volume for c in adds) - sum(c.Volume for c in cuts)
     out = merge_faces.refined(solids[0])
     yield
@@ -434,10 +434,10 @@ def _draft(shape, names, hinge, pull, angle):
         if _sound(merged, shape, due):
             out = merged
     if not _sound(out, shape, due):
-        raise _Out("not sound")
+        raise _Out("not sound")  # no-tr
     out = out.Solids[0]
     if vanished(shape, out, names):
-        raise _Out("a face vanished")
+        raise _Out("a face vanished")  # no-tr
     return out
 
 

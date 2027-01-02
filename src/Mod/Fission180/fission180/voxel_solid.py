@@ -17,6 +17,7 @@ from . import merge_faces, mesh_distance_core, mesh_region_core
 from . import voxel_body_core as core
 from .ai import geometry_facts
 from .voxel_core import VoxelError
+from .i18n import tjoin, tr
 
 FACES = 2500  # facets of the free surface, about
 SIZES = (1.0, 0.88, 1.13, 0.76, 0.66, 0.55, 0.45)  # of the facets, one after the other, until the solid is sound
@@ -27,7 +28,7 @@ NEEDLE = 0.02  # cubes: a shorter edge or a lower face is one
 NARROW = 0.05  # cubes: and up to here it is mended where that can be done
 TURNS = 8  # tries to mend it
 # for the person, when no try was without (the strength check looks after itself: it meshes again where such a place decides)
-NARROW_PLACE = "The skin has a very narrow place. It prints and cuts as usual, but Fillet or Press Pull may not work there."
+NARROW_PLACE = tr("The skin has a very narrow place. It prints and cuts as usual, but Fillet or Press Pull may not work there.")
 FLAT = 0.001  # a tetrahedron as flat as this gives a false peak of stress: the solid is made another way
 MESHED = (3.86, 2.57)  # cubes: the size of the elements in the trial meshes
 CUTS = 3  # cages that got as far as the cut, before the form is refused
@@ -35,6 +36,32 @@ EASE = 2  # times at most that a surface is rounded off where its facets fold, b
 LONG = 120.0  # seconds: no other cage is begun after that
 SPENT = 45000  # facets in all these tries together: about two minutes; then the best so far (_sizes), or a refusal
 MOST = 2500  # faces of a form (form_wrap.MOST: more is no pleasure to edit)
+
+
+# what is wrong with a solid (_looked_at's words, which the log has too) -> what the person is told
+_NOT_CLEAN = {
+    "it goes through itself": tr("The body could not be made into a clean solid (it goes through itself). Try cubes of another size."),
+    "it could not be cut to the original": tr(
+        "The body could not be made into a clean solid (it could not be cut to the original). Try cubes of another size."),
+    "a thin rib would be cut": tr("The body could not be made into a clean solid (a thin rib would be cut). Try cubes of another size."),
+    "an opening would be closed": tr(
+        "The body could not be made into a clean solid (an opening would be closed). Try cubes of another size."),
+    "not valid": tr("The body could not be made into a clean solid (not valid). Try cubes of another size."),
+    "a gap": tr("The body could not be made into a clean solid (a gap). Try cubes of another size."),
+}
+# the same for a form (form_flaw's words)
+NO_FORM = {
+    "its surface is not sound": tr("This body could not be made into a form that can be edited: its surface is not sound."),
+    "its surface has a gap": tr("This body could not be made into a form that can be edited: its surface has a gap."),
+    "its surface goes through itself": tr(
+        "This body could not be made into a form that can be edited: its surface goes through itself."),
+    "a strength check could not be run on it": tr(
+        "This body could not be made into a form that can be edited: a strength check could not be run on it."),
+}
+
+
+def _not_clean(words):
+    return _NOT_CLEAN.get(words) or tr("The body could not be made into a clean solid ({reason}). Try cubes of another size.", reason=words)
 
 
 class Solid:
@@ -55,7 +82,7 @@ def solid(grid, density, shape, keep=(), volume=None, known=None, faces=FACES, s
     # (a kept volume that sticks out of the original belongs to it from here on: walls they share become one)
     out_of_it = [k for k in volumes if k.cut(shape).Volume > 1e-6 * k.Volume]
     if out_of_it:
-        shape = merge_faces.refined(shape.fuse(out_of_it), what="shape to keep")
+        shape = merge_faces.refined(shape.fuse(out_of_it), what="shape to keep")  # no-tr
     inside = mesh_of(shape, grid.step)
     kept = [mesh_of(k, grid.step) for k in keep]
 
@@ -65,12 +92,12 @@ def solid(grid, density, shape, keep=(), volume=None, known=None, faces=FACES, s
     work = core.Work(grid, density, inside, kept, smooth, known, None, tell, rule)
     points, triangles, facts = work.run(volume)
 
-    def say(fraction, words="Making the solid"):
+    def say(fraction, words=tr("Making the solid")):
         if progress is not None and progress(fraction, words) is False:
             raise core.Stopped()
 
     say(0.7)
-    if facts["pieces"] == 1 and abs(facts["volume"] / core._volume(*core._closed(*inside, "The part")) - 1.0) < 1e-9:
+    if facts["pieces"] == 1 and abs(facts["volume"] / core._volume(*core._closed(*inside, "part")) - 1.0) < 1e-9:
         out = shape.Solids[0] if len(shape.Solids) == 1 else shape  # (nothing is taken away)
         best = Try(out, "", None, 1)
     else:
@@ -97,14 +124,14 @@ def solid(grid, density, shape, keep=(), volume=None, known=None, faces=FACES, s
             if found is not None:
                 best, work, points, triangles, facts = found
     if best.shape is None:
-        raise VoxelError("The body could not be made into a clean solid (%s). Try cubes of another size." % best.words)
+        raise VoxelError(_not_clean(best.words))
     out = best.shape
     facts.update(
         valid=bool(out.isValid()), faces=len(out.Faces), solid_volume=out.Volume, solid_pieces=len(out.Solids),
         solid_deviation=_apart(out, points, triangles, grid.step), tries=best.tries, needles=best.words, quality=best.quality)
     if best.words or best.flat:
         facts["notes"].append(NARROW_PLACE)
-    say(1.0, "Done")
+    say(1.0, tr("Done"))
     return Solid(out, points, triangles, facts, work, shape, volumes)
 
 
@@ -130,7 +157,7 @@ def _without_folds(surfaces, volume, shape, volumes, faces, say):
             break
         found = _sizes(work, shape, volumes, facts, faces, say, 0.95, 3)
         folds, facts["eased"] = work.folds, turn + 1
-        facts["notes"].append("A slit or a wall too thin to make was rounded off.")
+        facts["notes"].append(tr("A slit or a wall too thin to make was rounded off."))
         if found.shape is not None and (best is None or found.rank < best[0].rank):
             best = found, work, points, triangles, facts
         if found.good:
@@ -256,7 +283,7 @@ def _one_solid(work, shape, volumes, facts, faces, size, tell):
         if work.spent + len(t) > work.most and (best or work.spent):
             break
         work.spent += len(t)
-        why = "it goes through itself" if folded(p, t, work) else ""
+        why = "it goes through itself" if folded(p, t, work) else ""  # no-tr
         if why:
             work.folds.append((p, t))
         tell()
@@ -264,7 +291,7 @@ def _one_solid(work, shape, volumes, facts, faces, size, tell):
             made = None if why else _common(
                 _facetted(p, t), shape, volumes, facts["pieces"], core.BUBBLE * work.grid.cell_volume)
         except (VoxelError, Part.OCCError):
-            made, why = None, "it could not be cut to the original"
+            made, why = None, "it could not be cut to the original"  # no-tr
         if made is not None and turn == 0 and abs(made.Volume - facts["volume"]) > 0.003 * facts["volume"]:
             # (off by what the flat facets cut away: made up for once)
             off = (facts["volume"] - made.Volume) / max(work.free_area, 1e-9)
@@ -287,7 +314,7 @@ def _one_solid(work, shape, volumes, facts, faces, size, tell):
     p, t = best[0].tessellate(0.02 * work.step)
     ribs, webs = work.against_density(*core._whole([tuple(q) for q in p], t))
     if ribs or webs:
-        return None, "a thin rib would be cut" if ribs else "an opening would be closed"
+        return None, "a thin rib would be cut" if ribs else "an opening would be closed"  # no-tr
     return best[:2]
 
 
@@ -328,7 +355,7 @@ def _looked_at(shape, step):
     """(flaw's words, [the places of short edges and narrow faces]): words without places: the body is broken; places
     without words: narrow, but no needle yet (Gmsh makes poor elements there all the same)."""
     if not shape.isValid() or not shape.Solids:
-        return "not valid", []
+        return "not valid", []  # no-tr
     for solid in shape.Solids:
         for near in (0.01, 0.1):
             p, t = solid.tessellate(near * step)
@@ -336,9 +363,9 @@ def _looked_at(shape, step):
             if not core.mesh_boolean_core.is_closed(t):
                 return "a gap", []
             if core.crosses(p, t):
-                return "it goes through itself", []
-    small = [(e.Length, "a tiny edge", e) for e in shape.Edges]
-    small += [(2.0 * f.Area / max(e.Length for e in f.Edges), "a sliver of a face", f) for f in shape.Faces]
+                return "it goes through itself", []  # no-tr
+    small = [(e.Length, "a tiny edge", e) for e in shape.Edges]  # no-tr
+    small += [(2.0 * f.Area / max(e.Length for e in f.Edges), "a sliver of a face", f) for f in shape.Faces]  # no-tr
     small += _strips(shape, step)
     small = sorted((one for one in small if one[0] < NARROW * step), key=lambda one: one[0])
     words = next((said for size, said, _ in small if size < NEEDLE * step), "")
@@ -371,7 +398,7 @@ def _strips(shape, step):
         own = np.linalg.norm(at[:, None, None] - ends, axis=3).min(axis=2) < 1e-6
         far[own] = np.inf
         near = far.min(axis=1)
-        out += [(float(near[k]), "a strip of a face", tuple(at[k].tolist())) for k in np.flatnonzero(near < NARROW * step)]
+        out += [(float(near[k]), "a strip of a face", tuple(at[k].tolist())) for k in np.flatnonzero(near < NARROW * step)]  # no-tr
     return out
 
 
@@ -380,7 +407,7 @@ def mesh_of(shape, step):
     fine = max(1e-3, min(0.005 * step, 1e-3 * max(shape.BoundBox.DiagonalLength, 1e-6)))
     points, triangles = shape.tessellate(fine)
     if not triangles:
-        raise VoxelError("A shape has no faces.")
+        raise VoxelError(tr("A shape has no faces."))
     return [tuple(p) for p in points], triangles
 
 
@@ -463,12 +490,12 @@ def _common(free, shape, volumes, pieces, bubble=0.0):
     if volumes:
         out = out.fuse(volumes) if out.Solids else volumes[0].fuse(volumes[1:]) if volumes[1:] else volumes[0].copy()
         # (a hole that a kept volume and the original share is one round face again, not a piece from each)
-        whole = merge_faces.refined(out, what="optimized body")
+        whole = merge_faces.refined(out, what="optimized body")  # no-tr
         if whole.isValid() and abs(_volume(whole) - out.Volume) < 1e-6 * abs(out.Volume):
             out = whole
     solids = [_without_bubbles(s, bubble) for s in _biggest_first(out)[: max(1, pieces)]]
     if not solids:
-        raise VoxelError("Nothing is left of the body.")
+        raise VoxelError(tr("Nothing is left of the body."))
     return solids[0] if len(solids) == 1 else Part.makeCompound(solids)
 
 
@@ -543,14 +570,14 @@ def form(made, faces=800, progress=None):
 
     from . import form_brep, form_cage, form_check
 
-    def say(fraction, words="Laying the form on"):
+    def say(fraction, words=tr("Laying the form on")):
         if progress is not None and progress(fraction, words) is False:
             raise core.Stopped()
 
     points, triangles = made.work.in_mm(made.work.free[0]), made.work.free[1]
     want, step, begun = made.facts["volume"], made.work.step, time.monotonic()
     space, holes = mesh_of(made.original, step), _through(made.triangles)
-    turn, cuts, why = 0, 0, "it has thin or crowded places"
+    turn, cuts, why = 0, 0, tr("This body could not be made into a form that can be edited: it has thin or crowded places.")
     for cage in start_cages(points, triangles, space, holes, faces):
         done = max(turn / 8.0, cuts / CUTS)
         if turn == 8 or cuts == CUTS or time.monotonic() - begun > LONG:
@@ -565,36 +592,36 @@ def form(made, faces=800, progress=None):
             if not (clay.isValid() and clay.Solids):
                 continue
             cuts += 1
-            say(0.98 * (done + 0.08), "Cutting the form to the part")
+            say(0.98 * (done + 0.08), tr("Cutting the form to the part"))
             shape = cut(clay, made.original, made.volumes, made.facts["pieces"])
         except (form_cage.FormError, Part.OCCError, VoxelError):
             continue
         if not shape.isValid() or len(shape.Solids) != made.facts["pieces"] or abs(shape.Volume / want - 1.0) > 0.02:
-            why = "the smooth form comes out more than 2 % lighter or heavier"
+            why = tr("This body could not be made into a form that can be edited: the smooth form comes out more than 2 % lighter or heavier.")
             continue
         p, t = shape.tessellate(0.02 * step)
         p, t = np.array([tuple(q) for q in p]), np.array(t)
         if core.mesh_boolean_core.is_closed(t) and _through(t) != holes:
-            why = "a rib or an opening is lost in the smooth form"
+            why = tr("This body could not be made into a form that can be edited: a rib or an opening is lost in the smooth form.")
             continue
         said, quality = form_flaw(shape, step)
         if said:
-            why = said
+            why = NO_FORM[said]
             continue
         # (both ways: a web that is gone shows only from the body's side, a pocket filled up only from the form's)
         own = made.points[made.triangles]
         off, lost = _far_off(p[t], own, step), _far_off(own, p[t], step)
         far, where = max((float(off[0].max()), tuple(off[1][off[0].argmax()])), (float(lost[0].max()), tuple(lost[1][lost[0].argmax()])))
         if far > step:
-            why = "it would be %.1f mm away from the body near (%.4g, %.4g, %.4g)" % ((far,) + tuple(where))
+            why = tr("This body could not be made into a form that can be edited: it would be {distance} mm away from the body "
+                     "near ({x}, {y}, {z}).", distance="%.1f" % far, **{k: "%.4g" % v for k, v in zip("xyz", where)})
             continue
-        say(1.0, "Done")
+        say(1.0, tr("Done"))
         return Form(cage, clay, shape, {
             "cage_faces": len(cage.faces), "faces": len(shape.Faces), "volume": shape.Volume, "valid": True, "tries": turn,
             "cuts": cuts, "quality": quality, "pieces": len(shape.Solids), "average": float(off[0].mean()),
             "largest": far}, made.original, made.volumes)
-    raise VoxelError("This body could not be made into a form that can be edited: %s. Take the solid instead, or a body with a "
-                     "larger smallest thickness." % why)
+    raise VoxelError(tjoin(" ", [why, tr("Take the solid instead, or a body with a larger smallest thickness.")]))
 
 
 def _far_off(ours, theirs, step):
@@ -624,17 +651,17 @@ def form_flaw(shape, step):
     """(what keeps a finished form's part from being checked or made, in a few words, or ""; its worst element, as
     worst_element() tells it). flaw() is for bodies of flat faces: short edges and strips count there, here the mesh does."""
     if not shape.isValid() or not shape.Solids:
-        return "its surface is not sound", None
+        return "its surface is not sound", None  # no-tr
     for solid in shape.Solids:
         for near in (0.02, 0.1):
             p, t = solid.tessellate(near * step)
             p, t = core._whole([tuple(q) for q in p], t)
             if not core.mesh_boolean_core.is_closed(t):
-                return "its surface has a gap", None
+                return "its surface has a gap", None  # no-tr
             if core.crossing(p, t, 0.01 * step) is not None:
-                return "its surface goes through itself", None
+                return "its surface goes through itself", None  # no-tr
     quality = worst_element(shape, step)
-    return ("a strength check could not be run on it" if quality is not None and quality < FLAT else ""), quality
+    return ("a strength check could not be run on it" if quality is not None and quality < FLAT else ""), quality  # no-tr
 
 
 def cut(clay, original, volumes=(), pieces=1):

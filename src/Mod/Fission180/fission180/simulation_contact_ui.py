@@ -11,6 +11,7 @@ from . import simulation_setup_core as score
 from .compat import QtWidgets
 from .simulation_panels import ERROR_STYLE, HINT_STYLE, _flush_picks, _Gate, doc_units
 from .number_box import NumberBox
+from .i18n import tr
 
 
 class ManualContactPanel(pickpanel.PickPanel):
@@ -18,12 +19,12 @@ class ManualContactPanel(pickpanel.PickPanel):
     A side is a whole body (a click on any of its faces): the contact acts where they meet."""
 
     simulation_dialog = True
-    title = "Manual Contacts"
+    title = tr("Manual Contacts")
     icon = "sim_manual_contacts"
     last = None
 
     def __init__(self, doc, study):
-        super().__init__(doc, "Manual Contacts")
+        super().__init__(doc, "Manual Contacts")  # no-tr (the undo step)
         ManualContactPanel.last = self
         self.study = study
         self.picks = [None, None]
@@ -35,28 +36,28 @@ class ManualContactPanel(pickpanel.PickPanel):
 
         self.kind = _contact_combo("Fission180SimManualContactType", "bonded")
         self.kind.currentIndexChanged.connect(self._kind_changed)
-        self.layout.addRow("Contact Type", self.kind)
+        self.layout.addRow(tr("Contact Type"), self.kind)
         self.sides = []
         for index in (0, 1):
-            side = hole_common.SelectionField(self, index, "Click a body")
+            side = hole_common.SelectionField(self, index, tr("Click a body"))
             side.button.setObjectName("Fission180SimManualContactBody%d" % (index + 1))
-            self.layout.addRow("Body %d" % (index + 1), side.widget)
+            self.layout.addRow(tr("Body {number}", number=index + 1), side.widget)
             self.sides.append(side)
         self.friction = NumberBox()
         self.friction.setObjectName("Fission180SimManualContactFriction")
         self.friction.setRange(0.0, 10.0)
         self.friction.setDecimals(2)
         self.friction.setSingleStep(0.05)
-        self.layout.addRow("Friction", self.friction)
+        self.layout.addRow(tr("Friction"), self.friction)
         self.penetration = QtWidgets.QComboBox()
         self.penetration.setObjectName("Fission180SimManualContactPenetration")
         for key, title in core.PENETRATION_TYPES:
             self.penetration.addItem(title, key)
         self.penetration.setToolTip(
-            "Symmetric keeps either body out of the other (the default); Unsymmetric only the "
-            "second out of the first (faster)"
+            tr("Symmetric keeps either body out of the other (the default); Unsymmetric only the "
+            "second out of the first (faster)")
         )
-        self.layout.addRow("Penetration Type", self.penetration)
+        self.layout.addRow(tr("Penetration Type"), self.penetration)
         self.about = QtWidgets.QLabel()
         self.about.setWordWrap(True)
         self.about.setStyleSheet(HINT_STYLE)
@@ -140,7 +141,7 @@ class ManualContactPanel(pickpanel.PickPanel):
         """Why the contact cannot be made as it stands, or None."""
         a, b = self.picks
         if a is None or b is None:
-            return "Click the two bodies that meet."
+            return tr("Click the two bodies that meet.")
         return gap_problem(self.study, a, b, self.kind.currentData())
 
     def _preview(self):
@@ -157,7 +158,7 @@ class ManualContactPanel(pickpanel.PickPanel):
             return True
         _flush_picks(self)
         if not bodies.alive(self.study):
-            self.message.setText("The study is gone (undone or deleted).")
+            self.message.setText(tr("The study is gone (undone or deleted)."))
             return False
         try:
             problem = self.problem()
@@ -209,14 +210,13 @@ def gap_problem(study, a, b, kind):
     say = lambda mm: score.format_quantity(mm, "length", 3, unit)  # noqa: E731
     if kind not in core.GAP_CONTACT_TYPES:
         return (
-            "%s and %s are %s apart, so %s does nothing between them. Choose Offset Bonded to "
-            "glue them across the gap, or raise the Contact Detection Tolerance."
-            % (a.Label, b.Label, say(gap), core.contact_title(kind))
+            tr("{body} and {other} are {gap} apart, so {contact} does nothing between them. Choose Offset Bonded to "
+            "glue them across the gap, or raise the Contact Detection Tolerance.", body=a.Label, other=b.Label, gap=say(gap), contact=core.contact_title(kind))
         )
     if gap > far:
         return (
-            "%s and %s are %s apart; Offset Bonded reaches %s. Raise its search distance in "
-            "Settings > Contacts." % (a.Label, b.Label, say(gap), say(far))
+            tr("{body} and {other} are {gap} apart; Offset Bonded reaches {far}. Raise its search distance in "
+            "Settings > Contacts.", body=a.Label, other=b.Label, gap=say(gap), far=say(far))
         )
     return None
 
@@ -227,7 +227,7 @@ def open_manual(study):
     if not commands.finish_open_dialog() or simulation_dialogs._busy(study):
         return None
     if len(_sim().study_bodies(study)) < 2:
-        commands.tell("A contact needs two bodies: this study has one.")
+        commands.tell(tr("A contact needs two bodies: this study has one."))
         return None
     panel = ManualContactPanel(study.Document, study)
     Gui.Control.showDialog(panel)

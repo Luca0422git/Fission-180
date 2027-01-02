@@ -81,6 +81,7 @@ def _asker(path, stop, seconds):
     def ask(kind, name):
         from fission180 import code_run
         from fission180.code_lang import Stopped
+        from fission180.i18n import tr
 
         count[0] += 1
         files = "%s-%%d-" + "%d." % count[0]
@@ -88,16 +89,19 @@ def _asker(path, stop, seconds):
         answer = path(files % "give" + "json")
         while not os.path.isfile(answer):
             if stop():
-                raise Stopped("Stopped.")
+                raise Stopped(tr("Stopped."))
             if time.monotonic() > until or not os.path.isdir(os.path.dirname(answer)):
-                return "The design did not answer in time."
+                return tr("The design did not answer in time.")
             time.sleep(0.002)  # on purpose: the pace of looking
         shape = path(files % "give" + "bin")
         try:
             with open(answer, "r", encoding="utf-8") as handle:
                 return code_run.given(json.load(handle), shape)
         except Exception as exc:
-            return "The %s %s could not be read (%s). Is the disk full?" % (kind, name[:60], str(exc)[:120])
+            error = str(exc)[:120]
+            if kind == "body":
+                return tr("The body {name} could not be read ({error}). Is the disk full?", name=name[:60], error=error)
+            return tr("The sketch {name} could not be read ({error}). Is the disk full?", name=name[:60], error=error)
         finally:
             for one in (answer, shape):
                 try:
@@ -148,8 +152,8 @@ def work(folder, number):
         mark = code_run.mark_of(path("result-%d.bin"))
     faulthandler.cancel_dump_traceback_later()
     answer = (path("answer-%d.json"), json.dumps({
-        "mark": mark, "error": result.error, "params": result.params, "printed": result.printed, "unit": result.unit,
-        "seconds": result.seconds, "line": result.line}))
+        "mark": mark, "error": code_run.with_shown(result.error, "text") if result.error else None,
+        "params": result.params, "printed": result.printed, "unit": result.unit, "seconds": result.seconds, "line": result.line}))
     try:
         code_run.write(*answer)
     except OSError:

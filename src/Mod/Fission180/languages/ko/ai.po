@@ -1,0 +1,747 @@
+# Fission 180 in Korean (한국어): ai.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/ai/alive.py
+msgid "(busy with the AI's call: wait, or press Stop or Undo)"
+msgstr "(AI의 호출을 처리하는 중입니다. 기다리거나 중지 또는 실행 취소를 누르세요)"
+
+#: fission180/ai/alive.py
+#: fission180/ai/chat_ui.py
+#: fission180/ai_ui.py
+#: fission180/configurations_rows_ui.py
+msgid "Stop"
+msgstr "중지"
+
+#: fission180/ai/alive.py
+msgid "Stop the AI's call at its next safe point; what it did is taken back"
+msgstr "AI의 호출을 다음 안전한 지점에서 중지합니다. 수행한 작업은 되돌립니다"
+
+#: fission180/ai/alive.py
+msgid "Undone: the AI's step ({tool}) was stopped."
+msgstr "실행 취소됨: AI의 단계({tool})를 중지했습니다."
+
+#: fission180/ai/bridge.py
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+msgid "AI control"
+msgstr "AI 제어"
+
+#: fission180/ai/bridge.py
+msgid "Allow"
+msgstr "허용"
+
+#: fission180/ai/bridge.py
+msgid ""
+"An AI app wants to control Fission 180 (build, change and save designs). Every step it makes can be undone and is listed in the AI activity panel.\n"
+"\n"
+"Allow it for this session?"
+msgstr ""
+"AI 앱이 Fission 180을 제어하려고 합니다(디자인 만들기, 변경, 저장). AI가 수행하는 모든 단계는 실행 취소할 수 있으며 AI 활동 패널에 표시됩니다.\n"
+"\n"
+"이 세션에서 허용할까요?"
+
+#: fission180/ai/bridge.py
+msgid "Deny"
+msgstr "거부"
+
+#: fission180/ai/bridge.py
+msgid "Not answered within {time}: Deny."
+msgstr "{time} 안에 응답하지 않으면 거부됩니다."
+
+#: fission180/ai/bridge.py
+msgid "Saved by an AI app"
+msgstr "AI 앱이 저장함"
+
+#: fission180/ai/bridge_core.py
+msgid "An AI's step is still being calculated: {what}."
+msgstr "AI의 단계를 아직 계산하고 있습니다: {what}."
+
+#: fission180/ai/bridge_core.py
+msgid "Fission 180's window answers again when it is done."
+msgstr "계산이 끝나면 Fission 180 창이 다시 응답합니다."
+
+#: fission180/ai/bridge_core.py
+msgid "Fission 180's window cannot answer until it is done. Stop it: Fission 180 starts again with your designs as before this step."
+msgstr "계산이 끝날 때까지 Fission 180 창이 응답할 수 없습니다. 중지하면 Fission 180이 다시 시작되고 디자인은 이 단계 이전 상태로 돌아갑니다."
+
+#: fission180/ai/bridge_core.py
+#: fission180/ai/progress.py
+#: fission180/busy_core.py
+msgid "{minutes} min"
+msgstr "{minutes}분"
+
+#: fission180/ai/bridge_core.py
+#: fission180/ai/progress.py
+#: fission180/busy_core.py
+msgid "{minutes} min {seconds} s"
+msgstr "{minutes}분 {seconds}초"
+
+#: fission180/ai/bridge_core.py
+#: fission180/ai/progress.py
+#: fission180/busy_core.py
+msgid "{seconds} s"
+msgstr "{seconds}초"
+
+#: fission180/ai/bridge_core.py
+msgid "{tool} has been calculating for {time}"
+msgstr "{tool} 계산 중, 경과 시간: {time}"
+
+#: fission180/ai/bridge_core.py
+msgid "{tool} has been calculating for {time} on '{design}'"
+msgstr "“{design}” 디자인에서 {tool} 계산 중, 경과 시간: {time}"
+
+#: fission180/ai/chat_core.py
+msgid "(The AI gave no answer.)"
+msgstr "(AI가 답변하지 않았습니다.)"
+
+#: fission180/ai/chat_core.py
+#: fission180/ai/chat_ui.py
+msgid "(The answer was cut off because it got too long.)"
+msgstr "(답변이 너무 길어져 잘렸습니다.)"
+
+#: fission180/ai/chat_core.py
+msgid "Add a key for {provider} first (AI settings)."
+msgstr "먼저 {provider} 키를 추가하세요(AI 설정)."
+
+#: fission180/ai/chat_core.py
+msgid "Could not reach {who}. Check the internet connection ({reason})."
+msgstr "{who}에 연결하지 못했습니다. 인터넷 연결을 확인하세요({reason})."
+
+#: fission180/ai/chat_core.py
+msgid "Could not reach {who}: the connection was refused."
+msgstr "{who}에 연결하지 못했습니다. 연결이 거부되었습니다."
+
+#: fission180/ai/chat_core.py
+msgid "it ended early"
+msgstr "예정보다 일찍 끝남"
+
+#: fission180/ai/chat_core.py
+msgid "no detail"
+msgstr "세부 정보 없음"
+
+#: fission180/ai/chat_core.py
+msgid "not found"
+msgstr "찾을 수 없음"
+
+#: fission180/ai/chat_core.py
+msgid "Nothing answered at {address}. Is Ollama / LM Studio running (and is its server switched on)?"
+msgstr "{address} 주소에서 응답이 없습니다. Ollama / LM Studio가 실행 중이고 서버가 켜져 있는지 확인하세요."
+
+#: fission180/ai/chat_core.py
+msgid "nothing more arrived for minutes"
+msgstr "몇 분 동안 아무것도 도착하지 않음"
+
+#: fission180/ai/chat_core.py
+msgid "Pick a model first."
+msgstr "먼저 모델을 선택하세요."
+
+#: fission180/ai/chat_core.py
+msgid "Something went wrong in the chat: {error}"
+msgstr "채팅에서 문제가 발생했습니다: {error}"
+
+#: fission180/ai/chat_core.py
+msgid "Stopped after {n} step without a final answer. Say \"go on\" to let the AI continue, or ask in smaller steps."
+msgid_plural "Stopped after {n} steps without a final answer. Say \"go on\" to let the AI continue, or ask in smaller steps."
+msgstr[0] "최종 답변 없이 {n}단계 후에 중지했습니다. AI가 계속하게 하려면 “계속”이라고 입력하거나, 더 작은 단계로 나누어 요청하세요."
+
+#: fission180/ai/chat_core.py
+msgid "Stopped. The steps already made stay in the design's timeline; Undo takes them back."
+msgstr "중지했습니다. 이미 수행한 단계는 디자인의 타임라인에 남습니다. 실행 취소로 되돌릴 수 있습니다."
+
+#: fission180/ai/chat_core.py
+msgid "The AI is still working."
+msgstr "AI가 아직 작업 중입니다."
+
+#: fission180/ai/chat_core.py
+msgid "The AI provider"
+msgstr "AI 제공업체"
+
+#: fission180/ai/chat_core.py
+msgid "The connection to {who} was lost before the answer was complete ({reason}). Try again."
+msgstr "답변이 완료되기 전에 {who} 연결이 끊어졌습니다({reason}). 다시 시도하세요."
+
+#: fission180/ai/chat_core.py
+msgid "The key was refused by {who}. Check it in the AI settings: it may be mistyped, revoked, or for another account."
+msgstr "{who}에서 키를 거부했습니다. AI 설정에서 키를 확인하세요. 잘못 입력했거나, 폐기되었거나, 다른 계정의 키일 수 있습니다."
+
+#: fission180/ai/chat_core.py
+msgid "There is no message to send."
+msgstr "보낼 메시지가 없습니다."
+
+#: fission180/ai/chat_core.py
+msgid "Using an AI through its API is billed by that provider for each use, separately from any chat subscription (such as Claude Pro or ChatGPT Plus). The design's data and the screenshots the AI takes are sent to that provider. The local option (Ollama or LM Studio on this computer) is free and private: nothing leaves your computer."
+msgstr "API로 AI를 사용하면 해당 제공업체가 사용할 때마다 요금을 청구하며, 이는 채팅 구독(Claude Pro 또는 ChatGPT Plus 등)과 별개입니다. 디자인 데이터와 AI가 찍은 스크린샷은 그 제공업체로 전송됩니다. 로컬 옵션(이 컴퓨터의 Ollama 또는 LM Studio)은 무료이고 비공개입니다. 컴퓨터 밖으로 나가는 데이터가 없습니다."
+
+#: fission180/ai/chat_core.py
+#: fission180/ai/chat_ui.py
+msgid "{provider} declined this request."
+msgstr "{provider}에서 이 요청을 거절했습니다."
+
+#: fission180/ai/chat_core.py
+msgid "{provider} sent an answer Fission 180 could not read."
+msgstr "{provider}에서 Fission 180이 읽을 수 없는 답변을 보냈습니다."
+
+#: fission180/ai/chat_core.py
+msgid "{who} did not accept the request (error {number}): {reason}"
+msgstr "{who}에서 요청을 받아들이지 않았습니다(오류 {number}): {reason}"
+
+#: fission180/ai/chat_core.py
+msgid "{who} did not answer in time. Try again in a moment."
+msgstr "{who}에서 제시간에 응답하지 않았습니다. 잠시 후 다시 시도하세요."
+
+#: fission180/ai/chat_core.py
+msgid "{who} does not offer the model {model} ({reason}). Pick another model."
+msgstr "{who}에서 {model} 모델을 제공하지 않습니다({reason}). 다른 모델을 선택하세요."
+
+#: fission180/ai/chat_core.py
+msgid "{who} had a problem (error {number}). Try again in a moment."
+msgstr "{who}에 문제가 발생했습니다(오류 {number}). 잠시 후 다시 시도하세요."
+
+#: fission180/ai/chat_core.py
+msgid "{who} says there were too many requests or no credit is left. Wait a minute and try again, or check your plan and billing on the provider's website."
+msgstr "{who}에서 요청이 너무 많거나 남은 크레딧이 없다고 응답했습니다. 잠시 기다렸다가 다시 시도하거나 제공업체 웹사이트에서 요금제와 결제를 확인하세요."
+
+#: fission180/ai/chat_ui.py
+#: fission180/hardware_catalog_ui.py
+msgid "Address"
+msgstr "주소"
+
+#: fission180/ai/chat_ui.py
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+#: fission180/prefs_core.py
+msgid "AI"
+msgstr "AI"
+
+#: fission180/ai/chat_ui.py
+msgid "AI (thinking):"
+msgstr "AI(생각 중):"
+
+#: fission180/ai/chat_ui.py
+msgid "AI:"
+msgstr "AI:"
+
+#: fission180/ai/chat_ui.py
+msgid "Ask the AI to build something, e.g. a 40 x 30 x 10 box"
+msgstr "AI에게 만들 것을 요청하세요. 예: 40 x 30 x 10 상자"
+
+#: fission180/ai/chat_ui.py
+msgid "Ask the provider which models this key can use"
+msgstr "이 키로 사용할 수 있는 모델을 제공업체에 조회합니다"
+
+#: fission180/ai/chat_ui.py
+msgctxt "the secret key of an AI provider"
+msgid "Key"
+msgstr "키"
+
+#: fission180/ai/chat_ui.py
+msgid "Key kept for {name}."
+msgstr "{name} 키를 보관했습니다."
+
+#: fission180/ai/chat_ui.py
+msgid "Key removed."
+msgstr "키를 제거했습니다."
+
+#: fission180/ai/chat_ui.py
+msgctxt "verb: list the models of an AI provider"
+msgid "List"
+msgstr "목록 조회"
+
+#: fission180/ai/chat_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_sim_ui.py
+#: fission180/manufacture_setup_ui.py
+msgid "Model"
+msgstr "모델"
+
+#: fission180/ai/chat_ui.py
+msgid "New chat"
+msgstr "새 채팅"
+
+#: fission180/ai/chat_ui.py
+msgid "No key was kept."
+msgstr "보관된 키가 없습니다."
+
+#: fission180/ai/chat_ui.py
+msgid "Paste your API key"
+msgstr "API 키 붙여넣기"
+
+#: fission180/ai/chat_ui.py
+msgid "Paste your {provider} API key first (Save key keeps it)."
+msgstr "먼저 {provider} API 키를 붙여넣으세요(키 저장을 누르면 보관됩니다)."
+
+#: fission180/ai/chat_ui.py
+msgid "Save key"
+msgstr "키 저장"
+
+#: fission180/ai/chat_ui.py
+msgid "Send"
+msgstr "보내기"
+
+#: fission180/ai/chat_ui.py
+msgid "Stop the chat first."
+msgstr "먼저 채팅을 중지하세요."
+
+#: fission180/ai/chat_ui.py
+msgid "Stopping after the current step..."
+msgstr "현재 단계를 마친 후 중지합니다..."
+
+#: fission180/ai/chat_ui.py
+msgid "The chat stopped: {error}"
+msgstr "채팅이 중지되었습니다: {error}"
+
+#: fission180/ai/chat_ui.py
+msgid "The key could not be kept."
+msgstr "키를 보관하지 못했습니다."
+
+#: fission180/ai/chat_ui.py
+msgid "The provider listed no models (check the key or the address)."
+msgstr "제공업체가 보낸 모델 목록이 비어 있습니다(키나 주소를 확인하세요)."
+
+#: fission180/ai/chat_ui.py
+msgid "Tool:"
+msgstr "도구:"
+
+#: fission180/ai/chat_ui.py
+msgid "You:"
+msgstr "나:"
+
+#: fission180/ai/installers.py
+msgid "Added Fission 180 to {path}."
+msgstr "{path}에 Fission 180을 추가했습니다."
+
+#: fission180/ai/installers.py
+msgid "arguments: {arguments}"
+msgstr "인수: {arguments}"
+
+#: fission180/ai/installers.py
+msgid "command: {command}"
+msgstr "명령: {command}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not back up {path}, so it did not change it: {error}"
+msgstr "Fission 180이 {path} 파일을 백업하지 못해 변경하지 않았습니다: {error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not find {path} to put into the extension."
+msgstr "Fission 180이 확장 프로그램에 넣을 {path} 파일을 찾지 못했습니다."
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not read {path}: {error}"
+msgstr "Fission 180이 {path} 파일을 읽지 못했습니다: {error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not write the extension {path}: {error}"
+msgstr "Fission 180이 {path} 확장 프로그램을 저장하지 못했습니다: {error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not write {path}: {error}"
+msgstr "Fission 180이 {path} 파일을 저장하지 못했습니다: {error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 did not change {path} because it is not valid JSON ({error}). Fix or remove the file, then try again."
+msgstr "올바른 JSON이 아니어서 Fission 180이 {path} 파일을 변경하지 않았습니다({error}). 파일을 고치거나 제거한 다음 다시 시도하세요."
+
+#: fission180/ai/installers.py
+msgid "Fission 180 did not change {path}: it does not hold a JSON object."
+msgstr "Fission 180이 {path} 파일을 변경하지 않았습니다. 파일에 JSON 객체가 없습니다."
+
+#: fission180/ai/installers.py
+msgid "Fission 180 did not change {path}: its \"mcpServers\" is not an object."
+msgstr "Fission 180이 {path} 파일을 변경하지 않았습니다. 파일의 \"mcpServers\"가 객체가 아닙니다."
+
+#: fission180/ai/installers.py
+msgid "Fission 180 was already set up in {path}; nothing changed."
+msgstr "{path}에 Fission 180이 이미 설정되어 있습니다. 변경된 내용이 없습니다."
+
+#: fission180/ai/installers.py
+msgid "Fission 180 was not set up in {path}; nothing changed."
+msgstr "{path}에 Fission 180이 설정되어 있지 않습니다. 변경된 내용이 없습니다."
+
+#: fission180/ai/installers.py
+msgid "If Claude Desktop also lists Fission 180 as an extension (Settings > Extensions), remove that one: two connections to the same Fission 180 send it the same work twice, and an extension keeps the connector of the Fission 180 it was made with, also after an update."
+msgstr "Claude Desktop의 확장 프로그램 목록(Settings > Extensions)에도 Fission 180이 있으면 그 항목을 제거하세요. 같은 Fission 180에 연결이 두 개 있으면 같은 작업이 두 번 전송됩니다. 또한 확장 프로그램은 업데이트한 뒤에도 만들 당시의 Fission 180 커넥터를 그대로 사용합니다."
+
+#: fission180/ai/installers.py
+msgid "Other MCP apps (stdio server):"
+msgstr "기타 MCP 앱(stdio 서버):"
+
+#: fission180/ai/installers.py
+msgid "Quit Claude Desktop completely (also from the tray) and start it again."
+msgstr "Claude Desktop을 완전히 종료하고(트레이에서도) 다시 시작하세요."
+
+#: fission180/ai/installers.py
+msgid "Removed Fission 180 from {path}. The previous file was kept as {backup}."
+msgstr "{path}에서 Fission 180을 제거했습니다. 이전 파일은 {backup}에 보관했습니다."
+
+#: fission180/ai/installers.py
+msgid "Start Gemini CLI again and type /mcp to check that Fission 180 is listed."
+msgstr "Gemini CLI를 다시 시작하고 /mcp를 입력하여 Fission 180이 목록에 있는지 확인하세요."
+
+#: fission180/ai/installers.py
+msgid "the extension needs a version like 1.2.3, got {version}"
+msgstr "확장 프로그램에는 1.2.3 형식의 버전이 필요합니다. 받은 값: {version}"
+
+#: fission180/ai/installers.py
+msgid "The previous file was kept as {backup}."
+msgstr "이전 파일은 {backup}에 보관했습니다."
+
+#: fission180/ai/installers.py
+msgid "Updated Fission 180's entry in {path}."
+msgstr "{path}에서 Fission 180 항목을 업데이트했습니다."
+
+#: fission180/ai/installers.py
+msgid "{name} cannot go into the extension"
+msgstr "확장 프로그램에 넣을 수 없는 항목: {name}"
+
+#: fission180/ai/journal.py
+msgid "Not everything came back: it stopped at {step}."
+msgstr "일부만 되돌렸습니다. 중지된 단계: {step}."
+
+#: fission180/ai/journal.py
+msgid "The open designs did not come back: there are no whole copies of them from before that step. Look what is open now before going on."
+msgstr "열려 있던 디자인을 되돌리지 못했습니다. 그 단계 이전의 온전한 사본이 없습니다. 계속하기 전에 지금 열려 있는 디자인을 확인하세요."
+
+#: fission180/ai/nurse.py
+msgid "Stop it"
+msgstr "중지"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping a call ({time})"
+msgstr "AI: 호출 중지 중({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping a call for Undo ({time})"
+msgstr "AI: 실행 취소를 위해 호출 중지 중({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping {tool} ({time})"
+msgstr "AI: {tool} 중지 중({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping {tool} for Undo ({time})"
+msgstr "AI: 실행 취소를 위해 {tool} 중지 중({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: working on a call ({time})"
+msgstr "AI: 호출 처리 중({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: working on {tool} ({time})"
+msgstr "AI: {tool} 작업 중({time})"
+
+#: fission180/ai/progress.py
+#: fission180/rebuild_ui.py
+#: fission180/update_ui.py
+msgid "{done} of {total}"
+msgstr "{done}/{total}"
+
+#: fission180/ai/progress.py
+msgid "{what} {done} of {total}"
+msgstr "{what} {done}/{total}"
+
+#: fission180/ai/providers/_common.py
+msgid "[key hidden]"
+msgstr "[키 숨김]"
+
+#: fission180/ai/providers/openai.py
+msgid "the answer failed"
+msgstr "답변 실패"
+
+#: fission180/ai/providers/openai_compat.py
+msgid "Local or other (OpenAI-compatible: Ollama, LM Studio)"
+msgstr "로컬 또는 기타(OpenAI 호환: Ollama, LM Studio)"
+
+#: fission180/ai/recorder.py
+msgid "{tool} (step {n} of {count})"
+msgstr "{tool}({n}/{count}단계)"
+
+#: fission180/ai/window_safe.py
+msgid "Fission 180 ended by itself while an AI did {tool}: {designs} is back as before it."
+msgid_plural "Fission 180 ended by itself while an AI did {tool}: {designs} are back as before it."
+msgstr[0] "AI가 {tool} 작업을 하는 동안 Fission 180이 비정상 종료되었습니다. 작업 전 상태로 되돌린 디자인: {designs}."
+
+#: fission180/ai/window_safe.py
+msgid "Fission 180 was started again: {designs} is back as before it."
+msgid_plural "Fission 180 was started again: {designs} are back as before it."
+msgstr[0] "Fission 180이 다시 시작되었습니다. 시작 전 상태로 되돌린 디자인: {designs}."
+
+#: fission180/ai/window_safe.py
+msgid "saving copies of the open designs"
+msgstr "열린 디자인의 사본 저장 중"
+
+#: fission180/ai/window_safe.py
+#: fission180/components.py
+msgid "the design"
+msgstr "현재 디자인"
+
+#: fission180/ai/window_safe.py
+msgid "Undo goes back only to the AI's steps since your last change."
+msgstr "실행 취소는 마지막으로 직접 변경한 이후의 AI 단계까지만 되돌립니다."
+
+#: fission180/ai/window_safe.py
+msgid "{tool} was stopped inside a long geometry calculation: {designs} is back as before it."
+msgid_plural "{tool} was stopped inside a long geometry calculation: {designs} are back as before it."
+msgstr[0] "긴 형상 계산 도중에 {tool} 작업을 중지했습니다. 작업 전 상태로 되돌린 디자인: {designs}."
+
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+msgid "+ Add an AI"
+msgstr "+ AI 추가"
+
+#: fission180/ai_panel_ui.py
+msgid "Activity"
+msgstr "활동"
+
+#: fission180/ai_panel_ui.py
+msgid "AI app on this computer"
+msgstr "이 컴퓨터의 AI 앱"
+
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+msgid "Allow AI apps (Claude Desktop, Gemini CLI...) to control Fission 180. The same switch as Preferences > AI."
+msgstr "AI 앱(Claude Desktop, Gemini CLI 등)이 Fission 180을 제어하도록 허용합니다. 환경설정 > AI의 스위치와 같습니다."
+
+#: fission180/ai_panel_ui.py
+msgid "Chat"
+msgstr "채팅"
+
+#: fission180/ai_panel_ui.py
+msgid "Chat here, your key"
+msgstr "여기서 채팅, 내 키"
+
+#: fission180/ai_panel_ui.py
+msgid "Chat here, {address}"
+msgstr "여기서 채팅, {address}"
+
+#: fission180/ai_panel_ui.py
+msgid "Claude Desktop, Gemini CLI, or a chat AI with your own key"
+msgstr "Claude Desktop, Gemini CLI 또는 내 키를 사용하는 채팅 AI"
+
+#: fission180/ai_panel_ui.py
+msgid "Close the AI panel (UTILITIES > AI opens it again)"
+msgstr "AI 패널을 닫습니다(유틸리티 > AI로 다시 열 수 있습니다)"
+
+#: fission180/ai_panel_ui.py
+msgid "Double-click: chat with it here"
+msgstr "더블클릭: 여기서 채팅"
+
+#: fission180/ai_panel_ui.py
+msgid "Double-click: set up again, or remove"
+msgstr "더블클릭: 다시 설정 또는 제거"
+
+#: fission180/ai_panel_ui.py
+msgid "Local model"
+msgstr "로컬 모델"
+
+#: fission180/ai_panel_ui.py
+msgid "No AI added yet: + Add an AI"
+msgstr "아직 추가한 AI가 없습니다: + AI 추가"
+
+#: fission180/ai_panel_ui.py
+msgid "Off: AI apps cannot touch Fission 180. The chat below still works."
+msgstr "꺼짐: AI 앱이 Fission 180을 건드릴 수 없습니다. 아래 채팅은 계속 사용할 수 있습니다."
+
+#: fission180/ai_panel_ui.py
+msgid "On: the AI apps you added can build in Fission 180 (it asks once per session)."
+msgstr "켜짐: 추가한 AI 앱이 Fission 180에서 작업할 수 있습니다(세션마다 한 번 확인합니다)."
+
+#: fission180/ai_panel_ui.py
+msgid "The AI panel: chat with an AI that builds here, the AI apps you added, AI control on or off, what the AIs did"
+msgstr "AI 패널: 여기서 작업하는 AI와의 채팅, 추가한 AI 앱, AI 제어 켜기/끄기, AI가 한 작업"
+
+#: fission180/ai_panel_ui.py
+msgid "YOUR AIs"
+msgstr "내 AI"
+
+#: fission180/ai_ui.py
+msgid "Add an AI app"
+msgstr "AI 앱 추가"
+
+#: fission180/ai_ui.py
+#: fission180/ribbon_config.py
+msgid "Add an AI App"
+msgstr "AI 앱 추가"
+
+#: fission180/ai_ui.py
+#: fission180/ribbon_config.py
+msgid "AI Activity"
+msgstr "AI 활동"
+
+#: fission180/ai_ui.py
+#: fission180/ribbon_config.py
+msgid "AI Chat"
+msgstr "AI 채팅"
+
+#: fission180/ai_ui.py
+msgid "AI control is now on (Preferences > AI)."
+msgstr "AI 제어를 켰습니다(환경설정 > AI)."
+
+#: fission180/ai_ui.py
+msgid "AI control is off. Switch it on again in the AI panel or Preferences > AI."
+msgstr "AI 제어가 꺼져 있습니다. AI 패널이나 환경설정 > AI에서 다시 켜세요."
+
+#: fission180/ai_ui.py
+msgid "AI control: off"
+msgstr "AI 제어: 꺼짐"
+
+#: fission180/ai_ui.py
+msgid "AI control: on"
+msgstr "AI 제어: 켜짐"
+
+#: fission180/ai_ui.py
+#: fission180/prefs_core.py
+msgid "Allow AI apps to control Fission 180"
+msgstr "AI 앱이 Fission 180을 제어하도록 허용"
+
+#: fission180/ai_ui.py
+msgid "An AI app you chat with (Claude Desktop, Gemini CLI...) can build in Fission 180: every step it makes is in the timeline and can be undone. Nothing happens unless AI control is on, and Fission 180 asks you the first time in each session."
+msgstr "채팅하는 AI 앱(Claude Desktop, Gemini CLI 등)이 Fission 180에서 작업할 수 있습니다. AI가 수행하는 모든 단계는 타임라인에 표시되고 실행 취소할 수 있습니다. AI 제어가 켜져 있지 않으면 아무 일도 일어나지 않으며, 세션마다 처음 한 번 Fission 180이 확인합니다."
+
+#: fission180/ai_ui.py
+msgid "Another app (Claude Code, Codex, ...)"
+msgstr "다른 앱(Claude Code, Codex 등)"
+
+#: fission180/ai_ui.py
+msgid "Chat with an AI (Claude, ChatGPT, Gemini or a local model) that builds in Fission 180, with your own key"
+msgstr "내 키를 사용하여 Fission 180에서 작업하는 AI(Claude, ChatGPT, Gemini 또는 로컬 모델)와 채팅합니다"
+
+#: fission180/ai_ui.py
+#: fission180/compute_ui.py
+#: fission180/doc_tabs.py
+#: fission180/electronics_fab_ui.py
+msgid "Close"
+msgstr "닫기"
+
+#: fission180/ai_ui.py
+msgid "Copied."
+msgstr "복사했습니다."
+
+#: fission180/ai_ui.py
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/browser_core.py
+msgid "Copy"
+msgstr "복사"
+
+#: fission180/ai_ui.py
+msgid "Copy this into the app's MCP settings (a \"stdio\" server):"
+msgstr "다음 내용을 앱의 MCP 설정에 복사하세요(\"stdio\" 서버):"
+
+#: fission180/ai_ui.py
+msgid "Could not read the app's settings: {error}"
+msgstr "앱의 설정을 읽지 못했습니다: {error}"
+
+#: fission180/ai_ui.py
+msgid "Fission 180 is set up in Claude Desktop."
+msgstr "Claude Desktop에 Fission 180이 설정되어 있습니다."
+
+#: fission180/ai_ui.py
+msgid "Fission 180 is set up in Gemini CLI."
+msgstr "Gemini CLI에 Fission 180이 설정되어 있습니다."
+
+#: fission180/ai_ui.py
+msgid "Fission 180 was also set up in Claude Desktop's settings file; that entry is removed so Claude has one connection to Fission 180."
+msgstr "Fission 180이 Claude Desktop의 설정 파일에도 설정되어 있었습니다. Claude가 Fission 180에 하나로만 연결되도록 그 항목을 제거했습니다."
+
+#: fission180/ai_ui.py
+msgid "Install as Claude extension..."
+msgstr "Claude 확장 프로그램으로 설치..."
+
+#: fission180/ai_ui.py
+msgid "Last used {time}"
+msgstr "마지막 사용: {time}"
+
+#: fission180/ai_ui.py
+msgid "Let Claude Desktop, Gemini CLI or another AI app build in Fission 180"
+msgstr "Claude Desktop, Gemini CLI 또는 다른 AI 앱이 Fission 180에서 작업하게 합니다"
+
+#: fission180/ai_ui.py
+msgid "Not removed: {error}"
+msgstr "제거하지 못했습니다: {error}"
+
+#: fission180/ai_ui.py
+msgid "Not set up: {error}"
+msgstr "설정하지 못했습니다: {error}"
+
+#: fission180/ai_ui.py
+#: fission180/appearance_ui.py
+#: fission180/drawing_ui.py
+#: fission180/my_library_ui.py
+msgid "Remove"
+msgstr "제거"
+
+#: fission180/ai_ui.py
+msgid "Save AI handbook..."
+msgstr "AI 안내서 저장..."
+
+#: fission180/ai_ui.py
+msgid "Set up"
+msgstr "설정"
+
+#: fission180/ai_ui.py
+msgid "Set up adds Fission 180 to Claude Desktop's settings (a backup of the file is kept). Then quit Claude Desktop completely and start it again; Fission 180's tools show in its tools menu. Or install it as an extension file."
+msgstr "설정을 클릭하면 Claude Desktop의 설정에 Fission 180을 추가합니다(파일의 백업을 보관합니다). 그런 다음 Claude Desktop을 완전히 종료하고 다시 시작하세요. Fission 180의 도구가 도구 메뉴에 나타납니다. 또는 확장 프로그램 파일로 설치하세요."
+
+#: fission180/ai_ui.py
+msgid "Set up adds Fission 180 to Gemini CLI's settings (~/.gemini/settings.json, a backup kept). Start Gemini CLI again and type /mcp to see Fission 180 listed."
+msgstr "설정을 클릭하면 Gemini CLI의 설정(~/.gemini/settings.json, 백업 보관)에 Fission 180을 추가합니다. Gemini CLI를 다시 시작하고 /mcp를 입력하면 목록에 Fission 180이 나타납니다."
+
+#: fission180/ai_ui.py
+msgid "Stop the AI's call at its next safe point"
+msgstr "AI의 호출을 다음 안전한 지점에서 중지합니다"
+
+#: fission180/ai_ui.py
+msgid ""
+"The AI handbook is {path} (about {size} tokens, the measure AI apps count in). Add it to your AI app's project or knowledge files.\n"
+"\n"
+"Next to it, {big} (about {big_size} tokens) also has the page of every tool. Use it only with an AI app that takes very large files: it would fill most of a 200,000 token project, and small models cannot read it at all.\n"
+"\n"
+"AI apps connected through MCP read the same documents by themselves."
+msgstr ""
+"AI 안내서: {path}(약 {size}토큰, 토큰은 AI 앱이 사용하는 단위). AI 앱의 프로젝트나 지식 파일에 추가하세요.\n"
+"\n"
+"같은 위치의 {big} 파일(약 {big_size}토큰)에는 모든 도구의 페이지도 들어 있습니다. 매우 큰 파일을 받는 AI 앱에만 사용하세요. 200,000토큰 프로젝트를 대부분 채우며 작은 모델은 전혀 읽을 수 없습니다.\n"
+"\n"
+"MCP로 연결된 AI 앱은 같은 문서를 자동으로 읽습니다."
+
+#: fission180/ai_ui.py
+msgid "The extension could not be made: {error}"
+msgstr "확장 프로그램을 만들지 못했습니다: {error}"
+
+#: fission180/ai_ui.py
+msgid "The extension file is {path}. It opens in Claude Desktop now: click Install there."
+msgstr "확장 프로그램 파일: {path}. 지금 Claude Desktop에서 열립니다. 그곳에서 Install을 클릭하세요."
+
+#: fission180/ai_ui.py
+msgid "The handbook could not be written: {error}"
+msgstr "안내서를 저장하지 못했습니다: {error}"
+
+#: fission180/ai_ui.py
+msgid "The last step was not made by an AI app."
+msgstr "마지막 단계는 AI 앱이 만든 것이 아닙니다."
+
+#: fission180/ai_ui.py
+msgid "Undo last AI step"
+msgstr "마지막 AI 단계 실행 취소"
+
+#: fission180/ai_ui.py
+msgid "What AI apps did in Fission 180; Undo the last AI step (the AI panel)"
+msgstr "AI 앱이 Fission 180에서 한 작업을 보고 마지막 AI 단계를 실행 취소합니다(AI 패널)"
+
+#: fission180/ai_ui.py
+msgid "What the AIs did here, newest first:"
+msgstr "AI가 여기서 한 작업(최신순):"
+
+#: fission180/ai_ui.py
+msgid "Write Fission 180's documentation for AI models into a file, for AI apps that load files (for example a Claude Desktop project)."
+msgstr "AI 모델을 위한 Fission 180 문서를 파일로 저장합니다. 파일을 불러오는 AI 앱에 사용하세요(예: Claude Desktop 프로젝트)."

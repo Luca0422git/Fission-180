@@ -124,7 +124,7 @@ def _ends(sketch, c):
     a, b = _curve(sketch, c.First), _curve(sketch, c.Second)
     if hasattr(a, "Radius") and hasattr(b, "Radius"):
         return _towards(a, App.Vector(b.Center)), _towards(b, App.Vector(a.Center))
-    raise ValueError("no two points")
+    raise ValueError("no two points")  # no-tr
 
 
 def _towards(circle, point):
@@ -149,7 +149,7 @@ def _angle(sketch, c):
     (p, u), (q, v) = lines
     cross = u.x * v.y - u.y * v.x
     if abs(cross) < 1e-12:
-        raise ValueError("parallel lines")
+        raise ValueError("parallel lines")  # no-tr
     k = ((q - p).x * v.y - (q - p).y * v.x) / cross
     start = math.atan2(ways[0].y, ways[0].x)
     return p + u * k, start, c.Value

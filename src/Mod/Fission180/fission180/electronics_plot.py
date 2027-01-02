@@ -3,7 +3,7 @@
 swept voltage.
 
     plot = Plot()
-    plot.set_curves(x, [Curve(name, unit, values, colour)], axis=("Time", "s"), log=False)
+    plot.set_curves(x, [Curve(name, unit, values, colour)], axis=(tr("Time"), "s"), log=False)
 
 The wheel zooms along the axis at the pointer, a drag moves, a double click or F6 shows all; the pointer reads every curve. The names above
 the picture switch their curves off and on."""
@@ -11,9 +11,10 @@ the picture switch their curves off and on."""
 import bisect
 import math
 
-from . import warn
+from . import mirror, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .ecad import sim_setup
+from .i18n import tr
 
 COLOURS = ("#4fa8f0", "#f0a04f", "#6fd08c", "#e06f9a", "#b08cf0", "#d8d060", "#58c8c8", "#d08a6a")
 PAPER = ("#1769b5", "#b85a00", "#1e8a45", "#b8326a", "#6b3fc0", "#8a7a00", "#0f8080", "#8f4a2a")
@@ -43,18 +44,19 @@ class Plot(QtWidgets.QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        mirror.keep(self)  # (numbers run from left to right in every language)
         self.setObjectName("Fission180ElecPlot")
         self.setMinimumSize(200, 110)
         self.setMouseTracking(True)
         self.setFocusPolicy(QtCore.Qt.ClickFocus)
-        self.x, self.curves, self.axis, self.log = [], [], ("Time", "s"), False
+        self.x, self.curves, self.axis, self.log = [], [], (tr("Time"), "s"), False
         self.window = None  # (first, last) that shows; None: all
         self.at = None  # the pointer, in x
-        self.words = "Run a simulation: its curves show here."
+        self.words = tr("Run a simulation: its curves show here.")
         self._drag = None
 
     # -- what it shows
-    def set_curves(self, x, curves, axis=("Time", "s"), log=False, keep=False):
+    def set_curves(self, x, curves, axis=(tr("Time"), "s"), log=False, keep=False):
         """`keep`: the part of the axis that shows stays (the same run with other curves)."""
         self.x, self.curves, self.axis, self.log = list(x), list(curves), axis, bool(log and x and x[0] > 0)
         if not keep:
@@ -226,7 +228,7 @@ class Plot(QtWidgets.QWidget):
         shown = [one for one in self.curves if one.shown]
         if len(self.x) < 2 or not shown:
             painter.setPen(soft)
-            painter.drawText(self.rect().adjusted(12, 8, -12, -8), QtCore.Qt.AlignCenter | QtCore.Qt.TextWordWrap, self.words if len(self.x) < 2 else "No curve is switched on.")
+            painter.drawText(self.rect().adjusted(12, 8, -12, -8), QtCore.Qt.AlignCenter | QtCore.Qt.TextWordWrap, self.words if len(self.x) < 2 else tr("No curve is switched on."))
             return
         area, high = self.area(), painter.fontMetrics().height()
         first, last = self.seen()

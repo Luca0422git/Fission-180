@@ -28,6 +28,7 @@ import FreeCADGui as Gui
 from . import commands, dialog_enter, locations_core as core, log, versions, warn
 from .compat import QtCore, QtWidgets
 from . import layout_items
+from .i18n import tjoin, tr
 
 BROWSE_PICKER = None  # tests: a function returning the folder Browse... picks
 DETECT = None  # tests: a function returning the wizard's offers (locations_core.detect)
@@ -81,7 +82,7 @@ def names():
 def computer():
     if COMPUTER:
         return COMPUTER
-    return os.environ.get("COMPUTERNAME") or socket.gethostname() or "this computer"
+    return os.environ.get("COMPUTERNAME") or socket.gethostname() or "this computer"  # no-tr (compared, written to files)
 
 
 def user():
@@ -263,7 +264,7 @@ def _registry_onedrive():
                     break
                 i += 1
                 folder = _registry(winreg.HKEY_CURRENT_USER, path + "\\" + account, "UserFolder")
-                label = "OneDrive" if account == "Personal" else "OneDrive (work)"
+                label = "OneDrive" if account == "Personal" else tr("OneDrive (work)")
                 if folder:
                     found.append((label, folder))
     except Exception:
@@ -370,9 +371,9 @@ def conflicts(folder, file_names):
 WIZARD_KINDS = [
     ("dropbox", "Dropbox"),
     ("onedrive", "OneDrive"),
-    ("gdrive", "Google Drive"),
-    ("nas", "NAS or network folder"),
-    ("folder", "Another folder"),
+    ("gdrive", "Google Drive"),  # no-tr
+    ("nas", tr("NAS or network folder")),
+    ("folder", tr("Another folder")),
 ]
 
 
@@ -382,7 +383,7 @@ class ConnectDialog(QtWidgets.QDialog):
     def __init__(self, parent=None):
         super().__init__(parent or Gui.getMainWindow())
         self.setObjectName("Fission180ConnectDialog")
-        self.setWindowTitle("Connect a cloud or NAS")
+        self.setWindowTitle(tr("Connect a cloud or NAS"))
         self.place = None
         self.offers = []
         try:
@@ -394,7 +395,7 @@ class ConnectDialog(QtWidgets.QDialog):
         self.kind.setObjectName("Fission180ConnectKind")
         for kind, label in WIZARD_KINDS:
             self.kind.addItem(label, kind)
-        form.addRow("Where", self.kind)
+        form.addRow(tr("Where"), self.kind)
         self.note = QtWidgets.QLabel("")
         self.note.setObjectName("Fission180ConnectNote")
         self.note.setWordWrap(True)
@@ -403,15 +404,15 @@ class ConnectDialog(QtWidgets.QDialog):
         self.folder = QtWidgets.QLineEdit()
         self.folder.setObjectName("Fission180ConnectFolder")
         row.addWidget(self.folder, 1)
-        browse = QtWidgets.QPushButton("Browse...")
+        browse = QtWidgets.QPushButton(tr("Browse..."))
         browse.setObjectName("Fission180ConnectBrowse")
         browse.clicked.connect(self._browse)
         row.addWidget(browse)
-        form.addRow("Folder", row)
+        form.addRow(tr("Folder"), row)
         self.name = QtWidgets.QLineEdit()
         self.name.setObjectName("Fission180ConnectName")
-        form.addRow("Name", self.name)
-        self.git = QtWidgets.QCheckBox("Keep versions with git (only if no cloud app syncs it)")
+        form.addRow(tr("Name"), self.name)
+        self.git = QtWidgets.QCheckBox(tr("Keep versions with git (only if no cloud app syncs it)"))
         self.git.setObjectName("Fission180ConnectGit")
         form.addRow(self.git)
         self.error = QtWidgets.QLabel("")
@@ -420,7 +421,7 @@ class ConnectDialog(QtWidgets.QDialog):
         self.error.setStyleSheet("color: #ef6f6c;")
         form.addRow(self.error)
         buttons = QtWidgets.QDialogButtonBox()
-        self.connect_button = buttons.addButton("Connect", QtWidgets.QDialogButtonBox.AcceptRole)
+        self.connect_button = buttons.addButton(tr("Connect", about="to a server"), QtWidgets.QDialogButtonBox.AcceptRole)
         self.connect_button.setObjectName("Fission180ConnectOK")
         buttons.addButton(QtWidgets.QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.accept)
@@ -451,27 +452,27 @@ class ConnectDialog(QtWidgets.QDialog):
             if offer is not None:
                 self.folder.setText(os.path.join(offer["path"], core.SUBFOLDER))
                 self.note.setText(
-                    "Found %s at %s. Fission 180 keeps your designs in a %s folder there; the "
-                    "%s app keeps them in sync with your other computers."
-                    % (label, offer["path"], core.SUBFOLDER, label)
+                    tr("Found {cloud} at {folder}. Fission 180 keeps your designs in a {subfolder} folder there; the "
+                       "{cloud} app keeps them in sync with your other computers.", cloud=label, folder=offer["path"],
+                       subfolder=core.SUBFOLDER)
                 )
             elif cloud:
                 self.folder.setText("")
                 self.note.setText(
-                    "%s was not found on this computer. Is its app installed and signed in? "
-                    "You can also choose its folder with Browse..." % label
+                    tr("{cloud} was not found on this computer. Is its app installed and signed in? "
+                    "You can also choose its folder with Browse...", cloud=label)
                 )
             else:
                 self.folder.setText("")
                 self.note.setText(
-                    "Choose the folder: a mapped drive or a network path such as "
-                    "\\\\nas\\share\\Fission180. An offline NAS shows greyed, never an error."
+                    tr("Choose the folder: a mapped drive or a network path such as "
+                    "\\\\nas\\share\\Fission180. An offline NAS shows greyed, never an error.")
                     if kind == "nas"
-                    else "Choose any folder for your designs."
+                    else tr("Choose any folder for your designs.")
                 )
             self.git.setVisible(not cloud)
             self.git.setChecked(False)
-            self.name.setText(core.KINDS[kind][0] if kind != "nas" else "NAS")
+            self.name.setText(core.KINDS[kind][0])
         except Exception as exc:
             warn("places: %s" % exc)
 
@@ -480,7 +481,7 @@ class ConnectDialog(QtWidgets.QDialog):
             path = BROWSE_PICKER() if BROWSE_PICKER is not None else None
             if path is None:
                 path = QtWidgets.QFileDialog.getExistingDirectory(
-                    self, "Folder", self.folder.text() or os.path.expanduser("~")
+                    self, tr("Folder"), self.folder.text() or os.path.expanduser("~")
                 )
             if path:
                 self.folder.setText(path)
@@ -492,13 +493,13 @@ class ConnectDialog(QtWidgets.QDialog):
             folder = self.folder.text().strip()
             kind = self.kind.currentData()
             if not folder:
-                self.error.setText("Choose a folder first.")
+                self.error.setText(tr("Choose a folder first."))
                 return
             places = kept()
             try:
                 os.makedirs(folder, exist_ok=True)
             except OSError as exc:
-                self.error.setText("The folder %s cannot be made: %s" % (folder, exc))
+                self.error.setText(tr("The folder {folder} cannot be made: {error}", folder=folder, error=str(exc)))
                 return
             try:
                 place = core.add(
@@ -515,7 +516,7 @@ class ConnectDialog(QtWidgets.QDialog):
             super().accept()
         except Exception as exc:
             warn("places: connect: %s" % exc)
-            self.error.setText("The place could not be connected: %s" % exc)
+            self.error.setText(tr("The place could not be connected: {error}", error=str(exc)))
 
 
 def connect_place():
@@ -554,25 +555,24 @@ class ChangedDialog(QtWidgets.QDialog):
     def __init__(self, path, when):
         super().__init__(Gui.getMainWindow())
         self.setObjectName("Fission180ChangedDialog")
-        self.setWindowTitle("Changed since you opened it")
+        self.setWindowTitle(tr("Changed since you opened it"))
         self.choice = None
         column = QtWidgets.QVBoxLayout(self)
         # (another computer, another Fission 180 window, a sync program or another program:
         # the file says only that it changed)
         text = QtWidgets.QLabel(
-            "%s was changed at %s, after you opened it here (on another computer, in another "
+            tr("{design} was changed at {time}, after you opened it here (on another computer, in another "
             "Fission 180 window or by another program). Saving now would overwrite that work.\n\nKeep both: your design is saved beside it as a "
             "copy. Replace theirs: your design overwrites it. Open theirs: their design "
-            "opens read-only next to yours."
-            % (versions.design_name(path), time.strftime("%H:%M", time.localtime(when)))
+            "opens read-only next to yours.", design=versions.design_name(path), time=time.strftime("%H:%M", time.localtime(when)))
         )
         text.setWordWrap(True)
         column.addWidget(text)
         row = QtWidgets.QHBoxLayout()
         for choice, label in (
-            (core.KEEP_BOTH, "Keep both"),
-            (core.REPLACE, "Replace theirs"),
-            (core.OPEN_THEIRS, "Open theirs"),
+            (core.KEEP_BOTH, tr("Keep both")),
+            (core.REPLACE, tr("Replace theirs")),
+            (core.OPEN_THEIRS, tr("Open theirs")),
         ):
             button = QtWidgets.QPushButton(label)
             button.setObjectName("Fission180Changed_" + choice)
@@ -580,7 +580,7 @@ class ChangedDialog(QtWidgets.QDialog):
             if choice == core.KEEP_BOTH:
                 button.setDefault(True)
             row.addWidget(button)
-        cancel = QtWidgets.QPushButton("Cancel")
+        cancel = QtWidgets.QPushButton(tr("Cancel"))
         cancel.clicked.connect(self.reject)
         row.addWidget(cancel)
         layout_items.add_layout(column, row)
@@ -637,8 +637,8 @@ def before_save(doc, proceed, after=None):
         name = doc.Name
         if name in _read_only:
             commands.tell(
-                "%s was opened read-only: it is open on another computer. Use Save As to keep "
-                "your changes as a new design." % doc.Label
+                tr("{design} was opened read-only: it is open on another computer. Use Save As to keep "
+                "your changes as a new design.", design=doc.Label)
             )
             return False
         path = doc.FileName
@@ -671,8 +671,8 @@ def _resolve(name, path, choice, proceed, after=None):
             target = core.copy_name(path, computer())
             if versions_ui._first_save(name, target, after, save_as=True):
                 commands.tell(
-                    "Saved yours as %s. Theirs stays as %s."
-                    % (os.path.basename(target), os.path.basename(path))
+                    tr("Saved yours as {file}. Theirs stays as {other}.", file=os.path.basename(target),
+                       other=os.path.basename(path))
                 )
         elif choice == core.REPLACE:
             _fingerprints[name] = core.fingerprint(path)  # theirs seen: overwrite it
@@ -681,7 +681,7 @@ def _resolve(name, path, choice, proceed, after=None):
             open_read_only(path, "theirs")
     except Exception as exc:
         warn("places: %s" % exc)
-        commands.tell("That did not work: %s" % exc)
+        commands.tell(tr("That did not work: {error}", error=str(exc)))
 
 
 def open_read_only(path, why):
@@ -708,34 +708,37 @@ class OpenElsewhereDialog(QtWidgets.QDialog):
         self.setObjectName("Fission180OpenElsewhereDialog")
         here = str(note.get("computer", "")).lower() == computer().lower()
         self.setWindowTitle(
-            "Open in another Fission 180 window" if here else "Open on another computer"
+            tr("Open in another Fission 180 window", about="the design is open there")
+            if here
+            else tr("Open on another computer", about="the design is open there")
         )
         self.choice = None
         column = QtWidgets.QVBoxLayout(self)
-        who = (" (%s)" % note["user"]) if note.get("user") else ""
-        where = (
-            "in another Fission 180 window on this computer"
-            if here
-            else "on %s%s" % (note["computer"], who)
-        )
+        name, since = versions.design_name(path), time.strftime("%H:%M", time.localtime(note["since"]))
+        if here:
+            where = tr("{design} is open in another Fission 180 window on this computer since {time}.", design=name,
+                       time=since)
+        elif note.get("user"):
+            where = tr("{design} is open on {computer} ({user}) since {time}.", design=name, time=since,
+                       computer=note["computer"], user=note["user"])
+        else:
+            where = tr("{design} is open on {computer} since {time}.", design=name, time=since,
+                       computer=note["computer"])
         text = QtWidgets.QLabel(
-            "%s is open %s since %s. If you change it here too, one of the two "
-            "windows' work is overwritten (Fission 180 asks before saving).\n\nOpen read-only "
-            "to look at it, or Open anyway to work on it here."
-            % (
-                versions.design_name(path),
+            tjoin(" ", [
                 where,
-                time.strftime("%H:%M", time.localtime(note["since"])),
-            )
+                tr("If you change it here too, one of the two windows' work is overwritten (Fission 180 asks before "
+                   "saving).\n\nOpen read-only to look at it, or Open anyway to work on it here."),
+            ])
         )
         text.setWordWrap(True)
         column.addWidget(text)
         row = QtWidgets.QHBoxLayout()
-        anyway = QtWidgets.QPushButton("Open anyway")
+        anyway = QtWidgets.QPushButton(tr("Open anyway"))
         anyway.setObjectName("Fission180OpenAnyway")
         anyway.clicked.connect(lambda: self._choose("anyway"))
         row.addWidget(anyway)
-        read_only = QtWidgets.QPushButton("Open read-only")
+        read_only = QtWidgets.QPushButton(tr("Open read-only"))
         read_only.setObjectName("Fission180OpenReadOnly")
         read_only.setDefault(True)
         read_only.clicked.connect(lambda: self._choose("read_only"))
@@ -929,8 +932,8 @@ class ConnectCommand:
         from . import ui_icon_path
 
         return {
-            "MenuText": "Connect a Cloud or NAS",
-            "ToolTip": "Keep designs in your Dropbox, OneDrive, Google Drive or NAS folder",
+            "MenuText": tr("Connect a Cloud or NAS"),
+            "ToolTip": tr("Keep designs in your Dropbox, OneDrive, Google Drive or NAS folder"),
             "Pixmap": ui_icon_path("folder"),
         }
 

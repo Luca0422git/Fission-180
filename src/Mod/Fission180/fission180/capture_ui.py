@@ -13,16 +13,17 @@ import FreeCADGui as Gui
 from . import commands, log, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtWidgets
 from .number_box import WholeBox
+from .i18n import tfmt, tr
 
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 # Tests put a function(title, start, filter) -> path here instead of the save dialog.
 SAVE_DIALOG = None
 PRESETS = [
-    ("view", "Current view size"),
+    ("view", tr("Current view size")),
     ((1280, 720), "1280 x 720 (HD)"),
     ((1920, 1080), "1920 x 1080 (Full HD)"),
     ((3840, 2160), "3840 x 2160 (4K)"),
-    ("custom", "Custom"),
+    ("custom", tr("Custom")),
 ]
 _state = {"dialog": None}
 
@@ -43,17 +44,18 @@ class ImageOptions(QtWidgets.QDialog):
         super().__init__(parent or Gui.getMainWindow())
         ImageOptions.last = self
         self.setObjectName("Fission180ImageOptions")
-        self.setWindowTitle("Image Options")
+        self.setWindowTitle(tr("Image Options"))
         self.setWindowIcon(ui_icon("canvas"))
         form = QtWidgets.QFormLayout(self)
         self.preset = QtWidgets.QComboBox()
         self.preset.setObjectName("Fission180ImagePreset")
         for value, label in PRESETS:
             if value == "view":
-                label = "%s (%d x %d)" % ((label,) + view_size())
+                w, h = view_size()
+                label = tfmt("{size} ({width} x {height})", size=label, width=w, height=h)
             self.preset.addItem(label, value)
         self.preset.currentIndexChanged.connect(lambda *_: _safely(self._preset_changed))
-        form.addRow("Image Resolution", self.preset)
+        form.addRow(tr("Image Resolution"), self.preset)
         self.width = WholeBox()
         self.width.setObjectName("Fission180ImageWidth")
         self.height = WholeBox()
@@ -67,32 +69,32 @@ class ImageOptions(QtWidgets.QDialog):
         self.height.setValue(h)
         self.width.valueChanged.connect(lambda v: _safely(self._locked, "w", v))
         self.height.valueChanged.connect(lambda v: _safely(self._locked, "h", v))
-        form.addRow("Width", self.width)
-        form.addRow("Height", self.height)
-        self.lock = QtWidgets.QCheckBox("Lock aspect ratio")
+        form.addRow(tr("Width"), self.width)
+        form.addRow(tr("Height"), self.height)
+        self.lock = QtWidgets.QCheckBox(tr("Lock aspect ratio"))
         self.lock.setObjectName("Fission180ImageLock")
         self.lock.setChecked(True)
         form.addRow("", self.lock)
-        self.transparent = QtWidgets.QCheckBox("Transparent background")
+        self.transparent = QtWidgets.QCheckBox(tr("Transparent background"))
         self.transparent.setObjectName("Fission180ImageTransparent")
         form.addRow("", self.transparent)
-        self.antialias = QtWidgets.QCheckBox("Anti-alias")
+        self.antialias = QtWidgets.QCheckBox(tr("Anti-alias"))
         self.antialias.setChecked(True)
         self.antialias.setEnabled(False)
         self.antialias.setToolTip(
-            "Images use the 3D view's anti-aliasing (Preferences > Graphics). (Not available "
-            "in Fission 180 yet as a separate choice.)"
+            tr("Images use the 3D view's anti-aliasing (Preferences > Graphics). (Not available "
+            "in Fission 180 yet as a separate choice.)")
         )
         form.addRow("", self.antialias)
         self.normal = None
         if _neon():
             # Neon Lights only (Dark and Light keep their dialog exactly): the picture shows
             # the neon screen, Hologram included, unless this is ticked (design 6.6).
-            self.normal = QtWidgets.QCheckBox("Normal look")
+            self.normal = QtWidgets.QCheckBox(tr("Normal look"))
             self.normal.setObjectName("Fission180ImageNormalLook")
             self.normal.setToolTip(
-                "Take the picture in the normal look (dark background, plain bodies) "
-                "instead of Neon Lights"
+                tr("Take the picture in the normal look (dark background, plain bodies) "
+                "instead of Neon Lights")
             )
             form.addRow("", self.normal)
         self.message = QtWidgets.QLabel("")
@@ -148,7 +150,7 @@ class ImageOptions(QtWidgets.QDialog):
     def accept(self):
         doc = App.ActiveDocument
         if doc is None or Gui.ActiveDocument is None:
-            self.message.setText("⚠ Open a design first.")
+            self.message.setText(tr("⚠ Open a design first."))
             return
         start = App.ParamGet(PREFS).GetString("LastImageFolder", "")
         if not start:
@@ -161,9 +163,9 @@ class ImageOptions(QtWidgets.QDialog):
         start = os.path.join(start, (doc.Label or "Design") + ".png")
         filters = "PNG (*.png);;JPEG (*.jpg *.jpeg);;TIFF (*.tif *.tiff);;BMP (*.bmp)"
         if SAVE_DIALOG is not None:
-            path = SAVE_DIALOG("Capture Image", start, filters)
+            path = SAVE_DIALOG(tr("Capture Image"), start, filters)
         else:
-            path, _f = QtWidgets.QFileDialog.getSaveFileName(self, "Capture Image", start, filters)
+            path, _f = QtWidgets.QFileDialog.getSaveFileName(self, tr("Capture Image"), start, filters)
         if not path:
             return  # back to the options, like Fusion's Cancel in the save dialog
         if not os.path.splitext(path)[1]:
@@ -177,13 +179,17 @@ class ImageOptions(QtWidgets.QDialog):
                 normal=self.normal is not None and self.normal.isChecked(),
             )
         except Exception as exc:
-            self.message.setText("⚠ The image could not be saved: %s" % exc)
+            self.message.setText(tr("⚠ The image could not be saved: {error}", error=exc))
             return
         App.ParamGet(PREFS).SetString("LastImageFolder", os.path.dirname(path))
         self.saved = path
         commands.tell(
-            "Saved %s (%d x %d)."
-            % (os.path.basename(path), self.width.value(), self.height.value())
+            tr(
+                "Saved {file} ({width} x {height}).",
+                file=os.path.basename(path),
+                width=self.width.value(),
+                height=self.height.value(),
+            )
         )
         super().accept()
 
@@ -224,7 +230,7 @@ def save(path, width, height, transparent=False, normal=False, view=None):
         with view_effects.in_pictures(view):  # the environment's light, shadows, reflection
             view.saveImage(path, int(width), int(height), background)
     if not os.path.isfile(path):
-        raise IOError("nothing was written")
+        raise IOError(tr("nothing was written"))
     log(
         "image %s saved (%d x %d%s)" % (path, width, height, ", transparent" if transparent else "")
     )
@@ -233,7 +239,7 @@ def save(path, width, height, transparent=False, normal=False, view=None):
 
 def show():
     if App.ActiveDocument is None or Gui.ActiveDocument is None:
-        commands.tell("Open a design first: Capture Image saves a picture of the 3D view.")
+        commands.tell(tr("Open a design first: Capture Image saves a picture of the 3D view."))
         return None
     dialog = ImageOptions()
     _state["dialog"] = dialog
@@ -252,8 +258,8 @@ def show():
 class CaptureImageCommand:
     def GetResources(self):
         return {
-            "MenuText": "Capture Image",
-            "ToolTip": "Save a picture of the 3D view (size, transparent background)",
+            "MenuText": tr("Capture Image"),
+            "ToolTip": tr("Save a picture of the 3D view (size, transparent background)"),
             "Pixmap": ui_icon_path("canvas"),
         }
 

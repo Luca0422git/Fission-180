@@ -23,6 +23,7 @@ if __name__ == "__main__":
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from fission180 import busy_core as core, busy_look  # noqa: E402
+from fission180.i18n import shown  # noqa: E402
 
 IDLE_MS = 100
 MOVING_MS = 40
@@ -117,7 +118,7 @@ class _X11:
         x.XSetErrorHandler(ctypes.cast(self.quiet, there))
         self.display = x.XOpenDisplay(None)
         if not self.display:
-            raise OSError("no display")
+            raise OSError("no display")  # no-tr
         self.root = x.XDefaultRootWindow(self.display)
 
     def _number(self, window, name):
@@ -163,7 +164,7 @@ def _line_class(QtCore, QtGui, QtWidgets):
             flags |= Qt.Tool if WINDOWS else Qt.ToolTip | Qt.BypassWindowManagerHint
             super().__init__(None, flags)
             self.setObjectName("Fission180BusyLine")
-            self.setWindowTitle("Fission 180 is working")
+            self.setWindowTitle("Fission 180 is working")  # no-tr (nobody sees it)
             self.setAttribute(Qt.WA_ShowWithoutActivating, True)
             self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
             self.setAttribute(Qt.WA_TranslucentBackground, WINDOWS)
@@ -249,7 +250,7 @@ class Box:
             self._pace(IDLE_MS)
             return
         text, detail, seconds, on_bar = due
-        self.line.tell(self.facts, core.line(text, seconds, detail), on_bar)
+        self.line.tell(self.facts, shown(core.line(text, seconds, detail)), on_bar)
         if now - self.sighted[0] > 0.2 or not self.line.isVisible():
             self.sighted = (now, self.sight.in_sight(self.line.winId(), self.facts))
         if self.sighted[1] != self.line.isVisible():

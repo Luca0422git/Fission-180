@@ -69,13 +69,14 @@ from . import sketch_explain as explain
 from . import sketch_infer_core as core
 from . import sketch_solved
 from .compat import QtCore, QtGui, QtWidgets
+from .i18n import tr
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/SketchInference"
-SNAP = "User parameter:BaseApp/Preferences/Mod/Sketcher/Snap"
-SKETCHER_GENERAL = "User parameter:BaseApp/Preferences/Mod/Sketcher/General"
-VIEW = "User parameter:BaseApp/Preferences/View"
-INFER_STEP = "Inferred Constraints"  # the same as sketch_mode.INFER_STEP (glued in undo)
-ARC_STEP = "Tangent arc"  # the arc, its tangency and its end's constraints: one step
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/SketchInference"  # no-tr
+SNAP = "User parameter:BaseApp/Preferences/Mod/Sketcher/Snap"  # no-tr
+SKETCHER_GENERAL = "User parameter:BaseApp/Preferences/Mod/Sketcher/General"  # no-tr
+VIEW = "User parameter:BaseApp/Preferences/View"  # no-tr
+INFER_STEP = tr("Inferred Constraints")  # the same as sketch_mode.INFER_STEP (glued in undo)
+ARC_STEP = tr("Tangent arc")  # the arc, its tangency and its end's constraints: one step
 GUIDE_COLOR = "#7ee0ff"  # Fission 180's own: a light cyan, apart from the blue curves
 LINE_COMMANDS = ("Fission180_SketchLine", "Sketcher_CreateLine")
 
@@ -534,7 +535,7 @@ class Inference:
             return False
         from . import commands
 
-        commands.tell("That is where the shape starts: click further away for its size.")
+        commands.tell(tr("That is where the shape starts: click further away for its size."))
         return True
 
     def _landed_on_snap(self, result, view, start):
@@ -1283,7 +1284,7 @@ class Inference:
                 log("sketch: line tool started again from the end of curve %d" % count)
             else:
                 line.chain_start = None
-                commands.tell("Line: click where to start.")
+                commands.tell(tr("Line: click where to start."))
         except Exception as exc:
             warn("sketch inference: %s" % exc)
 
@@ -2383,7 +2384,7 @@ class TangentArc:
             else:
                 from . import commands
 
-                commands.tell("Line: click the end of the arc to go on from it.")
+                commands.tell(tr("Line: click the end of the arc to go on from it."))
         except Exception as exc:
             warn("tangent arc: %s" % exc)
 

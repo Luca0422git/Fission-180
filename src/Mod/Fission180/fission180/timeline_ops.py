@@ -23,6 +23,7 @@ from . import timeline_core as core
 from . import transactions
 from . import change_log
 from .bodies import at_origin_words, keeps_pieces
+from .i18n import known_text, tfmt, tjoin, tr, trn
 
 # Console observers that show messages to the user (FreeCAD's Report view, its
 # notification pop-ups and the status bar).
@@ -109,7 +110,7 @@ class quiet:
 _settling = set()  # documents whose recompute is Fission 180's own (already quiet and settled)
 
 
-NOTHING_BEFORE = "There is no solid before it to build on."
+NOTHING_BEFORE = tr("There is no solid before it to build on.")
 
 
 def recompute(doc):
@@ -1040,7 +1041,7 @@ class RecomputeGuard:
         except Exception as exc:
             from . import _remember
 
-            _remember("info", "timeline settle skipped: %s" % exc)
+            _remember("info", "timeline settle skipped: %s" % exc)  # no-tr
 
 
 def _recomputing(doc):
@@ -1190,7 +1191,7 @@ class MarkerInserts:
         except Exception as exc:
             from . import _remember
 
-            _remember("info", "timeline: a new step stayed where FreeCAD put it: %s" % exc)
+            _remember("info", "timeline: a new step stayed where FreeCAD put it: %s" % exc)  # no-tr
 
 
 def steps_after_marker(doc, without=None):
@@ -1269,7 +1270,7 @@ def rank_before(doc, new, before):
     for name, key in keys.items():
         target = doc.getObject(name)
         if target is not None:
-            _add_prop(target, "App::PropertyFloat", RANK, "Place in the design timeline")
+            _add_prop(target, "App::PropertyFloat", RANK, "Place in the design timeline")  # no-tr
             setattr(target, RANK, float(key))
     return bool(keys)
 
@@ -1679,7 +1680,7 @@ def problem(obj, broken_before=None):
         broken = shell_rescue.went_wrong(obj)
         if broken:
             return "error", broken
-    note = getattr(obj, WARNING, "") or at_origin_words(obj)
+    note = known_text(getattr(obj, WARNING, "")) or at_origin_words(obj)
     if not note and getattr(obj, "ToolBodies", None):
         from . import stray_tools
 
@@ -1690,16 +1691,15 @@ def problem(obj, broken_before=None):
         try:
             malformed = _from_zero(obj.MalformedConstraints)
             if malformed:
-                return "warning", "The sketch has broken constraints%s." % _numbered(malformed)
+                return "warning", _blaming(tr("The sketch has broken constraints"), malformed) + "."
             turned = turned_faces.problem(obj, picks.PICKS)
             if turned:
                 return "warning", turned
             redundant = _from_zero(obj.RedundantConstraints)
             if redundant:
-                return "warning", "The sketch has redundant constraints%s%s." % (
-                    _named(obj, redundant),
-                    _numbered(redundant),
-                )
+                return "warning", _blaming(
+                    tr("The sketch has redundant constraints"), redundant, _named(obj, redundant)
+                ) + "."
         except Exception:
             pass
         # a projected curve whose edge was lost and not found again for sure (picks.py)
@@ -1709,18 +1709,22 @@ def problem(obj, broken_before=None):
         except Exception:
             frozen = []
         if frozen:
-            many = len(frozen) > 1
-            steps = {name.partition(" of ")[2] for name in frozen} - {""}  # ("Edge15 of Pad")
-            what = "%s of %s" % (
-                "%d edges" % len(frozen) if many else "An edge",
-                " and ".join(sorted(steps)) or "the part",
-            )
-            words = ("is", "curve stays", "it was", "that curve")
-            if many:
-                words = ("are", "curves stay", "they were", "those curves")
-            return "warning", (
-                "%s that it projected %s gone: the projected %s where %s. "
-                "Edit the sketch, delete %s and project the edge again." % ((what,) + words)
+            steps = {name.partition(" of ")[2] for name in frozen} - {""}  # ("Edge15 of Pad")  # stays-english
+            if steps:
+                return "warning", trn(
+                    "An edge of {steps} that it projected is gone: the projected curve stays where it was. "
+                    "Edit the sketch, delete that curve and project the edge again.",
+                    "{n} edges of {steps} that it projected are gone: the projected curves stay where they were. "
+                    "Edit the sketch, delete those curves and project the edges again.",
+                    len(frozen),
+                    steps=_and(sorted(steps)),
+                )
+            return "warning", trn(
+                "An edge of the part that it projected is gone: the projected curve stays where it was. "
+                "Edit the sketch, delete that curve and project the edge again.",
+                "{n} edges of the part that it projected are gone: the projected curves stay where they were. "
+                "Edit the sketch, delete those curves and project the edges again.",
+                len(frozen),
             )
         try:
             from . import sketch_auto_project, sketch_spun
@@ -1750,8 +1754,8 @@ def problem(obj, broken_before=None):
         return "error", said
     if _repeats_nothing(obj):
         return "warning", (
-            "What it repeated was deleted: its copies stay as they were, and changes to the steps "
-            "before it no longer reach the part. Edit it and pick a feature again, or delete it."
+            tr("What it repeated was deleted: its copies stay as they were, and changes to the steps "
+            "before it no longer reach the part. Edit it and pick a feature again, or delete it.")
         )
     from . import idle_steps
 
@@ -1762,25 +1766,54 @@ def problem(obj, broken_before=None):
 _CONSTRUCTED = ("PartDesign::Plane", "PartDesign::Line", "PartDesign::Point")
 _CONSTRUCTED += ("PartDesign::CoordinateSystem",)
 _ELEMENTS = {"Face": "face", "Edge": "edge", "Vertex": "corner"}
+_DRAWN_ON_GONE = {
+    "Face": tr("The face it was drawn on is gone"),
+    "Edge": tr("The edge it was drawn on is gone"),
+    "Vertex": tr("The corner it was drawn on is gone"),
+    "": tr("The face or edge it was drawn on is gone"),
+}
+_MADE_FROM_GONE = {
+    "Face": tr("The face it was made from is gone"),
+    "Edge": tr("The edge it was made from is gone"),
+    "Vertex": tr("The corner it was made from is gone"),
+    "": tr("The face or edge it was made from is gone"),
+}
+
+
+def _and(names):
+    """" and ".join(names), for every language."""
+    said = names[0] if names else ""
+    for name in names[1:]:
+        said = tr("{names} and {last}", names=said, last=name)
+    return said
+
+
+def _element(sub):
+    """"Face" for "?Pad.Face3"."""
+    return re.sub(r"\d+$", "", sub.lstrip("?").rsplit(".", 1)[-1])
 
 
 def _lost_words(obj, prop, lost):
     """What a step that still stands has lost, where that was, and what to do about it."""
-    kind = _ELEMENTS.get(re.sub(r"\d+$", "", lost[0].lstrip("?").rsplit(".", 1)[-1]), "face or edge")
+    kind = _element(lost[0])
     if prop == "AttachmentSupport" or obj.TypeId in _CONSTRUCTED:
         rows = _kept_picks(obj).get(prop) or []
         at = rows[0][2].get("c") if len(rows) == 1 else None
-        last = ", last at %s" % _place(*at) if at else ""
-        if obj.TypeId == "Sketcher::SketchObject":
-            return (
-                "The %s it was drawn on is gone%s: the sketch stays where it was. Put it on "
-                "another face with Redefine Sketch Plane." % (kind, last)
+        sketch = obj.TypeId == "Sketcher::SketchObject"
+        table = _DRAWN_ON_GONE if sketch else _MADE_FROM_GONE
+        gone = table.get(kind, table[""])
+        if at:
+            gone = tr("{something_is_gone}, last at {place}", something_is_gone=gone, place=_place(*at))
+        if sketch:
+            return tr(
+                "{something_is_gone}: the sketch stays where it was. Put it on "
+                "another face with Redefine Sketch Plane.",
+                something_is_gone=gone,
             )
-        return (
-            "The %s it was made from is gone%s: it stays where it was. Edit it and pick "
-            "another." % (kind, last)
+        return tr(
+            "{something_is_gone}: it stays where it was. Edit it and pick another.", something_is_gone=gone
         )
-    said = "Some edges or faces it was applied to are gone. Edit it and pick them again."
+    said = tr("Some edges or faces it was applied to are gone. Edit it and pick them again.")
     return _lost_picks(obj) or said
 
 
@@ -1796,11 +1829,19 @@ def _lost_across(sketch):
         lost = [s.lstrip("?") for s in subs if s.startswith("?")]
         if lost or source is None or not components.alive(source):
             kind = _ELEMENTS.get(re.sub(r"\d+$", "", lost[0])) if lost else None
-            what = "The %s of %s" % (kind, source.Label) if kind else "What"
-            return (
-                "%s in another component it was made from is gone: the sketch stays where it was. "
+            if kind == "face":
+                gone = tr("The face of {body} in another component it was made from is gone", body=source.Label)
+            elif kind == "edge":
+                gone = tr("The edge of {body} in another component it was made from is gone", body=source.Label)
+            elif kind:
+                gone = tr("The corner of {body} in another component it was made from is gone", body=source.Label)
+            else:
+                gone = tr("What in another component it was made from is gone")
+            return tr(
+                "{something_is_gone}: the sketch stays where it was. "
                 "Edit the sketch, delete the projected curve and project it again, or put the "
-                "sketch on another face with Redefine Sketch Plane." % what
+                "sketch on another face with Redefine Sketch Plane.",
+                something_is_gone=gone,
             )
     return ""
 
@@ -1813,8 +1854,8 @@ def _repeats_failed(obj):
         return ""
     if not failed:
         return ""
-    return "What it repeats has failed (%s): repair that step, and this one follows." % (
-        ", ".join(failed[:3])
+    return tr(
+        "What it repeats has failed ({steps}): repair that step, and this one follows.", steps=", ".join(failed[:3])
     )
 
 
@@ -1851,7 +1892,7 @@ def _helper_failure(obj):
             state = list(getattr(helper, "State", []))
             if "Invalid" in state or "Error" in state:
                 if getattr(helper, ROLE, "") == "HoleSketch":
-                    return "The face it was on is gone. Edit it and click its place again."
+                    return tr("The face it was on is gone. Edit it and click its place again.")
                 return _friendly(helper, failed_steps.why(helper))
             waiting += helper.OutList
     except Exception:
@@ -1882,10 +1923,16 @@ def _more_in_profile(obj):
                 sketch = sketch_profile_keep.sketch_of(sketch)
             if sketch.isDerivedFrom("Sketcher::SketchObject"):
                 if extrude.has_open_line(sketch) or len(extrude._whole_sketch_faces(sketch)) > 1:
-                    return (
-                        "%s has more curves now than the %s was made from. Double-click the "
-                        "%s and press OK: it then keeps to its own area."
-                        % (shown_label(sketch), kind, kind)
+                    if kind == "loft":
+                        return tr(
+                            "{sketch} has more curves now than the loft was made from. Double-click the "
+                            "loft and press OK: it then keeps to its own area.",
+                            sketch=shown_label(sketch),
+                        )
+                    return tr(
+                        "{sketch} has more curves now than the sweep was made from. Double-click the "
+                        "sweep and press OK: it then keeps to its own area.",
+                        sketch=shown_label(sketch),
                     )
     except Exception:
         pass
@@ -1893,14 +1940,13 @@ def _more_in_profile(obj):
 
 
 def _named(sketch, indices):
-    """The end of a sketch's message that names constraints `indices` in Fusion's terms,
-    like ": the Horizontal on Line 2 and the 30 mm dimension" (sketch_explain); "" when
-    they cannot be named."""
+    """The constraints `indices` in Fusion's terms, like "the Horizontal on Line 2 and the
+    30 mm dimension" (sketch_explain); "" when they cannot be named."""
     try:
         from . import sketch_explain
 
         text, _count = sketch_explain.words(sketch, indices)
-        return (": " + text) if text else ""
+        return text
     except Exception:
         return ""
 
@@ -1920,15 +1966,37 @@ def _from_text(sketch, what):
 
 
 def _numbered(indices):
-    """" (constraint 3)", " (constraints 2 and 4)": the constraint list's numbers (from 0, as
+    """"(constraint 3)", "(constraints 2 and 4)": the constraint list's numbers (from 0, as
     get_sketch gives them), so a message and the list always agree (bug report 2026-11-23:
     FreeCAD's own text counts from 1 and named a needed constraint)."""
     if not indices:
         return ""
     numbers = [str(i) for i in indices]
     if len(numbers) == 1:
-        return " (constraint %s)" % numbers[0]
-    return " (constraints %s and %s)" % (", ".join(numbers[:-1]), numbers[-1])
+        return tr("(constraint {number})", number=numbers[0])
+    return tr("(constraints {numbers} and {last})", numbers=", ".join(numbers[:-1]), last=numbers[-1])
+
+
+def _blaming(said, indices, named=""):
+    """The clause `said` with the constraints it means: "It has redundant constraints: the Horizontal
+    on Line 2 (constraint 3)" (named: _named's words)."""
+    if named:
+        said = tfmt("{said}: {constraints}", said=said, constraints=named)
+    numbers = _numbered(indices)
+    return tjoin(" ", [said, numbers]) if numbers else said
+
+
+# (what is wrong, for the open sketch, only one constraint): the start of sketch_failure's sentence
+_HAS_BAD_CONSTRAINTS = {
+    ("redundant", True, True): tr("The sketch has a redundant constraint"),
+    ("redundant", True, False): tr("The sketch has redundant constraints"),
+    ("redundant", False, True): tr("It has a redundant constraint"),
+    ("redundant", False, False): tr("It has redundant constraints"),
+    ("broken", True, True): tr("The sketch has a broken constraint"),
+    ("broken", True, False): tr("The sketch has broken constraints"),
+    ("broken", False, True): tr("It has a broken constraint"),
+    ("broken", False, False): tr("It has broken constraints"),
+}
 
 
 def _sketch_failure(sketch):
@@ -1942,20 +2010,16 @@ def sketch_failure(sketch, in_sketch=False):
     ("", []) for another failure (FreeCAD's reason then). Never FreeCAD's own "Remove the
     following ..." text: it counts from 1. in_sketch: for the open sketch, whose palette
     note shows them highlighted (sketch_palette)."""
-    sketch_word = "The sketch" if in_sketch else "It"
     try:
         conflicting = _from_zero(sketch.ConflictingConstraints) or _from_text(
             sketch, "conflicting"
         )
         if conflicting:
-            head = "%s constraints conflict%s%s" % (
-                "The sketch's" if in_sketch else "Its",
-                _named(sketch, conflicting),
-                _numbered(conflicting),
-            )
+            head = tr("The sketch's constraints conflict") if in_sketch else tr("Its constraints conflict")
+            head = _blaming(head, conflicting, _named(sketch, conflicting))
             if in_sketch:
-                return head + ", highlighted. Remove one of them.", conflicting
-            return head + ". Edit the sketch and remove one of them.", conflicting
+                return tr("{problem}, highlighted. Remove one of them.", problem=head), conflicting
+            return tr("{problem}. Edit the sketch and remove one of them.", problem=head), conflicting
         for found, what in (
             (
                 _from_zero(sketch.RedundantConstraints) or _from_text(sketch, "redundant"),
@@ -1966,16 +2030,18 @@ def sketch_failure(sketch, in_sketch=False):
             if not found:
                 continue
             one = len(found) == 1
-            head = "%s has %s%s%s" % (
-                sketch_word,
-                ("a %s constraint" % what) if one else ("%s constraints" % what),
+            head = _blaming(
+                _HAS_BAD_CONSTRAINTS[what, in_sketch, one],
+                found,
                 _named(sketch, found) if what == "redundant" else "",
-                _numbered(found),
             )
-            them = "it" if one else "them"
+            if in_sketch and one:
+                return tr("{problem}, highlighted. Delete it.", problem=head), found
             if in_sketch:
-                return "%s, highlighted. Delete %s." % (head, them), found
-            return "%s. Edit the sketch and delete %s." % (head, them), found
+                return tr("{problem}, highlighted. Delete them.", problem=head), found
+            if one:
+                return tr("{problem}. Edit the sketch and delete it.", problem=head), found
+            return tr("{problem}. Edit the sketch and delete them.", problem=head), found
     except Exception:
         return "", []
     return "", []
@@ -1999,8 +2065,8 @@ def _no_solid_before(obj):
             return ""
         if before.Shape.isNull() or not before.Shape.Faces:
             return NOTHING_BEFORE if not before.isValid() else ""
-        return ("%s is no solid now but a surface body, so this step has nothing to work on. Put %s right and "
-                "this step is there again." % ((shown_label(before),) * 2))  # fmt: skip
+        return tr("{step} is no solid now but a surface body, so this step has nothing to work on. Put {step} right "
+                  "and this step is there again.", step=shown_label(before))  # fmt: skip
     except Exception:
         return ""
 
@@ -2016,8 +2082,8 @@ def _friendly_words(obj, text):
     profile = getattr(obj, "Profile", None) if "Profile" in obj.PropertiesList else 0
     if profile is None or (isinstance(profile, tuple) and not profile):
         if obj.TypeId == "PartDesign::Hole":
-            return "The sketch with its places is gone (deleted?). Edit it and click its places again."
-        return "Its profile is gone (deleted?). Edit it and pick a new profile."
+            return tr("The sketch with its places is gone (deleted?). Edit it and click its places again.")
+        return tr("Its profile is gone (deleted?). Edit it and pick a new profile.")
     if pattern.is_pattern(obj):
         said = pattern_sizes.failure(obj, text)
         if said != text:
@@ -2026,79 +2092,87 @@ def _friendly_words(obj, text):
         # (a sketch area the step was built from is gone: a curve around it was deleted, or
         # moved so far the area is no longer there; sketch_area_id follows it otherwise)
         return (
-            "A sketch profile it was made from is gone: a curve around it was deleted or "
-            "changed. Edit it and pick the profile again, or put the curve back."
+            tr("A sketch profile it was made from is gone: a curve around it was deleted or "
+            "changed. Edit it and pick the profile again, or put the curve back.")
         )
     if "total length of zero" in low or "depth of zero" in low or "length too small" in low:
-        return "Its distance is 0, so there is nothing to make. Edit it and give a distance."
+        return tr("Its distance is 0, so there is nothing to make. Edit it and give a distance.")
     if "axis intersects the sketch" in low:
         return (
-            "Its profile lies on both sides of the axis, so the turned shape would run through itself. Move "
-            "the profile to one side of the axis, or edit the step and pick another axis."
+            tr("Its profile lies on both sides of the axis, so the turned shape would run through itself. Move "
+            "the profile to one side of the axis, or edit the step and pick another axis.")
         )
     if "path must not be a null" in low:
-        return "Its path is empty: the line it followed was deleted. Draw it again, or edit it and pick another path."
+        return tr("Its path is empty: the line it followed was deleted. Draw it again, or edit it and pick another path.")
     if "sufficient separation" in low:
         return (
-            "Two of its profiles lie in the same place, so there is nothing between them. Move one of the "
-            "sketches away (Redefine Sketch Plane, or its plane's distance)."
+            tr("Two of its profiles lie in the same place, so there is nothing between them. Move one of the "
+            "sketches away (Redefine Sketch Plane, or its plane's distance).")
         )
     if "wire is not closed" in low:
         # (an extrude of a whole sketch that now has an open curve: a line, a projected edge)
-        return (
-            "Its sketch has an open curve%s: it takes the sketch's closed areas. Edit it and "
-            "pick the profiles, or make that curve construction." % _open_at(obj)
+        places = _open_at(obj)
+        if places:
+            return tr(
+                "Its sketch has an open curve at {places}: it takes the sketch's closed areas. Edit it and "
+                "pick the profiles, or make that curve construction.",
+                places=places,
+            )
+        return tr(
+            "Its sketch has an open curve: it takes the sketch's closed areas. Edit it and "
+            "pick the profiles, or make that curve construction."
         )
     if "linked shape object is empty" in low:
         sketch = _profile_sketch(obj)
         if sketch is not None and not sketch.Shape.Edges and not sketch.Shape.Vertexes:
             return (
-                "Its sketch %s is empty: what it was made from was deleted. Draw it again, or "
-                "delete this step." % shown_label(sketch)
+                tr("Its sketch {sketch} is empty: what it was made from was deleted. Draw it again, or "
+                "delete this step.", sketch=shown_label(sketch))
             )
     if "invalid section shape" in low:
         for sketch in _sections_of(obj):
             if not sketch.Shape.Edges and not sketch.Shape.Vertexes:
-                return "Its section %s is empty: draw it again." % shown_label(sketch)
+                return tr("Its section {sketch} is empty: draw it again.", sketch=shown_label(sketch))
     gone = re.search(r"Property '([^']+)' not found in", text)
     bound = re.search(r"in property binding '[^']*#[^'.]*\.([^']+)'", text)
     if gone and bound:
         return (
-            "Its %s follows %s, and there is no parameter of that name any more. Add it again, "
-            "or give a number." % ({"Length": "Distance"}.get(bound.group(1), bound.group(1)), gone.group(1))
+            tr("Its {field} follows {parameter}, and there is no parameter of that name any more. Add it again, "
+            "or give a number.", field={"Length": tr("Distance")}.get(bound.group(1), known_text(bound.group(1))),
+            parameter=gone.group(1))
         )
     if "edge link" in low or "face link" in low or "face reference" in low or "missing element" in low:
         lost = _lost_picks(obj)
         if lost:
             return lost
-        return "Some edges or faces it was applied to no longer exist. Edit it and pick them again."
+        return tr("Some edges or faces it was applied to no longer exist. Edit it and pick them again.")
     if "no longer exist" in low or re.search(r"\?(face|edge|vertex)\d", low):
         lost = _lost_picks(obj)
         if lost:
             return lost
         text = re.sub(r"\b(face|edge|corner|point|plane) \?[A-Z][a-z]+\d+", r"\1 it picked", text)
         text = re.sub(
-            r"\?(Face|Edge|Vertex)\d+", lambda m: "the %s it picked" % _ELEMENTS[m.group(1)], text
+            r"\?(Face|Edge|Vertex)\d+", lambda m: "the %s it picked" % _ELEMENTS[m.group(1)], text  # no-tr
         )
         text = text[:1].upper() + text[1:]
     if "attachengine" in low and "not found" in low:
         # (a sketch on a pattern's copy that is no longer made, on a boss that was deleted)
         return (
-            "What it was placed on is gone (a face or an edge an earlier step no longer makes). "
-            "Bring that back, or delete this step and draw it on another face."
+            tr("What it was placed on is gone (a face or an edge an earlier step no longer makes). "
+            "Bring that back, or delete this step and draw it on another face.")
         )
     if "attachengine" in low and "no planar face" in low:
         # (the name it kept is a bend or an edge now: a corner relief made bigger renumbered
         # the sheet's faces, and which one it was could not be told for sure)
         return (
-            "The flat face it was on is gone, or an earlier step changed it so much that it "
+            tr("The flat face it was on is gone, or an earlier step changed it so much that it "
             "cannot be told from the others. Place this step on a face again (Edit it, or "
-            "Redefine Sketch Plane for a sketch), or undo that change."
+            "Redefine Sketch Plane for a sketch), or undo that change.")
         )
     if "base feature's toposhape is invalid" in low or "no base" in low:
         return NOTHING_BEFORE
     if "multiple solids" in low:
-        return "The result would be separate pieces; a body must stay one solid."
+        return tr("The result would be separate pieces; a body must stay one solid.")
     if not text or text in ("Valid", "Touched", "Error", "Invalid"):
         lost = _lost_picks(obj)
         if lost:
@@ -2106,9 +2180,11 @@ def _friendly_words(obj, text):
         for name in sorted(uses(obj)):
             before = obj.Document.getObject(name)
             if before is not None and any(s in before.State for s in ("Invalid", "Error")):
-                return "What it is built on (%s) could not be computed." % shown_label(before)
+                return tr("What it is built on ({step}) could not be computed.", step=shown_label(before))
         kind = "%s %s" % (getattr(obj, "TypeId", ""), getattr(obj, "Label", ""))
-        return ("This step could not be computed. " + core.what_to_try(kind)).strip()
+        said = tr("This step could not be computed.")
+        try_this = core.what_to_try(kind)
+        return tjoin(" ", [said, try_this]) if try_this else said
     kernel = core.kernel_reason(text, getattr(obj, "TypeId", ""), getattr(obj, "Label", ""))
     if kernel:
         return kernel
@@ -2130,7 +2206,7 @@ def _sections_of(obj):
 
 
 def _open_at(obj):
-    """ " at (80, 0) and (80, 50)": the loose ends of the step's sketch ("" for more than four,
+    """ "(80, 0) and (80, 50)": the loose ends of the step's sketch ("" for more than four,
     or none)."""
     try:
         sketch = _profile_sketch(obj)
@@ -2143,7 +2219,7 @@ def _open_at(obj):
                 ends.remove(near) if near is not None else ends.append(p)
         if not 0 < len(ends) <= 4:
             return ""
-        return " at " + " and ".join(_place(p.x, p.y) for p in ends)
+        return _and([_place(p.x, p.y) for p in ends])
     except Exception:
         return ""
 
@@ -2176,13 +2252,25 @@ def _lost_picks(obj):
                     kind = row[2].get("k", kind)
         if not lost or not all(lost):
             return ""
-        what = kind.lower() + "s" * (count > 1)
         if count == 1:
-            return "Its %s is gone, last at %s. Edit it and pick it again." % (what, _place(*lost[0]))
-        where = " and ".join(_place(*c) for c in lost[:3])
-        return "%d of its %d %s %s gone, last at %s. Edit it and pick them again." % (
-            len(lost), count, what, "is" if len(lost) == 1 else "are", where,
-        )  # fmt: skip
+            place = _place(*lost[0])
+            if kind == "Face":
+                return tr("Its face is gone, last at {place}. Edit it and pick it again.", place=place)
+            if kind == "Vertex":
+                return tr("Its vertex is gone, last at {place}. Edit it and pick it again.", place=place)
+            return tr("Its edge is gone, last at {place}. Edit it and pick it again.", place=place)
+        n, places = len(lost), _and([_place(*c) for c in lost[:3]])
+        if kind == "Face":
+            return trn("{n} of its {count} faces is gone, last at {places}. Edit it and pick them again.",
+                       "{n} of its {count} faces are gone, last at {places}. Edit it and pick them again.",
+                       n, count=count, places=places)  # fmt: skip
+        if kind == "Vertex":
+            return trn("{n} of its {count} vertices is gone, last at {places}. Edit it and pick them again.",
+                       "{n} of its {count} vertices are gone, last at {places}. Edit it and pick them again.",
+                       n, count=count, places=places)  # fmt: skip
+        return trn("{n} of its {count} edges is gone, last at {places}. Edit it and pick them again.",
+                   "{n} of its {count} edges are gone, last at {places}. Edit it and pick them again.",
+                   n, count=count, places=places)  # fmt: skip
     except Exception:
         return ""
 
@@ -2541,7 +2629,7 @@ def look_again(doc):
     changed something without a word (change_log). True when one did: the timeline is read anew."""
     from . import extrude_bodies, modify_bodies
 
-    now = _STEP_LIST.ask(doc, lambda: {obj.Name: (obj, body) for obj, body in steps(doc)}, "by name")
+    now = _STEP_LIST.ask(doc, lambda: {obj.Name: (obj, body) for obj, body in steps(doc)}, "by name")  # no-tr
     explain = []
 
     def read(name):
@@ -2613,7 +2701,7 @@ def _set_marker_note(doc, name):
                     holder,
                     "App::PropertyString",
                     MARKER_PROP,
-                    "The step right after the history marker (a sketch, plane or component)",
+                    "The step right after the history marker (a sketch, plane or component)",  # no-tr
                 )
             if (getattr(holder, MARKER_PROP) or "") != (name or ""):
                 setattr(holder, MARKER_PROP, name or "")
@@ -2762,7 +2850,7 @@ def show_marker_state(doc):
         try:
             if item.state == "rolled_back":
                 if obj.ViewObject.Visibility:
-                    _add_prop(obj, "App::PropertyBool", ROLLED_HIDDEN, "Hidden by the marker")
+                    _add_prop(obj, "App::PropertyBool", ROLLED_HIDDEN, "Hidden by the marker")  # no-tr
                     setattr(obj, ROLLED_HIDDEN, True)
                     obj.ViewObject.Visibility = False
             elif getattr(obj, ROLLED_HIDDEN, False):
@@ -2788,7 +2876,7 @@ def _follow_root_steps(doc, tl=None):
     except Exception as exc:
         from . import _remember
 
-        _remember("info", "timeline: component positions: %s" % exc)
+        _remember("info", "timeline: component positions: %s" % exc)  # no-tr
     _copies_follow(doc)
     if not App.GuiUp:
         return
@@ -2902,7 +2990,7 @@ def follow_mesh_steps(doc, tl=None):
             back = obj.Name in rolled
             for member in [obj] + _mesh_pieces(obj):
                 if bool(getattr(member, ROLLED_BACK, False)) != back:
-                    _add_prop(member, "App::PropertyBool", ROLLED_BACK, "After the history marker")
+                    _add_prop(member, "App::PropertyBool", ROLLED_BACK, "After the history marker")  # no-tr
                     setattr(member, ROLLED_BACK, back)
                     changed = True
                 if App.GuiUp:
@@ -2915,7 +3003,7 @@ def follow_mesh_steps(doc, tl=None):
     except Exception as exc:
         from . import _remember
 
-        _remember("info", "timeline: mesh steps and the marker: %s" % exc)
+        _remember("info", "timeline: mesh steps and the marker: %s" % exc)  # no-tr
         return False
 
 
@@ -3007,8 +3095,8 @@ def hide_by_marker(obj, hide):
     if hide:
         if getattr(obj, ROLLED_HIDDEN, False):
             return
-        _add_prop(obj, "App::PropertyBool", ROLLED_HIDDEN, "Hidden by the marker")
-        _add_prop(obj, "App::PropertyBool", ROLLED_SHOWN, "Shown before the marker hid it")
+        _add_prop(obj, "App::PropertyBool", ROLLED_HIDDEN, "Hidden by the marker")  # no-tr
+        _add_prop(obj, "App::PropertyBool", ROLLED_SHOWN, "Shown before the marker hid it")  # no-tr
         setattr(obj, ROLLED_SHOWN, bool(vobj.Visibility))
         setattr(obj, ROLLED_HIDDEN, True)
         if vobj.Visibility:
@@ -3054,7 +3142,7 @@ def place_root_step(obj):
     for name, key in keys.items():
         target = doc.getObject(name)
         if target is not None:
-            _add_prop(target, "App::PropertyFloat", RANK, "Creation order (moved)")
+            _add_prop(target, "App::PropertyFloat", RANK, "Creation order (moved)")  # no-tr
             setattr(target, RANK, float(key))
     return bool(keys)
 
@@ -3112,8 +3200,8 @@ def _label(doc, name):
 
 
 # -- history marker --------------------------------------------------------------------
-@busy.says("Moving the timeline marker")
-def roll(doc, tips, title="Roll History Marker", before=None):
+@busy.says(tr("Moving the timeline marker"))
+def roll(doc, tips, title="Roll History Marker", before=None):  # no-tr
     """Set the bodies' Tips (the history marker), one undo step; ``before``: the step
     right after the marker when it stands before a sketch/plane."""
     from . import marker_roll
@@ -3151,7 +3239,7 @@ def roll(doc, tips, title="Roll History Marker", before=None):
 
 def roll_to_end(doc):
     tl = timeline(doc, deps=False)
-    return roll(doc, core.tips_for_step(tl, "end"), "Roll History Marker to End")
+    return roll(doc, core.tips_for_step(tl, "end"), "Roll History Marker to End")  # no-tr
 
 
 def current_tips(doc):
@@ -3728,7 +3816,7 @@ def why_not_suppress(obj, tl=None):
     try:
         if obj is None or can_suppress(obj):
             return ""
-        return "This step cannot be suppressed."
+        return tr("This step cannot be suppressed.")
     except Exception:
         return ""
 
@@ -3740,8 +3828,8 @@ def _set_suppressed(obj, on):
         return
     # Sketches and construction geometry: FreeCAD has no suppression for them. Off
     # means hidden and frozen where it is (its plane may be gone), like Fusion.
-    _add_prop(obj, "App::PropertyBool", SUPPRESSED, "Suppressed in the timeline")
-    _add_prop(obj, "App::PropertyString", SUPPRESS_INFO + "Own", "State before suppressing")
+    _add_prop(obj, "App::PropertyBool", SUPPRESSED, "Suppressed in the timeline")  # no-tr
+    _add_prop(obj, "App::PropertyString", SUPPRESS_INFO + "Own", "State before suppressing")  # no-tr
     if on and not getattr(obj, SUPPRESSED):
         state = {"visible": None, "mode": getattr(obj, "MapMode", None)}
         if App.GuiUp and obj.ViewObject is not None:
@@ -3785,13 +3873,13 @@ def _note_suppressed(obj, info):
     """Writes down what went off with a step. Only a note, nothing is built from it: the step
     stays as up to date as it was (left touched, Redo built the design again)."""
     fresh = not any(state in obj.State for state in ("Touched", "Invalid", "Error"))
-    _add_prop(obj, "App::PropertyString", SUPPRESS_INFO, "Suppressed together with this")
+    _add_prop(obj, "App::PropertyString", SUPPRESS_INFO, "Suppressed together with this")  # no-tr
     setattr(obj, SUPPRESS_INFO, info)
     if fresh:
         obj.purgeTouched()
 
 
-@busy.says("Suppressing or unsuppressing steps")
+@busy.says(tr("Suppressing or unsuppressing steps"))
 @_picks_paused
 def suppress(doc, names):
     """Suppress steps and, like Fusion, the steps that depend on them, as one undo
@@ -3799,7 +3887,7 @@ def suppress(doc, names):
     names = [n for n in _names(names) if doc.getObject(n) is not None]
     for n in names:
         if not can_suppress(doc.getObject(n)):
-            raise TimelineError("This step cannot be suppressed.")
+            raise TimelineError(tr("This step cannot be suppressed."))
     names = [n for n in names if not is_suppressed(doc.getObject(n))]
     if not names:
         return []
@@ -3811,7 +3899,7 @@ def suppress(doc, names):
     remembered = picks.memories(doc)
     broken_before = _errors(doc) | _cut_nothing(doc)
     title = ", ".join(_label(doc, n) for n in names[:3])
-    _transaction(doc, "Suppress %s" % title)
+    _transaction(doc, "Suppress %s" % title)  # no-tr
     try:
         # A sketch whose projected face comes from a step being suppressed stays on (its
         # face is projected again as it is without the step), as in Fusion.
@@ -3950,7 +4038,7 @@ def _on_the_whole_part(doc, names, under):
     a corner of the plate, not on the boss (2026-12-23)."""
     from . import picks
 
-    _transaction(doc, "Unsuppress %s" % ", ".join(_label(doc, n) for n in names[:3]))
+    _transaction(doc, "Unsuppress %s" % ", ".join(_label(doc, n) for n in names[:3]))  # no-tr
     try:
         with inside(doc):
             links = {}
@@ -3988,7 +4076,7 @@ def _keep_own_links(obj, links):
     if text == getattr(obj, SUPPRESS_LINKS, ""):
         return
     fresh = not any(state in obj.State for state in ("Touched", "Invalid", "Error"))
-    _add_prop(obj, "App::PropertyString", SUPPRESS_LINKS, "What it picked, while suppressed")
+    _add_prop(obj, "App::PropertyString", SUPPRESS_LINKS, "What it picked, while suppressed")  # no-tr
     setattr(obj, SUPPRESS_LINKS, text)
     if fresh:
         obj.purgeTouched()
@@ -4053,7 +4141,7 @@ def unsuppress(doc, names, hold=False):
     own = {n: _own_links(doc.getObject(n)) for n in group}
     links.update({n: kept for n, kept in own.items() if kept})
     title = ", ".join(_label(doc, n) for n in names[:3])
-    _transaction(doc, "Unsuppress %s" % title)
+    _transaction(doc, "Unsuppress %s" % title)  # no-tr
     try:
         # Solids first: a sketch put back on its face before that face exists again
         # made FreeCAD print "subshape not found" (Report view and a pop-up balloon).
@@ -4122,7 +4210,7 @@ def _attached_to(obj, gone):
     return any(o.Name in gone for o in _objects_in(support))
 
 
-@busy.says("Deleting")
+@busy.says(tr("Deleting"))
 @_picks_paused
 def delete(doc, names):
     """Delete steps, one undo step. Later steps keep working where possible: the
@@ -4136,7 +4224,7 @@ def delete(doc, names):
     if parts:
         from . import components
 
-        title = "Delete %s" % ", ".join(_label(doc, n) for n in names[:3])
+        title = "Delete %s" % ", ".join(_label(doc, n) for n in names[:3])  # no-tr
         names = [n for n in names if n not in parts]
         with joined(doc, title):  # (one Delete, one undo step)
             if names:
@@ -4153,7 +4241,7 @@ def delete(doc, names):
     made_parts = [n for n in names if _is_hardware(doc.getObject(n))]
     if made_parts:
         rest = [n for n in names if n not in made_parts]
-        with joined(doc, "Delete %s" % ", ".join(_label(doc, n) for n in names[:3])):
+        with joined(doc, "Delete %s" % ", ".join(_label(doc, n) for n in names[:3])):  # no-tr
             if rest:
                 delete(doc, rest)
             return _delete_hardware(doc, made_parts)
@@ -4170,7 +4258,7 @@ def delete(doc, names):
     tl = timeline(doc, deps=False)
     at_end = tl.at_end
     rolling = [doc.getObject(n) for n in names if rolls_back(doc.getObject(n))]
-    _transaction(doc, "Delete %s" % title)
+    _transaction(doc, "Delete %s" % title)  # no-tr
     try:
         step_makers.before_delete(doc, [n for n in reversed(tl.names()) if n in gone])
         if rolling:
@@ -4190,11 +4278,11 @@ def delete(doc, names):
             mode = getattr(obj, "MapMode", None)
             if mode and mode != "Deactivated":
                 obj.MapMode = "Deactivated"  # keeps its current placement
-            _add_prop(obj, "App::PropertyString", WARNING, "Why the timeline shows a warning")
+            _add_prop(obj, "App::PropertyString", WARNING, "Why the timeline shows a warning")  # no-tr
             setattr(
                 obj,
                 WARNING,
-                "Lost the face or plane it was on (deleted); it stays where it was.",
+                tr("Lost the face or plane it was on (deleted); it stays where it was."),
             )
         order = [n for n in tl.names() if n in gone]
         order += [n for n in names if n not in order]
@@ -4285,7 +4373,7 @@ def _delete_hardware(doc, names):
     from . import hardware
 
     title = ", ".join(_label(doc, n) for n in names[:3])
-    _transaction(doc, "Delete %s" % title)
+    _transaction(doc, "Delete %s" % title)  # no-tr
     try:
         for n in names:
             feature = doc.getObject(n)
@@ -4308,7 +4396,7 @@ def _columns_go(doc):
     configurations.forget_deleted(doc)
 
 
-@busy.says("Deleting")
+@busy.says(tr("Deleting"))
 def delete_bodies(doc, names, transaction=True):
     """Delete bodies with everything in them (Fusion: Delete on a body). Sketches of
     other bodies that sat on their faces stay where they were, with a warning.
@@ -4323,7 +4411,7 @@ def delete_bodies(doc, names, transaction=True):
         makers, rest = pattern.makers_of(targets)
         if makers:  # (a pattern's copy: the pattern goes, with every copy)
             labels, left = [m.Label for m in makers], [b.Name for b in rest]
-            with joined(doc, "Delete %s" % ", ".join(b.Label for b in targets[:3])):
+            with joined(doc, "Delete %s" % ", ".join(b.Label for b in targets[:3])):  # no-tr
                 delete(doc, [m.Name for m in makers])
                 delete_bodies(doc, left)
             pattern.say_deleted(labels)
@@ -4335,7 +4423,7 @@ def delete_bodies(doc, names, transaction=True):
     # Steps an extrude in a deleted body drove in other bodies go with it.
     stray = [n for n in followers(doc, gone) if n not in gone]
     if transaction:
-        _transaction(doc, "Delete %s" % ", ".join(b.Label for b in targets[:3]))
+        _transaction(doc, "Delete %s" % ", ".join(b.Label for b in targets[:3]))  # no-tr
     try:
         # (while the bodies are whole and in their places: once a tool body's last step was out of it, the window's
         # watch kept that step alone, where it stands without its body, and without a window nothing was kept)
@@ -4354,9 +4442,9 @@ def delete_bodies(doc, names, transaction=True):
                 continue
             if getattr(obj, "MapMode", None) not in (None, "Deactivated"):
                 obj.MapMode = "Deactivated"
-            _add_prop(obj, "App::PropertyString", WARNING, "Why the timeline shows a warning")
+            _add_prop(obj, "App::PropertyString", WARNING, "Why the timeline shows a warning")  # no-tr
             setattr(
-                obj, WARNING, "Lost the face or plane it was on (deleted); it stays where it was."
+                obj, WARNING, tr("Lost the face or plane it was on (deleted); it stays where it was.")
             )
         for body in targets:
             for obj in reversed(list(body.Group)):
@@ -4457,7 +4545,7 @@ def plan(doc, name, slot):
     return core.plan_move(timeline(doc), name, slot)
 
 
-@busy.says("Moving a step in the timeline")
+@busy.says(tr("Moving a step in the timeline"))
 @_picks_paused
 def move(doc, name, slot):
     """Move a step to ``slot`` of the timeline. Raises TimelineError with the reason
@@ -4478,13 +4566,16 @@ def move(doc, name, slot):
             lead, own = getattr(follower, "Source", None), body_of(follower)
             item = tl.find(lead.Name) if lead is not None else None
             raise TimelineError(
-                "%s changes %s, and %s does not exist yet at that place in the timeline."
-                % (item.display if item is not None else lead.Label, own.Label, own.Label)
+                tr(
+                    "{step} changes {body}, and {body} does not exist yet at that place in the timeline.",
+                    step=item.display if item is not None else lead.Label,
+                    body=own.Label,
+                )
             )
     geometry = _rebase_geometry(doc, tl, p, bodies_of(places))
     broken_before = _errors(doc)
     moving = tl.find(name)
-    _transaction(doc, "Move %s" % moving.display)
+    _transaction(doc, "Move %s" % moving.display)  # no-tr
     try:
         step_makers.before_move(doc, p.order, [i.name for i in tl.items])
         if moving.body is not None:
@@ -4498,7 +4589,7 @@ def move(doc, name, slot):
                 body.insertObject(obj, prev, True)
         for n, key in p.keys.items():
             obj = doc.getObject(n)
-            _add_prop(obj, "App::PropertyFloat", RANK, "Place in the design timeline")
+            _add_prop(obj, "App::PropertyFloat", RANK, "Place in the design timeline")  # no-tr
             setattr(obj, RANK, float(key))
         _place_followers(doc, places)
         names = {i.group: i.group_name for i in tl.items if i.group}
@@ -4588,15 +4679,15 @@ def _fails_there(doc, name, what):
     except Exception:
         reason = ""
     if reason and reason.lower() not in ("valid", "touched", "invalid", "error"):
-        return "%s would fail there: %s" % (what, reason)
-    return "%s would fail there." % what
+        return tr("{step} would fail there: {reason}", step=what, reason=reason)
+    return tr("{step} would fail there.", step=what)
 
 
 def plan_group(doc, gid, slot):
     return core.plan_group_move(timeline(doc), gid, slot)
 
 
-@busy.says("Moving a group in the timeline")
+@busy.says(tr("Moving a group in the timeline"))
 @_picks_paused
 def move_group(doc, gid, slot):
     """Move a whole timeline group to ``slot`` (Fusion drags a collapsed group as one item):
@@ -4615,13 +4706,16 @@ def move_group(doc, gid, slot):
             lead, own = getattr(follower, "Source", None), body_of(follower)
             item = tl.find(lead.Name) if lead is not None else None
             raise TimelineError(
-                "%s changes %s, and %s does not exist yet at that place in the timeline."
-                % (item.display if item is not None else lead.Label, own.Label, own.Label)
+                tr(
+                    "{step} changes {body}, and {body} does not exist yet at that place in the timeline.",
+                    step=item.display if item is not None else lead.Label,
+                    body=own.Label,
+                )
             )
     geometry = _rebase_geometry(doc, tl, p, bodies_of(places))
     broken_before = _errors(doc)
     first = tl.find(moved[0])
-    _transaction(doc, "Move %s" % (first.group_name or "Group"))
+    _transaction(doc, "Move %s" % (first.group_name or "Group"))  # no-tr
     try:
         step_makers.before_move(doc, p.order, [i.name for i in tl.items])
         for body_name, new in p.body_orders.items():
@@ -4642,7 +4736,7 @@ def move_group(doc, gid, slot):
                 body.insertObject(obj, prev, True)
         for n, key in p.keys.items():
             obj = doc.getObject(n)
-            _add_prop(obj, "App::PropertyFloat", RANK, "Place in the design timeline")
+            _add_prop(obj, "App::PropertyFloat", RANK, "Place in the design timeline")  # no-tr
             setattr(obj, RANK, float(key))
         _place_followers(doc, places)
         after = timeline(doc, deps=False)
@@ -4811,7 +4905,7 @@ def _rebase(doc, order, geometry, tl):
         base = getattr(obj, "BaseFeature", None)
         title = tl.find(name).display if tl.find(name) else name
         if base is None or base.Shape.isNull():
-            raise TimelineError("%s needs a solid before it." % title)
+            raise TimelineError(tr("{step} needs a solid before it.", step=title))
         for prop, elements, slack in geometry[name]:
             names = _names_on(base, elements, slack, one_each=_one_each(obj, prop))
             if names is None and prop not in MOVE_PROPS and not _is_sheet_step(obj):
@@ -4823,7 +4917,7 @@ def _rebase(doc, order, geometry, tl):
                 recompute(doc)
                 names = _names_on(base, elements, slack, one_each=_one_each(obj, prop))
             if names is None:
-                raise TimelineError("%s uses geometry made by a step it would move before." % title)
+                raise TimelineError(tr("{step} uses geometry made by a step it would move before.", step=title))
             # Always set it again: the same "Edge2" may hide a stale internal name.
             _set_ref(obj, prop, base, names)
             picks.placed(obj, prop)
@@ -5099,8 +5193,8 @@ def _set_group(obj, gid, name):
     if not gid and GROUP not in obj.PropertiesList:
         return
     with _untouched(obj):
-        _add_prop(obj, "App::PropertyString", GROUP, "Timeline group")
-        _add_prop(obj, "App::PropertyString", GROUP_NAME, "Timeline group name")
+        _add_prop(obj, "App::PropertyString", GROUP, "Timeline group")  # no-tr
+        _add_prop(obj, "App::PropertyString", GROUP_NAME, "Timeline group name")  # no-tr
         setattr(obj, GROUP, gid)
         setattr(obj, GROUP_NAME, name if gid else "")
 
@@ -5141,7 +5235,7 @@ def group(doc, names, title=None):
         raise TimelineError(reason)
     gid = core.new_group_id(tl)
     title = title or core.new_group_name(tl)
-    _transaction(doc, "Create Group")
+    _transaction(doc, "Create Group")  # no-tr
     try:
         for n in names:
             _set_group(doc.getObject(n), gid, title)
@@ -5176,7 +5270,7 @@ def rename_group(doc, gid, text):
     members = group_members(doc, gid)
     if not members or not text:
         return False
-    _transaction(doc, "Rename Group")
+    _transaction(doc, "Rename Group")  # no-tr
     try:
         for n in members:
             obj = doc.getObject(n)
@@ -5189,7 +5283,7 @@ def rename_group(doc, gid, text):
     return True
 
 
-@busy.says("Suppressing or unsuppressing steps")
+@busy.says(tr("Suppressing or unsuppressing steps"))
 def suppress_many(doc, names, on):
     """Suppress/unsuppress several steps (a group) as one undo step."""
     names = [n for n in names if doc.getObject(n) is not None]
@@ -5201,7 +5295,7 @@ def suppress_many(doc, names, on):
 # -- rename ------------------------------------------------------------------------------
 # A mesh body's steps all carry the body's name as Label (the browser shows it); the step's
 # own name in the timeline is kept here (empty: Fusion's "Repair 2").
-STEP_LABEL = "Fission180StepLabel"
+STEP_LABEL = "Fission180StepLabel"  # no-tr
 
 
 _NO_LABEL = object()
@@ -5221,7 +5315,7 @@ def rename(doc, name, text):
     text = (text or "").strip()
     if obj is None or not text or text == _step_label(obj):
         return False
-    _transaction(doc, "Rename %s" % _step_label(obj))
+    _transaction(doc, "Rename %s" % _step_label(obj))  # no-tr
     try:
         if STEP_LABEL in obj.PropertiesList:
             setattr(obj, STEP_LABEL, text)

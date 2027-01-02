@@ -24,6 +24,7 @@ pipe has no sketch of its own, like in Fusion). Options are kept as JSON in the 
 property "Fission180Pipe"; the step reports itself to the timeline as "Pipe".
 """
 import math
+import re
 
 import FreeCAD as App
 
@@ -31,6 +32,7 @@ from . import bodies, primitives, stood
 from . import primitives_core as core
 from .primitives import PrimitiveError
 from . import merge_faces
+from .i18n import known_text, tr
 
 SECTIONS = core.PIPE_SECTIONS
 OPERATIONS = primitives.OPERATIONS
@@ -45,7 +47,7 @@ TANGENT_TOL = 1e-3  # radians: edges this close to tangent continue a chain
 # failed on every sharp corner ("A fatal error occurred when making the pipe"), and
 # OpenCASCADE's matching sweep mode silently swept only the first leg (found by the
 # primitives QA: a pipe along two edges of a block).
-CORNERS = "Right corner"
+CORNERS = "Right corner"  # no-tr
 CORNER_MODE = 1  # makePipeShell's number for it (0 transformed, 1 right, 2 round)
 JOIN_TOL = 1e-6
 
@@ -161,22 +163,22 @@ def ordered_path(edges):
     import Part
 
     if not edges:
-        raise PrimitiveError("Select a path: click sketch curves or edges of the model.")
+        raise PrimitiveError(tr("Select a path: click sketch curves or edges of the model."))
     try:
         groups = Part.sortEdges(list(edges))
     except Exception:
         groups = [list(edges)]
     if len(groups) != 1:
         raise PrimitiveError(
-            "The picked curves are not connected end to end, so they are no single path. "
-            "Drop the ones that stand apart."
+            tr("The picked curves are not connected end to end, so they are no single path. "
+            "Drop the ones that stand apart.")
         )
     try:
         wire = Part.Wire(groups[0])
     except Exception:
-        raise PrimitiveError("The picked curves do not make one path (they branch).")
+        raise PrimitiveError(tr("The picked curves do not make one path (they branch)."))
     if len(wire.Edges) != len(edges):
-        raise PrimitiveError("The picked curves do not make one path (they branch).")
+        raise PrimitiveError(tr("The picked curves do not make one path (they branch)."))
     first = edges[0]
     anchor = first.valueAt(first.FirstParameter)
     ordered = wire.OrderedEdges
@@ -236,7 +238,7 @@ def trim(wire, start, reversed_run, fraction):
         if run >= goal - 1e-9:
             break
     if not out:
-        raise PrimitiveError("The distance is too short to make a pipe.")
+        raise PrimitiveError(tr("The distance is too short to make a pipe."))
     return Part.Wire(out)
 
 
@@ -334,12 +336,14 @@ class PipePath:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkSubListGlobal", "Edges", "The edges the pipe follows")
         if add("App::PropertyFloat", "Distance", "How far along the path (0..1)"):
             obj.Distance = 1.0
         for name in ("Start", "Tangent", "Up"):
             if add("App::PropertyVector", name, "Where the pipe starts"):
                 obj.setEditorMode(name, 1)
+        # no-tr: end
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
@@ -349,8 +353,7 @@ class PipePath:
         wire, start, tangent, reverse, up = path_run(obj)
         if not 1e-9 < obj.Distance <= 1.0 + 1e-9:  # (a parameter may drive it)
             raise PrimitiveError(
-                "The pipe's Distance is %g: it is a share of the path, more than 0 and at most 1."
-                % obj.Distance
+                tr("The pipe's Distance is {distance}: it is a share of the path, more than 0 and at most 1.", distance="%g" % obj.Distance)
             )
         path = trim(wire, start, reverse, float(obj.Distance))
         for prop, value in (("Start", start), ("Tangent", tangent), ("Up", up)):
@@ -377,7 +380,7 @@ def path_run(obj):
         for sub in subs:
             refs.append((linked, sub))
     if not refs:
-        raise PrimitiveError("The pipe has no path. Edit it and select one.")
+        raise PrimitiveError(tr("The pipe has no path. Edit it and select one."))
     inverse = primitives.body_placement(obj).inverse()
     edges = []
     for linked, sub in refs:
@@ -385,8 +388,8 @@ def path_run(obj):
             edge = _global_edge(linked, sub)
         except Exception:
             raise PrimitiveError(
-                "An edge of the pipe's path is gone (%s of %s). Edit the pipe and pick "
-                "the path again." % (sub, linked.Label)
+                tr("An edge of the pipe's path is gone ({element} of {name}). Edit the pipe and pick "
+                "the path again.", element=sub, name=linked.Label)
             )
         edge.Placement = inverse.multiply(edge.Placement)
         edges.append(edge)
@@ -414,6 +417,7 @@ class PipeSection:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLink", "Path", "The pipe's path object (pipes made before Edges)")
         # The path's edges themselves (where the pipe starts): linking the path object
         # made it used by the section too, so a timeline Delete of the pipe left it behind.
@@ -425,6 +429,7 @@ class PipeSection:
         add("App::PropertyBool", "Hollow", "A tube")
         if add("App::PropertyLength", "Thickness", "Wall of a hollow pipe"):
             obj.Thickness = 0.5
+        # no-tr: end
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
@@ -442,7 +447,7 @@ class PipeSection:
         elif obj.Path is not None:
             start, tangent, up = obj.Path.Start, obj.Path.Tangent, obj.Path.Up
         else:
-            raise PrimitiveError("The pipe's path is gone. Edit the pipe and pick it again.")
+            raise PrimitiveError(tr("The pipe's path is gone. Edit the pipe and pick it again."))
         place = section_frame(start, tangent, up)
         options = {
             "section": obj.Section,
@@ -494,7 +499,7 @@ def _in_two(path_wire, w):
             solid.reverse()
         out = solid if out is None else out.fuse(solid)
     if len(out.Solids) != 1 or not out.isValid():
-        raise PrimitiveError("The pipe cannot be closed along this path.")
+        raise PrimitiveError(tr("The pipe cannot be closed along this path."))
     return out.Solids[0]
 
 
@@ -504,7 +509,7 @@ def sweep(path_wire, section_shape):
     corners: see CORNERS)."""
     wires = list(section_shape.Wires)
     if not wires:
-        raise PrimitiveError("The pipe has no section.")
+        raise PrimitiveError(tr("The pipe has no section."))
 
     def swept(w):
         solid = path_wire.makePipeShell([w], True, False, CORNER_MODE)
@@ -576,8 +581,9 @@ class PipeFeature:
         solid = base is not None and not base.Shape.isNull() and bool(base.Shape.Solids)
         if operation in ("cut", "intersect") and not solid:
             raise PrimitiveError(
-                "%s needs a solid before it in the timeline."
-                % ("Cut" if operation == "cut" else "Intersect")
+                tr("Cut needs a solid before it in the timeline.")
+                if operation == "cut"
+                else tr("Intersect needs a solid before it in the timeline.")
             )
         tool = self.tool(obj)
         if not solid:
@@ -593,9 +599,9 @@ class PipeFeature:
         if result.isNull() or not result.Solids or result.Volume < 1e-7:
             if operation == "intersect":
                 raise PrimitiveError(
-                    "The pipe does not overlap the body, so Intersect leaves nothing."
+                    tr("The pipe does not overlap the body, so Intersect leaves nothing.")
                 )
-            raise PrimitiveError("Nothing is left: the pipe takes the whole body away.")
+            raise PrimitiveError(tr("Nothing is left: the pipe takes the whole body away."))
         bodies.set_shape(obj, result.Solids[0] if len(result.Solids) == 1 else result)
 
     @staticmethod
@@ -603,7 +609,7 @@ class PipeFeature:
         """The pipe's solid in its body's coordinates (primitive_bodies.lead_tool: the other
         bodies it acts on)."""
         if obj.Spine is None or obj.Profile is None:
-            raise PrimitiveError("The pipe has no path or section.")
+            raise PrimitiveError(tr("The pipe has no path or section."))
         return sweep(obj.Spine.Shape.Wires[0], obj.Profile.Shape)
 
     def dumps(self):
@@ -682,10 +688,10 @@ def source_body(path):
 
 def check_path(path):
     if not path:
-        raise PrimitiveError("Select a path: click sketch curves or edges of the model.")
+        raise PrimitiveError(tr("Select a path: click sketch curves or edges of the model."))
     for obj, sub in path:
         if not is_path_edge(obj, sub):
-            raise PrimitiveError("%s of %s is no curve to follow." % (sub, obj.Label))
+            raise PrimitiveError(tr("{element} of {name} is no curve to follow.", element=sub, name=obj.Label))
     edges = [_global_edge(obj, sub) for obj, sub in path]
     ordered_path(edges)
     return list(path)
@@ -711,8 +717,8 @@ def check_bends(path, options):
         sweeping.check_bends([Part.Face(outer)], spine, plain, 0.0)
     except sweeping.SweepError:
         raise PrimitiveError(
-            "The path bends tighter than the pipe is thick, so the pipe would run through "
-            "itself. Make the section smaller or the bend wider."
+            tr("The path bends tighter than the pipe is thick, so the pipe would run through "
+            "itself. Make the section smaller or the bend wider.")
         )
     except curves.CurveError:
         pass  # (the sweep itself says what is wrong with the path)
@@ -728,9 +734,9 @@ def build(path, options, feature=None, name="Pipe", body=None):
     check_bends(path, options)
     src = primitives.work_body(source_body(path) or body, options, path[0][0].Document)
     if src is None:
-        raise PrimitiveError("The path must belong to a body. Use Create Sketch first.")
+        raise PrimitiveError(tr("The path must belong to a body. Use Create Sketch first."))
     if feature is not None and any(obj is feature for obj, _ in path):
-        raise PrimitiveError("The pipe cannot follow its own edges. Pick other edges.")
+        raise PrimitiveError(tr("The pipe cannot follow its own edges. Pick other edges."))
     try:
         tool_shape(path, options)
     except FoldError:
@@ -821,7 +827,7 @@ def _update(feature, body, path, options):
     spine.recompute()
     section.recompute()
     if "Invalid" in list(spine.State) or spine.Shape.isNull():
-        raise PrimitiveError(spine.getStatusString() or "The path cannot be followed.")
+        raise PrimitiveError(known_text(spine.getStatusString()) or tr("The path cannot be followed."))
     if feature.TypeId == FP_TYPE:
         if feature.Spine is not spine:
             feature.Spine = spine
@@ -965,7 +971,18 @@ def _check_folds(edges, start, section):
     try:
         sweep_core.check_folds(spine, wires)
     except sweep_core.SweepError as exc:
-        raise FoldError(str(exc).replace("profile", "pipe").replace("sweep", "pipe"))
+        sizes = dict(zip(("radius", "reach"), re.findall(r"([\d.]+) mm", str(exc))))
+        error = FoldError(
+            tr("The path bends tighter than the pipe is wide: its radius is {radius} mm there and the pipe "
+            "reaches {reach} mm to the inside of the bend, so the pipe would run through itself. Make the "
+            "bend rounder or the pipe smaller.", **sizes)
+        )
+        error.of_a_step = tr(
+            "The path bends tighter than the pipe is wide: its radius is {radius} mm there and the pipe "
+            "reaches {reach} mm to the inside of the bend, so the pipe now runs through itself. Make the "
+            "bend rounder or the pipe smaller.", **sizes
+        )
+        raise error
 
 
 def folded(feature):
@@ -979,7 +996,7 @@ def folded(feature):
     try:
         _check_folds(list(spine.Shape.Edges), spine.Start, section.Shape)
     except FoldError as exc:
-        return str(exc).replace("the pipe would run", "the pipe now runs")
+        return exc.of_a_step
     except Exception:
         return ""  # (what else is wrong is the step's own error)
     return ""

@@ -132,13 +132,13 @@ def level_of(obj, short, measure, near=None):
 def shape_level(shape, short, measure, near=None, drawn=False):
     """level_of for the shape itself (global; `drawn`: it is a sketch's)."""
     if short.startswith("Vertex"):
-        return measure.point(shape.Point), "sketch point" if drawn else "point", shape.Point
+        return measure.point(shape.Point), "sketch point" if drawn else "point", shape.Point  # no-tr
     if short.startswith("Face"):
         value = measure.face(shape)
         return None if value is None else (value, "face", shape)
     value = _edge_level(shape, measure)
     if value is not None:
-        return value, "sketch line" if drawn else "edge", shape
+        return value, "sketch line" if drawn else "edge", shape  # no-tr
     middle = _middle(shape) if near is not None else None
     if middle is not None and near(middle):
         return measure.point(middle), "middle", middle

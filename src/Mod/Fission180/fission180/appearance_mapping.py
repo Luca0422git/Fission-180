@@ -21,13 +21,15 @@ Projections (Fusion's list; "3D Texture" is not offered as a choice: wood is sol
 
 import math
 
+from .i18n import tr
+
 PROJECTIONS = ["automatic", "box", "planar", "cylindrical", "spherical"]
 PROJECTION_LABELS = {
-    "automatic": "Automatic",
-    "box": "Box",
-    "planar": "Planar",
-    "cylindrical": "Cylindrical",
-    "spherical": "Spherical",
+    "automatic": tr("Automatic"),
+    "box": tr("Box", about="how a picture is laid on a body"),
+    "planar": tr("Planar"),
+    "cylindrical": tr("Cylindrical"),
+    "spherical": tr("Spherical"),
 }
 AXES = {"x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}
 DEFAULTS = {

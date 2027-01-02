@@ -19,6 +19,7 @@ import FreeCADGui as Gui
 from . import bodies, bodies_gui, commands, components, direct, log, remove, ui_icon_path, warn
 from . import transactions
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
+from .i18n import tr
 
 
 def _target(obj, short):
@@ -53,7 +54,7 @@ def remove_now(objects):
     """Remove these bodies / components (one undo step). Returns the steps made."""
     objects = [o for o in objects if o is not None]
     if not objects:
-        commands.tell("Select the bodies or components to remove.")
+        commands.tell(tr("Select the bodies or components to remove."))
         return []
     doc = objects[0].Document
     if Gui.Control.activeDialog() and not commands.finish_open_dialog():
@@ -63,7 +64,7 @@ def remove_now(objects):
     found, parts = remove.targets_of(objects)
     if not doc.UndoMode:
         doc.UndoMode = 1
-    doc.openTransaction("Remove %s" % ", ".join(o.Label for o in objects[:3]))
+    doc.openTransaction("Remove %s" % ", ".join(o.Label for o in objects[:3]))  # no-tr
     try:
         steps = remove.make(found, parts)
         from . import timeline_ops
@@ -102,7 +103,7 @@ def _delete_instead(doc, objects):
     entries = [(b, "") for b in found]
     plan = delete.plan(entries)
     try:
-        delete.run(doc, plan, "Delete %s" % ", ".join(o.Label for o in objects[:3]))
+        delete.run(doc, plan, "Delete %s" % ", ".join(o.Label for o in objects[:3]))  # no-tr
     except delete.DeleteError as exc:
         commands.tell(str(exc))
         return []
@@ -112,16 +113,16 @@ def _delete_instead(doc, objects):
                 components.remove(doc, part)
             except Exception:
                 pass
-    commands.tell("This design does not capture history: the bodies are deleted.")
+    commands.tell(tr("This design does not capture history: the bodies are deleted."))
     return []
 
 
 class RemoveCommand:
     def GetResources(self):
         return {
-            "MenuText": "Remove",
-            "ToolTip": "Take bodies or components out of the design from this point of the "
-            "timeline on (Delete takes away the steps that made them)",
+            "MenuText": tr("Remove", about="takes a body out of the design from this step on"),
+            "ToolTip": tr("Take bodies or components out of the design from this point of the "
+            "timeline on (Delete takes away the steps that made them)"),
             "Pixmap": ui_icon_path("remove"),
         }
 
@@ -144,7 +145,7 @@ class RemoveCommand:
 class RemovePanel(BodyPanel):
     """Objects to remove; a Remove step (or its steps) being edited."""
 
-    title = "Remove"
+    title = tr("Remove", about="takes a body out of the design from this step on")
     icon = "remove"
     needs_pick = (remove.RemoveError,)
     body_boxes = ("objects",)  # the body under the pointer lights up whole (body_hover)
@@ -161,7 +162,7 @@ class RemovePanel(BodyPanel):
         if feature is not None:
             self.steps = remove.steps_of(feature.RemoveId, doc) or [feature]
             self.picked_objects = [bodies.body_of(s) for s in self.steps]
-        super().__init__(doc, "Remove" if feature is None else "Edit Remove", feature is not None)
+        super().__init__(doc, "Remove" if feature is None else "Edit Remove", feature is not None)  # no-tr
         self.target = feature
         self.activate("objects")
         self._show()
@@ -172,7 +173,7 @@ class RemovePanel(BodyPanel):
         self._recompute()
 
     def build_form(self):
-        self.selection_box("objects", "Objects")
+        self.selection_box("objects", tr("Objects"))
 
     def _show(self):
         objs = [o for o in self.picked_objects if bodies.alive(o)]
@@ -213,7 +214,7 @@ class RemovePanel(BodyPanel):
                     if body not in self._shown_back:
                         self._shown_back.append(body)
         if not found:
-            raise remove.RemoveError("Click the bodies (or components in the browser) to remove.")
+            raise remove.RemoveError(tr("Click the bodies (or components in the browser) to remove."))
         remove_id = getattr(self.feature_, "RemoveId", None) if self.feature_ else None
         self.steps = remove.make(found, parts, remove_id)
         for body in found:
@@ -226,7 +227,7 @@ class RemovePanel(BodyPanel):
         return [s for s in self.steps if bodies.alive(s)]
 
     def can_finish(self):
-        return "" if self.preview_steps() else "Click the bodies to remove."
+        return "" if self.preview_steps() else tr("Click the bodies to remove.")
 
     def before_close(self, ok):
         self._ok = ok

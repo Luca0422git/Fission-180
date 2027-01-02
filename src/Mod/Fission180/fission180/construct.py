@@ -29,6 +29,8 @@ Problems raise ConstructError with a sentence for the dialog.
 
 import math
 
+from .i18n import known_text, tr
+
 try:
     import FreeCAD as App
 
@@ -53,12 +55,12 @@ DATUM_TYPES = ("PartDesign::Plane", "PartDesign::Line", "PartDesign::Point", UCS
 # A User Coordinate System's values: how far it stands from its point along its own axes, and how
 # it is turned about them (X, then Y, then Z)
 FRAME_VALUES = (
-    ("offset_x", "Offset X", "OffsetX", "length"),
-    ("offset_y", "Offset Y", "OffsetY", "length"),
-    ("offset_z", "Offset Z", "OffsetZ", "length"),
-    ("angle_x", "X Angle", "AngleX", "angle"),
-    ("angle_y", "Y Angle", "AngleY", "angle"),
-    ("angle_z", "Z Angle", "AngleZ", "angle"),
+    ("offset_x", tr("Offset X"), "OffsetX", "length"),
+    ("offset_y", tr("Offset Y"), "OffsetY", "length"),
+    ("offset_z", tr("Offset Z"), "OffsetZ", "length"),
+    ("angle_x", tr("X Angle"), "AngleX", "angle"),
+    ("angle_y", tr("Y Angle"), "AngleY", "angle"),
+    ("angle_z", tr("Z Angle"), "AngleZ", "angle"),
 )
 SKETCH_TYPES = ("Sketcher::SketchObject",)
 REVOLVED = ("Cylinder", "Cone", "Toroid", "Sphere")
@@ -77,7 +79,7 @@ class LostReference(ConstructError):
     exists after an edit)."""
 
 
-LOST = "Lost what it was built on (deleted or changed). Edit it and pick again."
+LOST = tr("Lost what it was built on (deleted or changed). Edit it and pick again.")
 WARNING = "Fission180Warning"  # the timeline shows this text as the step's warning
 
 
@@ -91,175 +93,175 @@ def _inp(name, kinds, optional=False, hint="", when=None):
 # "value": the field the dialog shows (None, "distance", "angle" or "path").
 SPECS = {
     "OffsetPlane": {
-        "label": "Offset Plane",
+        "label": tr("Offset Plane"),
         "type": "PartDesign::Plane",
         "inputs": [
-            _inp("Plane", {"plane"}, hint="a flat face or a plane"),
+            _inp(tr("Plane"), {"plane"}, hint=tr("a flat face or a plane")),
             _inp(
-                "Object",
+                tr("Object"),
                 {"point"},
                 optional=True,
-                hint="a corner, a sketch point or a point the plane goes through",
+                hint=tr("a corner, a sketch point or a point the plane goes through"),
                 when="object",
             ),
         ],
         "value": "distance",
         "default": 10.0,
-        "extents": (("Distance", "distance"), ("To Object", "object")),
+        "extents": ((tr("Distance"), "distance"), (tr("To Object"), "object")),
     },
     "PlaneAtAngle": {
-        "label": "Plane at Angle",
+        "label": tr("Plane at Angle"),
         "type": "PartDesign::Plane",
-        "inputs": [_inp("Line", {"line"}, hint="a straight edge, a sketch line or an axis")],
+        "inputs": [_inp(tr("Line"), {"line"}, hint=tr("a straight edge, a sketch line or an axis"))],
         "value": "angle",
         "default": 0.0,
     },
     "TangentPlane": {
-        "label": "Tangent Plane",
+        "label": tr("Tangent Plane"),
         "type": "PartDesign::Plane",
-        "inputs": [_inp("Face", {"curved"}, hint="a round face (cylinder, cone, sphere)")],
+        "inputs": [_inp(tr("Face"), {"curved"}, hint=tr("a round face (cylinder, cone, sphere)"))],
         "value": "angle",
         "default": 0.0,
     },
     "Midplane": {
-        "label": "Midplane",
+        "label": tr("Midplane"),
         "type": "PartDesign::Plane",
         "inputs": [
-            _inp("Plane 1", {"plane"}, hint="a flat face or a plane"),
-            _inp("Plane 2", {"plane"}, hint="a second flat face or plane"),
+            _inp(tr("Plane 1"), {"plane"}, hint=tr("a flat face or a plane")),
+            _inp(tr("Plane 2"), {"plane"}, hint=tr("a second flat face or plane")),
         ],
         "value": None,
     },
     "PlaneTwoEdges": {
-        "label": "Plane Through Two Edges",
+        "label": tr("Plane Through Two Edges"),
         "type": "PartDesign::Plane",
         "inputs": [
-            _inp("Line 1", {"line"}, hint="a straight edge, a sketch line or an axis"),
-            _inp("Line 2", {"line"}, hint="a second line in the same plane"),
+            _inp(tr("Line 1"), {"line"}, hint=tr("a straight edge, a sketch line or an axis")),
+            _inp(tr("Line 2"), {"line"}, hint=tr("a second line in the same plane")),
         ],
         "value": None,
     },
     "PlaneThreePoints": {
-        "label": "Plane Through Three Points",
+        "label": tr("Plane Through Three Points"),
         "type": "PartDesign::Plane",
         "inputs": [
-            _inp("Point 1", {"point"}, hint="a corner, a sketch point or a point"),
-            _inp("Point 2", {"point"}, hint="a second point"),
-            _inp("Point 3", {"point"}, hint="a third point"),
+            _inp(tr("Point 1"), {"point"}, hint=tr("a corner, a sketch point or a point")),
+            _inp(tr("Point 2"), {"point"}, hint=tr("a second point")),
+            _inp(tr("Point 3"), {"point"}, hint=tr("a third point")),
         ],
         "value": None,
     },
     "PlaneAtPoint": {
-        "label": "Plane Tangent to Face at Point",
+        "label": tr("Plane Tangent to Face at Point"),
         "type": "PartDesign::Plane",
         "inputs": [
-            _inp("Face", {"face"}, hint="a face"),
-            _inp("Point", {"point"}, hint="a point on (or above) the face"),
+            _inp(tr("Face"), {"face"}, hint=tr("a face")),
+            _inp(tr("Point"), {"point"}, hint=tr("a point on (or above) the face")),
         ],
         "value": None,
     },
     "PlaneAlongPath": {
-        "label": "Plane Along Path",
+        "label": tr("Plane Along Path"),
         "type": "PartDesign::Plane",
-        "inputs": [_inp("Path", {"path"}, hint="an edge or a sketch curve")],
+        "inputs": [_inp(tr("Path"), {"path"}, hint=tr("an edge or a sketch curve"))],
         "value": "path",
         "default": 0.5,
     },
     "AxisCylinder": {
-        "label": "Axis Through Cylinder/Cone/Torus",
+        "label": tr("Axis Through Cylinder/Cone/Torus"),
         "type": "PartDesign::Line",
-        "inputs": [_inp("Face", {"round"}, hint="a round face or a circular edge")],
+        "inputs": [_inp(tr("Face"), {"round"}, hint=tr("a round face or a circular edge"))],
         "value": None,
     },
     "AxisNormal": {
-        "label": "Axis Perpendicular to Face at Point",
+        "label": tr("Axis Perpendicular to Face at Point"),
         "type": "PartDesign::Line",
         "inputs": [
-            _inp("Face", {"face"}, hint="a face, clicked where the axis goes"),
-            _inp("Point", {"point"}, optional=True, hint="optional: a point to go through"),
+            _inp(tr("Face"), {"face"}, hint=tr("a face, clicked where the axis goes")),
+            _inp(tr("Point"), {"point"}, optional=True, hint=tr("a point to go through (optional)")),
         ],
         "value": None,
     },
     "AxisTwoPlanes": {
-        "label": "Axis Through Two Planes",
+        "label": tr("Axis Through Two Planes"),
         "type": "PartDesign::Line",
         "inputs": [
-            _inp("Plane 1", {"plane"}, hint="a flat face or a plane"),
-            _inp("Plane 2", {"plane"}, hint="a second flat face or plane"),
+            _inp(tr("Plane 1"), {"plane"}, hint=tr("a flat face or a plane")),
+            _inp(tr("Plane 2"), {"plane"}, hint=tr("a second flat face or plane")),
         ],
         "value": None,
     },
     "AxisTwoPoints": {
-        "label": "Axis Through Two Points",
+        "label": tr("Axis Through Two Points"),
         "type": "PartDesign::Line",
         "inputs": [
-            _inp("Point 1", {"point"}, hint="a corner, a sketch point or a point"),
-            _inp("Point 2", {"point"}, hint="a second point"),
+            _inp(tr("Point 1"), {"point"}, hint=tr("a corner, a sketch point or a point")),
+            _inp(tr("Point 2"), {"point"}, hint=tr("a second point")),
         ],
         "value": None,
     },
     "AxisEdge": {
-        "label": "Axis Through Edge",
+        "label": tr("Axis Through Edge"),
         "type": "PartDesign::Line",
-        "inputs": [_inp("Edge", {"line"}, hint="a straight edge or a sketch line")],
+        "inputs": [_inp(tr("Edge"), {"line"}, hint=tr("a straight edge or a sketch line"))],
         "value": None,
     },
     "PointVertex": {
-        "label": "Point at Vertex",
+        "label": tr("Point at Vertex"),
         "type": "PartDesign::Point",
-        "inputs": [_inp("Point", {"point"}, hint="a corner or a sketch point")],
+        "inputs": [_inp(tr("Point"), {"point"}, hint=tr("a corner or a sketch point"))],
         "value": None,
     },
     "PointTwoEdges": {
-        "label": "Point Through Two Edges",
+        "label": tr("Point Through Two Edges"),
         "type": "PartDesign::Point",
         "inputs": [
-            _inp("Edge 1", {"path", "line"}, hint="an edge or a sketch line"),
-            _inp("Edge 2", {"path", "line"}, hint="a second edge that crosses it"),
+            _inp(tr("Edge 1"), {"path", "line"}, hint=tr("an edge or a sketch line")),
+            _inp(tr("Edge 2"), {"path", "line"}, hint=tr("a second edge that crosses it")),
         ],
         "value": None,
     },
     "PointThreePlanes": {
-        "label": "Point Through Three Planes",
+        "label": tr("Point Through Three Planes"),
         "type": "PartDesign::Point",
         "inputs": [
-            _inp("Plane 1", {"plane"}, hint="a flat face or a plane"),
-            _inp("Plane 2", {"plane"}, hint="a second flat face or plane"),
-            _inp("Plane 3", {"plane"}, hint="a third flat face or plane"),
+            _inp(tr("Plane 1"), {"plane"}, hint=tr("a flat face or a plane")),
+            _inp(tr("Plane 2"), {"plane"}, hint=tr("a second flat face or plane")),
+            _inp(tr("Plane 3"), {"plane"}, hint=tr("a third flat face or plane")),
         ],
         "value": None,
     },
     "PointCenter": {
-        "label": "Point at Center of Circle/Sphere/Torus",
+        "label": tr("Point at Center of Circle/Sphere/Torus"),
         "type": "PartDesign::Point",
-        "inputs": [_inp("Circle/Sphere/Torus", {"center"}, hint="a circular edge or a ball")],
+        "inputs": [_inp(tr("Circle/Sphere/Torus"), {"center"}, hint=tr("a circular edge or a ball"))],
         "value": None,
     },
     "PointEdgePlane": {
-        "label": "Point at Edge and Plane",
+        "label": tr("Point at Edge and Plane"),
         "type": "PartDesign::Point",
         "inputs": [
-            _inp("Edge", {"path", "line"}, hint="an edge, a sketch line or an axis"),
-            _inp("Plane", {"plane"}, hint="a flat face or a plane it crosses"),
+            _inp(tr("Edge"), {"path", "line"}, hint=tr("an edge, a sketch line or an axis")),
+            _inp(tr("Plane"), {"plane"}, hint=tr("a flat face or a plane it crosses")),
         ],
         "value": None,
     },
     "PointAlongPath": {
-        "label": "Point Along Path",
+        "label": tr("Point Along Path"),
         "type": "PartDesign::Point",
-        "inputs": [_inp("Path", {"path"}, hint="an edge or a sketch curve")],
+        "inputs": [_inp(tr("Path"), {"path"}, hint=tr("an edge or a sketch curve"))],
         "value": "path",
         "default": 0.5,
     },
     # Fusion: Design > Construct > User Coordinate System: a snap point, an edge or face for the Z
     # and the X axis, X / Y / Z Angle and Offset X / Y / Z
     "UCS": {
-        "label": "User Coordinate System",
+        "label": tr("User Coordinate System"),
         "type": UCS_TYPE,
         "inputs": [
-            _inp("Origin", {"point", "center"}, hint="a corner, a point or a round edge"),
-            _inp("Z Axis", {"line", "plane"}, optional=True, hint="a straight edge or a flat face"),
-            _inp("X Axis", {"line", "plane"}, optional=True, hint="a straight edge or a flat face"),
+            _inp(tr("Origin"), {"point", "center"}, hint=tr("a corner, a point or a round edge")),
+            _inp(tr("Z Axis"), {"line", "plane"}, optional=True, hint=tr("a straight edge or a flat face")),
+            _inp(tr("X Axis"), {"line", "plane"}, optional=True, hint=tr("a straight edge or a flat face")),
         ],
         "value": "frame",
     },
@@ -439,24 +441,25 @@ def describe(obj, sub):
     role = getattr(obj, "Role", "") or ""
     if obj.TypeId in PLANE_TYPES + LINE_TYPES + POINT_TYPES and role:
         return {
-            "X_Axis": "X axis",
-            "Y_Axis": "Y axis",
-            "Z_Axis": "Z axis",
-            "XY_Plane": "XY plane",
-            "XZ_Plane": "XZ plane",
-            "YZ_Plane": "YZ plane",
-            "Origin": "Origin",
+            "X_Axis": tr("X axis"),
+            "Y_Axis": tr("Y axis"),
+            "Z_Axis": tr("Z axis"),
+            "XY_Plane": tr("XY plane"),
+            "XZ_Plane": tr("XZ plane"),
+            "YZ_Plane": tr("YZ plane"),
+            "Origin": tr("Origin"),
         }.get(role, obj.Label)
     if not sub:
         return obj.Label
-    what = {"Face": "face", "Edge": "edge", "Vertex": "point"}
-    for start, word in what.items():
-        if sub.startswith(start):
-            if obj.TypeId in SKETCH_TYPES and start == "Edge":
-                word = "sketch curve"
-            elif obj.TypeId in SKETCH_TYPES:
-                word = "sketch point"
-            return "%s %s" % (_owner_label(obj), word)
+    if sub.startswith(("Face", "Edge", "Vertex")):
+        name = _owner_label(obj)
+        if obj.TypeId in SKETCH_TYPES and sub.startswith("Edge"):
+            return tr("{name} sketch curve", name=name)
+        if obj.TypeId in SKETCH_TYPES:
+            return tr("{name} sketch point", name=name)
+        if sub.startswith("Face"):
+            return tr("{name} face", name=name)
+        return tr("{name} edge", name=name) if sub.startswith("Edge") else tr("{name} point", name=name)
     return "%s %s" % (obj.Label, sub)
 
 
@@ -524,7 +527,7 @@ def element(obj, sub):
     try:
         item = obj.Shape.getElement(sub)
     except Exception:
-        raise LostReference("%s is no longer there. Pick it again." % describe(obj, sub))
+        raise LostReference(tr("{name} is no longer there. Pick it again.", name=describe(obj, sub)))
     item = item.copy()
     place = _parent_placement(obj)
     if not place.isIdentity():
@@ -535,7 +538,7 @@ def element(obj, sub):
 def _unit(v):
     v = V(v)
     if v.Length < EPS:
-        raise ConstructError("A direction could not be worked out here.")
+        raise ConstructError(tr("A direction could not be worked out here."))
     v.normalize()
     return v
 
@@ -566,10 +569,10 @@ def plane_of(ref):
         gp = _placement_of(obj)
         return gp.Base, _unit(gp.Rotation.multVec(V(0, 0, 1)))
     if not sub.startswith("Face"):
-        raise ConstructError("%s is not flat: pick a flat face or a plane." % describe(obj, sub))
+        raise ConstructError(tr("{name} is not flat: pick a flat face or a plane.", name=describe(obj, sub)))
     face = element(obj, sub)
     if _surface_kind(face) != "Plane":
-        raise ConstructError("%s is not flat: pick a flat face or a plane." % describe(obj, sub))
+        raise ConstructError(tr("{name} is not flat: pick a flat face or a plane.", name=describe(obj, sub)))
     u, v = _face_point(face)
     normal = _unit(face.normalAt(u, v))
     centre = face.CenterOfMass
@@ -602,11 +605,11 @@ def line_of(ref):
         local = V(1, 0, 0) if obj.TypeId == "App::Line" else V(0, 0, 1)
         return gp.Base, _unit(gp.Rotation.multVec(local)), None
     if not sub.startswith("Edge"):
-        raise ConstructError("%s is not a line: pick a straight edge or an axis." % describe(*ref))
+        raise ConstructError(tr("{name} is not a line: pick a straight edge or an axis.", name=describe(*ref)))
     edge = element(obj, sub)
     if not is_straight(edge):
         raise ConstructError(
-            "%s is not straight: pick a straight edge or an axis." % describe(*ref)
+            tr("{name} is not straight: pick a straight edge or an axis.", name=describe(*ref))
         )
     a = edge.valueAt(edge.FirstParameter)
     b = edge.valueAt(edge.LastParameter)
@@ -618,21 +621,21 @@ def point_of(ref):
     if obj.TypeId in POINT_TYPES:
         return _placement_of(obj).Base
     if not sub.startswith("Vertex"):
-        raise ConstructError("%s is not a point: pick a corner or a point." % describe(*ref))
+        raise ConstructError(tr("{name} is not a point: pick a corner or a point.", name=describe(*ref)))
     return element(obj, sub).Point
 
 
 def edge_of(ref):
     obj, sub = ref[0], ref[1]
     if obj.TypeId in LINE_TYPES or not sub.startswith("Edge"):
-        raise ConstructError("%s is not an edge: pick an edge or a sketch curve." % describe(*ref))
+        raise ConstructError(tr("{name} is not an edge: pick an edge or a sketch curve.", name=describe(*ref)))
     return element(obj, sub)
 
 
 def face_of(ref):
     obj, sub = ref[0], ref[1]
     if not sub.startswith("Face"):
-        raise ConstructError("%s is not a face: pick a face." % describe(*ref))
+        raise ConstructError(tr("{name} is not a face: pick a face.", name=describe(*ref)))
     return element(obj, sub)
 
 
@@ -654,14 +657,14 @@ def revolution_of(ref):
     if sub.startswith("Edge"):
         edge = element(obj, sub)
         if not is_circular(edge):
-            raise ConstructError("%s is not round: pick a round face or a circle." % describe(*ref))
+            raise ConstructError(tr("{name} is not round: pick a round face or a circle.", name=describe(*ref)))
         return V(edge.Curve.Center), upward(edge.Curve.Axis), "Circle"
     face = face_of(ref)
     surface = face.Surface
     kind = _surface_kind(face)
     if kind not in REVOLVED:
         raise ConstructError(
-            "%s is not round: pick a cylinder, cone, torus or ball face." % describe(*ref)
+            tr("{name} is not round: pick a cylinder, cone, torus or ball face.", name=describe(*ref))
         )
     centre = V(surface.Apex) if kind == "Cone" else V(surface.Center)
     return centre, upward(surface.Axis), kind
@@ -741,12 +744,12 @@ def path_parameter(edge, values):
         s = float(values.get("distance", 0.0))
         if s < -TOL or s > length + TOL:
             raise ConstructError(
-                "The path is %.4g mm long: the distance must be between 0 and that." % length
+                tr("The path is {length} mm long: the distance must be between 0 and that.", length="%.4g" % length)
             )
     else:
         f = float(values.get("fraction", 0.5))
         if f < -1e-9 or f > 1 + 1e-9:
-            raise ConstructError("The distance along the path goes from 0 to 1.")
+            raise ConstructError(tr("The distance along the path goes from 0 to 1."))
         s = f * length
     s = min(max(s, 0.0), length)
     if s <= 0.0:
@@ -766,11 +769,11 @@ def compute(key, refs, points=None, values=None):
     need = required(key)
     if len(refs) < len(need):
         missing = need[len(refs)]
-        raise ConstructError("Select %s." % missing["hint"])
+        raise ConstructError(tr("Select {what}.", what=missing["hint"]))
     refs = [(r[0], r[1]) for r in refs]
     for ref in refs:
         if not alive(ref[0]):
-            raise LostReference("Something it was built on is gone. Pick it again.")
+            raise LostReference(tr("Something it was built on is gone. Pick it again."))
     handler = globals()["_c_" + key]
     return handler(refs, points, values, spec)
 
@@ -863,7 +866,7 @@ def _c_Midplane(refs, points, values, spec):
         between = _unit(n1 - n2 if n1.dot(n2) < 0 else n1 + n2)  # (n1, when truly parallel)
         gap = (o2 - o1).dot(between)
         if abs(gap) < TOL:
-            raise ConstructError("The two planes are the same plane: pick two different ones.")
+            raise ConstructError(tr("The two planes are the same plane: pick two different ones."))
         return frame((o1 + o2) * 0.5, between)
     d = _unit(n1.cross(n2))
     point = _plane_line_point(o1, n1, o2, n2, d)
@@ -895,10 +898,10 @@ def _c_PlaneTwoEdges(refs, points, values, spec):
     if parallel:
         n = d1.cross(gap)
         if n.Length < TOL:
-            raise ConstructError("The two lines lie on one line: pick two different lines.")
+            raise ConstructError(tr("The two lines lie on one line: pick two different lines."))
     n = _unit(n)
     if abs(gap.dot(n)) > TOL * _scale(p1, p2):
-        raise ConstructError("The two lines are not in one plane: pick lines that are.")
+        raise ConstructError(tr("The two lines are not in one plane: pick lines that are."))
     return frame((p1 + p2) * 0.5, n, d1)
 
 
@@ -906,7 +909,7 @@ def _c_PlaneThreePoints(refs, points, values, spec):
     a, b, c = (point_of(r) for r in refs[:3])
     n = (b - a).cross(c - a)
     if n.Length < TOL * _scale(a, b, c):
-        raise ConstructError("The three points are on one line: pick points that are not.")
+        raise ConstructError(tr("The three points are on one line: pick points that are not."))
     return frame((a + b + c) * (1.0 / 3.0), n, b - a)
 
 
@@ -963,7 +966,7 @@ def _c_AxisTwoPlanes(refs, points, values, spec):
     o2, n2 = plane_of(refs[1])
     raw = n1.cross(n2)
     if raw.Length < PARALLEL:
-        raise ConstructError("The two planes are parallel: they never meet in a line.")
+        raise ConstructError(tr("The two planes are parallel: they never meet in a line."))
     d = _unit(raw)
     point = _plane_line_point(o1, n1, o2, n2, d)
     return _line_frame(_project_on_line((o1 + o2) * 0.5, point, d), d)
@@ -972,7 +975,7 @@ def _c_AxisTwoPlanes(refs, points, values, spec):
 def _c_AxisTwoPoints(refs, points, values, spec):
     a, b = point_of(refs[0]), point_of(refs[1])
     if (b - a).Length < TOL:
-        raise ConstructError("The two points are at the same place: pick two different ones.")
+        raise ConstructError(tr("The two points are at the same place: pick two different ones."))
     return _line_frame((a + b) * 0.5, b - a)
 
 
@@ -1005,20 +1008,20 @@ def _c_PointTwoEdges(refs, points, values, spec):
         p1, d1, p2, d2 = a[1], a[2], b[1], b[2]
         w = d1.cross(d2)
         if w.Length < PARALLEL:
-            raise ConstructError("The two lines are parallel: they never cross.")
+            raise ConstructError(tr("The two lines are parallel: they never cross."))
         # closest points of the two (endless) lines, like Fusion's extended edges
         r = p2 - p1
         t1 = r.cross(d2).dot(w) / w.Length**2
         t2 = r.cross(d1).dot(w) / w.Length**2
         q1, q2 = p1 + d1 * t1, p2 + d2 * t2
         if (q1 - q2).Length > TOL * _scale(p1, p2):
-            raise ConstructError("The two edges do not cross: pick edges that meet.")
+            raise ConstructError(tr("The two edges do not cross: pick edges that meet."))
         return App.Placement((q1 + q2) * 0.5, App.Rotation())
     shape_a = a[3] if a[3] is not None else _long_line(a[1], a[2], b[3])
     shape_b = b[3] if b[3] is not None else _long_line(b[1], b[2], a[3])
     dist, pairs, _info = shape_a.distToShape(shape_b)
     if dist > TOL * 10:
-        raise ConstructError("The two edges do not cross: pick edges that meet.")
+        raise ConstructError(tr("The two edges do not cross: pick edges that meet."))
     return App.Placement(V(pairs[0][0]), App.Rotation())
 
 
@@ -1037,7 +1040,7 @@ def _c_PointThreePlanes(refs, points, values, spec):
     (o1, n1), (o2, n2), (o3, n3) = planes
     det = n1.dot(n2.cross(n3))
     if abs(det) < PARALLEL:
-        raise ConstructError("These three planes do not meet in one point.")
+        raise ConstructError(tr("These three planes do not meet in one point."))
     p = (n2.cross(n3) * o1.dot(n1) + n3.cross(n1) * o2.dot(n2) + n1.cross(n2) * o3.dot(n3)) * (
         1.0 / det
     )
@@ -1049,11 +1052,11 @@ def _c_PointCenter(refs, points, values, spec):
     if sub.startswith("Edge"):
         edge = element(obj, sub)
         if not is_circular(edge):
-            raise ConstructError("Pick a circle, an arc, a ball or a torus.")
+            raise ConstructError(tr("Pick a circle, an arc, a ball or a torus."))
         return App.Placement(V(edge.Curve.Center), App.Rotation())
     face = face_of(refs[0])
     if _surface_kind(face) not in ("Sphere", "Toroid"):
-        raise ConstructError("Pick a circle, an arc, a ball or a torus.")
+        raise ConstructError(tr("Pick a circle, an arc, a ball or a torus."))
     return App.Placement(V(face.Surface.Center), App.Rotation())
 
 
@@ -1063,11 +1066,11 @@ def _c_PointEdgePlane(refs, points, values, spec):
     if kind == "line":
         denom = d.dot(n)
         if abs(denom) < 1e-9:
-            raise ConstructError("The line runs along the plane: they never cross.")
+            raise ConstructError(tr("The line runs along the plane: they never cross."))
         t = (o - p).dot(n) / denom
         return App.Placement(p + d * t, App.Rotation())
     if all(abs((q - o).dot(n)) < TOL for q in edge.discretize(9)):
-        raise ConstructError("The curve lies in the plane: they meet everywhere, not in a point.")
+        raise ConstructError(tr("The curve lies in the plane: they meet everywhere, not in a point."))
     import Part
 
     box = edge.BoundBox
@@ -1078,7 +1081,7 @@ def _c_PointEdgePlane(refs, points, values, spec):
     plane = Part.makePlane(2 * size, 2 * size, corner, n, x)
     section = edge.section(plane)
     if not section.Vertexes:
-        raise ConstructError("The edge does not cross the plane: pick ones that meet.")
+        raise ConstructError(tr("The edge does not cross the plane: pick ones that meet."))
     start = edge.valueAt(edge.FirstParameter)
     best = min(section.Vertexes, key=lambda vx: (vx.Point - start).Length)
     return App.Placement(best.Point, App.Rotation())
@@ -1103,7 +1106,7 @@ def _c_UCS(refs, points, values, spec):
     elif x is None:
         x = V(1, 0, 0) if abs(z.x) < 1 - 1e-6 else V(0, 1, 0)
     elif x.cross(z).Length < PARALLEL:
-        raise ConstructError("The Z and the X axis run the same way: pick another one.")
+        raise ConstructError(tr("The Z and the X axis run the same way: pick another one."))
     place = frame(origin, z, x if x is not None else V(1, 0, 0))
     shift = V(*(float(values.get("offset_" + a, 0.0)) for a in "xyz"))
     turn = App.Rotation()
@@ -1129,6 +1132,7 @@ class ConstructionFrame:
     @staticmethod
     def ensure_properties(obj):
         props = obj.PropertiesList
+        # no-tr: begin
         add = [
             ("App::PropertyString", "Kind", "The CONSTRUCT entry"),
             ("App::PropertyLinkSubListGlobal", "Refs", "What it is built on"),
@@ -1149,6 +1153,7 @@ class ConstructionFrame:
             add.append(("App::PropertyString", "Slots", "Which axes were picked: z, x or zx"))
             kinds = {"length": "App::PropertyDistance", "angle": "App::PropertyAngle"}
             add += [(kinds[kind], prop, label) for _k, label, prop, kind in FRAME_VALUES]
+        # no-tr: end
         for kind, name, doc in add:
             if name not in props:
                 obj.addProperty(kind, name, "Construction", doc)
@@ -1197,7 +1202,7 @@ class ConstructionFrame:
             report_problem(obj, LOST)
             return
         except Exception as exc:
-            report_problem(obj, str(exc) or "This construction cannot be built any more.")
+            report_problem(obj, str(exc) or tr("This construction cannot be built any more."))
             return
         finally:
             _FROZEN.clear()
@@ -1515,7 +1520,7 @@ def make(body, key, refs, values=None, points=None, offset=None):
     """New construction datum `key` in `body` (or the body of the first pick) on `refs`.
     `offset` is the old way of passing the distance."""
     if key not in SPECS:
-        raise ConstructError("Unknown construction %r." % key)
+        raise ConstructError("Unknown construction %r." % (key,))  # no-tr
     values = dict(default_values(key), **(values or {}))
     if offset is not None:
         values["distance"] = float(offset)
@@ -1524,7 +1529,7 @@ def make(body, key, refs, values=None, points=None, offset=None):
     compute(key, refs, points, values)  # refuse what cannot be built before adding objects
     body = target_body(refs, body) or body
     if body is None:
-        raise ConstructError("There is no body to put the construction in.")
+        raise ConstructError(tr("There is no body to put the construction in."))
     body, refs = _off_hidden_body(body, refs)
     spec = SPECS[key]
     doc = body.Document
@@ -1834,7 +1839,7 @@ def failure(datum):
     """The reason a construction does not compute, or ''."""
     helper = helper_of(datum)
     if helper is not None and getattr(helper, "Problem", ""):
-        return helper.Problem
+        return known_text(helper.Problem)
     for obj in (helper, datum):
         if obj is None:
             continue
@@ -1846,7 +1851,7 @@ def failure(datum):
                 text = failed_steps.why(obj)
             except Exception:
                 text = ""
-            return text or "This construction cannot be built on that selection."
+            return text or tr("This construction cannot be built on that selection.")
     return ""
 
 

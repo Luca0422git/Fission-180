@@ -8,16 +8,17 @@ themselves, "surface" moves them so that the surface above them gets there."""
 import numpy as np
 
 from . import form_cage as fc, form_modify_base as fb, form_subdiv as fs
+from .i18n import tr
 
 
 def _kind(cage, kind):
-    fb.choice(kind, "The kind of points", ("control", "surface"))
+    fb.choice(kind, "The kind of points", ("control", "surface"))  # no-tr
     return cage.points if kind == "control" else fb.Surface(cage).places()
 
 
 def _free(cage, points):
     if not set(points) - cage.frozen:
-        raise fc.FormError("All of the picked points are frozen. UnFreeze them first.")
+        raise fc.FormError(tr("All of the picked points are frozen. UnFreeze them first."))
 
 
 def _move(cage, places, kind):
@@ -31,9 +32,9 @@ def smooth(cage, faces, rate=0.5):
     """Smooth: each point of the picked faces goes `rate` (0 to 1) of the way to the mean of the points
     beside it; at a rim or a crease the mean of those along it; corners stay. -> (Cage, the faces)."""
     faces = fb.pick_faces(cage, faces)
-    rate = fb.number(rate, "The smoothing rate", 0, 1)
+    rate = fb.number(rate, "The smoothing rate", 0, 1)  # no-tr
     if rate == 0:
-        raise fc.FormError("At a rate of 0 nothing would change.")
+        raise fc.FormError(tr("At a rate of 0 nothing would change."))
     points = {p for n in faces for p in cage.faces[n]}
     _free(cage, points)
     sharp, around, beside = {}, cage.around(), cage.neighbours()
@@ -49,7 +50,7 @@ def smooth(cage, faces, rate=0.5):
         near = line if len(line) == 2 else sorted(beside[p])
         places[p] = cage.points[p] * (1 - rate) + cage.points[near].mean(axis=0) * rate
     if not places:
-        raise fc.FormError("These faces only have sharp corners, which Smooth keeps.")
+        raise fc.FormError(tr("These faces only have sharp corners, which Smooth keeps."))
     return fb.done(fb.moved(cage, places)), fb.picked(faces=faces)
 
 
@@ -64,17 +65,17 @@ def flatten(cage, points, direction="fit", plane=None, kind="control"):
     """Flatten: the points go straight onto one plane. "fit": the one nearest to them (4 points or
     more). "plane": `plane` = (a place on it, its direction). "parallel": the one along `plane`
     through their mean (2 or more). -> (Cage, the points)."""
-    fb.choice(direction, "The direction", ("fit", "plane", "parallel"))
+    fb.choice(direction, "The direction", ("fit", "plane", "parallel"))  # no-tr
     points = fb.pick_points(cage, points, {"fit": 4, "plane": 1, "parallel": 2}[direction])
     _free(cage, points)
     now = _kind(cage, kind)[points]
     if direction == "fit":
         middle, size, axes = _line_fit(now)
         if size[1] <= 1e-9 * max(size[0], 1e-9):
-            raise fc.FormError("The points lie on one line, so they fit many planes. Select a plane.")
+            raise fc.FormError(tr("The points lie on one line, so they fit many planes. Select a plane."))
         normal = axes[2]
     else:
-        origin, normal = _pair(plane, "a plane")
+        origin, normal = _pair(plane, "plane")
         middle = origin if direction == "plane" else now.mean(axis=0)
     goal = now - np.outer((now - middle) @ normal, normal)
     return _move(cage, dict(zip(points, goal)), kind), fb.picked(points)
@@ -84,25 +85,25 @@ def straighten(cage, points, direction="fit", line=None, kind="control"):
     """Straighten: the points go straight onto one line. "fit": the one nearest to them (3 or more).
     "line": `line` = (a place on it, its direction). "parallel": the one along `line` through their
     mean (2 or more). "points": `line` = two places it runs through. -> (Cage, the points)."""
-    fb.choice(direction, "The direction", ("fit", "line", "parallel", "points"))
+    fb.choice(direction, "The direction", ("fit", "line", "parallel", "points"))  # no-tr
     points = fb.pick_points(cage, points, {"fit": 3, "line": 1, "parallel": 2, "points": 1}[direction])
     _free(cage, points)
     now = _kind(cage, kind)[points]
     if direction == "fit":
         middle, size, axes = _line_fit(now)
         if size[0] - size[1] <= 1e-9 * max(size[0], 1e-9):
-            raise fc.FormError("The points lie evenly round one place, so they fit many lines. Select "
-                               "a line.")  # fmt: skip
+            raise fc.FormError(tr("The points lie evenly round one place, so they fit many lines. Select "
+                               "a line."))  # fmt: skip
         way = axes[0]
     elif direction == "points":
         try:
             a, b = line
         except (TypeError, ValueError):
-            raise fc.FormError("Select two points for the line.") from None
-        middle, b = fb.position(a, "The first point"), fb.position(b, "The second point")
-        way = fb.vector(b - middle, "The line through these points")
+            raise fc.FormError(tr("Select two points for the line.")) from None
+        middle, b = fb.position(a, "The first point"), fb.position(b, "The second point")  # no-tr
+        way = fb.vector(b - middle, tr("The line through these points"))
     else:
-        middle, way = _pair(line, "a line")
+        middle, way = _pair(line, "line")
         middle = middle if direction == "line" else now.mean(axis=0)
     goal = middle + np.outer((now - middle) @ way, way)
     return _move(cage, dict(zip(points, goal)), kind), fb.picked(points)
@@ -112,8 +113,8 @@ def _pair(value, what):
     try:
         place, way = value
     except (TypeError, ValueError):
-        raise fc.FormError("Select %s." % what) from None
-    return fb.position(place, "The place of %s" % what), fb.vector(way, "The direction of %s" % what)
+        raise fc.FormError(tr("Select a plane.") if what == "plane" else tr("Select a line.")) from None
+    return fb.position(place, "The place of a " + what), fb.vector(way, "The direction of a " + what)  # no-tr
 
 
 # -------------------------------------------------------------------- Cylindrify
@@ -132,10 +133,10 @@ def cylindrify(cage, faces, auto=False):
     _values, axes = np.linalg.eigh(area.T @ area)
     spread = np.maximum(_values, 0)
     if spread[1] <= 1e-6 * max(spread[2], 1e-30):
-        raise fc.FormError("The picked faces are flat. Pick faces that go round a strut or a hole.")
+        raise fc.FormError(tr("The picked faces are flat. Pick faces that go round a strut or a hole."))
     if spread[0] > 0.3 * spread[1]:
-        raise fc.FormError("The picked faces do not go round one axis. Pick the faces of one strut or "
-                           "hole.")  # fmt: skip
+        raise fc.FormError(tr("The picked faces do not go round one axis. Pick the faces of one strut or "
+                           "hole."))  # fmt: skip
     axis, places = axes[:, 0], now[points]
     for _ in range(20):  # the axis that leaves the points the same distance away (Gauss-Newton)
         u = np.cross(axis, np.eye(3)[int(np.argmin(abs(axis)))])
@@ -148,8 +149,8 @@ def cylindrify(cage, faces, auto=False):
         dx, dy = x - fit[0], y - fit[1]
         r = np.hypot(dx, dy)
         if r.min() <= 1e-9 * max(r.max(), 1e-9):
-            raise fc.FormError("The picked faces do not go round one axis. Pick the faces of one strut "
-                               "or hole.")  # fmt: skip
+            raise fc.FormError(tr("The picked faces do not go round one axis. Pick the faces of one strut "
+                               "or hole."))  # fmt: skip
         system = np.stack([dx / r, dy / r, dx / r * z, dy / r * z, np.ones_like(r)], axis=1)
         turn = np.linalg.lstsq(system, r - r.mean(), rcond=1e-9)[0]
         step = np.clip(turn[2:4], -0.2, 0.2)
@@ -203,7 +204,7 @@ class Triangles:
         size = np.linalg.norm(self.normals, axis=1)
         good = size > 1e-12 * max(1e-12, size.max() if len(size) else 0)
         if not good.any():
-            raise fc.FormError("The target has no surface.")
+            raise fc.FormError(tr("The target has no surface."))
         self.corners, self.normals = self.corners[good], self.normals[good] / size[good, None]
         self.names = (np.arange(len(good)) if names is None else np.asarray(names))[good]
         self.middles, self.found = self.corners.mean(axis=1), []
@@ -242,7 +243,7 @@ def pull(cage, points, targets, kind="surface"):
     _free(cage, points)
     targets = list(targets) if isinstance(targets, (list, tuple)) else [targets]
     if not targets or any(not hasattr(t, "closest") for t in targets):
-        raise fc.FormError("Select a body to pull the points to.")
+        raise fc.FormError(tr("Select a body to pull the points to."))
     now = _kind(cage, kind)[points]
     found = np.array([np.asarray(t.closest(now)[0], dtype=float) for t in targets])
     best = np.argmin(((found - now) ** 2).sum(axis=2), axis=0)
@@ -254,7 +255,7 @@ def pull(cage, points, targets, kind="surface"):
 def interpolate(cage, kind="control", points=None):
     """Interpolate a whole form (points: only these, those of the bodies meant). "control": the surface goes through the places the control points are
     at now. "surface": the control points go onto the surface. -> (Cage, nothing)."""
-    fb.choice(kind, "The kind of points", ("control", "surface"))
+    fb.choice(kind, "The kind of points", ("control", "surface"))  # no-tr
     points = fb.pick_points(cage, range(len(cage.points)) if points is None else points)
     _free(cage, points)
     points = [p for p in points if p not in cage.frozen]
@@ -264,8 +265,8 @@ def interpolate(cage, kind="control", points=None):
     try:
         out = fb.surface_to(cage, {p: cage.points[p] for p in points})
     except fc.FormError:
-        raise fc.FormError("The surface cannot go through all the points of this form. Subdivide it "
-                           "first.") from None  # fmt: skip
+        raise fc.FormError(tr("The surface cannot go through all the points of this form. Subdivide it "
+                           "first.")) from None  # fmt: skip
     return fb.done(out), fb.picked()
 
 
@@ -273,10 +274,10 @@ def interpolate(cage, kind="control", points=None):
 def _along(curve):
     curve = np.asarray(curve, dtype=float).reshape(-1, 3)
     if len(curve) < 2 or not np.isfinite(curve).all():
-        raise fc.FormError("Select a curve or an edge to match.")
+        raise fc.FormError(tr("Select a curve or an edge to match."))
     size = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(curve, axis=0), axis=1))])
     if size[-1] < 1e-9:
-        raise fc.FormError("The curve to match has no length.")
+        raise fc.FormError(tr("The curve to match has no length."))
     return curve, size
 
 
@@ -289,22 +290,22 @@ def match(cage, edges, curve, continuity="G0", face=None, uniform=True, weight=1
     form's surface has no curvature across its rim). flip: the curve runs the other way.
     -> (Cage, the edges)."""
     edges = fb.pick_edges(cage, edges)
-    fb.choice(continuity, "The continuity", ("G0", "G1", "G2"))
-    weight = fb.number(weight, "The tangency weight", 0.01, 100)
-    line, closed = fb.rim_line(cage, edges, "picked edges")
+    fb.choice(continuity, "The continuity", ("G0", "G1", "G2"))  # no-tr
+    weight = fb.number(weight, "The tangency weight", 0.01, 100)  # no-tr
+    line, closed = fb.rim_line(cage, edges, picked=True)
     if any(p in cage.tees for p in line):
-        raise fc.FormError("A T point lies on this rim, which cannot be matched.")
+        raise fc.FormError(tr("A T point lies on this rim, which cannot be matched."))
     try:
         curve, size = _along(curve)
     except (TypeError, ValueError) as err:
         raise err if isinstance(err, fc.FormError) else fc.FormError(
-            "Select a curve or an edge to match.") from None  # fmt: skip
+            tr("Select a curve or an edge to match.")) from None  # fmt: skip
     if closed != (np.linalg.norm(curve[0] - curve[-1]) < 1e-6 * size[-1]):
-        raise fc.FormError("The rim runs all the way round and the curve does not, or the other way "
-                           "about.")  # fmt: skip
+        raise fc.FormError(tr("The rim runs all the way round and the curve does not, or the other way "
+                           "about."))  # fmt: skip
     if continuity != "G0" and not hasattr(face, "closest"):
-        raise fc.FormError("%s needs a face of a body beside the edge. A sketch curve can only be "
-                           "matched with Connected (G0)." % continuity)  # fmt: skip
+        raise fc.FormError(tr("{continuity} needs a face of a body beside the edge. A sketch curve can only be "
+                           "matched with Connected (G0).", continuity=continuity))  # fmt: skip
     steps, loop = len(edges), line + line[:1] if closed else line
     made = fs.Refined(cage, 3)
     rim = [made.lines[fc.edge(a, b)][:: 1 if a < b else -1] for a, b in zip(loop, loop[1:])]
@@ -318,7 +319,7 @@ def match(cage, edges, curve, continuity="G0", face=None, uniform=True, weight=1
     else:
         marks = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(before, axis=0), axis=1))])
         if marks[-1] < 1e-12:
-            raise fc.FormError("The rim has no length.")
+            raise fc.FormError(tr("The rim has no length."))
         marks = marks / marks[-1]
     fine = np.interp(spread, np.arange(steps + 1), marks)
 
@@ -339,7 +340,7 @@ def match(cage, edges, curve, continuity="G0", face=None, uniform=True, weight=1
     goal = on(best[1] + (1 - fine if back else fine))
     frozen = [p for p in line if p in cage.frozen]
     if frozen:
-        raise fc.FormError("Points of this rim are frozen. UnFreeze them first.")
+        raise fc.FormError(tr("Points of this rim are frozen. UnFreeze them first."))
     unit = np.zeros((len(cage.points), len(line)))
     unit[line, np.arange(len(line))] = 1.0
     matrix = made.places(unit)[rows]
@@ -383,17 +384,17 @@ def _tangent(cage, points, line, closed, face, weight, alternate, continuity):
         near = [q for q in beside[p] if q not in chosen]
         inner = [q for q in near if fc.edge(p, q) not in ends] or near
         if len(inner) != 1:
-            raise fc.FormError("The rim has a corner or a star point there, where a tangent match does "
-                               "not work. Use Connected (G0).")  # fmt: skip
+            raise fc.FormError(tr("The rim has a corner or a star point there, where a tangent match does "
+                               "not work. Use Connected (G0)."))  # fmt: skip
         q = inner[0]
         if q in cage.frozen or q in (s[0] for s in steps):
-            raise fc.FormError("The points beside this rim are frozen, or shared. Use Connected (G0).")
+            raise fc.FormError(tr("The points beside this rim are frozen, or shared. Use Connected (G0)."))
         run = after[i] - before[i]
         normal = np.asarray(out[i], dtype=float)
         across = np.cross(normal, run)
         size = np.linalg.norm(across)
         if size < 1e-12:
-            raise fc.FormError("The curve does not lie along the face beside it.")
+            raise fc.FormError(tr("The curve does not lie along the face beside it."))
         across /= size
         step = cage.points[q] - cage.points[p]
         steps.append((q, across, float(np.dot(step, across)), np.linalg.norm(step)))
@@ -403,8 +404,8 @@ def _tangent(cage, points, line, closed, face, weight, alternate, continuity):
             some = ways[i] - sign * across * np.array([[0.0], [0.25], [0.5]]) * length
             bend = np.asarray(face.closest(some)[0], dtype=float)
             if np.linalg.norm(bend[0] - 2 * bend[1] + bend[2]) > 1e-4 * max(length, 1e-9):
-                raise fc.FormError("The face is curved across this edge. A form's surface has no "
-                                   "curvature across its rim, so only Tangent (G1) fits.")  # fmt: skip
+                raise fc.FormError(tr("The face is curved across this edge. A form's surface has no "
+                                   "curvature across its rim, so only Tangent (G1) fits."))  # fmt: skip
         places[q] = ways[i] + (-sign if alternate else sign) * across * length * weight
     for q, place in places.items():
         points[q] = place

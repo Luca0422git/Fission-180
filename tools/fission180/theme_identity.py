@@ -27,6 +27,9 @@ HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() els
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 MODULE = os.path.join(ROOT, "src", "Mod", "Fission180")
 FIXTURE = os.path.join(MODULE, "Fission180Tests", "fixtures", "theme_identity.json")
+# {a text with colours as it stands now that its words are translated: as it stood when the fixture was made; null: an
+# error text that only names a colour}. Any other change of such a text, its colours first, is a change as before.
+TRANSLATED = os.path.join(MODULE, "Fission180Tests", "fixtures", "theme_literals_translated.json")
 _HEX = re.compile(r"#[0-9a-fA-F]{6}\b")
 
 
@@ -54,7 +57,16 @@ def _style_literals():
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 if _HEX.search(node.value) and ("{" in node.value or ":" in node.value):
                     found.add(node.value)
-    return sorted(found)
+    with open(TRANSLATED, "r", encoding="utf-8") as handle:
+        before = json.load(handle)
+    for now, then in before.items():
+        if then is not None and _colours(now) != _colours(then):
+            raise ValueError("a colour changed with its words: %r" % now[:80])
+    return sorted({before.get(text, text) for text in found} - {None})
+
+
+def _colours(text):
+    return re.findall(r"#[0-9a-fA-F]{3,6}\b", text)
 
 
 def pure_fingerprint():

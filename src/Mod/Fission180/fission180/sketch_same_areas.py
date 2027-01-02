@@ -100,7 +100,7 @@ class Areas:
             if one.isSame(element):
                 name = self.shape.getElementMappedName(indexed)
                 return self._corner(name) if name and kind == "Vertex" else name or indexed
-        raise ValueError("no name for %s" % kind)
+        raise ValueError("no name for %s" % kind)  # no-tr (only code sees it)
 
     def _corner(self, name):
         found = CORNER.match(name)
@@ -120,7 +120,7 @@ class Areas:
         name = self.shape.getElementMappedName(indexed)
         plane = face.Surface
         if plane.TypeId != "Part::GeomPlane":
-            raise ValueError("a flat area is expected")
+            raise ValueError("a flat area is expected")  # no-tr
         up = plane.Axis if face.Orientation == "Forward" else plane.Axis.negative()
         outline = face.OuterWire
         edges = []

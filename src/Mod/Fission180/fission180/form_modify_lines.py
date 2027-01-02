@@ -7,6 +7,7 @@ import numpy as np
 
 from . import form_cage as fc, form_knots, form_modify_base as fb, form_subdiv as fs
 from .form_modify_shape import Triangles
+from .i18n import tr, trn
 
 MODES = ("simple", "exact")
 WHOLE = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))  # a face that is not cut
@@ -31,8 +32,8 @@ class _Cuts:
         if t < fb.EPS or t > 1 - fb.EPS:
             return
         if len(self.cage.faces[face]) != 4:
-            raise fc.FormError("The line would have to cross a face that does not have four corners. "
-                               "Pick edges further away from it.")  # fmt: skip
+            raise fc.FormError(tr("The line would have to cross a face that does not have four corners. "
+                               "Pick edges further away from it."))  # fmt: skip
         across, value = side % 2, t if side < 2 else 1 - t
         cuts = self.cross.setdefault(face, (set(), set()))[across]
         value = next((x for x in cuts if abs(x - value) < fb.EPS), value)
@@ -47,8 +48,11 @@ class _Cuts:
             self.cut(face, (side + 1) % 4, t, True)
             return
         if face in self.star or self.beside.get(face, (side,))[0] != side:
-            raise fc.FormError("A face with %d corners takes new edges along one side only. Do it "
-                               "one edge at a time." % count)  # fmt: skip
+            raise fc.FormError(trn(
+                "A face with {n} corner takes new edges along one side only. Do it one edge at a time.",
+                "A face with {n} corners takes new edges along one side only. Do it one edge at a time.",
+                count,
+            ))  # fmt: skip
         self.beside.setdefault(face, (side, set()))[1].add(t)
         self.lines.add((face, "beside", t))
 
@@ -101,7 +105,7 @@ class _Cuts:
                     if u0 + fb.EPS < u < u1 - fb.EPS:
                         _key, start, end, _bank = self.sides.stretch[(face, side)]
                         self.cut(face, side, (u - start) / (end - start))
-        raise fc.FormError("The lines there do not come to an end. Pick fewer edges.")
+        raise fc.FormError(tr("The lines there do not come to an end. Pick fewer edges."))
 
     def build(self):
         """-> (Cage, [(old face, corners as (u, v) in it)] for each new face, new edges asked for,
@@ -276,14 +280,14 @@ def _keep_shape(old, new, where):
     """`new` with the points round its cuts moved to where its surface lies nearest `old`'s: the
     distance across the surface counts, sliding along it hardly (least squares, a few rounds)."""
     if new.tees or old.tees or new.knots or old.knots or any(len(f) != 4 for f in old.faces):
-        raise fc.FormError("Exact works where every face has four corners and lines run all the way "
-                           "round. Use Simple here.")  # fmt: skip
+        raise fc.FormError(tr("Exact works where every face has four corners and lines run all the way "
+                           "round. Use Simple here."))  # fmt: skip
     near = {p for n, (_old, uv) in enumerate(where) if uv != WHOLE for p in new.faces[n]}
     for _ in range(2):
         near |= {p for face in new.faces if near.intersection(face) for p in face}
     free = sorted(near - new.frozen)
     if not free:
-        raise fc.FormError("The points there are frozen. UnFreeze them first.")
+        raise fc.FormError(tr("The points there are frozen. UnFreeze them first."))
     look = np.array([bool(near.intersection(face)) for face in new.faces])
     steps = 2 if len(free) <= 150 else 1  # (how close together the places are that are compared)
     surface = fs.Refined(new, steps)
@@ -343,7 +347,7 @@ def _keep_shape(old, new, where):
         move = np.stack([(c * p - b * q) / det, (a * q - b * p) / det], axis=1)
         uv = np.clip(uv + np.clip(move, -0.25, 0.25), 0, 1)
     if not np.isfinite(points).all():
-        raise fc.FormError("The shape cannot be kept there. Use Simple.")
+        raise fc.FormError(tr("The shape cannot be kept there. Use Simple."))
     place, du, dv = patches.at(faces, uv)
     across = np.cross(du, dv)
     across /= np.maximum(np.linalg.norm(across, axis=1, keepdims=True), 1e-12)
@@ -359,12 +363,12 @@ def insert_edge(cage, edges, at=0.5, sides="single", mode="simple"):
     (form_knots); where no way does that, it comes as near as it can and the picks after carry a
     "note" that says how near. -> (Cage, the new edges)."""
     edges = fb.pick_edges(cage, edges)
-    at = fb.number(at, "The place", -1, 1)
-    fb.choice(sides, "The side", ("single", "both"))
-    fb.choice(mode, "The mode", MODES)
+    at = fb.number(at, "The place", -1, 1)  # no-tr
+    fb.choice(sides, "The side", ("single", "both"))  # no-tr
+    fb.choice(mode, "The mode", MODES)  # no-tr
     if not 1e-3 <= abs(at) <= 1 - 1e-3:
-        raise fc.FormError("The new edge would lie on an edge that is there. Choose a place between "
-                           "0 and 1, or between -1 and 0.")  # fmt: skip
+        raise fc.FormError(tr("The new edge would lie on an edge that is there. Choose a place between "
+                           "0 and 1, or between -1 and 0."))  # fmt: skip
     if mode == "exact":
         try:
             out, after = form_knots.insert(cage, edges, at if sides == "single" else (at, -at))
@@ -411,8 +415,7 @@ def _nearly(cage, cut, err):
 
 
 def _said(off):
-    return ("Exact cannot keep every bit of the shape here: the surface moved by up to %.2g mm."
-            % max(off, 0.001))  # fmt: skip
+    return (tr("Exact cannot keep every bit of the shape here: the surface moved by up to {distance} mm.", distance="%.2g" % max(off, 0.001)))  # fmt: skip
 
 
 def subdivide(cage, faces, length=2, width=2, mode="simple"):
@@ -421,11 +424,11 @@ def subdivide(cage, faces, length=2, width=2, mode="simple"):
     the surface: as insert_edge does, with a "note" where it could not.
     -> (Cage, the new faces)."""
     faces = fb.pick_faces(cage, faces)
-    length = fb.whole(length, "The number of faces along the length", 1, 20)
-    width = fb.whole(width, "The number of faces along the width", 1, 20)
-    fb.choice(mode, "The mode", MODES)
+    length = fb.whole(length, "The number of faces along the length", 1, 20)  # no-tr
+    width = fb.whole(width, "The number of faces along the width", 1, 20)  # no-tr
+    fb.choice(mode, "The mode", MODES)  # no-tr
     if length == width == 1:
-        raise fc.FormError("One by one leaves the faces as they are. Choose 2 or more.")
+        raise fc.FormError(tr("1 x 1 leaves the faces as they are. Choose 2 or more."))
     halved = length == width and length & (length - 1) == 0 and not cage.tees
     if mode == "exact" and halved and len(faces) == len(cage.faces):
         out = cage
@@ -450,7 +453,7 @@ def _exact_grid(cage, faces, length, width):
     """Subdivide, Exact: a line beside a side of each face for every cut, one way and then the other,
     each put in without changing the surface (form_knots)."""
     if any(len(cage.faces[n]) != 4 for n in faces):
-        raise fc.FormError("Exact needs faces with four corners. Use Simple here.")
+        raise fc.FormError(tr("Exact needs faces with four corners. Use Simple here."))
     turned, found, why = _same_way(cage, faces), [], None
 
     def lines(now, way, places):
@@ -532,8 +535,8 @@ def _simple_grid(cage, faces, length, width, through):
             for i in range(1, v):
                 cuts.cut(n, 1, i / v)
         elif length % 2:
-            raise fc.FormError("A face with %d corners is cut from its middle: choose an even number "
-                               "for the length." % len(cage.faces[n]))  # fmt: skip
+            raise fc.FormError(tr("A face with {count} corners is cut from its middle: choose an even number "
+                               "for the length.", count=len(cage.faces[n])))  # fmt: skip
         else:
             cuts.star[n] = length // 2
     cuts.settle(through)
@@ -568,15 +571,15 @@ def insert_point(cage, places, mode="simple"):
     try:
         places = [((int(a), int(b)), t) for (a, b), t in places]
     except (TypeError, ValueError):
-        raise fc.FormError("Click places on the edges of the form.") from None
-    fb.choice(mode, "The mode", MODES)
+        raise fc.FormError(tr("Click places on the edges of the form.")) from None
+    fb.choice(mode, "The mode", MODES)  # no-tr
     if len(places) < 2:
-        raise fc.FormError("Click at least two places: the new edge runs between them.")
+        raise fc.FormError(tr("Click at least two places: the new edge runs between them."))
     fb.pick_edges(cage, [e for e, _t in places])
     sides = fb.Sides(cage)
     spots = []  # each place as {face: [(side, t), ...]}
     for (a, b), t in places:
-        e, t = fc.edge(a, b), fb.number(t, "The place on the edge", 0, 1)
+        e, t = fc.edge(a, b), fb.number(t, "The place on the edge", 0, 1)  # no-tr
         n = cage.edges()[e][0]
         face = cage.faces[n]
         i = next(i for i, p in enumerate(face) if fc.edge(p, face[(i + 1) % len(face)]) == e)
@@ -601,7 +604,7 @@ def insert_point(cage, places, mode="simple"):
             wanted.setdefault(n, set()).update(s for s in (a, b) if s[1] > 0)
             break
         else:
-            raise fc.FormError("Two places in a row must lie on different sides of the same face.")
+            raise fc.FormError(tr("Two places in a row must lie on different sides of the same face."))
     if mode == "exact":
         try:
             return _exact_across(cage, chords)
@@ -633,14 +636,14 @@ def insert_point(cage, places, mode="simple"):
                 if a in piece and b in piece:
                     i, j = sorted((piece.index(a), piece.index(b)))
                     if j - i in (1, len(piece) - 1):
-                        raise fc.FormError("There is an edge between two of these places already.")
+                        raise fc.FormError(tr("There is an edge between two of these places already."))
                     pieces.remove(piece)
                     pieces += [piece[i : j + 1], piece[j:] + piece[: i + 1]]
                     new_edges.add(fc.edge(a, b))
                     new_points.update(p for p in (a, b) if p >= before)
                     break
             else:
-                raise fc.FormError("Two of the new edges would cross. Click the places in order.")
+                raise fc.FormError(tr("Two of the new edges would cross. Click the places in order."))
         faces += pieces
     out = sides.finish(faces)
     after = fb.picked(new_points, new_edges)
@@ -670,16 +673,16 @@ def _exact_across(cage, chords):
         face = cage.faces[n]
         for (i, t), (j, u) in some:
             if len(face) != 4 or (i - j) % 4 != 2 or not t or not u or abs(t + u - 1) > 1e-6:
-                raise fc.FormError("Exact needs places straight across from each other, the same part "
-                                   "of the way along both edges. Use Simple here.")  # fmt: skip
+                raise fc.FormError(tr("Exact needs places straight across from each other, the same part "
+                                   "of the way along both edges. Use Simple here."))  # fmt: skip
             at = t if at is None else at
             if abs(at - t) < 1e-6:
                 ways.append((face[i - 1], face[i]))
             elif abs(at - u) < 1e-6:
                 ways.append((face[(i + 1) % 4], face[(i + 2) % 4]))
             else:
-                raise fc.FormError("Exact needs all places the same part of the way along their edges. "
-                                   "Use Simple here.")  # fmt: skip
+                raise fc.FormError(tr("Exact needs all places the same part of the way along their edges. "
+                                   "Use Simple here."))  # fmt: skip
     out, after = form_knots.beside(cage, ways, at)
     edges = after["edges"]
     return fb.done(out), fb.picked({p for e in edges for p in e if p >= len(cage.points)}, edges)

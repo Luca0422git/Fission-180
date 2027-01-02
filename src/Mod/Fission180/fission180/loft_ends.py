@@ -36,6 +36,7 @@ import FreeCAD as App
 
 from . import loft_ends_core as core
 from .loft_ends_core import EndError
+from .i18n import tr
 
 TOL = 1e-7
 TANGENT_COS = 1.0 - 1e-6  # two directions this close are one (a tangent joint)
@@ -79,14 +80,18 @@ def check(sections, options, closed=False):
                 options.get(which + "_angle", core.DEFAULT_ANGLE),
             )
         except EndError as exc:
-            raise EndError("%s profile: %s" % ("First" if which == "start" else "Last", exc))
+            raise EndError(
+                tr("First profile: {error}", error=exc)
+                if which == "start"
+                else tr("Last profile: {error}", error=exc)
+            )
     if closed:
         # The loop goes on from the last profile back to the first: the last profile's
         # condition does not apply (the callers pass it as free).
         if options.get("start_condition", "free") not in ("free", "direction"):
             raise EndError(
-                "A closed loft runs through its first profile, so it cannot end on faces "
-                "there. Use Direction (a sketch profile), or clear Closed."
+                tr("A closed loft runs through its first profile, so it cannot end on faces "
+                "there. Use Direction (a sketch profile), or clear Closed.")
             )
 
 
@@ -235,8 +240,8 @@ def thru_rows(
         shell = Part.makeLoft(items, False, False, False)
     except Exception as exc:
         raise EndError(
-            "The profiles cannot be lofted (%s). Check that they face the same way and do not "
-            "cross each other." % (str(exc) or type(exc).__name__)
+            tr("The profiles cannot be lofted ({error}). Check that they face the same way and do not "
+            "cross each other.", error=(str(exc) or type(exc).__name__))
         )
     centers = [r.center for r in rows]
     params = core.chord_params([(c.x, c.y, c.z) for c in centers])
@@ -301,7 +306,7 @@ def _close(faces):
     try:
         sewing = Part.makeShell(faces)
     except Exception as exc:
-        raise EndError("The loft with these end conditions does not close (%s)." % exc)
+        raise EndError(tr("The loft with these end conditions does not close ({error}).", error=exc))
     shell = sewing
     try:
         sewn = sewing.copy()
@@ -311,13 +316,13 @@ def _close(faces):
     except Exception:
         pass
     if shell.ShapeType != "Shell":
-        raise EndError("The loft with these end conditions does not close.")
+        raise EndError(tr("The loft with these end conditions does not close."))
     try:
         # Part.makeSolid, not Part.Solid: FreeCAD 1.1's constructor lets its error pass
         # every except clause (the script just stops).
         solid = Part.makeSolid(shell)
     except Exception as exc:
-        raise EndError("The loft with these end conditions does not close (%s)." % exc)
+        raise EndError(tr("The loft with these end conditions does not close ({error}).", error=exc))
     if solid.ShapeType != "Solid" and solid.Solids:
         solid = solid.Solids[0]
     if solid.Volume < 0:
@@ -331,8 +336,8 @@ def _close(faces):
             pass
         if not fixed.isValid():
             raise EndError(
-                "These end conditions fold the loft over itself. Lower the weight or change "
-                "the angle."
+                tr("These end conditions fold the loft over itself. Lower the weight or change "
+                "the angle.")
             )
         solid = fixed
     return solid
@@ -523,7 +528,7 @@ def _bspline(face, rows):
     ):
         surface.segment(u0, u1, v0, v1)
     if not isinstance(surface, Part.BSplineSurface):
-        raise EndError("internal: the loft's side is not a B-spline surface")
+        raise EndError("internal: the loft's side is not a B-spline surface")  # no-tr
     return surface
 
 
@@ -534,7 +539,7 @@ def _ruled_plane(face, rows):
     import Part
 
     first, last = rows[0], rows[-1]
-    refused = EndError("These end conditions cannot be built for these profiles.")
+    refused = EndError(tr("These end conditions cannot be built for these profiles."))
     if not all(_straight(e) for e in face.Edges):
         raise refused
 
@@ -676,7 +681,7 @@ def _nearest_v(surface, row, um, lo, hi):
         if best is None or d < best[0]:
             best = (d, v)
     if best is None:
-        raise EndError("internal: a profile is not on the loft's side surface")
+        raise EndError("internal: a profile is not on the loft's side surface")  # no-tr
     step = (hi - lo) / float(steps)
     a, b = max(lo, best[1] - step), min(hi, best[1] + step)
     g = 0.6180339887498949
@@ -693,7 +698,7 @@ def _nearest_v(surface, row, um, lo, hi):
             fd = f(d)
     v = (a + b) / 2.0
     if f(v) > 1e-3:
-        raise EndError("internal: a profile is not on the loft's side surface")
+        raise EndError("internal: a profile is not on the loft's side surface")  # no-tr
     return v
 
 
@@ -738,7 +743,7 @@ def _rebuilt(face, rows, params, ends):
         for c in controls:
             wi = c[4 * i + 3]
             if wi <= 1e-9:
-                raise EndError("These end conditions cannot be built for these profiles.")
+                raise EndError(tr("These end conditions cannot be built for these profiles."))
             column.append(App.Vector(c[4 * i] / wi, c[4 * i + 1] / wi, c[4 * i + 2] / wi))
             wcol.append(wi)
         poles.append(column)
@@ -786,7 +791,7 @@ def _end_rule(section, neighbour, options, which):
 
     if condition == "direction":
         if section.normal is None:
-            raise EndError("Direction needs a flat profile (a sketch).")
+            raise EndError(tr("Direction needs a flat profile (a sketch)."))
         normal = _toward(section.normal, neighbour.center - section.center)
         rho = _reach(section)
 
@@ -805,7 +810,7 @@ def _end_rule(section, neighbour, options, which):
     if condition == "point_tangent":
         normal = neighbour.normal
         if normal is None:
-            raise EndError("Point Tangent needs a flat profile next to the point.")
+            raise EndError(tr("Point Tangent needs a flat profile next to the point."))
         rho = _reach(neighbour)
 
         def dome(data, wdata):
@@ -832,7 +837,7 @@ def _end_rule(section, neighbour, options, which):
             return ("d2", homogeneous(firsts, wdata[row]), homogeneous(seconds, wdata[row]))
 
         return carry
-    raise EndError("unknown end condition %r" % condition)
+    raise EndError("unknown end condition %r" % (condition,))  # no-tr
 
 
 def _toward(normal, direction):
@@ -847,7 +852,7 @@ def _reach(section):
     points = [v.Point for v in wire.Vertexes] + wire.discretize(64)
     reach = max((p - section.center).Length for p in points) if points else 0.0
     if reach < 1e-9:
-        raise EndError("The profile is too small for an end condition.")
+        raise EndError(tr("The profile is too small for an end condition."))
     return reach
 
 
@@ -863,7 +868,7 @@ class _FaceGuide:
         pairs = getattr(section, "guide_pairs", None)
         if pairs is not None:
             if not pairs:
-                raise EndError("The picked edges have no face next to them to be tangent to.")
+                raise EndError(tr("The picked edges have no face next to them to be tangent to."))
             self.pairs = list(pairs)
             self.corners = []
             for edge, _face in self.pairs:
@@ -879,7 +884,7 @@ class _FaceGuide:
         for edge in picked.Edges:
             face = next((f for f in others if _shares(f, edge)), None)
             if face is None:
-                raise EndError("The picked face has no face next to it to be tangent to.")
+                raise EndError(tr("The picked face has no face next to it to be tangent to."))
             self.pairs.append((edge, face))
         self.corners = [v.Point for v in picked.Vertexes]
 
@@ -903,7 +908,7 @@ class _FaceGuide:
         for x in ws:
             w += x
         if w.Length < 1e-12:
-            raise EndError("The faces next to the profile meet it from opposite sides.")
+            raise EndError(tr("The faces next to the profile meet it from opposite sides."))
         w.normalize()
         accel = App.Vector()
         for x in accels:
@@ -920,11 +925,11 @@ class _FaceGuide:
         sv = surface.getDN(u, v, 0, 1)
         n = su.cross(sv)
         if n.Length < 1e-12:
-            raise EndError("The face next to the profile has no tangent plane there.")
+            raise EndError(tr("The face next to the profile has no tangent plane there."))
         n.normalize()
         w = n.cross(t)
         if w.Length < 1e-12:
-            raise EndError("The face next to the profile runs along its edge.")
+            raise EndError(tr("The face next to the profile runs along its edge."))
         w.normalize()
         if not self._runs_into(face, surface, u, v, w, su, sv):
             w = w * -1.0

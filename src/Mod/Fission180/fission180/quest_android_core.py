@@ -27,15 +27,16 @@ times in a row (a first failure can be the runtime still waking up); it goes whe
 """
 
 import os
+from .i18n import known_text, tjoin, tr, trn
 
 PACKAGE = "org.fission180.Fission180"
-DESIGNS_FOLDER = "Fission 180 Designs"  # (the same name as on the PC: Documents/Fission 180 Designs)
+DESIGNS_FOLDER = "Fission 180 Designs"  # (the same name as on the PC: Documents/Fission 180 Designs)  # no-tr
 SHARED_DOCUMENTS_DEFAULT = "/storage/emulated/0/Documents"
-GRANT_IN_SETTINGS = "Settings > Apps > Fission 180 > All files access"
+GRANT_IN_SETTINGS = tr("Settings > Apps > Fission 180 > All files access")
 STATUS_FILE = "status-screen.txt"  # in F180_RESULTS_DIR: what the status screen shows (adb pull)
 STATUS_AFTER_FAILURES = 3  # on a VR headset: failed VR starts in a row before the screen appears
 
-STEPS = ("Python", "FreeCAD", "Fission", "Quest mode")
+STEPS = ("Python", "FreeCAD", "Fission", "Quest mode")  # no-tr
 
 YES_WORDS = ("1", "true", "yes", "on")
 NO_WORDS = ("0", "false", "no", "off")
@@ -73,26 +74,26 @@ def designs_place(environ, writable):
     shared = shared_designs_folder(environ)
     access = _flag(environ, "F180_ALL_FILES_ACCESS")
     if access is False:
-        why = "Fission 180 has no all-files access"
+        why = tr("Fission 180 has no all-files access")
     else:
         try:
             ok = bool(writable(shared))
         except Exception as exc:
             ok = False
-            why = "the shared Documents folder cannot be written (%s)" % exc
+            why = tr("the shared Documents folder cannot be written ({error})", error=exc)
         else:
-            why = "the shared Documents folder cannot be written"
+            why = tr("the shared Documents folder cannot be written")
         if ok:
-            return {"shared": True, "folder": shared, "notice": None, "why": "all-files access given"}
+            return {"shared": True, "folder": shared, "notice": None, "why": "all-files access given"}  # no-tr
     return {"shared": False, "folder": None, "notice": fallback_notice(shared, why), "why": why}
 
 
 def fallback_notice(shared, why):
     """What the person is told when designs go to the app's own folder instead of the shared one."""
-    return ("Designs are saved in Fission's own folder on this device, not in %s (%s). Android deletes "
+    return (tr("Designs are saved in Fission's own folder on this device, not in {folder} ({reason}). Android deletes "
             "that folder when Fission 180 is uninstalled. To keep designs in the shared Documents "
-            "folder, turn on %s, then start Fission 180 again."
-            % (shared, why, GRANT_IN_SETTINGS))
+            "folder, turn on {setting}, then start Fission 180 again.",
+            folder=shared, reason=why, setting=GRANT_IN_SETTINGS))
 
 
 def designs_left_behind(app_folder, names):
@@ -101,27 +102,26 @@ def designs_left_behind(app_folder, names):
     count = sum(1 for n in names if str(n).lower().endswith(".fcstd"))
     if not count:
         return None
-    if count == 1:
-        what, verb, how = "1 design saved earlier", "is", "open it and save it"
-    else:
-        what, verb, how = "%d designs saved earlier" % count, "are", "open each and save it"
-    return ("%s %s still in Fission's own folder (%s), which Android deletes when Fission 180 is "
-            "uninstalled: %s into the shared Documents folder to keep it." % (what, verb, app_folder, how))
+    return trn("{n} design saved earlier is still in Fission's own folder ({folder}), which Android deletes when "
+               "Fission 180 is uninstalled: open it and save it into the shared Documents folder to keep it.",
+               "{n} designs saved earlier are still in Fission's own folder ({folder}), which Android deletes when "
+               "Fission 180 is uninstalled: open each and save it into the shared Documents folder to keep it.",
+               count, folder=app_folder)
 
 
 # -- why VR did not start --------------------------------------------------------------------------
 # What Fission180XR says when the device has no OpenXR runtime at all (xr_view.cpp
 # Session::createInstance on Android: the loader finds no runtime broker, so its first call fails;
 # XR_ERROR_RUNTIME_UNAVAILABLE is -51) and Khronos' loader not starting (xr_android.cpp).
-NO_RUNTIME_SIGNS = ("XrResult -51", "XR_ERROR_RUNTIME_UNAVAILABLE", "the OpenXR loader would not start",
-                    "no VR runtime found")
-NO_MODULE_SIGNS = ("no VR support", "no VR module")
+NO_RUNTIME_SIGNS = ("XrResult -51", "XR_ERROR_RUNTIME_UNAVAILABLE", "the OpenXR loader would not start",  # no-tr
+                    "no VR runtime found")  # no-tr
+NO_MODULE_SIGNS = ("no VR support", "no VR module")  # no-tr
 
 
 def vr_words(message):
     """VR's own message without the words around it ("VR: VR did not start: <this>")."""
     text = str(message or "").strip()
-    for prefix in ("VR: ", "VR did not start: "):
+    for prefix in ("VR: ", "VR did not start: "):  # no-tr
         if text.startswith(prefix):
             text = text[len(prefix):].strip()
     return text
@@ -132,12 +132,12 @@ def vr_problem(message, headset):
     ...') and whether the device is a headset (None: not known)."""
     text = vr_words(message)
     if any(sign in text for sign in NO_MODULE_SIGNS):
-        return "this build of Fission 180 has no VR module"
+        return tr("this build of Fission 180 has no VR module")
     if headset is False:
-        return "this device has no VR runtime (it is not a VR headset)"
+        return tr("this device has no VR runtime (it is not a VR headset)")
     if any(sign in text for sign in NO_RUNTIME_SIGNS):
-        return "this device has no VR runtime"
-    return text or "VR did not say why"
+        return tr("this device has no VR runtime")
+    return known_text(text) or tr("VR did not say why")
 
 
 def shows_at_once(message, headset):
@@ -202,29 +202,31 @@ class StatusScreen:
 
 def status_text(version, steps, problem, detail, designs, notices, results):
     """The status screen's words (plain text, short lines)."""
-    lines = ["Fission 180 %s %s." % (version, "started" if problem is not None else "is starting"), ""]
-    lines.append("Start steps:")
+    first = tr("Fission 180 {version} started.", version=version) if problem is not None else tr(
+        "Fission 180 {version} is starting.", version=version)
+    lines = [first, ""]
+    lines.append(tr("Start steps:"))
     for name in STEPS:
         lines.append("  %s %s" % ("[x]" if name in steps else "[ ]", name))
     lines.append("  %s VR" % ("[!]" if problem is not None else "[ ]"))
     lines.append("")
     if problem is not None:
-        lines.append("VR could not start on this device: %s." % problem)
-        lines.append("On a phone or tablet Fission 180 opens its own window next (flat mode); on "
-                     "a headset it shows itself only in VR.")
+        lines.append(tr("VR could not start on this device: {problem}.", problem=problem))
+        lines.append(tr("On a phone or tablet Fission 180 opens its own window next (flat mode); on "
+                     "a headset it shows itself only in VR."))
         if detail and detail != problem:
-            lines.append("(VR said: %s)" % detail)
+            lines.append(tr("(VR said: {detail})", detail=detail))
     else:
-        lines.append("This device is not a VR headset: Fission 180 opens its own window when the "
-                     "start is done (flat mode).")
+        lines.append(tr("This device is not a VR headset: Fission 180 opens its own window when the "
+                     "start is done (flat mode)."))
     lines.append("")
     if designs:
-        lines.append("Designs: %s" % designs)
+        lines.append(tr("Designs: {folder}", folder=designs))
     for text in notices:
         lines.append(text)
     if designs or notices:
         lines.append("")
-    lines.append("Logs: adb logcat -b all (Fission 180's lines have the tag Fission180)")
+    lines.append("Logs: adb logcat -b all (Fission 180's lines have the tag Fission180)")  # no-tr
     if results:
-        lines.append("Files: adb pull %s (%s, install-status.txt)" % (results, STATUS_FILE))
-    return "\n".join(lines) + "\n"
+        lines.append("Files: adb pull %s (%s, install-status.txt)" % (results, STATUS_FILE))  # no-tr
+    return tjoin("\n", lines) + "\n"

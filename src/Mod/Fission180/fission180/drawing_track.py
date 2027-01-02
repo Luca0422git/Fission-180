@@ -15,6 +15,7 @@ import FreeCAD as App
 
 from . import kept_shape, log, shape_read, warn
 from . import drawing_track_core as core
+from .i18n import trn
 
 PROP = "Fission180Sources3D"
 
@@ -613,25 +614,20 @@ def tell_hidden(doc_name):
     if not (hidden or views):
         return ""
     sheets = sorted(set((views or hidden).values()))
-    many = len(views or hidden) > 1
     if views:  # (their dimensions went with them)
-        return _tell(
-            "%s on %s %s hidden: the part %s showed was deleted. Undo brings %s back."
-            % (
-                "%d views" % len(views) if many else "A view",
-                ", ".join(sheets),
-                "are" if many else "is",
-                "they" if many else "it",
-                "them" if many else "it",
-            )
+        text = trn(
+            "A view on {sheets} is hidden: the part it showed was deleted. Undo brings it back.",
+            "{n} views on {sheets} are hidden: the part they showed was deleted. Undo brings them back.",
+            len(views),
+            sheets=", ".join(sheets),
         )
-    text = "%s on %s %s hidden: what %s measured is gone from the part. Undo brings %s back." % (
-        "%d dimensions" % len(hidden) if many else "A dimension",
-        ", ".join(sheets),
-        "are" if many else "is",
-        "they" if many else "it",
-        "them" if many else "it",
-    )
+    else:
+        text = trn(
+            "A dimension on {sheets} is hidden: what it measured is gone from the part. Undo brings it back.",
+            "{n} dimensions on {sheets} are hidden: what they measured is gone from the part. Undo brings them back.",
+            len(hidden),
+            sheets=", ".join(sheets),
+        )
     return _tell(text)
 
 

@@ -29,9 +29,10 @@ from .compat import QtCore, QtGui, QtWidgets
 from .taskui import DistanceField
 from .neon_scene_core import Live
 from . import pointer
+from .i18n import tfmt, tjoin, tr
 
 TYPES = [(core.TITLES[t], t) for t in core.JOINT_TYPES]
-MODES = ["Simple", "Between Two Faces", "Two Edge Intersection"]
+MODES = [tr("Simple"), tr("Between Two Faces"), tr("Two Edge Intersection")]
 ICON_BY_TYPE = {
     "rigid": "joint",
     "revolute": "joint_revolute",
@@ -49,7 +50,11 @@ HOVER_MS = 30
 ANIMATION_MS = 40
 ANIMATION_SECONDS = 1.8
 STANDS_S = 0.5  # s: a picture that takes longer (contact in a big design, once) holds the playing up
-AXIS_KEYS = {"Rotate": "rotate", "Slide": "slide", "Normal": "rotate"}
+AXIS_KEYS = {
+    tr("Rotate", about="how a joint moves"): "rotate",
+    tr("Slide", about="how a joint moves"): "slide",
+    tr("Normal", about="direction: straight out of the surface"): "rotate",
+}
 # steps drawn with bodies_gui.StepViewProvider (icon, double-click edits)
 STEP_TYPES = ("Position", "Tangent", "MotionLink", "ContactSet", "MotionStudy")
 
@@ -90,14 +95,15 @@ def _label(pick, snap=None):
     if pick.element:
         text += " · " + pick.element
     if snap is not None and snap.get("kind") not in (None, "origin"):
-        text += " (%s)" % {
-            "centre": "centre",
-            "vertex": "corner",
-            "midpoint": "midpoint",
-            "circle": "circle centre",
-            "twofaces": "between two faces",
-            "twoedges": "edge intersection",
+        kind = {
+            "centre": tr("centre"),
+            "vertex": tr("corner"),
+            "midpoint": tr("midpoint"),
+            "circle": tr("circle centre"),
+            "twofaces": tr("between two faces"),
+            "twoedges": tr("edge intersection"),
         }.get(snap["kind"], snap["kind"])
+        text = tfmt("{picked} ({point})", picked=text, point=kind)
     return text
 
 
@@ -867,18 +873,15 @@ def animate(joint, loop=True, alone=True):
     if not commands.finish_open_dialog():  # a command in progress ends (and its Esc with it)
         return None
     if joint is None or joints.fusion_type(joint) == "rigid":
-        commands.tell("A rigid joint has no motion to animate.")
+        commands.tell(tr("A rigid joint has no motion to animate."))
         return None
     if joints.rolled_back(joint) or joints.lost_reference(joint):
         commands.tell(
-            "%s cannot move now: %s"
-            % (
-                joint.Label,
-                (
-                    "the history marker stands before it."
-                    if joints.rolled_back(joint)
-                    else "it lost the face or edge it was made on (Edit Joint, pick it again)."
-                ),
+            tr("{joint} cannot move now: the history marker stands before it.", joint=joint.Label)
+            if joints.rolled_back(joint)
+            else tr(
+                "{joint} cannot move now: it lost the face or edge it was made on (Edit Joint, pick it again).",
+                joint=joint.Label,
             )
         )
         return None
@@ -1125,17 +1128,17 @@ class _JointsPanel(BodyPanel):
                 return None
         snap = self.snap_for(pick, point)
         if snap is None:
-            self.info.setText("No snap point there; try a face, an edge or a corner.")
+            self.info.setText(tr("No snap point there; try a face, an edge or a corner."))
             return None
         pick = self.pick_of(pick, snap)
         if slot.mode == "twofaces":
             if not slot.ready():
-                self.refuse("Pick the two faces first (Plane 1 and Plane 2).")
+                self.refuse(tr("Pick the two faces first (Plane 1 and Plane 2)."))
                 self.activate(slot.first_box() if slot.picks[0] is None else name + "_b")
                 return None
             if pick.obj is not slot.picks[0].obj:
                 self.refuse(
-                    "Pick the snap point on %s, where the two faces are." % slot.picks[0].obj.Label
+                    tr("Pick the snap point on {body}, where the two faces are.", body=slot.picks[0].obj.Label)
                 )
                 return None
             try:
@@ -1195,7 +1198,7 @@ class _JointsPanel(BodyPanel):
         joint = getattr(self, "joint", None)
         if joint is None or joints.fusion_type(joint) == "rigid" or self.error:
             limits.stop_preview()
-            self.info.setText("Pick the joint's components (and its position) first.")
+            self.info.setText(tr("Pick the joint's components (and its position) first."))
             return
         everything = limits.all_limits.isChecked()
         motion = "angle" if limits.unit == "deg" else "slide"
@@ -1237,7 +1240,7 @@ class _JointsPanel(BodyPanel):
         if not done and not was_closed and not getattr(self, "_finishing", False):
             said = self.message.text().lstrip("⚠ ").strip()
             if said:
-                commands.tell("%s is not finished: %s" % (self.title, said))
+                commands.tell(tr("{command} is not finished: {reason}", command=self.title, reason=said))
         return done
 
     def reject(self):
@@ -1260,7 +1263,9 @@ class _JointsPanel(BodyPanel):
         said = self.message.text().lstrip("⚠ ").strip()
         self.reject()
         commands.tell(
-            "%s was cancelled%s" % (self.title, ": " + said if said else " (it was not finished).")
+            tr("{command} was cancelled: {reason}", command=self.title, reason=said)
+            if said
+            else tr("{command} was cancelled (it was not finished).", command=self.title)
         )
 
     # -- OK of an edit: the later steps come back inside the edit's undo step ------------------
@@ -1351,7 +1356,7 @@ class _JointsPanel(BodyPanel):
             raise joints.JointError(text)
 
     # -- form helpers ------------------------------------------------------------------------------
-    def form_box(self, layout, name, label, empty="Select"):
+    def form_box(self, layout, name, label, empty=tr("Select")):
         field = hole_common.SelectionField(self, name, empty)
         caption = QtWidgets.QLabel(label)
         layout.addRow(caption, field.widget)
@@ -1382,21 +1387,21 @@ class _Limits:
         self.unit = unit
         self.on_change = on_change
         self.rows = {}
-        self.caption = QtWidgets.QLabel("Angle limits" if unit == "deg" else "Slide limits")
+        self.caption = QtWidgets.QLabel(tr("Angle limits") if unit == "deg" else tr("Slide limits"))
         font = self.caption.font()
         font.setBold(True)
         self.caption.setFont(font)
         # Fusion: Flip swaps the minimum and maximum values (there when one of them is on)
-        self.flip = QtWidgets.QPushButton("Flip")
+        self.flip = QtWidgets.QPushButton(tr("Flip"))
         self.flip.setObjectName("Fission180Joint_%s_flip" % unit)
         self.flip.setToolTip(
-            "Flip the limits to the other side of the joint's zero (Minimum and Maximum "
-            "change places)"
+            tr("Flip the limits to the other side of the joint's zero (Minimum and Maximum "
+            "change places)")
         )
         self.flip.setEnabled(False)
         self.flip.clicked.connect(lambda *_: self._flip())
         layout.addRow(self.caption, self.flip)
-        for key, label in (("min", "Minimum"), ("max", "Maximum"), ("rest", "Rest")):
+        for key, label in self.NAMES.items():
             check = QtWidgets.QCheckBox(label)
             check.setObjectName("Fission180Joint_%s_%s" % (unit, key))
             field = DistanceField(0.0, unit=unit, on_change=lambda v: on_change())
@@ -1416,18 +1421,18 @@ class _Limits:
         layout.addRow(self.formula_label)
         # Fusion: Preview Motion plays this degree of motion alone, without the other
         # relationships; With All Limits plays the joint with all its motions and limits
-        self.preview = QtWidgets.QPushButton("Preview Motion")
+        self.preview = QtWidgets.QPushButton(tr("Preview Motion"))
         self.preview.setObjectName("Fission180Joint_%s_preview" % unit)
         self.preview.setCheckable(True)
         self.preview.setToolTip(
-            "Play this motion between its limits (press again or Esc to stop). Alone: "
-            "nothing else holds the component back."
+            tr("Play this motion between its limits (press again or Esc to stop). Alone: "
+            "nothing else holds the component back.")
         )
         self.preview.toggled.connect(lambda on: self._preview(on))
-        self.all_limits = QtWidgets.QCheckBox("With All Limits")
+        self.all_limits = QtWidgets.QCheckBox(tr("With All Limits"))
         self.all_limits.setObjectName("Fission180Joint_%s_all" % unit)
         self.all_limits.setToolTip(
-            "Play the joint with all its motions and limits, and everything tied to it"
+            tr("Play the joint with all its motions and limits, and everything tied to it")
         )
         self.all_limits.toggled.connect(lambda *_: self._preview(self.preview.isChecked()))
         layout.addRow(self.preview, self.all_limits)
@@ -1441,7 +1446,11 @@ class _Limits:
     def _closed(self):
         return getattr(self.panel, "_closed", True)
 
-    NAMES = {"min": "Minimum", "max": "Maximum", "rest": "Rest"}
+    NAMES = {
+        "min": tr("Minimum"),
+        "max": tr("Maximum"),
+        "rest": tr("Rest", about="where a joint stands when nothing moves it"),
+    }
 
     def formulas(self):
         """{key: formula} of the rows that are on and still show what their formula gave."""
@@ -1454,8 +1463,11 @@ class _Limits:
 
     def show_formulas(self):
         try:
-            rows = ["%s = %s" % (self.NAMES[k], v) for k, v in sorted(self.formulas().items())]
-            self.formula_label.setText("\n".join(rows))
+            rows = [
+                tfmt("{name} = {formula}", name=self.NAMES[k], formula=v)
+                for k, v in sorted(self.formulas().items())
+            ]
+            self.formula_label.setText(tjoin("\n", rows))
             self.formula_label.setVisible(bool(rows) and self.caption.isVisible())
         except Exception as exc:
             warn("joint limits: %s" % exc)
@@ -1585,12 +1597,12 @@ class PositionSlot:
     `name`_a and `name`_b."""
 
     CAPTIONS = {
-        "twofaces": ("Plane 1", "Plane 2"),
-        "twoedges": ("Edge 1", "Edge 2"),
+        "twofaces": (tr("Plane 1"), tr("Plane 2")),
+        "twoedges": (tr("Edge 1"), tr("Edge 2")),
         "simple": ("", ""),
     }
 
-    def __init__(self, panel, layout, name, caption, empty="Select snap", heading=None):
+    def __init__(self, panel, layout, name, caption, empty=tr("Select snap"), heading=None):
         self.panel = panel
         self.name = name
         self.mode = "simple"
@@ -1603,11 +1615,11 @@ class PositionSlot:
             layout.addRow(label)
         pairs = [(core.MODE_TITLES[m], m) for m in core.MODES]
         self.combo, self.combo_caption = panel.form_combo(
-            layout, "Mode", pairs, "simple", self._mode_changed
+            layout, tr("Mode"), pairs, "simple", self._mode_changed
         )
         self.combo.setObjectName("Fission180JointMode_%s" % name)
-        panel.form_box(layout, name + "_a", "Plane 1", "Select")
-        panel.form_box(layout, name + "_b", "Plane 2", "Select")
+        panel.form_box(layout, name + "_a", tr("Plane 1"), tr("Select"))
+        panel.form_box(layout, name + "_b", tr("Plane 2"), tr("Select"))
         panel.form_box(layout, name, caption, empty)
         self.show()
 
@@ -1670,15 +1682,17 @@ class PositionSlot:
             except Exception:
                 face = None
             if face is None or not joints.flat_faces.flat(face):
-                return "Between Two Faces needs a flat face: click one."
+                return tr("Between Two Faces needs a flat face: click one.")
         elif not pick.element.startswith("Edge"):
-            return "Two Edge Intersection needs an edge: click one."
+            return tr("Two Edge Intersection needs an edge: click one.")
         other = self.picks[1 - index]
         if other is not None:
             if other.obj is not pick.obj:
-                return "Pick both on %s." % other.obj.Label
+                return tr("Pick both on {body}.", body=other.obj.Label)
             if other.element == pick.element:
-                return "Pick a different %s." % ("face" if self.mode == "twofaces" else "edge")
+                return (
+                    tr("Pick a different face.") if self.mode == "twofaces" else tr("Pick a different edge.")
+                )
         self.picks[index] = pick
         self.panel.fields[box].set_text(_label(pick))
         return ""
@@ -1734,7 +1748,12 @@ class _OffsetFormulas:
     Fusion, and the joint (or joint origin) follows it after OK (joints.OFFSET_FORMULAS).
     preview.FormulaInput calls formula_typed / formula_cleared / formula_failed."""
 
-    FORMULA_NAMES = {"x": "Offset X", "y": "Offset Y", "z": "Offset Z", "angle": "Angle"}
+    FORMULA_NAMES = {
+        "x": tr("Offset X"),
+        "y": tr("Offset Y"),
+        "z": tr("Offset Z"),
+        "angle": tr("Angle"),
+    }
 
     def _formula_inputs(self, layout):
         self._formulas = {}
@@ -1755,11 +1774,11 @@ class _OffsetFormulas:
         if label is None:
             return
         rows = [
-            "%s = %s" % (self.FORMULA_NAMES.get(k, k), v)
+            tfmt("{name} = {formula}", name=self.FORMULA_NAMES.get(k, k), formula=v)
             for k, v in sorted(self._formulas.items())
             if v
         ]
-        label.setText("\n".join(rows))
+        label.setText(tjoin("\n", rows))
         label.setVisible(bool(rows))
 
     def formula_typed(self, key, text, value):
@@ -1788,7 +1807,7 @@ class _OffsetFormulas:
 class JointPanel(_OffsetFormulas, _JointsPanel):
     """Fusion's Joint dialog. Component 1 moves onto component 2."""
 
-    title = "Joint"
+    title = tr("Joint")
     icon = "joint"
     needs_pick = (NeedsPick,)
     hover_boxes = ("comp1", "comp2")
@@ -1809,7 +1828,7 @@ class JointPanel(_OffsetFormulas, _JointsPanel):
         self._realign = False  # a Position / type / axis change: the component goes to it
         self._rejoin = False
         self._repicked = set()  # the sides clicked again while editing
-        super().__init__(doc, "Joint" if feature is None else "Edit Joint", feature is not None)
+        super().__init__(doc, tr("Joint") if feature is None else tr("Edit Joint"), feature is not None)
         JointPanel.last = self
         self.target = feature
         if feature is not None:
@@ -1846,42 +1865,42 @@ class JointPanel(_OffsetFormulas, _JointsPanel):
         self.tabs.setObjectName("Fission180JointTabs")
         position = QtWidgets.QWidget()
         motion = QtWidgets.QWidget()
-        self.tabs.addTab(position, "Position")
-        self.tabs.addTab(motion, "Motion")
+        self.tabs.addTab(position, tr("Position"))
+        self.tabs.addTab(motion, tr("Motion"))
         self.layout.addRow(self.tabs)
         pos = QtWidgets.QFormLayout(position)
         # Fusion: each component has its own Mode (Simple / Between Two Faces / Two Edge
         # Intersection) and snap
         self.slots = {
-            "comp1": PositionSlot(self, pos, "comp1", "Snap", heading="Component 1"),
-            "comp2": PositionSlot(self, pos, "comp2", "Snap", heading="Component 2"),
+            "comp1": PositionSlot(self, pos, "comp1", tr("Snap", about="noun: the point a joint sits on"), heading=tr("Component 1")),
+            "comp2": PositionSlot(self, pos, "comp2", tr("Snap", about="noun: the point a joint sits on"), heading=tr("Component 2")),
         }
         self.mode = self.slots["comp1"].combo  # the first Mode box (older tests look here)
         self.offset_fields = {}
-        for key, label in (("x", "Offset X"), ("y", "Offset Y"), ("z", "Offset Z")):
+        for key, label in (("x", tr("Offset X")), ("y", tr("Offset Y")), ("z", tr("Offset Z"))):
             field, _ = self.form_field(pos, label, 0.0, "mm", lambda v, k=key: self._offset(k, v))
             self.offset_fields[key] = field
         self.angle, _ = self.form_field(
-            pos, "Angle", 0.0, "deg", lambda v: self._offset("angle", v)
+            pos, tr("Angle"), 0.0, "deg", lambda v: self._offset("angle", v)
         )
         self._formula_inputs(pos)  # (a parameter or formula: the joint follows it)
-        self.flip = QtWidgets.QPushButton("Flip")
+        self.flip = QtWidgets.QPushButton(tr("Flip"))
         self.flip.setObjectName("Fission180Joint_flip")
         self.flip.setCheckable(True)
-        self.flip.setToolTip("Turn component 1 over the joint origin")
+        self.flip.setToolTip(tr("Turn component 1 over the joint origin"))
         self.flip.toggled.connect(lambda on: self._guarded(lambda: self._offset("flip", on)))
         pos.addRow(QtWidgets.QLabel(""), self.flip)
         mot = QtWidgets.QFormLayout(motion)
-        self.type_box, _ = self.form_combo(mot, "Type", TYPES, "rigid", self._type_changed)
+        self.type_box, _ = self.form_combo(mot, tr("Type"), TYPES, "rigid", self._type_changed)
         self.axis_boxes = {}
-        for label in ("Rotate", "Slide", "Normal"):
+        for label in AXIS_KEYS:
             pairs = [(core.AXIS_LABELS[a], a) for a in ("z", "x", "y")]
             box, caption = self.form_combo(mot, label, pairs, "z", self._axes_changed)
             self.axis_boxes[label] = (box, caption)
-        self.animate = QtWidgets.QPushButton("Animate")
+        self.animate = QtWidgets.QPushButton(tr("Animate"))
         self.animate.setObjectName("Fission180Joint_animate")
         self.animate.setCheckable(True)
-        self.animate.setToolTip("Play the joint's motion (press again or Esc to stop)")
+        self.animate.setToolTip(tr("Play the joint's motion (press again or Esc to stop)"))
         self.animate.toggled.connect(lambda on: self._guarded(lambda: self._animate_toggled(on)))
         mot.addRow(QtWidgets.QLabel(""), self.animate)
         self.angle_limits = _Limits(self, mot, "deg", self._limits_changed)
@@ -1976,7 +1995,7 @@ class JointPanel(_OffsetFormulas, _JointsPanel):
         if pick is None:
             return
         if not pick.element and not pick.is_datum():
-            self.info.setText("Click a face, edge or corner of the component (a snap point).")
+            self.info.setText(tr("Click a face, edge or corner of the component (a snap point)."))
             return
         box = self.active if self.active and self.slot_of(self.active) else "comp1"
         name = self._side(box)
@@ -1984,7 +2003,7 @@ class JointPanel(_OffsetFormulas, _JointsPanel):
         other_part = self._side_part(other)
         if other_part is not None and other_part is pick.part:
             self.refuse(
-                "Both picks are on %s. Pick a point on another component." % pick.part.Label
+                tr("Both picks are on {part}. Pick a point on another component.", part=pick.part.Label)
             )
             return
         slot = self.slots[name]
@@ -2009,17 +2028,17 @@ class JointPanel(_OffsetFormulas, _JointsPanel):
             return
         snap = self.snap_for(pick, point)
         if snap is None:
-            self.info.setText("No snap point there; try a face, an edge or a corner.")
+            self.info.setText(tr("No snap point there; try a face, an edge or a corner."))
             return
         pick = self.pick_of(pick, snap)
         if slot.mode == "twofaces":
             if not slot.ready():
-                self.refuse("Pick the two faces first (Plane 1 and Plane 2).")
+                self.refuse(tr("Pick the two faces first (Plane 1 and Plane 2)."))
                 self.activate(slot.first_box() if slot.picks[0] is None else name + "_b")
                 return
             if pick.obj is not slot.picks[0].obj:
                 self.refuse(
-                    "Pick the snap point on %s, where the two faces are." % slot.picks[0].obj.Label
+                    tr("Pick the snap point on {body}, where the two faces are.", body=slot.picks[0].obj.Label)
                 )
                 return
             try:
@@ -2075,7 +2094,7 @@ class JointPanel(_OffsetFormulas, _JointsPanel):
             try:
                 joints.set_offset(self.joint, **{key: value})
             except Exception as exc:
-                self.message.setText("⚠ %s" % exc)
+                self.message.setText("⚠ %s" % str(exc))
                 return
         self._realign = True
         self.changed()
@@ -2139,22 +2158,30 @@ class JointPanel(_OffsetFormulas, _JointsPanel):
 
     # -- the preview -------------------------------------------------------------------------------
     def _waiting(self, name):
-        which = (
-            "the first component (the one that will move)"
-            if name == "comp1"
-            else "the second component"
-        )
+        first = name == "comp1"
         slot = self.slots[name]
         if slot.mode == "twofaces":
-            if not slot.ready():
-                return (
-                    "Click two flat faces of %s (Plane 1, Plane 2): the joint origin goes "
-                    "halfway between them." % which
+            if slot.ready():
+                return tr("Click a snap point: it is brought onto the plane between the two faces.")
+            if first:
+                return tr(
+                    "Click two flat faces of the first component (the one that will move) (Plane 1, "
+                    "Plane 2): the joint origin goes halfway between them."
                 )
-            return "Click a snap point: it is brought onto the plane between the two faces."
+            return tr(
+                "Click two flat faces of the second component (Plane 1, Plane 2): the joint origin goes "
+                "halfway between them."
+            )
         if slot.mode == "twoedges":
-            return "Click two edges of %s: the joint origin goes where they meet." % which
-        return "Click a snap point on %s." % which
+            if first:
+                return tr(
+                    "Click two edges of the first component (the one that will move): the joint origin "
+                    "goes where they meet."
+                )
+            return tr("Click two edges of the second component: the joint origin goes where they meet.")
+        if first:
+            return tr("Click a snap point on the first component (the one that will move).")
+        return tr("Click a snap point on the second component.")
 
     def apply(self):
         pick1, pick2 = self.picks["comp1"], self.picks["comp2"]
@@ -2179,9 +2206,8 @@ class JointPanel(_OffsetFormulas, _JointsPanel):
                 # second keeps its ground. Inside this undo step: Cancel grounds it again.
                 joints.unground(pick1.part)
                 freed = (
-                    "%s was grounded to its parent: it is ungrounded so that it can move onto "
-                    "%s (the first component picked is the one that moves)."
-                    % (pick1.part.Label, pick2.part.Label)
+                    tr("{part} was grounded to its parent: it is ungrounded so that it can move onto "
+                    "{target} (the first component picked is the one that moves).", part=pick1.part.Label, target=pick2.part.Label)
                 )
                 log(freed)
             self.joint = joints.create_joint(
@@ -2246,12 +2272,12 @@ class JointPanel(_OffsetFormulas, _JointsPanel):
         kind = joints.fusion_type(self.joint)
         parts = []
         if kind in core.HAS_ANGLE:
-            parts.append("angle %.1f°" % angle)
+            parts.append(tr("angle {angle}°", angle="%.1f" % (angle),))
         if kind in core.HAS_DISTANCE:
-            parts.append(design_units.in_design_units("slide %.2f mm" % slide))
+            parts.append(design_units.in_design_units(tr("slide {slide} mm", slide="%.2f" % (slide),)))
         text = self._announce
         if parts:
-            text = (text + " " if text else "") + "Now: " + ", ".join(parts) + "."
+            text = tjoin(" ", [t for t in (text, tr("Now: {values}.", values=tjoin(", ", parts))) if t])
         self.note.setText(text)
         if self._pending_animation:
             self._pending_animation = False
@@ -2263,7 +2289,7 @@ class JointPanel(_OffsetFormulas, _JointsPanel):
 
     def can_finish(self):
         if self.joint is None:
-            return "Pick a snap point on each of two components."
+            return tr("Pick a snap point on each of two components.")
         return ""
 
     def before_close(self, ok):
@@ -2283,7 +2309,7 @@ class AsBuiltPanel(_JointsPanel):
     """Fusion's As-Built Joint: two components where they stand, a type, and for every type
     but Rigid a Position (snap point) for the motion's axis."""
 
-    title = "As-Built Joint"
+    title = tr("As-Built Joint")
     icon = "joint_asbuilt"
     needs_pick = (NeedsPick,)
     hover_boxes = ("position",)
@@ -2296,7 +2322,7 @@ class AsBuiltPanel(_JointsPanel):
         self.position_snap = None
         self._remake = False  # the components, the type or the position changed
         super().__init__(
-            doc, "As-Built Joint" if feature is None else "Edit As-Built Joint", feature is not None
+            doc, tr("As-Built Joint") if feature is None else tr("Edit As-Built Joint"), feature is not None
         )
         AsBuiltPanel.last = self
         self.target = feature
@@ -2308,12 +2334,7 @@ class AsBuiltPanel(_JointsPanel):
                 else "components"
             )
             if joints.lost_reference(feature):
-                self.refuse(
-                    joints.lost_text(feature).replace(
-                        "Right-click it > Edit Joint and pick that side again.",
-                        "Click its position again (a snap point on one of the two components).",
-                    )
-                )
+                self.refuse(joints.lost_text(feature, as_built=True))
         else:
             self.activate("components")
             self.start_from_selection()
@@ -2327,9 +2348,9 @@ class AsBuiltPanel(_JointsPanel):
         self._update_limit_drag()
 
     def build_form(self):
-        self.form_box(self.layout, "components", "Components", "Select")
-        self.type_box, _ = self.form_combo(self.layout, "Type", TYPES, "rigid", self._type_changed)
-        self.slots = {"position": PositionSlot(self, self.layout, "position", "Position")}
+        self.form_box(self.layout, "components", tr("Components"), tr("Select"))
+        self.type_box, _ = self.form_combo(self.layout, tr("Type"), TYPES, "rigid", self._type_changed)
+        self.slots = {"position": PositionSlot(self, self.layout, "position", tr("Position"))}
         self.angle_limits = _Limits(self, self.layout, "deg", self.changed)
         self.slide_limits = _Limits(self, self.layout, "mm", self.changed)
         self._show_rows("rigid")
@@ -2423,7 +2444,7 @@ class AsBuiltPanel(_JointsPanel):
         if slot_box and pick is not None and (pick.element or pick.is_datum()):
             owner = self._chosen_part(pick) if self.parts else part
             if self.parts and owner is None:
-                self.refuse("Pick the position on one of the two components.")
+                self.refuse(tr("Pick the position on one of the two components."))
                 return
             taken = self.take_position("position", slot_box, pick, point)
             if taken is None:
@@ -2445,7 +2466,7 @@ class AsBuiltPanel(_JointsPanel):
         if part in self.parts:
             self.parts.remove(part)  # a click on a picked component drops it
         elif len(self.parts) >= 2:
-            self.refuse("An as-built joint takes two components; clear one first.")
+            self.refuse(tr("An as-built joint takes two components; clear one first."))
             return
         else:
             self.parts.append(part)
@@ -2482,7 +2503,7 @@ class AsBuiltPanel(_JointsPanel):
     def apply(self):
         kind = self.type_box.currentData()
         if len(self.parts) < 2:
-            raise NeedsPick("Click two components (in the view or the browser).")
+            raise NeedsPick(tr("Click two components (in the view or the browser)."))
         if kind != "rigid" and self.position_snap is None:
             if self.joint is not None and not self.editing:
                 # the joint the preview made while the type was still Rigid goes: it stood
@@ -2492,8 +2513,8 @@ class AsBuiltPanel(_JointsPanel):
                 self.restart()
                 self._remake = True
             raise NeedsPick(
-                "%s needs a position: click a snap point on one of the two components "
-                "(the joint's axis goes through it)." % core.TITLES[kind]
+                tr("{joint} needs a position: click a snap point on one of the two components "
+                "(the joint's axis goes through it).", joint=core.TITLES[kind])
             )
         position = (self.position_pick, self.position_snap) if kind != "rigid" else (None, None)
         if self.joint is None:
@@ -2523,7 +2544,7 @@ class AsBuiltPanel(_JointsPanel):
         return [self.joint] if self.joint is not None else []
 
     def can_finish(self):
-        return "" if self.joint is not None else "Pick two components."
+        return "" if self.joint is not None else tr("Pick two components.")
 
     def before_close(self, ok):
         self.stop_animation()
@@ -2540,7 +2561,7 @@ class AsBuiltPanel(_JointsPanel):
 class JointOriginPanel(_OffsetFormulas, _JointsPanel):
     """Fusion's Joint Origin: one snap point plus offsets, angle and flip."""
 
-    title = "Joint Origin"
+    title = tr("Joint Origin")
     icon = "joint_origin"
     needs_pick = (NeedsPick,)
     hover_boxes = ("snap",)
@@ -2556,7 +2577,7 @@ class JointOriginPanel(_OffsetFormulas, _JointsPanel):
         except Exception:
             pass
         super().__init__(
-            doc, "Joint Origin" if feature is None else "Edit Joint Origin", feature is not None
+            doc, tr("Joint Origin") if feature is None else tr("Edit Joint Origin"), feature is not None
         )
         JointOriginPanel.last = self
         self.target = feature
@@ -2568,14 +2589,14 @@ class JointOriginPanel(_OffsetFormulas, _JointsPanel):
         self._recompute()
 
     def build_form(self):
-        self.slots = {"snap": PositionSlot(self, self.layout, "snap", "Snap")}
+        self.slots = {"snap": PositionSlot(self, self.layout, "snap", tr("Snap", about="noun: the point a joint sits on"))}
         self.offset_fields = {}
-        for key, label in (("x", "Offset X"), ("y", "Offset Y"), ("z", "Offset Z")):
+        for key, label in (("x", tr("Offset X")), ("y", tr("Offset Y")), ("z", tr("Offset Z"))):
             field, _ = self.form_field(self.layout, label, 0.0, "mm", lambda v: self.changed())
             self.offset_fields[key] = field
-        self.angle, _ = self.form_field(self.layout, "Angle", 0.0, "deg", lambda v: self.changed())
+        self.angle, _ = self.form_field(self.layout, tr("Angle"), 0.0, "deg", lambda v: self.changed())
         self._formula_inputs(self.layout)  # (a parameter or formula: the origin follows it)
-        self.flip = QtWidgets.QPushButton("Flip")
+        self.flip = QtWidgets.QPushButton(tr("Flip"))
         self.flip.setCheckable(True)
         self.flip.toggled.connect(lambda on: self._guarded(self.changed))
         self.layout.addRow(QtWidgets.QLabel(""), self.flip)
@@ -2642,12 +2663,12 @@ class JointOriginPanel(_OffsetFormulas, _JointsPanel):
             mode = self.slots["snap"].mode
             if mode == "twofaces":
                 raise NeedsPick(
-                    "Click two flat faces (Plane 1, Plane 2), then a snap point: the joint "
-                    "origin goes between the faces."
+                    tr("Click two flat faces (Plane 1, Plane 2), then a snap point: the joint "
+                    "origin goes between the faces.")
                 )
             if mode == "twoedges":
-                raise NeedsPick("Click two edges: the joint origin goes where they meet.")
-            raise NeedsPick("Click a snap point on a component: the joint origin goes there.")
+                raise NeedsPick(tr("Click two edges: the joint origin goes where they meet."))
+            raise NeedsPick(tr("Click a snap point on a component: the joint origin goes there."))
         offset = {k: f.value() for k, f in self.offset_fields.items()}
         offset["angle"] = self.angle.value()
         offset["flip"] = self.flip.isChecked()
@@ -2677,14 +2698,14 @@ class JointOriginPanel(_OffsetFormulas, _JointsPanel):
         return [self.origin] if self.origin is not None else []
 
     def can_finish(self):
-        return "" if self.origin is not None else "Pick a snap point."
+        return "" if self.origin is not None else tr("Pick a snap point.")
 
 
 # -- Rigid Group -----------------------------------------------------------------------------------
 class RigidGroupPanel(_JointsPanel):
     """Fusion's Rigid Group: two or more components locked together where they stand."""
 
-    title = "Rigid Group"
+    title = tr("Rigid Group")
     icon = "rigid_group"
     needs_pick = (NeedsPick,)
     hover_boxes = ()
@@ -2694,7 +2715,7 @@ class RigidGroupPanel(_JointsPanel):
         self.group = feature
         self.members = []
         super().__init__(
-            doc, "Rigid Group" if feature is None else "Edit Rigid Group", feature is not None
+            doc, tr("Rigid Group") if feature is None else tr("Edit Rigid Group"), feature is not None
         )
         RigidGroupPanel.last = self
         self.target = feature
@@ -2710,12 +2731,12 @@ class RigidGroupPanel(_JointsPanel):
         self._recompute()
 
     def build_form(self):
-        self.form_box(self.layout, "components", "Components", "Select")
+        self.form_box(self.layout, "components", tr("Components"), tr("Select"))
         self.include, _ = self.check_box(
-            "Include Child Components",
+            tr("Include Child Components"),
             True,
             self.changed,
-            "Components inside the picked components are locked in too",
+            tr("Components inside the picked components are locked in too"),
         )
 
     def _show_members(self):
@@ -2751,7 +2772,7 @@ class RigidGroupPanel(_JointsPanel):
                 self.group = None
                 self.target = None
                 self.restart()  # the group, its links and a ground it added all go
-            raise NeedsPick("Click two or more components (in the view or the browser).")
+            raise NeedsPick(tr("Click two or more components (in the view or the browser)."))
         if self.group is None:
             self.group = joints.create_rigid_group(self.doc, self.members, self.include.isChecked())
             self.target = self.group
@@ -2766,7 +2787,7 @@ class RigidGroupPanel(_JointsPanel):
         return [self.group] if self.group is not None else []
 
     def can_finish(self):
-        return "" if self.group is not None else "Pick two or more components."
+        return "" if self.group is not None else tr("Pick two or more components.")
 
     def before_close(self, ok):
         if ok and not self.left_as_it_was():
@@ -2781,7 +2802,7 @@ class RigidGroupPanel(_JointsPanel):
 class DrivePanel(_JointsPanel):
     """Fusion's Drive Joints: pick a joint, type or slide its value, Animate."""
 
-    title = "Drive Joints"
+    title = tr("Drive Joints")
     icon = "drive_joints"
     needs_pick = (NeedsPick,)
     hover_boxes = ()
@@ -2793,7 +2814,7 @@ class DrivePanel(_JointsPanel):
         self.path = None  # joints_reach.LoopPath: the joint is in a closed loop
         self._in_slider = False
         self.contact = None
-        super().__init__(doc, "Drive Joints", False)
+        super().__init__(doc, tr("Drive Joints"), False)
         DrivePanel.last = self
         self.activate("joint")
         if joint is not None:
@@ -2805,9 +2826,9 @@ class DrivePanel(_JointsPanel):
         self._recompute()
 
     def build_form(self):
-        self.form_box(self.layout, "joint", "Joint", "Select")
+        self.form_box(self.layout, "joint", tr("Joint"), tr("Select"))
         self.angle, self.angle_caption = self.form_field(
-            self.layout, "Rotation", 0.0, "deg", lambda v: self._typed()
+            self.layout, tr("Rotation"), 0.0, "deg", lambda v: self._typed()
         )
         self.angle_slider = QtWidgets.QSlider(QtCore.Qt.Horizontal)
         self.angle_slider.setObjectName("Fission180Drive_angle")
@@ -2817,7 +2838,7 @@ class DrivePanel(_JointsPanel):
         )
         self.layout.addRow(QtWidgets.QLabel(""), self.angle_slider)
         self.slide, self.slide_caption = self.form_field(
-            self.layout, "Distance", 0.0, "mm", lambda v: self._typed()
+            self.layout, tr("Distance"), 0.0, "mm", lambda v: self._typed()
         )
         self.slide_slider = QtWidgets.QSlider(QtCore.Qt.Horizontal)
         self.slide_slider.setObjectName("Fission180Drive_slide")
@@ -2826,7 +2847,7 @@ class DrivePanel(_JointsPanel):
             lambda v: self._guarded(lambda: self._slid("slide", v))
         )
         self.layout.addRow(QtWidgets.QLabel(""), self.slide_slider)
-        self.animate = QtWidgets.QPushButton("Animate")
+        self.animate = QtWidgets.QPushButton(tr("Animate"))
         self.animate.setObjectName("Fission180Drive_animate")
         self.animate.setCheckable(True)
         self.animate.toggled.connect(lambda on: self._guarded(lambda: self._animate_toggled(on)))
@@ -2865,7 +2886,7 @@ class DrivePanel(_JointsPanel):
                         joint = j
                         break
                 if joint is None:
-                    self.refuse("%s has no joint with a motion to drive." % part.Label)
+                    self.refuse(tr("{part} has no joint with a motion to drive.", part=part.Label))
                     return
         if joint is not None:
             self._take_joint(joint)
@@ -2873,7 +2894,7 @@ class DrivePanel(_JointsPanel):
     def _take_joint(self, joint):
         self.stop_animation()
         if joints.fusion_type(joint) == "rigid":
-            self.refuse("%s is rigid: it has no motion to drive." % joint.Label)
+            self.refuse(tr("{joint} is rigid: it has no motion to drive.", joint=joint.Label))
             return
         if joints.is_locked(joint):
             self.refuse(joints.locked_text(joint))
@@ -2960,7 +2981,7 @@ class DrivePanel(_JointsPanel):
     def apply(self):
         if self.joint is None:
             raise NeedsPick(
-                "Click a joint (in the browser or the timeline), or a jointed component."
+                tr("Click a joint (in the browser or the timeline), or a jointed component.")
             )
         kind = joints.fusion_type(self.joint)
         angle = self.angle.value() if kind in core.HAS_ANGLE else None
@@ -2997,8 +3018,11 @@ class DrivePanel(_JointsPanel):
             self._quiet = False
         if hit is not None:
             self.note.setText(
-                "%s and %s touch: the motion stops there (contact sets are on)."
-                % (hit[0].Label, hit[1].Label)
+                tr(
+                    "{first} and {second} touch: the motion stops there (contact sets are on).",
+                    first=hit[0].Label,
+                    second=hit[1].Label,
+                )
             )
         else:
             # (a value past a limit stops at it: the box shows the limit, this says why)
@@ -3020,7 +3044,7 @@ class DrivePanel(_JointsPanel):
         slider.setValue(raw)
 
     def can_finish(self):
-        return "" if self.joint is not None else "Pick a joint to drive."
+        return "" if self.joint is not None else tr("Pick a joint to drive.")
 
     def before_close(self, ok):
         self.stop_animation()
@@ -3048,13 +3072,13 @@ def toggle_ground(obj):
     """Ground / Unground a component (browser right-click, the Ground command)."""
     part = joints.part_of(obj) if obj is not None else None
     if part is None:
-        commands.tell("Pick a body or component to ground.")
+        commands.tell(tr("Pick a body or component to ground."))
         return False
     if not commands.finish_open_dialog():
         return False
     doc = part.Document
     grounded = joints.is_grounded(part)
-    doc.openTransaction("Unground %s" % part.Label if grounded else "Ground %s" % part.Label)
+    doc.openTransaction(tr("Unground {part}", part=part.Label) if grounded else tr("Ground {part}", part=part.Label))
     try:
         with moved_parts.recomputed(doc):
             if grounded:
@@ -3077,14 +3101,14 @@ def toggle_pin(obj):
     """Pin / Unpin a component (browser right-click, the Pin command): Fusion's old Ground."""
     part = joints.part_of(obj) if obj is not None else None
     if part is None:
-        commands.tell("Pick a body or component to pin.")
+        commands.tell(tr("Pick a body or component to pin."))
         return False
     if not commands.finish_open_dialog():
         return False
     stop_animation()
     doc = part.Document
     on = not joints.is_pinned(part)
-    doc.openTransaction("%s %s" % ("Pin" if on else "Unpin", part.Label))
+    doc.openTransaction(tr("Pin {part}", part=part.Label) if on else tr("Unpin {part}", part=part.Label))
     try:
         with moved_parts.recomputed(doc):
             joints.pin(part, on)
@@ -3109,7 +3133,7 @@ def toggle_lock(joint):
     stop_animation()
     doc = joint.Document
     on = not joints.is_locked(joint)
-    doc.openTransaction("%s %s" % ("Lock" if on else "Unlock", joint.Label))
+    doc.openTransaction(tr("Lock {joint}", joint=joint.Label) if on else tr("Unlock {joint}", joint=joint.Label))
     try:
         joints.set_locked(joint, on)
     except Exception as exc:
@@ -3145,11 +3169,11 @@ def _claim_for_active(doc, since):
 
 def capture_position(doc):
     if doc is None:
-        commands.tell("Open or start a design first.")
+        commands.tell(tr("Open or start a design first."))
         return None
     if not commands.finish_open_dialog():
         return None
-    doc.openTransaction("Capture Position")
+    doc.openTransaction(tr("Capture Position"))
     try:
         with moved_parts.recomputed(doc):
             since = _last_id(doc)
@@ -3167,11 +3191,11 @@ def capture_position(doc):
 
 def revert_position(doc):
     if doc is None:
-        commands.tell("Open or start a design first.")
+        commands.tell(tr("Open or start a design first."))
         return False
     if not commands.finish_open_dialog():
         return False
-    doc.openTransaction("Revert Position")
+    doc.openTransaction(tr("Revert Position"))
     try:
         with moved_parts.recomputed(doc):
             joints.revert_position(doc)
@@ -3210,16 +3234,16 @@ def position_prompt(doc, then):
         return None
     box = QtWidgets.QMessageBox(Gui.getMainWindow())
     box.setObjectName(PROMPT_NAME)
-    box.setWindowTitle("Components moved")
+    box.setWindowTitle(tr("Components moved"))
     box.setIcon(QtWidgets.QMessageBox.Question)
     box.setText(
-        "Some components were moved since the last captured position.\n\n"
+        tr("Some components were moved since the last captured position.\n\n"
         "Capture Position keeps them where they are (a Position step in the timeline); "
-        "Revert puts them back where they were."
+        "Revert puts them back where they were.")
     )
-    capture = box.addButton("Capture Position", QtWidgets.QMessageBox.AcceptRole)
-    revert = box.addButton("Revert", QtWidgets.QMessageBox.DestructiveRole)
-    box.addButton("Cancel", QtWidgets.QMessageBox.RejectRole)
+    capture = box.addButton(tr("Capture Position"), QtWidgets.QMessageBox.AcceptRole)
+    revert = box.addButton(tr("Revert"), QtWidgets.QMessageBox.DestructiveRole)
+    box.addButton(tr("Cancel"), QtWidgets.QMessageBox.RejectRole)
     box.setDefaultButton(capture)
     box.setAttribute(QtCore.Qt.WA_DeleteOnClose, False)
 
@@ -3473,7 +3497,7 @@ class Watch:
             ):
                 tidy = False
             if tidy:
-                doc.openTransaction("Remove joints of deleted components")
+                doc.openTransaction(tr("Remove joints of deleted components"))
                 removed = 0
                 try:
                     removed = joints.tidy(doc)
@@ -3653,10 +3677,10 @@ class _Command:
 
 
 class JointCommand(_Command):
-    text = "Joint"
+    text = tr("Joint")
     tip = (
-        "Joint two components: click a snap point on each (J). Rigid, Revolute, Slider, "
-        "Cylindrical, Pin-Slot, Planar or Ball, with offsets, limits and an animated preview."
+        tr("Joint two components: click a snap point on each (J). Rigid, Revolute, Slider, "
+        "Cylindrical, Pin-Slot, Planar or Ball, with offsets, limits and an animated preview.")
     )
     icon = "joint"
 
@@ -3665,7 +3689,7 @@ class JointCommand(_Command):
 
     def run(self):
         if App.ActiveDocument is not None and len(joints.parts(App.ActiveDocument)) < 2:
-            commands.tell("A joint needs two bodies or components in the design.")
+            commands.tell(tr("A joint needs two bodies or components in the design."))
             return
         if not commands.finish_open_dialog():
             return
@@ -3673,16 +3697,16 @@ class JointCommand(_Command):
 
 
 class AsBuiltJointCommand(JointCommand):
-    text = "As-built Joint"
+    text = tr("As-built Joint")
     tip = (
-        "Joint two components where they stand (nothing moves): pick them, the type and, "
-        "for a moving joint, the position of its axis."
+        tr("Joint two components where they stand (nothing moves): pick them, the type and, "
+        "for a moving joint, the position of its axis.")
     )
     icon = "joint_asbuilt"
 
     def run(self):
         if App.ActiveDocument is not None and len(joints.parts(App.ActiveDocument)) < 2:
-            commands.tell("An as-built joint needs two bodies or components in the design.")
+            commands.tell(tr("An as-built joint needs two bodies or components in the design."))
             return
         if not commands.finish_open_dialog():
             return
@@ -3690,10 +3714,10 @@ class AsBuiltJointCommand(JointCommand):
 
 
 class JointOriginCommand(_Command):
-    text = "Joint Origin"
+    text = tr("Joint Origin")
     tip = (
-        "Put a joint origin on a component at a snap point, with offsets, angle and flip; "
-        "joints can snap to it."
+        tr("Put a joint origin on a component at a snap point, with offsets, angle and flip; "
+        "joints can snap to it.")
     )
     icon = "joint_origin"
 
@@ -3707,13 +3731,13 @@ class JointOriginCommand(_Command):
 
 
 class RigidGroupCommand(JointCommand):
-    text = "Rigid Group"
-    tip = "Lock two or more components together where they stand."
+    text = tr("Rigid Group")
+    tip = tr("Lock two or more components together where they stand.")
     icon = "rigid_group"
 
     def run(self):
         if App.ActiveDocument is not None and len(joints.parts(App.ActiveDocument)) < 2:
-            commands.tell("A rigid group needs two bodies or components in the design.")
+            commands.tell(tr("A rigid group needs two bodies or components in the design."))
             return
         if not commands.finish_open_dialog():
             return
@@ -3721,8 +3745,8 @@ class RigidGroupCommand(JointCommand):
 
 
 class DriveJointsCommand(_Command):
-    text = "Drive Joints"
-    tip = "Move a joint to an angle or a distance, with a slider and Animate."
+    text = tr("Drive Joints")
+    tip = tr("Move a joint to an angle or a distance, with a slider and Animate.")
     icon = "drive_joints"
 
     def IsActive(self):
@@ -3732,45 +3756,45 @@ class DriveJointsCommand(_Command):
     def run(self):
         doc = App.ActiveDocument
         if doc is None or not joints.have_motion(doc):
-            commands.tell("Make a joint with a motion (Revolute, Slider...) first.")
+            commands.tell(tr("Make a joint with a motion (Revolute, Slider...) first."))
             return
         _start(DrivePanel)
 
 
 class GroundCommand(_Command):
-    text = "Ground / Unground"
-    tip = "Hold the selected body or component in place (or free it again)."
+    text = tr("Ground / Unground")
+    tip = tr("Hold the selected body or component in place (or free it again).")
     icon = "ground"
 
     def run(self):
         doc = App.ActiveDocument
         if doc is None:
-            commands.tell("Open or start a design first.")
+            commands.tell(tr("Open or start a design first."))
             return
         entries = _selection_entries(doc)
         if not entries:
-            commands.tell("Select a body or component first (click it, or its browser row).")
+            commands.tell(tr("Select a body or component first (click it, or its browser row)."))
             return
         toggle_ground(entries[0][0])
 
 
 class PinCommand(_Command):
-    text = "Pin / Unpin"
-    tip = "Fix the selected component where it is in this design (or free it again)."
+    text = tr("Pin / Unpin")
+    tip = tr("Fix the selected component where it is in this design (or free it again).")
     icon = "pinned"
 
     def run(self):
         doc = App.ActiveDocument
         entries = _selection_entries(doc) if doc is not None else []
         if not entries:
-            commands.tell("Select a body or component first (click it, or its browser row).")
+            commands.tell(tr("Select a body or component first (click it, or its browser row)."))
             return
         toggle_pin(entries[0][0])
 
 
 class CapturePositionCommand(_Command):
-    text = "Capture Position"
-    tip = "Record where the components stand now as a step in the timeline."
+    text = tr("Capture Position")
+    tip = tr("Record where the components stand now as a step in the timeline.")
     icon = "position"
 
     def IsActive(self):
@@ -3780,26 +3804,26 @@ class CapturePositionCommand(_Command):
     def run(self):
         doc = App.ActiveDocument
         if doc is None or joints.assembly(doc) is None:
-            commands.tell("Nothing to capture: there are no joints yet.")
+            commands.tell(tr("Nothing to capture: there are no joints yet."))
             return
         if not joints.positions_dirty(doc):
-            commands.tell("Nothing moved since the last position: nothing to capture.")
+            commands.tell(tr("Nothing moved since the last position: nothing to capture."))
             return
         capture_position(doc)
 
 
 class RevertPositionCommand(CapturePositionCommand):
-    text = "Revert Position"
-    tip = "Put the components back where the last captured position (or the joints) left them."
+    text = tr("Revert Position")
+    tip = tr("Put the components back where the last captured position (or the joints) left them.")
     icon = "position"
 
     def run(self):
         doc = App.ActiveDocument
         if doc is None or joints.assembly(doc) is None:
-            commands.tell("Nothing to revert: there are no joints yet.")
+            commands.tell(tr("Nothing to revert: there are no joints yet."))
             return
         if not joints.positions_dirty(doc):
-            commands.tell("Nothing moved since the last position: nothing to revert.")
+            commands.tell(tr("Nothing moved since the last position: nothing to revert."))
             return
         revert_position(doc)
 
@@ -3833,7 +3857,7 @@ def edit_position(feature):
     doc = feature.Document
     if not commands.finish_open_dialog():
         return
-    doc.openTransaction("Go to %s" % feature.Label)
+    doc.openTransaction(tr("Go to {step}", step=feature.Label))
     try:
         with moved_parts.recomputed(doc):
             joints.apply_placements(doc, joints._json(feature, joints.PROPS["placements"]))

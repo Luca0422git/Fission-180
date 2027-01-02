@@ -29,23 +29,24 @@ from . import proposed_operation
 from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
 from .taskui import DistanceField, Panel, ValueBoxes
+from .i18n import tfmt, tjoin, tr, trn
 
 safe = curve_pick.safe("sweep")
 
 TYPE_LABELS = [
-    ("Single Path", "single"),
-    ("Path + Guide Rail", "rail"),
-    ("Path + Guide Surface", "surface"),
+    (tr("Single Path"), "single"),
+    (tr("Path + Guide Rail"), "rail"),
+    (tr("Path + Guide Surface"), "surface"),
 ]
-ORIENTATION_LABELS = [("Perpendicular", "perpendicular"), ("Parallel", "parallel")]
-SCALING_LABELS = [("Scale", "scale"), ("Stretch", "stretch"), ("None", "none")]
+ORIENTATION_LABELS = [(tr("Perpendicular", about="how a profile stands while it follows a path"), "perpendicular"), (tr("Parallel", about="how a profile stands while it follows a path"), "parallel")]
+SCALING_LABELS = [(tr("Scale", about="along a guide rail the profile grows in both directions"), "scale"), (tr("Stretch"), "stretch"), (tr("None"), "none")]
 EXTENT_LABELS = [(sweep.RAIL_EXTENT_NAMES[key], key) for key in sweep.RAIL_EXTENTS]
 OPERATION_LABELS = [
-    ("Join", "join"),
-    ("Cut", "cut"),
-    ("Intersect", "intersect"),
-    ("New Body", "new_body"),
-    ("New Component", "new_component"),
+    (tr("Join"), "join"),
+    (tr("Cut"), "cut"),
+    (tr("Intersect"), "intersect"),
+    (tr("New Body"), "new_body"),
+    (tr("New Component"), "new_component"),
 ]
 
 
@@ -110,7 +111,7 @@ def newest_single_region(body):
 
 # -- the dialog ----------------------------------------------------------------------------------
 class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
-    title = "Sweep"
+    title = tr("Sweep")
     icon = "sweep"
     last = None
     auto_pick = True
@@ -124,7 +125,7 @@ class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
                 extra = []
         body = commands.find_body() if feature is None else sweep.owner_body(feature)
         curve_pick.prepare_regions(body, extra)  # before the undo step opens
-        super().__init__(doc, "Sweep" if feature is None else "Edit Sweep")
+        super().__init__(doc, tr("Sweep") if feature is None else tr("Edit Sweep"))
         SweepPanel.last = self
         self.escape = preview.EscapeCancels(self)
         self.undo_guard = preview.UndoCancels(self)
@@ -207,73 +208,73 @@ class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         form = self.layout
         self.type = curve_pick.combo(TYPE_LABELS, self.options["type"])
         self.type.setObjectName("Fission180Sweep_type")
-        form.addRow("Type", self.type)
+        form.addRow(tr("Type"), self.type)
         self.fields = {
-            "profiles": SelectionField(self, "profiles", "Select profile"),
-            "path": SelectionField(self, "path", "Select path"),
-            "rail": SelectionField(self, "rail", "Select guide rail"),
-            "surface": SelectionField(self, "surface", "Select guide surface"),
+            "profiles": SelectionField(self, "profiles", tr("Select profile")),
+            "path": SelectionField(self, "path", tr("Select path")),
+            "rail": SelectionField(self, "rail", tr("Select guide rail")),
+            "surface": SelectionField(self, "surface", tr("Select guide surface")),
         }
         for name, field in self.fields.items():
             field.button.setObjectName("Fission180Sweep_" + name)
             field.clear.setObjectName("Fission180Sweep_clear_" + name)
-        form.addRow("Profile", self.fields["profiles"].widget)
-        form.addRow("Path", self.fields["path"].widget)
-        self.chain = curve_pick.checkbox("Chain Selection", self.options["chain"])
+        form.addRow(tr("Profile"), self.fields["profiles"].widget)
+        form.addRow(tr("Path"), self.fields["path"].widget)
+        self.chain = curve_pick.checkbox(tr("Chain Selection"), self.options["chain"])
         self.chain.setObjectName("Fission180Sweep_chain")
         self.chain.setToolTip(
-            "One click takes every sketch curve joined to the clicked one, corners too, or the "
-            "body's edges that continue it smoothly"
+            tr("One click takes every sketch curve joined to the clicked one, corners too, or the "
+            "body's edges that continue it smoothly")
         )
         form.addRow("", self.chain)
-        self.rail_label = QtWidgets.QLabel("Guide Rail")
+        self.rail_label = QtWidgets.QLabel(tr("Guide Rail"))
         form.addRow(self.rail_label, self.fields["rail"].widget)
-        self.surface_label = QtWidgets.QLabel("Guide Surface")
+        self.surface_label = QtWidgets.QLabel(tr("Guide Surface"))
         form.addRow(self.surface_label, self.fields["surface"].widget)
         self.hint = QtWidgets.QLabel(
-            "Click inside sketch areas (shaded blue) or on flat faces for the profile, then "
-            "click the path's curves."
+            tr("Click inside sketch areas (shaded blue) or on flat faces for the profile, then "
+            "click the path's curves.")
         )
         self.hint.setWordWrap(True)
         form.addRow(self.hint)
         self.extent = curve_pick.combo(EXTENT_LABELS, self.options["rail_extent"])
         self.extent.setObjectName("Fission180Sweep_extent")
         self.extent.setToolTip(
-            "Perpendicular to Path: the sweep ends where the shorter of path and rail ends. "
-            "Full Extents: both run to their ends"
+            tr("Perpendicular to Path: the sweep ends where the shorter of path and rail ends. "
+            "Full Extents: both run to their ends")
         )
-        self.extent_label = QtWidgets.QLabel("Extent")
+        self.extent_label = QtWidgets.QLabel(tr("Extent"))
         form.addRow(self.extent_label, self.extent)
-        self.distance_label = QtWidgets.QLabel("Distance")
+        self.distance_label = QtWidgets.QLabel(tr("Distance"))
         self.distance = curve_pick.RatioBox(self.options["distance"], formulas=True)
         self.distance.setObjectName("Fission180Sweep_distance")
-        self.distance.setToolTip("How far along the path: 1 is the whole path")
+        self.distance.setToolTip(tr("How far along the path: 1 is the whole path"))
         form.addRow(self.distance_label, self.distance)
-        self.distance2_label = QtWidgets.QLabel("Distance Two")
+        self.distance2_label = QtWidgets.QLabel(tr("Distance Two"))
         self.distance2 = curve_pick.RatioBox(self.options["distance2"], formulas=True)
         self.distance2.setObjectName("Fission180Sweep_distance2")
         form.addRow(self.distance2_label, self.distance2)
         self.taper = DistanceField(self.options["taper"], unit="deg", on_change=self._value_typed)
         self.taper.widget.setObjectName("Fission180Sweep_taper")
-        self.taper_label = QtWidgets.QLabel("Taper Angle")
+        self.taper_label = QtWidgets.QLabel(tr("Taper Angle"))
         form.addRow(self.taper_label, self.taper.widget)
         self.twist = DistanceField(self.options["twist"], unit="deg", on_change=self._value_typed)
         self.twist.widget.setObjectName("Fission180Sweep_twist")
-        self.twist_label = QtWidgets.QLabel("Twist Angle")
+        self.twist_label = QtWidgets.QLabel(tr("Twist Angle"))
         form.addRow(self.twist_label, self.twist.widget)
         self.scaling = curve_pick.combo(SCALING_LABELS, self.options["scaling"])
         self.scaling.setObjectName("Fission180Sweep_scaling")
-        self.scaling_label = QtWidgets.QLabel("Profile Scaling")
+        self.scaling_label = QtWidgets.QLabel(tr("Profile Scaling"))
         form.addRow(self.scaling_label, self.scaling)
         self.orientation = curve_pick.combo(ORIENTATION_LABELS, self.options["orientation"])
         self.orientation.setObjectName("Fission180Sweep_orientation")
-        self.orientation_label = QtWidgets.QLabel("Orientation")
+        self.orientation_label = QtWidgets.QLabel(tr("Orientation"))
         form.addRow(self.orientation_label, self.orientation)
         self.operation = curve_pick.combo(OPERATION_LABELS, self.options["operation"])
         self.operation.setObjectName("Fission180Sweep_operation")
-        form.addRow("Operation", self.operation)
+        form.addRow(tr("Operation"), self.operation)
         # Fusion's Objects To Cut: the bodies a Join / Cut / Intersect acts on
-        self.fields["bodies"] = SelectionField(self, "bodies", "No bodies")
+        self.fields["bodies"] = SelectionField(self, "bodies", tr("No bodies"))
         self.fields["bodies"].button.setObjectName("Fission180Sweep_bodies")
         self.fields["bodies"].clear.setObjectName("Fission180Sweep_clear_bodies")
         self.bodies_row = bodies_row_ui.BodiesRow(self, form, self.fields["bodies"], "sweep")
@@ -335,7 +336,7 @@ class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         single = kind == "single"
         two = self.layout_info is not None and self.layout_info.two_sides and single
         parallel = self.orientation.currentData() == "parallel"
-        self.distance_label.setText("Distance One" if two else "Distance")
+        self.distance_label.setText(tr("Distance One") if two else tr("Distance"))
         for widget, show in (
             (self.rail_label, rail),
             (self.fields["rail"].widget, rail),
@@ -357,7 +358,7 @@ class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
             widget.setVisible(show)
         self.twist.widget.setEnabled(not parallel)
         self.twist.widget.setToolTip(
-            "Twist needs Orientation: Perpendicular" if parallel else "Turn of the profile"
+            tr("Twist needs Orientation: Perpendicular") if parallel else tr("Turn of the profile")
         )
 
     def _collect(self):
@@ -385,11 +386,11 @@ class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
                 "twist": not self.twist.widget.isHidden(),
             }
             rows = [
-                "%s = %s" % (sweep.FORMULAS[k][2], v)
+                tfmt("{field} = {formula}", field=sweep.FORMULAS[k][2], formula=v)
                 for k, v in sorted((self.options.get("expressions") or {}).items())
                 if v and shown.get(k, False)
             ]
-            self.formulas.setText("\n".join(rows))
+            self.formulas.setText(tjoin("\n", rows))
             self.formulas.setVisible(bool(rows))
         except Exception as exc:
             warn("sweep formulas: %s" % exc)
@@ -490,7 +491,7 @@ class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
     # -- start ---------------------------------------------------------------------------------------
     def _start(self):
         if commands.nothing_to_use():
-            self.message.setText("Create a sketch first (Create Sketch).")
+            self.message.setText(tr("Create a sketch first (Create Sketch)."))
             return
         profiles, path = selected(self.body)
         if not profiles and self.auto_pick:
@@ -619,7 +620,7 @@ class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         if self.active == "surface" and short.startswith("Face") and not extrude.is_sketch(obj):
             ref = curve_pick.base_element(self._base_feature(), obj, short)
             if ref is None:
-                self.message.setText("⚠ That face belongs to this sweep itself.")
+                self.message.setText(tr("⚠ That face belongs to this sweep itself."))
                 return
             self._toggle_surface(ref)
             return
@@ -632,8 +633,8 @@ class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
                 ref = curve_pick.base_element(self._base_feature(), obj, short)
                 if ref is None:
                     self.message.setText(
-                        "⚠ That edge is made by this sweep. Pick a sketch line or an edge of "
-                        "the part as it was before."
+                        tr("⚠ That edge is made by this sweep. Pick a sketch line or an edge of "
+                        "the part as it was before.")
                     )
                     return
             box = "rail" if self.active == "rail" else "path"
@@ -646,11 +647,11 @@ class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         if short.startswith("Face"):
             ref = curve_pick.base_element(self._base_feature(), obj, short)
             if ref is None:
-                self.message.setText("⚠ That face belongs to this sweep itself.")
+                self.message.setText(tr("⚠ That face belongs to this sweep itself."))
                 return
             face = ref[0].Shape.getElement(ref[1])
             if face.Surface.TypeId != "Part::GeomPlane":
-                self.message.setText("⚠ Only flat faces can be swept. Pick a flat face.")
+                self.message.setText(tr("⚠ Only flat faces can be swept. Pick a flat face."))
                 return
             self._toggle_profile(ref)
 
@@ -697,12 +698,12 @@ class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
 
     def _refresh_picks(self):
         count = len(self.profiles)
-        self.fields["profiles"].set_text("%d selected" % count if count else "")
+        self.fields["profiles"].set_text(tr("{count} selected", count=count) if count else "")
         self.fields["path"].set_text(curves.label(self.path))
         self.fields["rail"].set_text(curves.label(self.rail))
         count = len(self.surface)
         self.fields["surface"].set_text(
-            "" if not count else ("1 face" if count == 1 else "%d faces" % count)
+            trn("{n} face", "{n} faces", count) if count else ""
         )
         if self.picker is not None:
             self.picker.set_selected(
@@ -764,13 +765,13 @@ class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
     def _waiting_for(self):
         """What still has to be picked, in words ('' when everything is there)."""
         if not self.profiles:
-            return "Pick the profile: click inside a sketch area or on a flat face."
+            return tr("Pick the profile: click inside a sketch area or on a flat face.")
         if not self.path:
-            return "Pick the path: click a sketch line or an edge of the part."
+            return tr("Pick the path: click a sketch line or an edge of the part.")
         if self.type.currentData() == "rail" and not self.rail:
-            return "Pick the guide rail: click the Guide Rail box, then a line or an edge."
+            return tr("Pick the guide rail: click the Guide Rail box, then a line or an edge.")
         if self.type.currentData() == "surface" and not self.surface:
-            return "Pick the guide surface: click the Guide Surface box, then faces of the part."
+            return tr("Pick the guide surface: click the Guide Surface box, then faces of the part.")
         return ""
 
     def _picks_changed(self):
@@ -887,7 +888,7 @@ class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
                 self._geometry_changed = False
                 self._make_handles()
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
 
     def _apply(self):
         """The change worked in: the operation proposed for it, then the step."""
@@ -917,7 +918,7 @@ class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         except (sweep.SweepError, curves.CurveError, ValueError) as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "This sweep cannot be built: %s" % exc
+            self.error = tr("This sweep cannot be built: {error}", error=str(exc))
         self.bodies_row.built(self.target)
         self.bodies_row.show_cut(self.options["operation"], bool(self.error))
         self._show_bodies_row()
@@ -949,16 +950,23 @@ class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
             return self.bodies_row.problem
         base = self._base_feature()
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
-            return "There is no part to %s yet." % operation
+            if operation == "cut":
+                return tr("There is no part to cut yet.")
+            return tr("There is no part to intersect yet.")
         try:
             tool = self._tool()
             inside = curves.to_global(base.Shape, base).common(tool).Volume
         except Exception:
             return ""
         if inside < 1e-6:
-            return (
-                "The sweep does not reach into the part, so %s would change nothing. Move the "
-                "profile or the path, or use Join." % ("Cut" if operation == "cut" else "Intersect")
+            if operation == "cut":
+                return tr(
+                    "The sweep does not reach into the part, so Cut would change nothing. Move the "
+                    "profile or the path, or use Join."
+                )
+            return tr(
+                "The sweep does not reach into the part, so Intersect would change nothing. Move the "
+                "profile or the path, or use Join."
             )
         return ""
 
@@ -1085,7 +1093,7 @@ class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
             return self._accept()
         except Exception as exc:
             warn("Sweep OK: %s" % exc)
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return False
 
     def _accept(self):
@@ -1102,9 +1110,9 @@ class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
             self.message.setText("⚠ " + self.error)
             return False
         if self.target is None:
-            self.message.setText("⚠ This sweep cannot be built.")
+            self.message.setText(tr("⚠ This sweep cannot be built."))
             return False
-        if not self._others_now("Computing the sweep"):
+        if not self._others_now(tr("Computing the sweep")):
             self.message.setText("⚠ " + proposed_operation.STOPPED)
             return False
         preview.recompute(self.doc)
@@ -1164,13 +1172,22 @@ class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
 # FreeCAD's failure texts, said the way a Fusion user needs them.
 PLAIN = (
     (
-        "multiple solids",
-        "This would make separate solids. Sweep a profile that touches the part, or use New "
-        "Body.",
+        "multiple solids",  # no-tr
+        tr("This would make separate solids. Sweep a profile that touches the part, or use New "
+        "Body."),
     ),
-    ("nothing to subtract", "There is nothing to cut yet. Use Join or New Body."),
-    ("Pipe could not be built", "The profile cannot follow this path. Check the path's corners."),
-    ("not a solid", "Nothing is left: the sweep does not touch the body here."),
+    (
+        "nothing to subtract",  # no-tr
+        tr("There is nothing to cut yet. Use Join or New Body."),
+    ),
+    (
+        "Pipe could not be built",  # no-tr
+        tr("The profile cannot follow this path. Check the path's corners."),
+    ),
+    (
+        "not a solid",  # no-tr
+        tr("Nothing is left: the sweep does not touch the body here."),
+    ),
 )
 
 
@@ -1219,9 +1236,9 @@ class ViewProviderSweep:
 class SweepCommand:
     def GetResources(self):
         return {
-            "MenuText": "Sweep",
-            "ToolTip": "Move a profile along a path (and a guide rail): distance, taper, twist, "
-            "orientation; join, cut, intersect or new body",
+            "MenuText": tr("Sweep"),
+            "ToolTip": tr("Move a profile along a path (and a guide rail): distance, taper, twist, "
+            "orientation; join, cut, intersect or new body"),
             "Pixmap": ui_icon_path("sweep"),
         }
 

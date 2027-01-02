@@ -23,8 +23,9 @@ import time
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(os.path.dirname(_HERE)))
 
-from fission180 import os_files  # noqa: E402
+from fission180 import i18n, os_files  # noqa: E402
 from fission180.ai import bridge_core, journal  # noqa: E402
+from fission180.i18n import shown, tr  # noqa: E402
 
 LOOK = 0.1
 GRACE = 1.0  # seconds a call has to stop by itself
@@ -69,7 +70,7 @@ class Nurse:
             if call is None:  # (closed, or broken with nothing of an AI's going on: its recovery
                 journal.drop(self.folder)  # copies are what the person is offered next time)
                 return False
-            self._again(window, call, "Fission 180 ended by itself while an AI did %s")
+            self._again(window, call, "Fission 180 ended by itself while an AI did %s")  # no-tr
             return True
         stop = read(self.folder, "stop.json")
         if stop is not None and call is None:
@@ -80,7 +81,7 @@ class Nurse:
                 self._end(window)
                 if read(self.folder, "running.json") is None:
                     write(self.folder, "running.json", call)  # (over in that very moment)
-                self._again(window, call, "%s was stopped inside a long geometry calculation", True)
+                self._again(window, call, "%s was stopped inside a long geometry calculation", True)  # no-tr
         self._tell(call)
         return True
 
@@ -157,7 +158,7 @@ class Nurse:
             time.sleep(AGAIN)  # on purpose: the screen or the system gets a moment
             self._start(read(self.folder, "window.json"), tried + 1)
             return True
-        write(self.folder, "again.json", {"failed": "it does not start", "at": time.time()})
+        write(self.folder, "again.json", {"failed": "it does not start", "at": time.time()})  # no-tr
         return False
 
     def _sweep(self, window):
@@ -194,7 +195,7 @@ class Nurse:
             self.box.tell(words)
 
     def _stop(self):
-        write(self.folder, "stop.json", {"id": None, "why": "the person", "at": time.time()})
+        write(self.folder, "stop.json", {"id": None, "why": "the person", "at": time.time()})  # no-tr
 
     def _close(self):
         if self.box is not None:
@@ -232,16 +233,18 @@ class _Box:
     def __init__(self, qtcore, qt, words, stop):
         self.app = qt.QApplication.instance() or qt.QApplication(["Fission 180"])
         self.app.setQuitOnLastWindowClosed(False)
+        if i18n.right_to_left():
+            self.app.setLayoutDirection(qtcore.Qt.RightToLeft)
         self.window = qt.QWidget(None, qtcore.Qt.WindowStaysOnTopHint)
         self.window.setObjectName("Fission180NurseWindow")
-        self.window.setWindowTitle("Fission 180")
+        self.window.setWindowTitle("Fission 180")  # no-tr
         layout = qt.QVBoxLayout(self.window)
-        self.label = qt.QLabel(words)
+        self.label = qt.QLabel(shown(words))
         self.label.setWordWrap(True)
         self.label.setMinimumWidth(360)
         layout.addWidget(self.label)
         if stop is not None:
-            button = qt.QPushButton("Stop it")
+            button = qt.QPushButton(shown(tr("Stop it")))
             button.setObjectName("Fission180NurseStop")
             button.clicked.connect(lambda: (button.setEnabled(False), stop()))
             layout.addWidget(button)
@@ -249,8 +252,8 @@ class _Box:
         self.live()
 
     def tell(self, words):
-        if self.label.text() != words:
-            self.label.setText(words)
+        if self.label.text() != shown(words):
+            self.label.setText(shown(words))
 
     def live(self):
         self.app.processEvents()
@@ -263,6 +266,8 @@ class _Box:
 def main():
     if len(sys.argv) < 2:
         return
+    if len(sys.argv) > 2:
+        i18n.use(sys.argv[2])  # (the language of the window it looks after)
     nurse = Nurse(sys.argv[1])
     while nurse.look():
         nurse.pause()

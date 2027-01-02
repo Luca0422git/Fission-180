@@ -23,6 +23,7 @@ Vectors are (x, y, z) tuples; rotations 3x3 tuples of rows (see joints_core).
 import math
 
 from . import joints_core as core
+from .i18n import tr
 
 EDGE_ON = 0.2  # |ray . axis| below this: the plane of a turn is seen nearly edge-on
 SAMPLES = 720  # the circle is searched every half degree when seen edge-on
@@ -211,7 +212,7 @@ def link_ratio(value1, value2, reverse=False):
     """How much joint 2 moves per unit of joint 1 (Fusion: joint 1 moving `value1` moves
     joint 2 by `value2`; Reverse turns the second the other way)."""
     if abs(value1) < 1e-12:
-        raise LinkError("The first joint's value cannot be 0: type how far it moves.")
+        raise LinkError(tr("The first joint's value cannot be 0: type how far it moves."))
     ratio = float(value2) / float(value1)
     return -ratio if reverse else ratio
 
@@ -227,17 +228,25 @@ def link_note(label1, label2, motion1, motion2, ratio, unit="mm", mm_per_unit=1.
     shown = float(ratio) * size1 / size2
     unit1 = "deg" if motion1 == "angle" else unit
     unit2 = "deg" if motion2 == "angle" else unit
+    amount = "%.4g" % shown
+    if same and motion1 == "angle":
+        return tr(
+            "{joint} slides {turn} {unit} for each turn ({amount} {unit} for each degree it turns).",
+            joint=label1,
+            turn="%.4g" % (shown * 360.0),
+            unit=unit2,
+            amount=amount,
+        )
     if same:
-        if motion1 == "angle":
-            return "%s slides %.4g %s for each turn (%.4g %s for each degree it turns)." % (
-                label1,
-                shown * 360.0,
-                unit2,
-                shown,
-                unit2,
-            )
-        return "%s turns %.4g deg for each %s it slides." % (label1, shown, unit1)
-    return "%s moves %.4g %s for each %s %s moves." % (label2, shown, unit2, unit1, label1)
+        return tr("{joint} turns {amount} deg for each {unit} it slides.", joint=label1, amount=amount, unit=unit1)
+    return tr(
+        "{second} moves {amount} {second_unit} for each {first_unit} {first} moves.",
+        second=label2,
+        amount=amount,
+        second_unit=unit2,
+        first_unit=unit1,
+        first=label1,
+    )
 
 
 def link_offset(ratio, now1, now2):
@@ -313,7 +322,7 @@ def boxes_meet(a, b, tol=0.0):
 # -- motion study ----------------------------------------------------------------------------------
 STUDY_STEPS = 100  # Fusion's motion study counts steps 0 to 100
 STUDY_MODES = ("once", "loop", "pingpong")
-STUDY_MODE_LABELS = {"once": "Play Once", "loop": "Loop", "pingpong": "Ping-Pong"}
+STUDY_MODE_LABELS = {"once": tr("Play Once"), "loop": tr("Loop", about="play it over and over"), "pingpong": tr("Ping-Pong", about="play it forth and back")}
 STEPS_PER_SECOND = 25.0  # at speed 1
 
 

@@ -15,6 +15,7 @@ import FreeCADGui as Gui
 
 from . import commands, components, log, taskui, ui_icon_path, warn
 from .compat import QtCore, QtWidgets
+from .i18n import tr, trn
 
 ISOLATED = {}  # document name -> names of the bodies / components Isolate hid
 ISOLATE_TARGETS = {}  # document name -> names of the bodies / components it was asked for
@@ -131,10 +132,13 @@ def move_objects(doc, objs, target, transaction=True, title=None):
     if why:
         commands.tell(why)
         return False
-    where = target.Label if target is not None else "the root"
+    where = target.Label if target is not None else "the root"  # no-tr (the log)
     active = components.active_component(doc)
     if transaction:
-        ops._transaction(doc, title or "Move to %s" % where)
+        ops._transaction(
+            doc,
+            title or (tr("Move to {component}", component=where) if target is not None else tr("Move to the root")),
+        )
     moved = 0
     try:
         for obj in objs:
@@ -213,11 +217,11 @@ def create_from_bodies(doc, bodies, parent=components.KEEP, label=None, activate
 
     bodies = [b for b in bodies if components.is_body(b)]
     if not bodies:
-        commands.tell("Pick one or more bodies first (in the browser or the window).")
+        commands.tell(tr("Pick one or more bodies first (in the browser or the window)."))
         return []
     active = components.active_component(doc)
     had = _level_has_components(doc, parent, bodies)
-    ops._transaction(doc, "Create Components from Bodies")
+    ops._transaction(doc, tr("Create Components from Bodies"))
     try:
         parts = components.from_bodies(doc, bodies, parent=parent, label=label)
         ground_first(doc, parts, had)
@@ -244,7 +248,7 @@ def delete_components(doc, parts):
 
     names = [p.Name for p in parts if components.is_component(p)]
     if names:
-        title = "Delete %s" % ", ".join(doc.getObject(n).Label for n in names[:3])
+        title = tr("Delete {components}", components=", ".join(doc.getObject(n).Label for n in names[:3]))
         with timeline_ops.joined(doc, title):
             for name in names:
                 part = doc.getObject(name)  # (None: it was in one deleted before it)
@@ -259,10 +263,10 @@ def delete_components(doc, parts):
 
 # -- the New Component dialog -------------------------------------------------------------------
 EXTERNAL_WHY = (
-    "External: a component saved as a design of its own that this design refers to. Not "
+    tr("External: a component saved as a design of its own that this design refers to. Not "
     "built: Fission 180 keeps one design per file. Make the component Internal; to use a "
     "part in several designs, save it as a design of its own and bring it in with INSERT > "
-    "Insert into Current Design (it comes in linked; Break Link to change it here)."
+    "Insert into Current Design (it comes in linked; Break Link to change it here).")
 )
 
 
@@ -270,36 +274,36 @@ class NewComponentPanel(taskui.Panel):
     """Fusion's New Component dialog: Name, Parent, From Bodies, Activate. Nothing is
     previewed; the component appears on OK (Cancel makes nothing)."""
 
-    title = "New Component"
+    title = tr("New Component")
     icon = "new_component"
     last = None
 
     def __init__(self, doc, parent=None):
-        super().__init__(doc, "New Component")
+        super().__init__(doc, tr("New Component"))
         NewComponentPanel.last = self
         self.bodies = []
         self.name = QtWidgets.QLineEdit(components.next_label(doc))
         self.name.setObjectName("Fission180ComponentName")
         self.name.selectAll()
-        self.layout.addRow("Name", self.name)
+        self.layout.addRow(tr("Name"), self.name)
         # Fusion's Type: Standard / Sheet Metal (a sheet metal component has an active rule;
         # wave 6, sm-forming: sheetmetal_component.py). Standard leaves everything as before.
         self.type_box = QtWidgets.QComboBox()
         self.type_box.setObjectName("Fission180ComponentType")
-        self.type_box.addItem("Standard", "standard")
-        self.type_box.addItem("Sheet Metal", "sheet_metal")
-        self.layout.addRow("Type", self.type_box)
+        self.type_box.addItem(tr("Standard"), "standard")
+        self.type_box.addItem(tr("Sheet Metal"), "sheet_metal")
+        self.layout.addRow(tr("Type"), self.type_box)
         # (wave 7, components-2) Fusion's Internal / External choice. External is "a
         # separate design file ... referenced" (an X-ref that is edited in place): Fission
         # 180 keeps one design per file, and its linked designs (Insert into Current
         # Design) are locked until Break Link, so an empty External component could never
         # be modelled in. Shown greyed with the reason, as every choice Fusion has that is
         # not built.
-        self.internal = QtWidgets.QRadioButton("Internal")
+        self.internal = QtWidgets.QRadioButton(tr("Internal"))
         self.internal.setObjectName("Fission180ComponentInternal")
         self.internal.setChecked(True)
-        self.internal.setToolTip("The component is kept inside this design.")
-        self.external = QtWidgets.QRadioButton("External")
+        self.internal.setToolTip(tr("The component is kept inside this design."))
+        self.external = QtWidgets.QRadioButton(tr("External"))
         self.external.setObjectName("Fission180ComponentExternal")
         self.external.setEnabled(False)
         self.external.setToolTip(EXTERNAL_WHY)
@@ -310,17 +314,17 @@ class NewComponentPanel(taskui.Panel):
         row.addWidget(self.external)
         row.addStretch(1)
         where.setToolTip(EXTERNAL_WHY)
-        self.layout.addRow("Saved", where)
+        self.layout.addRow(tr("Saved"), where)
         self.rule_box = QtWidgets.QComboBox()
         self.rule_box.setObjectName("Fission180ComponentRule")
-        self.rule_label = QtWidgets.QLabel("Rule")
+        self.rule_label = QtWidgets.QLabel(tr("Rule"))
         self.layout.addRow(self.rule_label, self.rule_box)
         self._fill_rules()
         self.type_box.currentIndexChanged.connect(self._type_changed)
         self._type_changed()
         self.parent_box = QtWidgets.QComboBox()
         self.parent_box.setObjectName("Fission180ComponentParent")
-        self.parent_box.addItem("%s (root)" % doc.Label, "")
+        self.parent_box.addItem(tr("{design} (root)", design=doc.Label), "")
         for part in components.list_components(doc):
             if components.is_holder(part):
                 continue  # (wave 7, components-2) a row inside a copy is no place of its own
@@ -329,8 +333,8 @@ class NewComponentPanel(taskui.Panel):
             index = self.parent_box.findData(parent.Name)
             if index >= 0:
                 self.parent_box.setCurrentIndex(index)
-        self.layout.addRow("Parent", self.parent_box)
-        self.from_bodies = QtWidgets.QCheckBox("From Bodies")
+        self.layout.addRow(tr("Parent"), self.parent_box)
+        self.from_bodies = QtWidgets.QCheckBox(tr("From Bodies"))
         self.from_bodies.setObjectName("Fission180ComponentFromBodies")
         self.from_bodies.toggled.connect(self._from_bodies_toggled)
         self.layout.addRow(self.from_bodies)
@@ -339,7 +343,7 @@ class NewComponentPanel(taskui.Panel):
         self.bodies_label.setStyleSheet("color: #8cc4ff;")
         self.layout.addRow(self.bodies_label)
         self.bodies_label.hide()
-        self.activate = QtWidgets.QCheckBox("Activate")
+        self.activate = QtWidgets.QCheckBox(tr("Activate"))
         self.activate.setObjectName("Fission180ComponentActivate")
         self.activate.setChecked(True)
         self.layout.addRow(self.activate)
@@ -388,13 +392,16 @@ class NewComponentPanel(taskui.Panel):
         if self.bodies:
             # what OK will move must be plain to see (book parity report, bug 9)
             names = ", ".join(b.Label for b in self.bodies)
-            count = "1 body" if len(self.bodies) == 1 else "%d bodies" % len(self.bodies)
             self.bodies_label.setText(
-                "%s will move into the new component: %s. Click a body to add or drop it."
-                % (count, names)
+                trn(
+                    "{n} body will move into the new component: {names}. Click a body to add or drop it.",
+                    "{n} bodies will move into the new component: {names}. Click a body to add or drop it.",
+                    len(self.bodies),
+                    names=names,
+                )
             )
         else:
-            self.bodies_label.setText("Click the bodies (in the window or the browser).")
+            self.bodies_label.setText(tr("Click the bodies (in the window or the browser)."))
 
     def _whole_bodies(self, selection):
         """The bodies selected AS bodies (a body's browser row, a body picked with the
@@ -466,7 +473,7 @@ class NewComponentPanel(taskui.Panel):
         self._timer.stop()
         name = self.name.text().strip()
         if not name:
-            self.message.setText("⚠ Type a name for the component.")
+            self.message.setText(tr("⚠ Type a name for the component."))
             return False
         parent = self.doc.getObject(self.parent_box.currentData() or "")
         if parent is not None and not components.is_component(parent):
@@ -476,7 +483,7 @@ class NewComponentPanel(taskui.Panel):
         try:
             if self.from_bodies.isChecked():
                 if not self.bodies:
-                    self.message.setText("⚠ Click at least one body, or untick From Bodies.")
+                    self.message.setText(tr("⚠ Click at least one body, or untick From Bodies."))
                     return False
                 parts = components.from_bodies(self.doc, self.bodies, parent=parent, label=name)
                 components.keep_root_origin(self.doc)  # (the root's last body went in it)
@@ -490,7 +497,7 @@ class NewComponentPanel(taskui.Panel):
                     sheetmetal_component.make_sheet_metal(part, self.rule_box.currentData())
             self.doc.recompute()
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
         # (read before the dialog closes: finished from elsewhere, a timeline drag or another
         # command, its widgets are gone at once and the component was left inactive with a
@@ -541,22 +548,22 @@ def open_new_component(parent=None, use_active=True):
 
 # -- Move to Component (a small dialog for the command; the browser moves directly) ------------
 class MoveToComponentPanel(taskui.Panel):
-    title = "Move to Component"
+    title = tr("Move to Component")
     icon = "new_component"
     last = None
 
     def __init__(self, doc, objs):
-        super().__init__(doc, "Move to Component")
+        super().__init__(doc, tr("Move to Component"))
         MoveToComponentPanel.last = self
         self.objs = list(objs)
         what = QtWidgets.QLabel(", ".join(o.Label for o in self.objs))
         what.setWordWrap(True)
-        self.layout.addRow("Moving", what)
+        self.layout.addRow(tr("Moving"), what)
         self.target = QtWidgets.QComboBox()
         self.target.setObjectName("Fission180MoveTarget")
         for label, obj in components.move_targets(doc, self.objs):
             self.target.addItem(label, obj.Name if obj is not None else "")
-        self.layout.addRow("Into", self.target)
+        self.layout.addRow(tr("Into"), self.target)
         self.finish_layout()
 
     def feature(self):
@@ -565,13 +572,13 @@ class MoveToComponentPanel(taskui.Panel):
     def accept(self):
         self._timer.stop()
         if self.target.count() == 0:
-            self.message.setText("⚠ There is no component to move this into.")
+            self.message.setText(tr("⚠ There is no component to move this into."))
             return False
         target = self.doc.getObject(self.target.currentData() or "")
         try:
             move_objects(self.doc, self.objs, target, transaction=False)
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
         self.cleanup()
         taskui._end_transaction(self.doc)
@@ -618,8 +625,8 @@ class _Command:
 
 
 class NewComponentCommand(_Command):
-    title = "New Component"
-    tip = "Create a component: a container for bodies, sketches and more components"
+    title = tr("New Component")
+    tip = tr("Create a component: a container for bodies, sketches and more components")
 
     def Activated(self):
         try:
@@ -629,8 +636,8 @@ class NewComponentCommand(_Command):
 
 
 class ActivateComponentCommand(_Command):
-    title = "Activate Component"
-    tip = "Make the selected component the active one (new work goes there)"
+    title = tr("Activate Component")
+    tip = tr("Make the selected component the active one (new work goes there)")
 
     def Activated(self):
         try:
@@ -641,7 +648,7 @@ class ActivateComponentCommand(_Command):
                 target = components.component_of(unit)
                 break
             if not units:
-                commands.tell("Select a component (or a body in it) to activate it.")
+                commands.tell(tr("Select a component (or a body in it) to activate it."))
                 return
             activate(target, doc)
         except Exception as exc:
@@ -649,15 +656,15 @@ class ActivateComponentCommand(_Command):
 
 
 class IsolateCommand(_Command):
-    title = "Isolate"
-    tip = "Show only the selected body or component"
+    title = tr("Isolate")
+    tip = tr("Show only the selected body or component")
 
     def Activated(self):
         try:
             doc = App.ActiveDocument
             units = _selected_units(doc)
             if not units:
-                commands.tell("Select a body or a component to isolate it.")
+                commands.tell(tr("Select a body or a component to isolate it."))
                 return
             isolate(units[0])
             refresh_panels()
@@ -666,8 +673,8 @@ class IsolateCommand(_Command):
 
 
 class UnisolateCommand(_Command):
-    title = "Exit Isolate"
-    tip = "Show again what Isolate hid"
+    title = tr("Exit Isolate")
+    tip = tr("Show again what Isolate hid")
 
     def Activated(self):
         try:
@@ -678,8 +685,8 @@ class UnisolateCommand(_Command):
 
 
 class ComponentsFromBodiesCommand(_Command):
-    title = "Create Components from Bodies"
-    tip = "Put each selected body into a component of its own"
+    title = tr("Create Components from Bodies")
+    tip = tr("Put each selected body into a component of its own")
 
     def Activated(self):
         try:
@@ -693,8 +700,8 @@ class ComponentsFromBodiesCommand(_Command):
 
 
 class MoveToComponentCommand(_Command):
-    title = "Move to Component"
-    tip = "Move the selected bodies or components into another component"
+    title = tr("Move to Component")
+    tip = tr("Move the selected bodies or components into another component")
 
     def Activated(self):
         try:
@@ -703,7 +710,7 @@ class MoveToComponentCommand(_Command):
                 return
             units = _selected_units(doc)
             if not units:
-                commands.tell("Select the bodies or components to move first.")
+                commands.tell(tr("Select the bodies or components to move first."))
                 return
             panel = MoveToComponentPanel(doc, units)
             Gui.Control.showDialog(panel)

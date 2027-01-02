@@ -17,8 +17,9 @@ import FreeCAD as App
 from . import align, align_core, bodies, doc_epoch, modify_common as mc, ui_icon_path, warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
 from .compat import QtWidgets
+from .i18n import tr
 
-OBJECTS = [("Bodies", "bodies"), ("Components", "components")]
+OBJECTS = [(tr("Bodies"), "bodies"), (tr("Components"), "components")]
 SNAP_PIXELS = 14.0  # a click this near a dot (on the screen) takes it; farther: the centre
 
 
@@ -169,7 +170,7 @@ def _unmove(frame, place):
 
 
 class AlignPanel(BodyPanel):
-    title = "Align"
+    title = tr("Align")
     icon = "align"
     needs_pick = (align.NeedsPick,)
 
@@ -190,7 +191,7 @@ class AlignPanel(BodyPanel):
         self._adopted = []
         self.squares = None
         self.snaps = None
-        super().__init__(doc, "Align" if feature is None else "Edit Align", feature is not None)
+        super().__init__(doc, tr("Align") if feature is None else tr("Edit Align"), feature is not None)
         self.target = feature
         self.squares = mc.PlaneSquares(self, self._take_plane)
         try:  # the dots of the face / edge under the mouse (Fusion's snap points)
@@ -210,19 +211,19 @@ class AlignPanel(BodyPanel):
 
     # -- form ----------------------------------------------------------------------------------
     def build_form(self):
-        self.objects, _ = self.combo("Objects", OBJECTS, self.options["objects"], self._typed)
-        self.selection_box("from", "From")
-        self.selection_box("to", "To")
+        self.objects, _ = self.combo(tr("Objects"), OBJECTS, self.options["objects"], self._typed)
+        self.selection_box("from", tr("From"), tr("Select"))
+        self.selection_box("to", tr("To"), tr("Select"))
         row = QtWidgets.QWidget()
         buttons = QtWidgets.QHBoxLayout(row)
         buttons.setContentsMargins(0, 0, 0, 0)
-        self.flip_button = QtWidgets.QPushButton("Flip")
+        self.flip_button = QtWidgets.QPushButton(tr("Flip"))
         self.flip_button.setObjectName("Fission180AlignFlip")
-        self.flip_button.setToolTip("Turn the result over (180 degrees)")
+        self.flip_button.setToolTip(tr("Turn the result over (180 degrees)"))
         self.flip_button.clicked.connect(lambda *_: self._guarded(self._flip))
-        self.angle_button = QtWidgets.QPushButton("Angle")
+        self.angle_button = QtWidgets.QPushButton(tr("Angle"))
         self.angle_button.setObjectName("Fission180AlignAngle")
-        self.angle_button.setToolTip("Turn the result 90 degrees about the To geometry")
+        self.angle_button.setToolTip(tr("Turn the result 90 degrees about the To geometry"))
         self.angle_button.clicked.connect(lambda *_: self._guarded(self._turn))
         buttons.addWidget(self.flip_button)
         buttons.addWidget(self.angle_button)
@@ -328,13 +329,14 @@ class AlignPanel(BodyPanel):
         if dot is not None:
             frame = align.at_point(frame, dot["point"], dot.get("axis"))
         if frame is None:
-            self.message.setText("Pick a corner, an edge, a face or a plane of what moves.")
+            self.message.setText(tr("Pick a corner, an edge, a face or a plane of what moves."))
             return
         thing = align.moving((obj, short), self.options["objects"])
         if thing is None:
             self.message.setText(
-                "That is not on a body%s."
-                % (" in a component" if self.options["objects"] == "components" else "")
+                tr("That is not on a body in a component.")
+                if self.options["objects"] == "components"
+                else tr("That is not on a body.")
             )
             return
         if self.options["objects"] == "components":
@@ -366,11 +368,11 @@ class AlignPanel(BodyPanel):
     def _pick_to(self, obj, short, point):
         thing = align.moving((obj, short), self.options["objects"])
         if thing is not None and thing is self.moving:
-            self.message.setText("That is on what moves. Pick the geometry it goes to.")
+            self.message.setText(tr("That is on what moves. Pick the geometry it goes to."))
             return
         frame = self._snapped(obj, short, align.frame_of(obj, short, point))
         if frame is None:
-            self.message.setText("Pick a corner, an edge, a face, a plane or an axis.")
+            self.message.setText(tr("Pick a corner, an edge, a face, a plane or an axis."))
             return
         self.options["to_pick"] = (obj, short, point)
         self.options["to_frame"] = frame
@@ -433,7 +435,7 @@ class AlignPanel(BodyPanel):
                 align.check(self.options)
             except align.AlignError as exc:
                 return str(exc)
-            return self.error or "Pick the From and the To geometry."
+            return self.error or tr("Pick the From and the To geometry.")
         return ""
 
     def remove_handles(self):
@@ -458,9 +460,9 @@ class AlignPanel(BodyPanel):
 class AlignCommand:
     def GetResources(self):
         return {
-            "MenuText": "Align",
-            "ToolTip": "Move a body or component so that a face, edge or point of it goes onto "
-            "another (Flip turns it over, Angle turns it 90 degrees)",
+            "MenuText": tr("Align"),
+            "ToolTip": tr("Move a body or component so that a face, edge or point of it goes onto "
+            "another (Flip turns it over, Angle turns it 90 degrees)"),
             "Pixmap": ui_icon_path("align"),
         }
 

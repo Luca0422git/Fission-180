@@ -22,10 +22,11 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, bodies_gui, design_units, mass_exact, material, pointer, properties_core
+from . import appearance_library, bodies, bodies_gui, design_units, mass_exact, material, pointer, properties_core
 from . import ui_icon_path, warn
 from .bodies_panel import BodyPanel, start as _start
 from .compat import QtCore, QtWidgets
+from .i18n import tfmt, tjoin, tr, trn
 
 MIME = "application/x-fission180-material"
 
@@ -146,7 +147,7 @@ WEIGH_S = 0.05  # seconds of volumes in one go
 
 
 class MaterialPanel(BodyPanel):
-    title = "Physical Material"
+    title = tr("Physical Material")
     icon = "material"
     needs_pick = ()
     planes_aside = True  # a click on a body behind a construction plane takes the body
@@ -162,7 +163,7 @@ class MaterialPanel(BodyPanel):
         self._volumes = {}  # body name -> (its shape, that shape's volume): _volume
         self._listed = []  # what is weighed (_show_masses)
         self._weigher = None  # the timer that goes on with them (_show_masses)
-        super().__init__(doc, "Physical Material")
+        super().__init__(doc, tr("Physical Material"))
         self.pending = []
         for obj, _s, _p in bodies_gui.selection_entries():
             body = material.owner_of(obj)
@@ -173,13 +174,13 @@ class MaterialPanel(BodyPanel):
         self._drop_widget = None
         self._install_drop()
         self.info.setText(
-            "Pick a material, then click bodies to make them of it (or drag it onto them)."
+            tr("Pick a material, then click bodies to make them of it (or drag it onto them).")
             if not self.pending
-            else "Pick a material for the selected bodies."
+            else tr("Pick a material for the selected bodies.")
         )
 
     def build_form(self):
-        self.layout.addRow(QtWidgets.QLabel("<b>In This Design</b>"))
+        self.layout.addRow(QtWidgets.QLabel(tr("<b>In This Design</b>")))
         self.design = QtWidgets.QListWidget()
         self.design.setFixedHeight(90)
         self.design.itemClicked.connect(lambda item: self._guarded(lambda: self._clicked(item)))
@@ -187,10 +188,10 @@ class MaterialPanel(BodyPanel):
             lambda item: self._guarded(lambda: self.edit_or_copy(item.data(QtCore.Qt.UserRole)))
         )
         self.layout.addRow(self.design)
-        self.layout.addRow(QtWidgets.QLabel("<b>Library</b>"))
+        self.layout.addRow(QtWidgets.QLabel(tr("<b>Library</b>")))
         self.search = QtWidgets.QLineEdit()
         self.search.setObjectName("Fission180MaterialPanelSearch")
-        self.search.setPlaceholderText("Search")
+        self.search.setPlaceholderText(tr("Search"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(lambda *_: self._guarded(self._fill_library))
         # Enter in the search box must not reach the task panel (it would press OK).
@@ -216,17 +217,17 @@ class MaterialPanel(BodyPanel):
         self.layout.addRow(self.found)
         self._fill_library()
         # Edit a Copy: library materials are read-only (Fusion), a copy gets its own density.
-        self.copy_box = QtWidgets.QGroupBox("Edit a Copy")
+        self.copy_box = QtWidgets.QGroupBox(tr("Edit a Copy"))
         self.copy_box.setObjectName("Fission180MaterialCopyBox")
         form = QtWidgets.QFormLayout(self.copy_box)
         self.copy_of = QtWidgets.QLabel("")
-        form.addRow("Copy of", self.copy_of)
+        form.addRow(tr("Copy of"), self.copy_of)
         self.copy_name = QtWidgets.QLineEdit()
         self.copy_name.setObjectName("Fission180MaterialCopyName")
-        form.addRow("Name", self.copy_name)
+        form.addRow(tr("Name"), self.copy_name)
         self.copy_density = QtWidgets.QLineEdit()
         self.copy_density.setObjectName("Fission180MaterialCopyDensity")
-        form.addRow("Density (g/cm³)", self.copy_density)
+        form.addRow(tr("Density (g/cm³)"), self.copy_density)
         self._copy_enter = _EnterStays()
         self.copy_name.installEventFilter(self._copy_enter)
         self.copy_density.installEventFilter(self._copy_enter)
@@ -239,10 +240,10 @@ class MaterialPanel(BodyPanel):
             form.addRow(label, box)
             self.copy_values[prop] = box
         row = QtWidgets.QHBoxLayout()
-        self.copy_create = QtWidgets.QPushButton("Create")
+        self.copy_create = QtWidgets.QPushButton(tr("Create"))
         self.copy_create.setObjectName("Fission180MaterialCopyCreate")
         self.copy_create.clicked.connect(lambda *_: self._guarded(self.create_copy))
-        self.copy_cancel = QtWidgets.QPushButton("Close")
+        self.copy_cancel = QtWidgets.QPushButton(tr("Close"))
         self.copy_cancel.clicked.connect(lambda *_: self.copy_box.setVisible(False))
         row.addWidget(self.copy_create)
         row.addWidget(self.copy_cancel)
@@ -252,11 +253,11 @@ class MaterialPanel(BodyPanel):
         self.layout.addRow(self.copy_box)
         self.chosen = QtWidgets.QLabel("")
         self.chosen.setStyleSheet("color: #b8c7d9;")
-        self.layout.addRow("Material", self.chosen)
+        self.layout.addRow(tr("Material"), self.chosen)
         self.masses = QtWidgets.QLabel("")
         self.masses.setWordWrap(True)
         self.masses.setStyleSheet("color: #b8c7d9;")
-        self.layout.addRow("Mass", self.masses)
+        self.layout.addRow(tr("Mass"), self.masses)
 
     def _fill_library(self):
         """The library list: every material, or the ones the search box asks for."""
@@ -271,14 +272,13 @@ class MaterialPanel(BodyPanel):
             item = QtWidgets.QListWidgetItem(label)
             item.setData(QtCore.Qt.UserRole, row["key"])
             item.setToolTip(
-                "%s (%s). Double-click to make a copy of your own with another density."
-                % (row["label"], row["group"])
+                tr("{material} ({group}). Double-click to make a copy of your own with another density.", material=row["label"], group=row["group"])
             )
             self.library.addItem(item)
         if text and not rows:
-            self.found.setText('No material called "%s". Try fewer letters.' % text)
+            self.found.setText(tr('No material called "{name}". Try fewer letters.', name=text))
         else:
-            self.found.setText("%d materials" % len(rows) if text else "")
+            self.found.setText(trn("{n} material", "{n} materials", len(rows)) if text else "")
 
     def _fill_design(self):
         self.design.clear()
@@ -289,8 +289,8 @@ class MaterialPanel(BodyPanel):
         for (key, label), found in sorted(used.items(), key=lambda kv: kv[0][1]):
             names = ", ".join(material.body_name(b) for b in found[:4])
             if len(found) > 4:
-                names += " and %d more" % (len(found) - 4)
-            item = QtWidgets.QListWidgetItem("%s  (%s)" % (label, names))
+                names = trn("{bodies} and {n} more", "{bodies} and {n} more", len(found) - 4, bodies=names)
+            item = QtWidgets.QListWidgetItem(tfmt("{material}  ({bodies})", material=label, bodies=names))
             item.setData(QtCore.Qt.UserRole, key or material.DEFAULT_KEY)
             self.design.addItem(item)
         self._show_masses()
@@ -318,17 +318,18 @@ class MaterialPanel(BodyPanel):
                         continue
                     worked = True  # (one at least, each time)
                 # material.mass(body), with the body's volume kept (_volume)
-                rows.append("%s: %s (%s)" % (name, _mass_text(self._volume(body) * rho, unit), label))
+                mass = _mass_text(self._volume(body) * rho, unit)
+                rows.append(tfmt("{body}: {mass} ({material})", body=name, mass=mass, material=label))
             except ReferenceError:
                 continue  # (the body has gone since: an undo)
         if waiting:
-            rows.append("%d more: being worked out..." % waiting)
+            rows.append(trn("{n} more: being worked out...", "{n} more: being worked out...", waiting))
             if self._weigher is None:
                 self._weigher = QtCore.QTimer(self.masses)
                 self._weigher.setSingleShot(True)
                 self._weigher.timeout.connect(lambda: self._closed or self._guarded(self._weigh))
             self._weigher.start(0)
-        self.masses.setText("\n".join(rows))
+        self.masses.setText(tjoin("\n", rows))
 
     def _weighed(self, body):
         kept = self._volumes.get(body.Name)
@@ -363,8 +364,8 @@ class MaterialPanel(BodyPanel):
         menu = QtWidgets.QMenu(self.library)
         menu.setObjectName("Fission180MaterialMenu")
         if (material.entry(key) or {}).get("uuid"):  # one of the user's own: editable
-            menu.addAction("Edit", lambda: self._guarded(lambda: self.edit_own(key)))
-        menu.addAction("Edit a Copy", lambda: self._guarded(lambda: self.edit_copy(key)))
+            menu.addAction(tr("Edit"), lambda: self._guarded(lambda: self.edit_own(key)))
+        menu.addAction(tr("Edit a Copy"), lambda: self._guarded(lambda: self.edit_copy(key)))
         menu.exec(self.library.viewport().mapToGlobal(pos))
 
     def edit_or_copy(self, key):
@@ -383,14 +384,14 @@ class MaterialPanel(BodyPanel):
             return
         self.edit_copy(key)
         self.copy_mode = "edit"
-        self.copy_box.setTitle("Edit")
+        self.copy_box.setTitle(tr("Edit"))
         self.copy_of.setText(row["label"])
         self.copy_name.setText(row["label"])
         self.copy_name.setReadOnly(True)
-        self.copy_create.setText("Apply")
+        self.copy_create.setText(tr("Apply"))
         self.info.setText(
-            "%s is one of your own materials: what you change here changes on every body made "
-            "of it (one undo step). Apply." % row["label"]
+            tr("{material} is one of your own materials: what you change here changes on every body made "
+            "of it (one undo step). Apply.", material=row["label"])
         )
 
     def edit_copy(self, key):
@@ -398,16 +399,16 @@ class MaterialPanel(BodyPanel):
         if row is None:
             return
         self.copy_mode = "copy"
-        self.copy_box.setTitle("Edit a Copy")
+        self.copy_box.setTitle(tr("Edit a Copy"))
         self.copy_name.setReadOnly(False)
-        self.copy_create.setText("Create")
+        self.copy_create.setText(tr("Create"))
         self.copy_base = key
         self.copy_of.setText(row["label"])
         taken = material.taken_names()
         name, number = "%s (1)" % row["label"], 1
         while name.lower() in taken:
             number += 1
-            name = "%s (%d)" % (row["label"], number)
+            name = "%s (%d)" % (row["label"], number)  # stays-english (a name of its own)
         self.copy_name.setText(name)
         rho = material.density_of(key)
         self.copy_density.setText("%.4g" % (rho * 1e6) if rho is not None else "")
@@ -417,8 +418,8 @@ class MaterialPanel(BodyPanel):
         self.copy_box.setVisible(True)
         self.message.setText("")
         self.info.setText(
-            "Library materials cannot be changed. Give the copy a name, a density and, for "
-            "Simulation, its stiffness, strength and thermal values, then Create."
+            tr("Library materials cannot be changed. Give the copy a name, a density and, for "
+            "Simulation, its stiffness, strength and thermal values, then Create.")
         )
         self.copy_density.setFocus()
         self.copy_density.selectAll()
@@ -441,7 +442,7 @@ class MaterialPanel(BodyPanel):
                 {prop: box.text() for prop, box in self.copy_values.items()},
             )
         except material.MaterialError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return
         self.message.setText("")
         self.copy_box.setVisible(False)
@@ -453,7 +454,7 @@ class MaterialPanel(BodyPanel):
             self.library.setCurrentItem(item)
             self.library.scrollToItem(item)
             self._clicked(item)
-        self.note.setText("%s made: it is under My Materials" % made["label"])
+        self.note.setText(tr("{material} made: it is under My Materials", material=made["label"]))
 
     def after_close(self, ok):
         super().after_close(ok)
@@ -476,7 +477,7 @@ class MaterialPanel(BodyPanel):
                 dialog_doc=self.doc,
             )
         except material.MaterialError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return
         self.message.setText("")
         self.copy_box.setVisible(False)
@@ -487,8 +488,12 @@ class MaterialPanel(BodyPanel):
             pass
         self._show_masses()
         self.note.setText(
-            "%s changed: %d bod%s made of it"
-            % (row["label"], len(changed), "y" if len(changed) == 1 else "ies")
+            trn(
+                "{material} changed: {n} body made of it",
+                "{material} changed: {n} bodies made of it",
+                len(changed),
+                material=row["label"],
+            )
         )
 
     def _clicked(self, item):
@@ -498,7 +503,7 @@ class MaterialPanel(BodyPanel):
             return
         self.key = key
         self.chosen.setText(row["label"])
-        self.info.setText("Click bodies to make them of %s." % row["label"])
+        self.info.setText(tr("Click bodies to make them of {material}.", material=row["label"]))
         if self.pending:
             pending, self.pending = self.pending, []
             for body in pending:
@@ -511,7 +516,7 @@ class MaterialPanel(BodyPanel):
         if self.key is None:
             if body not in self.pending:
                 self.pending.append(body)
-            self.message.setText("Pick a material first, then click.")
+            self.message.setText(tr("Pick a material first, then click."))
             return
         self.message.setText("")
         self._give(body)
@@ -520,7 +525,7 @@ class MaterialPanel(BodyPanel):
         try:
             material.assign(body, self.key)
         except material.MaterialError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return
         if body not in self.touched:
             self.touched.append(body)
@@ -532,12 +537,15 @@ class MaterialPanel(BodyPanel):
         except Exception as exc:
             warn("appearance: %s" % exc)
         self._fill_design()
-        text = "%s: %s" % (material.body_name(body), material.entry(self.key)["label"])
+        values = {"body": material.body_name(body), "material": material.entry(self.key)["label"]}
+        text = tfmt("{body}: {material}", **values)
         try:
             from . import appearance
 
-            if appearance.get(body).get("body"):
-                text += " (it keeps its Appearance, %s)" % appearance.get(body)["body"]["label"]
+            own = appearance.get(body).get("body")
+            if own:
+                look = appearance_library.name_of(own)
+                text = tr("{body}: {material} (it keeps its Appearance, {look})", look=look, **values)
         except Exception:
             pass
         self.note.setText(text)
@@ -604,8 +612,8 @@ class MaterialPanel(BodyPanel):
             targets = [body] if body is not None else []
         if not targets:
             self.message.setText(
-                "⚠ Drop the material on a body's or a component's row (or on the part in the "
-                "3D view): that row has no body."
+                tr("⚠ Drop the material on a body's or a component's row (or on the part in the "
+                "3D view): that row has no body.")
             )
             return False
         self.key = key
@@ -616,8 +624,13 @@ class MaterialPanel(BodyPanel):
         if components.is_component(obj):
             count = len(targets)
             self.note.setText(
-                "%s: %s on %d bod%s"
-                % (obj.Label, row["label"], count, "y" if count == 1 else "ies")
+                trn(
+                    "{component}: {material} on {n} body",
+                    "{component}: {material} on {n} bodies",
+                    count,
+                    component=obj.Label,
+                    material=row["label"],
+                )
             )
         return True
 
@@ -634,7 +647,7 @@ class MaterialPanel(BodyPanel):
         obj = self.doc.getObject(info["Object"]) if info and info.get("Object") else None
         body = material.owner_of(obj)
         if body is None:
-            self.message.setText("⚠ Drop the material on a body: nothing was there.")
+            self.message.setText(tr("⚠ Drop the material on a body: nothing was there."))
             return False
         self.key = key
         self.chosen.setText(row["label"])
@@ -655,9 +668,9 @@ def _mass_text(kg, unit="mm"):
 class MaterialCommand:
     def GetResources(self):
         return {
-            "MenuText": "Physical Material",
-            "ToolTip": "Say what bodies are made of (steel, aluminium, plastics...): their "
-            "mass and look follow",
+            "MenuText": tr("Physical Material"),
+            "ToolTip": tr("Say what bodies are made of (steel, aluminium, plastics...): their "
+            "mass and look follow"),
             "Pixmap": ui_icon_path("material"),
         }
 

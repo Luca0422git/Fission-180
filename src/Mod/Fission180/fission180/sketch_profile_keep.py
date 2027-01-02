@@ -27,6 +27,7 @@ import FreeCAD as App
 
 from . import sketch_area_id as area_id
 from . import sketch_area_id_core as core
+from .i18n import tr
 
 NATIVE = (
     "PartDesign::AdditivePipe",
@@ -94,7 +95,7 @@ class ProfileCurves:
     def execute(self, obj):
         sketch = sketch_of(obj)
         if sketch is None:
-            raise ValueError("Its sketch is gone. Edit it and pick a new profile.")
+            raise ValueError(tr("Its sketch is gone. Edit it and pick a new profile."))
         subs = [sub for _s, subs in obj.Areas for sub in subs if sub]
         shape = outlines(sketch, subs, obj.Around)
         obj.Placement = sketch.Placement
@@ -126,7 +127,7 @@ def outlines(sketch, subs, around=()):
         name, missing = area_id.clean(sub)
         number = int(name[len(area_id.PREFIX) :] or 0) if name.startswith(area_id.PREFIX) else 0
         if missing or not 0 < number <= len(areas):
-            raise ValueError("Sub shape not found: %s.%s" % (sketch.Name, name))
+            raise ValueError(tr("Sub shape not found: {sketch}.{name}", sketch=sketch.Name, name=name))
         faces.append(areas[number - 1])
     if len(faces) > 1:
         # (a line drawn across an area: its pieces are the one area that was picked)

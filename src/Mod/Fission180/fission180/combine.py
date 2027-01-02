@@ -33,6 +33,7 @@ import FreeCAD as App
 
 from . import bodies, stood
 from .piecewise import in_pieces
+from .i18n import tr
 
 TYPE = "PartDesign::FeaturePython"
 FISSION180_TYPE = "Combine"
@@ -72,6 +73,43 @@ def is_combine(obj):
 
 
 # -- the feature ---------------------------------------------------------------------------------
+def _nothing_left(target, tools):
+    """Which body is cut by which, for a Cut that takes everything (names, "" and [] for bodies that are gone)."""
+    if not target:
+        return tr(
+            "Cut would leave nothing of the target body: it lies wholly inside {tools}. The target is "
+            "the body that is cut and kept (the first one picked), the tools are what "
+            "is taken out of it: to cut it out of {tool} instead, pick them the other "
+            "way round.",
+            tools=_and(tools) or tr("the tool bodies"),
+            tool=_and(tools) or tr("the tool body"),
+        )
+    if not tools:
+        return tr(
+            "Cut would leave nothing of {target}: it lies wholly inside the tool bodies. The target is "
+            "the body that is cut and kept (the first one picked), the tools are what "
+            "is taken out of it: to cut {target} out of the tool body instead, pick them the other "
+            "way round.",
+            target=target,
+        )
+    return tr(
+        "Cut would leave nothing of {target}: it lies wholly inside {tools}. The target is "
+        "the body that is cut and kept (the first one picked), the tools are what "
+        "is taken out of it: to cut {target} out of {tools} instead, pick them the other "
+        "way round.",
+        target=target,
+        tools=_and(tools),
+    )
+
+
+def _and(names):
+    """" and ".join(names), for every language."""
+    said = names[0] if names else ""
+    for name in names[1:]:
+        said = tr("{names} and {last}", names=said, last=name)
+    return said
+
+
 class CombineFeature:
     """Saved in files as "fission180.combine.CombineFeature": keep the name and properties."""
 
@@ -87,6 +125,7 @@ class CombineFeature:
                 return True
             return False
 
+        # no-tr: begin
         if add("App::PropertyEnumeration", "Operation", "Join, Cut or Intersect"):
             obj.Operation = ENUMS
             obj.Operation = "Join"
@@ -96,6 +135,7 @@ class CombineFeature:
         add("App::PropertyBool", "NewBody", "The result is a new body")
         add("App::PropertyBool", "KeepTools", "The tool bodies stay in the design")
         if add("App::PropertyBool", "Refine", "Merge faces that end up in one plane, like Fusion"):
+            # no-tr: end
             obj.Refine = True
         if "FrozenTools" not in obj.PropertiesList:
             # Tool bodies deleted later (Fission 180's Delete): kept as they were, so the Combine
@@ -143,18 +183,7 @@ class CombineFeature:
                 # picked first, was the target, and it lies wholly inside the wall)
                 target = bodies.body_of(base_obj) if base_obj is not None else None
                 names = [b.Label for b in (bodies.body_of(t) for t in tools) if b is not None]
-                raise CombineError(
-                    "Cut would leave nothing of %s: it lies wholly inside %s. The target is "
-                    "the body that is cut and kept (the first one picked), the tools are what "
-                    "is taken out of it: to cut %s out of %s instead, pick them the other "
-                    "way round."
-                    % (
-                        target.Label if target is not None else "the target body",
-                        " and ".join(names) or "the tool bodies",
-                        target.Label if target is not None else "it",
-                        " and ".join(names) or "the tool body",
-                    )
-                )
+                raise CombineError(_nothing_left(target.Label if target is not None else "", names))
             raise
         obj.Shape = bodies.to_local(shape, body)
 
@@ -168,8 +197,8 @@ class CombineFeature:
             base = bodies.as_result(_as_kept(frozen_target), refine=False)
         else:
             raise CombineError(
-                "There is no solid in the target body to combine with. Edit the Combine and "
-                "pick the target body again."
+                tr("There is no solid in the target body to combine with. Edit the Combine and "
+                "pick the target body again.")
             )
         shapes = [bodies.global_shape(t) for t in tools]
         if getattr(obj, "OwnFrames", False):
@@ -184,7 +213,7 @@ class CombineFeature:
             shapes += _as_kept(frozen)
         if not shapes:
             raise CombineError(
-                "Its tool bodies are gone (deleted?). Edit the Combine and pick the tool bodies."
+                tr("Its tool bodies are gone (deleted?). Edit the Combine and pick the tool bodies.")
             )
         return base, shapes
 
@@ -217,7 +246,7 @@ def combine_shapes(base, tools, operation):
     from . import boolean_guard, shape_checks
 
     if operation not in OPERATIONS:
-        raise CombineError("Unknown operation %r." % operation)
+        raise CombineError("Unknown operation %r." % (operation,))  # no-tr
     try:
         # checked: a cut never adds material, a join keeps every body... (else tried again,
         # with a fuzzy value and one tool at a time; refused when every way goes wrong)
@@ -225,15 +254,15 @@ def combine_shapes(base, tools, operation):
     except boolean_guard.BooleanRefused as exc:
         raise CombineError(str(exc))
     except Exception as exc:
-        raise CombineError("The bodies cannot be combined: %s" % exc)
+        raise CombineError(tr("The bodies cannot be combined: {error}", error=exc))
     solids = bodies.solids_of(result)
     if not solids:
         if operation == "intersect":
             raise CombineError(
-                "The bodies do not overlap, so Intersect would leave nothing. Pick tool bodies "
-                "that overlap the target body."
+                tr("The bodies do not overlap, so Intersect would leave nothing. Pick tool bodies "
+                "that overlap the target body.")
             )
-        raise CombineError("Cut would leave nothing of the target body.")
+        raise CombineError(tr("Cut would leave nothing of the target body."))
     yield
     if not shape_checks.is_valid(result):  # (the guard may just have asked)
         yield
@@ -585,23 +614,26 @@ def check(options):
     tools = [t for t in options["tools"] if t is not None]
     kept = options.get("frozen_target") and options.get("new_body")
     if target is None and not kept:
-        raise NeedsPick("Select the target body: the body that is changed.")
+        raise NeedsPick(tr("Select the target body: the body that is changed."))
     if not tools and not options.get("frozen"):
-        raise NeedsPick("Select the tool bodies: the bodies that change the target.")
+        raise NeedsPick(tr("Select the tool bodies: the bodies that change the target."))
     if options["operation"] not in OPERATIONS:
-        raise CombineError("Pick Join, Cut or Intersect.")
+        raise CombineError(tr("Pick Join, Cut or Intersect."))
     if any(t is target for t in tools):
-        raise CombineError("The target body cannot be one of its own tool bodies.")
+        raise CombineError(tr("The target body cannot be one of its own tool bodies."))
     for body in ([target] if target is not None else []) + tools:
         if not bodies.has_solid(body):
             from . import surfmod
 
             if surfmod.is_surface_body(body):  # Fusion combines solids only (surface-4)
                 raise CombineError(
-                    "%s is a surface body: Combine works on solids. Join surfaces with Stitch "
-                    "(SURFACE > MODIFY), or make it a solid with Thicken." % body.Label
+                    tr(
+                        "{body} is a surface body: Combine works on solids. Join surfaces with Stitch "
+                        "(SURFACE > MODIFY), or make it a solid with Thicken.",
+                        body=body.Label,
+                    )
                 )
-            raise CombineError("%s has no solid to combine." % body.Label)
+            raise CombineError(tr("{body} has no solid to combine.", body=body.Label))
 
 
 def _tool_steps(options, feature):
@@ -663,7 +695,7 @@ def build(options, feature=None, name="Combine"):
     _set(feature, "KeepTools", bool(options["keep_tools"]))
     _set(feature, "NewBody", bool(options["new_body"]))
     if options.get("own_frames") and "OwnFrames" not in feature.PropertiesList:
-        text = "The tools as they stand in their own components"
+        text = "The tools as they stand in their own components"  # no-tr
         feature.addProperty("App::PropertyBool", "OwnFrames", "Combine", text)
         feature.OwnFrames = True
     if not options.get("frozen") and frozen_count(feature):

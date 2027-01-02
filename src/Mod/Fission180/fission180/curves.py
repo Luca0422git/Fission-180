@@ -20,6 +20,7 @@ import math
 import FreeCAD as App
 
 from . import stood
+from .i18n import tr, trn
 
 TOL = 1e-6
 
@@ -100,7 +101,7 @@ def refs_edges(refs):
         edge = edge_of(obj, sub)
         if edge is None:
             raise CurveError(
-                "A curve picked from %s is gone. Pick the curve again." % getattr(obj, "Label", "?")
+                tr("A curve picked from {name} is gone. Pick the curve again.", name=getattr(obj, "Label", "?"))
             )
         edges.append(edge)
     return edges
@@ -118,7 +119,7 @@ def label(refs):
         return ""
     names = sorted({obj.Label for obj, _ in refs})
     count = len(refs)
-    return "%d curve%s (%s)" % (count, "" if count == 1 else "s", ", ".join(names))
+    return trn("{n} curve ({names})", "{n} curves ({names})", count, names=", ".join(names))
 
 
 # -- later steps that use a sweep / loft rebuilt as another kind of feature -----------------
@@ -286,7 +287,7 @@ def relink_users(old, new, sure=False, users=None):
 # and a lost one is found again there (refind.py: the same kind of curve or surface, facing
 # the same way, and only when there is no doubt which one it is).
 MEMORY = "Fission180LinkMemory"
-COPY_GONE = "the pattern no longer makes the copy it was on"
+COPY_GONE = "the pattern no longer makes the copy it was on"  # no-tr (the log's words)
 
 
 def _single(value):
@@ -399,7 +400,7 @@ def refind(feature, props, memory=MEMORY, exact=False, copies=False):
                     elif name is not None and exact:
                         name = None
                     elif name is not None and name != sub:
-                        finder.tell(feature, linked, short, finder.Found(name, "on its copy"))
+                        finder.tell(feature, linked, short, finder.Found(name, "on its copy"))  # no-tr
                         taken.add(name)
                     if name is not None:
                         if name != sub:
@@ -652,20 +653,23 @@ class Path:
 
         edges = [e for e in edges if e is not None and e.Length > TOL]
         if not edges:
-            raise CurveError("Pick a curve: click a sketch line or an edge of the part.")
+            raise CurveError(tr("Pick a curve: click a sketch line or an edge of the part."))
         try:
             groups = Part.sortEdges(edges, 1e-5)
         except Exception:
             groups = [edges]
         if len(groups) != 1:
             raise CurveError(
-                "The picked curves are not one connected line (%d separate pieces). Pick curves "
-                "that join end to end." % len(groups)
+                trn(
+                    "The picked curves are not one connected line ({n} separate piece). Pick curves that join end to end.",
+                    "The picked curves are not one connected line ({n} separate pieces). Pick curves that join end to end.",
+                    len(groups),
+                )
             )
         try:
             wire = Part.Wire(groups[0])
         except Exception as exc:
-            raise CurveError("The picked curves do not join into one line: %s" % exc)
+            raise CurveError(tr("The picked curves do not join into one line: {error}", error=exc))
         ordered = list(wire.OrderedEdges)
         verts = list(wire.OrderedVertexes)
         current = verts[0].Point if verts else ordered[0].valueAt(ordered[0].FirstParameter)
@@ -796,7 +800,7 @@ class Path:
         s0 = max(0.0, s0)
         s1 = min(self.length, s1)
         if s1 - s0 < TOL:
-            raise CurveError("The sweep would be too short. Make the distance bigger.")
+            raise CurveError(tr("The sweep would be too short. Make the distance bigger."))
         pieces = []
         for i, edge in enumerate(self.edges):
             a, b = self.starts[i], self.starts[i] + self.lengths[i]
@@ -882,7 +886,7 @@ def twist_guide(path, turn, radius):
     import Part
 
     if abs(turn) < 1e-12:
-        raise CurveError("no twist")
+        raise CurveError("no twist")  # no-tr
     if path.is_straight():
         pitch = path.length * 360.0 / abs(turn)
         helix = Part.makeHelix(pitch, path.length, radius, 0.0, turn < 0)

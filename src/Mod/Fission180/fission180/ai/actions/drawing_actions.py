@@ -3707,7 +3707,7 @@ def _annotation_facts(obj):
         entry["kind"] = (
             "bend_note" if drawing.kind(obj) == flatpattern_drawing.NOTE_TYPE else "text"
         )
-        entry["text"] = "\n".join(obj.Text)
+        entry["text"] = "\n".join(map(drawing.core.said_line, obj.Text))
         entry["at"] = [aicore.r(drawing._value(obj.X), 2), aicore.r(drawing._value(obj.Y), 2)]
         return entry
     entry["kind"] = drawing.kind(obj) or "other"

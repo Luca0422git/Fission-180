@@ -27,6 +27,7 @@ from . import transactions
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
 from .neon_scene_core import Live
+from .i18n import tfmt, tjoin, tr, trn
 
 GHOST = Live((0.55, 0.68, 0.85), "ghost")  # a faint blue-grey: the original, under the rebuild
 GHOST_GLOW = Live((0.16, 0.20, 0.26), "ghost_glow")
@@ -334,15 +335,18 @@ def current_reference(doc=None, quiet=False):
             if len(going) > 1:  # (the AI's words name ids; a person picks a body)
                 targets = [rebuild.target_of(r) for r in going]
                 commands.tell(
-                    "%d rebuilds are going on (%s): select the rebuilt body you mean first."
-                    % (len(going), ", ".join(t.Label for t in targets if t is not None))
+                    trn(
+                        "{n} rebuild is going on ({bodies}): select the rebuilt body you mean first.",
+                        "{n} rebuilds are going on ({bodies}): select the rebuilt body you mean first.",
+                        len(going), bodies=", ".join(t.Label for t in targets if t is not None),
+                    )
                 )
             else:
                 commands.tell(rebuild_core.person_words(str(exc)))
         return None
     if ref is None and not quiet:
         commands.tell(
-            "No rebuild is going on: right-click a body > Rebuild with Timeline (AI)... first."
+            tr("No rebuild is going on: right-click a body > Rebuild with Timeline (AI)... first.")
         )
     return ref
 
@@ -359,7 +363,7 @@ def start_for(source):
     if going and rebuild.target_of(existing) is not None:
         offer_message(existing)
         return existing
-    doc.openTransaction("Rebuild with Timeline")
+    doc.openTransaction(tr("Rebuild with Timeline"))
     try:
         ref = _busy(rebuild.start, doc, source)
     except rebuild.RebuildError as exc:
@@ -379,7 +383,7 @@ def start_for(source):
 _LAST = {"refused": None, "message": None, "dialog": None}
 
 
-@busy.says("Rebuilding the part as steps")
+@busy.says(tr("Rebuilding the part as steps"))
 def _busy(fn, *args):
     """fn(*args) under the wait cursor: a mesh made into a solid, or a compare of a big part,
     takes seconds."""
@@ -402,7 +406,7 @@ def _say_refused(text):
     log("Rebuild with Timeline refused: %s" % text)
     box = QtWidgets.QMessageBox(Gui.getMainWindow())
     box.setObjectName("Fission180RebuildRefused")
-    box.setWindowTitle("Rebuild with Timeline")
+    box.setWindowTitle(tr("Rebuild with Timeline"))
     box.setIcon(QtWidgets.QMessageBox.Information)
     box.setText(text)
     box.setStandardButtons(QtWidgets.QMessageBox.Ok)
@@ -455,8 +459,8 @@ def offer_message(ref):
             chat.input.setTextCursor(cursor)
             # (beta 3 QA: nothing said the message waits for the person; a beginner waited)
             commands.tell(
-                "The message for the AI is ready in the chat (AI panel): read it, then press "
-                "Send."
+                tr("The message for the AI is ready in the chat (AI panel): read it, then press "
+                "Send.")
             )
             return "chat"
         except Exception as exc:
@@ -473,17 +477,16 @@ class NoChatDialog(QtWidgets.QDialog):
     def __init__(self, ref, text):
         super().__init__(Gui.getMainWindow())
         self.setObjectName("Fission180RebuildNoAI")
-        self.setWindowTitle("Rebuild with Timeline (AI)")
+        self.setWindowTitle(tr("Rebuild with Timeline (AI)"))
         self.setMinimumWidth(520)
         column = QtWidgets.QVBoxLayout(self)
         target = rebuild.target_of(ref)
         intro = QtWidgets.QLabel(
-            "%s is now the reference (shown faint), and the empty body %s is ready for the "
+            tr("{body} is now the reference (shown faint), and the empty body {rebuilt} is ready for the "
             "new steps.\n\nNo AI is set up in Fission 180's chat. To let an AI app rebuild it "
             "(Claude Desktop, Gemini CLI, Claude Code...):\n"
             "  1. Add the app (Add an AI...) and turn AI control on in the AI panel.\n"
-            "  2. Paste this message into the app (it is already copied). You can change it."
-            % (ref.SourceLabel, target.Label if target is not None else "(rebuilt)")
+            "  2. Paste this message into the app (it is already copied). You can change it.", body=ref.SourceLabel, rebuilt=target.Label if target is not None else tr("(rebuilt)"))
         )
         intro.setWordWrap(True)
         intro.setObjectName("Fission180RebuildNoAIText")
@@ -493,16 +496,16 @@ class NoChatDialog(QtWidgets.QDialog):
         self.text.setMinimumHeight(130)
         column.addWidget(self.text)
         row = QtWidgets.QHBoxLayout()
-        self.copy_button = QtWidgets.QPushButton("Copy Message")
+        self.copy_button = QtWidgets.QPushButton(tr("Copy Message"))
         self.copy_button.setObjectName("Fission180RebuildCopy")
         self.copy_button.clicked.connect(self.copy)
         row.addWidget(self.copy_button)
-        self.add_button = QtWidgets.QPushButton("Add an AI...")
+        self.add_button = QtWidgets.QPushButton(tr("Add an AI..."))
         self.add_button.setObjectName("Fission180RebuildAddAI")
         self.add_button.clicked.connect(self._add_ai)
         row.addWidget(self.add_button)
         row.addStretch(1)
-        self.close_button = QtWidgets.QPushButton("Close")
+        self.close_button = QtWidgets.QPushButton(tr("Close"))
         self.close_button.setObjectName("Fission180RebuildClose")
         self.close_button.setDefault(True)
         self.close_button.clicked.connect(self.accept)
@@ -514,7 +517,7 @@ class NoChatDialog(QtWidgets.QDialog):
         try:
             QtWidgets.QApplication.clipboard().setText(self.text.toPlainText())
             if not quiet:
-                commands.tell("Copied: paste it into the AI app.")
+                commands.tell(tr("Copied: paste it into the AI app."))
         except Exception as exc:
             warn("rebuild: %s" % exc)
 
@@ -547,7 +550,7 @@ class CompareDialog(QtWidgets.QDialog):
     def __init__(self, ref):
         super().__init__(Gui.getMainWindow())
         self.setObjectName("Fission180RebuildCompare")
-        self.setWindowTitle("Compare with Reference")
+        self.setWindowTitle(tr("Compare with Reference"))
         self.setMinimumWidth(480)
         self.ref = ref
         self.data = None
@@ -570,21 +573,21 @@ class CompareDialog(QtWidgets.QDialog):
         self.table = QtWidgets.QTreeWidget()
         self.table.setObjectName("Fission180RebuildDifferences")
         self.table.setColumnCount(3)
-        self.table.setHeaderLabels(["", "What", "Volume"])
+        self.table.setHeaderLabels(["", tr("What"), tr("Volume")])
         self.table.setRootIsDecorated(False)
         self.table.setMinimumHeight(140)
         column.addWidget(self.table)
         row = QtWidgets.QHBoxLayout()
-        self.again = QtWidgets.QPushButton("Compare Again")
+        self.again = QtWidgets.QPushButton(tr("Compare Again"))
         self.again.setObjectName("Fission180RebuildCompareAgain")
         self.again.clicked.connect(self.refresh)
         row.addWidget(self.again)
-        self.finish_button = QtWidgets.QPushButton("Finish Rebuild...")
+        self.finish_button = QtWidgets.QPushButton(tr("Finish Rebuild..."))
         self.finish_button.setObjectName("Fission180RebuildCompareFinish")
         self.finish_button.clicked.connect(self._finish)
         row.addWidget(self.finish_button)
         row.addStretch(1)
-        self.close_button = QtWidgets.QPushButton("Close")
+        self.close_button = QtWidgets.QPushButton(tr("Close"))
         self.close_button.setObjectName("Fission180RebuildCompareClose")
         self.close_button.clicked.connect(self.reject)
         row.addWidget(self.close_button)
@@ -597,7 +600,7 @@ class CompareDialog(QtWidgets.QDialog):
             self.data = _busy(rebuild.compare, self.ref, None, {"show": True})
         except rebuild.RebuildError as exc:
             self.data = None
-            self.headline.setText("Cannot compare")
+            self.headline.setText(tr("Cannot compare"))
             self.verdict.setText(rebuild_core.person_words(str(exc)))
             self.table.clear()
             self._closed()  # (the last differences drawn no longer stand)
@@ -609,37 +612,41 @@ class CompareDialog(QtWidgets.QDialog):
         faces = data["faces"]
         volume = data["volume"]
         self.headline.setText(
-            ("Done: the rebuild matches. " if data["done"] else "")
-            + "Match %s" % _pct(data["match"])
+            tr("Done: the rebuild matches. Match {percent}", percent=_pct(data["match"]))
+            if data["done"]
+            else tr("Match {percent}", percent=_pct(data["match"]))
         )
         rows = [
-            ("Original", "%s mm3" % rebuild_core.num(volume["reference"], 3)),
-            ("Rebuild", "%s mm3" % rebuild_core.num(volume["rebuilt"], 3)),
+            (tr("Original"), "%s mm3" % rebuild_core.num(volume["reference"], 3)),
+            (tr("Rebuild", about="the rebuilt body"), "%s mm3" % rebuild_core.num(volume["rebuilt"], 3)),
             (
-                "<span style='color:#f0605a'>Missing (red)</span>",
+                "<span style='color:#f0605a'>%s</span>" % tr("Missing (red)"),
                 "%s mm3" % rebuild_core.num(volume["missing"], 3),
             ),
             (
-                "<span style='color:#5ad06e'>Extra (green)</span>",
+                "<span style='color:#5ad06e'>%s</span>" % tr("Extra (green)"),
                 "%s mm3" % rebuild_core.num(volume["extra"], 3),
             ),
-            ("Faces matched", "%d of %d" % (faces["matched"], faces["reference"])),
+            (tr("Faces matched"), tr("{done} of {total}", done=faces["matched"], total=faces["reference"])),
         ]
         deviation = data.get("deviation") or {}
         if deviation.get("max") is not None:
-            rows.append(("Largest gap", "%s mm" % rebuild_core.about(deviation["max"])))
+            rows.append((tr("Largest gap"), "%s mm" % rebuild_core.about(deviation["max"])))
         self.numbers.setText(
             "<table>%s</table>"
-            % "".join("<tr><td>%s&nbsp;&nbsp;</td><td>%s</td></tr>" % r for r in rows)
+            % tjoin("", [
+                tfmt("<tr><td>{name}&nbsp;&nbsp;</td><td>{value}</td></tr>", name=name, value=value)
+                for name, value in rows
+            ])
         )
         self.verdict.setText(rebuild_core.person_words(data["verdict"]))
         self.table.clear()
         for group in data.get("groups", []):
             item = QtWidgets.QTreeWidgetItem(
                 [
-                    "Missing" if group["side"] == "missing" else "Extra",
+                    tr("Missing", about="material that a rebuilt body lacks") if group["side"] == "missing" else tr("Extra"),
                     group["says"],
-                    "%s mm3" % rebuild_core.num(group["volume"], 3),
+                    "%s mm3" % rebuild_core.num(group["volume"], 3),  # no-tr
                 ]
             )
             colour = QtGui.QColor("#f0605a" if group["side"] == "missing" else "#5ad06e")
@@ -673,7 +680,7 @@ class FinishDialog(QtWidgets.QDialog):
     def __init__(self, ref):
         super().__init__(Gui.getMainWindow())
         self.setObjectName("Fission180RebuildFinish")
-        self.setWindowTitle("Finish Rebuild")
+        self.setWindowTitle(tr("Finish Rebuild"))
         self.setModal(True)
         self.ref = ref
         self.result_body = None
@@ -692,34 +699,37 @@ class FinishDialog(QtWidgets.QDialog):
                 {"selectors": False, "deviation": False, "show": False},
             )
             if data.get("empty"):
-                words = "%s is still empty: build the part first." % (
-                    target.Label if target is not None else "The rebuilt body"
+                words = (
+                    tr("{body} is still empty: build the part first.", body=target.Label)
+                    if target is not None
+                    else tr("The rebuilt body is still empty: build the part first.")
                 )
             elif data["done"]:
                 own = not rebuild._default_rebuilt_label(target.Label, ref.SourceLabel)
-                words = "%s matches %s (match %s, all %d faces). %s" % (
-                    target.Label,
-                    ref.SourceLabel,
-                    _pct(data["match"]),
-                    data["faces"]["reference"],
-                    (
-                        "It keeps its name and takes the original's place."
-                        if own
-                        else "It takes the original's name and place."
-                    ),
+                values = {
+                    "body": target.Label,
+                    "original": ref.SourceLabel,
+                    "percent": _pct(data["match"]),
+                    "count": "%d" % data["faces"]["reference"],
+                }
+                words = (
+                    tr("{body} matches {original} (match {percent}, all {count} faces). "
+                       "It keeps its name and takes the original's place.", **values)
+                    if own
+                    else tr("{body} matches {original} (match {percent}, all {count} faces). "
+                            "It takes the original's name and place.", **values)
                 )
             else:
                 matches = False
                 words = (
-                    "%s does not match %s yet (match %s, %d of %d faces). You can finish "
+                    tr("{body} does not match {original} yet (match {percent}, {count} of {total} faces). You can finish "
                     "it as it is anyway; the original is then kept, hidden, unless you "
-                    "choose to delete it."
-                    % (
-                        target.Label,
-                        ref.SourceLabel,
-                        _pct(data["match"]),
-                        data["faces"]["matched"],
-                        data["faces"]["reference"],
+                    "choose to delete it.", 
+                        body=target.Label,
+                        original=ref.SourceLabel,
+                        percent=_pct(data["match"]),
+                        count="%d" % (data["faces"]["matched"],),
+                        total="%d" % (data["faces"]["reference"],),
                     )
                 )
         except rebuild.RebuildError as exc:
@@ -727,14 +737,14 @@ class FinishDialog(QtWidgets.QDialog):
         except Exception as exc:  # (OpenCASCADE: the window still opens, Finish still works)
             warn("Finish Rebuild: the comparison did not run (%s)" % exc)
             matches = False
-            words = "The comparison did not run; you can finish the rebuild as it is."
+            words = tr("The comparison did not run; you can finish the rebuild as it is.")
         self.state.setText(words)
         self.delete_original = QtWidgets.QRadioButton(
-            "Delete the original body (%s)" % ref.SourceLabel
+            tr("Delete the original body ({body})", body=ref.SourceLabel)
         )
         self.delete_original.setObjectName("Fission180RebuildDeleteOriginal")
         self.keep_original = QtWidgets.QRadioButton(
-            'Keep the original, hidden (as "%s (original)")' % ref.SourceLabel
+            tr('Keep the original, hidden (as "{body} (original)")', body=ref.SourceLabel)
         )
         self.keep_original.setObjectName("Fission180RebuildKeepOriginal")
         # a rebuild that matches replaces the original (Fusion's way: one body); one that
@@ -743,13 +753,13 @@ class FinishDialog(QtWidgets.QDialog):
         (self.delete_original if matches else self.keep_original).setChecked(True)
         column.addWidget(self.delete_original)
         column.addWidget(self.keep_original)
-        self.keep_reference = QtWidgets.QCheckBox("Keep the reference (hidden)")
+        self.keep_reference = QtWidgets.QCheckBox(tr("Keep the reference (hidden)"))
         self.keep_reference.setObjectName("Fission180RebuildKeepReference")
         column.addWidget(self.keep_reference)
         buttons = QtWidgets.QDialogButtonBox()
-        self.ok = buttons.addButton("Finish", QtWidgets.QDialogButtonBox.AcceptRole)
+        self.ok = buttons.addButton(tr("Finish"), QtWidgets.QDialogButtonBox.AcceptRole)
         self.ok.setObjectName("Fission180RebuildFinishOK")
-        self.cancel = buttons.addButton("Cancel", QtWidgets.QDialogButtonBox.RejectRole)
+        self.cancel = buttons.addButton(tr("Cancel"), QtWidgets.QDialogButtonBox.RejectRole)
         self.cancel.setObjectName("Fission180RebuildFinishCancel")
         buttons.accepted.connect(self._accept)
         buttons.rejected.connect(self.reject)
@@ -780,7 +790,7 @@ def finish(ref, keep_original=False, keep_reference=False):
     if not commands.finish_open_dialog():
         return None
     name, original = ref.Name, ref.SourceLabel
-    doc.openTransaction("Finish Rebuild")
+    doc.openTransaction(tr("Finish Rebuild"))
     try:
         body = _busy(
             lambda: rebuild.finish(
@@ -809,13 +819,7 @@ def finish(ref, keep_original=False, keep_reference=False):
     if report.get("kept_because") and not keep_original:
         users = report["kept_because"]
         commands.tell(
-            '%s was kept, hidden, as "%s (original)" instead of deleted: %s still use%s it.'
-            % (
-                original,
-                original,
-                ", ".join(users[:3]) + (" ..." if len(users) > 3 else ""),
-                "" if len(users) > 1 else "s",
-            )
+            trn('{original} was kept, hidden, as "{original} (original)" instead of deleted: {users} still uses it.', '{original} was kept, hidden, as "{original} (original)" instead of deleted: {users} still use it.', len(users), original=original, users=", ".join(users[:3]) + (" ..." if len(users) > 3 else ""))
         )
     return body
 
@@ -845,7 +849,7 @@ class StopDialog(QtWidgets.QDialog):
     def __init__(self, ref):
         super().__init__(Gui.getMainWindow())
         self.setObjectName("Fission180RebuildStop")
-        self.setWindowTitle("Stop Rebuild")
+        self.setWindowTitle(tr("Stop Rebuild"))
         self.setModal(True)
         self.ref = ref
         self.result = None
@@ -854,22 +858,29 @@ class StopDialog(QtWidgets.QDialog):
         original = rebuild.source_of(ref)
         if original is not None:
             text = (
-                "Stop rebuilding %s? The original is shown again, as it was, and the "
-                "rebuild's reference goes." % ref.SourceLabel
+                tr("Stop rebuilding {body}? The original is shown again, as it was, and the "
+                "rebuild's reference goes.", body=ref.SourceLabel)
             )
         else:  # (the original was deleted meanwhile: the rebuild is all there is)
             text = (
-                "Stop rebuilding %s? The original is gone (deleted); the rebuild's reference "
-                "goes." % ref.SourceLabel
+                tr("Stop rebuilding {body}? The original is gone (deleted); the rebuild's reference "
+                "goes.", body=ref.SourceLabel)
             )
         words = QtWidgets.QLabel(text)
         words.setObjectName("Fission180RebuildStopState")
         words.setWordWrap(True)
         column.addWidget(words)
-        name = target.Label if target is not None else "the rebuilt body"
-        self.delete_rebuilt = QtWidgets.QRadioButton("Delete %s and its steps" % name)
+        self.delete_rebuilt = QtWidgets.QRadioButton(
+            tr("Delete {body} and its steps", body=target.Label)
+            if target is not None
+            else tr("Delete the rebuilt body and its steps")
+        )
         self.delete_rebuilt.setObjectName("Fission180RebuildStopDelete")
-        self.keep_rebuilt = QtWidgets.QRadioButton("Keep %s as a body of its own" % name)
+        self.keep_rebuilt = QtWidgets.QRadioButton(
+            tr("Keep {body} as a body of its own", body=target.Label)
+            if target is not None
+            else tr("Keep the rebuilt body as a body of its own")
+        )
         self.keep_rebuilt.setObjectName("Fission180RebuildStopKeep")
         if original is None and target is not None:
             self.keep_rebuilt.setChecked(True)
@@ -879,9 +890,9 @@ class StopDialog(QtWidgets.QDialog):
         column.addWidget(self.delete_rebuilt)
         column.addWidget(self.keep_rebuilt)
         buttons = QtWidgets.QDialogButtonBox()
-        self.ok = buttons.addButton("Stop Rebuild", QtWidgets.QDialogButtonBox.AcceptRole)
+        self.ok = buttons.addButton(tr("Stop Rebuild"), QtWidgets.QDialogButtonBox.AcceptRole)
         self.ok.setObjectName("Fission180RebuildStopOK")
-        self.cancel = buttons.addButton("Cancel", QtWidgets.QDialogButtonBox.RejectRole)
+        self.cancel = buttons.addButton(tr("Cancel"), QtWidgets.QDialogButtonBox.RejectRole)
         self.cancel.setObjectName("Fission180RebuildStopCancel")
         buttons.accepted.connect(self._accept)
         buttons.rejected.connect(self.reject)
@@ -906,7 +917,7 @@ def stop(ref, keep_rebuilt=False):
                 widget.close()
         except Exception:
             pass
-    doc.openTransaction("Stop Rebuild")
+    doc.openTransaction(tr("Stop Rebuild"))
     try:
         source = rebuild.stop(ref, keep_rebuilt=keep_rebuilt)
     except rebuild.RebuildError as exc:
@@ -979,16 +990,16 @@ def marking_entries(global_pos):
             cfg.SEP,
             # (the body under the mouse's rebuild: beta 3 QA)
             cfg.item(
-                "Compare with Reference",
+                tr("Compare with Reference"),
                 "Fission180_CompareReferenceUnderMouse",
                 "rebuild_compare",
             ),
-            cfg.item("Finish Rebuild", "Fission180_FinishRebuildUnderMouse", "rebuild_finish"),
-            cfg.item("Stop Rebuild...", "Fission180_StopRebuildUnderMouse", "cancel"),
+            cfg.item(tr("Finish Rebuild"), "Fission180_FinishRebuildUnderMouse", "rebuild_finish"),
+            cfg.item(tr("Stop Rebuild..."), "Fission180_StopRebuildUnderMouse", "cancel"),
         ]
     return [
         cfg.SEP,
-        cfg.item("Rebuild with Timeline (AI)...", "Fission180_RebuildUnderMouse", "rebuild_ai"),
+        cfg.item(tr("Rebuild with Timeline (AI)..."), "Fission180_RebuildUnderMouse", "rebuild_ai"),
     ]
 
 
@@ -1007,10 +1018,10 @@ def _install_marking():
 class RebuildCommand:
     def GetResources(self):
         return {
-            "MenuText": "Rebuild with Timeline (AI)...",
-            "ToolTip": "Rebuild the selected body (an imported STEP body, a mesh body...) as "
+            "MenuText": tr("Rebuild with Timeline (AI)..."),
+            "ToolTip": tr("Rebuild the selected body (an imported STEP body, a mesh body...) as "
             "real timeline steps with an AI: Fission 180 keeps it as the reference and prepares "
-            "the message for the AI",
+            "the message for the AI"),
             "Pixmap": ui_icon_path("rebuild_ai"),
         }
 
@@ -1022,8 +1033,8 @@ class RebuildCommand:
             source = _selected_source()
             if source is None:
                 commands.tell(
-                    "Select the body to rebuild first (or right-click it in the browser > "
-                    "Rebuild with Timeline (AI)...)."
+                    tr("Select the body to rebuild first (or right-click it in the browser > "
+                    "Rebuild with Timeline (AI)...).")
                 )
                 return
             start_for(source)
@@ -1036,7 +1047,7 @@ class RebuildUnderMouseCommand(RebuildCommand):
 
     def GetResources(self):
         res = RebuildCommand.GetResources(self)
-        res["ToolTip"] = "Rebuild the body under the mouse with an AI (Auto Timeline)"
+        res["ToolTip"] = tr("Rebuild the body under the mouse as timeline steps, with an AI")
         return res
 
     def Activated(self):
@@ -1055,9 +1066,9 @@ class RebuildUnderMouseCommand(RebuildCommand):
 class CompareCommand:
     def GetResources(self):
         return {
-            "MenuText": "Compare with Reference",
-            "ToolTip": "How far the rebuild is from the original: the numbers, and the "
-            "differences in the 3D view (missing material red, extra green)",
+            "MenuText": tr("Compare with Reference"),
+            "ToolTip": tr("How far the rebuild is from the original: the numbers, and the "
+            "differences in the 3D view (missing material red, extra green)"),
             "Pixmap": ui_icon_path("rebuild_compare"),
         }
 
@@ -1076,9 +1087,9 @@ class CompareCommand:
 class FinishCommand:
     def GetResources(self):
         return {
-            "MenuText": "Finish Rebuild",
-            "ToolTip": "The rebuild takes the original's name and place; the original is "
-            "deleted or kept hidden",
+            "MenuText": tr("Finish Rebuild"),
+            "ToolTip": tr("The rebuild takes the original's name and place; the original is "
+            "deleted or kept hidden"),
             "Pixmap": ui_icon_path("rebuild_finish"),
         }
 
@@ -1101,9 +1112,9 @@ class StopCommand:
 
     def GetResources(self):
         return {
-            "MenuText": "Stop Rebuild...",
-            "ToolTip": "Give the rebuild up: the original is shown again as it was; the "
-            "rebuilt body is deleted or kept",
+            "MenuText": tr("Stop Rebuild..."),
+            "ToolTip": tr("Give the rebuild up: the original is shown again as it was; the "
+            "rebuilt body is deleted or kept"),
             "Pixmap": ui_icon_path("cancel"),
         }
 

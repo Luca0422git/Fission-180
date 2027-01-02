@@ -11,6 +11,7 @@ from . import commands, drawing, drawing_breakout, drawing_ui, warn
 from .compat import QtCore, QtWidgets
 from .drawing_ui import DrawingPanel, view_at
 from . import typed_number
+from .i18n import tr
 
 CLOSE_PIXELS = 10  # a click this near the first point closes the boundary
 
@@ -18,11 +19,11 @@ CLOSE_PIXELS = 10  # a click this near the first point closes the boundary
 class BreakoutPanel(DrawingPanel):
     """Fusion's Breakout Section View: the view, the boundary's points, the depth."""
 
-    title = "Breakout Section View"
+    title = tr("Breakout Section View")
     icon = "dw_section_view"
 
     def __init__(self, page, view=None):
-        super().__init__(page, "Breakout Section View" if view is None else "Edit Breakout")
+        super().__init__(page, tr("Breakout Section View") if view is None else tr("Edit Breakout"))
         self.view = view
         self.points = []
         self.closed = view is not None and drawing_breakout.has_breakout(view)
@@ -32,26 +33,26 @@ class BreakoutPanel(DrawingPanel):
             "" if depth is None else drawing_ui.units_text(depth, page)
         )
         self.distance.setObjectName("Fission180BreakoutDistance")
-        self.distance.setToolTip("How deep the cut goes from the front of the parts")
-        self.default_button = QtWidgets.QPushButton("Default")
+        self.distance.setToolTip(tr("How deep the cut goes from the front of the parts"))
+        self.default_button = QtWidgets.QPushButton(tr("Default"))
         self.default_button.setObjectName("Fission180BreakoutDefault")
-        self.default_button.setToolTip("Half the depth of the parts the view shows")
+        self.default_button.setToolTip(tr("Half the depth of the parts the view shows"))
         row = QtWidgets.QHBoxLayout()
         row.addWidget(self.distance, 1)
         row.addWidget(self.default_button)
-        self.layout.addRow("Depth (%s)" % drawing_ui.unit_of(page), row)
+        self.layout.addRow(tr("Depth ({unit})", unit=drawing_ui.unit_of(page)), row)
         self.distance.editingFinished.connect(self._depth)
         self.default_button.clicked.connect(self._default)
         if self.closed:
-            self.remove_button = QtWidgets.QPushButton("Remove Breakout")
+            self.remove_button = QtWidgets.QPushButton(tr("Remove Breakout"))
             self.remove_button.setObjectName("Fission180BreakoutRemove")
             self.remove_button.clicked.connect(self._remove)
             self.layout.addRow("", self.remove_button)
         self.finish_layout()
         if self.closed:
-            self.say("Change the depth, then OK.")
+            self.say(tr("Change the depth, then OK."))
         else:
-            self.say("Click the view to break out.")
+            self.say(tr("Click the view to break out."))
 
     def _value(self):
         try:
@@ -66,7 +67,7 @@ class BreakoutPanel(DrawingPanel):
         except ValueError as exc:
             if "can mean" in str(exc):
                 return str(exc)
-        return "Type how deep the breakout goes (more than 0)."
+        return tr("Type how deep the breakout goes (more than 0).")
 
     def _default(self):
         if self._closed or self.view is None:
@@ -101,22 +102,22 @@ class BreakoutPanel(DrawingPanel):
         if self.view is None:
             view = view_at(self.page, point, (drawing.PART_VIEW, drawing.ITEM))
             if view is None:
-                self.message.setText("Click a base or projected view.")
+                self.message.setText(tr("Click a base or projected view."))
                 return True
             if drawing_breakout.has_breakout(view):
                 self.message.setText(
-                    "This view has a breakout already: double-click it to change it."
+                    tr("This view has a breakout already: double-click it to change it.")
                 )
                 return True
             if drawing.is_isometric(view):
-                self.message.setText("A breakout needs a front, top or side view.")
+                self.message.setText(tr("A breakout needs a front, top or side view."))
                 return True
             self.view = view
             self.message.setText("")
             self.distance.setText(
                 drawing_ui.units_text(drawing_breakout.default_depth(view), self.page)
             )
-            self.say("Click the points of a boundary around what should show inside.")
+            self.say(tr("Click the points of a boundary around what should show inside."))
             return True
         local = drawing.page_to_local(self.view, point)
         if len(self.points) >= 3 and self._near_first(point):
@@ -124,7 +125,7 @@ class BreakoutPanel(DrawingPanel):
         self.points.append(local)
         self._draw(None)
         if len(self.points) >= 3:
-            self.say("Click more points, or the first point again (or Enter) to close it.")
+            self.say(tr("Click more points, or the first point again (or Enter) to close it."))
         return True
 
     def _near_first(self, point):
@@ -136,7 +137,7 @@ class BreakoutPanel(DrawingPanel):
         if self._closed or self.closed:
             return True
         if len(self.points) < 3:
-            self.message.setText("Click at least three points around the area.")
+            self.message.setText(tr("Click at least three points around the area."))
             return True
         value = self._value()
         if value <= 0:
@@ -149,7 +150,7 @@ class BreakoutPanel(DrawingPanel):
             return True
         self.closed = True
         self.clear_overlay()
-        self.say("Change the depth, then OK.")
+        self.say(tr("Change the depth, then OK."))
         self.schedule()
         return True
 
@@ -187,7 +188,7 @@ class BreakoutPanel(DrawingPanel):
 
     def accept(self):
         if not self.closed:
-            self.message.setText("Click the view and a closed boundary first.")
+            self.message.setText(tr("Click the view and a closed boundary first."))
             return False
         return super().accept()
 
@@ -211,8 +212,8 @@ def edit_at(page, point):
 
 
 class BreakoutCommand(drawing_ui._Base):
-    title = "Breakout Section View"
-    tip = "Take material away inside a boundary on a view, to show what lies inside"
+    title = tr("Breakout Section View")
+    tip = tr("Take material away inside a boundary on a view, to show what lies inside")
     icon = "dw_section_view"
 
     def run(self):

@@ -31,6 +31,7 @@ import types
 import FreeCAD as App
 
 from . import in_pieces, log, piecewise, warn
+from .i18n import known_text, tr
 
 SHOW_MS = 700
 LOOK = 0.4  # of what a piece should take: the window is looked at so often in the middle of one
@@ -77,7 +78,7 @@ class Cancelled(BaseException):
 _OPERATION = []  # the one running
 
 
-def operate(doc, words, work, stopped=None, button="Stop", cancelled=None):
+def operate(doc, words, work, stopped=None, button=tr("Stop"), cancelled=None):
     """What work() returns: a person's operation, in which ai.compute.recompute(doc) computes the design (as
     timeline_ops.recompute does), once or several times. Where many steps wait, they are computed in pieces, with one
     window for all of the operation; with few there is no window.
@@ -135,10 +136,10 @@ class _Operation:
             except Cancelled:
                 if _step_open(self.doc):  # (timeline_ops.joined takes its own back)
                     self._take_back()
-                _say("Cancelled. The design is as it was before.")
+                _say(tr("Cancelled. The design is as it was before."))
                 return cancelled
             if self.button == "Cancel" and self.job is not None and self.job.window.cancelled():
-                _say("It was done already when you cancelled it: Ctrl+Z takes it back.")
+                _say(tr("It was done already when you cancelled it: Ctrl+Z takes it back."))
             return result
 
     def compute(self):
@@ -257,8 +258,8 @@ def _after_stop(doc, undo, then=None):
 
 def _tell():
     _say(
-        "Stopped. The steps after this change are not built again and show their old shape: your next change builds "
-        "them, or Compute All (Ctrl+B)."
+        tr("Stopped. The steps after this change are not built again and show their old shape: your next change builds "
+        "them, or Compute All (Ctrl+B).")
     )
 
 
@@ -298,7 +299,7 @@ def _held():
 def _with_window(doc, names, words, undo, first, hold):
     """`first` and the steps `names`, computed with the window of a long job. False when the person stopped it; undo()
     was called before when it was Ctrl+Z."""
-    with _window(words, "Stop", undo, hold) as job:
+    with _window(words, tr("Stop"), undo, hold) as job:
         return job.ahead(doc, names, first)
 
 
@@ -318,7 +319,7 @@ class _window:
         if app.overrideCursor() is not None:  # (whoever set the hourglass takes it back)
             app.changeOverrideCursor(QtCore.Qt.BusyCursor)  # (with an arrow: the button can be clicked)
         self.window = ProgressWindow(
-            self.words, self.button, name="Fission180InPieces", after_ms=SHOW_MS, width=360, undo=self.undo
+            self.words, known_text(self.button), name="Fission180InPieces", after_ms=SHOW_MS, width=360, undo=self.undo
         )
         self.bar = self.window.dialog.findChild(QtWidgets.QProgressBar)
         App.addDocumentObserver(self.steps)
@@ -343,7 +344,7 @@ class _window:
         """in_pieces.ahead(), after the generator `first`. False when the person stopped it."""
 
         def safe(done, total):
-            self.window.tell("%s: %d of %d steps" % (self.words, done, total))
+            self.window.tell(tr("{work}: {done} of {total} steps", work=self.words, done=done, total=total))
             self.bar.setValue(done)  # (the dialog's own looks at the window by itself, and lets clicks through before
             # it shows)
             self.look()

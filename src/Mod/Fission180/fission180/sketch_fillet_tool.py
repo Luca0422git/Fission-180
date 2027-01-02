@@ -82,6 +82,7 @@ from . import sketch_fillet_core as core
 from .sketch_draw import LENGTH, Field
 from .sketch_geometry import set_geometry
 from .sketch_move_tool import _ACTIVE, ToolPanel
+from .i18n import tjoin, tr, trn
 
 LINE = "Part::GeomLineSegment"
 ARC = "Part::GeomArcOfCircle"
@@ -223,7 +224,7 @@ def give_back(sketch, picks, whole, joint, targets, originals, corner_point=None
 
     ends = {geo: _cut_end(sketch, geo, joint) for geo in picks}
     if any(cut is None for cut, _j in ends.values()):
-        raise RuntimeError("FreeCAD's fillet left a curve without its tie")
+        raise RuntimeError("FreeCAD's fillet left a curve without its tie")  # no-tr
     taken = [geo for geo, flag in zip(picks, whole) if flag]
     for geo in taken:
         cut = ends[geo][0]
@@ -435,7 +436,7 @@ def settle(sketch, picks, arc, touches, centre, radius, originals):
 
     ends = {geo: _cut_end(sketch, geo, arc) for geo in picks}
     if any(cut is None for cut, _j in ends.values()):
-        raise RuntimeError("FreeCAD's fillet left a curve without its tie")
+        raise RuntimeError("FreeCAD's fillet left a curve without its tie")  # no-tr
     g1, g2 = picks
     want = {g1: 1, g2: 2}
     made = _joint(touches[g1], touches[g2], (centre, radius))  # (the short way, anticlockwise)
@@ -443,7 +444,7 @@ def settle(sketch, picks, arc, touches, centre, radius, originals):
         want = {g1: 2, g2: 1}
         made = _joint(touches[g2], touches[g1], (centre, radius))
     if made is None:
-        raise RuntimeError("the fillet arc could not be placed")
+        raise RuntimeError("the fillet arc could not be placed")  # no-tr
     changes = {arc: made}
     for geo in picks:
         changes[geo] = _with_end(originals[geo], ends[geo][0], touches[geo])
@@ -557,9 +558,9 @@ def readd_at_corner(sketch, old, spec, expression=None):
 def kept_words(kept):
     """What is kept at the old corner, for the log: "dimensions ...; ties ...; angles ..."."""
     groups = (
-        ("dimensions measured from its point", lambda s: CORNER in s and s[0] not in TIES),
-        ("still tied there", lambda s: s[0] in TIES),
-        ("angles kept as they were", lambda s: CORNER not in s),
+        ("dimensions measured from its point", lambda s: CORNER in s and s[0] not in TIES),  # no-tr
+        ("still tied there", lambda s: s[0] in TIES),  # no-tr
+        ("angles kept as they were", lambda s: CORNER not in s),  # no-tr
     )
     words = []
     for label, belongs in groups:
@@ -733,7 +734,7 @@ class SketchFillet(draw.DrawTool):
     """Fusion's sketch Fillet with its FILLET panel: corners picked (and dropped) by clicks,
     one radius for all of them, dragged on its arrow or typed; OK makes them."""
 
-    title = "Fillet"
+    title = tr("Fillet")
     command = "Fission180_SketchFillet"
     repeat = False  # Fusion's panel: OK makes the fillets and ends the tool
     last_radius = None  # the radius of the last fillet made (the next one starts with it)
@@ -805,16 +806,18 @@ class SketchFillet(draw.DrawTool):
 
     def prompt(self):
         if self.pending is not None:
-            return "click the second curve (the first one again drops it)."
+            return tr("click the second curve (the first one again drops it).")
         if not self.corners:
-            return "click the corners to round (or two curves); OK when they are all picked."
+            return tr("click the corners to round (or two curves); OK when they are all picked.")
         if self.note:
-            return "%s (OK or Enter makes it)." % self.note
+            return tr("{note} (OK or Enter makes it).", note=self.note)
         count = len(self.corners)
-        what = "1 corner" if count == 1 else "%d corners" % count
-        return (
-            "%s: drag the arrow or type the radius; click corners to add or drop them; "
-            "OK or Enter makes it." % what
+        return trn(
+            "{n} corner: drag the arrow or type the radius; click corners to add or drop them; OK or Enter "
+            "makes it.",
+            "{n} corners: drag the arrow or type the radius; click corners to add or drop them; OK or Enter "
+            "makes it.",
+            count,
         )
 
     # -- the corners -------------------------------------------------------------------------
@@ -856,13 +859,13 @@ class SketchFillet(draw.DrawTool):
     def _pair_ok(self, picks, refs):
         c1, c2 = self._curve(picks[0]), self._curve(picks[1])
         if c1 is None or c2 is None:
-            self.say("only lines, arcs, circles and open splines can be filleted.")
+            self.say(tr("only lines, arcs, circles and open splines can be filleted."))
             return False
         if c1[0] == "spline" and c2[0] == "spline":
-            self.say("a fillet between two splines is not built: a spline and a line or arc.")
+            self.say(tr("a fillet between two splines is not built: a spline and a line or arc."))
             return False
         if not self._any_radius(c1, c2, refs):
-            self.say("no arc can touch both of those curves.")  # parallel lines...
+            self.say(tr("no arc can touch both of those curves."))  # parallel lines...
             return False
         return True
 
@@ -916,11 +919,11 @@ class SketchFillet(draw.DrawTool):
     def _click(self, snap):
         what = self._what_at(snap)
         if what is None:
-            self.say("click a corner, or a line, an arc or a circle.")
+            self.say(tr("click a corner, or a line, an arc or a circle."))
             return
         kind = what[0]
         if kind == "crowded":
-            self.say("more than two curves meet there: click the two curves.")
+            self.say(tr("more than two curves meet there: click the two curves."))
             return
         if kind == "corner":
             self.pending = None
@@ -1037,7 +1040,7 @@ class SketchFillet(draw.DrawTool):
         if panel and self.boxes.typing is not None:
             self.boxes.typing = None
         if not math.isfinite(value) or value <= 0:
-            self.note = "The radius must be more than 0."
+            self.note = tr("The radius must be more than 0.")
             self._changed()
             return
         self.radius = value
@@ -1360,11 +1363,11 @@ class SketchFillet(draw.DrawTool):
         if self.panel is not None and not self.panel.take_typed():
             return
         if not self.corners:
-            self.say("click the corners to round first.")
+            self.say(tr("click the corners to round first."))
             return
         r = self.held()
         if r is None or r <= 0:
-            self.say(self.note or "type the radius.")
+            self.say(self.note or tr("type the radius."))
             return
         for picks, refs in self.corners:
             c1, c2 = self._curve(picks[0]), self._curve(picks[1])
@@ -1376,7 +1379,7 @@ class SketchFillet(draw.DrawTool):
         self._make_radius = r
         self.make()  # ends the tool when it worked
         if self.active:
-            self.say("the sketch did not take the fillet (the report says why).")
+            self.say(tr("the sketch did not take the fillet (the report says why)."))
 
     @sketch_equal_sides.kept
     def build(self, construction):
@@ -1499,17 +1502,18 @@ class SketchFillet(draw.DrawTool):
                 "#%d (%s%s)" % (i, ("'%s' " % name) if name else "", _value_words(kind, value))
                 for i, name, kind, value, _f in driven
             )
-            one = len(driven) == 1
             out.append(
-                "%s %s %s now %s: the radius sets %s"
-                % ("Dimension" if one else "Dimensions", named, "is" if one else "are",
-                   "a reference" if one else "references", "it" if one else "them")
+                trn(
+                    "Dimension {dimensions} is now a reference: the radius sets it",
+                    "Dimensions {dimensions} are now references: the radius sets them",
+                    len(driven),
+                    dimensions=named,
+                )
             )
             formulas = [(i, f) for i, _n, _k, _v, f in driven if f]
             if formulas:
                 out.append(
-                    "Its formula no longer drives it: %s"
-                    % ", ".join("#%d %s" % (i, f) for i, f in formulas)
+                    tr("Its formula no longer drives it: {formulas}", formulas=", ".join("#%d %s" % (i, f) for i, f in formulas))
                 )
         out += list(made.get("stayed") or [])
         return out
@@ -1574,7 +1578,7 @@ class SketchFillet(draw.DrawTool):
                     parted = part_starts(sketch, g1, g2, on_corner, apply=False)
                     if parted is None:
                         raise OtherCorner(
-                            "FreeCAD's sketch fillet would round the other corner of these two "
+                            "FreeCAD's sketch fillet would round the other corner of these two "  # no-tr
                             "curves, [%.6g, %.6g]" % (round(at[0], 6) + 0.0, round(at[1], 6) + 0.0)
                         )
             kept = hold_corner_dimensions(sketch, (g1, g2), on_corner)
@@ -1584,7 +1588,7 @@ class SketchFillet(draw.DrawTool):
             if parted is not None:  # (now: a constraint deleted above solved the sketch)
                 parted = part_starts(sketch, g1, g2, on_corner)
                 if parted is None:
-                    raise OtherCorner("FreeCAD's sketch fillet would round the other corner")
+                    raise OtherCorner("FreeCAD's sketch fillet would round the other corner")  # no-tr
         before = len(sketch.Geometry)
         # FreeCAD's fillet: the arc, the curves trimmed to it, tangents; two lines keep
         # their corner as a construction point with its constraints (FreeCAD's tool too).
@@ -1597,11 +1601,11 @@ class SketchFillet(draw.DrawTool):
         new = list(range(before, len(sketch.Geometry)))
         arcs = [i for i in new if sketch.Geometry[i].TypeId == ARC]
         if len(arcs) != 1:
-            raise RuntimeError("FreeCAD's sketch fillet did not round that corner")
+            raise RuntimeError("FreeCAD's sketch fillet did not round that corner")  # no-tr
         arc = arcs[0]
         cut = {(g, _cut_end(sketch, g, arc)[0]) for g in (g1, g2)}
         if on_corner and all(pos is not None for _g, pos in cut) and cut != on_corner:
-            raise RuntimeError("FreeCAD's sketch fillet rounded another corner of those curves")
+            raise RuntimeError("FreeCAD's sketch fillet rounded another corner of those curves")  # no-tr
         if on_corner:
             self._settle(g1, g2, arc, c1, c2, r * 0.5 if any(whole) else r, refs, originals)
         points = [i for i in new if sketch.Geometry[i].TypeId == POINT]
@@ -1648,7 +1652,7 @@ class SketchFillet(draw.DrawTool):
             log("Fillet: %s" % sentence)
         if said:
             # a radius held at the largest that fits; dimensions it now sets; lines that stay
-            tell_later("Fillet: %s." % ". ".join(x.rstrip(".") for x in said))
+            tell_later(tr("Fillet: {notes}.", notes=tjoin(". ", [x.rstrip(".") for x in said])))
         self._make_radius = None
 
     def state(self):
@@ -1672,7 +1676,7 @@ class FilletPanel(ToolPanel):
     Corners (how many; x drops them), Radius, the note of a radius held at the largest that
     fits, OK (greyed until a corner is picked) and Cancel."""
 
-    TITLE = "FILLET"
+    TITLE = tr("FILLET")
     NAME = "Fission180SketchFilletPanel"
 
     def build(self):
@@ -1681,18 +1685,18 @@ class FilletPanel(ToolPanel):
         tool = self.tool
         self._shown = None
         self.corners, self.clear_corners, _row = self.selector(
-            "Corners",
+            tr("Corners"),
             "Fission180SketchFilletCorners",
-            "Click corners (or two curves) in the sketch to add them; a click on a picked "
-            "corner drops it",
+            tr("Click corners (or two curves) in the sketch to add them; a click on a picked "
+            "corner drops it"),
             lambda: tool.say(tool.prompt()),
             tool.clear_corners,
         )
         self.corners.setStyleSheet(_ACTIVE)  # the one selection: always the active one
         self.radius = DistanceField(1.0, on_change=self._typed)
         self.radius.widget.setObjectName("Fission180SketchFilletRadius")
-        self.radius.widget.setToolTip("The radius of every fillet (or drag the arrow)")
-        self.form.addRow("Radius", self.radius.widget)
+        self.radius.widget.setToolTip(tr("The radius of every fillet (or drag the arrow)"))
+        self.form.addRow(tr("Radius"), self.radius.widget)
 
     def _typed(self, value):
         try:
@@ -1709,7 +1713,7 @@ class FilletPanel(ToolPanel):
             if self.radius.widget.hasFocus():
                 value = float(self.radius.value())
                 if value <= 0:
-                    self.tool.note = "The radius must be more than 0."
+                    self.tool.note = tr("The radius must be more than 0.")
                     self.refresh()
                     return False
                 self.tool.set_radius(value, typed=True, panel=True)
@@ -1724,7 +1728,7 @@ class FilletPanel(ToolPanel):
         try:
             tool = self.tool
             count = len(tool.corners)
-            self.corners.setText("%d selected" % count if count else "Select")
+            self.corners.setText(tr("{count} selected", count=count) if count else tr("Select"))
             self.clear_corners.setVisible(bool(count) or tool.pending is not None)
             r = tool.held()
             if r is not None and not self.radius.widget.hasFocus() and r != self._shown:
@@ -1734,7 +1738,7 @@ class FilletPanel(ToolPanel):
             self.ok.setEnabled(bool(count))
             text = tool.note
             if not text and tool.pending is not None:
-                text = "Next: the second curve of the corner."
+                text = tr("Next: the second curve of the corner.")
             self.message.setText(text)
             self.message.setVisible(bool(text))
         except RuntimeError:

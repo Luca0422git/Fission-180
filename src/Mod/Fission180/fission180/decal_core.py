@@ -10,6 +10,7 @@ only the part the picture covers is drawn.
 """
 
 import math
+from .i18n import tr
 
 MAX_TEXTURE = 1024  # the picture is drawn at most this many pixels wide (big photos stay quick)
 
@@ -236,7 +237,7 @@ def default_size(pixels, face_size):
     face), the picture keeps its proportions; 50 mm when the face size is unknown."""
     w, h = pixels
     if w <= 0 or h <= 0:
-        raise ValueError("The image has no size.")
+        raise ValueError(tr("The image has no size."))
     longest = 0.8 * face_size if face_size and face_size > 0 else 50.0
     if w >= h:
         return longest, longest * h / float(w)

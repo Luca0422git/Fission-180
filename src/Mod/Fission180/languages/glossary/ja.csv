@@ -1,0 +1,1718 @@
+english,translation,meaning,note
+body,ボディ,general,"FreeCAD leaves ""Body"". Not ボディー (no long mark after -y)"
+component,コンポーネント,general,
+assembly,アセンブリ,general,The thing; the ribbon group ASSEMBLE is 組み立て
+occurrence,オカレンス,general,One placed copy of a component
+sketch,スケッチ,general,Not 図面 (drawing)
+profile,プロファイル,general,Closed area of a sketch
+feature,フィーチャー,general,
+timeline,タイムライン,general,
+step,ステップ,in the timeline,
+browser,ブラウザー,the tree on the left,"The design tree, not a web browser"
+ribbon,リボン,general,
+workspace,ワークスペース,general,
+tab,タブ,general,Window or ribbon tab
+face,面,general,"Not 平面 (plane), not サーフェス (surface body)"
+edge,エッジ,general,
+vertex,頂点,general,
+loop,ループ,general,
+tangent chain,正接チェーン,general,正接 as everywhere for tangent
+solid body,ソリッドボディ,general,
+surface body,サーフェスボディ,general,
+mesh body,メッシュボディ,general,
+construction plane,構築平面,general,構築 as in FreeCAD (構築ジオメトリー)
+construction axis,構築軸,general,
+construction point,構築点,general,
+origin,原点,general,
+axis,軸,general,
+plane,平面,general,
+normal,法線,general,"FreeCAD's 標準 is the other meaning (""standard""); here the direction at right angles to a face"
+radius,半径,general,
+diameter,直径,general,
+angle,角度,general,
+taper angle,テーパー角度,general,Of an extrude; not 抜き勾配角度 (draft angle)
+draft angle,抜き勾配角度,general,"FreeCAD 抜き勾配の角度, shortened"
+distance,距離,general,
+offset,オフセット,general,
+thickness,厚さ,general,"FreeCAD has 厚み and 厚さ; 厚さ is the JIS word and matches 高さ, 長さ. 厚み付け = thicken"
+height,高さ,general,
+width,幅,general,
+depth,深さ,general,
+length,長さ,general,
+pitch,ピッチ,thread,
+thread,ねじ山,general,The thread on a face; the fastener (screw) is ねじ
+tapped hole,タップ穴,general,
+clearance hole,クリアランス穴,general,Workshop word: バカ穴 (do not use)
+counterbore,ざぐり穴,general,"FreeCAD カウンターボア; ざぐり is what drawings and shops say. Sizes: ざぐり径, ざぐり深さ"
+countersink,皿穴,general,"Sizes: 皿径, 皿角度"
+through all,貫通,general,
+symmetric,対称,general,"Same word as symmetry: Japanese has one word, never confusing here"
+one side,片側,general,
+two sides,両側,general,
+To object,オブジェクトまで,general,Extent choice
+start,開始,general,
+extent,範囲,general,
+direction,方向,general,
+operation,操作,general,FreeCAD 工程 is only machining; here Join / Cut / Intersect... and CAM operations
+New Body,新規ボディ,general,"新規 for every ""New ...""; FreeCAD 新しいボディー"
+Join,結合,general,"FreeCAD 接合; its own Fuse is 結合. Not 組み合わせ (Combine), マージ (Merge), ジョイント (Joint)"
+Cut,切り取り,general,Not トリム (Trim) or 分割 (Split)
+Intersect,交差,general,
+New Component,新規コンポーネント,general,
+constraint,拘束,general,
+dimension,寸法,sketch,
+driven dimension,従動寸法,general,
+fully constrained,完全拘束,general,
+over-constrained,過剰拘束,general,
+coincident,一致,general,
+collinear,同一直線上,general,
+concentric,同心,general,
+parallel,平行,general,
+perpendicular,直交,general,FreeCAD 直交する; 垂直 is kept for vertical
+tangent,正接,general,One word for the constraint and the condition; exception 接平面 and 2接線円
+equal,等値,general,
+symmetry,対称,general,Same word as symmetric: Japanese has one word
+horizontal,水平,general,"FreeCAD 水平方向, shortened"
+vertical,垂直,general,"FreeCAD 垂直方向, shortened. Not 直交 (perpendicular)"
+midpoint,中点,general,
+fix / unfix,固定/固定解除,general,Sketch constraint; grounding a component is 位置固定
+curvature,曲率,G2,
+spline,スプライン,general,
+control point,制御点,general,
+fit point,通過点,general,A point the spline runs through; フィット is not used
+arc,円弧,general,
+circle,円,general,
+ellipse,楕円,general,
+slot,スロット,general,FreeCAD 長円形; スロット is the CAD word for the sketch shape
+polygon,多角形,general,
+construction line,構築線,general,Helper line of a sketch; not 中心線 (centerline)
+centerline,中心線,general,
+trim,トリム,general,
+extend,延長,general,
+break,交点で分割,general,Splits a sketch curve where others cross it; plain 分割 is Split
+project,投影,geometry into a sketch,FreeCAD プロジェクト is the other meaning (a project folder)
+parameter,パラメーター,general,Always with the long mark
+user parameter,ユーザーパラメーター,general,
+formula / expression,数式,general,
+unit,単位,general,
+value,値,general,
+selection,選択,general,Same word as SELECT: noun and command are one word
+selection filter,選択フィルター,general,
+preview,プレビュー,general,
+suppress,抑制,general,Not 非表示 (Hide); a suppressed feature is not computed
+unsuppress,抑制解除,general,
+rollback,ロールバック,general,
+roll history marker here,履歴マーカーをここに移動,general,
+recompute,再計算,general,
+joint,ジョイント,general,Not 結合 (Join)
+rigid,剛体,general,Joint type: 剛体ジョイント
+revolute,回転,general,"Joint type, stands only in the list of joint types; same word as revolve. In a sentence: 回転ジョイント"
+slider,スライダー,joint,
+cylindrical,円筒,joint,
+pin-slot,ピンスロット,general,
+planar,平面,joint,"Joint type; same word as plane, as in FreeCAD. In a sentence: 平面ジョイント"
+ball,ボール,joint,
+as-built joint,現在位置ジョイント,general,A joint that leaves the components where they are
+motion,モーション,general,
+drive joints,ジョイントを駆動,general,
+contact,接触,general,
+interference,干渉,general,
+ground,位置固定,a component,Holds a component in place. FreeCAD's 接地 is the electrical word; 固定 alone is Fix
+gusset,ガセット,general,
+rib,リブ,general,
+web,ウェブ,general,Several crossing walls; not リブ (rib)
+boss,ボス,general,
+snap fit,スナップフィット,general,
+lip,リップ,general,Edge of a housing. Never use リップ for rip
+groove,溝,general,FreeCAD グルーブ is its cut-by-revolving command
+rest,受け座,plastic,Flat landing on a plastic wall
+flange,フランジ,general,
+bend,曲げ,general,
+bend radius,曲げ半径,general,
+bend relief,曲げ逃げ,general,
+corner relief,コーナー逃げ,general,
+hem,ヘム,general,
+unfold,展開,general,
+refold,曲げ戻し,general,
+flat pattern,フラットパターン,general,The result; the command unfold is 展開
+rip,切り裂き,general,"Not リップ, which is lip"
+sheet metal rule,シートメタルルール,general,
+K factor,K係数,general,
+patch,パッチ,general,
+stitch,ステッチ,general,Not 結合 (Join) or マージ (Merge)
+unstitch,ステッチ解除,general,
+thicken,厚み付け,general,
+ruled surface,ルールドサーフェス,general,FreeCAD 線織面 is the mathematician's word; CAD users say ルールドサーフェス
+trim,トリム,surface,"Same term, same word"
+extrude,押し出し,general,
+revolve,回転,general,Same word as the joint type revolute; the command Rotate is 向きを回転
+sweep,スイープ,general,
+loft,ロフト,general,
+fillet,フィレット,general,
+chamfer,面取り,general,
+shell,シェル,general,
+draft,抜き勾配,general,"Not ドラフト, not テーパー (taper)"
+scale,尺度,general,Commands: 尺度変更 (スケッチの尺度変更)
+combine,組み合わせ,general,"The command on several bodies; Join, one of its operations, is 結合"
+mirror,ミラー,general,FreeCAD 鏡像; ミラー is the usual command name
+pattern,パターン,general,
+split,分割,general,
+press pull,プレス/プル,general,
+move/copy,移動/コピー,general,
+align,位置合わせ,general,FreeCAD 整列; 整列 is kept for tidying up into rows
+emboss,エンボス,general,Not ボス (boss)
+coil,コイル,general,Not ねじ山 (thread)
+torus,トーラス,general,
+knurl,ローレット,general,
+gear,ギア,general,
+lattice,ラティス,general,
+gyroid,ジャイロイド,general,
+strut,ストラット,general,
+infill,インフィル,general,
+form,フォーム,sculpted body,The sculpted body
+crease,折り目,general,
+edge loop,エッジループ,general,
+subdivide,細分化,general,
+appearance,外観,general,
+material,材料,general,FreeCAD has マテリアル and 材料; 材料 also reads right in simulation and machining. Look = 外観
+physical material,物理材料,general,
+render,レンダリング,general,
+environment,環境,general,
+scene,シーン,general,
+ray tracing,レイトレーシング,general,
+denoise,ノイズ除去,general,
+camera,カメラ,general,
+exploded view,分解図,general,
+storyboard,ストーリーボード,general,
+transform,トランスフォーム,animation,"Animation: move and turn. FreeCAD 変換, which is kept for Convert"
+trail line,軌跡線,general,
+drawing,図面,general,Not スケッチ (sketch)
+drawing sheet,図面シート,general,
+title block,表題欄,general,
+border,図枠,general,
+base view,ベースビュー,general,
+projected view,投影ビュー,general,
+section view,断面ビュー,general,
+detail view,詳細ビュー,general,
+break view,破断ビュー,general,
+hidden lines,隠れ線,general,FreeCAD かくれ線 (JIS spelling)
+center mark,中心マーク,general,
+bill of materials,部品表,BOM,Not パーツリスト (parts list)
+balloon,バルーン,general,"FreeCAD 吹き出し, which is kept for callout"
+parts list,パーツリスト,general,The table on a drawing; 部品表 is the BOM
+tolerance,公差,general,
+surface finish,表面仕上げ,general,The drawing symbol is 表面性状 (surface texture)
+datum,データム,general,
+leader,引出線,general,FreeCAD 引き出し線; drawing-office spelling
+annotation,注釈,general,
+simulation,シミュレーション,general,
+study,スタディ,general,
+static stress,静的応力,general,
+modal frequencies,固有振動数,general,
+buckling,座屈,general,
+thermal,熱,general,
+nonlinear,非線形,general,
+event simulation,イベントシミュレーション,general,
+injection molding,射出成形,general,Not 成型
+load,荷重,general,FreeCAD 読み込み is loading a file
+force,力,general,FreeCAD 加力
+pressure,圧力,general,
+moment,モーメント,general,
+bearing load,軸受荷重,general,
+gravity,重力,general,
+support / constraint,支持/拘束,simulation,
+pinned,ピン支持,general,
+frictionless,摩擦なし,general,
+mesh,メッシュ,simulation,
+element,要素,general,
+node,節点,general,
+stress,応力,general,Not ひずみ (strain)
+von Mises stress,フォンミーゼス応力,general,
+strain,ひずみ,general,
+displacement,変位,general,
+safety factor,安全率,general,
+reaction force,反力,general,
+yield strength,降伏強さ,general,"JIS form, like 引張強さ"
+tensile strength,引張強さ,general,JIS form
+Young's modulus,ヤング率,general,
+Poisson's ratio,ポアソン比,general,
+density,密度,general,
+shape optimization,形状最適化,general,
+generative design,ジェネレーティブデザイン,general,
+preserve geometry,保持ジオメトリ,general,
+obstacle geometry,障害物ジオメトリ,general,
+manufacture,製造,general,
+setup,セットアップ,general,"Machining setup; settings are 設定. The ribbon titles SETUP outside machining: see the ""context:"" rows"
+stock,ストック,general,The raw piece; not 材料 (material)
+toolpath,ツールパス,general,
+tool library,工具ライブラリ,general,A cutting tool is 工具
+end mill,エンドミル,general,
+feed rate,送り速度,general,
+spindle speed,主軸回転速度,general,FreeCAD 回転速度
+stepover,ステップオーバー,general,
+stepdown,ステップダウン,general,
+roughing,荒加工,general,
+finishing,仕上げ加工,general,
+facing,フェイス加工,general,
+contour,輪郭,general,"Machining: 2D Contour is 2D輪郭, the 3D operation Contour is 等高線. The outline of a board is 外形"
+pocket,ポケット,general,
+drilling,穴あけ,general,FreeCAD 穴開け; JIS writes 穴あけ
+post processor,ポストプロセッサー,general,
+G-code,Gコード,general,"Usual Japanese spelling, also FreeCAD's"
+electronics,電子回路,general,
+schematic,回路図,general,Not 図面
+PCB / board,PCB/基板,general,"Label ""PCB"" stays PCB; ""board"" in a sentence is 基板"
+netlist / net,ネットリスト/ネット,general,
+footprint,フットプリント,general,
+symbol,シンボル,schematic,Schematic symbol; the drawing symbols are 記号 (FreeCAD's word)
+pad,パッド,general,
+via,ビア,general,
+trace / track,配線,general,Same word as the group ROUTE: the thing and the work are one word in Japanese
+copper pour,銅ベタ,general,ベタ is the word board designers use
+airwire,エアワイヤー,general,Long mark as in ワイヤーフレーム and FreeCAD ワイヤー
+silkscreen,シルクスクリーン,general,
+solder mask,ソルダーレジスト,general,What Japanese board makers call it; not ソルダーペーストマスク
+design rule check,デザインルールチェック,DRC,
+electrical rule check,電気的ルールチェック,ERC,
+bolt,ボルト,general,
+screw,ねじ,general,FreeCAD スクリュー. The thread itself is ねじ山. A socket head cap screw is a ボルト in Japanese: 六角穴付きボルト
+nut,ナット,general,
+washer,ワッシャー,general,
+insert,インサートナット,threaded,Threaded insert; FreeCAD 挿入 is the verb
+nozzle,ノズル,general,
+layer height,積層ピッチ,general,The word 3D printer users say; レイヤー alone for a drawing or board layer
+slicer,スライサー,general,
+3D print,3Dプリント,general,Not 印刷 (paper)
+export,エクスポート,general,
+import,インポート,general,
+design,デザイン,a file,The file; not 設計 or 図面
+version,バージョン,general,
+save,保存,general,
+recover,復元,general,
+autosave,自動保存,general,
+recent designs,最近使ったデザイン,general,
+project folder,プロジェクトフォルダー,general,
+cloud place,クラウド保存先,general,
+preferences,環境設定,general,"FreeCAD 設定, which is kept for Settings"
+shortcut,ショートカット,general,Keyboard: ショートカットキー
+command,コマンド,general,
+search,検索,general,
+tooltip,ツールチップ,general,
+dialog,ダイアログ,general,
+OK,OK,general,
+Cancel,キャンセル,general,
+Apply,適用,general,FreeCAD 適用する
+Close,閉じる,general,
+Delete,削除,general,Not 除去 (Remove)
+Rename,名前を変更,general,FreeCAD 名前の変更
+Undo,元に戻す,general,
+Redo,やり直し,general,
+Edit,編集,general,
+Show,表示,general,Same word as the group DISPLAY: Japanese has one word; opposite 非表示
+Hide,非表示,general,
+isolate,単独表示,general,"Shows only what is picked. FreeCAD 分離, which is kept for Separate"
+opacity,不透明度,general,
+section analysis,断面解析,general,
+measure,計測,general,
+center of mass,重心,general,
+zebra analysis,ゼブラ解析,general,
+curvature comb,曲率コーム,general,
+draft analysis,抜き勾配解析,general,
+undercut,アンダーカット,general,
+view cube,ViewCube,general,"In Latin letters everywhere, as in ""Show ViewCube"""
+orbit,オービット,general,
+pan,パン,general,
+zoom,ズーム,general,
+fit,全体表示,general,Fit the view to the design; FreeCAD フィット etc. are other meanings
+grid,グリッド,general,
+snap,スナップ,general,
+laser pointer,レーザーポインター,VR,
+headset,ヘッドセット,general,
+controller,コントローラー,VR,
+AI connector,AIコネクター,general,
+chat,チャット,general,
+update,更新,general,
+installer,インストーラー,general,
+error,エラー,general,
+warning,警告,general,
+could not be computed,計算できませんでした,general,
+self-intersecting,自己交差,general,
+watertight,水密,general,First time in a text: 水密（すき間のない）
+boundary edge,境界エッジ,general,
+triangle,三角形,general,
+Create Callout,吹き出しを作成,menu ANNOTATION: a note with a leader in an animation,
+Auto Explode: All Levels,自動分解：全レベル,ANIM_MARKING_LIST,
+Manual Explode,手動分解,ANIM_MARKING_LIST,
+New Storyboard,新規ストーリーボード,ANIM_MARKING_LIST,
+Look At,正面から表示,turn the view to look straight at a face,FreeCAD 検索位置 is another meaning
+Set Orbit Center,オービット中心を設定,ANIM_MARKING_LIST,
+Reset Orbit Center,オービット中心をリセット,ANIM_MARKING_LIST,
+Repeat,繰り返し,ANIM_MARKING_MENU,
+Transform Components,コンポーネントをトランスフォーム,ANIM_MARKING_MENU,
+Show/Hide,表示/非表示,ANIM_MARKING_MENU,
+Auto Explode: One Level,自動分解：1レベル,ANIM_MARKING_MENU,
+Restore Home,ホーム位置に戻す,animation: components back to where the design has them,
+Publish Video,動画を出力,ANIM_MARKING_MENU,
+PUBLISH,出力,ribbon group,Not エクスポート (export)
+VIEW,ビュー,ribbon group,Not 表示 (DISPLAY)
+ASSEMBLE,組み立て,ribbon group,Not アセンブリ (assembly)
+Joint Origin,ジョイント原点,menu ASSEMBLE,
+Rigid Group,剛体グループ,menu ASSEMBLE,
+Tangent Relationship,正接関係,menu ASSEMBLE,
+Duplicate With Joints,ジョイントごと複製,menu ASSEMBLE,
+Motion Link,モーションリンク,menu ASSEMBLE,
+Enable Contact Sets,接触セットを有効化,menu ASSEMBLE,
+Enable All Contact,すべての接触を有効化,menu ASSEMBLE,
+Disable Contact,接触を無効化,menu ASSEMBLE,
+New Contact Set,新規接触セット,menu ASSEMBLE,
+Motion Study,モーションスタディ,menu ASSEMBLE,
+Capture Position,位置をキャプチャ,menu ASSEMBLE,
+Revert Position,位置を元に戻す,menu ASSEMBLE,
+2D,2D,ribbon group,
+2D Adaptive Clearing,2D負荷制御,menu 2D,See Adaptive Clearing
+2D Pocket,2Dポケット,menu 2D,
+2D Contour,2D輪郭,menu 2D,
+Trace,トレース,machining: the tool follows a curve,
+Bore,ボア,machining: the tool goes round and down in a hole,
+Circular,円形,menu 2D,Machining: the tool goes round in a circular pocket or boss
+Engrave,彫刻,menu 2D,
+2D Chamfer,2D面取り,menu 2D,
+3D,3D,ribbon group,
+Adaptive Clearing,負荷制御,menu 3D,Generic word for roughing with an even load on the tool; shorter than アダプティブクリアリング
+Pocket Clearing,ポケット荒加工,menu 3D,
+Scallop,スキャロップ,machining: finishing passes at an even spacing on the surface,
+Pencil,ペンシル,machining: a finishing pass along inside corners,
+Spiral,スパイラル,menu 3D,FreeCAD 渦巻
+Radial,放射状,menu 3D,
+ACTIONS,アクション,ribbon group,
+Generate,生成,menu ACTIONS,
+Simulate,シミュレート,menu ACTIONS,Verb; the workspace is シミュレーション
+Post Process,ポスト処理,menu ACTIONS,
+NC Program,NCプログラム,menu ACTIONS,
+Setup Sheet,セットアップシート,menu ACTIONS,FreeCAD シートをセットアップ is a wrong reading
+Drill,ドリル,menu DRILLING,
+MANAGE,管理,ribbon group,
+New Setup,新規セットアップ,CAM_MARKING_MENU,
+CONFIGURE,構成,ribbon group,Variants of a design; not 設定 (Settings)
+Create Configured Design,構成デザインを作成,menu CONFIGURE,
+Configuration Table,構成表,menu CONFIGURE,
+Export Configurations,構成をエクスポート,menu CONFIGURE,FreeCAD 設定をエクスポート
+CONSTRUCT,構築,ribbon group,
+User Coordinate System,ユーザー座標系,menu CONSTRUCT,
+Offset Plane,オフセット平面,menu CONSTRUCT,
+Plane at Angle,角度指定平面,menu CONSTRUCT,
+Tangent Plane,接平面,menu CONSTRUCT,"Established word (FreeCAD's too), not 正接平面"
+Midplane,中間平面,menu CONSTRUCT,
+Plane Tangent to Face at Point,点で面に接する平面,menu CONSTRUCT,
+Plane Through Two Edges,2本のエッジを通る平面,menu CONSTRUCT,
+Plane Through Three Points,3点を通る平面,menu CONSTRUCT,
+Plane Along Path,パスに沿った平面,menu CONSTRUCT,
+Axis Through Cylinder/Cone/Torus,円柱/円錐/トーラスの軸,menu CONSTRUCT,
+Axis Perpendicular to Face at Point,点で面に直交する軸,menu CONSTRUCT,
+Axis Through Two Planes,2平面の交線を通る軸,menu CONSTRUCT,
+Axis Through Two Points,2点を通る軸,menu CONSTRUCT,
+Axis Through Edge,エッジを通る軸,menu CONSTRUCT,
+Point at Vertex,頂点上の点,menu CONSTRUCT,
+Point Through Two Edges,2本のエッジの交点,menu CONSTRUCT,
+Point Through Three Planes,3平面の交点,menu CONSTRUCT,
+Point at Center of Circle/Sphere/Torus,円/球/トーラスの中心点,menu CONSTRUCT,
+Point at Edge and Plane,エッジと平面の交点,menu CONSTRUCT,
+Point Along Path,パスに沿った点,menu CONSTRUCT,
+CREATE,作成,ribbon group,
+Auxiliary View,補助投影ビュー,menu CREATE,
+Create Sketch,スケッチを作成,menu CREATE,
+Breakout Section View,部分断面ビュー,menu CREATE,
+DIMENSIONS,寸法,ribbon group,"Same term as ""dimension""; Japanese has no plural"
+Linear Dimension,長さ寸法,menu DIMENSIONS,
+Aligned Dimension,平行寸法,menu DIMENSIONS,
+Angular Dimension,角度寸法,menu DIMENSIONS,
+Radius Dimension,半径寸法,menu DIMENSIONS,
+Diameter Dimension,直径寸法,menu DIMENSIONS,
+Arc Length Dimension,弧長寸法,menu DIMENSIONS,FreeCAD 円弧の長さ寸法
+Ordinate Dimension,座標寸法,menu DIMENSIONS,
+Baseline Dimension,並列寸法,menu DIMENSIONS,JIS word: all from one base line
+Chain Dimension,直列寸法,menu DIMENSIONS,JIS word: one after the other
+Arrange Dimensions,寸法を整列,menu DIMENSIONS,
+Edit Dimension,寸法を編集,menu DIMENSIONS,
+Print,印刷,menu EXPORT,On paper; 3D printing is 3Dプリント
+Export PDF,PDFをエクスポート,menu EXPORT,
+Export DXF,DXFをエクスポート,menu EXPORT,
+Export DWG,DWGをエクスポート,menu EXPORT,
+Export CSV,CSVをエクスポート,menu EXPORT,
+GEOMETRY,ジオメトリ,ribbon group,
+Center Mark Pattern,中心マークパターン,menu GEOMETRY,
+Edge Extension,エッジ延長線,drawing: thin lines from two edges to where they would meet,
+Move,移動,DRAWING_MARKING_LIST,
+Text,テキスト,DRAWING_MARKING_MENU,
+MODIFY,修正,ribbon group,"FreeCAD 変更, which is kept for ""change"""
+Edit View,ビューを編集,menu MODIFY,
+Title Block Layout,表題欄レイアウト,menu MODIFY,
+Document Settings,ドキュメント設定,menu MODIFY,
+Rotate,向きを回転,menu MODIFY,"Not plain 回転, which is revolve"
+SYMBOLS,記号,ribbon group,Drawing symbols; a schematic symbol is シンボル
+Surface Texture,表面性状,menu SYMBOLS,JIS word; 表面仕上げ is surface finish
+Feature Control Frame,公差記入枠,menu SYMBOLS,JIS word (geometric tolerance)
+Datum Identifier,データム記号,menu SYMBOLS,
+Welding Symbol,溶接記号,menu SYMBOLS,
+Revision Marker,改訂記号,menu SYMBOLS,
+Revision Cloud,雲マーク,menu SYMBOLS,
+TABLES,表,ribbon group,
+Table,表,menu TABLES,"Same term as ""TABLES""; Japanese has no plural"
+Bend Table,曲げ表,menu TABLES,
+Hole Table,穴表,menu TABLES,
+Revision Table,改訂表,menu TABLES,
+Renumber,番号を振り直し,menu TABLES,
+Align Balloons,バルーンの位置合わせ,menu TABLES,
+Hole and Thread Note,穴・ねじ山注記,menu TEXT,
+Bend Note,曲げ注記,menu TEXT,
+PCB Hole,PCB穴,menu CREATE,
+Create Enclosure from Board,基板から筐体を作成,menu CREATE,
+Move Component,コンポーネントを移動,menu MODIFY,
+Flip Component,コンポーネントを反転,menu MODIFY,
+PCB,PCB,ribbon group,
+New Electronics Design,新規電子回路デザイン,menu PCB,
+Import Electronics,電子回路をインポート,menu PCB,
+Export KiCad Project,KiCadプロジェクトをエクスポート,menu PCB,
+2D PCB,2D PCB,menu PCB,
+Push to 2D PCB,2D PCBに反映,menu PCB,
+Link to 2D PCB,2D PCBにリンク,menu PCB,
+3D PCB Settings,3D PCB設定,menu PCB,
+Re-associate Derived Outline,派生外形を再関連付け,menu PCB,
+CONNECT,接続,ribbon group,
+Add Part,部品を追加,menu CONNECT,
+New Variant,新規バリアント,menu CONNECT,
+Prefix,プレフィックス,menu CONNECT,
+Attribute,属性,menu CONNECT,
+Create New Component,新規コンポーネントを作成,menu CREATE,
+Create New Symbol,新規シンボルを作成,menu CREATE,
+Create New Footprint,新規フットプリントを作成,menu CREATE,
+Create New Package,新規パッケージを作成,menu CREATE,
+Package Generator,パッケージジェネレーター,menu CREATE,
+SMD Pad,SMDパッド,menu FOOTPRINT,
+SMD Pad Array,SMDパッド配列,menu FOOTPRINT,
+PTH Pad,PTHパッド,menu FOOTPRINT,
+PTH Pad Array,PTHパッド配列,menu FOOTPRINT,
+Hole,穴,menu FOOTPRINT,FreeCAD ホール
+PACKAGE,パッケージ,ribbon group,
+Align Package,パッケージの位置合わせ,menu PACKAGE,
+Finish,終了,menu PACKAGE,"終了 for every ""Finish ...""; machining ""finishing"" is 仕上げ加工"
+Pin,ピン,menu SYMBOL,
+Pin Array,ピン配列,menu SYMBOL,
+DOCUMENT,ドキュメント,ribbon group,
+Line,直線,menu DOCUMENT,
+Rectangle,長方形,menu DOCUMENT,FreeCAD 四角形
+Polygon Shape,多角形シェイプ,electronics: a filled or outlined closed shape on the sheet or board,
+LIBRARY,ライブラリ,ribbon group,
+Open Library Manager,ライブラリマネージャーを開く,menu LIBRARY,
+Update Design from All Libraries,全ライブラリからデザインを更新,menu LIBRARY,
+MANUFACTURING,製造データ,ribbon group (electronics): the files a board maker needs,"Not plain 製造, which is the workspace Manufacture; this group makes the files for the board maker"
+CAM Preview,CAMプレビュー,menu MANUFACTURING,
+CAM Processor,CAMプロセッサー,menu MANUFACTURING,
+"Export Gerber, NC Drill, Assembly and Drawing Outputs",ガーバー、NCドリル、組立、図面データをエクスポート,menu MANUFACTURING,
+Export ODB++,ODB++をエクスポート,menu MANUFACTURING,
+Pick-and-Place List,実装座標リスト,menu MANUFACTURING,
+Flip,反転,menu MODIFY,
+Align Left,左揃え,menu MODIFY,
+Align Right,右揃え,menu MODIFY,
+Align Top,上揃え,menu MODIFY,
+Align Bottom,下揃え,menu MODIFY,
+Align in a Column,縦一列に整列,menu MODIFY,
+Align in a Row,横一列に整列,menu MODIFY,
+Distribute Across,左右に均等配置,menu MODIFY,
+Distribute Down,上下に均等配置,menu MODIFY,
+Array,配列,menu MODIFY,Not パターン (pattern)
+Name,名前,menu MODIFY,
+Replace,置換,menu MODIFY,
+Miter,マイター,electronics: cut a wire's or trace's corner off; also a mitred corner,FreeCAD 留め継ぎ is woodworking
+Optimize,最適化,menu MODIFY,
+Slice,スライス,electronics: cut traces in two along a line,
+PLACE,配置,ribbon group,
+Board Shape,基板形状,menu PLACE,
+Lock,ロック,menu PLACE,
+Lock All,すべてロック,menu PLACE,
+Copper Pour from Outline,外形から銅ベタを作成,menu COPPER POUR,
+Copper Pour Cutout,銅ベタの切り抜き,menu COPPER POUR,
+QUICK ROUTE,クイック配線,ribbon group,
+QuickRoute Airwire,エアワイヤーをクイック配線,menu QUICK ROUTE,Follows airwire エアワイヤー
+QuickRoute Signal,信号をクイック配線,menu QUICK ROUTE,
+QuickRoute Multiple,複数をクイック配線,menu QUICK ROUTE,
+QuickRoute Guided,ガイド付きクイック配線,menu QUICK ROUTE,
+QuickRoute Smooth,クイック配線を平滑化,menu QUICK ROUTE,
+Autorouter,自動配線,menu QUICK ROUTE,
+ROUTE,配線,ribbon group,Same word as trace / track: the thing and the work are one word in Japanese
+Route Manual,手動配線,menu ROUTE,
+Route Differential Pair,差動ペア配線,menu ROUTE,
+Route Multiple,複数配線,menu ROUTE,
+Via Stitching,ビアスティッチング,menu ROUTE,"Not ステッチ (Stitch, surfaces)"
+Fanout Device,デバイスをファンアウト,menu ROUTE,
+Fanout Signal,信号をファンアウト,menu ROUTE,
+Meander,ミアンダ配線,menu ROUTE,
+Ratsnest,ラッツネスト,menu ROUTE,
+RULES,ルール,ribbon group,
+Design Rules,デザインルール,menu RULES,
+DRC,DRC,menu RULES,
+Errors,エラー,menu RULES,"Same term as ""error""; Japanese has no plural"
+Net Classes,ネットクラス,menu RULES,
+Layer Stack Manager,レイヤースタックマネージャー,menu RULES,
+Design Preferences,デザインの環境設定,menu RULES,
+SELECT,選択,ribbon group,Same word as selection: noun and command are one word
+Info,情報,menu SELECT,
+Grid Settings,グリッド設定,menu SELECT,
+Display Layers,表示レイヤー,which layers or kinds of things show,
+View from Below,下から表示,menu SELECT,
+SWITCH,切り替え,ribbon group,
+Switch to Schematic Document,回路図ドキュメントに切り替え,menu SWITCH,
+Push to 3D PCB,3D PCBに反映,menu SWITCH,
+Push to 3D PCB with Options,オプション付きで3D PCBに反映,menu SWITCH,
+Update from Schematic,回路図から更新,menu SWITCH,
+Reference a PCB,PCBを参照,menu SWITCH,
+UNROUTE,配線解除,ribbon group,
+Ripup,引き剥がし,electronics: take a routed trace away again,
+Ripup Connected,接続配線を引き剥がし,menu UNROUTE,
+Ripup Part to Part,部品間を引き剥がし,menu UNROUTE,
+Ripup All,すべて引き剥がし,menu UNROUTE,
+AUTOMATE,自動化,ribbon group,
+Run ULP,ULPを実行,menu AUTOMATE,
+Run Script,スクリプトを実行,menu AUTOMATE,
+Net,ネット,menu CONNECT,
+Label,ラベル,menu CONNECT,
+Junction,ジャンクション,menu CONNECT,
+No Connect,未接続フラグ,menu CONNECT,"The mark for a pin left open on purpose; plain 未接続 is the fault ""not connected"""
+Net Breakout,ネット引き出し,menu CONNECT,
+Bus,バス,menu CONNECT,
+Bus Breakout,バス引き出し,menu CONNECT,
+Module,モジュール,menu CONNECT,
+Port,ポート,menu CONNECT,
+Pin Swap,ピンスワップ,menu MODIFY,
+Gate Swap,ゲートスワップ,menu MODIFY,
+Renumber Designators,リファレンス番号を振り直し,menu MODIFY,"A designator is R1, C5. 部品番号 is the part number (Part Number, LCSC Part Number)"
+Place Component,コンポーネントを配置,menu PLACE,
+Insert Electronic Design,電子回路デザインを挿入,menu PLACE,
+Add Model,モデルを追加,menu SIMULATE,
+Voltage Probe,電圧プローブ,menu SIMULATE,
+Phase Probe,位相プローブ,menu SIMULATE,
+Source Setup,電源の指定,"electronics simulation: which net is supplied, and how","Not セットアップ, which is the machining setup"
+Switch to PCB Document,PCBドキュメントに切り替え,menu SWITCH,
+3D PCB,3D PCB,menu SWITCH,
+Reference a Schematic,回路図を参照,menu SWITCH,
+VALIDATE,検証,ribbon group,
+ERC,ERC,menu VALIDATE,
+Class,クラス,menu VALIDATE,
+Home,ホーム,FILE_MENU,
+New Design,新規デザイン,FILE_MENU,
+New Drawing,新規図面,FILE_MENU,
+New Drawing From Animation,アニメーションから新規図面,FILE_MENU,
+New Drawing Template,新規図面テンプレート,FILE_MENU,
+Open,開く,FILE_MENU,
+Upload,アップロード,FILE_MENU,
+Recover Documents,ドキュメントを復元,FILE_MENU,
+Save As,名前を付けて保存,FILE_MENU,
+Save As Latest,最新版として保存,FILE_MENU,
+Version History,バージョン履歴,FILE_MENU,
+Export Everything,すべてエクスポート,FILE_MENU,
+Capture Image,画像をキャプチャ,FILE_MENU,
+Insert Mesh,メッシュを挿入,FILE_MENU,
+Insert STEP,STEPを挿入,FILE_MENU,
+Insert SVG,SVGを挿入,FILE_MENU,
+Insert DXF,DXFを挿入,FILE_MENU,
+Canvas,キャンバス,FILE_MENU,A picture laid under the sketch; the 3D view is 3Dビュー
+Insert Design,デザインを挿入,FILE_MENU,
+Project and Recovery Settings,プロジェクトと復元の設定,FILE_MENU,
+Connect a Cloud or NAS,クラウドまたはNASを接続,FILE_MENU,
+AI Panel,AIパネル,FILE_MENU,
+Add an AI App,AIアプリを追加,FILE_MENU,
+AI Activity,AIの操作履歴,FILE_MENU,
+AI Chat,AIチャット,FILE_MENU,
+FreeCAD Tools,FreeCADツール,FILE_MENU,
+Show Data Panel,データパネルを表示,FILE_VIEW_MENU,
+Show Browser,ブラウザーを表示,FILE_VIEW_MENU,
+Show Text Commands,テキストコマンドを表示,FILE_VIEW_MENU,
+Show Navigation Bar,ナビゲーションバーを表示,FILE_VIEW_MENU,
+Show ViewCube,ViewCubeを表示,FILE_VIEW_MENU,
+Show Timeline,タイムラインを表示,FILE_VIEW_MENU,
+Reset to Default Layout,既定のレイアウトに戻す,FILE_VIEW_MENU,
+FINISH FLAT PATTERN,フラットパターンを終了,ribbon group,
+FINISH SKETCH,スケッチを終了,ribbon group,
+Finish with AutoConstrain,自動拘束して終了,menu FINISH SKETCH,
+Toggle Construction,構築線の切り替え,menu FINISH SKETCH,
+Export STEP,STEPをエクスポート,menu EXPORT,
+Edit Flat Pattern,フラットパターンを編集,menu MODIFY,
+Box,直方体,menu CREATE,
+Cylinder,円柱,menu CREATE,
+Sphere,球,menu CREATE,FreeCAD 球体
+Quadball,クアッドボール,menu CREATE,
+Pipe,パイプ,menu CREATE,
+Wrap Mesh,メッシュをラップ,menu CREATE,
+FINISH FORM,フォームを終了,ribbon group,
+Cancel Form,フォームをキャンセル,menu FINISH FORM,
+Bridge,ブリッジ,FORM_MARKING_LIST,
+Fill Hole,穴埋め,FORM_MARKING_LIST,
+Show as Box,ボックス表示,FORM_MARKING_LIST,
+Show Control Frame,コントロールフレーム表示,FORM_MARKING_LIST,
+Show Smooth,スムーズ表示,FORM_MARKING_LIST,
+Insert Edge,エッジを挿入,FORM_MARKING_MENU,
+Edit Form,フォームを編集,FORM_MARKING_MENU,
+Sculpt,スカルプト,menu MODIFY,
+Insert Point,点を挿入,menu MODIFY,
+Merge Edge,エッジをマージ,menu MODIFY,
+Erase And Fill,消去して埋める,menu MODIFY,
+Weld Vertices,頂点を溶接,menu MODIFY,
+UnWeld Edges,エッジの溶接を解除,menu MODIFY,
+UnCrease,折り目を解除,menu MODIFY,
+Bevel Edge,エッジをベベル,menu MODIFY,
+Slide Edge,エッジをスライド,menu MODIFY,
+Smooth,平滑化,menu MODIFY,
+Cylindrify,円筒化,menu MODIFY,
+Pull,プル,menu MODIFY,
+Flatten,平面化,menu MODIFY,
+Straighten,直線化,menu MODIFY,
+Match,マッチ,menu MODIFY,Not 一致 (coincident)
+Interpolate,補間,menu MODIFY,
+Freeze,フリーズ,menu MODIFY,Not 固定 (Fix) or ロック (Lock)
+UnFreeze,フリーズ解除,menu MODIFY,
+Mirror - Internal,ミラー（内部）,menu SYMMETRY,
+Circular - Internal,円形（内部）,menu SYMMETRY,
+Mirror - Duplicate,ミラー（複製）,menu SYMMETRY,
+Circular - Duplicate,円形（複製）,menu SYMMETRY,
+Clear Symmetry,対称を解除,menu SYMMETRY,
+Isolate Symmetry,対称から除外,forms: the picked faces leave the symmetry,Not 単独表示 (isolate)
+UTILITIES,ユーティリティ,ribbon group,
+Display Mode,表示モード,menu UTILITIES,
+Control Frame,コントロールフレーム,menu UTILITIES,
+Clay Analysis,クレイ解析,menu UTILITIES,
+Repair Body,ボディを修復,menu UTILITIES,
+Make Uniform,均一化,menu UTILITIES,
+Convert,変換,menu UTILITIES,Not トランスフォーム (transform)
+Enable Better Performance,パフォーマンス優先を有効化,menu UTILITIES,
+CONDITIONS,条件,ribbon group,
+Structural Constraints,構造拘束,menu CONDITIONS,
+Structural Loads,構造荷重,menu CONDITIONS,
+New Load Case,新規荷重ケース,menu CONDITIONS,
+CRITERIA,基準,ribbon group,
+Objective,目的,menu CRITERIA,
+Ways of Making,製造方法,menu CRITERIA,
+EXPLORE,探索,ribbon group,
+Pre-check,事前チェック,menu GENERATE,
+Study Materials,スタディの材料,GEN_MARKING_LIST,
+Preview Space,設計空間をプレビュー,GEN_MARKING_LIST,
+Keep,保持,GEN_MARKING_MENU,
+Avoid,回避,GEN_MARKING_MENU,
+MATERIALS,材料,ribbon group,"Same term as ""material""; Japanese has no plural"
+Manage Physical Materials,物理材料を管理,menu MATERIALS,
+DESIGN SPACE,設計空間,ribbon group,"Established engineering word; elsewhere ""design"" is デザイン"
+Starting Shape,開始形状,menu DESIGN SPACE,
+New Study,新規スタディ,menu STUDY,
+Study Settings,スタディ設定,menu STUDY,
+Decal,デカール,menu INSERT,
+Insert Component,コンポーネントを挿入,menu INSERT,
+Insert Derive,派生を挿入,menu INSERT,
+Hardware...,締結部品...,"bolts, nuts and washers to insert","Bolts, nuts, washers. ハードウェア would mean computers"
+Insert Catalogue Part...,カタログ部品を挿入...,menu INSERT,
+My Library...,マイライブラリ...,menu INSERT,
+INSPECT,検査,ribbon group,
+Curvature Comb Analysis,曲率コーム解析,menu INSPECT,
+Curvature Map Analysis,曲率マップ解析,menu INSPECT,
+Isocurve Analysis,アイソカーブ解析,menu INSPECT,
+Accessibility Analysis,アクセス性解析,which faces a tool or a mould can reach,Can a tool reach it; not アクセシビリティ (for people with disabilities)
+Minimum Radius Analysis,最小半径解析,menu INSPECT,
+Environmental Map Analysis,環境マップ解析,menu INSPECT,
+Display Component Colors,コンポーネントカラーを表示,menu INSPECT,
+Component Color Swatch,コンポーネントカラー見本,menu INSPECT,
+Display Mesh Face Groups,メッシュの面グループを表示,menu INSPECT,
+Properties,プロパティ,menu INSPECT,
+Show All,すべて表示,MARKING_LIST,
+Find in Browser,ブラウザーで検索,MARKING_LIST,
+Find in Window,ウィンドウで検索,MARKING_LIST,
+Select Other,他の候補を選択,MARKING_LIST,
+Convert Mesh,メッシュを変換,menu CONVERT,
+Tessellate,テッセレーション,menu CREATE,
+Create Mesh Section Sketch,メッシュ断面スケッチを作成,menu CREATE,
+FINISH DIRECT EDITING,ダイレクト編集を終了,ribbon group,
+Reverse Normal,法線を反転,menu MODIFY,
+PREPARE,準備,ribbon group,
+Create Face Group,面グループを作成,menu PREPARE,
+Grow,選択を拡大,menu SELECT,
+Shrink,選択を縮小,menu SELECT,
+Invert,選択を反転,menu SELECT,Same as Invert Selection: it is the same action; Flip is 反転
+Expand To Face Group,面グループまで拡張,menu SELECT,
+Expand To Connected,接続部分まで拡張,menu SELECT,
+Clear Selection,選択を解除,menu SELECT,
+Remesh,リメッシュ,menu MODIFY,
+Reduce,削減,menu MODIFY,
+Plane Cut,平面で切断,menu MODIFY,
+Scale Mesh,メッシュの尺度変更,menu MODIFY,
+Separate,分離,menu MODIFY,Not 単独表示 (isolate) or 分割 (Split)
+Direct Edit,ダイレクト編集,menu MODIFY,
+Delete Faces,面を削除,menu MODIFY,
+Make Closed Mesh,閉じたメッシュを作成,menu MODIFY,
+Generate Face Groups,面グループを生成,menu PREPARE,
+Combine Face Groups,面グループを組み合わせ,menu PREPARE,
+Repair,修復,menu PREPARE,
+Constrained Orbit,制限付きオービット,NAV_BAR,
+Free Orbit,フリーオービット,NAV_BAR,
+Zoom Window,窓ズーム,NAV_BAR,
+Display Settings,表示設定,NAV_BAR,
+Visual Style,表示スタイル,NAV_BAR,
+Shaded,シェーディング,NAV_BAR,
+Shaded with Hidden Edges,シェーディング（隠れエッジ付き）,NAV_BAR,
+Shaded with Visible Edges Only,シェーディング（可視エッジのみ）,NAV_BAR,
+Wireframe,ワイヤーフレーム,NAV_BAR,
+Wireframe with Hidden Edges,ワイヤーフレーム（隠れエッジ付き）,NAV_BAR,
+Wireframe with Visible Edges Only,ワイヤーフレーム（可視エッジのみ）,NAV_BAR,
+Theme,テーマ,NAV_BAR,
+Photo Booth,フォトブース,NAV_BAR,
+River Rubicon,リバールビコン,NAV_BAR,
+Dark Sky,ダークスカイ,NAV_BAR,
+Infinity Pool,インフィニティプール,NAV_BAR,
+Grey Room,グレールーム,NAV_BAR,
+Tranquility Blue,トランクイリティブルー,NAV_BAR,
+Cool Light,クールライト,NAV_BAR,
+Rim Highlights,リムハイライト,NAV_BAR,
+Soft Light,ソフトライト,NAV_BAR,
+Sharp Highlights,シャープハイライト,NAV_BAR,
+Warm Light,ウォームライト,NAV_BAR,
+Effects,エフェクト,NAV_BAR,
+Ground Plane,地面,NAV_BAR,
+Ground Shadow,地面の影,NAV_BAR,
+Ground Reflection,地面の反射,NAV_BAR,
+Object Shadow,オブジェクトの影,NAV_BAR,
+Ambient Occlusion,アンビエントオクルージョン,NAV_BAR,
+Anti-Aliasing,アンチエイリアス,NAV_BAR,
+Object Visibility,オブジェクトの表示,NAV_BAR,
+Origins,原点,NAV_BAR,"Same term as ""origin""; Japanese has no plural"
+Analysis,解析,NAV_BAR,
+Joints,ジョイント,NAV_BAR,"Same term as ""joint""; Japanese has no plural"
+Joint Origins,ジョイント原点,NAV_BAR,"Same term as ""Joint Origin""; Japanese has no plural"
+Sketches,スケッチ,NAV_BAR,"Same term as ""sketch""; Japanese has no plural"
+Construction Planes,構築平面,NAV_BAR,"Same term as ""construction plane""; Japanese has no plural"
+Construction Axes,構築軸,NAV_BAR,"Same term as ""construction axis""; Japanese has no plural"
+Construction Points,構築点,NAV_BAR,"Same term as ""construction point""; Japanese has no plural"
+Canvases,キャンバス,NAV_BAR,"Same term as ""Canvas""; Japanese has no plural"
+Mesh Bodies,メッシュボディ,NAV_BAR,"Same term as ""mesh body""; Japanese has no plural"
+Orthographic,平行投影,NAV_BAR,
+Perspective,透視投影,NAV_BAR,
+Perspective with Ortho Faces,透視投影（正面は平行投影）,NAV_BAR,
+Ground Plane Offset,地面のオフセット,NAV_BAR,
+Enter Full Screen,全画面表示,NAV_BAR,
+Grid and Snaps,グリッドとスナップ,NAV_BAR,
+Layout Grid,レイアウトグリッド,NAV_BAR,
+Layout Grid Lock,レイアウトグリッドのロック,NAV_BAR,
+Snap to Grid,グリッドにスナップ,NAV_BAR,
+Incremental Move,増分移動,NAV_BAR,
+Set Increments,増分を設定,NAV_BAR,
+Viewports,ビューポート,NAV_BAR,
+Single View,1画面,NAV_BAR,
+Two Views Horizontal,2画面（左右）,two 3D views side by side,
+Two Views Vertical,2画面（上下）,two 3D views one above the other,
+Multiple Views,複数画面,NAV_BAR,
+Rectangular Pattern,矩形パターン,menu CREATE,FreeCAD 直線状パターン is its one-direction pattern
+Circular Pattern,円形パターン,menu CREATE,FreeCAD 軸周状パターン
+Pattern on Path,パスに沿ったパターン,menu CREATE,
+Design Advice,デザインアドバイス,menu INSPECT,
+Rule Fillet,ルールフィレット,menu MODIFY,
+Offset Face,面をオフセット,menu MODIFY,
+Replace Face,面を置換,menu MODIFY,
+Split Face,面を分割,menu MODIFY,
+Split Body,ボディを分割,menu MODIFY,
+Silhouette Split,シルエット分割,menu MODIFY,
+Manage Materials,材料を管理,menu MODIFY,
+Change Parameters,パラメーターを変更,menu MODIFY,
+Compute All,すべて再計算,menu MODIFY,
+Assign Plastic Rule,プラスチックルールを割り当て,menu SETUP,
+Manage Plastic Rules,プラスチックルールを管理,menu SETUP,
+Data Panel,データパネル,QUICK_ACCESS,
+Menu,メニュー,QUICK_ACCESS,
+New,新規作成,QUICK_ACCESS,
+IN-CANVAS RENDER,ビュー内レンダリング,ribbon group,キャンバス is the picture under a sketch
+Lamps,ランプ,RENDER_MARKING_LIST,
+Turntable,ターンテーブル,RENDER_MARKING_LIST,
+Texture Map Controls,テクスチャマップ調整,RENDER_MARKING_LIST,
+Scene Settings,シーン設定,RENDER_MARKING_MENU,
+Window Selection,窓選択,menu SELECT,
+Freeform Selection,自由形状選択,menu SELECT,
+Paint Selection,ペイント選択,menu SELECT,
+Selection Filters,選択フィルター,menu SELECT,"Same term as ""selection filter""; Japanese has no plural"
+Select Through,背後も選択,a window also takes what is hidden behind,
+Bodies,ボディ,menu SELECT,"Same term as ""body""; Japanese has no plural"
+Body Faces,ボディの面,menu SELECT,
+Body Edges,ボディのエッジ,menu SELECT,
+Body Vertices,ボディの頂点,menu SELECT,
+Sketch Curves,スケッチ曲線,menu SELECT,
+Sketch Points,スケッチ点,menu SELECT,
+Work Geometry,作業ジオメトリ,"selection filter: planes, axes and points",
+Components,コンポーネント,menu SELECT,"Same term as ""component""; Japanese has no plural"
+Decals,デカール,menu SELECT,"Same term as ""Decal""; Japanese has no plural"
+Selection Priority,選択の優先順位,menu SELECT,
+Select Body Priority,ボディを優先選択,menu SELECT,
+Select Face Priority,面を優先選択,menu SELECT,
+Select Edge Priority,エッジを優先選択,menu SELECT,
+Select Component Priority,コンポーネントを優先選択,menu SELECT,
+Selection Tools,選択ツール,menu SELECT,
+Invert Selection,選択を反転,menu SELECT,Same as Invert: it is the same action
+Select By Size,サイズで選択,menu SELECT,
+Select By Boundary,境界で選択,menu SELECT,
+Select All,すべて選択,menu SELECT,すべて in kana (FreeCAD has 全て and すべて)
+Component Drag,コンポーネントのドラッグ,menu SELECT,
+Lofted Flange,ロフトフランジ,menu CREATE,
+Join by Bend,曲げで結合,menu CREATE,
+Create Flat Pattern,フラットパターンを作成,menu CREATE,
+Derive,派生,menu CREATE,
+Corner Closure,コーナークローズ,menu MODIFY,
+Convert to Sheet Metal,シートメタルに変換,menu MODIFY,
+Sheet Metal Rules,シートメタルルール,menu MODIFY,"Same term as ""sheet metal rule""; Japanese has no plural"
+COOLING,冷却,ribbon group,
+Cooling Results,冷却結果,menu COOLING,
+DEFORMATION,変形,ribbon group,
+Undeformed,変形前,menu DEFORMATION,
+Actual,実際の変形,deformation shown at its true size,FreeCAD 比較元 is another meaning
+Adjusted x 0.5,調整 x 0.5,menu DEFORMATION,
+Adjusted,調整,menu DEFORMATION,
+Adjusted x 2,調整 x 2,menu DEFORMATION,
+Adjusted x 5,調整 x 5,menu DEFORMATION,
+DISPLAY,表示,ribbon group,Same word as Show: Japanese has one word. VIEW is ビュー
+Show Mesh,メッシュを表示,menu DISPLAY,
+Undeformed Model,変形前のモデル,menu DISPLAY,
+Loads and Constraints,荷重と拘束,menu DISPLAY,
+FINISH RESULTS,結果を終了,ribbon group,
+Surface Probes,表面プローブ,menu INSPECT,
+Show Min/Max,最小/最大を表示,menu INSPECT,
+Slice Plane,スライス平面,menu INSPECT,
+Point Probes,点プローブ,menu INSPECT,
+Iso-surface,等値面,menu INSPECT,
+Heat Curve,温度曲線,thermal study: temperature over time,
+Shake Curve,振動曲線,how far points swing at every frequency,
+Step Curve,ステップ曲線,menu INSPECT,
+Solver Data,ソルバーデータ,menu INSPECT,
+Animate,アニメーション再生,SIMR_MARKING_MENU,The workspace is アニメーション
+Results Details,結果の詳細,SIMR_MARKING_MENU,
+Report,レポート,SIMR_MARKING_MENU,
+Create Body,ボディを作成,menu SHAPE OPTIMIZATION,
+Create Mesh Body,メッシュボディを作成,menu SHAPE OPTIMIZATION,
+Shape Criteria,形状基準,menu SHAPE OPTIMIZATION,
+RESULT TOOLS,結果ツール,ribbon group,
+Convergence Plot,収束プロット,menu RESULT TOOLS,
+Legend Min/Max,凡例の最小/最大,menu RESULT TOOLS,
+Compare,比較,menu RESULT TOOLS,
+CONSTRAINTS,拘束,ribbon group,"Same term as ""constraint""; Japanese has no plural. In a sketch; in simulation 拘束条件"
+Bolt Connector,ボルトコネクター,menu CONSTRAINTS,
+Rigid Body Connector,剛体コネクター,menu CONSTRAINTS,
+Rigid Bodies,剛体ボディ,menu CONSTRAINTS,
+Prescribed Translation,強制変位,menu CONSTRAINTS,
+Prescribed Rotation,強制回転,menu CONSTRAINTS,
+CONTACTS,接触,ribbon group,"Same term as ""contact""; Japanese has no plural"
+Automatic Contacts,自動接触,menu CONTACTS,
+Manual Contacts,手動接触,menu CONTACTS,
+Contact Manager,接触マネージャー,menu CONTACTS,
+Airflow Settings,気流設定,menu COOLING,
+DOF View,自由度ビュー,menu DISPLAY,
+LOADS,荷重,ribbon group,FreeCAD 読み込み is loading a file
+Thermal Loads,熱荷重,menu LOADS,
+Injection Locations,射出位置,menu LOADS,
+Toggle Gravity On/Off,重力のオン/オフ,menu LOADS,
+Linear Global Load,全体並進荷重,menu LOADS,
+Angular Global Load,全体回転荷重,menu LOADS,
+Point Mass (Auto),質点（自動）,menu LOADS,
+Point Mass (Manual),質点（手動）,menu LOADS,
+Initial Linear Velocity,初期速度,menu LOADS,
+Initial Angular Velocity,初期角速度,menu LOADS,
+Drop Test,落下試験,menu LOADS,
+Settings,設定,menu MANAGE,"Not 環境設定 (preferences), セットアップ (setup)"
+Local Mesh Control,局所メッシュ制御,menu MANAGE,
+Load Case Attributes,荷重ケース属性,menu MANAGE,
+Process Settings,プロセス設定,menu MANAGE,
+Generate Mesh,メッシュを生成,SIM_MARKING_LIST,
+Solve,求解,SIM_MARKING_MENU,Not 解析 (analysis)
+Preserve Region,保持領域,menu SHAPE OPTIMIZATION,
+SIMPLIFY,簡略化,ribbon group,
+Replace with Primitives,プリミティブに置換,menu SIMPLIFY,
+Setup Summary,セットアップ概要,menu SOLVE,
+Solve Configurations,構成を求解,menu SOLVE,
+Job Status,ジョブの状態,menu SOLVE,
+New Simulation Study,新規シミュレーションスタディ,menu STUDY,
+Fix/Unfix,固定/固定解除,menu CONSTRAINTS,"Same term as ""fix / unfix"""
+Horizontal/Vertical,水平/垂直,menu CONSTRAINTS,
+AutoConstrain,自動拘束,menu CONSTRAINTS,
+Midpoint Line,中点直線,menu CREATE,
+2-Point Rectangle,2点長方形,menu CREATE,
+3-Point Rectangle,3点長方形,menu CREATE,
+Center Rectangle,中心長方形,menu CREATE,
+Center Diameter Circle,中心直径円,menu CREATE,
+2-Point Circle,2点円,menu CREATE,
+3-Point Circle,3点円,menu CREATE,
+2-Tangent Circle,2接線円,menu CREATE,接線 because the picked things are lines
+3-Tangent Circle,3接線円,menu CREATE,接線 because the picked things are lines
+3-Point Arc,3点円弧,menu CREATE,
+Center Point Arc,中心点円弧,menu CREATE,
+Tangent Arc,正接円弧,menu CREATE,
+Circumscribed Polygon,外接多角形,polygon around the circle,
+Inscribed Polygon,内接多角形,polygon inside the circle,
+Edge Polygon,一辺指定多角形,menu CREATE,
+Center to Center Slot,中心間スロット,menu CREATE,
+Overall Slot,全長スロット,menu CREATE,
+Center Point Slot,中心点スロット,menu CREATE,
+Three Point Arc Slot,3点円弧スロット,menu CREATE,
+Center Point Arc Slot,中心点円弧スロット,menu CREATE,
+Fit Point Spline,通過点スプライン,menu CREATE,
+Control Point Spline,制御点スプライン,menu CREATE,
+Conic Curve,円錐曲線,menu CREATE,
+Point,点,menu CREATE,
+Project / Include,投影/取り込み,menu CREATE,
+Include 3D Geometry,3Dジオメトリを取り込み,menu CREATE,
+Project to Surface,サーフェスに投影,menu CREATE,
+Spun Profile,回転プロファイル,menu CREATE,
+Isoparametric Curve,アイソパラメトリック曲線,menu CREATE,
+Intersection Curve,交線,menu CREATE,
+Fit Curves to Mesh Section,メッシュ断面に曲線を当てはめ,menu CREATE,
+Sketch Dimension,スケッチ寸法,menu CREATE,
+Sketch Scale,スケッチの尺度変更,menu MODIFY,
+Create Form,フォームを作成,menu CREATE,
+Code,コード,menu CREATE,
+Boundary Fill,境界フィル,menu CREATE,
+Create Base Feature,ベースフィーチャーを作成,menu CREATE,
+Finish Base Feature,ベースフィーチャーを終了,menu CREATE,
+Create PCB,PCBを作成,menu CREATE,
+Create Associative PCB,連動PCBを作成,menu CREATE,
+Create Independent PCB,独立PCBを作成,menu CREATE,
+Volumetric Lattice,ボリュームラティス,menu MODIFY,
+Remove,除去,menu MODIFY,"FreeCAD 削除, which is Delete. Remove takes a body out of the design from this step on. Taking an entry off a list is 削除"
+Ruled,ルールド,menu CREATE,
+Untrim,トリム解除,menu MODIFY,
+Merge,マージ,menu MODIFY,Not 結合 (Join) or ステッチ (Stitch)
+SOLID,ソリッド,ribbon group,
+SURFACE,サーフェス,ribbon group,
+SHEET METAL,シートメタル,ribbon group,板金 is the trade; the CAD tab is シートメタル
+PLASTIC,プラスチック,ribbon group,
+MAKE,製作,ribbon group,Not 作成 (Create) or 製造 (Manufacture)
+ADD-INS,アドイン,ribbon group,
+Scripts and Add-Ins,スクリプトとアドイン,menu ADD-INS,
+Add-on Manager,アドオンマネージャー,menu ADD-INS,
+AI,AI,ribbon group,
+Rebuild with Timeline (AI)...,タイムライン付きで再構築（AI）...,menu AI,
+Compare with Reference,参照モデルと比較,menu AI,
+Finish Rebuild,再構築を終了,menu AI,
+Stop Rebuild...,再構築を中止...,menu AI,
+FREECAD,FREECAD,ribbon group,
+UTILITY,ツール,ribbon group,"This group sits in the tab UTILITIES (ユーティリティ), so another word"
+Find Design,デザインを検索,menu UTILITY,
+Fission 180 Diagnostics,Fission 180 診断,menu UTILITY,
+Report a Problem,問題を報告,menu UTILITY,
+Command Search,コマンド検索,menu UTILITY,
+VR (beta),VR（ベータ版）,menu UTILITY,
+DIRECT MESH EDITING,ダイレクトメッシュ編集,ribbon group,
+RESULTS,結果,ribbon group,
+MILLING,ミーリング,ribbon group,
+ANIMATION,アニメーション,ribbon group,
+SETUP,設定,ribbon group in PLASTIC and RENDER,"context: plastic rules, appearance and scene. The machining setup is セットアップ"
+SETUP,解析設定,ribbon tab in SIMULATION,context: simulation; the tab where a study is prepared
+SETUP,セットアップ,ribbon group in MILLING,"context: machining, as in New Setup"
+CONSTRAINTS,拘束条件,ribbon group in SIMULATION,"context: simulation, how the part is held; in a sketch 拘束"
+DISPLAY,表示,ribbon group in SIMULATION and RESULTS,context: same word in every place
+Draft,ドラフト,"render, study or thickness quality: a quick first look",context: quality level (Draft / Fine); the command Draft is 抜き勾配
+Normal,標準,grid or quality level,context: a level between coarse and fine; the direction at right angles to a face is 法線
+Contour,等高線,menu 3D: passes at one height after another,context: 3D machining; 2D Contour is 2D輪郭
+Parallel,走査線,menu 3D: passes in parallel lines over the surface,context: 3D machining; the sketch constraint is 平行
+Tool,工具,machining: the cutter,context: machining; a tool of the program or a tool body is ツール
+Fit,はめあい,"tolerance: how a shaft sits in a hole, H7/g6",context: holes and shafts; Fit of the 3D view is 全体表示
+Remove,削除,take an entry off a list,"context: Remove from List, Remove from Favorites; the timeline command is 除去"
+support,サポート材,3D printing: material that holds an overhang,context: 3D printing; in simulation 支持
+part,部品,general,One word for a part of a design and an electronic part
+part number,部品番号,general,"Not リファレンス番号 (R1, C5)"
+reference designator,リファレンス番号,"electronics: R1, C5",
+unrouted,未配線,electronics,
+solder paste,ソルダーペースト,electronics,Not ソルダーレジスト (solder mask)
+courtyard,コートヤード,electronics: room kept free round a footprint,
+outline,外形,edge of a board or shape,Not 輪郭 (contour)
+data sheet,データシート,electronics,
+outcome,生成案,generative design: one shape it found,Not 結果 (results)
+target body,ターゲットボディ,general,
+tool body,ツールボディ,"Combine, Split: the body that cuts or joins",Not 工具 (cutter)
+pull direction,引き抜き方向,"draft, mould",FreeCAD's word
+parting line,パーティングライン,mould,
+wall thickness,肉厚,"plastic, shell",Shop word; FreeCAD 壁の厚さ is for buildings
+stationary face,固定面,sheet metal: stays where it is while the rest unfolds,
+full round fillet,フルラウンドフィレット,general,
+guide rail,ガイドレール,"loft, sweep",
+path,パス,general,
+continuity,連続性,"G0, G1, G2",FreeCAD 続行 is a wrong reading
+sketch plane,スケッチ平面,general,
+helix,らせん,general,FreeCAD 螺旋; kana reads easier
+history,履歴,general,
+configuration,構成,general,"FreeCAD 設定, which is kept for Settings"
+playhead,再生ヘッド,animation,
+milestone,マイルストーン,a marked version,
+Promote,最新版に昇格,an old version becomes the newest,
+Break Link,リンクを解除,general,Not 分割 or 破断
+read-only,読み取り専用,general,
+default,既定,general,FreeCAD デフォルト; 既定 as in Reset to Default Layout. 既定値 for a value
+template,テンプレート,general,
+Clear,クリア,empty a box,選択を解除 for Clear Selection
+handle,ハンドル,the thing you drag in the 3D view,
+load case,荷重ケース,simulation,
+element size,要素サイズ,simulation,
+mesh refinement,メッシュ細分化,simulation,
+bonded,接着,simulation: contact type,Not 結合 (Join)
+heat source,熱源,"cooling, thermal",
+convection,対流,thermal,
+heat flux,熱流束,thermal,
+Rest Machining,取り残し加工,machining: a smaller tool takes what the bigger one left,Not 受け座 (rest)
+Lead-In / Lead-Out,リードイン/リードアウト,machining,
+Retract Height,退避高さ,machining,FreeCAD 引き上げ
+Clearance Height,クリアランス高さ,machining,
+Compensation Type,補正タイプ,machining: cutter compensation,In a sentence 工具径補正
+Number of Flutes,刃数,machining,
+set screw,止めねじ,fastener,JIS word
+retaining ring,止め輪,fastener,JIS word
+Type,タイプ,label: which kind,"Not 種類 on a label. The verb ""type"" is 入力する"
+Size,サイズ,general,
+Quantity,数量,patterns,Count is 数
+Count,数,general,
+Full,全周,"angle of a revolve, pattern",context: once round; a full length is 全長
+Partial,部分,angle of a revolve,
+Total Angle,合計角度,patterns,
+Pattern Type,パターンタイプ,general,
+Direction Type,方向タイプ,general,
+Distance Type,距離タイプ,general,
+Extent Type,範囲タイプ,general,
+Chain Selection,チェーン選択,general,
+Automatic,自動,general,Same word for Auto
+Auto,自動,general,Same as Automatic
+Manual,手動,general,
+Fixed,固定,general,
+General,一般,a page or tab of settings,Not 全般
+Advanced,詳細設定,general,
+Custom,カスタム,general,
+Standard,標準,general,
+Simple,単純,general,
+Uniform,均一,general,
+Non Uniform,不均一,scale,
+Adaptive,アダプティブ,mesh,The CAM operation Adaptive Clearing is 負荷制御
+Adaptive Mesh Refinement,アダプティブメッシュ細分化,simulation,
+Refinement,細かさ,"mesh: Low, Medium, High",context: how fine; in Adaptive Mesh Refinement 細分化
+Low,低,level,
+Medium,中,level,
+High,高,level,
+Coarse,粗い,level,Opposite of 細かい
+Fine,細かい,level,Not 精細
+Rough,粗面,simulation: contact type,context: simulation; a surface that never slides. A rough picture is 粗い
+Fast,高速,level,
+Accurate,高精度,level,
+Detail,詳細度,how fine a study is worked out,context: a level; Detail View is 詳細ビュー
+Quality,品質,general,
+Smoothness,滑らかさ,general,
+Minimal,最小,erase and fill,
+Minimum,最小,general,Same word for Min
+Min,最小,general,
+Maximum,最大,general,Same word for Max
+Max,最大,general,
+Lower,下限,a target or limit,
+Upper,上限,a target or limit,
+Top,上面,a face or view,context: a side of the part. Heights in machining: 上面
+Bottom,下面,a face or view,"context: a side of the part or sheet, pair of 上面. The lowest height in machining is 底面"
+Bottom,底面,machining: how deep the tool goes,context: machining heights
+Front,正面,a view,
+Back,背面,a view,context: a side; a button that goes back is 戻る
+Left,左側面,a view,context: a view; a plain side or direction is 左
+Right,右側面,a view,context: a view; a plain side or direction is 右
+Inside,内側,general,
+Outside,外側,general,
+Both,両方,general,The extent Two Sides is 両側
+Inside Thickness,内側の厚さ,shell,
+Outside Thickness,外側の厚さ,shell,
+Square,正方形,a shape,"context: a shape; ""square to"" is 直交"
+Round,円形,a shape,context: a shape; the round of an edge is 丸み
+round (of an edge),丸み,general,The command is フィレット
+Rounded,丸み,corner of a trace,
+Straight,直線,general,
+Sharp,シャープ,a corner that stays sharp,"In a sentence: 鋭い, 角がとがった"
+Triangular,三角形,a shape,
+Closed,閉じた形状,general,context: a shape; the tick box of a curve is 閉ループ
+Closed,閉ループ,tick box: the curve joins its own start,context: a curve or path
+Open,オープン,sheet metal: hem type,context: hem; the command Open is 開く
+Flat,フラット,sheet metal: hem type,context: hem; in a sentence 平ら
+Rolled,ロール,sheet metal: hem type,
+Teardrop,ティアドロップ,sheet metal: hem type,
+Rope,ロープ,sheet metal: hem type,
+Double,ダブル,sheet metal: hem type,
+None,なし,general,
+Nothing,なし,a choice in a list,
+All,すべて,general,すべて in kana
+Other,その他,general,In a sentence 他の (kanji)
+On,オン,general,
+Off,オフ,general,
+Yes,はい,general,
+No,いいえ,general,
+Done,完了,button,
+Next,次へ,button,
+Back,戻る,button,context: a button; a side of the part is 背面
+Stop,停止,button,A running job in a sentence: 中止
+Pause,一時停止,button,
+Play,再生,button,
+Play Once,1回再生,general,
+Mirror Loop,往復ループ,animation,
+To End,最後まで,toolpath simulation,
+Next Move,次の移動,toolpath simulation,
+Later,後で,button,
+Update now,今すぐ更新,button,
+Try Again,再試行,button,
+Dismiss,閉じる,button,
+Send,送信,button,
+Send to,送信先,3D print,
+Add,追加,button,
+Reset,リセット,button,
+Reset to Default,既定値に戻す,button,
+Copy,コピー,general,
+Paste,貼り付け,general,
+Duplicate,複製,general,
+Browse...,参照...,button,
+Install,インストール,button,
+Run,実行,button,
+Generate Preview,プレビューを生成,general,
+Compute,計算,button,
+Clear All,すべてクリア,button,
+Check All,すべて確認,button,Check looks at something here; a tick is チェックを入れる
+Suggest,提案,button,
+Assign to Selection,選択に割り当て,button,
+Add to Favorites,お気に入りに追加,general,
+Remove from Favorites,お気に入りから削除,general,
+Favorites,お気に入り,general,
+Copy to Clipboard,クリップボードにコピー,general,
+Show in Folder,フォルダーで表示,general,
+File,ファイル,general,
+Folder,フォルダー,general,
+File name,ファイル名,general,
+File Type,ファイルの種類,general,
+Format,形式,general,
+Location,保存先,"export, new design: where the file goes",context: files; a place on a part is 位置
+Location,位置,a place on a part or sheet,context: geometry
+Position,位置,general,
+Placement,配置,general,
+Destination,派生先,Derive,
+Orientation,向き,general,方向 is direction
+Description,説明,general,
+Name/Number,名前/番号,machining,
+Comment,コメント,general,
+Category,カテゴリ,general,
+Status,状態,general,
+Date,日付,general,
+Title,タイトル,general,The box on a drawing is 表題欄
+Logo,ロゴ,general,
+Number,番号,general,context: a name; an amount is 数
+Units,単位,general,
+Default Units,既定の単位,preferences,
+Unit Type,単位タイプ,mesh,
+Millimeter,ミリメートル,general,
+Centimeter,センチメートル,general,
+Meter,メートル,general,
+Inch,インチ,general,
+Metric,メートル,"screws, threads, tools",Pair of インチ. ISO metric thread is ISOメートルねじ
+unit (of an electronic part),ユニット,electronics,context: one gate or half of a part; a measure is 単位
+Distance 1,距離1,general,
+Distance 2,距離2,general,
+Distance One,距離1,general,
+Distance Two,距離2,general,
+Two Distances,2つの距離,chamfer,
+Equal Distance,等距離,chamfer,
+Distance and Angle,距離と角度,chamfer,
+X Distance,X距離,general,"Same for Y, Z"
+Y Distance,Y距離,general,
+Z Distance,Z距離,general,
+X Angle,X角度,general,
+Y Angle,Y角度,general,
+Z Angle,Z角度,general,
+X Axis,X軸,general,
+Y Axis,Y軸,general,
+Z Axis,Z軸,general,
+XY plane,XY平面,general,
+XZ plane,XZ平面,general,
+YZ plane,YZ平面,general,
+Side 1,側1,general,
+Side 2,側2,general,
+Side One,側1,general,
+Side Two,側2,general,
+Direction 1,方向1,general,
+Direction 2,方向2,general,
+Component 1,コンポーネント1,joint,
+Component 2,コンポーネント2,joint,
+Flip Direction,方向を反転,general,
+Flip Side,側を反転,rib,
+Reverse,逆方向,a tick box: motion link,context: a direction; the storyboard command is 逆順
+Reverse,逆順,animation: a storyboard backwards,context: animation
+Inner Diameter,内径,general,
+Outer Diameter,外径,general,
+Hole Diameter,穴径,general,
+Torus Diameter,トーラスの直径,general,
+Radius Type,半径タイプ,fillet,
+Chord Length,弦長,fillet,
+Constant,一定,fillet,
+Variable,可変,fillet,
+Start Radius,開始半径,fillet,
+End Radius,終了半径,fillet,
+Setback,セットバック,fillet,
+Tangency Weight,正接の重み,"fillet, loft",
+Takeoff Weight,立ち上がりの重み,loft,
+Takeoff Angle,立ち上がり角度,loft,
+Connected,接続,continuity G0,
+All Edges,すべてのエッジ,rule fillet,
+Between Faces/Features,面/フィーチャー間,rule fillet,
+Between Points,点間,general,
+Along Edge,エッジに沿って,general,
+Along Vector,ベクトル方向,general,
+Closest Point,最も近い点,projection,
+Point to Point,点から点,move,
+Free Move,自由移動,move,
+Move Type,移動タイプ,general,
+Create Copy,コピーを作成,general,
+Keep Copy,コピーを保持,general,
+Keep Body,ボディを保持,general,
+Keep Tools,ツールを保持,combine,
+Remove Tools,ツールを除去,boundary fill,
+Set Pivot,ピボットを設定,general,
+Pivot,ピボット,general,
+From,移動元,align,context: move; the start of a range is 開始
+To,移動先,align,context: move; To Object is オブジェクトまで
+To Next,次の面まで,extent,
+To (extent),オブジェクトまで,extent,Same as To Object
+Depth Options,深さオプション,"rib, web",
+Extend Curves,曲線を延長,"rib, web",
+Extend Type,延長タイプ,surface,
+Natural,自然,extend type,
+Taper Angle Two,テーパー角度2,extrude,
+Twist Angle,ねじり角度,"extrude, sweep",
+Rotation Angle,回転角度,general,
+Rotation,回転,general,
+Scale Factor,尺度係数,general,
+Scale Type,尺度タイプ,general,
+Thin Extrude,薄肉押し出し,general,
+Path + Guide Rail,パス + ガイドレール,sweep,
+Path + Guide Surface,パス + ガイドサーフェス,sweep,
+Single Path,単一パス,sweep,
+Guide Type,ガイドタイプ,loft,
+Rails,レール,loft,
+Interior Rails / Points,内部レール/点,patch,
+Section,断面,general,The view is 断面ビュー
+Section Size,断面サイズ,pipe,
+Section Thickness,断面厚さ,pipe,
+Section Depth,断面の深さ,drawing,
+Hatch,ハッチング,drawing,
+Hollow,中空,pipe,
+Revolutions,回転数,coil,The speed of a spindle is 回転速度
+Revolution and Height,回転数と高さ,coil,
+Revolution and Pitch,回転数とピッチ,coil,
+Height and Pitch,高さとピッチ,coil,
+Effect,効果,emboss,
+Deboss,デボス,emboss,Opposite of エンボス
+Horizontal Distance,水平距離,general,
+Vertical Distance,垂直距離,general,
+Font,フォント,text,
+Typeface,書体スタイル,"text: bold, italic",
+Bold,太字,text,
+Italic,斜体,text,
+Text On Path,パスに沿ったテキスト,general,
+Character Spacing,文字間隔,text,
+Hole Type,穴タイプ,general,
+Hole Tap Type,タップタイプ,general,
+Drill Point,ドリル先端,hole,
+Tip Angle,先端角度,hole,
+Counterbore Diameter,ざぐり径,hole,
+Counterbore Depth,ざぐり深さ,hole,
+Countersink Diameter,皿径,hole,
+Countersink Angle,皿角度,hole,
+Clearance,クリアランス,general,
+Designation,呼び,thread,
+Class,等級,thread,context: thread; electronics クラス
+Thread Type,ねじ山タイプ,general,
+Thread Length,ねじ山の長さ,general,
+Thread Diameter,ねじ径,general,
+Full Length,全長,thread,
+Modeled,モデル化,thread: real teeth,
+Right hand,右ねじ,thread,
+Left hand,左ねじ,thread,
+Fastener,締結部品,"bolt, screw",
+Fastener Type,締結部品タイプ,general,
+standard part,規格部品,"screws, bearings",Not 標準部品
+Diametral Pitch,ダイヤメトラルピッチ,gear,
+Pitch Diameter,ピッチ円直径,gear,
+Number of Teeth,歯数,gear,
+Pressure Angle,圧力角,gear,
+Backlash,バックラッシ,gear,JIS word
+Root Fillet Radius,歯元フィレット半径,gear,
+Internal,内歯車,gear type,context: gear
+Spur,平歯車,gear type,
+Rack,ラック,gear type,A pair of rack and gear is ラックとピニオン
+Source Faces,ソース面,replace face,
+Target,ターゲット,replace face,context: what a tool acts on; a value to reach is 目標
+Target Faces,ターゲット面,general,
+Splitting Tool,分割ツール,general,
+Extend Splitting Tool,分割ツールを延長,general,
+Split Type,分割タイプ,general,
+Split Faces Only,面のみ分割,general,
+Split Solid Body,ソリッドボディを分割,general,
+Split Shelled Body,シェルボディを分割,general,
+View Direction,ビュー方向,general,
+Cells,セル,boundary fill,
+Cell Shape,セル形状,lattice,
+Cell Size,セルサイズ,lattice,
+Solidity,充填率,lattice,How much of the inside is filled
+Distribution,分布,lattice,
+Blend Distance,ブレンド距離,lattice,
+Drain Holes,排出穴,lattice,
+skin,外皮,lattice: the solid outside,Not 表皮
+Skin Thickness,外皮の厚さ,lattice,
+Apply To,適用先,appearance,
+Apply To Faces,面に適用,appearance,
+Bodies/Components,ボディ/コンポーネント,appearance,
+Projection,投影,texture,
+Projection Type,投影タイプ,sketch,
+Box,ボックス,"texture projection, stock, control frame display",context: not the solid; the solid is 直方体
+Spherical,球,texture projection,
+New Material,新規材料,general,
+My Materials,マイ材料,general,
+My Appearances,マイ外観,general,
+Physical,物理,tab of the material library,The material itself is 物理材料
+In This Design,このデザイン内,"libraries, rules",
+Opacity Control,不透明度の調整,general,
+Activate,アクティブ化,component,
+From Bodies,ボディから,new component,
+Parent,親,new component,
+Offset X,オフセットX,general,
+Joint Type,ジョイントタイプ,joint,
+Friction,摩擦,general,
+snap point,スナップ点,general,
+turn handle,回転ハンドル,general,The ring that turns; ハンドル alone is any handle
+arrow (to drag),矢印,general,
+3D view,3Dビュー,general,Not キャンバス
+pointer,ポインター,the mouse's arrow,Not カーソル
+hover,ポインターを合わせる,general,
+drag,ドラッグ,general,
+double-click,ダブルクリック,general,
+right-click,右クリック,general,
+hold the button,長押し,left button on the model,
+tick / untick,チェックを入れる/チェックを外す,"a box, a row of a list",「反転」にチェックを入れます. Switch on/off is オンにする/オフにする. The mark is チェックマーク
+type (verb),入力する,general,"Not タイプする, 打つ"
+"pick, choose, select",選択する,general,Not 選ぶ. Click is クリックする
+press (a key),押す,general,
+scan,スキャンデータ,the mesh a scanner made,The verb is スキャンする
+scanned,スキャンした,general,
+clay,フォーム,the body one sculpts,粘土 only in a comparison: 粘土のように
+workbench,ワークベンチ,FreeCAD,Not ワークスペース
+interface,画面,FreeCAD's interface,
+GENERATIVE,ジェネレーティブ,workspace,The method is ジェネレーティブデザイン
+panel,パネル,general,
+window,ウィンドウ,of the program,A selection box is 窓 (窓選択)
+row,行,general,"In a list, table or the browser"
+column,列,general,
+field (of a dialog),欄,general,
+field (of a title block),フィールド,drawing,
+field (of a part),項目,electronics,
+layer,レイヤー,"drawing, board",In 3D printing 層; layer height is 積層ピッチ
+legend,凡例,results,
+colour scale,カラースケール,results,
+tag,タグ,results: a value pinned to a point,In the hole table 記号
+Gap,ギャップ,sheet metal,"context: hem, rip, corner; between traces, views or copies 間隔"
+Gap,間隔,"break view; traces, copies","context: drawing, electronics"
+Gap Distance,ギャップ距離,sheet metal,
+Rule Gap,ルールのギャップ,sheet metal,
+Miter/Rip/Seam Gap,マイター/切り裂き/シームギャップ,sheet metal rule,
+Symmetric Gap,対称ギャップ,sheet metal,
+Overlap,オーバーラップ,sheet metal,In a sentence 重なり
+Miter Corners,コーナーをマイター,sheet metal,
+Bend Position,曲げ位置,sheet metal,
+Bend Line,曲げ線,sheet metal,
+Relief Shape,逃げ形状,sheet metal,
+Relief Size,逃げサイズ,sheet metal,
+Relief Width,逃げ幅,sheet metal,
+Relief Depth,逃げ深さ,sheet metal,
+Relief Radius,逃げ半径,sheet metal,
+Brake Form,ブレーキ成形,lofted flange,
+Die Form,ダイ成形,lofted flange,
+Forming Type,成形タイプ,lofted flange,
+Facet Control,ファセット制御,lofted flange,
+Face Number,面数,lofted flange,
+Stationary Side,固定側,bend,
+Stationary Entity,固定要素,unfold,
+Dominant Edge,優先エッジ,corner closure,
+Submissive Edge,従属エッジ,corner closure,
+Unfold All Bends,すべての曲げを展開,sheet metal,
+Values For,値の対象,bend,
+Use Rule Bend Radius,ルールの曲げ半径を使用,sheet metal,
+Template Rule,テンプレートルール,sheet metal,
+Set Active,アクティブに設定,sheet metal rule,
+Set As Default,既定に設定,general,
+Rule,ルール,general,
+plastic rule,プラスチックルール,general,
+Nominal Radius,基準半径,plastic rule,
+Reveal Height,リビール高さ,plastic rule: the gap left between two halves,
+Lip And Groove,リップと溝,plastic,
+Lip Height,リップ高さ,plastic,
+Lip Width,リップ幅,plastic,
+Groove Depth,溝の深さ,plastic,
+Groove Width,溝の幅,plastic,
+Beam Length,ビーム長さ,snap fit,
+Beam Width,ビーム幅,snap fit,
+Thickness at Root,根元の厚さ,snap fit,
+Catch Depth,引っ掛かり深さ,snap fit,
+two halves (of a case),ケースの2つの部品,plastic,Not 半分
+New Set,新規セット,"fillet, contact",
+Sharp Offset,シャープオフセット,surface offset,
+Rounded Offset,ラウンドオフセット,surface offset,
+Preserve Sharp Edges,シャープエッジを保持,remesh,
+Internal Edges,内部エッジ,"stitch, extend",
+External Edges,外部エッジ,"stitch, extend",
+Free Edges,自由エッジ,surface,
+Thicken Type,厚み付けタイプ,surface,
+Face Groups,面グループ,mesh,
+Face Count,面数,reduce,
+Proportion,比率,reduce,
+Reduce Target,削減の基準,reduce,
+Prismatic,プリズム状,convert mesh,
+Faceted,ファセット,convert mesh,
+Parametric,パラメトリック,convert mesh,
+Base Feature,ベースフィーチャー,general,
+Mesh Base Feature,メッシュベースフィーチャー,general,
+Method,方法,general,
+Rebuild,再構築,mesh repair,
+Close Holes,穴を閉じる,mesh repair,
+Stitch and Remove,ステッチして除去,mesh repair,
+Wrap,ラップ,mesh repair,
+Repair Type,修復タイプ,mesh,
+Remesh Type,リメッシュタイプ,mesh,
+Separate Type,分離タイプ,mesh,
+Mesh Shells,メッシュシェル,mesh,
+Fill Type,充填タイプ,plane cut,
+Brush Size,ブラシサイズ,"mesh, form",
+Angle Threshold,角度しきい値,mesh,
+Maximum Edge Length,最大エッジ長,mesh,
+Number of Triangles,三角形の数,mesh,
+Surface Deviation,サーフェス偏差,mesh,
+Normal Deviation,法線偏差,mesh,
+Aspect Ratio,縦横比,mesh,
+Move to Ground,地面に移動,mesh,
+Center,中央,a place in the middle,context: a position; the centre of a circle is 中心
+Center Point,中心点,general,
+Grab,グラブ,form brush,
+Inflate,膨張,form brush,
+Pinch,ピンチ,form brush,
+Soft Modification,ソフト修正,form,
+star point,スター点,form,
+T point,T点,form,
+Refine Here,ここを細分化,form,
+New Tool,新規工具,machining,
+Cutter,刃部,machining tool,
+Cutting Data,切削条件,machining tool,
+Post,ポスト,machining: which post processor,
+Output Folder,出力フォルダー,machining,
+Program Name/Number,プログラム名/番号,machining,
+Program Comment,プログラムのコメント,machining,
+Optimal Load,最適負荷,machining,
+Cusp Height,カスプ高さ,machining,
+Stock to Leave,仕上げ代,machining,
+Angular Step,角度ステップ,machining,
+Inner Limit,内側の限界,machining,
+Multiple Depths,複数の深さ,machining,
+Maximum Stepover,最大ステップオーバー,machining,
+Tabs,タブ,machining: bridges that hold the part,
+Passes,パス,machining,
+Tool Diameter,工具径,machining,
+Tip Radius,先端半径,machining,
+Machining Boundary,加工境界,machining,
+Tool Containment,工具の制限,machining,
+Relative size box,相対サイズのボックス,machining: stock,
+Fixed size box,固定サイズのボックス,machining: stock,
+Out of date,要更新,state in a list or table,In a sentence: 古くなった; a design with a newer version: 最新ではありません
+Prescribed Displacement,指定変位,simulation: constraint type,Not 強制変位 (Prescribed Translation)
+Pin,ピン支持,simulation: constraint type,context: simulation; elsewhere ピン
+Magnitude,大きさ,simulation,
+Remote Force,遠隔力,simulation,
+Force Per Entity,エンティティごとの力,simulation,
+Applied Temperature,指定温度,simulation,
+Internal Heat,内部発熱,simulation,
+Radiation,放射,simulation,
+Heat radiation,熱放射,simulation,
+Thermal Stress,熱応力,simulation,
+Structural Buckling,構造座屈,simulation,
+Nonlinear Static Stress,非線形静的応力,simulation,
+Quasi-static,準静的,simulation,
+Separation,分離,simulation: contact type,
+Sliding,滑り,simulation: contact type,
+No Contact,接触なし,simulation: contact type,
+Offset Bonded,オフセット接着,simulation: contact type,
+Contact Type,接触タイプ,simulation,
+Contact Pressure,接触圧力,simulation,
+Average Element Size,平均要素サイズ,simulation,
+Ultimate Tensile Strength,引張強さ,simulation,
+Load Factor,荷重係数,simulation,
+Lowest Frequency,最低振動数,simulation,A part's own vibration is 振動数; a signal's is 周波数
+Frequency,周波数,electronics; shaking a part,context: of a signal or a forced shake
+Frequency,振動数,simulation: Modal Frequencies,context: the part's own; 固有振動数
+Largest Movement,最大変位,simulation,
+Rigid Body,剛体,simulation,
+Anchor Point,アンカーポイント,simulation,
+Preload,予荷重,simulation,
+Multiplier Curve,倍率曲線,simulation,
+Own table,独自の表,simulation,
+Acceleration,加速度,simulation,
+Velocity,速度,simulation,
+Damping,減衰,simulation,
+Mass,質量,general,
+Volume,体積,general,
+Area,面積,a measured value,context: a size; a region is 領域
+Temperature,温度,general,
+Time,時間,general,
+Heat,熱,general,
+Electronics Cooling,電子機器の冷却,simulation study,
+Fan,ファン,cooling,
+Vent,通気口,cooling,
+Airflow lines,気流線,cooling,
+Air Speed,風速,cooling,
+Air Temperature,空気温度,cooling,
+Emissivity,放射率,thermal,
+Injection Time,射出時間,injection molding,
+Injection Pressure,射出圧力,injection molding,
+Melt Temperature,溶融温度,injection molding,
+Gate,ゲート,injection molding,
+Clone Study,スタディを複製,simulation,
+Clone Load Case,荷重ケースを複製,simulation,
+Create Study,スタディを作成,simulation,
+Study Material,スタディの材料,simulation,
+Edit Gravity,重力を編集,simulation,
+Heat over Time,温度の時間変化,simulation,
+Shake at a Frequency,周波数加振,simulation,
+Reading the results,結果の見方,report,
+Good to know,補足,report,
+Save and Open,保存して開く,report,
+Unrestricted,制限なし,generative: way of making,
+Make a Body of It,この案をボディにする,generative,
+Background,背景,render,
+Brightness,明るさ,render,
+Exposure,露出,render,
+Focal Length,焦点距離,render,
+Depth of Field,被写界深度,render,
+Reflections,反射,render,
+Picture,画像,render,Not 写真
+Picture Size,画像サイズ,render,
+Save Picture,画像を保存,render,
+Transparent Background,透明な背景,render,
+Soft Box,ソフトボックス,render: lamp,
+Spot,スポット,render: lamp,
+Color,色,general,Same for Colour
+Wood grain,木目,appearance,
+Studio,スタジオ,render,
+Horizon,地平線,render,
+Storyboard Type,ストーリーボードのタイプ,animation,
+Clean,クリーン,storyboard type,
+Start from end of previous,前の終了位置から開始,storyboard type,
+Explosion Scale,分解の尺度,animation,
+One-Step,同時,animation,
+Sequential,順次,animation,
+Trail Line Visibility,軌跡線の表示,animation,
+Edit Action,アクションを編集,animation,
+Duration,継続時間,animation,
+Video Scope,動画の範囲,animation,
+Video Resolution,動画の解像度,animation,
+Frame Rate,フレームレート,animation,
+Style,スタイル,drawing,
+Representation,表現,drawing,
+Save as Template,テンプレートとして保存,drawing,
+Create Drawing,図面を作成,drawing,
+Add Revision,改訂を追加,drawing,
+Revision,改訂,drawing,
+Precision,精度,drawing,
+Fit,用紙に合わせる,printing,context: the sheet is made to fit the paper
+Actual Size,実際のサイズ,printing,"True size, full size in a sentence: 実寸"
+true size,実寸,general,Also for full size
+Sheet,シート,"drawing, electronics, sheet metal",
+New Sheet,新規シート,general,
+Rename Sheet,シート名を変更,general,
+Delete Sheet,シートを削除,general,
+Stack,積み重ね,arrange dimensions,
+Spacing,間隔,general,
+Arrow side,矢の側,welding symbol,
+Other side,反対側,general,
+Wire,ワイヤー,schematic,"The line between pins. Not 配線, which is a trace on the board"
+Counts,有効範囲,electronics: where a label counts,
+Makes,作成するもの,electronics: what a shape makes,
+Push,押しのけ,electronics: routing moves other traces aside,
+Filled,塗りつぶし,electronics,
+Approve,承認,electronics: rule errors,
+Disapprove,承認を取り消し,electronics: rule errors,
+Mark as Unused,未使用としてマーク,electronics,
+Add Power Flag,電源フラグを追加,electronics,
+Live,ライブ,electronics: checks while you work,
+Power,電源,electronics: the supply,context: a circuit; a value in watts is 電力
+Power symbol,電源シンボル,electronics,
+signal,信号,electronics,
+circuit board,回路基板,general,
+Copper,銅箔,board layer,context: a board; the material is 銅
+Copper layers,銅箔層,board,
+Resistor,抵抗器,electronics,
+Capacitor,コンデンサー,electronics,
+Diodes,ダイオード,electronics,
+Transistors,トランジスター,electronics,
+Connectors,コネクター,electronics,
+Switches,スイッチ,electronics,
+Keep-out,禁止領域,board,
+Thermals,サーマルリリーフ,board,
+Silkscreen Top,シルクスクリーン表面,board,"Board sides: 表面, 裏面"
+Silkscreen Bottom,シルクスクリーン裏面,board,
+Courtyard Top,コートヤード表面,board,
+Courtyard Bottom,コートヤード裏面,board,
+Horizontal Flip,左右反転,general,
+Vertical Flip,上下反転,general,
+board maker,基板メーカー,electronics,
+supplier,メーカー,who sells a part,Same word for maker and manufacturer
+workshop,工場,who makes the part,
+enclosure,筐体,electronics,ケース for case
+lid,ふた,general,
+Get Latest,最新版を取得,linked designs,
+Update Derive,派生を更新,general,
+Existing Design,既存のデザイン,derive,
+Mark as Milestone,マイルストーンとしてマーク,version history,
+recovery copy,復元用コピー,general,
+Keyboard Shortcuts,ショートカットキー,preferences,
+Pin to Toolbar,ツールバーに固定,general,Unpin: ツールバーから外す
+Pin to Shortcuts,ショートカットに固定,general,Unpin: ショートカットから外す
+Named Views,名前付きビュー,browser,
+Edit Sketch,スケッチを編集,general,
+Edit Feature,フィーチャーを編集,general,
+Redefine Sketch Plane,スケッチ平面を再定義,general,
+Edit In Place,その場で編集,linked component,
+Find in Timeline,タイムラインで検索,general,
+Selection Sets,選択セット,general,
+Get Add-Ons,アドオンを入手,general,
+Run on Startup,起動時に実行,scripts,
+Add-in,アドイン,general,Add-on is アドオン
+your AIs,使用するAI,AI panel,
+AI control,AIによる操作,AI panel,
+Activity,履歴,AI panel,
+undo (in a sentence),元に戻す,general,取り消す only for something not finished yet
+used up (a body),使われてなくなる,combine: the tool body is gone,
+Window,窓選択,a way to select,context: selection; the program's window is ウィンドウ
+Insert,挿入,button and menu,context: a button or menu; the threaded insert is インサートナット
+Power,電力,a measured value (W),context: a value; the supply in a circuit is 電源
+gap (in a sentence),すき間,general,"In kana, not 隙間"
+Copper,銅,the metal,context: a material; on a board 銅箔
+Paste New,新規貼り付け,"browser: a copy of its own, not linked",Not 新規として貼り付け
+Pin,ピン留め,"a component, or a design in the list Recent: it stays where it is",context: component or list; Unpin is ピン留めを解除. In a simulation ピン支持
+joint limits,限度,"how far a joint goes (Minimum, Maximum)","Also angle limits 角度の限度, slide limits スライドの限度. Not 限界"
+Outer Limit,外側の限界,"machining: Radial, Spiral",
+recommended,おすすめ,generative design: the outcome to take,Not 推奨
+limit (of a result),限界値,generative design: what an outcome has to keep,
+Stopped,中止しました,a person stopped it,"context: by Stop or Esc. What stopped by itself (a program, a printer, after so many steps) is 停止しました"
+round face,丸い面,"general: a cylinder, cone or sphere to click",円筒面 only where the kind of face is named
+face mill,正面フライス,machining: a cutter,The operation Face is フェイス加工
+thread mill,スレッドミル,machining: a cutter,
+bend up,上曲げ,flat pattern,Not 山折り
+bend down,下曲げ,flat pattern,Not 谷折り
+Compute Option,計算オプション,pattern,"Its choices: 最適化, 同一, 調整"
+Identical,同一,pattern: Compute Option,
+Limit Target,ターゲットを制限,simulation: a force on a part of a face,
+Linear,1次,simulation: Element Order,context: elements with straight sides; a linear study is 線形
+Parabolic,2次,simulation: Element Order,
+million,百万,after a number the program fills in,{count}百万個. Not {count}00万
+sheet box,ボックス,electronics: a sheet drawn on another sheet,シートのボックス; not 箱
+frame (of a part),座標系,Partdown: a place with an x and a z,Not フレーム
+corner radius,コーナー半径,general,
+radial,径方向,"simulation, machining: away from the axis",context: a direction; the operation Radial is 放射状. Not 半径方向
+Chain Faces,面をチェーン選択,"decal, surface extrude",The same word in every place
+Lock Stripes,縞を固定,zebra analysis,Not ロック
+Isolate,絶縁間隔,electronics: free room round a copper pour,context: a copper pour; showing only what is picked is 単独表示

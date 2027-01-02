@@ -12,6 +12,7 @@ groove along the pull."""
 import FreeCAD as App
 
 from . import merge_faces, surface_geom
+from .i18n import tr
 
 V = App.Vector
 STEEP = 0.17  # cos 80: a rim face steeper than this along the pull cannot carry a lip
@@ -86,7 +87,7 @@ class CurvedRim:
                 looks.append((face, _normals(face, edge)))
             beside.append([(f, n) for f, n in looks if n])
         if any(not faces for faces in beside):
-            raise self.flat.LipError("These edges are on no face of the part: pick them again.")
+            raise self.flat.LipError(tr("These edges are on no face of the part: pick them again."))
         if direction is not None and V(*direction).Length > 1e-9:
             way = V(*direction)
             candidates, axes = [way, way * -1.0], 2
@@ -128,9 +129,9 @@ class CurvedRim:
         _score, least, way, chosen = max(good or found, key=lambda item: item[0])
         if least < STEEP:
             raise self.flat.LipError(
-                "This parting line runs straight up beside some of the edges, along the "
+                tr("This parting line runs straight up beside some of the edges, along the "
                 "direction the parts come apart: no lip fits there. Make a Lip on each side of "
-                "it, or pick another Direction."
+                "it, or pick another Direction.")
             )
         faces = []
         for face in chosen:
@@ -255,7 +256,7 @@ class CurvedRim:
         if a < -1e-9:
             faces += self._past_the_edges(min(b, 0.0), a)
         if not faces:
-            raise self.flat.LipError("These edges give no band on the rim: pick other edges.")
+            raise self.flat.LipError(tr("These edges give no band on the rim: pick other edges."))
         shape = faces[0]
         if len(faces) > 1:
             shape = surface_geom.sew(faces)
@@ -315,7 +316,7 @@ class CurvedRim:
         left = list(wire.Edges)
         if len(left) != len(self.flat_edges):
             raise self.flat.LipError(
-                "The clearance does not fit round a corner of these edges: make it smaller."
+                tr("The clearance does not fit round a corner of these edges: make it smaller.")
             )
         out = []
         for edge in self.flat_edges:
@@ -382,7 +383,7 @@ class CurvedRim:
             if solid is not None and abs(solid.Volume - volume) < 1e-3 * volume:
                 self._slabs[key] = solid
                 return solid
-        raise self.flat.LipError("No lip could be made on this parting line.")
+        raise self.flat.LipError(tr("No lip could be made on this parting line."))
 
     def _from_faces(self, column, sheet, move, _far):
         """The column's part in what the sheet's faces sweep."""
@@ -427,8 +428,8 @@ class CurvedRim:
         except Exception as exc:
             self.flat.log("lip: the drafted section on this parting line failed: %s" % exc)
         raise self.flat.LipError(
-            "The drafted section could not be built along this parting line: set the drafts "
-            "to 0."
+            tr("The drafted section could not be built along this parting line: set the drafts "
+            "to 0.")
         )
 
     # -- where a point is, for the rounds -----------------------------------------------------------
@@ -612,7 +613,7 @@ def _matched(lower, upper, move):
     """[(wire, wire)] pairs of outlines, each upper wire starting and running as its lower one
     does, so that the sides between them do not twist."""
     if len(lower) != len(upper):
-        raise ValueError("%d outlines under %d" % (len(lower), len(upper)))
+        raise ValueError("%d outlines under %d" % (len(lower), len(upper)))  # no-tr
     import Part
 
     pairs = []
@@ -624,7 +625,7 @@ def _matched(lower, upper, move):
         )
         left.remove(other)
         if len(other.Edges) != len(wire.Edges):
-            raise ValueError("%d edges under %d" % (len(wire.Edges), len(other.Edges)))
+            raise ValueError("%d edges under %d" % (len(wire.Edges), len(other.Edges)))  # no-tr
         points = [v.Point + move for v in wire.OrderedVertexes]
         there = [v.Point for v in other.OrderedVertexes]
         n = len(there)

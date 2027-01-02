@@ -44,7 +44,7 @@ class _Side:
         self.axis, self.foot = axis, foot
         low, high = self._height(self.surface.value(u, self.v0)), self._height(self.surface.value(u, self.v1))
         if abs(high - low) < 1e-9:
-            raise ValueError("the side does not run along")
+            raise ValueError("the side does not run along")  # no-tr
         self.rises = high > low
         self.span = abs(high - low)
         self.upright = self._stands_up(type(self.surface).__name__)
@@ -94,7 +94,7 @@ class _Side:
         point = self.moved(u, v, wall)
         if abs(self._height(point) - height) < 1e-8:
             return point
-        raise ValueError("the moved side does not reach the level")
+        raise ValueError("the moved side does not reach the level")  # no-tr
 
 
 def _ends(solid):
@@ -188,10 +188,10 @@ def _corner(one, u_one, other, u_other, height, wall, axis):
         ua += max(-0.2 * wide_a, min(0.2 * wide_a, (rx * a22 - a12 * ry) / det))
         ub += max(-0.2 * wide_b, min(0.2 * wide_b, (a11 * ry - a21 * rx) / det))
         if not (-PAST <= (ua - one.u0) / wide_a <= 1 + PAST and -PAST <= (ub - other.u0) / wide_b <= 1 + PAST):
-            raise ValueError("the moved sides do not meet")
+            raise ValueError("the moved sides do not meet")  # no-tr
         a, b = one.at(ua, height, wall), other.at(ub, height, wall)
     if (a - b).Length > MEET:
-        raise ValueError("the moved sides do not meet")
+        raise ValueError("the moved sides do not meet")  # no-tr
     return ua, ub, (a + b) * 0.5
 
 
@@ -210,7 +210,7 @@ def _outline(sides, ways, height, wall, axis, exact=False):
     edges = []
     for i, side in enumerate(sides):
         if (stops[i] - starts[i]) * (1 if ways[i] else -1) <= 1e-9:
-            raise ValueError("nothing is left of a side")
+            raise ValueError("nothing is left of a side")  # no-tr
         last = points[(i + 1) % count]
         if exact:
             middle = side.at((starts[i] + stops[i]) / 2.0, height, wall)
@@ -226,7 +226,7 @@ def _outline(sides, ways, height, wall, axis, exact=False):
         edges.append(curve.toShape())
     wire = Part.Wire(edges)
     if not wire.isClosed():
-        raise ValueError("the outline is not closed")
+        raise ValueError("the outline is not closed")  # no-tr
     return wire
 
 

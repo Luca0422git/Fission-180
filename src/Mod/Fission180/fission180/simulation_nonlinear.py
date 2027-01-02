@@ -25,6 +25,7 @@ from . import simulation_nonlinear_core as nl
 from . import simulation_studies as studies
 from . import simulation_studies_core as rules
 from . import simulation_touch_core as touch
+from .i18n import tfmt, tjoin, tr
 
 SimulationError = core.SimulationError
 WATCH_SECONDS = 0.5
@@ -35,32 +36,32 @@ STUDY_CURVE = "SFSTUDY"  # the amplitude of everything without a curve of its ow
 
 
 NO_START = (
-    "The solver found no balance even for a small part of the load. Usually a body can still move or spin "
-    "freely: hold every body in X, Y and Z. Or the load is far too big: try a hundredth of it."
+    tr("The solver found no balance even for a small part of the load. Usually a body can still move or spin "
+    "freely: hold every body in X, Y and Z. Or the load is far too big: try a hundredth of it.")
 )
 THROWN = (
-    "A part flies off as soon as the load begins: nothing holds it in the way of the load until it touches another "
+    tr("A part flies off as soon as the load begins: nothing holds it in the way of the load until it touches another "
     "part, so there is no balance to find. Move it by a distance instead of a force (a prescribed movement), "
-    "place it so that it touches from the start, or hold it in that direction."
+    "place it so that it touches from the start, or hold it in that direction.")
 )
-FACE_STIFF = "The face of %s moves and turns as one stiff piece: it does not bend or stretch itself."
+FACE_STIFF = tr("The face of %s moves and turns as one stiff piece: it does not bend or stretch itself.")
 KEEPS_DIRECTION = (
-    "%s is put on as forces that keep their direction, because most of its face is held or turned by "
+    tr("%s is put on as forces that keep their direction, because most of its face is held or turned by "
     "something else too, or because each of its faces is pushed by itself: once a face turns more than "
-    "about 10 degrees they push less than it says."
+    "about 10 degrees they push less than it says.")
 )
 TURNED_FAR = 5.0  # degrees
 TURNED = (
-    "%s holds a cone or a free-form face along the directions it had at the start, and the face turned by %s "
+    tr("%s holds a cone or a free-form face along the directions it had at the start, and the face turned by %s "
     "degrees: it is held back and the stresses there are too high. On a cylinder, a ball or a flat face it is "
-    "right however far the part turns."
+    "right however far the part turns.")
 )
-PRINTED = "%s is set as 3D-printed: this study takes solid material only (Study Materials)."
+PRINTED = tr("%s is set as 3D-printed: this study takes solid material only (Study Materials).")
 # What is carried by equations or beams in the directions of the start
 LEFT_OUT = ("rigid_connector", "bolt_connector")
 TURNS_WRONG = (
-    "a %s cannot be in this study yet: it keeps the directions of the start, which is wrong once parts "
-    "turn. Suppress it."
+    tr("a %s cannot be in this study yet: it keeps the directions of the start, which is wrong once parts "
+    "turn. Suppress it.")
 )
 
 
@@ -349,8 +350,8 @@ class Steps(meeting.Meeting, studies.Side):
         nodes -= self.busy | self.stiff
         if len(nodes) < 3:
             raise SimulationError(
-                "%s found no mesh nodes of its own to hold: make the mesh finer there, or take away what "
-                "else holds that face." % item.Label
+                tr("{item} found no mesh nodes of its own to hold: make the mesh finer there, or take away what "
+                "else holds that face.", item=item.Label)
             )
         return nodes
 
@@ -420,7 +421,7 @@ class Steps(meeting.Meeting, studies.Side):
         if opts.get("direction") == "normal":
             face = sim._model_element(model, faces[0])
             if not sim._flat(face):
-                raise SimulationError("%s: Moment %s" % (item.Label, core.NORMAL_NEEDS_FLAT))
+                raise SimulationError(tfmt("{item}: {problem}", item=item.Label, problem=core.NORMAL_NEEDS_FLAT["moment"]))
             n = face.normalAt(*sim._middle_uv(face))
             axis = core.unit_vector((n.x, n.y, n.z))
         else:
@@ -596,10 +597,11 @@ class Steps(meeting.Meeting, studies.Side):
         self._looked = now
         reached, count = self._sta()
         if count:
-            self.job.message = "Step by step: %s of the way, %d steps done%s" % (
-                nl.share_text(reached / self.end),
-                count,
-                " (second try, with shorter steps)" if self.tries else "",
+            how_far = {"share": nl.share_text(reached / self.end), "count": count}
+            self.job.message = (
+                tr("Step by step: {share} of the way, {count} steps done (second try, with shorter steps)", **how_far)
+                if self.tries
+                else tr("Step by step: {share} of the way, {count} steps done", **how_far)
             )
         elif not self.flew:
             self.flew = self.flies_off()
@@ -636,7 +638,7 @@ class Steps(meeting.Meeting, studies.Side):
                 raise SimulationError(self.no_start())
         self.reached = min(reached, self.end)
         job._background_call(self._read, "results")
-        job.message = "Reading the results"
+        job.message = tr("Reading the results")
         return True
 
     def _blocks(self, path, times):
@@ -1038,7 +1040,7 @@ class Steps(meeting.Meeting, studies.Side):
             "shown": ids[-1],
             "load": load,
             "judged": None,
-            "said": " ".join(nl.sentences(self.kind, load)),
+            "said": tjoin(" ", nl.sentences(self.kind, load)),
         }
 
     def _all_off(self, t, full):
@@ -1075,7 +1077,7 @@ def checks(study, case):
     printed = {b.Name for b in printing.printed_bodies(study)}
     for body in sim.chosen_bodies(study):
         if lattices.key(body) is not None:
-            out.append(("error", "%s has a lattice inside: this study cannot follow one." % body.Label))
+            out.append(("error", tr("{body} has a lattice inside: this study cannot follow one.", body=body.Label)))
         if body.Name in printed:
             out.append(("error", PRINTED % body.Label))
         name, props, _source = sim.study_material(study, body)
@@ -1086,7 +1088,7 @@ def checks(study, case):
         info = sim.item_data(item)
         if not item.Suppressed and info["kind"] in LEFT_OUT:
             title = core.kind_info(info["category"], info["kind"])["title"]
-            out.append(("error", "%s: %s" % (item.Label, TURNS_WRONG % title)))
+            out.append(("error", tfmt("{item}: {problem}", item=item.Label, problem=TURNS_WRONG % title)))
     if not motion.moving(studies.kind_of(study)):
         linear = sim.settings(study)["mesh"]["order"] != "parabolic"
         for row in meeting.round_plan(study):

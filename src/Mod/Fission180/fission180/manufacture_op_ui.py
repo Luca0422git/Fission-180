@@ -30,6 +30,7 @@ from . import manufacture_curves
 from . import manufacture_panels as panels
 from . import manufacture_thread as thread_mill
 from .compat import QtCore, QtWidgets
+from .i18n import known_text, tjoin, tr, trn
 
 GEOMETRY = 0
 HEIGHTS_TAB = 2  # (Tool, Geometry, Heights, Passes, Linking)
@@ -43,190 +44,236 @@ LAST_TOOL = {}  # tool type group -> the tool picked last (new operations start 
 # "tick"; a tuple of (key, title[, built]) rows: a drop-down.
 PASS_FIELDS = {
     "tolerance": (
-        "Tolerance",
+        tr("Tolerance"),
         "mm",
-        "How closely the toolpath follows the model: curves are cut as short moves that stay "
-        "within this distance (smaller: smoother, more moves, slower to compute)",
+        tr(
+            "How closely the toolpath follows the model: curves are cut as short moves that stay "
+            "within this distance (smaller: smoother, more moves, slower to compute)"
+        ),
     ),
     "direction": (
-        "Sideways Compensation",
+        tr("Sideways Compensation"),
         core.DIRECTIONS,
-        "Climb milling is the usual choice on a CNC machine",
+        tr("Climb milling is the usual choice on a CNC machine"),
     ),
     "compensation": (
-        "Compensation Type",
+        tr("Compensation Type"),
         tuple((k, t, b) for k, t, b in core.COMPENSATIONS),
-        "In computer: the toolpath is already moved by the tool's radius. In control: the "
-        "program follows the part's edge and the machine moves the tool out by the radius in "
-        "its D register (G41 / G42; LinuxCNC, Mach3 / Mach4, Fanuc). Wear / Inverse wear: the "
-        "toolpath is moved by the radius and the machine takes off only the wear in its D "
-        "register",
+        tr(
+            "In computer: the toolpath is already moved by the tool's radius. In control: the "
+            "program follows the part's edge and the machine moves the tool out by the radius in "
+            "its D register (G41 / G42; LinuxCNC, Mach3 / Mach4, Fanuc). Wear / Inverse wear: the "
+            "toolpath is moved by the radius and the machine takes off only the wear in its D "
+            "register"
+        ),
     ),
-    "stepover": ("Maximum Stepover", "mm", "How far the passes are apart"),
+    "stepover": (tr("Maximum Stepover"), "mm", tr("How far the passes are apart")),
     "cusp_height": (
-        "Cusp Height",
+        tr("Cusp Height"),
         "mm",
-        "How high the ridges between the passes may be. It goes with the Maximum Stepover: "
-        "change one and the other follows",
+        tr(
+            "How high the ridges between the passes may be. It goes with the Maximum Stepover: "
+            "change one and the other follows"
+        ),
     ),
     "order": (
-        "Order",
+        tr("Order"),
         core.ORDERS,
-        "Outside In: from the edge to the middle. Inside Out: from the middle to the edge",
+        tr("Outside In: from the edge to the middle. Inside Out: from the middle to the edge"),
     ),
-    "angular_step": ("Angular Step", "deg", "The angle from one pass to the next"),
+    "angular_step": (tr("Angular Step"), "deg", tr("The angle from one pass to the next")),
     "inner_limit": (
-        "Inner Limit",
+        tr("Inner Limit"),
         "mm",
-        "Nothing is cut nearer to the center than this. Close to it the passes run into each "
-        "other",
+        tr(
+            "Nothing is cut nearer to the center than this. Close to it the passes run into each "
+            "other"
+        ),
     ),
     "outer_limit": (
-        "Outer Limit",
+        tr("Outer Limit"),
         "mm",
-        "Nothing is cut further from the center than this. 0: as far as the part goes",
+        tr("Nothing is cut further from the center than this. 0: as far as the part goes"),
     ),
     "bitangency": (
-        "Bitangency Angle",
+        tr("Bitangency Angle"),
         "deg",
-        "How sharp a corner must be to be cut: the angle between the two sides the tool touches. "
-        "Smaller: shallower corners too",
+        tr(
+            "How sharp a corner must be to be cut: the angle between the two sides the tool touches. "
+            "Smaller: shallower corners too"
+        ),
     ),
     "overthickness": (
-        "Overthickness",
+        tr("Overthickness"),
         "mm",
-        "Look for corners with a tool this much thicker: finds the rounded corners the tool just "
-        "fits into",
+        tr(
+            "Look for corners with a tool this much thicker: finds the rounded corners the tool just "
+            "fits into"
+        ),
     ),
     "pencil_stepovers": (
-        "Number of Stepovers",
+        tr("Number of Stepovers"),
         "int",
-        "Passes beside the corner on each side, the furthest first",
+        tr("Passes beside the corner on each side, the furthest first"),
     ),
-    "optimal_load": ("Optimal Load", "mm", "The width of cut the adaptive passes keep"),
-    "multiple_depths": ("Multiple Depths", "tick", "Cut down in several steps"),
-    "stepdown": ("Maximum Roughing Stepdown", "mm", "The deepest one step goes"),
+    "optimal_load": (tr("Optimal Load"), "mm", tr("The width of cut the adaptive passes keep")),
+    "multiple_depths": (tr("Multiple Depths"), "tick", tr("Cut down in several steps")),
+    "stepdown": (tr("Maximum Roughing Stepdown"), "mm", tr("The deepest one step goes")),
     "even_stepdowns": (
-        "Use Even Stepdowns",
+        tr("Use Even Stepdowns"),
         "tick",
-        "Steps of one depth, none thinner at the end",
+        tr("Steps of one depth, none thinner at the end"),
     ),
     "roughing_passes": (
-        "Roughing Passes",
+        tr("Roughing Passes"),
         "tick",
-        "Passes further off the contour, cut first: a wider slot, or more stock taken away",
+        tr("Passes further off the contour, cut first: a wider slot, or more stock taken away"),
     ),
-    "roughing_stepover": ("Maximum Stepover", "mm", "How far the roughing passes are apart"),
-    "roughing_count": ("Number of Stepovers", "int", "How many roughing passes further off"),
+    "roughing_stepover": (
+        tr("Maximum Stepover"),
+        "mm",
+        tr("How far the roughing passes are apart"),
+    ),
+    "roughing_count": (
+        tr("Number of Stepovers"),
+        "int",
+        tr("How many roughing passes further off"),
+    ),
     "finish_final": (
-        "Finish Only at Final Depth",
+        tr("Finish Only at Final Depth"),
         "tick",
-        "The steps leave the Finishing Stepover on the wall; then the finishing pass goes round "
-        "once at the full depth: no lines on the wall. The tool's flutes must reach that deep",
+        tr(
+            "The steps leave the Finishing Stepover on the wall; then the finishing pass goes round "
+            "once at the full depth: no lines on the wall. The tool's flutes must reach that deep"
+        ),
     ),
     "finishing_passes": (
-        "Number of Finishing Passes",
+        tr("Number of Finishing Passes"),
         "int",
-        "Extra passes along the contour, each closer",
+        tr("Extra passes along the contour, each closer"),
     ),
-    "finishing_stepover": ("Finishing Stepover", "mm", "What each finishing pass takes off"),
-    "stock_to_leave": ("Stock to Leave", "tick", "Leave material for a finishing operation"),
-    "radial_stock": ("Radial Stock to Leave", "mm", "Left on the walls"),
-    "axial_stock": ("Axial Stock to Leave", "mm", "Left on the floor"),
-    "pass_angle": ("Pass Direction", "deg", "The angle of the passes from the X axis"),
-    "pass_extension": ("Pass Extension", "mm", "How far the passes run past the stock"),
-    "both_ways": ("Both Ways", "tick", "Cut in both directions (zig-zag)"),
-    "sideways": (
-        "Sideways Compensation",
-        tuple((k, t, True) for k, t in core.SIDEWAYS),
-        "Center: the tool's middle runs on the curve. Left or Right: the tool runs beside it, "
-        "touching it, seen along the cut",
-    ),
-    "chamfer_width": ("Chamfer Width", "mm", "The width of the chamfer that is cut"),
-    "chamfer_tip_offset": (
-        "Chamfer Tip Offset",
+    "finishing_stepover": (
+        tr("Finishing Stepover"),
         "mm",
-        "How far the tool's tip goes below the chamfer",
+        tr("What each finishing pass takes off"),
+    ),
+    "stock_to_leave": (
+        tr("Stock to Leave"),
+        "tick",
+        tr("Leave material for a finishing operation"),
+    ),
+    "radial_stock": (tr("Radial Stock to Leave"), "mm", tr("Left on the walls")),
+    "axial_stock": (tr("Axial Stock to Leave"), "mm", tr("Left on the floor")),
+    "pass_angle": (tr("Pass Direction"), "deg", tr("The angle of the passes from the X axis")),
+    "pass_extension": (tr("Pass Extension"), "mm", tr("How far the passes run past the stock")),
+    "both_ways": (tr("Both Ways"), "tick", tr("Cut in both directions (zig-zag)")),
+    "sideways": (
+        tr("Sideways Compensation"),
+        tuple((k, t, True) for k, t in core.SIDEWAYS),
+        tr(
+            "Center: the tool's middle runs on the curve. Left or Right: the tool runs beside it, "
+            "touching it, seen along the cut"
+        ),
+    ),
+    "chamfer_width": (tr("Chamfer Width"), "mm", tr("The width of the chamfer that is cut")),
+    "chamfer_tip_offset": (
+        tr("Chamfer Tip Offset"),
+        "mm",
+        tr("How far the tool's tip goes below the chamfer"),
     ),
     "cycle": (
-        "Cycle Type",
+        tr("Cycle Type"),
         tuple((k, t, b) for k, t, b in core.DRILL_CYCLES),
-        "How the drill goes in and out",
+        tr("How the drill goes in and out"),
     ),
-    "peck_depth": ("Pecking Depth", "mm", "How deep each peck goes"),
-    "dwell": ("Dwelling Period", "s", "How long the tool waits at the bottom"),
+    "peck_depth": (tr("Pecking Depth"), "mm", tr("How deep each peck goes")),
+    "dwell": (tr("Dwelling Period"), "s", tr("How long the tool waits at the bottom")),
     "tip_through": (
-        "Drill Tip Through Bottom",
+        tr("Drill Tip Through Bottom"),
         "tick",
-        "Go deep enough for the full diameter to come out",
+        tr("Go deep enough for the full diameter to come out"),
     ),
-    "break_through": ("Break-Through Depth", "mm", "How far past the bottom"),
-    "pitch": ("Pitch", "mm", "How far the helix goes down in one turn"),
+    "break_through": (tr("Break-Through Depth"), "mm", tr("How far past the bottom")),
+    "pitch": (tr("Pitch"), "mm", tr("How far the helix goes down in one turn")),
     "v_carve": (
-        "V-Carve",
+        tr("V-Carve"),
         "tick",
-        "Carve the areas inside the picked outlines with a chamfer mill: deep where they are "
-        "wide, up to the surface in sharp corners. Off: the tip follows the lines at the "
-        "Bottom Height",
+        tr(
+            "Carve the areas inside the picked outlines with a chamfer mill: deep where they are "
+            "wide, up to the surface in sharp corners. Off: the tip follows the lines at the "
+            "Bottom Height"
+        ),
     ),
     "thread": (
-        "Thread",
+        tr("Thread"),
         tuple(thread_mill.choices()),
-        "The thread to cut. From the hole or boss: the standard thread whose tap drill the hole "
-        "is, or whose diameter the boss has",
+        tr(
+            "The thread to cut. From the hole or boss: the standard thread whose tap drill the hole "
+            "is, or whose diameter the boss has"
+        ),
     ),
-    "hand": ("Threading Hand", thread_mill.HANDS, "Right hand: the usual thread"),
-    "thread_pitch": ("Thread Pitch", "mm", "From one turn of the thread to the next"),
+    "hand": (tr("Threading Hand"), thread_mill.HANDS, tr("Right hand: the usual thread")),
+    "thread_pitch": (tr("Thread Pitch"), "mm", tr("From one turn of the thread to the next")),
     "pitch_diameter_offset": (
-        "Pitch Diameter Offset",
+        tr("Pitch Diameter Offset"),
         "mm",
-        "The thread's major diameter less its minor diameter: twice how deep the tool cuts "
-        "into the picked face",
+        tr(
+            "The thread's major diameter less its minor diameter: twice how deep the tool cuts "
+            "into the picked face"
+        ),
     ),
-    "thread_passes": ("Number of Passes", "int", "Times round, each a little deeper"),
+    "thread_passes": (tr("Number of Passes"), "int", tr("Times round, each a little deeper")),
     "thread_stepover": (
-        "Stepover",
+        tr("Stepover"),
         "mm",
-        "How much deeper each pass goes than the one before. 0: every pass takes the same amount",
+        tr(
+            "How much deeper each pass goes than the one before. 0: every pass takes the same amount"
+        ),
     ),
     "repeat_finish": (
-        "Repeat Finishing Pass",
+        tr("Repeat Finishing Pass"),
         "tick",
-        "Go round once more at full depth: takes off what a bending tool left",
+        tr("Go round once more at full depth: takes off what a bending tool left"),
     ),
     "multiple_threads": (
-        "Do Multiple Threads",
+        tr("Do Multiple Threads"),
         "tick",
-        "Several threads side by side: a nut moves further with each turn",
+        tr("Several threads side by side: a nut moves further with each turn"),
     ),
     "thread_starts": (
-        "Number of Threads",
+        tr("Number of Threads"),
         "int",
-        "How many. Each turn climbs the pitch times this number",
+        tr("How many. Each turn climbs the pitch times this number"),
     ),
 }
 LINK_FIELDS = {
-    "lead_in": ("Lead-In (Entry)", "tick", "Come onto the contour along an arc"),
-    "lead_out": ("Lead-Out (Exit)", "tick", "Leave the contour along an arc"),
-    "lead_radius": ("Lead Radius", "mm", "The radius of the lead arcs"),
-    "lead_sweep": ("Lead Sweep", "deg", "How far round the lead arcs turn (90: a quarter circle)"),
-    "lead_linear": (
-        "Linear Lead-In Distance",
-        "mm",
-        "A straight move before the lead-in arc and after the lead-out arc (with compensation "
-        "in the control the machine moves the tool out along it: at least the tool's radius)",
+    "lead_in": (tr("Lead-In (Entry)"), "tick", tr("Come onto the contour along an arc")),
+    "lead_out": (tr("Lead-Out (Exit)"), "tick", tr("Leave the contour along an arc")),
+    "lead_radius": (tr("Lead Radius"), "mm", tr("The radius of the lead arcs")),
+    "lead_sweep": (
+        tr("Lead Sweep"),
+        "deg",
+        tr("How far round the lead arcs turn (90: a quarter circle)"),
     ),
-    "ramp": ("Ramp Type", core.RAMPS, "How the tool goes down into the material"),
-    "ramp_angle": ("Ramping Angle", "deg", "How steep the ramp or helix is"),
-    "helix_diameter": (
-        "Helical Ramp Diameter",
+    "lead_linear": (
+        tr("Linear Lead-In Distance"),
         "mm",
-        "The widest helix the tool may make going down",
+        tr(
+            "A straight move before the lead-in arc and after the lead-out arc (with compensation "
+            "in the control the machine moves the tool out along it: at least the tool's radius)"
+        ),
+    ),
+    "ramp": (tr("Ramp Type"), core.RAMPS, tr("How the tool goes down into the material")),
+    "ramp_angle": (tr("Ramping Angle"), "deg", tr("How steep the ramp or helix is")),
+    "helix_diameter": (
+        tr("Helical Ramp Diameter"),
+        "mm",
+        tr("The widest helix the tool may make going down"),
     ),
     "keep_down": (
-        "Keep Tool Down",
+        tr("Keep Tool Down"),
         "tick",
-        "Cross what is already cut without retracting (faster; watch the first run)",
+        tr("Cross what is already cut without retracting (faster; watch the first run)"),
     ),
 }
 _DEPTHS = ["multiple_depths", "stepdown", "even_stepdowns"]
@@ -284,8 +331,7 @@ PASSES = {
     + ["multiple_depths", "stepdown", "stock_to_leave", "axial_stock"],
     "contour3d": ["tolerance", "direction", "stepdown"],
     "scallop": ["tolerance", "order", "direction", "stepover", "cusp_height"] + _STOCK,
-    "pencil": ["tolerance", "bitangency", "overthickness", "pencil_stepovers", "stepover"]
-    + _STOCK,
+    "pencil": ["tolerance", "bitangency", "overthickness", "pencil_stepovers", "stepover"] + _STOCK,
     "spiral": ["tolerance", "order", "direction", "stepover", "inner_limit", "outer_limit"]
     + _STOCK,
     "radial": ["tolerance", "angular_step", "order", "both_ways", "direction"]
@@ -323,11 +369,11 @@ LINKING = {
     "radial": [],
 }
 FEED_FIELDS = (
-    ("spindle_speed", "Spindle Speed", " rpm", 1, 200000),
-    ("cutting_feed", "Cutting Feedrate", " mm/min", 1, 100000),
-    ("leadin_feed", "Lead-In Feedrate", " mm/min", 1, 100000),
-    ("ramp_feed", "Ramp Feedrate", " mm/min", 1, 100000),
-    ("plunge_feed", "Plunge Feedrate", " mm/min", 1, 100000),
+    ("spindle_speed", tr("Spindle Speed"), " rpm", 1, 200000),
+    ("cutting_feed", tr("Cutting Feedrate"), " mm/min", 1, 100000),
+    ("leadin_feed", tr("Lead-In Feedrate"), " mm/min", 1, 100000),
+    ("ramp_feed", tr("Ramp Feedrate"), " mm/min", 1, 100000),
+    ("plunge_feed", tr("Plunge Feedrate"), " mm/min", 1, 100000),
 )
 # what a dependent field needs to be on to matter
 NEEDS = {
@@ -389,7 +435,9 @@ class OpPanel(panels.CamPanel):
         info = core.op_info(kind)
         self.title = info["title"]
         self.icon = "cam_" + kind
-        super().__init__(doc, ("Edit %s" % op.Label) if op is not None else info["title"])
+        super().__init__(
+            doc, (tr("Edit {operation}", operation=op.Label)) if op is not None else info["title"]
+        )
         OpPanel.last = self
         cam = _cam()
         self.kind = kind
@@ -448,12 +496,12 @@ class OpPanel(panels.CamPanel):
         return form
 
     def _tool_tab(self):
-        form = self._page("Tool")
-        self.tool_button = QtWidgets.QPushButton("Select...")
+        form = self._page(tr("Tool"))
+        self.tool_button = QtWidgets.QPushButton(tr("Select..."))
         self.tool_button.setObjectName(panels.PREFIX + "tool_select")
-        self.tool_button.setToolTip("Pick the tool from the Tool Library")
+        self.tool_button.setToolTip(tr("Pick the tool from the Tool Library"))
         self.tool_button.clicked.connect(self._pick_tool)
-        form.addRow("Tool", self.tool_button)
+        form.addRow(tr("Tool"), self.tool_button)
         self.tool_text = QtWidgets.QLabel("")
         self.tool_text.setObjectName(panels.PREFIX + "tool_text")
         self.tool_text.setWordWrap(True)
@@ -461,28 +509,34 @@ class OpPanel(panels.CamPanel):
         coolant = self.options.get("coolant") or (self.tool or {}).get("cutting", {}).get(
             "coolant", "disabled"
         )
-        form.addRow("Coolant", self.choice("coolant", [(t, k) for k, t in core.COOLANTS], coolant))
-        form.addRow(QtWidgets.QLabel("Feed & Speed"))
+        form.addRow(
+            tr("Coolant"), self.choice("coolant", [(t, k) for k, t in core.COOLANTS], coolant)
+        )
+        form.addRow(QtWidgets.QLabel(tr("Feed & Speed")))
         preset = self.choice(
             "preset",
             core.preset_choices(self.tool),
             (self.tool or {}).get("preset") or core.CUSTOM_PRESET,
-            "What is being cut: fills the speeds, feeds, stepdown and stepover for this tool, "
-            "as far as the setup's machine reaches. Starting values, on the careful side: "
-            "listen to the first cut",
+            tr(
+                "What is being cut: fills the speeds, feeds, stepdown and stepover for this tool, "
+                "as far as the setup's machine reaches. Starting values, on the careful side: "
+                "listen to the first cut"
+            ),
         )
-        save = QtWidgets.QPushButton("Save...")
+        save = QtWidgets.QPushButton(tr("Save..."))
         save.setObjectName(panels.PREFIX + "preset_save")
         save.setToolTip(
-            "Keep the speeds, feeds, stepdown and stepover of this operation as a preset of the "
-            "tool, to pick them again"
+            tr(
+                "Keep the speeds, feeds, stepdown and stepover of this operation as a preset of the "
+                "tool, to pick them again"
+            )
         )
         save.clicked.connect(lambda *_a: self.save_preset())
         preset.setMinimumContentsLength(4)  # (beside Save..., in a dialog of the usual width)
         row = QtWidgets.QHBoxLayout()
         row.addWidget(preset, 1)
         row.addWidget(save)
-        form.addRow("Preset", row)
+        form.addRow(tr("Preset"), row)
         feeds = core.feeds(self.options) if self.tool else self._some_tool()["cutting"]
         for key, label, suffix, low, high in FEED_FIELDS:
             form.addRow(
@@ -497,36 +551,44 @@ class OpPanel(panels.CamPanel):
         self._tool_shown()
 
     def _geometry_tab(self):
-        form = self._page("Geometry")
+        form = self._page(tr("Geometry"))
         info = self.info_
         geometry = self.options["geometry"]
         if self.kind in core.CENTER_KINDS:
             self.center_points = [list(p) for p in geometry["center"]]
-            box = self.selection_box(CENTER, "center", "The part's middle", kinds=("edges", "faces"))
-            box.widget.setToolTip(
-                "Click where the middle of the passes is. On a circle or a round face: its "
-                "center. The X goes back to the middle of the part"
+            box = self.selection_box(
+                CENTER, "center", tr("The part's middle"), kinds=("edges", "faces")
             )
-            self._row(form, "center", "Center Point", box.widget)
+            box.widget.setToolTip(
+                tr(
+                    "Click where the middle of the passes is. On a circle or a round face: its "
+                    "center. The X goes back to the middle of the part"
+                )
+            )
+            self._row(form, "center", tr("Center Point"), box.widget)
             self._points_text(CENTER)
         if self.kind in core.BOUNDARY_KINDS:
             self._boundary_rows(form, geometry)
         elif info["geometry"]:
             kinds = ("faces", "edges") if "holes" in info["geometry"] else info["geometry"]
             empty = {
-                "holes": "Select holes",
-                "faces": "Select faces",
-                "edges": "Select edges",
+                "holes": tr("Select holes"),
+                "faces": tr("Select faces"),
+                "edges": tr("Select edges"),
             }[info["geometry"][0]]
             if info.get("bosses"):
-                empty = "Select holes or bosses"
+                empty = tr("Select holes or bosses")
             if info.get("curves"):
                 # ("Select faces or sketch curves" was cut off: the box has room for about 25)
-                empty = "%s or sketch curves" % empty.split(" ", 1)[1].capitalize()
+                empty = {
+                    "holes": tr("Holes or sketch curves"),
+                    "faces": tr("Faces or sketch curves"),
+                    "edges": tr("Edges or sketch curves"),
+                }[info["geometry"][0]]
             box = self.selection_box(GEOMETRY, "geometry", empty, kinds=kinds)
             form.addRow(info["what"], box.widget)
         if self.kind == "face":
-            note = QtWidgets.QLabel("Nothing picked: the whole top of the stock is faced.")
+            note = QtWidgets.QLabel(tr("Nothing picked: the whole top of the stock is faced."))
             note.setWordWrap(True)
             form.addRow(note)
         if self.kind in core.REST_KINDS:
@@ -535,20 +597,20 @@ class OpPanel(panels.CamPanel):
             form.addRow(
                 self.tick(
                     "same_diameter",
-                    "Select Same Diameter",
+                    tr("Select Same Diameter"),
                     geometry["same_diameter"],
-                    "Every hole of the same diameter as a picked one is machined too",
+                    tr("Every hole of the same diameter as a picked one is machined too"),
                 )
             )
         if self.kind in ("contour2d", "chamfer2d"):
             tick = self.tick(
                 "flip_side",
-                "Machine the Other Side",
+                tr("Machine the Other Side"),
                 geometry["flip_side"],
                 (
-                    "Cut on the other side of the picked contours"
+                    tr("Cut on the other side of the picked contours")
                     if self.kind == "contour2d"
-                    else "Cut on the other side of the picked sketch curves"
+                    else tr("Cut on the other side of the picked sketch curves")
                 ),
             )
             form.addRow(tick)
@@ -558,27 +620,30 @@ class OpPanel(panels.CamPanel):
             form.addRow(
                 self.tick(
                     "tabs_on",
-                    "Tabs",
+                    tr("Tabs"),
                     tabs["on"],
-                    "Leave small bridges that hold the part in the stock",
+                    tr("Leave small bridges that hold the part in the stock"),
                 )
             )
             self._row(
                 form,
                 "tabs_shape",
-                "Tab Shape",
+                tr("Tab Shape"),
                 self.choice("tabs_shape", [(t, k) for k, t in core.TAB_SHAPES], tabs["shape"]),
             )
             self._row(
-                form, "tabs_width", "Tab Width", self.number("tabs_width", tabs["width"]).widget
+                form, "tabs_width", tr("Tab Width", about="a small bridge that holds the part while it is milled"), self.number("tabs_width", tabs["width"]).widget
             )
             self._row(
-                form, "tabs_height", "Tab Height", self.number("tabs_height", tabs["height"]).widget
+                form,
+                "tabs_height",
+                tr("Tab Height"),
+                self.number("tabs_height", tabs["height"]).widget,
             )
             self._row(
                 form,
                 "tabs_positioning",
-                "Tab Positioning",
+                tr("Tab Positioning"),
                 self.choice(
                     "tabs_positioning",
                     [(t, k) for k, t in core.TAB_POSITIONING],
@@ -588,24 +653,24 @@ class OpPanel(panels.CamPanel):
             self._row(
                 form,
                 "tabs_distance",
-                "Tab Distance",
+                tr("Tab Distance"),
                 self.number("tabs_distance", tabs["distance"]).widget,
             )
             self._row(
                 form,
                 "tabs_count",
-                "Tabs per Contour",
+                tr("Tabs per Contour"),
                 self.plain_number("tabs_count", int(tabs["count"]), 1, 100),
             )
             # Fusion's Tab Positioning "At points": each click on the contour is a tab
             self.tab_points = [list(point) for point in tabs.get("points") or []]
             points = self.selection_box(
-                TABS, "tabs_points", "Click on the contour", kinds=("edges", "faces")
+                TABS, "tabs_points", tr("Click on the contour"), kinds=("edges", "faces")
             )
             points.widget.setToolTip(
-                "Click on the picked contour where each tab goes; the X takes them all away"
+                tr("Click on the picked contour where each tab goes; the X takes them all away")
             )
-            self._row(form, "tabs_points", "Tab Positions", points.widget)
+            self._row(form, "tabs_points", tr("Tab Positions"), points.widget)
             self._tabs_text()
 
     def _boundary_rows(self, form, geometry):
@@ -613,40 +678,46 @@ class OpPanel(panels.CamPanel):
         self._row(
             form,
             "boundary",
-            "Machining Boundary",
+            tr("Machining Boundary"),
             self.choice(
                 "boundary",
                 [(t, k) for k, t in core.BOUNDARIES],
                 geometry["boundary"],
-                "Where this operation cuts. None: everywhere in the stock. Silhouette: inside the "
-                "part's outline seen from above. Selection: inside the faces, edges or sketch "
-                "curves you click",
+                tr(
+                    "Where this operation cuts. None: everywhere in the stock. Silhouette: inside the "
+                    "part's outline seen from above. Selection: inside the faces, edges or sketch "
+                    "curves you click"
+                ),
             ),
         )
         box = self.selection_box(
-            GEOMETRY, "geometry", "Faces, edges or sketches", kinds=("faces", "edges")
+            GEOMETRY, "geometry", tr("Faces, edges or sketches"), kinds=("faces", "edges")
         )
-        self._row(form, "geometry", "Boundary Selection", box.widget)
+        self._row(form, "geometry", tr("Boundary Selection"), box.widget)
         self._row(
             form,
             "containment",
-            "Tool Containment",
+            tr("Tool Containment"),
             self.choice(
                 "containment",
                 [(t, k) for k, t in core.CONTAINMENTS],
                 geometry["containment"],
-                "How far the tool goes at the boundary: all of it stays inside, its middle goes up "
-                "to the boundary, or it goes just past it",
+                tr(
+                    "How far the tool goes at the boundary: all of it stays inside, its middle goes up "
+                    "to the boundary, or it goes just past it"
+                ),
             ),
         )
         self._row(
             form,
             "boundary_offset",
-            "Additional Offset",
+            tr("Additional Offset"),
             self.number(
                 "boundary_offset",
                 geometry["boundary_offset"],
-                "How much further out the tool goes (with Tool Inside: how much further in it stays)",
+                tr(
+                    "How much further out the tool goes (with Tool Inside: how much further in it stays)"
+                ),
             ).widget,
         )
 
@@ -655,10 +726,12 @@ class OpPanel(panels.CamPanel):
         form.addRow(
             self.tick(
                 "rest",
-                "Rest Machining",
+                tr("Rest Machining"),
                 geometry["rest"],
-                "Only what a bigger tool before this one left: the corners and the narrow "
-                "places it did not get into",
+                tr(
+                    "Only what a bigger tool before this one left: the corners and the narrow "
+                    "places it did not get into"
+                ),
             )
         )
         diameter, corner = geometry["rest_diameter"], geometry["rest_corner"]
@@ -669,43 +742,48 @@ class OpPanel(panels.CamPanel):
             self._row(
                 form,
                 "rest_source",
-                "Source",
+                tr("Source"),
                 self.choice(
                     "rest_source",
                     [(t, k) for k, t in core.REST_SOURCES],
                     geometry["rest_source"],
-                    "From Tool: what a tool of this size cannot reach. From Operations Before: what "
-                    "the operations before this one in the setup really leave",
+                    tr(
+                        "From Tool: what a tool of this size cannot reach. From Operations Before: what "
+                        "the operations before this one in the setup really leave"
+                    ),
                 ),
             )
         self._row(
             form,
             "rest_diameter",
-            "Tool Diameter",
+            tr("Tool Diameter"),
             self.number(
-                "rest_diameter", diameter, "The diameter of the tool that cut there before"
+                "rest_diameter", diameter, tr("The diameter of the tool that cut there before")
             ).widget,
         )
         if solid:
             self._row(
                 form,
                 "rest_corner",
-                "Corner Radius",
+                tr("Corner Radius"),
                 self.number(
-                    "rest_corner", corner, "That tool's corner radius (a ball end mill: half its "
-                    "diameter)"
+                    "rest_corner",
+                    corner,
+                    tr("That tool's corner radius (a ball end mill: half its " "diameter)"),
                 ).widget,
             )
 
             self._row(
                 form,
                 "rest_ignore",
-                "Ignore Less Than",
+                tr("Ignore Less Than"),
                 self.number(
                     "rest_ignore",
                     geometry["rest_ignore"],
-                    "Thinner material than this is left where it is, like the ridges between the "
-                    "passes of a ball end mill. 0: all of it is cut",
+                    tr(
+                        "Thinner material than this is left where it is, like the ridges between the "
+                        "passes of a ball end mill. 0: all of it is cut"
+                    ),
                 ).widget,
             )
 
@@ -729,7 +807,7 @@ class OpPanel(panels.CamPanel):
         return found
 
     def _heights_tab(self):
-        form = self._page("Heights")
+        form = self._page(tr("Heights"))
         heights = self.options["heights"]
         for key in core.HEIGHT_KEYS:
             sources = list(core.HEIGHT_FROM[key])
@@ -754,7 +832,7 @@ class OpPanel(panels.CamPanel):
             offset_row.setContentsMargins(0, 0, 0, 0)
             offset_row.addWidget(self.number("offset_" + key, spec["offset"]).widget, 1)
             offset_row.addWidget(z_label)
-            form.addRow("Offset", offset)
+            form.addRow(tr("Offset"), offset)
             self.z_labels[key] = z_label
 
     def _field(self, form, key, table, values):
@@ -785,7 +863,7 @@ class OpPanel(panels.CamPanel):
                     (
                         ""
                         if len(r) < 3 or r[2]
-                        else "Not in Fission 180: FreeCAD's engine cannot do it"
+                        else tr("Not in Fission 180: FreeCAD's engine cannot do it")
                     ),
                 )
                 for r in how
@@ -800,15 +878,15 @@ class OpPanel(panels.CamPanel):
         self.rows[key] = (text, widget)
 
     def _passes_tab(self):
-        form = self._page("Passes")
+        form = self._page(tr("Passes"))
         for key in PASSES[self.kind]:
             self._field(form, key, PASS_FIELDS, self.options["passes"])
 
     def _linking_tab(self):
-        form = self._page("Linking")
+        form = self._page(tr("Linking"))
         keys = LINKING[self.kind]
         if not keys:
-            note = QtWidgets.QLabel("This operation links its passes by itself.")
+            note = QtWidgets.QLabel(tr("This operation links its passes by itself."))
             note.setWordWrap(True)
             form.addRow(note)
         for key in keys:
@@ -818,14 +896,16 @@ class OpPanel(panels.CamPanel):
             # leads and the ramp are)
             self.entry_points = [list(p) for p in self.options["linking"].get("entry_points") or []]
             box = self.selection_box(
-                ENTRY, "entry_points", "Click on the contour", kinds=("edges", "faces")
+                ENTRY, "entry_points", tr("Click on the contour"), kinds=("edges", "faces")
             )
             box.widget.setToolTip(
-                "Click on the picked contour where the tool comes onto it (one place a "
-                "contour); the X takes them all away. Without one, each pass starts in the "
-                "middle of its longest straight side"
+                tr(
+                    "Click on the picked contour where the tool comes onto it (one place a "
+                    "contour); the X takes them all away. Without one, each pass starts in the "
+                    "middle of its longest straight side"
+                )
             )
-            self._row(form, "entry_points", "Entry Positions", box.widget)
+            self._row(form, "entry_points", tr("Entry Positions"), box.widget)
             self._points_text(ENTRY)
 
     def _tool_default(self, key):
@@ -861,18 +941,20 @@ class OpPanel(panels.CamPanel):
     def _tool_shown(self):
         tool = self.tool
         if not tool:
-            self.tool_button.setText("Select...")
-            self.tool_text.setText("No tool yet: click Select to pick one from the Tool Library.")
+            self.tool_button.setText(tr("Select..."))
+            self.tool_text.setText(
+                tr("No tool yet: click Select to pick one from the Tool Library.")
+            )
             return
         self.tool_button.setText(core.tool_title(tool))
         self.tool_text.setText(
-            "%s, %s flute%s, %s; flute length %s"
-            % (
-                core.TOOL_TYPES[tool["type"]][0],
+            trn(
+                "{type}, {n} flute, {material}; flute length {length}",
+                "{type}, {n} flutes, {material}; flute length {length}",
                 tool["flutes"],
-                "" if tool["flutes"] == 1 else "s",
-                tool["material"],
-                core.length_text(tool["flute_length"], tool.get("unit", "mm")),
+                type=core.TOOL_TYPES[tool["type"]][0],
+                material=known_text(tool["material"]),
+                length=core.length_text(tool["flute_length"], tool.get("unit", "mm")),
             )
         )
 
@@ -908,13 +990,16 @@ class OpPanel(panels.CamPanel):
         with the tool, in the operation and in the library it is from (`name`: tests)."""
         try:
             if not self.tool:
-                self.say("Pick a tool first (Select...).", error=True)
+                self.say(tr("Pick a tool first (Select...)."), error=True)
                 return None
             if name is None:
                 shown = str(self.value("preset"))
                 old = shown[len(core.OWN_PRESET) :] if shown.startswith(core.OWN_PRESET) else ""
                 name, ok = QtWidgets.QInputDialog.getText(
-                    self.form, "Save Preset", "Name of the preset (for example the material)", text=old
+                    self.form,
+                    tr("Save Preset"),
+                    tr("Name of the preset (for example the material)"),
+                    text=old,
                 )
                 if not ok:
                     return None
@@ -930,8 +1015,18 @@ class OpPanel(panels.CamPanel):
             kept = manufacture_tools.keep_presets(tool)
             self.set_tool(core.merge(tool, {"preset": core.OWN_PRESET + name.strip()}))
             self.say(
-                "Preset %s kept with the tool, in the %s."
-                % (name.strip(), "library %s" % kept if kept else "Document list of this design")
+                (
+                    tr(
+                        "Preset {name} kept with the tool, in the library {library}.",
+                        name=name.strip(),
+                        library=manufacture_tools.library_title(kept),
+                    )
+                    if kept
+                    else tr(
+                        "Preset {name} kept with the tool, in the Document list of this design.",
+                        name=name.strip(),
+                    )
+                )
             )
             return kept
         except core.CamError as exc:
@@ -1274,7 +1369,7 @@ class OpPanel(panels.CamPanel):
                 texts[:-1] = [text.split(" ")[0] for text in texts[:-1]]  # ("22, 20, 16 mm")
                 box.set_text(", ".join(texts))
                 return
-            box.set_text("%d point%s" % (count, "" if count == 1 else "s") if count else None)
+            box.set_text(trn("{n} point", "{n} points", count) if count else None)
 
     def box_text(self, index):
         if index == GEOMETRY and self.kind == "chamfer2d" and "flip_side" in self.rows:
@@ -1287,10 +1382,10 @@ class OpPanel(panels.CamPanel):
         texts = [obj for obj, sub in picks if not sub]
         if texts:  # ("1 body" for a whole text)
             curves = len([1 for _obj, sub in picks if sub])
-            words = ["%d text%s" % (len(texts), "" if len(texts) == 1 else "s")]
+            words = [trn("{n} text", "{n} texts", len(texts))]
             if curves:
-                words.append("%d more" % curves)
-            self.boxes[index].set_text(", ".join(words))
+                words.append(trn("{n} more", "{n} more", curves))
+            self.boxes[index].set_text(tjoin(", ", words))
 
     def clear_field(self, index):
         if index in POINTS:
@@ -1387,12 +1482,17 @@ class OpPanel(panels.CamPanel):
             except Exception as exc:
                 warn("%s: chain selection: %s" % (self.title, exc))
                 return [pick]
-        if not sub.startswith("Edge") or self.kind not in (
-            "contour2d",
-            "pocket2d",
-            "adaptive2d",
-            "chamfer2d",
-        ) + core.BOUNDARY_KINDS:
+        if (
+            not sub.startswith("Edge")
+            or self.kind
+            not in (
+                "contour2d",
+                "pocket2d",
+                "adaptive2d",
+                "chamfer2d",
+            )
+            + core.BOUNDARY_KINDS
+        ):
             return [pick]
         try:
             cam = _cam()
@@ -1486,7 +1586,7 @@ class OpPanel(panels.CamPanel):
             frame = None
             warn("%s: %s" % (self.title, exc))
         for key, label in self.z_labels.items():
-            label.setText(("Z %s mm" % core.fmt(heights[key], 3)) if heights else "")
+            label.setText(tr("Z {height} mm", height=core.fmt(heights[key], 3)) if heights else "")
             inside = key in (planned or {}).get("inside", ())
             label.setStyleSheet("color: #ff8a80;" if inside else "")  # (inside the stock)
         # (as in Fusion the planes show with their tab: they lie over what is to be picked)
@@ -1505,15 +1605,19 @@ class OpPanel(panels.CamPanel):
                 surface, unit = surface / 0.3048, "ft/min"
             tooth = feed / max(speed * max(tool["flutes"], 1), 1.0)
             self.derived.setText(
-                "Surface speed %s %s, feed per tooth %s mm"
-                % (core.fmt(surface, 0), unit, core.fmt(tooth, 4 if unit == "ft/min" else 3))
+                tr(
+                    "Surface speed {speed} {unit}, feed per tooth {feed} mm",
+                    speed=core.fmt(surface, 0),
+                    unit=unit,
+                    feed=core.fmt(tooth, 4 if unit == "ft/min" else 3),
+                )
             )
         if problem:
             self.say(problem, error=False)
         elif planned and planned["warnings"]:
-            self.say(" ".join(planned["notes"] + planned["warnings"]), error=True)
+            self.say(tjoin(" ", planned["notes"] + planned["warnings"]), error=True)
         else:
-            self.say(" ".join((planned or {}).get("notes") or []))
+            self.say(tjoin(" ", (planned or {}).get("notes") or []))
 
     # -- OK / Cancel -------------------------------------------------------------------------
     def accept(self):
@@ -1521,7 +1625,7 @@ class OpPanel(panels.CamPanel):
             return True
         self.flush_picks()
         if not bodies.alive(self.op) or not bodies.alive(self.setup):
-            self.say("The operation is gone (undone or deleted).", error=True)
+            self.say(tr("The operation is gone (undone or deleted)."), error=True)
             return False
         problem, _planned = self.apply()
         if problem:
@@ -1580,11 +1684,14 @@ def open_operation(doc, kind, setup=None):
     cam = _cam()
     setup = setup or _ui().active_setup(doc)
     if setup is None and not cam.design_bodies(doc):
-        commands.tell("There is no solid body to machine yet: model the part in Design first.")
+        commands.tell(tr("There is no solid body to machine yet: model the part in Design first."))
         return None
     if setup is not None and getattr(setup, "Suppressed", False):
         commands.tell(
-            "%s is suppressed: unsuppress it first (right-click in the browser)." % setup.Label
+            tr(
+                "{setup} is suppressed: unsuppress it first (right-click in the browser).",
+                setup=setup.Label,
+            )
         )
         return None
     return _open(doc, setup, kind, None)
@@ -1597,7 +1704,7 @@ def edit_operation(op):
     cam = _cam()
     setup = cam.setup_of(op)
     if setup is None:
-        commands.tell("That operation has no setup any more.")
+        commands.tell(tr("That operation has no setup any more."))
         return None
     return _open(op.Document, setup, cam.op_data(op)["kind"], op)
 

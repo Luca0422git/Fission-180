@@ -25,8 +25,8 @@ the scene that is not a body (neon_view.py has the bodies).
 
 from . import log, warn
 
-BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/NeonViewerBackup"
-VIEW = "User parameter:BaseApp/Preferences/View"
+BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/NeonViewerBackup"  # no-tr
+VIEW = "User parameter:BaseApp/Preferences/View"  # no-tr
 _state = {
     "on": False,
     "hooked": False,
@@ -316,7 +316,7 @@ def _neon_view_on():
         return False
 
 
-DOCUMENT = "User parameter:BaseApp/Preferences/Document"
+DOCUMENT = "User parameter:BaseApp/Preferences/Document"  # no-tr
 
 
 def thumbnail_saved():

@@ -22,15 +22,16 @@ import Part
 from . import curves
 from . import loft_skin_core as skin
 from .surface_core import SurfaceError
+from .i18n import tr
 
 SAMPLES = 48  # lines of a wall whose start is curved
 TOO_STEEP = (
-    "The taper leans more than the start object's slope along the profile allows. Use a smaller "
-    "angle."
+    tr("The taper leans more than the start object's slope along the profile allows. Use a smaller "
+    "angle.")
 )
 SHRINKS = (
-    "The taper shrinks the profile to nothing before the extrusion ends. Use a smaller angle or "
-    "distance."
+    tr("The taper shrinks the profile to nothing before the extrusion ends. Use a smaller angle or "
+    "distance.")
 )
 
 
@@ -126,7 +127,7 @@ def _wall(edge, n, way, start, end, taper, turn):
         up = _normal_at(start, p, level)
         across = up.dot(n)
         if abs(across) < 1e-6:
-            raise SurfaceError("The start object runs along the extrusion at the profile.")
+            raise SurfaceError(tr("The start object runs along the extrusion at the profile."))
         t = g.unit(along - n * (along.dot(up) / across))
         # the wall's plane holds t and stands at the taper to the direction: its normal m has
         # m . t = 0 and m . way = -sin(taper); (out: the side a positive taper goes to)
@@ -159,8 +160,8 @@ def _height(start, foot, n, size, level):
     height = g._nearest_hit(start, foot, n, size)
     if height is None:
         raise SurfaceError(
-            "The start object does not lie across the whole profile along the extrusion: part of "
-            "it would start nowhere. Pick a bigger face or a plane."
+            tr("The start object does not lie across the whole profile along the extrusion: part of "
+            "it would start nowhere. Pick a bigger face or a plane.")
         )
     return height
 
@@ -191,8 +192,8 @@ def _end(end, point, way, size):
         far = min(ahead) if ahead else -1.0
     if far <= 1e-9:
         raise SurfaceError(
-            "Part of the tapered extrusion never reaches its end: it leans past the edge of the "
-            "start object. Use a smaller angle or distance, or a bigger object."
+            tr("Part of the tapered extrusion never reaches its end: it leans past the edge of the "
+            "start object. Use a smaller angle or distance, or a bigger object.")
         )
     return point + way * far
 
@@ -257,7 +258,7 @@ def _faces(wall):
             _all, pieces = face.generalFuse(others)
             pieces = [f for shape in pieces[0] for f in shape.Faces]
         except Exception as exc:
-            raise SurfaceError("The tapered walls cannot be joined at a corner (%s)." % exc)
+            raise SurfaceError(tr("The tapered walls cannot be joined at a corner ({error}).", error=str(exc)))
         foot = Part.Vertex(wall.starts[len(wall.starts) // 2])
         if len(wall.starts) == 2:
             foot = Part.Vertex((wall.starts[0] + wall.starts[1]) * 0.5)

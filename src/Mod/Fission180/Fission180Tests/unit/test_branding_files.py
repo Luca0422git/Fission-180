@@ -13,7 +13,9 @@ import os
 import re
 import struct
 import unittest
-import xml.etree.ElementTree as ET
+from xml.etree import ElementTree
+
+from fission180 import i18n
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", "..", "..", ".."))
@@ -169,7 +171,7 @@ class BrandingFilesTest(unittest.TestCase):
             self.assertEqual(_read(*path), drawn, "run tools/fission180/make_app_icons.py again: %s" % path[-1])
             for unknown in ("<filter", "clip", "<mask", "<use", "<style"):
                 self.assertNotIn(unknown, drawn, path[-1])
-            self.assertEqual(ET.fromstring(drawn).get("viewBox"), "0 0 512 512")
+            self.assertEqual(ElementTree.fromstring(drawn).get("viewBox"), "0 0 512 512")
 
     def test_pictures_exist_and_are_qt_resources(self):
         qrc = _read("src", "Gui", "Icons", "resource.qrc")
@@ -205,6 +207,21 @@ class BrandingFilesTest(unittest.TestCase):
         self.assertIn("fission180app.svg", cmake)
         self.assertIn("${FISSION180_DESKTOP_ID}.svg", cmake)
 
+    def test_the_linux_files_speak_every_language(self):
+        codes = sorted(code for code in i18n.LANGUAGES if code != "en")
+        unix = sorted(code.replace("-", "_") for code in codes)
+        base = "org.fission180.Fission180"
+        desktop = _read("src", "XDGData", base + ".desktop")
+        for key in ("Comment", "GenericName"):
+            self.assertEqual(sorted(re.findall(r"^%s\[(\w+)\]=.+$" % key, desktop, re.M)), unix, key)
+        mime = _read("src", "XDGData", base + ".xml")
+        self.assertEqual(sorted(re.findall(r'<comment xml:lang="(\w+)">.', mime)), unix)
+        about = _read("src", "XDGData", base + ".metainfo.xml.in")
+        self.assertEqual(sorted(re.findall(r'<summary xml:lang="([\w-]+)">.', about)), codes)
+        self.assertEqual(sorted(re.findall(r'<p xml:lang="([\w-]+)">.', about)), sorted(codes * about.count("<p>")))
+        for text in (mime, about):
+            ElementTree.fromstring(text.encode("utf-8"))
+
     def test_windows_icon_and_program_names(self):
         ico = os.path.join(REPO, "src", "Main", "fission180.ico")
         sizes = _ico_sizes(ico)
@@ -219,6 +236,8 @@ class BrandingFilesTest(unittest.TestCase):
             self.assertIn('"${FISSION180_WIN_ICON}"', text, name)
             self.assertNotIn('"icon.ico"', text, name)
             self.assertIn('"ProductName", "${FISSION180_APP_NAME}"', text, name)
+            # (the name in "Open with" and the Task Manager: a name only, so it suits every language)
+            self.assertIn('"FileDescription", "Fission 180', text, name)
 
     def test_packaging_scripts_expect_the_new_names(self):
         windows = _read("package", "rattler-build", "windows", "create_bundle.sh")

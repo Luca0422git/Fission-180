@@ -34,6 +34,7 @@ import FreeCAD as App
 from . import bodies, components, doc_epoch, electronics, log, timeline_ops, warn
 from .ecad import board_ops, model, outline, place, store
 from .ecad.parts import drawn3d, known3d
+from .i18n import known_text, tfmt, tjoin, tr, trn
 
 MM = 1e6
 UID = "ElecPart"  # on a part's component: the footprint's uid
@@ -46,7 +47,7 @@ STATE = "ElecState"  # on the board's component: which state of the design it sh
 NOTES = "ElecNotes"  # on the board's component: what could not be shown as it is
 OWNER = "ElecOwner"  # on the board's component: the electronics design's name
 SECTIONS = {"design", "board", "board_footprints", "board_graphics", "board_vias"}  # what the bodies depend on (copper: all)
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 FOLDER = "ElecModelFolder"
 
 MASKS = {"green": "#1d6b3c", "red": "#9a1f24", "blue": "#1c3f8f", "black": "#1c1c1e", "white": "#e8e8e4", "yellow": "#c9a51c", "purple": "#4b2470"}
@@ -331,7 +332,7 @@ def _solid(one):
         face = Part.Face(Part.makePolygon(corners + corners[:1]))
         made = face.revolve(V(0, 0, 0), V(0, 0, 1), 360) if one.shape == "revolve" else face.extrude(along)
     else:
-        raise ValueError("no shape %s" % one.shape)
+        raise ValueError("no shape %s" % one.shape)  # no-tr
     if made.ShapeType != "Solid":
         made = made.Solids[0]
     if made.Volume < 0:
@@ -520,7 +521,7 @@ def package_shape(fp, files):
             else:
                 words.append(BOXED)
         except Exception as exc:
-            words.append("its 3D model could not be made (%s)" % exc)
+            words.append(tr("its 3D model could not be made ({error})", error=str(exc)))
     if not solids:
         if known3d.bare(fp.name):
             return None, [], ""  # (a test point, a hole: there is nothing on the board)
@@ -533,16 +534,16 @@ def package_shape(fp, files):
             log("no body from the drawing of %s: %s" % (fp.name, exc))
             solids, colors = [], []
         if solids:
-            return Part.Compound(solids), colors, "; ".join([one for one in words if one != BOXED] + ["a plain body shows it"]) if set(words) - {BOXED} else DRAWN
+            return Part.Compound(solids), colors, tjoin("; ", [one for one in words if one != BOXED] + [tr("a plain body shows it")]) if set(words) - {BOXED} else DRAWN
         box = courtyard(fp)
         if box is None:
-            return None, [], "; ".join(one for one in words if one != BOXED)
+            return None, [], tjoin("; ", [one for one in words if one != BOXED])
         x1, y1, x2, y2 = box
         high = max(0.5, min(3.0, 0.4 * min(x2 - x1, y2 - y1)))
         solids = [Part.makeBox(max(x2 - x1, 0.1), max(y2 - y1, 0.1), high, App.Vector(x1, y1, 0))]
         colors = [(drawn3d.kind(fp.name, fp.reference)[1], 1.0)] * 6
-        return Part.Compound(solids), colors, "; ".join([one for one in words if one != BOXED] + ["a plain box shows its room"]) if set(words) - {BOXED} else BOXED
-    return Part.Compound(solids), colors, stands_in or "; ".join("one of its 3D models is not on this computer" if one == BOXED else one for one in words)
+        return Part.Compound(solids), colors, tjoin("; ", [one for one in words if one != BOXED] + [tr("a plain box shows its room")]) if set(words) - {BOXED} else BOXED
+    return Part.Compound(solids), colors, stands_in or tjoin("; ", [tr("one of its 3D models is not on this computer") if one == BOXED else one for one in words])
 
 
 # ----------------------------------------------------------------------------------------------- the document
@@ -660,7 +661,7 @@ class Stopped(electronics.ElectronicsError):
 
 
 @contextlib.contextmanager
-def progress(text, stopped="Stopped. Nothing was changed.", cancel=True):
+def progress(text, stopped=tr("Stopped. Nothing was changed."), cancel=True):
     """Work that calls _tick: when it takes longer than two seconds a window says how far it is; its Cancel raises Stopped from
     _tick. Inside another one it is a part of that. `cancel` False: there is no way back from here, so no button."""
     if not App.GuiUp or _PROGRESS:
@@ -672,7 +673,7 @@ def progress(text, stopped="Stopped. Nothing was changed.", cancel=True):
 
     views = Gui.getMainWindow().centralWidget()
     drawn = views is not None and views.updatesEnabled()
-    window = ProgressWindow(text, cancel="Cancel" if cancel else None, after_ms=AFTER_MS, width=360)
+    window = ProgressWindow(text, cancel=tr("Cancel") if cancel else None, after_ms=AFTER_MS, width=360)
     window.next_look, window.stopped = 0, stopped
     _PROGRESS.append(window)
     try:
@@ -701,7 +702,7 @@ def _tick(done, count):
 def update(obj):
     """Makes the board's component, or brings everything in it up to date. One undo step; none when nothing changed. When it
     takes longer than two seconds a window says how far it is; its Cancel raises Stopped."""
-    with progress("Making the 3D board...", "The 3D board was stopped. Nothing was changed."):
+    with progress(tr("Making the 3D board..."), tr("The 3D board was stopped. Nothing was changed.")):
         return _update_all(obj)
 
 
@@ -751,6 +752,9 @@ def _sync(obj, design, report):
     if group != before:
         board.Group = group
     notes = json.dumps(report.words)
+    _TOLD[store.whole(notes)] = list(report.words)
+    while len(_TOLD) > 12:
+        _TOLD.pop(next(iter(_TOLD)))
     _text(board, NOTES, notes)
     if fresh:
         doc.recompute(fresh)
@@ -784,9 +788,9 @@ def _sync_board(doc, board, design, group, fresh, report):
     try:
         shape, colors, words = board_shape(design)
     except Exception as exc:
-        shape, colors, words = None, [], ["The board's body could not be made: %s" % exc]
+        shape, colors, words = None, [], [tr("The board's body could not be made: {error}", error=str(exc))]
     if shape is None:
-        report.words += [w + (" The 3D board stays as it was." if step is not None else "") for w in words]
+        report.words += [tjoin(" ", [w, tr("The 3D board stays as it was.")]) if step is not None else w for w in words]
         return
     report.board = True
     if step is None:
@@ -877,7 +881,7 @@ def _sync_parts(doc, board, design, files, group, fresh, report):
 
 
 def _names(names):
-    return ", ".join(names[:8]) + (" and %d more" % (len(names) - 8) if len(names) > 8 else "")
+    return tr("{names} and {count} more", names=", ".join(names[:8]), count=len(names) - 8) if len(names) > 8 else ", ".join(names)
 
 
 def _said(words):
@@ -889,11 +893,12 @@ def _said(words):
     out = []
     if ours or drawn or boxes:
         many = len(ours) + len(drawn) + len(boxes)
-        stands = ["%d %s Fission 180's own shape" % (len(ours), "shows" if len(ours) == 1 else "show")] if ours else []
-        stands += ["%d %s a plain body of the size it is drawn" % (len(drawn), "shows" if len(drawn) == 1 else "show")] if drawn else []
-        stands += ["%d %s (%s)" % (len(boxes), "is a plain box" if len(boxes) == 1 else "are plain boxes", _names(boxes))] if boxes else []
-        out.append("The 3D models of %d part%s are not on this computer: %s." % (many, "" if many == 1 else "s", ", ".join(stands)))
-    return out + ["%s: %s." % (_names(names), text) for text, names in groups.items()]
+        stands = [trn("{n} shows Fission 180's own shape", "{n} show Fission 180's own shape", len(ours))] if ours else []
+        stands += [trn("{n} shows a plain body of the size it is drawn", "{n} show a plain body of the size it is drawn", len(drawn))] if drawn else []
+        stands += [trn("{n} is a plain box ({names})", "{n} are plain boxes ({names})", len(boxes), names=_names(boxes))] if boxes else []
+        # ("...: 2 show Fission 180's own shape, 1 is a plain box (U3).")
+        out.append(trn("The 3D models of {n} part are not on this computer: {what}.", "The 3D models of {n} parts are not on this computer: {what}.", many, what=tjoin(", ", stands)))
+    return out + [tfmt("{names}: {text}.", names=_names(names), text=known_text(text)) for text, names in groups.items()]
 
 
 def _sync_these(doc, board, design, files, group, fresh, report, changed, said):
@@ -972,7 +977,7 @@ def read_place(design, fp, placement):
     out = placement.Rotation.multVec(App.Vector(0, 0, 1))
     along = placement.Rotation.multVec(App.Vector(1, 0, 0))
     if abs(out.z) < 0.5 and App.Vector(along.x, along.y, 0).Length < 0.5:  # (stood on end: no angle to read)
-        return x, y, fp.angle, fp.side, "a part lies flat on the board, so it was not turned"
+        return x, y, fp.angle, fp.side, tr("a part lies flat on the board, so it was not turned")
     side = fp.side if abs(out.z) < 1e-6 else "front" if out.z > 0 else "back"
     angle = math.degrees(math.atan2(along.y, along.x))
     if abs((angle - fp.angle + 180) % 360 - 180) < 1e-6:
@@ -980,9 +985,9 @@ def read_place(design, fp, placement):
     said = ""
     height = placement_of(design, fp).Base.z if side == fp.side else None
     if abs(out.z) < 1 - 1e-9:
-        said = "a part lies flat on the board, so the tilt was not kept"
+        said = tr("a part lies flat on the board, so the tilt was not kept")
     elif height is not None and abs(placement.Base.z - height) > 1e-4:
-        said = "a part sits on the board, so its height was not kept"
+        said = tr("a part sits on the board, so its height was not kept")
     return x, y, board_ops.tidy(round(angle, 6)), side, said
 
 
@@ -1006,7 +1011,7 @@ def _take(obj, design, report, only=None):
         except board_ops.BoardError as exc:
             said = str(exc)
         if said:
-            report.words.append("%s: %s" % (part.Label, said if said.endswith(".") else said + "."))
+            report.words.append(tfmt("{part}: {text}", part=part.Label, text=said if said.endswith(".") else said + "."))
         _place(part, placement_of(design, fp))
         moved.append(part)
     if moved:
@@ -1090,7 +1095,7 @@ def take_moves(doc, names):
             _take(obj, design, report, those)
         words += report.words
     if words:
-        _say(" ".join(words))
+        _say(tjoin(" ", words))
     return words
 
 
@@ -1103,10 +1108,14 @@ def _say(text):
         log(text)
 
 
+_TOLD = {}  # the text in NOTES -> its sentences with their translations: the last few (the design holds the English)
+
+
 def notes(obj):
     """What the 3D board could not show as it is: the sentences of the last update."""
     board = component(obj)
-    return json.loads(getattr(board, NOTES, "") or "[]") if board is not None else []
+    kept = getattr(board, NOTES, "") if board is not None else ""
+    return list(_TOLD.get(kept) or ()) or [known_text(one) for one in json.loads(kept or "[]")]
 
 
 def _follow(obj, design, sections):

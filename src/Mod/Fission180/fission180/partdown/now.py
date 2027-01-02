@@ -15,6 +15,7 @@ import Part
 from .. import log
 from . import follow, merge, rims, sized, sketches, store, values
 from .store import KEY  # noqa: F401 (build.py takes it from here)
+from ..i18n import tr
 
 ROLE = {"xy": "XY_Plane", "xz": "XZ_Plane", "yz": "YZ_Plane"}
 QUIET = ("frame", "datum", "tolerance")  # lines that make no step
@@ -596,7 +597,7 @@ def sketch(obj, step, names, before=None):
     curves = _curves(obj)
     drawing = sketches.Drawing(None, step, names.text, plain=True).lay_out()
     if None in curves or len(curves) != len(drawing.curves):
-        raise sketches.SketchError("some of its curves are not there any more, or it needs others.")
+        raise sketches.SketchError(tr("some of its curves are not there any more, or it needs others."))
     old = sketches.Drawing(None, before, names.text, plain=True).lay_out() if before is not None else None
     if old is not None and (len(old.curves), len(old.held)) != (len(drawing.curves), len(drawing.held)):
         old = None
@@ -637,6 +638,6 @@ def sketch(obj, step, names, before=None):
             obj.setDatum(i, sized.quantity(kind, value))
     obj.recompute()
     if "Invalid" in list(obj.State):
-        raise sketches.SketchError("the sketch cannot be solved with these numbers.")
+        raise sketches.SketchError(tr("the sketch cannot be solved with these numbers."))
     drawing.where = curves
     follow.attach(obj, step, drawing, names)

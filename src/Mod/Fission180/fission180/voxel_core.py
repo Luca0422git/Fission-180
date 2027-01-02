@@ -11,6 +11,7 @@ Who does what: `voxelize_core` fills a Problem from a mesh, `shape_opt_core.opti
 """
 
 import numpy as np
+from .i18n import tr
 
 STIFF = "stiff"  # the stiffest part of a given share or mass
 LIGHT = "light"  # the lightest part that keeps the safety factor (and the movement) asked for
@@ -42,9 +43,9 @@ class Grid:
         self.step = float(step)
         self.shape = tuple(int(n) for n in shape)
         if len(self.shape) != 3 or min(self.shape) < 1:
-            raise VoxelError("The grid needs at least one cube in each direction.")
+            raise VoxelError(tr("The grid needs at least one cube in each direction."))
         if not (np.isfinite(self.step) and self.step > 0 and np.isfinite(self.origin).all()):
-            raise VoxelError("The grid's cubes need a size of more than 0.")
+            raise VoxelError(tr("The grid's cubes need a size of more than 0."))
 
     h = property(lambda self: self.step)
     node_shape = property(lambda self: tuple(n + 1 for n in self.shape))
@@ -66,7 +67,7 @@ class Grid:
         """Flat indices of nodes given as whole numbers (..., 3): (...,). VoxelError if one is outside."""
         ijk = np.asarray(ijk, np.int64)
         if ijk.size and ((ijk < 0).any() or (ijk >= self.node_shape).any()):
-            raise VoxelError("A node outside the grid was asked for.")
+            raise VoxelError(tr("A node outside the grid was asked for."))
         return np.ravel_multi_index(tuple(np.moveaxis(ijk, -1, 0)), self.node_shape)
 
     def cell_of(self, points):
@@ -127,16 +128,16 @@ class Case:
         self.along = ()
         self.pull = pull
         if len(self.nodes) != len(self.forces):
-            raise VoxelError("Every pushed node needs one force.")
+            raise VoxelError(tr("Every pushed node needs one force."))
         if not self.weight > 0:
-            raise VoxelError(f"Load case {self.name or '1'} needs a weight of more than 0.")
+            raise VoxelError(tr("Load case {name} needs a weight of more than 0.", name=self.name or "1"))
 
     def push(self, nodes, total, shares=None):
         """Adds one force `total` (3,) N, shared over the nodes by `shares` (areas; None = evenly)."""
         nodes = np.asarray(nodes, np.int64).reshape(-1)
         shares = np.ones(len(nodes)) if shares is None else np.asarray(shares, float).reshape(-1)
         if not len(nodes) or not shares.sum() > 0:
-            raise VoxelError("A force has nothing to act on.")
+            raise VoxelError(tr("A force has nothing to act on."))
         self.nodes = np.concatenate([self.nodes, nodes])
         self.forces = np.vstack([self.forces, np.outer(shares / shares.sum(), np.asarray(total, float))])
         return self
@@ -156,7 +157,7 @@ class Case:
         along = np.broadcast_to(np.asarray(directions, float), (len(nodes), 3))
         size = np.linalg.norm(along, axis=1)
         if not (np.isfinite(size) & (size > 0)).all():
-            raise VoxelError("A guided node needs a direction.")
+            raise VoxelError(tr("A guided node needs a direction."))
         self.guided = np.concatenate([self.guided, nodes])
         self.along = np.vstack([self.along, along / size[:, None]])
         return self
@@ -179,7 +180,7 @@ class Problem:
         self.keep = np.zeros(grid.shape, bool) if keep is None else np.asarray(keep, bool).copy()
         self.design = np.asarray(design, bool) & ~self.keep
         if self.design.shape != grid.shape or self.keep.shape != grid.shape:
-            raise VoxelError("The cells do not fit the grid.")
+            raise VoxelError(tr("The cells do not fit the grid."))
         self.e = float(e)
         self.nu = float(nu)
         self.density = float(density)
@@ -306,7 +307,19 @@ class Result:
         self.only_thin = more.pop("only_thin", False)  # not `met` for nothing but ribs thinner than usual (no thickness has to be typed for that)
         self.notes = list(more.pop("notes", ()))
         if more:
-            raise TypeError(f"Result does not know {sorted(more)}")
+            raise TypeError(f"Result does not know {sorted(more)}")  # no-tr
+
+
+# what a direction is for -> what is said when there is none, and when it leans
+_DIRECTIONS = {
+    "direction": (tr("The direction is missing."), tr("The direction has to be along X, Y or Z of the grid.")),
+    "build direction": (
+        tr("The build direction is missing."), tr("The build direction has to be along X, Y or Z of the grid.")),
+    "tool direction": (
+        tr("The tool direction is missing."), tr("The tool direction has to be along X, Y or Z of the grid.")),
+    "cutting direction": (
+        tr("The cutting direction is missing."), tr("The cutting direction has to be along X, Y or Z of the grid.")),
+}
 
 
 def axis_of(direction, what="direction"):
@@ -314,9 +327,9 @@ def axis_of(direction, what="direction"):
     d = np.asarray(direction, float).reshape(3)
     size = np.linalg.norm(d)
     if not (np.isfinite(size) and size > 0):
-        raise VoxelError(f"The {what} is missing.")
+        raise VoxelError(_DIRECTIONS[what][0])
     d = d / size
     axis = int(np.argmax(np.abs(d)))
     if abs(d[axis]) < 0.99985:
-        raise VoxelError(f"The {what} has to be along X, Y or Z of the grid.")
+        raise VoxelError(_DIRECTIONS[what][1])
     return axis, 1 if d[axis] > 0 else -1

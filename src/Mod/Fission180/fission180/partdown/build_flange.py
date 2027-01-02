@@ -8,6 +8,7 @@ import FreeCAD as App
 from . import faces, values
 from .build_lip import Lips
 from .making import Cannot, mark
+from ..i18n import tr
 
 CONVERTED = ("flange",)
 
@@ -16,9 +17,12 @@ class Flanges(Lips):
     def _flange(self, step):
         from .. import sheetmetal_flange as flange
 
-        for word, why in (("wider", "a wall that is wider than its bend"), ("miter", "a wall with leaning sides")):
+        for word, why in (
+            ("wider", tr("wider: is not converted: Fission's Flange does not make a wall that is wider than its bend.")),
+            ("miter", tr("miter: is not converted: Fission's Flange does not make a wall with leaning sides.")),
+        ):
             if step.get(word) is not None:
-                raise Cannot("%s: is not converted: Fission's Flange does not make %s." % (word, why))
+                raise Cannot(why)
         tip = self._tip()
         angle, side = values.number(step.get("angle", 90)), 1
         if angle < 0:
@@ -28,7 +32,7 @@ class Flanges(Lips):
         options = {"kind": "edge", "angle": angle, "extent": "distance", "position": "inside" if step.get("flush") else "adjacent"}
         texts = {"angle": self._signed(step["angle"], side, "deg")[1] if step.get("angle") is not None else None}
         if step.get("flush") and abs(angle - 90.0) > 1e-9:
-            raise Cannot("flush: with another angle than 90 degrees: the file does not say what is flush there.")
+            raise Cannot(tr("flush: with another angle than 90 degrees: the file does not say what is flush there."))
         self._length_of(step, options, texts, angle)
         if step.get("radius") is not None:
             options.update(override_bend_radius=True, bend_radius=values.number(step["radius"]))
@@ -53,13 +57,13 @@ class Flanges(Lips):
         plate = {k: v for k, v in step["face"][0].items() if k in ("step", "copy", "index")}
         origin = self.steps.get(plate["step"], {})
         if origin.get("op") not in ("extrude", "flange"):
-            raise Cannot("a wall is bent from a side of an extrude or of another flange, and %s is neither." % plate["step"])
+            raise Cannot(tr("a wall is bent from a side of an extrude or of another flange, and {step} is neither.", step=plate["step"]))
         both = {word: [shape.getElement(n) for n in faces.find([dict(plate, face=word)], self.traces, shape)] for word in ("start", "end")}
         rows = [[i for i, e in enumerate(shape.Edges, start=1) if any(e.isSame(o) for o in face.Edges)
                  and any(e.isSame(o) for f in both[word] for o in f.Edges)] for word in ("start", "end")]  # fmt: skip
         found = rows[1] if side > 0 else rows[0]
         if len(found) != 1 or type(shape.Edges[found[0] - 1].Curve).__name__ not in ("Line", "LineSegment"):
-            raise Cannot("%s is not one straight side of the plate." % faces.said(step["face"][0]))
+            raise Cannot(tr("{face} is not one straight side of the plate.", face=faces.said(step["face"][0])))
         if origin["op"] == "flange":
             return "Edge%d" % found[0], None, out
         across = faces.flat_way(both["end"][0])
@@ -78,8 +82,7 @@ class Flanges(Lips):
         if sheetmetal.is_sheet_metal_body(self.body):
             now = sheetmetal.rule_for_body(self.body)["thickness"]
             if thick is not None and abs(now - values.number(thick)) > 1e-6:
-                raise Cannot("this plate is %g thick and the part's first one %g: a sheet metal body has one thickness."
-                             % (values.number(thick), now))  # fmt: skip
+                raise Cannot(tr("this plate is {thickness} thick and the part's first one {first}: a sheet metal body has one thickness.", thickness="%g" % (values.number(thick),), first="%g" % (now,)))  # fmt: skip
             return
         taken = [r["name"] for r in sheetmetal.design_rules(self.doc)]
         name = sheetmetal_core.unique_name("%s (sheet)" % self.plan["title"], taken)
@@ -98,8 +101,8 @@ class Flanges(Lips):
             length = step["length"]
             options["datum"] = "outer"
             if abs(angle - 90.0) > 1e-9:
-                raise Cannot("a length on the outside with another angle than 90 degrees: the file does not say from which "
-                             "point it is measured there. With flat: (the length of the flat part) it can be made.")  # fmt: skip
+                raise Cannot(tr("a length on the outside with another angle than 90 degrees: the file does not say from which "
+                             "point it is measured there. With flat: (the length of the flat part) it can be made."))  # fmt: skip
         options["height"], texts["height"] = values.number(length), self.formula(length)
 
     def _width_of(self, step, edge, out, options, texts):
@@ -107,15 +110,15 @@ class Flanges(Lips):
         width, at, inset = step.get("width"), step.get("at"), step.get("inset")
         if inset is not None:
             if width is not None or at is not None:
-                raise Cannot("inset: together with width: or at: is not converted.")
+                raise Cannot(tr("inset: together with width: or at: is not converted."))
             two = inset if isinstance(inset, list) else [inset, inset]
             if len(two) != 2:
-                raise Cannot("inset: takes one value, or two: left and right.")
+                raise Cannot(tr("inset: takes one value, or two: left and right."))
             first, last = two if self._runs_right(edge, out) else two[::-1]
             options.update(width_type="two_offsets", distance1=values.number(first), width2=values.number(last))
             texts.update(distance1=self.formula(first), width2=self.formula(last))
         elif at is not None and width is None:
-            raise Cannot("at: needs the width: of the tab that it places.")
+            raise Cannot(tr("at: needs the width: of the tab that it places."))
         elif at is not None:
             along = edge.tangentAt(edge.FirstParameter)
             planes = []
@@ -124,7 +127,7 @@ class Flanges(Lips):
                 spot = [values.num(values.total([("+", values.quantity(c)), ("+", values.times(half, k))]))
                         if abs(k) > 1e-9 else c for c, k in zip(at, along)]  # fmt: skip
                 place = App.Placement(App.Vector(*(values.number(c) for c in spot)), App.Rotation(App.Vector(0, 0, 1), along))
-                planes.append(self._datum("Plane", step, place, spot, ".plane%d" % number, "side %d" % number))
+                planes.append(self._datum("Plane", step, place, spot, ".plane%d" % number, "side %d" % number))  # no-tr
             options.update(width_type="two_offsets", distance1=0.0, width2=0.0)
             return [(plane, "") for plane in planes]
         elif width is not None:
@@ -145,7 +148,7 @@ class Flanges(Lips):
             way = faces.flat_way(face)
             if way is not None and abs(way.dot(out)) < 1e-6:
                 return way
-        raise Cannot("the side does not stand square to the plate.")
+        raise Cannot(tr("the side does not stand square to the plate."))
 
     def _slots_of(self, step, options, texts):
         """The slots beside a bend that is shorter than its side."""
@@ -158,8 +161,11 @@ class Flanges(Lips):
                        relief_depth=rule["bend_relief_depth"], relief_remnant=0.0)  # fmt: skip
         texts["relief_width"] = self.formula(told) if told is not None else None
         if width > 0:
-            self.note(step, "the file does not say how %s the slots beside its bend are: they are %g wide and go %g into the plate."
-                      % ("deep" if told is not None else "wide and deep", width, rule["bend_relief_depth"]))  # fmt: skip
+            size = {"width": "%g" % width, "depth": "%g" % rule["bend_relief_depth"]}
+            if told is not None:
+                self.note(step, tr("the file does not say how deep the slots beside its bend are: they are {width} wide and go {depth} into the plate.", **size))  # fmt: skip
+            else:
+                self.note(step, tr("the file does not say how wide and deep the slots beside its bend are: they are {width} wide and go {depth} into the plate.", **size))  # fmt: skip
 
     def _round_ends(self, step, wall):
         """The two corners at the free end of the wall, rounded: a Fillet of its own."""
@@ -171,7 +177,7 @@ class Flanges(Lips):
         ends = [i for i, e in enumerate(tip.Shape.Edges, start=1) if parts["top"] and any(e.isSame(o) for f in parts["top"] for o in f.Edges)
                 and any(e.isSame(o) for f in parts["left"] + parts["right"] for o in f.Edges)]  # fmt: skip
         if len(ends) != 2:
-            raise Cannot("the two corners of the wall are not found.")
+            raise Cannot(tr("the two corners of the wall are not found."))
         spec, row = fillet_core.default_spec("fillet"), fillet_core.new_set("fillet")
         row.update(count=2, radius=values.number(step["corner"]), tangent_chain=False)
         spec["sets"] = [row]
@@ -180,7 +186,7 @@ class Flanges(Lips):
             fillet_sets.compute(tip.Shape, spec, refs)
             feature = fillet_sets.make(self.body, tip, spec, refs, name=step["id"] + "_corners")
         except blend.BlendError as exc:
-            raise Cannot("its corners: %s" % exc)
+            raise Cannot(tr("its corners: {error}", error=str(exc)))
         if self.formula(step["corner"]):
             self._bind(feature, "Size1", self.formula(step["corner"]))
         feature.Label = "%s (corners)" % step["title"]

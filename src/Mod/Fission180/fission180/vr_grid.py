@@ -24,7 +24,7 @@ from . import pointer, warn
 from . import vr_grid_core as core
 from . import vr_math as m
 
-GENERAL = "User parameter:BaseApp/Preferences/Mod/Sketcher/General"
+GENERAL = "User parameter:BaseApp/Preferences/Mod/Sketcher/General"  # no-tr
 NODE = "GridRoot"  # FreeCAD's name for the grid's node
 OFF_CENTRE = 0.3  # the grid is drawn again round the laser once that is this part of it off its middle
 
@@ -36,7 +36,7 @@ _STATE = {"session": None, "root": None, "step": None, "first": None, "centre": 
 
 
 def _once(exc):
-    text = "VR grid: %s" % exc
+    text = "VR grid: %s" % exc  # no-tr
     if text not in _STATE["told"]:
         _STATE["told"].add(text)
         warn(text)

@@ -143,11 +143,11 @@ def design_closing(doc):
         dialog_open, dialog_doc = _dialog()
         action = decide(name, step, joined, _joined(skip=name), dialog_open, dialog_doc)
         if action in (CLOSE, CLOSE_KEEP):
-            _close(step, action == CLOSE_KEEP, "%s closed under its dialog" % doc.Label)
+            _close(step, action == CLOSE_KEEP, "%s closed under its dialog" % doc.Label)  # no-tr
         elif action == WAIT:
             _later(step[1], name, doc.Label)
     except Exception as exc:
-        _quiet_warn("undo step of a closed design: %s" % exc)
+        _quiet_warn("undo step of a closed design: %s" % exc)  # no-tr
 
 
 def _later(step_id, name, label):
@@ -175,14 +175,14 @@ def _look_again():
         )
         if action == CLOSE:
             _state["pending"] = None
-            _close(step, False, "%s closed under its dialog, now gone" % pending["label"])
+            _close(step, False, "%s closed under its dialog, now gone" % pending["label"])  # no-tr
         elif action == WAIT and time.time() - pending["since"] < GIVE_UP_S:
             QtCore.QTimer.singleShot(POLL_MS, _look_again)
         else:
             _state["pending"] = None
     except Exception as exc:
         _state["pending"] = None
-        _quiet_warn("undo step of a closed design: %s" % exc)
+        _quiet_warn("undo step of a closed design: %s" % exc)  # no-tr
 
 
 def _quiet_warn(text):
@@ -208,4 +208,4 @@ def install():
             _state["observer"] = _Watch()
             App.addDocumentObserver(_state["observer"])
     except Exception as exc:
-        _quiet_warn("undo step watch: %s" % exc)
+        _quiet_warn("undo step watch: %s" % exc)  # no-tr

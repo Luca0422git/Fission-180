@@ -63,7 +63,7 @@ def _con(spec, line):
         return Sketcher.Constraint("Coincident", g1, p1, g2, p2)
     if kind == core.ON_LINE:
         return Sketcher.Constraint("PointOnObject", g1, p1, line)
-    raise ValueError("unknown tie %r" % (kind,))
+    raise ValueError("unknown tie %r" % (kind,))  # no-tr
 
 
 def _flagged(sketch):

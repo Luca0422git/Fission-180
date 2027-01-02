@@ -60,6 +60,7 @@ import FreeCAD as App
 from . import extrude, stood
 from . import merge_faces
 from .bodies import has_result, opened, set_shape
+from .i18n import known_text, tr, trn
 
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
 TYPES = ("angle", "to", "full")
@@ -127,7 +128,7 @@ def local_faces(obj, sub):
 def _unit(vec):
     vec = App.Vector(vec)
     if vec.Length < 1e-12:
-        raise RevolveError("The axis has no direction. Pick another line.")
+        raise RevolveError(tr("The axis has no direction. Pick another line."))
     vec.normalize()
     return vec
 
@@ -161,8 +162,7 @@ def _sketch_axis_points(sketch, sub):
         if name == sub:
             return start, end
     raise RevolveError(
-        "The construction line used as the axis is gone from %s. Pick the axis again."
-        % sketch.Label
+        tr("The construction line used as the axis is gone from {sketch}. Pick the axis again.", sketch=sketch.Label)
     )
 
 
@@ -199,7 +199,7 @@ def _literal_line(edge):
 def axis_from_pick(obj, sub):
     """The axis reference for something clicked, or raise RevolveError saying why not."""
     if obj is None:
-        raise RevolveError("Pick a line, an edge or an axis.")
+        raise RevolveError(tr("Pick a line, an edge or an axis."))
     if obj.TypeId in LINE_TYPES:
         return (obj, "")
     if is_sketch(obj) and (sub in SKETCH_AXES or sub.startswith("Axis")):
@@ -208,11 +208,11 @@ def axis_from_pick(obj, sub):
         try:
             edge = obj.Shape.getElement(sub)
         except Exception:
-            raise RevolveError("That edge no longer exists. Pick the axis again.")
+            raise RevolveError(tr("That edge no longer exists. Pick the axis again."))
         if not is_line_edge(edge):
-            raise RevolveError("The axis must be straight. Pick a straight line or edge.")
+            raise RevolveError(tr("The axis must be straight. Pick a straight line or edge."))
         return (obj, sub)
-    raise RevolveError("Pick a line, a straight edge or an axis to revolve about.")
+    raise RevolveError(tr("Pick a line, a straight edge or an axis to revolve about."))
 
 
 def axis_line(ref, local=False):
@@ -221,7 +221,7 @@ def axis_line(ref, local=False):
     FreeCAD uses for that reference, so Reversed=False turns right-handed about it."""
     obj, sub = ref
     if obj is None:
-        raise RevolveError("Pick an axis.")
+        raise RevolveError(tr("Pick an axis."))
     if obj.TypeId in LINE_TYPES:
         placement = stood.place_of(obj)
         if local:
@@ -237,9 +237,9 @@ def axis_line(ref, local=False):
         try:
             edge = obj.Shape.getElement(sub)
         except Exception:
-            raise RevolveError("The axis edge no longer exists. Pick the axis again.")
+            raise RevolveError(tr("The axis edge no longer exists. Pick the axis again."))
         if not is_line_edge(edge):
-            raise RevolveError("The axis must be straight. Pick a straight line or edge.")
+            raise RevolveError(tr("The axis must be straight. Pick a straight line or edge."))
         if _literal_line(edge):
             point = App.Vector(edge.Curve.Location)
             direction = App.Vector(edge.Curve.Direction)
@@ -251,7 +251,7 @@ def axis_line(ref, local=False):
             point = placement.multVec(point)
             direction = placement.Rotation.multVec(direction)
         return point, _unit(direction)
-    raise RevolveError("Pick a line, a straight edge or an axis to revolve about.")
+    raise RevolveError(tr("Pick a line, a straight edge or an axis to revolve about."))
 
 
 def axis_label(ref):
@@ -261,17 +261,17 @@ def axis_label(ref):
     obj, sub = ref
     if obj.TypeId == "App::Line":
         role = getattr(obj, "Role", "") or obj.Name
-        return role.replace("_Axis", " Axis")
+        return known_text(role.replace("_Axis", " Axis"))
     if obj.TypeId in LINE_TYPES:
         return obj.Label
     if is_sketch(obj):
         if sub.startswith("Axis"):
-            return "Construction line of %s" % obj.Label
+            return tr("Construction line of {sketch}", sketch=obj.Label)
         if sub in SKETCH_AXES:
-            return "%s axis of %s" % (sub[0], obj.Label)
-        return "Line of %s" % obj.Label
+            return tr("{axis} axis of {sketch}", axis=sub[0], sketch=obj.Label)
+        return tr("Line of {name}", name=obj.Label)
     if sub.startswith("Edge"):
-        return "Edge of %s" % obj.Label
+        return tr("Edge of {name}", name=obj.Label)
     return obj.Label
 
 
@@ -282,20 +282,22 @@ def to_label(target):
     obj, sub = target
     if obj.TypeId == "App::Plane":
         role = getattr(obj, "Role", "") or obj.Name
-        return role.replace("_Plane", " Plane")
+        return known_text(role.replace("_Plane", " Plane"))
     if not sub:
         return obj.Label
     if is_sketch(obj):
-        return ("Line of %s" if sub.startswith("Edge") else "Point of %s") % obj.Label
+        if sub.startswith("Edge"):
+            return tr("Line of {name}", name=obj.Label)
+        return tr("Point of {name}", name=obj.Label)
     # A face, edge or corner of the part: named after its body (what the browser shows),
     # not after the step that happened to make it.
     body = owner_body(obj)
     name = body.Label if body is not None else obj.Label
     if sub.startswith("Vertex"):
-        return "Corner of %s" % name
+        return tr("Corner of {name}", name=name)
     if sub.startswith("Edge"):
-        return "Edge of %s" % name
-    return "Face of %s" % name
+        return tr("Edge of {name}", name=name)
+    return tr("Face of {name}", name=name)
 
 
 def origin_axes(body):
@@ -343,7 +345,7 @@ def check_profiles(profiles):
     """Raise RevolveError unless every profile is a flat closed area."""
     profiles = extrude.settle_whole(normalize(profiles))
     if not profiles:
-        raise RevolveError("Select a profile: click inside a sketch area or on a flat face.")
+        raise RevolveError(tr("Select a profile: click inside a sketch area or on a flat face."))
     for obj, sub in profiles:
         faces = local_faces(obj, sub)
         if not faces:
@@ -352,7 +354,7 @@ def check_profiles(profiles):
             raise RevolveError(no_area(obj, "revolve"))
         for face in faces:
             if face.Surface.TypeId != "Part::GeomPlane":
-                raise RevolveError("Only flat faces can be revolved. Pick a flat face or a sketch.")
+                raise RevolveError(tr("Only flat faces can be revolved. Pick a flat face or a sketch."))
     return profiles
 
 
@@ -360,18 +362,18 @@ def check_axis(profiles, axis):
     """Raise RevolveError if the axis cannot carry these profiles (missing, through the
     profile, or square to its plane: FreeCAD fails on those)."""
     if not axis or axis[0] is None:
-        raise RevolveError("Select an axis: click a line, a straight edge or an origin axis.")
+        raise RevolveError(tr("Select an axis: click a line, a straight edge or an origin axis."))
     point, direction = axis_line(axis)
     for face in global_faces(profiles):
         normal = extrude.face_normal(face)
         if abs(abs(normal.dot(direction)) - 1.0) < 1e-9:
             raise RevolveError(
-                "The axis is square to the profile. Pick an axis that lies in the profile's plane."
+                tr("The axis is square to the profile. Pick an axis that lies in the profile's plane.")
             )
         if axis_crosses(face, point, direction):
             raise RevolveError(
-                "The axis goes through the profile. Pick a line along the profile's edge or "
-                "outside it."
+                tr("The axis goes through the profile. Pick a line along the profile's edge or "
+                "outside it.")
             )
 
 
@@ -413,11 +415,11 @@ def options_with_defaults(options):
     merged = dict(DEFAULTS)
     merged.update({k: v for k, v in (options or {}).items() if v is not None})
     if merged["operation"] not in OPERATIONS:
-        raise RevolveError("unknown operation %r" % merged["operation"])
+        raise RevolveError("unknown operation %r" % merged["operation"])  # no-tr
     if merged["type"] not in TYPES:
-        raise RevolveError("unknown type %r" % merged["type"])
+        raise RevolveError("unknown type %r" % merged["type"])  # no-tr
     if merged["direction"] not in DIRECTIONS:
-        raise RevolveError("unknown direction %r" % merged["direction"])
+        raise RevolveError("unknown direction %r" % merged["direction"])  # no-tr
     merged["angle"] = float(merged["angle"])
     merged["angle2"] = float(merged["angle2"])
     merged["expressions"] = {
@@ -433,25 +435,25 @@ def check_options(options):
     if options["type"] == "to":
         if not options.get("to") or options["to"][0] is None:
             raise RevolveError(
-                "Select the object to revolve to: a plane or flat face through the axis, or a "
-                "point."
+                tr("Select the object to revolve to: a plane or flat face through the axis, or a "
+                "point.")
             )
         return
     a1, a2 = options["angle"], options["angle2"]
     if abs(a1) < 1e-6:
-        raise RevolveError("The angle must not be zero.")
+        raise RevolveError(tr("The angle must not be zero."))
     if abs(a1) > 360.0 + 1e-9:
-        raise RevolveError("The angle can be at most 360 degrees.")
+        raise RevolveError(tr("The angle can be at most 360 degrees."))
     if options["direction"] == "symmetric" and abs(a1) > 180.0 + 1e-9:
         raise RevolveError(
-            "A symmetric revolve turns the angle each way: at most 180 degrees per side."
+            tr("A symmetric revolve turns the angle each way: at most 180 degrees per side.")
         )
     if options["direction"] == "two_sides":
         if a2 < 1e-6:
-            raise RevolveError("The angle of side two must be more than zero.")
+            raise RevolveError(tr("The angle of side two must be more than zero."))
         if abs(a1) + a2 > 360.0 + 1e-9:
             raise RevolveError(
-                "The two angles add up to more than 360 degrees. Make one of them smaller."
+                tr("The two angles add up to more than 360 degrees. Make one of them smaller.")
             )
 
 
@@ -481,7 +483,7 @@ def revolve_faces(faces, point, direction, options):
         swept = face.revolve(point, direction, angle)
         solids += list(swept.Solids)
     if not solids:
-        raise RevolveError("The profile does not make a solid when revolved.")
+        raise RevolveError(tr("The profile does not make a solid when revolved."))
     tool = solids[0]
     if len(solids) > 1:
         tool = solids[0].multiFuse(solids[1:])
@@ -516,23 +518,28 @@ def target_from_pick(obj, sub):
         try:
             element = obj.Shape.getElement(sub)
         except Exception:
-            raise RevolveError("That no longer exists. Pick the object again.")
+            raise RevolveError(tr("That no longer exists. Pick the object again."))
         if sub.startswith("Face") and element.Surface.TypeId != "Part::GeomPlane":
-            raise RevolveError("Pick a flat face, a plane or a point to revolve to.")
+            raise RevolveError(tr("Pick a flat face, a plane or a point to revolve to."))
         if sub.startswith("Edge") and not is_line_edge(element):
-            raise RevolveError("Pick a straight edge, a flat face, a plane or a point.")
+            raise RevolveError(tr("Pick a straight edge, a flat face, a plane or a point."))
         return (obj, sub)
     raise RevolveError(TO_HINT)
 
 
-TO_HINT = "Pick a plane or a flat face that contains the axis, or a point, to revolve to."
+TO_HINT = tr("Pick a plane or a flat face that contains the axis, or a point, to revolve to.")
 
 
-def _radial(p, point, direction, what):
+POINT_ON_AXIS = tr("The point lies on the axis: pick another object to revolve to.")
+EDGE_ON_AXIS = tr("The edge lies on the axis: pick another object to revolve to.")
+PROFILE_ON_AXIS = tr("The profile lies on the axis: pick another object to revolve to.")
+
+
+def _radial(p, point, direction, on_axis):
     v = p - point
     v = v - direction * v.dot(direction)
     if v.Length < 1e-7:
-        raise RevolveError("%s lies on the axis: pick another object to revolve to." % what)
+        raise RevolveError(on_axis)
     v.normalize()
     return v
 
@@ -543,8 +550,8 @@ def _plane_halves(normal, origin, point, direction, size):
     normal.normalize()
     if abs(normal.dot(direction)) > 1e-6 or abs((origin - point).dot(normal)) > 1e-6 * size:
         raise RevolveError(
-            "The revolve can go to a plane or a flat face that contains the axis, or to a "
-            "point. Pick another object."
+            tr("The revolve can go to a plane or a flat face that contains the axis, or to a "
+            "point. Pick another object.")
         )
     w = normal.cross(direction)
     w.normalize()
@@ -563,16 +570,16 @@ def target_directions(target, point, direction):
         return _plane_halves(normal, App.Vector(placement.Base), point, direction, 100.0)
     if obj.TypeId in POINT_TYPES:
         where = App.Vector(stood.place_of(obj).Base)
-        return [_radial(where, point, direction, "The point")]
+        return [_radial(where, point, direction, POINT_ON_AXIS)]
     try:
         element = to_global(obj.Shape.getElement(sub), obj)
     except Exception:
-        raise RevolveError("The object to revolve to is gone. Pick it again.")
+        raise RevolveError(tr("The object to revolve to is gone. Pick it again."))
     if sub.startswith("Vertex"):
-        return [_radial(element.Point, point, direction, "The point")]
+        return [_radial(element.Point, point, direction, POINT_ON_AXIS)]
     if sub.startswith("Edge"):
         middle = element.valueAt(element.FirstParameter + element.Length / 2.0)
-        return [_radial(middle, point, direction, "The edge")]
+        return [_radial(middle, point, direction, EDGE_ON_AXIS)]
     if element.Surface.TypeId != "Part::GeomPlane":
         raise RevolveError(TO_HINT)
     size = max(1.0, element.BoundBox.DiagonalLength)
@@ -593,8 +600,8 @@ def stop_angle_about(faces, point, direction, target):
     import math
 
     if not faces:
-        raise RevolveError("Select a profile to revolve.")
-    start = _radial(extrude.interior_point(faces[0]), point, direction, "The profile")
+        raise RevolveError(tr("Select a profile to revolve."))
+    start = _radial(extrude.interior_point(faces[0]), point, direction, PROFILE_ON_AXIS)
     best = None
     for w in target_directions(target, point, direction):
         angle = math.degrees(math.atan2(direction.dot(start.cross(w)), start.dot(w)))
@@ -605,7 +612,7 @@ def stop_angle_about(faces, point, direction, target):
             best = angle  # half a turn either way: the positive way, like the handle
     if best is None:
         raise RevolveError(
-            "The object is where the profile already is. Pick one the revolve turns to."
+            tr("The object is where the profile already is. Pick one the revolve turns to.")
         )
     return best
 
@@ -630,6 +637,7 @@ class RevolveTo:
                 if kind == "App::PropertyString":
                     obj.setEditorMode(name, 2)
 
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkGlobal", "Target", "The object the revolve goes to")
         add("App::PropertyString", "TargetSub", "Which part of it", 16)
         add("App::PropertyString", "TargetData", "Where that part is", 16)
@@ -643,6 +651,7 @@ class RevolveTo:
         add("App::PropertyLinkSubListGlobal", "PickedAxis", "Its axis, an edge of the part")
         add("App::PropertyLinkSubListGlobal", "PickedFaces", "Its profiles that are faces")
         add("App::PropertyFloat", "Angle", "Signed degrees to the object", 16)
+        # no-tr: end
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
@@ -651,7 +660,7 @@ class RevolveTo:
     def execute(self, obj):
         import Part
 
-        faces, turned = [], _picked(obj, "PickedFaces", "The profile face")
+        faces, turned = [], _picked(obj, "PickedFaces", FACE_GONE)
         for name, sub in json.loads(obj.SourceSubs or "[]"):
             linked = obj.Document.getObject(name)
             if turned and linked is not None and _of_the_part(linked, sub):
@@ -659,15 +668,15 @@ class RevolveTo:
             if linked is not None:
                 faces += [to_global(f, linked) for f in local_faces(linked, sub)]
         if obj.AxisSource is None:
-            raise RevolveError("The axis this revolve turns about is gone. Pick it again.")
+            raise RevolveError(tr("The axis this revolve turns about is gone. Pick it again."))
         if obj.Target is None:
-            raise RevolveError("The object this revolve goes to is gone. Pick it again.")
+            raise RevolveError(tr("The object this revolve goes to is gone. Pick it again."))
         axis = (obj.AxisSource, obj.AxisSub)
-        for axis in _picked(obj, "PickedAxis", "The axis this revolve turns about"):
+        for axis in _picked(obj, "PickedAxis", AXIS_GONE):
             if axis[1] != obj.AxisSub:
                 obj.AxisSub = axis[1]
         target, sub = obj.Target, obj.TargetSub
-        kept = _picked(obj, "PickedTarget", "The object this revolve goes to")
+        kept = _picked(obj, "PickedTarget", TARGET_GONE)
         for target, sub in kept:
             if sub != obj.TargetSub:
                 obj.TargetSub = sub
@@ -676,8 +685,8 @@ class RevolveTo:
             found = _refind_element(obj.Target.Shape, sub, memory)
             if found is None:
                 raise RevolveError(
-                    "The object this revolve goes to is gone from the part. Edit the revolve "
-                    "and pick it again."
+                    tr("The object this revolve goes to is gone from the part. Edit the revolve "
+                    "and pick it again.")
                 )
             name, fresh = found
             if name != sub:
@@ -714,16 +723,21 @@ def _of_the_part(obj, sub):
     return bool(sub) and not is_sketch(obj) and bool(refind.kind_of(sub))
 
 
-def _picked(helper, prop, what):
-    """[(object, element)] a hidden helper holds in the link `prop`; RevolveError when picks.py says
-    that one is lost."""
+FACE_GONE = tr("The profile face is gone. Edit the revolve and pick it again.")
+AXIS_GONE = tr("The axis this revolve turns about is gone. Edit the revolve and pick it again.")
+TARGET_GONE = tr("The object this revolve goes to is gone. Edit the revolve and pick it again.")
+
+
+def _picked(helper, prop, gone):
+    """[(object, element)] a hidden helper holds in the link `prop`; RevolveError(gone) when
+    picks.py says that one is lost."""
     from . import curves
 
     found = []
     for obj, subs in getattr(helper, prop, None) or []:
         for sub in subs:
             if sub.startswith("?") or not curves._exists(obj, sub):
-                raise RevolveError("%s is gone. Edit the revolve and pick it again." % what)
+                raise RevolveError(gone)
             found.append((obj, sub))
     return found
 
@@ -813,7 +827,7 @@ def _to_link(body, feature, fp_profiles, axis, target, angle, existing=None):
         try:
             memory = json.dumps(_element_memory(obj.Shape.getElement(sub), kind), sort_keys=True)
         except Exception:
-            raise RevolveError("The object to revolve to is gone. Pick it again.")
+            raise RevolveError(tr("The object to revolve to is gone. Pick it again."))
     if link.Target is not obj:
         link.Target = obj
     if link.TargetSub != sub or link.TargetData != memory:
@@ -962,6 +976,7 @@ class RevolveFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkSubList", "Profiles", "The profiles that are revolved")
         add("App::PropertyLinkSub", "ReferenceAxis", "The axis the profiles turn about")
         if add("App::PropertyEnumeration", "Type", "One angle, or one angle per side"):
@@ -973,6 +988,7 @@ class RevolveFeature:
         add("App::PropertyBool", "Reversed", "Turn the other way")
         if add("App::PropertyBool", "Refine", "Merge coplanar faces, like Fusion"):
             obj.Refine = True
+        # no-tr: end
         if "Fission180Type" not in obj.PropertiesList:
             obj.addProperty("App::PropertyString", "Fission180Type", "Base", "", 4)
             obj.Fission180Type = "Revolve"
@@ -985,16 +1001,16 @@ class RevolveFeature:
     def execute(self, obj):
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
-            raise RevolveError("Intersect needs a solid before it in the timeline.")
+            raise RevolveError(tr("Intersect needs a solid before it in the timeline."))
         faces = []
         for linked, subs in obj.Profiles:
             for sub in subs or [""]:
                 faces += local_faces(linked, sub)
         if not faces:
-            raise RevolveError("Select a profile to revolve.")
+            raise RevolveError(tr("Select a profile to revolve."))
         link = obj.ReferenceAxis
         if not link or link[0] is None:
-            raise RevolveError("Select an axis to revolve about.")
+            raise RevolveError(tr("Select an axis to revolve about."))
         ref = (link[0], (link[1] or [""])[0])
         point, direction = axis_line(ref, local=True)
         options = _fp_options(obj)
@@ -1004,12 +1020,15 @@ class RevolveFeature:
             result = merge_faces.refined(result)
         if result.isNull() or not result.Solids or result.Volume < TOL:
             raise RevolveError(
-                "The revolve does not overlap the body, so Intersect would leave nothing."
+                tr("The revolve does not overlap the body, so Intersect would leave nothing.")
             )
         if len(result.Solids) > 1:
             raise RevolveError(
-                "Intersect would leave %d separate pieces; a body holds one solid. "
-                "Change the profile or the angle." % len(result.Solids)
+                trn(
+                    "Intersect would leave {n} separate piece; a body holds one solid. Change the profile or the angle.",
+                    "Intersect would leave {n} separate pieces; a body holds one solid. Change the profile or the angle.",
+                    len(result.Solids),
+                )
             )
         set_shape(obj, result.Solids[0])
 
@@ -1128,7 +1147,7 @@ class AxisLink:
         import Part
 
         if obj.Source is None:
-            raise RevolveError("The axis this revolve turns about is gone. Pick it again.")
+            raise RevolveError(tr("The axis this revolve turns about is gone. Pick it again."))
         ref = (obj.Source, obj.SourceSub)
         kept = extrude.FRAME in obj.PropertiesList
         point, direction = axis_line(ref, local=kept)
@@ -1189,7 +1208,7 @@ class FaceLink:
 
         from . import timeline_ops
 
-        picked = _picked(obj, "Picked", "The profile face")
+        picked = _picked(obj, "Picked", FACE_GONE)
         entries = [_face_entry(o, sub, o.Shape.getElement(sub)) for o, sub in picked]
         if entries:
             text = json.dumps(entries, sort_keys=True)
@@ -1198,7 +1217,7 @@ class FaceLink:
         else:
             entries = _face_entries(obj)
         if not entries:
-            raise RevolveError("Select a profile to revolve.")
+            raise RevolveError(tr("Select a profile to revolve."))
         body = owner_body(obj)
         here = stood.place_of(body) if body is not None else App.Placement()
         faces, changed = [], False
@@ -1206,14 +1225,14 @@ class FaceLink:
             src = obj.Document.getObject(entry.get("obj", ""))
             if src is None or src.Shape.isNull():
                 raise RevolveError(
-                    "The part the profile face was on is gone. Edit the revolve and pick the "
-                    "profile again."
+                    tr("The part the profile face was on is gone. Edit the revolve and pick the "
+                    "profile again.")
                 )
             found = _find_face(src.Shape, entry)
             if found is None:
                 raise RevolveError(
-                    "The profile face is gone from the part. Edit the revolve and pick the "
-                    "profile again."
+                    tr("The profile face is gone from the part. Edit the revolve and pick the "
+                    "profile again.")
                 )
             face, fresh = found
             if fresh != entry:
@@ -1347,7 +1366,7 @@ def _face_link(body, feature, picks, existing=None):
         try:
             face = obj.Shape.getElement(sub)
         except Exception:
-            raise RevolveError("That face is gone. Pick the profile again.")
+            raise RevolveError(tr("That face is gone. Pick the profile again."))
         entries.append(_face_entry(obj, sub, face))
     sources = []
     for obj, _sub in picks:
@@ -1436,7 +1455,7 @@ def _new_body(src_body, component=False):
 def _source_body(profiles):
     body = owner_body(profiles[0][0])
     if body is None:
-        raise RevolveError("The profile must belong to a body. Use Create Sketch first.")
+        raise RevolveError(tr("The profile must belong to a body. Use Create Sketch first."))
     return body
 
 
@@ -1523,8 +1542,8 @@ def build(profiles, axis, options, name="Revolve", feature=None, hide=True):
         if blocking and moving:
             # A step in this body may not link to another body's faces (FreeCAD).
             raise RevolveError(
-                "%s is used by %s, so it cannot become a new body. Make a new revolve "
-                "instead." % (feature.Label, ", ".join(o.Label for o in blocking))
+                tr("{feature} is used by {names}, so it cannot become a new body. Make a new revolve "
+                "instead.", feature=feature.Label, names=", ".join(o.Label for o in blocking))
             )
     old_meta = load_meta(feature) if feature is not None else {}
     created = None
@@ -1998,15 +2017,15 @@ def problem(feature):
         base = feature.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
             # FreeCAD's Groove then shows the revolved solid itself, as if it were a Join
-            return "There is no solid to cut yet: this revolve makes the first one. Use New Body."
+            return tr("There is no solid to cut yet: this revolve makes the first one. Use New Body.")
         shape = feature.Shape
         if shape.isNull() or not shape.Solids or shape.Volume < TOL:
-            return "This cut would remove the whole body. Make the profile smaller or turn it less."
+            return tr("This cut would remove the whole body. Make the profile smaller or turn it less.")
         before = base.Shape.Volume
         if abs(before - shape.Volume) <= 1e-9 * max(1.0, before):
             return (
-                "The cut does not touch the body. Turn it the other way, pick another profile "
-                "or use Join."
+                tr("The cut does not touch the body. Turn it the other way, pick another profile "
+                "or use Join.")
             )
     except Exception:
         return ""

@@ -24,6 +24,7 @@ import FreeCADGui as Gui
 from . import busy, warn
 from . import properties_core as core
 from .compat import QtCore, QtWidgets
+from .i18n import tfmt, tjoin, tr
 
 NAME = "Fission180SelectionReadout"
 MANY = 200  # more things than this selected: only counted
@@ -155,7 +156,7 @@ def _numbers(kind, shape, target):
 def _steps(picks, doc):
     """measure(), a piece at a time: yields between two pieces, returns the rows."""
     if len(picks) > MANY:
-        return [("Selected", "%d" % len(picks))]
+        return [(tr("Selected"), "%d" % len(picks))]
     unit = _unit(doc)
     found = []
     for obj, short in picks:
@@ -200,7 +201,7 @@ def _apart(pair):
         while time.monotonic() < end:
             yield WAIT
         asked = measure_outside.Asked(pair)
-        said = busy.aside("Measuring between the two selected")
+        said = busy.aside(tr("Measuring between the two selected"))
         try:
             while not asked.done:
                 yield WAIT
@@ -363,9 +364,12 @@ def _show(found, working=False):
     if not found and not working:
         label.hide()
         return
-    text = "Measuring..."
+    text = tr("Measuring...")
     if found:
-        text = "&nbsp;&nbsp;&nbsp;".join("<b>%s</b>&nbsp;%s" % (n, core.pretty(t)) for n, t in found)
+        text = tjoin(
+            "&nbsp;&nbsp;&nbsp;",
+            [tfmt("<b>{name}</b>&nbsp;{value}", name=n, value=core.pretty(t)) for n, t in found],
+        )
     if working and label.isVisible() and label.text() == text:
         return
     label.setText(text)

@@ -9,6 +9,7 @@ from .build_places import level
 from .build_shaping import Shaping
 from .making import Cannot, mark
 from .now import KEY
+from ..i18n import tr, trn
 
 CONVERTED = ("revolve", "repeat", "spin", "mirror", "shell")
 WITH = (".drill", ".solid")  # the steps that a line makes before the one that has its name
@@ -47,7 +48,7 @@ class Copies(Shaping):
         sketch, profile = self._profile(step)
         axis = {"x": "H_Axis", "y": "V_Axis"}.get(step["axis"])
         if axis is None:
-            raise Cannot("a revolve goes about the x or the y of its sketch, not about %s." % step["axis"])
+            raise Cannot(tr("a revolve goes about the x or the y of its sketch, not about {axis}.", axis=step["axis"]))
         about = (sketch, axis)
         if step.get("at") and (values.number(step["at"]) or self.formula(step["at"])):
             about = (self._moved_axis(step, sketch), "")
@@ -82,14 +83,14 @@ class Copies(Shaping):
         for name in step["of"]:
             obj = self.made.get(name)
             if obj is None or self.steps[name]["op"] == "sketch":
-                raise Cannot("%s, which it copies, was not built." % name)
+                raise Cannot(tr("{name}, which it copies, was not built.", name=name))
             for other in self.body.Group:
                 if getattr(other, KEY, "") in [self.steps[name]["key"] + w for w in WITH]:
                     found.append((other, ""))
             if name in but:
                 continue
             if is_thread(obj) and not obj.Modeled:
-                self.note(step, "The copies of the threaded holes of %s have their size, not the drawing of the thread." % name)
+                self.note(step, tr("The copies of the threaded holes of {name} have their size, not the drawing of the thread.", name=name))
                 continue
             found.append((obj, ""))
         return found
@@ -106,7 +107,7 @@ class Copies(Shaping):
     def _count(self, step, options, texts):
         options["quantity"] = int(round(values.number(step["count"])))
         if options["quantity"] < 2:
-            raise Cannot("a pattern of one copy makes nothing.")
+            raise Cannot(tr("a pattern of one copy makes nothing."))
         text = self.formula(step["count"], "")
         if text:
             texts["quantity"] = text
@@ -127,7 +128,7 @@ class Copies(Shaping):
         by, texts = [values.number(c) for c in step["by"]], {}
         used = [i for i, c in enumerate(by) if abs(c) > 1e-9 or values.formula(step["by"][i])]
         if not any(by):
-            raise Cannot("a repeat by nothing puts every copy on the original.")
+            raise Cannot(tr("a repeat by nothing puts every copy on the original."))
         if len(used) == 1:
             k = used[0]
             way, far = self._origin(("X_Axis", "Y_Axis", "Z_Axis")[k]), step["by"][k]
@@ -148,10 +149,11 @@ class Copies(Shaping):
             rows = self._in_rows(step["layout"])
             if rows is not None:
                 return self._rows(step, rows)
-            self.note(step, "There stay %d copies when a parameter says another number: change the text and use Update from "
-                            "Partdown." % len(points))  # fmt: skip
+            self.note(step, trn("There stays {n} copy when a parameter says another number: change the text and use Update from Partdown.",
+                                "There stay {n} copies when a parameter says another number: change the text and use Update from Partdown.",
+                                len(points)))  # fmt: skip
         if len(points) < 2:
-            raise Cannot("a repeat at one point is the original alone.")
+            raise Cannot(tr("a repeat at one point is the original alone."))
         curves = self._path_in_space(step, points, False, False, None)[0][0]
         options = {"path": (curves, ""), "distribution": "points", "start_point": 0.0}
         return self._copied("path", step, options, {})
@@ -185,14 +187,14 @@ class Copies(Shaping):
                 if self.formula(num, unit):
                     texts[key + end] = self.formula(num, unit)
         if options["quantity"] * options.get("quantity2", 1) < 2:
-            raise Cannot("a pattern of one copy makes nothing.")
+            raise Cannot(tr("a pattern of one copy makes nothing."))
         return self._copied("rectangular", step, options, texts)
 
     def _spin(self, step):
         about = step.get("about") or "z"
         if isinstance(about, dict):
             if not about.get("place"):
-                raise Cannot("a spin about this axis is not converted yet.")
+                raise Cannot(tr("a spin about this axis is not converted yet."))
             axis = self._line(step, about["place"]["origin"], about["place"]["z"])
         else:
             axis = self._origin({"x": "X_Axis", "y": "Y_Axis", "z": "Z_Axis"}[about])
@@ -203,7 +205,7 @@ class Copies(Shaping):
                 ("+", values.quantity(step["count"])), ("-", values.plain(1))]))])  # fmt: skip
             angle = values.num(turns)
             if abs(values.number(angle)) > 360.0 + 1e-9:
-                raise Cannot("its copies go round by more than one turn (%.6g degrees)." % values.number(angle))
+                raise Cannot(tr("its copies go round by more than one turn ({angle} degrees).", angle="%.6g" % (values.number(angle)),))
             if self.formula(angle, "deg"):
                 texts["angle"] = self.formula(angle, "deg")
             options.update(circular_type="angle", angle=values.number(angle))
@@ -238,7 +240,7 @@ class Copies(Shaping):
             wanted = [base.Shape.getElement(n).mirror(point, normal) for n in names]
             found = ["Face%d" % (i + 1) for i, f in enumerate(tip.Shape.Faces) if any(same_rod(f, w) for w in wanted)]
             if not found:
-                raise Cannot("the rod or hole on which %s would lie is not there: copy it in the same line." % one)
+                raise Cannot(tr("the rod or hole on which {thread} would lie is not there: copy it in the same line.", thread=one))
             options = thread.read(old)
             new = thread.make(self.body, tip, found, options, step["id"] + ("_%d" % (i + 1) if i + 1 < len(turns) else ""))
             self.doc.recompute([self.body])
@@ -252,7 +254,7 @@ class Copies(Shaping):
                     thread.apply(new, tip, found, dict(options, from_end=not options["from_end"]))
                     self.doc.recompute([self.body])
                     if (middle_of(new) - there).Length > options.get("pitch", 1.0):
-                        raise Cannot("the mirrored thread of %s does not come to its end." % one)
+                        raise Cannot(tr("the mirrored thread of {thread} does not come to its end.", thread=one))
         return new
 
     # -- shell
@@ -292,7 +294,7 @@ class Copies(Shaping):
             if not faces.lies_on(face, before.Faces) and any(behind(face, old, far) for old in olds):
                 inner.append("Face%d" % (i + 1))
         if not inner:
-            raise Cannot("the hollow does not lie behind the faces that get a wall of %g." % values.number(wall))
+            raise Cannot(tr("the hollow does not lie behind the faces that get a wall of {wall}.", wall="%g" % (values.number(wall)),))
         feature = presspull.make(self.body, first, inner, values.number(more), "%s_wall%d" % (step["id"], number), "OffsetFace")
         if self.formula(more):
             self._bind(feature, "Distance", self.formula(more))

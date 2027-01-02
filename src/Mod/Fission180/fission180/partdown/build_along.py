@@ -13,6 +13,7 @@ import Part
 from .. import bodies
 from . import faces, follow, sketches, values
 from .making import Cannot, Helpers, mark, swept, turned_to, vector
+from ..i18n import tr
 
 CONVERTED = ("tube", "sweep", "loft")
 MANY = 12  # corners of a path that all get their dimensions; of a longer one only those with a formula do
@@ -119,7 +120,7 @@ def round_corners(points, bend, closed=False):
         if turn < 1e-7:
             continue  # (straight on)
         if math.pi - turn < 1e-6:
-            raise Cannot("the path turns straight back at its point %d." % (i + 1))
+            raise Cannot(tr("the path turns straight back at its point {number}.", number=i + 1))
         size = bend * math.tan(turn / 2.0)
         used[i] += size
         used[i - 1] += size
@@ -128,8 +129,7 @@ def round_corners(points, bend, closed=False):
     for i, taken in enumerate(used):
         long = (points[(i + 1) % n] - points[i]).Length
         if taken > long + 1e-7 and (closed or i < n - 1):
-            raise Cannot("the bends take %.4g mm of the stretch between the points %d and %d of the path, which is %.4g mm long."
-                         % (taken, i + 1, (i + 1) % n + 1, long))  # fmt: skip
+            raise Cannot(tr("the bends take {taken} mm of the stretch between the points {first} and {second} of the path, which is {length} mm long.", taken="%.4g" % (taken,), first=i + 1, second=(i + 1) % n + 1, length="%.4g" % (long,)))  # fmt: skip
     return out
 
 
@@ -147,9 +147,9 @@ class Along(Helpers):
         points = list(along["spline"] if spline else along["points"])
         for a, b in zip(points, points[1:]):
             if (vector(a) - vector(b)).Length < 1e-7:
-                raise Cannot("two points of the path in a row are the same.")
+                raise Cannot(tr("two points of the path in a row are the same."))
         if len(points) < 2:
-            raise Cannot("a path needs two points.")
+            raise Cannot(tr("a path needs two points."))
         closed = len(points) > 3 and (vector(points[0]) - vector(points[-1])).Length < 1e-7
         if closed:
             points = points[:-1]
@@ -157,10 +157,10 @@ class Along(Helpers):
             spline = False
         if not spline and len(points) > 2:
             if bend is None:
-                raise Cannot("the path has corners, and bend: does not say how round they are.")
+                raise Cannot(tr("the path has corners, and bend: does not say how round they are."))
             if closed and values.number(bend) > 0:
-                raise Cannot("a path with round corners that ends at its start is not converted yet: it does not say "
-                             "whether that corner is round too.")  # fmt: skip
+                raise Cannot(tr("a path with round corners that ends at its start is not converted yet: it does not say "
+                             "whether that corner is round too."))  # fmt: skip
         flat = next(((plane, k, sign) for plane, k, sign in FLAT if all(_number_is(p[k], points[0][k]) for p in points)), None)
         if flat is None:
             return self._path_in_space(step, points, spline, closed, bend), closed, points
@@ -181,7 +181,7 @@ class Along(Helpers):
         from .. import sketch3d, sketch3d_constrain
 
         if closed and not spline:
-            raise Cannot("a path with corners that ends at its start and is not flat is not converted yet.")
+            raise Cannot(tr("a path with corners that ends at its start and is not flat is not converted yet."))
         sketch = self.body.newObject("Sketcher::SketchObject", step["id"] + "_path")
         self._place(sketch, {"on": "xy", "at": 0.0})
         ties = []
@@ -216,7 +216,7 @@ class Along(Helpers):
         self.doc.recompute([curves])
         count = len(curves.Shape.Edges)
         if not count:
-            raise Cannot("the path cannot be drawn.")
+            raise Cannot(tr("the path cannot be drawn."))
         return [(curves, "Edge%d" % (i + 1)) for i in range(count)]
 
     # -- tube
@@ -232,14 +232,14 @@ class Along(Helpers):
 
         for word in ("guide", "to"):
             if step.get(word) is not None:
-                raise Cannot("a tube with %s: is not converted yet." % word)
+                raise Cannot(tr("a tube with {option}: is not converted yet.", option=word))
         if "helix" in step["along"]:
             return self._spring(step)
         options, texts = {"section": "circular", "operation": self._operation(step)}, {}
         self._sized_by(options, texts, "section_size", step["d"])
         if step.get("wall") is not None:
             if step.get("open") not in (None, "both"):
-                raise Cannot("a tube that is open at one end only is not converted yet.")
+                raise Cannot(tr("a tube that is open at one end only is not converted yet."))
             options["hollow"] = True
             self._sized_by(options, texts, "thickness", step["wall"])
         options["expressions"] = texts
@@ -267,11 +267,11 @@ class Along(Helpers):
         helix = step["along"]["helix"]
         for word in ("pitch", "turns"):
             if isinstance(helix[word], list) and len(helix[word]) > 1:
-                raise Cannot("a helix whose pitch changes is not converted yet: Fission's Coil has one pitch.")
+                raise Cannot(tr("a helix whose pitch changes is not converted yet: Fission's Coil has one pitch."))
         if step.get("wall") is not None:
-            raise Cannot("a hollow coil is not converted yet: Fission's Coil is a solid wire.")
+            raise Cannot(tr("a hollow coil is not converted yet: Fission's Coil is a solid wire."))
         if helix.get("d") is None or step.get("d") is None:
-            raise Cannot("the coil needs d: in helix() (how wide it is) and d: (how thick its wire is).")
+            raise Cannot(tr("the coil needs d: in helix() (how wide it is) and d: (how thick its wire is)."))
         options, texts = {"type": "rev_pitch", "section": "circular", "section_position": "center",
                           "round_wire": True, "operation": self._operation(step), "clockwise": helix.get("hand") != "left"}, {}  # fmt: skip
         self._sized_by(options, texts, "diameter", helix["d"])
@@ -293,7 +293,7 @@ class Along(Helpers):
             return self._origin({"x": "YZ_Plane", "z": "XY_Plane"}[about])
         told = about["place"]
         if told.get("x") is None:
-            raise Cannot("a coil about a slanted axis needs x: in its place(), where it starts.")
+            raise Cannot(tr("a coil about a slanted axis needs x: in its place(), where it starts."))
         frame = self._told_frame(told)
         if frame.isIdentity() and not any(self.formula(c) for c in told["origin"]):
             return self._origin("XY_Plane")
@@ -304,7 +304,7 @@ class Along(Helpers):
 
         axes = right_angled([values.number(c) for c in told["x"]], [values.number(c) for c in told["z"]])
         if axes is None:
-            raise Cannot("the x and the z of its place point the same way.")
+            raise Cannot(tr("the x and the z of its place point the same way."))
         x, _y, z = (App.Vector(*v) for v in axes)
         return App.Placement(vector(told["origin"]), turned_to(z, x))
 
@@ -316,21 +316,21 @@ class Along(Helpers):
         if "helix" in step["along"]:
             return self._screwed(step)
         if step.get("d") is not None:
-            raise Cannot("d: is for a tube; a sweep takes its size from its sketch.")
+            raise Cannot(tr("d: is for a tube; a sweep takes its size from its sketch."))
         sketch, profile = self._profile(step)
         path, closed, points = self._path(step, step["along"], step.get("bend"))
         if (sketch.Placement.inverse().multVec(vector(points[0]))).z ** 2 > 1e-8:
-            raise Cannot("the path does not start in the plane of the sketch %s." % step["sketch"])
+            raise Cannot(tr("the path does not start in the plane of the sketch {sketch}.", sketch=step["sketch"]))
         first = self.shape() is None
         if step.get("wall") is not None and not first:
-            raise Cannot("wall: of a sweep is converted when the sweep is the first solid of its part only: "
-                         "Fission's Shell would hollow the rest of the part too.")  # fmt: skip
+            raise Cannot(tr("wall: of a sweep is converted when the sweep is the first solid of its part only: "
+                         "Fission's Shell would hollow the rest of the part too."))  # fmt: skip
         if (step.get("open") is None) != (step.get("wall") is None):
-            raise Cannot("wall: and open: go together: the line does not say which ends of the sweep are open."
-                         if step.get("open") is None else "open: needs wall:.")  # fmt: skip
+            raise Cannot(tr("wall: and open: go together: the line does not say which ends of the sweep are open.")
+                         if step.get("open") is None else tr("open: needs wall:."))  # fmt: skip
         if step.get("to"):
             if step.get("guide") is not None:
-                raise Cannot("to: and guide: are two ways to say how the outline changes: a sweep has one of them.")
+                raise Cannot(tr("to: and guide: are two ways to say how the outline changes: a sweep has one of them."))
             end, last = self._profile({"sketch": step["to"]})
             options = {"operation": "join", "guide": "centerline"}
             feature = self._try(loft.make, loft.LoftError, profile + last, options, None, path, step["id"])
@@ -355,15 +355,15 @@ class Along(Helpers):
         helix = step["along"]["helix"]
         for word in ("pitch", "turns"):
             if isinstance(helix[word], list) and len(helix[word]) > 1:
-                raise Cannot("a helix whose pitch changes is not converted yet: FreeCAD's Helix has one pitch.")
+                raise Cannot(tr("a helix whose pitch changes is not converted yet: FreeCAD's Helix has one pitch."))
         for word in ("wall", "guide", "to", "bend", "d"):
             if step.get(word) is not None:
-                raise Cannot("a sweep along a helix with %s: is not converted yet." % word)
+                raise Cannot(tr("a sweep along a helix with {option}: is not converted yet.", option=word))
         if helix.get("d") is not None:
-            raise Cannot("the helix of a sweep has no d: the sketch says how far out it is.")
+            raise Cannot(tr("the helix of a sweep has no d: the sketch says how far out it is."))
         sketch, profile = self._profile(step)
         if len(sketch.InternalShape.Faces) != len(profile):
-            raise Cannot("a sweep along a helix takes the whole sketch, and this one has areas that do not belong to it.")
+            raise Cannot(tr("a sweep along a helix takes the whole sketch, and this one has areas that do not belong to it."))
         about = helix.get("about") or "z"
         if isinstance(about, dict):
             told = about["place"]
@@ -424,13 +424,13 @@ class Along(Helpers):
         guided = step.get("guides") or []
         for name in names:
             if len(self.regions.get(name) or ()) != 1:
-                raise Cannot("the sketch %s has more than one area, and a loft goes through one of each." % name)
+                raise Cannot(tr("the sketch {sketch} has more than one area, and a loft goes through one of each.", sketch=name))
         profiles = [self._profile({"sketch": n})[1][0] for n in names]
         operation = self._operation(step)
         first = self.shape() is None
         if step.get("wall") is not None and (step["op"] == "cut" or not first):
-            raise Cannot("wall: of a loft is converted when the loft is the first solid of its part only: "
-                         "Fission's Shell would hollow the rest of the part too.")  # fmt: skip
+            raise Cannot(tr("wall: of a loft is converted when the loft is the first solid of its part only: "
+                         "Fission's Shell would hollow the rest of the part too."))  # fmt: skip
         options = {"operation": operation}
         for word, where, k in (("from", "start", 0), ("to", "end", -1)):
             if step.get(word) is not None:
@@ -438,7 +438,7 @@ class Along(Helpers):
                                     ".%s" % word, word)  # fmt: skip
                 profiles.insert(0 if k == 0 else len(profiles), (point, ""))
         if len(profiles) < 2:
-            raise Cannot("a loft needs two outlines, or one and a point.")
+            raise Cannot(tr("a loft needs two outlines, or one and a point."))
         for word, where, k in (("leave", "start", 0), ("arrive", "end", -1)):
             if step.get(word) is not None:
                 self._leaves(step, step[word], options, where, profiles, k)
@@ -463,7 +463,7 @@ class Along(Helpers):
                     if type(f.Surface).__name__ == "Plane" and abs(f.Area - face.Area) < 1e-4 * face.Area
                     and (f.CenterOfMass - face.CenterOfMass).Length < 1e-3]  # fmt: skip
             if not flat:
-                raise Cannot("the outline %s is not the rim of a flat end of the part, whose walls it would go on." % sketch.Label)
+                raise Cannot(tr("the outline {sketch} is not the rim of a flat end of the part, whose walls it would go on.", sketch=sketch.Label))
             profiles[k] = (tip, "Face%d" % flat[0])
             options[where + "_condition"] = told
             return
@@ -472,11 +472,15 @@ class Along(Helpers):
         sketch = profiles[1 if k == 0 else -2][0] if point else profiles[k][0]
         normal = sketch.Placement.Rotation.multVec(App.Vector(0, 0, 1))
         if abs(abs(way.dot(normal)) - 1.0) > 1e-6:
-            raise Cannot("%s: points another way than straight out of the outline, and Fission's Loft can only leave it square."
-                         % {"start": "leave", "end": "arrive"}[where])  # fmt: skip
+            raise Cannot(tr("{option}: points another way than straight out of the outline, and Fission's Loft can only leave it square.", option={"start": "leave", "end": "arrive"}[where]))  # fmt: skip
         options[where + "_condition"] = "point_tangent" if point else "direction"
-        self.note(step, "The file gives the direction of the sides at the %s, not how far they keep to it. Fission's Loft "
-                  "keeps to it with its weight 1: compare the shape, and change the weight if it should be another." % where)  # fmt: skip
+        if where == "start":
+            note = tr("The file gives the direction of the sides at the start, not how far they keep to it. Fission's Loft "
+                      "keeps to it with its weight 1: compare the shape, and change the weight if it should be another.")  # fmt: skip
+        else:
+            note = tr("The file gives the direction of the sides at the end, not how far they keep to it. Fission's Loft "
+                      "keeps to it with its weight 1: compare the shape, and change the weight if it should be another.")  # fmt: skip
+        self.note(step, note)
 
     # -- cuts of the same shapes
 

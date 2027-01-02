@@ -23,6 +23,7 @@ import FreeCAD as App
 
 from . import bodies, curves, extrude, stood, warn
 from . import merge_faces
+from .i18n import tr
 
 FP_TYPE = "PartDesign::FeaturePython"
 META = "Fission180Rest"
@@ -58,11 +59,11 @@ def check_options(options):
         t = float(options["thickness"])
         d = float(options.get("draft", 0.0))
     except (TypeError, ValueError, KeyError):
-        raise RestError("Thickness and draft must be numbers.")
+        raise RestError(tr("Thickness and draft must be numbers."))
     if t <= TOL:
-        raise RestError("The thickness must be more than 0.")
+        raise RestError(tr("The thickness must be more than 0."))
     if not 0.0 <= d < 30.0:
-        raise RestError("The draft angle must be 0-30 degrees.")
+        raise RestError(tr("The draft angle must be 0-30 degrees."))
     return options
 
 
@@ -74,19 +75,19 @@ def _prism(face, direction, length, draft=0.0):
     if draft <= 1e-9:
         return face.extrude(direction * length)
     if face.Wires and len(face.Wires) > 1:
-        raise RestError("A drafted rest needs a profile without holes: set the draft to 0.")
+        raise RestError(tr("A drafted rest needs a profile without holes: set the draft to 0."))
     grow = length * math.tan(math.radians(draft))
     wire = face.OuterWire
     try:
         far = wire.makeOffset2D(grow, 2)
     except Exception as exc:
-        raise RestError("The draft could not be applied to this profile (%s)." % exc)
+        raise RestError(tr("The draft could not be applied to this profile ({error}).", error=str(exc)))
     far.translate(direction * length)
     if len(far.Edges) != len(wire.Edges):
-        raise RestError("The draft could not be applied to this profile: set it to 0.")
+        raise RestError(tr("The draft could not be applied to this profile: set it to 0."))
     solid = Part.makeLoft([wire, far], True, True)
     if solid.isNull() or not solid.isValid():
-        raise RestError("The draft could not be applied to this profile: set it to 0.")
+        raise RestError(tr("The draft could not be applied to this profile: set it to 0."))
     return solid
 
 
@@ -237,8 +238,8 @@ def rest_shape(base, faces, origin, normal, options):
     piece = base.common(whole_in)
     if piece.isNull() or not piece.Solids or piece.Volume < 1e-9:
         raise RestError(
-            "The profile does not lie over the body: draw it on a plane that cuts the part "
-            "(or flip the side)."
+            tr("The profile does not lie over the body: draw it on a plane that cuts the part "
+            "(or flip the side).")
         )
     plate = [f.extrude(inward * t) for f in faces]
     pocket = _pocket_walls(base, faces, origin, inward, reach, t)
@@ -289,9 +290,9 @@ def rest_shape(base, faces, origin, normal, options):
             try:
                 inner_face = f.makeOffset2D(-t, 2)
             except Exception as exc:
-                raise RestError("The profile is too small for this thickness (%s)." % exc)
+                raise RestError(tr("The profile is too small for this thickness ({error}).", error=str(exc)))
             if inner_face.isNull() or not inner_face.Faces or inner_face.Area < 1e-6:
-                raise RestError("The profile is too small for this thickness.")
+                raise RestError(tr("The profile is too small for this thickness."))
             inner_face = inner_face.Faces[0]
             inner_face.translate(inward * t)
             hollow = _prism(inner_face, inward, max(depth - t, 0.02), draft)
@@ -308,7 +309,7 @@ def _joined(result, add):
     except Exception:
         pass
     if result.isNull() or not result.Solids or not result.isValid():
-        raise RestError("The rest could not be joined to the body.")
+        raise RestError(tr("The rest could not be joined to the body."))
     return result
 
 
@@ -337,13 +338,13 @@ class RestFeature:
                 return True
             return False
 
-        add("App::PropertyLinkSubListGlobal", "Profiles", "The closed sketch profiles")
-        if add("App::PropertyLength", "Thickness", "Wall thickness under the flat face"):
+        add("App::PropertyLinkSubListGlobal", "Profiles", "The closed sketch profiles")  # no-tr
+        if add("App::PropertyLength", "Thickness", "Wall thickness under the flat face"):  # no-tr
             obj.Thickness = 2.0
-        if add("App::PropertyAngle", "Draft", "Draft of the side walls"):
+        if add("App::PropertyAngle", "Draft", "Draft of the side walls"):  # no-tr
             obj.Draft = 0.0
-        add("App::PropertyBool", "Flip", "The other side of the plane is the inside")
-        if add("App::PropertyBool", "Refine", "Merge coplanar faces, like Fusion"):
+        add("App::PropertyBool", "Flip", "The other side of the plane is the inside")  # no-tr
+        if add("App::PropertyBool", "Refine", "Merge coplanar faces, like Fusion"):  # no-tr
             obj.Refine = True
         bodies.mark(obj, TYPE)
 
@@ -407,7 +408,7 @@ def resolved(obj, body=None):
 def profile_plane(refs):
     sketch = refs[0][0]
     if not curves.is_sketch(sketch):
-        raise RestError("Pick a closed profile of a sketch.")
+        raise RestError(tr("Pick a closed profile of a sketch."))
     placement = stood.place_of(sketch)
     normal = placement.Rotation.multVec(App.Vector(0, 0, 1))
     normal.normalize()
@@ -416,12 +417,12 @@ def profile_plane(refs):
 
 def profile_faces(refs):
     if not refs:
-        raise RestError("Select a closed sketch profile for the rest.")
+        raise RestError(tr("Select a closed sketch profile for the rest."))
     if len({o.Name for o, _ in refs}) != 1:
-        raise RestError("The profiles of a rest must be in one sketch.")
+        raise RestError(tr("The profiles of a rest must be in one sketch."))
     faces = extrude.global_faces(refs)
     if not faces:
-        raise RestError("The profile is not closed: a rest needs a closed sketch profile.")
+        raise RestError(tr("The profile is not closed: a rest needs a closed sketch profile."))
     return faces
 
 
@@ -430,7 +431,7 @@ def compute(obj):
 
     base_feature = obj.BaseFeature
     if base_feature is None or base_feature.Shape.isNull() or not base_feature.Shape.Solids:
-        raise RestError("A rest needs a body: make the part first.")
+        raise RestError(tr("A rest needs a body: make the part first."))
     base = curves.to_global(base_feature.Shape, base_feature)
     body = curves.owner_body(obj)
     options = check_options(resolved(obj, body))
@@ -479,10 +480,10 @@ def make(body, refs, options, name="Rest", feature=None):
     profile_faces(refs)
     if feature is None:
         if body is None:
-            raise RestError("A rest needs a body: make the part first.")
+            raise RestError(tr("A rest needs a body: make the part first."))
         before = body.Tip
         if before is None or before.Shape.isNull() or not before.Shape.Solids:
-            raise RestError("A rest needs a body with a solid: make the part first.")
+            raise RestError(tr("A rest needs a body with a solid: make the part first."))
         feature = bodies.insert_after_tip(body, FP_TYPE, name)
         RestFeature(feature)
         _attach_view_provider(feature)

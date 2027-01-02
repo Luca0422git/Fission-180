@@ -278,7 +278,7 @@ def _refined(result):
     sliver (merge_faces)."""
     from . import merge_faces
 
-    return merge_faces.refined(result, order=("unify", "splitter"), what="the round's cut back")
+    return merge_faces.refined(result, order=("unify", "splitter"), what="the round's cut back")  # no-tr (the log)
 
 
 def _clean(shape):

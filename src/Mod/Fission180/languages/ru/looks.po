@@ -1,0 +1,4129 @@
+# Fission 180 in Russian (Русский): looks.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/appearance.py
+#: fission180/appearance_library.py
+msgid "Custom {colour}"
+msgstr "Свой цвет {colour}"
+
+#: fission180/appearance.py
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "My Appearances"
+msgstr "Мои внешние виды"
+
+#: fission180/appearance.py
+msgid "This is the design's default look: bodies show it until they are given another. Edit it instead."
+msgstr "Это внешний вид проекта по умолчанию: тела показывают его, пока им не назначен другой. Вместо этого отредактируйте его."
+
+#: fission180/appearance.py
+msgid "{bodies} shows this look because of its physical material. Give it another appearance or another material first."
+msgstr "Этот внешний вид задан физическим материалом (тела: {bodies}). Сначала назначьте им другой внешний вид или другой материал."
+
+#: fission180/appearance.py
+#: fission180/appearance_library.py
+msgid "{look} (default)"
+msgstr "{look} (по умолчанию)"
+
+#: fission180/appearance_edit_ui.py
+msgid "#RRGGBB, or empty for automatic"
+msgstr "#RRGGBB или пусто — автоматически"
+
+#: fission180/appearance_edit_ui.py
+msgid "#RRGGBB: the colour of the pattern's dark parts. Empty: a deeper shade of the look's own colour."
+msgstr "#RRGGBB: цвет тёмных частей узора. Пусто: более тёмный оттенок цвета самого внешнего вида."
+
+#: fission180/appearance_edit_ui.py
+#: fission180/plastic_lip_ui.py
+msgid "Advanced"
+msgstr "Дополнительно"
+
+#: fission180/appearance_edit_ui.py
+msgid "Another look of this design is called {name} already."
+msgstr "В этом проекте уже есть другой внешний вид с именем «{name}»."
+
+#: fission180/appearance_edit_ui.py
+msgid "Automatic (a shade of the colour)"
+msgstr "Автоматически (оттенок цвета)"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/materials_ui.py
+#: fission180/render_core.py
+#: fission180/render_light.py
+msgid "Brightness"
+msgstr "Яркость"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Colour"
+msgstr "Цвет"
+
+#: fission180/appearance_edit_ui.py
+msgid "Cut-outs"
+msgstr "Вырезы"
+
+#: fission180/appearance_edit_ui.py
+msgid "Edit Appearance"
+msgstr "Редактировать внешний вид"
+
+#: fission180/appearance_edit_ui.py
+msgid "Give the look a name."
+msgstr "Введите имя внешнего вида."
+
+#: fission180/appearance_edit_ui.py
+msgid "Glow"
+msgstr "Свечение"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/hardware_ui.py
+#: fission180/manufacture_core.py
+#: fission180/plastic_boss_ui.py
+msgid "None"
+msgstr "Нет"
+
+#: fission180/appearance_edit_ui.py
+msgid "Only a renderer shows this; the 3D view shows colour, shine, see-through, glow and pattern."
+msgstr "Это показывает только визуализация; в 3D-виде видны цвет, блеск, прозрачность, свечение и узор."
+
+#: fission180/appearance_edit_ui.py
+msgctxt "a picture that repeats on a surface"
+msgid "Pattern"
+msgstr "Узор"
+
+#: fission180/appearance_edit_ui.py
+msgid "Pattern colour"
+msgstr "Цвет узора"
+
+#: fission180/appearance_edit_ui.py
+msgid "Relief pattern (bump)"
+msgstr "Рельефный узор (bump)"
+
+#: fission180/appearance_edit_ui.py
+msgid "renderer only"
+msgstr "только для визуализации"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/appearance_map_ui.py
+#: fission180/coil_ui.py
+#: fission180/form_edit_ui.py
+msgid "Rotation"
+msgstr "Поворот"
+
+#: fission180/appearance_edit_ui.py
+msgid "Roughness map"
+msgstr "Карта шероховатости"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/appearance_map_ui.py
+msgctxt "how large the picture on a surface is"
+msgid "Scale"
+msgstr "Масштаб"
+
+#: fission180/appearance_edit_ui.py
+msgid "Scale and Rotation turn and size a pattern: this look has none."
+msgstr "«Масштаб» и «Поворот» меняют размер и поворачивают узор, а у этого внешнего вида узора нет."
+
+#: fission180/appearance_edit_ui.py
+msgid "See-through"
+msgstr "Прозрачность"
+
+#: fission180/appearance_edit_ui.py
+msgid "Shine"
+msgstr "Блеск"
+
+#: fission180/appearance_edit_ui.py
+msgid "Type a colour as #RRGGBB (for example #FF6FB5)."
+msgstr "Введите цвет в виде #RRGGBB (например, #FF6FB5)."
+
+#: fission180/appearance_library.py
+msgid "ABS, black"
+msgstr "ABS, чёрный"
+
+#: fission180/appearance_library.py
+msgid "ABS, blue"
+msgstr "ABS, синий"
+
+#: fission180/appearance_library.py
+msgid "ABS, green"
+msgstr "ABS, зелёный"
+
+#: fission180/appearance_library.py
+msgid "ABS, grey"
+msgstr "ABS, серый"
+
+#: fission180/appearance_library.py
+msgid "ABS, red"
+msgstr "ABS, красный"
+
+#: fission180/appearance_library.py
+msgid "ABS, textured black"
+msgstr "ABS, чёрный текстурированный"
+
+#: fission180/appearance_library.py
+msgid "ABS, white"
+msgstr "ABS, белый"
+
+#: fission180/appearance_library.py
+msgid "ABS, yellow"
+msgstr "ABS, жёлтый"
+
+#: fission180/appearance_library.py
+msgid "Acetal, white"
+msgstr "Полиацеталь, белый"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, blue tint"
+msgstr "Акрил, с синим оттенком"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, clear"
+msgstr "Акрил, прозрачный"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, red tint"
+msgstr "Акрил, с красным оттенком"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, smoke"
+msgstr "Акрил, дымчатый"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized black"
+msgstr "Алюминий, анодированный чёрный"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized blue"
+msgstr "Алюминий, анодированный синий"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized clear"
+msgstr "Алюминий, анодированный бесцветный"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized gold"
+msgstr "Алюминий, анодированный золотой"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized green"
+msgstr "Алюминий, анодированный зелёный"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, anodized orange"
+msgstr "Алюминий, анодированный оранжевый"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, anodized purple"
+msgstr "Алюминий, анодированный фиолетовый"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized red"
+msgstr "Алюминий, анодированный красный"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, brushed"
+msgstr "Алюминий, шлифованный"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, cast"
+msgstr "Алюминий, литой"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, polished"
+msgstr "Алюминий, полированный"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, satin"
+msgstr "Алюминий, сатинированный"
+
+#: fission180/appearance_library.py
+msgctxt "the wood"
+msgid "Ash"
+msgstr "Ясень"
+
+#: fission180/appearance_library.py
+msgid "Baked dough"
+msgstr "Выпечка"
+
+#: fission180/appearance_library.py
+msgid "Bamboo"
+msgstr "Бамбук"
+
+#: fission180/appearance_library.py
+msgid "Beech"
+msgstr "Бук"
+
+#: fission180/appearance_library.py
+msgid "Birch"
+msgstr "Берёза"
+
+#: fission180/appearance_library.py
+#: fission180/manufacture_core.py
+#: fission180/material.py
+msgid "Brass"
+msgstr "Латунь"
+
+#: fission180/appearance_library.py
+msgid "Brass, brushed"
+msgstr "Латунь, шлифованная"
+
+#: fission180/appearance_library.py
+msgid "Brass, polished"
+msgstr "Латунь, полированная"
+
+#: fission180/appearance_library.py
+msgid "Brass, satin"
+msgstr "Латунь, сатинированная"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Bronze"
+msgstr "Бронза"
+
+#: fission180/appearance_library.py
+msgid "Bronze, aged"
+msgstr "Бронза, состаренная"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Carbon Fibre"
+msgstr "Углеволокно"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, forged"
+msgstr "Углеволокно, кованое"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, matte"
+msgstr "Углеволокно, матовое"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, plain weave"
+msgstr "Углеволокно, полотняное плетение"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, twill"
+msgstr "Углеволокно, саржевое плетение"
+
+#: fission180/appearance_library.py
+msgid "Cardboard"
+msgstr "Картон"
+
+#: fission180/appearance_library.py
+msgid "Ceramic"
+msgstr "Керамика"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, black glazed"
+msgstr "Керамика, чёрная глазурь"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, blue glazed"
+msgstr "Керамика, синяя глазурь"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, matte white"
+msgstr "Керамика, матовая белая"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, white glazed"
+msgstr "Керамика, белая глазурь"
+
+#: fission180/appearance_library.py
+msgctxt "the wood"
+msgid "Cherry"
+msgstr "Вишня"
+
+#: fission180/appearance_library.py
+msgid "Chrome"
+msgstr "Хром"
+
+#: fission180/appearance_library.py
+msgid "Chrome, black"
+msgstr "Хром, чёрный"
+
+#: fission180/appearance_library.py
+msgid "Clear plastic"
+msgstr "Прозрачный пластик"
+
+#: fission180/appearance_library.py
+msgid "Cloth, black"
+msgstr "Ткань, чёрная"
+
+#: fission180/appearance_library.py
+msgid "Cloth, blue"
+msgstr "Ткань, синяя"
+
+#: fission180/appearance_library.py
+msgid "Cloth, canvas"
+msgstr "Ткань, парусина"
+
+#: fission180/appearance_library.py
+msgid "Cloth, denim"
+msgstr "Ткань, деним"
+
+#: fission180/appearance_library.py
+msgid "Cloth, grey"
+msgstr "Ткань, серая"
+
+#: fission180/appearance_library.py
+msgid "Cloth, red"
+msgstr "Ткань, красная"
+
+#: fission180/appearance_library.py
+msgid "Cloth, white"
+msgstr "Ткань, белая"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Concrete"
+msgstr "Бетон"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgctxt "the metal"
+msgid "Copper"
+msgstr "Медь"
+
+#: fission180/appearance_library.py
+msgid "Copper, patina"
+msgstr "Медь, с патиной"
+
+#: fission180/appearance_library.py
+msgid "Copper, polished"
+msgstr "Медь, полированная"
+
+#: fission180/appearance_library.py
+msgid "Cork"
+msgstr "Пробка"
+
+#: fission180/appearance_library.py
+msgid "Display, lit"
+msgstr "Экран, светящийся"
+
+#: fission180/appearance_library.py
+msgid "Ebony"
+msgstr "Чёрное дерево"
+
+#: fission180/appearance_library.py
+msgid "Emissive"
+msgstr "Светящиеся"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Fibreglass"
+msgstr "Стеклопластик"
+
+#: fission180/appearance_library.py
+msgid "Foam, black"
+msgstr "Поролон, чёрный"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Glass"
+msgstr "Стекло"
+
+#: fission180/appearance_library.py
+msgid "Glass, amber"
+msgstr "Стекло, янтарное"
+
+#: fission180/appearance_library.py
+msgid "Glass, blue tint"
+msgstr "Стекло, с синим оттенком"
+
+#: fission180/appearance_library.py
+msgid "Glass, clear"
+msgstr "Стекло, прозрачное"
+
+#: fission180/appearance_library.py
+msgid "Glass, frosted"
+msgstr "Стекло, матовое"
+
+#: fission180/appearance_library.py
+msgid "Glass, green tint"
+msgstr "Стекло, с зелёным оттенком"
+
+#: fission180/appearance_library.py
+msgid "Glass, red tint"
+msgstr "Стекло, с красным оттенком"
+
+#: fission180/appearance_library.py
+msgid "Glass, smoke"
+msgstr "Стекло, дымчатое"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, black"
+msgstr "Глянцевый пластик, чёрный"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, blue"
+msgstr "Глянцевый пластик, синий"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, brown"
+msgstr "Глянцевый пластик, коричневый"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, green"
+msgstr "Глянцевый пластик, зелёный"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, grey"
+msgstr "Глянцевый пластик, серый"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, orange"
+msgstr "Глянцевый пластик, оранжевый"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, pink"
+msgstr "Глянцевый пластик, розовый"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, purple"
+msgstr "Глянцевый пластик, фиолетовый"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, red"
+msgstr "Глянцевый пластик, красный"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, white"
+msgstr "Глянцевый пластик, белый"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, yellow"
+msgstr "Глянцевый пластик, жёлтый"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Gold"
+msgstr "Золото"
+
+#: fission180/appearance_library.py
+msgid "Gold, polished"
+msgstr "Золото, полированное"
+
+#: fission180/appearance_library.py
+msgid "Gold, rose"
+msgstr "Золото, розовое"
+
+#: fission180/appearance_library.py
+msgid "Granite"
+msgstr "Гранит"
+
+#: fission180/appearance_library.py
+msgid "Ice"
+msgstr "Лёд"
+
+#: fission180/appearance_library.py
+msgid "Icing, pink"
+msgstr "Глазурь, розовая"
+
+#: fission180/appearance_library.py
+msgid "Iron, cast"
+msgstr "Чугун"
+
+#: fission180/appearance_library.py
+msgid "Iron, wrought"
+msgstr "Кованое железо"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgctxt "the metal"
+msgid "Lead"
+msgstr "Свинец"
+
+#: fission180/appearance_library.py
+msgid "Leather and Cloth"
+msgstr "Кожа и ткань"
+
+#: fission180/appearance_library.py
+msgid "Leather, black"
+msgstr "Кожа, чёрная"
+
+#: fission180/appearance_library.py
+msgid "Leather, brown"
+msgstr "Кожа, коричневая"
+
+#: fission180/appearance_library.py
+msgid "Leather, pebbled brown"
+msgstr "Кожа, зернистая коричневая"
+
+#: fission180/appearance_library.py
+msgid "Leather, red"
+msgstr "Кожа, красная"
+
+#: fission180/appearance_library.py
+msgid "Leather, tan"
+msgstr "Кожа, светло-коричневая"
+
+#: fission180/appearance_library.py
+msgid "Leather, white"
+msgstr "Кожа, белая"
+
+#: fission180/appearance_library.py
+msgid "LED, blue"
+msgstr "Светодиод, синий"
+
+#: fission180/appearance_library.py
+msgid "LED, green"
+msgstr "Светодиод, зелёный"
+
+#: fission180/appearance_library.py
+msgid "LED, orange"
+msgstr "Светодиод, оранжевый"
+
+#: fission180/appearance_library.py
+msgid "LED, red"
+msgstr "Светодиод, красный"
+
+#: fission180/appearance_library.py
+msgid "LED, warm white"
+msgstr "Светодиод, тёплый белый"
+
+#: fission180/appearance_library.py
+msgid "LED, white"
+msgstr "Светодиод, белый"
+
+#: fission180/appearance_library.py
+msgid "LED, yellow"
+msgstr "Светодиод, жёлтый"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Magnesium"
+msgstr "Магний"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Mahogany"
+msgstr "Красное дерево"
+
+#: fission180/appearance_library.py
+msgid "Maple"
+msgstr "Клён"
+
+#: fission180/appearance_library.py
+msgid "Marble, black"
+msgstr "Мрамор, чёрный"
+
+#: fission180/appearance_library.py
+msgid "Marble, white"
+msgstr "Мрамор, белый"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, black"
+msgstr "Матовый пластик, чёрный"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, blue"
+msgstr "Матовый пластик, синий"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, green"
+msgstr "Матовый пластик, зелёный"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, grey"
+msgstr "Матовый пластик, серый"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, orange"
+msgstr "Матовый пластик, оранжевый"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, red"
+msgstr "Матовый пластик, красный"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, white"
+msgstr "Матовый пластик, белый"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, yellow"
+msgstr "Матовый пластик, жёлтый"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Metal"
+msgstr "Металл"
+
+#: fission180/appearance_library.py
+msgid "Metal, knurled"
+msgstr "Металл, с накаткой"
+
+#: fission180/appearance_library.py
+msgid "Metal, tread plate"
+msgstr "Металл, рифлёный лист"
+
+#: fission180/appearance_library.py
+msgctxt "a material: what a looking glass is made of"
+msgid "Mirror"
+msgstr "Зеркало"
+
+#: fission180/appearance_library.py
+msgid "Modelling clay, grey"
+msgstr "Пластилин, серый"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Nickel"
+msgstr "Никель"
+
+#: fission180/appearance_library.py
+msgid "Nylon, black"
+msgstr "Нейлон, чёрный"
+
+#: fission180/appearance_library.py
+msgid "Nylon, natural"
+msgstr "Нейлон, натуральный"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Oak"
+msgstr "Дуб"
+
+#: fission180/appearance_library.py
+msgid "Oak, dark stain"
+msgstr "Дуб, тёмная морилка"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+#: fission180/my_library_core.py
+msgid "Other"
+msgstr "Другое"
+
+#: fission180/appearance_library.py
+msgid "Paint"
+msgstr "Краска"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss black"
+msgstr "Краска, глянцевая чёрная"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss blue"
+msgstr "Краска, глянцевая синяя"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss green"
+msgstr "Краска, глянцевая зелёная"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss orange"
+msgstr "Краска, глянцевая оранжевая"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss red"
+msgstr "Краска, глянцевая красная"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss white"
+msgstr "Краска, глянцевая белая"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss yellow"
+msgstr "Краска, глянцевая жёлтая"
+
+#: fission180/appearance_library.py
+msgid "Paint, matte black"
+msgstr "Краска, матовая чёрная"
+
+#: fission180/appearance_library.py
+msgid "Paint, matte grey"
+msgstr "Краска, матовая серая"
+
+#: fission180/appearance_library.py
+msgid "Paint, matte white"
+msgstr "Краска, матовая белая"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic black"
+msgstr "Краска, чёрный металлик"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic blue"
+msgstr "Краска, синий металлик"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic gold"
+msgstr "Краска, золотой металлик"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic green"
+msgstr "Краска, зелёный металлик"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic red"
+msgstr "Краска, красный металлик"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic silver"
+msgstr "Краска, серебристый металлик"
+
+#: fission180/appearance_library.py
+msgid "Paint, primer grey"
+msgstr "Краска, серая грунтовка"
+
+#: fission180/appearance_library.py
+msgid "Paper, white"
+msgstr "Бумага, белая"
+
+#: fission180/appearance_library.py
+msgid "PEEK, natural"
+msgstr "PEEK, натуральный"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Pine"
+msgstr "Сосна"
+
+#: fission180/appearance_library.py
+msgid "PLA, grey"
+msgstr "PLA, серый"
+
+#: fission180/appearance_library.py
+msgid "PLA, white"
+msgstr "PLA, белый"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Plastic"
+msgstr "Пластик"
+
+#: fission180/appearance_library.py
+msgid "Plywood"
+msgstr "Фанера"
+
+#: fission180/appearance_library.py
+msgid "Polycarbonate, clear"
+msgstr "Поликарбонат, прозрачный"
+
+#: fission180/appearance_library.py
+msgid "Polystyrene foam"
+msgstr "Пенополистирол"
+
+#: fission180/appearance_library.py
+msgid "Polystyrene foam, blue"
+msgstr "Пенополистирол, синий"
+
+#: fission180/appearance_library.py
+msgid "Porcelain"
+msgstr "Фарфор"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, black"
+msgstr "Порошковое покрытие, чёрное"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, blue"
+msgstr "Порошковое покрытие, синее"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, green"
+msgstr "Порошковое покрытие, зелёное"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, grey"
+msgstr "Порошковое покрытие, серое"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, orange"
+msgstr "Порошковое покрытие, оранжевое"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, red"
+msgstr "Порошковое покрытие, красное"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, white"
+msgstr "Порошковое покрытие, белое"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, yellow"
+msgstr "Порошковое покрытие, жёлтое"
+
+#: fission180/appearance_library.py
+msgid "PTFE, white"
+msgstr "PTFE, белый"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Rubber"
+msgstr "Резина"
+
+#: fission180/appearance_library.py
+msgid "Rubber, black"
+msgstr "Резина, чёрная"
+
+#: fission180/appearance_library.py
+msgid "Rubber, blue"
+msgstr "Резина, синяя"
+
+#: fission180/appearance_library.py
+msgid "Rubber, grey"
+msgstr "Резина, серая"
+
+#: fission180/appearance_library.py
+msgid "Rubber, hard"
+msgstr "Резина, твёрдая"
+
+#: fission180/appearance_library.py
+msgid "Rubber, red"
+msgstr "Резина, красная"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Rubber, soft"
+msgstr "Резина, мягкая"
+
+#: fission180/appearance_library.py
+msgid "Rubber, textured"
+msgstr "Резина, текстурированная"
+
+#: fission180/appearance_library.py
+msgid "Rubber, white"
+msgstr "Резина, белая"
+
+#: fission180/appearance_library.py
+msgid "Sandstone"
+msgstr "Песчаник"
+
+#: fission180/appearance_library.py
+msgid "Silicone, clear"
+msgstr "Силикон, прозрачный"
+
+#: fission180/appearance_library.py
+msgid "Silicone, red"
+msgstr "Силикон, красный"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Silver"
+msgstr "Серебро"
+
+#: fission180/appearance_library.py
+msgid "Slate"
+msgstr "Сланец"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel mesh, square large"
+msgstr "Сетка из нержавеющей стали, крупная квадратная"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel mesh, square small"
+msgstr "Сетка из нержавеющей стали, мелкая квадратная"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, brushed"
+msgstr "Нержавеющая сталь, шлифованная"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, brushed long"
+msgstr "Нержавеющая сталь, шлифованная, длинный штрих"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, polished"
+msgstr "Нержавеющая сталь, полированная"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, satin"
+msgstr "Нержавеющая сталь, сатинированная"
+
+#: fission180/appearance_library.py
+msgid "Steel, black oxide"
+msgstr "Сталь, чёрное оксидирование"
+
+#: fission180/appearance_library.py
+msgid "Steel, blued"
+msgstr "Сталь, воронёная"
+
+#: fission180/appearance_library.py
+msgid "Steel, brushed"
+msgstr "Сталь, шлифованная"
+
+#: fission180/appearance_library.py
+msgid "Steel, galvanized"
+msgstr "Сталь, оцинкованная"
+
+#: fission180/appearance_library.py
+msgid "Steel, polished"
+msgstr "Сталь, полированная"
+
+#: fission180/appearance_library.py
+msgid "Steel, rusty"
+msgstr "Сталь, ржавая"
+
+#: fission180/appearance_library.py
+msgid "Steel, satin"
+msgstr "Сталь, сатинированная"
+
+#: fission180/appearance_library.py
+msgid "Stone"
+msgstr "Камень"
+
+#: fission180/appearance_library.py
+msgid "Teak"
+msgstr "Тик"
+
+#: fission180/appearance_library.py
+msgid "Terracotta"
+msgstr "Терракота"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+#: fission180/simulation_core.py
+msgid "Titanium"
+msgstr "Титан"
+
+#: fission180/appearance_library.py
+msgid "Titanium, polished"
+msgstr "Титан, полированный"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Tungsten"
+msgstr "Вольфрам"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgctxt "the wood"
+msgid "Walnut"
+msgstr "Орех"
+
+#: fission180/appearance_library.py
+msgid "Water"
+msgstr "Вода"
+
+#: fission180/appearance_library.py
+msgid "Wax"
+msgstr "Воск"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Wood"
+msgstr "Дерево"
+
+#: fission180/appearance_library.py
+msgid "Wood, dark"
+msgstr "Дерево, тёмное"
+
+#: fission180/appearance_library.py
+msgid "Wood, light"
+msgstr "Дерево, светлое"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Zinc"
+msgstr "Цинк"
+
+#: fission180/appearance_map_ui.py
+msgid "Automatic and Box work out the direction of each face themselves"
+msgstr "«Автоматически» и «Параллелепипед» сами определяют направление каждой грани"
+
+#: fission180/appearance_map_ui.py
+msgid "Automatic, no offset, no turn, 100 %"
+msgstr "Возвращает автоматическую проекцию без смещения и поворота, 100 %"
+
+#: fission180/appearance_map_ui.py
+#: fission180/form_edit_ui.py
+#: fission180/insert_ui.py
+#: fission180/measure_ui.py
+msgid "Body"
+msgstr "Тело"
+
+#: fission180/appearance_map_ui.py
+msgid "Click the body first."
+msgstr "Сначала щёлкните тело."
+
+#: fission180/appearance_map_ui.py
+msgid "Click the body whose pattern to place (or Cancel)."
+msgstr "Щёлкните тело, на котором нужно разместить узор (или нажмите «Отмена»)."
+
+#: fission180/appearance_map_ui.py
+msgid "Click the body whose pattern to place."
+msgstr "Щёлкните тело, на котором нужно разместить узор."
+
+#: fission180/appearance_map_ui.py
+msgid "Offset U"
+msgstr "Смещение U"
+
+#: fission180/appearance_map_ui.py
+msgid "Offset V"
+msgstr "Смещение V"
+
+#: fission180/appearance_map_ui.py
+msgid "Place the pattern of a textured look on a body: projection, axis, offset, rotation and scale"
+msgstr "Размещает узор текстурного внешнего вида на теле: проекция, ось, смещение, поворот и масштаб"
+
+#: fission180/appearance_map_ui.py
+#: fission180/drawing_settings_ui.py
+#: fission180/drawing_ui.py
+msgid "Projection"
+msgstr "Проекция"
+
+#: fission180/appearance_map_ui.py
+#: fission180/command_options.py
+#: fission180/insert_ui.py
+#: fission180/mesh_move_ui.py
+msgid "Reset"
+msgstr "Сбросить"
+
+#: fission180/appearance_map_ui.py
+#: fission180/browser_core.py
+#: fission180/ribbon_config.py
+msgid "Texture Map Controls"
+msgstr "Наложение текстуры"
+
+#: fission180/appearance_map_ui.py
+msgid "The body is gone. Click the body whose pattern to place."
+msgstr "Этого тела больше нет. Щёлкните тело, на котором нужно разместить узор."
+
+#: fission180/appearance_map_ui.py
+msgid "{body}'s look has no pattern any more, so there is nothing to place."
+msgstr "У внешнего вида тела «{body}» больше нет узора, поэтому размещать нечего."
+
+#: fission180/appearance_map_ui.py
+msgid "{body}'s look has no pattern, so there is nothing to see yet. Give it a textured look first (Appearance: a wood, leather, brushed metal, carbon fibre...)."
+msgstr "У внешнего вида тела «{body}» нет узора, поэтому пока ничего не видно. Сначала назначьте телу текстурный внешний вид (команда «Внешний вид»: дерево, кожа, шлифованный металл, углеволокно…)."
+
+#: fission180/appearance_map_ui.py
+msgid "⚠ That is not a body: click a body."
+msgstr "⚠ Это не тело: щёлкните тело."
+
+#: fission180/appearance_mapping.py
+#: fission180/fillet_ui.py
+#: fission180/offset_type.py
+#: fission180/plastic_snap_core.py
+msgid "Automatic"
+msgstr "Автоматически"
+
+#: fission180/appearance_mapping.py
+msgctxt "how a picture is laid on a body"
+msgid "Box"
+msgstr "Параллелепипед"
+
+#: fission180/appearance_mapping.py
+msgid "Cylindrical"
+msgstr "Цилиндрическая"
+
+#: fission180/appearance_mapping.py
+msgid "Planar"
+msgstr "Плоская"
+
+#: fission180/appearance_mapping.py
+msgid "Spherical"
+msgstr "Сферическая"
+
+#: fission180/appearance_textures.py
+msgid "Brushed, long"
+msgstr "Шлифовка, длинный штрих"
+
+#: fission180/appearance_textures.py
+msgid "Brushed, short"
+msgstr "Шлифовка, короткий штрих"
+
+#: fission180/appearance_textures.py
+msgid "Carbon weave, plain"
+msgstr "Плетение карбона, полотняное"
+
+#: fission180/appearance_textures.py
+msgid "Carbon weave, twill"
+msgstr "Плетение карбона, саржевое"
+
+#: fission180/appearance_textures.py
+msgid "Foam beads"
+msgstr "Гранулы пенопласта"
+
+#: fission180/appearance_textures.py
+msgid "Knurled"
+msgstr "Накатка"
+
+#: fission180/appearance_textures.py
+msgid "Leather, fine"
+msgstr "Кожа, мелкое зерно"
+
+#: fission180/appearance_textures.py
+msgid "Leather, pebbled"
+msgstr "Кожа, крупное зерно"
+
+#: fission180/appearance_textures.py
+msgid "Mesh, large squares"
+msgstr "Сетка, крупные квадраты"
+
+#: fission180/appearance_textures.py
+msgid "Mesh, small squares"
+msgstr "Сетка, мелкие квадраты"
+
+#: fission180/appearance_textures.py
+msgid "Metallic flake"
+msgstr "Металлик, блёстки"
+
+#: fission180/appearance_textures.py
+msgid "Mottled"
+msgstr "Пятнистый"
+
+#: fission180/appearance_textures.py
+msgid "Speckled"
+msgstr "В крапинку"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, fine"
+msgstr "Рисунок дерева, мелкий"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, open"
+msgstr "Рисунок дерева, крупнопористый"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, softwood"
+msgstr "Рисунок дерева, хвойные породы"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, wavy"
+msgstr "Рисунок дерева, волнистый"
+
+#: fission180/appearance_textures.py
+msgid "Woven cloth"
+msgstr "Тканое полотно"
+
+#: fission180/appearance_ui.py
+msgid "(remove)"
+msgstr "(убрать)"
+
+#: fission180/appearance_ui.py
+msgid "<b>Custom</b>"
+msgstr "<b>Свой цвет</b>"
+
+#: fission180/appearance_ui.py
+#: fission180/material_ui.py
+msgid "<b>In This Design</b>"
+msgstr "<b>В этом проекте</b>"
+
+#: fission180/appearance_ui.py
+msgid "<b>Keep</b>: those faces keep their looks over {look}. <b>Remove</b>: the whole body gets it."
+msgstr "<b>Оставить</b>: эти грани сохраняют свой внешний вид поверх «{look}». <b>Убрать</b>: его получает всё тело."
+
+#: fission180/appearance_ui.py
+#: fission180/material_ui.py
+msgid "<b>Library</b>"
+msgstr "<b>Библиотека</b>"
+
+#: fission180/appearance_ui.py
+msgid "a face of {body}"
+msgstr "грань тела «{body}»"
+
+#: fission180/appearance_ui.py
+msgid "a face of {body}: its own look taken away"
+msgstr "грань тела «{body}»: собственный внешний вид убран"
+
+#: fission180/appearance_ui.py
+msgid "a face of {body}: that face has no look of its own"
+msgstr "грань тела «{body}»: у этой грани нет собственного внешнего вида"
+
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Add to Favorites"
+msgstr "Добавить в избранное"
+
+#: fission180/appearance_ui.py
+msgctxt "every look or material"
+msgid "All"
+msgstr "Все"
+
+#: fission180/appearance_ui.py
+msgid "Answer the question first: Keep (the faces keep their looks), Remove (the whole body gets the new look) or Cancel."
+msgstr "Сначала ответьте на вопрос: «Оставить» (грани сохраняют свой внешний вид), «Убрать» (всё тело получает новый внешний вид) или «Отмена»."
+
+#: fission180/appearance_ui.py
+#: fission180/browser_core.py
+#: fission180/configurations.py
+#: fission180/materials_ui.py
+msgid "Appearance"
+msgstr "Внешний вид"
+
+#: fission180/appearance_ui.py
+msgid "Apply To"
+msgstr "Применить к"
+
+#: fission180/appearance_ui.py
+msgid "Bodies/Components"
+msgstr "Тела/Компоненты"
+
+#: fission180/appearance_ui.py
+#: fission180/browser_ui.py
+#: fission180/command_options.py
+#: fission180/delete_ui.py
+msgid "Cancel"
+msgstr "Отмена"
+
+#: fission180/appearance_ui.py
+msgid "Click a body to take its Appearance away (its material's look shows)."
+msgstr "Щёлкните тело, чтобы убрать его внешний вид (будет показан внешний вид материала)."
+
+#: fission180/appearance_ui.py
+msgid "Click a face to take its own look away."
+msgstr "Щёлкните грань, чтобы убрать её собственный внешний вид."
+
+#: fission180/appearance_ui.py
+msgid "Click bodies (or faces) to give them this look."
+msgstr "Щёлкните тела (или грани), чтобы назначить им этот внешний вид."
+
+#: fission180/appearance_ui.py
+#: fission180/drawing_menu_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/generative_browser.py
+msgid "Edit"
+msgstr "Редактировать"
+
+#: fission180/appearance_ui.py
+#: fission180/delete_ui.py
+#: fission180/draft_ui.py
+#: fission180/emboss_ui.py
+msgid "Faces"
+msgstr "Грани"
+
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Favorites"
+msgstr "Избранное"
+
+#: fission180/appearance_ui.py
+msgid "Give bodies or faces a look: metals, plastics, woods, paints, glass, leather, carbon fibre or any colour"
+msgstr "Задаёт телам или граням внешний вид: металлы, пластики, дерево, краски, стекло, кожа, углеволокно или любой цвет"
+
+#: fission180/appearance_ui.py
+#: fission180/generative_browser.py
+#: fission180/generative_panels.py
+#: fission180/generative_ui.py
+msgid "Keep"
+msgstr "Оставить"
+
+#: fission180/appearance_ui.py
+#: fission180/prefs_core.py
+msgid "Look"
+msgstr "Внешний вид"
+
+#: fission180/appearance_ui.py
+msgid "No favourites yet: right-click a look > Add to Favorites."
+msgstr "Избранного пока нет: щёлкните внешний вид правой кнопкой мыши и выберите «Добавить в избранное»."
+
+#: fission180/appearance_ui.py
+msgid "No look called \"{name}\" in {category}. Try fewer letters, or All."
+msgstr "В категории «{category}» нет внешнего вида «{name}». Введите меньше букв или выберите «Все»."
+
+#: fission180/appearance_ui.py
+msgid "None yet: right-click a look of the design > Add to Favorites."
+msgstr "Пока ничего нет: щёлкните внешний вид проекта правой кнопкой мыши и выберите «Добавить в избранное»."
+
+#: fission180/appearance_ui.py
+msgid "not on anything"
+msgstr "нигде не используется"
+
+#: fission180/appearance_ui.py
+msgid "Nothing changes"
+msgstr "Ничего не меняется"
+
+#: fission180/appearance_ui.py
+msgid "Pick a look first (click one), then click."
+msgstr "Сначала выберите внешний вид (щёлкните его), затем щёлкните объект."
+
+#: fission180/appearance_ui.py
+msgid "Pick a look for the selection."
+msgstr "Выберите внешний вид для выбранных объектов."
+
+#: fission180/appearance_ui.py
+msgid "Pick a look, then click bodies (or faces) to give them that look (or drag it onto them)."
+msgstr "Выберите внешний вид, затем щёлкните тела (или грани), чтобы назначить его им (или перетащите его на них)."
+
+#: fission180/appearance_ui.py
+msgid "Pick a look, then click bodies (or faces)."
+msgstr "Выберите внешний вид, затем щёлкните тела (или грани)."
+
+#: fission180/appearance_ui.py
+msgid "Pick this colour as the look"
+msgstr "Выбирает этот цвет как внешний вид"
+
+#: fission180/appearance_ui.py
+msgctxt "answer to a question: the faces lose their own looks"
+msgid "Remove"
+msgstr "Убрать"
+
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Remove from Favorites"
+msgstr "Убрать из избранного"
+
+#: fission180/appearance_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/hardware_ui.py
+#: fission180/material_ui.py
+msgid "Search"
+msgstr "Поиск"
+
+#: fission180/appearance_ui.py
+msgid "Select Objects Applied To"
+msgstr "Выбрать объекты с этим внешним видом"
+
+#: fission180/appearance_ui.py
+msgid "Take a look away again: click a body to show its material's look, or (Apply To Faces) a face to show the body's look"
+msgstr "Снова убирает внешний вид: щёлкните тело, чтобы оно показывало внешний вид своего материала, или (если выбрано «Применить к»: «Грани») грань, чтобы она показывала внешний вид тела"
+
+#: fission180/appearance_ui.py
+msgid "the body"
+msgstr "тело"
+
+#: fission180/appearance_ui.py
+msgid "The looks in this design. Drag a look from the library onto one of them to replace it everywhere it is used."
+msgstr "Внешние виды в этом проекте. Перетащите внешний вид из библиотеки на один из них, чтобы заменить его везде, где он используется."
+
+#: fission180/appearance_ui.py
+msgid "The whole body gets the new look"
+msgstr "Всё тело получает новый внешний вид"
+
+#: fission180/appearance_ui.py
+msgid "Those faces keep their looks over the new one"
+msgstr "Эти грани сохраняют свой внешний вид поверх нового"
+
+#: fission180/appearance_ui.py
+msgid "Type a colour as #RRGGBB, then Enter"
+msgstr "Введите цвет в виде #RRGGBB, затем нажмите Enter"
+
+#: fission180/appearance_ui.py
+msgid "Type part of a name (\"oak\", \"anod red\"): the list shows the matches"
+msgstr "Введите часть названия («дуб», «анод красн»): список покажет совпадения"
+
+#: fission180/appearance_ui.py
+#: fission180/electronics_library_panels.py
+msgid "Use"
+msgstr "Использовать"
+
+#: fission180/appearance_ui.py
+msgid "{bodies}: nothing changed"
+msgstr "{bodies}: ничего не изменено"
+
+#: fission180/appearance_ui.py
+msgid "{bodies}: {look} (the faces keep their looks)"
+msgstr "{bodies}: «{look}» (грани сохраняют свой внешний вид)"
+
+#: fission180/appearance_ui.py
+msgid "{body} has no Appearance of its own"
+msgstr "У тела «{body}» нет собственного внешнего вида"
+
+#: fission180/appearance_ui.py
+msgid "{body} has {n} face with a look of its own."
+msgid_plural "{body} has {n} faces with a look of their own."
+msgstr[0] "У тела «{body}» собственный внешний вид имеет {n} грань."
+msgstr[1] "У тела «{body}» собственный внешний вид имеют {n} грани."
+msgstr[2] "У тела «{body}» собственный внешний вид имеет {n} граней."
+
+#: fission180/appearance_ui.py
+msgid "{body}: Appearance taken away"
+msgstr "Тело «{body}»: внешний вид убран"
+
+#: fission180/appearance_ui.py
+msgid "{component}: {look} on {n} body"
+msgid_plural "{component}: {look} on {n} bodies"
+msgstr[0] "{component}: внешний вид «{look}» назначен {n} телу"
+msgstr[1] "{component}: внешний вид «{look}» назначен {n} телам"
+msgstr[2] "{component}: внешний вид «{look}» назначен {n} телам"
+
+#: fission180/appearance_ui.py
+msgid "{look} deleted"
+msgstr "Внешний вид «{look}» удалён"
+
+#: fission180/appearance_ui.py
+msgid "{look} deleted (taken off {bodies})"
+msgstr "Внешний вид «{look}» удалён (снят с тел: {bodies})"
+
+#: fission180/appearance_ui.py
+msgid "{look} is not on anything"
+msgstr "Внешний вид «{look}» нигде не используется"
+
+#: fission180/appearance_ui.py
+msgid "{look} is on {bodies}"
+msgstr "Внешний вид «{look}» используется здесь: {bodies}"
+
+#: fission180/appearance_ui.py
+msgid "{look} made: it is in In This Design"
+msgstr "Внешний вид «{look}» создан: он находится в списке «В этом проекте»"
+
+#: fission180/appearance_ui.py
+msgid "{look} was not on anything: nothing to replace"
+msgstr "Внешний вид «{look}» нигде не использовался: заменять нечего"
+
+#: fission180/appearance_ui.py
+msgid "{look}: added to Favorites"
+msgstr "Добавлено в избранное: {look}"
+
+#: fission180/appearance_ui.py
+msgid "{look}: removed from Favorites"
+msgstr "Убрано из избранного: {look}"
+
+#: fission180/appearance_ui.py
+msgid "{n} body ({bodies}) has faces with looks of its own."
+msgid_plural "{n} bodies ({bodies}) have faces with looks of their own."
+msgstr[0] "Грани с собственным внешним видом есть у {n} тела ({bodies})."
+msgstr[1] "Грани с собственным внешним видом есть у {n} тел ({bodies})."
+msgstr[2] "Грани с собственным внешним видом есть у {n} тел ({bodies})."
+
+#: fission180/appearance_ui.py
+#: fission180/delete_ui.py
+#: fission180/draft_ui.py
+#: fission180/form_edit_ui.py
+msgid "{n} face"
+msgid_plural "{n} faces"
+msgstr[0] "{n} грань"
+msgstr[1] "{n} грани"
+msgstr[2] "{n} граней"
+
+#: fission180/appearance_ui.py
+msgid "{n} look"
+msgid_plural "{n} looks"
+msgstr[0] "{n} внешний вид"
+msgstr[1] "{n} внешних вида"
+msgstr[2] "{n} внешних видов"
+
+#: fission180/appearance_ui.py
+msgid "{old} replaced by {new} on {n} body"
+msgid_plural "{old} replaced by {new} on {n} bodies"
+msgstr[0] "«{old}» заменён на «{new}» на {n} теле"
+msgstr[1] "«{old}» заменён на «{new}» на {n} телах"
+msgstr[2] "«{old}» заменён на «{new}» на {n} телах"
+
+#: fission180/appearance_ui.py
+msgid "{old} replaced by {new} on {n} body ({faces})"
+msgid_plural "{old} replaced by {new} on {n} bodies ({faces})"
+msgstr[0] "«{old}» заменён на «{new}» на {n} теле ({faces})"
+msgstr[1] "«{old}» заменён на «{new}» на {n} телах ({faces})"
+msgstr[2] "«{old}» заменён на «{new}» на {n} телах ({faces})"
+
+#: fission180/appearance_ui.py
+msgid "⚠ Apply To is Faces: click a face in the 3D view, or set Apply To to Bodies/Components to give the whole body the look. No look was changed."
+msgstr "⚠ В поле «Применить к» выбрано «Грани»: щёлкните грань в 3D-виде или выберите «Тела/Компоненты», чтобы назначить внешний вид всему телу. Внешний вид не изменён."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Apply To is Faces: drop the look on a face in the 3D view. A row of the browser is a whole body. No look was changed."
+msgstr "⚠ В поле «Применить к» выбрано «Грани»: перетащите внешний вид на грань в 3D-виде. Строка дерева модели — это всё тело. Внешний вид не изменён."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Drop the look on a body or a face: nothing was there."
+msgstr "⚠ Перетащите внешний вид на тело или грань: там ничего не было."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Drop the look on a body's or a component's row (or on the part in the 3D view): that row has no body."
+msgstr "⚠ Перетащите внешний вид на строку тела или компонента (или на деталь в 3D-виде): в этой строке нет тела."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Drop the look on a look under In This Design to replace that one everywhere."
+msgstr "⚠ Перетащите внешний вид на другой внешний вид в списке «В этом проекте», чтобы заменить его везде."
+
+#: fission180/appearance_ui.py
+msgid "⚠ That face is no longer on the body as it is now: click the body itself."
+msgstr "⚠ Этой грани на теле в его нынешнем виде больше нет: щёлкните само тело."
+
+#: fission180/appearance_ui.py
+msgid "⚠ That is not a body: looks go on bodies and their faces. No look was changed."
+msgstr "⚠ Это не тело: внешний вид назначается телам и их граням. Внешний вид не изменён."
+
+#: fission180/appearance_ui.py
+msgid "⚠ That is not a body: there is no look to take away."
+msgstr "⚠ Это не тело: убирать нечего."
+
+#: fission180/appearance_ui.py
+msgid "⚠ That landed on an edge, not on a face, and no look was changed. Drop (or click) inside the face; zoom in when the face is small."
+msgstr "⚠ Вы попали на ребро, а не на грань, и внешний вид не изменён. Отпустите (или щёлкните) внутри грани; если грань маленькая, приблизьте её."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Type a colour as #RRGGBB (for example #3366CC)."
+msgstr "⚠ Введите цвет в виде #RRGGBB (например, #3366CC)."
+
+#: fission180/appearance_ui.py
+msgid "⚠ {obj} is not a body: looks go on bodies and their faces. No look was changed."
+msgstr "⚠ Объект «{obj}» — не тело: внешний вид назначается телам и их граням. Внешний вид не изменён."
+
+#: fission180/appearance_ui.py
+msgid "⚠ {obj} is not a body: there is no look to take away."
+msgstr "⚠ Объект «{obj}» — не тело: убирать нечего."
+
+#: fission180/decal.py
+#: fission180/insert.py
+#: fission180/step_import.py
+msgid "(no file)"
+msgstr "(нет файла)"
+
+#: fission180/decal.py
+msgid "Choose a PNG, JPEG, TIFF or BMP image."
+msgstr "Выберите изображение PNG, JPEG, TIFF или BMP."
+
+#: fission180/decal.py
+#: fission180/hole_ui.py
+msgid "Click a face of a body."
+msgstr "Щёлкните грань тела."
+
+#: fission180/decal.py
+msgid "The body of this decal is gone (deleted?). Delete the decal."
+msgstr "Тела этой наклейки больше нет (возможно, оно удалено). Удалите наклейку."
+
+#: fission180/decal.py
+msgid "The face this decal was on is gone (a step removed or replaced it). Double-click the decal and click a face to put it there, or delete it."
+msgstr "Грани, на которой была эта наклейка, больше нет (один из шагов удалил или заменил её). Дважды щёлкните наклейку, затем щёлкните грань, чтобы поместить её туда, или удалите наклейку."
+
+#: fission180/decal.py
+#: fission180/insert.py
+msgid "The image was not found: {file}"
+msgstr "Изображение не найдено: {file}"
+
+#: fission180/decal.py
+msgid "{body} has no faces to put the decal on."
+msgstr "У тела «{body}» нет граней, на которые можно поместить наклейку."
+
+#: fission180/decal_core.py
+#: fission180/insert.py
+msgid "The image has no size."
+msgstr "У изображения нет размера."
+
+#: fission180/decal_ui.py
+msgid "A decal goes on a face of a body: this design has no body yet."
+msgstr "Наклейка размещается на грани тела, а в этом проекте пока нет тел."
+
+#: fission180/decal_ui.py
+msgid "A picture on a face of a body, flat or curved (labels, logos, markings)"
+msgstr "Помещает изображение на плоскую или криволинейную грань тела (этикетки, логотипы, маркировка)"
+
+#: fission180/decal_ui.py
+#: fission180/surface_ui.py
+msgid "Chain Faces"
+msgstr "Цепочка граней"
+
+#: fission180/decal_ui.py
+msgid "Click a face of a body"
+msgstr "Щёлкните грань тела"
+
+#: fission180/decal_ui.py
+msgid "Click a face of a body (flat or curved)."
+msgstr "Щёлкните грань тела (плоскую или криволинейную)."
+
+#: fission180/decal_ui.py
+msgid "Click it, then a face: the decal goes there"
+msgstr "Нажмите, затем щёлкните грань: наклейка появится на ней"
+
+#: fission180/decal_ui.py
+msgid "Click the face to put the picture on (flat or curved)."
+msgstr "Щёлкните грань, на которую нужно поместить изображение (плоскую или криволинейную)."
+
+#: fission180/decal_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Decal"
+msgstr "Наклейка"
+
+#: fission180/decal_ui.py
+msgid "Drag the arrows to move it, the curved handle to turn it, the right arrow to scale it."
+msgstr "Перетаскивайте стрелки, чтобы переместить наклейку, изогнутую ручку — чтобы повернуть, правую стрелку — чтобы изменить масштаб."
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Horizontal Flip"
+msgstr "Отразить по горизонтали"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Image"
+msgstr "Изображение"
+
+#: fission180/decal_ui.py
+msgid "Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp);;All files (*)"
+msgstr "Изображения (*.png *.jpg *.jpeg *.tif *.tiff *.bmp);;Все файлы (*)"
+
+#: fission180/decal_ui.py
+msgid "Insert Decal"
+msgstr "Вставить наклейку"
+
+#: fission180/decal_ui.py
+#: fission180/surface_analysis_ui.py
+msgid "Opacity"
+msgstr "Непрозрачность"
+
+#: fission180/decal_ui.py
+msgid "Opacity, position, angle and scale of a decal"
+msgstr "Задаёт непрозрачность, положение, угол и масштаб наклейки"
+
+#: fission180/decal_ui.py
+msgid "Open a design with a body first: a decal goes on a face of a body."
+msgstr "Сначала откройте проект с телом: наклейка размещается на грани тела."
+
+#: fission180/decal_ui.py
+msgid "Pick the decal first (right-click it in the browser > Edit Decal)."
+msgstr "Сначала выберите наклейку (щёлкните её правой кнопкой мыши в дереве модели и выберите «Редактировать наклейку»)."
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Scale Plane XY"
+msgstr "Масштаб в плоскости XY"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Scale X"
+msgstr "Масштаб X"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Scale Y"
+msgstr "Масштаб Y"
+
+#: fission180/decal_ui.py
+msgid "Select Face"
+msgstr "Выбрать грань"
+
+#: fission180/decal_ui.py
+msgid "The face this decal was on is gone. Click a face to put the picture there."
+msgstr "Грани, на которой была эта наклейка, больше нет. Щёлкните грань, чтобы поместить изображение на неё."
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "The image could not be read: {file}"
+msgstr "Не удалось прочитать изображение: {file}"
+
+#: fission180/decal_ui.py
+msgid "The scale has to be between 0.001 and 10000."
+msgstr "Масштаб должен быть от 0,001 до 10000."
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Vertical Flip"
+msgstr "Отразить по вертикали"
+
+#: fission180/decal_ui.py
+msgid "{body} {face} (gone)"
+msgstr "{body} {face} (больше нет)"
+
+#: fission180/decal_ui.py
+msgid "{width} x {height} pixels, {size} on a curved face."
+msgstr "{width} × {height} пикселей, {size} на криволинейной грани."
+
+#: fission180/decal_ui.py
+msgid "{width} x {height} pixels, {size} on a cylindrical face."
+msgstr "{width} × {height} пикселей, {size} на цилиндрической грани."
+
+#: fission180/decal_ui.py
+msgid "{width} x {height} pixels, {size} on a flat face."
+msgstr "{width} × {height} пикселей, {size} на плоской грани."
+
+#: fission180/decal_ui.py
+msgid "⚠ Click a face of a body first."
+msgstr "⚠ Сначала щёлкните грань тела."
+
+#: fission180/display_detail.py
+msgid "There is no detail '{level}'."
+msgstr "Нет уровня детализации «{level}»."
+
+#: fission180/display_detail_ui.py
+#: fission180/mesh_core.py
+msgid "Adaptive"
+msgstr "Адаптивная"
+
+#: fission180/display_detail_ui.py
+msgid "As fine as its size asks for"
+msgstr "Настолько точная, насколько требует размер"
+
+#: fission180/display_detail_ui.py
+msgid "Display detail of {bodies}: {detail}."
+msgstr "Детализация отображения ({bodies}): {detail}."
+
+#: fission180/display_detail_ui.py
+msgid "Far fewer triangles: a heavy part turns more smoothly"
+msgstr "Намного меньше треугольников: тяжёлая деталь поворачивается плавнее"
+
+#: fission180/display_detail_ui.py
+msgid "Finer than normal"
+msgstr "Точнее обычной"
+
+#: fission180/display_detail_ui.py
+msgid "Fixed: High"
+msgstr "Фиксированная: высокая"
+
+#: fission180/display_detail_ui.py
+msgid "Fixed: Low"
+msgstr "Фиксированная: низкая"
+
+#: fission180/display_detail_ui.py
+msgid "Fixed: Medium"
+msgstr "Фиксированная: средняя"
+
+#: fission180/display_detail_ui.py
+msgid "Round circles from near; more work for the graphics card"
+msgstr "Окружности вблизи остаются круглыми; нагрузка на видеокарту выше"
+
+#: fission180/display_detail_ui.py
+msgid "The display detail could not be changed: {error}"
+msgstr "Не удалось изменить детализацию отображения: {error}"
+
+#: fission180/display_detail_ui.py
+msgid "There is no body in it to draw"
+msgstr "Здесь нет тела для отображения"
+
+#: fission180/display_ui.py
+msgid "Bodies cast shadows on each other"
+msgstr "Тела отбрасывают тени друг на друга"
+
+#: fission180/display_ui.py
+msgid "Camera: {projection}"
+msgstr "Камера: {projection}"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Construction Axes"
+msgstr "Вспомогательные оси"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Construction Planes"
+msgstr "Вспомогательные плоскости"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Construction Points"
+msgstr "Вспомогательные точки"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Cool Light"
+msgstr "Холодный свет"
+
+#: fission180/display_ui.py
+msgid "Corners and narrow gaps are drawn darker"
+msgstr "Углы и узкие зазоры отображаются темнее"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Dark Sky"
+msgstr "Тёмное небо"
+
+#: fission180/display_ui.py
+msgid "Draw edges and curves smoothly, without steps"
+msgstr "Рисует рёбра и кривые гладко, без ступенек"
+
+#: fission180/display_ui.py
+msgid "Environment: {environment} (the 3D view's background and lights)"
+msgstr "Окружение: {environment} (фон и освещение 3D-вида)"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Grey Room"
+msgstr "Серая комната"
+
+#: fission180/display_ui.py
+#: fission180/render_core.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+msgid "Ground Plane"
+msgstr "Плоскость пола"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Ground Plane Offset"
+msgstr "Смещение плоскости пола"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Ground Shadow"
+msgstr "Тень на полу"
+
+#: fission180/display_ui.py
+msgid "How far below the model the ground lies"
+msgstr "Насколько ниже модели находится пол"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Infinity Pool"
+msgstr "Панорамный бассейн"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Mesh Bodies"
+msgstr "Сеточные тела"
+
+#: fission180/display_ui.py
+msgid "Mirror the bodies in the ground plane"
+msgstr "Отражает тела в плоскости пола"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Origins"
+msgstr "Начала координат"
+
+#: fission180/display_ui.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+#: fission180/viewcube_ui.py
+msgid "Orthographic"
+msgstr "Ортогональная"
+
+#: fission180/display_ui.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+#: fission180/viewcube_ui.py
+msgid "Perspective"
+msgstr "Перспективная"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+#: fission180/viewcube_ui.py
+msgid "Perspective with Ortho Faces"
+msgstr "Перспективная с ортогональными гранями"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Photo Booth"
+msgstr "Фотостудия"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Rim Highlights"
+msgstr "Контурная подсветка"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "River Rubicon"
+msgstr "Река Рубикон"
+
+#: fission180/display_ui.py
+#: fission180/drawing_core.py
+#: fission180/ribbon_config.py
+#: fission180/vr_menus_core.py
+msgid "Shaded"
+msgstr "Тонированный"
+
+#: fission180/display_ui.py
+#: fission180/drawing_core.py
+#: fission180/ribbon_config.py
+msgid "Shaded with Hidden Edges"
+msgstr "Тонированный с невидимыми рёбрами"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Shaded with Visible Edges Only"
+msgstr "Тонированный только с видимыми рёбрами"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Sharp Highlights"
+msgstr "Резкие блики"
+
+#: fission180/display_ui.py
+msgid "Show or hide every analysis in the 3D view"
+msgstr "Показывает или скрывает все анализы в 3D-виде"
+
+#: fission180/display_ui.py
+msgid "Show or hide every canvases in the 3D view"
+msgstr "Показывает или скрывает все подложки в 3D-виде"
+
+#: fission180/display_ui.py
+msgid "Show or hide every construction axes in the 3D view"
+msgstr "Показывает или скрывает все вспомогательные оси в 3D-виде"
+
+#: fission180/display_ui.py
+msgid "Show or hide every construction planes in the 3D view"
+msgstr "Показывает или скрывает все вспомогательные плоскости в 3D-виде"
+
+#: fission180/display_ui.py
+msgid "Show or hide every construction points in the 3D view"
+msgstr "Показывает или скрывает все вспомогательные точки в 3D-виде"
+
+#: fission180/display_ui.py
+msgid "Show or hide every joint origins in the 3D view"
+msgstr "Показывает или скрывает все точки сопряжений в 3D-виде"
+
+#: fission180/display_ui.py
+msgid "Show or hide every joints in the 3D view"
+msgstr "Показывает или скрывает все сопряжения в 3D-виде"
+
+#: fission180/display_ui.py
+msgid "Show or hide every kind of object"
+msgstr "Показывает или скрывает объекты всех видов"
+
+#: fission180/display_ui.py
+msgid "Show or hide every mesh bodies in the 3D view"
+msgstr "Показывает или скрывает все сеточные тела в 3D-виде"
+
+#: fission180/display_ui.py
+msgid "Show or hide every origins in the 3D view"
+msgstr "Показывает или скрывает все начала координат в 3D-виде"
+
+#: fission180/display_ui.py
+msgid "Show or hide every sketches in the 3D view"
+msgstr "Показывает или скрывает все эскизы в 3D-виде"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Soft Light"
+msgstr "Мягкий свет"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Theme"
+msgstr "Тема"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Tranquility Blue"
+msgstr "Безмятежный синий"
+
+#: fission180/display_ui.py
+msgid "Visual style: {style}"
+msgstr "Визуальный стиль: {style}"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Warm Light"
+msgstr "Тёплый свет"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/vr_menus_core.py
+msgid "Wireframe"
+msgstr "Каркас"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Wireframe with Hidden Edges"
+msgstr "Каркас с невидимыми рёбрами"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Wireframe with Visible Edges Only"
+msgstr "Каркас только с видимыми рёбрами"
+
+#: fission180/display_ui.py
+msgid "{effect} is not drawn here: {why}."
+msgstr "Эффект «{effect}» здесь не отображается: {why}."
+
+#: fission180/material.py
+msgid "A material's name cannot have \\ / : * ? \" < > |."
+msgstr "Имя материала не может содержать символы \\ / : * ? \" < > |."
+
+#: fission180/material.py
+msgid "ABS Plastic"
+msgstr "АБС-пластик"
+
+#: fission180/material.py
+msgid "Acetal (POM)"
+msgstr "Полиацеталь (POM)"
+
+#: fission180/material.py
+msgid "Acrylic (PMMA)"
+msgstr "Акрил (PMMA)"
+
+#: fission180/material.py
+msgid "Aluminium"
+msgstr "Алюминий"
+
+#: fission180/material.py
+msgid "Aluminium 6061"
+msgstr "Алюминий 6061"
+
+#: fission180/material.py
+msgid "Aluminium 7075"
+msgstr "Алюминий 7075"
+
+#: fission180/material.py
+msgid "Aluminium AlMg3 (5754)"
+msgstr "Алюминий AlMg3 (5754)"
+
+#: fission180/material.py
+msgid "Cast Iron"
+msgstr "Чугун"
+
+#: fission180/material.py
+msgid "Composite"
+msgstr "Композит"
+
+#: fission180/material.py
+msgid "FreeCAD's material library has no {material}."
+msgstr "В библиотеке материалов FreeCAD нет материала «{material}»."
+
+#: fission180/material.py
+msgid "Give the new material a name."
+msgstr "Введите имя нового материала."
+
+#: fission180/material.py
+msgid "Iron"
+msgstr "Железо"
+
+#: fission180/material.py
+msgid "Leather"
+msgstr "Кожа"
+
+#: fission180/material.py
+#: fission180/materials_ui.py
+msgid "My Materials"
+msgstr "Мои материалы"
+
+#: fission180/material.py
+msgid "Nylon 6"
+msgstr "Нейлон 6"
+
+#: fission180/material.py
+msgid "Only a material of your own can be edited (make a copy first)."
+msgstr "Редактировать можно только собственный материал (сначала создайте копию)."
+
+#: fission180/material.py
+msgid "Pick the material it is based on."
+msgstr "Выберите материал, на котором он основан."
+
+#: fission180/material.py
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Poisson's Ratio"
+msgstr "Коэффициент Пуассона"
+
+#: fission180/material.py
+msgid "Poisson's Ratio is from 0 to 0.5."
+msgstr "Коэффициент Пуассона должен быть от 0 до 0,5."
+
+#: fission180/material.py
+#: fission180/plastic_core.py
+msgid "Polycarbonate"
+msgstr "Поликарбонат"
+
+#: fission180/material.py
+msgid "Polyethylene (HDPE)"
+msgstr "Полиэтилен (HDPE)"
+
+#: fission180/material.py
+#: fission180/plastic_core.py
+#: fission180/simulation_molding_core.py
+msgid "Polypropylene"
+msgstr "Полипропилен"
+
+#: fission180/material.py
+#: fission180/simulation_molding_core.py
+msgid "Polystyrene"
+msgstr "Полистирол"
+
+#: fission180/material.py
+msgid "Polystyrene Foam"
+msgstr "Пенополистирол"
+
+#: fission180/material.py
+msgid "Silicone Rubber"
+msgstr "Силиконовая резина"
+
+#: fission180/material.py
+msgid "Specific Heat (J/kg·K)"
+msgstr "Удельная теплоёмкость (Дж/(кг·К))"
+
+#: fission180/material.py
+msgid "Stainless Steel"
+msgstr "Нержавеющая сталь"
+
+#: fission180/material.py
+#: fission180/simulation_core.py
+msgid "Steel"
+msgstr "Сталь"
+
+#: fission180/material.py
+msgid "The density can be at most {max_density} g/cm³."
+msgstr "Плотность может быть не более {max_density} г/см³."
+
+#: fission180/material.py
+msgid "The density is a number in g/cm³ ({error})"
+msgstr "Плотность задаётся числом в г/см³ ({error})"
+
+#: fission180/material.py
+msgid "The density is a number in g/cm³."
+msgstr "Плотность задаётся числом в г/см³."
+
+#: fission180/material.py
+msgid "The density must be more than 0 g/cm³."
+msgstr "Плотность должна быть больше 0 г/см³."
+
+#: fission180/material.py
+msgid "There is already a material called {name}."
+msgstr "Материал с именем «{name}» уже есть."
+
+#: fission180/material.py
+msgid "Thermal Conductivity (W/m·K)"
+msgstr "Теплопроводность (Вт/(м·К))"
+
+#: fission180/material.py
+msgid "Thermal Expansion (µm/m·K)"
+msgstr "Тепловое расширение (мкм/(м·К))"
+
+#: fission180/material.py
+msgid "Ultimate Tensile Strength (MPa)"
+msgstr "Предел прочности (МПа)"
+
+#: fission180/material.py
+#: fission180/shape_setup.py
+msgid "Unknown material {material}."
+msgstr "Неизвестный материал: {material}."
+
+#: fission180/material.py
+msgid "Yield Strength (MPa)"
+msgstr "Предел текучести (МПа)"
+
+#: fission180/material.py
+msgid "Young's Modulus (GPa)"
+msgstr "Модуль Юнга (ГПа)"
+
+#: fission180/material.py
+msgid "{label} is a number."
+msgstr "{label}: введите число."
+
+#: fission180/material.py
+msgid "{label} is from {low} to {high}."
+msgstr "{label}: значение должно быть от {low} до {high}."
+
+#: fission180/material.py
+msgid "{label} must be more than 0 (at most {high})."
+msgstr "{label}: значение должно быть больше 0 (и не более {high})."
+
+#: fission180/material.py
+msgid "{material} (default)"
+msgstr "{material} (по умолчанию)"
+
+#: fission180/material.py
+msgid "{name} was saved but FreeCAD does not list it."
+msgstr "Материал «{name}» сохранён, но FreeCAD не показывает его в списке."
+
+#: fission180/material_ui.py
+msgid "Click bodies to make them of {material}."
+msgstr "Щёлкните тела, чтобы назначить им материал «{material}»."
+
+#: fission180/material_ui.py
+msgid "Copy of"
+msgstr "Копия материала"
+
+#: fission180/material_ui.py
+#: fission180/materials_ui.py
+msgid "Density (g/cm³)"
+msgstr "Плотность (г/см³)"
+
+#: fission180/material_ui.py
+msgid "Library materials cannot be changed. Give the copy a name, a density and, for Simulation, its stiffness, strength and thermal values, then Create."
+msgstr "Материалы библиотеки изменить нельзя. Задайте для копии имя, плотность, а для симуляции — жёсткость, прочность и тепловые свойства, затем нажмите «Создать»."
+
+#: fission180/material_ui.py
+msgid "No material called \"{name}\". Try fewer letters."
+msgstr "Нет материала с именем «{name}». Введите меньше букв."
+
+#: fission180/material_ui.py
+msgid "Pick a material first, then click."
+msgstr "Сначала выберите материал, затем щёлкните."
+
+#: fission180/material_ui.py
+msgid "Pick a material for the selected bodies."
+msgstr "Выберите материал для выбранных тел."
+
+#: fission180/material_ui.py
+msgid "Pick a material, then click bodies to make them of it (or drag it onto them)."
+msgstr "Выберите материал, затем щёлкните тела, чтобы назначить его им (или перетащите материал на них)."
+
+#: fission180/material_ui.py
+msgid "Say what bodies are made of (steel, aluminium, plastics...): their mass and look follow"
+msgstr "Задаёт, из чего сделаны тела (сталь, алюминий, пластик…): от этого зависят их масса и вид"
+
+#: fission180/material_ui.py
+msgid "{bodies} and {n} more"
+msgid_plural "{bodies} and {n} more"
+msgstr[0] "{bodies} и ещё {n}"
+msgstr[1] "{bodies} и ещё {n}"
+msgstr[2] "{bodies} и ещё {n}"
+
+#: fission180/material_ui.py
+msgid "{body}: {material} (it keeps its Appearance, {look})"
+msgstr "{body}: {material} (внешний вид остаётся прежним: {look})"
+
+#: fission180/material_ui.py
+msgid "{component}: {material} on {n} body"
+msgid_plural "{component}: {material} on {n} bodies"
+msgstr[0] "{component}: {material}, назначен {n} телу"
+msgstr[1] "{component}: {material}, назначен {n} телам"
+msgstr[2] "{component}: {material}, назначен {n} телам"
+
+#: fission180/material_ui.py
+msgid "{material} ({group}). Double-click to make a copy of your own with another density."
+msgstr "{material} ({group}). Дважды щёлкните, чтобы создать собственную копию с другой плотностью."
+
+#: fission180/material_ui.py
+msgid "{material} changed: {n} body made of it"
+msgid_plural "{material} changed: {n} bodies made of it"
+msgstr[0] "Материал «{material}» изменён: из него сделано {n} тело"
+msgstr[1] "Материал «{material}» изменён: из него сделано {n} тела"
+msgstr[2] "Материал «{material}» изменён: из него сделано {n} тел"
+
+#: fission180/material_ui.py
+msgid "{material} is one of your own materials: what you change here changes on every body made of it (one undo step). Apply."
+msgstr "«{material}» — ваш собственный материал: изменения здесь коснутся всех тел из него (один шаг отмены). Нажмите «Применить»."
+
+#: fission180/material_ui.py
+msgid "{material} made: it is under My Materials"
+msgstr "Материал «{material}» создан: он находится в группе «Мои материалы»"
+
+#: fission180/material_ui.py
+msgid "{n} material"
+msgid_plural "{n} materials"
+msgstr[0] "{n} материал"
+msgstr[1] "{n} материала"
+msgstr[2] "{n} материалов"
+
+#: fission180/material_ui.py
+msgid "{n} more: being worked out..."
+msgid_plural "{n} more: being worked out..."
+msgstr[0] "Ещё {n}: идёт расчёт…"
+msgstr[1] "Ещё {n}: идёт расчёт…"
+msgstr[2] "Ещё {n}: идёт расчёт…"
+
+#: fission180/material_ui.py
+msgid "⚠ Drop the material on a body's or a component's row (or on the part in the 3D view): that row has no body."
+msgstr "⚠ Перетащите материал на строку тела или компонента (или на деталь в 3D-виде): в этой строке нет тела."
+
+#: fission180/material_ui.py
+msgid "⚠ Drop the material on a body: nothing was there."
+msgstr "⚠ Перетащите материал на тело: там ничего не было."
+
+#: fission180/materials_ui.py
+msgid "Added to Favorites."
+msgstr "Добавлено в избранное."
+
+#: fission180/materials_ui.py
+msgid "Assign to Selection"
+msgstr "Назначить выбранному"
+
+#: fission180/materials_ui.py
+msgid "Based on"
+msgstr "На основе"
+
+#: fission180/materials_ui.py
+#: fission180/properties_core.py
+#: fission180/simulation_dialogs.py
+msgid "Density"
+msgstr "Плотность"
+
+#: fission180/materials_ui.py
+msgid "Give the new appearance a name."
+msgstr "Введите имя нового внешнего вида."
+
+#: fission180/materials_ui.py
+#: fission180/plastic_rules_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "In This Design"
+msgstr "В этом проекте"
+
+#: fission180/materials_ui.py
+#: fission180/ribbon_config.py
+msgid "Manage Materials"
+msgstr "Управление материалами"
+
+#: fission180/materials_ui.py
+msgid "Manage Materials could not open: {error}"
+msgstr "Не удалось открыть окно «Управление материалами»: {error}"
+
+#: fission180/materials_ui.py
+msgid "Material Browser"
+msgstr "Обозреватель материалов"
+
+#: fission180/materials_ui.py
+msgid "New Appearance"
+msgstr "Новый внешний вид"
+
+#: fission180/materials_ui.py
+msgid "New Material"
+msgstr "Новый материал"
+
+#: fission180/materials_ui.py
+msgid "Only your own materials and appearances are deleted."
+msgstr "Удалять можно только собственные материалы и варианты внешнего вида."
+
+#: fission180/materials_ui.py
+#: fission180/properties_core.py
+msgid "Physical"
+msgstr "Физические"
+
+#: fission180/materials_ui.py
+msgid "Pick a material first."
+msgstr "Сначала выберите материал."
+
+#: fission180/materials_ui.py
+msgid "pick it on the wheel, or type a code: #3a7bd5"
+msgstr "выберите на цветовом круге или введите код: #3a7bd5"
+
+#: fission180/materials_ui.py
+msgid "Removed from Favorites."
+msgstr "Убрано из избранного."
+
+#: fission180/materials_ui.py
+msgid "Select the bodies first (in the browser or the 3D view), then Assign."
+msgstr "Сначала выберите тела (в дереве модели или в 3D-виде), затем назначьте материал."
+
+#: fission180/materials_ui.py
+msgid "Specific Heat"
+msgstr "Удельная теплоёмкость"
+
+#: fission180/materials_ui.py
+msgid "The colour is a hex code such as #3a7bd5."
+msgstr "Цвет задаётся шестнадцатеричным кодом, например #3a7bd5."
+
+#: fission180/materials_ui.py
+msgid "The physical materials and appearances: In This Design, Favorites, the library and your own"
+msgstr "Открывает физические материалы и внешний вид: «В этом проекте», «Избранное», библиотеку и ваши собственные"
+
+#: fission180/materials_ui.py
+msgid "There is already an appearance called {name}."
+msgstr "Внешний вид с именем «{name}» уже есть."
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Thermal Conductivity"
+msgstr "Теплопроводность"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Ultimate Tensile Strength"
+msgstr "Предел прочности"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_nonlinear_core.py
+msgid "Yield Strength"
+msgstr "Предел текучести"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Young's Modulus"
+msgstr "Модуль Юнга"
+
+#: fission180/materials_ui.py
+msgid "{name} deleted (bodies keep what they were given)."
+msgstr "Удалено: {name} (назначенное телам сохраняется)."
+
+#: fission180/materials_ui.py
+msgid "{name} made: it is in {group}."
+msgstr "Создано: {name}. Находится в группе «{group}»."
+
+#: fission180/measure.py
+#: fission180/properties_core.py
+msgid "Area"
+msgstr "Площадь"
+
+#: fission180/measure.py
+msgid "Axis to Axis"
+msgstr "От оси до оси"
+
+#: fission180/measure.py
+msgid "Center to Center"
+msgstr "От центра до центра"
+
+#: fission180/measure.py
+msgid "Click a corner of {obj}, or use the Body filter."
+msgstr "Щёлкните вершину объекта «{obj}» или используйте фильтр «Тело»."
+
+#: fission180/measure.py
+msgid "Could not measure between these."
+msgstr "Не удалось выполнить измерение между ними."
+
+#: fission180/measure.py
+msgid "Could not measure between these: {error}"
+msgstr "Не удалось выполнить измерение между ними: {error}"
+
+#: fission180/measure.py
+msgid "Delta X"
+msgstr "Дельта X"
+
+#: fission180/measure.py
+msgid "Delta Y"
+msgstr "Дельта Y"
+
+#: fission180/measure.py
+msgid "Delta Z"
+msgstr "Дельта Z"
+
+#: fission180/measure.py
+msgid "Half Angle"
+msgstr "Половинный угол"
+
+#: fission180/measure.py
+msgid "Large End Radius"
+msgstr "Радиус большего основания"
+
+#: fission180/measure.py
+#: fission180/properties_core.py
+msgid "Loop Length"
+msgstr "Длина контура"
+
+#: fission180/measure.py
+msgid "Small End Radius"
+msgstr "Радиус меньшего основания"
+
+#: fission180/measure.py
+msgid "That corner of {obj} is no longer there."
+msgstr "{obj}: этой вершины больше нет."
+
+#: fission180/measure.py
+msgid "That sketch element is no longer there."
+msgstr "Этого элемента эскиза больше нет."
+
+#: fission180/measure.py
+msgid "That sketch point is no longer there."
+msgstr "Этой точки эскиза больше нет."
+
+#: fission180/measure.py
+msgid "{body} edge"
+msgstr "{body}: ребро"
+
+#: fission180/measure.py
+msgid "{body} face"
+msgstr "{body}: грань"
+
+#: fission180/measure.py
+msgid "{body} has no solid or surface to measure."
+msgstr "{body}: нет твёрдого тела или поверхности для измерения."
+
+#: fission180/measure.py
+msgid "{body} point"
+msgstr "{body}: точка"
+
+#: fission180/measure.py
+msgid "{body} {element} is no longer there."
+msgstr "Элемента больше нет: {body} {element}."
+
+#: fission180/measure.py
+msgid "{component} has no body to measure."
+msgstr "{component}: нет тела для измерения."
+
+#: fission180/measure.py
+msgid "{name} cannot be measured."
+msgstr "Невозможно измерить: {name}."
+
+#: fission180/measure.py
+msgid "{obj} cannot be measured."
+msgstr "Невозможно измерить: {obj}."
+
+#: fission180/measure.py
+msgid "{obj} has no faces to measure."
+msgstr "{obj}: нет граней для измерения."
+
+#: fission180/measure.py
+msgid "{obj} mesh corner"
+msgstr "{obj}: вершина сетки"
+
+#: fission180/measure.py
+msgid "{sketch} curve"
+msgstr "{sketch}: кривая"
+
+#: fission180/measure.py
+msgid "{sketch} horizontal axis"
+msgstr "{sketch}: горизонтальная ось"
+
+#: fission180/measure.py
+msgid "{sketch} origin"
+msgstr "{sketch}: начало координат"
+
+#: fission180/measure.py
+msgid "{sketch} point"
+msgstr "{sketch}: точка"
+
+#: fission180/measure.py
+msgid "{sketch} sketch curve"
+msgstr "{sketch}: кривая эскиза"
+
+#: fission180/measure.py
+msgid "{sketch} sketch point"
+msgstr "{sketch}: точка эскиза"
+
+#: fission180/measure.py
+msgid "{sketch} vertical axis"
+msgstr "{sketch}: вертикальная ось"
+
+#: fission180/measure_mesh.py
+msgid "the mesh has no faces"
+msgstr "в сетке нет граней"
+
+#: fission180/measure_mesh.py
+msgid "The mesh has too many faces beside this one to measure to it whole. Pick a corner of the mesh (Selection Filter Face/Edge/Vertex), or Reduce the mesh."
+msgstr "У сетки слишком много граней, чтобы измерить расстояние между ней целиком и этим объектом. Выберите вершину сетки (фильтр выбора «Грань/Ребро/Вершина») или проредите сетку."
+
+#: fission180/measure_mesh.py
+msgid "These meshes have too many faces beside each other to measure whole. Pick a corner on each (Selection Filter Face/Edge/Vertex)."
+msgstr "У этих сеток слишком много граней, чтобы измерить расстояние между ними целиком. Выберите по вершине на каждой (фильтр выбора «Грань/Ребро/Вершина»)."
+
+#: fission180/measure_ui.py
+msgid "A click picks the whole component it lands on"
+msgstr "Щелчок выбирает весь компонент под указателем"
+
+#: fission180/measure_ui.py
+msgid "Click a face, an edge, a corner or a body to measure."
+msgstr "Щёлкните грань, ребро, вершину или тело, чтобы измерить."
+
+#: fission180/measure_ui.py
+msgid "Click a second item to measure between the two."
+msgstr "Щёлкните второй объект, чтобы измерить между ними."
+
+#: fission180/measure_ui.py
+msgid "Click a value to copy it"
+msgstr "Щёлкните значение, чтобы скопировать его"
+
+#: fission180/measure_ui.py
+msgid "Copied {value}"
+msgstr "Скопировано: {value}"
+
+#: fission180/measure_ui.py
+msgid "End Measure (Esc); the sketch stays open"
+msgstr "Завершить измерение (Esc); эскиз останется открытым"
+
+#: fission180/measure_ui.py
+msgid "Face/Edge/Vertex"
+msgstr "Грань/Ребро/Вершина"
+
+#: fission180/measure_ui.py
+msgid "Inside a sketch Measure picks its curves and points."
+msgstr "В эскизе команда «Измерить» выбирает его кривые и точки."
+
+#: fission180/measure_ui.py
+msgid "MEASURE"
+msgstr "ИЗМЕРЕНИЕ"
+
+#: fission180/measure_ui.py
+msgid "Measure lengths, areas, volumes, distances and angles (I)"
+msgstr "Измеряет длины, площади, объёмы, расстояния и углы (I)"
+
+#: fission180/measure_ui.py
+msgid "Open or start a design to measure it."
+msgstr "Откройте или создайте проект, чтобы выполнить в нём измерения."
+
+#: fission180/measure_ui.py
+msgid "Restart Selection"
+msgstr "Начать выбор заново"
+
+#: fission180/measure_ui.py
+#: fission180/simulation_results_core.py
+#: fission180/simulation_setup_core.py
+msgid "Results"
+msgstr "Результаты"
+
+#: fission180/measure_ui.py
+msgid "Selection {number}"
+msgstr "Выбор {number}"
+
+#: fission180/measure_ui.py
+msgid "Show Snap Points"
+msgstr "Показать точки привязки"
+
+#: fission180/measure_ui.py
+msgid "Snap point"
+msgstr "Точка привязки"
+
+#: fission180/measure_ui.py
+msgid "the sketch's panel is not there"
+msgstr "панель эскиза не найдена"
+
+#: fission180/measure_ui.py
+msgid "{body} is not in a component (it is at the top of the design): pick a component's body, or use the Body filter."
+msgstr "{body}: тело не входит в компонент (находится на верхнем уровне проекта). Выберите тело компонента или используйте фильтр «Тело»."
+
+#: fission180/render.py
+msgid "A decal's picture cannot be read."
+msgstr "Не удалось прочитать изображение наклейки."
+
+#: fission180/render.py
+msgid "A decal's picture could not be prepared."
+msgstr "Не удалось подготовить изображение наклейки."
+
+#: fission180/render.py
+msgid "A JPEG picture cannot have a transparent background: end the name in .png."
+msgstr "Изображение JPEG не может иметь прозрачный фон: имя должно заканчиваться на .png."
+
+#: fission180/render.py
+msgid "A picture is saved as PNG or JPEG, not as {ending}: end the name in .png or .jpg."
+msgstr "Изображение сохраняется в PNG или JPEG, а не в {ending}: имя должно заканчиваться на .png или .jpg."
+
+#: fission180/render.py
+msgid "A picture with this name is being made now: choose another name."
+msgstr "Изображение с таким именем уже создаётся: выберите другое имя."
+
+#: fission180/render.py
+msgid "Changing the scene"
+msgstr "Изменение сцены"
+
+#: fission180/render.py
+msgid "Getting the design ready to render"
+msgstr "Подготовка проекта к визуализации"
+
+#: fission180/render.py
+msgid "No picture can be saved in the folder \"{folder}\": {error}"
+msgstr "Не удалось сохранить изображение в папке «{folder}»: {error}"
+
+#: fission180/render.py
+msgid "Preparing the scene"
+msgstr "Подготовка сцены"
+
+#: fission180/render.py
+msgid "Reading {body}"
+msgstr "Чтение: {body}"
+
+#: fission180/render.py
+msgid "Reading {n} bodies"
+msgid_plural "Reading {n} bodies"
+msgstr[0] "Чтение {n} тела"
+msgstr[1] "Чтение {n} тел"
+msgstr[2] "Чтение {n} тел"
+
+#: fission180/render.py
+msgid "Rendering"
+msgstr "Визуализация"
+
+#: fission180/render.py
+msgid "Rendering needs a computer: there is no renderer for the headset or a phone. Open the design on a PC to render it."
+msgstr "Для визуализации нужен компьютер: для шлема и телефона модуля визуализации нет. Откройте проект на ПК."
+
+#: fission180/render.py
+msgid "Rendering needs numpy, which this Fission 180's Python does not have."
+msgstr "Для визуализации нужен numpy, которого нет в Python этой сборки Fission 180."
+
+#: fission180/render.py
+#: fission180/render_turntable.py
+msgid "Saved {path}"
+msgstr "Сохранено: {path}"
+
+#: fission180/render.py
+msgid "Saving the picture"
+msgstr "Сохранение изображения"
+
+#: fission180/render.py
+#: fission180/render_configurations.py
+msgid "Say where the picture is taken from."
+msgstr "Укажите, откуда снимается изображение."
+
+#: fission180/render.py
+msgid "Say where to save the picture."
+msgstr "Укажите, куда сохранить изображение."
+
+#: fission180/render.py
+#: fission180/render_configurations.py
+msgid "Stopped: no picture was saved."
+msgstr "Остановлено: изображение не сохранено."
+
+#: fission180/render.py
+msgid "The design has no picture of its own yet: choose one for its surroundings first."
+msgstr "В проекте пока нет собственного изображения: сначала выберите изображение для окружения."
+
+#: fission180/render.py
+#: fission180/render_configurations.py
+msgid "The design was closed: no picture was saved."
+msgstr "Проект закрыт: изображение не сохранено."
+
+#: fission180/render.py
+msgid "The JPEG picture could not be made: save it as .png."
+msgstr "Не удалось создать изображение JPEG: сохраните его как .png."
+
+#: fission180/render.py
+msgid "The picture"
+msgstr "Изображение"
+
+#: fission180/render.py
+#: fission180/render_live.py
+msgid "The picture could not be made ({error})."
+msgstr "Не удалось создать изображение ({error})."
+
+#: fission180/render.py
+msgid "The picture could not be saved as {path} ({reason}). It is here instead: {other_path}"
+msgstr "Не удалось сохранить изображение как {path} ({reason}). Оно находится здесь: {other_path}"
+
+#: fission180/render.py
+msgid "The picture is not an OpenEXR (.exr) file."
+msgstr "Изображение не является файлом OpenEXR (.exr)."
+
+#: fission180/render.py
+msgid "The picture is too big for this computer's memory."
+msgstr "Изображение слишком велико для памяти этого компьютера."
+
+#: fission180/render.py
+msgid "The picture of the design's surroundings is gone: choose one in Scene Settings."
+msgstr "Изображения окружения проекта больше нет: выберите другое в окне «Настройки сцены»."
+
+#: fission180/render.py
+msgid "The picture's temporary files cannot be written: {error}"
+msgstr "Не удалось записать временные файлы изображения: {error}"
+
+#: fission180/render.py
+msgid "The renderer gave a picture of another size."
+msgstr "Модуль визуализации вернул изображение другого размера."
+
+#: fission180/render.py
+msgid "The renderer stopped without a picture (exit code {code})."
+msgstr "Модуль визуализации остановился, не создав изображение (код завершения {code})."
+
+#: fission180/render.py
+msgid "The renderer stopped without a picture: {message}"
+msgstr "Модуль визуализации остановился, не создав изображение: {message}"
+
+#: fission180/render.py
+msgid "The renderer {path} may not be started: {error}"
+msgstr "Не разрешён запуск модуля визуализации {path}: {error}"
+
+#: fission180/render.py
+msgid "The renderer's picture"
+msgstr "Изображение модуля визуализации"
+
+#: fission180/render.py
+#: fission180/render_live.py
+msgid "The visible bodies have more than {count} million triangles: hide some, or reduce the mesh bodies (MESH > Reduce)."
+msgstr "В видимых телах более {count} млн треугольников: скройте часть тел или проредите сеточные тела («СЕТКА > Проредить сетку»)."
+
+#: fission180/render.py
+msgid "There is no file \"{path}\"."
+msgstr "Файла «{path}» нет."
+
+#: fission180/render.py
+msgid "There is no space left on the disk."
+msgstr "На диске не осталось места."
+
+#: fission180/render.py
+msgid "There is no view called {view}: {names}."
+msgstr "Нет вида с именем «{view}»: {names}."
+
+#: fission180/render.py
+#: fission180/render_canvas.py
+#: fission180/render_configurations.py
+#: fission180/render_live.py
+msgid "There is nothing to render: no body of the design is visible."
+msgstr "Нечего визуализировать: в проекте нет видимых тел."
+
+#: fission180/render.py
+msgid "There is nothing to render: the visible bodies are empty."
+msgstr "Нечего визуализировать: видимые тела пусты."
+
+#: fission180/render.py
+msgid "There is too little space on the disk for the temporary files of this picture ({free} MB free, about {needed} MB needed in \"{folder}\"). Make space, or make the picture smaller."
+msgstr "На диске слишком мало места для временных файлов этого изображения (свободно {free} МБ, нужно около {needed} МБ в папке «{folder}»). Освободите место или уменьшите изображение."
+
+#: fission180/render.py
+msgid "This build of Fission 180 has no renderer yet. One can be unzipped into {user_folder} (where to get it: docs/fission180/render.md)."
+msgstr "В этой сборке Fission 180 пока нет модуля визуализации. Его можно распаковать в папку {user_folder} (где его взять: docs/fission180/render.md)."
+
+#: fission180/render.py
+msgid "This OpenEXR picture is damaged, or of a kind that is not read here: save it as .hdr."
+msgstr "Это изображение OpenEXR повреждено или его разновидность не поддерживается: сохраните его как .hdr."
+
+#: fission180/render.py
+msgid "This picture cannot be read ({error})."
+msgstr "Не удалось прочитать это изображение ({error})."
+
+#: fission180/render.py
+msgid "This picture cannot be read: {reason}."
+msgstr "Не удалось прочитать это изображение: {reason}."
+
+#: fission180/render.py
+msgid "unknown kind"
+msgstr "неизвестный тип"
+
+#: fission180/render.py
+msgid "Your computer does not let Fission 180 write there."
+msgstr "Компьютер не разрешает Fission 180 записывать туда."
+
+#: fission180/render_canvas.py
+msgid "a dialog is open"
+msgstr "открыто диалоговое окно"
+
+#: fission180/render_canvas.py
+msgid "a picture is being made"
+msgstr "создаётся изображение"
+
+#: fission180/render_canvas.py
+msgid "another design shows"
+msgstr "показан другой проект"
+
+#: fission180/render_canvas.py
+msgid "Back to the ordinary 3D view"
+msgstr "Возвращает обычный 3D-вид"
+
+#: fission180/render_canvas.py
+msgid "Finished  {time}   {paths} of {limit} light paths"
+msgstr "Готово  {time}   {paths} из {limit} световых путей"
+
+#: fission180/render_canvas.py
+msgid "In-canvas Render paused"
+msgstr "Визуализация в окне приостановлена"
+
+#: fission180/render_canvas.py
+msgid "In-canvas Render waits: {reason}"
+msgstr "Визуализация в окне ожидает: {reason}"
+
+#: fission180/render_canvas.py
+msgid "In-canvas Render: waits until the view rests"
+msgstr "Визуализация в окне: ожидание, пока вид не остановится"
+
+#: fission180/render_canvas.py
+msgid "made at {width} x {height} pixels"
+msgstr "рассчитано в размере {width} × {height} пикселей"
+
+#: fission180/render_canvas.py
+msgid "Paused  {time}   {paths} of {limit} light paths"
+msgstr "Пауза  {time}   {paths} из {limit} световых путей"
+
+#: fission180/render_canvas.py
+#: fission180/render_panels.py
+msgid "Picture saved: {path}"
+msgstr "Изображение сохранено: {path}"
+
+#: fission180/render_canvas.py
+msgid "Rendering  {time}   {paths} of {limit} light paths"
+msgstr "Визуализация  {time}   {paths} из {limit} световых путей"
+
+#: fission180/render_canvas.py
+msgid "Resume"
+msgstr "Продолжить"
+
+#: fission180/render_canvas.py
+msgid "Save Picture..."
+msgstr "Сохранить изображение…"
+
+#: fission180/render_canvas.py
+msgid "Save what the 3D view shows now as a file"
+msgstr "Сохраняет в файл то, что сейчас показано в 3D-виде"
+
+#: fission180/render_canvas.py
+msgid "Starting... {time}"
+msgstr "Запуск… {time}"
+
+#: fission180/render_canvas.py
+msgid "The processor is free; Resume goes on with the same picture"
+msgstr "Процессор свободен; «Продолжить» возобновляет расчёт того же изображения"
+
+#: fission180/render_canvas.py
+msgid "the time of a turntable is being measured"
+msgstr "измеряется время для поворотного стола"
+
+#: fission180/render_canvas.py
+msgid "There is no picture in the 3D view yet."
+msgstr "В 3D-виде пока нет изображения."
+
+#: fission180/render_configurations.py
+msgid "A camera for each: the small ones are shown as big as the big ones"
+msgstr "Своя камера для каждой: маленькие показаны такими же крупными, как большие"
+
+#: fission180/render_configurations.py
+#: fission180/render_panels.py
+msgid "As the 3D View"
+msgstr "Как в 3D-виде"
+
+#: fission180/render_configurations.py
+msgid "Choose at least one configuration to render."
+msgstr "Выберите хотя бы одну конфигурацию для визуализации."
+
+#: fission180/render_configurations.py
+msgid "Each Fills Its Picture"
+msgstr "По размеру изображения"
+
+#: fission180/render_configurations.py
+#: fission180/simulation_configurations.py
+msgid "Making a copy of the design"
+msgstr "Создание копии проекта"
+
+#: fission180/render_configurations.py
+msgid "Not made: {configurations}"
+msgstr "Не создано: {configurations}"
+
+#: fission180/render_configurations.py
+msgid "One camera for all: a part twice as long is twice as long in its picture"
+msgstr "Одна камера для всех: деталь вдвое длиннее и на изображении вдвое длиннее"
+
+#: fission180/render_configurations.py
+msgid "Reading {configuration}"
+msgstr "Чтение: {configuration}"
+
+#: fission180/render_configurations.py
+msgid "Saved {n} picture"
+msgid_plural "Saved {n} pictures"
+msgstr[0] "Сохранено {n} изображение"
+msgstr[1] "Сохранено {n} изображения"
+msgstr[2] "Сохранено {n} изображений"
+
+#: fission180/render_configurations.py
+msgid "Stopped: {n} of {count} pictures was saved."
+msgid_plural "Stopped: {n} of {count} pictures were saved."
+msgstr[0] "Остановлено: сохранено {n} изображение из {count}."
+msgstr[1] "Остановлено: сохранено {n} изображения из {count}."
+msgstr[2] "Остановлено: сохранено {n} изображений из {count}."
+
+#: fission180/render_configurations.py
+msgid "The design was closed: {n} of {count} pictures was saved."
+msgid_plural "The design was closed: {n} of {count} pictures were saved."
+msgstr[0] "Проект закрыт: сохранено {n} изображение из {count}."
+msgstr[1] "Проект закрыт: сохранено {n} изображения из {count}."
+msgstr[2] "Проект закрыт: сохранено {n} изображений из {count}."
+
+#: fission180/render_configurations.py
+msgid "The pictures could not be made ({error})."
+msgstr "Не удалось создать изображения ({error})."
+
+#: fission180/render_configurations.py
+msgid "The Same in All"
+msgstr "Одинаковый для всех"
+
+#: fission180/render_configurations.py
+msgid "There is no scale called {scale}."
+msgstr "Нет масштаба с именем «{scale}»."
+
+#: fission180/render_configurations.py
+msgid "These configurations have more than {count} million triangles together: render fewer of them at a time."
+msgstr "В этих конфигурациях вместе более {count} млн треугольников: визуализируйте меньше конфигураций за раз."
+
+#: fission180/render_configurations.py
+msgid "What the 3D view shows now, for all: what stands out of it is cut off"
+msgstr "То, что сейчас показано в 3D-виде, для всех: выходящее за пределы обрезается"
+
+#: fission180/render_core.py
+msgid "(the f-number)"
+msgstr "(f-число)"
+
+#: fission180/render_core.py
+msgid "A color is three numbers from 0 to 1 (red, green, blue), or #rrggbb."
+msgstr "Цвет задаётся тремя числами от 0 до 1 (красный, зелёный, синий) или в виде #rrggbb."
+
+#: fission180/render_core.py
+msgid "A color is written #rrggbb, for example #ffffff for white."
+msgstr "Цвет записывается в виде #rrggbb, например #ffffff для белого."
+
+#: fission180/render_core.py
+msgid "as fine as {quality}"
+msgstr "как качество «{quality}»"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Aspect Ratio"
+msgstr "Соотношение сторон"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+msgid "Camera"
+msgstr "Камера"
+
+#: fission180/render_core.py
+msgid "deg"
+msgstr "градусов"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Depth of Field"
+msgstr "Глубина резкости"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "Draft"
+msgstr "Черновое"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis_ui.py
+msgid "Environment"
+msgstr "Окружение"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Exposure"
+msgstr "Экспозиция"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "F-Number"
+msgstr "Диафрагма"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "Final"
+msgstr "Финальное"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Focal Length"
+msgstr "Фокусное расстояние"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Focus"
+msgstr "Фокус"
+
+#: fission180/render_core.py
+msgid "For a first look: seconds"
+msgstr "Для первого взгляда: несколько секунд"
+
+#: fission180/render_core.py
+msgid "Good for most pictures"
+msgstr "Подходит для большинства изображений"
+
+#: fission180/render_core.py
+#: fission180/render_lamps_ui.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Lamps"
+msgstr "Лампы"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Picture"
+msgstr "Изображение"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Reflections"
+msgstr "Отражения"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "rough"
+msgstr "грубое качество"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "Standard"
+msgstr "Стандартное"
+
+#: fission180/render_core.py
+msgctxt "steps of brightness of a camera"
+msgid "stops"
+msgstr "ступеней"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Surface Relief"
+msgstr "Рельеф поверхности"
+
+#: fission180/render_core.py
+msgid "The cleanest: glass and small lamps without specks"
+msgstr "Самое чистое: стекло и маленькие лампы без крапинок"
+
+#: fission180/render_core.py
+msgid "The picture can be {min_pixels} to {max_pixels} pixels wide and high."
+msgstr "Ширина и высота изображения могут быть от {min_pixels} до {max_pixels} пикселей."
+
+#: fission180/render_core.py
+msgid "The picture of the surroundings is said by its file."
+msgstr "Изображение окружения задаётся его файлом."
+
+#: fission180/render_core.py
+msgid "The picture's width and height are numbers of pixels."
+msgstr "Ширина и высота изображения — это число пикселей."
+
+#: fission180/render_core.py
+msgid "The point in focus is behind the camera: pick another one."
+msgstr "Точка фокуса находится позади камеры: выберите другую."
+
+#: fission180/render_core.py
+msgid "The point in focus is three numbers (x, y, z), or none for the design's middle."
+msgstr "Точка фокуса задаётся тремя числами (x, y, z); если её нет, берётся середина проекта."
+
+#: fission180/render_core.py
+msgid "The view has no direction."
+msgstr "У вида нет направления."
+
+#: fission180/render_core.py
+msgid "The view shows nothing: it has no size."
+msgstr "Вид ничего не показывает: у него нет размера."
+
+#: fission180/render_core.py
+msgid "There is no quality called {quality}: choose {names}."
+msgstr "Нет качества с именем «{quality}»: выберите одно из следующих: {names}."
+
+#: fission180/render_core.py
+msgid "There is no scene setting called {key}: they are {names}."
+msgstr "Нет настройки сцены с именем «{key}». Возможные настройки: {names}."
+
+#: fission180/render_core.py
+#: fission180/render_light.py
+msgid "{name} is between {low} and {high} {unit}."
+msgstr "{name}: значение должно быть от {low} до {high} {unit}."
+
+#: fission180/render_core.py
+msgid "{name} is on or off."
+msgstr "{name}: можно только включить или отключить."
+
+#: fission180/render_core.py
+msgid "{name} is one of: {choices}."
+msgstr "{name}: возможные значения: {choices}."
+
+#: fission180/render_core.py
+msgid "{width} x {height} is more than {limit} million pixels: more memory than most computers have free. Make it smaller."
+msgstr "{width} × {height} — это более {limit} млн пикселей: столько свободной памяти нет у большинства компьютеров. Уменьшите размер."
+
+#: fission180/render_images.py
+msgid "A clear sky and the sun: hard shadows"
+msgstr "Ясное небо и солнце: резкие тени"
+
+#: fission180/render_images.py
+msgid "A low, warm sun: long shadows"
+msgstr "Низкое тёплое солнце: длинные тени"
+
+#: fission180/render_images.py
+msgid "A white sky: soft shadows, true colours"
+msgstr "Белое небо: мягкие тени, верные цвета"
+
+#: fission180/render_images.py
+msgid "Cloudy Day"
+msgstr "Пасмурный день"
+
+#: fission180/render_images.py
+msgid "Dark Studio"
+msgstr "Тёмная студия"
+
+#: fission180/render_images.py
+msgid "Even White"
+msgstr "Ровный белый"
+
+#: fission180/render_images.py
+msgid "Evening Sun"
+msgstr "Вечернее солнце"
+
+#: fission180/render_images.py
+msgid "Light from behind in a dark room: bright edges"
+msgstr "Свет сзади в тёмной комнате: яркие края"
+
+#: fission180/render_images.py
+msgid "Light Tubes"
+msgstr "Световые трубки"
+
+#: fission180/render_images.py
+msgid "Long lamps above: shows the shape of shiny parts"
+msgstr "Длинные лампы сверху: подчёркивают форму блестящих деталей"
+
+#: fission180/render_images.py
+msgid "Soft lamps in a grey room: good for nearly everything"
+msgstr "Мягкие лампы в серой комнате: подходит почти для всего"
+
+#: fission180/render_images.py
+msgid "Studio Softboxes"
+msgstr "Студийные софтбоксы"
+
+#: fission180/render_images.py
+msgid "Sunny Day"
+msgstr "Солнечный день"
+
+#: fission180/render_images.py
+msgid "The renderer's picture cannot be read ({error})."
+msgstr "Изображение модуля визуализации не удалось прочитать ({error})."
+
+#: fission180/render_images.py
+msgid "The renderer's picture has no sensible size."
+msgstr "Изображение модуля визуализации имеет недопустимый размер."
+
+#: fission180/render_images.py
+msgid "The renderer's picture is an OpenEXR file of a kind not read here."
+msgstr "Изображение модуля визуализации — файл OpenEXR неподдерживаемой разновидности."
+
+#: fission180/render_images.py
+msgid "The renderer's picture is cut off."
+msgstr "Изображение модуля визуализации обрывается: файл неполный."
+
+#: fission180/render_images.py
+msgid "The renderer's picture is not an OpenEXR file."
+msgstr "Изображение модуля визуализации не является файлом OpenEXR."
+
+#: fission180/render_images.py
+msgid "The renderer's picture is packed in a way not read here ({packing})."
+msgstr "Изображение модуля визуализации упаковано неподдерживаемым способом ({packing})."
+
+#: fission180/render_images.py
+msgid "The same light from everywhere: no shadows to speak of"
+msgstr "Одинаковый свет со всех сторон: теней почти нет"
+
+#: fission180/render_images.py
+msgid "There is no environment called {key}."
+msgstr "Нет окружения с именем «{key}»."
+
+#: fission180/render_lamps_ui.py
+msgid "A large soft box gives soft shadows and a broad reflection"
+msgstr "Большой софтбокс даёт мягкие тени и широкое отражение"
+
+#: fission180/render_lamps_ui.py
+msgid "Add Soft Box"
+msgstr "Добавить софтбокс"
+
+#: fission180/render_lamps_ui.py
+msgid "Add Spot"
+msgstr "Добавить прожектор"
+
+#: fission180/render_lamps_ui.py
+msgid "Aimed At"
+msgstr "Направлена на"
+
+#: fission180/render_lamps_ui.py
+msgid "Click a point of the design to aim the lamp at it. The Environment shines too: set its Brightness in Scene Settings."
+msgstr "Щёлкните точку проекта, чтобы направить на неё лампу. Окружение тоже светит: его яркость задаётся в окне «Настройки сцены»."
+
+#: fission180/render_lamps_ui.py
+msgid "From the lamp to the point it is aimed at. Near: the light falls off fast"
+msgstr "Расстояние от лампы до точки, на которую она направлена. Вблизи свет быстро ослабевает"
+
+#: fission180/render_lamps_ui.py
+msgid "How big the spot's lamp is: small gives sharp shadows"
+msgstr "Размер лампы прожектора: маленькая даёт резкие тени"
+
+#: fission180/render_lamps_ui.py
+msgid "How high it stands: 0 at the horizon, 90 straight above"
+msgstr "Как высоко стоит лампа: 0 — на горизонте, 90 — прямо сверху"
+
+#: fission180/render_lamps_ui.py
+msgid "Lamp"
+msgstr "Лампа"
+
+#: fission180/render_lamps_ui.py
+msgid "No lamps yet: the light comes from the Environment alone. Add one."
+msgstr "Ламп пока нет: свет даёт только окружение. Добавьте лампу."
+
+#: fission180/render_lamps_ui.py
+msgctxt "a lamp shines"
+msgid "On"
+msgstr "Включена"
+
+#: fission180/render_lamps_ui.py
+msgid "The Lamp's Color"
+msgstr "Цвет лампы"
+
+#: fission180/render_lamps_ui.py
+msgid "The spot's cone of light, from edge to edge"
+msgstr "Конус света прожектора, от края до края"
+
+#: fission180/render_lamps_ui.py
+msgid "Where the lamp is aimed: 100 % alone makes white paper white there"
+msgstr "Там, куда направлена лампа: при 100 % она одна делает белую бумагу белой"
+
+#: fission180/render_lamps_ui.py
+msgid "Where the lamp stands, from the design's front to the right: 90 is its right side, 180 behind"
+msgstr "Где стоит лампа, считая от передней стороны проекта вправо: 90 — справа, 180 — сзади"
+
+#: fission180/render_lamps_ui.py
+msgid "⚠ There is nothing to light: no body of the design is visible."
+msgstr "⚠ Освещать нечего: в проекте нет видимых тел."
+
+#: fission180/render_light.py
+msgid "A lamp is a set of names and values."
+msgstr "Лампа задаётся набором имён и значений."
+
+#: fission180/render_light.py
+msgid "A lamp is one of: {kinds}."
+msgstr "Возможные типы ламп: {kinds}."
+
+#: fission180/render_light.py
+msgid "A scene can have {most} lamps."
+msgstr "Наибольшее число ламп в сцене: {most}."
+
+#: fission180/render_light.py
+msgid "Beam Angle"
+msgstr "Угол луча"
+
+#: fission180/render_light.py
+msgid "Height Angle"
+msgstr "Угол подъёма"
+
+#: fission180/render_light.py
+msgid "Lamp Size"
+msgstr "Размер лампы"
+
+#: fission180/render_light.py
+msgid "Soft Box"
+msgstr "Софтбокс"
+
+#: fission180/render_light.py
+msgctxt "a lamp with a cone of light"
+msgid "Spot"
+msgstr "Прожектор"
+
+#: fission180/render_light.py
+msgid "The .hdr picture has no sensible size."
+msgstr "Изображение .hdr имеет недопустимый размер."
+
+#: fission180/render_light.py
+msgid "The .hdr picture is cut off, or packed in the old way not read here."
+msgstr "Изображение .hdr обрывается или упаковано старым способом, который не поддерживается."
+
+#: fission180/render_light.py
+msgid "The .hdr picture is cut off."
+msgstr "Изображение .hdr обрывается: файл неполный."
+
+#: fission180/render_light.py
+msgid "The .hdr picture is damaged: its size cannot be read."
+msgstr "Изображение .hdr повреждено: не удалось прочитать его размер."
+
+#: fission180/render_light.py
+msgid "The lamps are a list."
+msgstr "Лампы задаются списком."
+
+#: fission180/render_light.py
+msgid "The picture gives no light: it is black in its upper half."
+msgstr "Изображение не даёт света: его верхняя половина чёрная."
+
+#: fission180/render_light.py
+msgid "The picture is not a Radiance (.hdr) file."
+msgstr "Изображение не является файлом Radiance (.hdr)."
+
+#: fission180/render_light.py
+msgid "The picture is too small."
+msgstr "Изображение слишком маленькое."
+
+#: fission180/render_light.py
+msgid "The point a lamp is aimed at is three numbers (x, y, z)."
+msgstr "Точка, на которую направлена лампа, задаётся тремя числами (x, y, z)."
+
+#: fission180/render_light.py
+msgid "There is no setting of a lamp called {key}: they are {names}."
+msgstr "Нет настройки лампы с именем «{key}». Возможные настройки: {names}."
+
+#: fission180/render_light.py
+msgid "This .hdr picture holds XYZ colors, which are not read here: save it as RGB."
+msgstr "Цвета в этом изображении .hdr записаны в XYZ, что не поддерживается: сохраните его в RGB."
+
+#: fission180/render_light.py
+msgid "This .hdr picture lies on its side, which is not read here."
+msgstr "Это изображение .hdr повёрнуто набок, что не поддерживается."
+
+#: fission180/render_panels.py
+msgid "A picture for each row of the table"
+msgstr "Изображение для каждой строки таблицы"
+
+#: fission180/render_panels.py
+msgid "A picture of all that is around (.hdr, .exr), a panorama or a photo. It is kept in the design"
+msgstr "Изображение всего, что вокруг (.hdr, .exr), панорама или фотография. Хранится в проекте"
+
+#: fission180/render_panels.py
+msgid "A thread that is not modeled looks smooth in it ({names}): to see the thread, edit its step and tick Modeled."
+msgstr "Несмоделированная резьба выглядит гладкой ({names}): чтобы увидеть резьбу, отредактируйте её шаг истории и включите «Моделировать»."
+
+#: fission180/render_panels.py
+msgid "Active Only ({active})"
+msgstr "Только активная ({active})"
+
+#: fission180/render_panels.py
+msgid "All ({count})"
+msgstr "Все ({count})"
+
+#: fission180/render_panels.py
+msgid "Background Color"
+msgstr "Цвет фона"
+
+#: fission180/render_panels.py
+msgid "Choose Picture..."
+msgstr "Выбрать изображение…"
+
+#: fission180/render_panels.py
+msgid "Click Generate Preview to see these settings on the design."
+msgstr "Нажмите «Сгенерировать предпросмотр», чтобы увидеть эти настройки на проекте."
+
+#: fission180/render_panels.py
+msgid "Configurations to Render"
+msgstr "Конфигурации для визуализации"
+
+#: fission180/render_panels.py
+msgid "Everything is sharp."
+msgstr "Всё резкое."
+
+#: fission180/render_panels.py
+msgid "Generate Preview"
+msgstr "Сгенерировать предпросмотр"
+
+#: fission180/render_panels.py
+msgid "Large"
+msgstr "Большое"
+
+#: fission180/render_panels.py
+msgid "Light and surroundings from a picture of yours"
+msgstr "Свет и окружение из вашего собственного изображения"
+
+#: fission180/render_panels.py
+msgid "Make a small picture of the design with these settings. A big design takes a while; you can go on meanwhile"
+msgstr "Создаёт небольшое изображение проекта с этими настройками. Для большого проекта нужно время; тем временем можно продолжать работу"
+
+#: fission180/render_panels.py
+msgctxt "size of a picture"
+msgid "Medium"
+msgstr "Среднее"
+
+#: fission180/render_panels.py
+msgid "No preview yet"
+msgstr "Предпросмотра пока нет"
+
+#: fission180/render_panels.py
+msgid "One more: the picture is twice as bright"
+msgstr "На единицу больше — изображение вдвое ярче"
+
+#: fission180/render_panels.py
+msgid "One picture: the design as it is now"
+msgstr "Одно изображение: проект в текущем состоянии"
+
+#: fission180/render_panels.py
+msgid "Only what is as far away as the point in focus is sharp"
+msgstr "Резко только то, что находится на том же расстоянии, что и точка фокуса"
+
+#: fission180/render_panels.py
+msgid "Own Picture"
+msgstr "Своё изображение"
+
+#: fission180/render_panels.py
+msgid "Picture Size"
+msgstr "Размер изображения"
+
+#: fission180/render_panels.py
+msgid "PNG picture (*.png);;JPEG picture (*.jpg *.jpeg)"
+msgstr "Изображение PNG (*.png);;Изображение JPEG (*.jpg *.jpeg)"
+
+#: fission180/render_panels.py
+msgid "Quality"
+msgstr "Качество"
+
+#: fission180/render_panels.py
+msgid "Reading the design for the picture"
+msgstr "Чтение проекта для изображения"
+
+#: fission180/render_panels.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Render"
+msgstr "Визуализация"
+
+#: fission180/render_panels.py
+#: fission180/simulation_molding_ui.py
+msgid "Reset to Default"
+msgstr "Вернуть значения по умолчанию"
+
+#: fission180/render_panels.py
+msgid "Save the Picture"
+msgstr "Сохранить изображение"
+
+#: fission180/render_panels.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Scene Settings"
+msgstr "Настройки сцены"
+
+#: fission180/render_panels.py
+msgid "Short: a wide angle, strong perspective. Long: a flat, calm picture"
+msgstr "Короткое: широкий угол, сильная перспектива. Длинное: плоское, спокойное изображение"
+
+#: fission180/render_panels.py
+msgid "Size in the Pictures"
+msgstr "Размер на изображениях"
+
+#: fission180/render_panels.py
+msgid "Small"
+msgstr "Маленькое"
+
+#: fission180/render_panels.py
+msgid "Solid Color"
+msgstr "Сплошной цвет"
+
+#: fission180/render_panels.py
+msgid "Square 1:1"
+msgstr "Квадрат 1:1"
+
+#: fission180/render_panels.py
+msgid "Stop making the picture: nothing is saved"
+msgstr "Останавливает создание изображения: ничего не сохраняется"
+
+#: fission180/render_panels.py
+msgid "Stop making the small picture"
+msgstr "Останавливает создание небольшого изображения"
+
+#: fission180/render_panels.py
+msgid "The 3D view shows these settings (In-canvas Render)."
+msgstr "3D-вид показывает эти настройки («Визуализация в окне»)."
+
+#: fission180/render_panels.py
+msgid "The background is left out: the picture can be laid on another one"
+msgstr "Фон не включается: изображение можно наложить на другое"
+
+#: fission180/render_panels.py
+msgid "The background's color"
+msgstr "Цвет фона"
+
+#: fission180/render_panels.py
+msgid "The design stands on a floor that shows its shadow"
+msgstr "Проект стоит на полу, на котором видна его тень"
+
+#: fission180/render_panels.py
+msgid "The design stays on its configuration."
+msgstr "Проект остаётся в своей конфигурации."
+
+#: fission180/render_panels.py
+msgid "The design's middle. Click a point of the design to focus on it."
+msgstr "Середина проекта. Щёлкните точку проекта, чтобы сфокусироваться на ней."
+
+#: fission180/render_panels.py
+msgid "The Design's Surroundings"
+msgstr "Окружение проекта"
+
+#: fission180/render_panels.py
+msgid "The floor is polished: it mirrors the design"
+msgstr "Пол отполирован: в нём отражается проект"
+
+#: fission180/render_panels.py
+msgid "The lens' opening: 2 blurs much, 16 little. A real lens: near and small things blur more"
+msgstr "Отверстие объектива: 2 размывает сильно, 16 — слабо. Как у настоящего объектива, близкое и мелкое размывается сильнее"
+
+#: fission180/render_panels.py
+msgid "The picture goes on being made and is shown when it is saved."
+msgstr "Создание изображения продолжается; оно будет показано, когда сохранится."
+
+#: fission180/render_panels.py
+msgid "The picture goes on being made; you are told when it is saved."
+msgstr "Создание изображения продолжается; когда оно сохранится, появится сообщение."
+
+#: fission180/render_panels.py
+msgid "The picture shows the bodies as the 3D view shows them now, with the light and background of Scene Settings ({scene})."
+msgstr "Изображение показывает тела такими, какими они сейчас видны в 3D-виде, со светом и фоном из окна «Настройки сцены» ({scene})."
+
+#: fission180/render_panels.py
+msgid "The picture was not made: {message}"
+msgstr "Изображение не создано: {message}"
+
+#: fission180/render_panels.py
+msgid "The pictures were stopped before the first was made: another command was started."
+msgstr "Создание изображений остановлено до того, как было готово первое: запущена другая команда."
+
+#: fission180/render_panels.py
+msgid "Tick the rows a picture is made of"
+msgstr "Отметьте строки, для которых нужно создать изображение"
+
+#: fission180/render_panels.py
+msgid "Transparent Background"
+msgstr "Прозрачный фон"
+
+#: fission180/render_panels.py
+msgid "Very Large (4K)"
+msgstr "Очень большое (4K)"
+
+#: fission180/render_panels.py
+msgid "Wood, knurls, carbon, leather and brushed metal have real heights, not only colors"
+msgstr "У дерева, накатки, карбона, кожи и шлифованного металла появляется настоящий рельеф, а не только цвет"
+
+#: fission180/render_panels.py
+msgid "{n} of {count}..."
+msgstr "{n} из {count}…"
+
+#: fission180/render_panels.py
+msgid "{n} picture, {base}-<configuration>.png: exactly as the 3D view stands now."
+msgid_plural "{n} pictures, {base}-<configuration>.png: exactly as the 3D view stands now."
+msgstr[0] "{n} изображение, {base}-<configuration>.png: точно так, как сейчас показывает 3D-вид."
+msgstr[1] "{n} изображения, {base}-<configuration>.png: точно так, как сейчас показывает 3D-вид."
+msgstr[2] "{n} изображений, {base}-<configuration>.png: точно так, как сейчас показывает 3D-вид."
+
+#: fission180/render_panels.py
+msgid "{n} picture, {base}-<configuration>.png: from the side the 3D view shows now; the camera moves until each fills its picture."
+msgid_plural "{n} pictures, {base}-<configuration>.png: from the side the 3D view shows now; the camera moves until each fills its picture."
+msgstr[0] "{n} изображение, {base}-<configuration>.png: с той стороны, которую сейчас показывает 3D-вид; камера перемещается так, чтобы каждая конфигурация заполняла своё изображение."
+msgstr[1] "{n} изображения, {base}-<configuration>.png: с той стороны, которую сейчас показывает 3D-вид; камера перемещается так, чтобы каждая конфигурация заполняла своё изображение."
+msgstr[2] "{n} изображений, {base}-<configuration>.png: с той стороны, которую сейчас показывает 3D-вид; камера перемещается так, чтобы каждая конфигурация заполняла своё изображение."
+
+#: fission180/render_panels.py
+msgid "{n} picture, {base}-<configuration>.png: from the side the 3D view shows now; the camera stands where all of them fit in, so a longer part is longer in its picture."
+msgid_plural "{n} pictures, {base}-<configuration>.png: from the side the 3D view shows now; the camera stands where all of them fit in, so a longer part is longer in its picture."
+msgstr[0] "{n} изображение, {base}-<configuration>.png: с той стороны, которую сейчас показывает 3D-вид; камера стоит так, чтобы помещались все, поэтому более длинная деталь и на изображении длиннее."
+msgstr[1] "{n} изображения, {base}-<configuration>.png: с той стороны, которую сейчас показывает 3D-вид; камера стоит так, чтобы помещались все, поэтому более длинная деталь и на изображении длиннее."
+msgstr[2] "{n} изображений, {base}-<configuration>.png: с той стороны, которую сейчас показывает 3D-вид; камера стоит так, чтобы помещались все, поэтому более длинная деталь и на изображении длиннее."
+
+#: fission180/render_panels.py
+msgid ""
+"{path}\n"
+"{width} x {height} pixels"
+msgstr ""
+"{path}\n"
+"{width} × {height} пикселей"
+
+#: fission180/render_panels.py
+msgid "{point}. Click a point of the design to focus on it."
+msgstr "{point}. Щёлкните точку проекта, чтобы сфокусироваться на ней."
+
+#: fission180/render_panels.py
+msgid "⚠ Out of date: something was changed since. Click Generate Preview for a new one."
+msgstr "⚠ Устарело: с тех пор что-то изменилось. Нажмите «Сгенерировать предпросмотр», чтобы создать новый."
+
+#: fission180/render_panels.py
+#: fission180/render_turntable_ui.py
+msgid "⚠ There is a file with this name already. Click OK again to replace it."
+msgstr "⚠ Файл с таким именем уже есть. Нажмите «ОК» ещё раз, чтобы заменить его."
+
+#: fission180/render_panels.py
+msgid "⚠ {n} file with this name is there already. Click OK again to replace it."
+msgid_plural "⚠ {n} files with these names are there already. Click OK again to replace them."
+msgstr[0] "⚠ {n} файл с таким именем уже есть. Нажмите «ОК» ещё раз, чтобы заменить его."
+msgstr[1] "⚠ {n} файла с такими именами уже есть. Нажмите «ОК» ещё раз, чтобы заменить их."
+msgstr[2] "⚠ {n} файлов с такими именами уже есть. Нажмите «ОК» ещё раз, чтобы заменить их."
+
+#: fission180/render_surroundings.py
+msgid "Pictures (*.hdr *.exr *.jpg *.jpeg *.png *.tif *.tiff *.webp *.bmp);;All files (*)"
+msgstr "Изображения (*.hdr *.exr *.jpg *.jpeg *.png *.tif *.tiff *.webp *.bmp);;Все файлы (*)"
+
+#: fission180/render_surroundings.py
+msgid "What is around the design. Drag it left or right to turn it"
+msgstr "То, что окружает проект. Перетащите влево или вправо, чтобы повернуть"
+
+#: fission180/render_turntable.py
+msgid "A turntable has {fewest} to {most} pictures."
+msgstr "Число изображений поворотного стола должно быть от {fewest} до {most}."
+
+#: fission180/render_turntable.py
+msgid "A turntable is one of: {kinds}."
+msgstr "Возможные виды поворотного стола: {kinds}."
+
+#: fission180/render_turntable.py
+msgid "A turntable with this name is being made now: choose another name."
+msgstr "Поворотный стол с таким именем уже создаётся: выберите другое имя."
+
+#: fission180/render_turntable.py
+msgid "A video can be at most {max_width} x {max_height} pixels (larger ones do not play in Windows' players)."
+msgstr "Размер видео может быть не более {max_width} × {max_height} пикселей (более крупные не воспроизводятся проигрывателями Windows)."
+
+#: fission180/render_turntable.py
+msgid "A video shows 1 to 120 pictures a second."
+msgstr "Видео показывает от 1 до 120 изображений в секунду."
+
+#: fission180/render_turntable.py
+msgid "Pictures (PNG)"
+msgstr "Изображения (PNG)"
+
+#: fission180/render_turntable.py
+msgid "Rendering picture {number} of {count}"
+msgstr "Визуализация изображения {number} из {count}"
+
+#: fission180/render_turntable.py
+msgid "Say where to save the turntable."
+msgstr "Укажите, куда сохранить результат поворотного стола."
+
+#: fission180/render_turntable.py
+#: fission180/simulation_setup_core.py
+msgid "Stopped"
+msgstr "Остановлено"
+
+#: fission180/render_turntable.py
+msgid "Stopped: nothing was saved."
+msgstr "Остановлено: ничего не сохранено."
+
+#: fission180/render_turntable.py
+msgid "The number of pictures is a whole number."
+msgstr "Число изображений должно быть целым."
+
+#: fission180/render_turntable.py
+msgid "The turntable could not be started."
+msgstr "Не удалось запустить поворотный стол."
+
+#: fission180/render_turntable.py
+msgid "There is a file called \"{path}\": the pictures need a folder. Give another name."
+msgstr "Файл с именем «{path}» уже есть, а для изображений нужна папка. Введите другое имя."
+
+#: fission180/render_turntable.py
+msgid "Video (MP4)"
+msgstr "Видео (MP4)"
+
+#: fission180/render_turntable_core.py
+msgid "{n} hour {minutes} minutes"
+msgid_plural "{n} hours {minutes} minutes"
+msgstr[0] "{n} час {minutes} мин"
+msgstr[1] "{n} часа {minutes} мин"
+msgstr[2] "{n} часов {minutes} мин"
+
+#: fission180/render_turntable_core.py
+msgid "{n} second"
+msgid_plural "{n} seconds"
+msgstr[0] "{n} секунда"
+msgstr[1] "{n} секунды"
+msgstr[2] "{n} секунд"
+
+#: fission180/render_turntable_ui.py
+msgid "A Folder for the Pictures"
+msgstr "Папка для изображений"
+
+#: fission180/render_turntable_ui.py
+msgid "About {time}: {n} picture, {each} each"
+msgid_plural "About {time}: {n} pictures, {each} each"
+msgstr[0] "Примерно {time}: {n} изображение, на каждое — {each}"
+msgstr[1] "Примерно {time}: {n} изображения, на каждое — {each}"
+msgstr[2] "Примерно {time}: {n} изображений, на каждое — {each}"
+
+#: fission180/render_turntable_ui.py
+msgctxt "how long it takes"
+msgid "Length"
+msgstr "Длительность"
+
+#: fission180/render_turntable_ui.py
+msgid "Making a small piece to see how long it takes..."
+msgstr "Создаётся небольшой фрагмент, чтобы оценить время…"
+
+#: fission180/render_turntable_ui.py
+msgid "MP4 video (*.mp4)"
+msgstr "Видео MP4 (*.mp4)"
+
+#: fission180/render_turntable_ui.py
+msgid "Output"
+msgstr "Вывод"
+
+#: fission180/render_turntable_ui.py
+msgid "Save the Turntable"
+msgstr "Сохранить поворотный стол"
+
+#: fission180/render_turntable_ui.py
+msgid "The design turns once round; camera and light stand still, as the 3D view and Scene Settings have them."
+msgstr "Проект делает один оборот; камера и свет неподвижны, как в 3D-виде и в окне «Настройки сцены»."
+
+#: fission180/render_turntable_ui.py
+msgid "The pictures go into a folder of this name."
+msgstr "Изображения сохраняются в папку с этим именем."
+
+#: fission180/render_turntable_ui.py
+msgid "The video can be played round and round."
+msgstr "Видео можно воспроизводить по кругу."
+
+#: fission180/render_turntable_ui.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Turntable"
+msgstr "Поворотный стол"
+
+#: fission180/render_turntable_ui.py
+msgid "{count} a second"
+msgstr "{count} в секунду"
+
+#: fission180/render_turntable_ui.py
+msgid ""
+"{path}\n"
+"{n} picture, {width} x {height} pixels"
+msgid_plural ""
+"{path}\n"
+"{n} pictures, {width} x {height} pixels"
+msgstr[0] ""
+"{path}\n"
+"{n} изображение, {width} × {height} пикселей"
+msgstr[1] ""
+"{path}\n"
+"{n} изображения, {width} × {height} пикселей"
+msgstr[2] ""
+"{path}\n"
+"{n} изображений, {width} × {height} пикселей"
+
+#: fission180/render_turntable_ui.py
+msgid "{time} left"
+msgstr "Осталось: {time}"
+
+#: fission180/render_turntable_ui.py
+msgid "⚠ There is a turntable's pictures in this folder already. Click OK again to replace it."
+msgstr "⚠ В этой папке уже есть изображения поворотного стола. Нажмите «ОК» ещё раз, чтобы заменить их."
+
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "In-canvas Render"
+msgstr "Визуализация в окне"
+
+#: fission180/render_ui.py
+msgid "Light, background, ground and camera of the design's pictures"
+msgstr "Свет, фон, пол и камера для изображений проекта"
+
+#: fission180/render_ui.py
+msgid "Make a photo-like picture of the design as the 3D view shows it"
+msgstr "Создаёт фотореалистичное изображение проекта таким, каким его показывает 3D-вид"
+
+#: fission180/render_ui.py
+msgid "Open a design first: the Render workspace works on a design."
+msgstr "Сначала откройте проект: рабочее пространство «Визуализация» работает с проектом."
+
+#: fission180/render_ui.py
+msgid "Pictures or a video of the design turning once round"
+msgstr "Изображения или видео, где проект делает один оборот"
+
+#: fission180/render_ui.py
+msgid "Render Workspace"
+msgstr "Рабочее пространство «Визуализация»"
+
+#: fission180/render_ui.py
+msgid "Show the photo-like picture in the 3D view itself, finer from second to second"
+msgstr "Показывает фотореалистичное изображение прямо в 3D-виде; оно уточняется с каждой секундой"
+
+#: fission180/render_ui.py
+msgid "Soft boxes and spots placed round the design"
+msgstr "Софтбоксы и прожекторы, расставленные вокруг проекта"
+
+#: fission180/render_ui.py
+msgid "Switch to the Render workspace: photo-like pictures of the design"
+msgstr "Переходит в рабочее пространство «Визуализация»: фотореалистичные изображения проекта"
+
+#: fission180/render_ui.py
+msgid "The picture is in the 3D view of Fission's window: the headset does not show it. Render makes one that it shows."
+msgstr "Изображение находится в 3D-виде окна Fission: в шлеме его не видно. Команда «Визуализация» создаёт изображение, которое видно и в шлеме."
+
+#: fission180/section.py
+#: fission180/section_ui.py
+msgid "From Body"
+msgstr "Как у тела"
+
+#: fission180/section.py
+msgid "The plane or face of this section is gone. Edit it and pick one."
+msgstr "Плоскости или грани этого сечения больше нет. Отредактируйте его и выберите другую."
+
+#: fission180/section_ui.py
+msgid "Click a plane or a flat face to cut along"
+msgstr "Щёлкните плоскость или плоскую грань, по которой нужно рассечь проект"
+
+#: fission180/section_ui.py
+msgid "Click a plane or a flat face to cut along."
+msgstr "Щёлкните плоскость или плоскую грань, по которой нужно рассечь проект."
+
+#: fission180/section_ui.py
+msgid "Cut away the other side"
+msgstr "Срезает другую сторону"
+
+#: fission180/section_ui.py
+#: fission180/surface_analysis_ui.py
+msgid "Edit {analysis}"
+msgstr "Редактировать: {analysis}"
+
+#: fission180/section_ui.py
+msgid "Section Color"
+msgstr "Цвет сечения"
+
+#: fission180/section_ui.py
+msgid "Show Hatch"
+msgstr "Показать штриховку"
+
+#: fission180/section_ui.py
+msgid "Show the design cut along a plane (select an analysis first to edit it)"
+msgstr "Показывает проект рассечённым по плоскости (чтобы отредактировать анализ, сначала выберите его)"
+
+#: fission180/view_edit_ui.py
+msgid "Edit the step that made the face or edge under the mouse, or the sketch: the design is rolled back to it while its dialog is open (a double-click on it does the same)"
+msgstr "Редактирует шаг, создавший грань или ребро под указателем, либо эскиз: пока открыто его диалоговое окно, проект откатывается к этому шагу (то же делает двойной щелчок)"
+
+#: fission180/view_effects.py
+msgid "a phone's or tablet's graphics cannot draw it"
+msgstr "графика телефона или планшета не может это отобразить"
+
+#: fission180/view_effects.py
+msgid "Fission 180 stopped while it was first drawn on this computer"
+msgstr "Fission 180 аварийно завершился при первом отображении на этом компьютере"
+
+#: fission180/view_effects.py
+msgid "the headset draws the design itself"
+msgstr "шлем сам отображает проект"
+
+#: fission180/view_effects.py
+msgid "this graphics card takes {seconds} seconds for one picture of it"
+msgstr "на одно изображение с ним эта видеокарта тратит {seconds} с"
+
+#: fission180/view_effects_gl.py
+msgid "a trial picture came out wrong ({place}: {seen}, not {expected})"
+msgstr "пробное изображение получилось неверным ({place}: {seen} вместо {expected})"
+
+#: fission180/view_effects_gl.py
+msgid "the background"
+msgstr "фон"
+
+#: fission180/view_effects_gl.py
+msgid "the camera's matrix has no inverse"
+msgstr "у матрицы камеры нет обратной"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics card refuses a {width} x {height} buffer (0x{code})"
+msgstr "видеокарта отклоняет буфер {width} × {height} (0x{code})"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver cannot put its shader together ({name})"
+msgstr "графический драйвер не может собрать шейдер ({name})"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver does not take its shader"
+msgstr "графический драйвер не принимает шейдер"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver reports error 0x{code}"
+msgstr "графический драйвер сообщает об ошибке 0x{code}"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver reports error 0x{code} in a trial picture"
+msgstr "графический драйвер сообщает об ошибке 0x{code} на пробном изображении"
+
+#: fission180/view_effects_gl.py
+msgid "the ground"
+msgstr "пол"
+
+#: fission180/view_effects_gl.py
+msgid "the view's depth cannot be read"
+msgstr "не удалось прочитать глубину вида"
+
+#: fission180/view_fit_ui.py
+msgid "Come closer to the middle of the view (Ctrl++)"
+msgstr "Приближает к середине вида (Ctrl++)"
+
+#: fission180/view_fit_ui.py
+msgid "Fit the design (or the sketch being edited) to the view"
+msgstr "Вписывает в окно проект (или редактируемый эскиз)"
+
+#: fission180/view_fit_ui.py
+msgid "Go back from the middle of the view (Ctrl+-)"
+msgstr "Отдаляет от середины вида (Ctrl+-)"
+
+#: fission180/view_fit_ui.py
+msgid "There is no 3D view to fit."
+msgstr "Нет 3D-вида, в который можно вписать проект."
+
+#: fission180/view_fit_ui.py
+msgid "Zoom In"
+msgstr "Приблизить"
+
+#: fission180/view_fit_ui.py
+msgid "Zoom Out"
+msgstr "Отдалить"
+
+#: fission180/view_ui.py
+msgid ""
+"Hologram\n"
+"Show the bodies as see-through holograms"
+msgstr ""
+"Голограмма\n"
+"Показывает тела как полупрозрачные голограммы"
+
+#: fission180/view_ui.py
+msgid "Open a design first: the View workspace shows a design's bodies."
+msgstr "Сначала откройте проект: рабочее пространство «Вид» показывает тела проекта."
+
+#: fission180/view_ui.py
+msgid "VIEW ▾"
+msgstr "ВИД ▾"
+
+#: fission180/view_ui.py
+#: fission180/vr_view.py
+msgid "VR"
+msgstr "VR"
+
+#: fission180/view_ui.py
+msgid ""
+"Workspace\n"
+"Go back to Design or another workspace (Esc: Design)"
+msgstr ""
+"Рабочее пространство\n"
+"Возвращает в «Проектирование» или другое рабочее пространство (Esc: «Проектирование»)"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "BACK"
+msgstr "СЗАДИ"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "BOTTOM"
+msgstr "СНИЗУ"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "FRONT"
+msgstr "СПЕРЕДИ"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "LEFT"
+msgstr "СЛЕВА"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "RIGHT"
+msgstr "СПРАВА"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "TOP"
+msgstr "СВЕРХУ"
+
+#: fission180/viewcube_ui.py
+msgid "Fixed Distance"
+msgstr "Фиксированное расстояние"
+
+#: fission180/viewcube_ui.py
+msgid "Go Home"
+msgstr "Исходный вид"
+
+#: fission180/viewcube_ui.py
+msgid "Reset Front"
+msgstr "Сбросить вид спереди"
+
+#: fission180/viewcube_ui.py
+msgid "Reset Home"
+msgstr "Сбросить исходный вид"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Back"
+msgstr "Сделать текущий вид видом сзади"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Bottom"
+msgstr "Сделать текущий вид видом снизу"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Front"
+msgstr "Сделать текущий вид видом спереди"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Home"
+msgstr "Сделать текущий вид исходным"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Left"
+msgstr "Сделать текущий вид видом слева"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Right"
+msgstr "Сделать текущий вид видом справа"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Top"
+msgstr "Сделать текущий вид видом сверху"
+
+#: fission180/viewcube_ui.py
+msgid "Show or hide the ViewCube in the top-right corner of the view (Ctrl+Alt+V)"
+msgstr "Показывает или скрывает видовой куб в правом верхнем углу вида (Ctrl+Alt+V)"
+
+#: fission180/viewcube_ui.py
+msgid "Show/Hide ViewCube"
+msgstr "Показать/Скрыть видовой куб"
+
+#: fission180/viewports_ui.py
+msgid "Click in the design's 3D view first."
+msgstr "Сначала щёлкните в 3D-виде проекта."
+
+#: fission180/viewports_ui.py
+msgid "Four views: Top, Front, Right and 3D"
+msgstr "Показывает четыре вида: сверху, спереди, справа и 3D"
+
+#: fission180/viewports_ui.py
+msgid "Multiple Views on / off"
+msgstr "Несколько видов вкл/выкл"
+
+#: fission180/viewports_ui.py
+msgid "One 3D view"
+msgstr "Один 3D-вид"
+
+#: fission180/viewports_ui.py
+msgid "Show the design in four views (Top, Front, Right, 3D), or one again"
+msgstr "Показывает проект в четырёх видах (сверху, спереди, справа, 3D) или снова в одном"
+
+#: fission180/viewports_ui.py
+msgid "Two 3D views one above the other"
+msgstr "Показывает два 3D-вида один над другим"
+
+#: fission180/viewports_ui.py
+msgid "Two 3D views side by side"
+msgstr "Показывает два 3D-вида рядом"

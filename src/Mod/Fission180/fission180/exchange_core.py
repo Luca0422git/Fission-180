@@ -31,6 +31,7 @@ components"; the guesses are marked in the parity doc):
 import re
 
 from .ecad import files as electronics_files
+from .i18n import tfmt, tjoin, tr, trn
 
 ASSEMBLY = "assembly"
 PART = "part"
@@ -48,11 +49,11 @@ CAD_EXTENSIONS = STEP_EXTENSIONS + IGES_EXTENSIONS + SAT_EXTENSIONS
 MESH_EXTENSIONS = (".stl", ".obj", ".3mf", ".ply", ".fbx", ".usdz", ".usda", ".usdc", ".usd")
 DESIGN_EXTENSION = ".fcstd"
 NOT_READ = {
-    ".sab": "SAB is the binary form of SAT (ACIS), which is not published. Save the part as STEP "
-    "in the other program.",
-    ".smt": "SMT is Autodesk's own format; save the part as STEP in the other program.",
-    ".f3d": "F3D is Fusion's own archive; export the design from Fusion as STEP.",
-    ".dwg": "DWG is a drawing: use INSERT > Insert DXF, which takes DWG files too, in a new design.",
+    ".sab": tr("SAB is the binary form of SAT (ACIS), which is not published. Save the part as STEP "
+    "in the other program."),
+    ".smt": tr("SMT is Autodesk's own format; save the part as STEP in the other program."),
+    ".f3d": tr("F3D is Fusion's own archive; export the design from Fusion as STEP."),
+    ".dwg": tr("DWG is a drawing: use INSERT > Insert DXF, which takes DWG files too, in a new design."),
 }
 
 
@@ -95,9 +96,20 @@ def file_kind(path):
         return "electronics"
     if ext in NOT_READ:
         raise ExchangeError(NOT_READ[ext])
+    if ext:
+        raise ExchangeError(
+            tr(
+                "Fission 180 opens designs (.FCStd), STEP (.step, .stp), IGES (.iges, .igs), SAT (.sat) and "
+                "mesh (.stl, .obj, .3mf, .ply, .fbx, .usdz, .usda) files and KiCad projects (.kicad_pro), "
+                "not {ending}.",
+                ending=ext,
+            )
+        )
     raise ExchangeError(
-        "Fission 180 opens designs (.FCStd), STEP (.step, .stp), IGES (.iges, .igs), SAT (.sat) and "
-        "mesh (.stl, .obj, .3mf, .ply, .fbx, .usdz, .usda) files and KiCad projects (.kicad_pro)%s." % ((", not %s" % ext) if ext else "")
+        tr(
+            "Fission 180 opens designs (.FCStd), STEP (.step, .stp), IGES (.iges, .igs), SAT (.sat) and "
+            "mesh (.stl, .obj, .3mf, .ply, .fbx, .usdz, .usda) files and KiCad projects (.kicad_pro)."
+        )
     )
 
 
@@ -182,11 +194,11 @@ def body_labels(count, at_root=False, part_name=None, names=()):
 def describe(comps, instances, solids, name):
     parts = []
     if comps:
-        parts.append("%d component%s" % (comps, "" if comps == 1 else "s"))
+        parts.append(trn("{n} component", "{n} components", comps))
     if instances:
-        parts.append("%d cop%s" % (instances, "y" if instances == 1 else "ies"))
-    parts.append("%d bod%s" % (solids, "y" if solids == 1 else "ies"))
-    return "%s: %s" % (name, ", ".join(parts))
+        parts.append(trn("{n} copy", "{n} copies", instances))
+    parts.append(trn("{n} body", "{n} bodies", solids))
+    return tfmt("{name}: {parts}", name=name, parts=tjoin(", ", parts))
 
 
 # -- export ---------------------------------------------------------------------------------
@@ -207,16 +219,16 @@ EXPORT_TYPES = [
     ("DWG", ".dwg", "dwg"),
     # Fusion's first type, its archive (.f3d): the whole design with its timeline, sketches,
     # parameters and hidden bodies, in one file to send. Fission 180's is its design file.
-    ("Fission 180 Design", ".FCStd", "design"),
+    (tr("Fission 180 Design"), ".FCStd", "design"),
 ]
 CAD_KINDS = ("step", "iges", "sat")
 FLAT_KINDS = ("dxf", "dwg")
 DESIGN_KINDS = ("design",)
 
 DWG_NONE = (
-    "DWG is AutoCAD's own format: a free program has to write it, and none is installed (the ODA "
+    tr("DWG is AutoCAD's own format: a free program has to write it, and none is installed (the ODA "
     "File Converter, LibreDWG or QCAD). Get a DWG Converter helps you to one, or export DXF: "
-    "AutoCAD and every other CAD program open DXF too."
+    "AutoCAD and every other CAD program open DXF too.")
 )
 
 
@@ -224,14 +236,14 @@ def export_kind(label):
     for entry in EXPORT_TYPES:
         if entry[0] == label:
             return entry[2]
-    raise ExchangeError("Unknown type: %s" % label)
+    raise ExchangeError(tr("Unknown type: {type}", type=label))
 
 
 def export_extension(label):
     for entry in EXPORT_TYPES:
         if entry[0] == label:
             return entry[1]
-    raise ExchangeError("Unknown type: %s" % label)
+    raise ExchangeError(tr("Unknown type: {type}", type=label))
 
 
 def mirror_plan(units):

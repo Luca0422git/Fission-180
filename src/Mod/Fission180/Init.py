@@ -11,6 +11,17 @@ except Exception as _exc:
 
     FreeCAD.Console.PrintWarning("[Fission 180] names saved by SciForge: %s\n" % _exc)
 
+# The window's language (fission180/language_choice.py): settled once the settings are there and before FreeCAD reads
+# which language its own windows are in, which it does when its window is made.
+try:
+    from fission180 import i18n as _i18n
+
+    _i18n.language()
+except Exception as _exc:
+    import FreeCAD
+
+    FreeCAD.Console.PrintWarning("[Fission 180] the window's language: %s\n" % _exc)
+
 # FreeCAD changes the countersink or counterbore of some tapped holes while a design opens: put
 # back as saved, before anything is computed (fission180/hole_heads.py).
 try:

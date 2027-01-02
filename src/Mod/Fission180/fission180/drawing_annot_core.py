@@ -22,7 +22,8 @@ every computer and in the DXF.
 import math
 from xml.sax.saxutils import escape
 
-from .drawing_core import FONT, FONT_SIZE
+from .drawing_core import FONT, FONT_SIZE, letter_count
+from .i18n import tr
 
 LINE = 0.25  # line width of annotations (mm)
 TEXT = 3.5  # text height (mm)
@@ -32,20 +33,20 @@ CHAR_WIDTH = 0.66  # average character width / text height (osifont: 0.62)
 
 # Fusion's Feature Control Frame characteristics (ISO 1101 / ASME Y14.5).
 CHARACTERISTICS = (
-    ("position", "Position"),
-    ("concentricity", "Concentricity"),
-    ("symmetry", "Symmetry"),
-    ("parallelism", "Parallelism"),
-    ("perpendicularity", "Perpendicularity"),
-    ("angularity", "Angularity"),
-    ("cylindricity", "Cylindricity"),
-    ("flatness", "Flatness"),
-    ("circularity", "Circularity"),
-    ("straightness", "Straightness"),
-    ("profile_surface", "Profile of a Surface"),
-    ("profile_line", "Profile of a Line"),
-    ("circular_runout", "Circular Runout"),
-    ("total_runout", "Total Runout"),
+    ("position", tr("Position", about="geometric tolerance")),
+    ("concentricity", tr("Concentricity")),
+    ("symmetry", tr("Symmetry")),
+    ("parallelism", tr("Parallelism")),
+    ("perpendicularity", tr("Perpendicularity")),
+    ("angularity", tr("Angularity")),
+    ("cylindricity", tr("Cylindricity")),
+    ("flatness", tr("Flatness")),
+    ("circularity", tr("Circularity")),
+    ("straightness", tr("Straightness")),
+    ("profile_surface", tr("Profile of a Surface")),
+    ("profile_line", tr("Profile of a Line")),
+    ("circular_runout", tr("Circular Runout")),
+    ("total_runout", tr("Total Runout")),
 )
 CHARACTERISTIC_NAMES = tuple(c[0] for c in CHARACTERISTICS)
 # the Unicode characters for the symbols (Miscellaneous Technical block): the text a
@@ -69,19 +70,19 @@ CHARACTERISTIC_CHARS = {
 DIAMETER_CHAR = "\u2300"
 # characteristics that take no datum (form tolerances)
 FORM_ONLY = ("cylindricity", "flatness", "circularity", "straightness")
-MODIFIERS = (("", "None"), ("M", "Maximum material (M)"), ("L", "Least material (L)"))
+MODIFIERS = (("", tr("None", about="no column, rule, symmetry, tolerance or material condition")), ("M", tr("Maximum material (M)")), ("L", tr("Least material (L)")))
 
 SURFACE_KINDS = (
-    ("basic", "Basic"),
-    ("removal", "Material removal required"),
-    ("no_removal", "Material removal prohibited"),
+    ("basic", tr("Basic", about="surface texture symbol")),
+    ("removal", tr("Material removal required")),
+    ("no_removal", tr("Material removal prohibited")),
 )
 LAYS = ("", "=", "⊥", "X", "M", "C", "R", "P")
 
 
 # ------------------------------------------------------------------ small helpers
 def text_width(text, size=TEXT):
-    return CHAR_WIDTH * size * len(str(text))
+    return CHAR_WIDTH * size * letter_count(text)
 
 
 def unit(dx, dy):
@@ -491,15 +492,15 @@ def surface_texture(anchor, place, data, standard="ISO", s=TEXT):
 # ------------------------------------------------------------------ welding symbols
 # Fusion's Welding Symbol (SYMBOLS > Welding Symbol): AWS A2.4 / ISO 2553 (system A) shapes.
 WELD_TYPES = (
-    ("fillet", "Fillet"),
-    ("square", "Square groove"),
-    ("v", "V groove"),
-    ("bevel", "Bevel groove"),
-    ("u", "U groove"),
-    ("plug", "Plug / slot"),
-    ("spot", "Spot"),
+    ("fillet", tr("Fillet", about="kind of weld")),
+    ("square", tr("Square groove")),
+    ("v", tr("V groove")),
+    ("bevel", tr("Bevel groove")),
+    ("u", tr("U groove")),
+    ("plug", tr("Plug / slot")),
+    ("spot", tr("Spot", about="kind of weld")),
 )
-WELD_SIDES = (("arrow", "Arrow side"), ("other", "Other side"), ("both", "Both sides"))
+WELD_SIDES = (("arrow", tr("Arrow side")), ("other", tr("Other side")), ("both", tr("Both sides")))
 REFERENCE_LENGTH = 24.0  # mm: the reference line
 
 
@@ -608,6 +609,7 @@ def weld_symbol(anchor, place, data, s=TEXT):
 
 
 def weld_text(data):
+    """The symbol as one line of text, in English (logs, tests, the AI tools)."""
     names = dict(WELD_TYPES)
     sides = dict(WELD_SIDES)
     parts = [
@@ -618,11 +620,11 @@ def weld_text(data):
         if str(data.get(key) or "").strip():
             parts.append("%s %s" % (label, str(data[key]).strip()))
     if data.get("all_around"):
-        parts.append("all around")
+        parts.append("all around")  # no-tr
     if data.get("field"):
-        parts.append("field weld")
+        parts.append("field weld")  # no-tr
     if str(data.get("tail") or "").strip():
-        parts.append("tail %s" % str(data["tail"]).strip())
+        parts.append("tail %s" % str(data["tail"]).strip())  # no-tr
     return ", ".join(p for p in parts if p)
 
 
@@ -671,14 +673,15 @@ def revision_cloud(x0, y0, x1, y1, rev=None, s=TEXT, bump=CLOUD_BUMP):
 
 
 def surface_text(data):
+    """The symbol as one line of text, in English (logs, tests, the AI tools)."""
     names = dict(SURFACE_KINDS)
     parts = [names.get(data.get("kind") or "removal", "")]
     if data.get("value"):
         parts.append(str(data["value"]))
     if data.get("lay"):
-        parts.append("lay %s" % data["lay"])
+        parts.append("lay %s" % data["lay"])  # no-tr
     if data.get("all_around"):
-        parts.append("all around")
+        parts.append("all around")  # no-tr
     return ", ".join(p for p in parts if p)
 
 
@@ -891,7 +894,7 @@ def svg(prims, pad=1.0):
             _k, x, y, size, text, anchor, rot = p
             transform = ""
             if rot:
-                transform = ' transform="rotate(%s %s %s)"' % (_fmt(-rot), X(x), Y(y))
+                transform = ' transform="rotate(%s %s %s)"' % (_fmt(-rot), X(x), Y(y))  # no-tr
             body.append(
                 '<text x="%s" y="%s" font-family="%s" font-size="%s" fill="#000000"%s%s>%s'
                 "</text>"

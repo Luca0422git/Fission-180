@@ -17,14 +17,20 @@ import math
 import FreeCAD as App
 
 from . import log
+from .i18n import tr
 
 OPERATIONS = {"PartDesign::Revolution": "join", "PartDesign::Groove": "cut"}
 WARNING = "Fission180Warning"  # (timeline_ops.WARNING)
-SAID = (
-    "OpenCASCADE cannot %s what is turned here, so the part is as it was before this step. Edit it: "
-    "another angle, or a profile or an axis 0.01 mm beside this one."
-)
-_WORDS = {"join": "join to the part", "cut": "cut from the part"}
+SAID = {
+    "join": tr(
+        "OpenCASCADE cannot join to the part what is turned here, so the part is as it was before this step. Edit it: "
+        "another angle, or a profile or an axis 0.01 mm beside this one."
+    ),
+    "cut": tr(
+        "OpenCASCADE cannot cut from the part what is turned here, so the part is as it was before this step. Edit it: "
+        "another angle, or a profile or an axis 0.01 mm beside this one."
+    ),
+}
 
 
 def put_right(obj):
@@ -54,15 +60,15 @@ def put_right(obj):
     from . import timeline_ops
 
     obj.Shape = timeline_ops.shape_at(base.Shape if shape is None else shape, obj.Placement)
-    return _say(obj, SAID % _WORDS[operation] if shape is None else "")
+    return _say(obj, SAID[operation] if shape is None else "")
 
 
 def _say(obj, text):
     now = getattr(obj, WARNING, "")
-    if now == text or (not text and now not in [SAID % w for w in _WORDS.values()]):
+    if now == text or (not text and now not in SAID.values()):
         return
     if WARNING not in obj.PropertiesList:
-        obj.addProperty("App::PropertyString", WARNING, "Fission180", "Why it is yellow", 4 | 16)
+        obj.addProperty("App::PropertyString", WARNING, "Fission180", "Why it is yellow", 4 | 16)  # no-tr
     setattr(obj, WARNING, text)
 
 

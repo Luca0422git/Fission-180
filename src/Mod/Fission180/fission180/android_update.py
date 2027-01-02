@@ -33,6 +33,7 @@ import time
 from . import __version__, log, warn
 from . import android_update_core as core
 from . import update_core
+from .i18n import tr
 from .compat import QtCore, QtGui
 
 OPEN_URL = None
@@ -80,7 +81,7 @@ def start_if_due():
         if not ui._state["on"]:
             return
         if not ui.check_on_start():
-            _once("auto off", STATE["auto_off"] or "update check: the automatic check is off")
+            _once("auto off", STATE["auto_off"] or "update check: the automatic check is off")  # no-tr
             return
         if update_core.blocked(update_core.releases_url()):  # (a test run: never the real GitHub)
             return
@@ -121,7 +122,7 @@ def _worker(version, chosen):
     except core.UpdateError as exc:
         answer = {"ok": False, "code": exc.code, "text": exc.text}
     except Exception as exc:  # (told on the window's thread)
-        answer = {"ok": False, "code": "data", "text": "Unexpected: %s" % str(exc)[:100]}
+        answer = {"ok": False, "code": "data", "text": "Unexpected: %s" % str(exc)[:100]}  # no-tr
     STATE["jobs"].put(answer)
 
 
@@ -184,7 +185,7 @@ def _box(text, buttons):
 
 def _tell(text):
     try:
-        _box(text, [("OK", None)])
+        _box(text, [(tr("OK"), None)])
     except Exception as exc:
         log("update check: %s (the box could not be shown: %s)" % (_plain(text), _plain(exc)))
 

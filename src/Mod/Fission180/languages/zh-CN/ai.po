@@ -1,0 +1,747 @@
+# Fission 180 in Chinese (Simplified) (简体中文): ai.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: zh-CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/ai/alive.py
+msgid "(busy with the AI's call: wait, or press Stop or Undo)"
+msgstr "（正在处理 AI 的调用：请等待，或按“停止”或“撤销”）"
+
+#: fission180/ai/alive.py
+#: fission180/ai/chat_ui.py
+#: fission180/ai_ui.py
+#: fission180/configurations_rows_ui.py
+msgid "Stop"
+msgstr "停止"
+
+#: fission180/ai/alive.py
+msgid "Stop the AI's call at its next safe point; what it did is taken back"
+msgstr "在下一个安全点停止 AI 的调用；它所做的操作会被撤回"
+
+#: fission180/ai/alive.py
+msgid "Undone: the AI's step ({tool}) was stopped."
+msgstr "已撤销：AI 的步骤（{tool}）已停止。"
+
+#: fission180/ai/bridge.py
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+msgid "AI control"
+msgstr "AI 控制"
+
+#: fission180/ai/bridge.py
+msgid "Allow"
+msgstr "允许"
+
+#: fission180/ai/bridge.py
+msgid ""
+"An AI app wants to control Fission 180 (build, change and save designs). Every step it makes can be undone and is listed in the AI activity panel.\n"
+"\n"
+"Allow it for this session?"
+msgstr ""
+"有 AI 应用要控制 Fission 180（创建、更改和保存设计）。它的每个步骤都可以撤销，并会列在“AI 活动”面板中。\n"
+"\n"
+"在此会话中允许吗？"
+
+#: fission180/ai/bridge.py
+msgid "Deny"
+msgstr "拒绝"
+
+#: fission180/ai/bridge.py
+msgid "Not answered within {time}: Deny."
+msgstr "如果在 {time} 内未回应，则视为“拒绝”。"
+
+#: fission180/ai/bridge.py
+msgid "Saved by an AI app"
+msgstr "由 AI 应用保存"
+
+#: fission180/ai/bridge_core.py
+msgid "An AI's step is still being calculated: {what}."
+msgstr "AI 的一个步骤仍在计算：{what}。"
+
+#: fission180/ai/bridge_core.py
+msgid "Fission 180's window answers again when it is done."
+msgstr "计算完成后，Fission 180 的窗口会恢复响应。"
+
+#: fission180/ai/bridge_core.py
+msgid "Fission 180's window cannot answer until it is done. Stop it: Fission 180 starts again with your designs as before this step."
+msgstr "在计算完成之前，Fission 180 的窗口无法响应。停止计算：Fission 180 会重新启动，设计将恢复到此步骤之前的状态。"
+
+#: fission180/ai/bridge_core.py
+#: fission180/ai/progress.py
+#: fission180/busy_core.py
+msgid "{minutes} min"
+msgstr "{minutes} 分钟"
+
+#: fission180/ai/bridge_core.py
+#: fission180/ai/progress.py
+#: fission180/busy_core.py
+msgid "{minutes} min {seconds} s"
+msgstr "{minutes} 分 {seconds} 秒"
+
+#: fission180/ai/bridge_core.py
+#: fission180/ai/progress.py
+#: fission180/busy_core.py
+msgid "{seconds} s"
+msgstr "{seconds} 秒"
+
+#: fission180/ai/bridge_core.py
+msgid "{tool} has been calculating for {time}"
+msgstr "“{tool}”已计算 {time}"
+
+#: fission180/ai/bridge_core.py
+msgid "{tool} has been calculating for {time} on '{design}'"
+msgstr "“{tool}”正在处理“{design}”，已计算 {time}"
+
+#: fission180/ai/chat_core.py
+msgid "(The AI gave no answer.)"
+msgstr "（AI 未给出回答。）"
+
+#: fission180/ai/chat_core.py
+#: fission180/ai/chat_ui.py
+msgid "(The answer was cut off because it got too long.)"
+msgstr "（回答过长，已被截断。）"
+
+#: fission180/ai/chat_core.py
+msgid "Add a key for {provider} first (AI settings)."
+msgstr "请先为 {provider} 添加密钥（AI 设置）。"
+
+#: fission180/ai/chat_core.py
+msgid "Could not reach {who}. Check the internet connection ({reason})."
+msgstr "无法连接到 {who}。请检查互联网连接（{reason}）。"
+
+#: fission180/ai/chat_core.py
+msgid "Could not reach {who}: the connection was refused."
+msgstr "无法连接到 {who}：连接被拒绝。"
+
+#: fission180/ai/chat_core.py
+msgid "it ended early"
+msgstr "提前结束"
+
+#: fission180/ai/chat_core.py
+msgid "no detail"
+msgstr "无详细信息"
+
+#: fission180/ai/chat_core.py
+msgid "not found"
+msgstr "未找到"
+
+#: fission180/ai/chat_core.py
+msgid "Nothing answered at {address}. Is Ollama / LM Studio running (and is its server switched on)?"
+msgstr "{address} 没有响应。Ollama / LM Studio 是否正在运行（其服务器是否已打开）？"
+
+#: fission180/ai/chat_core.py
+msgid "nothing more arrived for minutes"
+msgstr "已有数分钟未收到任何内容"
+
+#: fission180/ai/chat_core.py
+msgid "Pick a model first."
+msgstr "请先选择模型。"
+
+#: fission180/ai/chat_core.py
+msgid "Something went wrong in the chat: {error}"
+msgstr "聊天出错：{error}"
+
+#: fission180/ai/chat_core.py
+msgid "Stopped after {n} step without a final answer. Say \"go on\" to let the AI continue, or ask in smaller steps."
+msgid_plural "Stopped after {n} steps without a final answer. Say \"go on\" to let the AI continue, or ask in smaller steps."
+msgstr[0] "已在 {n} 步后停止，尚无最终回答。输入“继续”可让 AI 继续，或将要求拆分为较小的步骤。"
+
+#: fission180/ai/chat_core.py
+msgid "Stopped. The steps already made stay in the design's timeline; Undo takes them back."
+msgstr "已停止。已完成的步骤保留在设计的时间轴中；“撤销”可将其撤回。"
+
+#: fission180/ai/chat_core.py
+msgid "The AI is still working."
+msgstr "AI 仍在工作。"
+
+#: fission180/ai/chat_core.py
+msgid "The AI provider"
+msgstr "AI 提供商"
+
+#: fission180/ai/chat_core.py
+msgid "The connection to {who} was lost before the answer was complete ({reason}). Try again."
+msgstr "在回答完成之前，与 {who} 的连接已断开（{reason}）。请重试。"
+
+#: fission180/ai/chat_core.py
+msgid "The key was refused by {who}. Check it in the AI settings: it may be mistyped, revoked, or for another account."
+msgstr "{who} 拒绝了该密钥。请在 AI 设置中检查：它可能输入有误、已被吊销或属于其他账户。"
+
+#: fission180/ai/chat_core.py
+msgid "There is no message to send."
+msgstr "没有可发送的消息。"
+
+#: fission180/ai/chat_core.py
+msgid "Using an AI through its API is billed by that provider for each use, separately from any chat subscription (such as Claude Pro or ChatGPT Plus). The design's data and the screenshots the AI takes are sent to that provider. The local option (Ollama or LM Studio on this computer) is free and private: nothing leaves your computer."
+msgstr "通过 API 使用 AI 时，由提供商按使用量计费，与聊天订阅（例如 Claude Pro 或 ChatGPT Plus）分开。设计的数据和 AI 截取的屏幕截图会发送给该提供商。本地选项（此电脑上的 Ollama 或 LM Studio）免费且保密：任何数据都不会离开此电脑。"
+
+#: fission180/ai/chat_core.py
+#: fission180/ai/chat_ui.py
+msgid "{provider} declined this request."
+msgstr "{provider} 拒绝了此请求。"
+
+#: fission180/ai/chat_core.py
+msgid "{provider} sent an answer Fission 180 could not read."
+msgstr "Fission 180 无法读取 {provider} 发送的响应。"
+
+#: fission180/ai/chat_core.py
+msgid "{who} did not accept the request (error {number}): {reason}"
+msgstr "{who} 未接受该请求（错误 {number}）：{reason}"
+
+#: fission180/ai/chat_core.py
+msgid "{who} did not answer in time. Try again in a moment."
+msgstr "{who} 未及时响应。请稍后重试。"
+
+#: fission180/ai/chat_core.py
+msgid "{who} does not offer the model {model} ({reason}). Pick another model."
+msgstr "{who} 不提供模型 {model}（{reason}）。请选择其他模型。"
+
+#: fission180/ai/chat_core.py
+msgid "{who} had a problem (error {number}). Try again in a moment."
+msgstr "{who} 出现问题（错误 {number}）。请稍后重试。"
+
+#: fission180/ai/chat_core.py
+msgid "{who} says there were too many requests or no credit is left. Wait a minute and try again, or check your plan and billing on the provider's website."
+msgstr "{who} 表示请求过多或余额已用完。请等待一分钟后重试，或在提供商的网站上检查套餐和账单。"
+
+#: fission180/ai/chat_ui.py
+#: fission180/hardware_catalog_ui.py
+msgid "Address"
+msgstr "地址"
+
+#: fission180/ai/chat_ui.py
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+#: fission180/prefs_core.py
+msgid "AI"
+msgstr "AI"
+
+#: fission180/ai/chat_ui.py
+msgid "AI (thinking):"
+msgstr "AI（思考中）："
+
+#: fission180/ai/chat_ui.py
+msgid "AI:"
+msgstr "AI："
+
+#: fission180/ai/chat_ui.py
+msgid "Ask the AI to build something, e.g. a 40 x 30 x 10 box"
+msgstr "让 AI 创建模型，例如 40 x 30 x 10 的长方体"
+
+#: fission180/ai/chat_ui.py
+msgid "Ask the provider which models this key can use"
+msgstr "向提供商查询此密钥可以使用的模型"
+
+#: fission180/ai/chat_ui.py
+msgctxt "the secret key of an AI provider"
+msgid "Key"
+msgstr "密钥"
+
+#: fission180/ai/chat_ui.py
+msgid "Key kept for {name}."
+msgstr "已保存 {name} 的密钥。"
+
+#: fission180/ai/chat_ui.py
+msgid "Key removed."
+msgstr "已移除密钥。"
+
+#: fission180/ai/chat_ui.py
+msgctxt "verb: list the models of an AI provider"
+msgid "List"
+msgstr "列出"
+
+#: fission180/ai/chat_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_sim_ui.py
+#: fission180/manufacture_setup_ui.py
+msgid "Model"
+msgstr "模型"
+
+#: fission180/ai/chat_ui.py
+msgid "New chat"
+msgstr "新建聊天"
+
+#: fission180/ai/chat_ui.py
+msgid "No key was kept."
+msgstr "没有已保存的密钥。"
+
+#: fission180/ai/chat_ui.py
+msgid "Paste your API key"
+msgstr "粘贴 API 密钥"
+
+#: fission180/ai/chat_ui.py
+msgid "Paste your {provider} API key first (Save key keeps it)."
+msgstr "请先粘贴 {provider} 的 API 密钥（“保存密钥”可将其保存）。"
+
+#: fission180/ai/chat_ui.py
+msgid "Save key"
+msgstr "保存密钥"
+
+#: fission180/ai/chat_ui.py
+msgid "Send"
+msgstr "发送"
+
+#: fission180/ai/chat_ui.py
+msgid "Stop the chat first."
+msgstr "请先停止聊天。"
+
+#: fission180/ai/chat_ui.py
+msgid "Stopping after the current step..."
+msgstr "将在当前步骤完成后停止..."
+
+#: fission180/ai/chat_ui.py
+msgid "The chat stopped: {error}"
+msgstr "聊天已停止：{error}"
+
+#: fission180/ai/chat_ui.py
+msgid "The key could not be kept."
+msgstr "无法保存密钥。"
+
+#: fission180/ai/chat_ui.py
+msgid "The provider listed no models (check the key or the address)."
+msgstr "提供商未列出任何模型（请检查密钥或地址）。"
+
+#: fission180/ai/chat_ui.py
+msgid "Tool:"
+msgstr "工具："
+
+#: fission180/ai/chat_ui.py
+msgid "You:"
+msgstr "我："
+
+#: fission180/ai/installers.py
+msgid "Added Fission 180 to {path}."
+msgstr "已将 Fission 180 添加到 {path}。"
+
+#: fission180/ai/installers.py
+msgid "arguments: {arguments}"
+msgstr "参数：{arguments}"
+
+#: fission180/ai/installers.py
+msgid "command: {command}"
+msgstr "命令：{command}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not back up {path}, so it did not change it: {error}"
+msgstr "Fission 180 无法备份 {path}，因此未更改该文件：{error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not find {path} to put into the extension."
+msgstr "Fission 180 找不到要放入扩展的 {path}。"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not read {path}: {error}"
+msgstr "Fission 180 无法读取 {path}：{error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not write the extension {path}: {error}"
+msgstr "Fission 180 无法写入扩展 {path}：{error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not write {path}: {error}"
+msgstr "Fission 180 无法写入 {path}：{error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 did not change {path} because it is not valid JSON ({error}). Fix or remove the file, then try again."
+msgstr "Fission 180 未更改 {path}，因为它不是有效的 JSON（{error}）。请修复或移除该文件，然后重试。"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 did not change {path}: it does not hold a JSON object."
+msgstr "Fission 180 未更改 {path}：其中不包含 JSON 对象。"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 did not change {path}: its \"mcpServers\" is not an object."
+msgstr "Fission 180 未更改 {path}：其中的 \"mcpServers\" 不是对象。"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 was already set up in {path}; nothing changed."
+msgstr "Fission 180 已在 {path} 中设置；未做任何更改。"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 was not set up in {path}; nothing changed."
+msgstr "{path} 中未设置 Fission 180；未做任何更改。"
+
+#: fission180/ai/installers.py
+msgid "If Claude Desktop also lists Fission 180 as an extension (Settings > Extensions), remove that one: two connections to the same Fission 180 send it the same work twice, and an extension keeps the connector of the Fission 180 it was made with, also after an update."
+msgstr "如果 Claude Desktop 还将 Fission 180 列为扩展（Settings > Extensions），请移除该扩展：对同一个 Fission 180 建立两个连接会使同一工作发送两次，而且扩展会一直使用创建它时所用 Fission 180 的连接器，更新之后也是如此。"
+
+#: fission180/ai/installers.py
+msgid "Other MCP apps (stdio server):"
+msgstr "其他 MCP 应用（stdio 服务器）："
+
+#: fission180/ai/installers.py
+msgid "Quit Claude Desktop completely (also from the tray) and start it again."
+msgstr "请完全退出 Claude Desktop（包括系统托盘中的图标），然后重新启动。"
+
+#: fission180/ai/installers.py
+msgid "Removed Fission 180 from {path}. The previous file was kept as {backup}."
+msgstr "已从 {path} 中移除 Fission 180。原文件已保存为 {backup}。"
+
+#: fission180/ai/installers.py
+msgid "Start Gemini CLI again and type /mcp to check that Fission 180 is listed."
+msgstr "重新启动 Gemini CLI 并输入 /mcp，检查是否列出了 Fission 180。"
+
+#: fission180/ai/installers.py
+msgid "the extension needs a version like 1.2.3, got {version}"
+msgstr "扩展需要类似 1.2.3 的版本号，实际为 {version}"
+
+#: fission180/ai/installers.py
+msgid "The previous file was kept as {backup}."
+msgstr "原文件已保存为 {backup}。"
+
+#: fission180/ai/installers.py
+msgid "Updated Fission 180's entry in {path}."
+msgstr "已更新 {path} 中的 Fission 180 条目。"
+
+#: fission180/ai/installers.py
+msgid "{name} cannot go into the extension"
+msgstr "无法将 {name} 放入扩展"
+
+#: fission180/ai/journal.py
+msgid "Not everything came back: it stopped at {step}."
+msgstr "未能全部恢复：在“{step}”处停止。"
+
+#: fission180/ai/journal.py
+msgid "The open designs did not come back: there are no whole copies of them from before that step. Look what is open now before going on."
+msgstr "打开的设计未能恢复：没有该步骤之前的完整副本。继续之前，请先查看当前打开的内容。"
+
+#: fission180/ai/nurse.py
+msgid "Stop it"
+msgstr "停止计算"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping a call ({time})"
+msgstr "AI：正在停止调用（{time}）"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping a call for Undo ({time})"
+msgstr "AI：正在停止调用以便撤销（{time}）"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping {tool} ({time})"
+msgstr "AI：正在停止“{tool}”（{time}）"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping {tool} for Undo ({time})"
+msgstr "AI：正在停止“{tool}”以便撤销（{time}）"
+
+#: fission180/ai/progress.py
+msgid "AI: working on a call ({time})"
+msgstr "AI：正在执行调用（{time}）"
+
+#: fission180/ai/progress.py
+msgid "AI: working on {tool} ({time})"
+msgstr "AI：正在执行“{tool}”（{time}）"
+
+#: fission180/ai/progress.py
+#: fission180/rebuild_ui.py
+#: fission180/update_ui.py
+msgid "{done} of {total}"
+msgstr "{done} / {total}"
+
+#: fission180/ai/progress.py
+msgid "{what} {done} of {total}"
+msgstr "{what} {done} / {total}"
+
+#: fission180/ai/providers/_common.py
+msgid "[key hidden]"
+msgstr "[密钥已隐藏]"
+
+#: fission180/ai/providers/openai.py
+msgid "the answer failed"
+msgstr "回答失败"
+
+#: fission180/ai/providers/openai_compat.py
+msgid "Local or other (OpenAI-compatible: Ollama, LM Studio)"
+msgstr "本地或其他（与 OpenAI 兼容：Ollama、LM Studio）"
+
+#: fission180/ai/recorder.py
+msgid "{tool} (step {n} of {count})"
+msgstr "{tool}（第 {n} 步，共 {count} 步）"
+
+#: fission180/ai/window_safe.py
+msgid "Fission 180 ended by itself while an AI did {tool}: {designs} is back as before it."
+msgid_plural "Fission 180 ended by itself while an AI did {tool}: {designs} are back as before it."
+msgstr[0] "AI 执行“{tool}”时，Fission 180 意外退出：{designs} 已恢复到该步骤之前的状态。"
+
+#: fission180/ai/window_safe.py
+msgid "Fission 180 was started again: {designs} is back as before it."
+msgid_plural "Fission 180 was started again: {designs} are back as before it."
+msgstr[0] "Fission 180 已重新启动：{designs} 已恢复到重新启动前的状态。"
+
+#: fission180/ai/window_safe.py
+msgid "saving copies of the open designs"
+msgstr "正在保存打开的设计的副本"
+
+#: fission180/ai/window_safe.py
+#: fission180/components.py
+msgid "the design"
+msgstr "设计"
+
+#: fission180/ai/window_safe.py
+msgid "Undo goes back only to the AI's steps since your last change."
+msgstr "“撤销”只能撤回自上次手动更改以来的 AI 步骤。"
+
+#: fission180/ai/window_safe.py
+msgid "{tool} was stopped inside a long geometry calculation: {designs} is back as before it."
+msgid_plural "{tool} was stopped inside a long geometry calculation: {designs} are back as before it."
+msgstr[0] "“{tool}”在长时间的几何计算中被停止：{designs} 已恢复到该步骤之前的状态。"
+
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+msgid "+ Add an AI"
+msgstr "+ 添加 AI"
+
+#: fission180/ai_panel_ui.py
+msgid "Activity"
+msgstr "活动"
+
+#: fission180/ai_panel_ui.py
+msgid "AI app on this computer"
+msgstr "此电脑上的 AI 应用"
+
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+msgid "Allow AI apps (Claude Desktop, Gemini CLI...) to control Fission 180. The same switch as Preferences > AI."
+msgstr "允许 AI 应用（Claude Desktop、Gemini CLI 等）控制 Fission 180。与“首选项 > AI”中的开关相同。"
+
+#: fission180/ai_panel_ui.py
+msgid "Chat"
+msgstr "聊天"
+
+#: fission180/ai_panel_ui.py
+msgid "Chat here, your key"
+msgstr "在此聊天，使用自己的密钥"
+
+#: fission180/ai_panel_ui.py
+msgid "Chat here, {address}"
+msgstr "在此聊天，{address}"
+
+#: fission180/ai_panel_ui.py
+msgid "Claude Desktop, Gemini CLI, or a chat AI with your own key"
+msgstr "Claude Desktop、Gemini CLI，或使用自己密钥的聊天 AI"
+
+#: fission180/ai_panel_ui.py
+msgid "Close the AI panel (UTILITIES > AI opens it again)"
+msgstr "关闭 AI 面板（使用“实用工具 > AI”可再次打开）"
+
+#: fission180/ai_panel_ui.py
+msgid "Double-click: chat with it here"
+msgstr "双击：在此与它聊天"
+
+#: fission180/ai_panel_ui.py
+msgid "Double-click: set up again, or remove"
+msgstr "双击：重新设置或移除"
+
+#: fission180/ai_panel_ui.py
+msgid "Local model"
+msgstr "本地模型"
+
+#: fission180/ai_panel_ui.py
+msgid "No AI added yet: + Add an AI"
+msgstr "尚未添加 AI：+ 添加 AI"
+
+#: fission180/ai_panel_ui.py
+msgid "Off: AI apps cannot touch Fission 180. The chat below still works."
+msgstr "关：AI 应用无法操作 Fission 180。下方的聊天仍可使用。"
+
+#: fission180/ai_panel_ui.py
+msgid "On: the AI apps you added can build in Fission 180 (it asks once per session)."
+msgstr "开：已添加的 AI 应用可以在 Fission 180 中建模（每个会话询问一次）。"
+
+#: fission180/ai_panel_ui.py
+msgid "The AI panel: chat with an AI that builds here, the AI apps you added, AI control on or off, what the AIs did"
+msgstr "AI 面板：与可在此处建模的 AI 聊天、已添加的 AI 应用、打开或关闭 AI 控制、AI 执行过的操作"
+
+#: fission180/ai_panel_ui.py
+msgid "YOUR AIs"
+msgstr "我的 AI"
+
+#: fission180/ai_ui.py
+msgid "Add an AI app"
+msgstr "添加 AI 应用"
+
+#: fission180/ai_ui.py
+#: fission180/ribbon_config.py
+msgid "Add an AI App"
+msgstr "添加 AI 应用"
+
+#: fission180/ai_ui.py
+#: fission180/ribbon_config.py
+msgid "AI Activity"
+msgstr "AI 活动"
+
+#: fission180/ai_ui.py
+#: fission180/ribbon_config.py
+msgid "AI Chat"
+msgstr "AI 聊天"
+
+#: fission180/ai_ui.py
+msgid "AI control is now on (Preferences > AI)."
+msgstr "AI 控制现已打开（首选项 > AI）。"
+
+#: fission180/ai_ui.py
+msgid "AI control is off. Switch it on again in the AI panel or Preferences > AI."
+msgstr "AI 控制已关闭。请在 AI 面板或“首选项 > AI”中重新打开。"
+
+#: fission180/ai_ui.py
+msgid "AI control: off"
+msgstr "AI 控制：关"
+
+#: fission180/ai_ui.py
+msgid "AI control: on"
+msgstr "AI 控制：开"
+
+#: fission180/ai_ui.py
+#: fission180/prefs_core.py
+msgid "Allow AI apps to control Fission 180"
+msgstr "允许 AI 应用控制 Fission 180"
+
+#: fission180/ai_ui.py
+msgid "An AI app you chat with (Claude Desktop, Gemini CLI...) can build in Fission 180: every step it makes is in the timeline and can be undone. Nothing happens unless AI control is on, and Fission 180 asks you the first time in each session."
+msgstr "用于聊天的 AI 应用（Claude Desktop、Gemini CLI 等）可以在 Fission 180 中建模：它的每个步骤都在时间轴中，并且可以撤销。只有打开 AI 控制后才会执行操作，而且 Fission 180 会在每个会话中首次使用时询问。"
+
+#: fission180/ai_ui.py
+msgid "Another app (Claude Code, Codex, ...)"
+msgstr "其他应用（Claude Code、Codex 等）"
+
+#: fission180/ai_ui.py
+msgid "Chat with an AI (Claude, ChatGPT, Gemini or a local model) that builds in Fission 180, with your own key"
+msgstr "使用自己的密钥，与可在 Fission 180 中建模的 AI（Claude、ChatGPT、Gemini 或本地模型）聊天"
+
+#: fission180/ai_ui.py
+#: fission180/compute_ui.py
+#: fission180/doc_tabs.py
+#: fission180/electronics_fab_ui.py
+msgid "Close"
+msgstr "关闭"
+
+#: fission180/ai_ui.py
+msgid "Copied."
+msgstr "已复制。"
+
+#: fission180/ai_ui.py
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/browser_core.py
+msgid "Copy"
+msgstr "复制"
+
+#: fission180/ai_ui.py
+msgid "Copy this into the app's MCP settings (a \"stdio\" server):"
+msgstr "将以下内容复制到应用的 MCP 设置中（“stdio”服务器）："
+
+#: fission180/ai_ui.py
+msgid "Could not read the app's settings: {error}"
+msgstr "无法读取该应用的设置：{error}"
+
+#: fission180/ai_ui.py
+msgid "Fission 180 is set up in Claude Desktop."
+msgstr "Fission 180 已在 Claude Desktop 中设置。"
+
+#: fission180/ai_ui.py
+msgid "Fission 180 is set up in Gemini CLI."
+msgstr "Fission 180 已在 Gemini CLI 中设置。"
+
+#: fission180/ai_ui.py
+msgid "Fission 180 was also set up in Claude Desktop's settings file; that entry is removed so Claude has one connection to Fission 180."
+msgstr "Claude Desktop 的设置文件中也设置了 Fission 180；该条目已移除，使 Claude 与 Fission 180 之间只有一个连接。"
+
+#: fission180/ai_ui.py
+msgid "Install as Claude extension..."
+msgstr "安装为 Claude 扩展..."
+
+#: fission180/ai_ui.py
+msgid "Last used {time}"
+msgstr "上次使用：{time}"
+
+#: fission180/ai_ui.py
+msgid "Let Claude Desktop, Gemini CLI or another AI app build in Fission 180"
+msgstr "让 Claude Desktop、Gemini CLI 或其他 AI 应用在 Fission 180 中建模"
+
+#: fission180/ai_ui.py
+msgid "Not removed: {error}"
+msgstr "未移除：{error}"
+
+#: fission180/ai_ui.py
+msgid "Not set up: {error}"
+msgstr "未设置：{error}"
+
+#: fission180/ai_ui.py
+#: fission180/appearance_ui.py
+#: fission180/drawing_ui.py
+#: fission180/my_library_ui.py
+msgid "Remove"
+msgstr "移除"
+
+#: fission180/ai_ui.py
+msgid "Save AI handbook..."
+msgstr "保存 AI 手册..."
+
+#: fission180/ai_ui.py
+msgid "Set up"
+msgstr "设置"
+
+#: fission180/ai_ui.py
+msgid "Set up adds Fission 180 to Claude Desktop's settings (a backup of the file is kept). Then quit Claude Desktop completely and start it again; Fission 180's tools show in its tools menu. Or install it as an extension file."
+msgstr "“设置”会将 Fission 180 添加到 Claude Desktop 的设置中（并保留该文件的备份）。然后完全退出 Claude Desktop 并重新启动；Fission 180 的工具会显示在其工具菜单中。也可以将其安装为扩展文件。"
+
+#: fission180/ai_ui.py
+msgid "Set up adds Fission 180 to Gemini CLI's settings (~/.gemini/settings.json, a backup kept). Start Gemini CLI again and type /mcp to see Fission 180 listed."
+msgstr "“设置”会将 Fission 180 添加到 Gemini CLI 的设置中（~/.gemini/settings.json，并保留备份）。重新启动 Gemini CLI 并输入 /mcp，即可看到列出的 Fission 180。"
+
+#: fission180/ai_ui.py
+msgid "Stop the AI's call at its next safe point"
+msgstr "在下一个安全点停止 AI 的调用"
+
+#: fission180/ai_ui.py
+msgid ""
+"The AI handbook is {path} (about {size} tokens, the measure AI apps count in). Add it to your AI app's project or knowledge files.\n"
+"\n"
+"Next to it, {big} (about {big_size} tokens) also has the page of every tool. Use it only with an AI app that takes very large files: it would fill most of a 200,000 token project, and small models cannot read it at all.\n"
+"\n"
+"AI apps connected through MCP read the same documents by themselves."
+msgstr ""
+"AI 手册为 {path}（约 {size} 个 token，即 AI 应用的计量单位）。请将其添加到 AI 应用的项目或知识文件中。\n"
+"\n"
+"同一位置的 {big}（约 {big_size} 个 token）还包含每个工具的页面。仅适用于支持超大文件的 AI 应用：它会占满 200,000 token 项目的大部分空间，小型模型则完全无法读取。\n"
+"\n"
+"通过 MCP 连接的 AI 应用会自行读取相同的文档。"
+
+#: fission180/ai_ui.py
+msgid "The extension could not be made: {error}"
+msgstr "无法创建扩展：{error}"
+
+#: fission180/ai_ui.py
+msgid "The extension file is {path}. It opens in Claude Desktop now: click Install there."
+msgstr "扩展文件为 {path}。它现在会在 Claude Desktop 中打开：请在其中单击 Install。"
+
+#: fission180/ai_ui.py
+msgid "The handbook could not be written: {error}"
+msgstr "无法写入手册：{error}"
+
+#: fission180/ai_ui.py
+msgid "The last step was not made by an AI app."
+msgstr "上一步不是由 AI 应用执行的。"
+
+#: fission180/ai_ui.py
+msgid "Undo last AI step"
+msgstr "撤销上一个 AI 步骤"
+
+#: fission180/ai_ui.py
+msgid "What AI apps did in Fission 180; Undo the last AI step (the AI panel)"
+msgstr "AI 应用在 Fission 180 中执行过的操作；撤销上一个 AI 步骤（AI 面板）"
+
+#: fission180/ai_ui.py
+msgid "What the AIs did here, newest first:"
+msgstr "AI 在此执行过的操作，最新的排在最前："
+
+#: fission180/ai_ui.py
+msgid "Write Fission 180's documentation for AI models into a file, for AI apps that load files (for example a Claude Desktop project)."
+msgstr "将 Fission 180 面向 AI 模型的文档写入文件，供可加载文件的 AI 应用使用（例如 Claude Desktop 项目）。"

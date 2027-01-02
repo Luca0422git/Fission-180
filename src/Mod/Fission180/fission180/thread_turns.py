@@ -18,6 +18,7 @@ text of the shape. What is not exactly as expected leaves that face, or the whol
 import math
 import re
 
+# no-tr: begin (an OpenCASCADE text, and reasons only the log hears)
 SAME = 1e-7  # in turns, of a corner's place along the thread
 FIT = 5e-6  # mm: a crest or root this near a cylinder all along is one
 LOOSE = 5e-5  # mm
@@ -806,3 +807,4 @@ def axes(shape):
     _AXES.insert(0, (shape, found))
     del _AXES[24:]
     return found
+# no-tr: end

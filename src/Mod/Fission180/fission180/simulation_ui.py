@@ -26,6 +26,7 @@ import FreeCADGui as Gui
 
 from . import log, ui_icon_path, warn
 from .compat import QtCore, QtWidgets
+from .i18n import tjoin, tr
 
 STATE = {
     "on": False,  # the ribbon shows the SIMULATION workspace now
@@ -123,7 +124,7 @@ def require_study(doc=None):
 
     study = active_study(doc)
     if study is None:
-        commands.tell("Make a study first: STUDY > New Simulation Study.")
+        commands.tell(tr("Make a study first: STUDY > New Simulation Study."))
     return study
 
 
@@ -151,7 +152,7 @@ def enter_workspace(tab=None):
 
         doc = _doc()
         if doc is None:
-            commands.tell("Open a design first: the Simulation workspace works on a design.")
+            commands.tell(tr("Open a design first: the Simulation workspace works on a design."))
             return False
         if not _finish_open():
             return False
@@ -555,7 +556,7 @@ def precheck_state(study):
     try:
         checks = score.ordered_checks(simulation.precheck(study, "every"))
     except Exception as exc:
-        return "red", [("error", "The study could not be checked: %s" % exc)]
+        return "red", [("error", tr("The study could not be checked: {error}", error=exc))]
     return score.light(checks), checks
 
 
@@ -567,7 +568,7 @@ def _checked(study):
         with contact_progress.window():
             return precheck_state(study)
     except body_gap.Stopped:
-        return None, [(None, "%s. Click Pre-check to go on." % contact_progress.STOPPED)]
+        return None, [(None, tr("Stopped before every part was looked at. Click Pre-check to go on."))]
 
 
 _clock = time.monotonic  # (the tests give their own)
@@ -627,7 +628,7 @@ def refresh_light(known=None):
                 button.setIcon(ui_icon(icon))
                 button.setProperty("fission180Icon", icon)
                 button.setProperty("simLight", state or "")
-                button.setToolTip("Pre-check\n" + "\n".join(lines))
+                button.setToolTip(tjoin("\n", [tr("Pre-check")] + lines))
     except Exception as exc:
         warn("pre-check light: %s" % exc)
 
@@ -666,8 +667,7 @@ def show_results(study):
             from . import commands
 
             commands.tell(
-                "%s is solved: its results are in Workspace > Simulation, RESULTS tab."
-                % study.Label
+                tr("{study} is solved: its results are in Workspace > Simulation, RESULTS tab.", study=study.Label)
             )
             return
         set_active_study(study)
@@ -790,10 +790,10 @@ class _SetupCommand:
 
 
 class NewStudyCommand(_SetupCommand):
-    TEXT = "New Simulation Study"
+    TEXT = tr("New Simulation Study")
     TIP = (
-        "Make a new study of the design: pick the study type (Static Stress, Modal Frequencies, "
-        "Structural Buckling, Thermal, Thermal Stress)"
+        tr("Make a new study of the design: pick the study type (Static Stress, Modal Frequencies, "
+        "Structural Buckling, Thermal, Thermal Stress)")
     )
     ICON = "sim_new_study"
 
@@ -812,8 +812,8 @@ class NewStudyCommand(_SetupCommand):
 
 
 class StudyMaterialsCommand(_SetupCommand):
-    TEXT = "Study Materials"
-    TIP = "The material of each body for this study, and what its safety factor is based on"
+    TEXT = tr("Study Materials")
+    TIP = tr("The material of each body for this study, and what its safety factor is based on")
     ICON = "sim_materials"
 
     def run(self):
@@ -825,8 +825,8 @@ class StudyMaterialsCommand(_SetupCommand):
 
 
 class ConstraintsCommand(_SetupCommand):
-    TEXT = "Structural Constraints"
-    TIP = "Hold the model where it is fixed, pinned or supported"
+    TEXT = tr("Structural Constraints")
+    TIP = tr("Hold the model where it is fixed, pinned or supported")
     ICON = "sim_constraints"
 
     def run(self):
@@ -838,8 +838,8 @@ class ConstraintsCommand(_SetupCommand):
 
 
 class LoadsCommand(_SetupCommand):
-    TEXT = "Structural Loads"
-    TIP = "Push, pull or twist the model: force, pressure, moment"
+    TEXT = tr("Structural Loads")
+    TIP = tr("Push, pull or twist the model: force, pressure, moment")
     ICON = "sim_loads"
 
     def run(self):
@@ -851,10 +851,10 @@ class LoadsCommand(_SetupCommand):
 
 
 class ThermalLoadsCommand(_SetupCommand):
-    TEXT = "Thermal Loads"
+    TEXT = tr("Thermal Loads")
     TIP = (
-        "Heat or cool the model: a temperature, a heat source, air that takes heat away "
-        "(Thermal and Thermal Stress studies)"
+        tr("Heat or cool the model: a temperature, a heat source, air that takes heat away "
+        "(Thermal and Thermal Stress studies)")
     )
     ICON = "sim_heat_flux"
 
@@ -867,8 +867,8 @@ class ThermalLoadsCommand(_SetupCommand):
 
 
 class InjectionLocationsCommand(_SetupCommand):
-    TEXT = "Injection Locations"
-    TIP = "Click where the molten plastic comes into the mold (Injection Molding studies)"
+    TEXT = tr("Injection Locations")
+    TIP = tr("Click where the molten plastic comes into the mold (Injection Molding studies)")
     ICON = "sim_injection"
 
     def run(self):
@@ -880,8 +880,8 @@ class InjectionLocationsCommand(_SetupCommand):
 
 
 class ProcessSettingsCommand(_SetupCommand):
-    TEXT = "Process Settings"
-    TIP = "Injection time, temperatures and the machine's highest pressure (Injection Molding studies)"
+    TEXT = tr("Process Settings")
+    TIP = tr("Injection time, temperatures and the machine's highest pressure (Injection Molding studies)")
     ICON = "sim_process"
 
     def run(self):
@@ -893,8 +893,8 @@ class ProcessSettingsCommand(_SetupCommand):
 
 
 class SetupSummaryCommand(_SetupCommand):
-    TEXT = "Setup Summary"
-    TIP = "What an Injection Molding study will be solved with, and what is missing"
+    TEXT = tr("Setup Summary")
+    TIP = tr("What an Injection Molding study will be solved with, and what is missing")
     ICON = "sim_precheck"
 
     def run(self):
@@ -906,8 +906,8 @@ class SetupSummaryCommand(_SetupCommand):
 
 
 class SimplifyCommand(_SetupCommand):
-    TEXT = "Simplify"
-    TIP = "Leave small features, faces or bodies out of this study: the design keeps them"
+    TEXT = tr("Simplify")
+    TIP = tr("Leave small features, faces or bodies out of this study: the design keeps them")
     ICON = "sim_simplify"
 
     def run(self):
@@ -919,8 +919,8 @@ class SimplifyCommand(_SetupCommand):
 
 
 class ReplacePrimitivesCommand(_SetupCommand):
-    TEXT = "Replace with Primitives"
-    TIP = "A box, cylinder or sphere instead of complicated bodies, in this study only"
+    TEXT = tr("Replace with Primitives")
+    TIP = tr("A box, cylinder or sphere instead of complicated bodies, in this study only")
     ICON = "sim_primitives"
 
     def run(self):
@@ -945,50 +945,50 @@ class _ExtraCommand(_SetupCommand):
 
 
 class LinearLoadCommand(_ExtraCommand):
-    TEXT = "Linear Global Load"
-    TIP = "The whole model speeds up in a straight line: every body is pushed by its mass"
+    TEXT = tr("Linear Global Load")
+    TIP = tr("The whole model speeds up in a straight line: every body is pushed by its mass")
     ICON = "sim_global_linear"
     WHAT = ("load", "linear_global")
 
 
 class AngularLoadCommand(_ExtraCommand):
-    TEXT = "Angular Global Load"
-    TIP = "The whole model turns about an axis: pulled outwards, and back while it speeds up"
+    TEXT = tr("Angular Global Load")
+    TIP = tr("The whole model turns about an axis: pulled outwards, and back while it speeds up")
     ICON = "sim_global_angular"
     WHAT = ("load", "angular_global")
 
 
 class PointMassAutoCommand(_ExtraCommand):
-    TEXT = "Point Mass (Auto)"
-    TIP = "Take a body out of the study and let its mass pull on the faces that carry it"
+    TEXT = tr("Point Mass (Auto)")
+    TIP = tr("Take a body out of the study and let its mass pull on the faces that carry it")
     ICON = "sim_point_mass_auto"
     WHAT = ("load", "point_mass_auto")
 
 
 class PointMassManualCommand(_ExtraCommand):
-    TEXT = "Point Mass (Manual)"
-    TIP = "The mass of a part you did not model, at a point, carried by the faces you pick"
+    TEXT = tr("Point Mass (Manual)")
+    TIP = tr("The mass of a part you did not model, at a point, carried by the faces you pick")
     ICON = "sim_point_mass_manual"
     WHAT = ("load", "point_mass")
 
 
 class RigidConnectorCommand(_ExtraCommand):
-    TEXT = "Rigid Body Connector"
-    TIP = "Make faces, edges or corners move as one stiff piece with a point"
+    TEXT = tr("Rigid Body Connector")
+    TIP = tr("Make faces, edges or corners move as one stiff piece with a point")
     ICON = "sim_rigid_connector"
     WHAT = ("constraint", "rigid_connector")
 
 
 class BoltConnectorCommand(_ExtraCommand):
-    TEXT = "Bolt Connector"
-    TIP = "Join parts with a bolt you did not model, tightened or not"
+    TEXT = tr("Bolt Connector")
+    TIP = tr("Join parts with a bolt you did not model, tightened or not")
     ICON = "sim_bolt"
     WHAT = ("constraint", "bolt_connector")
 
 
 class RigidBodiesCommand(_SetupCommand):
-    TEXT = "Rigid Bodies"
-    TIP = "Bodies that move and turn but do not bend: a tool, a table (event studies)"
+    TEXT = tr("Rigid Bodies")
+    TIP = tr("Bodies that move and turn but do not bend: a tool, a table (event studies)")
     ICON = "sim_rigid_bodies"
 
     def run(self):
@@ -1011,36 +1011,36 @@ class _MotionCommand(_ExtraCommand):
 
 
 class PrescribedTranslationCommand(_MotionCommand):
-    TEXT = "Prescribed Translation"
-    TIP = "Move a part by a distance, or hold it, step by step (event studies)"
+    TEXT = tr("Prescribed Translation")
+    TIP = tr("Move a part by a distance, or hold it, step by step (event studies)")
     ICON = "sim_translation"
     WHAT = ("constraint", "prescribed_translation")
 
 
 class PrescribedRotationCommand(_MotionCommand):
-    TEXT = "Prescribed Rotation"
-    TIP = "Turn a rigid body by an angle about an axis, step by step (event studies)"
+    TEXT = tr("Prescribed Rotation")
+    TIP = tr("Turn a rigid body by an angle about an axis, step by step (event studies)")
     ICON = "sim_rotation"
     WHAT = ("constraint", "prescribed_rotation")
 
 
 class LinearVelocityCommand(_MotionCommand):
-    TEXT = "Initial Linear Velocity"
-    TIP = "The speed bodies have when an event starts (Event Simulation)"
+    TEXT = tr("Initial Linear Velocity")
+    TIP = tr("The speed bodies have when an event starts (Event Simulation)")
     ICON = "sim_linear_velocity"
     WHAT = ("load", "linear_velocity")
 
 
 class AngularVelocityCommand(_MotionCommand):
-    TEXT = "Initial Angular Velocity"
-    TIP = "How fast bodies turn when an event starts (Event Simulation)"
+    TEXT = tr("Initial Angular Velocity")
+    TIP = tr("How fast bodies turn when an event starts (Event Simulation)")
     ICON = "sim_angular_velocity"
     WHAT = ("load", "angular_velocity")
 
 
 class DropTestCommand(_SetupCommand):
-    TEXT = "Drop Test"
-    TIP = "Set up a fall from a height: the speed, the gravity and the floor (Event Simulation)"
+    TEXT = tr("Drop Test")
+    TIP = tr("Set up a fall from a height: the speed, the gravity and the floor (Event Simulation)")
     ICON = "sim_drop_test"
 
     def run(self):
@@ -1068,8 +1068,8 @@ def gravity_on():
 
 
 class GravityCommand(_SetupCommand):
-    TEXT = "Toggle Gravity On/Off"
-    TIP = "Switch the weight of the bodies on or off for this study (off by default)"
+    TEXT = tr("Toggle Gravity On/Off")
+    TIP = tr("Switch the weight of the bodies on or off for this study (off by default)")
     ICON = "sim_gravity"
 
     def run(self):
@@ -1081,8 +1081,8 @@ class GravityCommand(_SetupCommand):
 
 
 class AutoContactsCommand(_SetupCommand):
-    TEXT = "Automatic Contacts"
-    TIP = "Find the bodies that touch and choose how they act on each other (Bonded: glued)"
+    TEXT = tr("Automatic Contacts")
+    TIP = tr("Find the bodies that touch and choose how they act on each other (Bonded: glued)")
     ICON = "sim_contacts"
 
     def run(self):
@@ -1094,8 +1094,8 @@ class AutoContactsCommand(_SetupCommand):
 
 
 class ManualContactsCommand(_SetupCommand):
-    TEXT = "Manual Contacts"
-    TIP = "Click two bodies and choose how they act on each other"
+    TEXT = tr("Manual Contacts")
+    TIP = tr("Click two bodies and choose how they act on each other")
     ICON = "sim_manual_contacts"
 
     def run(self):
@@ -1107,8 +1107,8 @@ class ManualContactsCommand(_SetupCommand):
 
 
 class ContactManagerCommand(_SetupCommand):
-    TEXT = "Contact Manager"
-    TIP = "Every pair of touching bodies, with a contact type per pair"
+    TEXT = tr("Contact Manager")
+    TIP = tr("Every pair of touching bodies, with a contact type per pair")
     ICON = "sim_contact_manager"
 
     def run(self):
@@ -1120,8 +1120,8 @@ class ContactManagerCommand(_SetupCommand):
 
 
 class DOFViewCommand(_SetupCommand):
-    TEXT = "DOF View"
-    TIP = "On / off: arrows show how the bodies that are not held yet could still move"
+    TEXT = tr("DOF View")
+    TIP = tr("On / off: arrows show how the bodies that are not held yet could still move")
     ICON = "sim_dof"
 
     def run(self):
@@ -1133,8 +1133,8 @@ class DOFViewCommand(_SetupCommand):
 
 
 class SettingsCommand(_SetupCommand):
-    TEXT = "Settings"
-    TIP = "Study Settings: general, mesh, adaptive refinement"
+    TEXT = tr("Settings")
+    TIP = tr("Study Settings: general, mesh, adaptive refinement")
     ICON = "sim_settings"
 
     def run(self):
@@ -1146,8 +1146,8 @@ class SettingsCommand(_SetupCommand):
 
 
 class LocalMeshCommand(_SetupCommand):
-    TEXT = "Local Mesh Control"
-    TIP = "Smaller mesh elements on picked faces or edges"
+    TEXT = tr("Local Mesh Control")
+    TIP = tr("Smaller mesh elements on picked faces or edges")
     ICON = "sim_local_mesh"
 
     def run(self):
@@ -1159,8 +1159,8 @@ class LocalMeshCommand(_SetupCommand):
 
 
 class AttributesCommand(_SetupCommand):
-    TEXT = "Load Case Attributes"
-    TIP = "Every constraint and load of the study with where it is and how big"
+    TEXT = tr("Load Case Attributes")
+    TIP = tr("Every constraint and load of the study with where it is and how big")
     ICON = "sim_attributes"
 
     def run(self):
@@ -1172,8 +1172,8 @@ class AttributesCommand(_SetupCommand):
 
 
 class PrecheckCommand(_SetupCommand):
-    TEXT = "Pre-check"
-    TIP = "Check the study before solving: what is missing or may be wrong"
+    TEXT = tr("Pre-check")
+    TIP = tr("Check the study before solving: what is missing or may be wrong")
     ICON = "sim_precheck"
 
     def run(self):
@@ -1187,8 +1187,8 @@ class PrecheckCommand(_SetupCommand):
 
 
 class SolveCommand(_SetupCommand):
-    TEXT = "Solve"
-    TIP = "Solve the studies on this computer (CalculiX)"
+    TEXT = tr("Solve")
+    TIP = tr("Solve the studies on this computer (CalculiX)")
     ICON = "sim_solve"
 
     def run(self):
@@ -1199,8 +1199,8 @@ class SolveCommand(_SetupCommand):
 
 
 class SolveConfigurationsCommand(_SetupCommand):
-    TEXT = "Solve Configurations"
-    TIP = "Solve the active study for every configuration of the design and compare them in a table"
+    TEXT = tr("Solve Configurations")
+    TIP = tr("Solve the active study for every configuration of the design and compare them in a table")
     ICON = "sim_solve_configurations"
 
     def run(self):
@@ -1212,8 +1212,8 @@ class SolveConfigurationsCommand(_SetupCommand):
 
 
 class GenerateMeshCommand(_SetupCommand):
-    TEXT = "Generate Mesh"
-    TIP = "Make the mesh now and show it on the model (it is made at solve time otherwise)"
+    TEXT = tr("Generate Mesh")
+    TIP = tr("Make the mesh now and show it on the model (it is made at solve time otherwise)")
     ICON = "sim_mesh"
 
     def run(self):
@@ -1225,10 +1225,10 @@ class GenerateMeshCommand(_SetupCommand):
 
 
 class JobStatusCommand(_SetupCommand):
-    TEXT = "Job Status"
+    TEXT = tr("Job Status")
     TIP = (
-        "The solve running now with its stages and Cancel, and this session's earlier solves "
-        "and meshes (double-click a solved one to see its results)"
+        tr("The solve running now with its stages and Cancel, and this session's earlier solves "
+        "and meshes (double-click a solved one to see its results)")
     )
     ICON = "sim_job_status"
 
@@ -1239,8 +1239,8 @@ class JobStatusCommand(_SetupCommand):
 
 
 class ShowMeshCommand(_SetupCommand):
-    TEXT = "Show Mesh"
-    TIP = "Show or hide the mesh made by Generate Mesh on the model"
+    TEXT = tr("Show Mesh")
+    TIP = tr("Show or hide the mesh made by Generate Mesh on the model")
     ICON = "sim_mesh"
 
     def run(self):
@@ -1254,8 +1254,8 @@ class WorkspaceCommand:
 
     def GetResources(self):
         return {
-            "MenuText": "Simulation Workspace",
-            "ToolTip": "Switch to the Simulation workspace: does it break, bend, shake, fold or get hot?",
+            "MenuText": tr("Simulation Workspace"),
+            "ToolTip": tr("Switch to the Simulation workspace: does it break, bend, shake, fold or get hot?"),
         }
 
     def IsActive(self):

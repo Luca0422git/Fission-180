@@ -10,6 +10,7 @@ compressed cross-reference streams (other writers) are refused with a clear erro
 """
 
 import re
+from .i18n import tr
 
 _OBJ = re.compile(rb"(\d+)\s+(\d+)\s+obj\b")
 _REF = re.compile(rb"(\d+)\s+0\s+R\b")
@@ -25,10 +26,10 @@ def _xref_offsets(data):
     tail = data[-2048:]
     match = re.search(rb"startxref\s+(\d+)", tail)
     if not match:
-        raise PdfError("This PDF has no cross-reference table (startxref missing).")
+        raise PdfError(tr("This PDF has no cross-reference table (startxref missing)."))
     pos = int(match.group(1))
     if data[pos : pos + 4] != b"xref":
-        raise PdfError("This PDF uses a cross-reference stream: it cannot be merged here.")
+        raise PdfError(tr("This PDF uses a cross-reference stream: it cannot be merged here."))
     offsets = {}
     lines = data[pos:].split(b"\n")
     i = 1
@@ -38,7 +39,7 @@ def _xref_offsets(data):
             break
         parts = line.split()
         if len(parts) != 2:
-            raise PdfError("This PDF's cross-reference table could not be read.")
+            raise PdfError(tr("This PDF's cross-reference table could not be read."))
         first, count = int(parts[0]), int(parts[1])
         for k in range(count):
             entry = lines[i + 1 + k].strip().split()
@@ -60,10 +61,10 @@ def _objects(data):
         chunk = data[offset:end]
         head = _OBJ.match(chunk)
         if head is None or int(head.group(1)) != number:
-            raise PdfError("Object %d is not where the PDF's table says." % number)
+            raise PdfError(tr("Object {number} is not where the PDF's table says.", number="%d" % (number),))
         stop = chunk.rfind(b"endobj")
         if stop < 0:
-            raise PdfError("Object %d has no end." % number)
+            raise PdfError(tr("Object {number} has no end.", number="%d" % (number),))
         bodies[number] = chunk[head.end() : stop]
     return bodies, trailer
 
@@ -112,7 +113,7 @@ def page_count(data):
 def merge(files):
     """One PDF (bytes) with every page of `files` (a list of PDF bytes), in order."""
     if not files:
-        raise PdfError("No PDF to merge.")
+        raise PdfError(tr("No PDF to merge."))
     if len(files) == 1:
         return files[0]
     out_objects = {}
@@ -125,7 +126,7 @@ def merge(files):
         root = _ref(trailer, b"Root")
         pages = _ref(bodies.get(root, b""), b"Pages")
         if root is None or pages is None:
-            raise PdfError("PDF %d has no page tree." % (index + 1))
+            raise PdfError(tr("PDF {number} has no page tree.", number="%d" % (index + 1)))
         numbers = _page_numbers(bodies, pages)
         for number, body in bodies.items():
             out_objects[number + offset] = _shift(body, offset)

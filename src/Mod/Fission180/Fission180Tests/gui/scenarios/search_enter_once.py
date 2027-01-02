@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """S, a command's name, Enter, with the X server's own keys: the Enter that chose the command must not
 press OK in the dialog it opens (2026-12-23: its letting go reached the 3D view, and Code, which has a
-part to show at once, was finished before anybody saw its dialog). The next Enter does press OK."""
+part to show at once, was finished before anybody saw its dialog). The next Enter does press OK.
+The key is held until the dialog is there, as on a busy computer, where it opens seconds later (2027-01-01)."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -9,6 +10,7 @@ from PySide import QtWidgets
 
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import x_input as x
+from fission180 import preview
 
 
 def panel():
@@ -41,18 +43,25 @@ def typed():
 
 
 def enter():
-    x.tap("enter")
+    x.key("enter", True)
 
 
 enter.done = lambda: panel() is not None
 enter.done_what = "Code's dialog"
 
 
+def let_go():
+    h.check("the dialog stays open while Enter is held", panel() is not None and not panel()._closed)
+    x.key("enter", False)
+
+
+let_go.ready = lambda: panel() is None or panel().target is not None
+let_go.done = lambda: preview._ENTER["to_come"] is None
+let_go.done_what = "the letting go of Enter"
+
+
 def stays():
     h.check("the dialog stays open", panel() is not None and not panel()._closed)
-
-
-stays.ready = lambda: panel() is not None and panel().target is not None
 
 
 def ok():
@@ -69,4 +78,4 @@ def made():
     h.check("the part is there", any(o.TypeId == "PartDesign::Body" for o in App.ActiveDocument.Objects))
 
 
-h.run("search_enter_once", [setup, opened, typed, enter, stays, ok, made], paced_by="state")
+h.run("search_enter_once", [setup, opened, typed, enter, let_go, stays, ok, made], paced_by="state")

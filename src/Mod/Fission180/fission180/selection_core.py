@@ -21,6 +21,8 @@ Screen coordinates here are plain (x, y) pairs in one consistent space (the call
 converts; the tests use pixels with y up, as Coin does).
 """
 
+from .i18n import tfmt, tr
+
 KINDS = (
     "bodies",
     "faces",
@@ -35,17 +37,17 @@ KINDS = (
     "decals",
 )
 LABELS = {
-    "bodies": "Bodies",
-    "faces": "Body Faces",
-    "edges": "Body Edges",
-    "vertices": "Body Vertices",
-    "sketch_curves": "Sketch Curves",
-    "sketch_points": "Sketch Points",
-    "work_geometry": "Work Geometry",
-    "components": "Components",
-    "joint_origins": "Joint Origins",
-    "canvases": "Canvases",
-    "decals": "Decals",
+    "bodies": tr("Bodies"),
+    "faces": tr("Body Faces"),
+    "edges": tr("Body Edges"),
+    "vertices": tr("Body Vertices"),
+    "sketch_curves": tr("Sketch Curves"),
+    "sketch_points": tr("Sketch Points"),
+    "work_geometry": tr("Work Geometry"),
+    "components": tr("Components"),
+    "joint_origins": tr("Joint Origins"),
+    "canvases": tr("Canvases"),
+    "decals": tr("Decals"),
 }
 # The kinds from before the filters Components, Joint Origins, Canvases and Decals: a priority
 # saved then ("every kind off but one") is still that priority (Filters.decode).
@@ -53,18 +55,18 @@ FIRST_KINDS = KINDS[:7]
 # Fusion's Selection Priority entries: one kind stays on, the others go off.
 PRIORITIES = {"body": "bodies", "face": "faces", "edge": "edges", "component": "components"}
 PRIORITY_LABELS = {
-    "body": "Select Body Priority",
-    "face": "Select Face Priority",
-    "edge": "Select Edge Priority",
-    "component": "Select Component Priority",
+    "body": tr("Select Body Priority"),
+    "face": tr("Select Face Priority"),
+    "edge": tr("Select Edge Priority"),
+    "component": tr("Select Component Priority"),
 }
 
 MODES = ("window", "freeform", "paint")
 DEFAULT_MODE = "window"
 MODE_LABELS = {
-    "window": "Window Selection",
-    "freeform": "Freeform Selection",
-    "paint": "Paint Selection",
+    "window": tr("Window Selection"),
+    "freeform": tr("Freeform Selection"),
+    "paint": tr("Paint Selection"),
 }
 MODE_KEYS = {"1": "window", "2": "freeform", "3": "paint"}  # Fusion's hotkeys
 
@@ -111,7 +113,7 @@ class Filters:
 
     def set(self, kind, on):
         if kind not in KINDS:
-            raise ValueError("unknown selection kind %r" % (kind,))
+            raise ValueError("unknown selection kind %r" % (kind,))  # no-tr
         if on:
             self.off.discard(kind)
         else:
@@ -135,7 +137,7 @@ class Filters:
         """Fusion: the priority's filter is checked and every other one unchecked; the
         active priority clicked again removes the filter (everything on again)."""
         if name not in PRIORITIES:
-            raise ValueError("unknown selection priority %r" % (name,))
+            raise ValueError("unknown selection priority %r" % (name,))  # no-tr
         if self.priority() == name:
             self.all_on()
         else:
@@ -161,7 +163,7 @@ class Filters:
         )
 
     def __repr__(self):
-        return "Filters(off=%s, through=%s)" % (sorted(self.off), self.select_through)
+        return "Filters(off=%s, through=%s)" % (sorted(self.off), self.select_through)  # no-tr
 
 
 SKETCH_TYPE = "Sketcher::SketchObject"
@@ -463,17 +465,23 @@ def order_front_to_back(items, camera, direction):
 def pretty_element(short):
     """ "Face6" -> "Face 6", "" -> "Body"."""
     if not short:
-        return "Body"
+        return tr("Body")
     for i, ch in enumerate(short):
         if ch.isdigit():
-            return short[:i] + " " + short[i:]
+            kind, number = short[:i], short[i:]
+            named = {
+                "Face": tr("Face {number}", number=number),
+                "Edge": tr("Edge {number}", number=number),
+                "Vertex": tr("Vertex {number}", number=number),
+            }
+            return named.get(kind) or kind + " " + number
     return short
 
 
 def row_label(short, owner):
     """One row of the Select Other list: the element and the body it belongs to."""
     name = pretty_element(short)
-    return "%s  ·  %s" % (name, owner) if owner and short else (owner or name)
+    return tfmt("{element}  ·  {owner}", element=name, owner=owner) if owner and short else (owner or name)
 
 
 def depth_tolerance(diagonal):
@@ -485,4 +493,4 @@ def depth_tolerance(diagonal):
 def filter_message(kind):
     """Why a click selected nothing: the filter for that kind is off."""
     label = LABELS.get(kind, kind)
-    return "%s are filtered out (SELECT ▾ > Selection Filters)." % label
+    return tr("{things} are filtered out (SELECT ▾ > Selection Filters).", things=label)

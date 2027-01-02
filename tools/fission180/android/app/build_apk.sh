@@ -296,9 +296,9 @@ import filecmp, os, sys
 src, inst = sys.argv[1], sys.argv[2]
 bad = []
 for root, dirs, files in os.walk(src):
-    dirs[:] = [d for d in dirs if d not in ("__pycache__", "Fission180Tests")]
+    dirs[:] = [d for d in dirs if d not in ("__pycache__", "Fission180Tests", "glossary")]
     for name in files:
-        if name == "CMakeLists.txt" or not name.endswith((".py", ".ui", ".svg", ".png", ".json", ".txt", ".qss", ".ttf")):
+        if name == "CMakeLists.txt" or not name.endswith((".py", ".ui", ".svg", ".png", ".json", ".txt", ".qss", ".ttf", ".po")):
             continue  # (CMakeLists.txt: the build's recipe, never installed)
         a = os.path.join(root, name)
         b = os.path.join(inst, os.path.relpath(a, src))

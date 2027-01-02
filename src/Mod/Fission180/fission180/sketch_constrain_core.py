@@ -56,7 +56,7 @@ class State:
         return self.code == SOLVED and not self.conflicting and not self.redundant
 
     def __repr__(self):
-        return "State(%r, dof=%r, conflicting=%r, redundant=%r)" % (
+        return "State(%r, dof=%r, conflicting=%r, redundant=%r)" % (  # no-tr
             self.code,
             self.dof,
             sorted(self.conflicting),

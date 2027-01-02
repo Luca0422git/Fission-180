@@ -20,9 +20,10 @@ import FreeCAD as App
 
 from . import bodies, components, export, insert, instances, log, os_files, turns, warn
 from . import exchange_core as core
+from .i18n import tr
 
 IGES_MODE = "write.iges.brep.mode"  # OpenCASCADE: 1 = solids (MSBO), 0 = faces only
-IGES_PREFS = "User parameter:BaseApp/Preferences/Mod/Part/IGES"
+IGES_PREFS = "User parameter:BaseApp/Preferences/Mod/Part/IGES"  # no-tr
 
 
 # -- what is exported --------------------------------------------------------------------------
@@ -221,7 +222,7 @@ def _mirror_document(doc, scope, target, chosen, shown_only=True, frame=None):
         else:
             if scope == "component":
                 if target is None or not components.is_component(target):
-                    raise core.ExchangeError("Pick the component to export.")
+                    raise core.ExchangeError(tr("Pick the component to export."))
                 plans = core.mirror_plan(_units(doc, [target], shown_only, check_self=False))
                 mirror = _Mirror(doc, tmp, shown_only)
                 for plan in plans:
@@ -261,9 +262,9 @@ def _mirror_document(doc, scope, target, chosen, shown_only=True, frame=None):
         # (components that hold mesh bodies alone gave parts with nothing in them)
         if not tops or scope == "design" and found and not export.solid_bodies(found):
             if any(export.is_mesh_body(b) for b in found):
-                raise core.ExchangeError(export.no_solid_for("STEP", found, " (IGES too)"))
+                raise core.ExchangeError(export.no_solid_for("STEP", found, iges=True))
             raise core.ExchangeError(
-                "There is no solid body to export (hidden bodies are left out)."
+                tr("There is no solid body to export (hidden bodies are left out).")
             )
         return tmp, tops, active
     except Exception:
@@ -314,7 +315,7 @@ def export_cad(doc, kind, path, scope="design", target=None, chosen=None):
     assemblies) or SAT (the same, flat faces only). Returns the path written."""
     turns.finish()
     if kind not in core.CAD_KINDS:
-        raise core.ExchangeError("Not a CAD type: %s" % kind)
+        raise core.ExchangeError(tr("Not a CAD type: {kind}", kind=kind))
     extension = {"step": ".step", "iges": ".igs", "sat": ".sat"}[kind]
     if not path.lower().endswith((".step", ".stp", ".igs", ".iges", ".sat")):
         path += extension
@@ -328,11 +329,11 @@ def export_cad(doc, kind, path, scope="design", target=None, chosen=None):
             frame = component_frame(target)
         scope = "bodies"
     del NAMES[:]
-    with export.Steps("Exporting %s" % os.path.basename(path)) as steps:
+    with export.Steps(tr("Exporting {file}", file=os.path.basename(path))) as steps:
         with same_names():
             tmp, tops, active = _mirror_document(doc, scope, target, chosen, frame=frame)
         try:
-            steps.step("writing the file")
+            steps.step(tr("writing the file"))
             with export.whole(path, core.ExchangeError) as part:
                 if kind == "iges":
                     _write_iges(tops, part)
@@ -340,12 +341,12 @@ def export_cad(doc, kind, path, scope="design", target=None, chosen=None):
                     _write_sat(tops, part)
                 else:
                     _writer().export(tops, part)
-                    steps.step("the names of the bodies")
+                    steps.step(tr("the names of the bodies"))
                     _name_bodies(part)
         finally:
             _close(tmp, active)
     if not os.path.isfile(path):
-        raise core.ExchangeError("The file could not be written: %s" % path)
+        raise core.ExchangeError(tr("The file could not be written: {file}", file=path))
     log("export: %s (%s)" % (path, kind.upper()))
     return path
 
@@ -369,9 +370,11 @@ def export_design(doc, path):
     from . import drawing_late
 
     turns.finish()
-    window = "Drawing the sheets, which follow the design, for the file..."
+    window = tr("Drawing the sheets, which follow the design, for the file...")
     if not drawing_late.ready(doc, window, lines=False):  # (it is for somebody else)
-        raise core.ExchangeError("Stopped: its drawings were not drawn to the end, so nothing was written.")
+        raise core.ExchangeError(
+            tr("Stopped: its drawings were not drawn to the end, so nothing was written.")
+        )
     if not path.lower().endswith(core.DESIGN_EXTENSION):
         path = os.path.splitext(path)[0] + ".FCStd"
     tmp = path[: -len(".FCStd")] + ".part.FCStd"
@@ -381,7 +384,7 @@ def export_design(doc, path):
         try:
             design_save.write_copy(doc, tmp, path, picture=True)
         except design_save.SaveError as exc:  # (a full disk: FreeCAD itself says nothing)
-            raise core.ExchangeError("The design could not be exported: %s." % exc)
+            raise core.ExchangeError(tr("The design could not be exported: {error}.", error=str(exc)))
         try:
             os_files.replace_file(tmp, path)
         except PermissionError as exc:
@@ -457,7 +460,7 @@ def flat_edges(target):
         edges = shape.Edges
         if not edges:
             raise core.ExchangeError(
-                "%s has no curves to save (construction lines are left out)." % obj.Label
+                tr("{sketch} has no curves to save (construction lines are left out).", sketch=obj.Label)
             )
         return Part.makeCompound([e.copy() for e in edges])
     face = bodies.global_shape(obj).getElement(sub)

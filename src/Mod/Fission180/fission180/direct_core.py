@@ -19,9 +19,11 @@ A body is described as rows in its own order (``Body.Group``), each
      "frozen" (a FeatureBase whose base shape is plain data, not another feature)}
 """
 
-CAPTURE_ON = "Capture Design History"
-CAPTURE_OFF = "Do Not Capture Design History"
-BASE_TITLE = "Base Feature"
+from .i18n import tr, trn
+
+CAPTURE_ON = tr("Capture Design History")
+CAPTURE_OFF = tr("Do Not Capture Design History")
+BASE_TITLE = "Base Feature"  # no-tr
 
 
 def history_menu_label(captures):
@@ -119,31 +121,34 @@ def delete_refusal(face_kinds, count_total, neighbours_turn=False):
     something else stops the healing."""
     n = len(face_kinds)
     if n >= count_total:
-        return "Deleting every face would leave nothing. Delete the body instead."
-    what = "This face" if n == 1 else "These %d faces" % n
+        return tr("Deleting every face would leave nothing. Delete the body instead.")
     kinds = {FACE_KINDS.get(k, "curved") for k in face_kinds}
     hint = (
-        "Pick all the faces of the feature together (a boss's sides and top, a pocket's "
-        "walls and floor), or use Replace Face to move it onto another face or plane."
+        tr("Pick all the faces of the feature together (a boss's sides and top, a pocket's "
+        "walls and floor), or use Replace Face to move it onto another face or plane.")
     )
     if kinds == {"flat"} and n == 1 and neighbours_turn:
         # journey_surface (wave 6): a bevel whose foot meets a sliver of another face was
         # told its neighbours "run parallel", which they do not: the sliver would have to
         # vanish, and OpenCASCADE's defeaturing never removes a face it was not given
         hint = (
-            "The faces next to it could grow into its place, but a face beside it would "
+            tr("The faces next to it could grow into its place, but a face beside it would "
             "have to disappear too (a sliver at its foot or end, say). Pick that face with "
             "it (Ctrl+click) or the whole feature's faces together, or use Replace Face or "
-            "Press Pull to move it instead."
+            "Press Pull to move it instead.")
         )
     elif kinds == {"flat"} and n == 1:
         hint = (
-            "Its neighbours run parallel or away from each other, so nothing can grow into "
+            tr("Its neighbours run parallel or away from each other, so nothing can grow into "
             "its place. Pick the whole feature's faces together, or use Replace Face or "
-            "Press Pull to move it instead."
+            "Press Pull to move it instead.")
         )
-    return "%s cannot be deleted: the faces around %s cannot be extended to close the gap. %s" % (
-        what,
-        "it" if n == 1 else "them",
-        hint,
+    return (
+        trn(
+            "This face cannot be deleted: the faces around it cannot be extended to close the gap.",
+            "These {n} faces cannot be deleted: the faces around them cannot be extended to close the gap.",
+            n,
+        )
+        + " "
+        + hint
     )

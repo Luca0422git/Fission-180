@@ -36,6 +36,7 @@ from .bodies_panel import BodyPanel, start as _start
 from .compat import QtCore, QtWidgets
 from .number_box import NumberBox
 from . import typed_number
+from .i18n import tfmt, tr
 
 AXES = [("X", "x"), ("Y", "y"), ("Z", "z")]
 
@@ -92,7 +93,7 @@ def _number(text):
 
 
 class TextureMapPanel(BodyPanel):
-    title = "Texture Map Controls"
+    title = tr("Texture Map Controls")
     icon = "appearance"
     needs_pick = ()
 
@@ -109,7 +110,7 @@ class TextureMapPanel(BodyPanel):
         self.value_boxes = None
         self._shown = None  # (body, its pattern) the handles were made for
         self._doc_watch = None
-        super().__init__(doc, "Texture Map Controls")
+        super().__init__(doc, tr("Texture Map Controls"))
         self.value_boxes = taskui.ValueBoxes(self, default="u")
         self._watch_design()
         for obj, _short, _point in bodies_gui.selection_entries():
@@ -119,29 +120,29 @@ class TextureMapPanel(BodyPanel):
                 break
         bodies_gui.clear_selection()
         if self.body is None:
-            self.info.setText("Click the body whose pattern to place.")
+            self.info.setText(tr("Click the body whose pattern to place."))
         self._handles_later()
 
     # -- form --------------------------------------------------------------------------------------
     def build_form(self):
-        self.body_label = QtWidgets.QLabel("Select")
+        self.body_label = QtWidgets.QLabel(tr("Select"))
         self.body_label.setObjectName("Fission180MapBody")
-        self.layout.addRow("Body", self.body_label)
+        self.layout.addRow(tr("Body"), self.body_label)
         pairs = [(mapping.PROJECTION_LABELS[name], name) for name in mapping.PROJECTIONS]
-        self.projection, _ = self.combo("Projection", pairs, "automatic", self._changed)
-        self.axis, self.axis_caption = self.combo("Axis", AXES, "z", self._changed)
+        self.projection, _ = self.combo(tr("Projection"), pairs, "automatic", self._changed)
+        self.axis, self.axis_caption = self.combo(tr("Axis"), AXES, "z", self._changed)
         self.offset_u = self._spin(-100000.0, 100000.0, 2, "")
-        self.layout.addRow("Offset U", self.offset_u)
+        self.layout.addRow(tr("Offset U"), self.offset_u)
         self.offset_v = self._spin(-100000.0, 100000.0, 2, "")
-        self.layout.addRow("Offset V", self.offset_v)
+        self.layout.addRow(tr("Offset V"), self.offset_v)
         self.rotation = self._spin(-360.0, 360.0, 1, " °")
-        self.layout.addRow("Rotation", self.rotation)
+        self.layout.addRow(tr("Rotation"), self.rotation)
         self.scale = self._spin(1.0, 10000.0, 1, " %")
         self.scale.setValue(100.0)
-        self.layout.addRow("Scale", self.scale)
-        self.reset = QtWidgets.QPushButton("Reset")
+        self.layout.addRow(tr("Scale", about="how large the picture on a surface is"), self.scale)
+        self.reset = QtWidgets.QPushButton(tr("Reset"))
         self.reset.setObjectName("Fission180MapReset")
-        self.reset.setToolTip("Automatic, no offset, no turn, 100 %")
+        self.reset.setToolTip(tr("Automatic, no offset, no turn, 100 %"))
         self.reset.clicked.connect(lambda *_: self._guarded(self._reset))
         self.layout.addRow("", self.reset)
         self._show_axis()
@@ -168,7 +169,7 @@ class TextureMapPanel(BodyPanel):
         needs = self.projection.currentData() in ("planar", "cylindrical", "spherical")
         self.axis.setEnabled(needs)
         self.axis.setToolTip(
-            "" if needs else "Automatic and Box work out the direction of each face themselves"
+            "" if needs else tr("Automatic and Box work out the direction of each face themselves")
         )
 
     # -- the body ----------------------------------------------------------------------------------
@@ -189,9 +190,8 @@ class TextureMapPanel(BodyPanel):
             self.message.setText("")
         else:
             self.info.setText(
-                "%s's look has no pattern, so there is nothing to see yet. Give it a textured "
-                "look first (Appearance: a wood, leather, brushed metal, carbon fibre...)."
-                % body.Label
+                tr("{body}'s look has no pattern, so there is nothing to see yet. Give it a textured "
+                "look first (Appearance: a wood, leather, brushed metal, carbon fibre...).", body=body.Label)
             )
         self._handles_later()
 
@@ -228,14 +228,14 @@ class TextureMapPanel(BodyPanel):
             return
         self._show_axis()
         if self.body is None:
-            self.message.setText("Click the body first.")
+            self.message.setText(tr("Click the body first."))
             return
         options = self.options()
         appearance.set_map(self.body, {} if mapping.is_default(options) else options)
         appearance.share(self.body)
         appearance.apply(self.body)
         self.note.setText(
-            "%s: %s" % (self.body.Label, mapping.PROJECTION_LABELS[options["projection"]])
+            tfmt("{body}: {projection}", body=self.body.Label, projection=mapping.PROJECTION_LABELS[options["projection"]])
         )
         if self._drag_start is None:  # (typed: the handles go where the pattern went)
             self._handles_later()
@@ -312,8 +312,8 @@ class TextureMapPanel(BodyPanel):
             self.body = None
             self._shown = None
             self._remove_handles()
-            self.body_label.setText("Select")
-            self.info.setText("The body is gone. Click the body whose pattern to place.")
+            self.body_label.setText(tr("Select"))
+            self.info.setText(tr("The body is gone. Click the body whose pattern to place."))
             return
         if body is None:
             return
@@ -323,7 +323,7 @@ class TextureMapPanel(BodyPanel):
             self.info.setText("")
         else:
             self.info.setText(
-                "%s's look has no pattern any more, so there is nothing to place." % body.Label
+                tr("{body}'s look has no pattern any more, so there is nothing to place.", body=body.Label)
             )
         self._handles_later()
 
@@ -449,7 +449,7 @@ class TextureMapPanel(BodyPanel):
     def picked(self, obj, short, point):
         body = bodies.body_of(obj)
         if body is None:
-            self.message.setText("⚠ That is not a body: click a body.")
+            self.message.setText(tr("⚠ That is not a body: click a body."))
             return
         self.message.setText("")
         self._take(body)
@@ -458,7 +458,7 @@ class TextureMapPanel(BodyPanel):
         for box in (self.offset_u, self.offset_v, self.rotation, self.scale):
             box.interpretText()  # a number typed and not yet confirmed counts
         if self.body is None:
-            return "Click the body whose pattern to place (or Cancel)."
+            return tr("Click the body whose pattern to place (or Cancel).")
         return ""
 
     def cleanup(self):
@@ -482,9 +482,9 @@ class TextureMapPanel(BodyPanel):
 class TextureMapCommand:
     def GetResources(self):
         return {
-            "MenuText": "Texture Map Controls",
-            "ToolTip": "Place the pattern of a textured look on a body: projection, axis, "
-            "offset, rotation and scale",
+            "MenuText": tr("Texture Map Controls"),
+            "ToolTip": tr("Place the pattern of a textured look on a body: projection, axis, "
+            "offset, rotation and scale"),
             "Pixmap": ui_icon_path("appearance"),
         }
 

@@ -9,8 +9,9 @@ import FreeCADGui as Gui
 from . import log, neon_shell_paint as neon_paint, registry, ribbon_config as cfg, ui_icon, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .ribbon_ui import build_menu, resolve, run
+from .i18n import tr
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 _bar = None
 HOLOGRAM = "Fission180Hologram"
 # the two kinds of event of the 3D views' area the bar follows, as plain numbers made once (its
@@ -66,7 +67,7 @@ class NavBar(QtWidgets.QWidget):
         self.hologram.setCheckable(True)
         self.hologram.setIconSize(QtCore.QSize(20, 20))
         self.hologram.setAutoRaise(True)
-        self.hologram.setToolTip("Hologram\nShow the bodies as see-through holograms (Neon Lights)")
+        self.hologram.setToolTip(tr("Hologram\nShow the bodies as see-through holograms (Neon Lights)"))
         self.hologram.clicked.connect(self._hologram_clicked)
         self.hologram.setVisible(False)
         row.addWidget(self.hologram)
@@ -269,7 +270,7 @@ def hide():
             if name == "navigate_ui":
                 module.stop()
             elif name == "viewports_ui":
-                module.set_layout("Single View", quiet=True)
+                module.set_layout("Single View", quiet=True)  # no-tr
             else:
                 module.disable()
         except Exception as exc:

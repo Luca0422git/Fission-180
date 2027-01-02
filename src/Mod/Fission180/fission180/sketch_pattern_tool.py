@@ -76,14 +76,19 @@ from . import sketch_pattern_core as core
 from .compat import QtCore, QtWidgets
 from .pattern_core import PatternError
 from .number_box import WholeBox
+from .i18n import tr, trn
 
 OBJECTS, CENTER, DIRECTION, DIRECTION2 = "objects", "center", "direction", "direction2"
 SUPPRESS = "suppress"  # clicks leave copies out / bring them back
 LINE_TYPE = "Part::GeomLineSegment"
 PERPENDICULAR = "perpendicular"  # Direction 2 at right angles to Direction 1
-DISTANCE_TYPES = [("Extent", "extent"), ("Spacing", "spacing")]
-DIRECTION_TYPES = [("One Direction", "one"), ("Symmetric", "symmetric")]
-CIRCULAR_TYPES = [("Full", "full"), ("Angle", "angle"), ("Symmetric", "symmetric")]
+DISTANCE_TYPES = [(tr("Extent"), "extent"), (tr("Spacing"), "spacing")]
+DIRECTION_TYPES = [(tr("One Direction"), "one"), (tr("Symmetric"), "symmetric")]
+CIRCULAR_TYPES = [
+    (tr("Full", about="extent type: a full turn"), "full"),
+    (tr("Angle"), "angle"),
+    (tr("Symmetric"), "symmetric"),
+]
 ARC_STEPS = 72
 
 
@@ -589,7 +594,7 @@ class _PatternTool(draw.DrawTool):
         except PatternError as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "This pattern cannot be made: %s" % exc
+            self.error = tr("This pattern cannot be made: {error}", error=str(exc))
         self.suppressed = {i for i in self.suppressed if i < len(self.moves_now)}
 
     def moves(self):
@@ -869,13 +874,13 @@ class _PatternTool(draw.DrawTool):
         if self.field == SUPPRESS:
             index = self.copy_at(self.last.raw) if self.last is not None else None
             if index is None:
-                self.say("Suppression: click a copy to leave it out (again to bring it back).")
+                self.say(tr("Suppression: click a copy to leave it out (again to bring it back)."))
                 return
             self.toggle_suppressed(index)
             return
         if self.field == OBJECTS:
             if hit is None:
-                self.say("click a curve of the sketch to repeat it.")
+                self.say(tr("click a curve of the sketch to repeat it."))
                 return
             self.toggle(hit)
 
@@ -901,7 +906,7 @@ class _PatternTool(draw.DrawTool):
             # kept the old 3 until the field was committed: OK never takes the keyboard)
             self.panel.commit()
         if not self.objects:
-            self.say("click the curves to repeat first.")
+            self.say(tr("click the curves to repeat first."))
             return
         self._compute()
         if self.error:
@@ -910,22 +915,22 @@ class _PatternTool(draw.DrawTool):
             return
         if not self.kept_moves():
             self.say(
-                "every copy is left out (Suppression): bring one back."
+                tr("every copy is left out (Suppression): bring one back.")
                 if self.moves_now
                 else self.prompt()
             )
             return
         self.make()  # one undo step; ends the tool when it worked
         if self.active:
-            self.say("the sketch did not take the pattern (the report says why).")
+            self.say(tr("the sketch did not take the pattern (the report says why)."))
             return
         if self.untied:
             from . import commands
 
             commands.tell(
-                "%s: %d cop%s of a curve the pattern cannot tie to its original keep "
-                "their shape and stay where they are; dimension them if they must not move."
-                % (self.title, len(self.untied), "y" if len(self.untied) == 1 else "ies")
+                trn("{tool}: {n} copy of a curve the pattern cannot tie to its original keep "
+                "their shape and stay where they are; dimension them if they must not move.", "{tool}: {n} copies of a curve the pattern cannot tie to its original keep "
+                "their shape and stay where they are; dimension them if they must not move.", len(self.untied), tool=self.title)
             )
 
     # -- making it -------------------------------------------------------------------------------
@@ -1404,7 +1409,7 @@ def _place(geo, move):
 
 
 class SketchRectangularPattern(_PatternTool):
-    title = "Rectangular Pattern"
+    title = tr("Rectangular Pattern")
     command = "Fission180_SketchRectangularPattern"
     kind = "rectangular"
 
@@ -1425,14 +1430,14 @@ class SketchRectangularPattern(_PatternTool):
 
     def prompt(self):
         if not self.objects:
-            return "click the curves to repeat (or drag a box round them)."
+            return tr("click the curves to repeat (or drag a box round them).")
         if self.field in (DIRECTION, DIRECTION2):
-            return "click a line for the direction (a line, an axis or a projected line)."
+            return tr("click a line for the direction (a line, an axis or a projected line).")
         if self.error:
             return self.error
         if self.field == SUPPRESS:
-            return "click a copy to leave it out (again to bring it back)."
-        return "drag the arrows or type the values; OK or Enter makes the pattern."
+            return tr("click a copy to leave it out (again to bring it back).")
+        return tr("drag the arrows or type the values; OK or Enter makes the pattern.")
 
     # -- directions -------------------------------------------------------------------------
     def direction_vector(self, name):
@@ -1444,16 +1449,16 @@ class SketchRectangularPattern(_PatternTool):
     def direction_text(self, name):
         ref = self.directions.get(name)
         if ref == -1:
-            return "X Axis"
+            return tr("X Axis")
         if ref == -2:
-            return "Y Axis"
+            return tr("Y Axis")
         if ref == PERPENDICULAR:
-            return "At right angles"
-        return "1 selected"
+            return tr("At right angles")
+        return tr("1 selected")
 
     def set_direction(self, name, geo):
         if _type(self.sketch, geo) != LINE_TYPE:
-            self.say("pick a line for the direction (a line, an axis or a projected line).")
+            self.say(tr("pick a line for the direction (a line, an axis or a projected line)."))
             return
         self.directions[name] = geo
         if name == DIRECTION and self.directions.get(DIRECTION2) == -2 and geo not in (-1, -2):
@@ -1464,7 +1469,7 @@ class SketchRectangularPattern(_PatternTool):
             a = self.direction_vector(DIRECTION)
             b = self.direction_vector(DIRECTION2)
             if abs(a[0] * b[1] - a[1] * b[0]) < 1e-9:
-                self.say("the two directions run the same way: pick another line.")
+                self.say(tr("the two directions run the same way: pick another line."))
         except Exception:
             pass
         if name == DIRECTION2:
@@ -1564,7 +1569,7 @@ class SketchRectangularPattern(_PatternTool):
     def _picked(self, hit):
         if self.field in (DIRECTION, DIRECTION2):
             if hit is None:
-                self.say("click a line, an axis or a projected line for the direction.")
+                self.say(tr("click a line, an axis or a projected line for the direction."))
                 return
             self.set_direction(self.field, hit)
             return
@@ -1596,7 +1601,7 @@ class SketchRectangularPattern(_PatternTool):
         u1 = self.direction_vector(DIRECTION)
         u2 = self.direction_vector(DIRECTION2)
         if abs(u1[0] * u2[1] - u1[1] * u2[0]) < 1e-9 and int(v["quantity2"]) > 1:
-            raise PatternError("The two directions run the same way: pick another line.")
+            raise PatternError(tr("The two directions run the same way: pick another line."))
         return core.rect_moves(
             u1, v["quantity"], v["distance"], u2, v["quantity2"], v["distance2"],
             v["distribution"], v["direction_type"], v["direction_type2"],
@@ -1653,7 +1658,7 @@ class SketchRectangularPattern(_PatternTool):
 
 
 class SketchCircularPattern(_PatternTool):
-    title = "Circular Pattern"
+    title = tr("Circular Pattern")
     command = "Fission180_SketchCircularPattern"
     kind = "circular"
 
@@ -1663,16 +1668,16 @@ class SketchCircularPattern(_PatternTool):
 
     def prompt(self):
         if not self.objects:
-            return "click the curves to repeat (or drag a box round them)."
+            return tr("click the curves to repeat (or drag a box round them).")
         if self.center_point() is None:
             if self.field == CENTER:
-                return "click the centre point (an end, a centre, a sketch point or the origin)."
-            return "click Center Point's Select in the panel, then the centre point."
+                return tr("click the centre point (an end, a centre, a sketch point or the origin).")
+            return tr("click Center Point's Select in the panel, then the centre point.")
         if self.error:
             return self.error
         if self.field == SUPPRESS:
-            return "click a copy to leave it out (again to bring it back)."
-        return "drag the disc round or type the values; OK or Enter makes the pattern."
+            return tr("click a copy to leave it out (again to bring it back).")
+        return tr("drag the disc round or type the values; OK or Enter makes the pattern.")
 
     def _after_preselection(self):
         return CENTER
@@ -1685,7 +1690,7 @@ class SketchCircularPattern(_PatternTool):
 
     def set_center(self, key):
         if key is None or tuple(key) not in self.geometry().keyed:
-            self.say("click a point: an end, a centre, a sketch point or the origin.")
+            self.say(tr("click a point: an end, a centre, a sketch point or the origin."))
             return
         self.center = tuple(key)
         self.field = OBJECTS
@@ -1853,7 +1858,7 @@ class PatternPanel(theme.OwnBackground, QtWidgets.QFrame):
 
         panel = sketch_palette.sketch_panel()
         if panel is None or panel.layout() is None:
-            raise RuntimeError("the sketch panel is not there: no pattern panel")
+            raise RuntimeError("the sketch panel is not there: no pattern panel")  # no-tr
         super().__init__(panel)
         self.tool = tool
         self._quiet = False
@@ -1866,20 +1871,20 @@ class PatternPanel(theme.OwnBackground, QtWidgets.QFrame):
         title.setProperty("role", "title")
         layout.addRow(title)
         self.selectors = {}
-        self._selector(layout, OBJECTS, "Objects", "Fission180PatternObjects",
-                       "Click the curves to repeat (a click on a picked one drops it), or drag "
-                       "a box round them", tool.clear_objects)
+        self._selector(layout, OBJECTS, tr("Objects"), "Fission180PatternObjects",
+                       tr("Click the curves to repeat (a click on a picked one drops it), or drag "
+                       "a box round them"), tool.clear_objects)
         self.fields = {}
         if tool.kind == "rectangular":
-            self._selector(layout, DIRECTION, "Direction 1", "Fission180PatternDirection1",
-                           "Click here, then a line for the first direction (the sketch's X "
-                           "until then)", lambda: tool.reset_direction(DIRECTION))
-            self._selector(layout, DIRECTION2, "Direction 2", "Fission180PatternDirection2",
-                           "Click here, then a line for the second direction (the sketch's Y "
-                           "until then)", lambda: tool.reset_direction(DIRECTION2))
-            self.distribution = self._combo(layout, "Distance Type", DISTANCE_TYPES, "distribution",
+            self._selector(layout, DIRECTION, tr("Direction 1"), "Fission180PatternDirection1",
+                           tr("Click here, then a line for the first direction (the sketch's X "
+                           "until then)"), lambda: tool.reset_direction(DIRECTION))
+            self._selector(layout, DIRECTION2, tr("Direction 2"), "Fission180PatternDirection2",
+                           tr("Click here, then a line for the second direction (the sketch's Y "
+                           "until then)"), lambda: tool.reset_direction(DIRECTION2))
+            self.distribution = self._combo(layout, tr("Distance Type"), DISTANCE_TYPES, "distribution",
                                             "Fission180PatternDistanceType")
-            for suffix, label in (("", "Direction 1"), ("2", "Direction 2")):
+            for suffix, label in (("", tr("Direction 1")), ("2", tr("Direction 2"))):
                 head = QtWidgets.QLabel("<b>%s</b>" % label)
                 layout.addRow(head)
                 self.fields["quantity" + suffix] = self._count(layout, "quantity" + suffix,
@@ -1887,28 +1892,28 @@ class PatternPanel(theme.OwnBackground, QtWidgets.QFrame):
                 field = DistanceField(tool.values["distance" + suffix],
                                       on_change=lambda v, k="distance" + suffix: self._typed(k, v))
                 field.widget.setObjectName("Fission180PatternDistance" + suffix)
-                layout.addRow("Distance", field.widget)
+                layout.addRow(tr("Distance"), field.widget)
                 self.fields["distance" + suffix] = field
-                self._combo(layout, "Direction Type", DIRECTION_TYPES, "direction_type" + suffix,
+                self._combo(layout, tr("Direction Type"), DIRECTION_TYPES, "direction_type" + suffix,
                             "Fission180PatternDirectionType" + suffix)
         else:
-            self._selector(layout, CENTER, "Center Point", "Fission180PatternCenter",
-                           "Click here, then the point to turn about (an end, a centre, a "
-                           "sketch point or the origin)", tool.clear_center)
-            self.circular_type = self._combo(layout, "Type", CIRCULAR_TYPES, "circular_type",
+            self._selector(layout, CENTER, tr("Center Point"), "Fission180PatternCenter",
+                           tr("Click here, then the point to turn about (an end, a centre, a "
+                           "sketch point or the origin)"), tool.clear_center)
+            self.circular_type = self._combo(layout, tr("Type"), CIRCULAR_TYPES, "circular_type",
                                              "Fission180PatternType")
             self.fields["quantity"] = self._count(layout, "quantity", "Fission180PatternQuantity")
             field = DistanceField(tool.values["angle"], unit="deg",
                                   on_change=lambda v: self._typed("angle", v))
             field.widget.setObjectName("Fission180PatternAngle")
-            self.angle_label = QtWidgets.QLabel("Total Angle")
+            self.angle_label = QtWidgets.QLabel(tr("Total Angle"))
             layout.addRow(self.angle_label, field.widget)
             self.fields["angle"] = field
-        self.suppression = QtWidgets.QCheckBox("Suppression")
+        self.suppression = QtWidgets.QCheckBox(tr("Suppression"))
         self.suppression.setObjectName("Fission180PatternSuppression")
         self.suppression.setToolTip(
-            "Leave copies out: tick this, then click the copies to leave out (a click on "
-            "one left out brings it back)"
+            tr("Leave copies out: tick this, then click the copies to leave out (a click on "
+            "one left out brings it back)")
         )
         self.suppression.toggled.connect(self._suppressing)
         layout.addRow(self.suppression)
@@ -1917,10 +1922,10 @@ class PatternPanel(theme.OwnBackground, QtWidgets.QFrame):
         self.message.setWordWrap(True)
         self.message.setStyleSheet("color: #9fd2ff;")
         layout.addRow(self.message)
-        self.ok = QtWidgets.QPushButton("OK")
+        self.ok = QtWidgets.QPushButton(tr("OK"))
         self.ok.setObjectName("Fission180PatternOK")
         self.ok.clicked.connect(lambda *_: self._later(self.tool.accept))
-        cancel = QtWidgets.QPushButton("Cancel")
+        cancel = QtWidgets.QPushButton(tr("Cancel"))
         cancel.setObjectName("Fission180PatternCancel")
         cancel.clicked.connect(lambda *_: self._later(self.tool.stop))
         buttons = sketch_panel_buttons.box(self.ok, cancel)
@@ -1939,7 +1944,7 @@ class PatternPanel(theme.OwnBackground, QtWidgets.QFrame):
         line = QtWidgets.QHBoxLayout(row)
         line.setContentsMargins(0, 0, 0, 0)
         line.setSpacing(4)
-        button = QtWidgets.QPushButton("Select")
+        button = QtWidgets.QPushButton(tr("Select"))
         button.setIcon(ui_icon("select"))
         button.setObjectName(object_name)
         button.setToolTip(tip)
@@ -1947,7 +1952,7 @@ class PatternPanel(theme.OwnBackground, QtWidgets.QFrame):
         drop = QtWidgets.QToolButton()
         drop.setObjectName(object_name + "Clear")
         drop.setIcon(ui_icon("panel_close"))
-        drop.setToolTip("Drop the selection" if name in (OBJECTS, CENTER) else "Back to the sketch's axis")
+        drop.setToolTip(tr("Drop the selection") if name in (OBJECTS, CENTER) else tr("Back to the sketch's axis"))
         drop.clicked.connect(lambda *_: self._later(clear))
         line.addWidget(button, 1)
         line.addWidget(drop)
@@ -1974,7 +1979,7 @@ class PatternPanel(theme.OwnBackground, QtWidgets.QFrame):
         spin.setKeyboardTracking(False)  # typing 100 does not make 1 and 10 on the way
         spin.setValue(int(self.tool.values[key]))
         spin.valueChanged.connect(lambda v: self._typed(key, int(v)))
-        layout.addRow("Quantity", spin)
+        layout.addRow(tr("Quantity"), spin)
         return spin
 
     # -- the user changed a value ------------------------------------------------------------------
@@ -2031,13 +2036,9 @@ class PatternPanel(theme.OwnBackground, QtWidgets.QFrame):
             if tool.error:
                 text = "⚠ " + tool.error
             elif tool.objects and tool.kind == "circular" and tool.center_point() is None:
-                text = "Next: Center Point, then click the point to turn about."
+                text = tr("Next: Center Point, then click the point to turn about.")
             elif tool.field == SUPPRESS or tool.suppressed:
-                text = "Suppression: %d of %d cop%s left out (shown red). Click a copy." % (
-                    len(tool.suppressed),
-                    len(tool.moves_now),
-                    "y" if len(tool.moves_now) == 1 else "ies",
-                )
+                text = trn("Suppression: {out} of {n} copy left out (shown red). Click a copy.", "Suppression: {out} of {n} copies left out (shown red). Click a copy.", len(tool.moves_now), out=len(tool.suppressed))
             if self.suppression.isChecked() != (tool.field == SUPPRESS):
                 self._quiet = True
                 try:
@@ -2056,10 +2057,10 @@ class PatternPanel(theme.OwnBackground, QtWidgets.QFrame):
         for name, (button, drop) in self.selectors.items():
             if name == OBJECTS:
                 count = len(tool.objects)
-                text = "%d selected" % count if count else "Select"
+                text = tr("{count} selected", count=count) if count else tr("Select")
                 dropable = bool(count)
             elif name == CENTER:
-                text = "1 selected" if tool.center_point() is not None else "Select"
+                text = tr("1 selected") if tool.center_point() is not None else tr("Select")
                 dropable = tool.center is not None
             else:
                 text = tool.direction_text(name)
@@ -2140,7 +2141,7 @@ class PatternPanel(theme.OwnBackground, QtWidgets.QFrame):
 
 
 _ACTIVE = (
-    "QPushButton { background: #1f6fbf; color: white; border: 1px solid #5aa0e6;"
+    "QPushButton { background: #1f6fbf; color: white; border: 1px solid #5aa0e6;"  # no-tr
     " padding: 2px 8px; }"
 )
 _BUTTONS = """

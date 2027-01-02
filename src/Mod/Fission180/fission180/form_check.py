@@ -16,6 +16,7 @@ import numpy as np
 
 from . import form_cage as fc
 from . import form_subdiv as fs
+from .i18n import trn
 
 QUICK, CLOSE = 2, 4  # how fine: every face as 16 small ones, a suspected one as 256
 MANY = 600  # faces to look at closely: with more of them a step coarser
@@ -162,9 +163,21 @@ def note(cage):
     found, against = _found(cage)
     if not found and not against:
         return ""
-    return ("The form %s itself at %d of its faces, so it is no solid but a surface body. Edit the "
-            "form and pull those faces apart: then it is a solid again."
-            % ("crosses" if found else "touches", len(found or against)))  # fmt: skip
+    if found:
+        return trn(
+            "The form crosses itself at {n} of its faces, so it is no solid but a surface body. Edit the "
+            "form and pull those faces apart: then it is a solid again.",
+            "The form crosses itself at {n} of its faces, so it is no solid but a surface body. Edit the "
+            "form and pull those faces apart: then it is a solid again.",
+            len(found),
+        )
+    return trn(
+        "The form touches itself at {n} of its faces, so it is no solid but a surface body. Edit the "
+        "form and pull those faces apart: then it is a solid again.",
+        "The form touches itself at {n} of its faces, so it is no solid but a surface body. Edit the "
+        "form and pull those faces apart: then it is a solid again.",
+        len(against),
+    )
 
 
 def _touching(cage):

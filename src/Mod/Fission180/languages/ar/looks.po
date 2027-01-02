@@ -1,0 +1,4207 @@
+# Fission 180 in Arabic (العربية): looks.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/appearance.py
+#: fission180/appearance_library.py
+msgid "Custom {colour}"
+msgstr "لون مخصص {colour}"
+
+#: fission180/appearance.py
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "My Appearances"
+msgstr "مظاهري"
+
+#: fission180/appearance.py
+msgid "This is the design's default look: bodies show it until they are given another. Edit it instead."
+msgstr "هذا هو المظهر الافتراضي للتصميم: تظهر به الأجسام إلى أن تُعطى مظهرًا آخر. حرّره بدلًا من ذلك."
+
+#: fission180/appearance.py
+msgid "{bodies} shows this look because of its physical material. Give it another appearance or another material first."
+msgstr "يظهر هذا المظهر على ما يلي بسبب مادته الفيزيائية: {bodies}. عيّن له مظهرًا آخر أو مادة أخرى أولًا."
+
+#: fission180/appearance.py
+#: fission180/appearance_library.py
+msgid "{look} (default)"
+msgstr "{look} (افتراضي)"
+
+#: fission180/appearance_edit_ui.py
+msgid "#RRGGBB, or empty for automatic"
+msgstr "#RRGGBB، أو اتركه فارغًا للاختيار التلقائي"
+
+#: fission180/appearance_edit_ui.py
+msgid "#RRGGBB: the colour of the pattern's dark parts. Empty: a deeper shade of the look's own colour."
+msgstr "#RRGGBB: لون الأجزاء الداكنة من النقش. إذا تُرك فارغًا: درجة أعمق من لون المظهر نفسه."
+
+#: fission180/appearance_edit_ui.py
+#: fission180/plastic_lip_ui.py
+msgid "Advanced"
+msgstr "متقدم"
+
+#: fission180/appearance_edit_ui.py
+msgid "Another look of this design is called {name} already."
+msgstr "يوجد بالفعل في هذا التصميم مظهر آخر باسم «{name}»."
+
+#: fission180/appearance_edit_ui.py
+msgid "Automatic (a shade of the colour)"
+msgstr "تلقائي (درجة من اللون نفسه)"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/materials_ui.py
+#: fission180/render_core.py
+#: fission180/render_light.py
+msgid "Brightness"
+msgstr "السطوع"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Colour"
+msgstr "اللون"
+
+#: fission180/appearance_edit_ui.py
+msgid "Cut-outs"
+msgstr "فتحات مقتطعة"
+
+#: fission180/appearance_edit_ui.py
+msgid "Edit Appearance"
+msgstr "تحرير المظهر"
+
+#: fission180/appearance_edit_ui.py
+msgid "Give the look a name."
+msgstr "أعطِ المظهر اسمًا."
+
+#: fission180/appearance_edit_ui.py
+msgid "Glow"
+msgstr "التوهج"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/hardware_ui.py
+#: fission180/manufacture_core.py
+#: fission180/plastic_boss_ui.py
+msgid "None"
+msgstr "بلا"
+
+#: fission180/appearance_edit_ui.py
+msgid "Only a renderer shows this; the 3D view shows colour, shine, see-through, glow and pattern."
+msgstr "لا يظهر هذا إلا في برنامج تصيير؛ يعرض المنظر ثلاثي الأبعاد اللون واللمعان والشفافية والتوهج والنقش."
+
+#: fission180/appearance_edit_ui.py
+msgctxt "a picture that repeats on a surface"
+msgid "Pattern"
+msgstr "النقش"
+
+#: fission180/appearance_edit_ui.py
+msgid "Pattern colour"
+msgstr "لون النقش"
+
+#: fission180/appearance_edit_ui.py
+msgid "Relief pattern (bump)"
+msgstr "نقش مجسم (bump)"
+
+#: fission180/appearance_edit_ui.py
+msgid "renderer only"
+msgstr "في برنامج التصيير فقط"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/appearance_map_ui.py
+#: fission180/coil_ui.py
+#: fission180/form_edit_ui.py
+msgid "Rotation"
+msgstr "الدوران"
+
+#: fission180/appearance_edit_ui.py
+msgid "Roughness map"
+msgstr "خريطة الخشونة"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/appearance_map_ui.py
+msgctxt "how large the picture on a surface is"
+msgid "Scale"
+msgstr "المقياس"
+
+#: fission180/appearance_edit_ui.py
+msgid "Scale and Rotation turn and size a pattern: this look has none."
+msgstr "الخياران «المقياس» و«الدوران» يغيران مقاس النقش واتجاهه: ليس لهذا المظهر نقش."
+
+#: fission180/appearance_edit_ui.py
+msgid "See-through"
+msgstr "الشفافية"
+
+#: fission180/appearance_edit_ui.py
+msgid "Shine"
+msgstr "اللمعان"
+
+#: fission180/appearance_edit_ui.py
+msgid "Type a colour as #RRGGBB (for example #FF6FB5)."
+msgstr "اكتب لونًا بالصيغة #RRGGBB (مثل #FF6FB5)."
+
+#: fission180/appearance_library.py
+msgid "ABS, black"
+msgstr "بلاستيك ABS، أسود"
+
+#: fission180/appearance_library.py
+msgid "ABS, blue"
+msgstr "بلاستيك ABS، أزرق"
+
+#: fission180/appearance_library.py
+msgid "ABS, green"
+msgstr "بلاستيك ABS، أخضر"
+
+#: fission180/appearance_library.py
+msgid "ABS, grey"
+msgstr "بلاستيك ABS، رمادي"
+
+#: fission180/appearance_library.py
+msgid "ABS, red"
+msgstr "بلاستيك ABS، أحمر"
+
+#: fission180/appearance_library.py
+msgid "ABS, textured black"
+msgstr "بلاستيك ABS، أسود محبب"
+
+#: fission180/appearance_library.py
+msgid "ABS, white"
+msgstr "بلاستيك ABS، أبيض"
+
+#: fission180/appearance_library.py
+msgid "ABS, yellow"
+msgstr "بلاستيك ABS، أصفر"
+
+#: fission180/appearance_library.py
+msgid "Acetal, white"
+msgstr "أسيتال، أبيض"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, blue tint"
+msgstr "أكريليك، مائل إلى الأزرق"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, clear"
+msgstr "أكريليك، شفاف"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, red tint"
+msgstr "أكريليك، مائل إلى الأحمر"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, smoke"
+msgstr "أكريليك، دخاني"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized black"
+msgstr "ألومنيوم، مؤنود أسود"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized blue"
+msgstr "ألومنيوم، مؤنود أزرق"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized clear"
+msgstr "ألومنيوم، مؤنود شفاف"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized gold"
+msgstr "ألومنيوم، مؤنود ذهبي"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized green"
+msgstr "ألومنيوم، مؤنود أخضر"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, anodized orange"
+msgstr "ألومنيوم، مؤنود برتقالي"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, anodized purple"
+msgstr "ألومنيوم، مؤنود بنفسجي"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized red"
+msgstr "ألومنيوم، مؤنود أحمر"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, brushed"
+msgstr "ألومنيوم، مصقول بالفرشاة"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, cast"
+msgstr "ألومنيوم، مصبوب"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, polished"
+msgstr "ألومنيوم، مصقول"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, satin"
+msgstr "ألومنيوم، ساتاني"
+
+#: fission180/appearance_library.py
+msgctxt "the wood"
+msgid "Ash"
+msgstr "خشب الدردار"
+
+#: fission180/appearance_library.py
+msgid "Baked dough"
+msgstr "عجين مخبوز"
+
+#: fission180/appearance_library.py
+msgid "Bamboo"
+msgstr "خيزران"
+
+#: fission180/appearance_library.py
+msgid "Beech"
+msgstr "خشب الزان"
+
+#: fission180/appearance_library.py
+msgid "Birch"
+msgstr "خشب البتولا"
+
+#: fission180/appearance_library.py
+#: fission180/manufacture_core.py
+#: fission180/material.py
+msgid "Brass"
+msgstr "نحاس أصفر"
+
+#: fission180/appearance_library.py
+msgid "Brass, brushed"
+msgstr "نحاس أصفر، مصقول بالفرشاة"
+
+#: fission180/appearance_library.py
+msgid "Brass, polished"
+msgstr "نحاس أصفر، مصقول"
+
+#: fission180/appearance_library.py
+msgid "Brass, satin"
+msgstr "نحاس أصفر، ساتاني"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Bronze"
+msgstr "برونز"
+
+#: fission180/appearance_library.py
+msgid "Bronze, aged"
+msgstr "برونز، معتّق"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Carbon Fibre"
+msgstr "ألياف الكربون"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, forged"
+msgstr "ألياف الكربون، مطروق"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, matte"
+msgstr "ألياف الكربون، مطفي"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, plain weave"
+msgstr "ألياف الكربون، نسج سادة"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, twill"
+msgstr "ألياف الكربون، نسج مائل"
+
+#: fission180/appearance_library.py
+msgid "Cardboard"
+msgstr "ورق مقوى"
+
+#: fission180/appearance_library.py
+msgid "Ceramic"
+msgstr "سيراميك"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, black glazed"
+msgstr "سيراميك، أسود مزجج"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, blue glazed"
+msgstr "سيراميك، أزرق مزجج"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, matte white"
+msgstr "سيراميك، أبيض مطفي"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, white glazed"
+msgstr "سيراميك، أبيض مزجج"
+
+#: fission180/appearance_library.py
+msgctxt "the wood"
+msgid "Cherry"
+msgstr "خشب الكرز"
+
+#: fission180/appearance_library.py
+msgid "Chrome"
+msgstr "كروم"
+
+#: fission180/appearance_library.py
+msgid "Chrome, black"
+msgstr "كروم، أسود"
+
+#: fission180/appearance_library.py
+msgid "Clear plastic"
+msgstr "بلاستيك شفاف"
+
+#: fission180/appearance_library.py
+msgid "Cloth, black"
+msgstr "قماش، أسود"
+
+#: fission180/appearance_library.py
+msgid "Cloth, blue"
+msgstr "قماش، أزرق"
+
+#: fission180/appearance_library.py
+msgid "Cloth, canvas"
+msgstr "قماش، قنب"
+
+#: fission180/appearance_library.py
+msgid "Cloth, denim"
+msgstr "قماش، دنيم"
+
+#: fission180/appearance_library.py
+msgid "Cloth, grey"
+msgstr "قماش، رمادي"
+
+#: fission180/appearance_library.py
+msgid "Cloth, red"
+msgstr "قماش، أحمر"
+
+#: fission180/appearance_library.py
+msgid "Cloth, white"
+msgstr "قماش، أبيض"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Concrete"
+msgstr "خرسانة"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgctxt "the metal"
+msgid "Copper"
+msgstr "نحاس"
+
+#: fission180/appearance_library.py
+msgid "Copper, patina"
+msgstr "نحاس، زنجاري"
+
+#: fission180/appearance_library.py
+msgid "Copper, polished"
+msgstr "نحاس، مصقول"
+
+#: fission180/appearance_library.py
+msgid "Cork"
+msgstr "فلين"
+
+#: fission180/appearance_library.py
+msgid "Display, lit"
+msgstr "شاشة، مضاءة"
+
+#: fission180/appearance_library.py
+msgid "Ebony"
+msgstr "خشب الأبنوس"
+
+#: fission180/appearance_library.py
+msgid "Emissive"
+msgstr "مضيء"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Fibreglass"
+msgstr "ألياف زجاجية"
+
+#: fission180/appearance_library.py
+msgid "Foam, black"
+msgstr "رغوة، أسود"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Glass"
+msgstr "زجاج"
+
+#: fission180/appearance_library.py
+msgid "Glass, amber"
+msgstr "زجاج، كهرماني"
+
+#: fission180/appearance_library.py
+msgid "Glass, blue tint"
+msgstr "زجاج، مائل إلى الأزرق"
+
+#: fission180/appearance_library.py
+msgid "Glass, clear"
+msgstr "زجاج، شفاف"
+
+#: fission180/appearance_library.py
+msgid "Glass, frosted"
+msgstr "زجاج، مصنفر"
+
+#: fission180/appearance_library.py
+msgid "Glass, green tint"
+msgstr "زجاج، مائل إلى الأخضر"
+
+#: fission180/appearance_library.py
+msgid "Glass, red tint"
+msgstr "زجاج، مائل إلى الأحمر"
+
+#: fission180/appearance_library.py
+msgid "Glass, smoke"
+msgstr "زجاج، دخاني"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, black"
+msgstr "بلاستيك لامع، أسود"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, blue"
+msgstr "بلاستيك لامع، أزرق"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, brown"
+msgstr "بلاستيك لامع، بني"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, green"
+msgstr "بلاستيك لامع، أخضر"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, grey"
+msgstr "بلاستيك لامع، رمادي"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, orange"
+msgstr "بلاستيك لامع، برتقالي"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, pink"
+msgstr "بلاستيك لامع، وردي"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, purple"
+msgstr "بلاستيك لامع، بنفسجي"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, red"
+msgstr "بلاستيك لامع، أحمر"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, white"
+msgstr "بلاستيك لامع، أبيض"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, yellow"
+msgstr "بلاستيك لامع، أصفر"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Gold"
+msgstr "ذهب"
+
+#: fission180/appearance_library.py
+msgid "Gold, polished"
+msgstr "ذهب، مصقول"
+
+#: fission180/appearance_library.py
+msgid "Gold, rose"
+msgstr "ذهب، وردي"
+
+#: fission180/appearance_library.py
+msgid "Granite"
+msgstr "غرانيت"
+
+#: fission180/appearance_library.py
+msgid "Ice"
+msgstr "جليد"
+
+#: fission180/appearance_library.py
+msgid "Icing, pink"
+msgstr "كريمة تزيين، وردي"
+
+#: fission180/appearance_library.py
+msgid "Iron, cast"
+msgstr "حديد، مصبوب"
+
+#: fission180/appearance_library.py
+msgid "Iron, wrought"
+msgstr "حديد، مطاوع"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgctxt "the metal"
+msgid "Lead"
+msgstr "رصاص"
+
+#: fission180/appearance_library.py
+msgid "Leather and Cloth"
+msgstr "جلد وقماش"
+
+#: fission180/appearance_library.py
+msgid "Leather, black"
+msgstr "جلد، أسود"
+
+#: fission180/appearance_library.py
+msgid "Leather, brown"
+msgstr "جلد، بني"
+
+#: fission180/appearance_library.py
+msgid "Leather, pebbled brown"
+msgstr "جلد، بني محبب"
+
+#: fission180/appearance_library.py
+msgid "Leather, red"
+msgstr "جلد، أحمر"
+
+#: fission180/appearance_library.py
+msgid "Leather, tan"
+msgstr "جلد، بني فاتح"
+
+#: fission180/appearance_library.py
+msgid "Leather, white"
+msgstr "جلد، أبيض"
+
+#: fission180/appearance_library.py
+msgid "LED, blue"
+msgstr "ضوء LED، أزرق"
+
+#: fission180/appearance_library.py
+msgid "LED, green"
+msgstr "ضوء LED، أخضر"
+
+#: fission180/appearance_library.py
+msgid "LED, orange"
+msgstr "ضوء LED، برتقالي"
+
+#: fission180/appearance_library.py
+msgid "LED, red"
+msgstr "ضوء LED، أحمر"
+
+#: fission180/appearance_library.py
+msgid "LED, warm white"
+msgstr "ضوء LED، أبيض دافئ"
+
+#: fission180/appearance_library.py
+msgid "LED, white"
+msgstr "ضوء LED، أبيض"
+
+#: fission180/appearance_library.py
+msgid "LED, yellow"
+msgstr "ضوء LED، أصفر"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Magnesium"
+msgstr "مغنيسيوم"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Mahogany"
+msgstr "خشب الماهوجني"
+
+#: fission180/appearance_library.py
+msgid "Maple"
+msgstr "خشب القيقب"
+
+#: fission180/appearance_library.py
+msgid "Marble, black"
+msgstr "رخام، أسود"
+
+#: fission180/appearance_library.py
+msgid "Marble, white"
+msgstr "رخام، أبيض"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, black"
+msgstr "بلاستيك مطفي، أسود"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, blue"
+msgstr "بلاستيك مطفي، أزرق"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, green"
+msgstr "بلاستيك مطفي، أخضر"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, grey"
+msgstr "بلاستيك مطفي، رمادي"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, orange"
+msgstr "بلاستيك مطفي، برتقالي"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, red"
+msgstr "بلاستيك مطفي، أحمر"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, white"
+msgstr "بلاستيك مطفي، أبيض"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, yellow"
+msgstr "بلاستيك مطفي، أصفر"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Metal"
+msgstr "معدن"
+
+#: fission180/appearance_library.py
+msgid "Metal, knurled"
+msgstr "معدن، مخرّش"
+
+#: fission180/appearance_library.py
+msgid "Metal, tread plate"
+msgstr "معدن، لوح مانع للانزلاق"
+
+#: fission180/appearance_library.py
+msgctxt "a material: what a looking glass is made of"
+msgid "Mirror"
+msgstr "مرآة"
+
+#: fission180/appearance_library.py
+msgid "Modelling clay, grey"
+msgstr "معجون تشكيل، رمادي"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Nickel"
+msgstr "نيكل"
+
+#: fission180/appearance_library.py
+msgid "Nylon, black"
+msgstr "نايلون، أسود"
+
+#: fission180/appearance_library.py
+msgid "Nylon, natural"
+msgstr "نايلون، طبيعي"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Oak"
+msgstr "خشب البلوط"
+
+#: fission180/appearance_library.py
+msgid "Oak, dark stain"
+msgstr "خشب البلوط، صبغة داكنة"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+#: fission180/my_library_core.py
+msgid "Other"
+msgstr "أخرى"
+
+#: fission180/appearance_library.py
+msgid "Paint"
+msgstr "طلاء"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss black"
+msgstr "طلاء، أسود لامع"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss blue"
+msgstr "طلاء، أزرق لامع"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss green"
+msgstr "طلاء، أخضر لامع"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss orange"
+msgstr "طلاء، برتقالي لامع"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss red"
+msgstr "طلاء، أحمر لامع"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss white"
+msgstr "طلاء، أبيض لامع"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss yellow"
+msgstr "طلاء، أصفر لامع"
+
+#: fission180/appearance_library.py
+msgid "Paint, matte black"
+msgstr "طلاء، أسود مطفي"
+
+#: fission180/appearance_library.py
+msgid "Paint, matte grey"
+msgstr "طلاء، رمادي مطفي"
+
+#: fission180/appearance_library.py
+msgid "Paint, matte white"
+msgstr "طلاء، أبيض مطفي"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic black"
+msgstr "طلاء، أسود معدني"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic blue"
+msgstr "طلاء، أزرق معدني"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic gold"
+msgstr "طلاء، ذهبي معدني"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic green"
+msgstr "طلاء، أخضر معدني"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic red"
+msgstr "طلاء، أحمر معدني"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic silver"
+msgstr "طلاء، فضي معدني"
+
+#: fission180/appearance_library.py
+msgid "Paint, primer grey"
+msgstr "طلاء، أساس رمادي"
+
+#: fission180/appearance_library.py
+msgid "Paper, white"
+msgstr "ورق، أبيض"
+
+#: fission180/appearance_library.py
+msgid "PEEK, natural"
+msgstr "بلاستيك PEEK، طبيعي"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Pine"
+msgstr "خشب الصنوبر"
+
+#: fission180/appearance_library.py
+msgid "PLA, grey"
+msgstr "بلاستيك PLA، رمادي"
+
+#: fission180/appearance_library.py
+msgid "PLA, white"
+msgstr "بلاستيك PLA، أبيض"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Plastic"
+msgstr "بلاستيك"
+
+#: fission180/appearance_library.py
+msgid "Plywood"
+msgstr "خشب رقائقي"
+
+#: fission180/appearance_library.py
+msgid "Polycarbonate, clear"
+msgstr "بولي كربونات، شفاف"
+
+#: fission180/appearance_library.py
+msgid "Polystyrene foam"
+msgstr "رغوة بوليسترين"
+
+#: fission180/appearance_library.py
+msgid "Polystyrene foam, blue"
+msgstr "رغوة بوليسترين، أزرق"
+
+#: fission180/appearance_library.py
+msgid "Porcelain"
+msgstr "بورسلين"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, black"
+msgstr "طلاء مسحوق، أسود"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, blue"
+msgstr "طلاء مسحوق، أزرق"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, green"
+msgstr "طلاء مسحوق، أخضر"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, grey"
+msgstr "طلاء مسحوق، رمادي"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, orange"
+msgstr "طلاء مسحوق، برتقالي"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, red"
+msgstr "طلاء مسحوق، أحمر"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, white"
+msgstr "طلاء مسحوق، أبيض"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, yellow"
+msgstr "طلاء مسحوق، أصفر"
+
+#: fission180/appearance_library.py
+msgid "PTFE, white"
+msgstr "بلاستيك PTFE، أبيض"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Rubber"
+msgstr "مطاط"
+
+#: fission180/appearance_library.py
+msgid "Rubber, black"
+msgstr "مطاط، أسود"
+
+#: fission180/appearance_library.py
+msgid "Rubber, blue"
+msgstr "مطاط، أزرق"
+
+#: fission180/appearance_library.py
+msgid "Rubber, grey"
+msgstr "مطاط، رمادي"
+
+#: fission180/appearance_library.py
+msgid "Rubber, hard"
+msgstr "مطاط، صلب"
+
+#: fission180/appearance_library.py
+msgid "Rubber, red"
+msgstr "مطاط، أحمر"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Rubber, soft"
+msgstr "مطاط، لين"
+
+#: fission180/appearance_library.py
+msgid "Rubber, textured"
+msgstr "مطاط، محبب"
+
+#: fission180/appearance_library.py
+msgid "Rubber, white"
+msgstr "مطاط، أبيض"
+
+#: fission180/appearance_library.py
+msgid "Sandstone"
+msgstr "حجر رملي"
+
+#: fission180/appearance_library.py
+msgid "Silicone, clear"
+msgstr "سيليكون، شفاف"
+
+#: fission180/appearance_library.py
+msgid "Silicone, red"
+msgstr "سيليكون، أحمر"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Silver"
+msgstr "فضة"
+
+#: fission180/appearance_library.py
+msgid "Slate"
+msgstr "أردواز"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel mesh, square large"
+msgstr "شبك فولاذ مقاوم للصدأ، مربعات كبيرة"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel mesh, square small"
+msgstr "شبك فولاذ مقاوم للصدأ، مربعات صغيرة"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, brushed"
+msgstr "فولاذ مقاوم للصدأ، مصقول بالفرشاة"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, brushed long"
+msgstr "فولاذ مقاوم للصدأ، مصقول بالفرشاة طوليًا"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, polished"
+msgstr "فولاذ مقاوم للصدأ، مصقول"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, satin"
+msgstr "فولاذ مقاوم للصدأ، ساتاني"
+
+#: fission180/appearance_library.py
+msgid "Steel, black oxide"
+msgstr "فولاذ، أكسيد أسود"
+
+#: fission180/appearance_library.py
+msgid "Steel, blued"
+msgstr "فولاذ، مزرّق"
+
+#: fission180/appearance_library.py
+msgid "Steel, brushed"
+msgstr "فولاذ، مصقول بالفرشاة"
+
+#: fission180/appearance_library.py
+msgid "Steel, galvanized"
+msgstr "فولاذ، مجلفن"
+
+#: fission180/appearance_library.py
+msgid "Steel, polished"
+msgstr "فولاذ، مصقول"
+
+#: fission180/appearance_library.py
+msgid "Steel, rusty"
+msgstr "فولاذ، صدئ"
+
+#: fission180/appearance_library.py
+msgid "Steel, satin"
+msgstr "فولاذ، ساتاني"
+
+#: fission180/appearance_library.py
+msgid "Stone"
+msgstr "حجر"
+
+#: fission180/appearance_library.py
+msgid "Teak"
+msgstr "خشب الساج"
+
+#: fission180/appearance_library.py
+msgid "Terracotta"
+msgstr "تيراكوتا"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+#: fission180/simulation_core.py
+msgid "Titanium"
+msgstr "تيتانيوم"
+
+#: fission180/appearance_library.py
+msgid "Titanium, polished"
+msgstr "تيتانيوم، مصقول"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Tungsten"
+msgstr "تنغستن"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgctxt "the wood"
+msgid "Walnut"
+msgstr "خشب الجوز"
+
+#: fission180/appearance_library.py
+msgid "Water"
+msgstr "ماء"
+
+#: fission180/appearance_library.py
+msgid "Wax"
+msgstr "شمع"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Wood"
+msgstr "خشب"
+
+#: fission180/appearance_library.py
+msgid "Wood, dark"
+msgstr "خشب، داكن"
+
+#: fission180/appearance_library.py
+msgid "Wood, light"
+msgstr "خشب، فاتح"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Zinc"
+msgstr "زنك"
+
+#: fission180/appearance_map_ui.py
+msgid "Automatic and Box work out the direction of each face themselves"
+msgstr "يحدد «تلقائي» و«صندوق» اتجاه كل وجه بنفسيهما"
+
+#: fission180/appearance_map_ui.py
+msgid "Automatic, no offset, no turn, 100 %"
+msgstr "تلقائي، بلا إزاحة، بلا تدوير، 100%"
+
+#: fission180/appearance_map_ui.py
+#: fission180/form_edit_ui.py
+#: fission180/insert_ui.py
+#: fission180/measure_ui.py
+msgid "Body"
+msgstr "الجسم"
+
+#: fission180/appearance_map_ui.py
+msgid "Click the body first."
+msgstr "انقر فوق الجسم أولًا."
+
+#: fission180/appearance_map_ui.py
+msgid "Click the body whose pattern to place (or Cancel)."
+msgstr "انقر فوق الجسم المراد ضبط موضع نقشه (أو «إلغاء»)."
+
+#: fission180/appearance_map_ui.py
+msgid "Click the body whose pattern to place."
+msgstr "انقر فوق الجسم المراد ضبط موضع نقشه."
+
+#: fission180/appearance_map_ui.py
+msgid "Offset U"
+msgstr "إزاحة U"
+
+#: fission180/appearance_map_ui.py
+msgid "Offset V"
+msgstr "إزاحة V"
+
+#: fission180/appearance_map_ui.py
+msgid "Place the pattern of a textured look on a body: projection, axis, offset, rotation and scale"
+msgstr "يضبط موضع نقش مظهر ذي نسيج على جسم: الإسقاط والمحور والإزاحة والدوران والمقياس"
+
+#: fission180/appearance_map_ui.py
+#: fission180/drawing_settings_ui.py
+#: fission180/drawing_ui.py
+msgid "Projection"
+msgstr "الإسقاط"
+
+#: fission180/appearance_map_ui.py
+#: fission180/command_options.py
+#: fission180/insert_ui.py
+#: fission180/mesh_move_ui.py
+msgid "Reset"
+msgstr "إعادة الضبط"
+
+#: fission180/appearance_map_ui.py
+#: fission180/browser_core.py
+#: fission180/ribbon_config.py
+msgid "Texture Map Controls"
+msgstr "عناصر تحكم خريطة النسيج"
+
+#: fission180/appearance_map_ui.py
+msgid "The body is gone. Click the body whose pattern to place."
+msgstr "الجسم لم يعد موجودًا. انقر فوق الجسم المراد ضبط موضع نقشه."
+
+#: fission180/appearance_map_ui.py
+msgid "{body}'s look has no pattern any more, so there is nothing to place."
+msgstr "مظهر الجسم «{body}» لم يعد له نقش، لذا لا يوجد ما يمكن ضبط موضعه."
+
+#: fission180/appearance_map_ui.py
+msgid "{body}'s look has no pattern, so there is nothing to see yet. Give it a textured look first (Appearance: a wood, leather, brushed metal, carbon fibre...)."
+msgstr "مظهر الجسم «{body}» بلا نقش، لذا لا يوجد ما يمكن رؤيته بعد. أعطه أولًا مظهرًا بنسيج («مظهر»: خشب أو جلد أو معدن مصقول بالفرشاة أو ألياف الكربون...)."
+
+#: fission180/appearance_map_ui.py
+msgid "⚠ That is not a body: click a body."
+msgstr "⚠ هذا ليس جسمًا: انقر فوق جسم."
+
+#: fission180/appearance_mapping.py
+#: fission180/fillet_ui.py
+#: fission180/offset_type.py
+#: fission180/plastic_snap_core.py
+msgid "Automatic"
+msgstr "تلقائي"
+
+#: fission180/appearance_mapping.py
+msgctxt "how a picture is laid on a body"
+msgid "Box"
+msgstr "صندوقي"
+
+#: fission180/appearance_mapping.py
+msgid "Cylindrical"
+msgstr "أسطواني"
+
+#: fission180/appearance_mapping.py
+msgid "Planar"
+msgstr "مستوٍ"
+
+#: fission180/appearance_mapping.py
+msgid "Spherical"
+msgstr "كروي"
+
+#: fission180/appearance_textures.py
+msgid "Brushed, long"
+msgstr "مصقول بالفرشاة، طويل"
+
+#: fission180/appearance_textures.py
+msgid "Brushed, short"
+msgstr "مصقول بالفرشاة، قصير"
+
+#: fission180/appearance_textures.py
+msgid "Carbon weave, plain"
+msgstr "نسيج الكربون، سادة"
+
+#: fission180/appearance_textures.py
+msgid "Carbon weave, twill"
+msgstr "نسيج الكربون، مائل"
+
+#: fission180/appearance_textures.py
+msgid "Foam beads"
+msgstr "حبيبات رغوة"
+
+#: fission180/appearance_textures.py
+msgid "Knurled"
+msgstr "مخرّش"
+
+#: fission180/appearance_textures.py
+msgid "Leather, fine"
+msgstr "جلد، ناعم"
+
+#: fission180/appearance_textures.py
+msgid "Leather, pebbled"
+msgstr "جلد، محبب"
+
+#: fission180/appearance_textures.py
+msgid "Mesh, large squares"
+msgstr "شبك، مربعات كبيرة"
+
+#: fission180/appearance_textures.py
+msgid "Mesh, small squares"
+msgstr "شبك، مربعات صغيرة"
+
+#: fission180/appearance_textures.py
+msgid "Metallic flake"
+msgstr "رقائق معدنية"
+
+#: fission180/appearance_textures.py
+msgid "Mottled"
+msgstr "مبقع"
+
+#: fission180/appearance_textures.py
+msgid "Speckled"
+msgstr "منقط"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, fine"
+msgstr "عروق خشب، دقيقة"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, open"
+msgstr "عروق خشب، مفتوحة"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, softwood"
+msgstr "عروق خشب، خشب لين"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, wavy"
+msgstr "عروق خشب، متموجة"
+
+#: fission180/appearance_textures.py
+msgid "Woven cloth"
+msgstr "قماش منسوج"
+
+#: fission180/appearance_ui.py
+msgid "(remove)"
+msgstr "(إزالة)"
+
+#: fission180/appearance_ui.py
+msgid "<b>Custom</b>"
+msgstr "<b>مخصص</b>"
+
+#: fission180/appearance_ui.py
+#: fission180/material_ui.py
+msgid "<b>In This Design</b>"
+msgstr "<b>في هذا التصميم</b>"
+
+#: fission180/appearance_ui.py
+msgid "<b>Keep</b>: those faces keep their looks over {look}. <b>Remove</b>: the whole body gets it."
+msgstr "<b>إبقاء</b>: تحتفظ تلك الأوجه بمظاهرها فوق المظهر «{look}». <b>إزالة</b>: يأخذه الجسم كله."
+
+#: fission180/appearance_ui.py
+#: fission180/material_ui.py
+msgid "<b>Library</b>"
+msgstr "<b>مكتبة</b>"
+
+#: fission180/appearance_ui.py
+msgid "a face of {body}"
+msgstr "وجه من الجسم «{body}»"
+
+#: fission180/appearance_ui.py
+msgid "a face of {body}: its own look taken away"
+msgstr "وجه من الجسم «{body}»: أُزيل مظهره الخاص"
+
+#: fission180/appearance_ui.py
+msgid "a face of {body}: that face has no look of its own"
+msgstr "وجه من الجسم «{body}»: ليس لذلك الوجه مظهر خاص"
+
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Add to Favorites"
+msgstr "إضافة إلى المفضلة"
+
+#: fission180/appearance_ui.py
+msgctxt "every look or material"
+msgid "All"
+msgstr "الكل"
+
+#: fission180/appearance_ui.py
+msgid "Answer the question first: Keep (the faces keep their looks), Remove (the whole body gets the new look) or Cancel."
+msgstr "أجب عن السؤال أولًا: «إبقاء» (تحتفظ الأوجه بمظاهرها)، أو «إزالة» (يأخذ الجسم كله المظهر الجديد)، أو «إلغاء»."
+
+#: fission180/appearance_ui.py
+#: fission180/browser_core.py
+#: fission180/configurations.py
+#: fission180/materials_ui.py
+msgid "Appearance"
+msgstr "مظهر"
+
+#: fission180/appearance_ui.py
+msgid "Apply To"
+msgstr "تطبيق على"
+
+#: fission180/appearance_ui.py
+msgid "Bodies/Components"
+msgstr "أجسام / مكونات"
+
+#: fission180/appearance_ui.py
+#: fission180/browser_ui.py
+#: fission180/command_options.py
+#: fission180/delete_ui.py
+msgid "Cancel"
+msgstr "إلغاء"
+
+#: fission180/appearance_ui.py
+msgid "Click a body to take its Appearance away (its material's look shows)."
+msgstr "انقر فوق جسم لإزالة مظهره (يظهر مظهر مادته)."
+
+#: fission180/appearance_ui.py
+msgid "Click a face to take its own look away."
+msgstr "انقر فوق وجه لإزالة مظهره الخاص."
+
+#: fission180/appearance_ui.py
+msgid "Click bodies (or faces) to give them this look."
+msgstr "انقر فوق أجسام (أو أوجه) لإعطائها هذا المظهر."
+
+#: fission180/appearance_ui.py
+#: fission180/drawing_menu_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/generative_browser.py
+msgid "Edit"
+msgstr "تحرير"
+
+#: fission180/appearance_ui.py
+#: fission180/delete_ui.py
+#: fission180/draft_ui.py
+#: fission180/emboss_ui.py
+msgid "Faces"
+msgstr "أوجه"
+
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Favorites"
+msgstr "المفضلة"
+
+#: fission180/appearance_ui.py
+msgid "Give bodies or faces a look: metals, plastics, woods, paints, glass, leather, carbon fibre or any colour"
+msgstr "يعطي الأجسام أو الأوجه مظهرًا: معادن أو بلاستيك أو أخشاب أو طلاءات أو زجاج أو جلد أو ألياف الكربون أو أي لون"
+
+#: fission180/appearance_ui.py
+#: fission180/generative_browser.py
+#: fission180/generative_panels.py
+#: fission180/generative_ui.py
+msgid "Keep"
+msgstr "إبقاء"
+
+#: fission180/appearance_ui.py
+#: fission180/prefs_core.py
+msgid "Look"
+msgstr "المظهر"
+
+#: fission180/appearance_ui.py
+msgid "No favourites yet: right-click a look > Add to Favorites."
+msgstr "لا توجد مظاهر مفضلة بعد: انقر بزر الماوس الأيمن فوق مظهر، ثم فوق «إضافة إلى المفضلة»."
+
+#: fission180/appearance_ui.py
+msgid "No look called \"{name}\" in {category}. Try fewer letters, or All."
+msgstr "لا يوجد مظهر باسم «{name}» في الفئة «{category}». جرّب أحرفًا أقل، أو «الكل»."
+
+#: fission180/appearance_ui.py
+msgid "None yet: right-click a look of the design > Add to Favorites."
+msgstr "لا يوجد شيء بعد: انقر بزر الماوس الأيمن فوق مظهر من التصميم، ثم فوق «إضافة إلى المفضلة»."
+
+#: fission180/appearance_ui.py
+msgid "not on anything"
+msgstr "غير مطبق على أي شيء"
+
+#: fission180/appearance_ui.py
+msgid "Nothing changes"
+msgstr "لا يتغير أي شيء"
+
+#: fission180/appearance_ui.py
+msgid "Pick a look first (click one), then click."
+msgstr "اختر مظهرًا أولًا (بالنقر فوقه)، ثم انقر."
+
+#: fission180/appearance_ui.py
+msgid "Pick a look for the selection."
+msgstr "اختر مظهرًا للتحديد."
+
+#: fission180/appearance_ui.py
+msgid "Pick a look, then click bodies (or faces) to give them that look (or drag it onto them)."
+msgstr "اختر مظهرًا، ثم انقر فوق أجسام (أو أوجه) لإعطائها ذلك المظهر (أو اسحبه إليها)."
+
+#: fission180/appearance_ui.py
+msgid "Pick a look, then click bodies (or faces)."
+msgstr "اختر مظهرًا، ثم انقر فوق أجسام (أو أوجه)."
+
+#: fission180/appearance_ui.py
+msgid "Pick this colour as the look"
+msgstr "يختار هذا اللون كمظهر"
+
+#: fission180/appearance_ui.py
+msgctxt "answer to a question: the faces lose their own looks"
+msgid "Remove"
+msgstr "إزالة"
+
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Remove from Favorites"
+msgstr "إزالة من المفضلة"
+
+#: fission180/appearance_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/hardware_ui.py
+#: fission180/material_ui.py
+msgid "Search"
+msgstr "بحث"
+
+#: fission180/appearance_ui.py
+msgid "Select Objects Applied To"
+msgstr "تحديد الكائنات المطبق عليها"
+
+#: fission180/appearance_ui.py
+msgid "Take a look away again: click a body to show its material's look, or (Apply To Faces) a face to show the body's look"
+msgstr "يزيل المظهر: انقر فوق جسم لإظهار مظهر مادته، أو («تطبيق على»: «أوجه») فوق وجه لإظهار مظهر الجسم"
+
+#: fission180/appearance_ui.py
+msgid "the body"
+msgstr "الجسم"
+
+#: fission180/appearance_ui.py
+msgid "The looks in this design. Drag a look from the library onto one of them to replace it everywhere it is used."
+msgstr "المظاهر في هذا التصميم. اسحب مظهرًا من المكتبة إلى أحدها لاستبداله حيثما كان مستخدمًا."
+
+#: fission180/appearance_ui.py
+msgid "The whole body gets the new look"
+msgstr "يأخذ الجسم كله المظهر الجديد"
+
+#: fission180/appearance_ui.py
+msgid "Those faces keep their looks over the new one"
+msgstr "تحتفظ تلك الأوجه بمظاهرها فوق المظهر الجديد"
+
+#: fission180/appearance_ui.py
+msgid "Type a colour as #RRGGBB, then Enter"
+msgstr "اكتب لونًا بالصيغة #RRGGBB، ثم اضغط على Enter"
+
+#: fission180/appearance_ui.py
+msgid "Type part of a name (\"oak\", \"anod red\"): the list shows the matches"
+msgstr "اكتب جزءًا من اسم («بلوط»، «مؤنود أحمر»): تعرض القائمة ما يطابقه"
+
+#: fission180/appearance_ui.py
+#: fission180/electronics_library_panels.py
+msgid "Use"
+msgstr "استخدام"
+
+#: fission180/appearance_ui.py
+msgid "{bodies}: nothing changed"
+msgstr "لم يتغير أي شيء في: {bodies}"
+
+#: fission180/appearance_ui.py
+msgid "{bodies}: {look} (the faces keep their looks)"
+msgstr "المظهر «{look}» على: {bodies} (تحتفظ الأوجه بمظاهرها)"
+
+#: fission180/appearance_ui.py
+msgid "{body} has no Appearance of its own"
+msgstr "الجسم «{body}» ليس له مظهر خاص"
+
+#: fission180/appearance_ui.py
+msgid "{body} has {n} face with a look of its own."
+msgid_plural "{body} has {n} faces with a look of their own."
+msgstr[0] "لا يوجد في الجسم «{body}» أي وجه له مظهر خاص."
+msgstr[1] "في الجسم «{body}» وجه واحد له مظهر خاص."
+msgstr[2] "في الجسم «{body}» وجهان لكل منهما مظهر خاص."
+msgstr[3] "في الجسم «{body}» {n} أوجه لها مظاهر خاصة."
+msgstr[4] "في الجسم «{body}» {n} وجهًا لها مظاهر خاصة."
+msgstr[5] "في الجسم «{body}» {n} وجه لها مظاهر خاصة."
+
+#: fission180/appearance_ui.py
+msgid "{body}: Appearance taken away"
+msgstr "الجسم «{body}»: أُزيل المظهر"
+
+#: fission180/appearance_ui.py
+msgid "{component}: {look} on {n} body"
+msgid_plural "{component}: {look} on {n} bodies"
+msgstr[0] "المكون «{component}»: لم يُطبق المظهر «{look}» على أي جسم"
+msgstr[1] "المكون «{component}»: المظهر «{look}» على جسم واحد"
+msgstr[2] "المكون «{component}»: المظهر «{look}» على جسمين"
+msgstr[3] "المكون «{component}»: المظهر «{look}» على {n} أجسام"
+msgstr[4] "المكون «{component}»: المظهر «{look}» على {n} جسمًا"
+msgstr[5] "المكون «{component}»: المظهر «{look}» على {n} جسم"
+
+#: fission180/appearance_ui.py
+msgid "{look} deleted"
+msgstr "حُذف المظهر «{look}»"
+
+#: fission180/appearance_ui.py
+msgid "{look} deleted (taken off {bodies})"
+msgstr "حُذف المظهر «{look}» (أُزيل عن: {bodies})"
+
+#: fission180/appearance_ui.py
+msgid "{look} is not on anything"
+msgstr "المظهر «{look}» غير مطبق على أي شيء"
+
+#: fission180/appearance_ui.py
+msgid "{look} is on {bodies}"
+msgstr "المظهر «{look}» مطبق على: {bodies}"
+
+#: fission180/appearance_ui.py
+msgid "{look} made: it is in In This Design"
+msgstr "أُنشئ المظهر «{look}»: تجده في «في هذا التصميم»"
+
+#: fission180/appearance_ui.py
+msgid "{look} was not on anything: nothing to replace"
+msgstr "لم يكن المظهر «{look}» مطبقًا على أي شيء: لا يوجد ما يُستبدل"
+
+#: fission180/appearance_ui.py
+msgid "{look}: added to Favorites"
+msgstr "أُضيف المظهر «{look}» إلى المفضلة"
+
+#: fission180/appearance_ui.py
+msgid "{look}: removed from Favorites"
+msgstr "أُزيل المظهر «{look}» من المفضلة"
+
+#: fission180/appearance_ui.py
+msgid "{n} body ({bodies}) has faces with looks of its own."
+msgid_plural "{n} bodies ({bodies}) have faces with looks of their own."
+msgstr[0] "لا توجد مظاهر خاصة لأوجه الأجسام ({bodies})."
+msgstr[1] "لبعض أوجه جسم واحد ({bodies}) مظاهر خاصة."
+msgstr[2] "لبعض أوجه جسمين ({bodies}) مظاهر خاصة."
+msgstr[3] "لبعض أوجه {n} أجسام ({bodies}) مظاهر خاصة."
+msgstr[4] "لبعض أوجه {n} جسمًا ({bodies}) مظاهر خاصة."
+msgstr[5] "لبعض أوجه {n} جسم ({bodies}) مظاهر خاصة."
+
+#: fission180/appearance_ui.py
+#: fission180/delete_ui.py
+#: fission180/draft_ui.py
+#: fission180/form_edit_ui.py
+msgid "{n} face"
+msgid_plural "{n} faces"
+msgstr[0] "لا أوجه"
+msgstr[1] "وجه واحد"
+msgstr[2] "وجهان"
+msgstr[3] "{n} أوجه"
+msgstr[4] "{n} وجهًا"
+msgstr[5] "{n} وجه"
+
+#: fission180/appearance_ui.py
+msgid "{n} look"
+msgid_plural "{n} looks"
+msgstr[0] "لا مظاهر"
+msgstr[1] "مظهر واحد"
+msgstr[2] "مظهران"
+msgstr[3] "{n} مظاهر"
+msgstr[4] "{n} مظهرًا"
+msgstr[5] "{n} مظهر"
+
+#: fission180/appearance_ui.py
+msgid "{old} replaced by {new} on {n} body"
+msgid_plural "{old} replaced by {new} on {n} bodies"
+msgstr[0] "لم يُستبدل المظهر «{old}» بالمظهر «{new}» على أي جسم"
+msgstr[1] "استُبدل المظهر «{old}» بالمظهر «{new}» على جسم واحد"
+msgstr[2] "استُبدل المظهر «{old}» بالمظهر «{new}» على جسمين"
+msgstr[3] "استُبدل المظهر «{old}» بالمظهر «{new}» على {n} أجسام"
+msgstr[4] "استُبدل المظهر «{old}» بالمظهر «{new}» على {n} جسمًا"
+msgstr[5] "استُبدل المظهر «{old}» بالمظهر «{new}» على {n} جسم"
+
+#: fission180/appearance_ui.py
+msgid "{old} replaced by {new} on {n} body ({faces})"
+msgid_plural "{old} replaced by {new} on {n} bodies ({faces})"
+msgstr[0] "لم يُستبدل المظهر «{old}» بالمظهر «{new}» على أي جسم ({faces})"
+msgstr[1] "استُبدل المظهر «{old}» بالمظهر «{new}» على جسم واحد ({faces})"
+msgstr[2] "استُبدل المظهر «{old}» بالمظهر «{new}» على جسمين ({faces})"
+msgstr[3] "استُبدل المظهر «{old}» بالمظهر «{new}» على {n} أجسام ({faces})"
+msgstr[4] "استُبدل المظهر «{old}» بالمظهر «{new}» على {n} جسمًا ({faces})"
+msgstr[5] "استُبدل المظهر «{old}» بالمظهر «{new}» على {n} جسم ({faces})"
+
+#: fission180/appearance_ui.py
+msgid "⚠ Apply To is Faces: click a face in the 3D view, or set Apply To to Bodies/Components to give the whole body the look. No look was changed."
+msgstr "⚠ الخيار «تطبيق على» مضبوط على «أوجه»: انقر فوق وجه في المنظر ثلاثي الأبعاد، أو اضبط «تطبيق على» على «أجسام / مكونات» لإعطاء الجسم كله المظهر. لم يتغير أي مظهر."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Apply To is Faces: drop the look on a face in the 3D view. A row of the browser is a whole body. No look was changed."
+msgstr "⚠ الخيار «تطبيق على» مضبوط على «أوجه»: أفلت المظهر على وجه في المنظر ثلاثي الأبعاد. الصف في المتصفح جسم كامل. لم يتغير أي مظهر."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Drop the look on a body or a face: nothing was there."
+msgstr "⚠ أفلت المظهر على جسم أو وجه: لم يكن هناك شيء."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Drop the look on a body's or a component's row (or on the part in the 3D view): that row has no body."
+msgstr "⚠ أفلت المظهر على صف جسم أو مكون (أو على القطعة في المنظر ثلاثي الأبعاد): لا يوجد جسم في ذلك الصف."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Drop the look on a look under In This Design to replace that one everywhere."
+msgstr "⚠ أفلت المظهر على مظهر ضمن «في هذا التصميم» لاستبداله في كل مكان."
+
+#: fission180/appearance_ui.py
+msgid "⚠ That face is no longer on the body as it is now: click the body itself."
+msgstr "⚠ لم يعد ذلك الوجه موجودًا على الجسم بشكله الحالي: انقر فوق الجسم نفسه."
+
+#: fission180/appearance_ui.py
+msgid "⚠ That is not a body: looks go on bodies and their faces. No look was changed."
+msgstr "⚠ هذا ليس جسمًا: تُطبق المظاهر على الأجسام وأوجهها. لم يتغير أي مظهر."
+
+#: fission180/appearance_ui.py
+msgid "⚠ That is not a body: there is no look to take away."
+msgstr "⚠ هذا ليس جسمًا: لا يوجد مظهر لإزالته."
+
+#: fission180/appearance_ui.py
+msgid "⚠ That landed on an edge, not on a face, and no look was changed. Drop (or click) inside the face; zoom in when the face is small."
+msgstr "⚠ وقع ذلك على حافة لا على وجه، ولم يتغير أي مظهر. أفلت المظهر (أو انقر) داخل الوجه؛ وكبّر المنظر عندما يكون الوجه صغيرًا."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Type a colour as #RRGGBB (for example #3366CC)."
+msgstr "⚠ اكتب لونًا بالصيغة #RRGGBB (مثل #3366CC)."
+
+#: fission180/appearance_ui.py
+msgid "⚠ {obj} is not a body: looks go on bodies and their faces. No look was changed."
+msgstr "⚠ العنصر «{obj}» ليس جسمًا: تُطبق المظاهر على الأجسام وأوجهها. لم يتغير أي مظهر."
+
+#: fission180/appearance_ui.py
+msgid "⚠ {obj} is not a body: there is no look to take away."
+msgstr "⚠ العنصر «{obj}» ليس جسمًا: لا يوجد مظهر لإزالته."
+
+#: fission180/decal.py
+#: fission180/insert.py
+#: fission180/step_import.py
+msgid "(no file)"
+msgstr "(لا يوجد ملف)"
+
+#: fission180/decal.py
+msgid "Choose a PNG, JPEG, TIFF or BMP image."
+msgstr "اختر صورة PNG أو JPEG أو TIFF أو BMP."
+
+#: fission180/decal.py
+#: fission180/hole_ui.py
+msgid "Click a face of a body."
+msgstr "انقر فوق وجه من جسم."
+
+#: fission180/decal.py
+msgid "The body of this decal is gone (deleted?). Delete the decal."
+msgstr "جسم هذا الملصق لم يعد موجودًا (هل حُذف؟). احذف الملصق."
+
+#: fission180/decal.py
+msgid "The face this decal was on is gone (a step removed or replaced it). Double-click the decal and click a face to put it there, or delete it."
+msgstr "الوجه الذي كان عليه هذا الملصق لم يعد موجودًا (أزالته خطوة أو استبدلته). انقر نقرًا مزدوجًا فوق الملصق ثم فوق وجه لوضعه عليه، أو احذفه."
+
+#: fission180/decal.py
+#: fission180/insert.py
+msgid "The image was not found: {file}"
+msgstr "لم يُعثر على الصورة: {file}"
+
+#: fission180/decal.py
+msgid "{body} has no faces to put the decal on."
+msgstr "الجسم «{body}» ليست له أوجه لوضع الملصق عليها."
+
+#: fission180/decal_core.py
+#: fission180/insert.py
+msgid "The image has no size."
+msgstr "الصورة بلا مقاس."
+
+#: fission180/decal_ui.py
+msgid "A decal goes on a face of a body: this design has no body yet."
+msgstr "يوضع الملصق على وجه جسم: لا يوجد في هذا التصميم أي جسم بعد."
+
+#: fission180/decal_ui.py
+msgid "A picture on a face of a body, flat or curved (labels, logos, markings)"
+msgstr "صورة على وجه جسم، مستوٍ أو منحنٍ (تسميات وشعارات وعلامات)"
+
+#: fission180/decal_ui.py
+#: fission180/surface_ui.py
+msgid "Chain Faces"
+msgstr "تسلسل الأوجه"
+
+#: fission180/decal_ui.py
+msgid "Click a face of a body"
+msgstr "انقر فوق وجه جسم"
+
+#: fission180/decal_ui.py
+msgid "Click a face of a body (flat or curved)."
+msgstr "انقر فوق وجه جسم (مستوٍ أو منحنٍ)."
+
+#: fission180/decal_ui.py
+msgid "Click it, then a face: the decal goes there"
+msgstr "انقر فوقه، ثم فوق وجه: يوضع الملصق هناك"
+
+#: fission180/decal_ui.py
+msgid "Click the face to put the picture on (flat or curved)."
+msgstr "انقر فوق الوجه الذي ستوضع عليه الصورة (مستوٍ أو منحنٍ)."
+
+#: fission180/decal_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Decal"
+msgstr "ملصق"
+
+#: fission180/decal_ui.py
+msgid "Drag the arrows to move it, the curved handle to turn it, the right arrow to scale it."
+msgstr "اسحب الأسهم لنقله، والمقبض المنحني لتدويره، والسهم الأيمن لتغيير مقياسه."
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Horizontal Flip"
+msgstr "قلب أفقي"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Image"
+msgstr "الصورة"
+
+#: fission180/decal_ui.py
+msgid "Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp);;All files (*)"
+msgstr "صور (*.png *.jpg *.jpeg *.tif *.tiff *.bmp);;كل الملفات (*)"
+
+#: fission180/decal_ui.py
+msgid "Insert Decal"
+msgstr "إدراج ملصق"
+
+#: fission180/decal_ui.py
+#: fission180/surface_analysis_ui.py
+msgid "Opacity"
+msgstr "العتامة"
+
+#: fission180/decal_ui.py
+msgid "Opacity, position, angle and scale of a decal"
+msgstr "عتامة الملصق وموضعه وزاويته ومقياسه"
+
+#: fission180/decal_ui.py
+msgid "Open a design with a body first: a decal goes on a face of a body."
+msgstr "افتح أولًا تصميمًا فيه جسم: يوضع الملصق على وجه جسم."
+
+#: fission180/decal_ui.py
+msgid "Pick the decal first (right-click it in the browser > Edit Decal)."
+msgstr "حدد الملصق أولًا (انقر بزر الماوس الأيمن فوقه في المتصفح، ثم فوق «تحرير الملصق»)."
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Scale Plane XY"
+msgstr "المقياس في المستوى XY"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Scale X"
+msgstr "المقياس X"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Scale Y"
+msgstr "المقياس Y"
+
+#: fission180/decal_ui.py
+msgid "Select Face"
+msgstr "تحديد وجه"
+
+#: fission180/decal_ui.py
+msgid "The face this decal was on is gone. Click a face to put the picture there."
+msgstr "الوجه الذي كان عليه هذا الملصق لم يعد موجودًا. انقر فوق وجه لوضع الصورة عليه."
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "The image could not be read: {file}"
+msgstr "تعذرت قراءة الصورة: {file}"
+
+#: fission180/decal_ui.py
+msgid "The scale has to be between 0.001 and 10000."
+msgstr "يجب أن يكون المقياس بين 0.001 و 10000."
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Vertical Flip"
+msgstr "قلب رأسي"
+
+#: fission180/decal_ui.py
+msgid "{body} {face} (gone)"
+msgstr "الجسم {body}، {face} (لم يعد موجودًا)"
+
+#: fission180/decal_ui.py
+msgid "{width} x {height} pixels, {size} on a curved face."
+msgstr "الصورة {width} x {height} بكسل، {size} على وجه منحنٍ."
+
+#: fission180/decal_ui.py
+msgid "{width} x {height} pixels, {size} on a cylindrical face."
+msgstr "الصورة {width} x {height} بكسل، {size} على وجه أسطواني."
+
+#: fission180/decal_ui.py
+msgid "{width} x {height} pixels, {size} on a flat face."
+msgstr "الصورة {width} x {height} بكسل، {size} على وجه مستوٍ."
+
+#: fission180/decal_ui.py
+msgid "⚠ Click a face of a body first."
+msgstr "⚠ انقر أولًا فوق وجه جسم."
+
+#: fission180/display_detail.py
+msgid "There is no detail '{level}'."
+msgstr "لا يوجد مستوى دقة باسم «{level}»."
+
+#: fission180/display_detail_ui.py
+#: fission180/mesh_core.py
+msgid "Adaptive"
+msgstr "متكيف"
+
+#: fission180/display_detail_ui.py
+msgid "As fine as its size asks for"
+msgstr "بالدقة التي يتطلبها مقاسه"
+
+#: fission180/display_detail_ui.py
+msgid "Display detail of {bodies}: {detail}."
+msgstr "دقة عرض {bodies}: {detail}."
+
+#: fission180/display_detail_ui.py
+msgid "Far fewer triangles: a heavy part turns more smoothly"
+msgstr "مثلثات أقل بكثير: تدور القطعة الثقيلة بسلاسة أكبر"
+
+#: fission180/display_detail_ui.py
+msgid "Finer than normal"
+msgstr "أدق من العادي"
+
+#: fission180/display_detail_ui.py
+msgid "Fixed: High"
+msgstr "ثابت: عالٍ"
+
+#: fission180/display_detail_ui.py
+msgid "Fixed: Low"
+msgstr "ثابت: منخفض"
+
+#: fission180/display_detail_ui.py
+msgid "Fixed: Medium"
+msgstr "ثابت: متوسط"
+
+#: fission180/display_detail_ui.py
+msgid "Round circles from near; more work for the graphics card"
+msgstr "دوائر مستديرة عن قرب؛ عمل أكثر لبطاقة الرسومات"
+
+#: fission180/display_detail_ui.py
+msgid "The display detail could not be changed: {error}"
+msgstr "تعذر تغيير دقة العرض: {error}"
+
+#: fission180/display_detail_ui.py
+msgid "There is no body in it to draw"
+msgstr "لا يوجد فيه جسم يمكن رسمه"
+
+#: fission180/display_ui.py
+msgid "Bodies cast shadows on each other"
+msgstr "تلقي الأجسام ظلالًا بعضها على بعض"
+
+#: fission180/display_ui.py
+msgid "Camera: {projection}"
+msgstr "الكاميرا: {projection}"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Construction Axes"
+msgstr "محاور مساعدة"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Construction Planes"
+msgstr "مستويات مساعدة"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Construction Points"
+msgstr "نقاط مساعدة"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Cool Light"
+msgstr "ضوء بارد"
+
+#: fission180/display_ui.py
+msgid "Corners and narrow gaps are drawn darker"
+msgstr "تُرسم الأركان والفجوات الضيقة أغمق"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Dark Sky"
+msgstr "سماء داكنة"
+
+#: fission180/display_ui.py
+msgid "Draw edges and curves smoothly, without steps"
+msgstr "يرسم الحواف والمنحنيات ناعمة بلا تدرج"
+
+#: fission180/display_ui.py
+msgid "Environment: {environment} (the 3D view's background and lights)"
+msgstr "البيئة: {environment} (خلفية المنظر ثلاثي الأبعاد وأضواؤه)"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Grey Room"
+msgstr "غرفة رمادية"
+
+#: fission180/display_ui.py
+#: fission180/render_core.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+msgid "Ground Plane"
+msgstr "مستوى الأرضية"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Ground Plane Offset"
+msgstr "إزاحة مستوى الأرضية"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Ground Shadow"
+msgstr "ظل على الأرضية"
+
+#: fission180/display_ui.py
+msgid "How far below the model the ground lies"
+msgstr "بُعد الأرضية أسفل النموذج"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Infinity Pool"
+msgstr "مسبح لا نهائي"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Mesh Bodies"
+msgstr "أجسام شبكية"
+
+#: fission180/display_ui.py
+msgid "Mirror the bodies in the ground plane"
+msgstr "يعكس الأجسام على مستوى الأرضية"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Origins"
+msgstr "نقاط الأصل"
+
+#: fission180/display_ui.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+#: fission180/viewcube_ui.py
+msgid "Orthographic"
+msgstr "إسقاط متعامد"
+
+#: fission180/display_ui.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+#: fission180/viewcube_ui.py
+msgid "Perspective"
+msgstr "إسقاط منظوري"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+#: fission180/viewcube_ui.py
+msgid "Perspective with Ortho Faces"
+msgstr "إسقاط منظوري مع أوجه متعامدة"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Photo Booth"
+msgstr "كشك التصوير"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Rim Highlights"
+msgstr "إضاءة الحواف"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "River Rubicon"
+msgstr "نهر روبيكون"
+
+#: fission180/display_ui.py
+#: fission180/drawing_core.py
+#: fission180/ribbon_config.py
+#: fission180/vr_menus_core.py
+msgid "Shaded"
+msgstr "مظلل"
+
+#: fission180/display_ui.py
+#: fission180/drawing_core.py
+#: fission180/ribbon_config.py
+msgid "Shaded with Hidden Edges"
+msgstr "مظلل مع الحواف المخفية"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Shaded with Visible Edges Only"
+msgstr "مظلل مع الحواف المرئية فقط"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Sharp Highlights"
+msgstr "إضاءة حادة"
+
+#: fission180/display_ui.py
+msgid "Show or hide every analysis in the 3D view"
+msgstr "يُظهر أو يخفي كل التحليلات في المنظر ثلاثي الأبعاد"
+
+#: fission180/display_ui.py
+msgid "Show or hide every canvases in the 3D view"
+msgstr "يُظهر أو يخفي كل الصور الخلفية في المنظر ثلاثي الأبعاد"
+
+#: fission180/display_ui.py
+msgid "Show or hide every construction axes in the 3D view"
+msgstr "يُظهر أو يخفي كل المحاور المساعدة في المنظر ثلاثي الأبعاد"
+
+#: fission180/display_ui.py
+msgid "Show or hide every construction planes in the 3D view"
+msgstr "يُظهر أو يخفي كل المستويات المساعدة في المنظر ثلاثي الأبعاد"
+
+#: fission180/display_ui.py
+msgid "Show or hide every construction points in the 3D view"
+msgstr "يُظهر أو يخفي كل النقاط المساعدة في المنظر ثلاثي الأبعاد"
+
+#: fission180/display_ui.py
+msgid "Show or hide every joint origins in the 3D view"
+msgstr "يُظهر أو يخفي كل نقاط أصل الوصلات في المنظر ثلاثي الأبعاد"
+
+#: fission180/display_ui.py
+msgid "Show or hide every joints in the 3D view"
+msgstr "يُظهر أو يخفي كل الوصلات في المنظر ثلاثي الأبعاد"
+
+#: fission180/display_ui.py
+msgid "Show or hide every kind of object"
+msgstr "يُظهر أو يخفي كل أنواع الكائنات"
+
+#: fission180/display_ui.py
+msgid "Show or hide every mesh bodies in the 3D view"
+msgstr "يُظهر أو يخفي كل الأجسام الشبكية في المنظر ثلاثي الأبعاد"
+
+#: fission180/display_ui.py
+msgid "Show or hide every origins in the 3D view"
+msgstr "يُظهر أو يخفي كل نقاط الأصل في المنظر ثلاثي الأبعاد"
+
+#: fission180/display_ui.py
+msgid "Show or hide every sketches in the 3D view"
+msgstr "يُظهر أو يخفي كل الاسكتشات في المنظر ثلاثي الأبعاد"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Soft Light"
+msgstr "ضوء ناعم"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Theme"
+msgstr "نسق الواجهة"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Tranquility Blue"
+msgstr "أزرق هادئ"
+
+#: fission180/display_ui.py
+msgid "Visual style: {style}"
+msgstr "النمط المرئي: {style}"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Warm Light"
+msgstr "ضوء دافئ"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/vr_menus_core.py
+msgid "Wireframe"
+msgstr "إطار سلكي"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Wireframe with Hidden Edges"
+msgstr "إطار سلكي مع الحواف المخفية"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Wireframe with Visible Edges Only"
+msgstr "إطار سلكي مع الحواف المرئية فقط"
+
+#: fission180/display_ui.py
+msgid "{effect} is not drawn here: {why}."
+msgstr "التأثير «{effect}» لا يُرسم هنا: {why}."
+
+#: fission180/material.py
+msgid "A material's name cannot have \\ / : * ? \" < > |."
+msgstr "لا يمكن أن يحتوي اسم المادة على \\ / : * ? \" < > |."
+
+#: fission180/material.py
+msgid "ABS Plastic"
+msgstr "بلاستيك ABS"
+
+#: fission180/material.py
+msgid "Acetal (POM)"
+msgstr "أسيتال (POM)"
+
+#: fission180/material.py
+msgid "Acrylic (PMMA)"
+msgstr "أكريليك (PMMA)"
+
+#: fission180/material.py
+msgid "Aluminium"
+msgstr "ألومنيوم"
+
+#: fission180/material.py
+msgid "Aluminium 6061"
+msgstr "ألومنيوم 6061"
+
+#: fission180/material.py
+msgid "Aluminium 7075"
+msgstr "ألومنيوم 7075"
+
+#: fission180/material.py
+msgid "Aluminium AlMg3 (5754)"
+msgstr "ألومنيوم AlMg3 (5754)"
+
+#: fission180/material.py
+msgid "Cast Iron"
+msgstr "حديد زهر"
+
+#: fission180/material.py
+msgid "Composite"
+msgstr "مادة مركبة"
+
+#: fission180/material.py
+msgid "FreeCAD's material library has no {material}."
+msgstr "لا توجد المادة «{material}» في مكتبة مواد FreeCAD."
+
+#: fission180/material.py
+msgid "Give the new material a name."
+msgstr "اكتب اسمًا للمادة الجديدة."
+
+#: fission180/material.py
+msgid "Iron"
+msgstr "حديد"
+
+#: fission180/material.py
+msgid "Leather"
+msgstr "جلد"
+
+#: fission180/material.py
+#: fission180/materials_ui.py
+msgid "My Materials"
+msgstr "موادي"
+
+#: fission180/material.py
+msgid "Nylon 6"
+msgstr "نايلون 6"
+
+#: fission180/material.py
+msgid "Only a material of your own can be edited (make a copy first)."
+msgstr "لا يمكن تحرير إلا موادك الخاصة (أنشئ نسخة أولًا)."
+
+#: fission180/material.py
+msgid "Pick the material it is based on."
+msgstr "اختر المادة التي تستند إليها."
+
+#: fission180/material.py
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Poisson's Ratio"
+msgstr "نسبة بواسون"
+
+#: fission180/material.py
+msgid "Poisson's Ratio is from 0 to 0.5."
+msgstr "نسبة بواسون من 0 إلى 0.5."
+
+#: fission180/material.py
+#: fission180/plastic_core.py
+msgid "Polycarbonate"
+msgstr "بولي كربونات"
+
+#: fission180/material.py
+msgid "Polyethylene (HDPE)"
+msgstr "بولي إيثيلين (HDPE)"
+
+#: fission180/material.py
+#: fission180/plastic_core.py
+#: fission180/simulation_molding_core.py
+msgid "Polypropylene"
+msgstr "بولي بروبيلين"
+
+#: fission180/material.py
+#: fission180/simulation_molding_core.py
+msgid "Polystyrene"
+msgstr "بوليسترين"
+
+#: fission180/material.py
+msgid "Polystyrene Foam"
+msgstr "رغوة بوليسترين"
+
+#: fission180/material.py
+msgid "Silicone Rubber"
+msgstr "مطاط سيليكون"
+
+#: fission180/material.py
+msgid "Specific Heat (J/kg·K)"
+msgstr "الحرارة النوعية (J/kg·K)"
+
+#: fission180/material.py
+msgid "Stainless Steel"
+msgstr "فولاذ مقاوم للصدأ"
+
+#: fission180/material.py
+#: fission180/simulation_core.py
+msgid "Steel"
+msgstr "فولاذ"
+
+#: fission180/material.py
+msgid "The density can be at most {max_density} g/cm³."
+msgstr "أقصى كثافة ممكنة هي {max_density} g/cm³."
+
+#: fission180/material.py
+msgid "The density is a number in g/cm³ ({error})"
+msgstr "الكثافة رقم بوحدة g/cm³ ({error})"
+
+#: fission180/material.py
+msgid "The density is a number in g/cm³."
+msgstr "الكثافة رقم بوحدة g/cm³."
+
+#: fission180/material.py
+msgid "The density must be more than 0 g/cm³."
+msgstr "يجب أن تكون الكثافة أكبر من 0 g/cm³."
+
+#: fission180/material.py
+msgid "There is already a material called {name}."
+msgstr "توجد بالفعل مادة باسم «{name}»."
+
+#: fission180/material.py
+msgid "Thermal Conductivity (W/m·K)"
+msgstr "الموصلية الحرارية (W/m·K)"
+
+#: fission180/material.py
+msgid "Thermal Expansion (µm/m·K)"
+msgstr "التمدد الحراري (µm/m·K)"
+
+#: fission180/material.py
+msgid "Ultimate Tensile Strength (MPa)"
+msgstr "مقاومة الشد القصوى (MPa)"
+
+#: fission180/material.py
+#: fission180/shape_setup.py
+msgid "Unknown material {material}."
+msgstr "المادة «{material}» غير معروفة."
+
+#: fission180/material.py
+msgid "Yield Strength (MPa)"
+msgstr "مقاومة الخضوع (MPa)"
+
+#: fission180/material.py
+msgid "Young's Modulus (GPa)"
+msgstr "معامل يونغ (GPa)"
+
+#: fission180/material.py
+msgid "{label} is a number."
+msgstr "القيمة «{label}» يجب أن تكون رقمًا."
+
+#: fission180/material.py
+msgid "{label} is from {low} to {high}."
+msgstr "القيمة «{label}» يجب أن تكون من {low} إلى {high}."
+
+#: fission180/material.py
+msgid "{label} must be more than 0 (at most {high})."
+msgstr "القيمة «{label}» يجب أن تكون أكبر من 0 (وبحد أقصى {high})."
+
+#: fission180/material.py
+msgid "{material} (default)"
+msgstr "المادة {material} (افتراضية)"
+
+#: fission180/material.py
+msgid "{name} was saved but FreeCAD does not list it."
+msgstr "حُفظت المادة «{name}» لكن FreeCAD لا يدرجها في القائمة."
+
+#: fission180/material_ui.py
+msgid "Click bodies to make them of {material}."
+msgstr "انقر فوق الأجسام لتعيين المادة «{material}» لها."
+
+#: fission180/material_ui.py
+msgid "Copy of"
+msgstr "نسخة من"
+
+#: fission180/material_ui.py
+#: fission180/materials_ui.py
+msgid "Density (g/cm³)"
+msgstr "الكثافة (g/cm³)"
+
+#: fission180/material_ui.py
+msgid "Library materials cannot be changed. Give the copy a name, a density and, for Simulation, its stiffness, strength and thermal values, then Create."
+msgstr "لا يمكن تغيير مواد المكتبة. اكتب للنسخة اسمًا وكثافة، وللمحاكاة صلابتها ومقاومتها وقيمها الحرارية، ثم انقر فوق «إنشاء»."
+
+#: fission180/material_ui.py
+msgid "No material called \"{name}\". Try fewer letters."
+msgstr "لا توجد مادة باسم «{name}». جرّب حروفًا أقل."
+
+#: fission180/material_ui.py
+msgid "Pick a material first, then click."
+msgstr "اختر مادة أولًا، ثم انقر."
+
+#: fission180/material_ui.py
+msgid "Pick a material for the selected bodies."
+msgstr "اختر مادة للأجسام المحددة."
+
+#: fission180/material_ui.py
+msgid "Pick a material, then click bodies to make them of it (or drag it onto them)."
+msgstr "اختر مادة، ثم انقر فوق الأجسام لتعيينها لها (أو اسحبها إليها)."
+
+#: fission180/material_ui.py
+msgid "Say what bodies are made of (steel, aluminium, plastics...): their mass and look follow"
+msgstr "يحدد المادة التي صُنعت منها الأجسام (فولاذ، ألومنيوم، بلاستيك...): تتبعها كتلتها ومظهرها"
+
+#: fission180/material_ui.py
+msgid "{bodies} and {n} more"
+msgid_plural "{bodies} and {n} more"
+msgstr[0] "{bodies}"
+msgstr[1] "{bodies} وجسم آخر"
+msgstr[2] "{bodies} وجسمان آخران"
+msgstr[3] "{bodies} مع {n} أجسام أخرى"
+msgstr[4] "{bodies} مع {n} جسمًا آخر"
+msgstr[5] "{bodies} مع {n} جسم آخر"
+
+#: fission180/material_ui.py
+msgid "{body}: {material} (it keeps its Appearance, {look})"
+msgstr "الجسم {body}: {material} (يحتفظ بمظهره، {look})"
+
+#: fission180/material_ui.py
+msgid "{component}: {material} on {n} body"
+msgid_plural "{component}: {material} on {n} bodies"
+msgstr[0] "المكون «{component}»: لم تُعيَّن المادة {material} لأي جسم"
+msgstr[1] "المكون «{component}»: المادة {material} على جسم واحد"
+msgstr[2] "المكون «{component}»: المادة {material} على جسمين"
+msgstr[3] "المكون «{component}»: المادة {material} على {n} أجسام"
+msgstr[4] "المكون «{component}»: المادة {material} على {n} جسمًا"
+msgstr[5] "المكون «{component}»: المادة {material} على {n} جسم"
+
+#: fission180/material_ui.py
+msgid "{material} ({group}). Double-click to make a copy of your own with another density."
+msgstr "المادة {material} ({group}). انقر نقرًا مزدوجًا لإنشاء نسخة خاصة بك بكثافة أخرى."
+
+#: fission180/material_ui.py
+msgid "{material} changed: {n} body made of it"
+msgid_plural "{material} changed: {n} bodies made of it"
+msgstr[0] "غُيرت المادة «{material}»: لا يوجد جسم مصنوع منها"
+msgstr[1] "غُيرت المادة «{material}»: جسم واحد مصنوع منها"
+msgstr[2] "غُيرت المادة «{material}»: جسمان مصنوعان منها"
+msgstr[3] "غُيرت المادة «{material}»: {n} أجسام مصنوعة منها"
+msgstr[4] "غُيرت المادة «{material}»: {n} جسمًا مصنوعًا منها"
+msgstr[5] "غُيرت المادة «{material}»: {n} جسم مصنوع منها"
+
+#: fission180/material_ui.py
+msgid "{material} is one of your own materials: what you change here changes on every body made of it (one undo step). Apply."
+msgstr "المادة «{material}» من موادك الخاصة: ما تغيره هنا يتغير في كل جسم مصنوع منها (خطوة تراجع واحدة). انقر فوق «تطبيق»."
+
+#: fission180/material_ui.py
+msgid "{material} made: it is under My Materials"
+msgstr "أُنشئت المادة «{material}»: تجدها ضمن «موادي»"
+
+#: fission180/material_ui.py
+msgid "{n} material"
+msgid_plural "{n} materials"
+msgstr[0] "لا توجد مواد"
+msgstr[1] "مادة واحدة"
+msgstr[2] "مادتان"
+msgstr[3] "{n} مواد"
+msgstr[4] "{n} مادة"
+msgstr[5] "{n} مادة"
+
+#: fission180/material_ui.py
+msgid "{n} more: being worked out..."
+msgid_plural "{n} more: being worked out..."
+msgstr[0] "لا أجسام أخرى قيد الحساب..."
+msgstr[1] "جسم آخر: قيد الحساب..."
+msgstr[2] "جسمان آخران: قيد الحساب..."
+msgstr[3] "{n} أجسام أخرى: قيد الحساب..."
+msgstr[4] "{n} جسمًا آخر: قيد الحساب..."
+msgstr[5] "{n} جسم آخر: قيد الحساب..."
+
+#: fission180/material_ui.py
+msgid "⚠ Drop the material on a body's or a component's row (or on the part in the 3D view): that row has no body."
+msgstr "⚠ أفلت المادة على صف جسم أو مكون (أو على القطعة في المنظر ثلاثي الأبعاد): لا يوجد جسم في ذلك الصف."
+
+#: fission180/material_ui.py
+msgid "⚠ Drop the material on a body: nothing was there."
+msgstr "⚠ أفلت المادة على جسم: لم يكن هناك أي شيء."
+
+#: fission180/materials_ui.py
+msgid "Added to Favorites."
+msgstr "أُضيف إلى المفضلة."
+
+#: fission180/materials_ui.py
+msgid "Assign to Selection"
+msgstr "تعيين للتحديد"
+
+#: fission180/materials_ui.py
+msgid "Based on"
+msgstr "يستند إلى"
+
+#: fission180/materials_ui.py
+#: fission180/properties_core.py
+#: fission180/simulation_dialogs.py
+msgid "Density"
+msgstr "الكثافة"
+
+#: fission180/materials_ui.py
+msgid "Give the new appearance a name."
+msgstr "اكتب اسمًا للمظهر الجديد."
+
+#: fission180/materials_ui.py
+#: fission180/plastic_rules_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "In This Design"
+msgstr "في هذا التصميم"
+
+#: fission180/materials_ui.py
+#: fission180/ribbon_config.py
+msgid "Manage Materials"
+msgstr "إدارة المواد"
+
+#: fission180/materials_ui.py
+msgid "Manage Materials could not open: {error}"
+msgstr "تعذر فتح «إدارة المواد»: {error}"
+
+#: fission180/materials_ui.py
+msgid "Material Browser"
+msgstr "متصفح المواد"
+
+#: fission180/materials_ui.py
+msgid "New Appearance"
+msgstr "مظهر جديد"
+
+#: fission180/materials_ui.py
+msgid "New Material"
+msgstr "مادة جديدة"
+
+#: fission180/materials_ui.py
+msgid "Only your own materials and appearances are deleted."
+msgstr "لا تُحذف إلا موادك ومظاهرك الخاصة."
+
+#: fission180/materials_ui.py
+#: fission180/properties_core.py
+msgid "Physical"
+msgstr "فيزيائي"
+
+#: fission180/materials_ui.py
+msgid "Pick a material first."
+msgstr "اختر مادة أولًا."
+
+#: fission180/materials_ui.py
+msgid "pick it on the wheel, or type a code: #3a7bd5"
+msgstr "اختره من العجلة أو اكتب رمزًا: #3a7bd5"
+
+#: fission180/materials_ui.py
+msgid "Removed from Favorites."
+msgstr "أُزيل من المفضلة."
+
+#: fission180/materials_ui.py
+msgid "Select the bodies first (in the browser or the 3D view), then Assign."
+msgstr "حدد الأجسام أولًا (في المتصفح أو المنظر ثلاثي الأبعاد)، ثم انقر فوق «تعيين للتحديد»."
+
+#: fission180/materials_ui.py
+msgid "Specific Heat"
+msgstr "الحرارة النوعية"
+
+#: fission180/materials_ui.py
+msgid "The colour is a hex code such as #3a7bd5."
+msgstr "اللون رمز سداسي عشري مثل #3a7bd5."
+
+#: fission180/materials_ui.py
+msgid "The physical materials and appearances: In This Design, Favorites, the library and your own"
+msgstr "المواد الفيزيائية والمظاهر: «في هذا التصميم» والمفضلة والمكتبة وموادك الخاصة"
+
+#: fission180/materials_ui.py
+msgid "There is already an appearance called {name}."
+msgstr "يوجد بالفعل مظهر باسم «{name}»."
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Thermal Conductivity"
+msgstr "الموصلية الحرارية"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Ultimate Tensile Strength"
+msgstr "مقاومة الشد القصوى"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_nonlinear_core.py
+msgid "Yield Strength"
+msgstr "مقاومة الخضوع"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Young's Modulus"
+msgstr "معامل يونغ"
+
+#: fission180/materials_ui.py
+msgid "{name} deleted (bodies keep what they were given)."
+msgstr "حُذف العنصر «{name}» (تحتفظ الأجسام بما عُيّن لها)."
+
+#: fission180/materials_ui.py
+msgid "{name} made: it is in {group}."
+msgstr "أُنشئ العنصر «{name}»: تجده ضمن «{group}»."
+
+#: fission180/measure.py
+#: fission180/properties_core.py
+msgid "Area"
+msgstr "المساحة"
+
+#: fission180/measure.py
+msgid "Axis to Axis"
+msgstr "من محور إلى محور"
+
+#: fission180/measure.py
+msgid "Center to Center"
+msgstr "من مركز إلى مركز"
+
+#: fission180/measure.py
+msgid "Click a corner of {obj}, or use the Body filter."
+msgstr "انقر فوق رأس في «{obj}»، أو استخدم المرشح «الجسم»."
+
+#: fission180/measure.py
+msgid "Could not measure between these."
+msgstr "تعذر القياس بين هذين العنصرين."
+
+#: fission180/measure.py
+msgid "Could not measure between these: {error}"
+msgstr "تعذر القياس بين هذين العنصرين: {error}"
+
+#: fission180/measure.py
+msgid "Delta X"
+msgstr "الفرق X"
+
+#: fission180/measure.py
+msgid "Delta Y"
+msgstr "الفرق Y"
+
+#: fission180/measure.py
+msgid "Delta Z"
+msgstr "الفرق Z"
+
+#: fission180/measure.py
+msgid "Half Angle"
+msgstr "نصف الزاوية"
+
+#: fission180/measure.py
+msgid "Large End Radius"
+msgstr "نصف قطر الطرف الكبير"
+
+#: fission180/measure.py
+#: fission180/properties_core.py
+msgid "Loop Length"
+msgstr "طول الحلقة"
+
+#: fission180/measure.py
+msgid "Small End Radius"
+msgstr "نصف قطر الطرف الصغير"
+
+#: fission180/measure.py
+msgid "That corner of {obj} is no longer there."
+msgstr "ذلك الرأس في «{obj}» لم يعد موجودًا."
+
+#: fission180/measure.py
+msgid "That sketch element is no longer there."
+msgstr "عنصر الاسكتش ذاك لم يعد موجودًا."
+
+#: fission180/measure.py
+msgid "That sketch point is no longer there."
+msgstr "نقطة الاسكتش تلك لم تعد موجودة."
+
+#: fission180/measure.py
+msgid "{body} edge"
+msgstr "حافة في الجسم {body}"
+
+#: fission180/measure.py
+msgid "{body} face"
+msgstr "وجه في الجسم {body}"
+
+#: fission180/measure.py
+msgid "{body} has no solid or surface to measure."
+msgstr "لا يوجد في الجسم «{body}» جزء مصمت أو سطح يمكن قياسه."
+
+#: fission180/measure.py
+msgid "{body} point"
+msgstr "نقطة في الجسم {body}"
+
+#: fission180/measure.py
+msgid "{body} {element} is no longer there."
+msgstr "العنصر {element} في الجسم «{body}» لم يعد موجودًا."
+
+#: fission180/measure.py
+msgid "{component} has no body to measure."
+msgstr "لا يوجد في المكون «{component}» جسم يمكن قياسه."
+
+#: fission180/measure.py
+msgid "{name} cannot be measured."
+msgstr "لا يمكن قياس العنصر «{name}»."
+
+#: fission180/measure.py
+msgid "{obj} cannot be measured."
+msgstr "لا يمكن قياس العنصر «{obj}»."
+
+#: fission180/measure.py
+msgid "{obj} has no faces to measure."
+msgstr "لا توجد في العنصر «{obj}» أوجه يمكن قياسها."
+
+#: fission180/measure.py
+msgid "{obj} mesh corner"
+msgstr "رأس في الشبكة {obj}"
+
+#: fission180/measure.py
+msgid "{sketch} curve"
+msgstr "منحنى في الاسكتش {sketch}"
+
+#: fission180/measure.py
+msgid "{sketch} horizontal axis"
+msgstr "المحور الأفقي للاسكتش {sketch}"
+
+#: fission180/measure.py
+msgid "{sketch} origin"
+msgstr "نقطة أصل الاسكتش {sketch}"
+
+#: fission180/measure.py
+msgid "{sketch} point"
+msgstr "نقطة في الاسكتش {sketch}"
+
+#: fission180/measure.py
+msgid "{sketch} sketch curve"
+msgstr "منحنى اسكتش في {sketch}"
+
+#: fission180/measure.py
+msgid "{sketch} sketch point"
+msgstr "نقطة اسكتش في {sketch}"
+
+#: fission180/measure.py
+msgid "{sketch} vertical axis"
+msgstr "المحور الرأسي للاسكتش {sketch}"
+
+#: fission180/measure_mesh.py
+msgid "the mesh has no faces"
+msgstr "لا توجد أوجه في الشبكة"
+
+#: fission180/measure_mesh.py
+msgid "The mesh has too many faces beside this one to measure to it whole. Pick a corner of the mesh (Selection Filter Face/Edge/Vertex), or Reduce the mesh."
+msgstr "الشبكة فيها أوجه أكثر من اللازم بجوار هذا الوجه، فلا يمكن القياس إليها كاملة. حدد رأسًا في الشبكة (مرشح التحديد «وجه / حافة / رأس»)، أو قلل أوجهها بالأمر «تقليل الأوجه»."
+
+#: fission180/measure_mesh.py
+msgid "These meshes have too many faces beside each other to measure whole. Pick a corner on each (Selection Filter Face/Edge/Vertex)."
+msgstr "هاتان الشبكتان فيهما أوجه متجاورة أكثر من اللازم، فلا يمكن قياسهما كاملتين. حدد رأسًا في كل منهما (مرشح التحديد «وجه / حافة / رأس»)."
+
+#: fission180/measure_ui.py
+msgid "A click picks the whole component it lands on"
+msgstr "النقرة تحدد المكون الذي تقع عليه كاملًا"
+
+#: fission180/measure_ui.py
+msgid "Click a face, an edge, a corner or a body to measure."
+msgstr "انقر فوق وجه أو حافة أو رأس أو جسم لقياسه."
+
+#: fission180/measure_ui.py
+msgid "Click a second item to measure between the two."
+msgstr "انقر فوق عنصر ثانٍ للقياس بين العنصرين."
+
+#: fission180/measure_ui.py
+msgid "Click a value to copy it"
+msgstr "انقر فوق قيمة لنسخها"
+
+#: fission180/measure_ui.py
+msgid "Copied {value}"
+msgstr "نُسخت القيمة {value}"
+
+#: fission180/measure_ui.py
+msgid "End Measure (Esc); the sketch stays open"
+msgstr "إنهاء القياس (Esc)؛ يبقى الاسكتش مفتوحًا"
+
+#: fission180/measure_ui.py
+msgid "Face/Edge/Vertex"
+msgstr "وجه / حافة / رأس"
+
+#: fission180/measure_ui.py
+msgid "Inside a sketch Measure picks its curves and points."
+msgstr "داخل الاسكتش يحدد الأمر «قياس» منحنياته ونقاطه."
+
+#: fission180/measure_ui.py
+msgid "MEASURE"
+msgstr "قياس"
+
+#: fission180/measure_ui.py
+msgid "Measure lengths, areas, volumes, distances and angles (I)"
+msgstr "يقيس الأطوال والمساحات والحجوم والمسافات والزوايا (I)"
+
+#: fission180/measure_ui.py
+msgid "Open or start a design to measure it."
+msgstr "افتح تصميمًا أو ابدأ واحدًا لقياسه."
+
+#: fission180/measure_ui.py
+msgid "Restart Selection"
+msgstr "بدء التحديد من جديد"
+
+#: fission180/measure_ui.py
+#: fission180/simulation_results_core.py
+#: fission180/simulation_setup_core.py
+msgid "Results"
+msgstr "النتائج"
+
+#: fission180/measure_ui.py
+msgid "Selection {number}"
+msgstr "التحديد {number}"
+
+#: fission180/measure_ui.py
+msgid "Show Snap Points"
+msgstr "إظهار نقاط الانجذاب"
+
+#: fission180/measure_ui.py
+msgid "Snap point"
+msgstr "نقطة انجذاب"
+
+#: fission180/measure_ui.py
+msgid "the sketch's panel is not there"
+msgstr "لوحة الاسكتش غير موجودة"
+
+#: fission180/measure_ui.py
+msgid "{body} is not in a component (it is at the top of the design): pick a component's body, or use the Body filter."
+msgstr "الجسم «{body}» ليس في مكون (هو في أعلى مستوى من التصميم): حدد جسمًا في مكون، أو استخدم المرشح «الجسم»."
+
+#: fission180/render.py
+msgid "A decal's picture cannot be read."
+msgstr "لا يمكن قراءة صورة أحد الملصقات."
+
+#: fission180/render.py
+msgid "A decal's picture could not be prepared."
+msgstr "تعذر تحضير صورة أحد الملصقات."
+
+#: fission180/render.py
+msgid "A JPEG picture cannot have a transparent background: end the name in .png."
+msgstr "لا يمكن أن تكون لصورة JPEG خلفية شفافة: اجعل نهاية الاسم .png."
+
+#: fission180/render.py
+msgid "A picture is saved as PNG or JPEG, not as {ending}: end the name in .png or .jpg."
+msgstr "تُحفظ الصورة بتنسيق PNG أو JPEG، لا بتنسيق {ending}: اجعل نهاية الاسم .png أو .jpg."
+
+#: fission180/render.py
+msgid "A picture with this name is being made now: choose another name."
+msgstr "يجري الآن إنشاء صورة بهذا الاسم: اختر اسمًا آخر."
+
+#: fission180/render.py
+msgid "Changing the scene"
+msgstr "تغيير المشهد"
+
+#: fission180/render.py
+msgid "Getting the design ready to render"
+msgstr "تحضير التصميم للتصيير"
+
+#: fission180/render.py
+msgid "No picture can be saved in the folder \"{folder}\": {error}"
+msgstr "لا يمكن حفظ أي صورة في المجلد «{folder}»: {error}"
+
+#: fission180/render.py
+msgid "Preparing the scene"
+msgstr "تحضير المشهد"
+
+#: fission180/render.py
+msgid "Reading {body}"
+msgstr "قراءة الجسم {body}"
+
+#: fission180/render.py
+msgid "Reading {n} bodies"
+msgid_plural "Reading {n} bodies"
+msgstr[0] "لا أجسام للقراءة"
+msgstr[1] "قراءة جسم واحد"
+msgstr[2] "قراءة جسمين"
+msgstr[3] "قراءة {n} أجسام"
+msgstr[4] "قراءة {n} جسمًا"
+msgstr[5] "قراءة {n} جسم"
+
+#: fission180/render.py
+msgid "Rendering"
+msgstr "تصيير"
+
+#: fission180/render.py
+msgid "Rendering needs a computer: there is no renderer for the headset or a phone. Open the design on a PC to render it."
+msgstr "يحتاج التصيير إلى كمبيوتر: لا يوجد برنامج تصيير لنظارة الواقع الافتراضي أو الهاتف. افتح التصميم على كمبيوتر لتصييره."
+
+#: fission180/render.py
+msgid "Rendering needs numpy, which this Fission 180's Python does not have."
+msgstr "يحتاج التصيير إلى numpy، وهي غير موجودة في Python الخاص بهذه النسخة من Fission 180."
+
+#: fission180/render.py
+#: fission180/render_turntable.py
+msgid "Saved {path}"
+msgstr "حُفظت الصورة {path}"
+
+#: fission180/render.py
+msgid "Saving the picture"
+msgstr "حفظ الصورة"
+
+#: fission180/render.py
+#: fission180/render_configurations.py
+msgid "Say where the picture is taken from."
+msgstr "حدد من أين تُلتقط الصورة."
+
+#: fission180/render.py
+msgid "Say where to save the picture."
+msgstr "حدد مكان حفظ الصورة."
+
+#: fission180/render.py
+#: fission180/render_configurations.py
+msgid "Stopped: no picture was saved."
+msgstr "أُوقف: لم تُحفظ أي صورة."
+
+#: fission180/render.py
+msgid "The design has no picture of its own yet: choose one for its surroundings first."
+msgstr "لا توجد في التصميم صورة خاصة به بعد: اختر أولًا صورة لمحيطه."
+
+#: fission180/render.py
+#: fission180/render_configurations.py
+msgid "The design was closed: no picture was saved."
+msgstr "أُغلق التصميم: لم تُحفظ أي صورة."
+
+#: fission180/render.py
+msgid "The JPEG picture could not be made: save it as .png."
+msgstr "تعذر إنشاء صورة JPEG: احفظها بتنسيق .png."
+
+#: fission180/render.py
+msgid "The picture"
+msgstr "الصورة"
+
+#: fission180/render.py
+#: fission180/render_live.py
+msgid "The picture could not be made ({error})."
+msgstr "تعذر إنشاء الصورة ({error})."
+
+#: fission180/render.py
+msgid "The picture could not be saved as {path} ({reason}). It is here instead: {other_path}"
+msgstr "تعذر حفظ الصورة في {path} ({reason}). تجدها هنا بدلًا من ذلك: {other_path}"
+
+#: fission180/render.py
+msgid "The picture is not an OpenEXR (.exr) file."
+msgstr "الصورة ليست ملف OpenEXR (.exr)."
+
+#: fission180/render.py
+msgid "The picture is too big for this computer's memory."
+msgstr "الصورة أكبر من ذاكرة هذا الكمبيوتر."
+
+#: fission180/render.py
+msgid "The picture of the design's surroundings is gone: choose one in Scene Settings."
+msgstr "صورة محيط التصميم لم تعد موجودة: اختر واحدة في «إعدادات المشهد»."
+
+#: fission180/render.py
+msgid "The picture's temporary files cannot be written: {error}"
+msgstr "لا يمكن كتابة الملفات المؤقتة للصورة: {error}"
+
+#: fission180/render.py
+msgid "The renderer gave a picture of another size."
+msgstr "أعطى برنامج التصيير صورة بحجم آخر."
+
+#: fission180/render.py
+msgid "The renderer stopped without a picture (exit code {code})."
+msgstr "توقف برنامج التصيير دون صورة (رمز الخروج {code})."
+
+#: fission180/render.py
+msgid "The renderer stopped without a picture: {message}"
+msgstr "توقف برنامج التصيير دون صورة: {message}"
+
+#: fission180/render.py
+msgid "The renderer {path} may not be started: {error}"
+msgstr "لا يُسمح بتشغيل برنامج التصيير {path}: {error}"
+
+#: fission180/render.py
+msgid "The renderer's picture"
+msgstr "صورة برنامج التصيير"
+
+#: fission180/render.py
+#: fission180/render_live.py
+msgid "The visible bodies have more than {count} million triangles: hide some, or reduce the mesh bodies (MESH > Reduce)."
+msgstr "في الأجسام المرئية أكثر من {count} مليون مثلث: أخفِ بعضها، أو قلل أوجه الأجسام الشبكية («شبكة ← تقليل الأوجه»)."
+
+#: fission180/render.py
+msgid "There is no file \"{path}\"."
+msgstr "لا يوجد ملف باسم «{path}»."
+
+#: fission180/render.py
+msgid "There is no space left on the disk."
+msgstr "لا توجد مساحة متبقية على القرص."
+
+#: fission180/render.py
+msgid "There is no view called {view}: {names}."
+msgstr "لا يوجد منظر باسم «{view}»: {names}."
+
+#: fission180/render.py
+#: fission180/render_canvas.py
+#: fission180/render_configurations.py
+#: fission180/render_live.py
+msgid "There is nothing to render: no body of the design is visible."
+msgstr "لا يوجد ما يمكن تصييره: لا يوجد جسم مرئي في التصميم."
+
+#: fission180/render.py
+msgid "There is nothing to render: the visible bodies are empty."
+msgstr "لا يوجد ما يمكن تصييره: الأجسام المرئية فارغة."
+
+#: fission180/render.py
+msgid "There is too little space on the disk for the temporary files of this picture ({free} MB free, about {needed} MB needed in \"{folder}\"). Make space, or make the picture smaller."
+msgstr "المساحة على القرص لا تكفي للملفات المؤقتة لهذه الصورة (المتاح {free} MB، والمطلوب نحو {needed} MB في «{folder}»). وفّر مساحة أو صغّر الصورة."
+
+#: fission180/render.py
+msgid "This build of Fission 180 has no renderer yet. One can be unzipped into {user_folder} (where to get it: docs/fission180/render.md)."
+msgstr "لا يوجد برنامج تصيير في هذه النسخة من Fission 180 بعد. يمكن فك ضغط واحد في المجلد {user_folder} (مكان الحصول عليه: docs/fission180/render.md)."
+
+#: fission180/render.py
+msgid "This OpenEXR picture is damaged, or of a kind that is not read here: save it as .hdr."
+msgstr "صورة OpenEXR هذه تالفة أو من نوع لا يُقرأ هنا: احفظها بتنسيق .hdr."
+
+#: fission180/render.py
+msgid "This picture cannot be read ({error})."
+msgstr "لا يمكن قراءة هذه الصورة ({error})."
+
+#: fission180/render.py
+msgid "This picture cannot be read: {reason}."
+msgstr "لا يمكن قراءة هذه الصورة: {reason}."
+
+#: fission180/render.py
+msgid "unknown kind"
+msgstr "نوع غير معروف"
+
+#: fission180/render.py
+msgid "Your computer does not let Fission 180 write there."
+msgstr "لا يسمح الكمبيوتر لبرنامج Fission 180 بالكتابة هناك."
+
+#: fission180/render_canvas.py
+msgid "a dialog is open"
+msgstr "يوجد مربع حوار مفتوح"
+
+#: fission180/render_canvas.py
+msgid "a picture is being made"
+msgstr "يجري إنشاء صورة"
+
+#: fission180/render_canvas.py
+msgid "another design shows"
+msgstr "يُعرض تصميم آخر"
+
+#: fission180/render_canvas.py
+msgid "Back to the ordinary 3D view"
+msgstr "العودة إلى المنظر ثلاثي الأبعاد العادي"
+
+#: fission180/render_canvas.py
+msgid "Finished  {time}   {paths} of {limit} light paths"
+msgstr "انتهى  {time}   {paths} من {limit} مسار ضوء"
+
+#: fission180/render_canvas.py
+msgid "In-canvas Render paused"
+msgstr "«تصيير في النافذة» متوقف مؤقتًا"
+
+#: fission180/render_canvas.py
+msgid "In-canvas Render waits: {reason}"
+msgstr "«تصيير في النافذة» في الانتظار: {reason}"
+
+#: fission180/render_canvas.py
+msgid "In-canvas Render: waits until the view rests"
+msgstr "«تصيير في النافذة»: ينتظر حتى يثبت المنظر"
+
+#: fission180/render_canvas.py
+msgid "made at {width} x {height} pixels"
+msgstr "أُنشئت بحجم {width} x {height} بكسل"
+
+#: fission180/render_canvas.py
+msgid "Paused  {time}   {paths} of {limit} light paths"
+msgstr "متوقف مؤقتًا  {time}   {paths} من {limit} مسار ضوء"
+
+#: fission180/render_canvas.py
+#: fission180/render_panels.py
+msgid "Picture saved: {path}"
+msgstr "حُفظت الصورة: {path}"
+
+#: fission180/render_canvas.py
+msgid "Rendering  {time}   {paths} of {limit} light paths"
+msgstr "قيد التصيير  {time}   {paths} من {limit} مسار ضوء"
+
+#: fission180/render_canvas.py
+msgid "Resume"
+msgstr "استئناف"
+
+#: fission180/render_canvas.py
+msgid "Save Picture..."
+msgstr "حفظ الصورة..."
+
+#: fission180/render_canvas.py
+msgid "Save what the 3D view shows now as a file"
+msgstr "يحفظ ما يعرضه المنظر ثلاثي الأبعاد الآن في ملف"
+
+#: fission180/render_canvas.py
+msgid "Starting... {time}"
+msgstr "جارٍ البدء... {time}"
+
+#: fission180/render_canvas.py
+msgid "The processor is free; Resume goes on with the same picture"
+msgstr "المعالج متاح الآن؛ «استئناف» يتابع الصورة نفسها"
+
+#: fission180/render_canvas.py
+msgid "the time of a turntable is being measured"
+msgstr "يجري قياس زمن منصة دوارة"
+
+#: fission180/render_canvas.py
+msgid "There is no picture in the 3D view yet."
+msgstr "لا توجد صورة في المنظر ثلاثي الأبعاد بعد."
+
+#: fission180/render_configurations.py
+msgid "A camera for each: the small ones are shown as big as the big ones"
+msgstr "كاميرا لكل منها: تظهر الصغيرة بحجم الكبيرة"
+
+#: fission180/render_configurations.py
+#: fission180/render_panels.py
+msgid "As the 3D View"
+msgstr "كالمنظر ثلاثي الأبعاد"
+
+#: fission180/render_configurations.py
+msgid "Choose at least one configuration to render."
+msgstr "اختر تكوينًا واحدًا على الأقل لتصييره."
+
+#: fission180/render_configurations.py
+msgid "Each Fills Its Picture"
+msgstr "كل منها يملأ صورته"
+
+#: fission180/render_configurations.py
+#: fission180/simulation_configurations.py
+msgid "Making a copy of the design"
+msgstr "إنشاء نسخة من التصميم"
+
+#: fission180/render_configurations.py
+msgid "Not made: {configurations}"
+msgstr "لم تُنشأ: {configurations}"
+
+#: fission180/render_configurations.py
+msgid "One camera for all: a part twice as long is twice as long in its picture"
+msgstr "كاميرا واحدة للكل: القطعة التي طولها الضعف تظهر بضعف الطول في صورتها"
+
+#: fission180/render_configurations.py
+msgid "Reading {configuration}"
+msgstr "قراءة التكوين {configuration}"
+
+#: fission180/render_configurations.py
+msgid "Saved {n} picture"
+msgid_plural "Saved {n} pictures"
+msgstr[0] "لم تُحفظ أي صورة"
+msgstr[1] "حُفظت صورة واحدة"
+msgstr[2] "حُفظت صورتان"
+msgstr[3] "حُفظت {n} صور"
+msgstr[4] "حُفظت {n} صورة"
+msgstr[5] "حُفظت {n} صورة"
+
+#: fission180/render_configurations.py
+msgid "Stopped: {n} of {count} pictures was saved."
+msgid_plural "Stopped: {n} of {count} pictures were saved."
+msgstr[0] "أُوقف: لم تُحفظ أي صورة من {count}."
+msgstr[1] "أُوقف: حُفظت صورة واحدة من {count}."
+msgstr[2] "أُوقف: حُفظت صورتان من {count}."
+msgstr[3] "أُوقف: حُفظت {n} صور من {count}."
+msgstr[4] "أُوقف: حُفظت {n} صورة من {count}."
+msgstr[5] "أُوقف: حُفظت {n} صورة من {count}."
+
+#: fission180/render_configurations.py
+msgid "The design was closed: {n} of {count} pictures was saved."
+msgid_plural "The design was closed: {n} of {count} pictures were saved."
+msgstr[0] "أُغلق التصميم: لم تُحفظ أي صورة من {count}."
+msgstr[1] "أُغلق التصميم: حُفظت صورة واحدة من {count}."
+msgstr[2] "أُغلق التصميم: حُفظت صورتان من {count}."
+msgstr[3] "أُغلق التصميم: حُفظت {n} صور من {count}."
+msgstr[4] "أُغلق التصميم: حُفظت {n} صورة من {count}."
+msgstr[5] "أُغلق التصميم: حُفظت {n} صورة من {count}."
+
+#: fission180/render_configurations.py
+msgid "The pictures could not be made ({error})."
+msgstr "تعذر إنشاء الصور ({error})."
+
+#: fission180/render_configurations.py
+msgid "The Same in All"
+msgstr "مقياس واحد للكل"
+
+#: fission180/render_configurations.py
+msgid "There is no scale called {scale}."
+msgstr "لا يوجد مقياس باسم «{scale}»."
+
+#: fission180/render_configurations.py
+msgid "These configurations have more than {count} million triangles together: render fewer of them at a time."
+msgstr "في هذه التكوينات معًا أكثر من {count} مليون مثلث: صيّر عددًا أقل منها في كل مرة."
+
+#: fission180/render_configurations.py
+msgid "What the 3D view shows now, for all: what stands out of it is cut off"
+msgstr "ما يعرضه المنظر ثلاثي الأبعاد الآن، للكل: يُقتطع ما يخرج عنه"
+
+#: fission180/render_core.py
+msgid "(the f-number)"
+msgstr "(الرقم البؤري)"
+
+#: fission180/render_core.py
+msgid "A color is three numbers from 0 to 1 (red, green, blue), or #rrggbb."
+msgstr "اللون ثلاثة أرقام من 0 إلى 1 (أحمر وأخضر وأزرق)، أو #rrggbb."
+
+#: fission180/render_core.py
+msgid "A color is written #rrggbb, for example #ffffff for white."
+msgstr "يُكتب اللون بالصيغة #rrggbb، مثلًا #ffffff للأبيض."
+
+#: fission180/render_core.py
+msgid "as fine as {quality}"
+msgstr "بدقة المستوى «{quality}»"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Aspect Ratio"
+msgstr "نسبة العرض إلى الارتفاع"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+msgid "Camera"
+msgstr "الكاميرا"
+
+#: fission180/render_core.py
+msgid "deg"
+msgstr "deg"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Depth of Field"
+msgstr "عمق الميدان"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "Draft"
+msgstr "مسودة"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis_ui.py
+msgid "Environment"
+msgstr "البيئة"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Exposure"
+msgstr "التعريض"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "F-Number"
+msgstr "الرقم البؤري"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "Final"
+msgstr "نهائي"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Focal Length"
+msgstr "البُعد البؤري"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Focus"
+msgstr "التركيز"
+
+#: fission180/render_core.py
+msgid "For a first look: seconds"
+msgstr "لنظرة أولى: ثوانٍ"
+
+#: fission180/render_core.py
+msgid "Good for most pictures"
+msgstr "مناسب لمعظم الصور"
+
+#: fission180/render_core.py
+#: fission180/render_lamps_ui.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Lamps"
+msgstr "مصابيح"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Picture"
+msgstr "الصورة"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Reflections"
+msgstr "انعكاسات"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "rough"
+msgstr "خشنة"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "Standard"
+msgstr "قياسي"
+
+#: fission180/render_core.py
+msgctxt "steps of brightness of a camera"
+msgid "stops"
+msgstr "درجات"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Surface Relief"
+msgstr "بروز السطح"
+
+#: fission180/render_core.py
+msgid "The cleanest: glass and small lamps without specks"
+msgstr "الأنقى: زجاج ومصابيح صغيرة بلا نقاط شائبة"
+
+#: fission180/render_core.py
+msgid "The picture can be {min_pixels} to {max_pixels} pixels wide and high."
+msgstr "يمكن أن يكون عرض الصورة وارتفاعها من {min_pixels} إلى {max_pixels} بكسل."
+
+#: fission180/render_core.py
+msgid "The picture of the surroundings is said by its file."
+msgstr "تُحدد صورة المحيط بملفها."
+
+#: fission180/render_core.py
+msgid "The picture's width and height are numbers of pixels."
+msgstr "عرض الصورة وارتفاعها عددان بالبكسل."
+
+#: fission180/render_core.py
+msgid "The point in focus is behind the camera: pick another one."
+msgstr "نقطة التركيز خلف الكاميرا: حدد نقطة أخرى."
+
+#: fission180/render_core.py
+msgid "The point in focus is three numbers (x, y, z), or none for the design's middle."
+msgstr "نقطة التركيز ثلاثة أرقام (x, y, z)، أو لا شيء لمنتصف التصميم."
+
+#: fission180/render_core.py
+msgid "The view has no direction."
+msgstr "لا يوجد اتجاه للمنظر."
+
+#: fission180/render_core.py
+msgid "The view shows nothing: it has no size."
+msgstr "لا يعرض المنظر أي شيء: ليس له حجم."
+
+#: fission180/render_core.py
+msgid "There is no quality called {quality}: choose {names}."
+msgstr "لا يوجد مستوى جودة باسم «{quality}»: اختر من {names}."
+
+#: fission180/render_core.py
+msgid "There is no scene setting called {key}: they are {names}."
+msgstr "لا يوجد إعداد مشهد باسم «{key}»: الإعدادات هي {names}."
+
+#: fission180/render_core.py
+#: fission180/render_light.py
+msgid "{name} is between {low} and {high} {unit}."
+msgstr "القيمة «{name}» بين {low} و {high} {unit}."
+
+#: fission180/render_core.py
+msgid "{name} is on or off."
+msgstr "الإعداد «{name}» إما مشغّل أو متوقف."
+
+#: fission180/render_core.py
+msgid "{name} is one of: {choices}."
+msgstr "الإعداد «{name}» واحد من: {choices}."
+
+#: fission180/render_core.py
+msgid "{width} x {height} is more than {limit} million pixels: more memory than most computers have free. Make it smaller."
+msgstr "الحجم {width} x {height} أكبر من {limit} مليون بكسل: يحتاج إلى ذاكرة أكبر من المتاح في معظم أجهزة الكمبيوتر. صغّره."
+
+#: fission180/render_images.py
+msgid "A clear sky and the sun: hard shadows"
+msgstr "سماء صافية وشمس: ظلال حادة"
+
+#: fission180/render_images.py
+msgid "A low, warm sun: long shadows"
+msgstr "شمس منخفضة دافئة: ظلال طويلة"
+
+#: fission180/render_images.py
+msgid "A white sky: soft shadows, true colours"
+msgstr "سماء بيضاء: ظلال ناعمة وألوان حقيقية"
+
+#: fission180/render_images.py
+msgid "Cloudy Day"
+msgstr "يوم غائم"
+
+#: fission180/render_images.py
+msgid "Dark Studio"
+msgstr "استوديو داكن"
+
+#: fission180/render_images.py
+msgid "Even White"
+msgstr "أبيض متساوٍ"
+
+#: fission180/render_images.py
+msgid "Evening Sun"
+msgstr "شمس المساء"
+
+#: fission180/render_images.py
+msgid "Light from behind in a dark room: bright edges"
+msgstr "ضوء من الخلف في غرفة داكنة: حواف ساطعة"
+
+#: fission180/render_images.py
+msgid "Light Tubes"
+msgstr "أنابيب ضوئية"
+
+#: fission180/render_images.py
+msgid "Long lamps above: shows the shape of shiny parts"
+msgstr "مصابيح طويلة في الأعلى: تُبرز شكل القطع اللامعة"
+
+#: fission180/render_images.py
+msgid "Soft lamps in a grey room: good for nearly everything"
+msgstr "مصابيح ناعمة في غرفة رمادية: مناسبة لكل شيء تقريبًا"
+
+#: fission180/render_images.py
+msgid "Studio Softboxes"
+msgstr "صناديق إضاءة استوديو"
+
+#: fission180/render_images.py
+msgid "Sunny Day"
+msgstr "يوم مشمس"
+
+#: fission180/render_images.py
+msgid "The renderer's picture cannot be read ({error})."
+msgstr "لا يمكن قراءة صورة برنامج التصيير ({error})."
+
+#: fission180/render_images.py
+msgid "The renderer's picture has no sensible size."
+msgstr "حجم صورة برنامج التصيير غير معقول."
+
+#: fission180/render_images.py
+msgid "The renderer's picture is an OpenEXR file of a kind not read here."
+msgstr "صورة برنامج التصيير ملف OpenEXR من نوع لا يُقرأ هنا."
+
+#: fission180/render_images.py
+msgid "The renderer's picture is cut off."
+msgstr "صورة برنامج التصيير مبتورة."
+
+#: fission180/render_images.py
+msgid "The renderer's picture is not an OpenEXR file."
+msgstr "صورة برنامج التصيير ليست ملف OpenEXR."
+
+#: fission180/render_images.py
+msgid "The renderer's picture is packed in a way not read here ({packing})."
+msgstr "صورة برنامج التصيير مضغوطة بطريقة لا تُقرأ هنا ({packing})."
+
+#: fission180/render_images.py
+msgid "The same light from everywhere: no shadows to speak of"
+msgstr "الضوء نفسه من كل الجهات: بلا ظلال تُذكر"
+
+#: fission180/render_images.py
+msgid "There is no environment called {key}."
+msgstr "لا توجد بيئة باسم «{key}»."
+
+#: fission180/render_lamps_ui.py
+msgid "A large soft box gives soft shadows and a broad reflection"
+msgstr "صندوق الإضاءة الكبير يعطي ظلالًا ناعمة وانعكاسًا عريضًا"
+
+#: fission180/render_lamps_ui.py
+msgid "Add Soft Box"
+msgstr "إضافة صندوق إضاءة ناعمة"
+
+#: fission180/render_lamps_ui.py
+msgid "Add Spot"
+msgstr "إضافة كشاف"
+
+#: fission180/render_lamps_ui.py
+msgid "Aimed At"
+msgstr "موجَّه إلى"
+
+#: fission180/render_lamps_ui.py
+msgid "Click a point of the design to aim the lamp at it. The Environment shines too: set its Brightness in Scene Settings."
+msgstr "انقر فوق نقطة في التصميم لتوجيه المصباح إليها. البيئة تضيء أيضًا: عيّن سطوعها في «إعدادات المشهد»."
+
+#: fission180/render_lamps_ui.py
+msgid "From the lamp to the point it is aimed at. Near: the light falls off fast"
+msgstr "من المصباح إلى النقطة الموجَّه إليها. عن قرب: يضعف الضوء بسرعة"
+
+#: fission180/render_lamps_ui.py
+msgid "How big the spot's lamp is: small gives sharp shadows"
+msgstr "حجم مصباح الكشاف: الصغير يعطي ظلالًا حادة"
+
+#: fission180/render_lamps_ui.py
+msgid "How high it stands: 0 at the horizon, 90 straight above"
+msgstr "ارتفاع موضعه: 0 عند الأفق، و 90 فوق التصميم مباشرة"
+
+#: fission180/render_lamps_ui.py
+msgid "Lamp"
+msgstr "مصباح"
+
+#: fission180/render_lamps_ui.py
+msgid "No lamps yet: the light comes from the Environment alone. Add one."
+msgstr "لا توجد مصابيح بعد: يأتي الضوء من البيئة وحدها. أضف مصباحًا."
+
+#: fission180/render_lamps_ui.py
+msgctxt "a lamp shines"
+msgid "On"
+msgstr "مضاء"
+
+#: fission180/render_lamps_ui.py
+msgid "The Lamp's Color"
+msgstr "لون المصباح"
+
+#: fission180/render_lamps_ui.py
+msgid "The spot's cone of light, from edge to edge"
+msgstr "مخروط ضوء الكشاف، من حافة إلى حافة"
+
+#: fission180/render_lamps_ui.py
+msgid "Where the lamp is aimed: 100 % alone makes white paper white there"
+msgstr "المكان الموجَّه إليه المصباح: 100% وحدها تجعل الورق الأبيض أبيض هناك"
+
+#: fission180/render_lamps_ui.py
+msgid "Where the lamp stands, from the design's front to the right: 90 is its right side, 180 behind"
+msgstr "موضع المصباح من أمام التصميم نحو اليمين: 90 هو جانبه الأيمن، و 180 خلفه"
+
+#: fission180/render_lamps_ui.py
+msgid "⚠ There is nothing to light: no body of the design is visible."
+msgstr "⚠ لا يوجد ما يمكن إضاءته: لا يوجد جسم مرئي في التصميم."
+
+#: fission180/render_light.py
+msgid "A lamp is a set of names and values."
+msgstr "المصباح مجموعة من الأسماء والقيم."
+
+#: fission180/render_light.py
+msgid "A lamp is one of: {kinds}."
+msgstr "المصباح واحد من: {kinds}."
+
+#: fission180/render_light.py
+msgid "A scene can have {most} lamps."
+msgstr "أقصى عدد للمصابيح في المشهد: {most}."
+
+#: fission180/render_light.py
+msgid "Beam Angle"
+msgstr "زاوية الحزمة"
+
+#: fission180/render_light.py
+msgid "Height Angle"
+msgstr "زاوية الارتفاع"
+
+#: fission180/render_light.py
+msgid "Lamp Size"
+msgstr "حجم المصباح"
+
+#: fission180/render_light.py
+msgid "Soft Box"
+msgstr "صندوق إضاءة ناعمة"
+
+#: fission180/render_light.py
+msgctxt "a lamp with a cone of light"
+msgid "Spot"
+msgstr "كشاف"
+
+#: fission180/render_light.py
+msgid "The .hdr picture has no sensible size."
+msgstr "حجم صورة .hdr غير معقول."
+
+#: fission180/render_light.py
+msgid "The .hdr picture is cut off, or packed in the old way not read here."
+msgstr "صورة .hdr مبتورة، أو مضغوطة بالطريقة القديمة التي لا تُقرأ هنا."
+
+#: fission180/render_light.py
+msgid "The .hdr picture is cut off."
+msgstr "صورة .hdr مبتورة."
+
+#: fission180/render_light.py
+msgid "The .hdr picture is damaged: its size cannot be read."
+msgstr "صورة .hdr تالفة: لا يمكن قراءة حجمها."
+
+#: fission180/render_light.py
+msgid "The lamps are a list."
+msgstr "المصابيح قائمة."
+
+#: fission180/render_light.py
+msgid "The picture gives no light: it is black in its upper half."
+msgstr "لا تعطي الصورة أي ضوء: نصفها العلوي أسود."
+
+#: fission180/render_light.py
+msgid "The picture is not a Radiance (.hdr) file."
+msgstr "الصورة ليست ملف Radiance (.hdr)."
+
+#: fission180/render_light.py
+msgid "The picture is too small."
+msgstr "الصورة صغيرة جدًا."
+
+#: fission180/render_light.py
+msgid "The point a lamp is aimed at is three numbers (x, y, z)."
+msgstr "النقطة الموجَّه إليها المصباح ثلاثة أرقام (x, y, z)."
+
+#: fission180/render_light.py
+msgid "There is no setting of a lamp called {key}: they are {names}."
+msgstr "لا يوجد إعداد مصباح باسم «{key}»: الإعدادات هي {names}."
+
+#: fission180/render_light.py
+msgid "This .hdr picture holds XYZ colors, which are not read here: save it as RGB."
+msgstr "تحتوي صورة .hdr هذه على ألوان XYZ التي لا تُقرأ هنا: احفظها بنظام RGB."
+
+#: fission180/render_light.py
+msgid "This .hdr picture lies on its side, which is not read here."
+msgstr "صورة .hdr هذه مستلقية على جانبها، وهذا لا يُقرأ هنا."
+
+#: fission180/render_panels.py
+msgid "A picture for each row of the table"
+msgstr "صورة لكل صف في الجدول"
+
+#: fission180/render_panels.py
+msgid "A picture of all that is around (.hdr, .exr), a panorama or a photo. It is kept in the design"
+msgstr "صورة لكل ما يحيط (.hdr, .exr)، أو بانوراما، أو صورة فوتوغرافية. تُحفظ داخل التصميم"
+
+#: fission180/render_panels.py
+msgid "A thread that is not modeled looks smooth in it ({names}): to see the thread, edit its step and tick Modeled."
+msgstr "السن اللولبي غير المجسم يبدو أملس في الصورة ({names}): لرؤية السن، حرر الخطوة التي أنشأته في الخط الزمني وضع علامة عند «مجسم»."
+
+#: fission180/render_panels.py
+msgid "Active Only ({active})"
+msgstr "النشط فقط ({active})"
+
+#: fission180/render_panels.py
+msgid "All ({count})"
+msgstr "الكل ({count})"
+
+#: fission180/render_panels.py
+msgid "Background Color"
+msgstr "لون الخلفية"
+
+#: fission180/render_panels.py
+msgid "Choose Picture..."
+msgstr "اختيار صورة..."
+
+#: fission180/render_panels.py
+msgid "Click Generate Preview to see these settings on the design."
+msgstr "انقر فوق «توليد معاينة» لرؤية هذه الإعدادات على التصميم."
+
+#: fission180/render_panels.py
+msgid "Configurations to Render"
+msgstr "التكوينات المطلوب تصييرها"
+
+#: fission180/render_panels.py
+msgid "Everything is sharp."
+msgstr "كل شيء حاد."
+
+#: fission180/render_panels.py
+msgid "Generate Preview"
+msgstr "توليد معاينة"
+
+#: fission180/render_panels.py
+msgid "Large"
+msgstr "كبير"
+
+#: fission180/render_panels.py
+msgid "Light and surroundings from a picture of yours"
+msgstr "الضوء والمحيط من صورة لديك"
+
+#: fission180/render_panels.py
+msgid "Make a small picture of the design with these settings. A big design takes a while; you can go on meanwhile"
+msgstr "ينشئ صورة صغيرة للتصميم بهذه الإعدادات. يستغرق التصميم الكبير وقتًا؛ ويمكنك متابعة العمل في هذه الأثناء"
+
+#: fission180/render_panels.py
+msgctxt "size of a picture"
+msgid "Medium"
+msgstr "متوسط"
+
+#: fission180/render_panels.py
+msgid "No preview yet"
+msgstr "لا توجد معاينة بعد"
+
+#: fission180/render_panels.py
+msgid "One more: the picture is twice as bright"
+msgstr "زيادة درجة واحدة تضاعف سطوع الصورة"
+
+#: fission180/render_panels.py
+msgid "One picture: the design as it is now"
+msgstr "صورة واحدة: التصميم كما هو الآن"
+
+#: fission180/render_panels.py
+msgid "Only what is as far away as the point in focus is sharp"
+msgstr "لا يكون حادًا إلا ما هو على بُعد نقطة التركيز نفسه"
+
+#: fission180/render_panels.py
+msgid "Own Picture"
+msgstr "صورة خاصة بك"
+
+#: fission180/render_panels.py
+msgid "Picture Size"
+msgstr "حجم الصورة"
+
+#: fission180/render_panels.py
+msgid "PNG picture (*.png);;JPEG picture (*.jpg *.jpeg)"
+msgstr "صورة PNG (*.png);;صورة JPEG (*.jpg *.jpeg)"
+
+#: fission180/render_panels.py
+msgid "Quality"
+msgstr "الجودة"
+
+#: fission180/render_panels.py
+msgid "Reading the design for the picture"
+msgstr "قراءة التصميم من أجل الصورة"
+
+#: fission180/render_panels.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Render"
+msgstr "تصيير"
+
+#: fission180/render_panels.py
+#: fission180/simulation_molding_ui.py
+msgid "Reset to Default"
+msgstr "إعادة إلى الافتراضي"
+
+#: fission180/render_panels.py
+msgid "Save the Picture"
+msgstr "حفظ الصورة"
+
+#: fission180/render_panels.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Scene Settings"
+msgstr "إعدادات المشهد"
+
+#: fission180/render_panels.py
+msgid "Short: a wide angle, strong perspective. Long: a flat, calm picture"
+msgstr "القصير: زاوية واسعة ومنظور قوي. الطويل: صورة مسطحة هادئة"
+
+#: fission180/render_panels.py
+msgid "Size in the Pictures"
+msgstr "الحجم في الصور"
+
+#: fission180/render_panels.py
+msgid "Small"
+msgstr "صغير"
+
+#: fission180/render_panels.py
+msgid "Solid Color"
+msgstr "لون موحد"
+
+#: fission180/render_panels.py
+msgid "Square 1:1"
+msgstr "مربع 1:1"
+
+#: fission180/render_panels.py
+msgid "Stop making the picture: nothing is saved"
+msgstr "يوقف إنشاء الصورة: لا يُحفظ أي شيء"
+
+#: fission180/render_panels.py
+msgid "Stop making the small picture"
+msgstr "يوقف إنشاء الصورة الصغيرة"
+
+#: fission180/render_panels.py
+msgid "The 3D view shows these settings (In-canvas Render)."
+msgstr "يعرض المنظر ثلاثي الأبعاد هذه الإعدادات («تصيير في النافذة»)."
+
+#: fission180/render_panels.py
+msgid "The background is left out: the picture can be laid on another one"
+msgstr "تُستبعد الخلفية: يمكن وضع الصورة فوق صورة أخرى"
+
+#: fission180/render_panels.py
+msgid "The background's color"
+msgstr "لون الخلفية"
+
+#: fission180/render_panels.py
+msgid "The design stands on a floor that shows its shadow"
+msgstr "يقف التصميم على أرضية تُظهر ظله"
+
+#: fission180/render_panels.py
+msgid "The design stays on its configuration."
+msgstr "يبقى التصميم على تكوينه."
+
+#: fission180/render_panels.py
+msgid "The design's middle. Click a point of the design to focus on it."
+msgstr "منتصف التصميم. انقر فوق نقطة في التصميم للتركيز عليها."
+
+#: fission180/render_panels.py
+msgid "The Design's Surroundings"
+msgstr "محيط التصميم"
+
+#: fission180/render_panels.py
+msgid "The floor is polished: it mirrors the design"
+msgstr "الأرضية مصقولة: تعكس التصميم"
+
+#: fission180/render_panels.py
+msgid "The lens' opening: 2 blurs much, 16 little. A real lens: near and small things blur more"
+msgstr "فتحة العدسة: 2 تموّه كثيرًا، و 16 قليلًا. كعدسة حقيقية: يزيد التمويه للأشياء القريبة والصغيرة"
+
+#: fission180/render_panels.py
+msgid "The picture goes on being made and is shown when it is saved."
+msgstr "يستمر إنشاء الصورة، وتُعرض عند حفظها."
+
+#: fission180/render_panels.py
+msgid "The picture goes on being made; you are told when it is saved."
+msgstr "يستمر إنشاء الصورة؛ وسيظهر لك إشعار عند حفظها."
+
+#: fission180/render_panels.py
+msgid "The picture shows the bodies as the 3D view shows them now, with the light and background of Scene Settings ({scene})."
+msgstr "تعرض الصورة الأجسام كما يعرضها المنظر ثلاثي الأبعاد الآن، بضوء «إعدادات المشهد» وخلفيتها ({scene})."
+
+#: fission180/render_panels.py
+msgid "The picture was not made: {message}"
+msgstr "لم تُنشأ الصورة: {message}"
+
+#: fission180/render_panels.py
+msgid "The pictures were stopped before the first was made: another command was started."
+msgstr "أُوقفت الصور قبل إنشاء الأولى: بدأ أمر آخر."
+
+#: fission180/render_panels.py
+msgid "Tick the rows a picture is made of"
+msgstr "ضع علامة عند الصفوف التي تُنشأ لها صورة"
+
+#: fission180/render_panels.py
+msgid "Transparent Background"
+msgstr "خلفية شفافة"
+
+#: fission180/render_panels.py
+msgid "Very Large (4K)"
+msgstr "كبير جدًا (4K)"
+
+#: fission180/render_panels.py
+msgid "Wood, knurls, carbon, leather and brushed metal have real heights, not only colors"
+msgstr "للخشب والتخريش والكربون والجلد والمعدن المصقول بالفرشاة ارتفاعات حقيقية، لا ألوان فقط"
+
+#: fission180/render_panels.py
+msgid "{n} of {count}..."
+msgstr "{n} من {count}..."
+
+#: fission180/render_panels.py
+msgid "{n} picture, {base}-<configuration>.png: exactly as the 3D view stands now."
+msgid_plural "{n} pictures, {base}-<configuration>.png: exactly as the 3D view stands now."
+msgstr[0] "لا صور، {base}-<configuration>.png: تمامًا كما يظهر المنظر ثلاثي الأبعاد الآن."
+msgstr[1] "صورة واحدة، {base}-<configuration>.png: تمامًا كما يظهر المنظر ثلاثي الأبعاد الآن."
+msgstr[2] "صورتان، {base}-<configuration>.png: تمامًا كما يظهر المنظر ثلاثي الأبعاد الآن."
+msgstr[3] "{n} صور، {base}-<configuration>.png: تمامًا كما يظهر المنظر ثلاثي الأبعاد الآن."
+msgstr[4] "{n} صورة، {base}-<configuration>.png: تمامًا كما يظهر المنظر ثلاثي الأبعاد الآن."
+msgstr[5] "{n} صورة، {base}-<configuration>.png: تمامًا كما يظهر المنظر ثلاثي الأبعاد الآن."
+
+#: fission180/render_panels.py
+msgid "{n} picture, {base}-<configuration>.png: from the side the 3D view shows now; the camera moves until each fills its picture."
+msgid_plural "{n} pictures, {base}-<configuration>.png: from the side the 3D view shows now; the camera moves until each fills its picture."
+msgstr[0] "لا صور، {base}-<configuration>.png: من الجهة التي يعرضها المنظر ثلاثي الأبعاد الآن؛ تتحرك الكاميرا حتى يملأ كل تكوين صورته."
+msgstr[1] "صورة واحدة، {base}-<configuration>.png: من الجهة التي يعرضها المنظر ثلاثي الأبعاد الآن؛ تتحرك الكاميرا حتى يملأ كل تكوين صورته."
+msgstr[2] "صورتان، {base}-<configuration>.png: من الجهة التي يعرضها المنظر ثلاثي الأبعاد الآن؛ تتحرك الكاميرا حتى يملأ كل تكوين صورته."
+msgstr[3] "{n} صور، {base}-<configuration>.png: من الجهة التي يعرضها المنظر ثلاثي الأبعاد الآن؛ تتحرك الكاميرا حتى يملأ كل تكوين صورته."
+msgstr[4] "{n} صورة، {base}-<configuration>.png: من الجهة التي يعرضها المنظر ثلاثي الأبعاد الآن؛ تتحرك الكاميرا حتى يملأ كل تكوين صورته."
+msgstr[5] "{n} صورة، {base}-<configuration>.png: من الجهة التي يعرضها المنظر ثلاثي الأبعاد الآن؛ تتحرك الكاميرا حتى يملأ كل تكوين صورته."
+
+#: fission180/render_panels.py
+msgid "{n} picture, {base}-<configuration>.png: from the side the 3D view shows now; the camera stands where all of them fit in, so a longer part is longer in its picture."
+msgid_plural "{n} pictures, {base}-<configuration>.png: from the side the 3D view shows now; the camera stands where all of them fit in, so a longer part is longer in its picture."
+msgstr[0] "لا صور، {base}-<configuration>.png: من الجهة التي يعرضها المنظر ثلاثي الأبعاد الآن؛ تقف الكاميرا حيث تتسع لكل القطع، فتظهر القطعة الأطول أطول في صورتها."
+msgstr[1] "صورة واحدة، {base}-<configuration>.png: من الجهة التي يعرضها المنظر ثلاثي الأبعاد الآن؛ تقف الكاميرا حيث تتسع لكل القطع، فتظهر القطعة الأطول أطول في صورتها."
+msgstr[2] "صورتان، {base}-<configuration>.png: من الجهة التي يعرضها المنظر ثلاثي الأبعاد الآن؛ تقف الكاميرا حيث تتسع لكل القطع، فتظهر القطعة الأطول أطول في صورتها."
+msgstr[3] "{n} صور، {base}-<configuration>.png: من الجهة التي يعرضها المنظر ثلاثي الأبعاد الآن؛ تقف الكاميرا حيث تتسع لكل القطع، فتظهر القطعة الأطول أطول في صورتها."
+msgstr[4] "{n} صورة، {base}-<configuration>.png: من الجهة التي يعرضها المنظر ثلاثي الأبعاد الآن؛ تقف الكاميرا حيث تتسع لكل القطع، فتظهر القطعة الأطول أطول في صورتها."
+msgstr[5] "{n} صورة، {base}-<configuration>.png: من الجهة التي يعرضها المنظر ثلاثي الأبعاد الآن؛ تقف الكاميرا حيث تتسع لكل القطع، فتظهر القطعة الأطول أطول في صورتها."
+
+#: fission180/render_panels.py
+msgid ""
+"{path}\n"
+"{width} x {height} pixels"
+msgstr ""
+"{path}\n"
+"{width} x {height} بكسل"
+
+#: fission180/render_panels.py
+msgid "{point}. Click a point of the design to focus on it."
+msgstr "النقطة {point}. انقر فوق نقطة في التصميم للتركيز عليها."
+
+#: fission180/render_panels.py
+msgid "⚠ Out of date: something was changed since. Click Generate Preview for a new one."
+msgstr "⚠ قديمة: تغير شيء منذ إنشائها. انقر فوق «توليد معاينة» للحصول على واحدة جديدة."
+
+#: fission180/render_panels.py
+#: fission180/render_turntable_ui.py
+msgid "⚠ There is a file with this name already. Click OK again to replace it."
+msgstr "⚠ يوجد بالفعل ملف بهذا الاسم. انقر فوق «موافق» مرة أخرى لاستبداله."
+
+#: fission180/render_panels.py
+msgid "⚠ {n} file with this name is there already. Click OK again to replace it."
+msgid_plural "⚠ {n} files with these names are there already. Click OK again to replace them."
+msgstr[0] "⚠ لا ملفات بهذه الأسماء."
+msgstr[1] "⚠ يوجد ملف بهذا الاسم بالفعل. انقر فوق «موافق» مرة أخرى لاستبداله."
+msgstr[2] "⚠ يوجد ملفان بهذين الاسمين بالفعل. انقر فوق «موافق» مرة أخرى لاستبدالهما."
+msgstr[3] "⚠ توجد {n} ملفات بهذه الأسماء بالفعل. انقر فوق «موافق» مرة أخرى لاستبدالها."
+msgstr[4] "⚠ يوجد {n} ملفًا بهذه الأسماء بالفعل. انقر فوق «موافق» مرة أخرى لاستبدالها."
+msgstr[5] "⚠ يوجد {n} ملف بهذه الأسماء بالفعل. انقر فوق «موافق» مرة أخرى لاستبدالها."
+
+#: fission180/render_surroundings.py
+msgid "Pictures (*.hdr *.exr *.jpg *.jpeg *.png *.tif *.tiff *.webp *.bmp);;All files (*)"
+msgstr "صور (*.hdr *.exr *.jpg *.jpeg *.png *.tif *.tiff *.webp *.bmp);;كل الملفات (*)"
+
+#: fission180/render_surroundings.py
+msgid "What is around the design. Drag it left or right to turn it"
+msgstr "ما يحيط بالتصميم. اسحبه يسارًا أو يمينًا لتدويره"
+
+#: fission180/render_turntable.py
+msgid "A turntable has {fewest} to {most} pictures."
+msgstr "عدد صور المنصة الدوارة من {fewest} إلى {most}."
+
+#: fission180/render_turntable.py
+msgid "A turntable is one of: {kinds}."
+msgstr "المنصة الدوارة واحدة من: {kinds}."
+
+#: fission180/render_turntable.py
+msgid "A turntable with this name is being made now: choose another name."
+msgstr "يجري الآن إنشاء منصة دوارة بهذا الاسم: اختر اسمًا آخر."
+
+#: fission180/render_turntable.py
+msgid "A video can be at most {max_width} x {max_height} pixels (larger ones do not play in Windows' players)."
+msgstr "أقصى حجم للفيديو {max_width} x {max_height} بكسل (الأكبر لا يعمل في مشغلات Windows)."
+
+#: fission180/render_turntable.py
+msgid "A video shows 1 to 120 pictures a second."
+msgstr "يعرض الفيديو من 1 إلى 120 صورة في الثانية."
+
+#: fission180/render_turntable.py
+msgid "Pictures (PNG)"
+msgstr "صور (PNG)"
+
+#: fission180/render_turntable.py
+msgid "Rendering picture {number} of {count}"
+msgstr "تصيير الصورة {number} من {count}"
+
+#: fission180/render_turntable.py
+msgid "Say where to save the turntable."
+msgstr "حدد مكان حفظ المنصة الدوارة."
+
+#: fission180/render_turntable.py
+#: fission180/simulation_setup_core.py
+msgid "Stopped"
+msgstr "أُوقف"
+
+#: fission180/render_turntable.py
+msgid "Stopped: nothing was saved."
+msgstr "أُوقف: لم يُحفظ أي شيء."
+
+#: fission180/render_turntable.py
+msgid "The number of pictures is a whole number."
+msgstr "عدد الصور عدد صحيح."
+
+#: fission180/render_turntable.py
+msgid "The turntable could not be started."
+msgstr "تعذر بدء المنصة الدوارة."
+
+#: fission180/render_turntable.py
+msgid "There is a file called \"{path}\": the pictures need a folder. Give another name."
+msgstr "يوجد ملف باسم «{path}»: تحتاج الصور إلى مجلد. اكتب اسمًا آخر."
+
+#: fission180/render_turntable.py
+msgid "Video (MP4)"
+msgstr "فيديو (MP4)"
+
+#: fission180/render_turntable_core.py
+msgid "{n} hour {minutes} minutes"
+msgid_plural "{n} hours {minutes} minutes"
+msgstr[0] "{minutes} دقيقة"
+msgstr[1] "ساعة واحدة، {minutes} دقيقة"
+msgstr[2] "ساعتان، {minutes} دقيقة"
+msgstr[3] "{n} ساعات، {minutes} دقيقة"
+msgstr[4] "{n} ساعة، {minutes} دقيقة"
+msgstr[5] "{n} ساعة، {minutes} دقيقة"
+
+#: fission180/render_turntable_core.py
+msgid "{n} second"
+msgid_plural "{n} seconds"
+msgstr[0] "0 ثانية"
+msgstr[1] "ثانية واحدة"
+msgstr[2] "ثانيتان"
+msgstr[3] "{n} ثوانٍ"
+msgstr[4] "{n} ثانية"
+msgstr[5] "{n} ثانية"
+
+#: fission180/render_turntable_ui.py
+msgid "A Folder for the Pictures"
+msgstr "مجلد للصور"
+
+#: fission180/render_turntable_ui.py
+msgid "About {time}: {n} picture, {each} each"
+msgid_plural "About {time}: {n} pictures, {each} each"
+msgstr[0] "نحو {time}: لا صور، {each} لكل صورة"
+msgstr[1] "نحو {time}: صورة واحدة، {each} لكل صورة"
+msgstr[2] "نحو {time}: صورتان، {each} لكل صورة"
+msgstr[3] "نحو {time}: {n} صور، {each} لكل صورة"
+msgstr[4] "نحو {time}: {n} صورة، {each} لكل صورة"
+msgstr[5] "نحو {time}: {n} صورة، {each} لكل صورة"
+
+#: fission180/render_turntable_ui.py
+msgctxt "how long it takes"
+msgid "Length"
+msgstr "المدة"
+
+#: fission180/render_turntable_ui.py
+msgid "Making a small piece to see how long it takes..."
+msgstr "إنشاء جزء صغير لمعرفة المدة اللازمة..."
+
+#: fission180/render_turntable_ui.py
+msgid "MP4 video (*.mp4)"
+msgstr "فيديو MP4 (*.mp4)"
+
+#: fission180/render_turntable_ui.py
+msgid "Output"
+msgstr "الإخراج"
+
+#: fission180/render_turntable_ui.py
+msgid "Save the Turntable"
+msgstr "حفظ المنصة الدوارة"
+
+#: fission180/render_turntable_ui.py
+msgid "The design turns once round; camera and light stand still, as the 3D view and Scene Settings have them."
+msgstr "يدور التصميم دورة كاملة؛ وتبقى الكاميرا والضوء ثابتين كما في المنظر ثلاثي الأبعاد و«إعدادات المشهد»."
+
+#: fission180/render_turntable_ui.py
+msgid "The pictures go into a folder of this name."
+msgstr "توضع الصور في مجلد بهذا الاسم."
+
+#: fission180/render_turntable_ui.py
+msgid "The video can be played round and round."
+msgstr "يمكن تشغيل الفيديو بتكرار مستمر."
+
+#: fission180/render_turntable_ui.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Turntable"
+msgstr "منصة دوارة"
+
+#: fission180/render_turntable_ui.py
+msgid "{count} a second"
+msgstr "{count} في الثانية"
+
+#: fission180/render_turntable_ui.py
+msgid ""
+"{path}\n"
+"{n} picture, {width} x {height} pixels"
+msgid_plural ""
+"{path}\n"
+"{n} pictures, {width} x {height} pixels"
+msgstr[0] ""
+"{path}\n"
+"لا صور، {width} x {height} بكسل"
+msgstr[1] ""
+"{path}\n"
+"صورة واحدة، {width} x {height} بكسل"
+msgstr[2] ""
+"{path}\n"
+"صورتان، {width} x {height} بكسل"
+msgstr[3] ""
+"{path}\n"
+"{n} صور، {width} x {height} بكسل"
+msgstr[4] ""
+"{path}\n"
+"{n} صورة، {width} x {height} بكسل"
+msgstr[5] ""
+"{path}\n"
+"{n} صورة، {width} x {height} بكسل"
+
+#: fission180/render_turntable_ui.py
+msgid "{time} left"
+msgstr "الوقت المتبقي: {time}"
+
+#: fission180/render_turntable_ui.py
+msgid "⚠ There is a turntable's pictures in this folder already. Click OK again to replace it."
+msgstr "⚠ توجد بالفعل صور منصة دوارة في هذا المجلد. انقر فوق «موافق» مرة أخرى لاستبدالها."
+
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "In-canvas Render"
+msgstr "تصيير في النافذة"
+
+#: fission180/render_ui.py
+msgid "Light, background, ground and camera of the design's pictures"
+msgstr "الضوء والخلفية والأرضية والكاميرا في صور التصميم"
+
+#: fission180/render_ui.py
+msgid "Make a photo-like picture of the design as the 3D view shows it"
+msgstr "ينشئ صورة للتصميم تشبه الصورة الفوتوغرافية كما يعرضه المنظر ثلاثي الأبعاد"
+
+#: fission180/render_ui.py
+msgid "Open a design first: the Render workspace works on a design."
+msgstr "افتح تصميمًا أولًا: تعمل مساحة عمل التصيير على تصميم."
+
+#: fission180/render_ui.py
+msgid "Pictures or a video of the design turning once round"
+msgstr "صور أو فيديو للتصميم وهو يدور دورة كاملة"
+
+#: fission180/render_ui.py
+msgid "Render Workspace"
+msgstr "مساحة عمل التصيير"
+
+#: fission180/render_ui.py
+msgid "Show the photo-like picture in the 3D view itself, finer from second to second"
+msgstr "يُظهر الصورة الشبيهة بالفوتوغرافية في المنظر ثلاثي الأبعاد نفسه، وتزداد دقة ثانية بعد ثانية"
+
+#: fission180/render_ui.py
+msgid "Soft boxes and spots placed round the design"
+msgstr "صناديق إضاءة ناعمة وكشافات موضوعة حول التصميم"
+
+#: fission180/render_ui.py
+msgid "Switch to the Render workspace: photo-like pictures of the design"
+msgstr "ينتقل إلى مساحة عمل التصيير: صور للتصميم تشبه الصور الفوتوغرافية"
+
+#: fission180/render_ui.py
+msgid "The picture is in the 3D view of Fission's window: the headset does not show it. Render makes one that it shows."
+msgstr "الصورة في المنظر ثلاثي الأبعاد بنافذة Fission: لا تعرضها نظارة الواقع الافتراضي. الأمر «تصيير» ينشئ صورة تعرضها النظارة."
+
+#: fission180/section.py
+#: fission180/section_ui.py
+msgid "From Body"
+msgstr "من الجسم"
+
+#: fission180/section.py
+msgid "The plane or face of this section is gone. Edit it and pick one."
+msgstr "مستوى هذا القطاع أو وجهه لم يعد موجودًا. حرر القطاع وحدد غيره."
+
+#: fission180/section_ui.py
+msgid "Click a plane or a flat face to cut along"
+msgstr "انقر فوق مستوى أو وجه مستوٍ للقطع عليه"
+
+#: fission180/section_ui.py
+msgid "Click a plane or a flat face to cut along."
+msgstr "انقر فوق مستوى أو وجه مستوٍ للقطع عليه."
+
+#: fission180/section_ui.py
+msgid "Cut away the other side"
+msgstr "اقتطاع الجانب الآخر"
+
+#: fission180/section_ui.py
+#: fission180/surface_analysis_ui.py
+msgid "Edit {analysis}"
+msgstr "تحرير {analysis}"
+
+#: fission180/section_ui.py
+msgid "Section Color"
+msgstr "لون القطاع"
+
+#: fission180/section_ui.py
+msgid "Show Hatch"
+msgstr "إظهار التهشير"
+
+#: fission180/section_ui.py
+msgid "Show the design cut along a plane (select an analysis first to edit it)"
+msgstr "يعرض التصميم مقطوعًا على مستوى (حدد تحليلًا أولًا لتحريره)"
+
+#: fission180/view_edit_ui.py
+msgid "Edit the step that made the face or edge under the mouse, or the sketch: the design is rolled back to it while its dialog is open (a double-click on it does the same)"
+msgstr "يحرر الخطوة التي أنشأت الوجه أو الحافة تحت الماوس، أو الاسكتش: يُرجَع التصميم إليها ما دام مربع حوارها مفتوحًا (النقر المزدوج فوقه يؤدي الغرض نفسه)"
+
+#: fission180/view_effects.py
+msgid "a phone's or tablet's graphics cannot draw it"
+msgstr "لا تستطيع رسومات الهاتف أو الجهاز اللوحي رسمه"
+
+#: fission180/view_effects.py
+msgid "Fission 180 stopped while it was first drawn on this computer"
+msgstr "توقف Fission 180 عند رسمه لأول مرة على هذا الكمبيوتر"
+
+#: fission180/view_effects.py
+msgid "the headset draws the design itself"
+msgstr "ترسم نظارة الواقع الافتراضي التصميم بنفسها"
+
+#: fission180/view_effects.py
+msgid "this graphics card takes {seconds} seconds for one picture of it"
+msgstr "تستغرق بطاقة الرسومات هذه {seconds} ثانية لصورة واحدة منه"
+
+#: fission180/view_effects_gl.py
+msgid "a trial picture came out wrong ({place}: {seen}, not {expected})"
+msgstr "ظهرت صورة تجريبية بشكل خاطئ ({place}: {seen}، وليس {expected})"
+
+#: fission180/view_effects_gl.py
+msgid "the background"
+msgstr "الخلفية"
+
+#: fission180/view_effects_gl.py
+msgid "the camera's matrix has no inverse"
+msgstr "لا يوجد معكوس لمصفوفة الكاميرا"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics card refuses a {width} x {height} buffer (0x{code})"
+msgstr "ترفض بطاقة الرسومات مخزنًا مؤقتًا بحجم {width} x {height} (0x{code})"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver cannot put its shader together ({name})"
+msgstr "لا يستطيع برنامج تشغيل الرسومات تجميع المظلِّل الخاص به ({name})"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver does not take its shader"
+msgstr "لا يقبل برنامج تشغيل الرسومات المظلِّل الخاص به"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver reports error 0x{code}"
+msgstr "يبلغ برنامج تشغيل الرسومات عن الخطأ 0x{code}"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver reports error 0x{code} in a trial picture"
+msgstr "يبلغ برنامج تشغيل الرسومات عن الخطأ 0x{code} في صورة تجريبية"
+
+#: fission180/view_effects_gl.py
+msgid "the ground"
+msgstr "الأرضية"
+
+#: fission180/view_effects_gl.py
+msgid "the view's depth cannot be read"
+msgstr "لا يمكن قراءة عمق المنظر"
+
+#: fission180/view_fit_ui.py
+msgid "Come closer to the middle of the view (Ctrl++)"
+msgstr "يقترب من منتصف المنظر (Ctrl++)"
+
+#: fission180/view_fit_ui.py
+msgid "Fit the design (or the sketch being edited) to the view"
+msgstr "يلائم التصميم (أو الاسكتش قيد التحرير) مع المنظر"
+
+#: fission180/view_fit_ui.py
+msgid "Go back from the middle of the view (Ctrl+-)"
+msgstr "يبتعد عن منتصف المنظر (Ctrl+-)"
+
+#: fission180/view_fit_ui.py
+msgid "There is no 3D view to fit."
+msgstr "لا يوجد منظر ثلاثي الأبعاد لملاءمته."
+
+#: fission180/view_fit_ui.py
+msgid "Zoom In"
+msgstr "تكبير"
+
+#: fission180/view_fit_ui.py
+msgid "Zoom Out"
+msgstr "تصغير"
+
+#: fission180/view_ui.py
+msgid ""
+"Hologram\n"
+"Show the bodies as see-through holograms"
+msgstr ""
+"هولوغرام\n"
+"يعرض الأجسام كهولوغرامات شفافة"
+
+#: fission180/view_ui.py
+msgid "Open a design first: the View workspace shows a design's bodies."
+msgstr "افتح تصميمًا أولًا: تعرض مساحة العمل «منظر» أجسام تصميم."
+
+#: fission180/view_ui.py
+msgid "VIEW ▾"
+msgstr "منظر ▾"
+
+#: fission180/view_ui.py
+#: fission180/vr_view.py
+msgid "VR"
+msgstr "الواقع الافتراضي"
+
+#: fission180/view_ui.py
+msgid ""
+"Workspace\n"
+"Go back to Design or another workspace (Esc: Design)"
+msgstr ""
+"مساحة العمل\n"
+"العودة إلى التصميم أو إلى مساحة عمل أخرى (Esc: التصميم)"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "BACK"
+msgstr "خلف"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "BOTTOM"
+msgstr "أسفل"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "FRONT"
+msgstr "أمام"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "LEFT"
+msgstr "يسار"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "RIGHT"
+msgstr "يمين"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "TOP"
+msgstr "أعلى"
+
+#: fission180/viewcube_ui.py
+msgid "Fixed Distance"
+msgstr "مسافة ثابتة"
+
+#: fission180/viewcube_ui.py
+msgid "Go Home"
+msgstr "الانتقال إلى المنظر الرئيسي"
+
+#: fission180/viewcube_ui.py
+msgid "Reset Front"
+msgstr "إعادة ضبط المنظر الأمامي"
+
+#: fission180/viewcube_ui.py
+msgid "Reset Home"
+msgstr "إعادة ضبط المنظر الرئيسي"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Back"
+msgstr "تعيين المنظر الحالي كمنظر خلفي"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Bottom"
+msgstr "تعيين المنظر الحالي كمنظر سفلي"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Front"
+msgstr "تعيين المنظر الحالي كمنظر أمامي"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Home"
+msgstr "تعيين المنظر الحالي كمنظر رئيسي"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Left"
+msgstr "تعيين المنظر الحالي كمنظر أيسر"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Right"
+msgstr "تعيين المنظر الحالي كمنظر أيمن"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Top"
+msgstr "تعيين المنظر الحالي كمنظر علوي"
+
+#: fission180/viewcube_ui.py
+msgid "Show or hide the ViewCube in the top-right corner of the view (Ctrl+Alt+V)"
+msgstr "يُظهر أو يخفي مكعب العرض في الركن العلوي من المنظر (Ctrl+Alt+V)"
+
+#: fission180/viewcube_ui.py
+msgid "Show/Hide ViewCube"
+msgstr "إظهار / إخفاء مكعب العرض"
+
+#: fission180/viewports_ui.py
+msgid "Click in the design's 3D view first."
+msgstr "انقر أولًا في المنظر ثلاثي الأبعاد للتصميم."
+
+#: fission180/viewports_ui.py
+msgid "Four views: Top, Front, Right and 3D"
+msgstr "أربعة مناظر: علوي وأمامي وأيمن وثلاثي الأبعاد"
+
+#: fission180/viewports_ui.py
+msgid "Multiple Views on / off"
+msgstr "تشغيل / إيقاف المناظر المتعددة"
+
+#: fission180/viewports_ui.py
+msgid "One 3D view"
+msgstr "منظر واحد ثلاثي الأبعاد"
+
+#: fission180/viewports_ui.py
+msgid "Show the design in four views (Top, Front, Right, 3D), or one again"
+msgstr "يعرض التصميم في أربعة مناظر (علوي وأمامي وأيمن وثلاثي الأبعاد)، أو في منظر واحد من جديد"
+
+#: fission180/viewports_ui.py
+msgid "Two 3D views one above the other"
+msgstr "منظران ثلاثيا الأبعاد أحدهما فوق الآخر"
+
+#: fission180/viewports_ui.py
+msgid "Two 3D views side by side"
+msgstr "منظران ثلاثيا الأبعاد جنبًا إلى جنب"

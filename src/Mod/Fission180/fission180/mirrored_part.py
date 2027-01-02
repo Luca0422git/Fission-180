@@ -11,6 +11,7 @@ can be edited there, and this last step turns the solid over. Saved documents st
 import FreeCAD as App
 
 from . import bodies, warn
+from .i18n import tr
 
 TYPE = "PartDesign::FeaturePython"
 KIND = "MirroredPart"
@@ -32,7 +33,7 @@ class MirroredPart:
 
     @staticmethod
     def ensure_properties(obj):
-        for name, text in (("Base", "A point of the mirror plane"), ("Normal", "Its direction")):
+        for name, text in (("Base", "A point of the mirror plane"), ("Normal", "Its direction")):  # no-tr
             if "Mirror" + name not in obj.PropertiesList:
                 obj.addProperty("App::PropertyVector", "Mirror" + name, "Mirror", text)
         if "MirrorMove" not in obj.PropertiesList:
@@ -47,7 +48,7 @@ class MirroredPart:
     def execute(self, obj):
         base = obj.BaseFeature
         if base is None or base.Shape.isNull():
-            raise ValueError("There is nothing to mirror before this step.")
+            raise ValueError(tr("There is nothing to mirror before this step."))
         if obj.MirrorNormal.Length < 1e-9:  # a linked copy: its original is mirrored already
             out = bodies.baked(base.Shape)
             out.transformShape(obj.MirrorMove.toMatrix(), True)

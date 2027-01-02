@@ -26,18 +26,19 @@ import re
 import time
 
 from . import crashlog_core, versions
+from .i18n import tr
 
 VERSION = 1
 LOCAL = "local"  # This computer: the project folder (not stored: from the preference)
 
 # kind -> (name shown, kept in sync by a cloud app)
 KINDS = {
-    "local": ("This computer", False),
+    "local": (tr("This computer"), False),
     "dropbox": ("Dropbox", True),
     "onedrive": ("OneDrive", True),
-    "gdrive": ("Google Drive", True),
+    "gdrive": ("Google Drive", True),  # no-tr
     "nas": ("NAS", False),
-    "folder": ("Folder", False),
+    "folder": (tr("Folder"), False),
 }
 CLOUD_KINDS = {kind for kind, (_name, cloud) in KINDS.items() if cloud}
 SUBFOLDER = "Fission180"  # the folder Fission 180 suggests inside a cloud
@@ -73,7 +74,7 @@ def _clean(raw):
     return {
         "id": str(raw.get("id") or kind),
         "kind": kind,
-        "name": str(raw.get("name") or KINDS[kind][0]),
+        "name": KINDS[kind][0] if raw.get("name") in (None, "", KINDS[kind][0]) else str(raw["name"]),
         "root": root,
         "git": bool(raw.get("git", False)) and kind not in CLOUD_KINDS,
     }
@@ -129,21 +130,23 @@ def add(places, kind, root, name=None, project_folder=None, git=False):
     """A new place (the wizard's last step). Refused, in words: an unknown kind, a folder
     that is already a place, inside one or around one (a design would belong to two)."""
     if kind not in KINDS or kind == "local":
-        raise PlaceError("Unknown kind of place: %s" % kind)
+        raise PlaceError(tr("Unknown kind of place: {kind}", kind=kind))
     if not root:
-        raise PlaceError("Choose a folder first.")
+        raise PlaceError(tr("Choose a folder first."))
     root = os.path.normpath(os.path.abspath(root))
     others = list(places) + ([local_place(project_folder)] if project_folder else [])
     for other in others:
         if versions.same_path(other["root"], root):
-            raise PlaceError("%s is already the place %s." % (root, other["name"]))
+            raise PlaceError(tr("{folder} is already the place {place}.", folder=root, place=other["name"]))
         if versions.inside(other["root"], root):
             raise PlaceError(
-                "%s is inside the place %s (%s)." % (root, other["name"], other["root"])
+                tr("{folder} is inside the place {place} ({place_folder}).", folder=root, place=other["name"],
+                   place_folder=other["root"])
             )
         if versions.inside(root, other["root"]):
             raise PlaceError(
-                "The place %s (%s) is inside %s." % (other["name"], other["root"], root)
+                tr("The place {place} ({place_folder}) is inside {folder}.", place=other["name"],
+                   place_folder=other["root"], folder=root)
             )
     taken = {p["name"] for p in others}
     name = (name or "").strip() or KINDS[kind][0]
@@ -299,7 +302,7 @@ def copy_name(path, computer, exists=os.path.exists):
     when that is taken too)."""
     folder = os.path.dirname(path)
     name = versions.design_name(path)
-    label = re.sub(r"[^A-Za-z0-9 _-]", "", str(computer or "")).strip() or "this computer"
+    label = re.sub(r"[^A-Za-z0-9 _-]", "", str(computer or "")).strip() or "this computer"  # no-tr (a file's name)
     candidate = os.path.join(folder, "%s (%s)%s" % (name, label, versions.DESIGN_SUFFIX))
     n = 2
     while exists(candidate):
@@ -387,6 +390,7 @@ def same_computer_window(note, my_pid, alive):
 # Sources and uncertainties: docs/fission180/parity/cloud.md. Every function takes what it
 # reads as arguments (environment, files, registry values), so the rules are tested with
 # made-up computers.
+# no-tr: begin
 GDRIVE_MY_DRIVE = (
     "My Drive",
     "Meine Ablage",
@@ -397,6 +401,7 @@ GDRIVE_MY_DRIVE = (
     "Mijn Drive",
     "Mój dysk",
 )
+# no-tr: end
 
 
 def dropbox_info_files(env, home, windows):
@@ -420,7 +425,7 @@ def dropbox_folders(info_texts):
             continue
         if not isinstance(data, dict):
             continue
-        for key, label in (("personal", "Dropbox"), ("business", "Dropbox (work)")):
+        for key, label in (("personal", "Dropbox"), ("business", tr("Dropbox (work)"))):
             account = data.get(key)
             if isinstance(account, dict) and isinstance(account.get("path"), str):
                 found.append((label, account["path"]))
@@ -433,7 +438,7 @@ def onedrive_folders(env, registry_folders=(), home="", listdir=os.listdir, wind
     found = [(label, folder) for label, folder in registry_folders if folder]
     for var, label in (
         ("OneDriveConsumer", "OneDrive"),
-        ("OneDriveCommercial", "OneDrive (work)"),
+        ("OneDriveCommercial", tr("OneDrive (work)")),
         ("OneDrive", "OneDrive"),
     ):
         if env.get(var):
@@ -484,7 +489,7 @@ def gdrive_folders(roots, listdir=os.listdir, isdir=os.path.isdir):
             continue
         for name in names:
             if name in GDRIVE_MY_DRIVE and isdir(os.path.join(root, name)):
-                found.append(("Google Drive", os.path.join(root, name)))
+                found.append(("Google Drive", os.path.join(root, name)))  # no-tr
                 break
     return found
 
@@ -564,7 +569,7 @@ def conflict_who(name, original):
     or "" when the name does not say (Google Drive)."""
     match = _DROPBOX.match(name)
     if match:
-        return "%s's" % match.group("who")
+        return tr("{name}'s", about="whose copy of a design it is", name=match.group("who"))
     stem, base = os.path.splitext(name)[0], os.path.splitext(original)[0]
     if stem.lower().startswith(base.lower() + "-"):
         return stem[len(base) + 1 :]

@@ -30,6 +30,7 @@ from . import flatpattern_dxf as fdxf
 from . import sheetmetal_unfold as unfolder
 from .compat import QtCore, QtWidgets
 from .unfold_panel import SheetPanel, planar_face
+from .i18n import tfmt, tr, trn
 
 STATE = {"fp": None, "doc": None, "hidden": [], "camera": None, "shown": []}
 
@@ -338,7 +339,7 @@ def toggle(fp, prop):
         if not commands.finish_open_dialog():
             return
         doc = fp.Document
-        doc.openTransaction("Show/Hide Bend Lines")
+        doc.openTransaction("Show/Hide Bend Lines")  # no-tr
         try:
             setattr(fp, prop, not getattr(fp, prop))
             doc.recompute()
@@ -350,10 +351,10 @@ def toggle(fp, prop):
 
 # -- Create Flat Pattern, Edit Flat Pattern -----------------------------------------------------
 class CreateFlatPatternPanel(SheetPanel):
-    title = "Create Flat Pattern"
+    title = tr("Create Flat Pattern")
     icon = "sm_flat_pattern"
-    SLOTS = (("face", "Stationary Face", planar_face, False),)
-    ASK = "Pick a flat top or bottom face of a wall: it lies on XY."
+    SLOTS = (("face", tr("Stationary Face"), planar_face, False),)
+    ASK = tr("Pick a flat top or bottom face of a wall: it lies on XY.")
     square = True
 
     def __init__(self, doc):
@@ -371,7 +372,7 @@ class CreateFlatPatternPanel(SheetPanel):
         try:
             self._update()
         except Exception as exc:
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
 
     def _update(self):
         result = self._laid_flat()
@@ -384,11 +385,11 @@ class CreateFlatPatternPanel(SheetPanel):
         bb = flat.BoundBox
         self.say("")
         self.info.setText(
-            "Flat: %s, %s, %s."
-            % (
-                design_units.size_text(bb.XLength, bb.YLength),
-                _bends_text(result.bends),
-                design_units.in_design_units("thickness %.2f mm" % result.thickness),
+            tr(
+                "Flat: {size}, {bends}, thickness {thickness}.",
+                size=design_units.size_text(bb.XLength, bb.YLength),
+                bends=_bends_text(result.bends),
+                thickness=design_units.in_design_units("%.2f mm" % result.thickness),
             )
         )
 
@@ -401,16 +402,16 @@ class CreateFlatPatternPanel(SheetPanel):
         other = self._other_flat()
         if other is not None:
             self.say(
-                "⚠ This component already has a flat pattern (Fusion keeps one per component): "
+                tr("⚠ This component already has a flat pattern (Fusion keeps one per component): "
                 "double-click it in the browser to open it, or right-click it > Edit Flat Pattern "
-                "to lay it from another face."
+                "to lay it from another face.")
             )
             return None
         try:
             flatpattern.check_folded(self.body)
             return flatpattern.unfolded(self.body, face, self.base.Shape)[1]
         except (unfolder.UnfoldError, flatpattern.FlatPatternError) as exc:
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
             return None
 
     def _other_flat(self):
@@ -443,7 +444,7 @@ class CreateFlatPatternPanel(SheetPanel):
     def ready(self):
         face = self.pick("face")
         if not face:
-            return "Pick the stationary face first."
+            return tr("Pick the stationary face first.")
         try:
             self.made = self.make(face)
         except flatpattern.FlatPatternError as exc:
@@ -471,10 +472,13 @@ def _bends_text(bends):
     """'no bends', '1 bend up', '3 bends (2 up, 1 down)': what another stationary face changes."""
     up = sum(1 for b in bends if b.up)
     down = len(bends) - up
-    text = unfolder.bends_text(len(bends))
     if up and down:
-        return "%s (%d up, %d down)" % (text, up, down)
-    return "%s %s" % (text, "up" if up else "down") if bends else text
+        return trn(
+            "{n} bend ({up} up, {down} down)", "{n} bends ({up} up, {down} down)", len(bends), up=up, down=down
+        )
+    if up:
+        return trn("{n} bend up", "{n} bends up", up)
+    return trn("{n} bend down", "{n} bends down", down) if down else unfolder.bends_text(0)
 
 
 def _enter_if_free(fp):
@@ -488,7 +492,7 @@ class EditFlatPatternPanel(CreateFlatPatternPanel):
     """The flat pattern laid from another face of the part, one undo step; everything made of
     it (drawing views, dimensions, its name) stays."""
 
-    title = "Edit Flat Pattern"
+    title = tr("Edit Flat Pattern")
 
     def __init__(self, fp, opened=False, shown=()):
         self.flat = fp
@@ -504,7 +508,7 @@ class EditFlatPatternPanel(CreateFlatPatternPanel):
         return body, body.Tip
 
     def no_body_text(self):
-        return "⚠ The part of this flat pattern is gone."
+        return tr("⚠ The part of this flat pattern is gone.")
 
     def build_fields(self):
         super().build_fields()
@@ -549,7 +553,7 @@ def edit_dialog(fp=None):
         opened = active()
         fp = fp or opened
         if fp is None:
-            commands.tell("Open a flat pattern first: double-click it in the browser.")
+            commands.tell(tr("Open a flat pattern first: double-click it in the browser."))
             return
         if not commands.finish_open_dialog():
             return
@@ -587,7 +591,7 @@ def default_path(fp):
 class ExportPanel(taskui.Panel):
     """Export Flat Pattern as DXF (the file name, the options, OK writes it)."""
 
-    title = "Export DXF"
+    title = tr("Export DXF")
     icon = "fp_export_dxf"
     last = None
 
@@ -604,18 +608,18 @@ class ExportPanel(taskui.Panel):
         browse.clicked.connect(self._browse)
         row.addWidget(self.path, 1)
         row.addWidget(browse)
-        self.layout.addRow("File", row)
+        self.layout.addRow(tr("File"), row)
         opts = fdxf.DEFAULT_OPTIONS
-        self.centre = QtWidgets.QCheckBox("Export bend center lines")
+        self.centre = QtWidgets.QCheckBox(tr("Export bend center lines"))
         self.centre.setChecked(opts["center_lines"])
-        self.extent = QtWidgets.QCheckBox("Export bend extent lines")
+        self.extent = QtWidgets.QCheckBox(tr("Export bend extent lines"))
         self.extent.setChecked(opts["extent_lines"])
-        self.polylines = QtWidgets.QCheckBox("Convert Splines to Polylines")
+        self.polylines = QtWidgets.QCheckBox(tr("Convert Splines to Polylines"))
         self.polylines.setChecked(opts["splines_to_polylines"])
         self.tolerance = taskui.DistanceField(opts["tolerance"])
         for box in (self.centre, self.extent, self.polylines):
             self.layout.addRow(box)
-        self.layout.addRow("Tolerance", self.tolerance.widget)
+        self.layout.addRow(tr("Tolerance"), self.tolerance.widget)
         self.polylines.toggled.connect(self.tolerance.widget.setEnabled)
         self.tolerance.widget.setEnabled(self.polylines.isChecked())
         self.finish_layout()
@@ -623,7 +627,7 @@ class ExportPanel(taskui.Panel):
     def _browse(self):
         try:
             path, _f = QtWidgets.QFileDialog.getSaveFileName(
-                Gui.getMainWindow(), "Export DXF", self.path.text(), "DXF (*.dxf)"
+                Gui.getMainWindow(), tr("Export DXF"), self.path.text(), tr("DXF (*.dxf)")
             )
             if path:
                 self.path.setText(path)
@@ -643,29 +647,29 @@ class ExportPanel(taskui.Panel):
     def accept(self):
         path = self.path.text().strip()
         if not path:
-            self.message.setText("⚠ Give the file a name.")
+            self.message.setText(tr("⚠ Give the file a name."))
             return False
         target = path if path.lower().endswith(".dxf") else path + ".dxf"
         if os.path.exists(target) and self._replace != target:
             # QA: a name typed in the box replaced an existing file without a word
             self._replace = target
-            self.message.setText("⚠ %s exists: OK again replaces it." % os.path.basename(target))
+            self.message.setText(tr("⚠ {file} exists: OK again replaces it.", file=os.path.basename(target)))
             return False
         try:
             self.written = flatpattern.export_dxf(self.fp, path, self.options())
         except Exception as exc:
-            self.message.setText("⚠ The DXF could not be written: %s" % os_files.problem(exc))
+            self.message.setText(tr("⚠ The DXF could not be written: {error}", error=os_files.problem(exc)))
             return False
-        said = "Flat pattern saved as %s" % os.path.basename(self.written)
+        said = tr("Flat pattern saved as {file}", file=os.path.basename(self.written))
         wrong = flatpattern.trouble(self.fp)
-        commands.tell("%s. %s" % (said, wrong) if wrong else said)
+        commands.tell(tfmt("{said}. {wrong}", said=said, wrong=wrong) if wrong else said)
         return super().accept()
 
 
 class ExportStepPanel(taskui.Panel):
     """Export the flat pattern as STEP (the file name; OK writes it)."""
 
-    title = "Export STEP"
+    title = tr("Export STEP")
     icon = "fp_export_step"
     last = None
 
@@ -682,8 +686,8 @@ class ExportStepPanel(taskui.Panel):
         browse.clicked.connect(self._browse)
         row.addWidget(self.path, 1)
         row.addWidget(browse)
-        self.layout.addRow("File", row)
-        note = QtWidgets.QLabel("The flat solid at full size, for CAM or a cutting shop's CAD.")
+        self.layout.addRow(tr("File"), row)
+        note = QtWidgets.QLabel(tr("The flat solid at full size, for CAM or a cutting shop's CAD."))
         note.setWordWrap(True)
         self.layout.addRow(note)
         self.finish_layout()
@@ -691,7 +695,7 @@ class ExportStepPanel(taskui.Panel):
     def _browse(self):
         try:
             path, _f = QtWidgets.QFileDialog.getSaveFileName(
-                Gui.getMainWindow(), "Export STEP", self.path.text(), "STEP (*.step *.stp)"
+                Gui.getMainWindow(), tr("Export STEP"), self.path.text(), tr("STEP (*.step *.stp)")
             )
             if path:
                 self.path.setText(path)
@@ -702,21 +706,21 @@ class ExportStepPanel(taskui.Panel):
     def accept(self):
         path = self.path.text().strip()
         if not path:
-            self.message.setText("⚠ Give the file a name.")
+            self.message.setText(tr("⚠ Give the file a name."))
             return False
         target = _with_step_suffix(path)
         if os.path.exists(target) and self._replace != target:
             self._replace = target
-            self.message.setText("⚠ %s exists: OK again replaces it." % os.path.basename(target))
+            self.message.setText(tr("⚠ {file} exists: OK again replaces it.", file=os.path.basename(target)))
             return False
         try:
             self.written = flatpattern.export_step(self.fp, target)
         except Exception as exc:
-            self.message.setText("⚠ The STEP file could not be written: %s" % os_files.problem(exc))
+            self.message.setText(tr("⚠ The STEP file could not be written: {error}", error=os_files.problem(exc)))
             return False
-        said = "Flat pattern saved as %s" % os.path.basename(self.written)
+        said = tr("Flat pattern saved as {file}", file=os.path.basename(self.written))
         wrong = flatpattern.trouble(self.fp)
-        commands.tell("%s. %s" % (said, wrong) if wrong else said)
+        commands.tell(tfmt("{said}. {wrong}", said=said, wrong=wrong) if wrong else said)
         return super().accept()
 
 
@@ -728,7 +732,7 @@ def export_step_dialog(fp=None):
     try:
         fp = fp or active()
         if fp is None:
-            commands.tell("Open a flat pattern first (double-click it in the browser).")
+            commands.tell(tr("Open a flat pattern first (double-click it in the browser)."))
             return
         if not commands.finish_open_dialog():
             return
@@ -741,7 +745,7 @@ def export_dialog(fp=None):
     try:
         fp = fp or active()
         if fp is None:
-            commands.tell("Open a flat pattern first (double-click it in the browser).")
+            commands.tell(tr("Open a flat pattern first (double-click it in the browser)."))
             return
         if not commands.finish_open_dialog():
             return
@@ -762,8 +766,8 @@ def _start_create():
 
         if not sheetmetal.sheet_metal_bodies(doc):
             commands.tell(
-                "A flat pattern is made of a sheet metal body: make a Flange or use Convert "
-                "to Sheet Metal first."
+                tr("A flat pattern is made of a sheet metal body: make a Flange or use Convert "
+                "to Sheet Metal first.")
             )
             return
         Gui.Control.showDialog(CreateFlatPatternPanel(doc))
@@ -775,8 +779,8 @@ def _start_create():
 class CreateFlatPatternCommand:
     def GetResources(self):
         return {
-            "MenuText": "Create Flat Pattern",
-            "ToolTip": "Lay the sheet metal part flat from a top or bottom face",
+            "MenuText": tr("Create Flat Pattern"),
+            "ToolTip": tr("Lay the sheet metal part flat from a top or bottom face"),
             "Pixmap": ui_icon_path("sm_flat_pattern"),
         }
 
@@ -790,8 +794,8 @@ class CreateFlatPatternCommand:
 class EditFlatPatternCommand:
     def GetResources(self):
         return {
-            "MenuText": "Edit Flat Pattern",
-            "ToolTip": "Lay the open flat pattern from another top or bottom face",
+            "MenuText": tr("Edit Flat Pattern"),
+            "ToolTip": tr("Lay the open flat pattern from another top or bottom face"),
             "Pixmap": ui_icon_path("sm_flat_pattern"),
         }
 
@@ -805,8 +809,8 @@ class EditFlatPatternCommand:
 class ExportDxfCommand:
     def GetResources(self):
         return {
-            "MenuText": "Export DXF",
-            "ToolTip": "The open flat pattern as DXF, bend lines on their own layers",
+            "MenuText": tr("Export DXF"),
+            "ToolTip": tr("The open flat pattern as DXF, bend lines on their own layers"),
             "Pixmap": ui_icon_path("fp_export_dxf"),
         }
 
@@ -820,8 +824,8 @@ class ExportDxfCommand:
 class ExportStepCommand:
     def GetResources(self):
         return {
-            "MenuText": "Export STEP",
-            "ToolTip": "The open flat pattern as a STEP solid, at full size",
+            "MenuText": tr("Export STEP"),
+            "ToolTip": tr("The open flat pattern as a STEP solid, at full size"),
             "Pixmap": ui_icon_path("fp_export_step"),
         }
 
@@ -835,8 +839,8 @@ class ExportStepCommand:
 class FinishFlatPatternCommand:
     def GetResources(self):
         return {
-            "MenuText": "Finish Flat Pattern",
-            "ToolTip": "Back to the folded part",
+            "MenuText": tr("Finish Flat Pattern"),
+            "ToolTip": tr("Back to the folded part"),
             "Pixmap": ui_icon_path("fp_finish"),
         }
 

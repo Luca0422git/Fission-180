@@ -23,9 +23,11 @@ up (TechDraw's App side); SVG coordinates have y down and are converted here.
 import base64
 import math
 import re
+import unicodedata
 from xml.sax.saxutils import escape
 
 from . import typed_number
+from .i18n import tr
 
 STANDARDS = ("ASME", "ISO")
 UNITS = ("mm", "in")
@@ -49,19 +51,19 @@ SHEETS = {
     ),
 }
 DEFAULT_SHEET = {"ISO": "A3", "ASME": "B"}
-PROJECTION = {"ISO": "First angle", "ASME": "Third angle"}
+PROJECTION = {"ISO": "First angle", "ASME": "Third angle"}  # no-tr
 
 # Orientations of a base view (Fusion: the standard views and Home, an isometric view).
 # name -> (direction towards the viewer, x direction on the paper), as in TechDraw.
 ORIENTATIONS = (
-    ("Front", (0.0, -1.0, 0.0), (1.0, 0.0, 0.0)),
-    ("Back", (0.0, 1.0, 0.0), (-1.0, 0.0, 0.0)),
-    ("Top", (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)),
-    ("Bottom", (0.0, 0.0, -1.0), (1.0, 0.0, 0.0)),
-    ("Left", (-1.0, 0.0, 0.0), (0.0, -1.0, 0.0)),
-    ("Right", (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+    (tr("Front", about="view"), (0.0, -1.0, 0.0), (1.0, 0.0, 0.0)),
+    (tr("Back", about="view"), (0.0, 1.0, 0.0), (-1.0, 0.0, 0.0)),
+    (tr("Top", about="view"), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)),
+    (tr("Bottom", about="view"), (0.0, 0.0, -1.0), (1.0, 0.0, 0.0)),
+    (tr("Left", about="view"), (-1.0, 0.0, 0.0), (0.0, -1.0, 0.0)),
+    (tr("Right", about="view"), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
     (
-        "Home",
+        tr("Home", about="view"),
         (1.0 / math.sqrt(3), -1.0 / math.sqrt(3), 1.0 / math.sqrt(3)),
         (1.0 / math.sqrt(2), 1.0 / math.sqrt(2), 0.0),
     ),
@@ -70,12 +72,12 @@ ORIENTATION_NAMES = tuple(o[0] for o in ORIENTATIONS)
 
 # Fusion's view styles. Shaded is drawn by TechDraw as faces filled with one colour.
 STYLES = (
-    "Visible Edges",
-    "Visible and Hidden Edges",
-    "Shaded",
-    "Shaded with Hidden Edges",
+    tr("Visible Edges"),
+    tr("Visible and Hidden Edges"),
+    tr("Shaded"),
+    tr("Shaded with Hidden Edges"),
 )
-TANGENT_EDGES = ("Full Length", "Off")
+TANGENT_EDGES = (tr("Full Length"), tr("Off", about="tangent edges: not drawn"))
 
 # Standard drawing scales, largest first (ISO 5455 and the inch scales 1:4, 1:8).
 SCALES = (
@@ -130,7 +132,7 @@ def default_standard(units):
 
 
 def projection_of(standard):
-    return PROJECTION.get(standard, "First angle")
+    return PROJECTION.get(standard, "First angle")  # no-tr
 
 
 def same_size_in(standard, sheet, other):
@@ -178,7 +180,7 @@ def parse_scale(text):
     """A scale typed by a person: "1:2", "2:1", "1/2", "0.5", "2" -> a number > 0, or None."""
     if text is None:
         return None
-    s = str(text).strip()
+    s = typed_number.western(text).strip()
     if not s:
         return None
     try:
@@ -432,7 +434,22 @@ TITLE_CELLS = (
     ("Revision", "REV", 95.0, 0.0, 15.0, 9.0, 3.5),
 )
 TITLE_KEYS = tuple(c[0] for c in TITLE_CELLS)
-TITLE_CAPTIONS = {c[0]: c[1].title() if c[1] != "REV" else "Revision" for c in TITLE_CELLS}
+# What the dialogs call the fields (the sheet itself says it in capitals, in English)
+TITLE_CAPTIONS = {
+    "Title": tr("Title"),
+    "PartNumber": tr("Part Number"),
+    "Description": tr("Description"),
+    "Material": tr("Material"),
+    "DrawnBy": tr("Drawn By"),
+    "Date": tr("Date"),
+    "CheckedBy": tr("Checked", about="title block: who checked the drawing"),
+    "ApprovedBy": tr("Approved", about="title block: who approved the drawing"),
+    "Scale": tr("Scale", about="of a drawing, like 1:2"),
+    "Size": tr("Size"),
+    "Sheet": tr("Sheet", about="of a drawing"),
+    "Units": tr("Units"),
+    "Revision": tr("Revision"),
+}
 # Cells that follow the design and the drawing by themselves until a person types into them.
 AUTO_KEYS = ("Title", "PartNumber", "Scale", "Size", "Sheet", "Units", "Material")
 PROJECTION_CELL = (110.0, 0.0, 30.0, 9.0)
@@ -480,10 +497,10 @@ def logo_of(raw):
     """A layout's "logo" from a PNG or JPEG file's bytes. Raises ValueError."""
     size = picture_size(raw)
     if not size or min(size) < 1:
-        raise ValueError("A logo is a PNG or JPEG picture.")
+        raise ValueError(tr("A logo is a PNG or JPEG picture."))
     data = base64.b64encode(raw).decode("ascii")
     if len(data) > MOST_LOGO:
-        raise ValueError("That picture is too big for a title block: use one under 1.5 MB.")
+        raise ValueError(tr("That picture is too big for a title block: use one under 1.5 MB."))
     kind = "png" if raw[:1] == b"\x89" else "jpeg"
     return {"data": "data:image/%s;base64,%s" % (kind, data), "w": size[0], "h": size[1]}
 
@@ -533,30 +550,29 @@ def clean_layout(layout):
         width = max(20.0, float(layout.get("width", TITLE_W)))
         height = max(5.0, float(layout.get("height", TITLE_H)))
     except (TypeError, ValueError):
-        raise ValueError("The title block's width and height are numbers of millimetres.")
+        raise ValueError(tr("The title block's width and height are numbers of millimetres."))
     cells, keys = [], set()
     for cell in layout.get("cells") or []:
         if len(cell) != 7:
-            raise ValueError("A field needs a name, a caption, X, Y, width, height and text size.")
+            raise ValueError(tr("A field needs a name, a caption, X, Y, width, height and text size."))
         key = str(cell[0]).strip()
         if not key:
-            raise ValueError("Every field needs a name.")
+            raise ValueError(tr("Every field needs a name."))
         if key not in (PROJECTION_KEY, STANDARD_KEY, LOGO_KEY) and not all(
             c.isalnum() or c == "_" for c in key
         ):
-            raise ValueError('A field\'s name has letters, digits and _ only: "%s".' % key)
+            raise ValueError(tr('A field\'s name has letters, digits and _ only: "{key}".', key=key))
         if key in keys:
-            raise ValueError('Two fields are named "%s": give each its own name.' % key)
+            raise ValueError(tr('Two fields are named "{key}": give each its own name.', key=key))
         keys.add(key)
         try:
             x, y, w, h, size = (float(v) for v in cell[2:])
         except (TypeError, ValueError):
-            raise ValueError('The field "%s" needs numbers for X, Y, width, height, size.' % key)
+            raise ValueError(tr('The field "{key}" needs numbers for X, Y, width, height, size.', key=key))
         w, h = max(1.0, w), max(1.0, h)
         if x < -1e-6 or y < -1e-6 or x + w > width + 1e-6 or y + h > height + 1e-6:
             raise ValueError(
-                'The field "%s" reaches outside the title block (%g x %g mm).'
-                % (key, width, height)
+                tr('The field "{key}" reaches outside the title block ({width} x {height} mm).', key=key, width="%g" % width, height="%g" % height)
             )
         cells.append([key, str(cell[1]), x, y, w, h, max(1.0, size)])
     out = {"width": width, "height": height, "cells": cells}
@@ -564,7 +580,7 @@ def clean_layout(layout):
     if logo:
         data = str(logo.get("data", ""))
         if not re.fullmatch(r"data:image/(png|jpeg);base64,[A-Za-z0-9+/=]+", data):
-            raise ValueError("The logo is not a PNG or JPEG picture.")
+            raise ValueError(tr("The logo is not a PNG or JPEG picture."))
         out["logo"] = {"data": data, "w": float(logo["w"]), "h": float(logo["h"])}
     return out
 
@@ -655,7 +671,7 @@ def _svg_y(height, y):
 
 
 def _text(x, y, size, value, editable=None, anchor="start", weight="normal"):
-    attrs = 'x="%.3f" y="%.3f" font-family="%s" font-size="%.2f" font-weight="%s"' % (
+    attrs = 'x="%.3f" y="%.3f" font-family="%s" font-size="%.2f" font-weight="%s"' % (  # no-tr
         x,
         y,
         FONT,
@@ -761,7 +777,7 @@ def template_primitives(
             bx0 + 1.5,
             by0 + 1.8,
             3.5,
-            "%s  %s" % (standard, "1st angle" if projection == "First angle" else "3rd angle"),
+            "%s  %s" % (standard, "1st angle" if projection == "First angle" else "3rd angle"),  # no-tr
             None,
             "start",
         )
@@ -800,7 +816,7 @@ def _layout_primitives(standard, sheet, values, layout, projection):
         elif key == STANDARD_KEY:
             text = "%s  %s" % (
                 standard,
-                "1st angle" if projection == "First angle" else "3rd angle",
+                "1st angle" if projection == "First angle" else "3rd angle",  # no-tr
             )
             out.append(("text", cx0 + 1.5, cy0 + 1.8, size, text, None, "start"))
         elif key == LOGO_KEY:
@@ -1260,9 +1276,9 @@ def infer_dimension(picks, place=None):
             return {"type": _span_type(picks[0]["p1"], picks[0]["p2"], place), "use_centers": []}
         if kind == "vertex":
             return {"need": "more"}
-        return {"error": "This curve has no simple size: pick its end points instead."}
+        return {"error": tr("This curve has no simple size: pick its end points instead.")}
     if len(picks) > 2:
-        return {"error": "Pick one or two things for a dimension."}
+        return {"error": tr("Pick one or two things for a dimension.")}
     a, b = picks
     ka, kb = kinds
     if ka == "line" and kb == "line":
@@ -1270,7 +1286,7 @@ def infer_dimension(picks, place=None):
         cross = da[0] * db[1] - da[1] * db[0]
         norms = math.hypot(*da) * math.hypot(*db)
         if norms < 1e-12:
-            return {"error": "One of the lines has no length."}
+            return {"error": tr("One of the lines has no length.")}
         angle = math.asin(max(-1.0, min(1.0, cross / norms)))
         if abs(angle) < _PARALLEL:
             if _is_horizontal(*da):
@@ -1291,7 +1307,7 @@ def infer_dimension(picks, place=None):
         elif kind == "line":
             points.append(None)
         else:
-            return {"error": "This curve has no simple size: pick its end points instead."}
+            return {"error": tr("This curve has no simple size: pick its end points instead.")}
     if None in points:
         line = picks[points.index(None)]
         dx, dy = _direction(line)
@@ -1303,7 +1319,7 @@ def infer_dimension(picks, place=None):
             kind = "Distance"
         return {"type": kind, "use_centers": centers}
     if math.hypot(points[1][0] - points[0][0], points[1][1] - points[0][1]) < 1e-6:
-        return {"error": "Both picks are at the same point: pick two different places."}
+        return {"error": tr("Both picks are at the same point: pick two different places.")}
     return {"type": _span_type(points[0], points[1], place), "use_centers": centers}
 
 
@@ -1452,14 +1468,53 @@ def next_revision(revs):
 TABLE_CHAR = 0.66  # a letter's width, as a share of the text height (osifont: 0.62, capitals 0.72)
 
 
+def letter_count(text):
+    """How many letters of ordinary width a text is: a Chinese, Japanese or Korean one counts as two (it is
+    as wide as the font is high), the signs over and under Hindi and Arabic letters as none."""
+    text = str(text)
+    if not foreign(text):
+        return len(text)
+    return sum(2 if wide(c) else 0 if _sign(c) else 1 for c in text)
+
+
+def foreign(text):
+    """Chinese, Japanese, Korean, Hindi, Arabic... is in it: letters osifont has none of."""
+    return any(ord(c) >= 0x0590 and (ord(c) < 0x1E00 or wide(c) or 0xFB1D <= ord(c) < 0xFF00) for c in text)
+
+
+TURNED = "\u202b", "\u202c"  # (Unicode: what is between the two reads from right to left)
+
+
+def note_line(line):
+    """A note's line as TechDraw shall draw it: it takes every line as one from left to right, and the "M8" at
+    the end of an Arabic sentence stood at its beginning."""
+    line = said_line(line)
+    first = next((unicodedata.bidirectional(c) for c in line if unicodedata.bidirectional(c) in ("L", "R", "AL")), "")
+    return TURNED[0] + line + TURNED[1] if first in ("R", "AL") else line
+
+
+def said_line(line):
+    """The line as the person typed it."""
+    line = str(line)
+    return line[1:-1] if line[:1] == TURNED[0] and line[-1:] == TURNED[1] else line
+
+
+def wide(char):
+    return ord(char) >= 0x1100 and unicodedata.east_asian_width(char) in "WF"
+
+
+def _sign(char):
+    return ord(char) >= 0x0590 and unicodedata.category(char) in ("Mn", "Me", "Cf")
+
+
 def fitted_columns(rows, columns=PARTS_COLUMNS, text=TABLE_TEXT):
     """The columns with each width grown to fit its longest text (and 1.5 mm each side) and
     its caption ("K-FACTOR" ran over its column)."""
     out = []
     for key, caption, width in columns:
-        longest = max([len(str(row.get(key, ""))) for row in rows] + [0])
+        longest = max([letter_count(row.get(key, "")) for row in rows] + [0])
         need = max(
-            longest * text * TABLE_CHAR + 3.0, len(caption) * text * TABLE_CHAR + 3.0
+            longest * text * TABLE_CHAR + 3.0, letter_count(caption) * text * TABLE_CHAR + 3.0
         )
         out.append((key, caption, max(width, round(need, 1))))
     return tuple(out)
@@ -1826,6 +1881,10 @@ def _off_the_rest(places, line, upright, size, blocked, area):
 DXF_SIGNS = (("\u2300", "%%c"), ("\u00b0", "%%d"), ("\u00b1", "%%p"))
 
 
+# the fonts of Windows a DXF names for texts its readers' own stroke font has no letters for
+DXF_FONTS = {"zh-CN": "simsun.ttc", "ja": "msgothic.ttc", "ko": "malgun.ttf", "hi": "nirmala.ttf", "ar": "arial.ttf"}
+
+
 def dxf_string(text):
     """A text as an R12 DXF holds it: plain ASCII, on one line. (The file says no code page and
     each program assumes its own: UTF-8 letters came out as strange signs, "\u230010" too.)"""
@@ -1860,15 +1919,15 @@ class DxfWriter:
     """A small DXF writer (AutoCAD R12 / AC1009: no handles, read by every CAD program).
     Everything is given in millimetres; the file's numbers are in `unit` ("mm", "in"...)."""
 
-    LINETYPES = {
+    LINETYPES = {  # no-tr: begin
         "CONTINUOUS": ("Solid line", []),
         "HIDDEN": ("Hidden __ __ __", [3.0, -1.5]),
         "CENTER": ("Center ____ _ ____", [12.0, -3.0, 2.0, -3.0]),
-    }
+    }  # no-tr: end
 
     # R12 has no header variable for units ($MEASUREMENT and $INSUNITS came with AutoCAD
     # 2000, AC1015): a comment says it for people and for Fission 180's own Insert DXF
-    UNITS_COMMENT = "Fission 180 DXF: units %s (1 drawing unit = 1 %s)"
+    UNITS_COMMENT = "Fission 180 DXF: units %s (1 drawing unit = 1 %s)"  # no-tr
     UNITS = {
         "mm": ("millimetres", 1.0),
         "cm": ("centimetres", 10.0),
@@ -1880,6 +1939,7 @@ class DxfWriter:
     def __init__(self, limits=None, unit="mm"):
         self.unit = unit if unit in self.UNITS else "mm"
         self.layers = {}
+        self.styles = {}  # a text style -> its font (DXF_FONTS)
         self.entities = []
         self.limits = limits  # (width, height) of the sheet: $LIMMIN / $LIMMAX
 
@@ -1917,8 +1977,11 @@ class DxfWriter:
 
     def text(self, x, y, height, value, layer="0", align="left", rotation=0.0):
         self.layer(layer)
+        style = self._style_for(value)
         value = dxf_string(value)
         codes = [(8, layer), (10, x), (20, y), (30, 0.0), (40, height), (1, value)]
+        if style:
+            codes.append((7, style))
         if rotation:
             codes.append((50, rotation))
         if align in ("center", "middle"):
@@ -1926,6 +1989,20 @@ class DxfWriter:
         elif align == "right":
             codes += [(72, 2), (11, x), (21, y), (31, 0.0)]
         self.entities.append(("TEXT", codes))
+
+    def _style_for(self, value):
+        """The text style of a Chinese, Arabic... text ("" for others: they name none). Without one
+        AutoCAD writes them in its stroke font, which has Latin letters only: a row of "?"."""
+        if not foreign(str(value)):
+            return ""
+        from . import language_fonts
+
+        code = (language_fonts.codes_of(str(value)) or [""])[0]
+        if code not in DXF_FONTS:
+            return ""
+        name = "FONT_" + code.replace("-", "_").upper()
+        self.styles[name] = DXF_FONTS[code]
+        return name
 
     def solid(self, points, layer="0"):
         """A filled triangle or quad (arrow heads)."""
@@ -2030,6 +2107,13 @@ class DxfWriter:
             p(self._pair(0, "LAYER") + self._pair(2, name) + self._pair(70, 0))
             p(self._pair(62, color) + self._pair(6, linetype))
         p(self._pair(0, "ENDTAB"))
+        if self.styles:
+            p(self._pair(0, "TABLE") + self._pair(2, "STYLE") + self._pair(70, len(self.styles)))
+            for name, file in self.styles.items():
+                p(self._pair(0, "STYLE") + self._pair(2, name) + self._pair(70, 0) + self._pair(40, 0.0))
+                p(self._pair(41, 1.0) + self._pair(50, 0.0) + self._pair(71, 0) + self._pair(42, 2.5))
+                p(self._pair(3, file) + self._pair(4, ""))
+            p(self._pair(0, "ENDTAB"))
         p(self._pair(0, "ENDSEC"))
         p(self._pair(0, "SECTION") + self._pair(2, "ENTITIES"))
         for kind, codes in self.entities:

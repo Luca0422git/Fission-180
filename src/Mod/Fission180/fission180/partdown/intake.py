@@ -6,6 +6,7 @@ imported before. FreeCAD is only needed for the build and the update."""
 import os
 
 from . import files, plan, store, telling
+from ..i18n import tr
 
 # What may be a Partdown design by its name; its first line says whether it is one. (Every design file is a zip too:
 # any other ending is not looked into.)
@@ -77,7 +78,7 @@ def with_step(read, beside):
     if not beside:
         return read
     if not os.path.isfile(beside):
-        raise Refused("There is no file %s." % beside)
+        raise Refused(tr("There is no file {file}.", file=beside))
     name = os.path.basename(beside)
     others = [row for row in read.get("steps", ()) if row["name"].rsplit("/", 1)[-1] != name]
     return dict(read, steps=[{"name": name, "path": beside, "own": True}] + others)
@@ -126,9 +127,9 @@ def expected(told):
     try:
         if isinstance(told, str) and not told.lstrip().startswith("{"):
             if not os.path.isfile(told):
-                raise Refused("There is no file %s." % told)
+                raise Refused(tr("There is no file {file}.", file=told))
             if os.path.getsize(told) > files.MAX_ALL:
-                raise Refused("%s is too large for a list of expected values." % os.path.basename(told))
+                raise Refused(tr("{file} is too large for a list of expected values.", file=os.path.basename(told)))
             with open(told, encoding="utf-8") as handle:
                 told = handle.read()
         return check.read_expected(told)
@@ -143,13 +144,13 @@ def solids(path):
     if not path:
         return None
     if not os.path.isfile(path):
-        raise Refused("There is no file %s." % path)
+        raise Refused(tr("There is no file {file}.", file=path))
     try:
         found = Part.read(path).Solids
     except Exception as exc:
-        raise Refused("%s could not be read: %s" % (os.path.basename(path), exc))
+        raise Refused(tr("{file} could not be read: {error}", file=os.path.basename(path), error=str(exc)))
     if not found:
-        raise Refused("There is no solid in %s." % os.path.basename(path))
+        raise Refused(tr("There is no solid in {file}.", file=os.path.basename(path)))
     return found
 
 
@@ -223,11 +224,11 @@ def choose(doc, read, at=None):
     """Which import these files bring up to date: the one of the component `at`, or the one with the same files."""
     found = imports(doc)
     if not found:
-        raise Refused("Nothing in this design came from Partdown files, so there is nothing to bring up to date.")
+        raise Refused(tr("Nothing in this design came from Partdown files, so there is nothing to bring up to date."))
     if at is not None:
         one = at_component(doc, at, found)
         if one is None:
-            raise Refused("%s did not come from Partdown files." % at.Label)
+            raise Refused(tr("{name} did not come from Partdown files.", name=at.Label))
         return one
     if len(found) == 1:
         return found[0]
@@ -236,8 +237,7 @@ def choose(doc, read, at=None):
     best = [one for one, many in zip(found, alike) if many and many == max(alike)]
     if len(best) == 1:
         return best[0]
-    raise Refused("Say which one these files are for, by its component: %s."
-                  % ", ".join("%s (%s)" % one["in"] for one in best or found))  # fmt: skip
+    raise Refused(tr("Say which one these files are for, by its component: {names}.", names=", ".join("%s (%s)" % one["in"] for one in best or found)))  # fmt: skip
 
 
 def _alike(given, old):
@@ -260,11 +260,11 @@ def laid_over(read, kept):
         new = other["main"]
         belongs = _alike(given, old) if main.endswith(".asm") else other["title"] == kept.get("title")
         if new and new not in old and new.endswith(main[-4:]) and belongs:
-            notes.append("%s has another name now: %s." % (main, new))
+            notes.append(tr("{file} has another name now: {new}.", file=main, new=new))
             given[main] = given.pop(new)
     if not _alike(given, old):
-        raise Refused("None of these files belongs to %s. It was made of %s." % (
-            kept.get("title") or main, telling.listed(sorted(old))))  # fmt: skip
+        raise Refused(tr("None of these files belongs to {design}. It was made of {files}.",
+            design=kept.get("title") or main, files=telling.listed(sorted(old))))  # fmt: skip
     source = {"files": dict(old, **given), "main": main, "left_out": read.get("left_out", []),
               "steps": _steps_over(read.get("steps") or [], kept)}  # fmt: skip
     result = plan.make(source)
@@ -277,7 +277,7 @@ def laid_over(read, kept):
         result = plan.make(source)
     stay = sorted(name for name in source["files"] if name not in given)
     if stay:
-        notes.append("Not among these files, so they stay as they were: %s." % telling.listed(stay))
+        notes.append(tr("Not among these files, so they stay as they were: {files}.", files=telling.listed(stay)))
     return source, result, notes
 
 
@@ -321,7 +321,10 @@ def bring_up(doc, found, choices=None, tell=None):
     for name, whose in (choices or {}).items():
         if name not in known or whose not in ("file", "mine"):
             open_ = [telling.ident(c) for c in found["changes"] if c["do"] == "conflict"]
-            raise Refused('There is nothing to choose at %r. choices are {"<id>": "file" or "mine"}%s' % (
-                name, "; ids: %s." % ", ".join(open_[:20]) if open_ else ": nothing was changed on both sides."))  # fmt: skip
+            if open_:
+                raise Refused(tr('There is nothing to choose at {name}. choices are {"<id>": "file" or "mine"}; ids: {ids}.',
+                                 name="%r" % (name,), ids=", ".join(open_[:20])))  # fmt: skip
+            raise Refused(tr('There is nothing to choose at {name}. choices are {"<id>": "file" or "mine"}: nothing was changed '
+                             "on both sides.", name="%r" % (name,)))  # fmt: skip
         picked[known[name]] = whose
     return update.apply(doc, found["files"], found, picked, tell, undo=None)

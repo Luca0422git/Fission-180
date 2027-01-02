@@ -22,7 +22,7 @@ BEGIN
         BLOCK "040904b0" // 409 stands for US English
         BEGIN
             VALUE "CompanyName", "${FISSION180_APP_NAME} contributors"
-            VALUE "FileDescription", "${FISSION180_APP_NAME} main executable (based on ${PROJECT_NAME})"
+            VALUE "FileDescription", "Fission 180"
             VALUE "InternalName", "${FISSION180_APP_NAME}.exe"
             VALUE "LegalCopyright", "(C) Fission 180 contributors; based on FreeCAD, (C) FreeCAD contributors (LGPL-2.1-or-later)"
             VALUE "OriginalFilename", "${FISSION180_APP_NAME}.exe"

@@ -7,14 +7,15 @@ is counted (Reader.pay), over all files of a design together, so that a formula 
 itself a thousand times is refused in seconds instead of filling the memory."""
 
 from . import units, values
-from .text import UNITS, Trouble, unknown
+from .text import UNITS, Trouble, either, unknown
 from .values import MAX_COUNT, Quantity, num, plain
 from .vocabulary import EDGE_WORDS, FACE_WORDS, PLANES, SIDES, WITH_PIECE, X_OF_FACE
+from ..i18n import tr, trn
 
 MAX_WORK = 600000  # pieces of expressions worked out for one design
 MAX_LIST = 200000  # numbers in one list, with all that is in the lists in it
 MAX_DEEP = 30  # formulas that use formulas
-LISTS = "row grid ring spread mirrored plot placed scaled".split()
+LISTS = "row grid ring spread mirrored plot placed scaled".split()  # no-tr
 COPIES = ("repeat", "spin", "mirror")
 
 
@@ -68,7 +69,7 @@ class Reader:
     def pay(self, much=1):
         self.spent[0] += much
         if self.spent[0] > MAX_WORK:
-            raise Trouble("This design asks for more than %d steps of arithmetic." % MAX_WORK)
+            raise Trouble(tr("This design asks for more than {count} steps of arithmetic.", count=MAX_WORK))
 
     def weighed(self, found):
         """A list, once it is known to be no larger than it may be (one that holds another one
@@ -79,7 +80,7 @@ class Reader:
         for item in found:
             found.weight += (self.weighed(item).weight or 1) if isinstance(item, Points) else 1
         if found.weight > MAX_LIST:
-            raise Trouble("This list has more than %d numbers in it." % MAX_LIST)
+            raise Trouble(tr("This list has more than {count} numbers in it.", count=MAX_LIST))
         self.pay(found.weight // 8)
         return found
 
@@ -90,12 +91,12 @@ class Reader:
         if found is None:
             if name in self.later:
                 raise Trouble(
-                    '"%s" is used here, above the line that defines it (line %d).' % (name, self.later[name]),
+                    tr('"{name}" is used here, above the line that defines it (line {line}).', name=name, line=self.later[name]),
                     line,
                 )
-            raise unknown("name", name, list(self.names) + list(self.later), line)
+            raise unknown(tr('Unknown name "{word}".'), name, list(self.names) + list(self.later), line)
         if found.kind == "broken":
-            raise Trouble('It uses "%s", which could not be read (line %d).' % (name, found.line), line)
+            raise Trouble(tr('It uses "{name}", which could not be read (line {line}).', name=name, line=found.line), line)
         return found
 
     def formula_of(self, node):
@@ -112,10 +113,14 @@ class Reader:
         given = node.items[1:] if node.kind == "call" else []
         name = word_of(node) or called_name(node)
         if node.kind == "call" and node.named:
-            raise Trouble('"%s" takes its values without names.' % name, node.line)
+            raise Trouble(tr('"{name}" takes its values without names.', name=name), node.line)
         if len(given) != len(names):
             raise Trouble(
-                '"%s" takes %d values and gets %d.' % (name, len(names), len(given)), node.line
+                trn(
+                    '"{name}" takes {n} value and gets {given}.',
+                    '"{name}" takes {n} values and gets {given}.',
+                    len(names), name=name, given=len(given),
+                ), node.line
             )
         bound = {key: self.value(part) for key, part in zip(names, given)}
         return self.inside(bound, lambda: read(body))
@@ -124,7 +129,7 @@ class Reader:
         """work() with some more names; formulas see their own values and the file's names."""
         self.deep += 1
         if self.deep > MAX_DEEP:
-            raise Trouble("Formulas use each other more than %d deep." % MAX_DEEP)
+            raise Trouble(tr("Formulas use each other more than {count} deep.", count=MAX_DEEP))
         before, self.local = self.local, bound
         try:
             return work()
@@ -143,7 +148,7 @@ class Reader:
             return Quantity(node.value, deg, gram, dims=dims[0] if dims else None)
         if kind == "list":
             if node.named:
-                raise Trouble("This list has names in it, where only values belong.", node.line)
+                raise Trouble(tr("This list has names in it, where only values belong."), node.line)
             return self.weighed(Points(self.value(item) for item in node.items))
         if self.formula_of(node) is not None:
             return self.expanded(node, self.value)
@@ -168,7 +173,7 @@ class Reader:
             return self.of_a_part(node)
         if kind == "str":
             return node.value
-        raise Trouble("Here a number should stand.", node.line)
+        raise Trouble(tr("Here a number should stand."), node.line)
 
     def named(self, node):
         name = node.value
@@ -183,40 +188,43 @@ class Reader:
         found = self.entry(name, node.line)
         if found.kind in ("number", "list", "text"):
             return found.value
-        raise Trouble('"%s" is a %s, not a number.' % (name, _said(found)), node.line)
+        raise Trouble(tr('"{name}" is {found}, not a number.', name=name, found=_said(found)), node.line)
 
     def number(self, node):
         found = self.value(node)
         if not isinstance(found, Quantity):
-            raise Trouble("Here one number should stand, not %s." % _what(found), node.line)
+            raise Trouble(tr("Here one number should stand, not {found}.", found=_what(found)), node.line)
         return found
 
     def of_a_part(self, node):
         base = word_of(node.items[0])
         if base is None or base not in self.names:
-            raise Trouble("Here a number should stand.", node.line)
+            raise Trouble(tr("Here a number should stand."), node.line)
         found = self.entry(base, node.line)
         if found.kind != "part" or self.param is None:
             raise Trouble(
-                '"%s.%s" is a face or a frame, not a number.' % (base, node.value), node.line
+                tr('"{name}" is a face or a frame, not a number.', name="%s.%s" % (base, node.value)), node.line
             )
         return self.param(base, node.value, node.line)
 
     def indexed(self, node):
         items, index = self.value(node.items[0]), self.number(node.items[1])
         if isinstance(items, Quantity) or isinstance(items, str):
-            raise Trouble("Only a list has a [number] behind it.", node.line)
+            raise Trouble(tr("Only a list has a [number] behind it."), node.line)
         place = index.value
         if place != int(place) or not 0 <= place < len(items):
             raise Trouble(
-                "The list has %d items, from [0] to [%d]; this asks for [%g]."
-                % (len(items), len(items) - 1, place),
+                trn(
+                    "The list has {n} item, from [0] to [{last}]; this asks for [{place}].",
+                    "The list has {n} items, from [0] to [{last}]; this asks for [{place}].",
+                    len(items), last=len(items) - 1, place="%g" % (place,),
+                ),
                 node.line,
             )
         if index.fixed or not all(isinstance(i, Quantity) for i in items):
             if not index.fixed:
                 self.remark(
-                    node.line, "Which point of the list is meant depends on a param: it is filled in once."
+                    node.line, tr("Which point of the list is meant depends on a param: it is filled in once.")
                 )
             return items[int(place)]
         return values.pick(items, index)
@@ -225,13 +233,13 @@ class Reader:
         name = called_name(node)
         if name in values.FUNCTIONS:
             if node.named:
-                raise Trouble("%s() takes values without names." % name, node.line)
+                raise Trouble(tr("{name}() takes values without names.", name=name), node.line)
             return values.call(name, [self.number(n) for n in node.items[1:]])
         if name in LISTS:
             return self.weighed(getattr(self, "list_" + name)(node))
         if name is None:
-            raise Trouble("Here a number should stand.", node.line)
-        raise unknown("formula", name, values.FUNCTIONS + LISTS + list(self.names), node.line)
+            raise Trouble(tr("Here a number should stand."), node.line)
+        raise unknown(tr('Unknown formula "{word}".'), name, values.FUNCTIONS + LISTS + list(self.names), node.line)
 
     # ---- lists of points
 
@@ -240,33 +248,32 @@ class Reader:
         given = node.items[1:]
         if len(given) > len(first):
             raise Trouble(
-                "%s() takes %s without a name; the others need their names (such as %s:)."
-                % (called_name(node) or "This", _so_many(len(first)), (known or ["at"])[0]),
+                _too_many(len(first), name=called_name(node) or tr("This"), option=(known or ["at"])[0]),
                 given[len(first)].line,
             )
         out = dict(zip(first, given))
         for name, part in node.named:
             if name not in known and name not in first:
-                raise unknown("option of %s():" % called_name(node), name, list(known) + list(first), part.line)
+                raise unknown(tr('Unknown option of {name}(): "{word}".', name=called_name(node)), name, list(known) + list(first), part.line)
             if name in out:
-                raise Trouble('"%s" is given twice.' % name, part.line)
+                raise Trouble(tr('"{name}" is given twice.', name=name), part.line)
             out[name] = part
         return out
 
     def need(self, options, name, node):
         if name not in options:
-            raise Trouble("%s() needs its %s." % (called_name(node), name), node.line)
+            raise Trouble(tr("{name}() needs its {option}.", name=called_name(node), option=name), node.line)
         return options[name]
 
     def count(self, node, least=1):
         found = self.number(node)
-        self.is_plain(found, node, "A count")
+        self.is_plain(found, node, "count")
         if found.value != int(found.value):
-            raise Trouble("A count is a whole number, not %g." % found.value, node.line)
+            raise Trouble(tr("A count is a whole number, not {found}.", found="%g" % (found.value),), node.line)
         if found.value < least:
-            raise Trouble("This count is %g; %d is the least." % (found.value, least), node.line)
+            raise Trouble(tr("This count is {found}; {least} is the least.", found="%g" % (found.value,), least=least), node.line)
         if found.value > MAX_COUNT:
-            raise Trouble("This count is %g; %d is the most." % (found.value, MAX_COUNT), node.line)
+            raise Trouble(tr("This count is {found}; {most} is the most.", found="%g" % (found.value,), most=MAX_COUNT), node.line)
         if found.tree[0] == "name":
             self.counted.add(found.tree[1])
         return found
@@ -275,10 +282,10 @@ class Reader:
         """One point, as a list of plain Quantities."""
         found = self.value(node)
         if isinstance(found, (Quantity, str)) or not all(isinstance(q, Quantity) for q in found):
-            raise Trouble("Here a point such as [10, 5] should stand.", node.line)
+            raise Trouble(tr("Here a point such as [10, 5] should stand."), node.line)
         if len(found) not in sizes:
             raise Trouble(
-                "A point has %s numbers here, not %d." % (" or ".join(map(str, sizes)), len(found)), node.line
+                tr("A point has {wanted} numbers here, not {count}.", wanted=either(map(str, sizes)), count=len(found)), node.line
             )
         for quantity in found:
             self.is_length(quantity, node)
@@ -287,13 +294,22 @@ class Reader:
     def is_length(self, quantity, node):
         other = quantity.dims not in (None, units.dims_of("mm")) and not quantity.nothing
         if quantity.deg or quantity.gram or other:
-            more = ": write its unit, such as 5 mm" if quantity.dims == units.NONE else ""
-            raise Trouble("Here a length should stand, not %s%s." % (values.unit_words(quantity), more), node.line)
+            said = values.unit_words(quantity)
+            if quantity.dims == units.NONE:
+                raise Trouble(
+                    tr("Here a length should stand, not {found}: write its unit, such as 5 mm.", found=said), node.line
+                )
+            raise Trouble(tr("Here a length should stand, not {found}.", found=said), node.line)
         return quantity
 
-    def is_plain(self, quantity, node, what="This"):
+    def is_plain(self, quantity, node, what=None):
         if quantity.deg or quantity.gram or quantity.dims not in (None, units.NONE):
-            raise Trouble("%s is a number without a unit, not %s." % (what, values.unit_words(quantity)), node.line)
+            said = values.unit_words(quantity)
+            if what == "count":
+                raise Trouble(tr("A count is a number without a unit, not {found}.", found=said), node.line)
+            if what == "ratio":
+                raise Trouble(tr("A ratio is a number without a unit, not {found}.", found=said), node.line)
+            raise Trouble(tr("This is a number without a unit, not {found}.", found=said), node.line)
         return quantity
 
     def list_row(self, node):
@@ -301,7 +317,7 @@ class Reader:
         a, b = (self.spot(self.need(options, k, node)) for k in ("from", "to"))
         count = self.count(self.need(options, "count", node), 2)
         if len(a) != len(b):
-            raise Trouble("Its two ends have to have as many numbers each.", node.line)
+            raise Trouble(tr("Its two ends have to have as many numbers each."), node.line)
         self.pay(int(count.value))
         out = Points()
         less = values.total([("+", count), ("-", plain(1))])
@@ -325,7 +341,11 @@ class Reader:
         steps = [self.is_length(self.number(n), n) for n in self.pair(self.need(options, "step", node))]
         many = int(counts[0].value * counts[1].value)
         if many > MAX_COUNT:
-            raise Trouble("This grid has %d points; %d is the most." % (many, MAX_COUNT), node.line)
+            raise Trouble(trn(
+                "This grid has {n} point; {most} is the most.",
+                "This grid has {n} points; {most} is the most.",
+                int(many), most=MAX_COUNT,
+            ), node.line)
         self.pay(many)
         out, lines = Points(), []
         for middle, count, step in zip(center, counts, steps):
@@ -344,7 +364,7 @@ class Reader:
     def pair(self, node):
         if node.kind == "list" and len(node.items) == 2 and not node.named:
             return node.items
-        raise Trouble("Here two values in brackets should stand, such as [3, 2].", node.line)
+        raise Trouble(tr("Here two values in brackets should stand, such as [3, 2]."), node.line)
 
     def list_ring(self, node):
         options = self.options(node, [], ["center", "d", "r", "count", "start", "step"])
@@ -380,7 +400,7 @@ class Reader:
         options = self.options(node, ["of"], ["from", "to", "count", "at"])
         name = word_of(self.need(options, "of", node))
         if name is None:
-            raise Trouble("plot() begins with the name that its formula counts with.", node.line)
+            raise Trouble(tr("plot() begins with the name that its formula counts with."), node.line)
         low, high = (self.number(self.need(options, k, node)) for k in ("from", "to"))
         values.total([("+", low), ("-", high)])  # (they are of one kind)
         kind = high if low.nothing or low.dims is None else low
@@ -398,7 +418,7 @@ class Reader:
         if across in PLANES and across not in self.names:
             return self.mirrored_in_space(points, options["across"], node)
         if across not in ("x", "y", "both"):
-            raise Trouble("mirrored() goes across x, y or both, or a plane such as yz or yz(10 mm).", node.line)
+            raise Trouble(tr("mirrored() goes across x, y or both, or a plane such as yz or yz(10 mm)."), node.line)
         out = Points(Points(p) for p in points)
         if across in ("y", "both"):
             out.extend([Points([values.minus(p[0])] + p[1:]) for p in out])
@@ -412,7 +432,7 @@ class Reader:
         k, at = [abs(v) for v in plane["z"]].index(1), values.quantity(plane["at"])
         at = values.times(at, plane["z"][k])
         if any(len(p) != 3 for p in points):
-            raise Trouble("Points that are mirrored across a plane have three numbers each.", node.line)
+            raise Trouble(tr("Points that are mirrored across a plane have three numbers each."), node.line)
         out = Points(Points(p) for p in points)
         for p in reversed(points):
             other = values.total([("+", values.times(at, 2)), ("-", p[k])]) if at.value or not at.fixed else values.minus(p[k])
@@ -422,7 +442,7 @@ class Reader:
 
     def point_in(self, found, node):
         if isinstance(found, (Quantity, str)) or not all(isinstance(q, Quantity) for q in found):
-            raise Trouble("Here a list of points should stand.", node.line)
+            raise Trouble(tr("Here a list of points should stand."), node.line)
         return list(found)
 
     def list_scaled(self, node):
@@ -434,7 +454,7 @@ class Reader:
             if all(isinstance(q, Quantity) for q in item):
                 sizes = [by] * len(item) if isinstance(by, Quantity) else by
                 if len(sizes) != len(item):
-                    raise Trouble("scaled() needs one size for each number of a point.", node.line)
+                    raise Trouble(tr("scaled() needs one size for each number of a point."), node.line)
                 return Points(values.product([("*", q), ("*", s)]) for q, s in zip(item, sizes))
             return Points(scaled(i) for i in item)
 
@@ -448,7 +468,7 @@ class Reader:
         def placed(item):
             if all(isinstance(q, Quantity) for q in item):
                 if len(item) != 2:
-                    raise Trouble("placed() takes flat points, of two numbers.", node.line)
+                    raise Trouble(tr("placed() takes flat points, of two numbers."), node.line)
                 out = Points(place[0])
                 for q, axis in zip(item, place[1:]):
                     for k in range(3):
@@ -467,7 +487,7 @@ class Reader:
             return [values.times(at, k) if k else plain(0) for k in z], x, y
         found = self.read_place(node)
         if "place" not in found or found["place"]["x"] is None:
-            raise Trouble("Points cannot be put on this place: its directions are not all given.", node.line)
+            raise Trouble(tr("Points cannot be put on this place: its directions are not all given."), node.line)
         place = found["place"]
         z, x = ([values.number(v) for v in place[k]] for k in ("z", "x"))
         x, y, _z = right_angled(x, z)
@@ -505,9 +525,9 @@ class Reader:
         if found.deg == 1 and not found.gram and found.dims in (None, units.dims_of("deg")):
             return found
         if found.deg or found.gram or (found.dims is not None and not found.nothing):
-            raise Trouble("Here an angle should stand, not %s." % values.unit_words(found), node.line)
+            raise Trouble(tr("Here an angle should stand, not {found}.", found=values.unit_words(found)), node.line)
         if found.value:
-            self.remark(node.line, "An angle has no unit here; it is read as degrees.")
+            self.remark(node.line, tr("An angle has no unit here; it is read as degrees."))
         return Quantity(found.value, 1, 0, found.tree)
 
     def read_angle(self, node):
@@ -521,12 +541,12 @@ class Reader:
         if isinstance(found, Quantity):
             return num(self.is_length(found, node))
         if isinstance(found, str):
-            raise Trouble("Here a number should stand.", node.line)
+            raise Trouble(tr("Here a number should stand."), node.line)
         return [num(self.is_length(self.one(q, node), node)) for q in found]
 
     def one(self, found, node):
         if not isinstance(found, Quantity):
-            raise Trouble("Here one number should stand, not %s." % _what(found), node.line)
+            raise Trouble(tr("Here one number should stand, not {found}.", found=_what(found)), node.line)
         return found
 
     def read_ratio(self, node):
@@ -539,7 +559,7 @@ class Reader:
         if isinstance(found, Quantity):
             return self.read_ratio(node)
         if isinstance(found, str):
-            raise Trouble("Here a number should stand.", node.line)
+            raise Trouble(tr("Here a number should stand."), node.line)
         return [num(self.is_plain(self.one(q, node), node)) for q in found]
 
     def lead(self, found, node):
@@ -558,19 +578,19 @@ class Reader:
         if isinstance(found, Quantity):
             return num(self.lead(found, node))
         if isinstance(found, str):
-            raise Trouble("Here a number should stand.", node.line)
+            raise Trouble(tr("Here a number should stand."), node.line)
         return [num(self.lead(self.one(q, node), node)) for q in found]
 
     def way(self, node, sizes):
         """A direction: numbers without a unit, or all of them lengths."""
         found = self.value(node)
         if isinstance(found, (Quantity, str)) or not all(isinstance(q, Quantity) for q in found) or len(found) not in sizes:
-            raise Trouble("Here a direction such as %s should stand." % ("[0, 1]" if sizes == (2,) else "[0, 0, 1]"), node.line)
+            raise Trouble(tr("Here a direction such as {example} should stand.", example="[0, 1]" if sizes == (2,) else "[0, 0, 1]"), node.line)
         if any(q.dims not in (None, units.NONE) for q in found):
             for quantity in found:
                 self.is_length(quantity, node)
         elif any(q.deg or q.gram for q in found):
-            raise Trouble("Here a direction should stand, not %s." % values.unit_words(found[0]), node.line)
+            raise Trouble(tr("Here a direction should stand, not {found}.", found=values.unit_words(found[0])), node.line)
         return _nums(found)
 
     def read_way(self, node):
@@ -593,11 +613,11 @@ class Reader:
     def points(self, node, sizes):
         found = self.value(node)
         if isinstance(found, (Quantity, str)) or not found or isinstance(found[0], (Quantity, str)):
-            raise Trouble("Here a list of points should stand, such as [[0, 0], [10, 5]].", node.line)
+            raise Trouble(tr("Here a list of points should stand, such as [[0, 0], [10, 5]]."), node.line)
         for point in found:
             if isinstance(point, (Quantity, str)) or len(point) not in sizes:
                 raise Trouble(
-                    "Each point of this list has %s numbers." % " or ".join(map(str, sizes)), node.line
+                    tr("Each point of this list has {wanted} numbers.", wanted=either(map(str, sizes))), node.line
                 )
             for quantity in point:
                 self.is_length(self.one(quantity, node), node)
@@ -617,7 +637,7 @@ class Reader:
         if called_name(node) == "from":
             given = node.items[1:]
             if len(given) not in (2, 4) or node.named:
-                raise Trouble("from() takes a face and a distance, twice.", node.line)
+                raise Trouble(tr("from() takes a face and a distance, twice."), node.line)
             out = []
             for i in range(0, len(given), 2):
                 out += [self.read_faces(given[i]), self.read_num(given[i + 1])]
@@ -632,7 +652,7 @@ class Reader:
     def read_curves(self, node):
         found = self.value(node)
         if isinstance(found, (Quantity, str)) or not all(isinstance(c, list) for c in found):
-            raise Trouble("Here a list of curves should stand, each a list of points.", node.line)
+            raise Trouble(tr("Here a list of curves should stand, each a list of points."), node.line)
         return [[_nums(self.place_in(p, node)) for p in curve] for curve in found]
 
     def read_surfaces(self, node):
@@ -647,7 +667,7 @@ class Reader:
     def read_yes(self, node):
         if word_of(node) in ("true", "false"):
             return node.value == "true"
-        raise Trouble("Here true or false should stand.", node.line)
+        raise Trouble(tr("Here true or false should stand."), node.line)
 
     def read_yes_or_num(self, node):
         return self.read_yes(node) if word_of(node) in ("true", "false") else self.read_num(node)
@@ -655,15 +675,18 @@ class Reader:
     def read_word(self, node, allowed=()):
         name = word_of(node)
         if name is None:
-            raise Trouble("Here a word should stand%s." % (": " + ", ".join(allowed) if allowed else ""), node.line)
+            raise Trouble(
+                tr("Here a word should stand: {words}.", words=", ".join(allowed)) if allowed else tr("Here a word should stand."),
+                node.line,
+            )
         if allowed and name not in allowed:
-            raise unknown("word", name, allowed, node.line)
+            raise unknown(tr('Unknown word "{word}".'), name, allowed, node.line)
         return name
 
     def read_string(self, node):
         found = self.value(node)
         if not isinstance(found, str):
-            raise Trouble("Here a text in quotes should stand.", node.line)
+            raise Trouble(tr("Here a text in quotes should stand."), node.line)
         return found
 
     def read_axis(self, node):
@@ -672,7 +695,7 @@ class Reader:
             return name
         if called_name(node) == "place":
             return self.read_place(node)
-        raise Trouble("Here an axis should stand: x, y or z.", node.line)
+        raise Trouble(tr("Here an axis should stand: x, y or z."), node.line)
 
     def read_direction(self, node):
         if word_of(node) in ("tangent", "curvature"):
@@ -680,7 +703,7 @@ class Reader:
         return self.read_way(node)
 
     def read_nothing(self, node):
-        raise Trouble("This option is not converted yet.", node.line)
+        raise Trouble(tr("This option is not converted yet."), node.line)
 
     # ---- faces and edges
 
@@ -689,7 +712,7 @@ class Reader:
             out = []
             for sign, part in node.items:
                 if sign == "-":
-                    raise Trouble("Faces can be joined with +, not taken away with -.", part.line)
+                    raise Trouble(tr("Faces can be joined with +, not taken away with -."), part.line)
                 out += self.read("faces", part)
             return out
         return [self.face(node)]
@@ -697,10 +720,10 @@ class Reader:
     def step_entry(self, node):
         name = word_of(node)
         if name is None:
-            raise Trouble("Here the name of a feature or a face should stand.", node.line)
+            raise Trouble(tr("Here the name of a feature or a face should stand."), node.line)
         found = self.entry(name, node.line)
         if found.kind != "step":
-            raise Trouble('"%s" is a %s, not a feature.' % (name, _said(found)), node.line)
+            raise Trouble(tr('"{name}" is {found}, not a feature.', name=name, found=_said(found)), node.line)
         return found
 
     def face(self, node):
@@ -715,12 +738,12 @@ class Reader:
         if node.kind == "index":
             base = self.face(node.items[0])
             if "face" in base:
-                raise Trouble("A face has no number behind it; near([x, y, z]) picks one.", node.line)
+                raise Trouble(tr("A face has no number behind it; near([x, y, z]) picks one."), node.line)
             base["index"] = self.read_count(node.items[1])
             return base
         if node.kind == "call":
             return self.face_call(node)
-        raise Trouble("Here a face such as plate.top should stand.", node.line)
+        raise Trouble(tr("Here a face such as plate.top should stand."), node.line)
 
     def part_of_flange(self, name):
         """The faces that a name such as wall_bend or wall_relief means, behind a flange called wall; else None."""
@@ -730,7 +753,7 @@ class Reader:
 
     def face_word(self, base, word, node):
         if "face" in base:
-            raise Trouble("%s.%s has nothing further behind it but near()." % (base["step"], base["face"]), node.line)
+            raise Trouble(tr("{face} has nothing further behind it but near().", face="%s.%s" % (base["step"], base["face"])), node.line)
         op = self.names[base["step"]].op
         if word in self.names and self.names[word].kind == "step" and op in COPIES:
             copy = {"step": base.pop("step")}
@@ -741,7 +764,7 @@ class Reader:
             return base
         known = SIDES + FACE_WORDS.get(op, "").split()
         if word not in known:
-            raise unknown("face of %s:" % base["step"], word, known, node.line)
+            raise unknown(tr('Unknown face of {step}: "{word}".', step=base["step"]), word, known, node.line)
         base["face"] = word
         return base
 
@@ -750,13 +773,13 @@ class Reader:
         if word_of(called) == "local" and len(node.items) == 2:
             return dict(self.face(node.items[1]), local=True)
         if called.kind != "attr" or len(node.items) != 2 or node.named:
-            raise Trouble("Here a face such as plate.top should stand.", node.line)
+            raise Trouble(tr("Here a face such as plate.top should stand."), node.line)
         base = self.face(called.items[0])
         if called.value == "near":
             base["near"] = self.read_point(node.items[1])
             return base
         if called.value not in WITH_PIECE:
-            raise unknown("face of %s:" % base["step"], called.value, ["side", "wall", "near"], node.line)
+            raise unknown(tr('Unknown face of {step}: "{word}".', step=base["step"]), called.value, ["side", "wall", "near"], node.line)
         self.face_word(base, called.value, node)
         base["piece"] = self.piece(node.items[1])
         return base
@@ -776,7 +799,7 @@ class Reader:
             if "index" not in base:
                 base["index"] = self.read_count(node.items[1])
                 return base
-        raise Trouble("Here a piece of the sketch should stand, such as edge[2] or rim.left.", node.line)
+        raise Trouble(tr("Here a piece of the sketch should stand, such as edge[2] or rim.left."), node.line)
 
     def read_pieces(self, node):
         nodes = node.items if node.kind == "list" else [node]
@@ -784,37 +807,37 @@ class Reader:
 
     def read_edges(self, node):
         if called_name(node) != "edges":
-            raise Trouble("Here edges(...) should stand.", node.line)
+            raise Trouble(tr("Here edges(...) should stand."), node.line)
         out, sets = {}, []
         for part in node.items[1:]:
             if word_of(part) in EDGE_WORDS and part.value not in self.names:
                 out.setdefault("only", []).append(part.value)
             elif word_of(part) is not None and not self.part_of_flange(part.value) and (
                     part.value not in self.names and part.value not in self.later):
-                raise unknown("kind of edge", part.value, EDGE_WORDS + list(self.names), part.line)
+                raise unknown(tr('Unknown kind of edge "{word}".'), part.value, EDGE_WORDS + list(self.names), part.line)
             else:
                 sets.append(self.read("faces", part))
         for name, part in node.named:
             if name != "near":
-                raise unknown("option of edges():", name, ["near"], part.line)
+                raise unknown(tr('Unknown option of edges(): "{word}".'), name, ["near"], part.line)
             out["near"] = self.read_point(part)
         if len(sets) > 2:
-            raise Trouble("edges() takes two sets of faces at most.", node.line)
+            raise Trouble(tr("edges() takes two sets of faces at most."), node.line)
         if not sets and "near" not in out:
-            raise Trouble("edges() needs faces, or near: a point.", node.line)
+            raise Trouble(tr("edges() needs faces, or near: a point."), node.line)
         out["between"] = sets
         return out
 
     def read_face_sets(self, node):
         if node.kind != "list" or node.named or len(node.items) != 2:
-            raise Trouble("Here two faces in brackets should stand.", node.line)
+            raise Trouble(tr("Here two faces in brackets should stand."), node.line)
         return [self.read("faces", n) for n in node.items]
 
     def read_face_values(self, node):
         out = []
         for part in node.items if node.kind == "list" else []:
             if part.kind != "list" or len(part.items) != 2:
-                raise Trouble("Each of these is a face and a thickness: [plate.bottom, 4].", node.line)
+                raise Trouble(tr("Each of these is a face and a thickness: [plate.bottom, 4]."), node.line)
             out.append([self.read("faces", part.items[0]), self.read_num(part.items[1])])
         return out
 
@@ -827,15 +850,15 @@ class Reader:
     def read_sketch(self, node):
         name = word_of(node)
         if name is None:
-            raise Trouble("Here the name of a sketch should stand.", node.line)
+            raise Trouble(tr("Here the name of a sketch should stand."), node.line)
         found = self.entry(name, node.line)
         if found.kind != "sketch":
-            raise Trouble('"%s" is a %s, not a sketch.' % (name, _said(found)), node.line)
+            raise Trouble(tr('"{name}" is {found}, not a sketch.', name=name, found=_said(found)), node.line)
         return name
 
     def read_sketches(self, node):
         if node.kind != "list" or node.named:
-            raise Trouble("Here a list of sketches should stand.", node.line)
+            raise Trouble(tr("Here a list of sketches should stand."), node.line)
         return [self.read_sketch(n) for n in node.items]
 
     # ---- planes and places
@@ -848,7 +871,7 @@ class Reader:
             at = 0
             if node.kind == "call":
                 if len(node.items) != 2 or node.named:
-                    raise Trouble("%s() takes one number: how far away the plane lies." % name, node.line)
+                    raise Trouble(tr("{name}() takes one number: how far away the plane lies.", name=name), node.line)
                 at = self.read_num(node.items[1])
             x, y, z = PLANES[name]
             far = values.number(at)
@@ -856,7 +879,7 @@ class Reader:
             return {"on": name, "at": at, "origin": origin, "x": list(x), "y": list(y), "z": list(z)}
         if name == "mid" and node.kind == "call":
             if len(node.items) != 3 or node.named:
-                raise Trouble("mid() takes two faces.", node.line)
+                raise Trouble(tr("mid() takes two faces."), node.line)
             return {"on": "mid", "faces": [self.read("faces", n) for n in node.items[1:]]}
         if node.kind == "name" and name in self.names and self.names[name].kind == "frame":
             return {"on": "frame", "frame": name}
@@ -864,7 +887,7 @@ class Reader:
             self.placed.append(self.read_place(node))  # (a frame without a name of its own: plan.py gives it one)
             return {"on": "frame", "frame": self.no_name % (self.placing, len(self.placed))}
         if node.kind == "name" and name not in self.names and name not in self.later:
-            raise unknown("plane or face", name, list(PLANES) + list(self.names), node.line)
+            raise unknown(tr('Unknown plane or face "{word}".'), name, list(PLANES) + list(self.names), node.line)
         return {"on": "face", "face": self.read("faces", node)}
 
     def read_plane_or_faces(self, node):
@@ -882,7 +905,7 @@ class Reader:
         if found["on"] == "frame":
             return {"frame": found["frame"]}
         if found["on"] != "face":
-            raise Trouble("A hole is drilled into a face or on a frame, not on a plane.", node.line)
+            raise Trouble(tr("A hole is drilled into a face or on a frame, not on a plane."), node.line)
         return {"faces": found["face"]}
 
     def read_origin(self, node):
@@ -904,9 +927,9 @@ class Reader:
                 out["spin"]["step"] = self.read_angle(options["step"])
             return out
         if name == "track":
-            raise Trouble("track() (the rim of a cam) is not converted yet.", node.line)
+            raise Trouble(tr("track() (the rim of a cam) is not converted yet."), node.line)
         if name != "place":
-            raise Trouble("Here a place(...) or an axis(...) should stand.", node.line)
+            raise Trouble(tr("Here a place(...) or an axis(...) should stand."), node.line)
         if len(node.items) == 1:
             options = self.options(node, [], ["origin", "z", "x"])
             origin = self.read_point(self.need(options, "origin", node))
@@ -933,12 +956,12 @@ class Reader:
         bare = [values.number(v) for v in z]
         size = sum(v * v for v in bare) ** 0.5
         if size < 1e-9:
-            raise Trouble("The z of a frame cannot be [0, 0, 0].", node.line)
+            raise Trouble(tr("The z of a frame cannot be [0, 0, 0]."), node.line)
         out = {"origin": origin, "z": z, "x": x, "x_given": x is not None}
         if x is None:
             out["x"] = X_OF_FACE.get(tuple(round(v / size, 9) + 0.0 for v in bare))
         elif right_angled([values.number(v) for v in x], bare) is None:
-            raise Trouble("The x and the z of a frame cannot point the same way.", node.line)
+            raise Trouble(tr("The x and the z of a frame cannot point the same way."), node.line)
         return out
 
     # ---- paths, files, ranges
@@ -948,7 +971,7 @@ class Reader:
         name = called_name(node)
         if name == "spline":
             if len(node.items) != 2 or node.named:
-                raise Trouble("Along a path, spline() takes its points only.", node.line)
+                raise Trouble(tr("Along a path, spline() takes its points only."), node.line)
             return {"spline": self.read_points(node.items[1])}
         if name == "helix":
             options = self.options(node, [], ["d", "pitch", "turns", "about", "hand"])
@@ -972,7 +995,7 @@ class Reader:
 
     def read_bounds(self, node):
         if node.kind != "list" or not node.named:
-            raise Trouble("Here bounds such as [x: 20..60] should stand.", node.line)
+            raise Trouble(tr("Here bounds such as [x: 20..60] should stand."), node.line)
         out = {}
         for key, part in node.named:
             out[self.read_word(key, ("x", "y", "z"))] = self.read_range(part)
@@ -981,14 +1004,14 @@ class Reader:
     def read_range(self, node, angle=False):
         """10..40, -90..90 deg: the unit stands behind the second one and holds for both."""
         if node.kind != "range":
-            raise Trouble("Here two ends should stand, such as 0..90.", node.line)
+            raise Trouble(tr("Here two ends should stand, such as 0..90."), node.line)
         low, high = node.items
         read = self.angle if angle else self.number
         ends = [read(low) if _has_unit(low) or not _has_unit(high) else self.same_unit(low, high), read(high)]
         if not angle:
             values.total([("+", ends[0]), ("-", ends[1])])  # (they are of one kind)
         if ends[0].value > ends[1].value:
-            raise Trouble("The first end of this range is larger than the second.", node.line)
+            raise Trouble(tr("The first end of this range is larger than the second."), node.line)
         return [num(q) for q in ends]
 
     def same_unit(self, low, high):
@@ -1028,18 +1051,41 @@ def _less(a, b):
 
 
 def _said(entry):
-    words = {"number": "number", "list": "list", "text": "text", "step": "feature", "part": "part"}
-    return words.get(entry.kind, entry.kind)
+    words = {
+        "number": tr("a number"),
+        "list": tr("a list"),
+        "text": tr("a text"),
+        "step": tr("a feature"),
+        "part": tr("a part"),
+        "assembly": tr("an assembly"),
+        "sketch": tr("a sketch"),
+        "frame": tr("a frame"),
+        "joint": tr("a joint"),
+        "formula": tr("a formula"),
+    }
+    return words.get(entry.kind) or "a " + entry.kind
 
 
 def _what(found):
     if isinstance(found, str):
-        return "a text"
-    return "a list" if isinstance(found, list) else "a number"
+        return tr("a text")
+    return tr("a list") if isinstance(found, list) else tr("a number")
 
 
-def _so_many(n):
-    return {0: "no value", 1: "one value"}.get(n, "%d values" % n)
+def _too_many(most, **said):
+    if most == 0:
+        return tr(
+            "{name}() takes no value without a name; the others need their names (such as {option}:).", **said
+        )
+    if most == 1:
+        return tr(
+            "{name}() takes one value without a name; the others need their names (such as {option}:).", **said
+        )
+    return trn(
+        "{name}() takes {n} value without a name; the others need their names (such as {option}:).",
+        "{name}() takes {n} values without a name; the others need their names (such as {option}:).",
+        most, **said,
+    )
 
 
 def right_angled(x, z):

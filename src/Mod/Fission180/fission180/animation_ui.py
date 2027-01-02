@@ -35,6 +35,7 @@ from . import animation, animation_view, commands, log, ui_icon_path, warn
 from . import animation_core as core
 from .compat import QtCore, QtWidgets
 from . import pointer
+from .i18n import known_text, tr, trn
 
 STATE = {
     "on": False,  # the ribbon shows the ANIMATION workspace now
@@ -408,8 +409,13 @@ def refresh(camera=False):
         gone = animation.dropped(doc, current(doc))
         if gone:
             STATE["note"] = (
-                "%d action%s of deleted components left out (Undo the deletion to get them "
-                "back; the next change drops them for good)." % (gone, "" if gone == 1 else "s")
+                trn(
+                    "{n} action of deleted components left out (Undo the deletion to get them "
+                    "back; the next change drops them for good).",
+                    "{n} actions of deleted components left out (Undo the deletion to get them "
+                    "back; the next change drops them for good).",
+                    gone,
+                )
             )
         elif STATE["note"].endswith("for good)."):
             STATE["note"] = ""
@@ -437,8 +443,8 @@ def play():
     length = duration(doc)
     if length <= 0.0:
         commands.tell(
-            "There is nothing to play yet: move the playhead past 0 and transform or explode "
-            "a component."
+            tr("There is nothing to play yet: move the playhead past 0 and transform or explode "
+            "a component.")
         )
         return False
     start = playhead(doc)
@@ -696,7 +702,7 @@ def _watch_camera(doc):
         )
         if not has_views:
             return  # (nothing recorded yet: the view is just the view)
-    edit("View", lambda b: core.record_view(b, now, at, before=seen), doc)
+    edit(tr("View", about="noun: how the model is looked at"), lambda b: core.record_view(b, now, at, before=seen), doc)
     log("animation: view recorded at %.2f s" % at)
 
 
@@ -725,7 +731,7 @@ def enter_workspace():
     try:
         doc = _doc()
         if doc is None:
-            commands.tell("Open a design first: the Animation workspace works on a design.")
+            commands.tell(tr("Open a design first: the Animation workspace works on a design."))
             return False
         if in_workspace(doc) and STATE["on"]:
             return True
@@ -968,8 +974,8 @@ def _put_design_step_back(doc_name, step):
             return
         doc.redo()
         commands.tell(
-            "Nothing more of the animation to undo. The next step back is the design's "
-            '("%s"): go to the Design workspace to undo it.' % step
+            tr("Nothing more of the animation to undo. The next step back is the design's "
+            '("{step}"): go to the Design workspace to undo it.', step=known_text(step))
         )
         log("animation: an undo of the design step %s was put back" % step)
         refresh()
@@ -1075,9 +1081,9 @@ def selected_components(doc=None):
 # -- commands ---------------------------------------------------------------------------------
 # What is said in the headset, where the timeline is not on the screen but on a panel of the left
 # hand (docs/fission180/vr-view.md)
-HEADSET_TIMELINE = "X on the left controller shows the animation's timeline: Play, the playhead and the storyboards."
-HEADSET_COMPONENTS = "Its button is on the animation's timeline: X on the left controller."
-HEADSET_VIEW = (
+HEADSET_TIMELINE = tr("X on the left controller shows the animation's timeline: Play, the playhead and the storyboards.")
+HEADSET_COMPONENTS = tr("Its button is on the animation's timeline: X on the left controller.")
+HEADSET_VIEW = tr(
     "In the headset your head is the view, so nothing of it is recorded: View actions are made in "
     "Fission's window on a PC."
 )
@@ -1087,7 +1093,7 @@ def _ready():
     """The design in the workspace with no other command open, or None after saying why."""
     doc = _doc()
     if doc is None:
-        commands.tell("Open a design first.")
+        commands.tell(tr("Open a design first."))
         return None
     if not in_workspace(doc) and not enter_workspace():
         return None
@@ -1157,8 +1163,11 @@ def _make_components(doc_name):
     log("made %d components from bodies for the animation" % len(parts))
     if parts:
         commands.tell(
-            "%d component%s made: select %s and animate."
-            % (len(parts), "" if len(parts) == 1 else "s", "them" if len(parts) > 1 else "it")
+            trn(
+                "{n} component made: select it and animate.",
+                "{n} components made: select them and animate.",
+                len(parts),
+            )
         )
     if in_workspace(doc):
         refresh(camera=False)
@@ -1207,8 +1216,8 @@ def restore_home_command():
     picked = selected_components(doc)
     if not picked:
         commands.tell(
-            "Select the components to send home first (click them in the view or in the "
-            "browser), then Restore Home."
+            tr("Select the components to send home first (click them in the view or in the "
+            "browser), then Restore Home.")
         )
         return
     if not commands.finish_open_dialog():
@@ -1216,11 +1225,13 @@ def restore_home_command():
     made = call(animation.restore_home, doc, current(doc), playhead(doc), picked)
     if made is not None:
         Gui.Selection.clearSelection()
+        names = ", ".join(c.Label for c in picked)
         note(
-            "%s back home%s."
-            % (
-                ", ".join(c.Label for c in picked),
-                "" if made else " (in the scratch zone: the storyboard starts that way)",
+            tr("{components} back home.", components=names)
+            if made
+            else tr(
+                "{components} back home (in the scratch zone: the storyboard starts that way).",
+                components=names,
             )
         )
 
@@ -1232,8 +1243,8 @@ def show_hide_command():
     picked = selected_components(doc)
     if not picked:
         commands.tell(
-            "Select the components to show or hide first (click them in the view or in the "
-            "browser), then Show/Hide."
+            tr("Select the components to show or hide first (click them in the view or in the "
+            "browser), then Show/Hide.")
         )
         return
     if not commands.finish_open_dialog():
@@ -1247,13 +1258,17 @@ def show_hide(doc, comps, show=None):
         return None
     Gui.Selection.clearSelection()
     if not made:
-        commands.tell("Nothing to change: already that way at this time.")
+        commands.tell(tr("Nothing to change: already that way at this time."))
     elif in_scratch(doc):
-        note("In the scratch zone: the storyboard starts with that shown / hidden.")
+        note(tr("In the scratch zone: the storyboard starts with that shown / hidden."))
     else:
         note(
-            "%d visibility action%s at %s."
-            % (len(made), "" if len(made) == 1 else "s", core.time_text(playhead(doc)))
+            trn(
+                "{n} visibility action at {time}.",
+                "{n} visibility actions at {time}.",
+                len(made),
+                time=core.time_text(playhead(doc)),
+            )
         )
     return made
 
@@ -1276,9 +1291,9 @@ def view_command():
         return
     set_recording(not STATE["recording"])
     commands.tell(
-        "View is on: changes of the view are recorded as View actions (past the scratch " "zone)."
+        tr("View is on: changes of the view are recorded as View actions (past the scratch zone).")
         if STATE["recording"]
-        else "View is off: orbit, pan and zoom freely, nothing is recorded."
+        else tr("View is off: orbit, pan and zoom freely, nothing is recorded.")
     )
 
 
@@ -1315,16 +1330,16 @@ class _Command:
 
 
 class WorkspaceCommand(_Command):
-    label = "Animation"
-    tip = "Switch to the Animation workspace: exploded views and assembly animations"
+    label = tr("Animation")
+    tip = tr("Switch to the Animation workspace: exploded views and assembly animations")
 
     def run(self):
         enter_workspace()
 
 
 class NewStoryboardCommand(_Command):
-    label = "New Storyboard"
-    tip = "Add a storyboard: a clean one, or one that starts where the previous one ends"
+    label = tr("New Storyboard")
+    tip = tr("Add a storyboard: a clean one, or one that starts where the previous one ends")
     icon = "anim_storyboard"
 
     def run(self):
@@ -1332,8 +1347,8 @@ class NewStoryboardCommand(_Command):
 
 
 class TransformCommand(_Command):
-    label = "Transform Components"
-    tip = "Move or turn components; past the scratch zone it is recorded at the playhead"
+    label = tr("Transform Components")
+    tip = tr("Move or turn components; past the scratch zone it is recorded at the playhead")
     icon = "anim_transform"
 
     def run(self):
@@ -1341,8 +1356,8 @@ class TransformCommand(_Command):
 
 
 class RestoreHomeCommand(_Command):
-    label = "Restore Home"
-    tip = "Send the selected components back to where the design has them"
+    label = tr("Restore Home")
+    tip = tr("Send the selected components back to where the design has them")
     icon = "anim_home"
 
     def run(self):
@@ -1350,8 +1365,8 @@ class RestoreHomeCommand(_Command):
 
 
 class ExplodeOneCommand(_Command):
-    label = "Auto Explode: One Level"
-    tip = "Move the components of the selected assembly apart (subassemblies stay whole)"
+    label = tr("Auto Explode: One Level")
+    tip = tr("Move the components of the selected assembly apart (subassemblies stay whole)")
     icon = "anim_explode_one"
 
     def run(self):
@@ -1359,8 +1374,8 @@ class ExplodeOneCommand(_Command):
 
 
 class ExplodeAllCommand(_Command):
-    label = "Auto Explode: All Levels"
-    tip = "Move the components apart, and the parts of every subassembly too"
+    label = tr("Auto Explode: All Levels")
+    tip = tr("Move the components apart, and the parts of every subassembly too")
     icon = "anim_explode_all"
 
     def run(self):
@@ -1368,8 +1383,8 @@ class ExplodeAllCommand(_Command):
 
 
 class ManualExplodeCommand(_Command):
-    label = "Manual Explode"
-    tip = "Pick components and the axis each explodes along"
+    label = tr("Manual Explode")
+    tip = tr("Pick components and the axis each explodes along")
     icon = "anim_explode_manual"
 
     def run(self):
@@ -1377,8 +1392,8 @@ class ManualExplodeCommand(_Command):
 
 
 class ShowHideCommand(_Command):
-    label = "Show/Hide"
-    tip = "Show or hide the selected components at the playhead"
+    label = tr("Show/Hide")
+    tip = tr("Show or hide the selected components at the playhead")
     icon = "anim_showhide"
 
     def run(self):
@@ -1386,8 +1401,8 @@ class ShowHideCommand(_Command):
 
 
 class CalloutCommand(_Command):
-    label = "Create Callout"
-    tip = "A text note pinned to a point of a component, shown from the playhead on"
+    label = tr("Create Callout")
+    tip = tr("A text note pinned to a point of a component, shown from the playhead on")
     icon = "anim_callout"
 
     def run(self):
@@ -1395,8 +1410,8 @@ class CalloutCommand(_Command):
 
 
 class ViewCommand(_Command):
-    label = "View"
-    tip = "On: view changes are recorded as View actions. Off: nothing of the view is recorded"
+    label = tr("View", about="noun: how the model is looked at")
+    tip = tr("On: view changes are recorded as View actions. Off: nothing of the view is recorded")
     icon = "anim_view"
 
     def run(self):
@@ -1404,8 +1419,8 @@ class ViewCommand(_Command):
 
 
 class PublishVideoCommand(_Command):
-    label = "Publish Video"
-    tip = "Save the storyboard (or all of them) as a video file"
+    label = tr("Publish Video")
+    tip = tr("Save the storyboard (or all of them) as a video file")
     icon = "anim_publish"
 
     def run(self):
@@ -1413,8 +1428,8 @@ class PublishVideoCommand(_Command):
 
 
 class PlayCommand(_Command):
-    label = "Play Storyboard"
-    tip = "Play the storyboard from the playhead, or pause it"
+    label = tr("Play Storyboard")
+    tip = tr("Play the storyboard from the playhead, or pause it")
     icon = "anim_play"
 
     def run(self):

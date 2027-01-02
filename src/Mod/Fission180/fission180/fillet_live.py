@@ -105,7 +105,7 @@ def plan(info, spec, groups, refs2=(), features=(), features2=()):
             if not fillet_section.sweeps(info.shape, int(name[4:]), every):
                 # an edge the exact solid refuses at every size: no picture of a round that
                 # never comes (Luca, 2026-12-18: a picture over his tapered prism, refused)
-                raise ValueError("an Asymmetric round cannot be swept along %s" % name)
+                raise ValueError("an Asymmetric round cannot be swept along %s" % name)  # no-tr
             out.append((name, {"kind": "conic", "row": i, "d1": face}))
         taken.update(sides)
     for name, i, wanted in fillet_sets._claims(info, rows, groups, taken):
@@ -202,7 +202,7 @@ class _Edge:
         edge = blend.element(info.shape, name)
         faces = info.faces_of(name)
         if edge is None or len(faces) != 2:
-            raise ValueError("%s has no two faces" % name)
+            raise ValueError("%s has no two faces" % name)  # no-tr
         self.name, self.size = name, size
         orientations = [blend.orientation_in(f, edge) for f in faces]
         t0, t1 = edge.FirstParameter, edge.LastParameter
@@ -272,7 +272,7 @@ class _Edge:
             self.fractions.append(f)
             self.dirs.append(dirs)
         if len(self.points) < 2:
-            raise ValueError("%s: no corner to round" % name)
+            raise ValueError("%s: no corner to round" % name)  # no-tr
         self.faces = faces  # (info.faces_of's order: face 0, face 1)
         self.cols = steps + 1
         self.convex = kinds.pop() if len(kinds) == 1 else None
@@ -346,7 +346,7 @@ class Picture:
 
     def __init__(self, info, spec, groups, refs2=(), features=(), features2=(), placement=None):
         if _np is None:
-            raise ValueError("numpy is not available")
+            raise ValueError("numpy is not available")  # no-tr
         self.kind = spec.get("kind", "fillet")
         self.placement = placement
         diag = self.diag = max(info.shape.BoundBox.DiagonalLength, 1e-3)
@@ -359,7 +359,7 @@ class Picture:
             except ValueError:
                 continue
         if not self.edges:
-            raise ValueError("nothing to draw")
+            raise ValueError("nothing to draw")  # no-tr
         self._mitres()
         self._index()
         # what no solid can have (trouble): the part's box (live_stop.part_box), the bands'
@@ -384,7 +384,7 @@ class Picture:
                 if core.norm(core.sub(point, opoint)) > self.tol * 10.0:
                     continue
                 if None not in (edge.convex, other.convex) and edge.convex != other.convex:
-                    raise ValueError("an inside corner and an outside edge meet: no picture")
+                    raise ValueError("an inside corner and an outside edge meet: no picture")  # no-tr
                 plane = core.mitre(point, away, oaway)
                 if plane is not None:
                     edge.planes.append((plane, list(rows)))
@@ -418,7 +418,7 @@ class Picture:
             return spec
         sets = spec.get("sets", [])
         if row >= len(sets):
-            raise ValueError("the selection set is gone")
+            raise ValueError("the selection set is gone")  # no-tr
         return sets[row]
 
     def _radii(self, spec, e):
@@ -430,12 +430,12 @@ class Picture:
         elif kind == "chord":
             half = _np.sin(e.turn / 2.0)
             if (half < 1e-6).any():
-                raise ValueError("tangent faces")
+                raise ValueError("tangent faces")  # no-tr
             r = float(data.get("chord", 1.0)) / (2.0 * half)
         elif kind == "variable":
             layout = e.size.get("layout")
             if layout is None:
-                raise ValueError("the edges of this set cannot be laid out")
+                raise ValueError("the edges of this set cannot be laid out")  # no-tr
             laws = fillet_core.run_laws(
                 data.get("start", 1.0),
                 data.get("end", 1.0),
@@ -449,7 +449,7 @@ class Picture:
         else:
             r = _np.full(n, float(data.get("radius", 1.0)))
         if (r <= 0).any() or not _np.isfinite(r).all():
-            raise ValueError("a radius must be more than 0")
+            raise ValueError("a radius must be more than 0")  # no-tr
         return r
 
     def _distances(self, spec, e):
@@ -459,19 +459,19 @@ class Picture:
         n = len(e.points)
         d1 = float(data.get("distance", 1.0))
         if d1 <= 0:
-            raise ValueError("a distance must be more than 0")
+            raise ValueError("a distance must be more than 0")  # no-tr
         first = _np.full(n, d1)
         if ctype == "two":
             d2 = float(data.get("distance2", d1))
             if d2 <= 0:
-                raise ValueError("a distance must be more than 0")
+                raise ValueError("a distance must be more than 0")  # no-tr
             second = _np.full(n, d2)
         elif ctype == "angle":
             a = math.radians(float(data.get("angle", 45.0)))
             gamma = math.pi - e.turn
             far = _np.sin(gamma + a)
             if not 0.0 < a < math.pi or (a + gamma >= math.pi - 1e-9).any() or (far <= 1e-9).any():
-                raise ValueError("the bevel never reaches the other face")
+                raise ValueError("the bevel never reaches the other face")  # no-tr
             second = d1 * math.sin(a) / far
         else:
             second = first
@@ -485,7 +485,7 @@ class Picture:
         d1 = float(data.get("distance", 1.0))
         d2 = float(data.get("distance2", d1))
         if d1 <= 0 or d2 <= 0:
-            raise ValueError("a distance must be more than 0")
+            raise ValueError("a distance must be more than 0")  # no-tr
         return (d1, d2) if e.d1_index == 0 else (d2, d1)
 
     @staticmethod
@@ -534,7 +534,7 @@ class Picture:
             if e.room is not None:
                 for k in (0, 1):
                     if _np.max(reach[k]) > e.room[k] * (1.0 + 1e-6) + 1e-9:
-                        raise ValueError("an inside corner's band runs past a rim")
+                        raise ValueError("an inside corner's band runs past a rim")  # no-tr
             moved = self._cut(e, pts)
             bands.append((pts, moved, reach))
         self._memo = (key, bands)
@@ -720,18 +720,18 @@ class Picture:
             where, origins, normals = self._keeps
             side = _np.einsum("ij,ij->i", flat[where] - origins, normals)
             if (side < -self.tol * 10.0).any():
-                return "a band is cut into less than nothing at its corners"
+                return "a band is cut into less than nothing at its corners"  # no-tr
         moved = _np.concatenate([mv.reshape(-1) for _p, mv, _r in bands], axis=0)
         if self._rails.turned(flat, skip=moved):
-            return "a band's line turns back on itself"
+            return "a band's line turns back on itself"  # no-tr
         mine, lo, hi, frac, dist = self._hits
         if len(mine):
             reach = _np.concatenate([r[k] for _p, _m, r in bands for k in (0, 1)])
             theirs = reach[lo] * (1.0 - frac) + reach[hi] * frac
             if (reach[mine] + theirs > dist * (1.0 + 1e-6) + self.tol * 10.0).any():
-                return "two bands run into each other"
+                return "two bands run into each other"  # no-tr
         if live_stop.outside_box(flat, self.box, self.margin):
-            return "a band leaves the part"
+            return "a band leaves the part"  # no-tr
         return None
 
     def _place(self, pts):
@@ -846,7 +846,7 @@ class Overlay:
         makes no band, or nothing on the way can be drawn (the caller hides the picture)."""
         drawn = self.stop.at(spec, self._possible, start)
         if drawn is None:
-            raise ValueError("no size on the way can be drawn")
+            raise ValueError("no size on the way can be drawn")  # no-tr
         if self.shown and self.spec is not None and drawn is not spec and drawn == self.spec:
             return  # (held where the picture stops: it is drawn already)
         spec = drawn

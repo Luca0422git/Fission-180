@@ -31,8 +31,9 @@ import FreeCAD as App
 
 from . import change_log, log, warn
 from . import sketch_infer_core as icore
+from .i18n import tfmt, tr
 
-PARAM = ("User parameter:BaseApp/Preferences/Mod/Fission180/SketchInference", "ProjectOnReference")
+PARAM = ("User parameter:BaseApp/Preferences/Mod/Fission180/SketchInference", "ProjectOnReference")  # no-tr
 
 
 def enabled():
@@ -298,18 +299,25 @@ def project_under(session, pos, title="Sketch", corners_only=False):
         added = len(sketch.ExternalGeo) - before
         sketch_constrain_tools.end_step(doc, abort=not added)
     except ValueError as exc:
-        _tell("%s: %s" % (title, exc))
+        _tell(tfmt("{tool}: {error}", tool=title, error=str(exc)))
         return 0
     except Exception as exc:
         warn("%s: the %s under the pointer was not projected: %s" % (title, sub, exc))
         _tell(
-            "%s: that %s of %s could not be projected into the sketch (%s). Try SKETCH > "
-            "CREATE > Project (P)."
-            % (
-                title,
-                "edge" if sub.startswith("Edge") else "corner",
-                obj.Label,
-                str(exc).splitlines()[0] if str(exc) else "error",
+            tr(
+                "{tool}: that edge of {step} could not be projected into the sketch ({error}). Try SKETCH > "
+                "CREATE > Project (P).",
+                tool=title,
+                step=obj.Label,
+                error=_first_line(exc),
+            )
+            if sub.startswith("Edge")
+            else tr(
+                "{tool}: that corner of {step} could not be projected into the sketch ({error}). Try SKETCH > "
+                "CREATE > Project (P).",
+                tool=title,
+                step=obj.Label,
+                error=_first_line(exc),
             )
         )
         return 0
@@ -327,6 +335,15 @@ def project_under(session, pos, title="Sketch", corners_only=False):
             % (title, sub, obj.Label)
         )
     return added
+
+
+def _first_line(exc):
+    """What went wrong, in one line (whole when it is one: a cut text loses its translation)."""
+    text = str(exc)
+    if not text:
+        return tr("error")
+    lines = text.splitlines()
+    return text if lines[0] == text else lines[0]
 
 
 def _tell(text):

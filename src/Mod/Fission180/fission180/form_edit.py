@@ -13,12 +13,13 @@ import numpy as np
 
 from . import form_cage as fc
 from . import form_pick
+from .i18n import tr
 
 NONE = {**{("move", i): 0.0 for i in range(3)}, **{("turn", i): 0.0 for i in range(3)},
         **{("scale", i): 1.0 for i in range(3)}}  # fmt: skip
-WORLD, VIEW, SELECTION, LOCAL = SPACES = ("World Space", "View Space", "Selection Space", "Local Per Entity")
-EXTENTS = ("Distance", "Face Count")
-TRANSITIONS = ("Smooth", "Linear", "Bulge")
+WORLD, VIEW, SELECTION, LOCAL = SPACES = (tr("World Space"), tr("View Space"), tr("Selection Space"), tr("Local Per Entity"))
+EXTENTS = (tr("Distance"), tr("Face Count"))
+TRANSITIONS = (tr("Smooth", about="transition: not sudden"), tr("Linear"), tr("Bulge"))
 
 
 class Frame:
@@ -266,9 +267,9 @@ def extrude(cage, picks, keep_creases=False):
         return _lift(cage, faces, keep_creases)
     if edges:
         if any(e not in rim for e in edges):
-            raise fc.FormError("Only faces, or edges on an open rim, can be pulled into new faces.")
+            raise fc.FormError(tr("Only faces, or edges on an open rim, can be pulled into new faces."))
         return _hem(cage, edges, keep_creases)
-    raise fc.FormError("Pick faces, or edges on an open rim, to pull new faces out of.")
+    raise fc.FormError(tr("Pick faces, or edges on an open rim, to pull new faces out of."))
 
 
 def _lift(cage, faces, keep_creases):
@@ -280,7 +281,7 @@ def _lift(cage, faces, keep_creases):
             sides.setdefault(fc.edge(a, b), []).append((a, b))
     border = [ways[0] for e, ways in sides.items() if len(ways) == 1]
     if not border:
-        raise fc.FormError("The whole body is picked: there is nothing to pull it out of.")
+        raise fc.FormError(tr("The whole body is picked: there is nothing to pull it out of."))
     points = cage.points.tolist()
     top = {}  # (picked face, old point) -> its copy that goes along
     for p in sorted({p for way in border for p in way}):

@@ -57,7 +57,7 @@ class Faces:
             return NotImplemented
 
     def __repr__(self):
-        return "Faces(%s)" % (list(self) if len(self) < 20 else "%d of them" % len(self))
+        return "Faces(%s)" % (list(self) if len(self) < 20 else "%d of them" % len(self))  # no-tr
 
     def joined(self, more, remove=False):
         """These and `more`, or without them; this very object when that changes nothing."""

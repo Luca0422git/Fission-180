@@ -8,6 +8,7 @@ from . import commands, configurations_repair as cr
 from . import ui_icon, warn
 from .compat import QtCore, QtWidgets
 from .parameters_ui import ERROR_STYLE
+from .i18n import tr
 
 _open = {"dialog": None}
 
@@ -17,27 +18,29 @@ class RepairDialog(QtWidgets.QDialog):
         super().__init__(Gui.getMainWindow())
         self.doc = doc
         self.setObjectName("Fission180RepairConfigurations")
-        self.setWindowTitle("Repair Configuration Table")
+        self.setWindowTitle(tr("Repair Configuration Table"))
         self.setWindowIcon(ui_icon("configuration_table"))
         self.setModal(True)
         self.resize(560, 380)
         layout = QtWidgets.QVBoxLayout(self)
         head = QtWidgets.QLabel(
-            "The configuration table of this design is damaged. Repair keeps what can still be read; the "
-            "part you see now is not touched. An older saved version of the design may have the table whole."
+            tr(
+                "The configuration table of this design is damaged. Repair keeps what can still be read; the "
+                "part you see now is not touched. An older saved version of the design may have the table whole."
+            )
         )
         head.setWordWrap(True)
         layout.addWidget(head)
-        kept = QtWidgets.QLabel("Can be kept: %s" % found.kept)
+        kept = QtWidgets.QLabel(tr("Can be kept: {what}", what=found.kept))
         kept.setObjectName("Fission180RepairConfigurationsKept")
         kept.setTextFormat(QtCore.Qt.PlainText)
         kept.setWordWrap(True)
         layout.addWidget(kept)
-        layout.addWidget(QtWidgets.QLabel("Lost:"))
+        layout.addWidget(QtWidgets.QLabel(tr("Lost:")))
         self.list = QtWidgets.QListWidget()
         self.list.setObjectName("Fission180RepairConfigurationsLost")
         self.list.setWordWrap(True)
-        self.list.addItems(found.lost or ["Nothing"])
+        self.list.addItems(found.lost or [tr("Nothing")])
         layout.addWidget(self.list, 1)
         self.message = QtWidgets.QLabel("")
         self.message.setWordWrap(True)
@@ -46,7 +49,7 @@ class RepairDialog(QtWidgets.QDialog):
         self.buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
         )
-        self.buttons.button(QtWidgets.QDialogButtonBox.Ok).setText("Repair")
+        self.buttons.button(QtWidgets.QDialogButtonBox.Ok).setText(tr("Repair"))
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
         layout.addWidget(self.buttons)
@@ -56,7 +59,7 @@ class RepairDialog(QtWidgets.QDialog):
             cr.repair(self.doc)
         except Exception as exc:
             warn("configurations: Repair: %s" % exc)
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return
         super().accept()
         from . import configurations_ui
@@ -75,8 +78,11 @@ def open_repair(doc):
         return None
     if found.newer:
         commands.tell(
-            "The configuration table of this design cannot be read here: %s. Update Fission 180 to use "
-            "it; it is left as it is." % found.newer
+            tr(
+                "The configuration table of this design cannot be read here: {reason}. Update Fission 180 to use "
+                "it; it is left as it is.",
+                reason=found.newer,
+            )
         )
         return None
     _open["dialog"] = RepairDialog(doc, found)

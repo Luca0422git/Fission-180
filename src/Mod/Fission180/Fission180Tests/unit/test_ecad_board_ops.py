@@ -197,7 +197,7 @@ def test_layers_two_and_four(design):
     assert names == ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"] == design.board.copper
     assert sum(one.thickness for one in design.board.stack) == design.board.thickness == 1_600_000
     ops.add_track(design, [(0, 0), (MM, 0)], "In1.Cu", net="A")
-    with pytest.raises(ops.BoardError, match="1 things on In1.Cu and In2.Cu"):
+    with pytest.raises(ops.BoardError, match="1 thing on In1.Cu and In2.Cu"):
         ops.set_layer_count(design, 2)
     ops.rip_up(design, all=True)
     assert ops.set_layer_count(design, 2) == ["F.Cu", "B.Cu"]

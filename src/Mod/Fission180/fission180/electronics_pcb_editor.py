@@ -23,6 +23,7 @@ from .ecad.model import Fact
 from .electronics_canvas import Canvas, EditorPage, length_text
 from .electronics_pcb_draw import title
 from .electronics_pcb_panels import MIXED, Errors, Inspector, Layers, Row
+from .i18n import known_text, tfmt, tjoin, tr, trn
 
 MM = 1_000_000
 SECTIONS = ("board", "board_footprints", "board_tracks", "board_vias", "board_zones", "board_graphics")
@@ -30,11 +31,15 @@ GRIDS_MM = [("1 mm", MM, 500_000), ("0.5 mm", 500_000, 100_000), ("0.25 mm", 250
             ("50 mil", 1_270_000, 635_000), ("25 mil", 635_000, 127_000)]
 GRIDS_INCH = [("100 mil", 2_540_000, 1_270_000), ("50 mil", 1_270_000, 254_000), ("25 mil", 635_000, 127_000), ("10 mil", 254_000, 25_400),
               ("5 mil", 127_000, 25_400), ("0.5 mm", 500_000, 100_000)]
-KINDS = {"footprint": "part", "track": "trace", "via": "via", "zone": "pour", "graphic": "drawing", "field": "text"}
+KINDS = {"footprint": tr("Part"), "track": tr("Trace"), "via": tr("Via"), "zone": tr("Pour"), "graphic": tr("Drawing", about="something drawn"), "field": tr("Text")}
 
 
-def many(count, word):
-    return "%d %s%s" % (count, word, "" if count == 1 else "s")
+def many(count, kind):
+    """ "1 part", "3 traces"."""
+    return {
+        "footprint": trn("{n} part", "{n} parts", count), "track": trn("{n} trace", "{n} traces", count), "via": trn("{n} via", "{n} vias", count),
+        "zone": trn("{n} pour", "{n} pours", count), "graphic": trn("{n} drawing", "{n} drawings", count), "field": trn("{n} text", "{n} texts", count),
+    }[kind]
 
 
 class BoardEditor(EditorPage):
@@ -86,7 +91,7 @@ class BoardEditor(EditorPage):
         self.on_layer = QtWidgets.QComboBox(self.foot)
         self.on_layer.setObjectName("Fission180PcbActiveLayer")
         self.on_layer.setFocusPolicy(QtCore.Qt.NoFocus)
-        self.on_layer.setToolTip("The active layer: new traces and pours go there")
+        self.on_layer.setToolTip(tr("The active layer: new traces and pours go there"))
         self.on_layer.activated.connect(lambda _n: self.set_active(self.on_layer.currentData()))
         self.line.insertWidget(1, self.on_layer)
         self.line.addWidget(self.count)
@@ -103,9 +108,9 @@ class BoardEditor(EditorPage):
         self.canvas.opened.connect(self._opened)
         self.canvas.tool_changed.connect(lambda _tool: (self.canvas.hover(None), self.options_changed()))
         self.canvas.hovered.connect(self._hovered)
-        self.inspector = self.add_panel("Inspector", Inspector(self))
-        self.layers = self.add_panel("Layers", Layers(self))
-        self.errors = self.add_panel("Errors", Errors(self))
+        self.inspector = self.add_panel(tr("Inspector"), Inspector(self))
+        self.layers = self.add_panel(tr("Layers"), Layers(self))
+        self.errors = self.add_panel(tr("Errors"), Errors(self))
         self.show_panel(self.layers)
         self.options_changed()
 
@@ -301,7 +306,7 @@ class BoardEditor(EditorPage):
         self.marks = self.live.moved(changed, update=False)
         errors = [one for one in self.marks if one.severity == "error"]
         if errors:
-            self._wrong_said = errors[0].text + ("   (and %d more)" % (len(errors) - 1) if len(errors) > 1 else "")
+            self._wrong_said = tfmt("{error}   {more}", error=errors[0].text, more=tr("(and {count} more)", count=len(errors) - 1)) if len(errors) > 1 else errors[0].text
             self.say(self._wrong_said)
 
     def _unsay(self):
@@ -411,7 +416,8 @@ class BoardEditor(EditorPage):
 
     def _counted(self):
         count = self.open_count
-        self.count.setText("%d unrouted" % count if count else "All routed" if self.live.wires.nets() else "")
+        self.count.setText(tr("{count} unrouted", count=count) if count else tr("All routed") if self.live.wires.nets() else "")
+        self.count.setToolTip(self.count.text())  # (a narrow panel cuts it off)
 
     def say(self, text):
         self.canvas.tell(text)
@@ -523,7 +529,7 @@ class BoardEditor(EditorPage):
             self.canvas.turn_over(below)
             self._layer_box()
             self._arrange()
-            self.say(Fact("The board from below." if below else "The board from above."))
+            self.say(Fact(tr("The board from below.") if below else tr("The board from above.")))
 
     # --------------------------------------------------------------------------------------------- selection
     def _chosen(self, keys):
@@ -568,17 +574,18 @@ class BoardEditor(EditorPage):
             at = self.canvas.at
             found = board_ops.pad_at(self.design, *at) if at else None
             if found and found[0] is one:
-                words += "   pad %s%s" % (found[1].number, ", " + found[1].net if found[1].net else "")
+                words = tfmt("{part}   {pad}", part=words, pad=tr("pad {number}", number=found[1].number))
+                words = tfmt("{pad}, {net}", pad=words, net=found[1].net) if found[1].net else words
             return words
         if kind == "track":
-            return "Trace   %s   %s wide   %s" % (one.net or "no net", self._length(one.width), title(self.board, one.layer))
+            return tr("Trace   {net}   {width} wide   {layer}", net=one.net or tr("no net"), width=self._length(one.width), layer=title(self.board, one.layer))
         if kind == "via":
-            return "Via   %s   %s, hole %s" % (one.net or "no net", self._length(one.size), self._length(one.drill))
+            return tr("Via   {net}   {size}, hole {drill}", net=one.net or tr("no net"), size=self._length(one.size), drill=self._length(one.drill))
         if kind == "zone":
-            return "Keep-out %s" % one.name if one.keepout else "Pour   %s   %s" % (
-                one.net or "no net", ", ".join(title(self.board, n) for n in one.layers))
+            return tr("Keep-out {name}", name=one.name) if one.keepout else tr(
+                "Pour   {net}   {layers}", net=one.net or tr("no net"), layers=tjoin(", ", [title(self.board, n) for n in one.layers]))
         if kind == "field":
-            return "%s of %s" % (key[2], one.reference)
+            return tr("{field} of {part}", field=known_text(key[2]), part=one.reference)
         return title(self.board, one.layer)
 
     def _length(self, nm):
@@ -640,44 +647,44 @@ class BoardEditor(EditorPage):
         if self.canvas.tool is not self.canvas.idle:
             return []
         if keys:
-            add("Move\tM", "", lambda: self.start_move())
+            add(tr("Move") + "\tM", "", lambda: self.start_move())
             parts = bool(kinds & {"footprint", "field"})
-            add("Rotate 90\u00b0", "", lambda: self.turn_chosen(90))
+            add(tr("Rotate 90\u00b0"), "", lambda: self.turn_chosen(90))
             if parts:
-                add("Turn Over to the Other Side", "", self.flip_chosen)
+                add(tr("Turn Over to the Other Side"), "", self.flip_chosen)
                 if command("replace"):
-                    add("Replace...", "", command("replace"))
+                    add(tr("Replace..."), "", command("replace"))
             if kinds <= {"track", "via"}:
-                add("Ripup\tU", "", lambda: self.rip_up(self.chosen_uids()))
-                add("Ripup from Pad to Pad", "", lambda: self.rip_up(self.chosen_uids(), "path"))
-                add("Ripup the Whole Net", "", lambda: self.rip_up(self.chosen_uids(), "net"))
+                add(tr("Ripup") + "\tU", "", lambda: self.rip_up(self.chosen_uids()))
+                add(tr("Ripup from Pad to Pad"), "", lambda: self.rip_up(self.chosen_uids(), "path"))
+                add(tr("Ripup the Whole Net"), "", lambda: self.rip_up(self.chosen_uids(), "net"))
             if kinds == {"track"} and len(keys) == 1:
-                add("Split Here", "", lambda: self.split_at(keys[0], x, y))
+                add(tr("Split Here"), "", lambda: self.split_at(keys[0], x, y))
             if kinds == {"zone"} and len(keys) == 1 and self.on_open:
-                add("Pour Settings...", "", lambda: self.on_open("zone", self.thing(keys[0])))
+                add(tr("Pour Settings..."), "", lambda: self.on_open("zone", self.thing(keys[0])))
             things = [self.thing(key) for key in keys]
             locked = all(one is not None and one.locked for one in things)
-            add("Unlock" if locked else "Lock", "", lambda: self.lock_chosen(not locked))
+            add(tr("Unlock") if locked else tr("Lock"), "", lambda: self.lock_chosen(not locked))
             if len(self.chosen_uids()) > 1:
-                out.append(("Align", [
-                    ("Left Edges", lambda: self.align("left")), ("Right Edges", lambda: self.align("right")),
-                    ("Top Edges", lambda: self.align("top")), ("Bottom Edges", lambda: self.align("bottom")),
-                    ("Middles in a Column", lambda: self.align("middle_x")), ("Middles in a Row", lambda: self.align("middle_y")), None,
-                    ("Spread Evenly Across", lambda: self.distribute("x")), ("Spread Evenly Down", lambda: self.distribute("y")),
+                out.append((tr("Align"), [
+                    (tr("Left Edges"), lambda: self.align("left")), (tr("Right Edges"), lambda: self.align("right")),
+                    (tr("Top Edges"), lambda: self.align("top")), (tr("Bottom Edges"), lambda: self.align("bottom")),
+                    (tr("Middles in a Column"), lambda: self.align("middle_x")), (tr("Middles in a Row"), lambda: self.align("middle_y")), None,
+                    (tr("Spread Evenly Across"), lambda: self.distribute("x")), (tr("Spread Evenly Down"), lambda: self.distribute("y")),
                 ]))
-                add("Group", "", self.group_chosen)
+                add(tr("Group"), "", self.group_chosen)
             if any(set(self.chosen_uids()) & set(one.members) for one in self.board.groups):
-                add("Ungroup", "", self.ungroup_chosen)
+                add(tr("Ungroup"), "", self.ungroup_chosen)
             out.append(None)
-            add("Copy\tCtrl+C", "", self.copy_chosen)
-            add("Delete\tDel", "", self.delete_chosen)
+            add(tr("Copy") + "\tCtrl+C", "", self.copy_chosen)
+            add(tr("Delete") + "\tDel", "", self.delete_chosen)
             if parts and command("show_in_schematic"):
-                add("Show in the Schematic", "", command("show_in_schematic"))
+                add(tr("Show in the Schematic"), "", command("show_in_schematic"))
         else:
-            add("Route Manual\tR", "", self.start_route)
-            add("Paste\tCtrl+V", "", self.paste, bool(self.copied) or "Copy something on the board first.")
+            add(tr("Route Manual") + "\tR", "", self.start_route)
+            add(tr("Paste") + "\tCtrl+V", "", self.paste, bool(self.copied) or tr("Copy something on the board first."))
         out.append(None)
-        add("View from Above\tF" if self.look.below else "View from Below\tF", "", self.turn_over)
+        add(tr("View from Above") + "\tF" if self.look.below else tr("View from Below") + "\tF", "", self.turn_over)
         return out
 
     # --------------------------------------------------------------------------------------------- the commands
@@ -727,7 +734,7 @@ class BoardEditor(EditorPage):
         self.show_panel(self.inspector)
         return self.canvas.start(SliceTool(self))
 
-    def _needs(self, words="Choose something on the board first."):
+    def _needs(self, words=tr("Choose something on the board first.")):
         uids = self.chosen_uids()
         if not uids:
             self.say(words)
@@ -738,46 +745,46 @@ class BoardEditor(EditorPage):
         if isinstance(tool, tools.MoveTool) and tool.draft is not None:
             return tool._turn(degrees)
         uids = self._needs()
-        return bool(uids) and self.edit("Rotate", lambda design: board_ops.turn(design, board_ops.with_groups(design, uids), degrees))
+        return bool(uids) and self.edit(tr("Rotate"), lambda design: board_ops.turn(design, board_ops.with_groups(design, uids), degrees))
 
     def flip_chosen(self):
         tool = self.canvas.tool
         if isinstance(tool, tools.MoveTool) and tool.draft is not None:
             return tool._over()
         uids = self._needs()
-        return bool(uids) and self.edit("Flip", lambda design: board_ops.flip(design, board_ops.with_groups(design, uids)))
+        return bool(uids) and self.edit(tr("Flip", about="turn a part over to the other side of the board"), lambda design: board_ops.flip(design, board_ops.with_groups(design, uids)))
 
     def align(self, how):
         uids = self._needs()
-        return bool(uids) and self.edit("Align", lambda design: board_ops.align(design, uids, how))
+        return bool(uids) and self.edit(tr("Align"), lambda design: board_ops.align(design, uids, how))
 
     def distribute(self, way):
         uids = self._needs()
-        return bool(uids) and self.edit("Spread Evenly", lambda design: board_ops.distribute(design, uids, way))
+        return bool(uids) and self.edit(tr("Spread Evenly"), lambda design: board_ops.distribute(design, uids, way))
 
     def lock_chosen(self, on=True):
         uids = self._needs()
-        return bool(uids) and self.edit("Lock" if on else "Unlock", lambda design: board_ops.lock(design, uids, on))
+        return bool(uids) and self.edit(tr("Lock") if on else tr("Unlock"), lambda design: board_ops.lock(design, uids, on))
 
     def group_chosen(self):
         uids = self._needs()
-        return bool(uids) and self.edit("Group", lambda design: board_ops.group(design, uids))
+        return bool(uids) and self.edit(tr("Group"), lambda design: board_ops.group(design, uids))
 
     def ungroup_chosen(self):
         uids = self._needs()
-        return bool(uids) and self.edit("Ungroup", lambda design: board_ops.ungroup(design, uids))
+        return bool(uids) and self.edit(tr("Ungroup"), lambda design: board_ops.ungroup(design, uids))
 
     def delete_chosen(self):
         """Del. A trace is ripped up; a part of the schematic stays, with why."""
         keys = list(self.canvas.selection)
         if not keys:
-            return self.say("Choose something on the board first.")
+            return self.say(tr("Choose something on the board first."))
         fields = [key for key in keys if self.kind_of(key) == "field"]
         if len(fields) == len(keys):  # a part's text: it is hidden
             def hide(design):
                 return [uid for _f, uid, name in fields for uid in board_ops.set_text(design, uid, field=name, hidden=True)]
 
-            return self.edit("Hide Text", hide)
+            return self.edit(tr("Hide Text"), hide)
         uids = self.uids_of([key for key in keys if key not in fields])
         table = self.table()
         if all(table[uid][0] in ("track", "via") for uid in uids):
@@ -787,11 +794,12 @@ class BoardEditor(EditorPage):
             return board_ops.delete(design, uids)
 
         held = [table[uid][1] for uid in uids if table[uid][0] == "footprint" and board_ops.symbol_uid(self.design, table[uid][1])]
-        got = self.edit("Delete", change, quiet=bool(held))
+        got = self.edit(tr("Delete"), change, quiet=bool(held))
         if got is None and held:
-            names = ", ".join(one.reference for one in held[:4]) + (" and more" if len(held) > 4 else "")
-            self.say("%s %s in the schematic: delete %s there (Ctrl+1), and the board follows." % (
-                names, "is" if len(held) == 1 else "are", "it" if len(held) == 1 else "them"))
+            names = ", ".join(one.reference for one in held[:4])
+            if len(held) > 4:
+                names = tr("{names} and more", names=names)
+            self.say(trn("{names} is in the schematic: delete it there (Ctrl+1), and the board follows.", "{names} are in the schematic: delete them there (Ctrl+1), and the board follows.", len(held), names=names))
         return got
 
     def rip_up(self, uids, whole=""):
@@ -804,26 +812,26 @@ class BoardEditor(EditorPage):
             def of_nets(design):
                 return [one for net in nets for one in board_ops.rip_up(design, net=net)]
 
-            return self.edit("Ripup", of_nets)
-        return self.edit("Ripup", lambda design: board_ops.rip_up(design, uids))
+            return self.edit(tr("Ripup"), of_nets)
+        return self.edit(tr("Ripup"), lambda design: board_ops.rip_up(design, uids))
 
     def unroute_all(self):
         count = len(self.board.tracks) + len(self.board.vias)
         if not count:
-            return self.say("There is nothing routed.")
-        return self.edit("Unroute All", lambda design: board_ops.rip_up(design, all=True))
+            return self.say(tr("There is nothing routed."))
+        return self.edit(tr("Unroute All"), lambda design: board_ops.rip_up(design, all=True))
 
     def split_at(self, key, x, y):
-        return self.edit("Split", lambda design: board_ops.split_track(design, key, x, y))
+        return self.edit(tr("Split"), lambda design: board_ops.split_track(design, key, x, y))
 
     def lock_all(self):
         """Every part is locked, or, when all are, none."""
         uids = [one.uid for one in self.board.footprints]
         if not uids:
-            return self.say("There are no parts on the board yet.")
+            return self.say(tr("There are no parts on the board yet."))
         on = not all(one.locked for one in self.board.footprints)
-        if self.edit("Lock All" if on else "Unlock All", lambda design: board_ops.lock(design, uids, on)):
-            self.say(Fact("All parts are locked." if on else "All parts can be moved again."))
+        if self.edit(tr("Lock All") if on else tr("Unlock All"), lambda design: board_ops.lock(design, uids, on)):
+            self.say(Fact(tr("All parts are locked.") if on else tr("All parts can be moved again.")))
 
     def lock_chosen_or_not(self):
         things = [self.thing(uid) for uid in self.chosen_uids()]
@@ -835,24 +843,24 @@ class BoardEditor(EditorPage):
             for key in self.canvas.pick(x, y):
                 if self.kind_of(key) == "track":
                     return self.split_at(key, x, y)
-            return self.say("Click on a trace.")
+            return self.say(tr("Click on a trace."))
 
-        return self.canvas.start(tools.SpotTool(self, "Split", "Click on a trace where it gets a corner", put))
+        return self.canvas.start(tools.SpotTool(self, tr("Split"), tr("Click on a trace where it gets a corner"), put))
 
     def start_miter(self):
         """Corners of traces are cut off or rounded, one click each."""
         how = self.corner_kind = getattr(self, "corner_kind", None) or {"size": MM, "rounded": False}
 
         def put(x, y):
-            if self.edit("Miter", lambda design: tidy.miter(design, x, y, how["size"], how["rounded"], self.canvas.tool.reach * 2)):
-                self.say(Fact("Click the next corner."))
+            if self.edit(tr("Miter"), lambda design: tidy.miter(design, x, y, how["size"], how["rounded"], self.canvas.tool.reach * 2)):
+                self.say(Fact(tr("Click the next corner.")))
 
         def rows():
-            return [Row("Corner", "choice", how["rounded"], lambda v: how.update(rounded=v), [(False, "Straight"), (True, "Rounded")]),
-                    Row("Size", "length", how["size"], lambda v: how.update(size=v), hint="From the corner to where the cut begins")]
+            return [Row(tr("Corner", about="how a trace turns"), "choice", how["rounded"], lambda v: how.update(rounded=v), [(False, tr("Straight", about="how a corner is cut")), (True, tr("Rounded", about="how a corner is cut"))]),
+                    Row(tr("Size"), "length", how["size"], lambda v: how.update(size=v), hint=tr("From the corner to where the cut begins"))]
 
         self.show_panel(self.inspector)
-        return self.canvas.start(tools.SpotTool(self, "Miter", "Click a corner of a trace", put, rows=rows, exact=True))
+        return self.canvas.start(tools.SpotTool(self, tr("Miter"), tr("Click a corner of a trace"), put, rows=rows, exact=True))
 
     def optimize(self):
         """Pieces of traces that go straight on become one: of the chosen ones, or everywhere."""
@@ -860,10 +868,10 @@ class BoardEditor(EditorPage):
         nets = {self.thing(uid).net for uid in chosen}
         uids = [one.uid for one in self.board.tracks if one.net in nets] if chosen else None
         if not self.board.tracks:
-            return self.say("There is nothing routed yet.")
+            return self.say(tr("There is nothing routed yet."))
         trial = self.design.copy()
         if not tidy.optimize(trial, uids):
-            return self.say(Fact("There is no needless joint in %s." % ("these traces" if chosen else "the traces")))
+            return self.say(Fact(tr("There is no needless joint in these traces.") if chosen else tr("There is no needless joint in the traces.")))
         told = []
 
         def change(design):
@@ -871,25 +879,25 @@ class BoardEditor(EditorPage):
             told.append(tidy.optimize(design, uids))
             return [one.uid for one in design.board.tracks if before[one.uid] != (one.x1, one.y1, one.x2, one.y2)]
 
-        self.edit("Optimize", change)
+        self.edit(tr("Optimize"), change)
         if told:
-            self.say(Fact("%d piece%s of traces taken together. The copper is as it was." % (told[0], "" if told[0] == 1 else "s")))
+            self.say(Fact(trn("{n} piece of traces taken together. The copper is as it was.", "{n} pieces of traces taken together. The copper is as it was.", told[0])))
 
     def name_chosen(self, value=False):
         """Name (N) and Value (V)."""
         uids = self.chosen_uids()
         if len(uids) != 1:
-            return self.say("Choose one part or one trace first.")
+            return self.say(tr("Choose one part or one trace first."))
         kind, one = self.table()[uids[0]]
         if kind == "footprint":
             fields = [("field", one.uid, "Value" if value else "Reference")]
             return self.edit_text(fields[0]) if model.find_field(one, fields[0][2]) else None
         if value:
-            return self.say("Only parts have a value.")
+            return self.say(tr("Only parts have a value."))
         if kind == "graphic":
-            return self.edit_text(one.uid) if one.kind == "text" else self.say("A drawing has no name.")
+            return self.edit_text(one.uid) if one.kind == "text" else self.say(tr("A drawing has no name."))
         self.show_panel(self.inspector)
-        return self.say(Fact("Its net is %s: choose another one beside Signal." % (one.net or "not named")))
+        return self.say(Fact(tr("Its net is {net}: choose another one beside Signal.", net=one.net) if one.net else tr("Its net is not named: choose another one beside Signal.")))
 
     def show_by_name(self):
         """Show: a part or a net by its name."""
@@ -898,7 +906,7 @@ class BoardEditor(EditorPage):
             parts = [fp.uid for fp in self.board.footprints if fp.reference.lower() == words]
             nets = [net for net in self.net_names() if net.lower() in (words, "/" + words)]
             if not parts and not nets:
-                return "There is no part and no net %s on this board." % text.strip()
+                return tr("There is no part and no net {name} on this board.", name=text.strip())
             self.canvas.choose(parts)
             if parts:
                 self.canvas.go_to(self.picture.scene.box(parts))
@@ -907,11 +915,11 @@ class BoardEditor(EditorPage):
                 box = draw.join([one.box for one in self._items_of_net(nets[0])])
                 if box:
                     self.canvas.go_to(box)
-                self.say(Fact("%s is lit up. Esc puts it out." % nets[0]))
+                self.say(Fact(tr("{net} is lit up. Esc puts it out.", net=nets[0])))
             return None
 
         x1, y1, x2, y2 = self.canvas.view.box(self.canvas.width(), self.canvas.height())
-        return self.canvas.ask((x1 + x2) / 2, (y1 + y2) / 2, "", take, width=180, hint="Part or net, for example R1 or GND")
+        return self.canvas.ask((x1 + x2) / 2, (y1 + y2) / 2, "", take, width=180, hint=tr("Part or net, for example R1 or GND"))
 
     def copy_chosen(self):
         uids = self._needs()
@@ -923,12 +931,12 @@ class BoardEditor(EditorPage):
             self.say(str(exc))
             return False
         self.copied = held, board_ops.centre(self.design, uids)
-        self.say(Fact("Copied %s." % many(len(uids), "thing")))
+        self.say(Fact(trn("Copied {n} thing.", "Copied {n} things.", len(uids))))
         return True
 
     def paste(self):
         if not self.copied:
-            return self.say("Copy something on the board first.")
+            return self.say(tr("Copy something on the board first."))
         held, middle = self.copied
 
         def make():
@@ -941,7 +949,7 @@ class BoardEditor(EditorPage):
             return [one for _k, one in board_ops.everything(design.board) if one.uid not in there]
 
         try:
-            return self.canvas.start(tools.PlaceTool(self, make, "Paste", once=True))
+            return self.canvas.start(tools.PlaceTool(self, make, tr("Paste"), once=True))
         except ValueError as exc:
             self.say(str(exc))
 
@@ -949,10 +957,10 @@ class BoardEditor(EditorPage):
     def start_outline(self, shape="rectangle", radius=0, cutout=False):
         """The board's edge, or a hole through the board: "rectangle", "circle", "polygon"."""
         if self.design.link.outline and self.design.link.options.get("outline_uids") is None:
-            self.edit("Board Outline", lambda design: board_ops._outline_free(design, (), force=True))
+            self.edit(tr("Board Outline"), lambda design: board_ops._outline_free(design, (), force=True))
             return None
         how = {"radius": radius}
-        name = "Cutout" if cutout else "Board Outline"
+        name = tr("Cutout") if cutout else tr("Board Outline")
 
         def put(pieces):
             change = board_ops.add_cutout if cutout else board_ops.set_outline
@@ -965,15 +973,15 @@ class BoardEditor(EditorPage):
                 new = dict(dict(shape=shape, radius=how["radius"], cutout=cutout), **new)
                 QtCore.QTimer.singleShot(0, lambda: self.start_outline(**new))  # (not from inside the row's own signal)
 
-            out = [Row("Makes", "choice", cutout, lambda v: again(cutout=v), [(False, "The board's outline"), (True, "A cutout")]),
-                   Row("Shape", "choice", shape, lambda v: again(shape=v), [("rectangle", "Rectangle"), ("circle", "Circle"), ("polygon", "Polygon")])]
+            out = [Row(tr("Makes", about="what the tool makes: the outline or a cutout"), "choice", cutout, lambda v: again(cutout=v), [(False, tr("The board's outline")), (True, tr("A cutout"))]),
+                   Row(tr("Shape"), "choice", shape, lambda v: again(shape=v), [("rectangle", tr("Rectangle")), ("circle", tr("Circle")), ("polygon", tr("Polygon"))])]
             if shape == "rectangle":
-                out.append(Row("Corner radius", "length", how["radius"], lambda v: how.update(radius=v), hint="0: sharp corners"))
+                out.append(Row(tr("Corner radius"), "length", how["radius"], lambda v: how.update(radius=v), hint=tr("0: sharp corners")))
             linked = self.commands.get("outline_linked") if self.design.link.outline else None
             if linked:
-                return out + [Row("Follows a sketch", "info", self.design.link.options.get("sketch_label") or "yes"), Row("Break Link...", "button", None, linked)]
+                return out + [Row(tr("Follows a sketch"), "info", self.design.link.options.get("sketch_label") or tr("yes")), Row(tr("Break Link..."), "button", None, linked)]
             call = self.commands.get("outline_from_sketch")
-            return out + ([Row("From a Sketch...", "button", None, call)] if call and not cutout else [])
+            return out + ([Row(tr("From a Sketch..."), "button", None, call)] if call and not cutout else [])
 
         if shape == "circle":
             tool = tools.RoundTool(self, name, lambda x, y, r: put(board_ops.circle(x, y, r)), "Edge.Cuts", rows)
@@ -993,11 +1001,11 @@ class BoardEditor(EditorPage):
         def done(points):
             on = layers or [self.look.active]
             if keepout:
-                self.edit("Keep-out", lambda design: board_ops.add_keepout(design, points, on, keepout))
-            elif self.edit("Copper Pour", lambda design: board_ops.add_zone(design, points, on, net, **settings)):
+                self.edit(tr("Keep-out"), lambda design: board_ops.add_keepout(design, points, on, keepout))
+            elif self.edit(tr("Copper Pour"), lambda design: board_ops.add_zone(design, points, on, net, **settings)):
                 self.poured()
 
-        return self.canvas.start(tools.ShapeTool(self, "Keep-out" if keepout else "Copper Pour", done, True, (layers or [self.look.active])[0]))
+        return self.canvas.start(tools.ShapeTool(self, tr("Keep-out") if keepout else tr("Copper Pour"), done, True, (layers or [self.look.active])[0]))
 
     def poured(self):
         """A pour is new or was changed: electronics_pcb_ui fills it."""
@@ -1011,22 +1019,22 @@ class BoardEditor(EditorPage):
         def put(x, y):
             def take(words):
                 if not words.strip():
-                    return "Type the text."
-                self.edit("Text", lambda design: board_ops.add_text(design, words, x, y, how["layer"], how["height"], angle=how["angle"]))
+                    return tr("Type the text.")
+                self.edit(tr("Text"), lambda design: board_ops.add_text(design, words, x, y, how["layer"], how["height"], angle=how["angle"]))
                 return None
 
-            self.canvas.ask(x, y, text, take, width=200, hint="Text")
+            self.canvas.ask(x, y, text, take, width=200, hint=tr("Text"))
 
         def rows():
-            return [self._layer_row(how), Row("Height", "length", how["height"], lambda v: how.update(height=v)),
-                    Row("Angle", "angle", how["angle"], lambda v: how.update(angle=v))]
+            return [self._layer_row(how), Row(tr("Height"), "length", how["height"], lambda v: how.update(height=v)),
+                    Row(tr("Angle"), "angle", how["angle"], lambda v: how.update(angle=v))]
 
         self.show_panel(self.inspector)
-        return self.canvas.start(tools.SpotTool(self, "Text", "Click where the text goes", put, rows=rows))
+        return self.canvas.start(tools.SpotTool(self, tr("Text"), tr("Click where the text goes"), put, rows=rows))
 
     def _layer_row(self, how):
         names = [one.name for one in self.board.layers if one.name != "Edge.Cuts"] or ["F.SilkS", "B.SilkS"]
-        return Row("Layer", "choice", how["layer"], lambda v: (how.update(layer=v), self.look.hidden.discard(v), self._arrange()),
+        return Row(tr("Layer"), "choice", how["layer"], lambda v: (how.update(layer=v), self.look.hidden.discard(v), self._arrange()),
                    [(n, title(self.board, n)) for n in names])
 
     def start_drawing(self, kind="line", layer=None):
@@ -1037,23 +1045,23 @@ class BoardEditor(EditorPage):
             self.edit(name, lambda design: board_ops.add_graphic(design, shape, points, how["layer"], how["width"], "solid" if how["fill"] else ""))
 
         def rows():
-            out = [self._layer_row(how), Row("Line width", "length", how["width"], lambda v: how.update(width=v))]
-            return out + ([Row("Filled", "bool", how["fill"], lambda v: how.update(fill=v))] if kind not in ("line", "arc") else [])
+            out = [self._layer_row(how), Row(tr("Line width"), "length", how["width"], lambda v: how.update(width=v))]
+            return out + ([Row(tr("Filled", about="a drawn shape: its inside is filled"), "bool", how["fill"], lambda v: how.update(fill=v))] if kind not in ("line", "arc") else [])
 
         def on():
             return how["layer"]
 
         if kind == "circle":
-            tool = tools.RoundTool(self, "Circle", lambda x, y, r: add("Circle", "circle", [(x, y), (x + r, y)]), on, rows)
+            tool = tools.RoundTool(self, tr("Circle"), lambda x, y, r: add(tr("Circle"), "circle", [(x, y), (x + r, y)]), on, rows)
         elif kind == "rectangle":
-            tool = tools.BoxTool(self, "Rectangle", lambda *b: add("Rectangle", "rect", [b[:2], b[2:]]), on, rows)
+            tool = tools.BoxTool(self, tr("Rectangle"), lambda *b: add(tr("Rectangle"), "rect", [b[:2], b[2:]]), on, rows)
         elif kind == "arc":
-            tool = tools.ShapeTool(self, "Arc", lambda points: add("Arc", "arc", points), False, on, rows,
-                                   "Click where the arc starts, then a point on it, then its end", most=3)
+            tool = tools.ShapeTool(self, tr("Arc"), lambda points: add(tr("Arc"), "arc", points), False, on, rows,
+                                   tr("Click where the arc starts, then a point on it, then its end"), most=3)
         elif kind == "polygon":
-            tool = tools.ShapeTool(self, "Polygon", lambda points: add("Polygon", "poly", points), True, on, rows)
+            tool = tools.ShapeTool(self, tr("Polygon"), lambda points: add(tr("Polygon"), "poly", points), True, on, rows)
         else:
-            tool = tools.ShapeTool(self, "Line", lambda points: add("Line", "polyline" if len(points) > 2 else "line", points), False, on, rows)
+            tool = tools.ShapeTool(self, tr("Line"), lambda points: add(tr("Line"), "polyline" if len(points) > 2 else "line", points), False, on, rows)
         self.show_panel(self.inspector)
         return self.canvas.start(tool)
 
@@ -1062,19 +1070,19 @@ class BoardEditor(EditorPage):
         how = {"drill": drill, "pad": pad, "net": ""}
 
         def put(x, y):
-            self.edit("Hole", lambda design: board_ops.add_mounting_hole(design, x, y, how["drill"], how["pad"], how["net"]))
+            self.edit(tr("Hole"), lambda design: board_ops.add_mounting_hole(design, x, y, how["drill"], how["pad"], how["net"]))
 
         def ghost(x, y):
             ring = [("disc", x, y, how["pad"] / 2, "pad")] if how["pad"] else []
             return ring + [("ring", x, y, how["drill"] / 2, 60_000, "npth")]
 
         def rows():
-            return [Row("Hole", "length", how["drill"], lambda v: how.update(drill=v), hint="M3 screws: 3.2 mm"),
-                    Row("Copper ring", "length", how["pad"], lambda v: how.update(pad=v), hint="0: a bare hole"),
-                    Row("Signal", "choice", how["net"], lambda v: how.update(net=v), [("", "none")] + [(n, n) for n in self.net_names()])]
+            return [Row(tr("Hole"), "length", how["drill"], lambda v: how.update(drill=v), hint=tr("M3 screws: 3.2 mm")),
+                    Row(tr("Copper ring"), "length", how["pad"], lambda v: how.update(pad=v), hint=tr("0: a bare hole")),
+                    Row(tr("Signal"), "choice", how["net"], lambda v: how.update(net=v), [("", tr("none", about="no signal"))] + [(n, n) for n in self.net_names()])]
 
         self.show_panel(self.inspector)
-        return self.canvas.start(tools.SpotTool(self, "Hole", "Click where the hole goes", put, ghost, rows))
+        return self.canvas.start(tools.SpotTool(self, tr("Hole"), tr("Click where the hole goes"), put, ghost, rows))
 
     def edit_text(self, key):
         """A text is typed over where it stands."""
@@ -1085,7 +1093,7 @@ class BoardEditor(EditorPage):
             name = key[2] if kind == "field" else "Value"
             found = model.find_field(one, name)
             if name == "Reference" and board_ops.symbol_uid(self.design, one):
-                return self.say("%s is named in the schematic (Ctrl+1): the board follows." % one.reference)
+                return self.say(tr("{reference} is named in the schematic (Ctrl+1): the board follows.", reference=one.reference))
             if found is None:
                 return None
             uid, text = one.uid, found.value
@@ -1093,11 +1101,11 @@ class BoardEditor(EditorPage):
 
         def take(words):
             if not words.strip():
-                return "Type the text."
-            self.edit("Text", lambda design: board_ops.set_text(design, uid, words, name))
+                return tr("Type the text.")
+            self.edit(tr("Text"), lambda design: board_ops.set_text(design, uid, words, name))
             return None
 
-        return self.canvas.ask(x, y, text, take, width=160, hint=name or "Text")
+        return self.canvas.ask(x, y, text, take, width=160, hint=known_text(name) or tr("Text"))
 
     # --------------------------------------------------------------------------------------------- the check
     def check(self, progress=None, cancel=None):
@@ -1133,7 +1141,7 @@ class BoardEditor(EditorPage):
             drc.accept(design.rules, one, on)
             return []
 
-        if self.edit("Accept Finding" if on else "Report Finding Again", change, ("rules",)) is not None:
+        if self.edit(tr("Accept Finding") if on else tr("Report Finding Again"), change, ("rules",)) is not None:
             self.check()
 
     def set_severity(self, rule, level):
@@ -1141,7 +1149,7 @@ class BoardEditor(EditorPage):
             design.rules.severities[rule] = level
             return []
 
-        if self.edit("Design Rules", change, ("rules",)) is not None:
+        if self.edit(tr("Design Rules"), change, ("rules",)) is not None:
             self.check()
 
     # --------------------------------------------------------------------------------------------- the Inspector
@@ -1161,7 +1169,7 @@ class BoardEditor(EditorPage):
             if uids and tool is self.canvas.idle:
                 inspector.show_rows(self._name_of(uids, self.design), self.inspector_rows(uids))
             else:
-                inspector.show_rows("Board" if tool is self.canvas.idle else tool.name, self._board_rows() if tool is self.canvas.idle else [])
+                inspector.show_rows(tr("Board") if tool is self.canvas.idle else tool.name, self._board_rows() if tool is self.canvas.idle else [])
         except (RuntimeError, board_ops.BoardError):
             pass  # (closed, or an undo took away what was chosen: the board is read again in a moment)
         except Exception as exc:
@@ -1171,23 +1179,23 @@ class BoardEditor(EditorPage):
         found = board_ops.named(design, uids)
         if len(found) == 1:
             kind, one = found[0]
-            return one.reference or one.name if kind == "footprint" else "Keep-out" if kind == "zone" and one.keepout else KINDS[kind].capitalize()
+            return one.reference or one.name if kind == "footprint" else tr("Keep-out") if kind == "zone" and one.keepout else KINDS[kind]
         kinds = {}
         for kind, _one in found:
             kinds[kind] = kinds.get(kind, 0) + 1
-        return ", ".join(many(count, KINDS[kind]) for kind, count in kinds.items())
+        return tjoin(", ", [many(count, kind) for kind, count in kinds.items()])
 
     def _board_rows(self):
         board = self.board
         found = [outline.box(one) for one in outline.loops(board) if one.closed]
         box = draw.join(found) if found else None  # (the edge is the middle of its line)
-        size = "%s x %s" % (self._length(box[2] - box[0]), self._length(box[3] - box[1])) if box else "none yet: draw one with Board Shape"
+        size = "%s x %s" % (self._length(box[2] - box[0]), self._length(box[3] - box[1])) if box else tr("none yet: draw one with Board Shape")
         waiting = sum(1 for wire in self.live.wires.airwires())
         return [
-            Row("Outline", "info", size), Row("Thickness", "info", self._length(board.thickness)),
-            Row("Copper layers", "info", str(len(board.copper))), Row("Parts", "info", str(len(board.footprints))),
-            Row("Nets", "info", str(len(self.net_names()))), Row("Traces, vias", "info", "%d, %d" % (len(board.tracks), len(board.vias))),
-            Row("Unrouted", "info", str(waiting)),
+            Row(tr("Outline"), "info", size), Row(tr("Thickness"), "info", self._length(board.thickness)),
+            Row(tr("Copper layers"), "info", str(len(board.copper))), Row(tr("Parts"), "info", str(len(board.footprints))),
+            Row(tr("Nets"), "info", str(len(self.net_names()))), Row(tr("Traces, vias"), "info", "%d, %d" % (len(board.tracks), len(board.vias))),
+            Row(tr("Unrouted"), "info", str(waiting)),
         ]
 
     def inspector_rows(self, uids, design=None):
@@ -1214,7 +1222,7 @@ class BoardEditor(EditorPage):
             rows += self._zone_rows(found, same, put)
         elif kinds == {"graphic"}:
             rows += self._graphic_rows(found, same, put)
-        rows.append(Row("Locked", "bool", same(lambda one: one.locked), put("Lock", lambda design, on: board_ops.lock(design, uids, on))))
+        rows.append(Row(tr("Locked"), "bool", same(lambda one: one.locked), put("Lock", lambda design, on: board_ops.lock(design, uids, on))))
         return rows
 
     def _apply(self, name, change, sections=SECTIONS):
@@ -1231,27 +1239,27 @@ class BoardEditor(EditorPage):
             x, y = self.shown_place(one.x, one.y)
             linked = board_ops.symbol_uid(self.design, one)
             rows += [
-                Row("Name", "text", one.reference, None if linked else put("Name", lambda d, v: board_ops.set_text(d, one.uid, v, "Reference")),
-                    hint="Named in the schematic" if linked else ""),
-                Row("Value", "text", one.value, None if linked else put("Value", lambda d, v: board_ops.set_text(d, one.uid, v, "Value")),
-                    hint="Given in the schematic" if linked else ""),
-                Row("Package", "info", one.name),
+                Row(tr("Name"), "text", one.reference, None if linked else put("Name", lambda d, v: board_ops.set_text(d, one.uid, v, "Reference")),
+                    hint=tr("Named in the schematic") if linked else ""),
+                Row(tr("Value"), "text", one.value, None if linked else put("Value", lambda d, v: board_ops.set_text(d, one.uid, v, "Value")),
+                    hint=tr("Given in the schematic") if linked else ""),
+                Row(tr("Package"), "info", one.name),
                 Row("X", "length", x, put("Move", lambda d, v: board_ops.move_to(d, one.uid, self.real_place(x=v)[0], one.y))),
                 Row("Y", "length", y, put("Move", lambda d, v: board_ops.move_to(d, one.uid, one.x, self.real_place(y=v)[1]))),
             ]
         rows += [
-            Row("Angle", "angle", same(lambda one: one.angle), put("Rotate", self._set_angle(uids))),
-            Row("Side", "choice", same(lambda one: one.side), put("Flip", self._set_side(uids)), [("front", "Top"), ("back", "Bottom")]),
+            Row(tr("Angle"), "angle", same(lambda one: one.angle), put("Rotate", self._set_angle(uids))),
+            Row(tr("Side"), "choice", same(lambda one: one.side), put("Flip", self._set_side(uids)), [("front", tr("Top", about="side of a circuit board")), ("back", tr("Bottom", about="side of a circuit board"))]),
         ]
-        rows += [Row("Name shown", "bool", same(lambda one: self._shown(one, "Reference")), put("Show Name", self._show_field(uids, "Reference"))),
-                 Row("Value shown", "bool", same(lambda one: self._shown(one, "Value")), put("Show Value", self._show_field(uids, "Value")))]
+        rows += [Row(tr("Name shown"), "bool", same(lambda one: self._shown(one, "Reference")), put(tr("Show Name"), self._show_field(uids, "Reference"))),
+                 Row(tr("Value shown"), "bool", same(lambda one: self._shown(one, "Value")), put(tr("Show Value"), self._show_field(uids, "Value")))]
         if len(things) == 1 and 0 < len(things[0].pads) <= 64:
-            rows.append(Row("Pads", "head"))
+            rows.append(Row(tr("Pads"), "head"))
             seen = set()
             for pad in things[0].pads:
                 if pad.number and (pad.number, pad.net) not in seen:
                     seen.add((pad.number, pad.net))
-                    rows.append(Row(pad.number, "info", pad.net or "not connected"))
+                    rows.append(Row(pad.number, "info", pad.net or tr("not connected")))
         return rows
 
     @staticmethod
@@ -1284,25 +1292,25 @@ class BoardEditor(EditorPage):
 
     def _copper_rows(self, found, kinds, same, put):
         uids = [one.uid for _k, one in found]
-        nets = [("", "none")] + [(n, n) for n in self.net_names()]
-        rows = [Row("Signal", "choice", same(lambda one: one.net), put("Signal", lambda d, v: board_ops.set_net(d, uids, v)), nets)]
+        nets = [("", tr("none", about="no signal"))] + [(n, n) for n in self.net_names()]
+        rows = [Row(tr("Signal"), "choice", same(lambda one: one.net), put("Signal", lambda d, v: board_ops.set_net(d, uids, v)), nets)]
         if kinds == {"track"}:
             copper = self.board.copper
             total = sum(board_ops.track_length(one) for _k, one in found)
             rows += [
-                Row("Width", "length", same(lambda one: one.width), put("Width", lambda d, v: board_ops.set_width(d, uids, v))),
-                Row("Layer", "choice", same(lambda one: one.layer), put("Layer", lambda d, v: board_ops.set_layer(d, uids, v)),
+                Row(tr("Width"), "length", same(lambda one: one.width), put("Width", lambda d, v: board_ops.set_width(d, uids, v))),
+                Row(tr("Layer"), "choice", same(lambda one: one.layer), put("Layer", lambda d, v: board_ops.set_layer(d, uids, v)),
                     [(n, title(self.board, n)) for n in copper]),
-                Row("Length", "info", self._length(round(total))),
+                Row(tr("Length"), "info", self._length(round(total))),
             ]
             net = same(lambda one: one.net)
             if net is not MIXED and net:
                 whole = sum(board_ops.track_length(one) for one in self.board.tracks if one.net == net)
-                rows.append(Row("Length of the net", "info", self._length(round(whole))))
+                rows.append(Row(tr("Length of the net"), "info", self._length(round(whole))))
         elif kinds == {"via"}:
             rows += [
-                Row("Diameter", "length", same(lambda one: one.size), put("Via", lambda d, v: board_ops.set_via(d, uids, size=v))),
-                Row("Hole", "length", same(lambda one: one.drill), put("Via", lambda d, v: board_ops.set_via(d, uids, drill=v))),
+                Row(tr("Diameter"), "length", same(lambda one: one.size), put("Via", lambda d, v: board_ops.set_via(d, uids, size=v))),
+                Row(tr("Hole"), "length", same(lambda one: one.drill), put("Via", lambda d, v: board_ops.set_via(d, uids, drill=v))),
             ]
         return rows
 
@@ -1310,9 +1318,9 @@ class BoardEditor(EditorPage):
         uids = [one.uid for _k, one in found]
         if any(one.keepout for _k, one in found):
             one = found[0][1]
-            no = {"tracks": "traces", "vias": "vias", "pads": "pads", "pour": "pours", "footprints": "parts"}
-            return [Row("Layers", "info", ", ".join(title(self.board, n) for n in one.layers)),
-                    Row("Not allowed", "info", ", ".join(no[k] for k, on in (one.keepout or {}).items() if on and k in no))]
+            no = {"tracks": tr("traces"), "vias": tr("vias"), "pads": tr("pads"), "pour": tr("pours"), "footprints": tr("parts")}
+            return [Row(tr("Layers"), "info", tjoin(", ", [title(self.board, n) for n in one.layers])),
+                    Row(tr("Not allowed"), "info", tjoin(", ", [no[k] for k, on in (one.keepout or {}).items() if on and k in no]))]
 
         def setting(name, words=None):
             def change(design, value):
@@ -1321,48 +1329,48 @@ class BoardEditor(EditorPage):
             apply = put(words or "Pour", change)
             return None if apply is None else lambda value: (apply(value), self.poured())[0]
 
-        ranks = [(n, "%d%s" % (n, " (the strongest)" if n == 1 else "")) for n in range(1, 7)]
+        ranks = [(n, tr("1 (the strongest)") if n == 1 else str(n)) for n in range(1, 7)]
         rank = setting("priority")
         return [
-            Row("Signal", "choice", same(lambda one: one.net), setting("net"), [("", "none")] + [(n, n) for n in self.net_names()]),
-            Row("Layers", "info", ", ".join(title(self.board, n) for n in found[0][1].layers)),
-            Row("Rank", "choice", same(lambda one: board_ops.rank_of(one.priority)),
-                None if rank is None else lambda v: rank(board_ops.priority_of(v)), ranks, "Where pours overlap the one with the low rank has the copper"),
-            Row("Isolate", "length", same(lambda one: one.clearance), setting("clearance"), hint="The least distance to other copper; the rules can ask for more"),
-            Row("Width", "length", same(lambda one: one.min_width), setting("min_width"), hint="Nothing thinner than this is filled"),
-            Row("Pads", "choice", same(lambda one: one.connect), setting("connect"),
-                [("thermal", "Thermals"), ("thru_thermal", "Thermals for holes, SMD solid"), ("solid", "Solid"), ("none", "Not joined")]),
-            Row("Thermal gap", "length", same(lambda one: one.thermal_gap), setting("thermal_gap")),
-            Row("Thermal spokes", "length", same(lambda one: one.thermal_width), setting("thermal_width")),
-            Row("Orphans", "bool", same(lambda one: one.islands == "keep"), None if put("", None) is None else lambda on: setting("islands")("keep" if on else "remove"),
-                hint="Keep pieces of copper that reach no pad"),
+            Row(tr("Signal"), "choice", same(lambda one: one.net), setting("net"), [("", tr("none", about="no signal"))] + [(n, n) for n in self.net_names()]),
+            Row(tr("Layers"), "info", tjoin(", ", [title(self.board, n) for n in found[0][1].layers])),
+            Row(tr("Rank"), "choice", same(lambda one: board_ops.rank_of(one.priority)),
+                None if rank is None else lambda v: rank(board_ops.priority_of(v)), ranks, tr("Where pours overlap the one with the low rank has the copper")),
+            Row(tr("Isolate", about="free room round a copper pour"), "length", same(lambda one: one.clearance), setting("clearance"), hint=tr("The least distance to other copper; the rules can ask for more")),
+            Row(tr("Width"), "length", same(lambda one: one.min_width), setting("min_width"), hint=tr("Nothing thinner than this is filled")),
+            Row(tr("Pads"), "choice", same(lambda one: one.connect), setting("connect"),
+                [("thermal", tr("Thermals")), ("thru_thermal", tr("Thermals for holes, SMD solid")), ("solid", tr("Solid", about="pads joined to a pour all round")), ("none", tr("Not joined"))]),
+            Row(tr("Thermal gap"), "length", same(lambda one: one.thermal_gap), setting("thermal_gap")),
+            Row(tr("Thermal spokes"), "length", same(lambda one: one.thermal_width), setting("thermal_width")),
+            Row(tr("Orphans"), "bool", same(lambda one: one.islands == "keep"), None if put("", None) is None else lambda on: setting("islands")("keep" if on else "remove"),
+                hint=tr("Keep pieces of copper that reach no pad")),
         ]
 
     def _graphic_rows(self, found, same, put):
         uids = [one.uid for _k, one in found]
-        rows = [Row("Layer", "info", title(self.board, same(lambda one: one.layer)) if same(lambda one: one.layer) is not MIXED else "(different)")]
+        rows = [Row(tr("Layer"), "info", title(self.board, same(lambda one: one.layer)) if same(lambda one: one.layer) is not MIXED else tr("(different)"))]
         things = [one for _k, one in found]
         if len(things) == 1 and things[0].kind == "text":
             one = things[0]
             x, y = self.shown_place(*one.points[0])
             rows += [
-                Row("Text", "text", one.text, put("Text", lambda d, v: board_ops.set_text(d, one.uid, v))),
-                Row("Height", "length", one.style.height if one.style else MM, put("Text", lambda d, v: board_ops.set_text(d, one.uid, height=v))),
-                Row("Angle", "angle", one.angle, put("Text", lambda d, v: board_ops.set_text(d, one.uid, angle=v))),
+                Row(tr("Text"), "text", one.text, put("Text", lambda d, v: board_ops.set_text(d, one.uid, v))),
+                Row(tr("Height"), "length", one.style.height if one.style else MM, put("Text", lambda d, v: board_ops.set_text(d, one.uid, height=v))),
+                Row(tr("Angle"), "angle", one.angle, put("Text", lambda d, v: board_ops.set_text(d, one.uid, angle=v))),
                 Row("X", "length", x, put("Move", lambda d, v: board_ops.move(d, uids, self.real_place(x=v)[0] - one.points[0][0], 0))),
                 Row("Y", "length", y, put("Move", lambda d, v: board_ops.move(d, uids, 0, self.real_place(y=v)[1] - one.points[0][1]))),
             ]
         elif all(one.kind not in ("text", "textbox", "other") for one in things):
             def width(design, value):
                 if value <= 0:
-                    raise board_ops.BoardError("A line's width is more than 0.")
+                    raise board_ops.BoardError(tr("A line's width is more than 0."))
                 for _kind, one in board_ops.named(design, uids):
                     one.width = int(value)
                 return uids
 
-            rows.append(Row("Line width", "length", same(lambda one: one.width), put("Line Width", width)))
+            rows.append(Row(tr("Line width"), "length", same(lambda one: one.width), put(tr("Line Width"), width)))
             if len(things) == 1 and things[0].kind == "line":
-                rows.append(Row("Length", "info", self._length(round(math.dist(*things[0].points[:2])))))
+                rows.append(Row(tr("Length"), "info", self._length(round(math.dist(*things[0].points[:2])))))
         return rows
 
     # --------------------------------------------------------------------------------------------- closing

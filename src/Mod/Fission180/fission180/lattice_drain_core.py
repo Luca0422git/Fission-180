@@ -18,6 +18,7 @@ import numpy as np
 
 from . import mesh_boolean_core
 from .lattice_core import Grid, LatticeError, _spread
+from .i18n import tr
 
 LEAST_WALL = 0.4  # mm: what a hole leaves standing at its side, at least (one line of a filament printer)
 MOST = 400  # holes
@@ -38,7 +39,7 @@ class Drain:
     def __init__(self, diameter, faces=None, at=None, up=(0.0, 0.0, 1.0)):
         self.radius = 0.5 * float(diameter)
         if not 0.0 < self.radius < math.inf:
-            raise LatticeError("The drain holes' diameter must be more than 0.")
+            raise LatticeError(tr("The drain holes' diameter must be more than 0."))
         self.faces = faces
         self.at = None if at is None else np.asarray(at, dtype=float)
         self.up = np.asarray(up, dtype=float) / np.linalg.norm(up)

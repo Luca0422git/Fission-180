@@ -8,7 +8,7 @@ import os
 
 import FreeCAD as App
 
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/AI"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/AI"  # no-tr
 
 
 def secrets_folder():

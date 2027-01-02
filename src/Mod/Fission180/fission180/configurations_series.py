@@ -10,8 +10,9 @@ import re
 
 from . import configurations as conf, log, parameters
 from . import configurations_core as core
-from . import parameters_core, sheet_files
+from . import parameters_core, sheet_files, typed_number
 from .configurations_sheet import SIZES, _Column
+from .i18n import english, shown, tfmt, tjoin, tr, trn
 
 MOST = 500  # new configurations at a time
 Error = core.ConfigurationError
@@ -24,7 +25,7 @@ def fields(doc, table=None):
     found = [_Column(doc, column) for _theme, column in core.places(table)]
     plain = [_short(column) for column in found]
     for column, word in zip(found, plain):
-        column.word = word if plain.count(word) == 1 else column.label
+        column.word = english(word if plain.count(word) == 1 else column.label)  # (typed in a name, compared)
     return found
 
 
@@ -47,22 +48,28 @@ def _short(column):
 
 # -- the values --------------------------------------------------------------------------------
 def _read(column, text, what):
-    text = str(text if text is not None else "").strip()
+    text = typed_number.western(text).strip()
     if not text:
-        raise Error("Type %s." % what)
+        raise Error(
+            {
+                "The first value": tr("Type the first value."),
+                "The last value": tr("Type the last value."),
+                "The step": tr("Type the step."),
+            }[what]
+        )
     kind = parameters_core.PARAMETER_UNITS.get(column.unit, "number")
     try:
         got = parameters.read(column.doc, text, kind, unit=column.unit or None)
     except ValueError as exc:
-        raise Error("%s: %s" % (what[0].upper() + what[1:], exc))
+        raise Error(tfmt("{what}: {error}", what=what, error=str(exc)))
     if got.value is None or not math.isfinite(got.value):
-        raise Error("%s: '%s' has no value." % (what[0].upper() + what[1:], text))
+        raise Error(tr("{what}: '{typed}' has no value.", what=what, typed=text))
     return float(got.value)
 
 
 def _unit_typed(column, text):
     """The unit the values are written in: the one typed after the start, else the column's."""
-    found = re.search(r"[\d.,\s]([A-Za-z\u00b5]+)\s*$", str(text))
+    found = re.search(r"[\d.,\s]([A-Za-z\u00b5]+)\s*$", typed_number.western(text))
     units = {"length": parameters_core.LENGTH_UNITS, "angle": parameters_core.ANGLE_UNITS}
     kind = parameters_core.PARAMETER_UNITS.get(column.unit)
     return found.group(1) if found and found.group(1) in units.get(kind, ()) else column.unit
@@ -72,14 +79,18 @@ def ranged(column, start, stop, step):
     """(values, note) from `start` to `stop` in steps of `step`, both ends in when they are reached;
     downwards when stop is smaller. note: what a person may not expect."""
     if not column.size:
-        raise Error("%s is no size: pick its values from the list." % column.label)
-    first, last = _read(column, start, "the first value"), _read(column, stop, "the last value")
-    width = abs(_read(column, step, "the step"))
+        raise Error(tr("{column} is no size: pick its values from the list.", column=column.label))
+    first, last = _read(column, start, tr("The first value")), _read(column, stop, tr("The last value"))
+    width = abs(_read(column, step, tr("The step")))
     if width == 0:
-        raise Error("The step cannot be 0.")
+        raise Error(tr("The step cannot be 0."))
     steps = math.floor(abs(last - first) / width + 1e-9)
     if steps + 1 > MOST:
-        raise Error("That is %d values: at most %d configurations at a time." % (steps + 1, MOST))
+        raise Error(trn(
+            "That is {n} value: at most {most} configurations at a time.",
+            "That is {n} values: at most {most} configurations at a time.",
+            steps + 1, most=MOST,
+        ))
     unit = _unit_typed(column, start)
     way = -width if last < first else width
     numbers = [first + i * way for i in range(steps + 1)]
@@ -87,14 +98,19 @@ def ranged(column, start, stop, step):
     values = [conf.checked_value(column.doc, column.column, words(n)) for n in numbers]
     note = ""
     if abs(numbers[-1] - last) > 1e-9 * max(1.0, abs(last)):
-        note = "%s ends at %s: the steps do not meet %s." % (column.label, words(numbers[-1]), words(last))
+        note = tr(
+            "{column} ends at {end}: the steps do not meet {last}.",
+            column=column.label,
+            end=words(numbers[-1]),
+            last=words(last),
+        )
     return values, note
 
 
 def split_list(text):
     """The values of a typed list: between semicolons, or commas with a space after them ("2,5" is one
     number)."""
-    return [part.strip() for part in re.split(r"[;\n]|,(?=\s)", str(text)) if part.strip()]
+    return [part.strip() for part in re.split(r"[;\n]|,(?=\s)", typed_number.western(text)) if part.strip()]
 
 
 def listed(column, texts):
@@ -107,13 +123,13 @@ def listed(column, texts):
             try:
                 value = column.read(sheet_files.Cell(str(text).strip()), column.unit, False, None)
             except ValueError as exc:
-                raise Error("%s, '%s': %s" % (column.label, text, exc))
+                raise Error(tfmt("{column}, '{typed}': {error}", column=column.label, typed=text, error=str(exc)))
         key = _key(column, value)
         if key not in seen:
             seen.add(key)
             found.append(value)
     if not found:
-        raise Error("Give %s at least one value." % column.label)
+        raise Error(tr("Give {column} at least one value.", column=column.label))
     return found
 
 
@@ -143,7 +159,7 @@ def _named_columns(columns, pattern):
             continue
         for test in (
             lambda c: c.word.casefold() == word,
-            lambda c: c.label.casefold() == word,
+            lambda c: c.label.casefold() == word or shown(c.label).casefold() == word,
             lambda c: c.id == text.strip(),
         ):
             hits = [c for c in columns if test(c)]
@@ -152,11 +168,15 @@ def _named_columns(columns, pattern):
                 break
         else:
             raise Error(
-                "There is no column {%s}. A name can have %s and {n}, the number."
-                % (text, ", ".join("{%s}" % c.word for c in columns))
+                tr(
+                    "There is no column {asked}. A name can have {columns} and {number}, the number.",
+                    asked="{%s}" % text,
+                    columns=", ".join("{%s}" % c.word for c in columns),
+                    number="{n}",
+                )
             )
     if re.search(r"[{}]", _PLACE.sub("", pattern)):
-        raise Error("A { or } of the name has no partner.")
+        raise Error(tr("A { or } of the name has no partner."))
     return found
 
 
@@ -168,7 +188,7 @@ def _name_words(doc, table, row_id, column):
     """A value in a name: "50" for 50 mm (the unit of the column goes without saying)."""
     words = conf.cell_words(doc, table, row_id, column.column)
     if column.size and column.unit and words.endswith(" " + column.unit):
-        words = words[: -len(column.unit) - 1]
+        words = words[: -len(column.unit) - 1]  # stays-english (for a name)
     return words
 
 
@@ -183,31 +203,39 @@ class Plan:
 
     def words(self):
         n = len(self.rows)
-        parts = ["%d new configuration%s" % (n, "" if n == 1 else "s")]
+        parts = [trn("{n} new configuration", "{n} new configurations", n)]
         if self.already:
             k = len(self.already)
             shown = ", ".join(self.already[:3]) + (", ..." if k > 3 else "")
             parts.append(
-                "%d %s there already with the same values and %s not made again: %s"
-                % (k, "is" if k == 1 else "are", "is" if k == 1 else "are", shown)
+                trn(
+                    "{n} is there already with the same values and is not made again: {configurations}",
+                    "{n} are there already with the same values and are not made again: {configurations}",
+                    k,
+                    configurations=shown,
+                )
             )
-        return ". ".join(parts + [n.rstrip(".") for n in self.notes]) + "."
+        return tjoin(". ", parts + [n.rstrip(".") for n in self.notes]) + "."
 
 
 def plan(doc, series, pattern="", notes=()):
     """The Plan of every combination of `series` [(column of fields(), [values])], the last one
     changing fastest; everything else as the active configuration has it. Changes nothing."""
     if not series:
-        raise Error("Pick a column.")
+        raise Error(tr("Pick a column."))
     columns = [column for column, _values in series]
     if len({c.id for c in columns}) < len(columns):
         ids = [c.id for c in columns]
-        raise Error("%s is picked twice." % next(c.label for c in columns if ids.count(c.id) > 1))
+        raise Error(tr("{column} is picked twice.", column=next(c.label for c in columns if ids.count(c.id) > 1)))
     count = math.prod(len(values) for _column, values in series)
     if count > MOST:
-        raise Error("That is %d configurations: at most %d at a time." % (count, MOST))
+        raise Error(trn(
+            "That is {n} configuration: at most {most} at a time.",
+            "That is {n} configurations: at most {most} at a time.",
+            count, most=MOST,
+        ))
     if count == 0:
-        raise Error("Give every column at least one value.")
+        raise Error(tr("Give every column at least one value."))
     made = Plan(columns)
     made.notes = [n for n in notes if n]
     table = conf.need(doc)
@@ -260,7 +288,7 @@ def make(doc, made):
     """The rows of a Plan at the bottom of the table, one undo step; the design stays as it is.
     Returns their names."""
     if not made.rows:
-        raise Error("There is nothing to add: %s" % made.words())
+        raise Error(tr("There is nothing to add: {reason}", reason=made.words()))
 
     def write(table):
         cells = dict(core.active(table)["cells"])
@@ -268,6 +296,6 @@ def make(doc, made):
         for row_id, values in wanted.items():
             core.give(table, row_id, values)
 
-    conf.rewrite(doc, "Add Configuration Series", write)
+    conf.rewrite(doc, "Add Configuration Series", write)  # no-tr
     log("configurations: a series of %d added" % len(made.rows))
     return [row["name"] for row in made.rows]

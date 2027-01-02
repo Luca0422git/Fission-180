@@ -19,7 +19,7 @@ import re
 
 from . import log, ui_icon_path, undo_depth, warn
 
-PREF = ("User parameter:BaseApp/Preferences/Mod/Fission180", "Theme")
+PREF = ("User parameter:BaseApp/Preferences/Mod/Fission180", "Theme")  # no-tr
 # "neon": Neon Lights, the cyberpunk look (docs/fission180/neon-lights-design.md). Its colours
 # come from neon_palette / neon_settings; Dark and Light below are untouched by it.
 THEMES = ("dark", "light", "neon")
@@ -563,7 +563,7 @@ CHROME = MENU = VIEW = TEXT = TEXT_DIM = TEXT_DISABLED = HOVER = ACTIVE = LINE =
 FIELD = QSS = ""
 _use(current())
 
-_VIEW_PARAMS = "User parameter:BaseApp/Preferences/View"
+_VIEW_PARAMS = "User parameter:BaseApp/Preferences/View"  # no-tr
 
 
 def _rgba(hex_color):
@@ -572,8 +572,8 @@ def _rgba(hex_color):
     return (value << 8) | 0xFF
 
 
-_NAVICUBE_PARAMS = "User parameter:BaseApp/Preferences/NaviCube"
-_TECHDRAW_COLORS = "User parameter:BaseApp/Preferences/Mod/TechDraw/Colors"
+_NAVICUBE_PARAMS = "User parameter:BaseApp/Preferences/NaviCube"  # no-tr
+_TECHDRAW_COLORS = "User parameter:BaseApp/Preferences/Mod/TechDraw/Colors"  # no-tr
 
 # (parameter group, kind, name, Fission 180 value). Fusion: flat dark background; middle
 # button pans, Shift+middle orbits, wheel zooms at the cursor (FreeCAD's "Revit" style);
@@ -607,10 +607,10 @@ VIEWER_SETTINGS = [
     # Components (Fusion): every component has its own Body1, and Create Components from
     # Bodies names the component after its body. FreeCAD would rename the second "Body1"
     # to "Body1001" unless duplicate labels are allowed (its own tree copes with them).
-    ("User parameter:BaseApp/Preferences/Document", "Bool", "DuplicateLabels", True),
+    ("User parameter:BaseApp/Preferences/Document", "Bool", "DuplicateLabels", True),  # no-tr
     # Drawings (drawing_ui.py): opening a drawing keeps Fission 180's window; FreeCAD would
     # switch to its TechDraw workbench and turn the Fission 180 interface off.
-    ("User parameter:BaseApp/Preferences/Mod/TechDraw/General", "Bool", "SwitchToWB", False),
+    ("User parameter:BaseApp/Preferences/Mod/TechDraw/General", "Bool", "SwitchToWB", False),  # no-tr
     # A drawing's sheet is white, like the paper it is printed on (Fusion), and so are the
     # cut faces under a section's hatching; FreeCAD's light theme makes both grey, and the
     # grey went into the exported PDF as well.
@@ -619,10 +619,10 @@ VIEWER_SETTINGS = [
     # Joints (joints.py): Fission 180 solves the assembly itself (nested components, free
     # groups of jointed parts held while solving). FreeCAD's own solve on every recompute
     # knows neither and would move a nested component to the wrong place.
-    ("User parameter:BaseApp/Preferences/Mod/Assembly", "Bool", "SolveOnRecompute", False),
+    ("User parameter:BaseApp/Preferences/Mod/Assembly", "Bool", "SolveOnRecompute", False),  # no-tr
     # A dimension's tolerances (drawing_annot.py) at 0.7 of its text, not half: Fusion
     # writes them nearly as large as the value, so they stay readable on paper.
-    ("User parameter:BaseApp/Preferences/Mod/TechDraw/Dimensions", "Float", "TolSizeAdjust", 0.7),
+    ("User parameter:BaseApp/Preferences/Mod/TechDraw/Dimensions", "Float", "TolSizeAdjust", 0.7),  # no-tr
 ]
 
 # Kept and given back like VIEWER_SETTINGS, but no part of the look (theme_identity compares
@@ -630,7 +630,7 @@ VIEWER_SETTINGS = [
 # small part's worth (a design takes the number when it is made or opened; without a window:
 # undo_depth.install).
 DOCUMENT_SETTINGS = [
-    ("User parameter:BaseApp/Preferences/Document", "Int", "MaxUndoSize", undo_depth.STEPS),
+    ("User parameter:BaseApp/Preferences/Document", "Int", "MaxUndoSize", undo_depth.STEPS),  # no-tr
 ]
 
 _saved_qss = None
@@ -639,7 +639,7 @@ _saved_qss = None
 # FreeCAD's preferences, not in memory: FreeCAD saves its preferences when it quits, so
 # quitting while Fission 180 was on left Fission 180's values as "the user's", and memory alone
 # then restored Fission 180's values the next time (FreeCAD's own cube never came back).
-BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/ViewerBackup"
+BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/ViewerBackup"  # no-tr
 _ABSENT = "absent"  # the user had never set it: removed again, FreeCAD's default applies
 
 

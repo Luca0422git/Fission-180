@@ -15,10 +15,11 @@ written is not, so a body that has one is refused with the reason, never guessed
 
 import re
 import time
+from .i18n import tjoin, tr
 
 MM = 1.0
 END = "End-of-ACIS-data"
-NOT_SAT = "this is not a SAT file"
+NOT_SAT = tr("this is not a SAT file")
 MOST = 2000000
 
 
@@ -26,14 +27,14 @@ class SatError(ValueError):
     """The file cannot be read or written; the text says why."""
 
 
-CURVED_IN = (
-    "It has curved faces (%s). Only SAT bodies with flat faces can be read: how the others are "
-    "written is not published. Save the part as STEP in the other program."
-)
-CURVED_OUT = (
-    "%s has curved faces or edges. SAT can only be written for bodies with flat faces: how the "
-    "others are written is not published. Export STEP instead: it keeps the curves exact."
-)
+def curved_in(what):
+    return tr("It has curved faces ({what}). Only SAT bodies with flat faces can be read: how the others are "
+              "written is not published. Save the part as STEP in the other program.", what=what)
+
+
+def curved_out(body):
+    return tr("{body} has curved faces or edges. SAT can only be written for bodies with flat faces: how the "
+              "others are written is not published. Export STEP instead: it keeps the curves exact.", body=body)
 
 
 # ------------------------------------------------------------------------------------ reading
@@ -61,10 +62,10 @@ def _records(text):
             records.append(words)
             words = []
             if len(records) > MOST:
-                raise SatError("it is too big to be read")
+                raise SatError(tr("it is too big to be read"))
         else:
             words.append(word)
-    raise SatError("the file stops early")
+    raise SatError(tr("the file stops early"))
 
 
 class _File:
@@ -85,7 +86,7 @@ class _File:
             if words and re.fullmatch(r"-\d+", words[0]):  # (a record that says its number)
                 words = words[1:]
             if not words:
-                raise SatError("the file is damaged (an empty record)")
+                raise SatError(tr("the file is damaged (an empty record)"))
             self.records.append(words)
 
     def kind(self, number):
@@ -98,10 +99,10 @@ class _File:
         found = [int(w[1:]) for w in words[1:] if re.fullmatch(r"\$-?\d+", w)]
         found = found[2 if self.version >= 700 else 1 :]
         if len(found) < want:
-            raise SatError("the file is damaged (record %d)" % number)
+            raise SatError(tr("the file is damaged (record {number})", number=number,))
         for n in found:
             if n >= len(self.records):
-                raise SatError("the file is damaged (record %d names one that is not there)" % number)
+                raise SatError(tr("the file is damaged (record {number} names one that is not there)", number=number,))
         return found
 
     def numbers(self, number, count):
@@ -113,14 +114,14 @@ class _File:
         try:
             return [float(w) for w in words[last + 1 : last + 1 + count]]
         except ValueError:
-            raise SatError("the file is damaged (record %d)" % number)
+            raise SatError(tr("the file is damaged (record {number})", number=number,))
 
     def chain(self, first, kind):
         """A record and the ones after it (each names its next first)."""
         seen = {}  # (a dict keeps their order)
         while first >= 0:
             if first in seen or self.kind(first) != kind:
-                raise SatError("the file is damaged (its %ss)" % kind)
+                raise SatError(tr("the file is damaged (its {records})", records=kind + "s"))
             seen[first] = True
             first = self.links(first, 1)[0]
         return list(seen)
@@ -146,9 +147,9 @@ def read_sat(text):
         }
     )
     if curved:
-        names = {"cone": "cylinders or cones", "sphere": "spheres", "torus": "tori"}
-        names["spline"] = "free forms"
-        raise SatError(CURVED_IN % ", ".join(names.get(c, c) for c in curved))
+        names = {"cone": tr("cylinders or cones"), "sphere": tr("spheres"), "torus": tr("tori")}
+        names["spline"] = tr("free forms")
+        raise SatError(curved_in(tjoin(", ", [names.get(c, c) for c in curved])))
     found = []
     for number, words in enumerate(f.records):
         if words[0] != "body":
@@ -158,7 +159,7 @@ def read_sat(text):
         if transform >= 0:
             data = f.numbers(transform, 13)
             if len(data) < 12:
-                raise SatError("the file is damaged (a body's place)")
+                raise SatError(tr("the file is damaged (a body's place)"))
             place = data[:12], (data[12] if len(data) > 12 else 1.0) or 1.0
         shells = []
         for piece in f.chain(lump, "lump"):
@@ -169,14 +170,14 @@ def read_sat(text):
         for piece in sorted({p for p, _s in shells}):  # (each lump is a solid of its own)
             found.append({"shells": [s for p, s in shells if p == piece]})
     if not found:
-        raise SatError("it holds no body with faces")
+        raise SatError(tr("it holds no body with faces"))
     return found
 
 
 def _faces(f, shell, place):
     _next, sub, first = f.links(shell, 3)[:3]
     if sub >= 0:
-        raise SatError("its faces are grouped in a way that is not published (subshells)")
+        raise SatError(tr("its faces are grouped in a way that is not published (subshells)"))
     faces = []
     for face in f.chain(first, "face"):
         loops = []
@@ -185,12 +186,12 @@ def _faces(f, shell, place):
             corners, at, steps = [], start, 0
             while at >= 0:
                 if f.kind(at) not in ("coedge", "tcoedge") or steps > len(f.records):
-                    raise SatError("the file is damaged (a face's edges)")
+                    raise SatError(tr("the file is damaged (a face's edges)"))
                 links = f.links(at, 5)
                 edge = links[3]
                 a, b, _coedge, curve = f.links(edge, 4)[:4]
                 if curve >= 0 and f.kind(curve) != "straight-curve":
-                    raise SatError(CURVED_IN % "curved edges")
+                    raise SatError(curved_in(tr("curved edges")))
                 backwards = "reversed" in f.records[at]
                 corners.append(_point(f, b if backwards else a, place))
                 at, steps = links[0], steps + 1
@@ -208,7 +209,7 @@ def _point(f, vertex, place):
     point = f.links(vertex, 2)[1]
     data = f.numbers(point, 3)
     if len(data) != 3:
-        raise SatError("the file is damaged (a point)")
+        raise SatError(tr("the file is damaged (a point)"))
     return _placed(f, place, data)
 
 
@@ -241,7 +242,7 @@ def _three(v):
 def _unit(v):
     size = sum(x * x for x in v) ** 0.5
     if size <= 0:
-        raise SatError("A face or edge has no size.")
+        raise SatError(tr("A face or edge has no size."))
     return tuple(x / size for x in v)
 
 
@@ -259,7 +260,7 @@ def sat_text(bodies, when=None):
         records[number].append(data)
 
     if not bodies:
-        raise SatError("There is nothing to export.")
+        raise SatError(tr("There is nothing to export."))
     for body in bodies:
         me, lump = add("body"), add("lump")
         fill(me, "$%d $-1 $-1" % lump)
@@ -268,7 +269,7 @@ def sat_text(bodies, when=None):
         for index, (shell, faces) in enumerate(zip(shells, body["shells"])):
             after = shells[index + 1] if index + 1 < len(shells) else -1
             _write_shell(add, fill, shell, after, lump, faces)
-    date = time.strftime("%a %b %d %H:%M:%S %Y", when or time.localtime())
+    date = time.asctime(when or time.localtime())  # (strftime's days and months are the computer's language)
     maker, kernel = "Fission 180", "ACIS 32.0 NT"
     lines = [
         "700 0 %d 0 " % len(bodies),
@@ -293,9 +294,9 @@ def _write_shell(add, fill, shell, after, lump, faces):
         plane = add("plane-surface")
         first = loops[0]
         along = _unit([b - a for a, b in zip(first[0], first[1])])
-        fill(plane, "%s %s %s forward_v I I I I" % (_three(first[0]), _three(normal), _three(along)))
+        fill(plane, "%s %s %s forward_v I I I I" % (_three(first[0]), _three(normal), _three(along)))  # no-tr
         beside = numbers[index + 1] if index + 1 < len(numbers) else -1
-        fill(face, "$%d $%d $%d $-1 $%d forward single" % (beside, own[0], shell, plane))
+        fill(face, "$%d $%d $%d $-1 $%d forward single" % (beside, own[0], shell, plane))  # no-tr
         for place, (loop, points) in enumerate(zip(own, loops)):
             coedges = [add("coedge") for _ in points]
             next_loop = own[place + 1] if place + 1 < len(own) else -1
@@ -317,7 +318,7 @@ def _write_shell(add, fill, shell, after, lump, faces):
                     ends = corners[ka][0], corners[kb][0]
                     fill(
                         edges[name],
-                        "$%d 0 $%d %s $%d $%d forward @7 unknown"
+                        "$%d 0 $%d %s $%d $%d forward @7 unknown"  # no-tr
                         % (ends[0], ends[1], _f(size), coedge, line),
                     )
                 pairs.setdefault(name, []).append(
@@ -325,7 +326,7 @@ def _write_shell(add, fill, shell, after, lump, faces):
                 )
     for name, found in pairs.items():
         if len(found) != 2 or found[0][3] == found[1][3]:
-            raise SatError("The body is not closed, or faces meet along one edge more than twice.")
+            raise SatError(tr("The body is not closed, or faces meet along one edge more than twice."))
         for (coedge, following, before, backwards, loop), other in zip(found, found[::-1]):
             fill(
                 coedge,

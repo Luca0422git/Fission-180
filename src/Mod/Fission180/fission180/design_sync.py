@@ -27,6 +27,7 @@ import zipfile
 import FreeCAD as App
 
 from . import bodies, components, kept_copies, log, shape_box, shape_print, stood
+from .i18n import tr
 
 ORIGIN_TYPES = ("App::Origin", "App::Line", "App::Plane", "App::Point")
 CONTEXT = "InPlaceContext"  # timeline_ops.ROLE of the fixed copy of something outside
@@ -49,10 +50,12 @@ COMPUTED = {
 # a sketch's curves, constraints and projected edges only make sense together
 SKETCH = ("ExternalGeometry", "ExternalTypes", "ExternalGeo", "Geometry", "Constraints")
 # what Fission 180 notes as text names objects under these keys
+# no-tr: begin
 NAME_KEYS = set(
     "bodies body copy_of created_body curves extent_object extent_object2 feature helpers joint obj "
     "object of part path profiles ref refs screw source start_object step target".split()
 )
+# no-tr: end
 # ... and under these only in the notes of one kind of step ("axis" is "X" or a role in others)
 NAME_KEYS_OF = {
     "Fission180Hole": {"face", "to", "to_helper", "on_face"},
@@ -261,7 +264,7 @@ def copy_all(doc, sources):
         in_order = everything
         made = doc.copyObject(list(sources), True, True)
     if [one.TypeId for one in in_order] != [one.TypeId for one in made]:
-        raise RuntimeError("its steps could not all be copied")
+        raise RuntimeError(tr("its steps could not all be copied"))
     copy_of = {one.Name: copied for one, copied in zip(in_order, made)}
     for user, used in aimed_back:
         _aim_back(copy_of[user.Name], copy_of[used.Name], used)
@@ -492,7 +495,7 @@ def copy_in(other, component):
     sources = App.getDependentObjects(tops, 3)
     copies = doc.copyObject(tops, True, True)
     if [s.TypeId for s in sources] != [c.TypeId for c in copies]:
-        raise RuntimeError("its steps could not all be copied")
+        raise RuntimeError(tr("its steps could not all be copied"))
     names = {c.Name: s.Name for s, c in zip(sources, copies)}
     back = {s: c for c, s in names.items()}
     for source, copied in zip(sources, copies):
@@ -690,7 +693,7 @@ class _Writer:
                 name = parameters.core.display_name(prop)
                 value = getattr(holder, prop)
                 unit = parameters.unit_of_parameter(self.doc, name)
-                text = getattr(value, "UserString", None) or repr(value)
+                text = str(value) if hasattr(value, "UserString") else repr(value)  # (all its digits, a point)
                 parameters.add_user(self.other, name, unit, text)
                 log("Edit In Place: the parameter %s goes along" % name)
         if props:
@@ -740,7 +743,7 @@ class _Writer:
         else:
             shape = used.Shape.copy()
             shape.Placement = App.Placement()
-        label = "%s (as it was in %s)" % (used.Label, self.doc.Label)
+        label = "%s (as it was in %s)" % (used.Label, self.doc.Label)  # no-tr (its name in the design)
         found = [o for o in self.other.Objects if getattr(o, "Fission180Role", "") == CONTEXT]
         made = next((o for o in found if o.Label == label), None)
         if made is None:
@@ -970,7 +973,7 @@ def put_back(component, other, names, base, ours):
     here_bad = {writer.names.get(n) for n in _bad(component.Document)}
     bad = [other.getObject(n).Label for n in sorted(_bad(other) - bad_before - here_bad)]
     if bad or (wrong and not writer.theirs):
-        raise RuntimeError("%s did not come out the same there" % ", ".join(bad or wrong))
+        raise RuntimeError(tr("{bodies} did not come out the same there", bodies=", ".join(bad or wrong)))
     if joints.joints(other):  # (a part that grew: what is joined to it goes along)
         joints.follow_geometry(other)
     kept = {

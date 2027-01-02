@@ -13,6 +13,7 @@ from . import form_snap, taskui
 from .form_entries import frame
 from .form_ui import Handles
 from .primitives_core import nice_floor, round_to
+from .i18n import tr
 
 
 def _point(vector):
@@ -37,7 +38,7 @@ def _step(session, point):
 class Placing(Handles):
     """sizes: the rows the mouse sizes, along the plane's X and Y, or one that is a diameter."""
 
-    WORDS = ("Click where its middle goes, or type its place and sizes.", "Click to take the size, or type it.")
+    WORDS = (tr("Click where its middle goes, or type its place and sizes."), tr("Click to take the size, or type it."))
 
     def __init__(self, panel, sizes):
         super().__init__(panel)
@@ -218,10 +219,10 @@ class Corners(Handles):
         if len(rows) > 1:
             self.drawn.polyline(rows + (rows[:1] if len(rows) > 2 else []), PICK, 3.0)
         if self.panel.result is None and self.panel.active == "edges" and mode != "Simple":
-            self.panel.message.setText("Select an open edge of the form." if mode == "Edge" else
-                                       "Select open edges in a row, then click Corners.")  # fmt: skip
+            self.panel.message.setText(tr("Select an open edge of the form.") if mode == "Edge" else
+                                       tr("Select open edges in a row, then click Corners."))  # fmt: skip
         elif len(self.corners) < self._need() and self.panel.result is None:
-            self.panel.message.setText("Click corner %d of %d." % (len(self.corners) + 1, self._need()))
+            self.panel.message.setText(tr("Click corner {number} of {count}.", number=len(self.corners) + 1, count=self._need()))
 
     def remove(self):
         if self.drawn is not None:

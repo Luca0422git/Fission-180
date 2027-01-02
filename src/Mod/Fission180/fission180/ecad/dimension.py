@@ -15,6 +15,7 @@ import re
 
 from . import drawings, model, stroke_font
 from .kicad import mod, sexpr
+from ..i18n import tr
 
 MM = 1_000_000
 WAYS = ("parallel", "horizontal", "vertical")
@@ -29,13 +30,13 @@ class DimensionError(ValueError):
 def make(a, b, to, way="parallel", layer="Dwgs.User", unit="mm", size=MM, digits=None, uid=None):
     a, b = (round(a[0]), round(a[1])), (round(b[0]), round(b[1]))
     if way not in WAYS:
-        raise DimensionError("A dimension is one of: %s." % ", ".join(WAYS))
+        raise DimensionError(tr("A dimension is one of: {ways}.", ways=", ".join(WAYS)))
     if unit not in UNITS:
-        raise DimensionError("There is no unit %s for a dimension." % unit)
+        raise DimensionError(tr("There is no unit {unit} for a dimension.", unit=unit))
     if a == b:
-        raise DimensionError("The two places are the same.")
+        raise DimensionError(tr("The two places are the same."))
     if (way == "horizontal" and a[0] == b[0]) or (way == "vertical" and a[1] == b[1]):
-        raise DimensionError("The two places are not apart in this direction.")
+        raise DimensionError(tr("The two places are not apart in this direction."))
     number, _nm, _mark, usual = UNITS[unit]
     if way == "parallel":
         long = math.dist(a, b)
@@ -122,9 +123,9 @@ def put(graphic, matrix, degrees=0):
     n = _index(graphic)
     node = sexpr.parse(graphic.extra[n]) if n is not None else None
     if node is not None and _value(node, "type") == "orthogonal" and degrees % 90:
-        raise DimensionError("A horizontal or vertical dimension turns in steps of 90 degrees.")
+        raise DimensionError(tr("A horizontal or vertical dimension turns in steps of 90 degrees."))
     if graphic.text == "table" and degrees % 360:
-        raise DimensionError("A table can be moved here, but not turned.")
+        raise DimensionError(tr("A table can be moved here, but not turned."))
     mod.move_other(graphic, matrix, degrees)
     if n is None or not degrees % 360:
         return
@@ -153,7 +154,7 @@ def turned_over(graphic, cx, layer):
     """Left and right change places about x = cx, on `layer`; the text is mirrored on the back, as all text there."""
     n = _index(graphic)
     if n is None or _ends(sexpr.parse(graphic.extra[n])) is None:
-        raise DimensionError("Only a dimension between two places can be turned over; move it or delete it.")
+        raise DimensionError(tr("Only a dimension between two places can be turned over; move it or delete it."))
     node = sexpr.parse(graphic.extra[n])
     points = sexpr.child(node, "pts")
     for one in points[1:]:

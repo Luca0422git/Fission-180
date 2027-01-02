@@ -13,6 +13,7 @@ import math
 import numpy as np
 
 from . import form_cage as fc, form_create as create
+from .i18n import tr
 
 FormError = fc.FormError
 # A square cage whose corners lie at R gives a tube of radius 4/6 R at its corners and, in the middle
@@ -31,16 +32,16 @@ def pipe(lines, diameter, faces=None, end="open", sections=(), one_by_one=None):
     [(place on a line, diameter)]: the tube changes evenly from one to the next."""
     lines = [create._line(p) for p in lines]
     if not lines:
-        raise FormError("Pick the lines the pipe follows.")
-    radius = create._above("Diameter", diameter) / 2.0
+        raise FormError(tr("Pick the lines the pipe follows."))
+    radius = create._above(tr("Diameter"), diameter) / 2.0
     if end not in ENDS or any(e not in ENDS for e in (one_by_one or {}).values()):
-        raise FormError("End Type is Open, Square or Spike.")
+        raise FormError("End Type is Open, Square or Spike.")  # no-tr
     if faces is not None:
-        faces = create._count("Segments", faces, 1)
+        faces = create._count(tr("Segments"), faces, 1)
     size = max(float(np.ptp(np.vstack([p.points for p in lines]), axis=0).max()), radius)
     chains, meets = _chains(_split(lines, 1e-5 * size), 1e-5 * size)
     up = _flat_normal(chains)
-    sizes = [(np.asarray(p, dtype=float), create._above("Diameter", d) / 2.0) for p, d in sections]
+    sizes = [(np.asarray(p, dtype=float), create._above(tr("Diameter"), d) / 2.0) for p, d in sections]
     tubes = [_Tube(chain, radius, faces, sizes, up) for chain in chains]
     build = _Build()
     for place, ways in meets:
@@ -252,7 +253,7 @@ class _Tube:
         line = self.line
         a, b = self.from_, self.to
         if b - a < 0.2 * self.radius:
-            raise FormError("A line of %.4g mm is too short for a pipe this wide." % line.length)
+            raise FormError(tr("A line of {length} mm is too short for a pipe this wide.", length="%.4g" % line.length))
         marks = [s for i, s in enumerate(line.along[: len(line.points)]) if i in line.corners
                  and (line.closed or a < s < b)]  # fmt: skip
         stops = [a] + marks + [b]
@@ -301,7 +302,7 @@ class _Tube:
             middle = before + after
             size = np.linalg.norm(middle, axis=1)
             if (size < 1e-3).any():
-                raise FormError("A line of the pipe turns straight back on itself.")
+                raise FormError(tr("A line of the pipe turns straight back on itself."))
             middle /= size[:, None]
             left, up = np.cross(self.up, middle), np.repeat(self.up[None], len(spots), axis=0)
         else:
@@ -348,7 +349,7 @@ def _junction(build, place, ways, up):
     wide = max(tube.width(tube.line.length if at_end else 0.0) for tube, at_end in ways) * WIDER
     if min(math.acos(max(-1.0, min(1.0, float(a @ b)))) for i, a in enumerate(outs)
            for b in outs[:i]) < math.radians(12):  # fmt: skip
-        raise FormError("Two lines of the pipe leave a corner almost the same way.")
+        raise FormError(tr("Two lines of the pipe leave a corner almost the same way."))
     if up is not None:
         _flat_junction(build, place, ways, outs, wide / math.sqrt(2.0), up)
     else:
@@ -419,7 +420,7 @@ def _hull_junction(build, place, ways, outs, wide):
         _shorten(tube, at_end, by)
         if tube.to - tube.from_ < 0.2 * tube.radius:
             raise FormError(
-                "A line of %.4g mm is too short for a pipe this wide." % tube.line.length
+                tr("A line of {length} mm is too short for a pipe this wide.", length="%.4g" % tube.line.length)
             )
         first = np.eye(3)[int(np.argmin(abs(way)))]
         left = create._unit(np.cross(first, way))

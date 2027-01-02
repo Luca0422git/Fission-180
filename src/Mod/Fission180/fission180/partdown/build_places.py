@@ -12,6 +12,7 @@ import FreeCAD as App
 from . import faces, values
 from .build_along import Along
 from .making import Cannot, turned_to, vector
+from ..i18n import tr, trn
 
 UP = App.Vector(0, 0, 1)
 FAR = 1e-9
@@ -89,14 +90,14 @@ class Places(Along):
             return "vector(%s)" % "; ".join(part(c, "") for c in nums)
 
         out = "vnormalize(%s)" % way(z)
-        up = "vnormalize(vcross(%s; %s))" % (out, way(x))
+        up = "vnormalize(vcross(%s; %s))" % (out, way(x))  # no-tr
         rows = ("vcross(%s; %s)" % (up, out), up, out)
         cells = []
         for k in range(3):
             unit = "vector(%s)" % "; ".join("1" if i == k else "0" for i in range(3))
             row = ["vdot(%s; %s)" % (r, unit) for r in rows]
             cells += row + ["%s + %.17g * %s" % (part(origin[k], "mm"), lift, row[2])]
-        parameters.set_expression(obj, "AttachmentOffset", "placement(matrix(%s; 0; 0; 0; 1))" % "; ".join(cells))
+        parameters.set_expression(obj, "AttachmentOffset", "placement(matrix(%s; 0; 0; 0; 1))" % "; ".join(cells))  # no-tr
 
     # -- planes for a sketch
 
@@ -104,17 +105,17 @@ class Places(Along):
         """A sketch on a face that slopes."""
         self._upon(sketch, (tip, name), App.Placement(App.Vector(), turned_to(way, level(way))), step, plane.get("origin"))
         if matters:
-            self.note(step, "The file does not say which way a sketch lies on a face that slopes. It lies with its x level "
-                            "and its y up the slope, as on an upright face.")  # fmt: skip
+            self.note(step, tr("The file does not say which way a sketch lies on a face that slopes. It lies with its x level "
+                            "and its y up the slope, as on an upright face."))  # fmt: skip
 
     def _on_local(self, sketch, step, plane, drawn=True):
         """A sketch on a face of a copy, lying on it as one on the same face of the original lies there."""
         if len(plane["face"]) != 1 or not plane["face"][0].get("copy"):
-            raise Cannot("local() needs one face of one copy.")
+            raise Cannot(tr("local() needs one face of one copy."))
         term, tip = plane["face"][0], self._tip()
         moves = faces.moves_of(term, self.traces)
         if drawn and any(isinstance(m, tuple) for m in moves):
-            raise Cannot("which way round a sketch lies on a mirrored face is not told exactly enough.")
+            raise Cannot(tr("which way round a sketch lies on a mirrored face is not told exactly enough."))
         place, start = self._original_place(term, plane.get("origin"))
         x = faces.turned(place.Rotation.multVec(App.Vector(1, 0, 0)), moves)
         name, _face, way = faces.one_flat(plane["face"], self.traces, tip.Shape)
@@ -123,7 +124,7 @@ class Places(Along):
         self._upon(sketch, (tip, name), wanted, step, spot if start or any(values.number(c) or values.formula(c) for c in spot) else None)
         turning = any(values.formula(c) for copy in term["copy"] for c in self._turn_of(copy))
         if turning and not self._turns_along(sketch, term, place):
-            raise Cannot("a sketch or hole on a copy that a param turns is not converted yet.")
+            raise Cannot(tr("a sketch or hole on a copy that a param turns is not converted yet."))
 
     def _original_place(self, term, origin):
         """(Where a sketch on the face of the original lies, its origin in NUMs)"""
@@ -187,7 +188,7 @@ class Places(Along):
         if way is None:
             origin, way = about["place"]["origin"], App.Vector(*(values.number(c) for c in about["place"]["z"])).normalize()
             if any(values.formula(c) for c in about["place"]["z"]):
-                raise Cannot("a sketch or hole on a copy that is spun about a direction with a param is not converted yet.")
+                raise Cannot(tr("a sketch or hole on a copy that is spun about a direction with a param is not converted yet."))
         if step.get("step") is not None:
             angle = values.times(values.quantity(step["step"]), k)
         else:
@@ -225,7 +226,7 @@ class Places(Along):
         for point in points:
             flat = self._flat_point(point, place)
             if flipped and len(point) == 2 and (values.number(point[1]) or values.formula(point[1])):
-                raise Cannot("which way the second number counts on a mirrored face is not told exactly enough: three numbers say it.")
+                raise Cannot(tr("which way the second number counts on a mirrored face is not told exactly enough: three numbers say it."))
             out.append([flat[0], mixed([-1.0], [flat[1]])] if flipped else flat)
         return out
 
@@ -237,9 +238,9 @@ class Places(Along):
         (a, one, _way), (b, two, looks) = (faces.one_flat(terms, self.traces, tip.Shape) for terms in plane["faces"])
         gap = (two.CenterOfMass - one.CenterOfMass).dot(looks)
         if one.normalAt(0, 0).cross(two.normalAt(0, 0)).Length > 1e-7:
-            raise Cannot("the plane between two faces that are not parallel is not told.")
+            raise Cannot(tr("the plane between two faces that are not parallel is not told."))
         if abs(gap) < 1e-7:
-            raise Cannot("the two faces lie in one plane.")
+            raise Cannot(tr("the two faces lie in one plane."))
         way = looks if gap > 0 else looks * -1.0
         try:
             datum = construct.make(self.body, "Midplane", [(tip, a), (tip, b)])
@@ -249,7 +250,7 @@ class Places(Along):
         self.doc.recompute([datum])
         self._upon(sketch, (datum, ""), App.Placement(App.Vector(), turned_to(way, level(way))), step)
         if slopes(way):
-            self.note(step, "The file does not say which way a sketch lies on a plane that slopes. Its x is level.")
+            self.note(step, tr("The file does not say which way a sketch lies on a plane that slopes. Its x is level."))
 
     # -- frames
 
@@ -258,13 +259,17 @@ class Places(Along):
         rows = [row for name in step["axis"] for row in self._rounds_of(name)]
         nth = step.get("nth")
         if nth is not None and nth >= len(rows):
-            raise Cannot("%s makes %d holes here, not %d." % (" + ".join(step["axis"]), len(rows), nth + 1))
+            raise Cannot(trn(
+                "{steps} makes {n} hole here, not {number}.",
+                "{steps} makes {n} holes here, not {number}.",
+                len(rows), steps=" + ".join(step["axis"]), number=nth + 1,
+            ))
         term = rows[nth or 0] if rows else {"step": step["axis"][0]}
         for name in faces.find([term], self.traces, shape):
             surface = shape.getElement(name).Surface
             if type(surface).__name__ in ("Cylinder", "Cone"):
                 return surface.Axis, surface.Center
-        raise Cannot("%s has no round face to take an axis from." % step["axis"][0])
+        raise Cannot(tr("{step} has no round face to take an axis from.", step=step["axis"][0]))
 
     def _rounds_of(self, name):
         """What names each of the holes that a step made, in the order of the file."""
@@ -280,8 +285,8 @@ class Places(Along):
         """A sketch at a frame of this part, as far as the part is built. `lift`: moved so far along its z."""
         told = self.steps[name]
         if told.get("spin"):
-            raise Cannot("%s is a set of frames, and here one is needed." % name)
-        unsure = "The file does not say which way the x of %s points. It lies level." % name
+            raise Cannot(tr("{name} is a set of frames, and here one is needed.", name=name))
+        unsure = tr("The file does not say which way the x of {name} points. It lies level.", name=name)
         if told.get("place"):
             place = told["place"]
             z = [values.number(c) for c in place["z"]]
@@ -324,7 +329,7 @@ class Places(Along):
         x = vector(told["x"])
         x = x - way * x.dot(way)
         if x.Length < 1e-7:
-            raise Cannot("the x of %s points straight out of its face." % told["id"])
+            raise Cannot(tr("the x of {name} points straight out of its face.", name=told["id"]))
         return x.normalize()
 
     def _on_axis(self, obj, step, told, tip, lift, unsure):
@@ -333,7 +338,7 @@ class Places(Along):
         surfaces = self._round_faces(told["axis"], tip.Shape)
         if len({(round(s.Center.cross(s.Axis).x, 5), round(s.Center.cross(s.Axis).y, 5), round(s.Center.cross(s.Axis).z, 5))
                 for s in surfaces}) > 1:  # fmt: skip
-            raise Cannot("%s has several axes, and here one frame is needed." % told["axis"][0])
+            raise Cannot(tr("{step} has several axes, and here one frame is needed.", step=told["axis"][0]))
         axis, on = surfaces[0].Axis, surfaces[0].Center
         found = None
         for i, edge in enumerate(tip.Shape.Edges, start=1):
@@ -344,7 +349,7 @@ class Places(Along):
                 found = "Edge%d" % i
                 break
         if found is None:
-            raise Cannot("no round edge of %s lies on %s." % (told["axis"][0], faces.said(told["at"][0])))
+            raise Cannot(tr("no round edge of {step} lies on {face}.", step=told["axis"][0], face=faces.said(told["at"][0])))
         if told.get("x") is None and slopes(way) and unsure:
             self.note(step, unsure)
         obj.AttachmentSupport = [(tip, found)]
@@ -358,5 +363,5 @@ class Places(Along):
         found = [shape.getElement(f).Surface for f in faces.find([{"step": n} for n in names], self.traces, shape)]
         found = [s for s in found if type(s).__name__ in ("Cylinder", "Cone")]
         if not found:
-            raise Cannot("%s has no round face to take an axis from." % names[0])
+            raise Cannot(tr("{step} has no round face to take an axis from.", step=names[0]))
         return found

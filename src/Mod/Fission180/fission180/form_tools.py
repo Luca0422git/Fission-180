@@ -37,17 +37,44 @@ import importlib
 import os
 
 from . import form_cage as fc
+from .i18n import english, pair, shown, tr, trn
 
 # What a selection box takes. The first four are the form's own; the others are outside it (Outside).
 OWN_KINDS = ("points", "edges", "faces", "bodies")
 KINDS = OWN_KINDS + (
     "curves",  # a sketch's curve, or an edge of a solid or surface body
-    "model faces",  # a face of a solid or surface body
+    "model faces",  # a face of a solid or surface body  # no-tr
     "models",  # a whole solid, surface or mesh body
     "plane",  # a flat face, a construction plane or an origin plane
     "axis",  # a straight edge, a sketch line, a construction axis or an origin axis
 )
 ALIASES = {"body": "bodies", "sketch curves": "curves", "vertices": "points"}
+# What a box without words of its own is called, and what stands in it while it is empty.
+BOX_WORDS = {
+    "points": (tr("Points"), tr("Select points")),
+    "edges": (tr("Edges"), tr("Select edges")),
+    "faces": (tr("Faces"), tr("Select faces")),
+    "bodies": (tr("Bodies"), tr("Select bodies")),
+    "edges or points": (tr("Edges or points"), tr("Select edges or points")),
+    "faces or edges": (tr("Faces or edges"), tr("Select faces or edges")),
+    "faces or edges or points": (tr("Faces or edges or points"), tr("Select faces or edges or points")),
+}
+_COUNTED = {
+    "points": lambda n: trn("{n} point", "{n} points", n),
+    "edges": lambda n: trn("{n} edge", "{n} edges", n),
+    "faces": lambda n: trn("{n} face", "{n} faces", n),
+    "bodies": lambda n: trn("{n} body", "{n} bodies", n),
+    "curves": lambda n: trn("{n} curve", "{n} curves", n),
+    "model faces": lambda n: trn("{n} model face", "{n} model faces", n),
+    "models": lambda n: trn("{n} model", "{n} models", n),
+    "plane": lambda n: trn("{n} plane", "{n} planes", n),
+    "axis": lambda n: trn("{n} axis", "{n} axes", n),
+}
+
+
+def counted(kind, n):
+    """How many of a kind are picked, in words: "3 faces"."""
+    return _COUNTED[kind](n)
 
 TOOLS = {}
 
@@ -65,11 +92,12 @@ class Need:
         self.kinds = tuple(ALIASES.get(k, k) for k in kinds)
         wrong = [k for k in self.kinds if k not in KINDS]
         if wrong or not self.kinds:
-            raise ValueError("no such kind to pick: %s" % ", ".join(wrong))
-        self.name = name or " or ".join(self.kinds)
-        self.label = label or self.name.capitalize()
+            raise ValueError("no such kind to pick: %s" % ", ".join(wrong))  # no-tr
+        self.name = name or " or ".join(self.kinds)  # no-tr
+        words = BOX_WORDS.get(" or ".join(self.kinds), ("", ""))  # no-tr
+        self.label = label or (words[0] if name is None else "") or self.name.capitalize()
         self.least, self.most, self.chain = int(least), most, chain
-        self.prompt = prompt or "Select " + " or ".join(self.kinds)
+        self.prompt = prompt or words[1] or "Select " + " or ".join(self.kinds)  # no-tr
         self.shown = shown
 
     def is_shown(self, values):
@@ -101,23 +129,23 @@ class Option:
             return bool(value)
         if self.kind == "choice":
             if value not in self.choices:
-                raise fc.FormError("%s is one of: %s." % (self.label, ", ".join(self.choices)))
+                raise fc.FormError("%s is one of: %s." % (self.label, ", ".join(self.choices)))  # no-tr
             return value
         try:
             number = float(value)
         except (TypeError, ValueError):
-            raise fc.FormError("%s needs a number." % self.label) from None
+            raise fc.FormError(tr("{label} needs a number.", label=self.label)) from None
         if number != number or number in (float("inf"), float("-inf")):
-            raise fc.FormError("%s needs a number." % self.label)
+            raise fc.FormError(tr("{label} needs a number.", label=self.label))
         if self.kind == "count":
             if number != int(number):
-                raise fc.FormError("%s needs a whole number." % self.label)
+                raise fc.FormError(tr("{label} needs a whole number.", label=self.label))
             number = int(number)
         ends = " %s" % self.unit if self.unit else ""
         if self.low is not None and number < self.low:
-            raise fc.FormError("%s has to be at least %g%s." % (self.label, self.low, ends))
+            raise fc.FormError(tr("{label} has to be at least {least}.", label=self.label, least="%g%s" % (self.low, ends)))
         if self.high is not None and number > self.high:
-            raise fc.FormError("%s can be at most %g%s." % (self.label, self.high, ends))
+            raise fc.FormError(tr("{label} can be at most {most}.", label=self.label, most="%g%s" % (self.high, ends)))
         return number
 
 
@@ -166,7 +194,7 @@ class Tool:
         self.needs = [n if isinstance(n, Need) else Need(n) for n in needs]
         names = [n.name for n in self.needs]
         if len(set(names)) != len(names):
-            raise ValueError("%s: two selection boxes have the same name" % title)
+            raise ValueError("%s: two selection boxes have the same name" % title)  # no-tr
         self.options, self.needs_cage, self.changes = list(options), needs_cage, changes
         self.symmetric = len(self.needs) == 1 if symmetric is None else bool(symmetric)
         self.turned = {"vectors": vectors, "places": places, "matrices": matrices}
@@ -187,11 +215,14 @@ class Tool:
         boxes = self._boxes(boxes)
         need = self.waiting(boxes)
         if need is not None:
-            raise fc.FormError("%s: %s first." % (self.title, need.prompt[:1].lower() + need.prompt[1:]))
+            # ("Fill Hole: select an edge of the hole first."; a translation has the box's words as they are)
+            do = english(need.prompt)
+            do = pair(do[:1].lower() + do[1:], shown(need.prompt))  # stays-english
+            raise fc.FormError(tr("{title}: {do} first.", title=self.title, do=do))
         whole = dict(self.defaults(), **(values or {}))
         unknown = sorted(set(whole) - {o.name for o in self.options})
         if unknown:
-            raise fc.FormError("%s has no setting called %s." % (self.title, ", ".join(unknown)))
+            raise fc.FormError("%s has no setting called %s." % (self.title, ", ".join(unknown)))  # no-tr
         for option in self.options:
             if option.is_shown(whole):
                 whole[option.name] = option.clean(whole[option.name])
@@ -332,57 +363,57 @@ def part(cage, faces):
 # ---------------------------------------------------------------- the ribbon's entries
 # (key, group, title, icon, tip), in Fusion's order. The command is "Fission180_Form" + key.
 ENTRIES = (
-    ("Box", "CREATE", "Box", "A box of clay: a rectangle on a plane, its height, faces along each side"),
-    ("Plane", "CREATE", "Plane", "A flat sheet of clay on a plane"),
-    ("Cylinder", "CREATE", "Cylinder", "A cylinder of clay, without its ends"),
-    ("Sphere", "CREATE", "Sphere", "A ball of clay with two poles"),
-    ("Torus", "CREATE", "Torus", "A ring of clay"),
-    ("Quadball", "CREATE", "Quadball", "A ball of clay made of four-cornered faces only"),
-    ("Pipe", "CREATE", "Pipe", "Clay along sketch lines, joined where they meet"),
-    ("Face", "CREATE", "Face", "One face, corner by corner"),
-    ("Extrude", "CREATE", "Extrude", "Clay from a sketch curve, straight along a distance"),
-    ("Revolve", "CREATE", "Revolve", "Clay from a sketch curve turned about an axis"),
-    ("Sweep", "CREATE", "Sweep", "Clay from a sketch curve along a path"),
-    ("Loft", "CREATE", "Loft", "Clay through two or more sketch curves"),
-    ("WrapMesh", "CREATE", "Wrap Mesh", "Clay laid around a scan and pulled onto it"),
-    ("EditForm", "MODIFY", "Edit Form", "Push, pull, turn and scale faces, edges and points"),
-    ("Sculpt", "MODIFY", "Sculpt", "Brushes for the clay: grab, inflate, smooth, flatten, pinch"),
-    ("InsertEdge", "MODIFY", "Insert Edge", "A new edge beside the picked ones"),
-    ("Subdivide", "MODIFY", "Subdivide", "The picked faces cut into smaller ones"),
-    ("InsertPoint", "MODIFY", "Insert Point", "New points on edges, joined across the faces"),
-    ("MergeEdge", "MODIFY", "Merge Edge", "Two open rims joined into one edge"),
-    ("Bridge", "MODIFY", "Bridge", "Faces from one opening to another, or through a body"),
-    ("FillHole", "MODIFY", "Fill Hole", "An open rim closed with faces"),
-    ("EraseFill", "MODIFY", "Erase And Fill", "Faces or edges taken out and the gap closed"),
-    ("WeldVertices", "MODIFY", "Weld Vertices", "Two or more points made one"),
-    ("UnweldEdges", "MODIFY", "UnWeld Edges", "The faces on both sides of an edge taken apart"),
-    ("Crease", "MODIFY", "Crease", "The picked edges made sharp"),
-    ("UnCrease", "MODIFY", "UnCrease", "The picked edges made smooth again"),
-    ("BevelEdge", "MODIFY", "Bevel Edge", "An edge replaced by two, with faces between them"),
-    ("SlideEdge", "MODIFY", "Slide Edge", "An edge moved along the faces beside it"),
-    ("Smooth", "MODIFY", "Smooth", "The picked points evened out"),
-    ("Cylindrify", "MODIFY", "Cylindrify", "The picked faces made round about an axis"),
-    ("Pull", "MODIFY", "Pull", "The picked points onto another body's surface"),
-    ("Flatten", "MODIFY", "Flatten", "The picked points into one plane"),
-    ("Straighten", "MODIFY", "Straighten", "The picked points into one line"),
-    ("Match", "MODIFY", "Match", "An open rim onto a sketch curve or an edge"),
-    ("Interpolate", "MODIFY", "Interpolate", "The surface through the points, or the points on it"),
-    ("Thicken", "MODIFY", "Thicken", "A sheet of clay given a thickness"),
-    ("Freeze", "MODIFY", "Freeze", "The picked edges and faces held where they are"),
-    ("UnFreeze", "MODIFY", "UnFreeze", "Held edges and faces free again"),
-    ("Delete", "MODIFY", "Delete", "The picked faces, edges or points taken out (Del)"),
-    ("MirrorInternal", "SYMMETRY", "Mirror - Internal", "Two sides of one body move alike"),
-    ("CircularInternal", "SYMMETRY", "Circular - Internal", "Equal parts about an axis move alike"),
-    ("MirrorDuplicate", "SYMMETRY", "Mirror - Duplicate", "A mirrored copy that moves alike"),
-    ("CircularDuplicate", "SYMMETRY", "Circular - Duplicate", "Copies about an axis that move alike"),
-    ("ClearSymmetry", "SYMMETRY", "Clear Symmetry", "The sides move on their own again"),
-    ("IsolateSymmetry", "SYMMETRY", "Isolate Symmetry", "The picked faces leave the symmetry"),
-    ("DisplayMode", "UTILITIES", "Display Mode", "Box, Control Frame or Smooth (Alt+1, 2, 3)"),
-    ("Analysis", "UTILITIES", "Clay Analysis", "Thin walls, tight bends or the distance from a mesh in colours"),
-    ("RepairBody", "UTILITIES", "Repair Body", "Star points, T points and crossings found and put right"),
-    ("MakeUniform", "UTILITIES", "Make Uniform", "Every face the same share of the surface"),
-    ("Convert", "UTILITIES", "Convert", "Faces or meshes into clay, clay into a body"),
-    ("BetterPerformance", "UTILITIES", "Enable Better Performance", "Quicker, less exact drawing"),
+    ("Box", "CREATE", tr("Box"), tr("A box of clay: a rectangle on a plane, its height, faces along each side")),
+    ("Plane", "CREATE", tr("Plane"), tr("A flat sheet of clay on a plane")),
+    ("Cylinder", "CREATE", tr("Cylinder"), tr("A cylinder of clay, without its ends")),
+    ("Sphere", "CREATE", tr("Sphere"), tr("A ball of clay with two poles")),
+    ("Torus", "CREATE", tr("Torus"), tr("A ring of clay")),
+    ("Quadball", "CREATE", tr("Quadball"), tr("A ball of clay made of four-cornered faces only")),
+    ("Pipe", "CREATE", tr("Pipe"), tr("Clay along sketch lines, joined where they meet")),
+    ("Face", "CREATE", tr("Face"), tr("One face, corner by corner")),
+    ("Extrude", "CREATE", tr("Extrude"), tr("Clay from a sketch curve, straight along a distance")),
+    ("Revolve", "CREATE", tr("Revolve"), tr("Clay from a sketch curve turned about an axis")),
+    ("Sweep", "CREATE", tr("Sweep"), tr("Clay from a sketch curve along a path")),
+    ("Loft", "CREATE", tr("Loft"), tr("Clay through two or more sketch curves")),
+    ("WrapMesh", "CREATE", tr("Wrap Mesh"), tr("Clay laid around a scan and pulled onto it")),
+    ("EditForm", "MODIFY", tr("Edit Form"), tr("Push, pull, turn and scale faces, edges and points")),
+    ("Sculpt", "MODIFY", tr("Sculpt"), tr("Brushes for the clay: grab, inflate, smooth, flatten, pinch")),
+    ("InsertEdge", "MODIFY", tr("Insert Edge"), tr("A new edge beside the picked ones")),
+    ("Subdivide", "MODIFY", tr("Subdivide"), tr("The picked faces cut into smaller ones")),
+    ("InsertPoint", "MODIFY", tr("Insert Point"), tr("New points on edges, joined across the faces")),
+    ("MergeEdge", "MODIFY", tr("Merge Edge"), tr("Two open rims joined into one edge")),
+    ("Bridge", "MODIFY", tr("Bridge"), tr("Faces from one opening to another, or through a body")),
+    ("FillHole", "MODIFY", tr("Fill Hole"), tr("An open rim closed with faces")),
+    ("EraseFill", "MODIFY", tr("Erase And Fill"), tr("Faces or edges taken out and the gap closed")),
+    ("WeldVertices", "MODIFY", tr("Weld Vertices"), tr("Two or more points made one")),
+    ("UnweldEdges", "MODIFY", tr("UnWeld Edges"), tr("The faces on both sides of an edge taken apart")),
+    ("Crease", "MODIFY", tr("Crease"), tr("The picked edges made sharp")),
+    ("UnCrease", "MODIFY", tr("UnCrease"), tr("The picked edges made smooth again")),
+    ("BevelEdge", "MODIFY", tr("Bevel Edge"), tr("An edge replaced by two, with faces between them")),
+    ("SlideEdge", "MODIFY", tr("Slide Edge"), tr("An edge moved along the faces beside it")),
+    ("Smooth", "MODIFY", tr("Smooth"), tr("The picked points evened out")),
+    ("Cylindrify", "MODIFY", tr("Cylindrify"), tr("The picked faces made round about an axis")),
+    ("Pull", "MODIFY", tr("Pull"), tr("The picked points onto another body's surface")),
+    ("Flatten", "MODIFY", tr("Flatten"), tr("The picked points into one plane")),
+    ("Straighten", "MODIFY", tr("Straighten"), tr("The picked points into one line")),
+    ("Match", "MODIFY", tr("Match"), tr("An open rim onto a sketch curve or an edge")),
+    ("Interpolate", "MODIFY", tr("Interpolate"), tr("The surface through the points, or the points on it")),
+    ("Thicken", "MODIFY", tr("Thicken"), tr("A sheet of clay given a thickness")),
+    ("Freeze", "MODIFY", tr("Freeze"), tr("The picked edges and faces held where they are")),
+    ("UnFreeze", "MODIFY", tr("UnFreeze"), tr("Held edges and faces free again")),
+    ("Delete", "MODIFY", tr("Delete"), tr("The picked faces, edges or points taken out (Del)")),
+    ("MirrorInternal", "SYMMETRY", tr("Mirror - Internal"), tr("Two sides of one body move alike")),
+    ("CircularInternal", "SYMMETRY", tr("Circular - Internal"), tr("Equal parts about an axis move alike")),
+    ("MirrorDuplicate", "SYMMETRY", tr("Mirror - Duplicate"), tr("A mirrored copy that moves alike")),
+    ("CircularDuplicate", "SYMMETRY", tr("Circular - Duplicate"), tr("Copies about an axis that move alike")),
+    ("ClearSymmetry", "SYMMETRY", tr("Clear Symmetry"), tr("The sides move on their own again")),
+    ("IsolateSymmetry", "SYMMETRY", tr("Isolate Symmetry"), tr("The picked faces leave the symmetry")),
+    ("DisplayMode", "UTILITIES", tr("Display Mode"), tr("Box, Control Frame or Smooth (Alt+1, 2, 3)")),
+    ("Analysis", "UTILITIES", tr("Clay Analysis"), tr("Thin walls, tight bends or the distance from a mesh in colours")),
+    ("RepairBody", "UTILITIES", tr("Repair Body"), tr("Star points, T points and crossings found and put right")),
+    ("MakeUniform", "UTILITIES", tr("Make Uniform"), tr("Every face the same share of the surface")),
+    ("Convert", "UTILITIES", tr("Convert"), tr("Faces or meshes into clay, clay into a body")),
+    ("BetterPerformance", "UTILITIES", tr("Enable Better Performance"), tr("Quicker, less exact drawing")),
 )  # fmt: skip
 TITLES = {key: title for key, _group, title, _tip in ENTRIES}
 # (these are the workspace's own work, not tools of the registry)
@@ -421,9 +452,9 @@ def crease(cage, edges, on=True):
     """The edges sharp (on) or smooth again. Picked afterwards: the same edges."""
     picked, there = {fc.edge(*e) for e in edges}, cage.edges()
     if not picked:
-        raise fc.FormError("Select the edges first.")
+        raise fc.FormError(tr("Select the edges first."))
     if any(e not in there for e in picked):
-        raise fc.FormError("An edge that was picked is not there any more.")
+        raise fc.FormError(tr("An edge that was picked is not there any more."))
     new = cage.copy()
     new.creases = new.creases | picked if on else new.creases - picked
     return new
@@ -435,7 +466,7 @@ def _crease(cage, picks, values, context):
 
 def _uncrease(cage, picks, values, context):
     if not any(fc.edge(*e) in cage.creases for e in picks["edges"]):
-        raise fc.FormError("None of these edges is a crease.")
+        raise fc.FormError(tr("None of these edges is a crease."))
     return crease(cage, picks["edges"], False), {"edges": picks["edges"]}
 
 
@@ -455,7 +486,7 @@ def _box(cage, picks, values, context):
 TOOLS.setdefault("Box", Tool(
     "Box", [],
     [number("length", "Length", 40, low=0.01), number("width", "Width", 40, low=0.01),
-     number("height", "Height", 40, low=0.01), count("length_faces", "Length Faces", 2, high=100),
-     count("width_faces", "Width Faces", 2, high=100),
-     count("height_faces", "Height Faces", 2, high=100)],
+     number("height", "Height", 40, low=0.01), count("length_faces", "Length Faces", 2, high=100),  # no-tr
+     count("width_faces", "Width Faces", 2, high=100),  # no-tr
+     count("height_faces", "Height Faces", 2, high=100)],  # no-tr
     _box, needs_cage=False))  # fmt: skip

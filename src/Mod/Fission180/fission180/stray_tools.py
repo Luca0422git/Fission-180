@@ -12,6 +12,7 @@ other: with the same steps, standing in the same place. A Combine that was given
 purpose has no such twin."""
 
 from . import bodies, components, log, warn
+from .i18n import tr
 
 
 def _steps(body, until=None):
@@ -82,9 +83,8 @@ def words(feature):
         return ""
     tool, twin = found[0]
     return (
-        "Its component is a copy, but this step still uses %s of %s, the component it was copied from (an earlier "
-        "version pasted it so). To use the copy's own %s, edit the step and pick that body instead."
-        % (tool.Label, components.container_of(tool).Label, twin.Label)
+        tr("Its component is a copy, but this step still uses {tool} of {component}, the component it was copied from (an earlier "
+        "version pasted it so). To use the copy's own {twin}, edit the step and pick that body instead.", tool=tool.Label, component=components.container_of(tool).Label, twin=twin.Label)
     )
 
 

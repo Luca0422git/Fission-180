@@ -236,6 +236,8 @@ def thin_wall_rows(mesh, walls, sample=2000):
     are whose; without them, the whole mesh against all the bodies together)."""
     import statistics
 
+    from . import simulation_core as core
+
     solids = mesh.groups.get("Solid", {})
     rows_in = []
     for label, thickness, indexes in walls:
@@ -247,7 +249,7 @@ def thin_wall_rows(mesh, walls, sample=2000):
         rows_in.append((label, thickness, elements))
     if walls and not any(elements for _l, _t, elements in rows_in):
         thickness = sum(t for _l, t, _i in walls) / len(walls)
-        rows_in = [(" and ".join(l for l, _t, _i in walls), thickness, sorted(mesh.volumes))]
+        rows_in = [(core.both(l for l, _t, _i in walls), thickness, sorted(mesh.volumes))]
     rows = []
     for label, thickness, elements in rows_in:
         if not elements:
@@ -443,19 +445,19 @@ def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None
     get its cards and axes."""
     extra = extra or {}
     with open(path, "w", encoding="utf-8") as f:
-        f.write("** written by Fission 180 for CalculiX\n")
-        f.write("*Node, NSET=Nall\n")
+        f.write("** written by Fission 180 for CalculiX\n")  # no-tr
+        f.write("*Node, NSET=Nall\n")  # no-tr
         for n, node in enumerate(sorted(mesh.nodes)):
             x, y, z = mesh.nodes[node]
             f.write("%d, %.13e, %.13e, %.13e\n" % (node, x, y, z))
             if cancelled is not None and not n % 20000 and cancelled():
                 raise Cancelled()
-        f.write("*Element, TYPE=%s, ELSET=Evolumes\n" % (mesh.kind or _TET10))
+        f.write("*Element, TYPE=%s, ELSET=Evolumes\n" % (mesh.kind or _TET10))  # no-tr
         for n, element in enumerate(sorted(mesh.volumes)):
             f.write("%d, %s\n" % (element, ", ".join(str(v) for v in mesh.volumes[element])))
             if cancelled is not None and not n % 20000 and cancelled():
                 raise Cancelled()
-        f.write("*ELSET, ELSET=Eall\nEvolumes\n")
+        f.write("*ELSET, ELSET=Eall\nEvolumes\n")  # no-tr
         for k, (name, _e, _nu, _rho, elements) in enumerate(materials, 1):
             f.write("*ELSET,ELSET=SimMaterial%dSolid\n" % k)
             if elements is None:
@@ -470,9 +472,9 @@ def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None
             name, youngs, poisson, density, _elements = row
             f.write("** %s\n" % name.replace("\n", " "))
             if getattr(row, "turned", None):
-                f.write("*ORIENTATION, NAME=SimTurned%d, SYSTEM=RECTANGULAR\n" % k)
+                f.write("*ORIENTATION, NAME=SimTurned%d, SYSTEM=RECTANGULAR\n" % k)  # no-tr
                 f.write("%.12g,%.12g,%.12g,%.12g,%.12g,%.12g\n" % tuple(row.turned))
-            f.write("*MATERIAL, NAME=SimMaterial%d\n" % k)
+            f.write("*MATERIAL, NAME=SimMaterial%d\n" % k)  # no-tr
             if extra.get("material"):
                 f.write(extra["material"](row))
                 continue
@@ -492,9 +494,9 @@ def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None
             if row[0] in printed and not extra.get("material"):
                 axes = ", ORIENTATION=%s" % printed[row[0]]["orientation"]
             elif getattr(row, "turned", None):
-                axes = ", ORIENTATION=SimTurned%d" % k
+                axes = ", ORIENTATION=SimTurned%d" % k  # no-tr
             f.write(
-                "*SOLID SECTION, ELSET=SimMaterial%dSolid, MATERIAL=SimMaterial%d%s\n" % (k, k, axes)
+                "*SOLID SECTION, ELSET=SimMaterial%dSolid, MATERIAL=SimMaterial%d%s\n" % (k, k, axes)  # no-tr
             )
         if extra.get("model"):
             f.write(extra["model"])
@@ -547,7 +549,7 @@ def _step(f, extra, boundary, loads, pressures=(), gravity=None):
     if extra.get("contact_output"):
         f.write(extra["contact_output"])
     if boundary or loads:
-        f.write("**\n** Fission 180: constraints, loads and reactions\n")
+        f.write("**\n** Fission 180: constraints, loads and reactions\n")  # no-tr
         f.write("\n".join(boundary + loads) + "\n")
     f.write(extra.get("print", "") + extra.get("step", ""))
     f.write("*END STEP\n")
@@ -782,7 +784,7 @@ def contact_cards(contacts, penalty, held=(), in_equations=None, taken=(), bends
         slides = bends and kind == "sliding"
         if (slides or kind in core.CONTACT_NONLINEAR) and c["a_faces"] and c["b_faces"]:
             nonlinear = True
-            lines.append("** contact %d: %s (%s)" % (k, c["label"], core.contact_title(kind)))
+            lines.append("** contact %d: %s (%s)" % (k, c["label"], core.contact_title(kind)))  # no-tr
             for name, faces in (("SFCA%d" % k, c["a_faces"]), ("SFCB%d" % k, c["b_faces"])):
                 lines.append("*SURFACE, NAME=%s, TYPE=ELEMENT" % name)
                 lines += ["%d,S%d" % (v, f) for v, f in faces]
@@ -809,7 +811,7 @@ def contact_cards(contacts, penalty, held=(), in_equations=None, taken=(), bends
                 lines.append("*CONTACT PAIR, INTERACTION=SFCI%d, TYPE=NODE TO SURFACE" % k)
                 lines.append("SFCA%d,SFCB%d" % (k, k))
         elif kind == "sliding":
-            lines.append("** contact %d: %s (Sliding)" % (k, c["label"]))
+            lines.append("** contact %d: %s (Sliding)" % (k, c["label"]))  # no-tr
             for node, twin in c["pairs"]:
                 normal = c["normals"].get(node)
                 if not normal:
@@ -889,7 +891,7 @@ def tie_cards(mesh, ties, held=(), in_equations=None, glued_to=None):
         if not slave:
             counts.append((tie.get("label", ""), 0))
             continue
-        lines.append("** offset bonded %d: %s (glued across the gap)" % (k, tie.get("label", "")))
+        lines.append("** offset bonded %d: %s (glued across the gap)" % (k, tie.get("label", "")))  # no-tr
         lines.append("*SURFACE, NAME=TIES%d, TYPE=NODE" % k)
         lines += [str(n) for n in slave]  # (one per line: CalculiX's rule for a surface)
         lines.append("*SURFACE, NAME=TIEM%d, TYPE=ELEMENT" % k)

@@ -6,6 +6,7 @@ import copy
 import math
 
 from . import render_core as core
+from .i18n import trn
 
 
 def turned(camera, scene, middle, degrees):
@@ -56,9 +57,11 @@ def in_words(seconds):
     """A time as a person says it: "40 seconds", "12 minutes", "2 hours 10 minutes"."""
     if seconds < 90:
         count = int(round(seconds / 5.0) * 5) if seconds > 20 else int(round(seconds))
-        return "%d seconds" % count if count > 1 else "1 second"
+        return trn("{n} second", "{n} seconds", max(1, count))
     minutes = int(round(seconds / 60.0))
     if minutes < 90:
-        return "%d minutes" % minutes
+        return trn("{n} minute", "{n} minutes", minutes)
     hours, minutes = divmod(int(round(seconds / 600.0)) * 10, 60)
-    return "%d hour%s%s" % (hours, "" if hours == 1 else "s", " %d minutes" % minutes if minutes else "")
+    if not minutes:
+        return trn("{n} hour", "{n} hours", hours)
+    return trn("{n} hour {minutes} minutes", "{n} hours {minutes} minutes", hours, minutes="%d" % minutes)

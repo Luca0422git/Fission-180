@@ -188,14 +188,14 @@ class Controller:
 
             image = QtGui.QImage(self.model.texture_path)
             if image.isNull():
-                raise ValueError("cannot read %s" % self.model.texture_path)
+                raise ValueError("cannot read %s" % self.model.texture_path)  # no-tr
             if image.format() != QtGui.QImage.Format_Indexed8:
                 image = image.convertToFormat(QtGui.QImage.Format_Indexed8)
             self.image = image
             self.table = [((c >> 16) & 255, (c >> 8) & 255, c & 255) for c in image.colorTable()]
             return self._new_texture()
         except Exception as exc:
-            self._once("texture", "VR: the %s controller's texture: %s" % (self.side, exc))
+            self._once("texture", "VR: the %s controller's texture: %s" % (self.side, exc))  # no-tr
             return None
 
     def _new_texture(self):
@@ -231,7 +231,7 @@ class Controller:
             self._fill(texture, colours)
             self.lit_painted[level] = colours
         except Exception as exc:  # (the button then glows without its letter; the rest goes on)
-            self._once("lit", "VR: the %s controller's lit buttons: %s" % (self.side, exc))
+            self._once("lit", "VR: the %s controller's lit buttons: %s" % (self.side, exc))  # no-tr
 
     def _fill(self, texture, colours):
         """An SoTexture2 holds the model's picture with this colour table."""
@@ -293,7 +293,7 @@ class Controller:
             self._state = None
             self._apply(core.State())
         except Exception as exc:
-            self._once("look", "VR: the %s controller's colours: %s" % (self.side, exc))
+            self._once("look", "VR: the %s controller's colours: %s" % (self.side, exc))  # no-tr
 
     def set_size(self, size):
         """Drawn `size` times the model's size, about the grip (1.0: as the model is)."""
@@ -302,14 +302,14 @@ class Controller:
             if self.size.scaleFactor.getValue().getValue() != (size, size, size):
                 self.size.scaleFactor.setValue(size, size, size)
         except Exception as exc:
-            self._once("size", "VR: the %s controller's size: %s" % (self.side, exc))
+            self._once("size", "VR: the %s controller's size: %s" % (self.side, exc))  # no-tr
 
     def update(self, hand):
         """The hand's input this frame (a vr_input.Hand; None: at rest)."""
         try:
             self._apply(core.state_of(hand))
         except Exception as exc:
-            self._once("update", "VR: the drawn %s controller: %s" % (self.side, exc))
+            self._once("update", "VR: the drawn %s controller: %s" % (self.side, exc))  # no-tr
 
     def _once(self, key, text):
         """A warning once per kind (a frame that fails every time would flood the report view)."""

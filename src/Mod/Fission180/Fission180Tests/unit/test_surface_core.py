@@ -595,7 +595,7 @@ class WordTests(unittest.TestCase):
     def test_count_label(self):
         self.assertEqual(core.count_label(0, "edge"), "")
         self.assertEqual(core.count_label(1, "edge"), "1 edge")
-        self.assertEqual(core.count_label(3, "body", "bodies"), "3 bodies")
+        self.assertEqual(core.count_label(3, "body"), "3 bodies")
 
     def test_picked_text(self):
         self.assertEqual(core.picked_text(3, {"edge": 3}), "3 edges")

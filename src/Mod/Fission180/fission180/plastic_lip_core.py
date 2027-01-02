@@ -18,11 +18,12 @@ to the lip's.
 """
 
 import math
+from .i18n import tr
 
 TYPES = ("lip_and_groove", "lip", "groove")
-TYPE_TITLES = {"lip_and_groove": "Lip And Groove", "lip": "Lip", "groove": "Groove"}
+TYPE_TITLES = {"lip_and_groove": tr("Lip And Groove"), "lip": tr("Lip"), "groove": tr("Groove")}
 GUIDES = ("pull", "face")
-GUIDE_TITLES = {"pull": "Pull Direction", "face": "Face Guide"}
+GUIDE_TITLES = {"pull": tr("Pull Direction"), "face": tr("Face Guide")}
 LENGTHS = (
     "lip_width",
     "lip_height",
@@ -35,16 +36,16 @@ LENGTHS = (
 )
 ANGLES = ("inner_draft", "outer_draft")
 LABELS = {
-    "lip_width": "Lip Width",
-    "lip_height": "Lip Height",
-    "clearance": "Clearance",
-    "clearance_height": "Clearance Height",
-    "groove_width": "Groove Width",
-    "groove_depth": "Groove Depth",
-    "tip_radius": "Tip Radius",
-    "root_radius": "Root Radius",
-    "inner_draft": "Inner Draft",
-    "outer_draft": "Outer Draft",
+    "lip_width": tr("Lip Width"),
+    "lip_height": tr("Lip Height"),
+    "clearance": tr("Clearance", about="free room between two parts that fit together"),
+    "clearance_height": tr("Clearance Height", about="lip: how far down the free room goes"),
+    "groove_width": tr("Groove Width"),
+    "groove_depth": tr("Groove Depth"),
+    "tip_radius": tr("Tip Radius"),
+    "root_radius": tr("Root Radius"),
+    "inner_draft": tr("Inner Draft"),
+    "outer_draft": tr("Outer Draft"),
 }
 RULE_FIELDS = {
     "lip_width": ("thickness", 0.5),
@@ -102,36 +103,36 @@ def validate(options):
     o = options
     problems = []
     if o.get("type") not in TYPES:
-        return ["Choose Lip, Groove or Lip And Groove."]
+        return [tr("Choose Lip, Groove or Lip And Groove.")]
     if o["type"] == "groove":
         needed = ("groove_width", "groove_depth")
     else:
         needed = ("lip_width", "lip_height")
     for key in needed:
         if not o.get(key, 0) > 0:
-            problems.append("%s must be more than 0." % LABELS[key])
+            problems.append(tr("{field} must be more than 0.", field=LABELS[key]))
     for key in ("clearance", "clearance_height", "tip_radius", "root_radius"):
         if o.get(key, 0) < 0:
-            problems.append("%s cannot be negative." % LABELS[key])
+            problems.append(tr("{field} cannot be negative.", field=LABELS[key]))
     for key in ANGLES:
         if not 0 <= o.get(key, 0) < 30:
-            problems.append("%s must lie between 0 and 30 degrees." % LABELS[key])
+            problems.append(tr("{field} must lie between 0 and 30 degrees.", field=LABELS[key]))
     if problems:
         return problems
     if o["type"] != "groove":
         top = lip_section(o)[1]
         if top[1] - top[0] <= 0.05 * o["lip_width"]:
             problems.append(
-                "The drafts close the lip before its top: lower them or the Lip Height."
+                tr("The drafts close the lip before its top: lower them or the Lip Height.")
             )
         if o["tip_radius"] > 0 and 2 * o["tip_radius"] >= top[1] - top[0]:
-            problems.append("Tip Radius must be less than half the lip's top width.")
+            problems.append(tr("Tip Radius must be less than half the lip's top width."))
         if o.get("root_radius", 0) + o["tip_radius"] >= o["lip_height"]:
-            problems.append("Root Radius and Tip Radius together must be less than Lip Height.")
+            problems.append(tr("Root Radius and Tip Radius together must be less than Lip Height."))
     else:
         bottom = groove_section(o)[1]
         if bottom[1] - bottom[0] <= 0.05 * o["groove_width"]:
-            problems.append("The drafts close the groove before its bottom: lower them.")
+            problems.append(tr("The drafts close the groove before its bottom: lower them."))
     return problems
 
 
@@ -176,8 +177,8 @@ def section_area(bottom, top, height):
 def wall_check(lip_width, wall):
     """The text refusing a lip as wide as the wall, or ""."""
     if wall is not None and lip_width >= wall - 1e-9:
-        return "Lip Width (%.2f mm) must be less than the wall (%.2f mm) at the selected edges." % (
-            lip_width,
-            wall,
+        return tr("Lip Width ({width} mm) must be less than the wall ({wall} mm) at the selected edges.", 
+            width="%.2f" % (lip_width,),
+            wall="%.2f" % (wall,),
         )
     return ""

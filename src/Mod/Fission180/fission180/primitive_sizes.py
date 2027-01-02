@@ -11,16 +11,17 @@ step carries a hidden one that is (SHOWN: Fission180Diameter = Radius * 2). It i
 step; a step of an older design gets it when a formula first names it (ready)."""
 
 from . import warn
+from .i18n import tr
 
 PATH = "primitive:"
 # kind -> [(option of primitives.py, the dialog's name)]
 FIELDS = {
-    "box": (("length", "Length"), ("width", "Width"), ("height", "Height")),
-    "cylinder": (("diameter", "Diameter"), ("height", "Height")),
-    "sphere": (("diameter", "Diameter"),),
-    "torus": (("inner_diameter", "Inner Diameter"), ("torus_diameter", "Torus Diameter")),
+    "box": (("length", tr("Length")), ("width", tr("Width")), ("height", tr("Height"))),
+    "cylinder": (("diameter", tr("Diameter")), ("height", tr("Height"))),
+    "sphere": (("diameter", tr("Diameter")),),
+    "torus": (("inner_diameter", tr("Inner Diameter")), ("torus_diameter", tr("Torus Diameter"))),
 }
-OFFSET = ("offset", "Offset")  # (how far above its plane it starts: only when it does)
+OFFSET = ("offset", tr("Offset"))  # (how far above its plane it starts: only when it does)
 # option -> the hidden property that holds the number shown (the others: FreeCAD's own)
 SHOWN = {
     "height": "Fission180Height",
@@ -119,7 +120,7 @@ def path_of(prop):
 def _expressions(kind, options):
     """{option: the formula that keeps its hidden property right} (offset apart)."""
     if kind == "torus":
-        ring = {"inside": "(.Radius1 + .Radius2) * 2", "outside": "(.Radius1 - .Radius2) * 2"}
+        ring = {"inside": "(.Radius1 + .Radius2) * 2", "outside": "(.Radius1 - .Radius2) * 2"}  # no-tr
         return {
             "inner_diameter": ring.get(options.get("position"), ".Radius1 * 2"),
             "torus_diameter": ".Radius2 * 2",

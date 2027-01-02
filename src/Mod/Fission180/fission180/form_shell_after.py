@@ -17,13 +17,14 @@ import math
 
 from . import bodies, face_facts, log, near_faces
 from . import form_cage as fc
+from .i18n import tr
 
 SAME = 1e-6  # mm
 ON = 1e-5  # mm: a place lies on a face
 EVEN = 0.02  # of the wall (0.02 mm at least): how far it may be from its thickness
 SOME = 0.02  # mm: a rounding smaller than this is none
 SPOTS = ((0.5, 0.5), (0.3, 0.7), (0.7, 0.3), (0.2, 0.2), (0.8, 0.8))
-FIRST = "Put the Shell right after the form in the timeline (drag it there), before that step."
+FIRST = tr("Put the Shell right after the form in the timeline (drag it there), before that step.")
 
 
 class Cannot(fc.FormError):
@@ -117,29 +118,29 @@ class Plan:
         form, numbers = self.step.Shape.Solids[0], []
         for face in self.faces:
             if type(face.Surface).__name__ != "Plane":
-                raise Cannot("Only a flat face of this form can be taken away by Shell.")
+                raise Cannot(tr("Only a flat face of this form can be taken away by Shell."))
             spot = Part.Vertex(_inner_spot(face))
             here = [i for i, f in enumerate(form.Faces) if type(f.Surface).__name__ == "Plane"
                     and f.distToShape(spot)[0] < ON]  # fmt: skip
             if not here:
-                raise Cannot("The face to take away was made after the form. %s" % FIRST)
+                raise Cannot(tr("The face to take away was made after the form.") + " " + FIRST)
             numbers.append(here[0])
         kept = [f for f in self.solid.Faces if not any(f.isSame(g) for g in self.faces)]
         for number in set(numbers):
             flat = form.Faces[number]
             if any(type(f.Surface).__name__ == "Plane" and flat.distToShape(Part.Vertex(_inner_spot(f)))[0] < ON
                    for f in kept):  # fmt: skip
-                raise Cannot("A step after the form cut the face to take away in pieces: pick all of them.")
+                raise Cannot(tr("A step after the form cut the face to take away in pieces: pick all of them."))
         for face in self.faces:
             for edge in face.Edges:
                 for other in self.solid.ancestorsOfType(edge, Part.Face):
                     if not other.isSame(face) and _smooth(face, other, edge):
-                        raise Cannot("The edge of the face to take away is rounded, and the wall would end in nothing "
-                                     "there. Put the Shell before that rounding in the timeline.")  # fmt: skip
+                        raise Cannot(tr("The edge of the face to take away is rounded, and the wall would end in nothing "
+                                     "there. Put the Shell before that rounding in the timeline."))  # fmt: skip
         numbers = sorted(set(numbers))
         opening = self.own.opening(numbers)
         if opening is None:
-            raise Cannot("Only a flat face with sharp edges can be taken away by Shell on this form.")
+            raise Cannot(tr("Only a flat face with sharp edges can be taken away by Shell on this form."))
         return opening, [form.Faces[i] for i in numbers]
 
     # ---------------------------------------------------------------- the inside
@@ -156,9 +157,9 @@ class Plan:
                 raise
             except Exception as exc:
                 log("Shell, the inside after %s: %s" % (step.Label, exc))
-                raise Cannot("The wall cannot follow %s. %s" % (step.Label, FIRST))
+                raise Cannot(tr("The wall cannot follow {step}.", step=step.Label) + " " + FIRST)
             if room.isNull() or not room.Solids or room.Volume <= 0:
-                raise Cannot("With a %g mm wall nothing is left to hollow out." % self.inside)
+                raise Cannot(tr("With a {thickness} mm wall nothing is left to hollow out.", thickness="%g" % self.inside))
             before = now
         return room
 
@@ -168,11 +169,11 @@ class Plan:
         if kind == "PartDesign::Fillet" or bodies.kind(step) == "Fillet" and hasattr(step, "Radius"):
             return self._rounded(room, step, before, now)
         if now.Volume > before.Volume * (1 + 1e-9):
-            raise Cannot("%s adds material to the form, and the wall cannot follow it. %s" % (step.Label, FIRST))
+            raise Cannot(tr("{step} adds material to the form, and the wall cannot follow it.", step=step.Label) + " " + FIRST)
         for tool in _tools(step, before, now):
             grown = tool.makeOffsetShape(self.inside, 1e-4, False, False, 0, 0 if self.rounded else 2)
             if not grown.Solids or not grown.isValid() or grown.Volume <= tool.Volume:
-                raise Cannot("The wall cannot follow %s. %s" % (step.Label, FIRST))
+                raise Cannot(tr("The wall cannot follow {step}.", step=step.Label) + " " + FIRST)
             room = room.cut(grown)
         return room
 
@@ -196,7 +197,7 @@ class Plan:
         for size, some in want.items():
             found = [c for c in room.Edges if any(self._over(c, edge, sides) for edge, sides in some)]
             if not found:
-                raise Cannot("The wall cannot follow %s. %s" % (step.Label, FIRST))
+                raise Cannot(tr("The wall cannot follow {step}.", step=step.Label) + " " + FIRST)
             room = room.makeFillet(size, found)
         return room
 
@@ -226,7 +227,7 @@ class Plan:
                 self.stuck = str(exc)
             except Exception as exc:
                 log("Shell of a form with later steps: %s" % exc)
-                self.stuck = "The walls of this form could not be made. %s" % FIRST
+                self.stuck = tr("The walls of this form could not be made.") + " " + FIRST
         raise Cannot(self.stuck)
 
     def _made(self):
@@ -255,8 +256,8 @@ class Plan:
         if not made.isValid() or not made.Shells[0].isClosed():
             made = self.solid.cut(room)
             if len(made.Solids) != 1:
-                raise Cannot("The wall round a hole in the face to take away would stand alone, touching nothing. Put the "
-                             "Shell before that hole, or take away no face.")  # fmt: skip
+                raise Cannot(tr("The wall round a hole in the face to take away would stand alone, touching nothing. Put the "
+                             "Shell before that hole, or take away no face."))  # fmt: skip
             return made.Solids[0]
         ring = Part.Compound(rims)
         ring.ElementMap = {"rim_%d" % (i + 1): "Face%d" % (i + 1) for i in range(len(rims))}
@@ -278,7 +279,7 @@ class Plan:
             if not far:
                 far = [outside.distance(_inner_spot(face))]
             if min(far) < self.inside - near or min(far) > self.inside + near and face.Area > self.inside**2:
-                raise Cannot("The wall would not be even here (%.3g mm in one place). %s" % (min(far), FIRST))
+                raise Cannot(tr("The wall would not be even here ({thickness} mm in one place).", thickness="%.3g" % min(far)) + " " + FIRST)
 
 
 # -------------------------------------------------------------------- faces and edges
@@ -300,7 +301,7 @@ def _tools(step, before, now):
             return tool.Solids
     piece = before.cut(now)
     if not piece.Solids:
-        raise Cannot("The wall cannot follow %s. %s" % (step.Label, FIRST))
+        raise Cannot(tr("The wall cannot follow {step}.", step=step.Label) + " " + FIRST)
     return piece.Solids
 
 

@@ -13,6 +13,7 @@ Increments         snap (Incremental Move).
 
 import math
 
+# no-tr: begin (the names are the settings' values; what the menus show is ribbon_config.NAV_BAR's)
 # name, FreeCAD draw style (View3DInventorViewer override mode), hidden edges drawn dashed,
 # faces filled with the background colour (a hidden-line look: FreeCAD's own "Hidden Line"
 # draws every triangle's edges, so Fission 180 fills the faces itself)
@@ -25,6 +26,7 @@ VISUAL_STYLES = [
     ("Wireframe with Visible Edges Only", "Flat Lines", False, True),
 ]
 DEFAULT_STYLE = "Shaded with Visible Edges Only"  # Fusion's default
+# no-tr: end
 STYLE_NAMES = [s[0] for s in VISUAL_STYLES]
 
 
@@ -50,7 +52,7 @@ def background_of(name):
 # Autodesk, Navigation bar reference), then the Render workspace's library (Cool Light ..
 # Warm Light: Autodesk, Change environment settings). Its Grid Light is a picture of a grid
 # of lamps, whose reflection is all there is to it: left out.
-ENVIRONMENTS = [
+ENVIRONMENTS = [  # no-tr: begin
     ("Theme", ("#2a2a2a", "#2a2a2a")),
     ("Photo Booth", ("#f2f2f2", "#b9bec6")),
     ("River Rubicon", ("#9fc0dc", "#8a5f43")),
@@ -63,7 +65,7 @@ ENVIRONMENTS = [
     ("Soft Light", ("#e9e9e9", "#c4c4c4")),
     ("Sharp Highlights", ("#6d7178", "#26282c")),
     ("Warm Light", ("#f4e2c4", "#a98a62")),
-]
+]  # no-tr: end
 DEFAULT_ENVIRONMENT = "Theme"
 ENVIRONMENT_NAMES = [e[0] for e in ENVIRONMENTS]
 
@@ -81,7 +83,7 @@ def rgb(hex_color):
     return tuple(int(value[i : i + 2], 16) / 255.0 for i in (0, 2, 4))
 
 
-CAMERAS = ["Orthographic", "Perspective", "Perspective with Ortho Faces"]
+CAMERAS = ["Orthographic", "Perspective", "Perspective with Ortho Faces"]  # no-tr
 DEFAULT_CAMERA = "Orthographic"
 
 

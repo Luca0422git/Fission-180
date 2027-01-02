@@ -31,8 +31,8 @@ from . import layout_items, log, screens, warn
 from . import touch_input_core as core
 from .compat import QtCore, QtGui, QtWidgets
 
-VIEW = "User parameter:BaseApp/Preferences/View"
-OWN = "User parameter:BaseApp/Preferences/Mod/Fission180/FlatTouch"
+VIEW = "User parameter:BaseApp/Preferences/View"  # no-tr
+OWN = "User parameter:BaseApp/Preferences/Mod/Fission180/FlatTouch"  # no-tr
 SCAN_MS = 2000  # how often new scroll areas are looked for
 SCROLLED = "fission180TouchScroll"  # (property: the scroll area has finger scrolling)
 MODES = "fission180TouchScrollModes"  # (property: an item view's scroll modes before)
@@ -116,7 +116,7 @@ def _held(buttons):
 
         pointer.set_held(buttons)
     except Exception as exc:
-        _warn_once("button state", exc)
+        _warn_once("button state", exc)  # no-tr
 
 
 def _filter_class():
@@ -143,7 +143,7 @@ def _filter_class():
                 x, y = down[min(down)]
                 return core.one_finger_is_mouse(False, _on_handle(widget, x, y))
             except Exception as exc:
-                _warn_once("what is under the finger", exc)
+                _warn_once("what is under the finger", exc)  # no-tr
                 return touch_ui._mouse_like()
 
         def _do(self, actions):
@@ -177,7 +177,7 @@ def _filter_class():
                     log("touch: a double tap on empty space fits the design in the view")
                 return True
             except Exception as exc:
-                _warn_once("double tap", exc)
+                _warn_once("double tap", exc)  # no-tr
                 return False
 
     return _FlatFilter
@@ -262,7 +262,7 @@ def _calm(viewport):
             props.setScrollMetric(metric, off)
         scroller.setScrollerProperties(props)
     except Exception as exc:
-        _warn_once("scroll overshoot", exc)
+        _warn_once("scroll overshoot", exc)  # no-tr
 
 
 def _scroll(area):
@@ -314,11 +314,11 @@ def scan():
                 except RuntimeError:
                     pass  # (a window being closed)
                 except Exception as exc:
-                    _warn_once("finger scrolling on %s" % area.metaObject().className(), exc)
+                    _warn_once("finger scrolling on %s" % area.metaObject().className(), exc)  # no-tr
         except RuntimeError:
             pass
         except Exception as exc:
-            _warn_once("finger scrolling", exc)
+            _warn_once("finger scrolling", exc)  # no-tr
     _state["scrolled"] += added
     return added
 
@@ -327,7 +327,7 @@ def _scan_tick():
     try:
         scan()
     except Exception as exc:
-        _warn_once("finger scrolling", exc)
+        _warn_once("finger scrolling", exc)  # no-tr
 
 
 def _unscroll_all():
@@ -355,7 +355,7 @@ def _unscroll_all():
         except RuntimeError:
             pass
         except Exception as exc:
-            _warn_once("finger scrolling off", exc)
+            _warn_once("finger scrolling off", exc)  # no-tr
 
 
 # -- on and off ------------------------------------------------------------------------------
@@ -396,11 +396,11 @@ def install(main_window=None, dpi=None):
         _state["limits"] = core.limits(physical, ratio)
         _state["pick"] = core.pick_radius(physical)
         _state["on"] = True
-        _state["filter"] = _step("3D view gestures", lambda: _filter_class()(_state["limits"]))
+        _state["filter"] = _step("3D view gestures", lambda: _filter_class()(_state["limits"]))  # no-tr
         if _state["filter"] is not None:
-            _state["before"] = _step("3D view gestures", _swap_filter, _state["filter"])
-        _step("pick radius", _set_pick_radius, _state["pick"])
-        _step("finger scrolling", scan)
+            _state["before"] = _step("3D view gestures", _swap_filter, _state["filter"])  # no-tr
+        _step("pick radius", _set_pick_radius, _state["pick"])  # no-tr
+        _step("finger scrolling", scan)  # no-tr
         timer = _state["timer"]
         if timer is None:
             timer = _state["timer"] = QtCore.QTimer()
@@ -432,13 +432,13 @@ def remove():
         before = _state["before"]
         if before is None or before is _state["filter"]:
             before = touch_ui._Filter()
-        _step("3D view gestures", _swap_filter, before)
+        _step("3D view gestures", _swap_filter, before)  # no-tr
         flt = _state["filter"]
         if flt is not None and getattr(flt, "holding", False):
             _held(None)
         _state["filter"] = _state["before"] = None
-        _step("pick radius", _give_back_pick_radius)
-        _step("finger scrolling", _unscroll_all)
+        _step("pick radius", _give_back_pick_radius)  # no-tr
+        _step("finger scrolling", _unscroll_all)  # no-tr
         _state["scrolled"] = 0
         log("touch: phone/tablet gestures off")
     except Exception as exc:

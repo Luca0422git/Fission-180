@@ -16,12 +16,13 @@ import FreeCAD as App
 
 from . import bodies, modify_common as mc, silhouette, split, ui_icon_path, warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
+from .i18n import tr, trn
 
 OPERATIONS = [(silhouette.OPERATION_LABELS[k], k) for k in silhouette.OPERATIONS]
 
 
 class SilhouettePanel(BodyPanel):
-    title = "Silhouette Split"
+    title = tr("Silhouette Split")
     icon = "silhouette_split"
     needs_pick = (silhouette.NeedsPick,)
     body_boxes = ("body",)  # Target Body: the body under the pointer lights up whole
@@ -43,7 +44,7 @@ class SilhouettePanel(BodyPanel):
         self.squares = None
         super().__init__(
             doc,
-            "Silhouette Split" if feature is None else "Edit Silhouette Split",
+            tr("Silhouette Split") if feature is None else tr("Edit Silhouette Split"),
             feature is not None,
         )
         self.target = feature
@@ -59,10 +60,10 @@ class SilhouettePanel(BodyPanel):
             self._recompute()
 
     def build_form(self):
-        self.selection_box("direction", "View Direction")
-        self.selection_box("body", "Target Body")
+        self.selection_box("direction", tr("View Direction"))
+        self.selection_box("body", tr("Target Body"))
         self.operation, _ = self.combo(
-            "Operation", OPERATIONS, self.options["operation"], self._typed
+            tr("Operation"), OPERATIONS, self.options["operation"], self._typed
         )
 
     def _typed(self):
@@ -93,7 +94,7 @@ class SilhouettePanel(BodyPanel):
             ref = (obj, short)
             if silhouette.view_direction(ref) is None:
                 self.message.setText(
-                    "Pick an axis, a straight edge, a flat face or a plane as the view direction."
+                    tr("Pick an axis, a straight edge, a flat face or a plane as the view direction.")
                 )
                 return
             self._take_direction(ref)
@@ -153,12 +154,12 @@ class SilhouettePanel(BodyPanel):
             base = feature.BaseFeature
             extra = len(feature.Shape.Faces) - len(base.Shape.Faces) if base is not None else 0
             self.note.setText(
-                "%d more face%s" % (extra, "" if extra == 1 else "s")
+                trn("{n} more face", "{n} more faces", extra)
                 if extra > 0
-                else "The outline runs along edges the body has already."
+                else tr("The outline runs along edges the body has already.")
             )
         else:
-            self.note.setText("%d bodies" % (len(made) + 1))
+            self.note.setText(trn("{n} body", "{n} bodies", len(made) + 1))
 
     def preview_steps(self):
         if self.target is None or not bodies.alive(self.target):
@@ -171,7 +172,7 @@ class SilhouettePanel(BodyPanel):
                 silhouette.check(self.options)
             except silhouette.SilhouetteError as exc:
                 return str(exc)
-            return self.error or "Pick the view direction and the body."
+            return self.error or tr("Pick the view direction and the body.")
         return ""
 
     def remove_handles(self):
@@ -188,9 +189,9 @@ class SilhouettePanel(BodyPanel):
 class SilhouetteSplitCommand:
     def GetResources(self):
         return {
-            "MenuText": "Silhouette Split",
-            "ToolTip": "Split a body's faces (or the body) along its outline seen from a "
-            "direction",
+            "MenuText": tr("Silhouette Split"),
+            "ToolTip": tr("Split a body's faces (or the body) along its outline seen from a "
+            "direction"),
             "Pixmap": ui_icon_path("silhouette_split"),
         }
 

@@ -36,6 +36,7 @@ from . import sketch_draw as draw
 from .compat import QtCore, QtWidgets
 from . import pointer
 from . import typed_number
+from .i18n import tr
 
 COLOURS = {"XY": (0.30, 0.55, 1.0), "YZ": (1.0, 0.35, 0.35), "ZX": (0.35, 0.85, 0.40)}
 AXIS_COLOURS = {"X": (1.0, 0.35, 0.35), "Y": (0.35, 0.85, 0.40), "Z": (0.30, 0.55, 1.0)}
@@ -45,7 +46,8 @@ ARROW_PICK_PX = 8
 POINT_PICK_PX = 8
 CURVE_PICK_PX = 6  # a click this near a 3D line or spline picks it (Delete deletes it)
 PICKED_RGB = (0x3B / 255.0, 0x5B / 255.0, 0xDB / 255.0)  # sketch_mode.SELECT
-LABELS = {"XY": "XY plane", "YZ": "YZ plane", "ZX": "ZX plane"}
+LABELS = {"XY": tr("XY plane"), "YZ": tr("YZ plane"), "ZX": tr("ZX plane")}
+TURNED = {"XY": tr("turned XY plane"), "YZ": tr("turned YZ plane"), "ZX": tr("turned ZX plane")}
 
 
 def _vec(p):
@@ -220,12 +222,12 @@ class Layer(QtCore.QObject):
         from . import commands
 
         commands.tell(
-            "3D Sketch: Line, Fit Point Spline and 3-Point Arc now draw in 3D (click the "
+            tr("3D Sketch: Line, Fit Point Spline and 3-Point Arc now draw in 3D (click the "
             "manipulator's planes to draw on another plane; click a 3D point to move it with "
             "the arrows; Sketch Dimension, the constraints and Fillet work on 3D curves; "
-            "Delete deletes what is picked)."
+            "Delete deletes what is picked).")
             if on
-            else "3D Sketch off: the sketch tools draw on the sketch plane."
+            else tr("3D Sketch off: the sketch tools draw on the sketch plane.")
         )
 
     # -- the 3D points ---------------------------------------------------------------------
@@ -410,11 +412,15 @@ class Layer(QtCore.QObject):
         doc = self.session.doc
         if mark is not None:
             dimension = constrain.constraints(obj)[mark].is_dimension
-            title = "Delete Dimension" if dimension else "Delete Constraint"
+            title = tr("Delete Dimension") if dimension else tr("Delete Constraint")
         elif picked is not None:
-            title = "Delete 3D %s" % picked[0].capitalize()
+            title = {
+                "line": tr("Delete 3D Line"),
+                "arc": tr("Delete 3D Arc"),
+                "spline": tr("Delete 3D Spline"),
+            }.get(picked[0], tr("Delete 3D Point"))
         else:
-            title = "Delete Tangent Handle" if handle is not None else "Delete 3D Point"
+            title = tr("Delete Tangent Handle") if handle is not None else tr("Delete 3D Point")
         doc.openTransaction(title)
         try:
             if mark is not None:
@@ -453,7 +459,7 @@ class Layer(QtCore.QObject):
         spline, place, end, _at = dot
         made = end is None
         if made:
-            self.session.doc.openTransaction("Tangent Handle")
+            self.session.doc.openTransaction(tr("Tangent Handle"))
             try:
                 n = constrain.add_handle(self.curves(), spline, place)
                 end = constrain.handles(self.curves())[n][2]
@@ -597,7 +603,7 @@ class Layer(QtCore.QObject):
 
             if constrain.constraints(self.curves())[number].driven:
                 commands.tell(
-                    "A driven dimension only shows the size: change the dimensions that set it."
+                    tr("A driven dimension only shows the size: change the dimensions that set it.")
                 )
                 return
             sketch3d_marks.open_editor(self.session, number)
@@ -769,7 +775,7 @@ class Triad:
 
     def _open_step(self):
         if not self.drag["moved"]:
-            self.session.doc.openTransaction("Move 3D Point")
+            self.session.doc.openTransaction(tr("Move 3D Point"))
             self.drag["moved"] = True
 
     def mouse(self, event):
@@ -817,7 +823,7 @@ class Triad:
         drag, self.drag = self.drag, None
         if drag is not None and drag["moved"]:
             transactions.close(self.session.doc)
-            how = "along %s" % drag["axis"] if drag["axis"] else "in %s" % (drag["plane"] or "view")
+            how = "along %s" % drag["axis"] if drag["axis"] else "in %s" % (drag["plane"] or "view")  # no-tr
             log("3D Sketch: point %d moved %s" % (self.index, how))
             if self.held:
                 self._say_held()
@@ -840,8 +846,8 @@ class Triad:
         from . import commands
 
         commands.tell(
-            "3D Sketch: the constraints and dimensions hold this point where it is (delete one, "
-            "or change a dimension, to move it)."
+            tr("3D Sketch: the constraints and dimensions hold this point where it is (delete one, "
+            "or change a dimension, to move it).")
         )
 
     # -- typing -------------------------------------------------------------------------
@@ -872,10 +878,10 @@ class Triad:
                 self.draw()
             event.accept()
             return True
-        value_char = text and (text.isdigit() or text in ".,-+*/()")
+        value_char = typed_number.begins_value(text)
         if value_char or (text and (text.isalpha() or text in " _\"'") and self.typing):
             if kind == QtCore.QEvent.KeyPress:
-                self.typing = (self.typing or "") + text
+                self.typing = (self.typing or "") + typed_number.western(text)
                 self.draw()
             event.accept()
             return True
@@ -896,11 +902,11 @@ class Triad:
         except ValueError as exc:
             from . import commands
 
-            commands.tell("3D Sketch: %s" % exc)
+            commands.tell(tr("3D Sketch: {reason}", reason=str(exc)))
             self.draw()
             return
         doc = self.session.doc
-        doc.openTransaction("Move 3D Point")
+        doc.openTransaction(tr("Move 3D Point"))
         try:
             d = core.AXIS_DIRECTIONS[self.axis]
             self._move(core.add(self.start, core.mul(d, value)))
@@ -1135,7 +1141,7 @@ class Line3D(draw.DrawTool):
 
     snap_dot = False  # its points are 3D (the sketch's flat dot does not apply)
 
-    title = "3D Line"
+    title = tr("3D Line")
     command = "Fission180_SketchLine"
 
     def __init__(self, session):
@@ -1156,8 +1162,8 @@ class Line3D(draw.DrawTool):
         self._show_manipulator()
 
     def _plane_name(self):
-        name = LABELS[layer(self.session).plane]
-        return "turned " + name if layer(self.session).turn is not None else name
+        now = layer(self.session)
+        return (TURNED if now.turn is not None else LABELS)[now.plane]
 
     def stop(self):
         try:
@@ -1170,10 +1176,10 @@ class Line3D(draw.DrawTool):
         plane = self._plane_name()
         if not self.chain:
             return (
-                "click the start point (on the %s, or a point or curve); the manipulator's planes "
-                "change the plane, its balls turn it." % plane
+                tr("click the start point (on the {plane}, or a point or curve); the manipulator's planes "
+                "change the plane, its balls turn it.", plane=plane)
             )
-        return "click the next point (on the %s); Enter or Esc ends." % plane
+        return tr("click the next point (on the {plane}); Enter or Esc ends.", plane=plane)
 
     def steps(self):
         return 2
@@ -1725,14 +1731,14 @@ class Spline3D(Line3D):  # (its boxes: how far the next point is, as the 3D Line
     """A fit-point spline whose points may leave the sketch plane: click the points, Enter
     (or OK) makes it, Esc drops it."""
 
-    title = "3D Spline"
+    title = tr("3D Spline")
     command = "Fission180_SketchFitSpline"
 
     def prompt(self):
         plane = self._plane_name()
         if len(self.chain) < 2:
-            return "click the spline's points (on the %s, or corners); Enter makes it." % plane
-        return "click more points, Enter to make the spline, Esc to drop it."
+            return tr("click the spline's points (on the {plane}, or corners); Enter makes it.", plane=plane)
+        return tr("click more points, Enter to make the spline, Esc to drop it.")
 
     def place(self, snap):
         if not self.boxes.take():
@@ -1813,9 +1819,9 @@ class FitSplineCommand:
         from . import ui_icon_path
 
         return {
-            "MenuText": "Fit Point Spline",
-            "ToolTip": "A smooth curve through the points you click (in 3D while 3D Sketch "
-            "is on in the palette); Enter makes it",
+            "MenuText": tr("Fit Point Spline"),
+            "ToolTip": tr("A smooth curve through the points you click (in 3D while 3D Sketch "
+            "is on in the palette); Enter makes it"),
             "Pixmap": ui_icon_path("sk_spline_fit"),
         }
 
@@ -1831,7 +1837,7 @@ class FitSplineCommand:
                 run_spline(session)
                 return
             # FreeCAD's own tool: the sketch's spline handling knows it by its name
-            recent.record("Sketcher_CreateBSplineByInterpolation", "Fit Point Spline")
+            recent.record("Sketcher_CreateBSplineByInterpolation", tr("Fit Point Spline"))
             Gui.runCommand("Sketcher_CreateBSplineByInterpolation")
         except Exception as exc:
             warn("Fit Point Spline failed: %s" % exc)
@@ -1845,9 +1851,9 @@ class ThreePointArcCommand(FitSplineCommand):
         from . import ui_icon_path
 
         return {
-            "MenuText": "3-Point Arc",
-            "ToolTip": "An arc through three points: click its two ends, then a point it goes "
-            "through (in 3D while 3D Sketch is on in the palette)",
+            "MenuText": tr("3-Point Arc"),
+            "ToolTip": tr("An arc through three points: click its two ends, then a point it goes "
+            "through (in 3D while 3D Sketch is on in the palette)"),
             "Pixmap": ui_icon_path("sk_arc_3pt"),
         }
 
@@ -1859,7 +1865,7 @@ class ThreePointArcCommand(FitSplineCommand):
             if session is not None and is_on(session):
                 draw.run(sketch3d_tools.Arc3D)
                 return
-            recent.record("Sketcher_Create3PointArc", "3-Point Arc")
+            recent.record("Sketcher_Create3PointArc", tr("3-Point Arc"))
             Gui.runCommand("Sketcher_Create3PointArc")
         except Exception as exc:
             warn("3-Point Arc failed: %s" % exc)

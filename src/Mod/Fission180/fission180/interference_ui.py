@@ -17,6 +17,7 @@ from . import analysis, bodypick, busy, commands, contact_progress, hole_common,
 from . import ui_icon_path
 from .compat import QtCore, QtWidgets
 from .neon_scene_core import Live
+from .i18n import tjoin, tr, trn
 
 RED = Live((0.92, 0.20, 0.18), "cut")
 CONTACT = (0.98, 0.65, 0.20)
@@ -180,12 +181,12 @@ def make_view(obj):
 
 
 class InterferencePanel(bodypick.BodyPickPanel):
-    title = "Interference"
+    title = tr("Interference")
     icon = "interference"
     last = None
 
     def __init__(self, doc, target=None, initial=()):
-        name = ("Edit %s" % target.Label) if target is not None else self.title
+        name = (tr("Edit {name}", name=target.Label)) if target is not None else self.title
         super().__init__(doc, name)
         InterferencePanel.last = self
         self.target = target
@@ -199,17 +200,17 @@ class InterferencePanel(bodypick.BodyPickPanel):
                 for body in bodypick.bodies_of_pick(obj):
                     if body not in self.picked:
                         self.picked.append(body)
-        self.box = hole_common.SelectionField(self, 0, "Select")
+        self.box = hole_common.SelectionField(self, 0, tr("Select"))
         self.box.button.setObjectName("Fission180Interference_bodies")
-        self.box.button.setToolTip("Click the bodies or components to compare (two bodies or more)")
+        self.box.button.setToolTip(tr("Click the bodies or components to compare (two bodies or more)"))
         self.box.clear.setObjectName("Fission180Interference_clear")
-        self.layout.addRow("Bodies", self.box.widget)
-        self.coincident = QtWidgets.QCheckBox("Include Coincident Faces")
+        self.layout.addRow(tr("Bodies"), self.box.widget)
+        self.coincident = QtWidgets.QCheckBox(tr("Include Coincident Faces"))
         self.coincident.setObjectName("Fission180Interference_coincident")
         self.coincident.setChecked(bool(target.IncludeCoincident) if target is not None else False)
         self.coincident.toggled.connect(self._coincident_toggled)
         self.layout.addRow(self.coincident)
-        self.compute = QtWidgets.QPushButton("Compute")
+        self.compute = QtWidgets.QPushButton(tr("Compute"))
         self.compute.setObjectName("Fission180Interference_compute")
         self.compute.clicked.connect(self._compute_clicked)
         self.layout.addRow(self.compute)
@@ -219,16 +220,16 @@ class InterferencePanel(bodypick.BodyPickPanel):
 
         self.table.setStyleSheet(RESULTS_STYLE)
         self.table.setColumnCount(5)
-        self.table.setHeaderLabels(["#", "Body 1", "Body 2", "Volume", "Create Body"])
+        self.table.setHeaderLabels(["#", tr("Body 1"), tr("Body 2"), tr("Volume"), tr("Create Body")])
         self.table.setRootIsDecorated(False)
         self.table.setMinimumHeight(140)
         self.table.itemChanged.connect(self._row_ticked)
         self.layout.addRow(self.table)
         # Fusion: the overlaps can be kept as bodies of their own (each row, or all)
-        self.create_all = QtWidgets.QCheckBox("Create Bodies From Interferences")
+        self.create_all = QtWidgets.QCheckBox(tr("Create Bodies From Interferences"))
         self.create_all.setObjectName("Fission180Interference_create_all")
         self.create_all.setToolTip(
-            "On OK, each ticked overlap becomes a new body (a body without history)"
+            tr("On OK, each ticked overlap becomes a new body (a body without history)")
         )
         self.create_all.toggled.connect(self._create_all_toggled)
         self.layout.addRow(self.create_all)
@@ -237,7 +238,7 @@ class InterferencePanel(bodypick.BodyPickPanel):
         self.start_picking()
         self.box.set_active(True)
         if target is not None:
-            self.box.set_text(self.picked_text("Select"))
+            self.box.set_text(self.picked_text(tr("Select")))
             self._show_results()
         else:
             self.bodies_changed()
@@ -254,32 +255,32 @@ class InterferencePanel(bodypick.BodyPickPanel):
             warn("Interference: %s" % exc)
 
     def bodies_changed(self):
-        self.box.set_text(self.picked_text("Select"))
+        self.box.set_text(self.picked_text(tr("Select")))
         self.computed = False
         self.table.clear()
         if len(self.picked) < 2:
-            self.hint("Click two or more bodies, then Compute.")
+            self.hint(tr("Click two or more bodies, then Compute."))
         else:
-            self.hint("Press Compute to look for overlaps.")
+            self.hint(tr("Press Compute to look for overlaps."))
 
     def _coincident_toggled(self, _on):
         self.computed = False
         self.table.clear()
         if len(self.picked) >= 2:
-            self.hint("Press Compute to look for overlaps.")
+            self.hint(tr("Press Compute to look for overlaps."))
 
     def _compute_clicked(self, *_):
         try:
             self.run()
         except Exception as exc:
             warn("Interference: %s" % exc)
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
 
-    @busy.says("Looking for parts that overlap")
+    @busy.says(tr("Looking for parts that overlap"))
     def run(self):
         """Compare the picked bodies (the Compute button)."""
         if len(self.picked) < 2:
-            self.say("Click two or more bodies, then Compute.")
+            self.say(tr("Click two or more bodies, then Compute."))
             return False
         if self.target is None or not hole_common.alive(self.target):
             self.target = analysis.make_interference(
@@ -295,8 +296,10 @@ class InterferencePanel(bodypick.BodyPickPanel):
         problem = analysis.problem(self.target) or preview.failure(self.target)
         if not problem and analysis.left_out(self.target):  # (never "no interference" without a comparison)
             red = analysis.with_red_steps(self.target)
-            problem = "The bodies were not compared. " + (
-                "Mend the red step in %s first." % ", ".join(red) if red else "Press Compute again."
+            problem = (
+                tr("The bodies were not compared. Mend the red step in {bodies} first.", bodies=", ".join(red))
+                if red
+                else tr("The bodies were not compared. Press Compute again.")
             )
         if problem:
             self.table.clear()
@@ -312,7 +315,7 @@ class InterferencePanel(bodypick.BodyPickPanel):
             self.table.clear()
             found = analysis.results(self.target) if self.target is not None else []
             for i, (a, b, volume) in enumerate(found, start=1):
-                text = measure.fmt(volume, "volume", 3, self.unit) if volume > 0 else "touching"
+                text = measure.fmt(volume, "volume", 3, self.unit) if volume > 0 else tr("touching", about="two bodies that touch without overlap")
                 row = QtWidgets.QTreeWidgetItem(self.table, [str(i), a, b, text, ""])
                 if volume > 0:  # a body can only be made of a shared volume
                     row.setFlags(row.flags() | QtCore.Qt.ItemIsUserCheckable)
@@ -390,7 +393,7 @@ class InterferencePanel(bodypick.BodyPickPanel):
         count = len(self.ticked())
         if count:
             self.hint(
-                "OK makes %d bod%s of the shared volume." % (count, "y" if count == 1 else "ies")
+                trn("OK makes {n} body of the shared volume.", "OK makes {n} bodies of the shared volume.", count)
             )
         elif self.computed:
             self._show_results_hint()
@@ -398,13 +401,17 @@ class InterferencePanel(bodypick.BodyPickPanel):
     def _show_results_hint(self):
         found = analysis.results(self.target) if self.target is not None else []
         if found:
-            text = "%d interference%s found." % (len(found), "" if len(found) == 1 else "s")
+            text = trn("{n} interference found.", "{n} interferences found.", len(found))
         else:
-            text = "No interference: the bodies do not overlap."
+            text = tr("No interference: the bodies do not overlap.")
         red = analysis.with_red_steps(self.target) if self.target is not None else []
         if red:
-            has = "has" if len(red) == 1 else "have"
-            self.say("%s But %s %s a red step: compared without that step." % (text, ", ".join(red), has))
+            but = (
+                tr("But {body} has a red step: compared without that step.", body=red[0])
+                if len(red) == 1
+                else tr("But {bodies} have a red step: compared without that step.", bodies=", ".join(red))
+            )
+            self.say(tjoin(" ", [text, but]))
         else:
             self.hint(text)
 
@@ -419,7 +426,7 @@ class InterferencePanel(bodypick.BodyPickPanel):
                 if not self.run():
                     return False
             if self.target is None or not self.computed:
-                self.say("Click two or more bodies, then Compute.")
+                self.say(tr("Click two or more bodies, then Compute."))
                 return False
             label = self.target.Label
             rows = self.ticked()
@@ -441,7 +448,7 @@ class InterferencePanel(bodypick.BodyPickPanel):
             return done
         except Exception as exc:
             warn("Interference OK: %s" % exc)
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
             return False
 
 
@@ -458,7 +465,7 @@ def start():
     if not commands.finish_open_dialog():
         return None
     if App.ActiveDocument is None:
-        commands.tell("Open or start a design first.")
+        commands.tell(tr("Open or start a design first."))
         return None
     if chosen is not None:
         return edit(chosen)
@@ -484,8 +491,8 @@ def edit(target):
 class InterferenceCommand:
     def GetResources(self):
         return {
-            "MenuText": "Interference",
-            "ToolTip": "Find where the bodies you pick overlap",
+            "MenuText": tr("Interference"),
+            "ToolTip": tr("Find where the bodies you pick overlap"),
             "Pixmap": ui_icon_path("interference"),
         }
 

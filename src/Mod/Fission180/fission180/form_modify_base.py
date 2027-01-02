@@ -10,6 +10,7 @@ import math
 import numpy as np
 
 from . import form_cage as fc, form_subdiv as fs
+from .i18n import tr, trn
 
 EPS = 1e-6  # of a side's length: nearer than this is the same place
 
@@ -20,26 +21,26 @@ def number(value, name, low=None, high=None):
     try:
         value = float(value)
     except (TypeError, ValueError, OverflowError):
-        raise fc.FormError("%s needs a number." % name) from None
+        raise fc.FormError("%s needs a number." % name) from None  # no-tr
     if not math.isfinite(value):
-        raise fc.FormError("%s needs a number." % name)
+        raise fc.FormError("%s needs a number." % name)  # no-tr
     if (low is not None and value < low) or (high is not None and value > high):
         if high is None:
-            raise fc.FormError("%s must be at least %g." % (name, low))
-        raise fc.FormError("%s must be between %g and %g." % (name, low, high))
+            raise fc.FormError("%s must be at least %g." % (name, low))  # no-tr
+        raise fc.FormError("%s must be between %g and %g." % (name, low, high))  # no-tr
     return value
 
 
 def whole(value, name, low, high):
     value = number(value, name, low, high)
     if value != int(value):
-        raise fc.FormError("%s must be a whole number." % name)
+        raise fc.FormError("%s must be a whole number." % name)  # no-tr
     return int(value)
 
 
 def choice(value, name, allowed):
     if value not in allowed:
-        raise fc.FormError("%s must be one of: %s." % (name, ", ".join(allowed)))
+        raise fc.FormError("%s must be one of: %s." % (name, ", ".join(allowed)))  # no-tr
     return value
 
 
@@ -48,7 +49,7 @@ def vector(value, name):
     place = position(value, name)
     size = np.linalg.norm(place)
     if size < 1e-12:
-        raise fc.FormError("%s has no direction." % name)
+        raise fc.FormError(tr("{name} has no direction.", name=name))
     return place / size
 
 
@@ -56,9 +57,9 @@ def position(value, name):
     try:
         place = np.array(value, dtype=float).reshape(3)
     except (TypeError, ValueError):
-        raise fc.FormError("%s needs three numbers." % name) from None
+        raise fc.FormError("%s needs three numbers." % name) from None  # no-tr
     if not np.isfinite(place).all():
-        raise fc.FormError("%s needs three numbers." % name)
+        raise fc.FormError("%s needs three numbers." % name)  # no-tr
     return place
 
 
@@ -66,25 +67,25 @@ def _numbers(values, count, what):
     try:
         out = list(dict.fromkeys(int(v) for v in values))
     except (TypeError, ValueError):
-        raise fc.FormError("Pick %s of the form." % what) from None
+        raise fc.FormError("Pick %s of the form." % what) from None  # no-tr
     if any(v < 0 or v >= count for v in out):
-        raise fc.FormError("Some of the picked %s are not there any more. Pick them again." % what)
+        raise fc.FormError(
+            tr("Some of the picked faces are not there any more. Pick them again.") if what == "faces" else
+            tr("Some of the picked points are not there any more. Pick them again."))  # fmt: skip
     return out
 
 
 def pick_faces(cage, faces, least=1):
     out = _numbers(faces, len(cage.faces), "faces")
     if len(out) < least:
-        raise fc.FormError("Pick at least %s." % ("one face" if least == 1 else "%d faces" % least))
+        raise fc.FormError(trn("Pick at least one face.", "Pick at least {n} faces.", least))
     return out
 
 
 def pick_points(cage, points, least=1):
     out = _numbers(points, len(cage.points), "points")
     if len(out) < least:
-        raise fc.FormError(
-            "Pick at least %s." % ("one point" if least == 1 else "%d points" % least)
-        )
+        raise fc.FormError(trn("Pick at least one point.", "Pick at least {n} points.", least))
     return out
 
 
@@ -92,12 +93,12 @@ def pick_edges(cage, edges, least=1):
     try:
         out = list(dict.fromkeys(fc.edge(int(a), int(b)) for a, b in edges))
     except (TypeError, ValueError):
-        raise fc.FormError("Pick edges of the form.") from None
+        raise fc.FormError(tr("Pick edges of the form.")) from None
     there = cage.edges()
     if any(e not in there for e in out):
-        raise fc.FormError("Some of the picked edges are not there any more. Pick them again.")
+        raise fc.FormError(tr("Some of the picked edges are not there any more. Pick them again."))
     if len(out) < least:
-        raise fc.FormError("Pick at least %s." % ("one edge" if least == 1 else "%d edges" % least))
+        raise fc.FormError(trn("Pick at least one edge.", "Pick at least {n} edges.", least))
     return out
 
 
@@ -110,11 +111,11 @@ def unsound(cage):
     if out:
         return out
     if not cage.faces:
-        return ["The form has no faces."]
+        return [tr("The form has no faces.")]
     edges = cage.edges()
     ways = {(a, f[(i + 1) % len(f)]): n for n, f in enumerate(cage.faces) for i, a in enumerate(f)}
     if any(len(there) > 2 for there in edges.values()):
-        return ["More than two faces meet at an edge."]
+        return [tr("More than two faces meet at an edge.")]
     links = [[] for _ in cage.points]  # (face, face) that go on into each other at a point
     for (a, b), there in edges.items():
         if len(there) == 2:
@@ -122,15 +123,15 @@ def unsound(cage):
             links[b].append(there)
     for (a, b), on in cage.split_sides().items():
         if len(edges[(a, b)]) != 1:
-            return ["A T point lies on an edge with a face on both sides."]
+            return [tr("A T point lies on an edge with a face on both sides.")]
         whole_face = edges[(a, b)][0]
         chain = [a, *on, b] if (b, a) in ways else [b, *on[::-1], a]
         # (the big face runs chain[-1] -> chain[0]; the small ones run along the chain)
         if any(p in cage.faces[whole_face] for p in on):
-            return ["A T point is a corner of the face it ends at."]
+            return [tr("A T point is a corner of the face it ends at.")]
         small = [ways.get(way) for way in zip(chain, chain[1:])]
         if None in small or any(len(edges[fc.edge(*w)]) != 1 for w in zip(chain, chain[1:])):
-            return ["A T point's neighbours do not fit the side it lies on."]
+            return [tr("A T point's neighbours do not fit the side it lies on.")]
         links[chain[0]].append((whole_face, small[0]))
         links[chain[-1]].append((whole_face, small[-1]))
         for p, one, two in zip(chain[1:], small, small[1:]):
@@ -151,11 +152,11 @@ def unsound(cage):
             parent[root(one)] = root(two)
         pieces = len({root(f) for f in parent})
         if rims[p] != (0 if pieces == 1 and rims[p] == 0 else 2 * pieces):
-            return ["Two pieces of the form touch in one point only."]
+            return [tr("Two pieces of the form touch in one point only.")]
     return []
 
 
-def done(cage, why="That would fold the form onto itself. Pick something else."):
+def done(cage, why=tr("That would fold the form onto itself. Pick something else.")):
     """The cage when it is sound; else FormError(why)."""
     if unsound(cage):
         raise fc.FormError(why)
@@ -217,7 +218,7 @@ def rim_loop(cage, picked_edge, ways=None):
     if b not in ways.get(a, ()):
         a, b = b, a
     if b not in ways.get(a, ()):
-        raise fc.FormError("Pick an edge at the rim of a hole or of an open body.")
+        raise fc.FormError(tr("Pick an edge at the rim of a hole or of an open body."))
     came, level = {b: None}, [b]
     while level and a not in came:
         after = []
@@ -228,7 +229,7 @@ def rim_loop(cage, picked_edge, ways=None):
                     after.append(q)
         level = after
     if a not in came:
-        raise fc.FormError("The rim there does not run all the way round.")
+        raise fc.FormError(tr("The rim there does not run all the way round."))
     loop, p = [], a
     while p is not None:
         loop.append(p)
@@ -237,28 +238,38 @@ def rim_loop(cage, picked_edge, ways=None):
     return [a, *loop[:-1]]
 
 
-def rim_line(cage, edges, what="edges"):
-    """([points], closed): rim edges as one line, running as their faces run."""
+def rim_line(cage, edges, picked=False):
+    """([points], closed): rim edges as one line, running as their faces run. picked: how what goes wrong
+    calls them: the picked edges (True) or the edges."""
     ways, after, ends = rim_ways(cage), {}, set()
     for a, b in edges:
         if b not in ways.get(a, ()):
             a, b = b, a
         if b not in ways.get(a, ()):
-            raise fc.FormError("Only edges at a rim can be joined: one of the %s is not." % what)
+            raise fc.FormError(
+                tr("Only edges at a rim can be joined: one of the picked edges is not.") if picked else
+                tr("Only edges at a rim can be joined: one of the edges is not."))  # fmt: skip
         if a in after or b in ends:
-            raise fc.FormError("The %s must be one line, without branches." % what)
+            raise fc.FormError(
+                tr("The picked edges must be one line, without branches.") if picked else
+                tr("The edges must be one line, without branches."))  # fmt: skip
         after[a] = b
         ends.add(b)
+    apart = (
+        tr("The picked edges must hang together in one line.")
+        if picked
+        else tr("The edges must hang together in one line.")
+    )
     starts = [a for a in after if a not in ends]
     if len(starts) > 1:
-        raise fc.FormError("The %s must hang together in one line." % what)
+        raise fc.FormError(apart)
     p = starts[0] if starts else min(after)
     line = [p]
     while p in after:
         p = after.pop(p)
         line.append(p)
     if after:
-        raise fc.FormError("The %s must hang together in one line." % what)
+        raise fc.FormError(apart)
     closed = line[0] == line[-1]
     return (line[:-1] if closed else line), closed
 
@@ -278,7 +289,7 @@ def rebuild(cage, faces, points=None, creases=None, tees=None, corners=None, fro
     out.creases = {e for e in out.creases if e in edges}
     out.tees = {p: side for p, side in out.tees.items() if side in edges}
     if not out.faces:
-        raise fc.FormError("Nothing would be left of the form.")
+        raise fc.FormError(tr("Nothing would be left of the form."))
     return fc.compact(out)
 
 
@@ -323,7 +334,7 @@ def moved(cage, places):
         if p not in cage.frozen:
             points[p] = place
     if not np.isfinite(points).all():
-        raise fc.FormError("A point would have no place.")
+        raise fc.FormError(tr("A point would have no place."))
     return cage.copy(points)
 
 
@@ -477,8 +488,8 @@ def surface_to(cage, places, tolerance=1e-6):
     step = np.linalg.lstsq(matrix, want, rcond=1e-10)[0]
     size = max(1.0, float(np.ptp(cage.points, axis=0).max()))
     if abs(matrix @ step - want).max() > tolerance * size or abs(step).max() > 100 * size:
-        raise fc.FormError("The surface cannot reach there with these points alone. Pick more "
-                           "points, or use Control Points.")  # fmt: skip
+        raise fc.FormError(tr("The surface cannot reach there with these points alone. Pick more "
+                           "points, or use Control Points."))  # fmt: skip
     out = cage.points.copy()
     out[points] += step
     return cage.copy(out)
@@ -486,7 +497,7 @@ def surface_to(cage, places, tolerance=1e-6):
 
 def move_to(cage, places, kind):
     """{point: place}, for the control points themselves or for the surface above them."""
-    choice(kind, "The kind of points", ("control", "surface"))
+    choice(kind, "The kind of points", ("control", "surface"))  # no-tr
     return moved(cage, places) if kind == "control" else surface_to(cage, places)
 
 

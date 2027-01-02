@@ -14,9 +14,9 @@ from . import warn
 from .compat import QtWidgets
 from .layout_ui import CONSOLE
 
-FREECAD = "User parameter:BaseApp/Preferences/Macro"
+FREECAD = "User parameter:BaseApp/Preferences/Macro"  # no-tr
 ECHO = "ScriptToPyConsole"
-OURS = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"
+OURS = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"  # no-tr
 PAUSED = "ConsoleEchoPaused"  # taken off here, not by the person
 
 

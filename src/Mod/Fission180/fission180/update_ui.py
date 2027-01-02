@@ -44,8 +44,9 @@ import FreeCADGui as Gui
 from . import __version__, home_update_ui, log, program_line as _program_line, update_core as core, version_core, warn
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
+from .i18n import Text, pair, tjoin, tr, trn
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 START_DELAY_MS = 4000
 
 HAND_OVER = None
@@ -396,7 +397,7 @@ def start_check(manual=False, install=False):
     """Ask GitHub on a worker thread; the answer is read by a timer (_poll)."""
     if _state["busy"]:
         if manual:
-            _tell("Check for Updates", "Fission 180 is already checking. Wait a moment.")
+            _tell(tr("Check for Updates"), tr("Fission 180 is already checking. Wait a moment."))
         return False
     _state["busy"] = True
     _state["manual"], _state["install"] = manual, install
@@ -418,7 +419,7 @@ def _check_worker(version, chosen, wanted=version_core.MAIN, own=version_core.MA
     except core.UpdateError as exc:
         answer = {"ok": False, "code": exc.code, "text": exc.text}
     except Exception as exc:  # (told on the GUI thread)
-        answer = {"ok": False, "code": "data", "text": "Unexpected: %s" % str(exc)[:100]}
+        answer = {"ok": False, "code": "data", "text": tr("Unexpected: {error}", error=core.cut(exc, 100))}
     _state["jobs"].put(("check", answer))
 
 
@@ -461,7 +462,7 @@ def _check_done(answer):
     if not answer["ok"]:
         log("update check: %s" % _plain(answer["text"]))
         if manual or install:
-            _tell("Check for Updates", _problem_text(answer))
+            _tell(tr("Check for Updates"), _problem_text(answer))
         return
     _set("Float", "UpdateLastCheck", time.time())
     release = answer["release"]
@@ -482,29 +483,34 @@ def _check_done(answer):
             _answer_available(_state["release"])
         else:
             if line() != program_line():
-                _tell("Check for Updates", "No %s version is published yet." % version_core.line_label(line()))
+                _tell(tr("Check for Updates"), tr("No {line} version is published yet.", line=version_core.line_label(line())))
             else:
-                _tell("Check for Updates", "%s is up to date." % up_to_date_name())
+                _tell(tr("Check for Updates"), tr("{program} is up to date.", program=up_to_date_name()))
 
 
 def _plain(text):
     """A log line without words the tests' error scan reads as a problem of Fission 180's own."""
-    return str(text).replace("rror", "problem")
+    text = str(text)
+    if isinstance(text, Text):  # (its translation has none of them)
+        return pair(text.english.replace("rror", "problem"), text.shown)
+    return text.replace("rror", "problem")
 
 
 def _problem_text(answer):
     code = answer.get("code")
     if code == "rate":
         return (
-            "GitHub is limiting requests from this computer right now, so Fission 180 could not "
-            "look for updates. Try again in about an hour."
+            tr("GitHub is limiting requests from this computer right now, so Fission 180 could not "
+            "look for updates. Try again in about an hour.")
         )
     if code == "offline":
         return (
-            "Could not reach GitHub. Check your internet connection and try again.\n\n%s"
-            % _plain(answer.get("text", ""))
+            tjoin("\n\n", [
+                tr("Could not reach GitHub. Check your internet connection and try again."),
+                _plain(answer.get("text", "")),
+            ])
         )
-    return "Could not read GitHub's answer, so Fission 180 could not look for updates. Try again later."
+    return tr("Could not read GitHub's answer, so Fission 180 could not look for updates. Try again later.")
 
 
 # -- boxes ------------------------------------------------------------------------------------
@@ -544,7 +550,7 @@ def _guarded(callback):
 
 
 def _tell(title, text):
-    _state["answer"] = _box(title, text, [("OK", None)], "Fission180UpdateAnswer")
+    _state["answer"] = _box(title, text, [(tr("OK"), None)], "Fission180UpdateAnswer")
 
 
 def up_to_date_name():
@@ -555,21 +561,22 @@ def _answer_available(release):
     """Help > Check for Updates found a newer version (or the newest of the line switched to)."""
     version = release["version"]
     if _state["switch"]:
-        text = "%s is available (you have %s). Update now installs it in place of this one." % (
-            offer_name(version),
-            up_to_date_name(),
+        text = tr(
+            "{version} is available (you have {installed}). Update now installs it in place of this one.",
+            version=offer_name(version),
+            installed=up_to_date_name(),
         )
     elif program_line() != version_core.MAIN:
-        text = "%s is available (you have %s)." % (offer_name(version), __version__)
+        text = tr("{version} is available (you have {installed}).", version=offer_name(version), installed=__version__)
     else:
-        text = "Fission 180 %s is available (you have %s)." % (version, __version__)
+        text = tr("Fission 180 {version} is available (you have {installed}).", version=version, installed=__version__)
     _state["answer"] = _box(
-        "Check for Updates",
+        tr("Check for Updates"),
         text,
         [
-            ("Update now", install_now),
-            ("What's new", lambda: whats_new(version)),
-            ("Later", later),
+            (tr("Update now"), install_now),
+            (tr("What's new"), lambda: whats_new(version)),
+            (tr("Later"), later),
         ],
         "Fission180UpdateAnswer",
     )
@@ -588,8 +595,8 @@ def install_now():
     try:
         if command_open():
             _tell(
-                "Update now",
-                "A command is still open. Finish it or cancel it, then click Update now again.",
+                tr("Update now"),
+                tr("A command is still open. Finish it or cancel it, then click Update now again."),
             )
             return
         release = _state["release"]
@@ -600,16 +607,19 @@ def install_now():
         log("update: %s (%s)" % (plan["kind"], plan["reason"]))
         if plan["kind"] == "browser":
             _state["answer"] = _box(
-                "Update now",
-                "%s\n\nFission 180 %s: the release page has the files." % (plan["reason"], release["version"]),
-                [("Open the release page", lambda: _open_url(plan["page"])), ("Close", None)],
+                tr("Update now"),
+                tjoin("\n\n", [
+                    plan["reason"],
+                    tr("Fission 180 {version}: the release page has the files.", version=release["version"]),
+                ]),
+                [(tr("Open the release page"), lambda: _open_url(plan["page"])), (tr("Close"), None)],
                 "Fission180UpdateAnswer",
             )
             return
         _start_download(plan, release)
     except Exception as exc:
         warn("update: %s" % exc)
-        _tell("Update now", "Something went wrong before the download started. Nothing was changed.")
+        _tell(tr("Update now"), tr("Something went wrong before the download started. Nothing was changed."))
 
 
 def _user_data():
@@ -634,10 +644,9 @@ def _start_download(plan, release):
         need = int(plan.get("size") or 0) + 64 * 1024 * 1024
         if free is not None and plan.get("size") and free < need:
             _tell(
-                "Update now",
-                "There is not enough free space beside the AppImage for the new one (%s needed, "
-                "%s free). Make some room, then click Update now again. Nothing was changed."
-                % (core.format_size(need), core.format_size(free)),
+                tr("Update now"),
+                tr("There is not enough free space beside the AppImage for the new one ({need} needed, "
+                "{free} free). Make some room, then click Update now again. Nothing was changed.", need=core.format_size(need), free=core.format_size(free)),
             )
             return
     else:
@@ -672,7 +681,7 @@ def _download_worker(shared, plan, dest, version):
             plan["url"], dest, plan["sha256"], progress, lambda: shared["cancel"], version
         )
     except Exception as exc:  # (told on the GUI thread)
-        shared["result"] = ("error", str(exc)[:200])
+        shared["result"] = ("error", core.cut(exc, 200))
 
 
 def _download_progress():
@@ -706,26 +715,26 @@ def _download_done(status, text):
     if status == "mismatch":
         log("update: the download of %s did not match its checksum; deleted" % plan["asset"])
         _tell(
-            "Update now",
-            "The downloaded file did not match its checksum, so Fission 180 deleted it and installed "
-            "nothing. Try again; if it happens again, please report it (Help > Report a Problem).",
+            tr("Update now"),
+            tr("The downloaded file did not match its checksum, so Fission 180 deleted it and installed "
+            "nothing. Try again; if it happens again, please report it (Help > Report a Problem)."),
         )
         return
     if status != "ok":
         log("update: download: %s" % _plain(text))
-        _tell("Update now", "The download did not finish: %s\n\nNothing was changed." % _plain(text))
+        _tell(tr("Update now"), tr("The download did not finish: {reason}\n\nNothing was changed.", reason=_plain(text)))
         return
     log("update: downloaded %s and its checksum matches" % plan["asset"])
     try:
         _hand_over(plan, dest, version)
     except Exception as exc:
         warn("update: hand over: %s" % exc)
-        _tell("Update now", "Fission 180 could not start the update (%s). Nothing was changed." % _plain(exc))
+        _tell(tr("Update now"), tr("Fission 180 could not start the update ({error}). Nothing was changed.", error=_plain(exc)))
 
 
 def _hand_over(plan, path, version):
     if command_open():  # (one was opened while the file came down)
-        _tell("Update now", "A command is open. Finish or cancel it, then click Update now again.")
+        _tell(tr("Update now"), tr("A command is open. Finish or cancel it, then click Update now again."))
         return
     where = layout()
     script = ""
@@ -733,7 +742,7 @@ def _hand_over(plan, path, version):
     if plan["kind"] == "appimage":
         target = where.get("target", "")
         if not target or os.path.dirname(target) != os.path.dirname(path):
-            raise ValueError("the new AppImage is not beside the running one")
+            raise ValueError(tr("the new AppImage is not beside the running one"))
         argv = core.appimage_handover_argv(os.getpid(), path, target)
         env = core.restart_environment(os.environ)
         _hand_over_run(plan, path, version, argv, env)
@@ -745,7 +754,8 @@ def _hand_over(plan, path, version):
         if not (
             os.path.isfile(script) and os.path.isfile(os.path.join(module, "Fission180", "InitGui.py"))
         ):
-            raise ValueError("the update file is not what Fission 180 expected")
+            raise ValueError(tr("the update file is not what Fission 180 expected"))
+        env = dict(os.environ, **core.failure_texts())
     argv = core.handover_argv(
         plan["kind"], os.getpid(), target=where.get("home", ""), script=script, installer=path
     )
@@ -775,7 +785,7 @@ def _hand_over_run(plan, path, version, argv, env):
         if plan["kind"] == "appimage":
             core._remove(path)  # (the new AppImage beside the old one: a large file)
         log("update: stopped, Fission 180 stays open")
-        _tell("Update now", "The update was stopped, Fission 180 stays open. Nothing was changed.")
+        _tell(tr("Update now"), tr("The update was stopped, Fission 180 stays open. Nothing was changed."))
 
 
 def _start_detached(argv, env=None):
@@ -787,6 +797,7 @@ def _start_detached(argv, env=None):
             argv,
             creationflags=flags,
             close_fds=True,
+            env=env,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -815,13 +826,15 @@ class _DownloadDialog(QtWidgets.QDialog):
     def __init__(self, plan, version):
         super().__init__(Gui.getMainWindow())
         self.setObjectName("Fission180UpdateDownload")
-        self.setWindowTitle("Updating Fission 180")
+        self.setWindowTitle(tr("Updating Fission 180"))
         self.setModal(True)
         self.setMinimumWidth(460)
         column = QtWidgets.QVBoxLayout(self)
         size = core.format_size(plan.get("size"))
         self.title = QtWidgets.QLabel(
-            "Downloading Fission 180 %s%s" % (version, (" (%s)" % size) if size else "")
+            tr("Downloading Fission 180 {version} ({size})", version=version, size=size)
+            if size
+            else tr("Downloading Fission 180 {version}", version=version)
         )
         self.title.setObjectName("Fission180UpdateTitle")
         column.addWidget(self.title)
@@ -830,33 +843,33 @@ class _DownloadDialog(QtWidgets.QDialog):
         self.bar.setRange(0, 100)
         self.bar.setTextVisible(False)  # (the sentence under it says how much)
         column.addWidget(self.bar)
-        self.status = QtWidgets.QLabel("Starting...")
+        self.status = QtWidgets.QLabel(tr("Starting..."))
         self.status.setObjectName("Fission180UpdateStatus")
         column.addWidget(self.status)
         if plan["kind"] == "appimage":
             note = QtWidgets.QLabel(
-                "The download is checked against its checksum, then Fission 180 closes (it asks "
+                tr("The download is checked against its checksum, then Fission 180 closes (it asks "
                 "about unsaved designs), puts the new AppImage in place of this one and starts "
-                "again. Your menu entry and shortcuts keep working."
+                "again. Your menu entry and shortcuts keep working.")
             )
         elif plan["kind"] == "installer":
             note = QtWidgets.QLabel(
-                "When the installer opens, Windows may say \"Windows protected your PC\" "
+                tr("When the installer opens, Windows may say \"Windows protected your PC\" "
                 "(Fission 180 is not signed with a paid certificate). Click More info, then Run "
-                "anyway. The download is checked against its checksum first."
+                "anyway. The download is checked against its checksum first.")
             )
         else:
             note = QtWidgets.QLabel(
-                "The download is checked against its checksum, then Fission 180 closes (it asks "
+                tr("The download is checked against its checksum, then Fission 180 closes (it asks "
                 "about unsaved designs), updates and starts again. Windows may ask for "
-                "permission to change files."
+                "permission to change files.")
             )
         note.setObjectName("Fission180UpdateNote")
         note.setWordWrap(True)
         column.addWidget(note)
         buttons = QtWidgets.QHBoxLayout()
         buttons.addStretch(1)
-        self.cancel_button = QtWidgets.QPushButton("Cancel")
+        self.cancel_button = QtWidgets.QPushButton(tr("Cancel"))
         self.cancel_button.setObjectName("Fission180UpdateCancel")
         self.cancel_button.clicked.connect(cancel_download)
         buttons.addWidget(self.cancel_button)
@@ -867,16 +880,19 @@ class _DownloadDialog(QtWidgets.QDialog):
             if total:
                 self.bar.setRange(0, 100)
                 self.bar.setValue(min(100, int(done * 100 / total)))
-                self.status.setText("%s of %s" % (core.format_size(done) or "0 bytes", core.format_size(total)))
+                self.status.setText(
+                    tr("{done} of {total}", done=core.format_size(done) or trn("{n} byte", "{n} bytes", 0),
+                       total=core.format_size(total))
+                )
             else:
                 self.bar.setRange(0, 0)  # unknown size: the bar just moves
-                self.status.setText(core.format_size(done) or "Starting...")
+                self.status.setText(core.format_size(done) or tr("Starting..."))
         except RuntimeError:
             pass
 
     def cancelling(self):
         self.cancel_button.setEnabled(False)
-        self.status.setText("Cancelling...")
+        self.status.setText(tr("Cancelling..."))
 
     def done(self):
         try:
@@ -913,8 +929,8 @@ def add_help_entry(help_menu):
 class CheckForUpdatesCommand:
     def GetResources(self):
         return {
-            "MenuText": "Check for Updates...",
-            "ToolTip": "Ask GitHub whether a newer Fission 180 is available",
+            "MenuText": tr("Check for Updates..."),
+            "ToolTip": tr("Ask GitHub whether a newer Fission 180 is available"),
         }
 
     def IsActive(self):

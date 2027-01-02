@@ -25,11 +25,12 @@ from . import emboss_core as core
 from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField, has_solid
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
+from .i18n import tr
 
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Emboss"
-EFFECT_LABELS = [("Emboss", "emboss"), ("Deboss", "deboss")]
-PROFILE_HELP = "Click closed sketch areas or texts (shaded blue)."
-FACE_HELP = "Click the faces of the part to emboss on."
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Emboss"  # no-tr
+EFFECT_LABELS = [(tr("Emboss"), "emboss"), (tr("Deboss"), "deboss")]
+PROFILE_HELP = tr("Click closed sketch areas or texts (shaded blue).")
+FACE_HELP = tr("Click the faces of the part to emboss on.")
 
 
 def _safe(method):
@@ -39,7 +40,7 @@ def _safe(method):
         except Exception as exc:
             warn("Emboss: %s" % exc)
             try:
-                self.message.setText("⚠ %s" % exc)
+                self.message.setText("⚠ %s" % str(exc))
             except Exception:
                 pass
         return None
@@ -113,12 +114,12 @@ class _Observer:
 
 
 class EmbossPanel(Panel):
-    title = "Emboss"
+    title = tr("Emboss")
     icon = "emboss"
     last = None
 
     def __init__(self, doc, feature=None):
-        super().__init__(doc, "Emboss" if feature is None else "Edit Emboss")
+        super().__init__(doc, "Emboss" if feature is None else "Edit Emboss")  # no-tr (the undo step)
         EmbossPanel.last = self
         self.escape = preview.EscapeCancels(self)
         self.undo_guard = preview.UndoCancels(self)
@@ -193,14 +194,14 @@ class EmbossPanel(Panel):
     def _build_form(self):
         form = self.layout
         self.fields = {
-            "profiles": SelectionField(self, "profiles", "Select"),
-            "faces": SelectionField(self, "faces", "Select"),
+            "profiles": SelectionField(self, "profiles", tr("Select")),
+            "faces": SelectionField(self, "faces", tr("Select")),
         }
         self.fields["profiles"].button.setObjectName("Fission180Emboss_profiles")
         self.fields["faces"].button.setObjectName("Fission180Emboss_faces")
-        form.addRow("Sketch Profiles", self.fields["profiles"].widget)
-        form.addRow("Faces", self.fields["faces"].widget)
-        self.tangent = QtWidgets.QCheckBox("Tangent Chain")
+        form.addRow(tr("Sketch Profiles"), self.fields["profiles"].widget)
+        form.addRow(tr("Faces"), self.fields["faces"].widget)
+        self.tangent = QtWidgets.QCheckBox(tr("Tangent Chain"))
         self.tangent.setObjectName("Fission180Emboss_tangent")
         self.tangent.setChecked(bool(self.options["tangent_chain"]))
         self.tangent.toggled.connect(self._typed)
@@ -214,21 +215,21 @@ class EmbossPanel(Panel):
         for label, key in EFFECT_LABELS:
             self.effect.addItem(label, key)
         self.effect.currentIndexChanged.connect(self._typed)
-        form.addRow("Effect", self.effect)
+        form.addRow(tr("Effect"), self.effect)
         self.depth = DistanceField(self.options["depth"], on_change=self._depth_typed)
         self.depth.widget.setObjectName("Fission180Emboss_depth")
-        form.addRow("Depth", self.depth.widget)
-        title = QtWidgets.QLabel("<b>Alignment</b>")
+        form.addRow(tr("Depth"), self.depth.widget)
+        title = QtWidgets.QLabel(tr("<b>Alignment</b>"))
         form.addRow(title)
         self.h = DistanceField(self.options["h"], on_change=self._typed)
         self.h.widget.setObjectName("Fission180Emboss_h")
-        form.addRow("Horizontal Distance", self.h.widget)
+        form.addRow(tr("Horizontal Distance"), self.h.widget)
         self.v = DistanceField(self.options["v"], on_change=self._typed)
         self.v.widget.setObjectName("Fission180Emboss_v")
-        form.addRow("Vertical Distance", self.v.widget)
+        form.addRow(tr("Vertical Distance"), self.v.widget)
         self.angle = DistanceField(self.options["angle"], unit="deg", on_change=self._typed)
         self.angle.widget.setObjectName("Fission180Emboss_angle")
-        form.addRow("Rotation Angle", self.angle.widget)
+        form.addRow(tr("Rotation Angle"), self.angle.widget)
         self.note = QtWidgets.QLabel("")
         self.note.setWordWrap(True)
         self.note.setStyleSheet("color: #b8c7d9;")
@@ -304,7 +305,7 @@ class EmbossPanel(Panel):
     # -- start -----------------------------------------------------------------------------------
     def _start(self):
         if self.base is None and not has_solid(self.doc):
-            self.message.setText("⚠ Emboss needs a part: make a solid first.")
+            self.message.setText(tr("⚠ Emboss needs a part: make a solid first."))
             return
         for obj, short in profile_pick.picks():
             self._take(obj, short, None, region=False)
@@ -419,7 +420,9 @@ class EmbossPanel(Panel):
         name = self._base_face(obj, short, point)
         if name is None:
             self.message.setText(
-                "⚠ Pick a face of %s." % (self.body.Label if self.body else "the part")
+                tr("⚠ Pick a face of {body}.", body=self.body.Label)
+                if self.body
+                else tr("⚠ Pick a face of the part.")
             )
             return
         self._toggle_face(name)
@@ -485,9 +488,9 @@ class EmbossPanel(Panel):
 
     def _refresh_picks(self):
         count = len(self.profiles)
-        self.fields["profiles"].set_text("%d selected" % count if count else "")
+        self.fields["profiles"].set_text(tr("{count} selected", count=count) if count else "")
         faces = len(self.face_names)
-        self.fields["faces"].set_text("%d selected" % faces if faces else "")
+        self.fields["faces"].set_text(tr("{count} selected", count=faces) if faces else "")
         if self.picker is not None:
             self.picker.set_selected(
                 [
@@ -515,9 +518,9 @@ class EmbossPanel(Panel):
             self.error = ""
             if self.editing:
                 self.error = (
-                    "Pick a sketch profile."
+                    tr("Pick a sketch profile.")
                     if not self.profiles
-                    else "Pick the faces to emboss on."
+                    else tr("Pick the faces to emboss on.")
                 )
                 self.message.setText("⚠ " + self.error)
             else:
@@ -563,7 +566,7 @@ class EmbossPanel(Panel):
             if not any(_dragging(h) for h in self.handles.values()):
                 self._make_handles()
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
 
     def _apply(self):
         if not self.profiles or not self.face_names or self.base is None:
@@ -591,7 +594,7 @@ class EmbossPanel(Panel):
         except core.EmbossError as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "This emboss cannot be built: %s" % exc
+            self.error = tr("This emboss cannot be built: {error}", error=str(exc))
 
     def feature(self):
         return self.target
@@ -741,15 +744,15 @@ class EmbossPanel(Panel):
             return self._accept()
         except Exception as exc:
             warn("Emboss OK: %s" % exc)
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
 
     def _accept(self):
         if not self.profiles:
-            self.message.setText("⚠ Pick a sketch profile first.")
+            self.message.setText(tr("⚠ Pick a sketch profile first."))
             return False
         if not self.face_names:
-            self.message.setText("⚠ Pick the faces of the part to emboss on.")
+            self.message.setText(tr("⚠ Pick the faces of the part to emboss on."))
             return False
         self._timer.stop()
         self._collect()
@@ -853,9 +856,9 @@ class ViewProviderEmboss:
 class EmbossCommand:
     def GetResources(self):
         return {
-            "MenuText": "Emboss",
-            "ToolTip": "Raise or sink sketch profiles or text into faces of the part: flat, "
-            "round (wrapped like a label) or conical faces",
+            "MenuText": tr("Emboss"),
+            "ToolTip": tr("Raise or sink sketch profiles or text into faces of the part: flat, "
+            "round (wrapped like a label) or conical faces"),
             "Pixmap": ui_icon_path("emboss"),
         }
 
@@ -867,7 +870,7 @@ class EmbossCommand:
             if not commands.finish_open_dialog():
                 return
             if not has_solid(App.ActiveDocument):
-                commands.tell("Emboss needs a part and a sketch profile: make the part first.")
+                commands.tell(tr("Emboss needs a part and a sketch profile: make the part first."))
                 return
             Gui.Control.showDialog(EmbossPanel(App.ActiveDocument))
             log("emboss started")

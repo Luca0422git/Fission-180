@@ -34,6 +34,7 @@ import FreeCAD as App
 from . import effects_core, lighting_core as core
 from . import log, warn
 from .compat import QtCore
+from .i18n import tr
 
 LIGHTS_NAME = "Fission180Lights"
 EFFECT_NAME = "Fission180Effects"
@@ -74,9 +75,9 @@ def refused():
     from . import flat_mode, quest_mode
 
     if quest_mode.active():  # (one OpenGL context there, VR's)
-        return "the headset draws the design itself"
+        return tr("the headset draws the design itself")
     if flat_mode.active():
-        return "a phone's or tablet's graphics cannot draw it"
+        return tr("a phone's or tablet's graphics cannot draw it")
     return None
 
 
@@ -88,7 +89,7 @@ def look_for_mark():
     left = effects_core.names_in(_params().GetString(MARK, ""))
     if left:
         _write(MARK, "")
-        switch_off({e: "Fission 180 stopped while it was first drawn on this computer" for e in left})
+        switch_off({e: tr("Fission 180 stopped while it was first drawn on this computer") for e in left})
 
 
 def switch_off(failed):
@@ -288,7 +289,7 @@ class ViewLook:
             self.budget.spent(painter.costs)
         for effect, ms in self.budget.hopeless():
             painter.failed.setdefault(
-                effect, "this graphics card takes %.1f seconds for one picture of it" % (ms / 1000.0)
+                effect, tr("this graphics card takes {seconds} seconds for one picture of it", seconds="%.1f" % ((ms / 1000.0,)))
             )
         if self.risky and (painter.tried | set(painter.failed)).issuperset(self.risky):
             good = [e for e in self.risky if e in painter.tried]
@@ -351,7 +352,7 @@ def _new_painter():
 
     context = QtGui.QOpenGLContext.currentContext()
     if context is None or context.isOpenGLES():
-        raise gl.Unavailable("the 3D view does not draw with desktop OpenGL")
+        raise gl.Unavailable(tr("the 3D view does not draw with desktop OpenGL"))
     everyone = QtGui.QOpenGLContext.globalShareContext()
     shared = everyone is not None and QtGui.QOpenGLContext.areSharing(context, everyone)
     return gl.Painter(context, shared)
@@ -505,7 +506,7 @@ def owners(doc):
     from . import surface_analysis as sa
 
     found = list(display_ui._owners(doc))
-    if display_ui.kind_shown("Mesh Bodies"):
+    if display_ui.kind_shown("Mesh Bodies"):  # no-tr
         for obj in doc.Objects:
             try:
                 if sa.is_mesh_owner(obj) and sa.owner_of(obj) is obj and bodies.on_screen(obj):

@@ -16,6 +16,7 @@ import FreeCAD as App
 from . import bodies, shape_id, warn
 from . import simulation_core as core
 from . import simulation_primitives as primitives
+from .i18n import tjoin, tr, trn
 
 CATEGORY = "simplify"
 MANY_FACES = 5000  # (faces of a body a step's own faces are still looked for in)
@@ -52,7 +53,7 @@ def set_picks(study, refs, replaced=None):
         return None
     opts = {"primitives": rows}
     if item is None:
-        return sim.add_item(study, CATEGORY, CATEGORY, refs, opts, label="Simplify")
+        return sim.add_item(study, CATEGORY, CATEGORY, refs, opts, label="Simplify")  # no-tr (the design keeps it)
     return sim.update_item(item, refs=refs, opts=opts, suppressed=False)
 
 
@@ -170,7 +171,7 @@ def plan_of(steps, faces):
     for obj, name in faces:
         body = obj if bodies.is_body(obj) else bodies.body_of(obj)
         if body is not None:
-            add(body, "Face %s" % name[4:], [name])
+            add(body, tr("Face {number}", number=name[4:]), [name])
     return out
 
 
@@ -378,8 +379,7 @@ def checks(study):
         out.append(
             (
                 "warning",
-                "Simplify: %d of the faces it takes off %s no longer in the design."
-                % (gone, "is" if gone == 1 else "are"),
+                trn("Simplify: {n} of the faces it takes off is no longer in the design.", "Simplify: {n} of the faces it takes off are no longer in the design.", gone),
             )
         )
     for other in sim.items(study):
@@ -397,15 +397,20 @@ def checks(study):
                 not elements(study, obj, shape.getElement(n), sim._element_kind(n)) for n in names
             ):
                 said = (
-                    "%s is on something Simplify takes off %s: pick another place, or keep "
-                    "it in Simplify." % (other.Label, body.Label)
+                    tr("{item} is on something Simplify takes off {body}: pick another place, or keep "
+                    "it in Simplify.", item=other.Label, body=body.Label)
                 )
                 if row is not None:
-                    said = (
-                        "%s is on %s, which is a %s in this study, and that place is not on it: "
-                        "pick a face the %s covers, or keep the body as it is."
-                        % (other.Label, body.Label, row["shape"], row["shape"])
-                    )
+                    where = {"item": other.Label, "body": body.Label}
+                    if row["shape"] == "box":
+                        said = tr("{item} is on {body}, which is a box in this study, and that place is not on it: "
+                        "pick a face the box covers, or keep the body as it is.", **where)
+                    elif row["shape"] == "cylinder":
+                        said = tr("{item} is on {body}, which is a cylinder in this study, and that place is not on it: "
+                        "pick a face the cylinder covers, or keep the body as it is.", **where)
+                    else:
+                        said = tr("{item} is on {body}, which is a sphere in this study, and that place is not on it: "
+                        "pick a face the sphere covers, or keep the body as it is.", **where)
                 out.append(("error", said))
                 break
     return out
@@ -413,8 +418,8 @@ def checks(study):
 
 def refusal(body, words):
     return (
-        "Simplify cannot take %s off %s: the faces around cannot close the gap. Take off what "
-        "stands on it too, or leave it." % (", ".join(words[:4]), body.Label)
+        tr("Simplify cannot take {names} off {body}: the faces around cannot close the gap. Take off what "
+        "stands on it too, or leave it.", names=tjoin(", ", words[:4]), body=body.Label)
     )
 
 
@@ -426,7 +431,7 @@ def describe(study):
     steps, faces, _gone = picks(item)
     words = [s.Label for s in steps]
     if faces:
-        words.append("%d face%s" % (len(faces), "" if len(faces) == 1 else "s"))
-    said = ["Without " + ", ".join(words)] if words else []
+        words.append(trn("{n} face", "{n} faces", len(faces)))
+    said = [tr("Without {names}", names=tjoin(", ", words))] if words else []
     said += [words_of(study.Document, row) for row in rows_of(item)]
-    return "; ".join(said)
+    return tjoin("; ", said)

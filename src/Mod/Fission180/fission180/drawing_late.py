@@ -27,12 +27,13 @@ import contextlib
 import FreeCAD as App
 
 from . import _alive, drawing, drawing_sign, log, warn
+from .i18n import tr
 
 LATE = True  # False: every sheet follows every change at once, as until 0.1.0-beta.7.0.5
 
-SETTING = "User parameter:BaseApp/Preferences/Mod/TechDraw/General"
+SETTING = "User parameter:BaseApp/Preferences/Mod/TechDraw/General"  # no-tr
 ASKED = ("GlobalUpdateDrawings", "AllowPageOverride")  # (both off: TechDraw draws nothing)
-OURS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+OURS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 SWITCHED = "DrawingsHeldBack"  # (there while TechDraw is switched off, should the program end just then)
 TIMEOUT_S = 900.0
 
@@ -320,8 +321,8 @@ class Observer:
             pass
 
 
-NOTE = "; Fission 180, sheets to look at: "
-FRONT = "; Fission 180, the design was in front"
+NOTE = "; Fission 180, sheets to look at: "  # no-tr
+FRONT = "; Fission 180, the design was in front"  # no-tr
 
 
 def _sheet_in_front(doc):
@@ -378,7 +379,7 @@ def _sizes_known(pages):
 
 def _sign_off(view):
     """The view's caption as the person knows it. True when the file had a sign there."""
-    caption = drawing_sign.off(str(drawing._get(view, "Caption", "") or ""))
+    caption = drawing_sign.off(str(drawing._get(view, "Caption", "") or ""))  # no-tr
     if caption is None:
         return False
     touched = "Touched" in view.State
@@ -642,8 +643,8 @@ def must_be_ready(pages):
 
     turns.finish()  # (what follows the last change of the design: used-up bodies, joints)
     for page in pages:
-        if not ready(page, "Drawing %s, which follows the design..." % page.Label):
-            raise drawing.DrawingError("Stopped: %s was not drawn to the end, so nothing was written." % page.Label)
+        if not ready(page, tr("Drawing {page}, which follows the design...", page=page.Label)):
+            raise drawing.DrawingError(tr("Stopped: {page} was not drawn to the end, so nothing was written.", page=page.Label))
 
 
 _asked = []

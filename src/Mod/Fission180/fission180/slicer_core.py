@@ -18,17 +18,18 @@ import posixpath
 import re
 
 from . import os_files
+from .i18n import tr
 
 OTHER = "other"  # "Other... (pick the program)": Fusion's Custom print utility
 FILE_ONLY = "file"  # "Save file only": Fusion's Export (no utility)
-OTHER_LABEL = "Other... (pick the program)"
-FILE_ONLY_LABEL = "Save file only"
+OTHER_LABEL = tr("Other... (pick the program)")
+FILE_ONLY_LABEL = tr("Save file only")
 
 NONE_FOUND = (
-    "No slicer was found on this computer. Choose \"Other... (pick the program)\" and pick "
-    "your slicer's program, or \"Save file only\" to save the file and open it yourself."
+    tr("No slicer was found on this computer. Choose \"Other... (pick the program)\" and pick "
+    "your slicer's program, or \"Save file only\" to save the file and open it yourself.")
 )
-NO_PROGRAM = "Pick your slicer's program first (the … button next to Program)."
+NO_PROGRAM = tr("Pick your slicer's program first (the … button next to Program).")
 
 # The slicers Fission 180 looks for, in the order the list shows them.
 #   win:     paths under Program Files / Program Files (x86) / %LOCALAPPDATA%\Programs;
@@ -37,6 +38,7 @@ NO_PROGRAM = "Pick your slicer's program first (the … button next to Program).
 #   flatpak: Flathub ids (Linux: /var/lib/flatpak/exports/bin, ~/.local/share/...)
 #   appimage: words an AppImage's file name starts with (~/Applications, ~/Downloads, ~/bin)
 #   mac:     app bundles in /Applications or ~/Applications
+# no-tr: begin (names of programs, their files and folders)
 SLICERS = [
     {
         "id": "prusaslicer",
@@ -79,6 +81,7 @@ SLICERS = [
         "mac": ["UltiMaker Cura.app", "Ultimaker Cura.app"],
     },
 ]
+# no-tr: end
 
 
 def slicer(slicer_id):
@@ -124,7 +127,7 @@ def _win_roots(env):
     if local:
         roots.append(ntpath.join(local, "Programs"))
     if not roots:
-        roots = [r"C:\Program Files", r"C:\Program Files (x86)"]
+        roots = [r"C:\Program Files", r"C:\Program Files (x86)"]  # no-tr
     seen, out = set(), []
     for root in roots:
         if root.lower() not in seen:
@@ -261,7 +264,7 @@ def check_program(program, is_file, is_dir=None):
         return NO_PROGRAM
     if is_file(program) or (is_dir is not None and program.endswith(".app") and is_dir(program)):
         return ""
-    return "The slicer program was not found: %s" % program
+    return tr("The slicer program was not found: {program}", program=program)
 
 
 def launch_command(program, files, platform):
@@ -301,7 +304,7 @@ def slicer_name(target, found, other_program=""):
     if target == OTHER and other_program:
         base = _paths(other_program).basename(other_program)
         return re.sub(r"\.(exe|app|lnk|appimage|bat|cmd|sh)$", "", base, flags=re.I) or base
-    return "your slicer"
+    return tr("your slicer")
 
 
 # -- units and files ------------------------------------------------------------------------

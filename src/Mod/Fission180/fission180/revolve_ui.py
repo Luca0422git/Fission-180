@@ -39,21 +39,26 @@ from . import proposed_operation
 from .compat import QtCore, QtWidgets
 from .taskui import BoxCarrier, DistanceField, Panel, ValueBoxes
 from .neon_scene_core import Live
+from .i18n import known_text, tfmt, tjoin, tr
 
-TYPE_LABELS = [("Angle", "angle"), ("To", "to"), ("Full", "full")]
+TYPE_LABELS = [
+    (tr("Angle"), "angle"),
+    (tr("To", about="extent type: up to an object"), "to"),
+    (tr("Full", about="extent type: a full turn"), "full"),
+]
 DIRECTION_LABELS = [
-    ("One Side", "one_side"),
-    ("Two Sides", "two_sides"),
-    ("Symmetric", "symmetric"),
+    (tr("One Side"), "one_side"),
+    (tr("Two Sides"), "two_sides"),
+    (tr("Symmetric"), "symmetric"),
 ]
 OPERATION_LABELS = [
-    ("Join", "join"),
-    ("Cut", "cut"),
-    ("Intersect", "intersect"),
-    ("New Body", "new_body"),
-    ("New Component", "new_component"),
+    (tr("Join"), "join"),
+    (tr("Cut"), "cut"),
+    (tr("Intersect"), "intersect"),
+    (tr("New Body"), "new_body"),
+    (tr("New Component"), "new_component"),
 ]
-ACTIVE_STYLE = "QPushButton { background: #1f6fbf; color: white; border: 1px solid #5aa0e6; }"
+ACTIVE_STYLE = "QPushButton { background: #1f6fbf; color: white; border: 1px solid #5aa0e6; }"  # no-tr
 HANDLE = Live((0.30, 0.62, 0.95), "arrow")  # Fusion's manipulator blue
 HANDLE_ACTIVE = Live((0.55, 0.80, 1.0), "arrow_hot")
 HANDLE_TWO = Live((0.25, 0.75, 0.85), "rail")
@@ -98,7 +103,7 @@ def _safe(method):
         except Exception as exc:
             warn("revolve: %s" % exc)
             try:
-                self.message.setText("⚠ %s" % exc)
+                self.message.setText("⚠ %s" % str(exc))
             except Exception:
                 pass
         return None
@@ -123,7 +128,7 @@ class SelectionField:
         self.button.clicked.connect(self._clicked)
         self.clear = QtWidgets.QToolButton()
         self.clear.setText("✕")
-        self.clear.setToolTip("Clear")
+        self.clear.setToolTip(tr("Clear", about="empty a selection box"))
         self.clear.setObjectName("Fission180Revolve_clear_" + name)
         self.clear.clicked.connect(self._cleared)
         row.addWidget(self.button, 1)
@@ -1004,13 +1009,13 @@ def newest_single_region(body):
 
 # -- the dialog ------------------------------------------------------------------------------------
 class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
-    title = "Revolve"
+    title = tr("Revolve")
     icon = "revolve"
     last = None
     auto_pick = True
 
     def __init__(self, doc, feature=None, sketch=None):
-        super().__init__(doc, "Revolve" if feature is None else "Edit Revolve")
+        super().__init__(doc, tr("Revolve") if feature is None else tr("Edit Revolve"))
         RevolvePanel.last = self
         # The sketch that was open when Revolve started: its area is the profile (Fusion
         # revolves the sketch you are in), also when a feature already uses it.
@@ -1100,14 +1105,14 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
     def _build_form(self):
         form = self.layout
         self.fields = {
-            "profiles": SelectionField(self, "profiles", "Select profiles"),
-            "axis": SelectionField(self, "axis", "Select axis"),
+            "profiles": SelectionField(self, "profiles", tr("Select profiles")),
+            "axis": SelectionField(self, "axis", tr("Select axis")),
         }
-        form.addRow("Profile", self.fields["profiles"].widget)
-        form.addRow("Axis", self.fields["axis"].widget)
+        form.addRow(tr("Profile"), self.fields["profiles"].widget)
+        form.addRow(tr("Axis"), self.fields["axis"].widget)
         self.hint = QtWidgets.QLabel(
-            "Click inside sketch areas (shaded blue) or on flat faces for the profile.\n"
-            "Click a line, an edge or an origin axis to turn it about."
+            tr("Click inside sketch areas (shaded blue) or on flat faces for the profile.\n"
+            "Click a line, an edge or an origin axis to turn it about.")
         )
         self.hint.setWordWrap(True)
         form.addRow(self.hint)
@@ -1116,34 +1121,34 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         form.addRow(self.picked_text)
         self.type = _combo(TYPE_LABELS, self.options["type"])
         self.type.setObjectName("Fission180Revolve_type")
-        form.addRow("Type", self.type)
+        form.addRow(tr("Type"), self.type)
         # Type To: the object the revolve goes to (shown for that type only).
-        self.fields["to"] = SelectionField(self, "to", "Select object")
-        self.to_label = QtWidgets.QLabel("Object")
+        self.fields["to"] = SelectionField(self, "to", tr("Select object"))
+        self.to_label = QtWidgets.QLabel(tr("Object"))
         form.addRow(self.to_label, self.fields["to"].widget)
         self.direction = _combo(DIRECTION_LABELS, self.options["direction"])
         self.direction.setObjectName("Fission180Revolve_direction")
-        self.direction_label = QtWidgets.QLabel("Direction")
+        self.direction_label = QtWidgets.QLabel(tr("Direction"))
         form.addRow(self.direction_label, self.direction)
-        self.side1_label = QtWidgets.QLabel("<b>Side One</b>")
+        self.side1_label = QtWidgets.QLabel(tr("<b>Side One</b>"))
         form.addRow(self.side1_label)
         self.angle = DistanceField(self.options["angle"], unit="deg", on_change=self._angle_typed)
         self.angle.widget.setObjectName("Fission180Revolve_angle")
-        self.angle_label = QtWidgets.QLabel("Angle")
+        self.angle_label = QtWidgets.QLabel(tr("Angle"))
         form.addRow(self.angle_label, self.angle.widget)
-        self.side2_label = QtWidgets.QLabel("<b>Side Two</b>")
+        self.side2_label = QtWidgets.QLabel(tr("<b>Side Two</b>"))
         form.addRow(self.side2_label)
         self.angle2 = DistanceField(
             self.options["angle2"], unit="deg", on_change=self._angle2_typed
         )
         self.angle2.widget.setObjectName("Fission180Revolve_angle2")
-        self.angle2_label = QtWidgets.QLabel("Angle")
+        self.angle2_label = QtWidgets.QLabel(tr("Angle"))
         form.addRow(self.angle2_label, self.angle2.widget)
         self.operation = _combo(OPERATION_LABELS, self.options["operation"])
         self.operation.setObjectName("Fission180Revolve_operation")
-        form.addRow("Operation", self.operation)
+        form.addRow(tr("Operation"), self.operation)
         # Fusion's Objects To Cut: the bodies a Join / Cut / Intersect acts on
-        self.fields["bodies"] = SelectionField(self, "bodies", "No bodies")
+        self.fields["bodies"] = SelectionField(self, "bodies", tr("No bodies"))
         self.bodies_row = bodies_row_ui.BodiesRow(self, form, self.fields["bodies"], "revolve")
         self.formulas = QtWidgets.QLabel("")  # values that follow a parameter
         self.formulas.setWordWrap(True)
@@ -1259,13 +1264,13 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         sides share one turn, a symmetric revolve turns its angle each way."""
         direction = self.options.get("direction")
         if direction == "two_sides":
-            return " (both sides together make one full turn)"
+            return tr(" (both sides together make one full turn)")
         if direction == "symmetric" and key == "angle":
-            return " (180° each way make one full turn)"
+            return tr(" (180° each way make one full turn)")
         return ""
 
     # -- formulas (preview.FormulaInput calls formula_typed / _cleared / _failed) -----------------
-    FORMULA_NAMES = {"angle": "Angle", "angle2": "Side Two angle"}
+    FORMULA_NAMES = {"angle": tr("Angle"), "angle2": tr("Side Two angle")}
 
     def formula_of(self, key):
         """The formula the value field `key` follows, or ''."""
@@ -1278,11 +1283,11 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
             self.options, type=self.type.currentData(), direction=self.direction.currentData()
         )
         rows = [
-            "%s = %s" % (self.FORMULA_NAMES.get(k, k), v)
+            tfmt("{name} = {formula}", name=self.FORMULA_NAMES.get(k, k), formula=v)
             for k, v in sorted((self.options.get("expressions") or {}).items())
             if v and revolve._formula_used(k, shown)  # not for a field that is hidden
         ]
-        self.formulas.setText("\n".join(rows))
+        self.formulas.setText(tjoin("\n", rows))
         self.formulas.setVisible(bool(rows))
 
     def drop_formula(self, key, update=True):
@@ -1383,7 +1388,7 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
     # -- start ---------------------------------------------------------------------------------------
     def _start(self):
         if commands.nothing_to_use():
-            self.message.setText("Create a sketch first (Create Sketch).")
+            self.message.setText(tr("Create a sketch first (Create Sketch)."))
             return
         profiles, axis = selected(self.body)
         if not profiles and self.from_sketch is not None:
@@ -1722,7 +1727,7 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
                 ref = self._base_edge(obj, short)
                 if ref is None:
                     self.message.setText(
-                        "⚠ That edge is made by this revolve. Pick an edge of the part or a line."
+                        tr("⚠ That edge is made by this revolve. Pick an edge of the part or a line.")
                     )
                     return
             self._set_axis(ref)
@@ -1741,11 +1746,11 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         if short.startswith("Face"):
             ref = self._base_face(obj, short)
             if ref is None:
-                self.message.setText("⚠ That face belongs to this revolve itself.")
+                self.message.setText(tr("⚠ That face belongs to this revolve itself."))
                 return
             face = ref[0].Shape.getElement(ref[1])
             if face.Surface.TypeId != "Part::GeomPlane":
-                self.message.setText("⚠ Only flat faces can be revolved. Pick a flat face.")
+                self.message.setText(tr("⚠ Only flat faces can be revolved. Pick a flat face."))
                 return
             self._toggle(ref)
 
@@ -1782,8 +1787,8 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
                 ref = None
             if ref is None:
                 self.message.setText(
-                    "⚠ That belongs to this revolve itself. Pick a plane, or a face or a point "
-                    "of the part."
+                    tr("⚠ That belongs to this revolve itself. Pick a plane, or a face or a point "
+                    "of the part.")
                 )
                 return
             obj, short = ref
@@ -1994,7 +1999,7 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
     def _refresh_picks(self):
         """Show what is picked (field texts, blue areas, highlighted faces, the axis)."""
         count = len(self.profiles)
-        self.fields["profiles"].set_text("%d selected" % count if count else "")
+        self.fields["profiles"].set_text(tr("{count} selected", count=count) if count else "")
         self.fields["axis"].set_text(revolve.axis_label(self.axis))
         self.fields["to"].set_text(revolve.to_label(self.options.get("to")))
         words = extrude.profile_label(self.profiles) if count else ""
@@ -2093,7 +2098,7 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
                 self._remove_handles()
                 self.schedule()
             if self.editing:
-                self.error = "Pick a profile and an axis."
+                self.error = tr("Pick a profile and an axis.")
                 self.message.setText("⚠ " + self.error)
             else:
                 self.error = ""
@@ -2287,7 +2292,7 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         except Exception as exc:
             if not self._closed:
                 try:
-                    self.message.setText("⚠ %s" % exc)
+                    self.message.setText("⚠ %s" % str(exc))
                 except RuntimeError:
                     pass  # the dialog's widgets are gone
 
@@ -2329,7 +2334,7 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         except (revolve.RevolveError, ValueError) as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "This revolve cannot be built: %s" % exc
+            self.error = tr("This revolve cannot be built: {error}", error=str(exc))
         self.bodies_row.built(self.target)
         self.bodies_row.show_cut(self.options["operation"], bool(self.error))
         self._show_bodies_row()
@@ -2507,13 +2512,13 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         if self._closed:
             return True
         if self._busy():
-            self.message.setText("⚠ Still working out the preview; press OK again in a moment.")
+            self.message.setText(tr("⚠ Still working out the preview; press OK again in a moment."))
             return False
         try:
             return self._accept()
         except Exception as exc:
             warn("Revolve OK: %s" % exc)
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
 
     def _accept(self):
@@ -2528,12 +2533,12 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         if self.target is None:
             if not self.profiles:
                 text = self._why_nothing() or (
-                    "Pick a profile first: click inside a sketch area or on a flat face."
+                    tr("Pick a profile first: click inside a sketch area or on a flat face.")
                 )
             elif self.axis is None:
-                text = "Pick the axis: click a line, an edge or an origin axis."
+                text = tr("Pick the axis: click a line, an edge or an origin axis.")
             else:
-                text = self.error or "This revolve cannot be built."
+                text = self.error or tr("This revolve cannot be built.")
             self.message.setText("⚠ " + text)
             return False
         self._timer.stop()
@@ -2543,7 +2548,7 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         if self.error:
             self.message.setText("⚠ " + self.error)
             return False
-        if not self._others_now("Computing the revolution"):
+        if not self._others_now(tr("Computing the revolution")):
             self.message.setText("⚠ " + proposed_operation.STOPPED)
             return False
         preview.recompute(self.doc)
@@ -2613,23 +2618,26 @@ def extrude_bodies_problem(lead):
 
 
 TO_WAIT = (
-    "Click the object to revolve to: an origin plane, a flat face, an edge or a corner of the "
-    "part, or a construction plane or point."
+    tr("Click the object to revolve to: an origin plane, a flat face, an edge or a corner of the "
+    "part, or a construction plane or point.")
 )
 
 # FreeCAD's failure texts, said the way a Fusion user needs them.
 PLAIN = (
     (
-        "multiple solids",
-        "This would make separate solids, and a body holds one solid. Pick profiles that "
-        "touch the part, or use New Body.",
+        "multiple solids",  # no-tr
+        tr("This would make separate solids, and a body holds one solid. Pick profiles that "
+        "touch the part, or use New Body."),
     ),
-    ("intersects the sketch", "The axis goes through the profile. Pick another axis."),
     (
-        "perpendicular to the sketch plane",
-        "The axis is square to the profile. Pick an axis that lies in the profile's plane.",
+        "intersects the sketch",  # no-tr
+        tr("The axis goes through the profile. Pick another axis."),
     ),
-    ("not a solid", "Nothing is left: the revolve does not touch the body here."),
+    (
+        "perpendicular to the sketch plane",  # no-tr
+        tr("The axis is square to the profile. Pick an axis that lies in the profile's plane."),
+    ),
+    ("not a solid", tr("Nothing is left: the revolve does not touch the body here.")),  # no-tr
 )
 
 
@@ -2650,7 +2658,7 @@ def _plain(text):
     for needle, said in PLAIN:
         if needle.lower() in (text or "").lower():
             return said
-    return text
+    return known_text(text)
 
 
 class ViewProviderRevolve:
@@ -2691,9 +2699,9 @@ class ViewProviderRevolve:
 class RevolveCommand:
     def GetResources(self):
         return {
-            "MenuText": "Revolve",
-            "ToolTip": "Turn sketch areas or flat faces about an axis: angle or full turn, "
-            "one side, two sides or symmetric; join, cut, intersect or new body",
+            "MenuText": tr("Revolve"),
+            "ToolTip": tr("Turn sketch areas or flat faces about an axis: angle or full turn, "
+            "one side, two sides or symmetric; join, cut, intersect or new body"),
             "Pixmap": ui_icon_path("revolve"),
         }
 

@@ -9,6 +9,7 @@ with. Fusion makes the change one way (a sheet metal component stays one)."""
 from . import log, sheetmetal
 from . import sheetmetal_core as core
 from . import sheetmetal_flange as flange
+from .i18n import tr
 
 
 def rule_choices(doc):
@@ -17,11 +18,11 @@ def rule_choices(doc):
     active = sheetmetal.active_rule_name(doc)
     out, seen = [], set()
     for rule in sheetmetal.design_rules(doc):
-        out.append((rule["name"], rule["name"]))
+        out.append((core.rule_label(rule["name"]), rule["name"]))
         seen.add(rule["name"])
     for rule in core.LIBRARY:
         if rule["name"] not in seen:
-            out.append(("%s (Library)" % rule["name"], rule["name"]))
+            out.append((tr("{name} (Library)", name=core.rule_label(rule["name"])), rule["name"]))
     out.sort(key=lambda pair: pair[1] != active)
     return out
 
@@ -34,7 +35,7 @@ def make_sheet_metal(component, rule_name=None):
     if sheetmetal.find_rule(doc, rule_name) is None:
         rule = core.library_rule(rule_name)
         if rule is None:
-            raise ValueError("There is no sheet metal rule named '%s'." % rule_name)
+            raise ValueError(tr("There is no sheet metal rule named '{name}'.", name=core.rule_label(rule_name)))
         sheetmetal.save_rule(doc, rule)
     sheetmetal.set_active_rule(doc, rule_name, component)
     flange.mark_sheet_metal_component(component)

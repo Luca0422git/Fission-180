@@ -27,7 +27,7 @@ they run side by side for that moment, unless another open design has a drawing.
 
 import sys
 
-ROOT = "User parameter:BaseApp/Preferences/Mod/TechDraw"
+ROOT = "User parameter:BaseApp/Preferences/Mod/TechDraw"  # no-tr
 
 # Every Preferences::getPreferenceGroup name in src/Mod/TechDraw/App (FreeCAD 1.1.4)
 GROUPS = (

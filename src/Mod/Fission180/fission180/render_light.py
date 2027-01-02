@@ -15,6 +15,7 @@ import re
 import numpy as np
 
 from . import render_images as images
+from .i18n import tr
 
 LAMP = {
     "name": "",
@@ -31,7 +32,7 @@ LAMP = {
     "color": [1.0, 1.0, 1.0],
     "on": True,
 }
-KINDS = {"box": "Soft Box", "spot": "Spot"}
+KINDS = {"box": tr("Soft Box"), "spot": tr("Spot", about="a lamp with a cone of light")}
 LIMITS = {
     "azimuth": (-360.0, 360.0),
     "elevation": (-90.0, 90.0),
@@ -42,16 +43,16 @@ LIMITS = {
     "angle": (1.0, 170.0),
     "brightness": (0.0, 10000.0),
 }
-UNITS = {"azimuth": "degrees", "elevation": "degrees", "angle": "degrees", "brightness": "%"}
+UNITS = {"azimuth": tr("degrees"), "elevation": tr("degrees"), "angle": tr("degrees"), "brightness": "%"}
 WORDS = {
-    "azimuth": "Direction",
-    "elevation": "Height Angle",
-    "distance": "Distance",
-    "width": "Width",
-    "height": "Height",
-    "size": "Lamp Size",
-    "angle": "Beam Angle",
-    "brightness": "Brightness",
+    "azimuth": tr("Direction"),
+    "elevation": tr("Height Angle"),
+    "distance": tr("Distance"),
+    "width": tr("Width"),
+    "height": tr("Height"),
+    "size": tr("Lamp Size"),
+    "angle": tr("Beam Angle"),
+    "brightness": tr("Brightness"),
 }
 MOST = 24  # lamps in one scene
 SOFT_EDGE = 0.25  # of a spot's cone
@@ -69,7 +70,7 @@ def lamp(changes=None, before=None):
     out = {k: list(v) if isinstance(v, list) else v for k, v in dict(LAMP, **(before or {})).items()}
     for key, value in (changes or {}).items():
         if key not in LAMP:
-            raise _error("There is no setting of a lamp called %s: they are %s." % (key, ", ".join(LAMP)))
+            raise _error(tr("There is no setting of a lamp called {key}: they are {names}.", key=key, names=", ".join(LAMP)))
         if key in LIMITS:
             low, high = LIMITS[key]
             try:
@@ -77,17 +78,17 @@ def lamp(changes=None, before=None):
             except (TypeError, ValueError):
                 value = float("nan")
             if not (math.isfinite(value) and low <= value <= high):
-                raise _error("%s is between %g and %g %s." % (WORDS[key], low, high, UNITS.get(key, "mm")))
+                raise _error(tr("{name} is between {low} and {high} {unit}.", name=WORDS[key], low="%g" % (low,), high="%g" % (high,), unit=UNITS.get(key, "mm")))
         elif key == "kind":
             if value not in KINDS:
-                raise _error("A lamp is one of: %s." % ", ".join(KINDS))
+                raise _error(tr("A lamp is one of: {kinds}.", kinds=", ".join(KINDS)))
         elif key == "at":
             try:
                 value = [float(c) for c in value]
             except (TypeError, ValueError):
                 value = []
             if len(value) != 3 or not all(math.isfinite(c) and abs(c) < 1e9 for c in value):
-                raise _error("The point a lamp is aimed at is three numbers (x, y, z).")
+                raise _error(tr("The point a lamp is aimed at is three numbers (x, y, z)."))
         elif key == "color":
             from .render_core import _color
 
@@ -103,13 +104,13 @@ def lamp(changes=None, before=None):
 def lamps(data):
     """A scene's lamps checked; each has a name of its own."""
     if not isinstance(data, (list, tuple)):
-        raise _error("The lamps are a list.")
+        raise _error(tr("The lamps are a list."))
     if len(data) > MOST:
-        raise _error("A scene can have %d lamps." % MOST)
+        raise _error(tr("A scene can have {most} lamps.", most="%d" % (MOST),))
     out, names = [], set()
     for entry in data:
         if not isinstance(entry, dict):
-            raise _error("A lamp is a set of names and values.")
+            raise _error(tr("A lamp is a set of names and values."))
         made = lamp(entry)
         made["name"] = free_name(made["name"] or KINDS[made["kind"]], names)
         names.add(made["name"])
@@ -197,14 +198,14 @@ def lamp_text(made, name, placed, scale):
     if made["kind"] == "box":
         # (its light per area; the renderer's unit is pi times that)
         power = math.pi / rectangle_share(made["width"], made["height"], made["distance"])
-        shape = 'light_type="area" normalize="false" sizeu="%.7g" sizev="%.7g"' % (
+        shape = 'light_type="area" normalize="false" sizeu="%.7g" sizev="%.7g"' % (  # no-tr
             made["width"] * scale, made["height"] * scale,
         )  # fmt: skip
     else:
         # (white paper is white where the light's strength over its distance squared, over pi, is 1;
         # the renderer's unit is 4 pi times the strength, spread over pi more)
         power = 4.0 * math.pi * math.pi * (made["distance"] * scale) ** 2
-        shape = 'light_type="spot" normalize="true" radius="%.7g" angle="%.7g" smooth="%g"' % (
+        shape = 'light_type="spot" normalize="true" radius="%.7g" angle="%.7g" smooth="%g"' % (  # no-tr
             made["size"] / 2.0 * scale, math.radians(made["angle"]), SOFT_EDGE,
         )  # fmt: skip
     at = np.asarray(placed(place)).reshape(3)
@@ -239,21 +240,21 @@ def read_hdr(data):
         data = head.replace(b"\r\n", b"\n") + b"\n\n" + line + b"\n" + rest if blank else data
     end = data.find(b"\n\n")
     if not data.startswith((b"#?RADIANCE", b"#?RGBE")) or end < 0:
-        raise images.PictureError("The picture is not a Radiance (.hdr) file.")
+        raise images.PictureError(tr("The picture is not a Radiance (.hdr) file."))
     head = data[:end].decode("latin-1")
     if "32-bit_rle_xyze" in head:
-        raise images.PictureError("This .hdr picture holds XYZ colors, which are not read here: save it as RGB.")
+        raise images.PictureError(tr("This .hdr picture holds XYZ colors, which are not read here: save it as RGB."))
     line_end = data.find(b"\n", end + 2)
     if line_end < 0:
-        raise images.PictureError("The .hdr picture is cut off.")
+        raise images.PictureError(tr("The .hdr picture is cut off."))
     size = re.fullmatch(rb"([-+])Y (\d+) ([-+])X (\d+)", data[end + 2 : line_end].strip())
     if size is None and re.fullmatch(rb"[-+]X \d+ [-+]Y \d+", data[end + 2 : line_end].strip()):
-        raise images.PictureError("This .hdr picture lies on its side, which is not read here.")
+        raise images.PictureError(tr("This .hdr picture lies on its side, which is not read here."))
     if size is None:
-        raise images.PictureError("The .hdr picture is damaged: its size cannot be read.")
+        raise images.PictureError(tr("The .hdr picture is damaged: its size cannot be read."))
     height, width = int(size.group(2)), int(size.group(4))
     if not (0 < height <= 32768 and 0 < width <= 65536):
-        raise images.PictureError("The .hdr picture has no sensible size.")
+        raise images.PictureError(tr("The .hdr picture has no sensible size."))
     exposure = 1.0
     for wide in re.findall(r"^EXPOSURE=\s*(\S+)", head, re.M):
         try:
@@ -270,7 +271,7 @@ def read_hdr(data):
             light[rgbe[..., 3] == 0] = 0.0
             shrunk.add(np.minimum(light / exposure, 1e30))
     except (IndexError, ValueError):
-        raise images.PictureError("The .hdr picture is cut off, or packed in the old way not read here.")
+        raise images.PictureError(tr("The .hdr picture is cut off, or packed in the old way not read here."))
     light = shrunk.picture()
     if size.group(1) == b"+":
         light = light[::-1]
@@ -281,7 +282,7 @@ def _hdr_rows(body, height, width, strip=64):
     """The rows' bytes (n x width x 4), some at a time."""
     if not (8 <= width < 32768 and body[0] == 2 and body[1] == 2 and body[2] < 128):
         if len(body) < 4 * height * width:
-            raise ValueError("old run lengths or cut off")
+            raise ValueError("old run lengths or cut off")  # no-tr
         for first in range(0, height, strip):
             last = min(height, first + strip)
             yield body[4 * width * first : 4 * width * last].reshape(last - first, width, 4)
@@ -291,7 +292,7 @@ def _hdr_rows(body, height, width, strip=64):
     at = 0
     for row in range(height):
         if raw[at] != 2 or raw[at + 1] != 2 or (raw[at + 2] << 8 | raw[at + 3]) != width:
-            raise ValueError("a row of another width")
+            raise ValueError("a row of another width")  # no-tr
         at += 4
         line = bytearray()
         while len(line) < 4 * width:
@@ -301,7 +302,7 @@ def _hdr_rows(body, height, width, strip=64):
                 at += 2
             else:
                 if not count:
-                    raise ValueError("an empty run")
+                    raise ValueError("an empty run")  # no-tr
                 line += raw[at + 1 : at + 1 + count]
                 at += 1 + count
         out[row % strip] = np.frombuffer(bytes(line), dtype=np.uint8).reshape(4, width)
@@ -338,7 +339,7 @@ def surroundings(light, ordinary=False):
     light = np.maximum(light, 0.0)
     height, width = light.shape[:2]
     if min(height, width) < 2:
-        raise images.PictureError("The picture is too small.")
+        raise images.PictureError(tr("The picture is too small."))
     shape = width / float(height)
     if shape < ROUND[0]:
         light = np.concatenate([light, light[:, ::-1]], axis=1)  # (its middle a quarter from the left)
@@ -361,7 +362,7 @@ def surroundings(light, ordinary=False):
         out = np.concatenate([_beyond(out[0], above)[::-1], out, _beyond(out[-1], below)])
     level = images.ground_light(out)
     if not level > 1e-9:
-        raise images.PictureError("The picture gives no light: it is black in its upper half.")
+        raise images.PictureError(tr("The picture gives no light: it is black in its upper half."))
     show = min(1.0, level) if ordinary else 1.0
     return np.minimum(out / level, 65000.0).astype(np.float32), float(show)
 

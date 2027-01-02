@@ -15,9 +15,10 @@ import FreeCADGui as Gui
 from . import bodies, commands, components, electronics, electronics_board3d, electronics_sketch, electronics_ui, taskui, warn
 from .compat import QtCore, QtWidgets
 from .ecad import board_ops, outline
+from .i18n import tjoin, tr
 
 MM = 1_000_000
-PICK_PART = "Click a part of the board in the 3D view first."
+PICK_PART = tr("Click a part of the board in the 3D view first.")
 
 
 def _design():
@@ -28,7 +29,7 @@ def _no_board():
     obj = _design()
     if obj is None:
         return electronics_ui.NO_DESIGN
-    return "" if electronics_board3d.component(obj) is not None else "Make the 3D board first: 3D PCB."
+    return "" if electronics_board3d.component(obj) is not None else tr("Make the 3D board first: 3D PCB.")
 
 
 # ---------------------------------------------------------------------------------------------- what is picked
@@ -80,7 +81,7 @@ def _outline_picks(doc):
                 body = bodies.body_of(inside[-1]) or inside[-1]
                 face = bodies.global_shape(body).getElement(short)
                 if face.Surface.TypeId == "Part::GeomPlane":
-                    out.append(("%s of %s" % (short, body.Label), body, short))
+                    out.append((tr("{face} of {body}", face=short, body=body.Label), body, short))
     return out
 
 
@@ -110,32 +111,32 @@ class _Picks:
 
 # ------------------------------------------------------------------------------------------------- Create PCB
 class CreatePCBPanel(taskui.Panel):
-    title = "Create PCB"
+    title = tr("Create PCB")
     icon = "elec_outline_link"
     last = None
 
     def __init__(self, doc, obj=None, linked=True):
-        super().__init__(doc, "Create PCB")
+        super().__init__(doc, tr("Create PCB"))
         CreatePCBPanel.last = self
         self.obj = obj
         self.outline = QtWidgets.QComboBox()
         self.outline.setObjectName("Fission180PCBOutline")
-        self.outline.setToolTip("Click a sketch or a flat face in the 3D view, or choose a sketch here. Closed curves inside it become cut-outs.")
+        self.outline.setToolTip(tr("Click a sketch or a flat face in the 3D view, or choose a sketch here. Closed curves inside it become cut-outs."))
         self.found, self.drawn = [], {}
         for sketch in doc.findObjects("Sketcher::SketchObject"):
             if not electronics_sketch.problem(sketch):
                 self._offer(sketch.Label, sketch, "")
-        self.layout.addRow("Outline", self.outline)
+        self.layout.addRow(tr("Outline"), self.outline)
         self.kind = QtWidgets.QComboBox()
         self.kind.setObjectName("Fission180PCBKind")
-        self.kind.addItem("Associative (follows the sketch)", True)
-        self.kind.addItem("Independent (a copy)", False)
+        self.kind.addItem(tr("Associative (follows the sketch)"), True)
+        self.kind.addItem(tr("Independent (a copy)"), False)
         self.kind.setCurrentIndex(0 if linked else 1)
-        self.layout.addRow("Type", self.kind)
+        self.layout.addRow(tr("Type"), self.kind)
         self.thickness = taskui.DistanceField(self._thickness(), "mm")
-        self.layout.addRow("Thickness", self.thickness.widget)
+        self.layout.addRow(tr("Thickness"), self.thickness.widget)
         if obj is not None and electronics_sketch.linked(obj) is not None:
-            self.unlink = QtWidgets.QPushButton("Break Link to %s" % electronics_sketch.linked(obj).Label)
+            self.unlink = QtWidgets.QPushButton(tr("Break Link to {sketch}", sketch=electronics_sketch.linked(obj).Label))
             self.unlink.setObjectName("Fission180PCBUnlink")
             self.unlink.clicked.connect(self._break)
             self.layout.addRow("", self.unlink)
@@ -143,7 +144,7 @@ class CreatePCBPanel(taskui.Panel):
         self.picks = _Picks(self)
         self.picked()
         if not self.found:
-            self.message.setText("Click a flat face, or cancel and draw the outline as a sketch first.")
+            self.message.setText(tr("Click a flat face, or cancel and draw the outline as a sketch first."))
 
     def _thickness(self):
         return electronics.read(self.obj).board.thickness / MM if self.obj is not None else 1.6
@@ -172,7 +173,7 @@ class CreatePCBPanel(taskui.Panel):
         self._timer.stop()
         index = self.outline.currentIndex()
         if index < 0:
-            self.message.setText("⚠ Click a sketch or a flat face for the board's outline.")
+            self.message.setText(tr("⚠ Click a sketch or a flat face for the board's outline."))
             return False
         thing, face = self.found[index]
         try:
@@ -193,7 +194,7 @@ class CreatePCBPanel(taskui.Panel):
                     board_ops.set_thickness(design, thick)
             (electronics_sketch.link if self.kind.currentData() else electronics_sketch.copy)(obj, sketch)
         except ValueError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
         self._finish()
         electronics_ui.show_board3d(obj)
@@ -211,7 +212,7 @@ class CreatePCBPanel(taskui.Panel):
 
 def _new_design(doc):
     have = {one.Label for one in electronics.designs(doc)}
-    return electronics.create(doc, next(n for n in ["Electronics"] + ["Electronics %d" % k for k in range(2, 999)] if n not in have))
+    return electronics.create(doc, next(n for n in ["Electronics"] + ["Electronics %d" % k for k in range(2, 999)] if n not in have))  # no-tr
 
 
 def create_pcb(linked=True, obj=None):
@@ -225,52 +226,52 @@ def create_pcb(linked=True, obj=None):
 
 # --------------------------------------------------------------------------------------------- 3D PCB Settings
 class SettingsPanel(taskui.Panel):
-    title = "3D PCB Settings"
+    title = tr("3D PCB Settings")
     icon = "elec_settings"
     last = None
 
     def __init__(self, doc, obj):
-        super().__init__(doc, "3D PCB Settings")
+        super().__init__(doc, tr("3D PCB Settings"))
         SettingsPanel.last = self
         self.obj = obj
         design = electronics.read(obj)
         self.folder = QtWidgets.QLineEdit(electronics_board3d.model_folder())
         self.folder.setObjectName("Fission180PCBModelFolder")
-        self.folder.setPlaceholderText("where KiCad's 3dmodels folder is")
-        self.folder.setToolTip("Parts from KiCad's libraries name their 3D models as files in this folder. Fission 180's own parts need none.")
-        choose = QtWidgets.QPushButton("Choose...")
+        self.folder.setPlaceholderText(tr("where KiCad's 3dmodels folder is"))
+        self.folder.setToolTip(tr("Parts from KiCad's libraries name their 3D models as files in this folder. Fission 180's own parts need none."))
+        choose = QtWidgets.QPushButton(tr("Choose..."))
         choose.clicked.connect(self._choose)
         box = QtWidgets.QWidget()
         row = QtWidgets.QHBoxLayout(box)
         row.setContentsMargins(0, 0, 0, 0)
         row.addWidget(self.folder, 1)
         row.addWidget(choose)
-        self.layout.addRow("3D models", box)
-        self.look = QtWidgets.QCheckBox("Traces, pads and print")
+        self.layout.addRow(tr("3D models"), box)
+        self.look = QtWidgets.QCheckBox(tr("Traces, pads and print"))
         self.look.setObjectName("Fission180PCBPrint")
-        self.look.setToolTip("A picture on both sides of the board, not bodies: it costs nothing, and is not exported")
+        self.look.setToolTip(tr("A picture on both sides of the board, not bodies: it costs nothing, and is not exported"))
         self.look.setChecked(not design.link.options.get("plain"))
-        self.layout.addRow("Show", self.look)
-        self.vias = QtWidgets.QCheckBox("Holes of small vias")
+        self.layout.addRow(tr("Show"), self.look)
+        self.vias = QtWidgets.QCheckBox(tr("Holes of small vias"))
         self.vias.setObjectName("Fission180PCBVias")
-        self.vias.setToolTip("Vias with a hole under 0.5 mm are left out of the board's body, which keeps it light")
+        self.vias.setToolTip(tr("Vias with a hole under 0.5 mm are left out of the board's body, which keeps it light"))
         self.vias.setChecked(bool(design.link.options.get("vias")))
         self.layout.addRow("", self.vias)
-        self.copper = QtWidgets.QCheckBox("Copper as bodies")
+        self.copper = QtWidgets.QCheckBox(tr("Copper as bodies"))
         self.copper.setObjectName("Fission180PCBCopper")
-        self.copper.setToolTip("Traces and pours as thin bodies: for a picture, or to measure to them. Slow on a big board.")
+        self.copper.setToolTip(tr("Traces and pours as thin bodies: for a picture, or to measure to them. Slow on a big board."))
         self.copper.setChecked(design.link.copper)
         self.layout.addRow("", self.copper)
         notes = electronics_board3d.notes(obj)
         if notes:
-            what = QtWidgets.QLabel("\n".join(notes))
+            what = QtWidgets.QLabel(tjoin("\n", notes))
             what.setObjectName("Fission180PCBNotes")
             what.setWordWrap(True)
-            self.layout.addRow("Missing", what)
+            self.layout.addRow(tr("Missing"), what)
         self.finish_layout()
 
     def _choose(self):
-        path = QtWidgets.QFileDialog.getExistingDirectory(Gui.getMainWindow(), "Folder of the 3D models", self.folder.text())
+        path = QtWidgets.QFileDialog.getExistingDirectory(Gui.getMainWindow(), tr("Folder of the 3D models"), self.folder.text())
         if path:
             self.folder.setText(path)
 
@@ -291,12 +292,12 @@ class SettingsPanel(taskui.Panel):
 
 # ------------------------------------------------------------------------------------------------- PCB Hole
 class HolePanel(taskui.Panel):
-    title = "PCB Hole"
+    title = tr("PCB Hole")
     icon = "elec_hole"
     last = None
 
     def __init__(self, doc, obj):
-        super().__init__(doc, "PCB Hole")
+        super().__init__(doc, tr("PCB Hole"))
         HolePanel.last = self
         self.obj, self.uid = obj, ""
         x, y = self._start()
@@ -305,10 +306,10 @@ class HolePanel(taskui.Panel):
         self.diameter = taskui.DistanceField(3.2, "mm", self._changed)
         self.ring = taskui.DistanceField(0.0, "mm", self._changed)
         for label, field, name, tip in (
-            ("X", self.x, "X", "From the board's origin, its lower left corner when it was made"),
-            ("Y", self.y, "Y", "From the board's origin, its lower left corner when it was made"),
-            ("Diameter", self.diameter, "Diameter", "3.2 mm for an M3 screw, 2.7 for M2.5, 2.2 for M2"),
-            ("Copper ring", self.ring, "Ring", "Outer diameter of a ring of copper; 0: a bare hole"),
+            ("X", self.x, "X", tr("From the board's origin, its lower left corner when it was made")),
+            ("Y", self.y, "Y", tr("From the board's origin, its lower left corner when it was made")),
+            (tr("Diameter"), self.diameter, "Diameter", tr("3.2 mm for an M3 screw, 2.7 for M2.5, 2.2 for M2")),
+            (tr("Copper ring"), self.ring, "Ring", tr("Outer diameter of a ring of copper; 0: a bare hole")),
         ):
             widget = field.widget
             widget.setObjectName("Fission180PCBHole" + name)
@@ -350,7 +351,7 @@ class HolePanel(taskui.Panel):
                 x, y = electronics_board3d.board_point(design, App.Vector(self.x.value(), self.y.value(), 0))
                 self.uid = board_ops.add_mounting_hole(design, x, y, round(self.diameter.value() * MM), round(self.ring.value() * MM))[0]
         except ValueError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
         self.message.setText("")
         return True
@@ -373,8 +374,8 @@ def _dialog(make):
 
 
 class AssociativeCommand(electronics_ui.Command):
-    label = "Create Associative PCB"
-    tip = "A circuit board whose outline follows a sketch: change the sketch and the board changes"
+    label = tr("Create Associative PCB")
+    tip = tr("A circuit board whose outline follows a sketch: change the sketch and the board changes")
     icon = "elec_outline_link"
 
     def run(self):
@@ -382,8 +383,8 @@ class AssociativeCommand(electronics_ui.Command):
 
 
 class IndependentCommand(electronics_ui.Command):
-    label = "Create Independent PCB"
-    tip = "A circuit board with a sketch's outline as it is now; later changes of the sketch do not reach it"
+    label = tr("Create Independent PCB")
+    tip = tr("A circuit board with a sketch's outline as it is now; later changes of the sketch do not reach it")
     icon = "elec_board_shape"
 
     def run(self):
@@ -391,8 +392,8 @@ class IndependentCommand(electronics_ui.Command):
 
 
 class LinkCommand(electronics_ui.Command):
-    label = "Link to 2D PCB"
-    tip = "The board's outline follows a sketch or a flat face; or break that link"
+    label = tr("Link to 2D PCB")
+    tip = tr("The board's outline follows a sketch or a flat face; or break that link")
     icon = "elec_outline_link"
 
     def why(self):
@@ -403,24 +404,24 @@ class LinkCommand(electronics_ui.Command):
 
 
 class AgainCommand(electronics_ui.Command):
-    label = "Re-associate Derived Outline"
-    tip = "The board's outline follows the sketch again whose link was broken"
+    label = tr("Re-associate Derived Outline")
+    tip = tr("The board's outline follows the sketch again whose link was broken")
     icon = "elec_outline_link"
 
     def why(self):
         obj = _design()
         if obj is None:
             return electronics_ui.NO_DESIGN
-        return "" if electronics_sketch.before(obj) is not None else "No link of this board to a sketch was broken."
+        return "" if electronics_sketch.before(obj) is not None else tr("No link of this board to a sketch was broken.")
 
     def run(self):
         sketch = electronics_sketch.link_again(_design())
-        commands.tell("The board's outline follows %s again." % sketch.Label)
+        commands.tell(tr("The board's outline follows {sketch} again.", sketch=sketch.Label))
 
 
 class PushCommand(electronics_ui.Command):
-    label = "Push to 2D PCB"
-    tip = "Show the 2D board: it has followed already what was moved here"
+    label = tr("Push to 2D PCB")
+    tip = tr("Show the 2D board: it has followed already what was moved here")
     icon = "elec_push2d"
 
     def why(self):
@@ -431,8 +432,8 @@ class PushCommand(electronics_ui.Command):
 
 
 class MoveCommand(electronics_ui.Command):
-    label = "Move 3D PCB Component"
-    tip = "Move or turn the picked parts on the board; the 2D board and its traces follow"
+    label = tr("Move 3D PCB Component")
+    tip = tr("Move or turn the picked parts on the board; the 2D board and its traces follow")
     icon = "elec_part_move"
 
     def why(self):
@@ -448,8 +449,8 @@ class MoveCommand(electronics_ui.Command):
 
 
 class FlipCommand(electronics_ui.Command):
-    label = "Flip 3D PCB Component"
-    tip = "Put the picked parts on the other side of the board, in place"
+    label = tr("Flip 3D PCB Component")
+    tip = tr("Put the picked parts on the other side of the board, in place")
     icon = "elec_part_flip"
 
     def why(self):
@@ -469,14 +470,14 @@ def flip(parts):
         obj, uid = electronics_board3d.footprint_at(part)
         owners.setdefault(obj.Name, (obj, []))[1].append(uid)
     for obj, uids in owners.values():
-        with electronics.edit(obj, "Flip 3D PCB Component", electronics_board3d.BOARD) as design:
+        with electronics.edit(obj, tr("Flip 3D PCB Component"), electronics_board3d.BOARD) as design:
             for uid in uids:
                 board_ops.flip(design, [uid])
 
 
 class HoleCommand(electronics_ui.Command):
-    label = "PCB Hole"
-    tip = "A hole through the board for a screw, in 3D and on the 2D board"
+    label = tr("PCB Hole")
+    tip = tr("A hole through the board for a screw, in 3D and on the 2D board")
     icon = "elec_hole"
 
     def why(self):
@@ -487,8 +488,8 @@ class HoleCommand(electronics_ui.Command):
 
 
 class SettingsCommand(electronics_ui.Command):
-    label = "3D PCB Settings"
-    tip = "Where the parts' 3D models are, and what the 3D board shows"
+    label = tr("3D PCB Settings")
+    tip = tr("Where the parts' 3D models are, and what the 3D board shows")
     icon = "elec_settings"
 
     def why(self):
@@ -499,8 +500,8 @@ class SettingsCommand(electronics_ui.Command):
 
 
 class PushOptionsCommand(electronics_ui.Command):
-    label = "Push to 3D PCB with Options"
-    tip = "Show the 3D board and choose what is on it: traces, small vias, copper as bodies"
+    label = tr("Push to 3D PCB with Options")
+    tip = tr("Show the 3D board and choose what is on it: traces, small vias, copper as bodies")
     icon = "elec_settings"
 
     def why(self):

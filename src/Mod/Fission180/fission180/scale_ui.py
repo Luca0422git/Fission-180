@@ -27,15 +27,16 @@ from . import bodies, commands, components, hole_common, log, modify_bodies, pic
 from . import ui_icon_path, warn
 from .compat import QtWidgets
 from .taskui import DistanceField, ValueBoxes
+from .i18n import known_text, tfmt, tjoin, tr
 
 ENTITY_HELP = (
-    "Click the bodies to scale (any face of them), a component (its row in the browser: "
-    "everything in it) or a sketch (its curves or its row). Click a picked one again to drop it."
+    tr("Click the bodies to scale (any face of them), a component (its row in the browser: "
+    "everything in it) or a sketch (its curves or its row). Click a picked one again to drop it.")
 )
-POINT_HELP = "Scaled about the origin. Click a corner of the part to scale about it."
+POINT_HELP = tr("Scaled about the origin. Click a corner of the part to scale about it.")
 ARROW_LENGTH = 2.2  # the arrow's length in units of the handle size (ball, shaft, head)
-TYPE_ITEMS = [("Uniform", "uniform"), ("Non Uniform", "non_uniform")]
-SKETCH_UNIFORM = "Sketches scale the same way in every direction (Uniform), as in Fusion."
+TYPE_ITEMS = [(tr("Uniform"), "uniform"), (tr("Non Uniform"), "non_uniform")]
+SKETCH_UNIFORM = tr("Sketches scale the same way in every direction (Uniform), as in Fusion.")
 
 
 class ViewProviderScale:
@@ -93,12 +94,12 @@ def _sketch_of(obj):
 
 
 class ScalePanel(pickpanel.PickPanel):
-    title = "Scale"
+    title = tr("Scale")
     icon = "scale"
     last = None  # the most recent panel (tests and diagnostics)
 
     def __init__(self, doc, feature=None, body=None, sketches=None, others=None, parts=None):
-        super().__init__(doc, "Scale" if feature is None else "Edit Scale")
+        super().__init__(doc, tr("Scale") if feature is None else tr("Edit Scale"))
         ScalePanel.last = self
         self.target = None
         self.record = None  # the Scale step of the sketches (scale.SketchScaleFeature)
@@ -150,7 +151,7 @@ class ScalePanel(pickpanel.PickPanel):
             if any(took):
                 self._picks_updated()
         except Exception as exc:  # never leave a half-open dialog without a reason
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
             warn("Scale could not start picking: %s" % exc)
 
     def _take_others(self, others):
@@ -165,12 +166,12 @@ class ScalePanel(pickpanel.PickPanel):
 
     # -- layout -------------------------------------------------------------------------
     def _build(self):
-        self.entities = hole_common.SelectionField(self, "entities", "Select")
+        self.entities = hole_common.SelectionField(self, "entities", tr("Select"))
         self.entities.button.setToolTip(ENTITY_HELP)
-        self.layout.addRow("Entities", self.entities.widget)
-        self.point_box = hole_common.SelectionField(self, "point", "Origin")
+        self.layout.addRow(tr("Entities"), self.entities.widget)
+        self.point_box = hole_common.SelectionField(self, "point", tr("Origin"))
         self.point_box.button.setToolTip(POINT_HELP)
-        self.layout.addRow("Point", self.point_box.widget)
+        self.layout.addRow(tr("Point"), self.point_box.widget)
         self.help = QtWidgets.QLabel(ENTITY_HELP)
         self.help.setWordWrap(True)
         self.help.setStyleSheet("color: #9aa4b1;")
@@ -179,15 +180,15 @@ class ScalePanel(pickpanel.PickPanel):
             TYPE_ITEMS, "uniform" if self.options["uniform"] else "non_uniform"
         )
         self.scale_type.currentIndexChanged.connect(self._type_changed)
-        self.layout.addRow("Scale Type", self.scale_type)
+        self.layout.addRow(tr("Scale Type"), self.scale_type)
         self.factor = _factor_field(self.options["factor"], lambda v: self._typed("factor", v))
-        self.factor_label = QtWidgets.QLabel("Scale Factor")
+        self.factor_label = QtWidgets.QLabel(tr("Scale Factor"))
         self.layout.addRow(self.factor_label, self.factor.widget)
         self.axis_fields = {}
         self.axis_labels = {}
         for i, axis in enumerate("xyz"):
             field = _factor_field(self.options["factors"][i], lambda v, a=axis: self._typed(a, v))
-            label = QtWidgets.QLabel("%s Scale" % axis.upper())
+            label = QtWidgets.QLabel(tr("{axis} Scale", axis=axis.upper()))
             self.layout.addRow(label, field.widget)
             self.axis_fields[axis] = field
             self.axis_labels[axis] = label
@@ -242,8 +243,7 @@ class ScalePanel(pickpanel.PickPanel):
             self.help.setText(
                 POINT_HELP
                 if self.point_ref is None
-                else "Scaled about %s. Click it again to go back to the origin."
-                % scale.point_label(self.point_ref)
+                else tr("Scaled about {point}. Click it again to go back to the origin.", point=scale.point_label(self.point_ref))
             )
 
     def clear_field(self, name):
@@ -403,8 +403,11 @@ class ScalePanel(pickpanel.PickPanel):
             if self._part(real) is not None:
                 return False
             commands.tell(
-                "%s is a linked copy: its original, %s, is scaled and every copy with it."
-                % (component.Label, real.Label)
+                tr(
+                    "{component} is a linked copy: its original, {original}, is scaled and every copy with it.",
+                    component=component.Label,
+                    original=real.Label,
+                )
             )
             component = real
         held = ([self.body] if self.base is not None else []) + [m.body for m in self.members]
@@ -412,7 +415,7 @@ class ScalePanel(pickpanel.PickPanel):
             found = scale.bodies_of_component(component, held)
         except scale.ScaleError as exc:
             self.refused = str(exc)
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
             return False
         self.refused = ""
         self.parts.append((component, found))
@@ -437,12 +440,12 @@ class ScalePanel(pickpanel.PickPanel):
                 self.drop_member(body)
                 return True
             if base is None:
-                self.help.setText("%s has no solid to scale yet." % body.Label)
+                self.help.setText(tr("{body} has no solid to scale yet.", body=body.Label))
                 return False
             self.add_member(body, modify_bodies.base_for(self.target, body))
             return True
         if base is None:
-            self.help.setText("%s has no solid to scale yet." % body.Label)
+            self.help.setText(tr("{body} has no solid to scale yet.", body=body.Label))
             return False
         if body is self.body and self.base is base and self.target is not None:
             if self.members and not self.editing:
@@ -497,7 +500,7 @@ class ScalePanel(pickpanel.PickPanel):
         names += [b.Label for b in picked if not any(b is i for i in inside)]
         names += [s.Label for s in self.sketches]
         if len(names) > 2:
-            text = "%d selected" % len(names)
+            text = tr("{count} selected", count=len(names))
         else:
             text = ", ".join(names)
         self.entities.set_text(text)
@@ -571,9 +574,9 @@ class ScalePanel(pickpanel.PickPanel):
         self.show_status()
 
     def _show_formulas(self):
-        names = {"factor": "Scale Factor", "x": "X Scale", "y": "Y Scale", "z": "Z Scale"}
-        lines = ["%s = %s" % (names[k], self.formulas[k]) for k in names if self.formulas.get(k)]
-        self.formula_label.setText("\n".join(lines))
+        names = {"factor": tr("Scale Factor"), **{axis: tr("{axis} Scale", axis=axis.upper()) for axis in "xyz"}}
+        lines = [tfmt("{name} = {formula}", name=names[k], formula=self.formulas[k]) for k in names if self.formulas.get(k)]
+        self.formula_label.setText(tjoin("\n", lines))
 
     # -- arrows ---------------------------------------------------------------------------
     def _remove_arrows(self):
@@ -788,7 +791,7 @@ class ScalePanel(pickpanel.PickPanel):
             return
         if kept:
             self.error = None
-            self.say("Dimensions that follow a parameter keep their value: %s" % ", ".join(kept))
+            self.say(tr("Dimensions that follow a parameter keep their value: {names}", names=", ".join(kept)))
 
     def _point_for_trial(self):
         return self.point_ref
@@ -806,18 +809,18 @@ class ScalePanel(pickpanel.PickPanel):
         if self.target is None:
             self.say("")
             return
-        text = preview.failure(self.target)
+        text = known_text(preview.failure(self.target))
         if text:
             self.say("⚠ " + text)
             return
         for member in self.members:
-            text = preview.failure(member.target) if member.target is not None else ""
+            text = known_text(preview.failure(member.target)) if member.target is not None else ""
             if text:
-                self.say("⚠ %s: %s" % (member.body.Label, text))
+                self.say(tfmt("⚠ {body}: {error}", body=member.body.Label, error=text))
                 return
         broken = self.later_broken()
         if broken:
-            self.say("⚠ Later steps no longer work: %s" % ", ".join(broken))
+            self.say(tr("⚠ Later steps no longer work: {steps}", steps=", ".join(broken)))
             return
         self.say("")
 
@@ -827,8 +830,8 @@ class ScalePanel(pickpanel.PickPanel):
             self._timer.stop()
             if not self.has_entities():
                 self.say(
-                    "⚠ Select what to scale first: click a body (or its browser row) or a "
-                    "sketch."
+                    tr("⚠ Select what to scale first: click a body (or its browser row) or a "
+                    "sketch.")
                 )
                 return False
             self._preview(final=True)
@@ -854,7 +857,7 @@ class ScalePanel(pickpanel.PickPanel):
                 return False
             return self.finish_ok()
         except Exception as exc:
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
             return False
 
     def cleanup(self):
@@ -878,9 +881,9 @@ def scale_base(body):
 class ScaleCommand:
     def GetResources(self):
         return {
-            "MenuText": "Scale",
-            "ToolTip": "Make components, bodies or sketches bigger or smaller about a point: one factor, or "
-            "one per direction, with a live preview",
+            "MenuText": tr("Scale"),
+            "ToolTip": tr("Make components, bodies or sketches bigger or smaller about a point: one factor, or "
+            "one per direction, with a live preview"),
             "Pixmap": ui_icon_path("scale"),
         }
 
@@ -960,9 +963,9 @@ def start():
         from . import mesh
 
         commands.tell(
-            "Scale is for solid bodies and sketches. For a mesh body: MESH > MODIFY > Scale Mesh."
+            tr("Scale is for solid bodies and sketches. For a mesh body: MESH > MODIFY > Scale Mesh.")
             if mesh.mesh_bodies(doc)
-            else "Scale needs a body or a sketch: make one first (Create Sketch)."
+            else tr("Scale needs a body or a sketch: make one first (Create Sketch).")
         )
         return None
     body = picked_body if picked_body is not None and scale_base(picked_body) else None

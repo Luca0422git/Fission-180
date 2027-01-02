@@ -15,7 +15,7 @@ Two bodies: a 20 x 20 x 10 box painted pink, a 10 mm cube, half see-through blue
      Esc.
   D  The profile button at the top right: its menu has Preferences, which opens Fission
      180's Preferences. On General: Default modeling orientation (Z up), and User Language
-     lists English only.
+     lists the computer's and the 13 languages.
   E  The application menu (the three lines): its Edit menu's Preferences is Fission 180's,
      FreeCAD's own Preferences are not in it. It has one File menu, Fission 180's (FreeCAD's
      own File menu was listed too: "File" twice, a phone-size test pass).
@@ -238,7 +238,7 @@ def d_general():
     names = (
         [language.itemText(k) for k in range(language.count())] if language is not None else None
     )
-    h.check("D User Language lists English only", names == ["English"], names)
+    h.check("D User Language: the computer's first, then 13", names and len(names) == 14 and names[1] == "English", names)
     blank = h.blank_buttons(d)
     h.check("D every button of Preferences paints", not blank, blank)
     d.reject()

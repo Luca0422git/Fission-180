@@ -5,6 +5,7 @@ import math
 
 from . import sat_core as core
 from .sat_core import SatError
+from .i18n import tr
 
 
 def read(path):
@@ -12,7 +13,7 @@ def read(path):
     with open(path, "rb") as handle:
         data = handle.read()
     if b"\0" in data[:200]:
-        raise SatError("it is a binary ACIS file (SAB), whose form is not published")
+        raise SatError(tr("it is a binary ACIS file (SAB), whose form is not published"))
     found = []
     for body in core.read_sat(data.decode("utf-8", "replace")):
         found.append(_solid(body))
@@ -33,7 +34,7 @@ def _solid(body):
             try:
                 made += Part.makeFace(wires, "Part::FaceMakerBullseye").Faces
             except Exception as exc:
-                raise SatError("a face of it is not flat (%s)" % exc)
+                raise SatError(tr("a face of it is not flat ({error})", error=str(exc)))
         whole = Part.makeCompound(made)
         whole.sewShape()
         for shell in whole.Shells or [Part.Shell(made)]:
@@ -47,7 +48,7 @@ def _solid(body):
     if solid.ShapeType != "Solid" and len(solid.Solids) == 1:
         solid = solid.Solids[0]
     if not solid.isValid():
-        raise SatError("its faces do not make a solid")
+        raise SatError(tr("its faces do not make a solid"))
     return solid, False
 
 
@@ -55,7 +56,7 @@ def _corners(wire, normal, outside):
     points = [v.Point for v in wire.OrderedVertexes]
     corners = [(p.x, p.y, p.z) for p in points]
     if len(corners) < 3:
-        raise SatError("A face has an edge that goes round.")
+        raise SatError(tr("A face has an edge that goes round."))
     turn = core.newell(corners)
     along = sum(a * b for a, b in zip(turn, (normal.x, normal.y, normal.z)))
     return corners if (along > 0) == outside else corners[::-1]
@@ -75,7 +76,7 @@ def text_of(named_shapes):
                     straight = all(isinstance(e.Curve, (Part.Line, Part.LineSegment)) for e in face.Edges)
                     if not straight or not isinstance(face.Surface, Part.Plane):
                         if not straight or not _flat(face):
-                            raise SatError(core.CURVED_OUT % name)
+                            raise SatError(core.curved_out(name))
                     normal = face.normalAt(*_middle(face))
                     outer = face.OuterWire
                     loops = [_corners(outer, normal, True)]

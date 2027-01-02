@@ -30,6 +30,7 @@ from Fission180Tests.gui import bodies_steps as s
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import timeline_input as ti
 from Fission180Tests.gui import widget_input as w
+from fission180 import i18n
 
 V = App.Vector
 S = {}
@@ -158,7 +159,8 @@ def b_refused():
 # -- C --------------------------------------------------------------------------------------------
 def c_copied():
     text = QtWidgets.QApplication.clipboard().text()
-    for needle in ("Part Number\tBR-100", "Part Name\tBracket L", "Left bracket, steel", "Mass"):
+    name, number, mass = (i18n.shown(i18n.tr(words)) for words in ("Part Name", "Part Number", "Mass"))  # (copied as the window shows it)
+    for needle in (number + "\tBR-100", name + "\tBracket L", "Left bracket, steel", mass):
         h.check("the copied text has %s" % needle.replace("\t", " "), needle in text, text[:300])
 
 

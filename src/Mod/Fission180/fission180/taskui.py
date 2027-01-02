@@ -27,10 +27,11 @@ import weakref
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import busy, drag_guard, failed_steps, increments, log, warn
+from . import busy, drag_guard, failed_steps, increments, log, typed_number, warn
 from .shown_names import fit_names, shown_name  # noqa: F401  (taskui.shown_name)
 from .compat import QtCore, QtGui, QtWidgets
-from . import pointer
+from . import pointer, wide_lists
+from .i18n import Text, english, pair, shown as on_screen, tfmt, tr
 
 _OPEN = {"dialog": None}
 
@@ -211,7 +212,7 @@ def type_key(obj):
     return "Fission180::" + kind if kind else obj.TypeId
 
 
-@busy.says(lambda obj: "Opening %s" % getattr(obj, "Label", "the step"))
+@busy.says(lambda obj: tr("Opening {step}", step=obj.Label) if hasattr(obj, "Label") else tr("Opening the step"))
 def edit_object(obj):
     """Open the right dialog for an existing feature (Fusion: double-click in the
     timeline). Finishes whatever is open first."""
@@ -636,7 +637,7 @@ class DistanceField:
     def _bare(self):
         if self._typed is None or not _BARE_NUMBER.match(self._typed):
             return None
-        return plain_value(float(self._typed.strip().replace(",", ".")), self.unit)
+        return plain_value(typed_number.plain(self._typed), self.unit)
 
     def _formula_typed(self):
         """True when what was typed is for this field to work out itself: not a bare number
@@ -663,7 +664,7 @@ class DistanceField:
                 self._before = float(self.widget.property("rawValue"))
             except Exception:
                 self._before = None
-        self._typed = text
+        self._typed = typed_number.western(text)
         self.refused = ""
 
     def _settle_formula(self, raw):
@@ -785,9 +786,9 @@ class DistanceField:
         an arrow): "25", "2,5", "1 in", "30 deg". A bare number is in the design's units
         (an angle in degrees), like a number typed in the field. ValueError says what to type
         instead."""
-        text = (text or "").strip()
+        text = typed_number.western(text).strip()
         if _BARE_NUMBER.match(text):
-            return plain_value(float(text.replace(",", ".")), self.unit)
+            return plain_value(typed_number.plain(text), self.unit)
         # a parameter or a formula works here as in every value box (parameters.read)
         return self._read(text).value
 
@@ -849,7 +850,7 @@ def _with_refused_values(accept):
         held = _held_note(self) if not running else None
         running.append(accept)
         try:
-            with busy.doing(_words_for(self, "working out the shape")):
+            with busy.doing(_words_for(self, tr("working out the shape"))):
                 done = accept(self, *args, **kwargs)
         finally:
             running.remove(accept)
@@ -864,7 +865,7 @@ def _with_refused_values(accept):
 
 def _words_for(dialog, what):
     """What the "it is working" line says while the dialog computes: "Extrude: working out the shape"."""
-    return "%s: %s" % (getattr(dialog, "title", "") or "The step", what)
+    return tfmt("{command}: {doing}", command=getattr(dialog, "title", "") or tr("The step", about="the command that is working now, when its name is not known"), doing=what)
 
 
 def _held_note(dialog):
@@ -1113,7 +1114,7 @@ class ArrowValueBox(QtWidgets.QLineEdit):
     discard() it when the dialog closes."""
 
     STYLE = (
-        "QLineEdit#Fission180ArrowValue { background: #fafafa; color: #111111;"
+        "QLineEdit#Fission180ArrowValue { background: #fafafa; color: #111111;"  # no-tr
         " border: 1px solid #3fa9f5; border-radius: 2px; padding: 1px 4px;"
         " selection-background-color: #3fa9f5; selection-color: #ffffff; }"
     )
@@ -1754,7 +1755,8 @@ def is_value_key(event):
     """A digit (or . , -) typed without Ctrl / Alt / Meta."""
     try:
         mods = event.modifiers() & ~(QtCore.Qt.KeypadModifier | QtCore.Qt.ShiftModifier)
-        return event.key() in _value_keys() and mods == QtCore.Qt.NoModifier
+        typed = event.key() in _value_keys() or typed_number.begins_value(event.text(), ".,-")
+        return typed and mods == QtCore.Qt.NoModifier
     except Exception:
         return False
 
@@ -2266,6 +2268,14 @@ PANEL_WIDTH = 560  # px: the widest a command dialog's own content may ask for
 _NAMES = "fission180_names"
 
 
+def _fitted(text, width, measure, separator=", "):
+    """fit_names, also of a text's translation (what to pick is no name)."""
+    if isinstance(text, Text):
+        short = [fit_names(one, width, measure, separator) for one in (english(text), on_screen(text))]
+        return pair(english(short[0]), on_screen(short[1]))
+    return fit_names(text, width, measure, separator)
+
+
 def set_names(button, text, width=None):
     """Show `text` (a name, or names joined by ", ") on a button, a check box or an action:
     "&" stays, and a text wider than `width` (NAMES_WIDTH) is shortened with the full list
@@ -2277,13 +2287,13 @@ def set_names(button, text, width=None):
     width = NAMES_WIDTH if width is None else width
     try:
         measure = button.fontMetrics().horizontalAdvance
-        short = fit_names(text, width, measure)
+        short = _fitted(text, width, measure)
     except Exception:
         short = text
     try:
         was = button.property(_NAMES)
         button.setProperty(_NAMES, text)
-        if short != text:
+        if on_screen(short) != on_screen(text):
             button.setToolTip(text.replace(", ", "\n"))
         elif was is not None and button.toolTip() == str(was).replace(", ", "\n"):
             button.setToolTip("")  # (the tool tip of an earlier, longer list)
@@ -2323,16 +2333,17 @@ class NamesButton(QtWidgets.QPushButton):
         # (what to pick is a sentence, not a list: "Click a corner, an edge or a face" became
         # "Click a corner + 1 more")
         separator = "\0" if self._full == self.prompt else ", "
-        short = fit_names(self._full, min(self._room(), NAMES_WIDTH), measure, separator)
+        short = _fitted(self._full, min(self._room(), NAMES_WIDTH), measure, separator)
         shown = shown_name(short)
-        if shown != QtWidgets.QPushButton.text(self):
+        if isinstance(shown, Text) or shown != QtWidgets.QPushButton.text(self):
             QtWidgets.QPushButton.setText(self, shown)
-        self.setToolTip(self._full.replace(", ", "\n") if short != self._full else "")
+        cut = on_screen(short) != on_screen(self._full)
+        self.setToolTip(self._full.replace(", ", "\n") if cut else "")
 
     def sizeHint(self):
         hint = super().sizeHint()
         measure = self.fontMetrics().horizontalAdvance
-        hint.setWidth(min(measure(self._full), NAMES_WIDTH) + self.PADDING)
+        hint.setWidth(min(measure(on_screen(self._full)), NAMES_WIDTH) + self.PADDING)
         return hint
 
     def minimumSizeHint(self):
@@ -2427,6 +2438,8 @@ class _WidthGuard(QtCore.QObject):
                     set_names(child, names_of(child), int(limit * 0.5))
                 elif isinstance(child, QtWidgets.QLabel) and not child.wordWrap():
                     child.setWordWrap(True)
+                elif isinstance(child, QtWidgets.QComboBox):
+                    wide_lists.narrow(child)
             except Exception:
                 continue
 
@@ -2914,7 +2927,7 @@ class Panel:
         held = button_held()
         started = time.perf_counter()
         try:
-            with busy.doing(_words_for(self, "working out the preview")):
+            with busy.doing(_words_for(self, tr("working out the preview"))):
                 self._recompute()
         except Exception as exc:
             warn("preview: %s" % exc)
@@ -2973,7 +2986,7 @@ class Panel:
             return
         state = list(getattr(obj, "State", []))
         if "Invalid" in state or "Error" in state:
-            text = failed_steps.why(obj) if hasattr(obj, "getStatusString") else "Invalid result"
+            text = failed_steps.why(obj) if hasattr(obj, "getStatusString") else tr("Invalid result")
             self.message.setText("⚠ " + text)
         else:
             self.message.setText("")
@@ -2999,7 +3012,7 @@ class Panel:
         log("%s done" % self.title)
         return True
 
-    @busy.says(lambda self: _words_for(self, "putting the design back"))
+    @busy.says(lambda self: _words_for(self, tr("putting the design back")))
     def reject(self):
         from . import preview, undo_fast
 
@@ -3023,6 +3036,30 @@ class Panel:
             self._ending_for_another = False
         if not done:
             self.reject()
+
+    @property
+    def form(self):
+        return self._form
+
+    @form.setter
+    def form(self, widget):
+        """FreeCAD says with None that it deletes the dialog's window next (TaskDialogPython::clearForm)."""
+        if widget is None and _OPEN["dialog"] is self and not getattr(self, "_closed", True):
+            self._taken_away()
+        self._form = widget
+
+    def _taken_away(self):
+        """FreeCAD or a script took the dialog away (Gui.Control.closeDialog()), no OK and no Cancel: it ends as with
+        Cancel, while its window is still there. It went on listening: every click in the 3D view after it warned
+        "Internal C++ object already deleted", and its undo step stayed open (scenario dialog_taken_away)."""
+        try:
+            if _doc_alive(getattr(self, "doc", None)) and not QtCore.QCoreApplication.closingDown():
+                self.reject()
+                log("%s was taken away: cancelled" % self.title)
+        except Exception as exc:
+            warn("%s, taken away: %s" % (self.title, exc))
+        if _OPEN["dialog"] is self or not self._closed:
+            self._drop_with_design()
 
     def _drop_with_design(self):
         """The design was closed under the dialog, or is closing now (_design_closing; a drawing's

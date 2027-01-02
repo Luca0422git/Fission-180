@@ -25,14 +25,15 @@ import time
 
 from . import RECENT, __version__, commands, log, os_files, warn
 from .compat import QtCore, QtGui, QtWidgets
-from . import layout_items
+from . import layout_items, mirror
 from . import report_core as core
+from .i18n import tr
 
 OPEN_URL = None
 SAVE_PICKER = None
 IDENTITY = None
 
-HINT = "Write what happened above, then Open on GitHub, Save report and Copy are ready."
+HINT = tr("Write what happened above, then Open on GitHub, Save report and Copy are ready.")
 
 _state = {"dialog": None, "gl": None}
 
@@ -119,9 +120,9 @@ def screen_info():
         size = screen.size()
         scale = int(round(screen.devicePixelRatio() * 100))
         dpi = screen.logicalDotsPerInch()
-        text = "%dx%d, scaling %d%% (%d dpi)" % (size.width(), size.height(), scale, round(dpi))
+        text = "%dx%d, scaling %d%% (%d dpi)" % (size.width(), size.height(), scale, round(dpi))  # no-tr
         if len(screens) > 1:
-            text += ", %d screens" % len(screens)
+            text += ", %d screens" % len(screens)  # no-tr
         return text
     except Exception:
         return "unknown"
@@ -132,7 +133,7 @@ def os_info():
         text = platform.platform()
         if sys.platform.startswith("win"):
             version = platform.win32_ver()
-            text = "Windows %s (%s) %s" % (version[0], version[1], platform.machine())
+            text = "Windows %s (%s) %s" % (version[0], version[1], platform.machine())  # no-tr
         return text
     except Exception:
         return sys.platform
@@ -148,7 +149,7 @@ def system_text():
         "OS: %s" % os_info(),
         "Qt: %s" % qt,
         "OpenGL: %s" % gl_info(),
-        "Screen: %s" % screen_info(),
+        "Screen: %s" % screen_info(),  # no-tr
     ]
     return "\n".join(lines)
 
@@ -159,7 +160,7 @@ def version_text():
 
         build = "%s %s" % (build_info.COMMIT, build_info.DATE)
     except Exception:
-        build = "unknown build"
+        build = "unknown build"  # no-tr
     return "%s (%s)" % (__version__, build.strip())
 
 
@@ -187,11 +188,11 @@ def gather():
     try:
         text = diagnostics.report(recent_lines=0)
     except Exception as exc:
-        text = "(Diagnostics could not be read: %s)" % exc
+        text = "(Diagnostics could not be read: %s)" % exc  # no-tr
     try:
         unclean = crashlog.pending()
         if unclean:
-            text += "\n\nThe session before this one did not end cleanly (%s)." % ", ".join(
+            text += "\n\nThe session before this one did not end cleanly (%s)." % ", ".join(  # no-tr
                 s["when"] for s in unclean
             )
     except Exception:
@@ -268,47 +269,47 @@ class ReportDialog(QtWidgets.QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("Fission180ReportDialog")
-        self.setWindowTitle("Report a Problem")
+        self.setWindowTitle(tr("Report a Problem"))
         self.resize(760, 680)
         self.parts = gather()
         self.kept = {}  # the computer's parts of the report, redacted once (build)
         self.report = None
         column = QtWidgets.QVBoxLayout(self)
         intro = QtWidgets.QLabel(
-            "Tell us what went wrong. Below is everything a report holds, so you can see it "
+            tr("Tell us what went wrong. Below is everything a report holds, so you can see it "
             "first. Fission 180 sends nothing by itself: Open on GitHub opens your browser (you "
-            "need a free GitHub account for that); Save or Copy work without one."
+            "need a free GitHub account for that); Save or Copy work without one.")
         )
         intro.setObjectName("Fission180ReportIntro")
         intro.setWordWrap(True)
         column.addWidget(intro)
 
-        column.addWidget(QtWidgets.QLabel("What happened?"))
+        column.addWidget(QtWidgets.QLabel(tr("What happened?")))
         self.what = QtWidgets.QPlainTextEdit()
         self.what.setObjectName("Fission180ReportWhat")
-        self.what.setPlaceholderText("For example: I pressed Q on a face and Fission 180 closed.")
+        self.what.setPlaceholderText(tr("For example: I pressed Q on a face and Fission 180 closed."))
         self.what.setFixedHeight(96)
         column.addWidget(self.what)
 
-        column.addWidget(QtWidgets.QLabel("What did you expect? (optional)"))
+        column.addWidget(QtWidgets.QLabel(tr("What did you expect? (optional)")))
         self.expected = QtWidgets.QPlainTextEdit()
         self.expected.setObjectName("Fission180ReportExpected")
         self.expected.setFixedHeight(56)
         column.addWidget(self.expected)
 
         crash = self.parts.get("crash")
-        self.crash_box = QtWidgets.QCheckBox("Include the last crash log")
+        self.crash_box = QtWidgets.QCheckBox(tr("Include the last crash log"))
         self.crash_box.setObjectName("Fission180ReportCrash")
         if crash:
             self.crash_box.setChecked(True)
             self.crash_box.setToolTip(os.path.basename(crash[1]))
         else:
             self.crash_box.setEnabled(False)
-            self.crash_box.setText("Include the last crash log (there is none)")
+            self.crash_box.setText(tr("Include the last crash log (there is none)"))
         column.addWidget(self.crash_box)
 
-        column.addWidget(QtWidgets.QLabel("What will be included:"))
-        self.preview = QtWidgets.QPlainTextEdit()
+        column.addWidget(QtWidgets.QLabel(tr("What will be included:")))
+        self.preview = mirror.keep(QtWidgets.QPlainTextEdit())  # (English, in columns)
         self.preview.setObjectName("Fission180ReportPreview")
         self.preview.setReadOnly(True)
         self.preview.setFont(QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.FixedFont))
@@ -321,14 +322,14 @@ class ReportDialog(QtWidgets.QDialog):
         column.addWidget(self.status)
 
         row = QtWidgets.QHBoxLayout()
-        self.open_button = QtWidgets.QPushButton("Open on GitHub")
+        self.open_button = QtWidgets.QPushButton(tr("Open on GitHub"))
         self.open_button.setObjectName("Fission180ReportOpen")
         self.open_button.setDefault(True)
-        self.save_button = QtWidgets.QPushButton("Save report...")
+        self.save_button = QtWidgets.QPushButton(tr("Save report..."))
         self.save_button.setObjectName("Fission180ReportSave")
-        self.copy_button = QtWidgets.QPushButton("Copy")
+        self.copy_button = QtWidgets.QPushButton(tr("Copy"))
         self.copy_button.setObjectName("Fission180ReportCopy")
-        self.close_button = QtWidgets.QPushButton("Close")
+        self.close_button = QtWidgets.QPushButton(tr("Close"))
         self.close_button.setObjectName("Fission180ReportClose")
         row.addWidget(self.open_button)
         row.addWidget(self.save_button)
@@ -360,7 +361,7 @@ class ReportDialog(QtWidgets.QDialog):
             ready = bool(self.what.toPlainText().strip())
             for button in (self.open_button, self.save_button, self.copy_button):
                 button.setEnabled(ready)
-                button.setToolTip("" if ready else "Say what happened first.")
+                button.setToolTip("" if ready else tr("Say what happened first."))
             if not ready:
                 self.say(HINT)
             elif self.status.text() == HINT:
@@ -377,10 +378,10 @@ class ReportDialog(QtWidgets.QDialog):
     def on_copy(self):
         try:
             QtWidgets.QApplication.clipboard().setText(self.report["text"])
-            self.say("Copied. Paste it into an email or an issue.")
+            self.say(tr("Copied. Paste it into an email or an issue."))
         except Exception as exc:
             warn("report: copy: %s" % exc)
-            self.say("Could not copy: %s" % exc)
+            self.say(tr("Could not copy: {error}", error=str(exc)))
 
     def on_save(self):
         try:
@@ -389,17 +390,17 @@ class ReportDialog(QtWidgets.QDialog):
                 path = SAVE_PICKER(default)
             else:
                 path, _filter = QtWidgets.QFileDialog.getSaveFileName(
-                    self, "Save report", default, "Text files (*.txt)"
+                    self, tr("Save report"), default, tr("Text files (*.txt)")
                 )
             if not path:
                 return
             with open(path, "w", encoding="utf-8", newline="") as handle:
                 handle.write(self.report["text"])
             log("report saved: %s" % path)
-            self.say("Saved: %s" % path)
+            self.say(tr("Saved: {file}", file=path))
         except Exception as exc:
             warn("report: save: %s" % exc)
-            self.say("Could not save the report: %s" % os_files.problem(exc))
+            self.say(tr("Could not save the report: {error}", error=os_files.problem(exc)))
 
     def on_open(self):
         try:
@@ -411,23 +412,23 @@ class ReportDialog(QtWidgets.QDialog):
             log("report: opened GitHub (%d characters%s)" % (len(url), ", cut" if cut else ""))
             if opened is False:
                 self.say(
-                    "The browser could not be opened. The report is on your clipboard: paste "
-                    "it into a new issue at %s" % core.NEW_ISSUE
+                    tr("The browser could not be opened. The report is on your clipboard: paste "
+                    "it into a new issue at {address}", address=core.NEW_ISSUE)
                 )
             elif cut:
                 self.say(
-                    "GitHub is opening in your browser. The log was too long for the address, "
+                    tr("GitHub is opening in your browser. The log was too long for the address, "
                     "so the whole report is on your clipboard: paste it (Ctrl+V) into the "
-                    "issue's Diagnostics box."
+                    "issue's Diagnostics box.")
                 )
             else:
                 self.say(
-                    "GitHub is opening in your browser with the form filled in. The whole "
-                    "report is on your clipboard too."
+                    tr("GitHub is opening in your browser with the form filled in. The whole "
+                    "report is on your clipboard too.")
                 )
         except Exception as exc:
             warn("report: open: %s" % exc)
-            self.say("Could not open GitHub: %s" % exc)
+            self.say(tr("Could not open GitHub: {error}", error=str(exc)))
 
 
 def dialog():
@@ -460,7 +461,7 @@ def open_dialog():
         return page
     except Exception as exc:
         warn("report: could not open the dialog: %s" % exc)
-        commands.tell("The Report a Problem window could not be opened: %s" % exc)
+        commands.tell(tr("The Report a Problem window could not be opened: {error}", error=str(exc)))
         return None
 
 
@@ -475,9 +476,9 @@ def add_help_entry(help_menu):
         for action in help_menu.actions():
             if action.objectName() == ENTRY_NAME:
                 return
-        action = QtGui.QAction("Report a Problem...", help_menu)
+        action = QtGui.QAction(tr("Report a Problem..."), help_menu)
         action.setObjectName(ENTRY_NAME)
-        action.setToolTip("Tell us what went wrong: a report you see before anything is sent")
+        action.setToolTip(tr("Tell us what went wrong: a report you see before anything is sent"))
         action.triggered.connect(lambda *_: open_dialog())
         first = help_menu.actions()[0] if help_menu.actions() else None
         if first is not None:
@@ -492,8 +493,8 @@ def add_help_entry(help_menu):
 class ReportProblemCommand:
     def GetResources(self):
         return {
-            "MenuText": "Report a Problem...",
-            "ToolTip": "Tell us what went wrong: a report you see before anything is sent",
+            "MenuText": tr("Report a Problem..."),
+            "ToolTip": tr("Tell us what went wrong: a report you see before anything is sent"),
         }
 
     def IsActive(self):

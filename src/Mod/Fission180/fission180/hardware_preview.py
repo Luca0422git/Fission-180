@@ -215,13 +215,13 @@ class PointerPreview:
         when nothing there takes it. Returns True when shown."""
         panel = self.panel
         if position is None or panel._closed:
-            return self._nothing("no pointer")
+            return self._nothing("no pointer")  # no-tr (what the tests read)
         under = self._under(position)
         if under is None:
-            return self._nothing("nothing under the pointer")
+            return self._nothing("nothing under the pointer")  # no-tr
         obj, short, point = under
         if not panel.allow(obj, short) or panel._own_index(obj) is not None:
-            return self._nothing("not taken: %s %s" % (obj.Name, short))
+            return self._nothing("not taken: %s %s" % (obj.Name, short))  # no-tr
         try:
             place = self._place(obj, short, point)
             options = self.options_for(place)
@@ -229,7 +229,7 @@ class PointerPreview:
             return self._nothing("%s %s: %s" % (obj.Name, short, exc))
         node = self._node(options)
         if node is None:
-            return self._nothing("no solid")
+            return self._nothing("no solid")  # no-tr
         plc = hardware.frame(place)
         self.transform.translation.setValue(plc.Base.x, plc.Base.y, plc.Base.z)
         self.transform.rotation.setValue(*plc.Rotation.Q)

@@ -22,18 +22,19 @@ FreeCAD and Qt are imported inside the functions, so the texts are unit tested w
 """
 
 import sys
+from .i18n import tr
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 SEEN = "VRBetaNoticeSeen"  # (bool in PARAMS) Start VR was pressed in the box once
 
-LABEL = "VR (beta)"
+LABEL = tr("VR (beta)")
 TIP = (
-    "Your design in a VR headset, at true size; again to end VR. A beta: tested with a Meta Quest 3 "
-    "through Virtual Desktop on Windows (start the Virtual Desktop Streamer first)."
+    tr("Your design in a VR headset, at true size; again to end VR. A beta: tested with a Meta Quest 3 "
+    "through Virtual Desktop on Windows (start the Virtual Desktop Streamer first).")
 )
-TITLE = "VR (beta)"
+TITLE = tr("VR (beta)")
 TEXT = (
-    "VR shows your design in a VR headset at true size, with Fission 180's tools in your hands. "
+    tr("VR shows your design in a VR headset at true size, with Fission 180's tools in your hands. "
     "It is a beta: it works, but it is not finished, and it has been tested on one setup only.\n\n"
     "Tested: a Meta Quest 3 through Virtual Desktop on Windows (Virtual Desktop's own OpenXR "
     "runtime, VDXR).\n"
@@ -41,10 +42,10 @@ TEXT = (
     "yours does not, please tell us (Help > Report a Problem).\n"
     "Linux: only an X11 desktop works, not Wayland.\n\n"
     "Before you start: open your headset's PC app (for the Quest 3, the Virtual Desktop Streamer), "
-    "put the headset on and connect it to this computer, then press Start VR."
+    "put the headset on and connect it to this computer, then press Start VR.")
 )
-START = "Start VR"
-CANCEL = "Cancel"
+START = tr("Start VR")
+CANCEL = tr("Cancel")
 BOX_NAME = "Fission180VRBeta"
 
 _STATE = {"box": None}

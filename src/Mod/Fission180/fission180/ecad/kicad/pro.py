@@ -11,6 +11,7 @@ import json
 
 from .. import model
 from ..units import mm
+from ...i18n import tr
 
 
 class ProjectFileError(ValueError):
@@ -41,7 +42,7 @@ LAST = 2147483647  # the priority KiCad gives the Default class
 
 def _nm(value, key):
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not -2147.0 < value < 2147.0:
-        raise ProjectFileError("The project file is damaged: %s is no length (%r)." % (key, value))
+        raise ProjectFileError(tr("The project file is damaged: {key} is no length ({found}).", key=key, found="%r" % (value,)))
     return int(round(value * 1e6))
 
 
@@ -51,7 +52,7 @@ def _dict(owner, key):
     if value is None:
         return {}
     if not isinstance(value, dict):
-        raise ProjectFileError("The project file is damaged in '%s'." % key)
+        raise ProjectFileError(tr("The project file is damaged in '{key}'.", key=key))
     return value
 
 
@@ -60,12 +61,12 @@ def _list(owner, key):
     if value is None:
         return []
     if not isinstance(value, list):
-        raise ProjectFileError("The project file is damaged in '%s'." % key)
+        raise ProjectFileError(tr("The project file is damaged in '{key}'.", key=key))
     return value
 
 
 def _constant(word):
-    raise ProjectFileError("The project file is damaged: %s stands where a number should be." % word)
+    raise ProjectFileError(tr("The project file is damaged: {word} stands where a number should be.", word=word))
 
 
 def color(text):
@@ -88,7 +89,7 @@ def _color_text(text):
 
 def _class(data):
     if not isinstance(data, dict) or not isinstance(data.get("name"), str):
-        raise ProjectFileError("The project file is damaged: a net class without a name.")
+        raise ProjectFileError(tr("The project file is damaged: a net class without a name."))
     one = model.NetClass(name=data["name"])
     rest = dict(data)
     rest.pop("name")
@@ -97,7 +98,7 @@ def _class(data):
         if value is None:
             one.inherits.append(field)
         else:
-            setattr(one, field, _nm(value, "%s of %s" % (key, one.name)))
+            setattr(one, field, _nm(value, tr("{key} of {netclass}", key=key, netclass=one.name)))
     one.color = color(rest.get("pcb_color"))
     priority = rest.pop("priority", None)
     if isinstance(priority, int):
@@ -115,15 +116,15 @@ def _float(text):
 def read(text, custom=""):
     """The Rules of a .kicad_pro file's text."""
     if not isinstance(text, str) or not text.strip():
-        raise ProjectFileError("The project file is empty.")
+        raise ProjectFileError(tr("The project file is empty."))
     try:
         data = json.loads(text, parse_constant=_constant, parse_float=_float)
     except json.JSONDecodeError as error:
-        raise ProjectFileError("The project file is damaged in line %d: %s." % (error.lineno, error.msg)) from error
+        raise ProjectFileError(tr("The project file is damaged in line {line}: {problem}.", line="%d" % error.lineno, problem=error.msg)) from error
     except RecursionError as error:
-        raise ProjectFileError("The project file is damaged: too much inside each other.") from error
+        raise ProjectFileError(tr("The project file is damaged: too much inside each other.")) from error
     if not isinstance(data, dict):
-        raise ProjectFileError("This is no project file of KiCad.")
+        raise ProjectFileError(tr("This is no project file of KiCad."))
     rules = model.Rules(custom=custom)
     settings = _dict(_dict(data, "board"), "design_settings")
     limits = _dict(settings, "rules")
@@ -182,7 +183,7 @@ def read(text, custom=""):
     nets.pop("netclass_assignments", None)
     for one in _list(nets, "netclass_patterns"):
         if not isinstance(one, dict):
-            raise ProjectFileError("The project file is damaged in 'netclass_patterns'.")
+            raise ProjectFileError(tr("The project file is damaged in 'netclass_patterns'."))
         rules.patterns.append([str(one.get("pattern", "")), str(one.get("netclass", ""))])
     nets.pop("netclass_patterns", None)
     rules.project = data

@@ -17,6 +17,7 @@ import FreeCADGui as Gui
 
 from . import commands, log, sketch_mode, theme, ui_icon_path, warn
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 _state = {"waiter": None, "box": None}
 
@@ -40,7 +41,7 @@ class _Waiter:
         self._timer.setInterval(250)
         self._timer.timeout.connect(self._check)
         self._timer.start()
-        commands.tell("%s: click the curves, then press Enter." % title)
+        commands.tell(tr("{tool}: click the curves, then press Enter.", tool=title))
         log("%s: click the curves, then press Enter" % title)
 
     def _check(self):
@@ -50,7 +51,7 @@ class _Waiter:
     def confirm(self):
         ids = selected_curves(self.sketch)
         if not ids:
-            commands.tell("%s: click at least one curve first." % self.title)
+            commands.tell(tr("{tool}: click at least one curve first.", tool=self.title))
             return
         self.stop()
         self.run(self.sketch, ids)
@@ -111,8 +112,7 @@ class _PickCommand:
                 if session is not None:
                     session.stop_tool()
                 commands.tell(
-                    "%s works inside a sketch: click Create Sketch (or edit a sketch) first."
-                    % self.title
+                    tr("{command} works inside a sketch: click Create Sketch (or edit a sketch) first.", command=self.title)
                 )
                 return
             waiter = _state["waiter"]
@@ -122,7 +122,7 @@ class _PickCommand:
             if session is not None:
                 session.give_way()  # the running tool ends, Fission 180's or FreeCAD's
             if not sketch.Geometry:
-                commands.tell("%s: draw some curves first." % self.title)
+                commands.tell(tr("{tool}: draw some curves first.", tool=self.title))
                 return
             ids = selected_curves(sketch)
             if ids:
@@ -174,12 +174,11 @@ class _SketchPatternCommand:
                 if session is not None:
                     session.stop_tool()
                 commands.tell(
-                    "%s works inside a sketch: click Create Sketch (or edit a sketch) first."
-                    % self.title
+                    tr("{command} works inside a sketch: click Create Sketch (or edit a sketch) first.", command=self.title)
                 )
                 return
             if not sketch.Geometry:
-                commands.tell("%s: draw some curves first." % self.title)
+                commands.tell(tr("{tool}: draw some curves first.", tool=self.title))
                 return
             sketch_draw.run(tool_class)
         except Exception as exc:
@@ -187,20 +186,20 @@ class _SketchPatternCommand:
 
 
 class SketchCircularPattern(_SketchPatternCommand):
-    title = "Circular Pattern"
+    title = tr("Circular Pattern")
     tip = (
-        "Copy curves around a centre point: pick the Objects, Center Point's Select and the "
-        "point; Full, Angle or Symmetric, Quantity, Total Angle; drag the disc to turn it"
+        tr("Copy curves around a centre point: pick the Objects, Center Point's Select and the "
+        "point; Full, Angle or Symmetric, Quantity, Total Angle; drag the disc to turn it")
     )
     icon = "sk_pattern_circ"
     tool = "SketchCircularPattern"
 
 
 class SketchRectangularPattern(_SketchPatternCommand):
-    title = "Rectangular Pattern"
+    title = tr("Rectangular Pattern")
     tip = (
-        "Copy curves in rows and columns: pick the Objects; Directions (the sketch's X and Y, "
-        "or lines), Quantity and Distance of each; drag the arrows to space them"
+        tr("Copy curves in rows and columns: pick the Objects; Directions (the sketch's X and Y, "
+        "or lines), Quantity and Distance of each; drag the arrows to space them")
     )
     icon = "sk_pattern_rect"
     tool = "SketchRectangularPattern"
@@ -212,13 +211,13 @@ class SketchEditPattern:
     dialog again with the pattern's Objects and values; OK updates the copies
     (sketch_pattern_tool.edit_record)."""
 
-    title = "Edit Pattern"
+    title = tr("Edit Pattern")
 
     def GetResources(self):
         return {
             "MenuText": self.title,
-            "ToolTip": "Change a sketch pattern or mirror (its glyph right-clicked, or a copy "
-            "selected): its objects, quantity, distances or angle, the copies left out",
+            "ToolTip": tr("Change a sketch pattern or mirror (its glyph right-clicked, or a copy "
+            "selected): its objects, quantity, distances or angle, the copies left out"),
             "Pixmap": ui_icon_path("sk_pattern_rect"),
         }
 
@@ -232,7 +231,7 @@ class SketchEditPattern:
 
             sketch = sketch_mode.editing_sketch()
             if sketch is None:
-                commands.tell("Edit Pattern works inside a sketch: open the sketch first.")
+                commands.tell(tr("Edit Pattern works inside a sketch: open the sketch first."))
                 return
             from . import sketch_pattern_record as records
 
@@ -245,8 +244,8 @@ class SketchEditPattern:
                         break
             if found is None or not sketch_pattern_tool.edit_record(sketch, found):
                 commands.tell(
-                    "Edit Pattern: right-click a pattern's glyph, or select one of its "
-                    "copies first (Rectangular / Circular Pattern, Mirror)."
+                    tr("Edit Pattern: right-click a pattern's glyph, or select one of its "
+                    "copies first (Rectangular / Circular Pattern, Mirror).")
                 )
         except Exception as exc:
             warn("%s failed: %s" % (self.title, exc))

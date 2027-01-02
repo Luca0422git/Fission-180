@@ -17,27 +17,31 @@ from . import sheetmetal_corner_round as sr
 from . import ui_icon_path, warn
 from . import sheetmetal_bend_panel as smp
 from .compat import QtWidgets
+from .i18n import tjoin, tr, trn
 
 
 class RoundPanel(smp.SmPanel):
-    title = "Sheet Metal Fillet"
+    title = tr("Sheet Metal Fillet")
+    edit_title = tr("Edit Sheet Metal Fillet")
     icon = "sm_fillet"
     KIND = "fillet"
-    BOXES = [("edges", "Edges", "Select corners", True)]
+    BOXES = [("edges", tr("Edges"), tr("Select corners"), True)]
     last = None
 
     def default_options(self):
         return {"value": design_units.start_length(2.0, self.doc)}
 
     def build_fields(self):
-        label = "Radius" if self.KIND == "fillet" else "Distance"
-        self.add_length("value", label, "%s of the corners in this set" % label)
+        if self.KIND == "fillet":
+            self.add_length("value", tr("Radius"), tr("Radius of the corners in this set"))
+        else:
+            self.add_length("value", tr("Distance"), tr("Distance of the corners in this set"))
         self.sets_label = QtWidgets.QLabel("")
         self.sets_label.setWordWrap(True)
         self.layout.addRow(self.sets_label)
         if self.KIND == "fillet":
-            self.new_set = QtWidgets.QPushButton("+ New Set")
-            self.new_set.setToolTip("Keep these corners with their radius and pick another set")
+            self.new_set = QtWidgets.QPushButton(tr("+ New Set"))
+            self.new_set.setToolTip(tr("Keep these corners with their radius and pick another set"))
             self.new_set.clicked.connect(self._new_set)
             self.layout.addRow(self.new_set)
         if not hasattr(self, "sets"):
@@ -48,12 +52,17 @@ class RoundPanel(smp.SmPanel):
         lines = []
         for i, entry in enumerate(self.sets, start=1):
             lines.append(
-                "Set %d: %d corner%s, %.4g mm"
-                % (i, len(entry["edges"]), "" if len(entry["edges"]) == 1 else "s", entry["value"])
+                trn(
+                    "Set {number}: {n} corner, {size} mm",
+                    "Set {number}: {n} corners, {size} mm",
+                    len(entry["edges"]),
+                    number=i,
+                    size="%.4g" % entry["value"],
+                )
             )
         if lines:
-            lines.append("Set %d: being picked" % (len(self.sets) + 1))
-        self.sets_label.setText("\n".join(lines))
+            lines.append(tr("Set {number}: being picked", number=len(self.sets) + 1))
+        self.sets_label.setText(tjoin("\n", lines))
 
     def _new_set(self, *_):
         try:
@@ -89,8 +98,8 @@ class RoundPanel(smp.SmPanel):
 
     def hint(self):
         if not self.picks["edges"] and not getattr(self, "sets", []):
-            return "Click the plate's corners (the short edges through the sheet's thickness)."
-        return "Click more corners, or a picked one to drop it."
+            return tr("Click the plate's corners (the short edges through the sheet's thickness).")
+        return tr("Click more corners, or a picked one to drop it.")
 
     def accept_pick(self, box, obj, short):
         if obj is not self.base or not short.startswith("Edge"):
@@ -105,8 +114,9 @@ class RoundPanel(smp.SmPanel):
         for entry in self.all_sets():
             if entry["value"] <= 0:
                 raise sb.SheetMetalError(
-                    "The %s must be more than 0."
-                    % ("radius" if self.KIND == "fillet" else "distance")
+                    tr("The radius must be more than 0.")
+                    if self.KIND == "fillet"
+                    else tr("The distance must be more than 0.")
                 )
 
     def make_feature(self, options):
@@ -195,7 +205,8 @@ class RoundPanel(smp.SmPanel):
 
 
 class ChamferPanel(RoundPanel):
-    title = "Sheet Metal Chamfer"
+    title = tr("Sheet Metal Chamfer")
+    edit_title = tr("Edit Sheet Metal Chamfer")
     icon = "sm_chamfer"
     KIND = "chamfer"
     last = None
@@ -239,9 +250,9 @@ def _start(panel_class, solid_commands):
 class FilletCommand:
     def GetResources(self):
         return {
-            "MenuText": "Fillet",
-            "ToolTip": "Round the corners of sheet metal plates (only the edges through the "
-            "thickness, so the part still lays flat); on a solid body, the SOLID Fillet",
+            "MenuText": tr("Fillet"),
+            "ToolTip": tr("Round the corners of sheet metal plates (only the edges through the "
+            "thickness, so the part still lays flat); on a solid body, the SOLID Fillet"),
             "Pixmap": ui_icon_path("sm_fillet"),
         }
 
@@ -255,9 +266,9 @@ class FilletCommand:
 class ChamferCommand:
     def GetResources(self):
         return {
-            "MenuText": "Chamfer",
-            "ToolTip": "Chamfer the corners of sheet metal plates (only the edges through the "
-            "thickness); on a solid body, the SOLID Chamfer",
+            "MenuText": tr("Chamfer"),
+            "ToolTip": tr("Chamfer the corners of sheet metal plates (only the edges through the "
+            "thickness); on a solid body, the SOLID Chamfer"),
             "Pixmap": ui_icon_path("sm_chamfer"),
         }
 
@@ -274,6 +285,6 @@ COMMANDS = {
 }
 EDITORS = {"Fission180::" + sr.KIND_FILLET: edit, "Fission180::" + sr.KIND_CHAMFER: edit}
 smp.register_kinds(
-    {sr.KIND_FILLET: ("Fillet", "sm_fillet"), sr.KIND_CHAMFER: ("Chamfer", "sm_chamfer")},
-    {sr.KIND_FILLET: [("Size", "Radius")], sr.KIND_CHAMFER: [("Size", "Distance")]},
+    {sr.KIND_FILLET: (tr("Fillet"), "sm_fillet"), sr.KIND_CHAMFER: (tr("Chamfer"), "sm_chamfer")},
+    {sr.KIND_FILLET: [("Size", tr("Radius"))], sr.KIND_CHAMFER: [("Size", tr("Distance"))]},
 )

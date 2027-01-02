@@ -33,12 +33,12 @@ MAX_DEPTH = 6
 # (DejaVu Sans in its bundle, osifont with TechDraw): one of them is always there.
 DEFAULT_FAMILIES = (
     "Arial",
-    "Liberation Sans",
+    "Liberation Sans",  # no-tr
     "Arimo",
     "Helvetica",
-    "DejaVu Sans",
+    "DejaVu Sans",  # no-tr
     "FreeSans",
-    "Noto Sans",
+    "Noto Sans",  # no-tr
     "Ubuntu",
     "Segoe UI",
     "Calibri",
@@ -78,28 +78,28 @@ def _directory(handle):
     handle.seek(0)
     head = handle.read(12)
     if len(head) < 12:
-        raise FontError("too short to be a font")
+        raise FontError("too short to be a font")  # no-tr
     tag = head[:4]
     base = 0
     if tag == b"ttcf":
         count = _u32(head, 8)
         if count < 1:
-            raise FontError("empty font collection")
+            raise FontError("empty font collection")  # no-tr
         handle.seek(12)
         base = _u32(handle.read(4), 0)
         handle.seek(base)
         head = handle.read(12)
         if len(head) < 12:
-            raise FontError("broken font collection")
+            raise FontError("broken font collection")  # no-tr
         tag = head[:4]
     if tag not in (b"\x00\x01\x00\x00", b"OTTO", b"true"):
-        raise FontError("not a TrueType / OpenType font")
+        raise FontError("not a TrueType / OpenType font")  # no-tr
     count = _u16(head, 4)
     if count > 200:
-        raise FontError("too many tables")
+        raise FontError("too many tables")  # no-tr
     records = handle.read(16 * count)
     if len(records) < 16 * count:
-        raise FontError("broken table directory")
+        raise FontError("broken table directory")  # no-tr
     tables = {}
     for i in range(count):
         name = records[16 * i : 16 * i + 4].decode("latin-1")
@@ -462,7 +462,7 @@ def read_info(path):
         info = FontInfo(path)
         info.load_names(handle, tables)
     if not info.family:
-        raise FontError("the font has no family name")
+        raise FontError("the font has no family name")  # no-tr
     return info
 
 

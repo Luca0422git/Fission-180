@@ -23,6 +23,7 @@ import FreeCAD as App
 
 from . import bodies, code_design, code_shapes, code_words, components, primitives, warn
 from .extrude import owner_body
+from .i18n import tfmt, tr, trn
 
 TYPE = "PartDesign::FeaturePython"
 KIND = "Code"
@@ -37,11 +38,16 @@ PROPERTY = {
     "text": "App::PropertyString",
 }
 DEFAULTS = {"operation": "new_body"}
-PIECES = (
-    "The part is in %d separate pieces, and a new body is one piece. Let them overlap or touch, use a Code step for "
-    "each piece, or pick Cut or Join."
-)
+
 QUIET = 4 | 16  # hidden, and no reason to compute the step again
+
+
+def _pieces(count):
+    return trn(
+        "The part is in {n} separate pieces, and a new body is one piece. Let them overlap or touch, use a Code step for "
+        "each piece, or pick Cut or Join.",
+        "The part is in {n} separate pieces, and a new body is one piece. Let them overlap or touch, use a Code step for "
+        "each piece, or pick Cut or Join.", count)
 
 
 class CodeStepError(primitives.PrimitiveError):
@@ -171,12 +177,14 @@ class CodeFeature:
                 return True
             return False
 
+        # no-tr: begin (kept in the design)
         add("App::PropertyString", "Code", "The program")
         if add("App::PropertyString", "Operation", "join, cut or intersect", 4):
             obj.Operation = "join"
         add("App::PropertyPlacement", "Place", "The program's origin, seen from the body", 4)
         add("Part::PropertyPartShape", "Made", "The program's solid", QUIET)
         add("App::PropertyString", "MadeFrom", "What Made was made from", QUIET)
+        # no-tr: end
         code_design.ensure_properties(obj)
         primitives.mark_type(obj, KIND)
 
@@ -188,19 +196,20 @@ class CodeFeature:
         solid = base is not None and not base.Shape.isNull() and bool(base.Shape.Solids)
         operation = obj.Operation or "join"
         if operation in ("cut", "intersect") and not solid:
-            raise CodeStepError("%s needs a solid before it in the timeline." % operation.capitalize())
+            raise CodeStepError(tr("Cut needs a solid before it in the timeline.") if operation == "cut"
+                                else tr("Intersect needs a solid before it in the timeline."))
         tool = self.tool(obj)
         if not solid:
             if len(tool.Solids) > 1:
-                raise CodeStepError(PIECES % len(tool.Solids))
+                raise CodeStepError(_pieces(len(tool.Solids)))
             result = tool
         else:
             result = {"cut": base.Shape.cut, "intersect": base.Shape.common}.get(operation, base.Shape.fuse)(tool)
             result = code_shapes.refined(result)
         if result.isNull() or not result.Solids or result.Volume < 1e-7:
-            raise CodeStepError("Nothing is left: the program's part takes the whole body away."
+            raise CodeStepError(tr("Nothing is left: the program's part takes the whole body away.")
                                 if operation == "cut" else
-                                "The program's part does not overlap the body, so Intersect leaves nothing.")
+                                tr("The program's part does not overlap the body, so Intersect leaves nothing."))
         obj.Shape = _nameless(result.Solids[0] if len(result.Solids) == 1 else result)
 
     @staticmethod
@@ -251,7 +260,8 @@ def made_solid(obj):
                 view.give(one["kind"], one["name"])
             except code_design.NotThere as exc:
                 line = code_design.line_of(obj.Code, one["kind"], one["name"])
-                raise CodeStepError("%s%s" % ("line %d: " % line if line else "", exc))
+                raise CodeStepError(
+                    tr("line {line}: {message}", line=line, message=str(exc)) if line else str(exc))
             same = code_design.alike(view.seen_as(one["kind"], one["name"]), one["numbers"]) and same
         if same:
             code_design.keep(obj, view.records())
@@ -326,16 +336,18 @@ def typed_values(doc, params, given):
     for name, typed in (given or {}).items():
         one = known.get(name)
         if one is None:
-            raise CodeStepError("The program has no value called %s. It has: %s." % (
-                name, ", ".join(known) or "none (param(...) makes one)"))
+            raise CodeStepError(
+                tr("The program has no value called {name}. It has: {names}.", name=name, names=", ".join(known))
+                if known else
+                tr("The program has no value called {name}. It has: none (param(...) makes one).", name=name))
         if one["kind"] == "truth":
             if not isinstance(typed, bool):
-                raise CodeStepError("%s is True or False." % name)
+                raise CodeStepError(tr("{name} is True or False.", name=name))
             values[name] = typed
         elif one["kind"] == "text":
             values[name] = str(typed)
         elif isinstance(typed, bool):
-            raise CodeStepError("%s is a number." % name)
+            raise CodeStepError(tr("{name} is a number.", name=name))
         elif isinstance(typed, (int, float)):
             from .code_lang import MM
 
@@ -344,7 +356,7 @@ def typed_values(doc, params, given):
             try:
                 read = parameters.read(doc, str(typed), one["kind"], unit=one["unit"] or None)
             except parameters_core.ParameterError as exc:
-                raise CodeStepError("%s: %s" % (name, exc))
+                raise CodeStepError(tfmt("{name}: {error}", name=name, error=str(exc)))
             values[name] = float(read.value)
             if not read.plain:
                 formulas[name] = str(typed)
@@ -355,7 +367,7 @@ def with_defaults(options):
     found = dict(DEFAULTS)
     found.update({k: v for k, v in (options or {}).items() if v is not None})
     if found["operation"] not in OPERATIONS:
-        raise CodeStepError("The operation %s is not known." % found["operation"])
+        raise CodeStepError(tr("The operation {operation} is not known.", operation=found["operation"]))
     return found
 
 
@@ -422,13 +434,14 @@ def _build(doc, home, where, text, values, formulas, options, feature, result, n
     asked = options["operation"]
     operating = dict(options, operation="join" if asked == "join" else asked)
     src, found, operating = primitives.bodies_for(
-        feature, home, operating, lambda: in_design(result.shape, where), META, "program's part")
+        feature, home, operating, lambda: in_design(result.shape, where), META, tr("program's part"))
     if operating["operation"] == "join" and found is None and primitives.joins_nothing(
             src, feature, in_design(result.shape, where)):
         operating["operation"] = "new_body"  # touching nothing: a new body, as the other CREATE commands do
     operation = operating["operation"]
     if operation in ("new_body", "new_component") and len(result.shape.Solids) > 1:
-        raise CodeStepError("line %d: %s" % (result.line, PIECES % len(result.shape.Solids)), result)
+        raise CodeStepError(
+            tr("line {line}: {message}", line=result.line, message=_pieces(len(result.shape.Solids))), result)
 
     def setup(step):
         CodeFeature(step)
@@ -476,9 +489,9 @@ def problem(step):
     """What is wrong with a computed step that FreeCAD accepts without a word, or ""."""
     from . import primitive_bodies
 
-    said = primitives.problem(step, "the part")
+    said = primitives.problem(step, tr("the part"))
     if not said and changes_nothing(step):
-        said = "The cut does not touch the body. Move the part into it (.move), or use Join or New Body."
+        said = tr("The cut does not touch the body. Move the part into it (.move), or use Join or New Body.")
     if not said:
         kind, reason = primitive_bodies.problem(step)
         said = reason if kind == "error" else ""

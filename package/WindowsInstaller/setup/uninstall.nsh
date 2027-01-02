@@ -50,7 +50,7 @@ Section "un.${APP_DISPLAY_NAME}" un.SecUnProgramFiles # FISSION180
 
   # Application folder
   SetOutPath "$TEMP"
-  DetailPrint "Uninstalling files from '$INSTDIR'"
+  DetailPrint "$(RemovingFiles): $INSTDIR"
   SetDetailsPrint textonly
   RMDir /r "$INSTDIR"
   SetDetailsPrint both

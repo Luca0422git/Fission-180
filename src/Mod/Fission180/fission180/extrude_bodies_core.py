@@ -8,10 +8,12 @@ not copied). The document side is extrude.py (followers, touched_bodies); the di
 extrude_ui.py. Bodies are plain names here.
 """
 
+from .i18n import tr, trn
+
 ROW_LABELS = {
-    "cut": "Bodies to Cut",
-    "join": "Bodies to Join",
-    "intersect": "Bodies to Intersect",
+    "cut": tr("Bodies to Cut"),
+    "join": tr("Bodies to Join"),
+    "intersect": tr("Bodies to Intersect"),
 }
 
 
@@ -24,7 +26,7 @@ def count_text(count):
     """What the row's button says: "1 body", "3 bodies", "" when there is none."""
     if count <= 0:
         return ""
-    return "1 body" if count == 1 else "%d bodies" % count
+    return trn("{n} body", "{n} bodies", count)
 
 
 def names_text(labels, limit=6):
@@ -32,7 +34,7 @@ def names_text(labels, limit=6):
     labels = list(labels)
     if len(labels) <= limit:
         return ", ".join(labels)
-    return "%s and %d more" % (", ".join(labels[:limit]), len(labels) - limit)
+    return tr("{names} and {count} more", names=", ".join(labels[:limit]), count=len(labels) - limit)
 
 
 def used_up_text(labels):
@@ -41,11 +43,8 @@ def used_up_text(labels):
     if not labels:
         return ""
     if len(labels) == 1:
-        return "All of %s is inside the cut, so %s goes." % (labels[0], labels[0])
-    return "%s are wholly inside the cut, so they go." % names_text(labels)
-
-
-HIDDEN_VERBS = {"join": "joined", "intersect": "intersected"}  # (else "cut")
+        return tr("All of {body} is inside the cut, so {body} goes.", body=labels[0])
+    return tr("{bodies} are wholly inside the cut, so they go.", bodies=names_text(labels))
 
 
 def hidden_note(labels, operation):
@@ -57,12 +56,26 @@ def hidden_note(labels, operation):
     labels = [x for x in labels or [] if x]
     if not labels:
         return ""
-    one = len(labels) == 1
-    return "Hidden bodies are not %s (%s %s hidden): show %s, then start again." % (
-        HIDDEN_VERBS.get(operation, "cut"),
-        ", ".join(labels[:3]) + (" ..." if len(labels) > 3 else ""),
-        "is" if one else "are",
-        "it" if one else "them",
+    count, names = len(labels), ", ".join(labels[:3]) + (" ..." if len(labels) > 3 else "")
+    if operation == "join":
+        return trn(
+            "Hidden bodies are not joined ({bodies} is hidden): show it, then start again.",
+            "Hidden bodies are not joined ({bodies} are hidden): show them, then start again.",
+            count,
+            bodies=names,
+        )
+    if operation == "intersect":
+        return trn(
+            "Hidden bodies are not intersected ({bodies} is hidden): show it, then start again.",
+            "Hidden bodies are not intersected ({bodies} are hidden): show them, then start again.",
+            count,
+            bodies=names,
+        )
+    return trn(
+        "Hidden bodies are not cut ({bodies} is hidden): show it, then start again.",
+        "Hidden bodies are not cut ({bodies} are hidden): show them, then start again.",
+        count,
+        bodies=names,
     )
 
 

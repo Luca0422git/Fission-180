@@ -186,7 +186,7 @@ class _Filter(QtCore.QAbstractNativeEventFilter):
                 return self._hit_test(api, msg)
 
         except Exception as exc:  # (never out of a native filter)
-            _warn_once("title bar (Windows): %s" % exc)
+            _warn_once("title bar (Windows): %s" % exc)  # no-tr
         return False, 0
 
     def _calc_size(self, api, msg):
@@ -305,7 +305,7 @@ def full_screen_border(window):
             log("full screen: a 1 px border, so menus and tooltips show over it (Windows)")
         return True
     except Exception as exc:
-        _warn_once("full screen (Windows): %s" % exc)
+        _warn_once("full screen (Windows): %s" % exc)  # no-tr
         return False
 
 

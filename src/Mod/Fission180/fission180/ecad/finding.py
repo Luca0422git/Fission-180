@@ -3,6 +3,8 @@
 
 from dataclasses import dataclass, field
 
+from ..i18n import Text, pair
+
 LEVELS = ("error", "warning", "ignore")
 
 
@@ -36,6 +38,13 @@ def worse(finding, before):
         return finding.value > before
     more = before - finding.value if finding.value < finding.limit else finding.value - before
     return more > 1_000
+
+
+def big(text):
+    """The text with a capital at its start, in the language it is shown in too."""
+    if isinstance(text, Text):
+        return pair(big(text.english), big(text.shown))
+    return text[:1].upper() + text[1:]
 
 
 def sort(findings):

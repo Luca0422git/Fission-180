@@ -19,7 +19,8 @@ import math
 import os
 import random
 
-from . import log, warn
+from . import log, mirror, warn
+from .i18n import shown, tr
 
 DURATION = 2500  # ms
 FPS = 30
@@ -32,16 +33,22 @@ def _line(name, status):
     return "%s %s %s" % (name, "." * (_WIDTH - len(name) - len(status) - 2), status)
 
 
-LINES = tuple(
-    _line(name, status)
-    for name, status in (
-        ("FISSION//180 CORE", "ONLINE"),
-        ("GEOMETRY KERNEL", "LINKED"),
-        ("CONSTRAINT SOLVER", "ARMED"),
-        ("NEON LATTICE", "CHARGED"),
-        ("WORKSPACE", "READY"),
-    )
+_WORDS = (
+    (tr("FISSION//180 CORE"), tr("ONLINE")),
+    (tr("GEOMETRY KERNEL"), tr("LINKED")),
+    (tr("CONSTRAINT SOLVER"), tr("ARMED")),
+    (tr("NEON LATTICE"), tr("CHARGED")),
+    (tr("WORKSPACE"), tr("READY")),
 )
+
+
+def _shown_lines():
+    """The lines in the window's language. They are typed letter by letter, so plain strings of what is shown; a
+    status of several words stays together (_text colours what follows the last space)."""
+    return tuple(_line(shown(name), shown(status).replace(" ", "\u00a0")) for name, status in _WORDS)
+
+
+LINES = _shown_lines()
 SEGMENTS = 28
 # The timeline (ms): mark glitching in, text typing, bar filling, dissolving.
 MARK = (0, 520)
@@ -71,9 +78,9 @@ def _fonts():
         from . import neon_style
 
         body, display = neon_style.load_fonts()
-        return body or "Monospace", display or body or "Sans Serif"
+        return body or "Monospace", display or body or "Sans Serif"  # no-tr
     except Exception:
-        return "Monospace", "Sans Serif"
+        return "Monospace", "Sans Serif"  # no-tr
 
 
 def _in_tests():
@@ -148,6 +155,7 @@ def _widget_class():
 
         def __init__(self, parent):
             super().__init__(parent)
+            mirror.keep(self)  # (a picture)
             self.setObjectName("Fission180NeonBoot")
             self.setAttribute(QtCore.Qt.WA_NoSystemBackground, True)
             # Opaque until the fade: nothing under it is painted while it covers the window
@@ -248,7 +256,7 @@ def _widget_class():
             font = QtGui.QFont(self.body_font)
             font.setPixelSize(max(11, int(unit * 0.30)))
             font.setLetterSpacing(QtGui.QFont.PercentageSpacing, 110)
-            text_w = QtGui.QFontMetricsF(font).horizontalAdvance("> M" + LINES[0]) + 8
+            text_w = QtGui.QFontMetricsF(font).horizontalAdvance("> M" + max(LINES, key=len)) + 8
             half = max(unit * 6.4, text_w / 2.0 + 4)
             left, width = int(cx - half), int(2 * half) + 2
             ys = [cy - unit * 1.35, cy + unit * 2.05, cy + unit * 5.35, cy + unit * 6.9]
@@ -584,7 +592,7 @@ def _widget_class():
             p.setPen(self._pen(c["text"], 1, 180))
             pct = int(round(100.0 * lit / SEGMENTS))
             p.drawText(QtCore.QRectF(x0, y1 + 4, total + 2 * pad, unit * 0.4),
-                       QtCore.Qt.AlignLeft | QtCore.Qt.AlignTop, "INITIALISING WORKSPACE")
+                       QtCore.Qt.AlignLeft | QtCore.Qt.AlignTop, tr("INITIALISING WORKSPACE"))
             p.setPen(self._pen(c["primary"], 1, 230))
             p.drawText(QtCore.QRectF(x0, y1 + 4, total + 2 * pad, unit * 0.4),
                        QtCore.Qt.AlignRight | QtCore.Qt.AlignTop, "%3d%%" % pct)
@@ -604,7 +612,7 @@ def _widget_class():
             p.setFont(font)
             p.setPen(self._pen(c["text"], 1, 120))
             p.drawText(QtCore.QRectF(0, h - m - 22, w - m - arm - 8, 20),
-                       QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter, "CLICK OR PRESS ANY KEY TO SKIP")
+                       QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter, tr("CLICK OR PRESS ANY KEY TO SKIP"))
 
     return Boot
 
@@ -791,7 +799,7 @@ def enable():
 
 def disable():
     _state["on"] = False
-    finish("neon off")
+    finish("neon off")  # no-tr
 
 
 def refresh():

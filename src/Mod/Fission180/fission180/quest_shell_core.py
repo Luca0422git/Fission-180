@@ -37,10 +37,11 @@ QUEST is; ON_THE_PHONE). fission180/quest_shell.py install_phone puts that in pl
 import math
 
 from . import vr_math as m
+from .i18n import tr
 
 # -- what the first Quest version leaves out ------------------------------------------------------
 # (one line of the ≡ menu, beside WORKSPACE: longer than this it is cut, test_vr_menus_core)
-ON_THE_PC = "Simulation, Generative Design and Render are on the PC"
+ON_THE_PC = tr("Simulation, Generative Design and Render are on the PC")
 # ribbon_ui.WORKSPACES' ids not offered
 # (generative: no SciPy, no solver; render: no renderer for Android, render.problem)
 LEFT_OUT_WORKSPACES = ("simulation", "generative", "render")
@@ -216,10 +217,10 @@ export_types = QUEST.export_types
 # the CAM module is in the APK (2026-12-31). Drawings stay (TechDraw is in the APK), without Print (Android's Qt reaches no
 # printer: Export PDF, printed from the PDF app); DWG export needs a converter program on
 # a PC, as on the Quest. A design that has a study or scene settings still opens and keeps them.
-ON_THE_PHONE = "Simulation, Generative Design and Render are on the PC"
-KEPT = ": open this design there to use them (its studies and scene settings are kept)"
-PHONE_REFUSED = ON_THE_PHONE + KEPT
-QUEST_REFUSED = ON_THE_PC + KEPT  # (the Quest's: quest_shell._quest_no_workspace)
+ON_THE_PHONE = tr("Simulation, Generative Design and Render are on the PC")
+PHONE_REFUSED = tr("Simulation, Generative Design and Render are on the PC: open this design there to use them "
+                   "(its studies and scene settings are kept)")
+QUEST_REFUSED = PHONE_REFUSED  # (the Quest's, quest_shell._quest_no_workspace: the same three)
 PHONE = LeaveOut(ON_THE_PHONE, workspaces=("simulation", "generative", "render"),
                  tabs=("sim_setup", "sim_results", "gen_design", "rnd_render"),
                  commands=("Fission180_DrawingExportDWG", "Fission180_DrawingPrint", "Std_AddonMgr"),
@@ -228,7 +229,7 @@ PHONE = LeaveOut(ON_THE_PHONE, workspaces=("simulation", "generative", "render")
 
 # -- the start card -------------------------------------------------------------------------------
 # (what it says: the ≡ button is on the left controller; the card is a hint, not a button)
-START_CARD = ("≡  ›  Home, New or Open", "≡ is the menu button on your left controller")
+START_CARD = (tr("≡  ›  Home, New or Open"), tr("≡ is the menu button on your left controller"))
 CARD_W = 0.40  # metres
 CARD_H = 0.10
 CARD_DISTANCE = 1.0  # in front of the eyes...
@@ -304,28 +305,28 @@ class CardPlace:
 
 
 # -- updates --------------------------------------------------------------------------------------
-UPDATES_TITLE = "Check for Updates"
+UPDATES_TITLE = tr("Check for Updates")
 # (Luca installs the APK in the headset itself, never from a PC: 2026-12-21.) The update check
 # (fission180/android_update.py) offers a newer release's .apk and has the browser download it;
 # these are what to do by hand when no browser opens.
 RELEASES_PAGE = "github.com/Luca0422git/Fission-180/releases"
-UPDATES_TEXT = ("On the Quest, Fission 180 is updated with its new .apk: in the headset's browser open "
-                "%s, download the newest .apk and open it to install it over this one. Your designs "
-                "and settings stay." % RELEASES_PAGE)
-PHONE_UPDATES_TEXT = ("Fission 180 is updated with its new .apk: in the browser open %s, download the "
+UPDATES_TEXT = (tr("On the Quest, Fission 180 is updated with its new .apk: in the headset's browser open "
+                "{address}, download the newest .apk and open it to install it over this one. Your designs "
+                "and settings stay.", address=RELEASES_PAGE))
+PHONE_UPDATES_TEXT = (tr("Fission 180 is updated with its new .apk: in the browser open {address}, download the "
                       "newest .apk and open it to install it over this app. Your designs and settings "
-                      "stay." % RELEASES_PAGE)
-AUTO_CHECK_OFF = ("update check: the automatic check is off (Preferences > General > Updates); Check for "
+                      "stay.", address=RELEASES_PAGE))
+AUTO_CHECK_OFF = ("update check: the automatic check is off (Preferences > General > Updates); Check for "  # no-tr
                   "Updates still looks for a new .apk")
 
 
 # -- folders --------------------------------------------------------------------------------------
 def where_text(folder):
     """What "Show in Folder" (and the like) says on the Quest, where no folder window opens."""
-    return "On the Quest no folder window opens: it is in %s" % (folder or "?")
+    return tr("On the Quest no folder window opens: it is in {folder}", folder=folder or "?")
 
 
 def saved_in_text(folder):
     """The log line when an export's "open the folder" is skipped on the Quest (the export's
     own message already names the folder)."""
-    return "Quest: no folder window opens; the files are in %s" % (folder or "?")
+    return "Quest: no folder window opens; the files are in %s" % (folder or "?")  # no-tr

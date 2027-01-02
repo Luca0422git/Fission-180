@@ -17,14 +17,17 @@ whose walls meet at sharp corners (Fusion: "add fillets"), is refused with the r
     make(body, base, face, choice)       -> the step (the body becomes sheet metal)
 """
 
+import re
+
 import FreeCAD as App
 
 from . import bodies, components, log, sheetmetal, sheetmetal_core as core
 from . import sheetmetal_unfold as unfolder
+from .i18n import tr
 
 CONVERT_TYPE = "ConvertToSheetMetal"
 FP_TYPE = "PartDesign::FeaturePython"
-TEMPLATE = "Template Rule"
+TEMPLATE = tr("Template Rule")
 
 
 class ConvertError(ValueError):
@@ -62,7 +65,7 @@ def from_any_wall(shape):
             return as_sheet(shape, name) + (name,)
         except ConvertError as exc:
             said = said or exc  # (what the biggest one says)
-    raise said or ConvertError("the part has no flat wall any more")
+    raise said or ConvertError(tr("the part has no flat wall any more"))
 
 
 def _detect(shape, face):
@@ -71,13 +74,13 @@ def _detect(shape, face):
     closed tube or box is still sheet metal: it needs a Rip before a flat pattern, not
     before the conversion)."""
     if shape is None or shape.isNull() or not shape.Solids:
-        raise ConvertError("there is no solid to convert")
+        raise ConvertError(tr("there is no solid to convert"))
     try:
         result = unfolder.unfold(shape, face, 0.44, bends=[], check=True, lay_flat=False)
     except unfolder.UnfoldError as exc:
         # (QA: the unfolder's "or Rip it" sent a part that is not sheet metal yet to Rip,
         # which refuses it until it is converted: a loop for a beginner)
-        raise ConvertError(str(exc).replace(" or Rip it", ", then convert it"))
+        raise ConvertError(_convert_after(str(exc)))
     bends = {}
     for fmap in result.maps:
         if fmap.kind != "kept":
@@ -92,6 +95,18 @@ def _detect(shape, face):
         "radius": radii[0] if radii else None,
         "radii": radii,
     }
+
+
+def _convert_after(said):
+    """The unfolder's reason, with converting where it says to Rip."""
+    sharp = re.match(r"edge (\S+) is a sharp corner .* or Rip it$", said)  # no-tr
+    if sharp is None:
+        return said
+    return tr(
+        "edge {edge} is a sharp corner between two walls, not a bend: fillet it (inside "
+        "with the bend radius, outside with radius + thickness), then convert it",
+        edge=sharp.group(1),
+    )
 
 
 def _axis_key(fmap):
@@ -110,7 +125,7 @@ def rules_for(doc, thickness, matching=True):
     out = [(TEMPLATE, TEMPLATE)]
     seen = set()
     for source, rules in (
-        ("In This Design", sheetmetal.design_rules(doc)),
+        ("In This Design", sheetmetal.design_rules(doc)),  # no-tr (a part of the key)
         ("Library", core.LIBRARY),
     ):
         for rule in rules:
@@ -121,8 +136,14 @@ def rules_for(doc, thickness, matching=True):
             seen.add(name)
             if matching and not _same_thickness(rule, thickness):
                 continue
-            out.append(("%s (%s)" % (name, source), key))
+            out.append((_from(name, source), key))
     return out
+
+
+def _from(name, source):
+    if source == "Library":
+        return tr("{rule} (Library)", rule=core.rule_label(name))
+    return tr("{rule} (In This Design)", rule=core.rule_label(name))
 
 
 def _same_thickness(rule, thickness):
@@ -159,7 +180,7 @@ def rule_for_conversion(doc, choice, thickness, radius=None):
     if not choice or choice == TEMPLATE:
         base = core.library_rule(sheetmetal.default_rule_name(doc))
         scale = core.MM_PER_UNIT[base["units"]]  # (the rule in the design's units)
-        name = "Converted %s %s" % (_format(thickness / scale), base["units"])
+        name = "Converted %s %s" % (_format(thickness / scale), base["units"])  # no-tr (saved in the design)
         values = {"thickness": _format(thickness / scale)}
         if radius is not None:
             values["bend_radius"] = _format(radius / scale)
@@ -171,7 +192,7 @@ def rule_for_conversion(doc, choice, thickness, radius=None):
     rule = sheetmetal.find_rule(doc, name) if source == "In This Design" else None
     rule = rule or core.library_rule(name)
     if rule is None:
-        raise ConvertError("there is no rule named %s" % name)
+        raise ConvertError(tr("there is no rule named {name}", name=name))
     if _same_thickness(rule, thickness):
         return dict(rule)
     copy = dict(rule)
@@ -210,6 +231,7 @@ class ConvertFeature:
 
     @staticmethod
     def ensure_properties(obj):
+        # no-tr: begin (saved in the design)
         if "Face" not in obj.PropertiesList:
             obj.addProperty("App::PropertyLinkSub", "Face", "Convert", "The face picked")
         if "Thickness" not in obj.PropertiesList:
@@ -218,6 +240,7 @@ class ConvertFeature:
         if "Rule" not in obj.PropertiesList:
             obj.addProperty("App::PropertyString", "Rule", "Convert", "The sheet metal rule")
             obj.setEditorMode("Rule", 1)
+        # no-tr: end
         bodies.mark(obj, CONVERT_TYPE)
 
     def onDocumentRestored(self, obj):
@@ -227,7 +250,7 @@ class ConvertFeature:
         base = obj.BaseFeature
         try:
             if base is None or base.Shape.isNull() or base.Shape.countElement("Solid") == 0:
-                raise ConvertError("Convert to Sheet Metal needs a solid before it")
+                raise ConvertError(tr("Convert to Sheet Metal needs a solid before it"))
             face = ""
             if obj.Face:
                 subs = obj.Face[1]
@@ -240,8 +263,11 @@ class ConvertFeature:
                 info, sheet = as_sheet(base.Shape, face)
             if abs(info["thickness"] - obj.Thickness.Value) > 1e-4:
                 raise ConvertError(
-                    "the body is %.3f mm thick now, its rule says %.3f mm"
-                    % (info["thickness"], obj.Thickness.Value)
+                    tr(
+                        "the body is {thickness} mm thick now, its rule says {rule_thickness} mm",
+                        thickness="%.3f" % info["thickness"],
+                        rule_thickness="%.3f" % obj.Thickness.Value,
+                    )
                 )
         except Exception:
             bodies.pass_through(obj)
@@ -262,7 +288,7 @@ def make(body, base, face, choice=TEMPLATE, name="ConvertToSheetMetal"):
     """Convert body (its solid base) to sheet metal from face. Returns the step; raises
     ConvertError with the reason (nothing is changed then)."""
     if body is None or base is None:
-        raise ConvertError("pick a face of a solid body")
+        raise ConvertError(tr("pick a face of a solid body"))
     info = detect(base.Shape, face)
     doc = body.Document
     component = components.container_of(body)
@@ -271,14 +297,14 @@ def make(body, base, face, choice=TEMPLATE, name="ConvertToSheetMetal"):
     if component is not None and _is_sheet_metal_component(component):
         comp_rule = sheetmetal.active_rule_name(doc, component)
     if sheetmetal.is_sheet_metal_body(body):
-        raise ConvertError("%s is sheet metal already" % body.Label)
+        raise ConvertError(tr("{body} is sheet metal already", body=body.Label))
     if comp_rule:
         # Fusion: in a sheet metal component the component's active rule is used
         rule = sheetmetal.find_rule(doc, comp_rule) or core.library_rule(comp_rule)
     if rule is not None and not _same_thickness(rule, info["thickness"]):
         raise ConvertError(
-            "the component's rule %s is not %s mm thick: pick a body of that thickness or "
-            "change the rule" % (rule["name"], _format(info["thickness"]))
+            tr("the component's rule {rule} is not {thickness} mm thick: pick a body of that thickness or "
+            "change the rule", rule=rule["name"], thickness=_format(info["thickness"]))
         )
     if rule is None:
         rule = rule_for_conversion(doc, choice, info["thickness"], info["radius"])

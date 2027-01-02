@@ -43,6 +43,7 @@ Fission180Tests/unit/test_quest_mode_core.py; nothing here imports FreeCAD or Qt
 """
 
 import sys
+from .i18n import tr
 
 TEST_ENV = "FISSION180_TEST_QUEST_MODE"
 ON_WORDS = ("1", "true", "yes", "on", "real")
@@ -104,11 +105,11 @@ def describe(which, system=None):
     """The start-up line's words for a mode."""
     if which == ANDROID:
         level = android_api_level(system)
-        return "the Quest (Android API %s)" % (level if level else "?")
+        return "the Quest (Android API %s)" % (level if level else "?")  # no-tr
     if which == TEST:
-        return "a test on a PC (%s=1: the real VR module)" % TEST_ENV
+        return "a test on a PC (%s=1: the real VR module)" % TEST_ENV  # no-tr
     if which == TEST_FAKE:
-        return "a test on a PC (%s=fake: the pretend headset)" % TEST_ENV
+        return "a test on a PC (%s=fake: the pretend headset)" % TEST_ENV  # no-tr
     return "off"
 
 
@@ -240,17 +241,17 @@ class Freezes:
 # A person's ways out of VR, which Quest mode refuses: VR is the only screen there. (The ≡ menu's
 # Close VR is not refused: on the Quest it is QUIT_LABEL, and it quits Fission.)
 EXITS = {
-    "toggle": "the VR command or View's VR button",
-    "escape": "Esc in the View workspace",
+    "toggle": tr("the VR command or View's VR button"),
+    "escape": tr("Esc in the View workspace"),
 }
-QUIT_LABEL = "Quit Fission 180"  # the ≡ menu's Close VR on the Quest (vr_menus_core.QUIT_LABEL)
+QUIT_LABEL = tr("Quit Fission 180")  # the ≡ menu's Close VR on the Quest (vr_menus_core.QUIT_LABEL)
 
 
 def exit_refused(why):
     """The report line when a way out of VR is refused on the Quest."""
     what = EXITS.get(why, str(why))
-    return ("Quest: %s does not end VR here (VR is the only screen on the Quest; "
-            "≡ > %s ends Fission)" % (what, QUIT_LABEL))
+    return (tr("Quest: {what} does not end VR here (VR is the only screen on the Quest; "
+            "≡ > {command} ends Fission)", what=what, command=QUIT_LABEL))
 
 
 # -- leaving Fission without losing work: a pause, a system kill, Quit ----------------------------
@@ -280,7 +281,7 @@ def app_state_value(state):
 def app_state_name(state):
     """'active', 'inactive', 'hidden', 'suspended' (or the number), for the log."""
     value = app_state_value(state)
-    return APP_STATES.get(value, "state %s" % (value if value is not None else state))
+    return APP_STATES.get(value, "state %s" % (value if value is not None else state))  # no-tr
 
 
 def save_on_state(before, after):
@@ -312,12 +313,12 @@ def quit_plan(exit_asked, vr_running, app_state):
 def copies_words(written):
     """recovery.save_all's answer in words (-1: postponed, a command runs; None: not written)."""
     if written is None:
-        return "no recovery copy written"
+        return "no recovery copy written"  # no-tr
     if written < 0:
-        return "the recovery copies postponed (a command is running)"
+        return "the recovery copies postponed (a command is running)"  # no-tr
     if written == 0:
-        return "no recovery copy needed (no change since the last one)"
-    return "%d recovery cop%s written" % (written, "y" if written == 1 else "ies")
+        return "no recovery copy needed (no change since the last one)"  # no-tr
+    return "%d recovery cop%s written" % (written, "y" if written == 1 else "ies")  # no-tr
 
 
 # -- files a person can pull from the headset (adb pull) ------------------------------------------
@@ -396,7 +397,7 @@ RIBBON_BAR = "Fission180RibbonBar"  # the ribbon's tool bar (shell.py)
 NAV_BAR = "Fission180NavBar"  # the navigation bar on the 3D views' area (navbar_ui.py)
 RESIZE_GRIP = "Fission180ResizeGrip"  # the window's edges (titlebar_ui.py)
 VIEW_FRAME = "QMdiSubWindow"  # what a 3D view sits in inside the main window
-UNSEEN_PARTS = ("the ribbon bar", "the status bar", "the navigation bar", "the resize grips")
+UNSEEN_PARTS = ("the ribbon bar", "the status bar", "the navigation bar", "the resize grips")  # no-tr
 
 
 WINDOW_W, WINDOW_H = 1540, 920  # (a page of 1540 x 880: vr_home_core's normal size, 1.4 x 0.8 m, to the pixel)
@@ -452,33 +453,34 @@ class CoinWatch:
 
 def coin_outside_vr(current, vr):
     """The one log line when Coin drew a design outside VR's OpenGL context."""
-    where = "no OpenGL context current" if current is None else "OpenGL context %s" % current
-    vr_words = "VR is not running" if vr is None else "VR's is %s" % vr
-    return ("Quest mode: Coin drew a design in an OpenGL context that is not VR's (%s; %s): on the "
+    where = "no OpenGL context current" if current is None else "OpenGL context %s" % current  # no-tr
+    vr_words = "VR is not running" if vr is None else "VR's is %s" % vr  # no-tr
+    return ("Quest mode: Coin drew a design in an OpenGL context that is not VR's (%s; %s): on the "  # no-tr
             "Quest that disturbs gl4es' single OpenGL state (said once)" % (where, vr_words))
 
 
-_ONE_CONTEXT = "on the Quest only VR may draw the design (one OpenGL context: VR's)"
+_ONE_CONTEXT = tr("on the Quest only VR may draw the design (one OpenGL context: VR's)")
 # What is not made on the Quest, and the words that say so (no word a test reads as an error)
 NO_PICTURES = {
-    "capture": "Capture Image is not available on the Quest: %s, so the 3D view takes no pictures",
-    "ai_screenshot": ("The 3D view takes no pictures on the Quest (%s). Use the render tool with "
+    "capture": tr("Capture Image is not available on the Quest: {reason}, so the 3D view takes no pictures"),
+    "ai_screenshot": ("The 3D view takes no pictures on the Quest ({reason}). Use the render tool with "  # no-tr
                       "renderer software (or auto) for a picture of the design"),
-    "export_picture": "Export Everything writes no picture on the Quest (%s); the other files are written",
-    "video": "Publishing a video is not available on the Quest: %s, so the 3D view renders no frames",
-    "sim_animation": ("Saving a simulation animation is not available on the Quest: %s, so the 3D "
-                      "view renders no frames"),
-    "sim_report": "The simulation report has no pictures of the 3D view on the Quest (%s)",
-    "neon_self_test": "not tried on the Quest (%s; its test picture would need a context of its own)",
-    "neon_self_check": ("The Neon self-check is not run on the Quest: it measures the desktop 3D "
-                        "view, which never draws there (%s)"),
-    "gpu": "the Quest's (not read here: %s)",
+    "export_picture": tr("Export Everything writes no picture on the Quest ({reason}); the other files are written"),
+    "video": tr("Publishing a video is not available on the Quest: {reason}, so the 3D view renders no frames"),
+    "sim_animation": (tr("Saving a simulation animation is not available on the Quest: {reason}, so the 3D "
+                      "view renders no frames")),
+    "sim_report": tr("The simulation report has no pictures of the 3D view on the Quest ({reason})"),
+    "neon_self_test": "not tried on the Quest ({reason}; its test picture would need a context of its own)",  # no-tr
+    "neon_self_check": ("The Neon self-check is not run on the Quest: it measures the desktop 3D "  # no-tr
+                        "view, which never draws there ({reason})"),
+    "gpu": "the Quest's (not read here: {reason})",  # no-tr
 }
 
 
 def no_pictures(what):
     """The plain sentence for something Quest mode turns off to keep one OpenGL context."""
-    return NO_PICTURES.get(what, "%s: not on the Quest (%%s)" % what) % _ONE_CONTEXT
+    text = NO_PICTURES.get(what) or tr("{what}: not on the Quest ({reason})", what=what)
+    return text.replace("{reason}", _ONE_CONTEXT)
 
 
 # Every place in Fission's Python (fission180/, the tests aside) that makes an OpenGL context,
@@ -486,6 +488,7 @@ def no_pictures(what):
 # a call of saveImage / grabFramebuffer / makeCurrent / doneCurrent, or a new QOpenGLContext /
 # QOffscreenSurface / QOpenGLFramebufferObject), with what Quest mode does there
 # (fission180/quest_gl.py). Unit test: QuestGlSitesTest.
+# no-tr: begin (for the unit test, nobody else reads them)
 GL_SITES = {
     "capture_ui.py:save": "refused on the Quest (Capture Image's dialog and the AI's screenshot "
                           "say why); Capture Image's command says why before its dialog",
@@ -510,6 +513,7 @@ GL_SITES = {
     "vr_view.py:_call": "VR's own context, current around every call into the VR module",
     "quest_gl.py:vr_gl_strings": "Quest mode's: VR's own context, for the report's OpenGL line",
 }
+# no-tr: end
 GL_CALLS = ("saveImage", "grabFramebuffer", "makeCurrent", "doneCurrent")
 GL_MAKERS = ("QOpenGLContext", "QOffscreenSurface", "QOpenGLFramebufferObject")
 

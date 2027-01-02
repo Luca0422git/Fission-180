@@ -36,6 +36,7 @@ import FreeCAD as App
 from . import bodies, change_log, log, taken_over, warn
 from . import derive_core as core
 from . import parameters_core, parameters_text, text_core
+from .i18n import tr, trn
 
 TYPE = "Derive"
 SOLID_TYPE = "DerivedSolid"
@@ -335,7 +336,7 @@ class _Copy:
 
     def __enter__(self):
         if not self.path or not os.path.isfile(self.path):
-            raise DeriveError("The design %s was not found." % (self.path or "(none)"))
+            raise DeriveError(tr("The design {file} was not found.", file=self.path or tr("(none)")))
         self.active = App.ActiveDocument.Name if App.ActiveDocument else None
         token = uuid.uuid4().hex[:12]
         folder = os.path.dirname(os.path.abspath(self.path))
@@ -355,7 +356,7 @@ class _Copy:
         except Exception as exc:
             self._remove_file()
             raise DeriveError(
-                "%s could not be read: %s" % (core.design_name(self.path), exc)
+                tr("{design} could not be read: {error}", design=core.design_name(self.path), error=exc)
             ) from exc
         return self.doc
 
@@ -435,6 +436,7 @@ def _add(obj, kind, name, doc, hidden=True):
 def make_master(doc, source_path, label=None):
     master = doc.addObject("App::FeaturePython", "Derive")
     bodies.mark(master, TYPE)
+    # no-tr: begin
     _add(master, "App::PropertyString", "SourceFile", "The source design (absolute path)", False)
     _add(master, "App::PropertyString", "SourceRelative", "The source from this design's folder")
     _add(master, "App::PropertyString", "SourceName", "The source design's name", False)
@@ -444,6 +446,7 @@ def make_master(doc, source_path, label=None):
     _add(master, "App::PropertyStringList", "ItemLabels", "The items' names in the source")
     _add(master, "App::PropertyBool", "PlaceAtOrigin", "At their component's origin", False)
     _add(master, "App::PropertyBool", "LinkBroken", "No longer follows the source", False)
+    # no-tr: end
     _add_version(master)
     master.SourceFile = os.path.abspath(source_path)
     master.SourceName = core.design_name(source_path)
@@ -459,7 +462,7 @@ def _add_version(master):
             master,
             "App::PropertyInteger",
             "SourceVersion",
-            "The source's version it was derived from (0: the latest)",
+            "The source's version it was derived from (0: the latest)",  # no-tr
             False,
         )
 
@@ -535,7 +538,7 @@ def _place_for(data, at_origin):
 
 
 def _mark_derived(obj, master):
-    _add(obj, "App::PropertyString", DERIVED_PROP, "The Derive that made it")
+    _add(obj, "App::PropertyString", DERIVED_PROP, "The Derive that made it")  # no-tr
     setattr(obj, DERIVED_PROP, master.Name)
 
 
@@ -728,7 +731,7 @@ def _build_parameter(master, data):
     container = _params(doc, create=True)
     taken = set(container.PropertiesList)
     name = core.unique_name(data["name"], taken)
-    note = "Derived from %s" % master.SourceName
+    note = "Derived from %s" % master.SourceName  # no-tr
     if data.get("comment"):
         note += ": " + data["comment"]
     container.addProperty(data["type_id"], name, PARAM_GROUP, note)
@@ -861,7 +864,7 @@ def derive(doc, source, keys, place_at_origin=False, target_body=None, component
     transaction of its own. Returns the Derive."""
     keys = [k for k in keys if k in source["items"]]
     if not keys:
-        raise DeriveError("Tick at least one body, sketch, construction object or parameter.")
+        raise DeriveError(tr("Tick at least one body, sketch, construction object or parameter."))
     master = make_master(doc, source["path"])
     master.PlaceAtOrigin = bool(place_at_origin)
     master.SourceStamp = source["stamp"]
@@ -993,7 +996,7 @@ def update(master, data=None):
     """Bring the source's saved changes in. Returns the item keys no longer in the source
     (they keep their last shape). No transaction of its own."""
     if master.LinkBroken:
-        raise DeriveError("The link to %s was broken: it no longer updates." % master.SourceName)
+        raise DeriveError(tr("The link to {design} was broken: it no longer updates.", design=master.SourceName))
     if data is None:
         path = source_path(master)
         if path is None:
@@ -1086,10 +1089,12 @@ def _gone_words(master, gone):
         return ""
     labels = core.result_map(master.ItemLabels)
     names = [labels.get(k) or core.parse_item(k)[1] for k in gone]
-    return "%s no longer has %s: kept as %s last was." % (
-        master.SourceName,
-        ", ".join(names),
-        "it" if len(names) == 1 else "they",
+    return trn(
+        "{design} no longer has {items}: kept as it last was.",
+        "{design} no longer has {items}: kept as they last was.",
+        len(names),
+        design=master.SourceName,
+        items=", ".join(names),
     )
 
 

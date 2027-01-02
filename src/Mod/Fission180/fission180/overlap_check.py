@@ -6,12 +6,13 @@ and Undo end the check at once, and more than one core works. A small rest is co
 
 from . import body_gap, log
 from . import overlap_look as look
+from .i18n import known_text, tr
 
 HEAVY = 700  # faces of all bodies of the pairs left (each pair counts): from here on they go outside
 FREE = 150  # a free-form body counts as at least so many faces ...
 WINDS = 3000  # ... and one with a thread or a coil as so many (the kernel can stay away for minutes)
 OUTSIDE = [True]  # (tests: False compares everything here)
-WHAT = "comparing the bodies pair by pair"
+WHAT = tr("comparing the bodies pair by pair")
 
 
 def _step(done, whole, what=WHAT):
@@ -34,7 +35,7 @@ def _weight(known):
 def _named(label_a, label_b, exc):
     from .analysis import AnalysisError
 
-    return AnalysisError("Could not compare %s and %s: %s" % (label_a, label_b, exc))
+    return AnalysisError(tr("Could not compare {first} and {second}: {error}", first=label_a, second=label_b, error=known_text(str(exc))))
 
 
 def run(named, touching=False, threads=None, wanted=None):
@@ -48,7 +49,7 @@ def run(named, touching=False, threads=None, wanted=None):
         return []
     ends = []
     for k, (known, place) in enumerate(placed):
-        _step(k, len(placed), "reading the shapes of the bodies")
+        _step(k, len(placed), tr("reading the shapes of the bodies"))
         ends.append(known.ends(place))
     pairs = [pair for pair in _near(ends) if wanted is None or wanted(*pair)]
     found, jobs, failed = {}, [], []

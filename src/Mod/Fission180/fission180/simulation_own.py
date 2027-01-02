@@ -26,6 +26,7 @@ import importlib
 import tempfile
 import threading
 import time
+from .i18n import known_text, tr
 
 # study type -> (its rules, its document side), both modules of this package
 MODULES = {
@@ -49,7 +50,7 @@ ANSWERS = (
     "headline",
     "short_headline",
 )
-NO_MESH = "This study makes its own grid when it solves: there is no mesh to make. Use Solve."
+NO_MESH = tr("This study makes its own grid when it solves: there is no mesh to make. Use Solve.")
 SLICE_SECONDS = 0.04  # (as simulation.SLICE_SECONDS: a turn on the window's thread)
 _FOUND = {}
 
@@ -181,9 +182,9 @@ class OwnJob:
     `yield`, so a stage can catch it. A SimulationError (from either side) stops the job with its sentence."""
 
     STAGES = (
-        ("model", "Preparing the model"),
-        ("solve", "Solving"),
-        ("results", "Reading the results"),
+        ("model", tr("Preparing the model")),
+        ("solve", tr("Solving")),
+        ("results", tr("Reading the results")),
     )
 
     def __init__(self, study):
@@ -235,7 +236,7 @@ class OwnJob:
         if share is not None:
             self.share = min(max(float(share), 0.0), 1.0)
         if words:
-            self.message = str(words)
+            self.message = known_text(str(words))  # (words from a program of its own come as plain English)
         return not self._cancel
 
     def drop(self):
@@ -265,15 +266,15 @@ class OwnJob:
             self.turns.append((round(time.perf_counter() - started, 4), self.stage))
             self.turns = sorted(self.turns, reverse=True)[:8]
         except _error() as exc:
-            return self._stop("failed", simulation.Job._disk_full(self) or str(exc))
+            return self._stop("failed", simulation.Job._disk_full(self) or known_text(str(exc)))
         except MemoryError:
-            return self._stop("failed", "This computer has not enough memory for so fine a grid.")
+            return self._stop("failed", tr("This computer has not enough memory for so fine a grid."))
         except Exception as exc:
             import traceback
 
             warn("simulation: %s" % traceback.format_exc())
             return self._stop(
-                "failed", simulation.Job._disk_full(self) or "The solve failed: %s" % exc
+                "failed", simulation.Job._disk_full(self) or tr("The solve failed: {error}", error=exc)
             )
         return self.state
 
@@ -288,7 +289,7 @@ class OwnJob:
             except StopIteration:
                 self._steps = None
                 if not self._next_stage():
-                    self._stop("done", "Done")
+                    self._stop("done", tr("Done"))
                 return
             if isinstance(step, Background):
                 self._start(step.fn)
@@ -313,7 +314,7 @@ class OwnJob:
                 self._failed = exc
 
         self.given = None
-        self._thread = threading.Thread(target=run, name="Fission 180 solver", daemon=True)
+        self._thread = threading.Thread(target=run, name="Fission 180 solver", daemon=True)  # no-tr
         self._thread.start()
 
     def wait(self, timeout=None, idle=None):
@@ -324,7 +325,7 @@ class OwnJob:
                 self.cancel()
                 if self._thread is not None:
                     self._thread.join(30.0)
-                return self._stop("failed", "The solve took longer than %d s." % timeout)
+                return self._stop("failed", tr("The solve took longer than {timeout} s.", timeout="%d" % (timeout),))
             if idle is not None:
                 try:
                     idle()

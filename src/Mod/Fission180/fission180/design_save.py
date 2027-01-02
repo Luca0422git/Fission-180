@@ -39,6 +39,7 @@ import zipfile
 import zlib
 
 from . import crashlog_core, drawing_sign, save_picture, turns
+from .i18n import tr
 
 SUFFIX = ".FCStd"
 STAGE_PREFIX = ".fission180-save-"
@@ -125,10 +126,10 @@ def add_note(path, text):
         end = tail.rfind(b"PK\x05\x06")
         words_there = tail[end + 22 :] if end >= 0 else b""
         if end < 0 or struct.unpack("<H", tail[end + 20 : end + 22])[0] != len(words_there):
-            raise ValueError("no list of its parts at the end")
+            raise ValueError("no list of its parts at the end")  # no-tr
         words_there += text.encode("utf-8")
         if len(words_there) > 65535:
-            raise ValueError("too long for the end of a file")
+            raise ValueError("too long for the end of a file")  # no-tr
         file.seek(start + end + 20)
         file.write(struct.pack("<H", len(words_there)) + words_there)
 
@@ -143,26 +144,26 @@ def damage(path, full=True):
     file; not over a network)."""
     try:
         if not os.path.exists(path):
-            return "it is not there any more"
+            return tr("it is not there any more")
         if os.path.getsize(path) == 0:
-            return "it is empty (0 bytes)"
+            return tr("it is empty (0 bytes)")
     except OSError as exc:
-        return "it could not be read (%s)" % words(exc)
+        return tr("it could not be read ({error})", error=words(exc))
     if not whole(path):
-        return "a part of it is missing: it was cut off, or it is no design"
+        return tr("a part of it is missing: it was cut off, or it is no design")
     try:
         with zipfile.ZipFile(path) as archive:
             names = set(archive.namelist())
             text = archive.read("Document.xml").decode("utf-8", "replace")
             lost = sorted({name for name in _PARTS.findall(text) if name not in names})
             if lost:
-                return "%d of its shapes are missing" % len(lost)
+                return tr("{count} of its shapes are missing", count=len(lost))
             if full and archive.testzip() is not None:
-                return "a part of it cannot be read"
+                return tr("a part of it cannot be read")
     except OSError as exc:
-        return "it could not be read (%s)" % words(exc)
+        return tr("it could not be read ({error})", error=words(exc))
     except Exception:  # (zlib, zipfile: a hole in the file)
-        return "a part of it cannot be read"
+        return tr("a part of it cannot be read")
     return ""
 
 
@@ -170,22 +171,24 @@ def words(exc, folder=""):
     """Why a file could not be written, for a person."""
     code = getattr(exc, "errno", None)
     if code in (errno.ENOSPC, getattr(errno, "EDQUOT", -1), errno.EFBIG):
-        return "the disk is full"
+        return tr("the disk is full")
     if code == errno.EROFS:
-        return "that place can only be read, not written to"
+        return tr("that place can only be read, not written to")
     if code in (errno.EACCES, errno.EPERM):
-        return "Fission 180 may not write there, or another program holds the file"
+        return tr("Fission 180 may not write there, or another program holds the file")
     if code in (errno.ENOENT, errno.ENOTDIR):
-        return "the folder is not there%s" % (" (%s)" % folder if folder else "")
+        if folder:
+            return tr("the folder is not there ({folder})", folder=folder)
+        return tr("the folder is not there")
     if code in (errno.EIO, errno.ENOTCONN, getattr(errno, "ESTALE", -1), errno.ETIMEDOUT):
-        return "the drive stopped answering (is the NAS or network still there?)"
+        return tr("the drive stopped answering (is the NAS or network still there?)")
     if code == errno.ENAMETOOLONG:
-        return "the name is too long"
+        return tr("the name is too long")
     return str(getattr(exc, "strerror", None) or exc)
 
 
 # -- 1 and 2: the stage -------------------------------------------------------------------------
-WRITING = "User parameter:BaseApp/Preferences/Document"
+WRITING = "User parameter:BaseApp/Preferences/Document"  # no-tr
 FREECADS_LEVEL = 7  # how hard FreeCAD packs a file when nobody chose
 LEVEL = 1
 
@@ -326,8 +329,8 @@ def write_copy(doc, target, design="", packed=True, picture=False):
 def _write_copy(doc, target, design, packed, look=None):
     if getattr(doc, "Partial", False):
         raise SaveError(
-            "only a part of this design was read (for another design that uses it): open it "
-            "from its file first"
+            tr("only a part of this design was read (for another design that uses it): open it "
+            "from its file first")
         )
     if _written(doc, target, design, packed=False) is not None:
         problem = _written(doc, target, design, packed=True)
@@ -351,7 +354,7 @@ def _written(doc, target, design, packed):
     finally:
         _STAGED.pop(key, None)
     if problem is None and not whole(target):
-        problem = "it could not be written whole: the disk is full, or the drive went away"
+        problem = tr("it could not be written whole: the disk is full, or the drive went away")
     if problem is not None:
         _remove(target)
     return problem
@@ -387,7 +390,7 @@ def pack(source, target, level=None, report=None, stopped=None, threads=1, extra
         infos = [info for info in archive.infolist() if info.filename not in extra]
         total = sum(info.file_size for info in infos)
         if total > MOST_BYTES or len(infos) > MOST_PARTS:
-            raise ValueError("too big for a packed file")
+            raise ValueError("too big for a packed file")  # no-tr
         done, listed, waiting = 0, [], []
         ending = archive.comment.decode("utf-8", "replace")
         signs = drawing_sign.views_of(ending)
@@ -414,7 +417,7 @@ def pack(source, target, level=None, report=None, stopped=None, threads=1, extra
                 if not waiting:
                     break
                 if stopped is not None and stopped():
-                    raise Stopped("it was stopped")
+                    raise Stopped(tr("it was stopped"))
                 group, packing = waiting.pop(0)
                 at, together = out.tell(), []
                 for info, (method, check, size, data) in zip(group, packing.result()):
@@ -543,7 +546,7 @@ def copy_in_pieces(source, target, report=None, stopped=None):
     with open(source, "rb") as src, open(target, "wb") as dst:
         while True:
             if stopped is not None and stopped():
-                raise Stopped("it was stopped")
+                raise Stopped(tr("it was stopped"))
             piece = src.read(CHUNK)
             if not piece:
                 break
@@ -559,7 +562,7 @@ def copy_in_pieces(source, target, report=None, stopped=None):
             if exc.errno not in (errno.EINVAL, getattr(errno, "ENOTSUP", errno.EINVAL)):
                 raise
     if os.path.getsize(target) != total:
-        raise OSError(errno.EIO, "only a part of the file arrived")
+        raise OSError(errno.EIO, "only a part of the file arrived")  # no-tr
     return digest.hexdigest()
 
 
@@ -567,7 +570,7 @@ def _replace(source, target, stopped=None, pause=time.sleep, tries=REPLACE_TRIES
     """os.replace, tried for some seconds while another program holds the file (Windows)."""
     for attempt in range(tries):
         if stopped is not None and stopped():
-            raise Stopped("it was stopped")
+            raise Stopped(tr("it was stopped"))
         try:
             os.replace(source, target)
             return
@@ -659,7 +662,7 @@ def publish(stage, design, beside, direct=False, backups=0, report=None, stopped
     if os.path.islink(design):
         design = os.path.realpath(design)
     if os.path.exists(design) and not os.access(design, os.W_OK):
-        raise SaveError("the file is marked as read-only")
+        raise SaveError(tr("the file is marked as read-only"))
     if direct:
         return copy_in_pieces(stage, design, report, stopped)
     if beside:
@@ -674,7 +677,7 @@ def publish(stage, design, beside, direct=False, backups=0, report=None, stopped
     try:
         digest = copy_in_pieces(stage, part, report, stopped)
         if not whole(part):
-            raise OSError(errno.EIO, "only a part of the file arrived")
+            raise OSError(errno.EIO, "only a part of the file arrived")  # no-tr
         try:
             _swap(part, design, backups, stopped)
         except PermissionError:
@@ -870,11 +873,11 @@ def save(
     work(report, stopped), on a worker thread if it likes. Returns a Saved (call its done()).
     Raises SaveError with the design on disk, its name and its file name as they were."""
     if saving():
-        raise SaveError("another save is still running")
+        raise SaveError(tr("another save is still running"))
     turns.finish()
     design = str(path or doc.FileName or "")
     if not design:
-        raise SaveError("the design has no file yet")
+        raise SaveError(tr("the design has no file yet"))
     if not design.lower().endswith(SUFFIX.lower()):
         design += SUFFIX
     folder = os.path.dirname(os.path.abspath(design))
@@ -920,7 +923,7 @@ def save(
 
         digest = runner(finish)
         if not whole(design):
-            raise OSError(errno.EIO, "only a part of the file arrived")
+            raise OSError(errno.EIO, "only a part of the file arrived")  # no-tr
         if beside:
             shutil.rmtree(stage_folder, ignore_errors=True)
             return Saved(design)

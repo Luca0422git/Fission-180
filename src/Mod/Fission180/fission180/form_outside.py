@@ -10,11 +10,13 @@ import numpy as np
 from . import log, warn
 from . import form_cage as fc
 from . import form_tools as ft
+from .i18n import tr
 
 V = App.Vector
 STEPS = 48  # places along one curved edge
-WORDS = {"curves": "a sketch curve or an edge", "model faces": "a face of a body", "models": "a body",
-         "plane": "a plane or a flat face", "axis": "an axis or a straight edge"}  # fmt: skip
+WORDS = {"curves": tr("Select a sketch curve or an edge."), "model faces": tr("Select a face of a body."),
+         "models": tr("Select a body."), "model faces models": tr("Select a face of a body or a body."),
+         "plane": tr("Select a plane or a flat face."), "axis": tr("Select an axis or a straight edge.")}  # fmt: skip
 
 
 def _row(v):
@@ -130,7 +132,7 @@ def _curve(obj, sub, into, chain):
         elif len(rows) == 1:
             edges, sub = rows[0], "Edge1"
         else:
-            raise fc.FormError("This sketch has several separate curves: click the one you mean.")
+            raise fc.FormError(tr("This sketch has several separate curves: click the one you mean."))
         place = into.multiply(obj.getGlobalPlacement())
         turn = place.Rotation
         frame = _frame(place.Base, turn.multVec(V(0, 0, 1)), turn.multVec(V(1, 0, 0)))
@@ -155,7 +157,7 @@ def _face(obj, sub, into, _chain):
         return None
     face = _placed(surface.element_of(obj, sub), into)
     flat = _plane(obj, sub, into, _chain) if face.Surface.TypeId == "Part::GeomPlane" else None
-    return ft.Outside("model faces", face, _label(obj, sub), frame=flat.frame if flat else None)
+    return ft.Outside("model faces", face, _label(obj, sub), frame=flat.frame if flat else None)  # no-tr
 
 
 def _model(obj, _sub, into, _chain):
@@ -288,13 +290,13 @@ class Picker:
             chain = panel.values.get(need.chain, True) if isinstance(need.chain, str) else need.chain
             found = read(obj, short, wanted, panel.session.placement, chain)
             if found is None:
-                panel._say("⚠ Select %s." % " or ".join(WORDS[k] for k in wanted))
+                panel._say("⚠ " + WORDS[" ".join(wanted)])
                 return
             panel.picked({found.kind: [found]}, "set")
             self.show()
             self.offer()
         except fc.FormError as exc:
-            panel._say("⚠ %s" % exc)
+            panel._say("⚠ %s" % str(exc))
         except Exception as exc:
             warn("Form, a pick in the design: %s" % exc)
 

@@ -1,0 +1,4523 @@
+# Fission 180 in Hindi (हिन्दी): sheetmetal-plastic.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: hi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/flat_mode.py
+msgid "VR is off on this phone or tablet: Fission runs flat here, and VR never starts in this run (one 3D drawing at a time)"
+msgstr "इस फ़ोन या टैबलेट पर VR बंद है: Fission यहाँ सामान्य स्क्रीन पर चलता है, और इस बार VR शुरू नहीं होगा (एक समय में एक ही 3D व्यू बनता है)"
+
+#: fission180/flat_mode_core.py
+msgid "Capture Image does not work on a phone or tablet: here the 3D view can only draw on the screen, not into a picture file. To keep a picture of your design, take a screenshot (on most phones and tablets: hold the power and volume-down buttons together), or open the design on a computer and use Capture Image there."
+msgstr "“इमेज कैप्चर करें” फ़ोन या टैबलेट पर काम नहीं करता: यहाँ 3D व्यू सिर्फ़ स्क्रीन पर बन सकता है, इमेज फ़ाइल में नहीं। अपने डिज़ाइन की इमेज रखने के लिए स्क्रीनशॉट लें (ज़्यादातर फ़ोन और टैबलेट पर: पावर और वॉल्यूम डाउन बटन एक साथ दबाकर रखें), या डिज़ाइन को कंप्यूटर पर खोलें और वहाँ “इमेज कैप्चर करें” इस्तेमाल करें।"
+
+#: fission180/flat_mode_core.py
+msgid "Press Back again to quit Fission 180"
+msgstr "Fission 180 से बाहर निकलने के लिए बैक बटन फिर से दबाएँ"
+
+#: fission180/flat_mode_core.py
+msgid "Publishing a video does not work on a phone or tablet: here the 3D view can only draw on the screen, not into a video file. To make the video, open the design on a computer and publish it there."
+msgstr "वीडियो पब्लिश करना फ़ोन या टैबलेट पर काम नहीं करता: यहाँ 3D व्यू सिर्फ़ स्क्रीन पर बन सकता है, वीडियो फ़ाइल में नहीं। वीडियो बनाने के लिए डिज़ाइन को कंप्यूटर पर खोलें और वहाँ से पब्लिश करें।"
+
+#: fission180/flat_mode_core.py
+msgid "Saving a simulation's animation does not work on a phone or tablet: here the 3D view can only draw on the screen, not into an animation file. To save it, open the design on a computer and save the animation there."
+msgstr "सिमुलेशन का एनिमेशन सेव करना फ़ोन या टैबलेट पर काम नहीं करता: यहाँ 3D व्यू सिर्फ़ स्क्रीन पर बन सकता है, एनिमेशन फ़ाइल में नहीं। इसे सेव करने के लिए डिज़ाइन को कंप्यूटर पर खोलें और एनिमेशन वहाँ सेव करें।"
+
+#: fission180/flatpattern.py
+msgid "a flat pattern is made of a sheet metal body: use Convert to Sheet Metal first"
+msgstr "फ़्लैट पैटर्न शीट मेटल बॉडी से बनता है: पहले “शीट मेटल में कन्वर्ट करें” इस्तेमाल करें"
+
+#: fission180/flatpattern.py
+msgid "the flat pattern has no shape: it could not be computed"
+msgstr "फ़्लैट पैटर्न का कोई शेप नहीं है: उसकी गणना नहीं हो सकी"
+
+#: fission180/flatpattern.py
+msgid "the flat pattern has no solid to export"
+msgstr "फ़्लैट पैटर्न में एक्सपोर्ट करने के लिए कोई सॉलिड नहीं है"
+
+#: fission180/flatpattern.py
+msgid "the flat pattern has no top face"
+msgstr "फ़्लैट पैटर्न में ऊपरी फ़ेस नहीं है"
+
+#: fission180/flatpattern.py
+msgid "the flat pattern's body is gone"
+msgstr "फ़्लैट पैटर्न की बॉडी अब मौजूद नहीं है"
+
+#: fission180/flatpattern.py
+msgid "the stationary face is gone after an edit: lay the flat pattern from another top or bottom face (right-click it in the browser > Edit Flat Pattern)"
+msgstr "एडिट के बाद स्थिर फ़ेस नहीं रहा: फ़्लैट पैटर्न को किसी दूसरे ऊपरी या निचले फ़ेस से सपाट करें (ब्राउज़र में उस पर राइट-क्लिक करें > “फ़्लैट पैटर्न एडिट करें”)"
+
+#: fission180/flatpattern.py
+msgid "this component already has a flat pattern ({other}): Fusion keeps one per component; delete it to make a new one"
+msgstr "इस कंपोनेंट में पहले से एक फ़्लैट पैटर्न है ({other}): Fusion हर कंपोनेंट में एक ही रखता है; नया बनाने के लिए उसे हटाएँ"
+
+#: fission180/flatpattern.py
+msgid "{body} has no solid to lay flat"
+msgstr "बॉडी “{body}” में सपाट करने के लिए कोई सॉलिड नहीं है"
+
+#: fission180/flatpattern.py
+msgid "{body} is unfolded ({unfold}): Refold it first, a flat pattern is made of the folded part"
+msgstr "बॉडी “{body}” अनफ़ोल्ड की हुई है ({unfold}): पहले उसे “रीफ़ोल्ड” करें, फ़्लैट पैटर्न मुड़े हुए पार्ट से बनता है"
+
+#: fission180/flatpattern.py
+msgid "{flat} cannot be computed: it has no shape."
+msgstr "“{flat}” की गणना नहीं हो सकी: इसका कोई शेप नहीं है।"
+
+#: fission180/flatpattern.py
+msgid "{flat} cannot be computed: {error}."
+msgstr "“{flat}” की गणना नहीं हो सकी: {error}।"
+
+#: fission180/flatpattern.py
+msgid "{flat} is laid flat without {steps}, which fails: put that right before you cut it out."
+msgid_plural "{flat} is laid flat without {steps}, which fail: put that right before you cut it out."
+msgstr[0] "“{flat}” को {steps} के बिना सपाट किया गया है, जो सफल नहीं होता: काटने से पहले उसे ठीक करें।"
+msgstr[1] "“{flat}” को {steps} के बिना सपाट किया गया है, जो सफल नहीं होते: काटने से पहले उन्हें ठीक करें।"
+
+#: fission180/flatpattern_drawing.py
+#: fission180/flatpattern_drawing_ui.py
+msgid "Click a bend centre line of a flat pattern view."
+msgstr "फ़्लैट पैटर्न व्यू की किसी बेंड सेंटरलाइन पर क्लिक करें।"
+
+#: fission180/flatpattern_drawing.py
+msgid "Pick a view of a flat pattern (it shows its bends)."
+msgstr "फ़्लैट पैटर्न का व्यू चुनें (उसमें बेंड दिखते हैं)।"
+
+#: fission180/flatpattern_drawing.py
+msgid "That bend has its note already."
+msgstr "उस बेंड का नोट पहले से है।"
+
+#: fission180/flatpattern_drawing.py
+msgid "That flat pattern has no bends."
+msgstr "उस फ़्लैट पैटर्न में कोई बेंड नहीं है।"
+
+#: fission180/flatpattern_drawing.py
+msgid "That flat pattern has no such bend."
+msgstr "उस फ़्लैट पैटर्न में ऐसा कोई बेंड नहीं है।"
+
+#: fission180/flatpattern_drawing.py
+msgid "This drawing already has a bend table."
+msgstr "इस ड्रॉइंग में पहले से एक बेंड टेबल है।"
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "A bend table needs a view of a flat pattern: make a drawing of the flat pattern (New Drawing > Contents Select > Flat Pattern)."
+msgstr "बेंड टेबल के लिए फ़्लैट पैटर्न का व्यू चाहिए: फ़्लैट पैटर्न की ड्रॉइंग बनाएँ (“नई ड्रॉइंग” > “कंटेंट”: “चुनें” > “फ़्लैट पैटर्न”)।"
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "A table of a flat pattern view's bends, with their identifiers"
+msgstr "फ़्लैट पैटर्न व्यू के बेंड की टेबल, उनके पहचान नंबर के साथ"
+
+#: fission180/flatpattern_drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Bend Note"
+msgstr "बेंड नोट"
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "Bend notes go on a view of a flat pattern: make a drawing of the flat pattern (New Drawing > Contents Select > Flat Pattern)."
+msgstr "बेंड नोट फ़्लैट पैटर्न के व्यू पर लगते हैं: फ़्लैट पैटर्न की ड्रॉइंग बनाएँ (“नई ड्रॉइंग” > “कंटेंट”: “चुनें” > “फ़्लैट पैटर्न”)।"
+
+#: fission180/flatpattern_drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Bend Table"
+msgstr "बेंड टेबल"
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "Click a bend centre line of the flat pattern view."
+msgstr "फ़्लैट पैटर्न व्यू की किसी बेंड सेंटरलाइन पर क्लिक करें।"
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "Click bend centre lines of a flat pattern view: each gets its direction, angle and radius"
+msgstr "फ़्लैट पैटर्न व्यू की बेंड सेंटरलाइन पर क्लिक करें: हर एक पर उसकी दिशा, कोण और रेडियस लिखे जाते हैं"
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "Open a drawing first."
+msgstr "पहले कोई ड्रॉइंग खोलें।"
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "That is not a bend centre line: click the dash-dot line."
+msgstr "यह बेंड सेंटरलाइन नहीं है: डैश-डॉट लाइन पर क्लिक करें।"
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "{count} bend note(s). Click more bend centre lines, then OK."
+msgstr "{count} बेंड नोट। और बेंड सेंटरलाइन पर क्लिक करें, फिर “ठीक है”।"
+
+#: fission180/flatpattern_ui.py
+msgid "A flat pattern is made of a sheet metal body: make a Flange or use Convert to Sheet Metal first."
+msgstr "फ़्लैट पैटर्न शीट मेटल बॉडी से बनता है: पहले “फ़्लैंज” बनाएँ या “शीट मेटल में कन्वर्ट करें” इस्तेमाल करें।"
+
+#: fission180/flatpattern_ui.py
+msgid "Back to the folded part"
+msgstr "वापस मुड़े हुए पार्ट पर"
+
+#: fission180/flatpattern_ui.py
+msgid "Convert Splines to Polylines"
+msgstr "स्प्लाइन को पॉलीलाइन में कन्वर्ट करें"
+
+#: fission180/flatpattern_ui.py
+#: fission180/ribbon_config.py
+msgid "Create Flat Pattern"
+msgstr "फ़्लैट पैटर्न बनाएँ"
+
+#: fission180/flatpattern_ui.py
+msgid "DXF (*.dxf)"
+msgstr "DXF (*.dxf)"
+
+#: fission180/flatpattern_ui.py
+msgid "Export bend center lines"
+msgstr "बेंड की सेंटरलाइन एक्सपोर्ट करें"
+
+#: fission180/flatpattern_ui.py
+msgid "Export bend extent lines"
+msgstr "बेंड के विस्तार की लाइनें एक्सपोर्ट करें"
+
+#: fission180/flatpattern_ui.py
+#: fission180/ribbon_config.py
+msgid "Export STEP"
+msgstr "STEP एक्सपोर्ट करें"
+
+#: fission180/flatpattern_ui.py
+#: fission180/insert_ui.py
+#: fission180/manufacture_post_ui.py
+#: fission180/prefs_core.py
+msgid "File"
+msgstr "फ़ाइल"
+
+#: fission180/flatpattern_ui.py
+#: fission180/ribbon_config.py
+msgid "Finish Flat Pattern"
+msgstr "फ़्लैट पैटर्न पूरा करें"
+
+#: fission180/flatpattern_ui.py
+msgid "Flat pattern saved as {file}"
+msgstr "फ़्लैट पैटर्न को “{file}” के रूप में सेव किया गया"
+
+#: fission180/flatpattern_ui.py
+msgid "Flat: {size}, {bends}, thickness {thickness}."
+msgstr "सपाट: {size}, {bends}, मोटाई {thickness}।"
+
+#: fission180/flatpattern_ui.py
+msgid "Lay the open flat pattern from another top or bottom face"
+msgstr "खुले फ़्लैट पैटर्न को किसी दूसरे ऊपरी या निचले फ़ेस से सपाट करें"
+
+#: fission180/flatpattern_ui.py
+msgid "Lay the sheet metal part flat from a top or bottom face"
+msgstr "शीट मेटल पार्ट को किसी ऊपरी या निचले फ़ेस से सपाट करें"
+
+#: fission180/flatpattern_ui.py
+msgid "Open a flat pattern first (double-click it in the browser)."
+msgstr "पहले कोई फ़्लैट पैटर्न खोलें (ब्राउज़र में उस पर डबल-क्लिक करें)।"
+
+#: fission180/flatpattern_ui.py
+msgid "Open a flat pattern first: double-click it in the browser."
+msgstr "पहले कोई फ़्लैट पैटर्न खोलें: ब्राउज़र में उस पर डबल-क्लिक करें।"
+
+#: fission180/flatpattern_ui.py
+msgid "Pick a flat top or bottom face of a wall: it lies on XY."
+msgstr "दीवार का कोई सपाट ऊपरी या निचला फ़ेस चुनें: वह XY पर रखा जाता है।"
+
+#: fission180/flatpattern_ui.py
+msgid "Pick the stationary face first."
+msgstr "पहले स्थिर फ़ेस चुनें।"
+
+#: fission180/flatpattern_ui.py
+msgid "Stationary Face"
+msgstr "स्थिर फ़ेस"
+
+#: fission180/flatpattern_ui.py
+msgid "STEP (*.step *.stp)"
+msgstr "STEP (*.step *.stp)"
+
+#: fission180/flatpattern_ui.py
+msgid "The flat solid at full size, for CAM or a cutting shop's CAD."
+msgstr "पूरे साइज़ का सपाट सॉलिड, CAM या कटिंग शॉप के CAD के लिए।"
+
+#: fission180/flatpattern_ui.py
+msgid "The open flat pattern as a STEP solid, at full size"
+msgstr "खुला फ़्लैट पैटर्न पूरे साइज़ में STEP सॉलिड के रूप में"
+
+#: fission180/flatpattern_ui.py
+msgid "The open flat pattern as DXF, bend lines on their own layers"
+msgstr "खुला फ़्लैट पैटर्न DXF के रूप में, बेंड लाइनें अपनी अलग लेयर पर"
+
+#: fission180/flatpattern_ui.py
+msgid "{n} bend ({up} up, {down} down)"
+msgid_plural "{n} bends ({up} up, {down} down)"
+msgstr[0] "{n} बेंड ({up} ऊपर, {down} नीचे)"
+msgstr[1] "{n} बेंड ({up} ऊपर, {down} नीचे)"
+
+#: fission180/flatpattern_ui.py
+msgid "{n} bend down"
+msgid_plural "{n} bends down"
+msgstr[0] "{n} बेंड नीचे"
+msgstr[1] "{n} बेंड नीचे"
+
+#: fission180/flatpattern_ui.py
+msgid "{n} bend up"
+msgid_plural "{n} bends up"
+msgstr[0] "{n} बेंड ऊपर"
+msgstr[1] "{n} बेंड ऊपर"
+
+#: fission180/flatpattern_ui.py
+msgid "⚠ Give the file a name."
+msgstr "⚠ फ़ाइल को नाम दें।"
+
+#: fission180/flatpattern_ui.py
+msgid "⚠ The DXF could not be written: {error}"
+msgstr "⚠ DXF फ़ाइल लिखी नहीं जा सकी: {error}"
+
+#: fission180/flatpattern_ui.py
+msgid "⚠ The part of this flat pattern is gone."
+msgstr "⚠ इस फ़्लैट पैटर्न का पार्ट अब मौजूद नहीं है।"
+
+#: fission180/flatpattern_ui.py
+msgid "⚠ The STEP file could not be written: {error}"
+msgstr "⚠ STEP फ़ाइल लिखी नहीं जा सकी: {error}"
+
+#: fission180/flatpattern_ui.py
+msgid "⚠ This component already has a flat pattern (Fusion keeps one per component): double-click it in the browser to open it, or right-click it > Edit Flat Pattern to lay it from another face."
+msgstr "⚠ इस कंपोनेंट में पहले से एक फ़्लैट पैटर्न है (Fusion हर कंपोनेंट में एक ही रखता है): खोलने के लिए ब्राउज़र में उस पर डबल-क्लिक करें, या दूसरे फ़ेस से सपाट करने के लिए उस पर राइट-क्लिक करें > “फ़्लैट पैटर्न एडिट करें”।"
+
+#: fission180/flatpattern_ui.py
+msgid "⚠ {file} exists: OK again replaces it."
+msgstr "⚠ “{file}” पहले से मौजूद है: फिर से “ठीक है” दबाने पर यह रिप्लेस हो जाएगी।"
+
+#: fission180/plastic.py
+msgid "'{name}' is assigned to {components}; assign another rule first"
+msgstr "“{name}” इन पर लगा हुआ है: {components}; पहले दूसरा रूल लगाएँ"
+
+#: fission180/plastic.py
+msgid "'{name}' is one of Fission 180's own library rules: it cannot be deleted"
+msgstr "“{name}” Fission 180 की अपनी लाइब्रेरी का रूल है: इसे हटाया नहीं जा सकता"
+
+#: fission180/plastic.py
+msgid "'{name}' is the default rule: set another rule as default first"
+msgstr "“{name}” डिफ़ॉल्ट रूल है: पहले किसी दूसरे रूल को डिफ़ॉल्ट बनाएँ"
+
+#: fission180/plastic.py
+msgid "no library rule named '{name}'"
+msgstr "लाइब्रेरी में “{name}” नाम का कोई रूल नहीं है"
+
+#: fission180/plastic.py
+msgid "no plastic rule named '{name}' (there are: {rules})"
+msgstr "“{name}” नाम का कोई प्लास्टिक रूल नहीं है (मौजूद रूल: {rules})"
+
+#: fission180/plastic_advice.py
+msgid "Cancelled: the bodies were not checked. Change a setting to check them."
+msgstr "रद्द किया गया: बॉडी की जाँच नहीं हुई। जाँचने के लिए कोई सेटिंग बदलें।"
+
+#: fission180/plastic_advice.py
+msgid "Checking {n} body against the plastic rules."
+msgid_plural "Checking {n} bodies against the plastic rules."
+msgstr[0] "प्लास्टिक रूल के हिसाब से {n} बॉडी जाँची जा रही है।"
+msgstr[1] "प्लास्टिक रूल के हिसाब से {n} बॉडी जाँची जा रही हैं।"
+
+#: fission180/plastic_advice.py
+msgid "Design Advice could not check this design."
+msgstr "“डिज़ाइन सलाह” इस डिज़ाइन की जाँच नहीं कर सकी।"
+
+#: fission180/plastic_advice.py
+msgid "Looking which bodies have changed."
+msgstr "देखा जा रहा है कि कौन सी बॉडी बदली हैं।"
+
+#: fission180/plastic_advice.py
+msgid "Pick the bodies to check (bodies of components with a plastic rule)."
+msgstr "जाँचने के लिए बॉडी चुनें (प्लास्टिक रूल वाले कंपोनेंट की बॉडी)।"
+
+#: fission180/plastic_advice_core.py
+msgid "Draft {angle} deg"
+msgstr "ड्राफ़्ट {angle} deg"
+
+#: fission180/plastic_advice_core.py
+msgid "Issues: {issues}"
+msgstr "समस्याएँ: {issues}"
+
+#: fission180/plastic_advice_core.py
+msgid "Knife edge"
+msgstr "चाकू जैसी एज"
+
+#: fission180/plastic_advice_core.py
+msgid "Knife edge: {angle} deg"
+msgstr "चाकू जैसी एज: {angle} deg"
+
+#: fission180/plastic_advice_core.py
+msgid "Knife Edges"
+msgstr "चाकू जैसी एज"
+
+#: fission180/plastic_advice_core.py
+msgid "No issues: the design follows its plastic rule."
+msgstr "कोई समस्या नहीं: डिज़ाइन अपने प्लास्टिक रूल के मुताबिक है।"
+
+#: fission180/plastic_advice_core.py
+msgid "Thickness Variation"
+msgstr "मोटाई में अंतर"
+
+#: fission180/plastic_advice_core.py
+msgid "Thickness varies: {thickness} mm"
+msgstr "मोटाई बदलती है: {thickness} mm"
+
+#: fission180/plastic_advice_core.py
+msgid "Too thick: {thickness} mm"
+msgstr "बहुत मोटा: {thickness} mm"
+
+#: fission180/plastic_advice_core.py
+msgid "Too thin: {thickness} mm"
+msgstr "बहुत पतला: {thickness} mm"
+
+#: fission180/plastic_advice_core.py
+msgid "Undercut"
+msgstr "अंडरकट"
+
+#: fission180/plastic_advice_core.py
+msgid "Undercuts"
+msgstr "अंडरकट"
+
+#: fission180/plastic_advice_ui.py
+msgid "Check plastic parts against their plastic rule: wall thickness, draft, knife edges and undercuts"
+msgstr "प्लास्टिक पार्ट को उनके प्लास्टिक रूल के हिसाब से जाँचें: दीवार की मोटाई, ड्राफ़्ट, चाकू जैसी एज और अंडरकट"
+
+#: fission180/plastic_advice_ui.py
+msgid "Checks"
+msgstr "जाँच"
+
+#: fission180/plastic_advice_ui.py
+#: fission180/ribbon_config.py
+msgid "Design Advice"
+msgstr "डिज़ाइन सलाह"
+
+#: fission180/plastic_advice_ui.py
+msgid "Design Advice checks solid bodies: make a part first."
+msgstr "“डिज़ाइन सलाह” सॉलिड बॉडी जाँचती है: पहले एक पार्ट बनाएँ।"
+
+#: fission180/plastic_advice_ui.py
+msgctxt "table column: what exactly is wrong, in words"
+msgid "Detail"
+msgstr "विवरण"
+
+#: fission180/plastic_advice_ui.py
+msgid "Issues"
+msgstr "समस्याएँ"
+
+#: fission180/plastic_advice_ui.py
+msgid "Plastic rules: {rules}"
+msgstr "प्लास्टिक रूल: {rules}"
+
+#: fission180/plastic_advice_ui.py
+msgctxt "where on the part"
+msgid "Where"
+msgstr "कहाँ"
+
+#: fission180/plastic_advice_ui.py
+msgid "Z (default)"
+msgstr "Z (डिफ़ॉल्ट)"
+
+#: fission180/plastic_advice_ui.py
+msgid "⚠ Click a solid body to check it."
+msgstr "⚠ जाँचने के लिए किसी सॉलिड बॉडी पर क्लिक करें।"
+
+#: fission180/plastic_advice_ui.py
+msgid "⚠ Pick a plane, a flat face, a straight edge or an axis for the pull."
+msgstr "⚠ पुल डायरेक्शन के लिए प्लेन, सपाट फ़ेस, सीधी एज या एक्सिस चुनें।"
+
+#: fission180/plastic_advice_ui.py
+msgid "⚠ Pick the bodies to check."
+msgstr "⚠ जाँचने के लिए बॉडी चुनें।"
+
+#: fission180/plastic_boss.py
+msgid "A boss needs a body to join: make the part first."
+msgstr "बॉस को जुड़ने के लिए बॉडी चाहिए: पहले पार्ट बनाएँ।"
+
+#: fission180/plastic_boss.py
+msgid "No body found on either side of the sketch: draw the boss points on the parting plane between the two halves (or on a face of the part)."
+msgstr "स्केच की किसी भी तरफ़ कोई बॉडी नहीं मिली: बॉस पॉइंट दोनों हिस्सों के बीच के पार्टिंग प्लेन पर बनाएँ (या पार्ट के किसी फ़ेस पर)।"
+
+#: fission180/plastic_boss.py
+msgid "Pick points of a sketch drawn on the parting plane."
+msgstr "पार्टिंग प्लेन पर बने स्केच के पॉइंट चुनें।"
+
+#: fission180/plastic_boss.py
+msgid "Pick sketch points (not lines or faces)."
+msgstr "स्केच पॉइंट चुनें (लाइन या फ़ेस नहीं)।"
+
+#: fission180/plastic_boss.py
+msgid "Select sketch points: one boss at each point."
+msgstr "स्केच पॉइंट चुनें: हर पॉइंट पर एक बॉस।"
+
+#: fission180/plastic_boss.py
+#: fission180/plastic_boss_core.py
+#: fission180/plastic_boss_fastener.py
+#: fission180/plastic_boss_ui.py
+msgid "Side {side}"
+msgstr "साइड {side}"
+
+#: fission180/plastic_boss.py
+msgid "The boss lost its settings: edit it and press OK."
+msgstr "बॉस की सेटिंग्स खो गई हैं: उसे एडिट करें और “ठीक है” दबाएँ।"
+
+#: fission180/plastic_boss.py
+msgid "The boss point {sketch}.{point} is gone: pick the points again."
+msgstr "बॉस का पॉइंट {sketch}.{point} अब नहीं है: पॉइंट फिर से चुनें।"
+
+#: fission180/plastic_boss.py
+msgid "The boss points must all be in one sketch."
+msgstr "सभी बॉस पॉइंट एक ही स्केच में होने चाहिए।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: a countersink has no floor to round: set the counterbore root radius to 0."
+msgstr "{label}: काउंटरसिंक में गोल करने के लिए तला नहीं होता: काउंटरबोर रूट रेडियस को 0 पर सेट करें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: a rib could not be made; check its sizes."
+msgstr "{label}: एक रिब नहीं बन सकी; उसके साइज़ जाँचें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: no body found for the boss point at ({x}, {y}, {z}): put the sketch on the parting plane between the two halves."
+msgstr "{label}: ({x}, {y}, {z}) वाले बॉस पॉइंट के लिए कोई बॉडी नहीं मिली: स्केच को दोनों हिस्सों के बीच के पार्टिंग प्लेन पर रखें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the alignment recess is deeper than the boss."
+msgstr "{label}: अलाइनमेंट का रिसेस बॉस से गहरा है।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the alignment root radius ({radius} mm) could not be made: {error}. Use a smaller radius."
+msgstr "{label}: अलाइनमेंट का रूट रेडियस ({radius} mm) नहीं बन सका: {error}। छोटा रेडियस इस्तेमाल करें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the alignment root radius is too big for the step."
+msgstr "{label}: अलाइनमेंट का रूट रेडियस स्टेप के लिए बहुत बड़ा है।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the alignment root radius needs a spigot narrower than the boss's tip: set it to 0."
+msgstr "{label}: अलाइनमेंट के रूट रेडियस के लिए स्पिगट का बॉस की टिप से पतला होना ज़रूरी है: इसे 0 पर सेट करें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the alignment tip radius ({radius} mm) could not be made: {error}. Use a smaller radius."
+msgstr "{label}: अलाइनमेंट का टिप रेडियस ({radius} mm) नहीं बन सका: {error}। छोटा रेडियस इस्तेमाल करें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the alignment tip radius is too big for the step."
+msgstr "{label}: अलाइनमेंट का टिप रेडियस स्टेप के लिए बहुत बड़ा है।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the boss could not be joined to the body."
+msgstr "{label}: बॉस को बॉडी से जोड़ा नहीं जा सका।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the clearance pulls the boss tip out of the body. Make the clearance smaller."
+msgstr "{label}: क्लियरेंस बॉस की टिप को बॉडी से बाहर खींच लेता है। क्लियरेंस छोटा करें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore is deeper than the hole."
+msgstr "{label}: काउंटरबोर होल से गहरा है।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore leaves no material under the screw head: make its Major Depth smaller than {depth} mm."
+msgstr "{label}: काउंटरबोर की वजह से स्क्रू के हेड के नीचे मटीरियल नहीं बचता: इसकी “मेजर गहराई” {depth} mm से कम करें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore radii need a counterbore (the hole is simple). Set them to 0."
+msgstr "{label}: काउंटरबोर के रेडियस के लिए काउंटरबोर चाहिए (होल सिंपल है)। उन्हें 0 पर सेट करें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore root radius ({radius} mm) could not be made: {error}. Use a smaller radius."
+msgstr "{label}: काउंटरबोर रूट रेडियस ({radius} mm) नहीं बन सका: {error}। छोटा रेडियस इस्तेमाल करें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore root radius ({radius} mm) is wider than its floor."
+msgstr "{label}: काउंटरबोर का रूट रेडियस ({radius} mm) उसके तले से चौड़ा है।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore tip radius ({radius} mm) could not be made on this sloped or curved wall: make it smaller or 0."
+msgstr "{label}: इस तिरछी या घुमावदार दीवार पर काउंटरबोर का टिप रेडियस ({radius} mm) नहीं बन सका: इसे छोटा करें या 0 रखें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore tip radius ({radius} mm) is wider than the wall around it."
+msgstr "{label}: काउंटरबोर का टिप रेडियस ({radius} mm) उसके आसपास की दीवार से चौड़ा है।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore tip radius rounds a counterbore without draft: set the Major Draft Angle or the Major Tip Radius to 0."
+msgstr "{label}: काउंटरबोर टिप रेडियस बिना ड्राफ़्ट वाले काउंटरबोर को गोल करता है: “मेजर ड्राफ़्ट कोण” या “मेजर टिप रेडियस” को 0 पर सेट करें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the countersink is deeper than the boss."
+msgstr "{label}: काउंटरसिंक बॉस से गहरा है।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the countersink is deeper than the hole."
+msgstr "{label}: काउंटरसिंक होल से गहरा है।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the countersink's mouth is not rounded here: set the counterbore tip radius to 0."
+msgstr "{label}: यहाँ काउंटरसिंक का मुँह गोल नहीं होता: काउंटरबोर के टिप रेडियस को 0 पर सेट करें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the floor ({floor} mm) leaves no hole: make it thinner."
+msgstr "{label}: तले ({floor} mm) की वजह से होल के लिए जगह नहीं बचती: इसे पतला करें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole depth ({depth} mm) reaches through the part: use Through or a smaller depth."
+msgstr "{label}: होल की गहराई ({depth} mm) पार्ट के आर-पार जाती है: “आर-पार” चुनें या गहराई कम करें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole draft closes the hole. Use a smaller angle."
+msgstr "{label}: होल का ड्राफ़्ट होल को बंद कर देता है। छोटा कोण इस्तेमाल करें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole end radius ({radius} mm) could not be made: {error}. Use a smaller radius."
+msgstr "{label}: होल के अंत का रेडियस ({radius} mm) नहीं बन सका: {error}। छोटा रेडियस इस्तेमाल करें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole end radius must be smaller than the hole's radius."
+msgstr "{label}: होल के अंत का रेडियस होल के रेडियस से छोटा होना चाहिए।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole start radius ({radius} mm) is wider than the wall around the hole."
+msgstr "{label}: होल की शुरुआत का रेडियस ({radius} mm) होल के आसपास की दीवार से चौड़ा है।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole start radius rounds a simple hole's mouth: this side's hole starts with its counterbore. Set the radius to 0."
+msgstr "{label}: होल की शुरुआत का रेडियस सिंपल होल का मुँह गोल करता है, पर इस साइड का होल काउंटरबोर से शुरू होता है। रेडियस को 0 पर सेट करें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole start radius rounds a simple hole's mouth: this side's hole starts with its countersink. Set the radius to 0."
+msgstr "{label}: होल की शुरुआत का रेडियस सिंपल होल का मुँह गोल करता है, पर इस साइड का होल काउंटरसिंक से शुरू होता है। रेडियस को 0 पर सेट करें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the rib at {angle} degrees finds no wall to run to: use a length."
+msgstr "{label}: {angle} डिग्री वाली रिब को कोई दीवार नहीं मिली जहाँ तक वह जाए: लंबाई तय करें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the ribs' step offset is taller than the boss. Lower the step offset."
+msgstr "{label}: रिब का स्टेप ऑफ़सेट बॉस से ऊँचा है। स्टेप ऑफ़सेट घटाएँ।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the root radius ({radius} mm) could not be made where the boss meets the body. Make the root radius smaller or 0, move the boss away from the wall, or keep the ribs clear of the walls (rib length, rotation, or To Next)."
+msgstr "{label}: जहाँ बॉस बॉडी से मिलता है वहाँ रूट रेडियस ({radius} mm) नहीं बन सका। रूट रेडियस छोटा या 0 करें, बॉस को दीवार से दूर ले जाएँ, या रिब को दीवारों से दूर रखें (रिब की लंबाई, रोटेशन, या “अगले तक”)।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the tip radius ({radius} mm) could not be made: {error}. Use a smaller radius."
+msgstr "{label}: टिप रेडियस ({radius} mm) नहीं बन सका: {error}। छोटा रेडियस इस्तेमाल करें।"
+
+#: fission180/plastic_boss.py
+msgid "{label}: {n} rib end next to a wall is left square: the {radius} mm root radius does not fit there (shorten the ribs, turn them, or run them To Next to round them)"
+msgid_plural "{label}: {n} rib ends next to a wall are left square: the {radius} mm root radius does not fit there (shorten the ribs, turn them, or run them To Next to round them)"
+msgstr[0] "{label}: दीवार के बगल में {n} रिब का सिरा चौकोर छोड़ा गया: {radius} mm का रूट रेडियस वहाँ नहीं समाता (गोल करने के लिए रिब छोटी करें, घुमाएँ, या “अगले तक” ले जाएँ)"
+msgstr[1] "{label}: दीवार के बगल में {n} रिब के सिरे चौकोर छोड़े गए: {radius} mm का रूट रेडियस वहाँ नहीं समाता (गोल करने के लिए रिब छोटी करें, घुमाएँ, या “अगले तक” ले जाएँ)"
+
+#: fission180/plastic_boss_core.py
+msgid "Alignment Depth"
+msgstr "अलाइनमेंट की गहराई"
+
+#: fission180/plastic_boss_core.py
+msgid "Alignment Diameter"
+msgstr "अलाइनमेंट का डायमीटर"
+
+#: fission180/plastic_boss_core.py
+msgid "Alignment Draft Angle"
+msgstr "अलाइनमेंट का ड्राफ़्ट कोण"
+
+#: fission180/plastic_boss_core.py
+msgid "Alignment Root Radius"
+msgstr "अलाइनमेंट का रूट रेडियस"
+
+#: fission180/plastic_boss_core.py
+msgid "Alignment Tip Radius"
+msgstr "अलाइनमेंट का टिप रेडियस"
+
+#: fission180/plastic_boss_core.py
+msgid "Chamfer Angle"
+msgstr "चैम्फ़र कोण"
+
+#: fission180/plastic_boss_core.py
+msgid "Cut Size"
+msgstr "कट का साइज़"
+
+#: fission180/plastic_boss_core.py
+#: fission180/plastic_core.py
+#: fission180/plastic_rest_ui.py
+#: fission180/plastic_snap_core.py
+msgid "Draft Angle"
+msgstr "ड्राफ़्ट कोण"
+
+#: fission180/plastic_boss_core.py
+msgid "Fastener: a Flat (countersunk) head needs a countersink: set Side 1's Hole Type to Countersink, or pick another head type."
+msgstr "फ़ास्टनर: सपाट (काउंटरसंक) हेड के लिए काउंटरसिंक चाहिए: साइड 1 के “होल का प्रकार” में “काउंटरसिंक” चुनें, या हेड का कोई दूसरा प्रकार चुनें।"
+
+#: fission180/plastic_boss_core.py
+msgid "Fastener: Side 1 is blank (no hole), there is no screw to place."
+msgstr "फ़ास्टनर: साइड 1 बिना होल की है, इसलिए लगाने के लिए कोई स्क्रू नहीं है।"
+
+#: fission180/plastic_boss_core.py
+msgid "Fastener: the length cannot be negative (0 = auto)."
+msgstr "फ़ास्टनर: लंबाई 0 से कम नहीं हो सकती (0 = ऑटो)।"
+
+#: fission180/plastic_boss_core.py
+msgid "Fastener: the length must be a number (0 = auto)."
+msgstr "फ़ास्टनर: लंबाई एक संख्या होनी चाहिए (0 = ऑटो)।"
+
+#: fission180/plastic_boss_core.py
+#: fission180/plastic_boss_ui.py
+msgid "Hole Depth"
+msgstr "होल की गहराई"
+
+#: fission180/plastic_boss_core.py
+msgid "Hole Draft Angle"
+msgstr "होल का ड्राफ़्ट कोण"
+
+#: fission180/plastic_boss_core.py
+msgid "Hole End Radius"
+msgstr "होल के अंत का रेडियस"
+
+#: fission180/plastic_boss_core.py
+msgid "Hole Start Radius"
+msgstr "होल की शुरुआत का रेडियस"
+
+#: fission180/plastic_boss_core.py
+msgid "Major Depth"
+msgstr "मेजर गहराई"
+
+#: fission180/plastic_boss_core.py
+msgid "Major Diameter"
+msgstr "मेजर डायमीटर"
+
+#: fission180/plastic_boss_core.py
+msgid "Major Draft Angle"
+msgstr "मेजर ड्राफ़्ट कोण"
+
+#: fission180/plastic_boss_core.py
+msgid "Major Root Radius"
+msgstr "मेजर रूट रेडियस"
+
+#: fission180/plastic_boss_core.py
+msgid "Major Tip Radius"
+msgstr "मेजर टिप रेडियस"
+
+#: fission180/plastic_boss_core.py
+msgid "Offset Clearance"
+msgstr "ऑफ़सेट क्लियरेंस"
+
+#: fission180/plastic_boss_core.py
+msgid "Outer Diameter"
+msgstr "बाहरी डायमीटर"
+
+#: fission180/plastic_boss_core.py
+msgid "Outer Draft Angle"
+msgstr "बाहरी ड्राफ़्ट कोण"
+
+#: fission180/plastic_boss_core.py
+msgid "Rib Length"
+msgstr "रिब की लंबाई"
+
+#: fission180/plastic_boss_core.py
+#: fission180/plastic_lip_core.py
+msgid "Root Radius"
+msgstr "रूट रेडियस"
+
+#: fission180/plastic_boss_core.py
+msgid "Side {side}: {option} must be a number"
+msgstr "साइड {side}: “{option}” का मान एक संख्या होना चाहिए"
+
+#: fission180/plastic_boss_core.py
+msgid "Step Offset"
+msgstr "स्टेप ऑफ़सेट"
+
+#: fission180/plastic_boss_core.py
+#: fission180/plastic_lip_core.py
+msgid "Tip Radius"
+msgstr "टिप रेडियस"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: draft angles must be 0-30 degrees."
+msgstr "{name}: ड्राफ़्ट कोण 0-30 डिग्री होने चाहिए।"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: every rib is suppressed: switch the ribs off."
+msgstr "{name}: सभी रिब सप्रेस की हुई हैं: रिब बंद कर दें।"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: rib sizes cannot be negative."
+msgstr "{name}: रिब के साइज़ 0 से कम नहीं हो सकते।"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the alignment recess must be narrower than the boss ({recess} mm across, the boss {boss} mm): make the Alignment Diameter smaller or set the Step Type to None."
+msgstr "{name}: अलाइनमेंट का रिसेस बॉस से पतला होना चाहिए (रिसेस की चौड़ाई {recess} mm, बॉस की {boss} mm): “अलाइनमेंट का डायमीटर” छोटा करें या “स्टेप का प्रकार” में “कोई नहीं” चुनें।"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the alignment recess must be wider than the hole."
+msgstr "{name}: अलाइनमेंट का रिसेस होल से चौड़ा होना चाहिए।"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the alignment spigot must be wider than the hole."
+msgstr "{name}: अलाइनमेंट का स्पिगट होल से चौड़ा होना चाहिए।"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the alignment step needs a diameter and a depth."
+msgstr "{name}: अलाइनमेंट के स्टेप के लिए डायमीटर और गहराई चाहिए।"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the counterbore diameter must be larger than the hole diameter."
+msgstr "{name}: काउंटरबोर का डायमीटर होल के डायमीटर से बड़ा होना चाहिए।"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the countersink angle must be 10-170 degrees."
+msgstr "{name}: काउंटरसिंक का कोण 10-170 डिग्री होना चाहिए।"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the countersink diameter must be larger than the hole diameter."
+msgstr "{name}: काउंटरसिंक का डायमीटर होल के डायमीटर से बड़ा होना चाहिए।"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the hole ({hole} mm) must be smaller than the outer diameter ({diameter} mm)."
+msgstr "{name}: होल ({hole} mm) बाहरी डायमीटर ({diameter} mm) से छोटा होना चाहिए।"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the hole diameter must be more than 0."
+msgstr "{name}: होल का डायमीटर 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the outer diameter must be more than 0."
+msgstr "{name}: बाहरी डायमीटर 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the rib length (from the boss axis) must reach past the boss (more than {radius} mm)."
+msgstr "{name}: रिब की लंबाई (बॉस के एक्सिस से) बॉस के बाहर तक जानी चाहिए ({radius} mm से ज़्यादा)।"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the rib thickness must be more than 0."
+msgstr "{name}: रिब की मोटाई 0 से ज़्यादा होनी चाहिए।"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the ribs need a quantity of 1 or more."
+msgstr "{name}: रिब की संख्या 1 या ज़्यादा होनी चाहिए।"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the ribs' total angle must be 0-360 degrees."
+msgstr "{name}: रिब का कुल कोण 0-360 डिग्री होना चाहिए।"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: {option} cannot be negative."
+msgstr "{name}: “{option}” का मान 0 से कम नहीं हो सकता।"
+
+#: fission180/plastic_boss_fastener.py
+msgid "A fastener needs the head side (Side 1) of the boss."
+msgstr "फ़ास्टनर के लिए बॉस की हेड वाली साइड (साइड 1) चाहिए।"
+
+#: fission180/plastic_boss_fastener.py
+msgid "Side 1 is blank (no hole): there is no screw to place."
+msgstr "साइड 1 बिना होल की है: लगाने के लिए कोई स्क्रू नहीं है।"
+
+#: fission180/plastic_boss_fastener.py
+msgid "The boss of this fastener is gone."
+msgstr "इस फ़ास्टनर का बॉस अब नहीं है।"
+
+#: fission180/plastic_boss_fastener.py
+msgid "The fastener has no length: type a Length."
+msgstr "फ़ास्टनर की कोई लंबाई नहीं है: “लंबाई” लिखें।"
+
+#: fission180/plastic_boss_fastener.py
+msgid "The fastener is shorter than its head: make it longer."
+msgstr "फ़ास्टनर अपने हेड से छोटा है: इसे लंबा करें।"
+
+#: fission180/plastic_boss_fastener.py
+msgid "The fastener length cannot be negative (0 = auto)."
+msgstr "फ़ास्टनर की लंबाई 0 से कम नहीं हो सकती (0 = ऑटो)।"
+
+#: fission180/plastic_boss_ui.py
+msgid "A simple screw at every boss, in a new component"
+msgstr "हर बॉस पर एक सादा स्क्रू, नए कंपोनेंट में"
+
+#: fission180/plastic_boss_ui.py
+msgid "Blank (no hole)"
+msgstr "खाली (बिना होल)"
+
+#: fission180/plastic_boss_ui.py
+#: fission180/ribbon_config.py
+msgid "Boss"
+msgstr "बॉस"
+
+#: fission180/plastic_boss_ui.py
+msgid "Boss needs a part: make the enclosure (and its lid) first."
+msgstr "“बॉस” के लिए पार्ट चाहिए: पहले एनक्लोज़र (और उसका ढक्कन) बनाएँ।"
+
+#: fission180/plastic_boss_ui.py
+msgid "By Length"
+msgstr "लंबाई से"
+
+#: fission180/plastic_boss_ui.py
+msgid "Click the body Side {side} joins."
+msgstr "उस बॉडी पर क्लिक करें जिससे साइड {side} जुड़ती है।"
+
+#: fission180/plastic_boss_ui.py
+msgid "Constant Diameter"
+msgstr "एक जैसा डायमीटर"
+
+#: fission180/plastic_boss_ui.py
+msgid "Constant Thickness (Fission 180 extra)"
+msgstr "एक जैसी मोटाई (Fission 180 की अतिरिक्त सुविधा)"
+
+#: fission180/plastic_boss_ui.py
+msgid "Create Component (screws)"
+msgstr "कंपोनेंट बनाएँ (स्क्रू)"
+
+#: fission180/plastic_boss_ui.py
+msgid "Each Rib"
+msgstr "हर रिब"
+
+#: fission180/plastic_boss_ui.py
+msgid "Edit the ribs of"
+msgstr "किसकी रिब एडिट करें"
+
+#: fission180/plastic_boss_ui.py
+msgid "Fastener"
+msgstr "फ़ास्टनर"
+
+#: fission180/plastic_boss_ui.py
+msgid "Flat (countersunk)"
+msgstr "सपाट (काउंटरसंक)"
+
+#: fission180/plastic_boss_ui.py
+msgid "Floor Thickness"
+msgstr "तले की मोटाई"
+
+#: fission180/plastic_boss_ui.py
+msgid "From Bottom"
+msgstr "नीचे से"
+
+#: fission180/plastic_boss_ui.py
+msgid "From Top"
+msgstr "ऊपर से"
+
+#: fission180/plastic_boss_ui.py
+msgid "Head Type"
+msgstr "हेड का प्रकार"
+
+#: fission180/plastic_boss_ui.py
+msgctxt "a screw's head"
+msgid "Hex"
+msgstr "हेक्स"
+
+#: fission180/plastic_boss_ui.py
+msgid "Hex Washer"
+msgstr "हेक्स वॉशर"
+
+#: fission180/plastic_boss_ui.py
+msgid "Hole Extent"
+msgstr "होल का विस्तार"
+
+#: fission180/plastic_boss_ui.py
+msgctxt "a boss's alignment step: a recess in its tip"
+msgid "In"
+msgstr "अंदर"
+
+#: fission180/plastic_boss_ui.py
+msgid "Length (0 = Auto)"
+msgstr "लंबाई (0 = ऑटो)"
+
+#: fission180/plastic_boss_ui.py
+msgid "Make the part first, then sketch points on its parting plane."
+msgstr "पहले पार्ट बनाएँ, फिर उसके पार्टिंग प्लेन पर पॉइंट स्केच करें।"
+
+#: fission180/plastic_boss_ui.py
+msgid "Make this side"
+msgstr "यह साइड बनाएँ"
+
+#: fission180/plastic_boss_ui.py
+msgid "Material Under Head"
+msgstr "हेड के नीचे का मटीरियल"
+
+#: fission180/plastic_boss_ui.py
+msgid "no body"
+msgstr "कोई बॉडी नहीं"
+
+#: fission180/plastic_boss_ui.py
+msgid "Offset Position"
+msgstr "ऑफ़सेट पोज़ीशन"
+
+#: fission180/plastic_boss_ui.py
+#: fission180/plastic_rest_ui.py
+#: fission180/plastic_rules_ui.py
+#: fission180/sheetmetal_flange_ui.py
+msgid "Open or create a design first."
+msgstr "पहले कोई डिज़ाइन खोलें या बनाएँ।"
+
+#: fission180/plastic_boss_ui.py
+msgctxt "a boss's alignment step: a spigot on its tip"
+msgid "Out"
+msgstr "बाहर"
+
+#: fission180/plastic_boss_ui.py
+msgctxt "a screw's head"
+msgid "Pan"
+msgstr "पैन"
+
+#: fission180/plastic_boss_ui.py
+msgid "Pick the boss points."
+msgstr "बॉस के पॉइंट चुनें।"
+
+#: fission180/plastic_boss_ui.py
+#: fission180/plastic_rest_ui.py
+msgid "Plastic rule: {rule}"
+msgstr "प्लास्टिक रूल: {rule}"
+
+#: fission180/plastic_boss_ui.py
+#: fission180/plastic_rest_ui.py
+#: fission180/ribbon_config.py
+msgid "Rest"
+msgstr "रेस्ट"
+
+#: fission180/plastic_boss_ui.py
+msgid "Rib {number}"
+msgstr "रिब {number}"
+
+#: fission180/plastic_boss_ui.py
+msgid "Ribs"
+msgstr "रिब"
+
+#: fission180/plastic_boss_ui.py
+msgid "Ribs on"
+msgstr "रिब चालू"
+
+#: fission180/plastic_boss_ui.py
+msgctxt "a screw's head"
+msgid "Round"
+msgstr "राउंड"
+
+#: fission180/plastic_boss_ui.py
+msgid "Screw bosses at sketch points on the parting plane: the head side, the thread side, holes, alignment and ribs"
+msgstr "पार्टिंग प्लेन के स्केच पॉइंट पर स्क्रू बॉस: हेड वाली साइड, थ्रेड वाली साइड, होल, अलाइनमेंट और रिब"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side 1 (Head)"
+msgstr "साइड 1 (हेड)"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side 1 (head): {body}"
+msgstr "साइड 1 (हेड): {body}"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side 2 (Thread)"
+msgstr "साइड 2 (थ्रेड)"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side 2 (thread): {body}"
+msgstr "साइड 2 (थ्रेड): {body}"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side {side} Body"
+msgstr "साइड {side} की बॉडी"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side {side} {option}"
+msgstr "साइड {side}: {option}"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side {side}: {rule}"
+msgstr "साइड {side}: {rule}"
+
+#: fission180/plastic_boss_ui.py
+msgid "Step Type"
+msgstr "स्टेप का प्रकार"
+
+#: fission180/plastic_boss_ui.py
+msgid "Swap the head side and the thread side"
+msgstr "हेड वाली और थ्रेड वाली साइड की अदला-बदली करें"
+
+#: fission180/plastic_boss_ui.py
+msgid "The body this side joins: Auto finds the nearest one; click here, then a body"
+msgstr "वह बॉडी जिससे यह साइड जुड़ती है: “ऑटो” सबसे पास वाली ढूँढता है; यहाँ क्लिक करें, फिर किसी बॉडी पर"
+
+#: fission180/plastic_boss_ui.py
+msgid "The boss of these screws is gone."
+msgstr "इन स्क्रू का बॉस अब नहीं है।"
+
+#: fission180/plastic_boss_ui.py
+msgid "The screw's length; 0 = to 0.5 mm above the hole's bottom"
+msgstr "स्क्रू की लंबाई; 0 = होल के तले से 0.5 mm ऊपर तक"
+
+#: fission180/plastic_boss_ui.py
+msgid "The screw's nominal diameter: sets the hole and boss sizes of both sides"
+msgstr "स्क्रू का नॉमिनल डायमीटर: दोनों साइड के होल और बॉस के साइज़ तय करता है"
+
+#: fission180/plastic_boss_ui.py
+msgid "This boss cannot be built: {error}"
+msgstr "यह बॉस नहीं बन सकता: {error}"
+
+#: fission180/plastic_boss_ui.py
+msgid "Thread Diameter"
+msgstr "थ्रेड का डायमीटर"
+
+#: fission180/plastic_boss_ui.py
+msgid "Through"
+msgstr "आर-पार"
+
+#: fission180/plastic_boss_ui.py
+#: fission180/plastic_snap_core.py
+#: fission180/rib_ui.py
+msgid "To Next"
+msgstr "अगले तक"
+
+#: fission180/plastic_boss_ui.py
+#: fission180/plastic_rest_ui.py
+msgid "{rule} (default; no rule assigned)"
+msgstr "{rule} (डिफ़ॉल्ट; कोई रूल नहीं लगाया गया)"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ A boss on a face needs a flat face (or sketch points)."
+msgstr "⚠ फ़ेस पर बॉस के लिए सपाट फ़ेस (या स्केच पॉइंट) चाहिए।"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ A boss sits on sketch points: draw points on the parting plane and click them."
+msgstr "⚠ बॉस स्केच पॉइंट पर बनता है: पार्टिंग प्लेन पर पॉइंट बनाएँ और उन पर क्लिक करें।"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ Click a face of a part's body."
+msgstr "⚠ पार्ट की बॉडी के किसी फ़ेस पर क्लिक करें।"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ Click a sketch point (not a line)."
+msgstr "⚠ किसी स्केच पॉइंट पर क्लिक करें (लाइन पर नहीं)।"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ Click a solid body for Side {side}."
+msgstr "⚠ साइड {side} के लिए किसी सॉलिड बॉडी पर क्लिक करें।"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ Pick the boss points first (sketch points)."
+msgstr "⚠ पहले बॉस के पॉइंट चुनें (स्केच पॉइंट)।"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ The points must be in one sketch. Clear the box to start with another one."
+msgstr "⚠ सभी पॉइंट एक ही स्केच में होने चाहिए। दूसरे स्केच से शुरू करने के लिए फ़ील्ड साफ़ करें।"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ The points of one boss must lie on one face."
+msgstr "⚠ एक बॉस के सभी पॉइंट एक ही फ़ेस पर होने चाहिए।"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ The thread diameter must be more than 0.1 mm."
+msgstr "⚠ थ्रेड का डायमीटर 0.1 mm से ज़्यादा होना चाहिए।"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ This boss cannot be built."
+msgstr "⚠ यह बॉस नहीं बन सकता।"
+
+#: fission180/plastic_core.py
+msgid "Acetal"
+msgstr "एसीटल"
+
+#: fission180/plastic_core.py
+msgid "Acrylic"
+msgstr "ऐक्रेलिक"
+
+#: fission180/plastic_core.py
+msgid "Default (in)"
+msgstr "डिफ़ॉल्ट (in)"
+
+#: fission180/plastic_core.py
+msgid "Default (mm)"
+msgstr "डिफ़ॉल्ट (mm)"
+
+#: fission180/plastic_core.py
+msgid "draft angles must be under 45 degrees"
+msgstr "ड्राफ़्ट कोण 45 डिग्री से कम होने चाहिए"
+
+#: fission180/plastic_core.py
+msgid "Knife Edge Threshold"
+msgstr "चाकू जैसी एज की सीमा"
+
+#: fission180/plastic_core.py
+msgid "Maximum Thickness"
+msgstr "अधिकतम मोटाई"
+
+#: fission180/plastic_core.py
+msgid "Minimum Draft Angle"
+msgstr "न्यूनतम ड्राफ़्ट कोण"
+
+#: fission180/plastic_core.py
+msgid "Minimum Thickness"
+msgstr "न्यूनतम मोटाई"
+
+#: fission180/plastic_core.py
+msgid "Nominal Radius"
+msgstr "नॉमिनल रेडियस"
+
+#: fission180/plastic_core.py
+msgid "Nylon 6/6"
+msgstr "नायलॉन 6/6"
+
+#: fission180/plastic_core.py
+msgid "Polyethylene HD"
+msgstr "पॉलीइथिलीन HD"
+
+#: fission180/plastic_core.py
+msgid "Polystyrene (HI)"
+msgstr "पॉलीस्टाइरीन (HI)"
+
+#: fission180/plastic_core.py
+msgid "Reveal Height"
+msgstr "रिवील की ऊँचाई"
+
+#: fission180/plastic_core.py
+msgid "the thickness range's minimum is above its maximum"
+msgstr "मोटाई की सीमा का न्यूनतम मान उसके अधिकतम मान से ज़्यादा है"
+
+#: fission180/plastic_core.py
+msgid "Thickness cannot use Thickness: type a number, such as 2"
+msgstr "“मोटाई” में Thickness का इस्तेमाल नहीं हो सकता: कोई संख्या लिखें, जैसे 2"
+
+#: fission180/plastic_core.py
+#: fission180/sheetmetal_core.py
+msgid "Thickness must be more than 0"
+msgstr "मोटाई 0 से ज़्यादा होनी चाहिए"
+
+#: fission180/plastic_core.py
+msgid "Thickness must lie within the thickness range"
+msgstr "मोटाई उसकी तय सीमा के अंदर होनी चाहिए"
+
+#: fission180/plastic_core.py
+msgid "Thickness Variation (%)"
+msgstr "मोटाई में अंतर (%)"
+
+#: fission180/plastic_core.py
+#: fission180/sheetmetal_core.py
+msgid "Thickness: {error}"
+msgstr "मोटाई: {error}"
+
+#: fission180/plastic_core.py
+msgid "units must be mm or in"
+msgstr "यूनिट mm या in होनी चाहिए"
+
+#: fission180/plastic_core.py
+msgid "{angle} deg"
+msgstr "{angle} डिग्री"
+
+#: fission180/plastic_core.py
+msgid "{label} cannot be negative"
+msgstr "“{label}” का मान 0 से कम नहीं हो सकता"
+
+#: fission180/plastic_lip.py
+msgid "A Lip needs a part: make the part first."
+msgstr "“लिप” के लिए पार्ट चाहिए: पहले पार्ट बनाएँ।"
+
+#: fission180/plastic_lip.py
+msgid "Drafts on an open chain could not be built ({error}): set the drafts to 0 or pick the whole loop."
+msgstr "खुली चेन पर ड्राफ़्ट नहीं बन सके ({error}): ड्राफ़्ट को 0 पर सेट करें या पूरा लूप चुनें।"
+
+#: fission180/plastic_lip.py
+msgid "Edge {edge} is gone after an earlier change: edit the Lip and pick the edges again."
+msgstr "एज {edge} पहले के किसी चरण में बदलाव के बाद नहीं रही: “लिप” को एडिट करें और एज फिर से चुनें।"
+
+#: fission180/plastic_lip.py
+msgid "Face Guide follows the wall beside the edges, and these walls lean by different angles ({least} to {most} degrees): use Pull Direction, or pick edges along walls of one draft."
+msgstr "“फ़ेस गाइड” एज के बगल की दीवार के साथ चलता है, और ये दीवारें अलग-अलग कोण पर झुकी हैं ({least} से {most} डिग्री): “पुल डायरेक्शन” इस्तेमाल करें, या एक ही ड्राफ़्ट वाली दीवारों की एज चुनें।"
+
+#: fission180/plastic_lip.py
+msgid "Face Guide needs the wall beside the edges: use Pull Direction."
+msgstr "“फ़ेस गाइड” के लिए एज के बगल में दीवार चाहिए: “पुल डायरेक्शन” इस्तेमाल करें।"
+
+#: fission180/plastic_lip.py
+msgid "Groove Width ({width} mm) must be less than the wall ({wall} mm) at the selected edges."
+msgstr "“ग्रूव की चौड़ाई” ({width} mm) चुनी हुई एज पर दीवार ({wall} mm) से कम होनी चाहिए।"
+
+#: fission180/plastic_lip.py
+msgid "Groove Width ({width} mm) must be less than the wall at the selected edges."
+msgstr "“ग्रूव की चौड़ाई” ({width} mm) चुनी हुई एज पर दीवार से कम होनी चाहिए।"
+
+#: fission180/plastic_lip.py
+msgid "Lip And Groove needs the other half touching the rim along the selected edges: no body touches it there (or use Lip alone)."
+msgstr "“लिप और ग्रूव” के लिए दूसरे हिस्से का चुनी हुई एज पर रिम को छूना ज़रूरी है: वहाँ कोई बॉडी उसे नहीं छूती (या अकेला “लिप” इस्तेमाल करें)।"
+
+#: fission180/plastic_lip.py
+#: fission180/plastic_lip_core.py
+msgid "Lip Width ({width} mm) must be less than the wall ({wall} mm) at the selected edges."
+msgstr "“लिप की चौड़ाई” ({width} mm) चुनी हुई एज पर दीवार ({wall} mm) से कम होनी चाहिए।"
+
+#: fission180/plastic_lip.py
+msgid "Lip Width ({width} mm) must be less than the wall at the selected edges."
+msgstr "“लिप की चौड़ाई” ({width} mm) चुनी हुई एज पर दीवार से कम होनी चाहिए।"
+
+#: fission180/plastic_lip.py
+msgid "Pick the edges of the rim where the two halves meet."
+msgstr "रिम की वे एज चुनें जहाँ दोनों हिस्से मिलते हैं।"
+
+#: fission180/plastic_lip.py
+msgid "The drafted section could not be built here ({error}): set the drafts to 0."
+msgstr "ड्राफ़्ट वाला सेक्शन यहाँ नहीं बन सका ({error}): ड्राफ़्ट को 0 पर सेट करें।"
+
+#: fission180/plastic_lip.py
+msgid "The edges do not all lie on the flat face that is to carry the lip."
+msgstr "सभी एज उस सपाट फ़ेस पर नहीं हैं जिस पर लिप बननी है।"
+
+#: fission180/plastic_lip.py
+msgid "The edges must all lie on the flat rim of the body (where the two halves meet), in one plane. Pick the inside edges of the rim."
+msgstr "सभी एज बॉडी के सपाट रिम पर (जहाँ दोनों हिस्से मिलते हैं), एक ही प्लेन में होनी चाहिए। रिम की भीतरी एज चुनें।"
+
+#: fission180/plastic_lip.py
+msgid "The edges must belong to a body."
+msgstr "एज किसी बॉडी की होनी चाहिए।"
+
+#: fission180/plastic_lip.py
+msgid "The face that carries the lip is gone after an earlier change: edit the Lip and pick the edges again."
+msgstr "जिस फ़ेस पर लिप थी वह पहले के किसी चरण में बदलाव के बाद नहीं रहा: “लिप” को एडिट करें और एज फिर से चुनें।"
+
+#: fission180/plastic_lip.py
+msgid "The groove is as wide as the other body's wall (Lip Width and Clearance, {width} mm together): make one of them smaller."
+msgstr "ग्रूव दूसरी बॉडी की दीवार जितना चौड़ा है (“लिप की चौड़ाई” और “क्लियरेंस” मिलाकर {width} mm): दोनों में से एक को कम करें।"
+
+#: fission180/plastic_lip.py
+msgid "The groove would go right through the other body: make Lip Height smaller."
+msgstr "ग्रूव दूसरी बॉडी के आर-पार निकल जाएगा: “लिप की ऊँचाई” कम करें।"
+
+#: fission180/plastic_lip.py
+msgid "The groove would go right through the part: make Groove Depth smaller."
+msgstr "ग्रूव पार्ट के आर-पार निकल जाएगा: “ग्रूव की गहराई” कम करें।"
+
+#: fission180/plastic_lip.py
+msgid "the groove's mouth could not be rounded: try a smaller Root Radius"
+msgstr "ग्रूव का मुँह गोल नहीं हो सका: “रूट रेडियस” का छोटा मान आज़माएँ"
+
+#: fission180/plastic_lip.py
+msgid "The lip could not be joined to the part."
+msgstr "लिप को पार्ट से नहीं जोड़ा जा सका।"
+
+#: fission180/plastic_lip.py
+msgid "The Lip's edges are gone: edit the Lip and pick the rim's edges again."
+msgstr "लिप की एज अब नहीं हैं: “लिप” को एडिट करें और रिम की एज फिर से चुनें।"
+
+#: fission180/plastic_lip.py
+msgid "The picked edges must join end to end into one chain."
+msgstr "चुनी हुई एज सिरे से सिरा मिलाकर एक ही चेन बननी चाहिए।"
+
+#: fission180/plastic_lip.py
+msgid "The picked edges must join end to end into one chain: these make {n} separate one (of {sizes} edges). Pick the outer or the inner outline."
+msgid_plural "The picked edges must join end to end into one chain: these make {n} separate ones (of {sizes} edges). Pick the outer or the inner outline."
+msgstr[0] "चुनी हुई एज सिरे से सिरा मिलाकर एक ही चेन बननी चाहिए: इनसे {n} अलग चेन बनती है ({sizes} एज की)। बाहरी या भीतरी आउटलाइन चुनें।"
+msgstr[1] "चुनी हुई एज सिरे से सिरा मिलाकर एक ही चेन बननी चाहिए: इनसे {n} अलग-अलग चेन बनती हैं ({sizes} एज की)। बाहरी या भीतरी आउटलाइन चुनें।"
+
+#: fission180/plastic_lip.py
+msgid "The pull direction runs along the rim: pick a plane across it."
+msgstr "पुल डायरेक्शन रिम के साथ-साथ चलता है: ऐसा प्लेन चुनें जो उसे काटता हो।"
+
+#: fission180/plastic_lip.py
+msgid "the root radius could not be rounded: try a smaller Root Radius"
+msgstr "रूट रेडियस गोल नहीं हो सका: “रूट रेडियस” का छोटा मान आज़माएँ"
+
+#: fission180/plastic_lip.py
+msgid "the tip radius could not be made: try a smaller one"
+msgstr "टिप रेडियस नहीं बन सका: छोटा रेडियस आज़माएँ"
+
+#: fission180/plastic_lip.py
+msgid "These edges give no flat band: pick edges of the flat rim."
+msgstr "इन एज से कोई सपाट पट्टी नहीं बनती: सपाट रिम की एज चुनें।"
+
+#: fission180/plastic_lip_core.py
+msgid "Choose Lip, Groove or Lip And Groove."
+msgstr "“लिप”, “ग्रूव” या “लिप और ग्रूव” चुनें।"
+
+#: fission180/plastic_lip_core.py
+msgctxt "lip: how far down the free room goes"
+msgid "Clearance Height"
+msgstr "क्लियरेंस की ऊँचाई"
+
+#: fission180/plastic_lip_core.py
+msgid "Face Guide"
+msgstr "फ़ेस गाइड"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_snap_ui.py
+msgid "Groove"
+msgstr "ग्रूव"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_lip_ui.py
+#: fission180/thread_ui.py
+msgid "Groove Depth"
+msgstr "ग्रूव की गहराई"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_lip_ui.py
+msgid "Groove Width"
+msgstr "ग्रूव की चौड़ाई"
+
+#: fission180/plastic_lip_core.py
+msgid "Inner Draft"
+msgstr "भीतरी ड्राफ़्ट"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_lip_ui.py
+#: fission180/ribbon_config.py
+msgid "Lip"
+msgstr "लिप"
+
+#: fission180/plastic_lip_core.py
+msgid "Lip And Groove"
+msgstr "लिप और ग्रूव"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_lip_ui.py
+msgid "Lip Height"
+msgstr "लिप की ऊँचाई"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_lip_ui.py
+msgid "Lip Width"
+msgstr "लिप की चौड़ाई"
+
+#: fission180/plastic_lip_core.py
+msgid "Outer Draft"
+msgstr "बाहरी ड्राफ़्ट"
+
+#: fission180/plastic_lip_core.py
+msgid "Root Radius and Tip Radius together must be less than Lip Height."
+msgstr "“रूट रेडियस” और “टिप रेडियस” मिलाकर “लिप की ऊँचाई” से कम होने चाहिए।"
+
+#: fission180/plastic_lip_core.py
+msgid "The drafts close the groove before its bottom: lower them."
+msgstr "ड्राफ़्ट की वजह से ग्रूव अपने तले से पहले ही बंद हो जाता है: ड्राफ़्ट कम करें।"
+
+#: fission180/plastic_lip_core.py
+msgid "The drafts close the lip before its top: lower them or the Lip Height."
+msgstr "ड्राफ़्ट की वजह से लिप अपने ऊपरी सिरे से पहले ही बंद हो जाती है: ड्राफ़्ट या “लिप की ऊँचाई” कम करें।"
+
+#: fission180/plastic_lip_core.py
+msgid "Tip Radius must be less than half the lip's top width."
+msgstr "“टिप रेडियस” लिप की ऊपरी चौड़ाई के आधे से कम होना चाहिए।"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_snap_core.py
+msgid "{field} cannot be negative."
+msgstr "“{field}” का मान 0 से कम नहीं हो सकता।"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_snap_core.py
+msgid "{field} must be more than 0."
+msgstr "“{field}” का मान 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/plastic_lip_core.py
+msgid "{field} must lie between 0 and 30 degrees."
+msgstr "“{field}” का मान 0 और 30 डिग्री के बीच होना चाहिए।"
+
+#: fission180/plastic_lip_curved.py
+msgid "No lip could be made on this parting line."
+msgstr "इस पार्टिंग लाइन पर कोई लिप नहीं बन सकी।"
+
+#: fission180/plastic_lip_curved.py
+msgid "The clearance does not fit round a corner of these edges: make it smaller."
+msgstr "क्लियरेंस इन एज के किसी कोने पर नहीं बैठता: इसे छोटा करें।"
+
+#: fission180/plastic_lip_curved.py
+msgid "The drafted section could not be built along this parting line: set the drafts to 0."
+msgstr "इस पार्टिंग लाइन पर ड्राफ़्ट वाला सेक्शन नहीं बन सका: ड्राफ़्ट को 0 पर सेट करें।"
+
+#: fission180/plastic_lip_curved.py
+msgid "These edges are on no face of the part: pick them again."
+msgstr "ये एज पार्ट के किसी फ़ेस पर नहीं हैं: इन्हें फिर से चुनें।"
+
+#: fission180/plastic_lip_curved.py
+msgid "These edges give no band on the rim: pick other edges."
+msgstr "इन एज से रिम पर कोई पट्टी नहीं बनती: दूसरी एज चुनें।"
+
+#: fission180/plastic_lip_curved.py
+msgid "This parting line runs straight up beside some of the edges, along the direction the parts come apart: no lip fits there. Make a Lip on each side of it, or pick another Direction."
+msgstr "यह पार्टिंग लाइन कुछ एज के बगल में सीधी ऊपर जाती है, उसी दिशा में जिसमें पार्ट अलग होते हैं: वहाँ लिप नहीं बैठती। उसके दोनों तरफ़ एक-एक लिप बनाएँ, या दूसरी “दिशा” चुनें।"
+
+#: fission180/plastic_lip_ui.py
+msgid "A Lip goes on the rim of a solid body: make the enclosure first."
+msgstr "लिप सॉलिड बॉडी के रिम पर बनती है: पहले एनक्लोज़र बनाएँ।"
+
+#: fission180/plastic_lip_ui.py
+msgid "A lip, a groove, or a lip and its matching groove where the two halves of an enclosure meet"
+msgstr "जहाँ एनक्लोज़र के दो हिस्से मिलते हैं, वहाँ लिप, ग्रूव, या लिप और उससे मेल खाता ग्रूव"
+
+#: fission180/plastic_lip_ui.py
+msgid "Click the inside edges of the rim where the halves meet (or the rim's face)."
+msgstr "जहाँ दोनों हिस्से मिलते हैं, वहाँ रिम की भीतरी एज पर (या रिम के फ़ेस पर) क्लिक करें।"
+
+#: fission180/plastic_lip_ui.py
+#: fission180/plastic_snap_ui.py
+msgid "Found"
+msgstr "मिली हुई"
+
+#: fission180/plastic_lip_ui.py
+msgid "Lip And Groove: the lip on the other body, the groove on this one"
+msgstr "लिप और ग्रूव: लिप दूसरी बॉडी पर, ग्रूव इस पर"
+
+#: fission180/plastic_lip_ui.py
+#: fission180/plastic_snap_ui.py
+msgid "Note: {notes}"
+msgstr "ध्यान दें: {notes}"
+
+#: fission180/plastic_lip_ui.py
+msgid "Other Body"
+msgstr "दूसरी बॉडी"
+
+#: fission180/plastic_lip_ui.py
+msgid "Pick the rim's edges."
+msgstr "रिम की एज चुनें।"
+
+#: fission180/plastic_lip_ui.py
+msgid "Picked direction"
+msgstr "चुनी हुई दिशा"
+
+#: fission180/plastic_lip_ui.py
+#: fission180/plastic_snap_ui.py
+msgid "Plastic rule: {rule} ({material})"
+msgstr "प्लास्टिक रूल: {rule} ({material})"
+
+#: fission180/plastic_lip_ui.py
+msgid "Rim normal"
+msgstr "रिम का नॉर्मल"
+
+#: fission180/plastic_lip_ui.py
+msgid "Swap Lip and Groove"
+msgstr "लिप और ग्रूव की अदला-बदली करें"
+
+#: fission180/plastic_lip_ui.py
+msgid "This lip cannot be built: {error}"
+msgstr "यह लिप नहीं बन सकती: {error}"
+
+#: fission180/plastic_lip_ui.py
+msgid "Wall at the edges: {wall} mm"
+msgstr "एज पर दीवार: {wall} mm"
+
+#: fission180/plastic_lip_ui.py
+msgid "Wall at the edges: {wall} mm; shoulder beside the lip: {shoulder} mm"
+msgstr "एज पर दीवार: {wall} mm; लिप के बगल का शोल्डर: {shoulder} mm"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ A lip runs along edges: click the rim's inside edges."
+msgstr "⚠ लिप एज के साथ चलती है: रिम की भीतरी एज पर क्लिक करें।"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ Click an edge of a body."
+msgstr "⚠ बॉडी की किसी एज पर क्लिक करें।"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ Click the rim's face (a face with an inside edge) or the inside edges."
+msgstr "⚠ रिम के फ़ेस पर (ऐसा फ़ेस जिसकी भीतरी एज हो) या भीतरी एज पर क्लिक करें।"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ Click the solid body that touches the rim."
+msgstr "⚠ उस सॉलिड बॉडी पर क्लिक करें जो रिम को छूती है।"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ Make the enclosure first: a Lip goes on a solid body's rim."
+msgstr "⚠ पहले एनक्लोज़र बनाएँ: लिप सॉलिड बॉडी के रिम पर बनती है।"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ Pick a plane, a flat face or a straight edge for the pull."
+msgstr "⚠ पुल के लिए कोई प्लेन, सपाट फ़ेस या सीधी एज चुनें।"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ Pick the rim's edges first."
+msgstr "⚠ पहले रिम की एज चुनें।"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ That edge was made by the Lip itself: click the rim's edges."
+msgstr "⚠ वह एज खुद लिप से बनी है: रिम की एज पर क्लिक करें।"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ The edges must lie on one body (the Lip's)."
+msgstr "⚠ सभी एज एक ही बॉडी (लिप वाली) पर होनी चाहिए।"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ The edges must lie on one body: clear the box to start on another."
+msgstr "⚠ सभी एज एक ही बॉडी पर होनी चाहिए: दूसरी बॉडी पर शुरू करने के लिए फ़ील्ड साफ़ करें।"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ The other body cannot be the one the edges are on."
+msgstr "⚠ जिस बॉडी पर एज हैं, वही दूसरी बॉडी नहीं हो सकती।"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ This lip cannot be built."
+msgstr "⚠ यह लिप नहीं बन सकती।"
+
+#: fission180/plastic_rest.py
+msgid "A drafted rest needs a profile without holes: set the draft to 0."
+msgstr "ड्राफ़्ट वाले रेस्ट के लिए बिना होल की प्रोफ़ाइल चाहिए: ड्राफ़्ट को 0 पर सेट करें।"
+
+#: fission180/plastic_rest.py
+msgid "A rest needs a body with a solid: make the part first."
+msgstr "रेस्ट के लिए सॉलिड वाली बॉडी चाहिए: पहले पार्ट बनाएँ।"
+
+#: fission180/plastic_rest.py
+msgid "A rest needs a body: make the part first."
+msgstr "रेस्ट के लिए बॉडी चाहिए: पहले पार्ट बनाएँ।"
+
+#: fission180/plastic_rest.py
+msgid "Pick a closed profile of a sketch."
+msgstr "स्केच की कोई बंद प्रोफ़ाइल चुनें।"
+
+#: fission180/plastic_rest.py
+msgid "Select a closed sketch profile for the rest."
+msgstr "रेस्ट के लिए एक बंद स्केच प्रोफ़ाइल चुनें।"
+
+#: fission180/plastic_rest.py
+msgid "The draft angle must be 0-30 degrees."
+msgstr "ड्राफ़्ट कोण 0-30 डिग्री होना चाहिए।"
+
+#: fission180/plastic_rest.py
+msgid "The draft could not be applied to this profile ({error})."
+msgstr "इस प्रोफ़ाइल पर ड्राफ़्ट नहीं लग सका ({error})।"
+
+#: fission180/plastic_rest.py
+msgid "The draft could not be applied to this profile: set it to 0."
+msgstr "इस प्रोफ़ाइल पर ड्राफ़्ट नहीं लग सका: इसे 0 पर सेट करें।"
+
+#: fission180/plastic_rest.py
+msgid "The profile does not lie over the body: draw it on a plane that cuts the part (or flip the side)."
+msgstr "प्रोफ़ाइल बॉडी के ऊपर नहीं है: इसे ऐसे प्लेन पर बनाएँ जो पार्ट को काटता हो (या तरफ़ पलटें)।"
+
+#: fission180/plastic_rest.py
+msgid "The profile is not closed: a rest needs a closed sketch profile."
+msgstr "प्रोफ़ाइल बंद नहीं है: रेस्ट के लिए बंद स्केच प्रोफ़ाइल चाहिए।"
+
+#: fission180/plastic_rest.py
+msgid "The profile is too small for this thickness ({error})."
+msgstr "इस मोटाई के लिए प्रोफ़ाइल बहुत छोटी है ({error})।"
+
+#: fission180/plastic_rest.py
+msgid "The profile is too small for this thickness."
+msgstr "इस मोटाई के लिए प्रोफ़ाइल बहुत छोटी है।"
+
+#: fission180/plastic_rest.py
+msgid "The profiles of a rest must be in one sketch."
+msgstr "एक रेस्ट की सभी प्रोफ़ाइल एक ही स्केच में होनी चाहिए।"
+
+#: fission180/plastic_rest.py
+msgid "The rest could not be joined to the body."
+msgstr "रेस्ट को बॉडी से नहीं जोड़ा जा सका।"
+
+#: fission180/plastic_rest.py
+msgid "Thickness and draft must be numbers."
+msgstr "मोटाई और ड्राफ़्ट संख्याएँ होनी चाहिए।"
+
+#: fission180/plastic_rest_ui.py
+msgid "A flat landing on a curved wall from a closed sketch profile: cuts where the part bulges past the plane, fills where it lies below"
+msgstr "बंद स्केच प्रोफ़ाइल से घुमावदार दीवार पर सपाट जगह: जहाँ पार्ट प्लेन से बाहर उभरता है वहाँ काटता है, जहाँ नीचे रहता है वहाँ भरता है"
+
+#: fission180/plastic_rest_ui.py
+msgid "An existing rest stays in its body: clear the Body box, or make a new rest."
+msgstr "मौजूद रेस्ट अपनी ही बॉडी में रहता है: “बॉडी” फ़ील्ड साफ़ करें, या नया रेस्ट बनाएँ।"
+
+#: fission180/plastic_rest_ui.py
+msgid "Builds in"
+msgstr "किस बॉडी में बनता है"
+
+#: fission180/plastic_rest_ui.py
+msgid "Click the body the rest goes on."
+msgstr "उस बॉडी पर क्लिक करें जिस पर रेस्ट बनना है।"
+
+#: fission180/plastic_rest_ui.py
+msgid "Pick the rest's profile."
+msgstr "रेस्ट की प्रोफ़ाइल चुनें।"
+
+#: fission180/plastic_rest_ui.py
+msgctxt "the step the Rest tool makes, inside a sentence"
+msgid "rest"
+msgstr "रेस्ट"
+
+#: fission180/plastic_rest_ui.py
+msgid "Rest needs a part: make the part first, then sketch the profile."
+msgstr "“रेस्ट” के लिए पार्ट चाहिए: पहले पार्ट बनाएँ, फिर प्रोफ़ाइल स्केच करें।"
+
+#: fission180/plastic_rest_ui.py
+#: fission180/sweep_ui.py
+msgid "Select profile"
+msgstr "प्रोफ़ाइल चुनें"
+
+#: fission180/plastic_rest_ui.py
+msgid "The other side of the sketch plane is the inside of the part"
+msgstr "स्केच प्लेन की दूसरी तरफ़ पार्ट का अंदरूनी हिस्सा है"
+
+#: fission180/plastic_rest_ui.py
+msgid "The profile does not lie over a body."
+msgstr "प्रोफ़ाइल किसी बॉडी के ऊपर नहीं है।"
+
+#: fission180/plastic_rest_ui.py
+msgid "This rest cannot be built: {error}"
+msgstr "यह रेस्ट नहीं बन सकता: {error}"
+
+#: fission180/plastic_rest_ui.py
+msgid "⚠ A rest needs a closed sketch profile."
+msgstr "⚠ रेस्ट के लिए बंद स्केच प्रोफ़ाइल चाहिए।"
+
+#: fission180/plastic_rest_ui.py
+msgid "⚠ Click a solid body for the rest."
+msgstr "⚠ रेस्ट के लिए किसी सॉलिड बॉडी पर क्लिक करें।"
+
+#: fission180/plastic_rest_ui.py
+msgid "⚠ Pick a closed sketch profile first."
+msgstr "⚠ पहले कोई बंद स्केच प्रोफ़ाइल चुनें।"
+
+#: fission180/plastic_rest_ui.py
+msgid "⚠ The profiles must be in one sketch. Clear the box to start with another one."
+msgstr "⚠ सभी प्रोफ़ाइल एक ही स्केच में होनी चाहिए। दूसरे स्केच से शुरू करने के लिए फ़ील्ड साफ़ करें।"
+
+#: fission180/plastic_rules_ui.py
+msgid "Assigned now: none"
+msgstr "अभी लगा हुआ: कोई नहीं"
+
+#: fission180/plastic_rules_ui.py
+msgid "Assigned now: {rule}"
+msgstr "अभी लगा हुआ: {rule}"
+
+#: fission180/plastic_rules_ui.py
+msgid "Click a component (or one of its bodies) to pick it. Rules are assigned to components, never to single bodies."
+msgstr "चुनने के लिए किसी कंपोनेंट (या उसकी किसी बॉडी) पर क्लिक करें। रूल कंपोनेंट पर लगते हैं, अकेली बॉडी पर कभी नहीं।"
+
+#: fission180/plastic_rules_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Copy to Design"
+msgstr "डिज़ाइन में कॉपी करें"
+
+#: fission180/plastic_rules_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Copy to Library"
+msgstr "लाइब्रेरी में कॉपी करें"
+
+#: fission180/plastic_rules_ui.py
+msgid "default"
+msgstr "डिफ़ॉल्ट"
+
+#: fission180/plastic_rules_ui.py
+#: fission180/qt_words.py
+msgid "Discard"
+msgstr "छोड़ दें"
+
+#: fission180/plastic_rules_ui.py
+msgid "Edit Plastic Rule"
+msgstr "प्लास्टिक रूल एडिट करें"
+
+#: fission180/plastic_rules_ui.py
+msgid "Edit Plastic Rule ({place})"
+msgstr "प्लास्टिक रूल एडिट करें ({place})"
+
+#: fission180/plastic_rules_ui.py
+msgid "Fission 180 has no physical material for {material} yet: the bodies keep theirs."
+msgstr "Fission 180 में {material} के लिए अभी कोई फ़िज़िकल मटीरियल नहीं है: बॉडी का मटीरियल वही रहता है।"
+
+#: fission180/plastic_rules_ui.py
+msgid "Give a component a plastic rule: its wall thickness, draft, radius and material become the defaults of the plastic tools"
+msgstr "कंपोनेंट को प्लास्टिक रूल दें: उसकी दीवार की मोटाई, ड्राफ़्ट, रेडियस और मटीरियल प्लास्टिक टूल के डिफ़ॉल्ट बन जाते हैं"
+
+#: fission180/plastic_rules_ui.py
+msgid "in use"
+msgstr "इस्तेमाल में"
+
+#: fission180/plastic_rules_ui.py
+msgid "Make, edit, copy and delete plastic rules, in this design and in your library"
+msgstr "इस डिज़ाइन में और अपनी लाइब्रेरी में प्लास्टिक रूल बनाएँ, एडिट करें, कॉपी करें और हटाएँ"
+
+#: fission180/plastic_rules_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgctxt "a new rule"
+msgid "New"
+msgstr "नया"
+
+#: fission180/plastic_rules_ui.py
+msgid "New Plastic Rule ({place})"
+msgstr "नया प्लास्टिक रूल ({place})"
+
+#: fission180/plastic_rules_ui.py
+msgid "Round every edge of the picked faces or features (or only the edges between two sets), with the plastic rule's nominal radius"
+msgstr "चुने हुए फ़ेस या फ़ीचर की हर एज (या सिर्फ़ दो सेट के बीच की एज) को प्लास्टिक रूल के नॉमिनल रेडियस से गोल करें"
+
+#: fission180/plastic_rules_ui.py
+msgid "Save Rule"
+msgstr "रूल सेव करें"
+
+#: fission180/plastic_rules_ui.py
+msgid "Set As Default"
+msgstr "डिफ़ॉल्ट बनाएँ"
+
+#: fission180/plastic_rules_ui.py
+msgid "The bodies of this component take {material}."
+msgstr "इस कंपोनेंट की बॉडी का मटीरियल {material} हो जाता है।"
+
+#: fission180/plastic_rules_ui.py
+msgid "This design has its own '{name}': the component takes the design's values."
+msgstr "इस डिज़ाइन में अपना “{name}” है: कंपोनेंट डिज़ाइन वाले मान लेता है।"
+
+#: fission180/plastic_rules_ui.py
+msgid "⚠ A rule named '{name}' exists already."
+msgstr "⚠ “{name}” नाम का रूल पहले से मौजूद है।"
+
+#: fission180/plastic_rules_ui.py
+msgid "⚠ Pick a rule from In This Design or the Library."
+msgstr "⚠ “इस डिज़ाइन में” या “लाइब्रेरी” से कोई रूल चुनें।"
+
+#: fission180/plastic_rules_ui.py
+msgid "⚠ The rule needs a name."
+msgstr "⚠ रूल का नाम होना चाहिए।"
+
+#: fission180/plastic_snap.py
+msgid "a hook does not touch the part"
+msgstr "एक हुक पार्ट को नहीं छूता"
+
+#: fission180/plastic_snap.py
+msgid "A Snap Fit needs a part to hold the hook: make the part first."
+msgstr "स्नैप फ़िट में हुक को पकड़ने के लिए पार्ट चाहिए: पहले पार्ट बनाएँ।"
+
+#: fission180/plastic_snap.py
+msgid "No body lies behind the first point to hold the hook: put the sketch on the parting plane against the hook body (or use Flip)."
+msgstr "पहले पॉइंट के पीछे हुक को पकड़ने के लिए कोई बॉडी नहीं है: स्केच को हुक वाली बॉडी से सटे पार्टिंग प्लेन पर रखें (या “पलटें” इस्तेमाल करें)।"
+
+#: fission180/plastic_snap.py
+msgid "Pick a sketch with points on the parting plane."
+msgstr "पार्टिंग प्लेन पर पॉइंट वाला स्केच चुनें।"
+
+#: fission180/plastic_snap.py
+msgid "Snap fit {number}: no part behind the sketch point to hold the hook. Put the point against the hook body, or use Flip or a Distance extent."
+msgstr "स्नैप फ़िट {number}: स्केच पॉइंट के पीछे हुक को पकड़ने के लिए कोई पार्ट नहीं है। पॉइंट को हुक वाली बॉडी से सटाकर रखें, या “पलटें” या “दूरी” वाला विस्तार इस्तेमाल करें।"
+
+#: fission180/plastic_snap.py
+msgid "snap fit {which} left out: no part behind its point"
+msgid_plural "snap fit {which} left out: no part behind their point"
+msgstr[0] "स्नैप फ़िट {which} छोड़ दिया गया: उसके पॉइंट के पीछे कोई पार्ट नहीं है"
+msgstr[1] "स्नैप फ़िट {which} छोड़ दिए गए: उनके पॉइंट के पीछे कोई पार्ट नहीं है"
+
+#: fission180/plastic_snap.py
+msgid "the base fillet ({radius} mm) could not be made there: try a smaller radius"
+msgstr "वहाँ बेस फ़िलेट ({radius} mm) नहीं बन सका: छोटा रेडियस आज़माएँ"
+
+#: fission180/plastic_snap.py
+msgid "the catch of snap fit {which} does not hold: it reaches {reach} mm into the wall, not its {depth}. Move the point {move} mm toward the wall (a point is the middle of the beam's catch side)"
+msgstr "स्नैप फ़िट {which} का कैच नहीं पकड़ता: वह दीवार में {depth} की जगह सिर्फ़ {reach} mm जाता है। पॉइंट को दीवार की ओर {move} mm खिसकाएँ (पॉइंट बीम की कैच वाली साइड का बीच होता है)"
+
+#: fission180/plastic_snap.py
+msgid "the hook of snap fit {which} runs into this body: shorten Beam Length or move the point"
+msgstr "स्नैप फ़िट {which} का हुक इस बॉडी से टकराता है: “बीम की लंबाई” कम करें या पॉइंट खिसकाएँ"
+
+#: fission180/plastic_snap.py
+msgid "The hooks could not be joined to the part."
+msgstr "हुक को पार्ट से नहीं जोड़ा जा सका।"
+
+#: fission180/plastic_snap.py
+msgid "The points picked for this Snap Fit are gone from {sketch}: edit the Snap Fit and pick points."
+msgstr "इस स्नैप फ़िट के लिए चुने हुए पॉइंट {sketch} में अब नहीं हैं: “स्नैप फ़िट” को एडिट करें और पॉइंट चुनें।"
+
+#: fission180/plastic_snap.py
+msgid "The sketch has no points: add sketch points where the snap fits go."
+msgstr "स्केच में कोई पॉइंट नहीं है: जहाँ स्नैप फ़िट चाहिए वहाँ स्केच पॉइंट जोड़ें।"
+
+#: fission180/plastic_snap.py
+msgid "The Snap Fit's sketch is gone: edit the Snap Fit and pick a sketch."
+msgstr "स्नैप फ़िट का स्केच अब नहीं है: “स्नैप फ़िट” को एडिट करें और कोई स्केच चुनें।"
+
+#: fission180/plastic_snap.py
+msgid "{label} has no solid here for the step to act on."
+msgstr "“{label}” में यहाँ कोई सॉलिड नहीं है जिस पर यह चरण काम करे।"
+
+#: fission180/plastic_snap.py
+msgid "{lead} cannot be applied to {label}: {error}"
+msgstr "“{lead}” को “{label}” पर लागू नहीं किया जा सकता: {error}"
+
+#: fission180/plastic_snap.py
+msgid "{missed} of {count} snap fits found nothing of this body to cut the groove in"
+msgstr "{count} में से {missed} स्नैप फ़िट को इस बॉडी में ग्रूव काटने की जगह नहीं मिली"
+
+#: fission180/plastic_snap.py
+msgid "{missed} of {count} snap fits found nothing of this body to stand the loop on"
+msgstr "{count} में से {missed} स्नैप फ़िट को इस बॉडी में लूप खड़ा करने की जगह नहीं मिली"
+
+#: fission180/plastic_snap_core.py
+msgctxt "how a snap fit is turned: all the same way"
+msgid "Aligned"
+msgstr "अलाइन्ड"
+
+#: fission180/plastic_snap_core.py
+msgid "Base Fillet Radius"
+msgstr "बेस फ़िलेट रेडियस"
+
+#: fission180/plastic_snap_core.py
+#: fission180/plastic_snap_ui.py
+msgid "Beam Length"
+msgstr "बीम की लंबाई"
+
+#: fission180/plastic_snap_core.py
+#: fission180/plastic_snap_ui.py
+msgid "Beam Width"
+msgstr "बीम की चौड़ाई"
+
+#: fission180/plastic_snap_core.py
+#: fission180/plastic_snap_ui.py
+msgid "Catch Depth"
+msgstr "कैच की गहराई"
+
+#: fission180/plastic_snap_core.py
+msgid "Catch Length"
+msgstr "कैच की लंबाई"
+
+#: fission180/plastic_snap_core.py
+msgid "Catch Length ({length} mm) is shorter than the lead-in ramp ({ramp} mm at {angle} degrees): make the catch longer or raise the Insertion Angle."
+msgstr "“कैच की लंबाई” ({length} mm) लीड-इन रैंप से कम है ({angle} डिग्री पर {ramp} mm): कैच लंबा करें या “इंसर्शन कोण” बढ़ाएँ।"
+
+#: fission180/plastic_snap_core.py
+msgid "Choose a snap fit type."
+msgstr "स्नैप फ़िट का प्रकार चुनें।"
+
+#: fission180/plastic_snap_core.py
+msgid "Distance must be more than 0 for a Distance extent."
+msgstr "“दूरी” वाले विस्तार के लिए “दूरी” 0 से ज़्यादा होनी चाहिए।"
+
+#: fission180/plastic_snap_core.py
+msgid "Draft Angle must lie between 0 and 30 degrees."
+msgstr "“ड्राफ़्ट कोण” 0 और 30 डिग्री के बीच होना चाहिए।"
+
+#: fission180/plastic_snap_core.py
+msgid "Hook and Loop"
+msgstr "हुक और लूप"
+
+#: fission180/plastic_snap_core.py
+msgid "Independent"
+msgstr "अलग-अलग"
+
+#: fission180/plastic_snap_core.py
+msgid "Insertion Angle"
+msgstr "इंसर्शन कोण"
+
+#: fission180/plastic_snap_core.py
+msgid "Insertion Angle must lie between 0 and 90 degrees."
+msgstr "“इंसर्शन कोण” 0 और 90 डिग्री के बीच होना चाहिए।"
+
+#: fission180/plastic_snap_core.py
+msgid "Loop Thickness"
+msgstr "लूप की मोटाई"
+
+#: fission180/plastic_snap_core.py
+#: fission180/surface_core.py
+msgid "Manual"
+msgstr "मैनुअल"
+
+#: fission180/plastic_snap_core.py
+msgid "Parallel Hook and Groove"
+msgstr "पैरेलल हुक और ग्रूव"
+
+#: fission180/plastic_snap_core.py
+msgid "Perpendicular Hook and Groove"
+msgstr "परपेंडिकुलर हुक और ग्रूव"
+
+#: fission180/plastic_snap_core.py
+msgid "Retention Angle"
+msgstr "रिटेंशन कोण"
+
+#: fission180/plastic_snap_core.py
+msgid "Retention Angle must be more than 0 and at most 90 degrees."
+msgstr "“रिटेंशन कोण” 0 से ज़्यादा और ज़्यादा से ज़्यादा 90 डिग्री होना चाहिए।"
+
+#: fission180/plastic_snap_core.py
+msgid "Strain at the root {strain} % is above the {allowable} % {material} allows: make the beam longer or thinner, or the catch shallower."
+msgstr "जड़ पर स्ट्रेन {strain}% है, जो {material} की सीमा {allowable}% से ज़्यादा है: बीम को लंबा या पतला करें, या कैच की गहराई कम करें।"
+
+#: fission180/plastic_snap_core.py
+msgid "Strain at the root: {strain} %"
+msgstr "जड़ पर स्ट्रेन: {strain}%"
+
+#: fission180/plastic_snap_core.py
+msgid "Strain at the root: {strain} % ({material} allows {allowable} %)"
+msgstr "जड़ पर स्ट्रेन: {strain}% ({material} के लिए सीमा {allowable}%)"
+
+#: fission180/plastic_snap_core.py
+msgid "The catch does not fit on the beam: make Beam Length longer than Catch Length ({length} mm with the retention face)."
+msgstr "कैच बीम पर नहीं समाता: “बीम की लंबाई” को “कैच की लंबाई” से ज़्यादा रखें (रिटेंशन फ़ेस के साथ {length} mm)।"
+
+#: fission180/plastic_snap_core.py
+msgid "The Draft Angle narrows the beam to nothing: lower it or widen the beam."
+msgstr "“ड्राफ़्ट कोण” बीम को पतला करते-करते खत्म कर देता है: इसे कम करें या बीम चौड़ी करें।"
+
+#: fission180/plastic_snap_core.py
+msgid "Thickness at Catch"
+msgstr "कैच पर मोटाई"
+
+#: fission180/plastic_snap_core.py
+#: fission180/plastic_snap_ui.py
+msgid "Thickness at Root"
+msgstr "जड़ पर मोटाई"
+
+#: fission180/plastic_snap_ui.py
+msgid "(none found)"
+msgstr "(कुछ नहीं मिला)"
+
+#: fission180/plastic_snap_ui.py
+msgid "(off)"
+msgstr "(बंद)"
+
+#: fission180/plastic_snap_ui.py
+msgid "Align To"
+msgstr "किससे अलाइन करें"
+
+#: fission180/plastic_snap_ui.py
+msgid "Aligned: the catches face the middle of the points"
+msgstr "अलाइन्ड: कैच पॉइंट के बीच की ओर रहते हैं"
+
+#: fission180/plastic_snap_ui.py
+msgid "Angles"
+msgstr "कोण"
+
+#: fission180/plastic_snap_ui.py
+msgid "Cantilever snap fits at sketch points between two bodies: the hook on one, the groove, slot or loop it catches on the other"
+msgstr "दो बॉडी के बीच स्केच पॉइंट पर कैंटिलीवर स्नैप फ़िट: हुक एक पर, और जिस ग्रूव, स्लॉट या लूप में वह अटकता है वह दूसरी पर"
+
+#: fission180/plastic_snap_ui.py
+msgid "Click a sketch with points on the parting plane (Manual: click the points)."
+msgstr "पार्टिंग प्लेन पर पॉइंट वाले स्केच पर क्लिक करें (“मैनुअल”: पॉइंट पर क्लिक करें)।"
+
+#: fission180/plastic_snap_ui.py
+msgid "Face In"
+msgstr "अंदर की ओर"
+
+#: fission180/plastic_snap_ui.py
+msgid "Hide Other Body"
+msgstr "दूसरी बॉडी छिपाएँ"
+
+#: fission180/plastic_snap_ui.py
+msgid "Hook"
+msgstr "हुक"
+
+#: fission180/plastic_snap_ui.py
+msgid "Hook Body"
+msgstr "हुक वाली बॉडी"
+
+#: fission180/plastic_snap_ui.py
+msgid "Hook Undercut"
+msgstr "हुक अंडरकट"
+
+#: fission180/plastic_snap_ui.py
+msgid "Independent: one angle per snap fit, in order (degrees)"
+msgstr "अलग-अलग: हर स्नैप फ़िट का एक कोण, क्रम से (डिग्री)"
+
+#: fission180/plastic_snap_ui.py
+msgctxt "a snap fit's frame"
+msgid "Loop"
+msgstr "लूप"
+
+#: fission180/plastic_snap_ui.py
+msgid "Manual: click the sketch's points one by one."
+msgstr "मैनुअल: स्केच के पॉइंट पर एक-एक करके क्लिक करें।"
+
+#: fission180/plastic_snap_ui.py
+msgid "Middle of the points"
+msgstr "पॉइंट के बीच में"
+
+#: fission180/plastic_snap_ui.py
+msgid "no body found in front of the catches for the groove: click it in the Body box, or use Flip"
+msgstr "ग्रूव के लिए कैच के सामने कोई बॉडी नहीं मिली: “बॉडी” फ़ील्ड में जाकर उस पर क्लिक करें, या “पलटें” इस्तेमाल करें"
+
+#: fission180/plastic_snap_ui.py
+msgid "no body found in front of the catches for the hook undercut: click it in the Body box, or use Flip"
+msgstr "हुक अंडरकट के लिए कैच के सामने कोई बॉडी नहीं मिली: “बॉडी” फ़ील्ड में जाकर उस पर क्लिक करें, या “पलटें” इस्तेमाल करें"
+
+#: fission180/plastic_snap_ui.py
+msgid "no body found in front of the catches for the loop: click it in the Body box, or use Flip"
+msgstr "लूप के लिए कैच के सामने कोई बॉडी नहीं मिली: “बॉडी” फ़ील्ड में जाकर उस पर क्लिक करें, या “पलटें” इस्तेमाल करें"
+
+#: fission180/plastic_snap_ui.py
+msgid "Pick the snap fits' points."
+msgstr "स्नैप फ़िट के पॉइंट चुनें।"
+
+#: fission180/plastic_snap_ui.py
+msgid "Picked point"
+msgstr "चुना हुआ पॉइंट"
+
+#: fission180/plastic_snap_ui.py
+msgid "Rotation Type"
+msgstr "रोटेशन का प्रकार"
+
+#: fission180/plastic_snap_ui.py
+msgid "See the hooks: the other body hidden while the dialog is open"
+msgstr "हुक देखें: डायलॉग खुला रहने तक दूसरी बॉडी छिपी रहती है"
+
+#: fission180/plastic_snap_ui.py
+msgid "Selection Mode"
+msgstr "चयन का मोड"
+
+#: fission180/plastic_snap_ui.py
+#: fission180/ribbon_config.py
+msgid "Snap Fit"
+msgstr "स्नैप फ़िट"
+
+#: fission180/plastic_snap_ui.py
+msgid "Snap Fit joins two solid bodies: make the two halves first."
+msgstr "“स्नैप फ़िट” दो सॉलिड बॉडी को जोड़ता है: पहले दोनों हिस्से बनाएँ।"
+
+#: fission180/plastic_snap_ui.py
+msgid "The hook on the other side of the sketch plane"
+msgstr "हुक स्केच प्लेन की दूसरी तरफ़"
+
+#: fission180/plastic_snap_ui.py
+msgid "This snap fit cannot be built: {error}"
+msgstr "यह स्नैप फ़िट नहीं बन सकता: {error}"
+
+#: fission180/plastic_snap_ui.py
+msgid "{n} point ({sketch})"
+msgid_plural "{n} points ({sketch})"
+msgstr[0] "{n} पॉइंट ({sketch})"
+msgstr[1] "{n} पॉइंट ({sketch})"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Angles, for example 0, 90, 180: {error}"
+msgstr "⚠ कोण, जैसे 0, 90, 180: {error}"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Click a solid body for the groove, slot or loop."
+msgstr "⚠ ग्रूव, स्लॉट या लूप के लिए किसी सॉलिड बॉडी पर क्लिक करें।"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Click a solid body for the hooks."
+msgstr "⚠ हुक के लिए किसी सॉलिड बॉडी पर क्लिक करें।"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Make the two halves first: Snap Fit joins two solid bodies."
+msgstr "⚠ पहले दोनों हिस्से बनाएँ: “स्नैप फ़िट” दो सॉलिड बॉडी को जोड़ता है।"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Pick a point, an edge or a face to align to: {error}"
+msgstr "⚠ अलाइन करने के लिए कोई पॉइंट, एज या फ़ेस चुनें: {error}"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Pick a sketch with points first."
+msgstr "⚠ पहले पॉइंट वाला कोई स्केच चुनें।"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Snap fits go at sketch points: click a sketch with points on the parting plane."
+msgstr "⚠ स्नैप फ़िट स्केच पॉइंट पर बनते हैं: पार्टिंग प्लेन पर पॉइंट वाले स्केच पर क्लिक करें।"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ That is not a sketch point: click a point."
+msgstr "⚠ वह स्केच पॉइंट नहीं है: किसी पॉइंट पर क्लिक करें।"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ The hooks cannot go on the body that takes the grooves."
+msgstr "⚠ जिस बॉडी में ग्रूव बनते हैं, उस पर हुक नहीं बन सकते।"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ The other body cannot be the hook's own body."
+msgstr "⚠ हुक वाली बॉडी ही दूसरी बॉडी नहीं हो सकती।"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ This snap fit cannot be built."
+msgstr "⚠ यह स्नैप फ़िट नहीं बन सकता।"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ This snap fit's hooks stay on {target}: to put them on {body}, delete this Snap Fit and make a new one (Hook Body)."
+msgstr "⚠ इस स्नैप फ़िट के हुक {target} पर ही रहते हैं: उन्हें {body} पर लगाने के लिए यह स्नैप फ़िट हटाएँ और नया बनाएँ (“हुक वाली बॉडी”)।"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ {obj} has no points: sketch points where the snap fits go."
+msgstr "⚠ “{obj}” में कोई पॉइंट नहीं है: जहाँ स्नैप फ़िट चाहिए वहाँ पॉइंट स्केच करें।"
+
+#: fission180/rip.py
+msgid "a rip point is a vertex or an edge (with an offset)"
+msgstr "रिप पॉइंट कोई वर्टेक्स या एज (ऑफ़सेट के साथ) होता है"
+
+#: fission180/rip.py
+msgid "Along Edge"
+msgstr "एज के साथ"
+
+#: fission180/rip.py
+msgid "Along Edge rips a straight edge where two walls meet"
+msgstr "“एज के साथ” उस सीधी एज को रिप करता है जहाँ दो दीवारें मिलती हैं"
+
+#: fission180/rip.py
+msgid "Between Points"
+msgstr "पॉइंट के बीच"
+
+#: fission180/rip.py
+msgid "pick the edge to rip along"
+msgstr "जिस एज के साथ रिप करना है उसे चुनें"
+
+#: fission180/rip.py
+msgid "pick the face to rip away"
+msgstr "रिप करके हटाने के लिए फ़ेस चुनें"
+
+#: fission180/rip.py
+msgid "pick two points on one face (vertices, or edges with offsets)"
+msgstr "एक ही फ़ेस पर दो पॉइंट चुनें (वर्टेक्स, या ऑफ़सेट के साथ एज)"
+
+#: fission180/rip.py
+msgid "point 2 is not on the same face as point 1"
+msgstr "पॉइंट 2 उसी फ़ेस पर नहीं है जिस पर पॉइंट 1 है"
+
+#: fission180/rip.py
+msgid "Rip needs a sheet metal body before it in the timeline"
+msgstr "रिप के लिए टाइमलाइन में उससे पहले शीट मेटल बॉडी चाहिए"
+
+#: fission180/rip.py
+msgid "Rip needs one sheet metal solid"
+msgstr "रिप के लिए एक शीट मेटल सॉलिड चाहिए"
+
+#: fission180/rip.py
+msgid "Rip works on sheet metal: use Convert to Sheet Metal first"
+msgstr "रिप शीट मेटल पर काम करता है: पहले “शीट मेटल में कन्वर्ट करें” इस्तेमाल करें"
+
+#: fission180/rip.py
+msgid "that edge is not where two faces meet"
+msgstr "इस एज पर दो फ़ेस नहीं मिलते"
+
+#: fission180/rip.py
+msgid "that face could not be ripped: {error}"
+msgstr "उस फ़ेस को रिप नहीं किया जा सका: {error}"
+
+#: fission180/rip.py
+msgid "the gap must be more than 0"
+msgstr "गैप 0 से ज़्यादा होना चाहिए"
+
+#: fission180/rip.py
+msgid "the offset {offset} mm is off {name} ({length} mm long)"
+msgstr "ऑफ़सेट {offset} mm, “{name}” से बाहर है (लंबाई {length} mm)"
+
+#: fission180/rip.py
+msgid "the rip along that fold could not be made"
+msgstr "उस मोड़ पर रिप नहीं बन सका"
+
+#: fission180/rip.py
+msgid "the rip cuts nothing there"
+msgstr "वहाँ रिप से कुछ नहीं कटता"
+
+#: fission180/rip.py
+msgid "the rip line runs into the sheet; pick points on its face"
+msgstr "रिप लाइन शीट के अंदर जाती है; शीट के फ़ेस पर पॉइंट चुनें"
+
+#: fission180/rip.py
+msgid "the rip removes the whole body"
+msgstr "रिप पूरी बॉडी को हटा देता है"
+
+#: fission180/rip.py
+msgid "the rip would cut the body in {n} piece: a rip only opens a closed shape"
+msgid_plural "the rip would cut the body in {n} pieces: a rip only opens a closed shape"
+msgstr[0] "रिप बॉडी को {n} टुकड़े में काट देगा: रिप सिर्फ़ बंद शेप को खोलता है"
+msgstr[1] "रिप बॉडी को {n} टुकड़ों में काट देगा: रिप सिर्फ़ बंद शेप को खोलता है"
+
+#: fission180/rip.py
+msgid "the two rip points are the same point"
+msgstr "दोनों रिप पॉइंट एक ही पॉइंट हैं"
+
+#: fission180/rip.py
+msgid "{gone} is not on the body any more: pick it again"
+msgstr "“{gone}” अब बॉडी पर नहीं है: उसे फिर से चुनें"
+
+#: fission180/rip.py
+msgid "{name} is not on the body any more: pick it again"
+msgstr "“{name}” अब बॉडी पर नहीं है: उसे फिर से चुनें"
+
+#: fission180/rip_ui.py
+msgid "Edit Rip"
+msgstr "रिप एडिट करें"
+
+#: fission180/rip_ui.py
+msgid "Finish the picks first."
+msgstr "पहले चयन पूरा करें।"
+
+#: fission180/rip_ui.py
+msgid "Gap Distance"
+msgstr "गैप की दूरी"
+
+#: fission180/rip_ui.py
+#: fission180/sheetmetal_flange_ui.py
+msgid "Offset 1"
+msgstr "ऑफ़सेट 1"
+
+#: fission180/rip_ui.py
+#: fission180/sheetmetal_flange_ui.py
+msgid "Offset 2"
+msgstr "ऑफ़सेट 2"
+
+#: fission180/rip_ui.py
+msgid "Open a closed sheet (a tube, a box) along a face, an edge or a line"
+msgstr "बंद शीट (ट्यूब, बॉक्स) को फ़ेस, एज या लाइन के साथ काटकर खोलें"
+
+#: fission180/rip_ui.py
+msgid "Pick a straight edge where two walls meet."
+msgstr "ऐसी सीधी एज चुनें जहाँ दो दीवारें मिलती हैं।"
+
+#: fission180/rip_ui.py
+msgid "Pick the face to rip away (a bend or a corner face)."
+msgstr "रिप करके हटाने के लिए फ़ेस चुनें (बेंड या कोने का फ़ेस)।"
+
+#: fission180/rip_ui.py
+msgid "Pick two points on one face (vertices or edges)."
+msgstr "एक ही फ़ेस पर दो पॉइंट चुनें (वर्टेक्स या एज)।"
+
+#: fission180/rip_ui.py
+msgid "Rip works on sheet metal: make a Flange or use Convert to Sheet Metal first."
+msgstr "रिप शीट मेटल पर काम करता है: पहले “फ़्लैंज” बनाएँ या “शीट मेटल में कन्वर्ट करें” इस्तेमाल करें।"
+
+#: fission180/sheetmetal.py
+msgid "'{name}' is used by {bodies}; give those bodies another rule first"
+msgstr "“{name}” इन बॉडी में इस्तेमाल हो रहा है: {bodies}; पहले इन्हें दूसरा रूल दें"
+
+#: fission180/sheetmetal.py
+msgid "no sheet metal rule named '{name}'"
+msgstr "“{name}” नाम का कोई शीट मेटल रूल नहीं है"
+
+#: fission180/sheetmetal_bend.py
+msgid "A bend line has no length."
+msgstr "एक बेंड लाइन की लंबाई शून्य है।"
+
+#: fission180/sheetmetal_bend.py
+msgid "A bend line is gone from its sketch; pick it again."
+msgstr "एक बेंड लाइन अब अपने स्केच में नहीं है; उसे फिर से चुनें।"
+
+#: fission180/sheetmetal_bend.py
+msgid "A bend line is not parallel to the stationary face; sketch the bend lines on that face."
+msgstr "एक बेंड लाइन स्थिर फ़ेस के पैरेलल नहीं है; बेंड लाइनें उसी फ़ेस पर स्केच करें।"
+
+#: fission180/sheetmetal_bend.py
+msgid "a full circle in a strip"
+msgstr "पट्टी में पूरा सर्कल"
+
+#: fission180/sheetmetal_bend.py
+msgid "A hole or notch in the bend zone could not be bent."
+msgstr "बेंड ज़ोन के किसी होल या खाँचे को मोड़ा नहीं जा सका।"
+
+#: fission180/sheetmetal_bend.py
+msgid "Bend lines must be straight sketch lines."
+msgstr "बेंड लाइनें स्केच की सीधी लाइनें होनी चाहिए।"
+
+#: fission180/sheetmetal_bend.py
+msgid "Nothing moves: the bend line is at (or past) the end of the sheet. Move the line or click the stationary face on the other side."
+msgstr "कुछ नहीं हिलता: बेंड लाइन शीट के सिरे पर (या उससे बाहर) है। लाइन को खिसकाएँ या दूसरी तरफ़ के स्थिर फ़ेस पर क्लिक करें।"
+
+#: fission180/sheetmetal_bend.py
+msgid "Nothing stays: click the stationary face on the side to keep."
+msgstr "कुछ स्थिर नहीं रहता: जिस तरफ़ को बनाए रखना है, उस तरफ़ के स्थिर फ़ेस पर क्लिक करें।"
+
+#: fission180/sheetmetal_bend.py
+msgid "Pick a straight edge (curved edges cannot be used here)."
+msgstr "सीधी एज चुनें (घुमावदार एज यहाँ इस्तेमाल नहीं हो सकतीं)।"
+
+#: fission180/sheetmetal_bend.py
+msgid "Pick a top or bottom face of the sheet (a face with the sheet's thickness behind it) as the stationary side."
+msgstr "स्थिर साइड के रूप में शीट का ऊपरी या निचला फ़ेस चुनें (ऐसा फ़ेस जिसके पीछे शीट की मोटाई हो)।"
+
+#: fission180/sheetmetal_bend.py
+msgid "Pick an edge between a top or bottom face and a side face."
+msgstr "ऊपरी या निचले फ़ेस और साइड फ़ेस के बीच की एज चुनें।"
+
+#: fission180/sheetmetal_bend.py
+msgid "Pick an edge where the sheet's face meets its side at 90°."
+msgstr "ऐसी एज चुनें जहाँ शीट का फ़ेस उसकी साइड से 90° पर मिलता है।"
+
+#: fission180/sheetmetal_bend.py
+msgid "Pick one or more sketch lines to bend along."
+msgstr "जिन स्केच लाइनों पर बेंड करना है, उनमें से एक या ज़्यादा चुनें।"
+
+#: fission180/sheetmetal_bend.py
+msgid "Pick the stationary face (a top or bottom face of the sheet)."
+msgstr "स्थिर फ़ेस चुनें (शीट का ऊपरी या निचला फ़ेस)।"
+
+#: fission180/sheetmetal_bend.py
+msgid "That edge is not on a side as thick as the sheet ({thickness} mm); pick an edge of the sheet's outline."
+msgstr "वह एज ऐसी साइड पर नहीं है जो शीट जितनी मोटी हो ({thickness} mm); शीट की आउटलाइन की एज चुनें।"
+
+#: fission180/sheetmetal_bend.py
+msgid "The bend zone crosses something that is not flat sheet (a flange, another bend or a wall). Move the bend line onto a flat part of the sheet."
+msgstr "बेंड ज़ोन किसी ऐसी चीज़ को पार करता है जो सपाट शीट नहीं है (फ़्लैंज, दूसरा बेंड या दीवार)। बेंड लाइन को शीट के सपाट हिस्से पर ले जाएँ।"
+
+#: fission180/sheetmetal_bend.py
+msgid "The bend zone holds an island inside a hole; move the line."
+msgstr "बेंड ज़ोन में होल के अंदर एक अलग टुकड़ा है; लाइन को खिसकाएँ।"
+
+#: fission180/sheetmetal_bend.py
+msgid "The rule's bend relief width must be more than 0."
+msgstr "रूल के बेंड रिलीफ़ की चौड़ाई 0 से ज़्यादा होनी चाहिए।"
+
+#: fission180/sheetmetal_bend.py
+msgid "The stationary face is gone; pick a top or bottom face again."
+msgstr "स्थिर फ़ेस अब नहीं है; ऊपरी या निचला फ़ेस फिर से चुनें।"
+
+#: fission180/sheetmetal_bend.py
+msgid "The stationary face must be flat (a top or bottom face)."
+msgstr "स्थिर फ़ेस सपाट होना चाहिए (ऊपरी या निचला फ़ेस)।"
+
+#: fission180/sheetmetal_bend.py
+msgid "The stationary side is on the bend line; click the face on one side of it."
+msgstr "स्थिर साइड बेंड लाइन पर ही है; लाइन के किसी एक तरफ़ के फ़ेस पर क्लिक करें।"
+
+#: fission180/sheetmetal_bend.py
+msgid "the strip's outline does not close"
+msgstr "पट्टी की आउटलाइन बंद नहीं होती"
+
+#: fission180/sheetmetal_bend.py
+msgid "There is no sheet to bend before this step."
+msgstr "इस चरण से पहले बेंड करने के लिए कोई शीट नहीं है।"
+
+#: fission180/sheetmetal_bend.py
+msgid "This bend"
+msgstr "यह बेंड"
+
+#: fission180/sheetmetal_bend.py
+msgid "This bend is narrower than the sheet it crosses (it bends a tab): turn on Bend Relief so the rule's relief is cut at its ends."
+msgstr "यह बेंड जिस शीट को पार करता है, उससे कम चौड़ा है (यह एक टैब मोड़ता है): “बेंड रिलीफ़” चालू करें, ताकि इसके सिरों पर रूल का रिलीफ़ कटे।"
+
+#: fission180/sheetmetal_bend.py
+msgid "This bend would run the sheet into itself, or it could not be built cleanly here: check the angle, the bend line and its Bend Line position."
+msgstr "इस बेंड से शीट खुद से टकराएगी, या वह यहाँ ठीक से नहीं बन सका: कोण, बेंड लाइन और “बेंड लाइन” की पोज़ीशन जाँचें।"
+
+#: fission180/sheetmetal_bend.py
+msgid "This body is not sheet metal. Make it with Flange (SHEET METAL tab) or Convert to Sheet Metal first."
+msgstr "यह बॉडी शीट मेटल नहीं है। पहले इसे “फ़्लैंज” (शीट मेटल टैब) या “शीट मेटल में कन्वर्ट करें” से बनाएँ।"
+
+#: fission180/sheetmetal_bend.py
+#: fission180/sheetmetal_corner.py
+msgid "{edge} is not an edge of the body any more."
+msgstr "{edge} अब बॉडी की एज नहीं है।"
+
+#: fission180/sheetmetal_bend.py
+msgid "{step} gives a broken solid here; try other values."
+msgstr "{step} यहाँ खराब सॉलिड बनाता है; दूसरे मान आज़माएँ।"
+
+#: fission180/sheetmetal_bend.py
+msgid "{step} would split the body into {count} pieces; check where it is placed."
+msgstr "{step} बॉडी को {count} टुकड़ों में बाँट देगा; देखें कि वह कहाँ रखा है।"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "A roll this far needs a Radius of at least the thickness."
+msgstr "इतना रोल करने के लिए “रेडियस” कम से कम मोटाई जितना होना चाहिए।"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_hem_ui.py
+msgid "Adjacent"
+msgstr "सटा हुआ"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Angle must be more than 0° and less than 360°."
+msgstr "“कोण” 0° से ज़्यादा और 360° से कम होना चाहिए।"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Arc Weld"
+msgstr "आर्क वेल्ड"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Brake Form"
+msgstr "ब्रेक फ़ॉर्म"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "where the line is on the bend"
+msgid "Center"
+msgstr "सेंटर"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Chord Tolerance"
+msgstr "कॉर्ड टॉलरेंस"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Chord Tolerance must be more than 0."
+msgstr "“कॉर्ड टॉलरेंस” 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Die Form"
+msgstr "डाई फ़ॉर्म"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "hem type"
+msgid "Double"
+msgstr "डबल"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "where the line is on the bend"
+msgid "End"
+msgstr "अंत"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Face Number"
+msgstr "फ़ेस की संख्या"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Facet Angle"
+msgstr "फ़ैसेट कोण"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Facet Angle must be more than 0."
+msgstr "“फ़ैसेट कोण” 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Facet Distance"
+msgstr "फ़ैसेट की दूरी"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Facet Distance must be more than 0."
+msgstr "“फ़ैसेट की दूरी” 0 से ज़्यादा होनी चाहिए।"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "hem type"
+msgid "Flat"
+msgstr "सपाट"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_hem_ui.py
+#: fission180/unfold_ui.py
+msgid "Gap"
+msgstr "गैप"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Gap must be less than twice the Radius (the drop's width)."
+msgstr "“गैप” “रेडियस” के दोगुने (ड्रॉप की चौड़ाई) से कम होना चाहिए।"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Gap must be less than twice the Radius (the rope's size)."
+msgstr "“गैप” “रेडियस” के दोगुने (रोप के साइज़) से कम होना चाहिए।"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Gap must be more than 0 (a closed hem is the Flat type)."
+msgstr "“गैप” 0 से ज़्यादा होना चाहिए (बंद हेम के लिए “सपाट” प्रकार है)।"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Intersection"
+msgstr "इंटरसेक्शन"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Laser Weld"
+msgstr "लेज़र वेल्ड"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Length is too short to come back down to the Gap; make it longer."
+msgstr "“लंबाई” इतनी कम है कि शीट वापस “गैप” तक नहीं आ सकती; उसे बढ़ाएँ।"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Length must be more than 0."
+msgstr "“लंबाई” 0 से ज़्यादा होनी चाहिए।"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Length must be more than {length} mm (the fold itself takes that much)."
+msgstr "“लंबाई” {length} mm से ज़्यादा होनी चाहिए (इतनी लंबाई मोड़ में ही लग जाती है)।"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Linear Weld"
+msgstr "लीनियर वेल्ड"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "hem type"
+msgid "Open"
+msgstr "खुला"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+msgid "Overlap"
+msgstr "ओवरलैप"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Overlap must be between 0 and 1."
+msgstr "“ओवरलैप” 0 और 1 के बीच होना चाहिए।"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Radius must be more than 0."
+msgstr "“रेडियस” 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "hem type"
+msgid "Rolled"
+msgstr "रोल्ड"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "hem type"
+msgid "Rope"
+msgstr "रोप"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgctxt "shape of a cut-out at a bend"
+msgid "Round"
+msgstr "राउंड"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_hem_ui.py
+msgctxt "hem: how far the second run stops short"
+msgid "Setback"
+msgstr "सेटबैक"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Setback must be less than Length."
+msgstr "“सेटबैक” “लंबाई” से कम होना चाहिए।"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgctxt "shape of a cut-out at a bend"
+msgid "Square"
+msgstr "चौकोर"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "where the line is on the bend"
+msgid "Start"
+msgstr "शुरुआत"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+msgid "Symmetric Gap"
+msgstr "सिमेट्रिक गैप"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner.py
+#: fission180/sheetmetal_corner_ui.py
+msgid "Tangent placement is for a Round relief only; use Intersection or Vertex."
+msgstr "“टैंजेंट” प्लेसमेंट सिर्फ़ “राउंड” रिलीफ़ के लिए है; “इंटरसेक्शन” या “वर्टेक्स” इस्तेमाल करें।"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgctxt "relief shape: no cut, the sheet tears"
+msgid "Tear"
+msgstr "टीयर"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "hem type"
+msgid "Teardrop"
+msgstr "टीयरड्रॉप"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "The bend angle must be more than 0° and at most 180°."
+msgstr "बेंड का कोण 0° से ज़्यादा और अधिकतम 180° होना चाहिए।"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_form.py
+msgid "The bend radius cannot be negative."
+msgstr "बेंड रेडियस नेगेटिव नहीं हो सकता।"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "The gap cannot be negative."
+msgstr "गैप नेगेटिव नहीं हो सकता।"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "The Radius is too small for this Gap; make the Radius larger."
+msgstr "इस “गैप” के लिए “रेडियस” बहुत छोटा है; “रेडियस” बढ़ाएँ।"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "The sheet has no thickness."
+msgstr "शीट की मोटाई शून्य है।"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "The two bends are parallel: they do not meet at a corner."
+msgstr "दोनों बेंड पैरेलल हैं: वे कोने पर नहीं मिलते।"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_bend_join.py
+msgid "The two sheets are parallel: no bend can join them."
+msgstr "दोनों शीट पैरेलल हैं: कोई बेंड उन्हें जोड़ नहीं सकता।"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Trim To Bend"
+msgstr "बेंड तक ट्रिम"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "{name} cannot be negative."
+msgstr "“{name}” का मान 0 से कम नहीं हो सकता।"
+
+#: fission180/sheetmetal_bend_join.py
+msgid "From this edge the bend would cut away the whole plate: pick the edges where the two plates come closest to each other."
+msgstr "इस एज से बेंड पूरी प्लेट को काट देगा: वे एज चुनें जहाँ दोनों प्लेट एक-दूसरे के सबसे पास आती हैं।"
+
+#: fission180/sheetmetal_bend_join.py
+msgid "Pick the First Edge and the Second Edge."
+msgstr "“पहली एज” और “दूसरी एज” चुनें।"
+
+#: fission180/sheetmetal_bend_join.py
+msgid "The edges must run along the line where the two sheets would meet (parallel to each other and to both sheets)."
+msgstr "एज उस लाइन के साथ होनी चाहिए जहाँ दोनों शीट मिलेंगी (एक-दूसरे के और दोनों शीट के पैरेलल)।"
+
+#: fission180/sheetmetal_bend_join.py
+msgid "The Second Edge must be on another sheet metal body."
+msgstr "“दूसरी एज” किसी दूसरी शीट मेटल बॉडी पर होनी चाहिए।"
+
+#: fission180/sheetmetal_bend_join.py
+msgid "The sheets are in line: they need no bend to join."
+msgstr "शीट एक सीध में हैं: उन्हें जोड़ने के लिए बेंड की ज़रूरत नहीं है।"
+
+#: fission180/sheetmetal_bend_join.py
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "The two bodies have different thicknesses ({mine} and {theirs} mm): Join by Bend needs sheets of the same thickness."
+msgstr "दोनों बॉडी की मोटाई अलग-अलग है ({mine} और {theirs} mm): “बेंड से आपस में जोड़ें” के लिए एक जैसी मोटाई की शीट चाहिए।"
+
+#: fission180/sheetmetal_bend_join.py
+msgid "The two edges do not overlap along the bend; line them up."
+msgstr "बेंड के साथ दोनों एज आमने-सामने नहीं आतीं; उन्हें एक सीध में लाएँ।"
+
+#: fission180/sheetmetal_bend_join.py
+msgid "The two sheets are parallel: no bend can join them. Pick edges of sheets that meet at an angle."
+msgstr "दोनों शीट पैरेलल हैं: कोई बेंड उन्हें जोड़ नहीं सकता। ऐसी शीट की एज चुनें जो किसी कोण पर मिलती हैं।"
+
+#: fission180/sheetmetal_bend_join.py
+#: fission180/sheetmetal_corner.py
+#: fission180/sheetmetal_corner_round.py
+msgid "There is no sheet before this step."
+msgstr "इस चरण से पहले कोई शीट नहीं है।"
+
+#: fission180/sheetmetal_bend_join_ui.py
+#: fission180/sheetmetal_bend_ui.py
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_hem_ui.py
+msgid "Bend Radius"
+msgstr "बेंड रेडियस"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Click an edge of the other sheet metal body to join."
+msgstr "जोड़ने के लिए दूसरी शीट मेटल बॉडी की एज पर क्लिक करें।"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Click an edge of this sheet metal body where the bend should start."
+msgstr "इस शीट मेटल बॉडी की उस एज पर क्लिक करें जहाँ से बेंड शुरू होना चाहिए।"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Deleted body (kept)"
+msgstr "हटाई गई बॉडी (रखी हुई)"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Edit Join by Bend"
+msgstr "“बेंड से आपस में जोड़ें” एडिट करें"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "First Edge"
+msgstr "पहली एज"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Inner radius of the joining bend"
+msgstr "जोड़ने वाले बेंड का भीतरी रेडियस"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Join two sheet metal bodies of the same thickness with one bend"
+msgstr "एक जैसी मोटाई की दो शीट मेटल बॉडी को एक बेंड से आपस में जोड़ें"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Second Edge"
+msgstr "दूसरी एज"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "The joining bend takes the sheet metal rule's radius"
+msgstr "जोड़ने वाला बेंड शीट मेटल रूल का रेडियस लेता है"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "The other body was deleted: the step joins it as it was. Click an edge of another sheet metal body to join that one instead."
+msgstr "दूसरी बॉडी हटा दी गई थी: यह चरण उसे उसके पुराने रूप में जोड़ता है। उसकी जगह कोई और बॉडी जोड़ने के लिए किसी दूसरी शीट मेटल बॉडी की एज पर क्लिक करें।"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "The two plates are joined by one bend. OK to keep it."
+msgstr "दोनों प्लेट एक बेंड से जुड़ गई हैं। इसे रखने के लिए “ठीक है” पर क्लिक करें।"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Use Rule Bend Radius"
+msgstr "रूल का बेंड रेडियस इस्तेमाल करें"
+
+#: fission180/sheetmetal_bend_panel.py
+msgid "Edit Sheet Metal"
+msgstr "शीट मेटल एडिट करें"
+
+#: fission180/sheetmetal_bend_panel.py
+msgid "Pick what the boxes ask for first."
+msgstr "पहले वे चीज़ें चुनें जो फ़ील्ड में माँगी गई हैं।"
+
+#: fission180/sheetmetal_bend_panel.py
+msgid "{command} needs a sheet metal body: make one with Flange first (SHEET METAL tab)."
+msgstr "“{command}” के लिए शीट मेटल बॉडी चाहिए: पहले “फ़्लैंज” से एक बनाएँ (शीट मेटल टैब)।"
+
+#: fission180/sheetmetal_bend_panel.py
+msgid "⚠ {command} needs a sheet metal body: make one with Flange first (SHEET METAL tab)."
+msgstr "⚠ “{command}” के लिए शीट मेटल बॉडी चाहिए: पहले “फ़्लैंज” से एक बनाएँ (शीट मेटल टैब)।"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "All lines"
+msgstr "सभी लाइनें"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Bend a flat sheet metal body along sketch lines: pick the face that stays, then the lines; angle, bend line position and flip"
+msgstr "सपाट शीट मेटल बॉडी को स्केच लाइनों पर मोड़ें: स्थिर रहने वाला फ़ेस चुनें, फिर लाइनें; कोण, बेंड लाइन की पोज़ीशन और पलटना"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Bend Line"
+msgstr "बेंड लाइन"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Bend Lines"
+msgstr "बेंड लाइनें"
+
+#: fission180/sheetmetal_bend_ui.py
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Bend Relief"
+msgstr "बेंड रिलीफ़"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Bend the other way (down instead of up)"
+msgstr "दूसरी तरफ़ मोड़ें (ऊपर के बजाय नीचे)"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Click more lines, or a picked one to drop it. Drag the round handle for the angle."
+msgstr "और लाइनों पर क्लिक करें, या चुनी हुई लाइन को हटाने के लिए उसी पर। कोण के लिए गोल हैंडल ड्रैग करें।"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Click the face that stays where it is (top or bottom of the sheet)."
+msgstr "उस फ़ेस पर क्लिक करें जो अपनी जगह पर रहता है (शीट का ऊपरी या निचला फ़ेस)।"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Click the sketch lines to bend along (draw them on that face first)."
+msgstr "जिन स्केच लाइनों पर बेंड करना है उन पर क्लिक करें (पहले उन्हें उसी फ़ेस पर बनाएँ)।"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Corner Relief"
+msgstr "कॉर्नर रिलीफ़"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Cut the rule's bend relief where a bend ends beside sheet that stays (a tab)"
+msgstr "जहाँ बेंड स्थिर रहने वाली शीट के बगल में खत्म होता है (टैब), वहाँ रूल का बेंड रिलीफ़ काटता है"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Edit Bend"
+msgstr "बेंड एडिट करें"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Fusion's row per bend line: pick a line here to give it its own angle, position, flip and Bend Relief"
+msgstr "Fusion की तरह हर बेंड लाइन की अपनी रो: लाइन को उसका अपना कोण, पोज़ीशन, पलटना और बेंड रिलीफ़ देने के लिए उसे यहाँ चुनें"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "How far the sheet is bent (90° = square)"
+msgstr "शीट कितनी मोड़ी जाती है (90° = सीधा कोना)"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Inner bend radius"
+msgstr "भीतरी बेंड रेडियस"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Line {number}"
+msgstr "लाइन {number}"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Not available yet in Fission 180: bend lines whose bend zones meet are refused (use Bend Line Start or End). docs/fission180/parity/sheet-metal-more.md"
+msgstr "Fission 180 में अभी उपलब्ध नहीं: जिन बेंड लाइनों के बेंड ज़ोन मिलते हैं, वे स्वीकार नहीं होतीं (“बेंड लाइन” में “शुरुआत” या “अंत” इस्तेमाल करें)। docs/fission180/parity/sheet-metal-more.md"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Override Bend Radius"
+msgstr "बेंड रेडियस ओवरराइड करें"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Select lines"
+msgstr "लाइनें चुनें"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Stationary Side"
+msgstr "स्थिर साइड"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "The line is the middle of the bend"
+msgstr "लाइन बेंड के बीच में है"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "The line is where the bend ends (moving side)"
+msgstr "लाइन वहाँ है जहाँ बेंड खत्म होता है (हिलने वाली साइड)"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "The line is where the bend starts (stationary side)"
+msgstr "लाइन वहाँ है जहाँ बेंड शुरू होता है (स्थिर साइड)"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Use this radius instead of the sheet metal rule's"
+msgstr "शीट मेटल रूल के रेडियस के बजाय यह रेडियस इस्तेमाल करता है"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Where the sketch line sits on the bend zone in the flat sheet"
+msgstr "सपाट शीट में स्केच लाइन बेंड ज़ोन पर कहाँ रहती है"
+
+#: fission180/sheetmetal_component.py
+#: fission180/sheetmetal_flange.py
+msgid "There is no sheet metal rule named '{name}'."
+msgstr "“{name}” नाम का कोई शीट मेटल रूल नहीं है।"
+
+#: fission180/sheetmetal_component.py
+#: fission180/sheetmetal_flange_ui.py
+msgid "{name} (Library)"
+msgstr "{name} (लाइब्रेरी)"
+
+#: fission180/sheetmetal_core.py
+msgid "'{text}' divides by zero"
+msgstr "“{text}” में शून्य से भाग दिया गया है"
+
+#: fission180/sheetmetal_core.py
+msgid "'{text}' is not a number or an expression in Thickness"
+msgstr "“{text}” न संख्या है, न Thickness वाला एक्सप्रेशन"
+
+#: fission180/sheetmetal_core.py
+msgid "a 180 degree flange has no corner to measure from: use Height Datum Tangent To Bend"
+msgstr "180 डिग्री के फ़्लैंज में मापने के लिए कोई कोना नहीं होता: “ऊँचाई का डेटम” में “बेंड से टैंजेंट” इस्तेमाल करें"
+
+#: fission180/sheetmetal_core.py
+msgid "A rule needs a name."
+msgstr "रूल का नाम ज़रूरी है।"
+
+#: fission180/sheetmetal_core.py
+msgid "Aluminum (in)"
+msgstr "एल्युमिनियम (in)"
+
+#: fission180/sheetmetal_core.py
+msgid "Aluminum (mm)"
+msgstr "एल्युमिनियम (mm)"
+
+#: fission180/sheetmetal_core.py
+msgid "at 180 degrees the faces never meet: use Bend Position Adjacent or Tangent"
+msgstr "180 डिग्री पर फ़ेस कभी नहीं मिलते: “बेंड की पोज़ीशन” में “सटा हुआ” या “टैंजेंट” इस्तेमाल करें"
+
+#: fission180/sheetmetal_core.py
+msgid "Copper (in)"
+msgstr "कॉपर (in)"
+
+#: fission180/sheetmetal_core.py
+msgid "Copper (mm)"
+msgstr "कॉपर (mm)"
+
+#: fission180/sheetmetal_core.py
+msgid "empty value"
+msgstr "मान खाली है"
+
+#: fission180/sheetmetal_core.py
+msgid "K-factor must be a number"
+msgstr "K फ़ैक्टर एक संख्या होना चाहिए"
+
+#: fission180/sheetmetal_core.py
+msgid "K-factor must be between 0 and 1"
+msgstr "K फ़ैक्टर 0 और 1 के बीच होना चाहिए"
+
+#: fission180/sheetmetal_core.py
+msgid "not a number or an expression in Thickness"
+msgstr "न संख्या है, न Thickness वाला एक्सप्रेशन"
+
+#: fission180/sheetmetal_core.py
+msgid "Stainless Steel (in)"
+msgstr "स्टेनलेस स्टील (in)"
+
+#: fission180/sheetmetal_core.py
+msgid "Stainless Steel (mm)"
+msgstr "स्टेनलेस स्टील (mm)"
+
+#: fission180/sheetmetal_core.py
+msgid "Steel (in)"
+msgstr "स्टील (in)"
+
+#: fission180/sheetmetal_core.py
+msgid "Steel (mm)"
+msgstr "स्टील (mm)"
+
+#: fission180/sheetmetal_core.py
+msgid "the flange width must be more than 0"
+msgstr "फ़्लैंज की चौड़ाई 0 से ज़्यादा होनी चाहिए"
+
+#: fission180/sheetmetal_core.py
+msgid "the height must reach past the bend: more than {length} mm"
+msgstr "ऊँचाई बेंड से आगे तक होनी चाहिए: {length} mm से ज़्यादा"
+
+#: fission180/sheetmetal_core.py
+msgid "the offsets leave no width between the two references"
+msgstr "ऑफ़सेट की वजह से दोनों रेफ़रेंस के बीच कोई चौड़ाई नहीं बचती"
+
+#: fission180/sheetmetal_core.py
+msgid "There is already a rule named '{name}': names are unique in a list."
+msgstr "“{name}” नाम का रूल पहले से है: सूची में हर नाम अलग होता है।"
+
+#: fission180/sheetmetal_core.py
+msgid "this rule is in {units} (units are fixed when a rule is made)"
+msgstr "यह रूल {units} में है (यूनिट रूल बनाते समय तय हो जाती है)"
+
+#: fission180/sheetmetal_core.py
+msgid "unknown name '{name}' (use Thickness)"
+msgstr "अज्ञात नाम “{name}” (Thickness इस्तेमाल करें)"
+
+#: fission180/sheetmetal_core.py
+msgid "{key} cannot be negative"
+msgstr "“{key}” का मान 0 से कम नहीं हो सकता"
+
+#: fission180/sheetmetal_corner.py
+msgid "A Round or Square relief can be cut only where both flanges stand square (90°) on one flat sheet: use Trim To Bend or Tear at this corner."
+msgstr "“राउंड” या “चौकोर” रिलीफ़ वहीं काटा जा सकता है जहाँ दोनों फ़्लैंज एक ही सपाट शीट पर सीधे (90°) खड़े हों: इस कोने पर “बेंड तक ट्रिम” या “टीयर” इस्तेमाल करें।"
+
+#: fission180/sheetmetal_corner.py
+#: fission180/sheetmetal_corner_ui.py
+msgid "An overlapped corner lies over itself when laid flat, so a {relief} relief cannot be cut there: use Trim To Bend, Tear or Arc Weld, or Symmetric Gap."
+msgstr "ओवरलैप वाला कोना सपाट करने पर खुद के ऊपर आ जाता है, इसलिए वहाँ “{relief}” रिलीफ़ नहीं काटा जा सकता: “बेंड तक ट्रिम”, “टीयर” या “आर्क वेल्ड”, या फिर “सिमेट्रिक गैप” इस्तेमाल करें।"
+
+#: fission180/sheetmetal_corner.py
+msgid "Both edges are on the same flange end; pick one on each flange."
+msgstr "दोनों एज एक ही फ़्लैंज के सिरे पर हैं; हर फ़्लैंज पर एक चुनें।"
+
+#: fission180/sheetmetal_corner.py
+msgid "No bend was found at the end of a flange at this corner: nothing to trim to."
+msgstr "इस कोने पर फ़्लैंज के सिरे पर कोई बेंड नहीं मिला: ऐसा कुछ नहीं है जिस तक ट्रिम किया जाए।"
+
+#: fission180/sheetmetal_corner.py
+msgid "no flat sheet left"
+msgstr "कोई सपाट शीट नहीं बचती"
+
+#: fission180/sheetmetal_corner.py
+msgid "Pick a straight edge at the end of a flange."
+msgstr "फ़्लैंज के सिरे पर सीधी एज चुनें।"
+
+#: fission180/sheetmetal_corner.py
+msgid "Pick an edge at the end of a flange, where its face meets its end."
+msgstr "फ़्लैंज के सिरे पर ऐसी एज चुनें जहाँ उसका फ़ेस उसके सिरे से मिलता है।"
+
+#: fission180/sheetmetal_corner.py
+msgid "Pick an edge running across the flange's end."
+msgstr "फ़्लैंज के सिरे के आर-पार जाने वाली एज चुनें।"
+
+#: fission180/sheetmetal_corner.py
+msgid "Pick the Dominant Edge and the Submissive Edge."
+msgstr "“डॉमिनेंट एज” और “सबमिसिव एज” चुनें।"
+
+#: fission180/sheetmetal_corner.py
+msgid "Pick the edges at the corner, on the ends of the two flanges that face each other."
+msgstr "कोने पर वे एज चुनें जो आमने-सामने के दोनों फ़्लैंज के सिरों पर हैं।"
+
+#: fission180/sheetmetal_corner.py
+msgid "Pick two different edges, one on each flange."
+msgstr "दो अलग-अलग एज चुनें, हर फ़्लैंज पर एक।"
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner could not be trimmed to the bends here ({error})."
+msgstr "यहाँ कोने को बेंड तक ट्रिम नहीं किया जा सका ({error})।"
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner is already closed this far; nothing to add."
+msgstr "कोना पहले से इतना बंद है; जोड़ने के लिए कुछ नहीं है।"
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner relief could not be cut cleanly at this placement: try another Relief Placement or Relief Size."
+msgstr "इस प्लेसमेंट पर कॉर्नर रिलीफ़ ठीक से नहीं काटा जा सका: कोई दूसरा “रिलीफ़ का प्लेसमेंट” या “रिलीफ़ का साइज़” आज़माएँ।"
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner relief could not be cut here ({error}): try another Relief Placement or a different Relief Size."
+msgstr "कॉर्नर रिलीफ़ यहाँ नहीं काटा जा सका ({error}): कोई दूसरा “रिलीफ़ का प्लेसमेंट” या अलग “रिलीफ़ का साइज़” आज़माएँ।"
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner relief could not be folded back here ({error}): try another Relief Placement or a different Relief Size."
+msgstr "कॉर्नर रिलीफ़ को यहाँ वापस मोड़ा नहीं जा सका ({error}): कोई दूसरा “रिलीफ़ का प्लेसमेंट” या अलग “रिलीफ़ का साइज़” आज़माएँ।"
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner relief could not be folded back: {error}"
+msgstr "कॉर्नर रिलीफ़ को वापस मोड़ा नहीं जा सका: {error}"
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner relief needs the part laid flat: {error}"
+msgstr "कॉर्नर रिलीफ़ के लिए पार्ट का सपाट होना ज़रूरी है: {error}"
+
+#: fission180/sheetmetal_corner.py
+msgid "The relief size must be more than 0."
+msgstr "रिलीफ़ का साइज़ 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/sheetmetal_corner.py
+msgid "The two flanges are parallel: there is no corner to close."
+msgstr "दोनों फ़्लैंज पैरेलल हैं: बंद करने के लिए कोई कोना नहीं है।"
+
+#: fission180/sheetmetal_corner.py
+msgid "The two flanges' bends do not meet at this corner."
+msgstr "दोनों फ़्लैंज के बेंड इस कोने पर नहीं मिलते।"
+
+#: fission180/sheetmetal_corner.py
+msgid "The {relief} seam could not be cut here ({error}): try Arc Weld or Tear."
+msgstr "“{relief}” सीम यहाँ नहीं काटी जा सकी ({error}): “आर्क वेल्ड” या “टीयर” आज़माएँ।"
+
+#: fission180/sheetmetal_corner.py
+msgid "This corner closure"
+msgstr "यह कॉर्नर क्लोज़र"
+
+#: fission180/sheetmetal_corner.py
+msgid "This corner relief"
+msgstr "यह कॉर्नर रिलीफ़"
+
+#: fission180/sheetmetal_corner.py
+msgid "This corner relief would split the body into {count} pieces here: try another Relief Placement or a smaller Relief Size."
+msgstr "यह कॉर्नर रिलीफ़ यहाँ बॉडी को {count} टुकड़ों में बाँट देगा: कोई दूसरा “रिलीफ़ का प्लेसमेंट” या छोटा “रिलीफ़ का साइज़” आज़माएँ।"
+
+#: fission180/sheetmetal_corner.py
+msgid "Trimming this corner to the bends"
+msgstr "इस कोने का बेंड तक ट्रिम"
+
+#: fission180/sheetmetal_corner.py
+msgid "With Extend Aligned off these flange ends would meet their flanges in a sharp fold, which cannot be laid flat: turn Extend Aligned on."
+msgstr "“सीध में एक्सटेंड करें” बंद होने पर ये सिरे अपने फ़्लैंज से तीखे मोड़ पर मिलेंगे, जिसे सपाट नहीं किया जा सकता: “सीध में एक्सटेंड करें” चालू करें।"
+
+#: fission180/sheetmetal_corner.py
+msgid "With this relief the corner could not be laid flat any more ({reason}): try another Relief Placement or Relief Size."
+msgstr "इस रिलीफ़ के साथ कोना अब सपाट नहीं हो सका ({reason}): कोई दूसरा “रिलीफ़ का प्लेसमेंट” या “रिलीफ़ का साइज़” आज़माएँ।"
+
+#: fission180/sheetmetal_corner.py
+msgid "{relief} corner relief is not available yet in Fission 180; use Trim To Bend or Tear."
+msgstr "“{relief}” कॉर्नर रिलीफ़ अभी Fission 180 में उपलब्ध नहीं है; “बेंड तक ट्रिम” या “टीयर” इस्तेमाल करें।"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "A corner it should round or bevel is gone: an earlier step cut that corner off or changed it. Edit this step and pick its corner edges again, or undo that change."
+msgstr "जिस कोने को गोल या बेवल करना था, वह अब नहीं है: पिछले किसी चरण ने उसे काट दिया या बदल दिया। इस चरण को एडिट करें और इसके कोने की एज फिर से चुनें, या वह बदलाव पूर्ववत करें।"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Each distance must be more than 0."
+msgstr "हर दूरी 0 से ज़्यादा होनी चाहिए।"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Each radius must be more than 0."
+msgstr "हर रेडियस 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Only the edges through the sheet's thickness (the corners of a plate) can be rounded or chamfered in sheet metal."
+msgstr "शीट मेटल में सिर्फ़ शीट की मोटाई के आर-पार जाने वाली एज (प्लेट के कोने) पर फ़िलेट या चैम्फ़र हो सकता है।"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Only the edges through the sheet's thickness can be rounded (this one is curved)."
+msgstr "सिर्फ़ शीट की मोटाई के आर-पार जाने वाली एज गोल की जा सकती हैं (यह घुमावदार है)।"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Pick the corner edges to chamfer."
+msgstr "चैम्फ़र करने के लिए कोने की एज चुनें।"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Pick the corner edges to round."
+msgstr "गोल करने के लिए कोने की एज चुनें।"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "That edge has no length."
+msgstr "उस एज की लंबाई शून्य है।"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "This chamfer"
+msgstr "यह चैम्फ़र"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "This distance is too big for the corner; make it smaller."
+msgstr "यह दूरी कोने के लिए बहुत ज़्यादा है; उसे कम करें।"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "This fillet"
+msgstr "यह फ़िलेट"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "This radius is too big for the corner; make it smaller."
+msgstr "यह रेडियस कोने के लिए बहुत बड़ा है; उसे छोटा करें।"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Two corners are too close together for these sizes."
+msgstr "इन साइज़ के लिए दो कोने एक-दूसरे के बहुत पास हैं।"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "+ New Set"
+msgstr "+ नया सेट"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Chamfer the corners of sheet metal plates (only the edges through the thickness); on a solid body, the SOLID Chamfer"
+msgstr "शीट मेटल प्लेट के कोनों पर चैम्फ़र करें (सिर्फ़ मोटाई के आर-पार जाने वाली एज); सॉलिड बॉडी पर सॉलिड टैब वाला “चैम्फ़र”"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Click more corners, or a picked one to drop it."
+msgstr "और कोनों पर क्लिक करें, या चुने हुए कोने को हटाने के लिए उसी पर।"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Click the plate's corners (the short edges through the sheet's thickness)."
+msgstr "प्लेट के कोनों पर क्लिक करें (शीट की मोटाई के आर-पार जाने वाली छोटी एज)।"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Distance of the corners in this set"
+msgstr "इस सेट के कोनों की दूरी"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Edit Sheet Metal Chamfer"
+msgstr "शीट मेटल चैम्फ़र एडिट करें"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Edit Sheet Metal Fillet"
+msgstr "शीट मेटल फ़िलेट एडिट करें"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Keep these corners with their radius and pick another set"
+msgstr "इन कोनों को उनके रेडियस के साथ रखें और दूसरा सेट चुनें"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Radius of the corners in this set"
+msgstr "इस सेट के कोनों का रेडियस"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Round the corners of sheet metal plates (only the edges through the thickness, so the part still lays flat); on a solid body, the SOLID Fillet"
+msgstr "शीट मेटल प्लेट के कोने गोल करें (सिर्फ़ मोटाई के आर-पार जाने वाली एज, ताकि पार्ट सपाट हो सके); सॉलिड बॉडी पर सॉलिड टैब वाला “फ़िलेट”"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Select corners"
+msgstr "कोने चुनें"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Set {number}: being picked"
+msgstr "सेट {number}: चुना जा रहा है"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Set {number}: {n} corner, {size} mm"
+msgid_plural "Set {number}: {n} corners, {size} mm"
+msgstr[0] "सेट {number}: {n} कोना, {size} mm"
+msgstr[1] "सेट {number}: {n} कोने, {size} mm"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Sheet Metal Chamfer"
+msgstr "शीट मेटल चैम्फ़र"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Sheet Metal Fillet"
+msgstr "शीट मेटल फ़िलेट"
+
+#: fission180/sheetmetal_corner_round_ui.py
+#: fission180/sketch_fillet_core.py
+#: fission180/sketch_fillet_tool.py
+msgid "The radius must be more than 0."
+msgstr "रेडियस 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "0 = none, 1 = the full thickness"
+msgstr "0 = कुछ नहीं, 1 = पूरी मोटाई"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "A round hole where the two bends meet (Size: its diameter)"
+msgstr "जहाँ दोनों बेंड मिलते हैं वहाँ गोल होल (साइज़: उसका डायमीटर)"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "A square hole where the two bends meet (Size: its side)"
+msgstr "जहाँ दोनों बेंड मिलते हैं वहाँ चौकोर होल (साइज़: उसकी भुजा)"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Alignment"
+msgstr "अलाइनमेंट"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Bend Transition"
+msgstr "बेंड ट्रांज़िशन"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Both flanges close to the corner, the gap between"
+msgstr "दोनों फ़्लैंज कोने तक बंद होते हैं, बीच में गैप रहता है"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Centred where both bends start (the inner corner)"
+msgstr "सेंटर वहाँ जहाँ दोनों बेंड शुरू होते हैं (भीतरी कोना)"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Centred where the two bends' centre lines cross"
+msgstr "सेंटर वहाँ जहाँ दोनों बेंड की सेंटरलाइन एक-दूसरे को काटती हैं"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Click an edge at the end of the first flange, at the corner."
+msgstr "पहले फ़्लैंज के सिरे पर, कोने के पास की एज पर क्लिक करें।"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Click an edge at the end of the other flange, at the same corner."
+msgstr "दूसरे फ़्लैंज के सिरे पर, उसी कोने के पास की एज पर क्लिक करें।"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Close the corner where two flanges meet: symmetric gap or overlap"
+msgstr "जहाँ दो फ़्लैंज मिलते हैं वह कोना बंद करें: सिमेट्रिक गैप या ओवरलैप"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Closed for welding: the bends meet on the corner's mitre"
+msgstr "वेल्डिंग के लिए बंद: बेंड कोने के माइटर पर मिलते हैं"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Closed for welding: the bends meet, their seam straight when laid flat"
+msgstr "वेल्डिंग के लिए बंद: बेंड मिलते हैं, सपाट करने पर उनकी सीम सीधी होती है"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Corner relief"
+msgstr "कॉर्नर रिलीफ़"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Dominant Edge"
+msgstr "डॉमिनेंट एज"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Each bend stops where the other one starts"
+msgstr "हर बेंड वहाँ रुकता है जहाँ दूसरा शुरू होता है"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Edit Corner Closure"
+msgstr "कॉर्नर क्लोज़र एडिट करें"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Extend Aligned"
+msgstr "सीध में एक्सटेंड करें"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Flip Overlap"
+msgstr "ओवरलैप पलटें"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "How the bend zones end at the corner"
+msgstr "कोने पर बेंड ज़ोन कैसे खत्म होते हैं"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Like Linear Weld, the seam ending in a round of the gap's size"
+msgstr "“लीनियर वेल्ड” की तरह, पर सीम गैप जितनी गोलाई में खत्म होती है"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "No cut: the bends meet at the corner, the gap between them"
+msgstr "कोई कट नहीं: बेंड कोने पर मिलते हैं, उनके बीच गैप रहता है"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Not available yet in Fission 180 (docs/fission180/parity/sheet-metal-more.md)"
+msgstr "Fission 180 में अभी उपलब्ध नहीं (docs/fission180/parity/sheet-metal-more.md)"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "On: in line with the flanges; off: square toward the other flange"
+msgstr "चालू: फ़्लैंज की सीध में; बंद: दूसरे फ़्लैंज की ओर सीधे कोण पर"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "One flange runs over the other's end"
+msgstr "एक फ़्लैंज दूसरे के सिरे के ऊपर जाता है"
+
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Placement"
+msgstr "रिलीफ़ का प्लेसमेंट"
+
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Shape"
+msgstr "रिलीफ़ शेप"
+
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Size"
+msgstr "रिलीफ़ का साइज़"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Round only: touches the far side of both bends"
+msgstr "सिर्फ़ “राउंड”: दोनों बेंड की दूर वाली साइड को छूता है"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Round: diameter, Square: side"
+msgstr "राउंड: डायमीटर, चौकोर: भुजा"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Rule Gap"
+msgstr "रूल का गैप"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Rule Relief Size"
+msgstr "रूल का रिलीफ़ साइज़"
+
+#: fission180/sheetmetal_corner_ui.py
+msgctxt "bend transition"
+msgid "Smooth"
+msgstr "स्मूद"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Space left at the corner"
+msgstr "कोने पर छोड़ी गई जगह"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Straight Line"
+msgstr "सीधी लाइन"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Submissive Edge"
+msgstr "सबमिसिव एज"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "The bends end where they are at the corner"
+msgstr "बेंड कोने पर वहीं खत्म होते हैं जहाँ वे हैं"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "The corner is closed. Change the alignment or the gap, then OK."
+msgstr "कोना बंद हो गया है। अलाइनमेंट या गैप बदलें, फिर “ठीक है” पर क्लिक करें।"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "The other flange runs over"
+msgstr "दूसरा फ़्लैंज ऊपर जाता है"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "The relief's shape, size and placement are the sheet metal rule's 2-bend corner relief"
+msgstr "रिलीफ़ का शेप, साइज़ और प्लेसमेंट शीट मेटल रूल के 2-बेंड कॉर्नर रिलीफ़ से आते हैं"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Use Rule Defaults"
+msgstr "रूल के डिफ़ॉल्ट इस्तेमाल करें"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Use the rule's 2-bend relief size"
+msgstr "रूल का 2-बेंड रिलीफ़ साइज़ इस्तेमाल करता है"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Use the rule's Miter/Rip/Seam gap"
+msgstr "रूल का “माइटर/रिप/सीम गैप” इस्तेमाल करता है"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Where the relief sits"
+msgstr "रिलीफ़ कहाँ रहता है"
+
+#: fission180/sheetmetal_flange.py
+msgid "A flange must be in a body."
+msgstr "फ़्लैंज किसी बॉडी में होना चाहिए।"
+
+#: fission180/sheetmetal_flange.py
+msgid "A profile of {sketch} is gone: pick the profile again."
+msgstr "स्केच “{sketch}” की एक प्रोफ़ाइल अब नहीं है: प्रोफ़ाइल फिर से चुनें।"
+
+#: fission180/sheetmetal_flange.py
+msgid "An edge flange goes on a sheet metal body: pick an edge of one (make it with a base flange first)."
+msgstr "एज फ़्लैंज शीट मेटल बॉडी पर लगता है: ऐसी बॉडी की एज चुनें (पहले उसे बेस फ़्लैंज से बनाएँ)।"
+
+#: fission180/sheetmetal_flange.py
+msgid "An edge flange needs a sheet metal body: make a base flange first."
+msgstr "एज फ़्लैंज के लिए शीट मेटल बॉडी चाहिए: पहले बेस फ़्लैंज बनाएँ।"
+
+#: fission180/sheetmetal_flange.py
+msgid "Centered"
+msgstr "सेंटर में"
+
+#: fission180/sheetmetal_flange.py
+msgid "Full Edge"
+msgstr "पूरी एज"
+
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Full Round"
+msgstr "फ़ुल राउंड"
+
+#: fission180/sheetmetal_flange.py
+msgid "Inner Faces"
+msgstr "भीतरी फ़ेस"
+
+#: fission180/sheetmetal_flange.py
+msgid "Join adds the flange to a sheet metal body: pick or make one first."
+msgstr "“आपस में जोड़ें” फ़्लैंज को शीट मेटल बॉडी में जोड़ता है: पहले ऐसी बॉडी चुनें या बनाएँ।"
+
+#: fission180/sheetmetal_flange.py
+msgid "New Body takes one edge: pick a single edge, or use Join for several."
+msgstr "“नई बॉडी” एक ही एज लेता है: एक एज चुनें, या कई एज के लिए “आपस में जोड़ें” इस्तेमाल करें।"
+
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "No Replacement"
+msgstr "कोई रिप्लेसमेंट नहीं"
+
+#: fission180/sheetmetal_flange.py
+msgid "Outer Faces"
+msgstr "बाहरी फ़ेस"
+
+#: fission180/sheetmetal_flange.py
+#: fission180/surface.py
+msgid "Pick a flat face or a plane."
+msgstr "कोई सपाट फ़ेस या प्लेन चुनें।"
+
+#: fission180/sheetmetal_flange.py
+msgid "Pick a sketch profile for the flange."
+msgstr "फ़्लैंज के लिए स्केच प्रोफ़ाइल चुनें।"
+
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Round With Radius"
+msgstr "रेडियस वाला राउंड"
+
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgctxt "shape of a cut-out at a bend"
+msgid "Straight"
+msgstr "सीधा"
+
+#: fission180/sheetmetal_flange.py
+msgid "Tangent To Bend"
+msgstr "बेंड से टैंजेंट"
+
+#: fission180/sheetmetal_flange.py
+msgid "The body the flange starts from has no solid any more."
+msgstr "जिस बॉडी से फ़्लैंज शुरू होता है उसमें अब कोई सॉलिड नहीं है।"
+
+#: fission180/sheetmetal_flange.py
+msgid "The contour flange does not carry on a sheet of the body in its own plane: a corner between two sheets needs a bend. Draw the line from the end of a sheet edge (or in the sheet's plane against its edge), or make it a New Body."
+msgstr "कंटूर फ़्लैंज बॉडी की किसी शीट को उसी के प्लेन में आगे नहीं बढ़ाता: दो शीट के बीच के कोने के लिए बेंड चाहिए। लाइन को शीट की एज के सिरे से (या शीट के प्लेन में उसकी एज से सटाकर) बनाएँ, या इसे “नई बॉडी” बनाएँ।"
+
+#: fission180/sheetmetal_flange.py
+msgid "The flange cannot be made a body of its own here: use Join."
+msgstr "यहाँ फ़्लैंज को अलग बॉडी नहीं बनाया जा सकता: “आपस में जोड़ें” इस्तेमाल करें।"
+
+#: fission180/sheetmetal_flange.py
+msgid "The flange could not be computed."
+msgstr "फ़्लैंज की गणना नहीं हो सकी।"
+
+#: fission180/sheetmetal_flange.py
+msgid "The flange made no solid."
+msgstr "फ़्लैंज से कोई सॉलिड नहीं बना।"
+
+#: fission180/sheetmetal_flange.py
+msgid "The new sheet does not lie in the plane of the body's sheet: a corner between two sheets needs a bend. Draw the profile in the sheet's plane, against one of its edges, or use an edge or contour flange."
+msgstr "नई शीट बॉडी की शीट के प्लेन में नहीं है: दो शीट के बीच के कोने के लिए बेंड चाहिए। प्रोफ़ाइल को शीट के प्लेन में, उसकी किसी एज से सटाकर बनाएँ, या एज फ़्लैंज या कंटूर फ़्लैंज इस्तेमाल करें।"
+
+#: fission180/sheetmetal_flange.py
+msgid "The new sheet does not touch the sheet metal body: draw it against an edge of the body, or make it a New Body."
+msgstr "नई शीट, शीट मेटल बॉडी को नहीं छूती: उसे बॉडी की किसी एज से सटाकर बनाएँ, या उसे “नई बॉडी” बनाएँ।"
+
+#: fission180/sheetmetal_flange.py
+msgid "The new sheet lies on the body's sheet (that would double its thickness): draw the profile beside it, against one of its edges."
+msgstr "नई शीट बॉडी की शीट के ऊपर पड़ती है (इससे उसकी मोटाई दोगुनी हो जाएगी): प्रोफ़ाइल को उसके बगल में, उसकी किसी एज से सटाकर बनाएँ।"
+
+#: fission180/sheetmetal_flange.py
+msgid "These profiles make separate plates, and a body holds one solid: pick profiles that touch each other, or make the plates one at a time."
+msgstr "इन प्रोफ़ाइल से अलग-अलग प्लेट बनती हैं, और एक बॉडी में एक ही सॉलिड होता है: एक-दूसरे को छूने वाली प्रोफ़ाइल चुनें, या प्लेट एक-एक करके बनाएँ।"
+
+#: fission180/sheetmetal_flange.py
+msgid "Two Offsets"
+msgstr "दो ऑफ़सेट"
+
+#: fission180/sheetmetal_flange.py
+msgid "Two Offsets: pick the second face or plane."
+msgstr "दो ऑफ़सेट: दूसरा फ़ेस या प्लेन चुनें।"
+
+#: fission180/sheetmetal_flange.py
+msgid "{shape} corner relief: {error}. Try a smaller size, another placement or another corner relief."
+msgstr "“{shape}” कॉर्नर रिलीफ़: {error}। छोटा साइज़, दूसरा प्लेसमेंट या कोई दूसरा कॉर्नर रिलीफ़ आज़माएँ।"
+
+#: fission180/sheetmetal_flange.py
+msgid "{shape} corner relief: {error}. Try Arc Weld, or another corner relief."
+msgstr "“{shape}” कॉर्नर रिलीफ़: {error}। “आर्क वेल्ड” या कोई दूसरा कॉर्नर रिलीफ़ आज़माएँ।"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Base flange: a plate of the rule's thickness."
+msgstr "बेस फ़्लैंज: रूल की मोटाई वाली प्लेट।"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Base flange: a plate, {thickness} thick by the rule."
+msgstr "बेस फ़्लैंज: एक प्लेट, रूल के मुताबिक मोटाई {thickness}।"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_hem_ui.py
+msgid "Bend Position"
+msgstr "बेंड की पोज़ीशन"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Click a closed sketch profile (base flange), an open sketch line (contour flange) or edges of a sheet metal body (edge flange)."
+msgstr "बंद स्केच प्रोफ़ाइल (बेस फ़्लैंज), खुली स्केच लाइन (कंटूर फ़्लैंज) या शीट मेटल बॉडी की एज (एज फ़्लैंज) पर क्लिक करें।"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Click the face or plane the flange runs to."
+msgstr "उस फ़ेस या प्लेन पर क्लिक करें जहाँ तक फ़्लैंज जाता है।"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Click the two faces or planes the width runs between (none: the offsets count from the edge's ends)."
+msgstr "उन दो फ़ेस या प्लेन पर क्लिक करें जिनके बीच चौड़ाई रहती है (कोई न हो, तो ऑफ़सेट एज के सिरों से गिने जाते हैं)।"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Contour flange on the edge of the body: it runs along the edge (the Width you choose), bent out of the sheet."
+msgstr "बॉडी की एज पर कंटूर फ़्लैंज: यह एज के साथ (आपकी चुनी हुई “चौड़ाई” तक) चलता है और शीट से बाहर की ओर मुड़ता है।"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Contour flange on the edge of {body}: it runs along the edge (the Width you choose), bent out of the sheet."
+msgstr "बॉडी “{body}” की एज पर कंटूर फ़्लैंज: यह एज के साथ (आपकी चुनी हुई “चौड़ाई” तक) चलता है और शीट से बाहर की ओर मुड़ता है।"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Contour flange: the line's sharp corners become bends of the rule's radius."
+msgstr "कंटूर फ़्लैंज: लाइन के तीखे कोने रूल के रेडियस वाले बेंड बन जाते हैं।"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Corner Relief (2 bends)"
+msgstr "कॉर्नर रिलीफ़ (2 बेंड)"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Corner Relief (3 bends)"
+msgstr "कॉर्नर रिलीफ़ (3 बेंड)"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Corner Shape"
+msgstr "कोने का शेप"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Edge flange: a bend and a wall on each picked edge. The wall goes to the side of the sheet you picked the edge on (Flip: the other side)."
+msgstr "एज फ़्लैंज: हर चुनी हुई एज पर एक बेंड और एक दीवार। दीवार शीट की उसी तरफ़ जाती है जिस तरफ़ आपने एज चुनी (“पलटें”: दूसरी तरफ़)।"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Edit Flange"
+msgstr "फ़्लैंज एडिट करें"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Height Datum"
+msgstr "ऊँचाई का डेटम"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Height Extent"
+msgstr "ऊँचाई का विस्तार"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Measured on the flat pattern; for Round, the relief's diameter (Fission 180's choice)"
+msgstr "फ़्लैट पैटर्न पर मापा जाता है; “राउंड” के लिए रिलीफ़ का डायमीटर (यह Fission 180 का चुनाव है)"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Offset Object {number}"
+msgstr "ऑफ़सेट ऑब्जेक्ट {number}"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Pick a profile or edges."
+msgstr "प्रोफ़ाइल या एज चुनें।"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Depth"
+msgstr "रिलीफ़ की गहराई"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Radius"
+msgstr "रिलीफ़ रेडियस"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Remnant"
+msgstr "रिलीफ़ का बचा हिस्सा"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Width"
+msgstr "रिलीफ़ की चौड़ाई"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Select face or plane"
+msgstr "फ़ेस या प्लेन चुनें"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Select profile or edges"
+msgstr "प्रोफ़ाइल या एज चुनें"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Sheet metal from a closed profile (a plate), an open line (bent with the rule's radius) or edges of a sheet metal body (a bend and a wall)"
+msgstr "बंद प्रोफ़ाइल (प्लेट), खुली लाइन (रूल के रेडियस से मुड़ी हुई) या शीट मेटल बॉडी की एज (बेंड और दीवार) से शीट मेटल"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "This flange cannot be built: {error}"
+msgstr "यह फ़्लैंज नहीं बन सकता: {error}"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ An edge flange goes on a sheet metal body: pick an edge of one, or a sketch profile to start one."
+msgstr "⚠ एज फ़्लैंज शीट मेटल बॉडी पर लगता है: ऐसी बॉडी की एज चुनें, या नई शुरू करने के लिए स्केच प्रोफ़ाइल।"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ That edge belongs to the flange being made: OK this one first, then flange its edges with a new Flange."
+msgstr "⚠ वह एज अभी बन रहे फ़्लैंज की है: पहले इसे “ठीक है” से पूरा करें, फिर नए “फ़्लैंज” से उसकी एज पर फ़्लैंज बनाएँ।"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ That edge is made by a later step: pick an edge of the part as it is before this flange."
+msgstr "⚠ वह एज बाद के किसी चरण से बनती है: पार्ट की ऐसी एज चुनें जो इस फ़्लैंज से पहले मौजूद हो।"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ That face belongs to the flange being made: pick a face of the part, of another body or a plane."
+msgstr "⚠ वह फ़ेस अभी बन रहे फ़्लैंज का है: पार्ट का या किसी दूसरी बॉडी का फ़ेस, या कोई प्लेन चुनें।"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ That line closes a profile: click inside it for a base flange (a plate)."
+msgstr "⚠ वह लाइन एक प्रोफ़ाइल को बंद करती है: बेस फ़्लैंज (प्लेट) के लिए उसके अंदर क्लिक करें।"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ The edges must be on one sheet metal body."
+msgstr "⚠ सभी एज एक ही शीट मेटल बॉडी पर होनी चाहिए।"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ This flange cannot be built."
+msgstr "⚠ यह फ़्लैंज नहीं बन सकता।"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ This flange is a base flange: pick closed sketch profiles."
+msgstr "⚠ यह बेस फ़्लैंज है: बंद स्केच प्रोफ़ाइल चुनें।"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ This flange is a contour flange: pick an open sketch line."
+msgstr "⚠ यह कंटूर फ़्लैंज है: खुली स्केच लाइन चुनें।"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ This flange is an edge flange: pick edges of its sheet metal body."
+msgstr "⚠ यह एज फ़्लैंज है: इसकी शीट मेटल बॉडी की एज चुनें।"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ To Object: pick a flat face or a plane."
+msgstr "⚠ ऑब्जेक्ट तक: सपाट फ़ेस या प्लेन चुनें।"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ Two Offsets: pick a flat face or a plane."
+msgstr "⚠ दो ऑफ़सेट: सपाट फ़ेस या प्लेन चुनें।"
+
+#: fission180/sheetmetal_flat.py
+msgid "Nothing is left after the Refold."
+msgstr "“रीफ़ोल्ड” के बाद कुछ नहीं बचता।"
+
+#: fission180/sheetmetal_flat.py
+#: fission180/unfold_ui.py
+msgid "Pick the bends to unfold, or tick Unfold All Bends."
+msgstr "अनफ़ोल्ड करने के लिए बेंड चुनें, या “सभी बेंड अनफ़ोल्ड करें” पर टिक करें।"
+
+#: fission180/sheetmetal_flat.py
+msgid "Pick the stationary face: a flat top or bottom face of a wall."
+msgstr "स्थिर फ़ेस चुनें: किसी दीवार का सपाट ऊपरी या निचला फ़ेस।"
+
+#: fission180/sheetmetal_flat.py
+msgid "Refold needs the unfolded body before it."
+msgstr "“रीफ़ोल्ड” के लिए उससे पहले अनफ़ोल्ड की हुई बॉडी चाहिए।"
+
+#: fission180/sheetmetal_flat.py
+msgid "The unfolded body fell apart into {count} pieces"
+msgstr "अनफ़ोल्ड की हुई बॉडी {count} टुकड़ों में बँट गई"
+
+#: fission180/sheetmetal_flat.py
+msgid "There is no body to unfold."
+msgstr "अनफ़ोल्ड करने के लिए कोई बॉडी नहीं है।"
+
+#: fission180/sheetmetal_flat.py
+msgid "There is nothing to refold: Unfold first."
+msgstr "रीफ़ोल्ड करने के लिए कुछ नहीं है: पहले अनफ़ोल्ड करें।"
+
+#: fission180/sheetmetal_flat.py
+msgid "This body is already unfolded: Refold it first."
+msgstr "यह बॉडी पहले से अनफ़ोल्ड है: पहले इसे रीफ़ोल्ड करें।"
+
+#: fission180/sheetmetal_flat.py
+msgid "This Refold has lost its Unfold."
+msgstr "इस “रीफ़ोल्ड” का “अनफ़ोल्ड” अब नहीं है।"
+
+#: fission180/sheetmetal_flat.py
+msgid "Unfold needs a sheet metal body before it in the timeline."
+msgstr "“अनफ़ोल्ड” के लिए टाइमलाइन में उससे पहले शीट मेटल बॉडी चाहिए।"
+
+#: fission180/sheetmetal_flat.py
+msgid "{body} is not sheet metal: use Convert to Sheet Metal first (MODIFY menu)"
+msgstr "बॉडी “{body}” शीट मेटल नहीं है: पहले “शीट मेटल में कन्वर्ट करें” इस्तेमाल करें (“मॉडिफ़ाई” मेन्यू)"
+
+#: fission180/sheetmetal_flat.py
+msgid "{step} is formed by a die (curved in two directions): it cannot be laid flat. Use Brake Form for a lofted flange that unfolds"
+msgstr "{step} डाई से बनता है (दो दिशाओं में घुमावदार): इसे सपाट नहीं किया जा सकता। अनफ़ोल्ड होने वाले लॉफ़्टेड फ़्लैंज के लिए “ब्रेक फ़ॉर्म” इस्तेमाल करें"
+
+#: fission180/sheetmetal_foldback.py
+msgid "bent up, {count} of its flange ends would run into another flange at a corner. Give the corner more room (a bigger miter gap or corner relief)"
+msgstr "मोड़ने पर इसके फ़्लैंज के {count} सिरे एक कोने पर दूसरे फ़्लैंज से टकराएँगे। कोने को ज़्यादा जगह दें (बड़ा माइटर गैप या कॉर्नर रिलीफ़)"
+
+#: fission180/sheetmetal_foldback.py
+msgid "whether its flanges would run into each other when it is bent up could not be checked: {error}"
+msgstr "यह जाँचा नहीं जा सका कि मोड़ने पर इसके फ़्लैंज एक-दूसरे से टकराएँगे या नहीं: {error}"
+
+#: fission180/sheetmetal_form.py
+msgid "a contour flange takes lines and arcs: a {curve} cannot be bent to the rule's radius"
+msgstr "कंटूर फ़्लैंज लाइनें और आर्क लेता है: {curve} को रूल के रेडियस पर मोड़ा नहीं जा सकता"
+
+#: fission180/sheetmetal_form.py
+msgid "A corner next to an arc must be tangent: draw the arc tangent or use lines."
+msgstr "आर्क के पास का कोना टैंजेंट होना चाहिए: आर्क को टैंजेंट बनाएँ या लाइनें इस्तेमाल करें।"
+
+#: fission180/sheetmetal_form.py
+msgid "a curve of the profile has no length"
+msgstr "प्रोफ़ाइल के एक कर्व की लंबाई शून्य है"
+
+#: fission180/sheetmetal_form.py
+msgid "A line folds straight back on itself: use a Hem for a 180 degree fold."
+msgstr "एक लाइन सीधे अपने ऊपर वापस मुड़ती है: 180 डिग्री के मोड़ के लिए “हेम” इस्तेमाल करें।"
+
+#: fission180/sheetmetal_form.py
+msgid "A line of {length} mm is too short for its bends (they need {needed} mm): draw it longer or use a smaller bend radius."
+msgstr "{length} mm की लाइन अपने बेंड के लिए बहुत छोटी है (उन्हें {needed} mm चाहिए): उसे लंबा बनाएँ या छोटा बेंड रेडियस इस्तेमाल करें।"
+
+#: fission180/sheetmetal_form.py
+msgid "a profile could not be thickened ({error})"
+msgstr "एक प्रोफ़ाइल को मोटा नहीं किया जा सका ({error})"
+
+#: fission180/sheetmetal_form.py
+msgid "a reference runs along the edge and never crosses it"
+msgstr "एक रेफ़रेंस एज के साथ-साथ चलता है और उसे कभी नहीं काटता"
+
+#: fission180/sheetmetal_form.py
+msgid "an arc of radius {radius} mm is tighter than the sheet: draw it larger"
+msgstr "{radius} mm रेडियस का आर्क शीट के लिए बहुत छोटा है: उसे बड़ा बनाएँ"
+
+#: fission180/sheetmetal_form.py
+msgid "an arc of the profile is not in the sketch's plane"
+msgstr "प्रोफ़ाइल का एक आर्क स्केच के प्लेन में नहीं है"
+
+#: fission180/sheetmetal_form.py
+msgid "Bend Position: {error}."
+msgstr "बेंड की पोज़ीशन: {error}।"
+
+#: fission180/sheetmetal_form.py
+msgid "Height: {error}."
+msgstr "ऊँचाई: {error}।"
+
+#: fission180/sheetmetal_form.py
+msgid "Pick a closed profile of a sketch for the plate."
+msgstr "प्लेट के लिए स्केच की बंद प्रोफ़ाइल चुनें।"
+
+#: fission180/sheetmetal_form.py
+msgid "Pick an open sketch line (or a chain of lines and arcs)."
+msgstr "खुली स्केच लाइन (या लाइनों और आर्क की चेन) चुनें।"
+
+#: fission180/sheetmetal_form.py
+msgid "Pick one connected chain of lines and arcs (this one has a branch or gap)."
+msgstr "लाइनों और आर्क की एक जुड़ी हुई चेन चुनें (इसमें शाखा या गैप है)।"
+
+#: fission180/sheetmetal_form.py
+msgid "Pick one connected chain of lines and arcs."
+msgstr "लाइनों और आर्क की एक जुड़ी हुई चेन चुनें।"
+
+#: fission180/sheetmetal_form.py
+msgid "Pick one or more edges of a sheet metal body."
+msgstr "शीट मेटल बॉडी की एक या ज़्यादा एज चुनें।"
+
+#: fission180/sheetmetal_form.py
+msgid "That face is behind the bend: pick a face the flange runs towards."
+msgstr "वह फ़ेस बेंड के पीछे है: ऐसा फ़ेस चुनें जिसकी ओर फ़्लैंज जाता है।"
+
+#: fission180/sheetmetal_form.py
+msgid "The angle must be more than 0 and at most 180 degrees."
+msgstr "कोण 0 से ज़्यादा और अधिकतम 180 डिग्री होना चाहिए।"
+
+#: fission180/sheetmetal_form.py
+msgid "The contour flange does not join the sheet at its edge."
+msgstr "कंटूर फ़्लैंज शीट से उसकी एज पर नहीं जुड़ता।"
+
+#: fission180/sheetmetal_form.py
+msgid "The contour flange would run into the part: draw it away from the sheet, or flip the line's direction."
+msgstr "कंटूर फ़्लैंज पार्ट से टकराएगा: उसे शीट से दूर की ओर बनाएँ, या लाइन की दिशा पलटें।"
+
+#: fission180/sheetmetal_form.py
+msgid "The contour runs back along the sheet: draw it out from the edge."
+msgstr "कंटूर शीट के साथ-साथ वापस आता है: उसे एज से बाहर की ओर बनाएँ।"
+
+#: fission180/sheetmetal_form.py
+msgid "The edges must be on a sheet metal body with a solid."
+msgstr "एज सॉलिड वाली शीट मेटल बॉडी पर होनी चाहिए।"
+
+#: fission180/sheetmetal_form.py
+msgid "The flange does not join the part (it would make a separate piece)."
+msgstr "फ़्लैंज पार्ट से नहीं जुड़ता (वह एक अलग टुकड़ा बनेगा)।"
+
+#: fission180/sheetmetal_form.py
+msgid "The flange on {edge} would run into the part: change the side (Flip), the height or the bend position."
+msgstr "{edge} पर बना फ़्लैंज पार्ट से टकराएगा: तरफ़ (“पलटें”), ऊँचाई या बेंड की पोज़ीशन बदलें।"
+
+#: fission180/sheetmetal_form.py
+msgid "The flange runs parallel to that face and never reaches it."
+msgstr "फ़्लैंज उस फ़ेस के पैरेलल चलता है और उस तक कभी नहीं पहुँचता।"
+
+#: fission180/sheetmetal_form.py
+msgid "The flange width must be more than 0."
+msgstr "फ़्लैंज की चौड़ाई 0 से ज़्यादा होनी चाहिए।"
+
+#: fission180/sheetmetal_form.py
+msgid "The flange's wall must be longer than 0."
+msgstr "फ़्लैंज की दीवार की लंबाई 0 से ज़्यादा होनी चाहिए।"
+
+#: fission180/sheetmetal_form.py
+msgid "The flanges on {edge} and {other} overlap: pick edges that meet at a corner of the same face, or make them one at a time."
+msgstr "{edge} और {other} के फ़्लैंज एक-दूसरे पर चढ़ते हैं: ऐसी एज चुनें जो एक ही फ़ेस के कोने पर मिलती हों, या उन्हें एक-एक करके बनाएँ।"
+
+#: fission180/sheetmetal_form.py
+msgid "The profile is closed: a closed profile makes a base flange (a plate)."
+msgstr "प्रोफ़ाइल बंद है: बंद प्रोफ़ाइल से बेस फ़्लैंज (प्लेट) बनता है।"
+
+#: fission180/sheetmetal_form.py
+msgid "The rule's thickness must be more than 0."
+msgstr "रूल की मोटाई 0 से ज़्यादा होनी चाहिए।"
+
+#: fission180/sheetmetal_form.py
+msgid "The sheet would run into itself: draw a profile that does not cross itself, with room for the sheet's thickness between its walls."
+msgstr "शीट खुद से टकराएगी: ऐसी प्रोफ़ाइल बनाएँ जो खुद को न काटे और जिसकी दीवारों के बीच शीट की मोटाई के लिए जगह हो।"
+
+#: fission180/sheetmetal_form.py
+msgid "the sheet's cross-section could not be made ({error})"
+msgstr "शीट का क्रॉस-सेक्शन नहीं बन सका ({error})"
+
+#: fission180/sheetmetal_form.py
+msgid "the sheet's cross-section does not close"
+msgstr "शीट का क्रॉस-सेक्शन बंद नहीं होता"
+
+#: fission180/sheetmetal_form.py
+msgid "To Object works with one edge: pick a single edge."
+msgstr "“ऑब्जेक्ट तक” एक ही एज के साथ काम करता है: सिर्फ़ एक एज चुनें।"
+
+#: fission180/sheetmetal_form.py
+msgid "To Object: pick the face or plane the flange runs to."
+msgstr "ऑब्जेक्ट तक: वह फ़ेस या प्लेन चुनें जहाँ तक फ़्लैंज जाता है।"
+
+#: fission180/sheetmetal_form.py
+msgid "Width: the flange runs past the ends of the edge; make it narrower."
+msgstr "चौड़ाई: फ़्लैंज एज के सिरों से आगे निकल जाता है; उसे कम चौड़ा करें।"
+
+#: fission180/sheetmetal_form.py
+msgid "Width: {error}."
+msgstr "चौड़ाई: {error}।"
+
+#: fission180/sheetmetal_form.py
+msgid "{edge} is curved: a flange is bent along a straight edge (use a contour flange with arcs for a rounded shape)."
+msgstr "{edge} घुमावदार है: फ़्लैंज सीधी एज पर मोड़ा जाता है (गोल शेप के लिए आर्क वाला कंटूर फ़्लैंज इस्तेमाल करें)।"
+
+#: fission180/sheetmetal_form.py
+msgid "{edge} is gone: pick the edge again."
+msgstr "{edge} अब नहीं है: एज फिर से चुनें।"
+
+#: fission180/sheetmetal_form.py
+msgid "{edge} is not a sheet edge: pick an edge where the flat top or bottom face meets a side face."
+msgstr "{edge} शीट की एज नहीं है: ऐसी एज चुनें जहाँ सपाट ऊपरी या निचला फ़ेस साइड फ़ेस से मिलता है।"
+
+#: fission180/sheetmetal_form.py
+msgid "{edge} is not on the sheet's {thickness} mm thickness: pick a long edge of the top or bottom face, not an edge across the thickness."
+msgstr "{edge} शीट की {thickness} mm मोटाई पर नहीं है: ऊपरी या निचले फ़ेस की लंबी एज चुनें, मोटाई के आर-पार जाने वाली नहीं।"
+
+#: fission180/sheetmetal_form.py
+msgid "{edge}: the side face must be square to the sheet."
+msgstr "{edge}: साइड फ़ेस शीट से 90° पर होना चाहिए।"
+
+#: fission180/sheetmetal_formulas.py
+msgid "'{formula}' has both Thickness and a parameter: use one of them in a formula (a parameter for the thickness works in both)"
+msgstr "“{formula}” में Thickness और पैरामीटर दोनों हैं: फ़ॉर्मूला में इनमें से एक इस्तेमाल करें (मोटाई के लिए बनाया गया पैरामीटर दोनों जगह काम करता है)"
+
+#: fission180/sheetmetal_hem.py
+msgid "Pick one or more edges of the sheet to hem."
+msgstr "हेम करने के लिए शीट की एक या ज़्यादा एज चुनें।"
+
+#: fission180/sheetmetal_hem.py
+msgid "There is no sheet to hem before this step."
+msgstr "इस चरण से पहले हेम करने के लिए कोई शीट नहीं है।"
+
+#: fission180/sheetmetal_hem.py
+msgid "This hem"
+msgstr "यह हेम"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Bend radius instead of the rule's"
+msgstr "रूल की जगह अपना बेंड रेडियस"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Click more edges, or a picked one to drop it. Drag the arrow for the Length."
+msgstr "और एज पर क्लिक करें, या चुनी हुई एज को हटाने के लिए उसी पर। “लंबाई” के लिए तीर ड्रैग करें।"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Click the edges to hem (where the sheet's face meets its side)."
+msgstr "जिन एज पर हेम चाहिए उन पर क्लिक करें (जहाँ शीट का फ़ेस उसकी साइड से मिलता है)।"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Double: how far the second run stops short"
+msgstr "डबल: दूसरी तह कितना पहले रुकती है"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Edit Hem"
+msgstr "हेम एडिट करें"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Fold sheet metal edges back on themselves: Flat, Open, Rolled, Teardrop, Rope or Double"
+msgstr "शीट मेटल की एज को उसी पर वापस मोड़ें: सपाट, खुला, रोल्ड, टीयरड्रॉप, रोप या डबल"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "From the hem's outside back over the sheet"
+msgstr "हेम के बाहरी सिरे से वापस शीट के ऊपर तक"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Hem to the other side of the sheet"
+msgstr "हेम शीट की दूसरी तरफ़"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "How far a Rolled hem rolls"
+msgstr "रोल्ड हेम कितना मुड़ता है"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Inner radius of the roll"
+msgstr "रोल का भीतरी रेडियस"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Miter Corners"
+msgstr "कोने माइटर करें"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Miter where two hemmed edges meet"
+msgstr "जहाँ हेम वाली दो एज मिलें, वहाँ माइटर"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Override Rules"
+msgstr "रूल ओवरराइड करें"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Space between the sheet and the hem"
+msgstr "शीट और हेम के बीच की जगह"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "The fold is tangent to the edge's side face"
+msgstr "मोड़ एज के साइड फ़ेस से टैंजेंट है"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "The fold starts at the edge"
+msgstr "मोड़ एज से शुरू होता है"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "The fold's inside is at the edge"
+msgstr "मोड़ की भीतरी साइड एज पर है"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "The hem's outside stays at the edge (the part keeps its size)"
+msgstr "हेम की बाहरी साइड एज पर रहती है (पार्ट का साइज़ वही रहता है)"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "The hem's shape"
+msgstr "हेम का शेप"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Use your own bend radius (Rope)"
+msgstr "अपना बेंड रेडियस इस्तेमाल करें (रोप)"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Where the fold sits"
+msgstr "मोड़ कहाँ रहता है"
+
+#: fission180/sheetmetal_lofted.py
+msgid "A profile edge is gone; pick the profile again."
+msgstr "प्रोफ़ाइल की एक एज अब नहीं है; प्रोफ़ाइल फिर से चुनें।"
+
+#: fission180/sheetmetal_lofted.py
+msgid "A profile is empty."
+msgstr "एक प्रोफ़ाइल खाली है।"
+
+#: fission180/sheetmetal_lofted.py
+msgid "A profile must be one connected chain of lines and arcs."
+msgstr "प्रोफ़ाइल लाइनों और आर्क की एक ही जुड़ी हुई चेन होनी चाहिए।"
+
+#: fission180/sheetmetal_lofted.py
+msgid "Both profiles must be open, or both closed."
+msgstr "दोनों प्रोफ़ाइल खुली होनी चाहिए, या दोनों बंद।"
+
+#: fission180/sheetmetal_lofted.py
+msgid "Lofted flange profiles may hold only lines and arcs."
+msgstr "लॉफ़्टेड फ़्लैंज की प्रोफ़ाइल में सिर्फ़ लाइनें और आर्क हो सकते हैं।"
+
+#: fission180/sheetmetal_lofted.py
+msgid "The die-formed flange could not be made here ({error})."
+msgstr "डाई फ़ॉर्म वाला फ़्लैंज यहाँ नहीं बनाया जा सका ({error})।"
+
+#: fission180/sheetmetal_lofted.py
+msgid "The facets could not be closed into a sheet."
+msgstr "फ़ैसेट को जोड़कर शीट नहीं बनाई जा सकी।"
+
+#: fission180/sheetmetal_lofted.py
+msgid "The flange could not be made this thick here."
+msgstr "फ़्लैंज को यहाँ इतना मोटा नहीं बनाया जा सका।"
+
+#: fission180/sheetmetal_lofted.py
+msgid "The profiles give no facets."
+msgstr "इन प्रोफ़ाइल से कोई फ़ैसेट नहीं बनता।"
+
+#: fission180/sheetmetal_lofted.py
+msgid "The two profiles lie in one plane; put them on separate planes."
+msgstr "दोनों प्रोफ़ाइल एक ही प्लेन में हैं; उन्हें अलग-अलग प्लेन पर रखें।"
+
+#: fission180/sheetmetal_lofted.py
+msgid "The two profiles touch; they must be on separate planes."
+msgstr "दोनों प्रोफ़ाइल एक-दूसरे को छूती हैं; उन्हें अलग-अलग प्लेन पर होना चाहिए।"
+
+#: fission180/sheetmetal_lofted.py
+msgid "This lofted flange"
+msgstr "यह लॉफ़्टेड फ़्लैंज"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "A new sheet metal body with the active rule"
+msgstr "एक्टिव रूल वाली नई शीट मेटल बॉडी"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "A sheet metal flange lofted between two profiles on separate planes: Brake Form (flat facets) or Die Form (smooth)"
+msgstr "अलग-अलग प्लेन की दो प्रोफ़ाइल के बीच लॉफ़्ट किया हुआ शीट मेटल फ़्लैंज: “ब्रेक फ़ॉर्म” (सपाट फ़ैसेट) या “डाई फ़ॉर्म” (स्मूद)"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Choose Brake Form or Die Form, then OK."
+msgstr "“ब्रेक फ़ॉर्म” या “डाई फ़ॉर्म” चुनें, फिर “ठीक है”।"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Click a curve of the first profile (its whole chain of lines and arcs)."
+msgstr "पहली प्रोफ़ाइल के किसी कर्व पर क्लिक करें (लाइनों और आर्क की उसकी पूरी चेन)।"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Click a curve of the second profile, on another plane."
+msgstr "दूसरी प्रोफ़ाइल के किसी कर्व पर क्लिक करें, जो दूसरे प्लेन पर हो।"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Edit Lofted Flange"
+msgstr "लॉफ़्टेड फ़्लैंज एडिट करें"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Facet Control"
+msgstr "फ़ैसेट कंट्रोल"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Facet Value"
+msgstr "फ़ैसेट का मान"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Facets per arc"
+msgstr "हर आर्क में फ़ैसेट"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Flat facets joined by folds: a press-brake part"
+msgstr "मोड़ों से जुड़े सपाट फ़ैसेट: प्रेस ब्रेक पर बनने वाला पार्ट"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Forming Type"
+msgstr "फ़ॉर्मिंग का प्रकार"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Into the active sheet metal body"
+msgstr "एक्टिव शीट मेटल बॉडी में"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Largest angle (°) between a facet and the arc"
+msgstr "फ़ैसेट और आर्क के बीच सबसे बड़ा कोण (°)"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Largest gap between a facet and the arc"
+msgstr "फ़ैसेट और आर्क के बीच सबसे बड़ा गैप"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "No sheet metal body to join"
+msgstr "जोड़ने के लिए कोई शीट मेटल बॉडी नहीं है"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "One smooth surface: a stamped part (cannot be laid flat exactly)"
+msgstr "एक ही स्मूद सरफ़ेस: स्टैंपिंग से बना पार्ट (इसे एकदम सटीक सपाट नहीं किया जा सकता)"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Profile 1"
+msgstr "प्रोफ़ाइल 1"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Profile 2"
+msgstr "प्रोफ़ाइल 2"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Select a profile"
+msgstr "प्रोफ़ाइल चुनें"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "The Operation cannot be changed in an edit: delete the Lofted Flange and make it again with the other Operation."
+msgstr "एडिट करते समय “ऑपरेशन” नहीं बदला जा सकता: लॉफ़्टेड फ़्लैंज हटाएँ और उसे दूसरे ऑपरेशन के साथ फिर से बनाएँ।"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "The sheet metal rule of the new body (thickness, bend radius)"
+msgstr "नई बॉडी का शीट मेटल रूल (मोटाई, बेंड रेडियस)"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "What the Facet Control asks for: a length, an angle (°) or a count"
+msgstr "“फ़ैसेट कंट्रोल” को क्या चाहिए: लंबाई, कोण (°) या संख्या"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Which side of the profiles the thickness goes"
+msgstr "मोटाई प्रोफ़ाइल की किस तरफ़ जाती है"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Widest facet"
+msgstr "सबसे चौड़ा फ़ैसेट"
+
+#: fission180/sheetmetal_pockets.py
+msgid "a pocket in it cannot be cut"
+msgstr "इसमें मौजूद पॉकेट को काटा नहीं जा सकता"
+
+#: fission180/sheetmetal_relief.py
+msgid "the corner relief could not be cut ({error})"
+msgstr "कॉर्नर रिलीफ़ को काटा नहीं जा सका ({error})"
+
+#: fission180/sheetmetal_relief.py
+msgid "the corner relief would split the part into {count} pieces"
+msgstr "कॉर्नर रिलीफ़ से पार्ट {count} टुकड़ों में बँट जाएगा"
+
+#: fission180/sheetmetal_relief.py
+msgid "the two bends do not cross on the flat"
+msgstr "सपाट शीट पर दोनों बेंड एक-दूसरे को नहीं काटते"
+
+#: fission180/sheetmetal_relief.py
+#: fission180/sheetmetal_weld.py
+msgid "the two bends nearest the corner are parallel"
+msgstr "कोने के सबसे पास वाले दोनों बेंड पैरेलल हैं"
+
+#: fission180/sheetmetal_relief.py
+#: fission180/sheetmetal_weld.py
+msgid "the two bends of the corner were not found"
+msgstr "कोने के दोनों बेंड नहीं मिले"
+
+#: fission180/sheetmetal_rules.py
+msgid "'{name}' is one of Fission 180's built-in rules and cannot be deleted"
+msgstr "“{name}” Fission 180 के पहले से मौजूद रूल में से है और इसे हटाया नहीं जा सकता"
+
+#: fission180/sheetmetal_rules.py
+msgid "'{name}' is one of Fission 180's built-in rules: copy it (New) to make your own"
+msgstr "“{name}” Fission 180 के पहले से मौजूद रूल में से है: अपना रूल बनाने के लिए इसे कॉपी करें (“नया”)"
+
+#: fission180/sheetmetal_rules.py
+msgid "'{name}' is the active rule of {components}: make another rule active there first."
+msgstr "“{name}” यहाँ एक्टिव रूल है: {components}। पहले वहाँ कोई दूसरा रूल एक्टिव करें।"
+
+#: fission180/sheetmetal_rules.py
+msgid "'{name}' is the active rule: make another rule active first."
+msgstr "“{name}” एक्टिव रूल है: पहले कोई दूसरा रूल एक्टिव करें।"
+
+#: fission180/sheetmetal_rules.py
+msgid "'{name}' is used by {bodies}: give those bodies another rule first"
+msgstr "“{name}” इन बॉडी में इस्तेमाल हो रहा है: {bodies}। पहले इन्हें दूसरा रूल दें"
+
+#: fission180/sheetmetal_rules.py
+msgid "A design keeps at least one rule."
+msgstr "डिज़ाइन में कम से कम एक रूल रहता है।"
+
+#: fission180/sheetmetal_rules.py
+msgid "No library rule named '{name}'."
+msgstr "लाइब्रेरी में “{name}” नाम का कोई रूल नहीं है।"
+
+#: fission180/sheetmetal_rules.py
+msgid "No rule named '{name}' in this design."
+msgstr "इस डिज़ाइन में “{name}” नाम का कोई रूल नहीं है।"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "'{name}' copied into this design as '{new_name}'."
+msgstr "रूल “{name}” को इस डिज़ाइन में “{new_name}” नाम से कॉपी किया गया।"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "'{name}' copied to the library as '{new_name}'."
+msgstr "रूल “{name}” को लाइब्रेरी में “{new_name}” नाम से कॉपी किया गया।"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "'{name}' is one of Fission 180's built-in rules: use New to make your own copy."
+msgstr "“{name}” Fission 180 के पहले से मौजूद रूल में से है: अपनी कॉपी बनाने के लिए “नया” इस्तेमाल करें।"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "A number in the rule's units, a formula in Thickness (Thickness * 2), or a parameter of the design"
+msgstr "रूल की यूनिट में कोई संख्या, Thickness वाला फ़ॉर्मूला (Thickness * 2), या डिज़ाइन का कोई पैरामीटर"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "A rule's units are fixed when it is made"
+msgstr "रूल की यूनिट उसे बनाते समय ही तय हो जाती है"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "Click a rule in the list first."
+msgstr "पहले सूची में किसी रूल पर क्लिक करें।"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "K = where the neutral layer lies: its offset ÷ thickness"
+msgstr "K = न्यूट्रल लेयर की जगह: उसका ऑफ़सेट ÷ मोटाई"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "K Factor"
+msgstr "K फ़ैक्टर"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "Miter/Rip/Seam Gap"
+msgstr "माइटर/रिप/सीम गैप"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "Set Active"
+msgstr "एक्टिव करें"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "Sheet Metal Rules - New Rule"
+msgstr "शीट मेटल रूल - नया रूल"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "Sheet Metal Rules - {name}"
+msgstr "शीट मेटल रूल - {name}"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "The sheet metal rules of this design and of your library: thickness, bend radius, K factor, reliefs"
+msgstr "इस डिज़ाइन और आपकी लाइब्रेरी के शीट मेटल रूल: मोटाई, बेंड रेडियस, K फ़ैक्टर, रिलीफ़"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "Thickness {thickness}, bend radius {radius}, K {factor}"
+msgstr "मोटाई {thickness}, बेंड रेडियस {radius}, K {factor}"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "{name} (active)"
+msgstr "{name} (एक्टिव)"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "{name} (Default)"
+msgstr "{name} (डिफ़ॉल्ट)"
+
+#: fission180/sheetmetal_since.py
+msgid "{names}: made by an earlier version, it stays as it was. The reliefs are a little better now (free of the sheet beside a bend, no small teeth in a corner). To get them, edit it and press OK."
+msgid_plural "{names}: made by an earlier version, they stay as they were. The reliefs are a little better now (free of the sheet beside a bend, no small teeth in a corner). To get them, edit each and press OK."
+msgstr[0] "{names}: इसे पुराने वर्शन ने बनाया था और यह जैसा था वैसा ही रहा। रिलीफ़ अब थोड़े बेहतर हैं (बेंड के पास की शीट से अलग, कोने में छोटे दाँते नहीं)। उन्हें पाने के लिए इसे एडिट करें और “ठीक है” दबाएँ।"
+msgstr[1] "{names}: इन्हें पुराने वर्शन ने बनाया था और ये जैसे थे वैसे ही रहे। रिलीफ़ अब थोड़े बेहतर हैं (बेंड के पास की शीट से अलग, कोने में छोटे दाँते नहीं)। उन्हें पाने के लिए हर एक को एडिट करें और “ठीक है” दबाएँ।"
+
+#: fission180/sheetmetal_unfold.py
+msgid "edge {edge} is a sharp corner between two walls, not a bend: fillet it (inside with the bend radius, outside with radius + thickness) or Rip it"
+msgstr "एज {edge} दो दीवारों के बीच का तीखा कोना है, बेंड नहीं: इसे फ़िलेट करें (अंदर बेंड रेडियस से, बाहर रेडियस + मोटाई से) या रिप करें"
+
+#: fission180/sheetmetal_unfold.py
+msgid "face {number} is curved in two directions (not a bend): sheet metal is made of flat walls and round bends only"
+msgstr "फ़ेस {number} दो दिशाओं में घुमावदार है (यह बेंड नहीं है): शीट मेटल सिर्फ़ सपाट दीवारों और गोल बेंड से बनता है"
+
+#: fission180/sheetmetal_unfold.py
+msgid "Face{number} could not be laid flat ({error}): the faces next to it may be cut in a way the unfolder cannot follow"
+msgstr "Face{number} को सपाट नहीं किया जा सका ({error}): हो सकता है कि उसके पास के फ़ेस इस तरह कटे हों कि अनफ़ोल्ड उन्हें समझ न पाए"
+
+#: fission180/sheetmetal_unfold.py
+msgid "Face{number} is a round of radius {radius} mm on a sheet {thickness} mm thick: a rounded edge of the sheet, or a bend too tight for it. Take the rounding off, or give the outside of the bend its inside radius + the thickness"
+msgstr "Face{number} एक गोलाई है, रेडियस {radius} mm, {thickness} mm मोटी शीट पर: या तो शीट की एज गोल की गई है, या बेंड इस शीट के लिए बहुत तंग है। गोलाई हटा दें, या बेंड के बाहरी हिस्से को भीतरी रेडियस + मोटाई दें"
+
+#: fission180/sheetmetal_unfold.py
+msgid "material added across the bend at Face{number} in the unfolded state cannot be folded back: add it after the Refold"
+msgstr "अनफ़ोल्ड रहते हुए Face{number} पर मौजूद बेंड के आर-पार जोड़ा गया मटीरियल वापस नहीं मोड़ा जा सकता: उसे “रीफ़ोल्ड” के बाद जोड़ें"
+
+#: fission180/sheetmetal_unfold.py
+msgid "no bends"
+msgstr "कोई बेंड नहीं"
+
+#: fission180/sheetmetal_unfold.py
+msgid "something stands on the sheet at Face{number} (a boss, a rib): a sheet has the same thickness everywhere. Suppress that step, or make it a body of its own"
+msgstr "Face{number} पर शीट के ऊपर कुछ खड़ा है (बॉस, रिब): शीट की मोटाई हर जगह एक जैसी होती है। उस चरण को सप्रेस करें, या उसे अलग बॉडी बनाएँ"
+
+#: fission180/sheetmetal_unfold.py
+msgid "that is an edge face of the sheet: pick a wide top or bottom face of a wall"
+msgstr "यह शीट की एज वाला फ़ेस है: किसी दीवार का चौड़ा ऊपरी या निचला फ़ेस चुनें"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the bend at Face{number} could not be developed"
+msgstr "Face{number} पर मौजूद बेंड को सपाट नहीं फैलाया जा सका"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the bend at Face{number} could not be kept folded"
+msgstr "Face{number} पर मौजूद बेंड को मुड़ा हुआ नहीं रखा जा सका"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the bend at Face{number} has no length laid flat, because its bend radius and the K factor are both 0: give the sheet metal rule a K factor above 0 (0.44 is usual)"
+msgstr "Face{number} पर मौजूद बेंड की सपाट लंबाई शून्य है, क्योंकि उसका बेंड रेडियस और K फ़ैक्टर दोनों 0 हैं: शीट मेटल रूल को 0 से ज़्यादा K फ़ैक्टर दें (0.44 आम है)"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the bend at Face{number} has no radius"
+msgstr "Face{number} पर मौजूद बेंड का कोई रेडियस नहीं है"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the body is in {n} separate piece (a cut left loose ones, like the middle of a letter O): join them or remove the loose ones first"
+msgid_plural "the body is in {n} separate pieces (a cut left loose ones, like the middle of a letter O): join them or remove the loose ones first"
+msgstr[0] "बॉडी {n} अलग टुकड़े में है (किसी कट से टुकड़े अलग रह गए, जैसे अक्षर O का बीच का हिस्सा): पहले उन्हें आपस में जोड़ें या अलग टुकड़े निकाल दें"
+msgstr[1] "बॉडी {n} अलग-अलग टुकड़ों में है (किसी कट से टुकड़े अलग रह गए, जैसे अक्षर O का बीच का हिस्सा): पहले उन्हें आपस में जोड़ें या अलग टुकड़े निकाल दें"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the body is not one sheet of even thickness {thickness} mm (the walls and bends found from that face hold {found} of its {volume} mm3)"
+msgstr "बॉडी {thickness} mm की एक जैसी मोटाई वाली एक शीट नहीं है (उस फ़ेस से मिली दीवारों और बेंड में इसके {volume} mm3 में से {found} ही हैं)"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the body is not one sheet of even thickness {thickness} mm (the walls found from that face hold {found} of its {volume} mm3)"
+msgstr "बॉडी {thickness} mm की एक जैसी मोटाई वाली एक शीट नहीं है (उस फ़ेस से मिली दीवारों में इसके {volume} mm3 में से {found} ही हैं)"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the body is not one sheet of even thickness: the wall at {face} is {thickness} mm thick, the picked one {picked} mm"
+msgstr "बॉडी एक जैसी मोटाई वाली एक शीट नहीं है: {face} पर दीवार {thickness} mm मोटी है, चुनी हुई दीवार {picked} mm"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the body must be one solid (it has none)"
+msgstr "बॉडी एक ही सॉलिड होनी चाहिए (इसमें कोई सॉलिड नहीं है)"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the cut across the bend at Face{number} could not be folded into a clean solid"
+msgstr "Face{number} पर मौजूद बेंड के आर-पार के कट को मोड़कर साफ़ सॉलिड नहीं बनाया जा सका"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the cut across the bend at Face{number} could not be folded: {error}"
+msgstr "Face{number} पर मौजूद बेंड के आर-पार के कट को मोड़ा नहीं जा सका: {error}"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the cut could not be folded back onto the part (the boolean failed)"
+msgstr "कट को वापस पार्ट पर नहीं मोड़ा जा सका (बूलियन फ़ेल हुआ)"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the cut's outline is too small"
+msgstr "कट की आउटलाइन बहुत छोटी है"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the flat shape overlaps itself ({volume} mm3 counted twice): add a Rip or change the stationary face"
+msgstr "सपाट शेप खुद के ऊपर चढ़ जाता है ({volume} mm3 दो बार गिना गया): “रिप” जोड़ें या स्थिर फ़ेस बदलें"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the laid-flat pieces could not be joined ({error})"
+msgstr "सपाट किए हुए टुकड़ों को आपस में नहीं जोड़ा जा सका ({error})"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the pockets in Face{number} could not be read ({error})"
+msgstr "Face{number} के पॉकेट को पढ़ा नहीं जा सका ({error})"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the sheet closes on itself (a closed loop, like a tube or a box): add a Rip to open it, then unfold"
+msgstr "शीट घूमकर खुद से जुड़ जाती है (ट्यूब या बॉक्स जैसा बंद लूप): उसे खोलने के लिए “रिप” जोड़ें, फिर अनफ़ोल्ड करें"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the sheet has no thickness at that face"
+msgstr "उस फ़ेस पर शीट की कोई मोटाई नहीं है"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the stationary face must be a flat face of a wall (a top or bottom face)"
+msgstr "स्थिर फ़ेस किसी दीवार का सपाट फ़ेस होना चाहिए (ऊपरी या निचला फ़ेस)"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the thickness could not be measured at that face"
+msgstr "उस फ़ेस पर मोटाई नहीं मापी जा सकी"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the thickness could not be measured: {error}"
+msgstr "मोटाई नहीं मापी जा सकी: {error}"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the unfolded shape falls apart into {count} pieces"
+msgstr "अनफ़ोल्ड किया हुआ शेप {count} टुकड़ों में बिखर जाता है"
+
+#: fission180/sheetmetal_unfold.py
+msgid "there is no solid to unfold"
+msgstr "अनफ़ोल्ड करने के लिए कोई सॉलिड नहीं है"
+
+#: fission180/sheetmetal_unfold.py
+msgid "{face} does not exist any more"
+msgstr "{face} अब मौजूद नहीं है"
+
+#: fission180/sheetmetal_unfold.py
+msgid "{name} is not a face"
+msgstr "{name} कोई फ़ेस नहीं है"
+
+#: fission180/sheetmetal_unfold.py
+msgid "{n} bend"
+msgid_plural "{n} bends"
+msgstr[0] "{n} बेंड"
+msgstr[1] "{n} बेंड"
+
+#: fission180/sheetmetal_weld.py
+msgid "the bend at the corner does not start from the sheet"
+msgstr "कोने का बेंड शीट से शुरू नहीं होता"
+
+#: fission180/sheetmetal_weld.py
+msgid "the bend at the corner has no angle"
+msgstr "कोने के बेंड का कोई कोण नहीं है"
+
+#: fission180/sheetmetal_weld.py
+msgid "the bend's end at the corner was not found"
+msgstr "कोने पर बेंड का सिरा नहीं मिला"
+
+#: fission180/sheetmetal_weld.py
+msgid "the bend's end runs along the bend"
+msgstr "बेंड का सिरा बेंड के साथ-साथ चलता है"
+
+#: fission180/sheetmetal_weld.py
+msgid "the seam could not be cut (nothing was taken)"
+msgstr "सीम को काटा नहीं जा सका (कुछ भी नहीं कटा)"
+
+#: fission180/sheetmetal_weld.py
+msgid "the seam could not be cut ({error})"
+msgstr "सीम को काटा नहीं जा सका ({error})"
+
+#: fission180/sheetmetal_weld.py
+msgid "the seam lies beyond the middle of the gap"
+msgstr "सीम गैप के बीच से आगे पड़ती है"
+
+#: fission180/sheetmetal_weld.py
+msgid "the seam would split the part into {count} pieces"
+msgstr "सीम से पार्ट {count} टुकड़ों में बँट जाएगा"
+
+#: fission180/unfold_panel.py
+msgid "Click to clear"
+msgstr "साफ़ करने के लिए क्लिक करें"
+
+#: fission180/unfold_panel.py
+msgid "{count} selected  ✕"
+msgstr "{count} चुने गए  ✕"
+
+#: fission180/unfold_panel.py
+msgid "⚠ There is no sheet metal body: use Convert to Sheet Metal (MODIFY) first."
+msgstr "⚠ कोई शीट मेटल बॉडी नहीं है: पहले “शीट मेटल में कन्वर्ट करें” (मॉडिफ़ाई) इस्तेमाल करें।"
+
+#: fission180/unfold_ui.py
+msgid "Bends"
+msgstr "बेंड"
+
+#: fission180/unfold_ui.py
+msgid "Convert to Sheet Metal is one way (as in Fusion): change the rule in Sheet Metal Rules, or delete the step."
+msgstr "“शीट मेटल में कन्वर्ट करें” एकतरफ़ा है (Fusion की तरह): “शीट मेटल रूल” में रूल बदलें, या चरण हटाएँ।"
+
+#: fission180/unfold_ui.py
+msgid "Edit Refold"
+msgstr "रीफ़ोल्ड एडिट करें"
+
+#: fission180/unfold_ui.py
+msgid "Edit Unfold"
+msgstr "अनफ़ोल्ड एडिट करें"
+
+#: fission180/unfold_ui.py
+msgid "Fold the bends of the open Unfold back, with the cuts made meanwhile"
+msgstr "खुले “अनफ़ोल्ड” के बेंड वापस मोड़ें, इस बीच किए गए कट के साथ"
+
+#: fission180/unfold_ui.py
+msgid "Folds the bends of {step} back ({bends}); cuts made while they were flat follow them."
+msgstr "“{step}” के बेंड वापस मोड़ता है ({bends}); उनके सपाट रहते हुए किए गए कट भी साथ मुड़ते हैं।"
+
+#: fission180/unfold_ui.py
+msgid "Lay some or all bends of a sheet metal body flat, to cut across them"
+msgstr "शीट मेटल बॉडी के कुछ या सभी बेंड सपाट खोलें, ताकि उनके आर-पार काटा जा सके"
+
+#: fission180/unfold_ui.py
+msgid "no bends laid flat."
+msgstr "कोई बेंड सपाट नहीं किया गया।"
+
+#: fission180/unfold_ui.py
+msgid "Pick a flat face that stays put, then the bends to lay flat."
+msgstr "वह सपाट फ़ेस चुनें जो अपनी जगह रहे, फिर वे बेंड जिन्हें सपाट करना है।"
+
+#: fission180/unfold_ui.py
+msgid "Pick the Stationary Entity: a flat top or bottom face of a wall."
+msgstr "“स्थिर एंटिटी” चुनें: किसी दीवार का सपाट ऊपरी या निचला फ़ेस।"
+
+#: fission180/unfold_ui.py
+msgid "Pick the stationary face and the bends (or Unfold All Bends) first."
+msgstr "पहले स्थिर फ़ेस और बेंड चुनें (या “सभी बेंड अनफ़ोल्ड करें”)।"
+
+#: fission180/unfold_ui.py
+msgid "Stationary Entity"
+msgstr "स्थिर एंटिटी"
+
+#: fission180/unfold_ui.py
+msgid "There is no bend to unfold: the body is flat already."
+msgstr "अनफ़ोल्ड करने के लिए कोई बेंड नहीं है: बॉडी पहले से सपाट है।"
+
+#: fission180/unfold_ui.py
+msgid "There is nothing to refold: Unfold some bends first."
+msgstr "रीफ़ोल्ड करने के लिए कुछ नहीं है: पहले कुछ बेंड अनफ़ोल्ड करें।"
+
+#: fission180/unfold_ui.py
+msgid "Unfold All Bends"
+msgstr "सभी बेंड अनफ़ोल्ड करें"
+
+#: fission180/unfold_ui.py
+msgid "Unfold works on sheet metal: make a Flange or use Convert to Sheet Metal first."
+msgstr "“अनफ़ोल्ड” शीट मेटल पर काम करता है: पहले “फ़्लैंज” बनाएँ या “शीट मेटल में कन्वर्ट करें” इस्तेमाल करें।"
+
+#: fission180/unfold_ui.py
+msgid "{body} is already unfolded: Refold it first."
+msgstr "बॉडी “{body}” पहले से अनफ़ोल्ड है: पहले उसे रीफ़ोल्ड करें।"
+
+#: fission180/unfold_ui.py
+msgid "{n} bend laid flat."
+msgid_plural "{n} bends laid flat."
+msgstr[0] "{n} बेंड सपाट किया गया।"
+msgstr[1] "{n} बेंड सपाट किए गए।"
+
+#: fission180/unfold_ui.py
+msgid "⚠ There is nothing to refold."
+msgstr "⚠ रीफ़ोल्ड करने के लिए कुछ नहीं है।"

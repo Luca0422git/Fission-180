@@ -56,6 +56,7 @@ import json
 import math
 from dataclasses import dataclass, field
 from typing import Any, List, Optional, Sequence, Tuple, Union
+from .i18n import tr
 
 try:
     import numpy as np
@@ -509,12 +510,12 @@ def fan_pressure(curve, flow):
     go on in a straight line, so a fan that air is forced through brakes it."""
     pts = sorted((float(q), float(p)) for q, p in curve)
     if len(pts) < 2:
-        raise BadCase("A fan curve needs at least two points.")
+        raise BadCase("A fan curve needs at least two points.")  # no-tr (cooling_core.problems asks first)
     q = np.array([a for a, _ in pts])
     p = np.array([b for _, b in pts])
     n = int(np.clip(np.searchsorted(q, flow) - 1, 0, len(q) - 2))
     if q[n + 1] <= q[n]:
-        raise BadCase("Two points of the fan curve have the same flow.")
+        raise BadCase("Two points of the fan curve have the same flow.")  # no-tr
     slope = (p[n + 1] - p[n]) / (q[n + 1] - q[n])
     return p[n] + slope * (flow - q[n]), slope
 
@@ -755,7 +756,7 @@ def same_hole(one, other):
 
 
 def one_hole(one, other):
-    return f"{one} and {other} blow through the same hole. Keep one of them there, with the flow or the curve of both together."
+    return tr("{one} and {other} blow through the same hole. Keep one of them there, with the flow or the curve of both together.", one=one, other=other)
 
 
 def _merge(planes, lo, hi, near, most=90):
@@ -832,11 +833,11 @@ def make_grid(case, options):
     """The grid for a case: planes on every flat face, fine near them and in narrow gaps."""
     lo, hi = np.asarray(case.lo, float), np.asarray(case.hi, float)
     if not np.all(np.isfinite(lo)) or not np.all(np.isfinite(hi)) or np.any(hi - lo <= 0):
-        raise BadCase("The space for the air has no size.")
+        raise BadCase("The space for the air has no size.")  # no-tr
     if options.edges is not None:
         return Grid(*options.edges)
     if options.cells < 64:
-        raise BadCase("At least 64 cells are needed.")
+        raise BadCase("At least 64 cells are needed.")  # no-tr
     base = float(np.prod(hi - lo) / options.cells) ** (1 / 3)
     hard = _keep_gaps([_solid_planes(solid) for solid in case.solids])
     soft = [[], [], []]
@@ -953,6 +954,7 @@ def make_grid(case, options):
             if gap and b - a > 0.3 * base:
                 fewest = min(fewest, int(((edges[n] > a) & (edges[n] < b)).sum()) + 1)
     if fewest < options.gap_cells:
+        # no-tr: begin (cooling_core.grid_words reads these notes and says it in its own words)
         notes.append(
             f"With about {options.cells} cells there is room for only {fewest} across some gaps between parts "
             f"({options.gap_cells} are wanted): use more cells for a surer result."
@@ -960,6 +962,7 @@ def make_grid(case, options):
     grid = Grid(*edges, notes=notes)
     if grid.cells > 1.3 * options.cells:
         grid.notes.append(f"The many small faces need {grid.cells} cells, more than the {options.cells} asked for.")
+    # no-tr: end
     return grid
 
 
@@ -1186,7 +1189,7 @@ def rasterize(case, grid, openings=True, thin=True):
             if odd:  # the mesh has a hole or a double face: two of three directions decide
                 inside = (inside.astype(int) + more[0][0] + more[1][0]) >= 2
                 if openings and max(odd, more[0][1], more[1][1]) > 2:
-                    notes.append(f"The surface of {solid.name} is not closed; its shape may be off by some cells.")
+                    notes.append(tr("The surface of {body} is not closed; its shape may be off by some cells.", body=solid.name))
             filled |= inside
             if thin:
                 patch |= between | more[0][2] | more[1][2]
@@ -1194,11 +1197,11 @@ def rasterize(case, grid, openings=True, thin=True):
         if not filled.any() and patch.any():
             filled, patch = patch, filled
             if openings:
-                notes.append(f"{solid.name} is thinner than the cells; it was made one cell thick.")
+                notes.append(f"{solid.name} is thinner than the cells; it was made one cell thick.")  # no-tr (grid_words)
         elif patch.any():
             patches.append((n, patch))
             if openings and patch.sum() > 0.05 * filled.sum():
-                notes.append(f"Parts of {solid.name} are thinner than the cells; there they were made one cell thick.")
+                notes.append(f"Parts of {solid.name} are thinner than the cells; there they were made one cell thick.")  # no-tr (grid_words)
         if not filled.any():
             pts = [np.mean(b, axis=0) for b in (solid.boxes or ())]
             if solid.mesh is not None and len(solid.mesh[0]):
@@ -1208,9 +1211,9 @@ def rasterize(case, grid, openings=True, thin=True):
             if len(pts):
                 filled[grid.find(pts)] = True
                 if openings:
-                    notes.append(f"{solid.name} is thinner than the cells; it was made one cell thick.")
+                    notes.append(f"{solid.name} is thinner than the cells; it was made one cell thick.")  # no-tr (grid_words)
             elif openings:
-                notes.append(f"{solid.name} lies outside the space and was left out.")
+                notes.append(tr("{name} lies outside the space and was left out.", name=solid.name))
         label[filled] = n
     for n, patch in patches:  # last, and only where there is air: they close walls, they take no other part's place
         label[patch & (label < 0)] = n
@@ -1222,7 +1225,7 @@ def rasterize(case, grid, openings=True, thin=True):
         lost = _lost_walls(case, grid, label)
         if lost:
             raise BadCase(
-                f"The walls of {lost[0]} are lost on this grid: air would pass where the drawing is closed. Use more cells."
+                f"The walls of {lost[0]} are lost on this grid: air would pass where the drawing is closed. Use more cells."  # no-tr (grid_words)
             )
     found = []
     if openings:
@@ -1232,7 +1235,7 @@ def rasterize(case, grid, openings=True, thin=True):
             found.append(_place(o, False, grid, label, case, notes))
         for n, solid in enumerate(case.solids):
             if solid.power and not (label == n).any():
-                raise BadCase(f"{solid.name} makes heat but no cell of the space belongs to it.")
+                raise BadCase(tr("{body} makes heat but no cell of the space belongs to it.", body=solid.name))
     return label, [o for o in found if o is not None], notes
 
 
@@ -1263,7 +1266,7 @@ def _place(o, fan, grid, label, case, notes):
     cs = grid.centers()
     near = 1e-3 * (e[-1] - e[0])
     if hi[axis] < e[0] - near or lo[axis] > e[-1] + near:
-        notes.append(f"{o.name} lies outside the space and was left out.")
+        notes.append(tr("{name} lies outside the space and was left out.", name=o.name))
         return None
     outside = -1 if lo[axis] <= e[0] + near else 1 if hi[axis] >= e[-1] - near else 0
     if outside:
@@ -1274,7 +1277,7 @@ def _place(o, fan, grid, label, case, notes):
     a, b = np.meshgrid(cs[others[0]], cs[others[1]], indexing="ij")
     mid, half = 0.5 * (lo + hi)[others], 0.5 * (hi - lo)[others]
     if np.any(half <= 0):
-        raise BadCase(f"{o.name} has no area.")
+        raise BadCase(tr("{name} has no area.", name=o.name))
     ra, rb = (a - mid[0]) / half[0], (b - mid[1]) / half[1]
     area = 4 * half[0] * half[1]
     if o.round:
@@ -1326,19 +1329,20 @@ def _place(o, fan, grid, label, case, notes):
                 done += width[m]
                 m += step
     if ribs.any():
-        notes.append(f"Behind {100 * ribs.sum() / faces.sum():.0f} % of {o.name} something solid stands, such as a rib or a post: it stays, and the air goes around it.")
+        notes.append(tr("Behind {share} % of {opening} something solid stands, such as a rib or a post: it stays, and the air goes around it.",
+                        share=f"{100 * ribs.sum() / faces.sum():.0f}", opening=o.name))
     open_ = faces.copy()
     if plane > 0:
         open_ &= lab[plane - 1] < 0
     if plane < lab.shape[0]:
         open_ &= lab[plane] < 0
     if not open_.any():
-        notes.append(f"{o.name} is closed off by a body right behind it.")
+        notes.append(tr("{opening} is closed off by a body right behind it.", opening=o.name))
     across = [int(open_.any(axis=1 - n).sum()) for n in (0, 1)]
     if open_.any() and min(across) < 4:
-        notes.append(f"{o.name} is only {min(across)} cells wide: the air through it is a rough guess. Use more cells.")
+        notes.append(f"{o.name} is only {min(across)} cells wide: the air through it is a rough guess. Use more cells.")  # no-tr (grid_words)
     faces_area = np.outer(np.diff(grid.edges[others[0]]), np.diff(grid.edges[others[1]]))
     shut = 1.0 - faces_area[open_].sum() / faces_area[faces].sum()
     if 0.02 < shut < 1.0:
-        notes.append(f"{100 * shut:.0f} % of {o.name} is covered by a body right behind it.")
+        notes.append(tr("{share} % of {opening} is covered by a body right behind it.", share=f"{100 * shut:.0f}", opening=o.name))
     return Opening(o, axis, plane, open_, outside, area * (1 - shut), fan)

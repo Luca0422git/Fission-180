@@ -12,6 +12,7 @@ open (_check_health) and at each save."""
 
 import re
 import zipfile
+from .i18n import tr, trn
 
 _OBJECT = re.compile(r'<Object\s[^>]*?>')
 _NAME = re.compile(r'\bname="([^"]*)"')
@@ -63,18 +64,22 @@ def only_results(left):
 
 def on_opening(left):
     if only_results(left):
-        return ("The solved results of this design's studies cannot be shown on this device. Everything "
-                "else is here. If you save it here, they stay in the version before (Version History).")
-    return ("%d objects of this design cannot be opened on this device (%s). If you save it here, they "
-            "stay in the version before (Version History)." % (len(left), _kinds(left)))
+        return (tr("The solved results of this design's studies cannot be shown on this device. Everything "
+                "else is here. If you save it here, they stay in the version before (Version History)."))
+    return trn("{n} object of this design cannot be opened on this device ({kinds}). If you save it here, it "
+               "stays in the version before (Version History).",
+               "{n} objects of this design cannot be opened on this device ({kinds}). If you save it here, they "
+               "stay in the version before (Version History).", len(left), kinds=_kinds(left))  # fmt: skip
 
 
 def on_saving(left):
     if only_results(left):
-        return ("Saved without the solved results of its studies: solve them again on a computer, or "
-                "open the version before (Version History).")
-    return ("Saved without %d objects this device cannot open (%s): the version before has them "
-            "(Version History)." % (len(left), _kinds(left)))
+        return (tr("Saved without the solved results of its studies: solve them again on a computer, or "
+                "open the version before (Version History)."))
+    return trn("Saved without {n} object this device cannot open ({kinds}): the version before has it "
+               "(Version History).",
+               "Saved without {n} objects this device cannot open ({kinds}): the version before has them "
+               "(Version History).", len(left), kinds=_kinds(left))  # fmt: skip
 
 
 def _kinds(left):

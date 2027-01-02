@@ -31,12 +31,8 @@ Configuration and variables of FreeCAD installer
 # Fixme: FC should use different preferences folder for every release
 !define APP_DIR_USERDATA ${APP_NAME}
 #!define APP_DIR_USERDATA "${APP_NAME}${APP_VERSION_MAJOR}.${APP_VERSION_MINOR}"
-!define APP_SHORTCUT_INFO "${APP_DISPLAY_NAME} - Parametric CAD with the Fusion workflow" # FISSION180
-!define APP_INFO "Install/Uninstall ${APP_DISPLAY_NAME}"
 !define APP_WEBPAGE "https://github.com/Luca0422git/Fission-180" # FISSION180
-!define APP_WEBPAGE_INFO "${APP_DISPLAY_NAME} on GitHub" # FISSION180
 !define APP_WIKI "https://github.com/Luca0422git/Fission-180/issues" # FISSION180
-!define APP_WIKI_INFO "Report a ${APP_DISPLAY_NAME} problem" # FISSION180
 !define APP_COPYRIGHT "${APP_DISPLAY_NAME} © 2026 ${APP_DISPLAY_NAME} contributors, based on FreeCAD © 2001-${COPYRIGHT_YEAR} by the FreeCAD Team" # FISSION180
 
 !define APP_RUN "bin\${APP_NAME}.exe"
@@ -69,6 +65,7 @@ Configuration and variables of FreeCAD installer
 !define SETUP_ICON "icons\Fission180.ico"
 !define SETUP_HEADERIMAGE "graphics\fission180-header.bmp"
 !define SETUP_WIZARDIMAGE "graphics\fission180-banner.bmp"
+!define SETUP_WIZARDIMAGE_PLAIN "graphics\fission180-banner-plain.bmp" # without English words, for the other languages
 !define SETUP_UNINSTALLER "Uninstall-${APP_NAME}.exe"
 !define SETUP_UNINSTALLER_KEY "${APP_NAME}${APP_SERIES_KEY}"
 

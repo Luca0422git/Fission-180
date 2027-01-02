@@ -62,7 +62,7 @@ def _values(p, frames, fonts):
         tab_active_frame=border(frames, "tab_active") if frames else "",
         hover_fill=rgba(p["primary"], 0.16),
         hover_glow=(
-            "qradialgradient(cx:0.5, cy:0.5, radius:0.62, fx:0.5, fy:0.5, stop:0 %s, stop:0.55 %s, "
+            "qradialgradient(cx:0.5, cy:0.5, radius:0.62, fx:0.5, fy:0.5, stop:0 %s, stop:0.55 %s, "  # no-tr
             "stop:1 %s)" % (rgba(p["primary"], 0.42), rgba(p["primary"], 0.14), rgba(p["primary"], 0.0))
         ),
         pressed_fill=rgba(p["primary"], 0.28),
@@ -71,7 +71,7 @@ def _values(p, frames, fonts):
         tab_fill=rgba(p["primary"], 0.10),
         docbar=mix(p["background"], p["primary"], 0.03),
         ribbon=(
-            "qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 %s, stop:1 %s)"
+            "qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 %s, stop:1 %s)"  # no-tr
             % (p["chrome"], mix(p["chrome"], p["background"], 0.45))
         ),
         workspace_frame=border(frames, "button_default") if frames else "",

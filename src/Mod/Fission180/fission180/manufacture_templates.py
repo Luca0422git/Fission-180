@@ -9,6 +9,7 @@ import os
 from . import log
 from . import manufacture_core as core
 from . import manufacture_tools
+from .i18n import tfmt, tr
 
 CamError = core.CamError
 ENDING = ".json"
@@ -25,7 +26,7 @@ def _file(name):
     try:
         return os.path.join(folder(), manufacture_tools._safe(name) + ENDING)
     except CamError:
-        raise CamError("Give the template a name (letters, digits, spaces).")
+        raise CamError(tr("Give the template a name (letters, digits, spaces)."))
 
 
 def names():
@@ -51,9 +52,11 @@ def save(name, operations, replace=False):
     """Keep `operations` ([{"kind", "label", "options"}]) under `name`; the name as it is kept."""
     path = _file(name)
     if not operations:
-        raise CamError("Pick the operations of the template first.")
+        raise CamError(tr("Pick the operations of the template first."))
     if os.path.exists(path) and not replace:
-        raise CamError("There is a template called %s already." % os.path.basename(path)[:-5])
+        raise CamError(
+            tr("There is a template called {path} already.", path=os.path.basename(path)[:-5])
+        )
     kept = [
         {
             "kind": row["kind"],
@@ -67,7 +70,7 @@ def save(name, operations, replace=False):
         with open(path, "w", encoding="utf-8") as handle:
             json.dump({"version": 1, "operations": kept}, handle, indent=2)
     except OSError as exc:
-        raise CamError("The template could not be kept: %s" % exc)
+        raise CamError(tr("The template could not be kept: {error}", error=exc))
     log("template %s kept (%d operations)" % (name, len(kept)))
     return os.path.basename(path)[: -len(ENDING)]
 
@@ -87,9 +90,9 @@ def load(name):
             if row["kind"] in core.OPERATIONS
         ]
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
-        raise CamError("The template %s could not be read (%s)." % (name, exc))
+        raise CamError(tr("The template {name} could not be read ({error}).", name=name, error=exc))
     if not found:
-        raise CamError("The template %s holds no operation." % name)
+        raise CamError(tr("The template {name} holds no operation.", name=name))
     return found
 
 
@@ -98,11 +101,13 @@ def rename(name, new):
     if old == path:
         return name
     if os.path.exists(path) and old.lower() != path.lower():
-        raise CamError("There is a template called %s already." % os.path.basename(path)[:-5])
+        raise CamError(
+            tr("There is a template called {path} already.", path=os.path.basename(path)[:-5])
+        )
     try:
         os.rename(old, path)
     except OSError as exc:
-        raise CamError("The template could not be renamed: %s" % exc)
+        raise CamError(tr("The template could not be renamed: {error}", error=exc))
     return os.path.basename(path)[: -len(ENDING)]
 
 
@@ -110,7 +115,7 @@ def delete(name):
     try:
         os.remove(_file(name))
     except OSError as exc:
-        raise CamError("The template could not be deleted: %s" % exc)
+        raise CamError(tr("The template could not be deleted: {error}", error=exc))
 
 
 def describe(rows):
@@ -119,7 +124,13 @@ def describe(rows):
     for row in rows:
         tool = row["options"].get("tool")
         line = row["label"] or core.op_title(row["kind"])
-        out.append("%s: %s" % (line, core.tool_title(tool) if tool else "no tool"))
+        out.append(
+            tfmt(
+                "{operation}: {tool}",
+                operation=line,
+                tool=core.tool_title(tool) if tool else tr("no tool"),
+            )
+        )
     return out
 
 
@@ -142,7 +153,13 @@ def use(name, setup):
     for row in rows:
         ok, why = cam.available(row["kind"])
         if not ok:
-            raise CamError("%s is not available. %s" % (core.op_title(row["kind"]), why))
+            raise CamError(
+                tr(
+                    "{operation} is not available. {reason}",
+                    operation=core.op_title(row["kind"]),
+                    reason=why,
+                )
+            )
     made = [cam.add_operation(setup, row["kind"], [], row["options"]) for row in rows]
     log("template %s: %d operations in %s" % (name, len(made), setup.Label))
     return made

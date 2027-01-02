@@ -30,8 +30,9 @@ from . import (
     ui_icon_path,
     warn,
 )
+from .i18n import tjoin, tr
 
-TITLE = "Save Copy As"
+TITLE = tr("Save Copy As")
 TEMP = "Fission180ExportCopy"  # (a design of ours: not listed to the AI, no tab)
 
 
@@ -48,9 +49,9 @@ def _inner(component):
 def why_not(component):
     """Why the component cannot be saved as a design now ("" when it can)."""
     if not components.is_component(component):
-        return "Select a component first."
+        return tr("Select a component first.")
     if not _inner(component):
-        return "%s is empty: there is nothing to save." % component.Label
+        return tr("{component} is empty: there is nothing to save.", component=component.Label)
     return design_insert.busy_reason(component)
 
 
@@ -175,14 +176,12 @@ def _names_in(top):
 
 def notes(hidden, left):
     """What to say about what came along hidden and which joints were left out."""
-    text = ""
+    said = []
     if hidden:
-        text += " It uses %s: that came along, hidden." % ", ".join(hidden)
+        said.append(tr("It uses {names}: that came along, hidden.", names=", ".join(hidden)))
     if left:
-        text += " Left out, as they go to something outside it: %s." % ", ".join(left)
-    for words in getattr(left, "words", ()):
-        text += " " + words
-    return text
+        said.append(tr("Left out, as they go to something outside it: {names}.", names=", ".join(left)))
+    return tjoin("", [" " + words for words in said + list(getattr(left, "words", ()))])
 
 
 def save_copy_to(component, path):
@@ -193,11 +192,11 @@ def save_copy_to(component, path):
     new, hidden, left = copy_to_design(component)
     try:
         aim_links(new, path)
-        if not versions_ui.save_hidden(new, path, "Saved as a copy of %s" % component.Label):
+        if not versions_ui.save_hidden(new, path, tr("Saved as a copy of {component}", component=component.Label)):
             return ""
     finally:
         drop(new)
-    text = "%s is saved as a design of its own.%s" % (component.Label, notes(hidden, left))
+    text = tr("{component} is saved as a design of its own.", component=component.Label) + notes(hidden, left)
     log("%s: %s -> %s" % (TITLE, component.Label, path))
     return text
 
@@ -206,7 +205,7 @@ def start(component=None):
     """The Save dialog for a copy of the component (the selected one)."""
     component = component or _selected()
     if component is None:
-        commands.tell("Select a component first: %s saves it as a design of its own." % TITLE)
+        commands.tell(tr("Select a component first: {command} saves it as a design of its own.", command=TITLE))
         return None
     if not commands.finish_open_dialog():
         return None
@@ -226,14 +225,14 @@ def start(component=None):
             doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
             again = doc.getObject(name) if doc is not None else None
             if again is None:
-                commands.tell("The component was deleted before it could be saved.")
+                commands.tell(tr("The component was deleted before it could be saved."))
                 return
             text = save_copy_to(again, dialog.result_path)
             if text:
                 commands.tell(text)
         except Exception as exc:
             warn("%s: %s" % (TITLE, exc))
-            commands.tell("The copy was not saved: %s" % exc)
+            commands.tell(tr("The copy was not saved: {error}", error=str(exc)))
 
     dialog.accepted.connect(save)
     versions_ui._show(dialog, "savecopy:" + doc_name)
@@ -252,7 +251,7 @@ class SaveCopyAsCommand:
     def GetResources(self):
         return {
             "MenuText": TITLE,
-            "ToolTip": "Save the selected component as a new design of its own",
+            "ToolTip": tr("Save the selected component as a new design of its own"),
             "Pixmap": ui_icon_path("qa_save"),
         }
 
@@ -269,9 +268,9 @@ class SaveCopyAsCommand:
 class SaveAsLatestCommand:
     def GetResources(self):
         return {
-            "MenuText": "Save As Latest",
-            "ToolTip": "Make the older version that is open the newest one; the later versions "
-            "stay in the history",
+            "MenuText": tr("Save As Latest"),
+            "ToolTip": tr("Make the older version that is open the newest one; the later versions "
+            "stay in the history"),
             "Pixmap": ui_icon_path("qa_save"),
         }
 
@@ -286,8 +285,8 @@ class SaveAsLatestCommand:
             older = versions_ui.version_of(doc)
             if not older:
                 commands.tell(
-                    "This is the newest version already. To go back to an older one: File > "
-                    "Version History, Open it, then Save As Latest."
+                    tr("This is the newest version already. To go back to an older one: File > "
+                    "Version History, Open it, then Save As Latest.")
                 )
                 return
             if not commands.finish_open_dialog():

@@ -16,6 +16,7 @@ and type (clearance, transition, interference), or a custom pair.
 """
 
 import re
+from .i18n import tr
 
 MAX_SIZE = 500.0
 
@@ -234,29 +235,33 @@ HOLE_LETTERS = tuple(letter.upper() for letter in SHAFT_LETTERS)
 
 # Fusion's Fit lists the preferred ISO fits by basis and type (ISO 286-2 / ISO 1829).
 PREFERRED_FITS = (
-    ("H11/c11", "Hole", "Clearance", "Loose running"),
-    ("H9/d9", "Hole", "Clearance", "Free running"),
-    ("H8/f7", "Hole", "Clearance", "Close running"),
-    ("H7/g6", "Hole", "Clearance", "Sliding"),
-    ("H7/h6", "Hole", "Clearance", "Locational clearance"),
-    ("H7/k6", "Hole", "Transition", "Locational transition"),
-    ("H7/n6", "Hole", "Transition", "Locational transition (tighter)"),
-    ("H7/p6", "Hole", "Interference", "Locational interference"),
-    ("H7/s6", "Hole", "Interference", "Medium drive"),
-    ("H7/u6", "Hole", "Interference", "Force"),
-    ("C11/h11", "Shaft", "Clearance", "Loose running"),
-    ("D9/h9", "Shaft", "Clearance", "Free running"),
-    ("F8/h7", "Shaft", "Clearance", "Close running"),
-    ("G7/h6", "Shaft", "Clearance", "Sliding"),
-    ("H7/h6", "Shaft", "Clearance", "Locational clearance"),
-    ("K7/h6", "Shaft", "Transition", "Locational transition"),
-    ("N7/h6", "Shaft", "Transition", "Locational transition (tighter)"),
-    ("P7/h6", "Shaft", "Interference", "Locational interference"),
-    ("S7/h6", "Shaft", "Interference", "Medium drive"),
-    ("U7/h6", "Shaft", "Interference", "Force"),
+    ("H11/c11", "Hole", "Clearance", tr("Loose running")),
+    ("H9/d9", "Hole", "Clearance", tr("Free running")),
+    ("H8/f7", "Hole", "Clearance", tr("Close running")),
+    ("H7/g6", "Hole", "Clearance", tr("Sliding", about="fit of a hole and a shaft")),
+    ("H7/h6", "Hole", "Clearance", tr("Locational clearance")),
+    ("H7/k6", "Hole", "Transition", tr("Locational transition")),
+    ("H7/n6", "Hole", "Transition", tr("Locational transition (tighter)")),
+    ("H7/p6", "Hole", "Interference", tr("Locational interference")),
+    ("H7/s6", "Hole", "Interference", tr("Medium drive")),
+    ("H7/u6", "Hole", "Interference", tr("Force", about="fit of a hole and a shaft")),
+    ("C11/h11", "Shaft", "Clearance", tr("Loose running")),
+    ("D9/h9", "Shaft", "Clearance", tr("Free running")),
+    ("F8/h7", "Shaft", "Clearance", tr("Close running")),
+    ("G7/h6", "Shaft", "Clearance", tr("Sliding", about="fit of a hole and a shaft")),
+    ("H7/h6", "Shaft", "Clearance", tr("Locational clearance")),
+    ("K7/h6", "Shaft", "Transition", tr("Locational transition")),
+    ("N7/h6", "Shaft", "Transition", tr("Locational transition (tighter)")),
+    ("P7/h6", "Shaft", "Interference", tr("Locational interference")),
+    ("S7/h6", "Shaft", "Interference", tr("Medium drive")),
+    ("U7/h6", "Shaft", "Interference", tr("Force", about="fit of a hole and a shaft")),
 )
-BASES = ("Hole", "Shaft")
-FIT_TYPES = ("Clearance", "Transition", "Interference")
+BASES = (tr("Hole"), tr("Shaft"))
+FIT_TYPES = (
+    tr("Clearance", about="fit of a hole and a shaft"),
+    tr("Transition", about="fit of a hole and a shaft"),
+    tr("Interference", about="fit of a hole and a shaft"),
+)
 
 
 class FitError(ValueError):
@@ -268,8 +273,7 @@ def _step(size, steps):
     """Index of the step a nominal size falls in (over steps[i], up to steps[i + 1])."""
     if size is None or not (0.0 < size <= MAX_SIZE):
         raise FitError(
-            "ISO fits are tabled for sizes from 0 to %d mm: this size is %s."
-            % (MAX_SIZE, _mm(size))
+            tr("ISO fits are tabled for sizes from 0 to {max_size} mm: this size is {size}.", max_size=MAX_SIZE, size=_mm(size))
         )
     for i in range(len(steps) - 1):
         if steps[i] < size <= steps[i + 1] + 1e-9:
@@ -281,13 +285,13 @@ def _mm(size):
     try:
         return "%g mm" % size
     except TypeError:
-        return "unknown"
+        return tr("unknown")
 
 
 def it_value(grade, size):
     """The standard tolerance ITn of a nominal size, in mm."""
     if grade not in IT:
-        raise FitError("IT%s is not a grade Fission 180 knows (IT1 to IT16)." % grade)
+        raise FitError(tr("IT{grade} is not a grade Fission 180 knows (IT1 to IT16).", grade=grade))
     return IT[grade][_step(size, STEPS)] / 1000.0
 
 
@@ -308,11 +312,10 @@ def _shaft_fundamental(letter, grade, size):
         value = SHAFT_LOWER_FINE[letter][_step(size, FINE_STEPS)]
         if value is None:
             raise FitError(
-                "The %s deviation starts above 24 mm (ISO 286): this size is %s."
-                % (letter, _mm(size))
+                tr("The {letter} deviation starts above 24 mm (ISO 286): this size is {size}.", letter=letter, size=_mm(size))
             )
         return "ei", value / 1000.0
-    raise FitError("%s is not a shaft letter Fission 180 knows." % letter)
+    raise FitError(tr("{letter} is not a shaft letter Fission 180 knows.", letter=letter))
 
 
 # ------------------------------------------------------------------ classes
@@ -323,17 +326,16 @@ def parse_class(text):
     """'H7' -> ('H', 7), 'js6' -> ('js', 6). Raises FitError for anything else."""
     match = _CLASS.match(str(text or ""))
     if not match:
-        raise FitError("Type a tolerance class like H7 (hole) or g6 (shaft).")
+        raise FitError(tr("Type a tolerance class like H7 (hole) or g6 (shaft)."))
     letter, grade = match.group(1), int(match.group(2))
     if letter.lower() == "js":
         letter = "JS" if letter[0].isupper() else "js"
     if letter not in SHAFT_LETTERS and letter not in HOLE_LETTERS:
         raise FitError(
-            "%s is not a tolerance letter Fission 180 knows (holes %s, shafts %s)."
-            % (letter, " ".join(HOLE_LETTERS), " ".join(SHAFT_LETTERS))
+            tr("{letter} is not a tolerance letter Fission 180 knows (holes {holes}, shafts {shafts}).", letter=letter, holes=" ".join(HOLE_LETTERS), shafts=" ".join(SHAFT_LETTERS))
         )
     if grade not in IT:
-        raise FitError("IT%d is not a grade Fission 180 knows (1 to 16)." % grade)
+        raise FitError(tr("IT{grade} is not a grade Fission 180 knows (1 to 16).", grade=grade,))
     return letter, grade
 
 
@@ -420,12 +422,12 @@ def parse_fit(text):
     """'H7/g6' -> ('H7', 'g6')."""
     parts = [p.strip() for p in str(text or "").split("/")]
     if len(parts) != 2:
-        raise FitError("Type a fit like H7/g6 (hole class / shaft class).")
+        raise FitError(tr("Type a fit like H7/g6 (hole class / shaft class)."))
     hole, shaft = parts
     if not is_hole_class(hole):
-        raise FitError("A fit starts with the hole's class (capital letter), like H7/g6.")
+        raise FitError(tr("A fit starts with the hole's class (capital letter), like H7/g6."))
     if is_hole_class(shaft):
-        raise FitError("A fit ends with the shaft's class (small letter), like H7/g6.")
+        raise FitError(tr("A fit ends with the shaft's class (small letter), like H7/g6."))
     return hole, shaft
 
 

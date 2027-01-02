@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The rules of a dragged arrow's snap (drag_snap.py). Pure logic, no FreeCAD."""
 
-from .extrude_to_face_core import WHAT, length_text
+from .extrude_to_face_core import UP_TO, length_text, said
 
 PARALLEL = 1e-6  # 1 - |cos| below this: parallel
 FLAT = 1e-4  # mm: heights this close are one height; a snap this close to 0 is no snap
@@ -9,7 +9,7 @@ FLAT = 1e-4  # mm: heights this close are one height; a snap this close to 0 is 
 
 def words(what, value):
     """ "Up to the edge: 12.5 mm"."""
-    return "Up to %s: %s" % (WHAT.get(what, "the face"), length_text(value))
+    return said(UP_TO, what, distance=length_text(value))
 
 
 def one_height(values):

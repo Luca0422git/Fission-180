@@ -16,7 +16,8 @@ import FreeCADGui as Gui
 from . import simulation_results_core as core
 from . import warn
 from .compat import QtCore, QtGui, QtWidgets
-from . import layout_items
+from . import layout_items, mirror, viewcube_ui
+from .i18n import tr, trn
 
 ROOT_NAME = "Fission180SimResults"
 
@@ -735,6 +736,7 @@ class TagLayer(QtWidgets.QWidget):
 
     def __init__(self, gl, view):
         super().__init__(overlay_parent(gl))
+        mirror.keep(self)  # (it lies on the 3D view)
         self.setObjectName("Fission180SimTags")
         self.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents, True)
         self.setAttribute(QtCore.Qt.WA_NoSystemBackground, True)
@@ -887,6 +889,7 @@ class ColourBar(QtWidgets.QWidget):
 
     def __init__(self, parent=None, on_range=None, on_reset=None):
         super().__init__(parent)
+        mirror.keep(self)  # (it lies on the 3D view)
         self.setObjectName("Fission180SimColourBar")
         self.info = None
         self.on_range = on_range
@@ -1092,7 +1095,7 @@ class Legend(QtWidgets.QFrame):
         # Fusion's Load Case selector (a study with several load cases)
         self.case_box = QtWidgets.QComboBox()
         self.case_box.setObjectName("Fission180SimResultCase")
-        self.case_box.setToolTip("The load case whose results are shown")
+        self.case_box.setToolTip(tr("The load case whose results are shown"))
         self.case_box.currentIndexChanged.connect(self._case_chosen)
         self.case_box.hide()
         box.addWidget(self.case_box)
@@ -1106,20 +1109,20 @@ class Legend(QtWidgets.QFrame):
         self.details_button = QtWidgets.QToolButton()
         self.details_button.setObjectName("Fission180SimDetailsButton")
         self.details_button.setText("i")
-        self.details_button.setToolTip("Results Details: what the results mean")
+        self.details_button.setToolTip(tr("Results Details: what the results mean"))
         self.details_button.clicked.connect(lambda: self._call("details"))
         row.addWidget(self.details_button)
         # Fusion's legend options: smooth colours or colour bands
         self.options_button = QtWidgets.QToolButton()
         self.options_button.setObjectName("Fission180SimLegendOptions")
         self.options_button.setText("...")
-        self.options_button.setToolTip("Legend options")
+        self.options_button.setToolTip(tr("Legend options"))
         self.options_button.setPopupMode(QtWidgets.QToolButton.InstantPopup)
         menu = QtWidgets.QMenu(self.options_button)
         group = QtGui.QActionGroup(menu)
         group.setExclusive(True)
-        self.smooth_action = menu.addAction("Smooth Colours")
-        self.bands_action = menu.addAction("Colour Bands")
+        self.smooth_action = menu.addAction(tr("Smooth Colours"))
+        self.bands_action = menu.addAction(tr("Colour Bands"))
         for action in (self.smooth_action, self.bands_action):
             action.setCheckable(True)
             group.addAction(action)
@@ -1127,13 +1130,13 @@ class Legend(QtWidgets.QFrame):
         self.smooth_action.triggered.connect(lambda: self._call("banded", False))
         self.bands_action.triggered.connect(lambda: self._call("banded", True))
         menu.addSeparator()
-        self.range_action = menu.addAction("Legend Min/Max...")
+        self.range_action = menu.addAction(tr("Legend Min/Max..."))
         self.range_action.triggered.connect(lambda: self._call("range"))
-        self.grey_action = menu.addAction("Grey Outside the Range")
+        self.grey_action = menu.addAction(tr("Grey Outside the Range"))
         self.grey_action.setObjectName("Fission180SimLegendGrey")
         self.grey_action.setCheckable(True)
         self.grey_action.setToolTip(
-            "Values beyond the legend's range drawn grey instead of in the end colours"
+            tr("Values beyond the legend's range drawn grey instead of in the end colours")
         )
         self.grey_action.toggled.connect(lambda on: self._call("grey", on))
         self.options_button.setMenu(menu)
@@ -1178,12 +1181,12 @@ class Legend(QtWidgets.QFrame):
         self.warning.setProperty("role", "warning")
         self.warning.setWordWrap(True)
         box.addWidget(self.warning)
-        self.compare_button = QtWidgets.QPushButton("Finish Compare")
+        self.compare_button = QtWidgets.QPushButton(tr("Finish Compare"))
         self.compare_button.setObjectName("Fission180SimFinishCompare")
         self.compare_button.clicked.connect(lambda: self._call("finish_compare"))
         self.compare_button.hide()
         box.addWidget(self.compare_button)
-        self.solve_button = QtWidgets.QPushButton("Solve Again")
+        self.solve_button = QtWidgets.QPushButton(tr("Solve Again"))
         self.solve_button.setObjectName("Fission180SimSolveAgain")
         self.solve_button.clicked.connect(lambda: self._call("solve"))
         box.addWidget(self.solve_button)
@@ -1206,12 +1209,13 @@ class Legend(QtWidgets.QFrame):
         finally:
             self._filling = False
 
-    def set_cases(self, cases, active, what="load case"):
+    def set_cases(self, cases, active, what="load case"):  # no-tr (a key)
         """The Load Case selector: [(id, label)] of the solved load cases (or of the modes:
-        `what`), `active` chosen; hidden with one load case."""
+        `what`: "mode", "moment" or "load case"), `active` chosen; hidden with one load case."""
         self._filling = True
         try:
-            self.case_box.setToolTip("The %s whose results are shown" % what)
+            tips = {"mode": tr("The mode whose results are shown"), "moment": tr("The moment whose results are shown")}
+            self.case_box.setToolTip(tips.get(what) or tr("The load case whose results are shown"))
             self.case_box.clear()
             for case, label in cases:
                 self.case_box.addItem(label, case)
@@ -1256,7 +1260,8 @@ class Legend(QtWidgets.QFrame):
             if not _alive(self) or not _alive(self.gl):
                 return
             self.adjustSize()
-            self.move(in_parent(self.gl, 12, 12))
+            under = viewcube_ui.HEIGHT if mirror.on() else 0  # (the cube is in that corner)
+            self.move(in_parent(self.gl, mirror.across(self.gl.width(), 12, self.width()), 12 + under))
             self.raise_()
         except Exception as exc:
             warn("results legend: %s" % exc)
@@ -1284,8 +1289,8 @@ class Legend(QtWidgets.QFrame):
             self.unit_box.setVisible(units != [""])
             self.bands_action.setChecked(bool(info.get("banded")))
             self.smooth_action.setChecked(not info.get("banded"))
-            self.max_label.setText("Max: %s" % info["max_text"])
-            self.min_label.setText("Min: %s" % info["min_text"])
+            self.max_label.setText(tr("Max: {value}", value=info["max_text"]))
+            self.min_label.setText(tr("Min: {value}", value=info["min_text"]))
             verdict = info.get("verdict")
             self.verdict_label.setVisible(bool(verdict))
             if verdict:
@@ -1313,7 +1318,7 @@ class Legend(QtWidgets.QFrame):
                 try:
                     from . import neon_qss_panels
 
-                    neon_qss_panels.colour(self.verdict_label, "QLabel { color: %s; }" % colour, role)
+                    neon_qss_panels.colour(self.verdict_label, "QLabel { color: %s; }" % colour, role)  # no-tr
                 except Exception:
                     self.verdict_label.setStyleSheet("QLabel { color: %s; }" % colour)
             self.range_label.setText(info.get("span_text", ""))
@@ -1447,11 +1452,11 @@ class AnimationBar(QtWidgets.QFrame):
         row = QtWidgets.QHBoxLayout(self)
         row.setContentsMargins(8, 4, 8, 4)
         row.setSpacing(6)
-        title = QtWidgets.QLabel("Animate")
+        title = QtWidgets.QLabel(tr("Animate"))
         row.addWidget(title)
         self.play_button = QtWidgets.QToolButton()
         self.play_button.setObjectName("Fission180SimPlay")
-        self.play_button.setText("Stop")
+        self.play_button.setText(tr("Stop"))
         self.play_button.clicked.connect(lambda: self._call("toggle"))
         row.addWidget(self.play_button)
         self.speed_box = QtWidgets.QComboBox()
@@ -1466,7 +1471,7 @@ class AnimationBar(QtWidgets.QFrame):
         self.frames_box = QtWidgets.QComboBox()
         self.frames_box.setObjectName("Fission180SimFrames")
         for f in core.ANIMATION_FRAMES:
-            self.frames_box.addItem("%d steps" % f, f)
+            self.frames_box.addItem(trn("{n} step", "{n} steps", f), f)
         self.frames_box.setCurrentIndex(max(0, self.frames_box.findData(frames)))
         self.frames_box.currentIndexChanged.connect(
             lambda _i: self._call("frames", self.frames_box.currentData())
@@ -1483,13 +1488,13 @@ class AnimationBar(QtWidgets.QFrame):
         row.addWidget(self.mode_box)
         save = QtWidgets.QToolButton()
         save.setObjectName("Fission180SimAnimationSave")
-        save.setText("Save...")
-        save.setToolTip("Save the animation as an animated picture (GIF or WebP)")
+        save.setText(tr("Save..."))
+        save.setToolTip(tr("Save the animation as an animated picture (GIF or WebP)"))
         save.clicked.connect(lambda: self._call("save"))
         row.addWidget(save)
         close = QtWidgets.QToolButton()
         close.setObjectName("Fission180SimAnimationClose")
-        close.setText("Close")
+        close.setText(tr("Close"))
         close.clicked.connect(lambda: self._call("close"))
         row.addWidget(close)
         gl.installEventFilter(self)
@@ -1523,7 +1528,7 @@ class AnimationBar(QtWidgets.QFrame):
             warn("results animation: %s" % exc)
 
     def set_playing(self, playing):
-        self.play_button.setText("Stop" if playing else "Play")
+        self.play_button.setText(tr("Stop") if playing else tr("Play"))
 
     def eventFilter(self, obj, event):
         try:
@@ -1538,7 +1543,8 @@ class AnimationBar(QtWidgets.QFrame):
             if not _alive(self) or not _alive(self.gl):
                 return
             self.adjustSize()
-            self.move(in_parent(self.gl, 12, max(0, self.gl.height() - self.height() - 64)))
+            left = mirror.across(self.gl.width(), 12, self.width())
+            self.move(in_parent(self.gl, left, max(0, self.gl.height() - self.height() - 64)))
             self.raise_()
         except Exception as exc:
             warn("results animation: %s" % exc)

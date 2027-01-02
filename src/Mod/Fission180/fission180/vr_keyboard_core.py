@@ -31,13 +31,14 @@ keyboard's top below the pad's bottom, from the two cores' own sizes.
 
 from . import vr_keypad_core
 from . import vr_math as m
+from .i18n import tr
 
 BACKSPACE = "⌫"  # ⌫
 SHIFT = "⇧"  # ⇧
-ENTER = "Enter"
-NEXT = "Next"
-HIDE = "Hide"
-ESC = "Esc"
+ENTER = tr("Enter", about="a key")
+NEXT = tr("Next", about="a key")
+HIDE = tr("Hide", about="a key")
+ESC = tr("Esc", about="a key")
 SPACE = "space"
 LEFT = "←"  # ←
 RIGHT = "→"  # →

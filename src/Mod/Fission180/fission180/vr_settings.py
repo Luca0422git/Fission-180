@@ -38,7 +38,7 @@ parameter file gives the defaults.
 from . import log, warn
 from . import vr_settings_core as core
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 KEY_COLOUR_KEY = "VRKeyColour"
 KEYING_KEY = "VRKeying"
 PASSTHROUGH_KEY = "VRPassthrough"

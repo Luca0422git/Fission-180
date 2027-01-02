@@ -35,13 +35,15 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import log, warn
+from . import log, mirror, warn
 from . import transactions
 from . import sketch_infer_core as icore
 from . import sketch_solved
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
 from . import typed_number
+from .i18n import shown as as_shown
+from .i18n import tfmt, tr
 
 PRESSES = (QtCore.QEvent.MouseButtonPress, QtCore.QEvent.MouseButtonDblClick)
 VERTEX_POSITIONS = {
@@ -121,7 +123,7 @@ class Snap:
         return self.result.kind if self.result is not None else None
 
     def __repr__(self):
-        return "Snap(%r, key=%r, mid=%r, curve=%r, kind=%r)" % (
+        return "Snap(%r, key=%r, mid=%r, curve=%r, kind=%r)" % (  # no-tr
             self.point,
             self.key,
             self.mid_of,
@@ -505,7 +507,7 @@ class Field:
         if self.kind == LENGTH:  # in the design's units, like Fusion (mm: as before)
             return _length_text(value)
         if self.kind == ANGLE:
-            return "%s deg" % _num(math.degrees(value))
+            return "%s deg" % _num(math.degrees(value))  # no-tr (typed on from here: shown())
         if self.kind == COUNT:
             return "%d" % int(value)
         return _num(value, 3)
@@ -514,19 +516,19 @@ class Field:
         """The value typed (mm, radians, count or ratio); ValueError with the reason."""
         text = text.strip()
         if not text:
-            raise ValueError("Type a value.")
+            raise ValueError(tr("Type a value."))
         if self.kind in (COUNT, RATIO):
             try:
                 value = typed_number.plain(text)
             except ValueError:
                 if text.strip("+- ").lower() in ("nan", "inf"):
-                    raise ValueError("Not a number: %s" % text)
+                    raise ValueError(tr("Not a number: {typed}", typed=text))
                 # "2*3", "1/3", a number parameter: read as every value box reads
                 from . import parameters
 
                 value = parameters.read(App.ActiveDocument, text, "number").value
             if math.isnan(value):
-                raise ValueError("Not a number: %s" % text)
+                raise ValueError(tr("Not a number: {typed}", typed=text))
             self._limits(value)  # (first: 1e999 is no whole number, int() raises on it)
             if self.kind == COUNT:
                 value = int(round(value))
@@ -551,11 +553,11 @@ class Field:
         """ValueError with the reason when the box cannot take `value` (mm, radians, a count
         or a ratio)."""
         if self.kind == LENGTH and value <= 1e-7:
-            raise ValueError("The value must be more than 0.")
+            raise ValueError(tr("The value must be more than 0."))
         if self.low is not None and value < self.low:
-            raise ValueError("The value must be at least %s." % _num(self.low))
+            raise ValueError(tr("The value must be at least {least}.", least=_num(self.low)))
         if self.high is not None and value > self.high:
-            raise ValueError("The value must be at most %s." % _num(self.high))
+            raise ValueError(tr("The value must be at most {most}.", most=_num(self.high)))
 
 
 def _length_text(mm):
@@ -586,6 +588,7 @@ def _num(value, digits=2):
     return text if text not in ("-0", "") else "0"
 
 
+# no-tr: begin
 BOX_STYLE = (
     "QLineEdit { background: #f5f5f5; color: #111111; border: 1px solid #9aa4b1;"
     " border-radius: 2px; padding: 1px 4px; }"
@@ -593,6 +596,7 @@ BOX_STYLE = (
     ' QLineEdit[typed="true"] { font-weight: bold; }'
     ' QLineEdit[bad="true"] { border: 2px solid #d9480f; }'
 )
+# no-tr: end
 BOX_NAME = "Fission180SketchValue"
 CARET_COLOUR = "#111111"  # the box's text colour (BOX_STYLE)
 # keys that move the caret in the box being typed into (Fusion; FreeCAD's 3D view pans
@@ -703,7 +707,7 @@ class Boxes:
             text = field.label + " " if field.label else ""
             caret = None
             if i == self.current and self.typing is not None:
-                caret = len(text) + max(0, min(self.caret, len(self.typing)))
+                caret = len(as_shown(text)) + max(0, min(self.caret, len(self.typing)))
                 text += self.typing
             else:
                 text += field.shown()
@@ -786,7 +790,7 @@ class Boxes:
         # the value box while one is shown); any other letter is still its tool's shortcut
         # (L, C, X...). Once something is typed, letters and _ go into the box (a unit, a
         # name), ";" separates arguments.
-        value_char = text and (text.isdigit() or text in ".,-+*/()=")
+        value_char = typed_number.begins_value(text, ".,-+*/()=")
         unit_char = text and (text.isalpha() or text in UNIT_SIGNS) and self.typing
         if not value_char and not unit_char and self.starts_name(text):
             unit_char = True
@@ -803,6 +807,7 @@ class Boxes:
             self.typing = ""
             self.caret = 0
         self.caret = max(0, min(self.caret, len(self.typing)))
+        text = typed_number.western(text)
         self.typing = self.typing[: self.caret] + text + self.typing[self.caret :]
         self.caret += len(text)
         self._bad(False)
@@ -956,7 +961,7 @@ class Boxes:
                 warn("%s: %s" % (self.tool.title, exc))
             self._bad(True)
             self.refused = True
-            self.tool.say(str(exc) if isinstance(exc, ValueError) else "That cannot be used.")
+            self.tool.say(str(exc) if isinstance(exc, ValueError) else tr("That cannot be used."))
             return False
         field.typed = value
         self.typing = None
@@ -1009,11 +1014,13 @@ def remove_stray_boxes(gl):
 
 
 HINT_NAME = "Fission180SketchHint"
+# no-tr: begin
 HINT_STYLE = (
     "QLabel { background: rgba(32, 36, 44, 220); color: #f0f0f0; border: 1px solid #56606f;"
     " border-radius: 2px; padding: 2px 6px; }"
     ' QLabel[warning="true"] { color: #ffb86b; }'
 )
+# no-tr: end
 
 
 class Hint(QtWidgets.QLabel):
@@ -1075,14 +1082,14 @@ class Hint(QtWidgets.QLabel):
             return
         if pos is None:
             pos = parent.mapFromGlobal(pointer.global_pos())
-        px, py = int(pos.x()), int(pos.y())
+        px, py = mirror.across(parent.width(), int(pos.x())), int(pos.y())
         right = self._right_limit(parent)
         if px + 18 + self.width() > right:
             x = px - self.width() - 18
         else:
             x = px + 18
         y = py - self.height() - 18
-        x = max(2, min(x, right - self.width() - 2))
+        x = mirror.across(parent.width(), max(2, min(x, right - self.width() - 2)), self.width())
         y = max(2, min(y, parent.height() - self.height() - 2))
         if self.pos() != QtCore.QPoint(x, y):
             self.move(x, y)
@@ -1097,6 +1104,7 @@ class Hint(QtWidgets.QLabel):
             panel = main.findChild(QtWidgets.QFrame, "Fission180SketchPalette")
             if panel is not None and panel.isVisible():
                 left = parent.mapFromGlobal(panel.mapToGlobal(QtCore.QPoint(0, 0))).x()
+                left = mirror.across(parent.width(), left, panel.width())
                 if 0 < left < limit:
                     limit = left
         except Exception:
@@ -1353,7 +1361,7 @@ class DrawTool:
         """Show what the tool wants next beside the pointer."""
         try:
             if self.hint is not None:
-                self.hint.set_prompt("%s: %s" % (self.title, self.prompt()))
+                self.hint.set_prompt(tfmt("{tool}: {message}", tool=self.title, message=self.prompt()))
         except Exception:
             pass
 
@@ -1367,7 +1375,11 @@ class DrawTool:
 
     def say(self, text):
         """A refusal or note beside the pointer for a moment (and in the log)."""
-        text = text if text.startswith(self.title) else "%s: %s" % (self.title, text)
+        text = (
+            text
+            if text.startswith(self.title)
+            else tfmt("{tool}: {message}", tool=self.title, message=text)
+        )
         log(text)
         try:
             if self.hint is not None:
@@ -1785,7 +1797,7 @@ class DrawTool:
             return bool(self.boxes.pasted())
         if mods != QtCore.Qt.NoModifier or not text:
             return False
-        if text.isdigit() or text in ".,-+*/()=":
+        if typed_number.begins_value(text, ".,-+*/()="):
             return bool(self.boxes.fields)
         if (text.isalpha() or text in UNIT_SIGNS + " ") and self.boxes.typing:
             return True  # a unit after a typed value ("12 mm"), a name after "="
@@ -1861,7 +1873,7 @@ class DrawTool:
             self._enter_step(0)
             self.preview.clear()
             self._tell()
-            self.say("that shape could not be made. Nothing was added: try other points.")
+            self.say(tr("that shape could not be made. Nothing was added: try other points."))
             return
         if twice:
             transactions.close(doc, abort=True)
@@ -2109,13 +2121,15 @@ def run(tool_class, *args):
     sketch = sketch_mode.editing_sketch()
     if sketch is None:
         commands.tell(
-            "%s works inside a sketch: click Create Sketch (or edit a sketch) first."
-            % tool_class.title
+            tr(
+                "{tool} works inside a sketch: click Create Sketch (or edit a sketch) first.",
+                tool=tool_class.title,
+            )
         )
         return None
     session = sketch_mode.current()
     if session is None or session.sketch is not sketch:
-        commands.tell("%s: the sketch is not ready yet, try again." % tool_class.title)
+        commands.tell(tr("{tool}: the sketch is not ready yet, try again.", tool=tool_class.title))
         return None
     old = getattr(session, "tool", None)
     if old is not None:

@@ -21,12 +21,13 @@ import FreeCADGui as Gui
 
 from . import bodies, commands, construct, curve_pick, log, plastic, plastic_advice, preview
 from . import profile_pick, surface_analysis, ui_icon_path, warn
-from . import plastic_advice_core as core
+from . import plastic_advice_core as core, plastic_core
 from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
 from .taskui import Panel
+from .i18n import known_text, tfmt, tjoin, tr, trn
 
-safe = curve_pick.safe("design advice")
+safe = curve_pick.safe("design advice")  # no-tr
 KNIFE_WIDTH = 4.0
 DRAW_S = 0.05  # seconds of drawing in one go
 
@@ -317,12 +318,12 @@ class ViewProviderDesignAdvice:
 
 # -- the dialog ---------------------------------------------------------------------------------
 class DesignAdvicePanel(Panel):
-    title = "Design Advice"
+    title = tr("Design Advice")
     icon = "pl_design_advice"
     last = None
 
     def __init__(self, doc, analysis=None):
-        super().__init__(doc, "Design Advice" if analysis is None else "Edit Design Advice")
+        super().__init__(doc, "Design Advice" if analysis is None else "Edit Design Advice")  # no-tr (the undo step)
         DesignAdvicePanel.last = self
         self.escape = preview.EscapeCancels(self)
         self.undo_guard = preview.UndoCancels(self)
@@ -342,19 +343,19 @@ class DesignAdvicePanel(Panel):
 
     def _build_form(self):
         form = self.layout
-        self.bodies_field = SelectionField(self, "bodies", "Select bodies")
+        self.bodies_field = SelectionField(self, "bodies", tr("Select bodies"))
         self.bodies_field.button.setObjectName("Fission180Advice_bodies")
         self.bodies_field.clear.setObjectName("Fission180Advice_clear_bodies")
-        form.addRow("Bodies", self.bodies_field.widget)
-        self.direction_field = SelectionField(self, "direction", "Z (default)")
+        form.addRow(tr("Bodies"), self.bodies_field.widget)
+        self.direction_field = SelectionField(self, "direction", tr("Z (default)"))
         self.direction_field.button.setObjectName("Fission180Advice_direction")
         self.direction_field.clear.setObjectName("Fission180Advice_clear_direction")
-        form.addRow("Pull Direction", self.direction_field.widget)
-        self.flip = curve_pick.checkbox("Flip", bool(self.analysis.Flip))
+        form.addRow(tr("Pull Direction"), self.direction_field.widget)
+        self.flip = curve_pick.checkbox(tr("Flip"), bool(self.analysis.Flip))
         self.flip.setObjectName("Fission180Advice_flip")
         form.addRow("", self.flip)
         self.checks = {}
-        box = QtWidgets.QGroupBox("Checks")
+        box = QtWidgets.QGroupBox(tr("Checks"))
         layout = QtWidgets.QVBoxLayout(box)
         for check, prop in plastic_advice.CHECK_PROPS.items():
             cb = curve_pick.checkbox(core.CHECK_TITLES[check], bool(getattr(self.analysis, prop)))
@@ -363,9 +364,9 @@ class DesignAdvicePanel(Panel):
             cb.toggled.connect(self._changed)
             self.checks[check] = cb
         form.addRow(box)
-        self.display = curve_pick.combo([(d, d) for d in plastic_advice.DISPLAYS], "Issues")
+        self.display = curve_pick.combo([(tr("Issues"), "Issues"), (tr("Thickness"), "Thickness")], "Issues")
         self.display.setObjectName("Fission180Advice_display")
-        form.addRow("Display", self.display)
+        form.addRow(tr("Display"), self.display)
         self.rules = QtWidgets.QLabel("")
         self.rules.setObjectName("Fission180Advice_rules")
         self.rules.setWordWrap(True)
@@ -377,7 +378,7 @@ class DesignAdvicePanel(Panel):
         self.issues = QtWidgets.QTreeWidget()
         self.issues.setObjectName("Fission180Advice_issues")
         self.issues.setColumnCount(3)
-        self.issues.setHeaderLabels(["Check", "Where", "Detail"])
+        self.issues.setHeaderLabels([tr("Check", about="a table column: what the check of an outcome found"), tr("Where", about="where on the part"), tr("Detail", about="table column: what exactly is wrong, in words")])
         self.issues.setRootIsDecorated(False)
         self.issues.setMinimumHeight(140)
         self.issues.itemClicked.connect(self._issue_clicked)
@@ -401,7 +402,7 @@ class DesignAdvicePanel(Panel):
     def _refresh_fields(self):
         owners = plastic_advice.targets(self.analysis)
         self.bodies_field.set_text(
-            "%d bod%s" % (len(owners), "y" if len(owners) == 1 else "ies") if owners else ""
+            trn("{n} body", "{n} bodies", len(owners)) if owners else ""
         )
         link = self.analysis.PullDirection
         text = ""
@@ -414,10 +415,11 @@ class DesignAdvicePanel(Panel):
         for owner in owners:
             try:
                 rule = plastic.rule_for_body(owner)
-                lines.append("%s: %s" % (plastic_advice.body_title(owner), rule["name"]))
+                said = plastic_core.rule_label(rule["name"])
             except Exception as exc:
-                lines.append("%s: %s" % (plastic_advice.body_title(owner), exc))
-        self.rules.setText("Plastic rules: " + ("; ".join(lines) if lines else "-"))
+                said = str(exc)
+            lines.append(tfmt("{body}: {rule}", body=plastic_advice.body_title(owner), rule=said))
+        self.rules.setText(tr("Plastic rules: {rules}", rules=tjoin("; ", lines) if lines else "-"))
 
     # -- the selection boxes ---------------------------------------------------------------------
     def activate(self, name):
@@ -473,7 +475,7 @@ class DesignAdvicePanel(Panel):
         if self.active == "direction":
             if not surface_analysis.fits_direction(obj, short):
                 self.message.setText(
-                    "⚠ Pick a plane, a flat face, a straight edge or an axis for the pull."
+                    tr("⚠ Pick a plane, a flat face, a straight edge or an axis for the pull.")
                 )
                 return
             ref = construct.normalize_pick(obj, short)
@@ -483,7 +485,7 @@ class DesignAdvicePanel(Panel):
             return
         body = bodies.body_of(obj) if not bodies.is_body(obj) else obj
         if body is None or not bodies.has_solid(body):
-            self.message.setText("⚠ Click a solid body to check it.")
+            self.message.setText(tr("⚠ Click a solid body to check it."))
             return
         owners = plastic_advice.targets(self.analysis)
         if body in owners:
@@ -526,7 +528,7 @@ class DesignAdvicePanel(Panel):
             self.show_status()
             schedule(self.analysis)
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
 
     def feature(self):
         return self.analysis
@@ -535,7 +537,7 @@ class DesignAdvicePanel(Panel):
         obj = self.analysis
         if obj.Problem:
             self.summary.setText("")
-            self.message.setText("⚠ " + obj.Problem)
+            self.message.setText("⚠ " + known_text(obj.Problem))
             self.issues.clear()
             return
         self.message.setText("")
@@ -565,7 +567,7 @@ class DesignAdvicePanel(Panel):
             pending = self._timer.isActive() or getattr(self, "_pending", False)
             self._timer.stop()
             if not plastic_advice.targets(self.analysis):
-                self.message.setText("⚠ Pick the bodies to check.")
+                self.message.setText(tr("⚠ Pick the bodies to check."))
                 return False
             # the preview has checked the design as it is unless a change still waits: OK
             # does not check it all again (seconds on a big part)
@@ -573,7 +575,7 @@ class DesignAdvicePanel(Panel):
                 self.analysis.touch()
             preview.recompute(self.doc)
             if self.analysis.Problem:
-                self.message.setText("⚠ " + self.analysis.Problem)
+                self.message.setText("⚠ " + known_text(self.analysis.Problem))
                 return False
             obj = self.analysis
             self.cleanup()
@@ -584,7 +586,7 @@ class DesignAdvicePanel(Panel):
             return True
         except Exception as exc:
             warn("Design Advice OK: %s" % exc)
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
 
     def reject(self):
@@ -636,7 +638,7 @@ def start():
             return
         doc = App.ActiveDocument
         if doc is None or not bodies.solid_bodies(doc):
-            commands.tell("Design Advice checks solid bodies: make a part first.")
+            commands.tell(tr("Design Advice checks solid bodies: make a part first."))
             return
         Gui.Control.showDialog(DesignAdvicePanel(doc))
         log("Design Advice started")
@@ -647,9 +649,9 @@ def start():
 class DesignAdviceCommand:
     def GetResources(self):
         return {
-            "MenuText": "Design Advice",
-            "ToolTip": "Check plastic parts against their plastic rule: wall thickness, draft, "
-            "knife edges and undercuts",
+            "MenuText": tr("Design Advice"),
+            "ToolTip": tr("Check plastic parts against their plastic rule: wall thickness, draft, "
+            "knife edges and undercuts"),
             "Pixmap": ui_icon_path("pl_design_advice"),
         }
 

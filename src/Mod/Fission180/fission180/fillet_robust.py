@@ -78,6 +78,7 @@ import time
 
 from . import blend, edge_kind, fillet_section, kernel_blend
 from . import merge_faces, shape_read
+from .i18n import tjoin, tr, trn
 
 TOL = 1e-6
 ON_TOL = 1e-5  # an edge lies on another one when its points are this near
@@ -378,7 +379,7 @@ def _strays(kind, result, base, items):
                 ends_here = False  # (cannot be told: it ran off, as the rule says)
             if ends_here:
                 continue  # (cut where a round ends, past a narrow end face: book_params_units)
-            return "runs off"
+            return "runs off"  # no-tr
     import FreeCAD as App
 
     # What the result has anew lies among the faces the blend changed: an outside edge's
@@ -419,8 +420,8 @@ def _strays(kind, result, base, items):
             except Exception:
                 continue  # (a degenerated edge: a point, on the faces around it)
             if not around.isInside(box):
-                return "too far"
-    return "wrong way" if _wrong_way(base, items, gone, new) else ""
+                return "too far"  # no-tr
+    return "wrong way" if _wrong_way(base, items, gone, new) else ""  # no-tr
 
 
 def _wrong_way(base, items, gone, new):
@@ -1546,7 +1547,7 @@ def _crests(shape):
 
 
 # -- the same in a program that has the part and not its steps ----------------------------------------
-UNSAID = "not looked for: no edge of the blend is near a thread"
+UNSAID = "not looked for: no edge of the blend is near a thread"  # no-tr
 
 
 def thread_facts(shape, names, reach):
@@ -2317,7 +2318,7 @@ def _first(kind, shape, items, tag, once):
             _STATE["used"] = "thread"
             return result
         _STATE["blockers"] = tangent
-        raise Refused("command not done", tangent, "tangent")
+        raise Refused("command not done", tangent, "tangent")  # no-tr
     if not threaded:
         every = _table(shape)["edges"]
         missed = [
@@ -2347,12 +2348,12 @@ def _first(kind, shape, items, tag, once):
                 never = [name for name in missed if _misses_at_any_size(kind, shape, items, name)]
                 if never:
                     _STATE["blockers"] = never
-                    raise Refused("command not done", never, "nowhere")
+                    raise Refused("command not done", never, "nowhere")  # no-tr
                 _STATE["blockers"] = missed
-                raise Refused("command not done", missed, "lands")
+                raise Refused("command not done", missed, "lands")  # no-tr
     if not threaded and _mixed_open_corner(shape, items):
         # (group by group, the groups that were in the way a moment ago first)
-        return _retry(kind, shape, items, tag, once, "command not done", ran=False)
+        return _retry(kind, shape, items, tag, once, "command not done", ran=False)  # no-tr
     if any(key[0] == shape_key and key[1] == kind for key in _STATE["suspects"]):
         # (a size too big for a thread's end was refused a moment ago: through the thread first
         # all the same, or every smaller size was refused too, "No smaller radius fits either")
@@ -2369,7 +2370,7 @@ def _first(kind, shape, items, tag, once):
                 blocked = ["Edge%d" % item[0] for item in part]
                 _STATE["blockers"] = blocked if len(blocked) < len(items) else []
                 corner = _STATE["why"] == "corner" and not _STATE["blockers"]
-                raise Refused("command not done", _STATE["blockers"], "corner" if corner else "")
+                raise Refused("command not done", _STATE["blockers"], "corner" if corner else "")  # no-tr
             if _STATE["plain"] and list(part) == list(items):
                 # the whole pick, in its order, by the kernel's one run on the part itself and
                 # found sound: the very solid the caller's own run would build next (blend.trial,
@@ -2475,7 +2476,7 @@ def _retry(kind, shape, items, tag, once, error, ran=True):
     tangent = _tangent_ends(shape, items)
     if tangent:
         _STATE["blockers"] = tangent
-        raise Refused(str(error) or "command not done", tangent, "tangent")
+        raise Refused(str(error) or "command not done", tangent, "tangent")  # no-tr
     result = _run_out(kind, shape, items, tag, once)
     if result is not None:
         _STATE["used"] = "runout"
@@ -2514,8 +2515,8 @@ def _retry(kind, shape, items, tag, once, error, ran=True):
             why = "corner"  # each edge builds on its own, they meet: not together
     _STATE["blockers"] = blocked
     if why == "corner" and not blocked:
-        raise Refused(str(error) or "command not done", [], "corner")
-    raise Refused(str(error) or "command not done", blocked, why if blocked else "")
+        raise Refused(str(error) or "command not done", [], "corner")  # no-tr
+    raise Refused(str(error) or "command not done", blocked, why if blocked else "")  # no-tr
 
 
 # -- a flat band rounded at half its width along both its edges (a full round) -------------------
@@ -2593,7 +2594,7 @@ def _full_round(shape, faces, normal, radius):
     import Part
 
     try:
-        band = merge_faces.refined(Part.makeShell(faces), what="full round band").Faces
+        band = merge_faces.refined(Part.makeShell(faces), what="full round band").Faces  # no-tr (the log)
         if len(band) != 1 or len(band[0].Wires) != 2:
             return None
         band = band[0]
@@ -2708,7 +2709,7 @@ def _alone(kind, shape, items, tag, once):
             if result is None or result.isNull() or not result.Solids:
                 raise ValueError("nothing")
             if not sound(result, shape):
-                raise ValueError("not sound")
+                raise ValueError("not sound")  # no-tr
         except Exception:
             try:
                 result = fillet_section.build(kind, shape, [item])
@@ -2733,21 +2734,70 @@ def refusal_text(shape, refused, total, kind, reason):
     size would do, that instead (it must not read as "too big": a search for the largest
     size that fits would start)."""
     if refused.why == "tangent":
-        what = "rounded" if kind == "fillet" else "bevelled"
-        count = len(refused.blockers)
+        fillet, count = kind == "fillet", len(refused.blockers)
+        said = []
         if total > 1 and count < total:
-            who = "%d of the %d edges cannot be %s" % (count, total, what)
-            tail = " Leave them out: the other %d can." % (total - count)
+            if fillet:
+                said.append(
+                    trn(
+                        "{n} of the {total} edges cannot be rounded at any size: at one end the two faces run "
+                        "into each other smoothly (a tube that leaves a round face at a tangent, for example), "
+                        "and there is no corner left there for a round to end in.",
+                        "{n} of the {total} edges cannot be rounded at any size: at one end the two faces run "
+                        "into each other smoothly (a tube that leaves a round face at a tangent, for example), "
+                        "and there is no corner left there for a round to end in.",
+                        count,
+                        total=total,
+                    )
+                )
+            else:
+                said.append(
+                    trn(
+                        "{n} of the {total} edges cannot be bevelled at any size: at one end the two faces run "
+                        "into each other smoothly (a tube that leaves a round face at a tangent, for example), "
+                        "and there is no corner left there for a bevel to end in.",
+                        "{n} of the {total} edges cannot be bevelled at any size: at one end the two faces run "
+                        "into each other smoothly (a tube that leaves a round face at a tangent, for example), "
+                        "and there is no corner left there for a bevel to end in.",
+                        count,
+                        total=total,
+                    )
+                )
+            said.append(
+                trn("Leave them out: the other {n} can.", "Leave them out: the other {n} can.", total - count)
+            )
+        elif total == 1:
+            said.append(
+                tr(
+                    "This edge cannot be rounded at any size: at one end the two faces run into each other "
+                    "smoothly (a tube that leaves a round face at a tangent, for example), and there is no "
+                    "corner left there for a round to end in."
+                )
+                if fillet
+                else tr(
+                    "This edge cannot be bevelled at any size: at one end the two faces run into each other "
+                    "smoothly (a tube that leaves a round face at a tangent, for example), and there is no "
+                    "corner left there for a bevel to end in."
+                )
+            )
         else:
-            who = "This edge cannot be %s" % what if total == 1 else "These edges cannot be " + what
-            tail = ""
-        return (
-            "%s at any size: at one end the two faces run into each other smoothly (a tube "
-            "that leaves a round face at a tangent, for example), and there is no corner "
-            "left there for a %s to end in.%s Or move one of the two features a little so "
-            "that the faces meet at an angle everywhere."
-            % (who, "round" if kind == "fillet" else "bevel", tail)
+            said.append(
+                tr(
+                    "These edges cannot be rounded at any size: at one end the two faces run into each other "
+                    "smoothly (a tube that leaves a round face at a tangent, for example), and there is no "
+                    "corner left there for a round to end in."
+                )
+                if fillet
+                else tr(
+                    "These edges cannot be bevelled at any size: at one end the two faces run into each other "
+                    "smoothly (a tube that leaves a round face at a tangent, for example), and there is no "
+                    "corner left there for a bevel to end in."
+                )
+            )
+        said.append(
+            tr("Or move one of the two features a little so that the faces meet at an angle everywhere.")
         )
+        return tjoin(" ", said)
     if refused.why == "nowhere":
         # (not "too big": no smaller size helps, and a search for one must not start)
         return in_the_way(shape, refused.blockers, total, kind, refused.why)
@@ -2758,72 +2808,65 @@ def in_the_way(shape, blocked, total, kind, why=""):
     """The sentence added to a refusal when retry() found the edges in the way: how many,
     and how short the shortest is (a tiny edge an earlier step left is the usual cause).
     `why` "lands" (first()): the blend would run off the face next to these edges."""
-    count = len(blocked)
-    what = "rounded" if kind == "fillet" else "bevelled"
-    blend_ = "round" if kind == "fillet" else "bevel"
+    fillet, count = kind == "fillet", len(blocked)
+    rest = total - count
     if why == "corner":
         # (never "1 of the 2 edges cannot be rounded": each of them can, on its own)
-        return (
-            " These edges meet at a corner where %ss of this size do not fit together, "
-            "although each edge takes one on its own: use a smaller size, or leave an edge "
-            "out." % blend_
+        return " " + (
+            tr(
+                "These edges meet at a corner where rounds of this size do not fit together, although each "
+                "edge takes one on its own: use a smaller size, or leave an edge out."
+            )
+            if fillet
+            else tr(
+                "These edges meet at a corner where bevels of this size do not fit together, although each "
+                "edge takes one on its own: use a smaller size, or leave an edge out."
+            )
         )
     if not count:
         return ""
     if why == "nowhere":
-        if count >= total:
-            who = "This edge" if total == 1 else "These edges"
-            return (
-                "%s cannot be %s at any size: the face next to %s ends right at the edge (a "
-                "groove, a hole or another face comes up to it), so a %s has nowhere to land, "
-                "however small (not even %g mm)."
-                % (who, what, "it" if total == 1 else "each", blend_, SMALLEST)
-            )
-        return (
-            "%d of the %d edges cannot be %s at any size: the face next to each ends right at "
-            "the edge (a groove, a hole or another face comes up to it), so a %s has nowhere "
-            "to land, however small (not even %g mm). Leave %s out: %s."
-            % (
-                count,
-                total,
-                what,
-                blend_,
-                SMALLEST,
-                "it" if count == 1 else "them",
-                (
-                    "the other one has room"
-                    if total - count == 1
-                    else "the other %d have room" % (total - count)
-                ),
-            )
-        )
+        return _nowhere_words(fillet, count, total, "%g" % SMALLEST)
     if why == "lands":
         if count >= total:
-            who = "It" if total == 1 else "Each of them"
-            return (
-                " %s would run past the end of a face next to its edge (or over a hole in "
-                "that face): use a smaller size." % who
+            return " " + (
+                tr(
+                    "It would run past the end of a face next to its edge (or over a hole in that face): use "
+                    "a smaller size."
+                )
+                if total == 1
+                else tr(
+                    "Each of them would run past the end of a face next to its edge (or over a hole in that "
+                    "face): use a smaller size."
+                )
             )
-        return (
-            " On %d of the %d edges the %s would run past the end of a face next to the edge "
-            "(or over a hole in that face); the other %d have room. Leave those %d out, "
-            "or use a smaller size." % (count, total, blend_, total - count, count)
+        if fillet:
+            return " " + trn(
+                "On {n} of the {total} edges the round would run past the end of a face next to the edge (or "
+                "over a hole in that face); the other {rest} have room. Leave those {n} out, or use a "
+                "smaller size.",
+                "On {n} of the {total} edges the round would run past the end of a face next to the edge (or "
+                "over a hole in that face); the other {rest} have room. Leave those {n} out, or use a "
+                "smaller size.",
+                count,
+                total=total,
+                rest=rest,
+            )
+        return " " + trn(
+            "On {n} of the {total} edges the bevel would run past the end of a face next to the edge (or "
+            "over a hole in that face); the other {rest} have room. Leave those {n} out, or use a "
+            "smaller size.",
+            "On {n} of the {total} edges the bevel would run past the end of a face next to the edge (or "
+            "over a hole in that face); the other {rest} have room. Leave those {n} out, or use a "
+            "smaller size.",
+            count,
+            total=total,
+            rest=rest,
         )
     if count >= total:
         return ""
     if why == "together":
-        return (
-            " The %ss do not fit together: every edge can be %s on its own, but once the "
-            "other%s built there is no room left for %s (two %ss on one face need its whole "
-            "width between them). Use a smaller size, or leave edges out."
-            % (
-                blend_,
-                what,
-                " %d are" % (total - count) if total - count != 1 else " one is",
-                "%d of the %d" % (count, total) if count != 1 else "the last of the %d" % total,
-                blend_,
-            )
-        )
+        return " " + _together_words(fillet, count, total)
     shortest = None
     for name in blocked:
         try:
@@ -2831,13 +2874,167 @@ def in_the_way(shape, blocked, total, kind, why=""):
         except Exception:
             continue
         shortest = length if shortest is None else min(shortest, length)
-    one = count == 1
-    text = " %d of the %d edges cannot be %s at this size" % (count, total, what)
     if shortest is not None and shortest < 1.0:
         # a tiny edge an earlier step left (pattern copies a hair apart) is the usual cause
-        text += " (the shortest of them is %.3g mm long)" % shortest
-    return text + (
-        "; the other %d can. %s where the faces leave no room for it (a tiny step or sliver an "
-        "earlier feature left is the usual cause): leave %s out, or use a smaller size."
-        % (total - count, "It sits" if one else "They sit", "it" if one else "them")
+        length = "%.3g" % shortest
+        if fillet:
+            text = trn(
+                "{n} of the {total} edges cannot be rounded at this size (the shortest of them is {length} "
+                "mm long); the other {rest} can.",
+                "{n} of the {total} edges cannot be rounded at this size (the shortest of them is {length} "
+                "mm long); the other {rest} can.",
+                count,
+                total=total,
+                length=length,
+                rest=rest,
+            )
+        else:
+            text = trn(
+                "{n} of the {total} edges cannot be bevelled at this size (the shortest of them is {length} "
+                "mm long); the other {rest} can.",
+                "{n} of the {total} edges cannot be bevelled at this size (the shortest of them is {length} "
+                "mm long); the other {rest} can.",
+                count,
+                total=total,
+                length=length,
+                rest=rest,
+            )
+    elif fillet:
+        text = trn(
+            "{n} of the {total} edges cannot be rounded at this size; the other {rest} can.",
+            "{n} of the {total} edges cannot be rounded at this size; the other {rest} can.",
+            count,
+            total=total,
+            rest=rest,
+        )
+    else:
+        text = trn(
+            "{n} of the {total} edges cannot be bevelled at this size; the other {rest} can.",
+            "{n} of the {total} edges cannot be bevelled at this size; the other {rest} can.",
+            count,
+            total=total,
+            rest=rest,
+        )
+    cause = trn(
+        "It sits where the faces leave no room for it (a tiny step or sliver an earlier feature left is the "
+        "usual cause): leave it out, or use a smaller size.",
+        "They sit where the faces leave no room for it (a tiny step or sliver an earlier feature left is the "
+        "usual cause): leave them out, or use a smaller size.",
+        count,
+    )
+    return " " + tjoin(" ", [text, cause])
+
+
+def _nowhere_words(fillet, count, total, smallest):
+    """in_the_way's words for edges that no size of round (`fillet`) or bevel fits on."""
+    if count >= total and total == 1:
+        if fillet:
+            return tr(
+                "This edge cannot be rounded at any size: the face next to it ends right at the edge (a "
+                "groove, a hole or another face comes up to it), so a round has nowhere to land, however "
+                "small (not even {smallest} mm).",
+                smallest=smallest,
+            )
+        return tr(
+            "This edge cannot be bevelled at any size: the face next to it ends right at the edge (a "
+            "groove, a hole or another face comes up to it), so a bevel has nowhere to land, however "
+            "small (not even {smallest} mm).",
+            smallest=smallest,
+        )
+    if count >= total:
+        if fillet:
+            return tr(
+                "These edges cannot be rounded at any size: the face next to each ends right at the edge (a "
+                "groove, a hole or another face comes up to it), so a round has nowhere to land, however "
+                "small (not even {smallest} mm).",
+                smallest=smallest,
+            )
+        return tr(
+            "These edges cannot be bevelled at any size: the face next to each ends right at the edge (a "
+            "groove, a hole or another face comes up to it), so a bevel has nowhere to land, however "
+            "small (not even {smallest} mm).",
+            smallest=smallest,
+        )
+    if fillet:
+        text = trn(
+            "{n} of the {total} edges cannot be rounded at any size: the face next to each ends right at the "
+            "edge (a groove, a hole or another face comes up to it), so a round has nowhere to land, however "
+            "small (not even {smallest} mm).",
+            "{n} of the {total} edges cannot be rounded at any size: the face next to each ends right at the "
+            "edge (a groove, a hole or another face comes up to it), so a round has nowhere to land, however "
+            "small (not even {smallest} mm).",
+            count,
+            total=total,
+            smallest=smallest,
+        )
+    else:
+        text = trn(
+            "{n} of the {total} edges cannot be bevelled at any size: the face next to each ends right at the "
+            "edge (a groove, a hole or another face comes up to it), so a bevel has nowhere to land, however "
+            "small (not even {smallest} mm).",
+            "{n} of the {total} edges cannot be bevelled at any size: the face next to each ends right at the "
+            "edge (a groove, a hole or another face comes up to it), so a bevel has nowhere to land, however "
+            "small (not even {smallest} mm).",
+            count,
+            total=total,
+            smallest=smallest,
+        )
+    if count == 1:
+        leave = trn(
+            "Leave it out: the other one has room.", "Leave it out: the other {n} have room.", total - count
+        )
+    else:
+        leave = trn(
+            "Leave them out: the other one has room.", "Leave them out: the other {n} have room.", total - count
+        )
+    return tjoin(" ", [text, leave])
+
+
+def _together_words(fillet, count, total):
+    """in_the_way's words for edges that each take the blend, but not all of them at once."""
+    rest = total - count
+    if fillet and count == 1:
+        return trn(
+            "The rounds do not fit together: every edge can be rounded on its own, but once the other one is "
+            "built there is no room left for the last of the {total} (two rounds on one face need its whole "
+            "width between them). Use a smaller size, or leave edges out.",
+            "The rounds do not fit together: every edge can be rounded on its own, but once the other {n} are "
+            "built there is no room left for the last of the {total} (two rounds on one face need its whole "
+            "width between them). Use a smaller size, or leave edges out.",
+            rest,
+            total=total,
+        )
+    if fillet:
+        return trn(
+            "The rounds do not fit together: every edge can be rounded on its own, but once the other one is "
+            "built there is no room left for {count} of the {total} (two rounds on one face need its whole "
+            "width between them). Use a smaller size, or leave edges out.",
+            "The rounds do not fit together: every edge can be rounded on its own, but once the other {n} are "
+            "built there is no room left for {count} of the {total} (two rounds on one face need its whole "
+            "width between them). Use a smaller size, or leave edges out.",
+            rest,
+            count=count,
+            total=total,
+        )
+    if count == 1:
+        return trn(
+            "The bevels do not fit together: every edge can be bevelled on its own, but once the other one is "
+            "built there is no room left for the last of the {total} (two bevels on one face need its whole "
+            "width between them). Use a smaller size, or leave edges out.",
+            "The bevels do not fit together: every edge can be bevelled on its own, but once the other {n} are "
+            "built there is no room left for the last of the {total} (two bevels on one face need its whole "
+            "width between them). Use a smaller size, or leave edges out.",
+            rest,
+            total=total,
+        )
+    return trn(
+        "The bevels do not fit together: every edge can be bevelled on its own, but once the other one is "
+        "built there is no room left for {count} of the {total} (two bevels on one face need its whole "
+        "width between them). Use a smaller size, or leave edges out.",
+        "The bevels do not fit together: every edge can be bevelled on its own, but once the other {n} are "
+        "built there is no room left for {count} of the {total} (two bevels on one face need its whole "
+        "width between them). Use a smaller size, or leave edges out.",
+        rest,
+        count=count,
+        total=total,
     )

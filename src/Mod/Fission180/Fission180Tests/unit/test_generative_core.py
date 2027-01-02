@@ -464,7 +464,7 @@ class Tries(unittest.TestCase):
     def test_what_is_not_settled_stays_so(self):
         """Every reason of the shared check for amber, kept in the file and judged again: as it was made, with a limit on the movement,
         with 1.95 instead of 2; the solid and the form. (2.6 of 2 at a sharp corner became a pass, 2026-12-24.)"""
-        said = set(re.findall(r"return UNKNOWN, ([A-Z]+) %", inspect.getsource(shape_study_core.verdict)))
+        said = set(re.findall(r"return UNKNOWN, fill\(([A-Z]+),", inspect.getsource(shape_study_core.verdict)))
         self.assertEqual(said | {"STILL_ROUGH"}, set(self.AMBER), "a new reason of verdict(): add it to AMBER")
         chosen = copy.deepcopy(core.DEFAULTS)
         chosen["light"].update(on=True, safety=2.0, movement=0.0)
@@ -473,12 +473,12 @@ class Tries(unittest.TestCase):
             answers = [dict({"movement": 0.1, "notes": ["words"]}, **a) for a in answers]
             found = shape_study_core.together(answers, *core.asked_of(goal), failed)
             found["coarse"] = coarse
-            words = max(re.split("%[s%]", getattr(shape_study_core, kind)), key=len)  # (the longest piece between its numbers)
+            words = max(re.split(r"\{\w+\}", getattr(shape_study_core, kind)), key=len)  # (the longest piece between its numbers)
             state, why = shape_study_core.verdict(found, *core.asked_of(goal))
             self.assertEqual(state, shape_study_core.UNKNOWN, kind)
             self.assertIn(words, why)
             short = {"STILL_ROUGH": "ONCE"}.get(kind, kind)
-            self.assertTrue(core.unsure(found, goal).startswith(core.UNSURE_WORDS[short].partition("%")[0]), (kind, core.unsure(found, goal)))
+            self.assertTrue(core.unsure(found, goal).startswith(core.UNSURE_WORDS[short][len("{part} "):].partition("{")[0]), (kind, core.unsure(found, goal)))
             answers = json.loads(json.dumps([shape_study_core.kept(a) for a in answers]))
             body = {"safety": found["safety"], "movement": 0.1, "mass": 0.05, "answers": answers, "broke": found.get("once") or "", "coarse": coarse}
             row = dict(body, goal=goal, making=making, state=core.UNCHECKED, why=why, notes=[], make={"level": 0, "words": ""}, form=dict(body, make=None))

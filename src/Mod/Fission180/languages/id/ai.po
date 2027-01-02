@@ -1,0 +1,747 @@
+# Fission 180 in Indonesian (Bahasa Indonesia): ai.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/ai/alive.py
+msgid "(busy with the AI's call: wait, or press Stop or Undo)"
+msgstr "(sibuk dengan panggilan AI: tunggu, atau tekan Hentikan atau Urungkan)"
+
+#: fission180/ai/alive.py
+#: fission180/ai/chat_ui.py
+#: fission180/ai_ui.py
+#: fission180/configurations_rows_ui.py
+msgid "Stop"
+msgstr "Hentikan"
+
+#: fission180/ai/alive.py
+msgid "Stop the AI's call at its next safe point; what it did is taken back"
+msgstr "Hentikan panggilan AI di titik aman berikutnya; yang sudah dilakukannya dibatalkan"
+
+#: fission180/ai/alive.py
+msgid "Undone: the AI's step ({tool}) was stopped."
+msgstr "Diurungkan: langkah AI ({tool}) dihentikan."
+
+#: fission180/ai/bridge.py
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+msgid "AI control"
+msgstr "Kontrol AI"
+
+#: fission180/ai/bridge.py
+msgid "Allow"
+msgstr "Izinkan"
+
+#: fission180/ai/bridge.py
+msgid ""
+"An AI app wants to control Fission 180 (build, change and save designs). Every step it makes can be undone and is listed in the AI activity panel.\n"
+"\n"
+"Allow it for this session?"
+msgstr ""
+"Sebuah aplikasi AI ingin mengendalikan Fission 180 (membangun, mengubah, dan menyimpan desain). Setiap langkahnya dapat diurungkan dan tercantum di panel aktivitas AI.\n"
+"\n"
+"Izinkan untuk sesi ini?"
+
+#: fission180/ai/bridge.py
+msgid "Deny"
+msgstr "Tolak"
+
+#: fission180/ai/bridge.py
+msgid "Not answered within {time}: Deny."
+msgstr "Tidak dijawab dalam {time}: Tolak."
+
+#: fission180/ai/bridge.py
+msgid "Saved by an AI app"
+msgstr "Disimpan oleh aplikasi AI"
+
+#: fission180/ai/bridge_core.py
+msgid "An AI's step is still being calculated: {what}."
+msgstr "Langkah AI masih dihitung: {what}."
+
+#: fission180/ai/bridge_core.py
+msgid "Fission 180's window answers again when it is done."
+msgstr "Jendela Fission 180 merespons lagi setelah ini selesai."
+
+#: fission180/ai/bridge_core.py
+msgid "Fission 180's window cannot answer until it is done. Stop it: Fission 180 starts again with your designs as before this step."
+msgstr "Jendela Fission 180 tidak dapat merespons sampai ini selesai. Jika dihentikan, Fission 180 dimulai ulang dengan desain Anda seperti sebelum langkah ini."
+
+#: fission180/ai/bridge_core.py
+#: fission180/ai/progress.py
+#: fission180/busy_core.py
+msgid "{minutes} min"
+msgstr "{minutes} menit"
+
+#: fission180/ai/bridge_core.py
+#: fission180/ai/progress.py
+#: fission180/busy_core.py
+msgid "{minutes} min {seconds} s"
+msgstr "{minutes} menit {seconds} detik"
+
+#: fission180/ai/bridge_core.py
+#: fission180/ai/progress.py
+#: fission180/busy_core.py
+msgid "{seconds} s"
+msgstr "{seconds} detik"
+
+#: fission180/ai/bridge_core.py
+msgid "{tool} has been calculating for {time}"
+msgstr "{tool} sudah menghitung selama {time}"
+
+#: fission180/ai/bridge_core.py
+msgid "{tool} has been calculating for {time} on '{design}'"
+msgstr "{tool} sudah menghitung selama {time} pada \"{design}\""
+
+#: fission180/ai/chat_core.py
+msgid "(The AI gave no answer.)"
+msgstr "(AI tidak memberi jawaban.)"
+
+#: fission180/ai/chat_core.py
+#: fission180/ai/chat_ui.py
+msgid "(The answer was cut off because it got too long.)"
+msgstr "(Jawaban terpotong karena terlalu panjang.)"
+
+#: fission180/ai/chat_core.py
+msgid "Add a key for {provider} first (AI settings)."
+msgstr "Tambahkan kunci untuk {provider} dahulu (setelan AI)."
+
+#: fission180/ai/chat_core.py
+msgid "Could not reach {who}. Check the internet connection ({reason})."
+msgstr "Tidak dapat menghubungi {who}. Periksa koneksi internet ({reason})."
+
+#: fission180/ai/chat_core.py
+msgid "Could not reach {who}: the connection was refused."
+msgstr "Tidak dapat menghubungi {who}: koneksi ditolak."
+
+#: fission180/ai/chat_core.py
+msgid "it ended early"
+msgstr "berakhir lebih awal"
+
+#: fission180/ai/chat_core.py
+msgid "no detail"
+msgstr "tanpa detail"
+
+#: fission180/ai/chat_core.py
+msgid "not found"
+msgstr "tidak ditemukan"
+
+#: fission180/ai/chat_core.py
+msgid "Nothing answered at {address}. Is Ollama / LM Studio running (and is its server switched on)?"
+msgstr "Tidak ada jawaban di {address}. Apakah Ollama / LM Studio berjalan (dan servernya aktif)?"
+
+#: fission180/ai/chat_core.py
+msgid "nothing more arrived for minutes"
+msgstr "tidak ada lagi yang diterima selama beberapa menit"
+
+#: fission180/ai/chat_core.py
+msgid "Pick a model first."
+msgstr "Pilih model dahulu."
+
+#: fission180/ai/chat_core.py
+msgid "Something went wrong in the chat: {error}"
+msgstr "Terjadi kesalahan dalam obrolan: {error}"
+
+#: fission180/ai/chat_core.py
+msgid "Stopped after {n} step without a final answer. Say \"go on\" to let the AI continue, or ask in smaller steps."
+msgid_plural "Stopped after {n} steps without a final answer. Say \"go on\" to let the AI continue, or ask in smaller steps."
+msgstr[0] "Dihentikan setelah {n} langkah tanpa jawaban akhir. Katakan \"lanjutkan\" agar AI meneruskan, atau minta dalam langkah yang lebih kecil."
+
+#: fission180/ai/chat_core.py
+msgid "Stopped. The steps already made stay in the design's timeline; Undo takes them back."
+msgstr "Dihentikan. Langkah yang sudah dibuat tetap ada di linimasa desain; Urungkan membatalkannya."
+
+#: fission180/ai/chat_core.py
+msgid "The AI is still working."
+msgstr "AI masih bekerja."
+
+#: fission180/ai/chat_core.py
+msgid "The AI provider"
+msgstr "Penyedia AI"
+
+#: fission180/ai/chat_core.py
+msgid "The connection to {who} was lost before the answer was complete ({reason}). Try again."
+msgstr "Koneksi ke {who} terputus sebelum jawaban lengkap ({reason}). Coba lagi."
+
+#: fission180/ai/chat_core.py
+msgid "The key was refused by {who}. Check it in the AI settings: it may be mistyped, revoked, or for another account."
+msgstr "Kunci ditolak oleh {who}. Periksa di setelan AI: mungkin salah ketik, sudah dicabut, atau milik akun lain."
+
+#: fission180/ai/chat_core.py
+msgid "There is no message to send."
+msgstr "Tidak ada pesan untuk dikirim."
+
+#: fission180/ai/chat_core.py
+msgid "Using an AI through its API is billed by that provider for each use, separately from any chat subscription (such as Claude Pro or ChatGPT Plus). The design's data and the screenshots the AI takes are sent to that provider. The local option (Ollama or LM Studio on this computer) is free and private: nothing leaves your computer."
+msgstr "Penggunaan AI melalui API ditagih oleh penyedianya per pemakaian, terpisah dari langganan obrolan apa pun (seperti Claude Pro atau ChatGPT Plus). Data desain dan tangkapan layar yang diambil AI dikirim ke penyedia tersebut. Opsi lokal (Ollama atau LM Studio di komputer ini) gratis dan privat: tidak ada yang keluar dari komputer Anda."
+
+#: fission180/ai/chat_core.py
+#: fission180/ai/chat_ui.py
+msgid "{provider} declined this request."
+msgstr "{provider} menolak permintaan ini."
+
+#: fission180/ai/chat_core.py
+msgid "{provider} sent an answer Fission 180 could not read."
+msgstr "{provider} mengirim jawaban yang tidak dapat dibaca Fission 180."
+
+#: fission180/ai/chat_core.py
+msgid "{who} did not accept the request (error {number}): {reason}"
+msgstr "{who} tidak menerima permintaan (kesalahan {number}): {reason}"
+
+#: fission180/ai/chat_core.py
+msgid "{who} did not answer in time. Try again in a moment."
+msgstr "{who} tidak menjawab tepat waktu. Coba lagi sebentar lagi."
+
+#: fission180/ai/chat_core.py
+msgid "{who} does not offer the model {model} ({reason}). Pick another model."
+msgstr "{who} tidak menyediakan model {model} ({reason}). Pilih model lain."
+
+#: fission180/ai/chat_core.py
+msgid "{who} had a problem (error {number}). Try again in a moment."
+msgstr "{who} mengalami masalah (kesalahan {number}). Coba lagi sebentar lagi."
+
+#: fission180/ai/chat_core.py
+msgid "{who} says there were too many requests or no credit is left. Wait a minute and try again, or check your plan and billing on the provider's website."
+msgstr "{who} menyatakan permintaan terlalu banyak atau kredit sudah habis. Tunggu satu menit dan coba lagi, atau periksa paket dan tagihan Anda di situs web penyedia."
+
+#: fission180/ai/chat_ui.py
+#: fission180/hardware_catalog_ui.py
+msgid "Address"
+msgstr "Alamat"
+
+#: fission180/ai/chat_ui.py
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+#: fission180/prefs_core.py
+msgid "AI"
+msgstr "AI"
+
+#: fission180/ai/chat_ui.py
+msgid "AI (thinking):"
+msgstr "AI (berpikir):"
+
+#: fission180/ai/chat_ui.py
+msgid "AI:"
+msgstr "AI:"
+
+#: fission180/ai/chat_ui.py
+msgid "Ask the AI to build something, e.g. a 40 x 30 x 10 box"
+msgstr "Minta AI membangun sesuatu, mis. kotak 40 x 30 x 10"
+
+#: fission180/ai/chat_ui.py
+msgid "Ask the provider which models this key can use"
+msgstr "Tanyakan kepada penyedia model apa saja yang dapat dipakai dengan kunci ini"
+
+#: fission180/ai/chat_ui.py
+msgctxt "the secret key of an AI provider"
+msgid "Key"
+msgstr "Kunci"
+
+#: fission180/ai/chat_ui.py
+msgid "Key kept for {name}."
+msgstr "Kunci disimpan untuk {name}."
+
+#: fission180/ai/chat_ui.py
+msgid "Key removed."
+msgstr "Kunci dibuang."
+
+#: fission180/ai/chat_ui.py
+msgctxt "verb: list the models of an AI provider"
+msgid "List"
+msgstr "Tampilkan Daftar"
+
+#: fission180/ai/chat_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_sim_ui.py
+#: fission180/manufacture_setup_ui.py
+msgid "Model"
+msgstr "Model"
+
+#: fission180/ai/chat_ui.py
+msgid "New chat"
+msgstr "Obrolan baru"
+
+#: fission180/ai/chat_ui.py
+msgid "No key was kept."
+msgstr "Tidak ada kunci yang tersimpan."
+
+#: fission180/ai/chat_ui.py
+msgid "Paste your API key"
+msgstr "Tempel kunci API Anda"
+
+#: fission180/ai/chat_ui.py
+msgid "Paste your {provider} API key first (Save key keeps it)."
+msgstr "Tempel kunci API {provider} Anda dahulu (Simpan kunci menyimpannya)."
+
+#: fission180/ai/chat_ui.py
+msgid "Save key"
+msgstr "Simpan kunci"
+
+#: fission180/ai/chat_ui.py
+msgid "Send"
+msgstr "Kirim"
+
+#: fission180/ai/chat_ui.py
+msgid "Stop the chat first."
+msgstr "Hentikan obrolan dahulu."
+
+#: fission180/ai/chat_ui.py
+msgid "Stopping after the current step..."
+msgstr "Berhenti setelah langkah saat ini..."
+
+#: fission180/ai/chat_ui.py
+msgid "The chat stopped: {error}"
+msgstr "Obrolan berhenti: {error}"
+
+#: fission180/ai/chat_ui.py
+msgid "The key could not be kept."
+msgstr "Kunci tidak dapat disimpan."
+
+#: fission180/ai/chat_ui.py
+msgid "The provider listed no models (check the key or the address)."
+msgstr "Penyedia tidak memberikan daftar model (periksa kunci atau alamatnya)."
+
+#: fission180/ai/chat_ui.py
+msgid "Tool:"
+msgstr "Alat:"
+
+#: fission180/ai/chat_ui.py
+msgid "You:"
+msgstr "Anda:"
+
+#: fission180/ai/installers.py
+msgid "Added Fission 180 to {path}."
+msgstr "Fission 180 ditambahkan ke {path}."
+
+#: fission180/ai/installers.py
+msgid "arguments: {arguments}"
+msgstr "argumen: {arguments}"
+
+#: fission180/ai/installers.py
+msgid "command: {command}"
+msgstr "perintah: {command}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not back up {path}, so it did not change it: {error}"
+msgstr "Fission 180 tidak dapat mencadangkan {path}, jadi berkas itu tidak diubah: {error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not find {path} to put into the extension."
+msgstr "Fission 180 tidak dapat menemukan {path} untuk dimasukkan ke ekstensi."
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not read {path}: {error}"
+msgstr "Fission 180 tidak dapat membaca {path}: {error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not write the extension {path}: {error}"
+msgstr "Fission 180 tidak dapat menulis ekstensi {path}: {error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not write {path}: {error}"
+msgstr "Fission 180 tidak dapat menulis {path}: {error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 did not change {path} because it is not valid JSON ({error}). Fix or remove the file, then try again."
+msgstr "Fission 180 tidak mengubah {path} karena bukan JSON yang valid ({error}). Perbaiki atau hapus berkas itu, lalu coba lagi."
+
+#: fission180/ai/installers.py
+msgid "Fission 180 did not change {path}: it does not hold a JSON object."
+msgstr "Fission 180 tidak mengubah {path}: isinya bukan objek JSON."
+
+#: fission180/ai/installers.py
+msgid "Fission 180 did not change {path}: its \"mcpServers\" is not an object."
+msgstr "Fission 180 tidak mengubah {path}: \"mcpServers\" di dalamnya bukan objek."
+
+#: fission180/ai/installers.py
+msgid "Fission 180 was already set up in {path}; nothing changed."
+msgstr "Fission 180 sudah disiapkan di {path}; tidak ada yang diubah."
+
+#: fission180/ai/installers.py
+msgid "Fission 180 was not set up in {path}; nothing changed."
+msgstr "Fission 180 tidak disiapkan di {path}; tidak ada yang diubah."
+
+#: fission180/ai/installers.py
+msgid "If Claude Desktop also lists Fission 180 as an extension (Settings > Extensions), remove that one: two connections to the same Fission 180 send it the same work twice, and an extension keeps the connector of the Fission 180 it was made with, also after an update."
+msgstr "Jika Claude Desktop juga mencantumkan Fission 180 sebagai ekstensi (Settings > Extensions), buang ekstensi itu: dua koneksi ke Fission 180 yang sama mengirim pekerjaan yang sama dua kali, dan ekstensi tetap memakai konektor dari Fission 180 yang membuatnya, juga setelah pembaruan."
+
+#: fission180/ai/installers.py
+msgid "Other MCP apps (stdio server):"
+msgstr "Aplikasi MCP lain (server stdio):"
+
+#: fission180/ai/installers.py
+msgid "Quit Claude Desktop completely (also from the tray) and start it again."
+msgstr "Keluar sepenuhnya dari Claude Desktop (juga dari baki sistem), lalu mulai lagi."
+
+#: fission180/ai/installers.py
+msgid "Removed Fission 180 from {path}. The previous file was kept as {backup}."
+msgstr "Fission 180 dibuang dari {path}. Berkas sebelumnya disimpan sebagai {backup}."
+
+#: fission180/ai/installers.py
+msgid "Start Gemini CLI again and type /mcp to check that Fission 180 is listed."
+msgstr "Mulai ulang Gemini CLI dan ketik /mcp untuk memeriksa bahwa Fission 180 tercantum."
+
+#: fission180/ai/installers.py
+msgid "the extension needs a version like 1.2.3, got {version}"
+msgstr "ekstensi memerlukan versi seperti 1.2.3, tetapi mendapat {version}"
+
+#: fission180/ai/installers.py
+msgid "The previous file was kept as {backup}."
+msgstr "Berkas sebelumnya disimpan sebagai {backup}."
+
+#: fission180/ai/installers.py
+msgid "Updated Fission 180's entry in {path}."
+msgstr "Entri Fission 180 di {path} diperbarui."
+
+#: fission180/ai/installers.py
+msgid "{name} cannot go into the extension"
+msgstr "{name} tidak dapat dimasukkan ke ekstensi"
+
+#: fission180/ai/journal.py
+msgid "Not everything came back: it stopped at {step}."
+msgstr "Tidak semuanya kembali: berhenti di {step}."
+
+#: fission180/ai/journal.py
+msgid "The open designs did not come back: there are no whole copies of them from before that step. Look what is open now before going on."
+msgstr "Desain yang terbuka tidak kembali: tidak ada salinan utuhnya dari sebelum langkah itu. Periksa apa yang terbuka sekarang sebelum melanjutkan."
+
+#: fission180/ai/nurse.py
+msgid "Stop it"
+msgstr "Hentikan"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping a call ({time})"
+msgstr "AI: menghentikan panggilan ({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping a call for Undo ({time})"
+msgstr "AI: menghentikan panggilan untuk Urungkan ({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping {tool} ({time})"
+msgstr "AI: menghentikan {tool} ({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping {tool} for Undo ({time})"
+msgstr "AI: menghentikan {tool} untuk Urungkan ({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: working on a call ({time})"
+msgstr "AI: mengerjakan panggilan ({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: working on {tool} ({time})"
+msgstr "AI: mengerjakan {tool} ({time})"
+
+#: fission180/ai/progress.py
+#: fission180/rebuild_ui.py
+#: fission180/update_ui.py
+msgid "{done} of {total}"
+msgstr "{done} dari {total}"
+
+#: fission180/ai/progress.py
+msgid "{what} {done} of {total}"
+msgstr "{what} {done} dari {total}"
+
+#: fission180/ai/providers/_common.py
+msgid "[key hidden]"
+msgstr "[kunci disembunyikan]"
+
+#: fission180/ai/providers/openai.py
+msgid "the answer failed"
+msgstr "jawaban gagal"
+
+#: fission180/ai/providers/openai_compat.py
+msgid "Local or other (OpenAI-compatible: Ollama, LM Studio)"
+msgstr "Lokal atau lainnya (kompatibel dengan OpenAI: Ollama, LM Studio)"
+
+#: fission180/ai/recorder.py
+msgid "{tool} (step {n} of {count})"
+msgstr "{tool} (langkah {n} dari {count})"
+
+#: fission180/ai/window_safe.py
+msgid "Fission 180 ended by itself while an AI did {tool}: {designs} is back as before it."
+msgid_plural "Fission 180 ended by itself while an AI did {tool}: {designs} are back as before it."
+msgstr[0] "Fission 180 tertutup sendiri saat AI menjalankan {tool}: {designs} kembali seperti sebelumnya."
+
+#: fission180/ai/window_safe.py
+msgid "Fission 180 was started again: {designs} is back as before it."
+msgid_plural "Fission 180 was started again: {designs} are back as before it."
+msgstr[0] "Fission 180 dimulai ulang: {designs} kembali seperti sebelumnya."
+
+#: fission180/ai/window_safe.py
+msgid "saving copies of the open designs"
+msgstr "menyimpan salinan desain yang terbuka"
+
+#: fission180/ai/window_safe.py
+#: fission180/components.py
+msgid "the design"
+msgstr "desain"
+
+#: fission180/ai/window_safe.py
+msgid "Undo goes back only to the AI's steps since your last change."
+msgstr "Urungkan hanya kembali ke langkah AI sejak perubahan terakhir Anda."
+
+#: fission180/ai/window_safe.py
+msgid "{tool} was stopped inside a long geometry calculation: {designs} is back as before it."
+msgid_plural "{tool} was stopped inside a long geometry calculation: {designs} are back as before it."
+msgstr[0] "{tool} dihentikan di tengah penghitungan geometri yang lama: {designs} kembali seperti sebelumnya."
+
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+msgid "+ Add an AI"
+msgstr "+ Tambah AI"
+
+#: fission180/ai_panel_ui.py
+msgid "Activity"
+msgstr "Aktivitas"
+
+#: fission180/ai_panel_ui.py
+msgid "AI app on this computer"
+msgstr "Aplikasi AI di komputer ini"
+
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+msgid "Allow AI apps (Claude Desktop, Gemini CLI...) to control Fission 180. The same switch as Preferences > AI."
+msgstr "Izinkan aplikasi AI (Claude Desktop, Gemini CLI...) mengendalikan Fission 180. Sakelar yang sama dengan Preferensi > AI."
+
+#: fission180/ai_panel_ui.py
+msgid "Chat"
+msgstr "Obrolan"
+
+#: fission180/ai_panel_ui.py
+msgid "Chat here, your key"
+msgstr "Obrolan di sini, kunci Anda"
+
+#: fission180/ai_panel_ui.py
+msgid "Chat here, {address}"
+msgstr "Obrolan di sini, {address}"
+
+#: fission180/ai_panel_ui.py
+msgid "Claude Desktop, Gemini CLI, or a chat AI with your own key"
+msgstr "Claude Desktop, Gemini CLI, atau AI obrolan dengan kunci Anda sendiri"
+
+#: fission180/ai_panel_ui.py
+msgid "Close the AI panel (UTILITIES > AI opens it again)"
+msgstr "Tutup panel AI (UTILITAS > AI membukanya lagi)"
+
+#: fission180/ai_panel_ui.py
+msgid "Double-click: chat with it here"
+msgstr "Klik ganda: mengobrol dengannya di sini"
+
+#: fission180/ai_panel_ui.py
+msgid "Double-click: set up again, or remove"
+msgstr "Klik ganda: siapkan lagi, atau buang"
+
+#: fission180/ai_panel_ui.py
+msgid "Local model"
+msgstr "Model lokal"
+
+#: fission180/ai_panel_ui.py
+msgid "No AI added yet: + Add an AI"
+msgstr "Belum ada AI yang ditambahkan: + Tambah AI"
+
+#: fission180/ai_panel_ui.py
+msgid "Off: AI apps cannot touch Fission 180. The chat below still works."
+msgstr "Nonaktif: aplikasi AI tidak dapat menyentuh Fission 180. Obrolan di bawah tetap berfungsi."
+
+#: fission180/ai_panel_ui.py
+msgid "On: the AI apps you added can build in Fission 180 (it asks once per session)."
+msgstr "Aktif: aplikasi AI yang Anda tambahkan dapat membangun di Fission 180 (izin diminta sekali per sesi)."
+
+#: fission180/ai_panel_ui.py
+msgid "The AI panel: chat with an AI that builds here, the AI apps you added, AI control on or off, what the AIs did"
+msgstr "Panel AI: obrolan dengan AI yang membangun di sini, aplikasi AI yang Anda tambahkan, kontrol AI aktif atau nonaktif, dan apa yang dilakukan AI"
+
+#: fission180/ai_panel_ui.py
+msgid "YOUR AIs"
+msgstr "AI ANDA"
+
+#: fission180/ai_ui.py
+msgid "Add an AI app"
+msgstr "Tambah aplikasi AI"
+
+#: fission180/ai_ui.py
+#: fission180/ribbon_config.py
+msgid "Add an AI App"
+msgstr "Tambah Aplikasi AI"
+
+#: fission180/ai_ui.py
+#: fission180/ribbon_config.py
+msgid "AI Activity"
+msgstr "Aktivitas AI"
+
+#: fission180/ai_ui.py
+#: fission180/ribbon_config.py
+msgid "AI Chat"
+msgstr "Obrolan AI"
+
+#: fission180/ai_ui.py
+msgid "AI control is now on (Preferences > AI)."
+msgstr "Kontrol AI sekarang aktif (Preferensi > AI)."
+
+#: fission180/ai_ui.py
+msgid "AI control is off. Switch it on again in the AI panel or Preferences > AI."
+msgstr "Kontrol AI nonaktif. Aktifkan lagi di panel AI atau Preferensi > AI."
+
+#: fission180/ai_ui.py
+msgid "AI control: off"
+msgstr "Kontrol AI: nonaktif"
+
+#: fission180/ai_ui.py
+msgid "AI control: on"
+msgstr "Kontrol AI: aktif"
+
+#: fission180/ai_ui.py
+#: fission180/prefs_core.py
+msgid "Allow AI apps to control Fission 180"
+msgstr "Izinkan aplikasi AI mengendalikan Fission 180"
+
+#: fission180/ai_ui.py
+msgid "An AI app you chat with (Claude Desktop, Gemini CLI...) can build in Fission 180: every step it makes is in the timeline and can be undone. Nothing happens unless AI control is on, and Fission 180 asks you the first time in each session."
+msgstr "Aplikasi AI tempat Anda mengobrol (Claude Desktop, Gemini CLI...) dapat membangun di Fission 180: setiap langkahnya ada di linimasa dan dapat diurungkan. Tidak ada yang terjadi kecuali kontrol AI aktif, dan Fission 180 meminta izin Anda pada pemakaian pertama di setiap sesi."
+
+#: fission180/ai_ui.py
+msgid "Another app (Claude Code, Codex, ...)"
+msgstr "Aplikasi lain (Claude Code, Codex, ...)"
+
+#: fission180/ai_ui.py
+msgid "Chat with an AI (Claude, ChatGPT, Gemini or a local model) that builds in Fission 180, with your own key"
+msgstr "Mengobrol dengan AI (Claude, ChatGPT, Gemini, atau model lokal) yang membangun di Fission 180, dengan kunci Anda sendiri"
+
+#: fission180/ai_ui.py
+#: fission180/compute_ui.py
+#: fission180/doc_tabs.py
+#: fission180/electronics_fab_ui.py
+msgid "Close"
+msgstr "Tutup"
+
+#: fission180/ai_ui.py
+msgid "Copied."
+msgstr "Disalin."
+
+#: fission180/ai_ui.py
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/browser_core.py
+msgid "Copy"
+msgstr "Salin"
+
+#: fission180/ai_ui.py
+msgid "Copy this into the app's MCP settings (a \"stdio\" server):"
+msgstr "Salin ini ke setelan MCP aplikasi (server \"stdio\"):"
+
+#: fission180/ai_ui.py
+msgid "Could not read the app's settings: {error}"
+msgstr "Setelan aplikasi tidak dapat dibaca: {error}"
+
+#: fission180/ai_ui.py
+msgid "Fission 180 is set up in Claude Desktop."
+msgstr "Fission180 sudah disiapkan di Claude Desktop."
+
+#: fission180/ai_ui.py
+msgid "Fission 180 is set up in Gemini CLI."
+msgstr "Fission180 sudah disiapkan di Gemini CLI."
+
+#: fission180/ai_ui.py
+msgid "Fission 180 was also set up in Claude Desktop's settings file; that entry is removed so Claude has one connection to Fission 180."
+msgstr "Fission 180 juga disiapkan di berkas setelan Claude Desktop; entri itu dibuang agar Claude hanya memiliki satu koneksi ke Fission 180."
+
+#: fission180/ai_ui.py
+msgid "Install as Claude extension..."
+msgstr "Instal sebagai ekstensi Claude..."
+
+#: fission180/ai_ui.py
+msgid "Last used {time}"
+msgstr "Terakhir digunakan {time}"
+
+#: fission180/ai_ui.py
+msgid "Let Claude Desktop, Gemini CLI or another AI app build in Fission 180"
+msgstr "Biarkan Claude Desktop, Gemini CLI, atau aplikasi AI lain membangun di Fission 180"
+
+#: fission180/ai_ui.py
+msgid "Not removed: {error}"
+msgstr "Tidak dibuang: {error}"
+
+#: fission180/ai_ui.py
+msgid "Not set up: {error}"
+msgstr "Tidak disiapkan: {error}"
+
+#: fission180/ai_ui.py
+#: fission180/appearance_ui.py
+#: fission180/drawing_ui.py
+#: fission180/my_library_ui.py
+msgid "Remove"
+msgstr "Buang"
+
+#: fission180/ai_ui.py
+msgid "Save AI handbook..."
+msgstr "Simpan buku panduan AI..."
+
+#: fission180/ai_ui.py
+msgid "Set up"
+msgstr "Siapkan"
+
+#: fission180/ai_ui.py
+msgid "Set up adds Fission 180 to Claude Desktop's settings (a backup of the file is kept). Then quit Claude Desktop completely and start it again; Fission 180's tools show in its tools menu. Or install it as an extension file."
+msgstr "Siapkan menambahkan Fission 180 ke setelan Claude Desktop (cadangan berkasnya disimpan). Setelah itu keluar sepenuhnya dari Claude Desktop dan mulai lagi; alat Fission 180 muncul di menu alatnya. Atau instal sebagai berkas ekstensi."
+
+#: fission180/ai_ui.py
+msgid "Set up adds Fission 180 to Gemini CLI's settings (~/.gemini/settings.json, a backup kept). Start Gemini CLI again and type /mcp to see Fission 180 listed."
+msgstr "Siapkan menambahkan Fission 180 ke setelan Gemini CLI (~/.gemini/settings.json, cadangannya disimpan). Mulai ulang Gemini CLI dan ketik /mcp untuk melihat Fission 180 tercantum."
+
+#: fission180/ai_ui.py
+msgid "Stop the AI's call at its next safe point"
+msgstr "Hentikan panggilan AI di titik aman berikutnya"
+
+#: fission180/ai_ui.py
+msgid ""
+"The AI handbook is {path} (about {size} tokens, the measure AI apps count in). Add it to your AI app's project or knowledge files.\n"
+"\n"
+"Next to it, {big} (about {big_size} tokens) also has the page of every tool. Use it only with an AI app that takes very large files: it would fill most of a 200,000 token project, and small models cannot read it at all.\n"
+"\n"
+"AI apps connected through MCP read the same documents by themselves."
+msgstr ""
+"Buku panduan AI adalah {path} (sekitar {size} token, ukuran yang dipakai aplikasi AI). Tambahkan ke proyek atau berkas pengetahuan aplikasi AI Anda.\n"
+"\n"
+"Di sebelahnya, {big} (sekitar {big_size} token) juga memuat halaman setiap alat. Gunakan hanya dengan aplikasi AI yang menerima berkas sangat besar: berkas ini akan mengisi sebagian besar proyek 200.000 token, dan model kecil tidak dapat membacanya sama sekali.\n"
+"\n"
+"Aplikasi AI yang terhubung melalui MCP membaca dokumen yang sama dengan sendirinya."
+
+#: fission180/ai_ui.py
+msgid "The extension could not be made: {error}"
+msgstr "Ekstensi tidak dapat dibuat: {error}"
+
+#: fission180/ai_ui.py
+msgid "The extension file is {path}. It opens in Claude Desktop now: click Install there."
+msgstr "Berkas ekstensi adalah {path}. Berkas ini sekarang terbuka di Claude Desktop: klik Install di sana."
+
+#: fission180/ai_ui.py
+msgid "The handbook could not be written: {error}"
+msgstr "Buku panduan tidak dapat ditulis: {error}"
+
+#: fission180/ai_ui.py
+msgid "The last step was not made by an AI app."
+msgstr "Langkah terakhir tidak dibuat oleh aplikasi AI."
+
+#: fission180/ai_ui.py
+msgid "Undo last AI step"
+msgstr "Urungkan langkah AI terakhir"
+
+#: fission180/ai_ui.py
+msgid "What AI apps did in Fission 180; Undo the last AI step (the AI panel)"
+msgstr "Apa yang dilakukan aplikasi AI di Fission 180; urungkan langkah AI terakhir (panel AI)"
+
+#: fission180/ai_ui.py
+msgid "What the AIs did here, newest first:"
+msgstr "Yang dilakukan AI di sini, terbaru di atas:"
+
+#: fission180/ai_ui.py
+msgid "Write Fission 180's documentation for AI models into a file, for AI apps that load files (for example a Claude Desktop project)."
+msgstr "Tulis dokumentasi Fission 180 untuk model AI ke sebuah berkas, untuk aplikasi AI yang memuat berkas (misalnya proyek Claude Desktop)."

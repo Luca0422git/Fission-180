@@ -11,7 +11,7 @@ import os
 import time
 
 FILE = "memory.txt"
-LOGS_FOLDER = "Fission 180 Logs"  # (in the shared Documents folder: the phone's Files app opens it)
+LOGS_FOLDER = "Fission 180 Logs"  # no-tr (in the shared Documents folder: the phone's Files app opens it)
 FIELDS = ("VmRSS", "VmHWM", "VmSwap")
 STATE = {"t0": None, "notes": []}
 
@@ -35,9 +35,9 @@ def read(path="/proc/self/status"):
 def text(when, values, seconds=None):
     """One plain line for the log and the file."""
     parts = ["%s %.0f MB" % (label, values[key]) for key, label in
-             (("VmRSS", "in use"), ("VmHWM", "most so far"), ("VmSwap", "swapped out")) if key in values]
-    stamp = "" if seconds is None else " at %.0f s" % seconds
-    return "Memory (%s%s): %s" % (when, stamp, ", ".join(parts) if parts else "not readable")
+             (("VmRSS", "in use"), ("VmHWM", "most so far"), ("VmSwap", "swapped out")) if key in values]  # no-tr (the log)
+    stamp = "" if seconds is None else " at %.0f s" % seconds  # no-tr
+    return "Memory (%s%s): %s" % (when, stamp, ", ".join(parts) if parts else "not readable")  # no-tr
 
 
 def shared_logs_folder(environ=None):

@@ -196,11 +196,13 @@ def _arc_points(cx, cy, r, a0, a1, mm_per_px):
 
 def letters(text, x, y, height, align, rotation, font):
     """The outlines of a text's letters [[closed polygon]] in page mm, one list per letter, or
-    None when the font lacks one of them."""
-    from ..drawing_core import FONT_SIZE
+    None when the font lacks one of them (and no font of this computer has it: sheet_letters)."""
+    from ..drawing_core import FONT_SIZE, foreign
 
-    if not font.covers(text):
-        return None
+    if not font.covers(text) or foreign(text):
+        other = _other_letters(text, x, y, height, align, rotation)
+        if other is not None or not font.covers(text):
+            return other
     face = font.font
     k = height * FONT_SIZE / face.units
     wide = face.width(text) / 1000.0 * height * FONT_SIZE
@@ -216,6 +218,26 @@ def letters(text, x, y, height, align, rotation, font):
         if outlines:
             out.append(outlines)
         along += face.advance(gid) / 1000.0 * height * FONT_SIZE
+    return out
+
+
+def _other_letters(text, x, y, height, align, rotation):
+    """The same for Chinese, Arabic...: Qt sets the text."""
+    from .. import sheet_letters
+    from ..drawing_core import FONT_SIZE
+
+    found = sheet_letters.shape(text)
+    if found is None:
+        return None
+    k = height * FONT_SIZE / 1000.0
+    along = {"center": -found.width / 2.0, "right": -found.width}.get(align, 0.0)
+    c, s = math.cos(math.radians(rotation)), math.sin(math.radians(rotation))
+    out = []
+    for letter in found.letters:
+        rings = [[((along + u) * k, v * k) for u, v in ring] for ring in sheet_letters.rings(letter)]
+        if rings:
+            out.append([[(x + u * c - v * s, y + u * s + v * c) for u, v in ring] for ring in rings])
+        along += letter.wide
     return out
 
 

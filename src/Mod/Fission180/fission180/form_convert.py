@@ -14,6 +14,7 @@ import numpy as np
 
 from . import form_cage as fc, form_create, form_modify_base as base, form_subdiv as fs
 from . import form_utilities as tools
+from .i18n import tr, trn
 
 FormError = fc.FormError
 MOST = 500  # faces of a body
@@ -28,14 +29,17 @@ def from_shape(shape, faces=None, tolerance=None, spacing=None):
     (length faces, width faces) for a single face with four sides."""
     chosen = list(range(len(shape.Faces))) if faces is None else sorted({int(f) for f in faces})
     if not chosen:
-        raise FormError("The body has no faces.")
+        raise FormError(tr("The body has no faces."))
     if len(chosen) > MOST:
-        raise FormError("%d faces are too many for one form (at most %d). Pick the ones you need."
-                        % (len(chosen), MOST))  # fmt: skip
+        raise FormError(trn(
+            "{n} face is too many for one form (at most {most}). Pick the ones you need.",
+            "{n} faces are too many for one form (at most {most}). Pick the ones you need.",
+            len(chosen), most=MOST,
+        ))  # fmt: skip
     size = shape.BoundBox.DiagonalLength
     tolerance = max(0.01, size / 500.0) if tolerance is None else float(tolerance)
     if not tolerance > 0:
-        raise FormError("The tolerance must be more than 0.")
+        raise FormError(tr("The tolerance must be more than 0."))
     layout, best, fine, held = _Layout(shape, chosen, spacing), None, 1, False
     for _ in range(TRIES):
         try:
@@ -53,13 +57,13 @@ def from_shape(shape, faces=None, tolerance=None, spacing=None):
             continue
         fine += 1
     if best is None:
-        raise FormError("These faces cannot be laid out as a form.")
+        raise FormError(tr("These faces cannot be laid out as a form."))
     cage, off = best
-    note = "The form lies within %.2g mm of the body." % max(off, 1e-3)
+    note = tr("The form lies within {distance} mm of the body.", distance="%.2g" % max(off, 1e-3))
     if off > tolerance:
-        note = "The form is up to %.2g mm away from the body." % off
+        note = tr("The form is up to {distance} mm away from the body.", distance="%.2g" % off)
     if held and cage.creases:
-        note += " Where a flat face runs into a tight bend the edge between them is a crease."
+        note += " " + tr("Where a flat face runs into a tight bend the edge between them is a crease.")
     return cage, {"off": off, "tolerance": tolerance, "note": note}
 
 
@@ -124,7 +128,7 @@ class _Layout:
                     continue
                 found = face.curveOnSurface(edge)
                 if not found:
-                    raise FormError("A face of the body cannot be read.")
+                    raise FormError(tr("A face of the body cannot be read."))
                 curve, first, last = found
                 forward = edge.Orientation == "Forward"
                 loop.append(
@@ -234,12 +238,12 @@ class _Layout:
         if cage.problems():
             turned = form_create._agree(cage)
             if turned is None:
-                raise FormError("These faces do not form one clean body.")
+                raise FormError(tr("These faces do not form one clean body."))
             cage = turned
         self._creases(cage, new)
         cage = form_create.through(cage, cage.points)
         if base.unsound(cage):
-            raise FormError("These faces do not form one clean body.")
+            raise FormError(tr("These faces do not form one clean body."))
         return form_create.outward(cage), self.source
 
     def _name(self, name, place):

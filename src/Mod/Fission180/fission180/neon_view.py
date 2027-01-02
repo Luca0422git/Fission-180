@@ -34,7 +34,7 @@ GLOW_NODE = core.GLOW_NODE
 HOLO_NODE = core.HOLO_NODE
 HOLO_BIND = core.HOLO_BIND
 RIM_NODE = core.RIM_NODE
-VIEW = "User parameter:BaseApp/Preferences/View"
+VIEW = "User parameter:BaseApp/Preferences/View"  # no-tr
 _state = {
     "on": False,
     "observer": None,
@@ -739,7 +739,7 @@ def rim_light():
     """(used, why): whether Hologram bodies get the rim-light shader on this computer."""
     try:
         if str(_setting("RimLight")).lower() == "off":
-            return False, "switched off (RimLight = off)"
+            return False, "switched off (RimLight = off)"  # no-tr
         from . import neon_shader
 
         return neon_shader.self_test()

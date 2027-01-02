@@ -36,12 +36,13 @@ import FreeCADGui as Gui
 
 from . import log, orbit, viewcube, warn
 from .compat import QtCore, QtGui, QtWidgets
+from .i18n import tr
 
 RIM = (0.10, 0.35, 0.16)  # the orbit dot's darker rim
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 MODE_KEY = "OrbitMode"  # "constrained" or "free", Fission 180's own, kept across sessions
-VIEW_PARAMS = "User parameter:BaseApp/Preferences/View"
+VIEW_PARAMS = "User parameter:BaseApp/Preferences/View"  # no-tr
 CLICK_SLOP = 4  # pixels the mouse may move and still count as a click (a shaky hand)
 
 MIDDLE = QtCore.Qt.MiddleButton
@@ -346,7 +347,7 @@ def arm():
     _state["arming"] = True
     from . import commands
 
-    commands.tell("Click a point on the model to set the orbit centre (Esc cancels)")
+    commands.tell(tr("Click a point on the model to set the orbit centre (Esc cancels)"))
 
 
 def disarm():
@@ -962,7 +963,7 @@ class _ViewFilter(QtCore.QObject):
                 if not self._pivot_at(obj, event.position()):
                     from . import commands
 
-                    commands.tell("Nothing under the mouse: the orbit centre was not changed")
+                    commands.tell(tr("Nothing under the mouse: the orbit centre was not changed"))
             return True
         if button == LEFT:
             from . import view_edit_ui
@@ -1106,16 +1107,16 @@ class _Command:
 
 
 class OrbitConstrainedCommand(_Command):
-    title = "Constrained Orbit"
-    tip = "Shift + middle-drag turns the model about its up axis and tilts it; it never rolls"
+    title = tr("Constrained Orbit")
+    tip = tr("Shift + middle-drag turns the model about its up axis and tilts it; it never rolls")
 
     def run(self):
         set_mode(orbit.CONSTRAINED)
 
 
 class OrbitFreeCommand(_Command):
-    title = "Free Orbit"
-    tip = "Shift + middle-drag tumbles the model in any direction, rolling included"
+    title = tr("Free Orbit")
+    tip = tr("Shift + middle-drag tumbles the model in any direction, rolling included")
 
     def run(self):
         set_mode(orbit.FREE)
@@ -1131,8 +1132,8 @@ def _has_view():
 
 
 class SetOrbitCenterCommand(_Command):
-    title = "Set Orbit Center"
-    tip = "The next click on the model sets the point the orbit turns about"
+    title = tr("Set Orbit Center")
+    tip = tr("The next click on the model sets the point the orbit turns about")
 
     def IsActive(self):
         return _has_view()
@@ -1142,10 +1143,10 @@ class SetOrbitCenterCommand(_Command):
 
 
 class ResetOrbitCenterCommand(_Command):
-    title = "Reset Orbit Center"
+    title = tr("Reset Orbit Center")
     tip = (
-        "The orbit turns about the middle of the design again, or about the point under the "
-        "pointer when part of the design is out of view"
+        tr("The orbit turns about the middle of the design again, or about the point under the "
+        "pointer when part of the design is out of view")
     )
 
     def IsActive(self):

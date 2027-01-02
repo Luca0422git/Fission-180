@@ -29,6 +29,7 @@ from . import sketch_equal_sides
 from . import sketch_infer_core as icore
 from . import sketch_split
 from . import sketch_trim_core as tcore
+from .i18n import tr
 
 
 class _CurveTool(draw.DrawTool):
@@ -38,7 +39,7 @@ class _CurveTool(draw.DrawTool):
     snap_dot = False  # it picks curves: they light up instead
     panel_title = ""  # the panel's title (TRIM...)
     panel_text = ""  # what to click, in the panel
-    done_text = ""  # "Pieces removed: %d"
+    done_text = ""  # "Pieces removed: {count}"
 
     def __init__(self, session):
         super().__init__(session)
@@ -165,14 +166,14 @@ class _CurveTool(draw.DrawTool):
 
 # -- Trim ----------------------------------------------------------------------------------
 class Trim(_CurveTool):
-    title = "Trim"
+    title = tr("Trim")
     command = "Fission180_SketchTrim"
-    panel_title = "TRIM"
+    panel_title = tr("TRIM")
     panel_text = (
-        "Click the piece of a curve to remove it (it shows red under the pointer), or press "
-        "and drag across several pieces."
+        tr("Click the piece of a curve to remove it (it shows red under the pointer), or press "
+        "and drag across several pieces.")
     )
-    done_text = "Pieces removed: %d"
+    done_text = tr("Pieces removed: {count}")
     DRAG_PIXELS = 4
 
     def __init__(self, session):
@@ -183,7 +184,7 @@ class Trim(_CurveTool):
         self.drag_refused = False  # a drag taken back: its release is not a click
 
     def prompt(self):
-        return "click the piece of a curve to remove, or press and drag across several."
+        return tr("click the piece of a curve to remove, or press and drag across several.")
 
     def moved(self, snap):
         geo = self.own_curve(snap)
@@ -233,7 +234,7 @@ class Trim(_CurveTool):
             self._geometry = None
             sketch_solved.solve(self.sketch)
             self.preview.clear()
-            self.say("Trim: %s." % exc)
+            self.say(tr("Trim: {reason}.", reason=str(exc)))
             return
         except Exception as exc:
             warn("Trim: %s" % exc)
@@ -296,7 +297,7 @@ class Trim(_CurveTool):
         self.drag_from = None
         geo = self.own_curve(press_snap)
         if geo is None:
-            self.say("Trim: click on a curve.")
+            self.say(tr("Trim: click on a curve."))
             return
         point = press_snap.raw
         refused = []
@@ -312,7 +313,7 @@ class Trim(_CurveTool):
         if self._edit("Trim", work):
             self.counted(1)
         if refused:
-            self.say("Trim: %s." % refused[0])
+            self.say(tr("Trim: {reason}.", reason=refused[0]))
         self.preview.clear()
 
     def stop(self):
@@ -330,17 +331,17 @@ class Trim(_CurveTool):
 
 # -- Extend --------------------------------------------------------------------------------
 class Extend(_CurveTool):
-    title = "Extend"
+    title = tr("Extend")
     command = "Fission180_SketchExtend"
-    panel_title = "EXTEND"
+    panel_title = tr("EXTEND")
     panel_text = (
-        "Click near the end of a line, an arc or a spline: it grows to the next curve it meets "
-        "(the growth shows under the pointer)."
+        tr("Click near the end of a line, an arc or a spline: it grows to the next curve it meets "
+        "(the growth shows under the pointer).")
     )
-    done_text = "Curves extended: %d"
+    done_text = tr("Curves extended: {count}")
 
     def prompt(self):
-        return "click near the end of a line, arc or spline to extend it to the next curve."
+        return tr("click near the end of a line, arc or spline to extend it to the next curve.")
 
     def plan(self, snap):
         geo = self.own_curve(snap)
@@ -378,10 +379,10 @@ class Extend(_CurveTool):
     def released(self, press_snap, snap, moved):
         geo, plan = self.plan(press_snap)
         if geo is None:
-            self.say("Extend: click near the end of a line, an arc or a spline.")
+            self.say(tr("Extend: click near the end of a line, an arc or a spline."))
             return
         if plan is None:
-            self.say("Extend: there is no curve for this end to reach.")
+            self.say(tr("Extend: there is no curve for this end to reach."))
             return
         refused = []
 
@@ -400,23 +401,23 @@ class Extend(_CurveTool):
         if self._edit("Extend", work):
             self.counted(1)
         elif refused:
-            self.say("Extend: %s." % refused[0])
+            self.say(tr("Extend: {reason}.", reason=refused[0]))
         self.preview.clear()
 
 
 # -- Break --------------------------------------------------------------------------------
 class Break(_CurveTool):
-    title = "Break"
+    title = tr("Break")
     command = "Fission180_SketchBreak"
-    panel_title = "BREAK"
+    panel_title = tr("BREAK")
     panel_text = (
-        "Click a curve where other curves cross it: it is broken there into pieces that stay "
-        "joined (the piece shows under the pointer)."
+        tr("Click a curve where other curves cross it: it is broken there into pieces that stay "
+        "joined (the piece shows under the pointer).")
     )
-    done_text = "Curves broken: %d"
+    done_text = tr("Curves broken: {count}")
 
     def prompt(self):
-        return "click a curve where it should be broken (at the curves crossing it)."
+        return tr("click a curve where it should be broken (at the curves crossing it).")
 
     def moved(self, snap):
         geo = self.own_curve(snap)
@@ -442,7 +443,7 @@ class Break(_CurveTool):
     def released(self, press_snap, snap, moved):
         geo = self.own_curve(press_snap)
         if geo is None:
-            self.say("Break: click on a curve.")
+            self.say(tr("Break: click on a curve."))
             return
         point = press_snap.raw
         result = {"cuts": 0}
@@ -460,10 +461,10 @@ class Break(_CurveTool):
 
         if not self._edit("Break", work):
             if refused:
-                self.say("Break: %s." % refused[0])
+                self.say(tr("Break: {reason}.", reason=refused[0]))
                 self.preview.clear()
                 return
-            self.say("Break: nothing crosses this curve here, so there is nowhere to break it.")
+            self.say(tr("Break: nothing crosses this curve here, so there is nowhere to break it."))
         else:
             self.counted(1)
         self.preview.clear()
@@ -966,12 +967,12 @@ def extend_end(sketch, geo, pos, point, other, increment):
     _join(sketch, geo, pos, joins)
     code = sketch_solved.solve(sketch)
     if code != 0 or len(_flagged(sketch, partly=False)) > flagged:
-        raise SplineEditError("the constraints on this curve do not let it grow")
+        raise SplineEditError(tr("the constraints on this curve do not let it grow"))
     now = sketch.Geometry[geo]
     if ((now.StartPoint if pos == START else now.EndPoint) - target).Length > EXACT:
-        raise SplineEditError("this end is held where it is by a constraint: it cannot grow")
+        raise SplineEditError(tr("this end is held where it is by a constraint: it cannot grow"))
     if moved_curves(sketch, before):
-        raise SplineEditError("extending this curve would move other curves")
+        raise SplineEditError(tr("extending this curve would move other curves"))
     log(
         "Extend: curve %d grown from %s to %s" % (geo + 1, _xy_text(corner), _xy_text(target))
     )
@@ -1198,7 +1199,8 @@ def _keep_twins_on(sketch, held, pieces):
                 )
                 anchor, loose = order[0], order[1]
                 for kind in _hold(sketch, loose, anchor):
-                    made.append("%s of curve %d on curve %d" % (kind, loose, anchor))
+                    made.append("%s of curve %d on curve %d" % (kind, loose, anchor)  # no-tr
+                    )
     if made:
         log("Trim: kept on the curve it lies along: %s" % ", ".join(made))
 
@@ -1242,7 +1244,7 @@ def _refuse_taken(sketch, uses):
 
     said = parameters.taken_away(sketch, uses)
     if said:
-        raise TrimRefused("%s; nothing was changed" % said.rstrip("."))
+        raise TrimRefused(tr("{reason}; nothing was changed", reason=said.rstrip(".")))
     parameters.carry_names(sketch, uses)
 
 
@@ -1296,13 +1298,12 @@ def _trim_piece(sketch, geo, point):
     moved = moved_curves(sketch, before)
     if moved:
         raise TrimRefused(
-            "this piece cannot be removed without moving %d other curve(s); nothing was changed"
-            % moved
+            tr("this piece cannot be removed without moving {count} other curve(s); nothing was changed", count=moved)
         )
     if len(_flagged(sketch, partly=False)) > flagged:
         raise TrimRefused(
-            "removing this piece would leave a redundant or conflicting constraint; nothing "
-            "was changed"
+            tr("removing this piece would leave a redundant or conflicting constraint; nothing "
+            "was changed")
         )
     if len(tags) > 1:
         log("Trim: the piece went from %d curves lying along each other" % len(tags))
@@ -1340,6 +1341,7 @@ def _xy_text(p):
     return "[%.6g, %.6g]" % (p.x if abs(p.x) > 1e-9 else 0.0, p.y if abs(p.y) > 1e-9 else 0.0)
 
 
+# no-tr: begin (the answer of the AI's tool)
 def _runs(g):
     """How a curve lies, in words: a line's or arc's ends, a circle's centre."""
     if g.TypeId == "Part::GeomCircle":
@@ -1398,6 +1400,7 @@ def trim_at(sketch, point, tol=1e-3):
     if removed is not None and ids[0] in now:
         head += " removed the piece from %s to %s" % (_xy_text(removed[0]), _xy_text(removed[1]))
     return "%s: %s." % (head, "; ".join(words))
+# no-tr: end
 
 
 def _index_by_id(sketch, gid):
@@ -1907,8 +1910,8 @@ def _done_panel_class():
 
         def __init__(self, tool):
             super().__init__(tool)
-            self.ok.setText("Done")
-            self.ok.setToolTip("Finish %s (Esc or Enter does too)" % tool.title)
+            self.ok.setText(tr("Done"))
+            self.ok.setToolTip(tr("Finish {tool} (Esc or Enter does too)", tool=tool.title))
             # (the buttons float above the Tasks panel's scroll area: not children of the panel)
             cancel = sketch_panel_buttons.find(self, self.NAME + "Cancel", QtWidgets.QPushButton)
             if cancel is not None:
@@ -1929,7 +1932,7 @@ def _done_panel_class():
         def refresh(self):
             try:
                 text = self.tool.done_text
-                self.count.setText(text % self.tool.done if "%" in text else text)
+                self.count.setText(text.replace("{count}", str(self.tool.done)))  # no-tr
                 self.count.setVisible(bool(text))
             except RuntimeError:
                 pass  # the panel went with FreeCAD's sketch panel

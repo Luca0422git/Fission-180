@@ -12,6 +12,7 @@ import unicodedata
 from . import sets
 from .evaluate import called_name, word_of
 from .text import Trouble
+from ..i18n import tr
 
 NEAR = 1e-6  # mm: a part that is moved by less stands where it stood
 OPTIONS = ("only", "without", "replace", "material")
@@ -29,12 +30,11 @@ def tree(row, line):
     "stands": the three rows of its place, "color"}], each copy a row, in the order of the file."""
     if "tree" not in row:
         if "path" not in row:
-            raise Trouble("%s is needed again and did not come along this time: bring it in together with that STEP file."
-                          % row["name"], line)  # fmt: skip
+            raise Trouble(tr("{file} is needed again and did not come along this time: bring it in together with that STEP file.", file=row["name"]), line)  # fmt: skip
         try:
             from . import design_files
         except ImportError:
-            raise Trouble("What is in %s can only be read in Fission 180." % row["name"], line)
+            raise Trouble(tr("What is in {file} can only be read in Fission 180.", file=row["name"]), line)
         why = design_files.load(row)
         if why:
             raise Trouble(why, line)
@@ -71,7 +71,7 @@ class Line:
         stay = set(self.names(options["only"])) if "only" in options else set(self.rows)
         stay -= set(self.names(options["without"])) if "without" in options else set()
         if not stay:
-            raise Trouble("No part of %s is left on this line." % self.file, line)
+            raise Trouble(tr("No part of {file} is left on this line.", file=self.file), line)
         instead, material = self.replaced(options.get("replace"), stay), self.materials(options.get("material"))
         out = {"id": self.design.free_id(self.file, True, self.statement.name), "file": self.maker.file.name}
         out.update(title=self.title(self.statement.name), note=None, given={}, params=[], uses=uses, findings=[], sayings=[])
@@ -80,14 +80,14 @@ class Line:
             if name not in stay:
                 continue
             if name not in instead and row["solid"] is None:
-                self.maker.say(self.statement, "%s in %s is a surface and not a solid: it was left out." % (name, self.file))
+                self.maker.say(self.statement, tr("{name} in {file} is a surface and not a solid: it was left out.", name=name, file=self.file))
                 continue
             use = self.line(out["id"], name, "use", self.titled(name))
             use.update(mirror=None, copies=1, given={}, stands=list(row["stands"]))
             use["part"] = instead[name] if name in instead else self.part(name, row, material.get(name))
             uses.append(use)
         if not uses:
-            raise Trouble("%s has no solid for this line, only surfaces." % self.file, line)
+            raise Trouble(tr("{file} has no solid for this line, only surfaces.", file=self.file), line)
         self.design.assemblies.append(out)
         return out
 
@@ -132,7 +132,7 @@ class Line:
     def names(self, node):
         """[cover, long_bolt[2]]: the parts that are meant; a name without a number means all copies."""
         if node.kind != "list" or node.named:
-            raise Trouble("Here a list of parts of %s should stand, such as [cover, bolt[1]]." % self.file, node.line)
+            raise Trouble(tr("Here a list of parts of {file} should stand, such as [cover, bolt[1]].", file=self.file), node.line)
         return [name for item in node.items for name in self.meant(item)]
 
     def meant(self, node):
@@ -140,18 +140,20 @@ class Line:
         if node.kind == "index" and word_of(node.items[0]) is not None:
             name, k = word_of(node.items[0]), self.maker.count(node.items[1])
         if name is None:
-            raise Trouble("Here the name of a part of %s should stand, such as cover or bolt[1]." % self.file, node.line)
+            raise Trouble(tr("Here the name of a part of {file} should stand, such as cover or bolt[1].", file=self.file), node.line)
         kinds = {}
         for one in self.rows:
             kinds.setdefault(one.partition("[")[0], []).append(one)
         found = kinds.get(name) or kinds.get("_" + name.strip("_"))
         if found is None:
-            shown = ", ".join(list(kinds)[:20]) + (" and more" if len(kinds) > 20 else "")
-            raise Trouble('%s has no part "%s". Its parts: %s.' % (self.file, name, shown), node.line)
+            said = {"file": self.file, "name": name, "parts": ", ".join(list(kinds)[:20])}
+            if len(kinds) > 20:
+                raise Trouble(tr('{file} has no part "{name}". Its parts: {parts} and more.', **said), node.line)
+            raise Trouble(tr('{file} has no part "{name}". Its parts: {parts}.', **said), node.line)
         if k is None:
             return found
         if not 0 <= k < len(found):
-            raise Trouble("%s has %d of %s, so there is no %s[%d] (the first one is [0])." % (self.file, len(found), name, name, k),
+            raise Trouble(tr("{file} has {count} of {name}, so there is no {name}[{number}] (the first one is [0]).", file=self.file, count=len(found), name=name, number=k),
                           node.line)  # fmt: skip
         return [found[k]]
 
@@ -160,11 +162,11 @@ class Line:
         if node is None:
             return {}
         if node.kind != "list" or node.items:
-            raise Trouble('replace: takes a list such as [cover: part("cover.part")].', node.line)
+            raise Trouble(tr('replace: takes a list such as [cover: part("cover.part")].'), node.line)
         out = {}
         for key, value in node.named:
             if called_name(value) != "part":
-                raise Trouble('In place of a part another one can stand: part("its_file.part").', value.line)
+                raise Trouble(tr('In place of a part another one can stand: part("its_file.part").'), value.line)
             names = [name for name in self.meant(key) if name in stay]
             if names:
                 part = self.maker.used_file(value, "part", "%s_%s" % (self.statement.name, name_of(names[0])))
@@ -179,7 +181,7 @@ class Line:
         single = node.kind != "list" or (not node.named and len(node.items) == 2 and node.items[1].kind != "str")
         rest = [node] if single else node.items
         if len(rest) > 1:
-            raise Trouble("Only one material can stand here without the name of a part.", node.line)
+            raise Trouble(tr("Only one material can stand here without the name of a part."), node.line)
         for one in rest:
             out.update(dict.fromkeys(self.rows, self.material(one)))
         named = [] if single else [(self.meant(key), key, self.material(value)) for key, value in node.named]
@@ -204,7 +206,7 @@ def frame_in(thing, name, own):
         return True
     found = next((frame for frame in own if frame["id"] == name), None)
     if name == "world":
-        found = {"op": "frame", "title": "World", "file": thing["file"], "line": thing["uses"][0]["line"], "note": None, "text": "",
+        found = {"op": "frame", "title": "World", "file": thing["file"], "line": thing["uses"][0]["line"], "note": None, "text": "",  # no-tr
                  "place": {"x": [1, 0, 0], "x_given": True, "z": [0, 0, 1], "origin": [0, 0, 0]}}  # fmt: skip
     if found is not None:
         thing["frames"].append(dict(found, id=name, key="%s#%s" % (thing["id"], name)))

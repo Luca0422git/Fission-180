@@ -112,7 +112,7 @@ class LibraryTest(unittest.TestCase):
     def test_materials_exist_in_fission180s_library(self):
         with open(os.path.join(ROOT, "fission180", "material.py")) as handle:
             text = handle.read()
-        keys = set(re.findall(r'^\s+\("([a-z_0-9]+)", "', text, re.M))
+        keys = set(re.findall(r'^\s+\("([a-z_0-9]+)", (?:tr\()?"', text, re.M))
         for name, key in core.MATERIAL_KEYS.items():
             self.assertIn(key, keys, name)
             self.assertIn(name, core.MATERIALS)

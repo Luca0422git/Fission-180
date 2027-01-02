@@ -20,9 +20,11 @@ import re
 from dataclasses import dataclass, field
 
 from . import netlist, spice, spice_design, spice_swing
+from ..i18n import tfmt, tr
 
-KINDS = {"op": "At rest", "tran": "Over time", "ac": "Over frequency", "dc": "Sweep of a supply"}
-SOURCES = {"dc": "Steady", "sine": "Sine", "square": "Square", "words": "SPICE text"}
+KINDS = {"op": tr("At rest"), "tran": tr("Over time"), "ac": tr("Over frequency"), "dc": tr("Sweep of a supply")}
+SOURCES = {"dc": tr("Steady", about="a source of voltage"), "sine": tr("Sine", about="a source of voltage"), "square": tr("Square", about="a source of voltage"),
+           "words": tr("SPICE text")}
 START = {
     "kind": "op",
     "tran": {"stop": "5 ms", "step": ""},
@@ -40,8 +42,9 @@ FIRST = {
     "words": {"kind": "words", "words": "PWL(0 0 1m 5)"},
 }
 WORDS = {  # what the fields are called in front of a person
-    "v": ("Voltage", "V"), "middle": ("Middle", "V"), "height": ("Height above it", "V"), "rate": ("Frequency", "Hz"), "low": ("Low", "V"),
-    "high": ("High", "V"), "share": ("Time high", "%"), "words": ("SPICE", ""),
+    "v": (tr("Voltage"), "V"), "middle": (tr("Middle", about="of a wave: its mean voltage"), "V"), "height": (tr("Height above it", about="of a wave, above its middle"), "V"),
+    "rate": (tr("Frequency"), "Hz"), "low": (tr("Low", about="the lower voltage of a square wave"), "V"),
+    "high": (tr("High", about="the upper voltage of a square wave"), "V"), "share": (tr("Time high", about="the part of the time a square wave is high"), "%"), "words": ("SPICE", ""),
 }
 MOST_PROBES = 8
 
@@ -86,7 +89,7 @@ def of(design):
 _UNIT = re.compile(r"(?<=[\dtgkmunpfµμ])\s*(s|sec|v|a|hz|ohm|Ω|%)$", re.I)
 
 
-def number(text, what="The number", rate=False):
+def number(text, what=tr("The number"), rate=False):
     """The value of "5 ms", "4.7k", "1MHz"; a Problem that names the field when it is none. `rate`: a frequency, where M is mega (in SPICE
     it is milli, as in 5m)."""
     words = str(text).strip()
@@ -95,7 +98,9 @@ def number(text, what="The number", rate=False):
     words = re.sub(r"\s+", "", _UNIT.sub("", words))
     value = spice.number(words)
     if value is None:
-        raise spice.Problem("%s is no number: “%s”. Write it like 5, 10u, 4.7k." % (what, text))
+        if spice.doubtful(words):
+            raise spice.Problem(tfmt("{what}: {error}", what=what, error=spice.doubtful(words)))
+        raise spice.Problem(tr("{what} is no number: “{typed}”. Write it like 5, 10u, 4.7k.", what=what, typed=text))
     return value
 
 
@@ -110,25 +115,25 @@ def source_words(source):
     kind = source.get("kind", "dc")
     get = {**FIRST.get(kind, {}), **source}
     if kind == "dc":
-        return "DC %.12g" % number(get["v"], "The voltage")
+        return "DC %.12g" % number(get["v"], tr("The voltage"))
     if kind == "words":
         if not get["words"].strip():
-            raise spice.Problem("The source has no SPICE text yet.")
+            raise spice.Problem(tr("The source has no SPICE text yet."))
         return get["words"].strip()
-    rate = number(get["rate"], "The frequency", True)
+    rate = number(get["rate"], tr("The frequency"), True)
     if rate <= 0:
-        raise spice.Problem("A frequency must be above 0.")
+        raise spice.Problem(tr("A frequency must be above 0."))
     if kind == "sine":
-        middle, height = number(get["middle"], "The middle"), number(get["height"], "The height")
+        middle, height = number(get["middle"], tr("The middle")), number(get["height"], tr("The height"))
         return "DC %.12g SIN(%.12g %.12g %.12g)" % (middle, middle, height, rate)
     if kind == "square":
-        low, high, share = number(get["low"], "Low"), number(get["high"], "High"), number(get["share"], "The time high")
+        low, high, share = number(get["low"], tr("Low", about="the lower voltage of a square wave")), number(get["high"], tr("High", about="the upper voltage of a square wave")), number(get["share"], tr("The time high"))
         if not 0 < share < 100:
-            raise spice.Problem("The time high lies between 0 and 100 %.")
+            raise spice.Problem(tr("The time high lies between 0 and 100 %."))
         period = 1 / rate
         edge = period / 1000
         return "PULSE(%.12g %.12g 0 %.6g %.6g %.12g %.12g)" % (low, high, edge, edge, max(period * share / 100 - edge, edge), period)
-    raise spice.Problem("A source of the kind “%s” is not known." % kind)
+    raise spice.Problem(tr("A source of the kind “{kind}” is not known.", kind=kind))
 
 
 def source_text(source):
@@ -144,7 +149,7 @@ def source_text(source):
             rate = words(number(get["rate"], "", True), "Hz")
         except spice.Problem:
             rate = str(get["rate"])
-        return "%s, %s" % (SOURCES[kind].lower(), rate)
+        return tfmt("{kind}, {rate}", kind=SOURCES[kind].lower(), rate=rate)
     return get["words"]
 
 
@@ -180,7 +185,7 @@ class Prepared:
 def _net_of(nets, name, what):
     found = next((one for one in nets if one.strip("/").lower() == (name or "").strip("/").lower()), None)
     if found is None:
-        raise spice.Problem(what if not name else "There is no net called “%s”." % name)
+        raise spice.Problem(what if not name else tr("There is no net called “{name}”.", name=name))
     return found
 
 
@@ -195,30 +200,30 @@ def prepare(design, setup=None):
     if kind == "op":
         analysis = "op"
     elif kind == "tran":
-        stop = number(setup["tran"]["stop"], "The length")
+        stop = number(setup["tran"]["stop"], tr("The length"))
         if stop <= 0:
-            raise spice.Problem("The length of time must be above 0.")
-        step = number(setup["tran"]["step"], "The step") if str(setup["tran"]["step"]).strip() else stop / 200
-        analysis = "tran %.12g %.12g" % (step, stop)
+            raise spice.Problem(tr("The length of time must be above 0."))
+        step = number(setup["tran"]["step"], tr("The step")) if str(setup["tran"]["step"]).strip() else stop / 200
+        analysis = "tran %.12g %.12g" % (step, stop)  # no-tr
     elif kind == "ac":
-        net = _net_of(found.nets, setup["ac"]["net"] or next((one for one, words in said.items() if words is not None), ""), "Say at which net the signal goes in.")
+        net = _net_of(found.nets, setup["ac"]["net"] or next((one for one, words in said.items() if words is not None), ""), tr("Say at which net the signal goes in."))
         said[net] = re.sub(r"\s+AC\s+\S+", "", said.get(net) or "DC 0") + " AC 1"
-        low, high = number(setup["ac"]["from"], "The lowest frequency", True), number(setup["ac"]["to"], "The highest frequency", True)
-        points = int(number(setup["ac"]["points"], "The number of points"))
-        analysis = "ac dec %d %.12g %.12g" % (points, low, high)
+        low, high = number(setup["ac"]["from"], tr("The lowest frequency"), True), number(setup["ac"]["to"], tr("The highest frequency"), True)
+        points = int(number(setup["ac"]["points"], tr("The number of points")))
+        analysis = "ac dec %d %.12g %.12g" % (points, low, high)  # no-tr
     elif kind == "dc":
-        swept = _net_of(found.nets, setup["dc"]["net"] or next((one for one, words in said.items() if words is not None), ""), "Say which net's supply is swept.")
+        swept = _net_of(found.nets, setup["dc"]["net"] or next((one for one, words in said.items() if words is not None), ""), tr("Say which net's supply is swept."))
         said[swept] = said.get(swept) or "DC 0"
-        low, high = number(setup["dc"]["from"], "The start"), number(setup["dc"]["to"], "The end")
-        step = number(setup["dc"]["step"], "The step") if str(setup["dc"]["step"]).strip() else (high - low) / 100
+        low, high = number(setup["dc"]["from"], tr("The start")), number(setup["dc"]["to"], tr("The end"))
+        step = number(setup["dc"]["step"], tr("The step")) if str(setup["dc"]["step"]).strip() else (high - low) / 100
     else:
-        raise spice.Problem("“%s” is no kind of analysis." % kind)
+        raise spice.Problem(tr("“{kind}” is no kind of analysis.", kind=kind))
     deck = spice_design.deck(design, said, setup["ground"] or None)
     zero = next((net for net in deck.supplies if deck.node.get(net) == "0"), None)
     if zero is not None:
-        raise spice.Problem("%s counts as 0 V: it takes no supply." % zero.strip("/"))
+        raise spice.Problem(tr("{net} counts as 0 V: it takes no supply.", net=zero.strip("/")))
     if swept is not None:
-        analysis = "dc Vsupply%d %.12g %.12g %.12g" % (list(deck.supplies).index(swept) + 1, low, high, step)
+        analysis = "dc Vsupply%d %.12g %.12g %.12g" % (list(deck.supplies).index(swept) + 1, low, high, step)  # no-tr
     lost = [net for net in setup["supplies"] if all(one.strip("/").lower() != net.strip("/").lower() for one in found.nets)]
     return Prepared(deck, analysis, setup, lost)
 
@@ -281,7 +286,7 @@ def words(value, unit=""):
 def table(result, names=None):
     """The result as text with tabs between (for a file or the clipboard)."""
     names = list(names or result.values)
-    first = {"time": "Time (s)", "frequency": "Frequency (Hz)", "": "Name"}.get(result.axis, "Voltage (V)")
+    first = {"time": "Time (s)", "frequency": "Frequency (Hz)", "": "Name"}.get(result.axis, "Voltage (V)")  # no-tr: numbers for other programs
     if not result.axis:
         return "\n".join(["Name\tValue"] + ["%s\t%.9g" % (name, result.values[name][0]) for name in names]) + "\n"
     curves = [curve(result, name) for name in names]

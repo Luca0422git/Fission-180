@@ -43,51 +43,56 @@ from . import plastic  # plastic rule defaults (plastic-1)
 from .compat import QtCore, QtWidgets
 from .taskui import ArrowDragger, BoxCarrier, DistanceField, Panel, ValueBoxes
 from . import pointer
+from .i18n import known_text, tfmt, tjoin, tr
 
-ZERO_HINT = "Drag the arrow, type a distance, or click a face to extrude up to it."
+ZERO_HINT = tr("Drag the arrow, type a distance, or click a face to extrude up to it.")
 # Seconds after an arrow drag is let go during which a selection is the release's, no click.
 RELEASE_IS_NO_CLICK = 0.4
 SOLID_HINT = (
-    "Click inside sketch areas (shaded blue) or on flat faces.\n"
-    "Click a picked one again to drop it."
+    tr("Click inside sketch areas (shaded blue) or on flat faces.\n"
+    "Click a picked one again to drop it.")
 )
 THIN_HINT = (
-    "Click sketch areas, flat faces or sketch curves (the wall follows a line or an arc).\n"
-    "Click a picked one again to drop it."
+    tr("Click sketch areas, flat faces or sketch curves (the wall follows a line or an arc).\n"
+    "Click a picked one again to drop it.")
 )
 
-TYPE_LABELS = [("Extrude", "solid"), ("Thin Extrude", "thin")]
-WALL_LABELS = [("Side 1", "side1"), ("Center", "center"), ("Side 2", "side2")]
-START_LABELS = [("Profile Plane", "profile"), ("Offset", "offset"), ("Object", "object")]
+TYPE_LABELS = [(tr("Extrude"), "solid"), (tr("Thin Extrude"), "thin")]
+WALL_LABELS = [(tr("Side 1"), "side1"), (tr("Center"), "center"), (tr("Side 2"), "side2")]
+START_LABELS = [(tr("Profile Plane"), "profile"), (tr("Offset"), "offset"), (tr("Object"), "object")]
 DIRECTION_LABELS = [
-    ("One Side", "one_side"),
-    ("Two Sides", "two_sides"),
-    ("Symmetric", "symmetric"),
+    (tr("One Side"), "one_side"),
+    (tr("Two Sides"), "two_sides"),
+    (tr("Symmetric"), "symmetric"),
 ]
-EXTENT_LABELS = [("Distance", "distance"), ("To Object", "to_object"), ("All", "all")]
-MEASUREMENT_LABELS = [("Half Length", "half"), ("Whole Length", "whole")]
+EXTENT_LABELS = [
+    (tr("Distance"), "distance"),
+    (tr("To Object"), "to_object"),
+    (tr("All", about="how far: through everything"), "all"),
+]
+MEASUREMENT_LABELS = [(tr("Half Length"), "half"), (tr("Whole Length"), "whole")]
 # To Object's Extend choices (Fusion: a face is extended or followed onto its neighbours; a
 # body is reached or gone through).
 EXTEND_LABELS = {
-    "face": "To Selected Face",
-    "adjacent": "To Adjacent Faces",
-    "body": "To Body",
-    "through": "Through Body",
+    "face": tr("To Selected Face"),
+    "adjacent": tr("To Adjacent Faces"),
+    "body": tr("To Body"),
+    "through": tr("Through Body"),
 }
 OPERATION_LABELS = [
-    ("Join", "join"),
-    ("Cut", "cut"),
-    ("Intersect", "intersect"),
-    ("New Body", "new_body"),
-    ("New Component", "new_component"),
+    (tr("Join"), "join"),
+    (tr("Cut"), "cut"),
+    (tr("Intersect"), "intersect"),
+    (tr("New Body"), "new_body"),
+    (tr("New Component"), "new_component"),
 ]
-ACTIVE_STYLE = "QPushButton { background: #1f6fbf; color: white; border: 1px solid #5aa0e6; }"
+ACTIVE_STYLE = "QPushButton { background: #1f6fbf; color: white; border: 1px solid #5aa0e6; }"  # no-tr
 # An arrow drag rebuilds the preview many times a second: when testing the bodies in the
 # way took longer than this (seconds; a detailed part), a drag reuses the last answer.
 DRAG_TEST_BUDGET = 0.05
 
 
-NO_PROFILE = "Pick a profile first: click inside a sketch area or on a flat face."
+NO_PROFILE = tr("Pick a profile first: click inside a sketch area or on a flat face.")
 
 
 def _combo(pairs, current):
@@ -122,7 +127,7 @@ class SelectionField:
         self.button.clicked.connect(self._clicked)
         self.clear = QtWidgets.QToolButton()
         self.clear.setText("✕")
-        self.clear.setToolTip("Clear")
+        self.clear.setToolTip(tr("Clear", about="empty a selection box"))
         self.clear.clicked.connect(self._cleared)
         row.addWidget(self.button, 1)
         row.addWidget(self.clear)
@@ -587,13 +592,13 @@ class ExtrudePanel(
     value_limits.LimitedValues,
     live_shapes.LivePanel,
 ):
-    title = "Extrude"
+    title = tr("Extrude")
     icon = "extrude"
     last = None
     # While a distance arrow or the taper disc is dragged the extrusion follows it as a
     # picture (live_shapes.ExtrudePicture) and the exact one is built once the mouse rests or
     # is let go (taskui.Panel.schedule(settle))
-    LIVE_NAME = "Extrude live picture"
+    LIVE_NAME = "Extrude live picture"  # no-tr (the log)
     auto_pick = True  # take the single area of a sketch just finished, like Fusion
 
     def __init__(self, doc, feature=None, profiles=None, sketch=None):
@@ -601,7 +606,7 @@ class ExtrudePanel(
         # before the dialog's undo step opens and hidden again after it closed (_close), so
         # the step holds only the edit and Undo after OK never shows or hides the sketch.
         self._shown_sketches = _show_profile_sketches(feature) if feature is not None else []
-        super().__init__(doc, "Extrude" if feature is None else "Edit Extrude")
+        super().__init__(doc, "Extrude" if feature is None else "Edit Extrude")  # no-tr (the undo step)
         ExtrudePanel.last = self
         # The sketch that was open when E was pressed: its areas are the profiles, also
         # when an extrude already uses it (Fusion extrudes the sketch you are in).
@@ -679,108 +684,108 @@ class ExtrudePanel(
     def _build_form(self):
         form = self.layout
         self.fields = {
-            "profiles": SelectionField(self, "profiles", "Select profiles"),
-            "start_object": SelectionField(self, "start_object", "Select start face"),
-            "extent_object": SelectionField(self, "extent_object", "Select object"),
-            "extent_object2": SelectionField(self, "extent_object2", "Select object (side 2)"),
+            "profiles": SelectionField(self, "profiles", tr("Select profiles")),
+            "start_object": SelectionField(self, "start_object", tr("Select start face")),
+            "extent_object": SelectionField(self, "extent_object", tr("Select object")),
+            "extent_object2": SelectionField(self, "extent_object2", tr("Select object (side 2)")),
         }
         # Fusion's Type: a solid extrude, or a thin wall along the profile (Thin Extrude).
         self.kind = _combo(TYPE_LABELS, "thin" if self.options.get("thin") else "solid")
         self.kind.setToolTip(
-            "Thin Extrude: a wall of the Wall Thickness along the profile's outline, or along "
-            "open sketch curves"
+            tr("Thin Extrude: a wall of the Wall Thickness along the profile's outline, or along "
+            "open sketch curves")
         )
-        form.addRow("Type", self.kind)
+        form.addRow(tr("Type"), self.kind)
         self.profile_hint = QtWidgets.QLabel(SOLID_HINT)
         self.profile_hint.setWordWrap(True)
-        form.addRow("Profiles", self.fields["profiles"].widget)
+        form.addRow(tr("Profiles"), self.fields["profiles"].widget)
         form.addRow(self.profile_hint)
         self.profile = QtWidgets.QLabel("")  # what is picked, in words
         form.addRow(self.profile)
         self.start = _combo(START_LABELS, self.options["start"])
-        form.addRow("Start", self.start)
+        form.addRow(tr("Start"), self.start)
         self.start_offset = DistanceField(
             self.options["start_offset"], on_change=self._offset_typed
         )
-        self.start_offset_label = QtWidgets.QLabel("Offset")
+        self.start_offset_label = QtWidgets.QLabel(tr("Offset"))
         form.addRow(self.start_offset_label, self.start_offset.widget)
-        self.start_object_label = QtWidgets.QLabel("Object")
+        self.start_object_label = QtWidgets.QLabel(tr("Object"))
         form.addRow(self.start_object_label, self.fields["start_object"].widget)
         self.direction = _combo(DIRECTION_LABELS, self.options["direction"])
-        form.addRow("Direction", self.direction)
-        self.side1_label = QtWidgets.QLabel("<b>Side One</b>")
+        form.addRow(tr("Direction"), self.direction)
+        self.side1_label = QtWidgets.QLabel(tr("<b>Side One</b>"))
         form.addRow(self.side1_label)
         self.extent = _combo(EXTENT_LABELS, self.options["extent"])
-        form.addRow("Extent Type", self.extent)
+        form.addRow(tr("Extent Type"), self.extent)
         self.distance = DistanceField(self.options["distance"], on_change=self._distance_typed)
-        self.distance_label = QtWidgets.QLabel("Distance")
+        self.distance_label = QtWidgets.QLabel(tr("Distance"))
         form.addRow(self.distance_label, self.distance.widget)
-        self.extent_object_label = QtWidgets.QLabel("Object")
+        self.extent_object_label = QtWidgets.QLabel(tr("Object"))
         form.addRow(self.extent_object_label, self.fields["extent_object"].widget)
         self.extend = QtWidgets.QComboBox()
         self.extend.setToolTip(
-            "To Selected Face: the face's surface, extended. To Adjacent Faces: the face and "
+            tr("To Selected Face: the face's surface, extended. To Adjacent Faces: the face and "
             "the faces next to it, as they are. To Body / Through Body: where the extrusion "
-            "meets the body, or where it leaves it."
+            "meets the body, or where it leaves it.")
         )
-        self.extend_label = QtWidgets.QLabel("Extend")
+        self.extend_label = QtWidgets.QLabel(tr("Extend"))
         form.addRow(self.extend_label, self.extend)
         self.object_offset = DistanceField(
             self.options.get("object_offset", 0.0), on_change=self._typed
         )
         self.object_offset.widget.setToolTip(
-            "How far past the object the extrusion ends (negative: short of it)"
+            tr("How far past the object the extrusion ends (negative: short of it)")
         )
-        self.object_offset_label = QtWidgets.QLabel("Offset")
+        self.object_offset_label = QtWidgets.QLabel(tr("Offset"))
         form.addRow(self.object_offset_label, self.object_offset.widget)
-        self.flip = QtWidgets.QPushButton("Flip")
+        self.flip = QtWidgets.QPushButton(tr("Flip"))
         self.flip.setCheckable(True)
-        self.flip.setToolTip("Go the other way")
+        self.flip.setToolTip(tr("Go the other way"))
         self.flip.clicked.connect(self._flipped)
-        self.flip_label = QtWidgets.QLabel("Direction")
+        self.flip_label = QtWidgets.QLabel(tr("Direction"))
         form.addRow(self.flip_label, self.flip)
         self.measurement = _combo(MEASUREMENT_LABELS, self.options["measurement"])
-        self.measurement_label = QtWidgets.QLabel("Measurement")
+        self.measurement_label = QtWidgets.QLabel(tr("Measurement"))
         form.addRow(self.measurement_label, self.measurement)
         self.taper = DistanceField(self.options["taper"], unit="deg", on_change=self._taper_typed)
-        form.addRow("Taper Angle", self.taper.widget)
+        form.addRow(tr("Taper Angle"), self.taper.widget)
         self.wall_location = _combo(WALL_LABELS, self.options["wall_location"])
-        self.wall_location_label = QtWidgets.QLabel("Wall Location")
+        self.wall_location_label = QtWidgets.QLabel(tr("Wall Location"))
         form.addRow(self.wall_location_label, self.wall_location)
         self.wall_thickness = DistanceField(self.options["wall_thickness"], on_change=self._typed)
-        self.wall_thickness_label = QtWidgets.QLabel("Wall Thickness")
+        self.wall_thickness_label = QtWidgets.QLabel(tr("Wall Thickness"))
         form.addRow(self.wall_thickness_label, self.wall_thickness.widget)
-        self.side2_label = QtWidgets.QLabel("<b>Side Two</b>")
+        self.side2_label = QtWidgets.QLabel(tr("<b>Side Two</b>"))
         form.addRow(self.side2_label)
         self.extent2 = _combo(EXTENT_LABELS, self.options["extent2"])
-        self.extent2_label = QtWidgets.QLabel("Extent Type")
+        self.extent2_label = QtWidgets.QLabel(tr("Extent Type"))
         form.addRow(self.extent2_label, self.extent2)
         self.distance2 = DistanceField(self.options["distance2"], on_change=self._distance2_typed)
-        self.distance2_label = QtWidgets.QLabel("Distance")
+        self.distance2_label = QtWidgets.QLabel(tr("Distance"))
         form.addRow(self.distance2_label, self.distance2.widget)
-        self.extent_object2_label = QtWidgets.QLabel("Object")
+        self.extent_object2_label = QtWidgets.QLabel(tr("Object"))
         form.addRow(self.extent_object2_label, self.fields["extent_object2"].widget)
         self.extend2 = QtWidgets.QComboBox()
         self.extend2.setToolTip(self.extend.toolTip())
-        self.extend2_label = QtWidgets.QLabel("Extend")
+        self.extend2_label = QtWidgets.QLabel(tr("Extend"))
         form.addRow(self.extend2_label, self.extend2)
         self.object_offset2 = DistanceField(
             self.options.get("object_offset2", 0.0), on_change=self._typed
         )
         self.object_offset2.widget.setToolTip(self.object_offset.widget.toolTip())
-        self.object_offset2_label = QtWidgets.QLabel("Offset")
+        self.object_offset2_label = QtWidgets.QLabel(tr("Offset"))
         form.addRow(self.object_offset2_label, self.object_offset2.widget)
         self.taper2 = DistanceField(self.options["taper2"], unit="deg", on_change=self._typed)
-        self.taper2_label = QtWidgets.QLabel("Taper Angle")
+        self.taper2_label = QtWidgets.QLabel(tr("Taper Angle"))
         form.addRow(self.taper2_label, self.taper2.widget)
         self.wall_location2 = _combo(WALL_LABELS, self.options["wall_location2"])
-        self.wall_location2_label = QtWidgets.QLabel("Wall Location")
+        self.wall_location2_label = QtWidgets.QLabel(tr("Wall Location"))
         form.addRow(self.wall_location2_label, self.wall_location2)
         self.wall_thickness2 = DistanceField(self.options["wall_thickness2"], on_change=self._typed)
-        self.wall_thickness2_label = QtWidgets.QLabel("Wall Thickness")
+        self.wall_thickness2_label = QtWidgets.QLabel(tr("Wall Thickness"))
         form.addRow(self.wall_thickness2_label, self.wall_thickness2.widget)
         self.operation = _combo(OPERATION_LABELS, self.options["operation"])
-        form.addRow("Operation", self.operation)
+        form.addRow(tr("Operation"), self.operation)
         self._build_bodies_row(form)
         self.info = QtWidgets.QLabel("")  # what the dialog waits for (not a problem)
         self.info.setWordWrap(True)
@@ -1132,26 +1137,26 @@ class ExtrudePanel(
 
     # -- formulas ----------------------------------------------------------------------------
     FORMULA_NAMES = {
-        "distance": "Distance",
-        "distance2": "Distance (side two)",
-        "taper": "Taper Angle",
-        "taper2": "Taper Angle (side two)",
-        "wall_thickness": "Wall Thickness",
-        "wall_thickness2": "Wall Thickness (side two)",
-        "object_offset": "Offset",
-        "object_offset2": "Offset (side two)",
-        "start_offset": "Start Offset",
+        "distance": tr("Distance"),
+        "distance2": tr("Distance (side two)"),
+        "taper": tr("Taper Angle"),
+        "taper2": tr("Taper Angle (side two)"),
+        "wall_thickness": tr("Wall Thickness"),
+        "wall_thickness2": tr("Wall Thickness (side two)"),
+        "object_offset": tr("Offset"),
+        "object_offset2": tr("Offset (side two)"),
+        "start_offset": tr("Start Offset"),
     }
 
     def show_formulas(self):
         """Fusion shows the formula in the field; FreeCAD's number field cannot, so the values
         that follow a parameter are listed under the fields."""
         rows = [
-            "%s = %s" % (self.FORMULA_NAMES[k], v)
+            tfmt("{name} = {formula}", name=self.FORMULA_NAMES[k], formula=v)
             for k, v in sorted(self.options.get("expressions", {}).items())
             if v
         ]
-        self.formulas.setText("\n".join(rows))
+        self.formulas.setText(tjoin("\n", rows))
 
     def drop_formula(self, key):
         """A plain number typed or a handle dragged: the value no longer follows a formula."""
@@ -1207,7 +1212,7 @@ class ExtrudePanel(
     # -- start ----------------------------------------------------------------------------
     def _start(self, given=None):
         if commands.nothing_to_use():
-            self.message.setText("Create a sketch first (Create Sketch).")
+            self.message.setText(tr("Create a sketch first (Create Sketch)."))
             return
         by_itself = False  # the areas were not chosen by the person
         if given:
@@ -1260,10 +1265,10 @@ class ExtrudePanel(
             lost = extrude.lost_area(sketch)
             if lost > 0.0:
                 text = (
-                    "Extrude: FreeCAD could not make an area of %s (%.1f mm2): a curve "
+                    tr("Extrude: FreeCAD could not make an area of {sketch} ({area} mm2): a curve "
                     "meets an arc tangent in the middle of a line (often a line drawn over "
                     "a projected rounded edge). Pick the projected outline's own areas "
-                    "instead, or keep the drawn line off the rounded edge." % (sketch.Label, lost)
+                    "instead, or keep the drawn line off the rounded edge.", sketch=sketch.Label, area="%.1f" % lost)
                 )
                 log(text)
                 commands.tell(text)
@@ -1419,8 +1424,8 @@ class ExtrudePanel(
             if dropped:
                 # Kept until the next pick builds something (shown by show_status).
                 self.error = (
-                    "Sketch curves are profiles of a thin extrude only, so they were "
-                    "dropped. Pick an area or a face, or choose Thin Extrude again."
+                    tr("Sketch curves are profiles of a thin extrude only, so they were "
+                    "dropped. Pick an area or a face, or choose Thin Extrude again.")
                 )
                 self.message.setText("⚠ " + self.error)
             elif not self.profiles:
@@ -1486,8 +1491,8 @@ class ExtrudePanel(
                 if found is None:
                     if not self.profiles:
                         self.message.setText(
-                            "%s is no profile. Click inside a sketch area or on a flat face "
-                            "(hide the plane if it is in the way)." % obj.Label
+                            tr("{object} is no profile. Click inside a sketch area or on a flat face "
+                            "(hide the plane if it is in the way).", object=obj.Label)
                         )
                     return
                 obj, short, point = found
@@ -1503,8 +1508,8 @@ class ExtrudePanel(
                 if face is None:
                     if not self.profiles:
                         self.message.setText(
-                            "That is an edge. Click inside a flat face or a sketch area "
-                            "(zoom in when the face is small)."
+                            tr("That is an edge. Click inside a flat face or a sketch area "
+                            "(zoom in when the face is small).")
                         )
                     return
                 short = face
@@ -1520,11 +1525,11 @@ class ExtrudePanel(
                 if picked is not None:
                     self._toggle(picked)  # the end of the preview: the face it came from
                     return
-                self.message.setText("That face belongs to this extrude itself.")
+                self.message.setText(tr("That face belongs to this extrude itself."))
                 return
             face = ref[0].Shape.getElement(ref[1])
             if face.Surface.TypeId != "Part::GeomPlane":
-                self.message.setText("Only flat faces can be extruded. Pick a flat face.")
+                self.message.setText(tr("Only flat faces can be extruded. Pick a flat face."))
                 return
             self._toggle(ref)
             return
@@ -1584,33 +1589,33 @@ class ExtrudePanel(
         if short.startswith("Vertex") and self.active != "start_object":
             # Fusion's To Object takes a vertex: a corner, a sketch point, a 3D line's end
             if self._ours(obj) and not self._base_has_vertex(obj, short):
-                self.message.setText("That corner belongs to this extrude itself.")
+                self.message.setText(tr("That corner belongs to this extrude itself."))
                 return None
             return (obj, short)
         if extrude.is_sketch(obj):
-            self.message.setText("Pick a face, a plane, a point or a body.")
+            self.message.setText(tr("Pick a face, a plane, a point or a body."))
             return None
         if short.startswith("Face"):
             ref = self._base_face(obj, short)
             if ref is None:
-                self.message.setText("That face belongs to this extrude itself.")
+                self.message.setText(tr("That face belongs to this extrude itself."))
                 return None
             if self.active == "start_object":
                 face = ref[0].Shape.getElement(ref[1])
                 if face.Surface.TypeId != "Part::GeomPlane":
-                    self.message.setText("The extrude can start from a flat face or a plane.")
+                    self.message.setText(tr("The extrude can start from a flat face or a plane."))
                     return None
             return ref
         if self.active == "start_object":
-            self.message.setText("Pick a flat face or a plane to start from.")
+            self.message.setText(tr("Pick a flat face or a plane to start from."))
             return None
         body = extrude.owner_body(obj)
         if short == "" and body is not None:
             if body is extrude.owner_body(self.target) or body is self._source_body():
-                self.message.setText("Pick a face of this body, a plane, or another body.")
+                self.message.setText(tr("Pick a face of this body, a plane, or another body."))
                 return None
             return (body.Tip, "") if body.Tip is not None else None
-        self.message.setText("Pick a face, a plane, a point or a body.")
+        self.message.setText(tr("Pick a face, a plane, a point or a body."))
         return None
 
     def _base_face(self, obj, short):
@@ -2030,7 +2035,7 @@ class ExtrudePanel(
     def _refresh_profiles(self):
         """Show the picked profiles (field text, blue areas, highlighted faces)."""
         count = len(self.profiles)
-        self.fields["profiles"].set_text("%d selected" % count if count else "")
+        self.fields["profiles"].set_text(tr("{count} selected", count=count) if count else "")
         self.profile.setText(extrude.profile_label(self.profiles) if count else "")
         if self.picker is not None:
             self.picker.set_selected(
@@ -2068,9 +2073,9 @@ class ExtrudePanel(
                 self._remove_draggers()
             why = self._why_nothing()
             self.message.setText(
-                "Pick at least one profile." if self.editing else "⚠ " + why if why else ""
+                tr("Pick at least one profile.") if self.editing else "⚠ " + why if why else ""
             )
-            self.error = "Pick at least one profile." if self.editing else ""
+            self.error = tr("Pick at least one profile.") if self.editing else ""
             self.waiting = ""
             self.info.setText("")
             return
@@ -2537,7 +2542,7 @@ class ExtrudePanel(
         except Exception as exc:
             try:
                 if not self._closed:
-                    self.message.setText("⚠ %s" % exc)
+                    self.message.setText("⚠ %s" % str(exc))
             except RuntimeError:
                 pass  # the dialog's widgets went with it
         finally:
@@ -2593,8 +2598,8 @@ class ExtrudePanel(
 
     def _zero_message(self):
         if self._zero_sides() == {2}:
-            return "The distance of side two must not be zero: drag its arrow or type a distance."
-        return "The distance must not be zero: drag the arrow or type a distance."
+            return tr("The distance of side two must not be zero: drag its arrow or type a distance.")
+        return tr("The distance must not be zero: drag the arrow or type a distance.")
 
     def _apply(self):
         if not self.profiles:
@@ -2630,7 +2635,7 @@ class ExtrudePanel(
         except extrude.ExtrudeError as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "This extrude cannot be built: %s" % exc
+            self.error = tr("This extrude cannot be built: {error}", error=str(exc))
         if (
             self.error
             and not self.user_picked_operation
@@ -2666,8 +2671,9 @@ class ExtrudePanel(
                 # A formula, or a value that stopped fitting because another one changed (the
                 # distance dragged under a taper) is not held: say the limit. Not on every step
                 # of a drag (each distance has its own limit): once the arrow is let go.
-                hinted = self.limit_hint(text[2:])
-                if hinted != text[2:]:
+                said = text.replace("⚠ ", "", 1)
+                hinted = self.limit_hint(said)
+                if hinted != said:
                     self.message.setText("⚠ " + hinted)
             value_limits.show_note(self.limit_label, "" if text else self.limits.note)
             self.limit_ok_state()  # OK greyed while a refusal no value can cure stays
@@ -2752,10 +2758,10 @@ class ExtrudePanel(
             self._stored_bodies = [body.Name] if body is not None else None
 
     def _build_bodies_row(self, form):
-        self.fields["bodies"] = SelectionField(self, "bodies", "No bodies")
+        self.fields["bodies"] = SelectionField(self, "bodies", tr("No bodies"))
         self.fields["bodies"].button.setToolTip(
-            "The bodies this extrude changes. Click here, then click a body in the view to "
-            "leave it out or take it back."
+            tr("The bodies this extrude changes. Click here, then click a body in the view to "
+            "leave it out or take it back.")
         )
         self.bodies_label = QtWidgets.QLabel(bodies_core.row_label("cut"))
         form.addRow(self.bodies_label, self.fields["bodies"].widget)
@@ -2974,8 +2980,8 @@ class ExtrudePanel(
         names = bodies_core.participants(touched, self.excluded)
         if touched and not names:
             raise extrude.ExtrudeError(
-                "%s is empty. Tick a body in its list, or click the row and then a body, to "
-                "take it back." % bodies_core.row_label(operation)
+                tr("{row} is empty. Tick a body in its list, or click the row and then a body, to "
+                "take it back.", row=bodies_core.row_label(operation))
             )
         found = [self.doc.getObject(n) for n in names]
         return [b for b in found if b is not None]
@@ -3071,17 +3077,18 @@ class ExtrudePanel(
         elsewhere = ""
         if operation == "join" and self._way is not None:  # the picked face's body, left out for its component
             elsewhere = extrude_bodies.left_in_component(self._source_body(), self._meets, self.target)
-        text = extrude_bodies.row_text(labels, operation, "The extrusion goes through no body.", elsewhere)
+        hidden = bool(self._hidden_left_out)  # (wave 7, fix-10) it reaches hidden bodies: say so
+        passes = tr("The extrusion goes through no shown body.") if hidden else tr("The extrusion goes through no body.")
+        text = extrude_bodies.row_text(labels, operation, passes, elsewhere, hidden=hidden)
         if not labels:
-            if self._hidden_left_out:  # (wave 7, fix-10) it reaches hidden bodies: say so
-                text = text.replace("no body", "no shown body")
+            if hidden:
                 if operation == "join":  # (a refused Cut says it in the dialog's message)
                     text += "\n" + extrude_bodies.hidden_note(self._hidden_left_out, operation)
         gone = self._used_up_labels()
         if gone:
             text += "\n" + bodies_core.used_up_text(gone)
         if self.active == "bodies":
-            text += "\nClick a body to leave it out or take it back."
+            text += "\n" + tr("Click a body to leave it out or take it back.")
         self.bodies_names.setText(text)
         # the tick boxes below already name each body: the line only shows when it says more
         # than the names (Luca's screenshot: "Body1" once as text, then again as a tick box)
@@ -3213,13 +3220,13 @@ class ExtrudePanel(
         body = bodies.body_of(obj)
         solid = bodies.is_body(obj) or "BaseFeature" in obj.PropertiesList
         if body is None or not solid:  # a sketch or a plane is no body
-            self.message.setText("Click a body to leave it out or take it back.")
+            self.message.setText(tr("Click a body to leave it out or take it back."))
             return
         touched = self._touched_names() or []
         excluded, what = bodies_core.toggle(touched, self.excluded, body.Name)
         if what == "not_in_way":
             self.message.setText(
-                "%s is not in the extrusion's way, so the extrude cannot change it." % body.Label
+                tr("{body} is not in the extrusion's way, so the extrude cannot change it.", body=body.Label)
             )
             return
         self.excluded = excluded
@@ -3584,7 +3591,7 @@ class ExtrudePanel(
             return self.refuse(self.error)
         if self.target is None:
             return self.refuse(NO_PROFILE)
-        if not self._others_now("Computing the extrusion"):
+        if not self._others_now(tr("Computing the extrusion")):
             return self.refuse(proposed_operation.STOPPED)
         preview.recompute(self.doc)
         self._settle_limits()
@@ -3709,29 +3716,32 @@ def _hide_again(sketches):
 # FreeCAD's failure texts that talk about FreeCAD, said the way a Fusion user needs them.
 PLAIN = (
     (
-        "multiple solids",
-        "This would make separate solids, and a body holds one solid. Pick profiles that "
-        "touch the part (or each other), or extrude them one at a time.",
+        "multiple solids",  # no-tr
+        tr("This would make separate solids, and a body holds one solid. Pick profiles that "
+        "touch the part (or each other), or extrude them one at a time."),
     ),
     (
-        "parallel to extrusion",
-        "The object is parallel to the extrusion, so it cannot end there. Pick another face "
-        "or plane.",
+        "parallel to extrusion",  # no-tr
+        tr("The object is parallel to the extrusion, so it cannot end there. Pick another face "
+        "or plane."),
     ),
     (
-        "Unable to reach",
-        "The extrusion does not reach that object in this direction. Pick another object or "
-        "flip the direction.",
-    ),
-    ("not a solid", "Nothing is left: the extrusion does not touch the body here."),
-    (
-        "No face selected",
-        "The face, plane or body the extrusion ends on is gone. Pick another one, or use Distance.",
+        "Unable to reach",  # no-tr
+        tr("The extrusion does not reach that object in this direction. Pick another object or "
+        "flip the direction."),
     ),
     (
-        "No faces found in this direction",
-        "The part does not go on past the profile this way, so All reaches nothing. Flip the "
-        "direction or use Distance.",
+        "not a solid",  # no-tr
+        tr("Nothing is left: the extrusion does not touch the body here."),
+    ),
+    (
+        "No face selected",  # no-tr
+        tr("The face, plane or body the extrusion ends on is gone. Pick another one, or use Distance."),
+    ),
+    (
+        "No faces found in this direction",  # no-tr
+        tr("The part does not go on past the profile this way, so All reaches nothing. Flip the "
+        "direction or use Distance."),
     ),
 )
 
@@ -3740,7 +3750,7 @@ def _plain(text):
     for needle, said in PLAIN:
         if needle.lower() in (text or "").lower():
             return said
-    return text
+    return known_text(text)
 
 
 def _picks_with_points():
@@ -3783,9 +3793,13 @@ def _ref_text(ref):
     if obj.TypeId in extrude.PLANE_TYPES:
         return obj.Label
     if sub.startswith("Vertex"):
-        return "Point of %s" % obj.Label
+        return tr("Point of {object}", object=obj.Label)
     if sub:
-        return "%s of %s" % (sub.rstrip("0123456789") or sub, obj.Label)
+        if sub.startswith("Face"):
+            return tr("Face of {object}", object=obj.Label)
+        if sub.startswith("Edge"):
+            return tr("Edge of {object}", object=obj.Label)
+        return tr("{element} of {body}", element=known_text(sub.rstrip("0123456789") or sub), body=obj.Label)
     body = extrude.owner_body(obj)
     return body.Label if body is not None else obj.Label
 
@@ -3793,9 +3807,9 @@ def _ref_text(ref):
 class ExtrudeCommand:
     def GetResources(self):
         return {
-            "MenuText": "Extrude",
-            "ToolTip": "Extrude sketch areas or flat faces: join, cut, intersect or new body, "
-            "one side, two sides or symmetric, with a live preview (E)",
+            "MenuText": tr("Extrude"),
+            "ToolTip": tr("Extrude sketch areas or flat faces: join, cut, intersect or new body, "
+            "one side, two sides or symmetric, with a live preview (E)"),
             "Pixmap": ui_icon_path("extrude"),
         }
 

@@ -35,6 +35,7 @@ The contract of the SHEET METAL builders (wave 6; extend it, never rename or rem
 import json
 
 from . import bodies, log, sheetmetal_core as core, sheetmetal_formulas as formulas, warn
+from .i18n import tr
 
 STORE_NAME = "SheetMetalRules"
 RULE_PROP = "Fission180SheetMetalRule"
@@ -152,8 +153,7 @@ def delete_rule(doc, name):
     users = _uses(doc, name)
     if users:
         raise ValueError(
-            "'%s' is used by %s; give those bodies another rule first"
-            % (name, ", ".join(b.Label for b in users))
+            tr("'{name}' is used by {bodies}; give those bodies another rule first", name=core.rule_label(name), bodies=", ".join(b.Label for b in users))
         )
     obj = rules_object(doc)
     if obj is None:
@@ -205,7 +205,7 @@ def make_sheet_metal_body(body, rule_name):
     if find_rule(doc, rule_name) is None:
         rule = core.library_rule(rule_name)
         if rule is None:
-            raise ValueError("no sheet metal rule named '%s'" % rule_name)
+            raise ValueError(tr("no sheet metal rule named '{name}'", name=core.rule_label(rule_name)))
         save_rule(doc, rule)
     if not hasattr(body, RULE_PROP):
         body.addProperty("App::PropertyString", RULE_PROP, "SheetMetal", "Sheet metal rule")

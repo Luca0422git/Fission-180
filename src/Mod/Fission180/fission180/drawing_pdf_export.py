@@ -28,7 +28,8 @@ import FreeCAD as App
 
 from . import drawing, drawing_pdf, log, os_files, warn
 from . import drawing_pdf_core as core
-from . import drawing_pdf_font
+from . import drawing_pdf_font, sheet_letters
+from .i18n import tr
 
 MARKER_SIZE = 0.1  # scene units (0.01 mm): invisible, and printed almost transparent
 # TechDraw's QGIEdge::type() (QGIUserTypes.h: UserType + 19)
@@ -275,6 +276,7 @@ def outline_texts(page):
         metrics = _metrics()
     except Exception:
         metrics = None
+    letters, _why = drawing_pdf_font.load(font_path())
 
     def add(x, y, size, text, anchor, angle, layer):
         text = str(text or "").strip()
@@ -287,9 +289,11 @@ def outline_texts(page):
                 width = metrics.horizontalAdvance(text) / 100.0 * float(size)
             except Exception:
                 width = None
+        drawn = None if letters.covers(text) and not drawing.core.foreign(text) else sheet_letters.shape(text)
         texts.append(
             {
                 "text": text,
+                "letters": drawn.letters if drawn else None,
                 "x": float(x),
                 "y": float(y),
                 "size": float(size),
@@ -361,6 +365,23 @@ def outline_texts(page):
     return texts
 
 
+def foreign_texts(page):
+    """The sheet's Chinese, Japanese, Korean, Hindi and Arabic texts, line by line (osifont has
+    no letters for them)."""
+    ink = _Recorder()
+    try:
+        for value in (drawing.title(page) or {}).values():
+            ink.text(0, 0, 1, value)
+        for view in drawing.all_views(page):
+            ink.text(0, 0, 1, drawing._get(view, "Caption", ""))
+        for obj in drawing.annotations(page):
+            if drawing._get(obj, "Visibility", True):
+                drawing.dxf_object(ink, obj)
+    except Exception as exc:
+        warn("the letters of %s: %s" % (getattr(page, "Label", "?"), exc))
+    return [t for t in dict.fromkeys(str(row[3] or "") for row in ink.texts) if drawing.core.foreign(t)]
+
+
 # ------------------------------------------------------------------ metadata
 def metadata(page):
     """Title, author, subject, keywords from the drawing's title block; Fission 180 as the
@@ -376,13 +397,13 @@ def metadata(page):
     except Exception as exc:
         warn("PDF metadata: %s" % exc)
     label = getattr(page, "Label", "")
-    title = (values.get("Title") or "").strip() or label
+    title = (values.get("Title") or "").strip() or label  # no-tr
     number = (values.get("PartNumber") or "").strip()
     description = (values.get("Description") or "").strip()
     subject = " - ".join(p for p in (number if number != title else "", description) if p)
     keywords = []
     for key, name in (
-        ("PartNumber", "Part number"),
+        ("PartNumber", "Part number"),  # no-tr
         ("Material", "Material"),
         ("Revision", "Revision"),
         ("Scale", "Scale"),
@@ -401,7 +422,7 @@ def metadata(page):
         "subject": subject,
         "keywords": "; ".join(keywords),
         "creator": "Fission 180 %s" % __version__,
-        "producer": "Fission 180 %s (FreeCAD %s TechDraw, Qt PDF)" % (__version__, freecad),
+        "producer": "Fission 180 %s (FreeCAD %s TechDraw, Qt PDF)" % (__version__, freecad),  # no-tr
     }
 
 
@@ -431,6 +452,8 @@ def print_sheet(page, path):
         "cosmetic": {},
         "texts": [],
     }
+    words = foreign_texts(page)
+    sheet_letters.ready(words)
     scene = scene_of(page)
     markers = []
     try:
@@ -448,6 +471,7 @@ def print_sheet(page, path):
         remove_markers(markers)
     try:
         info["texts"] = outline_texts(page)
+        info["notes"] = words
     except Exception as exc:
         warn("PDF text of %s left out: %s" % (page.Label, exc))
     return info
@@ -511,7 +535,7 @@ def export(pages, path):
     when a viewer holds the old file (Windows), and "Exported" was said with the old PDF
     still there."""
     if not pages:
-        raise drawing.DrawingError("There is no sheet to export.")
+        raise drawing.DrawingError(tr("There is no sheet to export."))
     folder = os.path.dirname(path)
     if folder:
         os.makedirs(folder, exist_ok=True)
@@ -529,12 +553,12 @@ def export(pages, path):
             parts.append(whole)
             drawing_pdf.merge_files(parts[:-1], whole)
         if not os.path.isfile(whole) or os.path.getsize(whole) == 0:
-            raise drawing.DrawingError("The PDF could not be written to %s." % path)
+            raise drawing.DrawingError(tr("The PDF could not be written to {path}.", path=path))
         improve(whole, pages, infos)
         from . import export as files
 
         if files.cut_off(whole):  # (a full disk: neither Qt nor TechDraw says so)
-            raise drawing.DrawingError(files.write_problem(OSError(errno.ENOSPC, "cut off")))
+            raise drawing.DrawingError(files.write_problem(OSError(errno.ENOSPC, tr("cut off"))))
         try:
             os_files.replace_file(whole, path)
         except PermissionError as exc:
@@ -570,7 +594,7 @@ def improve(path, pages, infos):
             log("PDF text font: %s (Helvetica is used instead)" % why)
         meta = metadata(pages[0])
         out, report = electronics_files.beside(
-            "Writing the PDF...", lambda _tell: core.enhance(data, infos, meta, font)
+            tr("Writing the PDF..."), lambda _tell: core.enhance(data, infos, meta, font)
         )
         with open(path + ".part", "wb") as handle:
             handle.write(out)
@@ -588,7 +612,7 @@ def improve(path, pages, infos):
                 )
             )
     except electronics_files.Stopped as exc:
-        raise drawing.DrawingError("Stopped: no PDF was written.") from exc
+        raise drawing.DrawingError(tr("Stopped: no PDF was written.")) from exc
     except Exception as exc:
         try:
             os.remove(path + ".part")

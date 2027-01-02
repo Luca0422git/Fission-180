@@ -22,14 +22,16 @@ from .electronics_canvas import Canvas, EditorPage, design_unit
 from .electronics_draw import Grid, Scene
 from .electronics_pcb_panels import MIXED, Row
 from .electronics_sch_tools import ShapeTool
+from .find_words import fits
+from .i18n import tr, trn
 
 KIND = "elec_library"
 MM = 1_000_000
-VIEWS = (("symbol", "Symbol"), ("footprint", "Footprint"), ("model", "3D Model"))
+VIEWS = (("symbol", tr("Symbol", about="a part's sign in the schematic")), ("footprint", tr("Footprint")), ("model", tr("3D Model")))
 SYMBOL_GRIDS = [("0.1 inch", 2_540_000, 1_270_000), ("50 mil", 1_270_000, 635_000), ("25 mil", 635_000, 127_000)]
 PRINT_GRIDS = [("0.5 mm", 500_000, 50_000), ("0.25 mm", 250_000, 50_000), ("0.1 mm", 100_000, 10_000), ("0.05 mm", 50_000, 10_000), ("1.27 mm", 1_270_000, 635_000)]
-DRAW_LAYERS = [("F.SilkS", "Silkscreen Top"), ("F.Fab", "Document Top"), ("F.CrtYd", "Courtyard Top"), ("F.Cu", "Top"), ("B.SilkS", "Silkscreen Bottom"),
-               ("B.Fab", "Document Bottom"), ("B.CrtYd", "Courtyard Bottom"), ("B.Cu", "Bottom")]
+DRAW_LAYERS = [("F.SilkS", tr("Silkscreen Top")), ("F.Fab", tr("Document Top")), ("F.CrtYd", tr("Courtyard Top")), ("F.Cu", tr("Top", about="side of a circuit board")), ("B.SilkS", tr("Silkscreen Bottom")),
+               ("B.Fab", tr("Document Bottom")), ("B.CrtYd", tr("Courtyard Bottom")), ("B.Cu", tr("Bottom", about="side of a circuit board"))]
 WIDTHS = {"F.CrtYd": 50_000, "B.CrtYd": 50_000, "F.Fab": 100_000, "B.Fab": 100_000}
 
 
@@ -92,19 +94,19 @@ class LibraryPage(EditorPage):
         row.addWidget(self.views)
         row.addWidget(self.head, 1)
         self.layout().insertWidget(1, bar)
-        self.list = self.add_panel("Library", panels.ListPanel(self))
-        self.about = self.add_panel("Part", panels.PartPanel(self))
+        self.list = self.add_panel(tr("Library"), panels.ListPanel(self))
+        self.about = self.add_panel(tr("Part"), panels.PartPanel(self))
         self.pins, self.pads, self.model = panels.PinsPanel(self), panels.PadsPanel(self), panels.ModelPanel(self)
         self.things = QtWidgets.QStackedWidget()
         for one in (self.pins, self.pads, self.model):
             self.things.addWidget(one)
-        self.add_panel("Pins", self.things)
-        self.joins = self.add_panel("Connect", panels.ConnectPanel(self))
+        self.add_panel(tr("Pins"), self.things)
+        self.joins = self.add_panel(tr("Connect"), panels.ConnectPanel(self))
         self._late = QtCore.QTimer(self)
         self._late.setSingleShot(True)
         self._late.timeout.connect(self.refresh)
         electronics.watch(self._told)
-        mine = next((one for one in lib_ops.entries(self.design, "", "In this design") if one.kind == "part"), None)
+        mine = next((one for one in lib_ops.entries(self.design, "", tr("In this design")) if one.kind == "part"), None)
         self.name = mine.name if mine is not None else None
         self.list.fill()
         self.refresh()
@@ -198,9 +200,9 @@ class LibraryPage(EditorPage):
         if symbol is not None and self.symbol_unit > symbol.units:
             self.symbol_unit = 1
         self.canvas.changed(self._scene(symbol, footprint))
-        words = "" if part is None else part.name + ("" if self.is_own() else "   Fission 180's own: Edit a Copy to change it")
-        self.head.setText(words or "No part chosen")
-        self.panels.setTabText(self.panels.indexOf(self.things), {"symbol": "Pins", "footprint": "Pads", "model": "3D Model"}[self.view])
+        words = "" if part is None else part.name if self.is_own() else tr("{name}   Fission 180's own: Edit a Copy to change it", name=part.name)
+        self.head.setText(words or tr("No part chosen"))
+        self.panels.setTabText(self.panels.indexOf(self.things), {"symbol": tr("Pins"), "footprint": tr("Pads"), "model": tr("3D Model")}[self.view])
         self.things.setCurrentIndex([name for name, _t in VIEWS].index(self.view))
         self.list.refresh()
         self.about.refresh()
@@ -281,12 +283,12 @@ class LibraryPage(EditorPage):
         `bare`: function(design)."""
         self.strip.hide()
         if not self.alive():
-            raise ValueError("This design is closed.")
+            raise ValueError(tr("This design is closed."))
         if not bare and self.part is not None and not self.is_own():
             self._refuse()
-            raise lib_ops.NotPossible("%s is one of Fission 180's own parts: edit a copy of it." % self.name)
+            raise lib_ops.NotPossible(tr("{name} is one of Fission 180's own parts: edit a copy of it.", name=self.name))
         if not bare and self.part is None:
-            raise lib_ops.NotPossible("Choose a part first, or make a new one.")
+            raise lib_ops.NotPossible(tr("Choose a part first, or make a new one."))
         try:
             with electronics.edit(self.obj, name, sections and list(sections)) as design:
                 did = function(design, *args, **more) if bare else function(design, self.name, *args, **more)
@@ -307,13 +309,13 @@ class LibraryPage(EditorPage):
             self.tell(str(exc))
         except Exception as exc:
             warn("%s: %s" % (name, exc))
-            self.tell("%s did not work: nothing was changed." % name)
+            self.tell(tr("{name} did not work: nothing was changed.", name=name))
         return None
 
     def _refuse(self):
         """Fission 180's own part: a copy is offered."""
         if self.part is not None:
-            self.strip.ask("%s is one of Fission 180's own parts: they stay as they are." % self.name, [("Edit a Copy", self.edit_copy), ("Leave It", None)])
+            self.strip.ask(tr("{name} is one of Fission 180's own parts: they stay as they are.", name=self.name), [(tr("Edit a Copy"), self.edit_copy), (tr("Leave It"), None)])
         return None
 
     # -- choosing ------------------------------------------------------------------------------------------
@@ -361,11 +363,11 @@ class LibraryPage(EditorPage):
         elif name in ("Del", "Backspace"):
             self.delete()
         elif name in ("R", "Y"):
-            self.do("Rotate" if name == "R" else "Mirror", lib_ops.move, self.side, keys, turns=int(name == "R"), flip=name == "Y", about=self._middle(keys))
+            self.do(tr("Rotate") if name == "R" else tr("Mirror"), lib_ops.move, self.side, keys, turns=int(name == "R"), flip=name == "Y", about=self._middle(keys))
         else:
             step = canvas.grid.fine
             dx, dy = {"Left": (-step, 0), "Right": (step, 0), "Up": (0, -step), "Down": (0, step)}[name]
-            self.do("Move", lib_ops.move, self.side, keys, dx=dx, dy=-dy if self.view == "symbol" else dy)
+            self.do(tr("Move"), lib_ops.move, self.side, keys, dx=dx, dy=-dy if self.view == "symbol" else dy)
         return True
 
     def _middle(self, keys):
@@ -380,7 +382,7 @@ class LibraryPage(EditorPage):
 
     def delete(self):
         keys = list(self.canvas.selection)
-        if keys and self.do("Delete", lib_ops.delete, self.side, keys) is not None:
+        if keys and self.do(tr("Delete"), lib_ops.delete, self.side, keys) is not None:
             self.canvas.choose([])
 
     def move_it(self):
@@ -390,43 +392,45 @@ class LibraryPage(EditorPage):
         return self.canvas.start(tools.MoveTool(self, self.canvas.selection))
 
     def _menu(self, _x, _y, found):
-        mine = self.is_own() or "Edit a copy of it first."
+        mine = self.is_own() or tr("Edit a copy of it first.")
         entries = []
         if found and self.view != "model":
-            entries += [("Move\tM", self.move_it, mine), ("Rotate\tR", lambda: self._key("R"), mine), ("Mirror\tY", lambda: self._key("Y"), mine), ("Delete\tDel", self.delete, mine)]
+            entries += [(tr("Move") + "\tM", self.move_it, mine), (tr("Rotate") + "\tR", lambda: self._key("R"), mine), (tr("Mirror") + "\tY", lambda: self._key("Y"), mine),
+                        (tr("Delete") + "\tDel", self.delete, mine)]
         elif self.view == "symbol":
-            entries += [("Pin", self.pin, mine), ("Line", lambda: self.draw("line"), mine), ("Rectangle", lambda: self.draw("rect"), mine), ("Circle", lambda: self.draw("circle"), mine),
-                        ("Arc", lambda: self.draw("arc"), mine), ("Polygon Shape", lambda: self.draw("poly"), mine), ("Text", self.write, mine)]
+            entries += [(tr("Pin"), self.pin, mine), (tr("Line"), lambda: self.draw("line"), mine), (tr("Rectangle"), lambda: self.draw("rect"), mine), (tr("Circle"), lambda: self.draw("circle"), mine),
+                        (tr("Arc"), lambda: self.draw("arc"), mine), (tr("Polygon Shape"), lambda: self.draw("poly"), mine), (tr("Text"), self.write, mine)]
         elif self.view == "footprint":
-            entries += [("SMD Pad\tP", lambda: self.pad("smd"), mine), ("PTH Pad", lambda: self.pad("thru"), mine), ("Hole", lambda: self.pad("npth"), mine), None]
-            entries += [("Line", lambda: self.draw("line"), mine), ("Rectangle", lambda: self.draw("rect"), mine), ("Circle", lambda: self.draw("circle"), mine),
-                        ("Arc", lambda: self.draw("arc"), mine), ("Text", self.write, mine)]
+            entries += [(tr("SMD Pad") + "\tP", lambda: self.pad("smd"), mine), (tr("PTH Pad"), lambda: self.pad("thru"), mine), (tr("Hole"), lambda: self.pad("npth"), mine), None]
+            entries += [(tr("Line"), lambda: self.draw("line"), mine), (tr("Rectangle"), lambda: self.draw("rect"), mine), (tr("Circle"), lambda: self.draw("circle"), mine),
+                        (tr("Arc"), lambda: self.draw("arc"), mine), (tr("Text"), self.write, mine)]
         return entries
 
     def list_menu(self):
         """More, and the menu of the list."""
         entry = self.list.entry()
         part, mine = self.part is not None, self.is_own()
-        own = mine or ("Fission 180's own parts stay as they are: edit a copy." if part else "Choose a part first.")
-        placed = any(lib_ops.entries(self.design, "", "In this design"))
+        own = mine or (tr("Fission 180's own parts stay as they are: edit a copy.") if part else tr("Choose a part first."))
+        placed = any(lib_ops.entries(self.design, "", tr("In this design")))
         out = [
-            ("Edit a Copy", self.edit_copy, part or "Choose a part first."),
-            ("Rename...", self.rename_it, own),
-            ("New Variant...", self.new_variant, own),
-            ("Delete from Library", self.delete_part, own),
+            (tr("Edit a Copy"), self.edit_copy, part or tr("Choose a part first.")),
+            (tr("Rename..."), self.rename_it, own),
+            (tr("New Variant..."), self.new_variant, own),
+            (tr("Delete from Library"), self.delete_part, own),
         ]
         if entry is not None and entry[0] != "part":
-            out += [("Delete this %s" % entry[0].title(), lambda: self.do("Delete", lambda design: lib_ops.delete_drawing(design, entry[0], entry[1]), bare=True))]
+            label = tr("Delete this Symbol") if entry[0] == "symbol" else tr("Delete this Footprint")
+            out += [(label, lambda: self.do(tr("Delete"), lambda design: lib_ops.delete_drawing(design, entry[0], entry[1]), bare=True))]
         return out + [
-            None, ("Place in Schematic", self.place_it, part or "Choose a part first."),
-            ("Update Placed", self.update_placed, own), ("Update All from Libraries", self.update_all),
-            None, ("Import Library...", self.import_library), ("Import Library Folder...", lambda: self.import_library(True)),
-            ("Export as KiCad Library...", self.export_library, bool(part or placed) or "There is no part yet."),
-            None, ("Copy to My Library...", self.to_my_library, own), ("Libraries on This Computer...", self.libraries_window),
+            None, (tr("Place in Schematic"), self.place_it, part or tr("Choose a part first.")),
+            (tr("Update Placed"), self.update_placed, own), (tr("Update All from Libraries"), self.update_all),
+            None, (tr("Import Library..."), self.import_library), (tr("Import Library Folder..."), lambda: self.import_library(True)),
+            (tr("Export as KiCad Library..."), self.export_library, bool(part or placed) or tr("There is no part yet.")),
+            None, (tr("Copy to My Library..."), self.to_my_library, own), (tr("Libraries on This Computer..."), self.libraries_window),
         ]
 
     # -- parts ---------------------------------------------------------------------------------------------
-    def ask_name(self, title, words, now, take, ok="OK"):
+    def ask_name(self, title, words, now, take, ok=tr("OK")):
         """A little window with one line; take(text) raises a ValueError in words."""
         how = {"text": now}
         form = self.panels_.LibForm(self, "Fission180ElecLibName", title, lambda: [Row(words, "text", how["text"], lambda text: how.__setitem__("text", text))], lambda: take(how["text"]), ok)
@@ -444,17 +448,17 @@ class LibraryPage(EditorPage):
             return lambda text: how.__setitem__(key, text)
 
         def rows():
-            return [Row("Name", "text", how["name"], put("name"), hint="As it is called: LM317, USB plug..."),
-                    Row("Prefix", "text", how["prefix"], put("prefix"), hint="The letters before the number: R, C, U, J, Q, D..."),
-                    Row("Description", "text", how["description"], put("description"))]
+            return [Row(tr("Name"), "text", how["name"], put("name"), hint=tr("As it is called: LM317, USB plug...")),
+                    Row(tr("Prefix"), "text", how["prefix"], put("prefix"), hint=tr("The letters before the number: R, C, U, J, Q, D...")),
+                    Row(tr("Description"), "text", how["description"], put("description"))]
 
         def make():
-            did = self.step("New Component", lambda design: lib_ops.new_part(design, how["name"], how["prefix"], how["description"]), bare=True)
+            did = self.step(tr("New Component", about="an electronic part in a library"), lambda design: lib_ops.new_part(design, how["name"], how["prefix"], how["description"]), bare=True)
             self.show_part(did.thing.name, view)
             self.list.choose(did.thing.name)
             self.show_panel(self.things)
 
-        form = self.panels_.LibForm(self, "Fission180ElecLibNew", "New Component", rows, make, "Make It")
+        form = self.panels_.LibForm(self, "Fission180ElecLibNew", tr("New Component", about="an electronic part in a library"), rows, make, tr("Make It"))
         form.show_()
         form.box.boxes[0].setFocus()
         return form
@@ -462,19 +466,19 @@ class LibraryPage(EditorPage):
     def edit_copy(self):
         part = self.part
         if part is None:
-            return self.tell("Choose a part first.")
+            return self.tell(tr("Choose a part first."))
         taken = {one.name.lower() for shelf in lib_ops.shelves(self.design) for one in shelf.parts}
-        name, n = "%s mine" % part.name, 2
+        name, n = "%s mine" % part.name, 2  # no-tr (a name, kept in the design)
         while name.lower() in taken:
-            name, n = "%s mine %d" % (part.name, n), n + 1
+            name, n = "%s mine %d" % (part.name, n), n + 1  # no-tr
 
         def take(text):
-            did = self.step("Edit a Copy", lambda design: lib_ops.copy_part(design, part.name, text), bare=True)
+            did = self.step(tr("Edit a Copy"), lambda design: lib_ops.copy_part(design, part.name, text), bare=True)
             self.show_part(did.thing.name)
             self.list.choose(did.thing.name)
             self.show_panel(self.about)
 
-        return self.ask_name("Edit a Copy", "Name of the copy", name, take, "Make Copy")
+        return self.ask_name(tr("Edit a Copy"), tr("Name of the copy"), name, take, tr("Make Copy"))
 
     def rename_to(self, text):
         did = self.step("Rename", lib_ops.rename, text, sections=("library", "schematic"))
@@ -482,21 +486,21 @@ class LibraryPage(EditorPage):
         self.refresh()
 
     def rename_it(self):
-        return self.ask_name("Rename", "Name", self.name, self.rename_to)
+        return self.ask_name(tr("Rename"), tr("Name"), self.name, self.rename_to)
 
     def new_variant(self):
         def take(text):
             old = self.name
-            did = self.step("New Variant", lib_ops.new_variant, text)
+            did = self.step(tr("New Variant"), lib_ops.new_variant, text)
             self.show_part(did.thing.name, "footprint")
             self.list.choose(did.thing.name)
-            self.tell("%s has the symbol of %s: choose its package." % (did.thing.name, old))
+            self.tell(tr("{name} has the symbol of {other}: choose its package.", name=did.thing.name, other=old))
 
-        return self.ask_name("New Variant", "Name", "%s, another package" % self.name, take) if self.is_own() else self._refuse()
+        return self.ask_name(tr("New Variant"), tr("Name"), "%s, another package" % self.name, take)  # no-tr if self.is_own() else self._refuse()
 
     def delete_part(self):
         if self.is_own():
-            did = self.do("Delete from Library", lib_ops.delete_part)
+            did = self.do(tr("Delete from Library"), lib_ops.delete_part)
             if did is not None:
                 self.show_part(None)
         else:
@@ -505,11 +509,11 @@ class LibraryPage(EditorPage):
     def add_attribute(self):
         def take(text):
             if not text.strip():
-                raise ValueError("The field needs a name.")
+                raise ValueError(tr("The field needs a name."))
             self.step("Attribute", lib_ops.set_info, text.strip(), "-")
             self.about.look(text.strip())
 
-        return self.ask_name("Add Attribute", "Name of the field", "", take)
+        return self.ask_name(tr("Add Attribute"), tr("Name of the field"), "", take)
 
     def look_at_row(self, label):
         """Prefix, Attribute: the line is ready to type in."""
@@ -523,7 +527,7 @@ class LibraryPage(EditorPage):
         """The part hangs on the pointer in the schematic."""
         part = self.part
         if part is None:
-            return self.tell("Choose a part first.")
+            return self.tell(tr("Choose a part first."))
         why = lib_ops.why_not(self.design, part)
         if why:
             return self.tell(why)
@@ -547,16 +551,16 @@ class LibraryPage(EditorPage):
         return electronics_my_library_ui.show_libraries(self)
 
     def update_placed(self):
-        return self.do("Update Placed", lambda design: lib_ops.update_placed(design, [self.name]), bare=True, sections=None)
+        return self.do(tr("Update Placed"), lambda design: lib_ops.update_placed(design, [self.name]), bare=True, sections=None)
 
     def update_all(self):
-        return self.do("Update Design from All Libraries", _all_new(self.design), bare=True, sections=None)
+        return self.do(tr("Update Design from All Libraries"), _all_new(self.design), bare=True, sections=None)
 
     # -- the symbol ----------------------------------------------------------------------------------------
     def _tool(self, view, make):
         """The tool `make()` in the view it belongs to."""
         if self.part is None:
-            return self.tell("Choose a part first, or make a new one.")
+            return self.tell(tr("Choose a part first, or make a new one."))
         if not self.is_own():
             return self._refuse()
         self.show_view(view)
@@ -570,7 +574,7 @@ class LibraryPage(EditorPage):
             return (90 * turns) % 360
 
         def make(x, y, turns):
-            self.do("Pin", lib_ops.add_pin, at=(x, -y), angle=angle(turns), unit=self.symbol_unit)
+            self.do(tr("Pin"), lib_ops.add_pin, at=(x, -y), angle=angle(turns), unit=self.symbol_unit)
 
         def ghost(x, y, turns):
             symbol = self.symbol
@@ -578,7 +582,7 @@ class LibraryPage(EditorPage):
             alone = m.Symbol(pins=[m.Pin(number=number, name="~", x=x, y=-y, angle=angle(turns))])
             return lib_draw.symbol_items(alone)
 
-        return self._tool("symbol", lambda: tools.PutTool(self, "Pin", "Click where a wire will end; R turns it. In the table the box draws itself", make, ghost))
+        return self._tool("symbol", lambda: tools.PutTool(self, tr("Pin"), tr("Click where a wire will end; R turns it. In the table the box draws itself"), make, ghost))
 
     def pin_array(self):
         how = {"count": 8, "first": "", "kind": "passive", "side": "left"}
@@ -587,14 +591,14 @@ class LibraryPage(EditorPage):
             return self._refuse()
 
         def rows():
-            return [Row("Count", "number", how["count"], lambda v: how.__setitem__("count", int(v))),
-                    Row("First number", "text", how["first"] or lib_ops.next_number(p.number for p in self.symbol.pins), lambda v: how.__setitem__("first", v)),
-                    Row("Kind", "choice", how["kind"], lambda v: how.__setitem__("kind", v), [(value, text) for text, value in kinds]),
-                    Row("Side", "choice", how["side"], lambda v: how.__setitem__("side", v), [(value, text) for text, value in sides])]
+            return [Row(tr("Count"), "number", how["count"], lambda v: how.__setitem__("count", int(v))),
+                    Row(tr("First number"), "text", how["first"] or lib_ops.next_number(p.number for p in self.symbol.pins), lambda v: how.__setitem__("first", v)),
+                    Row(tr("Kind"), "choice", how["kind"], lambda v: how.__setitem__("kind", v), [(value, text) for text, value in kinds]),
+                    Row(tr("Side"), "choice", how["side"], lambda v: how.__setitem__("side", v), [(value, text) for text, value in sides])]
 
         def work(design, name):
             if not 1 <= how["count"] <= 200:
-                raise lib_ops.NotPossible("Between 1 and 200 pins.")
+                raise lib_ops.NotPossible(tr("Between 1 and 200 pins."))
             did, number = sch_ops.Did(), how["first"]
             for _n in range(how["count"]):
                 did.added += lib_ops.add_pin(design, name, number, kind=how["kind"], side=how["side"]).added
@@ -602,10 +606,10 @@ class LibraryPage(EditorPage):
             return did
 
         self.show_view("symbol")
-        return self.panels_.LibForm(self, "Fission180ElecLibPinArray", "Pin Array", rows, lambda: self.step("Pin Array", work)).show_()
+        return self.panels_.LibForm(self, "Fission180ElecLibPinArray", tr("Pin Array"), rows, lambda: self.step(tr("Pin Array"), work)).show_()
 
     def redraw_box(self):
-        return self.do("Draw Box Again", lib_ops.redraw_box)
+        return self.do(tr("Draw Box Again"), lib_ops.redraw_box)
 
     # -- the footprint -------------------------------------------------------------------------------------
     def new_footprint(self):
@@ -616,7 +620,7 @@ class LibraryPage(EditorPage):
             return self._refuse()
         self.show_view("footprint")
         self.show_panel(self.things)
-        return self.strip.ask("The footprint of %s:" % self.name, [("Package Generator", self.generator), ("One of the Library", self.existing_footprint), ("Pad by Pad", lambda: self.pad("smd"))])
+        return self.strip.ask(tr("The footprint of {name}:", name=self.name), [(tr("Package Generator"), self.generator), (tr("One of the Library"), self.existing_footprint), (tr("Pad by Pad"), lambda: self.pad("smd"))])
 
     def recipe(self):
         """(family, values) of our generator the footprint shows, or None."""
@@ -634,7 +638,7 @@ class LibraryPage(EditorPage):
 
     def _for_own(self, make):
         if self.part is None:
-            return self.tell("Choose a part first, or make a new one.")
+            return self.tell(tr("Choose a part first, or make a new one."))
         return make() if self.is_own() else self._refuse()
 
     def generator(self):
@@ -651,7 +655,7 @@ class LibraryPage(EditorPage):
             self.step("Footprint", lib_ops.use_footprint, name)
             self.show_view("footprint")
 
-        return self._for_own(lambda: self.panels_.ChooseWindow(self, "Footprint from the Library", rows, scene, use, now=self.part.footprint).show_())
+        return self._for_own(lambda: self.panels_.ChooseWindow(self, tr("Footprint from the Library"), rows, scene, use, now=self.part.footprint).show_())
 
     def pad(self, kind):
         """SMD Pad, PTH Pad, Hole: each click puts one down, numbered on."""
@@ -664,7 +668,7 @@ class LibraryPage(EditorPage):
             how = dict(self.pad_how[kind])
             if kind == "thru" and how["height"] != how["width"]:
                 how["shape"] = "oval"
-            self.do("Pad" if kind != "npth" else "Hole", lib_ops.add_pad, x, y, kind=kind, angle=90 * turns, **how)
+            self.do(tr("Pad") if kind != "npth" else tr("Hole"), lib_ops.add_pad, x, y, kind=kind, angle=90 * turns, **how)
 
         def ghost(x, y, turns):
             footprint = self.footprint
@@ -674,8 +678,8 @@ class LibraryPage(EditorPage):
             except lib_ops.NotPossible:
                 return []
 
-        names = {"smd": "SMD Pad", "thru": "PTH Pad", "npth": "Hole"}
-        return self._tool("footprint", lambda: tools.PutTool(self, names[kind], "Click where it goes; R turns it. Its size: the panel on the right", make, ghost))
+        names = {"smd": tr("SMD Pad"), "thru": tr("PTH Pad"), "npth": tr("Hole")}
+        return self._tool("footprint", lambda: tools.PutTool(self, names[kind], tr("Click where it goes; R turns it. Its size: the panel on the right"), make, ghost))
 
     def pad_array(self, kind="smd"):
         base = self.pad_how[kind]
@@ -688,27 +692,27 @@ class LibraryPage(EditorPage):
         def rows():
             first = how["number"] or lib_ops.next_number(p.number for p in (self.footprint.pads if self.footprint is not None else ()))
             out = [
-                Row("Rows", "choice", how["rows"], put("rows"), [(1, "One"), (2, "Two")]), Row("Pads in a row", "number", how["count"], lambda v: how.__setitem__("count", int(v))),
-                Row("Pitch", "length", how["pitch"], put("pitch")),
+                Row(tr("Rows", about="rows of pins or pads"), "choice", how["rows"], put("rows"), [(1, tr("One", about="number of rows")), (2, tr("Two", about="number of rows"))]), Row(tr("Pads in a row"), "number", how["count"], lambda v: how.__setitem__("count", int(v))),
+                Row(tr("Pitch", about="distance between two pins or pads"), "length", how["pitch"], put("pitch")),
             ]
             if how["rows"] == 2:
-                out += [Row("Between the rows", "length", how["row_gap"], put("row_gap"), hint="From the middle of one row to the middle of the other"),
-                        Row("Numbers", "choice", how["order"], put("order"), [("round", "Down one, up the other (IC)"), ("zigzag", "From row to row (header)")])]
-            out += [Row("Rows run", "choice", how["down"], put("down"), [(True, "Down"), (False, "To the right")]), Row("First number", "text", first, put("number")),
-                    Row("Pad width", "length", how["width"], put("width")), Row("Pad height", "length", how["height"], put("height"))]
+                out += [Row(tr("Between the rows"), "length", how["row_gap"], put("row_gap"), hint=tr("From the middle of one row to the middle of the other")),
+                        Row(tr("Numbers"), "choice", how["order"], put("order"), [("round", tr("Down one, up the other (IC)")), ("zigzag", tr("From row to row (header)"))])]
+            out += [Row(tr("Rows run"), "choice", how["down"], put("down"), [(True, tr("Down")), (False, tr("To the right"))]), Row(tr("First number"), "text", first, put("number")),
+                    Row(tr("Pad width"), "length", how["width"], put("width")), Row(tr("Pad height"), "length", how["height"], put("height"))]
             if kind == "thru":
-                out.append(Row("Hole", "length", how["drill"], put("drill")))
-            return out + [Row("Middle X", "length", how["x"], put("x")), Row("Middle Y", "length", -how["y"], put("y", -1))]
+                out.append(Row(tr("Hole"), "length", how["drill"], put("drill")))
+            return out + [Row(tr("Middle X"), "length", how["x"], put("x")), Row(tr("Middle Y"), "length", -how["y"], put("y", -1))]
 
         def make():
             given = dict(how, kind=kind)
             if kind == "thru" and how["height"] != how["width"]:
                 given["shape"] = "oval"
-            self.step("Pad Array", lib_ops.pad_row, given.pop("count"), given.pop("pitch"), **given)
+            self.step(tr("Pad Array"), lib_ops.pad_row, given.pop("count"), given.pop("pitch"), **given)
 
         def open_():
             self.show_view("footprint")
-            title = "SMD Pad Array" if kind == "smd" else "PTH Pad Array"
+            title = tr("SMD Pad Array") if kind == "smd" else tr("PTH Pad Array")
             return self.panels_.LibForm(self, "Fission180ElecLibPadArray", title, rows, make).show_()
 
         return self._for_own(open_)
@@ -717,7 +721,7 @@ class LibraryPage(EditorPage):
         footprint = self.footprint
         box = lib_ops.pads_box(footprint) if footprint is not None else None
         if box is None:
-            return self.tell("There are no pads yet: put them first.")
+            return self.tell(tr("There are no pads yet: put them first."))
         have = [board_ops.graphic_box(one, texts=False) for one in footprint.graphics if one.layer == "F.Fab" and one.kind not in ("text", "textbox")]
         have = [one for one in have if one]
         old = (min(b[0] for b in have), min(b[1] for b in have), max(b[2] for b in have), max(b[3] for b in have)) if have else box
@@ -728,18 +732,18 @@ class LibraryPage(EditorPage):
             return lambda value: how.__setitem__(key, value)
 
         def rows():
-            return [Row("Body, across", "length", how["width"], put("width"), hint="The part's body as the data sheet has it"), Row("Body, down", "length", how["length"], put("length")),
-                    Row("Courtyard, further out", "length", how["yard"], put("yard")), Row("Silkscreen, with a mark at pad 1", "bool", how["silk"], put("silk"))]
+            return [Row(tr("Body, across"), "length", how["width"], put("width"), hint=tr("The part's body as the data sheet has it")), Row(tr("Body, down"), "length", how["length"], put("length")),
+                    Row(tr("Courtyard, further out"), "length", how["yard"], put("yard")), Row(tr("Silkscreen, with a mark at pad 1"), "bool", how["silk"], put("silk"))]
 
-        return self._for_own(lambda: self.panels_.LibForm(self, "Fission180ElecLibOutline", "Outline", rows, lambda: self.step("Outline", lib_ops.draw_outline, **how)).show_())
+        return self._for_own(lambda: self.panels_.LibForm(self, "Fission180ElecLibOutline", tr("Outline"), rows, lambda: self.step("Outline", lib_ops.draw_outline, **how)).show_())
 
     def courtyard(self):
-        return self.do("Courtyard", lib_ops.draw_courtyard)
+        return self.do(tr("Courtyard"), lib_ops.draw_courtyard)
 
     # -- lines and texts -----------------------------------------------------------------------------------
     def draw(self, kind):
         """Line, Rectangle, Circle, Arc, Polygon: on the symbol, or on the footprint's silkscreen (another layer: in the panel)."""
-        names = {"line": "Line", "poly": "Polygon Shape", "rect": "Rectangle", "circle": "Circle", "arc": "Arc"}
+        names = {"line": tr("Line"), "poly": tr("Polygon Shape"), "rect": tr("Rectangle"), "circle": tr("Circle"), "arc": tr("Arc")}
         view = "symbol" if self.view == "symbol" else "footprint"
 
         def make(points):
@@ -760,7 +764,7 @@ class LibraryPage(EditorPage):
 
             self.do(names[kind], work)
 
-        hint = "" if kind not in ("line", "poly") else "Click the points; double click or Enter ends it"
+        hint = "" if kind not in ("line", "poly") else tr("Click the points; double click or Enter ends it")
         return self._tool(view, lambda: ShapeTool(self, kind, names[kind], make, hint))
 
     def write(self):
@@ -769,15 +773,15 @@ class LibraryPage(EditorPage):
         def make(x, y, turns):
             def take(words):
                 if not words.strip():
-                    return "A text needs at least one character."
+                    return tr("A text needs at least one character.")
                 size = 1_270_000 if view == "symbol" else 1_000_000
                 style = m.TextStyle(height=size, width=0 if view == "symbol" else size, thickness=0 if view == "symbol" else 150_000, justify="left")
                 one = m.Graphic("text", [(x, -y if view == "symbol" else y)], text=words, style=style, angle=(90 * turns) % 360, layer="" if view == "symbol" else "F.SilkS")
-                return None if self.do("Text", lib_ops.add_graphic, view, one) is not None else "That did not work."
+                return None if self.do(tr("Text"), lib_ops.add_graphic, view, one) is not None else tr("That did not work.")
 
-            self.canvas.ask(x, y, "", take, width=200, hint="Text")
+            self.canvas.ask(x, y, "", take, width=200, hint=tr("Text"))
 
-        return self._tool(view, lambda: tools.PutTool(self, "Text", "Click where the text begins; R turns it", make, lambda *_: []))
+        return self._tool(view, lambda: tools.PutTool(self, tr("Text"), tr("Click where the text begins; R turns it"), make, lambda *_: []))
 
     def graphic_rows(self, owner, places):
         """The rows for chosen lines and texts."""
@@ -790,25 +794,25 @@ class LibraryPage(EditorPage):
 
         rows = []
         if len(many) == 1 and many[0].kind == "text":
-            rows.append(Row("Text", "text", many[0].text, put("text")))
+            rows.append(Row(tr("Text"), "text", many[0].text, put("text")))
         else:
-            rows.append(Row("Line width", "length", shared(one.width for one in many), put("width")))
+            rows.append(Row(tr("Line width"), "length", shared(one.width for one in many), put("width")))
         if side == "footprint":
             layers = list(DRAW_LAYERS)
             now = shared(one.layer for one in many)
             if now is not MIXED and now not in dict(layers):
                 layers.append((now, now))
-            rows.append(Row("Layer", "choice", now, put("layer"), layers))
+            rows.append(Row(tr("Layer"), "choice", now, put("layer"), layers))
         if all(one.kind in ("rect", "circle", "poly") for one in many):
-            fills = [("", "Empty"), ("solid", "Filled")] + ([("background", "Light, like the box")] if side == "symbol" else [])
-            rows.append(Row("Inside", "choice", shared(one.fill for one in many), put("fill"), fills))
+            fills = [("", tr("Empty", about="a drawn shape that is not filled")), ("solid", tr("Filled", about="a drawn shape: its inside is filled"))] + ([("background", tr("Light, like the box"))] if side == "symbol" else [])
+            rows.append(Row(tr("Inside", about="how a shape is filled"), "choice", shared(one.fill for one in many), put("fill"), fills))
         return rows
 
     # -- the 3D model --------------------------------------------------------------------------------------
     def new_package(self):
         """Create New Package: the 3D model of the part."""
         if self.part is None:
-            return self.tell("Choose a part first, or make a new one.")
+            return self.tell(tr("Choose a part first, or make a new one."))
         self.show_view("model")
         return self.show_panel(self.things)
 
@@ -816,13 +820,13 @@ class LibraryPage(EditorPage):
         if not self.is_own():
             return self._refuse()
         if not path:
-            path, _kind = QtWidgets.QFileDialog.getOpenFileName(self, "3D Model from a STEP File", "", "STEP (*.step *.stp *.STEP *.STP)")
+            path, _kind = QtWidgets.QFileDialog.getOpenFileName(self, tr("3D Model from a STEP File"), "", tr("STEP (*.step *.stp *.STEP *.STP)"))
         if not path:
             return None
         name = self.name
         try:
             shape, colours = electronics_library.read_step(path)
-            electronics_library.set_shape(self.obj, name, shape, colours, os.path.basename(path), "from a STEP file")
+            electronics_library.set_shape(self.obj, name, shape, colours, os.path.basename(path), tr("from a STEP file"))
         except ValueError as exc:
             self.tell(str(exc))
             return None
@@ -837,18 +841,18 @@ class LibraryPage(EditorPage):
         def use(name):
             one = next(two for _label, two in found if two.Name == name)
             shape, colours = electronics_library.shape_of_body(one)
-            electronics_library.set_shape(self.obj, self.name, shape, colours, one.Label, "a body of this design, as it was then")
+            electronics_library.set_shape(self.obj, self.name, shape, colours, one.Label, tr("a body of this design, as it was then"))
             self._model_set()
 
         if body is not None:
             return use(body.Name)
         if not found:
-            return self.tell("There is no body in this design yet: model one in the Design workspace, z up.")
+            return self.tell(tr("There is no body in this design yet: model one in the Design workspace, z up."))
 
         def rows(text):
-            return [(one.Name, label, "") for label, one in found if text.lower() in label.lower()]
+            return [(one.Name, label, "") for label, one in found if fits(text, label)]
 
-        return self.panels_.ChooseWindow(self, "3D Model from a Body", rows, None, use).show_()
+        return self.panels_.ChooseWindow(self, tr("3D Model from a Body"), rows, None, use).show_()
 
     def _model_set(self):
         self.show_view("model")
@@ -862,7 +866,7 @@ class LibraryPage(EditorPage):
             electronics_library.clear_unused(self.obj, design)
             return did
 
-        return self.do("3D Model", work)
+        return self.do(tr("3D Model"), work)
 
     def model_view_at(self, x, y):
         """Which view of the model is at a place: "top", "front", "side"."""
@@ -877,25 +881,25 @@ class LibraryPage(EditorPage):
         x, y, z = footprint.models[0].offset
         dx, dy = dx / MM, dy / MM
         offset = {"top": [x + dx, y - dy, z], "front": [x + dx, y, z - dy], "side": [x, y - dy, z + dx]}[view]
-        return self.do("Align Package", lib_ops.set_model, offset=offset)
+        return self.do(tr("Align Package"), lib_ops.set_model, offset=offset)
 
     def model_to_middle(self):
         if self.models is None or self.models.box is None:
-            return self.tell("There is no 3D model yet.")
+            return self.tell(tr("There is no 3D model yet."))
         now, box = self.footprint.models[0].offset, self.models.box
         wanted = lib_ops.first_offset(box, self.footprint)
-        return self.step("Align Package", lib_ops.set_model, offset=[a + b for a, b in zip(now, wanted)])
+        return self.step(tr("Align Package"), lib_ops.set_model, offset=[a + b for a, b in zip(now, wanted)])
 
     # -- pins to pads --------------------------------------------------------------------------------------
     def connect_pads(self):
         """Connect: pins and pads side by side; click the pads one after the other."""
         if self.part is None:
-            return self.tell("Choose a part first.")
+            return self.tell(tr("Choose a part first."))
         self.show_panel(self.joins)
         if not self.is_own():
             return self._refuse()
         if self.footprint is None or not self.footprint.pads:
-            return self.tell("It has no footprint with pads yet.")
+            return self.tell(tr("It has no footprint with pads yet."))
         self.show_view("footprint")
         self.show_panel(self.joins)
         if self.joins.current() is None:
@@ -912,9 +916,10 @@ class LibraryPage(EditorPage):
     def connect_hint(self):
         number = self.joins.current()
         if number is None:
-            return "Mark a pin in the table, then click its pad"
+            return tr("Mark a pin in the table, then click its pad")
         name = next((pin.name for pin in self.symbol.pins if pin.number == number), "~")
-        return "Click the pad of pin %s%s; Shift: a further pad for it" % (number, "" if name == "~" else " (%s)" % name)
+        pin = number if name == "~" else "%s (%s)" % (number, name)
+        return tr("Click the pad of pin {pin}; Shift: a further pad for it", pin=pin)
 
     def connect_pad(self, index, further=False):
         number, pad = self.joins.current(), self.footprint.pads[index].number
@@ -922,7 +927,7 @@ class LibraryPage(EditorPage):
             return
         pads = lib_ops.connections(self.part, self.symbol, self.footprint).get(number, []) if further else []
         pads = [one for one in pads if one != pad] if pad in pads and further else pads + [pad]
-        if self.do("Connect", lib_ops.connect, number, pads) is not None and not further:
+        if self.do(tr("Connect"), lib_ops.connect, number, pads) is not None and not further:
             self._next_open_after(number)
 
     def _next_open_after(self, number):
@@ -933,7 +938,7 @@ class LibraryPage(EditorPage):
             self.joins.go_to(number)
 
     def connect_by_name(self):
-        return self.do("Connect by Name", lib_ops.connect_by_name)
+        return self.do(tr("Connect by Name"), lib_ops.connect_by_name)
 
     # -- files ---------------------------------------------------------------------------------------------
     def notes_window(self, title, notes):
@@ -943,9 +948,9 @@ class LibraryPage(EditorPage):
     def import_library(self, folder=False, path=None):
         """KiCad's .kicad_sym, .kicad_mod, .pretty or a folder of them, EAGLE's .lbr, a part website's zip: a person's own copy."""
         if path is None and folder:
-            path = QtWidgets.QFileDialog.getExistingDirectory(self, "Import Library Folder")
+            path = QtWidgets.QFileDialog.getExistingDirectory(self, tr("Import Library Folder"))
         elif path is None:
-            path, _kind = QtWidgets.QFileDialog.getOpenFileName(self, "Import Library", "", "Libraries of KiCad and EAGLE, zip files of part websites (*.kicad_sym *.kicad_mod *.lib *.lbr *.zip)")
+            path, _kind = QtWidgets.QFileDialog.getOpenFileName(self, tr("Import Library"), "", tr("Libraries of KiCad and EAGLE, zip files of part websites (*.kicad_sym *.kicad_mod *.lib *.lbr *.zip)"))
         if not path:
             return None
         try:
@@ -956,29 +961,29 @@ class LibraryPage(EditorPage):
         return self.panels_.ImportWindow(self, opened, notes, os.path.basename(path)).show_()
 
     def export_library(self, folder=None):
-        own = [one.name for one in lib_ops.entries(self.design, "", "In this design") if one.kind == "part"]
-        choices = ([("this", "%s alone" % self.name)] if self.name else []) + ([("own", "All %d of this design's own" % len(own))] if own else [])
+        own = [one.name for one in lib_ops.entries(self.design, "", tr("In this design")) if one.kind == "part"]
+        choices = ([("this", tr("{name} alone", name=self.name))] if self.name else []) + ([("own", trn("All {n} of this design's own", "All {n} of this design's own", len(own)))] if own else [])
         how = {"which": choices[0][0], "name": lib_ops.clean(self.obj.Label).replace(" ", "_") or "library"}
 
         def put(key):
             return lambda value: how.__setitem__(key, value)
 
         def rows():
-            return [Row("Which", "choice", how["which"], put("which"), choices), Row("Library name", "text", how["name"], put("name")),
-                    Row("", "info", "A .kicad_sym file, a .pretty folder and the 3D models as STEP files. License and source go along.")]
+            return [Row(tr("Which"), "choice", how["which"], put("which"), choices), Row(tr("Library name"), "text", how["name"], put("name")),
+                    Row("", "info", tr("A .kicad_sym file, a .pretty folder and the 3D models as STEP files. License and source go along."))]
 
         def make():
-            place = folder or QtWidgets.QFileDialog.getExistingDirectory(self, "Export to Folder")
+            place = folder or QtWidgets.QFileDialog.getExistingDirectory(self, tr("Export to Folder"))
             if not place:
-                raise ValueError("No folder was chosen.")
+                raise ValueError(tr("No folder was chosen."))
             there = os.path.join(place, electronics_library.export_name(how["name"]) + ".kicad_sym")
             if os.path.exists(there) and how.get("asked") != there:
                 how["asked"] = there
-                raise ValueError("%s is in that folder already. Give this library another name, or export once more to replace that one." % os.path.basename(there))
+                raise ValueError(tr("{file} is in that folder already. Give this library another name, or export once more to replace that one.", file=os.path.basename(there)))
             files, notes = electronics_library.export(self.obj, [self.name] if how["which"] == "this" else own, place, how["name"])
-            self.notes_window("Exported", ["%d files are in %s." % (len(files), place)] + notes)
+            self.notes_window(tr("Exported"), [trn("{n} file is in {folder}.", "{n} files are in {folder}.", len(files), folder=place)] + notes)
 
-        return self.panels_.LibForm(self, "Fission180ElecLibExport", "Export as KiCad Library", rows, make, "Export...").show_()
+        return self.panels_.LibForm(self, "Fission180ElecLibExport", tr("Export as KiCad Library"), rows, make, tr("Export...")).show_()
 
     # -- as a tab ------------------------------------------------------------------------------------------
     def front(self, yes):
@@ -1040,8 +1045,8 @@ def _all_new(design):
 class UpdateAllCommand(electronics_ui.Command):
     """In the schematic's and the board's LIBRARY panels."""
 
-    label = "Update Design from All Libraries"
-    tip = "The placed parts get the symbol, the package and the data their library has now; place, name and value stay"
+    label = tr("Update Design from All Libraries")
+    tip = tr("The placed parts get the symbol, the package and the data their library has now; place, name and value stay")
     icon = "elec_update"
 
     def why(self):
@@ -1058,22 +1063,22 @@ class UpdateAllCommand(electronics_ui.Command):
 
 
 COMMANDS = {
-    "Fission180_ElecLibComponent": _command("Create New Component", "A part of your own: symbol, footprint, 3D model, data", "elec_place", "new_component"),
-    "Fission180_ElecLibSymbol": _command("Create New Symbol", "A part of your own, its symbol first: type the pins, the box draws itself", "elec_symbol", "new_component"),
-    "Fission180_ElecLibFootprint": _command("Create New Footprint", "The part's pads: by the generator, one of the library, or pad by pad", "elec_footprint", "new_footprint"),
-    "Fission180_ElecLibPackage": _command("Create New Package", "The part's 3D model: a STEP file, a body of this design, or the generator's", "elec_package", "new_package"),
-    "Fission180_ElecLibGenerator": _command("Package Generator", "Footprint and 3D shape from the package's sizes", "elec_package", "generator"),
-    "Fission180_ElecLibPin": _command("Pin", "Put a pin by hand", "elec_pin", "pin"),
-    "Fission180_ElecLibPinArray": _command("Pin Array", "Several pins, numbered on", "elec_array", "pin_array"),
-    "Fission180_ElecLibPadSMD": _command("SMD Pad", "Put pads by hand, numbered on", "elec_pad_smd", "pad", "smd"),
-    "Fission180_ElecLibPadSMDArray": _command("SMD Pad Array", "One or two rows of pads", "elec_array", "pad_array", "smd"),
-    "Fission180_ElecLibPadPTH": _command("PTH Pad", "Put pads with a plated hole", "elec_pad_pth", "pad", "thru"),
-    "Fission180_ElecLibPadPTHArray": _command("PTH Pad Array", "One or two rows of pads with holes", "elec_array", "pad_array", "thru"),
-    "Fission180_ElecLibHole": _command("Hole", "A hole without copper, for a peg or a screw", "elec_hole", "pad", "npth"),
-    "Fission180_ElecLibAlign": _command("Align Package", "Place and turn the 3D model on the pads", "elec_package", "new_package"),
-    "Fission180_ElecLibConnect": _command("Connect", "Which pin goes to which pad", "elec_connect", "connect_pads"),
-    "Fission180_ElecLibVariant": _command("New Variant", "The same symbol in another package", "elec_replace", "new_variant"),
-    "Fission180_ElecLibPrefix": _command("Prefix", "The letters before the number: R, U, J...", "elec_name", "look_at_row", "Prefix"),
-    "Fission180_ElecLibAttribute": _command("Attribute", "Manufacturer, part number, your own fields", "elec_attribute", "look_at_row", "Manufacturer"),
+    "Fission180_ElecLibComponent": _command(tr("Create New Component"), tr("A part of your own: symbol, footprint, 3D model, data"), "elec_place", "new_component"),
+    "Fission180_ElecLibSymbol": _command(tr("Create New Symbol"), tr("A part of your own, its symbol first: type the pins, the box draws itself"), "elec_symbol", "new_component"),
+    "Fission180_ElecLibFootprint": _command(tr("Create New Footprint"), tr("The part's pads: by the generator, one of the library, or pad by pad"), "elec_footprint", "new_footprint"),
+    "Fission180_ElecLibPackage": _command(tr("Create New Package"), tr("The part's 3D model: a STEP file, a body of this design, or the generator's"), "elec_package", "new_package"),
+    "Fission180_ElecLibGenerator": _command(tr("Package Generator"), tr("Footprint and 3D shape from the package's sizes"), "elec_package", "generator"),
+    "Fission180_ElecLibPin": _command(tr("Pin"), tr("Put a pin by hand"), "elec_pin", "pin"),
+    "Fission180_ElecLibPinArray": _command(tr("Pin Array"), tr("Several pins, numbered on"), "elec_array", "pin_array"),
+    "Fission180_ElecLibPadSMD": _command(tr("SMD Pad"), tr("Put pads by hand, numbered on"), "elec_pad_smd", "pad", "smd"),
+    "Fission180_ElecLibPadSMDArray": _command(tr("SMD Pad Array"), tr("One or two rows of pads"), "elec_array", "pad_array", "smd"),
+    "Fission180_ElecLibPadPTH": _command(tr("PTH Pad"), tr("Put pads with a plated hole"), "elec_pad_pth", "pad", "thru"),
+    "Fission180_ElecLibPadPTHArray": _command(tr("PTH Pad Array"), tr("One or two rows of pads with holes"), "elec_array", "pad_array", "thru"),
+    "Fission180_ElecLibHole": _command(tr("Hole"), tr("A hole without copper, for a peg or a screw"), "elec_hole", "pad", "npth"),
+    "Fission180_ElecLibAlign": _command(tr("Align Package"), tr("Place and turn the 3D model on the pads"), "elec_package", "new_package"),
+    "Fission180_ElecLibConnect": _command(tr("Connect"), tr("Which pin goes to which pad"), "elec_connect", "connect_pads"),
+    "Fission180_ElecLibVariant": _command(tr("New Variant"), tr("The same symbol in another package"), "elec_replace", "new_variant"),
+    "Fission180_ElecLibPrefix": _command(tr("Prefix"), tr("The letters before the number: R, U, J..."), "elec_name", "look_at_row", "Prefix"),
+    "Fission180_ElecLibAttribute": _command(tr("Attribute"), tr("Manufacturer, part number, your own fields"), "elec_attribute", "look_at_row", "Manufacturer"),
     "Fission180_ElecLibUpdateAll": UpdateAllCommand,
 }

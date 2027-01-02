@@ -18,6 +18,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from . import components, electronics, log, parameters, parameters_core, warn
+from .i18n import tjoin, tr
 
 
 @dataclass
@@ -61,7 +62,7 @@ def carry(pairs, names=None, had=None):
     words = []
     _carry([one], words)
     if words:
-        electronics_board3d._say(" ".join(words))
+        electronics_board3d._say(tjoin(" ", words))
 
 
 def _carry(copyings, words):
@@ -77,12 +78,12 @@ def _carry(copyings, words):
                 _design(obj, other, copying, copyings, words)
             except Exception as exc:  # (the copy of the 3D things is good without it)
                 warn("the electronics of %s did not come along: %s" % (one.Label, exc))
-                words.append("%s is a copy without its circuit: %s." % (other.Label, str(exc).rstrip(".")))
+                words.append(tr("{name} is a copy without its circuit: {reason}.", name=other.Label, reason=str(exc).rstrip(".")))
     for copying in copyings:
         for one, other in copying.twins:
             if other.Name in copying.used or not getattr(one, enclosure.CASE, "") or enclosure.board_of(one) is None:
                 continue
-            words.append("%s does not follow a circuit board: its board was not copied with it." % other.Label)
+            words.append(tr("{name} does not follow a circuit board: its board was not copied with it.", name=other.Label))
 
 
 def free_name(doc, base):
@@ -135,7 +136,7 @@ def _boxes(obj, copying, copyings, words):
                 found.append((copied, data))
             except Exception as exc:
                 warn("the enclosure %s does not follow its board: %s" % (copied.Label, exc))
-                words.append("%s does not follow its circuit board: %s." % (copied.Label, str(exc).rstrip(".")))
+                words.append(tr("{name} does not follow its circuit board: {reason}.", name=copied.Label, reason=str(exc).rstrip(".")))
             break
     return found
 
@@ -155,7 +156,7 @@ def _steps(other, data, twins):
         if ours is None:  # (deleted there, or somebody else's by now)
             return ""
         if name not in here:
-            raise ValueError("its step %s was not copied" % ours.Label)
+            raise ValueError(tr("its step {step} was not copied", step=ours.Label))
         ids[here[name].Name] = here[name].ID
         return here[name].Name
 
@@ -173,7 +174,7 @@ def _parameters(other, box, prefix, copying):
     mine = enclosure._names(prefix)
     gone = [name for name in mine.values() if name not in rows]
     if gone:
-        raise ValueError("the parameter %s is gone" % gone[0])
+        raise ValueError(tr("the parameter {name} is gone", name=gone[0]))
     taken = {enclosure._load(one)["prefix"] for one in doc.Objects if one is not box and getattr(one, enclosure.CASE, "")}
     if prefix not in taken and not any(one.lower() in copying.had or names.get(one, one) != one for one in mine.values()):
         have = set(parameters.user_names(doc))  # (only those that a formula names came along)

@@ -15,17 +15,18 @@ import numpy as np
 from . import bodies, lattice_core as core, lattice_cut_core as cut_core, log, shape_id
 from .lattice_core import LatticeError
 from .mesh_core import MeshError
+from .i18n import tfmt, tjoin, tr, trn
 
 KIND = "Lattice"
-TITLE = "Volumetric Lattice"
-SIZINGS = ("Uniform", "Non Uniform")
-DENSITIES = ("Solidity", "Thickness")
+TITLE = tr("Volumetric Lattice")
+SIZINGS = (tr("Uniform"), tr("Non Uniform"))
+DENSITIES = (tr("Solidity"), tr("Thickness"))
 EVEN, ALONG, INWARD, FACES = GRADINGS = (
-    "Even", "Along a Direction", "From the Skin Inward", "Between Faces")
+    tr("Even"), tr("Along a Direction"), tr("From the Skin Inward"), tr("Between Faces"))
 DIRECTIONS = ("X", "Y", "Z")
-WHOLE, HOLLOW = FILLS = ("Whole Body", "Closed Hollow")
-CLOSED, OPEN, BARE = SKINS = ("All Faces", "With Open Faces", "None")
-REFINEMENTS = ("Low", "Medium", "High")
+WHOLE, HOLLOW = FILLS = (tr("Whole Body"), tr("Closed Hollow"))
+CLOSED, OPEN, BARE = SKINS = (tr("All Faces"), tr("With Open Faces"), tr("None", about="a lattice without a skin"))
+REFINEMENTS = (tr("Low"), tr("Medium"), tr("High"))
 
 DEFAULTS = {
     "CellShape": "Gyroid",
@@ -47,6 +48,7 @@ DRAFTS = set()  # "document/step" of the steps a dialog shows quickly, on a coar
 
 def ensure_properties(obj, group, add, enum):
     """The step's own properties (mesh.ensure_properties calls it; add and enum are its helpers)."""
+    # no-tr: begin
     enum(obj, "CellShape", group, "The lattice's cell", core.SHAPES, DEFAULTS["CellShape"])
     enum(obj, "CellSizing", group, "One size, or one for X, Y and Z", SIZINGS, SIZINGS[0])
     add(obj, "App::PropertyLength", "CellSize", group, "Uniform: the cell's size", DEFAULTS["CellSize"])
@@ -89,6 +91,7 @@ def ensure_properties(obj, group, add, enum):
     add(obj, "App::PropertyVector", "DrainUp", group,
         "Which way was up in the component when the drain holes were asked for (0: not asked yet)")
     enum(obj, "Refinement", group, "How fine the triangles are", REFINEMENTS, DEFAULTS["Refinement"])
+    # no-tr: end
 
 
 # ------------------------------------------------------------------ the body it fills
@@ -107,7 +110,7 @@ def can_fill(obj):
 def _source(obj):
     source = getattr(obj, "Source", None)
     if source is None or not bodies.alive(source):
-        raise MeshError("Its body is gone (deleted?): edit the step and pick a body.")
+        raise MeshError(tr("Its body is gone (deleted?): edit the step and pick a body."))
     return source
 
 
@@ -131,7 +134,7 @@ def _skin(obj):
         return mesh.global_mesh(source), None, None
     shape = bodies.global_shape(source, copy=False)
     if shape.isNull() or not shape.Solids:
-        raise MeshError("%s has no solid to put a lattice in." % source.Label)
+        raise MeshError(tr("{body} has no solid to put a lattice in.", body=source.Label))
     if is_draft(obj):
         return _tessellated(shape, "Low", False) + (shape,)
     return _tessellated(shape, obj.Refinement) + (shape,)
@@ -212,13 +215,13 @@ def _on(shape, places, near):
     return all(faces.distToShape(Part.Vertex(App.Vector(*map(float, p))))[0] <= near for p in places)
 
 
-CROSSED = ("The body's own triangles cross each other somewhere, so the lattice cannot be cut off at its faces. "
-           "Choose Skin: All Faces, or repair the body first (a mesh body: MESH > Repair).")
-TOUCHES = ("The body touches itself along an edge (more than two of its faces meet there), so it is not clear what "
-           "is inside. Make it a little thicker or thinner there.")
-NOT_CLOSED = ("FreeCAD leaves gaps in this body when it makes triangles of it, so it has no inside to fill. That "
+CROSSED = (tr("The body's own triangles cross each other somewhere, so the lattice cannot be cut off at its faces. "
+           "Choose Skin: All Faces, or repair the body first (a mesh body: MESH > Repair)."))
+TOUCHES = (tr("The body touches itself along an edge (more than two of its faces meet there), so it is not clear what "
+           "is inside. Make it a little thicker or thinner there."))
+NOT_CLOSED = (tr("FreeCAD leaves gaps in this body when it makes triangles of it, so it has no inside to fill. That "
               "comes from faces that meet at a very flat angle: change the body a little there. Or go by MESH: "
-              "Tessellate, Repair (it closes the gaps flat), then fill the mesh body.")
+              "Tessellate, Repair (it closes the gaps flat), then fill the mesh body."))
 
 
 def fills_hollow(obj):
@@ -259,8 +262,8 @@ def drain_of(obj, container):
     if any(True for _face in _faces(obj.DrainFaces)):
         faces = face_triangles(obj.DrainFaces, back)
         if faces is None:
-            raise MeshError("Some of the faces picked for the drain holes are gone from the body: edit the step and "
-                            "pick them again.")
+            raise MeshError(tr("Some of the faces picked for the drain holes are gone from the body: edit the step and "
+                            "pick them again."))
     near = [tuple(q) for q in obj.DrainNear][:1]
     if not obj.DrainUp.Length > 0:
         obj.DrainUp = back.Rotation.multVec(App.Vector(0, 0, 1))
@@ -311,11 +314,11 @@ def _skinned(obj, groups, solid):
     if obj.SkinOn != OPEN:
         return None
     if solid is None:
-        raise MeshError("Open faces can be picked on a solid body only, not on a mesh body. Choose All "
-                        "Faces or None, or plane-cut the mesh after the lattice.")
+        raise MeshError(tr("Open faces can be picked on a solid body only, not on a mesh body. Choose All "
+                        "Faces or None, or plane-cut the mesh after the lattice."))
     picked = list(_faces(obj.OpenFaces))
     if not picked:
-        raise MeshError("Pick the faces that stay open (none was picked).")
+        raise MeshError(tr("Pick the faces that stay open (none was picked)."))
     if None in picked:
         raise MeshError(FACES_GONE)
     known = [(f.CenterOfMass, f.Area) for f in solid.Faces]
@@ -328,11 +331,11 @@ def _skinned(obj, groups, solid):
             raise MeshError(FACES_GONE)
         opened.update(found)
     if len(opened) == len(known):
-        raise MeshError("All the faces are open: choose Skin: None instead.")
+        raise MeshError(tr("All the faces are open: choose Skin: None instead."))
     return ~np.isin(np.asarray(groups), sorted(opened))
 
 
-FACES_GONE = "Some of the open faces are gone from the body: edit the step and pick them again."
+FACES_GONE = tr("Some of the open faces are gone from the body: edit the step and pick them again.")
 
 
 def _faces(links):
@@ -433,11 +436,13 @@ def density_of(obj, points, faces, inverse=None):
     if obj.Grading == INWARD:
         return core.by_depth(points, faces, first, last, float(obj.GradeLength), skin)
     ends = []
-    for prop, where in (("StartFaces", "starts"), ("EndFaces", "ends")):
+    for prop in ("StartFaces", "EndFaces"):
         found = face_triangles(getattr(obj, prop), inverse)
         if found is None:
-            raise MeshError("Pick the faces where the change of density %s (their faces are gone, or "
-                            "none was picked)." % where)
+            raise MeshError(
+                tr("Pick the faces where the change of density starts (their faces are gone, or none was picked).")
+                if prop == "StartFaces" else
+                tr("Pick the faces where the change of density ends (their faces are gone, or none was picked)."))  # fmt: skip
         ends.append(found)
     return core.between_faces(ends[0], ends[1], first, last, lo, hi)
 
@@ -605,8 +610,8 @@ def compute(obj):
         raise MeshError(str(exc) + (" " + FILLED if _filled_before(obj) else ""))
 
 
-STOPPED = ("Cancelled: the lattice is not worked out, and the body stays solid until it is. To do it, press OK in this "
-           "step's dialog (a double-click on it in the timeline opens it).")
+STOPPED = (tr("Cancelled: the lattice is not worked out, and the body stays solid until it is. To do it, press OK in this "
+           "step's dialog (a double-click on it in the timeline opens it)."))
 def _without_noise(points):
     """Without what turning a body and turning it back left in the last digits (some 0.00001 mm): of two places as
     good as each other, a drain hole went into one or the other by it. As they are where points would meet."""
@@ -614,7 +619,7 @@ def _without_noise(points):
     return even if len(np.unique(even, axis=0)) == len(np.unique(points, axis=0)) else points
 
 
-FILLED = "This body has a lattice already: to change that one, double-click its step in the timeline."
+FILLED = tr("This body has a lattice already: to change that one, double-click its step in the timeline.")
 
 
 def _filled_before(obj):
@@ -643,10 +648,10 @@ def _compute(obj):
         points = _without_noise(points)
     found = mesh_fast_core.check(points, faces)
     if not found["closed"]:
-        raise MeshError("The body is not closed (it has gaps), so it has no inside to fill. MESH > Repair "
-                        "can close a mesh body.")
+        raise MeshError(tr("The body is not closed (it has gaps), so it has no inside to fill. MESH > Repair "
+                        "can close a mesh body."))
     if found["inside_out"]:
-        raise MeshError("The body's faces point inward: MESH > Reverse Normal, or Repair, first.")
+        raise MeshError(tr("The body's faces point inward: MESH > Reverse Normal, or Repair, first."))
     whole = abs(core._volume(points, faces))
     pattern = pattern_of(obj)
     thickness, wall, refinement = by_thickness(obj), wall_of(obj), refinement_of(obj)
@@ -660,7 +665,7 @@ def _compute(obj):
         room = hollow[0]
     else:
         if obj.SkinOn != BARE and not wall > 0:
-            raise MeshError("The skin must be thicker than 0 (or choose Skin: None).")
+            raise MeshError(tr("The skin must be thicker than 0 (or choose Skin: None)."))
         skinned = _skinned(obj, groups, solid)
     density = density_of(obj, *room, container.inverse() if moved else None)
     look = refinement == "Draft"  # (the dialog shows the lattice alone, in the see-through body)
@@ -682,7 +687,7 @@ def _compute(obj):
         raise
     result = mesh.from_topology(points, faces)
     if result.CountFacets != len(faces):
-        raise MeshError("The lattice's triangles could not all be kept: try another refinement.")
+        raise MeshError(tr("The lattice's triangles could not all be kept: try another refinement."))
     if moved:
         result.transform(container.toMatrix())
     facts["lumps"] = core.lumps(*body)
@@ -708,10 +713,20 @@ def size_words(facts, doc=None):
     from . import design_units
 
     low, high = (design_units.length_text(v, doc) for v in facts["sizes"])
-    text = "%s %s thick" % ("walls" if facts["walls"] else "struts",
-                            low if low == high else "%s to %s" % (low, high))
+    if low == high:
+        text = (
+            tr("walls {thickness} thick", thickness=low)
+            if facts["walls"]
+            else tr("struts {thickness} thick", thickness=low)
+        )
+    else:
+        text = (
+            tr("walls {low} to {high} thick", low=low, high=high)
+            if facts["walls"]
+            else tr("struts {low} to {high} thick", low=low, high=high)
+        )
     if facts["sizes"][0] < 0.95 * NOZZLE:
-        text += " (thinner than the %s line of most filament printers)" % design_units.length_text(NOZZLE, doc)
+        text += " " + tr("(thinner than the {width} line of most filament printers)", width=design_units.length_text(NOZZLE, doc))
     return text
 
 
@@ -719,21 +734,32 @@ def words(facts, draft=False, doc=None):
     """The line under the dialog's options, and what the step keeps about itself."""
     drains = drain_words(facts, doc)
     if draft:
-        return "%s; a quick look%s, coarser than the result%s" % (
-            size_words(facts, doc), " at one slice of the lattice" if facts.get("slice") else "",
-            drains and ". " + drains)
-    text = "%s triangles, %.1f %% of the inside filled, %.0f %% of a solid body's volume, %s" % (
-        format(facts["triangles"], ","), 100.0 * facts["share"],
-        100.0 * facts["volume"] / facts["whole"], size_words(facts, doc)
+        thick = size_words(facts, doc)
+        text = (
+            tr("{thickness}; a quick look at one slice of the lattice, coarser than the result", thickness=thick)
+            if facts.get("slice")
+            else tr("{thickness}; a quick look, coarser than the result", thickness=thick)
+        )
+        return text + (drains and ". " + drains)
+    text = trn(
+        "{n} triangle, {filled} % of the inside filled, {volume} % of a solid body's volume, {thickness}",
+        "{n} triangles, {filled} % of the inside filled, {volume} % of a solid body's volume, {thickness}",
+        facts["triangles"], n=format(facts["triangles"], ","), filled="%.1f" % (100.0 * facts["share"]), volume="%.0f" % (100.0 * facts["volume"] / facts["whole"]), thickness=size_words(facts, doc),
     )
     if facts["pieces"] > 1:
-        text += ", %d separate pieces%s" % (
-            facts["pieces"], " as the body is" if facts["pieces"] == facts["lumps"] else "")
+        text += ", " + (
+            trn("{n} separate piece, as many as the body has", "{n} separate pieces, as many as the body has", facts["pieces"])
+            if facts["pieces"] == facts["lumps"]
+            else trn("{n} separate piece", "{n} separate pieces", facts["pieces"])
+        )
     if facts["loose"]:
-        text += ", %d loose crumb%s left out" % (facts["loose"], "" if facts["loose"] == 1 else "s")
+        text += ", " + trn("{n} loose crumb left out", "{n} loose crumbs left out", facts["loose"])
     asked = facts["asked"]
     if not facts["thickness"] and abs(facts["share"] - asked) > 0.02:
-        text += ". It is not the %.1f %% asked for: the inside has room for only a few cells" % (100.0 * asked)
+        text += ". " + tr(
+            "It is not the {asked} % asked for: the inside has room for only a few cells",
+            asked="%.1f" % (100.0 * asked),
+        )
     return text + (drains and ". " + drains)
 
 
@@ -743,30 +769,39 @@ def drain_words(facts, doc=None):
 
     asked, spaces = facts.get("drain"), facts.get("spaces")
     if spaces is None:  # (only a slice was looked at)
-        return "OK makes the drain holes" if asked else ""
+        return tr("OK makes the drain holes") if asked else ""
     if not spaces:
-        return "No empty space is closed all round, so no drain hole is needed" if asked else ""
-    many = "1 empty space" if spaces == 1 else "%d separate empty spaces" % spaces
+        return tr("No empty space is closed all round, so no drain hole is needed") if asked else ""
     if not asked:
-        return "%s, closed all round" % many
+        return trn(
+            "1 empty space, closed all round", "{n} separate empty spaces, closed all round", spaces
+        )
     size, picked = design_units.length_text(asked[0], doc), asked[1]
-    text = "%s, %s drain hole%s of %s" % (
-        many, facts["holes"] or "no", "" if facts["holes"] == 1 else "s", size)
+    text = tjoin(", ", [
+        trn("1 empty space", "{n} separate empty spaces", spaces),
+        trn("{n} drain hole of {size}", "{n} drain holes of {size}", facts["holes"], size=size)
+        if facts["holes"] else tr("no drain holes of {size}", size=size)])  # fmt: skip
     if facts.get("thin"):
-        text += " (%s into a wall of the lattice; a smaller one may not)" % (
-            "it cuts" if facts["thin"] == facts["holes"] == 1 else "%d cut%s" % (
-                facts["thin"], "s" if facts["thin"] == 1 else ""))
+        text += " " + (
+            tr("(it cuts into a wall of the lattice; a smaller one may not)")
+            if facts["thin"] == facts["holes"] == 1
+            else trn(
+                "({n} cuts into a wall of the lattice; a smaller one may not)",
+                "({n} cut into a wall of the lattice; a smaller one may not)",
+                facts["thin"],
+            )
+        )
     if not facts["left"]:
         return text
     why = {
-        "narrow": "there is no room for a hole of that size that leaves the walls and the skin beside it whole",
-        "away": "no straight way leads in from the picked faces" if picked else "no straight way leads up into them",
-        "many": "more holes than that are not made in one body",
+        "narrow": tr("there is no room for a hole of that size that leaves the walls and the skin beside it whole"),
+        "away": tr("no straight way leads in from the picked faces") if picked else tr("no straight way leads up into them"),
+        "many": tr("more holes than that are not made in one body"),
     }
-    parts = ["%d: %s" % (n, why[k]) for k, n in facts["why"].items()] if len(facts["why"]) > 1 else [
+    parts = [tfmt("{count}: {reason}", count=n, reason=why[k]) for k, n in facts["why"].items()] if len(facts["why"]) > 1 else [
         why[k] for k in facts["why"]]
-    return "%s; %d stay%s closed%s" % (
-        text, facts["left"], "s" if facts["left"] == 1 else "", " (%s)" % "; ".join(parts) if parts else "")
+    text += "; " + trn("{n} stays closed", "{n} stay closed", facts["left"])
+    return text + " (%s)" % tjoin("; ", parts) if parts else text
 
 
 def facts_of(obj):

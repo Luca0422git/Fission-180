@@ -18,47 +18,48 @@ import math
 
 import FreeCADGui as Gui
 
-from . import registry, ribbon_config as cfg, warn
+from . import mirror, registry, ribbon_config as cfg, warn
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 item = cfg.item
 
 # Eight slots, clockwise from the top (as the part menu).
 RING = [
-    item("Repeat", "__repeat__", "compute"),
-    item("Delete", "Std_Delete", "delete", "Del"),
-    item("Line", "Fission180_SketchLine", "sk_line", "L"),
-    item("Undo", "Std_Undo", "qa_undo", "Ctrl+Z"),
-    item("Finish Sketch", "Fission180_FinishSketch", "finish_sketch"),
-    item("Center Diameter Circle", "Sketcher_CreateCircle", "sk_circle_center", "C"),
+    item(tr("Repeat"), "__repeat__", "compute"),
+    item(tr("Delete"), "Std_Delete", "delete", "Del"),  # no-tr
+    item(tr("Line"), "Fission180_SketchLine", "sk_line", "L"),
+    item(tr("Undo"), "Std_Undo", "qa_undo", "Ctrl+Z"),  # no-tr
+    item(tr("Finish Sketch"), "Fission180_FinishSketch", "finish_sketch"),
+    item(tr("Center Diameter Circle"), "Sketcher_CreateCircle", "sk_circle_center", "C"),
     item(
-        "Sketch Dimension",
+        tr("Sketch Dimension"),
         ("Fission180_SketchDimension", "Sketcher_Dimension"),
         "sk_dimension",
         "D",
     ),
-    item("2-Point Rectangle", "Sketcher_CreateRectangle", "sk_rect_2pt", "R"),
+    item(tr("2-Point Rectangle"), "Sketcher_CreateRectangle", "sk_rect_2pt", "R"),
 ]
 
 # QUEST HOOK (fission180/quest_shell.py sets it; None on a PC): what the list leaves out (what only moves
 # the 3D view's camera: nobody in the headset sees it)
 LEAVE_OUT = None
 LIST = [
-    item("Redo", "Std_Redo", "qa_redo", "Ctrl+Y"),
-    item("Trim", ("Fission180_SketchTrim", "Sketcher_Trimming"), "sk_trim", "T"),
-    item("Offset", "Fission180_SketchOffset", "sk_offset", "O"),
-    item("Project", "Fission180_SketchProject", "sk_project", "P"),
-    item("Move/Copy", "Fission180_SketchMove", "sk_move", "M"),
-    item("Normal/Construction", "Sketcher_ToggleConstruction", "sk_line", "X"),
-    item("Fix/Unfix", "Fission180_SketchFix", "c_fix"),
+    item(tr("Redo"), "Std_Redo", "qa_redo", "Ctrl+Y"),  # no-tr
+    item(tr("Trim"), ("Fission180_SketchTrim", "Sketcher_Trimming"), "sk_trim", "T"),
+    item(tr("Offset"), "Fission180_SketchOffset", "sk_offset", "O"),
+    item(tr("Project", about="sketch: project geometry"), "Fission180_SketchProject", "sk_project", "P"),
+    item(tr("Move/Copy"), "Fission180_SketchMove", "sk_move", "M"),
+    item(tr("Normal/Construction"), "Sketcher_ToggleConstruction", "sk_line", "X"),
+    item(tr("Fix/Unfix"), "Fission180_SketchFix", "c_fix"),
     cfg.SEP,
-    item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
-    item("Look At", "Sketcher_ViewSketch", "nav_lookat"),
+    item(tr("Fit"), ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
+    item(tr("Look At"), "Sketcher_ViewSketch", "nav_lookat"),
 ]
 
 
-OK = item("OK", "__ok__", "finish_sketch")
-CANCEL = item("Cancel", "__cancel__", "cancel", "Esc")
+OK = item(tr("OK"), "__ok__", "finish_sketch")
+CANCEL = item(tr("Cancel"), "__cancel__", "cancel", "Esc")  # no-tr
 
 
 def _session():
@@ -91,9 +92,9 @@ def _dimension_entries():
 
         layer = sketch3d_ui.layer(session, create=False)
         if layer is not None and layer.dimension_at_hand(remember=True) is not None:
-            return [item("Toggle Driven", "Fission180_SketchToggleDriven", "sk_dimension")]
+            return [item(tr("Toggle Driven"), "Fission180_SketchToggleDriven", "sk_dimension")]
         if sketch_dimension_tool.remember_at_hand(session.sketch):
-            return [item("Toggle Driven", "Fission180_SketchToggleDriven", "sk_dimension")]
+            return [item(tr("Toggle Driven"), "Fission180_SketchToggleDriven", "sk_dimension")]
     except Exception as exc:
         warn("sketch marking menu: %s" % exc)
     return []
@@ -110,7 +111,7 @@ def _link_entries():
         from . import sketch_curve_picks
 
         if sketch_curve_picks.can_break(session.sketch):
-            return [item("Break Link", "Fission180_SketchBreakLink", "sk_project")]
+            return [item(tr("Break Link"), "Fission180_SketchBreakLink", "sk_project")]
     except Exception as exc:
         warn("sketch marking menu: %s" % exc)
     return []
@@ -126,7 +127,7 @@ def _pattern_entries(center=None):
         from . import sketch_pattern_tool
 
         if sketch_pattern_tool.remember_at_hand(session, center) is not None:
-            return [item("Edit Pattern", "Fission180_SketchEditPattern", "sk_pattern_rect")]
+            return [item(tr("Edit Pattern"), "Fission180_SketchEditPattern", "sk_pattern_rect")]
     except Exception as exc:
         warn("sketch marking menu: %s" % exc)
     return []
@@ -168,14 +169,14 @@ def _placing_entries():
         from . import sketch3d_tools
 
         if isinstance(tool, sketch3d_tools.Dimension3D):
-            return [item("Aligned", "Fission180_SketchDimensionAligned", "sk_dimension")] + [
-                item("Along %s" % k, "Fission180_Sketch3DDimension%s" % k, "sk_dimension")
+            return [item(tr("Aligned"), "Fission180_SketchDimensionAligned", "sk_dimension")] + [
+                item(tr("Along {axis}", axis=k), "Fission180_Sketch3DDimension%s" % k, "sk_dimension")
                 for k in "XYZ"
             ]
         return [
-            item("Aligned", "Fission180_SketchDimensionAligned", "sk_dimension"),
-            item("Horizontal", "Fission180_SketchDimensionHorizontal", "sk_dimension"),
-            item("Vertical", "Fission180_SketchDimensionVertical", "sk_dimension"),
+            item(tr("Aligned"), "Fission180_SketchDimensionAligned", "sk_dimension"),
+            item(tr("Horizontal"), "Fission180_SketchDimensionHorizontal", "sk_dimension"),
+            item(tr("Vertical"), "Fission180_SketchDimensionVertical", "sk_dimension"),
         ]
     except Exception as exc:
         warn("sketch marking menu: %s" % exc)
@@ -225,7 +226,7 @@ def _menu_class():
             for i, entry in enumerate(ring):
                 angle = math.radians(90 - 45 * i)
                 pos = mid + QtCore.QPoint(
-                    int(RADIUS * math.cos(angle)), int(-RADIUS * math.sin(angle))
+                    mirror.across(0, int(RADIUS * math.cos(angle))), int(-RADIUS * math.sin(angle))
                 )
                 self.slots.append(self._slot(entry, pos, available))
             entries = (

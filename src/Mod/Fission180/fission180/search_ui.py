@@ -9,6 +9,8 @@ import FreeCADGui as Gui
 
 from . import log, search_core, search_words, warn
 from .compat import QtCore, QtGui, QtWidgets
+from .i18n import language, tfmt, tr
+from .i18n_qt import menu_text
 
 # PHONE HOOK, QUEST HOOK (fission180/quest_shell.py sets it to quest_shell_core.PHONE on a phone or
 # tablet, flat mode, and to SEARCH on the Quest; None on a PC): what the device cannot do is not found
@@ -63,7 +65,7 @@ def _ribbon_entries(available):
                         "text": item["label"],
                         "shortcut": item.get("key") or "",
                         "ribbon": True,
-                        "place": "%s > %s" % (tab["title"], group["title"]),
+                        "place": tfmt("{tab} > {group}", tab=tab["title"], group=group["title"]),
                         "note": item.get("note") or "",
                         "words": search_words.for_command(resolved[0]),
                         "workspaces": {workspace} if workspace else set(),
@@ -79,12 +81,12 @@ def _ribbon_entries(available):
 # Fusion's names for tools Fission 180 lists under another name: typing Fusion's finds them
 # (book parity report: "Parts List" is TABLES > Table, the Spur Gear add-in is CREATE > Gear).
 ALSO_CALLED = (
-    ("Parts List", "Fission180_DrawingTable"),
-    ("Spur Gear", "Fission180_Gear"),
-    ("Add-Ins", "Fission180_ScriptsAddIns"),
-    ("Fit to View", "Fission180_Fit"),
-    ("New Design", "Fission180_NewDesign"),
-    ("Rotate (Move/Copy)", "Fission180_SketchRotate"),
+    (tr("Parts List"), "Fission180_DrawingTable"),
+    (tr("Spur Gear"), "Fission180_Gear"),
+    (tr("Add-Ins"), "Fission180_ScriptsAddIns"),
+    (tr("Fit to View"), "Fission180_Fit"),
+    (tr("New Design"), "Fission180_NewDesign"),
+    (tr("Rotate (Move/Copy)"), "Fission180_SketchRotate"),
 )
 
 # FreeCAD commands the search leaves out: Fission 180's own command (listed) does their job
@@ -133,7 +135,7 @@ def _build_entries():
         text, shortcut = name, ""
         try:
             info = Gui.Command.get(name).getInfo()
-            text = (info.get("menuText") or name).replace("&", "")
+            text = menu_text(name, info.get("menuText") or name).replace("&", "")
             shortcut = info.get("shortcut") or ""
         except Exception:
             pass
@@ -192,7 +194,7 @@ def _facts():
 
 
 REASON = QtCore.Qt.UserRole + 1  # a greyed row's reason (why it cannot run now)
-LABEL = QtCore.Qt.UserRole + 7  # the command's name alone, as its menu shows it
+BESIDE = QtCore.Qt.UserRole + 7  # its English name, when that is what was found and not the name shown
 SHORTCUT_ICON = 24  # pixels: the pinned commands' icons in the box's top row
 
 
@@ -210,6 +212,46 @@ def icon_of(entry):
     except Exception:
         pass
     return ui_icon("not_available")
+
+
+class EnglishBeside(QtWidgets.QStyledItemDelegate):
+    """In another language than English: a row found by its English name shows that name in grey behind its own."""
+
+    def paint(self, painter, option, index):
+        super().paint(painter, option, index)
+        try:
+            beside = index.data(BESIDE)
+            if beside:
+                self._english(painter, option, index, beside)
+        except Exception as exc:
+            warn("search: %s" % exc)
+
+    def _english(self, painter, option, index, beside):
+        row = QtWidgets.QStyleOptionViewItem(option)
+        self.initStyleOption(row, index)
+        style, metrics = row.widget.style(), QtGui.QFontMetrics(row.font)
+        lines = str(index.data(QtCore.Qt.DisplayRole)).split("\n")
+        room = style.subElementRect(QtWidgets.QStyle.SE_ItemViewItemText, row, row.widget)
+        left = metrics.horizontalAdvance(lines[0]) + metrics.horizontalAdvance("    ")
+        high = metrics.lineSpacing()
+        place = QtCore.QRect(room.left() + left, room.center().y() - high * len(lines) // 2 + 1, room.width() - left, high)
+        if place.width() < metrics.horizontalAdvance("MMM"):
+            return
+        place = style.visualRect(row.direction, room, place)
+        side = QtCore.Qt.AlignRight if row.direction == QtCore.Qt.RightToLeft else QtCore.Qt.AlignLeft
+        colour = QtGui.QColor(_disabled_color())
+        if row.state & QtWidgets.QStyle.State_Selected:  # (grey on the marked row's colour was not to be read)
+            colour = row.palette.color(QtGui.QPalette.HighlightedText)
+            colour.setAlphaF(0.75)
+        painter.save()
+        painter.setFont(row.font)
+        painter.setPen(colour)
+        painter.drawText(
+            place,
+            side | QtCore.Qt.AlignAbsolute | QtCore.Qt.AlignVCenter,
+            metrics.elidedText(beside, QtCore.Qt.ElideRight, place.width()),
+        )
+        painter.restore()
 
 
 class CommandSearchDialog(QtWidgets.QDialog):
@@ -234,9 +276,12 @@ class CommandSearchDialog(QtWidgets.QDialog):
         self._pin_row = row
         layout.addWidget(self._pins)
         self._edit = QtWidgets.QLineEdit()
-        self._edit.setPlaceholderText("Search commands...")
+        self._edit.setPlaceholderText(tr("Search commands..."))
         self._list = QtWidgets.QListWidget()
         self._list.setMinimumHeight(300)
+        if language() != "en":
+            self._beside = EnglishBeside(self._list)
+            self._list.setItemDelegate(self._beside)
         # what a greyed row chosen anyway says (it does not run): never silence
         self._note = QtWidgets.QLabel()
         self._note.setObjectName("Fission180SearchNote")
@@ -354,6 +399,7 @@ class CommandSearchDialog(QtWidgets.QDialog):
 
     def _fill(self, query):
         self._list.clear()
+        self._rows = []  # the rows' (name, why it cannot run) with their translations: an item's data loses them
         self._note.hide()
         self._dim = None
         for entry in search_core.places(search_core.rank(query, self._entries)):
@@ -372,13 +418,17 @@ class CommandSearchDialog(QtWidgets.QDialog):
         item = QtWidgets.QListWidgetItem(label)
         item.setData(QtCore.Qt.UserRole, entry["name"])
         item.setData(REASON, reason or "")
-        item.setData(LABEL, entry["text"])
+        item.setData(BESIDE, entry.get("beside") or "")
         item.setToolTip(reason or entry["name"])
         if reason:
             if self._dim is None:
                 self._dim = QtGui.QBrush(QtGui.QColor(_disabled_color()))
             item.setForeground(self._dim)
         self._list.addItem(item)
+        if reason and language() != "en":  # (letters from a higher font, Arabic: the second line found no room)
+            size = self._list.sizeHintForIndex(self._list.indexFromItem(item))
+            item.setSizeHint(size + QtCore.QSize(0, 6))
+        self._rows.append((entry["text"], reason))
 
     def _step(self, delta, row=None):
         """Make the next row that runs a command the current one, `delta` rows on from `row`
@@ -459,8 +509,7 @@ class CommandSearchDialog(QtWidgets.QDialog):
             name = item.data(QtCore.Qt.UserRole)
             if not name:
                 return
-            label = item.data(LABEL) or item.text().split("\n")[0]  # (read now: the row goes with the closed popup)
-            reason = item.data(REASON)
+            label, reason = self._rows[self._list.row(item)]  # (read now: the row goes with the closed popup)
             if reason:
                 self.refuse(label, reason)
                 return
@@ -477,8 +526,7 @@ class CommandSearchDialog(QtWidgets.QDialog):
     def refuse(self, label, reason):
         """A greyed row chosen anyway: it does not run, and the popup (and the status bar) say
         why, in plain words."""
-        name = label.split("    [")[0].strip()
-        text = "%s cannot run now. %s" % (name, reason)
+        text = tr("{command} cannot run now. {reason}", command=label.strip(), reason=reason)
         self._note.setText(text)
         self._note.show()
         log("search: %s" % text)

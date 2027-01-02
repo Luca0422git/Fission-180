@@ -223,7 +223,7 @@ class Subdivide(Case):
         self.refused("even number", fm.subdivide, five, [0], 3)
 
     def test_refused(self):
-        self.refused("One by one", fm.subdivide, fc.box(1, 1, 1), [0], 1, 1)
+        self.refused("1 x 1", fm.subdivide, fc.box(1, 1, 1), [0], 1, 1)
         self.refused("whole number", fm.subdivide, fc.box(1, 1, 1), [0], 2.5)
         self.refused("at least one face", fm.subdivide, fc.box(1, 1, 1), [])
 

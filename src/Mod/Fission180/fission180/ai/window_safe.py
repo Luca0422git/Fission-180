@@ -23,6 +23,7 @@ import FreeCAD as App
 from .. import log, os_files, shape_id, warn
 from ..compat import QtCore
 from . import catalog, journal, progress, recorder
+from ..i18n import language, tjoin, tr, trn
 
 RESTORE = "FISSION180_AI_RESTORE"  # the folder a window started by the nurse takes over
 COPY_LIMIT = 3.0  # seconds copies may take before a call
@@ -120,7 +121,7 @@ def _copies():
             return False
     if time.monotonic() < _state["slow"]:
         return False  # (for a while: one slow moment made no step stoppable for the whole session)
-    progress.step("saving copies of the open designs")
+    progress.step(tr("saving copies of the open designs"))
     began = time.monotonic()
     done = recorder.save_copies(must=True, write=_write)
     took = time.monotonic() - began
@@ -203,7 +204,7 @@ def _nurse():
         return  # (the one that started this window stays)
     here = os.path.dirname(os.path.abspath(__file__))
     _state["nurse"] = subprocess.Popen(
-        [_python(), os.path.join(here, "nurse.py"), recorder.folder()],
+        [_python(), os.path.join(here, "nurse.py"), recorder.folder(), language()],
         env=os_files.program_environment(os.environ),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
@@ -235,14 +236,12 @@ def come_back():
         bridge.took_over(was.get("consent"))
         if not back["stopped_at"] and was.get("recovery"):
             versions.discard_session_recovery(was["recovery_folder"], was["recovery"])
-        words = "%s: %s is back as before it." % (
-            why.get("words") or "Fission 180 was started again",
-            ", ".join(back["designs"]) or "the design",
-        )
+        words = _back_words(why, back["designs"])
         if back["stopped_at"]:
             words = journal.not_back_text(back["stopped_at"])
         elif not back["all"]:
-            words += " Undo goes back only to the AI's steps since your last change."
+            only = tr("Undo goes back only to the AI's steps since your last change.")
+            words = tjoin(" ", [words, only])
         commands.tell(words)
         log("AI: %s" % words)
         _ready(folder, was, back)
@@ -255,6 +254,29 @@ def come_back():
             versions_ui._state["checked_after_ai"] = True
             versions_ui.startup_check()
     after()
+
+
+def _back_words(why, designs):
+    """Why there is a new window (again.json, by the nurse) and what is open in it."""
+    tool, count, designs = why.get("tool"), len(designs), ", ".join(designs) or tr("the design")
+    if tool and why.get("stopped"):
+        return trn(
+            "{tool} was stopped inside a long geometry calculation: {designs} is back as before it.",
+            "{tool} was stopped inside a long geometry calculation: {designs} are back as before it.",
+            count or 1,
+            tool=tool,
+            designs=designs,
+        )
+    if tool:
+        return trn(
+            "Fission 180 ended by itself while an AI did {tool}: {designs} is back as before it.",
+            "Fission 180 ended by itself while an AI did {tool}: {designs} are back as before it.",
+            count or 1,
+            tool=tool,
+            designs=designs,
+        )
+    return trn("Fission 180 was started again: {designs} is back as before it.",
+               "Fission 180 was started again: {designs} are back as before it.", count or 1, designs=designs)
 
 
 def _ready(folder, was, back):
@@ -277,7 +299,7 @@ def _not_back(folder, was, exc):
         bridge.took_over(was.get("consent"))
         designs = [d.Label for d in App.listDocuments().values()]
         back = {"designs": designs, "calls": 0, "all": False}
-        _ready(folder, was, dict(back, stopped_at="opening the designs again (%s)" % exc))
+        _ready(folder, was, dict(back, stopped_at="opening the designs again (%s)" % exc))  # no-tr
     except Exception as more:
         warn("AI: the AI app could not be told of it: %s" % more)
 

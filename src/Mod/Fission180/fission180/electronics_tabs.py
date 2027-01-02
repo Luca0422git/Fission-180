@@ -15,6 +15,7 @@ import FreeCADGui as Gui
 
 from . import log, main_window, warn
 from .compat import QtCore, QtWidgets
+from .i18n import known_text, tfmt
 
 PROPERTY = "fission180Electronics"  # on FreeCAD's view: "<document>|<object>|<kind>"
 _open = {}  # (document name, object name, kind) -> _Tab
@@ -87,7 +88,7 @@ def _area():
 
 
 def _title(obj, kind):
-    return "%s %s" % (obj.Label, kind)
+    return tfmt("{design} {editor}", design=obj.Label, editor=known_text(kind))
 
 
 def page_of(obj, kind):
@@ -136,7 +137,7 @@ def open_tab(obj, kind, make, icon=None):
         while view is not None and not isinstance(view.parentWidget(), QtWidgets.QMdiSubWindow):
             view = view.parentWidget()
         if view is None:
-            raise RuntimeError("the tab has no window")
+            raise RuntimeError("the tab has no window")  # no-tr
         tab.view, tab.sub = view, view.parentWidget()
         view.setProperty(PROPERTY, "|".join(key))
         view.windowTitleChanged.connect(lambda *_: QtCore.QTimer.singleShot(0, lambda: _name(tab)))

@@ -36,13 +36,14 @@ from . import bodies, edge_kind, flat_faces, stood
 from . import pattern_core as core
 from .pattern_core import PatternError
 from . import merge_faces
+from .i18n import known_text, tr
 
 KINDS = ("rectangular", "circular", "path", "mirror")
 TITLES = {
-    "rectangular": "Rectangular Pattern",
-    "circular": "Circular Pattern",
-    "path": "Pattern on Path",
-    "mirror": "Mirror",
+    "rectangular": tr("Rectangular Pattern"),
+    "circular": tr("Circular Pattern"),
+    "path": tr("Pattern on Path"),
+    "mirror": tr("Mirror"),
 }
 NATIVE = {
     "rectangular": "PartDesign::LinearPattern",
@@ -221,7 +222,7 @@ def _element(obj, sub):
     try:
         return obj.Shape.getElement(sub)
     except Exception:
-        raise PatternError("%s of %s no longer exists. Pick it again." % (sub, obj.Label))
+        raise PatternError(tr("{element} of {name} no longer exists. Pick it again.", element=sub, name=obj.Label))
 
 
 def _datum_frame(obj):
@@ -268,7 +269,7 @@ def _plane_of_datum(obj):
 def _unit(vec):
     vec = App.Vector(vec)
     if vec.Length < 1e-12:
-        raise PatternError("That reference has no direction.")
+        raise PatternError(tr("That reference has no direction."))
     return vec.normalize()
 
 
@@ -288,12 +289,12 @@ def _is_circle(edge):
 
 
 ORIGIN_NAMES = {
-    "X_Axis": "X Axis",
-    "Y_Axis": "Y Axis",
-    "Z_Axis": "Z Axis",
-    "XY_Plane": "XY Plane",
-    "XZ_Plane": "XZ Plane",
-    "YZ_Plane": "YZ Plane",
+    "X_Axis": tr("X Axis"),
+    "Y_Axis": tr("Y Axis"),
+    "Z_Axis": tr("Z Axis"),
+    "XY_Plane": tr("XY Plane"),
+    "XZ_Plane": tr("XZ Plane"),
+    "YZ_Plane": tr("YZ Plane"),
 }
 
 
@@ -310,7 +311,8 @@ def ref_label(ref):
     if obj.TypeId in LINE_TYPES + PLANE_TYPES:
         return obj.Label
     if sub:
-        return "%s of %s" % (sub.rstrip("0123456789") or sub, obj.Label)
+        element = known_text(sub.rstrip("0123456789") or sub)
+        return tr("{element} of {name}", element=element, name=obj.Label)
     return obj.Label
 
 
@@ -323,17 +325,17 @@ def direction_of(ref):
     if obj.TypeId in PLANE_TYPES:
         return _plane_of_datum(obj)
     if not sub:
-        raise PatternError("Pick a straight edge, an axis or a flat face for the direction.")
+        raise PatternError(tr("Pick a straight edge, an axis or a flat face for the direction."))
     element = _element(obj, sub)
     if sub.startswith("Edge"):
         if not _is_line(element):
-            raise PatternError("The direction must be a straight edge. Pick a straight edge.")
+            raise PatternError(tr("The direction must be a straight edge. Pick a straight edge."))
         return _ends_direction(element)
     if sub.startswith("Face"):
         if not flat_faces.flat(element):
-            raise PatternError("Only a flat face gives a direction (its normal).")
+            raise PatternError(tr("Only a flat face gives a direction (its normal)."))
         return element.CenterOfMass, _unit(element.normalAt(0, 0))
-    raise PatternError("Pick a straight edge, an axis or a flat face for the direction.")
+    raise PatternError(tr("Pick a straight edge, an axis or a flat face for the direction."))
 
 
 def axis_of(ref):
@@ -343,20 +345,20 @@ def axis_of(ref):
     if obj.TypeId in LINE_TYPES:
         return _line_of_datum(obj)
     if not sub:
-        raise PatternError("Pick an axis, a straight or round edge, or a round face.")
+        raise PatternError(tr("Pick an axis, a straight or round edge, or a round face."))
     element = _element(obj, sub)
     if sub.startswith("Edge"):
         if _is_line(element):
             return _ends_direction(element)
         if _is_circle(element):
             return App.Vector(element.Curve.Center), _unit(element.Curve.Axis)
-        raise PatternError("That edge has no axis. Pick a straight or round edge.")
+        raise PatternError(tr("That edge has no axis. Pick a straight or round edge."))
     if sub.startswith("Face"):
         surface = element.Surface
         if surface.TypeId in ("Part::GeomCylinder", "Part::GeomCone"):
             return App.Vector(surface.Center), _unit(surface.Axis)
-        raise PatternError("That face has no axis. Pick a round face (a hole or a shaft).")
-    raise PatternError("Pick an axis, a straight or round edge, or a round face.")
+        raise PatternError(tr("That face has no axis. Pick a round face (a hole or a shaft)."))
+    raise PatternError(tr("Pick an axis, a straight or round edge, or a round face."))
 
 
 def plane_of(ref):
@@ -367,9 +369,9 @@ def plane_of(ref):
     if sub.startswith("Face"):
         element = _element(obj, sub)
         if not flat_faces.flat(element):
-            raise PatternError("The mirror plane must be flat. Pick a flat face or a plane.")
+            raise PatternError(tr("The mirror plane must be flat. Pick a flat face or a plane."))
         return element.CenterOfMass, _unit(element.normalAt(0, 0))
-    raise PatternError("Pick a plane or a flat face to mirror across.")
+    raise PatternError(tr("Pick a plane or a flat face to mirror across."))
 
 
 # -- references of another body or component ---------------------------------------------------
@@ -503,7 +505,7 @@ def native_axis_ref(ref):
         offset = App.Vector(edge.Curve.Center) - point
         if (offset - axis * offset.dot(axis)).Length < 1e-6:
             return (obj, "Edge%d" % i)
-    raise PatternError("This round face has no circular edge to use as the axis. Pick an axis.")
+    raise PatternError(tr("This round face has no circular edge to use as the axis. Pick an axis."))
 
 
 def to_global(body, point=None, vector=None):
@@ -668,25 +670,37 @@ def total_instances(kind, options):
 def check(kind, options):
     """Raise NeedsPick / PatternError when the pattern cannot be built yet."""
     ptype = options["pattern_type"]
-    do = "mirror" if kind == "mirror" else "pattern"
+    mirror = kind == "mirror"
     if ptype == "features":
         if not _features(options):
-            raise NeedsPick("Select the features to %s: click them in the timeline." % do)
+            raise NeedsPick(
+                tr("Select the features to mirror: click them in the timeline.")
+                if mirror
+                else tr("Select the features to pattern: click them in the timeline.")
+            )
     elif ptype == "faces":
         if not _faces(options):
-            raise NeedsPick("Select the faces to %s (all faces of a hole or a boss)." % do)
+            raise NeedsPick(
+                tr("Select the faces to mirror (all faces of a hole or a boss).")
+                if mirror
+                else tr("Select the faces to pattern (all faces of a hole or a boss).")
+            )
     elif ptype == "bodies":
         bodies = _bodies(options)
         if not bodies:
-            raise NeedsPick("Select the bodies to %s (or features in the timeline)." % do)
+            raise NeedsPick(
+                tr("Select the bodies to mirror (or features in the timeline).")
+                if mirror
+                else tr("Select the bodies to pattern (or features in the timeline).")
+            )
         for body in bodies:  # several bodies: one step, every body copied (Fusion)
             if body.Tip is None or body.Shape.isNull():
-                raise PatternError("%s has no solid to copy yet." % body.Label)
-        if len(bodies) > 1 and kind == "mirror" and not makes_bodies(kind, options):
+                raise PatternError(tr("{body} has no solid to copy yet.", body=body.Label))
+        if len(bodies) > 1 and mirror and not makes_bodies(kind, options):
             if _surface_pick(options) or any(_is_surface(b) for b in bodies[1:]):
                 raise PatternError(
-                    "Join stitches one surface body at a time: mirror the surface bodies one "
-                    "by one, or choose Operation New Body."
+                    tr("Join stitches one surface body at a time: mirror the surface bodies one "
+                    "by one, or choose Operation New Body.")
                 )
     elif ptype == "components":  # components-2: component_pattern.py
         from . import component_pattern
@@ -697,50 +711,50 @@ def check(kind, options):
 
         construct_pattern.check(kind, options)
     else:
-        raise PatternError("Unknown pattern type %r." % ptype)
+        raise PatternError(tr("Unknown pattern type {type}.", type="%r" % (ptype,)))
     core.check_total(total_instances(kind, options))
     if kind == "rectangular":
         if options["direction"] is None:
-            raise NeedsPick("Select Direction 1: an edge, an axis or a flat face.")
+            raise NeedsPick(tr("Select Direction 1: an edge, an axis or a flat face."))
         _check_direction(options, "")
         if options["direction2"] is not None:
             _check_direction(options, "2")
     elif kind == "circular":
         if options["axis"] is None:
-            raise NeedsPick("Select the axis: an axis, an edge or a round face.")
+            raise NeedsPick(tr("Select the axis: an axis, an edge or a round face."))
         axis_of(options["axis"])
         if int(options["quantity"]) < 1:
-            raise PatternError("The quantity must be at least 1.")
+            raise PatternError(tr("The quantity must be at least 1."))
         if options["circular_type"] != "full":
             angle = float(options["angle"])
             if abs(angle) < 1e-9:
-                raise PatternError("The total angle must not be 0.")
+                raise PatternError(tr("The total angle must not be 0."))
             if abs(angle) > 360.0 + 1e-9:
-                raise PatternError("The total angle can be at most 360 deg.")
+                raise PatternError(tr("The total angle can be at most 360 deg."))
     elif kind == "mirror":
         if options["plane"] is None:
-            raise NeedsPick("Select the mirror plane: a plane or a flat face.")
+            raise NeedsPick(tr("Select the mirror plane: a plane or a flat face."))
         plane_of(options["plane"])
     elif kind == "path":
         if options["path"] is None:
-            raise NeedsPick("Select the path: an edge or a sketch curve.")
+            raise NeedsPick(tr("Select the path: an edge or a sketch curve."))
         path_edges(options["path"])
         if not by_points(kind, options):
             if int(options["quantity"]) < 1:
-                raise PatternError("The quantity must be at least 1.")
+                raise PatternError(tr("The quantity must be at least 1."))
             core.check_distance(options["quantity"], options["distance"])
         _check_start(options.get("start_point"))
     else:
-        raise PatternError("Unknown pattern %r." % kind)
+        raise PatternError(tr("Unknown pattern {kind}.", kind="%r" % (kind),))
     if options.get("compute", "optimized") not in ("optimized", "identical", "adjust"):
-        raise PatternError("Compute Option must be Optimized, Identical or Adjust.")
+        raise PatternError(tr("Compute Option must be Optimized, Identical or Adjust."))
 
 
 def _check_direction(options, suffix):
     direction_of(options["direction" + suffix])
     quantity = int(options["quantity" + suffix])
     if quantity < 1:
-        raise PatternError("The quantity must be at least 1.")
+        raise PatternError(tr("The quantity must be at least 1."))
     core.check_distance(quantity, options["distance" + suffix])
 
 
@@ -784,7 +798,7 @@ def _build(kind, options, feature, name):
     impl = implementation(kind, options)
     body = target_body(options)
     if body is None:
-        raise PatternError("The picked objects are not in a body.")
+        raise PatternError(tr("The picked objects are not in a body."))
     wanted = NATIVE[kind] if impl == "native" else ENGINE
     if feature is not None and alive(feature):
         same = feature.TypeId == wanted and kind_of(feature) == kind
@@ -1137,8 +1151,8 @@ def relink_dependents(old, new):
 # passes the shape before it through and says why in the timeline.
 WARNING_PROP = "Fission180Warning"  # the timeline shows this text as the step's warning
 ORPHAN_NOTE = (
-    "Nothing to repeat: the features it used were deleted or suppressed. Edit it to pick "
-    "others, or delete it."
+    tr("Nothing to repeat: the features it used were deleted or suppressed. Edit it to pick "
+    "others, or delete it.")
 )
 
 
@@ -1328,12 +1342,12 @@ def _update(obj, kind, options):
 def _update_native(obj, kind, options):
     ptype = options["pattern_type"]
     if ptype == "bodies":
-        _set(obj, "TransformMode", "Whole shape")
+        _set(obj, "TransformMode", "Whole shape")  # no-tr
         if list(obj.Originals):
             obj.Originals = []
         body = _bodies(options)[0]
         if owner_body(obj) is not body:
-            raise PatternError("A body pattern must live in the body it copies.")
+            raise PatternError(tr("A body pattern must live in the body it copies."))
     else:
         _set(obj, "TransformMode", "Features")
         wanted = _features(options)
@@ -1409,7 +1423,7 @@ def _symmetric_list_expression(quantity, offset_prop):
         else:
             k = -term
             terms.append(
-                "(%d * %s.Value == 1 ? %r : -%d * %s.Value)"
+                "(%d * %s.Value == 1 ? %r : -%d * %s.Value)"  # no-tr
                 % (k, offset_prop, core.SENTINEL - core.NUDGE, k, offset_prop)
             )
     return "list(%s)" % "; ".join(terms)
@@ -1486,7 +1500,7 @@ def _native_circular(obj, options):
             _signed(obj, "Reversed", formula, angle < 0)
             _set(obj, "Angle", min(abs(angle), 360.0))
             # (a parameter may give more than the 360 the dialog takes: once round is the most)
-            _expr(obj, "Angle", ("min(abs(%s); 360 deg)" % formula) if formula else "")
+            _expr(obj, "Angle", ("min(abs(%s); 360 deg)" % formula) if formula else "")  # no-tr
         _expr(obj, "Offset", "")
         _expr(obj, "Spacings", "")
         _set_list(obj, "Spacings", [core.SENTINEL] * (occurrences - 1))
@@ -1498,7 +1512,7 @@ def _native_circular(obj, options):
     _expr(obj, "Angle", "")
     if quantity > 1:
         _set(obj, "Offset", step)
-        turn = "min(abs(%s); 360 deg) / %d" % (formula, quantity - 1)
+        turn = "min(abs(%s); 360 deg) / %d" % (formula, quantity - 1)  # no-tr
         _expr(obj, "Offset", turn if formula else "")
         if formula:
             _expr(obj, "Spacings", _symmetric_list_expression(quantity, "Offset"))
@@ -1513,6 +1527,7 @@ def _native_circular(obj, options):
 
 
 # -- Fission 180's own pattern feature ---------------------------------------------------------------
+# no-tr: begin (what designs hold)
 ENUMS = {
     "PatternType": ["Features", "Faces", "Bodies"],
     "Distribution": ["Extent", "Spacing", "Path Points"],
@@ -1522,6 +1537,7 @@ ENUMS = {
     "Orientation": ["Identical", "Path Direction"],
     "ComputeOption": ["Optimized", "Identical", "Adjust"],
 }
+# no-tr: end
 ENUM_VALUES = {
     "PatternType": ["features", "faces", "bodies"],
     "Distribution": ["extent", "spacing", "points"],
@@ -1567,6 +1583,7 @@ class PatternFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         for prop, labels in ENUMS.items():
             if add("App::PropertyEnumeration", prop, "Dialog choice (Fusion's field)"):
                 setattr(obj, prop, labels)
@@ -1600,6 +1617,7 @@ class PatternFeature:
         # it, gaps up to this closed (Fusion's Stitch Tolerance; surface-4)
         if add("App::PropertyLength", "StitchTolerance", "Stitch Tolerance (surface bodies)"):
             obj.StitchTolerance = 1.0
+        # no-tr: end
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
@@ -1611,7 +1629,7 @@ class PatternFeature:
             obj.Shape = _surface_join(obj, base)  # a surface body mirrored and stitched
             return
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
-            raise PatternError("A pattern needs a solid before it in the timeline.")
+            raise PatternError(tr("A pattern needs a solid before it in the timeline."))
         if orphaned(obj):  # every feature it repeated was deleted: it adds nothing
             obj.Shape = _baked(base.Shape)
             set_note(obj, ORPHAN_NOTE)
@@ -1713,7 +1731,7 @@ def _adjusted(obj, base_shape, moves):
     for feature, plan in blends:
         result = pattern_adjust.blended(result, base_shape, feature, plan, copies)
     if result.isNull() or not result.Solids:
-        raise PatternError("The pattern leaves no solid.")
+        raise PatternError(tr("The pattern leaves no solid."))
     solids = result.Solids
     return solids[0] if len(solids) == 1 else Part.makeCompound(solids)
 
@@ -1723,10 +1741,10 @@ def kernel_message(exc):
     text = str(exc).strip()
     if not text or "unknown exception" in text.lower() or text.startswith("{"):
         return (
-            "The copies cannot be built here (the geometry kernel failed). Try other values, "
-            "or pick the features instead of their faces."
+            tr("The copies cannot be built here (the geometry kernel failed). Try other values, "
+            "or pick the features instead of their faces.")
         )
-    return "The copies cannot be built here: %s" % text
+    return tr("The copies cannot be built here: {error}", error=known_text(text))
 
 
 def _update_engine(obj, kind, options):
@@ -1743,7 +1761,7 @@ def _update_engine(obj, kind, options):
         owner = faces[0][0]
         names = [sub for o, sub in faces if o is owner]
         if len(names) != len(faces):
-            raise PatternError("Pick faces of one part.")
+            raise PatternError(tr("Pick faces of one part."))
         current = obj.Faces
         if current is None or current[0] is not owner or list(current[1]) != names:
             obj.Faces = (owner, names)
@@ -1944,7 +1962,7 @@ def all_placements(kind, options, tools=None, center=None):
         return [("mirror", point, normal)]
     if kind == "path":
         return path_placements(options, tools, center)
-    raise PatternError("Unknown pattern %r." % kind)
+    raise PatternError(tr("Unknown pattern {kind}.", kind="%r" % (kind),))
 
 
 def _moved(shape, move):
@@ -1962,7 +1980,7 @@ def engine_tools(obj, options, base):
     if ptype == "faces":
         link = obj.Faces
         if not link:
-            raise PatternError("Select the faces to pattern.")
+            raise PatternError(tr("Select the faces to pattern."))
         owner, names = link[0], list(link[1])
         shape = owner.Shape
         faces = [_element(owner, n) for n in names]
@@ -1982,7 +2000,7 @@ def engine_tools(obj, options, base):
     for feature in obj.Originals:
         tools += feature_tools(feature)
     if not tools and not split_originals(obj):
-        raise PatternError("Select the features to pattern.")
+        raise PatternError(tr("Select the features to pattern."))
     return tools
 
 
@@ -1993,7 +2011,7 @@ def _same_face(shape, face):
             and (candidate.CenterOfMass - face.CenterOfMass).Length < 1e-6
         ):
             return candidate
-    raise PatternError("A picked face no longer exists after an earlier change. Pick it again.")
+    raise PatternError(tr("A picked face no longer exists after an earlier change. Pick it again."))
 
 
 def add_sub_shape(feature):
@@ -2034,7 +2052,7 @@ def feature_tools(feature):
     tools = _differences(before_shape, after, adds=not _only_cuts(feature))
     if not tools:
         raise PatternError(
-            "%s does not change the part, so there is nothing to repeat." % (feature.Label)
+            tr("{feature} does not change the part, so there is nothing to repeat.", feature=feature.Label)
         )
     return tools
 
@@ -2243,7 +2261,7 @@ def apply_tools(base_shape, tools, moves, kind, refine=True, title=""):
 
             result = pattern_guard.whole(base_shape, result, tools, moves, title or TITLES.get(kind, "Pattern"), refine)
     if result.isNull() or not result.Solids:
-        raise PatternError("The pattern leaves no solid.")
+        raise PatternError(tr("The pattern leaves no solid."))
     solids = result.Solids
     return solids[0] if len(solids) == 1 else Part.makeCompound(solids)
 
@@ -2266,7 +2284,7 @@ def face_tool(shape, faces):
                 boundary.append((edge, hosts))
     if not boundary:
         raise PatternError(
-            "These faces are the whole part. Pick the faces of a hole, a pocket or a boss."
+            tr("These faces are the whole part. Pick the faces of a hole, a pocket or a boss.")
         )
     patches = []
     for group in Part.sortEdges([e for e, _h in boundary]):
@@ -2307,8 +2325,8 @@ def face_tool(shape, faces):
 
 
 _NOT_CLOSED = (
-    "These faces do not close up into a feature. Pick every face of the hole, pocket or "
-    "boss (for a boss: its sides and its top)."
+    tr("These faces do not close up into a feature. Pick every face of the hole, pocket or "
+    "boss (for a boss: its sides and its top).")
 )
 
 
@@ -2372,14 +2390,14 @@ def path_edges(ref):
     if obj.TypeId == SKETCH and not sub:
         edges = _drawn_edges(obj) or list(obj.Shape.Edges)
         if not edges:
-            raise PatternError("%s has no curves to follow." % obj.Label)
+            raise PatternError(tr("{name} has no curves to follow.", name=obj.Label))
         groups = Part.sortEdges(edges)
         if len(groups) != 1:
-            raise PatternError("The sketch has separate curves. Pick one edge as the path.")
+            raise PatternError(tr("The sketch has separate curves. Pick one edge as the path."))
         return Part.Wire(groups[0]).OrderedEdges
     if not sub and _is_curves3d(obj) and obj.Shape.Edges:  # every curve of a 3D sketch, as drawn
         return Part.Wire(obj.Shape.Edges).OrderedEdges
-    raise PatternError("Pick an edge or a sketch curve as the path.")
+    raise PatternError(tr("Pick an edge or a sketch curve as the path."))
 
 
 def _is_curves3d(obj):
@@ -2465,7 +2483,7 @@ class _Path:
             s = s % self.total
         if s < -1e-6 or s > self.total + 1e-6:
             raise PatternError(
-                "The pattern runs off the end of the path. Make the distance shorter."
+                tr("The pattern runs off the end of the path. Make the distance shorter.")
             )
         s = min(max(s, 0.0), self.total)
         run = 0.0
@@ -2478,7 +2496,7 @@ class _Path:
                 tangent = _unit(edge.tangentAt(param))
                 return edge.valueAt(param), tangent * -1.0 if flipped else tangent
             run += length
-        raise PatternError("The pattern runs off the end of the path.")
+        raise PatternError(tr("The pattern runs off the end of the path."))
 
 
 def _on_edge(edge, param):
@@ -2512,7 +2530,7 @@ def _length_between(edge, a, b):
 
 def _check_start(start):
     if start is not None and not (-1e-9 <= float(start) <= 1.0 + 1e-9):
-        raise PatternError("The start point is a share of the path: 0 (its start) to 1 (its end).")
+        raise PatternError(tr("The start point is a share of the path: 0 (its start) to 1 (its end)."))
 
 
 def by_points(kind, options):
@@ -2610,7 +2628,7 @@ def read(feature):
     """(kind, options) of an existing pattern or mirror feature."""
     kind = kind_of(feature)
     if kind is None:
-        raise PatternError("%s is not a pattern." % feature.Label)
+        raise PatternError(tr("{feature} is not a pattern.", feature=feature.Label))
     meta = load_meta(feature)
     if _is_component_pattern(feature):  # components-2
         from . import component_pattern
@@ -2877,12 +2895,12 @@ BODY_ENUMS = (
     ("Orientation", "orientation"),
 )
 DELETED_NOTE = (
-    "The body it copied was deleted: its copies keep the shape they had. Undo the delete to "
-    "change them again."
+    tr("The body it copied was deleted: its copies keep the shape they had. Undo the delete to "
+    "change them again.")
 )
 SOME_DELETED_NOTE = (
-    "One of the bodies it copies was deleted: its copies keep the shape they had. Undo the "
-    "delete to change them again."
+    tr("One of the bodies it copies was deleted: its copies keep the shape they had. Undo the "
+    "delete to change them again.")
 )
 
 
@@ -3166,6 +3184,7 @@ class BodyPatternFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         for prop, _key in BODY_ENUMS:
             if add("App::PropertyEnumeration", prop, "Dialog choice (Fusion's field)"):
                 setattr(obj, prop, ENUMS[prop])
@@ -3191,6 +3210,7 @@ class BodyPatternFeature:
         if add("App::PropertyAngle", "Angle", "Total angle of a circular pattern"):
             obj.Angle = 360.0
         add("App::PropertyIntegerList", "SuppressedCopies", "Copies left out (Suppression)")
+        # no-tr: end
         # 4 = hidden, 16 = changing it does not mark the step for recompute
         if WARNING_PROP not in obj.PropertiesList:
             obj.addProperty(
@@ -3222,15 +3242,16 @@ class BodyPatternFeature:
                     shapes.append(None)
                     continue
                 raise PatternError(
-                    "Nothing of %s exists before this step in the timeline: move the step "
-                    "after the steps that make %s." % (body.Label, body.Label)
+                    tr("Nothing of {body} exists before this step in the timeline: move the step "
+                    "after the steps that make {body2}.", body=body.Label, body2=body.Label)
                 )
             shape = _source_shape(step)
             if shape.isNull() or not shape.Faces:  # a solid or a surface body (surface-4)
                 owner = owner_body(step)
                 raise PatternError(
-                    "%s has nothing before this step to copy."
-                    % (owner.Label if owner is not None else "The body")
+                    tr("{body} has nothing before this step to copy.", body=owner.Label)
+                    if owner is not None
+                    else tr("The body has nothing before this step to copy.")
                 )
             shapes.append(shape)
         if all(s is None for s in shapes):
@@ -3669,7 +3690,7 @@ def _build_body_copies(kind, options, feature, name=None):
     _set_body_props(feature, kind, options)
     resolve_source(feature)
     if source_step(feature) is None:
-        raise PatternError("%s has no solid at this point of the timeline." % source.Label)
+        raise PatternError(tr("{body} has no solid at this point of the timeline.", body=source.Label))
     _save_meta(
         feature,
         {
@@ -3684,7 +3705,7 @@ def _build_body_copies(kind, options, feature, name=None):
     for index in range(len(sources)):
         if source_step_at(feature, index) is None:
             raise PatternError(
-                "%s has no solid at this point of the timeline." % sources[index].Label
+                tr("{body} has no solid at this point of the timeline.", body=sources[index].Label)
             )
     _match_copies(feature, sources)
     return feature

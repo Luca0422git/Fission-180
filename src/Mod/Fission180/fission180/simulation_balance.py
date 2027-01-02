@@ -14,13 +14,14 @@ Forces in N, moments in N mm. compare and sentence are pure Python."""
 from . import mass_exact
 from . import simulation_core as core
 from . import simulation_motion_core as motion
+from .i18n import tr
 
 # CalculiX prints one force at a node: where a held face meets a face glued across a gap, the
 # glue's pull on that node cannot be told from the constraint's (3342 N on a wall nothing pushed)
 GLUE_NOTE = (
-    "A constraint meets a face that is glued across a gap (Offset Bonded): its reaction force "
+    tr("A constraint meets a face that is glued across a gap (Offset Bonded): its reaction force "
     "includes part of the glue's force, so it is not exact, and the loads were not checked "
-    "against the reactions. The stresses and displacements are not affected."
+    "against the reactions. The stresses and displacements are not affected.")
 )
 TOLERANCE = 0.02  # of the loads: a coarse mesh of a round face is off by a per cent
 ROUNDED = 1e-5  # of the bolts' forces: a preload alone left 0.0005 N at the constraints
@@ -75,26 +76,22 @@ def sentence(found, force="N", per=1.0):
 
     turning = _length(found["missing"]) <= 0.02 * max(_length(found["loads"]), 1e-9)
     if found.get("balanced_only"):
-        what = (
-            "they still turn the model"
-            if turning
-            else "%s is left over (X %s, Y %s, Z %s)"
-            % ((say(found["missing"]),) + tuple(core.fmt(c / per) for c in found["missing"]))
-        )
-        return (
-            "The loads do not balance: %s, and nothing holds the model. These results are wrong: "
-            "add the load that is missing, or a constraint." % what
-        )
+        if turning:
+            return tr("The loads do not balance: they still turn the model, and nothing holds the model. These results "
+                      "are wrong: add the load that is missing, or a constraint.")
+        x, y, z = (core.fmt(c / per) for c in found["missing"])
+        return tr("The loads do not balance: {force} is left over (X {x}, Y {y}, Z {z}), and nothing holds the model. "
+                  "These results are wrong: add the load that is missing, or a constraint.",
+                  force=say(found["missing"]), x=x, y=y, z=z)
     if turning:
         return (
-            "The constraints do not take all the turning the loads give: check each load's place "
-            "and direction, and solve with a finer mesh."
+            tr("The constraints do not take all the turning the loads give: check each load's place "
+            "and direction, and solve with a finer mesh.")
         )
     return (
-        "The model carries %s of the %s you put on it: part of a load does not act (a face "
+        tr("The model carries {carried} of the {loads} you put on it: part of a load does not act (a face "
         "partly covered by another body, or a load right on a constraint). Look at Reaction Force "
-        "and check the loads before you trust these results."
-        % (say(found["reactions"]), say(found["loads"]))
+        "and check the loads before you trust these results.", carried=say(found["reactions"]), loads=say(found["loads"]))
     )
 
 
@@ -312,7 +309,7 @@ def _circle_middle(face, middle, radius):
 def _gravity(study, gravity, shapes):
     """The weight of the bodies: density (t/mm3 in the engine's units) x volume x g."""
     pull = [c * float(gravity["g"]) for c in core.unit_vector(gravity["direction"])]
-    return _on_mass(study, "Gravity", "gravity", (NO_TURN, pull), shapes)
+    return _on_mass(study, tr("Gravity"), "gravity", (NO_TURN, pull), shapes)
 
 
 NO_TURN = ((0.0,) * 3,) * 3

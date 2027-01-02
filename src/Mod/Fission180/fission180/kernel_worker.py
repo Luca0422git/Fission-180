@@ -101,7 +101,7 @@ def run(folder):
     elif op == "design_advice":
         answer = _design_advice(folder, job)
     else:
-        raise ValueError("unknown job %r" % op)
+        raise ValueError("unknown job %r" % (op,))  # no-tr
     with open(os.path.join(folder, "answer.json"), "w", encoding="utf-8") as handle:
         json.dump(answer, handle)
 

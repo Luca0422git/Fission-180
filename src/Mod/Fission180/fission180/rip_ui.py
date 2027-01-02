@@ -14,21 +14,22 @@ import FreeCADGui as Gui
 from . import commands, log, rip, sheetmetal, taskui, ui_icon_path, warn
 from .compat import QtWidgets
 from .unfold_panel import SheetPanel, a_point, an_edge, any_face
+from .i18n import tr
 
 
 class RipPanel(SheetPanel):
-    title = "Rip"
+    title = tr("Rip")
     icon = "sm_rip"
     SLOTS = (
-        ("face", "Face", any_face, False),
-        ("edge", "Edge", an_edge, False),
-        ("point1", "Point 1", a_point, False),
-        ("point2", "Point 2", a_point, False),
+        ("face", tr("Face"), any_face, False),
+        ("edge", tr("Edge"), an_edge, False),
+        ("point1", tr("Point 1"), a_point, False),
+        ("point2", tr("Point 2"), a_point, False),
     )
     TYPE_SLOTS = {"face": ("face",), "edge": ("edge",), "points": ("point1", "point2")}
 
     def __init__(self, doc, feature=None):
-        super().__init__(doc, "Rip" if feature is None else "Edit Rip", feature)
+        super().__init__(doc, tr("Rip") if feature is None else tr("Edit Rip"), feature)
 
     def build_fields(self):
         self.kind = QtWidgets.QComboBox()
@@ -36,14 +37,14 @@ class RipPanel(SheetPanel):
         for key in rip.TYPES:
             self.kind.addItem(rip.LABELS[key], key)
         self.kind.setCurrentIndex(list(rip.TYPES).index("edge"))
-        self.layout.addRow("Type", self.kind)
+        self.layout.addRow(tr("Type"), self.kind)
         self.add_slot_rows()
         self.gap = taskui.DistanceField(rip.default_gap(self.body), on_change=self._changed)
         self.offset1 = taskui.DistanceField(0.0, on_change=self._changed)
         self.offset2 = taskui.DistanceField(0.0, on_change=self._changed)
-        self.layout.addRow("Gap Distance", self.gap.widget)
-        self.layout.addRow("Offset 1", self.offset1.widget)
-        self.layout.addRow("Offset 2", self.offset2.widget)
+        self.layout.addRow(tr("Gap Distance"), self.gap.widget)
+        self.layout.addRow(tr("Offset 1"), self.offset1.widget)
+        self.layout.addRow(tr("Offset 2"), self.offset2.widget)
         self.kind.currentIndexChanged.connect(lambda _i: self._kind_changed())
         self._kind_changed(update=False)
 
@@ -113,7 +114,7 @@ class RipPanel(SheetPanel):
         try:
             self._update()
         except Exception as exc:
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
 
     def _update(self):
         if self._closed or self.base is None:
@@ -123,16 +124,16 @@ class RipPanel(SheetPanel):
         if not all(spec[k] for k in need):
             self.say(
                 {
-                    "face": "Pick the face to rip away (a bend or a corner face).",
-                    "edge": "Pick a straight edge where two walls meet.",
-                    "points": "Pick two points on one face (vertices or edges).",
+                    "face": tr("Pick the face to rip away (a bend or a corner face)."),
+                    "edge": tr("Pick a straight edge where two walls meet."),
+                    "points": tr("Pick two points on one face (vertices or edges)."),
                 }[spec["type"]]
             )
             return
         try:
             rip.build(self.base.Shape, spec)
         except rip.RipError as exc:
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
             return
         if self.target is None:
             self.target = rip.make(self.body, self.base, spec)
@@ -147,7 +148,7 @@ class RipPanel(SheetPanel):
         # still held the last good rip, and OK kept that one under the error message)
         spec = self.spec()
         if not all(spec[k] for k in self.TYPE_SLOTS[spec["type"]]) or self.target is None:
-            return "Finish the picks first."
+            return tr("Finish the picks first.")
         try:
             rip.build(self.base.Shape, spec)
         except rip.RipError as exc:
@@ -165,7 +166,7 @@ def _start():
             return
         if not sheetmetal.sheet_metal_bodies(doc):
             commands.tell(
-                "Rip works on sheet metal: make a Flange or use Convert to Sheet Metal first."
+                tr("Rip works on sheet metal: make a Flange or use Convert to Sheet Metal first.")
             )
             return
         Gui.Control.showDialog(RipPanel(doc))
@@ -184,8 +185,8 @@ def edit(feature):
 class RipCommand:
     def GetResources(self):
         return {
-            "MenuText": "Rip",
-            "ToolTip": "Open a closed sheet (a tube, a box) along a face, an edge or a line",
+            "MenuText": tr("Rip"),
+            "ToolTip": tr("Open a closed sheet (a tube, a box) along a face, an edge or a line"),
             "Pixmap": ui_icon_path("sm_rip"),
         }
 

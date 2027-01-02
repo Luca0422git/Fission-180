@@ -26,6 +26,7 @@ from . import body_visibility, mesh, preview, section, section_mesh, turns, warn
 from . import ui_icon_path
 from .compat import QtCore, QtGui, QtWidgets
 from .taskui import DistanceField, ValueBoxes
+from .i18n import tfmt, tjoin, tr
 
 CLIP_NAME = "Fission180SectionClip"
 HATCH = (0.08, 0.08, 0.08)
@@ -40,7 +41,7 @@ SWATCHES = [
 ]
 # value box -> the analysis property its formula goes on, and the box's name
 FORMULA_PROPS = {"distance": "Distance", "x_angle": "XAngle", "y_angle": "YAngle"}
-FORMULA_NAMES = {"distance": "Distance", "x_angle": "X Angle", "y_angle": "Y Angle"}
+FORMULA_NAMES = {"distance": tr("Distance"), "x_angle": tr("X Angle"), "y_angle": tr("Y Angle")}
 
 
 # -- keeping the cut display in order ----------------------------------------------------------
@@ -318,7 +319,7 @@ def _cut_on(doc_name, name):
 def _cut_soon(obj):
     names = (obj.Document.Name, obj.Name)
     # (shows: a save does not wait for it)
-    turns.soon(lambda: _cut_on(*names), key=("cut faces",) + names, shows=True, doc=names[0])
+    turns.soon(lambda: _cut_on(*names), key=("cut faces",) + names, shows=True, doc=names[0])  # no-tr
 
 
 def complete():
@@ -597,7 +598,7 @@ def _safe(method):
         except Exception as exc:
             warn("Section Analysis: %s" % exc)
             try:
-                self.say("⚠ %s" % exc)
+                self.say("⚠ %s" % str(exc))
             except Exception:
                 pass
         return None
@@ -623,12 +624,12 @@ class _Gate:
 
 
 class SectionPanel(bodypick.Tones, pickpanel.PickPanel):
-    title = "Section Analysis"
+    title = tr("Section Analysis")
     icon = "section"
     last = None
 
     def __init__(self, doc, analysis=None, initial=()):
-        name = ("Edit %s" % analysis.Label) if analysis is not None else self.title
+        name = (tr("Edit {analysis}", analysis=analysis.Label)) if analysis is not None else self.title
         super().__init__(doc, name)
         SectionPanel.last = self
         self.analysis = analysis
@@ -639,7 +640,7 @@ class SectionPanel(bodypick.Tones, pickpanel.PickPanel):
             "x_angle": 0.0,
             "y_angle": 0.0,
             "flip": False,
-            "color_mode": "From Body",
+            "color_mode": tr("From Body"),
             "color": SWATCHES[0],
             "hatch": True,
             "pivot": (0.0, 0.0),
@@ -684,20 +685,20 @@ class SectionPanel(bodypick.Tones, pickpanel.PickPanel):
 
     # -- widgets -------------------------------------------------------------------------------
     def _build(self):
-        self.box = hole_common.SelectionField(self, 0, "Select")
+        self.box = hole_common.SelectionField(self, 0, tr("Select"))
         self.box.button.setObjectName("Fission180Section_plane")
-        self.box.button.setToolTip("Click a plane or a flat face to cut along")
+        self.box.button.setToolTip(tr("Click a plane or a flat face to cut along"))
         self.box.clear.setObjectName("Fission180Section_clear")
-        self.layout.addRow("Faces", self.box.widget)
+        self.layout.addRow(tr("Faces"), self.box.widget)
         self.distance = DistanceField(self.options["distance"], on_change=self._typed_distance)
         self.distance.widget.setObjectName("Fission180Section_distance")
-        self.layout.addRow("Distance", self.distance.widget)
+        self.layout.addRow(tr("Distance"), self.distance.widget)
         self.x_angle = DistanceField(self.options["x_angle"], unit="deg", on_change=self._typed_x)
         self.x_angle.widget.setObjectName("Fission180Section_xangle")
-        self.layout.addRow("X Angle", self.x_angle.widget)
+        self.layout.addRow(tr("X Angle"), self.x_angle.widget)
         self.y_angle = DistanceField(self.options["y_angle"], unit="deg", on_change=self._typed_y)
         self.y_angle.widget.setObjectName("Fission180Section_yangle")
-        self.layout.addRow("Y Angle", self.y_angle.widget)
+        self.layout.addRow(tr("Y Angle"), self.y_angle.widget)
         self._formula_inputs = [
             preview.FormulaInput(self, key, field)
             for key, field in (
@@ -711,19 +712,19 @@ class SectionPanel(bodypick.Tones, pickpanel.PickPanel):
         self.formula_label.setWordWrap(True)
         self.layout.addRow(self.formula_label)
         self._show_formulas()
-        self.flip = QtWidgets.QPushButton("Flip")
+        self.flip = QtWidgets.QPushButton(tr("Flip"))
         self.flip.setObjectName("Fission180Section_flip")
         self.flip.setCheckable(True)
         self.flip.setChecked(self.options["flip"])
-        self.flip.setToolTip("Cut away the other side")
+        self.flip.setToolTip(tr("Cut away the other side"))
         self.flip.clicked.connect(self._flipped)
-        self.layout.addRow("Flip", self.flip)
+        self.layout.addRow(tr("Flip"), self.flip)
         self.color_mode = pickpanel.combo(
             [(m, m) for m in section.COLOR_MODES], self.options["color_mode"]
         )
         self.color_mode.setObjectName("Fission180Section_color")
         self.color_mode.currentIndexChanged.connect(self._color_mode_changed)
-        self.layout.addRow("Section Color", self.color_mode)
+        self.layout.addRow(tr("Section Color"), self.color_mode)
         self.swatch_row = QtWidgets.QWidget()
         row = QtWidgets.QHBoxLayout(self.swatch_row)
         row.setContentsMargins(0, 0, 0, 0)
@@ -744,7 +745,7 @@ class SectionPanel(bodypick.Tones, pickpanel.PickPanel):
             row.addWidget(button)
         row.addStretch(1)
         self.layout.addRow("", self.swatch_row)
-        self.hatch = QtWidgets.QCheckBox("Show Hatch")
+        self.hatch = QtWidgets.QCheckBox(tr("Show Hatch"))
         self.hatch.setObjectName("Fission180Section_hatch")
         self.hatch.setChecked(self.options["hatch"])
         self.hatch.toggled.connect(self._hatch_toggled)
@@ -770,7 +771,7 @@ class SectionPanel(bodypick.Tones, pickpanel.PickPanel):
         self.repick = True
         self._show_box()
         self._update_planes()
-        self.hint("Click a plane or a flat face to cut along.")
+        self.hint(tr("Click a plane or a flat face to cut along."))
 
     @_safe
     def clear_field(self, _index):
@@ -922,11 +923,11 @@ class SectionPanel(bodypick.Tones, pickpanel.PickPanel):
         if label is None:
             return
         rows = [
-            "%s = %s" % (FORMULA_NAMES[k], self.formulas[k])
+            tfmt("{name} = {formula}", name=FORMULA_NAMES[k], formula=self.formulas[k])
             for k in FORMULA_PROPS
             if self.formulas.get(k)
         ]
-        label.setText("\n".join(rows))
+        label.setText(tjoin("\n", rows))
         label.setVisible(bool(rows))
 
     def _show_status(self, problem):
@@ -1107,7 +1108,7 @@ class SectionPanel(bodypick.Tones, pickpanel.PickPanel):
             if gone:
                 self.say(gone)
             else:
-                self.hint("Click a plane or a flat face to cut along.")
+                self.hint(tr("Click a plane or a flat face to cut along."))
             return
         try:
             section.cut_frame(self.ref, **self._frame_options())
@@ -1164,7 +1165,7 @@ class SectionPanel(bodypick.Tones, pickpanel.PickPanel):
             self._timer.stop()
             self._apply_now()
             if self.ref is None or self.analysis is None:
-                self.say("Click a plane or a flat face to cut along.")
+                self.say(tr("Click a plane or a flat face to cut along."))
                 return False
             if self.error:
                 self.say(self.error)
@@ -1182,7 +1183,7 @@ class SectionPanel(bodypick.Tones, pickpanel.PickPanel):
             return done
         except Exception as exc:
             warn("Section Analysis OK: %s" % exc)
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
             return False
 
     def reject(self):
@@ -1239,7 +1240,7 @@ def start():
     if not commands.finish_open_dialog():
         return None
     if App.ActiveDocument is None:
-        commands.tell("Open or start a design first.")
+        commands.tell(tr("Open or start a design first."))
         return None
     if chosen is not None:
         return edit(chosen)
@@ -1267,8 +1268,8 @@ def edit(analysis):
 class SectionCommand:
     def GetResources(self):
         return {
-            "MenuText": "Section Analysis",
-            "ToolTip": "Show the design cut along a plane (select an analysis first to edit it)",
+            "MenuText": tr("Section Analysis"),
+            "ToolTip": tr("Show the design cut along a plane (select an analysis first to edit it)"),
             "Pixmap": ui_icon_path("section"),
         }
 

@@ -8,6 +8,7 @@ import FreeCAD as App
 from . import commands, joints, tangent
 from .bodies_panel import edit as _edit, start as _start
 from .joints_ui import NeedsPick, _Command, _JointsPanel, attach_views, has_parts, position_prompt
+from .i18n import tr
 
 BOXES = ("comp1", "comp2")
 
@@ -15,7 +16,7 @@ BOXES = ("comp1", "comp2")
 class TangentPanel(_JointsPanel):
     """Fusion's Tangent Relationship dialog."""
 
-    title = "Tangent Relationship"
+    title = tr("Tangent Relationship")
     icon = "tangent_relationship"
     needs_pick = (NeedsPick,)
     hover_boxes = ()
@@ -28,7 +29,7 @@ class TangentPanel(_JointsPanel):
         self.placed = None  # what the components were brought together for
         super().__init__(
             doc,
-            "Tangent Relationship" if feature is None else "Edit Tangent Relationship",
+            tr("Tangent Relationship") if feature is None else tr("Edit Tangent Relationship"),
             feature is not None,
         )
         TangentPanel.last = self
@@ -44,10 +45,10 @@ class TangentPanel(_JointsPanel):
         self._recompute()
 
     def build_form(self):
-        self.form_box(self.layout, "comp1", "Component 1", "Select a face")
-        self.form_box(self.layout, "comp2", "Component 2", "Select a face")
+        self.form_box(self.layout, "comp1", tr("Component 1"), tr("Select a face"))
+        self.form_box(self.layout, "comp2", tr("Component 2"), tr("Select a face"))
         self.flip, _ = self.check_box(
-            "Flip", False, self.changed, "Component 1 goes to the other side of the face"
+            tr("Flip"), False, self.changed, tr("Component 1 goes to the other side of the face")
         )
 
     def _read(self, feature):
@@ -74,13 +75,13 @@ class TangentPanel(_JointsPanel):
     def picked_raw(self, root, sub, point):
         pick = joints.resolve_selection(root, sub, point)
         if pick is None or not self.allow_pick(pick):
-            self.refuse("Click a face of a component.")
+            self.refuse(tr("Click a face of a component."))
             return
         name = self.active if self.active in BOXES else "comp1"
         other = self.picks[BOXES[1 - BOXES.index(name)]]
         if other is not None and other.part is pick.part:
             self.refuse(
-                "Both faces are on %s. Pick a face of another component." % pick.part.Label
+                tr("Both faces are on {component}. Pick a face of another component.", component=pick.part.Label)
             )
             return
         pick.point = App.Vector(point) if point is not None else None
@@ -109,9 +110,9 @@ class TangentPanel(_JointsPanel):
     def apply(self):
         one, other = self.picks["comp1"], self.picks["comp2"]
         if one is None:
-            raise NeedsPick("Click a face of the first component (the one that will move).")
+            raise NeedsPick(tr("Click a face of the first component (the one that will move)."))
         if other is None:
-            raise NeedsPick("Click a face of the second component.")
+            raise NeedsPick(tr("Click a face of the second component."))
         wanted = self._wanted()
         if self.placed == wanted:
             return
@@ -136,7 +137,7 @@ class TangentPanel(_JointsPanel):
         return [self.relation] if self.relation is not None else []
 
     def can_finish(self):
-        return "" if self.relation is not None else "Pick a face on each of two components."
+        return "" if self.relation is not None else tr("Pick a face on each of two components.")
 
     def before_close(self, ok):
         if ok:
@@ -145,10 +146,10 @@ class TangentPanel(_JointsPanel):
 
 
 class TangentCommand(_Command):
-    text = "Tangent Relationship"
+    text = tr("Tangent Relationship")
     tip = (
-        "Keep a face of one component touching a face of another while they move: a follower "
-        "on its cam, a roller on a ramp."
+        tr("Keep a face of one component touching a face of another while they move: a follower "
+        "on its cam, a roller on a ramp.")
     )
     icon = "tangent_relationship"
 
@@ -158,7 +159,7 @@ class TangentCommand(_Command):
     def run(self):
         doc = App.ActiveDocument
         if doc is not None and len(joints.parts(doc)) < 2:
-            commands.tell("A tangent relationship needs two bodies or components in the design.")
+            commands.tell(tr("A tangent relationship needs two bodies or components in the design."))
             return
         if not commands.finish_open_dialog():
             return

@@ -14,6 +14,7 @@ and the machine are not known.
 """
 
 import math
+from .i18n import tr
 
 try:
     import numpy as np
@@ -89,7 +90,7 @@ class Stock:
 
     def __init__(self, box, cell=None, max_cells=MAX_CELLS):
         if np is None:
-            raise RuntimeError("Simulate needs numpy, which this FreeCAD does not have.")
+            raise RuntimeError(tr("Simulate needs numpy, which this FreeCAD does not have."))
         self.box = [float(v) for v in box]
         dx, dy = self.box[3] - self.box[0], self.box[4] - self.box[1]
         if cell is None:
@@ -372,7 +373,9 @@ class Load:
         if self._way < self.STEP:
             return
         wide = self._took / (self._deep * self._way) if self._deep > 1e-6 else 0.0
-        limit = 1.25 * self.d if wide > 0.8 * self.d else 2.0 * self.d if wide > 0.45 * self.d else None
+        limit = (
+            1.25 * self.d if wide > 0.8 * self.d else 2.0 * self.d if wide > 0.45 * self.d else None
+        )
         if limit is not None and self._deep > limit + 0.05:
             self._over += self._way
             if self._over >= 0.3 * self.d and (self.pass_ is None or self._deep > self.pass_[0]):

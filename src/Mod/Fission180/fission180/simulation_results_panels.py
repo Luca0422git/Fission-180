@@ -14,7 +14,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import length_spin
-from . import log, screens, simulation, taskui, ui_icon, warn
+from . import log, mirror, screens, simulation, taskui, typed_number, ui_icon, warn
 from . import simulation_core as sim
 from . import simulation_nonlinear_core as nl
 from . import simulation_results as results_data
@@ -24,6 +24,7 @@ from . import simulation_studies_core as rules
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
 from .number_box import NumberBox
+from .i18n import shown as as_shown, tfmt, tjoin, tr, trn
 
 
 def studies_with_results(doc):
@@ -183,7 +184,7 @@ class ProbePanel:
     """Surface Probes: each click on the result adds a probe (a tag with the value there) until
     Close; Clear All removes them. The probes stay on the result after Close (Fusion)."""
 
-    title = "Surface Probes"
+    title = tr("Surface Probes")
 
     def __init__(self, session):
         self.session = session
@@ -196,8 +197,8 @@ class ProbePanel:
         self.form.setStyleSheet(PANEL_STYLE)
         box = QtWidgets.QVBoxLayout(self.form)
         hint = QtWidgets.QLabel(
-            "Click on the result to read the value there. Each click adds a probe; they show "
-            "the result chosen in the legend."
+            tr("Click on the result to read the value there. Each click adds a probe; they show "
+            "the result chosen in the legend.")
         )
         hint.setWordWrap(True)
         box.addWidget(hint)
@@ -205,11 +206,11 @@ class ProbePanel:
         self.listing.setObjectName("Fission180SimProbeList")
         box.addWidget(self.listing)
         row = QtWidgets.QHBoxLayout()
-        self.remove_button = QtWidgets.QPushButton("Remove")
+        self.remove_button = QtWidgets.QPushButton(tr("Remove"))
         self.remove_button.setObjectName("Fission180SimProbeRemove")
         self.remove_button.clicked.connect(self.remove)
         row.addWidget(self.remove_button)
-        self.clear_button = QtWidgets.QPushButton("Clear All")
+        self.clear_button = QtWidgets.QPushButton(tr("Clear All"))
         self.clear_button.setObjectName("Fission180SimProbeClear")
         self.clear_button.clicked.connect(self.clear)
         row.addWidget(self.clear_button)
@@ -370,7 +371,7 @@ class SlicePanel:
     result away on one side, or show the slice alone (the whole result see-through around it).
     OK keeps it, Cancel / Esc puts back what was there, Remove Slice takes it away."""
 
-    title = "Slice Plane"
+    title = tr("Slice Plane")
 
     def __init__(self, session):
         self.session = session
@@ -393,27 +394,27 @@ class SlicePanel:
         self.form.setWindowIcon(ui_icon("simr_slice"))
         layout = QtWidgets.QFormLayout(self.form)
         hint = QtWidgets.QLabel(
-            "Pick a direction, or click a flat face of the result to cut parallel to it. Drag "
-            "the arrow or type the position to move the cut."
+            tr("Pick a direction, or click a flat face of the result to cut parallel to it. Drag "
+            "the arrow or type the position to move the cut.")
         )
         hint.setWordWrap(True)
         layout.addRow(hint)
         self.axis_box = QtWidgets.QComboBox()
         self.axis_box.setObjectName("Fission180SimSliceAxis")
         for key, name in (
-            ("x", "Across X (YZ plane)"),
-            ("y", "Across Y (XZ plane)"),
-            ("z", "Across Z (XY plane)"),
+            ("x", tr("Across X (YZ plane)")),
+            ("y", tr("Across Y (XZ plane)")),
+            ("z", tr("Across Z (XY plane)")),
         ):
             self.axis_box.addItem(name, key)
         if self.face_normal is not None:
             self.axis_box.addItem(self.FACE_ITEM, "face")
         self.planes = _construction_planes(session.doc)
         for label, _normal, _point in self.planes:
-            self.axis_box.addItem("On %s" % label, "plane:" + label)
+            self.axis_box.addItem(tr("On {plane}", plane=label), "plane:" + label)
         self.axis_box.setCurrentIndex(max(0, self.axis_box.findData(spec["axis"])))
         self.axis_box.currentIndexChanged.connect(self._axis_changed)
-        layout.addRow("Plane", self.axis_box)
+        layout.addRow(tr("Plane"), self.axis_box)
         self.offset = length_spin.LengthSpin(session.doc)
         self.offset.setObjectName("Fission180SimSliceOffset")
         self.offset.setKeyboardTracking(False)
@@ -425,38 +426,38 @@ class SlicePanel:
         self._sync_slider()
         self.offset.valueChanged.connect(self._offset_changed)
         self.slider.valueChanged.connect(self._slider_moved)
-        layout.addRow("Position", self.offset)
+        layout.addRow(tr("Position"), self.offset)
         layout.addRow("", self.slider)
-        self.flip = QtWidgets.QCheckBox("Flip (keep the other side)")
+        self.flip = QtWidgets.QCheckBox(tr("Flip (keep the other side)"))
         self.flip.setObjectName("Fission180SimSliceFlip")
         self.flip.setChecked(bool(spec.get("flip")))
         self.flip.toggled.connect(self._changed)
         layout.addRow("", self.flip)
         self.style_box = QtWidgets.QComboBox()
         self.style_box.setObjectName("Fission180SimSliceStyle")
-        self.style_box.addItem("Cut the result away", "clip")
-        self.style_box.addItem("Slice alone", "slice")
+        self.style_box.addItem(tr("Cut the result away"), "clip")
+        self.style_box.addItem(tr("Slice alone"), "slice")
         self.style_box.setCurrentIndex(max(0, self.style_box.findData(spec.get("style", "clip"))))
         self.style_box.currentIndexChanged.connect(self._changed)
-        layout.addRow("Style", self.style_box)
-        self.lines = QtWidgets.QCheckBox("Mesh lines on the cut")
+        layout.addRow(tr("Style"), self.style_box)
+        self.lines = QtWidgets.QCheckBox(tr("Mesh lines on the cut"))
         self.lines.setObjectName("Fission180SimSliceLines")
         self.lines.setToolTip(
-            "Draw where the plane crosses the elements: is the mesh fine enough inside?"
+            tr("Draw where the plane crosses the elements: is the mesh fine enough inside?")
         )
         self.lines.setChecked(bool(spec.get("lines")))
         self.lines.toggled.connect(self._changed)
         layout.addRow("", self.lines)
-        self.vectors = QtWidgets.QCheckBox("Displacement arrows on the cut")
+        self.vectors = QtWidgets.QCheckBox(tr("Displacement arrows on the cut"))
         self.vectors.setObjectName("Fission180SimSliceVectors")
         self.vectors.setToolTip(
-            "Arrows the way the material moves, longer where it moves more, coloured like the "
-            "result there"
+            tr("Arrows the way the material moves, longer where it moves more, coloured like the "
+            "result there")
         )
         self.vectors.setChecked(bool(spec.get("vectors")))
         self.vectors.toggled.connect(self._changed)
         layout.addRow("", self.vectors)
-        self.remove_button = QtWidgets.QPushButton("Remove Slice")
+        self.remove_button = QtWidgets.QPushButton(tr("Remove Slice"))
         self.remove_button.setObjectName("Fission180SimSliceRemove")
         self.remove_button.clicked.connect(self.remove)
         layout.addRow("", self.remove_button)
@@ -483,7 +484,7 @@ class SlicePanel:
         self._changed()
         self._make_arrow()
 
-    FACE_ITEM = "Parallel to the face clicked"
+    FACE_ITEM = tr("Parallel to the face clicked")
 
     # a click on a face of the result: the plane parallel to it
     def _mouse(self, info):
@@ -783,8 +784,8 @@ class PointProbePanel:
     (on the unloaded part, in mm) can be typed to move it anywhere inside. The probes stay
     after Close."""
 
-    title = "Point Probes"
-    COLUMNS = ("Probe", "X (mm)", "Y (mm)", "Z (mm)", "Value")
+    title = tr("Point Probes")
+    COLUMNS = (tr("Probe", about="noun: a place whose value is read"), "X (mm)", "Y (mm)", "Z (mm)", tr("Value"))
 
     def __init__(self, session):
         self.session = session
@@ -798,9 +799,9 @@ class PointProbePanel:
         self.form.setStyleSheet(PANEL_STYLE)
         box = QtWidgets.QVBoxLayout(self.form)
         hint = QtWidgets.QLabel(
-            "Click on the result to put a probe there: on a Slice Plane's cut face or an "
+            tr("Click on the result to put a probe there: on a Slice Plane's cut face or an "
             "Iso-surface it lands inside the part. Drag its arrows, or type X, Y and Z, to move "
-            "it anywhere inside (places on the unloaded part)."
+            "it anywhere inside (places on the unloaded part).")
         )
         hint.setWordWrap(True)
         box.addWidget(hint)
@@ -823,10 +824,10 @@ class PointProbePanel:
         self.message.setWordWrap(True)
         box.addWidget(self.message)
         row = QtWidgets.QHBoxLayout()
-        self.remove_button = QtWidgets.QPushButton("Remove")
+        self.remove_button = QtWidgets.QPushButton(tr("Remove"))
         self.remove_button.setObjectName("Fission180SimPointRemove")
         self.remove_button.clicked.connect(self.remove)
-        self.clear_button = QtWidgets.QPushButton("Clear All")
+        self.clear_button = QtWidgets.QPushButton(tr("Clear All"))
         self.clear_button.setObjectName("Fission180SimPointClear")
         self.clear_button.clicked.connect(self.clear)
         row.addWidget(self.remove_button)
@@ -894,7 +895,7 @@ class PointProbePanel:
             for r, point in enumerate(session.points):
                 value = session.point_value(point)
                 if value is None:
-                    shown = "outside the part"
+                    shown = tr("outside the part")
                 elif value != value:
                     shown = "-"
                 else:
@@ -998,7 +999,7 @@ class PointProbePanel:
                 index is not None and self.session.point_value(self.session.points[index]) is None
             )
             self.message.setText(
-                "P%d is outside the part: it shows no value there." % (index + 1) if outside else ""
+                tr("P{number} is outside the part: it shows no value there.", number=index + 1) if outside else ""
             )
             self._make_grips()
             log("results: point probe dragged")
@@ -1012,7 +1013,7 @@ class PointProbePanel:
             r, c = item.row(), item.column()
             if c not in (1, 2, 3) or r >= len(self.session.points):
                 return
-            why = "Type a length for %s, such as 12.5 or 0.5 in." % "XYZ"[c - 1]
+            why = tr("Type a length for {axis}, such as 12.5 or 0.5 in.", axis="XYZ"[c - 1])
             try:
                 value = _length(item.text())
             except ValueError as exc:
@@ -1027,7 +1028,7 @@ class PointProbePanel:
             self.session.move_point(r, at)
             outside = self.session.point_value(self.session.points[r]) is None
             self.message.setText(
-                "P%d is outside the part: it shows no value there." % (r + 1) if outside else ""
+                tr("P{number} is outside the part: it shows no value there.", number=r + 1) if outside else ""
             )
             QtCore.QTimer.singleShot(0, self._refresh_later)  # (not while the cell is edited)
         except Exception as exc:
@@ -1123,7 +1124,7 @@ class IsoPanel:
     the legend moves the surface to that result. OK keeps it, Cancel / Esc puts back what was
     there, Remove Iso-surface takes it away."""
 
-    title = "Iso-surface"
+    title = tr("Iso-surface")
     STEPS = 1000
 
     def __init__(self, session):
@@ -1138,7 +1139,7 @@ class IsoPanel:
         layout = QtWidgets.QFormLayout(self.form)
         self.result_label = QtWidgets.QLabel("")
         self.result_label.setObjectName("Fission180SimIsoResult")
-        layout.addRow("Result", self.result_label)
+        layout.addRow(tr("Result"), self.result_label)
         self.value = NumberBox()
         self.value.setObjectName("Fission180SimIsoValue")
         self.value.setDecimals(4)
@@ -1146,7 +1147,7 @@ class IsoPanel:
         self.slider = QtWidgets.QSlider(QtCore.Qt.Horizontal)
         self.slider.setObjectName("Fission180SimIsoSlider")
         self.slider.setRange(0, self.STEPS)
-        layout.addRow("Value", self.value)
+        layout.addRow(tr("Value"), self.value)
         layout.addRow("", self.slider)
         self.span_label = QtWidgets.QLabel("")
         self.span_label.setProperty("role", "dim")
@@ -1157,7 +1158,7 @@ class IsoPanel:
         self.message.setProperty("role", "warning")
         self.message.setWordWrap(True)
         layout.addRow(self.message)
-        self.remove_button = QtWidgets.QPushButton("Remove Iso-surface")
+        self.remove_button = QtWidgets.QPushButton(tr("Remove Iso-surface"))
         self.remove_button.setObjectName("Fission180SimIsoRemove")
         self.remove_button.clicked.connect(self.remove)
         layout.addRow("", self.remove_button)
@@ -1200,11 +1201,10 @@ class IsoPanel:
         self.value.setValue(core.convert(session.iso_level(self.key), self.unit))
         self.value.blockSignals(False)
         self.span_label.setText(
-            "%s runs from %s to %s."
-            % (
-                core.result_name(self.key),
-                core.with_unit(core.convert(self.low, self.unit), self.unit),
-                core.with_unit(core.convert(self.high, self.unit), self.unit),
+            tr("{result} runs from {low} to {high}.",
+                result=core.result_name(self.key),
+                low=core.with_unit(core.convert(self.low, self.unit), self.unit),
+                high=core.with_unit(core.convert(self.high, self.unit), self.unit),
             )
         )
         self._sync_slider()
@@ -1245,8 +1245,8 @@ class IsoPanel:
             self.session.set_iso(self._base(self.value.value()))
             empty = not self.session.display.iso_shown()
             self.message.setText(
-                "Nothing in the part is at this value: pick one between the lowest and the "
-                "highest."
+                tr("Nothing in the part is at this value: pick one between the lowest and the "
+                "highest.")
                 if empty
                 else ""
             )
@@ -1357,7 +1357,7 @@ class DetailsDialog(QtWidgets.QDialog):
         super().__init__(_main())
         self.setObjectName("Fission180SimDetails")
         self.session = session
-        self.setWindowTitle("Results Details")
+        self.setWindowTitle(tr("Results Details"))
         self.setModal(False)
         self.setMinimumWidth(720)
         self.setStyleSheet(PANEL_STYLE)
@@ -1379,7 +1379,7 @@ class DetailsDialog(QtWidgets.QDialog):
         kind = session.kind
         self.modes = self.heat = None
         if rules.has_modes(results_data.kind_of(session.study)):
-            box.addWidget(QtWidgets.QLabel("Modes (click one to see its shape)"))
+            box.addWidget(QtWidgets.QLabel(tr("Modes (click one to see its shape)")))
             self.modes = self._table("Fission180SimDetailsModes")
             self.modes.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
             self.modes.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
@@ -1388,7 +1388,9 @@ class DetailsDialog(QtWidgets.QDialog):
         self.steps = None
         if nl.stepped(kind):
             box.addWidget(QtWidgets.QLabel(
-                    "%s (click one to see the part there)" % ("Moments" if kind == nl.EVENT else "Steps")
+                    tr("Moments (click one to see the part there)", about="moments in time")
+                    if kind == nl.EVENT
+                    else tr("Steps (click one to see the part there)")
                 ))
             self.steps = self._table("Fission180SimDetailsSteps")
             self.steps.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
@@ -1396,7 +1398,7 @@ class DetailsDialog(QtWidgets.QDialog):
             self.steps.cellClicked.connect(self._step_clicked)
             box.addWidget(self.steps)
         if rules.has_heat(kind) or kind == rules.MOLDING:
-            self.heat_title = QtWidgets.QLabel("Heat" if rules.has_heat(kind) else "Fill Estimate")
+            self.heat_title = QtWidgets.QLabel(tr("Heat") if rules.has_heat(kind) else tr("Fill Estimate"))
             box.addWidget(self.heat_title)
             self.heat = self._table("Fission180SimDetailsHeat")
             box.addWidget(self.heat)
@@ -1404,7 +1406,7 @@ class DetailsDialog(QtWidgets.QDialog):
         self.targets_row = QtWidgets.QWidget()
         targets = QtWidgets.QHBoxLayout(self.targets_row)
         targets.setContentsMargins(0, 0, 0, 0)
-        targets.addWidget(QtWidgets.QLabel("Safety factor target:"))
+        targets.addWidget(QtWidgets.QLabel(tr("Safety factor target:")))
         self.lower = NumberBox()
         self.lower.setObjectName("Fission180SimTargetLower")
         self.upper = NumberBox()
@@ -1416,11 +1418,11 @@ class DetailsDialog(QtWidgets.QDialog):
             spin.setKeyboardTracking(False)
         self.lower.setValue(session.targets[0])
         self.upper.setValue(session.targets[1])
-        targets.addWidget(QtWidgets.QLabel("lower"))
+        targets.addWidget(QtWidgets.QLabel(tr("lower", about="the lower one of two limits")))
         targets.addWidget(self.lower)
-        targets.addWidget(QtWidgets.QLabel("upper"))
+        targets.addWidget(QtWidgets.QLabel(tr("upper", about="the upper one of two limits")))
         targets.addWidget(self.upper)
-        self.bands = QtWidgets.QCheckBox("Show the target bands on the model")
+        self.bands = QtWidgets.QCheckBox(tr("Show the target bands on the model"))
         self.bands.setObjectName("Fission180SimTargetBands")
         self.bands.setChecked(bool(session.bands))
         targets.addWidget(self.bands)
@@ -1431,15 +1433,15 @@ class DetailsDialog(QtWidgets.QDialog):
         self.upper.valueChanged.connect(self._targets_changed)
         self.bands.toggled.connect(self._targets_changed)
 
-        box.addWidget(QtWidgets.QLabel("Per body"))
+        box.addWidget(QtWidgets.QLabel(tr("Per body")))
         self.bodies = self._table("Fission180SimDetailsBodies")
         box.addWidget(self.bodies)
-        self.results_title = QtWidgets.QLabel("Every result")
+        self.results_title = QtWidgets.QLabel(tr("Every result"))
         self.results_title.setVisible(not rules.has_modes(kind))
         box.addWidget(self.results_title)
         self.results = QtWidgets.QTableWidget(0, 4)
         self.results.setObjectName("Fission180SimDetailsResults")
-        self.results.setHorizontalHeaderLabels(["Result", "Min", "Max", "Unit"])
+        self.results.setHorizontalHeaderLabels([tr("Result"), tr("Min"), tr("Max"), tr("Unit")])
         self.results.verticalHeader().setVisible(False)
         self.results.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
         self.results.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
@@ -1454,7 +1456,7 @@ class DetailsDialog(QtWidgets.QDialog):
         limits.setWordWrap(True)
         box.addWidget(limits)
         bottom = QtWidgets.QHBoxLayout()
-        deformation = QtWidgets.QLabel("Deformation scale")
+        deformation = QtWidgets.QLabel(tr("Deformation scale"))
         bottom.addWidget(deformation)
         self.deformation = QtWidgets.QComboBox()
         self.deformation.setObjectName("Fission180SimDetailsDeformation")
@@ -1468,7 +1470,7 @@ class DetailsDialog(QtWidgets.QDialog):
         self.deformation.currentIndexChanged.connect(self._deformation_changed)
         bottom.addWidget(self.deformation)
         bottom.addStretch(1)
-        close = QtWidgets.QPushButton("Close")
+        close = QtWidgets.QPushButton(tr("Close"))
         close.setObjectName("Fission180SimDetailsClose")
         close.setAutoDefault(False)  # Enter in a target field takes the value, not Close
         close.clicked.connect(self.close)
@@ -1517,8 +1519,8 @@ class DetailsDialog(QtWidgets.QDialog):
         for c, text in enumerate(rows[0]):
             if text.startswith("Mass in "):
                 self.modes.horizontalHeaderItem(c).setToolTip(
-                    "How much of the part's mass swings along %s in this mode: shaking it that way "
-                    "wakes a mode with much of it." % text[-1]
+                    tr("How much of the part's mass swings along {axis} in this mode: shaking it that way "
+                    "wakes a mode with much of it.", axis=text[-1])
                 )
         # (on a low screen it gets shorter and scrolls, it does not run over the rows below)
         self.modes.setMinimumHeight(min(self.modes.maximumHeight(), 130))
@@ -1590,7 +1592,7 @@ class DetailsDialog(QtWidgets.QDialog):
             "QLabel { background: %s; color: #ffffff; padding: 8px; border-radius: 4px; "
             "font-weight: bold; }" % colours.get(state, "#3b4250")
         )
-        self.advice.setText("\n".join("- " + a for a in advice))
+        self.advice.setText(tjoin("\n", ["- " + a for a in advice]))
         self.advice.setVisible(bool(advice))
         self.stale.setVisible(old)
         if self.modes is not None:
@@ -1616,9 +1618,9 @@ class DetailsDialog(QtWidgets.QDialog):
                 cell.setForeground(QtGui.QColor("#000000"))
                 cell.setToolTip(
                     {
-                        "below": "Below the lower target",
-                        "meets": "Between the targets",
-                        "above": "Above the upper target",
+                        "below": tr("Below the lower target"),
+                        "meets": tr("Between the targets"),
+                        "above": tr("Above the upper target"),
                     }[band]
                 )
         stats = simulation.summary(study).get("stats") or {}
@@ -1628,7 +1630,7 @@ class DetailsDialog(QtWidgets.QDialog):
         for key in keys:
             for end in (stats[key].get("min"), stats[key].get("max")):
                 if isinstance(end, (int, float)) and math.isfinite(end):
-                    kind = core.result_name(key).split(":")[0]
+                    kind = core.result_name(key).split(":")[0]  # stays-english (a key)
                     largest[kind] = max(largest.get(kind, 0.0), abs(end))
 
         def shown(key, value):
@@ -1652,17 +1654,18 @@ class DetailsDialog(QtWidgets.QDialog):
         done = simulation.summary(study)
         mesh = done.get("mesh") or {}
         length = results_data.design_length_unit(study.Document)
+        said = {
+            "nodes": mesh.get("nodes", "-"),
+            "elements": mesh.get("elements", "-"),
+            "size": core.fmt(core.convert(mesh.get("size"), length)),
+            "unit": length,
+            "date": done.get("solved", "-"),
+            "seconds": core.fmt(done.get("seconds")),
+        }
         self.mesh.setText(
-            "Mesh: %s nodes, %s elements (%s), average size %s %s. Solved %s in %s s."
-            % (
-                mesh.get("nodes", "-"),
-                mesh.get("elements", "-"),
-                "parabolic" if mesh.get("order") == "parabolic" else "linear",
-                core.fmt(core.convert(mesh.get("size"), length)),
-                length,
-                done.get("solved", "-"),
-                core.fmt(done.get("seconds")),
-            )
+            tr("Mesh: {nodes} nodes, {elements} elements (parabolic), average size {size} {unit}. Solved {date} in {seconds} s.", **said)
+            if mesh.get("order") == "parabolic"
+            else tr("Mesh: {nodes} nodes, {elements} elements (linear), average size {size} {unit}. Solved {date} in {seconds} s.", **said)
         )
 
     def _targets_changed(self, *_args):
@@ -1724,10 +1727,10 @@ class CompareDialog(QtWidgets.QDialog):
     def __init__(self, session):
         super().__init__(_main())
         self.setObjectName("Fission180SimCompare")
-        self.setWindowTitle("Compare")
+        self.setWindowTitle(tr("Compare"))
         self.session = session
         layout = QtWidgets.QVBoxLayout(self)
-        layout.addWidget(QtWidgets.QLabel("Studies to compare (2 to %d):" % core.COMPARE_MOST))
+        layout.addWidget(QtWidgets.QLabel(tr("Studies to compare (2 to {most}):", most=core.COMPARE_MOST)))
         self.listing = QtWidgets.QListWidget()
         self.listing.setObjectName("Fission180SimCompareStudies")
         from . import simulation_results_ui as ui
@@ -1743,18 +1746,18 @@ class CompareDialog(QtWidgets.QDialog):
         self.listing.itemChanged.connect(lambda *_a: self._count())
         layout.addWidget(self.listing)
         note = QtWidgets.QLabel(
-            "The 3D view splits in panes, one study in each, turning together, on one colour "
-            "scale: the same colour is the same value in every study."
+            tr("The 3D view splits in panes, one study in each, turning together, on one colour "
+            "scale: the same colour is the same value in every study.")
         )
         note.setWordWrap(True)
         layout.addWidget(note)
         buttons = QtWidgets.QHBoxLayout()
         buttons.addStretch(1)
-        self.go = QtWidgets.QPushButton("Compare")
+        self.go = QtWidgets.QPushButton(tr("Compare"))
         self.go.setObjectName("Fission180SimCompareGo")
         self.go.setDefault(True)
         self.go.clicked.connect(self._go)
-        cancel = QtWidgets.QPushButton("Cancel")
+        cancel = QtWidgets.QPushButton(tr("Cancel"))
         cancel.setObjectName("Fission180SimCompareCancel")
         cancel.setAutoDefault(False)
         cancel.clicked.connect(self.reject)
@@ -1775,7 +1778,7 @@ class CompareDialog(QtWidgets.QDialog):
         try:
             count = len(self.chosen())
             self.go.setEnabled(2 <= count <= core.COMPARE_MOST)
-            self.go.setText("Compare %d Studies" % count if count else "Compare")
+            self.go.setText(tr("Compare {count} Studies", count=count) if count else tr("Compare"))
         except Exception as exc:
             warn("Compare: %s" % exc)
 
@@ -1812,7 +1815,7 @@ class RangeDialog(QtWidgets.QDialog):
         super().__init__(_main())
         self.setObjectName("Fission180SimRange")
         self.session = session
-        self.setWindowTitle("Legend Min/Max")
+        self.setWindowTitle(tr("Legend Min/Max"))
         self.unit = session.unit()
         key = session.result
         stats = session.data.stats(key)
@@ -1831,13 +1834,12 @@ class RangeDialog(QtWidgets.QDialog):
             spin.setSuffix(" " + self.unit if self.unit else "")
         self.low.setValue(core.convert(lo, self.unit))
         self.high.setValue(core.convert(hi, self.unit))
-        layout.addRow("Min", self.low)
-        layout.addRow("Max", self.high)
+        layout.addRow(tr("Min"), self.low)
+        layout.addRow(tr("Max"), self.high)
         own = QtWidgets.QLabel(
-            "The result runs from %s to %s."
-            % (
-                core.with_unit(core.convert(stats.get("min"), self.unit), self.unit),
-                core.with_unit(core.convert(stats.get("max"), self.unit), self.unit),
+            tr("The result runs from {low} to {high}.",
+                low=core.with_unit(core.convert(stats.get("min"), self.unit), self.unit),
+                high=core.with_unit(core.convert(stats.get("max"), self.unit), self.unit),
             )
         )
         own.setWordWrap(True)
@@ -1846,15 +1848,15 @@ class RangeDialog(QtWidgets.QDialog):
         self.message.setWordWrap(True)
         layout.addRow(self.message)
         buttons = QtWidgets.QHBoxLayout()
-        reset = QtWidgets.QPushButton("Reset")
+        reset = QtWidgets.QPushButton(tr("Reset"))
         reset.setObjectName("Fission180SimRangeReset")
         reset.setAutoDefault(False)
         reset.clicked.connect(self._reset)
-        ok = QtWidgets.QPushButton("OK")
+        ok = QtWidgets.QPushButton(tr("OK"))
         ok.setObjectName("Fission180SimRangeOK")
         ok.setDefault(True)
         ok.clicked.connect(self._ok)
-        cancel = QtWidgets.QPushButton("Cancel")
+        cancel = QtWidgets.QPushButton(tr("Cancel"))
         cancel.setObjectName("Fission180SimRangeCancel")
         cancel.setAutoDefault(False)
         cancel.clicked.connect(self.reject)
@@ -1873,7 +1875,7 @@ class RangeDialog(QtWidgets.QDialog):
                 spin.interpretText()  # what was typed and not yet taken (no Enter, no Tab)
             lo, hi = self.low.value(), self.high.value()
             if abs(hi - lo) < 1e-12:
-                self.message.setText("Min and Max must differ.")
+                self.message.setText(tr("Min and Max must differ."))
                 return
             self.session.set_range((self._base(lo), self._base(hi)))
             self.accept()
@@ -1909,13 +1911,13 @@ class ReactionsDialog(QtWidgets.QDialog):
         super().__init__(_main())
         self.session = session
         self.setObjectName("Fission180SimReactions")
-        self.setWindowTitle("Reaction Force")
+        self.setWindowTitle(tr("Reaction Force"))
         box = QtWidgets.QVBoxLayout(self)
         study = session.study
         units = results_data.force_unit(study.Document), results_data.moment_unit(study.Document)
         turns = results_data.reaction_moments(study)
         rows = [(label, force, turns.get(label)) for label, force in sorted(found.items())]
-        table = self._table("Fission180SimReactionTable", "Constraint", rows, units)
+        table = self._table("Fission180SimReactionTable", tr("Constraint"), rows, units)
         box.addWidget(table)
         self.loads = self.sums = None
         balance = results_data.balance(study)
@@ -1924,14 +1926,14 @@ class ReactionsDialog(QtWidgets.QDialog):
                 (row["label"], row["force"], None)  # (their moments need no place of their own)
                 for row in balance["rows"]
             ]
-            rows.append(("All loads", balance["loads"], None))
-            rows.append(("All constraints", balance["reactions"], None))
-            box.addWidget(QtWidgets.QLabel("What the loads give"))
-            self.loads = self._table("Fission180SimLoadTable", "Load", rows, units, moments=False)
+            rows.append((tr("All loads"), balance["loads"], None))
+            rows.append((tr("All constraints"), balance["reactions"], None))
+            box.addWidget(QtWidgets.QLabel(tr("What the loads give")))
+            self.loads = self._table("Fission180SimLoadTable", tr("Load", about="noun: a force on the part"), rows, units, moments=False)
             box.addWidget(self.loads)
             self.sums = QtWidgets.QLabel(
                 results_data.doubt(study)
-                or "The constraints take all of it: the loads arrived as you gave them."
+                or tr("The constraints take all of it: the loads arrived as you gave them.")
             )
             self.sums.setObjectName("Fission180SimBalance")
             self.sums.setWordWrap(True)
@@ -1955,17 +1957,17 @@ class ReactionsDialog(QtWidgets.QDialog):
                 for c, text in enumerate(texts):
                     bolts.setItem(r, c, QtWidgets.QTableWidgetItem(text))
             bolts.resizeColumnsToContents()
-            box.addWidget(QtWidgets.QLabel("What each Bolt Connector carries:"))
+            box.addWidget(QtWidgets.QLabel(tr("What each Bolt Connector carries:")))
             box.addWidget(bolts)
             self.bolts = bolts
         hint = QtWidgets.QLabel(
-            "Each constraint's total is shown on the model while this is open. A moment is about "
-            "the middle of what the constraint holds."
+            tr("Each constraint's total is shown on the model while this is open. A moment is about "
+            "the middle of what the constraint holds.")
         )
         hint.setWordWrap(True)
         hint.setProperty("role", "dim")
         box.addWidget(hint)
-        close = QtWidgets.QPushButton("Close")
+        close = QtWidgets.QPushButton(tr("Close"))
         close.setObjectName("Fission180SimReactionsClose")
         close.clicked.connect(self.close)
         box.addWidget(close)
@@ -1991,9 +1993,9 @@ class ReactionsDialog(QtWidgets.QDialog):
 
     def _table(self, name, title, rows, units, moments=True):
         (force, per), (turning, per_turn) = units
-        heads = [title] + ["%s (%s)" % (c, force) for c in ("X", "Y", "Z", "Total")]
+        heads = [title] + [tfmt("{axis} ({unit})", axis=c, unit=force) for c in ("X", "Y", "Z", tr("Total"))]
         if moments:
-            heads += ["Moment %s (%s)" % (c, turning) for c in ("X", "Y", "Z")]
+            heads += [tr("Moment {axis} ({unit})", about="a turning force", axis=c, unit=turning) for c in ("X", "Y", "Z")]
         table = QtWidgets.QTableWidget(len(rows), len(heads))
         table.setObjectName(name)
         table.setHorizontalHeaderLabels(heads)
@@ -2033,7 +2035,7 @@ def reactions(session):
     if not found:
         from . import commands
 
-        commands.tell("This solve has no reaction forces: solve the study again.")
+        commands.tell(tr("This solve has no reaction forces: solve the study again."))
         return None
     old = OPEN.get("reactions")
     try:
@@ -2057,19 +2059,16 @@ class AnimationSaveDialog(QtWidgets.QDialog):
         super().__init__(_main())
         self.setObjectName("Fission180SimSaveAnimation")
         self.session = session
-        self.setWindowTitle("Save Animation")
+        self.setWindowTitle(tr("Save Animation"))
         self.setMinimumWidth(520)
         layout = QtWidgets.QFormLayout(self)
         anim = session.anim
         cycle = core.animation_cycle(anim["frames"], anim["mode"])
         about = QtWidgets.QLabel(
-            "%d pictures (%s, %s), %s s each: the part bending as the animation shows it, with "
-            "the legend."
-            % (
-                len(cycle),
-                "%d steps" % anim["frames"],
-                dict(core.ANIMATION_MODES).get(anim["mode"], anim["mode"]),
-                core.fmt(core.animation_interval_ms(anim["speed"], anim["frames"]) / 1000.0, 2),
+            trn(
+                "{n} picture ({steps} steps, {mode}), {seconds} s each: the part bending as the animation shows it, with the legend.",
+                "{n} pictures ({steps} steps, {mode}), {seconds} s each: the part bending as the animation shows it, with the legend.",
+                len(cycle), steps=anim["frames"], mode=dict(core.ANIMATION_MODES).get(anim["mode"], anim["mode"]), seconds=core.fmt(core.animation_interval_ms(anim["speed"], anim["frames"]) / 1000.0, 2),
             )
         )
         about.setWordWrap(True)
@@ -2078,21 +2077,21 @@ class AnimationSaveDialog(QtWidgets.QDialog):
         self.path_field = QtWidgets.QLineEdit(results_data.default_animation_path(session.study))
         self.path_field.setObjectName("Fission180SimAnimationPath")
         row.addWidget(self.path_field, 1)
-        browse = QtWidgets.QPushButton("Browse...")
+        browse = QtWidgets.QPushButton(tr("Browse..."))
         browse.setAutoDefault(False)
         browse.clicked.connect(self._browse)
         row.addWidget(browse)
-        layout.addRow("File", row)
+        layout.addRow(tr("File"), row)
         self.message = QtWidgets.QLabel("")
         self.message.setObjectName("Fission180SimAnimationMessage")
         self.message.setWordWrap(True)
         layout.addRow("", self.message)
         buttons = QtWidgets.QHBoxLayout()
-        self.save_button = QtWidgets.QPushButton("Save")
+        self.save_button = QtWidgets.QPushButton(tr("Save"))
         self.save_button.setObjectName("Fission180SimAnimationSaveFile")
         self.save_button.setDefault(True)
         self.save_button.clicked.connect(self._save)
-        cancel = QtWidgets.QPushButton("Cancel")
+        cancel = QtWidgets.QPushButton(tr("Cancel"))
         cancel.setObjectName("Fission180SimAnimationCancel")
         cancel.setAutoDefault(False)
         cancel.clicked.connect(self.reject)
@@ -2106,9 +2105,9 @@ class AnimationSaveDialog(QtWidgets.QDialog):
         try:
             path, _filter = QtWidgets.QFileDialog.getSaveFileName(
                 self,
-                "Save the animation",
+                tr("Save the animation"),
                 self.path_field.text(),
-                ";;".join(name for _ext, name in core.ANIMATION_FILES),
+                tjoin(";;", [name for _ext, name in core.ANIMATION_FILES]),
             )
             if path:
                 self.path_field.setText(core.animation_file(path))
@@ -2120,17 +2119,17 @@ class AnimationSaveDialog(QtWidgets.QDialog):
             path = core.animation_file(self.path_field.text())
             folder = os.path.dirname(path) or "."
             if not os.path.isdir(folder):  # (the person's to fix: said here, not an error)
-                self.message.setText("The folder %s does not exist: choose another." % folder)
+                self.message.setText(tr("The folder {folder} does not exist: choose another.", folder=folder))
                 log("Save Animation: no folder %s" % folder)
                 return
-            self.message.setText("Making the pictures...")
+            self.message.setText(tr("Making the pictures..."))
             QtWidgets.QApplication.processEvents()
             count = save_animation(self.session, path)
             self.written = path
-            self.message.setText("Saved %d pictures to %s" % (count, path))
+            self.message.setText(trn("Saved {n} picture to {file}", "Saved {n} pictures to {file}", count, file=path))
             self.accept()
         except Exception as exc:
-            self.message.setText("Could not save the animation: %s" % exc)
+            self.message.setText(tr("Could not save the animation: {error}", error=exc))
             warn("Save Animation: %s" % exc)
 
     def done(self, code):
@@ -2159,14 +2158,14 @@ def save_animation(session, path, size=None):
         from PIL import Image
     except ImportError:
         raise ValueError(
-            "saving an animation needs Pillow (a Python picture library), which this FreeCAD "
-            "does not include"
+            tr("saving an animation needs Pillow (a Python picture library), which this FreeCAD "
+            "does not include")
         )
 
     path = core.animation_file(path)
     folder = os.path.dirname(os.path.abspath(path))
     if not os.path.isdir(folder):
-        raise ValueError("the folder %s does not exist" % folder)
+        raise ValueError(tr("the folder {folder} does not exist", folder=folder))
     playing = session.anim["playing"]
     if playing:
         session.stop_animation()
@@ -2194,7 +2193,7 @@ def save_animation(session, path, size=None):
             frame = os.path.join(work, "frame%03d.png" % k)
             session.view.saveImage(frame, int(size[0]), int(size[1]), "Current")
             if not os.path.isfile(frame):
-                raise ValueError("the 3D view gave no picture")
+                raise ValueError(tr("the 3D view gave no picture"))
             _draw_legend(frame, session.legend_info)
             with Image.open(frame) as image:
                 pictures.append(image.convert("RGB"))
@@ -2258,7 +2257,7 @@ class SolverDataDialog(QtWidgets.QDialog):
         self.setObjectName("Fission180SimSolverData")
         self.session = session
         study = session.study
-        self.setWindowTitle("Solver Data")
+        self.setWindowTitle(tr("Solver Data"))
         self.setMinimumWidth(480)
         self.setStyleSheet(PANEL_STYLE)
         box = QtWidgets.QVBoxLayout(self)
@@ -2298,21 +2297,21 @@ class SolverDataDialog(QtWidgets.QDialog):
         self.tree.setMinimumHeight(min(600, max(200, (row + 2) * (lines + 1))))
         box.addWidget(self.tree)
         if not self.rows:
-            box.addWidget(QtWidgets.QLabel("This study has no solver data: solve it again."))
+            box.addWidget(QtWidgets.QLabel(tr("This study has no solver data: solve it again.")))
         stale = QtWidgets.QLabel(core.OUT_OF_DATE)
         stale.setProperty("role", "warning")
         stale.setWordWrap(True)
         stale.setVisible(study is not None and results_data.out_of_date(study))
         box.addWidget(stale)
         row = QtWidgets.QHBoxLayout()
-        copy = QtWidgets.QPushButton("Copy")
+        copy = QtWidgets.QPushButton(tr("Copy"))
         copy.setObjectName("Fission180SimSolverCopy")
         copy.setAutoDefault(False)
-        copy.setToolTip("Copy the solver data as text (to paste it in a message or a note)")
+        copy.setToolTip(tr("Copy the solver data as text (to paste it in a message or a note)"))
         copy.clicked.connect(self.copy)
         row.addWidget(copy)
         row.addStretch(1)
-        close = QtWidgets.QPushButton("Close")
+        close = QtWidgets.QPushButton(tr("Close"))
         close.setObjectName("Fission180SimSolverClose")
         close.clicked.connect(self.close)
         row.addWidget(close)
@@ -2325,7 +2324,7 @@ class SolverDataDialog(QtWidgets.QDialog):
 
     def copy(self):
         try:
-            QtWidgets.QApplication.clipboard().setText(self.text())
+            QtWidgets.QApplication.clipboard().setText(as_shown(self.text()))
             log("results: solver data copied")
         except Exception as exc:
             warn("Solver Data: %s" % exc)
@@ -2406,6 +2405,7 @@ class ConvergenceChart(QtWidgets.QWidget):
 
     def __init__(self, data, parent=None, paper=False):
         super().__init__(parent)
+        mirror.keep(self)  # (numbers run from left to right in every language)
         self.setObjectName("Fission180SimConvergenceChart")
         self.data = data or {"solves": []}
         self.paper = paper  # (dark text on white, for the report, whatever the look)
@@ -2484,7 +2484,7 @@ class ConvergenceChart(QtWidgets.QWidget):
         metrics = painter.fontMetrics()
         if not ticks:
             painter.setPen(text)
-            painter.drawText(self.rect(), QtCore.Qt.AlignCenter, "No values to plot.")
+            painter.drawText(self.rect(), QtCore.Qt.AlignCenter, tr("No values to plot."))
             return
         band = self.band()
         if band is not None:  # the tolerance around the last solve's value
@@ -2498,7 +2498,7 @@ class ConvergenceChart(QtWidgets.QWidget):
             painter.drawText(
                 QtCore.QRectF(area.left() + 4, top + 2, area.width() - 8, metrics.height()),
                 QtCore.Qt.AlignRight | QtCore.Qt.AlignTop,
-                "within %s %% of the last solve" % core.fmt(self.data.get("tolerance")),
+                tr("within {percent} % of the last solve", percent=core.fmt(self.data.get("tolerance"))),
             )
         for value in ticks:  # the value grid and its labels
             y = self._y(value, ticks, area)
@@ -2516,8 +2516,8 @@ class ConvergenceChart(QtWidgets.QWidget):
         slot = area.width() / max(len(solves), 1)
         for index, solve in enumerate(solves):  # the solves along the bottom
             x = self._x(index, area)
-            label = "Solve %d" % solve["solve"]
-            nodes = "{:,} nodes".format(solve["nodes"])
+            label = tr("Solve {number}", number=solve["solve"])
+            nodes = trn("{n} node", "{n} nodes", solve["nodes"], n=typed_number.counted(solve["nodes"]))
             if metrics.horizontalAdvance(nodes) > slot - 4:
                 label, nodes = str(solve["solve"]), ""
             painter.drawText(
@@ -2568,7 +2568,7 @@ class ConvergenceDialog(QtWidgets.QDialog):
         self.session = session
         self.data = data
         study = session.study
-        self.setWindowTitle("Convergence Plot")
+        self.setWindowTitle(tr("Convergence Plot"))
         self.setStyleSheet(PANEL_STYLE)
         box = QtWidgets.QVBoxLayout(self)
         heading = QtWidgets.QLabel(study.Label if study is not None else "")
@@ -2579,8 +2579,9 @@ class ConvergenceDialog(QtWidgets.QDialog):
         box.addWidget(heading)
         unit = data.get("unit") or ""
         axis = QtWidgets.QLabel(
-            "%s: %s%s, at each solve of the adaptive mesh refinement"
-            % (data["title"], data["said"], " (%s)" % unit if unit else "")
+            tr("{result}: {what} ({unit}), at each solve of the adaptive mesh refinement", result=data["title"], what=data["said"], unit=unit)
+            if unit
+            else tr("{result}: {what}, at each solve of the adaptive mesh refinement", result=data["title"], what=data["said"])
         )
         axis.setObjectName("Fission180SimConvergenceAxis")
         axis.setWordWrap(True)
@@ -2591,15 +2592,15 @@ class ConvergenceDialog(QtWidgets.QDialog):
         self.table.setObjectName("Fission180SimConvergenceTable")
         self.table.setHorizontalHeaderLabels(
             [
-                "Solve",
-                "Nodes",
-                "Elements",
-                "Value (%s)" % unit if unit else "Value",
-                "Change",
+                tr("Solve", about="noun: one run of the solver"),
+                tr("Nodes"),
+                tr("Elements"),
+                tr("Value ({unit})", unit=unit) if unit else tr("Value"),
+                tr("Change", about="noun: how much a result changed"),
             ]
         )
         self.table.horizontalHeaderItem(3).setToolTip(
-            "%s: %s" % (data["title"], data["said"])
+            tfmt("{result}: {what}", result=data["title"], what=data["said"])
         )
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
@@ -2607,8 +2608,8 @@ class ConvergenceDialog(QtWidgets.QDialog):
         for row, solve in enumerate(data["solves"]):
             cells = (
                 str(solve["solve"]),
-                "{:,}".format(solve["nodes"]),
-                "{:,}".format(solve["elements"]),
+                typed_number.counted(solve["nodes"]),
+                typed_number.counted(solve["elements"]),
                 core.fmt(solve["value"]),
                 "-" if solve["change"] is None else "%s %%" % core.fmt(solve["change"], 3),
             )
@@ -2641,7 +2642,7 @@ class ConvergenceDialog(QtWidgets.QDialog):
         box.addWidget(stale)
         row = QtWidgets.QHBoxLayout()
         row.addStretch(1)
-        close = QtWidgets.QPushButton("Close")
+        close = QtWidgets.QPushButton(tr("Close"))
         close.setObjectName("Fission180SimConvergenceClose")
         close.clicked.connect(self.close)
         row.addWidget(close)
@@ -2667,8 +2668,8 @@ def convergence_plot(session):
         from . import commands
 
         commands.tell(
-            "This study was solved without adaptive mesh refinement: there is no convergence "
-            "plot (Settings > Adaptive Mesh Refinement, then solve)."
+            tr("This study was solved without adaptive mesh refinement: there is no convergence "
+            "plot (Settings > Adaptive Mesh Refinement, then solve).")
         )
         return None
     dialog = ConvergenceDialog(session, data)
@@ -2689,7 +2690,7 @@ def _picture_title(study, case, key):
     said = simulation.case_label(study, case or simulation.shown_case(study))
     if rules.has_modes(kind):
         return said
-    return "%s, %s" % (said, core.result_name(key)) if kind == rules.SHAKE else core.result_name(key)
+    return tfmt("{load_case}, {result}", load_case=said, result=core.result_name(key)) if kind == rules.SHAKE else core.result_name(key)
 
 
 def pictured(kind):
@@ -2715,50 +2716,50 @@ class ReportDialog(QtWidgets.QDialog):
         super().__init__(_main())
         self.setObjectName("Fission180SimReport")
         self.session = session
-        self.setWindowTitle("Report")
+        self.setWindowTitle(tr("Report"))
         self.setMinimumWidth(560)
         study = session.study
         layout = QtWidgets.QFormLayout(self)
-        self.title_field = QtWidgets.QLineEdit("%s report" % study.Label)
+        self.title_field = QtWidgets.QLineEdit(tr("{study} report", study=study.Label))
         self.title_field.setObjectName("Fission180SimReportTitle")
-        layout.addRow("Title", self.title_field)
+        layout.addRow(tr("Title"), self.title_field)
         self.author_field = QtWidgets.QLineEdit("")
         self.author_field.setObjectName("Fission180SimReportAuthor")
-        layout.addRow("Author", self.author_field)
+        layout.addRow(tr("Author"), self.author_field)
         logo_row = QtWidgets.QHBoxLayout()
         self.logo_field = QtWidgets.QLineEdit("")
         self.logo_field.setObjectName("Fission180SimReportLogo")
-        self.logo_field.setPlaceholderText("A picture file (PNG, JPG, SVG), or nothing")
+        self.logo_field.setPlaceholderText(tr("A picture file (PNG, JPG, SVG), or nothing"))
         logo_row.addWidget(self.logo_field, 1)
-        logo_browse = QtWidgets.QPushButton("Browse...")
+        logo_browse = QtWidgets.QPushButton(tr("Browse..."))
         logo_browse.setAutoDefault(False)
         logo_browse.clicked.connect(lambda: self._browse_picture(self.logo_field))
         logo_row.addWidget(logo_browse)
-        layout.addRow("Logo", logo_row)
+        layout.addRow(tr("Logo"), logo_row)
         picture_row = QtWidgets.QHBoxLayout()
         self.picture_field = QtWidgets.QLineEdit("")
         self.picture_field.setObjectName("Fission180SimReportCoverPicture")
-        self.picture_field.setPlaceholderText("A picture for the cover, or nothing")
+        self.picture_field.setPlaceholderText(tr("A picture for the cover, or nothing"))
         picture_row.addWidget(self.picture_field, 1)
-        picture_browse = QtWidgets.QPushButton("Browse...")
+        picture_browse = QtWidgets.QPushButton(tr("Browse..."))
         picture_browse.setAutoDefault(False)
         picture_browse.clicked.connect(lambda: self._browse_picture(self.picture_field))
         picture_row.addWidget(picture_browse)
-        layout.addRow("Cover picture", picture_row)
+        layout.addRow(tr("Cover picture"), picture_row)
         self.summary_field = QtWidgets.QPlainTextEdit("")
         self.summary_field.setObjectName("Fission180SimReportSummary")
-        self.summary_field.setPlaceholderText("What was studied and what came out of it")
+        self.summary_field.setPlaceholderText(tr("What was studied and what came out of it"))
         self.summary_field.setFixedHeight(72)
-        layout.addRow("Summary", self.summary_field)
+        layout.addRow(tr("Summary"), self.summary_field)
         self.project_field = QtWidgets.QLineEdit("")
         self.project_field.setObjectName("Fission180SimReportProject")
-        layout.addRow("Project", self.project_field)
+        layout.addRow(tr("Project", about="in a report: the project a study belongs to"), self.project_field)
         self.approver_field = QtWidgets.QLineEdit("")
         self.approver_field.setObjectName("Fission180SimReportApprover")
-        layout.addRow("Approved by", self.approver_field)
+        layout.addRow(tr("Approved by"), self.approver_field)
         self.revision_field = QtWidgets.QLineEdit("")
         self.revision_field.setObjectName("Fission180SimReportRevision")
-        layout.addRow("Revision", self.revision_field)
+        layout.addRow(tr("Revision"), self.revision_field)
         self.studies = QtWidgets.QListWidget()
         self.studies.setObjectName("Fission180SimReportStudies")
         others = [s for s in studies_with_results(study.Document) if s is not study]
@@ -2769,9 +2770,9 @@ class ReportDialog(QtWidgets.QDialog):
             item.setCheckState(QtCore.Qt.Checked if one is study else QtCore.Qt.Unchecked)
             self.studies.addItem(item)
         self.studies.setFixedHeight(min(120, 26 * (len(others) + 1) + 8))
-        layout.addRow("Studies", self.studies)
+        layout.addRow(tr("Studies"), self.studies)
         self.pictures = QtWidgets.QCheckBox(
-            "Pictures: the loads and constraints, the safety factor, stress and displacement"
+            tr("Pictures: the loads and constraints, the safety factor, stress and displacement")
         )
         self.pictures.setObjectName("Fission180SimReportPictures")
         self.pictures.setChecked(True)
@@ -2780,29 +2781,29 @@ class ReportDialog(QtWidgets.QDialog):
         self.path_field = QtWidgets.QLineEdit(results_data.default_report_path(study))
         self.path_field.setObjectName("Fission180SimReportPath")
         row.addWidget(self.path_field, 1)
-        browse = QtWidgets.QPushButton("Browse...")
+        browse = QtWidgets.QPushButton(tr("Browse..."))
         browse.clicked.connect(self._browse)
         row.addWidget(browse)
-        layout.addRow("File", row)
+        layout.addRow(tr("File"), row)
         self.message = QtWidgets.QLabel("")
         self.message.setWordWrap(True)
         layout.addRow("", self.message)
         buttons = QtWidgets.QHBoxLayout()
-        self.save_button = QtWidgets.QPushButton("Save")
+        self.save_button = QtWidgets.QPushButton(tr("Save"))
         self.save_button.setObjectName("Fission180SimReportSave")
         self.save_button.setDefault(True)  # Enter saves
         self.save_button.clicked.connect(lambda: self._save(False))
-        self.open_button = QtWidgets.QPushButton("Save and Open")
+        self.open_button = QtWidgets.QPushButton(tr("Save and Open"))
         self.open_button.setObjectName("Fission180SimReportOpen")
         self.open_button.clicked.connect(lambda: self._save(True))
-        cancel = QtWidgets.QPushButton("Cancel")
+        cancel = QtWidgets.QPushButton(tr("Cancel"))
         cancel.setObjectName("Fission180SimReportCancel")
         cancel.clicked.connect(self.reject)
-        self.preview_button = QtWidgets.QPushButton("Preview")
+        self.preview_button = QtWidgets.QPushButton(tr("Preview"))
         self.preview_button.setObjectName("Fission180SimReportPreview")
         self.preview_button.setAutoDefault(False)
         self.preview_button.setToolTip(
-            "Open the report in the web browser without saving it (the dialog stays open)"
+            tr("Open the report in the web browser without saving it (the dialog stays open)")
         )
         self.preview_button.clicked.connect(self._preview)
         buttons.addWidget(self.preview_button)
@@ -2840,7 +2841,7 @@ class ReportDialog(QtWidgets.QDialog):
     def _browse_picture(self, field):
         try:
             path, _filter = QtWidgets.QFileDialog.getOpenFileName(
-                self, "A picture for the report", "", "Pictures (*.png *.jpg *.jpeg *.svg *.gif)"
+                self, tr("A picture for the report"), "", tr("Pictures (*.png *.jpg *.jpeg *.svg *.gif)")
             )
             if path:
                 field.setText(path)
@@ -2850,7 +2851,7 @@ class ReportDialog(QtWidgets.QDialog):
     def _browse(self):
         try:
             path, _filter = QtWidgets.QFileDialog.getSaveFileName(
-                self, "Save the report", self.path_field.text(), "Web page (*.html)"
+                self, tr("Save the report"), self.path_field.text(), tr("Web page (*.html)")
             )
             if path:
                 if not path.lower().endswith((".html", ".htm")):
@@ -2870,12 +2871,16 @@ class ReportDialog(QtWidgets.QDialog):
         None with the reason said."""
         studies = self.chosen()
         if not studies:
-            self.message.setText("Tick at least one study.")
+            self.message.setText(tr("Tick at least one study."))
             return None
-        for key, name in (("logo", "logo"), ("picture", "cover picture")):
+        for key in ("logo", "picture"):
             picture = self.cover()[key]
             if picture and not os.path.isfile(picture):
-                self.message.setText("The %s file was not found: %s" % (name, picture))
+                self.message.setText(
+                    tr("The logo file was not found: {file}", file=picture)
+                    if key == "logo"
+                    else tr("The cover picture file was not found: {file}", file=picture)
+                )
                 return None
         return studies
 
@@ -2887,7 +2892,7 @@ class ReportDialog(QtWidgets.QDialog):
             if studies is None:
                 return
             path = os.path.join(tempfile.gettempdir(), "Fission 180 report preview.html")
-            self.message.setText("Making the preview...")
+            self.message.setText(tr("Making the preview..."))
             QtWidgets.QApplication.processEvents()
             self.previewed = write(
                 self.session,
@@ -2899,15 +2904,15 @@ class ReportDialog(QtWidgets.QDialog):
                 cover=self.cover(),
             )
             open_in_browser(self.previewed)
-            self.message.setText("The preview opened in the web browser (not saved).")
+            self.message.setText(tr("The preview opened in the web browser (not saved)."))
         except Exception as exc:
-            self.message.setText("The preview could not be made: %s" % exc)
+            self.message.setText(tr("The preview could not be made: {error}", error=exc))
             log("report preview not made: %s" % exc)
 
     def _save_now(self, open_after):
         path = self.path_field.text().strip()
         if not path:
-            self.message.setText("Choose where to save the report.")
+            self.message.setText(tr("Choose where to save the report."))
             return
         if not path.lower().endswith((".html", ".htm")):
             path += ".html"
@@ -2915,7 +2920,7 @@ class ReportDialog(QtWidgets.QDialog):
         if studies is None:
             return
         try:
-            self.message.setText("Writing the report...")
+            self.message.setText(tr("Writing the report..."))
             QtWidgets.QApplication.processEvents()
             self.written = write(
                 self.session,
@@ -2927,7 +2932,7 @@ class ReportDialog(QtWidgets.QDialog):
                 cover=self.cover(),
             )
         except Exception as exc:
-            self.message.setText("The report could not be saved: %s" % exc)
+            self.message.setText(tr("The report could not be saved: {error}", error=exc))
             log("report not saved: %s" % exc)
             return
         if open_after:
@@ -3037,8 +3042,11 @@ def _convergence_picture(session, study, folder, size):
         path = os.path.join(folder, "convergence.png")
         chart.grab().save(path)
         chart.deleteLater()
-        unit = " (%s)" % data["unit"] if data.get("unit") else ""
-        return [("Convergence: %s%s at each solve" % (data["title"], unit), path)]
+        if data.get("unit"):
+            words = tr("Convergence: {result} ({unit}) at each solve", result=data["title"], unit=data["unit"])
+        else:
+            words = tr("Convergence: {result} at each solve", result=data["title"])
+        return [(words, path)]
     except Exception as exc:
         warn("report: the convergence plot left out: %s" % exc)
         return []
@@ -3080,7 +3088,7 @@ def _setup_picture(session, study, folder, size):
             session._redraw()
         except Exception as exc:
             warn("report: %s" % exc)
-    return [("Loads and constraints", path)] if os.path.isfile(path) else []
+    return [(tr("Loads and constraints"), path)] if os.path.isfile(path) else []
 
 
 def _show_study_glyphs(glyphs, study):
@@ -3203,7 +3211,7 @@ def _draw_legend(path, info):
         for _value, text, pos in info.get("ticks", []):
             y = top + height - pos * height
             painter.drawText(QtCore.QPointF(left + 24, y + 4), text)
-        painter.drawText(QtCore.QPointF(left, top + height + 16), "Min %s" % info["min_text"])
+        painter.drawText(QtCore.QPointF(left, top + height + 16), tr("Min {value}", value=info["min_text"]))
     finally:
         painter.end()
     image.save(path)
@@ -3219,7 +3227,7 @@ class _SolveHere:
         self.timer.setInterval(150)
         self.timer.timeout.connect(self._poll)
         self.timer.start()
-        self._say("Solving: %s" % self.job.message)
+        self._say(tr("Solving: {stage}", stage=self.job.message))
 
     def _say(self, text):
         legend = self.session.legend
@@ -3235,7 +3243,7 @@ class _SolveHere:
         try:
             state = self.job.poll()
             if state == "running":
-                self._say("Solving: %s" % self.job.message)
+                self._say(tr("Solving: {stage}", stage=self.job.message))
                 return
             self.timer.stop()
             OPEN["solve"] = None

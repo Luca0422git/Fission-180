@@ -1,0 +1,3380 @@
+# Fission 180 in Chinese (Simplified) (简体中文): drawing.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: zh-CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/drawing.py
+msgid "A detail view cannot be broken: break its parent instead."
+msgstr "局部放大图无法断开：请改为断开其父视图。"
+
+#: fission180/drawing.py
+msgid "A radius or a diameter is measured on a circle or an arc."
+msgstr "半径或直径只能在圆或圆弧上测量。"
+
+#: fission180/drawing.py
+#: fission180/drawing_core.py
+msgctxt "view"
+msgid "Bottom"
+msgstr "仰视图"
+
+#: fission180/drawing.py
+#: fission180/drawing_sheets.py
+msgid "Choose ASME or ISO."
+msgstr "选择 ASME 或 ISO。"
+
+#: fission180/drawing.py
+msgid "Choose Full, Slice or Distance."
+msgstr "选择“完整”、“切片”或“距离”。"
+
+#: fission180/drawing.py
+msgid "Choose mm or in."
+msgstr "选择 mm 或 in。"
+
+#: fission180/drawing.py
+msgid "Click a circle or an arc for a centre mark."
+msgstr "单击圆或圆弧以添加中心标记。"
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "Click at least two points for the cut line."
+msgstr "请至少单击两个点以绘制剖切线。"
+
+#: fission180/drawing.py
+msgid "Click both points on the part: the break takes out what lies between them, and both ends of the part stay."
+msgstr "两个点都要单击在零件上：断裂会去掉两点之间的部分，保留零件的两端。"
+
+#: fission180/drawing.py
+msgid "Click two different edges or points: that was the same one twice."
+msgstr "请单击两个不同的边或点：两次单击的是同一个对象。"
+
+#: fission180/drawing.py
+msgid "Click two different edges: that was the same edge twice."
+msgstr "请单击两条不同的边：两次单击的是同一条边。"
+
+#: fission180/drawing.py
+msgid "Click two different points along the view to break it."
+msgstr "沿视图单击两个不同的点以将其断开。"
+
+#: fission180/drawing.py
+msgid "Click two straight edges that run side by side."
+msgstr "单击两条并排的直边。"
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "Click two straight edges."
+msgstr "单击两条直边。"
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Full"
+msgstr "完整"
+
+#: fission180/drawing.py
+msgid "Isometric (bottom left)"
+msgstr "等轴测（左下）"
+
+#: fission180/drawing.py
+msgid "Isometric (bottom right)"
+msgstr "等轴测（右下）"
+
+#: fission180/drawing.py
+msgid "Isometric (top left)"
+msgstr "等轴测（左上）"
+
+#: fission180/drawing.py
+msgid "Isometric (top right)"
+msgstr "等轴测（右上）"
+
+#: fission180/drawing.py
+#: fission180/drawing_core.py
+msgctxt "view"
+msgid "Left"
+msgstr "左视图"
+
+#: fission180/drawing.py
+msgid "Make the circle bigger: drag away from its centre."
+msgstr "请放大圆：从圆心向外拖动。"
+
+#: fission180/drawing.py
+msgid "Move off the edge to the side the view should stand on, then click."
+msgstr "从边移向新视图所在的一侧，然后单击。"
+
+#: fission180/drawing.py
+msgid "Nothing is shown: show a body, or choose Full Assembly."
+msgstr "未显示任何内容：请显示一个实体，或选择“完整装配体”。"
+
+#: fission180/drawing.py
+msgid "Pick a straight edge of the view (the line has no length)."
+msgstr "选择视图的一条直边（该线没有长度）。"
+
+#: fission180/drawing.py
+msgid "Pick an edge of a base, projected or auxiliary view seen square (not an isometric, section or detail view)."
+msgstr "选择基础视图、投影视图或辅助视图中正对显示的边（不能是等轴测视图、剖视图或局部放大图）。"
+
+#: fission180/drawing.py
+msgid "Pick the bodies or components to draw (tick them in the list)."
+msgstr "选择要绘制的实体或零部件（在列表中勾选）。"
+
+#: fission180/drawing.py
+msgctxt "section view"
+msgid "Slice"
+msgstr "切片"
+
+#: fission180/drawing.py
+msgid "That edge or point is not on the view any more: click it again."
+msgstr "该边或点已不在视图上：请重新单击。"
+
+#: fission180/drawing.py
+msgid "The circle shows nothing of the part: put it over the part's lines."
+msgstr "圆内没有零件的任何部分：请将其放在零件的线条上。"
+
+#: fission180/drawing.py
+msgid "The cut line does not cross the part: draw it across the part (a section view shows what the line cuts)."
+msgstr "剖切线未穿过零件：请使其横穿零件（剖视图显示该线剖开的内容）。"
+
+#: fission180/drawing.py
+#: fission180/drawing_pdf_export.py
+msgid "The PDF could not be written to {path}."
+msgstr "无法将 PDF 写入 {path}。"
+
+#: fission180/drawing.py
+msgid "The scale of a view must be more than 0."
+msgstr "视图的比例必须大于 0。"
+
+#: fission180/drawing.py
+msgid "The section line has no length: click two different points."
+msgstr "剖切线没有长度：请单击两个不同的点。"
+
+#: fission180/drawing.py
+msgid "The text size must be more than 0."
+msgstr "文本大小必须大于 0。"
+
+#: fission180/drawing.py
+msgid "The view is still being drawn: try again in a moment."
+msgstr "视图仍在绘制：请稍后重试。"
+
+#: fission180/drawing.py
+msgid "The view shows no components."
+msgstr "该视图未显示任何零部件。"
+
+#: fission180/drawing.py
+msgid "There is already a {side} view of that view."
+msgstr "该视图已有一个{side}。"
+
+#: fission180/drawing.py
+msgid "There is nothing to draw yet: the design has no solid bodies. Make a body first, then make the drawing."
+msgstr "还没有可绘制的内容：设计中没有实心体。请先创建实体，再创建工程图。"
+
+#: fission180/drawing.py
+msgid "There is nothing to draw: pick at least one body."
+msgstr "没有可绘制的内容：请至少选择一个实体。"
+
+#: fission180/drawing.py
+msgid "These edges are not parallel: a centreline goes between two edges that run side by side."
+msgstr "这两条边不平行：中心线位于两条并排的边之间。"
+
+#: fission180/drawing.py
+msgid "These edges are parallel: they never meet. Click two edges at an angle."
+msgstr "这两条边平行，不会相交：请单击两条成角度的边。"
+
+#: fission180/drawing.py
+msgid "These two edges lie on the same line, so there is no middle between them: click two edges that run side by side."
+msgstr "这两条边位于同一条直线上，两者之间没有中间位置：请单击两条并排的边。"
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "This drawing already has a parts list."
+msgstr "此工程图已有明细栏。"
+
+#: fission180/drawing.py
+msgid "This view is already broken: remove its break first (Delete)."
+msgstr "此视图已断开：请先移除其断裂（按 Del）。"
+
+#: fission180/drawing.py
+msgid "Two points of the cut line are the same: click different points."
+msgstr "剖切线有两个点相同：请单击不同的点。"
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "Type how far behind the cut the section shows (more than 0)."
+msgstr "输入剖视图显示剖切面后方的深度（大于 0）。"
+
+#: fission180/drawing.py
+msgid "Type some text: a text note cannot be empty."
+msgstr "请输入文本：文本注释不能为空。"
+
+#: fission180/drawing.py
+msgid "{n} dimension measured straight across the view cannot be shown at this angle: hidden until the view is turned by a multiple of 90 degrees again."
+msgid_plural "{n} dimensions measured straight across the view cannot be shown at this angle: hidden until the view is turned by a multiple of 90 degrees again."
+msgstr[0] "有 {n} 个沿视图水平或竖直方向测量的尺寸无法在此角度下显示：在视图再次旋转到 90 度的倍数之前将隐藏。"
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "{view} already has the letter {letter}: choose another."
+msgstr "{view} 已使用字母 {letter}：请选择其他字母。"
+
+#: fission180/drawing_annot.py
+msgid "Arc Length"
+msgstr "弧长"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Datum"
+msgstr "基准"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Feature Control Frame"
+msgstr "几何公差框格"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Hole and Thread Note"
+msgstr "孔和螺纹注释"
+
+#: fission180/drawing_annot.py
+msgid "Hole Tags"
+msgstr "孔标签"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Leader"
+msgstr "引线"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Ordinate Dimension"
+msgstr "坐标尺寸"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Revision Cloud"
+msgstr "修订云线"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Revision Marker"
+msgstr "修订标记"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_pcb_ui.py
+#: fission180/prefs_core.py
+msgid "Sketch"
+msgstr "草图"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Surface Texture"
+msgstr "表面结构"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Welding Symbol"
+msgstr "焊接符号"
+
+#: fission180/drawing_annot_core.py
+msgid "Angularity"
+msgstr "倾斜度"
+
+#: fission180/drawing_annot_core.py
+msgid "Arrow side"
+msgstr "箭头侧"
+
+#: fission180/drawing_annot_core.py
+msgctxt "surface texture symbol"
+msgid "Basic"
+msgstr "基本"
+
+#: fission180/drawing_annot_core.py
+msgid "Bevel groove"
+msgstr "单边 V 形坡口"
+
+#: fission180/drawing_annot_core.py
+msgid "Both sides"
+msgstr "两侧"
+
+#: fission180/drawing_annot_core.py
+msgid "Circular Runout"
+msgstr "圆跳动"
+
+#: fission180/drawing_annot_core.py
+msgid "Circularity"
+msgstr "圆度"
+
+#: fission180/drawing_annot_core.py
+msgid "Concentricity"
+msgstr "同轴度"
+
+#: fission180/drawing_annot_core.py
+msgid "Cylindricity"
+msgstr "圆柱度"
+
+#: fission180/drawing_annot_core.py
+msgctxt "kind of weld"
+msgid "Fillet"
+msgstr "角焊缝"
+
+#: fission180/drawing_annot_core.py
+msgid "Flatness"
+msgstr "平面度"
+
+#: fission180/drawing_annot_core.py
+msgid "Least material (L)"
+msgstr "最小实体（L）"
+
+#: fission180/drawing_annot_core.py
+msgid "Material removal prohibited"
+msgstr "不允许去除材料"
+
+#: fission180/drawing_annot_core.py
+msgid "Material removal required"
+msgstr "要求去除材料"
+
+#: fission180/drawing_annot_core.py
+msgid "Maximum material (M)"
+msgstr "最大实体（M）"
+
+#: fission180/drawing_annot_core.py
+msgid "Other side"
+msgstr "非箭头侧"
+
+#: fission180/drawing_annot_core.py
+msgid "Parallelism"
+msgstr "平行度"
+
+#: fission180/drawing_annot_core.py
+msgid "Perpendicularity"
+msgstr "垂直度"
+
+#: fission180/drawing_annot_core.py
+msgid "Plug / slot"
+msgstr "塞焊缝/槽焊缝"
+
+#: fission180/drawing_annot_core.py
+msgctxt "geometric tolerance"
+msgid "Position"
+msgstr "位置度"
+
+#: fission180/drawing_annot_core.py
+msgid "Profile of a Line"
+msgstr "线轮廓度"
+
+#: fission180/drawing_annot_core.py
+msgid "Profile of a Surface"
+msgstr "面轮廓度"
+
+#: fission180/drawing_annot_core.py
+msgctxt "kind of weld"
+msgid "Spot"
+msgstr "点焊缝"
+
+#: fission180/drawing_annot_core.py
+msgid "Square groove"
+msgstr "I 形坡口"
+
+#: fission180/drawing_annot_core.py
+msgid "Straightness"
+msgstr "直线度"
+
+#: fission180/drawing_annot_core.py
+#: fission180/form_entries.py
+#: fission180/generative_panels.py
+#: fission180/generative_ui.py
+msgid "Symmetry"
+msgstr "对称"
+
+#: fission180/drawing_annot_core.py
+msgid "Total Runout"
+msgstr "全跳动"
+
+#: fission180/drawing_annot_core.py
+msgid "U groove"
+msgstr "U 形坡口"
+
+#: fission180/drawing_annot_core.py
+msgid "V groove"
+msgstr "V 形坡口"
+
+#: fission180/drawing_annot_ui.py
+msgid "(the measured value)"
+msgstr "（测量值）"
+
+#: fission180/drawing_annot_ui.py
+msgid "A cloud round what changed, with its revision's letter"
+msgstr "圈出更改处的云线，带修订字母"
+
+#: fission180/drawing_annot_ui.py
+msgid "A datum is named with letters (A, B, C...)."
+msgstr "基准用字母命名（A、B、C...）。"
+
+#: fission180/drawing_annot_ui.py
+msgid "A datum letter on a feature's edge"
+msgstr "特征边上的基准字母"
+
+#: fission180/drawing_annot_ui.py
+msgid "A geometric tolerance (GD&T) with its datums"
+msgstr "带基准的几何公差（GD&T）"
+
+#: fission180/drawing_annot_ui.py
+msgid "A surface finish symbol (roughness, lay)"
+msgstr "表面结构符号（粗糙度、纹理方向）"
+
+#: fission180/drawing_annot_ui.py
+msgid "A triangle with a revision letter next to what changed"
+msgstr "在更改处旁边放置带修订字母的三角形"
+
+#: fission180/drawing_annot_ui.py
+msgid "A weld's type, side, size and length on its joint"
+msgstr "在接头上标注焊缝的类型、所在侧、尺寸和长度"
+
+#: fission180/drawing_annot_ui.py
+msgid "All around"
+msgstr "全周"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_settings_ui.py
+msgid "Alternate precision"
+msgstr "换算单位精度"
+
+#: fission180/drawing_annot_ui.py
+msgid "Alternate units ({other})"
+msgstr "换算单位（{other}）"
+
+#: fission180/drawing_annot_ui.py
+msgid "An arrow on an edge and a note"
+msgstr "指向边的箭头和注释"
+
+#: fission180/drawing_annot_ui.py
+msgid "An isometric view cannot be dimensioned."
+msgstr "等轴测视图无法标注尺寸。"
+
+#: fission180/drawing_annot_ui.py
+msgid "An isometric view cannot be dimensioned: pick a front, top or side view."
+msgstr "等轴测视图无法标注尺寸：请选择主视图、俯视图或侧视图。"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_menu_ui.py
+msgid "Annotation"
+msgstr "注释"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Arc Length Dimension"
+msgstr "弧长尺寸"
+
+#: fission180/drawing_annot_ui.py
+msgid "As the drawing (hidden)"
+msgstr "与工程图相同（隐藏）"
+
+#: fission180/drawing_annot_ui.py
+msgid "As the drawing (shown)"
+msgstr "与工程图相同（显示）"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Baseline Dimension"
+msgstr "基线尺寸"
+
+#: fission180/drawing_annot_ui.py
+msgid "Basic (in a box, no tolerance)"
+msgstr "理论正确尺寸（带方框，无公差）"
+
+#: fission180/drawing_annot_ui.py
+msgid "Basis"
+msgstr "基准制"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Chain Dimension"
+msgstr "连续尺寸"
+
+#: fission180/drawing_annot_ui.py
+msgid "Change the dimension's text and tolerance; it shows on the sheet. OK keeps it."
+msgstr "更改尺寸的文本和公差；图纸会显示更改。单击“确定”以保留。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Change the fields, then OK."
+msgstr "更改字段，然后单击“确定”。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Change the fields, then OK. Drag it on the sheet to move it."
+msgstr "更改字段，然后单击“确定”。在图纸上拖动可移动它。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Characteristic"
+msgstr "特征符号"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Choose the revision, then OK."
+msgstr "选择修订，然后单击“确定”。"
+
+#: fission180/drawing_annot_ui.py
+msgid "clearance fit"
+msgstr "间隙配合"
+
+#: fission180/drawing_annot_ui.py
+msgid "clearance {least} to {most}"
+msgstr "间隙 {least} 到 {most}"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner or a circle (its centre is used)."
+msgstr "单击角点或圆（使用其圆心）。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner, an edge or a circle of a view."
+msgstr "单击视图的角点、边或圆。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner, an edge or a circle of the same view."
+msgstr "单击同一视图的角点、边或圆。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner, an edge's end or a circle of the same view."
+msgstr "单击同一视图的角点、边的端点或圆。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a horizontal or vertical dimension (make one with Dimension first)."
+msgstr "单击水平或竖直尺寸（请先用“尺寸”创建一个）。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a point other than the one the dimension starts from."
+msgstr "单击与尺寸起点不同的点。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a point to dimension from the origin."
+msgstr "单击要从原点标注的点。"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_ui.py
+msgid "Click a straight edge."
+msgstr "单击一条直边。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an arc (part of a circle): a whole circle takes a diameter."
+msgstr "单击圆弧（圆的一部分）：整圆应标注直径。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an arc of a view."
+msgstr "单击视图的一条圆弧。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an edge of a view for the leader (or empty paper for a frame alone)."
+msgstr "单击视图的一条边以添加引线（或单击图纸空白处仅放置框格）。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an edge of a view."
+msgstr "单击视图的一条边。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an edge, then where it goes, first."
+msgstr "请先单击一条边，再单击放置位置。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an existing linear dimension, near the end to start from."
+msgstr "单击现有的线性尺寸，靠近作为起点的一端。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click on an edge of a view (the {title} attaches to it)."
+msgstr "单击视图的一条边（{title}会附着到该边）。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click one corner of the area that changed."
+msgstr "单击更改区域的一个角点。"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the edge of a hole (a circle) on a view."
+msgstr "单击视图上孔的边（圆）。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the edge of the joint (the arrow points at it)."
+msgstr "单击接头的边（箭头指向该边）。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the first of two straight edges."
+msgstr "单击两条直边中的第一条。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the next point to dimension; Enter or Esc when done."
+msgstr "单击下一个要标注的点；完成后按 Enter 或 Esc。"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_sketch_core.py
+msgid "Click the opposite corner a little further away."
+msgstr "请在稍远处单击对角点。"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the opposite corner."
+msgstr "单击对角点。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the origin: a corner, an edge's end or a circle's centre of a view."
+msgstr "单击原点：视图的角点、边的端点或圆心。"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+#: fission180/tips/solid.py
+msgid "Click the second edge."
+msgstr "单击第二条边。"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_sketch_ui.py
+#: fission180/tips/electronics.py
+msgid "Click where it goes."
+msgstr "单击放置位置。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the datum's box goes."
+msgstr "单击基准框格的位置。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the frame goes."
+msgstr "单击框格的位置。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the marker goes (next to what changed)."
+msgstr "单击标记的位置（更改处旁边）。"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click where the note goes."
+msgstr "单击注释的位置。"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click where the reference line starts."
+msgstr "单击基准线的起点。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the symbol goes (on the edge, or away from it for a leader)."
+msgstr "单击符号的位置（在边上，或离开边以使用引线）。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the text goes, then type it."
+msgstr "单击文本的位置，然后输入文本。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Composite (a second row)"
+msgstr "复合（第二行）"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Datum Identifier"
+msgstr "基准标识符"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_ui.py
+#: fission180/electronics_pcb_dimension.py
+#: fission180/electronics_pcb_ui.py
+msgid "Dimension"
+msgstr "尺寸"
+
+#: fission180/drawing_annot_ui.py
+msgid "Dimensions from one end of an existing dimension, stacked"
+msgstr "从现有尺寸的一端开始标注，尺寸层叠排列"
+
+#: fission180/drawing_annot_ui.py
+msgid "Dimensions one after the other, on the line of an existing dimension"
+msgstr "在现有尺寸所在的线上依次标注尺寸"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/plastic_advice_ui.py
+msgid "Display"
+msgstr "显示"
+
+#: fission180/drawing_annot_ui.py
+msgid "Distances from one origin, each value at the end of a leader"
+msgstr "从一个原点测量距离，数值位于各引线末端"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Edge Extension"
+msgstr "边延长线"
+
+#: fission180/drawing_annot_ui.py
+msgid "Edges extended. Click two more edges, or Enter / Esc."
+msgstr "边已延伸。再单击两条边，或按 Enter / Esc。"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_menu_ui.py
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_marks.py
+msgid "Edit Dimension"
+msgstr "编辑尺寸"
+
+#: fission180/drawing_annot_ui.py
+msgid "Extend two edges to where they meet (a rounded corner's sharp corner)"
+msgstr "将两条边延伸到相交处（圆角处的尖角点）"
+
+#: fission180/drawing_annot_ui.py
+msgid "Field weld"
+msgstr "现场焊接"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_dims_core.py
+#: fission180/hardware_ui.py
+#: fission180/hole_ui.py
+msgctxt "fit of a hole and a shaft"
+msgid "Fit"
+msgstr "配合"
+
+#: fission180/drawing_annot_ui.py
+msgid "Fit type"
+msgstr "配合类型"
+
+#: fission180/drawing_annot_ui.py
+msgid "Hole class"
+msgstr "孔公差带"
+
+#: fission180/drawing_annot_ui.py
+msgid "Insert the {name} sign"
+msgstr "插入{name}符号"
+
+#: fission180/drawing_annot_ui.py
+msgid "interference fit"
+msgstr "过盈配合"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "surface texture: the direction of the tool marks"
+msgid "Lay"
+msgstr "纹理方向"
+
+#: fission180/drawing_annot_ui.py
+msgid "Leading zeros"
+msgstr "前导零"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_pcb_editor.py
+#: fission180/electronics_pcb_tools.py
+msgid "Length"
+msgstr "长度"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "tolerance"
+msgid "Lower"
+msgstr "下偏差"
+
+#: fission180/drawing_annot_ui.py
+msgid "Material condition"
+msgstr "实体状态"
+
+#: fission180/drawing_annot_ui.py
+msgid "Measured"
+msgstr "测量值"
+
+#: fission180/drawing_annot_ui.py
+msgid "Move out and click where the dimension goes."
+msgstr "向外移动并单击尺寸的位置。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Move up or down (x) or sideways (y) and click where the value goes."
+msgstr "上下移动（x）或左右移动（y），然后单击数值的位置。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Note"
+msgstr "注释"
+
+#: fission180/drawing_annot_ui.py
+msgid "Override value"
+msgstr "替代值"
+
+#: fission180/drawing_annot_ui.py
+msgid "Pick from the same view as the origin."
+msgstr "从原点所在的同一视图中选择。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Placed. Click another arc, or Enter / Esc."
+msgstr "已放置。单击另一条圆弧，或按 Enter / Esc。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Placed. Click the next point; Enter or Esc when done."
+msgstr "已放置。单击下一个点；完成后按 Enter 或 Esc。"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/measure_ui.py
+#: fission180/prefs_core.py
+msgid "Precision"
+msgstr "精度"
+
+#: fission180/drawing_annot_ui.py
+msgid "Primary datum"
+msgstr "第一基准"
+
+#: fission180/drawing_annot_ui.py
+msgid "Reference (in parentheses)"
+msgstr "参考尺寸（带括号）"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_core.py
+#: fission180/electronics_sch_panels.py
+#: fission180/simulation_results_core.py
+msgid "Revision"
+msgstr "修订"
+
+#: fission180/drawing_annot_ui.py
+msgid "Roughness"
+msgstr "粗糙度"
+
+#: fission180/drawing_annot_ui.py
+msgid "Secondary datum"
+msgstr "第二基准"
+
+#: fission180/drawing_annot_ui.py
+msgid "Select one dimension on the sheet (or double-click it)."
+msgstr "在图纸上选择一个尺寸（或双击它）。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Shaft class"
+msgstr "轴公差带"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+msgid "Side"
+msgstr "侧"
+
+#: fission180/drawing_annot_ui.py
+msgid "Symbol"
+msgstr "符号"
+
+#: fission180/drawing_annot_ui.py
+msgid "Symbols"
+msgstr "符号"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "welding symbol: the note at its end"
+msgid "Tail"
+msgstr "尾部"
+
+#: fission180/drawing_annot_ui.py
+msgid "Tertiary datum"
+msgstr "第三基准"
+
+#: fission180/drawing_annot_ui.py
+msgid "Text after"
+msgstr "后置文本"
+
+#: fission180/drawing_annot_ui.py
+msgid "Text before"
+msgstr "前置文本"
+
+#: fission180/drawing_annot_ui.py
+msgid "That dimension's end is not a point Fission 180 can measure from."
+msgstr "Fission 180 无法从该尺寸的端点开始测量。"
+
+#: fission180/drawing_annot_ui.py
+msgid "The Dimension dialog of the selected dimension (or double-click it)"
+msgstr "打开所选尺寸的“尺寸”对话框（或双击该尺寸）"
+
+#: fission180/drawing_annot_ui.py
+msgid "The length along an arc"
+msgstr "沿圆弧的长度"
+
+#: fission180/drawing_annot_ui.py
+msgid "The note is placed. Click the next hole, or Enter / Esc to finish."
+msgstr "注释已放置。单击下一个孔，或按 Enter / Esc 完成。"
+
+#: fission180/drawing_annot_ui.py
+msgid "This dimension follows its points by itself: drag it to move its value, Delete to remove it."
+msgstr "此尺寸会自动跟随其测量点：拖动可移动数值，按 Del 可移除。"
+
+#: fission180/drawing_annot_ui.py
+msgid "This dimension is the"
+msgstr "此尺寸为"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/flatpattern_ui.py
+#: fission180/form_entries.py
+#: fission180/form_modify.py
+msgid "Tolerance"
+msgstr "公差"
+
+#: fission180/drawing_annot_ui.py
+msgid "Tolerance precision"
+msgstr "公差精度"
+
+#: fission180/drawing_annot_ui.py
+msgid "Trailing zeros"
+msgstr "尾随零"
+
+#: fission180/drawing_annot_ui.py
+msgid "transition fit"
+msgstr "过渡配合"
+
+#: fission180/drawing_annot_ui.py
+msgid "Type a number for the lower tolerance (like 0.1 or -0.05)."
+msgstr "输入下偏差的数值（如 0.1 或 -0.05）。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Type a number for the upper tolerance (like 0.1 or -0.05)."
+msgstr "输入上偏差的数值（如 0.1 或 -0.05）。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the datum's letter."
+msgstr "输入基准字母。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the leader's text (or Cancel)."
+msgstr "输入引线的文本（或单击“取消”）。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the tolerance as a number (like 0.1) in row 2."
+msgstr "在第 2 行输入公差数值（如 0.1）。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the tolerance as a number (like 0.1)."
+msgstr "输入公差数值（如 0.1）。"
+
+#: fission180/drawing_annot_ui.py
+msgid "Units ({unit})"
+msgstr "单位（{unit}）"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "tolerance"
+msgid "Upper"
+msgstr "上偏差"
+
+#: fission180/drawing_annot_ui.py
+msgid "Weld"
+msgstr "焊接"
+
+#: fission180/drawing_annot_ui.py
+msgid "What a hole or thread is (size, depth, thread, count), on its edge"
+msgstr "在孔或螺纹的边上标注其信息（尺寸、深度、螺纹、数量）"
+
+#: fission180/drawing_annot_ui.py
+msgid "{dimension} placed. Click the next point, or Enter / Esc."
+msgstr "已放置{dimension}。单击下一个点，或按 Enter / Esc。"
+
+#: fission180/drawing_annot_ui.py
+msgid "{field} (row 2)"
+msgstr "{field}（第 2 行）"
+
+#: fission180/drawing_annot_ui.py
+msgid "{hole}/{shaft} at {size}: hole {hole_min} to {hole_max}, shaft {shaft_min} to {shaft_max}"
+msgstr "{size} 的 {hole}/{shaft}：孔 {hole_min} 到 {hole_max}，轴 {shaft_min} 到 {shaft_max}"
+
+#: fission180/drawing_annot_ui.py
+msgid "⌀ (a round zone)"
+msgstr "⌀（圆形公差带）"
+
+#: fission180/drawing_arrange.py
+msgid "Choose Stack or Align."
+msgstr "选择“堆叠”或“对齐”。"
+
+#: fission180/drawing_arrange.py
+msgid "Closer than {least} mm the values would touch the lines: type more."
+msgstr "小于 {least} mm 时数值会碰到尺寸线：请输入更大的值。"
+
+#: fission180/drawing_arrange.py
+msgid "it has no dimension line to move"
+msgstr "它没有可移动的尺寸线"
+
+#: fission180/drawing_arrange.py
+msgid "The base must be a length or an angle (not a radius or diameter)."
+msgstr "基准尺寸必须是长度或角度（不能是半径或直径）。"
+
+#: fission180/drawing_arrange_core.py
+msgid "an angle and a length cannot be arranged together"
+msgstr "角度和长度无法一起排列"
+
+#: fission180/drawing_arrange_core.py
+msgid "it is not about the same corner as the base dimension"
+msgstr "它与基准尺寸不属于同一角点"
+
+#: fission180/drawing_arrange_core.py
+msgid "it is not parallel to the base dimension"
+msgstr "它与基准尺寸不平行"
+
+#: fission180/drawing_arrange_core.py
+msgid "These dimensions overlap along the line, so they cannot stand on one line: choose Stack, or leave out the ones that overlap."
+msgstr "这些尺寸沿线重叠，无法放在同一条线上：请选择“堆叠”，或排除重叠的尺寸。"
+
+#: fission180/drawing_arrange_ui.py
+#: fission180/ribbon_config.py
+msgid "Arrange Dimensions"
+msgstr "排列尺寸"
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click a base dimension, then the ones to arrange with it."
+msgstr "单击基准尺寸，然后单击要与其一起排列的尺寸。"
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click a length or an angle dimension."
+msgstr "单击长度尺寸或角度尺寸。"
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click the base dimension: the one that stays where it is."
+msgstr "单击基准尺寸：它保持原位。"
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click the dimensions to arrange with it."
+msgstr "单击要与其一起排列的尺寸。"
+
+#: fission180/drawing_arrange_ui.py
+msgid "Space dimensions evenly from a base dimension, or put them on one line"
+msgstr "从基准尺寸开始均匀排列尺寸，或将其放在同一条线上"
+
+#: fission180/drawing_arrange_ui.py
+#: fission180/form_entries.py
+#: fission180/parameters.py
+#: fission180/pattern_sizes.py
+msgid "Spacing"
+msgstr "间距"
+
+#: fission180/drawing_arrange_ui.py
+msgid "Stack"
+msgstr "堆叠"
+
+#: fission180/drawing_arrange_ui.py
+msgid "{count} arranged. Click more, or one again to let it go."
+msgstr "已排列 {count} 个。继续单击可添加，再次单击某个尺寸可将其排除。"
+
+#: fission180/drawing_breakout.py
+msgid "A breakout goes on a base or projected view (not on a section, detail or broken view)."
+msgstr "局部剖视图只能用于基础视图或投影视图（不能用于剖视图、局部放大图或断裂视图）。"
+
+#: fission180/drawing_breakout.py
+msgid "A breakout needs a view seen square on (front, top, side), not an isometric one."
+msgstr "局部剖视图需要正对的视图（主视图、俯视图、侧视图），不能是等轴测视图。"
+
+#: fission180/drawing_breakout.py
+msgid "An exploded view takes no breakout: make the breakout on a view of the design as it is (Representation: Model)."
+msgstr "爆炸视图不能使用局部剖视图：请在显示设计原样的视图上创建（“表示形式”为“模型”）。"
+
+#: fission180/drawing_breakout.py
+msgid "Click at least three points around the area to break out."
+msgstr "请围绕要剖开的区域至少单击三个点。"
+
+#: fission180/drawing_breakout.py
+#: fission180/drawing_exploded.py
+msgid "The view shows no parts."
+msgstr "该视图未显示任何零件。"
+
+#: fission180/drawing_breakout.py
+msgid "This view has a breakout already: double-click it to change or remove it."
+msgstr "此视图已有局部剖视图：双击它可更改或移除。"
+
+#: fission180/drawing_breakout.py
+#: fission180/drawing_breakout_ui.py
+msgid "Type how deep the breakout goes (more than 0)."
+msgstr "输入局部剖视图的深度（大于 0）。"
+
+#: fission180/drawing_breakout_ui.py
+msgid "A breakout needs a front, top or side view."
+msgstr "局部剖视图需要主视图、俯视图或侧视图。"
+
+#: fission180/drawing_breakout_ui.py
+#: fission180/ribbon_config.py
+msgid "Breakout Section View"
+msgstr "局部剖视图"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Change the depth, then OK."
+msgstr "更改深度，然后单击“确定”。"
+
+#: fission180/drawing_breakout_ui.py
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+msgid "Click a base or projected view."
+msgstr "单击基础视图或投影视图。"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click at least three points around the area."
+msgstr "请围绕该区域至少单击三个点。"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click more points, or the first point again (or Enter) to close it."
+msgstr "继续单击更多点，或再次单击第一个点（或按 Enter）以闭合边界。"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click the points of a boundary around what should show inside."
+msgstr "单击各点绘制边界，圈出要显示内部的区域。"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click the view and a closed boundary first."
+msgstr "请先单击视图并绘制封闭边界。"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click the view to break out."
+msgstr "单击要局部剖切的视图。"
+
+#: fission180/drawing_breakout_ui.py
+#: fission180/drawing_dims_core.py
+msgid "Default"
+msgstr "默认"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Depth ({unit})"
+msgstr "深度（{unit}）"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Edit Breakout"
+msgstr "编辑局部剖视图"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Half the depth of the parts the view shows"
+msgstr "视图所示零件深度的一半"
+
+#: fission180/drawing_breakout_ui.py
+msgid "How deep the cut goes from the front of the parts"
+msgstr "从零件正面算起的剖切深度"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Remove Breakout"
+msgstr "移除局部剖视图"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Take material away inside a boundary on a view, to show what lies inside"
+msgstr "在视图上移除边界内的材料，以显示内部结构"
+
+#: fission180/drawing_breakout_ui.py
+msgid "This view has a breakout already: double-click it to change it."
+msgstr "此视图已有局部剖视图：双击它可更改。"
+
+#: fission180/drawing_configtable.py
+msgid "The design has no configured column {columns}."
+msgstr "设计中没有可配置的列 {columns}。"
+
+#: fission180/drawing_configtable.py
+msgid "This design has no configurations: CONFIGURE > Create Configured Design makes them."
+msgstr "此设计没有配置：可使用“配置 > 创建可配置设计”创建。"
+
+#: fission180/drawing_configtable_ui.py
+msgid "A row for each configuration of the design, with the columns you pick"
+msgstr "设计的每个配置一行，并包含所选的列"
+
+#: fission180/drawing_configtable_ui.py
+msgid "Change the columns, then OK."
+msgstr "更改列，然后单击“确定”。"
+
+#: fission180/drawing_configtable_ui.py
+#: fission180/drawing_ui.py
+msgid "Click where the table goes first."
+msgstr "请先单击表格的位置。"
+
+#: fission180/drawing_configtable_ui.py
+#: fission180/drawing_holetable_ui.py
+msgid "Click where the table's top left corner goes."
+msgstr "单击表格左上角的位置。"
+
+#: fission180/drawing_configtable_ui.py
+msgid "Tick what the table shows; drag a line to change the order"
+msgstr "勾选表格要显示的内容；拖动行可更改顺序"
+
+#: fission180/drawing_configuration.py
+msgid "Choose the configuration on the base view."
+msgstr "请在基础视图上选择配置。"
+
+#: fission180/drawing_configuration.py
+msgid "This view has a breakout: remove it first (double-click inside it), then choose the configuration."
+msgstr "此视图有局部剖视图：请先将其移除（在其内部双击），再选择配置。"
+
+#: fission180/drawing_core.py
+msgid "A field needs a name, a caption, X, Y, width, height and text size."
+msgstr "字段需要名称、说明文字、X、Y、宽度、高度和文本大小。"
+
+#: fission180/drawing_core.py
+msgid "A field's name has letters, digits and _ only: \"{key}\"."
+msgstr "字段名称只能包含字母、数字和 _：“{key}”。"
+
+#: fission180/drawing_core.py
+msgid "A logo is a PNG or JPEG picture."
+msgstr "徽标必须是 PNG 或 JPEG 图片。"
+
+#: fission180/drawing_core.py
+msgctxt "title block: who approved the drawing"
+msgid "Approved"
+msgstr "批准"
+
+#: fission180/drawing_core.py
+msgctxt "view"
+msgid "Back"
+msgstr "后视图"
+
+#: fission180/drawing_core.py
+msgid "Both picks are at the same point: pick two different places."
+msgstr "两次选择的是同一个点：请选择两个不同的位置。"
+
+#: fission180/drawing_core.py
+msgctxt "title block: who checked the drawing"
+msgid "Checked"
+msgstr "审核"
+
+#: fission180/drawing_core.py
+#: fission180/electronics_sch_panels.py
+#: fission180/versions_ui.py
+msgid "Date"
+msgstr "日期"
+
+#: fission180/drawing_core.py
+msgid "Drawn By"
+msgstr "制图"
+
+#: fission180/drawing_core.py
+msgid "Every field needs a name."
+msgstr "每个字段都需要名称。"
+
+#: fission180/drawing_core.py
+#: fission180/thread_ui.py
+msgid "Full Length"
+msgstr "全长"
+
+#: fission180/drawing_core.py
+#: fission180/electronics_pcb_dialogs.py
+#: fission180/generative_explore.py
+#: fission180/generative_panels.py
+msgid "Material"
+msgstr "材料"
+
+#: fission180/drawing_core.py
+msgctxt "tangent edges: not drawn"
+msgid "Off"
+msgstr "关"
+
+#: fission180/drawing_core.py
+msgid "One of the lines has no length."
+msgstr "其中一条直线没有长度。"
+
+#: fission180/drawing_core.py
+msgid "Pick one or two things for a dimension."
+msgstr "选择一个或两个对象以标注尺寸。"
+
+#: fission180/drawing_core.py
+#: fission180/drawing_ui.py
+msgctxt "of a drawing, like 1:2"
+msgid "Scale"
+msgstr "比例"
+
+#: fission180/drawing_core.py
+msgctxt "of a drawing"
+msgid "Sheet"
+msgstr "图纸"
+
+#: fission180/drawing_core.py
+msgid "That picture is too big for a title block: use one under 1.5 MB."
+msgstr "该图片对标题栏来说过大：请使用小于 1.5 MB 的图片。"
+
+#: fission180/drawing_core.py
+msgid "The field \"{key}\" needs numbers for X, Y, width, height, size."
+msgstr "字段“{key}”的 X、Y、宽度、高度和大小必须是数字。"
+
+#: fission180/drawing_core.py
+msgid "The field \"{key}\" reaches outside the title block ({width} x {height} mm)."
+msgstr "字段“{key}”超出标题栏范围（{width} x {height} mm）。"
+
+#: fission180/drawing_core.py
+msgid "The logo is not a PNG or JPEG picture."
+msgstr "徽标不是 PNG 或 JPEG 图片。"
+
+#: fission180/drawing_core.py
+msgid "The title block's width and height are numbers of millimetres."
+msgstr "标题栏的宽度和高度必须是以毫米为单位的数字。"
+
+#: fission180/drawing_core.py
+msgid "This curve has no simple size: pick its end points instead."
+msgstr "此曲线没有简单的尺寸：请改为选择其端点。"
+
+#: fission180/drawing_core.py
+#: fission180/electronics_sch_panels.py
+#: fission180/simulation_results_panels.py
+msgid "Title"
+msgstr "标题"
+
+#: fission180/drawing_core.py
+msgid "Two fields are named \"{key}\": give each its own name."
+msgstr "有两个字段名为“{key}”：请为它们指定不同的名称。"
+
+#: fission180/drawing_core.py
+#: fission180/drawing_ui.py
+#: fission180/hardware_ui.py
+#: fission180/insert_ui.py
+msgid "Units"
+msgstr "单位"
+
+#: fission180/drawing_core.py
+msgid "Visible and Hidden Edges"
+msgstr "可见边和隐藏边"
+
+#: fission180/drawing_core.py
+msgid "Visible Edges"
+msgstr "可见边"
+
+#: fission180/drawing_cut.py
+msgid "Leave at least one part ticked: the section cuts it."
+msgstr "请至少保留一个勾选的零件：剖视图将剖切它。"
+
+#: fission180/drawing_dims_core.py
+msgid "A symmetric tolerance is the same size both ways (±): give it as a positive number ({size} gives ±{size}), or use Deviation for a lower tolerance of its own."
+msgstr "对称公差在两个方向上大小相同（±）：请输入正数（{size} 表示 ±{size}），或使用“偏差”单独设置下偏差。"
+
+#: fission180/drawing_dims_core.py
+msgid "An angle has no ISO fit: choose another tolerance."
+msgstr "角度没有 ISO 配合：请选择其他公差。"
+
+#: fission180/drawing_dims_core.py
+msgid "Arc length"
+msgstr "弧长"
+
+#: fission180/drawing_dims_core.py
+#: fission180/hole_ui.py
+#: fission180/thread_ui.py
+msgctxt "tolerance class, like H7"
+msgid "Class"
+msgstr "公差带"
+
+#: fission180/drawing_dims_core.py
+msgid "Class and tolerances"
+msgstr "公差带和偏差"
+
+#: fission180/drawing_dims_core.py
+#: fission180/hole_ui.py
+#: fission180/plastic_boss_ui.py
+msgid "Counterbore"
+msgstr "柱形沉头孔"
+
+#: fission180/drawing_dims_core.py
+#: fission180/hole_ui.py
+#: fission180/plastic_boss_ui.py
+msgid "Countersink"
+msgstr "锥形沉头孔"
+
+#: fission180/drawing_dims_core.py
+msgid "Degree"
+msgstr "度"
+
+#: fission180/drawing_dims_core.py
+#: fission180/emboss_ui.py
+#: fission180/hole_ui.py
+#: fission180/parameters.py
+msgid "Depth"
+msgstr "深度"
+
+#: fission180/drawing_dims_core.py
+msgid "Deviation"
+msgstr "偏差"
+
+#: fission180/drawing_dims_core.py
+#: fission180/drawing_fits.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_library_ui.py
+msgid "Hole"
+msgstr "孔"
+
+#: fission180/drawing_dims_core.py
+msgid "Limits"
+msgstr "极限"
+
+#: fission180/drawing_dims_core.py
+msgid "Plus / minus"
+msgstr "正负"
+
+#: fission180/drawing_dims_core.py
+#: fission180/fillet_ui.py
+#: fission180/measure.py
+#: fission180/parameters.py
+msgid "Radius"
+msgstr "半径"
+
+#: fission180/drawing_dims_core.py
+#: fission180/drawing_fits.py
+msgid "Shaft"
+msgstr "轴"
+
+#: fission180/drawing_dims_core.py
+msgctxt "the square sign of a drawing dimension"
+msgid "Square"
+msgstr "正方形"
+
+#: fission180/drawing_dims_core.py
+msgid "The upper tolerance must be above the lower one."
+msgstr "上偏差必须大于下偏差。"
+
+#: fission180/drawing_dims_core.py
+msgid "Type the tolerance (the value after ±)."
+msgstr "输入公差（± 后面的值）。"
+
+#: fission180/drawing_exploded.py
+msgid "An exploded view is a base view (not a section or a detail)."
+msgstr "爆炸视图必须是基础视图（不能是剖视图或局部放大图）。"
+
+#: fission180/drawing_exploded.py
+msgid "An exploded view is drawn from a storyboard of the Animation workspace, and this version of Fission 180 has no Animation workspace yet."
+msgstr "爆炸视图根据“动画”工作空间的故事板绘制，而此版本的 Fission 180 还没有“动画”工作空间。"
+
+#: fission180/drawing_exploded.py
+msgid "deleted configuration"
+msgstr "已删除的配置"
+
+#: fission180/drawing_exploded.py
+msgctxt "the design as it is, in a list of storyboards"
+msgid "Model"
+msgstr "模型"
+
+#: fission180/drawing_exploded.py
+msgid "This design has no storyboard named \"{name}\" (any more). Choose another one, or Model, in the view's dialog."
+msgstr "此设计中没有（或不再有）名为“{name}”的故事板。请在视图的对话框中选择其他故事板或“模型”。"
+
+#: fission180/drawing_exploded.py
+msgid "This design has no storyboard yet. Open the Animation workspace (the workspace button > Animation), move the components apart there (Auto Explode), then come back and choose Exploded View."
+msgstr "此设计还没有故事板。打开“动画”工作空间（工作空间按钮 > 动画），在其中将零部件移开（自动爆炸），然后返回并选择“爆炸视图”。"
+
+#: fission180/drawing_exploded.py
+msgid "This design has no storyboard yet. Open the Animation workspace (the workspace button > Animation), move the components apart there (Auto Explode), then come back and make the drawing."
+msgstr "此设计还没有故事板。打开“动画”工作空间（工作空间按钮 > 动画），在其中将零部件移开（自动爆炸），然后返回并创建工程图。"
+
+#: fission180/drawing_exploded.py
+msgid "This view has a breakout: remove it first (double-click inside it), then choose the storyboard."
+msgstr "此视图有局部剖视图：请先将其移除（在其内部双击），再选择故事板。"
+
+#: fission180/drawing_exploded.py
+msgid "{name} hides every part this view shows, so there is nothing to draw. Show the components again (the eye in the Browser), or choose another storyboard."
+msgstr "“{name}”隐藏了此视图显示的所有零件，因此没有可绘制的内容。请重新显示零部件（使用浏览器中的眼睛图标），或选择其他故事板。"
+
+#: fission180/drawing_export.py
+msgid "A DWG file can only be written by a converter program, and none is installed on this computer: LibreDWG (dxf2dwg), the ODA File Converter or QCAD. Fission 180 writes a DXF instead: AutoCAD and every other DWG program open it. To get DWG files, install one of the three (FreeCAD's Preferences > Import-Export > DWG names its place) and export again."
+msgstr "DWG 文件只能由转换程序写入，而此电脑上未安装任何转换程序：LibreDWG (dxf2dwg)、ODA File Converter 或 QCAD。Fission 180 会改为写入 DXF：AutoCAD 和其他所有 DWG 程序都能打开。要获得 DWG 文件，请安装这三个程序之一（在 FreeCAD 的“首选项 > 导入/导出 > DWG”中指定其位置），然后重新导出。"
+
+#: fission180/drawing_export.py
+msgid "Export DXF instead."
+msgstr "请改为导出 DXF。"
+
+#: fission180/drawing_export.py
+msgid "That is not a table of this drawing."
+msgstr "这不是此工程图中的表格。"
+
+#: fission180/drawing_export_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_configurations_ui.py
+msgid "Export CSV"
+msgstr "导出 CSV"
+
+#: fission180/drawing_export_ui.py
+#: fission180/ribbon_config.py
+msgid "Export DWG"
+msgstr "导出 DWG"
+
+#: fission180/drawing_export_ui.py
+msgid "Export DXF instead"
+msgstr "改为导出 DXF"
+
+#: fission180/drawing_export_ui.py
+#: fission180/drawing_ui.py
+#: fission180/generative_explore.py
+#: fission180/ribbon_config.py
+msgid "Table"
+msgstr "表格"
+
+#: fission180/drawing_export_ui.py
+msgid "That table is no longer on the drawing."
+msgstr "该表格已不在工程图中。"
+
+#: fission180/drawing_export_ui.py
+msgid "The parts list (or a bend table) as a CSV file for a spreadsheet"
+msgstr "将明细栏（或折弯表）保存为 CSV 文件，用于电子表格"
+
+#: fission180/drawing_export_ui.py
+msgid "The sheet as a DWG file (needs a DWG converter program; a DXF otherwise)"
+msgstr "将图纸保存为 DWG 文件（需要 DWG 转换程序；否则保存为 DXF）"
+
+#: fission180/drawing_export_ui.py
+msgid "This drawing has no table to export: make the parts list first (TABLES > Parts List), then Export CSV."
+msgstr "此工程图没有可导出的表格：请先创建明细栏（“表格 > 明细栏”），然后使用“导出 CSV”。"
+
+#: fission180/drawing_fits.py
+msgid "A fit ends with the shaft's class (small letter), like H7/g6."
+msgstr "配合以轴公差带（小写字母）结尾，如 H7/g6。"
+
+#: fission180/drawing_fits.py
+msgid "A fit starts with the hole's class (capital letter), like H7/g6."
+msgstr "配合以孔公差带（大写字母）开头，如 H7/g6。"
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Clearance"
+msgstr "间隙配合"
+
+#: fission180/drawing_fits.py
+msgid "Close running"
+msgstr "紧密转动"
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Force"
+msgstr "重压入"
+
+#: fission180/drawing_fits.py
+msgid "Free running"
+msgstr "自由转动"
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Interference"
+msgstr "过盈配合"
+
+#: fission180/drawing_fits.py
+msgid "ISO fits are tabled for sizes from 0 to {max_size} mm: this size is {size}."
+msgstr "ISO 配合表适用于 0 到 {max_size} mm 的尺寸：此尺寸为 {size}。"
+
+#: fission180/drawing_fits.py
+msgid "IT{grade} is not a grade Fission 180 knows (1 to 16)."
+msgstr "IT{grade} 不是 Fission 180 支持的公差等级（1 到 16）。"
+
+#: fission180/drawing_fits.py
+msgid "IT{grade} is not a grade Fission 180 knows (IT1 to IT16)."
+msgstr "IT{grade} 不是 Fission 180 支持的公差等级（IT1 到 IT16）。"
+
+#: fission180/drawing_fits.py
+msgid "Locational clearance"
+msgstr "定位间隙"
+
+#: fission180/drawing_fits.py
+msgid "Locational interference"
+msgstr "定位过盈"
+
+#: fission180/drawing_fits.py
+msgid "Locational transition"
+msgstr "定位过渡"
+
+#: fission180/drawing_fits.py
+msgid "Locational transition (tighter)"
+msgstr "定位过渡（较紧）"
+
+#: fission180/drawing_fits.py
+msgid "Loose running"
+msgstr "松转动"
+
+#: fission180/drawing_fits.py
+msgid "Medium drive"
+msgstr "中等压入"
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Sliding"
+msgstr "滑动"
+
+#: fission180/drawing_fits.py
+msgid "The {letter} deviation starts above 24 mm (ISO 286): this size is {size}."
+msgstr "{letter} 偏差仅适用于大于 24 mm 的尺寸（ISO 286）：此尺寸为 {size}。"
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Transition"
+msgstr "过渡配合"
+
+#: fission180/drawing_fits.py
+msgid "Type a fit like H7/g6 (hole class / shaft class)."
+msgstr "输入配合，如 H7/g6（孔公差带/轴公差带）。"
+
+#: fission180/drawing_fits.py
+msgid "Type a tolerance class like H7 (hole) or g6 (shaft)."
+msgstr "输入公差带，如 H7（孔）或 g6（轴）。"
+
+#: fission180/drawing_fits.py
+msgid "unknown"
+msgstr "未知"
+
+#: fission180/drawing_fits.py
+msgid "{letter} is not a shaft letter Fission 180 knows."
+msgstr "{letter} 不是 Fission 180 支持的轴公差字母。"
+
+#: fission180/drawing_fits.py
+msgid "{letter} is not a tolerance letter Fission 180 knows (holes {holes}, shafts {shafts})."
+msgstr "{letter} 不是 Fission 180 支持的公差字母（孔 {holes}，轴 {shafts}）。"
+
+#: fission180/drawing_holenote.py
+msgid "That circle is no hole or thread: click the edge of a hole (a circle) on a view, where you look straight into the hole."
+msgstr "该圆不是孔或螺纹：请在正对孔的视图上单击孔的边（圆）。"
+
+#: fission180/drawing_holetable.py
+msgid "This view shows no hole end on: use a view that looks straight into the holes (the Top view of a plate)."
+msgstr "此视图中没有正对的孔：请使用正对孔的视图（例如板的俯视图）。"
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click a corner (or any point) of the same view."
+msgstr "单击同一视图的角点（或任意点）。"
+
+#: fission180/drawing_holetable_ui.py
+#: fission180/drawing_ui.py
+msgid "Click on a view."
+msgstr "单击一个视图。"
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click the origin: the corner X and Y are measured from."
+msgstr "单击原点：X 和 Y 从该角点开始测量。"
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click the view whose holes the table lists (it looks straight into them)."
+msgstr "单击要在表格中列出其孔的视图（须正对这些孔）。"
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click the view, the origin and where the table goes first."
+msgstr "请先单击视图、原点和表格的位置。"
+
+#: fission180/drawing_holetable_ui.py
+#: fission180/ribbon_config.py
+msgid "Hole Table"
+msgstr "孔表"
+
+#: fission180/drawing_holetable_ui.py
+msgid "Hole table with {n} hole. OK to finish."
+msgid_plural "Hole table with {n} holes. OK to finish."
+msgstr[0] "孔表包含 {n} 个孔。单击“确定”完成。"
+
+#: fission180/drawing_holetable_ui.py
+msgid "Place a view first: the hole table lists its holes."
+msgstr "请先放置视图：孔表会列出其中的孔。"
+
+#: fission180/drawing_holetable_ui.py
+msgid "The holes of a view: tags, X and Y from an origin, size and thread"
+msgstr "视图中的孔：标签、相对于原点的 X 和 Y、尺寸和螺纹"
+
+#: fission180/drawing_holetable_ui.py
+msgid "This view shows no hole end on: click a view that looks straight into the holes."
+msgstr "此视图中没有正对的孔：请单击正对孔的视图。"
+
+#: fission180/drawing_late.py
+msgid "Drawing {page}, which follows the design..."
+msgstr "正在绘制随设计更新的 {page}..."
+
+#: fission180/drawing_late.py
+msgid "Stopped: {page} was not drawn to the end, so nothing was written."
+msgstr "已停止：{page} 未绘制完成，因此未写入任何内容。"
+
+#: fission180/drawing_menu_ui.py
+#: fission180/drawing_ui.py
+msgid "Edit Title Block"
+msgstr "编辑标题栏"
+
+#: fission180/drawing_menu_ui.py
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Edit View"
+msgstr "编辑视图"
+
+#: fission180/drawing_menu_ui.py
+msgid "Edit {kind}"
+msgstr "编辑{kind}"
+
+#: fission180/drawing_menu_ui.py
+msgid "Open the dialog of what was right-clicked on the sheet"
+msgstr "打开图纸上右键单击的对象的对话框"
+
+#: fission180/drawing_pdf.py
+msgid "No PDF to merge."
+msgstr "没有要合并的 PDF。"
+
+#: fission180/drawing_pdf.py
+msgid "Object {number} has no end."
+msgstr "对象 {number} 没有结束标记。"
+
+#: fission180/drawing_pdf.py
+msgid "Object {number} is not where the PDF's table says."
+msgstr "对象 {number} 不在 PDF 的表中所指的位置。"
+
+#: fission180/drawing_pdf.py
+msgid "PDF {number} has no page tree."
+msgstr "PDF {number} 没有页面树。"
+
+#: fission180/drawing_pdf.py
+msgid "This PDF has no cross-reference table (startxref missing)."
+msgstr "此 PDF 没有交叉引用表（缺少 startxref）。"
+
+#: fission180/drawing_pdf.py
+msgid "This PDF uses a cross-reference stream: it cannot be merged here."
+msgstr "此 PDF 使用交叉引用流：无法在此处合并。"
+
+#: fission180/drawing_pdf.py
+msgid "This PDF's cross-reference table could not be read."
+msgstr "无法读取此 PDF 的交叉引用表。"
+
+#: fission180/drawing_pdf_export.py
+msgid "cut off"
+msgstr "文件不完整"
+
+#: fission180/drawing_pdf_export.py
+msgid "Stopped: no PDF was written."
+msgstr "已停止：未写入 PDF。"
+
+#: fission180/drawing_pdf_export.py
+msgid "There is no sheet to export."
+msgstr "没有可导出的图纸。"
+
+#: fission180/drawing_pdf_export.py
+msgid "Writing the PDF..."
+msgstr "正在写入 PDF..."
+
+#: fission180/drawing_print_ui.py
+msgctxt "make the sheet smaller, to the paper"
+msgid "Fit"
+msgstr "适合纸张"
+
+#: fission180/drawing_print_ui.py
+msgid "Fit makes the sheet smaller: nothing can be measured on the paper at its scale then. 1:1 keeps the size and leaves out what does not fit."
+msgstr "“适合纸张”会缩小图纸：此时无法在纸上按比例测量。1:1 保持大小不变，放不下的部分不打印。"
+
+#: fission180/drawing_print_ui.py
+#: fission180/ribbon_config.py
+msgid "Print"
+msgstr "打印"
+
+#: fission180/drawing_print_ui.py
+msgid "Print the drawing's sheets at their real size (Ctrl+P)"
+msgstr "按实际大小打印工程图的图纸（Ctrl+P）"
+
+#: fission180/drawing_print_ui.py
+msgid "Sent {n} sheet to the printer, made smaller to fit ({percent} %)."
+msgid_plural "Sent {n} sheets to the printer, made smaller to fit ({percent} %)."
+msgstr[0] "已将 {n} 张图纸发送到打印机，并缩小以适合纸张（{percent}%）。"
+
+#: fission180/drawing_print_ui.py
+msgid "Sent {n} sheet to the printer."
+msgid_plural "Sent {n} sheets to the printer."
+msgstr[0] "已将 {n} 张图纸发送到打印机。"
+
+#: fission180/drawing_print_ui.py
+msgid "The drawing could not be printed: {error}"
+msgstr "无法打印工程图：{error}"
+
+#: fission180/drawing_print_ui.py
+msgid "The drawing opens in your PDF viewer: press Ctrl+P there and choose Actual size (100 %) to print it 1:1."
+msgstr "工程图会在 PDF 阅读器中打开：在其中按 Ctrl+P，并选择“实际大小”（100%），即可按 1:1 打印。"
+
+#: fission180/drawing_print_ui.py
+msgid "The printer cannot be used now: look whether it is on and connected, or choose another."
+msgstr "打印机当前无法使用：请检查是否已开机并连接，或选择其他打印机。"
+
+#: fission180/drawing_print_ui.py
+msgid "The printer stopped after {n} sheet."
+msgid_plural "The printer stopped after {n} sheets."
+msgstr[0] "打印机在打印 {n} 张图纸后停止。"
+
+#: fission180/drawing_print_ui.py
+msgid "The sheet is {width} x {height} mm, the paper {paper_width} x {paper_height} mm."
+msgstr "图纸为 {width} x {height} mm，纸张为 {paper_width} x {paper_height} mm。"
+
+#: fission180/drawing_print_ui.py
+msgid "There is no such sheet to print: look at the page range."
+msgstr "没有要打印的图纸：请检查页面范围。"
+
+#: fission180/drawing_print_ui.py
+msgid "{sheet} cannot be drawn: open it once."
+msgstr "无法绘制 {sheet}：请先打开一次该图纸。"
+
+#: fission180/drawing_revisions.py
+msgid "This sheet already has a revision table: double-click it to edit."
+msgstr "此图纸已有修订表：双击可编辑。"
+
+#: fission180/drawing_revisions_ui.py
+msgid "Add Revision"
+msgstr "添加修订"
+
+#: fission180/drawing_revisions_ui.py
+msgctxt "who made the revision, a table's heading"
+msgid "BY"
+msgstr "更改人"
+
+#: fission180/drawing_revisions_ui.py
+msgid "Click a row first."
+msgstr "请先单击一行。"
+
+#: fission180/drawing_revisions_ui.py
+msgid "DATE"
+msgstr "日期"
+
+#: fission180/drawing_revisions_ui.py
+msgid "Delete Row"
+msgstr "删除行"
+
+#: fission180/drawing_revisions_ui.py
+msgid "DESCRIPTION"
+msgstr "说明"
+
+#: fission180/drawing_revisions_ui.py
+msgctxt "revision, a table's heading"
+msgid "REV"
+msgstr "REV"
+
+#: fission180/drawing_revisions_ui.py
+#: fission180/ribbon_config.py
+msgid "Revision Table"
+msgstr "修订表"
+
+#: fission180/drawing_revisions_ui.py
+msgid "The sheet's revisions: what changed, when and by whom"
+msgstr "图纸的修订：更改内容、日期和更改人"
+
+#: fission180/drawing_revisions_ui.py
+msgid "Type into the rows; Add Revision for a new one. OK keeps the table."
+msgstr "在行中输入；单击“添加修订”可新建一行。单击“确定”以保留表格。"
+
+#: fission180/drawing_settings.py
+msgid "Choose a line width between {low} and {high} mm (it is measured on the paper)."
+msgstr "请选择 {low} 到 {high} mm 之间的线宽（按纸面尺寸计算）。"
+
+#: fission180/drawing_settings.py
+msgid "Choose a text height between {low} and {high} mm (it is measured on the paper)."
+msgstr "请选择 {low} 到 {high} mm 之间的文本高度（按纸面尺寸计算）。"
+
+#: fission180/drawing_settings.py
+msgid "Choose first angle or third angle."
+msgstr "请选择第一角或第三角。"
+
+#: fission180/drawing_settings.py
+msgid "First angle"
+msgstr "第一角"
+
+#: fission180/drawing_settings.py
+msgid "Lay dimensions out by the standard, Aligned or Level."
+msgstr "尺寸布置方式请选择“按标准”、“对齐”或“水平”。"
+
+#: fission180/drawing_settings.py
+msgid "The line width is a number of millimetres."
+msgstr "线宽必须是以毫米为单位的数字。"
+
+#: fission180/drawing_settings.py
+msgid "The text height is a number of millimetres."
+msgstr "文本高度必须是以毫米为单位的数字。"
+
+#: fission180/drawing_settings.py
+msgid "Third angle"
+msgstr "第三角"
+
+#: fission180/drawing_settings.py
+msgid "{given} is no fraction of an inch: choose one of {fractions}."
+msgstr "{given} 不是可用的英寸分数：请选择以下之一：{fractions}。"
+
+#: fission180/drawing_settings.py
+msgid "{given} is no precision: choose one of {precisions}."
+msgstr "{given} 不是可用的精度：请选择以下之一：{precisions}。"
+
+#: fission180/drawing_settings_ui.py
+msgid "1 3/8 instead of 1.375. A dimension's own precision goes first."
+msgstr "用 1 3/8 代替 1.375。尺寸自身的精度优先。"
+
+#: fission180/drawing_settings_ui.py
+msgid "Aligned with the line (ISO)"
+msgstr "与尺寸线对齐（ISO）"
+
+#: fission180/drawing_settings_ui.py
+msgid "Alternate units in brackets ({other})"
+msgstr "括号中显示换算单位（{other}）"
+
+#: fission180/drawing_settings_ui.py
+#: fission180/prefs_core.py
+msgid "Angular precision"
+msgstr "角度精度"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (aligned)"
+msgstr "按标准（对齐）"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (first angle)"
+msgstr "按标准（第一角）"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (level)"
+msgstr "按标准（水平）"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (third angle)"
+msgstr "按标准（第三角）"
+
+#: fission180/drawing_settings_ui.py
+msgid "Chosen when the drawing was made. A sheet's standard and size: right-click the sheet's tab > Sheet Settings."
+msgstr "在创建工程图时已选定。要更改图纸的标准和大小：右键单击图纸的选项卡并选择“图纸设置”。"
+
+#: fission180/drawing_settings_ui.py
+msgid "Decimal"
+msgstr "小数"
+
+#: fission180/drawing_settings_ui.py
+msgid "Default (up to {count} decimals)"
+msgstr "默认（最多 {count} 位小数）"
+
+#: fission180/drawing_settings_ui.py
+msgid "Dimension text"
+msgstr "尺寸文本"
+
+#: fission180/drawing_settings_ui.py
+msgid "For every sheet of this drawing. A dimension's own settings go first."
+msgstr "适用于此工程图的所有图纸。尺寸自身的设置优先。"
+
+#: fission180/drawing_settings_ui.py
+msgid "Fractions to {fraction}"
+msgstr "分数，精确到 {fraction}"
+
+#: fission180/drawing_settings_ui.py
+#: fission180/electronics_fab_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Inches"
+msgstr "英寸"
+
+#: fission180/drawing_settings_ui.py
+msgid "Large (5 mm)"
+msgstr "大（5 mm）"
+
+#: fission180/drawing_settings_ui.py
+msgid "Leading zeros (0.5)"
+msgstr "前导零（0.5）"
+
+#: fission180/drawing_settings_ui.py
+msgid "Level, in the line (ASME)"
+msgstr "水平，位于尺寸线中（ASME）"
+
+#: fission180/drawing_settings_ui.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+msgid "Line width"
+msgstr "线宽"
+
+#: fission180/drawing_settings_ui.py
+msgid "Linear precision"
+msgstr "线性精度"
+
+#: fission180/drawing_settings_ui.py
+msgid "Medium (3.5 mm)"
+msgstr "中（3.5 mm）"
+
+#: fission180/drawing_settings_ui.py
+msgid "Of visible edges; hidden and other thin lines are half as wide."
+msgstr "适用于可见边；隐藏边和其他细线的宽度为其一半。"
+
+#: fission180/drawing_settings_ui.py
+msgid "Small (2.5 mm)"
+msgstr "小（2.5 mm）"
+
+#: fission180/drawing_settings_ui.py
+msgid "Standard, units"
+msgstr "标准、单位"
+
+#: fission180/drawing_settings_ui.py
+msgid "Text height"
+msgstr "文本高度"
+
+#: fission180/drawing_settings_ui.py
+msgid "Text height, decimals, units and line widths of the whole drawing"
+msgstr "整个工程图的文本高度、小数位数、单位和线宽"
+
+#: fission180/drawing_settings_ui.py
+msgid "Trailing zeros (2.50)"
+msgstr "尾随零（2.50）"
+
+#: fission180/drawing_settings_ui.py
+msgid "Units after the value (12 {units})"
+msgstr "数值后显示单位（12 {units}）"
+
+#: fission180/drawing_settings_ui.py
+msgid "Use these for new drawings too"
+msgstr "新建工程图时也使用这些设置"
+
+#: fission180/drawing_sheets.py
+#: fission180/drawing_sheets_ui.py
+msgid "A drawing keeps at least one sheet: delete the whole drawing in the browser (Drawings folder) instead."
+msgstr "工程图至少要保留一张图纸：请改为在浏览器的“工程图”文件夹中删除整个工程图。"
+
+#: fission180/drawing_sheets.py
+msgid "Another sheet of this drawing is called {name}."
+msgstr "此工程图中已有名为 {name} 的图纸。"
+
+#: fission180/drawing_sheets.py
+msgid "Give the sheet a name."
+msgstr "请为图纸指定名称。"
+
+#: fission180/drawing_sheets.py
+msgid "That file is not a picture that can be read: {reason}"
+msgstr "无法将该文件作为图片读取：{reason}"
+
+#: fission180/drawing_sheets.py
+msgid "{standard} has no {sheet} sheet: choose one of {sizes}."
+msgstr "{standard} 没有 {sheet} 图纸：请选择以下之一：{sizes}。"
+
+#: fission180/drawing_sheets_ui.py
+msgid "A new empty sheet in this drawing (also the + of the sheet bar)"
+msgstr "在此工程图中新建空白图纸（也可单击图纸栏的 +）"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+#: fission180/electronics_sch_ui.py
+msgid "Delete Sheet"
+msgstr "删除图纸"
+
+#: fission180/drawing_sheets_ui.py
+msgid "Delete the active sheet and everything on it"
+msgstr "删除当前图纸及其中的所有内容"
+
+#: fission180/drawing_sheets_ui.py
+msgid "Document Settings..."
+msgstr "文档设置..."
+
+#: fission180/drawing_sheets_ui.py
+msgid "Move Sheet"
+msgstr "移动图纸"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+#: fission180/electronics_sch_ui.py
+msgid "New Sheet"
+msgstr "新建图纸"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+#: fission180/electronics_sch_ui.py
+msgid "Rename Sheet"
+msgstr "重命名图纸"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+msgid "Sheet Settings"
+msgstr "图纸设置"
+
+#: fission180/drawing_sheets_ui.py
+msgid "Sheet Settings..."
+msgstr "图纸设置..."
+
+#: fission180/drawing_sheets_ui.py
+msgid "Sheet {number}: right-click for more"
+msgstr "图纸 {number}：右键单击可查看更多选项"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/drawing_ui.py
+#: fission180/electronics_sch_ui.py
+msgid "Sheets"
+msgstr "图纸"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/drawing_ui.py
+#: fission180/gear_ui.py
+#: fission180/hardware_ui.py
+msgctxt "a norm, like ISO or ASME"
+msgid "Standard"
+msgstr "标准"
+
+#: fission180/drawing_sheets_ui.py
+msgid "The sheet is smaller now: move {objects} onto it (MODIFY > Move)."
+msgstr "图纸已变小：请将 {objects} 移到图纸上（“修改 > 移动”）。"
+
+#: fission180/drawing_sheets_ui.py
+msgid "{name} ({w} x {h} mm)"
+msgstr "{name}（{w} x {h} mm）"
+
+#: fission180/drawing_sketch_core.py
+msgid "The circle's radius must be more than 0."
+msgstr "圆的半径必须大于 0。"
+
+#: fission180/drawing_sketch_core.py
+msgid "The line's two ends are the same point."
+msgstr "直线的两个端点是同一个点。"
+
+#: fission180/drawing_sketch_core.py
+msgid "The text height is between 0.5 and 100 mm."
+msgstr "文本高度必须在 0.5 到 100 mm 之间。"
+
+#: fission180/drawing_sketch_core.py
+msgid "Type the text first."
+msgstr "请先输入文本。"
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+#: fission180/electronics_pcb_ui.py
+msgid "Circle"
+msgstr "圆"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click a point of the circle or type its diameter."
+msgstr "单击圆上的一点或输入直径。"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click a shape to take it away"
+msgstr "单击要移除的形状"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click a shape, then where that point of it goes"
+msgstr "单击一个形状，然后单击该点的新位置"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click its next point or type its length. Enter or Esc ends the line."
+msgstr "单击下一个点或输入长度。按 Enter 或 Esc 结束直线。"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click on a shape of this sketch."
+msgstr "单击此草图的一个形状。"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click one corner of the rectangle."
+msgstr "单击矩形的一个角点。"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the centre of the circle."
+msgstr "单击圆心。"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the centre, then a point of the circle"
+msgstr "单击圆心，然后单击圆上的一点"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the opposite corner, or type the width, Tab, the height."
+msgstr "单击对角点，或输入宽度，按 Tab，再输入高度。"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the points of a line one after the other; Enter or Esc ends it"
+msgstr "依次单击直线的各点；按 Enter 或 Esc 结束"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the shape to move."
+msgstr "单击要移动的形状。"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the shape to take away."
+msgstr "单击要移除的形状。"
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the view to draw on, or an empty place of the sheet."
+msgstr "单击要在其上绘制的视图，或单击图纸的空白处。"
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_sch_tools.py
+msgid "Click two opposite corners"
+msgstr "单击两个对角点"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click where the line starts."
+msgstr "单击直线的起点。"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Draw lines, rectangles, circles and texts on the sheet or on a view"
+msgstr "在图纸或视图上绘制直线、矩形、圆和文本"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Nothing is drawn yet: draw something, or Cancel."
+msgstr "尚未绘制任何内容：请绘制内容，或单击“取消”。"
+
+#: fission180/drawing_sketch_ui.py
+msgid "OK keeps the sketch, Cancel throws the changes away."
+msgstr "单击“确定”以保留草图，单击“取消”以放弃更改。"
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+msgid "Rectangle"
+msgstr "矩形"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Type the text below, then click where it starts"
+msgstr "在下方输入文本，然后单击其起始位置"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Type the text, then click where it starts."
+msgstr "输入文本，然后单击其起始位置。"
+
+#: fission180/drawing_templates.py
+msgid "A template's name cannot have {signs} in it."
+msgstr "模板名称不能包含 {signs}。"
+
+#: fission180/drawing_templates.py
+msgid "Blank sheet (frame only)"
+msgstr "空白图纸（仅图框）"
+
+#: fission180/drawing_templates.py
+msgid "Fission 180 title block"
+msgstr "Fission 180 标题栏"
+
+#: fission180/drawing_templates.py
+msgid "Give the template a name of its own."
+msgstr "请为模板指定自己的名称。"
+
+#: fission180/drawing_templates.py
+msgid "The template {name} cannot be read: {error}"
+msgstr "无法读取模板 {name}：{error}"
+
+#: fission180/drawing_templates_ui.py
+msgid "A name for this template"
+msgstr "此模板的名称"
+
+#: fission180/drawing_templates_ui.py
+msgid "Add Field"
+msgstr "添加字段"
+
+#: fission180/drawing_templates_ui.py
+msgid "Caption"
+msgstr "说明文字"
+
+#: fission180/drawing_templates_ui.py
+msgid "Click a field first."
+msgstr "请先单击一个字段。"
+
+#: fission180/drawing_templates_ui.py
+msgid "Delete Field"
+msgstr "删除字段"
+
+#: fission180/drawing_templates_ui.py
+msgctxt "of a title block"
+msgid "Field"
+msgstr "字段"
+
+#: fission180/drawing_templates_ui.py
+msgid "Fission 180's"
+msgstr "Fission 180 自带"
+
+#: fission180/drawing_templates_ui.py
+msgid "Lay out a title block of your own and save it as a template for new drawings"
+msgstr "布置自定义标题栏，并将其保存为模板，用于新建工程图"
+
+#: fission180/drawing_templates_ui.py
+msgid "Lay out the title block's fields; save it as a template for new drawings"
+msgstr "布置标题栏的字段；可保存为模板，用于新建工程图"
+
+#: fission180/drawing_templates_ui.py
+#: fission180/ribbon_config.py
+msgid "New Drawing Template"
+msgstr "新建工程图模板"
+
+#: fission180/drawing_templates_ui.py
+#: fission180/manufacture_templates_ui.py
+msgid "Save as Template"
+msgstr "另存为模板"
+
+#: fission180/drawing_templates_ui.py
+msgid "Saved: Create Drawing's Template list offers {name}."
+msgstr "已保存：可在“创建工程图”的“模板”列表中选择 {name}。"
+
+#: fission180/drawing_templates_ui.py
+msgctxt "how high a field's letters are"
+msgid "Text"
+msgstr "文字高度"
+
+#: fission180/drawing_templates_ui.py
+msgid "This sheet has no title block (a blank sheet): make the drawing with a title block to lay one out."
+msgstr "此图纸没有标题栏（空白图纸）：要布置标题栏，请创建带标题栏的工程图。"
+
+#: fission180/drawing_templates_ui.py
+#: fission180/ribbon_config.py
+msgid "Title Block Layout"
+msgstr "标题栏布局"
+
+#: fission180/drawing_templates_ui.py
+msgid "Type into the fields: the title block follows. OK keeps it."
+msgstr "在字段中输入：标题栏会随之更新。单击“确定”以保留。"
+
+#: fission180/drawing_tools.py
+msgid "A centre mark pattern takes circles: click round edges."
+msgstr "中心标记阵列需要圆：请单击圆形边。"
+
+#: fission180/drawing_tools.py
+msgid "Balloon {old} has no row in the parts list."
+msgstr "零件序号 {old} 在明细栏中没有对应的行。"
+
+#: fission180/drawing_tools.py
+msgid "Click at least two holes of the pattern."
+msgstr "请至少单击阵列中的两个孔。"
+
+#: fission180/drawing_tools.py
+msgid "Item numbers start at 1."
+msgstr "编号从 1 开始。"
+
+#: fission180/drawing_tools.py
+msgid "That balloon numbers no parts-list row."
+msgstr "该零件序号未对应明细栏中的任何行。"
+
+#: fission180/drawing_tools.py
+msgid "There is no parts list to renumber."
+msgstr "没有可重新编号的明细栏。"
+
+#: fission180/drawing_tools.py
+msgid "These holes lie neither on one line nor on one circle: click the holes of one pattern (three or more for a circle)."
+msgstr "这些孔既不在一条直线上，也不在一个圆上：请单击同一阵列的孔（圆形排列需要三个或更多）。"
+
+#: fission180/drawing_tools_ui.py
+msgid "A pattern is in one view: click holes of the same view."
+msgstr "阵列必须在同一视图中：请单击同一视图的孔。"
+
+#: fission180/drawing_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "Align Balloons"
+msgstr "对齐零件序号"
+
+#: fission180/drawing_tools_ui.py
+msgid "Balloon {old} is {new} now. Click the balloon that gets number {number}; Enter or Esc when done."
+msgstr "零件序号 {old} 现在是 {new}。单击要使用编号 {number} 的零件序号；完成后按 Enter 或 Esc。"
+
+#: fission180/drawing_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "Center Mark Pattern"
+msgstr "中心标记阵列"
+
+#: fission180/drawing_tools_ui.py
+msgid "Centre marks on the holes of a pattern and the line or circle through them"
+msgstr "为阵列中的孔添加中心标记，并绘制穿过各孔的直线或圆"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click a view to turn first."
+msgstr "请先单击要旋转的视图。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click a view, a table, a text note or a balloon."
+msgstr "单击视图、表格、文本注释或零件序号。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click at least two balloons first."
+msgstr "请先至少单击两个零件序号。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click at least two holes of the pattern first."
+msgstr "请先至少单击阵列中的两个孔。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click on a balloon."
+msgstr "单击一个零件序号。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click on a round edge (a hole)."
+msgstr "单击一条圆形边（孔）。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the balloon that gets number {number}; Enter or Esc when done."
+msgstr "单击要使用编号 {number} 的零件序号；完成后按 Enter 或 Esc。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the balloons to line up, then press Enter."
+msgstr "单击要对齐的零件序号，然后按 Enter。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the holes of one pattern (round edges), then Enter."
+msgstr "单击同一阵列的孔（圆形边），然后按 Enter。"
+
+#: fission180/drawing_tools_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the point to move from."
+msgstr "单击移动的基点。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the views to turn, then type the angle (counter-clockwise)."
+msgstr "单击要旋转的视图，然后输入角度（逆时针）。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click what to move first."
+msgstr "请先单击要移动的对象。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click what to move: views, the parts list, text or balloons."
+msgstr "单击要移动的对象：视图、明细栏、文本或零件序号。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click where that point goes."
+msgstr "单击该点的新位置。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Give balloons other item numbers; the parts list sorts to them"
+msgstr "为零件序号指定其他编号；明细栏会相应重新排序"
+
+#: fission180/drawing_tools_ui.py
+msgid "Line balloons up on one level or upright line"
+msgstr "将零件序号对齐在一条水平线或竖直线上"
+
+#: fission180/drawing_tools_ui.py
+msgid "Lined up (horizontal). OK keeps it."
+msgstr "已对齐（水平）。单击“确定”以保留。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Lined up (vertical). OK keeps it."
+msgstr "已对齐（竖直）。单击“确定”以保留。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Move to where their line goes and click."
+msgstr "移到对齐线的位置并单击。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Move views, the parts list, text or balloons by two clicks or typed distances"
+msgstr "通过两次单击或输入距离来移动视图、明细栏、文本或零件序号"
+
+#: fission180/drawing_tools_ui.py
+msgid "Moved. OK keeps it; type other distances to change it."
+msgstr "已移动。单击“确定”以保留；输入其他距离可更改。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Nothing is lined up yet: click two or more balloons, press Enter, then click where their line goes."
+msgstr "尚未对齐任何对象：请单击两个或多个零件序号，按 Enter，然后单击对齐线的位置。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Nothing was moved yet: press Enter and click two points, or type the distances."
+msgstr "尚未移动任何对象：按 Enter 并单击两个点，或输入距离。"
+
+#: fission180/drawing_tools_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "Number"
+msgstr "编号"
+
+#: fission180/drawing_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "Renumber"
+msgstr "重新编号"
+
+#: fission180/drawing_tools_ui.py
+msgid "Renumber changes the parts list's item numbers: make the parts list first (TABLES > Parts List)."
+msgstr "“重新编号”用于更改明细栏的编号：请先创建明细栏（“表格 > 明细栏”）。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Rotate turns views: click a view."
+msgstr "“旋转”用于旋转视图：请单击一个视图。"
+
+#: fission180/drawing_tools_ui.py
+msgid "There are no balloons on this sheet yet (TABLES > Parts List adds them)."
+msgstr "此图纸上还没有零件序号（可使用“表格 > 明细栏”添加）。"
+
+#: fission180/drawing_tools_ui.py
+msgid "Turn views on the sheet by an angle"
+msgstr "将图纸上的视图旋转一定角度"
+
+#: fission180/drawing_tools_ui.py
+msgid "{count} picked. Click more holes, then Enter."
+msgstr "已选择 {count} 个。继续单击更多孔，然后按 Enter。"
+
+#: fission180/drawing_tools_ui.py
+msgid "{count} picked. Click more, or press Enter and click the point to move from (or type the distances)."
+msgstr "已选择 {count} 个。继续单击更多对象，或按 Enter 并单击移动的基点（或输入距离）。"
+
+#: fission180/drawing_tools_ui.py
+msgid "{count} picked. Click more, then press Enter."
+msgstr "已选择 {count} 个。继续单击更多对象，然后按 Enter。"
+
+#: fission180/drawing_track.py
+msgid "A dimension on {sheets} is hidden: what it measured is gone from the part. Undo brings it back."
+msgid_plural "{n} dimensions on {sheets} are hidden: what they measured is gone from the part. Undo brings them back."
+msgstr[0] "{sheets} 上有 {n} 个尺寸已隐藏：其测量的对象已不在零件上。使用“撤销”可恢复。"
+
+#: fission180/drawing_track.py
+msgid "A view on {sheets} is hidden: the part it showed was deleted. Undo brings it back."
+msgid_plural "{n} views on {sheets} are hidden: the part they showed was deleted. Undo brings them back."
+msgstr[0] "{sheets} 上有 {n} 个视图已隐藏：其显示的零件已删除。使用“撤销”可恢复。"
+
+#: fission180/drawing_ui.py
+msgid "A centre line midway between two parallel edges"
+msgstr "两条平行边正中间的中心线"
+
+#: fission180/drawing_ui.py
+msgid "A circle of a view, drawn larger"
+msgstr "将视图中的圆形区域放大绘制"
+
+#: fission180/drawing_ui.py
+msgid "A dimension measures within one view: pick from the same view."
+msgstr "尺寸只能在一个视图内测量：请从同一视图中选择。"
+
+#: fission180/drawing_ui.py
+msgid "A distance along the picked edge or points"
+msgstr "沿所选边或点的距离"
+
+#: fission180/drawing_ui.py
+msgid "A drawing of this design: views, dimensions and a title block on a sheet"
+msgstr "此设计的工程图：图纸上的视图、尺寸和标题栏"
+
+#: fission180/drawing_ui.py
+msgid "A horizontal or vertical distance"
+msgstr "水平或竖直距离"
+
+#: fission180/drawing_ui.py
+msgid "A note on the sheet: click two corners, then type"
+msgstr "图纸上的注释：单击两个角点，然后输入"
+
+#: fission180/drawing_ui.py
+msgid "A numbered balloon pointing at a component (needs the parts list)"
+msgstr "指向零部件的零件序号（需要明细栏）"
+
+#: fission180/drawing_ui.py
+msgid "A parts list of the components a view shows, with balloons"
+msgstr "视图所示零部件的明细栏，带零件序号"
+
+#: fission180/drawing_ui.py
+msgid "A picture of your own in the title block (PNG, JPEG...)"
+msgstr "标题栏中的自定义图片（PNG、JPEG...）"
+
+#: fission180/drawing_ui.py
+msgid "A view of the design taken apart: an animation storyboard's end"
+msgstr "设计处于分解状态的视图：动画故事板结束时的状态"
+
+#: fission180/drawing_ui.py
+msgid "A view square to a slanted edge: its face's true shape"
+msgstr "正对倾斜边的视图：显示其所在面的真实形状"
+
+#: fission180/drawing_ui.py
+msgid "Active (follows the design)"
+msgstr "当前（随设计更新）"
+
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Aligned"
+msgstr "旋转剖"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+#: fission180/sketch_tools_ui.py
+msgid "Aligned Dimension"
+msgstr "对齐尺寸"
+
+#: fission180/drawing_ui.py
+msgid "All Sheets"
+msgstr "所有图纸"
+
+#: fission180/drawing_ui.py
+msgid "An exploded drawing: the design as a storyboard of the Animation workspace ends"
+msgstr "爆炸工程图：“动画”工作空间的故事板结束时的设计状态"
+
+#: fission180/drawing_ui.py
+msgid "An isometric view cannot be dimensioned: its lengths are drawn shorter than they are. Dimension a front, top or side view."
+msgstr "等轴测视图无法标注尺寸：其中的长度绘制得比实际短。请在主视图、俯视图或侧视图上标注。"
+
+#: fission180/drawing_ui.py
+#: fission180/parameters.py
+#: fission180/ribbon_config.py
+msgid "Angular Dimension"
+msgstr "角度尺寸"
+
+#: fission180/drawing_ui.py
+msgid "Automatic (base, projected, iso)"
+msgstr "自动（基础、投影、等轴测）"
+
+#: fission180/drawing_ui.py
+msgid "Automatic Views"
+msgstr "自动视图"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Auxiliary View"
+msgstr "辅助视图"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Balloon"
+msgstr "零件序号"
+
+#: fission180/drawing_ui.py
+msgid "Balloon {item} placed. Click the next component, or Enter / Esc."
+msgstr "已放置零件序号 {item}。单击下一个零部件，或按 Enter / Esc。"
+
+#: fission180/drawing_ui.py
+msgid "Balloons number the parts list's rows: make the parts list first (TABLES > Parts List)."
+msgstr "零件序号对应明细栏的行：请先创建明细栏（“表格 > 明细栏”）。"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Base View"
+msgstr "基础视图"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Break View"
+msgstr "断裂视图"
+
+#: fission180/drawing_ui.py
+msgid "By the standard"
+msgstr "按标准"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Center Mark"
+msgstr "中心标记"
+
+#: fission180/drawing_ui.py
+msgid "Center marks"
+msgstr "中心标记"
+
+#: fission180/drawing_ui.py
+#: fission180/loft_ui.py
+#: fission180/ribbon_config.py
+#: fission180/surface_ui.py
+msgid "Centerline"
+msgstr "中心线"
+
+#: fission180/drawing_ui.py
+msgid "Centreline added. Click two more edges, or Enter / Esc."
+msgstr "已添加中心线。再单击两条边，或按 Enter / Esc。"
+
+#: fission180/drawing_ui.py
+msgid "Change the gap, then OK."
+msgstr "更改间隙，然后单击“确定”。"
+
+#: fission180/drawing_ui.py
+msgid "Change the options, then OK."
+msgstr "更改选项，然后单击“确定”。"
+
+#: fission180/drawing_ui.py
+msgid "Change the selected view (or double-click a view)"
+msgstr "更改所选视图（或双击视图）"
+
+#: fission180/drawing_ui.py
+msgid "Change the text, then OK."
+msgstr "更改文本，然后单击“确定”。"
+
+#: fission180/drawing_ui.py
+msgid "Choose where the file goes."
+msgstr "选择文件的保存位置。"
+
+#: fission180/drawing_ui.py
+#: fission180/electronics_board3d_ui.py
+#: fission180/render_panels.py
+msgid "Choose..."
+msgstr "选择..."
+
+#: fission180/drawing_ui.py
+msgid "Click a circle or an arc."
+msgstr "单击圆或圆弧。"
+
+#: fission180/drawing_ui.py
+msgid "Click a second point away from the first one."
+msgstr "请单击与第一个点不同的第二个点。"
+
+#: fission180/drawing_ui.py
+msgid "Click a straight edge of a view."
+msgstr "单击视图的一条直边。"
+
+#: fission180/drawing_ui.py
+msgid "Click a straight edge of a view: the new view looks square to it."
+msgstr "单击视图的一条直边：新视图将正对该边。"
+
+#: fission180/drawing_ui.py
+msgid "Click a straight edge, then click where the view goes."
+msgstr "单击一条直边，然后单击视图的位置。"
+
+#: fission180/drawing_ui.py
+msgid "Click an arc or a circle."
+msgstr "单击圆弧或圆。"
+
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+msgid "Click an edge of a component on a view."
+msgstr "在视图上单击零部件的一条边。"
+
+#: fission180/drawing_ui.py
+msgid "Click an edge, a circle, or a point; Esc when done."
+msgstr "单击边、圆或点；完成后按 Esc。"
+
+#: fission180/drawing_ui.py
+msgid "Click circles or arcs on the views; Enter or Esc when done."
+msgstr "单击视图上的圆或圆弧；完成后按 Enter 或 Esc。"
+
+#: fission180/drawing_ui.py
+msgid "Click more points to bend the line, or Enter (or move away from the view) and click to place the section view."
+msgstr "继续单击更多点可使剖切线转折，或按 Enter（或从视图移开）并单击以放置剖视图。"
+
+#: fission180/drawing_ui.py
+msgid "Click on a circle or an arc."
+msgstr "单击圆或圆弧。"
+
+#: fission180/drawing_ui.py
+msgid "Click on an edge of a component."
+msgstr "单击零部件的一条边。"
+
+#: fission180/drawing_ui.py
+msgid "Click on an edge, a circle or a point of a view."
+msgstr "单击视图的边、圆或点。"
+
+#: fission180/drawing_ui.py
+msgid "Click the centre of the detail circle."
+msgstr "单击局部放大圆的圆心。"
+
+#: fission180/drawing_ui.py
+msgid "Click the circle's centre and size, then place the detail."
+msgstr "单击圆心并确定圆的大小，然后放置局部放大图。"
+
+#: fission180/drawing_ui.py
+msgid "Click the first corner of the text box."
+msgstr "单击文本框的第一个角点。"
+
+#: fission180/drawing_ui.py
+msgid "Click the first of two edges that run side by side."
+msgstr "单击两条并排的边中的第一条。"
+
+#: fission180/drawing_ui.py
+msgid "Click the opposite corner (or drag to it)."
+msgstr "单击对角点（或拖动到该点）。"
+
+#: fission180/drawing_ui.py
+msgid "Click the second point or edge."
+msgstr "单击第二个点或第二条边。"
+
+#: fission180/drawing_ui.py
+msgid "Click the view and the two ends of the break first."
+msgstr "请先单击视图和断裂的两端。"
+
+#: fission180/drawing_ui.py
+msgid "Click the view to break."
+msgstr "单击要断开的视图。"
+
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the view to cut."
+msgstr "单击要剖切的视图。"
+
+#: fission180/drawing_ui.py
+msgid "Click the view to project from."
+msgstr "单击要从中投影的视图。"
+
+#: fission180/drawing_ui.py
+msgid "Click the view to take the detail from."
+msgstr "单击要从中生成局部放大图的视图。"
+
+#: fission180/drawing_ui.py
+msgid "Click the view whose components the table lists."
+msgstr "单击要在表格中列出其零部件的视图。"
+
+#: fission180/drawing_ui.py
+msgid "Click two corners of the text box first."
+msgstr "请先单击文本框的两个角点。"
+
+#: fission180/drawing_ui.py
+msgid "Click where balloon {item} goes."
+msgstr "单击零件序号 {item} 的位置。"
+
+#: fission180/drawing_ui.py
+msgid "Click where the break ends."
+msgstr "单击断裂的终点。"
+
+#: fission180/drawing_ui.py
+msgid "Click where the break starts."
+msgstr "单击断裂的起点。"
+
+#: fission180/drawing_ui.py
+msgid "Click where the cut line ends."
+msgstr "单击剖切线的终点。"
+
+#: fission180/drawing_ui.py
+msgid "Click where the cut line starts (it snaps to points, centres and middles)."
+msgstr "单击剖切线的起点（会捕捉到点、中心和中点）。"
+
+#: fission180/drawing_ui.py
+msgid "Contents"
+msgstr "内容"
+
+#: fission180/drawing_ui.py
+msgid "Could not export: {error}"
+msgstr "无法导出：{error}"
+
+#: fission180/drawing_ui.py
+msgid "Could not find that circle's centre point: pick its edge instead."
+msgstr "无法找到该圆的圆心：请改为选择其边。"
+
+#: fission180/drawing_ui.py
+msgid "Cross lines at the centre of circles and arcs"
+msgstr "圆和圆弧中心处的十字线"
+
+#: fission180/drawing_ui.py
+msgid "Current Sheet"
+msgstr "当前图纸"
+
+#: fission180/drawing_ui.py
+msgid "Cut a view along a line and show the cut"
+msgstr "沿一条线剖切视图并显示切面"
+
+#: fission180/drawing_ui.py
+msgid "Delete what is selected on the sheet (a view takes its dimensions along) (Del)"
+msgstr "删除图纸上所选的对象（删除视图时会一并删除其尺寸）（Del）"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Detail View"
+msgstr "局部放大图"
+
+#: fission180/drawing_ui.py
+#: fission180/parameters.py
+#: fission180/ribbon_config.py
+msgid "Diameter Dimension"
+msgstr "直径尺寸"
+
+#: fission180/drawing_ui.py
+msgid "Distance ({unit})"
+msgstr "距离（{unit}）"
+
+#: fission180/drawing_ui.py
+msgid "Draw the cut line and place the section view first."
+msgstr "请先绘制剖切线并放置剖视图。"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_ui.py
+msgid "Drawing"
+msgstr "工程图"
+
+#: fission180/drawing_ui.py
+#: fission180/text_ui.py
+msgid "Edit Text"
+msgstr "编辑文本"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Exploded View"
+msgstr "爆炸视图"
+
+#: fission180/drawing_ui.py
+#: fission180/export_ui.py
+#: fission180/parameters_ui.py
+#: fission180/ribbon_config.py
+msgid "Export"
+msgstr "导出"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Export PDF"
+msgstr "导出 PDF"
+
+#: fission180/drawing_ui.py
+msgid "Export {format}"
+msgstr "导出 {format}"
+
+#: fission180/drawing_ui.py
+#: fission180/export_report_ui.py
+msgid "Exported {file}"
+msgstr "已导出 {file}"
+
+#: fission180/drawing_ui.py
+msgid "Fill in the title block (or double-click it)"
+msgstr "填写标题栏（或双击它）"
+
+#: fission180/drawing_ui.py
+msgid "Flat Pattern / {body}"
+msgstr "展开图 / {body}"
+
+#: fission180/drawing_ui.py
+msgid "From Animation..."
+msgstr "从动画..."
+
+#: fission180/drawing_ui.py
+msgid "From Design..."
+msgstr "从设计..."
+
+#: fission180/drawing_ui.py
+msgid "Full Assembly"
+msgstr "完整装配体"
+
+#: fission180/drawing_ui.py
+msgctxt "between the two halves of a broken view"
+msgid "Gap"
+msgstr "间隙"
+
+#: fission180/drawing_ui.py
+msgid "Give the file a name."
+msgstr "请为文件指定名称。"
+
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Half"
+msgstr "半剖"
+
+#: fission180/drawing_ui.py
+msgid "Hatch the cut faces"
+msgstr "为切面添加剖面线"
+
+#: fission180/drawing_ui.py
+#: fission180/ecad/fab.py
+#: fission180/ecad/fab_view.py
+#: fission180/electronics_pcb_dialogs.py
+msgid "Holes"
+msgstr "孔"
+
+#: fission180/drawing_ui.py
+msgctxt "the text at a view"
+msgid "Label"
+msgstr "标签"
+
+#: fission180/drawing_ui.py
+msgid "Leave out the middle of a long view"
+msgstr "省略长视图的中间部分"
+
+#: fission180/drawing_ui.py
+msgid "Lengths, distances, angles, radii and diameters: the kind follows what you pick (D)"
+msgstr "长度、距离、角度、半径和直径：类型取决于所选对象（D）"
+
+#: fission180/drawing_ui.py
+#: fission180/parameters.py
+#: fission180/ribbon_config.py
+msgid "Linear Dimension"
+msgstr "线性尺寸"
+
+#: fission180/drawing_ui.py
+#: fission180/simulation_results_panels.py
+msgid "Logo"
+msgstr "徽标"
+
+#: fission180/drawing_ui.py
+msgid "Manual (place the base view)"
+msgstr "手动（放置基础视图）"
+
+#: fission180/drawing_ui.py
+msgid "Move away from the centre to give the circle a size."
+msgstr "从圆心移开以确定圆的大小。"
+
+#: fission180/drawing_ui.py
+msgid "Move away from the edge to the side to look from, then click."
+msgstr "从边移向观察方向所在的一侧，然后单击。"
+
+#: fission180/drawing_ui.py
+msgid "Move away from the edge, then click to place the dimension."
+msgstr "从边移开，然后单击以放置尺寸。"
+
+#: fission180/drawing_ui.py
+msgid "Move off the edge to the side to look from, then click."
+msgstr "从边移向观察方向所在的一侧，然后单击。"
+
+#: fission180/drawing_ui.py
+msgid "Move off the view to the side (or the corner) the new view should stand on, then click."
+msgstr "从视图移向新视图所在的一侧（或角点处），然后单击。"
+
+#: fission180/drawing_ui.py
+msgid "Move out and click to set the size of the circle."
+msgstr "向外移动并单击以设置圆的大小。"
+
+#: fission180/drawing_ui.py
+msgid "Move round the view and click to place a projected view; Enter or Esc when done."
+msgstr "围绕视图移动并单击以放置投影视图；完成后按 Enter 或 Esc。"
+
+#: fission180/drawing_ui.py
+msgid "Move the detail view where you want it and click to place it."
+msgstr "将局部放大图移到所需位置，然后单击以放置。"
+
+#: fission180/drawing_ui.py
+msgid "Move the dimension where you want it and click to place it (or click a second edge)."
+msgstr "将尺寸移到所需位置，然后单击以放置（或单击第二条边）。"
+
+#: fission180/drawing_ui.py
+msgid "Move the table where you want it and click to place its top left corner."
+msgstr "将表格移到所需位置，然后单击以放置其左上角。"
+
+#: fission180/drawing_ui.py
+msgid "Move the view where you want it and click to place it."
+msgstr "将视图移到所需位置，然后单击以放置。"
+
+#: fission180/drawing_ui.py
+msgid "Move to the side the section view goes and click to place it."
+msgstr "移向剖视图所在的一侧，然后单击以放置。"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "New Drawing"
+msgstr "新建工程图"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "New Drawing From Animation"
+msgstr "从动画新建工程图"
+
+#: fission180/drawing_ui.py
+msgid "No balloon for {parts}: this view does not show it (hidden behind other parts). Use TABLES > Balloon on a view that does."
+msgid_plural "No balloon for {parts}: this view does not show them (hidden behind other parts). Use TABLES > Balloon on a view that does."
+msgstr[0] "{parts} 没有零件序号：此视图未显示它们（被其他零件遮挡）。请在能显示它们的视图上使用“表格 > 零件序号”。"
+
+#: fission180/drawing_ui.py
+msgid "Objects to Cut"
+msgstr "要剖切的对象"
+
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Offset"
+msgstr "阶梯剖"
+
+#: fission180/drawing_ui.py
+msgid "Open a drawing first: File > New Drawing, or double-click one in the browser."
+msgstr "请先打开工程图：使用“文件 > 新建工程图”，或在浏览器中双击一个工程图。"
+
+#: fission180/drawing_ui.py
+msgid "Open or make a design first."
+msgstr "请先打开或创建设计。"
+
+#: fission180/drawing_ui.py
+msgid "Open the {format} afterwards"
+msgstr "之后打开 {format}"
+
+#: fission180/drawing_ui.py
+#: fission180/form_entries.py
+#: fission180/manufacture_setup_ui.py
+#: fission180/pattern_ui.py
+msgid "Orientation"
+msgstr "朝向"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+#: fission180/search_ui.py
+msgid "Parts List"
+msgstr "明细栏"
+
+#: fission180/drawing_ui.py
+msgid "Parts list with {n} row and {balloons}. OK to finish."
+msgid_plural "Parts list with {n} rows and {balloons}. OK to finish."
+msgstr[0] "明细栏包含 {n} 行和 {balloons}。单击“确定”完成。"
+
+#: fission180/drawing_ui.py
+msgid "Parts without a tick are drawn whole (screws, pins, shafts)"
+msgstr "未勾选的零件按未剖切绘制（螺钉、销、轴）"
+
+#: fission180/drawing_ui.py
+msgid "Pick a base, projected or section view (not a detail view)."
+msgstr "选择基础视图、投影视图或剖视图（不能是局部放大图）。"
+
+#: fission180/drawing_ui.py
+msgid "Pick a base, projected or section view."
+msgstr "选择基础视图、投影视图或剖视图。"
+
+#: fission180/drawing_ui.py
+msgid "Pick an edge of a view seen square (an isometric view's edges are foreshortened)."
+msgstr "请选择正对显示的视图中的边（等轴测视图的边会因投影而缩短）。"
+
+#: fission180/drawing_ui.py
+msgid "Pictures (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.svg *.webp)"
+msgstr "图片 (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.svg *.webp)"
+
+#: fission180/drawing_ui.py
+msgid "Place a base view first (CREATE > Base View)."
+msgstr "请先放置基础视图（“创建 > 基础视图”）。"
+
+#: fission180/drawing_ui.py
+msgid "Place a base view first: the parts list lists what it shows."
+msgstr "请先放置基础视图：明细栏会列出其显示的内容。"
+
+#: fission180/drawing_ui.py
+msgid "Placed."
+msgstr "已放置。"
+
+#: fission180/drawing_ui.py
+msgid "Placed. Change Style or Scale later by double-clicking the view; OK."
+msgstr "已放置。之后双击视图可更改“样式”或“比例”；单击“确定”。"
+
+#: fission180/drawing_ui.py
+msgid "Placed. Click to place another one; Enter or Esc when done."
+msgstr "已放置。单击可放置另一个；完成后按 Enter 或 Esc。"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Projected View"
+msgstr "投影视图"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Radius Dimension"
+msgstr "半径尺寸"
+
+#: fission180/drawing_ui.py
+msgid "Representation"
+msgstr "表示形式"
+
+#: fission180/drawing_ui.py
+msgid "Round Cuts"
+msgstr "圆形切除"
+
+#: fission180/drawing_ui.py
+msgid "Round Extrudes"
+msgstr "圆形拉伸"
+
+#: fission180/drawing_ui.py
+msgid "Scope"
+msgstr "范围"
+
+#: fission180/drawing_ui.py
+msgid "Section Depth"
+msgstr "剖切深度"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Section View"
+msgstr "剖视图"
+
+#: fission180/drawing_ui.py
+msgid "Select one view on the sheet (or double-click it)."
+msgstr "在图纸上选择一个视图（或双击它）。"
+
+#: fission180/drawing_ui.py
+msgid "Select views, dimensions, text or balloons on the sheet, then Delete."
+msgstr "在图纸上选择视图、尺寸、文本或零件序号，然后使用“删除”。"
+
+#: fission180/drawing_ui.py
+msgid "Sheet Size"
+msgstr "图纸大小"
+
+#: fission180/drawing_ui.py
+msgid "Show the view label"
+msgstr "显示视图标签"
+
+#: fission180/drawing_ui.py
+#: fission180/simulation_results_panels.py
+msgid "Style"
+msgstr "样式"
+
+#: fission180/drawing_ui.py
+msgid "Tangent Edges"
+msgstr "相切边"
+
+#: fission180/drawing_ui.py
+msgid "Template"
+msgstr "模板"
+
+#: fission180/drawing_ui.py
+msgid "That circle already has a centre mark."
+msgstr "该圆已有中心标记。"
+
+#: fission180/drawing_ui.py
+msgid "That is not one of the parts list's components."
+msgstr "它不是明细栏中的零部件。"
+
+#: fission180/drawing_ui.py
+msgid "That is not something a diameter dimension measures."
+msgstr "直径尺寸无法测量该对象。"
+
+#: fission180/drawing_ui.py
+msgid "That is not something a linear dimension measures."
+msgstr "线性尺寸无法测量该对象。"
+
+#: fission180/drawing_ui.py
+msgid "That is not something a radius dimension measures."
+msgstr "半径尺寸无法测量该对象。"
+
+#: fission180/drawing_ui.py
+msgid "That is not something an aligned dimension measures."
+msgstr "对齐尺寸无法测量该对象。"
+
+#: fission180/drawing_ui.py
+msgid "That is not something an angular dimension measures."
+msgstr "角度尺寸无法测量该对象。"
+
+#: fission180/drawing_ui.py
+msgid "The angle between two edges"
+msgstr "两条边之间的角度"
+
+#: fission180/drawing_ui.py
+msgid "The automatic views could not be made ({error}). Place them yourself: CREATE > Base View, then Projected View."
+msgstr "无法创建自动视图（{error}）。请自行放置：先使用“创建 > 基础视图”，再使用“投影视图”。"
+
+#: fission180/drawing_ui.py
+msgid "The circle shows nothing of the part: click its centre again, over the part's lines."
+msgstr "圆内没有零件的任何部分：请在零件的线条上重新单击圆心。"
+
+#: fission180/drawing_ui.py
+msgid "The components a view shows, listed with item numbers, and a balloon on each"
+msgstr "列出视图所示的零部件及其编号，并为每个零部件添加零件序号"
+
+#: fission180/drawing_ui.py
+msgid "The configuration could not be shown: {error}"
+msgstr "无法显示配置：{error}"
+
+#: fission180/drawing_ui.py
+msgid "The design has no solid bodies to draw."
+msgstr "设计中没有可绘制的实心体。"
+
+#: fission180/drawing_ui.py
+msgid "The design has no storyboard named \"{storyboard}\": the view shows the design as it is."
+msgstr "设计中没有名为“{storyboard}”的故事板：视图将按原样显示设计。"
+
+#: fission180/drawing_ui.py
+msgid "The design is too big for this sheet even at the smallest scale: the views overlap. Choose a bigger sheet, or scale the base view down (double-click it)."
+msgstr "设计过大，即使使用最小比例也放不进此图纸：视图会重叠。请选择更大的图纸，或缩小基础视图的比例（双击它）。"
+
+#: fission180/drawing_ui.py
+msgid "The diameter of a circle or arc"
+msgstr "圆或圆弧的直径"
+
+#: fission180/drawing_ui.py
+msgid "The first view of the design on the sheet"
+msgstr "设计在图纸上的第一个视图"
+
+#: fission180/drawing_ui.py
+msgid "The logo could not be used: {error}"
+msgstr "无法使用该徽标：{error}"
+
+#: fission180/drawing_ui.py
+msgid "The radius of an arc or circle"
+msgstr "圆弧或圆的半径"
+
+#: fission180/drawing_ui.py
+msgid "The sheet as a DXF file (for CAD and laser cutters)"
+msgstr "将图纸保存为 DXF 文件（用于 CAD 和激光切割机）"
+
+#: fission180/drawing_ui.py
+msgid "The sheet as a PDF file"
+msgstr "将图纸保存为 PDF 文件"
+
+#: fission180/drawing_ui.py
+msgid "The storyboard could not be shown: {error}"
+msgstr "无法显示故事板：{error}"
+
+#: fission180/drawing_ui.py
+msgid "There is no folder {folder}: choose one that exists (Browse...)."
+msgstr "没有文件夹 {folder}：请选择已有的文件夹（“浏览...”）。"
+
+#: fission180/drawing_ui.py
+msgid "There is nothing to draw yet: the design has no solid bodies. Make a body first, then File > New Drawing."
+msgstr "还没有可绘制的内容：设计中没有实心体。请先创建实体，然后使用“文件 > 新建工程图”。"
+
+#: fission180/drawing_ui.py
+msgid "This sheet has no title block."
+msgstr "此图纸没有标题栏。"
+
+#: fission180/drawing_ui.py
+msgid "This view already has a {side} view. Move to another side or to a corner (an isometric view)."
+msgstr "此视图已有一个{side}。请移到另一侧或角点处（等轴测视图）。"
+
+#: fission180/drawing_ui.py
+msgid "Thread Edges"
+msgstr "螺纹边"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Title Block"
+msgstr "标题栏"
+
+#: fission180/drawing_ui.py
+msgid "Two points of the cut line are the same: click again."
+msgstr "剖切线有两个点相同：请重新单击。"
+
+#: fission180/drawing_ui.py
+msgid "Type a scale like 1:2 or 2:1."
+msgstr "输入比例，如 1:2 或 2:1。"
+
+#: fission180/drawing_ui.py
+msgid "Type into the fields; OK keeps them."
+msgstr "在字段中输入；单击“确定”以保留。"
+
+#: fission180/drawing_ui.py
+msgid "Type some text (or Cancel)."
+msgstr "请输入文本（或单击“取消”）。"
+
+#: fission180/drawing_ui.py
+msgid "Type the text, then OK."
+msgstr "输入文本，然后单击“确定”。"
+
+#: fission180/drawing_ui.py
+msgid "View label"
+msgstr "视图标签"
+
+#: fission180/drawing_ui.py
+msgid "View Set"
+msgstr "视图集"
+
+#: fission180/drawing_ui.py
+msgid "Views"
+msgstr "视图"
+
+#: fission180/drawing_ui.py
+msgid "Views made from the base view: move round it and click"
+msgstr "由基础视图生成的视图：围绕它移动并单击"
+
+#: fission180/drawing_ui.py
+msgid "Visible Only"
+msgstr "仅可见"
+
+#: fission180/drawing_ui.py
+msgid "{component} has no solid body to draw yet. Make a body in it first, or choose File > New Drawing for the whole design."
+msgstr "{component} 还没有可绘制的实心体。请先在其中创建实体，或使用“文件 > 新建工程图”绘制整个设计。"
+
+#: fission180/drawing_ui.py
+msgid "{n} balloon"
+msgid_plural "{n} balloons"
+msgstr[0] "{n} 个零件序号"
+
+#: fission180/drawing_ui.py
+msgid "{n} centre mark. Click more, or Enter / Esc."
+msgid_plural "{n} centre marks. Click more, or Enter / Esc."
+msgstr[0] "已添加 {n} 个中心标记。继续单击可添加更多，或按 Enter / Esc。"
+
+#: fission180/drawing_wait.py
+msgid "What takes long: the modeled thread of a part. With Modeled off (double-click the Thread step) a thread is drawn at once, as thin lines."
+msgid_plural "What takes long: the modeled threads of {n} parts. With Modeled off (double-click the Thread step) a thread is drawn at once, as thin lines."
+msgstr[0] "耗时原因：有 {n} 个零件使用了建模螺纹。关闭“建模”（双击“螺纹”步骤）后，螺纹会以细线立即绘制。"
+
+#: fission180/drawing_wait.py
+msgid "Working out the lines of this drawing, {seconds} s so far. You can go on meanwhile."
+msgstr "正在计算此工程图的线条，已用 {seconds} s。在此期间可继续操作。"
+
+#: fission180/sheet_files.py
+msgid "it is a formula whose result is not in the file: open the file in the spreadsheet program and save it once"
+msgstr "这是一个公式，但文件中没有其结果：请在电子表格程序中打开该文件并保存一次"
+
+#: fission180/sheet_files.py
+msgid "it is merged with {cell} ({content}): split the cells and fill each one"
+msgstr "该单元格与 {cell}（{content}）合并：请拆分单元格并逐个填写"
+
+#: fission180/sheet_files.py
+msgid "The file could not be read: {error} (is it open in the spreadsheet program? Close it there first)"
+msgstr "无法读取文件：{error}（是否已在电子表格程序中打开？请先在那里关闭）"
+
+#: fission180/sheet_files.py
+msgid "The file could not be written: {error} (is it open in the spreadsheet program?)"
+msgstr "无法写入文件：{error}（是否已在电子表格程序中打开？）"
+
+#: fission180/sheet_files.py
+msgid "The file has no sheet."
+msgstr "文件中没有工作表。"
+
+#: fission180/sheet_files.py
+msgid "the file is damaged there"
+msgstr "文件在此处已损坏"
+
+#: fission180/sheet_files.py
+msgid "The file is damaged, or no XLSX file."
+msgstr "文件已损坏，或不是 XLSX 文件。"
+
+#: fission180/sheet_files.py
+msgid "The file is damaged, or no XLSX file: {error}"
+msgstr "文件已损坏，或不是 XLSX 文件：{error}"
+
+#: fission180/sheet_files.py
+msgid "The file is damaged: {error}"
+msgstr "文件已损坏：{error}"
+
+#: fission180/sheet_files.py
+msgid "The file is not a plain XLSX file."
+msgstr "该文件不是普通的 XLSX 文件。"
+
+#: fission180/sheet_files.py
+msgid "The file is too big to be a configuration table."
+msgstr "文件过大，不能用作配置表。"
+
+#: fission180/sheet_files.py
+msgid "The sheet '{name}' is read, not {others}, which has a table too."
+msgstr "读取的是工作表“{name}”，而不是同样包含表格的 {others}。"
+
+#: fission180/sheet_files.py
+msgid "the spreadsheet made a date of it: format the cell as Text and type it again"
+msgstr "电子表格将其变成了日期：请将单元格格式设为“文本”，然后重新输入"
+
+#: fission180/sheet_files.py
+msgid "the spreadsheet says {error} there"
+msgstr "电子表格在此处显示 {error}"
+
+#: fission180/sheet_files.py
+msgid "The table in the file is too big (over {max_lines} lines or {max_columns} columns)."
+msgstr "文件中的表格过大（超过 {max_lines} 行或 {max_columns} 列）。"
+
+#: fission180/sheet_files.py
+msgid "This is an old Excel file (.xls) or one with a password: save it as XLSX without one."
+msgstr "这是旧版 Excel 文件（.xls）或带密码的文件：请另存为不带密码的 XLSX。"
+
+#: fission180/sheet_files.py
+msgid "This is no CSV file: save the table as CSV or as XLSX first."
+msgstr "这不是 CSV 文件：请先将表格保存为 CSV 或 XLSX。"
+
+#: fission180/sheet_files.py
+msgid "This is no XLSX file: save the table as XLSX or as CSV first."
+msgstr "这不是 XLSX 文件：请先将表格保存为 XLSX 或 CSV。"

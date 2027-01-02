@@ -8,6 +8,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, joints, sketch_show, ui_icon_path, warn
+from .i18n import tr
 
 
 def _selected(wanted):
@@ -33,18 +34,18 @@ class _Command:
             self.run()
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
-            commands.tell("%s did not work: %s" % (self.title, exc))
+            commands.tell(tr("{command} did not work: {error}", command=self.title, error=exc))
 
 
 class LockJointCommand(_Command):
-    title = "Lock Joint"
-    tip = "Hold the selected joint where it stands, or let a locked one move again"
+    title = tr("Lock Joint")
+    tip = tr("Hold the selected joint where it stands, or let a locked one move again")
     icon = "joint_locked"
 
     def run(self):
         found = _selected(joints.is_joint)
         if not found:
-            commands.tell("Select a joint in the browser first.")
+            commands.tell(tr("Select a joint in the browser first."))
             return
         from . import joints_ui
 
@@ -58,31 +59,31 @@ class _SketchCommand(_Command):
     def run(self):
         found = _selected(lambda o: o.TypeId == sketch_show.SKETCH)
         if not found:
-            commands.tell("Select a sketch in the browser first.")
+            commands.tell(tr("Select a sketch in the browser first."))
             return
         for sketch in found:
             self.toggle(sketch)
 
 
 class ShowProfileCommand(_SketchCommand):
-    title = "Show Profile"
-    tip = "Shade the closed areas of the selected sketch, or leave them clear"
+    title = tr("Show Profile")
+    tip = tr("Shade the closed areas of the selected sketch, or leave them clear")
 
     def toggle(self, sketch):
         sketch_show.toggle_profile(sketch)
 
 
 class ShowDimensionsCommand(_SketchCommand):
-    title = "Show Dimensions"
-    tip = "Show the dimensions of the selected sketch while it is not being edited, or hide them"
+    title = tr("Show Dimensions")
+    tip = tr("Show the dimensions of the selected sketch while it is not being edited, or hide them")
 
     def toggle(self, sketch):
         sketch_show.toggle_dimensions(sketch)
 
 
 class ShowAllComponentsCommand(_Command):
-    title = "Show All Components"
-    tip = "Show every hidden component of the design"
+    title = tr("Show All Components")
+    tip = tr("Show every hidden component of the design")
     icon = "new_component"
 
     def run(self):
@@ -117,14 +118,14 @@ def _picked():
 
 
 class ToggleVisibilityCommand(_Command):
-    title = "Toggle Visibility"
-    tip = "Hide the selected bodies, components or sketches, or show them again (V)"
+    title = tr("Toggle Visibility")
+    tip = tr("Hide the selected bodies, components or sketches, or show them again (V)")
     icon = "nav_display"
 
     def run(self):
         found = _picked()
         if not found:
-            commands.tell("Select a body, component or sketch first.")
+            commands.tell(tr("Select a body, component or sketch first."))
             return
         toggle_visibility(found)
 
@@ -157,14 +158,14 @@ class _FindCommand(_Command):
     def run(self):
         found = _picked()
         if not found:
-            commands.tell("Select a body, component or sketch first.")
+            commands.tell(tr("Select a body, component or sketch first."))
             return
         self.find(found)
 
 
 class FindInBrowserCommand(_FindCommand):
-    title = "Find in Browser"
-    tip = "Show what is selected in the browser: its folders open and its row lights up"
+    title = tr("Find in Browser")
+    tip = tr("Show what is selected in the browser: its folders open and its row lights up")
     icon = "folder"
 
     def find(self, found):
@@ -173,19 +174,19 @@ class FindInBrowserCommand(_FindCommand):
         if not layout_ui.browser_shown():
             layout_ui.show_browser(True)
         if not browser_ui.find(found[0].Name):
-            commands.tell("%s has no row in the browser." % found[0].Label)
+            commands.tell(tr("{name} has no row in the browser.", name=found[0].Label))
 
 
 class FindInWindowCommand(_FindCommand):
-    title = "Find in Window"
-    tip = "Bring what is selected to the middle of the view, as large as fits"
+    title = tr("Find in Window")
+    tip = tr("Bring what is selected to the middle of the view, as large as fits")
     icon = "nav_zoom"
 
     def find(self, found):
         from . import view_fit
 
         if not view_fit.fit_objects(found):
-            commands.tell("There is nothing of %s to show yet." % found[0].Label)
+            commands.tell(tr("There is nothing of {name} to show yet.", name=found[0].Label))
 
 
 def refresh():

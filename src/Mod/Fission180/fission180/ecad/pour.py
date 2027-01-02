@@ -28,6 +28,8 @@ from dataclasses import dataclass, field
 
 from . import geom, items, netrules, place, poly
 from .geom import Shape
+from .model import some as some_of
+from ..i18n import tr
 
 LAP = 2_000  # nm: so far two pours of one net lie over each other
 SAFE = 500  # nm: so much more than asked for is kept (KiCad's own fills do the same)
@@ -790,8 +792,7 @@ def connection(zone, item):
 
 def _pads(pads):
     """Their names for a sentence, the first eight."""
-    names = [("%s pad %s" % (one.owner.reference, one.thing.number)).strip() for one in pads]
-    return ", ".join(names[:8]) + (" and %d more" % (len(names) - 8) if len(names) > 8 else "")
+    return some_of([tr("{reference} pad {number}", reference=one.owner.reference, number=one.thing.number).strip() for one in pads], 8)
 
 
 def _leaves(ring, x, y, ux, uy, half):
@@ -839,7 +840,7 @@ def _run(design, zones, progress, cancel):
             if one.uid in chosen or any(_meet(job, one, first) for first in todo):
                 todo.append(one)
     if job.edge_problems and todo:
-        job.notes.append("The pours reach over the board's edge where it is not closed: " + job.edge_problems[0].text)
+        job.notes.append(tr("The pours reach over the board's edge where it is not closed: {problem}", problem=job.edge_problems[0].text))
     steps = [(one, layer) for one in todo for layer in place.expand_layers(one.layers, copper) if layer in copper]
     for one, layer in steps:
         job.filled.pop((one.uid, layer), None)
@@ -847,7 +848,7 @@ def _run(design, zones, progress, cancel):
     def run(some, done, total):
         for number, (one, layer) in enumerate(some):
             if progress is not None:
-                progress(done + number, total, "%s on %s" % (one.name or one.net or "Zone", layer))
+                progress(done + number, total, tr("{zone} on {layer}", zone=one.name or one.net or tr("Zone"), layer=layer))
             job.filled[one.uid, layer] = job.pour(one, layer)
 
     run(steps, 0, len(steps))
@@ -868,12 +869,16 @@ def _run(design, zones, progress, cancel):
         progress(len(steps), len(steps), "")
     for one, layer in steps:
         if not job.filled.get((one.uid, layer)):
-            job.notes.append("%s has no room for copper on %s." % (_name(one), layer))
+            job.notes.append(_no_room(one, layer))
     return job, steps
 
 
-def _name(zone):
-    return "The zone %s" % zone.name if zone.name else "The zone of the net %s" % zone.net if zone.net else "A zone"
+def _no_room(zone, layer):
+    if zone.name:
+        return tr("The zone {zone} has no room for copper on {layer}.", zone=zone.name, layer=layer)
+    if zone.net:
+        return tr("The zone of the net {net} has no room for copper on {layer}.", net=zone.net, layer=layer)
+    return tr("A zone has no room for copper on {layer}.", layer=layer)
 
 
 def _meet(job, one, other):
@@ -899,11 +904,11 @@ def fill(design, zones=None, progress=None, cancel=None):
     for net in sorted({zone.net for zone, _ in done.values() if zone.net}):
         bare, apart = job.left_open(net)
         if bare:
-            job.notes.append("The pour of %s does not reach %s: there is no room for a spoke. Draw a track to it, or let "
-                             "the pad join the pour solidly." % (net, _pads(bare)))
+            job.notes.append(tr("The pour of {net} does not reach {pads}: there is no room for a spoke. Draw a track to it, or let "
+                             "the pad join the pour solidly.", net=net, pads=_pads(bare)))
         if apart:
-            job.notes.append("The pour of %s is cut into pieces. Not joined to the biggest one: %s. Draw a track or set "
-                             "a via there." % (net, _pads(apart)))
+            job.notes.append(tr("The pour of {net} is cut into pieces. Not joined to the biggest one: {pads}. Draw a track or set "
+                             "a via there.", net=net, pads=_pads(apart)))
     held = {net: job.held(net) for net in {zone.net for zone, _ in done.values() if zone.net and zone.islands != "remove"}}
     for zone, layers in done.values():
         zone.filled = {layer: job.placed(zone, polygons, True) for layer, polygons in layers.items()}

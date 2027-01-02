@@ -14,6 +14,7 @@ Windows' own players, mpv and ffmpeg all play it.
 import os
 import re
 import struct
+from .i18n import tr
 
 JPEG_START = b"\xff\xd8"
 JPEG_END = b"\xff\xd9"
@@ -35,9 +36,9 @@ class AviWriter:
 
     def __init__(self, path, width, height, fps):
         if width < 1 or height < 1:
-            raise VideoError("A video needs a width and a height.")
+            raise VideoError(tr("A video needs a width and a height."))
         if fps < 1:
-            raise VideoError("A video needs at least one frame a second.")
+            raise VideoError(tr("A video needs at least one frame a second."))
         self.path = path
         self.width = int(width)
         self.height = int(height)
@@ -71,9 +72,9 @@ class AviWriter:
     def add(self, jpeg):
         """One more frame (the bytes of a JPEG picture of the video's size)."""
         if self.closed:
-            raise VideoError("The video is already finished.")
+            raise VideoError(tr("The video is already finished."))
         if not is_jpeg(jpeg):
-            raise VideoError("A frame is not a JPEG picture.")
+            raise VideoError(tr("A frame is not a JPEG picture."))
         h = self.handle
         offset = h.tell() - self._movi_at
         h.write(b"00dc" + struct.pack("<I", len(jpeg)))
@@ -189,7 +190,7 @@ def avi_info(path):
     with open(path, "rb") as handle:
         data = handle.read()
     if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"AVI ":
-        raise VideoError("%s is not an AVI file." % path)
+        raise VideoError(tr("{path} is not an AVI file.", path=path))
     (riff,) = struct.unpack("<I", data[4:8])
     info = {"frames": 0, "fps": 0.0, "width": 0, "height": 0, "sizes": [], "jpeg": True}
     info["riff_ok"] = riff + 8 == len(data)
@@ -232,7 +233,7 @@ def avi_frames(path):
     with open(path, "rb") as handle:
         data = handle.read()
     if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"AVI ":
-        raise VideoError("%s is not an AVI file." % path)
+        raise VideoError(tr("{path} is not an AVI file.", path=path))
     frames = []
     for tag, at, size in _chunks(data, 12, len(data)):
         if tag == b"LIST" and data[at : at + 4] == b"movi":

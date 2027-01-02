@@ -13,6 +13,7 @@ from . import bodies
 from . import shape_study_core as score
 from . import simulation_core as core
 from . import simulation_extras as extras
+from .i18n import tr
 
 SimulationError = core.SimulationError
 STRAIGHT = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
@@ -25,18 +26,18 @@ def _sim():
 
 
 # -- what cannot be used -------------------------------------------------------------------------------
-_ONE = "connectors join bodies, and a shape is worked out for one"
-_MASS = "point masses are not worked out yet: use a Remote Force of their weight"
+_ONE = tr("connectors join bodies, and a shape is worked out for one")
+_MASS = tr("point masses are not worked out yet: use a Remote Force of their weight")
 REFUSED = {
-    ("constraint", "remote"): "a shape cannot be worked out with a Remote constraint yet: hold faces with Fixed or Pin",
+    ("constraint", "remote"): tr("a shape cannot be worked out with a Remote constraint yet: hold faces with Fixed or Pin"),
     ("constraint", "rigid_connector"): _ONE,
     ("constraint", "bolt_connector"): _ONE,
-    ("load", "angular_global"): "a turning part loads itself by where its material is, which is not worked out yet",
+    ("load", "angular_global"): tr("a turning part loads itself by where its material is, which is not worked out yet"),
     ("load", "point_mass"): _MASS,
     ("load", "point_mass_auto"): _MASS,
 }
-MOVED = "a movement other than 0 is no load that a shape can be made for: use a Force"
-NOT_USED = "%s cannot be used: %s. Suppress it or delete it."
+MOVED = tr("a movement other than 0 is no load that a shape can be made for: use a Force")
+NOT_USED = tr("{item} cannot be used: {reason}. Suppress it or delete it.")
 
 
 def refusal(category, kind, opts):
@@ -220,7 +221,7 @@ def setup_of(study, bodies_=None, material=None, step=None, square=True):
     out.label = study.Label
     found = list(bodies_ if bodies_ is not None else sim.study_bodies(study))
     if not found:
-        raise SimulationError("The study has no solid body.")
+        raise SimulationError(tr("The study has no solid body."))
     out.names = [b.Name for b in found]
     out.cube = 2.0 * (step or 0.0)
     solids = [s for b in found for s in bodies.global_shape(b, copy=False).Solids]
@@ -236,7 +237,7 @@ def setup_of(study, bodies_=None, material=None, step=None, square=True):
 
         row = library.entry(material)
         if row is None:
-            raise SimulationError("Unknown material %r." % material)
+            raise SimulationError(tr("Unknown material {material}.", material="%r" % (material),))
         name, props = sim.card(library.material_of(row))
     out.material = dict(props, name=name)
     if square:
@@ -258,13 +259,13 @@ def setup_of(study, bodies_=None, material=None, step=None, square=True):
             opts = sim.current_options(item)
             why = refusal(category, kind, opts)
             if why:
-                out.refused.append(NOT_USED % (item.Label, why))
+                out.refused.append(score.fill(NOT_USED, item=item.Label, reason=why))
                 continue
             if core.kind_info(category, kind).get("family") == "global":
                 continue  # (in "pull")
             subs = sim.map_picks(item, out.shape, None, index)
             if not subs:
-                raise SimulationError("%s is not on a face, edge or corner of the study's body." % item.Label)
+                raise SimulationError(tr("{item} is not on a face, edge or corner of the study's body.", item=item.Label))
             out.items.append({"case": row["id"], "category": category, "kind": kind, "options": opts,
                               "label": item.Label, "elements": picked(item)})
             if category == "constraint":
@@ -332,7 +333,7 @@ def _push(item, kind, opts, model, mesh, subs):
         return {"label": item.Label, "points": points, "forces": forces}
     found = _sim()._load_forces(item, model, mesh, subs)
     if not found:
-        raise SimulationError("%s found nothing to push on." % item.Label)
+        raise SimulationError(tr("{item} found nothing to push on.", item=item.Label))
     nodes = list(found)
     return {"label": item.Label, "points": np.array([mesh.points[n] for n in nodes]),
             "forces": np.array([found[n] for n in nodes])}
@@ -344,7 +345,7 @@ def region_of(item, step=1.0):
     opts = core.options(score.CATEGORY, "region", _sim().item_data(item)["options"])
     elements = picked(item)
     if not elements:
-        raise SimulationError("%s lost what it was on: edit it and pick again." % item.Label)
+        raise SimulationError(tr("{item} lost what it was on: edit it and pick again.", item=item.Label))
     if opts["shape"] != "faces":
         return dict(region_shape(opts, elements[0]), label=item.Label)
     points = [p for face in elements for p in sample_face(face, step)[0].tolist()]
@@ -439,11 +440,11 @@ def keep_of(setup, grid, solid, keep_loaded=True, depth=0.0, notes=None):
 
     def thin(label, deep):
         if deep < grid.step * (1.0 - 1e-6):
-            said.append(score.THIN_KEEP % (label, fmt(deep, 3), fmt(grid.step, 3)))
+            said.append(score.fill(score.THIN_KEEP, item=label, depth=fmt(deep, 3), cube=fmt(grid.step, 3)))
 
     depth = depth or score.KEEP_CUBES * grid.step
     if keep_loaded and setup.kept:
-        thin("What is held or loaded", depth)
+        thin(tr("What is held or loaded"), depth)
         for _label, _face, points in setup.kept:
             keep |= score.cells_near(grid, solid, setup.local(points), depth)
     for region in setup.regions:
@@ -456,9 +457,9 @@ def keep_of(setup, grid, solid, keep_loaded=True, depth=0.0, notes=None):
             turned, grown = score.at_least_a_cube(turned, grid.step)
             cells = score.cells_in(grid, solid, turned)
             if grown and cells.any():
-                said.append(score.SMALL_KEEP % (region["label"], fmt(grid.step, 3)))
+                said.append(score.fill(score.SMALL_KEEP, item=region["label"], cube=fmt(grid.step, 3)))
         if not cells.any():
-            said.append(score.EMPTY_KEEP % region["label"])
+            said.append(score.fill(score.EMPTY_KEEP, item=region["label"]))
         keep |= cells
     if notes is not None:
         notes += said

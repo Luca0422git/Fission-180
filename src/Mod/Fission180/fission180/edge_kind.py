@@ -44,6 +44,7 @@ KINDS = {
     "BezierCurve": "bspline",
 }
 
+# no-tr: begin
 WHY_DEGENERATE = (
     "a degenerated edge: a single point OpenCASCADE keeps as an edge, with no length (where a "
     "revolved curve meets its axis, a sphere's pole, a cone's tip); there is nothing to round, "
@@ -54,6 +55,7 @@ WHY_UNNAMED = (
     "on its faces), so its type was worked out from points along it: %s"
 )
 _WORDS = {"line": "a straight line", "circle": "an arc of a circle", OTHER: "a curve"}
+# no-tr: end
 
 
 # -- plain arithmetic on (x, y, z) tuples ---------------------------------------------------------

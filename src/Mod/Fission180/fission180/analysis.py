@@ -16,6 +16,8 @@ keep the names stable.
 
 import contextlib
 
+from .i18n import known_text, tr
+
 try:
     import FreeCAD as App
 
@@ -27,7 +29,7 @@ from . import change_log, in_pieces, labels, log, mass_exact  # noqa: E402
 
 COM_KIND = "CenterOfMassAnalysis"
 INTERFERENCE_KIND = "InterferenceAnalysis"
-COMPARING = "Comparing the bodies: %d of %d pairs done"
+COMPARING = tr("Comparing the bodies: %d of %d pairs done")
 VOLUME_EPS = 1e-6  # mm^3: less than this does not count as an overlap
 
 
@@ -66,7 +68,7 @@ def solid_of(obj, copy=True):
     except Exception:
         shape = None
     if shape is None or shape.isNull() or not shape.Solids:
-        raise AnalysisError("%s has no solid." % getattr(obj, "Label", "?"))
+        raise AnalysisError(tr("{body} has no solid.", body=getattr(obj, "Label", "?")))
     return shape
 
 
@@ -80,7 +82,7 @@ def placed_solid(obj):
     except Exception:
         solid = False
     if not solid:
-        raise AnalysisError("%s has no solid." % getattr(obj, "Label", "?"))
+        raise AnalysisError(tr("{body} has no solid.", body=getattr(obj, "Label", "?")))
     return found
 
 
@@ -153,7 +155,7 @@ def _sum_parts(parts_of_shapes, densities):
             weight += volume * rho
             moment = moment + centre * (volume * rho)
     if total <= 0 or weight <= 0:
-        raise AnalysisError("There is no solid to find the centre of mass of.")
+        raise AnalysisError(tr("There is no solid to find the centre of mass of."))
     return moment * (1.0 / weight), total
 
 
@@ -164,7 +166,7 @@ def all_bodies(obj):
 
 def problem(obj):
     """Why an analysis shows its last result instead of a new one, or ''."""
-    return getattr(obj, "Problem", "") or ""
+    return known_text(getattr(obj, "Problem", "") or "")
 
 
 def _set(obj, prop, value):
@@ -207,14 +209,14 @@ class CenterOfMassAnalysis:
     @staticmethod
     def ensure_properties(obj):
         props = obj.PropertiesList
-        add = [
+        add = [  # no-tr: begin
             ("App::PropertyString", "Fission180Type", "Fission180", "Kind of Fission 180 object"),
             ("App::PropertyLinkListGlobal", "Bodies", "Center of Mass", "Bodies (none: all)"),
             ("App::PropertyVector", "Position", "Center of Mass", "The centre (worked out)"),
             ("App::PropertyFloat", "Volume", "Center of Mass", "Volume measured (mm^3)"),
             ("App::PropertyBool", "AllBodies", "Center of Mass", "Every visible body"),
             ("App::PropertyString", "Problem", "Center of Mass", "Why it shows nothing"),
-        ]
+        ]  # no-tr: end
         for kind, name, group, doc in add:
             if name not in props:
                 obj.addProperty(kind, name, group, doc)
@@ -245,7 +247,7 @@ class CenterOfMassAnalysis:
         try:
             centre, volume = measure_com(obj)
         except Exception as exc:
-            _set(obj, "Problem", str(exc) or "There is nothing to measure.")
+            _set(obj, "Problem", str(exc) or tr("There is nothing to measure."))
             return
         _set(obj, "Problem", "")
         obj.Position = centre
@@ -265,7 +267,7 @@ class CenterOfMassAnalysis:
     __setstate__ = loads
 
 
-GONE = "The bodies it measured are gone. Edit it and pick bodies."
+GONE = tr("The bodies it measured are gone. Edit it and pick bodies.")
 
 
 def measure_com(obj):
@@ -360,7 +362,7 @@ def follow(doc):
         try:
             centre, volume = measure_com(obj)
         except Exception as exc:
-            text = str(exc) or "There is nothing to measure."
+            text = str(exc) or tr("There is nothing to measure.")
             if problem(obj) != text:
                 obj.Problem = text
                 moved.append(obj)
@@ -648,8 +650,8 @@ def interference(named_shapes, include_coincident=False, threads=None, wanted=No
     return overlap_check.run(named_shapes, bool(include_coincident), threads or {}, wanted)
 
 
-TOO_FEW = "Pick at least two bodies to compare."
-STOPPED = "Stopped before every body was compared. Press Compute to compare them."
+TOO_FEW = tr("Pick at least two bodies to compare.")
+STOPPED = tr("Stopped before every body was compared. Press Compute to compare them.")
 
 
 class InterferenceAnalysis:
@@ -661,14 +663,14 @@ class InterferenceAnalysis:
     @staticmethod
     def ensure_properties(obj):
         props = obj.PropertiesList
-        add = [
+        add = [  # no-tr: begin
             ("App::PropertyString", "Fission180Type", "Fission180", "Kind of Fission 180 object"),
             ("App::PropertyLinkListGlobal", "Bodies", "Interference", "Bodies to compare"),
             ("App::PropertyBool", "IncludeCoincident", "Interference", "Report touching too"),
             ("App::PropertyStringList", "Results", "Interference", "label|label|volume"),
             ("Part::PropertyPartShape", "Overlap", "Interference", "Where they overlap"),
             ("App::PropertyString", "Problem", "Interference", "Why nothing was compared"),
-        ]
+        ]  # no-tr: end
         for kind, name, group, doc in add:
             if name not in props:
                 obj.addProperty(kind, name, group, doc)
@@ -836,7 +838,7 @@ def next_label(doc, base):
 def make_com(doc, picked=()):
     obj = doc.addObject("App::FeaturePython", "CenterOfMass")
     CenterOfMassAnalysis(obj)
-    labels.set_exact(obj, next_label(doc, "Center of Mass"))
+    labels.set_exact(obj, next_label(doc, "Center of Mass"))  # no-tr
     set_bodies(obj, picked)
     return obj
 

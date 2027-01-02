@@ -16,6 +16,7 @@ from . import simulation_core as core
 from . import simulation_molding_core as molding
 from . import simulation_motion_core as motion
 from . import simulation_nonlinear_core as nl
+from .i18n import known_text, tfmt, tjoin, tr, trn
 
 fmt = core.fmt
 
@@ -74,11 +75,11 @@ def mode_count(kind, opts):
 # -- what a type offers ----------------------------------------------------------------------------
 # What the menus, the dialogs and the AI connector refuse for a type, with the reason.
 THERMAL_LOADS_FOR = (
-    "Thermal loads are for a Thermal or a Thermal Stress study (New Simulation Study)."
+    tr("Thermal loads are for a Thermal or a Thermal Stress study (New Simulation Study).")
 )
 NO_FORCES = (
-    "Only heat moves in a Thermal study: no forces, and nothing to hold. Use Thermal Loads, or make "
-    "a Thermal Stress study."
+    tr("Only heat moves in a Thermal study: no forces, and nothing to hold. Use Thermal Loads, or make "
+    "a Thermal Stress study.")
 )
 # SETUP commands a Thermal study has no use for (their names without "Fission180_Sim")
 _FORCES = (
@@ -98,7 +99,7 @@ _FORCES = (
 _CONTACTS = ("AutoContacts", "ManualContacts", "ContactManager")  # (one part only)
 # SETUP commands that open one kind of item an event study can have or not: (category, its key)
 _MOTION = {
-    "RigidBodies": (None, "Rigid Bodies"),
+    "RigidBodies": (None, tr("Rigid Bodies")),
     "PrescribedTranslation": ("constraint", "prescribed_translation"),
     "PrescribedRotation": ("constraint", "prescribed_rotation"),
     "LinearVelocity": ("load", "linear_velocity"),
@@ -109,7 +110,7 @@ _MOTION = {
     "PointMassManual": ("load", "point_mass"),
 }
 NO_MANUAL = (
-    "In the event studies every two bodies can meet already: Contact Manager changes one pair."
+    tr("In the event studies every two bodies can meet already: Contact Manager changes one pair.")
 )
 
 
@@ -130,7 +131,7 @@ def refuses(kind, command):
         if why:
             return why
     if name == "DropTest" and kind != motion.EVENT:
-        return motion.FOR_EVENT % "Drop Test"
+        return motion.FOR_EVENT % tr("Drop Test")
     if name == "ManualContacts" and motion.moving(kind):
         return NO_MANUAL
     if name == "ThermalLoads":
@@ -166,39 +167,39 @@ def next_step(kind, held, pushed, heated):
     if kind == "modal":
         if not held:
             return (
-                "Next: CONSTRAINTS, to click where the part is held; or SOLVE now, to see how it "
-                "vibrates by itself."
+                tr("Next: CONSTRAINTS, to click where the part is held; or SOLVE now, to see how it "
+                "vibrates by itself.")
             )
-        return "Ready: SOLVE finds the frequencies it vibrates at."
+        return tr("Ready: SOLVE finds the frequencies it vibrates at.")
     if kind == "thermal":
         if not heated:
-            return "Next: LOADS > Thermal Loads, to click what is hot, cold or cooled by air."
+            return tr("Next: LOADS > Thermal Loads, to click what is hot, cold or cooled by air.")
         return (
-            "Go on with Thermal Loads until heat can come in and go out, then SOLVE finds the "
-            "temperatures."
+            tr("Go on with Thermal Loads until heat can come in and go out, then SOLVE finds the "
+            "temperatures.")
         )
     if kind == "thermal_stress":
         if not held:
-            return "Next: CONSTRAINTS, to click where the part is held."
+            return tr("Next: CONSTRAINTS, to click where the part is held.")
         if not heated:
-            return "Next: LOADS > Thermal Loads, to click what is hot, cold or cooled by air."
-        return "Ready: SOLVE finds the temperatures and the stress they cause."
+            return tr("Next: LOADS > Thermal Loads, to click what is hot, cold or cooled by air.")
+        return tr("Ready: SOLVE finds the temperatures and the stress they cause.")
     if kind == motion.EVENT and not held and not pushed:
         return (
-            "Next: LOADS > Drop Test for a fall; or give a body a speed, a load or a movement (LOADS, "
-            "CONSTRAINTS)."
+            tr("Next: LOADS > Drop Test for a fall; or give a body a speed, a load or a movement (LOADS, "
+            "CONSTRAINTS).")
         )
     if motion.moving(kind):
         if not held and not pushed:
-            return "Next: CONSTRAINTS, to hold what stands still and to move the rest."
+            return tr("Next: CONSTRAINTS, to hold what stands still and to move the rest.")
         return (
-            "Go on until something holds or moves every body (Rigid Bodies: those that need not bend), "
-            "then SOLVE follows them."
+            tr("Go on until something holds or moves every body (Rigid Bodies: those that need not bend), "
+            "then SOLVE follows them.")
         )
     if nl.stepped(kind) and held and pushed:
-        return "Ready: SOLVE puts the loads on step by step and follows how the parts move."
+        return tr("Ready: SOLVE puts the loads on step by step and follows how the parts move.")
     if kind == "buckling" and held and pushed:
-        return "Ready: SOLVE works out how many times these loads it carries."
+        return tr("Ready: SOLVE works out how many times these loads it carries.")
     return core.next_step(held, pushed)
 
 
@@ -206,15 +207,15 @@ def no_rigid(kind):
     """Why "Remove rigid body modes" is not for a type ("" when it is)."""
     if kind == "modal":
         return (
-            "A Modal Frequencies study needs no holding: a free part vibrates too, and its modes at "
-            "0 Hz are it moving as a whole."
+            tr("A Modal Frequencies study needs no holding: a free part vibrates too, and its modes at "
+            "0 Hz are it moving as a whole.")
         )
     if kind == "thermal":
-        return "Nothing moves in a Thermal study."
+        return tr("Nothing moves in a Thermal study.")
     if kind == MOLDING:
         return molding.NO_LOADS
     if motion.moving(kind):
-        return "In an event study a body moves until something holds it: hold or move each one yourself."
+        return tr("In an event study a body moves until something holds it: hold or move each one yourself.")
     return ""
 
 
@@ -222,8 +223,8 @@ def contact_note(kind):
     """What a contact type means in a study of this type, "" when nothing special."""
     if kind == "thermal":
         return (
-            "In a Thermal study parts that touch pass heat freely, whatever their contact type; "
-            "only No Contact stops it."
+            tr("In a Thermal study parts that touch pass heat freely, whatever their contact type; "
+            "only No Contact stops it.")
         )
     return ""
 
@@ -233,34 +234,34 @@ def no_adaptive(kind, over_time=False):
     Heat over Time is on."""
     if kind == "buckling":
         return (
-            "Adaptive refinement is not for Structural Buckling studies. Make the Average Element Size "
-            "smaller and compare the load factors."
+            tr("Adaptive refinement is not for Structural Buckling studies. Make the Average Element Size "
+            "smaller and compare the load factors.")
         )
     if kind == MOLDING:
         return molding.NO_ADAPTIVE
     if nl.stepped(kind):
         return (
-            "Adaptive refinement is not for a study that is solved step by step. Make the Average Element "
-            "Size smaller and compare the results."
+            tr("Adaptive refinement is not for a study that is solved step by step. Make the Average Element "
+            "Size smaller and compare the results.")
         )
     if over_time:
         return (
-            "Adaptive refinement is left out with Heat over Time, which already solves many times. "
-            "Refine the steady study first, or make the Average Element Size smaller."
+            tr("Adaptive refinement is left out with Heat over Time, which already solves many times. "
+            "Refine the steady study first, or make the Average Element Size smaller.")
         )
     return ""
 
 
 # What adaptive refinement can watch in each type: (key, name); the first is its own choice
 _STRESSES = (
-    ("von_mises", "Von Mises Stress"),
-    ("displacement", "Displacement"),
-    ("principal_1", "1st Principal Stress"),
-    ("principal_3", "3rd Principal Stress"),
+    ("von_mises", tr("Von Mises Stress")),
+    ("displacement", tr("Displacement")),
+    ("principal_1", tr("1st Principal Stress")),
+    ("principal_3", tr("3rd Principal Stress")),
 )
-_HEAT = (("temperature", "Temperature (hottest less coldest)"), ("heat_flux", "Heat Flux"))
+_HEAT = (("temperature", tr("Temperature (hottest less coldest)")), ("heat_flux", tr("Heat Flux")))
 ADAPTIVE_RESULTS = {
-    "modal": (("frequency", "Lowest Frequency"),),
+    "modal": (("frequency", tr("Lowest Frequency")),),
     "thermal": _HEAT,
     "thermal_stress": _STRESSES + _HEAT[1:],
 }
@@ -298,23 +299,23 @@ def material_problems(kind, name, props):
         return []
     out = [] if kind == "thermal" else core.material_problems(name, props)
     if kind == "modal" and not core._positive(props.get("density")):
-        out.append("%s has no density, and a vibration needs one: %s" % (name, OTHER_MATERIAL))
+        out.append(tr("{material} has no density, and a vibration needs one: {advice}", material=name, advice=OTHER_MATERIAL))
     if kind in HEAT_STUDIES and not core._positive(props.get("conductivity")):
-        out.append("%s has no thermal conductivity: %s" % (name, TYPE_IT))
+        out.append(tr("{material} has no thermal conductivity: {advice}", material=name, advice=TYPE_IT))
     if kind == "thermal_stress" and not core._number_ok(props.get("expansion")):
-        out.append("%s has no thermal expansion: %s" % (name, TYPE_IT))
+        out.append(tr("{material} has no thermal expansion: {advice}", material=name, advice=TYPE_IT))
     if kind == "thermal" and "specific_heat" in props:  # (asked for with heat over time)
         if not core._positive(props["specific_heat"]):
-            out.append("%s has no specific heat, and heat over time needs it: %s" % (name, TYPE_IT))
+            out.append(tr("{material} has no specific heat, and heat over time needs it: {advice}", material=name, advice=TYPE_IT))
         if not core._positive(props.get("density")):
-            out.append("%s has no density, and heat over time needs it: %s" % (name, TYPE_IT))
+            out.append(tr("{material} has no density, and heat over time needs it: {advice}", material=name, advice=TYPE_IT))
     return out
 
 
-OTHER_MATERIAL = "choose another study material."
+OTHER_MATERIAL = tr("choose another study material.")
 TYPE_IT = (
-    "choose another study material, or make a copy of it with the value typed in (Physical "
-    "Material)."
+    tr("choose another study material, or make a copy of it with the value typed in (Physical "
+    "Material).")
 )
 
 
@@ -435,14 +436,14 @@ def hz_text(value):
 def mode_label(kind, row):
     """A mode as the lists and the legend name it: "Mode 1: 209.1 Hz", "Mode 2: 0 Hz (moves
     freely)", "Mode 1: 3.25 x Load"."""
-    head = "Mode %d: " % row["number"]
+    number = row["number"]
     if kind == "buckling":
-        return "%s%s x Load" % (head, fmt(row["factor"]))
+        return tr("Mode {number}: {factor} x Load", number=number, factor=fmt(row["factor"]))
     if row.get("rigid"):
-        return head + "0 Hz (moves freely)"
+        return tr("Mode {number}: 0 Hz (moves freely)", number=number)
     if row.get("buckled"):
-        return head + "no frequency (buckled)"
-    return head + hz_text(row["hz"])
+        return tr("Mode {number}: no frequency (buckled)", number=number)
+    return tr("Mode {number}: {frequency}", number=number, frequency=hz_text(row["hz"]))
 
 
 def first_mode(rows):
@@ -456,30 +457,30 @@ def first_mode(rows):
 # -- what the results mean, in one line ------------------------------------------------------------
 LIMITS_OF = {
     "modal": (
-        "Linear vibration: small movements, no damping, the material stays elastic and the same in "
+        tr("Linear vibration: small movements, no damping, the material stays elastic and the same in "
         "every direction (for a print tick 3D-printed in Study Materials). The shapes have no size: "
-        "only the frequencies are numbers. Results are a guide, not a guarantee."
+        "only the frequencies are numbers. Results are a guide, not a guarantee.")
     ),
     "buckling": (
-        "Linear buckling: a perfectly straight, elastic model whose loads grow together. Real parts "
+        tr("Linear buckling: a perfectly straight, elastic model whose loads grow together. Real parts "
         "buckle earlier. The shapes have no size: only the load factors are numbers. Results are a "
-        "guide, not a guarantee."
+        "guide, not a guarantee.")
     ),
     "thermal": (
-        "Steady heat: the temperatures after a long time under the same loads, with a conductivity "
+        tr("Steady heat: the temperatures after a long time under the same loads, with a conductivity "
         "that does not change with temperature. Parts that touch pass heat freely. Results are a "
-        "guide, not a guarantee."
+        "guide, not a guarantee.")
     ),
     "thermal_stress": (
-        "Steady temperatures and linear static stress: small deflections, the material stays "
+        tr("Steady temperatures and linear static stress: small deflections, the material stays "
         "elastic, its values do not change with temperature and are the same in every direction "
-        "(for a print tick 3D-printed in Study Materials). Results are a guide, not a guarantee."
+        "(for a print tick 3D-printed in Study Materials). Results are a guide, not a guarantee.")
     ),
     MOLDING: molding.LIMITS,
     "shape_optimization": (
-        "The new part is checked with linear static stress: small movements, the material stays elastic "
+        tr("The new part is checked with linear static stress: small movements, the material stays elastic "
         "and is the same in every direction, loads do not change. Thin ribs that buckle, vibration and "
-        "loads that come back many times are not looked at. Results are a guide, not a guarantee."
+        "loads that come back many times are not looked at. Results are a guide, not a guarantee.")
     ),
 }
 LIMITS_OF.update(nl.LIMITS)
@@ -491,7 +492,7 @@ def headline(kind, done):
     """(state, headline, [sentences]) of a solved study whose results are not judged by a safety
     factor; state as simulation_results_core.verdict: "below" (red), "meets" (amber), "above"
     (blue), "none". done: its result summary."""
-    words = [str(w) for w in done.get("words") or []]
+    words = [known_text(str(w)) for w in done.get("words") or []]
     head, rest = (words[0], words[1:]) if words else ("", [])
     state = "none"
     if kind == "buckling":
@@ -516,18 +517,18 @@ def short_headline(kind, done):
         return molding.short(done["molding"])
     if kind == "buckling":
         if not rows:
-            return state, "Does not buckle"
+            return state, tr("Does not buckle")
         factor = rows[0]["factor"]
         if factor < 1.0:
-            return state, "Buckles at %s times the loads: too weak" % fmt(factor)
-        return state, "Buckles at %s times the loads" % fmt(factor)
+            return state, tr("Buckles at {factor} times the loads: too weak", factor=fmt(factor))
+        return state, tr("Buckles at {factor} times the loads", factor=fmt(factor))
     if kind == "modal":
         real = [r for r in rows if not r.get("rigid")]
         if not real:
-            return state, "No vibration found"
+            return state, tr("No vibration found")
         if real[0].get("buckled"):
-            return state, "Buckles under these loads"
-        return state, "Lowest vibration: %s" % hz_text(real[0]["hz"])
+            return state, tr("Buckles under these loads")
+        return state, tr("Lowest vibration: {frequency}", frequency=hz_text(real[0]["hz"]))
     return state, head.rstrip(".")
 
 
@@ -749,97 +750,131 @@ def agrees(first, second):
 
 # -- the sentences ---------------------------------------------------------------------------------
 NOTHING_LOADS = (
-    "The loads do not stress the model at all, so nothing can make it buckle: check where they "
-    "push."
+    tr("The loads do not stress the model at all, so nothing can make it buckle: check where they "
+    "push.")
 )
 BUCKLING_NEEDS_LOADS = (
-    "A Structural Buckling study asks how many times its loads the model carries before it "
-    "gives way: add a load."
+    tr("A Structural Buckling study asks how many times its loads the model carries before it "
+    "gives way: add a load.")
 )
 PRELOAD_NEEDS_LOADS = (
-    "Compute Preloaded Modes is on but nothing pushes on the model: add a load, or switch it off "
-    "in Study Settings."
+    tr("Compute Preloaded Modes is on but nothing pushes on the model: add a load, or switch it off "
+    "in Study Settings.")
 )
 LOADS_IGNORED = (
-    "The loads of this Modal Frequencies study are left out (only point masses count): switch on "
-    "Compute Preloaded Modes in Study Settings to find the frequencies under them."
+    tr("The loads of this Modal Frequencies study are left out (only point masses count): switch on "
+    "Compute Preloaded Modes in Study Settings to find the frequencies under them.")
 )
 GRAVITY_IGNORED = (
-    "Gravity changes nothing here: a Modal Frequencies study counts it only with Compute "
-    "Preloaded Modes on."
+    tr("Gravity changes nothing here: a Modal Frequencies study counts it only with Compute "
+    "Preloaded Modes on.")
 )
 ROUND_PRESSURE = (
-    "%s presses on a round face. The solver keeps the direction the pressure started with while "
+    tr("%s presses on a round face. The solver keeps the direction the pressure started with while "
     "the wall buckles; a real fluid follows the wall, and a long thin pipe pressed from outside "
-    "then gives way at down to three quarters of the factor shown."
+    "then gives way at down to three quarters of the factor shown.")
 )
-DISAGREE = (
-    "TAKE CARE: CalculiX gave two different first load factors (%s and %s): count on the smaller "
-    "one. A finer mesh usually settles it."
-)
-HALF_MODEL = (
-    "%s lets a flat face slide but not move in or out. That is right where half of a symmetric part was cut "
-    "away, but a part that %s sideways through that face is then missed, and the lowest %s shown can be "
-    "several times too high. To be sure, draw the whole part and hold it where it is really held (Fixed)."
-)
-RANGE_BACKWARDS = (
-    "The frequency range ends at %s, not above its start at %s: change Highest Frequency (0: any) "
-    "in Settings."
-)
-NO_MODES = "CalculiX found no modes in this model."
-MOVES_THROUGH = (
-    "%s and %s have a %s contact, which opens and closes: a %s study needs parts whose stiffness "
-    "stays the same. Make it Bonded or Sliding in the Contact Manager."
-)
-TIGHTENED_LEFT_OUT = (
-    "The tightening of %s is left out: a %s study counts the bolt's stiffness only."
-)
+NO_MODES = tr("CalculiX found no modes in this model.")
+
+
+def disagree(first, second):
+    return tr("TAKE CARE: CalculiX gave two different first load factors ({first} and {second}): count on the smaller "
+    "one. A finer mesh usually settles it.", first=fmt(first), second=fmt(second))
+
+
+def half_model(kind, constraint):
+    """What a constraint that may be a symmetry plane hides from a study of modes."""
+    if kind == "modal":
+        return tr("{constraint} lets a flat face slide but not move in or out. That is right where half of a symmetric "
+        "part was cut away, but a part that swings sideways through that face is then missed, and the lowest "
+        "frequency shown can be several times too high. To be sure, draw the whole part and hold it where it is "
+        "really held (Fixed).", constraint=constraint)
+    return tr("{constraint} lets a flat face slide but not move in or out. That is right where half of a symmetric "
+    "part was cut away, but a part that folds sideways through that face is then missed, and the lowest "
+    "load factor shown can be several times too high. To be sure, draw the whole part and hold it where it is "
+    "really held (Fixed).", constraint=constraint)
+
+
+def range_backwards(low, high):
+    return tr("The frequency range ends at {highest}, not above its start at {lowest}: change Highest Frequency (0: any) "
+    "in Settings.", highest=hz_text(high), lowest=hz_text(low))
+
+
+def moves_through(body, other, contact, kind):
+    return tr("{body} and {other_body} have a {contact} contact, which opens and closes: a {study_type} study needs parts "
+    "whose stiffness stays the same. Make it Bonded or Sliding in the Contact Manager.", body=body, other_body=other,
+    contact=core.contact_title(contact), study_type=core.study_type_title(kind))
+
+
+def tightened_left_out(bolt, kind):
+    return tr("The tightening of {bolt} is left out: a {study_type} study counts the bolt's stiffness only.", bolt=bolt,
+    study_type=core.study_type_title(kind))
 
 
 NO_THERMAL_LOADS = (
-    "A %s study needs to know what is hot and what is cold: add an Applied Temperature, Convection "
-    "or Radiation (LOADS > Thermal Loads)."
+    tr("A %s study needs to know what is hot and what is cold: add an Applied Temperature, Convection "
+    "or Radiation (LOADS > Thermal Loads).")
 )
 NO_WAY_OUT = (
-    "Nothing sets how hot %s gets: its heat has nowhere to go (or to come from). Add an Applied "
-    "Temperature, Convection or Radiation on it, or let it touch a part that has one."
+    tr("Nothing sets how hot %s gets: its heat has nowhere to go (or to come from). Add an Applied "
+    "Temperature, Convection or Radiation on it, or let it touch a part that has one.")
 )
-MORE_FACES = (
-    "%s has %d face%s more than when %s was put on faces of it, and %s not in it: edit %s and add "
-    "them, or put it on the whole body (Body Selection), then new faces are in it by themselves."
+PIECE_NO_WAY_OUT = (
+    tr("Nothing sets how hot a separate piece of %s gets: its heat has nowhere to go (or to come from). Add an "
+    "Applied Temperature, Convection or Radiation on it, or let it touch a part that has one.")
 )
 SAME_EVERYWHERE = (
-    "Every temperature given is %s and nothing adds heat, so the whole model will be at it: give "
-    "another part another temperature, or add a heat source."
+    tr("Every temperature given is %s and nothing adds heat, so the whole model will be at it: give "
+    "another part another temperature, or add a heat source.")
 )
 COVERED = (
-    "%s is only on faces that another body covers: it acts on open faces, so pick one that is."
+    tr("%s is only on faces that another body covers: it acts on open faces, so pick one that is.")
 )
-TEMPERATURES_AGREE = (
-    "%s and %s ask for different temperatures at the same corner or edge: %s wins there."
-)
-HEAT_UNEVEN = (
-    "TAKE CARE: %s go in and %s go out. They should be the same, so the temperatures are not "
-    "exact: solve again with a smaller Average Element Size."
-)
-WARM_BOLT = (
-    "%s is taken at %s, the middle between the faces it presses on, and grows as its material does "
-    "(%s µm/m·K). %s."
-)
-BOLT_HEAT = "%s flow through it, from its %s to its %s"
 TOO_COLD = (
-    "More heat is taken away than can flow in: some of the model would be colder than absolute zero "
-    "(-273.15 °C), which cannot be. Check the size, the sign and the unit of the heat."
+    tr("More heat is taken away than can flow in: some of the model would be colder than absolute zero "
+    "(-273.15 °C), which cannot be. Check the size, the sign and the unit of the heat.")
 )
 NOT_SETTLED = (
-    "The temperatures do not settle. Check the sizes of the heat and of the ambient temperatures."
+    tr("The temperatures do not settle. Check the sizes of the heat and of the ambient temperatures.")
 )
 TOO_HOT = (
-    "TAKE CARE: nothing is solid at %s (the last metal melts at 3422 °C). Check the size and the unit "
-    "of the heat, and what takes it away."
+    tr("TAKE CARE: nothing is solid at %s (the last metal melts at 3422 °C). Check the size and the unit "
+    "of the heat, and what takes it away.")
 )
 HOTTEST = 3422.0  # °C, where tungsten melts
 HEAT_AGREES = 0.02  # heat in and out of a solve this close (share of the larger) are the same
+
+
+def more_faces(body, more, item):
+    """A body with `more` faces than when a load was put on faces of it."""
+    return trn("{body} has {n} face more than when {item} was put on faces of it, and it is not in it: edit {item} and "
+    "add them, or put it on the whole body (Body Selection), then new faces are in it by themselves.",
+    "{body} has {n} faces more than when {item} was put on faces of it, and they are not in it: edit {item} and "
+    "add them, or put it on the whole body (Body Selection), then new faces are in it by themselves.",
+    more, body=body, item=item)
+
+
+def temperatures_agree(first, second):
+    """Two loads that want another temperature at the same place: the first wins."""
+    return tr("{first} and {second} ask for different temperatures at the same corner or edge: {first} wins there.",
+    first=first, second=second)
+
+
+def heat_uneven(into, out, unit="°C"):
+    return tr("TAKE CARE: {heat_in} go in and {heat_out} go out. They should be the same, so the temperatures are not "
+    "exact: solve again with a smaller Average Element Size.", heat_in=watts(into, unit), heat_out=watts(out, unit))
+
+
+def warm_bolt(bolt, warm, grows, flow, unit="°C"):
+    """A bolt of a warm model. warm: °C; grows: µm/m·K; flow: the heat (W) from its head to its nut."""
+    taken = tr("{bolt} is taken at {temperature}, the middle between the faces it presses on, and grows as its material "
+    "does ({expansion} µm/m·K).", bolt=bolt, temperature=degrees(warm, unit), expansion=fmt(grows))
+    heat = watts(abs(flow), unit)
+    if flow >= 0:
+        through = tr("{heat} flow through it, from its head to its nut.", heat=heat)
+    else:
+        through = tr("{heat} flow through it, from its nut to its head.", heat=heat)
+    return tjoin(" ", [taken, through])
 
 
 def cannot_settle(output):
@@ -889,61 +924,67 @@ def heat_sentences(done, unit="°C"):
     low, high = span.get("min"), span.get("max")
     if low is not None and high is not None:
         if high - low < 0.005:
-            out.append("The whole model is at %s." % degrees(high, unit))
+            out.append(tr("The whole model is at {temperature}.", temperature=degrees(high, unit)))
         else:
             out.append(
-                "The temperatures go from %s to %s." % (degrees(low, unit), degrees(high, unit))
+                tr("The temperatures go from {lowest} to {highest}.", lowest=degrees(low, unit), highest=degrees(high, unit))
             )
         if high > HOTTEST:
             out.append(TOO_HOT % degrees(high, unit))
     heat = done.get("heat") or {}
     if heat.get("rows"):
         if not heat["ok"]:
-            out.append(HEAT_UNEVEN % (watts(heat["into"], unit), watts(heat["out"], unit)))
+            out.append(heat_uneven(heat["into"], heat["out"], unit))
         elif max(heat["into"], heat["out"]) > 1e-6:
             through = [r for r in heat["rows"] if r["watts"] < -0.005 * heat["out"]]
             through.sort(key=lambda r: r["watts"])
             out.append(
-                "%s go in, and leave again through %s."
-                % (
-                    watts(heat["into"], unit),
-                    ", ".join(
-                        (
-                            r["label"]
+                tr(
+                    "{heat} go in, and leave again through {names}.",
+                    heat=watts(heat["into"], unit),
+                    names=tjoin(
+                        ", ",
+                        [
+                            _giver(r)
                             if len(through) == 1
-                            else "%s (%s)" % (r["label"], watts(-r["watts"], unit))
-                        )
-                        for r in through[:4]
+                            else tfmt("{load} ({heat})", load=_giver(r), heat=watts(-r["watts"], unit))
+                            for r in through[:4]
+                        ],
                     ),
                 )
                 if through
-                else "%s go in." % watts(heat["into"], unit)
+                else tr("{heat} go in.", heat=watts(heat["into"], unit))
             )
         else:
-            out.append("No heat flows.")
+            out.append(tr("No heat flows."))
     if done.get("type") == "thermal_stress" and done.get("stress_free") is not None:
         out.append(
-            "The stresses are what is left of the model growing and shrinking from %s, where it has "
-            "none." % degrees(done["stress_free"], unit)
+            tr("The stresses are what is left of the model growing and shrinking from {temperature}, where it has "
+            "none.", temperature=degrees(done["stress_free"], unit))
         )
     return out
+
+
+def _giver(row):
+    """The name of what gives or takes heat: a load's, or the model itself (heat it keeps)."""
+    return known_text(row["label"]) if row.get("kind") == "stored" else row["label"]
 
 
 def heat_rows(heat, unit="°C"):
     """[[text]] of what each thermal load gives or takes, for a design whose temperatures are in
     `unit`; header first."""
-    out = [["Load", "Heat", "Meaning"]]
+    out = [[tr("Load", about="noun: a force on the part"), tr("Heat"), tr("Meaning")]]
     for r in (heat or {}).get("rows") or []:
         value = r["watts"]
         nothing = abs(value) < 1e-9
         out.append(
             [
-                r["label"],
+                _giver(r),
                 watts(0.0 if nothing else abs(value), unit),
                 (
-                    "nothing"
+                    tr("nothing")
                     if nothing
-                    else "goes into the model" if value > 0 else "leaves the model"
+                    else tr("goes into the model") if value > 0 else tr("leaves the model")
                 ),
             ]
         )
@@ -958,40 +999,35 @@ def modal_sentences(rows, low=0.0, high=0.0):
     buckled = [r for r in real if r.get("buckled")]
     if buckled:
         out.append(
-            "The model buckles under these loads: it does not swing back, so %s no frequency. A "
-            "Structural Buckling study shows how much it can carry."
-            % (
-                "its first mode has"
-                if len(buckled) == 1
-                else "its first %d modes have" % len(buckled)
-            )
+            trn("The model buckles under these loads: it does not swing back, so its first mode has no frequency. A "
+            "Structural Buckling study shows how much it can carry.",
+            "The model buckles under these loads: it does not swing back, so its first {n} modes have no frequency. A "
+            "Structural Buckling study shows how much it can carry.", len(buckled))
         )
     if rigid:
         numbers = [r["number"] for r in rigid]
         out.append(
-            "%s the model moving or turning as a whole (0 Hz) because nothing stops it: no vibration."
-            % (
-                "Mode %d is" % numbers[0]
-                if len(numbers) == 1
-                else "Modes %d to %d are" % (numbers[0], numbers[-1])
-            )
+            tr("Mode {number} is the model moving or turning as a whole (0 Hz) because nothing stops it: no vibration.",
+            number=numbers[0])
+            if len(numbers) == 1
+            else tr("Modes {first} to {last} are the model moving or turning as a whole (0 Hz) because nothing stops it: "
+            "no vibration.", first=numbers[0], last=numbers[-1])
         )
     swinging = [r for r in real if not r.get("buckled")]
     if swinging:
         first = swinging[0]
         out.append(
-            "%s vibration is at %s: something that shakes the part at about that rate makes it "
-            "swing more and more (resonance)."
-            % (
-                "The lowest" if not low else "The lowest in the range",
-                hz_text(first["hz"]),
-            )
+            tr("The lowest vibration in the range is at {frequency}: something that shakes the part at about that rate "
+            "makes it swing more and more (resonance).", frequency=hz_text(first["hz"]))
+            if low
+            else tr("The lowest vibration is at {frequency}: something that shakes the part at about that rate makes it "
+            "swing more and more (resonance).", frequency=hz_text(first["hz"]))
         )
     elif not buckled:
         if low or high:
-            out.append("No vibration was found in the frequency range of the study.")
+            out.append(tr("No vibration was found in the frequency range of the study."))
         else:
-            out.append("No vibration was found besides those: ask for more modes.")
+            out.append(tr("No vibration was found besides those: ask for more modes."))
     return out
 
 
@@ -1005,43 +1041,38 @@ def buckling_sentences(rows, reversed_factor=None, stress=0.0, yields=None, brea
     if first is None:
         if reversed_factor is not None:
             out.append(
-                "The model does not buckle under these loads. Turned round, they would buckle it "
-                "at %s times their size." % fmt(reversed_factor)
+                tr("The model does not buckle under these loads. Turned round, they would buckle it "
+                "at {factor} times their size.", factor=fmt(reversed_factor))
             )
         else:
-            out.append("The model does not buckle under these loads, whatever their size.")
+            out.append(tr("The model does not buckle under these loads, whatever their size."))
         return out
     if first < 1.0:
         out.append(
-            "The model BUCKLES under these loads: it carries only %s times them (%s %%)."
-            % (fmt(first), fmt(first * 100.0, 3))
+            tr("The model BUCKLES under these loads: it carries only {factor} times them ({percent} %).", factor=fmt(first), percent=fmt(first * 100.0, 3))
         )
     elif first < 1.5:
         out.append(
-            "The model is close to buckling: it gives way at %s times these loads. Real parts are "
-            "never perfectly straight and buckle earlier; 3 or more is a usual margin." % fmt(first)
+            tr("The model is close to buckling: it gives way at {factor} times these loads. Real parts are "
+            "never perfectly straight and buckle earlier; 3 or more is a usual margin.", factor=fmt(first))
         )
     else:
         out.append(
-            "The model buckles at %s times these loads. Real parts are never perfectly straight "
-            "and buckle earlier; 3 or more is a usual margin." % fmt(first)
+            tr("The model buckles at {factor} times these loads. Real parts are never perfectly straight "
+            "and buckle earlier; 3 or more is a usual margin.", factor=fmt(first))
         )
     if yields is not None and yields < first:
         out.append(
-            "The material gives way before that: at %s times these loads its highest stress "
-            "reaches the %s, not the buckling."
-            % (
-                fmt(yields),
-                "ultimate tensile strength (this material has it below its yield strength), so the "
-                "breaking decides"
-                if breaks
-                else "yield strength, so the yielding decides",
-            )
+            tr("The material gives way before that: at {factor} times these loads its highest stress "
+            "reaches the ultimate tensile strength (this material has it below its yield strength), so the "
+            "breaking decides, not the buckling.", factor=fmt(yields))
+            if breaks
+            else tr("The material gives way before that: at {factor} times these loads its highest stress "
+            "reaches the yield strength, so the yielding decides, not the buckling.", factor=fmt(yields))
         )
     if reversed_factor is not None and reversed_factor < first:
         out.append(
-            "Turned round, the loads would buckle it sooner: at %s times their size."
-            % fmt(reversed_factor)
+            tr("Turned round, the loads would buckle it sooner: at {factor} times their size.", factor=fmt(reversed_factor))
         )
     return out
 
@@ -1051,19 +1082,21 @@ def setting_rows(kind, opts, convert=None, heat="°C"):
     simulation_results_core's, for the temperatures in unit `heat`."""
     rows = []
     if has_modes(kind):
-        rows.append(("Number of modes", str(mode_count(kind, opts))))
+        rows.append((tr("Number of modes"), str(mode_count(kind, opts))))
     if kind == "modal":
         low, high = opts.get("frequency_min") or 0.0, opts.get("frequency_max") or 0.0
         if low or high:
             rows.append(
-                ("Frequency range", "%s to %s" % (hz_text(low), hz_text(high) if high else "any"))
+                (tr("Frequency range"), tr("{lowest} to {highest}", lowest=hz_text(low), highest=hz_text(high))
+                 if high
+                 else tr("{lowest} to any", lowest=hz_text(low)))
             )
-        rows.append(("Preloaded modes", "Yes" if opts.get("preload") else "No"))
+        rows.append((tr("Preloaded modes"), tr("Yes") if opts.get("preload") else tr("No")))
     if kind == "thermal_stress":
         free = opts.get("stress_free")
         rows.append(
             (
-                "Stress-free temperature",
+                tr("Stress-free temperature"),
                 "%s %s" % (fmt(convert(free, heat) if convert else free), heat),
             )
         )
@@ -1074,21 +1107,21 @@ def mode_rows(kind, rows):
     """[[text]] of the list of modes: number, frequency or load factor, period or what it means,
     the share of the mass in X, Y and Z (modal); header first."""
     if kind == "buckling":
-        out = [["Mode", "Load Factor", "Meaning"]]
+        out = [[tr("Mode", about="a shape in which a part vibrates or buckles"), tr("Load Factor"), tr("Meaning")]]
         for r in rows:
             meaning = (
-                "buckles under the loads"
+                tr("buckles under the loads")
                 if r["factor"] < 1.0
-                else ("carries %s times the loads" % fmt(r["factor"]))
+                else tr("carries {factor} times the loads", factor=fmt(r["factor"]))
             )
-            out.append([str(r["number"]), "%s x Load" % fmt(r["factor"]), meaning])
+            out.append([str(r["number"]), tr("{factor} x Load", factor=fmt(r["factor"])), meaning])
         return out
-    out = [["Mode", "Frequency", "Period", "Mass in X", "Mass in Y", "Mass in Z"]]
+    out = [[tr("Mode", about="a shape in which a part vibrates or buckles"), tr("Frequency", about="how fast the part shakes by itself"), tr("Period"), tr("Mass in X"), tr("Mass in Y"), tr("Mass in Z")]]
     for r in rows:
         if r.get("rigid"):
-            text, period = "0 Hz (moves freely)", "-"
+            text, period = tr("0 Hz (moves freely)"), "-"
         elif r.get("buckled"):
-            text, period = "none (buckled)", "-"
+            text, period = tr("none (buckled)"), "-"
         else:
             text, period = hz_text(r["hz"]), "%s ms" % fmt(1000.0 / r["hz"])
         share = r.get("mass")

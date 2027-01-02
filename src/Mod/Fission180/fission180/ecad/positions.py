@@ -13,6 +13,7 @@ from . import gerber
 from .bom import Options as CsvOptions
 from .bom import csv_text, marked_unfitted, natural
 from .units import INCH
+from ..i18n import tr
 
 
 @dataclass
@@ -57,7 +58,7 @@ class Preset:
 
 PRESETS = {
     "standard": Preset(
-        "As KiCad writes it",
+        tr("As KiCad writes it"),
         [("Reference", "Ref"), ("Value", "Val"), ("Package", "Package"), ("X", "PosX"), ("Y", "PosY"), ("Angle", "Rot"),
          ("Side", "Side")],
     ),
@@ -73,7 +74,7 @@ PRESETS = {
         sides=("Top", "Bottom"), decimals=4, sure=False, options={"unfitted": False},
     ),
     "seeed": Preset(
-        "Seeed Fusion",
+        "Seeed Fusion",  # no-tr
         [("Reference", "Designator"), ("X", "Mid X"), ("Y", "Mid Y"), ("Side", "Layer"), ("Angle", "Rotation")],
         sides=("Top", "Bottom"), decimals=4, sure=False, options={"unfitted": False},
     ),

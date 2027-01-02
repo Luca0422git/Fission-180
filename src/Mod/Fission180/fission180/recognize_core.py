@@ -20,6 +20,8 @@ Conventions (the same as fission180/ai/catalog and fission180/ai/ops):
 
 import math
 
+# no-tr: begin (an AI model reads these words, no person does)
+
 TOL = 1e-6  # lengths (mm): what two B-rep values may differ by and still be "the same"
 ANGLE_TOL = 1e-6  # (radians, as a sine)
 
@@ -1288,3 +1290,4 @@ def name_items(items, prefix):
             item["name"] = prefix if k == 1 else "%s%d" % (prefix, k)
         out.append(item)
     return out
+# no-tr: end

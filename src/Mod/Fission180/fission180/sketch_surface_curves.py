@@ -33,11 +33,13 @@ DROPPED_FOR = "DroppedFor"
 def setup(obj, group):
     """The hidden properties (an object saved before they existed gets them)."""
     props = obj.PropertiesList
+    # no-tr: begin
     for kind, name, doc in (
         ("App::PropertyIntegerList", PIECES, "How many curves each source gave"),
         ("App::PropertyStringList", DROPPED, "Curves taken out (source:piece)"),
         ("App::PropertyString", DROPPED_FOR, "The settings the curves were taken out with"),
     ):
+        # no-tr: end
         if name not in props:
             obj.addProperty(kind, name, group, doc)
             obj.setEditorMode(name, 2)

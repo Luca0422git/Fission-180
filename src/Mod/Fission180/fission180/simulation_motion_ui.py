@@ -21,11 +21,12 @@ from . import simulation_panels as panels
 from . import simulation_steps_settings as step_rows
 from .compat import QtCore, QtWidgets
 from .number_box import NumberBox
+from .i18n import tfmt, tr
 
 HOOKS = {}  # kind of item -> function(panel), called when its dialog has its rows
-_BODY = ("body", "Rigid Bodies", "Click a rigid body")
-_START = ("body", "Bodies", "Click the bodies that start with it")
-_AXIS = ("axis", "About", "Click an edge or a round face")
+_BODY = ("body", tr("Rigid Bodies"), tr("Click a rigid body"))
+_START = ("body", tr("Bodies"), tr("Click the bodies that start with it"))
+_AXIS = ("axis", tr("About"), tr("Click an edge or a round face"))
 
 
 def _sim():
@@ -66,19 +67,19 @@ class MotionPanel(extras_ui.ExtraPanel):
 
     BOXES = {
         "prescribed_translation": [
-            ("to", "Objects", "Click faces, edges, corners or a rigid body")
+            ("to", tr("Objects"), tr("Click faces, edges, corners or a rigid body"))
         ],
         "prescribed_rotation": [_BODY, _AXIS],
         "linear_velocity": [_START],
         "angular_velocity": [_START, _AXIS],
     }
     NOTES = {
-        "prescribed_translation": "How far, or how fast, what you pick goes from where it is now. An axis that is on "
-        "with 0 holds it there; an axis that is off leaves it free.",
-        "prescribed_rotation": "The bodies turn about the axis by the right-hand rule: a value below 0 "
-        "turns them the other way.",
-        "linear_velocity": "The bodies have this speed when the event starts; nothing keeps it up.",
-        "angular_velocity": "The bodies turn this fast when the event starts; nothing keeps it up.",
+        "prescribed_translation": tr("How far, or how fast, what you pick goes from where it is now. An axis that is on "
+        "with 0 holds it there; an axis that is off leaves it free."),
+        "prescribed_rotation": tr("The bodies turn about the axis by the right-hand rule: a value below 0 "
+        "turns them the other way."),
+        "linear_velocity": tr("The bodies have this speed when the event starts; nothing keeps it up."),
+        "angular_velocity": tr("The bodies turn this fast when the event starts; nothing keeps it up."),
     }
 
     def __init__(self, doc, study, category, kind, item=None, initial=()):
@@ -98,13 +99,13 @@ class MotionPanel(extras_ui.ExtraPanel):
         self._box("to")
         self.whole = panels._toggle(
             "whole",
-            "Body Selection",
+            tr("Body Selection"),
             False,
-            "Pick whole bodies; a rigid body is always taken whole",
+            tr("Pick whole bodies; a rigid body is always taken whole"),
         )
         self.whole.toggled.connect(lambda _on: self._sync())
         self.layout.addRow(self.whole)
-        self._by_row("Moves by", (("Displacement", "displacement"), ("Velocity", "velocity")))
+        self._by_row(tr("Moves by"), ((tr("Displacement"), "displacement"), (tr("Velocity"), "velocity")))
         self.axes = {}
         for axis in "xyz":
             value = self.opts[axis]
@@ -117,7 +118,7 @@ class MotionPanel(extras_ui.ExtraPanel):
         row.setContentsMargins(0, 0, 0, 0)
         on = panels._toggle(
             "on_" + axis, axis.upper(), value is not None,
-            "On: moved by this value (0 holds it). Off: free along %s" % axis.upper(),
+            tr("On: moved by this value (0 holds it). Off: free along {axis}", axis=axis.upper()),
         )  # fmt: skip
         family = self._family()
         field = panels._number_field(axis, value or 0.0, family, "", self.units.get(family))
@@ -127,19 +128,19 @@ class MotionPanel(extras_ui.ExtraPanel):
         on.toggled.connect(lambda _on: self.schedule())
         row.addWidget(on)
         row.addWidget(field, 1)
-        self.layout.addRow("Along %s" % axis.upper(), line)
+        self.layout.addRow(tr("Along {axis}", axis=axis.upper()), line)
         self.fields[axis] = field
         return on
 
     def _build_prescribed_rotation(self):
         self._box("body")
-        self._by_row("Turns by", (("Angle", "angle"), ("Rotational Velocity", "velocity")))
+        self._by_row(tr("Turns by"), ((tr("Angle"), "angle"), (tr("Rotational Velocity"), "velocity")))
         self._number(
-            "angle", "Angle", self.opts["angle"], "angle", "How far it has turned at the end"
+            "angle", tr("Angle"), self.opts["angle"], "angle", tr("How far it has turned at the end")
         )
         self._number(
-            "velocity", "Rotational Velocity", self.opts["velocity"], "angular velocity",
-            "rad/s, rpm or deg/s: 3000 rpm",
+            "velocity", tr("Rotational Velocity"), self.opts["velocity"], "angular velocity",  # no-tr
+            tr("rad/s, rpm or deg/s: 3000 rpm"),
         )  # fmt: skip
         self._axis_rows()
         self._curve_row()
@@ -147,14 +148,14 @@ class MotionPanel(extras_ui.ExtraPanel):
     def _build_linear_velocity(self):
         self._box("body")
         for axis, value in zip("xyz", self.opts["vector"]):
-            self._number("v" + axis, "Velocity %s" % axis.upper(), value, "speed")
+            self._number("v" + axis, tr("Velocity {axis}", axis=axis.upper()), value, "speed")
         self._hook()
 
     def _build_angular_velocity(self):
         self._box("body")
         self._number(
-            "velocity", "Velocity", self.opts["velocity"], "angular velocity",
-            "rad/s, rpm or deg/s: 3000 rpm",
+            "velocity", tr("Velocity"), self.opts["velocity"], "angular velocity",  # no-tr
+            tr("rad/s, rpm or deg/s: 3000 rpm"),
         )  # fmt: skip
         self._axis_rows()
         self._hook()
@@ -177,8 +178,8 @@ class MotionPanel(extras_ui.ExtraPanel):
         if choice == "pick":
             self.kept_axis = (self.opts["point"], self.opts["axis"])
         self._choice(
-            "axis", "Axis", words.AXES + (words.PICKED,), choice,
-            "Through the middle of the bodies, or an edge or the axis of a round face you click",
+            "axis", tr("Axis"), words.AXES + (words.PICKED,), choice,
+            tr("Through the middle of the bodies, or an edge or the axis of a round face you click"),
         )  # fmt: skip
         self._box("axis")
 
@@ -202,7 +203,7 @@ class MotionPanel(extras_ui.ExtraPanel):
             picked = fields["axis"].currentData() == "pick"
             self._show(("pick", "axis"), picked)
             if self.kept_axis is not None:
-                self.selects["axis"].empty = "As it was (click another edge or round face)"
+                self.selects["axis"].empty = tr("As it was (click another edge or round face)")
         if self.kind == "prescribed_rotation":
             by = fields["by"].currentData()
             self._show("angle", by == "angle")
@@ -302,7 +303,7 @@ class MotionPanel(extras_ui.ExtraPanel):
         if self.kind == "prescribed_translation" and soft and len(soft) < len(on):
             found.append(engine.BOTH % self.title)
         if self._waiting():
-            found.append("%s: %s." % (_AXIS[1], _AXIS[2][0].lower() + _AXIS[2][1:]))
+            found.append(tfmt("{title}: {what}.", title=_AXIS[1], what=core.after_colon(_AXIS[2])))
         wrong = self.curve.read()[1] if self.curve is not None else ""
         return found + [wrong] * bool(wrong)
 
@@ -339,7 +340,7 @@ class RigidPanel(pickpanel.PickPanel):
     """Which bodies of the study do not bend: ticked in the list, or clicked in the 3D view."""
 
     simulation_dialog = True
-    title = "Rigid Bodies"
+    title = tr("Rigid Bodies")
     icon = "sim_rigid_bodies"
     last = None
 
@@ -381,7 +382,7 @@ class RigidPanel(pickpanel.PickPanel):
             count = len(self.chosen())
             self.message.setStyleSheet(panels.HINT_STYLE)
             self.message.setText(
-                "Click the bodies that do not bend." if not count else "%d rigid." % count
+                tr("Click the bodies that do not bend.") if not count else tr("{count} rigid.", count=count)
             )
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
@@ -416,7 +417,7 @@ class RigidPanel(pickpanel.PickPanel):
             return True
         panels._flush_picks(self)
         if not bodies.alive(self.study):
-            self.message.setText("The study is gone (undone or deleted).")
+            self.message.setText(tr("The study is gone (undone or deleted)."))
             return False
         try:
             chosen = self.chosen()
@@ -452,7 +453,7 @@ def _friction(name, value, tip=""):
     box.setDecimals(2)
     box.setSingleStep(0.05)
     box.setValue(value)
-    box.setToolTip(tip or "How much the faces resist sliding while they press (0: none)")
+    box.setToolTip(tip or tr("How much the faces resist sliding while they press (0: none)"))
     return box
 
 
@@ -471,7 +472,7 @@ def _table(name, headers, rows):
 class GlobalContactsPanel(dialogs._SimPanel):
     """CONTACTS > Automatic Contacts of an event study: one friction for all, and who can meet whom."""
 
-    title = "Global Contacts"
+    title = tr("Global Contacts")
     icon = "sim_contacts"
     last = None
 
@@ -482,10 +483,10 @@ class GlobalContactsPanel(dialogs._SimPanel):
         self.form.setObjectName("Fission180SimGlobalContacts")
         self.friction = _friction("Fission180SimGlobalFriction", _sim().settings(study)["friction"])
         self.friction.valueChanged.connect(self._fill)
-        self.layout.addRow("Friction", self.friction)
+        self.layout.addRow(tr("Friction"), self.friction)
         self.pairs = engine.pairs(study)
         self.table = _table(
-            "Fission180SimGlobalContactsTable", ["Body 1", "Body 2", "Contact", "Friction"],
+            "Fission180SimGlobalContactsTable", [tr("Body 1"), tr("Body 2"), tr("Contact"), tr("Friction")],
             [(dialogs.body_title(a), dialogs.body_title(b), "", "") for a, b, _o in self.pairs],
         )  # fmt: skip
         self.table.setMinimumHeight(120)
@@ -509,7 +510,7 @@ class GlobalContactsPanel(dialogs._SimPanel):
 
     def apply(self):
         if not bodies.alive(self.study):
-            return "The study is gone (undone or deleted)."
+            return tr("The study is gone (undone or deleted).")
         _sim().set_settings(self.study, {"friction": float(self.friction.value())})
         return None
 
@@ -524,14 +525,14 @@ class PairManager(dialogs.ContactManager):
         PairManager.last = dialogs.ContactManager.last = self
         self.study = study
         self.setObjectName("Fission180SimContactManager")
-        self.setWindowTitle("Contact Manager")
+        self.setWindowTitle(tr("Contact Manager"))
         layout = QtWidgets.QVBoxLayout(self)
         self.pairs = [(a, b, 0.0) for a, b, _opts in engine.pairs(study)]
         saved = _sim().study_data(study).get("contacts") or {}
         self.common = _sim().settings(study)["friction"]
         touch = {frozenset((a.Name, b.Name)) for a, b, _k in _sim()._contact_data(study)[0]}
         self.table = _table(
-            "Fission180SimContactManagerTable", ["Body 1", "Body 2", "Contact", "Friction"],
+            "Fission180SimContactManagerTable", [tr("Body 1"), tr("Body 2"), tr("Contact"), tr("Friction")],
             [(dialogs.body_title(a), dialogs.body_title(b)) for a, b, _g in self.pairs],
         )  # fmt: skip
         self.kinds, self.frictions, self.start = [], [], []
@@ -542,7 +543,7 @@ class PairManager(dialogs.ContactManager):
         self.table.resizeColumnsToContents()
         self.table.horizontalHeader().setStretchLastSection(True)
         layout.addWidget(self.table)
-        note = words.MANAGER_NOTE if self.pairs else "This study has one body: nothing to meet."
+        note = words.MANAGER_NOTE if self.pairs else tr("This study has one body: nothing to meet.")
         layout.addWidget(dialogs._note(note))
         buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
@@ -608,10 +609,10 @@ class MotionRows:
         if kind == motion.QUASI:
             self.count = dialogs._spin(
                 "Fission180SimStepIntervals", 1, 100, base["step_intervals"], 0,
-                tip="At how many moments of each step the results are kept. The study has as many steps "
-                "as its longest Multiplier Curve",
+                tip=tr("At how many moments of each step the results are kept. The study has as many steps "
+                "as its longest Multiplier Curve"),
             )  # fmt: skip
-            form.addRow("Number of Result Intervals per Step", self.count)
+            form.addRow(tr("Number of Result Intervals per Step"), self.count)
         else:
             self._event_rows(form)
         self.wrong = dialogs._note("", dialogs.ERROR_STYLE, tall=True)
@@ -623,26 +624,26 @@ class MotionRows:
         base = self.base
         self.duration = panels._number_field(
             "event_duration", base["event_duration"], "time",
-            "How long the event is followed. Another unit can be typed with the number: 2 ms", "s",
+            tr("How long the event is followed. Another unit can be typed with the number: 2 ms"), "s",
         )  # fmt: skip
         self.duration.textChanged.connect(self._follow)
-        form.addRow("Total Event Duration", self.duration)
+        form.addRow(tr("Total Event Duration"), self.duration)
         self.count = dialogs._spin(
             "Fission180SimEventIntervals", 1, 100, base["event_intervals"], 0,
-            tip="At how many moments, evenly spread over the event, the results are kept",
+            tip=tr("At how many moments, evenly spread over the event, the results are kept"),
         )  # fmt: skip
-        form.addRow("Number of Result Intervals", self.count)
-        self.damping = QtWidgets.QCheckBox("Rayleigh Damping")
+        form.addRow(tr("Number of Result Intervals"), self.count)
+        self.damping = QtWidgets.QCheckBox(tr("Rayleigh Damping"))
         self.damping.setObjectName("Fission180SimRayleigh")
         self.damping.setChecked(bool(base["rayleigh"]))
-        self.damping.setToolTip("Lets the shaking of the parts die out")
+        self.damping.setToolTip(tr("Lets the shaking of the parts die out"))
         form.addRow(self.damping)
         self.alpha = _coefficient(
-            "rayleigh_alpha", base, "1/s: calms slow movements of whole parts"
+            "rayleigh_alpha", base, tr("1/s: calms slow movements of whole parts")
         )
-        self.beta = _coefficient("rayleigh_beta", base, "s: calms fast shaking; it slows the solve")
-        form.addRow("Alpha (mass)", self.alpha)
-        form.addRow("Beta (stiffness)", self.beta)
+        self.beta = _coefficient("rayleigh_beta", base, tr("s: calms fast shaking; it slows the solve"))
+        form.addRow(tr("Alpha (mass)"), self.alpha)
+        form.addRow(tr("Beta (stiffness)"), self.beta)
         for signal in (self.damping.toggled, self.alpha.textChanged, self.beta.textChanged):
             signal.connect(self._follow)
 
@@ -661,7 +662,7 @@ class MotionRows:
             if out["rayleigh"]:
                 out[key] = panels._value(field)
                 if out[key] < 0:
-                    raise core.SimulationError("Damping is a number of 0 or more.")
+                    raise core.SimulationError(tr("Damping is a number of 0 or more."))
         return out
 
     def problem(self):

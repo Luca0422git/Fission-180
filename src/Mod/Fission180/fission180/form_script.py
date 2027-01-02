@@ -22,6 +22,8 @@ from . import form_analysis, form_cage as fc, form_create as create, form_edit
 from . import form_pick, form_subdiv as fs, form_symmetry as symmetry
 from . import form_tools as ft
 
+# (what this file says is for the AI connector and for scripts: it stays English)
+# no-tr: begin
 FormError = fc.FormError
 KINDS = ("faces", "edges", "points")
 OWN = ("move", "pull_out", "reach", "brush")
@@ -728,3 +730,4 @@ def listed(cage, kind, rule=None, most=60):
         out.append([list(one_) if kind == "edges" else one_, _round(places.of(kind)[i]),
                     _round(places.ways[kind][i])])  # fmt: skip
     return out, len(some)
+# no-tr: end

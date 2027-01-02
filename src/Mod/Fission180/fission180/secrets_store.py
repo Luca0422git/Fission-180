@@ -29,6 +29,7 @@ import subprocess
 import sys
 
 from . import os_files
+from .i18n import tr
 
 SERVICE = "Fission180"
 # The program was called SciForge until 0.1.0-beta.3.2.1 and kept keys under that name.
@@ -38,8 +39,8 @@ OLD_SERVICE = "SciForge"
 FILE_NAME = "secrets.json"
 DPAPI_FILE_NAME = "secrets.dpapi.json"
 FILE_WARNING = (
-    "Your key is kept in a file only your account can read; it is not encrypted on this "
-    "computer."
+    tr("Your key is kept in a file only your account can read; it is not encrypted on this "
+    "computer.")
 )
 _NAME = re.compile(r"^[A-Za-z0-9_.-]{1,100}$")
 _ENTROPY = b"Fission180 secrets v1"
@@ -64,7 +65,7 @@ def _read_json(path, log):
             data = json.load(handle)
         secrets = data.get("secrets") if isinstance(data, dict) else None
         if not isinstance(secrets, dict):
-            raise ValueError("no secrets table")
+            raise ValueError("no secrets table")  # no-tr
         return {k: v for k, v in secrets.items() if isinstance(k, str) and isinstance(v, str)}
     except Exception as exc:
         log("[Fission 180] secrets: %s could not be read (%s); it is treated as empty" % (path, exc))
@@ -179,7 +180,7 @@ class Dpapi:
             ctypes.byref(out),
         )
         if not ok:
-            raise OSError("CryptProtectData failed")
+            raise OSError("CryptProtectData failed")  # no-tr
         return self._take(out)
 
     def unprotect(self, blob):
@@ -202,7 +203,7 @@ class Dpapi:
             ctypes.byref(out),
         )
         if not ok:
-            raise OSError("CryptUnprotectData failed (another Windows user's file?)")
+            raise OSError("CryptUnprotectData failed (another Windows user's file?)")  # no-tr
         return self._take(out)
 
 

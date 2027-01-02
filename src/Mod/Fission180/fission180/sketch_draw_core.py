@@ -19,6 +19,7 @@ No FreeCAD, no Qt here: plain (x, y) tuples in sketch millimetres, so it is unit
 """
 
 import math
+from .i18n import tr
 
 EPS = 1e-9
 
@@ -209,7 +210,7 @@ def _line(line):
     a, b = line
     u = unit(sub(b, a))
     if u is None:
-        raise ValueError("a line of no length")
+        raise ValueError(tr("a line of no length"))
     return a, u, left(u)
 
 
@@ -372,7 +373,7 @@ def edge_polygon(p1, p2, sides, side_point):
     an edge of no length."""
     sides = int(sides)
     if sides < 3:
-        raise ValueError("a polygon needs at least 3 sides")
+        raise ValueError(tr("a polygon needs at least 3 sides"))
     edge = sub(p2, p1)
     n_edge = length(edge)
     if n_edge <= EPS:
@@ -427,7 +428,7 @@ def slot_centres(kind, first, second, width):
         if dist(first, second) <= 2.0 * r + EPS:
             return None
         return add(first, mul(u, r)), sub(second, mul(u, r)), r
-    raise ValueError("unknown slot kind %r" % kind)
+    raise ValueError("unknown slot kind %r" % (kind,))  # no-tr
 
 
 def slot_outline(c1, c2, r):
@@ -479,7 +480,7 @@ RHO_MIN, RHO_MAX = 0.01, 0.99
 def conic_weight(rho):
     """The apex weight of the rational quadratic Bezier for Fusion's rho."""
     if not 0.0 < rho < 1.0:
-        raise ValueError("rho must be between 0 and 1")
+        raise ValueError(tr("rho must be between 0 and 1"))
     return rho / (1.0 - rho)
 
 

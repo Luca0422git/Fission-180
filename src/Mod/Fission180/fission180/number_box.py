@@ -7,12 +7,13 @@ word (and "1.5" as 15 with an Italian one). These boxes let everything be typed,
 rule of every other box (typed_number) once the typing is finished, and put the value from before
 back, with the reason next to the mouse, when it is no value or one the box cannot hold.
 
-Use NumberBox and WholeBox for every new box; test_number_box.py looks for Qt's own."""
+Use NumberBox and WholeBox for every new box; test_typed_numbers.py looks for Qt's own."""
 
 import re
 
-from . import typed_number, warn
+from . import number_signs, typed_number, warn
 from .compat import QtGui, QtWidgets
+from .i18n import tr
 
 _LENGTH_OR_ANGLE = {"mm": "length", "cm": "length", "in": "length", "deg": "angle", "°": "angle"}
 
@@ -21,7 +22,7 @@ def read(text, suffix="", prefix=""):
     """The number typed in a box that shows `suffix` after it: "2,5", "2.5 mm", "1/2", "2*3"; in
     a box of lengths or angles another unit too ("1 1/2 in" in a mm box). ValueError with what to
     type instead."""
-    text = str(text)
+    text, suffix, prefix = (typed_number.western(t) for t in (text, suffix, prefix))
     if prefix and text.startswith(prefix):
         text = text[len(prefix) :]
     unit = suffix.strip()
@@ -29,13 +30,13 @@ def read(text, suffix="", prefix=""):
     while unit and typed.endswith(unit):  # (the box adds its own after one typed: "2 mm mm")
         typed = typed[: -len(unit)].strip()
     if not typed:
-        raise ValueError("Type a number.")
-    signs = typed.replace("\u2212", "-").replace("\u00d7", "*")
+        raise ValueError(tr("Type a number."))
+    signs = typed.replace("\u00d7", "*")
     if re.fullmatch(r"[-+*/().,\d\seE]+", signs) and not re.search(r"\d\s+\d", signs):
         return typed_number.worked_out(signs)
     if unit in _LENGTH_OR_ANGLE:
         return _with_unit(typed, unit)
-    raise ValueError(typed_number.spaced(typed) or "'%s' is not a number." % typed)
+    raise ValueError(typed_number.spaced(typed) or tr("'{typed}' is not a number.", typed=typed))
 
 
 def _with_unit(text, unit):
@@ -46,7 +47,7 @@ def _with_unit(text, unit):
     per = core.per_unit(unit)
     got = core.read(text, {}, "mm" if kind == "angle" else unit, kind)
     if got.value is None:  # (a sum with units: each part is read, the whole is not)
-        raise ValueError("'%s' is not a number: type it in %s." % (text, unit))
+        raise ValueError(tr("'{typed}' is not a number: type it in {unit}.", typed=text, unit=unit))
     return got.value / per
 
 
@@ -57,6 +58,7 @@ class _Reads:
     refused = ""  # why the last thing typed was no value
 
     def _start(self):
+        self.setLocale(number_signs.plain_locale())  # (shown as it can be typed again)
         self.editingFinished.connect(self._finished)
         self.lineEdit().textEdited.connect(self._edited)
 
@@ -84,9 +86,9 @@ class _Reads:
             return None, str(exc)
         unit = self.suffix()
         if value < self.minimum():
-            return None, "The value must be at least %g%s." % (self.minimum(), unit)
+            return None, tr("The value must be at least {limit}{unit}.", limit="%g" % self.minimum(), unit=unit)
         if value > self.maximum():
-            return None, "The value must be at most %.10g%s." % (self.maximum(), unit)
+            return None, tr("The value must be at most {limit}{unit}.", limit="%.10g" % self.maximum(), unit=unit)
         return value, ""
 
     def _fit(self, value):
@@ -170,8 +172,11 @@ class FormulaBox(NumberBox):
             return None, str(exc)
         value, unit = float(got.value), self.suffix()
         if not self.minimum() <= value <= self.maximum():
-            why = "'%s' is %g%s: the value must be from %g to %g%s."
-            return None, why % (got.formula, value, unit, self.minimum(), self.maximum(), unit)
+            return None, tr(
+                "'{formula}' is {result}{unit}: the value must be from {least} to {most}{unit}.",
+                formula=got.formula, result="%g" % value, unit=unit,
+                least="%g" % self.minimum(), most="%g" % self.maximum(),
+            )
         self._read = got.formula
         return value, ""
 
@@ -206,5 +211,5 @@ class WholeBox(_Reads, QtWidgets.QSpinBox):
 
     def _fit(self, value):
         if abs(value - round(value)) > 1e-9:
-            raise ValueError("This box takes a whole number, not %g." % value)
+            raise ValueError(tr("This box takes a whole number, not {number}.", number="%g" % value))
         return int(round(value))

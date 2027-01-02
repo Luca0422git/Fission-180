@@ -28,6 +28,7 @@ from . import bodies, component_move, components, log, move, warn
 from . import components_core as core
 from .bodies_panel import edit as _edit
 from .move_ui import OVERLAY_CLICK_S, MovePanel, _ref_text, _snap
+from .i18n import known_text, tr, trn
 
 
 def component_shapes(doc, part):
@@ -74,11 +75,11 @@ class ComponentMovePanel(MovePanel):
         self.options.setdefault("capture", False)
         super().build_form()
         self.capture, _ = self.check_box(
-            "Capture Position",
+            tr("Capture Position"),
             self.options["capture"],
             self._capture_toggled,
-            "Record the move in the timeline (a Move step you can edit and roll back); off, "
-            "the component just stands where you put it",
+            tr("Record the move in the timeline (a Move step you can edit and roll back); off, "
+            "the component just stands where you put it"),
         )
         if self.editing:
             self.capture.setEnabled(False)  # a Move step is a captured move
@@ -115,7 +116,7 @@ class ComponentMovePanel(MovePanel):
         elif len(parts) == 1:
             text = parts[0].Label
         else:
-            text = "%d components" % len(parts)
+            text = trn("{n} component", "{n} components", len(parts))
         self.fields["objects"].set_text(text)
         self.fields["axis"].set_text(self.options["axis_label"] if self.options["axis_dir"] else "")
         self.fields["from_point"].set_text(
@@ -162,7 +163,7 @@ class ComponentMovePanel(MovePanel):
                 found = (back.multVec(found[0]), back.Rotation.multVec(found[1]))
             if found is None:
                 self.message.setText(
-                    "Pick an axis: an origin axis, a straight edge or a round edge or face."
+                    tr("Pick an axis: an origin axis, a straight edge or a round edge or face.")
                 )
                 return
             self._set_axis(found, _ref_text(obj, short))
@@ -172,7 +173,7 @@ class ComponentMovePanel(MovePanel):
             if found is None:
                 found = move.point_of(obj, short)
             if found is None:
-                self.message.setText("Pick a point: a corner, an edge or a round edge's centre.")
+                self.message.setText(tr("Pick a point: a corner, an edge or a round edge's centre."))
                 return
             back = self._back(obj)
             if back is not None:
@@ -192,8 +193,8 @@ class ComponentMovePanel(MovePanel):
         part = self._component_for(obj)
         if part is None:
             self.message.setText(
-                "That body is in no component. Pick a component, or set Move Object to Bodies "
-                "to move the body."
+                tr("That body is in no component. Pick a component, or set Move Object to Bodies "
+                "to move the body.")
             )
             return
         if part in self._copies.values():
@@ -279,7 +280,7 @@ class ComponentMovePanel(MovePanel):
         parts = list(self._moving())
         if not parts:
             self._restore_all()
-            raise move.NeedsPick("Select the components to move.")
+            raise move.NeedsPick(tr("Select the components to move."))
         try:
             movement = move.transform(self.options)
         except move.NeedsPick:
@@ -363,7 +364,7 @@ class ComponentMovePanel(MovePanel):
 
     def can_finish(self):
         if not self._moving():
-            return "Select the components to move."
+            return tr("Select the components to move.")
         try:
             move.transform(self.options)
         except move.MoveError as exc:
@@ -432,7 +433,7 @@ class ComponentMovePanel(MovePanel):
             doc.recompute()
             from . import commands
 
-            commands.tell("%s cancelled: the copy was removed." % step)
+            commands.tell(tr("{step} cancelled: the copy was removed.", step=known_text(step)))
         except Exception as exc:
             warn("could not take the pasted copy away: %s" % exc)
 

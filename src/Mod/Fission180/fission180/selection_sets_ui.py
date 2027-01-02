@@ -10,6 +10,7 @@ import FreeCADGui as Gui
 
 from . import commands, log, selection_sets as sets, ui_icon_path, warn
 from . import transactions
+from .i18n import tfmt, tr
 
 ICON = "select"
 
@@ -77,9 +78,9 @@ def create(doc=None, picks=None):
         return None
     picks = current_picks(doc) if picks is None else picks
     if not picks:
-        commands.tell("Select something first (bodies, faces, edges, sketches...).")
+        commands.tell(tr("Select something first (bodies, faces, edges, sketches...)."))
         return None
-    doc.openTransaction("Create Selection Set")
+    doc.openTransaction(tr("Create Selection Set"))
     try:
         made = sets.create(doc, picks)
     except sets.SetError as exc:
@@ -93,8 +94,11 @@ def create(doc=None, picks=None):
     transactions.close(doc)
     _refresh_browser()
     commands.tell(
-        "%s: %s. Click it in the browser (Selection Sets) to select them again."
-        % (made.Label, sets.describe(made))
+        tr(
+            "{name}: {contents}. Click it in the browser (Selection Sets) to select them again.",
+            name=made.Label,
+            contents=sets.describe(made),
+        )
     )
     return made
 
@@ -103,9 +107,9 @@ def update(obj, picks):
     """Update: the set holds `picks` from now on. One undo step."""
     doc = obj.Document
     if not picks:
-        commands.tell("Select what the set should hold first, then Update.")
+        commands.tell(tr("Select what the set should hold first, then Update."))
         return False
-    doc.openTransaction("Update %s" % obj.Label)
+    doc.openTransaction(tr("Update {name}", name=obj.Label))
     try:
         sets.update(obj, picks)
     except sets.SetError as exc:
@@ -118,7 +122,7 @@ def update(obj, picks):
         return False
     transactions.close(doc)
     _refresh_browser()
-    commands.tell("%s: %s." % (obj.Label, sets.describe(obj)))
+    commands.tell(tfmt("{name}: {contents}.", name=obj.Label, contents=sets.describe(obj)))
     return True
 
 
@@ -144,7 +148,7 @@ def marking_entries(_center):
             return []  # (a command's picks: its list has OK and Cancel)
         from . import ribbon_config as cfg
 
-        return [cfg.SEP, cfg.item("Create Selection Set", "Fission180_CreateSelectionSet", ICON)]
+        return [cfg.SEP, cfg.item(tr("Create Selection Set"), "Fission180_CreateSelectionSet", ICON)]
     except Exception:
         return []
 
@@ -163,9 +167,9 @@ def _install_marking():
 class CreateSelectionSetCommand:
     def GetResources(self):
         return {
-            "MenuText": "Create Selection Set",
-            "ToolTip": "Keep what is selected as a set in the browser (Selection Sets): a click "
-            "on it selects the same things again",
+            "MenuText": tr("Create Selection Set"),
+            "ToolTip": tr("Keep what is selected as a set in the browser (Selection Sets): a click "
+            "on it selects the same things again"),
             "Pixmap": ui_icon_path(ICON),
         }
 

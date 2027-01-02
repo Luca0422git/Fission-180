@@ -249,7 +249,7 @@ class FaceGone(Exception):
     `net` is the part at that moment."""
 
     def __init__(self, reach, net):
-        Exception.__init__(self, "gone after %g mm" % reach)
+        Exception.__init__(self, "gone after %g mm" % reach)  # no-tr
         self.reach = reach
         self.net = net
 
@@ -327,7 +327,7 @@ class _Net:
             return
         face = self.faces[i]
         if face.Surface.TypeId != "Part::GeomPlane":
-            raise _Cannot("curved face")
+            raise _Cannot("curved face")  # no-tr
         normal = _outward(face)
         outer = face.OuterWire
         loops = []
@@ -420,11 +420,11 @@ class _Net:
                     if corner != k:
                         continue
                     if i in ahead:
-                        raise _Cannot("a face meets itself in a corner")
+                        raise _Cannot("a face meets itself in a corner")  # no-tr
                     ahead[i] = (loop[(j + 1) % len(loop)][0], edge)
                     before = loop[j - 1]
                     if before[0] in behind:
-                        raise _Cannot("two edges between the same corners")
+                        raise _Cannot("two edges between the same corners")  # no-tr
                     behind[before[0]] = i
         if len(ahead) < 2:
             raise _Cannot("corner")
@@ -439,7 +439,7 @@ class _Net:
             if i == first:
                 break
         if len(fan) != len(ahead):
-            raise _Cannot("two parts of the solid touch in a corner")
+            raise _Cannot("two parts of the solid touch in a corner")  # no-tr
         return fan
 
     # -- moving ------------------------------------------------------------------------------
@@ -452,7 +452,7 @@ class _Net:
         self.leans = self.leans or any(self._leaning(i, rates) for i in rates)
         round_sides = any(loop.wire is not None for i in rates for loop in self.loops[i])
         if round_sides and not self.leans:
-            raise _Cannot("nothing but straight sides: the slabs do that")
+            raise _Cannot("nothing but straight sides: the slabs do that")  # no-tr
         for _moment in range(self.MOMENTS):
             if not any(self.loops[i] for i in rates):
                 raise FaceGone(length - left, self)
@@ -477,15 +477,15 @@ class _Net:
                 drift = speeds.get(b, _ZERO) - speeds.get(a, _ZERO)
                 if (speeds.get(a, _ZERO).Length > 1e-12 or speeds.get(b, _ZERO).Length > 1e-12):
                     if edge is not None and not _straight(edge):
-                        raise _Cannot("curved edge")
+                        raise _Cannot("curved edge")  # no-tr
                 if gap.Length < self.tol:
                     if drift.Length < 1e-9:
-                        raise _Cannot("no way apart")
+                        raise _Cannot("no way apart")  # no-tr
                     continue
                 along = gap * (1.0 / gap.Length)
                 rate = drift.dot(along)
                 if (drift - along * rate).Length > 1e-7 * max(1.0, drift.Length):
-                    raise _Cannot("an edge would turn")
+                    raise _Cannot("an edge would turn")  # no-tr
                 if rate < -1e-12:
                     edges.append((gap.Length / -rate, a, b))
             if edges:
@@ -511,7 +511,7 @@ class _Net:
                 self._collapse(gone)
             if left <= self.tol:
                 return
-        raise _Cannot("too many changes on the way")
+        raise _Cannot("too many changes on the way")  # no-tr
 
     def turn(self, f, normal, level):
         """Turn (and move) flat face f onto the plane normal . x = level (`normal` outward), its
@@ -523,7 +523,7 @@ class _Net:
         n0 = App.Vector(self.normal[f])
         d0 = n0.dot(self.at[self.loops[f][0][0][0]])
         if n0.dot(normal) < 1e-6:
-            raise _Cannot("turned over")
+            raise _Cannot("turned over")  # no-tr
         n_way, d_way = normal - n0, level - d0
         now = 0.0
         for _moment in range(self.MOMENTS):
@@ -545,7 +545,7 @@ class _Net:
                     continue
                 for i, _to, _e in fan:
                     if i != f and self.normal[i].cross(self.normal[f]).Length < 1e-7:
-                        raise _Cannot("a face level with it")
+                        raise _Cannot("a face level with it")  # no-tr
                 rates = {f: (d_way - n_way.dot(self.at[k])) / size}
                 speed = self._speed(fan, rates)
                 if speed is None:
@@ -556,7 +556,7 @@ class _Net:
             for a, b, edge in self._edges_of(speeds):
                 va, vb = speeds.get(a, _ZERO), speeds.get(b, _ZERO)
                 if (va.Length > 0 or vb.Length > 0) and edge is not None and not _straight(edge):
-                    raise _Cannot("curved edge")
+                    raise _Cannot("curved edge")  # no-tr
                 if (self.at[a] - self.at[b]).Length < self.tol:
                     continue
                 point = self.at[b] if b not in speeds else self.at[a] if a not in speeds else (
@@ -577,7 +577,7 @@ class _Net:
                     continue
                 slope = normal_then.dot(speed)
                 if slope * normal_now.dot(speed) <= 0 or abs(slope) < 1e-9 * speed.Length:
-                    raise _Cannot("a corner runs away")
+                    raise _Cannot("a corner runs away")  # no-tr
                 self.at[k] = self.at[k] + speed * (
                     (level_then - normal_then.dot(self.at[k])) / slope)
                 self._soil(k)
@@ -586,7 +586,7 @@ class _Net:
                     if when <= step or (self.at[a] - self.at[b]).Length < self.tol]
             if gone:
                 self._collapse(gone)
-        raise _Cannot("too many changes on the way")
+        raise _Cannot("too many changes on the way")  # no-tr
 
     def _soil(self, k):
         """Corner k moved: its faces are made again, its edges are new straight ones."""
@@ -618,14 +618,14 @@ class _Net:
             if turn > 1e-7:
                 continue
             if self.normal[i].dot(self.normal[j]) < 0:
-                raise _Cannot("two faces fold onto each other")
+                raise _Cannot("two faces fold onto each other")  # no-tr
             if rates.get(i, 0.0) != rates.get(j, 0.0):
-                raise _Cannot("part of a split face moves: a step stays there")
+                raise _Cannot("part of a split face moves: a step stays there")  # no-tr
             # two parts of one flat face: the line between them stays where it is
             k = self._corner_of(fan)
             line = self.at[to] - self.at[k]
             if line.Length < self.tol:
-                raise _Cannot("split face")
+                raise _Cannot("split face")  # no-tr
             side = line.cross(self.normal[i])
             rows.append((side * (1.0 / side.Length), 0.0))
         return _solve(rows)
@@ -720,7 +720,7 @@ class _Net:
             loop, j = self._entry(i, k)
             before, after = loop[j - 1], loop[(j + 1) % len(loop)]
             if len(loop) < 4 or not all(e is None or _straight(e) for e in (before[1], loop[j][1])):
-                raise _Cannot("curved edge")
+                raise _Cannot("curved edge")  # no-tr
             line = self.at[after[0]] - self.at[before[0]]
             off = line.cross(self.at[k] - self.at[before[0]]).Length
             if off > 1e-6 * max(1.0, line.Length):
@@ -764,7 +764,7 @@ class _Net:
             kept = [_tidy(loop) for loop in loops]
             if not kept[0]:
                 if any(kept[1:]):
-                    raise _Cannot("a face shrank onto its hole")
+                    raise _Cannot("a face shrank onto its hole")  # no-tr
                 kept = []
             before = {k for loop in loops for k, _e in loop}
             self.loops[i] = [loop for loop in kept if loop]
@@ -847,14 +847,14 @@ class _Net:
         except Exception as exc:
             raise _Cannot(str(exc))
         if len(out.Solids) != 1 or not out.isValid():
-            raise _Cannot("not a solid")
+            raise _Cannot("not a solid")  # no-tr
         return out.Solids[0]
 
     def solid(self):
         import Part
 
         if any(loop.wire is not None for loops in self.loops.values() for loop in loops):
-            raise _Cannot("round sides")
+            raise _Cannot("round sides")  # no-tr
 
         made = []
         sides = {}
@@ -862,14 +862,14 @@ class _Net:
             for loop in self.loops[i]:
                 corners = [k for k, _e in loop]
                 if len(set(corners)) != len(corners):
-                    raise _Cannot("a face touches itself")
+                    raise _Cannot("a face touches itself")  # no-tr
                 for a, b in zip(corners, corners[1:] + corners[:1]):
                     sides.setdefault((a, b), []).append(i)
         for (a, b), ones in sides.items():
             for i in ones:
                 for j in sides.get((b, a), ()):
                     if self.normal[i].dot(self.normal[j]) < -1.0 + 1e-12:
-                        raise _Cannot("two faces fold onto each other")
+                        raise _Cannot("two faces fold onto each other")  # no-tr
         try:
             for i, face in enumerate(self.faces):
                 if i not in self.dirty:
@@ -879,13 +879,13 @@ class _Net:
                     continue  # (no room left for it)
                 new_face = Part.Face([self._wire(loop) for loop in self.loops[i]])
                 if new_face.Area < 1e-9:
-                    raise _Cannot("no area")
+                    raise _Cannot("no area")  # no-tr
                 made.append(new_face)
             shell = Part.Shell(made)
             shell.sewShape()
             shells = shell.Shells
             if len(shells) != 1 or not shells[0].isClosed():
-                raise _Cannot("not closed")
+                raise _Cannot("not closed")  # no-tr
             out = Part.Solid(shells[0])
             if out.Volume < 0:
                 out.reverse()
@@ -894,7 +894,7 @@ class _Net:
         except Exception as exc:
             raise _Cannot(str(exc))
         if len(out.Faces) != len(made) or not out.isValid():
-            raise _Cannot("not a solid")
+            raise _Cannot("not a solid")  # no-tr
         return out
 
     def _wire(self, loop):

@@ -25,6 +25,7 @@ from . import change_log, log, memory_back, warn
 from . import mesh_core as core
 from . import mesh_edit_core as edit_core
 from .mesh_core import MeshError
+from .i18n import known_text, tjoin, tr, trn
 
 
 class _Lazy:
@@ -48,28 +49,28 @@ PROXY = "fission180.mesh.MeshStep"  # saved in files: keep the class name and mo
 
 # Fission180Type -> (object name, Fusion's name of the step)
 KINDS = {
-    "MeshRepair": ("Repair", "Repair"),
-    "MeshRemesh": ("Remesh", "Remesh"),
-    "MeshReduce": ("Reduce", "Reduce"),
-    "MeshSmooth": ("Smooth", "Smooth"),
-    "MeshScale": ("MeshScale", "Scale"),
-    "MeshMove": ("MeshMove", "Move"),
-    "MeshPlaneCut": ("PlaneCut", "Plane Cut"),
-    "MeshSeparate": ("Separate", "Separate"),
-    "MeshCombine": ("MeshCombine", "Combine"),
-    "MeshReverseNormal": ("ReverseNormal", "Reverse Normal"),
-    "MeshShell": ("MeshShell", "Shell"),
-    "MeshEraseFill": ("EraseFill", "Erase And Fill"),
-    "MeshDeleteFaces": ("DeleteFaces", "Delete Faces"),
-    "MeshFaceGroups": ("FaceGroups", "Generate Face Groups"),
-    "MeshDirectEdit": ("MeshBaseFeature", "Mesh Base Feature"),
-    "MeshCreateFaceGroup": ("CreateFaceGroup", "Create Face Group"),
-    "MeshCombineFaceGroups": ("CombineFaceGroups", "Combine Face Groups"),
-    "Tessellate": ("Tessellate", "Tessellate"),
-    "Lattice": ("VolumetricLattice", "Volumetric Lattice"),  # lattice.py
+    "MeshRepair": ("Repair", tr("Repair")),
+    "MeshRemesh": ("Remesh", tr("Remesh")),
+    "MeshReduce": ("Reduce", tr("Reduce")),
+    "MeshSmooth": ("Smooth", tr("Smooth")),
+    "MeshScale": ("MeshScale", tr("Scale")),
+    "MeshMove": ("MeshMove", tr("Move")),
+    "MeshPlaneCut": ("PlaneCut", tr("Plane Cut")),
+    "MeshSeparate": ("Separate", tr("Separate")),
+    "MeshCombine": ("MeshCombine", tr("Combine")),
+    "MeshReverseNormal": ("ReverseNormal", tr("Reverse Normal")),
+    "MeshShell": ("MeshShell", tr("Shell")),
+    "MeshEraseFill": ("EraseFill", tr("Erase And Fill")),
+    "MeshDeleteFaces": ("DeleteFaces", tr("Delete Faces")),
+    "MeshFaceGroups": ("FaceGroups", tr("Generate Face Groups")),
+    "MeshDirectEdit": ("MeshBaseFeature", tr("Mesh Base Feature")),
+    "MeshCreateFaceGroup": ("CreateFaceGroup", tr("Create Face Group")),
+    "MeshCombineFaceGroups": ("CombineFaceGroups", tr("Combine Face Groups")),
+    tr("Tessellate"): ("Tessellate", tr("Tessellate")),
+    "Lattice": ("VolumetricLattice", tr("Volumetric Lattice")),  # lattice.py
 }
 PIECE = "MeshPiece"  # a body made beside a step's own (not a timeline step)
-STEP_LABEL = "Fission180StepLabel"
+STEP_LABEL = "Fission180StepLabel"  # no-tr
 WARNING = "Fission180Warning"
 HOLD = set()  # "doc/name" of steps whose dialog has Preview off: they pass their body through
 # "doc/name" of a Direct Edit step -> the edit its dialog previews (a move being dragged):
@@ -373,7 +374,7 @@ def size_text(box):
         return "%.4g x %.4g x %.4g mm" % sides
 
 
-BEING_CHECKED = "; looking for problems..."
+BEING_CHECKED = "; " + tr("looking for problems...")
 
 
 def analysis(obj, then=None):
@@ -397,15 +398,20 @@ def describe_body(obj, then=None):
         mesh = global_mesh(obj)
     box = mesh.BoundBox
     info = analysis(obj, then)
-    text = "%d faces, %s" % (mesh.CountFacets, size_text(box))
+    text = trn("{n} face, {size}", "{n} faces, {size}", mesh.CountFacets, size=size_text(box))
+    return text + health_words(info)
+
+
+def health_words(info):
+    """What stands behind a body's numbers: ", closed", or "; " and what is wrong with it (`info`: analysis())."""
     if info is None:
-        return text + BEING_CHECKED
+        return BEING_CHECKED
     problems = core.analysis_lines(info)
-    if info["closed"] and not problems:
-        return text + ", closed"
     if problems:
-        return text + "; " + ", ".join(problems)
-    return text + "; not closed"
+        return "; " + tjoin(", ", problems)
+    if info.get("closed"):
+        return ", " + tr("closed", about="state: a mesh without holes")
+    return "; " + tr("not closed", about="state: a mesh with holes")
 
 
 _HEALTH = {}
@@ -552,29 +558,30 @@ def browser_note(obj):
             parts = []
             holes = len(MeshPart.wireFromMesh(mesh))
             if holes:
-                parts.append("%d hole%s" % (holes, "" if holes == 1 else "s"))
+                parts.append(trn("{n} hole", "{n} holes", holes))
             flipped = mesh.countNonUniformOrientedFacets()
             if flipped:
-                parts.append("%d flipped face%s" % (flipped, "" if flipped == 1 else "s"))
+                parts.append(trn("{n} flipped face", "{n} flipped faces", flipped))
             if mesh.hasNonManifolds():
-                parts.append("edges with more than two faces")
+                parts.append(tr("edges with more than two faces"))
             note = (
                 "warning",
-                "Not closed (%s): right-click > Repair, or MESH > Repair."
-                % (", ".join(parts) or "open edges"),
+                tr("Not closed ({problems}): right-click > Repair, or MESH > Repair.",
+                   problems=tjoin(", ", parts or [tr("open edges")])),
             )
         elif signed_volume(mesh) < 0:
             note = (
                 "warning",
-                "Inside out (all the faces point inward): MESH > Reverse Normal, or Repair.",
+                tr("Inside out (all the faces point inward): MESH > Reverse Normal, or Repair."),
             )
         elif mesh.countComponents() > 1:
             turned = len(_inside_out_parts(list(mesh.getSeparateComponents())))
             if turned:
                 note = (
                     "warning",
-                    "%d of its separate parts %s inside out (the faces point inward): "
-                    "MESH > Repair." % (turned, "is" if turned == 1 else "are"),
+                    trn("{n} of its separate parts is inside out (the faces point inward): "
+                    "MESH > Repair.", "{n} of its separate parts are inside out (the faces point inward): "
+                    "MESH > Repair.", turned),
                 )
         if len(_HEALTH) > 500:
             _HEALTH.clear()
@@ -959,7 +966,8 @@ def _drop_inner_shells(mesh):
     return dropped
 
 
-NOTHING_LEFT = "Nothing is left after %s: this mesh cannot be repaired."
+def _nothing_left(repair_type):
+    return tr("Nothing is left after {repair}: this mesh cannot be repaired.", repair=known_text(repair_type))
 
 
 def _nothing_to_repair(info):
@@ -987,11 +995,11 @@ def repair_mesh(
     import Mesh
 
     if mesh.CountFacets == 0:
-        raise MeshError("The body has no faces to repair.")
+        raise MeshError(tr("The body has no faces to repair."))
     if not mesh.Area > 0.0:
-        raise MeshError("The body's faces have no area: there is no shape to repair.")
+        raise MeshError(tr("The body's faces have no area: there is no shape to repair."))
     if repair_type not in core.REPAIR_TYPES:
-        raise MeshError("Unknown repair type: %s" % repair_type)
+        raise MeshError(tr("Unknown repair type: {repair_type}", repair_type=repair_type))
     before = analyze(mesh)
     tick(0.15)
     work = mesh.copy()
@@ -1029,7 +1037,7 @@ def repair_mesh(
             report["stitched"] = merged
             work.fixDegenerations(1e-6)
             if work.CountFacets == 0:  # (an empty mesh crashes the next checks)
-                raise MeshError(NOTHING_LEFT % repair_type)
+                raise MeshError(_nothing_left(repair_type))
             work.removeNonManifolds()
             tick(0.4)
             work.removeNonManifoldPoints()
@@ -1055,7 +1063,7 @@ def repair_mesh(
         tick(0.8)
         _orient_outward(work)
     if work.CountFacets == 0:
-        raise MeshError(NOTHING_LEFT % repair_type)
+        raise MeshError(_nothing_left(repair_type))
     after = analyze(work)
     report["after"] = after
     report["advice"] = core.repair_advice(after, repair_type)
@@ -1077,7 +1085,11 @@ def reduce_mesh(
     fewer = _decimated if version == 1 else _to_count
     count = mesh.CountFacets
     if count < 8:
-        raise MeshError("The body has only %d faces: there is nothing to reduce." % count)
+        raise MeshError(trn(
+            "The body has only {n} face: there is nothing to reduce.",
+            "The body has only {n} faces: there is nothing to reduce.",
+            count,
+        ))
     work = mesh.copy()
     wanted = core.reduce_target_count(count, target, proportion, face_count)
     if wanted is None:
@@ -1372,7 +1384,7 @@ def _uniform_surface(mesh, edge, sharp=False):
     points, facets = topology(mesh)
     size = size_of(mesh)
     density = core.clamp(size / max(edge, 1e-9), core.REBUILD_DENSITY[0], core.REBUILD_DENSITY[1])
-    kind = "Preserve Sharp Edges" if sharp else "Accurate"
+    kind = "Preserve Sharp Edges" if sharp else "Accurate"  # no-tr
     new_points, new_facets = aside(
         lambda _report: core.rebuild(points, facets, density, kind, join=False)
     )
@@ -1418,13 +1430,13 @@ def remesh_mesh(
     steps saved before."""
     version = REMESH_VERSION if version is None else version
     if mesh.CountFacets == 0:
-        raise MeshError("The body has no faces to remesh.")
+        raise MeshError(tr("The body has no faces to remesh."))
     box = mesh.BoundBox
     diag = box.DiagonalLength
     edge = core.remesh_edge_length(diag, density)
     wanted = max(8, core.remesh_face_count(mesh.Area, edge))
     if wanted > 4000000:
-        raise MeshError("That Density would make %d faces: use a lower Density." % wanted)
+        raise MeshError(tr("That Density would make {wanted} faces: use a lower Density.", wanted="%d" % (wanted),))
     closed = is_closed(mesh)
     if version >= 2 and closed:
         mesh = outward(mesh)  # (an inside-out ball came back 14 times as big)
@@ -1481,7 +1493,7 @@ def _onto_surface(original, work, edge, closed):
     return result
 
 
-GROUPS_GONE = "The picked face groups are no longer on the body: pick them again."
+GROUPS_GONE = tr("The picked face groups are no longer on the body: pick them again.")
 
 
 def _picked_faces(groups, chosen):
@@ -1523,7 +1535,11 @@ def reduce_groups(
     inside = _picked_faces(groups, chosen)
     count = int(inside.sum())
     if count < 8:
-        raise MeshError("The picked face groups have only %d faces: nothing to reduce." % count)
+        raise MeshError(trn(
+            "The picked face groups have only {n} face: nothing to reduce.",
+            "The picked face groups have only {n} faces: nothing to reduce.",
+            count,
+        ))
     points, facets = _arrays(mesh)
     wanted = core.reduce_target_count(count, target, proportion, face_count)
     core.quadric_tolerance(tolerance)  # (refuses 0 and less)
@@ -1537,11 +1553,11 @@ def reduce_groups(
 
     import numpy as np
 
-    new_points, new_facets, tags = _in_background(work, "Reducing the face groups...")
+    new_points, new_facets, tags = _in_background(work, tr("Reducing the face groups..."))
     result, tags = _region_mesh(mesh, new_points, new_facets, tags)
     left = int(np.isin(tags, list(chosen)).sum())
-    return result, tags, "%d -> %d faces in the picked face groups, %d in all" % (
-        count, left, result.CountFacets)
+    return result, tags, tr("{before} -> {after} faces in the picked face groups, {total} in all", 
+        before="%d" % (count,), after="%d" % (left,), total="%d" % (result.CountFacets,))
 
 
 def remesh_groups(
@@ -1564,7 +1580,7 @@ def remesh_groups(
     edge = core.remesh_edge_length(mesh.BoundBox.DiagonalLength, density)
     wanted = core.remesh_face_count(_volume_and_area(points, facets[inside])[1], edge)
     if wanted > 4000000:
-        raise MeshError("That Density would make %d faces: use a lower Density." % wanted)
+        raise MeshError(tr("That Density would make {wanted} faces: use a lower Density.", wanted="%d" % (wanted),))
     rounds = int(round((1.0 - core.clamp(float(shape_preservation), 0.0, 1.0)) * 6))
 
     def work(report):
@@ -1574,10 +1590,10 @@ def remesh_groups(
 
     import numpy as np
 
-    result, tags = _region_mesh(mesh, *_in_background(work, "Remeshing the face groups..."))
+    result, tags = _region_mesh(mesh, *_in_background(work, tr("Remeshing the face groups...")))
     made = int(np.isin(tags, list(chosen)).sum())
-    return result, tags, "%d -> %d faces in the picked face groups, %d in all" % (
-        count, made, result.CountFacets)
+    return result, tags, tr("{before} -> {after} faces in the picked face groups, {total} in all", 
+        before="%d" % (count,), after="%d" % (made,), total="%d" % (result.CountFacets,))
 
 
 def _region_mesh(before, points, facets, tags):
@@ -1585,8 +1601,8 @@ def _region_mesh(before, points, facets, tags):
     result = from_topology(points, facets)
     if result.CountFacets != len(facets) or (is_closed(before) and not is_closed(result)):
         raise MeshError(
-            "The picked face groups could not be changed without opening the body: Repair it "
-            "first, or pick bigger face groups."
+            tr("The picked face groups could not be changed without opening the body: Repair it "
+            "first, or pick bigger face groups.")
         )
     return result, tags.tolist()
 
@@ -1620,9 +1636,9 @@ def scale_mesh(mesh, factors, about=core.SCALE_ABOUT[0], component=None):
 
     factors = [float(f) for f in factors]
     if not all(math.isfinite(f) and f > 0 for f in factors):
-        raise MeshError("The scale factor must be more than 0 (0.5 is half the size, 2 is double).")
+        raise MeshError(tr("The scale factor must be more than 0 (0.5 is half the size, 2 is double)."))
     if mesh.CountFacets == 0:
-        raise MeshError("The body has no faces to scale.")
+        raise MeshError(tr("The body has no faces to scale."))
     work = mesh.copy()
     if component is not None and not component.isIdentity():
         work.transform(component.inverse().toMatrix())
@@ -1659,15 +1675,15 @@ def shell_mesh(mesh, thickness):
     """Shell: the body hollowed with walls `thickness` thick (the inside wall faces in)."""
     thickness = float(thickness)
     if thickness <= 0:
-        raise MeshError("The wall must be thicker than 0 mm.")
+        raise MeshError(tr("The wall must be thicker than 0 mm."))
     if not is_closed(mesh):
-        raise MeshError("Shell needs a closed body: Repair it first (PREPARE > Repair).")
+        raise MeshError(tr("Shell needs a closed body: Repair it first (PREPARE > Repair)."))
     box = mesh.BoundBox
     smallest = min(box.XLength, box.YLength, box.ZLength)
     if thickness * 2.0 >= smallest:
         raise MeshError(
-            "A %.2f mm wall does not fit: the body is %.2f mm across at its thinnest. "
-            "Try under %.2f mm." % (thickness, smallest, smallest / 2.0)
+            tr("A {thickness} mm wall does not fit: the body is {smallest} mm across at its thinnest. "
+            "Try under {limit} mm.", thickness="%.2f" % (thickness,), smallest="%.2f" % (smallest,), limit="%.2f" % (smallest / 2.0,))
         )
     work = mesh.copy()
     _orient_outward(work)
@@ -1684,17 +1700,17 @@ def shell_mesh(mesh, thickness):
         untangled = _untangle(inner_points, facets)
         if untangled is None:
             raise MeshError(
-                "A %.2f mm wall is too thick for this body: its inside wall would cross "
-                "itself. Try a thinner wall." % thickness
+                tr("A {thickness} mm wall is too thick for this body: its inside wall would cross "
+                "itself. Try a thinner wall.", thickness="%.2f" % (thickness),)
             )
         inner = _without_empty_parts(from_topology(*untangled))
         inner_points, inner_facets = _arrays(inner)
         if not is_closed(inner) or not inner.CountFacets:
-            raise MeshError("A %.2f mm wall is too thick for this body." % thickness)
+            raise MeshError(tr("A {thickness} mm wall is too thick for this body.", thickness="%.2f" % (thickness),))
     tick(0.8)
     inside = core.signed_volume(inner_points, inner_facets)
     if inside <= 0 or inside >= core.signed_volume(points, facets):
-        raise MeshError("A %.2f mm wall is too thick for this body." % thickness)
+        raise MeshError(tr("A {thickness} mm wall is too thick for this body.", thickness="%.2f" % (thickness),))
     inner.flipNormals()
     result = work.copy()
     result.addMesh(inner)
@@ -1763,11 +1779,11 @@ def plane_cut_mesh(mesh, origin, normal, cut_type="Trim", fill=core.DEFAULT_FILL
     eps = max(1e-9, 5e-7 * mesh.BoundBox.DiagonalLength)
     if not (height > eps).any() or not (height < -eps).any():
         raise MeshError(
-            "The plane does not cut the body: it lies wholly on one side. Move the plane "
-            "onto the body (drag the arrow or type a Distance)."
+            tr("The plane does not cut the body: it lies wholly on one side. Move the plane "
+            "onto the body (drag the arrow or type a Distance).")
         )
     if cut_type not in core.CUT_TYPES:
-        raise MeshError("Unknown cut type: %s" % cut_type)
+        raise MeshError(tr("Unknown cut type: {cut_type}", cut_type=cut_type))
     base, away = App.Vector(*origin), App.Vector(*normal)
     # FreeCAD's trimByPlane breaks where the plane runs exactly through the mesh's own
     # points (an edge in the plane: a 0/0 split, a sliver to (0, 0, 0) and points a little
@@ -1797,7 +1813,7 @@ def plane_cut_mesh(mesh, origin, normal, cut_type="Trim", fill=core.DEFAULT_FILL
         if cut_type == "Split Body":
             other = _capped(other, origin, core.scale(normal, -1.0), fill, closed)
     if kept.CountFacets == 0:
-        raise MeshError("Nothing is left on this side: use Flip to keep the other side.")
+        raise MeshError(tr("Nothing is left on this side: use Flip to keep the other side."))
     return kept, (other if cut_type == "Split Body" else None), None
 
 
@@ -2039,7 +2055,7 @@ def _triangulate_region(polys, fill, spacing):
             wires.append(Part.makePolygon(pts + [pts[0]]))
         face = Part.makeFace(wires, "Part::FaceMakerBullseye")
     if face.isNull() or not face.Faces:
-        raise MeshError("The cut could not be made into a face.")
+        raise MeshError(tr("The cut could not be made into a face."))
     corners = sum(len(poly) for poly in polys)
     if fill == "Uniform" and len(polys) <= MESHER_LOOPS and corners <= MESHER_CORNERS:
         cap = MeshPart.meshFromShape(Shape=face, MaxLength=float(spacing))
@@ -2088,7 +2104,7 @@ def _region_face(polys):
         return None
 
 
-def separate_mesh(mesh, separate_type="Mesh Shells", groups=None, selected=None):
+def separate_mesh(mesh, separate_type=core.SEPARATE_TYPES[0], groups=None, selected=None):
     """Separate: one mesh per shell, per face group, or one per chosen group plus the rest."""
     if separate_type == "Mesh Shells":
         parts = _apart(mesh)
@@ -2102,23 +2118,23 @@ def separate_mesh(mesh, separate_type="Mesh Shells", groups=None, selected=None)
         )
         if len(parts) < 2 and mesh.countComponents() > 1:
             raise MeshError(
-                "The body is one piece: its other shells are the walls of the empty spaces inside "
-                "it. There is nothing to separate."
+                tr("The body is one piece: its other shells are the walls of the empty spaces inside "
+                "it. There is nothing to separate.")
             )
         if len(parts) < 2:
             raise MeshError(
-                "The body is one shell: there is nothing to separate. (Separate by face groups "
-                "after Generate Face Groups, or use Plane Cut > Split Body.)"
+                tr("The body is one shell: there is nothing to separate. (Separate by face groups "
+                "after Generate Face Groups, or use Plane Cut > Split Body.)")
             )
         return parts
     if not groups or core.group_count(groups) < 2:
         raise MeshError(
-            "The body has one face group: use PREPARE > Generate Face Groups first, or "
-            "separate by Mesh Shells."
+            tr("The body has one face group: use PREPARE > Generate Face Groups first, or "
+            "separate by Mesh Shells.")
         )
     points, facets = topology(mesh)
     if len(groups) != len(facets):
-        raise MeshError("The face groups do not fit the body any more: generate them again.")
+        raise MeshError(tr("The face groups do not fit the body any more: generate them again."))
     if separate_type == "All Face Groups":
         buckets = {}
         for i, g in enumerate(groups):
@@ -2127,7 +2143,7 @@ def separate_mesh(mesh, separate_type="Mesh Shells", groups=None, selected=None)
     else:
         chosen = set(selected or [])
         if not chosen:
-            raise MeshError("Pick the face groups to separate (click them on the body).")
+            raise MeshError(tr("Pick the face groups to separate (click them on the body)."))
         buckets = {}
         for i, g in enumerate(groups):
             buckets.setdefault(g if g in chosen else -1, []).append(facets[i])
@@ -2136,7 +2152,7 @@ def separate_mesh(mesh, separate_type="Mesh Shells", groups=None, selected=None)
     for g in keys:
         parts.append(from_topology(*core.compact(points, buckets[g])))
     if len(parts) < 2:
-        raise MeshError("All the faces are in the chosen groups: pick fewer to separate.")
+        raise MeshError(tr("All the faces are in the chosen groups: pick fewer to separate."))
     return parts
 
 
@@ -2144,9 +2160,9 @@ def combine_meshes(target, tools, operation="Join"):
     """Combine: Join (one body, the overlap's inside walls gone), Cut, Intersect, or Merge
     (both kept as they are in one body)."""
     if operation not in core.COMBINE_OPERATIONS:
-        raise MeshError("Unknown operation: %s" % operation)
+        raise MeshError(tr("Unknown operation: {operation}", operation=operation))
     if not tools:
-        raise MeshError("Pick the tool bodies to combine with.")
+        raise MeshError(tr("Pick the tool bodies to combine with."))
     result = target.copy()
     for tool in tools:
         if operation == "Merge":
@@ -2154,16 +2170,16 @@ def combine_meshes(target, tools, operation="Join"):
             continue
         if not is_closed(result) or not is_closed(tool):
             raise MeshError(
-                "%s needs closed bodies: Repair them first (or use Merge, which keeps them as "
-                "they are)." % operation
+                tr("{operation} needs closed bodies: Repair them first (or use Merge, which keeps them as "
+                "they are).", operation=known_text(operation))
             )
         result = _boolean(result, tool, operation)
         if result.CountFacets == 0:
             if operation == "Intersect":
-                raise MeshError("The bodies do not overlap: Intersect leaves nothing.")
+                raise MeshError(tr("The bodies do not overlap: Intersect leaves nothing."))
             if operation == "Cut":
-                raise MeshError("The tool covers the whole target: Cut leaves nothing.")
-            raise MeshError("Join gave nothing: check that both bodies are closed.")
+                raise MeshError(tr("The tool covers the whole target: Cut leaves nothing."))
+            raise MeshError(tr("Join gave nothing: check that both bodies are closed."))
     _orient_outward(result)
     return result
 
@@ -2176,10 +2192,10 @@ BOOLEAN_TRIES = 6  # facet orders tried before a Combine gives up (_boolean)
 # run(work) that calls work(that function) on a worker thread while the window stays alive.
 # None: no window.
 PROGRESS = None
-CANCELLED_WORDS = "Cancelled: the bodies were not combined."
+CANCELLED_WORDS = tr("Cancelled: the bodies were not combined.")
 
 
-STOPPED = "Cancelled: the body is as it was."
+STOPPED = tr("Cancelled: the body is as it was.")
 
 
 def _in_background(work, title, cancelled=STOPPED, here=False, leave=False):
@@ -2346,7 +2362,7 @@ def _boolean(target, tool, operation):
         second = None
         try:
             if small:
-                second = _exact_boolean(target, tool, operation, "checked a second way")
+                second = _exact_boolean(target, tool, operation, tr("checked a second way"))
             elif _contact(target, tool) != "plane":
                 second = _mesh_core_boolean(target, tool, operation)[0]
         except MeshError as exc:
@@ -2377,21 +2393,21 @@ def _boolean(target, tool, operation):
     if small:
         try:
             return _exact_boolean(
-                target, tool, operation, "FreeCAD's mesh booleans gave a body with holes"
+                target, tool, operation, tr("FreeCAD's mesh booleans gave a body with holes")
             )
         except MeshError as exc:
             warn("mesh %s: the exact way failed too (%s)" % (operation, exc))
     if err is not None:
-        raise MeshError("The bodies could not be combined (%s)." % err)
+        raise MeshError(tr("The bodies could not be combined ({error}).", error=str(err)))
     if contact:
         raise MeshError(
-            "%s: %s, and FreeCAD's mesh booleans gave a body with holes. Move one body "
-            "slightly, Reduce both bodies (the exact way takes %d faces at most), or use "
-            "Merge." % (operation, core.contact_words(contact), EXACT_MAX_FACETS)
+            tr("{operation}: {contact}, and FreeCAD's mesh booleans gave a body with holes. Move one body "
+            "slightly, Reduce both bodies (the exact way takes {limit} faces at most), or use "
+            "Merge.", operation=known_text(operation), contact=core.contact_words(contact), limit="%d" % (EXACT_MAX_FACETS,))
         )
     raise MeshError(
-        "%s gave a body with holes (FreeCAD's mesh booleans fail on some shapes): try "
-        "Repair on both bodies, or Merge." % operation
+        tr("{operation} gave a body with holes (FreeCAD's mesh booleans fail on some shapes): try "
+        "Repair on both bodies, or Merge.", operation=known_text(operation))
     )
 
 
@@ -2508,7 +2524,7 @@ def _mesh_solid(mesh):
     shape.makeShapeFromMesh(mesh.Topology, tolerance, True)
     solid = Part.makeSolid(shape)
     if solid.isNull() or not solid.Solids:
-        raise MeshError("A body does not close into a solid: Repair it first, or use Merge.")
+        raise MeshError(tr("A body does not close into a solid: Repair it first, or use Merge."))
     if solid.Volume < 0:
         solid.reverse()
     return solid
@@ -2523,9 +2539,12 @@ def _exact_boolean(target, tool, operation, why):
     count = target.CountFacets + tool.CountFacets
     if count > EXACT_MAX_FACETS:
         raise MeshError(
-            "%s: %s, which FreeCAD's mesh booleans cannot combine safely, and at %d faces "
-            "the exact way would take too long. Move one body slightly so the faces no longer "
-            "line up, Reduce both bodies, or use Merge." % (operation, why, count)
+            # (so big, only bodies with faces in one plane come here)
+            trn(
+                "{operation}: the bodies share a flat face, which FreeCAD's mesh booleans cannot combine safely, and at {n} face the exact way would take too long. Move one body slightly so the faces no longer line up, Reduce both bodies, or use Merge.",
+                "{operation}: the bodies share a flat face, which FreeCAD's mesh booleans cannot combine safely, and at {n} faces the exact way would take too long. Move one body slightly so the faces no longer line up, Reduce both bodies, or use Merge.",
+                count, operation=known_text(operation),
+            )
         )
     start = time.time()
     try:
@@ -2540,8 +2559,8 @@ def _exact_boolean(target, tool, operation, why):
         raise
     except Exception as exc:
         raise MeshError(
-            "%s: %s, and the bodies could not be combined as solids either (%s). Move one "
-            "body slightly, or use Merge." % (operation, why, exc)
+            tr("{operation}: {why}, and the bodies could not be combined as solids either ({error}). Move one "
+            "body slightly, or use Merge.", operation=known_text(operation), why=why, error=str(exc))
         )
     if shape.isNull() or not shape.Faces:
         result = from_topology([], [])
@@ -2554,8 +2573,8 @@ def _exact_boolean(target, tool, operation, why):
         result = Mesh.Mesh([[points[i] for i in t] for t in triangles])
         if not is_closed(result):
             raise MeshError(
-                "%s: %s, and combining them as solids gave a body with holes. Move one body "
-                "slightly, or use Merge." % (operation, why)
+                tr("{operation}: {why}, and combining them as solids gave a body with holes. Move one body "
+                "slightly, or use Merge.", operation=known_text(operation), why=why)
             )
     log(
         "mesh %s: %s; combined as exact solids instead of with FreeCAD's mesh booleans "
@@ -2589,12 +2608,12 @@ def _picked_indices(mesh, picks):
 def _without_picked(mesh, picks):
     """(points, facets, a yes or no for each: it stays, how many picks were lost)."""
     if not picks:
-        raise MeshError("Pick the faces first (click them on the body).")
+        raise MeshError(tr("Pick the faces first (click them on the body)."))
     points, facets, found, lost = _picked_indices(mesh, picks)
     if not len(found):
-        raise MeshError("The picked faces are no longer on the body: pick them again.")
+        raise MeshError(tr("The picked faces are no longer on the body: pick them again."))
     if len(found) >= len(facets):
-        raise MeshError("That is every face of the body: use Delete on the body instead.")
+        raise MeshError(tr("That is every face of the body: use Delete on the body instead."))
     import numpy as np
 
     keep = np.ones(len(facets), dtype=bool)
@@ -2742,9 +2761,9 @@ def tessellate_shape(shape, surface, normal_degrees, max_edge=0.0):
     from . import whole_mesh
 
     if shape is None or shape.isNull() or not shape.Faces:
-        raise MeshError("The body has no faces to tessellate.")
+        raise MeshError(tr("The body has no faces to tessellate."))
     if surface <= 0 or normal_degrees <= 0:
-        raise MeshError("Surface and Normal Deviation must be more than 0.")
+        raise MeshError(tr("Surface and Normal Deviation must be more than 0."))
     mesh = whole_mesh.of(shape, surface, math.radians(float(normal_degrees)), segments=True)
     groups = [0] * mesh.CountFacets
     for n in range(mesh.countSegments()):
@@ -2778,6 +2797,7 @@ def _enum(obj, name, group, doc, values, default):
 def ensure_properties(obj, step_kind):
     """The properties of a step of this kind (added once; files from older Fission 180 get the
     missing ones when opened)."""
+    # no-tr: begin (what a property is for: written into the design)
     group = KINDS.get(step_kind, ("", "Mesh"))[1] if step_kind in KINDS else "Mesh"
     if step_kind == PIECE:
         group = "Mesh"
@@ -3019,6 +3039,7 @@ def ensure_properties(obj, step_kind):
         lattice.ensure_properties(obj, group, _add, _enum)
     elif step_kind == PIECE:
         _add(obj, "App::PropertyInteger", "Index", group, "Which piece of its step", 0)
+    # no-tr: end
 
 
 class MeshStep:
@@ -3060,6 +3081,7 @@ class MeshStep:
             _note(obj, "")
             if obj.StepInfo != (info or ""):
                 obj.StepInfo = info or ""
+            _cache(obj)["info"] = info or ""
             if asked is not None:
                 _cache(obj)["done"] = (asked, _mesh_state(obj))
         except MeshError as exc:
@@ -3070,7 +3092,7 @@ class MeshStep:
         except Exception as exc:  # an unexpected failure: say it, never break the recompute
             warn("%s: %s" % (obj.Label, exc))
             _pass_through(obj)
-            _note(obj, "This step could not be computed (%s)." % exc)
+            _note(obj, tr("This step could not be computed ({error}).", error=str(exc)))
 
 
 # what a step writes itself, and what has no part in its result
@@ -3103,7 +3125,7 @@ def _asked(obj, step_kind):
             return lattice.source_stamp(obj), lattice.is_draft(obj)
         state = _mesh_state(source)
         if state is None:
-            raise LookupError("meshes are not watched")
+            raise LookupError("meshes are not watched")  # no-tr
         return source.Name, state, plain(global_placement(source)), groups_stamp(source)
 
     try:
@@ -3130,15 +3152,28 @@ def _note(obj, text):
     if not text and WARNING not in obj.PropertiesList:
         return
     _add(
-        obj, "App::PropertyString", WARNING, "Base", "Why the timeline shows a warning", hidden=True
+        obj, "App::PropertyString", WARNING, "Base", "Why the timeline shows a warning", hidden=True  # no-tr
     )
     if getattr(obj, WARNING) != text:
         setattr(obj, WARNING, text)
+    _cache(obj)["problem"] = text
 
 
 def problem(obj):
     """Why the step could not be done ('' when it could)."""
-    return getattr(obj, WARNING, "") if obj is not None else ""
+    return _said(obj, "problem", getattr(obj, WARNING, "") if obj is not None else "")
+
+
+def step_info(obj):
+    """What the step did, in one line ('' when it could not be done)."""
+    return _said(obj, "info", obj.StepInfo)
+
+
+def _said(obj, key, saved):
+    """`saved` (a text of a step, plain English as the design keeps it) with its translation: the text as the
+    step made it in this session, or looked up."""
+    made = (getattr(getattr(obj, "Proxy", None), "_cache", None) or {}).get(key) if saved else None
+    return made if made == saved and saved else known_text(saved)
 
 
 CONTAINER_AT = "ContainerAt"
@@ -3229,9 +3264,9 @@ def source_mesh(obj):
 def _source_body(obj):
     source = getattr(obj, "Source", None)
     if source is None or not bodies.alive(source):
-        raise MeshError("Its mesh body is gone (deleted?): edit the step and pick a body.")
+        raise MeshError(tr("Its mesh body is gone (deleted?): edit the step and pick a body."))
     if not is_mesh(source):
-        raise MeshError("%s is not a mesh body." % source.Label)
+        raise MeshError(tr("{body} is not a mesh body.", body=source.Label))
     return source
 
 
@@ -3303,9 +3338,13 @@ def compute(obj, step_kind):
     progress = None
     try:
         progress = PROGRESS()
-        progress.title = "%s: %s faces..." % (KINDS[step_kind][1], format(count, ","))
+        progress.title = trn(
+            "{step}: {n} face...",
+            "{step}: {n} faces...",
+            count, n=format(count, ","), step=KINDS[step_kind][1],
+        )
         if step_kind == "Lattice":
-            progress.title = "Working out the lattice..."
+            progress.title = tr("Working out the lattice...")
         if hasattr(progress, "show"):
             progress.show()
     except Exception as exc:
@@ -3341,11 +3380,11 @@ def _compute(obj, step_kind):
         result, report = repair_mesh(
             source, obj.RepairType, obj.RebuildType, obj.Density, float(obj.Offset)
         )
-        info = "%d -> %d faces. %s" % (before, result.CountFacets, report["advice"])
+        info = [tr("{before} -> {after} faces.", before="%d" % before, after="%d" % result.CountFacets), report["advice"]]
         gone = report.get("tiny_shells") or 0
         if gone:
-            info += " %d tiny loose piece%s removed." % (gone, "" if gone == 1 else "s")
-        return result, None, info
+            info.append(trn("{n} tiny loose piece removed.", "{n} tiny loose pieces removed.", gone))
+        return result, None, tjoin(" ", info)
     if step_kind in ("MeshRemesh", "MeshReduce") and list(obj.Groups):
         groups = _source_groups(obj)
         if not groups:
@@ -3366,7 +3405,7 @@ def _compute(obj, step_kind):
             obj.PreserveBoundaries,
             int(getattr(obj, "RemeshVersion", 1) or 1),
         )
-        return result, None, "%d -> %d faces" % (before, result.CountFacets)
+        return result, None, tr("{before} -> {after} faces", before="%d" % (before,), after="%d" % (result.CountFacets,))
     if step_kind == "MeshReduce":
         result = reduce_mesh(
             source,
@@ -3377,13 +3416,16 @@ def _compute(obj, step_kind):
             obj.ReduceType,
             int(getattr(obj, "ReduceVersion", 1) or 1),
         )
-        info = "%d -> %d faces" % (before, result.CountFacets)
+        numbers = {"before": "%d" % before, "after": "%d" % result.CountFacets}
+        info = tr("{before} -> {after} faces", **numbers)
         wanted = core.reduce_target_count(before, obj.Target, obj.Proportion, obj.FaceCount or None)
         if wanted is not None and not near_count(result.CountFacets, wanted):
             if int(getattr(obj, "ReduceVersion", 1) or 1) == 1:
-                info += ". %d were asked for: a new Reduce comes nearer." % wanted
+                info = tr("{before} -> {after} faces. {wanted} were asked for: a new Reduce comes nearer.",
+                          wanted="%d" % wanted, **numbers)
             else:
-                info += ". %d were asked for: that would damage this body." % wanted
+                info = tr("{before} -> {after} faces. {wanted} were asked for: that would damage this body.",
+                          wanted="%d" % wanted, **numbers)
         return result, None, info
     if step_kind == "MeshSmooth":
         groups = _source_groups(obj)
@@ -3391,7 +3433,7 @@ def _compute(obj, step_kind):
         if chosen and groups:
             return smooth_groups(source, groups, chosen, obj.Smoothness)
         version = int(getattr(obj, "SmoothVersion", 1) or 1)
-        return smooth_mesh(source, obj.Smoothness, version), groups, "%d faces" % before
+        return smooth_mesh(source, obj.Smoothness, version), groups, trn("{n} face", "{n} faces", before)
     if step_kind == "MeshScale":
         one = obj.ScaleType == "Uniform"
         factors = [obj.Factor] * 3 if one else [obj.FactorX, obj.FactorY, obj.FactorZ]
@@ -3399,7 +3441,7 @@ def _compute(obj, step_kind):
         return result, _source_groups(obj), size_text(result.BoundBox)
     if step_kind == "MeshMove":
         if source.CountFacets == 0:
-            raise MeshError("The body has no faces to move.")
+            raise MeshError(tr("The body has no faces to move."))
         result = source.copy()
         result.transform(obj.MoveBy.toMatrix())
         return result, _source_groups(obj), size_text(result.BoundBox)
@@ -3415,22 +3457,22 @@ def _compute(obj, step_kind):
         cache = _cache(obj)
         cache["pieces"] = [kept, other] if other is not None else []
         cache["pieces_at"] = container_placement(obj)
-        return kept, groups, "%d -> %d faces" % (before, kept.CountFacets)
+        return kept, groups, tr("{before} -> {after} faces", before="%d" % (before,), after="%d" % (kept.CountFacets,))
     if step_kind == "MeshSeparate":
         parts = separate_mesh(source, obj.SeparateType, _source_groups(obj), list(obj.Groups))
         _cache(obj)["pieces"] = parts
         _cache(obj)["pieces_at"] = container_placement(obj)
-        return parts[0], None, "%d bodies" % len(parts)
+        return parts[0], None, trn("{n} body", "{n} bodies", len(parts))
     if step_kind == "MeshCombine":
         tools = [global_mesh(t) for t in obj.Tools if is_mesh(t)]
         result = combine_meshes(source, tools, obj.Operation)
-        return result, None, "%d faces" % result.CountFacets
+        return result, None, trn("{n} face", "{n} faces", result.CountFacets)
     if step_kind == "MeshReverseNormal":
         groups = _source_groups(obj)
-        return reverse_mesh(source, groups, list(obj.Groups)), groups, "%d faces" % before
+        return reverse_mesh(source, groups, list(obj.Groups)), groups, trn("{n} face", "{n} faces", before)
     if step_kind == "MeshShell":
         result = shell_mesh(source, float(obj.Thickness))
-        return result, None, "%d faces" % result.CountFacets
+        return result, None, trn("{n} face", "{n} faces", result.CountFacets)
     if step_kind == "MeshDeleteFaces":
         result, lost = delete_faces_mesh(source, list(obj.Picks))
         return result, None, _lost_note(before - result.CountFacets, lost)
@@ -3447,15 +3489,23 @@ def _compute(obj, step_kind):
             obj.BoundaryTolerance,
             int(getattr(obj, "GroupsVersion", 1) or 1),
         )
-        return source, groups, "%d face groups" % core.group_count(groups)
-    raise MeshError("Unknown mesh step: %s" % step_kind)
+        return source, groups, trn("{n} face group", "{n} face groups", core.group_count(groups))
+    raise MeshError(tr("Unknown mesh step: {step_kind}", step_kind=step_kind))
 
 
 def _lost_note(done, lost):
-    text = "%d faces" % done
-    if lost:
-        text += "; %d picked faces are gone (the body changed before this step)" % lost
-    return text
+    return _with_lost(trn("{n} face", "{n} faces", done), lost)
+
+
+def _with_lost(text, lost):
+    """`text` and, when there are any, how many of the picked faces the step did not find."""
+    if not lost:
+        return text
+    return tjoin("; ", [text, trn(
+        "{n} picked face is gone (the body changed before this step)",
+        "{n} picked faces are gone (the body changed before this step)",
+        lost,
+    )])
 
 
 def _cache(obj):
@@ -3630,31 +3680,26 @@ def _direct_edit(obj, source=None):
             edit_core.apply(state, extra)
         except MeshError:
             pass
-    info = "%d edit%s, %d faces" % (len(edits), "" if len(edits) == 1 else "s", len(state.facets))
-    if lost:
-        info += "; %d picked faces are gone (the body changed before this step)" % lost
+    info = trn("{n} edit, {count} faces", "{n} edits, {count} faces", len(edits), count="%d" % (len(state.facets),))
+    info = _with_lost(info, lost)
     if skipped:
-        info += "; %d edit%s could not be done any more" % (
-            len(skipped),
-            "" if len(skipped) == 1 else "s",
-        )
+        info = tjoin("; ", [info, trn("{n} edit could not be done any more", "{n} edits could not be done any more",
+                                      len(skipped))])
     return _changed_mesh(obj, state), state.result_groups(), info
 
 
 def _create_face_group(obj, source):
     picks = [tuple(p) for p in obj.Picks]
     if not picks:
-        raise MeshError("Pick the faces of the new face group (click them on the body).")
+        raise MeshError(tr("Pick the faces of the new face group (click them on the body)."))
     state = edit_state(source, _source_groups(obj))
     which, lost = state.find(picks)
     if not len(which):
-        raise MeshError("The picked faces are no longer on the body: pick them again.")
+        raise MeshError(tr("The picked faces are no longer on the body: pick them again."))
     edit_core.new_group(state, which)
     count = core.group_count(state.groups)
-    info = "%d faces in the new face group, %d face groups" % (len(which), count)
-    if lost:
-        info += "; %d picked faces are gone (the body changed before this step)" % lost
-    return source, state.result_groups(), info
+    info = tr("{faces} faces in the new face group, {groups} face groups", faces="%d" % (len(which),), groups="%d" % (count,))
+    return source, state.result_groups(), _with_lost(info, lost)
 
 
 def groups_at(state, picks):
@@ -3673,8 +3718,8 @@ def _combine_face_groups(obj, source):
     groups = _source_groups(obj)
     if core.group_count(groups) < 2:
         raise MeshError(
-            "The body has no face groups to combine: PREPARE > Generate Face Groups first "
-            "(or Create Face Group)."
+            tr("The body has no face groups to combine: PREPARE > Generate Face Groups first "
+            "(or Create Face Group).")
         )
     state = edit_state(source, groups)
     chosen = groups_at(state, [tuple(p) for p in obj.Picks])
@@ -3683,10 +3728,10 @@ def _combine_face_groups(obj, source):
     return (
         source,
         joined,
-        "%d face groups combined, %d face groups"
-        % (
-            len(chosen),
-            core.group_count(joined),
+        trn(
+            "{n} face group combined, {groups} face groups",
+            "{n} face groups combined, {groups} face groups",
+            len(chosen), groups="%d" % (core.group_count(joined),),
         ),
     )
 
@@ -3703,9 +3748,9 @@ def smooth_groups(mesh, groups, chosen, smoothness):
         wanted = set(chosen)
         which = [i for i, g in enumerate(state.groups) if g in wanted]
     if not len(which):
-        raise MeshError("The picked face groups are no longer on the body: pick them again.")
+        raise MeshError(tr("The picked face groups are no longer on the body: pick them again."))
     edit_core.smooth_facets(state, which, smoothness)
-    return state_mesh(state), state.result_groups(), "%d faces smoothed" % len(which)
+    return state_mesh(state), state.result_groups(), trn("{n} face smoothed", "{n} faces smoothed", len(which))
 
 
 def insert_before_rolled(step):
@@ -3739,7 +3784,7 @@ def _piece(obj):
     """A body made beside a step's own: piece `Index` of that step."""
     step = getattr(obj, "Source", None)
     if step is None or not bodies.alive(step):
-        raise MeshError("The step that made this body is gone.")
+        raise MeshError(tr("The step that made this body is gone."))
     if bodies.is_suppressed(step) or bodies.is_suppressed(obj) or held(step):
         import Mesh
 
@@ -3761,26 +3806,30 @@ def _piece(obj):
     if index >= len(pieces) or pieces[index] is None:
         import Mesh
 
-        return Mesh.Mesh(), None, "Its step makes no such piece any more."
+        return Mesh.Mesh(), None, tr("Its step makes no such piece any more.")
     piece = pieces[index].copy()
     now, then = container_placement(step), _cache(step).get("pieces_at")
     if then is not None and not now.isSame(then, 1e-9):  # (the component moved since)
         piece.transform(now.multiply(then.inverse()).toMatrix())
-    return piece, None, "%d faces" % piece.CountFacets
+    return piece, None, trn("{n} face", "{n} faces", piece.CountFacets)
 
 
 def _tessellate(obj):
     source = getattr(obj, "Source", None)
     if source is None or not bodies.alive(source):
-        raise MeshError("Its solid body is gone (deleted?).")
+        raise MeshError(tr("Its solid body is gone (deleted?)."))
     shape = bodies.global_shape(source)
     if shape.isNull() or not shape.Faces:
-        raise MeshError("%s has no faces to tessellate." % source.Label)
+        raise MeshError(tr("{body} has no faces to tessellate.", body=source.Label))
     surface, normal = tessellate_values(
         obj.Refinement, float(obj.SurfaceDeviation), float(obj.NormalDeviation)
     )
     mesh, groups = tessellate_shape(shape, surface, normal, float(obj.MaximumEdgeLength))
-    return mesh, groups, "%d faces, %d face groups" % (mesh.CountFacets, core.group_count(groups))
+    return mesh, groups, trn(
+        "{n} face, {groups} face groups",
+        "{n} faces, {groups} face groups",
+        mesh.CountFacets, groups="%d" % (core.group_count(groups),),
+    )
 
 
 def tessellate_values(refinement, surface, normal):
@@ -4350,7 +4399,7 @@ def section_into_sketch(sketch, mesh, fixed=True):
     tolerance = max(size_of(mesh) * 2e-4, 1e-4)
     lines = section_polylines(mesh, origin, normal, tolerance)
     if not lines:
-        raise MeshError("The plane does not cut the body: move it onto the body.")
+        raise MeshError(tr("The plane does not cut the body: move it onto the body."))
     inverse = placement.inverse()
     geometry = []
     for polyline in lines:

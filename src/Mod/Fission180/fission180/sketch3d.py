@@ -27,9 +27,10 @@ import FreeCAD as App
 
 from . import log, warn
 from . import sketch3d_core as core
+from .i18n import tr
 
 KIND = "Sketch3DCurves"
-LABEL = "3D Curves"
+LABEL = "3D Curves"  # no-tr
 TIED = "TiedTo"  # the Included Curves its points are tied to (made when first needed)
 ARCS = "Arcs"  # arcs and circles through three points (made when first needed)
 LONE = "LonePoints"  # points that stand alone, no curve through them (made when first needed)
@@ -134,10 +135,10 @@ class Curves3D:
             if name not in props:
                 obj.addProperty(kind, name, "3D Sketch", doc)
 
-        add("App::PropertyVectorList", "Points", "The points (sketch coordinates)")
-        add("App::PropertyStringList", "PointTies", "Per point: tied to a sketch point, or ''")
-        add("App::PropertyIntegerList", "Lines", "The lines: pairs of point numbers")
-        add("App::PropertyStringList", "Splines", "The splines: their point numbers")
+        add("App::PropertyVectorList", "Points", "The points (sketch coordinates)")  # no-tr
+        add("App::PropertyStringList", "PointTies", "Per point: tied to a sketch point, or ''")  # no-tr
+        add("App::PropertyIntegerList", "Lines", "The lines: pairs of point numbers")  # no-tr
+        add("App::PropertyStringList", "Splines", "The splines: their point numbers")  # no-tr
         obj.setEditorMode("Placement", 2)
 
     def onDocumentRestored(self, obj):
@@ -166,7 +167,7 @@ class Curves3D:
             points = constrain.solved(obj, sketch, tied_points(obj, sketch))
         except solver.SolveError as exc:
             self.failed = exc
-            raise RuntimeError("3D Sketch: %s" % constrain.why(obj, exc))
+            raise RuntimeError(tr("3D Sketch: {reason}", reason=constrain.why(obj, exc)))
         self.built = list(points)  # (follow_sketch: rebuilt when a tied point moves)
         shapes = [edge for edge, _owner in built(obj, sketch, points=points)]
         shapes += [vertex for vertex, _owner in lone_points(obj, sketch, points=points)]
@@ -648,7 +649,7 @@ def move_point(obj, index, point):
     from . import sketch3d_constrain as constrain
 
     if not 0 <= index < len(obj.Points):
-        raise ValueError("there is no 3D point %d" % index)
+        raise ValueError(tr("there is no 3D point {number}", number="%d" % index))
     now = constrain.current(obj)
     ties = list(obj.PointTies)
     tied = index < len(ties) and bool(ties[index])

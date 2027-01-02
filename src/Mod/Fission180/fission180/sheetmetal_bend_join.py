@@ -20,6 +20,7 @@ import FreeCAD as App
 
 from . import bodies, log, sheetmetal, sheetmetal_bend as sb, sheetmetal_bend_core as core
 from . import merge_faces, stood
+from .i18n import tr
 
 V = App.Vector
 TYPE = "PartDesign::FeaturePython"
@@ -40,8 +41,8 @@ def join_shapes(shape_a, edge_a, shape_b, edge_b, thickness, radius, thickness_b
     edge_a and edge_b. Raises sb.SheetMetalError."""
     if thickness_b is not None and abs(thickness_b - thickness) > 1e-6:
         raise sb.SheetMetalError(
-            "The two bodies have different thicknesses (%.4g and %.4g mm): Join by Bend needs "
-            "sheets of the same thickness." % (thickness, thickness_b)
+            tr("The two bodies have different thicknesses ({mine} and {theirs} mm): Join by Bend needs "
+            "sheets of the same thickness.", mine="%.4g" % thickness, theirs="%.4g" % thickness_b)
         )
     fa = sb.edge_frame(shape_a, edge_a, thickness)
     fb = sb.edge_frame(shape_b, edge_b, thickness)
@@ -49,14 +50,14 @@ def join_shapes(shape_a, edge_a, shape_b, edge_b, thickness, radius, thickness_b
     axis = na.cross(nb)
     if axis.Length < 1e-6:
         raise sb.SheetMetalError(
-            "The two sheets are parallel: no bend can join them. Pick edges of sheets that "
-            "meet at an angle."
+            tr("The two sheets are parallel: no bend can join them. Pick edges of sheets that "
+            "meet at an angle.")
         )
     d = sb.unit(axis)
     if abs(fa["dir"].dot(d)) < 1.0 - 1e-4 or abs(fb["dir"].dot(d)) < 1.0 - 1e-4:
         raise sb.SheetMetalError(
-            "The edges must run along the line where the two sheets would meet (parallel to "
-            "each other and to both sheets)."
+            tr("The edges must run along the line where the two sheets would meet (parallel to "
+            "each other and to both sheets).")
         )
     into_a = fa["out"] * -1.0
     into_b = fb["out"] * -1.0
@@ -70,7 +71,7 @@ def join_shapes(shape_a, edge_a, shape_b, edge_b, thickness, radius, thickness_b
     ub = (into_b.dot(e1), into_b.dot(e2))
     meet = core.line_intersection(pa, ua, pb, ub)
     if meet is None:
-        raise sb.SheetMetalError("The two sheets are parallel: no bend can join them.")
+        raise sb.SheetMetalError(tr("The two sheets are parallel: no bend can join them."))
     s, _t = meet
     x = (pa[0] + s * ua[0], pa[1] + s * ua[1])
     rm = radius + thickness / 2.0
@@ -79,7 +80,7 @@ def join_shapes(shape_a, edge_a, shape_b, edge_b, thickness, radius, thickness_b
     except ValueError as exc:
         raise sb.SheetMetalError(str(exc))
     if bend_deg < 0.5:
-        raise sb.SheetMetalError("The sheets are in line: they need no bend to join.")
+        raise sb.SheetMetalError(tr("The sheets are in line: they need no bend to join."))
 
     def to3(p2, a=0.0):
         return origin + e1 * p2[0] + e2 * p2[1] + d * a
@@ -89,7 +90,7 @@ def join_shapes(shape_a, edge_a, shape_b, edge_b, thickness, radius, thickness_b
     rb = sorted(((fb["start"] - origin).dot(d), (fb["end"] - origin).dot(d)))
     a0, a1 = max(ra[0], rb[0]), min(ra[1], rb[1])
     if a1 - a0 < 1e-3:
-        raise sb.SheetMetalError("The two edges do not overlap along the bend; line them up.")
+        raise sb.SheetMetalError(tr("The two edges do not overlap along the bend; line them up."))
     big = (shape_a.BoundBox.DiagonalLength + shape_b.BoundBox.DiagonalLength) * 2.0 + 10.0
     pieces = []
 
@@ -101,8 +102,8 @@ def join_shapes(shape_a, edge_a, shape_b, edge_b, thickness, radius, thickness_b
             depth = max((v.Point - mid).dot(into) for v in shape.Vertexes)
             if reach >= depth - 1e-6:
                 raise sb.SheetMetalError(
-                    "From this edge the bend would cut away the whole plate: pick the edges "
-                    "where the two plates come closest to each other."
+                    tr("From this edge the bend would cut away the whole plate: pick the edges "
+                    "where the two plates come closest to each other.")
                 )
             cut = sb.frame_box(
                 mid, into, side, normal, -big, reach, -big, big, -thickness, thickness
@@ -148,7 +149,7 @@ def join_shapes(shape_a, edge_a, shape_b, edge_b, thickness, radius, thickness_b
     if bend.Volume < 0:
         bend.reverse()
     merged = sb.fuse_all(part_a, [part_b, bend] + pieces)
-    return sb.one_solid(merged, "Join by Bend")
+    return sb.one_solid(merged, tr("Join by Bend"))
 
 
 class JoinBendFeature:
@@ -166,6 +167,7 @@ class JoinBendFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkSub", "FirstEdge", "Edge of this body")
         # Global link: the second edge sits in another body
         add("App::PropertyLinkSubGlobal", "SecondEdge", "Edge of the other body")
@@ -181,6 +183,7 @@ class JoinBendFeature:
             obj.addProperty("App::PropertyString", "FrozenEdge", "Join by Bend", "", 4)
         if add("App::PropertyBool", "Refine", "Merge faces that end up in one plane"):
             obj.Refine = True
+        # no-tr: end
         bodies.mark(obj, KIND)
 
     def onDocumentRestored(self, obj):
@@ -220,19 +223,19 @@ def show_used(obj):
 def build(obj):
     base = obj.BaseFeature
     if base is None or base.Shape.isNull() or not base.Shape.Solids:
-        raise sb.SheetMetalError("There is no sheet before this step.")
+        raise sb.SheetMetalError(tr("There is no sheet before this step."))
     body = bodies.body_of(obj)
     radius = None if obj.UseRuleRadius else float(obj.BendRadius)
     thickness, radius, _k, _rule = sb.rule_values(body, radius)
     first = obj.FirstEdge
     live = live_other(obj)
     if not first or not first[1] or (live is None and not kept_other(obj)):
-        raise sb.SheetMetalError("Pick the First Edge and the Second Edge.")
+        raise sb.SheetMetalError(tr("Pick the First Edge and the Second Edge."))
     if live is not None:
         other, edge_b = live
         other_body = bodies.body_of(other)
         if other_body is None or not sheetmetal.is_sheet_metal_body(other_body):
-            raise sb.SheetMetalError("The Second Edge must be on another sheet metal body.")
+            raise sb.SheetMetalError(tr("The Second Edge must be on another sheet metal body."))
         thickness_b = sb.rule_values(other_body)[0]
         shape_b = bodies.global_shape(other)
     else:

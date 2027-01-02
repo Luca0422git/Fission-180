@@ -8,14 +8,15 @@ another sketch tool does."""
 import FreeCAD as App
 
 from . import commands, sketch_mode, ui_icon_path, warn
+from .i18n import tr
 
 
 class SketchOffsetCommand:
-    title = "Offset"
+    title = tr("Offset")
     tip = (
-        "Offset curves: click them (Chain Selection takes the curves joined to the one "
+        tr("Offset curves: click them (Chain Selection takes the curves joined to the one "
         "clicked), then drag or type the distance, less than 0 for the other side; One Side or "
-        "Symmetric, Flip, OK (O)"
+        "Symmetric, Flip, OK (O)")
     )
     icon = "sk_offset"
 
@@ -35,7 +36,7 @@ class SketchOffsetCommand:
                 return
             sketch = sketch_mode.editing_sketch()
             if sketch is not None and not sketch.Geometry and len(sketch.ExternalGeo) <= 2:
-                commands.tell("Offset: draw some curves first.")
+                commands.tell(tr("Offset: draw some curves first."))
                 return
             sketch_draw.run(sketch_offset_tool.SketchOffset)
         except Exception as exc:

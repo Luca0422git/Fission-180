@@ -18,6 +18,7 @@ import numpy as np
 from . import mesh_files_core as files
 from . import usd_crate_core as crate
 from .mesh_files_core import FileError
+from .i18n import tr
 
 ENDINGS = (".usd", ".usda", ".usdc", ".usdz")
 DEEPEST = 64
@@ -79,7 +80,7 @@ class _Text:
         if match is None:
             left = self.text[self.pos :]
             if re.sub(r"\#[^\n]*", "", left).strip():
-                raise FileError("line %d cannot be read" % (self.text[: self.pos].count("\n") + 1))
+                raise FileError(tr("line {line} cannot be read", line=self.text[: self.pos].count("\n") + 1))
             self.kind = self.word = None
             return
         self.start, self.pos = match.start(match.lastgroup), match.end()
@@ -90,8 +91,8 @@ class _Text:
         if self.kind is None or mark is not None and word != mark:
             line = self.text[: self.pos].count("\n") + 1
             if self.kind is None:
-                raise FileError("the file stops early")
-            raise FileError("line %d: %s where %s was expected" % (line, word, mark))
+                raise FileError(tr("the file stops early"))
+            raise FileError(tr("line {line}: {word} where {mark} was expected", line=line, word=word, mark=mark))
         self.step()
         return word
 
@@ -102,7 +103,7 @@ class _Text:
 
     def value(self, depth=0):
         if depth > DEEPEST:
-            raise FileError("its values are nested without an end")
+            raise FileError(tr("its values are nested without an end"))
         if self.word == "[":
             quick = _LIST.match(self.text, self.start)
             if quick:  # (points and corner numbers: millions of them)
@@ -147,12 +148,12 @@ class _Text:
             word = self.take()
             if word == "inf":
                 return -math.inf
-            raise FileError("a value cannot be read (-%s)" % word)
+            raise FileError(tr("a value cannot be read (-{word})", word=word))
         if self.kind == "word":
             word = self.take()
             return {"true": True, "false": False, "None": None, "inf": math.inf}.get(word, word)
         raise FileError(
-            "line %d cannot be read (%s)" % (self.text[: self.pos].count("\n") + 1, self.word)
+            tr("line {line} cannot be read ({word})", line=self.text[: self.pos].count("\n") + 1, word=self.word)
         )
 
     def skip(self):
@@ -229,7 +230,7 @@ def _metadata(words):
 
 def _prim_body(words, prim, depth):
     if depth > DEEPEST:
-        raise FileError("its prims are nested without an end")
+        raise FileError(tr("its prims are nested without an end"))
     words.take("{")
     while words.word != "}":
         if words.word == ";":
@@ -266,7 +267,7 @@ def _property(words, prim):
     if words.word != "=":
         if not line:
             raise FileError(
-                "line %d cannot be read" % (words.text[: words.pos].count("\n") + 1)
+                tr("line {line} cannot be read", line=words.text[: words.pos].count("\n") + 1)
             )
         return
     words.take("=")
@@ -363,7 +364,7 @@ def read_layer(data, name=""):
         return read_binary(data, name)
     text = data.decode("utf-8", "replace").lstrip("\ufeff")
     if not text.startswith("#usda"):
-        raise FileError("this is not a USD file")
+        raise FileError(tr("this is not a USD file"))
     return read_text(text, name)
 
 
@@ -381,12 +382,12 @@ class _Files:
             try:
                 self.archive = zipfile.ZipFile(path)
             except zipfile.BadZipFile:
-                raise FileError("the package is damaged or cut off")
+                raise FileError(tr("the package is damaged or cut off"))
             names = [
                 n for n in self.archive.namelist() if n.lower().endswith((".usda", ".usdc", ".usd"))
             ]
             if not names:
-                raise FileError("the package has no USD file in it")
+                raise FileError(tr("the package has no USD file in it"))
             self.first = names[0]
         else:
             self.first = self.path
@@ -535,14 +536,14 @@ class _Scene:
                 self.missing.add(asset or path)
                 continue
             if depth > DEEPEST:
-                raise FileError("its references name each other without an end")
+                raise FileError(tr("its references name each other without an end"))
             target, prim_layer = self._composed(target, other, depth + 1)
             prim = _over(prim, target)
         return prim, prim_layer
 
     def walk(self, prim, layer, matrix, base, depth=0):
         if depth > DEEPEST:
-            raise FileError("its references name each other without an end")
+            raise FileError(tr("its references name each other without an end"))
         if prim.kind == "class" or prim.fields.get("active") is False:
             return
         prim, layer = self._composed(prim, layer, depth)
@@ -588,7 +589,7 @@ class _Scene:
         self.objects += 1
         self.colours = self.colours or "primvars:displayColor" in prim.values
         if self.count > files.MAX_FACETS:
-            raise FileError("it holds more than %d triangles" % files.MAX_FACETS)
+            raise FileError(tr("it holds more than {count} triangles", count=files.MAX_FACETS))
 
 
 def read_usd(path):
@@ -609,7 +610,7 @@ def read_usd(path):
     except (zipfile.BadZipFile, KeyError, IndexError, ValueError, np.linalg.LinAlgError) as exc:
         if isinstance(exc, FileError):
             raise
-        raise FileError("the file is damaged (%s)" % exc)
+        raise FileError(tr("the file is damaged ({error})", error=str(exc)))
     finally:
         source.close()
     facts = {

@@ -6,10 +6,11 @@ dialog with its columns."""
 from . import drawing_configtable, drawing_tools, drawing_ui
 from .compat import QtCore, QtWidgets
 from .drawing_ui import DrawingPanel
+from .i18n import tr
 
 
 class ConfigurationTablePanel(DrawingPanel):
-    title = "Configuration Table"
+    title = tr("Configuration Table")
     icon = "dw_table"
 
     def __init__(self, page, table=None):
@@ -23,7 +24,7 @@ class ConfigurationTablePanel(DrawingPanel):
         self.columns.setObjectName("Fission180DrawingConfigurationColumns")
         self.columns.setDragDropMode(QtWidgets.QAbstractItemView.InternalMove)
         self.columns.setMaximumHeight(180)
-        self.columns.setToolTip("Tick what the table shows; drag a line to change the order")
+        self.columns.setToolTip(tr("Tick what the table shows; drag a line to change the order"))
         order = [c for c in chosen if c in captions] + [c for c, _t in found if c not in chosen]
         for column_id in order:
             item = QtWidgets.QListWidgetItem(captions[column_id])
@@ -37,9 +38,9 @@ class ConfigurationTablePanel(DrawingPanel):
         self.columns.model().rowsMoved.connect(lambda *_: self._changed())
         self.finish_layout()
         self.say(
-            "Change the columns, then OK."
+            tr("Change the columns, then OK.")
             if self.editing
-            else "Click where the table's top left corner goes."
+            else tr("Click where the table's top left corner goes.")
         )
 
     def chosen(self):
@@ -69,13 +70,13 @@ class ConfigurationTablePanel(DrawingPanel):
         point = drawing_tools.corner_inside(self.page, point, size)
         self.table = drawing_configtable.add(self.page, self.chosen(), point)
         self.clear_overlay()
-        self.say("Change the columns, then OK.")
+        self.say(tr("Change the columns, then OK."))
         self.schedule()
         return True
 
     def accept(self):
         if self.table is None:
-            self.message.setText("Click where the table goes first.")
+            self.message.setText(tr("Click where the table goes first."))
             return False
         return super().accept()
 
@@ -88,15 +89,15 @@ def edit_at(page, point):
             drawing_ui._later(
                 drawing_ui._open_panel,
                 lambda: ConfigurationTablePanel(page, table),
-                "configuration table",
+                "configuration table",  # no-tr
             )
             return True
     return False
 
 
 class ConfigurationTableCommand(drawing_ui._Base):
-    title = "Configuration Table"
-    tip = "A row for each configuration of the design, with the columns you pick"
+    title = tr("Configuration Table")
+    tip = tr("A row for each configuration of the design, with the columns you pick")
     icon = "dw_table"
 
     def run(self):

@@ -17,6 +17,7 @@ Vectors are plain 3-tuples. Colours are (r, g, b) in 0..1. The analyses themselv
 """
 
 import math
+from .i18n import tr
 
 # -- vectors -------------------------------------------------------------------------------
 EPS = 1e-12
@@ -49,7 +50,7 @@ def length(a):
 def unit(a):
     n = length(a)
     if n < EPS:
-        raise ValueError("a direction of length 0")
+        raise ValueError(tr("a direction of length 0"))
     return (a[0] / n, a[1] / n, a[2] / n)
 
 
@@ -227,7 +228,7 @@ def iso_values(lo, hi, count):
 
 
 # -- Curvature Map ---------------------------------------------------------------------------
-MAP_TYPES = ("Gaussian", "Principal Minimum", "Principal Maximum")
+MAP_TYPES = (tr("Gaussian"), tr("Principal Minimum"), tr("Principal Maximum"))
 GAUSS_POSITIVE = [GREEN, YELLOW, ORANGE, RED]
 GAUSS_NEGATIVE = [GREEN, BLUE, INDIGO, VIOLET]
 BANDS = 4  # colour steps on each side with Display = Bands
@@ -272,7 +273,7 @@ def limit_color(curvature, limit_radius):
 
 
 # -- Accessibility ---------------------------------------------------------------------------
-ACCESS_MODES = ("Direction 1", "Direction 2", "Both Directions")
+ACCESS_MODES = (tr("Direction 1"), tr("Direction 2"), tr("Both Directions"))
 ACCESSIBLE = GREEN
 BLOCKED = RED
 

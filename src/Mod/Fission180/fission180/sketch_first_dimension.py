@@ -28,7 +28,7 @@ untick this preference), a 2019 course switches it on by hand (parity/sketch.md)
 from . import log
 
 PARAM = (
-    "User parameter:BaseApp/Preferences/Mod/Fission180/SketchInference",
+    "User parameter:BaseApp/Preferences/Mod/Fission180/SketchInference",  # no-tr
     "ScaleAtFirstDimension",
 )
 SIZES = ("Distance", "DistanceX", "DistanceY", "Radius", "Diameter")

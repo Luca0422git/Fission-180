@@ -46,6 +46,7 @@ import FreeCAD as App
 
 from . import blend, blend_beside, bodies, fillet_core as core
 from . import kernel_blend, merge_faces
+from .i18n import tjoin, tr
 
 TYPE = "PartDesign::FeaturePython"
 EQUAL = 1e-9  # mm: an Asymmetric set's two distances this close are one (_swept)
@@ -117,8 +118,10 @@ def same_units(scratch, design_name):
     """Give a throw-away document the units of the design it works for (see _scratch)."""
     try:
         design = App.getDocument(design_name) if design_name else None
-        if design is not None and scratch.UnitSystem != design.UnitSystem:
-            scratch.UnitSystem = design.UnitSystem
+        if design is not None:
+            from . import design_units
+
+            design_units.same_units(scratch, design)
     except Exception:
         pass
 
@@ -169,7 +172,7 @@ def kernel(kind, shape, items, tag=None):
             # OpenCASCADE also "succeeds" with a solid that is not one (open, or its faces
             # crossing: the Tensegrity's 40 mm chamfer): that is a failure like any other
             broken = result
-            exc = KernelError("command not done")
+            exc = KernelError("command not done")  # no-tr
         except KernelError as error:
             if not items:
                 raise
@@ -272,7 +275,7 @@ def _failed_before(kind, shape, items):
             continue
     try:
         if kind == "fillet" and dead(shape, items):
-            return "command not done"
+            return "command not done"  # no-tr
     except Exception:
         pass  # (it cannot be told: the kernel is asked)
     return None
@@ -285,7 +288,9 @@ def kernel_once(kind, shape, items, tag=None):
     distance 2 on the other. Raises blend.BlendError. A run refused a moment ago is refused
     again at once (_failed_before)."""
     if not items:
-        raise blend.BlendError("Select the edges to %s." % ("round" if kind == "fillet" else kind))
+        raise blend.BlendError(
+            tr("Select the edges to round.") if kind == "fillet" else tr("Select the edges to chamfer.")
+        )
     key = tuple((int(i), round(float(a), 12), round(float(b), 12)) for i, a, b in items)
     message = _failed_before(kind, shape, key)
     if message is not None:
@@ -298,7 +303,7 @@ def kernel_once(kind, shape, items, tag=None):
     try:
         return blend_beside.made(kind, shape, items, work)
     except KernelError as exc:
-        _FAILED.insert(0, (shape, kind, key, str(exc) or "command not done"))
+        _FAILED.insert(0, (shape, kind, key, str(exc) or "command not done"))  # no-tr
         del _FAILED[_KEEP_FAILED:]
         raise
 
@@ -330,16 +335,16 @@ def _kernel_once(kind, shape, items, tag=None):
                 feature.recompute()
                 state = list(feature.State)
                 if "Invalid" in state or "Error" in state or feature.Shape.isNull():
-                    raise KernelError(feature.getStatusString() or "command not done")
+                    raise KernelError(feature.getStatusString() or "command not done")  # no-tr
                 import Part
 
                 result = renamed(Part.Shape(feature.Shape), base.ID, tag or shape.Tag)
     except blend.BlendError as exc:
         raise KernelError(str(exc))
     except Exception as exc:
-        raise KernelError(str(exc) or "command not done")
+        raise KernelError(str(exc) or "command not done")  # no-tr
     if result is None or result.isNull() or not result.Solids:
-        raise KernelError("command not done")
+        raise KernelError("command not done")  # no-tr
     from . import blend_seam
 
     return blend_seam.mended(result, shape)
@@ -415,7 +420,7 @@ class Layout:
         self.names = set_edges(info, refs, chain)
         self.shapes = [blend.element(info.shape, n) for n in self.names]
         if any(e is None for e in self.shapes):
-            raise core.SetError("An edge of this set no longer exists. Pick it again.")
+            raise core.SetError(tr("An edge of this set no longer exists. Pick it again."))
         self.vertices = _Vertices()
         data, ends = [], []
         for edge in self.shapes:
@@ -459,7 +464,7 @@ def split_at(shape, points):
     pieces = shape.generalFuse([Part.Vertex(p) for p in points])[0]
     solids = pieces.Solids
     if not solids:
-        raise blend.BlendError("The edge could not be cut at the radius points.")
+        raise blend.BlendError(tr("The edge could not be cut at the radius points."))
     return solids[0] if len(solids) == 1 else Part.makeCompound(solids)
 
 
@@ -547,7 +552,7 @@ def _edge_item(info, row, name):
     if rtype == "constant":
         r = float(row.get("radius", 1.0))
         if r <= 0:
-            raise core.SetError("The radius must be more than 0 mm.")
+            raise core.SetError(tr("The radius must be more than 0 mm."))
         return _index(name), r, r
     if rtype in ("chord", "asymmetric"):
         if rtype == "chord":
@@ -555,20 +560,20 @@ def _edge_item(info, row, name):
         else:
             size = distances(row)[0]
             if size <= 0:
-                raise core.SetError("A distance must be more than 0 mm.")
+                raise core.SetError(tr("A distance must be more than 0 mm."))
         edge = blend.element(info.shape, name)
         ends = []
         for t in (edge.FirstParameter, edge.LastParameter):
             found = turn_at(info, name, t)
             if found is None:
-                raise core.SetError("An edge of this set has no corner to round.")
+                raise core.SetError(tr("An edge of this set has no corner to round."))
             if rtype == "chord":
                 ends.append(core.chord_radius(size, found[0]))
             else:
                 # the round that meets each face `size` from the edge: d tan(gamma / 2)
                 ends.append(core.equal_distance_radius(size, found[1]))
         return _index(name), ends[0], ends[1]
-    raise core.SetError("unknown radius type %r" % (rtype,))
+    raise core.SetError("unknown radius type %r" % (rtype,))  # no-tr
 
 
 def _claims(info, rows, groups, taken):
@@ -610,7 +615,7 @@ def variable_laws(info, row, refs, chain=True):
     without an edge that is gone). Raises SetError."""
     layout = Layout(info, refs, chain)
     if not layout.names:
-        raise core.SetError("Select the edges to round.")
+        raise core.SetError(tr("Select the edges to round."))
     sizes = (row.get("start", 1.0), row.get("end", 1.0), [list(p) for p in row.get("points", [])])
     kept = _kept(row, refs, "picks")
     if kept:
@@ -630,7 +635,7 @@ def _kept(row, refs, what):
     if not notes:
         return None
     if len(here) != len(refs) or any(i >= len(notes) for i in here):
-        raise core.SetError("This set lost one of its edges. Edit it and pick its edges again.")
+        raise core.SetError(tr("This set lost one of its edges. Edit it and pick its edges again."))
     return [notes[i] for i in here]
 
 
@@ -881,7 +886,7 @@ def _local(base, result, wanted, chains):
             keep.append(piece)
     if not keep:
         raise core.SetError(
-            "With Tangent Chain off nothing of the round is left on the picked edges here."
+            tr("With Tangent Chain off nothing of the round is left on the picked edges here.")
         )
     cutter = keep[0] if len(keep) == 1 else keep[0].multiFuse(keep[1:])
     out = base.cut(cutter)
@@ -917,7 +922,7 @@ def _round_fillet_rows(shape, spec, groups):
     try:
         work = split_at(shape, cut_points) if cut_points else shape
     except Exception as exc:
-        raise core.SetError("The edge could not be cut at its radius points (%s)." % exc)
+        raise core.SetError(tr("The edge could not be cut at its radius points ({error}).", error=str(exc)))
 
     listed = []  # [(shape, its Edges)]: FreeCAD builds shape.Edges anew at every read
 
@@ -934,7 +939,7 @@ def _round_fillet_rows(shape, spec, groups):
             return index, a, b
         found, flipped = _relocate(shape, work, index, edges(shape), edges(work))
         if found is None:
-            raise core.SetError("An edge of a set was lost cutting the variable edge.")
+            raise core.SetError(tr("An edge of a set was lost cutting the variable edge."))
         return (found, b, a) if flipped else (found, a, b)
 
     items, chains, wanted = [], [], []
@@ -950,7 +955,7 @@ def _round_fillet_rows(shape, spec, groups):
             for start, end, middle, r0, r1 in pieces:
                 index, flipped = _edge_on(work, start, end, middle, edges(work))
                 if index is None:
-                    raise core.SetError("The variable edge could not be cut at its radius points.")
+                    raise core.SetError(tr("The variable edge could not be cut at its radius points."))
                 items.append((index, r1, r0) if flipped else (index, r0, r1))
                 chains.append(edges(work)[index - 1])
                 if picked:
@@ -969,8 +974,8 @@ def _round_fillet_rows(shape, spec, groups):
             raise
         except Exception as exc:
             raise core.SetError(
-                "With Tangent Chain off the round could not be stopped at the tangent edges "
-                "here (%s). Turn Tangent Chain on." % exc
+                tr("With Tangent Chain off the round could not be stopped at the tangent edges "
+                "here ({error}). Turn Tangent Chain on.", error=str(exc))
             )
     if asym:
         from . import fillet_section
@@ -982,12 +987,12 @@ def _round_fillet_rows(shape, spec, groups):
                 # is too big, and a search for the largest one that fits could claim a wrong
                 # one (the independent verifier, 2026-12-16: "0.78 mm", where 0.9 to 1.9 failed
                 # this way and 2 to 3 built)
-                error = KernelError("command not done")
+                error = KernelError("command not done")  # no-tr
                 error.instead = _asymmetric_refusal(why, asym_rows, groups)
                 error.booleans = True
                 raise error
             if why == "size":
-                raise KernelError("command not done")  # (_with_rows names the set)
+                raise KernelError("command not done")  # (_with_rows names the set)  # no-tr
             raise core.SetError(_asymmetric_refusal(why, asym_rows, groups))
         result = built
     return result
@@ -998,33 +1003,38 @@ def _asymmetric_refusal(why, asym_rows, groups):
     the largest size that fits starts)."""
     if why == "failed":
         text = (
-            "OpenCASCADE could not cut the Asymmetric round into the part where it meets the "
+            tr("OpenCASCADE could not cut the Asymmetric round into the part where it meets the "
             "other rounds at these sizes: its booleans gave no sound solid (also tried with a "
-            "tolerance). Change a size a little, or give the edges where they meet one set."
+            "tolerance). Change a size a little, or give the edges where they meet one set.")
         )
     elif why == "corner":
         text = (
-            "An Asymmetric round cannot make this corner: an outside edge and an inside corner "
+            tr("An Asymmetric round cannot make this corner: an outside edge and an inside corner "
             "of the set meet there, or a round would have to run on into the part past the "
             "corner (rounds of two sizes at an inner corner of the outline). Give those edges "
             "a set of their own (+) with Constant or equal distances, or the same distances "
-            "where they meet."
+            "where they meet.")
         )
     else:
         # (what stops it, fillet_section._Piece.why / _end_words: Luca's tapered prism, whose
         # flat walls OpenCASCADE's loft makes B-spline surfaces, was told only "of another
         # kind", 2026-12-18)
         detail = getattr(why, "detail", None)
-        text = (
-            "An Asymmetric round is built from its cross-section swept along the edge: on "
-            "straight edges between flat faces, and on circular edges between flat, "
-            "cylindrical or conical faces round one axis, ending on flat faces. An edge of "
-            "this set is of another kind%s. Use Constant or Chord Length for it."
-            % (": " + detail if detail else "")
+        text = tjoin(
+            " ",
+            [
+                tr("An Asymmetric round is built from its cross-section swept along the edge: on "
+                "straight edges between flat faces, and on circular edges between flat, "
+                "cylindrical or conical faces round one axis, ending on flat faces."),
+                tr("An edge of this set is of another kind: {reason}.", reason=detail)
+                if detail
+                else tr("An edge of this set is of another kind."),
+                tr("Use Constant or Chord Length for it."),
+            ],
         )
     filled = [i for i, g in enumerate(groups) if g]
     if len(filled) > 1 and len(asym_rows) == 1:
-        return "Set %d: %s" % (asym_rows[0] + 1, text)
+        return tr("Set {number}: {problem}", number=asym_rows[0] + 1, problem=text)
     return text
 
 
@@ -1057,7 +1067,7 @@ def asymmetric_faces(info, refs, chain=True, flip=False, kept=None):
         edge = blend.element(info.shape, name)
         faces = info.faces_of(name)
         if edge is None or len(faces) != 2:
-            raise core.SetError("An edge of this set has no corner to round.")
+            raise core.SetError(tr("An edge of this set has no corner to round."))
         keys = tuple(_face_name(info, f) for f in faces)
         faces_of.update(zip(keys, faces))
         a, b = _end_points(edge)
@@ -1085,7 +1095,7 @@ def asymmetric_items(info, row, refs, chain=True):
     (Tangent Chain off: the round is cut square there). Raises SetError."""
     d1, d2 = distances(row)
     if d1 <= 0 or d2 <= 0:
-        raise core.SetError("A distance must be more than 0 mm.")
+        raise core.SetError(tr("A distance must be more than 0 mm."))
     sides = asymmetric_faces(info, refs, chain, bool(row.get("flip")), _kept(row, refs, "sides"))
     items, square = [], []
     for name, face in sides.items():
@@ -1146,7 +1156,7 @@ def _chamfer_rows(shape, spec, groups):
         d1 = float(row.get("distance", 1.0))
         d2 = float(row.get("distance2", d1))
         if d1 <= 0 or (ctype == "two" and d2 <= 0):
-            raise core.SetError("A chamfer distance must be more than 0 mm.")
+            raise core.SetError(tr("A chamfer distance must be more than 0 mm."))
         flip = bool(row.get("flip"))
         for name in _expand(info, refs):
             if name in taken or owner.get(name, i) != i:
@@ -1160,7 +1170,7 @@ def _chamfer_rows(shape, spec, groups):
                 edge = blend.element(info.shape, name)
                 found = turn_at(info, name, (edge.FirstParameter + edge.LastParameter) / 2.0)
                 if found is None:
-                    raise core.SetError("An edge of this set has no corner to bevel.")
+                    raise core.SetError(tr("An edge of this set has no corner to bevel."))
                 a, b = d1, core.angle_distance2(d1, row.get("angle", 45.0), found[1])
             # Part::Chamfer measures size 1 on the edge's first face, like blend's reference
             # face; Flip measures the row's first distance on the other face.
@@ -1249,8 +1259,8 @@ def _rib_sides(shape, center_name):
     nc = _plane_normal(center) if center is not None else None
     if nc is None:
         raise core.SetError(
-            "Full Round works on a flat face between two flat, parallel side faces (the top "
-            "of a rib or a wall). Click such a face."
+            tr("Full Round works on a flat face between two flat, parallel side faces (the top "
+            "of a rib or a wall). Click such a face.")
         )
     found = []
     for edge in center.Edges:
@@ -1274,8 +1284,8 @@ def _rib_sides(shape, center_name):
                 pairs.append((la + lb, a, b))
     if not pairs:
         raise core.SetError(
-            "This face has no two parallel side faces next to it, so there is nothing to "
-            "make a full round between. Click the top face of a rib or a wall."
+            tr("This face has no two parallel side faces next to it, so there is nothing to "
+            "make a full round between. Click the top face of a rib or a wall.")
         )
     pairs.sort(key=lambda p: -p[0])
     reason = None
@@ -1295,7 +1305,7 @@ def side_faces(shape, center_name, chain=True):
     from . import full_round as wide
 
     if blend.element(shape, center_name) is None:
-        raise core.SetError("A face of this full round no longer exists. Pick it again.")
+        raise core.SetError(tr("A face of this full round no longer exists. Pick it again."))
     if len(wide.centers_of(shape, center_name, chain)) == 1:
         try:
             pair = _rib_sides(shape, center_name)
@@ -1348,11 +1358,11 @@ def full_round_plan(shape, side1, center, side2):
     SetError when the three faces are not a rib's top and walls."""
     faces = [blend.element(shape, n) for n in (side1, center, side2)]
     if any(f is None for f in faces):
-        raise core.SetError("A face of this full round no longer exists. Pick it again.")
+        raise core.SetError(tr("A face of this full round no longer exists. Pick it again."))
     n1, nc, n2 = [_plane_normal(f) for f in faces]
     if None in (n1, nc, n2) or n1.dot(n2) > -1 + 1e-6 or abs(n1.dot(nc)) > 1e-6:
         raise core.SetError(
-            "Full Round needs two flat, parallel side faces square to the centre face."
+            tr("Full Round needs two flat, parallel side faces square to the centre face.")
         )
     p1 = faces[0].Vertexes[0].Point
     p2 = faces[2].Vertexes[0].Point
@@ -1361,17 +1371,17 @@ def full_round_plan(shape, side1, center, side2):
     across = max(abs(v.Point.sub(p1).dot(n1)) for v in faces[1].Vertexes)
     if across < width - 1e-4 or across > width + 1e-4:
         raise core.SetError(
-            "This face does not reach from one side face to the other: Full Round rounds a "
-            "face that spans the whole width of a rib or a wall."
+            tr("This face does not reach from one side face to the other: Full Round rounds a "
+            "face that spans the whole width of a rib or a wall.")
         )
     c = faces[1].CenterOfMass
     for side in (faces[0], faces[2]):
         depth = max((c - v.Point).dot(nc) for v in side.Vertexes)
         if depth < radius - 1e-4:
             raise core.SetError(
-                "The side faces are lower than the round's radius (%g mm, half the width): "
+                tr("The side faces are lower than the round's radius ({radius} mm, half the width): "
                 "the round would not fit. Full Round is for faces between tall side faces "
-                "(the top of a rib or a wall)." % round(radius, 4)
+                "(the top of a rib or a wall).", radius="%g" % round(radius, 4))
             )
     mid = c - n1 * (c - p1).dot(n1) - n1 * (width / 2.0)
     direction = nc.cross(n1)
@@ -1492,12 +1502,12 @@ def _compute(shape, spec, refs, refs2, features, features2):
     try:
         core.check_spec(spec)
         if shape is None or shape.isNull() or not shape.Solids:
-            raise core.SetError("Make a solid first (Create Sketch, then Extrude).")
+            raise core.SetError(tr("Make a solid first (Create Sketch, then Extrude)."))
         groups = core.split_refs(spec, list(refs))
         mode = spec.get("mode", "fillet")
         if spec.get("kind") == "chamfer":
             if not any(groups):
-                raise core.SetError("Select the edges or faces to chamfer.")
+                raise core.SetError(tr("Select the edges or faces to chamfer."))
             result = _with_rows(_chamfer_rows, shape, spec, groups)
         elif mode == "rule":
             info = blend.info_of(shape)
@@ -1506,14 +1516,14 @@ def _compute(shape, spec, refs, refs2, features, features2):
                 raise core.SetError(_rule_empty(spec, refs, refs2, features, features2))
             r = float(spec.get("radius", 1.0))
             if r <= 0:
-                raise core.SetError("The radius must be more than 0 mm.")
+                raise core.SetError(tr("The radius must be more than 0 mm."))
             try:
                 result = kernel("fillet", shape, [(_index(n), r, r) for n in edges])
             except KernelError as exc:
                 raise core.SetError(
                     getattr(exc, "instead", "")
-                    or "Radius %s is too big here: the rounds do not fit on the faces next "
-                    "to their edges.%s" % (blend.size_text(r), getattr(exc, "way", ""))
+                    or tr("Radius {radius} is too big here: the rounds do not fit on the faces next "
+                    "to their edges.", radius=blend.size_text(r)) + getattr(exc, "way", "")
                 )
         elif mode == "full_round":
             result = shape
@@ -1527,30 +1537,30 @@ def _compute(shape, spec, refs, refs2, features, features2):
                 except core.SetError:
                     raise
                 except Exception as exc:
-                    raise core.SetError("The full round could not be built here (%s)." % exc)
+                    raise core.SetError(tr("The full round could not be built here ({error}).", error=str(exc)))
                 done += 1
             if not done:
                 raise core.SetError(
-                    "Click the face to round: the top of a rib or a wall (its two side faces "
-                    "are found by themselves)."
+                    tr("Click the face to round: the top of a rib or a wall (its two side faces "
+                    "are found by themselves).")
                 )
         else:
             if not any(groups):
-                raise core.SetError("Select the edges or faces to round.")
+                raise core.SetError(tr("Select the edges or faces to round."))
             result = _with_rows(_round_fillet_rows, shape, spec, groups)
     except core.SetError as exc:
         raise _error(exc)
     if result is None or result.isNull() or not result.Solids:
-        raise blend.BlendError("The kernel could not build this with these sizes.")
+        raise blend.BlendError(tr("The kernel could not build this with these sizes."))
     if len(result.Solids) > max(1, len(shape.Solids)):
-        raise blend.BlendError("This would cut the part into pieces. Use a smaller size.")
+        raise blend.BlendError(tr("This would cut the part into pieces. Use a smaller size."))
     from . import fillet_robust
 
     # a solid the blend's own check (fillet_robust.sound) has just found valid is not checked
     # again; any other (Tangent Chain off, Full Round: made after it) is
     if not fillet_robust.passed(result) and not result.isValid():
         raise blend.BlendError(
-            "The result is not a valid solid. Try a smaller size or fewer edges."
+            tr("The result is not a valid solid. Try a smaller size or fewer edges.")
         )
     return result
 
@@ -1570,12 +1580,12 @@ def _with_rows(build, shape, spec, groups):
         except KernelError as exc:
             # (the edges in the way, when building group by group found them)
             text = getattr(exc, "instead", "") or _too_big(spec, i) + getattr(exc, "way", "")
-            raise core.SetError(text if len(filled) == 1 else "Set %d: %s" % (i + 1, text))
+            raise core.SetError(text if len(filled) == 1 else tr("Set {number}: {problem}", number=i + 1, problem=text))
         except (core.SetError, blend.BlendError) as exc:
-            raise core.SetError("Set %d: %s" % (i + 1, exc))
+            raise core.SetError(tr("Set {number}: {problem}", number=i + 1, problem=str(exc)))
     if getattr(together, "booleans", False):
         raise core.SetError(together.instead)  # (each set builds alone: not a size)
-    raise core.SetError("The sets do not fit together where they meet: make one of them smaller.")
+    raise core.SetError(tr("The sets do not fit together where they meet: make one of them smaller."))
 
 
 def _too_big(spec, i):
@@ -1585,33 +1595,33 @@ def _too_big(spec, i):
     rtype = row.get("radius_type", "constant")
     if rtype == "chord":
         return (
-            "Chord length %s is too big here: the round does not fit on the faces next to "
-            "it." % blend.size_text(float(row.get("chord", 1.0)))
+            tr("Chord length {length} is too big here: the round does not fit on the faces next to "
+            "it.", length=blend.size_text(float(row.get("chord", 1.0))))
         )
     if rtype == "variable":
         return (
-            "A radius of this variable round is too big here: the round does not fit on the "
-            "faces next to the edge. Make the start, end or point radii smaller."
+            tr("A radius of this variable round is too big here: the round does not fit on the "
+            "faces next to the edge. Make the start, end or point radii smaller.")
         )
     if rtype == "asymmetric":
         d1, d2 = float(row.get("distance", 1.0)), float(row.get("distance2", 1.0))
         if abs(d1 - d2) < 1e-12:
             return blend.too_big("fillet", "distance", d1)
         return (
-            "Distances %s and %s are too big here: the round does not fit on the faces next "
-            "to it." % (blend.size_text(d1), blend.size_text(d2))
+            tr("Distances {d1} and {d2} are too big here: the round does not fit on the faces next "
+            "to it.", d1=blend.size_text(d1), d2=blend.size_text(d2))
         )
     return blend.too_big("fillet", "radius", float(row.get("radius", 1.0)))
 
 
 def _rule_empty(spec, refs, refs2, features, features2):
     if not refs and not features:
-        return "Select faces or features (a step in the timeline) to fillet by the rule."
+        return tr("Select faces or features (a step in the timeline) to fillet by the rule.")
     if spec.get("rule") == "between" and not refs2 and not features2:
-        return "Select the second faces or features: the edges between the two are rounded."
+        return tr("Select the second faces or features: the edges between the two are rounded.")
     if not spec.get("rounds", True) and not spec.get("fillets", True):
-        return "Turn on Rounds, Fillets or both."
-    return "No edge of the selection fits the rule (rounds / fillets, between the two sets)."
+        return tr("Turn on Rounds, Fillets or both.")
+    return tr("No edge of the selection fits the rule (rounds / fillets, between the two sets).")
 
 
 def _carry(original, current, names):
@@ -1627,7 +1637,7 @@ def _carry(original, current, names):
             if face is not None and _same_face_quick(face, f)
         ]
         if not found:
-            raise core.SetError("Two full rounds share a face: make them one at a time.")
+            raise core.SetError(tr("Two full rounds share a face: make them one at a time."))
         out.append(found[0])
     return out
 
@@ -1751,7 +1761,7 @@ def write_spec(obj, spec):
     if getattr(obj, SPEC, None) != text:
         setattr(obj, SPEC, text)
     for prop, (type_id, value) in size_props(spec).items():
-        _add(obj, type_id, prop, "A size of this fillet / chamfer")
+        _add(obj, type_id, prop, "A size of this fillet / chamfer")  # no-tr
         if _has_expression(obj, prop):
             continue
         current = getattr(obj, prop)
@@ -1812,6 +1822,7 @@ class FilletSetsFeature:
     @staticmethod
     def ensure_properties(obj, kind=None):
         kind = kind or kind_of(obj) or "fillet"
+        # no-tr: begin
         _add(obj, "App::PropertyLinkSub", "Picks", "Picked edges / faces of every set")
         _add(obj, "App::PropertyLinkSub", "Picks2", "Rule Fillet: the second faces")
         _add(obj, "App::PropertyLinkList", "RuleFeatures", "Rule Fillet: picked steps")
@@ -1819,6 +1830,7 @@ class FilletSetsFeature:
         if _add(obj, "App::PropertyString", SPEC, "The settings (sets, types)", hidden=True):
             setattr(obj, SPEC, core.dumps(core.default_spec(kind)))
         if _add(obj, "App::PropertyBool", "Refine", "Merge faces that end up in one plane"):
+        # no-tr: end
             obj.Refine = True
         bodies.mark(obj, FISSION180_TYPES[kind])
 
@@ -1835,13 +1847,13 @@ class FilletSetsFeature:
     def _build(self, obj):
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
-            raise blend.BlendError("There is no solid before this step.")
+            raise blend.BlendError(tr("There is no solid before this step."))
         spec = read_spec(obj)
         refs, refs2 = _subs(obj.Picks), _subs(obj.Picks2)
         if any(r.startswith("?") for r in refs + refs2):
             raise blend.BlendError(
-                "An edge or face this step was built on no longer exists (an earlier step "
-                "changed the model). Edit the step and pick it again."
+                tr("An edge or face this step was built on no longer exists (an earlier step "
+                "changed the model). Edit the step and pick it again.")
             )
         features = [f for f in (obj.RuleFeatures or []) if f is not None]
         features2 = [f for f in (obj.RuleFeatures2 or []) if f is not None]
@@ -2071,7 +2083,7 @@ def size_of_face(step, face):
         if spec.get("mode") == "full_round" or face is None:
             return None, None
         if spec.get("mode") == "rule":
-            return "Size1", "Fillet radius"
+            return "Size1", tr("Fillet radius")
         base = step.BaseFeature
         info = blend.info_of(base.Shape)
         groups = core.split_refs(spec, _subs(step.Picks))
@@ -2089,15 +2101,15 @@ def size_of_face(step, face):
         row = spec["sets"][best[1]]
         number = best[1] + 1
         if spec.get("kind") == "chamfer":
-            return "Size%d" % number, "Chamfer distance (set %d)" % number
+            return "Size%d" % number, tr("Chamfer distance (set {number})", number=number)
         if row.get("radius_type") == "variable":
             return None, None
         if row.get("radius_type") == "asymmetric":
             # (its Distance 1: Press Pull has one box; Distance 2 is edited in the dialog)
-            return "Size%d" % number, "Distance 1 (set %d)" % number
+            return "Size%d" % number, tr("Distance 1 (set {number})", number=number)
         if row.get("radius_type") == "chord":
-            return "Size%d" % number, "Chord length (set %d)" % number
-        return "Size%d" % number, "Fillet radius (set %d)" % number
+            return "Size%d" % number, tr("Chord length (set {number})", number=number)
+        return "Size%d" % number, tr("Fillet radius (set {number})", number=number)
     except Exception:
         return None, None
 

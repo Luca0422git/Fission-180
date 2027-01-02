@@ -8,10 +8,11 @@ Cancel puts it back as it was. Double-click the table to edit it again."""
 from . import commands, drawing_revisions, drawing_ui, warn
 from .compat import QtWidgets
 from .drawing_ui import DrawingPanel
+from .i18n import tr
 
 
 class RevisionTablePanel(DrawingPanel):
-    title = "Revision Table"
+    title = tr("Revision Table")
     icon = "dw_table"
 
     def __init__(self, page, table=None):
@@ -21,14 +22,21 @@ class RevisionTablePanel(DrawingPanel):
             self.table = drawing_revisions.add_revision_table(page)
         self.grid = QtWidgets.QTableWidget(0, len(drawing_revisions.COLUMNS))
         self.grid.setObjectName("Fission180RevisionRows")
-        self.grid.setHorizontalHeaderLabels([c[1] for c in drawing_revisions.COLUMNS])
+        # (as drawing_core.REVISION_COLUMNS writes them on the sheet, in English there)
+        headings = {
+            "Rev": tr("REV", about="revision, a table's heading"),
+            "Description": tr("DESCRIPTION"),
+            "Date": tr("DATE"),
+            "By": tr("BY", about="who made the revision, a table's heading"),
+        }
+        self.grid.setHorizontalHeaderLabels([headings[c[0]] for c in drawing_revisions.COLUMNS])
         self.grid.horizontalHeader().setStretchLastSection(True)
         self.grid.setMinimumHeight(140)
         self.layout.addRow(self.grid)
         buttons = QtWidgets.QHBoxLayout()
-        self.add_button = QtWidgets.QPushButton("Add Revision")
+        self.add_button = QtWidgets.QPushButton(tr("Add Revision"))
         self.add_button.setObjectName("Fission180AddRevision")
-        self.delete_button = QtWidgets.QPushButton("Delete Row")
+        self.delete_button = QtWidgets.QPushButton(tr("Delete Row"))
         self.delete_button.setObjectName("Fission180DeleteRevision")
         buttons.addWidget(self.add_button)
         buttons.addWidget(self.delete_button)
@@ -40,7 +48,7 @@ class RevisionTablePanel(DrawingPanel):
         self.add_button.clicked.connect(self.add_row)
         self.delete_button.clicked.connect(self.delete_row)
         self.finish_layout()
-        self.say("Type into the rows; Add Revision for a new one. OK keeps the table.")
+        self.say(tr("Type into the rows; Add Revision for a new one. OK keeps the table."))
 
     def _fill(self, rows):
         self.grid.blockSignals(True)
@@ -67,7 +75,7 @@ class RevisionTablePanel(DrawingPanel):
         except Exception as exc:
             warn("revision table: %s" % exc)
 
-    def add_row(self, description="Description of the change"):
+    def add_row(self, description="Description of the change"):  # no-tr
         try:
             rows = drawing_revisions.add_revision(self.table, description)
             self._fill(rows)
@@ -80,7 +88,7 @@ class RevisionTablePanel(DrawingPanel):
         try:
             row = self.grid.currentRow()
             if row < 0:
-                self.message.setText("Click a row first.")
+                self.message.setText(tr("Click a row first."))
                 return
             rows = self.rows()
             del rows[row]
@@ -91,8 +99,8 @@ class RevisionTablePanel(DrawingPanel):
 
 
 class RevisionTableCommand(drawing_ui._Base):
-    title = "Revision Table"
-    tip = "The sheet's revisions: what changed, when and by whom"
+    title = tr("Revision Table")
+    tip = tr("The sheet's revisions: what changed, when and by whom")
     icon = "dw_table"
 
     def run(self):
@@ -110,7 +118,7 @@ def edit_at(page, point):
         return False
     if not commands.finish_open_dialog():
         return True
-    drawing_ui._open_panel(lambda: RevisionTablePanel(page, table), "Revision Table")
+    drawing_ui._open_panel(lambda: RevisionTablePanel(page, table), "Revision Table")  # no-tr
     return True
 
 

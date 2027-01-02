@@ -160,7 +160,7 @@ class Finding:
         return bool(self.kind)
 
     def __repr__(self):
-        return "Finding(%r, bad=%r, culprits=%r)" % (self.kind, self.bad, self.culprits)
+        return "Finding(%r, bad=%r, culprits=%r)" % (self.kind, self.bad, self.culprits)  # no-tr
 
 
 def conflict_culprits(sketch, new):

@@ -39,12 +39,15 @@ import FreeCADGui as Gui
 from . import __version__, _alive, commands, home_core as core, log, theme, ui_icon, versions, warn
 from . import neon_qss_panels
 from .compat import QtCore, QtGui, QtWidgets
-from . import layout_items
+from . import layout_items, mirror
+from .i18n import tfmt, tjoin, tr
 
+# no-tr: begin
 OPTION = ("User parameter:BaseApp/Preferences/Mod/Fission180", "ShowHomeAtStart")
 FREECAD_RECENT = "User parameter:BaseApp/Preferences/RecentFiles"
 FREECAD_GENERAL = "User parameter:BaseApp/Preferences/General"  # its file dialogs' folder
-TITLE = "Home"
+# no-tr: end
+TITLE = tr("Home")
 THUMB = 132  # tile picture (px)
 TILE_W, TILE_H = THUMB + 76, THUMB + 54  # (two lines of text under it)
 LOCATE_PICKER = None  # tests: a function returning the path Locate... picks
@@ -52,6 +55,24 @@ LOCATE_PICKER = None  # tests: a function returning the path Locate... picks
 # parts that cannot work there (quest_shell_core.HOME_LEFT_OUT), not shown.
 LEAVE_OUT = ()
 HERE = "computer"  # (the same kind of hook: "headset" on the Quest, "device" on a phone or tablet): "This computer"
+
+
+def _here_words():
+    """(the heading of this machine's own place, the heading of its designs in other folders)."""
+    return {
+        "headset": (tr("This headset"), tr("Elsewhere on this headset")),
+        "device": (tr("This device"), tr("Elsewhere on this device")),
+    }.get(HERE) or (tr("This computer"), tr("Elsewhere on this computer"))
+
+
+def _outside_words(path):
+    """Said of a design that is saved outside this machine's own place."""
+    if HERE == "headset":
+        return tr("Saved outside This headset's folder, in:\n{file}", file=path)
+    if HERE == "device":
+        return tr("Saved outside This device's folder, in:\n{file}", file=path)
+    return tr("Saved outside This computer's folder, in:\n{file}", file=path)
+
 
 _state = {"sub": None, "watch": None, "on": False, "loader": None, "refresh": None}
 
@@ -351,7 +372,7 @@ class _TileDelegate(QtWidgets.QStyledItemDelegate):
 def more_rect(tile_rect):
     """Where a tile's ... button is (the picture's top-right corner)."""
     right = tile_rect.left() + (tile_rect.width() + THUMB) // 2
-    return QtCore.QRect(right - 30, tile_rect.top() + 6, 26, 18)
+    return mirror.rect(None, QtCore.QRect(right - 30, tile_rect.top() + 6, 26, 18), tile_rect)
 
 
 class _Tiles(QtWidgets.QListWidget):
@@ -470,21 +491,19 @@ class _Row(QtWidgets.QWidget):
         if row_id == ELSEWHERE:
             pass  # (no folder of its own: each tile's right-click has Show in Folder)
         elif row_id == RECENT:
-            self.clear_button = QtWidgets.QPushButton("Clear List")
+            self.clear_button = QtWidgets.QPushButton(tr("Clear List"))
             self.clear_button.setObjectName("Fission180HomeClear")
             self.clear_button.setCursor(QtCore.Qt.PointingHandCursor)
-            self.clear_button.setToolTip("Remove every design that is not pinned from Recent")
+            self.clear_button.setToolTip(tr("Remove every design that is not pinned from Recent"))
             self.clear_button.clicked.connect(page.clear_list)
             head.addWidget(self.clear_button)
         else:
             self.menu_button = QtWidgets.QPushButton("...")
             self.menu_button.setObjectName("Fission180HomePlaceMenu")
             self.menu_button.setCursor(QtCore.Qt.PointingHandCursor)
-            self.menu_button.setToolTip("Show in Folder, and more")
+            self.menu_button.setToolTip(tr("Show in Folder, and more"))
             self.menu_button.clicked.connect(
-                lambda *_: page.place_menu(row_id).exec_(
-                    self.menu_button.mapToGlobal(QtCore.QPoint(0, self.menu_button.height()))
-                )
+                lambda *_: self._open(page.place_menu(row_id))
             )
             head.addWidget(self.menu_button)
         layout_items.add_layout(column, head)
@@ -499,6 +518,9 @@ class _Row(QtWidgets.QWidget):
         self.empty.setWordWrap(True)
         self.empty.hide()
         column.addWidget(self.empty)
+
+    def _open(self, menu):
+        menu.exec_(mirror.below(self.menu_button, menu))
 
     def say(self, text):
         """No tiles: a sentence instead."""
@@ -520,6 +542,7 @@ class HomeView(QtWidgets.QWidget):
         neon_qss_panels.style(self, QSS.format(**_colours()), "home")
         self.generation = 0  # tiles of an older listing ignore late answers
         self.tiles = {}  # tile id -> QListWidgetItem waiting for its picture
+        self.wheres = {}
         self.pinned = set()
         self.rows = {}  # row id -> _Row
         self.listing = []  # what refresh() found; the search box filters it
@@ -566,14 +589,14 @@ class HomeView(QtWidgets.QWidget):
         side.setFixedWidth(250)
         column = QtWidgets.QVBoxLayout(side)
         column.setContentsMargins(14, 18, 14, 12)
-        title = QtWidgets.QLabel("AI")
+        title = QtWidgets.QLabel(tr("AI"))
         title.setObjectName("Fission180HomeTitle")
         column.addWidget(title)
-        self.ai_toggle = QtWidgets.QCheckBox("AI control")
+        self.ai_toggle = QtWidgets.QCheckBox(tr("AI control"))
         self.ai_toggle.setObjectName("Fission180AIToggle")
         self.ai_toggle.setToolTip(
-            "Allow AI apps (Claude Desktop, Gemini CLI...) to control Fission 180. "
-            "The same switch as Preferences > AI."
+            tr("Allow AI apps (Claude Desktop, Gemini CLI...) to control Fission 180. "
+            "The same switch as Preferences > AI.")
         )
         neon_qss_panels.style(self.ai_toggle, ai_panel_ui._qss(), "ai")
         self.ai_toggle.toggled.connect(self._ai_toggled)
@@ -585,19 +608,19 @@ class HomeView(QtWidgets.QWidget):
         self.ai_list = QtWidgets.QListWidget()
         self.ai_list.setObjectName("Fission180HomeAIs")
         self.ai_list.setIconSize(QtCore.QSize(26, 26))
-        self.ai_list.setToolTip("The AIs you added. Double-click one to use it.")
+        self.ai_list.setToolTip(tr("The AIs you added. Double-click one to use it."))
         self.ai_list.itemDoubleClicked.connect(self._ai_used)
         column.addWidget(self.ai_list, 1)
-        self.add_ai_button = QtWidgets.QPushButton("+ Add an AI")
+        self.add_ai_button = QtWidgets.QPushButton(tr("+ Add an AI"))
         self.add_ai_button.setObjectName("Fission180HomeAddAI")
-        self.add_ai_button.setToolTip("Let Claude Desktop, Gemini CLI or another AI app build here")
+        self.add_ai_button.setToolTip(tr("Let Claude Desktop, Gemini CLI or another AI app build here"))
         self.add_ai_button.clicked.connect(lambda *_: QtCore.QTimer.singleShot(0, _add_ai))
         column.addWidget(self.add_ai_button)
-        self.ai_panel_button = QtWidgets.QPushButton("Open AI panel")
+        self.ai_panel_button = QtWidgets.QPushButton(tr("Open AI panel"))
         self.ai_panel_button.setObjectName("Fission180HomeAIPanel")
         self.ai_panel_button.setIcon(ui_icon("ai_panel"))
         self.ai_panel_button.setProperty("fission180Icon", "ai_panel")
-        self.ai_panel_button.setToolTip("Chat, your AIs, what they did (also UTILITIES > AI)")
+        self.ai_panel_button.setToolTip(tr("Chat, your AIs, what they did (also UTILITIES > AI)"))
         self.ai_panel_button.clicked.connect(lambda *_: QtCore.QTimer.singleShot(0, _ai_chat))
         column.addWidget(self.ai_panel_button)
         self.update_ai()
@@ -612,17 +635,18 @@ class HomeView(QtWidgets.QWidget):
             self.ai_toggle.blockSignals(True)
             self.ai_toggle.setChecked(bridge.allowed())
             self.ai_toggle.blockSignals(False)
-            self.ai_status.setText("\n".join(ai_ui.status_words()))
+            self.ai_status.setText(tjoin("\n", ai_ui.status_words()))
             self.ai_list.clear()
             found = ai_panel_ui.entries()
             for entry in found:
                 item = QtWidgets.QListWidgetItem(
-                    ai_panel_ui.badge(entry["badge"]), "%s\n%s" % (entry["name"], entry["status"])
+                    ai_panel_ui.badge(entry["badge"]),
+                    tfmt("{name}\n{status}", name=entry["name"], status=entry["status"]),
                 )
                 item.setData(QtCore.Qt.UserRole, (entry["kind"], entry["id"]))
                 self.ai_list.addItem(item)
             if not found:
-                item = QtWidgets.QListWidgetItem("No AI added yet")
+                item = QtWidgets.QListWidgetItem(tr("No AI added yet"))
                 item.setFlags(QtCore.Qt.NoItemFlags)
                 self.ai_list.addItem(item)
         except RuntimeError:
@@ -677,7 +701,7 @@ class HomeView(QtWidgets.QWidget):
         heading.setObjectName("Fission180HomeHeading")
         # The version, small and grey after the heading (the beta label, quietly; R0 of
         # docs/fission180/dev/briefs/beta-release.md). No banner, no title-bar text.
-        self.version_label = QtWidgets.QLabel("Fission 180 %s" % __version__)
+        self.version_label = QtWidgets.QLabel(tr("Fission 180 {version}", version=__version__))
         self.version_label.setObjectName("Fission180HomeVersion")
         head_line = QtWidgets.QHBoxLayout()
         head_line.setSpacing(10)
@@ -692,32 +716,32 @@ class HomeView(QtWidgets.QWidget):
         except Exception as exc:
             warn("home: update line: %s" % exc)
         top = QtWidgets.QHBoxLayout()
-        self.new_button = QtWidgets.QPushButton("New design")
+        self.new_button = QtWidgets.QPushButton(tr("New design"))
         self.new_button.setObjectName("Fission180HomeNew")
-        self.new_button.setToolTip("Start a new design (Ctrl+N)")
+        self.new_button.setToolTip(tr("Start a new design (Ctrl+N)"))
         self.new_button.clicked.connect(lambda *_: QtCore.QTimer.singleShot(0, new_design))
         top.addWidget(self.new_button)
-        self.open_button = QtWidgets.QPushButton("Open...")
+        self.open_button = QtWidgets.QPushButton(tr("Open..."))
         self.open_button.setObjectName("Fission180HomeOpen")
         self.open_button.setToolTip(
-            "Open a design, a STEP / IGES file or an STL / OBJ / 3MF / PLY mesh (Ctrl+O)"
+            tr("Open a design, a STEP / IGES file or an STL / OBJ / 3MF / PLY mesh (Ctrl+O)")
         )
         self.open_button.clicked.connect(lambda *_: QtCore.QTimer.singleShot(0, open_file))
         top.addWidget(self.open_button)
-        self.connect_button = QtWidgets.QPushButton("+ Connect a cloud or NAS")
+        self.connect_button = QtWidgets.QPushButton(tr("+ Connect a cloud or NAS"))
         self.connect_button.setObjectName("Fission180HomeConnect")
         self.connect_button.setCursor(QtCore.Qt.PointingHandCursor)
         self.connect_button.setToolTip(
-            "Keep designs in your Dropbox, OneDrive, Google Drive or NAS folder"
+            tr("Keep designs in your Dropbox, OneDrive, Google Drive or NAS folder")
         )
         self.connect_button.clicked.connect(lambda *_: QtCore.QTimer.singleShot(0, _connect))
         top.addWidget(self.connect_button)
-        self.preferences_button = QtWidgets.QPushButton("Preferences")
+        self.preferences_button = QtWidgets.QPushButton(tr("Preferences"))
         self.preferences_button.setObjectName("Fission180HomePreferences")
         self.preferences_button.setIcon(ui_icon("tl_settings"))
         self.preferences_button.setProperty("fission180Icon", "tl_settings")
         self.preferences_button.setToolTip(
-            "Fission 180's Preferences: the look (dark or light), navigation, units, AI..."
+            tr("Fission 180's Preferences: the look (dark or light), navigation, units, AI...")
         )
         self.preferences_button.clicked.connect(
             lambda *_: QtCore.QTimer.singleShot(0, _preferences)
@@ -726,7 +750,7 @@ class HomeView(QtWidgets.QWidget):
         top.addStretch(1)
         self.search = QtWidgets.QLineEdit()
         self.search.setObjectName("Fission180HomeSearch")
-        self.search.setPlaceholderText("Search designs")
+        self.search.setPlaceholderText(tr("Search designs"))
         self.search.setClearButtonEnabled(True)
         self.search.setFixedWidth(240)
         self.search.textChanged.connect(lambda *_: self.show_rows())
@@ -742,7 +766,7 @@ class HomeView(QtWidgets.QWidget):
         self.banner_text = QtWidgets.QLabel("")
         self.banner_text.setWordWrap(True)
         line.addWidget(self.banner_text, 1)
-        self.recover_button = QtWidgets.QPushButton("Recover...")
+        self.recover_button = QtWidgets.QPushButton(tr("Recover..."))
         self.recover_button.setObjectName("Fission180HomeRecover")
         self.recover_button.clicked.connect(lambda *_: QtCore.QTimer.singleShot(0, _recover))
         line.addWidget(self.recover_button)
@@ -850,12 +874,12 @@ class HomeView(QtWidgets.QWidget):
         found.append(
             (
                 RECENT,
-                "Recent",
+                tr("Recent"),
                 "recent",
                 "",
                 recent,
-                "No recent designs yet. Click New design to start one, or Open... to open a "
-                "design. The designs you open and save show here.",
+                tr("No recent designs yet. Click New design to start one, or Open... to open a "
+                "design. The designs you open and save show here."),
             )
         )
         for place in locations_ui.all_places():
@@ -863,26 +887,34 @@ class HomeView(QtWidgets.QWidget):
             local = place["kind"] == "local"
             if local:
                 _make_default_folder(root)
-            tiles, empty = [], "No designs here yet."
+            tiles, empty = [], tr("No designs here yet.")
             # (a network folder is looked at on a worker thread: an offline NAS held the
             # window for minutes at every start, save and close, Luca 2026-11-22)
             status = locations_ui.folder_status(root, place["kind"])
             if status == locations_core.CHECKING:
-                empty = "Looking for %s (%s)..." % (place["name"], root)
+                empty = tr("Looking for {place} ({folder})...", place=place["name"], folder=root)
             elif status != locations_core.OK:
                 empty = (
-                    "The folder of %s (%s) is not there. Choose another one in the ... menu "
-                    "(Change Folder...)." % (place["name"], root)
+                    tr(
+                        "The folder of {place} ({folder}) is not there. Choose another one in the ... menu "
+                        "(Change Folder...).",
+                        place=place["name"],
+                        folder=root,
+                    )
                     if local
-                    else "%s is offline: %s is not reachable now. Is the cloud app running, "
-                    "the NAS on? Its designs come back when it is." % (place["name"], root)
+                    else tr(
+                        "{place} is offline: {folder} is not reachable now. Is the cloud app running, "
+                        "the NAS on? Its designs come back when it is.",
+                        place=place["name"],
+                        folder=root,
+                    )
                 )
             else:
                 _finish_unfinished_saves(root)
                 tiles = self._place_tiles(root, locations_core, locations_ui)
-            title = "This %s" % HERE if local else place["name"]
+            title = _here_words()[0] if local else place["name"]
             if not local and status == locations_core.OFFLINE:
-                title += "  · Offline"
+                title += "  · " + tr("Offline")
             found.append((location_id, title, "folder", root, tiles, empty))
         # Designs saved in another folder get a row of their own: under This computer's
         # heading (its folder's path beside it) they looked as if they were in that folder,
@@ -890,7 +922,7 @@ class HomeView(QtWidgets.QWidget):
         # documents. but they are not")
         others = self._elsewhere_tiles(state, known)
         if others:
-            found.append((ELSEWHERE, "Elsewhere on this %s" % HERE, "folder", "", others, ""))
+            found.append((ELSEWHERE, _here_words()[1], "folder", "", others, ""))
         return found
 
     def _place_tiles(self, root, locations_core, locations_ui):
@@ -906,7 +938,7 @@ class HomeView(QtWidgets.QWidget):
                         key=versions.path_key(design["path"]),
                         path=design["path"],
                         name=design["name"],
-                        where="in %s" % rel.replace("/", " / ") if rel else "",
+                        where=tr("in {folder}", folder=rel.replace("/", " / ")) if rel else "",
                         conflict=conflicts.get(os.path.basename(design["path"])),
                         root=root,
                         cad=design.get("cad"),
@@ -930,8 +962,8 @@ class HomeView(QtWidgets.QWidget):
                     key=entry["key"],
                     path=path,
                     name=entry["name"],
-                    where="in %s" % _folder_words(path),
-                    tip="Saved outside This %s's folder, in:\n%s" % (HERE, path),
+                    where=tr("in {folder}", folder=_folder_words(path)),
+                    tip=_outside_words(path),
                     root="",
                     search="%s %s" % (entry["name"], path),
                 )
@@ -943,6 +975,7 @@ class HomeView(QtWidgets.QWidget):
         try:
             self.generation += 1
             self.tiles = {}
+            self.wheres = {}  # (a tile's second line: an item's data() keeps the English of it only)
             text = self.search.text()
             self._clear_rows()
             for row_id, title, icon, path, tiles, empty in self.listing:
@@ -958,7 +991,7 @@ class HomeView(QtWidgets.QWidget):
                 if not tiles:
                     row.say(empty)
                 elif not shown:
-                    row.say("Nothing here matches “%s”." % text)
+                    row.say(tr("Nothing here matches “{query}”.", query=text))
                 row.list.setVisible(bool(shown))
                 row.list.fit()
             if self.tiles:
@@ -977,7 +1010,7 @@ class HomeView(QtWidgets.QWidget):
         conflict = tile.get("conflict")
         item = QtWidgets.QListWidgetItem(
             QtGui.QIcon(_tile_pixmap(None, tile["key"] in self.pinned)),
-            "%s\n%s" % (tile["name"], tile["where"]),
+            tfmt("{name}\n{where}", name=tile["name"], where=tile["where"]),
         )
         item.setData(_KIND, (tile["kind"], tile["key"], tile["path"]))
         item.setData(_STATUS, core.OK)
@@ -990,13 +1023,16 @@ class HomeView(QtWidgets.QWidget):
             from . import locations_core
 
             who = locations_core.conflict_who(os.path.basename(tile["path"]), conflict)
-            item.setText(
-                "%s\nConflict copy%s" % (versions.design_name(conflict), ", " + who if who else "")
-            )
+            copy = tr("Conflict copy, {who}", who=who) if who else tr("Conflict copy")
+            item.setText(tfmt("{name}\n{copy}", name=versions.design_name(conflict), copy=copy))
             item.setForeground(QtGui.QColor(theme.neon("alert", "#ffb74d")))
             item.setToolTip(
-                "%s\nYour cloud app made this copy: %s was changed on two computers. "
-                "Right-click: Compare, Keep This One." % (tile["path"], conflict)
+                tr(
+                    "{file}\nYour cloud app made this copy: {original} was changed on two computers. "
+                    "Right-click: Compare, Keep This One.",
+                    file=tile["path"],
+                    original=conflict,
+                )
             )
         row.list.addItem(item)
         if not tile.get("cad"):
@@ -1005,6 +1041,7 @@ class HomeView(QtWidgets.QWidget):
                 self._show_unreachable(item, tile)
             else:
                 self.tiles[tile_id] = item
+                self.wheres[tile_id] = tile["where"]
                 self._ask(tile_id, tile["key"], tile["path"])
 
     @staticmethod
@@ -1029,12 +1066,12 @@ class HomeView(QtWidgets.QWidget):
         item.setData(_STATUS, core.MISSING)
         item.setForeground(QtGui.QColor(theme.TEXT_DISABLED))
         where = tile.get("where") or ""
-        line = "looking for it..." if looking else "offline"
-        item.setText("%s\n%s" % (tile["name"], "%s, %s" % (where, line) if where else line))
+        line = tr("looking for it...") if looking else tr("offline")
+        item.setText(tfmt("{name}\n{line}", name=tile["name"], line=tjoin(", ", [where, line] if where else [line])))
         item.setToolTip(
-            "%s\nOn a network drive that is %s." % (
-                tile["path"], "being looked for" if looking else "not reachable now"
-            )
+            tr("{file}\nOn a network drive that is being looked for.", file=tile["path"])
+            if looking
+            else tr("{file}\nOn a network drive that is not reachable now.", file=tile["path"])
         )
 
     def _ask(self, tile, key, path, count=True):
@@ -1075,24 +1112,22 @@ class HomeView(QtWidgets.QWidget):
                 item.setIcon(QtGui.QIcon(_tile_pixmap(png, key in self.pinned, dim)))
                 item.setData(_STATUS, status)
                 name, _sep, line = item.text().partition("\n")
-                where = item.data(_WHERE) or ""
+                where = self.wheres.get(job["tile"]) or item.data(_WHERE) or ""
                 if kind == "recent":
                     where = place_name(core.place_of(path, places())[0])
                 if not line.startswith("Conflict"):
                     line = core.subtitle(where, status, mtime, count)
                     if status == core.MISSING and _place_offline(path):
-                        line = "%s, offline" % where
-                item.setText("%s\n%s" % (name, line))
+                        line = tr("{place}, offline", place=where)
+                    item.setText(tfmt("{name}\n{line}", name=name, line=line))
                 if dim:
                     item.setForeground(QtGui.QColor(theme.TEXT_DISABLED))
                     item.setToolTip(
-                        "Not found: %s\nRight-click it to Locate it or Remove it from the list."
-                        % path
+                        tr("Not found: {file}\nRight-click it to Locate it or Remove it from the list.", file=path)
                     )
                 elif status == core.ONLINE:
                     item.setToolTip(
-                        "%s\nKept online only by your cloud app: it downloads when you open it."
-                        % path
+                        tr("{file}\nKept online only by your cloud app: it downloads when you open it.", file=path)
                     )
             if not self.tiles:
                 self.poll.stop()
@@ -1179,19 +1214,30 @@ class HomeView(QtWidgets.QWidget):
                 reach = locations_ui.folder_status(folder)
                 if status != core.OK and reach != locations_core.OK:
                     commands.tell(
-                        "Looking for the network drive of %s (%s). Try again in a moment."
-                        % (versions.design_name(path), folder)
+                        tr(
+                            "Looking for the network drive of {design} ({folder}). Try again in a moment.",
+                            design=versions.design_name(path),
+                            folder=folder,
+                        )
                         if reach == locations_core.CHECKING
-                        else "%s is on a network drive that is not reachable now (%s). Is the "
-                        "NAS on, this computer on its network?" % (versions.design_name(path), folder)
+                        else tr(
+                            "{design} is on a network drive that is not reachable now ({folder}). Is the "
+                            "NAS on, this computer on its network?",
+                            design=versions.design_name(path),
+                            folder=folder,
+                        )
                     )
                     return
                 open_design(path)
                 return
             if status == core.MISSING or not os.path.exists(path):
                 commands.tell(
-                    "%s is not at %s any more. Right-click it to Locate it, or to Remove it "
-                    "from the list." % (versions.design_name(path), path)
+                    tr(
+                        "{design} is not at {file} any more. Right-click it to Locate it, or to Remove it "
+                        "from the list.",
+                        design=versions.design_name(path),
+                        file=path,
+                    )
                 )
                 return
             open_design(path)
@@ -1236,8 +1282,10 @@ class HomeView(QtWidgets.QWidget):
             return
         if missing:
             commands.tell(
-                "%s is not there any more: right-click > Remove from List takes it off."
-                % versions.design_name(path)
+                tr(
+                    "{design} is not there any more: right-click > Remove from List takes it off.",
+                    design=versions.design_name(path),
+                )
             )
             return
         from . import versions_ui
@@ -1258,28 +1306,31 @@ class HomeView(QtWidgets.QWidget):
             return action
 
         if missing:
-            add("Locate...", lambda: self.locate(key))
+            add(tr("Locate..."), lambda: self.locate(key))
         else:
-            add("Open", lambda: self._open(kind, key, path, core.OK))
+            add(tr("Open"), lambda: self._open(kind, key, path, core.OK))
             original = item.data(_CONFLICT)
             if kind == "design" and original:
                 twin = os.path.join(os.path.dirname(path), original)
                 root = item.data(_ROOT) or None
                 add(
-                    "Compare with %s" % versions.design_name(original), lambda: _compare(path, twin)
+                    tr("Compare with {name}", name=versions.design_name(original)), lambda: _compare(path, twin)
                 )
-                add("Keep This One", lambda: self.keep_copy(path, twin, root))
+                add(tr("Keep This One"), lambda: self.keep_copy(path, twin, root))
         if kind == "recent":
             pinned = key in self.pinned
-            add("Unpin" if pinned else "Pin", lambda: self.pin(key, not pinned))
+            add(
+                tr("Unpin", about="a design in a list") if pinned else tr("Pin", about="a design in a list"),
+                lambda: self.pin(key, not pinned),
+            )
         if not missing:
-            add("Show in Folder", lambda: _show_in_folder(path))
-            add("Version History", lambda: _history(path))
+            add(tr("Show in Folder"), lambda: _show_in_folder(path))
+            add(tr("Version History"), lambda: _history(path))
         menu.addSeparator()
         if kind == "recent":
-            add("Remove from List", lambda: self.forget(key))
+            add(tr("Remove from List"), lambda: self.forget(key))
         if not missing:
-            add("Delete", lambda: self.delete_item(item)).setIcon(ui_icon("delete"))
+            add(tr("Delete"), lambda: self.delete_item(item)).setIcon(ui_icon("delete"))
         return menu
 
     def place_menu(self, location_id):
@@ -1289,16 +1340,16 @@ class HomeView(QtWidgets.QWidget):
         menu = QtWidgets.QMenu(self)
         menu.setObjectName("Fission180HomePlaceMenu")
         root = places().get(location_id, "")
-        menu.addAction("Show in Folder").triggered.connect(
+        menu.addAction(tr("Show in Folder")).triggered.connect(
             lambda *_: QtCore.QTimer.singleShot(0, lambda: _open_folder(root))
         )
         if location_id == core.LOCAL:
-            menu.addAction("Change Folder...").triggered.connect(
+            menu.addAction(tr("Change Folder...")).triggered.connect(
                 lambda *_: QtCore.QTimer.singleShot(0, _change_folder)
             )
         else:
             menu.addSeparator()
-            menu.addAction("Disconnect").triggered.connect(
+            menu.addAction(tr("Disconnect")).triggered.connect(
                 lambda *_: QtCore.QTimer.singleShot(0, lambda: locations_ui.disconnect(location_id))
             )
         return menu
@@ -1336,7 +1387,7 @@ class HomeView(QtWidgets.QWidget):
                 from . import versions_ui
 
                 path, _filter = QtWidgets.QFileDialog.getOpenFileName(
-                    self, "Locate", versions_ui.project_folder(), "Designs (*.FCStd *.fcstd)"
+                    self, tr("Locate"), versions_ui.project_folder(), tr("Designs (*.FCStd *.fcstd)")
                 )
             if not path:
                 return None
@@ -1395,7 +1446,7 @@ def new_design():
         return doc
     except Exception as exc:
         warn("home: new design: %s" % exc)
-        commands.tell("A new design could not be started: %s" % exc)
+        commands.tell(tr("A new design could not be started: {error}", error=str(exc)))
         return None
 
 
@@ -1936,8 +1987,8 @@ class HomeCommand:
         from . import ui_icon_path
 
         return {
-            "MenuText": "Home",
-            "ToolTip": "Home: your recent designs, New design, Open",
+            "MenuText": tr("Home"),
+            "ToolTip": tr("Home: your recent designs, New design, Open"),
             "Pixmap": ui_icon_path("qa_home"),
         }
 
@@ -1960,8 +2011,8 @@ class NewDesignCommand:
         from . import ui_icon_path
 
         return {
-            "MenuText": "New Design",
-            "ToolTip": "New Design: start a new design",
+            "MenuText": tr("New Design"),
+            "ToolTip": tr("New Design: start a new design"),
             "Pixmap": ui_icon_path("qa_new"),
         }
 

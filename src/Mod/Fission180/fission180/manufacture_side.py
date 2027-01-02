@@ -25,7 +25,9 @@ JOINED = 1e-3  # mm between the ends of two pieces that count as one
 def turned_back(moves):
     """The same curve the other way."""
     other = {"G2": "G3", "G3": "G2"}
-    return [Move(other.get(m.cmd, m.cmd), m.end, m.start, m.centre, m.feed) for m in reversed(moves)]
+    return [
+        Move(other.get(m.cmd, m.cmd), m.end, m.start, m.centre, m.feed) for m in reversed(moves)
+    ]
 
 
 def is_closed(moves):

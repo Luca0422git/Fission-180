@@ -20,10 +20,11 @@ from . import os_files, render
 from . import render_core as core
 from . import render_turntable_core as geometry
 from . import render_images as images
+from .i18n import tr
 
 RenderError = core.RenderError
 FEWEST, MOST = 2, 1000
-KINDS = {"pictures": "Pictures (PNG)", "video": "Video (MP4)"}
+KINDS = {"pictures": tr("Pictures (PNG)"), "video": tr("Video (MP4)")}
 FRAME_RATES = (12, 24, 30)
 SHOWN, SHOWN_SIDE = 120, 640  # pictures kept, and their longer side at most, for the window
 
@@ -32,15 +33,15 @@ def checked(options):
     """The options of a turntable made safe: {"kind", "count", "fps", "path"}."""
     kind = options.get("kind") or "pictures"
     if kind not in KINDS:
-        raise RenderError("A turntable is one of: %s." % ", ".join(KINDS))
+        raise RenderError(tr("A turntable is one of: {kinds}.", kinds=", ".join(KINDS)))
     try:
         count, fps = int(options.get("count") or 36), int(options.get("fps") or 12)
     except (TypeError, ValueError):
-        raise RenderError("The number of pictures is a whole number.")
+        raise RenderError(tr("The number of pictures is a whole number."))
     if not FEWEST <= count <= MOST:
-        raise RenderError("A turntable has %d to %d pictures." % (FEWEST, MOST))
+        raise RenderError(tr("A turntable has {fewest} to {most} pictures.", fewest="%d" % (FEWEST,), most="%d" % (MOST,)))
     if not 1 <= fps <= 120:
-        raise RenderError("A video shows 1 to 120 pictures a second.")
+        raise RenderError(tr("A video shows 1 to 120 pictures a second."))
     return {"kind": kind, "count": count, "fps": fps}
 
 
@@ -48,17 +49,17 @@ def checked_path(path, kind):
     """Where it goes: a folder for pictures, an .mp4 file for a video."""
     path = str(path or "").strip()
     if not path:
-        raise RenderError("Say where to save the turntable.")
+        raise RenderError(tr("Say where to save the turntable."))
     path = video.without_ending(os.path.abspath(os.path.expanduser(path)))
     if kind == "video":
         path += ".mp4"
     folder = os.path.dirname(path)
     if not os.path.isdir(folder):
-        raise RenderError('The folder "%s" does not exist.' % folder)
+        raise RenderError(tr('The folder "{folder}" does not exist.', folder=folder))
     if not os.access(folder, os.W_OK):
-        raise RenderError('The folder "%s" cannot be written to.' % folder)
+        raise RenderError(tr('The folder "{folder}" cannot be written to.', folder=folder))
     if kind == "pictures" and os.path.isfile(path):
-        raise RenderError('There is a file called "%s": the pictures need a folder. Give another name.' % path)
+        raise RenderError(tr('There is a file called "{path}": the pictures need a folder. Give another name.', path=path))
     return path
 
 
@@ -76,7 +77,7 @@ class Turntable(render.Job):
     """options: as render.Job's ("width", "height", "quality", "transparent", "camera", "scene",
     "picture") and "kind" ("pictures" or "video"), "count", "fps", "path"."""
 
-    STOPPED = "Stopped: nothing was saved."
+    STOPPED = tr("Stopped: nothing was saved.")
 
     def __init__(self, doc, options):
         self.plan = checked(options)
@@ -90,8 +91,7 @@ class Turntable(render.Job):
             width, height = (video.even(options.get(k) or n) for k, n in (("width", 1280), ("height", 720)))
             if width > mp4_h264_core.MAX_WIDTH or height > mp4_h264_core.MAX_HEIGHT:
                 raise RenderError(
-                    "A video can be at most %d x %d pixels (larger ones do not play in Windows' players)."
-                    % (mp4_h264_core.MAX_WIDTH, mp4_h264_core.MAX_HEIGHT)
+                    tr("A video can be at most {max_width} x {max_height} pixels (larger ones do not play in Windows' players).", max_width="%d" % (mp4_h264_core.MAX_WIDTH,), max_height="%d" % (mp4_h264_core.MAX_HEIGHT,))
                 )
             options.update(width=width, height=height, transparent=False)
         self.target = self._where(options)
@@ -103,13 +103,13 @@ class Turntable(render.Job):
         try:
             self._begin()
         except Exception:
-            self._end("failed", "The turntable could not be started.")
+            self._end("failed", tr("The turntable could not be started."))
             raise
 
     def _where(self, options):
         path = checked_path(options.get("path"), self.kind)
         if render.being_made(path):
-            raise RenderError("A turntable with this name is being made now: choose another name.")
+            raise RenderError(tr("A turntable with this name is being made now: choose another name."))
         if self.kind == "video":
             render._try_place(path)
         else:  # (the folder it is made in stands beside it)
@@ -131,7 +131,6 @@ class Turntable(render.Job):
             self._part = self.target + ".part"
         else:
             self._part = tempfile.mkdtemp(prefix=".turntable-", dir=folder)
-        self.message_of = "Rendering picture %d of %d"
 
     # -- how far
     @property
@@ -156,7 +155,9 @@ class Turntable(render.Job):
         if stage == "scene":
             self._frame_began = time.time()
         if stage in ("scene", "render", "picture"):
-            message = self.message_of % (self.index + 1, self.count)
+            message = tr(
+                "Rendering picture {number} of {count}", number="%d" % (self.index + 1), count="%d" % self.count
+            )
         return super()._start(stage, work, message)
 
     def _next(self):
@@ -172,7 +173,7 @@ class Turntable(render.Job):
         if self.index < self.count:
             return self._start("scene", self._write_scene, "")
         self._put_away()
-        return self._end("done", "Saved %s" % self.target)
+        return self._end("done", tr("Saved {path}", path=self.target))
 
     def _write_scene(self):
         if self.index == 0:
@@ -266,7 +267,7 @@ class Timing(Turntable):
 
     def _next(self):
         if self._cancel:
-            return self._end("cancelled", "Stopped")
+            return self._end("cancelled", tr("Stopped"))
         if self.stage == "scene":
             return self._start("render", self._run, "")
         if self.stage == "render":

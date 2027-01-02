@@ -114,14 +114,14 @@ class Mate:
     def _why_not(self):
         a, b = self.outside, self.inside
         if a.left != b.left:
-            return "one is a left-hand thread and the other a right-hand one"
+            return "one is a left-hand thread and the other a right-hand one"  # no-tr
         if abs(a.pitch - b.pitch) > 1e-6:
-            return "their pitches differ (%.4g and %.4g mm)" % (a.pitch, b.pitch)
+            return "their pitches differ (%.4g and %.4g mm)" % (a.pitch, b.pitch)  # no-tr
         self.flank, self.crest, self.reach = play(a, b)
         if self.reach <= 0:
-            return "the shaft is too thin to hold in the hole's thread"
+            return "the shaft is too thin to hold in the hole's thread"  # no-tr
         if self.flank < -1e-6 or self.crest < -1e-6:
-            return "too tight, by %.2f mm on each %s" % (
+            return "too tight, by %.2f mm on each %s" % (  # no-tr
                 (-self.flank, "flank") if self.flank < self.crest else (-self.crest, "crest")
             )
         return ""

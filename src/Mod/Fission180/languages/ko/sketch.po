@@ -1,0 +1,4843 @@
+# Fission 180 in Korean (한국어): sketch.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/curve_pick.py
+msgid "'{typed}' is not a value. Type a number from 0 to 1."
+msgstr "값이 아닙니다: “{typed}”. 0에서 1 사이의 수를 입력하세요."
+
+#: fission180/curve_pick.py
+msgid "The distance is a share of the path: type a number from {least} to 1 (1 is all of it)."
+msgstr "거리는 경로에 대한 비율입니다. {least}에서 1 사이의 수를 입력하세요(1은 전체)."
+
+#: fission180/sketch3d.py
+#: fission180/sketch3d_ui.py
+msgid "3D Sketch: {reason}"
+msgstr "3D 스케치: {reason}"
+
+#: fission180/sketch3d.py
+msgid "there is no 3D point {number}"
+msgstr "3D 점 {number}이(가) 없습니다"
+
+#: fission180/sketch3d_constrain.py
+msgid "3D arc {number}"
+msgstr "3D 호 {number}"
+
+#: fission180/sketch3d_constrain.py
+msgid "3D line {number}"
+msgstr "3D 선 {number}"
+
+#: fission180/sketch3d_constrain.py
+msgid "3D point {number}"
+msgstr "3D 점 {number}"
+
+#: fission180/sketch3d_constrain.py
+msgid "3D spline {number}"
+msgstr "3D 스플라인 {number}"
+
+#: fission180/sketch3d_constrain.py
+msgid "a constraint takes flat or round faces, straight edges, planes and corners."
+msgstr "구속조건에는 평평하거나 둥근 면, 직선 모서리, 평면, 꼭짓점을 사용할 수 있습니다."
+
+#: fission180/sketch3d_constrain.py
+msgid "A driven dimension only shows the size: change the ones that set it."
+msgstr "참조 치수는 크기를 표시하기만 합니다. 크기를 정하는 치수를 변경하세요."
+
+#: fission180/sketch3d_constrain.py
+msgid "a sketch line"
+msgstr "스케치 선"
+
+#: fission180/sketch3d_constrain.py
+msgid "a sketch point"
+msgstr "스케치 점"
+
+#: fission180/sketch3d_constrain.py
+msgid "all of {body}"
+msgstr "{body} 전체"
+
+#: fission180/sketch3d_constrain.py
+msgid "An angle in space is less than 180 deg."
+msgstr "공간의 각도는 180도보다 작습니다."
+
+#: fission180/sketch3d_constrain.py
+msgid "Curvature: it takes a 3D spline and the 3D line, arc or spline it joins."
+msgstr "곡률: 3D 스플라인과 그 스플라인에 이어진 3D 선, 호 또는 스플라인에 적용됩니다."
+
+#: fission180/sketch3d_constrain.py
+msgid "Curvature: the two curves have to share an end."
+msgstr "곡률: 두 곡선이 한 끝점을 공유해야 합니다."
+
+#: fission180/sketch3d_constrain.py
+#: fission180/sketch_dimension_tool.py
+msgid "It stays driven: that size is already set by {constraints}."
+msgstr "참조 치수로 유지됩니다. 이 크기는 이미 {constraints}에 의해 정해져 있습니다."
+
+#: fission180/sketch3d_constrain.py
+msgid "only lines can be rounded in 3D."
+msgstr "3D에서는 선만 둥글게 할 수 있습니다."
+
+#: fission180/sketch3d_constrain.py
+msgid "pick a corner where exactly two 3D lines meet."
+msgstr "정확히 두 개의 3D 선이 만나는 코너를 선택하세요."
+
+#: fission180/sketch3d_constrain.py
+msgid "tangent handle {number}"
+msgstr "접선 핸들 {number}"
+
+#: fission180/sketch3d_constrain.py
+msgid "That size is set by {constraints} already: the new dimension only shows it."
+msgstr "이 크기는 이미 {constraints}에 의해 정해져 있습니다. 새 치수는 크기를 표시하기만 합니다."
+
+#: fission180/sketch3d_constrain.py
+msgid "the 3D curves could not be rebuilt."
+msgstr "3D 곡선을 다시 만들지 못했습니다."
+
+#: fission180/sketch3d_constrain.py
+msgid "the centre of 3D arc {number}"
+msgstr "3D 호 {number}의 중심"
+
+#: fission180/sketch3d_constrain.py
+msgid "the model"
+msgstr "모델"
+
+#: fission180/sketch3d_constrain.py
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_explain_core.py
+msgid "the origin"
+msgstr "원점"
+
+#: fission180/sketch3d_constrain.py
+msgid "The value must be more than 0. To make two things meet use Coincident."
+msgstr "값은 0보다 커야 합니다. 두 항목을 만나게 하려면 일치를 사용하세요."
+
+#: fission180/sketch3d_constrain.py
+msgid "the {axis} axis"
+msgstr "{axis}축"
+
+#: fission180/sketch3d_constrain.py
+msgid "the {plane} plane"
+msgstr "{plane} 평면"
+
+#: fission180/sketch3d_constrain.py
+msgid "there is nothing there."
+msgstr "그곳에는 아무것도 없습니다."
+
+#: fission180/sketch3d_constrain.py
+msgid "Unfixed."
+msgstr "고정을 해제했습니다."
+
+#: fission180/sketch3d_constrain.py
+msgid "what holds the curves"
+msgstr "곡선을 고정하는 조건"
+
+#: fission180/sketch3d_constrain.py
+msgid "{body} is built on these 3D curves."
+msgstr "“{body}” 항목은 이 3D 곡선을 바탕으로 만들어졌습니다."
+
+#: fission180/sketch3d_constrain.py
+msgid "{body} is made after this sketch."
+msgstr "“{body}” 항목은 이 스케치보다 나중에 만들어졌습니다."
+
+#: fission180/sketch3d_constrain.py
+msgid "{dimension} cannot have that value with {constraints}."
+msgstr "{constraints} 때문에 {dimension}에 이 값을 사용할 수 없습니다."
+
+#: fission180/sketch3d_constrain.py
+msgid "{dimension} must be less than 180 deg"
+msgstr "{dimension} 값은 180도보다 작아야 합니다"
+
+#: fission180/sketch3d_constrain.py
+msgid "{dimension} must be less than {most} here: the arc has to fit between its two lines."
+msgstr "여기서 {dimension} 값은 {most}보다 작아야 합니다. 호가 두 선 사이에 들어가야 합니다."
+
+#: fission180/sketch3d_constrain.py
+msgid "{dimension} must be more than 0"
+msgstr "{dimension} 값은 0보다 커야 합니다"
+
+#: fission180/sketch3d_constrain.py
+msgid "{title}: not added, it cannot be met with {constraints}."
+msgstr "{title}: 추가하지 않았습니다. {constraints} 때문에 만족할 수 없습니다."
+
+#: fission180/sketch3d_constrain.py
+msgid "{title}: not added, {constraints} says so already."
+msgstr "{title}: 추가하지 않았습니다. 이미 {constraints}에 의해 정해져 있습니다."
+
+#: fission180/sketch3d_marks.py
+msgid "Move Dimension"
+msgstr "치수 이동"
+
+#: fission180/sketch3d_marks.py
+#: fission180/sketch_mode.py
+msgid "Not a value: {typed}"
+msgstr "값이 아닙니다: {typed}"
+
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_explain_core.py
+msgctxt "constraint"
+msgid "Fix"
+msgstr "고정"
+
+#: fission180/sketch3d_solve_core.py
+msgid "held points are in the way"
+msgstr "고정된 점 때문에 풀 수 없습니다"
+
+#: fission180/sketch3d_solve_core.py
+msgid "one of the lines has no length."
+msgstr "길이가 0인 선이 있습니다."
+
+#: fission180/sketch3d_solve_core.py
+msgid "the constraints cannot all be met"
+msgstr "구속조건을 모두 만족할 수 없습니다"
+
+#: fission180/sketch3d_solve_core.py
+msgid "the radius must be less than {most} mm here."
+msgstr "여기서 반지름은 {most} mm보다 작아야 합니다."
+
+#: fission180/sketch3d_solve_core.py
+msgid "the radius must be more than 0."
+msgstr "반지름은 0보다 커야 합니다."
+
+#: fission180/sketch3d_solve_core.py
+msgid "the two lines run in one line: there is no corner to round."
+msgstr "두 선이 한 직선 위에 있어 둥글게 할 코너가 없습니다."
+
+#: fission180/sketch3d_solve_core.py
+msgid "the value of a {dimension} is gone"
+msgstr "{dimension} 값이 없어졌습니다"
+
+#: fission180/sketch3d_solve_core.py
+msgid "{constraint} does not fit what it is on"
+msgstr "{constraint}: 적용된 항목에 맞지 않습니다"
+
+#: fission180/sketch3d_tools.py
+msgid "3D Arc"
+msgstr "3D 호"
+
+#: fission180/sketch3d_tools.py
+msgid "a dimension cannot be 0. To make them meet use Coincident; to line them up, Horizontal/Vertical or Collinear."
+msgstr "치수는 0일 수 없습니다. 만나게 하려면 일치를, 줄을 맞추려면 수평/수직 또는 동일선상을 사용하세요."
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_dimension_tool.py
+#: fission180/sketch_marking.py
+#: fission180/sketch_tools_ui.py
+msgid "Aligned"
+msgstr "정렬"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_tools_ui.py
+msgid "Along X"
+msgstr "X 방향"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_tools_ui.py
+msgid "Along Y"
+msgstr "Y 방향"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_tools_ui.py
+msgid "Along Z"
+msgstr "Z 방향"
+
+#: fission180/sketch3d_tools.py
+msgid "click a line and an arc, two arcs, or a spline and the curve it joins."
+msgstr "선과 호, 두 호 또는 스플라인과 그 스플라인에 이어진 곡선을 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "click a line, arc or point to dimension."
+msgstr "치수를 매길 선, 호 또는 점을 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "click a line."
+msgstr "선을 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "click a point and a 3D line or arc."
+msgstr "점과 3D 선 또는 호를 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "click a point and a point, curve, plane or face; or a line and a plane or flat face."
+msgstr "점 하나와 다른 점, 곡선, 평면 또는 면을 클릭하거나, 선 하나와 평면 또는 평평한 면을 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "click a point or a curve."
+msgstr "점이나 곡선을 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "click a point the arc goes through, or type its radius."
+msgstr "호가 지날 점을 클릭하거나 반지름을 입력하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "click a spline and the line, arc or spline it joins."
+msgstr "스플라인과 그 스플라인에 이어진 선, 호 또는 스플라인을 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "click the corner where two lines meet."
+msgstr "두 선이 만나는 코너를 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "click the end of the arc (on the {plane})."
+msgstr "호의 끝점을 클릭하세요({plane} 위)."
+
+#: fission180/sketch3d_tools.py
+msgid "click the first point, line or arc."
+msgstr "첫 번째 점, 선 또는 호를 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "click the line or plane between them."
+msgstr "둘 사이의 선이나 평면을 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "click the one that mirrors it."
+msgstr "대칭이 될 항목을 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "click the second one."
+msgstr "두 번째 항목을 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "click the second point, line, plane or face."
+msgstr "두 번째 점, 선, 평면 또는 면을 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "click the start of the arc (on the {plane}, or a point or curve)."
+msgstr "호의 시작점을 클릭하세요({plane} 위, 또는 점이나 곡선)."
+
+#: fission180/sketch3d_tools.py
+msgid "click two 3D lines, or two arcs or circles."
+msgstr "두 3D 선을 클릭하거나, 두 호 또는 원을 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "click two arcs or circles."
+msgstr "두 호 또는 원을 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "click two curves."
+msgstr "두 곡선을 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "click two lines, or a line and a plane or flat face."
+msgstr "두 선을 클릭하거나, 선 하나와 평면 또는 평평한 면을 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "click two lines."
+msgstr "두 선을 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "Coincident: that is one and the same point."
+msgstr "일치: 같은 점입니다."
+
+#: fission180/sketch3d_tools.py
+msgid "Equal: both have to be 3D curves (dimension it to match a flat one)."
+msgstr "동일: 둘 다 3D 곡선이어야 합니다(평면 곡선에 맞추려면 치수를 매기세요)."
+
+#: fission180/sketch3d_tools.py
+msgid "it works on a line"
+msgstr "선에 적용됩니다"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on a line and an arc, two arcs, or a spline and the curve it joins"
+msgstr "선과 호, 두 호 또는 스플라인과 그 스플라인에 이어진 곡선에 적용됩니다"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on a point and a 3D line or arc"
+msgstr "점과 3D 선 또는 호에 적용됩니다"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on a point and a point, curve, plane or face; or a line and a plane or flat face"
+msgstr "점과 다른 점, 곡선, 평면 또는 면에 적용되거나, 선과 평면 또는 평평한 면에 적용됩니다"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on a point or a curve"
+msgstr "점이나 곡선에 적용됩니다"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "it works on a spline and the line, arc or spline it joins"
+msgstr "스플라인과 그 스플라인에 이어진 선, 호 또는 스플라인에 적용됩니다"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on two 3D lines, or two arcs or circles"
+msgstr "두 3D 선 또는 두 호나 원에 적용됩니다"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on two arcs or circles"
+msgstr "두 호 또는 원에 적용됩니다"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two curves"
+msgstr "두 곡선에 적용됩니다"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two lines"
+msgstr "두 선에 적용됩니다"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on two lines, or a line and a plane or flat face"
+msgstr "두 선에 적용되거나, 선과 평면 또는 평평한 면에 적용됩니다"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on two points, lines or arcs, then the line or plane between them"
+msgstr "두 점, 두 선 또는 두 호와 그 사이의 선이나 평면에 적용됩니다"
+
+#: fission180/sketch3d_tools.py
+msgid "Midpoint: the line has to be a 3D line."
+msgstr "중간점: 선은 3D 선이어야 합니다."
+
+#: fission180/sketch3d_tools.py
+msgid "move to size it or type the radius; click or Enter makes it."
+msgstr "마우스를 움직여 크기를 정하거나 반지름을 입력하세요. 클릭하거나 Enter 키를 누르면 만들어집니다."
+
+#: fission180/sketch3d_tools.py
+msgid "one of the two has to be a 3D curve."
+msgstr "둘 중 하나는 3D 곡선이어야 합니다."
+
+#: fission180/sketch3d_tools.py
+msgid "pick a point to measure to a round face."
+msgstr "둥근 면까지 재려면 점을 선택하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "Right-click: Aligned or along X, Y, Z."
+msgstr "마우스 오른쪽 버튼으로 클릭: 정렬 또는 X, Y, Z 방향."
+
+#: fission180/sketch3d_tools.py
+msgid "Symmetry: both lines have to be 3D lines."
+msgstr "대칭: 두 선 모두 3D 선이어야 합니다."
+
+#: fission180/sketch3d_tools.py
+msgid "Symmetry: one of the two has to be a 3D curve or point."
+msgstr "대칭: 둘 중 하나는 3D 곡선이나 점이어야 합니다."
+
+#: fission180/sketch3d_tools.py
+msgid "Tangent: a spline can be tangent where it starts or ends on the curve."
+msgstr "접선: 스플라인은 곡선 위에서 시작하거나 끝나는 곳에서만 접할 수 있습니다."
+
+#: fission180/sketch3d_tools.py
+msgid "Tangent: two arcs can be tangent where they share an end."
+msgstr "접선: 두 호는 끝점을 공유하는 곳에서 접할 수 있습니다."
+
+#: fission180/sketch3d_tools.py
+msgid "that could not be done. Nothing was changed."
+msgstr "실행하지 못했습니다. 변경된 내용이 없습니다."
+
+#: fission180/sketch3d_tools.py
+msgid "that is a face"
+msgstr "선택한 항목은 면입니다"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "that is a line"
+msgstr "선택한 항목은 선입니다"
+
+#: fission180/sketch3d_tools.py
+msgid "that is a plane"
+msgstr "선택한 항목은 평면입니다"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "that is a point"
+msgstr "선택한 항목은 점입니다"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "that is a spline"
+msgstr "선택한 항목은 스플라인입니다"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "that is an arc"
+msgstr "선택한 항목은 호입니다"
+
+#: fission180/sketch3d_tools.py
+msgid "the arc could not be made. Nothing was added."
+msgstr "호를 만들지 못했습니다. 추가된 내용이 없습니다."
+
+#: fission180/sketch3d_tools.py
+msgid "the radius must be at least {least} mm here."
+msgstr "여기서 반지름은 {least} mm 이상이어야 합니다."
+
+#: fission180/sketch3d_tools.py
+msgid "these three points are on one line: click beside it."
+msgstr "세 점이 한 직선 위에 있습니다. 직선을 벗어난 곳을 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+msgid "{direction}: pick a 3D line or two points first."
+msgstr "{direction}: 먼저 3D 선이나 두 점을 선택하세요."
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_dimension_tool.py
+msgid "{size}: click to place it, or click a second thing."
+msgstr "{size}: 놓을 위치를 클릭하거나 두 번째 항목을 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_dimension_tool.py
+msgid "{size}: click to place it."
+msgstr "{size}: 놓을 위치를 클릭하세요."
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_dimension_tool.py
+#: fission180/sketch_explain_core.py
+msgid "{value} deg"
+msgstr "{value}°"
+
+#: fission180/sketch3d_ui.py
+msgid "3D Line"
+msgstr "3D 선"
+
+#: fission180/sketch3d_ui.py
+msgid "3D Sketch off: the sketch tools draw on the sketch plane."
+msgstr "3D 스케치 꺼짐: 스케치 도구가 스케치 평면에 그립니다."
+
+#: fission180/sketch3d_ui.py
+msgid "3D Sketch: Line, Fit Point Spline and 3-Point Arc now draw in 3D (click the manipulator's planes to draw on another plane; click a 3D point to move it with the arrows; Sketch Dimension, the constraints and Fillet work on 3D curves; Delete deletes what is picked)."
+msgstr "3D 스케치: 이제 선, 맞춤점 스플라인, 3점 호를 3D로 그립니다(다른 평면에 그리려면 조작기의 평면을 클릭하세요. 3D 점을 클릭하면 화살표로 이동할 수 있습니다. 스케치 치수, 구속조건, 모깎기는 3D 곡선에도 적용됩니다. Del 키를 누르면 선택한 항목이 삭제됩니다)."
+
+#: fission180/sketch3d_ui.py
+msgid "3D Sketch: the constraints and dimensions hold this point where it is (delete one, or change a dimension, to move it)."
+msgstr "3D 스케치: 구속조건과 치수가 이 점을 제자리에 고정하고 있습니다(이동하려면 하나를 삭제하거나 치수를 변경하세요)."
+
+#: fission180/sketch3d_ui.py
+msgid "3D Spline"
+msgstr "3D 스플라인"
+
+#: fission180/sketch3d_ui.py
+#: fission180/sketch_mode.py
+msgid "A driven dimension only shows the size: change the dimensions that set it."
+msgstr "참조 치수는 크기를 표시하기만 합니다. 크기를 정하는 치수를 변경하세요."
+
+#: fission180/sketch3d_ui.py
+msgid "A smooth curve through the points you click (in 3D while 3D Sketch is on in the palette); Enter makes it"
+msgstr "클릭한 점을 지나는 매끄러운 곡선(팔레트에서 3D 스케치가 켜져 있으면 3D로 그림). Enter 키를 누르면 만들어집니다"
+
+#: fission180/sketch3d_ui.py
+msgid "An arc through three points: click its two ends, then a point it goes through (in 3D while 3D Sketch is on in the palette)"
+msgstr "세 점을 지나는 호: 양 끝을 클릭한 다음 호가 지날 점을 클릭하세요(팔레트에서 3D 스케치가 켜져 있으면 3D로 그림)"
+
+#: fission180/sketch3d_ui.py
+msgid "click more points, Enter to make the spline, Esc to drop it."
+msgstr "점을 더 클릭하세요. Enter 키를 누르면 스플라인이 만들어지고, Esc 키를 누르면 취소됩니다."
+
+#: fission180/sketch3d_ui.py
+msgid "click the next point (on the {plane}); Enter or Esc ends."
+msgstr "다음 점을 클릭하세요({plane} 위). Enter 또는 Esc 키를 누르면 끝납니다."
+
+#: fission180/sketch3d_ui.py
+msgid "click the spline's points (on the {plane}, or corners); Enter makes it."
+msgstr "스플라인의 점을 클릭하세요({plane} 위, 또는 꼭짓점). Enter 키를 누르면 만들어집니다."
+
+#: fission180/sketch3d_ui.py
+msgid "click the start point (on the {plane}, or a point or curve); the manipulator's planes change the plane, its balls turn it."
+msgstr "시작점을 클릭하세요({plane} 위, 또는 점이나 곡선). 조작기의 평면을 클릭하면 평면이 바뀌고, 공을 사용하면 평면이 돌아갑니다."
+
+#: fission180/sketch3d_ui.py
+msgid "Delete 3D Arc"
+msgstr "3D 호 삭제"
+
+#: fission180/sketch3d_ui.py
+msgid "Delete 3D Line"
+msgstr "3D 선 삭제"
+
+#: fission180/sketch3d_ui.py
+msgid "Delete 3D Point"
+msgstr "3D 점 삭제"
+
+#: fission180/sketch3d_ui.py
+msgid "Delete 3D Spline"
+msgstr "3D 스플라인 삭제"
+
+#: fission180/sketch3d_ui.py
+msgid "Delete Constraint"
+msgstr "구속조건 삭제"
+
+#: fission180/sketch3d_ui.py
+msgid "Delete Dimension"
+msgstr "치수 삭제"
+
+#: fission180/sketch3d_ui.py
+msgid "Delete Tangent Handle"
+msgstr "접선 핸들 삭제"
+
+#: fission180/sketch3d_ui.py
+msgid "Move 3D Point"
+msgstr "3D 점 이동"
+
+#: fission180/sketch3d_ui.py
+#: fission180/sketch_spline_handle_ui.py
+msgid "Tangent Handle"
+msgstr "접선 핸들"
+
+#: fission180/sketch3d_ui.py
+msgid "turned XY plane"
+msgstr "돌린 XY 평면"
+
+#: fission180/sketch3d_ui.py
+msgid "turned YZ plane"
+msgstr "돌린 YZ 평면"
+
+#: fission180/sketch3d_ui.py
+msgid "turned ZX plane"
+msgstr "돌린 ZX 평면"
+
+#: fission180/sketch3d_ui.py
+msgid "ZX plane"
+msgstr "ZX 평면"
+
+#: fission180/sketch_arc_middle.py
+msgid "Update midpoints"
+msgstr "중간점 업데이트"
+
+#: fission180/sketch_auto_project.py
+msgid "A size or tie went with an edge of the part that is gone: what was placed by it stays where it was. Edit the sketch and give the size again."
+msgid_plural "{n} sizes or ties went with an edge of the part that is gone: what was placed by them stays where it was. Edit the sketch and give the size again."
+msgstr[0] "없어진 부품 모서리와 함께 치수 또는 구속조건 {n}개가 없어졌습니다. 그것으로 위치가 정해졌던 항목은 원래 자리에 그대로 있습니다. 스케치를 편집하고 치수를 다시 지정하세요."
+
+#: fission180/sketch_autoconstrain.py
+#: fission180/sketch_constrain_tools.py
+msgid "a curve"
+msgstr "곡선"
+
+#: fission180/sketch_autoconstrain.py
+msgid "nothing was found to add"
+msgstr "추가할 항목을 찾지 못했습니다"
+
+#: fission180/sketch_autoconstrain.py
+msgid "the datum is a point of the sketch or its origin"
+msgstr "데이텀은 스케치의 점이나 원점이어야 합니다"
+
+#: fission180/sketch_autoconstrain.py
+msgid "the sketch does not solve with this result"
+msgstr "이 결과로는 스케치를 풀 수 없습니다"
+
+#: fission180/sketch_autoconstrain.py
+msgid "the sketch is empty: draw something first"
+msgstr "스케치가 비어 있습니다. 먼저 무언가를 그리세요"
+
+#: fission180/sketch_autoconstrain.py
+msgid "the sketch is fully constrained already: nothing is missing"
+msgstr "스케치가 이미 완전 구속되어 부족한 것이 없습니다"
+
+#: fission180/sketch_autoconstrain.py
+msgid "the sketch's own constraints do not fit together: fix those shown in red first"
+msgstr "스케치에 있는 구속조건이 서로 맞지 않습니다. 먼저 빨간색으로 표시된 항목을 고치세요"
+
+#: fission180/sketch_autoconstrain.py
+msgid "the tolerance goes from 0 to {most} mm"
+msgstr "공차 범위는 0~{most} mm입니다"
+
+#: fission180/sketch_autoconstrain_core.py
+msgid "Fully constrained."
+msgstr "완전 구속됨."
+
+#: fission180/sketch_autoconstrain_core.py
+msgid "Measured from the datum"
+msgstr "데이텀에서 측정"
+
+#: fission180/sketch_autoconstrain_core.py
+msgid "Sizes, then places"
+msgstr "크기 먼저, 위치 다음"
+
+#: fission180/sketch_autoconstrain_core.py
+msgid "{n} way to move left."
+msgid_plural "{n} ways to move left."
+msgstr[0] "남은 자유도: {n}개."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "AUTOCONSTRAIN"
+msgstr "자동 구속"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "AutoConstrain: {constraints} added."
+msgstr "자동 구속: {constraints} 추가됨."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "click a point of the sketch to measure from it."
+msgstr "기준으로 삼을 스케치의 점을 클릭하세요."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Curves may move by up to the tolerance: nearly level lines become level, ends that nearly meet are joined"
+msgstr "곡선이 공차까지 움직일 수 있습니다. 거의 수평인 선은 수평이 되고, 거의 만나는 끝점은 이어집니다"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Find the constraints and dimensions a sketch still misses: choose a result, see it drawn, OK"
+msgstr "스케치에 부족한 구속조건과 치수 찾기: 결과를 선택하고, 그려진 모습을 본 다음 확인을 클릭하세요"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Fix splines and ellipses in place"
+msgstr "스플라인과 타원을 제자리에 고정"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "a curve that cannot move"
+msgid "fixed"
+msgstr "고정"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Give it a size, or Fix it."
+msgstr "치수를 지정하거나 고정하세요."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Give the sketch the constraints and dimensions it misses, then close it"
+msgstr "스케치에 부족한 구속조건과 치수를 추가한 다음 닫기"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "a line that is horizontal"
+msgid "level"
+msgstr "수평"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Modify Geometry"
+msgstr "형상 수정"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "no result could be worked out ({reason})"
+msgstr "결과를 계산하지 못했습니다({reason})"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Nothing is in the sketch until OK."
+msgstr "확인을 누르기 전에는 스케치에 아무것도 추가되지 않습니다."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "nothing to add"
+msgstr "추가할 항목이 없습니다"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "nothing to add."
+msgstr "추가할 항목이 없습니다."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "OK (or Enter) adds the lit result; a click on a point makes it the datum."
+msgstr "확인(또는 Enter)을 누르면 강조 표시된 결과가 추가됩니다. 점을 클릭하면 데이텀이 됩니다."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Origin (click a point to change it)"
+msgstr "원점(변경하려면 점을 클릭)"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "a line"
+msgid "parallel"
+msgstr "평행"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Point at {x}, {y}"
+msgstr "{x}, {y}의 점"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Sizes hold a spline's ends, not its middle, and nothing of an imported ellipse without axes. Ticked, such a curve is fixed where it is; Fix/Unfix frees it again"
+msgstr "치수는 스플라인의 양 끝만 고정하고 중간은 고정하지 않으며, 축이 없는 가져온 타원은 전혀 고정하지 않습니다. 체크하면 이런 곡선이 제자리에 고정됩니다. 고정/고정 해제로 다시 풀 수 있습니다"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "two lines at a right angle"
+msgid "square"
+msgstr "직각"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Still free: {curves}."
+msgstr "아직 구속되지 않음: {curves}."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "short for symmetric"
+msgid "sym"
+msgstr "대칭"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "a curve"
+msgid "tangent"
+msgstr "접선"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "the sketch changed meanwhile: these are the results for it now."
+msgstr "그동안 스케치가 변경되었습니다. 현재 스케치에 대한 결과입니다."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "The sketch is finished: {reason}."
+msgstr "스케치를 완료했습니다: {reason}."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "The sketch is fully constrained."
+msgstr "스케치가 완전 구속되었습니다."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "This is a big sketch: the search stopped before the end."
+msgstr "스케치가 커서 검색이 끝나기 전에 중지되었습니다."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "a line that is vertical"
+msgid "upright"
+msgstr "수직"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Where places are measured from. Click a point of the sketch to change it."
+msgstr "위치를 재는 기준입니다. 변경하려면 스케치의 점을 클릭하세요."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "{n} curve moves a little (drawn blue)."
+msgid_plural "{n} curves move a little (drawn blue)."
+msgstr[0] "조금 움직이는 곡선: {n}개(파란색으로 표시)."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "{n} end nearly meets"
+msgid_plural "{n} ends nearly meet"
+msgstr[0] "거의 만나는 끝점 {n}개"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "{n} line is nearly level or upright"
+msgid_plural "{n} lines are nearly level or upright"
+msgstr[0] "거의 수평이거나 수직인 선 {n}개"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "{problem}: tick Modify Geometry to put that right."
+msgstr "{problem}: 바로잡으려면 형상 수정을 체크하세요."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "{reason}. The sketch is as it was."
+msgstr "{reason}. 스케치는 이전 그대로입니다."
+
+#: fission180/sketch_build.py
+msgid "the conic's control points could not be shown"
+msgstr "원추 곡선의 제어점을 표시하지 못했습니다"
+
+#: fission180/sketch_build.py
+msgid "the edge has no length"
+msgstr "모서리의 길이가 0입니다"
+
+#: fission180/sketch_build.py
+msgid "the slot is too short for its width"
+msgstr "슬롯이 너비에 비해 너무 짧습니다"
+
+#: fission180/sketch_chamfer_core.py
+msgid "A line has no length."
+msgstr "길이가 0인 선이 있습니다."
+
+#: fission180/sketch_chamfer_core.py
+msgid "At that angle the chamfer misses the arc: change the angle."
+msgstr "이 각도에서는 모따기가 호에 닿지 않습니다. 각도를 변경하세요."
+
+#: fission180/sketch_chamfer_core.py
+msgid "Click the line on the side that stays."
+msgstr "남을 쪽에서 선을 클릭하세요."
+
+#: fission180/sketch_chamfer_core.py
+msgid "Click the lines on the side that stays."
+msgstr "남을 쪽의 선을 클릭하세요."
+
+#: fission180/sketch_chamfer_core.py
+msgid "Distance and angle"
+msgstr "거리와 각도"
+
+#: fission180/sketch_chamfer_core.py
+msgid "Equal distance"
+msgstr "동일 거리"
+
+#: fission180/sketch_chamfer_core.py
+msgid "That line and arc make no corner: they do not meet."
+msgstr "선과 호가 만나지 않아 코너를 이루지 않습니다."
+
+#: fission180/sketch_chamfer_core.py
+#: fission180/sketch_chamfer_tool.py
+msgid "The angle must be between 0 and 180 degrees."
+msgstr "각도는 0도에서 180도 사이여야 합니다."
+
+#: fission180/sketch_chamfer_core.py
+msgid "The angle must be between 0 and {most} degrees here."
+msgstr "여기서 각도는 0도에서 {most}도 사이여야 합니다."
+
+#: fission180/sketch_chamfer_core.py
+msgid "The arc has no size."
+msgstr "호의 크기가 0입니다."
+
+#: fission180/sketch_chamfer_core.py
+msgid "The chamfer is longer than the arc: make it smaller."
+msgstr "모따기가 호보다 깁니다. 더 작게 하세요."
+
+#: fission180/sketch_chamfer_core.py
+msgid "The chamfer is longer than the first line: make it smaller."
+msgstr "모따기가 첫 번째 선보다 깁니다. 더 작게 하세요."
+
+#: fission180/sketch_chamfer_core.py
+msgid "The chamfer is longer than the line: make it smaller."
+msgstr "모따기가 선보다 깁니다. 더 작게 하세요."
+
+#: fission180/sketch_chamfer_core.py
+msgid "The chamfer is longer than the second line: make it smaller."
+msgstr "모따기가 두 번째 선보다 깁니다. 더 작게 하세요."
+
+#: fission180/sketch_chamfer_core.py
+msgid "The distance on the arc is more than the arc's diameter."
+msgstr "호의 거리가 호의 지름보다 큽니다."
+
+#: fission180/sketch_chamfer_core.py
+msgid "The line and the arc run on smoothly there: there is no corner."
+msgstr "그곳에서 선과 호가 매끄럽게 이어져 코너가 없습니다."
+
+#: fission180/sketch_chamfer_core.py
+msgid "The second distance must be more than 0."
+msgstr "두 번째 거리는 0보다 커야 합니다."
+
+#: fission180/sketch_chamfer_core.py
+msgid "Those lines are parallel: they make no corner."
+msgstr "두 선이 평행하여 코너가 없습니다."
+
+#: fission180/sketch_chamfer_core.py
+msgid "Those lines make no corner."
+msgstr "두 선이 코너를 이루지 않습니다."
+
+#: fission180/sketch_chamfer_core.py
+msgid "Two distances"
+msgstr "두 거리"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "a chamfer needs a line: pick a line and an arc."
+msgstr "모따기에는 선이 필요합니다. 선과 호를 선택하세요."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "CHAMFER"
+msgstr "모따기"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "Chamfer: {notes}."
+msgstr "모따기: {notes}."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "Click a corner (or its two lines) in the sketch; a click on the picked one drops it"
+msgstr "스케치에서 코너(또는 코너의 두 선)를 클릭하세요. 선택한 코너를 클릭하면 제외됩니다"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "click a corner where two lines meet, or a line."
+msgstr "두 선이 만나는 코너나 선을 클릭하세요."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "click the corner to cut first."
+msgstr "먼저 모따기할 코너를 클릭하세요."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "Corner"
+msgstr "코너"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "Equal distance: one distance on both curves. Distance and angle: a distance and the angle to the first curve. Two distances: one on each curve."
+msgstr "동일 거리: 두 곡선에 같은 거리. 거리와 각도: 거리와 첫 번째 곡선에 대한 각도. 두 거리: 곡선마다 하나씩."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "How far it cuts back the second curve (or drag its arrow)"
+msgstr "두 번째 곡선에서 잘라낼 거리(또는 그 화살표를 끌기)"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "How far the chamfer cuts back (or drag the arrow)"
+msgstr "모따기로 잘라낼 거리(또는 화살표를 끌기)"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "more than two lines meet there: click the two lines."
+msgstr "그곳에서 세 개 이상의 선이 만납니다. 두 선을 클릭하세요."
+
+#: fission180/sketch_chamfer_tool.py
+#: fission180/sketch_fillet_tool.py
+msgid "Next: the second curve of the corner."
+msgstr "다음: 코너의 두 번째 곡선."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "The angle between the first curve and the chamfer"
+msgstr "첫 번째 곡선과 모따기 사이의 각도"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "the chamfer does not fit."
+msgstr "모따기가 맞지 않습니다."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "the sketch did not take the chamfer (the report says why)."
+msgstr "스케치에 모따기를 추가하지 못했습니다(이유는 보고서에 있습니다)."
+
+#: fission180/sketch_chamfer_tool.py
+#: fission180/sketch_draw.py
+#: fission180/sketch_field_names.py
+msgid "The value must be more than 0."
+msgstr "값은 0보다 커야 합니다."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "{kind}: click a corner, or its two lines; OK when it is right."
+msgstr "{kind}: 코너 또는 코너의 두 선을 클릭하고, 맞으면 확인을 클릭하세요."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "{kind}: click the second line (or arc)."
+msgstr "{kind}: 두 번째 선(또는 호)을 클릭하세요."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "{kind}: drag the arrow or type the distance, Tab, the angle; OK or Enter."
+msgstr "{kind}: 화살표를 끌거나 거리, Tab 키, 각도를 차례로 입력하세요. 확인 또는 Enter 키를 누르면 완료됩니다."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "{kind}: drag the arrow or type the distance; OK or Enter makes it."
+msgstr "{kind}: 화살표를 끌거나 거리를 입력하세요. 확인 또는 Enter 키를 누르면 만들어집니다."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "{kind}: drag the arrows or type the distances (Tab: the next); OK or Enter."
+msgstr "{kind}: 화살표를 끌거나 거리를 입력하세요(Tab 키: 다음 값). 확인 또는 Enter 키를 누르면 완료됩니다."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "{kind}: {note} (OK or Enter makes it)."
+msgstr "{kind}: {note}(확인 또는 Enter 키를 누르면 만들어집니다)."
+
+#: fission180/sketch_chamfer_ui.py
+msgid "Cut a corner off with a straight line: pick the Chamfer Type, click the corner (or its two lines), then drag the arrows or type the values; OK"
+msgstr "직선으로 코너 잘라내기: 모따기 유형을 선택하고 코너(또는 코너의 두 선)를 클릭한 다음, 화살표를 끌거나 값을 입력하고 확인을 클릭하세요"
+
+#: fission180/sketch_check.py
+msgid "Finish this chain of lines (the Line tool stays on)"
+msgstr "이어진 선 완료(선 도구는 켜진 상태로 유지)"
+
+#: fission180/sketch_check.py
+msgid "Finish this spline (the tool stays on)"
+msgstr "이 스플라인 완료(도구는 켜진 상태로 유지)"
+
+#: fission180/sketch_constrain_tools.py
+msgid "({added} of {count} added.)"
+msgstr "({count}개 중 {added}개 추가됨.)"
+
+#: fission180/sketch_constrain_tools.py
+msgid "({n} fixed.)"
+msgid_plural "({n} fixed.)"
+msgstr[0] "({n}개 고정됨.)"
+
+#: fission180/sketch_constrain_tools.py
+msgid "a circle"
+msgstr "원"
+
+#: fission180/sketch_constrain_tools.py
+msgid "a conic curve"
+msgstr "원추 곡선"
+
+#: fission180/sketch_constrain_tools.py
+msgid "a line"
+msgstr "선"
+
+#: fission180/sketch_constrain_tools.py
+msgid "a line and a circle have no size to share: click another circle or arc."
+msgstr "선과 원은 크기를 같게 할 수 없습니다. 다른 원이나 호를 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "a line and a circle have no size to share: click another line."
+msgstr "선과 원은 크기를 같게 할 수 없습니다. 다른 선을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "a point"
+msgstr "점"
+
+#: fission180/sketch_constrain_tools.py
+msgid "a point is picked: click the second point to line up with it."
+msgstr "점이 선택되어 있습니다. 줄을 맞출 두 번째 점을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "a projected line follows the part and cannot be turned. Click a sketch line."
+msgstr "투영된 선은 부품을 따라가므로 돌릴 수 없습니다. 스케치 선을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "a spline"
+msgstr "스플라인"
+
+#: fission180/sketch_constrain_tools.py
+msgid "an ellipse"
+msgstr "타원"
+
+#: fission180/sketch_constrain_tools.py
+msgid "an elliptical arc"
+msgstr "타원 호"
+
+#: fission180/sketch_constrain_tools.py
+msgid "both are fixed (an axis, the origin or projected geometry): neither can move"
+msgstr "둘 다 고정되어 있어(축, 원점 또는 투영된 형상) 어느 쪽도 움직일 수 없습니다"
+
+#: fission180/sketch_constrain_tools.py
+msgid "both points belong to {curve}: it would shrink to nothing."
+msgstr "두 점 모두 {curve}에 속합니다. 곡선의 크기가 0이 되어 없어집니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a circle, arc or ellipse."
+msgstr "원, 호 또는 타원을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a curve or point to fix it where it is (a fixed one: to free it)."
+msgstr "제자리에 고정할 곡선이나 점을 클릭하세요(고정된 것을 클릭하면 풀립니다)."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a line, circle or arc."
+msgstr "선, 원 또는 호를 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a line, or a point and then a second point."
+msgstr "선을 클릭하거나, 점을 클릭한 다음 두 번째 점을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a point, then the line or arc whose middle it goes to."
+msgstr "점을 클릭한 다음 그 점을 중간에 놓을 선이나 호를 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a point, then the point or curve it goes onto."
+msgstr "점을 클릭한 다음 그 점을 놓을 점이나 곡선을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a spline, then the curve it joins."
+msgstr "스플라인을 클릭한 다음 스플라인에 이어진 곡선을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the curve joined to it."
+msgstr "스플라인에 이어진 곡선을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the curve to touch it."
+msgstr "접하게 할 곡선을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the first curve."
+msgstr "첫 번째 곡선을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the first line or curve."
+msgstr "첫 번째 선이나 곡선을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_draw_tools.py
+msgid "click the first line."
+msgstr "첫 번째 선을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the first point, line, circle or arc."
+msgstr "첫 번째 점, 선, 원 또는 호를 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the line or arc whose middle the point goes to."
+msgstr "점을 중간에 놓을 선이나 호를 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the line to bring onto it."
+msgstr "그 선 위로 가져올 선을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the LINE to mirror about (a construction line or an axis)."
+msgstr "대칭의 기준이 될 선을 클릭하세요(보조선이나 축)."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the line to mirror about."
+msgstr "대칭의 기준이 될 선을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the line to turn."
+msgstr "돌릴 선을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the one to make the same size."
+msgstr "크기를 같게 할 항목을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the one to share its centre."
+msgstr "중심을 같게 할 항목을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the other one."
+msgstr "다른 항목을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the point or curve it goes onto."
+msgstr "점을 놓을 점이나 곡선을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the point to line up with it."
+msgstr "줄을 맞출 점을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the point to put at its middle."
+msgstr "그 중간에 놓을 점을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the point to put on that curve."
+msgstr "그 곡선 위에 놓을 점을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the spline joined to it."
+msgstr "곡선에 이어진 스플라인을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Coincident works on a point and another point or a curve: what was selected does not fit."
+msgstr "일치는 점과 다른 점 또는 곡선에 적용됩니다. 선택한 항목이 맞지 않습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Collinear works on two lines: what was selected does not fit."
+msgstr "동일선상은 두 선에 적용됩니다. 선택한 항목이 맞지 않습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Concentric works on two circles, arcs or ellipses: what was selected does not fit."
+msgstr "동심은 두 원, 호 또는 타원에 적용됩니다. 선택한 항목이 맞지 않습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Curvature works on a spline and the line, arc or spline it joins: what was selected does not fit."
+msgstr "곡률은 스플라인과 그 스플라인에 이어진 선, 호 또는 스플라인에 적용됩니다. 선택한 항목이 맞지 않습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Curvature: FreeCAD's sketch solver has no curvature (G2) constraint for a spline and a line (a spline of three control points cannot flatten at its end), so the two are made tangent (G1). A spline and a line join with matching curvature."
+msgstr "곡률: FreeCAD의 스케치 솔버에는 스플라인과 선의 곡률(G2) 구속조건이 없어(제어점이 3개인 스플라인은 끝을 평평하게 할 수 없음) 둘을 접선(G1)으로 만들었습니다. 스플라인과 선은 곡률이 맞게 이어집니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Curvature: FreeCAD's sketch solver has no curvature (G2) constraint for a spline and an arc, so the two are made tangent (G1). A spline and a line join with matching curvature."
+msgstr "곡률: FreeCAD의 스케치 솔버에는 스플라인과 호의 곡률(G2) 구속조건이 없어 둘을 접선(G1)으로 만들었습니다. 스플라인과 선은 곡률이 맞게 이어집니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Curvature: FreeCAD's sketch solver has no curvature (G2) constraint for a spline and another spline, so the two are made tangent (G1). A spline and a line join with matching curvature."
+msgstr "곡률: FreeCAD의 스케치 솔버에는 스플라인과 다른 스플라인의 곡률(G2) 구속조건이 없어 둘을 접선(G1)으로 만들었습니다. 스플라인과 선은 곡률이 맞게 이어집니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Equal works on two lines, or two circles or arcs: what was selected does not fit."
+msgstr "동일은 두 선 또는 두 원이나 호에 적용됩니다. 선택한 항목이 맞지 않습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Fix/Unfix works on curves and points of this sketch: what was selected does not fit."
+msgstr "고정/고정 해제는 이 스케치의 곡선과 점에 적용됩니다. 선택한 항목이 맞지 않습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Fix/Unfix: {curve} cannot be fixed: {reason}"
+msgstr "고정/고정 해제: 고정할 수 없습니다({curve}): {reason}"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Fix/Unfix: {curve} freed (no longer fixed)."
+msgstr "고정/고정 해제: 고정을 풀었습니다({curve}, 더 이상 고정되지 않음)."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Fix/Unfix: {fixed} fixed ({n} was fixed already)."
+msgid_plural "Fix/Unfix: {fixed} fixed ({n} were fixed already)."
+msgstr[0] "고정/고정 해제: {fixed}개를 고정했습니다(이미 고정된 항목: {n}개)."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Fix/Unfix: {n} thing freed (no longer fixed)."
+msgid_plural "Fix/Unfix: {n} things freed (no longer fixed)."
+msgstr[0] "고정/고정 해제: {n}개의 고정을 풀었습니다(더 이상 고정되지 않음)."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Horizontal/Vertical works on a line, or two points: what was selected does not fit."
+msgstr "수평/수직은 선 하나 또는 두 점에 적용됩니다. 선택한 항목이 맞지 않습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Horizontal/Vertical: the points are nearer to horizontal, but that does not fit (it conflicts with {culprits}): made vertical instead. Undo if that is not what you want."
+msgstr "수평/수직: 두 점은 수평에 더 가깝지만 맞지 않아({culprits}과(와) 충돌) 대신 수직으로 만들었습니다. 원하는 결과가 아니면 실행 취소하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Horizontal/Vertical: the points are nearer to horizontal, but that does not fit: made vertical instead. Undo if that is not what you want."
+msgstr "수평/수직: 두 점은 수평에 더 가깝지만 맞지 않아 대신 수직으로 만들었습니다. 원하는 결과가 아니면 실행 취소하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Horizontal/Vertical: the points are nearer to vertical, but that does not fit (it conflicts with {culprits}): made horizontal instead. Undo if that is not what you want."
+msgstr "수평/수직: 두 점은 수직에 더 가깝지만 맞지 않아({culprits}과(와) 충돌) 대신 수평으로 만들었습니다. 원하는 결과가 아니면 실행 취소하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Horizontal/Vertical: the points are nearer to vertical, but that does not fit: made horizontal instead. Undo if that is not what you want."
+msgstr "수평/수직: 두 점은 수직에 더 가깝지만 맞지 않아 대신 수평으로 만들었습니다. 원하는 결과가 아니면 실행 취소하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on a line, or two points"
+msgstr "선 하나 또는 두 점에 적용됩니다"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on a point and a line or arc"
+msgstr "점과 선 또는 호에 적용됩니다"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on a point and another point or a curve"
+msgstr "점과 다른 점 또는 곡선에 적용됩니다"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on curves and points of this sketch"
+msgstr "이 스케치의 곡선과 점에 적용됩니다"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two circles, arcs or ellipses"
+msgstr "두 원, 호 또는 타원에 적용됩니다"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two curves (at least one of them a circle, arc, ellipse or spline)"
+msgstr "두 곡선에 적용됩니다(하나 이상은 원, 호, 타원 또는 스플라인)"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two lines, or a line and a curve"
+msgstr "두 선 또는 선과 곡선에 적용됩니다"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two lines, or two circles or arcs"
+msgstr "두 선 또는 두 원이나 호에 적용됩니다"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two points, two lines, two circles or two arcs, then the line to mirror about"
+msgstr "두 점, 두 선, 두 원 또는 두 호와 대칭의 기준이 될 선에 적용됩니다"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Midpoint works on a point and a line or arc: what was selected does not fit."
+msgstr "중간점은 점과 선 또는 호에 적용됩니다. 선택한 항목이 맞지 않습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "nothing there."
+msgstr "그곳에는 아무것도 없습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Parallel works on two lines: what was selected does not fit."
+msgstr "평행은 두 선에 적용됩니다. 선택한 항목이 맞지 않습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Perpendicular works on two lines, or a line and a curve: what was selected does not fit."
+msgstr "직각은 두 선 또는 선과 곡선에 적용됩니다. 선택한 항목이 맞지 않습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Symmetry works on two points, two lines, two circles or two arcs, then the line to mirror about: what was selected does not fit."
+msgstr "대칭은 두 점, 두 선, 두 원 또는 두 호와 대칭의 기준이 될 선에 적용됩니다. 선택한 항목이 맞지 않습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Tangent works on two curves (at least one of them a circle, arc, ellipse or spline): what was selected does not fit."
+msgstr "접선은 두 곡선에 적용됩니다(하나 이상은 원, 호, 타원 또는 스플라인). 선택한 항목이 맞지 않습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Tangent: a spline can only be made tangent at one of its ends (FreeCAD's sketch solver has no tangency along a spline): its nearest end was joined to {curve} and made tangent there."
+msgstr "접선: 스플라인은 한쪽 끝에서만 접선으로 만들 수 있습니다(FreeCAD의 스케치 솔버는 스플라인 중간의 접선을 지원하지 않음). 가장 가까운 끝을 {curve}에 잇고 그곳에서 접선으로 만들었습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "that is a circle"
+msgstr "선택한 항목은 원입니다"
+
+#: fission180/sketch_constrain_tools.py
+msgid "that is a conic curve"
+msgstr "선택한 항목은 원추 곡선입니다"
+
+#: fission180/sketch_constrain_tools.py
+msgid "that is a curve"
+msgstr "선택한 항목은 곡선입니다"
+
+#: fission180/sketch_constrain_tools.py
+msgid "that is an ellipse"
+msgstr "선택한 항목은 타원입니다"
+
+#: fission180/sketch_constrain_tools.py
+msgid "that is an elliptical arc"
+msgstr "선택한 항목은 타원 호입니다"
+
+#: fission180/sketch_constrain_tools.py
+msgid "that one is picked already."
+msgstr "그 항목은 이미 선택되어 있습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "that point belongs to the curve itself."
+msgstr "그 점은 이 곡선 자체의 점입니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "that spline has no end to make tangent."
+msgstr "그 스플라인에는 접선으로 만들 끝이 없습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "the axes are horizontal and vertical already. Click a line or a point."
+msgstr "축은 이미 수평과 수직입니다. 선이나 점을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "the axes, the origin and projected geometry are always fixed."
+msgstr "축, 원점, 투영된 형상은 항상 고정되어 있습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "the centre of {curve}"
+msgstr "{curve}의 중심"
+
+#: fission180/sketch_constrain_tools.py
+msgid "The constraint works on two curves: what was selected does not fit."
+msgstr "이 구속조건은 두 곡선에 적용됩니다. 선택한 항목이 맞지 않습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "the end of {curve}"
+msgstr "{curve}의 끝점"
+
+#: fission180/sketch_constrain_tools.py
+msgid "the line to mirror about cannot be one of the two mirrored."
+msgstr "대칭의 기준이 될 선은 대칭으로 만들 두 항목 중 하나일 수 없습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "the point cannot reach the arc's middle"
+msgstr "점이 호의 중간에 닿을 수 없습니다"
+
+#: fission180/sketch_constrain_tools.py
+msgid "the point of {curve}"
+msgstr "{curve}의 점"
+
+#: fission180/sketch_constrain_tools.py
+msgid "the second must be the same kind of thing as the first ({kind})."
+msgstr "두 번째 항목은 첫 번째와 같은 종류여야 합니다({kind})."
+
+#: fission180/sketch_constrain_tools.py
+msgid "the spline's control points are not shown"
+msgstr "스플라인의 제어점이 표시되어 있지 않습니다"
+
+#: fission180/sketch_constrain_tools.py
+msgid "the start of {curve}"
+msgstr "{curve}의 시작점"
+
+#: fission180/sketch_constrain_tools.py
+msgid "two curves cannot be made coincident: click a point to put on the curve."
+msgstr "두 곡선은 일치시킬 수 없습니다. 곡선 위에 놓을 점을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "two lines cannot be tangent (Collinear puts them on one line). Click a circle, arc or spline."
+msgstr "두 선은 접선으로 만들 수 없습니다(동일선상은 두 선을 한 직선 위에 놓습니다). 원, 호 또는 스플라인을 클릭하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "{curves} would shrink to nothing"
+msgid_plural "{curves} would shrink to nothing"
+msgstr[0] "{curves}의 크기가 0이 되어 없어집니다"
+
+#: fission180/sketch_constrain_tools.py
+msgid "{curve} and {other} must share an end point to be perpendicular there: join them first (Coincident)."
+msgstr "{curve}, {other}: 끝점을 공유해야 그곳에서 직각으로 만들 수 있습니다. 먼저 둘을 이으세요(일치)."
+
+#: fission180/sketch_constrain_tools.py
+msgid "{point} lies on the line to mirror about, so it is its own mirror image. To make two points meet use Coincident."
+msgstr "{point} 위치가 대칭의 기준이 될 선 위에 있어 자기 자신과 대칭입니다. 두 점을 만나게 하려면 일치를 사용하세요."
+
+#: fission180/sketch_constrain_tools.py
+msgid "{title}: could not be added ({error})."
+msgstr "{title}: 추가하지 못했습니다({error})."
+
+#: fission180/sketch_constrain_tools.py
+msgid "{title}: could not be added here."
+msgstr "{title}: 여기에 추가하지 못했습니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "{title}: not added, both points would come to lie on one spot of the line to mirror about. To make two points meet use Coincident."
+msgstr "{title}: 추가하지 않았습니다. 두 점이 대칭의 기준이 될 선의 한 곳에 겹치게 됩니다. 두 점을 만나게 하려면 일치를 사용하세요."
+
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, it is so already."
+msgstr "{title}: 추가하지 않았습니다. 이미 그런 상태입니다."
+
+#: fission180/sketch_constrain_tools.py
+msgid "{title}: not added, {reason}"
+msgstr "{title}: 추가하지 않았습니다. {reason}"
+
+#: fission180/sketch_constrain_tools.py
+msgid "{title}: not added, {reason}."
+msgstr "{title}: 추가하지 않았습니다. {reason}."
+
+#: fission180/sketch_curvature_ui.py
+msgid "CURVATURE DISPLAY"
+msgstr "곡률 표시"
+
+#: fission180/sketch_curvature_ui.py
+#: fission180/surface_analysis_ui.py
+msgctxt "how close the lines of a comb stand"
+msgid "Density"
+msgstr "밀도"
+
+#: fission180/sketch_curvature_ui.py
+#: fission180/surface_analysis_ui.py
+msgctxt "how long the lines or how strong the colours are"
+msgid "Scale"
+msgstr "배율"
+
+#: fission180/sketch_curvature_ui.py
+msgid "Show or hide the curvature comb of the spline (right-click it in the sketch)"
+msgstr "스플라인의 곡률 콤 표시 또는 숨기기(스케치에서 스플라인을 마우스 오른쪽 버튼으로 클릭)"
+
+#: fission180/sketch_curvature_ui.py
+msgid "Toggle Curvature Display"
+msgstr "곡률 표시 전환"
+
+#: fission180/sketch_curvature_ui.py
+msgid "Toggle Curvature Display: right-click a spline in the sketch."
+msgstr "곡률 표시 전환: 스케치에서 스플라인을 마우스 오른쪽 버튼으로 클릭하세요."
+
+#: fission180/sketch_curve_picks.py
+msgid "Delete Sketch Curves"
+msgstr "스케치 곡선 삭제"
+
+#: fission180/sketch_dimension_tool.py
+msgid "a conic curve has no dimension of its own here"
+msgstr "여기서는 원추 곡선 자체에 치수를 매길 수 없습니다"
+
+#: fission180/sketch_dimension_tool.py
+msgid "a dimension cannot be 0 (Fusion refuses it too). To make them meet use Coincident; to line them up Horizontal/Vertical or Collinear."
+msgstr "치수는 0일 수 없습니다(Fusion에서도 허용하지 않음). 만나게 하려면 일치를, 줄을 맞추려면 수평/수직 또는 동일선상을 사용하세요."
+
+#: fission180/sketch_dimension_tool.py
+msgid "a spline has no dimension of its own here"
+msgstr "여기서는 스플라인 자체에 치수를 매길 수 없습니다"
+
+#: fission180/sketch_dimension_tool.py
+msgid "a {curve} has no dimension of its own here"
+msgstr "여기서는 {curve} 자체에 치수를 매길 수 없습니다"
+
+#: fission180/sketch_dimension_tool.py
+msgid "Aligned: pick a line or two points first; the dimension that follows the pointer can then be made aligned."
+msgstr "정렬: 먼저 선이나 두 점을 선택하세요. 그러면 포인터를 따라오는 치수를 정렬 치수로 바꿀 수 있습니다."
+
+#: fission180/sketch_dimension_tool.py
+msgid "an ellipse has no dimension of its own here"
+msgstr "여기서는 타원 자체에 치수를 매길 수 없습니다"
+
+#: fission180/sketch_dimension_tool.py
+msgid "an elliptical arc has no dimension of its own here"
+msgstr "여기서는 타원 호 자체에 치수를 매길 수 없습니다"
+
+#: fission180/sketch_dimension_tool.py
+msgid "both lines are axes: pick a sketch line or a projected edge."
+msgstr "두 선이 모두 축입니다. 스케치 선이나 투영된 모서리를 선택하세요."
+
+#: fission180/sketch_dimension_tool.py
+msgid "click a line, circle, arc or point to dimension."
+msgstr "치수를 매길 선, 원, 호 또는 점을 클릭하세요."
+
+#: fission180/sketch_dimension_tool.py
+msgid "click the point or line to measure from the axis."
+msgstr "축에서 잴 점이나 선을 클릭하세요."
+
+#: fission180/sketch_dimension_tool.py
+msgid "click the point or line to measure to."
+msgstr "치수를 잴 점이나 선을 클릭하세요."
+
+#: fission180/sketch_dimension_tool.py
+msgid "click the second point or line (or an empty spot: from the origin)."
+msgstr "두 번째 점이나 선을 클릭하세요(빈 곳을 클릭하면 원점에서 잽니다)."
+
+#: fission180/sketch_dimension_tool.py
+msgid "click to place the dimension."
+msgstr "치수를 놓을 위치를 클릭하세요."
+
+#: fission180/sketch_dimension_tool.py
+msgid "curve"
+msgstr "곡선"
+
+#: fission180/sketch_dimension_tool.py
+msgid "diameter {size}"
+msgstr "지름 {size}"
+
+#: fission180/sketch_dimension_tool.py
+msgid "diameter {size} (to the centerline)"
+msgstr "지름 {size}(중심선까지)"
+
+#: fission180/sketch_dimension_tool.py
+msgid "Horizontal: pick a line or two points first; the dimension that follows the pointer can then be made horizontal."
+msgstr "수평: 먼저 선이나 두 점을 선택하세요. 그러면 포인터를 따라오는 치수를 수평 치수로 바꿀 수 있습니다."
+
+#: fission180/sketch_dimension_tool.py
+msgid "not added: {reason}. The sketch is as it was."
+msgstr "추가하지 않았습니다: {reason}. 스케치는 이전 그대로입니다."
+
+#: fission180/sketch_dimension_tool.py
+msgid "other dimensions and constraints"
+msgstr "다른 치수 및 구속조건"
+
+#: fission180/sketch_dimension_tool.py
+msgid "radius {size}"
+msgstr "반지름 {size}"
+
+#: fission180/sketch_dimension_tool.py
+msgid "Right-click: Aligned, Horizontal or Vertical."
+msgstr "마우스 오른쪽 버튼으로 클릭: 정렬, 수평 또는 수직."
+
+#: fission180/sketch_dimension_tool.py
+msgid "that cannot be dimensioned."
+msgstr "그 항목에는 치수를 매길 수 없습니다."
+
+#: fission180/sketch_dimension_tool.py
+msgid "that point is on the line"
+msgstr "그 점은 선 위에 있습니다"
+
+#: fission180/sketch_dimension_tool.py
+msgid "the lines run the same way"
+msgstr "두 선의 방향이 같습니다"
+
+#: fission180/sketch_dimension_tool.py
+msgid "the point is on the centerline"
+msgstr "점이 중심선 위에 있습니다"
+
+#: fission180/sketch_dimension_tool.py
+msgid "the sketch does not solve with it"
+msgstr "이 치수로는 스케치를 풀 수 없습니다"
+
+#: fission180/sketch_dimension_tool.py
+msgid "the two circles are the same size"
+msgstr "두 원의 크기가 같습니다"
+
+#: fission180/sketch_dimension_tool.py
+msgid "these lines cannot be dimensioned to each other."
+msgstr "이 선들 사이에는 치수를 매길 수 없습니다."
+
+#: fission180/sketch_dimension_tool.py
+msgid "these two are at the same place"
+msgstr "두 항목이 같은 위치에 있습니다"
+
+#: fission180/sketch_dimension_tool.py
+msgid "these two cannot be dimensioned to each other."
+msgstr "이 두 항목 사이에는 치수를 매길 수 없습니다."
+
+#: fission180/sketch_dimension_tool.py
+msgid "they are lined up that way already"
+msgstr "이미 그 방향으로 줄이 맞춰져 있습니다"
+
+#: fission180/sketch_dimension_tool.py
+#: fission180/sketch_marking.py
+#: fission180/sketch_tools_ui.py
+msgid "Toggle Driven"
+msgstr "참조 치수 전환"
+
+#: fission180/sketch_dimension_tool.py
+msgid "Toggle Driven: could not be changed ({reason})."
+msgstr "참조 치수 전환: 변경하지 못했습니다({reason})."
+
+#: fission180/sketch_dimension_tool.py
+msgid "Vertical: pick a line or two points first; the dimension that follows the pointer can then be made vertical."
+msgstr "수직: 먼저 선이나 두 점을 선택하세요. 그러면 포인터를 따라오는 치수를 수직 치수로 바꿀 수 있습니다."
+
+#: fission180/sketch_dimension_tool.py
+msgid "{direction}: pick a line or two points first; the dimension that follows the pointer can then be made {direction_word}."
+msgstr "{direction}: 먼저 선이나 두 점을 선택하세요. 그러면 포인터를 따라오는 치수를 {direction_word} 치수로 바꿀 수 있습니다."
+
+#: fission180/sketch_dimension_tool.py
+msgid "{direction}: the two points are lined up that way already (it would be 0)."
+msgstr "{direction}: 두 점은 이미 그 방향으로 줄이 맞춰져 있습니다(값이 0이 됩니다)."
+
+#: fission180/sketch_dimension_tool.py
+msgid "{edge} of the part was projected into the sketch (purple): click it to dimension to it."
+msgstr "부품의 모서리({edge})를 스케치에 투영했습니다(보라색). 치수를 매기려면 클릭하세요."
+
+#: fission180/sketch_dimension_tool.py
+msgid "{size} (between the circles)"
+msgstr "{size}(두 원 사이)"
+
+#: fission180/sketch_dimension_tool.py
+msgid "{size} (horizontal)"
+msgstr "{size}(수평)"
+
+#: fission180/sketch_dimension_tool.py
+msgid "{size} (vertical)"
+msgstr "{size}(수직)"
+
+#: fission180/sketch_draw.py
+msgid "Not a number: {typed}"
+msgstr "숫자가 아닙니다: {typed}"
+
+#: fission180/sketch_draw.py
+msgid "That cannot be used."
+msgstr "사용할 수 없는 항목입니다."
+
+#: fission180/sketch_draw.py
+msgid "that shape could not be made. Nothing was added: try other points."
+msgstr "그 도형을 만들지 못했습니다. 추가된 내용이 없습니다. 다른 점을 사용해 보세요."
+
+#: fission180/sketch_draw.py
+msgid "The value must be at least {least}."
+msgstr "값은 {least} 이상이어야 합니다."
+
+#: fission180/sketch_draw.py
+msgid "The value must be at most {most}."
+msgstr "값은 {most} 이하여야 합니다."
+
+#: fission180/sketch_draw.py
+msgid "{tool} works inside a sketch: click Create Sketch (or edit a sketch) first."
+msgstr "“{tool}” 명령은 스케치 안에서 사용할 수 있습니다. 먼저 스케치 만들기를 클릭하거나 스케치를 편집하세요."
+
+#: fission180/sketch_draw.py
+msgid "{tool}: the sketch is not ready yet, try again."
+msgstr "{tool}: 스케치가 아직 준비되지 않았습니다. 다시 시도하세요."
+
+#: fission180/sketch_draw_core.py
+msgid "a line of no length"
+msgstr "길이가 0인 선"
+
+#: fission180/sketch_draw_core.py
+#: fission180/sketch_polygon.py
+msgid "a polygon needs at least 3 sides"
+msgstr "다각형에는 변이 3개 이상 필요합니다"
+
+#: fission180/sketch_draw_core.py
+msgid "rho must be between 0 and 1"
+msgstr "rho는 0에서 1 사이여야 합니다"
+
+#: fission180/sketch_draw_tools.py
+msgid "click a point the slot's centre arc passes through."
+msgstr "슬롯의 중심 호가 지날 점을 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "click its end."
+msgstr "끝점을 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "click near the circle you want (each gap between the lines has one)."
+msgstr "원하는 원 가까이를 클릭하세요(선 사이의 공간마다 원이 하나씩 있습니다)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click on the side the circle goes (or type the radius, Enter)."
+msgstr "원을 놓을 쪽을 클릭하세요(또는 반지름을 입력하고 Enter 키 누르기)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click one end of an edge."
+msgstr "변의 한쪽 끝을 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "click one end of the diameter."
+msgstr "지름의 한쪽 끝을 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "click one end of the slot."
+msgstr "슬롯의 한쪽 끝을 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the apex (where the curve's end directions meet)."
+msgstr "정점(곡선 양 끝의 방향이 만나는 점)을 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the arc's end (or type the radius, Enter)."
+msgstr "호의 끝점을 클릭하세요(또는 반지름을 입력하고 Enter 키 누르기)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the centre of one end (or type the length, Tab, the angle, Enter)."
+msgstr "한쪽 끝의 중심을 클릭하세요(또는 길이, Tab 키, 각도, Enter 키를 차례로 입력)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the centre of one end."
+msgstr "한쪽 끝의 중심을 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the centre of the other end (or type the length, Tab, the angle, Enter)."
+msgstr "다른 쪽 끝의 중심을 클릭하세요(또는 길이, Tab 키, 각도, Enter 키를 차례로 입력)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the centre of the other end."
+msgstr "다른 쪽 끝의 중심을 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the end (or type the length, Tab, the angle, Enter)."
+msgstr "끝점을 클릭하세요(또는 길이, Tab 키, 각도, Enter 키를 차례로 입력)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the end of a line or arc to start from."
+msgstr "시작할 선이나 호의 끝을 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the first corner."
+msgstr "첫 번째 꼭짓점을 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the middle of the line."
+msgstr "선의 중간을 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the middle of the slot."
+msgstr "슬롯의 가운데를 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the other end (or type the diameter, Enter)."
+msgstr "다른 쪽 끝을 클릭하세요(또는 지름을 입력하고 Enter 키 누르기)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the other end (or type the length, Tab, the angle, Enter)."
+msgstr "다른 쪽 끝을 클릭하세요(또는 길이, Tab 키, 각도, Enter 키를 차례로 입력)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the second corner (or type the length, Tab, the angle, Enter)."
+msgstr "두 번째 꼭짓점을 클릭하세요(또는 길이, Tab 키, 각도, Enter 키를 차례로 입력)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the second line."
+msgstr "두 번째 선을 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the side the polygon goes to (U / J or type the number of sides)."
+msgstr "다각형을 놓을 쪽을 클릭하세요(변의 수는 U / J 키를 누르거나 입력)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the start of the curve."
+msgstr "곡선의 시작점을 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the third line."
+msgstr "세 번째 선을 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "click to set the width (or type it, Enter)."
+msgstr "클릭해 너비를 설정하세요(또는 너비를 입력하고 Enter 키 누르기)."
+
+#: fission180/sketch_draw_tools.py
+msgid "Conic Curve: the apex must be off the line from start to end."
+msgstr "원추 곡선: 정점은 시작점과 끝점을 잇는 선에서 벗어나야 합니다."
+
+#: fission180/sketch_draw_tools.py
+msgid "move the pointer off the line it goes on from: that is the arc's side."
+msgstr "포인터를 이어질 선에서 떨어진 곳으로 움직이세요. 그쪽에 호가 그려집니다."
+
+#: fission180/sketch_draw_tools.py
+msgid "move the pointer the way it should go, then press Enter or click."
+msgstr "원하는 방향으로 포인터를 움직인 다음 Enter 키를 누르거나 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "move to shape it (rho), click or press Enter (or type rho between 0 and 1)."
+msgstr "마우스를 움직여 모양(rho)을 정하고 클릭하거나 Enter 키를 누르세요(또는 0에서 1 사이의 rho 입력)."
+
+#: fission180/sketch_draw_tools.py
+msgid "no arc there"
+msgstr "그곳에는 호를 만들 수 없습니다"
+
+#: fission180/sketch_draw_tools.py
+msgid "Rho"
+msgstr "Rho"
+
+#: fission180/sketch_draw_tools.py
+msgid "Sides"
+msgstr "변의 수"
+
+#: fission180/sketch_draw_tools.py
+msgid "Tangent Arc: click the end point of a line or an arc."
+msgstr "접선 호: 선이나 호의 끝점을 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "that polygon is there already."
+msgstr "그 다각형은 이미 있습니다."
+
+#: fission180/sketch_draw_tools.py
+msgid "Three Point Arc Slot: the slot is too wide for its arc."
+msgstr "3점 호 슬롯: 슬롯이 호에 비해 너무 넓습니다."
+
+#: fission180/sketch_draw_tools.py
+msgid "Three Point Arc Slot: the three points are in a line; click off it."
+msgstr "3점 호 슬롯: 세 점이 한 직선 위에 있습니다. 직선을 벗어난 곳을 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "{tool}: click a line."
+msgstr "{tool}: 선을 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "{tool}: no circle touches those lines there."
+msgstr "{tool}: 그곳에는 이 선들에 접하는 원이 없습니다."
+
+#: fission180/sketch_draw_tools.py
+msgid "{tool}: that line is picked already; click another one."
+msgstr "{tool}: 그 선은 이미 선택되어 있습니다. 다른 선을 클릭하세요."
+
+#: fission180/sketch_draw_tools.py
+msgid "{tool}: the slot is too short for that width."
+msgstr "{tool}: 슬롯이 그 너비에 비해 너무 짧습니다."
+
+#: fission180/sketch_draw_ui.py
+msgid "A circle across two points: click both ends of the diameter"
+msgstr "두 점으로 그리는 원: 지름의 양 끝을 클릭하세요"
+
+#: fission180/sketch_draw_ui.py
+msgid "A circle touching three lines: click them, then click near the circle you want"
+msgstr "세 선에 접하는 원: 세 선을 클릭한 다음 원하는 원 가까이를 클릭하세요"
+
+#: fission180/sketch_draw_ui.py
+msgid "A circle touching two lines: click the lines, then the side (or type the radius)"
+msgstr "두 선에 접하는 원: 선을 클릭한 다음 원을 놓을 쪽을 클릭하세요(또는 반지름 입력)"
+
+#: fission180/sketch_draw_ui.py
+msgid "A conic curve: click the start, the end and the apex, then shape it with rho"
+msgstr "원추 곡선: 시작점, 끝점, 정점을 클릭한 다음 rho로 모양을 정하세요"
+
+#: fission180/sketch_draw_ui.py
+msgid "A curved slot: click both end centres, a point on its centre arc, then the width"
+msgstr "굽은 슬롯: 양 끝의 중심, 중심 호 위의 점, 너비를 차례로 클릭하세요"
+
+#: fission180/sketch_draw_ui.py
+msgid "A line drawn out both ways from its middle: click the middle, then an end (or type the length and angle)"
+msgstr "중간에서 양쪽으로 그리는 선: 중간을 클릭한 다음 끝을 클릭하세요(또는 길이와 각도 입력)"
+
+#: fission180/sketch_draw_ui.py
+msgid "A polygon from one edge: click the edge's two ends, then the side it goes to"
+msgstr "한 변에서 그리는 다각형: 변의 양 끝을 클릭한 다음 다각형을 놓을 쪽을 클릭하세요"
+
+#: fission180/sketch_draw_ui.py
+msgid "A rectangle at any angle: click two corners (one side), then the width (or type the length, angle and width)"
+msgstr "원하는 각도의 직사각형: 두 꼭짓점(한 변)을 클릭한 다음 너비를 클릭하세요(또는 길이, 각도, 너비 입력)"
+
+#: fission180/sketch_draw_ui.py
+msgid "A slot around its middle: click the middle, then one end's centre, then the width"
+msgstr "가운데를 기준으로 그리는 슬롯: 가운데, 한쪽 끝의 중심, 너비를 차례로 클릭하세요"
+
+#: fission180/sketch_draw_ui.py
+msgid "A slot from its overall length: click both ends, then the width"
+msgstr "전체 길이로 그리는 슬롯: 양 끝을 클릭한 다음 너비를 클릭하세요"
+
+#: fission180/sketch_draw_ui.py
+msgid "A slot from the centres of its ends: click both centres, then the width"
+msgstr "양 끝의 중심으로 그리는 슬롯: 두 중심을 클릭한 다음 너비를 클릭하세요"
+
+#: fission180/sketch_draw_ui.py
+msgid "An arc that continues a line or arc smoothly: click its end, then the arc's end"
+msgstr "선이나 호에서 매끄럽게 이어지는 호: 선이나 호의 끝을 클릭한 다음 호의 끝점을 클릭하세요"
+
+#: fission180/sketch_draw_ui.py
+msgid "Break a curve where other curves cross it: click it"
+msgstr "다른 곡선이 교차하는 곳에서 곡선 끊기: 곡선을 클릭하세요"
+
+#: fission180/sketch_draw_ui.py
+msgid "Extend a line or arc to the next curve it meets: click near its end"
+msgstr "선이나 호를 다음에 만나는 곡선까지 연장: 끝 가까이를 클릭하세요"
+
+#: fission180/sketch_draw_ui.py
+msgid "Give two circles, arcs or ellipses the same centre: click them"
+msgstr "원, 호, 타원 두 개의 중심을 같게 하기: 두 곡선을 클릭하세요"
+
+#: fission180/sketch_draw_ui.py
+msgid "Join a spline smoothly to a curve (curvature): click the spline, then the curve"
+msgstr "스플라인을 곡선에 매끄럽게(곡률 연속) 잇기: 스플라인을 클릭한 다음 곡선을 클릭하세요"
+
+#: fission180/sketch_draw_ui.py
+msgid "Project sketch curves or edges onto faces of the part (as 3D curves)"
+msgstr "스케치 곡선이나 모서리를 부품의 면에 투영(3D 곡선)"
+
+#: fission180/sketch_draw_ui.py
+msgid "Put a point at the middle of a line or arc: click the point, then the line"
+msgstr "선이나 호의 중간에 점 놓기: 점을 클릭한 다음 선을 클릭하세요"
+
+#: fission180/sketch_draw_ui.py
+msgid "Put two lines on one line: click them"
+msgstr "두 선을 한 직선 위에 놓기: 두 선을 클릭하세요"
+
+#: fission180/sketch_draw_ui.py
+msgid "Remove the piece of a curve between the curves crossing it: click it, or press and drag across several (T)"
+msgstr "교차하는 곡선 사이의 곡선 조각 제거: 조각을 클릭하거나, 누른 채 여러 조각을 가로질러 끌어 놓으세요(T)"
+
+#: fission180/sketch_draw_ui.py
+msgid "The outline a body sweeps when it is spun about an axis, as curves of the sketch"
+msgstr "바디가 축을 중심으로 돌 때 휩쓰는 외형을 스케치 곡선으로 만들기"
+
+#: fission180/sketch_explain_core.py
+msgid "Broken constraint {numbers}"
+msgid_plural "Broken constraints {numbers}"
+msgstr[0] "손상된 구속조건 {numbers}"
+
+#: fission180/sketch_explain_core.py
+msgid "Broken constraints"
+msgstr "손상된 구속조건"
+
+#: fission180/sketch_explain_core.py
+msgid "Conflicting constraint {numbers}"
+msgid_plural "Conflicting constraints {numbers}"
+msgstr[0] "충돌하는 구속조건 {numbers}"
+
+#: fission180/sketch_explain_core.py
+msgid "Conflicting constraints"
+msgstr "충돌하는 구속조건"
+
+#: fission180/sketch_explain_core.py
+#: fission180/surface_ui.py
+msgid "Curve {number}"
+msgstr "곡선 {number}"
+
+#: fission180/sketch_explain_core.py
+msgid "dimension"
+msgstr "치수"
+
+#: fission180/sketch_explain_core.py
+msgid "Elliptical Arc"
+msgstr "타원 호"
+
+#: fission180/sketch_explain_core.py
+#: fission180/timeline_core.py
+msgid "Fully constrained"
+msgstr "완전 구속됨"
+
+#: fission180/sketch_explain_core.py
+msgid "its diameter {name} of {curve} would be {value} mm, and a size must be more than 0"
+msgstr "{curve}의 지름 {name} 값이 {value} mm가 되는데, 크기는 0보다 커야 합니다"
+
+#: fission180/sketch_explain_core.py
+msgid "its dimension {name} of {curve} would be {value} mm, and a size must be more than 0"
+msgstr "{curve}의 치수 {name} 값이 {value} mm가 되는데, 크기는 0보다 커야 합니다"
+
+#: fission180/sketch_explain_core.py
+msgid "its radius {name} of {curve} would be {value} mm, and a size must be more than 0"
+msgstr "{curve}의 반지름 {name} 값이 {value} mm가 되는데, 크기는 0보다 커야 합니다"
+
+#: fission180/sketch_explain_core.py
+msgid "its {size} would be {value} mm, and a size must be more than 0"
+msgstr "{size} 값이 {value} mm가 되는데, 크기는 0보다 커야 합니다"
+
+#: fission180/sketch_explain_core.py
+msgid "Not changed: with {change}, {step} would break: {reason}."
+msgstr "변경하지 않았습니다. {change} 값을 적용하면 “{step}” 단계에 오류가 생깁니다: {reason}."
+
+#: fission180/sketch_explain_core.py
+msgid "Partly redundant constraint {numbers}"
+msgid_plural "Partly redundant constraints {numbers}"
+msgstr[0] "부분적으로 중복된 구속조건 {numbers}"
+
+#: fission180/sketch_explain_core.py
+msgid "Partly redundant constraints"
+msgstr "부분적으로 중복된 구속조건"
+
+#: fission180/sketch_explain_core.py
+msgid "Projected Curve {number}"
+msgstr "투영된 곡선 {number}"
+
+#: fission180/sketch_explain_core.py
+msgid "Redundant constraint {numbers}"
+msgid_plural "Redundant constraints {numbers}"
+msgstr[0] "중복된 구속조건 {numbers}"
+
+#: fission180/sketch_explain_core.py
+msgid "Redundant constraints"
+msgstr "중복된 구속조건"
+
+#: fission180/sketch_explain_core.py
+msgid "Refraction"
+msgstr "굴절"
+
+#: fission180/sketch_explain_core.py
+msgid "That size is already set by other dimensions: added as a driven dimension (it shows the size, it does not change it)."
+msgstr "이 크기는 다른 치수로 이미 정해져 있어 참조 치수로 추가했습니다(크기를 표시할 뿐 변경하지 않습니다)."
+
+#: fission180/sketch_explain_core.py
+msgid "That size is already set by {culprits} (highlighted in the sketch): added as a driven dimension (it shows the size, it does not change it)."
+msgstr "이 크기는 {culprits}에 의해 이미 정해져 있어(스케치에서 강조 표시됨) 참조 치수로 추가했습니다(크기를 표시할 뿐 변경하지 않습니다)."
+
+#: fission180/sketch_explain_core.py
+msgid "That size is already set by {culprits}, among others, (highlighted in the sketch): added as a driven dimension (it shows the size, it does not change it)."
+msgstr "이 크기는 {culprits} 등에 의해 이미 정해져 있어(스케치에서 강조 표시됨) 참조 치수로 추가했습니다(크기를 표시할 뿐 변경하지 않습니다)."
+
+#: fission180/sketch_explain_core.py
+#: fission180/sketch_mode.py
+msgid "That value does not fit the other dimensions and constraints of the sketch."
+msgstr "이 값은 스케치의 다른 치수 및 구속조건과 맞지 않습니다."
+
+#: fission180/sketch_explain_core.py
+msgid "That value does not fit: it conflicts with {culprits} (highlighted in the sketch)."
+msgstr "이 값은 맞지 않습니다. 다음 항목과 충돌합니다: {culprits}(스케치에서 강조 표시됨)."
+
+#: fission180/sketch_explain_core.py
+msgid "the shape of a curve"
+msgstr "곡선의 형상"
+
+#: fission180/sketch_explain_core.py
+msgid "the shape of {curve}"
+msgstr "{curve}의 형상"
+
+#: fission180/sketch_explain_core.py
+msgid "The solver found no solution"
+msgstr "솔버가 해를 찾지 못했습니다"
+
+#: fission180/sketch_explain_core.py
+msgid "the Symmetry about a line"
+msgstr "선 기준 대칭"
+
+#: fission180/sketch_explain_core.py
+msgid "the Symmetry about {line}"
+msgstr "{line} 기준 대칭"
+
+#: fission180/sketch_explain_core.py
+msgid "the X axis"
+msgstr "X축"
+
+#: fission180/sketch_explain_core.py
+msgid "the Y axis"
+msgstr "Y축"
+
+#: fission180/sketch_explain_core.py
+msgid "the {constraint}"
+msgstr "{constraint} 구속조건"
+
+#: fission180/sketch_explain_core.py
+msgid "the {constraint} between {curves} and {last}"
+msgstr "{curves}, {last} 사이의 {constraint} 구속조건"
+
+#: fission180/sketch_explain_core.py
+msgid "the {constraint} on {curve}"
+msgstr "{curve}의 {constraint} 구속조건"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} angle"
+msgstr "각도 {value}"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} angle '{name}'"
+msgstr "각도 {value}(“{name}”)"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} diameter"
+msgstr "지름 {value}"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} diameter '{name}'"
+msgstr "지름 {value}(“{name}”)"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} dimension"
+msgstr "치수 {value}"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} dimension '{name}'"
+msgstr "치수 {value}(“{name}”)"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} radius"
+msgstr "반지름 {value}"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} radius '{name}'"
+msgstr "반지름 {value}(“{name}”)"
+
+#: fission180/sketch_explain_core.py
+msgctxt "of a spline's control point"
+msgid "Weight"
+msgstr "가중치"
+
+#: fission180/sketch_explain_core.py
+msgid "what holds a pattern's, an offset's or a text frame's curves in place"
+msgstr "패턴, 오프셋 또는 텍스트 프레임의 곡선을 제자리에 잡아 두는 구속"
+
+#: fission180/sketch_explain_core.py
+msgid "{names} and {n} Coincident"
+msgid_plural "{names} and {n} Coincidents"
+msgstr[0] "{names} 및 일치 구속조건 {n}개"
+
+#: fission180/sketch_explain_core.py
+msgid "{names} and {n} more"
+msgid_plural "{names} and {n} more"
+msgstr[0] "{names} 외 {n}개"
+
+#: fission180/sketch_explain_core.py
+msgid "{n} left to define"
+msgid_plural "{n} left to define"
+msgstr[0] "정의할 항목 {n}개 남음"
+
+#: fission180/sketch_explain_core.py
+msgid "{n} more step would break too."
+msgid_plural "{n} more steps would break too."
+msgstr[0] "단계 {n}개에도 오류가 생깁니다."
+
+#: fission180/sketch_explain_core.py
+msgid "{step} would break too."
+msgstr "“{step}” 단계에도 오류가 생깁니다."
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, it cannot be met together with the other constraints on these curves ({constraints}; highlighted in the sketch)."
+msgstr "{title}: 추가하지 않았습니다. 이 곡선에 있는 다른 구속조건과 함께 만족할 수 없습니다({constraints}, 스케치에서 강조 표시됨)."
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, it conflicts with {culprits} (highlighted in the sketch)."
+msgstr "{title}: 추가하지 않았습니다. 다음 항목과 충돌합니다: {culprits}(스케치에서 강조 표시됨)."
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, it does not fit the sketch's other constraints."
+msgstr "{title}: 추가하지 않았습니다. 스케치의 다른 구속조건과 맞지 않습니다."
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, it is so already ({culprits}, among others; highlighted in the sketch)."
+msgstr "{title}: 추가하지 않았습니다. {culprits} 등에 의해 이미 그렇게 되어 있습니다(스케치에서 강조 표시됨)."
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, part of it is already said by the sketch's other constraints; the sketch solver cannot take both."
+msgstr "{title}: 추가하지 않았습니다. 일부는 스케치의 다른 구속조건으로 이미 정해져 있어 스케치 솔버가 둘을 함께 처리할 수 없습니다."
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, part of it is already said by {culprits} (highlighted in the sketch). Delete that first, then add {title} again."
+msgstr "{title}: 추가하지 않았습니다. 일부는 {culprits}에 의해 이미 정해져 있습니다(스케치에서 강조 표시됨). 먼저 그 항목을 삭제한 다음 다시 추가하세요: {title}."
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, {culprits} already makes it so (highlighted in the sketch)."
+msgid_plural "{title}: not added, {culprits} already make it so (highlighted in the sketch)."
+msgstr[0] "{title}: 추가하지 않았습니다. {culprits}에 의해 이미 그렇게 되어 있습니다(스케치에서 강조 표시됨)."
+
+#: fission180/sketch_external.py
+msgid "Nothing of {body} exists yet where this sketch is in the timeline."
+msgstr "타임라인에서 이 스케치가 있는 시점에는 “{body}” 바디에 아직 아무것도 없습니다."
+
+#: fission180/sketch_external.py
+msgid "Open a sketch first."
+msgstr "먼저 스케치를 여세요."
+
+#: fission180/sketch_external.py
+msgid "Project takes faces, edges and corners."
+msgstr "투영에는 면, 모서리, 꼭짓점을 사용할 수 있습니다."
+
+#: fission180/sketch_external.py
+msgid "This sketch is in no body, so it cannot reference another component."
+msgstr "이 스케치는 바디에 속해 있지 않으므로 다른 구성요소를 참조할 수 없습니다."
+
+#: fission180/sketch_external.py
+#: fission180/sketch_include3d.py
+msgid "{body} has no {element} any more."
+msgstr "“{body}” 바디에 {element} 항목이 더 이상 없습니다."
+
+#: fission180/sketch_external.py
+msgid "{element} of {body} cannot be projected here: {error}"
+msgstr "“{body}” 바디의 {element} 항목은 여기에 투영할 수 없습니다: {error}"
+
+#: fission180/sketch_external.py
+msgid "{element} of {body} could not be referenced."
+msgstr "“{body}” 바디의 {element} 항목을 참조하지 못했습니다."
+
+#: fission180/sketch_external.py
+msgid "{element} of {body} is made or changed after this sketch in the timeline, so it does not exist yet where the sketch is."
+msgstr "“{body}” 바디의 {element} 항목은 타임라인에서 이 스케치 다음에 만들어지거나 변경되므로 스케치가 있는 시점에는 아직 없습니다."
+
+#: fission180/sketch_external.py
+msgid "{feature} is made after this sketch in the timeline (it uses the sketch), so it does not exist yet where the sketch is."
+msgstr "“{feature}” 피처는 타임라인에서 이 스케치 다음에 만들어지므로(이 스케치를 사용함) 스케치가 있는 시점에는 아직 없습니다."
+
+#: fission180/sketch_external.py
+#: fission180/sketch_include3d.py
+msgid "{feature} is made after this sketch in the timeline, so it does not exist yet where the sketch is."
+msgstr "“{feature}” 피처는 타임라인에서 이 스케치 다음에 만들어지므로 스케치가 있는 시점에는 아직 없습니다."
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a rectangle or circle"
+msgid "2-Point"
+msgstr "2점"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a circle"
+msgid "2-Tangent"
+msgstr "2접선"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a rectangle, circle or arc"
+msgid "3-Point"
+msgstr "3점"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a circle"
+msgid "3-Tangent"
+msgstr "3접선"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a rectangle"
+msgid "Center"
+msgstr "중심"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a circle"
+msgid "Center Diameter"
+msgstr "중심 지름"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw an arc or slot"
+msgid "Center Point"
+msgstr "중심점"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a slot"
+msgid "Center Point Arc"
+msgstr "중심점 호"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a slot"
+msgid "Center to Center"
+msgstr "중심 간"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a polygon"
+msgid "Circumscribed"
+msgstr "외접"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a spline"
+msgid "Control Point"
+msgstr "제어점"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a polygon"
+msgid "Edge"
+msgstr "변"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a spline"
+msgid "Fit Point"
+msgstr "맞춤점"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a polygon"
+msgid "Inscribed"
+msgstr "내접"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a slot"
+msgid "Overall"
+msgstr "전체 길이"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw an arc"
+msgid "Tangent"
+msgstr "접선"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a slot"
+msgid "Three Point Arc"
+msgstr "3점 호"
+
+#: fission180/sketch_field_names.py
+msgid "A polygon has 3 to {most} sides: type a whole number."
+msgstr "다각형의 변은 3~{most}개입니다. 정수를 입력하세요."
+
+#: fission180/sketch_field_names.py
+msgid "Number of sides"
+msgstr "변의 수"
+
+#: fission180/sketch_field_names.py
+msgid "Press Enter to use '{name}'."
+msgstr "“{name}” 항목을 사용하려면 Enter 키를 누르세요."
+
+#: fission180/sketch_field_names.py
+msgid "that cannot be used."
+msgstr "사용할 수 없는 값입니다."
+
+#: fission180/sketch_field_names.py
+msgid "The shape was drawn with the value typed, but it has no dimension to hold the formula: add the dimension (D) and type the name there."
+msgstr "입력한 값으로 도형을 그렸지만 수식을 넣을 치수가 없습니다. 치수(D)를 추가하고 거기에 이름을 입력하세요."
+
+#: fission180/sketch_field_names.py
+msgid "What was typed was left out: {reason}"
+msgstr "입력한 내용을 적용하지 않았습니다: {reason}"
+
+#: fission180/sketch_fillet_core.py
+msgid "A curve has no length."
+msgstr "길이가 없는 곡선이 있습니다."
+
+#: fission180/sketch_fillet_core.py
+msgid "A fillet between two splines is not built: only a spline and a line or arc."
+msgstr "두 스플라인 사이의 모깎기는 지원하지 않습니다. 스플라인과 선 또는 호 사이에만 만들 수 있습니다."
+
+#: fission180/sketch_fillet_core.py
+msgid "No arc of that radius touches both curves: try a smaller radius."
+msgstr "이 반지름으로는 두 곡선에 모두 접하는 호를 만들 수 없습니다. 반지름을 줄여 보세요."
+
+#: fission180/sketch_fillet_core.py
+msgid "The fillet is larger than the first curve: make it smaller."
+msgstr "모깎기가 첫 번째 곡선보다 큽니다. 크기를 줄이세요."
+
+#: fission180/sketch_fillet_core.py
+msgid "The fillet is larger than the second curve: make it smaller."
+msgstr "모깎기가 두 번째 곡선보다 큽니다. 크기를 줄이세요."
+
+#: fission180/sketch_fillet_core.py
+msgid "The fillet would be centred on the arc's centre."
+msgstr "모깎기의 중심이 호의 중심과 같아집니다."
+
+#: fission180/sketch_fillet_tool.py
+msgid "a fillet between two splines is not built: a spline and a line or arc."
+msgstr "두 스플라인 사이의 모깎기는 지원하지 않습니다. 스플라인과 선 또는 호를 선택하세요."
+
+#: fission180/sketch_fillet_tool.py
+msgid "click a corner, or a line, an arc or a circle."
+msgstr "코너를 클릭하거나 선, 호, 원을 클릭하세요."
+
+#: fission180/sketch_fillet_tool.py
+msgid "Click corners (or two curves) in the sketch to add them; a click on a picked corner drops it"
+msgstr "스케치에서 코너(또는 두 곡선)를 클릭하면 추가됩니다. 선택한 코너를 다시 클릭하면 빠집니다"
+
+#: fission180/sketch_fillet_tool.py
+msgid "click the corners to round (or two curves); OK when they are all picked."
+msgstr "둥글게 할 코너(또는 두 곡선)를 클릭하세요. 모두 선택했으면 확인을 클릭하세요."
+
+#: fission180/sketch_fillet_tool.py
+msgid "click the corners to round first."
+msgstr "먼저 둥글게 할 코너를 클릭하세요."
+
+#: fission180/sketch_fillet_tool.py
+msgid "click the second curve (the first one again drops it)."
+msgstr "두 번째 곡선을 클릭하세요(첫 번째 곡선을 다시 클릭하면 빠집니다)."
+
+#: fission180/sketch_fillet_tool.py
+msgid "Corners"
+msgstr "꺾임점"
+
+#: fission180/sketch_fillet_tool.py
+msgid "Dimension {dimensions} is now a reference: the radius sets it"
+msgid_plural "Dimensions {dimensions} are now references: the radius sets them"
+msgstr[0] "이제 반지름이 값을 정하므로 참조 치수로 바뀐 치수: {dimensions}"
+
+#: fission180/sketch_fillet_tool.py
+msgid "FILLET"
+msgstr "모깎기"
+
+#: fission180/sketch_fillet_tool.py
+msgid "Fillet: {notes}."
+msgstr "모깎기: {notes}."
+
+#: fission180/sketch_fillet_tool.py
+msgid "Its formula no longer drives it: {formulas}"
+msgstr "다음 수식은 더 이상 값을 제어하지 않습니다: {formulas}"
+
+#: fission180/sketch_fillet_tool.py
+msgid "more than two curves meet there: click the two curves."
+msgstr "여기에서는 곡선이 세 개 이상 만납니다. 두 곡선을 클릭하세요."
+
+#: fission180/sketch_fillet_tool.py
+msgid "no arc can touch both of those curves."
+msgstr "이 두 곡선에 모두 접하는 호는 만들 수 없습니다."
+
+#: fission180/sketch_fillet_tool.py
+msgid "only lines, arcs, circles and open splines can be filleted."
+msgstr "선, 호, 원, 열린 스플라인만 모깎기할 수 있습니다."
+
+#: fission180/sketch_fillet_tool.py
+msgid "The radius of every fillet (or drag the arrow)"
+msgstr "모든 모깎기의 반지름(화살표를 끌어 정할 수도 있습니다)"
+
+#: fission180/sketch_fillet_tool.py
+msgid "the sketch did not take the fillet (the report says why)."
+msgstr "스케치에 모깎기를 넣지 못했습니다(이유는 보고서를 확인하세요)."
+
+#: fission180/sketch_fillet_tool.py
+msgid "type the radius."
+msgstr "반지름을 입력하세요."
+
+#: fission180/sketch_fillet_tool.py
+msgid "{note} (OK or Enter makes it)."
+msgstr "{note}(확인을 클릭하거나 Enter 키를 누르면 만들어집니다)."
+
+#: fission180/sketch_fillet_tool.py
+msgid "{n} corner: drag the arrow or type the radius; click corners to add or drop them; OK or Enter makes it."
+msgid_plural "{n} corners: drag the arrow or type the radius; click corners to add or drop them; OK or Enter makes it."
+msgstr[0] "코너 {n}개: 화살표를 끌거나 반지름을 입력하세요. 코너를 클릭하면 추가되거나 빠집니다. 확인을 클릭하거나 Enter 키를 누르면 만들어집니다."
+
+#: fission180/sketch_fillet_ui.py
+msgid "Round corners with arcs: click the corners (or two curves; again to drop one), then drag the arrow or type the Radius; OK"
+msgstr "코너를 호로 둥글게 만들기: 코너(또는 두 곡선, 다시 클릭하면 빠짐)를 클릭한 다음 화살표를 끌거나 반지름을 입력하고 확인을 클릭하세요"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "All Sections"
+msgstr "모든 단면"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Arc takes two clicks on a section line."
+msgstr "호는 단면선을 두 번 클릭해야 합니다."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click a section line first."
+msgstr "먼저 단면선을 클릭하세요."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click a section line; OK or Enter makes the curves."
+msgstr "단면선을 클릭하세요. 확인을 클릭하거나 Enter 키를 누르면 곡선이 만들어집니다."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click on a section line (the green line where the plane cuts the mesh)."
+msgstr "단면선(평면이 메시를 자르는 녹색 선)을 클릭하세요."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click on the same section line, or press Esc to start again."
+msgstr "같은 단면선을 클릭하거나, 다시 시작하려면 Esc 키를 누르세요."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Click the green lines where the plane cuts the mesh"
+msgstr "평면이 메시를 자르는 녹색 선을 클릭하세요"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click where the arc ends."
+msgstr "호가 끝날 위치를 클릭하세요."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click where the arc starts on a section line."
+msgstr "단면선에서 호가 시작할 위치를 클릭하세요."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click where the line ends."
+msgstr "선이 끝날 위치를 클릭하세요."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click where the line starts on a section line."
+msgstr "단면선에서 선이 시작할 위치를 클릭하세요."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click where the open spline ends."
+msgstr "열린 스플라인이 끝날 위치를 클릭하세요."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click where the open spline starts on a section line."
+msgstr "단면선에서 열린 스플라인이 시작할 위치를 클릭하세요."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Drop the last one"
+msgstr "마지막 항목 빼기"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Fit Curve Type"
+msgstr "곡선 맞춤 유형"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "FIT CURVES TO MESH SECTION"
+msgstr "메시 단면에 곡선 맞춤"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Fit every section line of the sketch with this type"
+msgstr "스케치의 모든 단면선을 이 유형으로 맞춥니다"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Fit Tolerance"
+msgstr "맞춤 공차"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "How far a curve may be from the section line: more gives fewer, smoother curves"
+msgstr "곡선이 단면선에서 벗어날 수 있는 거리입니다. 값이 클수록 곡선이 적어지고 매끄러워집니다"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Line takes two clicks on a section line."
+msgstr "선은 단면선을 두 번 클릭해야 합니다."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Lines and Arcs, Closed Spline, Circle and Ellipse: click a section line. Line, Arc and Open Spline: click where the piece starts and where it ends"
+msgstr "선 및 호, 닫힌 스플라인, 원, 타원: 단면선을 클릭하세요. 선, 호, 열린 스플라인: 조각이 시작할 위치와 끝날 위치를 클릭하세요"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Max Deviation"
+msgstr "최대 편차"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Open Spline takes two clicks on a section line."
+msgstr "열린 스플라인은 단면선을 두 번 클릭해야 합니다."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Other Way"
+msgstr "다른 방향"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Section Lines"
+msgstr "단면선"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "The last piece the other way round the section line"
+msgstr "마지막 조각을 단면선의 반대 방향으로 돌아가게 합니다"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "the sketch did not take the curves (the report says why)."
+msgstr "스케치에 곡선을 넣지 못했습니다(이유는 보고서를 확인하세요)."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "these curves could not be fitted."
+msgstr "이 곡선은 맞추지 못했습니다."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "this section line is open: there is one way only."
+msgstr "이 단면선은 열려 있어 방향이 하나뿐입니다."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "{n} section line could not be fitted as {curve_type}."
+msgid_plural "{n} section lines could not be fitted as {curve_type}."
+msgstr[0] "단면선 {n}개를 다음 유형으로 맞추지 못했습니다: {curve_type}."
+
+#: fission180/sketch_fit_section_ui.py
+msgid "Fit Curves to Mesh Section: this sketch holds no mesh section. Make one with MESH > CREATE > Create Mesh Section Sketch and edit that sketch."
+msgstr "메시 단면에 곡선 맞춤: 이 스케치에는 메시 단면이 없습니다. 메시 > 만들기 > 메시 단면 스케치 만들기로 단면을 만들고 그 스케치를 편집하세요."
+
+#: fission180/sketch_fit_section_ui.py
+msgid "Real lines, arcs, circles and splines on the line where a plane cuts a mesh: click the section line; OK"
+msgstr "평면이 메시를 자르는 선 위에 실제 선, 호, 원, 스플라인 만들기: 단면선을 클릭한 다음 확인을 클릭하세요"
+
+#: fission180/sketch_include3d.py
+msgid "it takes edges, corners, faces, points and axes, not planes."
+msgstr "모서리, 꼭짓점, 면, 점, 축은 사용할 수 있지만 평면은 사용할 수 없습니다."
+
+#: fission180/sketch_include3d.py
+msgid "it takes edges, corners, faces, points and axes."
+msgstr "모서리, 꼭짓점, 면, 점, 축을 사용할 수 있습니다."
+
+#: fission180/sketch_include3d.py
+msgid "that is in this sketch already."
+msgstr "이미 이 스케치에 있습니다."
+
+#: fission180/sketch_include3d.py
+msgid "{body} has no shape any more."
+msgstr "“{body}” 바디에 형상이 더 이상 없습니다."
+
+#: fission180/sketch_include3d.py
+msgid "{element} of {body} could not be brought in."
+msgstr "“{body}” 바디의 {element} 항목을 가져오지 못했습니다."
+
+#: fission180/sketch_include3d.py
+msgid "{element} of {body} has no edge to bring in."
+msgstr "“{body}” 바디의 {element} 항목에는 가져올 모서리가 없습니다."
+
+#: fission180/sketch_infer.py
+msgid "Inferred Constraints"
+msgstr "추정 구속조건"
+
+#: fission180/sketch_infer.py
+msgid "Line: click the end of the arc to go on from it."
+msgstr "선: 이어서 그리려면 호의 끝점을 클릭하세요."
+
+#: fission180/sketch_infer.py
+msgid "Line: click where to start."
+msgstr "선: 시작할 위치를 클릭하세요."
+
+#: fission180/sketch_infer.py
+msgid "Tangent arc"
+msgstr "접선 호"
+
+#: fission180/sketch_infer.py
+msgid "That is where the shape starts: click further away for its size."
+msgstr "여기는 도형의 시작점입니다. 크기를 정하려면 더 먼 곳을 클릭하세요."
+
+#: fission180/sketch_intersection.py
+msgid "both curves are in {sketch}: the second must be in another sketch"
+msgstr "두 곡선이 모두 “{sketch}” 스케치에 있습니다. 두 번째 곡선은 다른 스케치에 있어야 합니다"
+
+#: fission180/sketch_intersection.py
+msgid "click a curve of another sketch, or a face, to intersect it with"
+msgstr "교차시킬 다른 스케치의 곡선이나 면을 클릭하세요"
+
+#: fission180/sketch_intersection.py
+msgid "click the curve of a sketch first"
+msgstr "먼저 스케치의 곡선을 클릭하세요"
+
+#: fission180/sketch_intersection.py
+msgid "the first set takes the curves of a sketch"
+msgstr "첫 번째 세트에는 한 스케치의 곡선을 사용합니다"
+
+#: fission180/sketch_intersection.py
+msgid "the second set takes the curves of another sketch, faces or planes"
+msgstr "두 번째 세트에는 다른 스케치의 곡선, 면 또는 평면을 사용합니다"
+
+#: fission180/sketch_intersection.py
+msgid "they do not cross: no curve"
+msgstr "서로 교차하지 않아 곡선이 없습니다"
+
+#: fission180/sketch_intersection.py
+msgid "{element} of {body} is not there any more: pick it again"
+msgstr "“{body}” 바디의 {element} 항목이 더 이상 없습니다. 다시 선택하세요"
+
+#: fission180/sketch_intersection.py
+msgid "{sketch} and {other_sketch} face the same way, so their curves never cross in space: use a sketch on a plane at an angle to it"
+msgstr "“{sketch}” 스케치와 “{other_sketch}” 스케치는 같은 방향을 향하므로 곡선이 공간에서 교차하지 않습니다. 서로 각도를 이루는 평면의 스케치를 사용하세요"
+
+#: fission180/sketch_intersection_ui.py
+msgid "a construction curve cannot be used (make it a normal curve first)."
+msgstr "보조선은 사용할 수 없습니다(먼저 일반 곡선으로 바꾸세요)."
+
+#: fission180/sketch_intersection_ui.py
+msgid "click at least one curve of a sketch first."
+msgstr "먼저 스케치의 곡선을 하나 이상 클릭하세요."
+
+#: fission180/sketch_intersection_ui.py
+msgid "click the curves of another sketch, or faces, then OK (or Enter)."
+msgstr "다른 스케치의 곡선이나 면을 클릭한 다음 확인을 클릭하세요(또는 Enter 키)."
+
+#: fission180/sketch_intersection_ui.py
+msgid "click the curves of one sketch, then Next (or Enter)."
+msgstr "한 스케치의 곡선을 클릭하고 다음을 클릭하세요(또는 Enter 키)."
+
+#: fission180/sketch_intersection_ui.py
+msgid "Edit Intersection Curve"
+msgstr "교차 곡선 편집"
+
+#: fission180/sketch_intersection_ui.py
+msgid "Intersect With"
+msgstr "교차 대상"
+
+#: fission180/sketch_intersection_ui.py
+msgid "INTERSECTION CURVE"
+msgstr "교차 곡선"
+
+#: fission180/sketch_intersection_ui.py
+#: fission180/sketch_project_tool.py
+msgid "Next"
+msgstr "다음"
+
+#: fission180/sketch_intersection_ui.py
+msgid "The 3D curve where a sketch curve meets the curve of another sketch, or a face, each stretched along its sketch's normal"
+msgstr "스케치 곡선이 다른 스케치의 곡선이나 면과 만나는 3D 곡선입니다. 각 곡선은 해당 스케치의 법선 방향으로 늘려서 계산합니다"
+
+#: fission180/sketch_intersection_ui.py
+msgid "The curves of another sketch, or faces, they are intersected with"
+msgstr "교차시킬 다른 스케치의 곡선 또는 면"
+
+#: fission180/sketch_intersection_ui.py
+msgid "The curves of one sketch: click here to pick more, or take one out"
+msgstr "한 스케치의 곡선: 더 선택하거나 빼려면 여기를 클릭하세요"
+
+#: fission180/sketch_intersection_ui.py
+msgid "the first set takes the curves of a sketch."
+msgstr "첫 번째 세트에는 한 스케치의 곡선을 사용합니다."
+
+#: fission180/sketch_intersection_ui.py
+msgid "this curve cannot be made ({reason})"
+msgstr "이 곡선을 만들 수 없습니다({reason})"
+
+#: fission180/sketch_intersection_ui.py
+msgid "{feature} belongs to no sketch."
+msgstr "“{feature}” 피처는 어느 스케치에도 속하지 않습니다."
+
+#: fission180/sketch_intersection_ui.py
+msgid "{n} curve (drawn purple). OK keeps it in the sketch."
+msgid_plural "{n} curves (drawn purple). OK keeps them in the sketch."
+msgstr[0] "곡선 {n}개(보라색으로 표시). 확인을 클릭하면 스케치에 유지됩니다."
+
+#: fission180/sketch_kept.py
+msgid "The face it was on is gone; it stays where it was. Right-click it > Redefine Sketch Plane to put it on another face."
+msgstr "스케치가 놓여 있던 면이 없어져 스케치는 원래 위치에 그대로 있습니다. 다른 면에 놓으려면 마우스 오른쪽 버튼으로 클릭하고 스케치 평면 재지정을 선택하세요."
+
+#: fission180/sketch_line.py
+msgid "Line: click the end of the last line to go on from it."
+msgstr "선: 이어서 그리려면 마지막 선의 끝점을 클릭하세요."
+
+#: fission180/sketch_line.py
+msgid "Line: this chain ends on the geometry it met. Click to start the next line."
+msgstr "선: 이어 그리던 선이 만난 형상에서 끝났습니다. 다음 선을 시작하려면 클릭하세요."
+
+#: fission180/sketch_marking.py
+#: fission180/sketch_pick_ui.py
+msgid "Edit Pattern"
+msgstr "패턴 편집"
+
+#: fission180/sketch_marking.py
+msgid "Normal/Construction"
+msgstr "일반/보조선"
+
+#: fission180/sketch_mirror_core.py
+msgid "a {constraints} that would now say the same twice was taken out"
+msgid_plural "{n} constraints ({constraints}) that would now say the same twice were taken out"
+msgstr[0] "같은 내용을 중복 지정하게 될 구속조건 {n}개({constraints})를 제거함"
+
+#: fission180/sketch_mirror_core.py
+msgid "already held symmetric by the sketch's own constraints (nothing to tie)"
+msgstr "스케치의 기존 구속조건으로 이미 대칭임(구속할 항목 없음)"
+
+#: fission180/sketch_mirror_core.py
+msgid "could not be tied: every tie would repeat or fight what the sketch says"
+msgstr "구속하지 못함: 어떤 구속을 추가해도 스케치의 기존 구속과 중복되거나 충돌함"
+
+#: fission180/sketch_mirror_core.py
+#: fission180/sketch_mirror_tool.py
+msgid "nothing to tie"
+msgstr "구속할 항목 없음"
+
+#: fission180/sketch_mirror_core.py
+msgid "PointOnObject"
+msgstr "객체 위의 점"
+
+#: fission180/sketch_mirror_core.py
+msgid "The mirror image of {n} curve was already there"
+msgid_plural "The mirror image of {n} curves was already there"
+msgstr[0] "곡선 {n}개는 대칭 이미지가 이미 있습니다"
+
+#: fission180/sketch_mirror_core.py
+msgid "tied symmetric"
+msgstr "대칭으로 구속됨"
+
+#: fission180/sketch_mirror_core.py
+msgid "tied symmetric ({constraints})"
+msgstr "대칭으로 구속됨({constraints})"
+
+#: fission180/sketch_mirror_core.py
+msgid "{already_there} and {own_images}, so no copy was made: {ties}."
+msgstr "{already_there}. {own_images}. 그래서 복사본을 만들지 않았습니다: {ties}."
+
+#: fission180/sketch_mirror_core.py
+msgid "{count} degree(s) of freedom of the mirror could not be tied"
+msgstr "대칭복사의 자유도 {count}개를 구속하지 못함"
+
+#: fission180/sketch_mirror_core.py
+msgid "{n} curve is its own mirror image"
+msgid_plural "{n} curves are their own mirror images"
+msgstr[0] "곡선 {n}개는 대칭 이미지가 자기 자신과 같습니다"
+
+#: fission180/sketch_mirror_core.py
+msgid "{reason}, so no copy was made: {ties}."
+msgstr "{reason}. 그래서 복사본을 만들지 않았습니다: {ties}."
+
+#: fission180/sketch_mirror_tool.py
+#: fission180/sketch_move_tool.py
+#: fission180/sketch_pattern_tool.py
+#: fission180/sketch_scale_tool.py
+msgid "1 selected"
+msgstr "1개 선택됨"
+
+#: fission180/sketch_mirror_tool.py
+msgid "click a curve of the sketch to mirror it."
+msgstr "대칭복사할 스케치 곡선을 클릭하세요."
+
+#: fission180/sketch_mirror_tool.py
+msgid "click a line, an axis or a projected line to mirror about."
+msgstr "대칭의 기준이 될 선, 축 또는 투영된 선을 클릭하세요."
+
+#: fission180/sketch_mirror_tool.py
+msgid "Click here, then the line to mirror about (a line, an axis or a projected line)"
+msgstr "여기를 클릭한 다음 대칭의 기준이 될 선을 클릭하세요(선, 축 또는 투영된 선)"
+
+#: fission180/sketch_mirror_tool.py
+msgid "click more curves, or Mirror Line's Select in the panel, then the line."
+msgstr "곡선을 더 클릭하거나, 패널에서 대칭선의 선택을 클릭한 다음 선을 클릭하세요."
+
+#: fission180/sketch_mirror_tool.py
+msgid "click the curves to mirror first."
+msgstr "먼저 대칭복사할 곡선을 클릭하세요."
+
+#: fission180/sketch_mirror_tool.py
+msgid "Click the curves to mirror; a click on a picked curve drops it"
+msgstr "대칭복사할 곡선을 클릭하세요. 선택한 곡선을 클릭하면 제외됩니다"
+
+#: fission180/sketch_mirror_tool.py
+msgid "click the curves to mirror; then Mirror Line in the panel."
+msgstr "대칭복사할 곡선을 클릭한 다음 패널에서 대칭선을 지정하세요."
+
+#: fission180/sketch_mirror_tool.py
+msgid "click the line to mirror about (a line, an axis or a projected line)."
+msgstr "대칭의 기준이 될 선을 클릭하세요(선, 축 또는 투영된 선)."
+
+#: fission180/sketch_mirror_tool.py
+#: fission180/sketch_move_tool.py
+#: fission180/sketch_pattern_tool.py
+msgid "Drop the selection"
+msgstr "선택 해제"
+
+#: fission180/sketch_mirror_tool.py
+msgid "MIRROR"
+msgstr "대칭복사"
+
+#: fission180/sketch_mirror_tool.py
+msgid "Mirror Line"
+msgstr "대칭선"
+
+#: fission180/sketch_mirror_tool.py
+msgid "Mirror: {note}"
+msgstr "대칭복사: {note}"
+
+#: fission180/sketch_mirror_tool.py
+msgid "Next: Mirror Line, then click the line to mirror about."
+msgstr "다음: 대칭선을 클릭한 다음 대칭의 기준이 될 선을 클릭하세요."
+
+#: fission180/sketch_mirror_tool.py
+msgid "OK or Enter makes the mirror."
+msgstr "확인을 클릭하거나 Enter 키를 누르면 대칭복사됩니다."
+
+#: fission180/sketch_mirror_tool.py
+msgid "OK or Enter makes the mirror; click another line to change it."
+msgstr "확인을 클릭하거나 Enter 키를 누르면 대칭복사됩니다. 대칭선을 바꾸려면 다른 선을 클릭하세요."
+
+#: fission180/sketch_mirror_tool.py
+msgid "pick a line to mirror about (a line, an axis or a projected line)."
+msgstr "대칭의 기준이 될 선을 선택하세요(선, 축 또는 투영된 선)."
+
+#: fission180/sketch_mirror_tool.py
+msgid "pick the mirror line first: Mirror Line's Select in the panel."
+msgstr "먼저 대칭선을 선택하세요. 패널에서 대칭선의 선택을 클릭하세요."
+
+#: fission180/sketch_mirror_tool.py
+msgid "pick the mirror line: Mirror Line's Select in the panel, then the line."
+msgstr "대칭선을 선택하세요. 패널에서 대칭선의 선택을 클릭한 다음 선을 클릭하세요."
+
+#: fission180/sketch_mirror_tool.py
+msgid "the sketch did not take the mirror (the report says why)."
+msgstr "스케치에 대칭복사를 넣지 못했습니다(이유는 보고서를 확인하세요)."
+
+#: fission180/sketch_mirror_ui.py
+msgid "Mirror curves about a line: pick the Objects, then Mirror Line's Select and the line; OK. The copies stay symmetric to the originals"
+msgstr "선을 기준으로 곡선을 대칭복사: 객체를 선택하고 대칭선의 선택을 클릭한 다음 선을 클릭하고 확인을 클릭하세요. 복사본은 원본과 대칭을 유지합니다"
+
+#: fission180/sketch_mirror_ui.py
+msgid "Mirror works inside a sketch: click Create Sketch (or edit a sketch) first."
+msgstr "대칭복사는 스케치 안에서 사용할 수 있습니다. 먼저 스케치 만들기를 클릭하거나 스케치를 편집하세요."
+
+#: fission180/sketch_mirror_ui.py
+msgid "Mirror: draw some curves first."
+msgstr "대칭복사: 먼저 곡선을 그리세요."
+
+#: fission180/sketch_mode.py
+msgid "A curve's own point goes with its curve: click the curve, then Delete."
+msgstr "곡선 자체의 점은 곡선과 함께 삭제됩니다. 곡선을 클릭한 다음 삭제를 선택하세요."
+
+#: fission180/sketch_mode.py
+msgid "Cancel Spline"
+msgstr "스플라인 취소"
+
+#: fission180/sketch_mode.py
+msgid "Delete Projected Curves"
+msgstr "투영된 곡선 삭제"
+
+#: fission180/sketch_mode.py
+msgid "Delete: the origin and the axes of a sketch are always there."
+msgstr "삭제: 스케치의 원점과 축은 항상 있어야 합니다."
+
+#: fission180/sketch_mode.py
+msgid "Delete: {reason}"
+msgstr "삭제: {reason}"
+
+#: fission180/sketch_mode.py
+msgid "Driven Dimension"
+msgstr "참조 치수"
+
+#: fission180/sketch_mode.py
+#: fission180/sketch_put_back.py
+msgid "Finishing the sketch"
+msgstr "스케치를 완료하는 중"
+
+#: fission180/sketch_mode.py
+msgid "Include"
+msgstr "포함"
+
+#: fission180/sketch_mode.py
+msgid "it would have no height or no width. Nothing was added: click the second corner further up or down, and further to the side."
+msgstr "높이나 너비가 0이 됩니다. 추가된 항목이 없습니다. 두 번째 꼭짓점을 위나 아래로, 그리고 옆으로 더 떨어진 위치에 클릭하세요."
+
+#: fission180/sketch_mode.py
+msgid "New lines are centerlines (dashed: a dimension to one is a diameter, Revolve takes it as its axis). Click Centerline again for normal lines."
+msgstr "새 선은 중심선으로 그려집니다(점선. 중심선까지의 치수는 지름이 되며, 회전에서는 중심선을 축으로 사용합니다). 일반 선으로 돌아가려면 중심선을 다시 클릭하세요."
+
+#: fission180/sketch_mode.py
+msgid "New lines are normal lines again."
+msgstr "새 선은 다시 일반 선으로 그려집니다."
+
+#: fission180/sketch_mode.py
+msgid "no ellipse comes of that point: it is on the first axis or its middle. Click beside the axis."
+msgstr "이 점으로는 타원을 만들 수 없습니다. 점이 첫 번째 축이나 그 중간점 위에 있습니다. 축 옆을 클릭하세요."
+
+#: fission180/sketch_mode.py
+msgid "no ellipse goes through that point. Nothing was added: draw it again and click the third point nearer the middle."
+msgstr "이 점을 지나는 타원이 없습니다. 추가된 항목이 없습니다. 다시 그리고 세 번째 점을 중심에 더 가깝게 클릭하세요."
+
+#: fission180/sketch_mode.py
+msgid "Nothing more to undo in this sketch. Finish Sketch first to undo what came before it."
+msgstr "이 스케치에서 더 이상 실행 취소할 작업이 없습니다. 그 전의 작업을 실행 취소하려면 먼저 스케치를 완료하세요."
+
+#: fission180/sketch_mode.py
+msgid "Nothing to paste: select sketch curves and press Ctrl+C first."
+msgstr "붙여넣을 항목이 없습니다. 먼저 스케치 곡선을 선택하고 Ctrl+C를 누르세요."
+
+#: fission180/sketch_mode.py
+msgid "Only lines can be centerlines: select a line."
+msgstr "선만 중심선이 될 수 있습니다. 선을 선택하세요."
+
+#: fission180/sketch_mode.py
+msgid "Pasted: drag the arrows (or type X / Y Distance) to place it, then OK."
+msgstr "붙여넣었습니다. 화살표를 끌거나 X / Y 거리를 입력하여 위치를 정한 다음 확인을 클릭하세요."
+
+#: fission180/sketch_mode.py
+msgid "Project: {edge} is in the sketch already (projected)."
+msgstr "투영: {edge} 항목은 이미 스케치에 있습니다(투영됨)."
+
+#: fission180/sketch_mode.py
+msgid "Repair Trim"
+msgstr "자르기 수리"
+
+#: fission180/sketch_mode.py
+msgid "Select sketch curves first, then {keys}."
+msgstr "먼저 스케치 곡선을 선택한 다음 {keys}을(를) 누르세요."
+
+#: fission180/sketch_mode.py
+msgid "Spline: click at least two different points."
+msgstr "스플라인: 서로 다른 점을 두 개 이상 클릭하세요."
+
+#: fission180/sketch_mode.py
+msgid "that is the spot clicked before: click further away."
+msgstr "바로 전에 클릭한 위치입니다. 더 떨어진 위치를 클릭하세요."
+
+#: fission180/sketch_mode.py
+msgid "That size is already set by other dimensions."
+msgstr "이 크기는 다른 치수로 이미 정해져 있습니다."
+
+#: fission180/sketch_mode.py
+msgid "That value does not fit: {reason}."
+msgstr "이 값은 맞지 않습니다: {reason}."
+
+#: fission180/sketch_mode.py
+msgid "That value is not possible here."
+msgstr "여기에서는 이 값을 사용할 수 없습니다."
+
+#: fission180/sketch_mode.py
+msgid "The angle must be less than 360 deg ({reason})."
+msgstr "각도는 360도보다 작아야 합니다({reason})."
+
+#: fission180/sketch_mode.py
+msgid "The angle must be less than 360 deg."
+msgstr "각도는 360도보다 작아야 합니다."
+
+#: fission180/sketch_mode.py
+msgid "The angle must be more than 0 ({reason})."
+msgstr "각도는 0보다 커야 합니다({reason})."
+
+#: fission180/sketch_mode.py
+msgid "The dimension was not changed: {reason}"
+msgstr "치수를 변경하지 않았습니다: {reason}"
+
+#: fission180/sketch_mode.py
+msgid "the formula gives {value}"
+msgstr "수식의 결과: {value}"
+
+#: fission180/sketch_mode.py
+msgid "the shape you had begun is gone. Click where to start."
+msgstr "그리던 도형이 없어졌습니다. 시작할 위치를 클릭하세요."
+
+#: fission180/sketch_mode.py
+msgid "The sketch changed while the dimension box was open: the value was not set."
+msgstr "치수 상자가 열려 있는 동안 스케치가 변경되어 값을 설정하지 않았습니다."
+
+#: fission180/sketch_mode.py
+msgid "the slot is too wide for its arc. Nothing was added: draw it again with a smaller width."
+msgstr "슬롯의 너비가 호에 비해 너무 큽니다. 추가된 항목이 없습니다. 너비를 줄여 다시 그리세요."
+
+#: fission180/sketch_mode.py
+msgid "The value must be more than 0 ({reason})."
+msgstr "값은 0보다 커야 합니다({reason})."
+
+#: fission180/sketch_mode.py
+msgid "The value must be more than 0. To make two things meet use Coincident; to line them up, Horizontal/Vertical or Collinear."
+msgstr "값은 0보다 커야 합니다. 두 항목을 만나게 하려면 일치를, 줄을 맞추려면 수평/수직 또는 동일선상을 사용하세요."
+
+#: fission180/sketch_mode.py
+msgid "The whole sketch was scaled to this first dimension (Preferences > Design > Scale entire sketch at first dimension)."
+msgstr "이 첫 치수에 맞춰 전체 스케치의 배율을 조정했습니다(환경설정 > 디자인 > 첫 치수에서 전체 스케치 배율 조정)."
+
+#: fission180/sketch_mode.py
+msgid "Undo changed the sketch while the dimension box was open: the value was not set."
+msgstr "치수 상자가 열려 있는 동안 실행 취소로 스케치가 변경되어 값을 설정하지 않았습니다."
+
+#: fission180/sketch_mode.py
+msgid "what you had picked is let go. Click where to start."
+msgstr "선택했던 항목을 해제했습니다. 시작할 위치를 클릭하세요."
+
+#: fission180/sketch_mode.py
+msgid "{name} = {value}. This dimension is {name}: type a number to change {name}."
+msgstr "{name} = {value}. 이 치수는 {name} 매개변수입니다. {name} 값을 변경하려면 숫자를 입력하세요."
+
+#: fission180/sketch_mode.py
+msgid "{name} would be {value}"
+msgstr "{name} 값이 {value}이(가) 됩니다"
+
+#: fission180/sketch_mode.py
+msgid "{steps} cannot be rebuilt from {sketch} any more (its profile is open or gone). Edit the sketch again, or press Ctrl+Z."
+msgstr "“{sketch}” 스케치로 더 이상 다음 단계를 재구성할 수 없습니다: {steps}(프로파일이 열려 있거나 없음). 스케치를 다시 편집하거나 Ctrl+Z를 누르세요."
+
+#: fission180/sketch_mode.py
+msgid "{tool}: that face is in the sketch already (projected)."
+msgstr "{tool}: 그 면은 이미 스케치에 있습니다(투영됨)."
+
+#: fission180/sketch_modify_tools.py
+msgid "BREAK"
+msgstr "끊기"
+
+#: fission180/sketch_modify_tools.py
+msgid "Break: click on a curve."
+msgstr "끊기: 곡선을 클릭하세요."
+
+#: fission180/sketch_modify_tools.py
+msgid "Break: nothing crosses this curve here, so there is nowhere to break it."
+msgstr "끊기: 여기에는 이 곡선과 교차하는 곡선이 없어 끊을 위치가 없습니다."
+
+#: fission180/sketch_modify_tools.py
+msgid "Break: {reason}."
+msgstr "끊기: {reason}."
+
+#: fission180/sketch_modify_tools.py
+msgid "click a curve where it should be broken (at the curves crossing it)."
+msgstr "곡선을 끊을 위치를 클릭하세요(교차하는 곡선이 있는 곳)."
+
+#: fission180/sketch_modify_tools.py
+msgid "Click a curve where other curves cross it: it is broken there into pieces that stay joined (the piece shows under the pointer)."
+msgstr "다른 곡선과 교차하는 위치에서 곡선을 클릭하면 그곳에서 끊겨 서로 이어진 조각으로 나뉩니다(포인터 아래에 조각이 표시됨)."
+
+#: fission180/sketch_modify_tools.py
+msgid "Click near the end of a line, an arc or a spline: it grows to the next curve it meets (the growth shows under the pointer)."
+msgstr "선, 호 또는 스플라인의 끝 가까이를 클릭하면 다음에 만나는 곡선까지 연장됩니다(연장될 부분이 포인터 아래에 표시됨)."
+
+#: fission180/sketch_modify_tools.py
+msgid "click near the end of a line, arc or spline to extend it to the next curve."
+msgstr "선, 호 또는 스플라인을 다음 곡선까지 연장하려면 끝 가까이를 클릭하세요."
+
+#: fission180/sketch_modify_tools.py
+msgid "Click the piece of a curve to remove it (it shows red under the pointer), or press and drag across several pieces."
+msgstr "곡선 조각을 클릭하면 제거됩니다(포인터 아래의 조각이 빨간색으로 표시됨). 누른 채 여러 조각을 가로질러 끌어도 됩니다."
+
+#: fission180/sketch_modify_tools.py
+msgid "click the piece of a curve to remove, or press and drag across several."
+msgstr "제거할 곡선 조각을 클릭하거나, 누른 채 여러 조각을 가로질러 끌어 놓으세요."
+
+#: fission180/sketch_modify_tools.py
+msgid "Curves broken: {count}"
+msgstr "끊은 곡선: {count}개"
+
+#: fission180/sketch_modify_tools.py
+msgid "Curves extended: {count}"
+msgstr "연장한 곡선: {count}개"
+
+#: fission180/sketch_modify_tools.py
+msgid "EXTEND"
+msgstr "연장"
+
+#: fission180/sketch_modify_tools.py
+msgid "Extend: click near the end of a line, an arc or a spline."
+msgstr "연장: 선, 호 또는 스플라인의 끝 가까이를 클릭하세요."
+
+#: fission180/sketch_modify_tools.py
+msgid "Extend: there is no curve for this end to reach."
+msgstr "연장: 이 끝에서 닿을 수 있는 곡선이 없습니다."
+
+#: fission180/sketch_modify_tools.py
+msgid "Extend: {reason}."
+msgstr "연장: {reason}."
+
+#: fission180/sketch_modify_tools.py
+msgid "extending this curve would move other curves"
+msgstr "이 곡선을 연장하면 다른 곡선이 움직입니다"
+
+#: fission180/sketch_modify_tools.py
+msgid "Finish {tool} (Esc or Enter does too)"
+msgstr "{tool} 완료(Esc 또는 Enter 키도 가능)"
+
+#: fission180/sketch_modify_tools.py
+msgid "Pieces removed: {count}"
+msgstr "제거한 조각: {count}개"
+
+#: fission180/sketch_modify_tools.py
+msgid "removing this piece would leave a redundant or conflicting constraint; nothing was changed"
+msgstr "이 조각을 제거하면 중복되거나 충돌하는 구속조건이 남습니다. 변경된 내용이 없습니다"
+
+#: fission180/sketch_modify_tools.py
+msgid "the constraints on this curve do not let it grow"
+msgstr "이 곡선의 구속조건 때문에 연장할 수 없습니다"
+
+#: fission180/sketch_modify_tools.py
+msgid "this end is held where it is by a constraint: it cannot grow"
+msgstr "이 끝은 구속조건으로 제자리에 고정되어 있어 연장할 수 없습니다"
+
+#: fission180/sketch_modify_tools.py
+msgid "this piece cannot be removed without moving {count} other curve(s); nothing was changed"
+msgstr "이 조각을 제거하면 다른 곡선 {count}개가 움직입니다. 변경된 내용이 없습니다"
+
+#: fission180/sketch_modify_tools.py
+msgid "TRIM"
+msgstr "자르기"
+
+#: fission180/sketch_modify_tools.py
+msgid "Trim: click on a curve."
+msgstr "자르기: 곡선을 클릭하세요."
+
+#: fission180/sketch_modify_tools.py
+msgid "Trim: {reason}."
+msgstr "자르기: {reason}."
+
+#: fission180/sketch_modify_tools.py
+msgid "{reason}; nothing was changed"
+msgstr "{reason}. 변경된 내용이 없습니다"
+
+#: fission180/sketch_move_core.py
+msgid "'{typed}' is not a percentage: type for example 150 or 50."
+msgstr "“{typed}”은(는) 백분율이 아닙니다. 예를 들어 150 또는 50을 입력하세요."
+
+#: fission180/sketch_move_core.py
+msgid "'{typed}' is not a scale factor: type for example 2, 0.5 or 50%."
+msgstr "“{typed}”은(는) 배율 값이 아닙니다. 예를 들어 2, 0.5 또는 50%를 입력하세요."
+
+#: fission180/sketch_move_core.py
+msgid "The percentage must be more than 0."
+msgstr "백분율은 0보다 커야 합니다."
+
+#: fission180/sketch_move_core.py
+#: fission180/sketch_scale_tool.py
+msgid "The scale factor must be more than 0."
+msgstr "배율 값은 0보다 커야 합니다."
+
+#: fission180/sketch_move_core.py
+msgid "Type a scale factor, for example 2 or 50%."
+msgstr "배율 값을 입력하세요. 예: 2 또는 50%."
+
+#: fission180/sketch_move_tool.py
+msgid "click a curve or a point of the sketch to move it."
+msgstr "이동할 스케치의 곡선이나 점을 클릭하세요."
+
+#: fission180/sketch_move_tool.py
+#: fission180/sketch_scale_tool.py
+msgid "click a point of the sketch (an end, a middle, a centre, a point)."
+msgstr "스케치의 점을 클릭하세요(끝점, 중간점, 중심, 점)."
+
+#: fission180/sketch_move_tool.py
+msgid "Click here, then the point to move from"
+msgstr "여기를 클릭한 다음 이동의 기준점을 클릭하세요"
+
+#: fission180/sketch_move_tool.py
+msgid "Click here, then the point to move to"
+msgstr "여기를 클릭한 다음 이동할 도착점을 클릭하세요"
+
+#: fission180/sketch_move_tool.py
+msgid "click the curves and points to move first."
+msgstr "먼저 이동할 곡선과 점을 클릭하세요."
+
+#: fission180/sketch_move_tool.py
+msgid "click the curves and points to move, or drag a box round them."
+msgstr "이동할 곡선과 점을 클릭하거나, 끌어서 둘레에 선택 상자를 그리세요."
+
+#: fission180/sketch_move_tool.py
+msgid "Click the curves and points to move, or drag a box; a click on a picked one drops it"
+msgstr "이동할 곡선과 점을 클릭하거나 선택 상자를 그리세요. 선택한 항목을 클릭하면 제외됩니다"
+
+#: fission180/sketch_move_tool.py
+msgid "click the point to move from (From Point in the panel)."
+msgstr "이동의 기준점을 클릭하세요(패널의 시작점)."
+
+#: fission180/sketch_move_tool.py
+msgid "click the point to move to."
+msgstr "이동할 도착점을 클릭하세요."
+
+#: fission180/sketch_move_tool.py
+msgid "conflicting constraints {numbers}"
+msgstr "충돌하는 구속조건 {numbers}"
+
+#: fission180/sketch_move_tool.py
+msgid "Could not move them: {error}"
+msgstr "이동하지 못했습니다: {error}"
+
+#: fission180/sketch_move_tool.py
+msgid "curve {number} did not stay where it was put"
+msgstr "곡선 {number}: 놓은 위치에 그대로 있지 않습니다"
+
+#: fission180/sketch_move_tool.py
+msgid "drag the arrows (or the ball) or type the distances; OK or Enter moves them."
+msgstr "화살표(또는 공 모양 핸들)를 끌거나 거리를 입력하세요. 확인을 클릭하거나 Enter 키를 누르면 이동합니다."
+
+#: fission180/sketch_move_tool.py
+msgid "drag the turn handle or type the Angle; OK or Enter moves them."
+msgstr "회전 핸들을 끌거나 각도를 입력하세요. 확인을 클릭하거나 Enter 키를 누르면 이동합니다."
+
+#: fission180/sketch_move_tool.py
+msgid "Free Move: drag the arrows, the turn handle or the ball. Translate: the arrows. Rotate: the turn handle. Point to Point: from one point to another."
+msgstr "자유 이동: 화살표, 회전 핸들 또는 공 모양 핸들을 끌어 놓으세요. 평행 이동: 화살표를 사용합니다. 돌리기: 회전 핸들을 사용합니다. 점 대 점: 한 점에서 다른 점으로 이동합니다."
+
+#: fission180/sketch_move_tool.py
+msgid "From Point"
+msgstr "시작점"
+
+#: fission180/sketch_move_tool.py
+msgid "How far along the sketch's X (or drag the red arrow)"
+msgstr "스케치의 X 방향으로 이동할 거리(또는 빨간색 화살표를 끌어 놓으세요)"
+
+#: fission180/sketch_move_tool.py
+msgid "How far along the sketch's Y (or drag the green arrow)"
+msgstr "스케치의 Y 방향으로 이동할 거리(또는 녹색 화살표를 끌어 놓으세요)"
+
+#: fission180/sketch_move_tool.py
+msgid "How far to turn, counter-clockwise, about the manipulator's middle (or drag the turn handle)"
+msgstr "조작기의 중심을 기준으로 시계 반대 방향으로 돌릴 각도(또는 회전 핸들을 끌어 놓으세요)"
+
+#: fission180/sketch_move_tool.py
+msgid "Keep the originals and move copies"
+msgstr "원본을 그대로 두고 복사본을 이동"
+
+#: fission180/sketch_move_tool.py
+msgid "MOVE/COPY"
+msgstr "이동/복사"
+
+#: fission180/sketch_move_tool.py
+msgid "Next: From Point, then click the point to move from."
+msgstr "다음: 시작점을 클릭한 다음 이동의 기준점을 클릭하세요."
+
+#: fission180/sketch_move_tool.py
+msgid "OK or Enter moves them (a click on another point changes it)."
+msgstr "확인을 클릭하거나 Enter 키를 누르면 이동합니다(다른 점을 클릭하면 도착점이 바뀝니다)."
+
+#: fission180/sketch_move_tool.py
+msgid "pick the point to move from and the point to move to first."
+msgstr "먼저 이동할 시작점과 도착점을 선택하세요."
+
+#: fission180/sketch_move_tool.py
+msgid "redundant constraints {numbers}"
+msgstr "중복된 구속조건 {numbers}"
+
+#: fission180/sketch_move_tool.py
+msgid "the number of curves changed"
+msgstr "곡선의 개수가 바뀌었습니다"
+
+#: fission180/sketch_move_tool.py
+msgid "the sketch does not solve afterwards (code {code})"
+msgstr "이동한 뒤에는 스케치를 풀 수 없습니다(코드 {code})"
+
+#: fission180/sketch_move_tool.py
+msgid "the sketch does not solve with the copies (code {code})"
+msgstr "복사본이 있으면 스케치를 풀 수 없습니다(코드 {code})"
+
+#: fission180/sketch_move_tool.py
+msgid "the sketch made no copy"
+msgstr "스케치에 복사본이 만들어지지 않았습니다"
+
+#: fission180/sketch_move_tool.py
+msgid "To Point"
+msgstr "도착점"
+
+#: fission180/sketch_move_ui.py
+msgid "Move or copy sketch curves: pick them (click, or drag a box), then drag the arrows or the turn handle, or type X / Y Distance and Angle; OK (M)"
+msgstr "스케치 곡선 이동 또는 복사: 곡선을 선택하고(클릭하거나 선택 상자를 그림) 화살표나 회전 핸들을 끌거나 X / Y 거리와 각도를 입력한 다음 확인을 클릭하세요(M)"
+
+#: fission180/sketch_move_ui.py
+msgid "Turn sketch curves about their middle: Move/Copy on its Rotate type. Drag the turn handle (it snaps to 45-degree steps; hold Ctrl to turn freely) or type the Angle; OK"
+msgstr "스케치 곡선을 중심을 기준으로 돌리기: 이동/복사의 돌리기 유형입니다. 회전 핸들을 끌거나(45도 간격으로 스냅하며, Ctrl 키를 누른 채 끌면 자유롭게 돌아감) 각도를 입력한 다음 확인을 클릭하세요"
+
+#: fission180/sketch_move_ui.py
+msgid "{tool} is running: {next}"
+msgstr "{tool} 실행 중: {next}"
+
+#: fission180/sketch_offset_build.py
+msgid "this curve is too detailed to offset by that distance."
+msgstr "이 곡선은 너무 세밀하여 그 거리로 오프셋할 수 없습니다."
+
+#: fission180/sketch_offset_core.py
+msgid "a closed curve with a sharp corner cannot be offset. Break it in two first."
+msgstr "뾰족하게 꺾인 곳이 있는 닫힌 곡선은 오프셋할 수 없습니다. 먼저 둘로 끊으세요."
+
+#: fission180/sketch_offset_core.py
+msgid "a spline with a sharp corner in it cannot be offset. Break it there."
+msgstr "중간에 뾰족하게 꺾인 곳이 있는 스플라인은 오프셋할 수 없습니다. 그곳에서 끊으세요."
+
+#: fission180/sketch_offset_core.py
+msgid "the distance must be more than 0."
+msgstr "거리는 0보다 커야 합니다."
+
+#: fission180/sketch_offset_core.py
+msgid "too far: a circle or arc would shrink to nothing."
+msgstr "너무 멉니다. 원이나 호가 줄어들어 없어집니다."
+
+#: fission180/sketch_offset_core.py
+msgid "too far: a curve bends more tightly than that on this side."
+msgstr "너무 멉니다. 이쪽에서 곡선이 그 거리보다 더 급하게 휘어 있습니다."
+
+#: fission180/sketch_offset_core.py
+msgid "too far: a curve would turn over."
+msgstr "너무 멉니다. 곡선이 뒤집힙니다."
+
+#: fission180/sketch_offset_core.py
+msgid "too far: a line would turn over."
+msgstr "너무 멉니다. 선이 뒤집힙니다."
+
+#: fission180/sketch_offset_core.py
+msgid "too far: an arc would turn over."
+msgstr "너무 멉니다. 호가 뒤집힙니다."
+
+#: fission180/sketch_offset_core.py
+msgid "too far: neighbouring curves no longer meet."
+msgstr "너무 멉니다. 이웃한 곡선이 더 이상 만나지 않습니다."
+
+#: fission180/sketch_offset_core.py
+msgid "too far: the offset would run through itself."
+msgstr "너무 멉니다. 오프셋이 자체 교차합니다."
+
+#: fission180/sketch_offset_side.py
+msgid "Other dimensions or constraints hold this offset on its side. Take them out first, or delete the offset and offset the curves again on the other side."
+msgstr "다른 치수나 구속조건 때문에 이 오프셋이 지금 있는 쪽에 고정되어 있습니다. 먼저 그 치수나 구속조건을 제거하거나, 오프셋을 삭제하고 곡선을 반대쪽으로 다시 오프셋하세요."
+
+#: fission180/sketch_offset_side.py
+msgid "The offset is on the other side now, {length} away. Its dimension shows the size, without a sign."
+msgstr "이제 오프셋이 반대쪽에 있습니다(거리: {length}). 치수에는 크기가 부호 없이 표시됩니다."
+
+#: fission180/sketch_offset_side.py
+msgid "This offset was changed after it was made, so it cannot change sides here. Delete it and offset the curves again on the other side."
+msgstr "이 오프셋은 만든 후에 변경되어 여기에서 반대쪽으로 바꿀 수 없습니다. 오프셋을 삭제하고 곡선을 반대쪽으로 다시 오프셋하세요."
+
+#: fission180/sketch_offset_side.py
+msgid "{length} does not fit on the other side."
+msgstr "반대쪽에는 {length} 오프셋이 들어가지 않습니다."
+
+#: fission180/sketch_offset_side.py
+msgid "{length} does not fit on the other side: at most {most} does."
+msgstr "반대쪽에는 {length} 오프셋이 들어가지 않습니다. 최대 {most}까지 가능합니다."
+
+#: fission180/sketch_offset_tool.py
+msgid "click a curve of the sketch."
+msgstr "스케치의 곡선을 클릭하세요."
+
+#: fission180/sketch_offset_tool.py
+msgid "click a curve to offset (the curves joined to it come too)."
+msgstr "오프셋할 곡선을 클릭하세요(이어진 곡선도 함께 선택됩니다)."
+
+#: fission180/sketch_offset_tool.py
+msgid "Click curves in the sketch to pick them; a click on a picked curve drops it"
+msgstr "스케치에서 곡선을 클릭하여 선택하세요. 선택한 곡선을 클릭하면 제외됩니다"
+
+#: fission180/sketch_offset_tool.py
+msgid "click the curves to offset first."
+msgstr "먼저 오프셋할 곡선을 클릭하세요."
+
+#: fission180/sketch_offset_tool.py
+msgid "click the curves to offset."
+msgstr "오프셋할 곡선을 클릭하세요."
+
+#: fission180/sketch_offset_tool.py
+msgid "drag the arrow or type the distance, less than 0 for the other side (a click off the curves puts the offset there); OK or Enter makes it."
+msgstr "화살표를 끌거나 거리를 입력하세요. 0보다 작으면 반대쪽입니다(곡선이 아닌 곳을 클릭하면 오프셋이 그 위치에 놓입니다). 확인을 클릭하거나 Enter 키를 누르면 만들어집니다."
+
+#: fission180/sketch_offset_tool.py
+msgid "Drop the picked curves"
+msgstr "선택한 곡선 모두 해제"
+
+#: fission180/sketch_offset_tool.py
+msgid "OFFSET"
+msgstr "오프셋"
+
+#: fission180/sketch_offset_tool.py
+msgid "Offset: {note}."
+msgstr "오프셋: {note}."
+
+#: fission180/sketch_offset_tool.py
+msgid "On: a click takes the curves joined end to end with the clicked one. Off: each click takes just that curve."
+msgstr "켜짐: 클릭한 곡선과 끝과 끝이 이어진 곡선을 함께 선택합니다. 꺼짐: 클릭한 곡선만 선택합니다."
+
+#: fission180/sketch_offset_tool.py
+msgid "One Side: on the side you choose. Symmetric: on both sides."
+msgstr "한쪽: 선택한 쪽에 만듭니다. 대칭: 양쪽에 만듭니다."
+
+#: fission180/sketch_offset_tool.py
+msgid "only curves can be offset."
+msgstr "곡선만 오프셋할 수 있습니다."
+
+#: fission180/sketch_offset_tool.py
+msgid "Put the offset on the other side (the distance changes its sign)"
+msgstr "오프셋을 반대쪽에 놓습니다(거리의 부호가 바뀝니다)"
+
+#: fission180/sketch_offset_tool.py
+msgid "Symmetric offsets both sides: Flip changes nothing."
+msgstr "대칭은 양쪽으로 오프셋하므로 뒤집기를 해도 바뀌는 것이 없습니다."
+
+#: fission180/sketch_offset_tool.py
+msgid "that chain has something in it that cannot be offset. Untick Chain Selection to pick its curves one by one."
+msgstr "이 체인에 오프셋할 수 없는 항목이 있습니다. 체인 선택을 체크 해제하고 곡선을 하나씩 선택하세요."
+
+#: fission180/sketch_offset_tool.py
+msgid "That is not a distance."
+msgstr "올바른 거리가 아닙니다."
+
+#: fission180/sketch_offset_tool.py
+msgid "the distance is 0, so there is no offset. Type more than 0 for one side, less than 0 for the other"
+msgstr "거리가 0이므로 오프셋이 없습니다. 한쪽은 0보다 큰 값을, 반대쪽은 0보다 작은 값을 입력하세요"
+
+#: fission180/sketch_offset_tool.py
+msgid "The offset distance (or type it by the arrow). Less than 0 is the other side: inside a closed shape."
+msgstr "오프셋 거리(화살표 옆에 입력해도 됩니다). 0보다 작으면 반대쪽, 즉 닫힌 도형의 안쪽입니다."
+
+#: fission180/sketch_offset_tool.py
+msgid "The offset of a spline, an ellipse or a conic stays as it is made: it has no dimension and does not follow when the original changes. Offset again then."
+msgstr "스플라인, 타원 또는 원추 곡선의 오프셋은 만들어진 그대로 유지됩니다. 치수가 없으며 원본을 변경해도 따라 바뀌지 않습니다. 그때는 다시 오프셋하세요."
+
+#: fission180/sketch_offset_tool.py
+msgid "the sketch did not take the offset (the report says why)."
+msgstr "스케치에 오프셋을 넣지 못했습니다(이유는 보고서를 확인하세요)."
+
+#: fission180/sketch_offset_tool.py
+msgid "these curves cannot be offset to that side"
+msgstr "이 곡선은 그쪽으로 오프셋할 수 없습니다"
+
+#: fission180/sketch_offset_tool.py
+msgid "type the distance"
+msgstr "거리를 입력하세요"
+
+#: fission180/sketch_offset_tool.py
+msgid "{note} (Enter makes it)."
+msgstr "{note}(Enter 키를 누르면 만들어집니다)."
+
+#: fission180/sketch_offset_ui.py
+msgid "Offset curves: click them (Chain Selection takes the curves joined to the one clicked), then drag or type the distance, less than 0 for the other side; One Side or Symmetric, Flip, OK (O)"
+msgstr "곡선 오프셋: 곡선을 클릭하고(체인 선택은 클릭한 곡선에 이어진 곡선도 선택) 화살표를 끌거나 거리를 입력하세요. 0보다 작으면 반대쪽입니다. 한쪽 또는 대칭, 뒤집기를 설정하고 확인을 클릭하세요(O)"
+
+#: fission180/sketch_offset_ui.py
+msgid "Offset: draw some curves first."
+msgstr "오프셋: 먼저 곡선을 그리세요."
+
+#: fission180/sketch_open_ends.py
+msgid "(Thin Extrude makes a wall from open lines.)"
+msgstr "(얇은 돌출을 사용하면 열린 선으로 벽을 만듭니다.)"
+
+#: fission180/sketch_open_ends.py
+msgid "It is open at {points}."
+msgstr "열려 있는 위치: {points}."
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has no closed area to extrude. Close the sketch's outline."
+msgstr "“{sketch}” 스케치에 돌출할 닫힌 영역이 없습니다. 스케치의 외형을 닫으세요."
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has no closed area to loft. Close the sketch's outline."
+msgstr "“{sketch}” 스케치에 로프트할 닫힌 영역이 없습니다. 스케치의 외형을 닫으세요."
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has no closed area to revolve. Close the sketch's outline."
+msgstr "“{sketch}” 스케치에 회전할 닫힌 영역이 없습니다. 스케치의 외형을 닫으세요."
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has no closed area to sweep. Close the sketch's outline."
+msgstr "“{sketch}” 스케치에 스윕할 닫힌 영역이 없습니다. 스케치의 외형을 닫으세요."
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has no closed area. Edit the sketch and draw a closed outline."
+msgstr "“{sketch}” 스케치에 닫힌 영역이 없습니다. 스케치를 편집하여 닫힌 외형을 그리세요."
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has no closed area: its outline is open at the red ring. Edit the sketch and join the ends there."
+msgid_plural "{sketch} has no closed area: its outline is open at the {n} red rings. Edit the sketch and join the ends there."
+msgstr[0] "“{sketch}” 스케치에 닫힌 영역이 없습니다. 빨간색 고리 {n}개가 표시된 곳에서 외형이 열려 있습니다. 스케치를 편집하여 그곳의 끝을 이으세요."
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has only construction lines, and they make no area. Edit the sketch, select the lines and press X to make them normal lines."
+msgstr "“{sketch}” 스케치에는 보조선만 있어 영역이 만들어지지 않습니다. 스케치를 편집하고 선을 선택한 다음 X 키를 눌러 일반 선으로 바꾸세요."
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} is empty. Edit the sketch and draw a closed outline."
+msgstr "“{sketch}” 스케치가 비어 있습니다. 스케치를 편집하여 닫힌 외형을 그리세요."
+
+#: fission180/sketch_palette.py
+msgid "3D Sketch"
+msgstr "3D 스케치"
+
+#: fission180/sketch_palette.py
+msgid "Centerline: turn the selected lines into centerlines (dashed), or (nothing selected) draw new lines as centerlines. A dimension to a centerline is a diameter; Revolve takes a sketch's one centerline as its axis."
+msgstr "중심선: 선택한 선을 중심선(점선)으로 바꾸거나, 선택한 항목이 없으면 새 선을 중심선으로 그립니다. 중심선까지의 치수는 지름이 됩니다. 스케치에 중심선이 하나이면 회전에서 축으로 사용합니다."
+
+#: fission180/sketch_palette.py
+msgid "Click to see which constraints, highlighted in the sketch. #100 is the constraint's place in the sketch's constraint list, counted from 0, as the AI tools and the timeline number them."
+msgstr "어떤 구속조건인지 스케치에서 강조 표시로 보려면 클릭하세요. #100은 스케치의 구속조건 목록에서의 순서입니다. AI 도구와 타임라인의 번호와 같이 0부터 셉니다."
+
+#: fission180/sketch_palette.py
+msgid "Click to select the curves and points that can still move."
+msgstr "아직 움직일 수 있는 곡선과 점을 선택하려면 클릭하세요."
+
+#: fission180/sketch_palette.py
+msgid "Construction (X): turn the selected curves into construction curves, or (nothing selected) draw new curves as construction. Orange while new curves are construction."
+msgstr "보조선(X): 선택한 곡선을 보조선으로 바꾸거나, 선택한 항목이 없으면 새 곡선을 보조선으로 그립니다. 새 곡선이 보조선으로 그려지는 동안 주황색으로 표시됩니다."
+
+#: fission180/sketch_palette.py
+msgid "Cut away the part in front of the sketch plane so the sketch is visible"
+msgstr "스케치가 보이도록 스케치 평면 앞쪽 부분을 잘라냅니다"
+
+#: fission180/sketch_palette.py
+msgid "Draw a {shape} (the tool goes on)"
+msgstr "{shape} 그리기(도구는 계속 실행됨)"
+
+#: fission180/sketch_palette.py
+msgid "Draw lines and splines in 3D: the manipulator's planes choose the plane the next point goes on; a click on a 3D point shows arrows to move it"
+msgstr "선과 스플라인을 3D로 그립니다. 조작기의 평면으로 다음 점이 놓일 평면을 선택하세요. 3D 점을 클릭하면 이동용 화살표가 표시됩니다"
+
+#: fission180/sketch_palette.py
+msgid "How many ways the sketch's curves can still move or change size (degrees of freedom). Add dimensions and constraints until it says Fully constrained."
+msgstr "스케치의 곡선이 아직 움직이거나 크기가 바뀔 수 있는 방법의 수(자유도)입니다. 완전 구속됨으로 표시될 때까지 치수와 구속조건을 추가하세요."
+
+#: fission180/sketch_palette.py
+msgid "Linetype"
+msgstr "선 종류"
+
+#: fission180/sketch_palette.py
+msgid "Look straight at the sketch"
+msgstr "스케치를 정면으로 봅니다"
+
+#: fission180/sketch_palette.py
+msgid "New curves are construction curves (orange, no profiles). X again (or Linetype in the palette) for normal curves."
+msgstr "새 곡선은 보조선으로 그려집니다(주황색, 프로파일 없음). 일반 곡선으로 돌아가려면 X 키를 다시 누르세요(또는 팔레트의 선 종류)."
+
+#: fission180/sketch_palette.py
+msgid "New curves are normal curves again."
+msgstr "새 곡선은 다시 일반 곡선으로 그려집니다."
+
+#: fission180/sketch_palette.py
+msgid "Shade closed areas (profiles) light blue"
+msgstr "닫힌 영역(프로파일)을 연한 파란색으로 칠합니다"
+
+#: fission180/sketch_palette.py
+msgid "Show Constraints"
+msgstr "구속조건 표시"
+
+#: fission180/sketch_palette.py
+msgid "Show geometry projected from the part"
+msgstr "부품에서 투영된 형상을 표시합니다"
+
+#: fission180/sketch_palette.py
+msgid "Show Points"
+msgstr "점 표시"
+
+#: fission180/sketch_palette.py
+msgid "Show Projected Geometries"
+msgstr "투영된 형상 표시"
+
+#: fission180/sketch_palette.py
+msgid "Show the constraint symbols"
+msgstr "구속조건 기호를 표시합니다"
+
+#: fission180/sketch_palette.py
+msgid "Show the grid on the sketch plane"
+msgstr "스케치 평면에 격자를 표시합니다"
+
+#: fission180/sketch_palette.py
+msgid "Show the sketch dimensions"
+msgstr "스케치 치수를 표시합니다"
+
+#: fission180/sketch_palette.py
+msgid "Show the sketch points"
+msgstr "스케치 점을 표시합니다"
+
+#: fission180/sketch_palette.py
+msgid "Sketch Grid"
+msgstr "스케치 격자"
+
+#: fission180/sketch_palette.py
+msgid "SKETCH PALETTE"
+msgstr "스케치 팔레트"
+
+#: fission180/sketch_palette.py
+msgctxt "show a sketch with the part cut open at its plane"
+msgid "Slice"
+msgstr "절단"
+
+#: fission180/sketch_palette.py
+msgid "Snap"
+msgstr "스냅"
+
+#: fission180/sketch_palette.py
+msgid "Snap the pointer to the grid"
+msgstr "포인터를 격자에 스냅합니다"
+
+#: fission180/sketch_palette.py
+msgid "The curves and points that can still move are selected ({count} left to define)."
+msgstr "아직 움직일 수 있는 곡선과 점을 선택했습니다(정의할 것 {count}개 남음)."
+
+#: fission180/sketch_palette.py
+msgid "The sketch has a partly redundant constraint ({names}) {numbers}, highlighted: together they say part of the same thing. Delete one of them."
+msgid_plural "The sketch has partly redundant constraints ({names}) {numbers}, highlighted: together they say part of the same thing. Delete one of them."
+msgstr[0] "스케치에 부분적으로 중복된 구속조건이 있습니다: {numbers}({names}). 강조 표시되어 있으며, 같은 내용의 일부를 겹쳐서 정하고 있습니다. 그중 하나를 삭제하세요."
+
+#: fission180/sketch_palette.py
+msgid "The sketch has a partly redundant constraint {numbers}, highlighted: together they say part of the same thing. Delete one of them."
+msgid_plural "The sketch has partly redundant constraints {numbers}, highlighted: together they say part of the same thing. Delete one of them."
+msgstr[0] "스케치에 부분적으로 중복된 구속조건이 있습니다: {numbers}. 강조 표시되어 있으며, 같은 내용의 일부를 겹쳐서 정하고 있습니다. 그중 하나를 삭제하세요."
+
+#: fission180/sketch_palette.py
+msgid "{shape} type"
+msgstr "{shape} 유형"
+
+#: fission180/sketch_palette.py
+msgid "▸ Options"
+msgstr "▸ 옵션"
+
+#: fission180/sketch_palette.py
+msgid "▾ Feature Options"
+msgstr "▾ 피처 옵션"
+
+#: fission180/sketch_palette.py
+msgid "▾ Options"
+msgstr "▾ 옵션"
+
+#: fission180/sketch_pattern_core.py
+msgid "The direction has no length."
+msgstr "방향에 길이가 없습니다."
+
+#: fission180/sketch_pattern_core.py
+msgid "The distance of direction {number} must not be 0."
+msgstr "방향 {number}의 거리는 0이 아니어야 합니다."
+
+#: fission180/sketch_pattern_record.py
+msgid "projected curve {number} not found"
+msgstr "투영된 곡선 {number}: 찾을 수 없습니다"
+
+#: fission180/sketch_pattern_ties.py
+msgid "the pattern's hidden lines are not where they were expected"
+msgstr "패턴의 숨겨진 선이 예상한 위치에 없습니다"
+
+#: fission180/sketch_pattern_tool.py
+msgid "At right angles"
+msgstr "직각 방향"
+
+#: fission180/sketch_pattern_tool.py
+msgid "Back to the sketch's axis"
+msgstr "스케치의 축으로 되돌리기"
+
+#: fission180/sketch_pattern_tool.py
+msgid "click a copy to leave it out (again to bring it back)."
+msgstr "제외할 복사본을 클릭하세요(다시 클릭하면 되돌아옵니다)."
+
+#: fission180/sketch_pattern_tool.py
+msgid "click a curve of the sketch to repeat it."
+msgstr "반복할 스케치 곡선을 클릭하세요."
+
+#: fission180/sketch_pattern_tool.py
+msgid "click a line for the direction (a line, an axis or a projected line)."
+msgstr "방향으로 사용할 선을 클릭하세요(선, 축 또는 투영된 선)."
+
+#: fission180/sketch_pattern_tool.py
+msgid "click a line, an axis or a projected line for the direction."
+msgstr "방향으로 사용할 선, 축 또는 투영된 선을 클릭하세요."
+
+#: fission180/sketch_pattern_tool.py
+msgid "click a point: an end, a centre, a sketch point or the origin."
+msgstr "점을 클릭하세요: 끝점, 중심, 스케치 점 또는 원점."
+
+#: fission180/sketch_pattern_tool.py
+msgid "click Center Point's Select in the panel, then the centre point."
+msgstr "패널에서 중심점의 선택을 클릭한 다음 중심점을 클릭하세요."
+
+#: fission180/sketch_pattern_tool.py
+msgid "Click here, then a line for the first direction (the sketch's X until then)"
+msgstr "여기를 클릭한 다음 첫 번째 방향으로 사용할 선을 클릭하세요(그 전에는 스케치의 X)"
+
+#: fission180/sketch_pattern_tool.py
+msgid "Click here, then a line for the second direction (the sketch's Y until then)"
+msgstr "여기를 클릭한 다음 두 번째 방향으로 사용할 선을 클릭하세요(그 전에는 스케치의 Y)"
+
+#: fission180/sketch_pattern_tool.py
+msgid "Click here, then the point to turn about (an end, a centre, a sketch point or the origin)"
+msgstr "여기를 클릭한 다음 회전의 중심이 될 점을 클릭하세요(끝점, 중심, 스케치 점 또는 원점)"
+
+#: fission180/sketch_pattern_tool.py
+msgid "click the centre point (an end, a centre, a sketch point or the origin)."
+msgstr "중심점을 클릭하세요(끝점, 중심, 스케치 점 또는 원점)."
+
+#: fission180/sketch_pattern_tool.py
+msgid "Click the curves to repeat (a click on a picked one drops it), or drag a box round them"
+msgstr "반복할 곡선을 클릭하거나(선택한 항목을 클릭하면 제외됨) 끌어서 둘레에 선택 상자를 그리세요"
+
+#: fission180/sketch_pattern_tool.py
+msgid "click the curves to repeat (or drag a box round them)."
+msgstr "반복할 곡선을 클릭하세요(또는 끌어서 둘레에 선택 상자를 그리세요)."
+
+#: fission180/sketch_pattern_tool.py
+msgid "click the curves to repeat first."
+msgstr "먼저 반복할 곡선을 클릭하세요."
+
+#: fission180/sketch_pattern_tool.py
+msgid "drag the arrows or type the values; OK or Enter makes the pattern."
+msgstr "화살표를 끌거나 값을 입력하세요. 확인을 클릭하거나 Enter 키를 누르면 패턴이 만들어집니다."
+
+#: fission180/sketch_pattern_tool.py
+msgid "drag the disc round or type the values; OK or Enter makes the pattern."
+msgstr "원판 핸들을 끌어 돌리거나 값을 입력하세요. 확인을 클릭하거나 Enter 키를 누르면 패턴이 만들어집니다."
+
+#: fission180/sketch_pattern_tool.py
+msgid "every copy is left out (Suppression): bring one back."
+msgstr "모든 복사본이 제외되었습니다(억제). 하나를 되돌리세요."
+
+#: fission180/sketch_pattern_tool.py
+msgid "Leave copies out: tick this, then click the copies to leave out (a click on one left out brings it back)"
+msgstr "복사본 제외: 체크한 다음 제외할 복사본을 클릭하세요(제외된 복사본을 클릭하면 되돌아옵니다)"
+
+#: fission180/sketch_pattern_tool.py
+msgid "Next: Center Point, then click the point to turn about."
+msgstr "다음: 중심점을 클릭한 다음 회전의 중심이 될 점을 클릭하세요."
+
+#: fission180/sketch_pattern_tool.py
+msgid "pick a line for the direction (a line, an axis or a projected line)."
+msgstr "방향으로 사용할 선을 선택하세요(선, 축 또는 투영된 선)."
+
+#: fission180/sketch_pattern_tool.py
+msgid "Suppression: click a copy to leave it out (again to bring it back)."
+msgstr "억제: 제외할 복사본을 클릭하세요(다시 클릭하면 되돌아옵니다)."
+
+#: fission180/sketch_pattern_tool.py
+msgid "Suppression: {out} of {n} copy left out (shown red). Click a copy."
+msgid_plural "Suppression: {out} of {n} copies left out (shown red). Click a copy."
+msgstr[0] "억제: 복사본 {n}개 중 {out}개 제외됨(빨간색으로 표시). 복사본을 클릭하세요."
+
+#: fission180/sketch_pattern_tool.py
+msgid "the sketch did not take the pattern (the report says why)."
+msgstr "스케치에 패턴을 넣지 못했습니다(이유는 보고서를 확인하세요)."
+
+#: fission180/sketch_pattern_tool.py
+msgid "The two directions run the same way: pick another line."
+msgstr "두 방향이 같습니다. 다른 선을 선택하세요."
+
+#: fission180/sketch_pattern_tool.py
+msgid "the two directions run the same way: pick another line."
+msgstr "두 방향이 같습니다. 다른 선을 선택하세요."
+
+#: fission180/sketch_pattern_tool.py
+msgid "This pattern cannot be made: {error}"
+msgstr "이 패턴을 만들 수 없습니다: {error}"
+
+#: fission180/sketch_pattern_tool.py
+msgid "{tool}: {n} copy of a curve the pattern cannot tie to its original keep their shape and stay where they are; dimension them if they must not move."
+msgid_plural "{tool}: {n} copies of a curve the pattern cannot tie to its original keep their shape and stay where they are; dimension them if they must not move."
+msgstr[0] "{tool}: 패턴에서 원본에 연결할 수 없는 곡선의 복사본 {n}개는 형상을 유지하고 현재 위치에 그대로 있습니다. 움직이면 안 되는 경우 치수를 지정하세요."
+
+#: fission180/sketch_pick_ui.py
+msgid "Change a sketch pattern or mirror (its glyph right-clicked, or a copy selected): its objects, quantity, distances or angle, the copies left out"
+msgstr "스케치 패턴이나 대칭복사 변경(기호를 마우스 오른쪽 버튼으로 클릭하거나 복사본을 선택): 객체, 수량, 거리 또는 각도, 제외된 복사본"
+
+#: fission180/sketch_pick_ui.py
+msgid "Copy curves around a centre point: pick the Objects, Center Point's Select and the point; Full, Angle or Symmetric, Quantity, Total Angle; drag the disc to turn it"
+msgstr "중심점을 기준으로 곡선을 둥글게 복사: 객체를 선택하고 중심점의 선택을 클릭한 다음 점을 클릭하세요. 전체, 각도 또는 대칭, 수량, 총 각도를 설정하세요. 원판 핸들을 끌면 돌아갑니다"
+
+#: fission180/sketch_pick_ui.py
+msgid "Copy curves in rows and columns: pick the Objects; Directions (the sketch's X and Y, or lines), Quantity and Distance of each; drag the arrows to space them"
+msgstr "곡선을 행과 열로 복사: 객체를 선택하고 방향(스케치의 X와 Y 또는 선)과 각 방향의 수량 및 거리를 설정하세요. 화살표를 끌면 간격이 바뀝니다"
+
+#: fission180/sketch_pick_ui.py
+msgid "Edit Pattern works inside a sketch: open the sketch first."
+msgstr "패턴 편집은 스케치 안에서 사용할 수 있습니다. 먼저 스케치를 여세요."
+
+#: fission180/sketch_pick_ui.py
+msgid "Edit Pattern: right-click a pattern's glyph, or select one of its copies first (Rectangular / Circular Pattern, Mirror)."
+msgstr "패턴 편집: 먼저 패턴의 기호를 마우스 오른쪽 버튼으로 클릭하거나 복사본 하나를 선택하세요(직사각형 패턴 / 원형 패턴, 대칭복사)."
+
+#: fission180/sketch_pick_ui.py
+msgid "{tool}: click at least one curve first."
+msgstr "{tool}: 먼저 곡선을 하나 이상 클릭하세요."
+
+#: fission180/sketch_pick_ui.py
+msgid "{tool}: click the curves, then press Enter."
+msgstr "{tool}: 곡선을 클릭한 다음 Enter 키를 누르세요."
+
+#: fission180/sketch_pick_ui.py
+msgid "{tool}: draw some curves first."
+msgstr "{tool}: 먼저 곡선을 그리세요."
+
+#: fission180/sketch_plane.py
+msgid "Select a sketch first: its row in the browser, or its step in the timeline."
+msgstr "먼저 스케치를 선택하세요: 브라우저의 행 또는 타임라인의 단계."
+
+#: fission180/sketch_plane.py
+msgid "This face of {step} could not be used. Try another one."
+msgstr "“{step}” 단계의 이 면을 사용하지 못했습니다. 다른 면을 사용해 보세요."
+
+#: fission180/sketch_plane.py
+msgid "This sketch belongs to another step: edit that step instead."
+msgstr "이 스케치는 다른 단계에 속해 있습니다. 대신 그 단계를 편집하세요."
+
+#: fission180/sketch_plane.py
+msgid "{plane} comes after {sketch} in the timeline. Pick a plane or face that is there before the sketch, or drag its step to the left of the sketch first."
+msgstr "“{plane}” 항목은 타임라인에서 “{sketch}” 스케치보다 뒤에 있습니다. 스케치보다 앞에 있는 평면이나 면을 선택하거나, 먼저 해당 단계를 스케치의 왼쪽으로 끌어 놓으세요."
+
+#: fission180/sketch_plane.py
+msgid "{sketch} does not lie on a plane or face of this design (it came from another design), so there is no plane to change."
+msgstr "“{sketch}” 스케치는 다른 디자인에서 가져온 것이어서 이 디자인의 평면이나 면 위에 있지 않습니다. 변경할 평면이 없습니다."
+
+#: fission180/sketch_plane_ui.py
+msgid "Click the new plane or flat face for {sketch}."
+msgstr "“{sketch}” 스케치를 놓을 새 평면이나 평평한 면을 클릭하세요."
+
+#: fission180/sketch_plane_ui.py
+msgid "Move the selected sketch to another plane or flat face; what was made from it follows"
+msgstr "선택한 스케치를 다른 평면이나 평평한 면으로 이동합니다. 스케치로 만든 항목도 따라갑니다"
+
+#: fission180/sketch_plane_ui.py
+msgid "The sketch could not go there: {error}. Try another face or plane."
+msgstr "스케치를 그곳으로 이동하지 못했습니다: {error}. 다른 면이나 평면을 사용해 보세요."
+
+#: fission180/sketch_plane_ui.py
+msgid "This sketch is in no body, so its plane cannot be changed."
+msgstr "이 스케치는 바디에 속해 있지 않으므로 평면을 변경할 수 없습니다."
+
+#: fission180/sketch_plane_ui.py
+msgid "{sketch} moved, but {steps} cannot be made there. Edit it, or press Ctrl+Z to go back."
+msgid_plural "{sketch} moved, but {steps} cannot be made there. Edit them, or press Ctrl+Z to go back."
+msgstr[0] "“{sketch}” 스케치를 이동했지만 그곳에서는 다음 단계를 만들 수 없습니다: {steps}. 단계를 편집하거나, 되돌리려면 Ctrl+Z를 누르세요."
+
+#: fission180/sketch_polygon.py
+msgid "the polygon has no size"
+msgstr "다각형의 크기가 0입니다"
+
+#: fission180/sketch_profile_keep.py
+msgid "Its sketch is gone. Edit it and pick a new profile."
+msgstr "스케치가 없어졌습니다. 편집하여 새 프로파일을 선택하세요."
+
+#: fission180/sketch_profile_keep.py
+msgid "Sub shape not found: {sketch}.{name}"
+msgstr "하위 형상을 찾을 수 없습니다: {sketch}.{name}"
+
+#: fission180/sketch_project.py
+msgid "pick a straight edge, an axis or a flat face for the direction"
+msgstr "방향으로 사용할 직선 모서리, 축 또는 평평한 면을 선택하세요"
+
+#: fission180/sketch_project.py
+msgid "pick at least one face to project onto"
+msgstr "투영할 대상 면을 하나 이상 선택하세요"
+
+#: fission180/sketch_project.py
+msgid "pick the curves to project"
+msgstr "투영할 곡선을 선택하세요"
+
+#: fission180/sketch_project.py
+msgid "the curves do not land on the faces"
+msgstr "곡선이 면에 닿지 않습니다"
+
+#: fission180/sketch_project.py
+msgid "the faces these curves lie on are gone. Delete the curves and project again"
+msgstr "이 곡선이 놓인 면이 없어졌습니다. 곡선을 삭제하고 다시 투영하세요"
+
+#: fission180/sketch_project.py
+msgid "the projection direction has no length"
+msgstr "투영 방향에 길이가 없습니다"
+
+#: fission180/sketch_project.py
+msgid "what gave the projection direction is gone"
+msgstr "투영 방향을 정한 항목이 없어졌습니다"
+
+#: fission180/sketch_project_across.py
+msgid "{tool}: that is projected already."
+msgstr "{tool}: 이미 투영되어 있습니다."
+
+#: fission180/sketch_project_across.py
+msgid "{tool}: {n} curve from {source}. Click more, or Done."
+msgid_plural "{tool}: {n} curves from {source}. Click more, or Done."
+msgstr[0] "{tool}: “{source}”에서 곡선 {n}개. 더 클릭하거나 완료를 클릭하세요."
+
+#: fission180/sketch_project_tool.py
+#: fission180/split_face.py
+msgid "Along Vector"
+msgstr "벡터 방향"
+
+#: fission180/sketch_project_tool.py
+msgid "click a straight edge, an axis, a sketch line, a flat face or a plane."
+msgstr "직선 모서리, 축, 스케치 선, 평평한 면 또는 평면을 클릭하세요."
+
+#: fission180/sketch_project_tool.py
+msgid "Click it in the view"
+msgstr "뷰에서 클릭하세요"
+
+#: fission180/sketch_project_tool.py
+msgid "click the faces to project onto, then Next (or Enter)."
+msgstr "투영할 대상 면을 클릭하고 다음을 클릭하세요(또는 Enter 키)."
+
+#: fission180/sketch_project_tool.py
+msgid "click the sketch curves or edges to project, then OK (or Enter)."
+msgstr "투영할 스케치 곡선이나 모서리를 클릭한 다음 확인을 클릭하세요(또는 Enter 키)."
+
+#: fission180/sketch_project_tool.py
+#: fission180/split_face.py
+msgid "Closest Point"
+msgstr "가장 가까운 점"
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: a construction curve cannot be projected (make it a normal curve first)."
+msgstr "곡면에 투영: 보조선은 투영할 수 없습니다(먼저 일반 곡선으로 바꾸세요)."
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: click a face of the part."
+msgstr "곡면에 투영: 부품의 면을 클릭하세요."
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: click a sketch curve or an edge of the part."
+msgstr "곡면에 투영: 스케치 곡선이나 부품의 모서리를 클릭하세요."
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: click at least one face first."
+msgstr "곡면에 투영: 먼저 면을 하나 이상 클릭하세요."
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: click the curves to project."
+msgstr "곡면에 투영: 투영할 곡선을 클릭하세요."
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: that gives no direction: click a straight edge, an axis, a sketch line, a flat face or a plane."
+msgstr "곡면에 투영: 이 항목으로는 방향을 정할 수 없습니다. 직선 모서리, 축, 스케치 선, 평평한 면 또는 평면을 클릭하세요."
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: the picked curves are not in the sketch's shape."
+msgstr "곡면에 투영: 선택한 곡선이 스케치의 형상에 없습니다."
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: {error}."
+msgstr "곡면에 투영: {error}."
+
+#: fission180/sketch_project_tool.py
+msgid "Projection Type"
+msgstr "투영 유형"
+
+#: fission180/sketch_project_tool.py
+msgid "Square to the sketch"
+msgstr "스케치에 직각"
+
+#: fission180/sketch_project_tool.py
+msgid "this cannot be worked out"
+msgstr "계산할 수 없습니다"
+
+#: fission180/sketch_reference.py
+msgid "error"
+msgstr "오류"
+
+#: fission180/sketch_reference.py
+msgid "{tool}: that corner of {step} could not be projected into the sketch ({error}). Try SKETCH > CREATE > Project (P)."
+msgstr "{tool}: “{step}” 단계의 그 꼭짓점을 스케치에 투영하지 못했습니다({error}). 스케치 > 만들기 > 투영(P)을 사용해 보세요."
+
+#: fission180/sketch_reference.py
+msgid "{tool}: that edge of {step} could not be projected into the sketch ({error}). Try SKETCH > CREATE > Project (P)."
+msgstr "{tool}: “{step}” 단계의 그 모서리를 스케치에 투영하지 못했습니다({error}). 스케치 > 만들기 > 투영(P)을 사용해 보세요."
+
+#: fission180/sketch_scale_tool.py
+msgid "2 doubles the size, 0.5 halves it (50% or x2 can be typed too), or drag the arrow"
+msgstr "2는 크기를 두 배로, 0.5는 절반으로 만듭니다(50% 또는 x2로 입력해도 됨). 화살표를 끌어도 됩니다"
+
+#: fission180/sketch_scale_tool.py
+msgid "Base point: pick the objects first"
+msgstr "기준점: 먼저 객체를 선택하세요"
+
+#: fission180/sketch_scale_tool.py
+msgid "Base point: {point}"
+msgstr "기준점: {point}"
+
+#: fission180/sketch_scale_tool.py
+msgid "click a curve or a point of the sketch to scale it."
+msgstr "배율을 적용할 스케치의 곡선이나 점을 클릭하세요."
+
+#: fission180/sketch_scale_tool.py
+msgid "Click here, then the point that stays where it is (the base point)"
+msgstr "여기를 클릭한 다음 제자리에 그대로 둘 점을 클릭하세요(기준점)"
+
+#: fission180/sketch_scale_tool.py
+msgid "click the curves and points to scale first."
+msgstr "먼저 배율을 적용할 곡선과 점을 클릭하세요."
+
+#: fission180/sketch_scale_tool.py
+msgid "click the curves and points to scale, or drag a box round them."
+msgstr "배율을 적용할 곡선과 점을 클릭하거나, 끌어서 둘레에 선택 상자를 그리세요."
+
+#: fission180/sketch_scale_tool.py
+msgid "Click the curves and points to scale, or drag a box; a click on a picked one drops it"
+msgstr "배율을 적용할 곡선과 점을 클릭하거나 선택 상자를 그리세요. 선택한 항목을 클릭하면 제외됩니다"
+
+#: fission180/sketch_scale_tool.py
+msgid "click the point that stays (the base point)."
+msgstr "그대로 둘 점을 클릭하세요(기준점)."
+
+#: fission180/sketch_scale_tool.py
+msgid "Could not scale them: {error}"
+msgstr "배율을 적용하지 못했습니다: {error}"
+
+#: fission180/sketch_scale_tool.py
+msgid "drag the arrow or type the Scale Factor; OK or Enter scales them."
+msgstr "화살표를 끌거나 배율 값을 입력하세요. 확인을 클릭하거나 Enter 키를 누르면 배율이 적용됩니다."
+
+#: fission180/sketch_scale_tool.py
+msgid "Percent"
+msgstr "백분율"
+
+#: fission180/sketch_scale_tool.py
+msgid "SKETCH SCALE"
+msgstr "스케치 배율"
+
+#: fission180/sketch_scale_tool.py
+msgid "the middle of the objects"
+msgstr "객체의 중심"
+
+#: fission180/sketch_scale_tool.py
+msgid "the point picked"
+msgstr "선택한 점"
+
+#: fission180/sketch_scale_tool.py
+msgid "The same as a percentage: 150 is half as big again, 50 half"
+msgstr "백분율로 나타낸 같은 값: 150은 1.5배, 50은 절반"
+
+#: fission180/sketch_scale_tool.py
+msgid "the sketch's origin"
+msgstr "스케치의 원점"
+
+#: fission180/sketch_scale_ui.py
+msgid "Scale sketch curves about a point: pick them (click, or drag a box), the base point, then drag the arrow or type the Scale Factor (2, 0.5 or 50%); OK"
+msgstr "점을 기준으로 스케치 곡선에 배율 적용: 곡선을 선택하고(클릭하거나 선택 상자를 그림) 기준점을 선택한 다음 화살표를 끌거나 배율 값(2, 0.5 또는 50%)을 입력하고 확인을 클릭하세요"
+
+#: fission180/sketch_spline_edit.py
+msgid "extending the spline would move other curves"
+msgstr "스플라인을 연장하면 다른 곡선이 움직입니다"
+
+#: fission180/sketch_spline_edit.py
+msgid "only a spline and a line or arc are filleted together"
+msgstr "스플라인은 선이나 호와만 모깎기할 수 있습니다"
+
+#: fission180/sketch_spline_edit.py
+msgid "the arc would not stay where it touches both curves ({distance} mm off)"
+msgstr "호가 두 곡선에 접하는 위치를 유지하지 못합니다({distance} mm 벗어남)"
+
+#: fission180/sketch_spline_edit.py
+msgid "the curves make no corner"
+msgstr "곡선이 코너를 이루지 않습니다"
+
+#: fission180/sketch_spline_edit.py
+msgid "the fillet would move other curves"
+msgstr "모깎기를 하면 다른 곡선이 움직입니다"
+
+#: fission180/sketch_spline_edit.py
+msgid "the fillet would use a curve up: make it smaller"
+msgstr "모깎기가 곡선 하나를 모두 차지합니다. 크기를 줄이세요"
+
+#: fission180/sketch_spline_edit.py
+msgid "the spline cannot be continued that far"
+msgstr "스플라인을 그만큼 연장할 수 없습니다"
+
+#: fission180/sketch_spline_edit.py
+msgid "the spline would need another number of points ({before} -> {after})"
+msgstr "스플라인의 점 개수가 달라져야 합니다({before} -> {after})"
+
+#: fission180/sketch_spline_edit.py
+msgid "the spline's end does not stay on the curve it meets"
+msgstr "스플라인의 끝이 만나는 곡선 위에 머무르지 않습니다"
+
+#: fission180/sketch_spline_edit.py
+msgid "this end of the spline is held where it is (a constraint on it): it cannot grow"
+msgstr "스플라인의 이 끝은 구속조건으로 제자리에 고정되어 있어 연장할 수 없습니다"
+
+#: fission180/sketch_spline_handle.py
+msgid "no handle can be made at this fit point"
+msgstr "이 맞춤점에는 핸들을 만들 수 없습니다"
+
+#: fission180/sketch_spline_handle.py
+msgid "the spline could not be changed for a handle"
+msgstr "핸들을 만들기 위해 스플라인을 변경하지 못했습니다"
+
+#: fission180/sketch_spline_handle.py
+msgid "this is not a spline"
+msgstr "스플라인이 아닙니다"
+
+#: fission180/sketch_spline_handle.py
+msgid "this point is not a fit point of the spline"
+msgstr "이 점은 스플라인의 맞춤점이 아닙니다"
+
+#: fission180/sketch_spline_handle_ui.py
+msgid "Give a fit point of a spline a tangent handle: drag its ends to turn and stretch the curve there, or dimension and constrain it like a line"
+msgstr "스플라인의 맞춤점에 접선 핸들 추가: 핸들의 끝을 끌어 그 위치의 곡선을 돌리고 늘리거나, 선처럼 치수와 구속조건을 지정하세요"
+
+#: fission180/sketch_spline_handle_ui.py
+msgid "Tangent Handle works inside a sketch: open the sketch first."
+msgstr "접선 핸들은 스케치 안에서 사용할 수 있습니다. 먼저 스케치를 여세요."
+
+#: fission180/sketch_spline_handle_ui.py
+msgid "Tangent Handle: right-click a fit point of a spline."
+msgstr "접선 핸들: 스플라인의 맞춤점을 마우스 오른쪽 버튼으로 클릭하세요."
+
+#: fission180/sketch_spline_handle_ui.py
+msgid "Tangent Handle: {error}."
+msgstr "접선 핸들: {error}."
+
+#: fission180/sketch_spun.py
+msgid "it has no solid to spin"
+msgstr "회전할 솔리드가 없습니다"
+
+#: fission180/sketch_spun.py
+msgid "Its spun profile was made with an earlier version, which drew it away from its axis. It stays there, for what was made on it since. To put it right, delete the profile's curves and make it again."
+msgstr "이 회전 프로파일은 이전 버전에서 만든 것으로, 축에서 떨어진 위치에 그려졌습니다. 이후 이 위에 만든 항목을 위해 그 위치에 그대로 둡니다. 바로잡으려면 프로파일의 곡선을 삭제하고 다시 만드세요."
+
+#: fission180/sketch_spun.py
+msgid "nothing is swept"
+msgstr "회전으로 만들어지는 영역이 없습니다"
+
+#: fission180/sketch_spun.py
+msgid "pick the axis it is spun about"
+msgstr "회전의 중심축을 선택하세요"
+
+#: fission180/sketch_spun.py
+msgid "pick the body that is spun"
+msgstr "회전할 바디를 선택하세요"
+
+#: fission180/sketch_spun.py
+msgid "Spun Profile: {error}."
+msgstr "회전 프로파일: {error}."
+
+#: fission180/sketch_spun.py
+msgid "the axis cannot be a line of this sketch itself. Pick one of its two axes, an edge, a round face or a line of another sketch"
+msgstr "이 스케치 자체의 선은 축으로 사용할 수 없습니다. 스케치의 두 축 중 하나, 모서리, 둥근 면 또는 다른 스케치의 선을 선택하세요"
+
+#: fission180/sketch_spun.py
+msgid "the axis does not run along the sketch plane"
+msgstr "축이 스케치 평면과 나란하지 않습니다"
+
+#: fission180/sketch_spun.py
+msgid "the axis has to be a straight edge, a round face or an axis"
+msgstr "축은 직선 모서리, 둥근 면 또는 축이어야 합니다"
+
+#: fission180/sketch_spun.py
+msgid "the profile cannot be projected here: {error}"
+msgstr "프로파일은 여기에 투영할 수 없습니다: {error}"
+
+#: fission180/sketch_spun.py
+msgid "the profile could not be made"
+msgstr "프로파일을 만들지 못했습니다"
+
+#: fission180/sketch_spun.py
+msgid "{step} is made after this sketch in the timeline, so it does not exist yet where the sketch is"
+msgstr "“{step}” 단계는 타임라인에서 이 스케치 다음에 만들어지므로 스케치가 있는 시점에는 아직 없습니다"
+
+#: fission180/sketch_spun_ui.py
+msgid "a line of this sketch itself cannot be the axis: click one of its two axes, an edge or a round face."
+msgstr "이 스케치 자체의 선은 축으로 사용할 수 없습니다. 스케치의 두 축 중 하나, 모서리 또는 둥근 면을 클릭하세요."
+
+#: fission180/sketch_spun_ui.py
+msgid "click a body."
+msgstr "바디를 클릭하세요."
+
+#: fission180/sketch_spun_ui.py
+msgid "click an axis of the sketch, a straight edge or a round face."
+msgstr "스케치의 축, 직선 모서리 또는 둥근 면을 클릭하세요."
+
+#: fission180/sketch_spun_ui.py
+msgid "click the axis: an axis of the sketch, a straight edge or a round face, then OK (or Enter)."
+msgstr "축을 클릭하세요: 스케치의 축, 직선 모서리 또는 둥근 면. 그런 다음 확인을 클릭하세요(또는 Enter 키)."
+
+#: fission180/sketch_spun_ui.py
+msgid "click the bodies that are spun, then Next (or Enter)."
+msgstr "회전할 바디를 클릭하고 다음을 클릭하세요(또는 Enter 키)."
+
+#: fission180/sketch_spun_ui.py
+msgid "click the body first, then the axis."
+msgstr "먼저 바디를 클릭한 다음 축을 클릭하세요."
+
+#: fission180/sketch_spun_ui.py
+msgid "click the body that is spun first."
+msgstr "먼저 회전할 바디를 클릭하세요."
+
+#: fission180/sketch_spun_ui.py
+msgid "Draw the profile on the other side of the axis"
+msgstr "축의 반대쪽에 프로파일을 그립니다"
+
+#: fission180/sketch_spun_ui.py
+msgid "How far the profile may lie from the part"
+msgstr "프로파일이 부품에서 떨어질 수 있는 최대 거리"
+
+#: fission180/sketch_tools_ui.py
+msgid "Along X Dimension"
+msgstr "X 방향 치수"
+
+#: fission180/sketch_tools_ui.py
+msgid "Along Y Dimension"
+msgstr "Y 방향 치수"
+
+#: fission180/sketch_tools_ui.py
+msgid "Along Z Dimension"
+msgstr "Z 방향 치수"
+
+#: fission180/sketch_tools_ui.py
+msgid "Break Link: select projected or included (purple) curves of the sketch first, then Break Link."
+msgstr "링크 끊기: 먼저 스케치의 투영 또는 포함된 곡선(보라색)을 선택한 다음 링크 끊기를 선택하세요."
+
+#: fission180/sketch_tools_ui.py
+msgid "Break Link: {n} curve is now the sketch's own: it stays where it is and no longer follows the part."
+msgid_plural "Break Link: {n} curves are now the sketch's own: they stay where they are and no longer follow the part."
+msgstr[0] "링크 끊기: 곡선 {n}개가 스케치 자체의 곡선이 되었습니다. 현재 위치에 남으며 더 이상 부품을 따라가지 않습니다."
+
+#: fission180/sketch_tools_ui.py
+msgid "Bring edges, corners or faces of the part into the sketch as reference curves, where they are in space (they follow the part and make no profiles). With 3D Sketch on, 3D lines and splines snap to their points"
+msgstr "부품의 모서리, 꼭짓점 또는 면을 공간상의 위치 그대로 참조 곡선으로 스케치에 가져옵니다(부품을 따라가며 프로파일은 만들지 않음). 3D 스케치를 켜면 3D 선과 스플라인이 그 점에 스냅합니다"
+
+#: fission180/sketch_tools_ui.py
+msgid "Bring in the curves where the sketch's plane cuts faces of the part: click them"
+msgstr "스케치 평면이 부품의 면을 자르는 곳의 곡선 가져오기: 면을 클릭하세요"
+
+#: fission180/sketch_tools_ui.py
+msgid "Click edges or faces of the part: they are projected onto the sketch (purple, they follow the part)."
+msgstr "부품의 모서리나 면을 클릭하면 스케치에 투영됩니다(보라색, 부품을 따라감)."
+
+#: fission180/sketch_tools_ui.py
+msgid "Click edges, corners or faces of the part: they come into the sketch as reference curves, where they are in space (purple, they follow the part)."
+msgstr "부품의 모서리, 꼭짓점 또는 면을 클릭하면 공간상의 위치 그대로 참조 곡선으로 스케치에 들어옵니다(보라색, 부품을 따라감)."
+
+#: fission180/sketch_tools_ui.py
+msgid "Click faces or edges of the part: where the sketch's plane cuts them comes into the sketch."
+msgstr "부품의 면이나 모서리를 클릭하면 스케치 평면이 자르는 곳이 스케치에 들어옵니다."
+
+#: fission180/sketch_tools_ui.py
+msgid "Close the sketch and go back to the 3D model (also with a drawing tool running)"
+msgstr "스케치를 닫고 3D 모델로 돌아갑니다(그리기 도구가 실행 중일 때도 가능)"
+
+#: fission180/sketch_tools_ui.py
+msgid "Dimension the sketch: click a line, circle or arc, or two points or lines, then click where the dimension goes and type its value (D)"
+msgstr "스케치에 치수 지정: 선, 원 또는 호를 클릭하거나 점이나 선을 두 개 클릭한 다음, 치수를 놓을 위치를 클릭하고 값을 입력하세요(D)"
+
+#: fission180/sketch_tools_ui.py
+msgid "Fix curves or points where they are: click them (or select them first). A click on a fixed one frees it"
+msgstr "곡선이나 점을 현재 위치에 고정: 항목을 클릭하세요(또는 먼저 선택하세요). 고정된 항목을 클릭하면 고정이 해제됩니다"
+
+#: fission180/sketch_tools_ui.py
+msgid "INCLUDE 3D GEOMETRY"
+msgstr "3D 형상 포함"
+
+#: fission180/sketch_tools_ui.py
+msgid "Include 3D Geometry: click edges, corners or faces of the part. Done (or Esc) when finished."
+msgstr "3D 형상 포함: 부품의 모서리, 꼭짓점 또는 면을 클릭하세요. 끝나면 완료를 클릭하세요(또는 Esc 키)."
+
+#: fission180/sketch_tools_ui.py
+msgid "INTERSECT"
+msgstr "교차"
+
+#: fission180/sketch_tools_ui.py
+msgid "Intersect: click faces or edges of the part. Done (or Esc) when finished."
+msgstr "교차: 부품의 면이나 모서리를 클릭하세요. 끝나면 완료를 클릭하세요(또는 Esc 키)."
+
+#: fission180/sketch_tools_ui.py
+msgid "Intersect: the line where {plane} cuts the sketch's plane."
+msgstr "교차: “{plane}” 항목이 스케치 평면을 자르는 선입니다."
+
+#: fission180/sketch_tools_ui.py
+msgid "Intersect: {plane} does not stand square to the sketch, so its line cannot be brought in. Click a face or an edge of the part."
+msgstr "교차: “{plane}” 항목이 스케치에 직각이 아니어서 선을 가져올 수 없습니다. 부품의 면이나 모서리를 클릭하세요."
+
+#: fission180/sketch_tools_ui.py
+msgid "Lines joined end to end: click point after point, or type the length, Tab, the angle, Enter. A click on the first point closes the shape; Esc stops (L)"
+msgstr "끝과 끝이 이어진 선: 점을 차례로 클릭하거나 길이, Tab 키, 각도, Enter 키를 차례로 입력하세요. 첫 번째 점을 클릭하면 도형이 닫히고 Esc 키를 누르면 끝납니다(L)"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make a line, or two points, horizontal or vertical, whichever is nearest: click the line, or one point and then the other"
+msgstr "선이나 두 점을 수평과 수직 중 더 가까운 쪽으로 만들기: 선을 클릭하거나 한 점을 클릭한 다음 다른 점을 클릭하세요"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make lines parallel: click them (or select them first)"
+msgstr "선을 평행하게 만들기: 선을 클릭하세요(또는 먼저 선택하세요)"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make lines the same length, or circles and arcs the same size: click them"
+msgstr "선의 길이 또는 원과 호의 크기를 같게 만들기: 항목을 클릭하세요"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make the selected dimension driven (it only shows the size, in brackets) or driving again"
+msgstr "선택한 치수를 참조 치수(크기만 괄호로 표시)로 바꾸거나 크기를 정하는 치수로 되돌립니다"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make the selected projected or included curves the sketch's own: they stay where they are and no longer follow the part"
+msgstr "선택한 투영 또는 포함된 곡선을 스케치 자체의 곡선으로 바꿉니다. 현재 위치에 남으며 더 이상 부품을 따라가지 않습니다"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make two curves tangent: click them (or select them first)"
+msgstr "두 곡선을 접하게 만들기: 곡선을 클릭하세요(또는 먼저 선택하세요)"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make two lines, or a line and a curve, perpendicular: click them"
+msgstr "두 선 또는 선과 곡선을 직각으로 만들기: 항목을 클릭하세요"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make two points meet, or put a point on a curve: click them (or select them first)"
+msgstr "두 점을 만나게 하거나 점을 곡선 위에 놓기: 항목을 클릭하세요(또는 먼저 선택하세요)"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make two points, lines, circles or arcs mirror each other: click the two, then the line to mirror about"
+msgstr "두 점, 선, 원 또는 호를 서로 대칭으로 만들기: 두 항목을 클릭한 다음 대칭의 기준이 될 선을 클릭하세요"
+
+#: fission180/sketch_tools_ui.py
+msgid "No sketch is open."
+msgstr "열려 있는 스케치가 없습니다."
+
+#: fission180/sketch_tools_ui.py
+msgid "Polygon around a circle: click the centre, then the middle of an edge. 6 sides; change the number in the panel on the right or with U / J"
+msgstr "원에 외접하는 다각형: 중심을 클릭한 다음 변의 중간점을 클릭하세요. 변은 6개이며, 오른쪽 패널에서 또는 U / J로 개수를 변경하세요"
+
+#: fission180/sketch_tools_ui.py
+msgid "Polygon inside a circle: click the centre, then a corner. 6 sides; change the number in the panel on the right or with U / J"
+msgstr "원에 내접하는 다각형: 중심을 클릭한 다음 꼭짓점을 클릭하세요. 변은 6개이며, 오른쪽 패널에서 또는 U / J로 개수를 변경하세요"
+
+#: fission180/sketch_tools_ui.py
+msgctxt "sketch: project geometry"
+msgid "PROJECT"
+msgstr "투영"
+
+#: fission180/sketch_tools_ui.py
+msgid "Project edges or faces of the part onto the sketch: click them (P)"
+msgstr "부품의 모서리나 면을 스케치에 투영: 모서리나 면을 클릭하세요(P)"
+
+#: fission180/sketch_tools_ui.py
+msgid "Project: click edges or faces of the part. Done (or Esc) when finished."
+msgstr "투영: 부품의 모서리나 면을 클릭하세요. 끝나면 완료를 클릭하세요(또는 Esc 키)."
+
+#: fission180/sketch_tools_ui.py
+msgid "Project: {edge} could not be projected onto the sketch."
+msgstr "투영: {edge} 항목을 스케치에 투영하지 못했습니다."
+
+#: fission180/sketch_tools_ui.py
+msgid "Toggle Driven: click a dimension first (its value), then choose it."
+msgstr "참조 치수 전환: 먼저 치수(값)를 클릭한 다음 선택하세요."
+
+#: fission180/sketch_tools_ui.py
+msgid "While a sketch dimension follows the pointer: make it aligned, wherever you then click to place it"
+msgstr "스케치 치수가 포인터를 따라다니는 동안: 이후 어디를 클릭하여 놓든 정렬 치수로 만듭니다"
+
+#: fission180/sketch_tools_ui.py
+msgid "While a sketch dimension follows the pointer: make it along X, wherever you then click to place it"
+msgstr "스케치 치수가 포인터를 따라다니는 동안: 이후 어디를 클릭하여 놓든 X 방향 치수로 만듭니다"
+
+#: fission180/sketch_tools_ui.py
+msgid "While a sketch dimension follows the pointer: make it along Y, wherever you then click to place it"
+msgstr "스케치 치수가 포인터를 따라다니는 동안: 이후 어디를 클릭하여 놓든 Y 방향 치수로 만듭니다"
+
+#: fission180/sketch_tools_ui.py
+msgid "While a sketch dimension follows the pointer: make it along Z, wherever you then click to place it"
+msgstr "스케치 치수가 포인터를 따라다니는 동안: 이후 어디를 클릭하여 놓든 Z 방향 치수로 만듭니다"
+
+#: fission180/sketch_tools_ui.py
+msgid "While a sketch dimension follows the pointer: make it horizontal, wherever you then click to place it"
+msgstr "스케치 치수가 포인터를 따라다니는 동안: 이후 어디를 클릭하여 놓든 수평 치수로 만듭니다"
+
+#: fission180/sketch_tools_ui.py
+msgid "While a sketch dimension follows the pointer: make it vertical, wherever you then click to place it"
+msgstr "스케치 치수가 포인터를 따라다니는 동안: 이후 어디를 클릭하여 놓든 수직 치수로 만듭니다"
+
+#: fission180/sketch_tools_ui.py
+msgid "{command}: start Sketch Dimension (D) and pick a line or two points first; then right-click and choose it before you click to place the dimension."
+msgstr "{command}: 먼저 스케치 치수(D)를 시작하고 선 하나나 점 두 개를 선택하세요. 그런 다음 치수를 놓으려고 클릭하기 전에 마우스 오른쪽 버튼으로 클릭하여 선택하세요."
+
+#: fission180/sketch_tools_ui.py
+msgid "{part} is made after this sketch in the timeline, so it does not exist yet where the sketch is."
+msgstr "“{part}” 항목은 타임라인에서 이 스케치 다음에 만들어지므로 스케치가 있는 시점에는 아직 없습니다."
+
+#: fission180/sketch_tools_ui.py
+msgid "{tool}: that is in the sketch already."
+msgstr "{tool}: 이미 스케치에 있습니다."
+
+#: fission180/sketch_tools_ui.py
+msgid "{tool}: {n} axis of {part}, where it is in space. Click more, or Done."
+msgid_plural "{tool}: {n} axes of {part}, where they are in space. Click more, or Done."
+msgstr[0] "{tool}: “{part}”의 축 {n}개를 공간상의 위치 그대로 가져왔습니다. 더 클릭하거나 완료를 클릭하세요."
+
+#: fission180/sketch_tools_ui.py
+msgid "{tool}: {n} corner of {part}, where it is in space. Click more, or Done."
+msgid_plural "{tool}: {n} corners of {part}, where they are in space. Click more, or Done."
+msgstr[0] "{tool}: “{part}”의 꼭짓점 {n}개를 공간상의 위치 그대로 가져왔습니다. 더 클릭하거나 완료를 클릭하세요."
+
+#: fission180/sketch_tools_ui.py
+msgid "{tool}: {n} curve of {part}, where it is in space. Click more, or Done."
+msgid_plural "{tool}: {n} curves of {part}, where they are in space. Click more, or Done."
+msgstr[0] "{tool}: “{part}”의 곡선 {n}개를 공간상의 위치 그대로 가져왔습니다. 더 클릭하거나 완료를 클릭하세요."
+
+#: fission180/sketch_tools_ui.py
+msgid "{tool}: {n} point of {part}, where it is in space. Click more, or Done."
+msgid_plural "{tool}: {n} points of {part}, where they are in space. Click more, or Done."
+msgstr[0] "{tool}: “{part}”의 점 {n}개를 공간상의 위치 그대로 가져왔습니다. 더 클릭하거나 완료를 클릭하세요."
+
+#: fission180/sketch_twice.py
+msgid "that shape is already there, on the very same place. Nothing was added."
+msgstr "바로 그 위치에 이미 같은 도형이 있습니다. 추가된 항목이 없습니다."
+
+#: fission180/sketch_ui.py
+msgid "A sketch goes on a flat face or a plane: click one of those."
+msgstr "스케치는 평평한 면이나 평면에 놓습니다. 그중 하나를 클릭하세요."
+
+#: fission180/sketch_ui.py
+msgid "Click a plane or a flat face to sketch on."
+msgstr "스케치를 그릴 평면이나 평평한 면을 클릭하세요."
+
+#: fission180/sketch_ui.py
+msgid "Creating the sketch"
+msgstr "스케치를 만드는 중"
+
+#: fission180/sketch_ui.py
+msgid "Opening {sketch}"
+msgstr "여는 중: {sketch}"
+
+#: fission180/sketch_ui.py
+msgid "the face of {step} could not be referenced"
+msgstr "“{step}” 단계의 면을 참조하지 못했습니다"
+
+#: fission180/sketch_ui.py
+msgid "The sketch could not be made here: {error}. Try another face or plane."
+msgstr "여기에 스케치를 만들지 못했습니다: {error}. 다른 면이나 평면을 사용해 보세요."
+
+#: fission180/sketch_used_up.py
+msgid "a constraint holds an end of it that nothing else is joined to"
+msgstr "다른 항목이 이어져 있지 않은 끝을 구속조건이 고정하고 있습니다"
+
+#: fission180/sketch_used_up.py
+msgid "a dimension measures from it"
+msgstr "치수를 이 점에서 측정합니다"
+
+#: fission180/sketch_used_up.py
+msgid "a dimension measures from its end at an old corner point that only it keeps in line"
+msgstr "이전 코너 점에 있는 이 선의 끝에서 치수를 측정하며, 이 선만이 그 점을 일직선으로 유지합니다"
+
+#: fission180/sketch_used_up.py
+msgid "a distance is measured to it"
+msgstr "거리를 이 선까지 측정합니다"
+
+#: fission180/sketch_used_up.py
+msgid "a point lies on it"
+msgstr "이 선 위에 점이 있습니다"
+
+#: fission180/sketch_used_up.py
+msgid "an angle to curve {curve} is measured from it"
+msgstr "곡선 {curve}까지의 각도를 이 선에서 측정합니다"
+
+#: fission180/sketch_used_up.py
+msgid "an old corner point it holds in line is joined to another curve"
+msgstr "이 선이 일직선으로 유지하는 이전 코너 점에 다른 곡선이 이어져 있습니다"
+
+#: fission180/sketch_used_up.py
+msgid "curve {curve} is tangent to it"
+msgstr "곡선 {curve}이(가) 이 선에 접합니다"
+
+#: fission180/sketch_used_up.py
+msgid "curve {number} is joined to it"
+msgstr "곡선 {number}이(가) 이 점에 이어져 있습니다"
+
+#: fission180/sketch_used_up.py
+msgid "it is blocked"
+msgstr "고정되어 있습니다"
+
+#: fission180/sketch_used_up.py
+msgid "it is equal to curve {curve}"
+msgstr "곡선 {curve}의 크기와 같게 구속되어 있습니다"
+
+#: fission180/sketch_used_up.py
+msgid "it is not one of Fission's own corner points"
+msgstr "이 점은 Fission이 만든 코너 점이 아닙니다"
+
+#: fission180/sketch_used_up.py
+msgid "it is parallel to curve {curve}"
+msgstr "곡선 {curve}에 평행합니다"
+
+#: fission180/sketch_used_up.py
+msgid "it is part of a shape (an axis of an ellipse or a spline's frame)"
+msgstr "도형의 일부입니다(타원의 축 또는 스플라인의 틀)"
+
+#: fission180/sketch_used_up.py
+msgid "it is perpendicular to curve {curve}"
+msgstr "곡선 {curve}에 직각입니다"
+
+#: fission180/sketch_used_up.py
+msgid "it is tangent to itself"
+msgstr "자기 자신에 접합니다"
+
+#: fission180/sketch_used_up.py
+msgid "it lies on curves {first} and {second}"
+msgstr "이 점은 곡선 {first} 및 {second} 위에 있습니다"
+
+#: fission180/sketch_used_up.py
+msgid "its length is measured from an end nothing else is joined to"
+msgstr "다른 항목이 이어져 있지 않은 끝에서 이 선의 길이를 측정합니다"
+
+#: fission180/sketch_used_up.py
+msgid "its {kind} constraint holds it"
+msgstr "이 점의 {kind} 구속조건이 점을 고정하고 있습니다"
+
+#: fission180/sketch_used_up.py
+msgid "its {kind} constraint needs it"
+msgstr "이 선의 {kind} 구속조건에 필요합니다"
+
+#: fission180/sketch_used_up.py
+msgid "line {number} runs on from it in line (collinear)"
+msgstr "선 {number}이(가) 이 선에서 일직선으로 이어집니다(동일선상)"
+
+#: fission180/sketch_used_up.py
+msgid "Line {number} stays as a construction line: {reason}."
+msgstr "선 {number}은(는) 보조선으로 남습니다: {reason}."
+
+#: fission180/sketch_used_up.py
+msgid "only it keeps the end of curve {number} in line with it"
+msgstr "이 선만이 곡선 {number}의 끝을 이 선과 일직선으로 유지합니다"
+
+#: fission180/sketch_used_up.py
+msgid "only it keeps the old corner point {number} where its sides met, and {reason}"
+msgstr "이 선만이 이전 코너 점 {number}을(를) 두 변이 만나던 위치에 유지하며, {reason}"
+
+#: fission180/sketch_used_up.py
+msgid "points are symmetric about it"
+msgstr "점이 이 선을 기준으로 대칭입니다"
+
+#: fission180/sketch_used_up.py
+msgid "the arcs at both its ends run along it (only the line keeps them in line)"
+msgstr "양 끝의 호가 이 선을 따라 이어집니다(이 선만이 두 호를 일직선으로 유지함)"
+
+#: fission180/sketch_used_up.py
+msgid "The line from {start} to {end} stays as a construction line: {reason}."
+msgstr "{start}에서 {end}까지의 선은 보조선으로 남습니다: {reason}."
+
+#: fission180/text.py
+msgid "'{font}' has no {letters}: shown as the font's empty box."
+msgstr "“{font}” 글꼴에 없는 글자입니다: {letters}. 글꼴의 빈 상자로 표시됩니다."
+
+#: fission180/text.py
+msgid "No font was found on this computer. Install a TrueType font (for example DejaVu Sans) and try again."
+msgstr "이 컴퓨터에서 글꼴을 찾지 못했습니다. TrueType 글꼴(예: DejaVu Sans)을 설치하고 다시 시도하세요."
+
+#: fission180/text.py
+msgid "Select the path: click a curve of the sketch for the text to follow."
+msgstr "경로를 선택하세요. 텍스트가 따라갈 스케치 곡선을 클릭하세요."
+
+#: fission180/text.py
+msgid "The font '{family}' is not installed on this computer: the text uses '{fallback}'. Pick a font to keep it that way."
+msgstr "“{family}” 글꼴이 이 컴퓨터에 설치되어 있지 않아 텍스트에 “{fallback}” 글꼴을 사용합니다. 이대로 유지하려면 글꼴을 선택하세요."
+
+#: fission180/text.py
+msgid "The font '{font}' cannot be read."
+msgstr "“{font}” 글꼴을 읽을 수 없습니다."
+
+#: fission180/text.py
+msgid "The text is longer than the path ({width} mm of {length} mm): it runs past its end."
+msgstr "텍스트가 경로보다 깁니다(텍스트 {width} mm, 경로 {length} mm). 경로의 끝을 넘어갑니다."
+
+#: fission180/text.py
+msgid "The words need {n} line in this frame and run past its edge: make the frame taller or the letters smaller."
+msgid_plural "The words need {n} lines in this frame and run past its edge: make the frame taller or the letters smaller."
+msgstr[0] "이 틀에서는 글이 {n}줄이 되어 가장자리를 넘어갑니다. 틀의 높이를 늘리거나 글자 크기를 줄이세요."
+
+#: fission180/text.py
+#: fission180/text_core.py
+#: fission180/text_ui.py
+msgid "Type some text first: an empty text makes no profile."
+msgstr "먼저 텍스트를 입력하세요. 빈 텍스트로는 프로파일이 만들어지지 않습니다."
+
+#: fission180/text.py
+msgid "Underline is not drawn for text on a path."
+msgstr "경로상의 텍스트에는 밑줄이 그려지지 않습니다."
+
+#: fission180/text.py
+msgid "{text} has lost its sketch."
+msgstr "“{text}” 텍스트의 스케치가 없어졌습니다."
+
+#: fission180/text.py
+msgid "{text} has nothing to explode."
+msgstr "“{text}” 텍스트에는 분해할 것이 없습니다."
+
+#: fission180/text.py
+msgid "{text} uses the font '{family}', which this computer does not have. It keeps its saved letters until it is rebuilt, then it uses '{other}'. Double-click the text to pick another font."
+msgstr "“{text}” 텍스트는 이 컴퓨터에 없는 “{family}” 글꼴을 사용합니다. 재구성하기 전까지는 저장된 글자 모양을 유지하고, 그 뒤에는 “{other}” 글꼴을 사용합니다. 다른 글꼴을 선택하려면 텍스트를 더블클릭하세요."
+
+#: fission180/text_core.py
+msgid "'{letter}' cannot be read here."
+msgstr "여기에서 읽을 수 없는 글자입니다: “{letter}”."
+
+#: fission180/text_core.py
+msgid "'{name}' is not a parameter."
+msgstr "“{name}”은(는) 매개변수가 아닙니다."
+
+#: fission180/text_core.py
+msgid "'{name}' is not a parameter. Put text in single quotes: '{name}'."
+msgstr "“{name}”은(는) 매개변수가 아닙니다. 텍스트는 작은따옴표로 묶으세요: '{name}'."
+
+#: fission180/text_core.py
+msgid "A + needs text or a parameter on both sides."
+msgstr "+의 양쪽에는 텍스트나 매개변수가 있어야 합니다."
+
+#: fission180/text_core.py
+msgid "A bracket is not closed: if(Width > 30 mm; 'wide'; 'narrow')."
+msgstr "괄호가 닫히지 않았습니다: if(Width > 30 mm; 'wide'; 'narrow')."
+
+#: fission180/text_core.py
+msgid "A condition compares two things, for example Material == 'Steel'."
+msgstr "조건은 두 항목을 비교합니다. 예: Material == 'Steel'."
+
+#: fission180/text_core.py
+msgid "A quote is not closed: end the text with ' (a single quote)."
+msgstr "따옴표가 닫히지 않았습니다. 텍스트를 '(작은따옴표)로 끝내세요."
+
+#: fission180/text_core.py
+msgid "Character Spacing must be between {least} % and {most} %."
+msgstr "문자 간격은 {least}%와 {most}% 사이여야 합니다."
+
+#: fission180/text_core.py
+msgid "if is written like this: if(Width > 30 mm; 'wide'; 'narrow')."
+msgstr "if는 다음과 같이 입력하세요: if(Width > 30 mm; 'wide'; 'narrow')."
+
+#: fission180/text_core.py
+msgid "Join text and parameters with +, e.g. 'Rev ' + version."
+msgstr "텍스트와 매개변수는 +로 연결하세요. 예: 'Rev ' + version."
+
+#: fission180/text_core.py
+msgid "That is too much text ({n} character, at most {most})."
+msgid_plural "That is too much text ({n} characters, at most {most})."
+msgstr[0] "텍스트가 너무 깁니다({n}자, 최대 {most}자)."
+
+#: fission180/text_core.py
+msgid "The condition '{condition}' cannot be worked out here."
+msgstr "“{condition}” 조건은 여기에서 계산할 수 없습니다."
+
+#: fission180/text_core.py
+msgid "The height must be between {least} and {most} mm."
+msgstr "높이는 {least} mm와 {most} mm 사이여야 합니다."
+
+#: fission180/text_ui.py
+msgid "1 curve"
+msgstr "곡선 1개"
+
+#: fission180/text_ui.py
+msgid "A text follows a curve, not a point."
+msgstr "텍스트는 점이 아니라 곡선을 따라갑니다."
+
+#: fission180/text_ui.py
+msgid "A text on a path follows its path: move the path instead."
+msgstr "경로상의 텍스트는 경로를 따라갑니다. 대신 경로를 이동하세요."
+
+#: fission180/text_ui.py
+msgid "Above"
+msgstr "위"
+
+#: fission180/text_ui.py
+msgid "Align in the middle"
+msgstr "가운데 정렬"
+
+#: fission180/text_ui.py
+msgid "Align left"
+msgstr "왼쪽 정렬"
+
+#: fission180/text_ui.py
+msgid "Align right"
+msgstr "오른쪽 정렬"
+
+#: fission180/text_ui.py
+msgid "Align to the frame's bottom"
+msgstr "틀의 아래쪽에 정렬"
+
+#: fission180/text_ui.py
+msgid "Align to the frame's top"
+msgstr "틀의 위쪽에 정렬"
+
+#: fission180/text_ui.py
+msgid "Angle: {error}"
+msgstr "각도: {error}"
+
+#: fission180/text_ui.py
+msgid "Below"
+msgstr "아래"
+
+#: fission180/text_ui.py
+msgid "Bold"
+msgstr "굵게"
+
+#: fission180/text_ui.py
+msgid "Change the picked text (or double-click it)"
+msgstr "선택한 텍스트를 변경합니다(또는 텍스트를 더블클릭하세요)"
+
+#: fission180/text_ui.py
+msgid "Character Spacing = {formula}"
+msgstr "문자 간격 = {formula}"
+
+#: fission180/text_ui.py
+msgid "Click a curve of the sketch (a line, an arc, a circle or a spline)."
+msgstr "스케치의 곡선을 클릭하세요(선, 호, 원 또는 스플라인)."
+
+#: fission180/text_ui.py
+msgid "Click the curve of the sketch the text follows."
+msgstr "텍스트가 따라갈 스케치 곡선을 클릭하세요."
+
+#: fission180/text_ui.py
+msgid "Click the first corner of the text frame."
+msgstr "텍스트 틀의 첫 번째 꼭짓점을 클릭하세요."
+
+#: fission180/text_ui.py
+msgid "Click the opposite corner of the frame."
+msgstr "틀의 반대쪽 꼭짓점을 클릭하세요."
+
+#: fission180/text_ui.py
+msgid "Delete Text"
+msgstr "텍스트 삭제"
+
+#: fission180/text_ui.py
+msgid "Delete texts of a deleted sketch"
+msgstr "삭제된 스케치의 텍스트 삭제"
+
+#: fission180/text_ui.py
+msgid "Edit Text: click a text first (or double-click it)."
+msgstr "텍스트 편집: 먼저 텍스트를 클릭하세요(또는 더블클릭하세요)."
+
+#: fission180/text_ui.py
+msgid "Explode Text"
+msgstr "텍스트 분해"
+
+#: fission180/text_ui.py
+msgid "Explode Text: pick a text in the sketch first."
+msgstr "텍스트 분해: 먼저 스케치에서 텍스트를 선택하세요."
+
+#: fission180/text_ui.py
+msgid "Fit to Path"
+msgstr "경로에 맞춤"
+
+#: fission180/text_ui.py
+msgid "Font"
+msgstr "글꼴"
+
+#: fission180/text_ui.py
+msgid "Height of the letters' em box (a capital is about 0.7 of it)"
+msgstr "글자의 em 상자 높이(대문자는 약 0.7배)"
+
+#: fission180/text_ui.py
+msgid "Height: {error}"
+msgstr "높이: {error}"
+
+#: fission180/text_ui.py
+msgid "Italic"
+msgstr "기울임꼴"
+
+#: fission180/text_ui.py
+msgid "Letters above the path"
+msgstr "글자를 경로 위에 놓습니다"
+
+#: fission180/text_ui.py
+msgid "Letters below the path"
+msgstr "글자를 경로 아래에 놓습니다"
+
+#: fission180/text_ui.py
+msgid "Middle of the frame"
+msgstr "틀의 가운데"
+
+#: fission180/text_ui.py
+msgid "Mirror the text left to right"
+msgstr "텍스트의 좌우를 뒤집습니다"
+
+#: fission180/text_ui.py
+msgid "Mirror the text top to bottom"
+msgstr "텍스트의 위아래를 뒤집습니다"
+
+#: fission180/text_ui.py
+msgid "Move Text"
+msgstr "텍스트 이동"
+
+#: fission180/text_ui.py
+msgid "Percent of the font's own spacing (0 keeps it)"
+msgstr "글꼴 자체 간격에 대한 백분율(0이면 그대로 유지)"
+
+#: fission180/text_ui.py
+msgid "Place the frame first: click two corners in the sketch."
+msgstr "먼저 틀을 놓으세요. 스케치에서 두 꼭짓점을 클릭하세요."
+
+#: fission180/text_ui.py
+msgid "Resize Text Frame"
+msgstr "텍스트 틀 크기 조정"
+
+#: fission180/text_ui.py
+msgid "Select the path: click a curve of the sketch."
+msgstr "경로를 선택하세요. 스케치의 곡선을 클릭하세요."
+
+#: fission180/text_ui.py
+msgid "Spread the letters over the whole path"
+msgstr "글자를 전체 경로에 펼쳐 놓습니다"
+
+#: fission180/text_ui.py
+msgid "Text in the sketch: click two corners of its frame (or pick a curve for Text On Path), type, pick the font and height; extrude or emboss it"
+msgstr "스케치의 텍스트: 틀의 두 꼭짓점을 클릭하고(경로상의 텍스트에는 곡선을 선택) 텍스트를 입력한 다음 글꼴과 높이를 선택하세요. 돌출하거나 엠보스할 수 있습니다"
+
+#: fission180/text_ui.py
+msgid "Text on a face: click a flat face or a plane, then type; Finish Sketch and Extrude (E) or Emboss it into the part"
+msgstr "면 위의 텍스트: 평평한 면이나 평면을 클릭하고 입력하세요. 스케치를 완료한 다음 부품에 돌출(E)하거나 엠보스하세요"
+
+#: fission180/text_ui.py
+msgid "Text On Path"
+msgstr "경로상의 텍스트"
+
+#: fission180/text_ui.py
+msgid "Text works inside a sketch: click Create Sketch (or edit a sketch) first."
+msgstr "텍스트는 스케치 안에서 사용할 수 있습니다. 먼저 스케치 만들기를 클릭하거나 스케치를 편집하세요."
+
+#: fission180/text_ui.py
+msgid "Text: pick a face"
+msgstr "텍스트: 면을 선택하세요"
+
+#: fission180/text_ui.py
+msgid "That is the text's own frame: pick another curve."
+msgstr "텍스트 자체의 틀입니다. 다른 곡선을 선택하세요."
+
+#: fission180/text_ui.py
+msgid "The frame's dimensions hold it: it stayed where they put it."
+msgstr "틀의 치수가 고정하고 있어 치수로 정해진 위치에 그대로 있습니다."
+
+#: fission180/text_ui.py
+msgid "The frame's dimensions hold its size: change them (double-click one) to resize the text frame."
+msgstr "틀의 치수가 크기를 고정하고 있습니다. 텍스트 틀의 크기를 조정하려면 치수를 변경하세요(더블클릭)."
+
+#: fission180/text_ui.py
+msgid "The text could not be exploded: {error}"
+msgstr "텍스트를 분해하지 못했습니다: {error}"
+
+#: fission180/text_ui.py
+msgid "The text. Fusion's form works too: 'Rev ' + version (text in single quotes, parameters by name, joined with +)."
+msgstr "텍스트입니다. Fusion의 형식도 사용할 수 있습니다: 'Rev ' + version(텍스트는 작은따옴표로 묶고, 매개변수는 이름으로 쓰고, +로 연결)."
+
+#: fission180/text_ui.py
+msgid "Turn the frame (or drag the round handle next to it)"
+msgstr "틀을 돌립니다(또는 옆의 둥근 핸들을 끌어 놓으세요)"
+
+#: fission180/text_ui.py
+msgid "Turn the picked text into ordinary sketch curves (it is no longer editable as text)"
+msgstr "선택한 텍스트를 일반 스케치 곡선으로 바꿉니다(더 이상 텍스트로 편집할 수 없음)"
+
+#: fission180/text_ui.py
+msgid "type a value"
+msgstr "값을 입력하세요"
+
+#: fission180/text_ui.py
+msgid "Typeface"
+msgstr "글자 모양"
+
+#: fission180/text_ui.py
+msgid "Underline"
+msgstr "밑줄"
+
+#: fission180/text_ui.py
+msgid "{steps} used the text; it now has no profile. Ctrl+Z brings the text back."
+msgstr "텍스트를 사용하던 단계에 이제 프로파일이 없습니다: {steps}. Ctrl+Z를 누르면 텍스트를 되돌릴 수 있습니다."

@@ -15,6 +15,7 @@ import os
 
 from . import drawing, log
 from . import drawing_core as core
+from .i18n import tjoin, tr
 
 
 # ------------------------------------------------------------------ tables as CSV
@@ -89,7 +90,7 @@ def export_csv(table, path):
     """Write a table's CSV to `path` (UTF-8 with a byte order mark: Excel then reads names
     with accents right; LibreOffice and Python's csv module skip it)."""
     if not is_table(table):
-        raise drawing.DrawingError("That is not a table of this drawing.")
+        raise drawing.DrawingError(tr("That is not a table of this drawing."))
     from . import drawing_late
 
     drawing_late.must_be_ready([page for page in [drawing.page_of(table)] if page is not None])
@@ -107,11 +108,11 @@ def export_csv(table, path):
 
 # ------------------------------------------------------------------ DWG
 NO_CONVERTER = (
-    "A DWG file can only be written by a converter program, and none is installed on this "
+    tr("A DWG file can only be written by a converter program, and none is installed on this "
     "computer: LibreDWG (dxf2dwg), the ODA File Converter or QCAD. Fission 180 writes a DXF "
     "instead: AutoCAD and every other DWG program open it. To get DWG files, install one of "
     "the three (FreeCAD's Preferences > Import-Export > DWG names its place) and export "
-    "again."
+    "again.")
 )
 
 
@@ -149,7 +150,7 @@ def export_dwg(page, path, which="all"):
             drawing.export_dxf(sheet, dxf)
             dwg.write(dxf, target)
         except dwg.DwgError as exc:
-            raise drawing.DrawingError("%s Export DXF instead." % exc)
+            raise drawing.DrawingError(tjoin(" ", [str(exc), tr("Export DXF instead.")]))
         finally:
             try:
                 if os.path.isfile(dxf):

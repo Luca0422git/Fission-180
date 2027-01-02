@@ -3,6 +3,7 @@
 (start_rebuild, describe_reference, their catalogue pages). No imports: the catalogue loads it.
 Tried on STL exports of each shape (2026-12-22): change it here when the reading learns more."""
 
+# no-tr: begin (an AI reads what follows, always in English)
 READS = (
     "plates, blocks, holes (countersinks too), pockets, bosses, domes, turned shapes, chamfers "
     "and most fillets along X, Y or Z"

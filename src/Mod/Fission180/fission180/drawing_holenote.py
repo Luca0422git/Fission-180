@@ -27,6 +27,7 @@ import FreeCAD as App
 from . import drawing, log
 from . import drawing_core as core
 from . import drawing_holenote_core as hc
+from .i18n import tr
 
 V = App.Vector
 TOL = 1e-3  # mm: a circle this near a hole's (radius, axis) is that hole
@@ -699,8 +700,8 @@ def refresh(obj, data, view, elems=None):
 
 
 NOT_A_HOLE = (
-    "That circle is no hole or thread: click the edge of a hole (a circle) on a view, "
-    "where you look straight into the hole."
+    tr("That circle is no hole or thread: click the edge of a hole (a circle) on a view, "
+    "where you look straight into the hole.")
 )
 
 

@@ -13,11 +13,12 @@ import FreeCAD as App
 
 from . import bodies, sheetmetal_bend as sb, sheetmetal_bend_core as core, ui_icon_path, warn
 from . import sheetmetal_bend_panel as smp
+from .i18n import tr
 
 POSITION_ITEMS = [
-    ("Start", "start", True, "The line is where the bend starts (stationary side)"),
-    ("Center", "center", True, "The line is the middle of the bend"),
-    ("End", "end", True, "The line is where the bend ends (moving side)"),
+    (core.POSITION_LABELS["start"], "start", True, tr("The line is where the bend starts (stationary side)")),
+    (core.POSITION_LABELS["center"], "center", True, tr("The line is the middle of the bend")),
+    (core.POSITION_LABELS["end"], "end", True, tr("The line is where the bend ends (moving side)")),
 ]
 MIN_ANGLE = 1.0  # degrees: the flattest bend the handle gives
 
@@ -30,12 +31,13 @@ def _stationary_face(shape, short, thickness):
 
 
 class BendPanel(smp.SmPanel):
-    title = "Bend"
+    title = tr("Bend")
+    edit_title = tr("Edit Bend")
     icon = "sm_bend"
     SKETCH_BOXES = ("lines",)
     BOXES = [
-        ("stationary", "Stationary Side", "Select a face", False),
-        ("lines", "Bend Lines", "Select lines", True),
+        ("stationary", tr("Stationary Side"), tr("Select a face"), False),
+        ("lines", tr("Bend Lines"), tr("Select lines"), True),
     ]
     last = None
 
@@ -53,38 +55,38 @@ class BendPanel(smp.SmPanel):
         self._loading = False
         self.add_combo(
             "line",
-            "Values For",
-            [("All lines", "")],
-            "Fusion's row per bend line: pick a line here to give it its own angle, "
-            "position, flip and Bend Relief",
+            tr("Values For"),
+            [(tr("All lines"), "")],
+            tr("Fusion's row per bend line: pick a line here to give it its own angle, "
+            "position, flip and Bend Relief"),
         )
-        self.add_angle("angle", "Angle", "How far the sheet is bent (90° = square)")
+        self.add_angle("angle", tr("Angle"), tr("How far the sheet is bent (90° = square)"))
         self.add_combo(
             "position",
-            "Bend Line",
+            tr("Bend Line"),
             POSITION_ITEMS,
-            "Where the sketch line sits on the bend zone in the flat sheet",
+            tr("Where the sketch line sits on the bend zone in the flat sheet"),
         )
-        self.add_check("flip", "Flip", "Bend the other way (down instead of up)")
+        self.add_check("flip", tr("Flip"), tr("Bend the other way (down instead of up)"))
         self.add_check(
             "bend_relief",
-            "Bend Relief",
-            "Cut the rule's bend relief where a bend ends beside sheet that stays (a tab)",
+            tr("Bend Relief"),
+            tr("Cut the rule's bend relief where a bend ends beside sheet that stays (a tab)"),
         )
         self.add_check(
             "corner_relief",
-            "Corner Relief",
-            "Not available yet in Fission 180: bend lines whose bend zones meet are refused "
-            "(use Bend Line Start or End). docs/fission180/parity/sheet-metal-more.md",
+            tr("Corner Relief"),
+            tr("Not available yet in Fission 180: bend lines whose bend zones meet are refused "
+            "(use Bend Line Start or End). docs/fission180/parity/sheet-metal-more.md"),
         )
         # shown greyed (as Fusion's row is there) rather than a box that changes nothing
         self.fields["corner_relief"].setEnabled(False)
         self.add_check(
             "override_radius",
-            "Override Bend Radius",
-            "Use this radius instead of the sheet metal rule's",
+            tr("Override Bend Radius"),
+            tr("Use this radius instead of the sheet metal rule's"),
         )
-        self.add_length("radius", "Bend Radius", "Inner bend radius")
+        self.add_length("radius", tr("Bend Radius"), tr("Inner bend radius"))
         self.fields_changed("override_radius")
 
     def fields_changed(self, key):
@@ -131,10 +133,10 @@ class BendPanel(smp.SmPanel):
         self._loading = True
         try:
             box.clear()
-            box.addItem("All lines", "")
+            box.addItem(tr("All lines"), "")
             for i, key in enumerate(keys, start=1):
                 mark = " *" if key in self.line_settings else ""
-                box.addItem("Line %d%s" % (i, mark), key)
+                box.addItem(tr("Line {number}", number=i) + mark, key)
             index = box.findData(current if current in keys else "")
             box.setCurrentIndex(max(0, index))
         finally:
@@ -150,10 +152,10 @@ class BendPanel(smp.SmPanel):
 
     def hint(self):
         if not self.picks["stationary"]:
-            return "Click the face that stays where it is (top or bottom of the sheet)."
+            return tr("Click the face that stays where it is (top or bottom of the sheet).")
         if not self.picks["lines"]:
-            return "Click the sketch lines to bend along (draw them on that face first)."
-        return "Click more lines, or a picked one to drop it. Drag the round handle for the angle."
+            return tr("Click the sketch lines to bend along (draw them on that face first).")
+        return tr("Click more lines, or a picked one to drop it. Drag the round handle for the angle.")
 
     def accept_pick(self, box, obj, short):
         if box == "stationary":
@@ -341,9 +343,9 @@ def edit(obj):
 class BendCommand:
     def GetResources(self):
         return {
-            "MenuText": "Bend",
-            "ToolTip": "Bend a flat sheet metal body along sketch lines: pick the face that "
-            "stays, then the lines; angle, bend line position and flip",
+            "MenuText": tr("Bend"),
+            "ToolTip": tr("Bend a flat sheet metal body along sketch lines: pick the face that "
+            "stays, then the lines; angle, bend line position and flip"),
             "Pixmap": ui_icon_path("sm_bend"),
         }
 

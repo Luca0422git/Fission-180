@@ -22,12 +22,13 @@ from . import form_check
 from . import form_knots
 from . import form_patches as fp
 from . import form_subdiv as fs
+from .i18n import tr
 
 NEAR = 0.01  # mm: how far the wall may be from its thickness somewhere...
 SHARE = 0.01  # ... or this much of the thickness (twice that where a finer inside would have too many faces)
 MOST = 10000  # faces of the inside at most
 ROUGH = 0.1  # of the thickness: a wall further off somewhere is none; one between that and twice NEAR is said
-TIGHT = "The form bends more tightly than this wall is thick."
+TIGHT = tr("The form bends more tightly than this wall is thick.")
 FLAT = 0.02  # the sine of the angle at a face's corner under which it is none
 ROOM = 4  # how far beside a crease the points still make room, in times it moves along the face
 START = np.array([-25.0, 48.0, -36.0, 16.0, -3.0])  # a cubic's direction at the first of five points of it
@@ -101,7 +102,7 @@ class Outside:
         out[thin] = np.cross(small[:, 2] - small[:, 0], small[:, 3] - small[:, 1])
         size = np.linalg.norm(out, axis=1)
         if (size <= 1e-300).any():
-            raise Folded("A face of the form comes to a point without a direction.")
+            raise Folded(tr("A face of the form comes to a point without a direction."))
         return out / size[:, None]
 
     def _bends(self):
@@ -285,7 +286,7 @@ class Outside:
             length, before = float((down * down).sum()), length
             way = down + length / before * way
         if np.abs(places - one(points)).max() > 1e-9 * self.size:
-            raise Folded("No smooth inside was found for this form.")
+            raise Folded(tr("No smooth inside was found for this form."))
         return self.base.copy(points)
 
     # ---------------------------------------------------------------- is it right
@@ -480,9 +481,9 @@ class Walls:
         if off > near:  # (looked at in few places only)
             off = one.off(inner, depth, still)
         if off > max(2 * near, ROUGH * abs(depth)):
-            raise Folded("The wall would come out %.2g mm uneven." % off)
+            raise Folded(tr("The wall would come out {distance} mm uneven.", distance="%.2g" % off))
         if off > 2 * near:
             self._spans[depth, opening] = one.span
         if form_check.note(inner):
-            raise Folded("The walls run into each other.")
+            raise Folded(tr("The walls run into each other."))
         return inner, one.source

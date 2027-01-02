@@ -13,8 +13,9 @@ Everything changed while on (theme, toolbars, menu bar, shortcuts, docks) is
 put back when it turns off.
 """
 
-from . import config, log, warn
+from . import config, log, warn, wide_lists
 from .compat import QtCore, QtGui, QtWidgets
+from .i18n import tr
 
 FISSION180_WB = "Fission180Workbench"
 SKETCH_WB = "SketcherWorkbench"
@@ -464,7 +465,7 @@ def _show_ribbon():
     main = _main()
     holder = main.findChild(QtWidgets.QToolBar, "Fission180RibbonBar")
     if holder is None:
-        holder = QtWidgets.QToolBar("Fission 180 Ribbon", main)
+        holder = QtWidgets.QToolBar(tr("Fission 180 Ribbon"), main)
         holder.setObjectName("Fission180RibbonBar")
         holder.setMovable(False)
         holder.setFloatable(False)
@@ -564,7 +565,7 @@ GLOBAL_TOOLBARS = {
     "Help",
     "Macro",
     "Clipboard",
-    "Individual views",
+    "Individual views",  # no-tr
     "Navigation",
 }
 
@@ -779,6 +780,7 @@ def _empty_parts(overlay):
         for area in view.findChildren(QtWidgets.QScrollArea):
             found.append(area.viewport())
             if area.widget() is not None:
+                wide_lists.whole(area)
                 found.append(area.widget())
     return found
 
@@ -889,6 +891,7 @@ def _panel_filled():
     overlay = _right_overlay()
     if overlay is not None and overlay.testAttribute(QtCore.Qt.WA_TransparentForMouseEvents):
         overlay.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents, False)
+    QtCore.QTimer.singleShot(0, empty_panel_lets_mouse_through)  # (room for the dialog before it is seen)
 
 
 def empty_panel_lets_mouse_through():

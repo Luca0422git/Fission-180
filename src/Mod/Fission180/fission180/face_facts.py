@@ -98,7 +98,7 @@ def print_of(face):
                 if not edge.Degenerated:
                     parts += _curve(edge.Curve, first, last)
                 elif len(face.Wires) > 1 or len(wire.Edges) < 2:
-                    raise ValueError("a point for an edge")
+                    raise ValueError("a point for an edge")  # no-tr
         digest = hashlib.blake2b(digest_size=20)
         for part in parts:
             digest.update(b"%d:" % len(part))

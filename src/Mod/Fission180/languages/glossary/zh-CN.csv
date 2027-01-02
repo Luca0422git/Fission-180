@@ -1,0 +1,1686 @@
+english,translation,meaning,note
+body,实体,general,"FreeCAD leaves ""Body"" in English. Bare ""body"" is always 实体, also for a form or a mesh when the kind does not matter. SOLID (the ribbon tab) is the same word, as in every Chinese CAD program"
+component,零部件,general,FreeCAD: 组件. 零部件 is the word in the big mechanical CAD programs. In electronics a component is 元器件
+assembly,装配体,general,"FreeCAD: 装配, kept for the verb and the ASSEMBLE group; 装配体 is the thing"
+occurrence,实例,general,one placed copy of a component
+sketch,草图,general,never 图纸 or 工程图 (drawing)
+profile,截面轮廓,general,"FreeCAD: 轮廓, which is kept for contour"
+feature,特征,general,
+timeline,时间轴,general,not 时间线
+step,步骤,in the timeline,FreeCAD: 步
+browser,浏览器,the tree on the left,the design tree. A web browser is 网页浏览器
+ribbon,功能区,general,
+workspace,工作空间,general,not 工作台 (a FreeCAD workbench)
+tab,选项卡,general,"FreeCAD: 制表符 is the tab character, wrong here"
+face,面,general,"not 表面, not 曲面 (surface)"
+edge,边,general,
+vertex,顶点,general,
+loop,环,general,a closed row of edges round a face; not 循环
+tangent chain,相切链,general,
+solid body,实心体,general,only where it stands against 曲面体 or 网格体; otherwise 实体
+surface body,曲面体,general,
+mesh body,网格体,general,
+construction plane,构造平面,general,FreeCAD's datum plane is 基准面; 基准 is kept for the datum of a drawing
+construction axis,构造轴,general,
+construction point,构造点,general,
+origin,原点,general,
+axis,轴,general,FreeCAD: 轴线. 轴 fits 构造轴 and X 轴. A shaft (the part) is 轴类零件 or 转轴
+plane,平面,general,
+normal,法向,general,
+radius,半径,general,
+diameter,直径,general,
+angle,角度,general,
+taper angle,锥角,general,"FreeCAD: 锥度, which is a ratio. For extrude and sweep; not 拔模角度"
+draft angle,拔模角度,general,
+distance,距离,general,
+offset,偏移,general,
+thickness,厚度,general,
+height,高度,general,
+width,宽度,general,
+depth,深度,general,
+length,长度,general,
+pitch,螺距,thread,"FreeCAD mostly 节距 (gears, chains); of a thread it is 螺距"
+thread,螺纹,general,"FreeCAD: 螺纹铣 (thread milling), wrong here"
+tapped hole,螺纹孔,general,
+clearance hole,间隙孔,general,never 过孔: that is a via
+counterbore,柱形沉头孔,general,"FreeCAD: 沉孔, which covers both kinds. Flat bottom, for a cap screw"
+countersink,锥形沉头孔,general,"FreeCAD: 埋头孔; named as the pair of 柱形沉头孔. Cone, for a flat-head screw"
+through all,完全贯穿,general,"FreeCAD: 通过所有, a word-for-word translation"
+symmetric,对称,general,same word as symmetry (adjective and noun)
+one side,单侧,general,
+two sides,两侧,general,
+To object,到对象,general,
+start,起始,general,"FreeCAD: 开始. 起始 for the start plane of an extrude; ""start"" as a verb is 开始"
+extent,范围,general,
+direction,方向,general,
+operation,操作,general,FreeCAD: 加工. One machining operation in Manufacture is 工序
+New Body,新建实体,general,
+Join,合并,general,"FreeCAD: 拼接. The boolean. Not 组合 (Combine), 归并 (Merge), 联接 (joint)"
+Cut,切除,general,"FreeCAD: 剪切, too near to 修剪 (trim). The boolean. Cut to the clipboard is 剪切"
+Intersect,相交,general,the boolean; interference is 干涉
+New Component,新建零部件,general,in a design; in the electronics library it is 元器件
+constraint,约束,general,
+dimension,尺寸,sketch,FreeCAD: 尺寸标注. Same word for one dimension and for the DIMENSIONS group
+driven dimension,从动尺寸,general,"shows a value, does not drive the sketch"
+fully constrained,完全约束,general,
+over-constrained,过约束,general,
+coincident,重合,general,
+collinear,共线,general,
+concentric,同心,general,
+parallel,平行,general,
+perpendicular,垂直,general,at 90° to another thing; not 竖直 (vertical)
+tangent,相切,general,
+equal,相等,general,
+symmetry,对称,general,same word as symmetric; also the SYMMETRY group and the sketch constraint
+horizontal,水平,general,
+vertical,竖直,general,"FreeCAD: 垂直, the same as its perpendicular"
+midpoint,中点,general,
+fix / unfix,固定 / 取消固定,general,the sketch constraint
+curvature,曲率,G2,G2 stays G2
+spline,样条曲线,general,
+control point,控制点,general,
+fit point,拟合点,general,a point the spline passes through
+arc,圆弧,general,
+circle,圆,general,
+ellipse,椭圆,general,
+slot,槽口,general,"FreeCAD: 拉槽, wrong. Not 凹槽 (groove)"
+polygon,多边形,general,
+construction line,构造线,general,FreeCAD: 辅助线
+centerline,中心线,general,
+trim,修剪,general,
+extend,延伸,general,
+break,打断,general,a curve in a sketch; in a drawing 断裂 (break view)
+project,投影,geometry into a sketch,"FreeCAD: 项目 is a project on disk (project folder), wrong here"
+parameter,参数,general,
+user parameter,用户参数,general,
+formula / expression,公式 / 表达式,general,
+unit,单位,general,
+value,值,general,数值 is allowed in a running sentence
+selection,选择,general,same word as the SELECT group and command
+selection filter,选择过滤器,general,
+preview,预览,general,
+suppress,抑制,general,压缩 in one other program; 抑制 cannot be read as compress
+unsuppress,取消抑制,general,
+rollback,回退,general,
+roll history marker here,将历史标记移到此处,general,the marker is 历史标记
+recompute,重新计算,general,
+joint,联接,general,"FreeCAD: 接合点, 关节. Written 联接, never 连接 (connect)"
+rigid,刚性,general,
+revolute,旋转副,general,"FreeCAD: 旋转体 is a solid of revolution, wrong. The joint types are called …副"
+slider,滑动副,joint,FreeCAD: 滑块 is the sliding part itself
+cylindrical,圆柱副,joint,FreeCAD: 柱面
+pin-slot,销槽副,general,
+planar,平面副,joint,FreeCAD: 平面 is a plane
+ball,球面副,joint,FreeCAD: 球窝
+as-built joint,原位联接,general,a joint made where the parts already stand
+motion,运动,general,
+drive joints,驱动联接,general,
+contact,接触,general,
+interference,干涉,general,not 相交 (intersect)
+ground,固定到父级,a component,"not bare 固定 (fix), which is a constraint"
+gusset,角撑板,general,
+rib,加强筋,general,
+web,网状筋,general,"several crossing ribs from one sketch; 网状, not 网格 (mesh)"
+boss,凸台,general,FreeCAD uses 凸台 for its Pad (= extrude); here only the plastic screw boss
+snap fit,卡扣,general,
+lip,唇缘,general,
+groove,凹槽,general,FreeCAD: 挖槽. Not 槽口 (slot) and not 型腔 (pocket)
+rest,支承台,plastic,a flat landing on a plastic wall; nothing to do with the rest (remainder)
+flange,法兰,general,
+bend,折弯,general,
+bend radius,折弯半径,general,
+bend relief,折弯释放槽,general,
+corner relief,边角释放槽,general,
+hem,褶边,general,
+unfold,展开,general,
+refold,重新折叠,general,
+flat pattern,展开图,general,展开 alone is unfold
+rip,切口,general,opens a sheet metal corner or wall; not 切除 (cut)
+sheet metal rule,钣金规则,general,
+K factor,K 因子,general,
+patch,修补,general,closes an open rim with a surface; not 修复 (repair)
+stitch,缝合,general,
+unstitch,取消缝合,general,
+thicken,加厚,general,
+ruled surface,直纹曲面,general,
+trim,修剪,surface,same as trim in a sketch
+extrude,拉伸,general,
+revolve,旋转,general,"same word as Rotate, as in all Chinese CAD programs; they stand in different menus. In a sentence with both: 绕轴旋转生成 for revolve"
+sweep,扫掠,general,
+loft,放样,general,
+fillet,圆角,general,
+chamfer,倒角,general,
+shell,抽壳,general,FreeCAD: 壳体 is the thing; the command is 抽壳
+draft,拔模,general,a drawing draft would be 草稿
+scale,缩放,general,the size of a body. A drawing's scale is 比例; the view's zoom is 视图缩放
+combine,组合,general,"the command that joins, cuts or intersects bodies; not 合并 (Join)"
+mirror,镜像,general,
+pattern,阵列,general,"FreeCAD: 模式, wrong here (that is a mode). Array in electronics is the same thing and the same word"
+split,分割,general,
+press pull,推拉,general,
+move/copy,移动/复制,general,
+align,对齐,general,
+emboss,凸雕,general,not 凸台 (boss)
+coil,螺旋体,general,"not 螺纹 (thread), not 线圈 (an electric coil)"
+torus,圆环体,general,
+knurl,滚花,general,
+gear,齿轮,general,
+lattice,晶格,general,
+gyroid,螺旋二十四面体,general,"螺旋体 in some slicers, which is taken here by coil"
+strut,支杆,general,of a lattice
+infill,填充,general,
+form,造型,sculpted body,"FreeCAD: 窗体 is a program window, wrong. The sculpted body and its workspace; ""clay"" in English texts is 造型体, never 黏土"
+crease,锐化,general,makes an edge of a form sharp
+edge loop,循环边,general,of a form; 环 is a closed loop round a face
+subdivide,细分,general,
+appearance,外观,general,
+material,材料,general,"FreeCAD: 材质, which suggests the look; the look is 外观"
+physical material,物理材料,general,
+render,渲染,general,
+environment,环境,general,
+scene,场景,general,
+ray tracing,光线追踪,general,
+denoise,降噪,general,
+camera,相机,general,
+exploded view,爆炸视图,general,
+storyboard,故事板,general,
+transform,变换,animation,
+trail line,轨迹线,general,
+drawing,工程图,general,"FreeCAD: 图纸, kept here for the sheet"
+drawing sheet,图纸,general,one page of a 工程图
+title block,标题栏,general,
+border,图框,general,the frame of a sheet; not 边界 (boundary)
+base view,基础视图,general,
+projected view,投影视图,general,
+section view,剖视图,general,FreeCAD: 截面视图; 剖视图 is the word of the national drawing standard
+detail view,局部放大图,general,"FreeCAD: 局部视图, which in the drawing standard is a partial view"
+break view,断裂视图,general,
+hidden lines,隐藏线,general,
+center mark,中心标记,general,
+bill of materials,物料清单,BOM,FreeCAD: 材料清单. BOM may stay as BOM
+balloon,零件序号,general,"FreeCAD: 气球框, a word-for-word translation"
+parts list,明细栏,general,the table on a drawing; the exported list is 物料清单
+tolerance,公差,general,
+surface finish,表面粗糙度,general,the roughness value
+datum,基准,general,
+leader,引线,general,
+annotation,注释,general,
+simulation,仿真,general,FreeCAD: 模拟. Same word as the verb Simulate
+study,算例,general,"a study in simulation, motion and generative design"
+static stress,静应力,general,
+modal frequencies,模态频率,general,
+buckling,屈曲,general,
+thermal,热,general,as the name of a kind of study: 热分析
+nonlinear,非线性,general,
+event simulation,事件仿真,general,
+injection molding,注塑成型,general,
+load,载荷,general,FreeCAD: 加载 is the verb (load a file). Same word as the LOADS group
+force,力,general,
+pressure,压力,general,
+moment,力矩,general,
+bearing load,轴承载荷,general,
+gravity,重力,general,
+support / constraint,支撑 / 约束,simulation,
+pinned,销约束,general,holds a cylindrical face as a pin would
+frictionless,无摩擦,general,
+mesh,网格,simulation,never for grid (栅格)
+element,单元,general,FreeCAD: 元素; in finite elements it is 单元
+node,节点,general,a junction of nets is 结点
+stress,应力,general,
+von Mises stress,von Mises 应力,general,FreeCAD: 范式等效应力. 等效应力 may be added in a tooltip
+strain,应变,general,
+displacement,位移,general,
+safety factor,安全系数,general,
+reaction force,反作用力,general,
+yield strength,屈服强度,general,
+tensile strength,抗拉强度,general,
+Young's modulus,杨氏模量,general,
+Poisson's ratio,泊松比,general,
+density,密度,general,
+shape optimization,形状优化,general,
+generative design,创成式设计,general,衍生 is kept for Derive
+preserve geometry,保留几何体,general,
+obstacle geometry,障碍几何体,general,
+manufacture,制造,general,"the workspace. MANUFACTURING in the board editor is 生产, MAKE is 制作"
+DESIGN,设计,workspace,in a menu path too: “设计 > 修改 > 物理材料”
+FORM,造型,ribbon tab,
+MESH,网格,ribbon tab,
+SKETCH,草图,ribbon tab,
+FLAT PATTERN,展开图,ribbon tab,
+SIMULATION,仿真,workspace,
+MANUFACTURE,制造,workspace,
+DRAWING,工程图,workspace,
+ELECTRONICS,电子,workspace,
+SCHEMATIC,原理图,ribbon tab,
+GENERATIVE DESIGN,创成式设计,workspace,
+Flip Direction,翻转方向,option,
+arrow,箭头,dialogs: the blue arrow to drag,
+pointer,指针,the mouse pointer or cursor,not 光标
+to light up,亮显,what is under the pointer or selected,
+selection box,选择框,a box or window dragged to select,to drag one = 拖出选择框
+origin square,原点平面,the three squares at the origin,
+milestone,里程碑,versions,Mark as Milestone = 标记为里程碑
+Promote,提升,versions,make an old version the newest
+recovery copy,恢复副本,recovery,
+workbench,工作台,FreeCAD,its name stays English: Part Design
+macro,宏,FreeCAD,
+Get Add-Ons,获取插件,Scripts and Add-Ins,
+script,脚本,general,
+folder,文件夹,files,
+read-only,只读,files,
+web browser,网页浏览器,the internet,bare 浏览器 is the design's tree
+supplier,供应商,Insert Catalogue Part,
+computer,电脑,general,"as in 此电脑 of Windows; not 计算机, 本机"
+true size,实际大小,"print, VR, canvas","also actual size, full size"
+Outside,外侧,"Direction of Shell, Bend Position, Coil, Select By Boundary",the plain word for a region in a sentence: 外部
+scan,扫描数据,a scanned mesh,the act is 扫描; not 扫描件
+Type,类型,a field,"the verb ""type"" is 输入"
+Size,规格,"Hardware, thread, hole",of a standard part; a plain size is 大小
+Designation,代号,thread,
+Quantity,数量,patterns,also Count
+Spacing,间距,option,
+Partial,部分,Extent of Revolve,
+Full,整周,"Revolve, Circular Pattern","a whole turn; not 完整, 全部"
+Total Angle,总角度,Circular Pattern,
+To Next,到下一个,Extent,
+Two Side,两侧,Direction,
+Start Point,起始点,Pattern on Path,
+Pattern Type,阵列类型,"patterns, Mirror",
+Create Copy,创建副本,Move/Copy,
+Point to Point,点到点,Move/Copy,
+Equal Distance,等距离,Chamfer,
+Two Distances,两个距离,Chamfer,
+Distance and Angle,距离和角度,Chamfer,
+Full Round Fillet,全圆角,Fillet,
+Chord Length,弦长,Fillet,
+Inside,内侧,"Direction of Shell, Bend Position, Coil, Select By Boundary",the plain word for a region in a sentence: 内部
+Chain Selection,链选择,option,
+Path + Guide Rail,路径 + 引导线,Sweep,
+Path + Guide Surface,路径 + 引导曲面,Sweep,
+Rails,引导线,"Loft, Patch",
+Thin Extrude,薄壁拉伸,Extrude,
+Depth Options,深度选项,"Rib, Web",
+Flip Side,翻转侧,Rib,
+Extend Curves,延伸曲线,Web,
+Deboss,凹雕,"Emboss, Effect",
+Reveal Height,美工缝高度,Lip And Groove,the thin gap left on purpose between two cases
+Hole Type,孔类型,Hole,
+Hole Tap Type,孔螺纹类型,Hole,
+Fastener Type,紧固件类型,Hole,
+Full Length,全长,Thread,
+Thread Type,螺纹类型,Thread,
+Modeled,建模,Thread,real teeth cut in the body
+cosmetic thread,装饰螺纹,"Thread, Hole",
+Revolutions,圈数,Coil,
+Section Size,截面大小,"Pipe, Coil",
+Section Thickness,截面厚度,Pipe,
+Hollow,空心,Pipe,
+Number of Teeth,齿数,Gear,
+Pressure Angle,压力角,Gear,
+Pitch Diameter,分度圆直径,Gear,
+Diametral Pitch,径节,Gear,
+Backlash,齿侧间隙,Gear,
+Root Fillet Radius,齿根圆角半径,Gear,
+Spur,直齿轮,Gear,
+Internal,内齿轮,Gear,
+Rack,齿条,Gear,
+Source Faces,源面,"Replace Face, Align",
+Target Faces,目标面,Replace Face,
+Extend Splitting Tool,延伸分割工具,"Split Face, Split Body",
+View Direction,视图方向,Silhouette Split,
+Keep Tools,保留工具,Combine,
+Remove Tools,移除工具,Boundary Fill,
+Scale Factor,缩放系数,Scale,
+Non Uniform,非均匀,Scale,
+Uniform,均匀,"Scale, Remesh",
+Apply To,应用到,Appearance,
+Favorites,收藏夹,materials,the plain word favourite = 收藏
+Drain Holes,排料孔,lattice,
+Solidity,实心率,lattice,
+Density by,密度依据,lattice,
+Cell Shape,晶胞形状,lattice,
+Cell Size,晶胞尺寸,lattice,
+Blend Distance,过渡距离,lattice,
+Distribution,分布,lattice,
+strut thickness,支杆粗细,lattice,
+Sharp Offset,尖角偏移,surface Offset,
+Rounded Offset,圆角偏移,surface Offset,
+Extend Type,延伸类型,surface Extend,"Natural 自然, Tangent 相切, Perpendicular 垂直"
+Interior Rails / Points,内部引导线/点,Patch,
+Connected,连接,continuity of Patch,G0
+Keep Copy,保留副本,Untrim,
+SKETCH PALETTE,草图选项板,sketch,
+Linetype,线型,"sketch, drawing",
+3D Sketch,3D 草图,sketch,
+Projection Type,投影类型,Project to Surface,
+Along Vector,沿矢量,Project to Surface,
+Text On Path,路径文本,Text,
+Typeface,字形,Text,
+Font,字体,Text,
+Fit Tolerance,拟合公差,Fit Curves to Mesh Section,
+Max Deviation,最大偏差,Fit Curves to Mesh Section,
+Mirror Line,镜像线,sketch,
+Mirror Plane,镜像平面,Mirror,
+Included Curves,包含的曲线,sketch,
+Brake Form,折弯成形,sheet metal,
+Die Form,模具成形,sheet metal,
+Forming Type,成形类型,Lofted Flange,
+Facet Control,分面控制,Lofted Flange,
+Stationary Side,固定侧,Bend,
+Stationary Entity,固定对象,Unfold,
+Bend Position,折弯位置,Flange,
+Relief Shape,释放槽形状,sheet metal,
+Miter Corners,斜接角,Flange,
+Dominant Edge,主边,Corner Closure,
+Submissive Edge,从边,Corner Closure,
+Symmetric Gap,对称间隙,Corner Closure,
+Overlap,重叠,Corner Closure,
+Gap Distance,间隙距离,"Rip, Corner Closure",
+Rolled,卷边,Hem,
+Teardrop,水滴形,Hem,
+Rope,绳形,Hem,
+In This Design,此设计中,rules,
+Save Rule,保存规则,rules,
+Template Rule,模板规则,rules,
+Set As Default,设为默认,rules,
+Nominal Radius,公称半径,plastic rule,
+Clearance,间隙,"plastic rule, Hardware",not 安全高度 (clearance height)
+Lip And Groove,唇缘和凹槽,Lip,
+Beam Length,悬臂长度,Snap Fit,
+Catch Depth,扣合深度,Snap Fit,
+Thickness at Root,根部厚度,Snap Fit,
+hook,卡钩,Snap Fit,
+Fastener,紧固件,Boss,
+Rotation Angle,旋转角度,option,
+Advanced,高级,option,
+Automatic,自动,option,
+Manual,手动,option,
+Custom,自定义,option,
+Method,方法,option,
+Close Holes,闭合孔,Repair Type,
+Stitch and Remove,缝合并移除,Repair Type,
+Wrap,包裹,Repair Type,
+Rebuild,重建,Repair Type,
+Repair Type,修复类型,mesh Repair,
+Remesh Type,重新划分网格类型,Remesh,
+Fill Type,填充类型,"Delete Faces, Plane Cut",
+Minimal,最少,Fill Type,
+Adaptive,自适应,"Remesh, cooling grid",
+Face Count,面数,Reduce,
+Proportion,比例,Reduce,
+Reduce Target,减面目标,Reduce,
+Smoothness,平滑度,Smooth,
+Brush Size,画笔大小,"mesh, sculpt",
+Angle Threshold,角度阈值,Generate Face Groups,
+Unit Type,单位类型,"Insert Mesh, Export",
+Move to Ground,移到地面,Insert Mesh,
+Preserve Sharp Edges,保留锐边,Remesh,
+Refinement,细化程度,"Tessellate, 3D Print, Export",
+Faceted,分面,Convert Mesh,
+Prismatic,棱柱形,Convert Mesh,
+Parametric,参数化,Convert Mesh,
+Mesh Base Feature,网格基础特征,mesh,
+Coarse,粗略,Detail,"Coarse 粗略, Medium 中等, Fine 精细"
+Fine,精细,"Refinement, Detail",
+Fast,快速,Detail,
+Inflate,膨胀,Sculpt,
+Grab,抓取,Sculpt,
+Pinch,捏合,Sculpt,the fingers on a touch screen: 双指捏合
+Position,位置,"Joint dialog, a tab",
+key point,关键点,Motion Study,
+contact set,接触集,joints,
+Activate,激活,"New Component, browser",
+Parent,父级,New Component,
+From Bodies,从实体,New Component,
+Calibrate,校准,Canvas,
+Chain Faces,链接面,Decal,
+Insert Mode,插入模式,Insert DXF,
+Assign to Selection,指定给所选对象,Manage Materials,
+New Material,新建材料,Manage Materials,
+Expression,表达式,Change Parameters,
+Add Series,添加系列,Configuration Table,
+Check All,全部检查,Configuration Table,
+variant,变体,general,
+Lock Stripes,锁定条纹,Zebra Analysis,
+bounding box,边界框,general,
+Description,说明,"Properties, versions",
+Structural Buckling,结构屈曲,study,
+Thermal Stress,热应力,study,
+Nonlinear Static Stress,非线性静应力,study,
+Electronics Cooling,电子冷却,study,
+Clone Study,克隆算例,Simulation,
+Create Study,创建算例,Simulation,
+Fixed,固定,Simulation,
+Prescribed Displacement,指定位移,Simulation,
+Remote Force,远程力,Simulation,
+Applied Temperature,施加温度,Simulation,
+Heat Source,热源,Simulation,
+Internal Heat,内部热源,Simulation,
+Radiation,辐射,Simulation,
+Fan,风扇,cooling,
+Vent,通风口,cooling,
+Air Temperature,空气温度,cooling,
+Air Speed,空气流速,cooling,
+airflow line,气流线,cooling,
+colour scale,色标,results,the bar of colours; the legend is 图例
+Bonded,粘合,contact,
+Offset Bonded,偏移粘合,contact,
+Separation,分离,contact,
+Sliding,滑动,contact,
+Rough,粗糙,contact,
+No Contact,无接触,contact,
+Contact Type,接触类型,Simulation,
+Magnitude,大小,loads,
+Multiplier Curve,倍率曲线,loads,
+Preload,预紧力,Bolt Connector,
+Anchor Point,锚点,Simulation,
+Interpolation,插值,Rigid Body Connector,
+load case,载荷工况,"Simulation, Generative",
+Clone Load Case,克隆载荷工况,Generative,
+Ultimate Tensile Strength,极限抗拉强度,materials,
+Average Element Size,平均单元尺寸,mesh settings,
+Study Material,算例材料,Study Materials,
+Model Material,模型材料,Study Materials,
+Heat over Time,随时间传热,Simulation,
+Shake at a Frequency,按频率振动,Simulation,
+Finish Compare,完成比较,results,
+Unrestricted,无限制,Ways of Making,
+Heights,高度,"Manufacture, a dialog tab",
+Passes,走刀,"Manufacture, a dialog tab",
+Optimal Load,最佳载荷,Manufacture,
+Maximum Stepover,最大步距,Manufacture,
+Multiple Depths,多重深度,Manufacture,
+Cusp Height,残留高度,Manufacture,
+Angular Step,角度步距,Manufacture,
+Inner Limit,内侧限制,Manufacture,
+Overthickness,附加厚度,Manufacture,
+Center Point,中心点,general,
+Output Folder,输出文件夹,Post Process,
+Program Name/Number,程序名称/编号,Post Process,
+Cutting Data,切削数据,tool library,
+New Tool,新建刀具,tool library,
+work offset,工件偏移,Manufacture: G54,
+Dark Studio,暗色影棚,environment,
+Sunny Day,晴天,environment,
+Cloudy Day,阴天,environment,
+Brightness,亮度,Render,
+Exposure,曝光,Render,
+Focal Length,焦距,Render,
+Soft Box,柔光箱,Lamps,
+Spot,聚光灯,Lamps,
+Height Angle,高度角,Lamps,
+Picture Size,图片大小,Render,
+Quality,质量,Render,
+Transparent Background,透明背景,Render,
+Generate Preview,生成预览,Render,
+Save Picture,保存图片,Render,
+Storyboard Type,故事板类型,Animation,
+Explosion Scale,爆炸比例,Animation,
+Edit Action,编辑动作,Animation,
+Trail Line Visibility,轨迹线可见性,Animation,
+Set Pivot,设置枢轴,Animation,
+Video Scope,视频范围,Publish Video,
+Video Resolution,视频分辨率,Publish Video,
+Frame Rate,帧率,Publish Video,
+Add Field,添加字段,title block,
+Save as Template,另存为模板,Drawing,
+Section Depth,剖切深度,Section View,
+Characteristic,特征符号,Feature Control Frame,
+Roughness,粗糙度,Surface Texture,
+Stack,堆叠,balloons,
+Add Revision,添加修订,Drawing,
+Representation,表示形式,Base View,
+Style,样式,"drawing view, text",
+Basic,理论正确尺寸,dimension,the frame round an exact dimension
+arrow side,箭头侧,Welding Symbol,the other side = 非箭头侧
+Inspector,检查器,Electronics,
+Counts,适用范围,Design Rules,the combo: where a rule holds
+Approve,批准,"DRC, ERC",
+Disapprove,取消批准,"DRC, ERC",
+Mark as Unused,标记为未使用,schematic,
+Add Power Flag,添加电源标志,schematic,
+New Class,新建类,Net Classes,
+Live,实时,simulation of a circuit,
+standoff,支柱,enclosure,
+cutout,挖空区,"board, pour",
+open pin,悬空引脚,ERC,
+Make Footprint,生成封装,Package Generator,
+Set up,设置,AI apps,
+Undo last AI step,撤销上一个 AI 步骤,AI,
+crash log,崩溃日志,Report a Problem,
+active,当前,"the setup, study or variant one works in","当前加工设置, 当前算例, 当前配置; Set Active = 设为当前"
+finding,检查结果,"DRC, ERC, Pre-check",
+ring,圆环,the round grip that turns a thing,圆环体 is the solid (torus)
+ball,圆球,the round grip of a dialog that is dragged,"球体 is the solid, 球面副 the joint"
+hover,将指针悬停在,general,"""Hover the face"" = 将指针悬停在面上"
+WCS,WCS,Manufacture,in a sentence that explains it: 工件坐标系（WCS）
+Seam Gap,接缝间隙,sheet metal rule,Miter/Rip/Seam Gap = 斜接/切口/接缝间隙
+New Set,新建集,flanges,
+Quasi-Static,准静态,study,
+Hatch,剖面线,Section View,
+One-Step,一步,Auto Explode,Sequential = 依次
+Comb Scale,曲率梳比例,INSPECT,
+grip of a tool,握把,general,
+grip button,侧握键,VR controller,the trigger is 扳机键
+moment of inertia,转动惯量,Properties,
+Kept bodies,保留实体,Generative,Avoided bodies = 避让实体
+arc length,弧长,"sketch, drawing",
+file name,文件名,files,
+two or more,两个或多个,a prompt,with the measure word: 两条或多条; not 两个或更多
+Your AIs,我的 AI,AI panel,"as 我的库; ""your"" is 自己的 or 我的, or left out"
+water-jet cutter,水刀切割机,"sheet metal, DXF",
+skin,表皮,lattice,the solid wall round the lattice; in surface texts 曲面
+Stop,停止,a button,
+None,无,a list,
+Off,关,"a switch, a list",to switch off = 关闭
+On,开,"a switch, a list",to switch on = 打开
+Copy,复制,a button,a copy = 副本
+Duplicate,制作副本,a button,"stands beside Copy (复制, the clipboard)"
+Paste,粘贴,a button,
+Paste New,粘贴为新对象,menu,not linked to the first
+Browse...,浏览...,a button,
+Reset,重置,a button,
+Reset to Default,重置为默认值,a button,
+Reset All,全部重置,a button,Reset All X = 重置所有 X
+Clear All,全部清除,a button,
+Refresh,刷新,a button,
+Next,下一步,a dialog with pages,
+Done,完成,a button,
+Later,稍后,a button,
+Try Again,重试,a button,
+Yes,是,a button,
+No,否,a button,
+All,全部,a list,
+Default,默认,general,
+Standard,标准,general,
+Low,低,"Refinement, quality","Low 低, Medium 中, High 高"
+High,高,"Refinement, quality",
+Location,位置,where a file or a thing goes,
+Object,对象,general,
+Units,单位,general,
+Group,组,general,the verb: 编组
+Ungroup,取消编组,general,
+Status,状态,general,
+General,常规,a tab,
+Details,详细信息,general,
+Comment,备注,general,
+Format,格式,files,
+Template,模板,"drawings, rules",
+Show in Folder,在文件夹中显示,files,
+New Folder,新建文件夹,files,
+Check for Updates,检查更新,menu,
+Update now,立即更新,a button,
+What's new,新增功能,updates,
+Keyboard Shortcut,快捷键,general,Change Keyboard Shortcut = 更改快捷键
+Get Latest,获取最新版本,a linked design,
+Find in Timeline,在时间轴中查找,menu,
+Edit Feature,编辑特征,timeline,
+Edit Sketch,编辑草图,timeline,
+Suppress Features,抑制特征,timeline,
+Unsuppress Features,取消抑制特征,timeline,
+Redefine Sketch Plane,重新定义草图平面,timeline,
+Do Not Capture Design History,不记录设计历史,the design,the opposite: 记录设计历史
+Base Feature,基础特征,timeline,
+Edit In Place,就地编辑,a linked component,
+Create Selection Set,创建选择集,browser,
+Create Components from Bodies,从实体创建零部件,browser,
+Selectable/Unselectable,可选/不可选,browser,
+Opacity Control,不透明度控制,browser,
+Named Views,命名视图,browser,
+Exit Isolate,退出隔离,general,
+Configuration,配置,general,Switch Configuration = 切换配置
+Theme Table,主题表,Configuration Table,
+Hole Diameter,孔直径,general,
+Hole Depth,孔深,Hole,
+Distance 1,距离 1,general,Distance 2 = 距离 2; Distance Two is the same
+X Distance,X 距离,general,"Y Distance = Y 距离, X Angle = X 角度"
+Side 1,第 1 侧,option,"Side One is the same; Side 2, Side Two = 第 2 侧"
+Direction Type,方向类型,patterns,
+Extent Type,范围类型,option,
+Distance Type,距离类型,patterns,
+Radius Type,半径类型,Fillet,
+Chamfer Type,倒角类型,Chamfer,
+Corner Type,拐角类型,Chamfer,
+Thicken Type,加厚类型,Thicken,
+Move Type,移动类型,Move/Copy,
+Free Move,自由移动,Move/Copy,
+Object Snap,对象捕捉,general,
+Guide Type,引导类型,Loft,
+Tangency Weight,相切权重,"Fillet, Loft",Setback = 退回距离
+Tangent Handle,相切控制柄,spline,
+Toggle Driven,切换从动,a dimension,
+Contour Selection,轮廓选择,"Extrude, Manufacture",
+Tangent (G1),相切（G1）,continuity,"Connected (G0) 连接（G0）, Curvature (G2) 曲率（G2）"
+Inner Diameter,内径,general,
+Outer Diameter,外径,general,
+Torus Diameter,圆环体直径,Torus,
+Tip Angle,钻尖角度,"Hole, drill",
+Counterbore Depth,柱形沉头孔深度,Hole,
+Counterbore Diameter,柱形沉头孔直径,Hole,
+Countersink Angle,锥形沉头孔角度,Hole,
+Countersink Diameter,锥形沉头孔直径,Hole,
+Tap Depth,螺纹深度,Hole,Thread Length = 螺纹长度
+Inside Thickness,内侧厚度,Shell,
+Outside Thickness,外侧厚度,Shell,
+Length Faces,长度面数,form,"Width Faces 宽度面数, Height Faces 高度面数, Diameter Faces 直径面数"
+Maintain Crease Edges,保持锐化边,form,
+Soft Modification,软修改,Edit Form,
+Trim To Bend,修剪到折弯,sheet metal,
+Tear,撕裂,corner relief,
+Relief Size,释放槽尺寸,sheet metal,"Relief Width 宽度, Relief Depth 深度"
+Corner Relief (2 bends),边角释放槽（2 个折弯）,sheet metal rule,
+Lip Width,唇缘宽度,Lip,Lip Height = 唇缘高度
+Groove Width,凹槽宽度,Lip,Groove Depth = 凹槽深度
+Machining Boundary,加工边界,Manufacture,
+Pocket Selection,型腔选择,Manufacture,
+Tool Containment,刀具约束,Manufacture,keeps the tool inside the boundary
+Sideways Compensation,侧向补偿,Manufacture,
+Flute Length,刃长,tool library,
+Tool Diameter,刀具直径,tool library,
+Cutting Feedrate,切削进给速度,Manufacture,"Lead-In 进刀, Ramp 斜坡, Plunge 插入进给速度"
+Chord Tolerance,弦公差,"Manufacture, mesh",
+Ambient Temperature,环境温度,Simulation,
+Thermal Conductivity,导热系数,materials,
+Emissivity,发射率,materials,
+Friction,摩擦,contacts,coefficient of friction = 摩擦系数
+Frequency,频率,Simulation,
+Acceleration,加速度,Simulation,
+Lowest Frequency,最低频率,Simulation,
+Contact Detection Tolerance,接触检测公差,Simulation,
+Contact Pressure,接触压力,results,
+Heat radiation,热辐射,cooling,
+Element order,单元阶次,mesh settings,
+Injection Time,注射时间,injection molding,
+Injection Pressure,注射压力,injection molding,
+Mold Surface Temperature,模具表面温度,injection molding,
+Time to Ejection Temperature,到达顶出温度的时间,injection molding,
+Fill Estimate,填充估算,injection molding,
+Way of Making,制造方式,Generative,
+My Materials,我的材料,libraries,My Appearances = 我的外观
+Add to Favorites,添加到收藏夹,libraries,
+Add to My Library,添加到我的库,browser,
+As the 3D View,与 3D 视图相同,Render,
+Depth of Field,景深,Render,
+Aspect Ratio,宽高比,"Render, video",
+Rotational Velocity,角速度,Simulation,
+Play Once,播放一次,"results, storyboard","Loop 循环, Mirror Loop 往返循环"
+Rename Sheet,重命名图纸,"drawing, schematic","New Sheet 新建图纸, Delete Sheet 删除图纸"
+Sheet Settings,图纸设置,drawing,
+Projection,投影,drawing,"first angle = 第一角投影, third angle = 第三角投影"
+Revision,修订,drawing,"修订表, 修订标记, 添加修订"
+Edit Text,编辑文本,general,
+Body Length,本体长度,Package Generator,"a part's plastic body: 本体, never 实体; Width 宽度, Height 高度"
+Lead Width,引线宽度,Package Generator,Lead Pitch = 引线间距
+Pad Diameter,焊盘直径,Electronics,"Pad Width 宽度, Pad Length 长度"
+Pin Pitch,引脚间距,Electronics,
+Number of Pins,引脚数,Electronics,
+Silkscreen Top,顶层丝印,board layer,Bottom = 底层; Courtyard Top = 顶层占位区
+Copper layers,铜层,Electronics,
+Thermals,热焊盘,copper pour,
+Simulation Model,仿真模型,Electronics,
+Resistors,电阻,Electronics,"Capacitors 电容, Inductors 电感, Diodes 二极管, Transistors 晶体管, Connectors 连接器, Crystals 晶振"
+Passives,无源元器件,Electronics,
+ICs,集成电路,Electronics,
+Net Class,网络类,Electronics,
+Net name,网络名称,Electronics,
+Import Library,导入库,Electronics,
+AI control,AI 控制,AI,
+AI provider,AI 提供商,AI,
+Brass,黄铜,materials,"Bronze 青铜, Copper 铜, Steel 钢, Titanium 钛, Aluminium 铝"
+"Aluminium, anodized red",铝（红色阳极氧化）,appearances,pattern for all: material（finish）
+Linear Weld,直线焊接,corner relief,"Laser Weld 激光焊接, Arc Weld 弧形焊接"
+setup,加工设置,"in Manufacture: the stock, its zero point and the operations for one clamping","FreeCAD: 设置, the same as Settings. In Manufacture only, there also the SETUP group. SETUP in other workspaces: see the context: rows at the end"
+stock,毛坯,general,
+toolpath,刀路,general,
+tool library,刀具库,general,"a tool that cuts is 刀具, a tool of the program is 工具"
+end mill,立铣刀,general,
+feed rate,进给速度,general,
+spindle speed,主轴转速,general,
+stepover,步距,general,sideways between two passes
+stepdown,下切步距,general,"down per level, as in FreeCAD's CAM"
+roughing,粗加工,general,
+finishing,精加工,general,not 完成 (Finish)
+facing,面铣,general,
+contour,轮廓,general,not 截面轮廓 (profile)
+pocket,型腔,general,"FreeCAD: 凹坑 (a dent), wrong here"
+drilling,钻孔,general,same word as Drill: the kind of work and its operation
+post processor,后处理器,general,
+G-code,G 代码,general,FreeCAD: G-代码. This is how it is written in China
+electronics,电子,general,
+schematic,原理图,general,
+PCB / board,PCB / 电路板,general,
+netlist / net,网表 / 网络,general,
+footprint,封装,general,the pads on the board. The 3D model (package) is 3D 封装
+symbol,符号,schematic,
+pad,焊盘,general,"FreeCAD: 凸台 is its Pad feature, wrong here"
+via,过孔,general,
+trace / track,走线,general,
+copper pour,铺铜,general,
+airwire,飞线,general,
+silkscreen,丝印,general,
+solder mask,阻焊,general,
+design rule check,设计规则检查,DRC,DRC may stay as DRC
+electrical rule check,电气规则检查,ERC,ERC may stay as ERC
+bolt,螺栓,general,
+screw,螺钉,general,FreeCAD: 螺丝 is everyday speech
+nut,螺母,general,
+washer,垫圈,general,
+insert,螺纹嵌件,threaded,FreeCAD: 插入 is the verb (Insert ...). The brass part pressed or melted into plastic
+nozzle,喷嘴,general,
+layer height,层高,general,
+slicer,切片软件,general,
+3D print,3D 打印,general,
+export,导出,general,
+import,导入,general,
+design,设计,a file,"the document a person works in: 设计, on disk 设计文件"
+version,版本,general,
+save,保存,general,
+recover,恢复,general,
+autosave,自动保存,general,
+recent designs,最近的设计,general,
+project folder,项目文件夹,general,
+cloud place,云端位置,general,
+preferences,首选项,general,
+shortcut,快捷键,general,
+command,命令,general,
+search,搜索,general,
+tooltip,工具提示,general,
+dialog,对话框,general,
+OK,确定,general,
+Cancel,取消,general,
+Apply,应用,general,
+Close,关闭,general,
+Delete,删除,general,not 移除 (Remove)
+Rename,重命名,general,
+Undo,撤销,general,not 撤消
+Redo,重做,general,
+Edit,编辑,general,
+Show,显示,general,same word as the DISPLAY group
+Hide,隐藏,general,
+isolate,隔离,general,
+opacity,不透明度,general,
+section analysis,剖面分析,general,
+measure,测量,general,
+center of mass,质心,general,
+zebra analysis,斑马纹分析,general,斑马线 is a pedestrian crossing; the reflected stripes are 斑马纹
+curvature comb,曲率梳,general,
+draft analysis,拔模分析,general,
+undercut,倒扣,general,in a mould; the relief of a thread is 退刀槽
+view cube,视图立方体,general,
+orbit,动态观察,general,"not 旋转 (rotate, revolve)"
+pan,平移,general,
+zoom,视图缩放,general,"FreeCAD: 缩放, the same as Scale. In a sentence about the view 缩放视图 is fine"
+fit,适合窗口,general,FreeCAD: 适应. The view. The fit of a hole and a shaft is 配合
+grid,栅格,general,"FreeCAD: 网格, the same as mesh"
+snap,捕捉,general,
+laser pointer,激光指针,VR,
+headset,头显,general,
+controller,手柄,VR,
+AI connector,AI 连接器,general,
+chat,聊天,general,"not 对话, too near to 对话框 (dialog)"
+update,更新,general,
+installer,安装程序,general,
+error,错误,general,
+warning,警告,general,
+could not be computed,无法计算,general,
+self-intersecting,自相交,general,
+watertight,水密,general,a mesh without gaps; explain once as 封闭、无缺口
+boundary edge,边界边,general,
+triangle,三角形,general,
+Create Callout,创建说明框,"a box with words that points at a place, in an animation",
+Auto Explode: All Levels,自动爆炸：所有层级,ANIM_MARKING_LIST,
+Manual Explode,手动爆炸,ANIM_MARKING_LIST,
+New Storyboard,新建故事板,ANIM_MARKING_LIST,
+Look At,正视于,"turn the view straight onto a face, plane or sketch",FreeCAD: 查看
+Set Orbit Center,设置动态观察中心,ANIM_MARKING_LIST,
+Reset Orbit Center,重置动态观察中心,ANIM_MARKING_LIST,
+Repeat,重复,do the last command again,followed by the command's name: 重复“拉伸”
+Transform Components,变换零部件,ANIM_MARKING_MENU,
+Show/Hide,显示/隐藏,ANIM_MARKING_MENU,
+Auto Explode: One Level,自动爆炸：一个层级,ANIM_MARKING_MENU,
+Restore Home,恢复初始位置,send components of an animation back to where they stood,not 主页 (the Home page)
+Publish Video,发布视频,ANIM_MARKING_MENU,
+PUBLISH,发布,ribbon group,
+VIEW,视图,ribbon group,
+ASSEMBLE,装配,ribbon group,the thing is 装配体
+Joint Origin,联接原点,menu ASSEMBLE,
+Rigid Group,刚性组,menu ASSEMBLE,
+Tangent Relationship,相切关系,menu ASSEMBLE,
+Duplicate With Joints,连同联接复制,menu ASSEMBLE,
+Motion Link,运动关联,menu ASSEMBLE,
+Enable Contact Sets,启用接触集,menu ASSEMBLE,
+Enable All Contact,启用所有接触,menu ASSEMBLE,
+Disable Contact,禁用接触,menu ASSEMBLE,
+New Contact Set,新建接触集,menu ASSEMBLE,
+Motion Study,运动算例,menu ASSEMBLE,
+Capture Position,记录位置,keep where the components stand as a step of the timeline,not 捕捉 (snap)
+Revert Position,还原位置,menu ASSEMBLE,
+2D,2D,ribbon group,"FreeCAD: 二维. 2D and 3D are used everywhere, short on buttons"
+2D Adaptive Clearing,2D 自适应粗加工,menu 2D,"clearing = 粗加工, what it is on the machine"
+2D Pocket,2D 型腔,menu 2D,
+2D Contour,2D 轮廓,menu 2D,
+Trace,沿线铣削,Manufacture: the tool follows a line,not 走线 (a trace on a board)
+Bore,螺旋铣孔,Manufacture: a hole milled in a helix,"not 镗孔: no boring bar, an end mill goes down in a helix"
+Circular,圆形铣削,Manufacture: milling round holes and bosses in circles,"was 环形, which says nothing about milling; the pair of 沿线铣削 (Trace)"
+Engrave,雕刻,menu 2D,not 凸雕 (emboss)
+2D Chamfer,2D 倒角,menu 2D,
+3D,3D,ribbon group,
+Adaptive Clearing,自适应粗加工,menu 3D,
+Pocket Clearing,型腔粗加工,menu 3D,
+Scallop,等残留高度,Manufacture: 3D finishing with even distances along the surface,
+Pencil,清根,Manufacture: one pass along inside corners,
+Spiral,螺旋,menu 3D,the flat spiral of a toolpath; the solid Coil is 螺旋体
+Radial,放射状,Manufacture: passes outward from a centre,
+ACTIONS,动作,ribbon group,not 操作 (operation)
+Generate,生成,menu ACTIONS,
+Simulate,仿真,menu ACTIONS,same word as simulation; in Manufacture the cutting shown as a film
+Post Process,后处理,menu ACTIONS,the program that does it is 后处理器
+NC Program,NC 程序,menu ACTIONS,
+Setup Sheet,加工设置单,Manufacture: the printed sheet for the person at the machine,FreeCAD: 设置表
+Drill,钻孔,menu DRILLING,FreeCAD: 钻头 is the tool. Same word as drilling: it is that operation
+MANAGE,管理,ribbon group,
+New Setup,新建加工设置,CAM_MARKING_MENU,
+CONFIGURE,配置,ribbon group,
+Create Configured Design,创建可配置设计,menu CONFIGURE,
+Configuration Table,配置表,menu CONFIGURE,
+Export Configurations,导出配置,menu CONFIGURE,
+CONSTRUCT,构造,ribbon group,
+User Coordinate System,用户坐标系,menu CONSTRUCT,
+Offset Plane,偏移平面,menu CONSTRUCT,
+Plane at Angle,成角度的平面,menu CONSTRUCT,
+Tangent Plane,相切平面,menu CONSTRUCT,FreeCAD: 切平面; 相切 as everywhere else
+Midplane,中间平面,menu CONSTRUCT,not 中点 (midpoint)
+Plane Tangent to Face at Point,过点与面相切的平面,menu CONSTRUCT,
+Plane Through Two Edges,过两条边的平面,menu CONSTRUCT,
+Plane Through Three Points,过三点的平面,menu CONSTRUCT,
+Plane Along Path,沿路径的平面,menu CONSTRUCT,
+Axis Through Cylinder/Cone/Torus,过圆柱体/圆锥体/圆环体的轴,menu CONSTRUCT,
+Axis Perpendicular to Face at Point,过点垂直于面的轴,menu CONSTRUCT,
+Axis Through Two Planes,过两个平面的轴,menu CONSTRUCT,
+Axis Through Two Points,过两点的轴,menu CONSTRUCT,
+Axis Through Edge,过边的轴,menu CONSTRUCT,
+Point at Vertex,顶点处的点,menu CONSTRUCT,
+Point Through Two Edges,两条边的交点,menu CONSTRUCT,
+Point Through Three Planes,三个平面的交点,menu CONSTRUCT,
+Point at Center of Circle/Sphere/Torus,圆/球体/圆环体的中心点,menu CONSTRUCT,
+Point at Edge and Plane,边与平面的交点,menu CONSTRUCT,
+Point Along Path,沿路径的点,menu CONSTRUCT,
+CREATE,创建,ribbon group,
+Auxiliary View,辅助视图,menu CREATE,
+Create Sketch,创建草图,menu CREATE,
+Breakout Section View,局部剖视图,menu CREATE,
+DIMENSIONS,尺寸,ribbon group,same word as dimension: singular and plural
+Linear Dimension,线性尺寸,menu DIMENSIONS,
+Aligned Dimension,对齐尺寸,menu DIMENSIONS,FreeCAD: 对齐标注; all kinds end in 尺寸
+Angular Dimension,角度尺寸,menu DIMENSIONS,
+Radius Dimension,半径尺寸,menu DIMENSIONS,
+Diameter Dimension,直径尺寸,menu DIMENSIONS,
+Arc Length Dimension,弧长尺寸,menu DIMENSIONS,FreeCAD: 弧长标注
+Ordinate Dimension,坐标尺寸,menu DIMENSIONS,
+Baseline Dimension,基线尺寸,menu DIMENSIONS,
+Chain Dimension,连续尺寸,menu DIMENSIONS,
+Arrange Dimensions,排列尺寸,menu DIMENSIONS,
+Edit Dimension,编辑尺寸,menu DIMENSIONS,
+Print,打印,menu EXPORT,on paper; the printer that builds parts is 3D 打印
+Export PDF,导出 PDF,menu EXPORT,
+Export DXF,导出 DXF,menu EXPORT,
+Export DWG,导出 DWG,menu EXPORT,
+Export CSV,导出 CSV,menu EXPORT,
+GEOMETRY,几何,ribbon group,FreeCAD: 几何属性
+Center Mark Pattern,中心标记阵列,menu GEOMETRY,
+Edge Extension,边延长线,drawing: thin lines to where two edges would meet,
+Move,移动,DRAWING_MARKING_LIST,
+Text,文本,DRAWING_MARKING_MENU,
+MODIFY,修改,ribbon group,
+Edit View,编辑视图,menu MODIFY,
+Title Block Layout,标题栏布局,menu MODIFY,
+Document Settings,文档设置,menu MODIFY,
+Rotate,旋转,menu MODIFY,"same word as revolve, see there"
+SYMBOLS,符号,ribbon group,"same word as ""symbol"": Chinese has no plural and no capitals"
+Surface Texture,表面结构,menu SYMBOLS,"the drawing symbol, named as in the drawing standard; 表面粗糙度 is the value (surface finish)"
+Feature Control Frame,几何公差框格,menu SYMBOLS,形位公差 is the older name
+Datum Identifier,基准标识符,menu SYMBOLS,
+Welding Symbol,焊接符号,menu SYMBOLS,
+Revision Marker,修订标记,menu SYMBOLS,
+Revision Cloud,修订云线,menu SYMBOLS,
+TABLES,表格,ribbon group,
+Table,表格,menu TABLES,"same word as ""TABLES"": Chinese has no plural and no capitals"
+Bend Table,折弯表,menu TABLES,
+Hole Table,孔表,menu TABLES,
+Revision Table,修订表,menu TABLES,
+Renumber,重新编号,menu TABLES,
+Align Balloons,对齐零件序号,menu TABLES,
+Hole and Thread Note,孔和螺纹注释,menu TEXT,
+Bend Note,折弯注释,menu TEXT,
+PCB Hole,PCB 孔,menu CREATE,
+Create Enclosure from Board,从电路板创建外壳,menu CREATE,外壳 is the housing; 抽壳 is Shell
+Move Component,移动元器件,a component on a circuit board,
+Flip Component,翻转元器件,"a component on a circuit board, to its other side",
+PCB,PCB,ribbon group,
+New Electronics Design,新建电子设计,menu PCB,
+Import Electronics,导入电子设计,menu PCB,
+Export KiCad Project,导出 KiCad 项目,menu PCB,
+2D PCB,2D PCB,menu PCB,
+Push to 2D PCB,推送到 2D PCB,menu PCB,
+Link to 2D PCB,链接到 2D PCB,menu PCB,
+3D PCB Settings,3D PCB 设置,menu PCB,
+Re-associate Derived Outline,重新关联衍生板框,menu PCB,a board's outline is 板框
+CONNECT,连接,ribbon group,never 联接 (joint)
+Add Part,添加元器件,electronics library,part and component are both 元器件 in electronics; 零件 is a mechanical part
+New Variant,新建变体,menu CONNECT,
+Prefix,前缀,"the letters of a designator: R, U, J",
+Attribute,附加属性,further fields of an electronic part,"FreeCAD: 属性, the same as Properties"
+Create New Component,创建新元器件,electronics library,FreeCAD: 创建新组件 (a mechanical component)
+Create New Symbol,创建新符号,menu CREATE,
+Create New Footprint,创建新封装,menu CREATE,
+Create New Package,创建新 3D 封装,electronics library: the 3D model of a part,
+Package Generator,封装生成器,menu CREATE,"it makes the footprint, so without 3D"
+SMD Pad,贴片焊盘,menu FOOTPRINT,
+SMD Pad Array,贴片焊盘阵列,menu FOOTPRINT,
+PTH Pad,通孔焊盘,menu FOOTPRINT,
+PTH Pad Array,通孔焊盘阵列,menu FOOTPRINT,
+Hole,孔,menu FOOTPRINT,
+PACKAGE,3D 封装,ribbon group,the 3D model; the pads (footprint) are 封装
+Align Package,对齐 3D 封装,menu PACKAGE,
+Finish,完成,menu PACKAGE,end the work and keep it; finishing on the machine is 精加工
+Pin,引脚,the pin of an electronic part,the pin of an electronic part. A metal pin is 销. Pin a component in place: 固定
+Pin Array,引脚阵列,menu SYMBOL,
+DOCUMENT,文档,ribbon group,
+Line,直线,menu DOCUMENT,FreeCAD mostly 线
+Rectangle,矩形,menu DOCUMENT,
+Polygon Shape,多边形形状,menu DOCUMENT,
+LIBRARY,库,ribbon group,
+Open Library Manager,打开库管理器,menu LIBRARY,
+Update Design from All Libraries,从所有库更新设计,menu LIBRARY,
+MANUFACTURING,生产,board editor: files for the board's maker,
+CAM Preview,CAM 预览,menu MANUFACTURING,
+CAM Processor,CAM 处理器,menu MANUFACTURING,
+"Export Gerber, NC Drill, Assembly and Drawing Outputs",导出 Gerber、NC 钻孔、装配和工程图文件,menu MANUFACTURING,
+Export ODB++,导出 ODB++,menu MANUFACTURING,
+Pick-and-Place List,贴片坐标表,menu MANUFACTURING,
+Flip,翻转,menu MODIFY,
+Align Left,左对齐,menu MODIFY,
+Align Right,右对齐,menu MODIFY,
+Align Top,顶部对齐,menu MODIFY,
+Align Bottom,底部对齐,menu MODIFY,
+Align in a Column,排成一列,menu MODIFY,
+Align in a Row,排成一行,menu MODIFY,
+Distribute Across,水平分布,menu MODIFY,
+Distribute Down,竖直分布,menu MODIFY,
+Array,阵列,menu MODIFY,"the same thing as pattern, so the same word"
+Name,名称,menu MODIFY,
+Replace,替换,menu MODIFY,
+Miter,切角,cut or round the corner of a trace,"FreeCAD: 斜接, a joint of two boards or sheets"
+Optimize,优化,menu MODIFY,
+Slice,切断走线,a line drawn across traces cuts each in two,not 切片 (3D printing)
+PLACE,放置,ribbon group,
+Board Shape,板形,menu PLACE,
+Lock,锁定,menu PLACE,
+Lock All,全部锁定,menu PLACE,
+Copper Pour from Outline,按板框铺铜,menu COPPER POUR,
+Copper Pour Cutout,铺铜挖空区,"an area without pours, traces or vias",
+QUICK ROUTE,快速布线,ribbon group,
+QuickRoute Airwire,快速布线：飞线,menu QUICK ROUTE,
+QuickRoute Signal,快速布线：信号,menu QUICK ROUTE,
+QuickRoute Multiple,快速布线：多个信号,menu QUICK ROUTE,
+QuickRoute Guided,快速布线：引导,menu QUICK ROUTE,
+QuickRoute Smooth,快速布线：平滑,menu QUICK ROUTE,
+Autorouter,自动布线器,menu QUICK ROUTE,
+ROUTE,布线,ribbon group,
+Route Manual,手动布线,menu ROUTE,
+Route Differential Pair,差分对布线,menu ROUTE,
+Route Multiple,多路布线,menu ROUTE,
+Via Stitching,缝合过孔,menu ROUTE,
+Fanout Device,元器件扇出,menu ROUTE,
+Fanout Signal,信号扇出,menu ROUTE,
+Meander,蛇形走线,menu ROUTE,
+Ratsnest,更新飞线,fill the pours again and count what is still to be routed,飞线 alone is an airwire
+RULES,规则,ribbon group,
+Design Rules,设计规则,menu RULES,
+DRC,DRC,menu RULES,written out: 设计规则检查
+Errors,错误,menu RULES,"same word as ""error"": Chinese has no plural and no capitals"
+Net Classes,网络类,menu RULES,
+Layer Stack Manager,层叠管理器,menu RULES,
+Design Preferences,设计首选项,menu RULES,
+SELECT,选择,ribbon group,same word as selection: verb and noun
+Info,信息,menu SELECT,
+Grid Settings,栅格设置,menu SELECT,FreeCAD: 网格设置; 网格 is a mesh here
+Display Layers,显示图层,menu SELECT,
+View from Below,从底面查看,menu SELECT,
+SWITCH,切换,ribbon group,
+Switch to Schematic Document,切换到原理图文档,menu SWITCH,
+Push to 3D PCB,推送到 3D PCB,menu SWITCH,
+Push to 3D PCB with Options,推送到 3D PCB（带选项）,menu SWITCH,
+Update from Schematic,从原理图更新,menu SWITCH,
+Reference a PCB,引用 PCB,menu SWITCH,
+UNROUTE,取消布线,ribbon group,
+Ripup,拆线,menu UNROUTE,
+Ripup Connected,拆除相连布线,menu UNROUTE,
+Ripup Part to Part,拆除元器件间布线,menu UNROUTE,
+Ripup All,拆除全部布线,menu UNROUTE,
+AUTOMATE,自动化,ribbon group,
+Run ULP,运行 ULP,menu AUTOMATE,
+Run Script,运行脚本,menu AUTOMATE,
+Net,网络,menu CONNECT,an electric net; the computer network is 网络连接
+Label,标签,menu CONNECT,the name of a net written on the sheet; a ribbon tab is 选项卡
+Junction,结点,the dot where two nets are joined,not 节点 (a node of a mesh)
+No Connect,不连接,mark a pin that stays open on purpose,
+Net Breakout,网络引出,short named nets on the open pins of a part,
+Bus,总线,menu CONNECT,
+Bus Breakout,总线引出,menu CONNECT,
+Module,模块,a box in a schematic with a page of its own,"FreeCAD: 模数, which is right for a gear only"
+Port,端口,menu CONNECT,
+Pin Swap,引脚交换,menu MODIFY,
+Gate Swap,门交换,menu MODIFY,
+Renumber Designators,重新编排位号,menu MODIFY,"a designator (R1, U2) is 位号"
+Place Component,放置元器件,"an electronic part, on the schematic",
+Insert Electronic Design,插入电子设计,menu PLACE,
+Add Model,添加仿真模型,what a part does in the circuit simulation (SPICE),
+Voltage Probe,电压探针,menu SIMULATE,
+Phase Probe,相位探针,menu SIMULATE,
+Source Setup,激励源设置,what supplies the simulated circuit,
+Switch to PCB Document,切换到 PCB 文档,menu SWITCH,
+3D PCB,3D PCB,menu SWITCH,
+Reference a Schematic,引用原理图,menu SWITCH,
+VALIDATE,验证,ribbon group,
+ERC,ERC,menu VALIDATE,written out: 电气规则检查
+Class,类别,put a net into a net class,
+Home,主页,FILE_MENU,"the Home page. The home view is 初始视图 (主视图 is the front view in the drawing standard), the VR starting place 初始位置"
+New Design,新建设计,FILE_MENU,
+New Drawing,新建工程图,FILE_MENU,
+New Drawing From Animation,从动画新建工程图,FILE_MENU,
+New Drawing Template,新建工程图模板,FILE_MENU,
+Open,打开,FILE_MENU,
+Upload,上传,FILE_MENU,
+Recover Documents,恢复文档,FILE_MENU,
+Save As,另存为,FILE_MENU,
+Save As Latest,另存为最新版本,FILE_MENU,
+Version History,版本历史记录,FILE_MENU,
+Export Everything,导出全部内容,FILE_MENU,
+Capture Image,截取图像,FILE_MENU,not 捕捉 (snap)
+Insert Mesh,插入网格,FILE_MENU,
+Insert STEP,插入 STEP,FILE_MENU,
+Insert SVG,插入 SVG,FILE_MENU,
+Insert DXF,插入 DXF,FILE_MENU,
+Canvas,参考图像,a reference picture on a plane to sketch over,画布 says nothing to a new user; the drawing area of the window is 视图区
+Insert Design,插入设计,FILE_MENU,
+Project and Recovery Settings,项目和恢复设置,FILE_MENU,
+Connect a Cloud or NAS,连接云盘或 NAS,FILE_MENU,
+AI Panel,AI 面板,FILE_MENU,
+Add an AI App,添加 AI 应用,FILE_MENU,
+AI Activity,AI 活动,FILE_MENU,
+AI Chat,AI 聊天,FILE_MENU,
+FreeCAD Tools,FreeCAD 工具,FILE_MENU,"FreeCAD: FreeCAD 刀具 (cutting tools), wrong here"
+Show Data Panel,显示数据面板,FILE_VIEW_MENU,
+Show Browser,显示浏览器,FILE_VIEW_MENU,
+Show Text Commands,显示文本命令,FILE_VIEW_MENU,
+Show Navigation Bar,显示导航栏,FILE_VIEW_MENU,
+Show ViewCube,显示视图立方体,FILE_VIEW_MENU,
+Show Timeline,显示时间轴,FILE_VIEW_MENU,
+Reset to Default Layout,重置为默认布局,FILE_VIEW_MENU,
+FINISH FLAT PATTERN,完成展开图,ribbon group,
+FINISH SKETCH,完成草图,ribbon group,
+Finish with AutoConstrain,自动约束并完成,menu FINISH SKETCH,
+Toggle Construction,切换构造线,menu FINISH SKETCH,FreeCAD: 切换辅助线
+Export STEP,导出 STEP,menu EXPORT,
+Edit Flat Pattern,编辑展开图,menu MODIFY,
+Box,长方体,menu CREATE,"FreeCAD: 立方体 is a cube. As a way to show a form (Box, Control Frame, Smooth) it is 方框"
+Cylinder,圆柱体,menu CREATE,
+Sphere,球体,menu CREATE,
+Quadball,四边面球,menu CREATE,
+Pipe,管道,menu CREATE,
+Wrap Mesh,包裹网格,menu CREATE,
+FINISH FORM,完成造型,ribbon group,
+Cancel Form,取消造型,menu FINISH FORM,
+Bridge,桥接,FORM_MARKING_LIST,
+Fill Hole,填充孔,FORM_MARKING_LIST,
+Show as Box,显示为方框,FORM_MARKING_LIST,
+Show Control Frame,显示控制框架,FORM_MARKING_LIST,
+Show Smooth,显示为平滑,FORM_MARKING_LIST,
+Insert Edge,插入边,FORM_MARKING_MENU,
+Edit Form,编辑造型,FORM_MARKING_MENU,
+Sculpt,雕塑,menu MODIFY,not 雕刻 (engrave)
+Insert Point,插入点,menu MODIFY,
+Merge Edge,归并边,menu MODIFY,
+Erase And Fill,擦除并填充,menu MODIFY,
+Weld Vertices,焊接顶点,menu MODIFY,
+UnWeld Edges,取消焊接边,menu MODIFY,
+UnCrease,取消锐化,menu MODIFY,
+Bevel Edge,斜切边,menu MODIFY,not 倒角 (chamfer)
+Slide Edge,滑移边,menu MODIFY,
+Smooth,平滑,menu MODIFY,
+Cylindrify,圆柱化,menu MODIFY,
+Pull,拉至目标,the picked points of a form onto another body's surface,"was 拉取, which is a pull from a server; not 拉伸 (Extrude)"
+Flatten,平面化,menu MODIFY,not 展开 (unfold)
+Straighten,拉直,menu MODIFY,
+Match,匹配,menu MODIFY,
+Interpolate,插值,menu MODIFY,
+Freeze,冻结,menu MODIFY,
+UnFreeze,解冻,menu MODIFY,
+Mirror - Internal,镜像 - 内部,menu SYMMETRY,
+Circular - Internal,环形 - 内部,menu SYMMETRY,
+Mirror - Duplicate,镜像 - 副本,menu SYMMETRY,
+Circular - Duplicate,环形 - 副本,menu SYMMETRY,
+Clear Symmetry,清除对称,menu SYMMETRY,
+Isolate Symmetry,隔离对称,menu SYMMETRY,
+UTILITIES,实用工具,ribbon group,"FreeCAD: 实用程序, taken here by the UTILITY tab"
+Display Mode,显示模式,menu UTILITIES,
+Control Frame,控制框架,menu UTILITIES,
+Clay Analysis,造型分析,menu UTILITIES,"""clay"" means the form: never 黏土"
+Repair Body,修复实体,menu UTILITIES,
+Make Uniform,均匀化,menu UTILITIES,
+Convert,转换,menu UTILITIES,
+Enable Better Performance,启用更佳性能,menu UTILITIES,
+CONDITIONS,条件,ribbon group,
+Structural Constraints,结构约束,menu CONDITIONS,
+Structural Loads,结构载荷,menu CONDITIONS,
+New Load Case,新建载荷工况,menu CONDITIONS,
+CRITERIA,准则,ribbon group,
+Objective,目标,menu CRITERIA,
+Ways of Making,制造方式,menu CRITERIA,
+EXPLORE,探索,ribbon group,
+Pre-check,预检查,menu GENERATE,
+Study Materials,算例材料,GEN_MARKING_LIST,
+Preview Space,预览设计空间,GEN_MARKING_LIST,
+Keep,保留,generative design: this shape stays in the part,
+Avoid,避让,generative design: no material may be here,
+MATERIALS,材料,ribbon group,FreeCAD: 材质. Same word as material: singular and plural
+Manage Physical Materials,管理物理材料,menu MATERIALS,
+DESIGN SPACE,设计空间,ribbon group,
+Starting Shape,起始形状,menu DESIGN SPACE,
+New Study,新建算例,menu STUDY,
+Study Settings,算例设置,menu STUDY,
+Decal,贴花,menu INSERT,贴图 is the texture of an appearance
+Insert Component,插入零部件,menu INSERT,FreeCAD: 插入零件
+Insert Derive,插入衍生,menu INSERT,
+Hardware...,标准件...,menu INSERT,"screws, nuts, washers, bearings; not 硬件 (computer hardware)"
+Insert Catalogue Part...,插入供应商零件...,menu INSERT,it opens a supplier's website
+My Library...,我的库...,menu INSERT,
+INSPECT,检查,ribbon group,
+Curvature Comb Analysis,曲率梳分析,menu INSPECT,
+Curvature Map Analysis,曲率图分析,menu INSPECT,
+Isocurve Analysis,等参线分析,menu INSPECT,
+Accessibility Analysis,可达性分析,which faces a straight tool can reach,
+Minimum Radius Analysis,最小半径分析,menu INSPECT,
+Environmental Map Analysis,环境贴图分析,menu INSPECT,
+Display Component Colors,显示零部件颜色,menu INSPECT,
+Component Color Swatch,零部件颜色色板,menu INSPECT,
+Display Mesh Face Groups,显示网格面组,menu INSPECT,a face group is 面组
+Properties,属性,menu INSPECT,
+Show All,全部显示,MARKING_LIST,FreeCAD: 显示全部; 全部 stands first as in 全部锁定
+Find in Browser,在浏览器中查找,MARKING_LIST,
+Find in Window,在窗口中查找,MARKING_LIST,
+Select Other,选择其他,MARKING_LIST,
+Convert Mesh,转换网格,menu CONVERT,
+Tessellate,三角网格化,menu CREATE,FreeCAD: 曲面细分; 细分 is Subdivide
+Create Mesh Section Sketch,创建网格截面草图,menu CREATE,
+FINISH DIRECT EDITING,完成直接编辑,ribbon group,
+Reverse Normal,反转法向,menu MODIFY,
+PREPARE,准备,ribbon group,
+Create Face Group,创建面组,menu PREPARE,
+Grow,扩大选择,more faces around the picked ones,
+Shrink,缩小选择,fewer faces: the outer row goes,
+Invert,反选,"pick what was not picked, and the other way round",FreeCAD: 反转
+Expand To Face Group,扩展到面组,menu SELECT,
+Expand To Connected,扩展到相连面,menu SELECT,
+Clear Selection,清除选择,menu SELECT,
+Remesh,重新划分网格,menu MODIFY,
+Reduce,减面,fewer triangles in a mesh,
+Plane Cut,平面切割,menu MODIFY,
+Scale Mesh,缩放网格,menu MODIFY,
+Separate,分离,menu MODIFY,not 分割 (split): the loose pieces of a mesh become bodies of their own
+Direct Edit,直接编辑,menu MODIFY,
+Delete Faces,删除面,menu MODIFY,
+Make Closed Mesh,生成封闭网格,menu MODIFY,
+Generate Face Groups,生成面组,menu PREPARE,
+Combine Face Groups,组合面组,menu PREPARE,
+Repair,修复,menu PREPARE,"not 修补 (patch), not 恢复 (recover)"
+Constrained Orbit,受约束的动态观察,NAV_BAR,
+Free Orbit,自由动态观察,NAV_BAR,
+Zoom Window,窗口缩放,NAV_BAR,
+Display Settings,显示设置,NAV_BAR,
+Visual Style,视觉样式,NAV_BAR,
+Shaded,着色,NAV_BAR,
+Shaded with Hidden Edges,着色（含隐藏边）,NAV_BAR,
+Shaded with Visible Edges Only,着色（仅可见边）,NAV_BAR,
+Wireframe,线框,NAV_BAR,
+Wireframe with Hidden Edges,线框（含隐藏边）,NAV_BAR,
+Wireframe with Visible Edges Only,线框（仅可见边）,NAV_BAR,
+Theme,主题,NAV_BAR,
+Photo Booth,摄影棚,NAV_BAR,"the names of the environments are translated on screen only, never in the file"
+River Rubicon,卢比孔河,NAV_BAR,
+Dark Sky,暗夜天空,NAV_BAR,
+Infinity Pool,无边泳池,NAV_BAR,
+Grey Room,灰色房间,NAV_BAR,
+Tranquility Blue,宁静蓝,NAV_BAR,
+Cool Light,冷光,NAV_BAR,
+Rim Highlights,边缘高光,NAV_BAR,
+Soft Light,柔光,NAV_BAR,
+Sharp Highlights,锐利高光,NAV_BAR,
+Warm Light,暖光,NAV_BAR,
+Effects,效果,NAV_BAR,
+Ground Plane,地平面,NAV_BAR,
+Ground Shadow,地面阴影,NAV_BAR,
+Ground Reflection,地面反射,NAV_BAR,
+Object Shadow,对象阴影,NAV_BAR,
+Ambient Occlusion,环境光遮蔽,NAV_BAR,
+Anti-Aliasing,抗锯齿,NAV_BAR,
+Object Visibility,对象可见性,NAV_BAR,
+Origins,原点,NAV_BAR,"same word as ""origin"": Chinese has no plural and no capitals"
+Analysis,分析,NAV_BAR,not 算例 (study)
+Joints,联接,NAV_BAR,FreeCAD: 关节
+Joint Origins,联接原点,NAV_BAR,"same word as ""Joint Origin"": Chinese has no plural and no capitals"
+Sketches,草图,NAV_BAR,"same word as ""sketch"": Chinese has no plural and no capitals"
+Construction Planes,构造平面,NAV_BAR,"same word as ""construction plane"": Chinese has no plural and no capitals"
+Construction Axes,构造轴,NAV_BAR,"same word as ""construction axis"": Chinese has no plural and no capitals"
+Construction Points,构造点,NAV_BAR,"same word as ""construction point"": Chinese has no plural and no capitals"
+Canvases,参考图像,NAV_BAR,"same word as ""Canvas"": Chinese has no plural and no capitals"
+Mesh Bodies,网格体,NAV_BAR,"same word as ""mesh body"": Chinese has no plural and no capitals"
+Orthographic,正交,NAV_BAR,
+Perspective,透视,NAV_BAR,
+Perspective with Ortho Faces,透视（正交面）,NAV_BAR,
+Ground Plane Offset,地平面偏移,NAV_BAR,
+Enter Full Screen,进入全屏,NAV_BAR,
+Grid and Snaps,栅格和捕捉,NAV_BAR,
+Layout Grid,布局栅格,NAV_BAR,
+Layout Grid Lock,锁定布局栅格,NAV_BAR,
+Snap to Grid,捕捉到栅格,NAV_BAR,FreeCAD: 吸附到网格
+Incremental Move,增量移动,NAV_BAR,
+Set Increments,设置增量,NAV_BAR,
+Viewports,视口,NAV_BAR,
+Single View,单视图,NAV_BAR,
+Two Views Horizontal,双视图（水平）,NAV_BAR,
+Two Views Vertical,双视图（竖直）,NAV_BAR,
+Multiple Views,多视图,NAV_BAR,
+Rectangular Pattern,矩形阵列,menu CREATE,
+Circular Pattern,环形阵列,menu CREATE,
+Pattern on Path,路径阵列,menu CREATE,
+Design Advice,设计建议,menu INSPECT,
+Rule Fillet,规则圆角,menu MODIFY,
+Offset Face,偏移面,menu MODIFY,
+Replace Face,替换面,menu MODIFY,
+Split Face,分割面,menu MODIFY,
+Split Body,分割实体,menu MODIFY,
+Silhouette Split,侧影线分割,menu MODIFY,
+Manage Materials,管理材料,menu MODIFY,
+Change Parameters,更改参数,menu MODIFY,
+Compute All,全部计算,menu MODIFY,
+Assign Plastic Rule,指定塑料规则,menu SETUP,
+Manage Plastic Rules,管理塑料规则,menu SETUP,
+Data Panel,数据面板,QUICK_ACCESS,
+Menu,菜单,QUICK_ACCESS,
+New,新建,QUICK_ACCESS,
+IN-CANVAS RENDER,视图内渲染,ribbon group,"canvas is here the 3D view, not the reference picture"
+Lamps,灯光,RENDER_MARKING_LIST,
+Turntable,转盘,RENDER_MARKING_LIST,
+Texture Map Controls,纹理贴图控制,RENDER_MARKING_LIST,
+Scene Settings,场景设置,RENDER_MARKING_MENU,
+Window Selection,窗口选择,menu SELECT,
+Freeform Selection,套索选择,menu SELECT,
+Paint Selection,画笔选择,menu SELECT,
+Selection Filters,选择过滤器,menu SELECT,"same word as ""selection filter"": Chinese has no plural and no capitals"
+Select Through,穿透选择,a box also takes what is hidden behind other faces,
+Bodies,实体,menu SELECT,"same word as ""body"": Chinese has no plural and no capitals"
+Body Faces,实体面,menu SELECT,
+Body Edges,实体边,menu SELECT,
+Body Vertices,实体顶点,menu SELECT,
+Sketch Curves,草图曲线,menu SELECT,
+Sketch Points,草图点,menu SELECT,
+Work Geometry,构造几何,"construction planes, axes and points together",
+Components,零部件,menu SELECT,"same word as ""component"": Chinese has no plural and no capitals"
+Decals,贴花,menu SELECT,"same word as ""Decal"": Chinese has no plural and no capitals"
+Selection Priority,选择优先级,menu SELECT,
+Select Body Priority,优先选择实体,menu SELECT,
+Select Face Priority,优先选择面,menu SELECT,
+Select Edge Priority,优先选择边,menu SELECT,
+Select Component Priority,优先选择零部件,menu SELECT,
+Selection Tools,选择工具,menu SELECT,
+Invert Selection,反选,menu SELECT,"was 反转选择; the same act as Invert, so the same word"
+Select By Size,按大小选择,menu SELECT,
+Select By Boundary,按边界选择,menu SELECT,
+Select All,全选,menu SELECT,
+Component Drag,拖动零部件,menu SELECT,
+Lofted Flange,放样法兰,menu CREATE,
+Join by Bend,折弯连接,menu CREATE,"连接 here means a bend between two walls, not the boolean"
+Create Flat Pattern,创建展开图,menu CREATE,
+Derive,衍生,menu CREATE,not used for generative design (创成式设计)
+Corner Closure,闭合角,menu MODIFY,
+Convert to Sheet Metal,转换为钣金,menu MODIFY,
+Sheet Metal Rules,钣金规则,menu MODIFY,"same word as ""sheet metal rule"": Chinese has no plural and no capitals"
+COOLING,冷却,ribbon group,
+Cooling Results,冷却结果,menu COOLING,
+DEFORMATION,变形,ribbon group,
+Undeformed,未变形,menu DEFORMATION,
+Actual,实际,deformation drawn at its true size,
+Adjusted x 0.5,调整后 × 0.5,menu DEFORMATION,
+Adjusted,调整后,deformation drawn larger so that it can be seen,
+Adjusted x 2,调整后 × 2,menu DEFORMATION,
+Adjusted x 5,调整后 × 5,menu DEFORMATION,
+DISPLAY,显示,ribbon group,same word as Show: a group title and a command
+Show Mesh,显示网格,menu DISPLAY,
+Undeformed Model,未变形的模型,menu DISPLAY,
+Loads and Constraints,载荷和约束,menu DISPLAY,
+FINISH RESULTS,完成查看结果,ribbon group,
+Surface Probes,表面探针,menu INSPECT,
+Show Min/Max,显示最小/最大值,menu INSPECT,
+Slice Plane,剖切平面,menu INSPECT,
+Point Probes,点探针,menu INSPECT,
+Iso-surface,等值面,menu INSPECT,
+Heat Curve,温度曲线,temperature of clicked points over time,
+Shake Curve,振动响应曲线,how far clicked points swing at every frequency,
+Step Curve,求解步曲线,a result at clicked points over the steps of the solution,步骤 is a step of the timeline; a step of the solution is 求解步
+Solver Data,求解器数据,menu INSPECT,
+Animate,播放动画,SIMR_MARKING_MENU,the verb; ANIMATION is 动画
+Results Details,结果详细信息,SIMR_MARKING_MENU,
+Report,报告,SIMR_MARKING_MENU,
+Create Body,创建实体,menu SHAPE OPTIMIZATION,
+Create Mesh Body,创建网格体,menu SHAPE OPTIMIZATION,
+Shape Criteria,形状准则,menu SHAPE OPTIMIZATION,
+RESULT TOOLS,结果工具,ribbon group,
+Convergence Plot,收敛图,menu RESULT TOOLS,
+Legend Min/Max,图例最小/最大值,menu RESULT TOOLS,
+Compare,比较,menu RESULT TOOLS,
+CONSTRAINTS,约束,ribbon group,"same word as ""constraint"": Chinese has no plural and no capitals"
+Bolt Connector,螺栓连接,menu CONSTRAINTS,
+Rigid Body Connector,刚体连接,menu CONSTRAINTS,
+Rigid Bodies,刚体,menu CONSTRAINTS,
+Prescribed Translation,指定平移,menu CONSTRAINTS,
+Prescribed Rotation,指定转动,menu CONSTRAINTS,
+CONTACTS,接触,ribbon group,"same word as ""contact"": Chinese has no plural and no capitals"
+Automatic Contacts,自动接触,menu CONTACTS,
+Manual Contacts,手动接触,menu CONTACTS,
+Contact Manager,接触管理器,menu CONTACTS,
+Airflow Settings,气流设置,menu COOLING,
+DOF View,自由度视图,menu DISPLAY,
+LOADS,载荷,ribbon group,FreeCAD: 加载. Same word as load: singular and plural
+Thermal Loads,热载荷,menu LOADS,
+Injection Locations,注射位置,where the plastic enters the mould,was 注塑位置; 注射位置 is the word of mould-flow programs. 浇口 is the gate cut in the mould
+Toggle Gravity On/Off,打开/关闭重力,menu LOADS,
+Linear Global Load,线性全局载荷,menu LOADS,
+Angular Global Load,角向全局载荷,menu LOADS,
+Point Mass (Auto),点质量（自动）,menu LOADS,
+Point Mass (Manual),点质量（手动）,menu LOADS,
+Initial Linear Velocity,初始线速度,menu LOADS,
+Initial Angular Velocity,初始角速度,menu LOADS,
+Drop Test,跌落测试,menu LOADS,
+Settings,设置,menu MANAGE,a CAM setup is 加工设置
+Local Mesh Control,局部网格控制,menu MANAGE,
+Load Case Attributes,载荷工况属性,menu MANAGE,
+Process Settings,工艺设置,menu MANAGE,
+Generate Mesh,生成网格,SIM_MARKING_LIST,
+Solve,求解,SIM_MARKING_MENU,
+Preserve Region,保留区域,menu SHAPE OPTIMIZATION,
+SIMPLIFY,简化,ribbon group,
+Replace with Primitives,替换为基本体,menu SIMPLIFY,
+Setup Summary,设置摘要,menu SOLVE,"of a simulation study, not of machining"
+Solve Configurations,求解配置,menu SOLVE,
+Job Status,作业状态,menu SOLVE,
+New Simulation Study,新建仿真算例,menu STUDY,
+Fix/Unfix,固定/取消固定,menu CONSTRAINTS,
+Horizontal/Vertical,水平/竖直,menu CONSTRAINTS,
+AutoConstrain,自动约束,menu CONSTRAINTS,
+Midpoint Line,中点直线,menu CREATE,
+2-Point Rectangle,两点矩形,menu CREATE,
+3-Point Rectangle,三点矩形,menu CREATE,
+Center Rectangle,中心矩形,menu CREATE,
+Center Diameter Circle,中心直径圆,menu CREATE,
+2-Point Circle,两点圆,menu CREATE,
+3-Point Circle,三点圆,menu CREATE,
+2-Tangent Circle,两切线圆,menu CREATE,
+3-Tangent Circle,三切线圆,menu CREATE,
+3-Point Arc,三点圆弧,menu CREATE,
+Center Point Arc,中心点圆弧,menu CREATE,
+Tangent Arc,相切圆弧,menu CREATE,
+Circumscribed Polygon,外切多边形,menu CREATE,the circle lies inside
+Inscribed Polygon,内接多边形,menu CREATE,the circle lies outside
+Edge Polygon,边长多边形,menu CREATE,
+Center to Center Slot,中心到中心槽口,menu CREATE,
+Overall Slot,总长槽口,menu CREATE,
+Center Point Slot,中心点槽口,menu CREATE,
+Three Point Arc Slot,三点圆弧槽口,menu CREATE,
+Center Point Arc Slot,中心点圆弧槽口,menu CREATE,
+Fit Point Spline,拟合点样条曲线,menu CREATE,
+Control Point Spline,控制点样条曲线,menu CREATE,
+Conic Curve,圆锥曲线,menu CREATE,
+Point,点,menu CREATE,
+Project / Include,投影 / 包含,menu CREATE,
+Include 3D Geometry,包含 3D 几何,menu CREATE,
+Project to Surface,投影到曲面,menu CREATE,
+Spun Profile,回转轮廓,the outline a body sweeps when it turns about an axis,
+Isoparametric Curve,等参曲线,menu CREATE,
+Intersection Curve,相交曲线,menu CREATE,
+Fit Curves to Mesh Section,将曲线拟合到网格截面,menu CREATE,
+Sketch Dimension,草图尺寸,menu CREATE,
+Sketch Scale,草图缩放,menu MODIFY,
+Create Form,创建造型,menu CREATE,
+Code,代码,menu CREATE,
+Boundary Fill,边界填充,menu CREATE,
+Create Base Feature,创建基础特征,menu CREATE,
+Finish Base Feature,完成基础特征,menu CREATE,
+Create PCB,创建 PCB,menu CREATE,
+Create Associative PCB,创建关联 PCB,menu CREATE,
+Create Independent PCB,创建独立 PCB,menu CREATE,
+Volumetric Lattice,体积晶格,menu MODIFY,
+Remove,移除,menu MODIFY,not 删除 (Delete)
+Ruled,直纹,menu CREATE,short for 直纹曲面
+Untrim,取消修剪,menu MODIFY,
+Merge,归并,several faces or meshes made into one,"FreeCAD: 合并, taken here by Join, which stands in the same list for meshes. Several faces or meshes made into one"
+SOLID,实体,ribbon group,"same word as body, as in every Chinese CAD program"
+SURFACE,曲面,ribbon group,FreeCAD: 面 is a face
+SHEET METAL,钣金,ribbon group,
+PLASTIC,塑料,ribbon group,
+MAKE,制作,3D print and export,
+ADD-INS,附加模块,ribbon group,
+Scripts and Add-Ins,脚本和附加模块,menu ADD-INS,
+Add-on Manager,插件管理器,menu ADD-INS,FreeCAD's own add-ons are 插件
+AI,AI,ribbon group,
+Rebuild with Timeline (AI)...,重建为时间轴步骤（AI）...,menu AI,带时间轴重建 was word for word; the body is rebuilt as steps of the timeline
+Compare with Reference,与参考比较,menu AI,
+Finish Rebuild,完成重建,menu AI,
+Stop Rebuild...,停止重建...,menu AI,
+FREECAD,FREECAD,ribbon group,
+UTILITY,实用程序,ribbon group,the UTILITIES group in the form workspace is 实用工具
+Find Design,查找设计,menu UTILITY,
+Fission 180 Diagnostics,Fission 180 诊断,menu UTILITY,
+Report a Problem,报告问题,menu UTILITY,
+Command Search,命令搜索,menu UTILITY,
+VR (beta),VR（测试版）,menu UTILITY,
+DIRECT MESH EDITING,直接网格编辑,ribbon group,
+RESULTS,结果,ribbon group,
+MILLING,铣削,ribbon group,
+ANIMATION,动画,ribbon group,
+snap point,捕捉点,joints: the point on a component a joint takes hold of,
+target body,目标实体,the body that is changed,
+tool body,工具实体,the body that cuts or joins the target,not 刀具 (a cutting tool)
+splitting tool,分割工具,"the face, plane or curve a body is split with",
+path,路径,"sweep, pattern, pipe",a folder's path is the same word
+guide rail,引导线,sweep and loft,"also for a bare ""rail"""
+guide surface,引导曲面,sweep,
+flat face,平整面,a flat face of a body,"平面 is a construction or origin plane; ""a plane or a flat face"" = 平面或平整面"
+round face,圆柱面,the wall of a hole or a shaft,if a cone or a sphere is meant too: 回转面
+straight edge,直边,general,
+corner,角点,the point of a body or sketch where edges meet,the bend of a wall or a trace is 拐角
+rim,开口边缘,the closed row of edges round an opening,
+wall thickness,壁厚,"shell, plastic, lattice",a wall is 壁
+parting line,分型线,"plastic, draft",
+parting plane,分型面,"plastic, draft",
+pull direction,拔模方向,draft: the way the part leaves the mould,
+stationary face,固定面,sheet metal: the face that stays put,
+bend line,折弯线,sheet metal,
+twist angle,扭转角,sweep and extrude,
+degrees of freedom,自由度,"joints, simulation",
+instance,实例,one copy in a pattern,same word as occurrence
+face group,面组,mesh,
+continuity,连续性,"G0, G1, G2","""curvature continuous"" = 曲率连续"
+Break Link,断开链接,a derived or inserted design,the link itself is 链接
+Unground,取消固定到父级,a component,the pair of ground
+history marker,历史标记,the marker in the timeline,
+playhead,播放头,animation,
+home view,初始视图,the view the house beside the view cube goes to,not 主视图: in a drawing that is the front view
+marking menu,标记菜单,the round menu at the right mouse button,
+circuit,电路,electronics,
+designator,位号,"R1, U2",
+data sheet,数据手册,of an electronic part,
+part number,器件型号,electronics: the maker's number,a number in a drawing's parts list is 零件编号
+differential pair,差分对,electronics,
+keep-out area,禁布区,board,
+courtyard,占位区,board: the room a part needs round it,explain once as 元器件外围占位区
+thermal relief,热焊盘,board: the spokes that join a pad to a pour,散热焊盘 is the exposed pad under a chip
+layer,层,"board, 3D print",in lists where layers are shown or hidden: 图层
+heat sink,散热器,electronics cooling,
+solver,求解器,simulation,
+element size,单元尺寸,simulation,
+adaptive mesh refinement,自适应网格细化,simulation,细分 is Subdivide
+heat flux,热流密度,simulation,not 热通量 beside it
+convection,对流,simulation,
+melt temperature,熔体温度,injection molding,
+weld line,熔接线,injection molding: where two fronts meet,焊缝 is a welded seam
+outcome,方案,generative design: one of the shapes found,not 结果 (results)
+cutting flute,刀刃,of a milling tool,"number of flutes = 刃数, flute length = 刃长"
+tool holder,刀柄,Manufacture,
+cutter compensation,刀具半径补偿,"Manufacture: G41, G42",
+stock to leave,加工余量,Manufacture,"radial = 径向余量, axial = 轴向余量"
+pass,走刀,Manufacture: one run of the tool,
+lead-in / lead-out,进刀 / 退刀,Manufacture,
+clearance height,安全高度,Manufacture,retract height = 退刀高度
+rapid,快速移动,Manufacture: G0,
+coolant,冷却液,Manufacture,
+overhang angle,悬垂角,3D print,
+print support,支撑,3D print,支承台 is the plastic Rest
+socket head cap screw,内六角圆柱头螺钉,Hardware,
+set screw,紧定螺钉,Hardware,
+CONSTRAINTS,约束,ribbon group in a sketch,context: geometric constraints; Chinese has the same word in both places
+CONSTRAINTS,约束,ribbon group in Simulation,context: what holds the model; in a sentence where both could be meant: 结构约束
+SETUP,加工设置,ribbon group in Manufacture,"context: a machining setup, as in 新建加工设置"
+SETUP,设置,ribbon group in Render and Plastic,"context: not 初始设置, which reads as first-time setup of the program"
+SETUP,分析设置,ribbon tab in Simulation,context: the study before it is solved; its menu entry Settings is 设置
+DISPLAY,显示,ribbon group in Simulation,"context: the verb, what is shown"
+"Display, lit",显示屏（点亮）,an appearance,"context: the noun, a glowing screen"
+Draft,拔模,command on a body or a sheet of faces,context: a taper for the mould
+Draft,草稿,quality of a lattice or a render,context: quick and rough; never 拔模
+Fit,适合窗口,"navigation bar, plots",context: show everything
+Fit,配合,tolerance of a dimension,context: H7/g6
+Fit,最佳拟合,direction in Flatten and Straighten of a form,context: the plane or line nearest to the points
+Box,长方体,CREATE menu,context: the solid or form
+Box,方框,Display Mode of a form,context: the cage alone
+Circular,圆形铣削,Manufacture,context: a milling operation
+Circular,环形,symmetry and pattern,context: copies round an axis
+Trace,沿线铣削,Manufacture,context: a milling operation
+trace,走线,board,context: the copper line
+Component,零部件,mechanical design,context: a part of an assembly
+Component,元器件,electronics,"context: also for ""part"" there"
+Scale,缩放,MODIFY menu,context: changes a body's size
+Scale,比例,"drawing view, sheet",context: 1:2
+Pin,引脚,electronics,context: of a part or symbol
+Pin,销,mechanical,"context: a metal or plastic pin; ""pinned"" in Simulation is 销约束"
+Pitch,螺距,"thread, coil",context: rise per turn
+Pitch,间距,"pads, pins, holes",context: centre to centre
+Sheet,图纸,"drawing, schematic",context: a page
+Sheet,板材,sheet metal,context: the metal
+Project,投影,sketch command,context: the verb
+Project,项目,"files, KiCad, Home",context: the noun
+Module,模块,schematic,context: a box with its own page
+Module,模数,gear,context: pitch diameter divided by the number of teeth
+Ground,固定到父级,a component,context: assembly
+Ground,地,electronics,context: the GND net; in a sentence 接地
+Shell,抽壳,MODIFY menu,context: the command
+Shell,壳,a mesh or a thin model,context: a connected skin of faces; in Simulation 壳单元
+Load,载荷,Simulation,context: the noun
+Load,加载,"files, libraries",context: the verb
+Step,步骤,timeline,context: a feature of the design
+Step,求解步,Simulation results,"context: a step of the solution; ""time step"" is 时间步"
+Cell,单元格,table,context: a box of a table
+Cell,晶胞,lattice,context: the repeated piece; not 单元 (finite element)
+Drill,钻孔,"Manufacture operation, menu",context: the work
+Drill,钻头,tool library,context: the tool
+Key,密钥,AI provider,context: API 密钥
+Key,按键,keyboard,context: a shortcut is 快捷键
+Tab,选项卡,"dialogs, ribbon",context: of the window
+Tab,连接桥,Manufacture 2D Contour,context: the bridge that holds the part in the stock
+Handle,控制柄,dialogs,context: what is dragged with the mouse; turning handle = 旋转控制柄
+Handle,把手,a real thing,"context: of a cup, a tool, a door; 手柄 is only the VR controller"
+Layer,图层,"DXF, PDF, a list","context: shown, hidden or picked in a list, as in Display Layers"
+Drawings,工程图,"New Drawing, the Data Panel",context: sheets with views
+Drawings,图形,Electronics,context: the board layer for lines that are not printed; also a DXF drawing to be imported
+Detail,精细度,"Study Settings, Shape Optimization",context: how fine the grid is
+Detail,细节,general,context: a small feature; Details = 详细信息
+Bend,折弯,sheet metal,context: the fold
+Bend,变形,Simulation results,context: how far a loaded part gives way
+Cells,单元,Boundary Fill,context: the closed spaces between the tools
+Step,时间点,Motion Study,context: a place from 0 to 100 on the motion's bar
+Fit,适合纸张,Print,context: print scale
+Fit,拟合,curves,context: a curve laid on points or a mesh
+Part Number,零件编号,"parts list, supplier's part",context: mechanical
+Part Number,器件型号,Electronics,context: the maker's number (MPN)
+Text,文本,"command, field",context: the object or the button
+Text,文字,general,context: letters and writing in a sentence
+Post,后处理,"Manufacture, a button",context: the verb
+Post,后处理器,"Manufacture, a field",context: the chosen post processor
+Face,面铣,Manufacture operation,context: facing the top
+Miter,切角,Electronics,context: the bend of a trace
+Miter,斜接,sheet metal,context: two flanges that meet at a corner
+Orientation,方向,"drawing view, WCS",context: which way it points
+Orientation,朝向,Pattern on Path,context: how each copy is turned
+Pick,选择,a prompt,"context: the verb, as Select and Choose"
+Pick,拾取,"loads, axis lists",context: the entry of a list that lets one click it in the view
+Grid,栅格,"sketch, board, cooling",context: ruled lines or cells; Grid Settings = 栅格设置
+Outline,轮廓,general,context: the outer line of a shape
+Outline,板框,Electronics,context: the board's edge
+Reference,参考尺寸,drawing dimension,context: a value in brackets
+Reference,参考,general,"context: the body, picture or part one looks at"
+Cutter,切削部分,tool library,context: a tab: the sizes of the tool below the holder
+Connector,连接,Simulation,"context: Bolt Connector, Rigid Body Connector"
+Connector,连接器,"AI, Electronics",context: a program that links two others; the plug on a board
+Medium,中,"Refinement: Low, Medium, High","context: 低, 中, 高"
+Front,前视图,"view cube, view menus","context: Back 后视图, Left 左视图, Right 右视图, Top 俯视图, Bottom 仰视图; on the cube's faces 前, 后, 左, 右, 上, 下; the front view of a drawing is 主视图"
+Bottom,底部,"Manufacture heights, general",context: the lowest place; Top = 顶部
+Bottom,底层,board,context: the back copper side; Top = 顶层
+Back,上一步,a dialog with pages,context: a button; a way back to a place = 返回
+Tool,刀具,Manufacture,context: cuts metal
+Tool,工具,general,context: a command or the body that cuts another
+Open,打开,general,context: the verb
+Open,开口,"Hem, corner","context: the shape, not closed"
+Reverse,反向,"joints, Motion Link",context: runs the other way
+Reverse,反转,"surface normal, animation",context: the verb
+Slot,槽铣削,Manufacture operation,context: machining operation; the shape is 槽口
+Thread,螺纹铣削,Manufacture operation,context: machining operation; the shape and the command on a body are 螺纹
+From,起始,Align,context: the geometry on the body that moves; where a range begins = 从
+To,目标,Align,context: the geometry it goes onto
+To,到,"Extent of Hole, Revolve; a range",context: up to an object; where a range ends
+Sharp,尖角,"Offset Type, Shell Type, crease",against Rounded
+Rounded,圆角,"Offset Type, Shell Type, corner of a trace",against Sharp
+Straight,直切,"Electronics, corner of a trace",context: how a corner is cut
+Straight,直形,"Sheet metal, relief shape",context: shape of a cut-out at a bend
+Single,单一,"Isocurves, Insert Edge",against Distributed (均匀分布) and Both (两侧)
+Passthrough,视频透视,VR,the headset shows the room
+Keying,抠像,VR,green screen
+plated hole,金属化孔,Electronics,not 镀铜孔; not plated = 非金属化
+Pour,铺铜,Electronics,the copper area; to fill the areas again = 更新飞线 (the button Ratsnest)
+sheet label,层次标签,Electronics,KiCad: hierarchical label
+Clearance,间距,"Electronics, design rules",context: least distance between copper; elsewhere 间隙
+Internal,内部,"component, edges",context: not external
+External,外部,"component, edges",
+Display Through,穿透显示,Canvas,
+selection set,选择集,"Fillet, Chamfer, browser",the short label Sets = 集
+Weight,重量,how heavy a part is,context: a mass
+Weight,权重,"spline, loft, patch",context: how strongly a point or a side pulls
+Compute Preloaded Modes,计算预加载模态,Study Settings,
+Even,均匀,Lattice distribution,the same word as Uniform
+flank,牙侧,thread,of a gear: 齿侧面
+Crest,牙顶,thread,
+Root,牙底,thread,of a gear: 齿根; of a boss or a rib: 根部
+Loop,循环边,Edit Form,context: selects the edges that go on in a row
+Loop,循环,"animation, motion study",context: play again and again
+Loop,卡环,Snap Fit,context: the frame that catches the hook
+Ring,环形边,Edit Form,context: selects the edges that lie side by side
+Insertion Mode,插入模式,Insert Edge,the same word as Insert Mode
+Dissolve,解散,"browser, timeline group",
+Cut,剪切,"clipboard, Ctrl+X",context: the boolean and the feature are 切除
+Line,行,"file, program",context: number of the line in a file
+Slice,剖切,Sketch Palette,context: hides what stands before the sketch plane; of a trace: 切断走线
+Own table,自定义表格,Multiplier Curve,
+Report view,“报告”视图,FreeCAD's log window,
+curved mesh element,曲边网格单元,Simulation,not 弯曲
+cool enough,足够凉,Electronics Cooling,too hot = 过热
+Rebuild with Timeline (AI),重建为时间轴步骤（AI）,"browser, AI menu","Auto Timeline, its old name, is translated the same"
+Isolate,隔离间距,copper pour,context: the gap between a pour and other copper

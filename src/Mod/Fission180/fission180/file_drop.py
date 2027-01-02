@@ -10,11 +10,14 @@ import os
 from . import data_panel_core, log, warn
 from .compat import QtCore, QtWidgets
 from .ecad import files as electronics_files
+from .i18n import tfmt, tjoin, tr
 
 IMAGES = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".webp")
 # files that go into a design, not open as one: where
-INTO = {ext: "INSERT > Canvas" for ext in IMAGES}
-INTO.update({".svg": "INSERT > Insert SVG", ".dxf": "INSERT > Insert DXF", ".dwg": "INSERT > Insert DXF"})
+INTO = {ext: tr("INSERT > Canvas") for ext in IMAGES}
+INTO.update(
+    {".svg": tr("INSERT > Insert SVG"), ".dxf": tr("INSERT > Insert DXF"), ".dwg": tr("INSERT > Insert DXF")}
+)
 _state = {"filter": None, "area": None}
 
 
@@ -34,16 +37,16 @@ def why_not(path):
     if partdown_ui.mine(path):  # (also a folder of them)
         return ""
     if os.path.isdir(path) and not path.rstrip("/\\").lower().endswith(".pretty"):
-        return "%s is a folder: drop the files in it." % name
+        return tr("{name} is a folder: drop the files in it.", name=name)
     ext = os.path.splitext(path)[1].lower()
     if ext in INTO:
-        return "%s goes into a design: open one, then %s." % (name, INTO[ext])
+        return tr("{file} goes into a design: open one, then {command}.", file=name, command=INTO[ext])
     from . import exchange_core
 
     try:
         exchange_core.file_kind(path)
     except exchange_core.ExchangeError as exc:
-        return "%s: %s" % (name, exc)
+        return tfmt("{file}: {error}", file=name, error=str(exc))
     return ""
 
 
@@ -65,9 +68,10 @@ def open_all(paths):
                 refused.append(why)
     except Exception as exc:
         warn("dropped files: %s" % exc)
-        refused.append("The files could not be opened: %s" % exc)
+        refused.append(tr("The files could not be opened: {error}", error=str(exc)))
     if refused:
-        commands.tell("\n".join(refused[:4] + (["... and %d more." % (len(refused) - 4)] if len(refused) > 4 else [])))
+        more = [tr("... and {count} more.", count=len(refused) - 4)] if len(refused) > 4 else []
+        commands.tell(tjoin("\n", refused[:4] + more))
 
 
 class _DropFilter(QtCore.QObject):

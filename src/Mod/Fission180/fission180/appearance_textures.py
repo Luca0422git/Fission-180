@@ -18,6 +18,7 @@ TILE: how many millimetres one repeat covers at Scale 100 %.
 import colorsys
 import math
 import random
+from .i18n import tr
 
 TWO_PI = 2.0 * math.pi
 
@@ -263,24 +264,24 @@ TILE = {
 
 # What the patterns are called in the look editor's Pattern list.
 LABELS = {
-    "brushed": "Brushed, short",
-    "brushed_long": "Brushed, long",
-    "stone": "Mottled",
-    "speckle": "Speckled",
-    "mesh": "Mesh, large squares",
-    "mesh_small": "Mesh, small squares",
-    "knurl": "Knurled",
-    "foam": "Foam beads",
-    "leather": "Leather, fine",
-    "leather_coarse": "Leather, pebbled",
-    "cloth": "Woven cloth",
-    "carbon": "Carbon weave, twill",
-    "carbon_plain": "Carbon weave, plain",
-    "wood_oak": "Wood grain, open",
-    "wood_fine": "Wood grain, fine",
-    "wood_pine": "Wood grain, softwood",
-    "wood_wavy": "Wood grain, wavy",
-    "flake": "Metallic flake",
+    "brushed": tr("Brushed, short"),
+    "brushed_long": tr("Brushed, long"),
+    "stone": tr("Mottled"),
+    "speckle": tr("Speckled"),
+    "mesh": tr("Mesh, large squares"),
+    "mesh_small": tr("Mesh, small squares"),
+    "knurl": tr("Knurled"),
+    "foam": tr("Foam beads"),
+    "leather": tr("Leather, fine"),
+    "leather_coarse": tr("Leather, pebbled"),
+    "cloth": tr("Woven cloth"),
+    "carbon": tr("Carbon weave, twill"),
+    "carbon_plain": tr("Carbon weave, plain"),
+    "wood_oak": tr("Wood grain, open"),
+    "wood_fine": tr("Wood grain, fine"),
+    "wood_pine": tr("Wood grain, softwood"),
+    "wood_wavy": tr("Wood grain, wavy"),
+    "flake": tr("Metallic flake"),
 }
 
 SIZE = 128  # pixels on a side of the picture the 3D view uses

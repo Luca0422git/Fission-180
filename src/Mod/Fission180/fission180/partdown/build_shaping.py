@@ -11,6 +11,7 @@ from .build_along import PathDrawing
 from .build_holes import Holes
 from .making import BETWEEN, Cannot, turned_to, vector
 from .now import ROLE
+from ..i18n import tr
 
 CONVERTED = ("draft", "split", "rib", "thicken")
 LOOKS = {"xy": App.Vector(0, 0, 1), "xz": App.Vector(0, -1, 0), "yz": App.Vector(1, 0, 0)}
@@ -54,7 +55,7 @@ class Shaping(Holes):
         for name in names:
             face = tip.Shape.getElement(name)
             if self._leans(face, way):
-                raise Cannot("%s leans already, and the line does not say whether its angle is added to that." % faces.said(step["faces"][0]))
+                raise Cannot(tr("{face} leans already, and the line does not say whether its angle is added to that.", face=faces.said(step["faces"][0])))
         options = {"angle": values.number(step["angle"]), "tangent": False, "draft_type": "fixed", "angle_mode": "absolute",
                    "sides": "symmetric" if step.get("both") else "one"}  # fmt: skip
         options["flip"] = drafting.pull_direction(plane).dot(way) < 0
@@ -147,10 +148,10 @@ class Shaping(Holes):
 
     def _split(self, step):
         if step.get("surface"):
-            raise Cannot("split along a surface: " + BETWEEN)
+            raise Cannot(tr("split along a surface: {reason}", reason=BETWEEN))
         half = values.number(step["half"])
         if half not in (0, 1):
-            raise Cannot("half: is 0 (below the plane) or 1 (above it).")
+            raise Cannot(tr("half: is 0 (below the plane) or 1 (above it)."))
         return self._beside(step, step["by"], step["half"])
 
     def _cut_side(self, step):
@@ -172,7 +173,7 @@ class Shaping(Holes):
         flat = [App.Vector(*(values.number(c) for c in p), 0) for p in points]
         chord = flat[-1] - flat[0]
         if chord.Length < 1e-9:
-            raise Cannot("the line of a rib ends where it starts.")
+            raise Cannot(tr("the line of a rib ends where it starts."))
         square = App.Vector(-chord.y, chord.x, 0).normalize()
         options = {"kind": "rib", "thickness": values.number(step["thickness"]), "thickness_side": "symmetric", "depth_type": "to_next"}
         toward = None
@@ -180,9 +181,9 @@ class Shaping(Holes):
             told = App.Vector(*(values.number(c) for c in step["toward"]), 0)
             toward = told.normalize() if told.Length > 1e-9 else told
             if abs(abs(toward.dot(square)) - 1.0) > 1e-9:
-                raise Cannot("a rib that grows another way than square to its line is not converted yet: Fission's Rib cannot.")
+                raise Cannot(tr("a rib that grows another way than square to its line is not converted yet: Fission's Rib cannot."))
         elif len(points) > 2:
-            raise Cannot("a rib from a line with corners needs toward: which way it grows.")
+            raise Cannot(tr("a rib from a line with corners needs toward: which way it grows."))
         refs = [(sketch, "Edge%d" % (i + 1)) for i in range(len(points) - 1)]
         try:
             before = self.shape()
@@ -209,14 +210,15 @@ class Shaping(Holes):
         tip = self._tip()
         side = step.get("side")
         if side not in ("outside", "inside"):
-            raise Cannot("thicken needs side: outside or inside here%s." % (
-                ": how thick each side of `both` is, is not told" if side == "both" else ""))  # fmt: skip
+            if side == "both":
+                raise Cannot(tr("thicken needs side: outside or inside here: how thick each side of `both` is, is not told."))
+            raise Cannot(tr("thicken needs side: outside or inside here."))
         names = faces.find(step["faces"], self.traces, tip.Shape)
         open_ = ["Face%d" % (i + 1) for i in range(len(tip.Shape.Faces)) if "Face%d" % (i + 1) not in names]
         if not open_:
-            raise Cannot("a layer on every face of the solid is a shell without an opening: write it as one.")
+            raise Cannot(tr("a layer on every face of the solid is a shell without an opening: write it as one."))
         if not self._square(tip.Shape, names):
-            raise Cannot("the faces beside the layer do not stand square on it, and how its rim lies there is not told.")
+            raise Cannot(tr("the faces beside the layer do not stand square on it, and how its rim lies there is not told."))
         options = {side: values.number(step["thickness"]), "direction": side, "tangent": False, "shell_type": "sharp"}
         text = self.formula(step["thickness"])
         try:

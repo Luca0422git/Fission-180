@@ -11,6 +11,7 @@ document side in surface.py, the dialogs in surface_ui.py.
 """
 
 import math
+from .i18n import tjoin, tr, trn
 
 
 class SurfaceError(ValueError):
@@ -24,58 +25,62 @@ class NeedsPick(SurfaceError):
 CREATE_OPERATIONS = ("new_body", "new_component")
 SOLID_OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
 OPERATION_LABELS = {
-    "join": "Join",
-    "cut": "Cut",
-    "intersect": "Intersect",
-    "new_body": "New Body",
-    "new_component": "New Component",
+    "join": tr("Join"),
+    "cut": tr("Cut"),
+    "intersect": tr("Intersect"),
+    "new_body": tr("New Body"),
+    "new_component": tr("New Component"),
 }
 
 DIRECTIONS = ("one_side", "two_sides", "symmetric")
-DIRECTION_LABELS = {"one_side": "One Side", "two_sides": "Two Sides", "symmetric": "Symmetric"}
+DIRECTION_LABELS = {"one_side": tr("One Side"), "two_sides": tr("Two Sides"), "symmetric": tr("Symmetric")}
 MEASUREMENTS = ("half", "whole")
 CONTINUITY = {"connected": 0, "tangent": 1, "curvature": 2}  # Fusion's G0 / G1 / G2
-CONTINUITY_LABELS = {"connected": "Connected", "tangent": "Tangent", "curvature": "Curvature"}
+CONTINUITY_LABELS = {"connected": tr("Connected"), "tangent": tr("Tangent"), "curvature": tr("Curvature")}
 RULED_TYPES = ("tangent", "normal", "direction")
-RULED_LABELS = {"tangent": "Tangent", "normal": "Normal", "direction": "Direction"}
+RULED_LABELS = {"tangent": tr("Tangent"), "normal": tr("Normal"), "direction": tr("Direction")}
 EXTEND_TYPES = ("natural", "perpendicular", "tangent")
-EXTEND_LABELS = {"natural": "Natural", "perpendicular": "Perpendicular", "tangent": "Tangent"}
+EXTEND_LABELS = {"natural": tr("Natural"), "perpendicular": tr("Perpendicular", about="which way a surface is made longer"), "tangent": tr("Tangent")}
 ALIGNMENTS = ("free", "align")
-ALIGNMENT_LABELS = {"free": "Free Edges", "align": "Align Edges"}
+ALIGNMENT_LABELS = {"free": tr("Free Edges"), "align": tr("Align Edges")}
 LOOP_TYPES = ("all", "internal", "external", "manual")
 LOOP_LABELS = {
-    "all": "All Edges",
-    "internal": "Internal Edges",
-    "external": "External Edges",
-    "manual": "Manual",
+    "all": tr("All Edges"),
+    "internal": tr("Internal Edges"),
+    "external": tr("External Edges"),
+    "manual": tr("Manual"),
 }
 THICKEN_TYPES = ("sharp", "rounded")
-THICKEN_LABELS = {"sharp": "Sharp", "rounded": "Rounded"}
+THICKEN_LABELS = {"sharp": tr("Sharp"), "rounded": tr("Rounded")}
 # Offset Type (Fusion May 2025): Sharp keeps the offset faces meeting in sharp edges (the
 # faces carried on until they meet), Rounded rounds the convex corners (an arc of the
 # distance about the corner). Sharp is Fusion's default; steps saved before Fission 180 had
 # the choice keep Rounded (LEGACY below), so a reopened design keeps its shape.
 OFFSET_TYPES = ("sharp", "rounded")
-OFFSET_LABELS = {"sharp": "Sharp Offset", "rounded": "Rounded Offset"}
+OFFSET_LABELS = {"sharp": tr("Sharp Offset"), "rounded": tr("Rounded Offset")}
 # Ruled Corner Type (Fusion: Rounded / Mitered, default Rounded) -> the "mitered" option.
-CORNER_TYPES = (("Rounded", False), ("Mitered", True))
+CORNER_TYPES = ((tr("Rounded"), False), (tr("Mitered"), True))
 ORIENTATIONS = ("perpendicular", "parallel")
 REVOLVE_TYPES = ("angle", "to", "full")
 # Fusion's word for the Angle extent is Partial (the key stays "angle" in saved files).
-REVOLVE_LABELS = {"angle": "Partial", "to": "To", "full": "Full"}
+REVOLVE_LABELS = {
+    "angle": tr("Partial"),
+    "to": tr("To", about="extent type: up to an object"),
+    "full": tr("Full", about="extent type: a full turn"),
+}
 EXTENTS = ("distance", "to_object", "all")
 STARTS = ("profile", "offset", "object")
 SWEEP_TYPES = ("single", "rail", "surface")
 SWEEP_LABELS = {
-    "single": "Single Path",
-    "rail": "Path + Guide Rail",
-    "surface": "Path + Guide Surface",
+    "single": tr("Single Path"),
+    "rail": tr("Path + Guide Rail"),
+    "surface": tr("Path + Guide Surface"),
 }
 # Path + Guide Rail extent (Fusion: where the sweep stops relative to the rail).
 RAIL_EXTENTS = ("perpendicular", "full")
-RAIL_EXTENT_LABELS = {"perpendicular": "Perpendicular to Path", "full": "Full Extents"}
+RAIL_EXTENT_LABELS = {"perpendicular": tr("Perpendicular to Path"), "full": tr("Full Extents")}
 SCALINGS = ("scale", "stretch", "none")
-SCALING_LABELS = {"scale": "Scale", "stretch": "Stretch", "none": "None"}
+SCALING_LABELS = {"scale": tr("Scale", about="along a guide rail the profile grows in both directions"), "stretch": tr("Stretch"), "none": tr("None")}
 GUIDES = ("rails", "centerline")
 # Loft end conditions (loft_ends_core.CONDITIONS): which ones a profile offers depends on
 # what it is (a sketch curve: Connected / Direction; an edge of a body: Connected / Tangent
@@ -96,7 +101,7 @@ PATCH_WEIGHT = 0.5
 
 KINDS = {
     "extrude": {
-        "title": "Extrude",
+        "title": tr("Extrude"),
         "icon": "surface_extrude",
         "type": "SurfaceExtrude",
         "create": True,
@@ -118,7 +123,7 @@ KINDS = {
         },
     },
     "revolve": {
-        "title": "Revolve",
+        "title": tr("Revolve"),
         "icon": "surface_revolve",
         "type": "SurfaceRevolve",
         "create": True,
@@ -134,7 +139,7 @@ KINDS = {
         },
     },
     "sweep": {
-        "title": "Sweep",
+        "title": tr("Sweep"),
         "icon": "surface_sweep",
         "type": "SurfaceSweep",
         "create": True,
@@ -155,7 +160,7 @@ KINDS = {
         },
     },
     "loft": {
-        "title": "Loft",
+        "title": tr("Loft"),
         "icon": "surface_loft",
         "type": "SurfaceLoft",
         "create": True,
@@ -179,7 +184,7 @@ KINDS = {
         },
     },
     "patch": {
-        "title": "Patch",
+        "title": tr("Patch"),
         "icon": "patch",
         "type": "Patch",
         "create": True,
@@ -197,7 +202,7 @@ KINDS = {
         },
     },
     "ruled": {
-        "title": "Ruled",
+        "title": tr("Ruled"),
         "icon": "ruled",
         "type": "Ruled",
         "create": True,
@@ -213,7 +218,7 @@ KINDS = {
         },
     },
     "offset": {
-        "title": "Offset",
+        "title": tr("Offset"),
         "icon": "surface_offset",
         "type": "SurfaceOffset",
         "create": True,
@@ -226,7 +231,7 @@ KINDS = {
         },
     },
     "boundary_fill": {
-        "title": "Boundary Fill",
+        "title": tr("Boundary Fill"),
         "icon": "boundary_fill",
         "type": "BoundaryFill",
         "create": True,
@@ -234,7 +239,7 @@ KINDS = {
         "defaults": {"cells": [], "remove_tools": False, "operation": "new_body"},
     },
     "thicken": {
-        "title": "Thicken",
+        "title": tr("Thicken"),
         "icon": "thicken",
         "type": "Thicken",
         "create": True,
@@ -248,7 +253,7 @@ KINDS = {
         },
     },
     "trim": {
-        "title": "Trim",
+        "title": tr("Trim"),
         "icon": "trim",
         "type": "Trim",
         "create": False,
@@ -256,7 +261,7 @@ KINDS = {
         "defaults": {"cells": []},
     },
     "untrim": {
-        "title": "Untrim",
+        "title": tr("Untrim"),
         "icon": "untrim",
         "type": "Untrim",
         "create": False,
@@ -264,7 +269,7 @@ KINDS = {
         "defaults": {"loop_type": "all", "extend": False, "distance": 0.0, "keep_copy": False},
     },
     "extend": {
-        "title": "Extend",
+        "title": tr("Extend"),
         "icon": "surface_extend",
         "type": "SurfaceExtend",
         "create": False,
@@ -277,7 +282,7 @@ KINDS = {
         },
     },
     "stitch": {
-        "title": "Stitch",
+        "title": tr("Stitch"),
         "icon": "stitch",
         "type": "Stitch",
         "create": False,
@@ -290,7 +295,7 @@ KINDS = {
         },
     },
     "unstitch": {
-        "title": "Unstitch",
+        "title": tr("Unstitch"),
         "icon": "unstitch",
         "type": "Unstitch",
         "create": False,
@@ -298,7 +303,7 @@ KINDS = {
         "defaults": {"chain": True},
     },
     "reverse_normal": {
-        "title": "Reverse Normal",
+        "title": tr("Reverse Normal"),
         "icon": "reverse_normal",
         "type": "ReverseNormal",
         "create": False,
@@ -306,7 +311,7 @@ KINDS = {
         "defaults": {},
     },
     "piece": {  # the first (hidden) step of a body Unstitch made
-        "title": "Unstitch",
+        "title": tr("Unstitch"),
         "icon": "unstitch",
         "type": "SurfacePiece",
         "create": False,
@@ -337,20 +342,20 @@ BY_TYPE = {spec["type"]: kind for kind, spec in KINDS.items()}
 # The timeline's kind of each surface step (timeline_core.KIND_BY_FISSION180_TYPE), with the
 # name and icon Fusion shows there.
 TIMELINE_KINDS = {
-    "surface_extrude": ("Extrude", "surface_extrude"),
-    "surface_revolve": ("Revolve", "surface_revolve"),
-    "surface_sweep": ("Sweep", "surface_sweep"),
-    "surface_loft": ("Loft", "surface_loft"),
-    "patch": ("Patch", "patch"),
-    "ruled": ("Ruled", "ruled"),
-    "surface_offset": ("Offset", "surface_offset"),
-    "boundary_fill": ("Boundary Fill", "boundary_fill"),
-    "trim": ("Trim", "trim"),
-    "untrim": ("Untrim", "untrim"),
-    "surface_extend": ("Extend", "surface_extend"),
-    "stitch": ("Stitch", "stitch"),
-    "unstitch": ("Unstitch", "unstitch"),
-    "reverse_normal": ("Reverse Normal", "reverse_normal"),
+    "surface_extrude": (tr("Extrude"), "surface_extrude"),
+    "surface_revolve": (tr("Revolve"), "surface_revolve"),
+    "surface_sweep": (tr("Sweep"), "surface_sweep"),
+    "surface_loft": (tr("Loft"), "surface_loft"),
+    "patch": (tr("Patch"), "patch"),
+    "ruled": (tr("Ruled"), "ruled"),
+    "surface_offset": (tr("Offset"), "surface_offset"),
+    "boundary_fill": (tr("Boundary Fill"), "boundary_fill"),
+    "trim": (tr("Trim"), "trim"),
+    "untrim": (tr("Untrim"), "untrim"),
+    "surface_extend": (tr("Extend"), "surface_extend"),
+    "stitch": (tr("Stitch"), "stitch"),
+    "unstitch": (tr("Unstitch"), "unstitch"),
+    "reverse_normal": (tr("Reverse Normal"), "reverse_normal"),
 }
 TIMELINE_BY_TYPE = {
     "SurfaceExtrude": "surface_extrude",
@@ -373,7 +378,7 @@ TIMELINE_BY_TYPE = {
 
 def spec(kind):
     if kind not in KINDS:
-        raise SurfaceError("Unknown surface tool %r." % kind)
+        raise SurfaceError("Unknown surface tool %r." % (kind,))  # no-tr (a mistake in the program)
     return KINDS[kind]
 
 
@@ -427,9 +432,9 @@ def _finite(value, what):
     try:
         number = float(value)
     except (TypeError, ValueError):
-        raise SurfaceError("%s must be a number." % what)
+        raise SurfaceError(tr("{name} must be a number.", name=what))
     if math.isnan(number) or math.isinf(number):
-        raise SurfaceError("%s must be a number." % what)
+        raise SurfaceError(tr("{name} must be a number.", name=what))
     return number
 
 
@@ -440,141 +445,145 @@ def check_values(kind, options):
     o = options
     if kind == "extrude":
         if o.get("direction") not in DIRECTIONS:
-            raise SurfaceError("Pick One Side, Two Sides or Symmetric.")
+            raise SurfaceError(tr("Pick One Side, Two Sides or Symmetric."))
         if o.get("start", "profile") not in STARTS:
-            raise SurfaceError("Pick Profile Plane, Offset or From Object.")
+            raise SurfaceError(tr("Pick Profile Plane, Offset or From Object."))
         if o.get("extent", "distance") not in EXTENTS:
-            raise SurfaceError("Pick Distance, To Object or All.")
-        d1 = _finite(o.get("distance", 0.0), "Distance")
-        d2 = _finite(o.get("distance2", 0.0), "Distance Two")
-        taper = _finite(o.get("taper", 0.0), "Taper Angle")
-        taper2 = _finite(o.get("taper2", 0.0), "Taper Angle Two")
-        _finite(o.get("start_offset", 0.0), "Offset")
+            raise SurfaceError(tr("Pick Distance, To Object or All."))
+        d1 = _finite(o.get("distance", 0.0), tr("Distance"))
+        d2 = _finite(o.get("distance2", 0.0), tr("Distance Two"))
+        taper = _finite(o.get("taper", 0.0), tr("Taper Angle"))
+        taper2 = _finite(o.get("taper2", 0.0), tr("Taper Angle Two"))
+        _finite(o.get("start_offset", 0.0), tr("Offset"))
         if o.get("extent", "distance") == "distance":
             total = abs(d1) + (abs(d2) if o.get("direction") == "two_sides" else 0.0)
             if total < 1e-7:
-                raise NeedsPick("Drag the arrow or type a distance.")
+                raise NeedsPick(tr("Drag the arrow or type a distance."))
         if abs(taper) >= MAX_TAPER or abs(taper2) >= MAX_TAPER:
-            raise SurfaceError("The taper angle must be between -89 and 89 degrees.")
+            raise SurfaceError(tr("The taper angle must be between -89 and 89 degrees."))
     elif kind == "revolve":
         if o.get("type") not in REVOLVE_TYPES:
-            raise SurfaceError("Pick Partial, To or Full.")
+            raise SurfaceError(tr("Pick Partial, To or Full."))
         if o.get("direction") not in DIRECTIONS:
-            raise SurfaceError("Pick One Side, Two Sides or Symmetric.")
+            raise SurfaceError(tr("Pick One Side, Two Sides or Symmetric."))
         if o.get("type") == "to" and o.get("direction") == "symmetric":
-            raise SurfaceError("To turns One Side or Two Sides (each side to its own object).")
-        a1 = _finite(o.get("angle", 0.0), "Angle")
-        a2 = _finite(o.get("angle2", 0.0), "Angle Two")
+            raise SurfaceError(tr("To turns One Side or Two Sides (each side to its own object)."))
+        a1 = _finite(o.get("angle", 0.0), tr("Angle"))
+        a2 = _finite(o.get("angle2", 0.0), tr("Angle Two"))
         if o.get("type") == "angle":
             total = abs(a1) + (abs(a2) if o.get("direction") == "two_sides" else 0.0)
             if total < 1e-7:
-                raise NeedsPick("Drag the handle or type an angle.")
+                raise NeedsPick(tr("Drag the handle or type an angle."))
             if o.get("direction") == "symmetric" and abs(a1) > 180.0 + 1e-9:
                 raise SurfaceError(
-                    "A symmetric revolve turns the angle each way: at most 180 degrees."
+                    tr("A symmetric revolve turns the angle each way: at most 180 degrees.")
                 )
             if total > 360.0 + 1e-9:
-                raise SurfaceError("A revolve turns at most 360 degrees in all.")
+                raise SurfaceError(tr("A revolve turns at most 360 degrees in all."))
     elif kind == "sweep":
         if o.get("type", "single") not in SWEEP_TYPES:
-            raise SurfaceError("Pick Single Path, Path + Guide Rail or Path + Guide Surface.")
+            raise SurfaceError(tr("Pick Single Path, Path + Guide Rail or Path + Guide Surface."))
         if o.get("rail_extent", "perpendicular") not in RAIL_EXTENTS:
-            raise SurfaceError("Pick Perpendicular to Path or Full Extents.")
+            raise SurfaceError(tr("Pick Perpendicular to Path or Full Extents."))
         for key, what in (
-            ("distance", "Distance"),
-            ("distance2", "Distance Two"),
-            ("rail_distance", "Guide Rail Distance"),
+            ("distance", tr("Distance")),
+            ("distance2", tr("Distance Two")),
+            ("rail_distance", tr("Guide Rail Distance")),
         ):
             value = _finite(o.get(key, 1.0), what)
             if not 0.0 <= value <= 1.0:
-                raise SurfaceError("%s is a share of the path: type a number from 0 to 1." % what)
-        _finite(o.get("twist", 0.0), "Twist Angle")
-        taper = _finite(o.get("taper", 0.0), "Taper Angle")
+                raise SurfaceError(tr("{name} is a share of the path: type a number from 0 to 1.", name=what))
+        _finite(o.get("twist", 0.0), tr("Twist Angle"))
+        taper = _finite(o.get("taper", 0.0), tr("Taper Angle"))
         if abs(taper) >= MAX_TAPER:
-            raise SurfaceError("The taper angle must be between -89 and 89 degrees.")
+            raise SurfaceError(tr("The taper angle must be between -89 and 89 degrees."))
         if o.get("orientation") not in ORIENTATIONS:
-            raise SurfaceError("Pick Perpendicular or Parallel.")
+            raise SurfaceError(tr("Pick Perpendicular or Parallel."))
         if o.get("scaling", "scale") not in SCALINGS:
-            raise SurfaceError("Pick Scale, Stretch or None.")
+            raise SurfaceError(tr("Pick Scale, Stretch or None."))
     elif kind == "loft":
         if o.get("guide", "rails") not in GUIDES:
-            raise SurfaceError("Pick Rails or Centerline.")
-        for end, what in (("start", "first"), ("end", "last")):
+            raise SurfaceError(tr("Pick Rails or Centerline."))
+        for end in ("start", "end"):
             if o.get(end + "_condition", "free") not in END_CONDITIONS:
-                raise SurfaceError("Pick an end condition for the %s profile." % what)
-            weight = _finite(o.get(end + "_weight", 1.0), "The weight")
-            angle = _finite(o.get(end + "_angle", 0.0), "The takeoff angle")
+                raise SurfaceError(
+                    tr("Pick an end condition for the first profile.")
+                    if end == "start"
+                    else tr("Pick an end condition for the last profile.")
+                )
+            weight = _finite(o.get(end + "_weight", 1.0), tr("The weight"))
+            angle = _finite(o.get(end + "_angle", 0.0), tr("The takeoff angle"))
             if o.get(end + "_condition", "free") == "free":
                 continue
             if not 0.0 < weight <= MAX_END_WEIGHT:
                 raise SurfaceError(
-                    "The weight must be more than 0 and at most %g." % MAX_END_WEIGHT
+                    tr("The weight must be more than 0 and at most {biggest}.", biggest="%g" % MAX_END_WEIGHT)
                 )
             if not -MAX_TAPER <= angle <= MAX_TAPER:
-                raise SurfaceError("The takeoff angle must be between -89 and 89 degrees.")
+                raise SurfaceError(tr("The takeoff angle must be between -89 and 89 degrees."))
     elif kind == "patch":
         if o.get("continuity") not in CONTINUITY:
-            raise SurfaceError("Pick Connected, Tangent or Curvature.")
+            raise SurfaceError(tr("Pick Connected, Tangent or Curvature."))
         for value in o.get("edge_continuity") or []:
             if value not in CONTINUITY:
-                raise SurfaceError("Pick Connected, Tangent or Curvature for every edge.")
+                raise SurfaceError(tr("Pick Connected, Tangent or Curvature for every edge."))
         used = [o.get("weight", PATCH_WEIGHT)]
         if not o.get("group_edges", True):
             used = o.get("edge_weight") or []
         for weight in used:
-            weight = _finite(weight, "Tangency Weight")
+            weight = _finite(weight, tr("Tangency Weight"))
             if not WEIGHT_RANGE[0] - 1e-9 <= weight <= WEIGHT_RANGE[1] + 1e-9:
                 raise SurfaceError(
-                    "Tangency Weight runs from %.1f to %.1f." % (WEIGHT_RANGE[0], WEIGHT_RANGE[1])
+                    tr("Tangency Weight runs from {smallest} to {biggest}.", smallest="%.1f" % WEIGHT_RANGE[0], biggest="%.1f" % WEIGHT_RANGE[1])
                 )
     elif kind == "ruled":
         if o.get("ruled_type") not in RULED_TYPES:
-            raise SurfaceError("Pick Tangent, Normal or Direction.")
-        distance = _finite(o.get("distance", 0.0), "Distance")
-        angle = _finite(o.get("angle", 0.0), "Angle")
+            raise SurfaceError(tr("Pick Tangent, Normal or Direction."))
+        distance = _finite(o.get("distance", 0.0), tr("Distance"))
+        angle = _finite(o.get("angle", 0.0), tr("Angle"))
         if abs(distance) < 1e-7:
-            raise NeedsPick("Drag the arrow or type a distance.")
+            raise NeedsPick(tr("Drag the arrow or type a distance."))
         if abs(angle) >= 90.0 - 1e-9 and o.get("ruled_type") != "direction":
-            raise SurfaceError("The angle must be between -90 and 90 degrees.")
+            raise SurfaceError(tr("The angle must be between -90 and 90 degrees."))
     elif kind in ("offset", "extend"):
-        distance = _finite(o.get("distance", 0.0), "Distance")
+        distance = _finite(o.get("distance", 0.0), tr("Distance"))
         if abs(distance) < 1e-7:
-            raise NeedsPick("Drag the arrow or type a distance.")
+            raise NeedsPick(tr("Drag the arrow or type a distance."))
         if kind == "offset" and o.get("offset_type", "sharp") not in OFFSET_TYPES:
-            raise SurfaceError("Pick Sharp Offset or Rounded Offset.")
+            raise SurfaceError(tr("Pick Sharp Offset or Rounded Offset."))
         if kind == "extend":
             if o.get("extend_type") not in EXTEND_TYPES:
-                raise SurfaceError("Pick Natural, Perpendicular or Tangent.")
+                raise SurfaceError(tr("Pick Natural, Perpendicular or Tangent."))
             if distance < 0 and o.get("extend_type") != "perpendicular":
                 raise SurfaceError(
-                    "Natural and Tangent extend outwards only: type a positive distance."
+                    tr("Natural and Tangent extend outwards only: type a positive distance.")
                 )
             if o.get("alignment", "free") not in ALIGNMENTS:
-                raise SurfaceError("Pick Free Edges or Align Edges.")
+                raise SurfaceError(tr("Pick Free Edges or Align Edges."))
     elif kind == "thicken":
-        thickness = _finite(o.get("thickness", 0.0), "Thickness")
+        thickness = _finite(o.get("thickness", 0.0), tr("Thickness"))
         if abs(thickness) < 1e-7:
-            raise NeedsPick("Drag the arrow or type a thickness.")
+            raise NeedsPick(tr("Drag the arrow or type a thickness."))
         if o.get("direction") not in ("one_side", "symmetric"):
-            raise SurfaceError("Pick One Side or Symmetric.")
+            raise SurfaceError(tr("Pick One Side or Symmetric."))
         if o.get("thicken_type") not in THICKEN_TYPES:
-            raise SurfaceError("Pick Sharp or Rounded.")
+            raise SurfaceError(tr("Pick Sharp or Rounded."))
     elif kind == "untrim":
         if o.get("loop_type") not in LOOP_TYPES:
-            raise SurfaceError("Pick All Edges, Internal Edges, External Edges or Manual.")
-        distance = _finite(o.get("distance", 0.0), "Extend distance")
+            raise SurfaceError(tr("Pick All Edges, Internal Edges, External Edges or Manual."))
+        distance = _finite(o.get("distance", 0.0), tr("Extend distance"))
         if distance < 0:
-            raise SurfaceError("The extend distance must not be negative.")
+            raise SurfaceError(tr("The extend distance must not be negative."))
     elif kind == "stitch":
-        tol = _finite(o.get("tolerance", STITCH_TOLERANCE), "Tolerance")
+        tol = _finite(o.get("tolerance", STITCH_TOLERANCE), tr("Tolerance"))
         if not MIN_TOLERANCE <= tol <= MAX_TOLERANCE:
             raise SurfaceError(
-                "Type a tolerance from 0.000001 to %g mm: gaps up to it are closed." % MAX_TOLERANCE
+                tr("Type a tolerance from 0.000001 to {biggest} mm: gaps up to it are closed.", biggest="%g" % MAX_TOLERANCE)
             )
     operation = o.get("operation")
     allowed = operations(kind)
     if allowed and operation not in allowed:
-        raise SurfaceError("Pick one of: %s." % ", ".join(OPERATION_LABELS[op] for op in allowed))
+        raise SurfaceError(tr("Pick one of: {operations}.", operations=tjoin(", ", [OPERATION_LABELS[op] for op in allowed])))
 
 
 # -- ranges ---------------------------------------------------------------------------------
@@ -630,7 +639,7 @@ def stop_angle(start, directions, axis):
             best = angle
     if best is None:
         raise SurfaceError(
-            "The object is where the profile already is. Pick one the revolve turns to."
+            tr("The object is where the profile already is. Pick one the revolve turns to.")
         )
     return best
 
@@ -658,7 +667,7 @@ def turn_angle(start, directions, axis, sign):
             best = angle
     if best is None:
         raise SurfaceError(
-            "The object is where the profile already is. Pick one the revolve turns to."
+            tr("The object is where the profile already is. Pick one the revolve turns to.")
         )
     return best
 
@@ -670,8 +679,8 @@ def two_sided_to(start, first, second, axis):
     a2 = turn_angle(start, second, axis, -1.0)
     if a1 + a2 > 360.0 + 1e-9:
         raise SurfaceError(
-            "The two sides would overlap (%.0f + %.0f degrees is more than a full turn). Pick "
-            "objects that leave a gap between them, or use Full." % (a1, a2)
+            tr("The two sides would overlap ({first} + {second} degrees is more than a full turn). Pick "
+            "objects that leave a gap between them, or use Full.", first="%.0f" % a1, second="%.0f" % a2)
         )
     return -a2, a1 + a2
 
@@ -715,8 +724,9 @@ def all_lengths(direction, flip, reach_up, reach_down):
         up, down = (0.0, down) if flip else (up, 0.0)
     if up < 1e-7 and down < 1e-7:
         raise SurfaceError(
-            "No visible body lies that way: All extrudes through the visible bodies. "
-            + ("Flip it, or use Distance." if direction == "one_side" else "Use Distance.")
+            tr("No visible body lies that way: All extrudes through the visible bodies. Flip it, or use Distance.")
+            if direction == "one_side"
+            else tr("No visible body lies that way: All extrudes through the visible bodies. Use Distance.")
         )
     return up, down
 
@@ -726,12 +736,12 @@ def taper_factor(length, angle_deg, reach):
     path moves out by length * tan(angle) (Fusion: the taper tilts the sweep's sides)."""
     reach = float(reach)
     if reach < 1e-9:
-        raise SurfaceError("The profile sits on the path: there is nothing to taper.")
+        raise SurfaceError(tr("The profile sits on the path: there is nothing to taper."))
     factor = 1.0 + float(length) * math.tan(math.radians(float(angle_deg))) / reach
     if factor <= 1e-3:
         raise SurfaceError(
-            "The taper angle shrinks the profile to nothing before the end of the path. Use a "
-            "smaller angle or a shorter distance."
+            tr("The taper angle shrinks the profile to nothing before the end of the path. Use a "
+            "smaller angle or a shorter distance.")
         )
     return factor
 
@@ -769,7 +779,7 @@ def similarity(q1, q2, r1, r2):
         move = sub(r1, q1)
         return [[1.0, 0.0, 0.0, move[0]], [0.0, 1.0, 0.0, move[1]], [0.0, 0.0, 1.0, move[2]]]
     if lb < 1e-12:
-        raise SurfaceError("The rails meet here, so the profile would shrink to nothing.")
+        raise SurfaceError(tr("The rails meet here, so the profile would shrink to nothing."))
     an = [x / la for x in a]
     bn = [x / lb for x in b]
     axis = cross(an, bn)
@@ -840,7 +850,7 @@ def thicken_offsets(direction, thickness):
 def _norm(v):
     length = math.sqrt(sum(c * c for c in v))
     if length < 1e-12:
-        raise SurfaceError("A direction of zero length.")
+        raise SurfaceError(tr("A direction of zero length."))
     return tuple(c / length for c in v)
 
 
@@ -861,10 +871,10 @@ def ruling_direction(ruled_type, normal, away, angle_deg, direction=None):
         base, towards = n, a
     elif ruled_type == "direction":
         if direction is None:
-            raise NeedsPick("Pick the direction: a straight edge, an axis or a plane.")
+            raise NeedsPick(tr("Pick the direction: a straight edge, an axis or a plane."))
         base, towards = _norm(direction), a
     else:
-        raise SurfaceError("Pick Tangent, Normal or Direction.")
+        raise SurfaceError(tr("Pick Tangent, Normal or Direction."))
     out = tuple(math.cos(t) * b + math.sin(t) * w for b, w in zip(base, towards))
     return _norm(out)
 
@@ -897,40 +907,35 @@ def toggle_point(points, cell_index, cell_point, owner, tolerance=1e-6):
 
 
 # -- words ---------------------------------------------------------------------------------------
-def count_label(count, noun, plural=None):
-    if count <= 0:
-        return ""
-    if count == 1:
-        return "1 %s" % noun
-    return "%d %s" % (count, plural or noun + "s")
+COUNTED = {
+    "profile": lambda n: trn("{n} profile", "{n} profiles", n),
+    "curve": lambda n: trn("{n} curve", "{n} curves", n),
+    "edge": lambda n: trn("{n} edge", "{n} edges", n),
+    "face": lambda n: trn("{n} face", "{n} faces", n),
+    "body": lambda n: trn("{n} body", "{n} bodies", n),
+    "plane": lambda n: trn("{n} plane", "{n} planes", n),
+    "point": lambda n: trn("{n} point", "{n} points", n),
+    "cell": lambda n: trn("{n} cell", "{n} cells", n),
+    "loop": lambda n: trn("{n} loop", "{n} loops", n),
+    "piece": lambda n: trn("{n} piece", "{n} pieces", n),
+}
+
+
+def count_label(count, noun):
+    """'1 edge', '3 edges'; '' for none. The nouns: COUNTED."""
+    return COUNTED[noun](count) if count > 0 else ""
 
 
 def picked_text(refs_count, kinds):
     """'3 edges', '1 face', '2 bodies', '2 curves + 1 point' from {'edge': 3, ...}."""
-    nouns = {
-        "edge": ("edge", "edges"),
-        "curve": ("curve", "curves"),
-        "face": ("face", "faces"),
-        "body": ("body", "bodies"),
-        "point": ("point", "points"),
-        "plane": ("plane", "planes"),
-        "profile": ("profile", "profiles"),
-        "cell": ("cell", "cells"),
-        "loop": ("loop", "loops"),
-    }
-    parts = []
-    for key in ("profile", "curve", "edge", "face", "body", "plane", "point", "cell", "loop"):
-        n = kinds.get(key, 0)
-        if n:
-            single, plural = nouns[key]
-            parts.append(count_label(n, single, plural))
-    return " + ".join(parts) if parts else ""
+    order = ("profile", "curve", "edge", "face", "body", "plane", "point", "cell", "loop")
+    return tjoin(" + ", [count_label(kinds[key], key) for key in order if kinds.get(key, 0)])
 
 
 def cell_name(index, size, solid):
     """'Cell 2 (125.0 mm³)' / 'Cell 2 (40.0 mm²)' for the cells list."""
     unit = "mm³" if solid else "mm²"
-    return "Cell %d (%.1f %s)" % (index + 1, size, unit)
+    return tr("Cell {number} ({size} {unit})", number=index + 1, size="%.1f" % size, unit=unit)
 
 
 # -- Isoparametric Curve (Sketch > Project / Include, surface_iso.py) ---------------------------
@@ -945,7 +950,7 @@ def iso_fractions(count):
     """Distributed: `count` curves at even steps across the face, none on its edges."""
     n = int(count)
     if n < 1 or n > MAX_ISO_COUNT:
-        raise SurfaceError("Type how many curves: from 1 to %d." % MAX_ISO_COUNT)
+        raise SurfaceError(tr("Type how many curves: from 1 to {most}.", most=MAX_ISO_COUNT))
     return [(i + 1.0) / (n + 1.0) for i in range(n)]
 
 
@@ -955,10 +960,10 @@ def fraction_at_length(lengths, distance):
     total = lengths[-1] if lengths else 0.0
     d = float(distance)
     if total < 1e-12:
-        raise SurfaceError("The face has no width that way.")
+        raise SurfaceError(tr("The face has no width that way."))
     if d < -1e-9 or d > total + 1e-9:
         raise SurfaceError(
-            "The distance must be from 0 to %.2f mm (the face's width that way)." % total
+            tr("The distance must be from 0 to {width} mm (the face's width that way).", width="%.2f" % total)
         )
     steps = len(lengths) - 1
     for i in range(1, len(lengths)):

@@ -14,6 +14,7 @@ import math
 import numpy as np
 
 from . import form_cage as fc, form_subdiv as fs
+from .i18n import tr
 
 FormError = fc.FormError
 MOST_FACES = 200  # along one side of a shape: more is a slip of the keyboard
@@ -23,21 +24,20 @@ MOST_FACES = 200  # along one side of a shape: more is a slip of the keyboard
 def _above(name, value):
     value = float(value)
     if not (math.isfinite(value) and value > 1e-6):
-        raise FormError("%s must be more than 0." % name)
+        raise FormError(tr("{name} must be more than 0.", name=name))
     return value
 
 
 def _count(name, value, least):
     value = int(value)
     if value < least:
-        raise FormError("%s: at least %d." % (name, least))
+        raise FormError(tr("{name}: at least {least}.", name=name, least=least))
     if value > MOST_FACES:
-        raise FormError("%s: at most %d. Start with few faces and add more where you need them."
-                        % (name, MOST_FACES))  # fmt: skip
+        raise FormError(tr("{name}: at most {most}. Start with few faces and add more where you need them.", name=name, most=MOST_FACES))  # fmt: skip
     return value
 
 
-def _unit(v, why="A direction has no length."):
+def _unit(v, why=tr("A direction has no length.")):
     v = np.asarray(v, dtype=float)
     size = float(np.linalg.norm(v))
     if size < 1e-12:
@@ -88,7 +88,7 @@ def turned_matrix(origin, x, normal):
     """The 4 x 4 matrix that takes a shape drawn on XY to a plane: its X along x, +Z along normal."""
     z = _unit(normal)
     x = np.asarray(x, dtype=float)
-    x = _unit(x - z * float(x @ z), "The plane's X direction points along its normal.")
+    x = _unit(x - z * float(x @ z), tr("The plane's X direction points along its normal."))
     out = np.eye(4)
     out[:3, 0], out[:3, 1], out[:3, 2], out[:3, 3] = x, np.cross(z, x), z, origin
     return out
@@ -184,7 +184,7 @@ def welded(cage, tolerance, between=None):
             out = _agree(out)
             if out is None:
                 raise FormError(
-                    "These edges cannot be welded: more than two faces would meet there."
+                    tr("These edges cannot be welded: more than two faces would meet there.")
                 )
         cage, gone = out, gone + len(same)
         if between:
@@ -240,9 +240,9 @@ def _symmetry(cage, symmetry, middle, faces):
     symmetry = {k: v for k, v in (symmetry or {}).items() if v}
     around = int(symmetry.pop("circular", 0))
     if set(symmetry) - {"length", "width", "height"}:
-        raise FormError("Symmetry is Length, Width, Height or Circular.")
+        raise FormError("Symmetry is Length, Width, Height or Circular.")  # no-tr
     if around and symmetry:
-        raise FormError("Choose Mirror or Circular symmetry, not both.")
+        raise FormError("Choose Mirror or Circular symmetry, not both.")  # no-tr
     out = cage.copy()
     for d, name in enumerate(("length", "width", "height")):
         if name in symmetry:
@@ -252,10 +252,10 @@ def _symmetry(cage, symmetry, middle, faces):
                                  "normal": normal})  # fmt: skip
     if around:
         if faces is None:
-            raise FormError("This shape has no circular symmetry.")
+            raise FormError(tr("This shape has no circular symmetry."))
         if around < 2 or faces % around:
-            raise FormError("%d faces around cannot be split into %d alike parts: choose a number "
-                            "that divides %d." % (faces, around, faces))  # fmt: skip
+            raise FormError(tr("{faces} faces around cannot be split into {parts} alike parts: choose a number "
+                            "that divides {faces}.", faces=faces, parts=around))  # fmt: skip
         out.symmetry.append({"kind": "circular", "origin": list(map(float, middle)),
                              "axis": [0.0, 0.0, 1.0], "count": around})  # fmt: skip
     from . import form_symmetry
@@ -268,15 +268,15 @@ def _symmetry(cage, symmetry, middle, faces):
 def _starts(height, direction):
     """Where the bottom of a shape of that height lies: One Side or Symmetric."""
     if direction not in ("one_side", "symmetric"):
-        raise FormError("Direction is One Side or Symmetric.")
+        raise FormError("Direction is One Side or Symmetric.")  # no-tr
     return -height / 2.0 if direction == "symmetric" else 0.0
 
 
 def box(length, width, height, faces=(2, 2, 2), direction="one_side", symmetry=None):
     """Length on X, Width on Y, both round the middle; Height up (negative: down)."""
     down = float(height) < 0
-    sizes = [_above("Length", length), _above("Width", width), _above("Height", abs(height))]
-    faces = [_count(n + " Faces", f, 1) for n, f in zip(("Length", "Width", "Height"), faces)]
+    sizes = [_above(tr("Length"), length), _above(tr("Width"), width), _above(tr("Height"), abs(height))]
+    faces = [_count(n, f, 1) for n, f in zip((tr("Length Faces"), tr("Width Faces"), tr("Height Faces")), faces)]
     cage = fc.box(*sizes, faces)
     low, high = size_of(cage)
     if min(faces) < 2:  # (else it touches its cage: the numbers stay as typed)
@@ -288,17 +288,17 @@ def box(length, width, height, faces=(2, 2, 2), direction="one_side", symmetry=N
 
 def plane(length, width, faces=(2, 2), symmetry=None):
     """A flat sheet round the middle, open. Its corners are held, its sides straight: exact."""
-    cage = fc.sheet(_above("Length", length), _above("Width", width),
-                    [_count(n + " Faces", f, 1) for n, f in zip(("Length", "Width"), faces)])  # fmt: skip
+    cage = fc.sheet(_above(tr("Length"), length), _above(tr("Width"), width),
+                    [_count(n, f, 1) for n, f in zip((tr("Length Faces"), tr("Width Faces")), faces)])  # fmt: skip
     return _symmetry(cage, symmetry, (0, 0, 0), None)
 
 
 def cylinder(diameter, height, faces=(8, 2), direction="one_side", ends="open", symmetry=None):
     """faces: (around, along the height). The ends are open, as Fusion's are; ends="capped" closes
     them with a flat grid of faces (what Fill Hole would do)."""
-    down, height = float(height) < 0, _above("Height", abs(height))
-    radius = _above("Diameter", diameter) / 2.0
-    n, m = _count("Diameter Faces", faces[0], 3), _count("Height Faces", faces[1], 1)
+    down, height = float(height) < 0, _above(tr("Height"), abs(height))
+    radius = _above(tr("Diameter"), diameter) / 2.0
+    n, m = _count(tr("Diameter Faces"), faces[0], 3), _count(tr("Height Faces"), faces[1], 1)
     start = _starts(height, direction)
     turn = 2 * math.pi * np.arange(n) / n
     rows = [np.column_stack([radius * np.cos(turn), radius * np.sin(turn),
@@ -311,7 +311,7 @@ def cylinder(diameter, height, faces=(8, 2), direction="one_side", ends="open", 
         cage = cage.copy((cage.points - (low + high) / 2.0) * ([2 * radius] * 2 + [height])
                          / (high - low) + (0, 0, start + height / 2.0))  # fmt: skip
     elif ends != "open":
-        raise FormError("The ends are open or capped.")
+        raise FormError("The ends are open or capped.")  # no-tr
     if down:
         cage = place(cage, np.diag([1.0, -1.0, -1.0, 1.0]))
         start = -start - height
@@ -320,8 +320,8 @@ def cylinder(diameter, height, faces=(8, 2), direction="one_side", ends="open", 
 
 def sphere(diameter, faces=(8, 8), symmetry=None):
     """faces: (Longitude Faces, Latitude Faces). Its middle on the plane; a star point at each pole."""
-    radius = _above("Diameter", diameter) / 2.0
-    n, m = _count("Longitude Faces", faces[0], 3), _count("Latitude Faces", faces[1], 2)
+    radius = _above(tr("Diameter"), diameter) / 2.0
+    n, m = _count(tr("Longitude Faces"), faces[0], 3), _count(tr("Latitude Faces"), faces[1], 2)
     turn, up = 2 * math.pi * np.arange(n) / n, math.pi * (np.arange(m + 1) / m - 0.5)
     rows = [np.column_stack([radius * math.cos(a) * np.cos(turn), radius * math.cos(a) * np.sin(turn),
                              np.full(n, radius * math.sin(a))]) for a in up]  # fmt: skip
@@ -337,10 +337,10 @@ def _exact(cage, size):
 
 def torus(ring, section, faces=(8, 8), symmetry=None):
     """ring: Diameter 1, of the circle in the middle of the tube; section: Diameter 2, the tube's."""
-    ring, section = _above("Diameter 1", ring) / 2.0, _above("Diameter 2", section) / 2.0
+    ring, section = _above(tr("Diameter 1"), ring) / 2.0, _above(tr("Diameter 2"), section) / 2.0
     if section >= ring:
-        raise FormError("Diameter 2 must be smaller than Diameter 1: the ring would close up.")
-    n, m = _count("Diameter 1 Faces", faces[0], 3), _count("Diameter 2 Faces", faces[1], 3)
+        raise FormError(tr("Diameter 2 must be smaller than Diameter 1: the ring would close up."))
+    n, m = _count(tr("Diameter 1 Faces"), faces[0], 3), _count(tr("Diameter 2 Faces"), faces[1], 3)
     turn, up = 2 * math.pi * np.arange(n) / n, 2 * math.pi * np.arange(m) / m
     rows = [np.column_stack([(ring + section * math.cos(a)) * np.cos(turn),
                              (ring + section * math.cos(a)) * np.sin(turn),
@@ -350,7 +350,7 @@ def torus(ring, section, faces=(8, 8), symmetry=None):
 
 def quadball(diameter, faces=2, symmetry=None):
     """A ball of four-cornered faces only: a cube's six sides, `faces` (Span Faces) along each edge."""
-    radius, n = _above("Diameter", diameter) / 2.0, _count("Span Faces", faces, 1)
+    radius, n = _above(tr("Diameter"), diameter) / 2.0, _count(tr("Span Faces"), faces, 1)
     cage = fc.box(2, 2, 2, (n, n, n))
     places = np.tan(cage.points * math.pi / 4.0)  # (even angles: no small faces at the corners)
     places *= radius / np.linalg.norm(places, axis=1)[:, None]
@@ -479,7 +479,7 @@ class Line:
         if closed and len(points) > 1 and np.linalg.norm(points[0] - points[-1]) < 1e-9:
             points = points[:-1]
         if len(points) < (3 if closed else 2):
-            raise FormError("The curve is too short.")
+            raise FormError(tr("The curve is too short."))
         self.points, self.closed = points, bool(closed)
         last = len(points) - 1
         self.corners = sorted({int(i) for i in corners if closed or 0 < i < last})
@@ -490,7 +490,7 @@ class Line:
         )
         self.length = float(self.along[-1])
         if self.length < 1e-9:
-            raise FormError("The curve has no length.")
+            raise FormError(tr("The curve has no length."))
 
     def at(self, distance):
         """The place at a distance along it."""
@@ -515,7 +515,7 @@ class Line:
         when it has more pieces between corners). Corners always are ends. curvature: closer
         together where it bends."""
         if spacing not in ("uniform", "curvature"):
-            raise FormError("Spacing is Uniform or Curvature.")
+            raise FormError("Spacing is Uniform or Curvature.")  # no-tr
         marks = [float(self.along[i]) for i in self.corners]
         if self.closed:
             first = marks[0] if marks else float(start)
@@ -612,25 +612,25 @@ def extrude(profile, sides, normal=None, faces=8, spacing="uniform", keep_crease
     profile = _line(profile)
     normal = profile.normal() if normal is None else _unit(normal)
     if normal is None:
-        raise FormError("Choose the direction: the curve is straight.")
-    distances, corners = profile.spread(_count("Faces", faces, 1), spacing)
+        raise FormError(tr("Choose the direction: the curve is straight."))
+    distances, corners = profile.spread(_count(tr("Faces"), faces, 1), spacing)
     base = profile.at(distances)
-    sides = [(float(d), float(a), _count("Front Faces", n, 1)) for d, a, n in sides]
+    sides = [(float(d), float(a), _count(tr("Front Faces"), n, 1)) for d, a, n in sides]
     if not sides or all(abs(d) < 1e-6 for d, _a, _n in sides):
-        raise FormError("The distance must not be 0.")
+        raise FormError(tr("The distance must not be 0."))
     out_way = _outward_ways(profile, base, distances, normal)
     rows = [base]
     for number, (distance, angle, count) in enumerate(sides):
         if abs(distance) < 1e-6:
             continue
         if abs(angle) >= 89.0:
-            raise FormError("The taper angle must be between -89 and 89 degrees.")
+            raise FormError(tr("The taper angle must be between -89 and 89 degrees."))
         way = normal * (distance if number == 0 else -distance)
         wider = math.tan(math.radians(angle)) * abs(distance)
         new = [base + way * k / count + out_way * wider * k / count for k in range(1, count + 1)]
         sides_, last = (np.roll(p, -1, axis=0) - p for p in (base, new[-1]))
         if wider and profile.closed and (np.einsum("ij,ij->i", sides_, last) <= 0).any():
-            raise FormError("The taper is too steep: the outline closes up before the end.")
+            raise FormError(tr("The taper is too steep: the outline closes up before the end."))
         rows = rows + new if number == 0 else new[::-1] + rows
     sharp, soft = (corners, ()) if keep_creases else ((), corners)
     return grid(rows, round_=profile.closed, sharp=sharp, soft=soft, away=True)
@@ -667,20 +667,20 @@ def revolve(profile, origin, axis, angle=360.0, revolve_faces=8, faces=4, spacin
     profile, origin, axis = _line(profile), np.asarray(origin, dtype=float), _unit(axis)
     angle = float(angle)
     if not 1e-6 < abs(angle) <= 360.0 + 1e-9:
-        raise FormError("The angle must be between 0 and 360 degrees.")
+        raise FormError(tr("The angle must be between 0 and 360 degrees."))
     whole = abs(angle) >= 360.0 - 1e-9
-    n = _count("Faces around", revolve_faces, 3 if whole else 1)
-    line, corners = profile.sample(_count("Faces", faces, 1), spacing)
+    n = _count(tr("Faces around"), revolve_faces, 3 if whole else 1)
+    line, corners = profile.sample(_count(tr("Faces"), faces, 1), spacing)
     out = line - origin
     out = out - np.outer(out @ axis, axis)
     away, scale = np.linalg.norm(out, axis=1), float(np.ptp(line, axis=0).max())
     ways = out[away > 1e-7 * scale]
     if not len(ways):
-        raise FormError("The curve lies on the axis: there is nothing to revolve.")
+        raise FormError(tr("The curve lies on the axis: there is nothing to revolve."))
     flat = np.linalg.svd(ways, full_matrices=False)[2][0]
     side = ways @ flat
     if (side > 1e-7 * scale).any() and (side < -1e-7 * scale).any():
-        raise FormError("The curve crosses the axis.")
+        raise FormError(tr("The curve crosses the axis."))
     line = np.where((away <= 1e-7 * scale)[:, None], line - out, line)
     start = -angle / 2.0 if symmetric and not whole else 0.0
     steps = [math.radians(start + angle * k / n) for k in range(n if whole else n + 1)]
@@ -700,7 +700,7 @@ def revolve(profile, origin, axis, angle=360.0, revolve_faces=8, faces=4, spacin
     around = int((symmetry or {}).get("circular", 0))
     if around:
         if not whole or n % around:
-            raise FormError("Circular symmetry needs a whole turn whose faces it can share out.")
+            raise FormError(tr("Circular symmetry needs a whole turn whose faces it can share out."))
         cage.symmetry.append({"kind": "circular", "origin": origin.tolist(), "axis": axis.tolist(),
                               "count": around, "on": [cage.points[0].tolist()]})  # fmt: skip
     return cage
@@ -713,7 +713,7 @@ def frames(places, before, after, closed, first=None):
     middle = before + after
     size = np.linalg.norm(middle, axis=1)
     if (size < 1e-3).any():
-        raise FormError("The path turns straight back on itself.")
+        raise FormError(tr("The path turns straight back on itself."))
     middle = middle / size[:, None]
     if first is None:
         first = np.eye(3)[int(np.argmin(abs(middle[0])))]
@@ -748,10 +748,10 @@ def sweep(profile, path, faces=8, path_faces=8, spacing="uniform", orientation="
     the nearer end of the path)."""
     profile, path = _line(profile), _line(path)
     if not 0 < float(distance) <= 1.0:
-        raise FormError("The distance is a part of the path: more than 0, at most 1.")
+        raise FormError(tr("The distance is a part of the path: more than 0, at most 1."))
     if orientation not in ("perpendicular", "parallel"):
-        raise FormError("Orientation is Perpendicular or Parallel.")
-    line, corners = profile.sample(_count("Faces", faces, 1), spacing)
+        raise FormError("Orientation is Perpendicular or Parallel.")  # no-tr
+    line, corners = profile.sample(_count(tr("Faces"), faces, 1), spacing)
     if not path.closed:
         middle = line.mean(axis=0)
         if np.linalg.norm(path.points[-1] - middle) < np.linalg.norm(path.points[0] - middle):
@@ -763,7 +763,7 @@ def sweep(profile, path, faces=8, path_faces=8, spacing="uniform", orientation="
         path = Line(np.vstack([path.chain[kept], path.at([far])]),
                     [i for i in path.corners if i in kept])  # fmt: skip
     least = max(1, len(path.corners) + (0 if path.closed else 1), 3 if path.closed else 1)
-    distances, bends = path.spread(max(_count("Path Faces", path_faces, 1), least), spacing)
+    distances, bends = path.spread(max(_count(tr("Path Faces"), path_faces, 1), least), spacing)
     places = path.at(distances)
     before, after = path.directions(distances)
     middle, across, up = frames(places, before, after, path.closed)
@@ -783,7 +783,7 @@ def sweep(profile, path, faces=8, path_faces=8, spacing="uniform", orientation="
                 there += np.outer(there @ fold, fold) * (wide - 1.0)
         rows.append(there + place_)
     if np.ptp(np.array(rows)[:, 0], axis=0).max() < 1e-9:
-        raise FormError("The path has no length here.")
+        raise FormError(tr("The path has no length here."))
     sharp, soft = (corners, ()) if keep_creases else ((), corners)
     return grid(rows, round_=profile.closed, closed=path.closed, sharp=sharp, soft=soft,
                 soft_rows=bends, away=True)  # fmt: skip
@@ -797,22 +797,22 @@ def loft(profiles, faces=8, loft_faces=None, closed=False, spacing="uniform", en
     """
     lines = [_line(p) for p in profiles]
     if len(lines) < 2 or (closed and len(lines) < 3):
-        raise FormError("A closed loft needs three profiles." if closed
-                        else "A loft needs two profiles.")  # fmt: skip
+        raise FormError(tr("A closed loft needs three profiles.") if closed
+                        else tr("A loft needs two profiles."))  # fmt: skip
     if len({p.closed for p in lines}) > 1:
-        raise FormError("The profiles must all be closed or all be open.")
+        raise FormError(tr("The profiles must all be closed or all be open."))
     round_ = lines[0].closed
-    n = max([_count("Width Faces", faces, 3 if round_ else 1)]
+    n = max([_count(tr("Width Faces"), faces, 3 if round_ else 1)]
             + [len(p.corners) + (0 if round_ else 1) for p in lines])  # fmt: skip
     rows, marks = _alike(lines, n, spacing)
     corners = sorted(set.intersection(*map(set, marks)))
     count = len(lines) if closed else len(lines) - 1
-    loft_faces = 2 * count if loft_faces is None else _count("Length Faces", loft_faces, 1)
+    loft_faces = 2 * count if loft_faces is None else _count(tr("Length Faces"), loft_faces, 1)
     loft_faces = max(loft_faces, count, 3 if closed else 1)
     gaps = [float(np.linalg.norm(rows[(i + 1) % len(rows)] - rows[i], axis=1).mean())
             for i in range(count)]  # fmt: skip
     if min(gaps) < 1e-9:
-        raise FormError("Two profiles lie on each other.")
+        raise FormError(tr("Two profiles lie on each other."))
     shares, leave = _shares(gaps, loft_faces), _leaving(rows, gaps, closed, ends)
     out, station = [], []
     for i in range(count):
@@ -916,7 +916,7 @@ def _to_rails(rows, out, station, rails, closed):
                 if d[k] < far:
                     far, where = float(d[k]), (k / 2000.0 * rail.length, c + float(t[k]))
             if far > 0.05 * float(np.ptp(np.vstack(rows), axis=0).max()):
-                raise FormError("A rail does not touch every profile.")
+                raise FormError(tr("A rail does not touch every profile."))
             hits.append(where)
         found.append((rail, hits))
     changes = []
@@ -953,25 +953,25 @@ def face(cage, corners):
     for corner in corners:
         if isinstance(corner, (int, np.integer)):
             if not 0 <= corner < len(cage.points):
-                raise FormError("That point is not there.")
+                raise FormError(tr("That point is not there."))
             new.append(int(corner))
         else:
             new.append(len(points))
             points.append([float(x) for x in corner])
     if len(new) < 3 or len(set(new)) != len(new):
-        raise FormError("A face needs three or more different corners.")
+        raise FormError(tr("A face needs three or more different corners."))
     where = np.array([points[i] for i in new])
     size = float(np.ptp(where, axis=0).max())
     if min(np.linalg.norm(a - b) for a, b in zip(where, np.roll(where, 1, axis=0))) < 1e-6 * size:
-        raise FormError("Two corners of the face are at the same place.")
+        raise FormError(tr("Two corners of the face are at the same place."))
     ways = {(a, b) for f in cage.faces for a, b in zip(f, f[1:] + f[:1])}
     edges = cage.edges()
     if any(len(edges.get(fc.edge(a, b), ())) > 1 for a, b in zip(new, new[1:] + new[:1])):
-        raise FormError("Two faces already meet at that edge. Pick an open edge.")
+        raise FormError(tr("Two faces already meet at that edge. Pick an open edge."))
     if any((a, b) in ways for a, b in zip(new, new[1:] + new[:1])):
         new = new[::-1]
     if any((a, b) in ways for a, b in zip(new, new[1:] + new[:1])):
-        raise FormError("The faces beside this one look opposite ways. Unify them first.")
+        raise FormError(tr("The faces beside this one look opposite ways. Unify them first."))
     out = fc.Cage(points, cage.faces + [new], cage.creases, cage.corners, cage.tees, cage.frozen,
                   cage.symmetry, cage.knots)  # fmt: skip
     return out, {"faces": [len(cage.faces)]}
@@ -986,7 +986,7 @@ def chain_faces(cage, chain, places):
     """Face, Chain mode: a row of faces along open edges: chain: their points in a row, places: the
     same number of new corners, one beside each. (Cage, {"faces": [...]})."""
     if len(chain) != len(places) or len(chain) < 2:
-        raise FormError("Give one new corner for each point of the chain.")
+        raise FormError("Give one new corner for each point of the chain.")  # no-tr
     out, new, last = cage, [], None
     for i in range(len(chain) - 1):
         far = [places[i] if last is None else last, places[i + 1]]

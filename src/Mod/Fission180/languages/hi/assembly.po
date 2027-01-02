@@ -1,0 +1,4399 @@
+# Fission 180 in Hindi (हिन्दी): assembly.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: hi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/align.py
+#: fission180/modify_common.py
+#: fission180/revolve.py
+#: fission180/split_ui.py
+msgid "Edge of {name}"
+msgstr "“{name}” की एज"
+
+#: fission180/align.py
+#: fission180/modify_common.py
+#: fission180/revolve.py
+#: fission180/split_ui.py
+msgid "Face of {name}"
+msgstr "“{name}” का फ़ेस"
+
+#: fission180/align.py
+msgid "Pick Bodies or Components."
+msgstr "“बॉडी” या “कंपोनेंट” चुनें।"
+
+#: fission180/align.py
+msgid "Select the From geometry: a corner, an edge, a face or a plane of what moves."
+msgstr "“कहाँ से” के लिए ज्योमेट्री चुनें: जो हिलना है उसका कोई कोना, एज, फ़ेस या प्लेन।"
+
+#: fission180/align.py
+msgid "Select the To geometry it goes to."
+msgstr "“कहाँ तक” के लिए वह ज्योमेट्री चुनें जिस पर उसे जाना है।"
+
+#: fission180/align.py
+msgid "The From geometry must be on a body (or, with Components, inside a component)."
+msgstr "“कहाँ से” की ज्योमेट्री किसी बॉडी पर होनी चाहिए (या “कंपोनेंट” चुना हो तो किसी कंपोनेंट के अंदर)।"
+
+#: fission180/align.py
+msgid "The To geometry is on what moves. Pick it on another body or a plane."
+msgstr "“कहाँ तक” की ज्योमेट्री उसी पर है जो हिलता है। उसे किसी दूसरी बॉडी या प्लेन पर चुनें।"
+
+#: fission180/align.py
+#: fission180/move.py
+msgid "There is nothing before this step to move."
+msgstr "इस चरण से पहले ऐसा कुछ नहीं है जिसे मूव किया जा सके।"
+
+#: fission180/align.py
+#: fission180/modify_common.py
+#: fission180/split_ui.py
+msgid "Vertex of {name}"
+msgstr "“{name}” का वर्टेक्स"
+
+#: fission180/align.py
+#: fission180/move.py
+msgid "{body} has nothing to move yet."
+msgstr "बॉडी “{body}” में अभी मूव करने के लिए कुछ नहीं है।"
+
+#: fission180/align_core.py
+msgid "a direction of no length"
+msgstr "शून्य लंबाई वाली दिशा"
+
+#: fission180/align_core.py
+msgid "flipped"
+msgstr "पलटा हुआ"
+
+#: fission180/align_core.py
+msgid "turned {angle} degrees"
+msgstr "{angle} डिग्री घुमाया हुआ"
+
+#: fission180/align_ui.py
+#: fission180/drawing_arrange_ui.py
+#: fission180/electronics_pcb_editor.py
+#: fission180/electronics_sch_ui.py
+msgid "Align"
+msgstr "अलाइन"
+
+#: fission180/align_ui.py
+#: fission180/animation_panels.py
+#: fission180/coil_ui.py
+#: fission180/configurations_more.py
+msgid "Angle"
+msgstr "कोण"
+
+#: fission180/align_ui.py
+#: fission180/browser_core.py
+#: fission180/derive_core.py
+#: fission180/export_ui.py
+msgid "Bodies"
+msgstr "बॉडी"
+
+#: fission180/align_ui.py
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/derive_core.py
+msgid "Components"
+msgstr "कंपोनेंट"
+
+#: fission180/align_ui.py
+msgid "Edit Align"
+msgstr "अलाइन एडिट करें"
+
+#: fission180/align_ui.py
+#: fission180/extrude_ui.py
+#: fission180/fillet_ui.py
+#: fission180/form_modify.py
+msgid "Flip"
+msgstr "पलटें"
+
+#: fission180/align_ui.py
+msgid "From"
+msgstr "कहाँ से"
+
+#: fission180/align_ui.py
+msgid "Move a body or component so that a face, edge or point of it goes onto another (Flip turns it over, Angle turns it 90 degrees)"
+msgstr "बॉडी या कंपोनेंट को ऐसे मूव करें कि उसका फ़ेस, एज या पॉइंट किसी दूसरे पर आ जाए (“पलटें” उसे उलटता है, “कोण” उसे 90 डिग्री घुमाता है)"
+
+#: fission180/align_ui.py
+#: fission180/move_ui.py
+#: fission180/pattern_ui.py
+#: fission180/remove_ui.py
+msgid "Objects"
+msgstr "ऑब्जेक्ट"
+
+#: fission180/align_ui.py
+msgid "Pick a corner, an edge, a face or a plane of what moves."
+msgstr "जो हिलना है उसका कोई कोना, एज, फ़ेस या प्लेन चुनें।"
+
+#: fission180/align_ui.py
+msgid "Pick a corner, an edge, a face, a plane or an axis."
+msgstr "कोई कोना, एज, फ़ेस, प्लेन या एक्सिस चुनें।"
+
+#: fission180/align_ui.py
+msgid "Pick the From and the To geometry."
+msgstr "“कहाँ से” और “कहाँ तक” की ज्योमेट्री चुनें।"
+
+#: fission180/align_ui.py
+#: fission180/appearance_map_ui.py
+#: fission180/bodies_panel.py
+#: fission180/bodypick.py
+msgid "Select"
+msgstr "चुनें"
+
+#: fission180/align_ui.py
+msgid "That is not on a body in a component."
+msgstr "यह किसी कंपोनेंट की बॉडी पर नहीं है।"
+
+#: fission180/align_ui.py
+msgid "That is not on a body."
+msgstr "यह किसी बॉडी पर नहीं है।"
+
+#: fission180/align_ui.py
+msgid "That is on what moves. Pick the geometry it goes to."
+msgstr "यह उसी पर है जो हिलता है। वह ज्योमेट्री चुनें जिस पर उसे जाना है।"
+
+#: fission180/align_ui.py
+msgid "To"
+msgstr "कहाँ तक"
+
+#: fission180/align_ui.py
+msgid "Turn the result 90 degrees about the To geometry"
+msgstr "नतीजे को “कहाँ तक” की ज्योमेट्री के चारों ओर 90 डिग्री घुमाएँ"
+
+#: fission180/align_ui.py
+msgid "Turn the result over (180 degrees)"
+msgstr "नतीजे को पलटें (180 डिग्री)"
+
+#: fission180/animation.py
+msgid "Already home: the storyboard has not moved that here."
+msgstr "पहले से होम पोज़ीशन पर: स्टोरीबोर्ड ने इसे यहाँ नहीं हिलाया है।"
+
+#: fission180/animation.py
+msgid "An animation moves components (as in Fusion), and this design has no components, only one body. Create Components from Bodies puts each body in a component of its own, where it is: one step in the design's timeline (in Design, Undo takes it back)."
+msgid_plural "An animation moves components (as in Fusion), and this design has no components, only {n} bodies. Create Components from Bodies puts each body in a component of its own, where it is: one step in the design's timeline (in Design, Undo takes it back)."
+msgstr[0] "एनिमेशन कंपोनेंट को हिलाता है (Fusion की तरह), और इस डिज़ाइन में कोई कंपोनेंट नहीं है, सिर्फ़ एक बॉडी है। “बॉडी से कंपोनेंट बनाएँ” हर बॉडी को उसकी मौजूदा जगह पर उसके अपने कंपोनेंट में रखता है: डिज़ाइन की टाइमलाइन में एक चरण (“डिज़ाइन” वर्कस्पेस में “पूर्ववत करें” इसे वापस लेता है)।"
+msgstr[1] "एनिमेशन कंपोनेंट को हिलाता है (Fusion की तरह), और इस डिज़ाइन में कोई कंपोनेंट नहीं है, सिर्फ़ {n} बॉडी हैं। “बॉडी से कंपोनेंट बनाएँ” हर बॉडी को उसकी मौजूदा जगह पर उसके अपने कंपोनेंट में रखता है: डिज़ाइन की टाइमलाइन में एक चरण (“डिज़ाइन” वर्कस्पेस में “पूर्ववत करें” इसे वापस लेता है)।"
+
+#: fission180/animation.py
+msgid "An animation moves components, and this design has none (and no bodies to make them from). Model something in Design first."
+msgstr "एनिमेशन कंपोनेंट को हिलाता है, और इस डिज़ाइन में कोई कंपोनेंट नहीं है (और उन्हें बनाने के लिए कोई बॉडी भी नहीं)। पहले “डिज़ाइन” वर्कस्पेस में कुछ मॉडल करें।"
+
+#: fission180/animation.py
+#: fission180/animation_panels.py
+msgid "Auto Explode"
+msgstr "ऑटो एक्सप्लोड"
+
+#: fission180/animation.py
+msgid "Copy a storyboard first."
+msgstr "पहले कोई स्टोरीबोर्ड कॉपी करें।"
+
+#: fission180/animation.py
+msgid "Copy actions of the timeline first."
+msgstr "पहले टाइमलाइन के एक्शन कॉपी करें।"
+
+#: fission180/animation.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Create Callout"
+msgstr "कॉलआउट बनाएँ"
+
+#: fission180/animation.py
+msgid "Delete Storyboard"
+msgstr "स्टोरीबोर्ड हटाएँ"
+
+#: fission180/animation.py
+msgid "Duplicate Storyboard"
+msgstr "स्टोरीबोर्ड डुप्लिकेट करें"
+
+#: fission180/animation.py
+msgid "It would not move at all: give it a distance, or delete the action (Del in the timeline)."
+msgstr "यह ज़रा भी नहीं हिलेगा: इसे कोई दूरी दें, या एक्शन हटाएँ (टाइमलाइन में Del)।"
+
+#: fission180/animation.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Manual Explode"
+msgstr "मैनुअल एक्सप्लोड"
+
+#: fission180/animation.py
+msgid "Move Storyboard"
+msgstr "स्टोरीबोर्ड मूव करें"
+
+#: fission180/animation.py
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "New Storyboard"
+msgstr "नया स्टोरीबोर्ड"
+
+#: fission180/animation.py
+msgid "Nothing to explode here: the components sit on top of each other or there is only one."
+msgstr "यहाँ एक्सप्लोड करने के लिए कुछ नहीं है: कंपोनेंट एक-दूसरे के ऊपर ही हैं या सिर्फ़ एक है।"
+
+#: fission180/animation.py
+msgid "Only a move or a turn of a component has a distance or an angle."
+msgstr "दूरी या कोण सिर्फ़ कंपोनेंट के मूव होने या घूमने में होता है।"
+
+#: fission180/animation.py
+#: fission180/animation_ui.py
+#: fission180/generative.py
+#: fission180/manufacture.py
+msgid "Open a design first."
+msgstr "पहले कोई डिज़ाइन खोलें।"
+
+#: fission180/animation.py
+#: fission180/animation_browser.py
+msgid "Paste Actions"
+msgstr "एक्शन पेस्ट करें"
+
+#: fission180/animation.py
+msgid "Paste Storyboard"
+msgstr "स्टोरीबोर्ड पेस्ट करें"
+
+#: fission180/animation.py
+msgid "Pick a component and its axis, and a distance above 0."
+msgstr "एक कंपोनेंट और उसका एक्सिस चुनें, और 0 से ज़्यादा दूरी दें।"
+
+#: fission180/animation.py
+msgid "Pick the axis {component} explodes along."
+msgstr "वह एक्सिस चुनें जिस पर “{component}” एक्सप्लोड होगा।"
+
+#: fission180/animation.py
+msgid "Pick the components to send home first."
+msgstr "पहले होम पोज़ीशन पर लाने के लिए कंपोनेंट चुनें।"
+
+#: fission180/animation.py
+msgid "Pick the components to show or hide first."
+msgstr "पहले दिखाने या छिपाने के लिए कंपोनेंट चुनें।"
+
+#: fission180/animation.py
+msgid "Pick the components to transform first."
+msgstr "पहले ट्रांसफ़ॉर्म करने के लिए कंपोनेंट चुनें।"
+
+#: fission180/animation.py
+#: fission180/animation_timeline_ui.py
+msgid "Rename Storyboard"
+msgstr "स्टोरीबोर्ड का नाम बदलें"
+
+#: fission180/animation.py
+#: fission180/animation_browser.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Restore Home"
+msgstr "होम पोज़ीशन पर लाएँ"
+
+#: fission180/animation.py
+msgid "Reverse Storyboard"
+msgstr "स्टोरीबोर्ड उलटें"
+
+#: fission180/animation.py
+msgid "The components of the copied actions are not in the design any more."
+msgstr "कॉपी किए गए एक्शन के कंपोनेंट अब डिज़ाइन में नहीं हैं।"
+
+#: fission180/animation.py
+msgid "There is nothing to explode: pick a component that holds parts."
+msgstr "एक्सप्लोड करने के लिए कुछ नहीं है: ऐसा कंपोनेंट चुनें जिसमें पार्ट हों।"
+
+#: fission180/animation.py
+msgid "This design has no storyboard named \"{name}\"."
+msgstr "इस डिज़ाइन में “{name}” नाम का कोई स्टोरीबोर्ड नहीं है।"
+
+#: fission180/animation.py
+msgid "What was copied is of another design: its components are not in this one."
+msgstr "जो कॉपी किया गया वह किसी दूसरे डिज़ाइन का है: उसके कंपोनेंट इसमें नहीं हैं।"
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/components_ui.py
+#: fission180/configurations_ui.py
+msgid "Activate"
+msgstr "एक्टिवेट करें"
+
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Auto Explode: All Levels"
+msgstr "ऑटो एक्सप्लोड: सभी लेवल"
+
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Auto Explode: One Level"
+msgstr "ऑटो एक्सप्लोड: एक लेवल"
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/generative_browser.py
+#: fission180/manufacture_core.py
+msgid "Click to change the units of this design"
+msgstr "इस डिज़ाइन की यूनिट बदलने के लिए क्लिक करें"
+
+#: fission180/animation_browser.py
+msgid "Click to select; the eye shows or hides it at the playhead, in this storyboard only (the design keeps its own eye)"
+msgstr "चुनने के लिए क्लिक करें; आँख इसे प्लेहेड पर दिखाती या छिपाती है, सिर्फ़ इस स्टोरीबोर्ड में (डिज़ाइन की आँख अलग रहती है)"
+
+#: fission180/animation_browser.py
+#: fission180/render_panels.py
+msgid "Configurations"
+msgstr "कॉन्फ़िगरेशन"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/appearance_ui.py
+#: fission180/browser_core.py
+msgid "Delete"
+msgstr "हटाएँ"
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/drawing_settings_ui.py
+#: fission180/generative_browser.py
+msgid "Document Settings"
+msgstr "डॉक्यूमेंट सेटिंग्स"
+
+#: fission180/animation_browser.py
+msgid "Double-click to make the design this configuration: each has its own storyboards"
+msgstr "डिज़ाइन को इस कॉन्फ़िगरेशन में लाने के लिए डबल-क्लिक करें: हर एक के अपने स्टोरीबोर्ड होते हैं"
+
+#: fission180/animation_browser.py
+msgid "Double-click to show this storyboard"
+msgstr "यह स्टोरीबोर्ड दिखाने के लिए डबल-क्लिक करें"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/appearance_ui.py
+#: fission180/configurations_ui.py
+msgid "Duplicate"
+msgstr "डुप्लिकेट करें"
+
+#: fission180/animation_browser.py
+msgid "Hidden in the design: this storyboard starts with it hidden"
+msgstr "डिज़ाइन में छिपा है: यह स्टोरीबोर्ड इसे छिपाकर शुरू होता है"
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/generative_browser.py
+#: fission180/manufacture_core.py
+msgid "Named Views"
+msgstr "नाम वाले व्यू"
+
+#: fission180/animation_browser.py
+msgid "Not drawn now: it is inside {component}, hidden at the playhead"
+msgstr "अभी नहीं दिखता: यह “{component}” के अंदर है, जो प्लेहेड पर छिपा है"
+
+#: fission180/animation_browser.py
+msgid "Nothing of the design is deleted from the Animation workspace: go back to Design for that. (A storyboard's row or an action's bar can be deleted.)"
+msgstr "“एनिमेशन” वर्कस्पेस से डिज़ाइन की कोई चीज़ नहीं हटती: उसके लिए “डिज़ाइन” में वापस जाएँ। (स्टोरीबोर्ड की रो या एक्शन की पट्टी हटाई जा सकती है।)"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/browser_core.py
+#: fission180/clipboard_ui.py
+msgid "Paste"
+msgstr "पेस्ट करें"
+
+#: fission180/animation_browser.py
+msgid "Paste Actions Reversed"
+msgstr "एक्शन उलटकर पेस्ट करें"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/appearance_ui.py
+#: fission180/browser_core.py
+msgid "Rename"
+msgstr "नाम बदलें"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+msgid "Reverse"
+msgstr "उलटें"
+
+#: fission180/animation_browser.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_setup_core.py
+msgid "Show/Hide"
+msgstr "दिखाएँ/छिपाएँ"
+
+#: fission180/animation_browser.py
+msgid "Storyboards"
+msgstr "स्टोरीबोर्ड"
+
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Transform Components"
+msgstr "कंपोनेंट ट्रांसफ़ॉर्म करें"
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/generative_browser.py
+#: fission180/manufacture_core.py
+msgid "Units: {units}"
+msgstr "यूनिट: {units}"
+
+#: fission180/animation_core.py
+#: fission180/animation_panels.py
+msgid "A storyboard needs a name."
+msgstr "स्टोरीबोर्ड को नाम चाहिए।"
+
+#: fission180/animation_core.py
+msgid "A trail line can be made longer, not shorter than the move."
+msgstr "ट्रेल लाइन को मूव से लंबा किया जा सकता है, छोटा नहीं।"
+
+#: fission180/animation_core.py
+msgid "Actions of one component can be pasted onto another; these are of several (or of none)."
+msgstr "एक कंपोनेंट के एक्शन दूसरे पर पेस्ट किए जा सकते हैं; ये कई कंपोनेंट के हैं (या किसी के नहीं)।"
+
+#: fission180/animation_core.py
+msgid "An action cannot end before it starts."
+msgstr "कोई एक्शन अपनी शुरुआत से पहले खत्म नहीं हो सकता।"
+
+#: fission180/animation_core.py
+msgid "An action cannot start before 0 seconds."
+msgstr "कोई एक्शन 0 सेकंड से पहले शुरू नहीं हो सकता।"
+
+#: fission180/animation_core.py
+msgid "Callout"
+msgstr "कॉलआउट"
+
+#: fission180/animation_core.py
+msgid "Click the actions to copy in the timeline first."
+msgstr "पहले टाइमलाइन में उन एक्शन पर क्लिक करें जिन्हें कॉपी करना है।"
+
+#: fission180/animation_core.py
+#: fission180/browser_ui.py
+#: fission180/drawing_dims_core.py
+#: fission180/electronics_sch_ui.py
+msgid "Hide"
+msgstr "छिपाएँ"
+
+#: fission180/animation_core.py
+#: fission180/drawing_sketch_ui.py
+#: fission180/drawing_tools_ui.py
+#: fission180/electronics_library_tools.py
+msgid "Move"
+msgstr "मूव करें"
+
+#: fission180/animation_core.py
+msgid "Only a move or a turn has a trail line."
+msgstr "ट्रेल लाइन सिर्फ़ मूव होने या घूमने की होती है।"
+
+#: fission180/animation_core.py
+#: fission180/drawing_tools_ui.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+msgid "Rotate"
+msgstr "घुमाएँ"
+
+#: fission180/animation_core.py
+#: fission180/browser_ui.py
+#: fission180/drawing_dims_core.py
+#: fission180/electronics_board3d_ui.py
+msgid "Show"
+msgstr "दिखाएँ"
+
+#: fission180/animation_core.py
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "That action is gone."
+msgstr "वह एक्शन अब नहीं है।"
+
+#: fission180/animation_core.py
+msgid "There is already a storyboard named \"{name}\"."
+msgstr "“{name}” नाम का स्टोरीबोर्ड पहले से मौजूद है।"
+
+#: fission180/animation_core.py
+msgid "Transform"
+msgstr "ट्रांसफ़ॉर्म"
+
+#: fission180/animation_core.py
+#: fission180/animation_panels.py
+msgid "Type the callout's text first."
+msgstr "पहले कॉलआउट का टेक्स्ट लिखें।"
+
+#: fission180/animation_core.py
+#: fission180/animation_timeline_ui.py
+#: fission180/animation_ui.py
+msgctxt "noun: how the model is looked at"
+msgid "View"
+msgstr "व्यू"
+
+#: fission180/animation_core.py
+msgid "{action} needs at least {seconds} s: make the end later."
+msgstr "{action} को कम से कम {seconds} सेकंड चाहिए: अंत को आगे बढ़ाएँ।"
+
+#: fission180/animation_panels.py
+msgid "A storyboard is one animation. A design can have several: each has its own tab under the timeline."
+msgstr "स्टोरीबोर्ड एक एनिमेशन है। एक डिज़ाइन में कई हो सकते हैं: हर एक का अपना टैब टाइमलाइन के नीचे होता है।"
+
+#: fission180/animation_panels.py
+msgid "Action"
+msgstr "एक्शन"
+
+#: fission180/animation_panels.py
+msgid "Action: {start} to the end."
+msgstr "एक्शन: {start} से अंत तक।"
+
+#: fission180/animation_panels.py
+msgid "Action: {start} to {end}."
+msgstr "एक्शन: {start} से {end} तक।"
+
+#: fission180/animation_panels.py
+msgid "All Storyboards"
+msgstr "सभी स्टोरीबोर्ड"
+
+#: fission180/animation_panels.py
+#: fission180/appearance_map_ui.py
+#: fission180/form_entries.py
+#: fission180/form_modify.py
+msgid "Axis"
+msgstr "एक्सिस"
+
+#: fission180/animation_panels.py
+#: fission180/configurations_ui.py
+#: fission180/drawing_ui.py
+#: fission180/electronics_fab_ui.py
+msgid "Browse..."
+msgstr "ब्राउज़ करें..."
+
+#: fission180/animation_panels.py
+msgid "Callout \"{text}\" added."
+msgstr "कॉलआउट “{text}” को जोड़ा गया।"
+
+#: fission180/animation_panels.py
+msgid "Clean"
+msgstr "क्लीन"
+
+#: fission180/animation_panels.py
+msgid "Clean: the components where the design has them. Start from end of previous: where the storyboard shown now leaves them."
+msgstr "क्लीन: कंपोनेंट वहाँ जहाँ वे डिज़ाइन में हैं। पिछले के अंत से शुरू करें: वहाँ जहाँ अभी दिख रहा स्टोरीबोर्ड उन्हें छोड़ता है।"
+
+#: fission180/animation_panels.py
+msgid "Click a component, then the axis it goes along (an arrow on it, or the Axis list). Repeat for each component."
+msgstr "किसी कंपोनेंट पर क्लिक करें, फिर उस एक्सिस पर जिस पर उसे जाना है (उस पर दिखने वाला तीर, या “एक्सिस” सूची)। हर कंपोनेंट के लिए दोहराएँ।"
+
+#: fission180/animation_panels.py
+msgid "Click a point on the model"
+msgstr "मॉडल के किसी पॉइंट पर क्लिक करें"
+
+#: fission180/animation_panels.py
+msgid "Click another point on the model to move the callout there"
+msgstr "कॉलआउट को वहाँ ले जाने के लिए मॉडल के किसी दूसरे पॉइंट पर क्लिक करें"
+
+#: fission180/animation_panels.py
+msgid "Click the point on the model the callout points to."
+msgstr "मॉडल के उस पॉइंट पर क्लिक करें जिसकी ओर कॉलआउट इशारा करता है।"
+
+#: fission180/animation_panels.py
+msgid "Click the point on the model the manipulator should stand on."
+msgstr "मॉडल के उस पॉइंट पर क्लिक करें जहाँ मैनिपुलेटर होना चाहिए।"
+
+#: fission180/animation_panels.py
+msgid "Click where the callout points to, then type its text. On a component the pin is green and follows it; elsewhere it is red and stays in space. It shows from the playhead (the start) on; drag its bar in the timeline to change that."
+msgstr "वहाँ क्लिक करें जहाँ कॉलआउट को इशारा करना है, फिर उसका टेक्स्ट लिखें। कंपोनेंट पर पिन हरी होती है और उसके साथ चलती है; कहीं और वह लाल होती है और अपनी जगह पर रहती है। कॉलआउट प्लेहेड (शुरुआत) से आगे दिखता है; इसे बदलने के लिए टाइमलाइन में उसकी पट्टी ड्रैग करें।"
+
+#: fission180/animation_panels.py
+msgid "Click where the callout points to, then type its text. On a component the pin is green and follows it; elsewhere it is red and stays in space. It shows from the playhead ({time}) on; drag its bar in the timeline to change that."
+msgstr "वहाँ क्लिक करें जहाँ कॉलआउट को इशारा करना है, फिर उसका टेक्स्ट लिखें। कंपोनेंट पर पिन हरी होती है और उसके साथ चलती है; कहीं और वह लाल होती है और अपनी जगह पर रहती है। कॉलआउट प्लेहेड ({time}) से आगे दिखता है; इसे बदलने के लिए टाइमलाइन में उसकी पट्टी ड्रैग करें।"
+
+#: fission180/animation_panels.py
+msgid "Current Document Window Size"
+msgstr "मौजूदा डॉक्यूमेंट विंडो का साइज़"
+
+#: fission180/animation_panels.py
+msgid "Current Storyboard"
+msgstr "मौजूदा स्टोरीबोर्ड"
+
+#: fission180/animation_panels.py
+#: fission180/appearance.py
+#: fission180/capture_ui.py
+#: fission180/drawing_annot_ui.py
+msgid "Custom"
+msgstr "कस्टम"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/construct_ui.py
+#: fission180/drawing.py
+msgid "Distance"
+msgstr "दूरी"
+
+#: fission180/animation_panels.py
+msgid "Draw the path of each component as a line"
+msgstr "हर कंपोनेंट का पाथ लाइन के रूप में दिखाएँ"
+
+#: fission180/animation_panels.py
+msgid "Draw the path of the components as a line"
+msgstr "कंपोनेंट का पाथ लाइन के रूप में दिखाएँ"
+
+#: fission180/animation_panels.py
+#: fission180/simulation_time_core.py
+#: fission180/simulation_time_settings.py
+msgid "Duration"
+msgstr "अवधि"
+
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "Edit Action"
+msgstr "एक्शन एडिट करें"
+
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "Edit Start/End"
+msgstr "शुरुआत/अंत एडिट करें"
+
+#: fission180/animation_panels.py
+msgid "End"
+msgstr "अंत"
+
+#: fission180/animation_panels.py
+msgid "Explode"
+msgstr "एक्सप्लोड"
+
+#: fission180/animation_panels.py
+msgid "Explosion Scale"
+msgstr "एक्सप्लोज़न स्केल"
+
+#: fission180/animation_panels.py
+msgid "File Type"
+msgstr "फ़ाइल का प्रकार"
+
+#: fission180/animation_panels.py
+msgid "Frame Rate"
+msgstr "फ़्रेम रेट"
+
+#: fission180/animation_panels.py
+#: fission180/capture_ui.py
+#: fission180/coil_ui.py
+#: fission180/drawing_settings_ui.py
+msgid "Height"
+msgstr "ऊँचाई"
+
+#: fission180/animation_panels.py
+msgid "How far it turns, about the axis it was given"
+msgstr "यह कितना घूमता है, उसी एक्सिस पर जो इसे दिया गया था"
+
+#: fission180/animation_panels.py
+msgid "How far the trail line runs on past the component (drag its blue arrow)"
+msgstr "ट्रेल लाइन कंपोनेंट से कितनी आगे तक जाती है (उसका नीला तीर ड्रैग करें)"
+
+#: fission180/animation_panels.py
+msgid "How long it takes: another duration moves the end"
+msgstr "इसमें कितना समय लगता है: अवधि बदलने पर अंत खिसकता है"
+
+#: fission180/animation_panels.py
+msgid "In space"
+msgstr "खाली जगह में"
+
+#: fission180/animation_panels.py
+msgid "In space (not on a component)"
+msgstr "खाली जगह में (किसी कंपोनेंट पर नहीं)"
+
+#: fission180/animation_panels.py
+msgid "In the scratch zone: {name} starts exploded."
+msgstr "स्क्रैच ज़ोन में: “{name}” एक्सप्लोडेड हाल में शुरू होता है।"
+
+#: fission180/animation_panels.py
+msgid "In the scratch zone: {name} starts with that."
+msgstr "स्क्रैच ज़ोन में: “{name}” इसी से शुरू होता है।"
+
+#: fission180/animation_panels.py
+msgid "Instant"
+msgstr "तुरंत"
+
+#: fission180/animation_panels.py
+msgid "Instant: shown or hidden at once. Duration: it fades between Start and End."
+msgstr "तुरंत: एक ही बार में दिखता या छिपता है। अवधि: शुरुआत और अंत के बीच धीरे-धीरे दिखता या छिपता है।"
+
+#: fission180/animation_panels.py
+msgid "Left: closer together. Right: further apart."
+msgstr "बाएँ: एक-दूसरे के पास। दाएँ: एक-दूसरे से दूर।"
+
+#: fission180/animation_panels.py
+#: fission180/render_panels.py
+msgid "Lock Aspect Ratio"
+msgstr "चौड़ाई-ऊँचाई का अनुपात लॉक करें"
+
+#: fission180/animation_panels.py
+msgid "Longer Trail Line"
+msgstr "ट्रेल लाइन को बढ़ाएँ"
+
+#: fission180/animation_panels.py
+#: fission180/appearance_edit_ui.py
+#: fission180/components_ui.py
+#: fission180/configurations_series_ui.py
+msgid "Name"
+msgstr "नाम"
+
+#: fission180/animation_panels.py
+msgid "Nothing moved yet: drag an arrow or a turn handle, or type a distance or an angle."
+msgstr "अभी कुछ नहीं हिला: कोई तीर या घुमाने वाला हैंडल ड्रैग करें, या दूरी या कोण लिखें।"
+
+#: fission180/animation_panels.py
+msgid "Nothing moves at this scale."
+msgstr "इस स्केल पर कुछ नहीं हिलता।"
+
+#: fission180/animation_panels.py
+msgid "Nothing to explode here: there is only one component, or they sit on the same spot. Pick an assembly with several parts, or use Manual Explode."
+msgstr "यहाँ एक्सप्लोड करने के लिए कुछ नहीं है: सिर्फ़ एक कंपोनेंट है, या सभी एक ही जगह पर हैं। कई पार्ट वाली असेंबली चुनें, या “मैनुअल एक्सप्लोड” इस्तेमाल करें।"
+
+#: fission180/animation_panels.py
+msgid "On {component}"
+msgstr "“{component}” पर"
+
+#: fission180/animation_panels.py
+msgid "One-Step Explosion"
+msgstr "एक साथ एक्सप्लोज़न"
+
+#: fission180/animation_panels.py
+msgid "One-Step: every component moves at the same time. Sequential: one after another, the outermost first."
+msgstr "एक साथ: सारे कंपोनेंट एक ही समय पर हिलते हैं। एक के बाद एक: बारी-बारी से, सबसे बाहर वाला पहले।"
+
+#: fission180/animation_panels.py
+msgid "Pick a component first: click it in the view or in the browser."
+msgstr "पहले कोई कंपोनेंट चुनें: व्यू या ब्राउज़र में उस पर क्लिक करें।"
+
+#: fission180/animation_panels.py
+msgid "Pick an axis"
+msgstr "एक्सिस चुनें"
+
+#: fission180/animation_panels.py
+msgid "pick its axis"
+msgstr "इसका एक्सिस चुनें"
+
+#: fission180/animation_panels.py
+msgid "Pick the axis {component} explodes along: click one of its arrows, or choose it in the Axis list."
+msgstr "वह एक्सिस चुनें जिस पर “{component}” एक्सप्लोड होगा: उसके किसी तीर पर क्लिक करें, या “एक्सिस” सूची में चुनें।"
+
+#: fission180/animation_panels.py
+msgid "Pick the components to transform first: click them in the view or in the browser."
+msgstr "पहले ट्रांसफ़ॉर्म करने के लिए कंपोनेंट चुनें: व्यू या ब्राउज़र में उन पर क्लिक करें।"
+
+#: fission180/animation_panels.py
+#: fission180/move_ui.py
+msgid "Pivot"
+msgstr "पिवट"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/measure.py
+#: fission180/move_ui.py
+msgid "Point"
+msgstr "पॉइंट"
+
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Publish Video"
+msgstr "वीडियो पब्लिश करें"
+
+#: fission180/animation_panels.py
+msgid "Recorded on {name} as an action that ends at the playhead ({time})."
+msgstr "“{name}” पर एक्शन के रूप में रिकॉर्ड किया गया, जो प्लेहेड ({time}) पर खत्म होता है।"
+
+#: fission180/animation_panels.py
+msgid "Rendering... (Cancel stops it)"
+msgstr "रेंडर किया जा रहा है... (“रद्द करें” से रुकता है)"
+
+#: fission180/animation_panels.py
+#: fission180/qt_words.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+msgid "Save As"
+msgstr "इस रूप में सेव करें"
+
+#: fission180/animation_panels.py
+msgid "Select components"
+msgstr "कंपोनेंट चुनें"
+
+#: fission180/animation_panels.py
+msgid "Sequence"
+msgstr "क्रम"
+
+#: fission180/animation_panels.py
+msgid "Sequential Explosion"
+msgstr "एक के बाद एक एक्सप्लोज़न"
+
+#: fission180/animation_panels.py
+#: fission180/move_ui.py
+msgid "Set Pivot"
+msgstr "पिवट तय करें"
+
+#: fission180/animation_panels.py
+msgid "Shown until the storyboard ends"
+msgstr "स्टोरीबोर्ड खत्म होने तक दिखता है"
+
+#: fission180/animation_panels.py
+#: fission180/extrude_ui.py
+#: fission180/simulation_nonlinear_core.py
+#: fission180/simulation_time_core.py
+msgid "Start"
+msgstr "शुरुआत"
+
+#: fission180/animation_panels.py
+msgid "Start from end of previous"
+msgstr "पिछले के अंत से शुरू करें"
+
+#: fission180/animation_panels.py
+msgid "Storyboard Type"
+msgstr "स्टोरीबोर्ड का प्रकार"
+
+#: fission180/animation_panels.py
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_sketch_ui.py
+#: fission180/drawing_ui.py
+msgid "Text"
+msgstr "टेक्स्ट"
+
+#: fission180/animation_panels.py
+msgid "That is not in a component: an animation moves components (in Design: right-click the body > Create Components from Bodies)."
+msgstr "यह किसी कंपोनेंट में नहीं है: एनिमेशन कंपोनेंट को हिलाता है (“डिज़ाइन” में: बॉडी पर राइट-क्लिक करें > “बॉडी से कंपोनेंट बनाएँ”)।"
+
+#: fission180/animation_panels.py
+msgid "The direction the component picked in the list goes (or click one of the six arrows on it in the view)"
+msgstr "वह दिशा जिसमें सूची में चुना हुआ कंपोनेंट जाता है (या व्यू में उस पर दिखने वाले छह तीरों में से एक पर क्लिक करें)"
+
+#: fission180/animation_panels.py
+msgid "The distance is 0: type a distance, or move the scale."
+msgstr "दूरी 0 है: कोई दूरी लिखें, या स्केल को खिसकाएँ।"
+
+#: fission180/animation_panels.py
+msgid "The playhead is in the scratch zone: this sets how {name} starts, nothing is recorded as an action."
+msgstr "प्लेहेड स्क्रैच ज़ोन में है: इससे तय होता है कि “{name}” कैसे शुरू हो; कुछ भी एक्शन के रूप में रिकॉर्ड नहीं होता।"
+
+#: fission180/animation_panels.py
+msgid "The video goes on being written; you are told when it is saved."
+msgstr "वीडियो का लिखा जाना जारी है; सेव होने पर आपको बताया जाएगा।"
+
+#: fission180/animation_panels.py
+msgid "The video was not saved: {error}"
+msgstr "वीडियो सेव नहीं हुआ: {error}"
+
+#: fission180/animation_panels.py
+msgid "The whole design"
+msgstr "पूरा डिज़ाइन"
+
+#: fission180/animation_panels.py
+msgid "Then click a point on the model: the manipulator moves there and turns go about it"
+msgstr "फिर मॉडल के किसी पॉइंट पर क्लिक करें: मैनिपुलेटर वहाँ चला जाता है और घुमाना उसी के चारों ओर होता है"
+
+#: fission180/animation_panels.py
+msgid "There is nothing to publish yet: no storyboard has an action. Move the playhead past 0 and transform or explode a component first."
+msgstr "अभी पब्लिश करने के लिए कुछ नहीं है: किसी स्टोरीबोर्ड में कोई एक्शन नहीं है। पहले प्लेहेड को 0 से आगे ले जाएँ और किसी कंपोनेंट को ट्रांसफ़ॉर्म या एक्सप्लोड करें।"
+
+#: fission180/animation_panels.py
+msgid "To the end"
+msgstr "अंत तक"
+
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "Trail Line Visibility"
+msgstr "ट्रेल लाइन की विज़िबिलिटी"
+
+#: fission180/animation_panels.py
+msgid "Transition"
+msgstr "ट्रांज़िशन"
+
+#: fission180/animation_panels.py
+msgid "Video Resolution"
+msgstr "वीडियो रिज़ॉल्यूशन"
+
+#: fission180/animation_panels.py
+msgid "Video saved: {path}"
+msgstr "वीडियो सेव किया गया: {path}"
+
+#: fission180/animation_panels.py
+msgid "Video Scope"
+msgstr "वीडियो का दायरा"
+
+#: fission180/animation_panels.py
+msgid "What the callout says"
+msgstr "कॉलआउट में क्या लिखा हो"
+
+#: fission180/animation_panels.py
+#: fission180/capture_ui.py
+#: fission180/drawing_templates_ui.py
+#: fission180/electronics_library_panels.py
+msgid "Width"
+msgstr "चौड़ाई"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/insert_ui.py
+#: fission180/move_ui.py
+msgid "X Angle"
+msgstr "X कोण"
+
+#: fission180/animation_panels.py
+#: fission180/decal_ui.py
+#: fission180/drawing_tools_ui.py
+#: fission180/insert_ui.py
+msgid "X Distance"
+msgstr "X दूरी"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/insert_ui.py
+#: fission180/move_ui.py
+msgid "Y Angle"
+msgstr "Y कोण"
+
+#: fission180/animation_panels.py
+#: fission180/decal_ui.py
+#: fission180/drawing_tools_ui.py
+#: fission180/insert_ui.py
+msgid "Y Distance"
+msgstr "Y दूरी"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Z Angle"
+msgstr "Z कोण"
+
+#: fission180/animation_panels.py
+#: fission180/insert_ui.py
+#: fission180/move_ui.py
+#: fission180/parameters.py
+msgid "Z Distance"
+msgstr "Z दूरी"
+
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "{action} of {component}"
+msgstr "{component}: {action}"
+
+#: fission180/animation_panels.py
+msgid "{body} is not in a component: an animation moves components (in Design: right-click the body > Create Components from Bodies)."
+msgstr "“{body}” किसी कंपोनेंट में नहीं है: एनिमेशन कंपोनेंट को हिलाता है (“डिज़ाइन” में: बॉडी पर राइट-क्लिक करें > “बॉडी से कंपोनेंट बनाएँ”)।"
+
+#: fission180/animation_panels.py
+msgid "{component} is picked (with everything in it). Click the same part again for {inner}, the component inside it."
+msgstr "“{component}” चुना गया है (उसके अंदर की हर चीज़ के साथ)। उसके अंदर के कंपोनेंट “{inner}” के लिए उसी पार्ट पर फिर से क्लिक करें।"
+
+#: fission180/animation_panels.py
+msgid "{name} made."
+msgstr "“{name}” को बनाया गया।"
+
+#: fission180/animation_panels.py
+msgid "{n} action recorded, ending at {time}."
+msgid_plural "{n} actions recorded, ending at {time}."
+msgstr[0] "{n} एक्शन रिकॉर्ड किया गया, {time} पर खत्म होता है।"
+msgstr[1] "{n} एक्शन रिकॉर्ड किए गए, {time} पर खत्म होते हैं।"
+
+#: fission180/animation_panels.py
+#: fission180/component_move_ui.py
+#: fission180/derive_core.py
+#: fission180/electronics_sch_panels.py
+msgid "{n} component"
+msgid_plural "{n} components"
+msgstr[0] "{n} कंपोनेंट"
+msgstr[1] "{n} कंपोनेंट"
+
+#: fission180/animation_panels.py
+msgid "{n} component exploded (scratch zone: the storyboard starts that way)."
+msgid_plural "{n} components exploded (scratch zone: the storyboard starts that way)."
+msgstr[0] "{n} कंपोनेंट एक्सप्लोड किया गया (स्क्रैच ज़ोन: स्टोरीबोर्ड इसी तरह शुरू होता है)।"
+msgstr[1] "{n} कंपोनेंट एक्सप्लोड किए गए (स्क्रैच ज़ोन: स्टोरीबोर्ड इसी तरह शुरू होता है)।"
+
+#: fission180/animation_panels.py
+msgid "{n} component exploded, ending at {time}."
+msgid_plural "{n} components exploded, ending at {time}."
+msgstr[0] "{n} कंपोनेंट एक्सप्लोड किया गया, {time} पर खत्म होता है।"
+msgstr[1] "{n} कंपोनेंट एक्सप्लोड किए गए, {time} पर खत्म होते हैं।"
+
+#: fission180/animation_panels.py
+msgid "{n} component move."
+msgid_plural "{n} components move."
+msgstr[0] "{n} कंपोनेंट हिलता है।"
+msgstr[1] "{n} कंपोनेंट हिलते हैं।"
+
+#: fission180/animation_panels.py
+msgid "{n} frame a second"
+msgid_plural "{n} frames a second"
+msgstr[0] "{n} फ़्रेम प्रति सेकंड"
+msgstr[1] "{n} फ़्रेम प्रति सेकंड"
+
+#: fission180/animation_panels.py
+msgid "{n} move action recorded, ending at {time}."
+msgid_plural "{n} move actions recorded, ending at {time}."
+msgstr[0] "{n} मूव एक्शन रिकॉर्ड किया गया, {time} पर खत्म होता है।"
+msgstr[1] "{n} मूव एक्शन रिकॉर्ड किए गए, {time} पर खत्म होते हैं।"
+
+#: fission180/animation_panels.py
+msgid "{time}, {n} frames, {width} x {height}. {note}"
+msgid_plural "{time}, {n} frames, {width} x {height}. {note}"
+msgstr[0] "{time}, {n} फ़्रेम, {width} x {height}। {note}"
+msgstr[1] "{time}, {n} फ़्रेम, {width} x {height}। {note}"
+
+#: fission180/animation_timeline_ui.py
+msgid "Action copied. Move the playhead, then Ctrl+V."
+msgid_plural "{n} actions copied. Move the playhead, then Ctrl+V."
+msgstr[0] "एक्शन कॉपी किया गया। प्लेहेड खिसकाएँ, फिर Ctrl+V दबाएँ।"
+msgstr[1] "{n} एक्शन कॉपी किए गए। प्लेहेड खिसकाएँ, फिर Ctrl+V दबाएँ।"
+
+#: fission180/animation_timeline_ui.py
+msgid "Along the ruler (Ctrl+wheel over it zooms, Shift+wheel moves)"
+msgstr "रूलर के साथ (इस पर Ctrl+व्हील ज़ूम करता है, Shift+व्हील खिसकाता है)"
+
+#: fission180/animation_timeline_ui.py
+msgid "ANIMATION TIMELINE"
+msgstr "एनिमेशन टाइमलाइन"
+
+#: fission180/animation_timeline_ui.py
+msgid "Animation Timeline"
+msgstr "एनिमेशन टाइमलाइन"
+
+#: fission180/animation_timeline_ui.py
+msgid "Callouts"
+msgstr "कॉलआउट"
+
+#: fission180/animation_timeline_ui.py
+msgid "Change Action Length"
+msgstr "एक्शन की लंबाई बदलें"
+
+#: fission180/animation_timeline_ui.py
+msgid "Click an action's bar first, then press Ctrl+C."
+msgstr "पहले किसी एक्शन की पट्टी पर क्लिक करें, फिर Ctrl+C दबाएँ।"
+
+#: fission180/animation_timeline_ui.py
+msgid "Click an action's bar first, then press Del."
+msgstr "पहले किसी एक्शन की पट्टी पर क्लिक करें, फिर Del दबाएँ।"
+
+#: fission180/animation_timeline_ui.py
+msgid "Copy Actions"
+msgstr "एक्शन कॉपी करें"
+
+#: fission180/animation_timeline_ui.py
+#: fission180/browser_core.py
+#: fission180/components_ui.py
+msgid "Create Components from Bodies"
+msgstr "बॉडी से कंपोनेंट बनाएँ"
+
+#: fission180/animation_timeline_ui.py
+msgid "Delete Action"
+msgstr "एक्शन हटाएँ"
+
+#: fission180/animation_timeline_ui.py
+msgid "Delete Actions"
+msgstr "एक्शन हटाएँ"
+
+#: fission180/animation_timeline_ui.py
+msgid "Delete Actions of This Row"
+msgstr "इस रो के एक्शन हटाएँ"
+
+#: fission180/animation_timeline_ui.py
+msgid "Drag the playhead past 0, then transform or explode components: each change becomes a bar here."
+msgstr "प्लेहेड को 0 से आगे ड्रैग करें, फिर कंपोनेंट को ट्रांसफ़ॉर्म या एक्सप्लोड करें: हर बदलाव यहाँ एक पट्टी बन जाता है।"
+
+#: fission180/animation_timeline_ui.py
+msgid "Finish the open command first (OK or Cancel), then move the playhead or a bar."
+msgstr "पहले खुला हुआ कमांड पूरा करें (“ठीक है” या “रद्द करें”), फिर प्लेहेड या कोई पट्टी खिसकाएँ।"
+
+#: fission180/animation_timeline_ui.py
+msgid "Go to the end of the storyboard"
+msgstr "स्टोरीबोर्ड के अंत पर जाएँ"
+
+#: fission180/animation_timeline_ui.py
+msgid "Go to the start of the storyboard"
+msgstr "स्टोरीबोर्ड की शुरुआत पर जाएँ"
+
+#: fission180/animation_timeline_ui.py
+msgid "Loop: play again from the start at the end"
+msgstr "लूप: अंत पर पहुँचकर फिर शुरू से चलाएँ"
+
+#: fission180/animation_timeline_ui.py
+msgid "Move Action"
+msgstr "एक्शन मूव करें"
+
+#: fission180/animation_timeline_ui.py
+msgid "Move Actions"
+msgstr "एक्शन मूव करें"
+
+#: fission180/animation_timeline_ui.py
+msgid "Move Actions: {n} action earlier by {time}."
+msgid_plural "Move Actions: {n} actions earlier by {time}."
+msgstr[0] "एक्शन मूव करें: {n} एक्शन {time} पहले।"
+msgstr[1] "एक्शन मूव करें: {n} एक्शन {time} पहले।"
+
+#: fission180/animation_timeline_ui.py
+msgid "Move Actions: {n} action later by {time}."
+msgid_plural "Move Actions: {n} actions later by {time}."
+msgstr[0] "एक्शन मूव करें: {n} एक्शन {time} बाद में।"
+msgstr[1] "एक्शन मूव करें: {n} एक्शन {time} बाद में।"
+
+#: fission180/animation_timeline_ui.py
+msgid "Next action"
+msgstr "अगला एक्शन"
+
+#: fission180/animation_timeline_ui.py
+msgid "Paste onto {component}"
+msgstr "“{component}” पर पेस्ट करें"
+
+#: fission180/animation_timeline_ui.py
+msgid "Paste Reversed"
+msgstr "उलटकर पेस्ट करें"
+
+#: fission180/animation_timeline_ui.py
+msgid "Paste Reversed onto {component}"
+msgstr "“{component}” पर उलटकर पेस्ट करें"
+
+#: fission180/animation_timeline_ui.py
+msgid "Play / pause (Space)"
+msgstr "चलाएँ / पॉज़ करें (Space)"
+
+#: fission180/animation_timeline_ui.py
+msgid "Playback speed (a published video is always real time)"
+msgstr "चलाने की स्पीड (पब्लिश किया गया वीडियो हमेशा असली समय में चलता है)"
+
+#: fission180/animation_timeline_ui.py
+msgid "Previous action"
+msgstr "पिछला एक्शन"
+
+#: fission180/animation_timeline_ui.py
+msgid "scratch zone"
+msgstr "स्क्रैच ज़ोन"
+
+#: fission180/animation_timeline_ui.py
+msgid "Trail Line"
+msgstr "ट्रेल लाइन"
+
+#: fission180/animation_timeline_ui.py
+msgid "View: off"
+msgstr "व्यू: बंद"
+
+#: fission180/animation_timeline_ui.py
+msgid "View: recording"
+msgstr "व्यू: रिकॉर्ड हो रहा है"
+
+#: fission180/animation_timeline_ui.py
+msgid "{action}: {when}. Drag to move, drag an end to change its length, double-click to type the times."
+msgstr "{action}: {when}। खिसकाने के लिए ड्रैग करें, लंबाई बदलने के लिए किसी सिरे को ड्रैग करें, समय लिखने के लिए डबल-क्लिक करें।"
+
+#: fission180/animation_timeline_ui.py
+msgid "{copy} is a copy of {name}."
+msgstr "“{copy}”, “{name}” की कॉपी है।"
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} copied: right-click a storyboard's tab > Paste."
+msgstr "“{name}” को कॉपी किया गया: किसी स्टोरीबोर्ड के टैब पर राइट-क्लिक करें > “पेस्ट करें”।"
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} deleted (Ctrl+Z brings it back)."
+msgstr "“{name}” को हटाया गया (Ctrl+Z इसे वापस लाता है)।"
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} has no actions to reverse yet."
+msgstr "“{name}” में अभी उलटने के लिए कोई एक्शन नहीं है।"
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} is still empty: record something on it first (it is made in the design with its first action)."
+msgstr "“{name}” अभी खाली है: पहले इस पर कुछ रिकॉर्ड करें (पहले एक्शन के साथ ही यह डिज़ाइन में बनता है)।"
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} is still empty: there is nothing to copy."
+msgstr "“{name}” अभी खाली है: कॉपी करने के लिए कुछ नहीं है।"
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} now plays backwards."
+msgstr "“{name}” अब उलटी दिशा में चलता है।"
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} pasted."
+msgstr "“{name}” को पेस्ट किया गया।"
+
+#: fission180/animation_timeline_ui.py
+msgid "{n} action deleted."
+msgid_plural "{n} actions deleted."
+msgstr[0] "{n} एक्शन हटाया गया।"
+msgstr[1] "{n} एक्शन हटाए गए।"
+
+#: fission180/animation_timeline_ui.py
+msgid "{n} action pasted at {time}."
+msgid_plural "{n} actions pasted at {time}."
+msgstr[0] "{n} एक्शन {time} पर पेस्ट किया गया।"
+msgstr[1] "{n} एक्शन {time} पर पेस्ट किए गए।"
+
+#: fission180/animation_timeline_ui.py
+msgid "{n} action pasted reversed at {time}."
+msgid_plural "{n} actions pasted reversed at {time}."
+msgstr[0] "{n} एक्शन {time} पर उलटकर पेस्ट किया गया।"
+msgstr[1] "{n} एक्शन {time} पर उलटकर पेस्ट किए गए।"
+
+#: fission180/animation_timeline_ui.py
+msgid "{n} action takes {percent} % of the time it took."
+msgid_plural "{n} actions take {percent} % of the time they took."
+msgstr[0] "{n} एक्शन अब पहले के समय का {percent}% लेता है।"
+msgstr[1] "{n} एक्शन अब पहले के समय का {percent}% लेते हैं।"
+
+#: fission180/animation_timeline_ui.py
+msgid "{start} to the end"
+msgstr "{start} से अंत तक"
+
+#: fission180/animation_timeline_ui.py
+msgid "{start} to {end}"
+msgstr "{start} से {end} तक"
+
+#: fission180/animation_ui.py
+msgid "A text note pinned to a point of a component, shown from the playhead on"
+msgstr "कंपोनेंट के किसी पॉइंट पर पिन किया हुआ टेक्स्ट नोट, जो प्लेहेड से आगे दिखता है"
+
+#: fission180/animation_ui.py
+msgid "Add a storyboard: a clean one, or one that starts where the previous one ends"
+msgstr "स्टोरीबोर्ड जोड़ें: क्लीन, या ऐसा जो पिछले के अंत से शुरू हो"
+
+#: fission180/animation_ui.py
+#: fission180/ribbon_ui.py
+msgid "Animation"
+msgstr "एनिमेशन"
+
+#: fission180/animation_ui.py
+msgid "In the headset your head is the view, so nothing of it is recorded: View actions are made in Fission's window on a PC."
+msgstr "हेडसेट में आपका सिर ही व्यू है, इसलिए उसका कुछ भी रिकॉर्ड नहीं होता: “व्यू” एक्शन PC पर Fission की विंडो में बनाए जाते हैं।"
+
+#: fission180/animation_ui.py
+msgid "In the scratch zone: the storyboard starts with that shown / hidden."
+msgstr "स्क्रैच ज़ोन में: स्टोरीबोर्ड इसी के दिखने / छिपने के साथ शुरू होता है।"
+
+#: fission180/animation_ui.py
+msgid "Its button is on the animation's timeline: X on the left controller."
+msgstr "इसका बटन एनिमेशन की टाइमलाइन पर है: बाएँ कंट्रोलर पर X दबाएँ।"
+
+#: fission180/animation_ui.py
+msgid "Move or turn components; past the scratch zone it is recorded at the playhead"
+msgstr "कंपोनेंट को मूव करें या घुमाएँ; स्क्रैच ज़ोन के आगे यह प्लेहेड पर रिकॉर्ड होता है"
+
+#: fission180/animation_ui.py
+msgid "Move the components apart, and the parts of every subassembly too"
+msgstr "कंपोनेंट को एक-दूसरे से दूर करें, और हर सबअसेंबली के पार्ट को भी"
+
+#: fission180/animation_ui.py
+msgid "Move the components of the selected assembly apart (subassemblies stay whole)"
+msgstr "चुनी हुई असेंबली के कंपोनेंट को एक-दूसरे से दूर करें (सबअसेंबली पूरी रहती हैं)"
+
+#: fission180/animation_ui.py
+msgid "Nothing more of the animation to undo. The next step back is the design's (\"{step}\"): go to the Design workspace to undo it."
+msgstr "एनिमेशन में पूर्ववत करने के लिए और कुछ नहीं है। इससे पिछला चरण डिज़ाइन का है (“{step}”): उसे पूर्ववत करने के लिए “डिज़ाइन” वर्कस्पेस में जाएँ।"
+
+#: fission180/animation_ui.py
+msgid "Nothing to change: already that way at this time."
+msgstr "बदलने के लिए कुछ नहीं है: इस समय पर पहले से ऐसा ही है।"
+
+#: fission180/animation_ui.py
+msgid "On: view changes are recorded as View actions. Off: nothing of the view is recorded"
+msgstr "चालू: व्यू के बदलाव “व्यू” एक्शन के रूप में रिकॉर्ड होते हैं। बंद: व्यू का कुछ भी रिकॉर्ड नहीं होता"
+
+#: fission180/animation_ui.py
+msgid "Open a design first: the Animation workspace works on a design."
+msgstr "पहले कोई डिज़ाइन खोलें: “एनिमेशन” वर्कस्पेस डिज़ाइन पर काम करता है।"
+
+#: fission180/animation_ui.py
+msgid "Pick components and the axis each explodes along"
+msgstr "कंपोनेंट चुनें और वह एक्सिस भी, जिस पर हर एक एक्सप्लोड होगा"
+
+#: fission180/animation_ui.py
+msgid "Play Storyboard"
+msgstr "स्टोरीबोर्ड चलाएँ"
+
+#: fission180/animation_ui.py
+msgid "Play the storyboard from the playhead, or pause it"
+msgstr "स्टोरीबोर्ड को प्लेहेड से चलाएँ, या पॉज़ करें"
+
+#: fission180/animation_ui.py
+msgid "Save the storyboard (or all of them) as a video file"
+msgstr "स्टोरीबोर्ड (या सभी) को वीडियो फ़ाइल के रूप में सेव करें"
+
+#: fission180/animation_ui.py
+msgid "Select the components to send home first (click them in the view or in the browser), then Restore Home."
+msgstr "पहले होम पोज़ीशन पर लाने के लिए कंपोनेंट चुनें (व्यू या ब्राउज़र में उन पर क्लिक करें), फिर “होम पोज़ीशन पर लाएँ” पर क्लिक करें।"
+
+#: fission180/animation_ui.py
+msgid "Select the components to show or hide first (click them in the view or in the browser), then Show/Hide."
+msgstr "पहले दिखाने या छिपाने के लिए कंपोनेंट चुनें (व्यू या ब्राउज़र में उन पर क्लिक करें), फिर “दिखाएँ/छिपाएँ” पर क्लिक करें।"
+
+#: fission180/animation_ui.py
+msgid "Send the selected components back to where the design has them"
+msgstr "चुने हुए कंपोनेंट को वहाँ वापस भेजें जहाँ वे डिज़ाइन में हैं"
+
+#: fission180/animation_ui.py
+msgid "Show or hide the selected components at the playhead"
+msgstr "चुने हुए कंपोनेंट को प्लेहेड पर दिखाएँ या छिपाएँ"
+
+#: fission180/animation_ui.py
+msgid "Switch to the Animation workspace: exploded views and assembly animations"
+msgstr "“एनिमेशन” वर्कस्पेस पर जाएँ: एक्सप्लोडेड व्यू और असेंबली एनिमेशन"
+
+#: fission180/animation_ui.py
+msgid "There is nothing to play yet: move the playhead past 0 and transform or explode a component."
+msgstr "अभी चलाने के लिए कुछ नहीं है: प्लेहेड को 0 से आगे ले जाएँ और किसी कंपोनेंट को ट्रांसफ़ॉर्म या एक्सप्लोड करें।"
+
+#: fission180/animation_ui.py
+msgid "View is off: orbit, pan and zoom freely, nothing is recorded."
+msgstr "“व्यू” बंद है: बेझिझक ऑर्बिट, पैन और ज़ूम करें, कुछ भी रिकॉर्ड नहीं होता।"
+
+#: fission180/animation_ui.py
+msgid "View is on: changes of the view are recorded as View actions (past the scratch zone)."
+msgstr "“व्यू” चालू है: व्यू के बदलाव “व्यू” एक्शन के रूप में रिकॉर्ड होते हैं (स्क्रैच ज़ोन के आगे)।"
+
+#: fission180/animation_ui.py
+msgid "X on the left controller shows the animation's timeline: Play, the playhead and the storyboards."
+msgstr "बाएँ कंट्रोलर का X बटन एनिमेशन की टाइमलाइन दिखाता है: “चलाएँ”, प्लेहेड और स्टोरीबोर्ड।"
+
+#: fission180/animation_ui.py
+msgid "{components} back home (in the scratch zone: the storyboard starts that way)."
+msgstr "होम पोज़ीशन पर वापस: {components} (स्क्रैच ज़ोन में: स्टोरीबोर्ड इसी तरह शुरू होता है)।"
+
+#: fission180/animation_ui.py
+msgid "{components} back home."
+msgstr "होम पोज़ीशन पर वापस: {components}।"
+
+#: fission180/animation_ui.py
+msgid "{n} action of deleted components left out (Undo the deletion to get them back; the next change drops them for good)."
+msgid_plural "{n} actions of deleted components left out (Undo the deletion to get them back; the next change drops them for good)."
+msgstr[0] "हटाए गए कंपोनेंट का {n} एक्शन छोड़ा गया (उसे वापस पाने के लिए हटाना पूर्ववत करें; अगला बदलाव उसे हमेशा के लिए हटा देता है)।"
+msgstr[1] "हटाए गए कंपोनेंट के {n} एक्शन छोड़े गए (उन्हें वापस पाने के लिए हटाना पूर्ववत करें; अगला बदलाव उन्हें हमेशा के लिए हटा देता है)।"
+
+#: fission180/animation_ui.py
+msgid "{n} component made: select it and animate."
+msgid_plural "{n} components made: select them and animate."
+msgstr[0] "{n} कंपोनेंट बनाया गया: उसे चुनें और एनिमेट करें।"
+msgstr[1] "{n} कंपोनेंट बनाए गए: उन्हें चुनें और एनिमेट करें।"
+
+#: fission180/animation_ui.py
+msgid "{n} visibility action at {time}."
+msgid_plural "{n} visibility actions at {time}."
+msgstr[0] "{time} पर {n} विज़िबिलिटी एक्शन।"
+msgstr[1] "{time} पर {n} विज़िबिलिटी एक्शन।"
+
+#: fission180/animation_video.py
+msgid "A folder of numbered pictures"
+msgstr "नंबर वाली इमेज का फ़ोल्डर"
+
+#: fission180/animation_video.py
+msgid "A video is being published already: wait for it or cancel it."
+msgstr "एक वीडियो पहले से पब्लिश हो रहा है: उसका इंतज़ार करें या उसे रद्द करें।"
+
+#: fission180/animation_video.py
+msgid "An MP4 can be at most {width} x {height} pixels (larger ones do not play in Windows' players): make it smaller, or choose AVI or PNG."
+msgstr "MP4 का साइज़ अधिकतम {width} x {height} पिक्सेल हो सकता है (इससे बड़े वीडियो Windows के प्लेयर में नहीं चलते): उसे छोटा करें, या AVI या PNG चुनें।"
+
+#: fission180/animation_video.py
+msgid "AVI video (Motion JPEG)"
+msgstr "AVI वीडियो (Motion JPEG)"
+
+#: fission180/animation_video.py
+msgid "Choose a file type."
+msgstr "फ़ाइल का प्रकार चुनें।"
+
+#: fission180/animation_video.py
+msgid "Choose AVI instead."
+msgstr "इसकी जगह AVI चुनें।"
+
+#: fission180/animation_video.py
+msgid "Choose between 1 and 120 frames a second."
+msgstr "1 से 120 फ़्रेम प्रति सेकंड के बीच चुनें।"
+
+#: fission180/animation_video.py
+msgid "could not start"
+msgstr "शुरू नहीं हो सका"
+
+#: fission180/animation_video.py
+msgid "Fission 180 writes the video itself: MP4 (H.264) and AVI need nothing installed."
+msgstr "वीडियो Fission 180 खुद लिखता है: MP4 (H.264) और AVI के लिए कुछ इंस्टॉल नहीं करना पड़ता।"
+
+#: fission180/animation_video.py
+msgid "frame {number} could not be made a JPEG"
+msgstr "फ़्रेम {number} को JPEG नहीं बनाया जा सका"
+
+#: fission180/animation_video.py
+msgid "frame {number} could not be written"
+msgstr "फ़्रेम {number} को लिखा नहीं जा सका"
+
+#: fission180/animation_video.py
+msgid "MP4 needs the numpy module of FreeCAD's Python, which is missing here ({error})."
+msgstr "MP4 के लिए FreeCAD के Python का numpy मॉड्यूल चाहिए, जो यहाँ नहीं है ({error})।"
+
+#: fission180/animation_video.py
+msgid "MP4 video (H.264)"
+msgstr "MP4 वीडियो (H.264)"
+
+#: fission180/animation_video.py
+msgid "no view"
+msgstr "कोई व्यू नहीं"
+
+#: fission180/animation_video.py
+msgid "PNG images (one per frame)"
+msgstr "PNG इमेज (हर फ़्रेम की एक)"
+
+#: fission180/animation_video.py
+msgid "Publishing a video needs the program's window: it renders the 3D view."
+msgstr "वीडियो पब्लिश करने के लिए प्रोग्राम की विंडो चाहिए: इसमें 3D व्यू रेंडर होता है।"
+
+#: fission180/animation_video.py
+msgid "Say where to save the video (Save As)."
+msgstr "बताएँ कि वीडियो कहाँ सेव करना है (“इस रूप में सेव करें”)।"
+
+#: fission180/animation_video.py
+msgid "That folder cannot be written to: choose another place to save the video."
+msgstr "उस फ़ोल्डर में लिखा नहीं जा सकता: वीडियो सेव करने के लिए कोई दूसरी जगह चुनें।"
+
+#: fission180/animation_video.py
+msgid "the 3D view gave no picture for frame {number}"
+msgstr "फ़्रेम {number} के लिए 3D व्यू से कोई इमेज नहीं मिली"
+
+#: fission180/animation_video.py
+msgid "the design was closed"
+msgstr "डिज़ाइन बंद कर दिया गया"
+
+#: fission180/animation_video.py
+#: fission180/render_canvas.py
+#: fission180/render_panels.py
+msgid "The design's 3D view is not open."
+msgstr "डिज़ाइन का 3D व्यू खुला नहीं है।"
+
+#: fission180/animation_video.py
+msgid "The disk is full: free some space, or save the video in another place, and try again. Nothing was saved."
+msgstr "डिस्क भर गई है: कुछ जगह खाली करें या वीडियो कहीं और सेव करें, और फिर से कोशिश करें। कुछ भी सेव नहीं हुआ।"
+
+#: fission180/animation_video.py
+#: fission180/render.py
+#: fission180/render_turntable.py
+msgid "The folder \"{folder}\" cannot be written to."
+msgstr "फ़ोल्डर “{folder}” में लिखा नहीं जा सकता।"
+
+#: fission180/animation_video.py
+#: fission180/render.py
+#: fission180/render_turntable.py
+msgid "The folder \"{folder}\" does not exist."
+msgstr "फ़ोल्डर “{folder}” मौजूद नहीं है।"
+
+#: fission180/animation_video.py
+msgid "The video could not be written ({reason}). Nothing was saved."
+msgstr "वीडियो लिखा नहीं जा सका ({reason})। कुछ भी सेव नहीं हुआ।"
+
+#: fission180/animation_video.py
+msgid "The video could not be written: {error}"
+msgstr "वीडियो लिखा नहीं जा सका: {error}"
+
+#: fission180/animation_video.py
+msgid "The video's size must be between 16 and 8192 pixels a side."
+msgstr "वीडियो की चौड़ाई और ऊँचाई 16 से 8192 पिक्सेल के बीच होनी चाहिए।"
+
+#: fission180/animation_video.py
+msgid "There is nothing to publish: the storyboard has no action yet. Move the playhead past 0 and transform or explode a component first."
+msgstr "पब्लिश करने के लिए कुछ नहीं है: स्टोरीबोर्ड में अभी कोई एक्शन नहीं है। पहले प्लेहेड को 0 से आगे ले जाएँ और किसी कंपोनेंट को ट्रांसफ़ॉर्म या एक्सप्लोड करें।"
+
+#: fission180/animation_video.py
+msgid "Written by Fission 180 itself, nothing to install: plays in Windows' Media Player and Photos, phones, browsers and VLC (at most {width} x {height} pixels)"
+msgstr "Fission 180 खुद लिखता है, कुछ इंस्टॉल नहीं करना पड़ता: Windows के Media Player और Photos, फ़ोन, ब्राउज़र और VLC में चलता है (अधिकतम {width} x {height} पिक्सेल)"
+
+#: fission180/animation_video.py
+msgid "Written by Fission 180 itself: plays in VLC, mpv and Windows' players"
+msgstr "Fission 180 खुद लिखता है: VLC, mpv और Windows के प्लेयर में चलता है"
+
+#: fission180/animation_video_core.py
+msgid "A frame is not a JPEG picture."
+msgstr "एक फ़्रेम JPEG इमेज नहीं है।"
+
+#: fission180/animation_video_core.py
+msgid "A video needs a width and a height."
+msgstr "वीडियो को चौड़ाई और ऊँचाई चाहिए।"
+
+#: fission180/animation_video_core.py
+#: fission180/mp4_h264_core.py
+msgid "A video needs at least one frame a second."
+msgstr "वीडियो में हर सेकंड कम से कम एक फ़्रेम होना चाहिए।"
+
+#: fission180/animation_video_core.py
+#: fission180/mp4_h264_core.py
+msgid "The video is already finished."
+msgstr "वीडियो पहले ही पूरा हो चुका है।"
+
+#: fission180/animation_video_core.py
+msgid "{path} is not an AVI file."
+msgstr "{path} AVI फ़ाइल नहीं है।"
+
+#: fission180/component_colors_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_ui.py
+msgid "Component Color Swatch"
+msgstr "कंपोनेंट कलर स्वॉच"
+
+#: fission180/component_colors_ui.py
+msgid "Component Color Swatch is on. This design has no components yet: the colour marks show in the browser and the timeline once it has one (ASSEMBLE > New Component)."
+msgstr "“कंपोनेंट कलर स्वॉच” चालू है। इस डिज़ाइन में अभी कोई कंपोनेंट नहीं है: कोई कंपोनेंट बनते ही रंग के निशान ब्राउज़र और टाइमलाइन में दिखने लगते हैं (असेंबल > नया कंपोनेंट)।"
+
+#: fission180/component_colors_ui.py
+msgid "Component colours are off. Turn on INSPECT > Display Component Colors (Shift+N) or Component Color Swatch first."
+msgstr "कंपोनेंट के रंग बंद हैं। पहले जाँचें > कंपोनेंट के रंग दिखाएँ (Shift+N) या “कंपोनेंट कलर स्वॉच” चालू करें।"
+
+#: fission180/component_colors_ui.py
+#: fission180/ribbon_config.py
+msgid "Display Component Colors"
+msgstr "कंपोनेंट के रंग दिखाएँ"
+
+#: fission180/component_colors_ui.py
+msgid "Draw every component in a colour of its own (again: back to normal)"
+msgstr "हर कंपोनेंट को उसके अपने रंग में दिखाएँ (दोबारा: वापस सामान्य)"
+
+#: fission180/component_colors_ui.py
+msgid "Give the selected component the next colour"
+msgstr "चुने हुए कंपोनेंट को अगला रंग दें"
+
+#: fission180/component_colors_ui.py
+msgid "Mark each component's colour on its browser row and its timeline steps (again: hide the marks)"
+msgstr "हर कंपोनेंट का रंग उसकी ब्राउज़र रो और टाइमलाइन के चरणों पर दिखाएँ (दोबारा: निशान छिपाएँ)"
+
+#: fission180/component_colors_ui.py
+msgid "Right-click a component in the browser and choose Cycle Component Color."
+msgstr "ब्राउज़र में किसी कंपोनेंट पर राइट-क्लिक करें और “कंपोनेंट का रंग बदलें” चुनें।"
+
+#: fission180/component_move.py
+msgid "Pick a component."
+msgstr "कोई कंपोनेंट चुनें।"
+
+#: fission180/component_move.py
+#: fission180/component_move_ui.py
+msgid "Select the components to move."
+msgstr "मूव करने के लिए कंपोनेंट चुनें।"
+
+#: fission180/component_move.py
+msgid "{part} is a copy placed by {pattern}: edit the pattern to move it, or move the original."
+msgstr "“{part}” एक कॉपी है जिसे “{pattern}” ने रखा है: उसे मूव करने के लिए पैटर्न एडिट करें, या मूल को मूव करें।"
+
+#: fission180/component_move.py
+msgid "{part} is part of {copy}, which a pattern places: move it in the original (every copy follows)."
+msgstr "“{part}”, “{copy}” का हिस्सा है, जिसे एक पैटर्न ने रखा है: उसे मूल में मूव करें (हर कॉपी उसी के साथ बदलती है)।"
+
+#: fission180/component_move.py
+msgid "{part} is part of {copy}, which a pattern places: move {original} in the original (every copy follows)."
+msgstr "“{part}”, “{copy}” का हिस्सा है, जिसे एक पैटर्न ने रखा है: मूल में “{original}” को मूव करें (हर कॉपी उसी के साथ बदलती है)।"
+
+#: fission180/component_move.py
+msgid "{part} is part of {linked}, which is linked to another design: move {linked} as a whole, or open that design to move it there."
+msgstr "“{part}”, “{linked}” का हिस्सा है, जो दूसरे डिज़ाइन से लिंक है: पूरे “{linked}” को मूव करें, या वहाँ मूव करने के लिए वह डिज़ाइन खोलें।"
+
+#: fission180/component_move_ui.py
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+msgid "Capture Position"
+msgstr "पोज़ीशन कैप्चर करें"
+
+#: fission180/component_move_ui.py
+#: fission180/move_ui.py
+msgid "Pick a point: a corner, an edge or a round edge's centre."
+msgstr "एक पॉइंट चुनें: कोना, एज या गोल एज का सेंटर।"
+
+#: fission180/component_move_ui.py
+#: fission180/move_ui.py
+msgid "Pick an axis: an origin axis, a straight edge or a round edge or face."
+msgstr "एक एक्सिस चुनें: ओरिजिन एक्सिस, सीधी एज, या गोल एज या फ़ेस।"
+
+#: fission180/component_move_ui.py
+msgid "Record the move in the timeline (a Move step you can edit and roll back); off, the component just stands where you put it"
+msgstr "मूव को टाइमलाइन में रिकॉर्ड करें (“मूव” चरण, जिसे एडिट और रोलबैक किया जा सकता है); बंद हो तो कंपोनेंट बस वहीं रहता है जहाँ आप उसे रखते हैं"
+
+#: fission180/component_move_ui.py
+msgid "That body is in no component. Pick a component, or set Move Object to Bodies to move the body."
+msgstr "वह बॉडी किसी कंपोनेंट में नहीं है। कोई कंपोनेंट चुनें, या बॉडी को मूव करने के लिए “क्या मूव करें” में “बॉडी” चुनें।"
+
+#: fission180/component_move_ui.py
+msgid "{step} cancelled: the copy was removed."
+msgstr "{step} रद्द किया गया: कॉपी को निकाल दिया गया।"
+
+#: fission180/component_pattern.py
+msgid "A pattern of components can be rectangular, circular or on a path."
+msgstr "कंपोनेंट का पैटर्न रेक्टेंगुलर, सर्कुलर या पाथ पर हो सकता है।"
+
+#: fission180/component_pattern.py
+msgid "Select one component: each component gets its own mirror."
+msgstr "एक ही कंपोनेंट चुनें: हर कंपोनेंट का अपना मिरर होता है।"
+
+#: fission180/component_pattern.py
+msgid "Select one component: each component gets its own pattern."
+msgstr "एक ही कंपोनेंट चुनें: हर कंपोनेंट का अपना पैटर्न होता है।"
+
+#: fission180/component_pattern.py
+msgid "Select the component to mirror."
+msgstr "मिरर करने के लिए कंपोनेंट चुनें।"
+
+#: fission180/component_pattern.py
+msgid "Select the component to pattern."
+msgstr "पैटर्न बनाने के लिए कंपोनेंट चुनें।"
+
+#: fission180/component_pattern.py
+#: fission180/pattern.py
+msgid "Select the mirror plane: a plane or a flat face."
+msgstr "मिरर प्लेन चुनें: कोई प्लेन या सपाट फ़ेस।"
+
+#: fission180/component_pattern.py
+msgid "The component it repeated was deleted; its copies stay as they are. Delete this step, or undo the delete."
+msgstr "यह जिस कंपोनेंट को दोहराता था उसे हटा दिया गया; उसकी कॉपी जैसी हैं वैसी ही रहती हैं। यह चरण हटाएँ, या हटाना पूर्ववत करें।"
+
+#: fission180/component_pattern.py
+msgid "{component} has no body to repeat yet."
+msgstr "“{component}” में अभी दोहराने के लिए कोई बॉडी नहीं है।"
+
+#: fission180/component_pattern.py
+msgid "{part} is a copy of {original}: pattern the original component."
+msgstr "“{part}”, “{original}” की कॉपी है: मूल कंपोनेंट का पैटर्न बनाएँ।"
+
+#: fission180/component_pattern.py
+msgid "{part} is part of a copy: mirror the original's {original}."
+msgstr "“{part}” एक कॉपी का हिस्सा है: मूल के “{original}” को मिरर करें।"
+
+#: fission180/component_pattern.py
+msgid "{part} is part of a copy: pattern the original's {original}."
+msgstr "“{part}” एक कॉपी का हिस्सा है: मूल के “{original}” का पैटर्न बनाएँ।"
+
+#: fission180/component_pattern.py
+msgid "{part} is part of {linked}, which is linked to another design: mirror the whole {linked}."
+msgstr "“{part}”, “{linked}” का हिस्सा है, जो दूसरे डिज़ाइन से लिंक है: पूरे “{linked}” को मिरर करें।"
+
+#: fission180/component_pattern.py
+msgid "{part} is part of {linked}, which is linked to another design: pattern the whole {linked}."
+msgstr "“{part}”, “{linked}” का हिस्सा है, जो दूसरे डिज़ाइन से लिंक है: पूरे “{linked}” का पैटर्न बनाएँ।"
+
+#: fission180/components.py
+msgid "Delete {component}"
+msgstr "“{component}” को हटाएँ"
+
+#: fission180/components.py
+msgid "it is a copy that follows {body} itself, so {body} cannot follow it back; use the original"
+msgstr "यह ऐसी कॉपी है जो खुद “{body}” के साथ बदलती है, इसलिए “{body}” उलटकर इस पर निर्भर नहीं हो सकती; मूल इस्तेमाल करें"
+
+#: fission180/components.py
+msgid "step"
+msgstr "चरण"
+
+#: fission180/components.py
+msgid "The new body {body} is in the design, beside the body it was made from (not in the active component {active})."
+msgstr "नई बॉडी “{body}” डिज़ाइन में है, उस बॉडी के पास जिससे वह बनी (एक्टिव कंपोनेंट “{active}” में नहीं)।"
+
+#: fission180/components.py
+msgid "The new body {body} is in {component}, beside the body it was made from (not in the active component {active})."
+msgstr "नई बॉडी “{body}” कंपोनेंट “{component}” में है, उस बॉडी के पास जिससे वह बनी (एक्टिव कंपोनेंट “{active}” में नहीं)।"
+
+#: fission180/components.py
+msgid "{body} is in the design, not in the active component {active}: the {step} changes it there."
+msgstr "“{body}” खुद डिज़ाइन में है, एक्टिव कंपोनेंट “{active}” में नहीं: {step} उसे वहीं बदलता है।"
+
+#: fission180/components.py
+msgid "{body} is in {component}, not in the active component {active}: the {step} changes it there."
+msgstr "“{body}” कंपोनेंट “{component}” में है, एक्टिव कंपोनेंट “{active}” में नहीं: {step} उसे वहीं बदलता है।"
+
+#: fission180/components.py
+msgid "{component} cannot go into itself: pick another component."
+msgstr "“{component}” खुद अपने अंदर नहीं जा सकता: कोई दूसरा कंपोनेंट चुनें।"
+
+#: fission180/components.py
+msgid "{component} is a linked copy: what is in it follows the original. Do this on the original, or use Paste New for a copy of its own."
+msgstr "“{component}” लिंक की हुई कॉपी है: उसके अंदर की चीज़ें मूल के साथ बदलती हैं। यह काम मूल पर करें, या अलग कॉपी के लिए “नया पेस्ट करें” इस्तेमाल करें।"
+
+#: fission180/components.py
+msgid "{component} is a linked copy: what is in it follows the original. Paste into the original."
+msgstr "“{component}” लिंक की हुई कॉपी है: उसके अंदर की चीज़ें मूल के साथ बदलती हैं। मूल में पेस्ट करें।"
+
+#: fission180/components.py
+msgid "{component} is edited in place: what is in it belongs to its own design, so {part} cannot go in or out."
+msgstr "“{component}” को यहीं एडिट किया जा रहा है: उसके अंदर की चीज़ें उसके अपने डिज़ाइन की हैं, इसलिए “{part}” उसमें न जा सकता है, न उससे निकल सकता है।"
+
+#: fission180/components.py
+#: fission180/components_ui.py
+msgid "{design} (root)"
+msgstr "{design} (रूट)"
+
+#: fission180/components.py
+msgid "{part} has a copy of {component} in it, or takes a shape from it, so it cannot go into it."
+msgstr "“{part}” में “{component}” की कॉपी है, या वह उससे कोई शेप लेता है, इसलिए वह उसके अंदर नहीं जा सकता।"
+
+#: fission180/components_ui.py
+msgid "Activate Component"
+msgstr "कंपोनेंट एक्टिवेट करें"
+
+#: fission180/components_ui.py
+msgid "Click the bodies (in the window or the browser)."
+msgstr "बॉडी पर क्लिक करें (विंडो या ब्राउज़र में)।"
+
+#: fission180/components_ui.py
+msgid "Create a component: a container for bodies, sketches and more components"
+msgstr "कंपोनेंट बनाएँ: बॉडी, स्केच और दूसरे कंपोनेंट रखने के लिए"
+
+#: fission180/components_ui.py
+msgid "Delete {components}"
+msgstr "{components} को हटाएँ"
+
+#: fission180/components_ui.py
+msgid "External"
+msgstr "बाहरी"
+
+#: fission180/components_ui.py
+msgid "External: a component saved as a design of its own that this design refers to. Not built: Fission 180 keeps one design per file. Make the component Internal; to use a part in several designs, save it as a design of its own and bring it in with INSERT > Insert into Current Design (it comes in linked; Break Link to change it here)."
+msgstr "बाहरी: ऐसा कंपोनेंट जो अपने अलग डिज़ाइन के रूप में सेव होता है और जिसका यह डिज़ाइन रेफ़रेंस लेता है। यह सुविधा अभी नहीं बनी है: Fission 180 एक फ़ाइल में एक डिज़ाइन रखता है। कंपोनेंट को “भीतरी” बनाएँ; किसी पार्ट को कई डिज़ाइन में इस्तेमाल करने के लिए उसे अलग डिज़ाइन के रूप में सेव करें और डालें > मौजूदा डिज़ाइन में डालें से लाएँ (वह लिंक होकर आता है; यहाँ बदलने के लिए “लिंक तोड़ें”)।"
+
+#: fission180/components_ui.py
+msgid "From Bodies"
+msgstr "बॉडी से"
+
+#: fission180/components_ui.py
+msgid "Internal"
+msgstr "भीतरी"
+
+#: fission180/components_ui.py
+msgid "Into"
+msgstr "किसमें"
+
+#: fission180/components_ui.py
+msgid "Make the selected component the active one (new work goes there)"
+msgstr "चुने हुए कंपोनेंट को एक्टिव बनाएँ (नया काम उसी में जाता है)"
+
+#: fission180/components_ui.py
+msgid "Move the selected bodies or components into another component"
+msgstr "चुनी हुई बॉडी या कंपोनेंट को दूसरे कंपोनेंट में ले जाएँ"
+
+#: fission180/components_ui.py
+msgid "Move to the root"
+msgstr "रूट में ले जाएँ"
+
+#: fission180/components_ui.py
+msgid "Move to {component}"
+msgstr "“{component}” में ले जाएँ"
+
+#: fission180/components_ui.py
+msgid "Moving"
+msgstr "क्या मूव करें"
+
+#: fission180/components_ui.py
+msgid "Parent"
+msgstr "पैरेंट"
+
+#: fission180/components_ui.py
+msgid "Pick one or more bodies first (in the browser or the window)."
+msgstr "पहले एक या ज़्यादा बॉडी चुनें (ब्राउज़र या विंडो में)।"
+
+#: fission180/components_ui.py
+msgid "Put each selected body into a component of its own"
+msgstr "चुनी हुई हर बॉडी को उसके अपने कंपोनेंट में रखें"
+
+#: fission180/components_ui.py
+#: fission180/fillet_ui.py
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Rule"
+msgstr "रूल"
+
+#: fission180/components_ui.py
+msgid "Saved"
+msgstr "कहाँ सेव करें"
+
+#: fission180/components_ui.py
+msgid "Select a body or a component to isolate it."
+msgstr "आइसोलेट करने के लिए कोई बॉडी या कंपोनेंट चुनें।"
+
+#: fission180/components_ui.py
+msgid "Select a component (or a body in it) to activate it."
+msgstr "एक्टिवेट करने के लिए कोई कंपोनेंट (या उसकी कोई बॉडी) चुनें।"
+
+#: fission180/components_ui.py
+msgid "Select the bodies or components to move first."
+msgstr "पहले वे बॉडी या कंपोनेंट चुनें जिन्हें ले जाना है।"
+
+#: fission180/components_ui.py
+#: fission180/sheetmetal_bend_panel.py
+#: fission180/unfold_panel.py
+msgid "Sheet Metal"
+msgstr "शीट मेटल"
+
+#: fission180/components_ui.py
+msgid "Show again what Isolate hid"
+msgstr "“आइसोलेट करें” ने जो छिपाया था उसे फिर से दिखाएँ"
+
+#: fission180/components_ui.py
+msgid "Show only the selected body or component"
+msgstr "सिर्फ़ चुनी हुई बॉडी या कंपोनेंट दिखाएँ"
+
+#: fission180/components_ui.py
+#: fission180/generative_core.py
+#: fission180/generative_panels.py
+#: fission180/touchpad_core.py
+msgid "Standard"
+msgstr "स्टैंडर्ड"
+
+#: fission180/components_ui.py
+msgid "The component is kept inside this design."
+msgstr "कंपोनेंट इसी डिज़ाइन के अंदर रखा जाता है।"
+
+#: fission180/components_ui.py
+msgid "{n} body will move into the new component: {names}. Click a body to add or drop it."
+msgid_plural "{n} bodies will move into the new component: {names}. Click a body to add or drop it."
+msgstr[0] "{n} बॉडी नए कंपोनेंट में जाएगी: {names}। किसी बॉडी को जोड़ने या निकालने के लिए उस पर क्लिक करें।"
+msgstr[1] "{n} बॉडी नए कंपोनेंट में जाएँगी: {names}। किसी बॉडी को जोड़ने या निकालने के लिए उस पर क्लिक करें।"
+
+#: fission180/components_ui.py
+msgid "⚠ Click at least one body, or untick From Bodies."
+msgstr "⚠ कम से कम एक बॉडी पर क्लिक करें, या “बॉडी से” से टिक हटाएँ।"
+
+#: fission180/components_ui.py
+msgid "⚠ There is no component to move this into."
+msgstr "⚠ इसे ले जाने के लिए कोई कंपोनेंट नहीं है।"
+
+#: fission180/components_ui.py
+msgid "⚠ Type a name for the component."
+msgstr "⚠ कंपोनेंट का नाम लिखें।"
+
+#: fission180/hardware.py
+#: fission180/versions_ui.py
+msgid "Delete {name}"
+msgstr "“{name}” को हटाएँ"
+
+#: fission180/hardware.py
+msgid "No face of {body} there to make the hole in."
+msgstr "होल बनाने के लिए वहाँ “{body}” का कोई फ़ेस नहीं है।"
+
+#: fission180/hardware.py
+msgid "The face it was placed on is gone. Click a new place."
+msgstr "जिस फ़ेस पर इसे रखा गया था वह अब नहीं है। किसी नई जगह पर क्लिक करें।"
+
+#: fission180/hardware.py
+msgid "There is no flat face here to make the hole in. Untick Make the hole too, or click a flat face."
+msgstr "यहाँ होल बनाने के लिए कोई सपाट फ़ेस नहीं है। “होल भी बनाएँ” से टिक हटाएँ, या किसी सपाट फ़ेस पर क्लिक करें।"
+
+#: fission180/hardware.py
+msgid "{body} has no solid to make the hole in."
+msgstr "“{body}” में होल बनाने के लिए कोई सॉलिड नहीं है।"
+
+#: fission180/hardware_catalog.py
+msgid "A web address has no spaces."
+msgstr "वेब एड्रेस में स्पेस नहीं होता।"
+
+#: fission180/hardware_catalog.py
+msgid "Give the supplier's web address (https://...)."
+msgstr "सप्लायर का वेब एड्रेस दें (https://...)।"
+
+#: fission180/hardware_catalog.py
+msgid "Only a web address (https://...) can be opened."
+msgstr "सिर्फ़ वेब एड्रेस (https://...) खोला जा सकता है।"
+
+#: fission180/hardware_catalog.py
+msgid "The catalogue is the supplier's own website: find the part there, download its 3D model as STEP, then insert the file here."
+msgstr "कैटलॉग सप्लायर की अपनी वेबसाइट है: वहाँ पार्ट खोजें, उसका 3D मॉडल STEP में डाउनलोड करें, फिर वह फ़ाइल यहाँ डालें।"
+
+#: fission180/hardware_catalog.py
+msgid "{count} h ago"
+msgstr "{count} घंटे पहले"
+
+#: fission180/hardware_catalog.py
+msgid "{count} min ago"
+msgstr "{count} मिनट पहले"
+
+#: fission180/hardware_catalog_ui.py
+msgid "A part from a supplier's online catalogue (McMaster-Carr and others): open the supplier's website in your web browser, download the part as STEP, and insert the downloaded file as a component"
+msgstr "सप्लायर के ऑनलाइन कैटलॉग (McMaster-Carr और दूसरे) का पार्ट: सप्लायर की वेबसाइट अपने वेब ब्राउज़र में खोलें, पार्ट को STEP में डाउनलोड करें और डाउनलोड की हुई फ़ाइल को कंपोनेंट के रूप में डालें"
+
+#: fission180/hardware_catalog_ui.py
+msgid "A part number or what you look for (optional)"
+msgstr "पार्ट नंबर या जो आप खोज रहे हैं (वैकल्पिक)"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Add a supplier of your own: type its name and web address below"
+msgstr "अपना सप्लायर जोड़ें: नीचे उसका नाम और वेब एड्रेस लिखें"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Downloaded file"
+msgstr "डाउनलोड की हुई फ़ाइल"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Insert Catalogue Part"
+msgstr "कैटलॉग पार्ट डालें"
+
+#: fission180/hardware_catalog_ui.py
+#: fission180/ribbon_config.py
+msgid "Insert Catalogue Part..."
+msgstr "कैटलॉग पार्ट डालें..."
+
+#: fission180/hardware_catalog_ui.py
+msgid "Insert the file I downloaded"
+msgstr "मेरी डाउनलोड की हुई फ़ाइल डालें"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Inserted {part}."
+msgstr "“{part}” को डाला गया।"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Inserted, but not kept in My Library: {error}"
+msgstr "पार्ट डाला गया, लेकिन मेरी लाइब्रेरी में नहीं रखा गया: {error}"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Keep in My Library"
+msgstr "मेरी लाइब्रेरी में रखें"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Looking in {folder}"
+msgstr "{folder} में खोजा जा रहा है"
+
+#: fission180/hardware_catalog_ui.py
+msgid "No STEP or IGES file in {folder} yet."
+msgstr "{folder} में अभी कोई STEP या IGES फ़ाइल नहीं है।"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Open in my web browser"
+msgstr "मेरे वेब ब्राउज़र में खोलें"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Opened {address} in your web browser. Download the part as STEP; it shows up here."
+msgstr "{address} को आपके वेब ब्राउज़र में खोला गया। पार्ट को STEP में डाउनलोड करें; वह यहाँ दिखने लगेगा।"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Take this supplier off the list"
+msgstr "इस सप्लायर को सूची से निकालें"
+
+#: fission180/hardware_catalog_ui.py
+msgid "The part is there for your other designs too: INSERT > My Library"
+msgstr "पार्ट आपके दूसरे डिज़ाइन के लिए भी वहाँ रहता है: डालें > मेरी लाइब्रेरी"
+
+#: fission180/hardware_catalog_ui.py
+msgid "The supplier's name"
+msgstr "सप्लायर का नाम"
+
+#: fission180/hardware_catalog_ui.py
+msgid "The supplier's web address. Put {} where a part number or search words go"
+msgstr "सप्लायर का वेब एड्रेस। जहाँ पार्ट नंबर या खोज के शब्द आते हैं, वहाँ {} रखें"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Type the new supplier's name and web address, then + again."
+msgstr "नए सप्लायर का नाम और वेब एड्रेस लिखें, फिर दोबारा + पर क्लिक करें।"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Where in My Library: choose one or type a new one"
+msgstr "मेरी लाइब्रेरी में कहाँ: कोई श्रेणी चुनें या नई लिखें"
+
+#: fission180/hardware_catalog_ui.py
+msgid "{file} could not be inserted: {error}"
+msgstr "“{file}” को डाला नहीं जा सका: {error}"
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ Give the new supplier a name."
+msgstr "⚠ नए सप्लायर का नाम लिखें।"
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ No downloaded file yet. In the supplier's page download the part's 3D model as STEP, then pick it here (or Browse)."
+msgstr "⚠ अभी कोई डाउनलोड की हुई फ़ाइल नहीं है। सप्लायर के पेज से पार्ट का 3D मॉडल STEP में डाउनलोड करें, फिर उसे यहाँ चुनें (या “ब्राउज़ करें...” से)।"
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ Pick a STEP or IGES file (.step, .stp, .iges, .igs)."
+msgstr "⚠ STEP या IGES फ़ाइल चुनें (.step, .stp, .iges, .igs)।"
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ The last supplier stays: change its address instead."
+msgstr "⚠ आखिरी सप्लायर को निकाला नहीं जाता: इसकी जगह उसका एड्रेस बदलें।"
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ The web browser could not be started. Open {address} yourself."
+msgstr "⚠ वेब ब्राउज़र शुरू नहीं हो सका। {address} को खुद खोलें।"
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ There is already a supplier called {name}."
+msgstr "⚠ “{name}” नाम का सप्लायर पहले से मौजूद है।"
+
+#: fission180/hardware_core.py
+msgid "A countersunk head sits in its countersink: no washer goes under it. Put the washer at the end (On the screw: At the end)."
+msgstr "काउंटरसंक हेड अपने काउंटरसिंक में बैठता है: उसके नीचे वॉशर नहीं लगता। वॉशर को सिरे पर लगाएँ (“स्क्रू पर”: “सिरे पर”)।"
+
+#: fission180/hardware_core.py
+msgid "A countersunk screw's length counts its head: make it longer."
+msgstr "काउंटरसंक स्क्रू की लंबाई में उसका हेड भी गिना जाता है: उसे लंबा करें।"
+
+#: fission180/hardware_core.py
+msgid "A key with round ends cannot be shorter than it is wide."
+msgstr "गोल सिरों वाली शाफ़्ट कुंजी की लंबाई उसकी चौड़ाई से कम नहीं हो सकती।"
+
+#: fission180/hardware_core.py
+msgid "A nut or a washer goes onto a screw with a head."
+msgstr "नट या वॉशर हेड वाले स्क्रू पर लगता है।"
+
+#: fission180/hardware_core.py
+msgid "Ball Bearing"
+msgstr "बॉल बेयरिंग"
+
+#: fission180/hardware_core.py
+msgid "Ball bearing"
+msgstr "बॉल बेयरिंग"
+
+#: fission180/hardware_core.py
+msgid "Ball bearing, inch R series"
+msgstr "बॉल बेयरिंग, इंच R सीरीज़"
+
+#: fission180/hardware_core.py
+msgid "Button Head Screw"
+msgstr "बटन हेड स्क्रू"
+
+#: fission180/hardware_core.py
+msgid "Button head screw (ASME B18.3)"
+msgstr "बटन हेड स्क्रू (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Button head screw (ISO 7380)"
+msgstr "बटन हेड स्क्रू (ISO 7380)"
+
+#: fission180/hardware_core.py
+#: fission180/hole_ui.py
+msgctxt "how tight a screw sits in its hole"
+msgid "Close"
+msgstr "कसा हुआ"
+
+#: fission180/hardware_core.py
+msgid "Cone Point Set Screw"
+msgstr "कोन पॉइंट सेट स्क्रू"
+
+#: fission180/hardware_core.py
+msgid "Cone point set screw (ASME B18.3)"
+msgstr "कोन पॉइंट सेट स्क्रू (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Cone point set screw (ISO 4027)"
+msgstr "कोन पॉइंट सेट स्क्रू (ISO 4027)"
+
+#: fission180/hardware_core.py
+msgid "Countersunk Screw"
+msgstr "काउंटरसंक स्क्रू"
+
+#: fission180/hardware_core.py
+msgid "Countersunk screw (ISO 10642)"
+msgstr "काउंटरसंक स्क्रू (ISO 10642)"
+
+#: fission180/hardware_core.py
+msgid "Cup Point Set Screw"
+msgstr "कप पॉइंट सेट स्क्रू"
+
+#: fission180/hardware_core.py
+msgid "Cup point set screw (ASME B18.3)"
+msgstr "कप पॉइंट सेट स्क्रू (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Cup point set screw (ISO 4029)"
+msgstr "कप पॉइंट सेट स्क्रू (ISO 4029)"
+
+#: fission180/hardware_core.py
+msgid "Deep groove ball bearing (ISO 15)"
+msgstr "डीप ग्रूव बॉल बेयरिंग (ISO 15)"
+
+#: fission180/hardware_core.py
+msgid "Dog Point Set Screw"
+msgstr "डॉग पॉइंट सेट स्क्रू"
+
+#: fission180/hardware_core.py
+msgid "Dog point set screw (ISO 4028)"
+msgstr "डॉग पॉइंट सेट स्क्रू (ISO 4028)"
+
+#: fission180/hardware_core.py
+msgid "Dowel Pin"
+msgstr "डॉवेल पिन"
+
+#: fission180/hardware_core.py
+msgid "Dowel pin"
+msgstr "डॉवेल पिन"
+
+#: fission180/hardware_core.py
+msgid "Dowel pin (ASME B18.8.2)"
+msgstr "डॉवेल पिन (ASME B18.8.2)"
+
+#: fission180/hardware_core.py
+msgid "Dowel pin (ISO 2338)"
+msgstr "डॉवेल पिन (ISO 2338)"
+
+#: fission180/hardware_core.py
+msgid "External Retaining Ring"
+msgstr "बाहरी रिटेनिंग रिंग"
+
+#: fission180/hardware_core.py
+msgid "External retaining ring (ASME B18.27.1)"
+msgstr "बाहरी रिटेनिंग रिंग (ASME B18.27.1)"
+
+#: fission180/hardware_core.py
+msgid "External retaining ring (DIN 471)"
+msgstr "बाहरी रिटेनिंग रिंग (DIN 471)"
+
+#: fission180/hardware_core.py
+msgid "Flat Head Screw"
+msgstr "फ़्लैट हेड स्क्रू"
+
+#: fission180/hardware_core.py
+msgid "Flat head screw (ASME B18.3)"
+msgstr "फ़्लैट हेड स्क्रू (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Flat Point Set Screw"
+msgstr "फ़्लैट पॉइंट सेट स्क्रू"
+
+#: fission180/hardware_core.py
+msgid "Flat point set screw (ASME B18.3)"
+msgstr "फ़्लैट पॉइंट सेट स्क्रू (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Flat point set screw (ISO 4026)"
+msgstr "फ़्लैट पॉइंट सेट स्क्रू (ISO 4026)"
+
+#: fission180/hardware_core.py
+msgid "Flat Washer"
+msgstr "फ़्लैट वॉशर"
+
+#: fission180/hardware_core.py
+msgid "Flat Washer (SAE)"
+msgstr "फ़्लैट वॉशर (SAE)"
+
+#: fission180/hardware_core.py
+msgid "Flat Washer (USS)"
+msgstr "फ़्लैट वॉशर (USS)"
+
+#: fission180/hardware_core.py
+msgid "Flat washer, SAE (ASME B18.21.1)"
+msgstr "फ़्लैट वॉशर, SAE (ASME B18.21.1)"
+
+#: fission180/hardware_core.py
+msgid "Flat washer, USS (ASME B18.21.1)"
+msgstr "फ़्लैट वॉशर, USS (ASME B18.21.1)"
+
+#: fission180/hardware_core.py
+msgid "Half Dog Point Set Screw"
+msgstr "हाफ़ डॉग पॉइंट सेट स्क्रू"
+
+#: fission180/hardware_core.py
+msgid "Half dog point set screw (ASME B18.3)"
+msgstr "हाफ़ डॉग पॉइंट सेट स्क्रू (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Heat-Set Insert"
+msgstr "हीट-सेट इंसर्ट"
+
+#: fission180/hardware_core.py
+msgid "Heat-set insert"
+msgstr "हीट-सेट इंसर्ट"
+
+#: fission180/hardware_core.py
+msgid "Heat-set insert (3D printing)"
+msgstr "हीट-सेट इंसर्ट (3D प्रिंटिंग)"
+
+#: fission180/hardware_core.py
+msgid "Hex Cap Screw"
+msgstr "हेक्स कैप स्क्रू"
+
+#: fission180/hardware_core.py
+msgid "Hex cap screw (ASME B18.2.1)"
+msgstr "हेक्स कैप स्क्रू (ASME B18.2.1)"
+
+#: fission180/hardware_core.py
+msgid "Hex Head Screw"
+msgstr "हेक्स हेड स्क्रू"
+
+#: fission180/hardware_core.py
+msgid "Hex head screw (ISO 4017)"
+msgstr "हेक्स हेड स्क्रू (ISO 4017)"
+
+#: fission180/hardware_core.py
+msgid "Hex Nut"
+msgstr "हेक्स नट"
+
+#: fission180/hardware_core.py
+msgid "Hex nut (ASME B18.2.2)"
+msgstr "हेक्स नट (ASME B18.2.2)"
+
+#: fission180/hardware_core.py
+msgid "Hex nut (ISO 4032)"
+msgstr "हेक्स नट (ISO 4032)"
+
+#: fission180/hardware_core.py
+msgid "Hex Standoff"
+msgstr "हेक्स स्टैंडऑफ़"
+
+#: fission180/hardware_core.py
+msgid "Hex standoff, threaded through"
+msgstr "हेक्स स्टैंडऑफ़, आर-पार थ्रेड वाला"
+
+#: fission180/hardware_core.py
+msgid "Internal Retaining Ring"
+msgstr "भीतरी रिटेनिंग रिंग"
+
+#: fission180/hardware_core.py
+msgid "Internal retaining ring (ASME B18.27.1)"
+msgstr "भीतरी रिटेनिंग रिंग (ASME B18.27.1)"
+
+#: fission180/hardware_core.py
+msgid "Internal retaining ring (DIN 472)"
+msgstr "भीतरी रिटेनिंग रिंग (DIN 472)"
+
+#: fission180/hardware_core.py
+msgid "Jam Nut"
+msgstr "जैम नट"
+
+#: fission180/hardware_core.py
+msgid "Jam nut (ASME B18.2.2)"
+msgstr "जैम नट (ASME B18.2.2)"
+
+#: fission180/hardware_core.py
+msgctxt "the part between a shaft and its wheel"
+msgid "Key"
+msgstr "शाफ़्ट कुंजी"
+
+#: fission180/hardware_core.py
+#: fission180/hole_ui.py
+msgctxt "how tight a screw sits in its hole"
+msgid "Loose"
+msgstr "ढीला"
+
+#: fission180/hardware_core.py
+msgid "Low Head Cap Screw"
+msgstr "लो हेड कैप स्क्रू"
+
+#: fission180/hardware_core.py
+msgid "Low head socket cap screw (ASME B18.3)"
+msgstr "लो हेड सॉकेट कैप स्क्रू (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Low head socket cap screw (DIN 7984)"
+msgstr "लो हेड सॉकेट कैप स्क्रू (DIN 7984)"
+
+#: fission180/hardware_core.py
+msgid "Magnet"
+msgstr "मैग्नेट"
+
+#: fission180/hardware_core.py
+msgid "No thread is known for this size: untick Modeled threads."
+msgstr "इस साइज़ के लिए कोई थ्रेड मालूम नहीं है: “मॉडल किए हुए थ्रेड” से टिक हटाएँ।"
+
+#: fission180/hardware_core.py
+msgid "No {part} fits a {size} screw: pick another kind."
+msgstr "{size} स्क्रू पर कोई {part} फ़िट नहीं होता: दूसरा प्रकार चुनें।"
+
+#: fission180/hardware_core.py
+#: fission180/hole_ui.py
+msgctxt "how tight a screw sits in its hole"
+msgid "Normal"
+msgstr "सामान्य"
+
+#: fission180/hardware_core.py
+#: fission180/simulation_extras_ui.py
+msgid "Nut"
+msgstr "नट"
+
+#: fission180/hardware_core.py
+msgid "Nylon insert lock nut (ASME B18.16.6)"
+msgstr "नायलॉन इंसर्ट लॉक नट (ASME B18.16.6)"
+
+#: fission180/hardware_core.py
+msgid "Nylon insert lock nut (ISO 7040)"
+msgstr "नायलॉन इंसर्ट लॉक नट (ISO 7040)"
+
+#: fission180/hardware_core.py
+msgid "Nylon Lock Nut"
+msgstr "नायलॉन लॉक नट"
+
+#: fission180/hardware_core.py
+msgid "O-Ring"
+msgstr "O-रिंग"
+
+#: fission180/hardware_core.py
+msgid "O-ring"
+msgstr "O-रिंग"
+
+#: fission180/hardware_core.py
+msgid "O-ring, dash number (AS568)"
+msgstr "O-रिंग, डैश नंबर (AS568)"
+
+#: fission180/hardware_core.py
+msgid "O-ring, metric (inside x section)"
+msgstr "O-रिंग, मीट्रिक (भीतरी x सेक्शन)"
+
+#: fission180/hardware_core.py
+msgid "Only a nut or a washer goes onto a screw. Click a hole, a round edge or a face for a {part}."
+msgstr "स्क्रू पर सिर्फ़ नट या वॉशर लगता है। इसके लिए किसी होल, गोल एज या फ़ेस पर क्लिक करें: {part}।"
+
+#: fission180/hardware_core.py
+msgctxt "a bearing without seals"
+msgid "Open"
+msgstr "खुला"
+
+#: fission180/hardware_core.py
+msgid "Pan head screw, Phillips (ASME B18.6.3)"
+msgstr "पैन हेड स्क्रू, फ़िलिप्स (ASME B18.6.3)"
+
+#: fission180/hardware_core.py
+msgid "Pan head screw, Phillips (ISO 7045)"
+msgstr "पैन हेड स्क्रू, फ़िलिप्स (ISO 7045)"
+
+#: fission180/hardware_core.py
+msgid "Pan head screw, slotted (ASME B18.6.3)"
+msgstr "पैन हेड स्क्रू, स्लॉटेड (ASME B18.6.3)"
+
+#: fission180/hardware_core.py
+msgid "Pan head screw, slotted (ISO 1580)"
+msgstr "पैन हेड स्क्रू, स्लॉटेड (ISO 1580)"
+
+#: fission180/hardware_core.py
+msgid "Parallel key (DIN 6885 A)"
+msgstr "पैरेलल शाफ़्ट कुंजी (DIN 6885 A)"
+
+#: fission180/hardware_core.py
+msgid "Phillips Pan Head Screw"
+msgstr "फ़िलिप्स पैन हेड स्क्रू"
+
+#: fission180/hardware_core.py
+msgid "Plain washer (ISO 7089)"
+msgstr "प्लेन वॉशर (ISO 7089)"
+
+#: fission180/hardware_core.py
+msgid "Retaining ring"
+msgstr "रिटेनिंग रिंग"
+
+#: fission180/hardware_core.py
+msgid "Round magnet"
+msgstr "गोल मैग्नेट"
+
+#: fission180/hardware_core.py
+msgid "Round Spacer"
+msgstr "गोल स्पेसर"
+
+#: fission180/hardware_core.py
+msgid "Round spacer, unthreaded"
+msgstr "गोल स्पेसर, बिना थ्रेड का"
+
+#: fission180/hardware_core.py
+msgid "Screw"
+msgstr "स्क्रू"
+
+#: fission180/hardware_core.py
+msgid "Screw length"
+msgstr "स्क्रू की लंबाई"
+
+#: fission180/hardware_core.py
+msgid "Sealed (2RS)"
+msgstr "सील्ड (2RS)"
+
+#: fission180/hardware_core.py
+msgid "Set screw"
+msgstr "सेट स्क्रू"
+
+#: fission180/hardware_core.py
+msgid "Shielded (ZZ)"
+msgstr "शील्डेड (ZZ)"
+
+#: fission180/hardware_core.py
+msgid "Shoulder Screw"
+msgstr "शोल्डर स्क्रू"
+
+#: fission180/hardware_core.py
+msgid "Shoulder screw"
+msgstr "शोल्डर स्क्रू"
+
+#: fission180/hardware_core.py
+msgid "Shoulder screw (ASME B18.3)"
+msgstr "शोल्डर स्क्रू (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Shoulder screw (ISO 7379)"
+msgstr "शोल्डर स्क्रू (ISO 7379)"
+
+#: fission180/hardware_core.py
+msgid "Slotted Pan Head Screw"
+msgstr "स्लॉटेड पैन हेड स्क्रू"
+
+#: fission180/hardware_core.py
+msgid "Socket Head Cap Screw"
+msgstr "सॉकेट हेड कैप स्क्रू"
+
+#: fission180/hardware_core.py
+msgid "Socket head cap screw (ASME B18.3)"
+msgstr "सॉकेट हेड कैप स्क्रू (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Socket head cap screw (ISO 4762)"
+msgstr "सॉकेट हेड कैप स्क्रू (ISO 4762)"
+
+#: fission180/hardware_core.py
+msgid "Split Lock Washer"
+msgstr "स्प्लिट लॉक वॉशर"
+
+#: fission180/hardware_core.py
+msgid "Split lock washer (ASME B18.21.1)"
+msgstr "स्प्लिट लॉक वॉशर (ASME B18.21.1)"
+
+#: fission180/hardware_core.py
+msgid "Split lock washer (DIN 127)"
+msgstr "स्प्लिट लॉक वॉशर (DIN 127)"
+
+#: fission180/hardware_core.py
+msgid "Square key (ASME B17.1)"
+msgstr "चौकोर शाफ़्ट कुंजी (ASME B17.1)"
+
+#: fission180/hardware_core.py
+msgid "Standoff / spacer"
+msgstr "स्टैंडऑफ़ / स्पेसर"
+
+#: fission180/hardware_core.py
+msgid "That pin is too short: make it longer."
+msgstr "यह पिन बहुत छोटी है: उसे लंबा करें।"
+
+#: fission180/hardware_core.py
+msgid "That set screw is too short for its point: make it longer."
+msgstr "यह सेट स्क्रू अपनी नोक के लिए बहुत छोटा है: उसे लंबा करें।"
+
+#: fission180/hardware_core.py
+msgid "The fit must be Close, Normal or Loose."
+msgstr "फ़िट “कसा हुआ”, “सामान्य” या “ढीला” होना चाहिए।"
+
+#: fission180/hardware_core.py
+msgid "The hole depth must be Through All or Screw length."
+msgstr "होल की गहराई “सबके आर-पार” या “स्क्रू की लंबाई” होनी चाहिए।"
+
+#: fission180/hardware_core.py
+msgid "The length must be more than 0."
+msgstr "लंबाई 0 से ज़्यादा होनी चाहिए।"
+
+#: fission180/hardware_core.py
+msgid "The magnet's clearance must be between 0 and 5 mm."
+msgstr "मैग्नेट का क्लियरेंस 0 से 5 mm के बीच होना चाहिए।"
+
+#: fission180/hardware_core.py
+msgid "Thin Hex Nut"
+msgstr "पतला हेक्स नट"
+
+#: fission180/hardware_core.py
+msgid "Thin hex nut / jam nut (ISO 4035)"
+msgstr "पतला हेक्स नट / जैम नट (ISO 4035)"
+
+#: fission180/hardware_core.py
+msgid "Through All"
+msgstr "सबके आर-पार"
+
+#: fission180/hardware_core.py
+msgid "Unknown hardware standard {standard}."
+msgstr "अज्ञात हार्डवेयर स्टैंडर्ड: {standard}।"
+
+#: fission180/hardware_core.py
+msgid "Washer"
+msgstr "वॉशर"
+
+#: fission180/hardware_core.py
+msgid "{standard} has no size {size}. Pick one of: {sizes}."
+msgstr "{standard} में {size} साइज़ नहीं है। इनमें से एक चुनें: {sizes}।"
+
+#: fission180/hardware_place.py
+msgid "A nut or a washer goes onto a screw: click a screw."
+msgstr "नट या वॉशर स्क्रू पर लगता है: किसी स्क्रू पर क्लिक करें।"
+
+#: fission180/hardware_place.py
+msgid "Click a hole (its rim, its wall or its countersink), a round edge, a shaft, a flat face of the part or a sketch point (a nut or a washer: a screw)."
+msgstr "किसी होल (उसके रिम, दीवार या काउंटरसिंक), गोल एज, शाफ़्ट, पार्ट के सपाट फ़ेस या स्केच पॉइंट पर क्लिक करें (नट या वॉशर के लिए: स्क्रू पर)।"
+
+#: fission180/hardware_place.py
+msgid "Click a hole, a round edge or a flat face of a solid body."
+msgstr "किसी सॉलिड बॉडी के होल, गोल एज या सपाट फ़ेस पर क्लिक करें।"
+
+#: fission180/hardware_place.py
+msgid "Click a round edge, a hole or the side of a round shaft."
+msgstr "किसी गोल एज, होल या गोल शाफ़्ट की साइड पर क्लिक करें।"
+
+#: fission180/hardware_place.py
+msgid "That cone is not a hole's countersink. Click a hole, a round edge or a flat face."
+msgstr "वह कोन किसी होल का काउंटरसिंक नहीं है। किसी होल, गोल एज या सपाट फ़ेस पर क्लिक करें।"
+
+#: fission180/hardware_place.py
+msgid "That edge is not round. Click a hole, a round edge or a flat face."
+msgstr "वह एज गोल नहीं है। किसी होल, गोल एज या सपाट फ़ेस पर क्लिक करें।"
+
+#: fission180/hardware_place.py
+msgid "That edge or face is gone. Click the part again."
+msgstr "वह एज या फ़ेस अब नहीं है। पार्ट पर फिर से क्लिक करें।"
+
+#: fission180/hardware_place.py
+msgid "That face is curved. Click a hole, a round edge or a flat face."
+msgstr "वह फ़ेस घुमावदार है। किसी होल, गोल एज या सपाट फ़ेस पर क्लिक करें।"
+
+#: fission180/hardware_place.py
+msgid "That hole could not be read. Click its rim on a flat face."
+msgstr "वह होल पढ़ा नहीं जा सका। सपाट फ़ेस पर उसके रिम पर क्लिक करें।"
+
+#: fission180/hardware_place.py
+msgid "That hole is closed at both ends: nothing can be put into it."
+msgstr "वह होल दोनों सिरों पर बंद है: उसमें कुछ नहीं डाला जा सकता।"
+
+#: fission180/hardware_place.py
+msgid "That sketch point is gone. Click the point again."
+msgstr "वह स्केच पॉइंट अब नहीं है। पॉइंट पर फिर से क्लिक करें।"
+
+#: fission180/hardware_shapes.py
+msgid "The thread could not be modeled ({error}). Untick Modeled threads."
+msgstr "थ्रेड मॉडल नहीं हो सका ({error})। “मॉडल किए हुए थ्रेड” से टिक हटाएँ।"
+
+#: fission180/hardware_ui.py
+msgid "All holes like it"
+msgstr "इस जैसे सभी होल"
+
+#: fission180/hardware_ui.py
+msgid "At the end"
+msgstr "सिरे पर"
+
+#: fission180/hardware_ui.py
+#: fission180/plastic_core.py
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_lip_ui.py
+msgctxt "free room between two parts that fit together"
+msgid "Clearance"
+msgstr "क्लियरेंस"
+
+#: fission180/hardware_ui.py
+msgid "Clearance {diameter} mm"
+msgstr "क्लियरेंस {diameter} mm"
+
+#: fission180/hardware_ui.py
+msgid "Click a new place for it (a hole, an edge or a face)."
+msgstr "इसके लिए नई जगह पर क्लिक करें (होल, एज या फ़ेस)।"
+
+#: fission180/hardware_ui.py
+msgid "counterbore {diameter} x {depth} mm"
+msgstr "काउंटरबोर {diameter} x {depth} mm"
+
+#: fission180/hardware_ui.py
+msgid "countersink {diameter} mm x {angle}°"
+msgstr "काउंटरसिंक {diameter} mm x {angle}°"
+
+#: fission180/hardware_ui.py
+msgid "Cut the real thread (slower). Off: a plain cylinder at the thread's size, like a cosmetic thread"
+msgstr "असली थ्रेड काटता है (धीमा)। बंद: थ्रेड के साइज़ का सादा सिलिंडर, कॉस्मेटिक थ्रेड की तरह"
+
+#: fission180/hardware_ui.py
+msgid "Drill the hole this part needs as a Hole step in the part you clicked"
+msgstr "जिस पार्ट पर आपने क्लिक किया, उसमें इस पार्ट के लिए ज़रूरी होल को “होल” चरण के रूप में ड्रिल करें"
+
+#: fission180/hardware_ui.py
+msgid "Edit Hardware"
+msgstr "हार्डवेयर एडिट करें"
+
+#: fission180/hardware_ui.py
+msgid "Fill every hole of the same size that opens on the same face"
+msgstr "उसी फ़ेस पर खुलने वाले समान साइज़ के हर होल को भरें"
+
+#: fission180/hardware_ui.py
+#: fission180/timeline_core.py
+msgid "Hardware"
+msgstr "हार्डवेयर"
+
+#: fission180/hardware_ui.py
+#: fission180/ribbon_config.py
+msgid "Hardware..."
+msgstr "हार्डवेयर..."
+
+#: fission180/hardware_ui.py
+msgid "Head sunk in"
+msgstr "हेड अंदर धँसा हुआ"
+
+#: fission180/hardware_ui.py
+msgid "Hold the part to the component it was put on, so it moves with it (an as-built rigid joint)"
+msgstr "पार्ट को उस कंपोनेंट से जोड़े रखें जिस पर उसे रखा गया, ताकि वह उसके साथ हिले (यथास्थान रिजिड जॉइंट)"
+
+#: fission180/hardware_ui.py
+msgid "Hole ({body})"
+msgstr "होल ({body})"
+
+#: fission180/hardware_ui.py
+msgid "Hole depth"
+msgstr "होल की गहराई"
+
+#: fission180/hardware_ui.py
+msgid "How much wider than the magnet its pocket is"
+msgstr "मैग्नेट का पॉकेट मैग्नेट से कितना चौड़ा हो"
+
+#: fission180/hardware_ui.py
+msgid "Insert a standard part as its own component: screws, set screws, nuts, washers, O-rings, ball bearings, retaining rings, pins, keys, standoffs, heat-set inserts and magnets, metric or inch, on a hole, a shaft or a face, with the hole it needs"
+msgstr "स्टैंडर्ड पार्ट को उसके अपने कंपोनेंट के रूप में डालें: स्क्रू, सेट स्क्रू, नट, वॉशर, O-रिंग, बॉल बेयरिंग, रिटेनिंग रिंग, पिन, शाफ़्ट कुंजी, स्टैंडऑफ़, हीट-सेट इंसर्ट और मैग्नेट, मीट्रिक या इंच, किसी होल, शाफ़्ट या फ़ेस पर, उसके लिए ज़रूरी होल के साथ"
+
+#: fission180/hardware_ui.py
+msgid "Insert Hardware"
+msgstr "हार्डवेयर डालें"
+
+#: fission180/hardware_ui.py
+msgid "Make the hole too"
+msgstr "होल भी बनाएँ"
+
+#: fission180/hardware_ui.py
+msgid "Modeled threads"
+msgstr "मॉडल किए हुए थ्रेड"
+
+#: fission180/hardware_ui.py
+msgid "No {part} size fits this {diameter} mm hole: the size stays {size}. Pick the size."
+msgstr "{part} का कोई साइज़ इस {diameter} mm होल में फ़िट नहीं होता: साइज़ {size} ही रहता है। साइज़ चुनें।"
+
+#: fission180/hardware_ui.py
+msgid "No {part} size fits this {diameter} mm shaft: the size stays {size}. Pick the size."
+msgstr "{part} का कोई साइज़ इस {diameter} mm शाफ़्ट पर फ़िट नहीं होता: साइज़ {size} ही रहता है। साइज़ चुनें।"
+
+#: fission180/hardware_ui.py
+msgid "Nothing clicked yet: OK puts it at the origin and opens Move."
+msgstr "अभी किसी चीज़ पर क्लिक नहीं किया गया: “ठीक है” इसे ओरिजिन पर रखकर “मूव/कॉपी” खोलता है।"
+
+#: fission180/hardware_ui.py
+msgid "Nothing found for “{search}”. Try the kind of part and a size: set screw m3, bearing 608, o-ring 012."
+msgstr "“{search}” के लिए कुछ नहीं मिला। पार्ट का प्रकार और साइज़ आज़माएँ: set screw m3, bearing 608, o-ring 012।"
+
+#: fission180/hardware_ui.py
+msgid "On the screw"
+msgstr "स्क्रू पर"
+
+#: fission180/hardware_ui.py
+msgid "Only a nut or a washer goes onto a screw: pick Nut or Washer, or click another place."
+msgstr "स्क्रू पर सिर्फ़ नट या वॉशर लगता है: “नट” या “वॉशर” चुनें, या किसी और जगह पर क्लिक करें।"
+
+#: fission180/hardware_ui.py
+msgid "Place on"
+msgstr "किस पर रखें"
+
+#: fission180/hardware_ui.py
+msgid "Rigid joint to what it is placed on"
+msgstr "जिस पर रखा है उससे रिजिड जॉइंट"
+
+#: fission180/hardware_ui.py
+msgid "Round edge ({body})"
+msgstr "गोल एज ({body})"
+
+#: fission180/hardware_ui.py
+msgid "Screw ({component})"
+msgstr "स्क्रू ({component})"
+
+#: fission180/hardware_ui.py
+msgid "Seals"
+msgstr "सील"
+
+#: fission180/hardware_ui.py
+msgid "Select a hole, an edge or a face"
+msgstr "होल, एज या फ़ेस चुनें"
+
+#: fission180/hardware_ui.py
+msgid "set screw m3, 6202, o-ring 012, 1/4-20 pan ..."
+msgstr ""
+
+#: fission180/hardware_ui.py
+msgid "Sketch point ({sketch})"
+msgstr "स्केच पॉइंट ({sketch})"
+
+#: fission180/hardware_ui.py
+msgid "Slide the part along its axis: out of the part is plus (an O-ring down into its groove: minus)"
+msgstr "पार्ट को उसके एक्सिस पर खिसकाएँ: पार्ट से बाहर की ओर प्लस है (O-रिंग को उसके ग्रूव में नीचे ले जाना: माइनस)"
+
+#: fission180/hardware_ui.py
+msgid "Tapped {thread}, {depth} mm deep"
+msgstr "टैप्ड {thread}, {depth} mm गहरा"
+
+#: fission180/hardware_ui.py
+msgid "The head goes into a counterbore (socket, button, pan and hexagon heads) or a countersink (countersunk heads)"
+msgstr "हेड काउंटरबोर (सॉकेट, बटन, पैन और हेक्स हेड) या काउंटरसिंक (काउंटरसंक हेड) में बैठता है"
+
+#: fission180/hardware_ui.py
+msgid "The hole misses the part: click a face of the part."
+msgstr "होल पार्ट से बाहर पड़ता है: पार्ट के किसी फ़ेस पर क्लिक करें।"
+
+#: fission180/hardware_ui.py
+msgid "The part cannot go there: {error}"
+msgstr "पार्ट वहाँ नहीं जा सकता: {error}"
+
+#: fission180/hardware_ui.py
+msgid "The screw is too short for the parts it holds: it ends before this."
+msgstr "स्क्रू उन पार्ट के लिए बहुत छोटा है जिन्हें वह कसता है: वह इससे पहले ही खत्म हो जाता है।"
+
+#: fission180/hardware_ui.py
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "Thread"
+msgstr "थ्रेड"
+
+#: fission180/hardware_ui.py
+msgid "through all"
+msgstr "सबके आर-पार"
+
+#: fission180/hardware_ui.py
+msgid "Turn the part round on its axis"
+msgstr "पार्ट को उसके एक्सिस पर घुमाएँ"
+
+#: fission180/hardware_ui.py
+msgid "Under the head"
+msgstr "हेड के नीचे"
+
+#: fission180/hardware_ui.py
+msgid "Where on the screw the washer goes: under its head (the screw moves out by the washer's thickness) or at its end, past the parts it holds"
+msgstr "वॉशर स्क्रू पर कहाँ लगता है: उसके हेड के नीचे (स्क्रू वॉशर की मोटाई जितना बाहर आ जाता है) या उसके सिरे पर, उन पार्ट के पार जिन्हें वह कसता है"
+
+#: fission180/hardware_ui.py
+msgid "Words and a size: the kind of part, then M3, 1/4-20, #10, a bearing's number, an O-ring's dash number; a length as x20 or 3/4\""
+msgstr "शब्द और साइज़: पार्ट का प्रकार, फिर M3, 1/4-20, #10, बेयरिंग का नंबर या O-रिंग का डैश नंबर; लंबाई x20 या 3/4\" के रूप में"
+
+#: fission180/hardware_ui.py
+msgid "{depth} mm deep"
+msgstr "{depth} mm गहरा"
+
+#: fission180/hardware_ui.py
+msgid "{diameter} mm, {depth} mm deep, flat bottom"
+msgstr "{diameter} mm, {depth} mm गहरा, सपाट तला"
+
+#: fission180/hardware_ui.py
+msgid "{n} hole ({body})"
+msgid_plural "{n} holes ({body})"
+msgstr[0] "{n} होल ({body})"
+msgstr[1] "{n} होल ({body})"
+
+#: fission180/hardware_ui.py
+msgid "{n} hole is filled. Click a hole to fill it too, one of the parts to take it away, or the x beside Place on to start over."
+msgid_plural "{n} holes are filled. Click a hole to fill it too, one of the parts to take it away, or the x beside Place on to start over."
+msgstr[0] "{n} होल भरा है। किसी होल को भी भरने के लिए उस पर क्लिक करें, किसी पार्ट को निकालने के लिए उस पर, या नए सिरे से शुरू करने के लिए “किस पर रखें” के पास के x पर।"
+msgstr[1] "{n} होल भरे हैं। किसी होल को भी भरने के लिए उस पर क्लिक करें, किसी पार्ट को निकालने के लिए उस पर, या नए सिरे से शुरू करने के लिए “किस पर रखें” के पास के x पर।"
+
+#: fission180/hardware_ui.py
+msgid "{n} screw"
+msgid_plural "{n} screws"
+msgstr[0] "{n} स्क्रू"
+msgstr[1] "{n} स्क्रू"
+
+#: fission180/instances.py
+msgid "That component's original was deleted: it cannot be copied."
+msgstr "उस कंपोनेंट का मूल हटा दिया गया: उसे कॉपी नहीं किया जा सकता।"
+
+#: fission180/instances.py
+msgid "That component's original was deleted: Paste New cannot copy it."
+msgstr "उस कंपोनेंट का मूल हटा दिया गया: “नया पेस्ट करें” उसे कॉपी नहीं कर सकता।"
+
+#: fission180/instances.py
+msgid "{copy} is a linked copy: this is done on the original, {original}, and every copy gets it."
+msgstr "“{copy}” लिंक की हुई कॉपी है: यह काम मूल, यानी “{original}” पर होता है, और हर कॉपी को मिल जाता है।"
+
+#: fission180/instances.py
+msgid "{part} is without the mesh body {names} of its original: Paste New copies it."
+msgid_plural "{part} is without the mesh bodies {names} of its original: Paste New copies them."
+msgstr[0] "“{part}” में उसके मूल की मेश बॉडी {names} नहीं है: “नया पेस्ट करें” उसे कॉपी करता है।"
+msgstr[1] "“{part}” में उसके मूल की मेश बॉडी {names} नहीं हैं: “नया पेस्ट करें” उन्हें कॉपी करता है।"
+
+#: fission180/interference_ui.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_motion_ui.py
+msgid "Body 1"
+msgstr "बॉडी 1"
+
+#: fission180/interference_ui.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_motion_ui.py
+msgid "Body 2"
+msgstr "बॉडी 2"
+
+#: fission180/interference_ui.py
+msgid "But {bodies} have a red step: compared without that step."
+msgstr "लेकिन {bodies} में एक लाल चरण है: तुलना उस चरण के बिना हुई।"
+
+#: fission180/interference_ui.py
+msgid "But {body} has a red step: compared without that step."
+msgstr "लेकिन “{body}” में एक लाल चरण है: तुलना उस चरण के बिना हुई।"
+
+#: fission180/interference_ui.py
+msgid "Click the bodies or components to compare (two bodies or more)"
+msgstr "जिन बॉडी या कंपोनेंट की तुलना करनी है उन पर क्लिक करें (दो या ज़्यादा बॉडी)"
+
+#: fission180/interference_ui.py
+msgid "Click two or more bodies, then Compute."
+msgstr "दो या ज़्यादा बॉडी पर क्लिक करें, फिर “गणना करें” पर।"
+
+#: fission180/interference_ui.py
+msgid "Compute"
+msgstr "गणना करें"
+
+#: fission180/interference_ui.py
+msgid "Create Bodies From Interferences"
+msgstr "इंटरफ़ेरेंस से बॉडी बनाएँ"
+
+#: fission180/interference_ui.py
+#: fission180/ribbon_config.py
+#: fission180/shape_study_ui.py
+#: fission180/shape_study_view.py
+msgid "Create Body"
+msgstr "बॉडी बनाएँ"
+
+#: fission180/interference_ui.py
+#: fission180/my_library_ui.py
+msgid "Edit {name}"
+msgstr "“{name}” को एडिट करें"
+
+#: fission180/interference_ui.py
+msgid "Find where the bodies you pick overlap"
+msgstr "पता लगाएँ कि चुनी हुई बॉडी कहाँ एक-दूसरे में घुसी हैं"
+
+#: fission180/interference_ui.py
+msgid "Include Coincident Faces"
+msgstr "कॉइन्सिडेंट फ़ेस शामिल करें"
+
+#: fission180/interference_ui.py
+#: fission180/ribbon_config.py
+msgid "Interference"
+msgstr "इंटरफ़ेरेंस"
+
+#: fission180/interference_ui.py
+msgid "Looking for parts that overlap"
+msgstr "एक-दूसरे में घुसे पार्ट खोजे जा रहे हैं"
+
+#: fission180/interference_ui.py
+msgid "No interference: the bodies do not overlap."
+msgstr "कोई इंटरफ़ेरेंस नहीं: बॉडी एक-दूसरे में घुसी नहीं हैं।"
+
+#: fission180/interference_ui.py
+msgid "OK makes {n} body of the shared volume."
+msgid_plural "OK makes {n} bodies of the shared volume."
+msgstr[0] "“ठीक है” साझा वॉल्यूम की {n} बॉडी बनाता है।"
+msgstr[1] "“ठीक है” साझा वॉल्यूम की {n} बॉडी बनाता है।"
+
+#: fission180/interference_ui.py
+msgid "On OK, each ticked overlap becomes a new body (a body without history)"
+msgstr "“ठीक है” पर, टिक किया हुआ हर साझा हिस्सा एक नई बॉडी बन जाता है (बिना हिस्ट्री की बॉडी)"
+
+#: fission180/interference_ui.py
+msgid "Press Compute to look for overlaps."
+msgstr "साझा हिस्से खोजने के लिए “गणना करें” दबाएँ।"
+
+#: fission180/interference_ui.py
+msgid "The bodies were not compared. Mend the red step in {bodies} first."
+msgstr "बॉडी की तुलना नहीं हुई। पहले {bodies} का लाल चरण ठीक करें।"
+
+#: fission180/interference_ui.py
+msgid "The bodies were not compared. Press Compute again."
+msgstr "बॉडी की तुलना नहीं हुई। “गणना करें” फिर से दबाएँ।"
+
+#: fission180/interference_ui.py
+msgctxt "two bodies that touch without overlap"
+msgid "touching"
+msgstr "छू रही हैं"
+
+#: fission180/interference_ui.py
+msgid "{n} interference found."
+msgid_plural "{n} interferences found."
+msgstr[0] "{n} इंटरफ़ेरेंस मिला।"
+msgstr[1] "{n} इंटरफ़ेरेंस मिले।"
+
+#: fission180/joints.py
+msgid "A component in it is pinned, so {part} around it cannot move. Unpin it first."
+msgstr "इसके अंदर का एक कंपोनेंट पिन किया हुआ है, इसलिए उसे घेरने वाला “{part}” नहीं हिल सकता। पहले उसे अनपिन करें।"
+
+#: fission180/joints.py
+msgid "A motion link needs two plain numbers."
+msgstr "मोशन लिंक के लिए दो सादी संख्याएँ चाहिए।"
+
+#: fission180/joints.py
+msgid "Between Two Faces needs flat faces: pick a flat face."
+msgstr "“दो फ़ेस के बीच” के लिए सपाट फ़ेस चाहिए: कोई सपाट फ़ेस चुनें।"
+
+#: fission180/joints.py
+msgid "Between Two Faces needs two faces."
+msgstr "“दो फ़ेस के बीच” के लिए दो फ़ेस चाहिए।"
+
+#: fission180/joints.py
+#: fission180/joints_ui.py
+msgid "Both picks are on {part}. Pick a point on another component."
+msgstr "दोनों चुनी हुई जगहें “{part}” पर हैं। किसी दूसरे कंपोनेंट पर पॉइंट चुनें।"
+
+#: fission180/joints.py
+msgid "Both picks are on {part}. Pick two different components."
+msgstr "दोनों चुनी हुई जगहें “{part}” पर हैं। दो अलग-अलग कंपोनेंट चुनें।"
+
+#: fission180/joints.py
+msgid "FreeCAD's Assembly workbench is missing: joints cannot be made."
+msgstr "FreeCAD का Assembly वर्कबेंच मौजूद नहीं है: जॉइंट नहीं बनाए जा सकते।"
+
+#: fission180/joints.py
+msgid "Link the joint's turn with its slide (two different motions)."
+msgstr "जॉइंट के घूमने को उसके स्लाइड होने से लिंक करें (दो अलग-अलग मोशन)।"
+
+#: fission180/joints.py
+msgid "No component is grounded, so nothing holds the assembly: ground one (right-click a body in the browser)."
+msgstr "कोई कंपोनेंट ग्राउंड नहीं है, इसलिए असेंबली को कुछ नहीं पकड़ता: एक को ग्राउंड करें (ब्राउज़र में किसी बॉडी पर राइट-क्लिक करें)।"
+
+#: fission180/joints.py
+#: fission180/joints_ui.py
+msgid "Nothing to capture: there are no joints yet."
+msgstr "कैप्चर करने के लिए कुछ नहीं है: अभी कोई जॉइंट नहीं है।"
+
+#: fission180/joints.py
+msgid "Nothing to revert to: no position was captured."
+msgstr "वापस लाने के लिए कुछ नहीं है: कोई पोज़ीशन कैप्चर नहीं की गई।"
+
+#: fission180/joints.py
+msgid "Pick a point on each of two components."
+msgstr "दो कंपोनेंट पर एक-एक पॉइंट चुनें।"
+
+#: fission180/joints.py
+msgid "Pick a snap point on a component."
+msgstr "किसी कंपोनेंट पर स्नैप पॉइंट चुनें।"
+
+#: fission180/joints.py
+msgid "Pick a snap point: the joint origin goes there, between the faces."
+msgstr "स्नैप पॉइंट चुनें: जॉइंट ओरिजिन वहीं, फ़ेस के बीच रखा जाता है।"
+
+#: fission180/joints.py
+msgid "Pick both on one body ({body})."
+msgstr "दोनों को एक ही बॉडी (“{body}”) पर चुनें।"
+
+#: fission180/joints.py
+msgid "Pick the joint's position (a snap point) on one of the components."
+msgstr "किसी एक कंपोनेंट पर जॉइंट की पोज़ीशन (स्नैप पॉइंट) चुनें।"
+
+#: fission180/joints.py
+#: fission180/joints_ui.py
+msgid "Pick the snap point on {body}, where the two faces are."
+msgstr "“{body}” पर स्नैप पॉइंट चुनें, जहाँ दोनों फ़ेस हैं।"
+
+#: fission180/joints.py
+#: fission180/joints_ui.py
+msgid "Pick two components."
+msgstr "दो कंपोनेंट चुनें।"
+
+#: fission180/joints.py
+msgid "Pick two different edges."
+msgstr "दो अलग-अलग एज चुनें।"
+
+#: fission180/joints.py
+msgid "Pick two different faces."
+msgstr "दो अलग-अलग फ़ेस चुनें।"
+
+#: fission180/joints.py
+msgid "Pick two edges."
+msgstr "दो एज चुनें।"
+
+#: fission180/joints.py
+msgid "Pick two faces."
+msgstr "दो फ़ेस चुनें।"
+
+#: fission180/joints.py
+msgid "Pick two joints to link."
+msgstr "लिंक करने के लिए दो जॉइंट चुनें।"
+
+#: fission180/joints.py
+msgid "Pick two or more components for a contact set."
+msgstr "कॉन्टैक्ट सेट के लिए दो या ज़्यादा कंपोनेंट चुनें।"
+
+#: fission180/joints.py
+msgid "Pick two or more components for a rigid group."
+msgstr "रिजिड ग्रुप के लिए दो या ज़्यादा कंपोनेंट चुनें।"
+
+#: fission180/joints.py
+msgid "The joint's position is gone from {part}. Pick it again."
+msgstr "जॉइंट की पोज़ीशन अब “{part}” पर नहीं है। उसे फिर से चुनें।"
+
+#: fission180/joints.py
+msgid "The joints cannot all be satisfied together (one of them fights another). Undo the last change or suppress a joint."
+msgstr "सारे जॉइंट एक साथ पूरे नहीं हो सकते (उनमें से एक किसी दूसरे से टकराता है)। आखिरी बदलाव पूर्ववत करें या कोई जॉइंट सप्रेस करें।"
+
+#: fission180/joints.py
+msgid "The other joints let {joint} go no further than {reached}: it stops there."
+msgstr "बाकी जॉइंट “{joint}” को {reached} से आगे नहीं जाने देते: वह वहीं रुकता है।"
+
+#: fission180/joints.py
+msgid "The solver could not place the components (code {code})."
+msgstr "सॉल्वर कंपोनेंट को उनकी जगह पर नहीं रख सका (कोड {code})।"
+
+#: fission180/joints.py
+#: fission180/joints_core.py
+msgid "The two edges are parallel: they never meet. Pick two edges that do."
+msgstr "दोनों एज पैरेलल हैं: वे कभी नहीं मिलतीं। ऐसी दो एज चुनें जो मिलती हों।"
+
+#: fission180/joints.py
+msgid "Two Edge Intersection needs two edges."
+msgstr "“दो एज का इंटरसेक्शन” के लिए दो एज चाहिए।"
+
+#: fission180/joints.py
+msgid "Two Edge Intersection needs two edges: pick an edge."
+msgstr "“दो एज का इंटरसेक्शन” के लिए दो एज चाहिए: कोई एज चुनें।"
+
+#: fission180/joints.py
+msgid "Two Edge Intersection takes straight edges or arcs."
+msgstr "“दो एज का इंटरसेक्शन” सीधी एज या आर्क लेता है।"
+
+#: fission180/joints.py
+msgid "Unknown axis {name}."
+msgstr "अज्ञात एक्सिस: {name}।"
+
+#: fission180/joints.py
+msgid "Unknown contact mode {mode}."
+msgstr "अज्ञात कॉन्टैक्ट मोड: {mode}।"
+
+#: fission180/joints.py
+msgid "Unknown joint type {kind}."
+msgstr "अज्ञात जॉइंट प्रकार: {kind}।"
+
+#: fission180/joints.py
+msgid "Unknown offset {name}."
+msgstr "अज्ञात ऑफ़सेट: {name}।"
+
+#: fission180/joints.py
+msgid "{component} is pinned, so {part} around it cannot move. Unpin it first."
+msgstr "“{component}” पिन किया हुआ है, इसलिए उसे घेरने वाला “{part}” नहीं हिल सकता। पहले उसे अनपिन करें।"
+
+#: fission180/joints.py
+msgid "{first} and {second} are both grounded, so the joint can move neither. Right-click one in the browser > Unground From Parent."
+msgstr "“{first}” और “{second}” दोनों ग्राउंड हैं, इसलिए जॉइंट किसी को नहीं हिला सकता। ब्राउज़र में किसी एक पर राइट-क्लिक करें > “पैरेंट से अनग्राउंड करें”।"
+
+#: fission180/joints.py
+msgid "{first} and {second} are both grounded: unground one to drive {joint}."
+msgstr "“{first}” और “{second}” दोनों ग्राउंड हैं: “{joint}” को चलाने के लिए एक को अनग्राउंड करें।"
+
+#: fission180/joints.py
+msgid "{joint} (locked)"
+msgstr "{joint} (लॉक)"
+
+#: fission180/joints.py
+msgid "{joint} cannot slide."
+msgstr "“{joint}” स्लाइड नहीं कर सकता।"
+
+#: fission180/joints.py
+msgid "{joint} cannot turn."
+msgstr "“{joint}” घूम नहीं सकता।"
+
+#: fission180/joints.py
+msgid "{joint} has no axis to turn over."
+msgstr "“{joint}” में पलटने के लिए कोई एक्सिस नहीं है।"
+
+#: fission180/joints.py
+#: fission180/joints_motion_ui.py
+msgid "{joint} has one motion only: Link with Same Joint needs a joint that both turns and slides (Cylindrical, Pin-Slot)."
+msgstr "“{joint}” में एक ही मोशन है: “उसी जॉइंट से लिंक करें” के लिए ऐसा जॉइंट चाहिए जो घूमे भी और स्लाइड भी करे (सिलिंड्रिकल, पिन-स्लॉट)।"
+
+#: fission180/joints.py
+msgid "{joint} is locked: right-click it in the browser > Unlock to move it."
+msgstr "“{joint}” लॉक है: उसे हिलाने के लिए ब्राउज़र में उस पर राइट-क्लिक करें > “अनलॉक करें”।"
+
+#: fission180/joints.py
+#: fission180/joints_motion_ui.py
+msgid "{joint} is rigid: it has no motion to link."
+msgstr "“{joint}” रिजिड है: इसमें लिंक करने के लिए कोई मोशन नहीं है।"
+
+#: fission180/joints.py
+msgid "{joint} is rigid: it has no motion to lock."
+msgstr "“{joint}” रिजिड है: इसमें लॉक करने के लिए कोई मोशन नहीं है।"
+
+#: fission180/joints.py
+msgid "{joint} lost the face or edge it was made on (on a component): a later change removed it. Its components stay where they are. Click its position again (a snap point on one of the two components)."
+msgstr "“{joint}” जिस फ़ेस या एज पर बना था वह अब नहीं है (एक कंपोनेंट पर): बाद के किसी बदलाव ने उसे हटा दिया। इसके कंपोनेंट जहाँ हैं वहीं रहते हैं। इसकी पोज़ीशन पर फिर से क्लिक करें (दोनों में से किसी एक कंपोनेंट का स्नैप पॉइंट)।"
+
+#: fission180/joints.py
+msgid "{joint} lost the face or edge it was made on (on a component): a later change removed it. Its components stay where they are. Right-click it > Edit Joint and pick that side again."
+msgstr "“{joint}” जिस फ़ेस या एज पर बना था वह अब नहीं है (एक कंपोनेंट पर): बाद के किसी बदलाव ने उसे हटा दिया। इसके कंपोनेंट जहाँ हैं वहीं रहते हैं। इस पर राइट-क्लिक करें > “जॉइंट एडिट करें” और वह तरफ़ फिर से चुनें।"
+
+#: fission180/joints.py
+msgid "{joint} lost the face or edge it was made on (on {components}): a later change removed it. Its components stay where they are. Click its position again (a snap point on one of the two components)."
+msgstr "“{joint}” जिस फ़ेस या एज पर बना था वह अब नहीं है ({components} पर): बाद के किसी बदलाव ने उसे हटा दिया। इसके कंपोनेंट जहाँ हैं वहीं रहते हैं। इसकी पोज़ीशन पर फिर से क्लिक करें (दोनों में से किसी एक कंपोनेंट का स्नैप पॉइंट)।"
+
+#: fission180/joints.py
+msgid "{joint} lost the face or edge it was made on (on {components}): a later change removed it. Its components stay where they are. Right-click it > Edit Joint and pick that side again."
+msgstr "“{joint}” जिस फ़ेस या एज पर बना था वह अब नहीं है ({components} पर): बाद के किसी बदलाव ने उसे हटा दिया। इसके कंपोनेंट जहाँ हैं वहीं रहते हैं। इस पर राइट-क्लिक करें > “जॉइंट एडिट करें” और वह तरफ़ फिर से चुनें।"
+
+#: fission180/joints.py
+msgid "{kind} (locked)"
+msgstr "{kind} (लॉक)"
+
+#: fission180/joints.py
+msgid "{kind} joint: {components}"
+msgstr "{kind} जॉइंट: {components}"
+
+#: fission180/joints.py
+msgid "{kind} joint: {components} (locked)"
+msgstr "{kind} जॉइंट: {components} (लॉक)"
+
+#: fission180/joints.py
+msgid "{part} has no flat face: a Planar or Pin-Slot joint needs one on each component."
+msgstr "“{part}” में कोई सपाट फ़ेस नहीं है: प्लेनर या पिन-स्लॉट जॉइंट के लिए हर कंपोनेंट पर एक चाहिए।"
+
+#: fission180/joints.py
+msgid "{part} has no geometry to joint."
+msgstr "“{part}” में जॉइंट लगाने के लिए कोई ज्योमेट्री नहीं है।"
+
+#: fission180/joints.py
+msgid "{part} is grounded to its parent, so it cannot move. Right-click it in the browser > Unground From Parent."
+msgstr "“{part}” अपने पैरेंट से ग्राउंड है, इसलिए नहीं हिल सकता। ब्राउज़र में उस पर राइट-क्लिक करें > “पैरेंट से अनग्राउंड करें”।"
+
+#: fission180/joints.py
+msgid "{part} is held by rigid joints to a grounded component: it does not move."
+msgstr "“{part}” रिजिड जॉइंट से एक ग्राउंड किए हुए कंपोनेंट से जुड़ा है: वह नहीं हिलता।"
+
+#: fission180/joints.py
+msgid "{part} is not a component or body that joints can move."
+msgstr "“{part}” ऐसा कंपोनेंट या बॉडी नहीं है जिसे जॉइंट हिला सकें।"
+
+#: fission180/joints.py
+msgid "{part} is pinned, so it cannot move. Right-click it in the browser > Unpin."
+msgstr "“{part}” पिन किया हुआ है, इसलिए नहीं हिल सकता। ब्राउज़र में उस पर राइट-क्लिक करें > “अनपिन करें”।"
+
+#: fission180/joints_core.py
+#: fission180/mesh_core.py
+#: fission180/surface_core.py
+#: fission180/surface_geom.py
+msgid "A direction of zero length."
+msgstr "शून्य लंबाई वाली दिशा।"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Ball"
+msgstr "बॉल"
+
+#: fission180/joints_core.py
+#: fission180/joints_ui.py
+msgid "Between Two Faces"
+msgstr "दो फ़ेस के बीच"
+
+#: fission180/joints_core.py
+msgid "Change it, suppress a joint, or Cancel."
+msgstr "इसे बदलें, कोई जॉइंट सप्रेस करें, या “रद्द करें”।"
+
+#: fission180/joints_core.py
+msgid "Change one of them, suppress a joint, or Cancel."
+msgstr "इनमें से एक बदलें, कोई जॉइंट सप्रेस करें, या “रद्द करें”।"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Cylindrical"
+msgstr "सिलिंड्रिकल"
+
+#: fission180/joints_core.py
+msgid "Flip {joint} and it holds; or change one of them, suppress a joint, or Cancel."
+msgstr "“{joint}” को पलटने से सारे जॉइंट पूरे हो जाते हैं; या इनमें से एक बदलें, कोई जॉइंट सप्रेस करें, या “रद्द करें”।"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Pin-Slot"
+msgstr "पिन-स्लॉट"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Planar"
+msgstr "प्लेनर"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Revolute"
+msgstr "रिवॉल्यूट"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Rigid"
+msgstr "रिजिड"
+
+#: fission180/joints_core.py
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgctxt "how a joint moves"
+msgid "Rotate"
+msgstr "रोटेशन"
+
+#: fission180/joints_core.py
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgctxt "how a joint moves"
+msgid "Slide"
+msgstr "स्लाइड"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Slider"
+msgstr "स्लाइडर"
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: a joint fights the others."
+msgstr "सारे जॉइंट एक साथ पूरे नहीं हो सकते: एक जॉइंट बाकी से टकराता है।"
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: a joint fights {others}."
+msgstr "सारे जॉइंट एक साथ पूरे नहीं हो सकते: एक जॉइंट इनसे टकराता है: {others}।"
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: {joints} fight the others."
+msgstr "सारे जॉइंट एक साथ पूरे नहीं हो सकते: {joints} बाकी से टकराते हैं।"
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: {joints} fight {others}."
+msgstr "सारे जॉइंट एक साथ पूरे नहीं हो सकते: {joints} इनसे टकराते हैं: {others}।"
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: {joint} fights the others."
+msgstr "सारे जॉइंट एक साथ पूरे नहीं हो सकते: “{joint}” बाकी से टकराता है।"
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: {joint} fights {others}."
+msgstr "सारे जॉइंट एक साथ पूरे नहीं हो सकते: “{joint}” इनसे टकराता है: {others}।"
+
+#: fission180/joints_core.py
+msgid "The rest position must lie between the minimum and the maximum."
+msgstr "रेस्ट पोज़ीशन न्यूनतम और अधिकतम के बीच होनी चाहिए।"
+
+#: fission180/joints_core.py
+msgid "The two faces lie in one plane: there is nothing between them. Pick two faces that face each other (or meet at an angle)."
+msgstr "दोनों फ़ेस एक ही प्लेन में हैं: उनके बीच कुछ नहीं है। ऐसे दो फ़ेस चुनें जो आमने-सामने हों (या किसी कोण पर मिलते हों)।"
+
+#: fission180/joints_core.py
+#: fission180/joints_ui.py
+msgid "Two Edge Intersection"
+msgstr "दो एज का इंटरसेक्शन"
+
+#: fission180/joints_core.py
+msgid "Unknown axis {axis}."
+msgstr "अज्ञात एक्सिस: {axis}।"
+
+#: fission180/joints_core.py
+#: fission180/manufacture_setup_ui.py
+#: fission180/pattern.py
+#: fission180/sketch_pattern_tool.py
+msgid "Y Axis"
+msgstr "Y एक्सिस"
+
+#: fission180/joints_core.py
+msgid "{angle} degrees"
+msgstr "{angle} डिग्री"
+
+#: fission180/joints_core.py
+msgid "{asked} is past the joint's Maximum limit ({limit}): it stops there."
+msgstr "{asked} जॉइंट की अधिकतम सीमा ({limit}) से बाहर है: वह वहीं रुकता है।"
+
+#: fission180/joints_core.py
+msgid "{asked} is past the joint's Minimum limit ({limit}): it stops there."
+msgstr "{asked} जॉइंट की न्यूनतम सीमा ({limit}) से बाहर है: वह वहीं रुकता है।"
+
+#: fission180/joints_core.py
+msgid "{asked} is too far for {joint}, which a motion link takes along: it is at its limit at {limit}, and the motion stops there."
+msgstr "{asked} “{joint}” के लिए बहुत दूर है, जिसे एक मोशन लिंक साथ चलाता है: {limit} पर वह अपनी सीमा पर पहुँच जाता है, और मोशन वहीं रुकता है।"
+
+#: fission180/joints_drag.py
+msgid "Drag {part}"
+msgstr "“{part}” को ड्रैग करें"
+
+#: fission180/joints_drag.py
+msgid "Getting the parts ready to move"
+msgstr "पार्ट को हिलाने की तैयारी की जा रही है"
+
+#: fission180/joints_motion_ui.py
+msgid "A contact set needs two components or bodies in the design."
+msgstr "कॉन्टैक्ट सेट के लिए डिज़ाइन में दो कंपोनेंट या बॉडी चाहिए।"
+
+#: fission180/joints_motion_ui.py
+msgid "A motion link needs two joints with a motion (Revolute, Slider...)."
+msgstr "मोशन लिंक के लिए मोशन वाले दो जॉइंट चाहिए (रिवॉल्यूट, स्लाइडर...)।"
+
+#: fission180/joints_motion_ui.py
+msgid "A motion link ties two joints; clear one first."
+msgstr "मोशन लिंक दो जॉइंट को बाँधता है: पहले एक का चयन हटाएँ।"
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Animate"
+msgstr "एनिमेट करें"
+
+#: fission180/joints_motion_ui.py
+msgid "Click a joint's line at a step, type its value there and press Enter (a key point); the line shows the joint's value over the steps. Drag a point to move it, right-click it to delete it"
+msgstr "किसी स्टेप पर जॉइंट की लाइन पर क्लिक करें, वहाँ उसका मान लिखें और Enter दबाएँ (कीपॉइंट); लाइन दिखाती है कि स्टेप के साथ जॉइंट का मान कैसे बदलता है। पॉइंट को खिसकाने के लिए ड्रैग करें, हटाने के लिए उस पर राइट-क्लिक करें"
+
+#: fission180/joints_motion_ui.py
+msgid "Click a point in the list first."
+msgstr "पहले सूची में किसी पॉइंट पर क्लिक करें।"
+
+#: fission180/joints_motion_ui.py
+msgid "Click the joints to move (their rows in the browser or timeline, or a jointed component), then set their values at the steps."
+msgstr "जिन जॉइंट को हिलाना है उन पर क्लिक करें (ब्राउज़र या टाइमलाइन में उनकी रो, या जॉइंट वाला कोई कंपोनेंट), फिर स्टेप पर उनके मान तय करें।"
+
+#: fission180/joints_motion_ui.py
+msgid "Click two joints (their rows in the browser or timeline, or a jointed component): when the first moves, the second follows. For a screw, click one joint that turns and slides and tick Link with Same Joint."
+msgstr "दो जॉइंट पर क्लिक करें (ब्राउज़र या टाइमलाइन में उनकी रो, या जॉइंट वाला कोई कंपोनेंट): पहले के हिलने पर दूसरा भी हिलता है। स्क्रू के लिए ऐसे एक जॉइंट पर क्लिक करें जो घूमता और स्लाइड करता है, और “उसी जॉइंट से लिंक करें” पर टिक करें।"
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgid "Click two or more components (in the view or the browser)."
+msgstr "दो या ज़्यादा कंपोनेंट पर क्लिक करें (व्यू या ब्राउज़र में)।"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Component Drag"
+msgstr "कंपोनेंट ड्रैग"
+
+#: fission180/joints_motion_ui.py
+msgid "Components move through each other (the default)."
+msgstr "कंपोनेंट एक-दूसरे के आर-पार जा सकते हैं (डिफ़ॉल्ट)।"
+
+#: fission180/joints_motion_ui.py
+msgid "Components that stop where they touch while contact sets are on."
+msgstr "ऐसे कंपोनेंट जो कॉन्टैक्ट सेट चालू रहने पर एक-दूसरे को छूते ही रुक जाते हैं।"
+
+#: fission180/joints_motion_ui.py
+msgid "Contact is off: turn on ASSEMBLE > Enable Contact Sets for the set to stop the motion."
+msgstr "कॉन्टैक्ट बंद है: यह सेट मोशन को रोके, इसके लिए असेंबल > कॉन्टैक्ट सेट चालू करें पर क्लिक करें।"
+
+#: fission180/joints_motion_ui.py
+msgid "Delete Point"
+msgstr "पॉइंट हटाएँ"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Disable Contact"
+msgstr "कॉन्टैक्ट बंद करें"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Enable All Contact"
+msgstr "सभी कॉन्टैक्ट चालू करें"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Enable Contact Sets"
+msgstr "कॉन्टैक्ट सेट चालू करें"
+
+#: fission180/joints_motion_ui.py
+msgid "Every component stops where it touches another when moved (slower)."
+msgstr "हिलाने पर हर कंपोनेंट दूसरे को छूते ही रुक जाता है (धीमा)।"
+
+#: fission180/joints_motion_ui.py
+msgid "it was cancelled"
+msgstr "इसे रद्द किया गया"
+
+#: fission180/joints_motion_ui.py
+msgid "Joint 2 moves the other way"
+msgstr "जॉइंट 2 दूसरी तरफ़ हिलता है"
+
+#: fission180/joints_motion_ui.py
+msgid "Joint {number} = {formula}"
+msgstr "जॉइंट {number} = {formula}"
+
+#: fission180/joints_motion_ui.py
+msgid "Joint {number}: {joint}"
+msgstr "जॉइंट {number}: {joint}"
+
+#: fission180/joints_motion_ui.py
+msgid "Link with Same Joint"
+msgstr "उसी जॉइंट से लिंक करें"
+
+#: fission180/joints_motion_ui.py
+msgid "Link with Same Joint is ticked: untick it to link two joints, or clear the joint to pick another."
+msgstr "“उसी जॉइंट से लिंक करें” पर टिक है: दो जॉइंट लिंक करने के लिए टिक हटाएँ, या दूसरा जॉइंट चुनने के लिए इस जॉइंट का चयन हटाएँ।"
+
+#: fission180/joints_motion_ui.py
+msgid "Link with Same Joint needs one joint that both turns and slides (Cylindrical, Pin-Slot): click it first."
+msgstr "“उसी जॉइंट से लिंक करें” के लिए ऐसा एक जॉइंट चाहिए जो घूमे भी और स्लाइड भी करे (सिलिंड्रिकल, पिन-स्लॉट): पहले उस पर क्लिक करें।"
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgid "Make a joint with a motion (Revolute, Slider...) first."
+msgstr "पहले मोशन वाला एक जॉइंट बनाएँ (रिवॉल्यूट, स्लाइडर...)।"
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgid "Motion"
+msgstr "मोशन"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Motion Link"
+msgstr "मोशन लिंक"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Motion Study"
+msgstr "मोशन स्टडी"
+
+#: fission180/joints_motion_ui.py
+msgid "MP4 video (*.mp4);;AVI video (*.avi)"
+msgstr "MP4 वीडियो (*.mp4);;AVI वीडियो (*.avi)"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "New Contact Set"
+msgstr "नया कॉन्टैक्ट सेट"
+
+#: fission180/joints_motion_ui.py
+msgid "Pick a joint first."
+msgstr "पहले कोई जॉइंट चुनें।"
+
+#: fission180/joints_motion_ui.py
+msgid "Pick the joints to move first."
+msgstr "पहले हिलाने के लिए जॉइंट चुनें।"
+
+#: fission180/joints_motion_ui.py
+msgid "Pick the joints to move."
+msgstr "हिलाने के लिए जॉइंट चुनें।"
+
+#: fission180/joints_motion_ui.py
+msgid "Pick two joints."
+msgstr "दो जॉइंट चुनें।"
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgid "Pick two or more components."
+msgstr "दो या ज़्यादा कंपोनेंट चुनें।"
+
+#: fission180/joints_motion_ui.py
+#: fission180/manufacture_simulate_ui.py
+#: fission180/simulation_results_view.py
+#: fission180/simulation_time_ui.py
+msgid "Play"
+msgstr "चलाएँ"
+
+#: fission180/joints_motion_ui.py
+msgid "Playhead"
+msgstr "प्लेहेड"
+
+#: fission180/joints_motion_ui.py
+msgctxt "tick box: the other way round"
+msgid "Reverse"
+msgstr "उलटें"
+
+#: fission180/joints_motion_ui.py
+msgid "Save the study, played once at its speed, as a video (MP4, or AVI by the name)"
+msgstr "स्टडी को वीडियो के रूप में सेव करें, उसकी अपनी स्पीड पर एक बार चलाकर (MP4, या नाम के हिसाब से AVI)"
+
+#: fission180/joints_motion_ui.py
+msgid "Save Video"
+msgstr "वीडियो सेव करें"
+
+#: fission180/joints_motion_ui.py
+msgid "Save Video..."
+msgstr "वीडियो सेव करें..."
+
+#: fission180/joints_motion_ui.py
+msgid "Saved {file}."
+msgstr "“{file}” को सेव किया गया।"
+
+#: fission180/joints_motion_ui.py
+msgid "Saving the video: {done} of {n} frame."
+msgid_plural "Saving the video: {done} of {n} frames."
+msgstr[0] "वीडियो सेव किया जा रहा है: {n} में से {done} फ़्रेम।"
+msgstr[1] "वीडियो सेव किया जा रहा है: {n} में से {done} फ़्रेम।"
+
+#: fission180/joints_motion_ui.py
+msgid "Set joint values at steps and play them back (once, in a loop or back and forth)."
+msgstr "स्टेप पर जॉइंट के मान तय करें और उन्हें चलाकर देखें (एक बार, लगातार या आगे-पीछे)।"
+
+#: fission180/joints_motion_ui.py
+msgid "Set Point"
+msgstr "पॉइंट तय करें"
+
+#: fission180/joints_motion_ui.py
+#: fission180/manufacture_simulate_ui.py
+msgid "Speed"
+msgstr "स्पीड"
+
+#: fission180/joints_motion_ui.py
+msgctxt "a place on the bar of a motion study, 0 to 100"
+msgid "Step"
+msgstr "स्टेप"
+
+#: fission180/joints_motion_ui.py
+msgid "The components of each contact set stop where they touch when moved."
+msgstr "हिलाने पर हर कॉन्टैक्ट सेट के कंपोनेंट एक-दूसरे को छूते ही रुक जाते हैं।"
+
+#: fission180/joints_motion_ui.py
+#: fission180/motion_core.py
+msgid "The first joint's value cannot be 0: type how far it moves."
+msgstr "पहले जॉइंट का मान 0 नहीं हो सकता: लिखें कि वह कितना हिलता है।"
+
+#: fission180/joints_motion_ui.py
+msgid "The joint takes this value at this step"
+msgstr "इस स्टेप पर जॉइंट यह मान लेता है"
+
+#: fission180/joints_motion_ui.py
+msgid "the Motion Study was closed"
+msgstr "मोशन स्टडी बंद कर दी गई"
+
+#: fission180/joints_motion_ui.py
+msgid "Tie one joint's rotation to its own slide (a screw): pick a joint that both turns and slides (Cylindrical, Pin-Slot)"
+msgstr "एक ही जॉइंट के रोटेशन को उसकी अपनी स्लाइड से बाँधें (स्क्रू): ऐसा जॉइंट चुनें जो घूमे भी और स्लाइड भी करे (सिलिंड्रिकल, पिन-स्लॉट)"
+
+#: fission180/joints_motion_ui.py
+msgid "Tie two joints' motion: when one moves, the other follows by a ratio (a gear and a rack, two gears)."
+msgstr "दो जॉइंट के मोशन को आपस में बाँधें: एक के हिलने पर दूसरा तय अनुपात में हिलता है (गियर और रैक, दो गियर)।"
+
+#: fission180/joints_motion_ui.py
+msgid "When ticked, dragging a component with the mouse moves it along its joints; untick it to draw a selection box from a component instead."
+msgstr "टिक हो तो माउस से कंपोनेंट को ड्रैग करने पर वह अपने जॉइंट के हिसाब से चलता है; कंपोनेंट पर से चयन बॉक्स बनाने के लिए टिक हटाएँ।"
+
+#: fission180/joints_motion_ui.py
+msgid "{first} and {second} touch: the motion stops there (contact is on)."
+msgstr "“{first}” और “{second}” छू रहे हैं: मोशन वहीं रुकता है (कॉन्टैक्ट चालू है)।"
+
+#: fission180/joints_motion_ui.py
+msgid "{joint} is rigid: it has no motion to study."
+msgstr "“{joint}” रिजिड है: इसमें स्टडी के लिए कोई मोशन नहीं है।"
+
+#: fission180/joints_motion_ui.py
+msgid "{joint}: its rotation"
+msgstr "{joint}: इसका रोटेशन"
+
+#: fission180/joints_motion_ui.py
+msgid "{joint}: its slide"
+msgstr "{joint}: इसकी स्लाइड"
+
+#: fission180/joints_motion_ui.py
+msgid "{part} has no joint with a motion."
+msgstr "“{part}” में मोशन वाला कोई जॉइंट नहीं है।"
+
+#: fission180/joints_motion_ui.py
+msgid "⚠ The video was not saved: {error}"
+msgstr "⚠ वीडियो सेव नहीं हुआ: {error}"
+
+#: fission180/joints_ui.py
+msgid "A joint needs two bodies or components in the design."
+msgstr "जॉइंट के लिए डिज़ाइन में दो बॉडी या कंपोनेंट चाहिए।"
+
+#: fission180/joints_ui.py
+msgid "A rigid group needs two bodies or components in the design."
+msgstr "रिजिड ग्रुप के लिए डिज़ाइन में दो बॉडी या कंपोनेंट चाहिए।"
+
+#: fission180/joints_ui.py
+msgid "A rigid joint has no motion to animate."
+msgstr "रिजिड जॉइंट में एनिमेट करने के लिए कोई मोशन नहीं होता।"
+
+#: fission180/joints_ui.py
+msgid "An as-built joint needs two bodies or components in the design."
+msgstr "यथास्थान जॉइंट के लिए डिज़ाइन में दो बॉडी या कंपोनेंट चाहिए।"
+
+#: fission180/joints_ui.py
+msgid "An as-built joint takes two components; clear one first."
+msgstr "यथास्थान जॉइंट में दो कंपोनेंट होते हैं; पहले एक को साफ़ करें।"
+
+#: fission180/joints_ui.py
+msgid "Angle limits"
+msgstr "कोण की सीमाएँ"
+
+#: fission180/joints_ui.py
+msgid "angle {angle}°"
+msgstr "कोण {angle}°"
+
+#: fission180/joints_ui.py
+#: fission180/timeline_core.py
+msgid "As-Built Joint"
+msgstr "यथास्थान जॉइंट"
+
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+msgid "As-built Joint"
+msgstr "यथास्थान जॉइंट"
+
+#: fission180/joints_ui.py
+msgid "between two faces"
+msgstr "दो फ़ेस के बीच"
+
+#: fission180/joints_ui.py
+msgid "Between Two Faces needs a flat face: click one."
+msgstr "“दो फ़ेस के बीच” के लिए सपाट फ़ेस चाहिए: किसी एक पर क्लिक करें।"
+
+#: fission180/joints_ui.py
+msgid "centre"
+msgstr "सेंटर"
+
+#: fission180/joints_ui.py
+msgid "circle centre"
+msgstr "सर्कल का सेंटर"
+
+#: fission180/joints_ui.py
+msgid "Click a face, edge or corner of the component (a snap point)."
+msgstr "कंपोनेंट के किसी फ़ेस, एज या कोने (स्नैप पॉइंट) पर क्लिक करें।"
+
+#: fission180/joints_ui.py
+msgid "Click a joint (in the browser or the timeline), or a jointed component."
+msgstr "किसी जॉइंट पर (ब्राउज़र या टाइमलाइन में) या जॉइंट वाले कंपोनेंट पर क्लिक करें।"
+
+#: fission180/joints_ui.py
+msgid "Click a snap point on a component: the joint origin goes there."
+msgstr "कंपोनेंट के किसी स्नैप पॉइंट पर क्लिक करें: जॉइंट ओरिजिन वहीं जाता है।"
+
+#: fission180/joints_ui.py
+msgid "Click a snap point on the first component (the one that will move)."
+msgstr "पहले कंपोनेंट (जो मूव होगा) के किसी स्नैप पॉइंट पर क्लिक करें।"
+
+#: fission180/joints_ui.py
+msgid "Click a snap point on the second component."
+msgstr "दूसरे कंपोनेंट के किसी स्नैप पॉइंट पर क्लिक करें।"
+
+#: fission180/joints_ui.py
+msgid "Click a snap point: it is brought onto the plane between the two faces."
+msgstr "किसी स्नैप पॉइंट पर क्लिक करें: उसे दोनों फ़ेस के बीच के प्लेन पर लाया जाता है।"
+
+#: fission180/joints_ui.py
+msgid "Click two components (in the view or the browser)."
+msgstr "दो कंपोनेंट पर क्लिक करें (व्यू में या ब्राउज़र में)।"
+
+#: fission180/joints_ui.py
+msgid "Click two edges of the first component (the one that will move): the joint origin goes where they meet."
+msgstr "पहले कंपोनेंट (जो मूव होगा) की दो एज पर क्लिक करें: जॉइंट ओरिजिन वहाँ जाता है जहाँ वे मिलती हैं।"
+
+#: fission180/joints_ui.py
+msgid "Click two edges of the second component: the joint origin goes where they meet."
+msgstr "दूसरे कंपोनेंट की दो एज पर क्लिक करें: जॉइंट ओरिजिन वहाँ जाता है जहाँ वे मिलती हैं।"
+
+#: fission180/joints_ui.py
+msgid "Click two edges: the joint origin goes where they meet."
+msgstr "दो एज पर क्लिक करें: जॉइंट ओरिजिन वहाँ जाता है जहाँ वे मिलती हैं।"
+
+#: fission180/joints_ui.py
+msgid "Click two flat faces (Plane 1, Plane 2), then a snap point: the joint origin goes between the faces."
+msgstr "दो सपाट फ़ेस (प्लेन 1, प्लेन 2) पर क्लिक करें, फिर एक स्नैप पॉइंट पर: जॉइंट ओरिजिन दोनों फ़ेस के बीच जाता है।"
+
+#: fission180/joints_ui.py
+msgid "Click two flat faces of the first component (the one that will move) (Plane 1, Plane 2): the joint origin goes halfway between them."
+msgstr "पहले कंपोनेंट (जो मूव होगा) के दो सपाट फ़ेस (प्लेन 1, प्लेन 2) पर क्लिक करें: जॉइंट ओरिजिन उनके ठीक बीच में जाता है।"
+
+#: fission180/joints_ui.py
+msgid "Click two flat faces of the second component (Plane 1, Plane 2): the joint origin goes halfway between them."
+msgstr "दूसरे कंपोनेंट के दो सपाट फ़ेस (प्लेन 1, प्लेन 2) पर क्लिक करें: जॉइंट ओरिजिन उनके ठीक बीच में जाता है।"
+
+#: fission180/joints_ui.py
+#: fission180/tangent_ui.py
+msgid "Component 1"
+msgstr "कंपोनेंट 1"
+
+#: fission180/joints_ui.py
+#: fission180/tangent_ui.py
+msgid "Component 2"
+msgstr "कंपोनेंट 2"
+
+#: fission180/joints_ui.py
+msgid "Components inside the picked components are locked in too"
+msgstr "चुने हुए कंपोनेंट के अंदर के कंपोनेंट भी साथ में लॉक हो जाते हैं"
+
+#: fission180/joints_ui.py
+msgid "Components moved"
+msgstr "कंपोनेंट मूव हुए हैं"
+
+#: fission180/joints_ui.py
+#: fission180/partdown/merge.py
+msgid "corner"
+msgstr "कोना"
+
+#: fission180/joints_ui.py
+msgid "edge intersection"
+msgstr "एज का इंटरसेक्शन"
+
+#: fission180/joints_ui.py
+msgid "Edit As-Built Joint"
+msgstr "यथास्थान जॉइंट एडिट करें"
+
+#: fission180/joints_ui.py
+msgid "Fix the selected component where it is in this design (or free it again)."
+msgstr "चुने हुए कंपोनेंट को इस डिज़ाइन में उसकी मौजूदा जगह पर फ़िक्स करें (या फिर से मुक्त करें)।"
+
+#: fission180/joints_ui.py
+msgid "Flip the limits to the other side of the joint's zero (Minimum and Maximum change places)"
+msgstr "सीमाओं को जॉइंट के शून्य की दूसरी तरफ़ पलटें (न्यूनतम और अधिकतम आपस में बदल जाते हैं)"
+
+#: fission180/joints_ui.py
+msgid "Go to {step}"
+msgstr "“{step}” पर जाएँ"
+
+#: fission180/joints_ui.py
+msgid "Ground / Unground"
+msgstr "ग्राउंड करें / अनग्राउंड करें"
+
+#: fission180/joints_ui.py
+msgid "Ground {part}"
+msgstr "“{part}” को ग्राउंड करें"
+
+#: fission180/joints_ui.py
+msgid "Hold the selected body or component in place (or free it again)."
+msgstr "चुनी हुई बॉडी या कंपोनेंट को उसकी जगह पर रोके रखें (या फिर से मुक्त करें)।"
+
+#: fission180/joints_ui.py
+msgid "Include Child Components"
+msgstr "चाइल्ड कंपोनेंट शामिल करें"
+
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Joint Origin"
+msgstr "जॉइंट ओरिजिन"
+
+#: fission180/joints_ui.py
+msgid "Joint two components where they stand (nothing moves): pick them, the type and, for a moving joint, the position of its axis."
+msgstr "दो कंपोनेंट को वहीं जॉइंट से जोड़ें जहाँ वे हैं (कुछ नहीं हिलता): उन्हें, प्रकार और हिलने वाले जॉइंट के लिए उसके एक्सिस की पोज़ीशन चुनें।"
+
+#: fission180/joints_ui.py
+msgid "Joint two components: click a snap point on each (J). Rigid, Revolute, Slider, Cylindrical, Pin-Slot, Planar or Ball, with offsets, limits and an animated preview."
+msgstr "दो कंपोनेंट को जॉइंट से जोड़ें: हर एक के स्नैप पॉइंट पर क्लिक करें (J)। रिजिड, रिवॉल्यूट, स्लाइडर, सिलिंड्रिकल, पिन-स्लॉट, प्लेनर या बॉल, ऑफ़सेट, सीमाओं और एनिमेटेड प्रीव्यू के साथ।"
+
+#: fission180/joints_ui.py
+msgid "Lock two or more components together where they stand."
+msgstr "दो या ज़्यादा कंपोनेंट को उनकी मौजूदा जगह पर आपस में लॉक करें।"
+
+#: fission180/joints_ui.py
+msgid "Lock {joint}"
+msgstr "“{joint}” को लॉक करें"
+
+#: fission180/joints_ui.py
+msgid "Maximum"
+msgstr "अधिकतम"
+
+#: fission180/joints_ui.py
+msgid "midpoint"
+msgstr "मिडपॉइंट"
+
+#: fission180/joints_ui.py
+msgid "Minimum"
+msgstr "न्यूनतम"
+
+#: fission180/joints_ui.py
+msgid "Move a joint to an angle or a distance, with a slider and Animate."
+msgstr "जॉइंट को किसी कोण या दूरी तक ले जाएँ, स्लाइडर और “एनिमेट करें” के साथ।"
+
+#: fission180/joints_ui.py
+msgid "No snap point there; try a face, an edge or a corner."
+msgstr "वहाँ कोई स्नैप पॉइंट नहीं है; किसी फ़ेस, एज या कोने पर कोशिश करें।"
+
+#: fission180/joints_ui.py
+msgid "Nothing moved since the last position: nothing to capture."
+msgstr "पिछली पोज़ीशन के बाद कुछ भी मूव नहीं हुआ: कैप्चर करने के लिए कुछ नहीं है।"
+
+#: fission180/joints_ui.py
+msgid "Nothing moved since the last position: nothing to revert."
+msgstr "पिछली पोज़ीशन के बाद कुछ भी मूव नहीं हुआ: वापस लाने के लिए कुछ नहीं है।"
+
+#: fission180/joints_ui.py
+msgid "Nothing to revert: there are no joints yet."
+msgstr "वापस लाने के लिए कुछ नहीं है: अभी कोई जॉइंट नहीं है।"
+
+#: fission180/joints_ui.py
+msgid "Now: {values}."
+msgstr "अभी: {values}।"
+
+#: fission180/joints_ui.py
+msgid "Pick a body or component to ground."
+msgstr "ग्राउंड करने के लिए कोई बॉडी या कंपोनेंट चुनें।"
+
+#: fission180/joints_ui.py
+msgid "Pick a body or component to pin."
+msgstr "पिन करने के लिए कोई बॉडी या कंपोनेंट चुनें।"
+
+#: fission180/joints_ui.py
+msgid "Pick a different edge."
+msgstr "कोई दूसरी एज चुनें।"
+
+#: fission180/joints_ui.py
+msgid "Pick a different face."
+msgstr "कोई दूसरा फ़ेस चुनें।"
+
+#: fission180/joints_ui.py
+msgid "Pick a joint to drive."
+msgstr "चलाने के लिए एक जॉइंट चुनें।"
+
+#: fission180/joints_ui.py
+msgid "Pick a snap point on each of two components."
+msgstr "दो कंपोनेंट में से हर एक पर एक स्नैप पॉइंट चुनें।"
+
+#: fission180/joints_ui.py
+msgid "Pick a snap point."
+msgstr "एक स्नैप पॉइंट चुनें।"
+
+#: fission180/joints_ui.py
+msgid "Pick both on {body}."
+msgstr "दोनों को “{body}” पर चुनें।"
+
+#: fission180/joints_ui.py
+msgid "Pick the joint's components (and its position) first."
+msgstr "पहले जॉइंट के कंपोनेंट (और उसकी पोज़ीशन) चुनें।"
+
+#: fission180/joints_ui.py
+msgid "Pick the position on one of the two components."
+msgstr "दोनों में से किसी एक कंपोनेंट पर पोज़ीशन चुनें।"
+
+#: fission180/joints_ui.py
+msgid "Pick the two faces first (Plane 1 and Plane 2)."
+msgstr "पहले दोनों फ़ेस चुनें (प्लेन 1 और प्लेन 2)।"
+
+#: fission180/joints_ui.py
+msgid "Pin / Unpin"
+msgstr "पिन करें / अनपिन करें"
+
+#: fission180/joints_ui.py
+msgid "Pin {part}"
+msgstr "“{part}” को पिन करें"
+
+#: fission180/joints_ui.py
+msgid "Play the joint with all its motions and limits, and everything tied to it"
+msgstr "जॉइंट को उसके सभी मोशन और सीमाओं के साथ चलाएँ, और उससे जुड़ी हर चीज़ को भी"
+
+#: fission180/joints_ui.py
+msgid "Play the joint's motion (press again or Esc to stop)"
+msgstr "जॉइंट का मोशन चलाएँ (रोकने के लिए बटन फिर से दबाएँ, या Esc)"
+
+#: fission180/joints_ui.py
+msgid "Play this motion between its limits (press again or Esc to stop). Alone: nothing else holds the component back."
+msgstr "इस मोशन को उसकी सीमाओं के बीच चलाएँ (रोकने के लिए बटन फिर से दबाएँ, या Esc)। सिर्फ़ यही मोशन: कोई और चीज़ कंपोनेंट को नहीं रोकती।"
+
+#: fission180/joints_ui.py
+msgid "Preview Motion"
+msgstr "मोशन का प्रीव्यू"
+
+#: fission180/joints_ui.py
+msgid "Put a joint origin on a component at a snap point, with offsets, angle and flip; joints can snap to it."
+msgstr "कंपोनेंट के किसी स्नैप पॉइंट पर जॉइंट ओरिजिन लगाएँ, ऑफ़सेट, कोण और पलटने के विकल्प के साथ; जॉइंट उस पर स्नैप हो सकते हैं।"
+
+#: fission180/joints_ui.py
+msgid "Put the components back where the last captured position (or the joints) left them."
+msgstr "कंपोनेंट को वहाँ वापस रखें जहाँ पिछली कैप्चर की हुई पोज़ीशन (या जॉइंट) ने उन्हें रखा था।"
+
+#: fission180/joints_ui.py
+msgid "Record where the components stand now as a step in the timeline."
+msgstr "कंपोनेंट की मौजूदा जगहों को टाइमलाइन में एक चरण के रूप में रिकॉर्ड करें।"
+
+#: fission180/joints_ui.py
+msgid "Remove joints of deleted components"
+msgstr "हटाए गए कंपोनेंट के जॉइंट निकालें"
+
+#: fission180/joints_ui.py
+msgctxt "where a joint stands when nothing moves it"
+msgid "Rest"
+msgstr "रेस्ट"
+
+#: fission180/joints_ui.py
+msgid "Revert"
+msgstr "वापस लाएँ"
+
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+msgid "Revert Position"
+msgstr "पोज़ीशन वापस लाएँ"
+
+#: fission180/joints_ui.py
+msgid "Select a body or component first (click it, or its browser row)."
+msgstr "पहले कोई बॉडी या कंपोनेंट चुनें (उस पर या ब्राउज़र में उसकी रो पर क्लिक करें)।"
+
+#: fission180/joints_ui.py
+msgid "Select snap"
+msgstr "स्नैप चुनें"
+
+#: fission180/joints_ui.py
+msgid "Slide limits"
+msgstr "स्लाइड की सीमाएँ"
+
+#: fission180/joints_ui.py
+msgid "slide {slide} mm"
+msgstr "स्लाइड {slide} mm"
+
+#: fission180/joints_ui.py
+msgctxt "noun: the point a joint sits on"
+msgid "Snap"
+msgstr "स्नैप"
+
+#: fission180/joints_ui.py
+msgid ""
+"Some components were moved since the last captured position.\n"
+"\n"
+"Capture Position keeps them where they are (a Position step in the timeline); Revert puts them back where they were."
+msgstr ""
+"पिछली कैप्चर की हुई पोज़ीशन के बाद कुछ कंपोनेंट मूव हुए हैं।\n"
+"\n"
+"“पोज़ीशन कैप्चर करें” उन्हें वहीं रखता है जहाँ वे हैं (टाइमलाइन में पोज़ीशन का एक चरण); “वापस लाएँ” उन्हें वहीं लौटाता है जहाँ वे थे।"
+
+#: fission180/joints_ui.py
+msgid "Turn component 1 over the joint origin"
+msgstr "कंपोनेंट 1 को जॉइंट ओरिजिन पर पलटें"
+
+#: fission180/joints_ui.py
+msgid "Two Edge Intersection needs an edge: click one."
+msgstr "“दो एज का इंटरसेक्शन” के लिए एज चाहिए: किसी एक पर क्लिक करें।"
+
+#: fission180/joints_ui.py
+msgid "Unground {part}"
+msgstr "“{part}” को अनग्राउंड करें"
+
+#: fission180/joints_ui.py
+msgid "Unlock {joint}"
+msgstr "“{joint}” को अनलॉक करें"
+
+#: fission180/joints_ui.py
+msgid "Unpin {part}"
+msgstr "“{part}” को अनपिन करें"
+
+#: fission180/joints_ui.py
+msgid "With All Limits"
+msgstr "सभी सीमाओं के साथ"
+
+#: fission180/joints_ui.py
+msgid "{command} is not finished: {reason}"
+msgstr "“{command}” पूरा नहीं हुआ: {reason}"
+
+#: fission180/joints_ui.py
+msgid "{command} was cancelled (it was not finished)."
+msgstr "“{command}” को रद्द किया गया (वह पूरा नहीं हुआ था)।"
+
+#: fission180/joints_ui.py
+msgid "{command} was cancelled: {reason}"
+msgstr "“{command}” को रद्द किया गया: {reason}"
+
+#: fission180/joints_ui.py
+msgid "{first} and {second} touch: the motion stops there (contact sets are on)."
+msgstr "“{first}” और “{second}” एक-दूसरे को छूते हैं: मोशन वहीं रुक जाता है (कॉन्टैक्ट सेट चालू हैं)।"
+
+#: fission180/joints_ui.py
+msgid "{joint} cannot move now: it lost the face or edge it was made on (Edit Joint, pick it again)."
+msgstr "जॉइंट “{joint}” अभी नहीं हिल सकता: जिस फ़ेस या एज पर वह बना था, वह अब नहीं है (“जॉइंट एडिट करें” से उसे फिर से चुनें)।"
+
+#: fission180/joints_ui.py
+msgid "{joint} cannot move now: the history marker stands before it."
+msgstr "जॉइंट “{joint}” अभी नहीं हिल सकता: हिस्ट्री मार्कर उससे पहले है।"
+
+#: fission180/joints_ui.py
+msgid "{joint} is rigid: it has no motion to drive."
+msgstr "जॉइंट “{joint}” रिजिड है: उसमें चलाने के लिए कोई मोशन नहीं है।"
+
+#: fission180/joints_ui.py
+msgid "{joint} needs a position: click a snap point on one of the two components (the joint's axis goes through it)."
+msgstr "जॉइंट “{joint}” को एक पोज़ीशन चाहिए: दोनों में से किसी कंपोनेंट के स्नैप पॉइंट पर क्लिक करें (जॉइंट का एक्सिस उसी से गुज़रता है)।"
+
+#: fission180/joints_ui.py
+msgid "{part} has no joint with a motion to drive."
+msgstr "“{part}” में ऐसा कोई जॉइंट नहीं है जिसका मोशन चलाया जा सके।"
+
+#: fission180/joints_ui.py
+msgid "{part} was grounded to its parent: it is ungrounded so that it can move onto {target} (the first component picked is the one that moves)."
+msgstr "“{part}” अपने पैरेंट से ग्राउंड था: उसे अनग्राउंड किया गया है, ताकि वह “{target}” पर जा सके (पहले चुना गया कंपोनेंट ही मूव होता है)।"
+
+#: fission180/motion_core.py
+msgctxt "play it over and over"
+msgid "Loop"
+msgstr "लूप"
+
+#: fission180/motion_core.py
+msgctxt "play it forth and back"
+msgid "Ping-Pong"
+msgstr "आगे-पीछे"
+
+#: fission180/motion_core.py
+#: fission180/simulation_results_core.py
+msgid "Play Once"
+msgstr "एक बार चलाएँ"
+
+#: fission180/motion_core.py
+msgid "{joint} slides {turn} {unit} for each turn ({amount} {unit} for each degree it turns)."
+msgstr "“{joint}” हर चक्कर में {turn} {unit} खिसकता है (घूमने के हर डिग्री पर {amount} {unit})।"
+
+#: fission180/motion_core.py
+msgid "{joint} turns {amount} deg for each {unit} it slides."
+msgstr "“{joint}” हर {unit} खिसकने पर {amount} deg घूमता है।"
+
+#: fission180/motion_core.py
+msgid "{second} moves {amount} {second_unit} for each {first_unit} {first} moves."
+msgstr "“{first}” के हर {first_unit} चलने पर “{second}” {amount} {second_unit} चलता है।"
+
+#: fission180/my_library.py
+msgid "A part cannot be inserted into itself."
+msgstr "पार्ट को खुद उसी में नहीं डाला जा सकता।"
+
+#: fission180/my_library.py
+msgid "Choose a component or a body."
+msgstr "कोई कंपोनेंट या बॉडी चुनें।"
+
+#: fission180/my_library.py
+msgid "Fission 180, from the public standards"
+msgstr "Fission 180, सार्वजनिक स्टैंडर्ड के आधार पर"
+
+#: fission180/my_library.py
+msgid "It is linked to another design ({files}) and would not open without it. Use Break Link on it first."
+msgstr "यह दूसरे डिज़ाइन से लिंक है ({files}) और उसके बिना नहीं खुलेगा। पहले इस पर “लिंक तोड़ें” इस्तेमाल करें।"
+
+#: fission180/my_library.py
+msgid "My Library's folder %s cannot be reached now: connect its drive. If the folder was deleted, make an empty one there."
+msgstr "मेरी लाइब्रेरी के फ़ोल्डर %s तक अभी पहुँचा नहीं जा सकता: उसकी ड्राइव कनेक्ट करें। अगर फ़ोल्डर हटा दिया गया था, तो वहाँ एक खाली फ़ोल्डर बनाएँ।"
+
+#: fission180/my_library.py
+msgid "Search for {part} again."
+msgstr "“{part}” को फिर से खोजें।"
+
+#: fission180/my_library.py
+msgid "Standard Hardware"
+msgstr "स्टैंडर्ड हार्डवेयर"
+
+#: fission180/my_library.py
+msgid "The design cannot be opened ({error})."
+msgstr "डिज़ाइन को खोला नहीं जा सकता ({error})।"
+
+#: fission180/my_library.py
+msgid "The file is not there any more."
+msgstr "फ़ाइल अब वहाँ नहीं है।"
+
+#: fission180/my_library.py
+msgid "The part was written to {file} but cannot be read there."
+msgstr "पार्ट को {file} में लिखा गया, लेकिन वहाँ से उसे पढ़ा नहीं जा सकता।"
+
+#: fission180/my_library.py
+msgid "There is no solid in it."
+msgstr "इसमें कोई सॉलिड नहीं है।"
+
+#: fission180/my_library.py
+msgid "{design} is open in a tab. Close it first."
+msgstr "“{design}” एक टैब में खुला है। पहले उसे बंद करें।"
+
+#: fission180/my_library.py
+msgid "{part} cannot be changed here."
+msgstr "“{part}” को यहाँ बदला नहीं जा सकता।"
+
+#: fission180/my_library.py
+msgid "{part} holds a linked design and would not open without it. Use Break Link on it first."
+msgstr "“{part}” में एक लिंक किया हुआ डिज़ाइन है और उसके बिना यह नहीं खुलेगा। पहले उस पर “लिंक तोड़ें” इस्तेमाल करें।"
+
+#: fission180/my_library.py
+msgid "{part} is linked to a design that is not there. Find it, or use Break Link, first."
+msgstr "“{part}” ऐसे डिज़ाइन से लिंक है जो वहाँ नहीं है। पहले उसे ढूँढें, या “लिंक तोड़ें” इस्तेमाल करें।"
+
+#: fission180/my_library.py
+msgid "{part} is not in My Library's folder now."
+msgstr "“{part}” अभी मेरी लाइब्रेरी के फ़ोल्डर में नहीं है।"
+
+#: fission180/my_library.py
+msgid "{part} was in My Library already."
+msgstr "“{part}” पहले से ही मेरी लाइब्रेरी में था।"
+
+#: fission180/my_library_core.py
+msgid "Bearings"
+msgstr "बेयरिंग"
+
+#: fission180/my_library_core.py
+msgid "Fasteners"
+msgstr "फ़ास्टनर"
+
+#: fission180/my_library_core.py
+msgid "Fission 180 cannot write in {folder}."
+msgstr "Fission 180 {folder} में लिख नहीं सकता।"
+
+#: fission180/my_library_core.py
+msgid "Gears, Belts and Chains"
+msgstr "गियर, बेल्ट और चेन"
+
+#: fission180/my_library_core.py
+#: fission180/my_library_ui.py
+msgid "Give the part a name."
+msgstr "पार्ट को एक नाम दें।"
+
+#: fission180/my_library_core.py
+msgid "Handles and Hinges"
+msgstr "हैंडल और कब्ज़े"
+
+#: fission180/my_library_core.py
+msgid "It changed while it was written: try again."
+msgstr "लिखे जाने के दौरान यह बदल गई: फिर से कोशिश करें।"
+
+#: fission180/my_library_core.py
+msgid "It is not a design of Fission 180."
+msgstr "यह Fission 180 का डिज़ाइन नहीं है।"
+
+#: fission180/my_library_core.py
+msgid "Motors and Actuators"
+msgstr "मोटर और एक्चुएटर"
+
+#: fission180/my_library_core.py
+msgid "My Library takes STEP and IGES files, Fission 180 designs, and KiCad or EAGLE parts"
+msgstr "मेरी लाइब्रेरी में STEP और IGES फ़ाइलें, Fission 180 के डिज़ाइन, और KiCad या EAGLE पार्ट रखे जा सकते हैं"
+
+#: fission180/my_library_core.py
+msgid "My Library's folder cannot be reached now."
+msgstr "मेरी लाइब्रेरी के फ़ोल्डर तक अभी पहुँचा नहीं जा सकता।"
+
+#: fission180/my_library_core.py
+msgid "Nothing was added."
+msgstr "कुछ भी नहीं जोड़ा गया।"
+
+#: fission180/my_library_core.py
+msgid "Pneumatics and Fluids"
+msgstr "न्यूमैटिक्स और फ़्लूइड"
+
+#: fission180/my_library_core.py
+msgid "Profiles and Brackets"
+msgstr "प्रोफ़ाइल और ब्रैकेट"
+
+#: fission180/my_library_core.py
+msgctxt "rings that keep oil or water in"
+msgid "Seals"
+msgstr "सील"
+
+#: fission180/my_library_core.py
+msgid "Sensors and Switches"
+msgstr "सेंसर और स्विच"
+
+#: fission180/my_library_core.py
+msgid "Shafts and Couplings"
+msgstr "शाफ़्ट और कपलिंग"
+
+#: fission180/my_library_core.py
+msgid "Springs"
+msgstr "स्प्रिंग"
+
+#: fission180/my_library_core.py
+msgid "The file cannot be read ({error})."
+msgstr "फ़ाइल को पढ़ा नहीं जा सकता ({error})।"
+
+#: fission180/my_library_core.py
+msgid "The part is not in My Library any more."
+msgstr "पार्ट अब मेरी लाइब्रेरी में नहीं है।"
+
+#: fission180/my_library_core.py
+msgid "There is already a part called {part} in {category}."
+msgstr "श्रेणी “{category}” में “{part}” नाम का पार्ट पहले से है।"
+
+#: fission180/my_library_core.py
+msgid "There is no such part in My Library."
+msgstr "मेरी लाइब्रेरी में ऐसा कोई पार्ट नहीं है।"
+
+#: fission180/my_library_core.py
+msgid "{file} could not be changed: {error}"
+msgstr "{file} को बदला नहीं जा सका: {error}"
+
+#: fission180/my_library_core.py
+msgid "{file} was not added: {why}"
+msgstr "{file} को जोड़ा नहीं गया: {why}"
+
+#: fission180/my_library_core.py
+msgid "{folder} is a file, not a folder."
+msgstr "{folder} एक फ़ाइल है, फ़ोल्डर नहीं।"
+
+#: fission180/my_library_core.py
+msgid "{part} cannot be used on this computer."
+msgstr "“{part}” को इस कंप्यूटर पर इस्तेमाल नहीं किया जा सकता।"
+
+#: fission180/my_library_core.py
+msgid "{part} could not be moved: {error}"
+msgstr "“{part}” को दूसरी जगह नहीं ले जाया जा सका: {error}"
+
+#: fission180/my_library_core.py
+msgid "{part} could not be removed: {error}"
+msgstr "“{part}” को निकाला नहीं जा सका: {error}"
+
+#: fission180/my_library_ui.py
+msgid "A web page starts with https:// (or leave it empty)."
+msgstr "वेब पेज https:// से शुरू होता है (या इसे खाली छोड़ दें)।"
+
+#: fission180/my_library_ui.py
+msgctxt "when it was added"
+msgid "Added"
+msgstr "जोड़ने की तारीख"
+
+#: fission180/my_library_ui.py
+msgid "Adding ..."
+msgstr "जोड़ा जा रहा है ..."
+
+#: fission180/my_library_ui.py
+msgid "All parts"
+msgstr "सभी पार्ट"
+
+#: fission180/my_library_ui.py
+msgid "Category: {category}"
+msgstr "श्रेणी: {category}"
+
+#: fission180/my_library_ui.py
+msgid "Choose a part to see what is known about it."
+msgstr "किसी पार्ट को चुनें और देखें कि उसके बारे में क्या पता है।"
+
+#: fission180/my_library_ui.py
+msgid "Choose one or type a new one. A / makes one inside another: Fasteners/Metric"
+msgstr "कोई एक चुनें या नई लिखें। / लगाने से एक के अंदर दूसरी बनती है: फ़ास्टनर/मीट्रिक"
+
+#: fission180/my_library_ui.py
+msgid "Electronic"
+msgstr "इलेक्ट्रॉनिक"
+
+#: fission180/my_library_ui.py
+msgid "Fission 180's own part"
+msgstr "Fission 180 का अपना पार्ट"
+
+#: fission180/my_library_ui.py
+msgid "From the library {library}"
+msgstr "लाइब्रेरी “{library}” से"
+
+#: fission180/my_library_ui.py
+msgid "https://... (optional)"
+msgstr "https://... (वैकल्पिक)"
+
+#: fission180/my_library_ui.py
+msgid "Inserted {part} from My Library: place it, then OK."
+msgstr "मेरी लाइब्रेरी से “{part}” को डाला गया: उसे जगह पर रखें, फिर “ठीक है” पर क्लिक करें।"
+
+#: fission180/my_library_ui.py
+msgid "It was deleted before it could be added."
+msgstr "जोड़े जाने से पहले ही इसे हटा दिया गया।"
+
+#: fission180/my_library_ui.py
+msgid "Its name, category, supplier, part number ..."
+msgstr "इसका नाम, श्रेणी, सप्लायर, पार्ट नंबर ..."
+
+#: fission180/my_library_ui.py
+msgid "Keep a copy of the selected component or body in My Library, for other designs"
+msgstr "चुने हुए कंपोनेंट या बॉडी की एक कॉपी दूसरे डिज़ाइन के लिए मेरी लाइब्रेरी में रखें"
+
+#: fission180/my_library_ui.py
+msgid "Keep a STEP or IGES file you downloaded, a design, or a KiCad or EAGLE part. You can also drop files on this window"
+msgstr "डाउनलोड की हुई STEP या IGES फ़ाइल, कोई डिज़ाइन, या KiCad या EAGLE पार्ट रखें। आप फ़ाइलें इस विंडो पर ड्रैग करके भी छोड़ सकते हैं"
+
+#: fission180/my_library_ui.py
+msgid "Kept in {folder}"
+msgstr "{folder} में रखा गया"
+
+#: fission180/my_library_ui.py
+msgid "Looking ..."
+msgstr "खोजा जा रहा है ..."
+
+#: fission180/my_library_ui.py
+msgid "Made from"
+msgstr "किससे बना"
+
+#: fission180/my_library_ui.py
+msgid "Mechanical"
+msgstr "मैकेनिकल"
+
+#: fission180/my_library_ui.py
+msgid "More words to find it by (optional)"
+msgstr "खोजने के लिए और शब्द (वैकल्पिक)"
+
+#: fission180/my_library_ui.py
+#: fission180/ribbon_config.py
+msgid "My Library..."
+msgstr "मेरी लाइब्रेरी..."
+
+#: fission180/my_library_ui.py
+msgid "Nothing found for “{search}”. Try fewer words, a size (M5) or a part number."
+msgstr "“{search}” के लिए कुछ नहीं मिला। कम शब्द, कोई साइज़ (M5) या पार्ट नंबर लिखकर देखें।"
+
+#: fission180/my_library_ui.py
+msgctxt "said about the parts of a library that is still empty"
+msgid "of your own (a search finds the standard ones too)"
+msgstr "आपका अपना कोई पार्ट नहीं (खोज में स्टैंडर्ड पार्ट भी मिलते हैं)"
+
+#: fission180/my_library_ui.py
+msgid "Open the Folder"
+msgstr "फ़ोल्डर खोलें"
+
+#: fission180/my_library_ui.py
+msgid "Open Web Page"
+msgstr "वेब पेज खोलें"
+
+#: fission180/my_library_ui.py
+msgctxt "the supplier's number of a bought part"
+msgid "Part number"
+msgstr "पार्ट नंबर"
+
+#: fission180/my_library_ui.py
+msgid "Parts (*.step *.stp *.iges *.igs *.FCStd *.kicad_sym *.kicad_mod *.lbr *.zip *.STEP *.STP *.IGES *.IGS *.ZIP);;All files (*)"
+msgstr "पार्ट (*.step *.stp *.iges *.igs *.FCStd *.kicad_sym *.kicad_mod *.lbr *.zip *.STEP *.STP *.IGES *.IGS *.ZIP);;सभी फ़ाइलें (*)"
+
+#: fission180/my_library_ui.py
+msgid "Put a copy into the design; then place it with the arrows (or double-click the card)"
+msgstr "डिज़ाइन में एक कॉपी डालें; फिर उसे तीरों से जगह पर रखें (या कार्ड पर डबल-क्लिक करें)"
+
+#: fission180/my_library_ui.py
+msgid "Reading the library"
+msgstr "लाइब्रेरी पढ़ी जा रही है"
+
+#: fission180/my_library_ui.py
+msgid "Search words"
+msgstr "खोज के शब्द"
+
+#: fission180/my_library_ui.py
+msgid "Search: a name, a size, a part number ..."
+msgstr "खोजें: नाम, साइज़, पार्ट नंबर ..."
+
+#: fission180/my_library_ui.py
+msgid "Select a component or a body first: Add to My Library keeps a copy of it."
+msgstr "पहले कोई कंपोनेंट या बॉडी चुनें: “मेरी लाइब्रेरी में जोड़ें” उसकी एक कॉपी रखता है।"
+
+#: fission180/my_library_ui.py
+msgid "Take it out of My Library. It goes to the library's trash folder; designs that use it keep their copy"
+msgstr "इसे मेरी लाइब्रेरी से निकालें। यह लाइब्रेरी के ट्रैश फ़ोल्डर में जाता है; इसे इस्तेमाल करने वाले डिज़ाइन में उनकी अपनी कॉपी रहती है"
+
+#: fission180/my_library_ui.py
+msgid ""
+"Take {part} out of My Library?\n"
+"\n"
+"It goes to the library's trash folder. Designs that use it keep their own copy."
+msgstr ""
+"“{part}” को मेरी लाइब्रेरी से निकालें?\n"
+"\n"
+"यह लाइब्रेरी के ट्रैश फ़ोल्डर में जाता है। इसे इस्तेमाल करने वाले डिज़ाइन में उनकी अपनी कॉपी रहती है।"
+
+#: fission180/my_library_ui.py
+msgid "The first {n} part: type a word to find the others"
+msgid_plural "The first {n} parts: type a word to find the others"
+msgstr[0] "पहला {n} पार्ट: बाकी को खोजने के लिए कोई शब्द लिखें"
+msgstr[1] "पहले {n} पार्ट: बाकी को खोजने के लिए कोई शब्द लिखें"
+
+#: fission180/my_library_ui.py
+msgid "The folder My Library is kept in"
+msgstr "वह फ़ोल्डर जिसमें मेरी लाइब्रेरी रखी जाती है"
+
+#: fission180/my_library_ui.py
+msgid "The supplier's page, in your own web browser"
+msgstr "सप्लायर का पेज, आपके अपने वेब ब्राउज़र में"
+
+#: fission180/my_library_ui.py
+msgid "The supplier's part number (optional)"
+msgstr "सप्लायर का पार्ट नंबर (वैकल्पिक)"
+
+#: fission180/my_library_ui.py
+msgid ""
+"There is nothing here yet.\n"
+"\n"
+"Drop a STEP file from a supplier on this window, or click Add File. In a design, right-click a component in the browser and choose Add to My Library."
+msgstr ""
+"यहाँ अभी कुछ नहीं है।\n"
+"\n"
+"सप्लायर से मिली STEP फ़ाइल को ड्रैग करके इस विंडो पर छोड़ें, या “फ़ाइल जोड़ें” पर क्लिक करें। किसी डिज़ाइन में ब्राउज़र के कंपोनेंट पर राइट-क्लिक करें और “मेरी लाइब्रेरी में जोड़ें” चुनें।"
+
+#: fission180/my_library_ui.py
+msgid "Use the Standard Folder"
+msgstr "स्टैंडर्ड फ़ोल्डर इस्तेमाल करें"
+
+#: fission180/my_library_ui.py
+msgid "Web page"
+msgstr "वेब पेज"
+
+#: fission180/my_library_ui.py
+msgid "What its maker allows, if you know it (optional)"
+msgstr "बनाने वाला किस चीज़ की अनुमति देता है, अगर आपको पता हो (वैकल्पिक)"
+
+#: fission180/my_library_ui.py
+msgid "Where My Library is kept"
+msgstr "मेरी लाइब्रेरी कहाँ रखी जाती है"
+
+#: fission180/my_library_ui.py
+msgid "Who sells it (optional)"
+msgstr "इसे कौन बेचता है (वैकल्पिक)"
+
+#: fission180/my_library_ui.py
+msgid "Your own parts, for every design: keep the STEP files you download and the components you make, find them by name, size or part number, and insert a copy"
+msgstr "आपके अपने पार्ट, हर डिज़ाइन के लिए: डाउनलोड की हुई STEP फ़ाइलें और अपने बनाए कंपोनेंट रखें, उन्हें नाम, साइज़ या पार्ट नंबर से खोजें, और उनकी कॉपी डालें"
+
+#: fission180/my_library_ui.py
+msgid "{name}: not stated"
+msgstr "{name}: नहीं बताया गया"
+
+#: fission180/my_library_ui.py
+msgid "{n} part of your own (a search finds the standard ones too)"
+msgid_plural "{n} parts of your own (a search finds the standard ones too)"
+msgstr[0] "आपका अपना {n} पार्ट (खोज में स्टैंडर्ड पार्ट भी मिलते हैं)"
+msgstr[1] "आपके अपने {n} पार्ट (खोज में स्टैंडर्ड पार्ट भी मिलते हैं)"
+
+#: fission180/my_library_ui.py
+msgid "{n} part, {mine} of them yours"
+msgid_plural "{n} parts, {mine} of them yours"
+msgstr[0] "{n} पार्ट, इनमें आपके अपने: {mine}"
+msgstr[1] "{n} पार्ट, इनमें आपके अपने: {mine}"
+
+#: fission180/my_library_ui.py
+msgid "{part} was not inserted: {error}"
+msgstr "“{part}” को डाला नहीं गया: {error}"
+
+#: fission180/my_library_ui.py
+msgid "{part} was removed: it is in the library's trash folder."
+msgstr "“{part}” को निकाला गया: यह लाइब्रेरी के ट्रैश फ़ोल्डर में है।"

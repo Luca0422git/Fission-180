@@ -16,44 +16,53 @@ from . import simulation_extras_core as xcore
 from . import simulation_panels as panels
 from . import simulation_setup_core as score
 from .compat import QtWidgets
+from .i18n import tfmt, tjoin, tr, trn
 
-ANY = "Click faces, edges or corners"
+ANY = tr("Click faces, edges or corners")
 # kind: [(role, title, text while empty)], or a callable of the options
 BOXES = {
-    "linear_global": [("to", "Reference", "Click a flat face or a straight edge")],
-    "angular_global": [("to", "Axis", "Click a round face, an edge or a flat face")],
+    "linear_global": [("to", tr("Reference"), tr("Click a flat face or a straight edge"))],
+    "angular_global": [("to", tr("Axis"), tr("Click a round face, an edge or a flat face"))],
     "point_mass_auto": [
-        ("body", "Bodies", "Click the bodies to replace"),
-        ("to", "Faces", "Click the faces that carry them"),
+        ("body", tr("Bodies"), tr("Click the bodies to replace")),
+        ("to", tr("Faces"), tr("Click the faces that carry them")),
     ],
-    "point_mass": [("to", "Faces", "Click the faces that carry it")],
+    "point_mass": [("to", tr("Faces"), tr("Click the faces that carry it"))],
     "rigid_connector": [
-        ("anchor", "Anchor Point", "Click a corner, a round edge or a face"),
-        ("to", "Join", ANY),
+        ("anchor", tr("Anchor Point"), tr("Click a corner, a round edge or a face")),
+        ("to", tr("Join"), ANY),
     ],
     "bolt_connector": [
-        ("head", "Bolt Head", "Click the hole's edge under the head"),
-        ("nut", "Nut", "Click the hole's edge on the other side"),
+        ("head", tr("Bolt Head"), tr("Click the hole's edge under the head")),
+        ("nut", tr("Nut"), tr("Click the hole's edge on the other side")),
     ],
 }
 ONE = {"anchor", "head", "nut", "axis"}  # (a new click replaces the pick)
 NOTES = {
-    "linear_global": "Every body feels it by its mass, like gravity: the arrow is the way the "
-    "material is pushed (in a car that brakes, forwards).",
-    "angular_global": "Velocity pulls every bit of the part outwards from the axis. Acceleration "
-    "(right-hand rule about the axis) leaves the material behind, against the turn.",
-    "point_mass_auto": "The bodies leave the study; their mass, at their centre of mass, pulls "
-    "on the faces. It weighs only with Gravity or a global load on.",
-    "point_mass": "A mass you did not model, at a point, carried by the faces. It weighs only "
-    "with Gravity or a global load on.",
-    "rigid": "What you pick moves as one stiff piece with the anchor point.",
-    "interpolation": "The anchor (a corner) moves as the picks do on average; they stay free to "
-    "bend.",
-    "nut": "The bolt is not a body: it joins the parts from under its head to its nut. Give the "
-    "parts a Separation contact so the joint can open.",
-    "threaded": "The bolt joins its head to the thread's face. Give the parts a Separation "
-    "contact so the joint can open.",
+    "linear_global": tr("Every body feels it by its mass, like gravity: the arrow is the way the "
+    "material is pushed (in a car that brakes, forwards)."),
+    "angular_global": tr("Velocity pulls every bit of the part outwards from the axis. Acceleration "
+    "(right-hand rule about the axis) leaves the material behind, against the turn."),
+    "point_mass_auto": tr("The bodies leave the study; their mass, at their centre of mass, pulls "
+    "on the faces. It weighs only with Gravity or a global load on."),
+    "point_mass": tr("A mass you did not model, at a point, carried by the faces. It weighs only "
+    "with Gravity or a global load on."),
+    "rigid": tr("What you pick moves as one stiff piece with the anchor point."),
+    "interpolation": tr("The anchor (a corner) moves as the picks do on average; they stay free to "
+    "bend."),
+    "nut": tr("The bolt is not a body: it joins the parts from under its head to its nut. Give the "
+    "parts a Separation contact so the joint can open."),
+    "threaded": tr("The bolt joins its head to the thread's face. Give the parts a Separation "
+    "contact so the joint can open."),
 }
+
+
+def _counted(kind, n):
+    if kind == "edges":
+        return trn("{n} edge", "{n} edges", n)
+    if kind == "vertices":
+        return trn("{n} corner", "{n} corners", n)
+    return trn("{n} face", "{n} faces", n)
 
 
 class ExtraPanel(pickpanel.PickPanel):
@@ -67,7 +76,7 @@ class ExtraPanel(pickpanel.PickPanel):
         info = core.kind_info(category, kind)
         self.title = info["title"]
         self.icon = score.item_icon(category, kind)
-        super().__init__(doc, "Edit %s" % item.Label if item is not None else self.title)
+        super().__init__(doc, "Edit %s" % item.Label if item is not None else self.title)  # no-tr (the undo step)
         ExtraPanel.last = self
         sim = panels._sim()
         self.study, self.category, self.kind, self.item = study, category, kind, item
@@ -153,48 +162,50 @@ class ExtraPanel(pickpanel.PickPanel):
         field.textEdited.connect(lambda text, f=field: f.setProperty("auto", not text.strip()))
         return field
 
-    def _vector_rows(self, words):
+    def _vector_rows(self, about_axis):
         for axis, value in zip("xyz", self.opts["vector"]):
-            self._number("v" + axis, "%s %s" % (words, axis.upper()), value, "number")
+            title = tr("Axis {axis}", axis=axis.upper()) if about_axis else tr("Direction {axis}", axis=axis.upper())
+            self._number("v" + axis, title, value, "number")
 
     def _point_rows(self):
         for axis, value in zip("xyz", self.opts["point"]):
-            field = self._number("p" + axis, "Point %s" % axis.upper(), value, "length")
+            field = self._number("p" + axis, tr("Point {axis}", axis=axis.upper()), value, "length")
             field.textEdited.connect(self._point_typed)
 
     def _flip(self, tip):
-        button = panels._toggle("flip", "Flip Direction", self.opts["flip"], tip)
+        button = panels._toggle("flip", tr("Flip Direction"), self.opts["flip"], tip)
         button.toggled.connect(lambda _on: self.schedule())
         self.fields["flip"] = button
         self.layout.addRow(button)
 
-    def _direction_rows(self, box, words, tip):
+    def _direction_rows(self, box, about_axis, tip):
         self._choice(
-            "direction", "Direction Type", [("Vector", "vector"), (box, "normal")],
+            "direction", tr("Direction Type"), [(tr("Vector"), "vector"), (box, "normal")],
             self.opts["direction"], tip,
         )
         self._box("to")
-        self._vector_rows(words)
+        self._vector_rows(about_axis)
 
     def _build_linear_global(self):
         self._direction_rows(
-            "Normal", "Direction", "Vector: typed. Normal: into a flat face, or along an edge"
+            tr("Normal"), False, tr("Vector: typed. Normal: into a flat face, or along an edge")
         )
-        self._number("magnitude", "Magnitude", self.opts["magnitude"], "acceleration",
-                     "9.81 m/s^2 is one g; g can be typed: 5 g")
-        self._flip("Push the other way")
+        self._number("magnitude", tr("Magnitude"), self.opts["magnitude"], "acceleration",
+                     tr("9.81 m/s^2 is one g; g can be typed: 5 g"))
+        self._flip(tr("Push the other way"))
 
     def _build_angular_global(self):
         self._direction_rows(
-            "Pick", "Axis", "Vector: typed. Pick: a round face's axis, an edge, or square to a "
-            "flat face at its middle",
+            tr("Pick"), True, tr("Vector: typed. Pick: a round face's axis, an edge, or square to a "
+            "flat face at its middle"),
         )
         self._point_rows()
-        self._number("velocity", "Velocity", self.opts["velocity"], "angular velocity",
-                     "rad/s, rpm or deg/s: 3000 rpm")
-        self._number("acceleration", "Acceleration", self.opts["acceleration"],
-                     "angular acceleration", "rad/s^2; 0 when it turns at a steady speed")
-        self._flip("Turn the other way (matters for the acceleration)")
+        self._number("velocity", tr("Velocity"), self.opts["velocity"], "angular velocity",  # no-tr
+                     tr("rad/s, rpm or deg/s: 3000 rpm"))
+        self._number("acceleration", tr("Acceleration"), self.opts["acceleration"],
+                     "angular acceleration",  # no-tr
+                     tr("rad/s^2; 0 when it turns at a steady speed"))
+        self._flip(tr("Turn the other way (matters for the acceleration)"))
 
     def _build_point_mass_auto(self):
         self._box("body")
@@ -202,13 +213,13 @@ class ExtraPanel(pickpanel.PickPanel):
 
     def _build_point_mass(self):
         self._box("to")
-        self._number("mass", "Mass", self.opts["mass"], "mass", 
-                     "Another unit can be typed with the number: 500 g, 2 lb, 8 oz")
+        self._number("mass", tr("Mass"), self.opts["mass"], "mass",
+                     tr("Another unit can be typed with the number: 500 g, 2 lb, 8 oz"))
         self.follow_point = not self.editing  # (the faces' middle until a point is typed)
         self._point_rows()
 
     def _build_rigid_connector(self):
-        self._choice("subtype", "Type", [("Rigid Body", "rigid"), ("Interpolation", "interpolation")],
+        self._choice("subtype", tr("Type"), [(tr("Rigid Body"), "rigid"), (tr("Interpolation"), "interpolation")],
                      self.opts["subtype"])
         self._box("anchor")
         self._box("to")
@@ -217,36 +228,36 @@ class ExtraPanel(pickpanel.PickPanel):
         row.setContentsMargins(0, 0, 0, 0)
         for axis in "xyz":
             button = panels._toggle(
-                axis, "U" + axis, self.opts[axis], "Pass on the movement along %s" % axis.upper()
+                axis, "U" + axis, self.opts[axis], tr("Pass on the movement along {axis}", axis=axis.upper())
             )
             button.toggled.connect(lambda _on: self.schedule())
             row.addWidget(button)
             self.fields[axis] = button
-        self.layout.addRow("Directions", holder)
+        self.layout.addRow(tr("Directions"), holder)
 
     def _build_bolt_connector(self):
         opts = self.opts
-        self._choice("subtype", "Type", [("With Nut", "nut"), ("Threaded Hole", "threaded")],
+        self._choice("subtype", tr("Type"), [(tr("With Nut"), "nut"), (tr("Threaded Hole"), "threaded")],
                      opts["subtype"])
         self._box("head")
         self._box("nut")
-        self._auto_number("diameter", "Bolt Diameter", opts["diameter"],
-                          "The hole's, until you type one; empty it for the hole's again")
-        self._auto_number("head_diameter", "Head Diameter", opts["head_diameter"],
-                          "1.5 x the bolt's, until you type one: how wide the head and nut press")
-        self._choice("material", "Bolt Material",
+        self._auto_number("diameter", tr("Bolt Diameter"), opts["diameter"],
+                          tr("The hole's, until you type one; empty it for the hole's again"))
+        self._auto_number("head_diameter", tr("Head Diameter"), opts["head_diameter"],
+                          tr("1.5 x the bolt's, until you type one: how wide the head and nut press"))
+        self._choice("material", tr("Bolt Material"),
                      [(row[0], key) for key, row in core.BOLT_MATERIALS.items()], opts["material"])
-        self._number("washer_head", "Head Washer", opts["washer_head"], "length",
-                     "Its height: it makes the bolt longer")
-        self._number("washer_nut", "Nut Washer", opts["washer_nut"], "length",
-                     "Its height: it makes the bolt longer")
-        self._choice("preload", "Preload",
-                     [("None", "none"), ("Axial Force", "axial"), ("Torque", "torque")],
-                     opts["preload"], "How far the bolt is tightened before the loads act")
-        self._number("force", "Force", opts["force"], "force")
-        self._number("torque", "Torque", opts["torque"], "moment", "What the wrench turns with")
-        self._number("friction", "Friction Coefficient", opts["friction"], "number",
-                     "Of the thread and the head: about 0.2 dry, 0.15 oiled")
+        self._number("washer_head", tr("Head Washer"), opts["washer_head"], "length",
+                     tr("Its height: it makes the bolt longer"))
+        self._number("washer_nut", tr("Nut Washer"), opts["washer_nut"], "length",
+                     tr("Its height: it makes the bolt longer"))
+        self._choice("preload", tr("Preload"),
+                     [(tr("None"), "none"), (tr("Axial Force"), "axial"), (tr("Torque"), "torque")],
+                     opts["preload"], tr("How far the bolt is tightened before the loads act"))
+        self._number("force", tr("Force"), opts["force"], "force")
+        self._number("torque", tr("Torque"), opts["torque"], "moment", tr("What the wrench turns with"))
+        self._number("friction", tr("Friction Coefficient"), opts["friction"], "number",
+                     tr("Of the thread and the head: about 0.2 dry, 0.15 oiled"))
 
     def _show_rows(self):
         """The rows the chosen types use."""
@@ -265,13 +276,13 @@ class ExtraPanel(pickpanel.PickPanel):
             threaded = fields["subtype"].currentData() == "threaded"
             self._show("washer_nut", not threaded)
             self.selects["nut"].empty = (
-                "Click the round face of the thread"
+                tr("Click the round face of the thread")
                 if threaded
-                else "Click the hole's edge on the other side"
+                else tr("Click the hole's edge on the other side")
             )
             label = self.rows[("pick", "nut")][0]
             if label is not None:
-                label.setText("Thread" if threaded else "Nut")
+                label.setText(tr("Thread") if threaded else tr("Nut"))
         key = fields["subtype"].currentData() if "subtype" in fields else self.kind
         self.note.setText(self.NOTES.get(key, ""))
 
@@ -440,18 +451,15 @@ class ExtraPanel(pickpanel.PickPanel):
             warn("%s: %s" % (self.title, exc))
 
     def _update_text(self):
-        words = {"faces": "face", "edges": "edge", "vertices": "corner"}
         for role, field in self.selects.items():
             counts = {}
             whole = [b.Label for b, sub in self.picks[role] if not sub]
             for sub in (sub for _b, sub in self.picks[role] if sub):
-                word = words.get(panels.element_kind(sub), "face")
-                counts[word] = counts.get(word, 0) + 1
+                kind = panels.element_kind(sub)
+                kind = kind if kind in ("edges", "vertices") else "faces"
+                counts[kind] = counts.get(kind, 0) + 1
             field.set_text(
-                ", ".join(
-                    whole + ["%d %s%s" % (n, w, "" if n == 1 else "s") for w, n in counts.items()]
-                )
-                or None
+                tjoin(", ", whole + [_counted(kind, n) for kind, n in counts.items()]) or None
             )
         self._fill()
 
@@ -541,29 +549,27 @@ class ExtraPanel(pickpanel.PickPanel):
         if problem:
             self.say(problem, True)
         elif self.gone:
-            self.say("What it was on is gone (the design changed): pick it again.", True)
+            self.say(tr("What it was on is gone (the design changed): pick it again."), True)
         elif waiting:
             _r, title, empty = waiting[0]
-            self.say("%s: %s." % (title, empty[0].lower() + empty[1:]))
+            self.say(tfmt("{title}: {what}.", title=title, what=core.after_colon(empty)))
         else:
             found = self.problems(opts)
-            self.say(" ".join(found) or self._result(opts), bool(found))
+            self.say(tjoin(" ", found) or self._result(opts), bool(found))
 
     def _result(self, opts):
         """What it comes to, in numbers."""
         try:
             if self.kind == "point_mass_auto":
                 mass, _at = extras.bodies_mass(self.study, [b for b, _s in self.picks["body"]])
-                shown = score.format_quantity(mass, "mass", 4, self.units.get("mass"))
-                return "They weigh %s." % shown
+                return tr("They weigh {mass}.", mass=score.format_quantity(mass, "mass", 4, self.units.get("mass")))
             if self.kind == "bolt_connector":
                 frame = extras.frame_of(opts, self.picks["head"], self.picks["nut"])
-                text = "Bolt %s mm, %s mm long" % (
-                    core.fmt(frame["diameter"]),
-                    core.fmt(frame["length"]),
-                )
+                size = {"diameter": core.fmt(frame["diameter"]), "length": core.fmt(frame["length"])}
                 force = xcore.bolt_force(opts, frame["diameter"])
-                return text + (", preload %s N." % core.fmt(force) if force else ".")
+                if force:
+                    return tr("Bolt {diameter} mm, {length} mm long, preload {force} N.", force=core.fmt(force), **size)
+                return tr("Bolt {diameter} mm, {length} mm long.", **size)
         except core.SimulationError as exc:
             return str(exc)
         except Exception:
@@ -587,13 +593,13 @@ class ExtraPanel(pickpanel.PickPanel):
         panels._flush_picks(self)
         try:
             if not bodies.alive(self.study) or (self.editing and not bodies.alive(self.item)):
-                self.say("It is gone (undone or deleted).", True)
+                self.say(tr("It is gone (undone or deleted)."), True)
                 return False
             self._fill()
             opts, problem = self.read_options()
             found = [problem] if problem else self.problems(opts)
             if found:
-                self.say(" ".join(found), True)
+                self.say(tjoin(" ", found), True)
                 return False
             refs, roles = self.refs_and_roles()
             sim = panels._sim()
@@ -610,7 +616,7 @@ class ExtraPanel(pickpanel.PickPanel):
             return False
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
-            self.say("It could not be kept: %s" % exc, True)
+            self.say(tr("It could not be kept: {error}", error=str(exc)), True)
             return False
         label = self.made.Label
         self.finish_ok()

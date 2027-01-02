@@ -1,0 +1,4439 @@
+# Fission 180 in Italian (Italiano): manufacture.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "(FreeCAD says: {messages})"
+msgstr "(FreeCAD dice: {messages})"
+
+#: fission180/manufacture.py
+msgid "(no tool)"
+msgstr "(nessun utensile)"
+
+#: fission180/manufacture.py
+msgid "2D Chamfer cannot follow {edges}: that is an inside corner (where a floor meets a wall), and a chamfer mill there would cut into the wall. Pick the top edge of the pocket or the outside edge you want chamfered."
+msgid_plural "2D Chamfer cannot follow {edges}: those are an inside corner (where a floor meets a wall), and a chamfer mill there would cut into the wall. Pick the top edge of the pocket or the outside edge you want chamfered."
+msgstr[0] "Smusso 2D non può seguire {edges}: è un angolo interno (dove un fondo incontra una parete) e lì una fresa per smussi taglierebbe la parete. Seleziona il bordo superiore della tasca o il bordo esterno da smussare."
+msgstr[1] "Smusso 2D non può seguire {edges}: sono angoli interni (dove un fondo incontra una parete) e lì una fresa per smussi taglierebbe la parete. Seleziona il bordo superiore della tasca o il bordo esterno da smussare."
+
+#: fission180/manufacture.py
+msgid "A spot drill only marks where a hole begins: pick a drill for a hole {depth} mm deep (Tool tab), or raise the Bottom Height."
+msgstr "Una punta da centro segna solo dove inizia un foro: scegli una punta per un foro profondo {depth} mm (scheda Utensile) o alza l'Altezza inferiore."
+
+#: fission180/manufacture.py
+msgid "A thread mill cuts only the thread: make the hole (Drill, Bore), or clear round the boss, with an operation before this one."
+msgstr "Una fresa per filettare taglia solo la filettatura: crea il foro (Foratura, Fresatura elicoidale) o libera la zona attorno al perno con un'operazione precedente a questa."
+
+#: fission180/manufacture.py
+msgid "A {before} mm tool leaves nothing there that this tool could take: there is no rest to machine."
+msgstr "Un utensile da {before} mm non lascia nulla che questo utensile possa asportare: non c'è materiale residuo da lavorare."
+
+#: fission180/manufacture.py
+msgid "Custom thread"
+msgstr "Filettatura personalizzata"
+
+#: fission180/manufacture.py
+msgid "Entry position {number} is not on the picked contour (it is {distance} mm away): click on the contour's edge, or take the positions away with the X of Entry Positions."
+msgstr "La posizione di entrata {number} non è sul contorno selezionato (dista {distance} mm): fai clic sul bordo del contorno o rimuovi le posizioni con la X di Posizioni di entrata."
+
+#: fission180/manufacture.py
+msgid "Fission 180 could not find its command-line program (FreeCADCmd), which makes the toolpaths. Reinstall Fission 180."
+msgstr "Fission 180 non trova il suo programma a riga di comando (FreeCADCmd), che crea i percorsi utensile. Reinstalla Fission 180."
+
+#: fission180/manufacture.py
+msgid "FreeCAD's toolpath engine failed: {reason}"
+msgstr "Errore del motore dei percorsi utensile di FreeCAD: {reason}"
+
+#: fission180/manufacture.py
+msgid "FreeCAD's toolpath engine stopped without a result (it may have crashed on this shape)."
+msgstr "Il motore dei percorsi utensile di FreeCAD si è fermato senza un risultato (forse si è arrestato in modo anomalo su questa forma)."
+
+#: fission180/manufacture.py
+msgid "Generating"
+msgstr "Generazione"
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "Generating the toolpath..."
+msgstr "Generazione del percorso utensile..."
+
+#: fission180/manufacture.py
+msgid "G{number}, origin: {origin}"
+msgstr "G{number}, origine: {origin}"
+
+#: fission180/manufacture.py
+msgid "Machine the Other Side puts the tool on the part's side of the picked loop: it would cut into the part. Fission 180 already keeps the tool on the waste side (outside an outline, inside a hole or pocket): untick Machine the Other Side."
+msgstr "Lavora l'altro lato mette l'utensile sul lato del pezzo rispetto al contorno chiuso selezionato: taglierebbe il pezzo. Fission 180 tiene già l'utensile sul lato dello scarto (fuori da un contorno, dentro un foro o una tasca): togli la spunta da Lavora l'altro lato."
+
+#: fission180/manufacture.py
+msgid "Needs regenerating"
+msgstr "Da rigenerare"
+
+#: fission180/manufacture.py
+msgid "No cut of this operation lies inside its Machining Boundary: make it bigger, or look at the Bottom Height."
+msgstr "Nessun taglio di questa operazione si trova dentro il suo Contorno di lavorazione: ingrandiscilo o controlla l'Altezza inferiore."
+
+#: fission180/manufacture.py
+#: fission180/simulation.py
+#: fission180/surfmod.py
+msgid "no reason given"
+msgstr "nessun motivo indicato"
+
+#: fission180/manufacture.py
+msgid "No room for this tool inside the Machining Boundary: make the boundary bigger (Additional Offset), let the tool stand outside it, or take a smaller tool."
+msgstr "Dentro il Contorno di lavorazione non c'è spazio per questo utensile: ingrandisci il contorno (Offset aggiuntivo), lascia che l'utensile stia all'esterno o usa un utensile più piccolo."
+
+#: fission180/manufacture.py
+msgid "No toolpath yet"
+msgstr "Ancora nessun percorso utensile"
+
+#: fission180/manufacture.py
+msgid "Nothing is left there that this tool could take: there is no rest to machine."
+msgstr "Non resta nulla che questo utensile possa asportare: non c'è materiale residuo da lavorare."
+
+#: fission180/manufacture.py
+msgid "Nothing of the part lies below the Top Height: raise it (Heights tab)."
+msgstr "Nessuna parte del pezzo si trova sotto l'Altezza superiore: alzala (scheda Altezze)."
+
+#: fission180/manufacture.py
+msgid "Nothing usable is selected."
+msgstr "Non è selezionato nulla di utilizzabile."
+
+#: fission180/manufacture.py
+msgid "Origin Selected point: click a corner, an edge or a face for the origin."
+msgstr "Origine Punto selezionato: fai clic su un vertice, un bordo o una faccia per l'origine."
+
+#: fission180/manufacture.py
+msgid "Pick a face or a straight edge for the direction."
+msgstr "Seleziona una faccia o un bordo rettilineo per la direzione."
+
+#: fission180/manufacture.py
+msgid "Preparing"
+msgstr "Preparazione"
+
+#: fission180/manufacture.py
+msgid "Rest Machining From Operations Before: there is no operation before this one. Pick From Tool (Geometry tab), or move it down in the browser."
+msgstr "Ripresa materiale residuo Da operazioni precedenti: non c'è nessuna operazione prima di questa. Scegli Da utensile (scheda Geometria) o spostala più in basso nel browser."
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "Rest Machining is for a smaller tool than the one before: that was {before} mm and this one is {now} mm (Geometry tab)."
+msgstr "Ripresa materiale residuo serve per un utensile più piccolo del precedente: quello era da {before} mm e questo è da {now} mm (scheda Geometria)."
+
+#: fission180/manufacture.py
+msgid "Some strokes are wider than this tool cuts at the Bottom Height: their sides are carved and the middle is left standing. Clear it with a 2D Pocket, lower the Bottom Height or take a bigger chamfer mill."
+msgstr "Alcuni tratti sono più larghi di quanto questo utensile taglia all'Altezza inferiore: i lati vengono incisi e al centro resta del materiale. Asportalo con una Tasca 2D, abbassa l'Altezza inferiore o usa una fresa per smussi più grande."
+
+#: fission180/manufacture.py
+msgid "Stock From preceding setup: the setups take their stock in a circle."
+msgstr "Grezzo Da piazzamento precedente: i piazzamenti prendono il grezzo l'uno dall'altro in circolo."
+
+#: fission180/manufacture.py
+msgid "Stock From preceding setup: this is the first setup, there is none before it. Pick another stock mode, or make the first setup first."
+msgstr "Grezzo Da piazzamento precedente: questo è il primo piazzamento, non ce n'è nessuno prima. Scegli un'altra modalità del grezzo o crea prima il primo piazzamento."
+
+#: fission180/manufacture.py
+msgid "Stock From preceding setup: {note}"
+msgstr "Grezzo Da piazzamento precedente: {note}"
+
+#: fission180/manufacture.py
+msgid "Stock From solid: pick the body that is the stock."
+msgstr "Grezzo Da solido: seleziona il corpo che fa da grezzo."
+
+#: fission180/manufacture.py
+msgid "suppressed"
+msgstr "soppressa"
+
+#: fission180/manufacture.py
+msgid "Tab position {number} is not on the picked contour (it is {distance} mm away): click on the contour's edge, or take the positions away with the X of Tab Positions."
+msgstr "La posizione linguetta {number} non è sul contorno selezionato (dista {distance} mm): fai clic sul bordo del contorno o rimuovi le posizioni con la X di Posizioni linguette."
+
+#: fission180/manufacture.py
+msgid "The Bottom Height is {depth} mm below the stock: the tool would cut into what the stock lies on."
+msgstr "L'Altezza inferiore è {depth} mm sotto il grezzo: l'utensile taglierebbe ciò su cui poggia il grezzo."
+
+#: fission180/manufacture.py
+msgid "The cut is {depth} mm deep but the tool's flutes are {length} mm long."
+msgstr "Il taglio è profondo {depth} mm ma i taglienti dell'utensile sono lunghi {length} mm."
+
+#: fission180/manufacture.py
+msgid "The drill ({drill} mm) is wider than the {hole} mm hole: it would make the hole {drill} mm wide. Pick a drill of {hole} mm or less."
+msgstr "La punta ({drill} mm) è più larga del foro da {hole} mm: allargherebbe il foro a {drill} mm. Scegli una punta da {hole} mm o meno."
+
+#: fission180/manufacture.py
+msgid "The drill goes {depth} mm deep into material but its flutes are {length} mm long: chips cannot get out and its shank rubs the hole. Pick a longer drill."
+msgstr "La punta entra nel materiale per {depth} mm ma i suoi taglienti sono lunghi {length} mm: i trucioli non riescono a uscire e il gambo sfrega contro il foro. Scegli una punta più lunga."
+
+#: fission180/manufacture.py
+msgid "the edges of {face}"
+msgstr "i bordi della faccia {face}"
+
+#: fission180/manufacture.py
+msgid "The engine's result could not be read: {error}"
+msgstr "Impossibile leggere il risultato del motore: {error}"
+
+#: fission180/manufacture.py
+msgid "The Feed Height ({height} mm) is inside the stock (its top is at {top} mm): each hole is drilled from {start} mm, so the drill does not go down into material at rapid speed. Face the stock first and lower the Feed Height to drill faster."
+msgstr "L'Altezza di avanzamento ({height} mm) è dentro il grezzo (la cui sommità è a {top} mm): ogni foro viene eseguito a partire da {start} mm, così la punta non scende nel materiale in rapido. Per forare più in fretta, spiana prima il grezzo e abbassa l'Altezza di avanzamento."
+
+#: fission180/manufacture.py
+msgid "The Machining Boundary has no room for this tool: make it bigger, or set the Tool Containment to Tool Center On It."
+msgstr "Nel Contorno di lavorazione non c'è spazio per questo utensile: ingrandiscilo o imposta Contenimento utensile su Centro utensile sul contorno."
+
+#: fission180/manufacture.py
+msgid "The model reaches into the tube's bore ({volume} mm3 of it): make the Inner Diameter smaller."
+msgstr "Il modello entra nel foro interno del tubo ({volume} mm3): riduci il Diametro interno."
+
+#: fission180/manufacture.py
+msgid "The model touches the tube's bore: nothing is left there to machine. Make the Inner Diameter a little smaller."
+msgstr "Il modello tocca il foro interno del tubo: lì non resta nulla da lavorare. Riduci leggermente il Diametro interno."
+
+#: fission180/manufacture.py
+msgid "The operation has no setup any more."
+msgstr "L'operazione non ha più un piazzamento."
+
+#: fission180/manufacture.py
+msgid "The output folder does not exist: {folder}"
+msgstr "La cartella di output non esiste: {folder}"
+
+#: fission180/manufacture.py
+msgid "The output folder of {program} does not exist: choose one."
+msgstr "La cartella di output di {program} non esiste: scegline una."
+
+#: fission180/manufacture.py
+msgid "The part is wider just above the {diameter} mm boss ({face}): the tool cannot reach it from this side. Machine it in a setup from the other side (Setup > Flip Z)."
+msgstr "Il pezzo è più largo appena sopra il perno da {diameter} mm ({face}): l'utensile non può raggiungerlo da questo lato. Lavoralo in un piazzamento dall'altro lato (Piazzamento > Inverti Z)."
+
+#: fission180/manufacture.py
+msgid "The picked edges are not a whole loop, and FreeCAD's 2D Contour follows an open edge only down from it: set the Bottom Height lower than the edge (Heights tab: Selected contour(s) with an offset of, say, -2 mm), or pick the whole loop (one click on an edge takes its loop)."
+msgstr "I bordi selezionati non formano un contorno chiuso completo, e Contorno 2D di FreeCAD segue un bordo aperto solo al di sotto di esso: imposta l'Altezza inferiore più in basso del bordo (scheda Altezze: Contorni selezionati con un offset, ad esempio, di -2 mm) o seleziona l'intero contorno chiuso (un clic su un bordo ne prende il contorno chiuso)."
+
+#: fission180/manufacture.py
+msgid "The post processor gave nothing back."
+msgstr "Il post-processore non ha restituito nulla."
+
+#: fission180/manufacture.py
+msgid "The setup could not be prepared: {error}"
+msgstr "Impossibile preparare il piazzamento: {error}"
+
+#: fission180/manufacture.py
+msgid "The spot drill ({drill} mm) is wider than the {hole} mm hole and goes {depth} mm into it: past its {point} mm point it cuts the hole {drill} mm wide. A spot drill only marks where the hole starts: set the Bottom Height from the Hole top, about {down} mm down (Heights tab), or pick a narrower spot drill."
+msgstr "La punta da centro ({drill} mm) è più larga del foro da {hole} mm e vi entra per {depth} mm: oltre la sua parte conica di {point} mm allarga il foro a {drill} mm. Una punta da centro segna solo dove inizia il foro: imposta l'Altezza inferiore da Sommità foro, circa {down} mm più in basso (scheda Altezze), o scegli una punta da centro più stretta."
+
+#: fission180/manufacture.py
+msgid "The tap goes {depth} mm deep into material but its flutes are {length} mm long: chips cannot get out and its shank rubs the hole. Pick a longer tap."
+msgstr "Il maschio entra nel materiale per {depth} mm ma i suoi taglienti sono lunghi {length} mm: i trucioli non riescono a uscire e il gambo sfrega contro il foro. Scegli un maschio più lungo."
+
+#: fission180/manufacture.py
+msgid "The tool ({tool} mm) does not fit into the {hole} mm hole: pick a smaller tool."
+msgstr "L'utensile ({tool} mm) non entra nel foro da {hole} mm: scegli un utensile più piccolo."
+
+#: fission180/manufacture.py
+msgid "The tool does not fit beside a picked curve on this side: use the other side or a smaller tool."
+msgstr "L'utensile non entra accanto a una curva selezionata da questo lato: usa l'altro lato o un utensile più piccolo."
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "The toolpath could not be made"
+msgstr "Impossibile creare il percorso utensile"
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "The toolpath could not be made: {reason}"
+msgstr "Impossibile creare il percorso utensile: {reason}"
+
+#: fission180/manufacture.py
+msgid "The toolpath engine could not start: {error}"
+msgstr "Impossibile avviare il motore dei percorsi utensile: {error}"
+
+#: fission180/manufacture.py
+msgid "The toolpath engine did not finish in {minutes} minutes and was stopped."
+msgstr "Il motore dei percorsi utensile non ha terminato entro {minutes} minuti ed è stato interrotto."
+
+#: fission180/manufacture.py
+msgid "The {diameter} mm hole ({face}) opens on the other side of the part: from this setup's side the tool would go through the part to reach it. Machine it in a setup from that side (Setup > Flip Z)."
+msgstr "Il foro da {diameter} mm ({face}) si apre sull'altro lato del pezzo: dal lato di questo piazzamento l'utensile attraverserebbe il pezzo per raggiungerlo. Lavoralo in un piazzamento da quel lato (Piazzamento > Inverti Z)."
+
+#: fission180/manufacture.py
+msgid "The {post} post processor failed: {reason}"
+msgstr "Errore del post-processore {post}: {reason}"
+
+#: fission180/manufacture.py
+msgid "There is no operation to post: add one to {setup} first (or unsuppress them)."
+msgstr "Non c'è nessuna operazione da post-elaborare: aggiungine prima una a {setup} (o annulla la soppressione)."
+
+#: fission180/manufacture.py
+msgid "There is no operation to post: pick at least one."
+msgstr "Non c'è nessuna operazione da post-elaborare: selezionane almeno una."
+
+#: fission180/manufacture.py
+msgid "There is no operation to simulate in {setup}."
+msgstr "{setup} non ha operazioni da simulare."
+
+#: fission180/manufacture.py
+msgid "There is no solid body to machine: model the part first."
+msgstr "Non c'è nessun corpo solido da lavorare: modella prima il pezzo."
+
+#: fission180/manufacture.py
+msgid "Unknown operation."
+msgstr "Operazione sconosciuta."
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "Unknown post processor {name}."
+msgstr "Post-processore sconosciuto: {name}."
+
+#: fission180/manufacture.py
+msgid "V-Carve needs closed outlines, and the picked curves close none: close them in the sketch, or untick V-Carve (Passes tab) to follow the lines as they are."
+msgstr "Incisione a V richiede contorni chiusi, e le curve selezionate non ne chiudono nessuno: chiudile nello schizzo, o togli la spunta da Incisione a V (scheda Passate) per seguire le linee così come sono."
+
+#: fission180/manufacture.py
+msgid "What was picked for the setup's orientation is gone (the design changed): edit the setup and pick it again."
+msgstr "Ciò che era selezionato per l'orientamento del piazzamento non esiste più (il progetto è cambiato): modifica il piazzamento e selezionalo di nuovo."
+
+#: fission180/manufacture.py
+msgid "What was picked for the setup's origin is gone (the design changed): edit the setup and pick it again."
+msgstr "Ciò che era selezionato per l'origine del piazzamento non esiste più (il progetto è cambiato): modifica il piazzamento e selezionalo di nuovo."
+
+#: fission180/manufacture.py
+msgid "What was picked for this operation is gone (the design changed): pick again on the Geometry tab."
+msgstr "Ciò che era selezionato per questa operazione non esiste più (il progetto è cambiato): seleziona di nuovo nella scheda Geometria."
+
+#: fission180/manufacture.py
+msgid "{edges} is no closed loop: click the pocket's floor, or one edge of its outline (the click takes the whole loop)."
+msgid_plural "{edges} are no closed loop: click the pocket's floor, or one edge of its outline (the click takes the whole loop)."
+msgstr[0] "{edges} non è un contorno chiuso: fai clic sul fondo della tasca o su un bordo del suo contorno (il clic prende l'intero contorno chiuso)."
+msgstr[1] "{edges} non formano un contorno chiuso: fai clic sul fondo della tasca o su un bordo del suo contorno (il clic prende l'intero contorno chiuso)."
+
+#: fission180/manufacture.py
+msgid "{face} faces away from the tool (it is seen from below in this setup): {operation} cannot reach it from this side. Pick a floor that faces up, or machine it in a setup from the other side (Setup > Flip Z)."
+msgstr "La faccia {face} è rivolta dalla parte opposta all'utensile (in questo piazzamento si vede da sotto): {operation} non può raggiungerla da questo lato. Seleziona un fondo rivolto verso l'alto, o lavorala in un piazzamento dall'altro lato (Piazzamento > Inverti Z)."
+
+#: fission180/manufacture.py
+msgid "{face} is not a flat face at right angles to the tool: for a contour pick a flat face or the edges to follow."
+msgstr "{face} non è una faccia piana perpendicolare all'utensile: per un contorno seleziona una faccia piana o i bordi da seguire."
+
+#: fission180/manufacture.py
+msgid "{face} is not a flat face at right angles to the tool: pick the pocket's floor or its top edge."
+msgstr "{face} non è una faccia piana perpendicolare all'utensile: seleziona il fondo della tasca o il suo bordo superiore."
+
+#: fission180/manufacture.py
+msgid "{n} of the picked sketch curves is gone (the sketch changed): pick again on the Geometry tab."
+msgid_plural "{n} of the picked sketch curves are gone (the sketch changed): pick again on the Geometry tab."
+msgstr[0] "{n} curva di schizzo selezionata non esiste più (lo schizzo è cambiato): seleziona di nuovo nella scheda Geometria."
+msgstr[1] "{n} curve di schizzo selezionate non esistono più (lo schizzo è cambiato): seleziona di nuovo nella scheda Geometria."
+
+#: fission180/manufacture.py
+msgid "{n} of the picks is gone (the design changed): pick again on the Geometry tab."
+msgid_plural "{n} of the picks are gone (the design changed): pick again on the Geometry tab."
+msgstr[0] "{n} selezione non esiste più (il progetto è cambiato): seleziona di nuovo nella scheda Geometria."
+msgstr[1] "{n} selezioni non esistono più (il progetto è cambiato): seleziona di nuovo nella scheda Geometria."
+
+#: fission180/manufacture.py
+msgid "{n} of the picks is no round hole along the tool axis and is left out."
+msgid_plural "{n} of the picks are no round hole along the tool axis and are left out."
+msgstr[0] "{n} selezione non è un foro circolare lungo l'asse utensile e viene esclusa."
+msgstr[1] "{n} selezioni non sono fori circolari lungo l'asse utensile e vengono escluse."
+
+#: fission180/manufacture.py
+msgid "{n} thread side by side, custom"
+msgid_plural "{n} threads side by side, custom"
+msgstr[0] "{n} filetto affiancato, filettatura personalizzata"
+msgstr[1] "{n} filetti affiancati, filettatura personalizzata"
+
+#: fission180/manufacture.py
+msgid "{n} thread side by side, {thread}"
+msgid_plural "{n} threads side by side, {thread}"
+msgstr[0] "{n} filetto affiancato, {thread}"
+msgstr[1] "{n} filetti affiancati, {thread}"
+
+#: fission180/manufacture.py
+msgid "{operations} has no up-to-date toolpath: generate it first."
+msgid_plural "{operations} have no up-to-date toolpath: generate them first."
+msgstr[0] "{operations} non ha un percorso utensile aggiornato: generalo prima."
+msgstr[1] "{operations} non hanno un percorso utensile aggiornato: generali prima."
+
+#: fission180/manufacture.py
+msgid "{operations} taps, but {reason}. Post it with Fanuc, Centroid or LinuxCNC (which taps with G33.1)."
+msgid_plural "{operations} tap, but {reason}. Post it with Fanuc, Centroid or LinuxCNC (which taps with G33.1)."
+msgstr[0] "{operations}: esegue una maschiatura, ma {reason}. Post-elabora con Fanuc, Centroid o LinuxCNC (che maschia con G33.1)."
+msgstr[1] "{operations}: eseguono maschiature, ma {reason}. Post-elabora con Fanuc, Centroid o LinuxCNC (che maschia con G33.1)."
+
+#: fission180/manufacture.py
+msgid "{operations} uses cutter compensation in the control (G41 / G42), but {reason}. Post it with LinuxCNC, Mach3 / Mach4 or Fanuc, or set its Compensation Type to In computer."
+msgid_plural "{operations} use cutter compensation in the control (G41 / G42), but {reason}. Post it with LinuxCNC, Mach3 / Mach4 or Fanuc, or set its Compensation Type to In computer."
+msgstr[0] "{operations}: usa la compensazione utensile nel controllo (G41 / G42), ma {reason}. Post-elabora con LinuxCNC, Mach3 / Mach4 o Fanuc, o imposta Tipo di compensazione su Nel computer."
+msgstr[1] "{operations}: usano la compensazione utensile nel controllo (G41 / G42), ma {reason}. Post-elabora con LinuxCNC, Mach3 / Mach4 o Fanuc, o imposta Tipo di compensazione su Nel computer."
+
+#: fission180/manufacture.py
+msgid "{operation} does not take sketch curves: pick faces of the part."
+msgstr "{operation} non accetta curve di schizzo: seleziona facce del pezzo."
+
+#: fission180/manufacture.py
+msgid "{operation} does not take sketch curves: pick holes of the part."
+msgstr "{operation} non accetta curve di schizzo: seleziona fori del pezzo."
+
+#: fission180/manufacture.py
+msgid "{operation} has no toolpath: {reason}"
+msgstr "{operation} non ha un percorso utensile: {reason}"
+
+#: fission180/manufacture.py
+#: fission180/manufacture_templates.py
+msgid "{operation} is not available. {reason}"
+msgstr "{operation}: operazione non disponibile. {reason}"
+
+#: fission180/manufacture.py
+msgid "{pick} is not level (at right angles to the tool): V-Carve needs a flat area."
+msgstr "{pick}: la selezione non è in piano (perpendicolare all'utensile). Incisione a V richiede un'area piana."
+
+#: fission180/manufacture.py
+msgid "{program} has no operation to post: pick some in its Operations tab (suppressed ones are left out)."
+msgstr "{program} non ha operazioni da post-elaborare: selezionane alcune nella sua scheda Operazioni (quelle soppresse vengono escluse)."
+
+#: fission180/manufacture.py
+msgid "{setup} cuts its whole stock away, so its whole stock is used."
+msgstr "{setup} asporta tutto il proprio grezzo, quindi viene usato l'intero grezzo."
+
+#: fission180/manufacture.py
+msgid "{setup} has no operation yet, so its whole stock is used."
+msgstr "{setup} non ha ancora operazioni, quindi viene usato l'intero grezzo."
+
+#: fission180/manufacture.py
+msgid "{setup}'s toolpaths are not all up to date ({operations}), so its whole stock is used: generate them to start from what they leave."
+msgstr "{setup}: non tutti i percorsi utensile sono aggiornati ({operations}), quindi viene usato l'intero grezzo; generali per partire da ciò che lasciano."
+
+#: fission180/manufacture.py
+msgid "{thread}: pitch {pitch} mm, left hand, {depth} mm deep, {length} mm long."
+msgstr "{thread}: passo {pitch} mm, sinistrorsa, profondità {depth} mm, lunghezza {length} mm."
+
+#: fission180/manufacture.py
+msgid "{thread}: pitch {pitch} mm, right hand, {depth} mm deep, {length} mm long."
+msgstr "{thread}: passo {pitch} mm, destrorsa, profondità {depth} mm, lunghezza {length} mm."
+
+#: fission180/manufacture_browser.py
+msgid "Double-click to edit the setup"
+msgstr "Fai doppio clic per modificare il piazzamento"
+
+#: fission180/manufacture_browser.py
+msgid "Duplicate {name}"
+msgstr "Duplica {name}"
+
+#: fission180/manufacture_browser.py
+msgid "Every toolpath is up to date."
+msgstr "Tutti i percorsi utensile sono aggiornati."
+
+#: fission180/manufacture_browser.py
+msgid "Move {name} Down"
+msgstr "Sposta {name} in giù"
+
+#: fission180/manufacture_browser.py
+msgid "Move {name} Up"
+msgstr "Sposta {name} in su"
+
+#: fission180/manufacture_browser.py
+msgid "Suppress {name}"
+msgstr "Sopprimi {name}"
+
+#: fission180/manufacture_browser.py
+msgid "The active setup: new operations go into it."
+msgstr "Il piazzamento attivo: le nuove operazioni vanno qui."
+
+#: fission180/manufacture_browser.py
+msgid "There is nothing to generate: every operation here is suppressed."
+msgstr "Non c'è nulla da generare: tutte le operazioni qui sono soppresse."
+
+#: fission180/manufacture_browser.py
+msgid "Unsuppress {name}"
+msgstr "Annulla soppressione: {name}"
+
+#: fission180/manufacture_browser.py
+msgid "{file}, {post}: {n} operation. Double-click to edit, right-click to post"
+msgid_plural "{file}, {post}: {n} operations. Double-click to edit, right-click to post"
+msgstr[0] "{file}, {post}: {n} operazione. Doppio clic per modificare, clic con il tasto destro per post-elaborare"
+msgstr[1] "{file}, {post}: {n} operazioni. Doppio clic per modificare, clic con il tasto destro per post-elaborare"
+
+#: fission180/manufacture_browser.py
+msgid "{name} (generating...)"
+msgstr "{name} (generazione in corso...)"
+
+#: fission180/manufacture_browser.py
+msgid "{name} is already first."
+msgstr "{name} è già in prima posizione."
+
+#: fission180/manufacture_browser.py
+msgid "{name} is already last."
+msgstr "{name} è già in ultima posizione."
+
+#: fission180/manufacture_browser.py
+msgid "{operation}. Machining time {time}, cutting distance {distance} mm"
+msgstr "{operation}. Tempo di lavorazione {time}, distanza di taglio {distance} mm"
+
+#: fission180/manufacture_check.py
+msgid "Check its picks, heights, tool and stock to leave."
+msgstr "Controlla selezioni, altezze, utensile e sovrametallo."
+
+#: fission180/manufacture_check.py
+msgid "Right only if that mark is meant and is not drawn in the model; else raise its Bottom Height or pick a smaller tool."
+msgstr "Va bene solo se quel segno è voluto e non è disegnato nel modello; altrimenti alza l'Altezza inferiore o scegli un utensile più piccolo."
+
+#: fission180/manufacture_check.py
+msgid "simulating {operation}"
+msgstr "simulazione di {operation}"
+
+#: fission180/manufacture_check.py
+msgid "up to {deepest} mm deep over {area} mm2, the deepest at ({point})"
+msgstr "fino a {deepest} mm di profondità su {area} mm2, punto più profondo in ({point})"
+
+#: fission180/manufacture_check.py
+msgid "{operation} cuts into the part: {how}."
+msgstr "{operation} taglia il pezzo: {how}."
+
+#: fission180/manufacture_check.py
+msgid "{operation} cuts {depth} mm deep and {width} mm wide in one pass at ({point}), and its tool is {diameter} mm wide: it may break. Take the material away first (Face, 2D or 3D Adaptive Clearing) or cut in steps."
+msgstr "{operation} taglia {depth} mm di profondità e {width} mm di larghezza in una sola passata in ({point}), e l'utensile è largo {diameter} mm: potrebbe rompersi. Asporta prima il materiale (Spianatura, Sgrossatura adattiva 2D o 3D) o taglia a più livelli."
+
+#: fission180/manufacture_check.py
+msgid "{operation} cuts {depth} mm deep in one pass and its tool's stepdown is {step} mm: Multiple Depths (Passes tab) takes it in steps."
+msgstr "{operation} taglia {depth} mm di profondità in una sola passata, mentre il passo in profondità dell'utensile è {step} mm: Profondità multiple (scheda Passate) divide il taglio in più livelli."
+
+#: fission180/manufacture_check.py
+msgid "{operation} goes straight down {depth} mm into solid material, and its tool is {diameter} mm wide: an end mill cuts badly downwards and breaks. Take the stock above away first (Face), use Multiple Depths, or a Helix ramp."
+msgstr "{operation} scende in verticale per {depth} mm nel materiale pieno, e l'utensile è largo {diameter} mm: una fresa a candela taglia male verso il basso e si rompe. Asporta prima il grezzo soprastante (Spianatura), usa Profondità multiple o una rampa Elica."
+
+#: fission180/manufacture_check.py
+msgid "{operation} goes {depth} mm below the stock: keep that clear (a board under it, no vise parallels there)."
+msgstr "{operation} scende {depth} mm sotto il grezzo: tieni libera quella zona (una tavola sotto, nessuna parallela della morsa lì)."
+
+#: fission180/manufacture_check.py
+msgid "{operation} moves into the stock at rapid speed ({depth} mm deep at {point}): raise its Retract / Feed Height or change the order."
+msgstr "{operation} entra nel grezzo in rapido ({depth} mm di profondità in {point}): alza l'Altezza di svincolo o di avanzamento, o cambia l'ordine."
+
+#: fission180/manufacture_check.py
+msgid "{operation} runs into solid material: its hole is not drilled as wide or as deep before it (a tap breaks). Drill it first, deeper than the tap goes."
+msgstr "{operation} entra nel materiale pieno: il foro non è stato eseguito prima con larghezza o profondità sufficienti (un maschio si rompe). Eseguilo prima, più profondo di quanto scende il maschio."
+
+#: fission180/manufacture_check.py
+msgid "{operation}: the tool's holder runs into the stock, {depth} mm deep at {point} (only the flutes cut): use a longer tool, or clear the stock above first."
+msgstr "{operation}: il portautensile urta il grezzo, per {depth} mm di profondità in {point} (tagliano solo i taglienti): usa un utensile più lungo o asporta prima il grezzo soprastante."
+
+#: fission180/manufacture_check.py
+msgid "{operation}: the tool's shaft runs into the stock, {depth} mm deep at {point} (only the flutes cut): use a longer tool, or clear the stock above first."
+msgstr "{operation}: il gambo dell'utensile urta il grezzo, per {depth} mm di profondità in {point} (tagliano solo i taglienti): usa un utensile più lungo o asporta prima il grezzo soprastante."
+
+#: fission180/manufacture_check.py
+msgid "{operation}: the tool's shoulder runs into the stock, {depth} mm deep at {point} (only the flutes cut): use a longer tool, or clear the stock above first."
+msgstr "{operation}: lo spallamento dell'utensile urta il grezzo, per {depth} mm di profondità in {point} (tagliano solo i taglienti): usa un utensile più lungo o asporta prima il grezzo soprastante."
+
+#: fission180/manufacture_check.py
+msgid "{setup} was not compared with the part: Simulate does that."
+msgstr "{setup}: confronto con il pezzo non eseguito; lo fa Simula."
+
+#: fission180/manufacture_core.py
+msgid "(Keep Tool Down is on: it crosses what is already cut.)"
+msgstr "(Mantieni utensile abbassato è attivo: l'utensile attraversa ciò che è già tagliato.)"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "2D Adaptive Clearing"
+msgstr "Sgrossatura adattiva 2D"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "2D Chamfer"
+msgstr "Smusso 2D"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "2D Contour"
+msgstr "Contorno 2D"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "2D Pocket"
+msgstr "Tasca 2D"
+
+#: fission180/manufacture_core.py
+msgid "3D Adaptive Clearing is made by a FreeCAD feature that FreeCAD itself calls experimental: run Simulate (ACTIONS > Simulate) and check for rapid moves into the stock and cuts into the part before you machine it."
+msgstr "La Sgrossatura adattiva 3D è creata da una funzione di FreeCAD che FreeCAD stesso definisce sperimentale: esegui Simula (AZIONI > Simula) e controlla che non ci siano movimenti in rapido nel grezzo né tagli nel pezzo prima di lavorarlo."
+
+#: fission180/manufacture_core.py
+msgid "3D printing goes through File > 3D Print (your slicer)."
+msgstr "La stampa 3D passa da File > Stampa 3D (lo slicer)."
+
+#: fission180/manufacture_core.py
+msgid "3D-printer boards used as routers (Marlin firmware)"
+msgstr "Schede per stampanti 3D usate su fresatrici CNC (firmware Marlin)"
+
+#: fission180/manufacture_core.py
+msgid "A box needs six numbers."
+msgstr "Per un blocco servono sei numeri."
+
+#: fission180/manufacture_core.py
+msgid "A feedrate ({feed} mm/min) is more than the setup's machine reaches ({most} mm/min)."
+msgstr "Una velocità di avanzamento ({feed} mm/min) supera quella raggiunta dalla macchina del piazzamento ({most} mm/min)."
+
+#: fission180/manufacture_core.py
+msgid "A Fusion extension; FreeCAD's engine has none."
+msgstr "È un'estensione di Fusion; il motore di FreeCAD non ne ha una equivalente."
+
+#: fission180/manufacture_core.py
+msgid "A tab position is a point [x, y, z]."
+msgstr "La posizione di una linguetta è un punto [x, y, z]."
+
+#: fission180/manufacture_core.py
+msgid "A tab's width and height must be more than 0."
+msgstr "La larghezza e l'altezza di una linguetta devono essere maggiori di 0."
+
+#: fission180/manufacture_core.py
+msgid "A tap does not go through the bottom: untick Drill Tip Through Bottom."
+msgstr "Un maschio non va oltre il fondo: togli la spunta a Punta oltre il fondo."
+
+#: fission180/manufacture_core.py
+msgid "A tap is right hand or left hand."
+msgstr "Un maschio è destro o sinistro."
+
+#: fission180/manufacture_core.py
+msgid "A tap needs its pitch (mm a turn), more than 0 and at most half its diameter."
+msgstr "Un maschio richiede il passo (mm per giro), maggiore di 0 e al massimo metà del diametro."
+
+#: fission180/manufacture_core.py
+msgid "A tap only taps: set the Cycle Type to Tapping (Passes tab)."
+msgstr "Un maschio può solo maschiare: imposta il Tipo di ciclo su Maschiatura (scheda Passate)."
+
+#: fission180/manufacture_core.py
+msgid "A tool has at least one flute."
+msgstr "Un utensile ha almeno un tagliente."
+
+#: fission180/manufacture_core.py
+msgid "A tube's inner diameter is more than 0 and less than its diameter."
+msgstr "Il diametro interno di un tubo è maggiore di 0 e minore del suo diametro."
+
+#: fission180/manufacture_core.py
+msgid "Acrylic and plastics"
+msgstr "Acrilico e plastiche"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Adaptive Clearing"
+msgstr "Sgrossatura adattiva"
+
+#: fission180/manufacture_core.py
+msgid "Add stock to all sides"
+msgstr "Aggiungi sovrametallo a tutti i lati"
+
+#: fission180/manufacture_core.py
+msgid "Add stock to sides and top-bottom"
+msgstr "Aggiungi sovrametallo ai lati e sopra/sotto"
+
+#: fission180/manufacture_core.py
+msgid "Additive"
+msgstr "Additiva"
+
+#: fission180/manufacture_core.py
+#: fission180/simulation_core.py
+msgid "Aluminum"
+msgstr "Alluminio"
+
+#: fission180/manufacture_core.py
+msgid "At least one tab."
+msgstr "Almeno una linguetta."
+
+#: fission180/manufacture_core.py
+msgid "At points"
+msgstr "Nei punti"
+
+#: fission180/manufacture_core.py
+msgid "Ball end mill"
+msgstr "Fresa sferica"
+
+#: fission180/manufacture_core.py
+msgid "body length"
+msgstr "lunghezza corpo"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Bore"
+msgstr "Fresatura elicoidale"
+
+#: fission180/manufacture_core.py
+msgid "Boring - dwell and feed out"
+msgstr "Barenatura - sosta e uscita in avanzamento"
+
+#: fission180/manufacture_core.py
+msgid "Bottom Height"
+msgstr "Altezza inferiore"
+
+#: fission180/manufacture_core.py
+msgid "Bottom height"
+msgstr "Altezza inferiore"
+
+#: fission180/manufacture_core.py
+msgid "Bottom Height ({bottom} mm) is above Top Height ({top} mm): there is nothing to cut."
+msgstr "L'Altezza inferiore ({bottom} mm) è sopra l'Altezza superiore ({top} mm): non c'è nulla da tagliare."
+
+#: fission180/manufacture_core.py
+#: fission180/properties_core.py
+msgid "Bounding Box"
+msgstr "Riquadro di delimitazione"
+
+#: fission180/manufacture_core.py
+msgid "Bull nose end mill"
+msgstr "Fresa torica"
+
+#: fission180/manufacture_core.py
+msgid "By distance"
+msgstr "Per distanza"
+
+#: fission180/manufacture_core.py
+msgid "Carbide"
+msgstr "Metallo duro"
+
+#: fission180/manufacture_core.py
+msgid "Centroid CNC controls"
+msgstr "Controlli CNC Centroid"
+
+#: fission180/manufacture_core.py
+msgid "Chamfer mill"
+msgstr "Fresa per smussi"
+
+#: fission180/manufacture_core.py
+msgid "Check every program before it runs on a machine: simulate it, read the G-code, and make the first run above the part with a hand on the stop button. Fission 180 cannot know your machine, clamps or tool lengths."
+msgstr "Controlla ogni programma prima di eseguirlo su una macchina: simulalo, leggi il G-code ed esegui la prima prova al di sopra del pezzo con una mano sul pulsante di arresto. Fission 180 non può conoscere la macchina, i bloccaggi o le lunghezze degli utensili."
+
+#: fission180/manufacture_core.py
+msgid "Chip breaking - partial retract"
+msgstr "Rottura truciolo - svincolo parziale"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Circular"
+msgstr "Circolare"
+
+#: fission180/manufacture_core.py
+msgid "Circular Face Selection"
+msgstr "Selezione facce circolari"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post.py
+msgid "Clearance Height"
+msgstr "Altezza di sicurezza"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_tools_ui.py
+#: fission180/parameters_ui.py
+msgid "Comment"
+msgstr "Commento"
+
+#: fission180/manufacture_core.py
+msgid "Compensation In control needs a Lead Radius larger than the tool's radius ({radius} mm): the machine's own arc is that much smaller."
+msgstr "La compensazione Nel controllo richiede un Raggio di entrata/uscita maggiore del raggio dell'utensile ({radius} mm): l'arco eseguito dalla macchina è più piccolo di quel valore."
+
+#: fission180/manufacture_core.py
+msgid "Compensation {type} is for 2D Contour; pick In computer or Off."
+msgstr "La compensazione {type} è per Contorno 2D; scegli Nel computer o Disattivata."
+
+#: fission180/manufacture_core.py
+msgid "Compensation {type} needs a Linear Lead-In Distance of at least the tool's radius ({radius} mm): the machine moves the tool out along it."
+msgstr "La compensazione {type} richiede una Distanza lineare di entrata pari almeno al raggio dell'utensile ({radius} mm): lungo quel tratto la macchina sposta l'utensile verso l'esterno."
+
+#: fission180/manufacture_core.py
+msgid "Compensation {type} needs Lead-In and Lead-Out on (Linking tab): the machine turns its compensation on along the lead-in and off along the lead-out."
+msgstr "La compensazione {type} richiede Entrata e Uscita attive (scheda Collegamenti): la macchina attiva la compensazione lungo l'entrata e la disattiva lungo l'uscita."
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Contour"
+msgstr "Contorno"
+
+#: fission180/manufacture_core.py
+msgid "Contour Selection"
+msgstr "Selezione contorno"
+
+#: fission180/manufacture_core.py
+msgid "corner radius"
+msgstr "raggio angolo"
+
+#: fission180/manufacture_core.py
+msgid "Counterboring - dwell and rapid out"
+msgstr "Lamatura - sosta e uscita in rapido"
+
+#: fission180/manufacture_core.py
+msgid "Curve Selection"
+msgstr "Selezione curve"
+
+#: fission180/manufacture_core.py
+msgid "Cusp Height needs a ball or bull nose end mill: a flat one leaves steps. Set the Stepover instead."
+msgstr "Altezza cresta richiede una fresa sferica o torica: una piana lascia gradini. Imposta invece il Passo laterale."
+
+#: fission180/manufacture_core.py
+msgid "Cutting distance"
+msgstr "Distanza di taglio"
+
+#: fission180/manufacture_core.py
+msgid "Deep drilling - full retract"
+msgstr "Foratura profonda - svincolo completo"
+
+#: fission180/manufacture_core.py
+#: fission180/partdown/merge.py
+#: fission180/sketch_explain_core.py
+msgid "diameter"
+msgstr "diametro"
+
+#: fission180/manufacture_core.py
+#: fission180/simulation_results_core.py
+msgid "Diameter (mm)"
+msgstr "Diametro (mm)"
+
+#: fission180/manufacture_core.py
+msgctxt "coolant"
+msgid "Disabled"
+msgstr "Disattivato"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Drill"
+msgstr "Foratura"
+
+#: fission180/manufacture_core.py
+msgctxt "the cutting tool"
+msgid "Drill"
+msgstr "Punta"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "DRILLING"
+msgstr "FORATURA"
+
+#: fission180/manufacture_core.py
+msgid "Drilling - rapid out"
+msgstr "Foratura - uscita in rapido"
+
+#: fission180/manufacture_core.py
+msgid "Duet boards running RepRapFirmware"
+msgstr "Schede Duet con RepRapFirmware"
+
+#: fission180/manufacture_core.py
+msgid "Each NC program posts the operations it holds into one file"
+msgstr "Ogni programma CN post-elabora in un unico file le operazioni che contiene"
+
+#: fission180/manufacture_core.py
+msgid "Each setup holds the part one way on the machine; its operations run in order"
+msgstr "Ogni piazzamento tiene il pezzo in un solo modo sulla macchina; le sue operazioni vengono eseguite in ordine"
+
+#: fission180/manufacture_core.py
+msgid "ends FreeCAD without writing a program"
+msgstr "chiude FreeCAD senza scrivere un programma"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Engrave"
+msgstr "Incisione"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Face"
+msgstr "Spianatura"
+
+#: fission180/manufacture_core.py
+msgid "Face mill"
+msgstr "Fresa per spianare"
+
+#: fission180/manufacture_core.py
+msgid "fails in FreeCAD 1.1.4 itself (it looks for an operation type that is gone)"
+msgstr "non funziona nemmeno in FreeCAD 1.1.4 (cerca un tipo di operazione che non esiste più)"
+
+#: fission180/manufacture_core.py
+msgid "Fanuc-style industrial controls (also Haas-like dialects)"
+msgstr "Controlli industriali di tipo Fanuc (anche dialetti simili a Haas)"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "Feed (mm/min)"
+msgstr "Avanzamento (mm/min)"
+
+#: fission180/manufacture_core.py
+msgid "Feed Height"
+msgstr "Altezza di avanzamento"
+
+#: fission180/manufacture_core.py
+msgid "Feed height"
+msgstr "Altezza di avanzamento"
+
+#: fission180/manufacture_core.py
+msgid "Fission 180 has no tool type for FreeCAD's {name}."
+msgstr "Fission 180 non ha un tipo di utensile per {name} di FreeCAD."
+
+#: fission180/manufacture_core.py
+msgid "Fixed size box"
+msgstr "Blocco a dimensioni fisse"
+
+#: fission180/manufacture_core.py
+msgid "Fixed size cylinder"
+msgstr "Cilindro a dimensioni fisse"
+
+#: fission180/manufacture_core.py
+msgid "Fixed size tube"
+msgstr "Tubo a dimensioni fisse"
+
+#: fission180/manufacture_core.py
+msgid "Flat end mill"
+msgstr "Fresa a candela piana"
+
+#: fission180/manufacture_core.py
+msgctxt "coolant"
+msgid "Flood"
+msgstr "A getto"
+
+#: fission180/manufacture_core.py
+msgid "flute length"
+msgstr "lunghezza tagliente"
+
+#: fission180/manufacture_core.py
+msgid "Flute length (mm)"
+msgstr "Lunghezza tagliente (mm)"
+
+#: fission180/manufacture_core.py
+msgid "flutes"
+msgstr "taglienti"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "Flutes"
+msgstr "Taglienti"
+
+#: fission180/manufacture_core.py
+msgid "Foam and wax"
+msgstr "Schiuma e cera"
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's drilling has no dwell before feeding out (G89)."
+msgstr "La foratura di FreeCAD non prevede la sosta prima dell'uscita in avanzamento (G89)."
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's drilling has no such cycle."
+msgstr "La foratura di FreeCAD non ha un ciclo di questo tipo."
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's Mach3 / Mach4 post has no tapping of its own and Mach3 / Mach4's G84 depends on how the machine is set up"
+msgstr "il post-processore Mach3 / Mach4 di FreeCAD non ha una maschiatura propria e il G84 di Mach3 / Mach4 dipende da come è configurata la macchina"
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's Masso G3 post has no tapping of its own and Masso's G84 could not be confirmed"
+msgstr "il post-processore Masso G3 di FreeCAD non ha una maschiatura propria e non è stato possibile verificare il G84 di Masso"
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's {post} post writes millimetres only (G21): pick Millimeters, or another post for inches."
+msgstr "Il post-processore {post} di FreeCAD scrive solo in millimetri (G21): scegli Millimetri, o un altro post-processore per i pollici."
+
+#: fission180/manufacture_core.py
+msgid "From Operations Before"
+msgstr "Da operazioni precedenti"
+
+#: fission180/manufacture_core.py
+msgid "From preceding setup"
+msgstr "Da piazzamento precedente"
+
+#: fission180/manufacture_core.py
+msgid "From solid"
+msgstr "Da solido"
+
+#: fission180/manufacture_core.py
+msgid "From Tool"
+msgstr "Da utensile"
+
+#: fission180/manufacture_core.py
+msgid "Generate All"
+msgstr "Genera tutto"
+
+#: fission180/manufacture_core.py
+msgid "Give the NC program a name or number."
+msgstr "Assegna un nome o un numero al programma CN."
+
+#: fission180/manufacture_core.py
+msgid "Give the preset a name, for example the material you cut."
+msgstr "Dai un nome al preset, ad esempio il materiale che tagli."
+
+#: fission180/manufacture_core.py
+msgid "Grbl cannot tap (no spindle-synchronised feed)"
+msgstr "Grbl non può maschiare (nessun avanzamento sincronizzato con il mandrino)"
+
+#: fission180/manufacture_core.py
+msgctxt "right or left hand thread"
+msgid "hand"
+msgstr "verso"
+
+#: fission180/manufacture_core.py
+msgid "Hardwood"
+msgstr "Legno duro"
+
+#: fission180/manufacture_core.py
+msgid "Helix"
+msgstr "Elica"
+
+#: fission180/manufacture_core.py
+msgid "Hobby router"
+msgstr "Fresatrice CNC hobbistica"
+
+#: fission180/manufacture_core.py
+msgid "Hobby routers and mills running Grbl (Shapeoko, X-Carve, 3018...)"
+msgstr "Fresatrici CNC hobbistiche con Grbl (Shapeoko, X-Carve, 3018...)"
+
+#: fission180/manufacture_core.py
+msgid "Hole bottom"
+msgstr "Fondo foro"
+
+#: fission180/manufacture_core.py
+msgid "Hole Faces"
+msgstr "Facce dei fori"
+
+#: fission180/manufacture_core.py
+msgid "Hole top"
+msgstr "Sommità foro"
+
+#: fission180/manufacture_core.py
+msgid "Ignore Less Than (Rest Machining, Geometry tab) cannot be less than 0."
+msgstr "Ignora inferiori a (Ripresa materiale residuo, scheda Geometria) non può essere minore di 0."
+
+#: fission180/manufacture_core.py
+msgid "In computer"
+msgstr "Nel computer"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_leads.py
+msgid "In control"
+msgstr "Nel controllo"
+
+#: fission180/manufacture_core.py
+msgid "Inches (G20)"
+msgstr "Pollici (G20)"
+
+#: fission180/manufacture_core.py
+msgid "Inside Out"
+msgstr "Dall'interno all'esterno"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_leads.py
+msgid "Inverse wear"
+msgstr "Usura inversa"
+
+#: fission180/manufacture_core.py
+msgid "Laser, plasma and waterjet cutting are not built yet."
+msgstr "Il taglio laser, plasma e a getto d'acqua non è ancora disponibile."
+
+#: fission180/manufacture_core.py
+msgctxt "right or left hand thread"
+msgid "left"
+msgstr "sinistra"
+
+#: fission180/manufacture_core.py
+msgid "Left (climb milling)"
+msgstr "Sinistra (fresatura concorde)"
+
+#: fission180/manufacture_core.py
+msgid "Line {line} cuts before a feedrate (F) is set."
+msgstr "La riga {line} taglia prima che sia impostato un avanzamento (F)."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} cuts before the spindle is turned on (M3 with a speed)."
+msgstr "La riga {line} taglia prima che il mandrino sia avviato (M3 con una velocità)."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} moves before the units are set (G20 or G21)."
+msgstr "La riga {line} contiene un movimento prima che siano impostate le unità (G20 o G21)."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} moves sideways at rapid speed at Z {z}, below the top of the stock ({top})."
+msgstr "La riga {line} si sposta lateralmente in rapido a Z {z}, sotto la sommità del grezzo ({top})."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps (G33.1) without the thread's pitch (K)."
+msgstr "La riga {line} esegue una maschiatura (G33.1) senza il passo della filettatura (K)."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps at F{feed} with the spindle at {speed} rpm: {turn} a turn is no tap's pitch (the feed must be the pitch times the spindle speed)."
+msgstr "La riga {line} esegue una maschiatura a F{feed} con il mandrino a {speed} rpm: {turn} per giro non è il passo di nessun maschio (l'avanzamento deve essere il passo moltiplicato per la velocità mandrino)."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps before the spindle is turned on (M3 with a speed)."
+msgstr "La riga {line} esegue una maschiatura prima che il mandrino sia avviato (M3 con una velocità)."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps left hand (G74) with the spindle turning forward (M3): the tap would be driven the wrong way."
+msgstr "La riga {line} esegue una maschiatura sinistra (G74) con il mandrino in rotazione oraria (M3): il maschio girerebbe nel verso sbagliato."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps right hand (G84) with the spindle turning reverse (M4): the tap would be driven the wrong way."
+msgstr "La riga {line} esegue una maschiatura destra (G84) con il mandrino in rotazione inversa (M4): il maschio girerebbe nel verso sbagliato."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} turns the spindle on without a speed (S)."
+msgstr "La riga {line} avvia il mandrino senza una velocità (S)."
+
+#: fission180/manufacture_core.py
+msgid "Lowest Z (mm)"
+msgstr "Z minima (mm)"
+
+#: fission180/manufacture_core.py
+msgid "Mach3 / Mach4 Mill"
+msgstr "Mach3 / Mach4 Fresatura"
+
+#: fission180/manufacture_core.py
+msgid "Machines controlled by LinuxCNC"
+msgstr "Macchine controllate da LinuxCNC"
+
+#: fission180/manufacture_core.py
+msgid "Machines controlled by Mach3 or Mach4"
+msgstr "Macchine controllate da Mach3 o Mach4"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_op_ui.py
+msgid "Machining Boundary"
+msgstr "Contorno di lavorazione"
+
+#: fission180/manufacture_core.py
+msgid "Machining center"
+msgstr "Centro di lavoro"
+
+#: fission180/manufacture_core.py
+msgid "Machining time"
+msgstr "Tempo di lavorazione"
+
+#: fission180/manufacture_core.py
+msgid "Marlin cannot tap (no spindle-synchronised feed)"
+msgstr "Marlin non può maschiare (nessun avanzamento sincronizzato con il mandrino)"
+
+#: fission180/manufacture_core.py
+msgid "Masso G3 controllers"
+msgstr "Controller Masso G3"
+
+#: fission180/manufacture_core.py
+msgid "Mild steel"
+msgstr "Acciaio dolce"
+
+#: fission180/manufacture_core.py
+msgid "Millimeters (G21)"
+msgstr "Millimetri (G21)"
+
+#: fission180/manufacture_core.py
+msgctxt "coolant"
+msgid "Mist"
+msgstr "Nebulizzato"
+
+#: fission180/manufacture_core.py
+msgid "Model bottom"
+msgstr "Fondo modello"
+
+#: fission180/manufacture_core.py
+msgid "Model box point"
+msgstr "Punto del riquadro del modello"
+
+#: fission180/manufacture_core.py
+msgid "Model orientation"
+msgstr "Orientamento del modello"
+
+#: fission180/manufacture_core.py
+msgid "Model origin"
+msgstr "Origine del modello"
+
+#: fission180/manufacture_core.py
+msgid "Model top"
+msgstr "Sommità modello"
+
+#: fission180/manufacture_core.py
+msgid "Models"
+msgstr "Modelli"
+
+#: fission180/manufacture_core.py
+msgid "NC Programs"
+msgstr "Programmi CN"
+
+#: fission180/manufacture_core.py
+msgid "neck diameter"
+msgstr "diametro collo"
+
+#: fission180/manufacture_core.py
+msgid "Needs regenerating: the design, the setup or the operation changed (right-click: Generate)"
+msgstr "Da rigenerare: il progetto, il piazzamento o l'operazione è cambiato (clic con il tasto destro: Genera)"
+
+#: fission180/manufacture_core.py
+msgid "never states the units (G20 / G21)"
+msgstr "non indica mai le unità (G20 / G21)"
+
+#: fission180/manufacture_core.py
+msgid "New from Template..."
+msgstr "Nuovo da modello..."
+
+#: fission180/manufacture_core.py
+msgid "New NC Program"
+msgstr "Nuovo programma CN"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_setup_ui.py
+#: fission180/manufacture_ui.py
+#: fission180/ribbon_config.py
+msgid "New Setup"
+msgstr "Nuovo piazzamento"
+
+#: fission180/manufacture_core.py
+msgid "No additional stock"
+msgstr "Nessun sovrametallo aggiuntivo"
+
+#: fission180/manufacture_core.py
+msgid "No tab position yet: click on the contour where each tab goes (Geometry tab > Tab Positions)."
+msgstr "Nessuna posizione per le linguette: fai clic sul contorno nel punto in cui va ogni linguetta (scheda Geometria > Posizioni linguette)."
+
+#: fission180/manufacture_core.py
+msgid "No toolpath yet (right-click: Generate)"
+msgstr "Ancora nessun percorso utensile (clic con il tasto destro: Genera)"
+
+#: fission180/manufacture_core.py
+msgid "Not set"
+msgstr "Non impostato"
+
+#: fission180/manufacture_core.py
+msgid "Not used here: this operation follows the picked edges and circles exactly."
+msgstr "Non usato qui: questa operazione segue esattamente i bordi e i cerchi selezionati."
+
+#: fission180/manufacture_core.py
+msgid "Not used here: this operation has no lead-in."
+msgstr "Non usato qui: questa operazione non ha entrata."
+
+#: fission180/manufacture_core.py
+msgid "Not used here: this operation has no ramp, the tool goes down at the Plunge Feedrate."
+msgstr "Non usato qui: questa operazione non ha rampa, l'utensile scende alla Velocità di affondamento."
+
+#: fission180/manufacture_core.py
+msgid "Not used: Lead-In is off (Linking tab)."
+msgstr "Non usato: Entrata è disattivata (scheda Collegamenti)."
+
+#: fission180/manufacture_core.py
+msgid "Not used: Ramp Type is Plunge (Linking tab), the tool goes straight down at the Plunge Feedrate."
+msgstr "Non usato: Tipo di rampa è Affondamento (scheda Collegamenti), l'utensile scende in verticale alla Velocità di affondamento."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected for the Machining Boundary: click a flat face, the edges round an area or a closed sketch curve (Geometry tab)."
+msgstr "Non è selezionato nulla per il Contorno di lavorazione: fai clic su una faccia piana, sui bordi attorno a un'area o su una curva di schizzo chiusa (scheda Geometria)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click a face (Geometry tab)."
+msgstr "Non è selezionato nulla: fai clic su una faccia (scheda Geometria)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click a face or an edge of the contour (Geometry tab)."
+msgstr "Non è selezionato nulla: fai clic su una faccia o un bordo del contorno (scheda Geometria)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click an edge of the contour (Geometry tab)."
+msgstr "Non è selezionato nulla: fai clic su un bordo del contorno (scheda Geometria)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click an edge of the contour or a face (Geometry tab)."
+msgstr "Non è selezionato nulla: fai clic su un bordo del contorno o su una faccia (scheda Geometria)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click the floor of the pocket (Geometry tab)."
+msgstr "Non è selezionato nulla: fai clic sul fondo della tasca (scheda Geometria)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click the floor of the pocket or its edge (Geometry tab)."
+msgstr "Non è selezionato nulla: fai clic sul fondo della tasca o sul suo bordo (scheda Geometria)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click the round face of a hole or a boss (Geometry tab)."
+msgstr "Non è selezionato nulla: fai clic sulla faccia cilindrica di un foro o di un perno (scheda Geometria)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click the round faces of the holes (Geometry tab)."
+msgstr "Non è selezionato nulla: fai clic sulle facce cilindriche dei fori (scheda Geometria)."
+
+#: fission180/manufacture_core.py
+msgid "Number of tabs"
+msgstr "Numero di linguette"
+
+#: fission180/manufacture_core.py
+msgid "Offset from the + side"
+msgstr "Offset dal lato +"
+
+#: fission180/manufacture_core.py
+msgid "Offset from the - side"
+msgstr "Offset dal lato -"
+
+#: fission180/manufacture_core.py
+msgid "Only milling setups are in Fission 180."
+msgstr "In Fission 180 sono presenti solo piazzamenti di fresatura."
+
+#: fission180/manufacture_core.py
+msgctxt "one step of machining"
+msgid "Operation"
+msgstr "Operazione"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+msgid "Operations"
+msgstr "Operazioni"
+
+#: fission180/manufacture_core.py
+msgid "Order is outside_in or inside_out."
+msgstr "L'ordine è outside_in o inside_out."
+
+#: fission180/manufacture_core.py
+msgid "Origin (absolute)"
+msgstr "Origine (assoluta)"
+
+#: fission180/manufacture_core.py
+msgid "Outside In"
+msgstr "Dall'esterno all'interno"
+
+#: fission180/manufacture_core.py
+msgid "overall length"
+msgstr "lunghezza totale"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Parallel"
+msgstr "Parallelo"
+
+#: fission180/manufacture_core.py
+msgid "Part (X x Y x Z)"
+msgstr "Pezzo (X x Y x Z)"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Pencil"
+msgstr "Bitangenza"
+
+#: fission180/manufacture_core.py
+msgid "Pick a preset of your own first."
+msgstr "Scegli prima un preset personale."
+
+#: fission180/manufacture_core.py
+msgid "Pick a tool first (Tool tab > Select)."
+msgstr "Scegli prima un utensile (scheda Utensile > Seleziona)."
+
+#: fission180/manufacture_core.py
+msgid "Pick a tool: Tool tab > Select."
+msgstr "Scegli un utensile: scheda Utensile > Seleziona."
+
+#: fission180/manufacture_core.py
+#: fission180/partdown/merge.py
+msgid "pitch"
+msgstr "passo"
+
+#: fission180/manufacture_core.py
+msgid "Plunge"
+msgstr "Affondamento"
+
+#: fission180/manufacture_core.py
+msgid "Plunge (mm/min)"
+msgstr "Affondamento (mm/min)"
+
+#: fission180/manufacture_core.py
+msgid "Plywood and MDF"
+msgstr "Compensato e MDF"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Pocket Clearing"
+msgstr "Svuotamento tasca"
+
+#: fission180/manufacture_core.py
+msgid "Pocket Faces"
+msgstr "Facce delle tasche"
+
+#: fission180/manufacture_core.py
+msgid "Pocket Selection"
+msgstr "Selezione tasca"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+msgctxt "write the program for the machine"
+msgid "Post"
+msgstr "Post-elabora"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_setup_ui.py
+#: fission180/manufacture_ui.py
+msgid "Post Process"
+msgstr "Post-elaborazione"
+
+#: fission180/manufacture_core.py
+msgctxt "ramp type: down along the contour"
+msgid "Profile"
+msgstr "Profilo"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Radial"
+msgstr "Radiale"
+
+#: fission180/manufacture_core.py
+msgid "Reaming - feed out"
+msgstr "Alesatura - uscita in avanzamento"
+
+#: fission180/manufacture_core.py
+msgid "Rectangular"
+msgstr "Rettangolare"
+
+#: fission180/manufacture_core.py
+msgid "refuses any program with more than one tool"
+msgstr "rifiuta qualsiasi programma con più di un utensile"
+
+#: fission180/manufacture_core.py
+msgid "Relative size box"
+msgstr "Blocco a dimensioni relative"
+
+#: fission180/manufacture_core.py
+msgid "Relative size cylinder"
+msgstr "Cilindro a dimensioni relative"
+
+#: fission180/manufacture_core.py
+msgid "RepRapFirmware (Duet)"
+msgstr "RepRapFirmware (Duet)"
+
+#: fission180/manufacture_core.py
+msgid "RepRapFirmware cannot tap (no spindle-synchronised feed)"
+msgstr "RepRapFirmware non può maschiare (nessun avanzamento sincronizzato con il mandrino)"
+
+#: fission180/manufacture_core.py
+msgid "Rest Machining source"
+msgstr "Origine di Ripresa materiale residuo"
+
+#: fission180/manufacture_core.py
+msgid "Retract Height"
+msgstr "Altezza di svincolo"
+
+#: fission180/manufacture_core.py
+msgid "Retract height"
+msgstr "Altezza di svincolo"
+
+#: fission180/manufacture_core.py
+msgctxt "right or left hand thread"
+msgid "right"
+msgstr "destra"
+
+#: fission180/manufacture_core.py
+msgid "Right (conventional milling)"
+msgstr "Destra (fresatura discorde)"
+
+#: fission180/manufacture_core.py
+msgid "Round stock lies along X, Y or Z."
+msgstr "Il grezzo tondo è disposto lungo X, Y o Z."
+
+#: fission180/manufacture_core.py
+msgid "Router with a spindle"
+msgstr "Fresatrice CNC con mandrino"
+
+#: fission180/manufacture_core.py
+msgid "Save as Template..."
+msgstr "Salva come modello..."
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Scallop"
+msgstr "Cresta costante"
+
+#: fission180/manufacture_core.py
+msgid "Select X & Y axes"
+msgstr "Seleziona assi X e Y"
+
+#: fission180/manufacture_core.py
+msgid "Select Z axis/plane & X axis"
+msgstr "Seleziona asse/piano Z e asse X"
+
+#: fission180/manufacture_core.py
+msgid "Select Z axis/plane & Y axis"
+msgstr "Seleziona asse/piano Z e asse Y"
+
+#: fission180/manufacture_core.py
+msgid "Selected contour(s)"
+msgstr "Contorni selezionati"
+
+#: fission180/manufacture_core.py
+msgid "Selected point"
+msgstr "Punto selezionato"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_ui.py
+#: fission180/ribbon_config.py
+msgid "Setup Sheet"
+msgstr "Scheda di piazzamento"
+
+#: fission180/manufacture_core.py
+msgid "Setup Sheet - {setup}"
+msgstr "Scheda di piazzamento - {setup}"
+
+#: fission180/manufacture_core.py
+msgid "Setup Sheet: {setup}"
+msgstr "Scheda di piazzamento: {setup}"
+
+#: fission180/manufacture_core.py
+msgid "Setups"
+msgstr "Piazzamenti"
+
+#: fission180/manufacture_core.py
+msgid "shaft diameter"
+msgstr "diametro gambo"
+
+#: fission180/manufacture_core.py
+msgid "shoulder length"
+msgstr "lunghezza spallamento"
+
+#: fission180/manufacture_core.py
+msgid "Sideways Compensation is center, left or right."
+msgstr "Compensazione laterale può essere centro, sinistra o destra."
+
+#: fission180/manufacture_core.py
+msgid "Silhouette"
+msgstr "Silhouette"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Slot"
+msgstr "Asola"
+
+#: fission180/manufacture_core.py
+msgid "Slot Selection"
+msgstr "Selezione asola"
+
+#: fission180/manufacture_core.py
+msgid "Small engraver"
+msgstr "Piccolo incisore"
+
+#: fission180/manufacture_core.py
+msgid "Small milling machine"
+msgstr "Piccola fresatrice"
+
+#: fission180/manufacture_core.py
+msgid "Smoothieboard controllers"
+msgstr "Controller Smoothieboard"
+
+#: fission180/manufacture_core.py
+msgid "Smoothieware cannot tap (no spindle-synchronised feed)"
+msgstr "Smoothieware non può maschiare (nessun avanzamento sincronizzato con il mandrino)"
+
+#: fission180/manufacture_core.py
+msgid "Softwood"
+msgstr "Legno tenero"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "Spindle (rpm)"
+msgstr "Mandrino (rpm)"
+
+#: fission180/manufacture_core.py
+msgid "Split File is none or tool."
+msgstr "Dividi file accetta none o tool."
+
+#: fission180/manufacture_core.py
+msgid "Spot drill"
+msgstr "Punta da centro"
+
+#: fission180/manufacture_core.py
+msgid "State"
+msgstr "Stato"
+
+#: fission180/manufacture_core.py
+msgid "Steep and Shallow"
+msgstr "Ripide e piane"
+
+#: fission180/manufacture_core.py
+msgid "Stepdown (mm)"
+msgstr "Passo in profondità (mm)"
+
+#: fission180/manufacture_core.py
+msgid "Stepover (mm)"
+msgstr "Passo laterale (mm)"
+
+#: fission180/manufacture_core.py
+msgid "Stock (X x Y x Z)"
+msgstr "Grezzo (X x Y x Z)"
+
+#: fission180/manufacture_core.py
+msgid "Stock bottom"
+msgstr "Fondo grezzo"
+
+#: fission180/manufacture_core.py
+msgid "Stock box point"
+msgstr "Punto del blocco grezzo"
+
+#: fission180/manufacture_core.py
+msgid "Stock Contours"
+msgstr "Contorni del grezzo"
+
+#: fission180/manufacture_core.py
+msgid "Stock top"
+msgstr "Sommità grezzo"
+
+#: fission180/manufacture_core.py
+msgid "Strategy"
+msgstr "Strategia"
+
+#: fission180/manufacture_core.py
+msgid "Suppressed: left out of Generate, Simulate and Post Process"
+msgstr "Soppressa: esclusa da Genera, Simula e Post-elaborazione"
+
+#: fission180/manufacture_core.py
+msgid "Tab positions are a list of points [x, y, z]."
+msgstr "Le posizioni delle linguette sono un elenco di punti [x, y, z]."
+
+#: fission180/manufacture_core.py
+msgid "Tabs hold a part that is cut free all the way round: untick Tabs, a picked sketch curve does not close."
+msgstr "Le linguette trattengono un pezzo che viene staccato lungo tutto il contorno: togli la spunta a Linguette, una curva di schizzo selezionata non si chiude."
+
+#: fission180/manufacture_core.py
+msgctxt "the cutting tool that makes threads"
+msgid "Tap"
+msgstr "Maschio"
+
+#: fission180/manufacture_core.py
+msgid "taper angle"
+msgstr "angolo di rastremazione"
+
+#: fission180/manufacture_core.py
+msgid "Tapping"
+msgstr "Maschiatura"
+
+#: fission180/manufacture_core.py
+msgid "Tapping needs a tap: pick one in the Tool tab (a Tool Library tap)."
+msgstr "La maschiatura richiede un maschio: scegline uno nella scheda Utensile (un maschio della Libreria utensili)."
+
+#: fission180/manufacture_core.py
+msgid "That is not a tool file."
+msgstr "Quello non è un file utensile."
+
+#: fission180/manufacture_core.py
+msgid "That stock mode has no box of its own."
+msgstr "Quella modalità del grezzo non ha un blocco proprio."
+
+#: fission180/manufacture_core.py
+msgid "That stock mode is not in Fission 180. {reason}"
+msgstr "Quella modalità del grezzo non è disponibile in Fission 180. {reason}"
+
+#: fission180/manufacture_core.py
+msgid "That tool file's parameters are not readable."
+msgstr "I parametri di quel file utensile non sono leggibili."
+
+#: fission180/manufacture_core.py
+msgid "The Angular Step is between 0.05 and 90 degrees (Passes tab)."
+msgstr "Il Passo angolare è compreso tra 0,05 e 90 gradi (scheda Passate)."
+
+#: fission180/manufacture_core.py
+msgid "The Bitangency Angle is between 1 and 90 degrees (Passes tab)."
+msgstr "L'Angolo di bitangenza va da 1 a 90 gradi (scheda Passate)."
+
+#: fission180/manufacture_core.py
+msgid "The Break-Through Depth cannot be less than 0."
+msgstr "La Profondità di sfondamento non può essere minore di 0."
+
+#: fission180/manufacture_core.py
+msgid "The center is one point [x, y, z]."
+msgstr "Il centro è un punto [x, y, z]."
+
+#: fission180/manufacture_core.py
+msgid "The Chamfer Tip Offset cannot be less than 0."
+msgstr "L'Offset punta smusso non può essere minore di 0."
+
+#: fission180/manufacture_core.py
+msgid "The Chamfer Width must be more than 0."
+msgstr "La Larghezza smusso deve essere maggiore di 0."
+
+#: fission180/manufacture_core.py
+msgid "The corner radius must be between 0 and half the diameter."
+msgstr "Il raggio angolo deve essere compreso tra 0 e metà del diametro."
+
+#: fission180/manufacture_core.py
+msgid "The Corner Radius of the tool before is between 0 and half its diameter ({radius} mm; a ball end mill's)."
+msgstr "Il Raggio angolo dell'utensile precedente va da 0 a metà del suo diametro ({radius} mm; quello di una fresa sferica)."
+
+#: fission180/manufacture_core.py
+msgid "The Cusp Height is between 0 and the tool's corner radius ({radius} mm)."
+msgstr "L'Altezza cresta è compresa tra 0 e il raggio angolo dell'utensile ({radius} mm)."
+
+#: fission180/manufacture_core.py
+msgid "The cut direction is climb or conventional."
+msgstr "La direzione di taglio è concorde o discorde."
+
+#: fission180/manufacture_core.py
+msgid "The cutting and plunge feedrates must be more than 0."
+msgstr "Le velocità di avanzamento in taglio e di affondamento devono essere maggiori di 0."
+
+#: fission180/manufacture_core.py
+msgid "The design: click an eye to show a body, or a sketch whose curves you want to machine"
+msgstr "Il progetto: fai clic su un occhio per mostrare un corpo, o uno schizzo di cui vuoi lavorare le curve"
+
+#: fission180/manufacture_core.py
+msgid "The distance between tabs must be more than a tab's width."
+msgstr "La distanza tra le linguette deve essere maggiore della larghezza di una linguetta."
+
+#: fission180/manufacture_core.py
+msgid "The Dwelling Period cannot be less than 0 seconds."
+msgstr "Il Tempo di sosta non può essere minore di 0 secondi."
+
+#: fission180/manufacture_core.py
+msgid "The Finishing Stepover is between 0 and the tool's diameter ({diameter} mm)."
+msgstr "Il Passo laterale di finitura va da 0 al diametro dell'utensile ({diameter} mm)."
+
+#: fission180/manufacture_core.py
+msgid "The flute length must be more than 0."
+msgstr "La lunghezza tagliente deve essere maggiore di 0."
+
+#: fission180/manufacture_core.py
+msgid "The Helical Ramp Diameter cannot be less than 0 (0: no limit)."
+msgstr "Il Diametro rampa elicoidale non può essere minore di 0 (0: nessun limite)."
+
+#: fission180/manufacture_core.py
+msgid "The Helical Ramp Diameter must be more than 0 (Linking tab)."
+msgstr "Il Diametro rampa elicoidale deve essere maggiore di 0 (scheda Collegamenti)."
+
+#: fission180/manufacture_core.py
+msgid "The Inner and the Outer Limit cannot be less than 0 (Passes tab)."
+msgstr "Il Limite interno e il Limite esterno non possono essere minori di 0 (scheda Passate)."
+
+#: fission180/manufacture_core.py
+msgid "The Lead Radius must be more than 0."
+msgstr "Il Raggio di entrata/uscita deve essere maggiore di 0."
+
+#: fission180/manufacture_core.py
+msgid "The Lead Sweep is between 1 and 180 degrees."
+msgstr "L'Angolo di entrata/uscita va da 1 a 180 gradi."
+
+#: fission180/manufacture_core.py
+msgid "The Lead-In Feedrate must be more than 0."
+msgstr "La Velocità in entrata deve essere maggiore di 0."
+
+#: fission180/manufacture_core.py
+msgid "The Linear Lead-In Distance cannot be less than 0."
+msgstr "La Distanza lineare di entrata non può essere minore di 0."
+
+#: fission180/manufacture_core.py
+msgid "The machine's fastest spindle speed is less than its slowest."
+msgstr "La velocità mandrino massima della macchina è inferiore alla minima."
+
+#: fission180/manufacture_core.py
+msgid "The maximum stepdown must be more than 0."
+msgstr "Il passo in profondità massimo deve essere maggiore di 0."
+
+#: fission180/manufacture_core.py
+msgid "The model sticks out of the stock by {over} mm at the bottom."
+msgstr "Il modello sporge dal grezzo di {over} mm in basso."
+
+#: fission180/manufacture_core.py
+msgid "The model sticks out of the stock by {over} mm at the top."
+msgstr "Il modello sporge dal grezzo di {over} mm in alto."
+
+#: fission180/manufacture_core.py
+msgid "The model sticks out of the stock by {over} mm at {side}."
+msgstr "Il modello sporge dal grezzo di {over} mm sul lato {side}."
+
+#: fission180/manufacture_core.py
+msgid "The neck of a thread mill must be thinner than its diameter."
+msgstr "Il collo di una fresa per filettare deve essere più sottile del suo diametro."
+
+#: fission180/manufacture_core.py
+msgid "The number of finishing passes cannot be less than 0."
+msgstr "Il numero di passate di finitura non può essere minore di 0."
+
+#: fission180/manufacture_core.py
+msgid "The Number of Passes is between 1 and {most}."
+msgstr "Il Numero di passate è compreso tra 1 e {most}."
+
+#: fission180/manufacture_core.py
+msgid "The Number of Stepovers is between 0 and 20 (Passes tab)."
+msgstr "Il Numero di passi laterali va da 0 a 20 (scheda Passate)."
+
+#: fission180/manufacture_core.py
+msgid "The Number of Threads is between 2 and {most}."
+msgstr "Il Numero di filetti è compreso tra 2 e {most}."
+
+#: fission180/manufacture_core.py
+msgid "The Optimal Load is between 0 and the tool's diameter ({diameter} mm)."
+msgstr "Il Carico ottimale va da 0 al diametro dell'utensile ({diameter} mm)."
+
+#: fission180/manufacture_core.py
+msgid "The Outer Limit must be bigger than the Inner Limit (Passes tab)."
+msgstr "Il Limite esterno deve essere maggiore del Limite interno (scheda Passate)."
+
+#: fission180/manufacture_core.py
+msgid "The overall length is shorter than the flute length."
+msgstr "La lunghezza totale è inferiore alla lunghezza tagliente."
+
+#: fission180/manufacture_core.py
+msgid "The Overthickness is between 0 and {most} mm (Passes tab)."
+msgstr "Il Sovraspessore va da 0 a {most} mm (scheda Passate)."
+
+#: fission180/manufacture_core.py
+msgid "The Pass Extension cannot be less than 0: the stock's edge would be left."
+msgstr "L'Estensione passate non può essere minore di 0: resterebbe il bordo del grezzo."
+
+#: fission180/manufacture_core.py
+msgid "The Pecking Depth must be more than 0."
+msgstr "La Profondità di ripresa deve essere maggiore di 0."
+
+#: fission180/manufacture_core.py
+msgid "The Pitch (how far down each turn) must be more than 0."
+msgstr "Il Passo (la discesa a ogni giro) deve essere maggiore di 0."
+
+#: fission180/manufacture_core.py
+msgid "The pitch and the tip width cannot be less than 0."
+msgstr "Il passo e la larghezza della punta non possono essere minori di 0."
+
+#: fission180/manufacture_core.py
+msgid "The program goes down to Z {z}, below the lowest height asked for ({lowest})."
+msgstr "Il programma scende a Z {z}, sotto l'altezza minima richiesta ({lowest})."
+
+#: fission180/manufacture_core.py
+msgid "The program has no end word (M2 or M30); some controllers want one."
+msgstr "Il programma non ha un codice di fine (M2 o M30); alcuni controlli lo richiedono."
+
+#: fission180/manufacture_core.py
+msgid "The program has no moves."
+msgstr "Il programma non contiene movimenti."
+
+#: fission180/manufacture_core.py
+msgid "The program is in {units} but {wanted} was asked for."
+msgstr "Il programma è in {units}, ma l'unità richiesta è {wanted}."
+
+#: fission180/manufacture_core.py
+msgid "The program moves outside the area asked for: X {x_from} to {x_to}, Y {y_from} to {y_to}."
+msgstr "Il programma esce dall'area richiesta: X da {x_from} a {x_to}, Y da {y_from} a {y_to}."
+
+#: fission180/manufacture_core.py
+msgid "The Ramp Feedrate must be more than 0."
+msgstr "La Velocità in rampa deve essere maggiore di 0."
+
+#: fission180/manufacture_core.py
+msgid "The Ramping Angle is between 0.5 and 89 degrees (Linking tab)."
+msgstr "L'Angolo di rampa va da 0,5 a 89 gradi (scheda Collegamenti)."
+
+#: fission180/manufacture_core.py
+msgid "The spindle is never stopped (M5) at the end."
+msgstr "Alla fine il mandrino non viene mai fermato (M5)."
+
+#: fission180/manufacture_core.py
+msgid "The spindle speed ({speed} rpm) is less than the setup's machine can run ({least} rpm)."
+msgstr "La velocità mandrino ({speed} rpm) è inferiore alla minima della macchina del piazzamento ({least} rpm)."
+
+#: fission180/manufacture_core.py
+msgid "The spindle speed ({speed} rpm) is more than the setup's machine reaches ({most} rpm)."
+msgstr "La velocità mandrino ({speed} rpm) supera quella raggiunta dalla macchina del piazzamento ({most} rpm)."
+
+#: fission180/manufacture_core.py
+msgid "The spindle speed and the feedrates must be more than 0."
+msgstr "La velocità mandrino e le velocità di avanzamento devono essere maggiori di 0."
+
+#: fission180/manufacture_core.py
+msgid "The spindle speed must be more than 0."
+msgstr "La velocità mandrino deve essere maggiore di 0."
+
+#: fission180/manufacture_core.py
+msgid "The Stepover cannot be less than 0."
+msgstr "Il Passo laterale non può essere minore di 0."
+
+#: fission180/manufacture_core.py
+msgid "The Stepover is between 0 and the tool's diameter ({diameter} mm)."
+msgstr "Il Passo laterale va da 0 al diametro dell'utensile ({diameter} mm)."
+
+#: fission180/manufacture_core.py
+msgid "The stepover is between 0 and the tool's diameter ({diameter} mm)."
+msgstr "Il passo laterale va da 0 al diametro dell'utensile ({diameter} mm)."
+
+#: fission180/manufacture_core.py
+msgid "The stock offsets leave no stock: make them less negative."
+msgstr "Gli offset del grezzo non lasciano materiale: rendili meno negativi."
+
+#: fission180/manufacture_core.py
+msgid "The stock's depth must be more than 0."
+msgstr "La profondità del grezzo deve essere maggiore di 0."
+
+#: fission180/manufacture_core.py
+msgid "The stock's diameter must be more than 0."
+msgstr "Il diametro del grezzo deve essere maggiore di 0."
+
+#: fission180/manufacture_core.py
+msgid "The stock's height must be more than 0."
+msgstr "L'altezza del grezzo deve essere maggiore di 0."
+
+#: fission180/manufacture_core.py
+msgid "The stock's width must be more than 0."
+msgstr "La larghezza del grezzo deve essere maggiore di 0."
+
+#: fission180/manufacture_core.py
+msgid "The tap has no pitch: give it one in the Tool Library (Cutter tab)."
+msgstr "Il maschio non ha un passo: impostalo nella Libreria utensili (scheda Fresa)."
+
+#: fission180/manufacture_core.py
+msgid "The taper angle is between 5 and 85 degrees."
+msgstr "L'angolo di rastremazione è compreso tra 5 e 85 gradi."
+
+#: fission180/manufacture_core.py
+msgid "The tip angle is between 30 and 180 degrees."
+msgstr "L'angolo di punta è compreso tra 30 e 180 gradi."
+
+#: fission180/manufacture_core.py
+msgid "The tip diameter must be smaller than the diameter."
+msgstr "Il diametro punta deve essere minore del diametro."
+
+#: fission180/manufacture_core.py
+msgid "The Tolerance is between {least} and {most} mm."
+msgstr "La Tolleranza va da {least} a {most} mm."
+
+#: fission180/manufacture_core.py
+msgid "The tool number and the number of flutes are whole numbers."
+msgstr "Il numero utensile e il numero di taglienti sono numeri interi."
+
+#: fission180/manufacture_core.py
+msgid "The tool number is between 0 and 9999."
+msgstr "Il numero utensile è compreso tra 0 e 9999."
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "The tool's own"
+msgstr "Quello dell'utensile"
+
+#: fission180/manufacture_core.py
+msgid "The toolpath is up to date"
+msgstr "Il percorso utensile è aggiornato"
+
+#: fission180/manufacture_core.py
+msgid "The unit is mm or in."
+msgstr "L'unità è mm o in."
+
+#: fission180/manufacture_core.py
+msgid "The units (line {line}) are set after the first move (line {first})."
+msgstr "Le unità (riga {line}) vengono impostate dopo il primo movimento (riga {first})."
+
+#: fission180/manufacture_core.py
+msgid "The X and Y picks point the same way: pick two different directions."
+msgstr "Le selezioni per X e Y puntano nella stessa direzione: seleziona due direzioni diverse."
+
+#: fission180/manufacture_core.py
+msgid "The X direction is along Z: pick another edge."
+msgstr "La direzione X è lungo Z: seleziona un altro bordo."
+
+#: fission180/manufacture_core.py
+msgid "The X pick is along Z: pick an edge across it."
+msgstr "La selezione per X è lungo Z: seleziona un bordo trasversale a Z."
+
+#: fission180/manufacture_core.py
+msgid "The Y pick is along Z: pick an edge across it."
+msgstr "La selezione per Y è lungo Z: seleziona un bordo trasversale a Z."
+
+#: fission180/manufacture_core.py
+msgid "The Z pick has no direction."
+msgstr "La selezione per Z non ha una direzione."
+
+#: fission180/manufacture_core.py
+msgid "The {heights} is inside the stock (its top is at {top} mm): the tool goes there at rapid speed and can break, unless an operation before took that material away. Raise it over the stock (Heights tab)."
+msgid_plural "The {heights} are inside the stock (its top is at {top} mm): the tool goes there at rapid speed and can break, unless an operation before took that material away. Raise them over the stock (Heights tab)."
+msgstr[0] "Altezza dentro il grezzo (la cui sommità è a {top} mm): {heights}. L'utensile vi si sposta in rapido e può rompersi, a meno che un'operazione precedente abbia asportato quel materiale. Alzala sopra il grezzo (scheda Altezze)."
+msgstr[1] "Altezze dentro il grezzo (la cui sommità è a {top} mm): {heights}. L'utensile vi si sposta in rapido e può rompersi, a meno che un'operazione precedente abbia asportato quel materiale. Alzale sopra il grezzo (scheda Altezze)."
+
+#: fission180/manufacture_core.py
+msgid "the {tool} ({operations})"
+msgstr "l'utensile «{tool}» ({operations})"
+
+#: fission180/manufacture_core.py
+msgid "this post processor was not checked with tapping"
+msgstr "questo post-processore non è stato verificato con la maschiatura"
+
+#: fission180/manufacture_core.py
+msgid "This strategy needs the OpenCAMLib library, which this FreeCAD build does not include."
+msgstr "Questa strategia richiede la libreria OpenCAMLib, che questa build di FreeCAD non include."
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "This tool has a preset called {name} already."
+msgstr "Questo utensile ha già un preset chiamato «{name}»."
+
+#: fission180/manufacture_core.py
+msgid "This tool has no preset {name}."
+msgstr "Questo utensile non ha un preset {name}."
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Thread"
+msgstr "Filettatura"
+
+#: fission180/manufacture_core.py
+msgid "Thread mill"
+msgstr "Fresa per filettare"
+
+#: fission180/manufacture_core.py
+msgid "tip angle"
+msgstr "angolo di punta"
+
+#: fission180/manufacture_core.py
+msgid "tip diameter"
+msgstr "diametro punta"
+
+#: fission180/manufacture_core.py
+msgid "tip width"
+msgstr "larghezza punta"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_op_ui.py
+msgid "Tool"
+msgstr "Utensile"
+
+#: fission180/manufacture_core.py
+msgid "Tool Center On It"
+msgstr "Centro utensile sul contorno"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_op_ui.py
+msgid "Tool Containment"
+msgstr "Contenimento utensile"
+
+#: fission180/manufacture_core.py
+msgid "Tool Inside"
+msgstr "Utensile all'interno"
+
+#: fission180/manufacture_core.py
+msgid "Tool Outside"
+msgstr "Utensile all'esterno"
+
+#: fission180/manufacture_core.py
+msgid "Tools"
+msgstr "Utensili"
+
+#: fission180/manufacture_core.py
+msgid "Top Height"
+msgstr "Altezza superiore"
+
+#: fission180/manufacture_core.py
+msgid "Top height"
+msgstr "Altezza superiore"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Trace"
+msgstr "Tracciatura"
+
+#: fission180/manufacture_core.py
+msgid "Triangular"
+msgstr "Triangolare"
+
+#: fission180/manufacture_core.py
+msgid "Turning is not in Fission 180: FreeCAD has no lathe engine."
+msgstr "La tornitura non è disponibile in Fission 180: FreeCAD non ha un motore per il tornio."
+
+#: fission180/manufacture_core.py
+msgid "Turning or mill/turn"
+msgstr "Tornitura o fresatura/tornitura"
+
+#: fission180/manufacture_core.py
+msgid "type"
+msgstr "tipo"
+
+#: fission180/manufacture_core.py
+msgid "T{number} is {tools}: give each its own number (Tool Library > Edit > Post Processor)."
+msgstr "T{number} corrisponde a {tools}: assegna a ognuno un numero proprio (Libreria utensili > Modifica > Post-processore)."
+
+#: fission180/manufacture_core.py
+msgid "Unknown compensation type {name}."
+msgstr "Tipo di compensazione sconosciuto: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown drilling cycle {name}."
+msgstr "Ciclo di foratura sconosciuto: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown machine {name}."
+msgstr "Macchina sconosciuta: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown operation {name}."
+msgstr "Operazione sconosciuta: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown orientation {name}."
+msgstr "Orientamento sconosciuto: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown origin {name}."
+msgstr "Origine sconosciuta: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown preset {name}."
+msgstr "Preset sconosciuto: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown ramp type {name}."
+msgstr "Tipo di rampa sconosciuto: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown stock mode {name}."
+msgstr "Modalità del grezzo sconosciuta: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown tab positioning {name}."
+msgstr "Posizionamento linguette sconosciuto: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown tool type {name}."
+msgstr "Tipo di utensile sconosciuto: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown {option} {name}: {choices}."
+msgstr "Valore sconosciuto per {option}: {name}. Valori possibili: {choices}."
+
+#: fission180/manufacture_core.py
+msgid "V-Carve needs a chamfer mill (a V bit): pick one on the Tool tab, or untick V-Carve (Passes tab) to follow the lines with this tool."
+msgstr "Incisione a V richiede una fresa per smussi (una punta a V): scegline una nella scheda Utensile, o togli la spunta da Incisione a V (scheda Passate) per seguire le linee con questo utensile."
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_leads.py
+msgctxt "cutter compensation type"
+msgid "Wear"
+msgstr "Usura"
+
+#: fission180/manufacture_core.py
+msgid "Work coordinate system"
+msgstr "Sistema di coordinate di lavoro"
+
+#: fission180/manufacture_core.py
+msgid "writes an empty program"
+msgstr "scrive un programma vuoto"
+
+#: fission180/manufacture_core.py
+msgid "Zig-zag"
+msgstr "Zig-zag"
+
+#: fission180/manufacture_core.py
+msgid "{cycle} is not in Fission 180 yet: {reason}"
+msgstr "Il ciclo {cycle} non è ancora in Fission 180: {reason}"
+
+#: fission180/manufacture_core.py
+msgid "{field} is a whole number."
+msgstr "{field}: deve essere un numero intero."
+
+#: fission180/manufacture_core.py
+msgid "{field} needs a number."
+msgstr "{field}: serve un numero."
+
+#: fission180/manufacture_core.py
+msgid "{group} is a group of options."
+msgstr "{group} è un gruppo di opzioni."
+
+#: fission180/manufacture_core.py
+msgid "{heights} are measured from each other in a circle: measure one from the stock or the model."
+msgstr "{heights}: misurate l'una dall'altra in circolo. Misurane una dal grezzo o dal modello."
+
+#: fission180/manufacture_core.py
+msgid "{height} cannot be measured from itself."
+msgstr "{height}: non è possibile misurarla da se stessa."
+
+#: fission180/manufacture_core.py
+msgid "{height} cannot be measured from {name}."
+msgstr "{height}: non è possibile misurarla da {name}."
+
+#: fission180/manufacture_core.py
+msgid "{height}: unknown reference {name}."
+msgstr "{height}: riferimento {name} sconosciuto."
+
+#: fission180/manufacture_core.py
+msgid "{name} is one of Fission 180's own presets: choose another name."
+msgstr "«{name}» è uno dei preset di Fission 180: scegli un altro nome."
+
+#: fission180/manufacture_core.py
+msgid "{operation} cannot cut with a {tool}: pick a {tools}."
+msgstr "L'operazione {operation} non può tagliare con questo tipo di utensile: {tool}. Tipi adatti: {tools}."
+
+#: fission180/manufacture_core.py
+msgid "{operation} has no engine yet."
+msgstr "L'operazione {operation} non ha ancora un motore di calcolo."
+
+#: fission180/manufacture_core.py
+msgid "{operation} is not in Fission 180. {reason}"
+msgstr "L'operazione {operation} non è presente in Fission 180. {reason}"
+
+#: fission180/manufacture_core.py
+msgid "{operation} with {tool}, {speed} rpm, {feed} mm/min"
+msgstr "{operation} con {tool}, {speed} rpm, {feed} mm/min"
+
+#: fission180/manufacture_core.py
+msgid "{operation}: no tool yet"
+msgstr "{operation}: ancora nessun utensile"
+
+#: fission180/manufacture_core.py
+msgid "{thread} tap"
+msgstr "Maschio {thread}"
+
+#: fission180/manufacture_core.py
+msgid "{upper} ({upper_z} mm) is below {lower} ({lower_z} mm): raise it."
+msgstr "{upper} ({upper_z} mm) è sotto {lower} ({lower_z} mm): aumenta il valore."
+
+#: fission180/manufacture_curves.py
+msgid "One of the picked curves makes no closed loop, and {operation} needs the area inside one: close it in the sketch, or follow it with Trace."
+msgid_plural "{n} of the picked curves make no closed loop, and {operation} needs the area inside one: close it in the sketch, or follow it with Trace."
+msgstr[0] "Una delle curve selezionate non forma un contorno chiuso e l'operazione {operation} richiede l'area al suo interno: chiudila nello schizzo o seguila con Tracciatura."
+msgstr[1] "{n} delle curve selezionate non formano un contorno chiuso e l'operazione {operation} richiede l'area al loro interno: chiudile nello schizzo o seguile con Tracciatura."
+
+#: fission180/manufacture_curves.py
+msgid "{operation} goes up or down along the picked edges, and Sideways Compensation is for level ones: set it to Center (Passes tab), or pick edges at one height."
+msgstr "L'operazione {operation} sale o scende lungo i bordi selezionati, mentre Compensazione laterale vale per bordi orizzontali: impostala su Centro (scheda Passate) o seleziona bordi a un'unica altezza."
+
+#: fission180/manufacture_curves.py
+msgid "{sketch} does not lie level in this setup (at right angles to the tool), so {operation} cannot follow it: turn the setup (Setup > Orientation), or draw the curves on a level plane."
+msgstr "Lo schizzo «{sketch}» non è orizzontale in questo piazzamento (ad angolo retto con l'utensile), quindi l'operazione {operation} non può seguirlo: ruota il piazzamento (Piazzamento > Orientamento) o disegna le curve su un piano orizzontale."
+
+#: fission180/manufacture_engine.py
+msgid "FreeCAD has no post processor named {post}"
+msgstr "FreeCAD non ha un post-processore chiamato {post}"
+
+#: fission180/manufacture_engine.py
+msgid "FreeCAD's CAM could not compute it"
+msgstr "Impossibile calcolarlo con il CAM di FreeCAD"
+
+#: fission180/manufacture_engine.py
+msgid "FreeCAD's {post} post processor refused its options ({options})."
+msgstr "Il post-processore {post} di FreeCAD ha rifiutato le opzioni ({options})."
+
+#: fission180/manufacture_engine.py
+msgid "no tab position was given"
+msgstr "nessuna posizione indicata per le linguette"
+
+#: fission180/manufacture_engine.py
+msgid "no toolpath came out for this selection"
+msgstr "nessun percorso utensile ottenuto per questa selezione"
+
+#: fission180/manufacture_engine.py
+msgid "tab position {number} is not on this contour (it is {distance} mm from the toolpath): click on the contour's edge"
+msgstr "la posizione linguetta {number} non è su questo contorno (si trova a {distance} mm dal percorso utensile): fai clic sul bordo del contorno"
+
+#: fission180/manufacture_engine.py
+msgid "the post processor wrote nothing"
+msgstr "il post-processore non ha scritto nulla"
+
+#: fission180/manufacture_engine.py
+msgid "the tabs could not be placed on this contour ({error})"
+msgstr "impossibile posizionare le linguette su questo contorno ({error})"
+
+#: fission180/manufacture_engine.py
+msgid "{count} of the tabs overlap another tab or the start of the cut: put them further apart"
+msgstr "linguette sovrapposte a un'altra linguetta o all'inizio del taglio: {count}; allontanale tra loro"
+
+#: fission180/manufacture_engine.py
+msgid "{pick} is not on the model any more"
+msgstr "{pick} non è più sul modello"
+
+#: fission180/manufacture_leads.py
+msgid "a corner of the contour could not be found again"
+msgstr "impossibile ritrovare un angolo del contorno"
+
+#: fission180/manufacture_leads.py
+msgid "a curve of the contour is tighter than the tool: In control cannot be written for it"
+msgstr "una curva del contorno è più stretta dell'utensile: Nel controllo non può essere scritto per questo contorno"
+
+#: fission180/manufacture_leads.py
+msgid "A pass that does not close has no lead-in or lead-out."
+msgstr "Una passata che non si chiude non ha entrata né uscita."
+
+#: fission180/manufacture_leads.py
+msgid "compensation {type} needs a Linear Lead-In Distance (Linking tab): the machine turns it on along a straight move"
+msgstr "la compensazione {type} richiede una Distanza lineare di entrata (scheda Collegamenti): la macchina la attiva lungo un movimento rettilineo"
+
+#: fission180/manufacture_leads.py
+msgid "compensation {type} needs both the Lead-In and the Lead-Out (Linking tab): the machine turns it on along the lead-in and off along the lead-out"
+msgstr "la compensazione {type} richiede sia Entrata sia Uscita (scheda Collegamenti): la macchina la attiva lungo l'entrata e la disattiva lungo l'uscita"
+
+#: fission180/manufacture_leads.py
+msgid "Cutter compensation turned on at line {line} is never turned off (G40)."
+msgstr "La compensazione utensile attivata alla riga {line} non viene mai disattivata (G40)."
+
+#: fission180/manufacture_leads.py
+msgid "FreeCAD's Centroid post processor leaves out the D register of G41 / G42"
+msgstr "Il post-processore Centroid di FreeCAD omette il registro D di G41 / G42"
+
+#: fission180/manufacture_leads.py
+msgid "FreeCAD's Masso G3 post processor leaves out the D register of G41 / G42"
+msgstr "Il post-processore Masso G3 di FreeCAD omette il registro D di G41 / G42"
+
+#: fission180/manufacture_leads.py
+msgid "Grbl has no cutter compensation (G41 / G42)"
+msgstr "Grbl non ha la compensazione utensile (G41 / G42)"
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} changes the tool or ends the program with cutter compensation on."
+msgstr "La riga {line} cambia l'utensile o termina il programma con la compensazione utensile attiva."
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} drills with cutter compensation on."
+msgstr "La riga {line} esegue una foratura con la compensazione utensile attiva."
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} moves at rapid speed with cutter compensation on."
+msgstr "La riga {line} esegue un movimento in rapido con la compensazione utensile attiva."
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} turns cutter compensation off without a straight move (G1) in X or Y."
+msgstr "La riga {line} disattiva la compensazione utensile senza un movimento rettilineo (G1) in X o Y."
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} turns cutter compensation on ({command}) without a D register."
+msgstr "La riga {line} attiva la compensazione utensile ({command}) senza un registro D."
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} turns cutter compensation on again before it was turned off (G40)."
+msgstr "La riga {line} attiva di nuovo la compensazione utensile prima che sia stata disattivata (G40)."
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} turns cutter compensation on without a straight move (G1) in X or Y."
+msgstr "La riga {line} attiva la compensazione utensile senza un movimento rettilineo (G1) in X o Y."
+
+#: fission180/manufacture_leads.py
+msgid "Marlin has no cutter compensation (G41 / G42)"
+msgstr "Marlin non ha la compensazione utensile (G41 / G42)"
+
+#: fission180/manufacture_leads.py
+msgid "no contour pass was found to put the compensation on"
+msgstr "nessuna passata di contorno trovata su cui applicare la compensazione"
+
+#: fission180/manufacture_leads.py
+msgid "RepRapFirmware has no cutter compensation (G41 / G42)"
+msgstr "RepRapFirmware non ha la compensazione utensile (G41 / G42)"
+
+#: fission180/manufacture_leads.py
+msgid "Smoothieware has no cutter compensation (G41 / G42)"
+msgstr "Smoothieware non ha la compensazione utensile (G41 / G42)"
+
+#: fission180/manufacture_leads.py
+msgid "the contour does not close, and compensation {type} is for a closed one: use Compensation Type In computer (Passes tab)"
+msgstr "il contorno non si chiude, mentre la compensazione {type} richiede un contorno chiuso: usa il Tipo di compensazione Nel computer (scheda Passate)"
+
+#: fission180/manufacture_leads.py
+msgid "the contour for the machine's compensation could not be checked against the toolpath; use compensation In computer"
+msgstr "impossibile verificare rispetto al percorso utensile il contorno per la compensazione della macchina; usa la compensazione Nel computer"
+
+#: fission180/manufacture_leads.py
+msgid "the contour has a sharp corner beside a curve, which In control cannot be written for yet"
+msgstr "il contorno ha un angolo vivo accanto a una curva, un caso per cui Nel controllo non può ancora essere scritto"
+
+#: fission180/manufacture_leads.py
+msgid "The lead-in and lead-out do not fit beside this contour: they were left out."
+msgstr "L'entrata e l'uscita non trovano spazio accanto a questo contorno: sono state omesse."
+
+#: fission180/manufacture_leads.py
+msgid "the lead-in or lead-out does not fit beside this contour (Lead Radius {radius} mm, Linear {linear} mm): make them smaller, or use compensation In computer"
+msgstr "l'entrata o l'uscita non trova spazio accanto a questo contorno (Raggio di entrata/uscita {radius} mm, distanza lineare {linear} mm): riduci i valori o usa la compensazione Nel computer"
+
+#: fission180/manufacture_leads.py
+msgid "The leads were made smaller (radius {radius} mm) to fit beside this contour."
+msgstr "L'entrata e l'uscita sono state ridotte (raggio {radius} mm) per trovare spazio accanto a questo contorno."
+
+#: fission180/manufacture_leads.py
+msgid "The leads were made smaller to fit beside this contour."
+msgstr "L'entrata e l'uscita sono state ridotte per trovare spazio accanto a questo contorno."
+
+#: fission180/manufacture_leads.py
+msgid "The ramp does not fit beside this contour: the tool goes straight down there."
+msgstr "La rampa non trova spazio accanto a questo contorno: lì l'utensile scende in verticale."
+
+#: fission180/manufacture_leads.py
+msgid "this post processor was not checked with cutter compensation"
+msgstr "questo post-processore non è stato verificato con la compensazione utensile"
+
+#: fission180/manufacture_leads.py
+msgid "two straight moves of the contour do not meet"
+msgstr "due movimenti rettilinei del contorno non si incontrano"
+
+#: fission180/manufacture_ocl.py
+msgid "3D Parallel and 3D Contour cut with a flat, bull nose or ball end mill"
+msgstr "Parallelo 3D e Contorno 3D lavorano con una fresa piana, torica o sferica"
+
+#: fission180/manufacture_op_ui.py
+msgid "A straight move before the lead-in arc and after the lead-out arc (with compensation in the control the machine moves the tool out along it: at least the tool's radius)"
+msgstr "Un movimento rettilineo prima dell'arco di entrata e dopo l'arco di uscita (con la compensazione nel controllo la macchina sposta l'utensile verso l'esterno lungo questo tratto: almeno il raggio dell'utensile)"
+
+#: fission180/manufacture_op_ui.py
+msgid "Additional Offset"
+msgstr "Offset aggiuntivo"
+
+#: fission180/manufacture_op_ui.py
+msgid "Angular Step"
+msgstr "Passo angolare"
+
+#: fission180/manufacture_op_ui.py
+msgid "Axial Stock to Leave"
+msgstr "Sovrametallo assiale"
+
+#: fission180/manufacture_op_ui.py
+msgid "Bitangency Angle"
+msgstr "Angolo di bitangenza"
+
+#: fission180/manufacture_op_ui.py
+msgid "Both Ways"
+msgstr "Nei due sensi"
+
+#: fission180/manufacture_op_ui.py
+msgid "Boundary Selection"
+msgstr "Selezione contorno"
+
+#: fission180/manufacture_op_ui.py
+msgid "Break-Through Depth"
+msgstr "Profondità di sfondamento"
+
+#: fission180/manufacture_op_ui.py
+msgid "Carve the areas inside the picked outlines with a chamfer mill: deep where they are wide, up to the surface in sharp corners. Off: the tip follows the lines at the Bottom Height"
+msgstr "Incide le aree dentro i contorni selezionati con una fresa per smussi: in profondità dove sono larghe, risalendo fino alla superficie negli angoli vivi. Disattivata: la punta segue le linee all'Altezza inferiore"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/sketch_pattern_tool.py
+msgid "Center Point"
+msgstr "Punto centrale"
+
+#: fission180/manufacture_op_ui.py
+msgid "Center: the tool's middle runs on the curve. Left or Right: the tool runs beside it, touching it, seen along the cut"
+msgstr "Centro: il centro dell'utensile scorre sulla curva. Sinistra o Destra: l'utensile scorre accanto alla curva, toccandola, visto nel senso del taglio"
+
+#: fission180/manufacture_op_ui.py
+msgid "Chamfer Tip Offset"
+msgstr "Offset punta smusso"
+
+#: fission180/manufacture_op_ui.py
+msgid "Chamfer Width"
+msgstr "Larghezza smusso"
+
+#: fission180/manufacture_op_ui.py
+msgid "Click on the contour"
+msgstr "Fai clic sul contorno"
+
+#: fission180/manufacture_op_ui.py
+msgid "Click on the picked contour where each tab goes; the X takes them all away"
+msgstr "Fai clic sul contorno selezionato nel punto in cui va ogni linguetta; la X le rimuove tutte"
+
+#: fission180/manufacture_op_ui.py
+msgid "Click on the picked contour where the tool comes onto it (one place a contour); the X takes them all away. Without one, each pass starts in the middle of its longest straight side"
+msgstr "Fai clic sul contorno selezionato nel punto in cui l'utensile vi entra (un punto per contorno); la X li rimuove tutti. Senza un punto, ogni passata inizia a metà del suo lato rettilineo più lungo"
+
+#: fission180/manufacture_op_ui.py
+msgid "Click where the middle of the passes is. On a circle or a round face: its center. The X goes back to the middle of the part"
+msgstr "Fai clic dove deve stare il centro delle passate. Su un cerchio o una faccia curva: il suo centro. La X riporta al centro del pezzo"
+
+#: fission180/manufacture_op_ui.py
+msgid "Climb milling is the usual choice on a CNC machine"
+msgstr "La fresatura concorde è la scelta abituale su una macchina CNC"
+
+#: fission180/manufacture_op_ui.py
+msgid "Come onto the contour along an arc"
+msgstr "Entra sul contorno lungo un arco"
+
+#: fission180/manufacture_op_ui.py
+msgid "Compensation Type"
+msgstr "Tipo di compensazione"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Coolant"
+msgstr "Refrigerante"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Corner Radius"
+msgstr "Raggio angolo"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cross what is already cut without retracting (faster; watch the first run)"
+msgstr "Attraversa senza svincolo ciò che è già tagliato (più veloce; sorveglia la prima esecuzione)"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cusp Height"
+msgstr "Altezza cresta"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cut down in several steps"
+msgstr "Taglia scendendo in più passi"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cut in both directions (zig-zag)"
+msgstr "Taglia in entrambi i sensi (a zig-zag)"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cut on the other side of the picked contours"
+msgstr "Taglia sull'altro lato dei contorni selezionati"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cut on the other side of the picked sketch curves"
+msgstr "Taglia sull'altro lato delle curve di schizzo selezionate"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Cutting Feedrate"
+msgstr "Velocità di avanzamento"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cycle Type"
+msgstr "Tipo di ciclo"
+
+#: fission180/manufacture_op_ui.py
+msgid "Do Multiple Threads"
+msgstr "Esegui filetti multipli"
+
+#: fission180/manufacture_op_ui.py
+msgid "Drill Tip Through Bottom"
+msgstr "Punta oltre il fondo"
+
+#: fission180/manufacture_op_ui.py
+msgid "Dwelling Period"
+msgstr "Tempo di sosta"
+
+#: fission180/manufacture_op_ui.py
+msgid "Edges or sketch curves"
+msgstr "Bordi o curve di schizzo"
+
+#: fission180/manufacture_op_ui.py
+msgid "Edit {operation}"
+msgstr "Modifica {operation}"
+
+#: fission180/manufacture_op_ui.py
+msgid "Entry Positions"
+msgstr "Posizioni di entrata"
+
+#: fission180/manufacture_op_ui.py
+msgid "Every hole of the same diameter as a picked one is machined too"
+msgstr "Viene lavorato anche ogni foro con lo stesso diametro di uno selezionato"
+
+#: fission180/manufacture_op_ui.py
+msgid "Extra passes along the contour, each closer"
+msgstr "Passate aggiuntive lungo il contorno, ognuna più vicina"
+
+#: fission180/manufacture_op_ui.py
+msgid "Faces or sketch curves"
+msgstr "Facce o curve di schizzo"
+
+#: fission180/manufacture_op_ui.py
+msgid "Faces, edges or sketches"
+msgstr "Facce, bordi o schizzi"
+
+#: fission180/manufacture_op_ui.py
+msgid "Feed & Speed"
+msgstr "Avanzamento e velocità"
+
+#: fission180/manufacture_op_ui.py
+msgid "Finish Only at Final Depth"
+msgstr "Finitura solo alla profondità finale"
+
+#: fission180/manufacture_op_ui.py
+msgid "Finishing Stepover"
+msgstr "Passo laterale di finitura"
+
+#: fission180/manufacture_op_ui.py
+msgid "From one turn of the thread to the next"
+msgstr "Da un giro della filettatura al successivo"
+
+#: fission180/manufacture_op_ui.py
+msgid "From Tool: what a tool of this size cannot reach. From Operations Before: what the operations before this one in the setup really leave"
+msgstr "Da utensile: ciò che un utensile di questa dimensione non raggiunge. Da operazioni precedenti: ciò che lasciano davvero le operazioni che precedono questa nel piazzamento"
+
+#: fission180/manufacture_op_ui.py
+msgid "Geometry"
+msgstr "Geometria"
+
+#: fission180/manufacture_op_ui.py
+msgid "Go deep enough for the full diameter to come out"
+msgstr "Scende abbastanza perché esca il diametro pieno"
+
+#: fission180/manufacture_op_ui.py
+msgid "Go round once more at full depth: takes off what a bending tool left"
+msgstr "Fa un altro giro a tutta profondità: asporta ciò che ha lasciato un utensile che si flette"
+
+#: fission180/manufacture_op_ui.py
+msgid "Heights"
+msgstr "Altezze"
+
+#: fission180/manufacture_op_ui.py
+msgid "Helical Ramp Diameter"
+msgstr "Diametro rampa elicoidale"
+
+#: fission180/manufacture_op_ui.py
+msgid "Holes or sketch curves"
+msgstr "Fori o curve di schizzo"
+
+#: fission180/manufacture_op_ui.py
+msgid "How closely the toolpath follows the model: curves are cut as short moves that stay within this distance (smaller: smoother, more moves, slower to compute)"
+msgstr "Quanto fedelmente il percorso utensile segue il modello: le curve vengono tagliate con brevi movimenti che restano entro questa distanza (valore minore: superficie più liscia, più movimenti, calcolo più lento)"
+
+#: fission180/manufacture_op_ui.py
+msgid "How deep each peck goes"
+msgstr "Quanto è profonda ogni ripresa"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far past the bottom"
+msgstr "Di quanto supera il fondo"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far round the lead arcs turn (90: a quarter circle)"
+msgstr "Di quanto girano gli archi di entrata e di uscita (90: un quarto di cerchio)"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the helix goes down in one turn"
+msgstr "Quanto scende l'elica in un giro"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the passes are apart"
+msgstr "Distanza tra le passate"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the passes run past the stock"
+msgstr "Quanto le passate proseguono oltre il grezzo"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the roughing passes are apart"
+msgstr "Distanza tra le passate di sgrossatura"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the tool goes at the boundary: all of it stays inside, its middle goes up to the boundary, or it goes just past it"
+msgstr "Fin dove arriva l'utensile sul contorno di lavorazione: resta tutto all'interno, arriva al contorno con il suo centro, o lo supera di poco"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the tool's tip goes below the chamfer"
+msgstr "Quanto la punta dell'utensile scende sotto lo smusso"
+
+#: fission180/manufacture_op_ui.py
+msgid "How high the ridges between the passes may be. It goes with the Maximum Stepover: change one and the other follows"
+msgstr "Quanto possono essere alte le creste tra le passate. È legata al Passo laterale massimo: se cambi un valore, l'altro si adegua"
+
+#: fission180/manufacture_op_ui.py
+msgid "How long the tool waits at the bottom"
+msgstr "Quanto l'utensile attende sul fondo"
+
+#: fission180/manufacture_op_ui.py
+msgid "How many roughing passes further off"
+msgstr "Quante passate di sgrossatura più lontane"
+
+#: fission180/manufacture_op_ui.py
+msgid "How many. Each turn climbs the pitch times this number"
+msgstr "Quanti sono. Ogni giro sale del passo moltiplicato per questo numero"
+
+#: fission180/manufacture_op_ui.py
+msgid "How much deeper each pass goes than the one before. 0: every pass takes the same amount"
+msgstr "Quanto ogni passata è più profonda della precedente. 0: ogni passata asporta la stessa quantità"
+
+#: fission180/manufacture_op_ui.py
+msgid "How much further out the tool goes (with Tool Inside: how much further in it stays)"
+msgstr "Quanto l'utensile va oltre verso l'esterno (con Utensile all'interno: quanto resta più all'interno)"
+
+#: fission180/manufacture_op_ui.py
+msgid "How sharp a corner must be to be cut: the angle between the two sides the tool touches. Smaller: shallower corners too"
+msgstr "Quanto deve essere acuto un angolo per essere tagliato: è l'angolo tra i due lati toccati dall'utensile. Valore minore: anche angoli più aperti"
+
+#: fission180/manufacture_op_ui.py
+msgid "How steep the ramp or helix is"
+msgstr "Quanto è ripida la rampa o l'elica"
+
+#: fission180/manufacture_op_ui.py
+msgid "How the drill goes in and out"
+msgstr "Come la punta entra ed esce"
+
+#: fission180/manufacture_op_ui.py
+msgid "How the tool goes down into the material"
+msgstr "Come l'utensile scende nel materiale"
+
+#: fission180/manufacture_op_ui.py
+msgid "Ignore Less Than"
+msgstr "Ignora inferiori a"
+
+#: fission180/manufacture_op_ui.py
+msgid "In computer: the toolpath is already moved by the tool's radius. In control: the program follows the part's edge and the machine moves the tool out by the radius in its D register (G41 / G42; LinuxCNC, Mach3 / Mach4, Fanuc). Wear / Inverse wear: the toolpath is moved by the radius and the machine takes off only the wear in its D register"
+msgstr "Nel computer: il percorso utensile è già spostato del raggio dell'utensile. Nel controllo: il programma segue il bordo del pezzo e la macchina sposta l'utensile verso l'esterno del raggio contenuto nel registro D (G41 / G42; LinuxCNC, Mach3 / Mach4, Fanuc). Usura / Usura inversa: il percorso utensile è spostato del raggio e la macchina corregge solo l'usura contenuta nel registro D"
+
+#: fission180/manufacture_op_ui.py
+msgid "Inner Limit"
+msgstr "Limite interno"
+
+#: fission180/manufacture_op_ui.py
+msgid "Keep the speeds, feeds, stepdown and stepover of this operation as a preset of the tool, to pick them again"
+msgstr "Conserva velocità, avanzamenti, passo in profondità e passo laterale di questa operazione come preset dell'utensile, per sceglierli di nuovo"
+
+#: fission180/manufacture_op_ui.py
+msgid "Keep Tool Down"
+msgstr "Mantieni utensile abbassato"
+
+#: fission180/manufacture_op_ui.py
+msgid "Lead Radius"
+msgstr "Raggio di entrata/uscita"
+
+#: fission180/manufacture_op_ui.py
+msgid "Lead Sweep"
+msgstr "Angolo di entrata/uscita"
+
+#: fission180/manufacture_op_ui.py
+msgid "Lead-In (Entry)"
+msgstr "Entrata"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Lead-In Feedrate"
+msgstr "Velocità in entrata"
+
+#: fission180/manufacture_op_ui.py
+msgid "Lead-Out (Exit)"
+msgstr "Uscita"
+
+#: fission180/manufacture_op_ui.py
+msgid "Leave material for a finishing operation"
+msgstr "Lascia materiale per un'operazione di finitura"
+
+#: fission180/manufacture_op_ui.py
+msgid "Leave small bridges that hold the part in the stock"
+msgstr "Lascia piccoli ponti che trattengono il pezzo nel grezzo"
+
+#: fission180/manufacture_op_ui.py
+msgid "Leave the contour along an arc"
+msgstr "Lascia il contorno lungo un arco"
+
+#: fission180/manufacture_op_ui.py
+msgid "Left on the floor"
+msgstr "Lasciato sul fondo"
+
+#: fission180/manufacture_op_ui.py
+msgid "Left on the walls"
+msgstr "Lasciato sulle pareti"
+
+#: fission180/manufacture_op_ui.py
+msgid "Linear Lead-In Distance"
+msgstr "Distanza lineare di entrata"
+
+#: fission180/manufacture_op_ui.py
+msgid "Linking"
+msgstr "Collegamenti"
+
+#: fission180/manufacture_op_ui.py
+msgid "Look for corners with a tool this much thicker: finds the rounded corners the tool just fits into"
+msgstr "Cerca gli angoli con un utensile più spesso di questo valore: trova gli angoli arrotondati in cui l'utensile entra di misura"
+
+#: fission180/manufacture_op_ui.py
+msgid "Machine the Other Side"
+msgstr "Lavora l'altro lato"
+
+#: fission180/manufacture_op_ui.py
+msgid "Maximum Roughing Stepdown"
+msgstr "Passo in profondità massimo di sgrossatura"
+
+#: fission180/manufacture_op_ui.py
+msgid "Maximum Stepover"
+msgstr "Passo laterale massimo"
+
+#: fission180/manufacture_op_ui.py
+msgid "Multiple Depths"
+msgstr "Profondità multiple"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Name of the preset (for example the material)"
+msgstr "Nome del preset (ad esempio il materiale)"
+
+#: fission180/manufacture_op_ui.py
+msgid "No tool yet: click Select to pick one from the Tool Library."
+msgstr "Nessun utensile: fai clic su Seleziona per sceglierne uno dalla Libreria utensili."
+
+#: fission180/manufacture_op_ui.py
+msgid "Not in Fission 180: FreeCAD's engine cannot do it"
+msgstr "Non presente in Fission 180: il motore di FreeCAD non può farlo"
+
+#: fission180/manufacture_op_ui.py
+msgid "Nothing is cut further from the center than this. 0: as far as the part goes"
+msgstr "Più lontano dal centro di questo valore non viene tagliato nulla. 0: fin dove arriva il pezzo"
+
+#: fission180/manufacture_op_ui.py
+msgid "Nothing is cut nearer to the center than this. Close to it the passes run into each other"
+msgstr "Più vicino al centro di questo valore non viene tagliato nulla. Vicino al centro le passate si sovrappongono"
+
+#: fission180/manufacture_op_ui.py
+msgid "Nothing picked: the whole top of the stock is faced."
+msgstr "Nessuna selezione: viene spianata tutta la parte superiore del grezzo."
+
+#: fission180/manufacture_op_ui.py
+msgid "Number of Finishing Passes"
+msgstr "Numero di passate di finitura"
+
+#: fission180/manufacture_op_ui.py
+msgid "Number of Passes"
+msgstr "Numero di passate"
+
+#: fission180/manufacture_op_ui.py
+msgid "Number of Stepovers"
+msgstr "Numero di passi laterali"
+
+#: fission180/manufacture_op_ui.py
+msgid "Number of Threads"
+msgstr "Numero di filetti"
+
+#: fission180/manufacture_op_ui.py
+msgid "Only what a bigger tool before this one left: the corners and the narrow places it did not get into"
+msgstr "Solo ciò che ha lasciato un utensile precedente più grande: gli angoli e i punti stretti in cui non è entrato"
+
+#: fission180/manufacture_op_ui.py
+msgid "Optimal Load"
+msgstr "Carico ottimale"
+
+#: fission180/manufacture_op_ui.py
+msgid "Order"
+msgstr "Ordine"
+
+#: fission180/manufacture_op_ui.py
+msgid "Outer Limit"
+msgstr "Limite esterno"
+
+#: fission180/manufacture_op_ui.py
+msgid "Outside In: from the edge to the middle. Inside Out: from the middle to the edge"
+msgstr "Dall'esterno all'interno: dal bordo verso il centro. Dall'interno all'esterno: dal centro verso il bordo"
+
+#: fission180/manufacture_op_ui.py
+msgid "Overthickness"
+msgstr "Sovraspessore"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pass Direction"
+msgstr "Direzione passate"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pass Extension"
+msgstr "Estensione passate"
+
+#: fission180/manufacture_op_ui.py
+msgid "Passes"
+msgstr "Passate"
+
+#: fission180/manufacture_op_ui.py
+msgid "Passes beside the corner on each side, the furthest first"
+msgstr "Passate accanto all'angolo su ogni lato, a partire dalla più lontana"
+
+#: fission180/manufacture_op_ui.py
+msgid "Passes further off the contour, cut first: a wider slot, or more stock taken away"
+msgstr "Passate più lontane dal contorno, tagliate per prime: un solco più largo, o più grezzo asportato"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pecking Depth"
+msgstr "Profondità di ripresa"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pick a tool first (Select...)."
+msgstr "Scegli prima un utensile (Seleziona...)."
+
+#: fission180/manufacture_op_ui.py
+msgid "Pick the tool from the Tool Library"
+msgstr "Sceglie l'utensile dalla Libreria utensili"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pitch Diameter Offset"
+msgstr "Offset diametro medio"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Plunge Feedrate"
+msgstr "Velocità di affondamento"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Preset"
+msgstr "Preset"
+
+#: fission180/manufacture_op_ui.py
+msgid "Preset {name} kept with the tool, in the Document list of this design."
+msgstr "Preset «{name}» conservato con l'utensile, nell'elenco Documento di questo progetto."
+
+#: fission180/manufacture_op_ui.py
+msgid "Preset {name} kept with the tool, in the library {library}."
+msgstr "Preset «{name}» conservato con l'utensile, nella libreria «{library}»."
+
+#: fission180/manufacture_op_ui.py
+msgid "Radial Stock to Leave"
+msgstr "Sovrametallo radiale"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Ramp Feedrate"
+msgstr "Velocità in rampa"
+
+#: fission180/manufacture_op_ui.py
+msgid "Ramp Type"
+msgstr "Tipo di rampa"
+
+#: fission180/manufacture_op_ui.py
+msgid "Ramping Angle"
+msgstr "Angolo di rampa"
+
+#: fission180/manufacture_op_ui.py
+msgid "Repeat Finishing Pass"
+msgstr "Ripeti passata di finitura"
+
+#: fission180/manufacture_op_ui.py
+msgid "Rest Machining"
+msgstr "Ripresa materiale residuo"
+
+#: fission180/manufacture_op_ui.py
+msgid "Right hand: the usual thread"
+msgstr "Destra: la filettatura abituale"
+
+#: fission180/manufacture_op_ui.py
+msgid "Roughing Passes"
+msgstr "Passate di sgrossatura"
+
+#: fission180/manufacture_op_ui.py
+msgid "Save Preset"
+msgstr "Salva preset"
+
+#: fission180/manufacture_op_ui.py
+msgid "Select holes"
+msgstr "Seleziona fori"
+
+#: fission180/manufacture_op_ui.py
+msgid "Select holes or bosses"
+msgstr "Seleziona fori o perni"
+
+#: fission180/manufacture_op_ui.py
+msgid "Select Same Diameter"
+msgstr "Seleziona stesso diametro"
+
+#: fission180/manufacture_op_ui.py
+msgid "Select..."
+msgstr "Seleziona..."
+
+#: fission180/manufacture_op_ui.py
+msgid "Several threads side by side: a nut moves further with each turn"
+msgstr "Più filetti affiancati: a ogni giro un dado avanza di più"
+
+#: fission180/manufacture_op_ui.py
+msgid "Sideways Compensation"
+msgstr "Compensazione laterale"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Spindle Speed"
+msgstr "Velocità mandrino"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Stepover"
+msgstr "Passo laterale"
+
+#: fission180/manufacture_op_ui.py
+msgid "Steps of one depth, none thinner at the end"
+msgstr "Passi tutti della stessa profondità, nessuno più sottile alla fine"
+
+#: fission180/manufacture_op_ui.py
+msgid "Stock to Leave"
+msgstr "Sovrametallo"
+
+#: fission180/manufacture_op_ui.py
+msgid "Surface speed {speed} {unit}, feed per tooth {feed} mm"
+msgstr "Velocità di taglio {speed} {unit}, avanzamento per dente {feed} mm"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Distance"
+msgstr "Distanza linguette"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Height"
+msgstr "Altezza linguette"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Positioning"
+msgstr "Posizionamento linguette"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Positions"
+msgstr "Posizioni linguette"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Shape"
+msgstr "Forma linguette"
+
+#: fission180/manufacture_op_ui.py
+msgctxt "a small bridge that holds the part while it is milled"
+msgid "Tab Width"
+msgstr "Larghezza linguetta"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tabs"
+msgstr "Linguette"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tabs per Contour"
+msgstr "Linguette per contorno"
+
+#: fission180/manufacture_op_ui.py
+msgid "That operation has no setup any more."
+msgstr "Quell'operazione non ha più un piazzamento."
+
+#: fission180/manufacture_op_ui.py
+msgid "That tool's corner radius (a ball end mill: half its diameter)"
+msgstr "Il raggio angolo di quell'utensile (per una fresa sferica: metà del suo diametro)"
+
+#: fission180/manufacture_op_ui.py
+msgid "The angle from one pass to the next"
+msgstr "L'angolo tra una passata e la successiva"
+
+#: fission180/manufacture_op_ui.py
+msgid "The angle of the passes from the X axis"
+msgstr "L'angolo delle passate rispetto all'asse X"
+
+#: fission180/manufacture_op_ui.py
+msgid "The deepest one step goes"
+msgstr "La profondità massima di un singolo passo"
+
+#: fission180/manufacture_op_ui.py
+msgid "The diameter of the tool that cut there before"
+msgstr "Il diametro dell'utensile che ha tagliato lì in precedenza"
+
+#: fission180/manufacture_op_ui.py
+msgid "The operation is gone (undone or deleted)."
+msgstr "L'operazione non c'è più (annullata o eliminata)."
+
+#: fission180/manufacture_op_ui.py
+msgid "The part's middle"
+msgstr "Il centro del pezzo"
+
+#: fission180/manufacture_op_ui.py
+msgid "The radius of the lead arcs"
+msgstr "Il raggio degli archi di entrata e di uscita"
+
+#: fission180/manufacture_op_ui.py
+msgid "The steps leave the Finishing Stepover on the wall; then the finishing pass goes round once at the full depth: no lines on the wall. The tool's flutes must reach that deep"
+msgstr "I passi lasciano sulla parete il Passo laterale di finitura; poi la passata di finitura fa un solo giro a tutta profondità: nessuna linea sulla parete. I taglienti dell'utensile devono arrivare fino a quella profondità"
+
+#: fission180/manufacture_op_ui.py
+msgid "The thread to cut. From the hole or boss: the standard thread whose tap drill the hole is, or whose diameter the boss has"
+msgstr "La filettatura da tagliare. Dal foro o dal perno: la filettatura standard il cui preforo corrisponde al foro, o il cui diametro è quello del perno"
+
+#: fission180/manufacture_op_ui.py
+msgid "The thread's major diameter less its minor diameter: twice how deep the tool cuts into the picked face"
+msgstr "Il diametro maggiore della filettatura meno il diametro minore: il doppio della profondità a cui l'utensile taglia nella faccia selezionata"
+
+#: fission180/manufacture_op_ui.py
+msgid "The widest helix the tool may make going down"
+msgstr "L'elica più larga che l'utensile può fare scendendo"
+
+#: fission180/manufacture_op_ui.py
+msgid "The width of cut the adaptive passes keep"
+msgstr "La larghezza di taglio che le passate adattive mantengono"
+
+#: fission180/manufacture_op_ui.py
+msgid "The width of the chamfer that is cut"
+msgstr "La larghezza dello smusso che viene tagliato"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_setup_ui.py
+msgid "There is no solid body to machine yet: model the part in Design first."
+msgstr "Non c'è ancora un corpo solido da lavorare: modella prima il pezzo in Progettazione."
+
+#: fission180/manufacture_op_ui.py
+msgid "Thinner material than this is left where it is, like the ridges between the passes of a ball end mill. 0: all of it is cut"
+msgstr "Il materiale più sottile di questo valore viene lasciato dov'è, come le creste tra le passate di una fresa sferica. 0: viene tagliato tutto"
+
+#: fission180/manufacture_op_ui.py
+msgid "This operation links its passes by itself."
+msgstr "Questa operazione collega le sue passate da sola."
+
+#: fission180/manufacture_op_ui.py
+msgid "Thread Pitch"
+msgstr "Passo della filettatura"
+
+#: fission180/manufacture_op_ui.py
+msgid "Threading Hand"
+msgstr "Verso della filettatura"
+
+#: fission180/manufacture_op_ui.py
+msgid "Times round, each a little deeper"
+msgstr "Quanti giri, ognuno un po' più profondo"
+
+#: fission180/manufacture_op_ui.py
+msgid "Use Even Stepdowns"
+msgstr "Usa passi in profondità uniformi"
+
+#: fission180/manufacture_op_ui.py
+msgid "V-Carve"
+msgstr "Incisione a V"
+
+#: fission180/manufacture_op_ui.py
+msgid "What each finishing pass takes off"
+msgstr "Quanto asporta ogni passata di finitura"
+
+#: fission180/manufacture_op_ui.py
+msgid "What is being cut: fills the speeds, feeds, stepdown and stepover for this tool, as far as the setup's machine reaches. Starting values, on the careful side: listen to the first cut"
+msgstr "Il materiale da tagliare: compila velocità, avanzamenti, passo in profondità e passo laterale per questo utensile, entro i limiti della macchina del piazzamento. Sono valori di partenza, prudenti: ascolta il primo taglio"
+
+#: fission180/manufacture_op_ui.py
+msgid "Where this operation cuts. None: everywhere in the stock. Silhouette: inside the part's outline seen from above. Selection: inside the faces, edges or sketch curves you click"
+msgstr "Dove taglia questa operazione. Nessuno: ovunque nel grezzo. Silhouette: dentro la sagoma del pezzo vista dall'alto. Selezione: dentro le facce, i bordi o le curve di schizzo su cui fai clic"
+
+#: fission180/manufacture_op_ui.py
+msgid "Z {height} mm"
+msgstr "Z {height} mm"
+
+#: fission180/manufacture_op_ui.py
+msgid "{setup} is suppressed: unsuppress it first (right-click in the browser)."
+msgstr "Il piazzamento «{setup}» è soppresso: annulla prima la soppressione (clic con il tasto destro nel browser)."
+
+#: fission180/manufacture_op_ui.py
+msgid "{type}, {n} flute, {material}; flute length {length}"
+msgid_plural "{type}, {n} flutes, {material}; flute length {length}"
+msgstr[0] "{type}, {n} tagliente, {material}; lunghezza tagliente {length}"
+msgstr[1] "{type}, {n} taglienti, {material}; lunghezza tagliente {length}"
+
+#: fission180/manufacture_panels.py
+#: fission180/simulation_extras_ui.py
+#: fission180/simulation_panels.py
+#: fission180/simulation_results.py
+msgid "{n} corner"
+msgid_plural "{n} corners"
+msgstr[0] "{n} angolo"
+msgstr[1] "{n} angoli"
+
+#: fission180/manufacture_post.py
+msgid "G28 (the machine's stored position)"
+msgstr "G28 (la posizione memorizzata della macchina)"
+
+#: fission180/manufacture_post.py
+msgid "G53 (the machine's top)"
+msgstr "G53 (la sommità della macchina)"
+
+#: fission180/manufacture_post.py
+msgid "Grbl knows mist (M7) only when it was built with it, otherwise it stops there with error 20: then set Coolant to Flood."
+msgstr "Grbl riconosce la nebulizzazione (M7) solo se è stato compilato con questa funzione, altrimenti lì si ferma con l'errore 20: in quel caso imposta Refrigerante su A getto."
+
+#: fission180/manufacture_post.py
+msgid "Marlin knows the coolant (M7, M8, M9) only when it was built with it."
+msgstr "Marlin riconosce il refrigerante (M7, M8, M9) solo se è stato compilato con questa funzione."
+
+#: fission180/manufacture_post.py
+msgid "One file"
+msgstr "Un solo file"
+
+#: fission180/manufacture_post.py
+msgid "One file for each tool"
+msgstr "Un file per ogni utensile"
+
+#: fission180/manufacture_post.py
+msgid "Safe Retracts is Clearance Height, G28 or G53."
+msgstr "Svincoli di sicurezza accetta Altezza di sicurezza, G28 o G53."
+
+#: fission180/manufacture_post.py
+msgid "The program stops (M0) for each tool, but {post} does not know how long a tool is: the next one must reach exactly as low as the one before. Easier: Split File > One file for each tool, and set Z zero before each file."
+msgstr "Il programma si ferma (M0) a ogni utensile, ma il post-processore {post} non conosce la lunghezza degli utensili: ogni utensile deve arrivare esattamente alla stessa quota del precedente. Più semplice: Dividi file > Un file per ogni utensile, e imposta lo zero Z prima di ogni file."
+
+#: fission180/manufacture_post.py
+msgid "{post} goes up to the Clearance Height only (its G28 homes the machine): set Safe Retracts to Clearance Height."
+msgstr "Il post-processore {post} sale solo fino all'Altezza di sicurezza (il suo G28 manda la macchina a zero): imposta Svincoli di sicurezza su Altezza di sicurezza."
+
+#: fission180/manufacture_post.py
+msgid "{post} goes up to the Clearance Height only: set Safe Retracts to Clearance Height."
+msgstr "Il post-processore {post} sale solo fino all'Altezza di sicurezza: imposta Svincoli di sicurezza su Altezza di sicurezza."
+
+#: fission180/manufacture_post_ui.py
+msgid "Checked: nothing found."
+msgstr "Controllo: nessun problema trovato."
+
+#: fission180/manufacture_post_ui.py
+msgid "Checked: {problems}"
+msgstr "Controllo: {problems}"
+
+#: fission180/manufacture_post_ui.py
+msgid "Choose the folder"
+msgstr "Scegli la cartella"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/material_ui.py
+#: fission180/materials_ui.py
+#: fission180/scripts_ui.py
+msgid "Create"
+msgstr "Crea"
+
+#: fission180/manufacture_post_ui.py
+msgid "Each setup's operations run in its own work offset (WCS Offset). Where two setups share one, the program stops (M0) between them so the part can be turned."
+msgstr "Le operazioni di ogni piazzamento usano il proprio offset di lavoro (Offset WCS). Se due piazzamenti hanno lo stesso, il programma si ferma (M0) tra l'uno e l'altro per permettere di girare il pezzo."
+
+#: fission180/manufacture_post_ui.py
+msgid "File Name"
+msgstr "Nome file"
+
+#: fission180/manufacture_post_ui.py
+msgid "Generating {count} toolpath(s) first..."
+msgstr "Prima vengono generati i percorsi utensile: {count}..."
+
+#: fission180/manufacture_post_ui.py
+msgid "Generating {n} toolpath first..."
+msgid_plural "Generating {n} toolpaths first..."
+msgstr[0] "Prima viene generato {n} percorso utensile..."
+msgstr[1] "Prima vengono generati {n} percorsi utensile..."
+
+#: fission180/manufacture_post_ui.py
+msgid ""
+"How far the tool goes up at the start, before a tool change and at the end.\n"
+"G28 and G53 need a machine that has been homed."
+msgstr ""
+"Quanto sale l'utensile all'inizio, prima di un cambio utensile e alla fine.\n"
+"G28 e G53 richiedono una macchina su cui sia stata eseguita la ricerca dello zero."
+
+#: fission180/manufacture_post_ui.py
+#: fission180/shape_study_ui.py
+#: fission180/simulation_extras_ui.py
+#: fission180/simulation_molding_ui.py
+msgid "It could not be kept: {error}"
+msgstr "Impossibile conservarlo: {error}"
+
+#: fission180/manufacture_post_ui.py
+msgid "It could not be written: {error}"
+msgstr "Impossibile scrivere il file: {error}"
+
+#: fission180/manufacture_post_ui.py
+msgid "Name/Number"
+msgstr "Nome/numero"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_ui.py
+#: fission180/ribbon_config.py
+msgid "NC Program"
+msgstr "Programma CN"
+
+#: fission180/manufacture_post_ui.py
+msgid "no operations"
+msgstr "nessuna operazione"
+
+#: fission180/manufacture_post_ui.py
+msgid "Nothing was written. Change the operation, or press Post Anyway if this is what you want."
+msgstr "Non è stato scritto nulla. Modifica l'operazione, o premi Post-elabora comunque se è ciò che vuoi."
+
+#: fission180/manufacture_post_ui.py
+msgid ""
+"One file for each tool: put the tool in, set Z zero, run its file, then the next one.\n"
+"For machines that cannot measure a tool's length (most hobby routers)."
+msgstr ""
+"Un file per ogni utensile: monta l'utensile, imposta lo zero Z, esegui il suo file, poi passa al successivo.\n"
+"Per macchine che non possono misurare la lunghezza dell'utensile (la maggior parte delle fresatrici hobbistiche)."
+
+#: fission180/manufacture_post_ui.py
+msgid "Open NC file in editor"
+msgstr "Apri file CN nell'editor"
+
+#: fission180/manufacture_post_ui.py
+msgid "Open the file when done"
+msgstr "Apri il file al termine"
+
+#: fission180/manufacture_post_ui.py
+msgid "Output Folder"
+msgstr "Cartella di output"
+
+#: fission180/manufacture_post_ui.py
+msgid "Post"
+msgstr "Post-processore"
+
+#: fission180/manufacture_post_ui.py
+msgid "Post Anyway"
+msgstr "Post-elabora comunque"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_setup_ui.py
+msgid "Program Comment"
+msgstr "Commento programma"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_setup_ui.py
+msgid "Program Name/Number"
+msgstr "Nome/numero programma"
+
+#: fission180/manufacture_post_ui.py
+msgid "Program {name}"
+msgstr "Programma {name}"
+
+#: fission180/manufacture_post_ui.py
+msgid "Safe Retracts"
+msgstr "Svincoli di sicurezza"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Settings"
+msgstr "Impostazioni"
+
+#: fission180/manufacture_post_ui.py
+msgid "Split File"
+msgstr "Dividi file"
+
+#: fission180/manufacture_post_ui.py
+msgid "The output folder does not exist: choose one with the ... button."
+msgstr "La cartella di output non esiste: scegline una con il pulsante ..."
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_simulate_ui.py
+msgid "The toolpaths are still being generated: try again in a moment."
+msgstr "I percorsi utensile sono ancora in fase di generazione: riprova tra un momento."
+
+#: fission180/manufacture_post_ui.py
+msgid "There is no operation to post yet: SETUP > New Setup, then add operations."
+msgstr "Non c'è ancora un'operazione da post-elaborare: PIAZZAMENTO > Nuovo piazzamento, poi aggiungi operazioni."
+
+#: fission180/manufacture_post_ui.py
+msgid "There is no setup yet: SETUP > New Setup, then add operations."
+msgstr "Non c'è ancora un piazzamento: PIAZZAMENTO > Nuovo piazzamento, poi aggiungi operazioni."
+
+#: fission180/manufacture_post_ui.py
+msgid "Tick at least one operation (Operations tab)."
+msgstr "Spunta almeno un'operazione (scheda Operazioni)."
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_tools_ui.py
+#: fission180/parameters_ui.py
+#: fission180/simulation_results_core.py
+msgid "Unit"
+msgstr "Unità"
+
+#: fission180/manufacture_post_ui.py
+msgid "Writing the machine's program"
+msgstr "Scrittura del programma della macchina"
+
+#: fission180/manufacture_post_ui.py
+msgid "Wrote {file} ({n} line, {post})."
+msgid_plural "Wrote {file} ({n} lines, {post})."
+msgstr[0] "Scritto il file {file} ({n} riga, {post})."
+msgstr[1] "Scritto il file {file} ({n} righe, {post})."
+
+#: fission180/manufacture_post_ui.py
+msgid "Wrote {file}."
+msgstr "Scritto il file {file}."
+
+#: fission180/manufacture_post_ui.py
+msgid "Wrote {n} file to {folder}: {names} ({lines} lines, {post})."
+msgid_plural "Wrote {n} files to {folder}: {names} ({lines} lines, {post})."
+msgstr[0] "{n} file scritto nella cartella {folder}: {names} ({lines} righe, {post})."
+msgstr[1] "{n} file scritti nella cartella {folder}: {names} ({lines} righe, {post})."
+
+#: fission180/manufacture_post_ui.py
+msgid "{setup} has no operation to list: add one from 2D, 3D or DRILLING first (or unsuppress them)."
+msgstr "Il piazzamento «{setup}» non ha operazioni da elencare: prima aggiungine una da 2D, 3D o FORATURA (o annulla la loro soppressione)."
+
+#: fission180/manufacture_post_ui.py
+msgid "{setup} has no operation to post: add one from 2D, 3D or DRILLING first (or unsuppress them)."
+msgstr "Il piazzamento «{setup}» non ha operazioni da post-elaborare: prima aggiungine una da 2D, 3D o FORATURA (o annulla la loro soppressione)."
+
+#: fission180/manufacture_regions.py
+msgid "A sketch curve picked for the Machining Boundary does not close: close it in the sketch, or pick another."
+msgstr "Una curva di schizzo selezionata per il Contorno di lavorazione non si chiude: chiudila nello schizzo o selezionane un'altra."
+
+#: fission180/manufacture_regions.py
+msgid "The edges picked for the Machining Boundary do not close: pick the whole way round the area."
+msgstr "I bordi selezionati per il Contorno di lavorazione non si chiudono: seleziona tutto il giro attorno all'area."
+
+#: fission180/manufacture_regions.py
+msgid "The picked Machining Boundary has no area seen from above."
+msgstr "Il Contorno di lavorazione selezionato non ha un'area visto dall'alto."
+
+#: fission180/manufacture_regions.py
+msgid "{face} stands upright, so it is no area seen from above: click a flat face, or the edges round the area (Machining Boundary)."
+msgstr "La faccia {face} è verticale, quindi vista dall'alto non è un'area: fai clic su una faccia piana o sui bordi attorno all'area (Contorno di lavorazione)."
+
+#: fission180/manufacture_setup_ui.py
+msgid "0: no limit"
+msgstr "0: nessun limite"
+
+#: fission180/manufacture_setup_ui.py
+msgid "0: no rounding"
+msgstr "0: nessun arrotondamento"
+
+#: fission180/manufacture_setup_ui.py
+msgid "1 is G54, 2 is G55... 6 is G59"
+msgstr "1 è G54, 2 è G55... 6 è G59"
+
+#: fission180/manufacture_setup_ui.py
+msgid "A round stock's axis is the setup's Z"
+msgstr "L'asse di un grezzo tondo è la Z del piazzamento"
+
+#: fission180/manufacture_setup_ui.py
+msgid "All bodies"
+msgstr "Tutti i corpi"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Back (+Y)"
+msgstr "Dietro (+Y)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Bottom (-Z)"
+msgstr "Sotto (-Z)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Box Point {axis}"
+msgstr "Punto del blocco {axis}"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Click on the model for the box that is blue."
+msgstr "Fai clic sul modello per la casella evidenziata in blu."
+
+#: fission180/manufacture_setup_ui.py
+msgid "Depth (Y)"
+msgstr "Profondità (Y)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Edit {setup}"
+msgstr "Modifica {setup}"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Fastest Feedrate"
+msgstr "Velocità di avanzamento massima"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Fastest Spindle Speed"
+msgstr "Velocità mandrino massima"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Flip X Axis"
+msgstr "Inverti asse X"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Flip Z Axis"
+msgstr "Inverti asse Z"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Front (-Y)"
+msgstr "Davanti (-Y)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Height (Z) / Length"
+msgstr "Altezza (Z) / Lunghezza"
+
+#: fission180/manufacture_setup_ui.py
+#: fission180/primitive_sizes.py
+#: fission180/primitives_core.py
+#: fission180/primitives_ui.py
+msgid "Inner Diameter"
+msgstr "Diametro interno"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Left (-X)"
+msgstr "Sinistra (-X)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Machine"
+msgstr "Macchina"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Model Position {axis}"
+msgstr "Posizione modello {axis}"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Offset {axis}"
+msgstr "Offset {axis}"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Operation Type"
+msgstr "Tipo di operazione"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Or click one of the white dots on the box"
+msgstr "Oppure fai clic su uno dei punti bianchi sul blocco"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Origin Point"
+msgstr "Punto di origine"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Right (+X)"
+msgstr "Destra (+X)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Round Up to Nearest"
+msgstr "Arrotonda per eccesso a"
+
+#: fission180/manufacture_setup_ui.py
+#: fission180/mesh_ui.py
+msgid "Select a body"
+msgstr "Seleziona un corpo"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Select a point"
+msgstr "Seleziona un punto"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Setup"
+msgstr "Piazzamento"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Slowest Spindle Speed"
+msgstr "Velocità mandrino minima"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock"
+msgstr "Grezzo"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Bottom Offset"
+msgstr "Offset inferiore grezzo"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Offset Mode"
+msgstr "Modalità offset grezzo"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock round along {axis}, {across} mm across and {length} mm long"
+msgstr "Grezzo tondo lungo {axis}, diametro {across} mm e lunghezza {length} mm"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock round, {across} mm across and {height} mm high"
+msgstr "Grezzo tondo, diametro {across} mm e altezza {height} mm"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Side Offset"
+msgstr "Offset laterale grezzo"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Solid"
+msgstr "Solido del grezzo"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Top Offset"
+msgstr "Offset superiore grezzo"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock tube along {axis}, {across} mm across and {length} mm long (bore {bore} mm)"
+msgstr "Grezzo tubolare lungo {axis}, diametro {across} mm e lunghezza {length} mm (foro {bore} mm)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock tube, {across} mm across and {height} mm high (bore {bore} mm)"
+msgstr "Grezzo tubolare, diametro {across} mm e altezza {height} mm (foro {bore} mm)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock {side} Offset"
+msgstr "Offset grezzo {side}"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock {x} x {y} x {z} mm"
+msgstr "Grezzo {x} x {y} x {z} mm"
+
+#: fission180/manufacture_setup_ui.py
+msgid "The fastest it moves while cutting; 0: no limit"
+msgstr "La velocità massima di movimento durante il taglio; 0: nessun limite"
+
+#: fission180/manufacture_setup_ui.py
+msgid "The machine this setup runs on: the speeds of the tools you pick stay in its reach, and an operation that asks for more says so"
+msgstr "La macchina su cui viene eseguito questo piazzamento: le velocità degli utensili che scegli restano entro i suoi limiti e un'operazione che chiede di più lo segnala"
+
+#: fission180/manufacture_setup_ui.py
+msgid "The setup is gone (undone or deleted)."
+msgstr "Il piazzamento non c'è più (annullato o eliminato)."
+
+#: fission180/manufacture_setup_ui.py
+msgid "The tube's bore"
+msgstr "Il foro interno del tubo"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Top (+Z)"
+msgstr "Sopra (+Z)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "WCS Offset"
+msgstr "Offset WCS"
+
+#: fission180/manufacture_setup_ui.py
+msgid "What the setup before this one leaves of its stock, as it lies now (turn the part with the Setup tab's orientation): its simulation, never less material than there is. Until that setup's toolpaths are all generated and up to date, its whole stock is used."
+msgstr "Ciò che il piazzamento precedente lascia del suo grezzo, così com'è disposto ora (gira il pezzo con l'orientamento nella scheda Piazzamento): è la sua simulazione, mai meno materiale di quello che c'è. Finché i percorsi utensile di quel piazzamento non sono tutti generati e aggiornati, viene usato il suo grezzo intero."
+
+#: fission180/manufacture_setup_ui.py
+msgid "Width (X)"
+msgstr "Larghezza (X)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Work Coordinate System (WCS)"
+msgstr "Sistema di coordinate di lavoro (WCS)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "{stock}; origin at ({point}) in the design"
+msgstr "{stock}; origine in ({point}) nel progetto"
+
+#: fission180/manufacture_sim.py
+msgid "Simulate needs numpy, which this FreeCAD does not have."
+msgstr "Simula richiede numpy, che in questo FreeCAD non è presente."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "(2D Chamfer, Trace and Engrave cut the part's edges on purpose: that much of it is expected.)"
+msgstr "(Smusso 2D, Tracciatura e Incisione tagliano apposta i bordi del pezzo: questa parte del taglio è prevista.)"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Back to the start: the whole stock again"
+msgstr "Torna all'inizio: di nuovo il grezzo intero"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Close the player: the see-through stock is back"
+msgstr "Chiude il riproduttore: torna il grezzo trasparente"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Cut everything at once"
+msgstr "Taglia tutto in una volta"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "First: {operation}, toolpath line {line}, {depth} mm deep at ({point}) mm."
+msgstr "Prima collisione: {operation}, riga {line} del percorso utensile, profondità {depth} mm in ({point}) mm."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "it could not be generated"
+msgstr "impossibile generarlo"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Left: slow; right: fast"
+msgstr "Sinistra: lento; destra: veloce"
+
+#: fission180/manufacture_simulate_ui.py
+msgid ""
+"Machining time {time} (played {played}); now: {operation}\n"
+"Cutting distance {cut} mm, rapid distance {rapid} mm\n"
+"Stock removed {removed} cm3 of {whole} cm3"
+msgstr ""
+"Tempo di lavorazione {time} (riprodotto {played}); ora: {operation}\n"
+"Distanza di taglio {cut} mm, distanza in rapido {rapid} mm\n"
+"Grezzo asportato {removed} cm3 su {whole} cm3"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Next Move"
+msgstr "Movimento successivo"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "No rapid move into the stock, and no shoulder, shaft or holder in it, so far."
+msgstr "Finora nessun movimento in rapido nel grezzo, né spallamento, gambo o portautensile al suo interno."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "No rapid move went into the stock, no shoulder, shaft or holder did, and nothing was cut into the part."
+msgstr "Nessun movimento in rapido è entrato nel grezzo, né spallamento, gambo o portautensile, e il pezzo non è stato intaccato."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Operations: {operations}"
+msgstr "Operazioni: {operations}"
+
+#: fission180/manufacture_simulate_ui.py
+#: fission180/render_canvas.py
+msgid "Pause"
+msgstr "Pausa"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Play one move of the tool"
+msgstr "Riproduce un solo movimento dell'utensile"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Play or pause"
+msgstr "Riproduce o mette in pausa"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Restart"
+msgstr "Ricomincia"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Simulate: {setup}"
+msgstr "Simula: {setup}"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "The tool cut into the part: {how}. Check the operations' picks, heights and stock to leave."
+msgstr "L'utensile ha tagliato nel pezzo: {how}. Controlla selezioni, altezze e sovrametallo delle operazioni."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "The tool's holder went into the stock {n} time (only the flutes cut: a crash on a machine)."
+msgid_plural "The tool's holder went into the stock {n} times (only the flutes cut: a crash on a machine)."
+msgstr[0] "Il portautensile è entrato nel grezzo {n} volta (solo i taglienti tagliano: su una macchina è una collisione)."
+msgstr[1] "Il portautensile è entrato nel grezzo {n} volte (solo i taglienti tagliano: su una macchina è una collisione)."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "The tool's shaft went into the stock {n} time (only the flutes cut: a crash on a machine)."
+msgid_plural "The tool's shaft went into the stock {n} times (only the flutes cut: a crash on a machine)."
+msgstr[0] "Il gambo dell'utensile è entrato nel grezzo {n} volta (solo i taglienti tagliano: su una macchina è una collisione)."
+msgstr[1] "Il gambo dell'utensile è entrato nel grezzo {n} volte (solo i taglienti tagliano: su una macchina è una collisione)."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "The tool's shoulder went into the stock {n} time (only the flutes cut: a crash on a machine)."
+msgid_plural "The tool's shoulder went into the stock {n} times (only the flutes cut: a crash on a machine)."
+msgstr[0] "Lo spallamento dell'utensile è entrato nel grezzo {n} volta (solo i taglienti tagliano: su una macchina è una collisione)."
+msgstr[1] "Lo spallamento dell'utensile è entrato nel grezzo {n} volte (solo i taglienti tagliano: su una macchina è una collisione)."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "There is nothing to simulate yet: make a setup and an operation first."
+msgstr "Non c'è ancora nulla da simulare: crea prima un piazzamento e un'operazione."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "These toolpaths have no moves to play."
+msgstr "Questi percorsi utensile non hanno movimenti da riprodurre."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "To End"
+msgstr "Alla fine"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Use a longer tool, Multiple Depths, or a holder that stays above the stock."
+msgstr "Usa un utensile più lungo, Profondità multiple o un portautensile che resti sopra il grezzo."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "{n} rapid move went into the stock (a crash on a machine)."
+msgid_plural "{n} rapid moves went into the stock (a crash on a machine)."
+msgstr[0] "{n} movimento in rapido è entrato nel grezzo (su una macchina è una collisione)."
+msgstr[1] "{n} movimenti in rapido sono entrati nel grezzo (su una macchina è una collisione)."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "{operation} has no toolpath ({reason}): fix it first, or suppress it."
+msgstr "L'operazione {operation} non ha un percorso utensile ({reason}): prima correggila o sopprimila."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "{setup} has no operation to simulate: add one (2D, 3D or DRILLING), or unsuppress them."
+msgstr "Il piazzamento «{setup}» non ha operazioni da simulare: aggiungine una (2D, 3D o FORATURA) o annulla la loro soppressione."
+
+#: fission180/manufacture_surface.py
+msgid "The Outer Limit is no bigger than the Inner Limit (Passes tab)."
+msgstr "Il Limite esterno non è maggiore del Limite interno (scheda Passate)."
+
+#: fission180/manufacture_surface.py
+msgid "The tool touches nothing of the part there: look at the Machining Boundary (Geometry tab) and at the Bottom Height (Heights tab)."
+msgstr "Lì l'utensile non tocca alcun punto del pezzo: controlla il Contorno di lavorazione (scheda Geometria) e l'Altezza inferiore (scheda Altezze)."
+
+#: fission180/manufacture_surface.py
+msgid "This path has too many passes: use a bigger Angular Step."
+msgstr "Questo percorso ha troppe passate: usa un Passo angolare più grande."
+
+#: fission180/manufacture_surface.py
+msgid "This path has too many passes: use a bigger Stepover."
+msgstr "Questo percorso ha troppe passate: usa un Passo laterale più grande."
+
+#: fission180/manufacture_surface.py
+msgid "This strategy needs numpy, which this FreeCAD does not have."
+msgstr "Questa strategia richiede numpy, che in questo FreeCAD non è presente."
+
+#: fission180/manufacture_surface.py
+msgid "This tool touches the part on two sides nowhere: there is no inner corner for it. Try a bigger tool, more Overthickness or a smaller Bitangency Angle (Passes tab)."
+msgstr "Questo utensile non tocca mai il pezzo su due lati: non c'è un angolo interno adatto. Prova con un utensile più grande, un Sovraspessore maggiore o un Angolo di bitangenza minore (scheda Passate)."
+
+#: fission180/manufacture_templates.py
+msgid "Give the template a name (letters, digits, spaces)."
+msgstr "Assegna un nome al modello (lettere, cifre, spazi)."
+
+#: fission180/manufacture_templates.py
+msgid "no tool"
+msgstr "nessun utensile"
+
+#: fission180/manufacture_templates.py
+msgid "Pick the operations of the template first."
+msgstr "Seleziona prima le operazioni per il modello."
+
+#: fission180/manufacture_templates.py
+msgid "The template could not be deleted: {error}"
+msgstr "Impossibile eliminare il modello: {error}"
+
+#: fission180/manufacture_templates.py
+msgid "The template could not be kept: {error}"
+msgstr "Impossibile conservare il modello: {error}"
+
+#: fission180/manufacture_templates.py
+msgid "The template could not be renamed: {error}"
+msgstr "Impossibile rinominare il modello: {error}"
+
+#: fission180/manufacture_templates.py
+msgid "The template {name} could not be read ({error})."
+msgstr "Impossibile leggere il modello «{name}» ({error})."
+
+#: fission180/manufacture_templates.py
+msgid "The template {name} holds no operation."
+msgstr "Il modello «{name}» non contiene operazioni."
+
+#: fission180/manufacture_templates.py
+msgid "There is a template called {path} already."
+msgstr "Esiste già un modello chiamato «{path}»."
+
+#: fission180/manufacture_templates_ui.py
+msgid "Add to {setup}"
+msgstr "Aggiungi al piazzamento «{setup}»"
+
+#: fission180/manufacture_templates_ui.py
+msgid "Delete Template"
+msgstr "Elimina modello"
+
+#: fission180/manufacture_templates_ui.py
+msgid "Delete the template {name}? This cannot be undone."
+msgstr "Eliminare il modello «{name}»? L'operazione non può essere annullata."
+
+#: fission180/manufacture_templates_ui.py
+msgid ""
+"Keeps the tool and all settings of this {n} operation, not what was picked.\n"
+"Name of the template:"
+msgid_plural ""
+"Keeps the tool and all settings of these {n} operations, not what was picked.\n"
+"Name of the template:"
+msgstr[0] ""
+"Conserva l'utensile e tutte le impostazioni di questa operazione ({n}), non ciò che era selezionato.\n"
+"Nome del modello:"
+msgstr[1] ""
+"Conserva l'utensile e tutte le impostazioni di queste {n} operazioni, non ciò che era selezionato.\n"
+"Nome del modello:"
+
+#: fission180/manufacture_templates_ui.py
+msgid ""
+"Keeps the tool and all settings of {operation}, not what was picked.\n"
+"Name of the template:"
+msgstr ""
+"Conserva l'utensile e tutte le impostazioni dell'operazione {operation}, non ciò che era selezionato.\n"
+"Nome del modello:"
+
+#: fission180/manufacture_templates_ui.py
+msgid "New from Template"
+msgstr "Nuovo da modello"
+
+#: fission180/manufacture_templates_ui.py
+msgid "New from Template {name}"
+msgstr "Nuovo da modello «{name}»"
+
+#: fission180/manufacture_templates_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "New name"
+msgstr "Nuovo nome"
+
+#: fission180/manufacture_templates_ui.py
+msgid "No template yet. Right-click an operation in the browser and pick Save as Template... to keep its tool and settings for another part."
+msgstr "Non c'è ancora nessun modello. Fai clic con il tasto destro su un'operazione nel browser e scegli Salva come modello... per conservarne utensile e impostazioni per un altro pezzo."
+
+#: fission180/manufacture_templates_ui.py
+msgid "Rename Template"
+msgstr "Rinomina modello"
+
+#: fission180/manufacture_templates_ui.py
+msgid "Replace the template {name}?"
+msgstr "Sostituire il modello «{name}»?"
+
+#: fission180/manufacture_templates_ui.py
+msgid "Template {name} kept. To use it: right-click a setup in the browser > New from Template..."
+msgstr "Modello «{name}» conservato. Per usarlo: clic con il tasto destro su un piazzamento nel browser > Nuovo da modello..."
+
+#: fission180/manufacture_templates_ui.py
+msgid "Then edit each operation and pick its geometry on this part."
+msgstr "Poi modifica ogni operazione e selezionane la geometria su questo pezzo."
+
+#: fission180/manufacture_thread.py
+#: fission180/thread_tables.py
+msgctxt "a thread with its own sizes"
+msgid "Custom"
+msgstr "Personalizzata"
+
+#: fission180/manufacture_thread.py
+msgid "Fission 180 knows no thread called {name}."
+msgstr "Fission 180 non conosce nessuna filettatura chiamata {name}."
+
+#: fission180/manufacture_thread.py
+msgid "From the hole or boss"
+msgstr "Dal foro o dal perno"
+
+#: fission180/manufacture_thread.py
+msgid "The Pitch Diameter Offset must be more than 0."
+msgstr "L'Offset diametro medio deve essere maggiore di 0."
+
+#: fission180/manufacture_thread.py
+msgid "The thread is {depth} mm deep, but the thread mill's teeth stand out only {teeth} mm from its neck: pick one with a thinner neck."
+msgstr "La filettatura è profonda {depth} mm, ma i denti della fresa per filettare sporgono dal collo solo di {teeth} mm: scegline una con un collo più sottile."
+
+#: fission180/manufacture_thread.py
+msgid "The thread is {length} mm long, but the thread mill's neck reaches only {reach} mm: its shank would hit the part."
+msgstr "La filettatura è lunga {length} mm, ma il collo della fresa per filettare arriva solo a {reach} mm: il gambo urterebbe il pezzo."
+
+#: fission180/manufacture_thread.py
+msgid "The thread mill ({size} mm) does not fit into the {diameter} mm hole: pick a smaller one."
+msgstr "La fresa per filettare ({size} mm) non entra nel foro da {diameter} mm: scegline una più piccola."
+
+#: fission180/manufacture_thread.py
+msgid "The thread mill's tip is wider than the pitch: pick a finer one."
+msgstr "La punta della fresa per filettare è più larga del passo: scegline una più fine."
+
+#: fission180/manufacture_thread.py
+msgid "The thread mill's tip is {width} mm wide: {thread} needs one of at most {most} mm."
+msgstr "La punta della fresa per filettare è larga {width} mm: per {thread} ne serve una di {most} mm al massimo."
+
+#: fission180/manufacture_thread.py
+msgid "The Thread Pitch must be more than 0."
+msgstr "Il Passo della filettatura deve essere maggiore di 0."
+
+#: fission180/manufacture_thread.py
+msgid "The {diameter} mm boss is ready for no standard thread: a boss has the thread's own diameter. Or choose the thread, or Custom, on the Passes tab."
+msgstr "Il perno da {diameter} mm non è adatto a nessuna filettatura standard: un perno ha lo stesso diametro della filettatura. Oppure scegli la filettatura, o Personalizzata, nella scheda Passate."
+
+#: fission180/manufacture_thread.py
+msgid "The {diameter} mm hole is ready for no standard thread: drill it to a thread's tap drill size. Or choose the thread, or Custom, on the Passes tab."
+msgstr "Il foro da {diameter} mm non è adatto a nessuna filettatura standard: eseguilo con la misura del preforo di una filettatura. Oppure scegli la filettatura, o Personalizzata, nella scheda Passate."
+
+#: fission180/manufacture_thread.py
+msgid "This thread mill cuts a pitch of {pitch} mm only, the thread has {wanted} mm: pick another one."
+msgstr "Questa fresa per filettare taglia solo un passo di {pitch} mm, la filettatura ne ha uno di {wanted} mm: scegline un'altra."
+
+#: fission180/manufacture_thread.py
+msgid "{n} pass {step} mm apart starts outside the face: the thread is only {depth} mm deep. Use fewer passes or a smaller Stepover."
+msgid_plural "{n} passes {step} mm apart start outside the face: the thread is only {depth} mm deep. Use fewer passes or a smaller Stepover."
+msgstr[0] "{n} passata a {step} mm inizia fuori dalla faccia: la filettatura è profonda solo {depth} mm. Usa meno passate o un Passo laterale più piccolo."
+msgstr[1] "{n} passate a {step} mm l'una dall'altra iniziano fuori dalla faccia: la filettatura è profonda solo {depth} mm. Usa meno passate o un Passo laterale più piccolo."
+
+#: fission180/manufacture_thread.py
+msgid "{thread} needs a boss of {wanted} mm; the picked one is {diameter} mm."
+msgstr "{thread} richiede un perno da {wanted} mm; quello selezionato è da {diameter} mm."
+
+#: fission180/manufacture_thread.py
+msgid "{thread} needs a hole of {drill} mm (its tap drill); the picked one is {diameter} mm."
+msgstr "{thread} richiede un foro da {drill} mm (il suo preforo); quello selezionato è da {diameter} mm."
+
+#: fission180/manufacture_tools.py
+msgid "A design's own tools are the ones its operations use: give the operation another tool instead."
+msgstr "Gli utensili propri di un progetto sono quelli usati dalle sue operazioni: assegna invece un altro utensile all'operazione."
+
+#: fission180/manufacture_tools.py
+msgid "A design's own tools are the ones its operations use: pick the tool in an operation."
+msgstr "Gli utensili propri di un progetto sono quelli usati dalle sue operazioni: scegli l'utensile in un'operazione."
+
+#: fission180/manufacture_tools.py
+msgid "Document"
+msgstr "Documento"
+
+#: fission180/manufacture_tools.py
+msgid "Document: {name}"
+msgstr "Documento: {name}"
+
+#: fission180/manufacture_tools.py
+msgid "Fission 180 Library"
+msgstr "Libreria di Fission 180"
+
+#: fission180/manufacture_tools.py
+msgid "Fission 180 Samples (Inch)"
+msgstr "Esempi di Fission 180 (pollici)"
+
+#: fission180/manufacture_tools.py
+msgid "Fission 180 Samples (Metric)"
+msgstr "Esempi di Fission 180 (metrici)"
+
+#: fission180/manufacture_tools.py
+msgid "Give the library a name (letters, digits, spaces)."
+msgstr "Assegna un nome alla libreria (lettere, cifre, spazi)."
+
+#: fission180/manufacture_tools.py
+msgid "Local"
+msgstr "Locale"
+
+#: fission180/manufacture_tools.py
+msgid "No operation of this design uses that tool."
+msgstr "Nessuna operazione di questo progetto usa quell'utensile."
+
+#: fission180/manufacture_tools.py
+#: fission180/manufacture_tools_ui.py
+msgid "Only libraries of your own can be deleted."
+msgstr "Si possono eliminare solo le tue librerie."
+
+#: fission180/manufacture_tools.py
+#: fission180/manufacture_tools_ui.py
+msgid "Only libraries of your own can be renamed."
+msgstr "Si possono rinominare solo le tue librerie."
+
+#: fission180/manufacture_tools.py
+msgid "That file could not be read as a FreeCAD tool: {error}"
+msgstr "Impossibile leggere quel file come utensile di FreeCAD: {error}"
+
+#: fission180/manufacture_tools.py
+msgid "That library has no tool to export."
+msgstr "Quella libreria non contiene utensili da esportare."
+
+#: fission180/manufacture_tools.py
+msgid "The library could not be written to {file}: {error}"
+msgstr "Impossibile scrivere la libreria nel file {file}: {error}"
+
+#: fission180/manufacture_tools.py
+msgid "The library file {file} could not be read: {error}"
+msgstr "Impossibile leggere il file della libreria {file}: {error}"
+
+#: fission180/manufacture_tools.py
+msgid "The sample library cannot be changed."
+msgstr "La libreria di esempio non si può modificare."
+
+#: fission180/manufacture_tools.py
+msgid "The sample library cannot be changed: copy the tool into a library of your own."
+msgstr "La libreria di esempio non si può modificare: copia l'utensile in una tua libreria."
+
+#: fission180/manufacture_tools.py
+msgid "There is already a library named {name}."
+msgstr "Esiste già una libreria chiamata «{name}»."
+
+#: fission180/manufacture_tools.py
+msgid "Tools are copied into a library of your own (Local)."
+msgstr "Gli utensili vengono copiati in una tua libreria (Locale)."
+
+#: fission180/manufacture_tools.py
+msgid "Unknown tool library {key}."
+msgstr "Libreria utensili {key} sconosciuta."
+
+#: fission180/manufacture_tools.py
+msgid "{file} could not be read as a tool library: {error}"
+msgstr "Impossibile leggere il file {file} come libreria utensili: {error}"
+
+#: fission180/manufacture_tools.py
+msgid "{file} holds no tool Fission 180 can read."
+msgstr "Il file {file} non contiene utensili leggibili da Fission 180."
+
+#: fission180/manufacture_tools_ui.py
+msgid "A new library of your own"
+msgstr "Crea una tua nuova libreria"
+
+#: fission180/manufacture_tools_ui.py
+msgid "A new library of your own from a file (a Fission 180 library, a FreeCAD .fctl library or .fctb tool)"
+msgstr "Crea una tua nuova libreria da un file (una libreria di Fission 180, una libreria .fctl o un utensile .fctb di FreeCAD)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "A new tool of the type on the left, in your own library"
+msgstr "Crea nella tua libreria un nuovo utensile del tipo indicato a sinistra"
+
+#: fission180/manufacture_tools_ui.py
+msgid "All types"
+msgstr "Tutti i tipi"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Aluminum and hard woods"
+msgstr "Alluminio e legni duri"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Change the selected tool"
+msgstr "Modifica l'utensile selezionato"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Copied {tool} to {library}."
+msgstr "Utensile «{tool}» copiato nella libreria «{library}»."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Copy the selected tool into your own library"
+msgstr "Copia l'utensile selezionato nella tua libreria"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Copy To Local"
+msgstr "Copia in locale"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Cutter"
+msgstr "Fresa"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Cutting Data"
+msgstr "Dati di taglio"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Delete Library"
+msgstr "Elimina libreria"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Delete the library {library} and its {count} tool(s)? Operations that use them keep their own copy."
+msgstr "Eliminare la libreria «{library}» con tutti i suoi utensili ({count})? Le operazioni che li usano ne conservano una copia."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Delete the selected library of your own"
+msgstr "Elimina la tua libreria selezionata"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Delete the selected tool from your library"
+msgstr "Elimina l'utensile selezionato dalla tua libreria"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Deleted the library {library}."
+msgstr "Libreria «{library}» eliminata."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Deleted {tool}."
+msgstr "Utensile «{tool}» eliminato."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Edit Tool"
+msgstr "Modifica utensile"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Export Tool Library"
+msgstr "Esporta libreria utensili"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Exported {count} tool(s) to {file}."
+msgstr "Utensili esportati nel file {file}: {count}."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Fits this operation"
+msgstr "Adatti a questa operazione"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Flute Length"
+msgstr "Lunghezza tagliente"
+
+#: fission180/manufacture_tools_ui.py
+#: fission180/prefs_core.py
+#: fission180/properties_ui.py
+#: fission180/simulation_dialogs.py
+msgid "General"
+msgstr "Generale"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Give the selected library of your own another name"
+msgstr "Dà un altro nome alla tua libreria selezionata"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Give this preset another name"
+msgstr "Dà un altro nome a questo preset"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Hand"
+msgstr "Verso"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Holder"
+msgstr "Portautensile"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Holder Diameter"
+msgstr "Diametro portautensile"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Holder Length"
+msgstr "Lunghezza portautensile"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Hole making"
+msgstr "Lavorazione fori"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Import Tool Library"
+msgstr "Importa libreria utensili"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Import..."
+msgstr "Importa..."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Imported {count} tool(s) as the library {library}."
+msgstr "Libreria «{library}» importata. Utensili: {count}."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Keep the values below as a preset of its own"
+msgstr "Conserva i valori qui sotto come preset a sé"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Left hand (G74, spindle reversed)"
+msgstr "Sinistro (G74, mandrino in rotazione inversa)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Length Below Holder"
+msgstr "Lunghezza sotto il portautensile"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Millimeters"
+msgstr "Millimetri"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Name of the library"
+msgstr "Nome della libreria"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Neck Diameter"
+msgstr "Diametro collo"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New Library"
+msgstr "Nuova libreria"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New name of the library"
+msgstr "Nuovo nome della libreria"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New Preset"
+msgstr "Nuovo preset"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New Tool"
+msgstr "Nuovo utensile"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New..."
+msgstr "Nuovo..."
+
+#: fission180/manufacture_tools_ui.py
+msgid "No tool here fits: pick another library on the left, or All types at the top."
+msgstr "Qui non c'è nessun utensile adatto: scegli un'altra libreria a sinistra o Tutti i tipi in alto."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Number of Flutes"
+msgstr "Numero di taglienti"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Overall Length"
+msgstr "Lunghezza totale"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Post Processor"
+msgstr "Post-processore"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Product ID"
+msgstr "Codice prodotto"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Read only: copy a tool into a library of your own to change it"
+msgstr "Sola lettura: per modificare un utensile copialo in una tua libreria"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Rename Library"
+msgstr "Rinomina libreria"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Rename Preset"
+msgstr "Rinomina preset"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Renamed {old} to {new}."
+msgstr "«{old}» rinominato in «{new}»."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Right hand (G84, spindle forward)"
+msgstr "Destro (G84, mandrino in rotazione oraria)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Search (name, diameter...)"
+msgstr "Cerca (nome, diametro...)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Select a tool first."
+msgstr "Seleziona prima un utensile."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Select Tool"
+msgstr "Seleziona utensile"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Shaft Diameter"
+msgstr "Diametro gambo"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Shoulder Length"
+msgstr "Lunghezza spallamento"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Simulate checks that the holder (and the shoulder and shaft above the flutes) never goes into the stock: its diameter and the Length Below Holder (Cutter tab) say where it is. Without a diameter the holder is not checked."
+msgstr "Simula controlla che il portautensile (con lo spallamento e il gambo sopra i taglienti) non entri mai nel grezzo: il suo diametro e la Lunghezza sotto il portautensile (scheda Fresa) indicano dove si trova. Senza un diametro il portautensile non viene controllato."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Starting values for that material from the tool's size (the usual formulas; check your tool maker's table)"
+msgstr "Valori di partenza per quel materiale in base alla dimensione dell'utensile (le formule abituali; controlla la tabella del produttore dell'utensile)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Stepdown"
+msgstr "Passo in profondità"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Suggest"
+msgstr "Suggerisci"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Take this preset away"
+msgstr "Rimuove questo preset"
+
+#: fission180/manufacture_tools_ui.py
+msgid "The sample library cannot be changed: Copy To Local first, then edit the copy."
+msgstr "La libreria di esempio non si può modificare: usa prima Copia in locale, poi modifica la copia."
+
+#: fission180/manufacture_tools_ui.py
+msgid "The thread the tap cuts, by name; its Pitch is what the machine follows"
+msgstr "La filettatura tagliata dal maschio, per nome; la macchina segue il suo Passo"
+
+#: fission180/manufacture_tools_ui.py
+msgid "The tool could not be kept: {error}"
+msgstr "Impossibile conservare l'utensile: {error}"
+
+#: fission180/manufacture_tools_ui.py
+msgid "The tool number the program calls (T1, T2...)."
+msgstr "Il numero utensile richiamato dal programma (T1, T2...)."
+
+#: fission180/manufacture_tools_ui.py
+msgid "The tools this design uses already. More are in the libraries on the left."
+msgstr "Gli utensili già usati da questo progetto. Altri sono nelle librerie a sinistra."
+
+#: fission180/manufacture_tools_ui.py
+msgid "The values below belong to this one. Operations pick it on their Tool tab"
+msgstr "I valori qui sotto appartengono a questo preset. Le operazioni lo scelgono nella scheda Utensile"
+
+#: fission180/manufacture_tools_ui.py
+msgid "This design uses no tools yet: a tool comes here when an operation uses it."
+msgstr "Questo progetto non usa ancora utensili: un utensile compare qui quando un'operazione lo usa."
+
+#: fission180/manufacture_tools_ui.py
+msgid "This operation cannot cut with a {tool}: pick a {tools}."
+msgstr "Questa operazione non può tagliare con questo tipo di utensile: {tool}. Tipi adatti: {tools}."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Tip Diameter"
+msgstr "Diametro punta"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Tip Width"
+msgstr "Larghezza punta"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Tool libraries (*.json *.fctl *.fctb);;All files (*)"
+msgstr "Librerie utensili (*.json *.fctl *.fctb);;Tutti i file (*)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Tool libraries (*.json)"
+msgstr "Librerie utensili (*.json)"
+
+#: fission180/manufacture_tools_ui.py
+#: fission180/manufacture_ui.py
+#: fission180/ribbon_config.py
+msgid "Tool Library"
+msgstr "Libreria utensili"
+
+#: fission180/manufacture_tools_ui.py
+#: fission180/sheetmetal_bend_ui.py
+msgid "Values For"
+msgstr "Valori per"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Vendor"
+msgstr "Fornitore"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Write the selected library's tools to a file"
+msgstr "Scrive in un file gli utensili della libreria selezionata"
+
+#: fission180/manufacture_ui.py
+msgid "A page for the machine: the tools, the operations, their times and the stock"
+msgstr "Una pagina per la macchina: gli utensili, le operazioni, i loro tempi e il grezzo"
+
+#: fission180/manufacture_ui.py
+msgid "A program of the operations of one or more setups, kept in the browser with its post, folder and file: post it again whenever the toolpaths change"
+msgstr "Un programma con le operazioni di uno o più piazzamenti, conservato nel browser con post-processore, cartella e file: post-elaboralo di nuovo ogni volta che i percorsi utensile cambiano"
+
+#: fission180/manufacture_ui.py
+msgid "Break edges with a chamfer mill"
+msgstr "Smussa i bordi con una fresa per smussi"
+
+#: fission180/manufacture_ui.py
+msgid "Clean the inside corners of a 3D shape with a pass along each one"
+msgstr "Pulisce gli angoli interni di una forma 3D con una passata lungo ciascuno"
+
+#: fission180/manufacture_ui.py
+msgid "Clear 3D pockets level by level"
+msgstr "Svuota le tasche 3D livello per livello"
+
+#: fission180/manufacture_ui.py
+msgid "Clear a pocket with curved passes that keep an even load on the tool"
+msgstr "Svuota una tasca con passate curve che mantengono costante il carico sull'utensile"
+
+#: fission180/manufacture_ui.py
+msgid "Clear a pocket with passes that follow its outline"
+msgstr "Svuota una tasca con passate che ne seguono il contorno"
+
+#: fission180/manufacture_ui.py
+msgid "Cut along an outline, with holding tabs if wanted"
+msgstr "Taglia lungo un contorno, se vuoi con linguette di tenuta"
+
+#: fission180/manufacture_ui.py
+msgid "Drill holes, with pecking if wanted"
+msgstr "Esegue fori, se vuoi a più riprese"
+
+#: fission180/manufacture_ui.py
+msgid "Engrave along edges with a chamfer mill"
+msgstr "Incide lungo i bordi con una fresa per smussi"
+
+#: fission180/manufacture_ui.py
+msgid "Every toolpath of {setup} is up to date."
+msgstr "Tutti i percorsi utensile del piazzamento «{setup}» sono aggiornati."
+
+#: fission180/manufacture_ui.py
+msgid "Finish a 3D shape with parallel passes"
+msgstr "Finisce una forma 3D con passate parallele"
+
+#: fission180/manufacture_ui.py
+msgid "Finish a 3D shape with passes the same distance apart all over its surface"
+msgstr "Finisce una forma 3D con passate alla stessa distanza su tutta la superficie"
+
+#: fission180/manufacture_ui.py
+msgid "Finish a round 3D shape along one spiral, without stops"
+msgstr "Finisce una forma 3D tondeggiante lungo un'unica spirale, senza soste"
+
+#: fission180/manufacture_ui.py
+msgid "Finish a round 3D shape with passes like the spokes of a wheel"
+msgstr "Finisce una forma 3D tondeggiante con passate a raggiera"
+
+#: fission180/manufacture_ui.py
+msgid "Finish steep walls with passes at constant heights"
+msgstr "Finisce le pareti ripide con passate ad altezze costanti"
+
+#: fission180/manufacture_ui.py
+msgid "Follow curves with the tool's centre"
+msgstr "Segue le curve con il centro dell'utensile"
+
+#: fission180/manufacture_ui.py
+msgid "Make the toolpaths that are missing or out of date (of the picked operations, or the active setup)"
+msgstr "Crea i percorsi utensile mancanti o non aggiornati (delle operazioni selezionate o del piazzamento attivo)"
+
+#: fission180/manufacture_ui.py
+msgid "Mill a hole to size with a helix"
+msgstr "Fresa un foro a misura con un movimento a elica"
+
+#: fission180/manufacture_ui.py
+msgid "Mill a round pocket or hole"
+msgstr "Fresa una tasca circolare o un foro"
+
+#: fission180/manufacture_ui.py
+msgid "Mill a thread into a hole or onto a boss"
+msgstr "Fresa una filettatura in un foro o su un perno"
+
+#: fission180/manufacture_ui.py
+msgid "Mill along the middle of a slot"
+msgstr "Fresa lungo il centro di un'asola"
+
+#: fission180/manufacture_ui.py
+msgid "Mill the top of the stock flat, down to the top of the part"
+msgstr "Fresa in piano la parte superiore del grezzo, fino alla sommità del pezzo"
+
+#: fission180/manufacture_ui.py
+msgid "Open a design first: the Manufacture workspace works on a design."
+msgstr "Apri prima un progetto: l'area di lavoro Produzione lavora su un progetto."
+
+#: fission180/manufacture_ui.py
+msgid "Rough a 3D shape out of the stock in level steps"
+msgstr "Sgrossa una forma 3D dal grezzo a livelli orizzontali"
+
+#: fission180/manufacture_ui.py
+msgid "Say how the part sits on the machine: the origin, the directions and the stock it is cut from"
+msgstr "Indica come il pezzo sta sulla macchina: l'origine, le direzioni e il grezzo da cui viene ricavato"
+
+#: fission180/manufacture_ui.py
+msgid "The tools of this design, your own libraries and Fission 180's samples"
+msgstr "Gli utensili di questo progetto, le tue librerie e gli esempi di Fission 180"
+
+#: fission180/manufacture_ui.py
+msgid "There is no setup yet: SETUP > New Setup."
+msgstr "Non c'è ancora un piazzamento: PIAZZAMENTO > Nuovo piazzamento."
+
+#: fission180/manufacture_ui.py
+msgid "Watch the tool cut the stock, with the machining time and any rapid move into material"
+msgstr "Mostra l'utensile che taglia il grezzo, con il tempo di lavorazione e gli eventuali movimenti in rapido nel materiale"
+
+#: fission180/manufacture_ui.py
+msgid "Write the G-code program for your machine's controller"
+msgstr "Scrive il programma G-code per il controllo della macchina"
+
+#: fission180/manufacture_ui.py
+msgid "{n} toolpath failed. {reason}"
+msgid_plural "{n} toolpaths failed. {reason}"
+msgstr[0] "{n} percorso utensile non riuscito. {reason}"
+msgstr[1] "{n} percorsi utensile non riusciti. {reason}"
+
+#: fission180/manufacture_ui.py
+msgid "{operation} is not available here. {reason}"
+msgstr "L'operazione {operation} non è disponibile qui. {reason}"
+
+#: fission180/manufacture_ui.py
+msgid "{setup} has no operations yet: add one from 2D, 3D or DRILLING."
+msgstr "Il piazzamento «{setup}» non ha ancora operazioni: aggiungine una da 2D, 3D o FORATURA."

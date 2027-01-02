@@ -28,6 +28,7 @@ import tempfile
 import time
 
 from . import log
+from .i18n import language, pair, shown, tr
 
 SECONDS = [60.0]  # a program's time (a list: the tests set it)
 INSIDE_S = 20.0  # where the program runs in the window's own process, which stands still meanwhile: after this long it
@@ -93,7 +94,7 @@ def run_here(text, values=None, seconds=None, stop=None, told=None, design=None,
         error = {"text": exc.text, "line": exc.line, "calls": list(exc.calls),
                  "stopped": isinstance(exc, code_lang.Stopped)}
     except Exception as exc:  # (a hole in our own code: never past here)
-        error = {"text": "The program could not be run (%s)." % " ".join(str(exc).split())[:200],
+        error = {"text": tr("The program could not be run ({error}).", error=" ".join(str(exc).split())[:200]),
                  "line": walker.line if walker is not None else 0, "calls": [], "stopped": False}
     return Result(shape, error, [one.record() for one in walker.params] if walker else [],
                   walker.printed if walker else [], walker.unit_name if walker else "mm",
@@ -122,6 +123,7 @@ class _Outside:
         env = dict(os.environ)
         env["FISSION180_CODE_JOBS"] = self.folder
         env["FISSION180_CODE_IDLE"] = str(IDLE_S)
+        env["FISSION180_LANGUAGE"] = language()  # (what goes wrong comes back in the window's language too)
         self.out = open(os.path.join(self.folder, "worker.log"), "w")
         try:
             self.process = subprocess.Popen(
@@ -214,6 +216,17 @@ def param_fits(p):
         return False
 
 
+def with_shown(said, key):
+    """`said` with what `said[key]` reads like in the window's language beside it: a file holds English only."""
+    return dict(said, shown=shown(said[key]))
+
+
+def translated(said, key):
+    """The text `said[key]` of an answer, with its translation (with_shown) again."""
+    text, read = said[key], said.get("shown")
+    return pair(text, read) if isinstance(read, str) and read != text else text
+
+
 def checked(said):
     """The other program's answer when every part of it is what it must be; ValueError else."""
     try:
@@ -228,7 +241,7 @@ def checked(said):
     except (KeyError, TypeError, ValueError, AttributeError):
         good = False
     if not good:
-        raise ValueError("the answer is damaged")
+        raise ValueError(tr("the answer is damaged"))
     return said
 
 
@@ -241,7 +254,7 @@ def asked_for(asked, count):
 
     if not isinstance(asked, dict) or set(asked) != {"kind", "name"} or asked["kind"] not in KINDS \
             or not isinstance(asked["name"], str) or not asked["name"].strip() or count > MOST_ASKED:
-        raise ValueError("the request is damaged")
+        raise ValueError(tr("the request is damaged"))
     return asked["kind"], asked["name"]
 
 
@@ -256,11 +269,11 @@ def given(said, path):
     import Part
 
     if not isinstance(said, dict):
-        raise ValueError("the answer is damaged")
+        raise ValueError(tr("the answer is damaged"))
     if "error" in said:
         if not isinstance(said["error"], str) or not said["error"].strip():
-            raise ValueError("the answer is damaged")
-        return said["error"]
+            raise ValueError(tr("the answer is damaged"))
+        return translated(said, "error")
     kind, frame, size = said.get("kind"), said.get("frame"), said.get("size")
     good = kind in ("solid", "flat", "path") and isinstance(said.get("mark"), str) and isinstance(size, list) and (
         frame is None or isinstance(frame, list) and len(frame) == 16 and all(number(v) and abs(v) < 1e9 for v in frame))
@@ -269,11 +282,11 @@ def given(said, path):
         good = frame[12:] == [0, 0, 0, 1] and all(
             abs(sum(a * b for a, b in zip(rows[i], rows[j])) - (i == j)) < 1e-6 for i in range(3) for j in range(3))
     if not good or not os.path.isfile(path) or said["mark"] != mark_of(path):
-        raise ValueError("the answer is damaged")
+        raise ValueError(tr("the answer is damaged"))
     shape = Part.Shape()
     shape.importBinary(path)
     if sizes_of(shape) != size or not size[{"solid": 0, "flat": 1, "path": 2}[kind]]:
-        raise ValueError("its shape is not whole")
+        raise ValueError(tr("its shape is not whole"))
     return kind, shape, App.Placement(App.Matrix(*frame)) if frame is not None else None
 
 
@@ -344,10 +357,11 @@ class Job:
             said = {"kind": kind, "frame": list(frame.toMatrix().A) if frame is not None else None,
                     "mark": mark_of(path), "size": sizes_of(shape)}
         except NotThere as exc:
-            said = {"error": str(exc)}
+            said = with_shown({"error": str(exc)}, "error")
         except Exception as exc:
             log("code: could not hand over a part of the design (%s)" % exc)
-            said = {"error": "This part of the design could not be read (%s)." % str(exc)[:120]}
+            said = with_shown(
+                {"error": tr("This part of the design could not be read ({error}).", error=str(exc)[:120])}, "error")
         try:
             write(OUTSIDE.path(name + "json"), json.dumps(said))
         except OSError as exc:  # (a full disk: the other program ends its run by its time, and this one is said)
@@ -373,7 +387,7 @@ class Job:
             return self.result
         if OUTSIDE.busy is not self:  # (ended with the program it ran in)
             self.displaced = True
-            return self._failed("Stopped.", stopped=True)
+            return self._failed(tr("Stopped."), stopped=True)
         now = time.monotonic()
         answer = OUTSIDE.path("answer-%d.json" % self.number)
         if os.path.isfile(answer):
@@ -382,16 +396,16 @@ class Job:
         if OUTSIDE.process.poll() is not None:
             line = self.line()
             if OUTSIDE.process.poll() == FULL:
-                return self._gone("The part could not be written to the temporary folder (%s): the disk is full."
-                                  % tempfile.gettempdir(), 0)
+                return self._gone(tr("The part could not be written to the temporary folder ({folder}): the disk is "
+                                     "full.", folder=tempfile.gettempdir()), 0)
             log("code: the command-line program ended in the middle of a run (line %d)" % line)
-            return self._gone("The geometry kernel crashed on this line. Change its values a little, or build the shape "
-                              "another way.", line)
+            return self._gone(tr("The geometry kernel crashed on this line. Change its values a little, or build the shape "
+                              "another way."), line)
         if self.asked is not None and now - self.asked > STOP_S:
-            return self._gone("Stopped.", self.line(), stopped=True)
+            return self._gone(tr("Stopped."), self.line(), stopped=True)
         if now - self.started > self.seconds + GRACE_S:
-            return self._gone("This line takes longer than %d seconds. Use fewer or simpler shapes."
-                              % self.seconds, self.line())
+            return self._gone(tr("This line takes longer than {seconds} seconds. Use fewer or simpler shapes.",
+                                 seconds="%d" % self.seconds), self.line())
         return None
 
     def _read(self, answer):
@@ -404,18 +418,22 @@ class Job:
             if said["error"] is None:
                 path = OUTSIDE.path("result-%d.bin" % self.number)
                 if said["mark"] != mark_of(path):  # (a full disk: half a file can be read as another shape, or crash)
-                    raise ValueError("its file is not whole; is the disk full?")
+                    raise ValueError(tr("its file is not whole; is the disk full?"))
                 shape = Part.Shape()
                 shape.importBinary(path)
                 if not shape.Solids:
-                    raise ValueError("no solid came back")
+                    raise ValueError(tr("no solid came back"))
                 if len(shape.Solids) == 1:
                     shape = shape.Solids[0]
-            self.result = Result(shape, said["error"], said["params"], said["printed"], said["unit"],
+            error = said["error"]
+            if error is not None:
+                error = dict(error, text=translated(error, "text"))
+                error.pop("shown", None)
+            self.result = Result(shape, error, said["params"], said["printed"], said["unit"],
                                  said["seconds"], said["line"], self.design)
         except Exception as exc:
             log("code: the answer could not be read (%s)" % exc)
-            return self._gone("The result could not be read (%s)." % exc, 0)
+            return self._gone(tr("The result could not be read ({error}).", error=str(exc)), 0)
         for name in ("job-%d.json", "result-%d.bin", "answer-%d.json", "line-%d", "stop-%d"):
             try:
                 os.remove(OUTSIDE.path(name % self.number))
@@ -492,15 +510,15 @@ class _Lives:
         if self.inside_ai:
             from .ai import progress
 
-            progress.step("running the program (line %d)" % self.line)
+            progress.step(tr("running the program (line {line})", line="%d" % self.line))
         elif now - self.began >= self.AFTER_S:
             if self.window is None:
                 self.window = _window(0)
                 if self.window is None:
                     self.looked = now + 3600.0  # (no window at all: the command line)
                     return
-            self.window.tell("Working out the program: line %d\n%d s (after %d s it stops at the next step)" % (
-                self.line, int(now - self.began), INSIDE_S))
+            self.window.tell(tr("Working out the program: line {line}\n{seconds} s (after {most} s it stops at the next "
+                                "step)", line="%d" % self.line, seconds=int(now - self.began), most="%d" % INSIDE_S))
             self.window.pump()
         self.looked = time.monotonic()
 
@@ -516,7 +534,7 @@ def _window(after_ms=700):
 
         if QtWidgets.QApplication.instance() is None:
             return None
-        return ProgressWindow("Code", name="Fission180CodeProgress", after_ms=after_ms)
+        return ProgressWindow(tr("Code"), name="Fission180CodeProgress", after_ms=after_ms)
     except Exception as exc:
         log("code: no progress window (%s)" % exc)
         return None
@@ -541,10 +559,10 @@ def run(text, values=None, seconds=None, design=None, learn=()):
             if result is not None:
                 return result
             if inside_ai:
-                progress.step("running the program (line %d)" % job.line())
+                progress.step(tr("running the program (line {line})", line=job.line()))
             elif window is not None:
-                window.tell("Working out the program: line %d\n%d s (it stops by itself after %d s)" % (
-                    job.line(), int(time.monotonic() - job.started), job.seconds))
+                window.tell(tr("Working out the program: line {line}\n{seconds} s (it stops by itself after {most} s)",
+                               line=job.line(), seconds=int(time.monotonic() - job.started), most="%d" % job.seconds))
                 window.pump()
                 if window.cancelled():
                     job.cancel()

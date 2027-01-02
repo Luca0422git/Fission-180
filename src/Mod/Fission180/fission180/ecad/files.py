@@ -13,12 +13,13 @@ and library(path) -> (model.Library, report), where `report.notes` are sentences
 import importlib
 import time
 from pathlib import Path
+from ..i18n import tfmt, tjoin, tr, trn
 
 DESIGN, LIBRARY = "design", "library"
 READERS = {  # program: (its name for the person, the module, its function for a design, for a library)
     "kicad": ("KiCad", "kicad.project", "open_project", "open_library"),
     "eagle": ("EAGLE", "eagle", "open_design", "read_library"),
-    "zip": ("A part's zip", "zipped", "", "read_library"),
+    "zip": (tr("A part's zip"), "zipped", "", "read_library"),
 }
 # ending: (design or library, the program when the ending alone says it)
 ENDINGS = {
@@ -102,10 +103,10 @@ def reader(path, what=DESIGN):
     """The function that reads this file. Raises FileError with a sentence."""
     name = Path(str(path).rstrip("/\\")).name
     if not Path(path).exists():
-        raise FileError("There is no file %s." % path)
+        raise FileError(tr("There is no file {file}.", file=path))
     kind = kind_of(path)
     if not kind:
-        raise FileError("%s is no electronics file that can be read here: KiCad's and EAGLE's can." % name)
+        raise FileError(tr("{file} is no electronics file that can be read here: KiCad's and EAGLE's can.", file=name))
     _title, module, design, library = READERS[kind]
     return getattr(importlib.import_module("." + module, __package__), design if what == DESIGN else library)
 
@@ -118,7 +119,7 @@ def _call(work, path):
     except (ValueError, OSError) as exc:
         name = Path(path).name
         said = str(exc)
-        raise FileError(said if name in said else "%s: %s" % (name, said)) from exc
+        raise FileError(said if name in said else tfmt("{file}: {problem}", file=name, problem=said)) from exc
 
 
 def read(path, tell=None):
@@ -126,19 +127,19 @@ def read(path, tell=None):
     if Path(path).is_dir() and not is_library(path):
         path = project_in(path) or path
     if is_library(path):
-        raise FileError("%s is a library, not a design." % Path(path).name)
+        raise FileError(tr("{file} is a library, not a design.", file=Path(path).name))
     work = reader(path)
     if work.__name__ == "open_project":
         return _call(lambda: work(path, tell), path)
     if tell:
-        tell(0.05, "The files")
+        tell(0.05, tr("The files"))
     design, report = _call(lambda: work(path), path)
     _pour(design, report, tell)
     return design, report
 
 
 POUR_S = 60  # longer than this nobody waits for a file to open
-_NOT_POURED = "An EAGLE file holds only the outlines"  # (eagle_brd's note: not true any more once they are poured)
+_NOT_POURED = "An EAGLE file holds only the outlines"  # no-tr (eagle_brd's note: not true any more once they are poured)
 
 
 def _pour(design, report, tell):
@@ -151,7 +152,7 @@ def _pour(design, report, tell):
 
     def progress(done, steps, _text=""):
         if tell:
-            tell(0.4 + 0.5 * done / max(steps, 1), "The copper pours")
+            tell(0.4 + 0.5 * done / max(steps, 1), tr("The copper pours"))
 
     try:
         stopped = pour.fill(design, progress=progress, cancel=lambda: time.monotonic() > end).stopped
@@ -164,7 +165,7 @@ def _pour(design, report, tell):
 def read_library(path):
     """(Library, report). Raises FileError."""
     if not is_library(path):
-        raise FileError("%s is no library." % Path(path).name)
+        raise FileError(tr("{file} is no library.", file=Path(path).name))
     work = reader(path, LIBRARY)
     return _call(lambda: work(path), path)
 
@@ -202,9 +203,9 @@ def summary(design):
     sheets, board = design.schematic.sheets.values(), design.board
     symbols = {one.uid for sheet in sheets for one in sheet.symbols if not one.symbol.startswith("power:")}
     parts = max(len(board.footprints), 0) or len(symbols)
-    said = ["%d part%s" % (parts, "" if parts == 1 else "s")]
+    said = [trn("{n} part", "{n} parts", parts)]
     if symbols:
-        said.append("%d schematic sheet%s" % (len(sheets), "" if len(sheets) == 1 else "s"))
+        said.append(trn("{n} schematic sheet", "{n} schematic sheets", len(sheets)))
     if board.footprints or board.tracks or board.graphics:
-        said.append("a board of %d copper layers" % len(board.copper))
-    return ", ".join(said)
+        said.append(tr("a board of {count} copper layers", count="%d" % (len(board.copper)),))
+    return tjoin(", ", said)

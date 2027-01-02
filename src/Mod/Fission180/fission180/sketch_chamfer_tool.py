@@ -74,6 +74,7 @@ from .sketch_fillet_tool import (
 )
 from .sketch_geometry import set_geometry
 from .sketch_move_tool import _ACTIVE, ToolPanel
+from .i18n import tjoin, tr
 
 LINE = "Part::GeomLineSegment"
 ARC = "Part::GeomArcOfCircle"
@@ -114,7 +115,7 @@ def _point_of(data):
 
 
 class SketchChamfer(draw.DrawTool):
-    title = "Chamfer"
+    title = tr("Chamfer")
     command = "Fission180_SketchChamfer"
     kind = "equal"  # the type used last (Fusion remembers it)
     repeat = False  # Fusion's panel: OK makes the chamfer and ends the tool
@@ -205,16 +206,16 @@ class SketchChamfer(draw.DrawTool):
     def prompt(self):
         kind = core.LABELS[SketchChamfer.kind]
         if self.pending is not None:
-            return "%s: click the second line (or arc)." % kind
+            return tr("{kind}: click the second line (or arc).", kind=kind)
         if not self.picks:
-            return "%s: click a corner, or its two lines; OK when it is right." % kind
+            return tr("{kind}: click a corner, or its two lines; OK when it is right.", kind=kind)
         if self.note:
-            return "%s: %s (OK or Enter makes it)." % (kind, self.note)
+            return tr("{kind}: {note} (OK or Enter makes it).", kind=kind, note=self.note)
         if SketchChamfer.kind == "equal":
-            return "%s: drag the arrow or type the distance; OK or Enter makes it." % kind
+            return tr("{kind}: drag the arrow or type the distance; OK or Enter makes it.", kind=kind)
         if SketchChamfer.kind == "two_distances":
-            return "%s: drag the arrows or type the distances (Tab: the next); OK or Enter." % kind
-        return "%s: drag the arrow or type the distance, Tab, the angle; OK or Enter." % kind
+            return tr("{kind}: drag the arrows or type the distances (Tab: the next); OK or Enter.", kind=kind)
+        return tr("{kind}: drag the arrow or type the distance, Tab, the angle; OK or Enter.", kind=kind)
 
     def fields(self):
         if not self.picks:
@@ -260,7 +261,7 @@ class SketchChamfer(draw.DrawTool):
         g1, g2 = self.sketch.Geometry[l1], self.sketch.Geometry[l2]
         if ARC in (g1.TypeId, g2.TypeId):
             if g1.TypeId == ARC and g2.TypeId == ARC:
-                raise core.ChamferError("a chamfer needs a line: pick a line and an arc.")
+                raise core.ChamferError(tr("a chamfer needs a line: pick a line and an arc."))
             line_first = g1.TypeId == LINE
             line, arc = (g1, g2) if line_first else (g2, g1)
             keep_line, keep_arc = keeps if line_first else keeps[::-1]
@@ -295,11 +296,11 @@ class SketchChamfer(draw.DrawTool):
     def _click(self, snap):
         what = self._what_at(snap)
         if what is None:
-            self.say("click a corner where two lines meet, or a line.")
+            self.say(tr("click a corner where two lines meet, or a line."))
             return
         kind = what[0]
         if kind == "crowded":
-            self.say("more than two lines meet there: click the two lines.")
+            self.say(tr("more than two lines meet there: click the two lines."))
             return
         if kind == "corner":
             self.pending = None
@@ -417,9 +418,9 @@ class SketchChamfer(draw.DrawTool):
             self.boxes.typing = None
         if not math.isfinite(value) or value <= 0 or (name == "angle" and value >= math.pi):
             self.note = (
-                "The angle must be between 0 and 180 degrees."
+                tr("The angle must be between 0 and 180 degrees.")
                 if name == "angle"
-                else "The distance must be more than 0."
+                else tr("The distance must be more than 0.")
             )
             self._changed()
             return
@@ -760,16 +761,16 @@ class SketchChamfer(draw.DrawTool):
         if self.panel is not None and not self.panel.take_typed():
             return
         if not self.picks:
-            self.say("click the corner to cut first.")
+            self.say(tr("click the corner to cut first."))
             return
         now = self._compute()
         if not now.get("ok"):
-            self.say(now.get("error") or "the chamfer does not fit.")
+            self.say(now.get("error") or tr("the chamfer does not fit."))
             return
         self._making = now
         self.make()  # ends the tool when it worked
         if self.active:
-            self.say("the sketch did not take the chamfer (the report says why).")
+            self.say(tr("the sketch did not take the chamfer (the report says why)."))
 
     @sketch_equal_sides.kept
     def build(self, construction):
@@ -805,7 +806,7 @@ class SketchChamfer(draw.DrawTool):
         new = list(range(before, len(sketch.Geometry)))
         arcs = [i for i in new if sketch.Geometry[i].TypeId == ARC]
         if len(new) != 3 or len(arcs) != 1:
-            raise RuntimeError("FreeCAD's sketch chamfer did not cut that corner")
+            raise RuntimeError("FreeCAD's sketch chamfer did not cut that corner")  # no-tr
         sketch.delGeometry(arcs[0])  # its helper arc (it would hold both setbacks equal)
         new = list(range(before, len(sketch.Geometry)))
         corner = [i for i in new if sketch.Geometry[i].TypeId == "Part::GeomPoint"][0]
@@ -1033,7 +1034,7 @@ class SketchChamfer(draw.DrawTool):
         said = ([self.note] if self.note else []) + list(self.made.get("stayed") or [])
         if said:
             # a value held at the largest that fits; a used-up line that stays (and why)
-            tell_later("Chamfer: %s." % ". ".join(x.rstrip(".") for x in said))
+            tell_later(tr("Chamfer: {notes}.", notes=tjoin(". ", [x.rstrip(".") for x in said])))
         self._making = None
 
     def state(self):
@@ -1059,7 +1060,7 @@ class ChamferPanel(ToolPanel):
     Distance 2), the note of a value held at the largest that fits, OK (greyed until a
     corner is picked) and Cancel."""
 
-    TITLE = "CHAMFER"
+    TITLE = tr("CHAMFER")
     NAME = "Fission180SketchChamferPanel"
 
     def build(self):
@@ -1073,31 +1074,31 @@ class ChamferPanel(ToolPanel):
             self.kind.addItem(core.LABELS[key], key)
         self.kind.setCurrentIndex(core.KINDS.index(SketchChamfer.kind))
         self.kind.setToolTip(
-            "Equal distance: one distance on both curves. Distance and angle: a distance and "
-            "the angle to the first curve. Two distances: one on each curve."
+            tr("Equal distance: one distance on both curves. Distance and angle: a distance and "
+            "the angle to the first curve. Two distances: one on each curve.")
         )
         self.kind.currentIndexChanged.connect(
             lambda i: self._guarded(tool.set_kind, self.kind.itemData(i))
         )
-        self.form.addRow("Chamfer Type", self.kind)
+        self.form.addRow(tr("Chamfer Type"), self.kind)
         self.corner, self.clear_corner, _row = self.selector(
-            "Corner",
+            tr("Corner"),
             "Fission180SketchChamferCorner",
-            "Click a corner (or its two lines) in the sketch; a click on the picked one drops it",
+            tr("Click a corner (or its two lines) in the sketch; a click on the picked one drops it"),
             lambda: tool.say(tool.prompt()),
             tool.clear_corner,
         )
         self.corner.setStyleSheet(_ACTIVE)  # the one selection: always the active one
         self.fields = {}
         for name, label, unit, tip in (
-            ("distance", "Distance", "mm", "How far the chamfer cuts back (or drag the arrow)"),
+            ("distance", tr("Distance"), "mm", tr("How far the chamfer cuts back (or drag the arrow)")),
             (
                 "distance2",
-                "Distance 2",
+                tr("Distance 2"),
                 "mm",
-                "How far it cuts back the second curve (or drag its arrow)",
+                tr("How far it cuts back the second curve (or drag its arrow)"),
             ),
-            ("angle", "Angle", "deg", "The angle between the first curve and the chamfer"),
+            ("angle", tr("Angle"), "deg", tr("The angle between the first curve and the chamfer")),
         ):
             field = DistanceField(1.0, unit=unit, on_change=lambda v, n=name: self._typed(n, v))
             # Fission180SketchChamferDistance, ...Distance2, ...Angle
@@ -1130,7 +1131,7 @@ class ChamferPanel(ToolPanel):
                 if name == "angle":
                     value = math.radians(value)
                 if value <= 0:
-                    self.tool.note = "The value must be more than 0."
+                    self.tool.note = tr("The value must be more than 0.")
                     self.refresh()
                     return False
                 self.tool.set_value(name, value, typed=True, panel=True)
@@ -1151,7 +1152,7 @@ class ChamferPanel(ToolPanel):
                 self.kind.setCurrentIndex(index)
                 self.kind.blockSignals(False)
             picked = bool(tool.picks)
-            self.corner.setText("1 selected" if picked else "Select")
+            self.corner.setText(tr("{count} selected", count=1) if picked else tr("Select"))
             self.clear_corner.setVisible(picked or tool.pending is not None)
             shown = tool.now.get("shown", {}) if picked else {}
             used = {
@@ -1166,7 +1167,7 @@ class ChamferPanel(ToolPanel):
                 if label is not None:
                     label.setVisible(on)
                     if name == "distance":
-                        label.setText("Distance 1" if kind == "two_distances" else "Distance")
+                        label.setText(tr("Distance 1") if kind == "two_distances" else tr("Distance"))
                 field.widget.setEnabled(picked)
                 value = shown.get(name)
                 if value is None or field.widget.hasFocus():
@@ -1179,7 +1180,7 @@ class ChamferPanel(ToolPanel):
             self.ok.setEnabled(picked and bool(tool.now.get("ok")))
             text = tool.note
             if not text and tool.pending is not None:
-                text = "Next: the second curve of the corner."
+                text = tr("Next: the second curve of the corner.")
             self.message.setText(text)
             self.message.setVisible(bool(text))
         except RuntimeError:

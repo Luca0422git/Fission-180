@@ -41,7 +41,7 @@ class Texts(unittest.TestCase):
         # (imported by commands.py for its texts; FreeCAD and Qt only inside the functions)
         source = open(vr_beta.__file__, encoding="utf-8").read()
         top = [line for line in source.splitlines() if line.startswith(("import ", "from "))]
-        self.assertEqual(top, ["import sys"])
+        self.assertEqual(top, ["import sys", "from .i18n import tr"])
 
 
 if __name__ == "__main__":

@@ -29,6 +29,7 @@ import numpy as np
 
 from . import lattice_core, mesh_boolean_core, mesh_distance_core, mesh_region_core, voxelize_core
 from .voxel_core import Grid, Stopped, VoxelError
+from .i18n import tr, trn
 
 SMOOTH = 0.5  # of a cube: how far the surface may go from the cubes' own to become smooth
 PAST = 2.0  # cubes: how far the free surface goes on outside the original
@@ -37,7 +38,7 @@ PAD = 4  # empty cubes round the grid, for the material to run past the body
 ROUNDS = 300  # of the smoothing
 THIN = 0.6  # of a rib's half width: how much of it may go at most
 MATTERS = 0.03  # of the volume asked for: a body off by more says so (it said "1.68e+04 mm3 of 1.663e+04 mm3", 2026-12-24)
-OFF = "The body came out with "  # (that note's beginning: generative.py says it in grams)
+OFF = "The body came out with "  # no-tr (that note's beginning: generative.py says it in grams)
 WITHIN = 0.003  # of the volume asked for: near enough to stop looking
 SLIM = 0.25  # cubes: what a rib of up to two cubes may lose on each side
 FAR = 4.0  # cubes: how far the surface moves in or out at most to meet the volume asked for
@@ -87,15 +88,15 @@ class Work:
         self.faces = faces
         density = np.asarray(density, dtype=float)
         if density.shape != grid.shape:
-            raise VoxelError("The density does not fit the grid.")
-        self.inside = _closed(*inside, "The original body")
+            raise VoxelError(tr("The density does not fit the grid."))
+        self.inside = _closed(*inside, "original")
         self.patches, self.volumes = [], []
         for points, triangles in keep or ():
             p, f = _whole(points, triangles)
             if len(f):
                 (self.volumes if mesh_boolean_core.is_closed(f) else self.patches).append((p, f))
-        self.volumes = [_closed(p, f, "A volume to keep") for p, f in self.volumes]
-        self.say(0.0, "Reading the cubes")
+        self.volumes = [_closed(p, f, "keep") for p, f in self.volumes]
+        self.say(0.0, tr("Reading the cubes"))
         self.filled = voxelize_core.fill(grid, *self.inside)
         self.held = np.zeros(grid.shape)
         for p, f in self.volumes:
@@ -103,7 +104,7 @@ class Work:
         known = (self.filled >= 0.5) if known is None else np.asarray(known, dtype=bool)
         known = known & (self.held < 0.5)
         if not (density[known] >= 0.5).any() and not self.volumes:
-            raise VoxelError("Nothing is left of the body: no cube is at least half full.")
+            raise VoxelError(tr("Nothing is left of the body: no cube is at least half full."))
         self.smooth = float(np.clip(smooth, 0.02, 1.0))
         self.notes, self.dropped = [], 0.0
         self.grew = False  # whether a surface was moved outwards: only then does the opening rule matter
@@ -163,7 +164,7 @@ class Work:
             under = HOLD - self._far_from(p, f, HOLD)
             lower = np.maximum(lower, under)
             upper = np.maximum(upper, under)
-        out = _smoothest(first, lower, upper, _bending(first), ROUNDS, lambda part: self.say(0.1 + 0.2 * part, "Smoothing the surface"))
+        out = _smoothest(first, lower, upper, _bending(first), ROUNDS, lambda part: self.say(0.1 + 0.2 * part, tr("Smoothing the surface")))
         return np.clip(out + (1.0 - wide) * _lost(first, out), lower, upper)
 
     def _far_from(self, p, f, reach):
@@ -343,13 +344,13 @@ class Work:
                 elif what == "Join":
                     p, t = q, g
         except mesh_boolean_core.BooleanError as exc:
-            raise VoxelError("The smooth surface could not be cut to the original body: %s." % exc) from exc
+            raise VoxelError(tr("The smooth surface could not be cut to the original body: {error}.", error=str(exc))) from exc
         return p, t
 
     def run(self, volume):
         from scipy import ndimage
 
-        self.say(0.03, "Smoothing the surface")
+        self.say(0.03, tr("Smoothing the surface"))
         if self.smoothed is None:
             self.smoothed = self.field()
         field = self.without_crumbs(self.smoothed.copy())
@@ -358,7 +359,7 @@ class Work:
         most = float(np.maximum(self.filled, self.held).sum() * cell)
         self.asked = float(volume) if volume else float((np.maximum(solid, self.held)).sum() * cell)
         if not 0 < self.asked <= most * 1.01:
-            raise VoxelError("The volume asked for is more than the body has, or none at all.")
+            raise VoxelError(tr("The volume asked for is more than the body has, or none at all."))
         # no rib of the density may be missing in the body, and no opening of it closed: where one is, the density's own
         # cubes count there and the surface is made anew
         for turn in range(3):
@@ -378,18 +379,18 @@ class Work:
                 field = np.where(there, sign * np.maximum(sign * field, 0.6), field)
         if ribs:
             place = self.grid.origin + 0.5 * self.step * (ribs[0][1].mean(axis=0) + 0.5)
-            raise VoxelError("The shape could not be made into a smooth body: a thin rib would be cut near (%.4g, %.4g, %.4g) mm. "
-                             "Try smaller cubes, or let more material stay." % tuple(place))
+            raise VoxelError(tr("The shape could not be made into a smooth body: a thin rib would be cut near ({x}, {y}, {z}) mm. "
+                                "Try smaller cubes, or let more material stay.", **{k: "%.4g" % v for k, v in zip("xyz", place)}))
         facts["closed"] = len(webs)
         if webs:  # (the volume asked for needs the room: said, and the solid is held against this body)
             least, most = self.halves
             half = Grid(self.grid.origin, 0.5 * self.step, least.shape)
             self.halves = least, most | (voxelize_core.fill(half, p, t) >= 0.5)
-            self.notes.append("An opening of the shape grew shut, because of the material asked for.")
+            self.notes.append(tr("An opening of the shape grew shut, because of the material asked for."))
         if turn:
-            self.notes.append("A thin place was held to its cubes, so that it stays as the study found it.")
+            self.notes.append(tr("A thin place was held to its cubes, so that it stays as the study found it."))
         facts["mended"] = turn
-        self.say(1.0, "Done")
+        self.say(1.0, tr("Done"))
         return p, t, facts
 
     def made(self, field):
@@ -404,7 +405,7 @@ class Work:
 
         def at(shift):
             """The surface moved out by `shift` cubes, and the volume it gives."""
-            self.say(min(0.55, 0.3 + 0.03 * len(tried)), "Finding the volume")
+            self.say(min(0.55, 0.3 + 0.03 * len(tried)), tr("Finding the volume"))
             self.grew = self.grew or shift > 0
             if self.calm:
                 shift = max(shift, -SHALLOW)
@@ -442,12 +443,12 @@ class Work:
             if FILLET:
                 free = self.surface(last[0], FILLET)
             lo = 0.55 + 0.12 * turn
-            self.say(lo, "Making the surface")
+            self.say(lo, tr("Making the surface"))
             p, t = _fewer(*free, self.faces, 0.03)
             p = clear_of(p, t, self.around(), 0.15)
-            self.say(lo + 0.03, "Cutting it to the original body")
+            self.say(lo + 0.03, tr("Cutting it to the original body"))
             p, t = self.joined((self.in_mm(p), t), lambda part: self.say(
-                lo + 0.03 + 0.09 * min(1.0, part), "Cutting it to the original body"))
+                lo + 0.03 + 0.09 * min(1.0, part), tr("Cutting it to the original body")))
             p, t, pieces, dropped = self.one_piece(p, t)
             have = _volume(p, t)
             if best is None or abs(have - self.asked) < abs(best[0] - self.asked):
@@ -456,16 +457,16 @@ class Work:
                 break
             off += have - self.asked
         have, p, t, pieces, dropped, shift = best
-        self.say(0.93, "Measuring it")
+        self.say(0.93, tr("Measuring it"))
         p, t = tidy(p, t, self.step)
         facts = measure(p, t, self.step)
         facts.update(
             asked=self.asked, pieces=pieces, dropped=dropped + self.dropped, shift=shift * self.step,
             keep_deviation=self.kept(p, t), notes=self.notes)
         if abs(facts["volume"] - self.asked) > MATTERS * self.asked:
-            self.notes.append(OFF + "%.3g cm3 of material, and %.3g cm3 were asked for." % (1e-3 * facts["volume"], 1e-3 * self.asked))
+            self.notes.append(tr("The body came out with {volume} cm3 of material, and {asked} cm3 were asked for.", volume="%.3g" % (1e-3 * facts["volume"]), asked="%.3g" % (1e-3 * self.asked)))
         if pieces > 1:
-            self.notes.append("The body is in %d pieces." % pieces)
+            self.notes.append(trn("The body is in {n} piece.", "The body is in {n} pieces.", pieces))
         return p, t, facts
 
     def ruled(self, depth):
@@ -474,14 +475,14 @@ class Work:
             return depth
         out = np.asarray(self.rule.apply(depth.copy(), self.grid, PAD, np.pad(self.held, PAD)), dtype=float)
         if out.shape != depth.shape or not np.isfinite(out).all():
-            raise ValueError("The rule gave a field of another size, or one with holes in it.")
+            raise ValueError("The rule gave a field of another size, or one with holes in it.")  # no-tr
         return out
 
     def one_piece(self, p, t):
         """Without loose pieces: (points, triangles, how many pieces are left, mm3 left out). The biggest piece stays and
         each that holds something to keep; empty bubbles smaller than a few cubes are filled."""
         if not len(t):
-            raise VoxelError("Nothing is left of the body.")
+            raise VoxelError(tr("Nothing is left of the body."))
         label, volumes = shells(p, t)
         solid = volumes > 0
         bubble = ~solid & (volumes > -BUBBLE * self.grid.cell_volume)
@@ -761,13 +762,21 @@ def _whole(points, triangles):
     return _used(p, f)
 
 
+# what a mesh handed over is -> what is said when it has a hole, and when nothing is in it
+_REFUSED = {
+    "original": (tr("The original body has a hole in its surface. Repair it first."), tr("The original body has no volume.")),
+    "keep": (tr("A volume to keep has a hole in its surface. Repair it first."), tr("A volume to keep has no volume.")),
+    "part": (tr("The part has a hole in its surface. Repair it first."), tr("The part has no volume.")),
+}
+
+
 def _closed(points, triangles, what):
     p, f = _whole(points, triangles)
     if not mesh_boolean_core.is_closed(f):
-        raise VoxelError("%s has a hole in its surface. Repair it first." % what)
+        raise VoxelError(_REFUSED[what][0])
     size = _volume(p, f)
     if size == 0:
-        raise VoxelError("%s has no volume." % what)
+        raise VoxelError(_REFUSED[what][1])
     return p, (f if size > 0 else f[:, ::-1].copy())
 
 
@@ -1241,13 +1250,13 @@ def printable(p, t, up=(0.0, 0.0, 1.0), angle=45.0, wall=None, step=None):
     }
     problems = []
     if not closed:
-        problems.append("The surface has holes.")
+        problems.append(tr("The surface has holes."))
     if out["crossing"]:
-        problems.append("Faces go through one another.")
+        problems.append(tr("Faces go through one another."))
     if out["pieces"] > 1:
-        problems.append("It is in %d pieces." % out["pieces"])
+        problems.append(trn("It is in {n} piece.", "It is in {n} pieces.", out["pieces"]))
     if wall and out["thinnest"] is not None and out["thinnest"] < wall:
-        problems.append("The thinnest place is %.2g mm, less than %.2g mm." % (out["thinnest"], wall))
+        problems.append(tr("The thinnest place is {thickness} mm, less than {wall} mm.", thickness="%.2g" % out["thinnest"], wall="%.2g" % wall))
     out["problems"] = problems
     return out
 

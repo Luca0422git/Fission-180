@@ -20,6 +20,8 @@ nothing here imports FreeCAD or Qt.
   phone's words; FLAT_PLAIN: the plain sentences a person reads (Capture Image...).
 """
 
+from .i18n import tr
+
 FLAT = "flat"
 VR = "vr"
 
@@ -29,26 +31,26 @@ SETTINGS_NAME = "display.txt"  # one word (flat | vr | auto), '#' starts a comme
 # in order: the results folder can be reached over USB (Android/data/<package>/files)
 SETTINGS_DIRS = ("F180_RESULTS_DIR", "F180_FILES", "F180_USER")
 TEST_PHONE_ENV = "FISSION180_TEST_PHONE"  # a PC test pretends to be a phone (no VR runtime)
-PRETEND_PHONE = "no VR runtime on this device (XrResult -51: a pretend phone)"
+PRETEND_PHONE = "no VR runtime on this device (XrResult -51: a pretend phone)"  # no-tr
 
 FLAT_WORDS = ("flat", "phone", "tablet", "screen", "2d", "off")
 VR_WORDS = ("vr", "xr", "quest", "headset", "on")
 AUTO_WORDS = ("auto", "")
 
 # Android's ro.product.manufacturer / ro.product.brand of a Meta Quest (Quest 2, 3, 3S, Pro)
-HEADSET_MAKERS = ("oculus", "meta", "meta platforms", "meta platforms, inc.")
+HEADSET_MAKERS = ("oculus", "meta", "meta platforms", "meta platforms, inc.")  # no-tr
 
 # What Fission180XR's probe() / start() say when no OpenXR runtime is there at all (xr_view.cpp:
 # the Khronos loader finds no runtime broker and no runtime file; XR_ERROR_RUNTIME_UNAVAILABLE
 # is -51, XR_ERROR_RUNTIME_FAILURE -2 from older loaders), in lower case
 NO_RUNTIME_WORDS = (
-    "no vr runtime",
+    "no vr runtime",  # no-tr
     "xr_error_runtime_unavailable",
     "xrresult -51",
-    "runtime did not answer",
+    "runtime did not answer",  # no-tr
     "xr_error_runtime_failure",
-    "openxr loader would not start",
-    "has no xrinitializeloaderkhr",
+    "openxr loader would not start",  # no-tr
+    "has no xrinitializeloaderkhr",  # no-tr
 )
 
 QUIT_WINDOW_S = 2.5  # a second Back within this asks to quit
@@ -126,29 +128,29 @@ def decide(choice, headset, probe, where=""):
     """(FLAT | VR, reason). choice: override()'s; headset: headset_maker()'s; probe: None (not
     asked, or no VR module in this build) or (ok, message) of the VR module's probe()."""
     if choice == FLAT:
-        return FLAT, "flat was chosen (%s)" % (where or "override")
+        return FLAT, "flat was chosen (%s)" % (where or "override")  # no-tr
     if choice == VR:
-        return VR, "VR was chosen (%s)" % (where or "override")
+        return VR, "VR was chosen (%s)" % (where or "override")  # no-tr
     if headset is True:
-        return VR, "a Meta Quest: VR is the only screen"
+        return VR, "a Meta Quest: VR is the only screen"  # no-tr
     if probe is None:
-        return FLAT, "this build cannot start VR here (no VR module): flat"
+        return FLAT, "this build cannot start VR here (no VR module): flat"  # no-tr
     ok, message = bool(probe[0]), str(probe[1] or "")
     if ok:
-        return VR, "a VR runtime answered (%s)" % message
+        return VR, "a VR runtime answered (%s)" % message  # no-tr
     if headset is False:
-        return FLAT, "not a VR headset and VR cannot start (%s): flat" % message
+        return FLAT, "not a VR headset and VR cannot start (%s): flat" % message  # no-tr
     if no_runtime(message):
-        return FLAT, "no VR runtime on this device (%s): flat" % message
-    return VR, "VR did not answer yet (%s): VR, as on the Quest" % message
+        return FLAT, "no VR runtime on this device (%s): flat" % message  # no-tr
+    return VR, "VR did not answer yet (%s): VR, as on the Quest" % message  # no-tr
 
 
 def describe(display, reason):
     """The start-up line."""
     if display == FLAT:
-        return ("Flat mode: %s. Fission's window is on the screen (touch); VR is never started in "
+        return ("Flat mode: %s. Fission's window is on the screen (touch); VR is never started in "  # no-tr
                 "this run (one OpenGL context: the 3D view's)" % reason)
-    return "Flat mode: not used (%s)" % reason
+    return "Flat mode: not used (%s)" % reason  # no-tr
 
 
 # -- Android's Back key -----------------------------------------------------------------------------
@@ -158,7 +160,7 @@ ESCAPE = "escape"
 HINT_QUIT = "hint_quit"
 QUIT = "quit"
 
-HINT_TEXT = "Press Back again to quit Fission 180"
+HINT_TEXT = tr("Press Back again to quit Fission 180")
 
 
 class BackKey:
@@ -288,6 +290,7 @@ def screen_kind(width, height):
 
 
 # -- words: what Quest mode says, on a phone or tablet ------------------------------------------------
+# no-tr: begin (exchanged in the English; what a person reads is FLAT_PLAIN)
 FLAT_WORDS_FOR = (
     ("on the Quest only VR may draw the design (one OpenGL context: VR's)",
      "on a phone or tablet one OpenGL context draws the design: the 3D view's"),
@@ -295,6 +298,7 @@ FLAT_WORDS_FOR = (
     ("the Quest's (not read here", "this device's (not read here"),
     ("on the Quest", "on a phone or tablet"),
 )
+# no-tr: end
 
 
 def flat_words(text):
@@ -310,17 +314,19 @@ def flat_words(text):
 # turned off: what cannot be done here and what to do instead, in plain words. (flat_words keeps
 # the reason, "one OpenGL context draws the design": right for the log and the AI, not for a
 # beginner; a phone-size test pass found it in Capture Image's message.)
-_SCREEN_ONLY = "here the 3D view can only draw on the screen"
 FLAT_PLAIN = {
-    "capture": ("Capture Image does not work on a phone or tablet: %s, not into a picture file. To "
-                "keep a picture of your design, take a screenshot (on most phones and tablets: hold "
-                "the power and volume-down buttons together), or open the design on a computer and "
-                "use Capture Image there." % _SCREEN_ONLY),
-    "video": ("Publishing a video does not work on a phone or tablet: %s, not into a video file. To "
-              "make the video, open the design on a computer and publish it there." % _SCREEN_ONLY),
-    "sim_animation": ("Saving a simulation's animation does not work on a phone or tablet: %s, not "
-                      "into an animation file. To save it, open the design on a computer and save "
-                      "the animation there." % _SCREEN_ONLY),
+    "capture": tr("Capture Image does not work on a phone or tablet: here the 3D view can only draw on the "
+                  "screen, not into a picture file. To "
+                  "keep a picture of your design, take a screenshot (on most phones and tablets: hold "
+                  "the power and volume-down buttons together), or open the design on a computer and "
+                  "use Capture Image there."),
+    "video": tr("Publishing a video does not work on a phone or tablet: here the 3D view can only draw on the "
+                "screen, not into a video file. To "
+                "make the video, open the design on a computer and publish it there."),
+    "sim_animation": tr("Saving a simulation's animation does not work on a phone or tablet: here the 3D view can "
+                        "only draw on the screen, not "
+                        "into an animation file. To save it, open the design on a computer and save "
+                        "the animation there."),
 }
 
 

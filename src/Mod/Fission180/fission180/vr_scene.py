@@ -81,7 +81,7 @@ MARKERS = "Fission180VrMarkers"  # the one scale all the joints' origins share w
 LABEL_TYPE = "SoDatumLabel"  # FreeCAD's dimension label (Gui::SoDatumLabel)
 SHIFT_TYPE = "SoZoomTranslation"  # where Sketcher draws a constraint icon
 # what is looked for in the design's scene (Scene._look_through)
-QUESTIONS = KITS, ON_TOP, LABELS_SHOWN, SHIFTS = "handle", "on-top node", "dimension label", "constraint icon"
+QUESTIONS = KITS, ON_TOP, LABELS_SHOWN, SHIFTS = "handle", "on-top node", "dimension label", "constraint icon"  # no-tr
 
 _STATE = {"scene": None, "told": set()}
 
@@ -124,7 +124,7 @@ class _OnTopFlag:
                 if handle:
                     yield name, ctypes.CDLL(name, handle=handle)
             return
-        yield "the program", ctypes.CDLL(None)  # (its libraries' exported names too)
+        yield "the program", ctypes.CDLL(None)  # (its libraries' exported names too)  # no-tr
         for name in ("libFreeCADGui.so", "libFreeCADGui.dylib"):
             try:
                 yield name, ctypes.CDLL(name)
@@ -140,7 +140,7 @@ class _OnTopFlag:
                     return ctypes.c_bool.in_dll(library, symbol), where
                 except (ValueError, AttributeError, OSError):
                     continue
-        return None, "So3DAnnotation::render is not in FreeCAD's library"
+        return None, "So3DAnnotation::render is not in FreeCAD's library"  # no-tr
 
     @contextlib.contextmanager
     def on(self):
@@ -164,7 +164,7 @@ def _on_top_flag():
     if _FLAG["flag"] is None:
         _FLAG["flag"] = _OnTopFlag()
         if _FLAG["flag"].value is None:
-            _once("flag", "drag arrows and plane squares cannot be drawn in VR in this build (%s)" % _FLAG["flag"].where)
+            _once("flag", "drag arrows and plane squares cannot be drawn in VR in this build (%s)" % _FLAG["flag"].where)  # no-tr
     return _FLAG["flag"]
 
 
@@ -175,12 +175,12 @@ def _private_parts(kit, coin):
     children = kit.getChildren()
     top = children[0] if children is not None and children.getLength() else None
     if top is None or not top.isOfType(coin.SoSeparator.getClassTypeId()):
-        raise ValueError("an SoShapeScale without its separator")
+        raise ValueError("an SoShapeScale without its separator")  # no-tr
     for i in range(top.getNumChildren()):
         child = top.getChild(i)
         if child.isOfType(coin.SoScale.getClassTypeId()):
             return top, child
-    raise ValueError("an SoShapeScale without its scale")
+    raise ValueError("an SoShapeScale without its scale")  # no-tr
 
 
 class _Kit:
@@ -382,7 +382,7 @@ class _Markers:
             try:
                 self._give_back(kits)
             except Exception as exc:
-                _once("markers", "putting a joint's origin back: %s" % exc)
+                _once("markers", "putting a joint's origin back: %s" % exc)  # no-tr
         self.groups, self._places = {}, None
 
 
@@ -468,7 +468,7 @@ class _Label(_Placed):
                 matrix = action.getMatrix()
                 self.at = core.middle(tuple(matrix.multVecMatrix(p).getValue()) for p in points)
         except Exception as exc:
-            _once("label at", "where a dimension is: %s" % exc)
+            _once("label at", "where a dimension is: %s" % exc)  # no-tr
 
 
 class _Shift(_Placed):
@@ -496,7 +496,7 @@ class _Shift(_Placed):
                 finally:
                     parent.unref()
         except Exception as exc:
-            _once("icon at", "where a constraint icon is: %s" % exc)
+            _once("icon at", "where a constraint icon is: %s" % exc)  # no-tr
 
 
 def _focal(data, action):
@@ -511,7 +511,7 @@ def _focal(data, action):
         if state is not None and state.isElementEnabled(data[2]):
             data[1].SoFocalDistanceElement.set(state, None, float(focal))
     except Exception as exc:
-        _once("focal", "dimension values cannot be sized for VR: %s" % exc)
+        _once("focal", "dimension values cannot be sized for VR: %s" % exc)  # no-tr
 
 
 def _in_edit():
@@ -744,7 +744,7 @@ class Scene:
                     try:
                         one = make(node, path)
                     except Exception as exc:
-                        _once(question, "a %s VR cannot size: %s" % (question, exc))
+                        _once(question, "a %s VR cannot size: %s" % (question, exc))  # no-tr
                         continue
                 out.append(one)
             return out
@@ -832,7 +832,7 @@ class Scene:
                 return
         except Exception as exc:  # (then it is looked into when it changes, as before)
             self.finder.ahead = False
-            _once("know more", "looking into the design beforehand: %s" % exc)
+            _once("know more", "looking into the design beforehand: %s" % exc)  # no-tr
         sketch_ready.get_ready(READY_S)
 
     def _place_labels_node(self, wanted):
@@ -856,7 +856,7 @@ class Scene:
         try:
             self._before(undo)
         except Exception as exc:
-            _once("before", "getting the design ready to draw: %s" % exc)
+            _once("before", "getting the design ready to draw: %s" % exc)  # no-tr
         try:
             with flag.on():
                 yield
@@ -864,7 +864,7 @@ class Scene:
             try:
                 self._after(undo)
             except Exception as exc:
-                _once("after", "putting the design back after drawing: %s" % exc)
+                _once("after", "putting the design back after drawing: %s" % exc)  # no-tr
 
     def _before(self, undo):
         self._refresh(time.monotonic())
@@ -1001,7 +1001,7 @@ class Scene:
             except Exception as exc:  # (the others are put back all the same)
                 problem = exc
         if problem is not None:
-            _once("restore", "putting a handle or a sketch's dimension or icon back after drawing: %s" % problem)
+            _once("restore", "putting a handle or a sketch's dimension or icon back after drawing: %s" % problem)  # no-tr
         if self.probe is not None and self.head is not None:
             value = self.probe[1].getValue()[0]
             tan = core.measured_tan_per_px(value, PROBE_M)
@@ -1054,7 +1054,7 @@ class Scene:
                         kit.inner_scale.setValue(drawn / speck, drawn / speck, drawn / speck)
                         self._cull_not(kit, seen, culled)
         except Exception as exc:
-            _once("picking", "a VR pointer event at the drawn handles' size: %s" % exc)
+            _once("picking", "a VR pointer event at the drawn handles' size: %s" % exc)  # no-tr
         try:
             yield
         finally:
@@ -1062,7 +1062,7 @@ class Scene:
                 try:
                     field.setValue(value)
                 except Exception as exc:
-                    _once("culled", "after a VR pointer event: %s" % exc)
+                    _once("culled", "after a VR pointer event: %s" % exc)  # no-tr
                 finally:
                     node.enableNotify(note)
             self.markers.drawing(None)
@@ -1070,7 +1070,7 @@ class Scene:
                 try:
                     kit.inner_scale.setValue(*scale)
                 except Exception as exc:
-                    _once("picked", "after a VR pointer event: %s" % exc)
+                    _once("picked", "after a VR pointer event: %s" % exc)  # no-tr
                 finally:
                     kit.inner.enableNotify(note)
 
@@ -1145,7 +1145,7 @@ def _scene_for(ctx):
     try:
         scene = Scene(ctx)
     except Exception as exc:
-        _once("start", "VR draws the design without its on-top layer and pixel sizes: %s" % exc)
+        _once("start", "VR draws the design without its on-top layer and pixel sizes: %s" % exc)  # no-tr
         return None
     _STATE["scene"] = scene
     pointer.set_pixel_size(pixel_mm)
@@ -1162,7 +1162,7 @@ def close():
         if scene is not None:
             scene.close()
     except Exception as exc:
-        _once("close", "closing VR's scene: %s" % exc)
+        _once("close", "closing VR's scene: %s" % exc)  # no-tr
     finally:
         pointer.set_pixel_size(None)
         pointer.set_flat_side(None)
@@ -1193,7 +1193,7 @@ def pixel_mm(view, point):
     try:
         return scene.pixel_mm(view, point)
     except Exception as exc:
-        _once("pixel", "a handle's size in VR: %s" % exc)
+        _once("pixel", "a handle's size in VR: %s" % exc)  # no-tr
         return None
 
 

@@ -103,6 +103,11 @@ normal design with a timeline you can edit, and you can undo every step. It is o
 
 Your workshop, your lamps. Neon Lights is one of the looks in the Preferences, with colours you can change.
 
+### In your language
+
+English, Español, Português (Brasil), Français, Deutsch, Italiano, 简体中文, 日本語, 한국어, Русский, हिन्दी, Bahasa Indonesia, العربية. Translated by AI so
+far; a wrong word is [yours to correct](docs/fission180/languages.md), no code needed.
+
 ## In the headset
 
 <p><img src="docs/fission180/images/headset.webp" alt="The gearbox in VR between two controllers, under a pink vaporwave sunset" width="100%"></p>
@@ -155,7 +160,7 @@ Then take your **[first steps](docs/fission180/first-steps.md)**.
 Fission 180 is a beta. It is tested by machines all day long, but few people have used it so far, so save often and expect rough edges. It does
 not have:
 
-- **macOS**, or other languages than English.
+- **macOS.**
 - **`.f3d` files.** Export them as STEP first; that opens.
 - **Turning, 4- and 5-axis milling** and metal printing.
 - **Simulation, generative design and rendering on the Quest and on phones.** Milling is new there: it passed its tests in a simulated headset, but

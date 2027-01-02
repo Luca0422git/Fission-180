@@ -1,0 +1,4439 @@
+# Fission 180 in Hindi (हिन्दी): manufacture.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: hi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "(FreeCAD says: {messages})"
+msgstr "(FreeCAD का संदेश: {messages})"
+
+#: fission180/manufacture.py
+msgid "(no tool)"
+msgstr "(कोई टूल नहीं)"
+
+#: fission180/manufacture.py
+msgid "2D Chamfer cannot follow {edges}: that is an inside corner (where a floor meets a wall), and a chamfer mill there would cut into the wall. Pick the top edge of the pocket or the outside edge you want chamfered."
+msgid_plural "2D Chamfer cannot follow {edges}: those are an inside corner (where a floor meets a wall), and a chamfer mill there would cut into the wall. Pick the top edge of the pocket or the outside edge you want chamfered."
+msgstr[0] "“2D चैम्फ़र” {edges} पर नहीं चल सकता: वह भीतरी कोना है (जहाँ तला दीवार से मिलता है), और वहाँ चैम्फ़र मिल दीवार को काट देगी। पॉकेट की ऊपरी एज या वह बाहरी एज चुनें जिस पर चैम्फ़र चाहिए।"
+msgstr[1] "“2D चैम्फ़र” {edges} पर नहीं चल सकता: वे भीतरी कोने हैं (जहाँ तला दीवार से मिलता है), और वहाँ चैम्फ़र मिल दीवार को काट देगी। पॉकेट की ऊपरी एज या वह बाहरी एज चुनें जिस पर चैम्फ़र चाहिए।"
+
+#: fission180/manufacture.py
+msgid "A spot drill only marks where a hole begins: pick a drill for a hole {depth} mm deep (Tool tab), or raise the Bottom Height."
+msgstr "स्पॉट ड्रिल सिर्फ़ निशान लगाती है कि होल कहाँ शुरू होता है: {depth} mm गहरे होल के लिए ड्रिल चुनें (“टूल” टैब), या “बॉटम की ऊँचाई” बढ़ाएँ।"
+
+#: fission180/manufacture.py
+msgid "A thread mill cuts only the thread: make the hole (Drill, Bore), or clear round the boss, with an operation before this one."
+msgstr "थ्रेड मिल सिर्फ़ थ्रेड काटती है: इससे पहले के ऑपरेशन में होल बनाएँ (“ड्रिल”, “बोर”), या बॉस के चारों ओर का मटीरियल हटाएँ।"
+
+#: fission180/manufacture.py
+msgid "A {before} mm tool leaves nothing there that this tool could take: there is no rest to machine."
+msgstr "{before} mm का टूल वहाँ ऐसा कुछ नहीं छोड़ता जिसे यह टूल काट सके: रेस्ट मशीनिंग के लिए कुछ नहीं बचा।"
+
+#: fission180/manufacture.py
+msgid "Custom thread"
+msgstr "कस्टम थ्रेड"
+
+#: fission180/manufacture.py
+msgid "Entry position {number} is not on the picked contour (it is {distance} mm away): click on the contour's edge, or take the positions away with the X of Entry Positions."
+msgstr "एंट्री पोज़ीशन {number} चुने हुए कंटूर पर नहीं है (वह {distance} mm दूर है): कंटूर की एज पर क्लिक करें, या “एंट्री की पोज़ीशन” के X से पोज़ीशन हटाएँ।"
+
+#: fission180/manufacture.py
+msgid "Fission 180 could not find its command-line program (FreeCADCmd), which makes the toolpaths. Reinstall Fission 180."
+msgstr "Fission 180 को अपना कमांड-लाइन प्रोग्राम (FreeCADCmd) नहीं मिला, जो टूलपाथ बनाता है। Fission 180 को फिर से इंस्टॉल करें।"
+
+#: fission180/manufacture.py
+msgid "FreeCAD's toolpath engine failed: {reason}"
+msgstr "FreeCAD का टूलपाथ इंजन फ़ेल हो गया: {reason}"
+
+#: fission180/manufacture.py
+msgid "FreeCAD's toolpath engine stopped without a result (it may have crashed on this shape)."
+msgstr "FreeCAD का टूलपाथ इंजन बिना नतीजे के रुक गया (शायद इस शेप पर क्रैश हो गया)।"
+
+#: fission180/manufacture.py
+msgid "Generating"
+msgstr "जनरेट हो रहा है"
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "Generating the toolpath..."
+msgstr "टूलपाथ जनरेट किया जा रहा है..."
+
+#: fission180/manufacture.py
+msgid "G{number}, origin: {origin}"
+msgstr "G{number}, ओरिजिन: {origin}"
+
+#: fission180/manufacture.py
+msgid "Machine the Other Side puts the tool on the part's side of the picked loop: it would cut into the part. Fission 180 already keeps the tool on the waste side (outside an outline, inside a hole or pocket): untick Machine the Other Side."
+msgstr "“दूसरी तरफ़ मशीनिंग करें” टूल को चुने हुए लूप की पार्ट वाली तरफ़ रखता है: वह पार्ट को काट देगा। Fission 180 टूल को पहले से ही बेकार मटीरियल वाली तरफ़ रखता है (आउटलाइन के बाहर, होल या पॉकेट के अंदर): “दूसरी तरफ़ मशीनिंग करें” से टिक हटाएँ।"
+
+#: fission180/manufacture.py
+msgid "Needs regenerating"
+msgstr "फिर से जनरेट करना होगा"
+
+#: fission180/manufacture.py
+msgid "No cut of this operation lies inside its Machining Boundary: make it bigger, or look at the Bottom Height."
+msgstr "इस ऑपरेशन का कोई भी कट इसकी “मशीनिंग बाउंड्री” के अंदर नहीं है: उसे बड़ा करें, या “बॉटम की ऊँचाई” देखें।"
+
+#: fission180/manufacture.py
+#: fission180/simulation.py
+#: fission180/surfmod.py
+msgid "no reason given"
+msgstr "कोई कारण नहीं बताया गया"
+
+#: fission180/manufacture.py
+msgid "No room for this tool inside the Machining Boundary: make the boundary bigger (Additional Offset), let the tool stand outside it, or take a smaller tool."
+msgstr "“मशीनिंग बाउंड्री” के अंदर इस टूल के लिए जगह नहीं है: बाउंड्री बड़ी करें (“अतिरिक्त ऑफ़सेट”), टूल को उसके बाहर रहने दें, या छोटा टूल लें।"
+
+#: fission180/manufacture.py
+msgid "No toolpath yet"
+msgstr "अभी कोई टूलपाथ नहीं"
+
+#: fission180/manufacture.py
+msgid "Nothing is left there that this tool could take: there is no rest to machine."
+msgstr "वहाँ ऐसा कुछ नहीं बचा जिसे यह टूल काट सके: रेस्ट मशीनिंग के लिए कुछ नहीं है।"
+
+#: fission180/manufacture.py
+msgid "Nothing of the part lies below the Top Height: raise it (Heights tab)."
+msgstr "पार्ट का कोई हिस्सा “टॉप की ऊँचाई” से नीचे नहीं है: उसे बढ़ाएँ (“ऊँचाइयाँ” टैब)।"
+
+#: fission180/manufacture.py
+msgid "Nothing usable is selected."
+msgstr "चुनी हुई चीज़ों में से कुछ भी इस्तेमाल के लायक नहीं है।"
+
+#: fission180/manufacture.py
+msgid "Origin Selected point: click a corner, an edge or a face for the origin."
+msgstr "ओरिजिन “चुना हुआ पॉइंट”: ओरिजिन के लिए किसी कोने, एज या फ़ेस पर क्लिक करें।"
+
+#: fission180/manufacture.py
+msgid "Pick a face or a straight edge for the direction."
+msgstr "दिशा के लिए एक फ़ेस या सीधी एज चुनें।"
+
+#: fission180/manufacture.py
+msgid "Preparing"
+msgstr "तैयारी हो रही है"
+
+#: fission180/manufacture.py
+msgid "Rest Machining From Operations Before: there is no operation before this one. Pick From Tool (Geometry tab), or move it down in the browser."
+msgstr "रेस्ट मशीनिंग “पहले के ऑपरेशन से”: इससे पहले कोई ऑपरेशन नहीं है। “टूल से” चुनें (“ज्योमेट्री” टैब), या इसे ब्राउज़र में नीचे ले जाएँ।"
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "Rest Machining is for a smaller tool than the one before: that was {before} mm and this one is {now} mm (Geometry tab)."
+msgstr "रेस्ट मशीनिंग पिछले टूल से छोटे टूल के लिए है: पिछला {before} mm का था और यह {now} mm का है (“ज्योमेट्री” टैब)।"
+
+#: fission180/manufacture.py
+msgid "Some strokes are wider than this tool cuts at the Bottom Height: their sides are carved and the middle is left standing. Clear it with a 2D Pocket, lower the Bottom Height or take a bigger chamfer mill."
+msgstr "कुछ स्ट्रोक उससे चौड़े हैं जितना यह टूल “बॉटम की ऊँचाई” पर काटता है: उनकी साइड कट जाती हैं और बीच का हिस्सा खड़ा रह जाता है। उसे “2D पॉकेट” से साफ़ करें, “बॉटम की ऊँचाई” कम करें या बड़ी चैम्फ़र मिल लें।"
+
+#: fission180/manufacture.py
+msgid "Stock From preceding setup: the setups take their stock in a circle."
+msgstr "स्टॉक “पिछले सेटअप से”: सेटअप घूम-फिरकर एक-दूसरे से ही स्टॉक ले रहे हैं।"
+
+#: fission180/manufacture.py
+msgid "Stock From preceding setup: this is the first setup, there is none before it. Pick another stock mode, or make the first setup first."
+msgstr "स्टॉक “पिछले सेटअप से”: यह पहला सेटअप है, इससे पहले कोई नहीं है। दूसरा स्टॉक मोड चुनें, या पहले वाला सेटअप पहले बनाएँ।"
+
+#: fission180/manufacture.py
+msgid "Stock From preceding setup: {note}"
+msgstr "स्टॉक “पिछले सेटअप से”: {note}"
+
+#: fission180/manufacture.py
+msgid "Stock From solid: pick the body that is the stock."
+msgstr "स्टॉक “सॉलिड से”: वह बॉडी चुनें जो स्टॉक है।"
+
+#: fission180/manufacture.py
+msgid "suppressed"
+msgstr "सप्रेस किया हुआ"
+
+#: fission180/manufacture.py
+msgid "Tab position {number} is not on the picked contour (it is {distance} mm away): click on the contour's edge, or take the positions away with the X of Tab Positions."
+msgstr "टैब पोज़ीशन {number} चुने हुए कंटूर पर नहीं है (वह {distance} mm दूर है): कंटूर की एज पर क्लिक करें, या “टैब की पोज़ीशन” के X से पोज़ीशन हटाएँ।"
+
+#: fission180/manufacture.py
+msgid "The Bottom Height is {depth} mm below the stock: the tool would cut into what the stock lies on."
+msgstr "“बॉटम की ऊँचाई” स्टॉक से {depth} mm नीचे है: टूल उस चीज़ को काट देगा जिस पर स्टॉक रखा है।"
+
+#: fission180/manufacture.py
+msgid "The cut is {depth} mm deep but the tool's flutes are {length} mm long."
+msgstr "कट {depth} mm गहरा है, लेकिन टूल के फ़्लूट {length} mm लंबे हैं।"
+
+#: fission180/manufacture.py
+msgid "The drill ({drill} mm) is wider than the {hole} mm hole: it would make the hole {drill} mm wide. Pick a drill of {hole} mm or less."
+msgstr "ड्रिल ({drill} mm) {hole} mm के होल से चौड़ी है: होल {drill} mm चौड़ा हो जाएगा। {hole} mm या उससे छोटी ड्रिल चुनें।"
+
+#: fission180/manufacture.py
+msgid "The drill goes {depth} mm deep into material but its flutes are {length} mm long: chips cannot get out and its shank rubs the hole. Pick a longer drill."
+msgstr "ड्रिल मटीरियल में {depth} mm गहरी जाती है, लेकिन उसके फ़्लूट {length} mm लंबे हैं: चिप बाहर नहीं निकल सकतीं और उसका शैंक होल से रगड़ खाता है। ज़्यादा लंबी ड्रिल चुनें।"
+
+#: fission180/manufacture.py
+msgid "the edges of {face}"
+msgstr "{face} की एज"
+
+#: fission180/manufacture.py
+msgid "The engine's result could not be read: {error}"
+msgstr "इंजन का नतीजा पढ़ा नहीं जा सका: {error}"
+
+#: fission180/manufacture.py
+msgid "The Feed Height ({height} mm) is inside the stock (its top is at {top} mm): each hole is drilled from {start} mm, so the drill does not go down into material at rapid speed. Face the stock first and lower the Feed Height to drill faster."
+msgstr "“फ़ीड की ऊँचाई” ({height} mm) स्टॉक के अंदर है (उसका टॉप {top} mm पर है): हर होल {start} mm से ड्रिल किया जाता है, ताकि ड्रिल रैपिड स्पीड पर मटीरियल में न उतरे। तेज़ ड्रिलिंग के लिए पहले स्टॉक की फ़ेसिंग करें और “फ़ीड की ऊँचाई” कम करें।"
+
+#: fission180/manufacture.py
+msgid "The Machining Boundary has no room for this tool: make it bigger, or set the Tool Containment to Tool Center On It."
+msgstr "“मशीनिंग बाउंड्री” में इस टूल के लिए जगह नहीं है: उसे बड़ा करें, या “टूल की सीमा” में “टूल का सेंटर उस पर” चुनें।"
+
+#: fission180/manufacture.py
+msgid "The model reaches into the tube's bore ({volume} mm3 of it): make the Inner Diameter smaller."
+msgstr "मॉडल ट्यूब के अंदर की खाली जगह में घुसता है (उसका {volume} mm3): “भीतरी डायमीटर” कम करें।"
+
+#: fission180/manufacture.py
+msgid "The model touches the tube's bore: nothing is left there to machine. Make the Inner Diameter a little smaller."
+msgstr "मॉडल ट्यूब की भीतरी दीवार को छूता है: वहाँ मशीनिंग के लिए कुछ नहीं बचा। “भीतरी डायमीटर” थोड़ा कम करें।"
+
+#: fission180/manufacture.py
+msgid "The operation has no setup any more."
+msgstr "ऑपरेशन का अब कोई सेटअप नहीं है।"
+
+#: fission180/manufacture.py
+msgid "The output folder does not exist: {folder}"
+msgstr "आउटपुट फ़ोल्डर मौजूद नहीं है: {folder}"
+
+#: fission180/manufacture.py
+msgid "The output folder of {program} does not exist: choose one."
+msgstr "“{program}” का आउटपुट फ़ोल्डर मौजूद नहीं है: एक चुनें।"
+
+#: fission180/manufacture.py
+msgid "The part is wider just above the {diameter} mm boss ({face}): the tool cannot reach it from this side. Machine it in a setup from the other side (Setup > Flip Z)."
+msgstr "{diameter} mm के बॉस ({face}) के ठीक ऊपर पार्ट ज़्यादा चौड़ा है: टूल इस तरफ़ से वहाँ नहीं पहुँच सकता। उसकी मशीनिंग दूसरी तरफ़ वाले सेटअप में करें (सेटअप > Z एक्सिस पलटें)।"
+
+#: fission180/manufacture.py
+msgid "The picked edges are not a whole loop, and FreeCAD's 2D Contour follows an open edge only down from it: set the Bottom Height lower than the edge (Heights tab: Selected contour(s) with an offset of, say, -2 mm), or pick the whole loop (one click on an edge takes its loop)."
+msgstr "चुनी हुई एज से पूरा लूप नहीं बनता, और FreeCAD का 2D कंटूर खुली एज पर सिर्फ़ उससे नीचे की ओर चलता है: “बॉटम की ऊँचाई” को एज से नीचे रखें (“ऊँचाइयाँ” टैब: “चुने हुए कंटूर”, ऑफ़सेट जैसे -2 mm), या पूरा लूप चुनें (एज पर एक क्लिक से उसका पूरा लूप लिया जाता है)।"
+
+#: fission180/manufacture.py
+msgid "The post processor gave nothing back."
+msgstr "पोस्ट प्रोसेसर से कुछ नहीं मिला।"
+
+#: fission180/manufacture.py
+msgid "The setup could not be prepared: {error}"
+msgstr "सेटअप तैयार नहीं हो सका: {error}"
+
+#: fission180/manufacture.py
+msgid "The spot drill ({drill} mm) is wider than the {hole} mm hole and goes {depth} mm into it: past its {point} mm point it cuts the hole {drill} mm wide. A spot drill only marks where the hole starts: set the Bottom Height from the Hole top, about {down} mm down (Heights tab), or pick a narrower spot drill."
+msgstr "स्पॉट ड्रिल ({drill} mm) {hole} mm के होल से चौड़ी है और उसमें {depth} mm अंदर जाती है: अपनी {point} mm की नोक के बाद वह होल को {drill} mm चौड़ा काट देती है। स्पॉट ड्रिल सिर्फ़ निशान लगाती है कि होल कहाँ शुरू होता है: “बॉटम की ऊँचाई” को “होल का टॉप” से करीब {down} mm नीचे रखें (“ऊँचाइयाँ” टैब), या ज़्यादा पतली स्पॉट ड्रिल चुनें।"
+
+#: fission180/manufacture.py
+msgid "The tap goes {depth} mm deep into material but its flutes are {length} mm long: chips cannot get out and its shank rubs the hole. Pick a longer tap."
+msgstr "टैप मटीरियल में {depth} mm गहरा जाता है, लेकिन उसके फ़्लूट {length} mm लंबे हैं: चिप बाहर नहीं निकल सकतीं और उसका शैंक होल से रगड़ खाता है। ज़्यादा लंबा टैप चुनें।"
+
+#: fission180/manufacture.py
+msgid "The tool ({tool} mm) does not fit into the {hole} mm hole: pick a smaller tool."
+msgstr "टूल ({tool} mm) {hole} mm के होल में नहीं समाता: छोटा टूल चुनें।"
+
+#: fission180/manufacture.py
+msgid "The tool does not fit beside a picked curve on this side: use the other side or a smaller tool."
+msgstr "टूल इस तरफ़ चुने हुए कर्व के बगल में नहीं समाता: दूसरी तरफ़ या छोटा टूल इस्तेमाल करें।"
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "The toolpath could not be made"
+msgstr "टूलपाथ नहीं बन सका"
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "The toolpath could not be made: {reason}"
+msgstr "टूलपाथ नहीं बन सका: {reason}"
+
+#: fission180/manufacture.py
+msgid "The toolpath engine could not start: {error}"
+msgstr "टूलपाथ इंजन शुरू नहीं हो सका: {error}"
+
+#: fission180/manufacture.py
+msgid "The toolpath engine did not finish in {minutes} minutes and was stopped."
+msgstr "टूलपाथ इंजन का काम {minutes} मिनट में पूरा नहीं हुआ और उसे रोक दिया गया।"
+
+#: fission180/manufacture.py
+msgid "The {diameter} mm hole ({face}) opens on the other side of the part: from this setup's side the tool would go through the part to reach it. Machine it in a setup from that side (Setup > Flip Z)."
+msgstr "{diameter} mm का होल ({face}) पार्ट की दूसरी तरफ़ खुलता है: इस सेटअप की तरफ़ से टूल को वहाँ पहुँचने के लिए पार्ट के आर-पार जाना होगा। उसकी मशीनिंग उस तरफ़ वाले सेटअप में करें (सेटअप > Z एक्सिस पलटें)।"
+
+#: fission180/manufacture.py
+msgid "The {post} post processor failed: {reason}"
+msgstr "पोस्ट प्रोसेसर “{post}” फ़ेल हो गया: {reason}"
+
+#: fission180/manufacture.py
+msgid "There is no operation to post: add one to {setup} first (or unsuppress them)."
+msgstr "पोस्ट करने के लिए कोई ऑपरेशन नहीं है: पहले “{setup}” में एक जोड़ें (या उन्हें अनसप्रेस करें)।"
+
+#: fission180/manufacture.py
+msgid "There is no operation to post: pick at least one."
+msgstr "पोस्ट करने के लिए कोई ऑपरेशन नहीं है: कम से कम एक चुनें।"
+
+#: fission180/manufacture.py
+msgid "There is no operation to simulate in {setup}."
+msgstr "“{setup}” में सिमुलेट करने के लिए कोई ऑपरेशन नहीं है।"
+
+#: fission180/manufacture.py
+msgid "There is no solid body to machine: model the part first."
+msgstr "मशीनिंग के लिए कोई सॉलिड बॉडी नहीं है: पहले पार्ट का मॉडल बनाएँ।"
+
+#: fission180/manufacture.py
+msgid "Unknown operation."
+msgstr "अज्ञात ऑपरेशन।"
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "Unknown post processor {name}."
+msgstr "अज्ञात पोस्ट प्रोसेसर: {name}।"
+
+#: fission180/manufacture.py
+msgid "V-Carve needs closed outlines, and the picked curves close none: close them in the sketch, or untick V-Carve (Passes tab) to follow the lines as they are."
+msgstr "V-कार्व के लिए बंद आउटलाइन चाहिए, और चुने हुए कर्व से कोई बंद आउटलाइन नहीं बनती: उन्हें स्केच में बंद करें, या लाइनों पर वैसे ही चलने के लिए “V-कार्व” से टिक हटाएँ (“पास” टैब)।"
+
+#: fission180/manufacture.py
+msgid "What was picked for the setup's orientation is gone (the design changed): edit the setup and pick it again."
+msgstr "सेटअप के ओरिएंटेशन के लिए जो चुना गया था, वह अब मौजूद नहीं है (डिज़ाइन बदल गया): सेटअप एडिट करें और फिर से चुनें।"
+
+#: fission180/manufacture.py
+msgid "What was picked for the setup's origin is gone (the design changed): edit the setup and pick it again."
+msgstr "सेटअप के ओरिजिन के लिए जो चुना गया था, वह अब मौजूद नहीं है (डिज़ाइन बदल गया): सेटअप एडिट करें और फिर से चुनें।"
+
+#: fission180/manufacture.py
+msgid "What was picked for this operation is gone (the design changed): pick again on the Geometry tab."
+msgstr "इस ऑपरेशन के लिए जो चुना गया था, वह अब मौजूद नहीं है (डिज़ाइन बदल गया): “ज्योमेट्री” टैब पर फिर से चुनें।"
+
+#: fission180/manufacture.py
+msgid "{edges} is no closed loop: click the pocket's floor, or one edge of its outline (the click takes the whole loop)."
+msgid_plural "{edges} are no closed loop: click the pocket's floor, or one edge of its outline (the click takes the whole loop)."
+msgstr[0] "{edges} से बंद लूप नहीं बनता: पॉकेट के तले पर, या उसकी आउटलाइन की एक एज पर क्लिक करें (क्लिक से पूरा लूप लिया जाता है)।"
+msgstr[1] "{edges} से बंद लूप नहीं बनता: पॉकेट के तले पर, या उसकी आउटलाइन की एक एज पर क्लिक करें (क्लिक से पूरा लूप लिया जाता है)।"
+
+#: fission180/manufacture.py
+msgid "{face} faces away from the tool (it is seen from below in this setup): {operation} cannot reach it from this side. Pick a floor that faces up, or machine it in a setup from the other side (Setup > Flip Z)."
+msgstr "{face} का रुख टूल से उलटी तरफ़ है (इस सेटअप में वह नीचे से दिखता है): “{operation}” इस तरफ़ से वहाँ नहीं पहुँच सकता। ऊपर की ओर वाला तला चुनें, या दूसरी तरफ़ वाले सेटअप में मशीनिंग करें (सेटअप > Z एक्सिस पलटें)।"
+
+#: fission180/manufacture.py
+msgid "{face} is not a flat face at right angles to the tool: for a contour pick a flat face or the edges to follow."
+msgstr "{face} ऐसा सपाट फ़ेस नहीं है जो टूल से 90° पर हो: कंटूर के लिए सपाट फ़ेस या वे एज चुनें जिन पर चलना है।"
+
+#: fission180/manufacture.py
+msgid "{face} is not a flat face at right angles to the tool: pick the pocket's floor or its top edge."
+msgstr "{face} ऐसा सपाट फ़ेस नहीं है जो टूल से 90° पर हो: पॉकेट का तला या उसकी ऊपरी एज चुनें।"
+
+#: fission180/manufacture.py
+msgid "{n} of the picked sketch curves is gone (the sketch changed): pick again on the Geometry tab."
+msgid_plural "{n} of the picked sketch curves are gone (the sketch changed): pick again on the Geometry tab."
+msgstr[0] "चुने हुए स्केच कर्व में से {n} अब मौजूद नहीं है (स्केच बदल गया): “ज्योमेट्री” टैब पर फिर से चुनें।"
+msgstr[1] "चुने हुए स्केच कर्व में से {n} अब मौजूद नहीं हैं (स्केच बदल गया): “ज्योमेट्री” टैब पर फिर से चुनें।"
+
+#: fission180/manufacture.py
+msgid "{n} of the picks is gone (the design changed): pick again on the Geometry tab."
+msgid_plural "{n} of the picks are gone (the design changed): pick again on the Geometry tab."
+msgstr[0] "चुनी हुई चीज़ों में से {n} अब मौजूद नहीं है (डिज़ाइन बदल गया): “ज्योमेट्री” टैब पर फिर से चुनें।"
+msgstr[1] "चुनी हुई चीज़ों में से {n} अब मौजूद नहीं हैं (डिज़ाइन बदल गया): “ज्योमेट्री” टैब पर फिर से चुनें।"
+
+#: fission180/manufacture.py
+msgid "{n} of the picks is no round hole along the tool axis and is left out."
+msgid_plural "{n} of the picks are no round hole along the tool axis and are left out."
+msgstr[0] "चुनी हुई चीज़ों में से {n} टूल एक्सिस की दिशा में गोल होल नहीं है और उसे छोड़ दिया गया है।"
+msgstr[1] "चुनी हुई चीज़ों में से {n} टूल एक्सिस की दिशा में गोल होल नहीं हैं और उन्हें छोड़ दिया गया है।"
+
+#: fission180/manufacture.py
+msgid "{n} thread side by side, custom"
+msgid_plural "{n} threads side by side, custom"
+msgstr[0] "{n} थ्रेड साथ-साथ, कस्टम"
+msgstr[1] "{n} थ्रेड साथ-साथ, कस्टम"
+
+#: fission180/manufacture.py
+msgid "{n} thread side by side, {thread}"
+msgid_plural "{n} threads side by side, {thread}"
+msgstr[0] "{n} थ्रेड साथ-साथ, {thread}"
+msgstr[1] "{n} थ्रेड साथ-साथ, {thread}"
+
+#: fission180/manufacture.py
+msgid "{operations} has no up-to-date toolpath: generate it first."
+msgid_plural "{operations} have no up-to-date toolpath: generate them first."
+msgstr[0] "{operations} का टूलपाथ अप-टू-डेट नहीं है: पहले उसे जनरेट करें।"
+msgstr[1] "{operations} के टूलपाथ अप-टू-डेट नहीं हैं: पहले उन्हें जनरेट करें।"
+
+#: fission180/manufacture.py
+msgid "{operations} taps, but {reason}. Post it with Fanuc, Centroid or LinuxCNC (which taps with G33.1)."
+msgid_plural "{operations} tap, but {reason}. Post it with Fanuc, Centroid or LinuxCNC (which taps with G33.1)."
+msgstr[0] "{operations} में टैपिंग है, लेकिन {reason}। इसे Fanuc, Centroid या LinuxCNC (जो G33.1 से टैप करता है) से पोस्ट करें।"
+msgstr[1] "{operations} में टैपिंग है, लेकिन {reason}। इन्हें Fanuc, Centroid या LinuxCNC (जो G33.1 से टैप करता है) से पोस्ट करें।"
+
+#: fission180/manufacture.py
+msgid "{operations} uses cutter compensation in the control (G41 / G42), but {reason}. Post it with LinuxCNC, Mach3 / Mach4 or Fanuc, or set its Compensation Type to In computer."
+msgid_plural "{operations} use cutter compensation in the control (G41 / G42), but {reason}. Post it with LinuxCNC, Mach3 / Mach4 or Fanuc, or set its Compensation Type to In computer."
+msgstr[0] "{operations} में कंट्रोल का कटर कंपेंसेशन (G41 / G42) इस्तेमाल होता है, लेकिन {reason}। इसे LinuxCNC, Mach3 / Mach4 या Fanuc से पोस्ट करें, या इसके “कंपेंसेशन का प्रकार” में “कंप्यूटर में” चुनें।"
+msgstr[1] "{operations} में कंट्रोल का कटर कंपेंसेशन (G41 / G42) इस्तेमाल होता है, लेकिन {reason}। इन्हें LinuxCNC, Mach3 / Mach4 या Fanuc से पोस्ट करें, या इनके “कंपेंसेशन का प्रकार” में “कंप्यूटर में” चुनें।"
+
+#: fission180/manufacture.py
+msgid "{operation} does not take sketch curves: pick faces of the part."
+msgstr "“{operation}” में स्केच कर्व नहीं चुने जा सकते: पार्ट के फ़ेस चुनें।"
+
+#: fission180/manufacture.py
+msgid "{operation} does not take sketch curves: pick holes of the part."
+msgstr "“{operation}” में स्केच कर्व नहीं चुने जा सकते: पार्ट के होल चुनें।"
+
+#: fission180/manufacture.py
+msgid "{operation} has no toolpath: {reason}"
+msgstr "“{operation}” का कोई टूलपाथ नहीं है: {reason}"
+
+#: fission180/manufacture.py
+#: fission180/manufacture_templates.py
+msgid "{operation} is not available. {reason}"
+msgstr "“{operation}” उपलब्ध नहीं है। {reason}"
+
+#: fission180/manufacture.py
+msgid "{pick} is not level (at right angles to the tool): V-Carve needs a flat area."
+msgstr "{pick} हॉरिज़ॉन्टल नहीं है (टूल से 90° पर नहीं): V-कार्व के लिए सपाट एरिया चाहिए।"
+
+#: fission180/manufacture.py
+msgid "{program} has no operation to post: pick some in its Operations tab (suppressed ones are left out)."
+msgstr "“{program}” में पोस्ट करने के लिए कोई ऑपरेशन नहीं है: उसके “ऑपरेशन” टैब में कुछ चुनें (सप्रेस किए हुए छोड़ दिए जाते हैं)।"
+
+#: fission180/manufacture.py
+msgid "{setup} cuts its whole stock away, so its whole stock is used."
+msgstr "“{setup}” अपना पूरा स्टॉक काट देता है, इसलिए उसका पूरा स्टॉक इस्तेमाल होता है।"
+
+#: fission180/manufacture.py
+msgid "{setup} has no operation yet, so its whole stock is used."
+msgstr "“{setup}” में अभी कोई ऑपरेशन नहीं है, इसलिए उसका पूरा स्टॉक इस्तेमाल होता है।"
+
+#: fission180/manufacture.py
+msgid "{setup}'s toolpaths are not all up to date ({operations}), so its whole stock is used: generate them to start from what they leave."
+msgstr "“{setup}” के सभी टूलपाथ अप-टू-डेट नहीं हैं ({operations}), इसलिए उसका पूरा स्टॉक इस्तेमाल होता है: उनसे बचे स्टॉक से शुरू करने के लिए उन्हें जनरेट करें।"
+
+#: fission180/manufacture.py
+msgid "{thread}: pitch {pitch} mm, left hand, {depth} mm deep, {length} mm long."
+msgstr "{thread}: पिच {pitch} mm, बायाँ, {depth} mm गहरा, {length} mm लंबा।"
+
+#: fission180/manufacture.py
+msgid "{thread}: pitch {pitch} mm, right hand, {depth} mm deep, {length} mm long."
+msgstr "{thread}: पिच {pitch} mm, दायाँ, {depth} mm गहरा, {length} mm लंबा।"
+
+#: fission180/manufacture_browser.py
+msgid "Double-click to edit the setup"
+msgstr "सेटअप एडिट करने के लिए डबल-क्लिक करें"
+
+#: fission180/manufacture_browser.py
+msgid "Duplicate {name}"
+msgstr "“{name}” को डुप्लिकेट करें"
+
+#: fission180/manufacture_browser.py
+msgid "Every toolpath is up to date."
+msgstr "सभी टूलपाथ अप-टू-डेट हैं।"
+
+#: fission180/manufacture_browser.py
+msgid "Move {name} Down"
+msgstr "“{name}” को नीचे ले जाएँ"
+
+#: fission180/manufacture_browser.py
+msgid "Move {name} Up"
+msgstr "“{name}” को ऊपर ले जाएँ"
+
+#: fission180/manufacture_browser.py
+msgid "Suppress {name}"
+msgstr "“{name}” को सप्रेस करें"
+
+#: fission180/manufacture_browser.py
+msgid "The active setup: new operations go into it."
+msgstr "एक्टिव सेटअप: नए ऑपरेशन इसी में जाते हैं।"
+
+#: fission180/manufacture_browser.py
+msgid "There is nothing to generate: every operation here is suppressed."
+msgstr "जनरेट करने के लिए कुछ नहीं है: यहाँ का हर ऑपरेशन सप्रेस किया हुआ है।"
+
+#: fission180/manufacture_browser.py
+msgid "Unsuppress {name}"
+msgstr "“{name}” को अनसप्रेस करें"
+
+#: fission180/manufacture_browser.py
+msgid "{file}, {post}: {n} operation. Double-click to edit, right-click to post"
+msgid_plural "{file}, {post}: {n} operations. Double-click to edit, right-click to post"
+msgstr[0] "{file}, {post}: {n} ऑपरेशन। एडिट करने के लिए डबल-क्लिक, पोस्ट करने के लिए राइट-क्लिक करें"
+msgstr[1] "{file}, {post}: {n} ऑपरेशन। एडिट करने के लिए डबल-क्लिक, पोस्ट करने के लिए राइट-क्लिक करें"
+
+#: fission180/manufacture_browser.py
+msgid "{name} (generating...)"
+msgstr "{name} (जनरेट हो रहा है...)"
+
+#: fission180/manufacture_browser.py
+msgid "{name} is already first."
+msgstr "“{name}” पहले से ही सबसे ऊपर है।"
+
+#: fission180/manufacture_browser.py
+msgid "{name} is already last."
+msgstr "“{name}” पहले से ही सबसे नीचे है।"
+
+#: fission180/manufacture_browser.py
+msgid "{operation}. Machining time {time}, cutting distance {distance} mm"
+msgstr "{operation}। मशीनिंग का समय {time}, काटने की दूरी {distance} mm"
+
+#: fission180/manufacture_check.py
+msgid "Check its picks, heights, tool and stock to leave."
+msgstr "इसकी चुनी हुई ज्योमेट्री, ऊँचाइयाँ, टूल और छोड़ा जाने वाला स्टॉक जाँचें।"
+
+#: fission180/manufacture_check.py
+msgid "Right only if that mark is meant and is not drawn in the model; else raise its Bottom Height or pick a smaller tool."
+msgstr "यह तभी सही है जब वह निशान जान-बूझकर बनाया जा रहा हो और मॉडल में न हो; वरना “बॉटम की ऊँचाई” बढ़ाएँ या छोटा टूल चुनें।"
+
+#: fission180/manufacture_check.py
+msgid "simulating {operation}"
+msgstr "“{operation}” को सिमुलेट किया जा रहा है"
+
+#: fission180/manufacture_check.py
+msgid "up to {deepest} mm deep over {area} mm2, the deepest at ({point})"
+msgstr "{area} mm2 पर {deepest} mm तक गहरा, सबसे गहरा ({point}) पर"
+
+#: fission180/manufacture_check.py
+msgid "{operation} cuts into the part: {how}."
+msgstr "“{operation}” पार्ट को काटता है: {how}।"
+
+#: fission180/manufacture_check.py
+msgid "{operation} cuts {depth} mm deep and {width} mm wide in one pass at ({point}), and its tool is {diameter} mm wide: it may break. Take the material away first (Face, 2D or 3D Adaptive Clearing) or cut in steps."
+msgstr "“{operation}” ({point}) पर एक ही पास में {depth} mm गहरा और {width} mm चौड़ा काटता है, और उसका टूल {diameter} mm चौड़ा है: वह टूट सकता है। पहले मटीरियल हटाएँ (“फ़ेस”, 2D या 3D अडैप्टिव क्लियरिंग) या कदम-दर-कदम काटें।"
+
+#: fission180/manufacture_check.py
+msgid "{operation} cuts {depth} mm deep in one pass and its tool's stepdown is {step} mm: Multiple Depths (Passes tab) takes it in steps."
+msgstr "“{operation}” एक ही पास में {depth} mm गहरा काटता है, जबकि उसके टूल का स्टेपडाउन {step} mm है: “कई गहराइयाँ” (“पास” टैब) से कट कदम-दर-कदम होता है।"
+
+#: fission180/manufacture_check.py
+msgid "{operation} goes straight down {depth} mm into solid material, and its tool is {diameter} mm wide: an end mill cuts badly downwards and breaks. Take the stock above away first (Face), use Multiple Depths, or a Helix ramp."
+msgstr "“{operation}” ठोस मटीरियल में सीधे {depth} mm नीचे जाता है, और उसका टूल {diameter} mm चौड़ा है: एंड मिल नीचे की ओर ठीक से नहीं काटती और टूट जाती है। पहले ऊपर का स्टॉक हटाएँ (“फ़ेस”), “कई गहराइयाँ” इस्तेमाल करें, या “हेलिक्स” रैंप।"
+
+#: fission180/manufacture_check.py
+msgid "{operation} goes {depth} mm below the stock: keep that clear (a board under it, no vise parallels there)."
+msgstr "“{operation}” स्टॉक से {depth} mm नीचे जाता है: वहाँ जगह खाली रखें (नीचे एक बोर्ड हो, वाइस के पैरेलल वहाँ न हों)।"
+
+#: fission180/manufacture_check.py
+msgid "{operation} moves into the stock at rapid speed ({depth} mm deep at {point}): raise its Retract / Feed Height or change the order."
+msgstr "“{operation}” रैपिड स्पीड पर स्टॉक में घुसता है ({point} पर {depth} mm गहरा): उसकी “रिट्रैक्ट की ऊँचाई” / “फ़ीड की ऊँचाई” बढ़ाएँ या क्रम बदलें।"
+
+#: fission180/manufacture_check.py
+msgid "{operation} runs into solid material: its hole is not drilled as wide or as deep before it (a tap breaks). Drill it first, deeper than the tap goes."
+msgstr "“{operation}” ठोस मटीरियल से टकराता है: उसका होल पहले से उतना चौड़ा या गहरा ड्रिल नहीं किया गया है (टैप टूट जाता है)। पहले उसे ड्रिल करें, टैप की गहराई से ज़्यादा गहरा।"
+
+#: fission180/manufacture_check.py
+msgid "{operation}: the tool's holder runs into the stock, {depth} mm deep at {point} (only the flutes cut): use a longer tool, or clear the stock above first."
+msgstr "{operation}: टूल का होल्डर स्टॉक से टकराता है, {point} पर {depth} mm गहरा (सिर्फ़ फ़्लूट काटते हैं): ज़्यादा लंबा टूल इस्तेमाल करें, या पहले ऊपर का स्टॉक हटाएँ।"
+
+#: fission180/manufacture_check.py
+msgid "{operation}: the tool's shaft runs into the stock, {depth} mm deep at {point} (only the flutes cut): use a longer tool, or clear the stock above first."
+msgstr "{operation}: टूल का शाफ़्ट स्टॉक से टकराता है, {point} पर {depth} mm गहरा (सिर्फ़ फ़्लूट काटते हैं): ज़्यादा लंबा टूल इस्तेमाल करें, या पहले ऊपर का स्टॉक हटाएँ।"
+
+#: fission180/manufacture_check.py
+msgid "{operation}: the tool's shoulder runs into the stock, {depth} mm deep at {point} (only the flutes cut): use a longer tool, or clear the stock above first."
+msgstr "{operation}: टूल का शोल्डर स्टॉक से टकराता है, {point} पर {depth} mm गहरा (सिर्फ़ फ़्लूट काटते हैं): ज़्यादा लंबा टूल इस्तेमाल करें, या पहले ऊपर का स्टॉक हटाएँ।"
+
+#: fission180/manufacture_check.py
+msgid "{setup} was not compared with the part: Simulate does that."
+msgstr "“{setup}” की तुलना पार्ट से नहीं की गई: यह तुलना “सिमुलेट करें” से होती है।"
+
+#: fission180/manufacture_core.py
+msgid "(Keep Tool Down is on: it crosses what is already cut.)"
+msgstr "(“टूल नीचे रखें” चालू है: टूल पहले से कटे हिस्से के ऊपर से गुज़रता है।)"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "2D Adaptive Clearing"
+msgstr "2D अडैप्टिव क्लियरिंग"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "2D Chamfer"
+msgstr "2D चैम्फ़र"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "2D Contour"
+msgstr "2D कंटूर"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "2D Pocket"
+msgstr "2D पॉकेट"
+
+#: fission180/manufacture_core.py
+msgid "3D Adaptive Clearing is made by a FreeCAD feature that FreeCAD itself calls experimental: run Simulate (ACTIONS > Simulate) and check for rapid moves into the stock and cuts into the part before you machine it."
+msgstr "3D अडैप्टिव क्लियरिंग FreeCAD के ऐसे फ़ीचर से बनता है जिसे FreeCAD खुद प्रायोगिक कहता है: मशीनिंग से पहले सिमुलेट करें (एक्शन > सिमुलेट करें) और देखें कि कोई रैपिड मूव स्टॉक में या कोई कट पार्ट में तो नहीं जा रहा।"
+
+#: fission180/manufacture_core.py
+msgid "3D printing goes through File > 3D Print (your slicer)."
+msgstr "3D प्रिंटिंग फ़ाइल > 3D प्रिंट से होती है (आपका स्लाइसर)।"
+
+#: fission180/manufacture_core.py
+msgid "3D-printer boards used as routers (Marlin firmware)"
+msgstr "राउटर की तरह इस्तेमाल होने वाले 3D प्रिंटर बोर्ड (Marlin फ़र्मवेयर)"
+
+#: fission180/manufacture_core.py
+msgid "A box needs six numbers."
+msgstr "बॉक्स के लिए छह संख्याएँ चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "A feedrate ({feed} mm/min) is more than the setup's machine reaches ({most} mm/min)."
+msgstr "एक फ़ीड रेट ({feed} mm/min) सेटअप की मशीन के अधिकतम फ़ीड रेट ({most} mm/min) से ज़्यादा है।"
+
+#: fission180/manufacture_core.py
+msgid "A Fusion extension; FreeCAD's engine has none."
+msgstr "यह Fusion का एक्सटेंशन है; FreeCAD के इंजन में ऐसा कुछ नहीं है।"
+
+#: fission180/manufacture_core.py
+msgid "A tab position is a point [x, y, z]."
+msgstr "टैब की पोज़ीशन एक पॉइंट [x, y, z] होती है।"
+
+#: fission180/manufacture_core.py
+msgid "A tab's width and height must be more than 0."
+msgstr "टैब की चौड़ाई और ऊँचाई 0 से ज़्यादा होनी चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "A tap does not go through the bottom: untick Drill Tip Through Bottom."
+msgstr "टैप बॉटम के पार नहीं जाता: “ड्रिल की नोक बॉटम के पार” से टिक हटाएँ।"
+
+#: fission180/manufacture_core.py
+msgid "A tap is right hand or left hand."
+msgstr "टैप दायाँ या बायाँ होता है।"
+
+#: fission180/manufacture_core.py
+msgid "A tap needs its pitch (mm a turn), more than 0 and at most half its diameter."
+msgstr "टैप के लिए उसकी पिच चाहिए (mm प्रति चक्कर), 0 से ज़्यादा और ज़्यादा से ज़्यादा उसके डायमीटर की आधी।"
+
+#: fission180/manufacture_core.py
+msgid "A tap only taps: set the Cycle Type to Tapping (Passes tab)."
+msgstr "टैप सिर्फ़ टैपिंग करता है: “साइकिल का प्रकार” में “टैपिंग” चुनें (“पास” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "A tool has at least one flute."
+msgstr "टूल में कम से कम एक फ़्लूट होता है।"
+
+#: fission180/manufacture_core.py
+msgid "A tube's inner diameter is more than 0 and less than its diameter."
+msgstr "ट्यूब का भीतरी डायमीटर 0 से ज़्यादा और उसके डायमीटर से कम होता है।"
+
+#: fission180/manufacture_core.py
+msgid "Acrylic and plastics"
+msgstr "ऐक्रेलिक और प्लास्टिक"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Adaptive Clearing"
+msgstr "अडैप्टिव क्लियरिंग"
+
+#: fission180/manufacture_core.py
+msgid "Add stock to all sides"
+msgstr "सभी तरफ़ स्टॉक जोड़ें"
+
+#: fission180/manufacture_core.py
+msgid "Add stock to sides and top-bottom"
+msgstr "साइड और ऊपर-नीचे स्टॉक जोड़ें"
+
+#: fission180/manufacture_core.py
+msgid "Additive"
+msgstr "एडिटिव"
+
+#: fission180/manufacture_core.py
+#: fission180/simulation_core.py
+msgid "Aluminum"
+msgstr "एल्युमिनियम"
+
+#: fission180/manufacture_core.py
+msgid "At least one tab."
+msgstr "कम से कम एक टैब।"
+
+#: fission180/manufacture_core.py
+msgid "At points"
+msgstr "पॉइंट पर"
+
+#: fission180/manufacture_core.py
+msgid "Ball end mill"
+msgstr "बॉल एंड मिल"
+
+#: fission180/manufacture_core.py
+msgid "body length"
+msgstr "बॉडी की लंबाई"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Bore"
+msgstr "बोर"
+
+#: fission180/manufacture_core.py
+msgid "Boring - dwell and feed out"
+msgstr "बोरिंग - रुककर फ़ीड से बाहर"
+
+#: fission180/manufacture_core.py
+msgid "Bottom Height"
+msgstr "बॉटम की ऊँचाई"
+
+#: fission180/manufacture_core.py
+msgid "Bottom height"
+msgstr "बॉटम की ऊँचाई"
+
+#: fission180/manufacture_core.py
+msgid "Bottom Height ({bottom} mm) is above Top Height ({top} mm): there is nothing to cut."
+msgstr "“बॉटम की ऊँचाई” ({bottom} mm) “टॉप की ऊँचाई” ({top} mm) से ऊपर है: काटने के लिए कुछ नहीं है।"
+
+#: fission180/manufacture_core.py
+#: fission180/properties_core.py
+msgid "Bounding Box"
+msgstr "बाउंडिंग बॉक्स"
+
+#: fission180/manufacture_core.py
+msgid "Bull nose end mill"
+msgstr "बुल नोज़ एंड मिल"
+
+#: fission180/manufacture_core.py
+msgid "By distance"
+msgstr "दूरी के हिसाब से"
+
+#: fission180/manufacture_core.py
+msgid "Carbide"
+msgstr "कार्बाइड"
+
+#: fission180/manufacture_core.py
+msgid "Centroid CNC controls"
+msgstr "Centroid CNC कंट्रोल"
+
+#: fission180/manufacture_core.py
+msgid "Chamfer mill"
+msgstr "चैम्फ़र मिल"
+
+#: fission180/manufacture_core.py
+msgid "Check every program before it runs on a machine: simulate it, read the G-code, and make the first run above the part with a hand on the stop button. Fission 180 cannot know your machine, clamps or tool lengths."
+msgstr "मशीन पर चलाने से पहले हर प्रोग्राम की जाँच करें: उसे सिमुलेट करें, G-code पढ़ें, और पहली बार पार्ट के ऊपर हवा में चलाएँ, हाथ स्टॉप बटन पर रखकर। Fission 180 आपकी मशीन, क्लैंप या टूल की लंबाई नहीं जान सकता।"
+
+#: fission180/manufacture_core.py
+msgid "Chip breaking - partial retract"
+msgstr "चिप तोड़ना - आंशिक रिट्रैक्ट"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Circular"
+msgstr "सर्कुलर"
+
+#: fission180/manufacture_core.py
+msgid "Circular Face Selection"
+msgstr "गोल फ़ेस का चयन"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post.py
+msgid "Clearance Height"
+msgstr "क्लियरेंस की ऊँचाई"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_tools_ui.py
+#: fission180/parameters_ui.py
+msgid "Comment"
+msgstr "टिप्पणी"
+
+#: fission180/manufacture_core.py
+msgid "Compensation In control needs a Lead Radius larger than the tool's radius ({radius} mm): the machine's own arc is that much smaller."
+msgstr "कंपेंसेशन “कंट्रोल में” के लिए “लीड रेडियस” टूल के रेडियस ({radius} mm) से बड़ा होना चाहिए: मशीन का अपना आर्क उतना ही छोटा होता है।"
+
+#: fission180/manufacture_core.py
+msgid "Compensation {type} is for 2D Contour; pick In computer or Off."
+msgstr "कंपेंसेशन “{type}” 2D कंटूर के लिए है; “कंप्यूटर में” या “बंद” चुनें।"
+
+#: fission180/manufacture_core.py
+msgid "Compensation {type} needs a Linear Lead-In Distance of at least the tool's radius ({radius} mm): the machine moves the tool out along it."
+msgstr "कंपेंसेशन “{type}” के लिए “लीनियर लीड-इन दूरी” कम से कम टूल के रेडियस ({radius} mm) के बराबर होनी चाहिए: मशीन इसी दूरी में टूल को बाहर की ओर खिसकाती है।"
+
+#: fission180/manufacture_core.py
+msgid "Compensation {type} needs Lead-In and Lead-Out on (Linking tab): the machine turns its compensation on along the lead-in and off along the lead-out."
+msgstr "कंपेंसेशन “{type}” के लिए “लीड-इन” और “लीड-आउट” चालू होने चाहिए (“लिंकिंग” टैब): मशीन अपना कंपेंसेशन लीड-इन पर चालू और लीड-आउट पर बंद करती है।"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Contour"
+msgstr "कंटूर"
+
+#: fission180/manufacture_core.py
+msgid "Contour Selection"
+msgstr "कंटूर चयन"
+
+#: fission180/manufacture_core.py
+msgid "corner radius"
+msgstr "कॉर्नर रेडियस"
+
+#: fission180/manufacture_core.py
+msgid "Counterboring - dwell and rapid out"
+msgstr "काउंटरबोरिंग - रुककर रैपिड से बाहर"
+
+#: fission180/manufacture_core.py
+msgid "Curve Selection"
+msgstr "कर्व चयन"
+
+#: fission180/manufacture_core.py
+msgid "Cusp Height needs a ball or bull nose end mill: a flat one leaves steps. Set the Stepover instead."
+msgstr "“कस्प की ऊँचाई” के लिए बॉल या बुल नोज़ एंड मिल चाहिए: फ़्लैट एंड मिल सीढ़ियाँ छोड़ती है। इसकी जगह “स्टेपओवर” तय करें।"
+
+#: fission180/manufacture_core.py
+msgid "Cutting distance"
+msgstr "कटिंग की दूरी"
+
+#: fission180/manufacture_core.py
+msgid "Deep drilling - full retract"
+msgstr "गहरी ड्रिलिंग - पूरा रिट्रैक्ट"
+
+#: fission180/manufacture_core.py
+#: fission180/partdown/merge.py
+#: fission180/sketch_explain_core.py
+msgid "diameter"
+msgstr "डायमीटर"
+
+#: fission180/manufacture_core.py
+#: fission180/simulation_results_core.py
+msgid "Diameter (mm)"
+msgstr "डायमीटर (mm)"
+
+#: fission180/manufacture_core.py
+msgctxt "coolant"
+msgid "Disabled"
+msgstr "बंद"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Drill"
+msgstr "ड्रिल"
+
+#: fission180/manufacture_core.py
+msgctxt "the cutting tool"
+msgid "Drill"
+msgstr "ड्रिल"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "DRILLING"
+msgstr "ड्रिलिंग"
+
+#: fission180/manufacture_core.py
+msgid "Drilling - rapid out"
+msgstr "ड्रिलिंग - रैपिड से बाहर"
+
+#: fission180/manufacture_core.py
+msgid "Duet boards running RepRapFirmware"
+msgstr "RepRapFirmware पर चलने वाले Duet बोर्ड"
+
+#: fission180/manufacture_core.py
+msgid "Each NC program posts the operations it holds into one file"
+msgstr "हर NC प्रोग्राम अपने ऑपरेशन को एक फ़ाइल में पोस्ट करता है"
+
+#: fission180/manufacture_core.py
+msgid "Each setup holds the part one way on the machine; its operations run in order"
+msgstr "हर सेटअप में पार्ट मशीन पर एक ही स्थिति में पकड़ा जाता है; उसके ऑपरेशन क्रम से चलते हैं"
+
+#: fission180/manufacture_core.py
+msgid "ends FreeCAD without writing a program"
+msgstr "प्रोग्राम लिखे बिना FreeCAD को बंद कर देता है"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Engrave"
+msgstr "एनग्रेव"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Face"
+msgstr "फ़ेस"
+
+#: fission180/manufacture_core.py
+msgid "Face mill"
+msgstr "फ़ेस मिल"
+
+#: fission180/manufacture_core.py
+msgid "fails in FreeCAD 1.1.4 itself (it looks for an operation type that is gone)"
+msgstr "FreeCAD 1.1.4 में ही फ़ेल हो जाता है (ऑपरेशन का ऐसा प्रकार ढूँढता है जो अब मौजूद नहीं है)"
+
+#: fission180/manufacture_core.py
+msgid "Fanuc-style industrial controls (also Haas-like dialects)"
+msgstr "Fanuc जैसे इंडस्ट्रियल कंट्रोल (Haas जैसे डायलेक्ट भी)"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "Feed (mm/min)"
+msgstr "फ़ीड (mm/min)"
+
+#: fission180/manufacture_core.py
+msgid "Feed Height"
+msgstr "फ़ीड की ऊँचाई"
+
+#: fission180/manufacture_core.py
+msgid "Feed height"
+msgstr "फ़ीड की ऊँचाई"
+
+#: fission180/manufacture_core.py
+msgid "Fission 180 has no tool type for FreeCAD's {name}."
+msgstr "Fission 180 में FreeCAD के “{name}” के लिए टूल का कोई प्रकार नहीं है।"
+
+#: fission180/manufacture_core.py
+msgid "Fixed size box"
+msgstr "तय साइज़ का बॉक्स"
+
+#: fission180/manufacture_core.py
+msgid "Fixed size cylinder"
+msgstr "तय साइज़ का सिलिंडर"
+
+#: fission180/manufacture_core.py
+msgid "Fixed size tube"
+msgstr "तय साइज़ की ट्यूब"
+
+#: fission180/manufacture_core.py
+msgid "Flat end mill"
+msgstr "फ़्लैट एंड मिल"
+
+#: fission180/manufacture_core.py
+msgctxt "coolant"
+msgid "Flood"
+msgstr "फ़्लड"
+
+#: fission180/manufacture_core.py
+msgid "flute length"
+msgstr "फ़्लूट की लंबाई"
+
+#: fission180/manufacture_core.py
+msgid "Flute length (mm)"
+msgstr "फ़्लूट की लंबाई (mm)"
+
+#: fission180/manufacture_core.py
+msgid "flutes"
+msgstr "फ़्लूट"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "Flutes"
+msgstr "फ़्लूट"
+
+#: fission180/manufacture_core.py
+msgid "Foam and wax"
+msgstr "फ़ोम और मोम"
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's drilling has no dwell before feeding out (G89)."
+msgstr "FreeCAD की ड्रिलिंग में फ़ीड से बाहर आने से पहले रुकना (G89) नहीं है।"
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's drilling has no such cycle."
+msgstr "FreeCAD की ड्रिलिंग में ऐसी कोई साइकिल नहीं है।"
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's Mach3 / Mach4 post has no tapping of its own and Mach3 / Mach4's G84 depends on how the machine is set up"
+msgstr "FreeCAD के Mach3 / Mach4 पोस्ट में अपनी टैपिंग नहीं है और Mach3 / Mach4 का G84 इस पर निर्भर है कि मशीन कैसे सेट अप की गई है"
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's Masso G3 post has no tapping of its own and Masso's G84 could not be confirmed"
+msgstr "FreeCAD के Masso G3 पोस्ट में अपनी टैपिंग नहीं है और Masso के G84 की पुष्टि नहीं हो सकी"
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's {post} post writes millimetres only (G21): pick Millimeters, or another post for inches."
+msgstr "FreeCAD का {post} पोस्ट सिर्फ़ मिलीमीटर (G21) लिखता है: “मिलीमीटर” चुनें, या इंच के लिए दूसरा पोस्ट।"
+
+#: fission180/manufacture_core.py
+msgid "From Operations Before"
+msgstr "पहले के ऑपरेशन से"
+
+#: fission180/manufacture_core.py
+msgid "From preceding setup"
+msgstr "पिछले सेटअप से"
+
+#: fission180/manufacture_core.py
+msgid "From solid"
+msgstr "सॉलिड से"
+
+#: fission180/manufacture_core.py
+msgid "From Tool"
+msgstr "टूल से"
+
+#: fission180/manufacture_core.py
+msgid "Generate All"
+msgstr "सब जनरेट करें"
+
+#: fission180/manufacture_core.py
+msgid "Give the NC program a name or number."
+msgstr "NC प्रोग्राम को नाम या नंबर दें।"
+
+#: fission180/manufacture_core.py
+msgid "Give the preset a name, for example the material you cut."
+msgstr "प्रीसेट को एक नाम दें, जैसे वह मटीरियल जिसे आप काटते हैं।"
+
+#: fission180/manufacture_core.py
+msgid "Grbl cannot tap (no spindle-synchronised feed)"
+msgstr "Grbl टैपिंग नहीं कर सकता (स्पिंडल से सिंक्रोनाइज़्ड फ़ीड नहीं है)"
+
+#: fission180/manufacture_core.py
+msgctxt "right or left hand thread"
+msgid "hand"
+msgstr "थ्रेड की दिशा"
+
+#: fission180/manufacture_core.py
+msgid "Hardwood"
+msgstr "हार्डवुड"
+
+#: fission180/manufacture_core.py
+msgid "Helix"
+msgstr "हेलिक्स"
+
+#: fission180/manufacture_core.py
+msgid "Hobby router"
+msgstr "हॉबी राउटर"
+
+#: fission180/manufacture_core.py
+msgid "Hobby routers and mills running Grbl (Shapeoko, X-Carve, 3018...)"
+msgstr "Grbl पर चलने वाले हॉबी राउटर और मिलिंग मशीनें (Shapeoko, X-Carve, 3018...)"
+
+#: fission180/manufacture_core.py
+msgid "Hole bottom"
+msgstr "होल का बॉटम"
+
+#: fission180/manufacture_core.py
+msgid "Hole Faces"
+msgstr "होल के फ़ेस"
+
+#: fission180/manufacture_core.py
+msgid "Hole top"
+msgstr "होल का टॉप"
+
+#: fission180/manufacture_core.py
+msgid "Ignore Less Than (Rest Machining, Geometry tab) cannot be less than 0."
+msgstr "“इससे कम को अनदेखा करें” (रेस्ट मशीनिंग, “ज्योमेट्री” टैब) 0 से कम नहीं हो सकता।"
+
+#: fission180/manufacture_core.py
+msgid "In computer"
+msgstr "कंप्यूटर में"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_leads.py
+msgid "In control"
+msgstr "कंट्रोल में"
+
+#: fission180/manufacture_core.py
+msgid "Inches (G20)"
+msgstr "इंच (G20)"
+
+#: fission180/manufacture_core.py
+msgid "Inside Out"
+msgstr "अंदर से बाहर"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_leads.py
+msgid "Inverse wear"
+msgstr "इनवर्स वियर"
+
+#: fission180/manufacture_core.py
+msgid "Laser, plasma and waterjet cutting are not built yet."
+msgstr "लेज़र, प्लाज़्मा और वॉटरजेट कटिंग अभी नहीं बनी है।"
+
+#: fission180/manufacture_core.py
+msgctxt "right or left hand thread"
+msgid "left"
+msgstr "बायाँ"
+
+#: fission180/manufacture_core.py
+msgid "Left (climb milling)"
+msgstr "बाएँ (क्लाइंब मिलिंग)"
+
+#: fission180/manufacture_core.py
+msgid "Line {line} cuts before a feedrate (F) is set."
+msgstr "लाइन {line} फ़ीड रेट (F) तय होने से पहले काटती है।"
+
+#: fission180/manufacture_core.py
+msgid "Line {line} cuts before the spindle is turned on (M3 with a speed)."
+msgstr "लाइन {line} स्पिंडल चालू होने (स्पीड के साथ M3) से पहले काटती है।"
+
+#: fission180/manufacture_core.py
+msgid "Line {line} moves before the units are set (G20 or G21)."
+msgstr "लाइन {line} यूनिट तय होने (G20 या G21) से पहले मूव करती है।"
+
+#: fission180/manufacture_core.py
+msgid "Line {line} moves sideways at rapid speed at Z {z}, below the top of the stock ({top})."
+msgstr "लाइन {line} में टूल Z {z} पर, स्टॉक के टॉप ({top}) से नीचे, रैपिड स्पीड से बगल में चलता है।"
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps (G33.1) without the thread's pitch (K)."
+msgstr "लाइन {line} थ्रेड के पिच (K) के बिना टैपिंग (G33.1) करती है।"
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps at F{feed} with the spindle at {speed} rpm: {turn} a turn is no tap's pitch (the feed must be the pitch times the spindle speed)."
+msgstr "लाइन {line} F{feed} पर टैपिंग करती है और स्पिंडल {speed} rpm पर है: हर चक्कर में {turn} किसी टैप का पिच नहीं है (फ़ीड = पिच x स्पिंडल स्पीड होना चाहिए)।"
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps before the spindle is turned on (M3 with a speed)."
+msgstr "लाइन {line} स्पिंडल चालू होने (स्पीड के साथ M3) से पहले टैपिंग करती है।"
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps left hand (G74) with the spindle turning forward (M3): the tap would be driven the wrong way."
+msgstr "लाइन {line} बाएँ थ्रेड की टैपिंग (G74) करती है जबकि स्पिंडल सीधी घूम रही है (M3): टैप गलत दिशा में चलेगा।"
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps right hand (G84) with the spindle turning reverse (M4): the tap would be driven the wrong way."
+msgstr "लाइन {line} दाएँ थ्रेड की टैपिंग (G84) करती है जबकि स्पिंडल उलटी घूम रही है (M4): टैप गलत दिशा में चलेगा।"
+
+#: fission180/manufacture_core.py
+msgid "Line {line} turns the spindle on without a speed (S)."
+msgstr "लाइन {line} स्पीड (S) के बिना स्पिंडल चालू करती है।"
+
+#: fission180/manufacture_core.py
+msgid "Lowest Z (mm)"
+msgstr "सबसे नीचे Z (mm)"
+
+#: fission180/manufacture_core.py
+msgid "Mach3 / Mach4 Mill"
+msgstr "Mach3 / Mach4 मिल"
+
+#: fission180/manufacture_core.py
+msgid "Machines controlled by LinuxCNC"
+msgstr "LinuxCNC से चलने वाली मशीनें"
+
+#: fission180/manufacture_core.py
+msgid "Machines controlled by Mach3 or Mach4"
+msgstr "Mach3 या Mach4 से चलने वाली मशीनें"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_op_ui.py
+msgid "Machining Boundary"
+msgstr "मशीनिंग बाउंड्री"
+
+#: fission180/manufacture_core.py
+msgid "Machining center"
+msgstr "मशीनिंग सेंटर"
+
+#: fission180/manufacture_core.py
+msgid "Machining time"
+msgstr "मशीनिंग का समय"
+
+#: fission180/manufacture_core.py
+msgid "Marlin cannot tap (no spindle-synchronised feed)"
+msgstr "Marlin टैपिंग नहीं कर सकता (स्पिंडल से सिंक्रोनाइज़्ड फ़ीड नहीं है)"
+
+#: fission180/manufacture_core.py
+msgid "Masso G3 controllers"
+msgstr "Masso G3 कंट्रोलर"
+
+#: fission180/manufacture_core.py
+msgid "Mild steel"
+msgstr "माइल्ड स्टील"
+
+#: fission180/manufacture_core.py
+msgid "Millimeters (G21)"
+msgstr "मिलीमीटर (G21)"
+
+#: fission180/manufacture_core.py
+msgctxt "coolant"
+msgid "Mist"
+msgstr "मिस्ट"
+
+#: fission180/manufacture_core.py
+msgid "Model bottom"
+msgstr "मॉडल का बॉटम"
+
+#: fission180/manufacture_core.py
+msgid "Model box point"
+msgstr "मॉडल बॉक्स का पॉइंट"
+
+#: fission180/manufacture_core.py
+msgid "Model orientation"
+msgstr "मॉडल का ओरिएंटेशन"
+
+#: fission180/manufacture_core.py
+msgid "Model origin"
+msgstr "मॉडल का ओरिजिन"
+
+#: fission180/manufacture_core.py
+msgid "Model top"
+msgstr "मॉडल का टॉप"
+
+#: fission180/manufacture_core.py
+msgid "Models"
+msgstr "मॉडल"
+
+#: fission180/manufacture_core.py
+msgid "NC Programs"
+msgstr "NC प्रोग्राम"
+
+#: fission180/manufacture_core.py
+msgid "neck diameter"
+msgstr "नेक का डायमीटर"
+
+#: fission180/manufacture_core.py
+msgid "Needs regenerating: the design, the setup or the operation changed (right-click: Generate)"
+msgstr "फिर से जनरेट करना होगा: डिज़ाइन, सेटअप या ऑपरेशन बदल गया है (राइट-क्लिक करें: “जनरेट करें”)"
+
+#: fission180/manufacture_core.py
+msgid "never states the units (G20 / G21)"
+msgstr "यूनिट कभी नहीं बताता (G20 / G21)"
+
+#: fission180/manufacture_core.py
+msgid "New from Template..."
+msgstr "टेम्पलेट से नया..."
+
+#: fission180/manufacture_core.py
+msgid "New NC Program"
+msgstr "नया NC प्रोग्राम"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_setup_ui.py
+#: fission180/manufacture_ui.py
+#: fission180/ribbon_config.py
+msgid "New Setup"
+msgstr "नया सेटअप"
+
+#: fission180/manufacture_core.py
+msgid "No additional stock"
+msgstr "कोई अतिरिक्त स्टॉक नहीं"
+
+#: fission180/manufacture_core.py
+msgid "No tab position yet: click on the contour where each tab goes (Geometry tab > Tab Positions)."
+msgstr "अभी कोई टैब पोज़ीशन नहीं है: कंटूर पर जहाँ-जहाँ टैब चाहिए वहाँ क्लिक करें (“ज्योमेट्री” टैब > “टैब की पोज़ीशन”)।"
+
+#: fission180/manufacture_core.py
+msgid "No toolpath yet (right-click: Generate)"
+msgstr "अभी कोई टूलपाथ नहीं (राइट-क्लिक करें: “जनरेट करें”)"
+
+#: fission180/manufacture_core.py
+msgid "Not set"
+msgstr "तय नहीं"
+
+#: fission180/manufacture_core.py
+msgid "Not used here: this operation follows the picked edges and circles exactly."
+msgstr "यहाँ इस्तेमाल नहीं होता: यह ऑपरेशन चुनी हुई एज और सर्कल पर ठीक-ठीक चलता है।"
+
+#: fission180/manufacture_core.py
+msgid "Not used here: this operation has no lead-in."
+msgstr "यहाँ इस्तेमाल नहीं होता: इस ऑपरेशन में लीड-इन नहीं है।"
+
+#: fission180/manufacture_core.py
+msgid "Not used here: this operation has no ramp, the tool goes down at the Plunge Feedrate."
+msgstr "यहाँ इस्तेमाल नहीं होता: इस ऑपरेशन में रैंप नहीं है, टूल “प्लंज फ़ीड रेट” पर नीचे जाता है।"
+
+#: fission180/manufacture_core.py
+msgid "Not used: Lead-In is off (Linking tab)."
+msgstr "इस्तेमाल नहीं होता: “लीड-इन” बंद है (“लिंकिंग” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "Not used: Ramp Type is Plunge (Linking tab), the tool goes straight down at the Plunge Feedrate."
+msgstr "इस्तेमाल नहीं होता: “रैंप का प्रकार” “प्लंज” है (“लिंकिंग” टैब), टूल “प्लंज फ़ीड रेट” पर सीधा नीचे जाता है।"
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected for the Machining Boundary: click a flat face, the edges round an area or a closed sketch curve (Geometry tab)."
+msgstr "“मशीनिंग बाउंड्री” के लिए कुछ भी नहीं चुना गया है: किसी सपाट फ़ेस, किसी एरिया के चारों ओर की एज या बंद स्केच कर्व पर क्लिक करें (“ज्योमेट्री” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click a face (Geometry tab)."
+msgstr "कुछ भी नहीं चुना गया है: किसी फ़ेस पर क्लिक करें (“ज्योमेट्री” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click a face or an edge of the contour (Geometry tab)."
+msgstr "कुछ भी नहीं चुना गया है: कंटूर के किसी फ़ेस या एज पर क्लिक करें (“ज्योमेट्री” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click an edge of the contour (Geometry tab)."
+msgstr "कुछ भी नहीं चुना गया है: कंटूर की किसी एज पर क्लिक करें (“ज्योमेट्री” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click an edge of the contour or a face (Geometry tab)."
+msgstr "कुछ भी नहीं चुना गया है: कंटूर की किसी एज या किसी फ़ेस पर क्लिक करें (“ज्योमेट्री” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click the floor of the pocket (Geometry tab)."
+msgstr "कुछ भी नहीं चुना गया है: पॉकेट के तले पर क्लिक करें (“ज्योमेट्री” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click the floor of the pocket or its edge (Geometry tab)."
+msgstr "कुछ भी नहीं चुना गया है: पॉकेट के तले या उसकी एज पर क्लिक करें (“ज्योमेट्री” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click the round face of a hole or a boss (Geometry tab)."
+msgstr "कुछ भी नहीं चुना गया है: होल या बॉस के गोल फ़ेस पर क्लिक करें (“ज्योमेट्री” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click the round faces of the holes (Geometry tab)."
+msgstr "कुछ भी नहीं चुना गया है: होल के गोल फ़ेस पर क्लिक करें (“ज्योमेट्री” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "Number of tabs"
+msgstr "टैब की संख्या"
+
+#: fission180/manufacture_core.py
+msgid "Offset from the + side"
+msgstr "+ साइड से ऑफ़सेट"
+
+#: fission180/manufacture_core.py
+msgid "Offset from the - side"
+msgstr "- साइड से ऑफ़सेट"
+
+#: fission180/manufacture_core.py
+msgid "Only milling setups are in Fission 180."
+msgstr "Fission 180 में सिर्फ़ मिलिंग सेटअप हैं।"
+
+#: fission180/manufacture_core.py
+msgctxt "one step of machining"
+msgid "Operation"
+msgstr "ऑपरेशन"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+msgid "Operations"
+msgstr "ऑपरेशन"
+
+#: fission180/manufacture_core.py
+msgid "Order is outside_in or inside_out."
+msgstr "क्रम outside_in या inside_out होता है।"
+
+#: fission180/manufacture_core.py
+msgid "Origin (absolute)"
+msgstr "ओरिजिन (एब्सोल्यूट)"
+
+#: fission180/manufacture_core.py
+msgid "Outside In"
+msgstr "बाहर से अंदर"
+
+#: fission180/manufacture_core.py
+msgid "overall length"
+msgstr "कुल लंबाई"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Parallel"
+msgstr "पैरेलल"
+
+#: fission180/manufacture_core.py
+msgid "Part (X x Y x Z)"
+msgstr "पार्ट (X x Y x Z)"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Pencil"
+msgstr "पेंसिल"
+
+#: fission180/manufacture_core.py
+msgid "Pick a preset of your own first."
+msgstr "पहले अपना कोई प्रीसेट चुनें।"
+
+#: fission180/manufacture_core.py
+msgid "Pick a tool first (Tool tab > Select)."
+msgstr "पहले एक टूल चुनें (“टूल” टैब > “चुनें”)।"
+
+#: fission180/manufacture_core.py
+msgid "Pick a tool: Tool tab > Select."
+msgstr "एक टूल चुनें: “टूल” टैब > “चुनें”।"
+
+#: fission180/manufacture_core.py
+#: fission180/partdown/merge.py
+msgid "pitch"
+msgstr "पिच"
+
+#: fission180/manufacture_core.py
+msgid "Plunge"
+msgstr "प्लंज"
+
+#: fission180/manufacture_core.py
+msgid "Plunge (mm/min)"
+msgstr "प्लंज (mm/min)"
+
+#: fission180/manufacture_core.py
+msgid "Plywood and MDF"
+msgstr "प्लाईवुड और MDF"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Pocket Clearing"
+msgstr "पॉकेट क्लियरिंग"
+
+#: fission180/manufacture_core.py
+msgid "Pocket Faces"
+msgstr "पॉकेट के फ़ेस"
+
+#: fission180/manufacture_core.py
+msgid "Pocket Selection"
+msgstr "पॉकेट चयन"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+msgctxt "write the program for the machine"
+msgid "Post"
+msgstr "पोस्ट करें"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_setup_ui.py
+#: fission180/manufacture_ui.py
+msgid "Post Process"
+msgstr "पोस्ट प्रोसेस"
+
+#: fission180/manufacture_core.py
+msgctxt "ramp type: down along the contour"
+msgid "Profile"
+msgstr "प्रोफ़ाइल"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Radial"
+msgstr "रेडियल"
+
+#: fission180/manufacture_core.py
+msgid "Reaming - feed out"
+msgstr "रीमिंग - फ़ीड से बाहर"
+
+#: fission180/manufacture_core.py
+msgid "Rectangular"
+msgstr "रेक्टेंगुलर"
+
+#: fission180/manufacture_core.py
+msgid "refuses any program with more than one tool"
+msgstr "एक से ज़्यादा टूल वाला कोई भी प्रोग्राम स्वीकार नहीं करता"
+
+#: fission180/manufacture_core.py
+msgid "Relative size box"
+msgstr "रिलेटिव साइज़ बॉक्स"
+
+#: fission180/manufacture_core.py
+msgid "Relative size cylinder"
+msgstr "रिलेटिव साइज़ सिलिंडर"
+
+#: fission180/manufacture_core.py
+msgid "RepRapFirmware (Duet)"
+msgstr "RepRapFirmware (Duet)"
+
+#: fission180/manufacture_core.py
+msgid "RepRapFirmware cannot tap (no spindle-synchronised feed)"
+msgstr "RepRapFirmware टैपिंग नहीं कर सकता (स्पिंडल से सिंक्रोनाइज़्ड फ़ीड नहीं है)"
+
+#: fission180/manufacture_core.py
+msgid "Rest Machining source"
+msgstr "रेस्ट मशीनिंग का सोर्स"
+
+#: fission180/manufacture_core.py
+msgid "Retract Height"
+msgstr "रिट्रैक्ट की ऊँचाई"
+
+#: fission180/manufacture_core.py
+msgid "Retract height"
+msgstr "रिट्रैक्ट की ऊँचाई"
+
+#: fission180/manufacture_core.py
+msgctxt "right or left hand thread"
+msgid "right"
+msgstr "दायाँ"
+
+#: fission180/manufacture_core.py
+msgid "Right (conventional milling)"
+msgstr "दाएँ (कन्वेंशनल मिलिंग)"
+
+#: fission180/manufacture_core.py
+msgid "Round stock lies along X, Y or Z."
+msgstr "गोल स्टॉक X, Y या Z की दिशा में रखा होता है।"
+
+#: fission180/manufacture_core.py
+msgid "Router with a spindle"
+msgstr "स्पिंडल वाला राउटर"
+
+#: fission180/manufacture_core.py
+msgid "Save as Template..."
+msgstr "टेम्पलेट के रूप में सेव करें..."
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Scallop"
+msgstr "स्कैलप"
+
+#: fission180/manufacture_core.py
+msgid "Select X & Y axes"
+msgstr "X और Y एक्सिस चुनें"
+
+#: fission180/manufacture_core.py
+msgid "Select Z axis/plane & X axis"
+msgstr "Z एक्सिस/प्लेन और X एक्सिस चुनें"
+
+#: fission180/manufacture_core.py
+msgid "Select Z axis/plane & Y axis"
+msgstr "Z एक्सिस/प्लेन और Y एक्सिस चुनें"
+
+#: fission180/manufacture_core.py
+msgid "Selected contour(s)"
+msgstr "चुने हुए कंटूर"
+
+#: fission180/manufacture_core.py
+msgid "Selected point"
+msgstr "चुना हुआ पॉइंट"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_ui.py
+#: fission180/ribbon_config.py
+msgid "Setup Sheet"
+msgstr "सेटअप शीट"
+
+#: fission180/manufacture_core.py
+msgid "Setup Sheet - {setup}"
+msgstr "सेटअप शीट - {setup}"
+
+#: fission180/manufacture_core.py
+msgid "Setup Sheet: {setup}"
+msgstr "सेटअप शीट: {setup}"
+
+#: fission180/manufacture_core.py
+msgid "Setups"
+msgstr "सेटअप"
+
+#: fission180/manufacture_core.py
+msgid "shaft diameter"
+msgstr "शाफ़्ट का डायमीटर"
+
+#: fission180/manufacture_core.py
+msgid "shoulder length"
+msgstr "शोल्डर की लंबाई"
+
+#: fission180/manufacture_core.py
+msgid "Sideways Compensation is center, left or right."
+msgstr "“साइडवेज़ कंपेंसेशन” center, left या right होता है।"
+
+#: fission180/manufacture_core.py
+msgid "Silhouette"
+msgstr "सिलुएट"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Slot"
+msgstr "स्लॉट"
+
+#: fission180/manufacture_core.py
+msgid "Slot Selection"
+msgstr "स्लॉट चयन"
+
+#: fission180/manufacture_core.py
+msgid "Small engraver"
+msgstr "छोटी एनग्रेविंग मशीन"
+
+#: fission180/manufacture_core.py
+msgid "Small milling machine"
+msgstr "छोटी मिलिंग मशीन"
+
+#: fission180/manufacture_core.py
+msgid "Smoothieboard controllers"
+msgstr "Smoothieboard कंट्रोलर"
+
+#: fission180/manufacture_core.py
+msgid "Smoothieware cannot tap (no spindle-synchronised feed)"
+msgstr "Smoothieware टैपिंग नहीं कर सकता (स्पिंडल से सिंक्रोनाइज़्ड फ़ीड नहीं है)"
+
+#: fission180/manufacture_core.py
+msgid "Softwood"
+msgstr "सॉफ़्टवुड"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "Spindle (rpm)"
+msgstr "स्पिंडल (rpm)"
+
+#: fission180/manufacture_core.py
+msgid "Split File is none or tool."
+msgstr "“फ़ाइल बाँटें” का मान none या tool होता है।"
+
+#: fission180/manufacture_core.py
+msgid "Spot drill"
+msgstr "स्पॉट ड्रिल"
+
+#: fission180/manufacture_core.py
+msgid "State"
+msgstr "स्थिति"
+
+#: fission180/manufacture_core.py
+msgid "Steep and Shallow"
+msgstr "स्टीप और शैलो"
+
+#: fission180/manufacture_core.py
+msgid "Stepdown (mm)"
+msgstr "स्टेपडाउन (mm)"
+
+#: fission180/manufacture_core.py
+msgid "Stepover (mm)"
+msgstr "स्टेपओवर (mm)"
+
+#: fission180/manufacture_core.py
+msgid "Stock (X x Y x Z)"
+msgstr "स्टॉक (X x Y x Z)"
+
+#: fission180/manufacture_core.py
+msgid "Stock bottom"
+msgstr "स्टॉक का बॉटम"
+
+#: fission180/manufacture_core.py
+msgid "Stock box point"
+msgstr "स्टॉक बॉक्स का पॉइंट"
+
+#: fission180/manufacture_core.py
+msgid "Stock Contours"
+msgstr "स्टॉक कंटूर"
+
+#: fission180/manufacture_core.py
+msgid "Stock top"
+msgstr "स्टॉक का टॉप"
+
+#: fission180/manufacture_core.py
+msgid "Strategy"
+msgstr "स्ट्रैटेजी"
+
+#: fission180/manufacture_core.py
+msgid "Suppressed: left out of Generate, Simulate and Post Process"
+msgstr "सप्रेस किया हुआ: “जनरेट करें”, “सिमुलेट करें” और “पोस्ट प्रोसेस” में छोड़ दिया जाता है"
+
+#: fission180/manufacture_core.py
+msgid "Tab positions are a list of points [x, y, z]."
+msgstr "टैब पोज़ीशन पॉइंट की एक सूची है: [x, y, z]।"
+
+#: fission180/manufacture_core.py
+msgid "Tabs hold a part that is cut free all the way round: untick Tabs, a picked sketch curve does not close."
+msgstr "टैब ऐसे पार्ट को पकड़े रखते हैं जो चारों ओर से कटकर अलग होता है: “टैब” से टिक हटाएँ, क्योंकि चुना गया एक स्केच कर्व बंद नहीं है।"
+
+#: fission180/manufacture_core.py
+msgctxt "the cutting tool that makes threads"
+msgid "Tap"
+msgstr "टैप"
+
+#: fission180/manufacture_core.py
+msgid "taper angle"
+msgstr "टेपर कोण"
+
+#: fission180/manufacture_core.py
+msgid "Tapping"
+msgstr "टैपिंग"
+
+#: fission180/manufacture_core.py
+msgid "Tapping needs a tap: pick one in the Tool tab (a Tool Library tap)."
+msgstr "टैपिंग के लिए टैप चाहिए: “टूल” टैब में एक चुनें (टूल लाइब्रेरी का टैप)।"
+
+#: fission180/manufacture_core.py
+msgid "That is not a tool file."
+msgstr "वह टूल फ़ाइल नहीं है।"
+
+#: fission180/manufacture_core.py
+msgid "That stock mode has no box of its own."
+msgstr "उस स्टॉक मोड का अपना बॉक्स नहीं है।"
+
+#: fission180/manufacture_core.py
+msgid "That stock mode is not in Fission 180. {reason}"
+msgstr "वह स्टॉक मोड Fission 180 में नहीं है। {reason}"
+
+#: fission180/manufacture_core.py
+msgid "That tool file's parameters are not readable."
+msgstr "उस टूल फ़ाइल के पैरामीटर पढ़े नहीं जा सकते।"
+
+#: fission180/manufacture_core.py
+msgid "The Angular Step is between 0.05 and 90 degrees (Passes tab)."
+msgstr "“एंगुलर स्टेप” 0.05 और 90 डिग्री के बीच होता है (“पास” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "The Bitangency Angle is between 1 and 90 degrees (Passes tab)."
+msgstr "“बाइटैंजेंसी कोण” 1 से 90 डिग्री के बीच होता है (“पास” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "The Break-Through Depth cannot be less than 0."
+msgstr "“ब्रेक-थ्रू की गहराई” 0 से कम नहीं हो सकती।"
+
+#: fission180/manufacture_core.py
+msgid "The center is one point [x, y, z]."
+msgstr "सेंटर एक ही पॉइंट है: [x, y, z]।"
+
+#: fission180/manufacture_core.py
+msgid "The Chamfer Tip Offset cannot be less than 0."
+msgstr "“चैम्फ़र की नोक का ऑफ़सेट” 0 से कम नहीं हो सकता।"
+
+#: fission180/manufacture_core.py
+msgid "The Chamfer Width must be more than 0."
+msgstr "“चैम्फ़र की चौड़ाई” 0 से ज़्यादा होनी चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "The corner radius must be between 0 and half the diameter."
+msgstr "कॉर्नर रेडियस 0 और आधे डायमीटर के बीच होना चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "The Corner Radius of the tool before is between 0 and half its diameter ({radius} mm; a ball end mill's)."
+msgstr "पिछले टूल का “कॉर्नर रेडियस” 0 और उसके आधे डायमीटर ({radius} mm; बॉल एंड मिल का) के बीच होता है।"
+
+#: fission180/manufacture_core.py
+msgid "The Cusp Height is between 0 and the tool's corner radius ({radius} mm)."
+msgstr "“कस्प की ऊँचाई” 0 और टूल के कॉर्नर रेडियस ({radius} mm) के बीच होती है।"
+
+#: fission180/manufacture_core.py
+msgid "The cut direction is climb or conventional."
+msgstr "काटने की दिशा climb या conventional होती है।"
+
+#: fission180/manufacture_core.py
+msgid "The cutting and plunge feedrates must be more than 0."
+msgstr "कटिंग और प्लंज फ़ीड रेट 0 से ज़्यादा होने चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "The design: click an eye to show a body, or a sketch whose curves you want to machine"
+msgstr "डिज़ाइन: बॉडी दिखाने के लिए, या वह स्केच दिखाने के लिए जिसके कर्व की मशीनिंग करनी है, आँख के निशान पर क्लिक करें"
+
+#: fission180/manufacture_core.py
+msgid "The distance between tabs must be more than a tab's width."
+msgstr "टैब के बीच की दूरी एक टैब की चौड़ाई से ज़्यादा होनी चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "The Dwelling Period cannot be less than 0 seconds."
+msgstr "“रुकने का समय” 0 सेकंड से कम नहीं हो सकता।"
+
+#: fission180/manufacture_core.py
+msgid "The Finishing Stepover is between 0 and the tool's diameter ({diameter} mm)."
+msgstr "“फ़िनिशिंग स्टेपओवर” 0 और टूल के डायमीटर ({diameter} mm) के बीच होता है।"
+
+#: fission180/manufacture_core.py
+msgid "The flute length must be more than 0."
+msgstr "फ़्लूट की लंबाई 0 से ज़्यादा होनी चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "The Helical Ramp Diameter cannot be less than 0 (0: no limit)."
+msgstr "“हेलिकल रैंप का डायमीटर” 0 से कम नहीं हो सकता (0: कोई सीमा नहीं)।"
+
+#: fission180/manufacture_core.py
+msgid "The Helical Ramp Diameter must be more than 0 (Linking tab)."
+msgstr "“हेलिकल रैंप का डायमीटर” 0 से ज़्यादा होना चाहिए (“लिंकिंग” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "The Inner and the Outer Limit cannot be less than 0 (Passes tab)."
+msgstr "“भीतरी सीमा” और “बाहरी सीमा” 0 से कम नहीं हो सकतीं (“पास” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "The Lead Radius must be more than 0."
+msgstr "“लीड रेडियस” 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "The Lead Sweep is between 1 and 180 degrees."
+msgstr "“लीड स्वीप” 1 से 180 डिग्री के बीच होता है।"
+
+#: fission180/manufacture_core.py
+msgid "The Lead-In Feedrate must be more than 0."
+msgstr "“लीड-इन फ़ीड रेट” 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "The Linear Lead-In Distance cannot be less than 0."
+msgstr "“लीनियर लीड-इन दूरी” 0 से कम नहीं हो सकती।"
+
+#: fission180/manufacture_core.py
+msgid "The machine's fastest spindle speed is less than its slowest."
+msgstr "मशीन की सबसे तेज़ स्पिंडल स्पीड उसकी सबसे धीमी स्पीड से कम है।"
+
+#: fission180/manufacture_core.py
+msgid "The maximum stepdown must be more than 0."
+msgstr "अधिकतम स्टेपडाउन 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "The model sticks out of the stock by {over} mm at the bottom."
+msgstr "मॉडल नीचे की ओर स्टॉक से {over} mm बाहर निकला हुआ है।"
+
+#: fission180/manufacture_core.py
+msgid "The model sticks out of the stock by {over} mm at the top."
+msgstr "मॉडल ऊपर की ओर स्टॉक से {over} mm बाहर निकला हुआ है।"
+
+#: fission180/manufacture_core.py
+msgid "The model sticks out of the stock by {over} mm at {side}."
+msgstr "मॉडल इस तरफ़ स्टॉक से {over} mm बाहर निकला हुआ है: {side}।"
+
+#: fission180/manufacture_core.py
+msgid "The neck of a thread mill must be thinner than its diameter."
+msgstr "थ्रेड मिल का नेक उसके डायमीटर से पतला होना चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "The number of finishing passes cannot be less than 0."
+msgstr "फ़िनिशिंग पास की संख्या 0 से कम नहीं हो सकती।"
+
+#: fission180/manufacture_core.py
+msgid "The Number of Passes is between 1 and {most}."
+msgstr "“पास की संख्या” 1 और {most} के बीच होती है।"
+
+#: fission180/manufacture_core.py
+msgid "The Number of Stepovers is between 0 and 20 (Passes tab)."
+msgstr "“स्टेपओवर की संख्या” 0 से 20 के बीच होती है (“पास” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "The Number of Threads is between 2 and {most}."
+msgstr "“थ्रेड की संख्या” 2 और {most} के बीच होती है।"
+
+#: fission180/manufacture_core.py
+msgid "The Optimal Load is between 0 and the tool's diameter ({diameter} mm)."
+msgstr "“ऑप्टिमल लोड” 0 और टूल के डायमीटर ({diameter} mm) के बीच होता है।"
+
+#: fission180/manufacture_core.py
+msgid "The Outer Limit must be bigger than the Inner Limit (Passes tab)."
+msgstr "“बाहरी सीमा” “भीतरी सीमा” से बड़ी होनी चाहिए (“पास” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "The overall length is shorter than the flute length."
+msgstr "कुल लंबाई फ़्लूट की लंबाई से कम है।"
+
+#: fission180/manufacture_core.py
+msgid "The Overthickness is between 0 and {most} mm (Passes tab)."
+msgstr "“अतिरिक्त मोटाई” 0 से {most} mm के बीच होती है (“पास” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "The Pass Extension cannot be less than 0: the stock's edge would be left."
+msgstr "“पास का एक्सटेंशन” 0 से कम नहीं हो सकता: स्टॉक का किनारा छूट जाएगा।"
+
+#: fission180/manufacture_core.py
+msgid "The Pecking Depth must be more than 0."
+msgstr "“पेकिंग की गहराई” 0 से ज़्यादा होनी चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "The Pitch (how far down each turn) must be more than 0."
+msgstr "“पिच” (हर चक्कर में कितना नीचे) 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "The pitch and the tip width cannot be less than 0."
+msgstr "नोक की चौड़ाई और पिच 0 से कम नहीं हो सकते।"
+
+#: fission180/manufacture_core.py
+msgid "The program goes down to Z {z}, below the lowest height asked for ({lowest})."
+msgstr "प्रोग्राम Z {z} तक नीचे जाता है, जो माँगी गई सबसे कम ऊँचाई ({lowest}) से नीचे है।"
+
+#: fission180/manufacture_core.py
+msgid "The program has no end word (M2 or M30); some controllers want one."
+msgstr "प्रोग्राम में समाप्ति का कोड (M2 या M30) नहीं है; कुछ कंट्रोलर को इसकी ज़रूरत होती है।"
+
+#: fission180/manufacture_core.py
+msgid "The program has no moves."
+msgstr "प्रोग्राम में कोई मूव नहीं है।"
+
+#: fission180/manufacture_core.py
+msgid "The program is in {units} but {wanted} was asked for."
+msgstr "प्रोग्राम {units} में है, जबकि {wanted} माँगा गया था।"
+
+#: fission180/manufacture_core.py
+msgid "The program moves outside the area asked for: X {x_from} to {x_to}, Y {y_from} to {y_to}."
+msgstr "प्रोग्राम माँगे गए एरिया से बाहर जाता है: X {x_from} से {x_to}, Y {y_from} से {y_to}।"
+
+#: fission180/manufacture_core.py
+msgid "The Ramp Feedrate must be more than 0."
+msgstr "“रैंप फ़ीड रेट” 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "The Ramping Angle is between 0.5 and 89 degrees (Linking tab)."
+msgstr "“रैंप कोण” 0.5 से 89 डिग्री के बीच होता है (“लिंकिंग” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "The spindle is never stopped (M5) at the end."
+msgstr "अंत में स्पिंडल बंद नहीं की जाती (M5)।"
+
+#: fission180/manufacture_core.py
+msgid "The spindle speed ({speed} rpm) is less than the setup's machine can run ({least} rpm)."
+msgstr "स्पिंडल स्पीड ({speed} rpm) सेटअप की मशीन की न्यूनतम स्पीड ({least} rpm) से कम है।"
+
+#: fission180/manufacture_core.py
+msgid "The spindle speed ({speed} rpm) is more than the setup's machine reaches ({most} rpm)."
+msgstr "स्पिंडल स्पीड ({speed} rpm) सेटअप की मशीन की अधिकतम स्पीड ({most} rpm) से ज़्यादा है।"
+
+#: fission180/manufacture_core.py
+msgid "The spindle speed and the feedrates must be more than 0."
+msgstr "स्पिंडल स्पीड और फ़ीड रेट 0 से ज़्यादा होने चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "The spindle speed must be more than 0."
+msgstr "स्पिंडल स्पीड 0 से ज़्यादा होनी चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "The Stepover cannot be less than 0."
+msgstr "“स्टेपओवर” 0 से कम नहीं हो सकता।"
+
+#: fission180/manufacture_core.py
+msgid "The Stepover is between 0 and the tool's diameter ({diameter} mm)."
+msgstr "“स्टेपओवर” 0 और टूल के डायमीटर ({diameter} mm) के बीच होता है।"
+
+#: fission180/manufacture_core.py
+msgid "The stepover is between 0 and the tool's diameter ({diameter} mm)."
+msgstr "स्टेपओवर 0 और टूल के डायमीटर ({diameter} mm) के बीच होता है।"
+
+#: fission180/manufacture_core.py
+msgid "The stock offsets leave no stock: make them less negative."
+msgstr "स्टॉक के ऑफ़सेट से कोई स्टॉक नहीं बचता: उन्हें कम नेगेटिव रखें।"
+
+#: fission180/manufacture_core.py
+msgid "The stock's depth must be more than 0."
+msgstr "स्टॉक की गहराई 0 से ज़्यादा होनी चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "The stock's diameter must be more than 0."
+msgstr "स्टॉक का डायमीटर 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "The stock's height must be more than 0."
+msgstr "स्टॉक की ऊँचाई 0 से ज़्यादा होनी चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "The stock's width must be more than 0."
+msgstr "स्टॉक की चौड़ाई 0 से ज़्यादा होनी चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "The tap has no pitch: give it one in the Tool Library (Cutter tab)."
+msgstr "टैप का पिच तय नहीं है: टूल लाइब्रेरी में पिच लिखें (“कटर” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "The taper angle is between 5 and 85 degrees."
+msgstr "टेपर कोण 5 और 85 डिग्री के बीच होता है।"
+
+#: fission180/manufacture_core.py
+msgid "The tip angle is between 30 and 180 degrees."
+msgstr "नोक का कोण 30 और 180 डिग्री के बीच होता है।"
+
+#: fission180/manufacture_core.py
+msgid "The tip diameter must be smaller than the diameter."
+msgstr "नोक का डायमीटर टूल के डायमीटर से कम होना चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "The Tolerance is between {least} and {most} mm."
+msgstr "“टॉलरेंस” {least} से {most} mm के बीच होता है।"
+
+#: fission180/manufacture_core.py
+msgid "The tool number and the number of flutes are whole numbers."
+msgstr "टूल नंबर और फ़्लूट की संख्या पूर्णांक होते हैं।"
+
+#: fission180/manufacture_core.py
+msgid "The tool number is between 0 and 9999."
+msgstr "टूल नंबर 0 और 9999 के बीच होता है।"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "The tool's own"
+msgstr "टूल का अपना"
+
+#: fission180/manufacture_core.py
+msgid "The toolpath is up to date"
+msgstr "टूलपाथ अप-टू-डेट है"
+
+#: fission180/manufacture_core.py
+msgid "The unit is mm or in."
+msgstr "यूनिट mm या in होती है।"
+
+#: fission180/manufacture_core.py
+msgid "The units (line {line}) are set after the first move (line {first})."
+msgstr "यूनिट (लाइन {line}) पहले मूव (लाइन {first}) के बाद तय की गई है।"
+
+#: fission180/manufacture_core.py
+msgid "The X and Y picks point the same way: pick two different directions."
+msgstr "X और Y के लिए चुनी गई चीज़ें एक ही दिशा में हैं: दो अलग दिशाएँ चुनें।"
+
+#: fission180/manufacture_core.py
+msgid "The X direction is along Z: pick another edge."
+msgstr "X दिशा Z की ही दिशा में है: दूसरी एज चुनें।"
+
+#: fission180/manufacture_core.py
+msgid "The X pick is along Z: pick an edge across it."
+msgstr "X के लिए चुनी गई चीज़ Z की दिशा में है: Z के आड़े जाने वाली एज चुनें।"
+
+#: fission180/manufacture_core.py
+msgid "The Y pick is along Z: pick an edge across it."
+msgstr "Y के लिए चुनी गई चीज़ Z की दिशा में है: Z के आड़े जाने वाली एज चुनें।"
+
+#: fission180/manufacture_core.py
+msgid "The Z pick has no direction."
+msgstr "Z के लिए चुनी गई चीज़ की कोई दिशा नहीं है।"
+
+#: fission180/manufacture_core.py
+msgid "The {heights} is inside the stock (its top is at {top} mm): the tool goes there at rapid speed and can break, unless an operation before took that material away. Raise it over the stock (Heights tab)."
+msgid_plural "The {heights} are inside the stock (its top is at {top} mm): the tool goes there at rapid speed and can break, unless an operation before took that material away. Raise them over the stock (Heights tab)."
+msgstr[0] "{heights} स्टॉक के अंदर है (उसका टॉप {top} mm पर है): टूल वहाँ रैपिड स्पीड पर जाता है और टूट सकता है, अगर पहले के किसी ऑपरेशन ने वह मटीरियल न हटाया हो। इसे स्टॉक से ऊपर रखें (“ऊँचाइयाँ” टैब)।"
+msgstr[1] "{heights} स्टॉक के अंदर हैं (उसका टॉप {top} mm पर है): टूल वहाँ रैपिड स्पीड पर जाता है और टूट सकता है, अगर पहले के किसी ऑपरेशन ने वह मटीरियल न हटाया हो। इन्हें स्टॉक से ऊपर रखें (“ऊँचाइयाँ” टैब)।"
+
+#: fission180/manufacture_core.py
+msgid "the {tool} ({operations})"
+msgstr "{tool} ({operations})"
+
+#: fission180/manufacture_core.py
+msgid "this post processor was not checked with tapping"
+msgstr "इस पोस्ट प्रोसेसर की जाँच टैपिंग के साथ नहीं की गई है"
+
+#: fission180/manufacture_core.py
+msgid "This strategy needs the OpenCAMLib library, which this FreeCAD build does not include."
+msgstr "इस स्ट्रैटेजी के लिए OpenCAMLib लाइब्रेरी चाहिए, जो FreeCAD के इस बिल्ड में नहीं है।"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "This tool has a preset called {name} already."
+msgstr "इस टूल में “{name}” नाम का प्रीसेट पहले से है।"
+
+#: fission180/manufacture_core.py
+msgid "This tool has no preset {name}."
+msgstr "इस टूल में “{name}” नाम का कोई प्रीसेट नहीं है।"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Thread"
+msgstr "थ्रेड"
+
+#: fission180/manufacture_core.py
+msgid "Thread mill"
+msgstr "थ्रेड मिल"
+
+#: fission180/manufacture_core.py
+msgid "tip angle"
+msgstr "नोक का कोण"
+
+#: fission180/manufacture_core.py
+msgid "tip diameter"
+msgstr "नोक का डायमीटर"
+
+#: fission180/manufacture_core.py
+msgid "tip width"
+msgstr "नोक की चौड़ाई"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_op_ui.py
+msgid "Tool"
+msgstr "टूल"
+
+#: fission180/manufacture_core.py
+msgid "Tool Center On It"
+msgstr "टूल का सेंटर उस पर"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_op_ui.py
+msgid "Tool Containment"
+msgstr "टूल की सीमा"
+
+#: fission180/manufacture_core.py
+msgid "Tool Inside"
+msgstr "टूल अंदर"
+
+#: fission180/manufacture_core.py
+msgid "Tool Outside"
+msgstr "टूल बाहर"
+
+#: fission180/manufacture_core.py
+msgid "Tools"
+msgstr "टूल"
+
+#: fission180/manufacture_core.py
+msgid "Top Height"
+msgstr "टॉप की ऊँचाई"
+
+#: fission180/manufacture_core.py
+msgid "Top height"
+msgstr "टॉप की ऊँचाई"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Trace"
+msgstr "ट्रेस"
+
+#: fission180/manufacture_core.py
+msgid "Triangular"
+msgstr "तिकोना"
+
+#: fission180/manufacture_core.py
+msgid "Turning is not in Fission 180: FreeCAD has no lathe engine."
+msgstr "Fission 180 में टर्निंग नहीं है: FreeCAD में लेथ का इंजन नहीं है।"
+
+#: fission180/manufacture_core.py
+msgid "Turning or mill/turn"
+msgstr "टर्निंग या मिल/टर्न"
+
+#: fission180/manufacture_core.py
+msgid "type"
+msgstr "प्रकार"
+
+#: fission180/manufacture_core.py
+msgid "T{number} is {tools}: give each its own number (Tool Library > Edit > Post Processor)."
+msgstr "T{number} एक साथ इनका नंबर है: {tools}। हर एक को उसका अपना नंबर दें (टूल लाइब्रेरी > एडिट करें > पोस्ट प्रोसेसर)।"
+
+#: fission180/manufacture_core.py
+msgid "Unknown compensation type {name}."
+msgstr "कंपेंसेशन का अज्ञात प्रकार: {name}।"
+
+#: fission180/manufacture_core.py
+msgid "Unknown drilling cycle {name}."
+msgstr "अज्ञात ड्रिलिंग साइकिल: {name}।"
+
+#: fission180/manufacture_core.py
+msgid "Unknown machine {name}."
+msgstr "अज्ञात मशीन: {name}।"
+
+#: fission180/manufacture_core.py
+msgid "Unknown operation {name}."
+msgstr "अज्ञात ऑपरेशन: {name}।"
+
+#: fission180/manufacture_core.py
+msgid "Unknown orientation {name}."
+msgstr "अज्ञात ओरिएंटेशन: {name}।"
+
+#: fission180/manufacture_core.py
+msgid "Unknown origin {name}."
+msgstr "अज्ञात ओरिजिन: {name}।"
+
+#: fission180/manufacture_core.py
+msgid "Unknown preset {name}."
+msgstr "अज्ञात प्रीसेट “{name}”।"
+
+#: fission180/manufacture_core.py
+msgid "Unknown ramp type {name}."
+msgstr "रैंप का अज्ञात प्रकार: {name}।"
+
+#: fission180/manufacture_core.py
+msgid "Unknown stock mode {name}."
+msgstr "अज्ञात स्टॉक मोड: {name}।"
+
+#: fission180/manufacture_core.py
+msgid "Unknown tab positioning {name}."
+msgstr "टैब पोज़ीशन का अज्ञात तरीका: {name}।"
+
+#: fission180/manufacture_core.py
+msgid "Unknown tool type {name}."
+msgstr "टूल का अज्ञात प्रकार: {name}।"
+
+#: fission180/manufacture_core.py
+msgid "Unknown {option} {name}: {choices}."
+msgstr "{option}: अज्ञात मान “{name}”। विकल्प: {choices}।"
+
+#: fission180/manufacture_core.py
+msgid "V-Carve needs a chamfer mill (a V bit): pick one on the Tool tab, or untick V-Carve (Passes tab) to follow the lines with this tool."
+msgstr "V-कार्व के लिए चैम्फ़र मिल (V बिट) चाहिए: “टूल” टैब पर एक चुनें, या इसी टूल से लाइनों पर चलने के लिए “V-कार्व” से टिक हटाएँ (“पास” टैब)।"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_leads.py
+msgctxt "cutter compensation type"
+msgid "Wear"
+msgstr "वियर"
+
+#: fission180/manufacture_core.py
+msgid "Work coordinate system"
+msgstr "वर्क कोऑर्डिनेट सिस्टम"
+
+#: fission180/manufacture_core.py
+msgid "writes an empty program"
+msgstr "खाली प्रोग्राम लिखता है"
+
+#: fission180/manufacture_core.py
+msgid "Zig-zag"
+msgstr "ज़िग-ज़ैग"
+
+#: fission180/manufacture_core.py
+msgid "{cycle} is not in Fission 180 yet: {reason}"
+msgstr "“{cycle}” अभी Fission 180 में नहीं है: {reason}"
+
+#: fission180/manufacture_core.py
+msgid "{field} is a whole number."
+msgstr "“{field}” पूर्णांक होना चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "{field} needs a number."
+msgstr "“{field}” के लिए एक संख्या चाहिए।"
+
+#: fission180/manufacture_core.py
+msgid "{group} is a group of options."
+msgstr "“{group}” विकल्पों का एक ग्रुप है।"
+
+#: fission180/manufacture_core.py
+msgid "{heights} are measured from each other in a circle: measure one from the stock or the model."
+msgstr "{heights} घूम-फिरकर एक-दूसरे से ही मापी जाती हैं: उनमें से एक को स्टॉक या मॉडल से मापें।"
+
+#: fission180/manufacture_core.py
+msgid "{height} cannot be measured from itself."
+msgstr "“{height}” को उसी से नहीं मापा जा सकता।"
+
+#: fission180/manufacture_core.py
+msgid "{height} cannot be measured from {name}."
+msgstr "“{height}” को “{name}” से नहीं मापा जा सकता।"
+
+#: fission180/manufacture_core.py
+msgid "{height}: unknown reference {name}."
+msgstr "{height}: अज्ञात रेफ़रेंस “{name}”।"
+
+#: fission180/manufacture_core.py
+msgid "{name} is one of Fission 180's own presets: choose another name."
+msgstr "“{name}” Fission 180 का अपना प्रीसेट है: दूसरा नाम चुनें।"
+
+#: fission180/manufacture_core.py
+msgid "{operation} cannot cut with a {tool}: pick a {tools}."
+msgstr "“{operation}” में यह टूल नहीं चल सकता: {tool}। इनमें से चुनें: {tools}।"
+
+#: fission180/manufacture_core.py
+msgid "{operation} has no engine yet."
+msgstr "“{operation}” के लिए अभी कोई इंजन नहीं है।"
+
+#: fission180/manufacture_core.py
+msgid "{operation} is not in Fission 180. {reason}"
+msgstr "“{operation}” Fission 180 में नहीं है। {reason}"
+
+#: fission180/manufacture_core.py
+msgid "{operation} with {tool}, {speed} rpm, {feed} mm/min"
+msgstr "{operation}, टूल {tool}, {speed} rpm, {feed} mm/min"
+
+#: fission180/manufacture_core.py
+msgid "{operation}: no tool yet"
+msgstr "{operation}: अभी कोई टूल नहीं"
+
+#: fission180/manufacture_core.py
+msgid "{thread} tap"
+msgstr "{thread} टैप"
+
+#: fission180/manufacture_core.py
+msgid "{upper} ({upper_z} mm) is below {lower} ({lower_z} mm): raise it."
+msgstr "“{upper}” ({upper_z} mm) “{lower}” ({lower_z} mm) से नीचे है: इसे ऊपर करें।"
+
+#: fission180/manufacture_curves.py
+msgid "One of the picked curves makes no closed loop, and {operation} needs the area inside one: close it in the sketch, or follow it with Trace."
+msgid_plural "{n} of the picked curves make no closed loop, and {operation} needs the area inside one: close it in the sketch, or follow it with Trace."
+msgstr[0] "चुने गए कर्व में से एक बंद लूप नहीं बनाता, और “{operation}” को लूप के अंदर का एरिया चाहिए: स्केच में उसे बंद करें, या “ट्रेस” से उस पर चलें।"
+msgstr[1] "चुने गए कर्व में से {n} बंद लूप नहीं बनाते, और “{operation}” को लूप के अंदर का एरिया चाहिए: स्केच में उन्हें बंद करें, या “ट्रेस” से उन पर चलें।"
+
+#: fission180/manufacture_curves.py
+msgid "{operation} goes up or down along the picked edges, and Sideways Compensation is for level ones: set it to Center (Passes tab), or pick edges at one height."
+msgstr "“{operation}” चुनी गई एज के साथ ऊपर या नीचे जाता है, और “साइडवेज़ कंपेंसेशन” समान ऊँचाई वाली एज के लिए है: उसे “सेंटर” पर सेट करें (“पास” टैब), या एक ही ऊँचाई की एज चुनें।"
+
+#: fission180/manufacture_curves.py
+msgid "{sketch} does not lie level in this setup (at right angles to the tool), so {operation} cannot follow it: turn the setup (Setup > Orientation), or draw the curves on a level plane."
+msgstr "“{sketch}” इस सेटअप में हॉरिज़ॉन्टल (टूल से 90° पर) नहीं है, इसलिए “{operation}” उस पर नहीं चल सकता: सेटअप को घुमाएँ (सेटअप > ओरिएंटेशन), या कर्व को हॉरिज़ॉन्टल प्लेन पर बनाएँ।"
+
+#: fission180/manufacture_engine.py
+msgid "FreeCAD has no post processor named {post}"
+msgstr "FreeCAD में “{post}” नाम का कोई पोस्ट प्रोसेसर नहीं है"
+
+#: fission180/manufacture_engine.py
+msgid "FreeCAD's CAM could not compute it"
+msgstr "FreeCAD का CAM इसकी गणना नहीं कर सका"
+
+#: fission180/manufacture_engine.py
+msgid "FreeCAD's {post} post processor refused its options ({options})."
+msgstr "FreeCAD के पोस्ट प्रोसेसर “{post}” ने अपने विकल्प स्वीकार नहीं किए ({options})।"
+
+#: fission180/manufacture_engine.py
+msgid "no tab position was given"
+msgstr "कोई टैब पोज़ीशन नहीं दी गई"
+
+#: fission180/manufacture_engine.py
+msgid "no toolpath came out for this selection"
+msgstr "इस चयन से कोई टूलपाथ नहीं बना"
+
+#: fission180/manufacture_engine.py
+msgid "tab position {number} is not on this contour (it is {distance} mm from the toolpath): click on the contour's edge"
+msgstr "टैब पोज़ीशन {number} इस कंटूर पर नहीं है (टूलपाथ से {distance} mm दूर है): कंटूर की एज पर क्लिक करें"
+
+#: fission180/manufacture_engine.py
+msgid "the post processor wrote nothing"
+msgstr "पोस्ट प्रोसेसर ने कुछ नहीं लिखा"
+
+#: fission180/manufacture_engine.py
+msgid "the tabs could not be placed on this contour ({error})"
+msgstr "इस कंटूर पर टैब नहीं रखे जा सके ({error})"
+
+#: fission180/manufacture_engine.py
+msgid "{count} of the tabs overlap another tab or the start of the cut: put them further apart"
+msgstr "{count} टैब किसी दूसरे टैब या कट की शुरुआत पर चढ़ रहे हैं: उन्हें और दूर-दूर रखें"
+
+#: fission180/manufacture_engine.py
+msgid "{pick} is not on the model any more"
+msgstr "“{pick}” अब मॉडल पर नहीं है"
+
+#: fission180/manufacture_leads.py
+msgid "a corner of the contour could not be found again"
+msgstr "कंटूर का एक कोना दोबारा नहीं मिला"
+
+#: fission180/manufacture_leads.py
+msgid "a curve of the contour is tighter than the tool: In control cannot be written for it"
+msgstr "कंटूर का एक कर्व टूल से ज़्यादा तंग है: उसके लिए “कंट्रोल में” नहीं लिखा जा सकता"
+
+#: fission180/manufacture_leads.py
+msgid "A pass that does not close has no lead-in or lead-out."
+msgstr "जो पास बंद नहीं होता, उसमें लीड-इन या लीड-आउट नहीं होता।"
+
+#: fission180/manufacture_leads.py
+msgid "compensation {type} needs a Linear Lead-In Distance (Linking tab): the machine turns it on along a straight move"
+msgstr "कंपेंसेशन “{type}” के लिए “लीनियर लीड-इन दूरी” चाहिए (“लिंकिंग” टैब): मशीन इसे सीधे मूव पर चालू करती है"
+
+#: fission180/manufacture_leads.py
+msgid "compensation {type} needs both the Lead-In and the Lead-Out (Linking tab): the machine turns it on along the lead-in and off along the lead-out"
+msgstr "कंपेंसेशन “{type}” के लिए लीड-इन और लीड-आउट दोनों चाहिए (“लिंकिंग” टैब): मशीन इसे लीड-इन पर चालू और लीड-आउट पर बंद करती है"
+
+#: fission180/manufacture_leads.py
+msgid "Cutter compensation turned on at line {line} is never turned off (G40)."
+msgstr "लाइन {line} पर चालू किया गया कटर कंपेंसेशन कहीं बंद नहीं किया जाता (G40)।"
+
+#: fission180/manufacture_leads.py
+msgid "FreeCAD's Centroid post processor leaves out the D register of G41 / G42"
+msgstr "FreeCAD का Centroid पोस्ट प्रोसेसर G41 / G42 का D रजिस्टर छोड़ देता है"
+
+#: fission180/manufacture_leads.py
+msgid "FreeCAD's Masso G3 post processor leaves out the D register of G41 / G42"
+msgstr "FreeCAD का Masso G3 पोस्ट प्रोसेसर G41 / G42 का D रजिस्टर छोड़ देता है"
+
+#: fission180/manufacture_leads.py
+msgid "Grbl has no cutter compensation (G41 / G42)"
+msgstr "Grbl में कटर कंपेंसेशन (G41 / G42) नहीं है"
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} changes the tool or ends the program with cutter compensation on."
+msgstr "लाइन {line} कटर कंपेंसेशन चालू रहते हुए टूल बदलती है या प्रोग्राम समाप्त करती है।"
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} drills with cutter compensation on."
+msgstr "लाइन {line} कटर कंपेंसेशन चालू रहते हुए ड्रिलिंग करती है।"
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} moves at rapid speed with cutter compensation on."
+msgstr "लाइन {line} कटर कंपेंसेशन चालू रहते हुए रैपिड स्पीड से मूव करती है।"
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} turns cutter compensation off without a straight move (G1) in X or Y."
+msgstr "लाइन {line} X या Y में सीधे मूव (G1) के बिना कटर कंपेंसेशन बंद करती है।"
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} turns cutter compensation on ({command}) without a D register."
+msgstr "लाइन {line} D रजिस्टर के बिना कटर कंपेंसेशन चालू करती है ({command})।"
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} turns cutter compensation on again before it was turned off (G40)."
+msgstr "लाइन {line} कटर कंपेंसेशन बंद होने (G40) से पहले उसे फिर से चालू करती है।"
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} turns cutter compensation on without a straight move (G1) in X or Y."
+msgstr "लाइन {line} X या Y में सीधे मूव (G1) के बिना कटर कंपेंसेशन चालू करती है।"
+
+#: fission180/manufacture_leads.py
+msgid "Marlin has no cutter compensation (G41 / G42)"
+msgstr "Marlin में कटर कंपेंसेशन (G41 / G42) नहीं है"
+
+#: fission180/manufacture_leads.py
+msgid "no contour pass was found to put the compensation on"
+msgstr "कंपेंसेशन लगाने के लिए कोई कंटूर पास नहीं मिला"
+
+#: fission180/manufacture_leads.py
+msgid "RepRapFirmware has no cutter compensation (G41 / G42)"
+msgstr "RepRapFirmware में कटर कंपेंसेशन (G41 / G42) नहीं है"
+
+#: fission180/manufacture_leads.py
+msgid "Smoothieware has no cutter compensation (G41 / G42)"
+msgstr "Smoothieware में कटर कंपेंसेशन (G41 / G42) नहीं है"
+
+#: fission180/manufacture_leads.py
+msgid "the contour does not close, and compensation {type} is for a closed one: use Compensation Type In computer (Passes tab)"
+msgstr "कंटूर बंद नहीं है, और कंपेंसेशन “{type}” बंद कंटूर के लिए है: “कंपेंसेशन का प्रकार” में “कंप्यूटर में” चुनें (“पास” टैब)"
+
+#: fission180/manufacture_leads.py
+msgid "the contour for the machine's compensation could not be checked against the toolpath; use compensation In computer"
+msgstr "मशीन के कंपेंसेशन वाले कंटूर का टूलपाथ से मिलान नहीं हो सका; कंपेंसेशन “कंप्यूटर में” इस्तेमाल करें"
+
+#: fission180/manufacture_leads.py
+msgid "the contour has a sharp corner beside a curve, which In control cannot be written for yet"
+msgstr "कंटूर में कर्व के बगल में एक तीखा कोना है, जिसके लिए “कंट्रोल में” अभी नहीं लिखा जा सकता"
+
+#: fission180/manufacture_leads.py
+msgid "The lead-in and lead-out do not fit beside this contour: they were left out."
+msgstr "लीड-इन और लीड-आउट इस कंटूर के बगल में नहीं समाते: उन्हें छोड़ दिया गया।"
+
+#: fission180/manufacture_leads.py
+msgid "the lead-in or lead-out does not fit beside this contour (Lead Radius {radius} mm, Linear {linear} mm): make them smaller, or use compensation In computer"
+msgstr "लीड-इन या लीड-आउट इस कंटूर के बगल में नहीं समाता (लीड रेडियस {radius} mm, लीनियर {linear} mm): उन्हें छोटा करें, या कंपेंसेशन “कंप्यूटर में” इस्तेमाल करें"
+
+#: fission180/manufacture_leads.py
+msgid "The leads were made smaller (radius {radius} mm) to fit beside this contour."
+msgstr "इस कंटूर के बगल में समाने के लिए लीड छोटी की गईं (रेडियस {radius} mm)।"
+
+#: fission180/manufacture_leads.py
+msgid "The leads were made smaller to fit beside this contour."
+msgstr "इस कंटूर के बगल में समाने के लिए लीड छोटी की गईं।"
+
+#: fission180/manufacture_leads.py
+msgid "The ramp does not fit beside this contour: the tool goes straight down there."
+msgstr "रैंप इस कंटूर के बगल में नहीं समाता: वहाँ टूल सीधे नीचे जाता है।"
+
+#: fission180/manufacture_leads.py
+msgid "this post processor was not checked with cutter compensation"
+msgstr "इस पोस्ट प्रोसेसर की कटर कंपेंसेशन के साथ जाँच नहीं हुई है"
+
+#: fission180/manufacture_leads.py
+msgid "two straight moves of the contour do not meet"
+msgstr "कंटूर के दो सीधे मूव आपस में नहीं मिलते"
+
+#: fission180/manufacture_ocl.py
+msgid "3D Parallel and 3D Contour cut with a flat, bull nose or ball end mill"
+msgstr "“3D पैरेलल” और “3D कंटूर” फ़्लैट, बुल नोज़ या बॉल एंड मिल से काटते हैं"
+
+#: fission180/manufacture_op_ui.py
+msgid "A straight move before the lead-in arc and after the lead-out arc (with compensation in the control the machine moves the tool out along it: at least the tool's radius)"
+msgstr "लीड-इन आर्क से पहले और लीड-आउट आर्क के बाद एक सीधा मूव (कंपेंसेशन कंट्रोल में हो तो मशीन इसी मूव में टूल को बाहर खिसकाती है: कम से कम टूल का रेडियस)"
+
+#: fission180/manufacture_op_ui.py
+msgid "Additional Offset"
+msgstr "अतिरिक्त ऑफ़सेट"
+
+#: fission180/manufacture_op_ui.py
+msgid "Angular Step"
+msgstr "एंगुलर स्टेप"
+
+#: fission180/manufacture_op_ui.py
+msgid "Axial Stock to Leave"
+msgstr "छोड़ा जाने वाला एक्सियल स्टॉक"
+
+#: fission180/manufacture_op_ui.py
+msgid "Bitangency Angle"
+msgstr "बाइटैंजेंसी कोण"
+
+#: fission180/manufacture_op_ui.py
+msgid "Both Ways"
+msgstr "दोनों दिशाओं में"
+
+#: fission180/manufacture_op_ui.py
+msgid "Boundary Selection"
+msgstr "बाउंड्री का चयन"
+
+#: fission180/manufacture_op_ui.py
+msgid "Break-Through Depth"
+msgstr "ब्रेक-थ्रू की गहराई"
+
+#: fission180/manufacture_op_ui.py
+msgid "Carve the areas inside the picked outlines with a chamfer mill: deep where they are wide, up to the surface in sharp corners. Off: the tip follows the lines at the Bottom Height"
+msgstr "चुनी गई आउटलाइन के अंदर के हिस्सों को चैम्फ़र मिल से तराशें: जहाँ वे चौड़े हैं वहाँ गहरा, तीखे कोनों में सतह तक। बंद: नोक “बॉटम की ऊँचाई” पर लाइनों के साथ चलती है"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/sketch_pattern_tool.py
+msgid "Center Point"
+msgstr "सेंटर पॉइंट"
+
+#: fission180/manufacture_op_ui.py
+msgid "Center: the tool's middle runs on the curve. Left or Right: the tool runs beside it, touching it, seen along the cut"
+msgstr "सेंटर: टूल का बीच कर्व पर चलता है। बाएँ या दाएँ: टूल कर्व को छूते हुए उसके बगल में चलता है, काटने की दिशा में देखते हुए"
+
+#: fission180/manufacture_op_ui.py
+msgid "Chamfer Tip Offset"
+msgstr "चैम्फ़र की नोक का ऑफ़सेट"
+
+#: fission180/manufacture_op_ui.py
+msgid "Chamfer Width"
+msgstr "चैम्फ़र की चौड़ाई"
+
+#: fission180/manufacture_op_ui.py
+msgid "Click on the contour"
+msgstr "कंटूर पर क्लिक करें"
+
+#: fission180/manufacture_op_ui.py
+msgid "Click on the picked contour where each tab goes; the X takes them all away"
+msgstr "चुने गए कंटूर पर जहाँ-जहाँ टैब चाहिए वहाँ क्लिक करें; X उन सबको हटा देता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "Click on the picked contour where the tool comes onto it (one place a contour); the X takes them all away. Without one, each pass starts in the middle of its longest straight side"
+msgstr "चुने गए कंटूर पर वहाँ क्लिक करें जहाँ टूल उस पर आता है (हर कंटूर पर एक जगह); X उन सबको हटा देता है। ऐसी जगह न हो, तो हर पास अपनी सबसे लंबी सीधी भुजा के बीच से शुरू होता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "Click where the middle of the passes is. On a circle or a round face: its center. The X goes back to the middle of the part"
+msgstr "जहाँ पास का सेंटर होना है वहाँ क्लिक करें। सर्कल या गोल फ़ेस पर: उसका सेंटर। X से यह वापस पार्ट के बीच में आ जाता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "Climb milling is the usual choice on a CNC machine"
+msgstr "CNC मशीन पर आम तौर पर क्लाइंब मिलिंग चुनी जाती है"
+
+#: fission180/manufacture_op_ui.py
+msgid "Come onto the contour along an arc"
+msgstr "आर्क में चलकर कंटूर पर आएँ"
+
+#: fission180/manufacture_op_ui.py
+msgid "Compensation Type"
+msgstr "कंपेंसेशन का प्रकार"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Coolant"
+msgstr "कूलेंट"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Corner Radius"
+msgstr "कॉर्नर रेडियस"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cross what is already cut without retracting (faster; watch the first run)"
+msgstr "पहले से कटे हिस्से को टूल ऊपर उठाए बिना पार करें (तेज़; पहली बार चलाते समय नज़र रखें)"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cusp Height"
+msgstr "कस्प की ऊँचाई"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cut down in several steps"
+msgstr "कई चरणों में नीचे तक काटें"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cut in both directions (zig-zag)"
+msgstr "दोनों दिशाओं में काटें (ज़िग-ज़ैग)"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cut on the other side of the picked contours"
+msgstr "चुने गए कंटूर की दूसरी तरफ़ काटें"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cut on the other side of the picked sketch curves"
+msgstr "चुने गए स्केच कर्व की दूसरी तरफ़ काटें"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Cutting Feedrate"
+msgstr "कटिंग फ़ीड रेट"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cycle Type"
+msgstr "साइकिल का प्रकार"
+
+#: fission180/manufacture_op_ui.py
+msgid "Do Multiple Threads"
+msgstr "कई थ्रेड बनाएँ"
+
+#: fission180/manufacture_op_ui.py
+msgid "Drill Tip Through Bottom"
+msgstr "ड्रिल की नोक बॉटम के पार"
+
+#: fission180/manufacture_op_ui.py
+msgid "Dwelling Period"
+msgstr "रुकने का समय"
+
+#: fission180/manufacture_op_ui.py
+msgid "Edges or sketch curves"
+msgstr "एज या स्केच कर्व"
+
+#: fission180/manufacture_op_ui.py
+msgid "Edit {operation}"
+msgstr "{operation} एडिट करें"
+
+#: fission180/manufacture_op_ui.py
+msgid "Entry Positions"
+msgstr "एंट्री की पोज़ीशन"
+
+#: fission180/manufacture_op_ui.py
+msgid "Every hole of the same diameter as a picked one is machined too"
+msgstr "चुने गए होल के समान डायमीटर वाले सभी होल की भी मशीनिंग होती है"
+
+#: fission180/manufacture_op_ui.py
+msgid "Extra passes along the contour, each closer"
+msgstr "कंटूर के साथ अतिरिक्त पास, हर एक ज़्यादा करीब"
+
+#: fission180/manufacture_op_ui.py
+msgid "Faces or sketch curves"
+msgstr "फ़ेस या स्केच कर्व"
+
+#: fission180/manufacture_op_ui.py
+msgid "Faces, edges or sketches"
+msgstr "फ़ेस, एज या स्केच"
+
+#: fission180/manufacture_op_ui.py
+msgid "Feed & Speed"
+msgstr "फ़ीड और स्पीड"
+
+#: fission180/manufacture_op_ui.py
+msgid "Finish Only at Final Depth"
+msgstr "सिर्फ़ अंतिम गहराई पर फ़िनिशिंग"
+
+#: fission180/manufacture_op_ui.py
+msgid "Finishing Stepover"
+msgstr "फ़िनिशिंग स्टेपओवर"
+
+#: fission180/manufacture_op_ui.py
+msgid "From one turn of the thread to the next"
+msgstr "थ्रेड के एक चक्कर से अगले चक्कर तक"
+
+#: fission180/manufacture_op_ui.py
+msgid "From Tool: what a tool of this size cannot reach. From Operations Before: what the operations before this one in the setup really leave"
+msgstr "टूल से: वह जहाँ इस साइज़ का टूल नहीं पहुँच सकता। पहले के ऑपरेशन से: वह जो सेटअप में इससे पहले के ऑपरेशन असल में छोड़ते हैं"
+
+#: fission180/manufacture_op_ui.py
+msgid "Geometry"
+msgstr "ज्योमेट्री"
+
+#: fission180/manufacture_op_ui.py
+msgid "Go deep enough for the full diameter to come out"
+msgstr "इतना गहरा जाएँ कि पूरा डायमीटर बाहर निकल आए"
+
+#: fission180/manufacture_op_ui.py
+msgid "Go round once more at full depth: takes off what a bending tool left"
+msgstr "पूरी गहराई पर एक बार और घूमें: झुकते टूल से छूटा मटीरियल हटता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "Heights"
+msgstr "ऊँचाइयाँ"
+
+#: fission180/manufacture_op_ui.py
+msgid "Helical Ramp Diameter"
+msgstr "हेलिकल रैंप का डायमीटर"
+
+#: fission180/manufacture_op_ui.py
+msgid "Holes or sketch curves"
+msgstr "होल या स्केच कर्व"
+
+#: fission180/manufacture_op_ui.py
+msgid "How closely the toolpath follows the model: curves are cut as short moves that stay within this distance (smaller: smoother, more moves, slower to compute)"
+msgstr "टूलपाथ मॉडल के कितने करीब चलता है: कर्व छोटे-छोटे मूव में काटे जाते हैं जो इस दूरी के भीतर रहते हैं (छोटा मान: ज़्यादा स्मूद, ज़्यादा मूव, गणना धीमी)"
+
+#: fission180/manufacture_op_ui.py
+msgid "How deep each peck goes"
+msgstr "हर पेक कितना गहरा जाता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far past the bottom"
+msgstr "बॉटम के कितना पार"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far round the lead arcs turn (90: a quarter circle)"
+msgstr "लीड आर्क कितना घूमते हैं (90: चौथाई सर्कल)"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the helix goes down in one turn"
+msgstr "एक चक्कर में हेलिक्स कितना नीचे जाता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the passes are apart"
+msgstr "पास एक-दूसरे से कितनी दूर हैं"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the passes run past the stock"
+msgstr "पास स्टॉक के कितना आगे तक जाते हैं"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the roughing passes are apart"
+msgstr "रफ़िंग पास एक-दूसरे से कितनी दूर हैं"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the tool goes at the boundary: all of it stays inside, its middle goes up to the boundary, or it goes just past it"
+msgstr "बाउंड्री पर टूल कहाँ तक जाता है: पूरा टूल अंदर रहता है, उसका बीच बाउंड्री तक जाता है, या वह बाउंड्री के ज़रा पार जाता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the tool's tip goes below the chamfer"
+msgstr "टूल की नोक चैम्फ़र से कितना नीचे जाती है"
+
+#: fission180/manufacture_op_ui.py
+msgid "How high the ridges between the passes may be. It goes with the Maximum Stepover: change one and the other follows"
+msgstr "पास के बीच की धारियाँ कितनी ऊँची हो सकती हैं। यह “अधिकतम स्टेपओवर” से जुड़ी है: एक बदलें तो दूसरा भी बदलता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "How long the tool waits at the bottom"
+msgstr "टूल नीचे कितनी देर रुकता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "How many roughing passes further off"
+msgstr "और दूर कितने रफ़िंग पास"
+
+#: fission180/manufacture_op_ui.py
+msgid "How many. Each turn climbs the pitch times this number"
+msgstr "कितने। हर चक्कर पिच गुणा इस संख्या जितना चढ़ता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "How much deeper each pass goes than the one before. 0: every pass takes the same amount"
+msgstr "हर पास पिछले से कितना और गहरा जाता है। 0: हर पास बराबर काटता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "How much further out the tool goes (with Tool Inside: how much further in it stays)"
+msgstr "टूल और कितना बाहर जाता है (“टूल अंदर” के साथ: और कितना अंदर रहता है)"
+
+#: fission180/manufacture_op_ui.py
+msgid "How sharp a corner must be to be cut: the angle between the two sides the tool touches. Smaller: shallower corners too"
+msgstr "कितना तीखा कोना काटा जाए: टूल जिन दो तरफ़ों को छूता है उनके बीच का कोण। छोटा मान: कम गहरे कोने भी"
+
+#: fission180/manufacture_op_ui.py
+msgid "How steep the ramp or helix is"
+msgstr "रैंप या हेलिक्स की ढलान कितनी है"
+
+#: fission180/manufacture_op_ui.py
+msgid "How the drill goes in and out"
+msgstr "ड्रिल कैसे अंदर जाती और बाहर आती है"
+
+#: fission180/manufacture_op_ui.py
+msgid "How the tool goes down into the material"
+msgstr "टूल मटीरियल में नीचे कैसे जाता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "Ignore Less Than"
+msgstr "इससे कम को अनदेखा करें"
+
+#: fission180/manufacture_op_ui.py
+msgid "In computer: the toolpath is already moved by the tool's radius. In control: the program follows the part's edge and the machine moves the tool out by the radius in its D register (G41 / G42; LinuxCNC, Mach3 / Mach4, Fanuc). Wear / Inverse wear: the toolpath is moved by the radius and the machine takes off only the wear in its D register"
+msgstr "कंप्यूटर में: टूलपाथ पहले ही टूल के रेडियस जितना खिसका होता है। कंट्रोल में: प्रोग्राम पार्ट की एज पर चलता है और मशीन टूल को अपने D रजिस्टर के रेडियस जितना बाहर खिसकाती है (G41 / G42; LinuxCNC, Mach3 / Mach4, Fanuc)। वियर / इनवर्स वियर: टूलपाथ रेडियस जितना खिसका होता है और मशीन सिर्फ़ अपने D रजिस्टर में लिखा घिसाव घटाती है"
+
+#: fission180/manufacture_op_ui.py
+msgid "Inner Limit"
+msgstr "भीतरी सीमा"
+
+#: fission180/manufacture_op_ui.py
+msgid "Keep the speeds, feeds, stepdown and stepover of this operation as a preset of the tool, to pick them again"
+msgstr "इस ऑपरेशन की स्पीड, फ़ीड, स्टेपडाउन और स्टेपओवर को टूल के प्रीसेट के रूप में रखें, ताकि उन्हें फिर से चुना जा सके"
+
+#: fission180/manufacture_op_ui.py
+msgid "Keep Tool Down"
+msgstr "टूल नीचे रखें"
+
+#: fission180/manufacture_op_ui.py
+msgid "Lead Radius"
+msgstr "लीड रेडियस"
+
+#: fission180/manufacture_op_ui.py
+msgid "Lead Sweep"
+msgstr "लीड स्वीप"
+
+#: fission180/manufacture_op_ui.py
+msgid "Lead-In (Entry)"
+msgstr "लीड-इन (एंट्री)"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Lead-In Feedrate"
+msgstr "लीड-इन फ़ीड रेट"
+
+#: fission180/manufacture_op_ui.py
+msgid "Lead-Out (Exit)"
+msgstr "लीड-आउट (एग्ज़िट)"
+
+#: fission180/manufacture_op_ui.py
+msgid "Leave material for a finishing operation"
+msgstr "फ़िनिशिंग ऑपरेशन के लिए मटीरियल छोड़ें"
+
+#: fission180/manufacture_op_ui.py
+msgid "Leave small bridges that hold the part in the stock"
+msgstr "छोटे ब्रिज छोड़ें जो पार्ट को स्टॉक में पकड़े रखते हैं"
+
+#: fission180/manufacture_op_ui.py
+msgid "Leave the contour along an arc"
+msgstr "आर्क में चलकर कंटूर से हटें"
+
+#: fission180/manufacture_op_ui.py
+msgid "Left on the floor"
+msgstr "तले पर छोड़ा जाता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "Left on the walls"
+msgstr "दीवारों पर छोड़ा जाता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "Linear Lead-In Distance"
+msgstr "लीनियर लीड-इन दूरी"
+
+#: fission180/manufacture_op_ui.py
+msgid "Linking"
+msgstr "लिंकिंग"
+
+#: fission180/manufacture_op_ui.py
+msgid "Look for corners with a tool this much thicker: finds the rounded corners the tool just fits into"
+msgstr "कोने इतने ज़्यादा मोटे टूल से ढूँढें: वे गोल कोने भी मिलते हैं जिनमें टूल बस ठीक से समाता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "Machine the Other Side"
+msgstr "दूसरी तरफ़ मशीनिंग करें"
+
+#: fission180/manufacture_op_ui.py
+msgid "Maximum Roughing Stepdown"
+msgstr "रफ़िंग का अधिकतम स्टेपडाउन"
+
+#: fission180/manufacture_op_ui.py
+msgid "Maximum Stepover"
+msgstr "अधिकतम स्टेपओवर"
+
+#: fission180/manufacture_op_ui.py
+msgid "Multiple Depths"
+msgstr "कई गहराइयाँ"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Name of the preset (for example the material)"
+msgstr "प्रीसेट का नाम (जैसे मटीरियल)"
+
+#: fission180/manufacture_op_ui.py
+msgid "No tool yet: click Select to pick one from the Tool Library."
+msgstr "अभी कोई टूल नहीं है: टूल लाइब्रेरी से चुनने के लिए “चुनें” पर क्लिक करें।"
+
+#: fission180/manufacture_op_ui.py
+msgid "Not in Fission 180: FreeCAD's engine cannot do it"
+msgstr "Fission 180 में नहीं है: FreeCAD का इंजन यह नहीं कर सकता"
+
+#: fission180/manufacture_op_ui.py
+msgid "Nothing is cut further from the center than this. 0: as far as the part goes"
+msgstr "सेंटर से इससे ज़्यादा दूर कुछ नहीं काटा जाता। 0: जहाँ तक पार्ट है"
+
+#: fission180/manufacture_op_ui.py
+msgid "Nothing is cut nearer to the center than this. Close to it the passes run into each other"
+msgstr "सेंटर के इससे ज़्यादा पास कुछ नहीं काटा जाता। सेंटर के करीब पास एक-दूसरे पर चढ़ने लगते हैं"
+
+#: fission180/manufacture_op_ui.py
+msgid "Nothing picked: the whole top of the stock is faced."
+msgstr "कुछ नहीं चुना गया: स्टॉक का पूरा टॉप सपाट किया जाता है।"
+
+#: fission180/manufacture_op_ui.py
+msgid "Number of Finishing Passes"
+msgstr "फ़िनिशिंग पास की संख्या"
+
+#: fission180/manufacture_op_ui.py
+msgid "Number of Passes"
+msgstr "पास की संख्या"
+
+#: fission180/manufacture_op_ui.py
+msgid "Number of Stepovers"
+msgstr "स्टेपओवर की संख्या"
+
+#: fission180/manufacture_op_ui.py
+msgid "Number of Threads"
+msgstr "थ्रेड की संख्या"
+
+#: fission180/manufacture_op_ui.py
+msgid "Only what a bigger tool before this one left: the corners and the narrow places it did not get into"
+msgstr "सिर्फ़ वह जो इससे पहले के बड़े टूल से छूट गया: वे कोने और तंग जगहें जहाँ वह नहीं पहुँचा"
+
+#: fission180/manufacture_op_ui.py
+msgid "Optimal Load"
+msgstr "ऑप्टिमल लोड"
+
+#: fission180/manufacture_op_ui.py
+msgid "Order"
+msgstr "क्रम"
+
+#: fission180/manufacture_op_ui.py
+msgid "Outer Limit"
+msgstr "बाहरी सीमा"
+
+#: fission180/manufacture_op_ui.py
+msgid "Outside In: from the edge to the middle. Inside Out: from the middle to the edge"
+msgstr "बाहर से अंदर: किनारे से बीच की ओर। अंदर से बाहर: बीच से किनारे की ओर"
+
+#: fission180/manufacture_op_ui.py
+msgid "Overthickness"
+msgstr "अतिरिक्त मोटाई"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pass Direction"
+msgstr "पास की दिशा"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pass Extension"
+msgstr "पास का एक्सटेंशन"
+
+#: fission180/manufacture_op_ui.py
+msgid "Passes"
+msgstr "पास"
+
+#: fission180/manufacture_op_ui.py
+msgid "Passes beside the corner on each side, the furthest first"
+msgstr "कोने के दोनों ओर उसके बगल के पास, सबसे दूर वाला पहले"
+
+#: fission180/manufacture_op_ui.py
+msgid "Passes further off the contour, cut first: a wider slot, or more stock taken away"
+msgstr "कंटूर से और दूर के पास, जो पहले काटे जाते हैं: ज़्यादा चौड़ा स्लॉट, या ज़्यादा स्टॉक हटता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pecking Depth"
+msgstr "पेकिंग की गहराई"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pick a tool first (Select...)."
+msgstr "पहले एक टूल चुनें (“चुनें...”)।"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pick the tool from the Tool Library"
+msgstr "टूल लाइब्रेरी से टूल चुनें"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pitch Diameter Offset"
+msgstr "पिच डायमीटर ऑफ़सेट"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Plunge Feedrate"
+msgstr "प्लंज फ़ीड रेट"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Preset"
+msgstr "प्रीसेट"
+
+#: fission180/manufacture_op_ui.py
+msgid "Preset {name} kept with the tool, in the Document list of this design."
+msgstr "प्रीसेट “{name}” को टूल के साथ इस डिज़ाइन की “डॉक्यूमेंट” सूची में रखा गया।"
+
+#: fission180/manufacture_op_ui.py
+msgid "Preset {name} kept with the tool, in the library {library}."
+msgstr "प्रीसेट “{name}” को टूल के साथ लाइब्रेरी “{library}” में रखा गया।"
+
+#: fission180/manufacture_op_ui.py
+msgid "Radial Stock to Leave"
+msgstr "छोड़ा जाने वाला रेडियल स्टॉक"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Ramp Feedrate"
+msgstr "रैंप फ़ीड रेट"
+
+#: fission180/manufacture_op_ui.py
+msgid "Ramp Type"
+msgstr "रैंप का प्रकार"
+
+#: fission180/manufacture_op_ui.py
+msgid "Ramping Angle"
+msgstr "रैंप कोण"
+
+#: fission180/manufacture_op_ui.py
+msgid "Repeat Finishing Pass"
+msgstr "फ़िनिशिंग पास दोहराएँ"
+
+#: fission180/manufacture_op_ui.py
+msgid "Rest Machining"
+msgstr "रेस्ट मशीनिंग"
+
+#: fission180/manufacture_op_ui.py
+msgid "Right hand: the usual thread"
+msgstr "दायाँ: आम थ्रेड"
+
+#: fission180/manufacture_op_ui.py
+msgid "Roughing Passes"
+msgstr "रफ़िंग पास"
+
+#: fission180/manufacture_op_ui.py
+msgid "Save Preset"
+msgstr "प्रीसेट सेव करें"
+
+#: fission180/manufacture_op_ui.py
+msgid "Select holes"
+msgstr "होल चुनें"
+
+#: fission180/manufacture_op_ui.py
+msgid "Select holes or bosses"
+msgstr "होल या बॉस चुनें"
+
+#: fission180/manufacture_op_ui.py
+msgid "Select Same Diameter"
+msgstr "समान डायमीटर चुनें"
+
+#: fission180/manufacture_op_ui.py
+msgid "Select..."
+msgstr "चुनें..."
+
+#: fission180/manufacture_op_ui.py
+msgid "Several threads side by side: a nut moves further with each turn"
+msgstr "कई थ्रेड साथ-साथ: नट हर चक्कर में ज़्यादा आगे बढ़ता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "Sideways Compensation"
+msgstr "साइडवेज़ कंपेंसेशन"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Spindle Speed"
+msgstr "स्पिंडल स्पीड"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Stepover"
+msgstr "स्टेपओवर"
+
+#: fission180/manufacture_op_ui.py
+msgid "Steps of one depth, none thinner at the end"
+msgstr "सभी चरण एक ही गहराई के, आखिर में कोई पतला चरण नहीं"
+
+#: fission180/manufacture_op_ui.py
+msgid "Stock to Leave"
+msgstr "छोड़ा जाने वाला स्टॉक"
+
+#: fission180/manufacture_op_ui.py
+msgid "Surface speed {speed} {unit}, feed per tooth {feed} mm"
+msgstr "सतह की स्पीड {speed} {unit}, प्रति दाँत फ़ीड {feed} mm"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Distance"
+msgstr "टैब की दूरी"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Height"
+msgstr "टैब की ऊँचाई"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Positioning"
+msgstr "टैब रखने का तरीका"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Positions"
+msgstr "टैब की पोज़ीशन"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Shape"
+msgstr "टैब का शेप"
+
+#: fission180/manufacture_op_ui.py
+msgctxt "a small bridge that holds the part while it is milled"
+msgid "Tab Width"
+msgstr "टैब की चौड़ाई"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tabs"
+msgstr "टैब"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tabs per Contour"
+msgstr "हर कंटूर पर टैब"
+
+#: fission180/manufacture_op_ui.py
+msgid "That operation has no setup any more."
+msgstr "उस ऑपरेशन का अब कोई सेटअप नहीं है।"
+
+#: fission180/manufacture_op_ui.py
+msgid "That tool's corner radius (a ball end mill: half its diameter)"
+msgstr "उस टूल का कॉर्नर रेडियस (बॉल एंड मिल: उसका आधा डायमीटर)"
+
+#: fission180/manufacture_op_ui.py
+msgid "The angle from one pass to the next"
+msgstr "एक पास से अगले पास तक का कोण"
+
+#: fission180/manufacture_op_ui.py
+msgid "The angle of the passes from the X axis"
+msgstr "X एक्सिस से पास का कोण"
+
+#: fission180/manufacture_op_ui.py
+msgid "The deepest one step goes"
+msgstr "एक चरण ज़्यादा से ज़्यादा कितना गहरा जाता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "The diameter of the tool that cut there before"
+msgstr "वहाँ पहले काटने वाले टूल का डायमीटर"
+
+#: fission180/manufacture_op_ui.py
+msgid "The operation is gone (undone or deleted)."
+msgstr "ऑपरेशन अब मौजूद नहीं है (पूर्ववत किया गया या हटाया गया)।"
+
+#: fission180/manufacture_op_ui.py
+msgid "The part's middle"
+msgstr "पार्ट का बीच"
+
+#: fission180/manufacture_op_ui.py
+msgid "The radius of the lead arcs"
+msgstr "लीड आर्क का रेडियस"
+
+#: fission180/manufacture_op_ui.py
+msgid "The steps leave the Finishing Stepover on the wall; then the finishing pass goes round once at the full depth: no lines on the wall. The tool's flutes must reach that deep"
+msgstr "चरण दीवार पर “फ़िनिशिंग स्टेपओवर” जितना स्टॉक छोड़ते हैं; फिर फ़िनिशिंग पास पूरी गहराई पर एक बार घूमता है: दीवार पर लाइनें नहीं बनतीं। टूल के फ़्लूट उतनी गहराई तक पहुँचने चाहिए"
+
+#: fission180/manufacture_op_ui.py
+msgid "The thread to cut. From the hole or boss: the standard thread whose tap drill the hole is, or whose diameter the boss has"
+msgstr "काटा जाने वाला थ्रेड। होल या बॉस से: वह स्टैंडर्ड थ्रेड जिसकी टैप ड्रिल के बराबर होल है, या जिसका डायमीटर बॉस का है"
+
+#: fission180/manufacture_op_ui.py
+msgid "The thread's major diameter less its minor diameter: twice how deep the tool cuts into the picked face"
+msgstr "थ्रेड का मेजर डायमीटर घटा उसका माइनर डायमीटर: टूल चुने गए फ़ेस में जितना गहरा काटता है उसका दोगुना"
+
+#: fission180/manufacture_op_ui.py
+msgid "The widest helix the tool may make going down"
+msgstr "नीचे जाते हुए टूल ज़्यादा से ज़्यादा कितना चौड़ा हेलिक्स बना सकता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "The width of cut the adaptive passes keep"
+msgstr "कट की वह चौड़ाई जो अडैप्टिव पास बनाए रखते हैं"
+
+#: fission180/manufacture_op_ui.py
+msgid "The width of the chamfer that is cut"
+msgstr "काटे जाने वाले चैम्फ़र की चौड़ाई"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_setup_ui.py
+msgid "There is no solid body to machine yet: model the part in Design first."
+msgstr "मशीनिंग के लिए अभी कोई सॉलिड बॉडी नहीं है: पहले डिज़ाइन वर्कस्पेस में पार्ट बनाएँ।"
+
+#: fission180/manufacture_op_ui.py
+msgid "Thinner material than this is left where it is, like the ridges between the passes of a ball end mill. 0: all of it is cut"
+msgstr "इससे पतला मटीरियल वहीं छोड़ दिया जाता है, जैसे बॉल एंड मिल के पास के बीच की धारियाँ। 0: सब कुछ काटा जाता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "This operation links its passes by itself."
+msgstr "यह ऑपरेशन अपने पास खुद जोड़ता है।"
+
+#: fission180/manufacture_op_ui.py
+msgid "Thread Pitch"
+msgstr "थ्रेड का पिच"
+
+#: fission180/manufacture_op_ui.py
+msgid "Threading Hand"
+msgstr "थ्रेड की दिशा"
+
+#: fission180/manufacture_op_ui.py
+msgid "Times round, each a little deeper"
+msgstr "कितने चक्कर, हर एक थोड़ा और गहरा"
+
+#: fission180/manufacture_op_ui.py
+msgid "Use Even Stepdowns"
+msgstr "एक जैसे स्टेपडाउन इस्तेमाल करें"
+
+#: fission180/manufacture_op_ui.py
+msgid "V-Carve"
+msgstr "V-कार्व"
+
+#: fission180/manufacture_op_ui.py
+msgid "What each finishing pass takes off"
+msgstr "हर फ़िनिशिंग पास कितना काटता है"
+
+#: fission180/manufacture_op_ui.py
+msgid "What is being cut: fills the speeds, feeds, stepdown and stepover for this tool, as far as the setup's machine reaches. Starting values, on the careful side: listen to the first cut"
+msgstr "क्या काटा जा रहा है: इस टूल के लिए स्पीड, फ़ीड, स्टेपडाउन और स्टेपओवर भरता है, जहाँ तक सेटअप की मशीन की पहुँच है। ये शुरुआती मान हैं, थोड़े सावधानी वाले: पहले कट की आवाज़ पर ध्यान दें"
+
+#: fission180/manufacture_op_ui.py
+msgid "Where this operation cuts. None: everywhere in the stock. Silhouette: inside the part's outline seen from above. Selection: inside the faces, edges or sketch curves you click"
+msgstr "यह ऑपरेशन कहाँ काटता है। कोई नहीं: स्टॉक में हर जगह। सिलुएट: ऊपर से दिखने वाली पार्ट की आउटलाइन के अंदर। चयन: उन फ़ेस, एज या स्केच कर्व के अंदर जिन पर आप क्लिक करते हैं"
+
+#: fission180/manufacture_op_ui.py
+msgid "Z {height} mm"
+msgstr "Z {height} mm"
+
+#: fission180/manufacture_op_ui.py
+msgid "{setup} is suppressed: unsuppress it first (right-click in the browser)."
+msgstr "“{setup}” सप्रेस किया हुआ है: पहले उसे अनसप्रेस करें (ब्राउज़र में राइट-क्लिक करें)।"
+
+#: fission180/manufacture_op_ui.py
+msgid "{type}, {n} flute, {material}; flute length {length}"
+msgid_plural "{type}, {n} flutes, {material}; flute length {length}"
+msgstr[0] "{type}, {n} फ़्लूट, {material}; फ़्लूट की लंबाई {length}"
+msgstr[1] "{type}, {n} फ़्लूट, {material}; फ़्लूट की लंबाई {length}"
+
+#: fission180/manufacture_panels.py
+#: fission180/simulation_extras_ui.py
+#: fission180/simulation_panels.py
+#: fission180/simulation_results.py
+msgid "{n} corner"
+msgid_plural "{n} corners"
+msgstr[0] "{n} कोना"
+msgstr[1] "{n} कोने"
+
+#: fission180/manufacture_post.py
+msgid "G28 (the machine's stored position)"
+msgstr "G28 (मशीन की सेव की हुई पोज़ीशन)"
+
+#: fission180/manufacture_post.py
+msgid "G53 (the machine's top)"
+msgstr "G53 (मशीन का सबसे ऊपरी सिरा)"
+
+#: fission180/manufacture_post.py
+msgid "Grbl knows mist (M7) only when it was built with it, otherwise it stops there with error 20: then set Coolant to Flood."
+msgstr "Grbl मिस्ट (M7) को तभी पहचानता है जब उसे इसके साथ बनाया गया हो, वरना वह वहाँ त्रुटि 20 के साथ रुक जाता है: तब “कूलेंट” में “फ़्लड” चुनें।"
+
+#: fission180/manufacture_post.py
+msgid "Marlin knows the coolant (M7, M8, M9) only when it was built with it."
+msgstr "Marlin कूलेंट (M7, M8, M9) को तभी पहचानता है जब उसे इसके साथ बनाया गया हो।"
+
+#: fission180/manufacture_post.py
+msgid "One file"
+msgstr "एक फ़ाइल"
+
+#: fission180/manufacture_post.py
+msgid "One file for each tool"
+msgstr "हर टूल के लिए एक फ़ाइल"
+
+#: fission180/manufacture_post.py
+msgid "Safe Retracts is Clearance Height, G28 or G53."
+msgstr "“सेफ़ रिट्रैक्ट” का मान “क्लियरेंस की ऊँचाई”, G28 या G53 होता है।"
+
+#: fission180/manufacture_post.py
+msgid "The program stops (M0) for each tool, but {post} does not know how long a tool is: the next one must reach exactly as low as the one before. Easier: Split File > One file for each tool, and set Z zero before each file."
+msgstr "प्रोग्राम हर टूल के लिए रुकता है (M0), लेकिन {post} को टूल की लंबाई पता नहीं होती: अगला टूल ठीक उतना ही नीचे पहुँचना चाहिए जितना पिछला। आसान तरीका: “फ़ाइल बाँटें” > “हर टूल के लिए एक फ़ाइल”, और हर फ़ाइल से पहले Z शून्य सेट करें।"
+
+#: fission180/manufacture_post.py
+msgid "{post} goes up to the Clearance Height only (its G28 homes the machine): set Safe Retracts to Clearance Height."
+msgstr "{post} सिर्फ़ “क्लियरेंस की ऊँचाई” तक ऊपर जाता है (इसका G28 मशीन को होम करता है): “सेफ़ रिट्रैक्ट” में “क्लियरेंस की ऊँचाई” चुनें।"
+
+#: fission180/manufacture_post.py
+msgid "{post} goes up to the Clearance Height only: set Safe Retracts to Clearance Height."
+msgstr "{post} सिर्फ़ “क्लियरेंस की ऊँचाई” तक ऊपर जाता है: “सेफ़ रिट्रैक्ट” में “क्लियरेंस की ऊँचाई” चुनें।"
+
+#: fission180/manufacture_post_ui.py
+msgid "Checked: nothing found."
+msgstr "जाँच हुई: कोई समस्या नहीं मिली।"
+
+#: fission180/manufacture_post_ui.py
+msgid "Checked: {problems}"
+msgstr "जाँच हुई: {problems}"
+
+#: fission180/manufacture_post_ui.py
+msgid "Choose the folder"
+msgstr "फ़ोल्डर चुनें"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/material_ui.py
+#: fission180/materials_ui.py
+#: fission180/scripts_ui.py
+msgid "Create"
+msgstr "बनाएँ"
+
+#: fission180/manufacture_post_ui.py
+msgid "Each setup's operations run in its own work offset (WCS Offset). Where two setups share one, the program stops (M0) between them so the part can be turned."
+msgstr "हर सेटअप के ऑपरेशन उसके अपने वर्क ऑफ़सेट (“WCS ऑफ़सेट”) में चलते हैं। जहाँ दो सेटअप का वर्क ऑफ़सेट एक ही हो, वहाँ प्रोग्राम उनके बीच रुकता है (M0) ताकि पार्ट को पलटा जा सके।"
+
+#: fission180/manufacture_post_ui.py
+msgid "File Name"
+msgstr "फ़ाइल का नाम"
+
+#: fission180/manufacture_post_ui.py
+msgid "Generating {count} toolpath(s) first..."
+msgstr "पहले टूलपाथ जनरेट किए जा रहे हैं ({count})..."
+
+#: fission180/manufacture_post_ui.py
+msgid "Generating {n} toolpath first..."
+msgid_plural "Generating {n} toolpaths first..."
+msgstr[0] "पहले {n} टूलपाथ जनरेट किया जा रहा है..."
+msgstr[1] "पहले {n} टूलपाथ जनरेट किए जा रहे हैं..."
+
+#: fission180/manufacture_post_ui.py
+msgid ""
+"How far the tool goes up at the start, before a tool change and at the end.\n"
+"G28 and G53 need a machine that has been homed."
+msgstr ""
+"शुरू में, टूल बदलने से पहले और अंत में टूल कितना ऊपर जाता है।\n"
+"G28 और G53 के लिए मशीन पहले होम की हुई होनी चाहिए।"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/shape_study_ui.py
+#: fission180/simulation_extras_ui.py
+#: fission180/simulation_molding_ui.py
+msgid "It could not be kept: {error}"
+msgstr "इसे रखा नहीं जा सका: {error}"
+
+#: fission180/manufacture_post_ui.py
+msgid "It could not be written: {error}"
+msgstr "फ़ाइल लिखी नहीं जा सकी: {error}"
+
+#: fission180/manufacture_post_ui.py
+msgid "Name/Number"
+msgstr "नाम/नंबर"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_ui.py
+#: fission180/ribbon_config.py
+msgid "NC Program"
+msgstr "NC प्रोग्राम"
+
+#: fission180/manufacture_post_ui.py
+msgid "no operations"
+msgstr "कोई ऑपरेशन नहीं"
+
+#: fission180/manufacture_post_ui.py
+msgid "Nothing was written. Change the operation, or press Post Anyway if this is what you want."
+msgstr "कुछ नहीं लिखा गया। ऑपरेशन बदलें, या अगर आप यही चाहते हैं तो “फिर भी पोस्ट करें” दबाएँ।"
+
+#: fission180/manufacture_post_ui.py
+msgid ""
+"One file for each tool: put the tool in, set Z zero, run its file, then the next one.\n"
+"For machines that cannot measure a tool's length (most hobby routers)."
+msgstr ""
+"हर टूल के लिए एक फ़ाइल: टूल लगाएँ, Z शून्य सेट करें, उसकी फ़ाइल चलाएँ, फिर अगला टूल।\n"
+"उन मशीनों के लिए जो टूल की लंबाई नहीं माप सकतीं (ज़्यादातर हॉबी राउटर)।"
+
+#: fission180/manufacture_post_ui.py
+msgid "Open NC file in editor"
+msgstr "NC फ़ाइल एडिटर में खोलें"
+
+#: fission180/manufacture_post_ui.py
+msgid "Open the file when done"
+msgstr "हो जाने पर फ़ाइल खोलें"
+
+#: fission180/manufacture_post_ui.py
+msgid "Output Folder"
+msgstr "आउटपुट फ़ोल्डर"
+
+#: fission180/manufacture_post_ui.py
+msgid "Post"
+msgstr "पोस्ट"
+
+#: fission180/manufacture_post_ui.py
+msgid "Post Anyway"
+msgstr "फिर भी पोस्ट करें"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_setup_ui.py
+msgid "Program Comment"
+msgstr "प्रोग्राम की टिप्पणी"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_setup_ui.py
+msgid "Program Name/Number"
+msgstr "प्रोग्राम का नाम/नंबर"
+
+#: fission180/manufacture_post_ui.py
+msgid "Program {name}"
+msgstr "प्रोग्राम {name}"
+
+#: fission180/manufacture_post_ui.py
+msgid "Safe Retracts"
+msgstr "सेफ़ रिट्रैक्ट"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Settings"
+msgstr "सेटिंग्स"
+
+#: fission180/manufacture_post_ui.py
+msgid "Split File"
+msgstr "फ़ाइल बाँटें"
+
+#: fission180/manufacture_post_ui.py
+msgid "The output folder does not exist: choose one with the ... button."
+msgstr "आउटपुट फ़ोल्डर मौजूद नहीं है: “...” बटन से एक फ़ोल्डर चुनें।"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_simulate_ui.py
+msgid "The toolpaths are still being generated: try again in a moment."
+msgstr "टूलपाथ अभी जनरेट हो रहे हैं: थोड़ी देर में फिर से कोशिश करें।"
+
+#: fission180/manufacture_post_ui.py
+msgid "There is no operation to post yet: SETUP > New Setup, then add operations."
+msgstr "पोस्ट करने के लिए अभी कोई ऑपरेशन नहीं है: सेटअप > नया सेटअप, फिर ऑपरेशन जोड़ें।"
+
+#: fission180/manufacture_post_ui.py
+msgid "There is no setup yet: SETUP > New Setup, then add operations."
+msgstr "अभी कोई सेटअप नहीं है: सेटअप > नया सेटअप, फिर ऑपरेशन जोड़ें।"
+
+#: fission180/manufacture_post_ui.py
+msgid "Tick at least one operation (Operations tab)."
+msgstr "कम से कम एक ऑपरेशन पर टिक करें (“ऑपरेशन” टैब)।"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_tools_ui.py
+#: fission180/parameters_ui.py
+#: fission180/simulation_results_core.py
+msgid "Unit"
+msgstr "यूनिट"
+
+#: fission180/manufacture_post_ui.py
+msgid "Writing the machine's program"
+msgstr "मशीन का प्रोग्राम लिखा जा रहा है"
+
+#: fission180/manufacture_post_ui.py
+msgid "Wrote {file} ({n} line, {post})."
+msgid_plural "Wrote {file} ({n} lines, {post})."
+msgstr[0] "फ़ाइल “{file}” लिखी गई ({n} लाइन, {post})।"
+msgstr[1] "फ़ाइल “{file}” लिखी गई ({n} लाइनें, {post})।"
+
+#: fission180/manufacture_post_ui.py
+msgid "Wrote {file}."
+msgstr "फ़ाइल “{file}” लिखी गई।"
+
+#: fission180/manufacture_post_ui.py
+msgid "Wrote {n} file to {folder}: {names} ({lines} lines, {post})."
+msgid_plural "Wrote {n} files to {folder}: {names} ({lines} lines, {post})."
+msgstr[0] "फ़ोल्डर “{folder}” में {n} फ़ाइल लिखी गई: {names} ({lines} लाइनें, {post})।"
+msgstr[1] "फ़ोल्डर “{folder}” में {n} फ़ाइलें लिखी गईं: {names} ({lines} लाइनें, {post})।"
+
+#: fission180/manufacture_post_ui.py
+msgid "{setup} has no operation to list: add one from 2D, 3D or DRILLING first (or unsuppress them)."
+msgstr "“{setup}” में सूची के लिए कोई ऑपरेशन नहीं है: पहले 2D, 3D या ड्रिलिंग से एक जोड़ें (या उन्हें अनसप्रेस करें)।"
+
+#: fission180/manufacture_post_ui.py
+msgid "{setup} has no operation to post: add one from 2D, 3D or DRILLING first (or unsuppress them)."
+msgstr "“{setup}” में पोस्ट करने के लिए कोई ऑपरेशन नहीं है: पहले 2D, 3D या ड्रिलिंग से एक जोड़ें (या उन्हें अनसप्रेस करें)।"
+
+#: fission180/manufacture_regions.py
+msgid "A sketch curve picked for the Machining Boundary does not close: close it in the sketch, or pick another."
+msgstr "“मशीनिंग बाउंड्री” के लिए चुना गया एक स्केच कर्व बंद नहीं है: उसे स्केच में बंद करें, या दूसरा चुनें।"
+
+#: fission180/manufacture_regions.py
+msgid "The edges picked for the Machining Boundary do not close: pick the whole way round the area."
+msgstr "“मशीनिंग बाउंड्री” के लिए चुनी गई एज बंद घेरा नहीं बनातीं: उस हिस्से के चारों ओर की सभी एज चुनें।"
+
+#: fission180/manufacture_regions.py
+msgid "The picked Machining Boundary has no area seen from above."
+msgstr "चुनी गई “मशीनिंग बाउंड्री” का ऊपर से देखने पर कोई एरिया नहीं बनता।"
+
+#: fission180/manufacture_regions.py
+msgid "{face} stands upright, so it is no area seen from above: click a flat face, or the edges round the area (Machining Boundary)."
+msgstr "“{face}” सीधा खड़ा है, इसलिए ऊपर से देखने पर उसका कोई एरिया नहीं बनता: किसी सपाट फ़ेस पर, या उस हिस्से के चारों ओर की एज पर क्लिक करें (“मशीनिंग बाउंड्री”)।"
+
+#: fission180/manufacture_setup_ui.py
+msgid "0: no limit"
+msgstr "0: कोई सीमा नहीं"
+
+#: fission180/manufacture_setup_ui.py
+msgid "0: no rounding"
+msgstr "0: राउंड नहीं किया जाता"
+
+#: fission180/manufacture_setup_ui.py
+msgid "1 is G54, 2 is G55... 6 is G59"
+msgstr "1 यानी G54, 2 यानी G55... 6 यानी G59"
+
+#: fission180/manufacture_setup_ui.py
+msgid "A round stock's axis is the setup's Z"
+msgstr "गोल स्टॉक का एक्सिस सेटअप का Z होता है"
+
+#: fission180/manufacture_setup_ui.py
+msgid "All bodies"
+msgstr "सभी बॉडी"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Back (+Y)"
+msgstr "पीछे (+Y)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Bottom (-Z)"
+msgstr "नीचे (-Z)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Box Point {axis}"
+msgstr "बॉक्स पॉइंट {axis}"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Click on the model for the box that is blue."
+msgstr "जो फ़ील्ड नीला है उसके लिए मॉडल पर क्लिक करें।"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Depth (Y)"
+msgstr "गहराई (Y)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Edit {setup}"
+msgstr "{setup} एडिट करें"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Fastest Feedrate"
+msgstr "सबसे तेज़ फ़ीड रेट"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Fastest Spindle Speed"
+msgstr "सबसे तेज़ स्पिंडल स्पीड"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Flip X Axis"
+msgstr "X एक्सिस पलटें"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Flip Z Axis"
+msgstr "Z एक्सिस पलटें"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Front (-Y)"
+msgstr "सामने (-Y)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Height (Z) / Length"
+msgstr "ऊँचाई (Z) / लंबाई"
+
+#: fission180/manufacture_setup_ui.py
+#: fission180/primitive_sizes.py
+#: fission180/primitives_core.py
+#: fission180/primitives_ui.py
+msgid "Inner Diameter"
+msgstr "भीतरी डायमीटर"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Left (-X)"
+msgstr "बाएँ (-X)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Machine"
+msgstr "मशीन"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Model Position {axis}"
+msgstr "मॉडल की पोज़ीशन {axis}"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Offset {axis}"
+msgstr "ऑफ़सेट {axis}"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Operation Type"
+msgstr "ऑपरेशन का प्रकार"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Or click one of the white dots on the box"
+msgstr "या बॉक्स पर किसी सफ़ेद बिंदु पर क्लिक करें"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Origin Point"
+msgstr "ओरिजिन पॉइंट"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Right (+X)"
+msgstr "दाएँ (+X)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Round Up to Nearest"
+msgstr "इसके अगले गुणज तक बढ़ाएँ"
+
+#: fission180/manufacture_setup_ui.py
+#: fission180/mesh_ui.py
+msgid "Select a body"
+msgstr "बॉडी चुनें"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Select a point"
+msgstr "पॉइंट चुनें"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Setup"
+msgstr "सेटअप"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Slowest Spindle Speed"
+msgstr "सबसे धीमी स्पिंडल स्पीड"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock"
+msgstr "स्टॉक"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Bottom Offset"
+msgstr "स्टॉक का बॉटम ऑफ़सेट"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Offset Mode"
+msgstr "स्टॉक ऑफ़सेट मोड"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock round along {axis}, {across} mm across and {length} mm long"
+msgstr "{axis} के साथ गोल स्टॉक, डायमीटर {across} mm और लंबाई {length} mm"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock round, {across} mm across and {height} mm high"
+msgstr "गोल स्टॉक, डायमीटर {across} mm और ऊँचाई {height} mm"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Side Offset"
+msgstr "स्टॉक का साइड ऑफ़सेट"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Solid"
+msgstr "स्टॉक का सॉलिड"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Top Offset"
+msgstr "स्टॉक का टॉप ऑफ़सेट"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock tube along {axis}, {across} mm across and {length} mm long (bore {bore} mm)"
+msgstr "{axis} के साथ ट्यूब स्टॉक, डायमीटर {across} mm और लंबाई {length} mm (बोर {bore} mm)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock tube, {across} mm across and {height} mm high (bore {bore} mm)"
+msgstr "ट्यूब स्टॉक, डायमीटर {across} mm और ऊँचाई {height} mm (बोर {bore} mm)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock {side} Offset"
+msgstr "स्टॉक ऑफ़सेट: {side}"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock {x} x {y} x {z} mm"
+msgstr "स्टॉक {x} x {y} x {z} mm"
+
+#: fission180/manufacture_setup_ui.py
+msgid "The fastest it moves while cutting; 0: no limit"
+msgstr "काटते समय इसकी सबसे तेज़ चाल; 0: कोई सीमा नहीं"
+
+#: fission180/manufacture_setup_ui.py
+msgid "The machine this setup runs on: the speeds of the tools you pick stay in its reach, and an operation that asks for more says so"
+msgstr "वह मशीन जिस पर यह सेटअप चलता है: आपके चुने हुए टूल की स्पीड उसकी सीमा में रहती है, और जो ऑपरेशन इससे ज़्यादा माँगता है वह यह बता देता है"
+
+#: fission180/manufacture_setup_ui.py
+msgid "The setup is gone (undone or deleted)."
+msgstr "सेटअप अब मौजूद नहीं है (पूर्ववत किया गया या हटाया गया)।"
+
+#: fission180/manufacture_setup_ui.py
+msgid "The tube's bore"
+msgstr "ट्यूब का बोर"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Top (+Z)"
+msgstr "ऊपर (+Z)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "WCS Offset"
+msgstr "WCS ऑफ़सेट"
+
+#: fission180/manufacture_setup_ui.py
+msgid "What the setup before this one leaves of its stock, as it lies now (turn the part with the Setup tab's orientation): its simulation, never less material than there is. Until that setup's toolpaths are all generated and up to date, its whole stock is used."
+msgstr "इससे पहले का सेटअप अपने स्टॉक में से जो छोड़ता है, जैसे वह अभी रखा है (पार्ट को “सेटअप” टैब के ओरिएंटेशन से घुमाएँ): उसका सिमुलेशन, जो असल से कम मटीरियल कभी नहीं दिखाता। जब तक उस सेटअप के सभी टूलपाथ जनरेट और अप-टू-डेट नहीं होते, उसका पूरा स्टॉक इस्तेमाल होता है।"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Width (X)"
+msgstr "चौड़ाई (X)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Work Coordinate System (WCS)"
+msgstr "वर्क कोऑर्डिनेट सिस्टम (WCS)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "{stock}; origin at ({point}) in the design"
+msgstr "{stock}; डिज़ाइन में ओरिजिन ({point}) पर"
+
+#: fission180/manufacture_sim.py
+msgid "Simulate needs numpy, which this FreeCAD does not have."
+msgstr "“सिमुलेट करें” के लिए numpy चाहिए, जो इस FreeCAD में नहीं है।"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "(2D Chamfer, Trace and Engrave cut the part's edges on purpose: that much of it is expected.)"
+msgstr "(“2D चैम्फ़र”, “ट्रेस” और “एनग्रेव” पार्ट की एज जान-बूझकर काटते हैं: उतना कटना सामान्य है।)"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Back to the start: the whole stock again"
+msgstr "वापस शुरुआत पर: फिर से पूरा स्टॉक"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Close the player: the see-through stock is back"
+msgstr "प्लेयर बंद करें: पारदर्शी स्टॉक वापस आ जाता है"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Cut everything at once"
+msgstr "सब कुछ एक साथ काटें"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "First: {operation}, toolpath line {line}, {depth} mm deep at ({point}) mm."
+msgstr "पहली बार: {operation}, टूलपाथ लाइन {line}, ({point}) mm पर {depth} mm गहरा।"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "it could not be generated"
+msgstr "इसे जनरेट नहीं किया जा सका"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Left: slow; right: fast"
+msgstr "बाएँ: धीमा; दाएँ: तेज़"
+
+#: fission180/manufacture_simulate_ui.py
+msgid ""
+"Machining time {time} (played {played}); now: {operation}\n"
+"Cutting distance {cut} mm, rapid distance {rapid} mm\n"
+"Stock removed {removed} cm3 of {whole} cm3"
+msgstr ""
+"मशीनिंग का समय {time} (चल चुका {played}); अभी: {operation}\n"
+"कटिंग की दूरी {cut} mm, रैपिड की दूरी {rapid} mm\n"
+"हटाया गया स्टॉक {whole} cm3 में से {removed} cm3"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Next Move"
+msgstr "अगला मूव"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "No rapid move into the stock, and no shoulder, shaft or holder in it, so far."
+msgstr "अब तक कोई रैपिड मूव स्टॉक में नहीं घुसा, और न कोई शोल्डर, शाफ़्ट या होल्डर।"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "No rapid move went into the stock, no shoulder, shaft or holder did, and nothing was cut into the part."
+msgstr "कोई रैपिड मूव स्टॉक में नहीं घुसा, न कोई शोल्डर, शाफ़्ट या होल्डर, और पार्ट कहीं से नहीं कटा।"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Operations: {operations}"
+msgstr "ऑपरेशन: {operations}"
+
+#: fission180/manufacture_simulate_ui.py
+#: fission180/render_canvas.py
+msgid "Pause"
+msgstr "पॉज़ करें"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Play one move of the tool"
+msgstr "टूल का एक मूव चलाएँ"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Play or pause"
+msgstr "चलाएँ या पॉज़ करें"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Restart"
+msgstr "फिर से शुरू करें"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Simulate: {setup}"
+msgstr "सिमुलेट करें: {setup}"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "The tool cut into the part: {how}. Check the operations' picks, heights and stock to leave."
+msgstr "टूल ने पार्ट को काट दिया: {how}। ऑपरेशन के चयन, ऊँचाइयाँ और छोड़ा जाने वाला स्टॉक जाँचें।"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "The tool's holder went into the stock {n} time (only the flutes cut: a crash on a machine)."
+msgid_plural "The tool's holder went into the stock {n} times (only the flutes cut: a crash on a machine)."
+msgstr[0] "टूल का होल्डर {n} बार स्टॉक में घुसा (काटते सिर्फ़ फ़्लूट हैं: मशीन पर यह टक्कर होगी)।"
+msgstr[1] "टूल का होल्डर {n} बार स्टॉक में घुसा (काटते सिर्फ़ फ़्लूट हैं: मशीन पर यह टक्कर होगी)।"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "The tool's shaft went into the stock {n} time (only the flutes cut: a crash on a machine)."
+msgid_plural "The tool's shaft went into the stock {n} times (only the flutes cut: a crash on a machine)."
+msgstr[0] "टूल का शाफ़्ट {n} बार स्टॉक में घुसा (काटते सिर्फ़ फ़्लूट हैं: मशीन पर यह टक्कर होगी)।"
+msgstr[1] "टूल का शाफ़्ट {n} बार स्टॉक में घुसा (काटते सिर्फ़ फ़्लूट हैं: मशीन पर यह टक्कर होगी)।"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "The tool's shoulder went into the stock {n} time (only the flutes cut: a crash on a machine)."
+msgid_plural "The tool's shoulder went into the stock {n} times (only the flutes cut: a crash on a machine)."
+msgstr[0] "टूल का शोल्डर {n} बार स्टॉक में घुसा (काटते सिर्फ़ फ़्लूट हैं: मशीन पर यह टक्कर होगी)।"
+msgstr[1] "टूल का शोल्डर {n} बार स्टॉक में घुसा (काटते सिर्फ़ फ़्लूट हैं: मशीन पर यह टक्कर होगी)।"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "There is nothing to simulate yet: make a setup and an operation first."
+msgstr "सिमुलेट करने के लिए अभी कुछ नहीं है: पहले एक सेटअप और एक ऑपरेशन बनाएँ।"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "These toolpaths have no moves to play."
+msgstr "इन टूलपाथ में चलाने के लिए कोई मूव नहीं है।"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "To End"
+msgstr "अंत तक"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Use a longer tool, Multiple Depths, or a holder that stays above the stock."
+msgstr "ज़्यादा लंबा टूल, “कई गहराइयाँ”, या ऐसा होल्डर इस्तेमाल करें जो स्टॉक से ऊपर रहे।"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "{n} rapid move went into the stock (a crash on a machine)."
+msgid_plural "{n} rapid moves went into the stock (a crash on a machine)."
+msgstr[0] "{n} रैपिड मूव स्टॉक में घुसा (मशीन पर यह टक्कर होगी)।"
+msgstr[1] "{n} रैपिड मूव स्टॉक में घुसे (मशीन पर यह टक्कर होगी)।"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "{operation} has no toolpath ({reason}): fix it first, or suppress it."
+msgstr "“{operation}” में कोई टूलपाथ नहीं है ({reason}): पहले इसे ठीक करें, या सप्रेस करें।"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "{setup} has no operation to simulate: add one (2D, 3D or DRILLING), or unsuppress them."
+msgstr "“{setup}” में सिमुलेट करने के लिए कोई ऑपरेशन नहीं है: एक जोड़ें (2D, 3D या ड्रिलिंग), या उन्हें अनसप्रेस करें।"
+
+#: fission180/manufacture_surface.py
+msgid "The Outer Limit is no bigger than the Inner Limit (Passes tab)."
+msgstr "“बाहरी सीमा” “भीतरी सीमा” से बड़ी नहीं है (“पास” टैब)।"
+
+#: fission180/manufacture_surface.py
+msgid "The tool touches nothing of the part there: look at the Machining Boundary (Geometry tab) and at the Bottom Height (Heights tab)."
+msgstr "टूल वहाँ पार्ट को कहीं नहीं छूता: “मशीनिंग बाउंड्री” (“ज्योमेट्री” टैब) और “बॉटम की ऊँचाई” (“ऊँचाइयाँ” टैब) देखें।"
+
+#: fission180/manufacture_surface.py
+msgid "This path has too many passes: use a bigger Angular Step."
+msgstr "इस पाथ में बहुत ज़्यादा पास हैं: “एंगुलर स्टेप” बढ़ाएँ।"
+
+#: fission180/manufacture_surface.py
+msgid "This path has too many passes: use a bigger Stepover."
+msgstr "इस पाथ में बहुत ज़्यादा पास हैं: “स्टेपओवर” बढ़ाएँ।"
+
+#: fission180/manufacture_surface.py
+msgid "This strategy needs numpy, which this FreeCAD does not have."
+msgstr "इस स्ट्रैटेजी के लिए numpy चाहिए, जो इस FreeCAD में नहीं है।"
+
+#: fission180/manufacture_surface.py
+msgid "This tool touches the part on two sides nowhere: there is no inner corner for it. Try a bigger tool, more Overthickness or a smaller Bitangency Angle (Passes tab)."
+msgstr "यह टूल पार्ट को कहीं भी दो तरफ़ से नहीं छूता: इसके लिए कोई भीतरी कोना नहीं है। बड़ा टूल, ज़्यादा “अतिरिक्त मोटाई” या छोटा “बाइटैंजेंसी कोण” आज़माएँ (“पास” टैब)।"
+
+#: fission180/manufacture_templates.py
+msgid "Give the template a name (letters, digits, spaces)."
+msgstr "टेम्पलेट को नाम दें (अक्षर, अंक, स्पेस)।"
+
+#: fission180/manufacture_templates.py
+msgid "no tool"
+msgstr "कोई टूल नहीं"
+
+#: fission180/manufacture_templates.py
+msgid "Pick the operations of the template first."
+msgstr "पहले टेम्पलेट के ऑपरेशन चुनें।"
+
+#: fission180/manufacture_templates.py
+msgid "The template could not be deleted: {error}"
+msgstr "टेम्पलेट को हटाया नहीं जा सका: {error}"
+
+#: fission180/manufacture_templates.py
+msgid "The template could not be kept: {error}"
+msgstr "टेम्पलेट को रखा नहीं जा सका: {error}"
+
+#: fission180/manufacture_templates.py
+msgid "The template could not be renamed: {error}"
+msgstr "टेम्पलेट का नाम बदला नहीं जा सका: {error}"
+
+#: fission180/manufacture_templates.py
+msgid "The template {name} could not be read ({error})."
+msgstr "टेम्पलेट “{name}” को पढ़ा नहीं जा सका ({error})।"
+
+#: fission180/manufacture_templates.py
+msgid "The template {name} holds no operation."
+msgstr "टेम्पलेट “{name}” में कोई ऑपरेशन नहीं है।"
+
+#: fission180/manufacture_templates.py
+msgid "There is a template called {path} already."
+msgstr "“{path}” नाम का टेम्पलेट पहले से है।"
+
+#: fission180/manufacture_templates_ui.py
+msgid "Add to {setup}"
+msgstr "{setup} में जोड़ें"
+
+#: fission180/manufacture_templates_ui.py
+msgid "Delete Template"
+msgstr "टेम्पलेट हटाएँ"
+
+#: fission180/manufacture_templates_ui.py
+msgid "Delete the template {name}? This cannot be undone."
+msgstr "टेम्पलेट “{name}” को हटाएँ? इसे पूर्ववत नहीं किया जा सकता।"
+
+#: fission180/manufacture_templates_ui.py
+msgid ""
+"Keeps the tool and all settings of this {n} operation, not what was picked.\n"
+"Name of the template:"
+msgid_plural ""
+"Keeps the tool and all settings of these {n} operations, not what was picked.\n"
+"Name of the template:"
+msgstr[0] ""
+"इस {n} ऑपरेशन का टूल और सभी सेटिंग्स रखता है, चुनी गई ज्योमेट्री नहीं।\n"
+"टेम्पलेट का नाम:"
+msgstr[1] ""
+"इन {n} ऑपरेशन का टूल और सभी सेटिंग्स रखता है, चुनी गई ज्योमेट्री नहीं।\n"
+"टेम्पलेट का नाम:"
+
+#: fission180/manufacture_templates_ui.py
+msgid ""
+"Keeps the tool and all settings of {operation}, not what was picked.\n"
+"Name of the template:"
+msgstr ""
+"“{operation}” का टूल और सभी सेटिंग्स रखता है, चुनी गई ज्योमेट्री नहीं।\n"
+"टेम्पलेट का नाम:"
+
+#: fission180/manufacture_templates_ui.py
+msgid "New from Template"
+msgstr "टेम्पलेट से नया"
+
+#: fission180/manufacture_templates_ui.py
+msgid "New from Template {name}"
+msgstr "टेम्पलेट {name} से नया"
+
+#: fission180/manufacture_templates_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "New name"
+msgstr "नया नाम"
+
+#: fission180/manufacture_templates_ui.py
+msgid "No template yet. Right-click an operation in the browser and pick Save as Template... to keep its tool and settings for another part."
+msgstr "अभी कोई टेम्पलेट नहीं है। किसी ऑपरेशन का टूल और सेटिंग्स दूसरे पार्ट के लिए रखने को ब्राउज़र में उस पर राइट-क्लिक करें और “टेम्पलेट के रूप में सेव करें...” चुनें।"
+
+#: fission180/manufacture_templates_ui.py
+msgid "Rename Template"
+msgstr "टेम्पलेट का नाम बदलें"
+
+#: fission180/manufacture_templates_ui.py
+msgid "Replace the template {name}?"
+msgstr "टेम्पलेट “{name}” को रिप्लेस करें?"
+
+#: fission180/manufacture_templates_ui.py
+msgid "Template {name} kept. To use it: right-click a setup in the browser > New from Template..."
+msgstr "टेम्पलेट “{name}” को रखा गया। इस्तेमाल के लिए: ब्राउज़र में किसी सेटअप पर राइट-क्लिक करें > “टेम्पलेट से नया...”।"
+
+#: fission180/manufacture_templates_ui.py
+msgid "Then edit each operation and pick its geometry on this part."
+msgstr "फिर हर ऑपरेशन को एडिट करें और इस पार्ट पर उसकी ज्योमेट्री चुनें।"
+
+#: fission180/manufacture_thread.py
+#: fission180/thread_tables.py
+msgctxt "a thread with its own sizes"
+msgid "Custom"
+msgstr "कस्टम"
+
+#: fission180/manufacture_thread.py
+msgid "Fission 180 knows no thread called {name}."
+msgstr "Fission 180 में “{name}” नाम का कोई थ्रेड नहीं है।"
+
+#: fission180/manufacture_thread.py
+msgid "From the hole or boss"
+msgstr "होल या बॉस से"
+
+#: fission180/manufacture_thread.py
+msgid "The Pitch Diameter Offset must be more than 0."
+msgstr "“पिच डायमीटर ऑफ़सेट” 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/manufacture_thread.py
+msgid "The thread is {depth} mm deep, but the thread mill's teeth stand out only {teeth} mm from its neck: pick one with a thinner neck."
+msgstr "थ्रेड {depth} mm गहरा है, लेकिन थ्रेड मिल के दाँत उसके नेक से सिर्फ़ {teeth} mm बाहर निकलते हैं: पतले नेक वाली चुनें।"
+
+#: fission180/manufacture_thread.py
+msgid "The thread is {length} mm long, but the thread mill's neck reaches only {reach} mm: its shank would hit the part."
+msgstr "थ्रेड {length} mm लंबा है, लेकिन थ्रेड मिल का नेक सिर्फ़ {reach} mm तक पहुँचता है: उसका शैंक पार्ट से टकराएगा।"
+
+#: fission180/manufacture_thread.py
+msgid "The thread mill ({size} mm) does not fit into the {diameter} mm hole: pick a smaller one."
+msgstr "थ्रेड मिल ({size} mm) {diameter} mm के होल में नहीं समाती: छोटी वाली चुनें।"
+
+#: fission180/manufacture_thread.py
+msgid "The thread mill's tip is wider than the pitch: pick a finer one."
+msgstr "थ्रेड मिल की नोक पिच से चौड़ी है: ज़्यादा बारीक वाली चुनें।"
+
+#: fission180/manufacture_thread.py
+msgid "The thread mill's tip is {width} mm wide: {thread} needs one of at most {most} mm."
+msgstr "थ्रेड मिल की नोक {width} mm चौड़ी है: {thread} के लिए यह ज़्यादा से ज़्यादा {most} mm होनी चाहिए।"
+
+#: fission180/manufacture_thread.py
+msgid "The Thread Pitch must be more than 0."
+msgstr "“थ्रेड का पिच” 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/manufacture_thread.py
+msgid "The {diameter} mm boss is ready for no standard thread: a boss has the thread's own diameter. Or choose the thread, or Custom, on the Passes tab."
+msgstr "{diameter} mm का बॉस किसी स्टैंडर्ड थ्रेड के लिए तैयार नहीं है: बॉस का डायमीटर थ्रेड के अपने डायमीटर जितना होता है। या “पास” टैब पर थ्रेड या “कस्टम” चुनें।"
+
+#: fission180/manufacture_thread.py
+msgid "The {diameter} mm hole is ready for no standard thread: drill it to a thread's tap drill size. Or choose the thread, or Custom, on the Passes tab."
+msgstr "{diameter} mm का होल किसी स्टैंडर्ड थ्रेड के लिए तैयार नहीं है: उसे थ्रेड की टैप ड्रिल के साइज़ में ड्रिल करें। या “पास” टैब पर थ्रेड या “कस्टम” चुनें।"
+
+#: fission180/manufacture_thread.py
+msgid "This thread mill cuts a pitch of {pitch} mm only, the thread has {wanted} mm: pick another one."
+msgstr "यह थ्रेड मिल सिर्फ़ {pitch} mm का पिच काटती है, थ्रेड का पिच {wanted} mm है: दूसरी चुनें।"
+
+#: fission180/manufacture_thread.py
+msgid "{n} pass {step} mm apart starts outside the face: the thread is only {depth} mm deep. Use fewer passes or a smaller Stepover."
+msgid_plural "{n} passes {step} mm apart start outside the face: the thread is only {depth} mm deep. Use fewer passes or a smaller Stepover."
+msgstr[0] "{step} mm की दूरी वाला {n} पास फ़ेस के बाहर शुरू होता है: थ्रेड सिर्फ़ {depth} mm गहरा है। कम पास या छोटा “स्टेपओवर” इस्तेमाल करें।"
+msgstr[1] "{step} mm की दूरी वाले {n} पास फ़ेस के बाहर शुरू होते हैं: थ्रेड सिर्फ़ {depth} mm गहरा है। कम पास या छोटा “स्टेपओवर” इस्तेमाल करें।"
+
+#: fission180/manufacture_thread.py
+msgid "{thread} needs a boss of {wanted} mm; the picked one is {diameter} mm."
+msgstr "{thread} के लिए {wanted} mm का बॉस चाहिए; चुना गया बॉस {diameter} mm का है।"
+
+#: fission180/manufacture_thread.py
+msgid "{thread} needs a hole of {drill} mm (its tap drill); the picked one is {diameter} mm."
+msgstr "{thread} के लिए {drill} mm का होल चाहिए (उसकी टैप ड्रिल); चुना गया होल {diameter} mm का है।"
+
+#: fission180/manufacture_tools.py
+msgid "A design's own tools are the ones its operations use: give the operation another tool instead."
+msgstr "डिज़ाइन के अपने टूल वे हैं जिन्हें उसके ऑपरेशन इस्तेमाल करते हैं: इसके बजाय ऑपरेशन को दूसरा टूल दें।"
+
+#: fission180/manufacture_tools.py
+msgid "A design's own tools are the ones its operations use: pick the tool in an operation."
+msgstr "डिज़ाइन के अपने टूल वे हैं जिन्हें उसके ऑपरेशन इस्तेमाल करते हैं: टूल को किसी ऑपरेशन में चुनें।"
+
+#: fission180/manufacture_tools.py
+msgid "Document"
+msgstr "डॉक्यूमेंट"
+
+#: fission180/manufacture_tools.py
+msgid "Document: {name}"
+msgstr "डॉक्यूमेंट: {name}"
+
+#: fission180/manufacture_tools.py
+msgid "Fission 180 Library"
+msgstr "Fission 180 लाइब्रेरी"
+
+#: fission180/manufacture_tools.py
+msgid "Fission 180 Samples (Inch)"
+msgstr "Fission 180 सैंपल (इंच)"
+
+#: fission180/manufacture_tools.py
+msgid "Fission 180 Samples (Metric)"
+msgstr "Fission 180 सैंपल (मीट्रिक)"
+
+#: fission180/manufacture_tools.py
+msgid "Give the library a name (letters, digits, spaces)."
+msgstr "लाइब्रेरी को नाम दें (अक्षर, अंक, स्पेस)।"
+
+#: fission180/manufacture_tools.py
+msgid "Local"
+msgstr "लोकल"
+
+#: fission180/manufacture_tools.py
+msgid "No operation of this design uses that tool."
+msgstr "इस डिज़ाइन का कोई ऑपरेशन वह टूल इस्तेमाल नहीं करता।"
+
+#: fission180/manufacture_tools.py
+#: fission180/manufacture_tools_ui.py
+msgid "Only libraries of your own can be deleted."
+msgstr "सिर्फ़ आपकी अपनी लाइब्रेरी हटाई जा सकती हैं।"
+
+#: fission180/manufacture_tools.py
+#: fission180/manufacture_tools_ui.py
+msgid "Only libraries of your own can be renamed."
+msgstr "सिर्फ़ आपकी अपनी लाइब्रेरी का नाम बदला जा सकता है।"
+
+#: fission180/manufacture_tools.py
+msgid "That file could not be read as a FreeCAD tool: {error}"
+msgstr "उस फ़ाइल को FreeCAD टूल के रूप में पढ़ा नहीं जा सका: {error}"
+
+#: fission180/manufacture_tools.py
+msgid "That library has no tool to export."
+msgstr "उस लाइब्रेरी में एक्सपोर्ट करने के लिए कोई टूल नहीं है।"
+
+#: fission180/manufacture_tools.py
+msgid "The library could not be written to {file}: {error}"
+msgstr "लाइब्रेरी को “{file}” में लिखा नहीं जा सका: {error}"
+
+#: fission180/manufacture_tools.py
+msgid "The library file {file} could not be read: {error}"
+msgstr "लाइब्रेरी फ़ाइल “{file}” को पढ़ा नहीं जा सका: {error}"
+
+#: fission180/manufacture_tools.py
+msgid "The sample library cannot be changed."
+msgstr "सैंपल लाइब्रेरी को बदला नहीं जा सकता।"
+
+#: fission180/manufacture_tools.py
+msgid "The sample library cannot be changed: copy the tool into a library of your own."
+msgstr "सैंपल लाइब्रेरी को बदला नहीं जा सकता: टूल को अपनी लाइब्रेरी में कॉपी करें।"
+
+#: fission180/manufacture_tools.py
+msgid "There is already a library named {name}."
+msgstr "“{name}” नाम की लाइब्रेरी पहले से है।"
+
+#: fission180/manufacture_tools.py
+msgid "Tools are copied into a library of your own (Local)."
+msgstr "टूल आपकी अपनी लाइब्रेरी (“लोकल”) में कॉपी किए जाते हैं।"
+
+#: fission180/manufacture_tools.py
+msgid "Unknown tool library {key}."
+msgstr "अज्ञात टूल लाइब्रेरी “{key}”।"
+
+#: fission180/manufacture_tools.py
+msgid "{file} could not be read as a tool library: {error}"
+msgstr "“{file}” को टूल लाइब्रेरी के रूप में पढ़ा नहीं जा सका: {error}"
+
+#: fission180/manufacture_tools.py
+msgid "{file} holds no tool Fission 180 can read."
+msgstr "“{file}” में ऐसा कोई टूल नहीं है जिसे Fission 180 पढ़ सके।"
+
+#: fission180/manufacture_tools_ui.py
+msgid "A new library of your own"
+msgstr "आपकी अपनी नई लाइब्रेरी"
+
+#: fission180/manufacture_tools_ui.py
+msgid "A new library of your own from a file (a Fission 180 library, a FreeCAD .fctl library or .fctb tool)"
+msgstr "फ़ाइल से आपकी अपनी नई लाइब्रेरी (Fission 180 लाइब्रेरी, FreeCAD की .fctl लाइब्रेरी या .fctb टूल)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "A new tool of the type on the left, in your own library"
+msgstr "बाईं ओर के प्रकार का नया टूल, आपकी अपनी लाइब्रेरी में"
+
+#: fission180/manufacture_tools_ui.py
+msgid "All types"
+msgstr "सभी प्रकार"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Aluminum and hard woods"
+msgstr "एल्युमिनियम और सख्त लकड़ी"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Change the selected tool"
+msgstr "चुने हुए टूल को बदलें"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Copied {tool} to {library}."
+msgstr "टूल “{tool}” को “{library}” में कॉपी किया गया।"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Copy the selected tool into your own library"
+msgstr "चुने हुए टूल को अपनी लाइब्रेरी में कॉपी करें"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Copy To Local"
+msgstr "लोकल में कॉपी करें"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Cutter"
+msgstr "कटर"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Cutting Data"
+msgstr "कटिंग डेटा"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Delete Library"
+msgstr "लाइब्रेरी हटाएँ"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Delete the library {library} and its {count} tool(s)? Operations that use them keep their own copy."
+msgstr "लाइब्रेरी “{library}” को उसके {count} टूल के साथ हटाएँ? जो ऑपरेशन इन्हें इस्तेमाल करते हैं, उनकी अपनी कॉपी बनी रहती है।"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Delete the selected library of your own"
+msgstr "अपनी चुनी हुई लाइब्रेरी हटाएँ"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Delete the selected tool from your library"
+msgstr "चुने हुए टूल को अपनी लाइब्रेरी से हटाएँ"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Deleted the library {library}."
+msgstr "लाइब्रेरी “{library}” को हटाया गया।"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Deleted {tool}."
+msgstr "टूल “{tool}” को हटाया गया।"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Edit Tool"
+msgstr "टूल एडिट करें"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Export Tool Library"
+msgstr "टूल लाइब्रेरी एक्सपोर्ट करें"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Exported {count} tool(s) to {file}."
+msgstr "{count} टूल को “{file}” में एक्सपोर्ट किया गया।"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Fits this operation"
+msgstr "इस ऑपरेशन के लिए सही"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Flute Length"
+msgstr "फ़्लूट की लंबाई"
+
+#: fission180/manufacture_tools_ui.py
+#: fission180/prefs_core.py
+#: fission180/properties_ui.py
+#: fission180/simulation_dialogs.py
+msgid "General"
+msgstr "सामान्य"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Give the selected library of your own another name"
+msgstr "अपनी चुनी हुई लाइब्रेरी को दूसरा नाम दें"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Give this preset another name"
+msgstr "इस प्रीसेट को दूसरा नाम दें"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Hand"
+msgstr "थ्रेड की दिशा"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Holder"
+msgstr "होल्डर"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Holder Diameter"
+msgstr "होल्डर का डायमीटर"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Holder Length"
+msgstr "होल्डर की लंबाई"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Hole making"
+msgstr "होल बनाना"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Import Tool Library"
+msgstr "टूल लाइब्रेरी इंपोर्ट करें"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Import..."
+msgstr "इंपोर्ट करें..."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Imported {count} tool(s) as the library {library}."
+msgstr "{count} टूल को लाइब्रेरी “{library}” के रूप में इंपोर्ट किया गया।"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Keep the values below as a preset of its own"
+msgstr "नीचे के मान अलग प्रीसेट के रूप में रखें"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Left hand (G74, spindle reversed)"
+msgstr "बायाँ (G74, स्पिंडल उलटी)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Length Below Holder"
+msgstr "होल्डर से नीचे की लंबाई"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Millimeters"
+msgstr "मिलीमीटर"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Name of the library"
+msgstr "लाइब्रेरी का नाम"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Neck Diameter"
+msgstr "नेक का डायमीटर"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New Library"
+msgstr "नई लाइब्रेरी"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New name of the library"
+msgstr "लाइब्रेरी का नया नाम"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New Preset"
+msgstr "नया प्रीसेट"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New Tool"
+msgstr "नया टूल"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New..."
+msgstr "नया..."
+
+#: fission180/manufacture_tools_ui.py
+msgid "No tool here fits: pick another library on the left, or All types at the top."
+msgstr "यहाँ का कोई टूल सही नहीं है: बाईं ओर दूसरी लाइब्रेरी चुनें, या ऊपर “सभी प्रकार”।"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Number of Flutes"
+msgstr "फ़्लूट की संख्या"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Overall Length"
+msgstr "कुल लंबाई"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Post Processor"
+msgstr "पोस्ट प्रोसेसर"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Product ID"
+msgstr "प्रोडक्ट ID"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Read only: copy a tool into a library of your own to change it"
+msgstr "सिर्फ़ पढ़ने के लिए: बदलने के लिए टूल को अपनी लाइब्रेरी में कॉपी करें"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Rename Library"
+msgstr "लाइब्रेरी का नाम बदलें"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Rename Preset"
+msgstr "प्रीसेट का नाम बदलें"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Renamed {old} to {new}."
+msgstr "“{old}” का नाम बदलकर “{new}” किया गया।"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Right hand (G84, spindle forward)"
+msgstr "दायाँ (G84, स्पिंडल सीधी)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Search (name, diameter...)"
+msgstr "खोजें (नाम, डायमीटर...)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Select a tool first."
+msgstr "पहले एक टूल चुनें।"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Select Tool"
+msgstr "टूल चुनें"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Shaft Diameter"
+msgstr "शाफ़्ट का डायमीटर"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Shoulder Length"
+msgstr "शोल्डर की लंबाई"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Simulate checks that the holder (and the shoulder and shaft above the flutes) never goes into the stock: its diameter and the Length Below Holder (Cutter tab) say where it is. Without a diameter the holder is not checked."
+msgstr "“सिमुलेट करें” जाँचता है कि होल्डर (और फ़्लूट के ऊपर का शोल्डर और शाफ़्ट) कभी स्टॉक में न घुसे: उसका डायमीटर और “होल्डर से नीचे की लंबाई” (“कटर” टैब) बताते हैं कि वह कहाँ है। डायमीटर के बिना होल्डर की जाँच नहीं होती।"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Starting values for that material from the tool's size (the usual formulas; check your tool maker's table)"
+msgstr "उस मटीरियल के लिए टूल के साइज़ से निकाले गए शुरुआती मान (आम फ़ॉर्मूले; अपने टूल निर्माता की टेबल देखें)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Stepdown"
+msgstr "स्टेपडाउन"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Suggest"
+msgstr "सुझाव दें"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Take this preset away"
+msgstr "इस प्रीसेट को हटाएँ"
+
+#: fission180/manufacture_tools_ui.py
+msgid "The sample library cannot be changed: Copy To Local first, then edit the copy."
+msgstr "सैंपल लाइब्रेरी को बदला नहीं जा सकता: पहले “लोकल में कॉपी करें”, फिर कॉपी को एडिट करें।"
+
+#: fission180/manufacture_tools_ui.py
+msgid "The thread the tap cuts, by name; its Pitch is what the machine follows"
+msgstr "टैप जो थ्रेड काटता है, उसका नाम; मशीन उसके “पिच” के हिसाब से चलती है"
+
+#: fission180/manufacture_tools_ui.py
+msgid "The tool could not be kept: {error}"
+msgstr "टूल को रखा नहीं जा सका: {error}"
+
+#: fission180/manufacture_tools_ui.py
+msgid "The tool number the program calls (T1, T2...)."
+msgstr "वह टूल नंबर जिसे प्रोग्राम बुलाता है (T1, T2...)।"
+
+#: fission180/manufacture_tools_ui.py
+msgid "The tools this design uses already. More are in the libraries on the left."
+msgstr "वे टूल जो यह डिज़ाइन पहले से इस्तेमाल करता है। और टूल बाईं ओर की लाइब्रेरी में हैं।"
+
+#: fission180/manufacture_tools_ui.py
+msgid "The values below belong to this one. Operations pick it on their Tool tab"
+msgstr "नीचे के मान इसी के हैं। ऑपरेशन इसे अपने “टूल” टैब पर चुनते हैं"
+
+#: fission180/manufacture_tools_ui.py
+msgid "This design uses no tools yet: a tool comes here when an operation uses it."
+msgstr "यह डिज़ाइन अभी कोई टूल इस्तेमाल नहीं करता: जब कोई ऑपरेशन टूल इस्तेमाल करता है, तब वह यहाँ आता है।"
+
+#: fission180/manufacture_tools_ui.py
+msgid "This operation cannot cut with a {tool}: pick a {tools}."
+msgstr "इस ऑपरेशन में यह टूल नहीं चल सकता: {tool}। इनमें से चुनें: {tools}।"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Tip Diameter"
+msgstr "नोक का डायमीटर"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Tip Width"
+msgstr "नोक की चौड़ाई"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Tool libraries (*.json *.fctl *.fctb);;All files (*)"
+msgstr "टूल लाइब्रेरी (*.json *.fctl *.fctb);;सभी फ़ाइलें (*)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Tool libraries (*.json)"
+msgstr "टूल लाइब्रेरी (*.json)"
+
+#: fission180/manufacture_tools_ui.py
+#: fission180/manufacture_ui.py
+#: fission180/ribbon_config.py
+msgid "Tool Library"
+msgstr "टूल लाइब्रेरी"
+
+#: fission180/manufacture_tools_ui.py
+#: fission180/sheetmetal_bend_ui.py
+msgid "Values For"
+msgstr "किसके मान"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Vendor"
+msgstr "निर्माता"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Write the selected library's tools to a file"
+msgstr "चुनी हुई लाइब्रेरी के टूल फ़ाइल में लिखें"
+
+#: fission180/manufacture_ui.py
+msgid "A page for the machine: the tools, the operations, their times and the stock"
+msgstr "मशीन के लिए एक पेज: टूल, ऑपरेशन, उनका समय और स्टॉक"
+
+#: fission180/manufacture_ui.py
+msgid "A program of the operations of one or more setups, kept in the browser with its post, folder and file: post it again whenever the toolpaths change"
+msgstr "एक या ज़्यादा सेटअप के ऑपरेशन का प्रोग्राम, जो अपने पोस्ट, फ़ोल्डर और फ़ाइल के साथ ब्राउज़र में रहता है: टूलपाथ बदलने पर इसे फिर से पोस्ट करें"
+
+#: fission180/manufacture_ui.py
+msgid "Break edges with a chamfer mill"
+msgstr "चैम्फ़र मिल से तीखी एज पर छोटा चैम्फ़र काटें"
+
+#: fission180/manufacture_ui.py
+msgid "Clean the inside corners of a 3D shape with a pass along each one"
+msgstr "हर भीतरी कोने पर एक पास चलाकर 3D शेप के भीतरी कोने साफ़ करें"
+
+#: fission180/manufacture_ui.py
+msgid "Clear 3D pockets level by level"
+msgstr "3D पॉकेट लेवल-दर-लेवल खाली करें"
+
+#: fission180/manufacture_ui.py
+msgid "Clear a pocket with curved passes that keep an even load on the tool"
+msgstr "पॉकेट को घुमावदार पास से खाली करें, जिनमें टूल पर लोड एक जैसा रहता है"
+
+#: fission180/manufacture_ui.py
+msgid "Clear a pocket with passes that follow its outline"
+msgstr "पॉकेट की आउटलाइन के साथ चलने वाले पास से उसे खाली करें"
+
+#: fission180/manufacture_ui.py
+msgid "Cut along an outline, with holding tabs if wanted"
+msgstr "आउटलाइन के साथ काटें, चाहें तो पकड़े रखने वाले टैब के साथ"
+
+#: fission180/manufacture_ui.py
+msgid "Drill holes, with pecking if wanted"
+msgstr "होल ड्रिल करें, चाहें तो पेकिंग के साथ"
+
+#: fission180/manufacture_ui.py
+msgid "Engrave along edges with a chamfer mill"
+msgstr "चैम्फ़र मिल से एज के साथ एनग्रेव करें"
+
+#: fission180/manufacture_ui.py
+msgid "Every toolpath of {setup} is up to date."
+msgstr "“{setup}” के सभी टूलपाथ अप-टू-डेट हैं।"
+
+#: fission180/manufacture_ui.py
+msgid "Finish a 3D shape with parallel passes"
+msgstr "पैरेलल पास से 3D शेप की फ़िनिशिंग करें"
+
+#: fission180/manufacture_ui.py
+msgid "Finish a 3D shape with passes the same distance apart all over its surface"
+msgstr "पूरी सतह पर एक जैसी दूरी वाले पास से 3D शेप की फ़िनिशिंग करें"
+
+#: fission180/manufacture_ui.py
+msgid "Finish a round 3D shape along one spiral, without stops"
+msgstr "बिना रुके, एक ही स्पाइरल में गोल 3D शेप की फ़िनिशिंग करें"
+
+#: fission180/manufacture_ui.py
+msgid "Finish a round 3D shape with passes like the spokes of a wheel"
+msgstr "पहिये की तीलियों जैसे पास से गोल 3D शेप की फ़िनिशिंग करें"
+
+#: fission180/manufacture_ui.py
+msgid "Finish steep walls with passes at constant heights"
+msgstr "ज़्यादा ढलान वाली दीवारों की फ़िनिशिंग करें, हर पास एक तय ऊँचाई पर"
+
+#: fission180/manufacture_ui.py
+msgid "Follow curves with the tool's centre"
+msgstr "टूल के सेंटर से कर्व पर चलें"
+
+#: fission180/manufacture_ui.py
+msgid "Make the toolpaths that are missing or out of date (of the picked operations, or the active setup)"
+msgstr "जो टूलपाथ नहीं बने हैं या पुराने हो चुके हैं, उन्हें बनाएँ (चुने गए ऑपरेशन के, या एक्टिव सेटअप के)"
+
+#: fission180/manufacture_ui.py
+msgid "Mill a hole to size with a helix"
+msgstr "हेलिक्स से होल को सही साइज़ तक मिल करें"
+
+#: fission180/manufacture_ui.py
+msgid "Mill a round pocket or hole"
+msgstr "गोल पॉकेट या होल मिल करें"
+
+#: fission180/manufacture_ui.py
+msgid "Mill a thread into a hole or onto a boss"
+msgstr "होल के अंदर या बॉस पर थ्रेड मिल करें"
+
+#: fission180/manufacture_ui.py
+msgid "Mill along the middle of a slot"
+msgstr "स्लॉट के बीचोंबीच मिल करें"
+
+#: fission180/manufacture_ui.py
+msgid "Mill the top of the stock flat, down to the top of the part"
+msgstr "स्टॉक के ऊपरी हिस्से को पार्ट की ऊपरी सतह तक सपाट मिल करें"
+
+#: fission180/manufacture_ui.py
+msgid "Open a design first: the Manufacture workspace works on a design."
+msgstr "पहले कोई डिज़ाइन खोलें: मैन्युफ़ैक्चर वर्कस्पेस डिज़ाइन पर काम करता है।"
+
+#: fission180/manufacture_ui.py
+msgid "Rough a 3D shape out of the stock in level steps"
+msgstr "स्टॉक से 3D शेप की लेवल-दर-लेवल रफ़िंग करें"
+
+#: fission180/manufacture_ui.py
+msgid "Say how the part sits on the machine: the origin, the directions and the stock it is cut from"
+msgstr "बताएँ कि पार्ट मशीन पर कैसे रखा है: ओरिजिन, दिशाएँ और वह स्टॉक जिससे उसे काटा जाता है"
+
+#: fission180/manufacture_ui.py
+msgid "The tools of this design, your own libraries and Fission 180's samples"
+msgstr "इस डिज़ाइन के टूल, आपकी अपनी लाइब्रेरी और Fission 180 के सैंपल"
+
+#: fission180/manufacture_ui.py
+msgid "There is no setup yet: SETUP > New Setup."
+msgstr "अभी कोई सेटअप नहीं है: सेटअप > नया सेटअप।"
+
+#: fission180/manufacture_ui.py
+msgid "Watch the tool cut the stock, with the machining time and any rapid move into material"
+msgstr "टूल को स्टॉक काटते हुए देखें, मशीनिंग के समय और मटीरियल में घुसने वाले हर रैपिड मूव के साथ"
+
+#: fission180/manufacture_ui.py
+msgid "Write the G-code program for your machine's controller"
+msgstr "अपनी मशीन के कंट्रोलर के लिए G-code प्रोग्राम लिखें"
+
+#: fission180/manufacture_ui.py
+msgid "{n} toolpath failed. {reason}"
+msgid_plural "{n} toolpaths failed. {reason}"
+msgstr[0] "{n} टूलपाथ नहीं बन सका। {reason}"
+msgstr[1] "{n} टूलपाथ नहीं बन सके। {reason}"
+
+#: fission180/manufacture_ui.py
+msgid "{operation} is not available here. {reason}"
+msgstr "“{operation}” यहाँ उपलब्ध नहीं है। {reason}"
+
+#: fission180/manufacture_ui.py
+msgid "{setup} has no operations yet: add one from 2D, 3D or DRILLING."
+msgstr "“{setup}” में अभी कोई ऑपरेशन नहीं है: 2D, 3D या ड्रिलिंग से एक जोड़ें।"

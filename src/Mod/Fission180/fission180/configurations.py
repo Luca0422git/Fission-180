@@ -24,7 +24,8 @@ from . import appearance, bodies, body_visibility, busy, components, kept_shape,
 from . import configurations_core as core, configurations_more as more
 from . import configurations_original as original
 from . import parameters_core, parameters_text, primitive_sizes, taken_over, text_core
-from . import design_save, timeline_ops, warn
+from . import design_save, timeline_ops, typed_number, warn
+from .i18n import known_text, tfmt, tjoin, tr
 
 STORE = "Fission180Configurations"  # the hidden object's name (saved in designs: keep it)
 Error = core.ConfigurationError
@@ -90,11 +91,11 @@ def _refuse_unreadable(doc):
         except Exception:
             newer = ""
         raise Error(
-            "This design has a configuration table that cannot be read: "
-            + (
-                "%s. It is left as it is." % newer
-                if newer
-                else "it is damaged. CONFIGURE > Configuration Table shows what can be repaired."
+            tr("This design has a configuration table that cannot be read: {reason}. It is left as it is.", reason=newer)
+            if newer
+            else tr(
+                "This design has a configuration table that cannot be read: it is damaged. "
+                "CONFIGURE > Configuration Table shows what can be repaired."
             )
         )
 
@@ -153,8 +154,7 @@ def need(doc):
     if table is None:
         _refuse_unreadable(doc)
         raise Error(
-            "This design has no configurations yet: CONFIGURE > Create Configured Design makes "
-            "its table."
+            tr("This design has no configurations yet: CONFIGURE > Create Configured Design makes its table.")
         )
     return table
 
@@ -171,7 +171,7 @@ def create(doc):
     """The design becomes a configured one: a table with one configuration, active, named after
     the design. One undo step. Returns the table."""
     if is_configured(doc):
-        raise Error("This design has a configuration table already.")
+        raise Error(tr("This design has a configuration table already."))
     _refuse_unreadable(doc)
 
     def change():
@@ -188,7 +188,7 @@ def create(doc):
         obj.purgeTouched()
         return table
 
-    with timeline_ops.joined(doc, "Create Configured Design"):
+    with timeline_ops.joined(doc, "Create Configured Design"):  # no-tr
         table = change()
     log("configurations: %s is a configured design" % doc.Label)
     return table
@@ -290,7 +290,7 @@ def aspects(doc, only=None):
     for these alone (the sizes of all steps take a second to read in a big design)."""
     found = []
     for name in parameters.own_names(doc) if only is None else ():
-        found.append(_aspect("Parameters", name, "parameter", name=name))
+        found.append(_aspect(tr("Parameters"), name, "parameter", name=name))
     steps = timeline_ops.steps(doc)
     shown = timeline_ops.display_names(doc, [obj for obj, _body in steps])
     names = {}
@@ -300,7 +300,7 @@ def aspects(doc, only=None):
         names[obj.Name] = shown.get(obj.Name) or obj.Label
         if (only is None or obj.Name in only) and timeline_ops.can_suppress(obj):
             found.append(
-                _aspect(names[obj.Name], "%s: Suppress" % names[obj.Name], "suppress", obj)
+                _aspect(names[obj.Name], _titled(names[obj.Name], "suppress"), "suppress", obj)
             )
     sizes = only is None or any(name in names for name in only)
     for item in parameters.model_parameters(doc) if sizes else ():
@@ -312,37 +312,47 @@ def aspects(doc, only=None):
         if key is not None:
             aspect["print"] = parameters._constraint_print(doc.getObject(key[0]), key[1])
         words = item.get("parameter") or item["label"]
-        label = "%s %s" % (owner, words)
+        label = tfmt("{step} {size}", step=owner, size=words)
         if item.get("name") and item["name"] != words:
-            label = "%s (%s)" % (item["name"], label)
+            label = tfmt("{name} ({size})", name=item["name"], size=label)
         entry = {"group": owner, "label": label, "aspect": dict(aspect, kind="model", label=label)}
         entry["now"] = item.get("shown") or ""
         found.append(entry)
     found += _only(more.aspects(doc, names), only)
     for name, label in core.PROPERTIES.items() if only is None else ():
-        found.append(_aspect("This Configuration", label, "property", name=name))
+        found.append(_aspect(tr("This Configuration"), label, "property", name=name))
     for part in components.list_components(doc):
         if only is not None and part.Name not in only:
             continue
         if _shown_row(part) is not None:
-            found.append(_aspect(part.Label, "%s: Insert" % part.Label, "insert", part))
-        found.append(_aspect(part.Label, "%s: Visibility" % part.Label, "visible", part))
+            found.append(_aspect(part.Label, _titled(part.Label, "insert"), "insert", part))
+        found.append(_aspect(part.Label, _titled(part.Label, "visible"), "visible", part))
         if timeline_ops.can_suppress(part):
-            found.append(_aspect(part.Label, "%s: Suppress" % part.Label, "suppress", part))
+            found.append(_aspect(part.Label, _titled(part.Label, "suppress"), "suppress", part))
         if _made_of(part):
-            label = "%s: Physical Material" % part.Label
-            found.append(_aspect(part.Label, label, "material", part))
+            found.append(_aspect(part.Label, _titled(part.Label, "material"), "material", part))
     for body in bodies.present_bodies(doc):
         if (only is not None and body.Name not in only) or not bodies.has_solid(body):
             continue
         name = bodies.shown_name(body)
-        for kind, word in (
-            ("visible", "Visibility"),
-            ("material", "Physical Material"),
-            ("appearance", "Appearance"),
-        ):
-            found.append(_aspect(name, "%s: %s" % (name, word), kind, body))
+        for kind in ("visible", "material", "appearance"):
+            found.append(_aspect(name, _titled(name, kind), kind, body))
     return found + _only(_rule_aspects(doc), only)
+
+
+_WORDS = {
+    "suppress": tr("Suppress"),
+    "visible": tr("Visibility"),
+    "material": tr("Physical Material"),
+    "appearance": tr("Appearance"),
+    "insert": tr("Insert", about="column of a table: which configuration of an inserted design"),
+    "sheet_rule": tr("Sheet Metal Rule"),
+    "plastic_rule": tr("Plastic Rule"),
+}
+
+
+def _titled(name, kind):
+    return tfmt("{name}: {what}", name=name, what=_WORDS[kind])
 
 
 def _only(entries, only):
@@ -372,10 +382,10 @@ def _rule_aspects(doc):
     found = []
     for body in sheetmetal.sheet_metal_bodies(doc):
         name = bodies.shown_name(body)
-        found.append(_aspect(name, "%s: Sheet Metal Rule" % name, "sheet_rule", body))
+        found.append(_aspect(name, _titled(name, "sheet_rule"), "sheet_rule", body))
     for part, _rule in plastic.plastic_components(doc):
         name = part.Label if part is not None else doc.Label
-        found.append(_aspect(name, "%s: Plastic Rule" % name, "plastic_rule", part))
+        found.append(_aspect(name, _titled(name, "plastic_rule"), "plastic_rule", part))
     return found
 
 
@@ -424,8 +434,10 @@ def aspect_for(doc, kind, obj=None, path=None, name=None):
         if obj is not None and aspect.get("object") == obj.Name:
             if path is None or aspect.get("path") == path:
                 return aspect
-    what = name or (obj.Label if obj is not None else "that")
-    raise Error("%s cannot be configured this way." % what)
+    what = name or (obj.Label if obj is not None else "")
+    raise Error(
+        tr("{what} cannot be configured this way.", what=what) if what else tr("that cannot be configured this way.")
+    )
 
 
 # -- the design's own values -------------------------------------------------------------------
@@ -617,9 +629,9 @@ def checked_value(doc, column, value):
         except parameters_core.ParameterError as exc:
             raise Error(str(exc))
     if kind in ("parameter", "model"):
-        text = str(value if value is not None else "").strip()
+        text = typed_number.western(value).strip()
         if not text:
-            raise Error("Type a value or a formula.")
+            raise Error(tr("Type a value or a formula."))
         if kind == "parameter":
             obj, path, user = (
                 parameters.container(doc),
@@ -653,18 +665,18 @@ def checked_value(doc, column, value):
     if kind == "insert":
         part = doc.getObject(column["object"])
         if value not in [row_id for row_id, _name in inserted_rows(part)]:
-            raise Error("The design of %s has no such configuration." % part.Label)
+            raise Error(tr("The design of {part} has no such configuration.", part=part.Label))
         return value
     if kind in ("sheet_rule", "plastic_rule"):
         if value not in rule_names(doc, kind) and not (kind == "plastic_rule" and not value):
-            raise Error("There is no rule '%s' in this design or the library." % value)
+            raise Error(tr("There is no rule '{rule}' in this design or the library.", rule=value))
         return value or ""
     if kind == "material":
         if material.entry(value) is None:
-            raise Error("There is no material '%s' in the libraries." % value)
+            raise Error(tr("There is no material '{material}' in the libraries.", material=value))
         return value
     if value and find_look(doc, value) is None:
-        raise Error("There is no appearance '%s' in the libraries or this design." % value)
+        raise Error(tr("There is no appearance '{appearance}' in the libraries or this design.", appearance=value))
     return value or ""
 
 
@@ -688,8 +700,10 @@ def _refuse_size(obj, path, got):
         # shown before it)
         if got.value < 0:
             raise Error(
-                "A size of a sketch cannot be less than 0 in a configuration: every row measures to "
-                "the side it is drawn on."
+                tr(
+                    "A size of a sketch cannot be less than 0 in a configuration: every row measures to "
+                    "the side it is drawn on."
+                )
             )
         return
     if path not in obj.PropertiesList:  # (a coil's or a box's size: its own check says no)
@@ -699,7 +713,9 @@ def _refuse_size(obj, path, got):
 
         whole = int(round(got.value))
         if abs(whole - got.value) > 1e-9:
-            raise Error("%g is not a whole number: type one, for example %d." % (got.value, whole))
+            raise Error(
+                tr("{number} is not a whole number: type one, for example {whole}.", number="%g" % got.value, whole=whole)
+            )
         try:
             pattern_sizes.refuse_quantity(obj, path, whole)
         except parameters_core.ParameterError as exc:
@@ -726,12 +742,12 @@ def value_words(doc, column, value):
             return dict(inserted_rows(part))[value]
         except (KeyError, ValueError):  # (its design is not found: the one it shows is known)
             now = _shown_row(part)
-            return now[1] if now is not None and now[0] == value else "(not found)"
+            return now[1] if now is not None and now[0] == value else tr("(not found)")
     if kind == "plastic_rule" and not value:
-        return "None"
+        return tr("None", about="no column, rule, symmetry, tolerance or material condition")
     if kind == "appearance":
         look = find_look(doc, value) if value else None
-        return look["label"] if look else ("From its material" if not value else str(value))
+        return look["label"] if look else (tr("From its material") if not value else str(value))
     return str(value)
 
 
@@ -779,7 +795,7 @@ def _texts_of(doc, table, row_id, _open=()):
         short = name.split("Parameters.", 1)[-1]
         if parameters_text.is_text(doc, short):
             if short in _open:
-                raise text_core.TextError("'%s' cannot be worked out from itself." % short)
+                raise text_core.TextError(tr("'{parameter}' cannot be worked out from itself.", parameter=short))
             text = given.get(short, parameters_text.source(doc, short))
             return text_core.evaluate(text, _texts_of(doc, table, row_id, _open + (short,)))
         value = now(name)  # (KeyError: no parameter)
@@ -800,7 +816,7 @@ def _spelled_out(doc, table, row_id, text, depth=0):
     """A formula with each user parameter in it replaced by what it is in configuration
     `row_id`: its cell's value, else its own formula, spelled out the same way."""
     if depth > 20:
-        raise Error("The formula goes round in a circle.")
+        raise Error(tr("The formula goes round in a circle."))
     values = core.resolve(table, row_id)
     given = {
         c["name"]: values[c["id"]] for _t, c in core.places(table) if c["kind"] == "parameter"
@@ -876,7 +892,7 @@ def _off_key(names):
 
 def _step_name(doc, column):
     label = column_label(doc, column)
-    return label[: -len(": Suppress")] if label.endswith(": Suppress") else label
+    return label.replace(tfmt(": {what}", what=_WORDS["suppress"]), "") if label.endswith(": Suppress") else label
 
 
 def _note_along(doc, table, row):
@@ -904,11 +920,16 @@ def _note_along(doc, table, row):
 def column_label(doc, column):
     """A column's name now (the step or body may have been renamed since)."""
     kind = column["kind"]
-    if kind in ("parameter", "model", "property", core.THEME):
+    if kind == "property":  # (kept in the design in English)
+        return core.PROPERTIES.get(column.get("name")) or column.get("label", "")
+    if kind == "model":
+        before, size, after = column.get("label", "").rpartition(column.get("size") or "\0")
+        return before + known_text(size) + after
+    if kind in ("parameter", core.THEME):
         return column.get("label", "")
     obj = doc.getObject(column["object"]) if column.get("object") else None
     if kind == "plastic_rule" and obj is None:
-        return "%s: Plastic Rule" % doc.Label
+        return _titled(doc.Label, kind)
     if obj is None:
         return column.get("label", "")
     if kind in more.KINDS:
@@ -917,18 +938,8 @@ def column_label(doc, column):
     if kind == "suppress" and not components.is_component(obj):
         # (every step is asked for: they are numbered per kind)
         steps = [step for step, _body in timeline_ops.steps(doc)]
-        return "%s: Suppress" % (timeline_ops.display_names(doc, steps).get(obj.Name) or obj.Label)
-    name = bodies.shown_name(obj) if bodies.is_body(obj) else obj.Label
-    word = {
-        "suppress": "Suppress",
-        "visible": "Visibility",
-        "material": "Physical Material",
-        "appearance": "Appearance",
-        "insert": "Insert",
-        "sheet_rule": "Sheet Metal Rule",
-        "plastic_rule": "Plastic Rule",
-    }[kind]
-    return "%s: %s" % (name, word)
+        return _titled(timeline_ops.display_names(doc, steps).get(obj.Name) or obj.Label, kind)
+    return _titled(bodies.shown_name(obj) if bodies.is_body(obj) else obj.Label, kind)
 
 
 # -- the design takes the values of a configuration --------------------------------------------
@@ -1055,7 +1066,7 @@ def _set_look(doc, body, key):
         appearance.keep_look(doc, old)  # (a look of this design only: the other rows need it)
     look = find_look(doc, key) if key else None
     if key and look is None:
-        raise Error("The appearance '%s' is not in this design any more." % key)
+        raise Error(tr("The appearance '{appearance}' is not in this design any more.", appearance=key))
     appearance.set_body(body, look, keep_faces=True)
     if App.GuiUp:
         appearance.apply(body)
@@ -1094,7 +1105,7 @@ def _set_sizes(doc, items):
                         doc, {"object": obj.Name, "path": path}, text, parameters.design_unit(doc)
                     )
             except Exception as exc:  # (a sketch that cannot take one size before another)
-                reason = "%s = %s: %s" % (column.get("label", ""), text, exc)
+                reason = tfmt("{size} = {value}: {error}", size=column.get("label", ""), value=text, error=str(exc))
                 left.append(size)
         timeline_ops.recompute_kept(doc)
         if not left:
@@ -1155,7 +1166,7 @@ def activate(doc, row_id):
     ACTIVATING.add(doc.Name)
     try:
         with _inserts_ready(doc, table, now, then):
-            _edit(doc, "Activate Configuration", change)
+            _edit(doc, "Activate Configuration", change)  # no-tr
     except ValueError as exc:
         raise Error(str(exc))
     finally:
@@ -1183,10 +1194,20 @@ def behind_words(table):
         return ""
     names = [c.get("label", "") for _t, c in core.places(table) if c["kind"] in core.LATER]
     old = [r["name"] for r in table["rows"] if r["id"] == table["behind"]]
-    return (
-        "An older Fission 180 made %s the active configuration. It does not know the columns %s: the design "
-        "has them still as in %s. Click in front of %s to bring them along."
-        % (core.active(table)["name"], ", ".join(names), old[0] if old else "another one", core.active(table)["name"])
+    now, columns = core.active(table)["name"], ", ".join(names)
+    if not old:
+        return tr(
+            "An older Fission 180 made {configuration} the active configuration. It does not know the columns {columns}: "
+            "the design has them still as in another one. Click in front of {configuration} to bring them along.",
+            configuration=now,
+            columns=columns,
+        )
+    return tr(
+        "An older Fission 180 made {configuration} the active configuration. It does not know the columns {columns}: "
+        "the design has them still as in {other}. Click in front of {configuration} to bring them along.",
+        configuration=now,
+        columns=columns,
+        other=old[0],
     )
 
 
@@ -1241,7 +1262,7 @@ def _broken_words(doc, name, before=None, signs=None):
     }
     labels = parameters._step_names(doc)
     parts = []
-    busy.step("looking whether every step still works")
+    busy.step(tr("looking whether every step still works"))
     problems_now = parameters.broken_problems(doc, signs, empty=_empty)
     for failed, found in problems_now.items():
         fresh = [why for key, why in found.items() if key not in (before or {}).get(failed, {})]
@@ -1255,12 +1276,12 @@ def _broken_words(doc, name, before=None, signs=None):
                 why = timeline_ops.problem(step)[1] or why
             if parts and why == timeline_ops.NOTHING_BEFORE:
                 continue  # (the step before it says what to do)
-            line = "%s: %s" % (labels.get(step.Name) or step.Label, why)
+            line = tfmt("{step}: {why}", step=labels.get(step.Name) or step.Label, why=why)
             if line not in parts:
                 parts.append(line)
     if not parts:
         return ""
-    words = "%s has a step that fails. %s" % (name, "; ".join(parts))
+    words = tr("{configuration} has a step that fails. {steps}", configuration=name, steps=tjoin("; ", parts))
     warn("configurations: %s" % words)
     return words
 
@@ -1315,8 +1336,12 @@ def configure(doc, wanted, unwanted):
                 for body in made_of if aspect["kind"] == "material" else ():
                     if not _known_material(body):
                         raise Error(
-                            "%s has the material %s, which is not in Fission 180's libraries: give "
-                            "it another one first." % (body.Label, bodies.material_name(body))
+                            tr(
+                                "{body} has the material {material}, which is not in Fission 180's libraries: give "
+                                "it another one first.",
+                                body=body.Label,
+                                material=bodies.material_name(body),
+                            )
                         )
             value = read_live(doc, aspect, along=along)
             if value is None and aspect["kind"] == "suppress":
@@ -1377,7 +1402,7 @@ def rewrite(doc, title, write, gone=()):
     _write_and_follow(doc, write, title, lambda: animation.forget_configurations(doc, gone))
 
 
-def _write_and_follow(doc, write, title="Edit Configuration Table", after=None):
+def _write_and_follow(doc, write, title="Edit Configuration Table", after=None):  # no-tr
     def change(table):
         now, shown = core.resolve(table, table["active"]), table["active"]
         stood = original.before(doc, table)
@@ -1426,11 +1451,11 @@ def set_column(doc, column_id, action):
 
 
 def add_rows(doc, count=1):
-    return _edit(doc, "Add Configurations", lambda t: core.add_rows(t, count))
+    return _edit(doc, "Add Configurations", lambda t: core.add_rows(t, count))  # no-tr
 
 
 def copy_rows(doc, row_ids):
-    return _edit(doc, "Duplicate Configuration", lambda t: core.copy_rows(t, row_ids))
+    return _edit(doc, "Duplicate Configuration", lambda t: core.copy_rows(t, row_ids))  # no-tr
 
 
 def property_of(doc, row_id, name):
@@ -1449,11 +1474,11 @@ def property_of(doc, row_id, name):
 
 
 def rename_row(doc, row_id, name):
-    _edit(doc, "Rename Configuration", lambda t: core.rename_row(t, row_id, name))
+    _edit(doc, "Rename Configuration", lambda t: core.rename_row(t, row_id, name))  # no-tr
 
 
 def move_row(doc, row_id, index):
-    _edit(doc, "Move Configuration", lambda t: core.move_row(t, row_id, index))
+    _edit(doc, "Move Configuration", lambda t: core.move_row(t, row_id, index))  # no-tr
 
 
 def delete_rows(doc, row_ids):
@@ -1475,46 +1500,46 @@ def delete_rows(doc, row_ids):
     then = core.resolve(table, first) if leaves else now
     try:
         with _inserts_ready(doc, table, now, then):
-            _edit(doc, "Delete Configuration", change)
+            _edit(doc, "Delete Configuration", change)  # no-tr
     except ValueError as exc:
         raise Error(str(exc))
 
 
 def remove_column(doc, column_id):
-    _edit(doc, "Remove Column", lambda t: core.remove_column(t, column_id))
+    _edit(doc, "Remove Column", lambda t: core.remove_column(t, column_id))  # no-tr
 
 
 def move_column(doc, column_id, index):
-    _edit(doc, "Move Column", lambda t: core.move_column(t, column_id, index))
+    _edit(doc, "Move Column", lambda t: core.move_column(t, column_id, index))  # no-tr
 
 
 # -- theme tables ------------------------------------------------------------------------------
-def make_theme(doc, column_ids, name="Custom Theme"):
-    return _edit(doc, "Create Theme Table", lambda t: core.make_theme(t, column_ids, name))
+def make_theme(doc, column_ids, name="Custom Theme"):  # no-tr
+    return _edit(doc, "Create Theme Table", lambda t: core.make_theme(t, column_ids, name))  # no-tr
 
 
 def move_to_theme(doc, column_id, theme_id):
-    _edit(doc, "Move to Theme Table", lambda t: core.move_to_theme(t, column_id, theme_id))
+    _edit(doc, "Move to Theme Table", lambda t: core.move_to_theme(t, column_id, theme_id))  # no-tr
 
 
 def move_to_top(doc, column_id):
-    _edit(doc, "Move to Top Table", lambda t: core.move_to_top(t, column_id))
+    _edit(doc, "Move to Top Table", lambda t: core.move_to_top(t, column_id))  # no-tr
 
 
 def add_theme_row(doc, theme_id, source=None):
-    return _edit(doc, "Add Theme", lambda t: core.add_theme_row(t, theme_id, source))
+    return _edit(doc, "Add Theme", lambda t: core.add_theme_row(t, theme_id, source))  # no-tr
 
 
 def rename_theme_row(doc, theme_id, row_id, name):
-    _edit(doc, "Rename Theme", lambda t: core.rename_theme_row(t, theme_id, row_id, name))
+    _edit(doc, "Rename Theme", lambda t: core.rename_theme_row(t, theme_id, row_id, name))  # no-tr
 
 
 def rename_theme(doc, theme_id, name):
-    _edit(doc, "Rename Theme Table", lambda t: core.rename_theme(t, theme_id, name))
+    _edit(doc, "Rename Theme Table", lambda t: core.rename_theme(t, theme_id, name))  # no-tr
 
 
 def delete_theme_row(doc, theme_id, row_id):
-    _edit(doc, "Delete Theme", lambda t: core.delete_theme_row(t, theme_id, row_id))
+    _edit(doc, "Delete Theme", lambda t: core.delete_theme_row(t, theme_id, row_id))  # no-tr
 
 
 # -- another configuration than the active one, the design left alone ---------------------------
@@ -1541,7 +1566,7 @@ class Variants:
             raise Error(str(exc))
         if not is_configured(self.doc):
             self.__exit__(None, None, None)
-            raise Error("This design has no configurations.")
+            raise Error(tr("This design has no configurations."))
         for page in self.doc.findObjects("TechDraw::DrawPage"):
             page.KeepUpdated = False  # (nobody sees its drawings: they need not be drawn)
         return self
@@ -1614,7 +1639,7 @@ def _open_copy(doc):
             except Exception as exc:  # (a folder that cannot be written: derive's own way out)
                 raise OSError(str(exc))
             if not os.path.isfile(target):
-                raise OSError("not written")
+                raise OSError("not written")  # no-tr
 
         def __enter__(self):
             self.place = None
@@ -1678,7 +1703,7 @@ def parameter_users(doc, name):
     if table is None:
         return []
     return [
-        "the configuration table (%s)" % n
+        tr("the configuration table ({configuration})", configuration=n)
         for n in core.uses_parameter(table, name, parameters_text.replace_names, parameters_text.names(doc))
     ]
 

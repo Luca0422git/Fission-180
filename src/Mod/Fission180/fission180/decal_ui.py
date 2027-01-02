@@ -17,10 +17,11 @@ from . import ui_icon_path, warn
 from . import decal_core as core
 from .compat import QtCore, QtGui, QtWidgets, allow_big_pictures
 from .number_box import WholeBox
+from .i18n import tjoin, tr
 
 # Tests put a function(kind) -> path here instead of the file dialog.
 FILE_PICKER = None
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 
 
 def pick_image():
@@ -31,9 +32,9 @@ def pick_image():
         start = prefs.GetString("LastInsertFolder", "") or os.path.expanduser("~")
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
             Gui.getMainWindow(),
-            "Insert Decal",
+            tr("Insert Decal"),
             start,
-            "Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp);;All files (*)",
+            tr("Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp);;All files (*)"),
         )
         if path:
             prefs.SetString("LastInsertFolder", os.path.dirname(path))
@@ -47,7 +48,7 @@ def image_pixels(path):
     allow_big_pictures()
     image = QtGui.QImage(path)
     if image.isNull():
-        raise decal.DecalError("The image could not be read: %s" % os.path.basename(path))
+        raise decal.DecalError(tr("The image could not be read: {file}", file=os.path.basename(path)))
     return image.width(), image.height()
 
 
@@ -318,7 +319,7 @@ class _FacePick:
             if target is None:
                 if Gui.Selection.getSelectionEx():
                     Gui.Selection.clearSelection()
-                    commands.tell("Click a face of a body (flat or curved).")
+                    commands.tell(tr("Click a face of a body (flat or curved)."))
                 return
             self.done = True
             self.remove()
@@ -377,11 +378,11 @@ def _nearest_face(shape, point):
 class DecalPanel(insert_ui._InsertPanel):
     """Fusion's Decal dialog."""
 
-    title = "Decal"
+    title = tr("Decal")
     icon = "decal"
 
     def __init__(self, doc, path=None, feature=None):
-        super().__init__(doc, "Edit Decal" if feature is not None else "Decal")
+        super().__init__(doc, tr("Edit Decal") if feature is not None else tr("Decal"))
         self.editing = feature is not None
         self.obj = feature
         self.path = path
@@ -392,7 +393,7 @@ class DecalPanel(insert_ui._InsertPanel):
         if feature is None:
             self.pixels = image_pixels(path)
         else:
-            self.title = "Edit Decal"
+            self.title = tr("Edit Decal")
             self.form.setWindowTitle(self.title)
         values = (
             decal.option_values(feature)
@@ -410,24 +411,24 @@ class DecalPanel(insert_ui._InsertPanel):
             }
         )
         shown = os.path.basename(path or "") if feature is None else feature.Label
-        self.layout.addRow(QtWidgets.QLabel("Image"), QtWidgets.QLabel(shown))
+        self.layout.addRow(QtWidgets.QLabel(tr("Image")), QtWidgets.QLabel(shown))
         self.face_label = QtWidgets.QLabel("")
         self.face_label.setObjectName("Fission180DecalFace")
         self.face_button = None
         if feature is None:
-            self.layout.addRow(QtWidgets.QLabel("Face"), self.face_label)
+            self.layout.addRow(QtWidgets.QLabel(tr("Face")), self.face_label)
         else:  # Edit: another face can be clicked (its own one deleted, or elsewhere wanted)
             row = QtWidgets.QWidget()
             box = QtWidgets.QHBoxLayout(row)
             box.setContentsMargins(0, 0, 0, 0)
             box.addWidget(self.face_label, 1)
-            self.face_button = QtWidgets.QPushButton("Select Face")
+            self.face_button = QtWidgets.QPushButton(tr("Select Face"))
             self.face_button.setObjectName("Fission180DecalFaceButton")
-            self.face_button.setToolTip("Click it, then a face: the decal goes there")
+            self.face_button.setToolTip(tr("Click it, then a face: the decal goes there"))
             self.face_button.clicked.connect(lambda _=False: self.guarded(self._wait_for_face))
             box.addWidget(self.face_button)
-            self.layout.addRow(QtWidgets.QLabel("Face"), row)
-        self.chain = self.check("Chain Faces", values["chain"], self.apply)
+            self.layout.addRow(QtWidgets.QLabel(tr("Face")), row)
+        self.chain = self.check(tr("Chain Faces"), values["chain"], self.apply)
         self.opacity = WholeBox()
         self.opacity.setObjectName("Fission180DecalOpacity")
         self.opacity.setRange(0, 100)
@@ -435,15 +436,15 @@ class DecalPanel(insert_ui._InsertPanel):
         self.opacity.setValue(int(values["opacity"]))
         self.opacity.setKeyboardTracking(False)
         self.opacity.valueChanged.connect(lambda *_: self.guarded(self.apply))
-        self.layout.addRow(QtWidgets.QLabel("Opacity"), self.opacity)
-        self.dx = self.number("X Distance", values["dx"], "mm", self.apply)
-        self.dy = self.number("Y Distance", values["dy"], "mm", self.apply)
-        self.angle = self.number("Z Angle", values["angle"], "deg", self.apply)
-        self.scale_x = self.spin("Scale X", values["scale_x"], 0.001, 10000.0, self.apply, 4)
-        self.scale_y = self.spin("Scale Y", values["scale_y"], 0.001, 10000.0, self.apply, 4)
-        self.scale_xy = self.spin("Scale Plane XY", 1.0, 0.001, 10000.0, self._scale_both, 4)
-        self.flip_h = self.check("Horizontal Flip", values["flip_h"], self.apply)
-        self.flip_v = self.check("Vertical Flip", values["flip_v"], self.apply)
+        self.layout.addRow(QtWidgets.QLabel(tr("Opacity")), self.opacity)
+        self.dx = self.number(tr("X Distance"), values["dx"], "mm", self.apply)
+        self.dy = self.number(tr("Y Distance"), values["dy"], "mm", self.apply)
+        self.angle = self.number(tr("Z Angle"), values["angle"], "deg", self.apply)
+        self.scale_x = self.spin(tr("Scale X"), values["scale_x"], 0.001, 10000.0, self.apply, 4)
+        self.scale_y = self.spin(tr("Scale Y"), values["scale_y"], 0.001, 10000.0, self.apply, 4)
+        self.scale_xy = self.spin(tr("Scale Plane XY"), 1.0, 0.001, 10000.0, self._scale_both, 4)
+        self.flip_h = self.check(tr("Horizontal Flip"), values["flip_h"], self.apply)
+        self.flip_v = self.check(tr("Vertical Flip"), values["flip_v"], self.apply)
         self.finish_layout()
         if feature is None:
             target = selected_face()
@@ -451,8 +452,8 @@ class DecalPanel(insert_ui._InsertPanel):
                 Gui.Selection.clearSelection()
                 self.guarded(self._face_picked, *target)
             else:
-                self.face_label.setText("Click a face of a body")
-                self.say("Click the face to put the picture on (flat or curved).")
+                self.face_label.setText(tr("Click a face of a body"))
+                self.say(tr("Click the face to put the picture on (flat or curved)."))
                 self.pick = _FacePick(self, self._face_picked)
         else:
             self.target = feature
@@ -463,7 +464,7 @@ class DecalPanel(insert_ui._InsertPanel):
         if feature is not None and not feature.MeshPoints:
             # its face is gone: the dialog waits for the face to put it on
             self.guarded(self._wait_for_face)
-            self.say("The face this decal was on is gone. Click a face to put the picture there.")
+            self.say(tr("The face this decal was on is gone. Click a face to put the picture there."))
 
     # -- placing -----------------------------------------------------------------------------
     def _show_face(self):
@@ -472,15 +473,16 @@ class DecalPanel(insert_ui._InsertPanel):
             return
         body = obj.Body
         gone = not obj.MeshPoints and "Invalid" in list(obj.State)
+        name = body.Label if body is not None else "?"
         self.face_label.setText(
-            "%s %s%s" % (body.Label if body is not None else "?", obj.FaceName, " (gone)" * gone)
+            tr("{body} {face} (gone)", body=name, face=obj.FaceName) if gone else "%s %s" % (name, obj.FaceName)
         )
 
     def _wait_for_face(self):
         if self.pick is not None:
             self.pick.remove()
         Gui.Selection.clearSelection()
-        self.face_label.setText("Click a face of a body")
+        self.face_label.setText(tr("Click a face of a body"))
         self.pick = _FacePick(self, self._face_repicked)
 
     def _face_repicked(self, body, face_name, point):
@@ -516,16 +518,22 @@ class DecalPanel(insert_ui._InsertPanel):
         obj = self.obj
         if obj is None:
             return
+        values = {
+            "width": int(obj.PixelWidth),
+            "height": int(obj.PixelHeight),
+            "size": design_units.size_text(obj.BaseWidth * obj.ScaleX, obj.BaseHeight * obj.ScaleY, 1),
+        }
         self.say(
-            "%d x %d pixels, %s on a %s face. Drag the arrows to move it, the "
-            "curved handle to turn it, the right arrow to scale it."
-            % (
-                obj.PixelWidth,
-                obj.PixelHeight,
-                design_units.size_text(
-                    obj.BaseWidth * obj.ScaleX, obj.BaseHeight * obj.ScaleY, 1
-                ),
-                {"Plane": "flat", "Cylinder": "cylindrical"}.get(obj.Surface, "curved"),
+            tjoin(
+                " ",
+                [
+                    tr("{width} x {height} pixels, {size} on a flat face.", **values)
+                    if obj.Surface == "Plane"
+                    else tr("{width} x {height} pixels, {size} on a cylindrical face.", **values)
+                    if obj.Surface == "Cylinder"
+                    else tr("{width} x {height} pixels, {size} on a curved face.", **values),
+                    tr("Drag the arrows to move it, the curved handle to turn it, the right arrow to scale it."),
+                ],
             )
         )
 
@@ -643,7 +651,7 @@ class DecalPanel(insert_ui._InsertPanel):
         try:
             value = self.angle.parse(text)
             if not 0.001 <= value <= 10000.0:
-                raise ValueError("The scale has to be between 0.001 and 10000.")
+                raise ValueError(tr("The scale has to be between 0.001 and 10000."))
         except ValueError as exc:
             taskui.value_refused(self.scale_x, str(exc))  # (an Enter with it is no OK)
             return
@@ -703,7 +711,7 @@ class DecalPanel(insert_ui._InsertPanel):
     # -- OK / Cancel -------------------------------------------------------------------------
     def accept(self):
         if self.obj is None:
-            self.message.setText("⚠ Click a face of a body first.")
+            self.message.setText(tr("⚠ Click a face of a body first."))
             return False
         if not super().accept():
             return False
@@ -866,13 +874,13 @@ def _opened(doc):
 # -- commands -------------------------------------------------------------------------------------
 def insert_decal(path=None):
     if App.ActiveDocument is None:
-        commands.tell("Open a design with a body first: a decal goes on a face of a body.")
+        commands.tell(tr("Open a design with a body first: a decal goes on a face of a body."))
         return None
     if not commands.finish_open_dialog():
         return None
     doc = App.ActiveDocument
     if not bodies.solid_bodies(doc):
-        commands.tell("A decal goes on a face of a body: this design has no body yet.")
+        commands.tell(tr("A decal goes on a face of a body: this design has no body yet."))
         return None
     path = path or pick_image()
     if not path:
@@ -887,8 +895,8 @@ def edit_decal(obj):
 class DecalCommand:
     def GetResources(self):
         return {
-            "MenuText": "Decal",
-            "ToolTip": "A picture on a face of a body, flat or curved (labels, logos, markings)",
+            "MenuText": tr("Decal"),
+            "ToolTip": tr("A picture on a face of a body, flat or curved (labels, logos, markings)"),
             "Pixmap": ui_icon_path("decal"),
         }
 
@@ -907,8 +915,8 @@ class DecalCommand:
 class EditDecalCommand:
     def GetResources(self):
         return {
-            "MenuText": "Edit Decal",
-            "ToolTip": "Opacity, position, angle and scale of a decal",
+            "MenuText": tr("Edit Decal"),
+            "ToolTip": tr("Opacity, position, angle and scale of a decal"),
             "Pixmap": ui_icon_path("decal"),
         }
 
@@ -921,7 +929,7 @@ class EditDecalCommand:
                 if decal.is_decal(sel.Object):
                     edit_decal(sel.Object)
                     return
-            commands.tell("Pick the decal first (right-click it in the browser > Edit Decal).")
+            commands.tell(tr("Pick the decal first (right-click it in the browser > Edit Decal)."))
         except Exception as exc:
             warn("Edit Decal: %s" % exc)
 

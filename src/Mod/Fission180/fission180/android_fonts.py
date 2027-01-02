@@ -43,7 +43,7 @@ def install():
                 got.append(family)
             else:
                 STATE["failed"].append("%s: %s" % (os.path.basename(path),
-                                                   "Qt could not read it" if ident < 0 else "families %s" % names))
+                                                   "Qt could not read it" if ident < 0 else "families %s" % names))  # no-tr
         STATE["families"] = got
         STATE["installed"] = True
         log("Android: characters the interface font lacks are drawn with Fission's fonts %s%s"

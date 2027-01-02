@@ -18,7 +18,8 @@ import tempfile
 import time
 import zipfile
 
-from . import change_log, log, os_files, turns, warn
+from . import change_log, log, os_files, turns, typed_number, warn
+from .i18n import shown, tfmt, tjoin, tr, trn
 
 
 class _LazyBodies:
@@ -41,7 +42,7 @@ REFINEMENT = {
     "Medium": (0.0508, 15.0),
     "High": (0.0254, 10.0),
 }
-REFINEMENTS = ["Low", "Medium", "High", "Custom"]
+REFINEMENTS = [tr("Low"), tr("Medium"), tr("High"), tr("Custom", about="how fine a mesh is: own numbers")]
 DEFAULT_REFINEMENT = "Medium"
 
 # (label, file ending, kind)
@@ -59,15 +60,15 @@ FORMATS = [
 SCENE_KINDS = ("usdz", "usda", "fbx")  # bodies with their names and looks (_export_scene)
 MESH_FORMATS = ["STL (Binary)", "STL (ASCII)", "3MF", "OBJ"]
 PRINT_FORMATS = ["3MF", "STL (Binary)", "STL (ASCII)", "OBJ"]
-STRUCTURES = ["One File", "One File Per Body"]
+STRUCTURES = [tr("One File"), tr("One File Per Body")]
 
 # Unit Type of a mesh file: the file's numbers count in this unit (mm design -> factor).
 UNITS = [
-    ("Millimeter", 1.0),
-    ("Centimeter", 10.0),
-    ("Meter", 1000.0),
-    ("Inch", 25.4),
-    ("Foot", 304.8),
+    (tr("Millimeter"), 1.0),
+    (tr("Centimeter"), 10.0),
+    (tr("Meter"), 1000.0),
+    (tr("Inch"), 25.4),
+    (tr("Foot"), 304.8),
 ]
 UNIT_NAMES = [name for name, _ in UNITS]
 _UNIT_OF_DESIGN = {"mm": "Millimeter", "cm": "Centimeter", "m": "Meter", "in": "Inch", "ft": "Foot"}
@@ -79,7 +80,7 @@ def unit_name_for(length_unit):
     return _UNIT_OF_DESIGN.get(str(length_unit or "").strip().lower(), "Millimeter")
 
 EXPORT_FOLDER_SUFFIX = "-export"
-PREF_PATH = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PREF_PATH = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 
 
 class ExportError(ValueError):
@@ -91,7 +92,7 @@ def format_entry(label):
     for entry in FORMATS:
         if entry[0] == label:
             return entry
-    raise ExportError("Unknown format: %s" % label)
+    raise ExportError(tr("Unknown format: {format}", format=label))
 
 
 def extension_of(label):
@@ -108,10 +109,10 @@ def refinement_values(level, surface=None, normal=None):
     if level in REFINEMENT:
         return REFINEMENT[level]
     if surface is None or normal is None:
-        raise ExportError("Custom refinement needs a surface and a normal deviation.")
+        raise ExportError(tr("Custom refinement needs a surface and a normal deviation."))
     surface, normal = float(surface), float(normal)
     if surface <= 0 or normal <= 0:
-        raise ExportError("Surface and normal deviation must be more than 0.")
+        raise ExportError(tr("Surface and normal deviation must be more than 0."))
     return (surface, min(normal, 90.0))
 
 
@@ -119,7 +120,7 @@ def unit_factor(unit):
     for name, factor in UNITS:
         if name == unit:
             return factor
-    raise ExportError("Unknown unit type: %s" % unit)
+    raise ExportError(tr("Unknown unit type: {unit}", unit=unit))
 
 
 NAME_BYTES = 200  # of the 255 a file system takes: the rest is for endings and numbers
@@ -188,46 +189,49 @@ def export_folder_for(file_name, home):
 
 def readme_text(design, files, body_labels):
     """What each exported file is, in plain words (for the README in the export folder)."""
+
+    def line(key, what):
+        return tfmt("  {file}  {what}", file=os.path.basename(files[key]), what=what)
+
     lines = [
-        "Export of %s (Fission 180)" % design,
+        tr("Export of {design} (Fission 180)", design=design),
         "",
-        "Every file here is an open format you can use in any other program:",
+        tr("Every file here is an open format you can use in any other program:"),
         "",
     ]
     if "step" in files:  # a design of mesh bodies only has no STEP file
         lines.append(
-            "  %s  the exact solids with names and colours (STEP); for other CAD programs"
-            % os.path.basename(files["step"])
+            line("step", tr("the exact solids with names and colours (STEP); for other CAD programs"))
         )
     lines += [
-        "  %s  all bodies as one triangle mesh (3MF, with the bodies' names); for slicers"
-        % os.path.basename(files["3mf"]),
-        "  %s  all bodies as one triangle mesh (STL); for slicers and mesh tools"
-        % os.path.basename(files["stl"]),
-        "  %s  all bodies as one triangle mesh (OBJ, named groups); for mesh and 3D tools"
-        % os.path.basename(files["obj"]),
-        "  %s  a picture of the design as it was on screen" % os.path.basename(files["png"]),
+        line("3mf", tr("all bodies as one triangle mesh (3MF, with the bodies' names); for slicers")),
+        line("stl", tr("all bodies as one triangle mesh (STL); for slicers and mesh tools")),
+        line("obj", tr("all bodies as one triangle mesh (OBJ, named groups); for mesh and 3D tools")),
+        line("png", tr("a picture of the design as it was on screen")),
         "",
-        "Bodies: %s" % (", ".join(body_labels) if body_labels else "(none)"),
+        tr("Bodies: {bodies}", bodies=", ".join(body_labels)) if body_labels else tr("Bodies: (none)"),
         "",
-        "Meshes use the Medium refinement (%.4f mm surface deviation, %g degrees)."
-        % REFINEMENT["Medium"],
+        tr(
+            "Meshes use the Medium refinement ({deviation} mm surface deviation, {angle} degrees).",
+            deviation="%.4f" % REFINEMENT["Medium"][0],
+            angle="%g" % REFINEMENT["Medium"][1],
+        ),
     ]
-    return "\n".join(lines) + "\n"
+    return tjoin("\n", lines) + "\n"
 
 
 def slicer_command(program, path):
     """The command that opens a file in the slicer the user chose."""
     program = (program or "").strip()
     if not program:
-        raise ExportError("Choose the slicer program first (its .exe or app).")
+        raise ExportError(tr("Choose the slicer program first (its .exe or app)."))
     return [program, path]
 
 
 def estimate_time_note(triangles):
     """A note for big meshes (slicers get slow above a few million triangles)."""
     if triangles > 2000000:
-        return "That is a very big mesh; a lower refinement prints just as well."
+        return tr("That is a very big mesh; a lower refinement prints just as well.")
     return ""
 
 
@@ -415,13 +419,13 @@ class Steps:
         window = outer.window if outer is not None else None
         if window is None or time.monotonic() - outer.pumped < PUMP_S:
             return
-        window.tell("%s: %s" % (outer.text, what))
+        window.tell(tfmt("{job}: {step}", job=outer.text, step=what))
         if total:
             window.set(done / total)
         window.pump()
         outer.pumped = time.monotonic()
         if window.cancelled():
-            raise outer.stopped or ExportError("The export was stopped.")
+            raise outer.stopped or ExportError(tr("The export was stopped."))
 
 
 # -- meshes --------------------------------------------------------------------------------
@@ -431,7 +435,7 @@ def mesh_of(shape, surface=None, normal=None, level=DEFAULT_REFINEMENT, segments
     from . import whole_mesh
 
     if shape is None or shape.isNull() or not shape.Solids:
-        raise ExportError("Nothing solid to export: the body is empty.")
+        raise ExportError(tr("Nothing solid to export: the body is empty."))
     surface, normal = refinement_values(level, surface, normal)
     import math
 
@@ -512,9 +516,9 @@ def _whole(path, error=None, triangles=None):
     try:
         yield part
         if not os.path.isfile(part) or os.path.getsize(part) == 0:
-            raise error("The file could not be written: nothing came out. Nothing was saved.")
+            raise error(tr("The file could not be written: nothing came out. Nothing was saved."))
         if cut_off(part, triangles):
-            raise OSError(errno.ENOSPC, "cut off")
+            raise OSError(errno.ENOSPC, "cut off")  # no-tr
         try:
             os_files.replace_file(part, path)
         except PermissionError as exc:
@@ -536,13 +540,14 @@ def write_problem(exc):
     code = getattr(exc, "errno", None)
     if code in (errno.ENOSPC, errno.EFBIG, getattr(errno, "EDQUOT", -1)):
         return (
-            "The disk is full: free some space, or export to another place, and try again. "
-            "Nothing was saved."
+            tr("The disk is full: free some space, or export to another place, and try again. "
+            "Nothing was saved.")
         )
     if code in (errno.EACCES, errno.EPERM, errno.EROFS):
-        return "That folder cannot be written to: choose another place."
-    return "The file could not be written (%s). Nothing was saved." % (
-        getattr(exc, "strerror", None) or exc
+        return tr("That folder cannot be written to: choose another place.")
+    return tr(
+        "The file could not be written ({error}). Nothing was saved.",
+        error=str(getattr(exc, "strerror", None) or exc),
     )
 
 
@@ -555,7 +560,7 @@ def write_meshes(named_meshes, path, fmt, unit="Millimeter", colours=None):
     one object per body with its name, 3MF its `colours` too (coloured_mesh, one a body). Returns the number of triangles written. The file is
     written whole or not at all (_whole)."""
     if not named_meshes:
-        raise ExportError("There is nothing to export.")
+        raise ExportError(tr("There is nothing to export."))
     triangles = sum(mesh.CountFacets for _name, mesh in named_meshes)
     with _whole(path, triangles=triangles) as part:
         total = _write_meshes(named_meshes, part, fmt, unit, colours)
@@ -650,7 +655,11 @@ def _write_big(named_meshes, path, kind, unit, scale):
         from . import mesh_progress
 
         run = mesh_progress._Run()
-        run.title = "Writing {:,} triangles to the file...".format(total)
+        run.title = trn(
+            "Writing {n} triangle to the file...",
+            "Writing {n} triangles to the file...",
+            total, n=typed_number.counted(total),
+        )
     try:
         if kind == "stl":
             big.write_stl(path, bodies, scale, run)
@@ -659,7 +668,7 @@ def _write_big(named_meshes, path, kind, unit, scale):
         else:
             big.write_obj(path, bodies, scale, run)
     except Cancelled as exc:
-        raise ExportError("The export was stopped.") from exc
+        raise ExportError(tr("The export was stopped.")) from exc
     finally:
         if run is not None:
             run.close()
@@ -721,7 +730,7 @@ def export_mesh_files(
     turns.finish()
     GAPS.clear()
     if not body_list:
-        raise ExportError("Pick at least one body to export.")
+        raise ExportError(tr("Pick at least one body to export."))
     extension = extension_of(fmt)
     path = with_extension(path, extension)
     meshes = []
@@ -732,9 +741,9 @@ def export_mesh_files(
             doc, body_list, path, level, surface, normal, per_body, inverse, kind, unit
         )
     colours = [] if kind == "3mf" and has_colours(body_list) else None
-    with Steps("Exporting %s" % os.path.basename(path)) as steps:
+    with Steps(tr("Exporting {file}", file=os.path.basename(path))) as steps:
         for index, body in enumerate(body_list):
-            steps.step("triangles of %s" % body.Label, index, len(body_list))
+            steps.step(tr("triangles of {body}", body=body.Label), index, len(body_list))
             if colours is None:
                 mesh = body_mesh(body, surface, normal, level)
             else:
@@ -745,7 +754,7 @@ def export_mesh_files(
                 mesh = mesh.copy()
                 mesh.transform(inverse)
             meshes.append((body.Label, mesh))
-        steps.step("writing the file", len(body_list), len(body_list))
+        steps.step(tr("writing the file"), len(body_list), len(body_list))
     written = []
     if per_body and len(meshes) > 1:
         folder = os.path.dirname(path)
@@ -775,16 +784,20 @@ def _look_for_gaps(body, mesh):
     if ends is not None and not len(ends):
         return
     GAPS[(body.Document.Name, body.Name)] = where = "" if ends is None else _place(ends.mean(axis=0), mesh.BoundBox)
-    at = "" if ends is None else ", at %.3f, %.3f, %.3f mm" % tuple(ends.mean(axis=0))
+    at = "" if ends is None else ", at %.3f, %.3f, %.3f mm" % tuple(ends.mean(axis=0))  # no-tr (the log)
     log("%s: the mesh is not watertight (open edges%s%s); a slicer may complain" % (body.Label, " " + where if where else "", at))
 
 
 def _place(point, box):
     """Where on a body a point is, in words."""
-    sides = (("left side", "right side", box.XMin, box.XLength), ("front", "back", box.YMin, box.YLength), ("bottom", "top", box.ZMin, box.ZLength))
-    far, name = max((abs(p - low - size / 2.0) / size if size > 0 else 0.0, high_name if p > low + size / 2.0 else low_name)
+    sides = (
+        (tr("near its left side"), tr("near its right side"), box.XMin, box.XLength),
+        (tr("near its front"), tr("near its back"), box.YMin, box.YLength),
+        (tr("near its bottom"), tr("near its top"), box.ZMin, box.ZLength),
+    )
+    far, near = max((abs(p - low - size / 2.0) / size if size > 0 else 0.0, high_name if p > low + size / 2.0 else low_name)
                     for p, (low_name, high_name, low, size) in zip(point, sides))  # fmt: skip
-    return "near its %s" % name if far > 0.25 else "in its middle"
+    return near if far > 0.25 else tr("in its middle")
 
 
 def _closed(mesh):
@@ -929,7 +942,8 @@ def print_parts(body, inverse=None):
         for one, side in zip(look3d.pictures_of(body), ("top", "underside")):
             points = [place.multVec(App.Vector(*p)) for p in one["points"]]
             points = [tuple(inverse.multVec(p) if inverse is not None else p) for p in points]
-            parts.append(dict(name="%s print, %s" % (body.Label, side), points=points, triangles=one["triangles"], picture=one["file"], uvs=one["uvs"]))
+            # (its name in the file)
+            parts.append(dict(name="%s print, %s" % (body.Label, side), points=points, triangles=one["triangles"], picture=one["file"], uvs=one["uvs"]))  # no-tr
     except Exception as exc:
         warn("export: the print on %s is left out (%s)" % (body.Label, exc))
     return parts
@@ -951,9 +965,9 @@ def _export_scene(
     extension = "." + kind
     name = os.path.splitext(os.path.basename(path))[0]
     per = []
-    with Steps("Exporting %s" % os.path.basename(path)) as steps:
+    with Steps(tr("Exporting {file}", file=os.path.basename(path))) as steps:
         for index, body in enumerate(body_list):
-            steps.step("triangles of %s" % body.Label, index, len(body_list))
+            steps.step(tr("triangles of {body}", body=body.Label), index, len(body_list))
             parts = usd_parts(body, surface, normal, level, inverse)
             if kind == "usdz":  # (the others hold no pictures: export_report says so)
                 parts += print_parts(body, inverse)
@@ -971,27 +985,43 @@ def _export_scene(
     except (export_usd.UsdError, fbx_core.FileError) as exc:
         raise ExportError(str(exc))
     for file_path, count in written:
-        how = "%s, Z up" % unit if kind == "fbx" else "metres, Y up"
+        how = "%s, Z up" % unit if kind == "fbx" else "metres, Y up"  # no-tr (the log)
         log("export: %s (%d triangles, %s)" % (file_path, count, how))
     return written
 
 
 # -- STEP ------------------------------------------------------------------------------------
-def no_solid_for(kind, body_list, more=""):
-    """Why a file of solids cannot be made of these mesh bodies, and what to do instead."""
+def no_solid_for(kind, body_list, iges=False):
+    """Why a file of solids cannot be made of these mesh bodies, and what to do instead. `iges`: it may be IGES."""
     from . import mesh_copies
 
     body_list = list({b.Name: b for b in map(mesh_copies.original, body_list)}.values())
     lattices = [b for b in body_list if getattr(b, "Fission180Type", "") == "Lattice"]
     if lattices and len(lattices) == len(body_list):
-        return (
-            "%s holds solid bodies only%s, and %s is filled with a lattice (triangles): export it as "
-            "3MF, STL or OBJ, or suppress the lattice step to export the solid part it was made of."
-            % (kind, more, ", ".join(b.Label for b in lattices))
+        names = ", ".join(b.Label for b in lattices)
+        if iges:
+            return tr(
+                "{format} holds solid bodies only (IGES too), and {bodies} is filled with a lattice (triangles): "
+                "export it as 3MF, STL or OBJ, or suppress the lattice step to export the solid part it was made of.",
+                format=kind,
+                bodies=names,
+            )
+        return tr(
+            "{format} holds solid bodies only, and {bodies} is filled with a lattice (triangles): export it as "
+            "3MF, STL or OBJ, or suppress the lattice step to export the solid part it was made of.",
+            format=kind,
+            bodies=names,
         )
-    return (
-        "%s holds solid bodies only%s: convert the mesh bodies first (MESH > Convert Mesh), or "
-        "export them as STL, 3MF or OBJ." % (kind, more)
+    if iges:
+        return tr(
+            "{format} holds solid bodies only (IGES too): convert the mesh bodies first (MESH > Convert Mesh), or "
+            "export them as STL, 3MF or OBJ.",
+            format=kind,
+        )
+    return tr(
+        "{format} holds solid bodies only: convert the mesh bodies first (MESH > Convert Mesh), or "
+        "export them as STL, 3MF or OBJ.",
+        format=kind,
     )
 
 
@@ -1006,7 +1036,7 @@ def export_step(body_list, path):
 
     turns.finish()
     if not body_list:
-        raise ExportError("Pick at least one body to export.")
+        raise ExportError(tr("Pick at least one body to export."))
     given, body_list = body_list, solid_bodies(body_list)
     if not body_list:
         raise ExportError(no_solid_for("STEP", given))
@@ -1042,14 +1072,14 @@ def export_everything(doc, folder, body_list=None, screenshot=None, base=None):
     if body_list is None:
         body_list = exportable_bodies(doc)
     if not body_list:
-        raise ExportError("There is no solid body or mesh body to export yet.")
+        raise ExportError(tr("There is no solid body or mesh body to export yet."))
     base = safe_name(base or os.path.splitext(os.path.basename(doc.FileName or ""))[0] or doc.Label)
     os.makedirs(folder, exist_ok=True)
     files = export_everything_plan(folder, base)
     written = {}
-    with Steps("Exporting everything") as steps, held_meshes():  # (one set of triangles for all three)
+    with Steps(tr("Exporting everything")) as steps, held_meshes():  # (one set of triangles for all three)
         if solid_bodies(body_list):  # mesh bodies have no STEP form
-            steps.step("the exact solids (STEP)")
+            steps.step(tr("the exact solids (STEP)"))
             export_step(body_list, files["step"])
             written["step"] = files["step"]
         for key, fmt in (("stl", "STL (Binary)"), ("3mf", "3MF"), ("obj", "OBJ")):
@@ -1064,7 +1094,7 @@ def export_everything(doc, folder, body_list=None, screenshot=None, base=None):
             warn("Export Everything: no picture (%s)" % exc)
     with open(files["readme"], "w", encoding="utf-8") as handle:
         listed = {k: v for k, v in files.items() if k != "step" or "step" in written}
-        handle.write(readme_text(doc.Label, listed, [b.Label for b in body_list]))
+        handle.write(shown(readme_text(doc.Label, listed, [b.Label for b in body_list])))
     written["readme"] = files["readme"]
     log("Export Everything: %d files in %s" % (len(written), folder))
     return written

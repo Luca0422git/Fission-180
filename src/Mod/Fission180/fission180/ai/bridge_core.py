@@ -26,6 +26,7 @@ import tempfile
 import time
 
 from . import reply
+from ..i18n import tjoin, tr
 
 BRIDGE_FILE = "bridge.json"
 FOLDER = ("Fission180", "ai")  # under FreeCAD's user data folder (App.getUserAppDataDir())
@@ -40,6 +41,7 @@ KEY_HEADER = "X-Fission180-Key"
 MAX_REQUEST_BYTES = 1024 * 1024  # a tool call's arguments; answers (screenshots) can be bigger
 FORMAT = 1
 
+# no-tr: begin (an AI's answers)
 NOT_RUNNING = (
     "Fission 180 is not running, or 'Allow AI apps to control Fission 180' is off in "
     "Preferences > AI."
@@ -60,15 +62,19 @@ class BridgeError(ValueError):
 BUSY_AFTER = 20.0  # seconds a call may run before new calls are told at once that it is busy
 
 
+# no-tr: end
 def duration_words(seconds):
     """'40 s', '3 min 40 s'."""
     seconds = max(0, int(round(seconds)))
     if seconds < 60:
-        return "%d s" % seconds
+        return tr("{seconds} s", seconds=seconds)
     minutes, rest = divmod(seconds, 60)
-    return "%d min %d s" % (minutes, rest) if rest else "%d min" % minutes
+    if rest:
+        return tr("{minutes} min {seconds} s", minutes=minutes, seconds=rest)
+    return tr("{minutes} min", minutes=minutes)
 
 
+# no-tr: begin (an AI's answers)
 def busy_text(tool, current, seconds, doing=""):
     """A new call while `current` has run for `seconds`: it is not run (Fission 180 works on one
     call at a time on its window's thread). Waiting here and asking again only queued more
@@ -82,25 +88,31 @@ def busy_text(tool, current, seconds, doing=""):
     )
 
 
+# no-tr: end
 def _runs(facts):
     """ "press_pull has been calculating for 3 min 20 s on 'Bottle' (comparing faces 3 of 9)"."""
-    text = "%s has been calculating for %s" % (facts["tool"], duration_words(facts["seconds"]))
-    if facts.get("design"):
-        text += " on '%s'" % facts["design"]
+    tool, seconds, design = facts["tool"], duration_words(facts["seconds"]), facts.get("design")
+    if design:
+        text = tr("{tool} has been calculating for {time} on '{design}'", tool=tool, time=seconds, design=design)
+    else:
+        text = tr("{tool} has been calculating for {time}", tool=tool, time=seconds)
     return text + (" (%s)" % facts["doing"] if facts.get("doing") else "")
 
 
 def person_text(facts, stops):
     """The nurse's small window: what runs, for a person."""
-    text = "An AI's step is still being calculated: %s." % _runs(facts)
+    text = tr("An AI's step is still being calculated: {what}.", what=_runs(facts))
     if stops:
-        return text + (
-            " Fission 180's window cannot answer until it is done. Stop it: Fission 180 starts "
+        then = tr(
+            "Fission 180's window cannot answer until it is done. Stop it: Fission 180 starts "
             "again with your designs as before this step."
         )
-    return text + " Fission 180's window answers again when it is done."
+    else:
+        then = tr("Fission 180's window answers again when it is done.")
+    return tjoin(" ", [text, then])
 
 
+# no-tr: begin (an AI's answers)
 def calculating_text(tool, facts):
     """(The MCP server) A call that came while another one runs: what runs, and what can be
     done. `told`: that one was answered "not finished yet", so asking for it again waits for it."""

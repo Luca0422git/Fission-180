@@ -33,9 +33,10 @@ import xml.etree.ElementTree as ElementTree
 import zipfile
 from dataclasses import dataclass, field
 
-from . import versions
+from . import find_words, versions
+from .i18n import Text, english, known_text, tjoin, tr, trn
 
-FOLDER = "My Library"
+FOLDER = tr("My Library")
 MECHANICAL, ELECTRONICS = "Mechanical", "Electronics"  # the two halves' folders
 KINDS = ("mechanical", "electronic")
 MINE, FISSION = "mine", "fission"  # Entry.origin; else the name of a further library (read only)
@@ -44,20 +45,20 @@ EDITABLE = ("supplier", "number", "link", "license", "words")
 META = "Fission180.Library."
 PICTURE = "thumbnails/Thumbnail.png"  # where FreeCAD keeps a design's picture in its file
 DIGEST = "digest"  # of the file a part was made from: the same download is not kept twice
-OTHER = "Other"  # the category of a part that has none
+OTHER = tr("Other")  # the category of a part that has none
 # Offered when a part is added; a person's own ones join them (a category is a folder)
 CATEGORIES = (
-    "Fasteners",
-    "Bearings",
-    "Shafts and Couplings",
-    "Gears, Belts and Chains",
-    "Motors and Actuators",
-    "Springs",
-    "Handles and Hinges",
-    "Profiles and Brackets",
-    "Pneumatics and Fluids",
-    "Seals",
-    "Sensors and Switches",
+    tr("Fasteners"),
+    tr("Bearings"),
+    tr("Shafts and Couplings"),
+    tr("Gears, Belts and Chains"),
+    tr("Motors and Actuators"),
+    tr("Springs"),
+    tr("Handles and Hinges"),
+    tr("Profiles and Brackets"),
+    tr("Pneumatics and Fluids"),
+    tr("Seals", about="rings that keep oil or water in"),
+    tr("Sensors and Switches"),
     OTHER,
 )
 MOST_PARTS = 20000
@@ -110,12 +111,12 @@ class Report:
         """One line for the person."""
         said = []
         if len(self.added) == 1:
-            said.append("%s is in My Library." % self.added[0].name)
+            said.append(tr("{part} is in My Library.", part=self.added[0].name))
         elif self.added:
-            said.append("%d parts are in My Library." % len(self.added))
+            said.append(trn("{n} part is in My Library.", "{n} parts are in My Library.", len(self.added)))
         said += self.notes
-        said += ["%s was not added: %s" % (os.path.basename(path), _sentence(why)) for path, why in self.refused]
-        return " ".join(said) or "Nothing was added."
+        said += [tr("{file} was not added: {why}", file=os.path.basename(path), why=_sentence(why)) for path, why in self.refused]
+        return tjoin(" ", said) or tr("Nothing was added.")
 
 
 def _sentence(text):
@@ -141,11 +142,11 @@ def refuse_folder(folder):
     """Why `folder` cannot be the library's folder ("" when it can). It is looked at: not on the window's thread for a
     network drive."""
     if not folder or not os.path.isabs(folder):
-        return "Choose a folder first."
+        return tr("Choose a folder first.")
     if os.path.isfile(folder):
-        return "%s is a file, not a folder." % folder
+        return tr("{folder} is a file, not a folder.", folder=folder)
     if not versions.writable_folder(folder):
-        return "Fission 180 cannot write in %s." % folder
+        return tr("Fission 180 cannot write in {folder}.", folder=folder)
     return ""
 
 
@@ -154,7 +155,7 @@ def part_path(root, relative):
     folder = mechanical_folder(root)
     path = os.path.normpath(os.path.join(folder, *str(relative).split("/")))
     if not relative or not versions.inside(folder, path) or not versions.is_design(path):
-        raise LibraryError("There is no such part in My Library.")
+        raise LibraryError(tr("There is no such part in My Library."))
     return path
 
 
@@ -171,6 +172,15 @@ def clean_category(text):
     parts = [clean_name(p) for p in re.split(r"[/\\]", str(text or ""))]
     parts = [p for p in parts if p and p not in versions.HIDDEN_FOLDERS and not p.startswith(".")]
     return "/".join(parts[:3]) or OTHER
+
+
+def category_text(name, between="/", kind=""):
+    """A category as it is shown: ours in the window's language, the person's own as typed. kind "electronic": the libraries'
+    own categories too ("Resistors")."""
+    if isinstance(name, Text):
+        return name
+    ours = {str(c): c for c in CATEGORIES}
+    return tjoin(between, [ours.get(part) or (known_text(part) if kind == "electronic" else part) for part in str(name).split("/")])
 
 
 def clean_fact(name, value):
@@ -219,7 +229,7 @@ def _head(path):
             end = text.find(b"</Properties>")
             if end >= 0:
                 return text[: end + len(b"</Properties>")].decode("utf-8", "replace")
-    raise LibraryError("It is not a design of Fission 180.")
+    raise LibraryError(tr("It is not a design of Fission 180."))
 
 
 def _meta(head):
@@ -241,7 +251,7 @@ def read_facts(path):
     except LibraryError:
         raise
     except Exception as exc:  # (no zip, no Document.xml, cut off, not readable now)
-        raise LibraryError("The file cannot be read (%s)." % exc)
+        raise LibraryError(tr("The file cannot be read ({error}).", error=str(exc)))
     facts = {name: clean_fact(name, meta.get(META + name)) for name in FACTS}
     facts[DIGEST] = clean_fact(DIGEST, meta.get(META + DIGEST))
     return facts
@@ -295,12 +305,12 @@ def write_facts(path, facts, picture=None):
             new = re.sub(r'(<Properties Count=")(\d+)"', lambda m: '%s%d"' % (m.group(1), int(m.group(2)) + 1), head, count=1)
             new = _END.sub(lambda m: text + "\n    " + m.group(0), new, count=1)
         if not xml.startswith(head):
-            raise LibraryError("It changed while it was written: try again.")
+            raise LibraryError(tr("It changed while it was written: try again."))
         versions.write_design_xml(path, new + xml[len(head) :], {PICTURE: picture} if picture else None)
     except LibraryError:
         raise
     except Exception as exc:
-        raise LibraryError("%s could not be changed: %s" % (os.path.basename(path), exc))
+        raise LibraryError(tr("{file} could not be changed: {error}", file=os.path.basename(path), error=str(exc)))
 
 
 def write_beside(path, data):
@@ -330,17 +340,17 @@ def move_part(root, path, name=None, category=None):
     """Renames a part or puts it in another category; the new path. Its kept versions go along."""
     folder = mechanical_folder(root)
     if not versions.inside(folder, path) or not os.path.isfile(path):
-        raise LibraryError("The part is not in My Library any more.")
+        raise LibraryError(tr("The part is not in My Library any more."))
     old_name = versions.design_name(path)
     new_name = clean_name(old_name if name is None else name)
     if not new_name:
-        raise LibraryError("Give the part a name.")
+        raise LibraryError(tr("Give the part a name."))
     place = os.path.dirname(path) if category is None else os.path.join(folder, *clean_category(category).split("/"))
     target = versions.design_path(place, new_name)
     if target == path:
         return path
     if os.path.exists(target) and not versions.same_path(target, path):
-        raise LibraryError("There is already a part called %s in %s." % (new_name, clean_category(os.path.relpath(place, folder))))
+        raise LibraryError(tr("There is already a part called {part} in {category}.", part=new_name, category=category_text(clean_category(os.path.relpath(place, folder)))))
     try:
         os.makedirs(place, exist_ok=True)
         from . import os_files
@@ -350,7 +360,7 @@ def move_part(root, path, name=None, category=None):
         if os.path.isdir(kept):
             os_files.move_path(kept, os.path.join(place, new_name + versions.VERSIONS_SUFFIX))
     except OSError as exc:
-        raise LibraryError("%s could not be moved: %s" % (old_name, exc))
+        raise LibraryError(tr("{part} could not be moved: {error}", part=old_name, error=str(exc)))
     _drop_empty(folder, os.path.dirname(path))
     return target
 
@@ -368,11 +378,11 @@ def _drop_empty(top, folder):
 def trash_part(root, path):
     """To the library's trash folder, as the Data Panel does with designs; its new path."""
     if not versions.inside(mechanical_folder(root), path) or not os.path.isfile(path):
-        raise LibraryError("The part is not in My Library any more.")
+        raise LibraryError(tr("The part is not in My Library any more."))
     try:
         target = versions.trash_design(path, root)
     except OSError as exc:
-        raise LibraryError("%s could not be removed: %s" % (versions.design_name(path), exc))
+        raise LibraryError(tr("{part} could not be removed: {error}", part=versions.design_name(path), error=str(exc)))
     _drop_empty(mechanical_folder(root), os.path.dirname(path))
     return target
 
@@ -487,7 +497,7 @@ class Index:
             kind="mechanical",
             origin=MINE,
             path=os.path.join(mechanical_folder(self.root), *key.split("/")),
-            note=row["note"] or ("My Library's folder cannot be reached now." if self.offline else ""),
+            note=row["note"] or (tr("My Library's folder cannot be reached now.") if self.offline else ""),
             **{n: facts.get(n, "") for n in FACTS},
         )
 
@@ -516,9 +526,9 @@ class Index:
 # -- searching --------------------------------------------------------------------------------------------------
 def words_of(text):
     """The words of a search or a text: "M5 x 16", "M5x16" and "m5×16" are the same, and 1/4-20 is the 1-4-20 of a file."""
-    text = str(text or "").lower().replace("×", "x").replace("/", "-").replace("_", " ")
+    text = find_words.fold(str(text or "")).replace("×", "x").replace("/", "-").replace("_", " ")
     text = re.sub(r"(?<=\d)\s*x\s*(?=\d)", "x", text)
-    return [w for w in re.split(r"[^\w.\"%-]+", text) if w]
+    return [w for w in re.split(r"[^\w\u0900-\u0963.\"%-]+", text) if w]  # (Hindi's vowel signs are no letters to \w)
 
 
 def _points(word, texts):
@@ -534,14 +544,22 @@ def _points(word, texts):
     return best
 
 
+def _ways(text):
+    """The text, and its translation as it may be typed."""
+    ways = find_words.ways(text)
+    return (english(text), *ways) if isinstance(text, Text) else ways or ("",)
+
+
 def score(entry, words):
     """How well an entry fits the words (a text or a list): 0 when one of them is nowhere in it. The part number and the name
     count most."""
     wanted = words_of(words) if isinstance(words, str) else list(words)
     if not wanted:
         return 1
-    texts = [(" ".join(words_of(text)), weight) for text, weight in (
-        (entry.number, 12), (entry.name, 10), (entry.words, 5), (entry.category, 4), (entry.supplier, 4), (entry.source, 2), (entry.license, 1))]
+    category = tjoin("/", [find_words.known(part) for part in entry.category.split("/")])  # (a folder's name: English)
+    texts = [(" ".join(words_of(way)), weight) for text, weight in (
+        (entry.number, 12), (entry.name, 10), (entry.words, 5), (category, 4), (entry.supplier, 4), (entry.source, 2), (entry.license, 1))
+        for way in _ways(text)]
     total = 0
     for word in wanted:
         points = _points(word, texts)
@@ -647,7 +665,7 @@ def provider_of(entry):
                 return provider
         except Exception as exc:
             _warn("My Library: %s" % exc)
-    raise LibraryError("%s cannot be used on this computer." % entry.name)
+    raise LibraryError(tr("{part} cannot be used on this computer.", part=entry.name))
 
 
 def taker_of(path):
@@ -667,7 +685,7 @@ def add_files(paths, **facts):
     for path in paths:
         taker = taker_of(path)
         if taker is None:
-            report.refused.append((path, "My Library takes STEP and IGES files, Fission 180 designs, and KiCad or EAGLE parts"))
+            report.refused.append((path, tr("My Library takes STEP and IGES files, Fission 180 designs, and KiCad or EAGLE parts")))
             continue
         for one, theirs in groups:
             if one is taker:

@@ -37,10 +37,11 @@ from .bodies_panel import BodyPanel, start as _start
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
 from . import pointer
+from .i18n import tfmt, tjoin, tr, trn
 
-APPLY_TO = [("Bodies/Components", "bodies"), ("Faces", "faces")]
+APPLY_TO = [(tr("Bodies/Components"), "bodies"), (tr("Faces"), "faces")]
 SWATCH = 28
-ALL, FAVORITES, MINE = "All", "Favorites", "My Appearances"
+ALL, FAVORITES, MINE = tr("All", about="every look or material"), tr("Favorites"), tr("My Appearances")
 _ICONS = {}
 
 
@@ -296,7 +297,7 @@ _NEAR = [(0, 0)] + [
 
 
 class AppearancePanel(BodyPanel):
-    title = "Appearance"
+    title = tr("Appearance")
     icon = "appearance"
     needs_pick = ()
     planes_aside = True  # a look dropped on a body behind a construction plane lands on it
@@ -314,7 +315,7 @@ class AppearancePanel(BodyPanel):
         self.removing = False
         self.editor = None
         self.pending = []  # selection made before the command, waiting for the first look
-        super().__init__(doc, "Appearance")
+        super().__init__(doc, tr("Appearance"))
         self.pending = [(o, s) for o, s, _p in bodies_gui.selection_entries() if o.Document is doc]
         bodies_gui.clear_selection()
         # Faces clicked first: Apply To Faces. A box round bodies also brings their edges:
@@ -331,26 +332,26 @@ class AppearancePanel(BodyPanel):
         self._drop_widget = None
         self._install_drop()
         self.info.setText(
-            "Pick a look, then click bodies (or faces) to give them that look (or drag it "
-            "onto them)."
+            tr("Pick a look, then click bodies (or faces) to give them that look (or drag it "
+            "onto them).")
             if not self.pending
-            else "Pick a look for the selection."
+            else tr("Pick a look for the selection.")
         )
 
     # -- form --------------------------------------------------------------------------------------
     def build_form(self):
-        self.apply_to, _ = self.combo("Apply To", APPLY_TO, "bodies", self._apply_to_changed)
-        self.remove = QtWidgets.QPushButton("Remove")
+        self.apply_to, _ = self.combo(tr("Apply To"), APPLY_TO, "bodies", self._apply_to_changed)
+        self.remove = QtWidgets.QPushButton(tr("Remove"))
         self.remove.setObjectName("Fission180LookRemove")
         self.remove.setCheckable(True)
         self.remove.setToolTip(
-            "Take a look away again: click a body to show its material's look, or (Apply To "
-            "Faces) a face to show the body's look"
+            tr("Take a look away again: click a body to show its material's look, or (Apply To "
+            "Faces) a face to show the body's look")
         )
         self.remove.toggled.connect(lambda on: self._guarded(lambda: self._remove_toggled(on)))
         self.layout.addRow("", self.remove)
         self._build_question()
-        self.layout.addRow(QtWidgets.QLabel("<b>In This Design</b>"))
+        self.layout.addRow(QtWidgets.QLabel(tr("<b>In This Design</b>")))
         self.design = self._list(rows=2)
         self.design.setObjectName("Fission180LooksInDesign")
         self.design.itemDoubleClicked.connect(
@@ -361,20 +362,20 @@ class AppearancePanel(BodyPanel):
             lambda pos: self._guarded(lambda: self._design_menu(pos))
         )
         self.design.setToolTip(
-            "The looks in this design. Drag a look from the library onto one of them to "
-            "replace it everywhere it is used."
+            tr("The looks in this design. Drag a look from the library onto one of them to "
+            "replace it everywhere it is used.")
         )
         self._replace_filter = _ReplaceTaker(self, self.design)
         self.design.viewport().setAcceptDrops(True)
         self.design.viewport().installEventFilter(self._replace_filter)
         self.layout.addRow(self.design)
-        self.layout.addRow(QtWidgets.QLabel("<b>Library</b>"))
+        self.layout.addRow(QtWidgets.QLabel(tr("<b>Library</b>")))
         self.search = QtWidgets.QLineEdit()
         self.search.setObjectName("Fission180LookSearch")
-        self.search.setPlaceholderText("Search")
+        self.search.setPlaceholderText(tr("Search"))
         self.search.setClearButtonEnabled(True)
         self.search.setToolTip(
-            'Type part of a name ("oak", "anod red"): the list shows the matches'
+            tr('Type part of a name ("oak", "anod red"): the list shows the matches')
         )
         self.search.textChanged.connect(lambda *_: self._guarded(self._fill_library))
         # Enter in the search box must not reach the task panel (it would press OK).
@@ -402,13 +403,13 @@ class AppearancePanel(BodyPanel):
         self.found.setStyleSheet("color: #b8c7d9;")
         self.layout.addRow(self.found)
         self._fill_library()
-        self.layout.addRow(QtWidgets.QLabel("<b>Custom</b>"))
+        self.layout.addRow(QtWidgets.QLabel(tr("<b>Custom</b>")))
         row = QtWidgets.QWidget()
         line = QtWidgets.QHBoxLayout(row)
         line.setContentsMargins(0, 0, 0, 0)
         self.hex = QtWidgets.QLineEdit("#808080")
         self.hex.setMaxLength(7)
-        self.hex.setToolTip("Type a colour as #RRGGBB, then Enter")
+        self.hex.setToolTip(tr("Type a colour as #RRGGBB, then Enter"))
         self.hex.editingFinished.connect(lambda: self._guarded(self._hex_typed))
         # Enter in the colour field takes the colour; it must not reach the task panel,
         # which would take it as OK and close the dialog.
@@ -416,13 +417,13 @@ class AppearancePanel(BodyPanel):
         self.hex.installEventFilter(self._enter_filter)
         self.preview_swatch = QtWidgets.QLabel()
         self.preview_swatch.setFixedSize(SWATCH, SWATCH)
-        self.use_custom = QtWidgets.QPushButton("Use")
-        self.use_custom.setToolTip("Pick this colour as the look")
+        self.use_custom = QtWidgets.QPushButton(tr("Use"))
+        self.use_custom.setToolTip(tr("Pick this colour as the look"))
         self.use_custom.clicked.connect(lambda *_: self._guarded(self._custom_picked))
         line.addWidget(self.preview_swatch)
         line.addWidget(self.hex, 1)
         line.addWidget(self.use_custom)
-        self.layout.addRow("Colour", row)
+        self.layout.addRow(tr("Colour"), row)
         self.sliders = []
         for name in ("R", "G", "B"):
             slider = QtWidgets.QSlider(QtCore.Qt.Horizontal)
@@ -434,7 +435,7 @@ class AppearancePanel(BodyPanel):
         self._paint_custom()
         self.chosen = QtWidgets.QLabel("")
         self.chosen.setStyleSheet("color: #b8c7d9;")
-        self.layout.addRow("Look", self.chosen)
+        self.layout.addRow(tr("Look"), self.chosen)
 
     def _list(self, rows, names=False):
         view = _SwatchList()
@@ -456,8 +457,9 @@ class AppearancePanel(BodyPanel):
         return view
 
     def _add(self, view, look, named=False):
-        item = _LookItem(look["label"] if named else "")
-        item.setToolTip(look["label"])
+        name = appearance_library.name_of(look)
+        item = _LookItem(name if named else "")
+        item.setToolTip(name)
         item.setData(QtCore.Qt.UserRole, look)
         view.addItem(item)
         return item
@@ -466,8 +468,8 @@ class AppearancePanel(BodyPanel):
         self.design.clear()
         for look, used in appearance.looks_in_design(self.doc):
             item = self._add(self.design, look)
-            where = bodies_gui.body_text(used) if used else "not on anything"
-            item.setToolTip("%s (%s)" % (look["label"], where))
+            where = bodies_gui.body_text(used) if used else tr("not on anything")
+            item.setToolTip(tfmt("{look} ({bodies})", look=appearance_library.name_of(look), bodies=where))
 
     def library_looks(self):
         """The looks the library list shows now: the category's, narrowed by the search."""
@@ -492,16 +494,16 @@ class AppearancePanel(BodyPanel):
             where = self.category.currentText()
             if text:
                 self.found.setText(
-                    'No look called "%s" in %s. Try fewer letters, or All.' % (text, where)
+                    tr('No look called "{name}" in {category}. Try fewer letters, or All.', name=text, category=where)
                 )
             elif where == FAVORITES:
-                self.found.setText("No favourites yet: right-click a look > Add to Favorites.")
+                self.found.setText(tr("No favourites yet: right-click a look > Add to Favorites."))
             elif where == MINE:
-                self.found.setText("None yet: right-click a look of the design > Add to Favorites.")
+                self.found.setText(tr("None yet: right-click a look of the design > Add to Favorites."))
             else:
                 self.found.setText("")
         else:
-            self.found.setText("%d looks" % len(looks) if text else "")
+            self.found.setText(trn("{n} look", "{n} looks", len(looks)) if text else "")
 
     def items(self, view=None):
         view = view or self.library
@@ -524,8 +526,8 @@ class AppearancePanel(BodyPanel):
         self.look = look
         if self.remove.isChecked():
             self.remove.setChecked(False)
-        self.chosen.setText(look["label"])
-        self.info.setText("Click bodies (or faces) to give them this look.")
+        self.chosen.setText(appearance_library.name_of(look))
+        self.info.setText(tr("Click bodies (or faces) to give them this look."))
         if self.pending:
             pending, self.pending = self.pending, []
             whole = self.picks_bodies()
@@ -542,15 +544,15 @@ class AppearancePanel(BodyPanel):
         self.removing = bool(on)
         if on:
             self.look = None
-            self.chosen.setText("(remove)")
+            self.chosen.setText(tr("(remove)"))
             self.info.setText(
-                "Click a face to take its own look away."
+                tr("Click a face to take its own look away.")
                 if self.apply_to.currentData() == "faces"
-                else "Click a body to take its Appearance away (its material's look shows)."
+                else tr("Click a body to take its Appearance away (its material's look shows).")
             )
         elif self.look is None:
             self.chosen.setText("")
-            self.info.setText("Pick a look, then click bodies (or faces).")
+            self.info.setText(tr("Pick a look, then click bodies (or faces)."))
 
     def _rgb(self):
         return [s.value() / 255.0 for s in self.sliders]
@@ -575,7 +577,7 @@ class AppearancePanel(BodyPanel):
                 raise ValueError
             values = [int(text[i : i + 2], 16) for i in (0, 2, 4)]
         except ValueError:
-            self.message.setText("⚠ Type a colour as #RRGGBB (for example #3366CC).")
+            self.message.setText(tr("⚠ Type a colour as #RRGGBB (for example #3366CC)."))
             return
         self.message.setText("")
         self._quiet = True
@@ -601,7 +603,7 @@ class AppearancePanel(BodyPanel):
             return
         if self.look is None:
             self.pending.append((obj, short))
-            self.message.setText("Pick a look first (click one), then click.")
+            self.message.setText(tr("Pick a look first (click one), then click."))
             return
         self.message.setText("")
         self._give(obj, short)
@@ -664,8 +666,8 @@ class AppearancePanel(BodyPanel):
             return obj, short
         if not short:  # a whole body (a row of the browser): which face is not said
             self.message.setText(
-                "⚠ Apply To is Faces: click a face in the 3D view, or set Apply To to "
-                "Bodies/Components to give the whole body the look. No look was changed."
+                tr("⚠ Apply To is Faces: click a face in the 3D view, or set Apply To to "
+                "Bodies/Components to give the whole body the look. No look was changed.")
             )
             return None
         found = self.face_near(
@@ -673,8 +675,8 @@ class AppearancePanel(BodyPanel):
         )
         if found is None:
             self.message.setText(
-                "⚠ That landed on an edge, not on a face, and no look was changed. Drop (or "
-                "click) inside the face; zoom in when the face is small."
+                tr("⚠ That landed on an edge, not on a face, and no look was changed. Drop (or "
+                "click) inside the face; zoom in when the face is small.")
             )
         return found
 
@@ -689,7 +691,7 @@ class AppearancePanel(BodyPanel):
             name = profile_pick.face_name_in(body.Tip, face) if face is not None else None
             if not name:
                 self.message.setText(
-                    "⚠ That face is no longer on the body as it is now: click the body itself."
+                    tr("⚠ That face is no longer on the body as it is now: click the body itself.")
                 )
                 return None, None
             feature, short = body.Tip, name
@@ -701,8 +703,9 @@ class AppearancePanel(BodyPanel):
             return False
         if body is None:
             self.message.setText(
-                "⚠ %s is not a body: looks go on bodies and their faces. No look was changed."
-                % getattr(obj, "Label", "That")
+                tr("⚠ {obj} is not a body: looks go on bodies and their faces. No look was changed.", obj=obj.Label)
+                if hasattr(obj, "Label")
+                else tr("⚠ That is not a body: looks go on bodies and their faces. No look was changed.")
             )
             return False
         look = appearance.adopt(self.doc, self.look)
@@ -715,7 +718,7 @@ class AppearancePanel(BodyPanel):
                 return False
             appearance.set_faces(body, feature, [name], look)
             appearance.share(body)
-            what = "a face of %s" % body.Label
+            what = tr("a face of {body}", body=body.Label)
         else:
             if appearance.face_count(body):
                 # some of its faces have looks of their own: Keep / Remove / Cancel decides
@@ -728,7 +731,7 @@ class AppearancePanel(BodyPanel):
         appearance.apply(body, force=True)
         self.look = look
         self._fill_design()
-        self.note.setText("%s: %s" % (what, look["label"]))
+        self.note.setText(tfmt("{what}: {look}", what=what, look=appearance_library.name_of(look)))
         return True
 
     def _look_on(self, body, look, keep_faces):
@@ -744,7 +747,9 @@ class AppearancePanel(BodyPanel):
         body = bodies.body_of(obj)
         if body is None:
             self.message.setText(
-                "⚠ %s is not a body: there is no look to take away." % getattr(obj, "Label", "That")
+                tr("⚠ {obj} is not a body: there is no look to take away.", obj=obj.Label)
+                if hasattr(obj, "Label")
+                else tr("⚠ That is not a body: there is no look to take away.")
             )
             return
         if self.apply_to.currentData() == "faces":
@@ -756,8 +761,11 @@ class AppearancePanel(BodyPanel):
                 return
             gone = appearance.remove_faces(body, feature, [name])
             appearance.share(body)
-            text = "its own look taken away" if gone else "that face has no look of its own"
-            self.note.setText("a face of %s: %s" % (body.Label, text))
+            self.note.setText(
+                tr("a face of {body}: its own look taken away", body=body.Label)
+                if gone
+                else tr("a face of {body}: that face has no look of its own", body=body.Label)
+            )
         else:
             data = appearance.get(body)
             if data.get("body"):
@@ -766,9 +774,9 @@ class AppearancePanel(BodyPanel):
                 else:
                     appearance.set_body(body, None, keep_faces=True)
                     appearance.share(body)
-                self.note.setText("%s: Appearance taken away" % body.Label)
+                self.note.setText(tr("{body}: Appearance taken away", body=body.Label))
             else:
-                self.note.setText("%s has no Appearance of its own" % body.Label)
+                self.note.setText(tr("{body} has no Appearance of its own", body=body.Label))
         appearance.apply(body, force=True)
         bodies_gui.sync(self.doc)
         self._fill_design()
@@ -796,9 +804,9 @@ class AppearancePanel(BodyPanel):
         line = QtWidgets.QHBoxLayout()
         self.ask_buttons = {}
         for key, text, tip in (
-            ("keep", "Keep", "Those faces keep their looks over the new one"),
-            ("remove", "Remove", "The whole body gets the new look"),
-            (None, "Cancel", "Nothing changes"),
+            ("keep", tr("Keep"), tr("Those faces keep their looks over the new one")),
+            ("remove", tr("Remove", about="answer to a question: the faces lose their own looks"), tr("The whole body gets the new look")),
+            (None, tr("Cancel"), tr("Nothing changes")),
         ):
             button = QtWidgets.QPushButton(text)
             button.setObjectName("Fission180KeepFaceLooks_%s" % text)
@@ -825,7 +833,7 @@ class AppearancePanel(BodyPanel):
                 asking["bodies"].append(body)
         else:
             if asking is not None:
-                self.note.setText("%s: nothing changed" % self._ask_names(asking))
+                self.note.setText(tr("{bodies}: nothing changed", bodies=self._ask_names(asking)))
             asking = self.asking = {"look": look, "bodies": [body]}
             self.asked += 1
         self._show_question()
@@ -833,27 +841,30 @@ class AppearancePanel(BodyPanel):
     @staticmethod
     def _ask_names(asking):
         names = [b.Label for b in asking["bodies"] if bodies.alive(b)]
-        return ", ".join(names) if names else "the body"
+        return ", ".join(names) if names else tr("the body")
 
     def _show_question(self):
         asking = self.asking
         waiting = [b for b in asking["bodies"] if bodies.alive(b)]
         if len(waiting) == 1:
             count = appearance.face_count(waiting[0])
-            text = "%s has %d face%s with a look of %s own." % (
-                waiting[0].Label,
-                count,
-                "" if count == 1 else "s",
-                "its" if count == 1 else "their",
-            )
+            text = trn("{body} has {n} face with a look of its own.", "{body} has {n} faces with a look of their own.", count, body=waiting[0].Label)
         else:
-            text = "%d bodies (%s) have faces with looks of their own." % (
-                len(waiting),
-                self._ask_names(asking),
+            text = trn(
+                "{n} body ({bodies}) has faces with looks of its own.",
+                "{n} bodies ({bodies}) have faces with looks of their own.",
+                len(waiting) if len(waiting) != 1 else 2,
+                bodies=self._ask_names(asking),
             )
         self.ask_text.setText(
-            "%s <b>Keep</b>: those faces keep their looks over %s. <b>Remove</b>: the whole "
-            "body gets it." % (text, asking["look"]["label"])
+            tjoin(
+                " ",
+                [
+                    text,
+                    tr("<b>Keep</b>: those faces keep their looks over {look}. <b>Remove</b>: the whole "
+                    "body gets it.", look=appearance_library.name_of(asking["look"])),
+                ],
+            )
         )
         self.ask_row.show()
         self.message.setText("")
@@ -875,7 +886,7 @@ class AppearancePanel(BodyPanel):
             return False
         waiting = [b for b in asking["bodies"] if bodies.alive(b)]
         if answer not in ("keep", "remove") or not waiting:
-            self.note.setText("%s: nothing changed" % self._ask_names(asking))
+            self.note.setText(tr("{bodies}: nothing changed", bodies=self._ask_names(asking)))
             return False
         look = asking["look"]
         for body in waiting:
@@ -884,20 +895,21 @@ class AppearancePanel(BodyPanel):
         self.look = look
         self._fill_design()
         self.note.setText(
-            "%s: %s%s"
-            % (
-                self._ask_names(asking),
-                look["label"],
-                " (the faces keep their looks)" if answer == "keep" else "",
+            tr(
+                "{bodies}: {look} (the faces keep their looks)",
+                bodies=self._ask_names(asking),
+                look=appearance_library.name_of(look),
             )
+            if answer == "keep"
+            else tfmt("{bodies}: {look}", bodies=self._ask_names(asking), look=appearance_library.name_of(look))
         )
         return True
 
     def can_finish(self):
         if self.asking is not None:
             return (
-                "Answer the question first: Keep (the faces keep their looks), Remove "
-                "(the whole body gets the new look) or Cancel."
+                tr("Answer the question first: Keep (the faces keep their looks), Remove "
+                "(the whole body gets the new look) or Cancel.")
             )
         return ""
 
@@ -912,15 +924,15 @@ class AppearancePanel(BodyPanel):
             return
         menu = QtWidgets.QMenu(self.design)
         menu.setObjectName("Fission180LookMenu")
-        menu.addAction("Edit", lambda: self._guarded(lambda: self.edit_look(look)))
-        menu.addAction("Duplicate", lambda: self._guarded(lambda: self.duplicate_look(look)))
-        menu.addAction("Rename", lambda: self._guarded(lambda: self.edit_look(look, True)))
-        menu.addAction("Delete", lambda: self._guarded(lambda: self.delete_look(look)))
+        menu.addAction(tr("Edit"), lambda: self._guarded(lambda: self.edit_look(look)))
+        menu.addAction(tr("Duplicate"), lambda: self._guarded(lambda: self.duplicate_look(look)))
+        menu.addAction(tr("Rename"), lambda: self._guarded(lambda: self.edit_look(look, True)))
+        menu.addAction(tr("Delete"), lambda: self._guarded(lambda: self.delete_look(look)))
         menu.addSeparator()
         menu.addAction(
-            "Select Objects Applied To", lambda: self._guarded(lambda: self.select_users(look))
+            tr("Select Objects Applied To"), lambda: self._guarded(lambda: self.select_users(look))
         )
-        menu.addAction("Add to Favorites", lambda: self._guarded(lambda: self.favorite(look)))
+        menu.addAction(tr("Add to Favorites"), lambda: self._guarded(lambda: self.favorite(look)))
         menu.exec(self.design.viewport().mapToGlobal(pos))
 
     def _library_menu(self, pos):
@@ -931,21 +943,21 @@ class AppearancePanel(BodyPanel):
         menu.setObjectName("Fission180LookMenu")
         if look["key"] in appearance.favorites():
             menu.addAction(
-                "Remove from Favorites", lambda: self._guarded(lambda: self.unfavorite(look))
+                tr("Remove from Favorites"), lambda: self._guarded(lambda: self.unfavorite(look))
             )
         else:
-            menu.addAction("Add to Favorites", lambda: self._guarded(lambda: self.favorite(look)))
+            menu.addAction(tr("Add to Favorites"), lambda: self._guarded(lambda: self.favorite(look)))
         menu.exec(self.library.viewport().mapToGlobal(pos))
 
     def favorite(self, look):
         appearance.add_favorite(look)
         self._fill_library()
-        self.note.setText("%s: added to Favorites" % look["label"])
+        self.note.setText(tr("{look}: added to Favorites", look=appearance_library.name_of(look)))
 
     def unfavorite(self, look):
         appearance.set_favorite(look["key"], False)
         self._fill_library()
-        self.note.setText("%s: removed from Favorites" % look["label"])
+        self.note.setText(tr("{look}: removed from Favorites", look=appearance_library.name_of(look)))
 
     def edit_look(self, look, rename=False):
         """Open the look editor on a look of the design (double-click, Edit, Rename)."""
@@ -966,7 +978,7 @@ class AppearancePanel(BodyPanel):
         appearance.replace_look(self.doc, key, new)
         if self.look is not None and self.look.get("key") == key:
             self.look = dict(new)
-            self.chosen.setText(new["label"])
+            self.chosen.setText(appearance_library.name_of(new))
         appearance.sync(self.doc)
         self._fill_design()
 
@@ -979,14 +991,14 @@ class AppearancePanel(BodyPanel):
         if made is None:
             return None
         self._fill_design()
-        self.note.setText("%s made: it is in In This Design" % made["label"])
+        self.note.setText(tr("{look} made: it is in In This Design", look=appearance_library.name_of(made)))
         return made
 
     def delete_look(self, look):
         try:
             changed = appearance.delete_look(self.doc, look["key"])
         except appearance.LookInUse as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
         self.message.setText("")
         if self.look is not None and self.look.get("key") == look["key"]:
@@ -994,10 +1006,12 @@ class AppearancePanel(BodyPanel):
             self.chosen.setText("")
         bodies_gui.sync(self.doc)
         self._fill_design()
-        text = "%s deleted" % look["label"]
-        if changed:
-            text += " (taken off %s)" % ", ".join(b.Label for b in changed)
-        self.note.setText(text)
+        name = appearance_library.name_of(look)
+        self.note.setText(
+            tr("{look} deleted (taken off {bodies})", look=name, bodies=", ".join(b.Label for b in changed))
+            if changed
+            else tr("{look} deleted", look=name)
+        )
         return True
 
     def select_users(self, look):
@@ -1013,10 +1027,10 @@ class AppearancePanel(BodyPanel):
             QtCore.QTimer.singleShot(60, self._selection_shown)
         if found:
             self.note.setText(
-                "%s is on %s" % (look["label"], ", ".join(b.Label for b, _f, _w in found))
+                tr("{look} is on {bodies}", look=appearance_library.name_of(look), bodies=", ".join(b.Label for b, _f, _w in found))
             )
         else:
-            self.note.setText("%s is not on anything" % look["label"])
+            self.note.setText(tr("{look} is not on anything", look=appearance_library.name_of(look)))
 
     def _selection_shown(self):
         self._syncing = False
@@ -1087,14 +1101,14 @@ class AppearancePanel(BodyPanel):
             what = body.Label if body is not None else ""
         if not targets:
             self.message.setText(
-                "⚠ Drop the look on a body's or a component's row (or on the part in the 3D "
-                "view): that row has no body."
+                tr("⚠ Drop the look on a body's or a component's row (or on the part in the 3D "
+                "view): that row has no body.")
             )
             return False
         if self.apply_to.currentData() == "faces":
             self.message.setText(
-                "⚠ Apply To is Faces: drop the look on a face in the 3D view. A row of the "
-                "browser is a whole body. No look was changed."
+                tr("⚠ Apply To is Faces: drop the look on a face in the 3D view. A row of the "
+                "browser is a whole body. No look was changed.")
             )
             return False
         self.message.setText("")
@@ -1107,8 +1121,13 @@ class AppearancePanel(BodyPanel):
                 self._one_copy = False
         if given and components.is_component(obj):
             self.note.setText(
-                "%s: %s on %d bod%s"
-                % (what, self.look["label"], len(given), "y" if len(given) == 1 else "ies")
+                trn(
+                    "{component}: {look} on {n} body",
+                    "{component}: {look} on {n} bodies",
+                    len(given),
+                    component=what,
+                    look=appearance_library.name_of(self.look),
+                )
             )
         return bool(given)
 
@@ -1117,7 +1136,7 @@ class AppearancePanel(BodyPanel):
         shows `look` instead (Fusion's Replace). Part of the dialog's step (OK keeps it)."""
         if target is None:
             self.message.setText(
-                "⚠ Drop the look on a look under In This Design to replace that one everywhere."
+                tr("⚠ Drop the look on a look under In This Design to replace that one everywhere.")
             )
             return False
         if look.get("key") == target.get("key"):
@@ -1130,16 +1149,21 @@ class AppearancePanel(BodyPanel):
         appearance.sync(self.doc)
         self._fill_design()
         if not changed:
-            self.note.setText("%s was not on anything: nothing to replace" % target["label"])
+            self.note.setText(tr("{look} was not on anything: nothing to replace", look=appearance_library.name_of(target)))
             return False
+        old, new = appearance_library.name_of(target), appearance_library.name_of(new)
         self.note.setText(
-            "%s replaced by %s on %d bod%s%s"
-            % (
-                target["label"],
-                new["label"],
+            trn(
+                "{old} replaced by {new} on {n} body ({faces})",
+                "{old} replaced by {new} on {n} bodies ({faces})",
                 changed,
-                "y" if changed == 1 else "ies",
-                (" (%d face%s)" % (faces, "" if faces == 1 else "s")) if faces else "",
+                old=old,
+                new=new,
+                faces=trn("{n} face", "{n} faces", faces),
+            )
+            if faces
+            else trn(
+                "{old} replaced by {new} on {n} body", "{old} replaced by {new} on {n} bodies", changed, old=old, new=new
             )
         )
         return True
@@ -1153,7 +1177,7 @@ class AppearancePanel(BodyPanel):
         if hit is None and self.apply_to.currentData() == "faces":
             hit = self.face_near(position)
         if hit is None:
-            self.message.setText("⚠ Drop the look on a body or a face: nothing was there.")
+            self.message.setText(tr("⚠ Drop the look on a body or a face: nothing was there."))
             return False
         self.message.setText("")
         self._choose(look)
@@ -1163,9 +1187,9 @@ class AppearancePanel(BodyPanel):
 class AppearanceCommand:
     def GetResources(self):
         return {
-            "MenuText": "Appearance",
-            "ToolTip": "Give bodies or faces a look: metals, plastics, woods, paints, glass, "
-            "leather, carbon fibre or any colour",
+            "MenuText": tr("Appearance"),
+            "ToolTip": tr("Give bodies or faces a look: metals, plastics, woods, paints, glass, "
+            "leather, carbon fibre or any colour"),
             "Pixmap": ui_icon_path("appearance"),
         }
 

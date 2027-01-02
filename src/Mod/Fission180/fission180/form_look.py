@@ -11,7 +11,7 @@ from . import form_cage as fc
 from . import form_pick
 from . import form_subdiv
 
-BOX, FRAME, SMOOTH = MODES = ("Box", "Control Frame", "Smooth")
+BOX, FRAME, SMOOTH = MODES = ("Box", "Control Frame", "Smooth")  # no-tr
 
 
 def levels_for(count, quick=False):

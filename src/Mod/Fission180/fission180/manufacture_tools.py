@@ -21,12 +21,13 @@ import FreeCAD as App
 
 from . import log
 from . import manufacture_core as core
+from .i18n import tjoin, tr
 
 CamError = core.CamError
 DEFAULT_LOCAL = "Local"
 SAMPLES = {
-    "sample:mm": "Fission 180 Samples (Metric)",
-    "sample:in": "Fission 180 Samples (Inch)",
+    "sample:mm": tr("Fission 180 Samples (Metric)"),
+    "sample:in": tr("Fission 180 Samples (Inch)"),
 }
 
 
@@ -51,7 +52,7 @@ def _safe(name):
     # was refused); what a file name cannot hold (/ \\ : * ? " < > |) goes
     name = re.sub(r"[^\w .-]+", "", str(name or ""), flags=re.UNICODE).strip(" .")
     if not name:
-        raise CamError("Give the library a name (letters, digits, spaces).")
+        raise CamError(tr("Give the library a name (letters, digits, spaces)."))
     return name[:60]
 
 
@@ -67,6 +68,11 @@ def local_names():
     return found
 
 
+def library_title(name):
+    """The name of a library of one's own as it is shown (the first one, Local, is Fission 180's word)."""
+    return tr("Local") if name == DEFAULT_LOCAL else name
+
+
 def libraries(doc=None):
     """[{"key", "title", "readonly", "group"}] in Fusion's order: Document, Local, samples."""
     out = []
@@ -74,15 +80,24 @@ def libraries(doc=None):
         out.append(
             {
                 "key": "document",
-                "title": "Document: %s" % doc.Label,
+                "title": tr("Document: {name}", name=doc.Label),
                 "readonly": False,
-                "group": "Document",
+                "group": tr("Document"),
             }
         )
     for name in local_names():
-        out.append({"key": "local:" + name, "title": name, "readonly": False, "group": "Local"})
+        out.append(
+            {
+                "key": "local:" + name,
+                "title": library_title(name),
+                "readonly": False,
+                "group": tr("Local"),
+            }
+        )
     for key, title in SAMPLES.items():
-        out.append({"key": key, "title": title, "readonly": True, "group": "Fission 180 Library"})
+        out.append(
+            {"key": key, "title": title, "readonly": True, "group": tr("Fission 180 Library")}
+        )
     return out
 
 
@@ -96,7 +111,9 @@ def _read_list(name):
             data = json.load(handle)
         return list(data.get("tools") or [])
     except Exception as exc:
-        raise CamError("The library file %s could not be read: %s" % (path, exc))
+        raise CamError(
+            tr("The library file {file} could not be read: {error}", file=path, error=exc)
+        )
 
 
 def _write_list(name, entries):
@@ -114,7 +131,7 @@ def _document_tools(doc):
         for op in manufacture.operations(setup):
             tool = manufacture.op_data(op)["options"].get("tool")
             if tool:
-                key = tool.get("id") or "%s|%s" % (tool["number"], tool["name"])
+                key = tool.get("id") or "%s|%s" % (tool["number"], tool["name"])  # stays-english (a key)
                 first = found.setdefault(key, tool)
                 # (a preset saved in one operation is there for the others)
                 have = [row["name"].lower() for row in first["presets"]]
@@ -146,7 +163,12 @@ def tools(key, doc=None):
                 tool["id"] = os.path.splitext(os.path.basename(path))[0]
             found.append(tool)
     else:
-        raise CamError("Unknown tool library %r." % (key,))
+        raise CamError(
+            tr(
+                "Unknown tool library {key}.",
+                key=repr(key),
+            )
+        )
     return sorted(found, key=lambda t: (t["number"], t["name"]))
 
 
@@ -170,15 +192,20 @@ def save_tool(key, tool, doc=None):
     tool = core.tool(tool)
     problems = core.tool_problems(tool)
     if problems:
-        raise CamError(" ".join(problems))
+        raise CamError(tjoin(" ", problems))
     if key in SAMPLES:
         raise CamError(
-            "The sample library cannot be changed: copy the tool into a library of your own."
+            tr("The sample library cannot be changed: copy the tool into a library of your own.")
         )
     if key == "document":
         return _save_document_tool(doc, tool)
     if not key.startswith("local:"):
-        raise CamError("Unknown tool library %r." % (key,))
+        raise CamError(
+            tr(
+                "Unknown tool library {key}.",
+                key=repr(key),
+            )
+        )
     name = key[6:]
     if not tool.get("id") or str(tool["id"]).startswith("sample-"):
         tool["id"] = str(uuid.uuid4())
@@ -211,7 +238,9 @@ def _save_document_tool(doc, tool):
 
     if doc is None or not tool.get("id"):
         raise CamError(
-            "A design's own tools are the ones its operations use: pick the tool in an operation."
+            tr(
+                "A design's own tools are the ones its operations use: pick the tool in an operation."
+            )
         )
     changed = 0
     for setup in manufacture.setups(doc):
@@ -223,18 +252,20 @@ def _save_document_tool(doc, tool):
                 manufacture.update_operation(op, options=data["options"])
                 changed += 1
     if not changed:
-        raise CamError("No operation of this design uses that tool.")
+        raise CamError(tr("No operation of this design uses that tool."))
     log("tool %s changed in %d operation(s)" % (core.tool_title(tool), changed))
     return tool
 
 
 def delete_tool(key, tool_id, doc=None):
     if key in SAMPLES:
-        raise CamError("The sample library cannot be changed.")
+        raise CamError(tr("The sample library cannot be changed."))
     if key == "document":
         raise CamError(
-            "A design's own tools are the ones its operations use: give the operation another "
-            "tool instead."
+            tr(
+                "A design's own tools are the ones its operations use: give the operation another "
+                "tool instead."
+            )
         )
     name = key[6:]
     bit, _lib = _dirs()
@@ -262,7 +293,7 @@ def copy_tool(tool, to_key, doc=None):
     """A copy of `tool` (from any library) in the local library `to_key`, with the next free
     tool number when its own is taken there."""
     if not to_key.startswith("local:"):
-        raise CamError("Tools are copied into a library of your own (Local).")
+        raise CamError(tr("Tools are copied into a library of your own (Local)."))
     new = core.tool(dict(tool, id=""))
     if new["number"] in {t["number"] for t in tools(to_key, doc)}:
         new["number"] = next_number(to_key, doc)
@@ -272,14 +303,14 @@ def copy_tool(tool, to_key, doc=None):
 def new_library(name):
     name = _safe(name)
     if name in local_names() and os.path.isfile(os.path.join(_dirs()[1], name + ".fctl")):
-        raise CamError("There is already a library named %s." % name)
+        raise CamError(tr("There is already a library named {name}.", name=name))
     _write_list(name, [])
     return "local:" + name
 
 
 def delete_library(key):
     if not key.startswith("local:"):
-        raise CamError("Only libraries of your own can be deleted.")
+        raise CamError(tr("Only libraries of your own can be deleted."))
     name = key[6:]
     for tool in tools(key):
         delete_tool(key, tool["id"])
@@ -293,12 +324,12 @@ def delete_library(key):
 def rename_library(key, name):
     """A library of your own under another name (its tools and their numbers kept)."""
     if not key.startswith("local:"):
-        raise CamError("Only libraries of your own can be renamed.")
+        raise CamError(tr("Only libraries of your own can be renamed."))
     old, new = key[6:], _safe(name)
     if new == old:
         return key
     if new in local_names() and os.path.isfile(os.path.join(_dirs()[1], new + ".fctl")):
-        raise CamError("There is already a library named %s." % new)
+        raise CamError(tr("There is already a library named {name}.", name=new))
     entries = _read_list(old)
     _write_list(new, entries)
     try:
@@ -317,14 +348,16 @@ def export_library(key, path, doc=None):
     import_library reads back on this or another computer. Returns how many tools."""
     found = tools(key, doc)
     if not found:
-        raise CamError("That library has no tool to export.")
+        raise CamError(tr("That library has no tool to export."))
     title = dict((lib["key"], lib["title"]) for lib in libraries(doc)).get(key, key)
     data = {"kind": EXPORT_KIND, "version": 1, "name": title, "tools": found}
     try:
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(data, handle, indent=2)
     except OSError as exc:
-        raise CamError("The library could not be written to %s: %s" % (path, exc))
+        raise CamError(
+            tr("The library could not be written to {file}: {error}", file=path, error=exc)
+        )
     log("tool library %s exported to %s (%d tools)" % (title, path, len(found)))
     return len(found)
 
@@ -349,7 +382,9 @@ def import_library(path):
         with open(path, "r", encoding="utf-8") as handle:
             data = json.load(handle)
     except (OSError, ValueError) as exc:
-        raise CamError("%s could not be read as a tool library: %s" % (path, exc))
+        raise CamError(
+            tr("{file} could not be read as a tool library: {error}", file=path, error=exc)
+        )
     stem = os.path.splitext(os.path.basename(path))[0]
     found = []
     skipped = 0
@@ -385,13 +420,15 @@ def import_library(path):
     elif isinstance(data, dict) and "shape" in data:
         found.append(core.from_fctb(data))
     if not found:
-        raise CamError("%s holds no tool Fission 180 can read." % os.path.basename(path))
+        raise CamError(
+            tr("{file} holds no tool Fission 180 can read.", file=os.path.basename(path))
+        )
     if skipped:
         log("tool library %s: %d entries that are not tools left out" % (path, skipped))
     try:
         free = _free_name(stem)
     except CamError:  # (a file name with nothing a library name can hold)
-        free = _free_name("Imported tools")
+        free = _free_name("Imported tools")  # no-tr (a file name)
     key = "local:" + free
     _write_list(key[6:], [])
     for tool in found:
@@ -406,5 +443,5 @@ def import_fctb(path, to_key):
         with open(path, "r", encoding="utf-8") as handle:
             tool = core.from_fctb(json.load(handle))
     except (OSError, ValueError) as exc:
-        raise CamError("That file could not be read as a FreeCAD tool: %s" % exc)
+        raise CamError(tr("That file could not be read as a FreeCAD tool: {error}", error=exc))
     return copy_tool(tool, to_key)

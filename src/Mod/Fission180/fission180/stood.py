@@ -268,7 +268,7 @@ def of(step, kept=None):
         _on = _moves(step, kept) if step is not None else None
     except Exception as exc:
         _on = None
-        _remember("info", "where the parts stood for %s: %s" % (getattr(step, "Label", "a step"), exc))
+        _remember("info", "where the parts stood for %s: %s" % (getattr(step, "Label", "a step"), exc))  # no-tr
     try:
         yield
     finally:
@@ -283,7 +283,7 @@ def for_dialog(step):
     try:
         return of(step, _whole(step))
     except Exception as exc:
-        _remember("info", "where the parts stood for %s: %s" % (step.Label, exc))
+        _remember("info", "where the parts stood for %s: %s" % (step.Label, exc))  # no-tr
         return of(step)
 
 
@@ -596,7 +596,7 @@ def before_moves(doc):
                 _note(user, times, moves)
         _seen[doc.Name] = _parts(users, times, moves)
     except Exception as exc:
-        _remember("info", "where the parts stood: %s" % exc)
+        _remember("info", "where the parts stood: %s" % exc)  # no-tr
 
 
 def crossing(doc):
@@ -640,7 +640,7 @@ def follow_moves(doc):
             if was is not None and not read(user.step) and not _alike(was, will):
                 _to_compute(user.step)
     except Exception as exc:
-        _remember("info", "where the parts stood: %s" % exc)
+        _remember("info", "where the parts stood: %s" % exc)  # no-tr
 
 
 def _alike(one, other):
@@ -831,7 +831,7 @@ def goes_on(step, other):
         kept = _whole(step) or known(step)
         _on = _moves(other, _filled(other, kept, set(kept) | {holder.Name for holder in _chain(home)}))
     except Exception as exc:
-        _remember("info", "where the parts stood for %s: %s" % (other.Label, exc))
+        _remember("info", "where the parts stood for %s: %s" % (other.Label, exc))  # no-tr
 
 
 def _filled(step, kept, names):
@@ -925,7 +925,7 @@ def caused_by(doc, step=None, joint=False):
             if any(not _same(place, _now(doc, name)) for name, place in before.items()):
                 _go_along(doc, users, before, by, joint)
         except Exception as exc:
-            _remember("info", "where the parts stood: %s" % exc)
+            _remember("info", "where the parts stood: %s" % exc)  # no-tr
 
 
 def _same(one, other):
@@ -1088,14 +1088,14 @@ class _Watch:
             elif getattr(obj, "Fission180Type", "") == MOVE and doc.Name not in _seen:
                 before_moves(doc)
         except Exception as exc:
-            _remember("info", "where the parts stood: %s" % exc)
+            _remember("info", "where the parts stood: %s" % exc)  # no-tr
 
     def slotStartSaveDocument(self, doc, _name=None):
         try:
             if _pending.get(doc.Name):
                 _flush(doc)
         except Exception as exc:
-            _remember("info", "where the parts stood: %s" % exc)
+            _remember("info", "where the parts stood: %s" % exc)  # no-tr
 
     def slotRecomputedDocument(self, doc):
         if in_pieces.unfinished(doc):  # (the end of a piece: the whole is judged, and written to, after the last one)
@@ -1103,7 +1103,7 @@ class _Watch:
         try:
             other_than_saved.computed(doc)
         except Exception as exc:
-            _remember("info", "the steps as they were saved: %s" % exc)
+            _remember("info", "the steps as they were saved: %s" % exc)  # no-tr
         _index.pop(doc.Name, None)
         if _pending and not doc.HasPendingTransaction and not App.getActiveTransaction():
             self.slotStartSaveDocument(doc)  # (in an undo step it would go with that one's Undo)

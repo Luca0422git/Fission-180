@@ -23,12 +23,13 @@ from . import plastic  # plastic rule defaults (plastic-1)
 from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
+from .i18n import known_text, tfmt, tjoin, tr
 
 safe = curve_pick.safe("rib")
 
-SIDE_LABELS = [("Symmetric", "symmetric"), ("One Side", "one_side")]
-DEPTH_LABELS = [("To Next", "to_next"), ("Depth", "depth")]
-AT_LABELS = [("Bottom", "bottom"), ("Top", "top")]
+SIDE_LABELS = [(tr("Symmetric"), "symmetric"), (tr("One Side"), "one_side")]
+DEPTH_LABELS = [(tr("To Next"), "to_next"), (tr("Depth"), "depth")]
+AT_LABELS = [(tr("Bottom"), "bottom"), (tr("Top"), "top")]
 MIN_DRAG = 0.1  # mm: the thinnest (shallowest) an arrow gives
 
 
@@ -92,9 +93,10 @@ class RibPanel(Panel):
 
     def __init__(self, doc, kind="rib", feature=None):
         self.kind = kind
-        self.title = "Web" if kind == "web" else "Rib"
+        self.title = tr("Web") if kind == "web" else tr("Rib")
         self.icon = "web" if kind == "web" else "rib"
-        super().__init__(doc, self.title if feature is None else "Edit " + self.title)
+        editing = tr("Edit Web") if kind == "web" else tr("Edit Rib")
+        super().__init__(doc, self.title if feature is None else editing)
         RibPanel.last = self
         self.escape = preview.EscapeCancels(self)
         self.undo_guard = preview.UndoCancels(self)
@@ -161,72 +163,72 @@ class RibPanel(Panel):
     # -- form ----------------------------------------------------------------------------------------
     def _build_form(self):
         form = self.layout
-        word = "Curves" if self.kind == "web" else "Curve"
+        word = tr("Curves") if self.kind == "web" else tr("Curve")
         self.field = SelectionField(
-            self, "curves", "Select curve" + ("s" if self.kind == "web" else "")
+            self, "curves", tr("Select curves") if self.kind == "web" else tr("Select curve")
         )
         self.field.button.setObjectName("Fission180Rib_curves")
         self.field.clear.setObjectName("Fission180Rib_clear_curves")
         self.field.set_active(True)
         form.addRow(word, self.field.widget)
-        self.chain = curve_pick.checkbox("Chain Selection", self.options["chain"])
+        self.chain = curve_pick.checkbox(tr("Chain Selection"), self.options["chain"])
         self.chain.setObjectName("Fission180Rib_chain")
         form.addRow("", self.chain)
         self.hint = QtWidgets.QLabel(
-            "Click open sketch lines or arcs for the web."
+            tr("Click open sketch lines or arcs for the web.")
             if self.kind == "web"
-            else "Click an open sketch line or arc for the rib."
+            else tr("Click an open sketch line or arc for the rib.")
         )
         self.hint.setWordWrap(True)
         form.addRow(self.hint)
         self.side = curve_pick.combo(SIDE_LABELS, self.options["thickness_side"])
         self.side.setObjectName("Fission180Rib_side")
-        form.addRow("Thickness Options", self.side)
-        self.flip_side = curve_pick.checkbox("Flip Side", self.options["flip_side"])
+        form.addRow(tr("Thickness Options"), self.side)
+        self.flip_side = curve_pick.checkbox(tr("Flip Side"), self.options["flip_side"])
         self.flip_side.setObjectName("Fission180Rib_flip_side")
         form.addRow("", self.flip_side)
         self.thickness = DistanceField(self.options["thickness"], on_change=self._value_typed)
         self.thickness.widget.setObjectName("Fission180Rib_thickness")
-        form.addRow("Thickness", self.thickness.widget)
+        form.addRow(tr("Thickness"), self.thickness.widget)
         self.depth_type = curve_pick.combo(DEPTH_LABELS, self.options["depth_type"])
         self.depth_type.setObjectName("Fission180Rib_depth_type")
-        form.addRow("Depth Options", self.depth_type)
+        form.addRow(tr("Depth Options"), self.depth_type)
         self.depth = DistanceField(self.options["depth"], on_change=self._value_typed)
         self.depth.widget.setObjectName("Fission180Rib_depth")
-        self.depth_label = QtWidgets.QLabel("Depth")
+        self.depth_label = QtWidgets.QLabel(tr("Depth"))
         form.addRow(self.depth_label, self.depth.widget)
-        self.flip = curve_pick.checkbox("Flip Direction", self.options["flip"])
+        self.flip = curve_pick.checkbox(tr("Flip Direction"), self.options["flip"])
         self.flip.setObjectName("Fission180Rib_flip")
         form.addRow("", self.flip)
-        self.extend = curve_pick.checkbox("Extend Curves", self.options["extend"])
+        self.extend = curve_pick.checkbox(tr("Extend Curves"), self.options["extend"])
         self.extend.setObjectName("Fission180Rib_extend")
-        self.extend.setToolTip("Carry the free ends of the curves on until they meet the part")
+        self.extend.setToolTip(tr("Carry the free ends of the curves on until they meet the part"))
         form.addRow("", self.extend)
         # plastic: draft and base fillet (Fusion's Rib / Web with the plastic tools)
         self.draft = DistanceField(self.options["draft_angle"], unit="deg", on_change=self._value_typed)
         self.draft.widget.setObjectName("Fission180Rib_draft")
-        form.addRow("Draft Angle", self.draft.widget)
-        self.pull = SelectionField(self, "pull", "From the part to the curve")
+        form.addRow(tr("Draft Angle"), self.draft.widget)
+        self.pull = SelectionField(self, "pull", tr("From the part to the curve"))
         self.pull.button.setObjectName("Fission180Rib_pull")
         self.pull.clear.setObjectName("Fission180Rib_clear_pull")
         self.pull.button.setToolTip(
-            "The way the mould comes off: click this box, then a plane or a flat face"
+            tr("The way the mould comes off: click this box, then a plane or a flat face")
         )
-        self.pull_label = QtWidgets.QLabel("Pull Direction")
+        self.pull_label = QtWidgets.QLabel(tr("Pull Direction"))
         form.addRow(self.pull_label, self.pull.widget)
-        self.flip_pull = curve_pick.checkbox("Flip Pull", self.options["flip_pull"])
+        self.flip_pull = curve_pick.checkbox(tr("Flip Pull"), self.options["flip_pull"])
         self.flip_pull.setObjectName("Fission180Rib_flip_pull")
         form.addRow("", self.flip_pull)
         self.thickness_at = curve_pick.combo(AT_LABELS, self.options["thickness_at"])
         self.thickness_at.setObjectName("Fission180Rib_thickness_at")
         self.thickness_at.setToolTip(
-            "Where the Thickness is measured: at the bottom (where it meets the part) or the top"
+            tr("Where the Thickness is measured: at the bottom (where it meets the part) or the top")
         )
-        self.at_label = QtWidgets.QLabel("Thickness At")
+        self.at_label = QtWidgets.QLabel(tr("Thickness At"))
         form.addRow(self.at_label, self.thickness_at)
         self.fillet = DistanceField(self.options["fillet"], on_change=self._value_typed)
         self.fillet.widget.setObjectName("Fission180Rib_fillet")
-        form.addRow("Fillet Radius", self.fillet.widget)
+        form.addRow(tr("Fillet Radius"), self.fillet.widget)
         self.formula_label = QtWidgets.QLabel("")  # values that follow a parameter
         self.formula_label.setWordWrap(True)
         self.formula_label.setStyleSheet("color: #b8c7d9;")
@@ -285,14 +287,19 @@ class RibPanel(Panel):
 
     def _show_formulas(self):
         names = {
-            "thickness": "Thickness",
-            "depth": "Depth",
-            "draft": "Draft Angle",
-            "fillet": "Fillet Radius",
+            "thickness": tr("Thickness"),
+            "depth": tr("Depth"),
+            "draft": tr("Draft Angle"),
+            "fillet": tr("Fillet Radius"),
         }
         self.formula_label.setText(
-            "\n".join(
-                "%s = %s" % (names[k], self.formulas[k]) for k in names if self.formulas.get(k)
+            tjoin(
+                "\n",
+                [
+                    tfmt("{name} = {formula}", name=names[k], formula=self.formulas[k])
+                    for k in names
+                    if self.formulas.get(k)
+                ],
             )
         )
 
@@ -356,12 +363,12 @@ class RibPanel(Panel):
         if short and self.target is not None and obj is self.target:
             obj, short = _face_before(self.target, short)
             if obj is None:
-                self.message.setText("⚠ Pull direction: pick a flat face of the part, or a plane.")
+                self.message.setText(tr("⚠ Pull direction: pick a flat face of the part, or a plane."))
                 return
         try:
             drafting.plane_frame((obj, short))
         except drafting.DraftError as exc:
-            self.message.setText("⚠ Pull direction: %s" % exc)
+            self.message.setText(tr("⚠ Pull direction: {error}", error=str(exc)))
             return
         self.options["pull"] = (obj, short)
         self.pull.set_text(_pull_text(self.options["pull"]))
@@ -371,7 +378,7 @@ class RibPanel(Panel):
     # -- start --------------------------------------------------------------------------------------------
     def _start(self):
         if commands.nothing_to_use():
-            self.message.setText("Create a sketch first (Create Sketch).")
+            self.message.setText(tr("Create a sketch first (Create Sketch)."))
             return
         self.refs = selected()
         try:
@@ -430,13 +437,14 @@ class RibPanel(Panel):
             return  # faces of the part are not curves: the click does nothing (Fusion)
         if not extrude.is_sketch(obj):
             self.message.setText(
-                "⚠ A %s is drawn as a sketch curve. Click a line or arc of a sketch."
-                % self.title.lower()
+                tr("⚠ A web is drawn as a sketch curve. Click a line or arc of a sketch.")
+                if self.kind == "web"
+                else tr("⚠ A rib is drawn as a sketch curve. Click a line or arc of a sketch.")
             )
             return
         if self.refs and self.refs[0][0] is not obj:
             self.message.setText(
-                "⚠ The curves must lie in one sketch. Clear the box to start with another one."
+                tr("⚠ The curves must lie in one sketch. Clear the box to start with another one.")
             )
             return
         names = curves.chain(obj, short) if self.chain.isChecked() else [short]
@@ -465,7 +473,7 @@ class RibPanel(Panel):
                 self.target = None
                 self.schedule()
             self._remove_arrows()
-            text = "Pick the %s's curve." % self.title.lower()
+            text = tr("Pick the web's curve.") if self.kind == "web" else tr("Pick the rib's curve.")
             self.error = text if self.editing else ""
             self.message.setText(("⚠ " + text) if self.editing else "")
             return
@@ -509,7 +517,7 @@ class RibPanel(Panel):
                 self._arrows_due = False
                 self._make_arrows()
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
 
     def _apply(self):
         if not self.refs:
@@ -521,7 +529,10 @@ class RibPanel(Panel):
         except (rib.RibError, curves.CurveError) as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "This %s cannot be built: %s" % (self.title.lower(), exc)
+            if self.kind == "web":
+                self.error = tr("This web cannot be built: {error}", error=str(exc))
+            else:
+                self.error = tr("This rib cannot be built: {error}", error=str(exc))
 
     def feature(self):
         return self.target
@@ -530,7 +541,7 @@ class RibPanel(Panel):
         if self.error:
             self.message.setText("⚠ " + self.error)
             return
-        text = preview.failure(self.target)
+        text = known_text(preview.failure(self.target))
         self.message.setText("⚠ " + text if text else "")
 
     # -- the blue arrows ------------------------------------------------------------------------------
@@ -673,12 +684,16 @@ class RibPanel(Panel):
             return self._accept()
         except Exception as exc:
             warn("%s OK: %s" % (self.title, exc))
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
 
     def _accept(self):
         if not self.refs:
-            self.message.setText("⚠ Pick the %s's curve first." % self.title.lower())
+            self.message.setText(
+                tr("⚠ Pick the web's curve first.")
+                if self.kind == "web"
+                else tr("⚠ Pick the rib's curve first.")
+            )
             return False
         self._timer.stop()
         self._collect()
@@ -689,10 +704,14 @@ class RibPanel(Panel):
             self.message.setText("⚠ " + self.error)
             return False
         if self.target is None:
-            self.message.setText("⚠ This %s cannot be built." % self.title.lower())
+            self.message.setText(
+                tr("⚠ This web cannot be built.")
+                if self.kind == "web"
+                else tr("⚠ This rib cannot be built.")
+            )
             return False
         preview.recompute(self.doc)
-        text = preview.failure(self.target)
+        text = known_text(preview.failure(self.target))
         if text:
             self.message.setText("⚠ " + text)
             return False
@@ -796,9 +815,9 @@ def _start(kind):
 class RibCommand:
     def GetResources(self):
         return {
-            "MenuText": "Rib",
-            "ToolTip": "A thin support from an open sketch curve: grows in the sketch plane "
-            "to the next faces or a depth",
+            "MenuText": tr("Rib"),
+            "ToolTip": tr("A thin support from an open sketch curve: grows in the sketch plane "
+            "to the next faces or a depth"),
             "Pixmap": ui_icon_path("rib"),
         }
 
@@ -812,9 +831,9 @@ class RibCommand:
 class WebCommand:
     def GetResources(self):
         return {
-            "MenuText": "Web",
-            "ToolTip": "Thin supports from a network of open sketch curves: grow down to the "
-            "next faces or a depth",
+            "MenuText": tr("Web"),
+            "ToolTip": tr("Thin supports from a network of open sketch curves: grow down to the "
+            "next faces or a depth"),
             "Pixmap": ui_icon_path("web"),
         }
 

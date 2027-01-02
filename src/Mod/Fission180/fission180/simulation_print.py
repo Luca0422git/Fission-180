@@ -105,7 +105,7 @@ def checks(study):
             continue
         if (printed["solid"].get("youngs_mpa") or 0.0) > print_core.PLASTICS_BELOW:
             plain = sim.material_label(print_core.plain_name(_name))
-            out.append(("warning", print_core.NOT_A_PLASTIC % (body.Label, plain)))
+            out.append(("warning", print_core.not_a_plastic(body.Label, plain)))
     return out
 
 
@@ -208,10 +208,10 @@ class Prints:
 
     def notes(self):
         found = [
-            print_core.ESTIMATE % (label, print_core.describe(props["printed"]))
+            print_core.estimate(label, print_core.describe(props["printed"]))
             for _name, label, _material, props in self.bodies.values()
         ]
-        return found + self.coarse + [print_core.WITHOUT_GROUPS % label for label in self.even]
+        return found + self.coarse + [print_core.without_groups(label) for label in self.even]
 
     def safety(self, index, stress, node_ids, basis):
         """The safety factor at nodes of printed solid `index`; stress: their (n, 6) stresses as

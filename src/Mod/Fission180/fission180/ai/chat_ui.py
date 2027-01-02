@@ -26,6 +26,7 @@ from ..compat import QtCore, QtGui, QtWidgets
 from .. import layout_items
 from . import bridge, chat_core, providers
 from .chat_prefs import PREFS, key_name, secrets_folder  # noqa: F401 (kept here too)
+from ..i18n import tfmt, tjoin, tr
 
 TOOL_WAIT = 180.0  # seconds the worker waits for one tool call (a question may be open)
 
@@ -68,35 +69,35 @@ class ChatPanel(QtWidgets.QWidget):
         self.provider.setObjectName("Fission180ChatProvider")
         for name in providers.ORDER:
             self.provider.addItem(providers.get(name)["display_name"], name)
-        form.addRow("AI", self.provider)
+        form.addRow(tr("AI"), self.provider)
         row = QtWidgets.QHBoxLayout()
         self.model = QtWidgets.QComboBox()
         self.model.setObjectName("Fission180ChatModel")
         self.model.setEditable(True)
         row.addWidget(self.model, 1)
-        self.models_button = QtWidgets.QPushButton("List")
+        self.models_button = QtWidgets.QPushButton(tr("List", about="verb: list the models of an AI provider"))
         self.models_button.setObjectName("Fission180ChatModels")
-        self.models_button.setToolTip("Ask the provider which models this key can use")
+        self.models_button.setToolTip(tr("Ask the provider which models this key can use"))
         self.models_button.clicked.connect(self.list_models)
         row.addWidget(self.models_button)
-        form.addRow("Model", row)
+        form.addRow(tr("Model"), row)
         self.address = QtWidgets.QLineEdit()
         self.address.setObjectName("Fission180ChatAddress")
         self.address.setToolTip(
-            "Ollama: http://localhost:11434/v1, LM Studio: http://localhost:1234/v1"
+            "Ollama: http://localhost:11434/v1, LM Studio: http://localhost:1234/v1"  # no-tr: names and addresses
         )
-        form.addRow("Address", self.address)
+        form.addRow(tr("Address"), self.address)
         row = QtWidgets.QHBoxLayout()
         self.key = QtWidgets.QLineEdit()
         self.key.setObjectName("Fission180ChatKey")
         self.key.setEchoMode(QtWidgets.QLineEdit.Password)
-        self.key.setPlaceholderText("Paste your API key")
+        self.key.setPlaceholderText(tr("Paste your API key"))
         row.addWidget(self.key, 1)
-        self.save_key_button = QtWidgets.QPushButton("Save key")
+        self.save_key_button = QtWidgets.QPushButton(tr("Save key"))
         self.save_key_button.setObjectName("Fission180ChatSaveKey")
         self.save_key_button.clicked.connect(self.save_key)
         row.addWidget(self.save_key_button)
-        form.addRow("Key", row)
+        form.addRow(tr("Key", about="the secret key of an AI provider"), row)
         layout_items.add_layout(column, form)
         self.note = QtWidgets.QLabel("")
         self.note.setObjectName("Fission180ChatNote")
@@ -114,21 +115,21 @@ class ChatPanel(QtWidgets.QWidget):
         bar.rangeChanged.connect(self._grown)
         self.input = QtWidgets.QPlainTextEdit()
         self.input.setObjectName("Fission180ChatInput")
-        self.input.setPlaceholderText("Ask the AI to build something, e.g. a 40 x 30 x 10 box")
+        self.input.setPlaceholderText(tr("Ask the AI to build something, e.g. a 40 x 30 x 10 box"))
         self.input.setMaximumHeight(80)
         column.addWidget(self.input)
         row = QtWidgets.QHBoxLayout()
-        self.send_button = QtWidgets.QPushButton("Send")
+        self.send_button = QtWidgets.QPushButton(tr("Send"))
         self.send_button.setObjectName("Fission180ChatSend")
         self.send_button.clicked.connect(self.send)
         row.addWidget(self.send_button)
-        self.stop_button = QtWidgets.QPushButton("Stop")
+        self.stop_button = QtWidgets.QPushButton(tr("Stop"))
         self.stop_button.setObjectName("Fission180ChatStop")
         self.stop_button.clicked.connect(self.stop)
         self.stop_button.setEnabled(False)
         row.addWidget(self.stop_button)
         row.addStretch(1)
-        self.new_button = QtWidgets.QPushButton("New chat")
+        self.new_button = QtWidgets.QPushButton(tr("New chat"))
         self.new_button.setObjectName("Fission180ChatNew")
         self.new_button.clicked.connect(self.new_chat)
         row.addWidget(self.new_button)
@@ -178,7 +179,7 @@ class ChatPanel(QtWidgets.QWidget):
                 warning = secrets_store.warning(secrets_folder())
                 if warning:
                     words.append(warning)
-            self.note.setText("\n".join(words))
+            self.note.setText(tjoin("\n", words))
         except Exception as exc:
             warn("AI chat: %s" % exc)
 
@@ -188,14 +189,14 @@ class ChatPanel(QtWidgets.QWidget):
             value = self.key.text().strip()
             if not value:
                 ok = secrets_store.delete(key_name(name), secrets_folder())
-                commands.tell("Key removed." if ok else "No key was kept.")
+                commands.tell(tr("Key removed.") if ok else tr("No key was kept."))
                 QtCore.QTimer.singleShot(0, _ais_changed)
                 return ok
             ok = secrets_store.store(key_name(name), value, secrets_folder())
             commands.tell(
-                "Key kept for %s." % providers.get(name)["display_name"]
+                tr("Key kept for {name}.", name=providers.get(name)["display_name"])
                 if ok
-                else "The key could not be kept."
+                else tr("The key could not be kept.")
             )
             log("AI chat: key %s for %s" % ("kept" if ok else "NOT kept", name))
             QtCore.QTimer.singleShot(0, _ais_changed)
@@ -209,7 +210,7 @@ class ChatPanel(QtWidgets.QWidget):
         self._close_live()
         style = (" style='color:%s'" % colour) if colour else ""
         safe = html.escape(str(text)).replace("\n", "<br>")
-        self.transcript.append("<p%s><b>%s</b> %s</p>" % (style, who, safe))
+        self.transcript.append(tfmt("<p{style}><b>{who}</b> {text}</p>", style=style, who=who, text=safe))
 
     def _delta(self, piece):
         """A piece of the AI's answer arrived: kept until the timer's next redraw."""
@@ -232,12 +233,12 @@ class ChatPanel(QtWidgets.QWidget):
             return
         document = self.transcript.document()
         if live["start"] is None:
-            self.transcript.append("<p><b>AI:</b> </p>")
+            self.transcript.append("<p><b>%s</b> </p>" % tr("AI:"))
             live["start"] = document.lastBlock().position()
         cursor = QtGui.QTextCursor(document)
         cursor.setPosition(live["start"])
         cursor.movePosition(QtGui.QTextCursor.End, QtGui.QTextCursor.KeepAnchor)
-        cursor.insertHtml("<b>AI:</b> " + html.escape(text).replace("\n", "<br>"))
+        cursor.insertHtml("<b>%s</b> " % tr("AI:") + html.escape(text).replace("\n", "<br>"))
         self._turn_shown = True
 
     def _scrolled(self, value):
@@ -305,7 +306,7 @@ class ChatPanel(QtWidgets.QWidget):
             if entry["needs_key"] and not key:
                 self.say(
                     "Fission 180:",
-                    "Paste your %s API key first (Save key keeps it)." % entry["display_name"],
+                    tr("Paste your {provider} API key first (Save key keeps it).", provider=entry["display_name"]),
                     "#ffb74d",
                 )
                 return False
@@ -317,7 +318,7 @@ class ChatPanel(QtWidgets.QWidget):
                 self._prefs().SetString("ChatModel_" + name, model)
             chat = self._chat_for(name, model, key, base_url)
             self.input.clear()
-            self.say("You:", text)
+            self.say(tr("You:"), text)
             self.send_button.setEnabled(False)
             self.stop_button.setEnabled(True)
             self.worker = threading.Thread(
@@ -335,7 +336,7 @@ class ChatPanel(QtWidgets.QWidget):
         try:
             chat.send(text, lambda kind, data: self.events.put((kind, data)))
         except Exception as exc:  # (chat_core answers in sentences; this is a last guard)
-            self.events.put(("error", {"text": "The chat stopped: %s" % exc}))
+            self.events.put(("error", {"text": tr("The chat stopped: {error}", error=str(exc))}))
             self.events.put(("done", {"ok": False}))
 
     def _call_tool(self, name, args):
@@ -344,7 +345,7 @@ class ChatPanel(QtWidgets.QWidget):
         self.calls.put(job)
         if not job["done"].wait(TOOL_WAIT):
             return {
-                "text": "Fission 180 did not finish %s in time." % name,
+                "text": "Fission 180 did not finish %s in time." % name,  # no-tr: (the model reads it)
                 "is_error": True,
                 "image_png_base64": None,
             }
@@ -375,7 +376,7 @@ class ChatPanel(QtWidgets.QWidget):
                     job["result"] = bridge.call(job["name"], job["args"], from_chat=True)
                 except Exception as exc:
                     job["result"] = {
-                        "text": "Not done: %s" % exc,
+                        "text": "Not done: %s" % exc,  # no-tr
                         "is_error": True,
                         "image_png_base64": None,
                     }
@@ -407,13 +408,13 @@ class ChatPanel(QtWidgets.QWidget):
             if data.get("streamed"):
                 self._close_live()
             if data.get("text") and not (data.get("streamed") and self._turn_shown):
-                self.say("AI:", data["text"])
+                self.say(tr("AI:"), data["text"])
             self._turn_shown = False
         elif kind == "progress" and data.get("text"):
-            self.say("AI (thinking):", data["text"], "#9aa4b2")
+            self.say(tr("AI (thinking):"), data["text"], "#9aa4b2")
         elif kind == "tool_call":
             self._turn_shown = False
-            self.say("Tool:", "%s" % data.get("name"), "#3fa9f5")
+            self.say(tr("Tool:"), "%s" % data.get("name"), "#3fa9f5")
         elif kind == "tool_result":
             text = data.get("text", "")
             short = text if len(text) < 240 else text[:237] + "..."
@@ -426,19 +427,25 @@ class ChatPanel(QtWidgets.QWidget):
             self.send_button.setEnabled(True)
             self.stop_button.setEnabled(False)
             if data.get("reason") and not data.get("ok"):
-                self.say("Fission 180:", str(data["reason"]), "#ffb74d")
+                said = ""  # (every other reason was told as an error already)
+                if data["reason"] == "max_tokens":
+                    said = tr("(The answer was cut off because it got too long.)")
+                elif data["reason"] == "refusal":
+                    said = tr("{provider} declined this request.", provider=self.provider.currentText())
+                if said:
+                    self.say("Fission 180:", said, "#ffb74d")
 
     def stop(self):
         try:
             if self.chat is not None:
                 self.chat.stop()
-            self.say("Fission 180:", "Stopping after the current step...", "#ffb74d")
+            self.say("Fission 180:", tr("Stopping after the current step..."), "#ffb74d")
         except Exception as exc:
             warn("AI chat: %s" % exc)
 
     def new_chat(self):
         if self.busy():
-            commands.tell("Stop the chat first.")
+            commands.tell(tr("Stop the chat first."))
             return
         self.chat = None
         self._live, self._turn_shown = None, False
@@ -473,7 +480,7 @@ class ChatPanel(QtWidgets.QWidget):
         if not found:
             self.say(
                 "Fission 180:",
-                "The provider listed no models (check the key or the address).",
+                tr("The provider listed no models (check the key or the address)."),
                 "#ffb74d",
             )
 

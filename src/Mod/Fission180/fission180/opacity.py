@@ -106,7 +106,7 @@ def set_opacity(objects, value):
         _ensure(obj)
     changed = [o for o in objects if get(o) != value]
     if changed:
-        doc.openTransaction("Opacity %s" % core.label(value))
+        doc.openTransaction("Opacity %s" % core.label(value))  # no-tr
         try:
             for obj in changed:
                 setattr(obj, PROP, value)

@@ -12,6 +12,7 @@ import FreeCAD as App
 
 from . import manufacture_core as core
 from . import merge_faces
+from .i18n import tr
 
 V = App.Vector
 NEAR = 1e-4  # mm
@@ -227,8 +228,11 @@ def picked_area(chosen, drawn):
         wires = [w for w in (_flat_wire(w) for w in element.Wires) if w is not None]
         if not wires:
             raise core.CamError(
-                "%s stands upright, so it is no area seen from above: click a flat face, or the edges "
-                "round the area (Machining Boundary)." % name
+                tr(
+                    "{face} stands upright, so it is no area seen from above: click a flat face, or the edges "
+                    "round the area (Machining Boundary).",
+                    face=name,
+                )
             )
         faces += _faces_of(wires)
     edges = [(n, e) for n, e in chosen if e.ShapeType == "Edge"]
@@ -236,23 +240,27 @@ def picked_area(chosen, drawn):
         wire = Part.Wire(group)
         if not wire.isClosed():
             raise core.CamError(
-                "The edges picked for the Machining Boundary do not close: pick the whole way round "
-                "the area."
+                tr(
+                    "The edges picked for the Machining Boundary do not close: pick the whole way round "
+                    "the area."
+                )
             )
         loops.append(_flat_wire(wire))
     for picked in drawn:
         closed, opened = picked.loops()
         if opened:
             raise core.CamError(
-                "A sketch curve picked for the Machining Boundary does not close: close it in the "
-                "sketch, or pick another."
+                tr(
+                    "A sketch curve picked for the Machining Boundary does not close: close it in the "
+                    "sketch, or pick another."
+                )
             )
         loops += [_flat_wire(w) for w in closed]
         for letter in picked.letters:
             faces += _faces_of([w for w in (_flat_wire(w) for w in letter.Wires) if w])
     faces += _faces_of([w for w in loops if w is not None])
     if not faces:
-        raise core.CamError("The picked Machining Boundary has no area seen from above.")
+        raise core.CamError(tr("The picked Machining Boundary has no area seen from above."))
     return _one_area(faces)
 
 

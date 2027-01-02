@@ -18,6 +18,7 @@ Picks:
 import math
 
 from . import edge_kind, flat_faces, seam_edges
+from .i18n import tr
 
 try:
     import FreeCAD as App
@@ -78,7 +79,7 @@ def global_element(obj, sub):
     try:
         item = obj.Shape.getElement(sub).copy()
     except Exception:
-        raise MeasureError("%s %s is no longer there." % (obj.Label, sub))
+        raise MeasureError(tr("{body} {element} is no longer there.", body=obj.Label, element=sub))
     place = _parent_placement(obj)
     if not place.isIdentity():
         item.transformShape(place.toMatrix())
@@ -121,7 +122,7 @@ def entity(obj, sub="", point=None, whole_body=False):
         # 100 mm apart in moved components read 0 mm)
         shape = global_shape(target)
         if shape.isNull() or not shape.Faces:
-            raise MeasureError("%s has no solid or surface to measure." % target.Label)
+            raise MeasureError(tr("{body} has no solid or surface to measure.", body=target.Label))
         return Entity("body", target, "", shape=shape, label=target.Label)
     if is_mesh(obj):
         return _mesh_corner(obj, sub, point)
@@ -162,7 +163,7 @@ def entity(obj, sub="", point=None, whole_body=False):
             shape = None
         if shape is not None and not shape.isNull() and shape.Solids:
             return Entity("body", obj, "", shape=shape, label=obj.Label)
-    raise MeasureError("%s cannot be measured." % obj.Label)
+    raise MeasureError(tr("{obj} cannot be measured.", obj=obj.Label))
 
 
 def is_mesh(obj):
@@ -182,7 +183,7 @@ def _placed_mesh(obj):
 def _mesh_entity(obj):
     corners, faces = _placed_mesh(obj)
     if not len(faces):
-        raise MeasureError("%s has no faces to measure." % obj.Label)
+        raise MeasureError(tr("{obj} has no faces to measure.", obj=obj.Label))
     e = Entity("mesh", obj, "", label=obj.Label)
     e.triangles = corners[faces]
     e.closed = bool(obj.Mesh.isSolid())
@@ -197,14 +198,14 @@ def _mesh_corner(obj, sub, point):
     if sub.startswith("Corner"):
         number = int(sub[6:])
         if number >= len(points):
-            raise MeasureError("That corner of %s is no longer there." % obj.Label)
+            raise MeasureError(tr("That corner of {obj} is no longer there.", obj=obj.Label))
         at = points[number]
     elif point is None or not len(points):
-        raise MeasureError("Click a corner of %s, or use the Body filter." % obj.Label)
+        raise MeasureError(tr("Click a corner of {obj}, or use the Body filter.", obj=obj.Label))
     else:
         number, at = measure_mesh.nearest_corner(points, point)
     return Entity(
-        "point", obj, "Corner%d" % number, point=V(*[float(c) for c in at]), label="%s mesh corner" % obj.Label
+        "point", obj, "Corner%d" % number, point=V(*[float(c) for c in at]), label=tr("{obj} mesh corner", obj=obj.Label)
     )
 
 
@@ -236,7 +237,7 @@ def component_entity(component):
         if shape is not None and not shape.isNull():
             solids += list(shape.Solids) or list(shape.Shells) or list(shape.Faces)
     if not solids:
-        raise MeasureError("%s has no body to measure." % components.label_of(component))
+        raise MeasureError(tr("{component} has no body to measure.", component=components.label_of(component)))
     shape = Part.Compound(solids) if len(solids) > 1 else solids[0]
     return Entity("component", component, "", shape=shape, label=components.label_of(component))
 
@@ -249,13 +250,14 @@ def sketch_entity(sketch, name, point=None):
     first projected curve."""
     name = (name or "").split(".")[-1]
     place = sketch.getGlobalPlacement()
-    label = "%s %s" % (
-        sketch.Label,
-        "point" if "Vertex" in name or name == "RootPoint" else "curve",
+    label = (
+        tr("{sketch} point", sketch=sketch.Label)
+        if "Vertex" in name or name == "RootPoint"
+        else tr("{sketch} curve", sketch=sketch.Label)
     )
     try:
         if name == "RootPoint":
-            return Entity("point", sketch, name, point=place.Base, label="%s origin" % sketch.Label)
+            return Entity("point", sketch, name, point=place.Base, label=tr("{sketch} origin", sketch=sketch.Label))
         if name in ("H_Axis", "V_Axis"):
             local = V(1, 0, 0) if name == "H_Axis" else V(0, 1, 0)
             return Entity(
@@ -264,13 +266,14 @@ def sketch_entity(sketch, name, point=None):
                 name,
                 point=place.Base,
                 direction=place.Rotation.multVec(local),
-                label="%s %s axis"
-                % (sketch.Label, "horizontal" if name == "H_Axis" else "vertical"),
+                label=tr("{sketch} horizontal axis", sketch=sketch.Label)
+                if name == "H_Axis"
+                else tr("{sketch} vertical axis", sketch=sketch.Label),
             )
         if name.startswith("Vertex"):
             geo, pos = sketch.getGeoVertexIndex(int(name[6:]) - 1)
             if geo < -1999:
-                raise MeasureError("That sketch point is no longer there.")
+                raise MeasureError(tr("That sketch point is no longer there."))
             p = place.multVec(sketch.getPoint(geo, pos))
             return Entity("point", sketch, name, shape=None, point=p, label=label)
         if name.startswith("ExternalEdge"):
@@ -278,30 +281,30 @@ def sketch_entity(sketch, name, point=None):
         elif name.startswith("Edge"):
             curve = list(sketch.Geometry)[int(name[4:]) - 1]
         else:
-            raise MeasureError("%s cannot be measured." % name)
+            raise MeasureError(tr("{name} cannot be measured.", name=name))
         shape = curve.toShape()
         shape.transformShape(place.toMatrix())
         return Entity("edge", sketch, name, shape=shape, label=label)
     except MeasureError:
         raise
     except Exception:
-        raise MeasureError("That sketch element is no longer there.")
+        raise MeasureError(tr("That sketch element is no longer there."))
 
 
-def snap_entity(point, label="Point"):
+def snap_entity(point, label=tr("Point")):
     return Entity("point", None, "", point=V(point), label=label)
 
 
 def _name(obj):
     role = getattr(obj, "Role", "") or ""
     names = {
-        "X_Axis": "X axis",
-        "Y_Axis": "Y axis",
-        "Z_Axis": "Z axis",
-        "XY_Plane": "XY plane",
-        "XZ_Plane": "XZ plane",
-        "YZ_Plane": "YZ plane",
-        "Origin": "Origin",
+        "X_Axis": tr("X axis"),
+        "Y_Axis": tr("Y axis"),
+        "Z_Axis": tr("Z axis"),
+        "XY_Plane": tr("XY plane"),
+        "XZ_Plane": tr("XZ plane"),
+        "YZ_Plane": tr("YZ plane"),
+        "Origin": tr("Origin"),
     }
     return names.get(role, obj.Label)
 
@@ -310,8 +313,12 @@ def _label(obj, word):
     body = body_of(obj)
     owner = body.Label if body is not None and obj.TypeId != "Sketcher::SketchObject" else obj.Label
     if obj.TypeId == "Sketcher::SketchObject":
-        word = "sketch " + ("point" if word == "point" else "curve")
-    return "%s %s" % (owner, word)
+        if word == "point":
+            return tr("{sketch} sketch point", sketch=owner)
+        return tr("{sketch} sketch curve", sketch=owner)
+    if word == "point":
+        return tr("{body} point", body=owner)
+    return tr("{body} edge", body=owner) if word == "edge" else tr("{body} face", body=owner)
 
 
 # -- what one entity measures ---------------------------------------------------------------------
@@ -334,26 +341,26 @@ def properties(e):
         p = e.point
         rows += [("X", p.x, "coordinate"), ("Y", p.y, "coordinate"), ("Z", p.z, "coordinate")]
     elif e.kind == "edge":
-        rows.append(("Length", e.shape.Length, "length"))
+        rows.append((tr("Length"), e.shape.Length, "length"))
         if _round_kind(e.shape, "edge"):
             r = e.shape.Curve.Radius
-            rows += [("Radius", r, "length"), ("Diameter", 2 * r, "length")]
+            rows += [(tr("Radius"), r, "length"), (tr("Diameter"), 2 * r, "length")]
     elif e.kind == "face":
-        rows.append(("Area", _exact_area(e.shape), "area"))
+        rows.append((tr("Area"), _exact_area(e.shape), "area"))
         rows += _round_face_rows(e.shape)
         around = perimeter(e.shape)
         if around > 1e-9:  # (a whole sphere has no boundary: no "Loop Length 0")
-            rows.append(("Loop Length", around, "length"))  # (Autodesk's name for it)
+            rows.append((tr("Loop Length"), around, "length"))  # (Autodesk's name for it)
     elif e.kind in ("body", "component"):
         if e.shape.Solids:
-            rows.append(("Volume", _exact_volume(e.shape), "volume"))
-        rows.append(("Area", _exact_area(e.shape), "area"))
+            rows.append((tr("Volume"), _exact_volume(e.shape), "volume"))
+        rows.append((tr("Area"), _exact_area(e.shape), "area"))
     elif e.kind == "mesh":
         from . import measure_mesh
 
         if e.closed:  # (an open mesh holds no volume)
-            rows.append(("Volume", measure_mesh.volume(e.triangles), "volume"))
-        rows.append(("Area", measure_mesh.area(e.triangles), "area"))
+            rows.append((tr("Volume"), measure_mesh.volume(e.triangles), "volume"))
+        rows.append((tr("Area"), measure_mesh.area(e.triangles), "area"))
     elif e.kind == "plane":
         p = e.point
         rows += [("X", p.x, "coordinate"), ("Y", p.y, "coordinate"), ("Z", p.z, "coordinate")]
@@ -377,10 +384,10 @@ def _round_face_rows(face):
     kind = _surface_name(face)
     if kind in ("Cylinder", "Sphere"):
         r = face.Surface.Radius
-        return [("Radius", r, "length"), ("Diameter", 2 * r, "length")]
+        return [(tr("Radius"), r, "length"), (tr("Diameter"), 2 * r, "length")]
     if kind != "Cone":
         return []
-    rows = [("Half Angle", math.degrees(abs(face.Surface.SemiAngle)), "angle")]
+    rows = [(tr("Half Angle"), math.degrees(abs(face.Surface.SemiAngle)), "angle")]
     radii = []
     for edge in face.Edges:
         if edge_kind.is_circle(edge):
@@ -389,11 +396,11 @@ def _round_face_rows(face):
                 radii.append(r)
     radii.sort()
     if len(radii) == 1:
-        rows.append(("End Radius", radii[0], "length"))
+        rows.append((tr("End Radius"), radii[0], "length"))
     elif len(radii) >= 2:
         rows += [
-            ("Small End Radius", radii[0], "length"),
-            ("Large End Radius", radii[-1], "length"),
+            (tr("Small End Radius"), radii[0], "length"),
+            (tr("Large End Radius"), radii[-1], "length"),
         ]
     return rows
 
@@ -666,7 +673,7 @@ def _to_mesh(e1, e2):
     except measure_mesh.TooMany as exc:
         raise MeasureError(str(exc))
     except Exception as exc:
-        raise MeasureError("Could not measure between these: %s" % exc)
+        raise MeasureError(tr("Could not measure between these: {error}", error=str(exc)))
     pts = (V(pts[0]), V(pts[1]))
     return dist, pts if whole is e1 else (pts[1], pts[0])
 
@@ -781,9 +788,9 @@ def relation(e1, e2):
         try:
             dist, pairs, _info = s1.distToShape(s2)
         except Exception as exc:
-            raise MeasureError("Could not measure between these: %s" % exc)
+            raise MeasureError(tr("Could not measure between these: {error}", error=str(exc)))
         if not pairs:
-            raise MeasureError("Could not measure between these.")
+            raise MeasureError(tr("Could not measure between these."))
         pts = (V(pairs[0][0]), V(pairs[0][1]))
         if dist > 1e-7:
             dist, pts = _nearer(s1, s2, dist, pts)
@@ -836,7 +843,7 @@ def between_centres(e1, e2):
         if c2 is None and e2.kind == "point":
             c2 = e2.point
         if c1 is not None and c2 is not None:
-            return [("Center to Center", (c2 - c1).Length, "length")]
+            return [(tr("Center to Center"), (c2 - c1).Length, "length")]
         a1, a2 = _turned_about(e1), _turned_about(e2)
     if a1 is None or a2 is None:
         return []
@@ -844,19 +851,19 @@ def between_centres(e1, e2):
     d.normalize()
     if d.cross(V(a2[1])).Length > 1e-7 * a2[1].Length:
         return []
-    return [("Axis to Axis", (a2[0] - a1[0]).cross(d).Length, "length")]
+    return [(tr("Axis to Axis"), (a2[0] - a1[0]).cross(d).Length, "length")]
 
 
 def results(e1, e2):
     """[(name, value, quantity)] of two entities measured together."""
     r = relation(e1, e2)
-    rows = [("Distance", r["distance"], "length")] + between_centres(e1, e2)
+    rows = [(tr("Distance"), r["distance"], "length")] + between_centres(e1, e2)
     if r["angle"] is not None:
-        rows.append(("Angle", r["angle"], "angle"))
+        rows.append((tr("Angle"), r["angle"], "angle"))
     rows += [
-        ("Delta X", r["dx"], "length"),
-        ("Delta Y", r["dy"], "length"),
-        ("Delta Z", r["dz"], "length"),
+        (tr("Delta X"), r["dx"], "length"),
+        (tr("Delta Y"), r["dy"], "length"),
+        (tr("Delta Z"), r["dz"], "length"),
     ]
     return rows, r
 

@@ -7,6 +7,9 @@
 The catalogue (ai/catalog/electronics_tools.py) says what each takes; the work is done by board_ops.py, auto_place.py and
 autoroute.py, the same as for the board editor. Places: x to the right, y up from the board's zero, as the editor shows them."""
 
+# Only the AI's tools and tests read what this file says (ai/actions/electronics_*actions.py): it stays English.
+# no-tr: begin
+
 import importlib
 import math
 
@@ -527,3 +530,4 @@ def run(design, ops):
     one = Script(design)
     script.run(one.steps, ops)
     return one.finish()
+# no-tr: end

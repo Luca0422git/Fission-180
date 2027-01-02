@@ -13,6 +13,7 @@ import time
 from . import configurations as conf
 from . import configurations_core as core
 from . import export, log
+from .i18n import tfmt, tjoin, tr, trn
 
 TELL_EVERY = 2.0  # seconds: opening the hidden copy again takes a part of one
 FORMATS = [label for label, _ending, _kind in export.FORMATS]
@@ -48,14 +49,14 @@ def export_configurations(
     gaps: bodies whose triangles are not closed in the file of that configuration (export.GAPS).
     `progress(done, count, name)`, asked every TELL_EVERY seconds, may return False to stop."""
     if not row_ids:
-        raise conf.Error("Tick at least one configuration to export.")
+        raise conf.Error(tr("Tick at least one configuration to export."))
     if not folder:
-        raise conf.Error("Choose a folder.")
+        raise conf.Error(tr("Choose a folder."))
     todo = plan(doc, row_ids, folder, fmt)
     try:
         os.makedirs(folder, exist_ok=True)
     except OSError as exc:
-        raise conf.Error("The folder %s cannot be used: %s" % (folder, exc.strerror or exc))
+        raise conf.Error(tr("The folder {folder} cannot be used: {error}", folder=folder, error=exc.strerror or str(exc)))
     files, failed, gaps = [], [], []
     variants, told = None, None
     try:
@@ -87,9 +88,15 @@ def gaps_said(gaps):
     """The sentence for the message at the end, "" when everything is closed."""
     if not gaps:
         return ""
-    told = ["%s: %s" % (name, " ".join(part for part in (body, where) if part)) for name, body, where in gaps]
-    return " Small gaps in the triangles (%s): a slicer may complain, a finer refinement may close them." % "; ".join(
-        told[:3] + (["%d more" % (len(told) - 3)] if len(told) > 3 else [])
+    told = [
+        tfmt("{configuration}: {where}", configuration=name, where=tjoin(" ", [part for part in (body, where) if part]))
+        for name, body, where in gaps[:3]
+    ]
+    if len(gaps) > 3:
+        told.append(trn("{n} more", "{n} more", len(gaps) - 3))
+    return " " + tr(
+        "Small gaps in the triangles ({places}): a slicer may complain, a finer refinement may close them.",
+        places=tjoin("; ", told),
     )
 
 
@@ -103,7 +110,7 @@ def _write(doc, path, fmt, level, surface, normal, unit):
     off = conf.hidden_by_table(doc)
     found = [b for b in export.exportable_bodies(doc) if b.Name not in off]
     if not found:
-        raise conf.Error("nothing is shown in it.")
+        raise conf.Error(tr("nothing is shown in it."))
     if export.format_entry(fmt)[2] == "step":
         return [export.export_step(found, path)], []
     written = export.export_mesh_files(doc, found, fmt, path, level, surface, normal, unit)

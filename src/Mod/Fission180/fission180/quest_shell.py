@@ -62,7 +62,7 @@ STATE = {
     "finder": None,  # the AfterImport finder in sys.meta_path
     "phone": False,  # install_phone ran (a phone or tablet)
     "phone_finder": None,
-    "who": "Quest shell",  # (what the log lines say: "Flat mode" on a phone)
+    "who": "Quest shell",  # (what the log lines say: "Flat mode" on a phone)  # no-tr
     "done": [],  # "module: what" put in place
     "missing": [],  # what could not be put in place (renamed?)
     "told": set(),
@@ -124,7 +124,7 @@ def _tell(text):
 
         commands.tell(text)
     except Exception as exc:
-        _once("tell", "Quest shell: a message could not be shown (%s)" % exc)
+        _once("tell", "Quest shell: a message could not be shown (%s)" % exc)  # no-tr
 
 
 # -- VR: the start card ---------------------------------------------------------------------------
@@ -136,7 +136,7 @@ def _vr_view(module):
     if START_CARD not in layers:  # (before the panels: the card is a panel the laser stops on)
         at = layers.index("vr_panels") if "vr_panels" in layers else len(layers)
         layers.insert(at, START_CARD)
-    _done("vr_view: the start card")
+    _done("vr_view: the start card")  # no-tr
 
 
 # -- the ≡ menu and the palette -------------------------------------------------------------------
@@ -272,7 +272,7 @@ def _no_workspace(refused):
                     commands.tell(refused)  # (it logs it too)
                 except Exception as exc:
                     log(refused)
-                    _once("tell", "%s: a message could not be shown (%s)" % (STATE["who"], exc))
+                    _once("tell", "%s: a message could not be shown (%s)" % (STATE["who"], exc))  # no-tr
                 return False
 
             return enter_workspace
@@ -316,7 +316,7 @@ def _safely(fn, name):
         try:
             fn(module)
         except Exception as exc:
-            _once("hook " + name, "%s: %s: %s (the PC's behaviour stays there)" % (STATE["who"], name, exc))
+            _once("hook " + name, "%s: %s: %s (the PC's behaviour stays there)" % (STATE["who"], name, exc))  # no-tr
 
     return call
 
@@ -372,7 +372,7 @@ def install_phone():
     """What a phone or tablet leaves out (quest_shell_core.PHONE), as install() does: modules
     already imported now, the others as they are imported. From flat_mode.at_gui_init, flat mode
     only (the Quest's install() never runs there)."""
-    STATE["who"] = "Flat mode"
+    STATE["who"] = "Flat mode"  # no-tr
     _put_in(PHONE_HOOKS, "phone_finder")
     STATE["phone"] = True
     log("Flat mode: %s (no FEM and no renderer in the app); DWG export too (it needs a program on a PC)"

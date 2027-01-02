@@ -12,6 +12,7 @@ import FreeCAD as App
 
 from .. import change_log
 from . import geometry_facts, progress
+# no-tr: begin (an AI reads what follows, always in English)
 
 MAX_CUTS = 24  # cuts looked at per change (each point asked costs a reading of the solid)
 MAX_FACES = 1500  # faces of a part beyond which its cuts are not looked at

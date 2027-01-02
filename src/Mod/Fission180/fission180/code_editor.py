@@ -6,7 +6,7 @@ word at the keyboard does (code_help.py). Qt only."""
 import html
 import re
 
-from . import code_help, code_words, screens, theme
+from . import code_help, code_words, i18n, mirror, screens, theme
 from .compat import QtCore, QtGui, QtWidgets
 
 # back, plain: the box and what has no colour of its own; gutter, lines: the line numbers; here, wrong: the line the
@@ -45,7 +45,7 @@ def _help_line(said, part, help):  # noqa: A002
     else:
         shown = "%s<b><u>%s</u></b>%s" % tuple(html.escape(one) for one in (
             said[:part[0]], said[part[0]:part[1]], said[part[1]:]))
-    return "<code>%s</code>%s" % (shown, " &nbsp;" + html.escape(help) if help else "")
+    return i18n.tfmt("<code>{call}</code>{help}", call=shown, help=" &nbsp;" + html.escape(help) if help else "")
 
 
 def coloured(line):
@@ -192,6 +192,7 @@ class Editor(QtWidgets.QPlainTextEdit):
 
     def __init__(self, text=""):
         super().__init__()
+        mirror.keep(self)  # (a program)
         self.setObjectName("Fission180Code_text")
         font = QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.FixedFont)
         font.setPointSizeF(max(9.0, font.pointSizeF()))
@@ -365,7 +366,7 @@ class Editor(QtWidgets.QPlainTextEdit):
             pass
         if said != self.said:
             self.said = said
-            self.told.emit(said)
+            self.told.emit(i18n.shown(said))  # (a signal hands over plain text)
 
     def focusOutEvent(self, event):
         self.close_list()

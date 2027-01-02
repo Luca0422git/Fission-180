@@ -16,8 +16,9 @@ import FreeCADGui as Gui
 
 from . import log, navigate_ui, warn
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
-HINT = "Look At: click a face or a plane (Esc gives up)"
+HINT = tr("Look At: click a face or a plane (Esc gives up)")
 # "keys": the widget with the keyboard; "dialog": the command open at its start
 _STATE = {"filter": None, "gl": None, "keys": None, "dialog": None}
 
@@ -214,7 +215,7 @@ def _clicked(gl, pos):
         return
     from . import commands
 
-    commands.tell("Look At: nothing there to look at")
+    commands.tell(tr("Look At: nothing there to look at"))
 
 
 class _Filter(QtCore.QObject):
@@ -268,9 +269,9 @@ class LookAtCommand:
         from . import ui_icon_path
 
         return {
-            "MenuText": "Look At",
-            "ToolTip": "Turn the view straight onto the selected face, plane or sketch; with "
-            "nothing selected, click one",
+            "MenuText": tr("Look At"),
+            "ToolTip": tr("Turn the view straight onto the selected face, plane or sketch; with "
+            "nothing selected, click one"),
             "Pixmap": ui_icon_path("nav_lookat"),
         }
 

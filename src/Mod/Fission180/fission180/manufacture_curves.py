@@ -13,6 +13,7 @@ from . import manufacture_core as core
 from . import manufacture_leads as leads
 from . import manufacture_regions as regions
 from . import manufacture_side as side
+from .i18n import tr, trn
 
 V = App.Vector
 LEVEL = 1e-4  # mm: a curve lies level when it rises less than this
@@ -80,7 +81,7 @@ def signature(obj):
             out.append([round(edge.Length, 4)] + [round(c, 4) for p in points for c in p])
         return core.digest(out)
     except Exception as exc:
-        return "gone: %s" % exc
+        return "gone: %s" % exc  # no-tr (compared, never shown)
 
 
 def _ends(edge):
@@ -186,9 +187,13 @@ def collect(chosen, placement, title):
             box = item.BoundBox
             if box.ZLength > LEVEL:
                 raise core.CamError(
-                    "%s does not lie level in this setup (at right angles to the tool), so %s "
-                    "cannot follow it: turn the setup (Setup > Orientation), or draw the curves "
-                    "on a level plane." % (obj.Label, title)
+                    tr(
+                        "{sketch} does not lie level in this setup (at right angles to the tool), so {operation} "
+                        "cannot follow it: turn the setup (Setup > Orientation), or draw the curves "
+                        "on a level plane.",
+                        sketch=obj.Label,
+                        operation=title,
+                    )
                 )
             z = round(box.ZMin, 4)
             picked = out.setdefault(z, Picked(z))
@@ -229,12 +234,13 @@ def parts_of(kind, chosen, placement, title, beside=False):
             opened = []
         if opened:
             raise core.CamError(
-                "%s of the picked curves %s no closed loop, and %s needs the area inside one: "
-                "close it in the sketch, or follow it with Trace."
-                % (
-                    "One" if len(opened) == 1 else "%d" % len(opened),
-                    "makes" if len(opened) == 1 else "make",
-                    title,
+                trn(
+                    "One of the picked curves makes no closed loop, and {operation} needs the area "
+                    "inside one: close it in the sketch, or follow it with Trace.",
+                    "{n} of the picked curves make no closed loop, and {operation} needs the area "
+                    "inside one: close it in the sketch, or follow it with Trace.",
+                    len(opened),
+                    operation=title,
                 )
             )
         if kind != "contour2d":
@@ -337,8 +343,11 @@ def ways(edges, title):
         wire = Part.Wire(group)
         if wire.BoundBox.ZLength > LEVEL:
             raise core.CamError(
-                "%s goes up or down along the picked edges, and Sideways Compensation is for level "
-                "ones: set it to Center (Passes tab), or pick edges at one height." % title
+                tr(
+                    "{operation} goes up or down along the picked edges, and Sideways Compensation is for level "
+                    "ones: set it to Center (Passes tab), or pick edges at one height.",
+                    operation=title,
+                )
             )
         out.append((way(wire), round(wire.BoundBox.ZMin, 4)))
     return out

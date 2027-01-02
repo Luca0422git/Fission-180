@@ -23,8 +23,9 @@ from . import busy, commands, layout_items, log, my_library, ui_icon, ui_icon_pa
 from . import my_library_core as core
 from .compat import QtCore, QtGui, QtWidgets
 from .my_library_core import LibraryError
+from .i18n import tfmt, tjoin, tr, trn
 
-TITLE = "My Library"
+TITLE = tr("My Library")
 CARD = 112  # px, a card's picture
 BIG = 200  # the picture of the part chosen
 MOST_CARDS = 300
@@ -32,7 +33,7 @@ ROLE = QtCore.Qt.UserRole  # the entry's key
 FILE_PICKER = None  # tests: a function returning the paths Add File picks
 FOLDER_PICKER = None  # tests: a function returning the folder Change Folder picks
 ASK = None  # tests: a function(text) -> bool instead of the question before Remove
-FACT_LINES = (("supplier", "Supplier"), ("number", "Part number"), ("license", "License"), ("source", "Made from"), ("added", "Added"), ("words", "Search words"))
+FACT_LINES = (("supplier", tr("Supplier")), ("number", tr("Part number", about="the supplier's number of a bought part")), ("license", tr("License")), ("source", tr("Made from")), ("added", tr("Added", about="when it was added")), ("words", tr("Search words")))
 
 
 def _safe(method):
@@ -64,7 +65,7 @@ def insert(entry, doc=None, place=True):
 
     doc = doc or App.ActiveDocument or App.newDocument("Design")
     if versions_ui.version_of(doc):
-        commands.tell("This is an older version opened read-only: nothing can be inserted here.")
+        commands.tell(tr("This is an older version opened read-only: nothing can be inserted here."))
         return None
     if not commands.finish_open_dialog():
         return None
@@ -74,7 +75,7 @@ def insert(entry, doc=None, place=True):
 
     def change():
         App.setActiveDocument(doc.Name)
-        doc.openTransaction("Insert from My Library")
+        doc.openTransaction(tr("Insert from My Library"))
         opened.append(True)
 
     try:
@@ -87,11 +88,11 @@ def insert(entry, doc=None, place=True):
             doc.recompute()
         if not isinstance(exc, LibraryError):
             warn("My Library: %s was not inserted: %s" % (entry.name, exc))
-        commands.tell("%s was not inserted: %s" % (entry.name, exc))
+        commands.tell(tr("{part} was not inserted: {error}", part=entry.name, error=str(exc)))
         return None
     _show_looks(comp)
     log("My Library: inserted %s into %s" % (entry.name, doc.Label))
-    commands.tell("Inserted %s from My Library: place it, then OK." % entry.name)
+    commands.tell(tr("Inserted {part} from My Library: place it, then OK.", part=entry.name))
     if place:
         exchange_ui.place_after(doc.Name, comp.Name)
     return comp
@@ -142,20 +143,20 @@ class FactsDialog(QtWidgets.QDialog):
         self.done_ = done
         form = QtWidgets.QFormLayout(self)
         self.fields = {}
-        self.name = self._line(form, "Name", "name", name, "")
+        self.name = self._line(form, tr("Name"), "name", name, "")
         self.category = QtWidgets.QComboBox()
         self.category.setObjectName("Fission180MyLibrary_category")
         self.category.setEditable(True)
-        self.category.setToolTip("Choose one or type a new one. A / makes one inside another: Fasteners/Metric")
+        self.category.setToolTip(tr("Choose one or type a new one. A / makes one inside another: Fasteners/Metric"))
         self.category.addItems(category_names())
-        self.category.setCurrentText(category or core.OTHER)
-        form.addRow("Category", self.category)
+        self.category.setCurrentText(core.category_text(category or core.OTHER))
+        form.addRow(tr("Category"), self.category)
         for key, label, hint in (
-            ("supplier", "Supplier", "Who sells it (optional)"),
-            ("number", "Part number", "The supplier's part number (optional)"),
-            ("link", "Web page", "https://... (optional)"),
-            ("license", "License", "What its maker allows, if you know it (optional)"),
-            ("words", "Search words", "More words to find it by (optional)"),
+            ("supplier", tr("Supplier"), tr("Who sells it (optional)")),
+            ("number", tr("Part number", about="the supplier's number of a bought part"), tr("The supplier's part number (optional)")),
+            ("link", tr("Web page"), tr("https://... (optional)")),
+            ("license", tr("License"), tr("What its maker allows, if you know it (optional)")),
+            ("words", tr("Search words"), tr("More words to find it by (optional)")),
         ):
             self.fields[key] = self._line(form, label, key, facts.get(key, ""), hint)
         self.message = QtWidgets.QLabel("")
@@ -165,7 +166,7 @@ class FactsDialog(QtWidgets.QDialog):
         buttons = QtWidgets.QDialogButtonBox()
         self.ok = buttons.addButton(button, QtWidgets.QDialogButtonBox.AcceptRole)
         self.ok.setObjectName("Fission180MyLibrary_factsOK")
-        self.cancel = buttons.addButton("Cancel", QtWidgets.QDialogButtonBox.RejectRole)
+        self.cancel = buttons.addButton(tr("Cancel"), QtWidgets.QDialogButtonBox.RejectRole)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         form.addRow(buttons)
@@ -188,10 +189,10 @@ class FactsDialog(QtWidgets.QDialog):
     def accept(self):
         name = self.name.text().strip()
         if not core.clean_name(name):
-            raise LibraryError("Give the part a name.")
+            raise LibraryError(tr("Give the part a name."))
         facts = {key: line.text().strip() for key, line in self.fields.items()}
         if facts["link"] and not core.clean_fact("link", facts["link"]):
-            raise LibraryError("A web page starts with https:// (or leave it empty).")
+            raise LibraryError(tr("A web page starts with https:// (or leave it empty)."))
         self.done_(name, self.category.currentText(), facts)
         super().accept()
 
@@ -208,7 +209,7 @@ def add_component(part=None):
 
     part = part or _selected()
     if part is None:
-        commands.tell("Select a component or a body first: Add to My Library keeps a copy of it.")
+        commands.tell(tr("Select a component or a body first: Add to My Library keeps a copy of it."))
         return None
     if not commands.finish_open_dialog():
         return None
@@ -219,11 +220,11 @@ def add_component(part=None):
         doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
         again = doc.getObject(name) if doc is not None else None
         if again is None:
-            raise LibraryError("It was deleted before it could be added.")
+            raise LibraryError(tr("It was deleted before it could be added."))
         entry, notes = _waiting(lambda: my_library.add_component(again, label, category, **typed))
-        commands.tell(" ".join(["%s is in My Library." % entry.name] + notes))
+        commands.tell(tjoin(" ", [tr("{part} is in My Library.", part=entry.name), *notes]))
 
-    dialog = FactsDialog("Add to My Library", "Add", part.Label, core.OTHER, facts, done)
+    dialog = FactsDialog(tr("Add to My Library"), tr("Add"), part.Label, core.OTHER, facts, done)
     versions_ui._show(dialog, "my-library-add")
     return dialog
 
@@ -240,7 +241,7 @@ def _selected():
     return None
 
 
-@busy.says("Reading the library")
+@busy.says(tr("Reading the library"))
 def _waiting(work):
     QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
     try:
@@ -370,30 +371,30 @@ class MyLibraryWindow(QtWidgets.QDialog):
         bar = QtWidgets.QHBoxLayout()
         self.search = QtWidgets.QLineEdit()
         self.search.setObjectName("Fission180MyLibrarySearch")
-        self.search.setPlaceholderText("Search: a name, a size, a part number ...")
+        self.search.setPlaceholderText(tr("Search: a name, a size, a part number ..."))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(lambda *_: self.soon.start())
         self.search.installEventFilter(self)
         bar.addWidget(self.search, 1)
-        self.add = QtWidgets.QPushButton("Add File...")
+        self.add = QtWidgets.QPushButton(tr("Add File..."))
         self.add.setObjectName("Fission180MyLibraryAdd")
-        self.add.setToolTip("Keep a STEP or IGES file you downloaded, a design, or a KiCad or EAGLE part. You can also drop files on this window")
+        self.add.setToolTip(tr("Keep a STEP or IGES file you downloaded, a design, or a KiCad or EAGLE part. You can also drop files on this window"))
         self.add.setAutoDefault(False)
         self.add.clicked.connect(lambda *_: self.add_file())
         bar.addWidget(self.add)
         self.more = QtWidgets.QToolButton()
         self.more.setObjectName("Fission180MyLibraryMore")
-        self.more.setText("Folder")
-        self.more.setToolTip("Where My Library is kept")
+        self.more.setText(tr("Folder"))
+        self.more.setToolTip(tr("Where My Library is kept"))
         self.more.setPopupMode(QtWidgets.QToolButton.InstantPopup)
         menu = QtWidgets.QMenu(self.more)
-        menu.addAction("Change Folder...").triggered.connect(lambda *_: self.change_folder())
-        menu.addAction("Use the Standard Folder").triggered.connect(lambda *_: self.change_folder(""))
-        menu.addAction("Open the Folder").triggered.connect(lambda *_: self.show_folder())
+        menu.addAction(tr("Change Folder...")).triggered.connect(lambda *_: self.change_folder())
+        menu.addAction(tr("Use the Standard Folder")).triggered.connect(lambda *_: self.change_folder(""))
+        menu.addAction(tr("Open the Folder")).triggered.connect(lambda *_: self.show_folder())
         libraries = _more_libraries()
         if libraries is not None:
             menu.addSeparator()
-            menu.addAction("Libraries on This Computer...").triggered.connect(lambda *_: _said(lambda: libraries(self)))
+            menu.addAction(tr("Libraries on This Computer...")).triggered.connect(lambda *_: _said(lambda: libraries(self)))
         self.more.setMenu(menu)
         bar.addWidget(self.more)
         layout_items.add_layout(outer, bar)
@@ -457,7 +458,7 @@ class MyLibraryWindow(QtWidgets.QDialog):
         self.facts.setTextFormat(QtCore.Qt.PlainText)
         self.facts.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
         column.addWidget(self.facts)
-        self.page = self._button("Open Web Page", "The supplier's page, in your own web browser", self.open_page)
+        self.page = self._button(tr("Open Web Page"), tr("The supplier's page, in your own web browser"), self.open_page)
         column.addWidget(self.page)
         column.addStretch(1)
         self.scroll = QtWidgets.QScrollArea()
@@ -469,13 +470,13 @@ class MyLibraryWindow(QtWidgets.QDialog):
         for one in (self.scroll.viewport(), known):  # (the window's own background, in every look)
             one.setAutoFillBackground(False)
         whole.addWidget(self.scroll, 1)
-        self.insert = self._button("Insert", "Put a copy into the design; then place it with the arrows (or double-click the card)", self.insert_chosen)
+        self.insert = self._button(tr("Insert"), tr("Put a copy into the design; then place it with the arrows (or double-click the card)"), self.insert_chosen)
         self.insert.setDefault(True)
         whole.addWidget(self.insert)
         row = QtWidgets.QHBoxLayout()
-        self.edit = self._button("Edit...", "Its name, category, supplier, part number ...", self.edit_chosen)
+        self.edit = self._button(tr("Edit..."), tr("Its name, category, supplier, part number ..."), self.edit_chosen)
         row.addWidget(self.edit)
-        self.remove = self._button("Remove", "Take it out of My Library. It goes to the library's trash folder; designs that use it keep their copy", self.remove_chosen)
+        self.remove = self._button(tr("Remove"), tr("Take it out of My Library. It goes to the library's trash folder; designs that use it keep their copy"), self.remove_chosen)
         row.addWidget(self.remove)
         layout_items.add_layout(whole, row)
         return side
@@ -560,15 +561,18 @@ class MyLibraryWindow(QtWidgets.QDialog):
         self.categories.blockSignals(True)
         try:
             self.categories.clear()
-            chosen = self._category(None, "All parts", (None, ""))
-            for kind, label in (("mechanical", "Mechanical"), ("electronic", "Electronic")):
+            chosen = self._category(None, tr("All parts"), (None, ""))
+            for kind, label in (("mechanical", tr("Mechanical")), ("electronic", tr("Electronic"))):
                 if not core.providers(kind):
                     continue
                 top = self._category(None, label, (kind, ""))
                 top.setExpanded(True)
                 chosen = top if before == (kind, "") else chosen
                 for name, count in core.categories(kind).items():
-                    item = self._category(top, "%s  (%d)" % (name.replace("/", " / "), count) if count else name, (kind, name))
+                    shown = core.category_text(name, " / " if count else "/", kind)
+                    if count:
+                        shown = tfmt("{category}  ({count})", category=shown, count=count)
+                    item = self._category(top, shown, (kind, name))
                     chosen = item if before == (kind, name) else chosen
             self.categories.setCurrentItem(chosen)
         finally:
@@ -603,7 +607,7 @@ class MyLibraryWindow(QtWidgets.QDialog):
             for entry in found:
                 item = QtWidgets.QListWidgetItem(self._icon(entry), entry.name)
                 item.setData(ROLE, entry.key)
-                item.setToolTip(" - ".join(t for t in (entry.name, entry.supplier, entry.number, entry.note) if t))
+                item.setToolTip(tjoin(" - ", [t for t in (entry.name, entry.supplier, entry.number, entry.note) if t]))
                 item.setTextAlignment(QtCore.Qt.AlignHCenter | QtCore.Qt.AlignTop)
                 self.cards.addItem(item)
                 if before is not None and entry.key == before.key:
@@ -622,24 +626,40 @@ class MyLibraryWindow(QtWidgets.QDialog):
             return
         mine = len([e for e in self.entries.values() if e.origin == core.MINE])
         count = len(self.entries)
-        text = "%d part%s" % (count, "" if count == 1 else "s") if count else ""
+        text = trn("{n} part", "{n} parts", count) if count else ""
         if count >= MOST_CARDS:
-            text = "The first %d parts: type a word to find the others" % count
+            text = trn(
+                "The first {n} part: type a word to find the others",
+                "The first {n} parts: type a word to find the others",
+                count,
+            )
         elif count == mine and self.chosen_category()[0] is None and not self.search.text().strip():
-            text += " of your own (a search finds the standard ones too)"
+            text = (
+                trn(
+                    "{n} part of your own (a search finds the standard ones too)",
+                    "{n} parts of your own (a search finds the standard ones too)",
+                    count,
+                )
+                if count
+                else tr(
+                    "of your own (a search finds the standard ones too)",
+                    about="said about the parts of a library that is still empty",
+                )
+            )
         elif 0 < mine < count:
-            text += ", %d of them yours" % mine
-        self.status.setText("  -  ".join(t for t in (text, "Kept in %s" % my_library.root()) if t))
+            text = trn("{n} part, {mine} of them yours", "{n} parts, {mine} of them yours", count, mine=mine)
+        kept = tr("Kept in {folder}", folder=my_library.root())
+        self.status.setText(tjoin("  -  ", [text, kept]) if text else kept)
 
     def _empty_words(self):
         if self.search.text().strip():
-            self.empty.setText("Nothing found for “%s”. Try fewer words, a size (M5) or a part number." % self.search.text().strip())
+            self.empty.setText(tr("Nothing found for “{search}”. Try fewer words, a size (M5) or a part number.", search=self.search.text().strip()))
         elif self.worker.waiting:
-            self.empty.setText("Looking ...")
+            self.empty.setText(tr("Looking ..."))
         else:
             self.empty.setText(
-                "There is nothing here yet.\n\nDrop a STEP file from a supplier on this window, or click Add File. "
-                "In a design, right-click a component in the browser and choose Add to My Library."
+                tr("There is nothing here yet.\n\nDrop a STEP file from a supplier on this window, or click Add File. "
+                "In a design, right-click a component in the browser and choose Add to My Library.")
             )
 
     # -- pictures
@@ -718,27 +738,27 @@ class MyLibraryWindow(QtWidgets.QDialog):
         if entry is None:
             self.picture.setPixmap(QtGui.QPixmap())
             self.title.setText("")
-            self.facts.setText("Choose a part to see what is known about it." if self.entries else "")
+            self.facts.setText(tr("Choose a part to see what is known about it.") if self.entries else "")
             return
         self._show_big(entry)
         self.title.setText(entry.name)
-        lines = ["Fission 180's own part"] if entry.origin == core.FISSION else [] if mine else ["From the library %s" % entry.origin]
-        lines.append("Category: %s" % entry.category.replace("/", " / "))
+        lines = [tr("Fission 180's own part")] if entry.origin == core.FISSION else [] if mine else [tr("From the library {library}", library=entry.origin)]
+        lines.append(tr("Category: {category}", category=core.category_text(entry.category, " / ", entry.kind)))
         for name, label in FACT_LINES:
             value = getattr(entry, name)
             if value and not (name == "words" and entry.origin == core.FISSION):
-                lines.append("%s: %s" % (label, value))
+                lines.append(tfmt("{name}: {value}", name=label, value=value))
             elif name in ("supplier", "license") and mine:
-                lines.append("%s: not stated" % label)
+                lines.append(tr("{name}: not stated", name=label))
         if entry.note:
             lines.append("⚠ " + entry.note)
-        self.facts.setText("\n".join(lines))
+        self.facts.setText(tjoin("\n", lines))
 
     @_safe
     def insert_chosen(self):
         entry = self.chosen()
         if entry is None:
-            raise LibraryError("Choose a part first.")
+            raise LibraryError(tr("Choose a part first."))
         if entry.note:
             raise LibraryError(entry.note)
         self.say("")
@@ -768,7 +788,7 @@ class MyLibraryWindow(QtWidgets.QDialog):
             new = my_library.change(entry, name, category, **typed)
             self.choose(new.key)
 
-        dialog = FactsDialog("Edit %s" % entry.name, "OK", entry.name, entry.category, facts, done, self)
+        dialog = FactsDialog(tr("Edit {name}", name=entry.name), tr("OK"), entry.name, entry.category, facts, done, self)
         return _show_over(dialog)
 
     @_safe
@@ -776,7 +796,7 @@ class MyLibraryWindow(QtWidgets.QDialog):
         entry = self.chosen()
         if entry is None or entry.origin != core.MINE:
             return
-        text = "Take %s out of My Library?\n\nIt goes to the library's trash folder. Designs that use it keep their own copy." % entry.name
+        text = tr("Take {part} out of My Library?\n\nIt goes to the library's trash folder. Designs that use it keep their own copy.", part=entry.name)
         if ASK is not None:
             yes = ASK(text)
         else:
@@ -784,7 +804,7 @@ class MyLibraryWindow(QtWidgets.QDialog):
         if yes:
             core.provider_of(entry).remove(entry)
             my_library.changed()
-            self.say("%s was removed: it is in the library's trash folder." % entry.name)
+            self.say(tr("{part} was removed: it is in the library's trash folder.", part=entry.name))
 
     # -- adding
     @_safe
@@ -793,8 +813,8 @@ class MyLibraryWindow(QtWidgets.QDialog):
             paths = FILE_PICKER()
         else:
             paths, _filter = QtWidgets.QFileDialog.getOpenFileNames(
-                self, "Add to My Library", _downloads(),
-                "Parts (*.step *.stp *.iges *.igs *.FCStd *.kicad_sym *.kicad_mod *.lbr *.zip *.STEP *.STP *.IGES *.IGS *.ZIP);;All files (*)",
+                self, tr("Add to My Library"), _downloads(),
+                tr("Parts (*.step *.stp *.iges *.igs *.FCStd *.kicad_sym *.kicad_mod *.lbr *.zip *.STEP *.STP *.IGES *.IGS *.ZIP);;All files (*)"),
             )
         if paths:
             self.add_paths(list(paths))
@@ -804,7 +824,7 @@ class MyLibraryWindow(QtWidgets.QDialog):
         """The files into the library, in the category chosen on the left; what each became is said below."""
         kind, category = self.chosen_category()
         facts = {"category": category} if category and kind == "mechanical" and category != my_library.Hardware.CATEGORY else {}
-        self.say("Adding ...")
+        self.say(tr("Adding ..."))
         report = _waiting(lambda: core.add_files(paths, **facts))
         my_library.changed()
         if report.added:
@@ -849,7 +869,7 @@ class MyLibraryWindow(QtWidgets.QDialog):
             if FOLDER_PICKER is not None:
                 folder = FOLDER_PICKER()
             else:
-                folder = QtWidgets.QFileDialog.getExistingDirectory(self, "The folder My Library is kept in", my_library.root())
+                folder = QtWidgets.QFileDialog.getExistingDirectory(self, tr("The folder My Library is kept in"), my_library.root())
             if not folder:
                 return
         my_library.set_root(folder)
@@ -957,9 +977,9 @@ def open_window(words=None, category=None):
 class MyLibraryCommand:
     def GetResources(self):
         return {
-            "MenuText": "My Library...",
-            "ToolTip": "Your own parts, for every design: keep the STEP files you download and the components you make, "
-            "find them by name, size or part number, and insert a copy",
+            "MenuText": tr("My Library..."),
+            "ToolTip": tr("Your own parts, for every design: keep the STEP files you download and the components you make, "
+            "find them by name, size or part number, and insert a copy"),
             "Pixmap": ui_icon_path("my_library"),
         }
 
@@ -976,8 +996,8 @@ class MyLibraryCommand:
 class AddToMyLibraryCommand:
     def GetResources(self):
         return {
-            "MenuText": "Add to My Library",
-            "ToolTip": "Keep a copy of the selected component or body in My Library, for other designs",
+            "MenuText": tr("Add to My Library"),
+            "ToolTip": tr("Keep a copy of the selected component or body in My Library, for other designs"),
             "Pixmap": ui_icon_path("my_library"),
         }
 

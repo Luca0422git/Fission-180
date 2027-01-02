@@ -31,6 +31,7 @@ import FreeCAD as App
 import Part
 
 from . import bodies, flat_faces, made_bodies, split_core, stood
+from .i18n import tr, trn
 
 TYPE = "PartDesign::FeaturePython"
 PIECE_TYPE = "Part::FeaturePython"
@@ -90,12 +91,12 @@ def tool_shape(tool, extend, around, fit=False):
         return _plane_face(place.Base, normal, around, size, fit)
     if obj.TypeId == "Sketcher::SketchObject":
         if not sub.startswith("Edge"):
-            raise SplitError("Pick a curve of the sketch (a line, an arc...).")
+            raise SplitError(tr("Pick a curve of the sketch (a line, an arc...)."))
         return _sketch_tool(obj, sub, extend, around, size, fit)
     if bodies.is_body(obj) or (not sub and obj.isDerivedFrom("Part::Feature")):
         shape = bodies.global_shape(obj)
         if shape.isNull() or not shape.Faces:
-            raise SplitError("%s has nothing to split with." % obj.Label)
+            raise SplitError(tr("{name} has nothing to split with.", name=obj.Label))
         if not shape.Solids:
             # A surface body as the Splitting Tool (Fusion: "body (solid or open)", the
             # classic hybrid workflow: cut a solid with a sculpted surface). Extend
@@ -106,7 +107,7 @@ def tool_shape(tool, extend, around, fit=False):
             return surfmod.extended_tool(shape, around, clip=fit) if extend else shape
         return shape
     if not sub.startswith("Face"):
-        raise SplitError("Split with a plane, a face or a body.")
+        raise SplitError(tr("Split with a plane, a face or a body."))
     face = _global_face(obj, sub)
     surface = face.Surface
     if fit:
@@ -135,7 +136,7 @@ def _sketch_tool(sketch, sub, extend, around, size, fit=False):
         start = edge.valueAt(edge.FirstParameter)
         end = edge.valueAt(edge.LastParameter)
         if (end - start).Length < 1e-9:
-            raise SplitError("That sketch line has no length.")
+            raise SplitError(tr("That sketch line has no length."))
         side = (end - start).normalize().cross(normal)
         return _plane_face(start, side, around, size, fit)
     if extend and hasattr(curve, "Radius") and hasattr(curve, "Center"):
@@ -205,13 +206,15 @@ def _global_face(obj, sub):
         if obj.TypeId == "Sketcher::SketchObject" and sub.startswith("Edge"):
             count = len(obj.Shape.Edges) if not obj.Shape.isNull() else 0
             raise SplitError(
-                "%s of %s, the curve it splits along, is not there: the sketch has %d edges "
-                "(Edge1 to Edge%d). Edit the Split Body and pick the sketch curve again."
-                % (sub, obj.Label, count, count)
+                trn(
+                    "{edge} of {sketch}, the curve it splits along, is not there: the sketch has {n} edge (Edge1). Edit the Split Body and pick the sketch curve again.",
+                    "{edge} of {sketch}, the curve it splits along, is not there: the sketch has {n} edges (Edge1 to Edge{n}). Edit the Split Body and pick the sketch curve again.",
+                    count, edge=sub, sketch=obj.Label,
+                )
             )
         raise SplitError(
-            "The splitting tool no longer exists (an earlier step changed the model). Edit the "
-            "Split Body and pick the splitting tool again."
+            tr("The splitting tool no longer exists (an earlier step changed the model). Edit the "
+            "Split Body and pick the splitting tool again.")
         )
     face = face.copy()
     place = stood.frame_of(obj)
@@ -237,7 +240,7 @@ def split_shape(shape, tool):
         try:
             result = split_api.slice(shape, tools, "Split")
         except Exception as exc:
-            raise SplitError("The body cannot be split there: %s" % exc)
+            raise SplitError(tr("The body cannot be split there: {error}", error=str(exc)))
         return surfmod.open_pieces(result)
     best, wrong, first, across = [], "", None, functools.cache(lambda: _across(shape, tools))
     for how, some, fuzzy in _ways(tools, across):
@@ -254,13 +257,14 @@ def split_shape(shape, tool):
             break
         _log("%s: %s" % (how, said))
     if not best and first is not None:
-        raise SplitError("The body cannot be split there: %s" % first)
+        raise SplitError(tr("The body cannot be split there: {error}", error=str(first)))
     if wrong == BROKEN:
-        raise SplitError("The body cannot be split cleanly just there. Move the splitting tool a little "
-                         "(0.01 mm is enough).")  # fmt: skip
+        raise SplitError(tr("The body cannot be split cleanly just there. Move the splitting tool a little "
+                         "(0.01 mm is enough)."))  # fmt: skip
     return best
 
 
+# no-tr: begin (what is wrong with the pieces: for the log)
 BROKEN = "a piece is not a sound solid"
 
 
@@ -314,6 +318,9 @@ def _not_clean(pieces, shape, across):
     if lost is not None and abs(lost) > LOST * shape.Volume:
         return "together the pieces are %.3g mm3 off" % lost
     return ""
+
+
+# no-tr: end
 
 
 def split_parts(shape, tool):
@@ -431,6 +438,7 @@ class SplitFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkSubGlobal", "Tool", "The splitting tool")
         # Fusion's Splitting Tool(s): the tools after the first (components-2)
         add("App::PropertyLinkSubListGlobal", "MoreTools", "More splitting tools")
@@ -438,6 +446,7 @@ class SplitFeature:
             obj.Extend = True
         if add("App::PropertyBool", "Refine", "Merge faces that end up in one plane"):
             obj.Refine = True
+        # no-tr: end
         if "OtherPieces" not in obj.PropertiesList:
             # The pieces that went to new bodies (design coordinates), read by SplitPiece.
             obj.addProperty("Part::PropertyPartShape", "OtherPieces", "Split Body", "", 4 | 16)
@@ -451,7 +460,7 @@ class SplitFeature:
         body = bodies.body_of(obj)
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or base.Shape.countElement("Face") == 0:
-            raise SplitError("There is no body before this step to split.")
+            raise SplitError(tr("There is no body before this step to split."))
         refs = feature_tools(obj)
         if tools_missing(obj):
             raise SplitError(tool_gone(refs))
@@ -563,16 +572,16 @@ def check(options):
     options = with_defaults(options)
     body, tools = options["body"], options["tools"]
     if body is None:
-        raise NeedsPick("Select the body to split.")
+        raise NeedsPick(tr("Select the body to split."))
     if not tools:
         raise NeedsPick(
-            "Select the splitting tool: a plane, a face, another body or a sketch curve."
+            tr("Select the splitting tool: a plane, a face, another body or a sketch curve.")
         )
     if not _has_faces(body):
-        raise SplitError("%s has nothing to split." % body.Label)
+        raise SplitError(tr("{body} has nothing to split.", body=body.Label))
     for obj, sub in tools:
         if bodies.is_body(obj) and obj is body:
-            raise SplitError("A body cannot split itself. Pick a plane, a face or another body.")
+            raise SplitError(tr("A body cannot split itself. Pick a plane, a face or another body."))
 
 
 def _has_faces(body):
@@ -601,8 +610,11 @@ def tool_link(tool):
 
 def not_in_two(extend):
     """Why nothing was split (the tick is only named while it is off)."""
-    return "The splitting tool does not cut the body in two. Pick a tool that crosses the body" + (
-        "." if extend else ", or turn on Extend Splitting Tool."
+    if extend:
+        return tr("The splitting tool does not cut the body in two. Pick a tool that crosses the body.")
+    return tr(
+        "The splitting tool does not cut the body in two. Pick a tool that crosses the body, or turn on Extend "
+        "Splitting Tool."
     )
 
 
@@ -615,12 +627,12 @@ def tool_gone(others):
     """Why a split does not go on when what it was split with was deleted. `others`: the tools it still has."""
     if not others:
         return (
-            "What it was split with is gone (deleted?): the pieces stay as they were. Edit the Split Body and pick a "
-            "splitting tool."
+            tr("What it was split with is gone (deleted?): the pieces stay as they were. Edit the Split Body and pick a "
+            "splitting tool.")
         )
     return (
-        "One of its splitting tools is gone (deleted?): the pieces stay as they were. Edit the Split Body: pick that "
-        "one again, or press OK to split without it."
+        tr("One of its splitting tools is gone (deleted?): the pieces stay as they were. Edit the Split Body: pick that "
+        "one again, or press OK to split without it.")
     )
 
 

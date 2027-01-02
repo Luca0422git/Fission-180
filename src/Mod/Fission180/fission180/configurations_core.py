@@ -20,6 +20,7 @@ moved (Fusion: "It cannot be deleted or moved from the top row").
 """
 
 import copy
+from .i18n import tr, trn
 
 VERSION = 1
 ASPECTS = (
@@ -49,14 +50,14 @@ FORMULAS = ("parameter", "model", "joint_limit", "text")  # a cell may name para
 THEME = "theme"
 # aspects that go into a theme table of their own by themselves, and what it is called
 OWN_THEMES = {
-    "material": "Material Theme",
-    "appearance": "Appearance Theme",
-    "sheet_rule": "Sheet Metal Rule Theme",
-    "plastic_rule": "Plastic Rule Theme",
+    "material": tr("Material Theme"),
+    "appearance": tr("Appearance Theme"),
+    "sheet_rule": tr("Sheet Metal Rule Theme"),
+    "plastic_rule": tr("Plastic Rule Theme"),
 }
-PROPERTIES = {"part_number": "Part Number", "description": "Description"}
+PROPERTIES = {"part_number": tr("Part Number"), "description": tr("Description")}
 CUSTOM = "custom"
-SWITCHES = {"suppress": ("Suppressed", "Unsuppressed"), "visible": ("Shown", "Hidden")}
+SWITCHES = {"suppress": (tr("Suppressed"), tr("Unsuppressed")), "visible": (tr("Shown"), tr("Hidden"))}
 
 
 class ConfigurationError(ValueError):
@@ -88,7 +89,7 @@ def _find(items, item_id):
 def row(table, row_id):
     found = _find(table["rows"], row_id)
     if found is None:
-        raise ConfigurationError("That configuration is not in the table any more.")
+        raise ConfigurationError(tr("That configuration is not in the table any more."))
     return found
 
 
@@ -101,7 +102,11 @@ def row_named(table, name):
     if len(same) == 1:
         return same[0]
     raise ConfigurationError(
-        "There is no configuration '%s'. The table has: %s." % (name, ", ".join(names(table)))
+        tr(
+            "There is no configuration '{name}'. The table has: {configurations}.",
+            name=name,
+            configurations=", ".join(names(table)),
+        )
     )
 
 
@@ -120,15 +125,21 @@ def is_first(table, row_id):
 def theme(table, theme_id):
     found = _find(table["themes"], theme_id)
     if found is None:
-        raise ConfigurationError("That theme table is not there any more.")
+        raise ConfigurationError(tr("That theme table is not there any more."))
     return found
+
+
+def theme_name(holder):
+    """A theme table's name as the window shows it: the one it was made with is kept in English."""
+    own = OWN_THEMES.get(holder["kind"], "")
+    return own if holder["name"] == own else holder["name"]
 
 
 def theme_column(table, theme_id):
     for column in table["columns"]:
         if column["kind"] == THEME and column["theme"] == theme_id:
             return column
-    raise ConfigurationError("That theme table is not there any more.")
+    raise ConfigurationError(tr("That theme table is not there any more."))
 
 
 def places(table):
@@ -146,7 +157,7 @@ def place_of(table, column_id):
     for column in table["columns"]:
         if column["id"] == column_id:
             return None, column
-    raise ConfigurationError("That column is not in the table any more.")
+    raise ConfigurationError(tr("That column is not in the table any more."))
 
 
 def key_of(column):
@@ -160,13 +171,27 @@ def has_aspect(table, column):
 
 # -- rows --------------------------------------------------------------------------------------
 def check_name(rows, name, but=None, what="configuration"):
+    """what: "configuration", "theme" or "table" (a theme table)."""
     name = (name or "").strip()
     if not name:
-        raise ConfigurationError("Give the %s a name." % what)
+        raise ConfigurationError(
+            {
+                "configuration": tr("Give the configuration a name."),
+                "theme": tr("Give the theme a name."),
+                "table": tr("Give the theme table a name."),
+            }[what]
+        )
     for item in rows:
         if item["id"] != but and item["name"].casefold() == name.casefold():
+            taken = item["name"]
             raise ConfigurationError(
-                "There is a %s named '%s' already; pick another name." % (what, item["name"])
+                {
+                    "configuration": tr(
+                        "There is a configuration named '{name}' already; pick another name.", name=taken
+                    ),
+                    "theme": tr("There is a theme named '{name}' already; pick another name.", name=taken),
+                    "table": tr("There is a theme table named '{name}' already; pick another name.", name=taken),
+                }[what]
             )
     return name
 
@@ -197,7 +222,7 @@ def add_rows(table, count=1):
     except (TypeError, ValueError):
         count = 0
     if not 1 <= count <= 100:
-        raise ConfigurationError("Add between 1 and 100 configurations at a time.")
+        raise ConfigurationError(tr("Add between 1 and 100 configurations at a time."))
     source = active(table)
     made = []
     for _n in range(count):
@@ -245,11 +270,14 @@ def delete_rows(table, row_ids):
         item = row(table, row_id)
         if is_first(table, row_id):
             raise ConfigurationError(
-                "'%s' is the original configuration: it cannot be deleted. Rename it or change "
-                "its values instead." % item["name"]
+                tr(
+                    "'{configuration}' is the original configuration: it cannot be deleted. Rename it or change "
+                    "its values instead.",
+                    configuration=item["name"],
+                )
             )
         if row_id == table["active"]:
-            raise ConfigurationError("'%s' is the active configuration." % item["name"])
+            raise ConfigurationError(tr("'{configuration}' is the active configuration.", configuration=item["name"]))
     table["rows"] = [r for r in table["rows"] if r["id"] not in set(row_ids)]
 
 
@@ -258,7 +286,7 @@ def move_row(table, row_id, index):
     item = row(table, row_id)
     if is_first(table, row_id):
         raise ConfigurationError(
-            "'%s' is the original configuration: it stays at the top." % item["name"]
+            tr("'{configuration}' is the original configuration: it stays at the top.", configuration=item["name"])
         )
     rest = [r for r in table["rows"] if r is not item]
     index = max(1, min(int(index), len(rest)))
@@ -272,9 +300,13 @@ def add_column(table, aspect, value):
     configuration starts with `value`, what the design has now. A material or an appearance
     goes into its theme table, made with it when there is none. Returns the column's id."""
     if aspect.get("kind") not in ASPECTS:
-        raise ConfigurationError("That cannot be configured.")
+        raise ConfigurationError(tr("That cannot be configured."))
     if has_aspect(table, aspect):
-        raise ConfigurationError("%s is in the table already." % aspect.get("label", "That"))
+        raise ConfigurationError(
+            tr("{column} is in the table already.", column=aspect["label"])
+            if "label" in aspect
+            else tr("That is in the table already.")
+        )
     column = dict(aspect, id=_id(table, "c"))
     kind = column["kind"]
     if kind in OWN_THEMES:
@@ -340,13 +372,13 @@ def _new_theme(table, kind, name):
     return made
 
 
-def make_theme(table, column_ids, name="Custom Theme"):
+def make_theme(table, column_ids, name="Custom Theme"):  # no-tr
     """The top table's columns `column_ids` moved into a new custom theme table. Every
     configuration keeps its values: configurations with the same values share a theme row."""
     columns = [_movable(table, column_id) for column_id in dict.fromkeys(column_ids)]
     if not columns:
-        raise ConfigurationError("Pick one or more columns for the theme table.")
-    name = check_name(table["themes"], free_name(table["themes"], name), what="theme table")
+        raise ConfigurationError(tr("Pick one or more columns for the theme table."))
+    name = check_name(table["themes"], free_name(table["themes"], name), what="table")
     made = _new_theme(table, CUSTOM, name)
     made["rows"] = []
     head = {"id": _id(table, "c"), "kind": THEME, "theme": made["id"]}
@@ -364,9 +396,9 @@ def make_theme(table, column_ids, name="Custom Theme"):
 def _movable(table, column_id):
     holder, column = place_of(table, column_id)
     if column["kind"] == THEME:
-        raise ConfigurationError("A theme table cannot go into another theme table.")
+        raise ConfigurationError(tr("A theme table cannot go into another theme table."))
     if holder is not None:
-        raise ConfigurationError("'%s' is in a theme table already." % column.get("label", ""))
+        raise ConfigurationError(tr("'{column}' is in a theme table already.", column=column.get("label", "")))
     return column
 
 
@@ -389,7 +421,7 @@ def move_to_theme(table, column_id, theme_id):
     column = _movable(table, column_id)
     holder = theme(table, theme_id)
     if holder["kind"] != CUSTOM:
-        raise ConfigurationError("'%s' holds only its own kind of column." % holder["name"])
+        raise ConfigurationError(tr("'{table}' holds only its own kind of column.", table=theme_name(holder)))
     head = theme_column(table, theme_id)["id"]
     users = {}
     for item in table["rows"]:
@@ -418,9 +450,13 @@ def move_to_top(table, column_id):
     """A custom theme table's column back into the top table, every value kept."""
     holder, column = place_of(table, column_id)
     if holder is None:
-        raise ConfigurationError("'%s' is in the top table already." % column.get("label", ""))
+        raise ConfigurationError(tr("'{column}' is in the top table already.", column=column.get("label", "")))
     if holder["kind"] != CUSTOM:
-        raise ConfigurationError("%s stays in its own theme table." % column.get("label", "This"))
+        raise ConfigurationError(
+            tr("{column} stays in its own theme table.", column=column["label"])
+            if "label" in column
+            else tr("This stays in its own theme table.")
+        )
     head = theme_column(table, holder["id"])
     for item in table["rows"]:
         item["cells"][column_id] = _find(holder["rows"], item["cells"][head["id"]])["cells"][
@@ -454,13 +490,13 @@ def rename_theme_row(table, theme_id, row_id, name):
 
 def rename_theme(table, theme_id, name):
     holder = theme(table, theme_id)
-    holder["name"] = check_name(table["themes"], name, but=theme_id, what="theme table")
+    holder["name"] = check_name(table["themes"], name, but=theme_id, what="table")
 
 
 def _theme_row(holder, row_id):
     item = _find(holder["rows"], row_id)
     if item is None:
-        raise ConfigurationError("That theme is not in the table any more.")
+        raise ConfigurationError(tr("That theme is not in the table any more."))
     return item
 
 
@@ -471,8 +507,13 @@ def delete_theme_row(table, theme_id, row_id):
     users = [r["name"] for r in table["rows"] if r["cells"].get(head) == row_id]
     if users:
         raise ConfigurationError(
-            "The theme '%s' is used by %s: give %s another one first."
-            % (item["name"], ", ".join(users), "it" if len(users) == 1 else "them")
+            trn(
+                "The theme '{theme}' is used by {configurations}: give it another one first.",
+                "The theme '{theme}' is used by {configurations}: give them another one first.",
+                len(users),
+                theme=item["name"],
+                configurations=", ".join(users),
+            )
         )
     holder["rows"].remove(item)
 
@@ -487,7 +528,7 @@ def rows_of(table, column_id):
 def cell(table, row_id, column_id):
     item = _find(rows_of(table, column_id), row_id)
     if item is None:
-        raise ConfigurationError("That row is not in the table any more.")
+        raise ConfigurationError(tr("That row is not in the table any more."))
     return item["cells"].get(column_id)
 
 
@@ -495,7 +536,7 @@ def set_cell(table, row_id, column_id, value):
     holder, column = place_of(table, column_id)
     item = _find((holder or table)["rows"], row_id)
     if item is None:
-        raise ConfigurationError("That row is not in the table any more.")
+        raise ConfigurationError(tr("That row is not in the table any more."))
     if column["kind"] == THEME:
         _theme_row(theme(table, column["theme"]), value)
     item["cells"][column_id] = value

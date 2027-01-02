@@ -11,6 +11,8 @@ inches or feet gets the default of its own units instead (1 in for 10 mm, 0.1 in
 import math
 import re
 
+from . import i18n
+
 MM_PER_UNIT = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
 GRID_DEFAULT_MM = 10.0  # Major Grid Spacing as Fission 180 starts with it
 INCREMENT_DEFAULT_MM = 1.0  # Linear Increment as Fission 180 starts with it
@@ -174,12 +176,16 @@ def store_target(frame, attribute="UnitSystem"):
 LENGTH_DIGITS = {"mm": 2, "cm": 3, "m": 4, "in": 3, "ft": 4}  # (browser_core.length_text's)
 _NUMBER = r"-?\d+(?:\.\d+)?"
 _JOIN = r"(?: ?[x\u00d7/] ?| to | and | or |-| \+ )"
+_ANY_JOIN = r"(?: ?[x\u00d7/] ?| ?[^\W\d_]{1,5} ?|-| \+ )"  # (the same in another language: "bis", "\u81f3")
 _POINT = r"\(%s(?:, %s)+\)" % (_NUMBER, _NUMBER)  # "(12.7, 0, 3) mm"
 # "11 mm", "7 x 3.5 mm", "0.5 to 2 mm", "12 mm\u00b2", "3 mm3"
-_MM_TEXT = re.compile(
-    r"(?<![\w.-])(%s|%s(?:%s%s)*) mm(\u00b2|\u00b3|\^?[23])?(?![\w\u00b2\u00b3^])"
-    % (_POINT, _NUMBER, _JOIN, _NUMBER)
-)
+_MM_TEXT, _MM_TEXT_ANY = [
+    re.compile(
+        r"(?<![\w.-])(%s|%s(?:%s%s)*) mm(\u00b2|\u00b3|\^?[23])?(?![\w\u00b2\u00b3^])"
+        % (_POINT, _NUMBER, join, _NUMBER)
+    )
+    for join in (_JOIN, _ANY_JOIN)
+]
 
 
 def _digits_for(value, places):
@@ -218,12 +224,34 @@ def mm_texts_in(text, unit):
     if not text or unit == "mm" or unit not in MM_PER_UNIT or "mm" not in text:
         return text
 
-    def shown(match):
+    if isinstance(text, i18n.Text):  # (its translation too)
+        return i18n.Text(_converted(text.english, unit, _MM_TEXT)[0], lambda: _shown_in(text, unit))
+    return _converted(text, unit, _MM_TEXT)[0]
+
+
+def _converted(text, unit, pattern):
+    """(the text with its lengths in `unit`, the numbers that were converted)."""
+    numbers = []
+
+    def one(match):
         raised = match.group(2) or ""
         power = {"": 1, "\u00b2": 2, "\u00b3": 3}.get(raised) or int(raised[-1])
-        numbers = re.sub(
-            r"(?<![\d.])%s" % _NUMBER, lambda n: number_in(n.group(0), unit, power), match.group(1)
-        )
-        return "%s %s%s" % (numbers, unit, raised)
 
-    return _MM_TEXT.sub(shown, text)
+        def number(found):
+            numbers.append((found.group(0), power))
+            return number_in(found.group(0), unit, power)
+
+        return "%s %s%s" % (re.sub(r"(?<![\d.])%s" % _NUMBER, number, match.group(1)), unit, raised)
+
+    return pattern.sub(one, text), sorted(numbers)
+
+
+def _shown_in(text, unit):
+    """The translation with the same lengths converted as in the English; as it is (in millimetres, which is
+    right too) when they cannot be told apart in it."""
+    wanted = _converted(text.english, unit, _MM_TEXT)[1]
+    for pattern in (_MM_TEXT, _MM_TEXT_ANY):
+        found, numbers = _converted(text.shown, unit, pattern)
+        if numbers == wanted:
+            return found
+    return text.shown

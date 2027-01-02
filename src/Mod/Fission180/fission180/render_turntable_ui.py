@@ -13,6 +13,7 @@ from . import render, render_panels, render_turntable, render_turntable_core, wa
 from . import render_core as core
 from .compat import QtCore, QtGui, QtWidgets
 from .number_box import WholeBox
+from .i18n import tjoin, tr, trn
 
 MEASURE_REST = 0.6  # seconds without a change before the time is measured
 _LAST = {"kind": "pictures", "count": 36, "seconds": 6, "fps": 12}
@@ -24,25 +25,25 @@ def open_turntable(doc):
 
 
 class TurntablePanel(render_panels.RenderPanel):
-    title = "Turntable"
+    title = tr("Turntable")
     icon = "render_turntable"
     TURNING = True
 
     def _more_rows(self):
         kinds = [(key, name, "") for key, name in render_turntable.KINDS.items()]
         self.kind = self.choice("kind", kinds, _LAST["kind"])
-        self.layout.addRow("Output", self.kind)
+        self.layout.addRow(tr("Output"), self.kind)
         self.count = self._whole("count", render_turntable.FEWEST, render_turntable.MOST, "", _LAST["count"])
         self.length = self._whole("seconds", 1, 80, " s", _LAST["seconds"])
-        rates = [(n, "%d a second" % n, "") for n in render_turntable.FRAME_RATES]
+        rates = [(n, tr("{count} a second", count="%d" % n), "") for n in render_turntable.FRAME_RATES]
         self.fps = self.choice("fps", rates, _LAST["fps"])
         self.rows = {}
-        for key, name, box in (("count", "Pictures", self.count), ("seconds", "Length", self.length), ("fps", "Pictures", self.fps)):
+        for key, name, box in (("count", tr("Pictures"), self.count), ("seconds", tr("Length", about="how long it takes"), self.length), ("fps", tr("Pictures"), self.fps)):
             self.rows[key] = (QtWidgets.QLabel(name), box)
             self.layout.addRow(*self.rows[key])
         self.time = self.named(QtWidgets.QLabel(""), "time")
         self.time.setWordWrap(True)
-        self.layout.addRow("Time", self.time)
+        self.layout.addRow(tr("Time"), self.time)
         self.timing = self.measured = None
         self._asked, self._since = None, 0.0
         self.kind.currentIndexChanged.connect(lambda *_a: self._safely(self._kind_changed))
@@ -83,9 +84,11 @@ class TurntablePanel(render_panels.RenderPanel):
 
     def _say(self):
         self.info.setText(
-            "The design turns once round; camera and light stand still, as the 3D view and Scene Settings "
-            "have them. "
-            + ("The video can be played round and round." if self._is_video() else "The pictures go into a folder of this name.")
+            tjoin(" ", [
+                tr("The design turns once round; camera and light stand still, as the 3D view and Scene Settings "
+                "have them."),
+                tr("The video can be played round and round.") if self._is_video() else tr("The pictures go into a folder of this name."),
+            ])
         )
 
     def _browse(self):
@@ -95,11 +98,11 @@ class TurntablePanel(render_panels.RenderPanel):
             chosen = picker(start)
         elif self._is_video():
             chosen, _kind = QtWidgets.QFileDialog.getSaveFileName(
-                Gui.getMainWindow(), "Save the Turntable", start, "MP4 video (*.mp4)"
+                Gui.getMainWindow(), tr("Save the Turntable"), start, tr("MP4 video (*.mp4)")
             )
         else:
             chosen = QtWidgets.QFileDialog.getExistingDirectory(
-                Gui.getMainWindow(), "A Folder for the Pictures", os.path.dirname(start)
+                Gui.getMainWindow(), tr("A Folder for the Pictures"), os.path.dirname(start)
             )
         if chosen:
             path = render_turntable.checked_path(chosen, self.kind.currentData())
@@ -144,11 +147,17 @@ class TurntablePanel(render_panels.RenderPanel):
 
     def _time_text(self, count):
         if self.measured is None:
-            return "Making a small piece to see how long it takes..."
+            return tr("Making a small piece to see how long it takes...")
         if not self.measured:
             return self.message_time
         whole = render_turntable_core.in_words(self.measured * count)
-        return "About %s: %d pictures, %s each" % (whole, count, render_turntable_core.in_words(self.measured))
+        return trn(
+            "About {time}: {n} picture, {each} each",
+            "About {time}: {n} pictures, {each} each",
+            count,
+            time=whole,
+            each=render_turntable_core.in_words(self.measured),
+        )
 
     def _end_measuring(self):
         timing, self.timing = self.timing, None
@@ -166,15 +175,18 @@ class TurntablePanel(render_panels.RenderPanel):
             path = render_turntable.checked_path(self.path.text(), options["kind"])
             if self._stands_there(path) and self._replace != path:
                 self._replace = path
-                what = "a file with this name" if self._is_video() else "a turntable's pictures in this folder"
-                self.message.setText("⚠ There is %s already. Click OK again to replace it." % what)
+                self.message.setText(
+                    tr("⚠ There is a file with this name already. Click OK again to replace it.")
+                    if self._is_video()
+                    else tr("⚠ There is a turntable's pictures in this folder already. Click OK again to replace it.")
+                )
                 return False
             job = render_turntable.Turntable(self.doc, dict(options, path=path))
         except (core.RenderError, OSError) as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             warn("Turntable: %s" % exc)
             return False
         _LAST.update(kind=options["kind"], count=self.count.value(), seconds=self.length.value(), fps=options["fps"])
@@ -191,7 +203,7 @@ class TurntablePanel(render_panels.RenderPanel):
         super()._poll()
         job = self.job
         if job is not None and getattr(job, "left", None) is not None:
-            self.time.setText("%s left" % render_turntable_core.in_words(job.left).capitalize())
+            self.time.setText(tr("{time} left", time=render_turntable_core.in_words(job.left).capitalize()))
 
     def _finished(self, job):
         super()._finished(job)
@@ -222,7 +234,14 @@ class TurntableWindow(render_panels.PictureWindow):
         ]
         self.picture.setPixmap(self.frames[0])
         self.words.setText(
-            "%s\n%d pictures, %d x %d pixels" % (job.target, job.count, job.size[0], job.size[1])
+            trn(
+                "{path}\n{n} picture, {width} x {height} pixels",
+                "{path}\n{n} pictures, {width} x {height} pixels",
+                job.count,
+                path=job.target,
+                width="%d" % job.size[0],
+                height="%d" % job.size[1],
+            )
         )
         self.at = 0
         self.turning = QtCore.QTimer(self)
@@ -254,5 +273,5 @@ def show_turntable(job):
         return window
     except Exception as exc:
         warn("Turntable: %s" % exc)
-        commands.tell("Saved: %s" % job.target)
+        commands.tell(tr("Saved: {path}", path=job.target))
         return None

@@ -30,15 +30,16 @@ from . import sketch3d_solve_core as solver
 from . import sketch3d_ui as ui
 from . import sketch_draw as draw
 from . import transactions
+from .i18n import tfmt, tjoin, tr
 
 POINT, LINE, ARC, SPLINE, PLANE, FACE = "point", "line", "arc", "spline", "plane", "face"
 WORDS = {
-    POINT: "a point",
-    LINE: "a line",
-    ARC: "an arc",
-    SPLINE: "a spline",
-    PLANE: "a plane",
-    FACE: "a face",
+    POINT: tr("that is a point"),
+    LINE: tr("that is a line"),
+    ARC: tr("that is an arc"),
+    SPLINE: tr("that is a spline"),
+    PLANE: tr("that is a plane"),
+    FACE: tr("that is a face"),
 }
 
 
@@ -339,7 +340,7 @@ class Pick3D(ui.Line3D):
                 ui.layer(self.session).marks.light(getattr(exc, "culprits", ()))
             else:
                 warn("%s: %s" % (self.title, exc))
-                self.say("that could not be done. Nothing was changed.")
+                self.say(tr("that could not be done. Nothing was changed."))
             return None
         transactions.close(doc)
         self._geometry = None
@@ -348,11 +349,16 @@ class Pick3D(ui.Line3D):
 
 
 # -- Sketch Dimension --------------------------------------------------------------------------------------
-AXES_FORCED = {"Aligned": None, "Along X": "X", "Along Y": "Y", "Along Z": "Z"}
+AXES_FORCED = {
+    tr("Aligned"): None,
+    tr("Along X"): "X",
+    tr("Along Y"): "Y",
+    tr("Along Z"): "Z",
+}
 
 
 class Dimension3D(Pick3D):
-    title = "Sketch Dimension"
+    title = tr("Sketch Dimension")
     command = "Fission180_SketchDimension"
     takes_faces = True
     takes_planes = True
@@ -364,13 +370,18 @@ class Dimension3D(Pick3D):
 
     def prompt(self):
         if not self.items:
-            return "click a line, arc or point to dimension."
+            return tr("click a line, arc or point to dimension.")
         c = self._constraint()
         if c is not None:
-            more = "" if len(self.items) > 1 else ", or click a second thing"
-            turn = " Right-click: Aligned or along X, Y, Z." if self.can_force() else ""
-            return "%s: click to place it%s.%s" % (self._size(c), more, turn)
-        return "click the second point, line, plane or face."
+            size = self._size(c)
+            if len(self.items) > 1:
+                said = tr("{size}: click to place it.", size=size)
+            else:
+                said = tr("{size}: click to place it, or click a second thing.", size=size)
+            if self.can_force():
+                said = tjoin(" ", [said, tr("Right-click: Aligned or along X, Y, Z.")])
+            return said
+        return tr("click the second point, line, plane or face.")
 
     def fits(self, items, item):
         if item.kind == SPLINE:
@@ -393,7 +404,7 @@ class Dimension3D(Pick3D):
 
     def force(self, name):
         if name not in AXES_FORCED or not self.can_force():
-            self.say("%s: pick a 3D line or two points first." % name)
+            self.say(tr("{direction}: pick a 3D line or two points first.", direction=name))
             return False
         self.along = AXES_FORCED[name]
         self._tell()
@@ -445,7 +456,7 @@ class Dimension3D(Pick3D):
             tail = [solver.side(m, refs)] if kinds[1] in (PLANE, FACE) else []
             return solver.Constraint(solver.DISTANCE, refs + tail)
         if kinds[1] == FACE:
-            raise ValueError("pick a point to measure to a round face.")
+            raise ValueError(tr("pick a point to measure to a round face."))
         la = m.line_of(refs[0])
         d1 = solver.unit(la[1]([m.points[i] for i in la[0]])[1])
         if kinds[1] == PLANE:
@@ -453,7 +464,7 @@ class Dimension3D(Pick3D):
             if abs(core.dot(d1, n)) < 1e-6:
                 got = ["p%d" % m.points_in(refs[0])[0], refs[1]] if m.points_in(refs[0]) else None
                 if got is None:
-                    raise ValueError("one of the two has to be a 3D curve.")
+                    raise ValueError(tr("one of the two has to be a 3D curve."))
                 return solver.Constraint(solver.DISTANCE, got + [solver.side(m, got)])
             return solver.Constraint(solver.ANGLE, refs + [solver.side(m, refs)])
         lb = m.line_of(refs[1])
@@ -488,7 +499,7 @@ class Dimension3D(Pick3D):
         m = self._model([i.ref or "?%d" % n for n, i in enumerate(self.items)])
         value = solver.measure(m, c)
         if c.kind == solver.ANGLE:
-            return "%.1f deg" % math.degrees(value)
+            return tr("{value} deg", value="%.1f" % math.degrees(value))
         return draw._length_text(value)
 
     def extra_lines(self, hover):
@@ -521,8 +532,8 @@ class Dimension3D(Pick3D):
                 raise ValueError(self.prompt())
             if c.kind != solver.ANGLE and abs(solver.measure(self._model(refs), c)) <= 1e-7:
                 raise ValueError(
-                    "a dimension cannot be 0. To make them meet use Coincident; to line them "
-                    "up, Horizontal/Vertical or Collinear."
+                    tr("a dimension cannot be 0. To make them meet use Coincident; to line them "
+                    "up, Horizontal/Vertical or Collinear.")
                 )
             obj = self.curves()
             c.label = marks.label_for(self.session, obj, c, pos)
@@ -581,15 +592,16 @@ class Constrain3D(Pick3D):
     needs = 2
     first = (POINT, LINE, ARC)
     second = (POINT, LINE, ARC)
-    takes = "two curves"
+    asks = tr("click two curves.")
+    works_on = tr("it works on two curves")
 
     def steps(self):
         return self.needs
 
     def prompt(self):
         if not self.items:
-            return "click %s." % self.takes
-        return "click the second one."
+            return self.asks
+        return tr("click the second one.")
 
     def fits(self, items, item):
         if not items:
@@ -605,7 +617,8 @@ class Constrain3D(Pick3D):
     def clicked_nothing(self):
         found = self.candidates(self.press_pos)
         if found and not getattr(self, "_closed_box", False):
-            self.say("it works on %s; that is %s." % (self.takes, WORDS[found[0].kind]))
+            that_is = WORDS[found[0].kind]
+            self.say(tfmt("{works_on}; {that_is}.", works_on=self.works_on, that_is=that_is))
             return
         super().clicked_nothing()
 
@@ -633,7 +646,7 @@ class Constrain3D(Pick3D):
         tool = self.flat_tool()
         groups = tool.plan([i.flat for i in items])
         if not groups:
-            self.say("it works on %s." % self.takes)
+            self.say(self.works_on + ".")
             return
         outcome = tool.apply(groups)
         if outcome is not None and (outcome.text or outcome.note):
@@ -654,9 +667,10 @@ def _moving_last(items, refs):
 
 
 class Coincident3D(Constrain3D):
-    title = "Coincident"
+    title = tr("Coincident")
     command = "Fission180_SketchCoincident"
-    takes = "a point and a point, curve, plane or face; or a line and a plane or flat face"
+    asks = tr("click a point and a point, curve, plane or face; or a line and a plane or flat face.")
+    works_on = tr("it works on a point and a point, curve, plane or face; or a line and a plane or flat face")
     takes_faces = takes_planes = True
     first = (POINT, LINE, ARC, PLANE, FACE)
     second = (POINT, LINE, ARC, PLANE, FACE)
@@ -671,14 +685,15 @@ class Coincident3D(Constrain3D):
         elif kinds[1] == POINT or kinds[0] in (PLANE, FACE):
             refs = refs[::-1]
         if refs[0] == refs[1]:
-            raise ValueError("Coincident: that is one and the same point.")
+            raise ValueError(tr("Coincident: that is one and the same point."))
         return solver.Constraint(solver.COINCIDENT, refs)
 
 
 class Parallel3D(Constrain3D):
-    title = "Parallel"
+    title = tr("Parallel")
     command = "Fission180_SketchParallel"
-    takes = "two lines, or a line and a plane or flat face"
+    asks = tr("click two lines, or a line and a plane or flat face.")
+    works_on = tr("it works on two lines, or a line and a plane or flat face")
     takes_faces = takes_planes = True
     first = (LINE,)
     second = (LINE, PLANE)
@@ -691,15 +706,16 @@ class Parallel3D(Constrain3D):
 
 
 class Perpendicular3D(Parallel3D):
-    title = "Perpendicular"
+    title = tr("Perpendicular")
     command = "Fission180_SketchPerpendicular"
     kind = solver.PERPENDICULAR
 
 
 class Collinear3D(Parallel3D):
-    title = "Collinear"
+    title = tr("Collinear")
     command = "Fission180_SketchCollinear"
-    takes = "two lines"
+    asks = tr("click two lines.")
+    works_on = tr("it works on two lines")
     takes_planes = False
     second = (LINE,)
     kind = solver.COLLINEAR
@@ -708,9 +724,10 @@ class Collinear3D(Parallel3D):
 class Along3D(Constrain3D):
     """Horizontal/Vertical: along the nearest of the sketch's axes, Z too."""
 
-    title = "Horizontal/Vertical"
+    title = tr("Horizontal/Vertical")
     command = "Fission180_SketchHorizontalVertical"
-    takes = "a line"
+    asks = tr("click a line.")
+    works_on = tr("it works on a line")
     needs = 1
     first = (LINE,)
 
@@ -722,9 +739,10 @@ class Along3D(Constrain3D):
 
 
 class Tangent3D(Constrain3D):
-    title = "Tangent"
+    title = tr("Tangent")
     command = "Fission180_SketchTangent"
-    takes = "a line and an arc, two arcs, or a spline and the curve it joins"
+    asks = tr("click a line and an arc, two arcs, or a spline and the curve it joins.")
+    works_on = tr("it works on a line and an arc, two arcs, or a spline and the curve it joins")
     first = second = (LINE, ARC, SPLINE)
 
     def pair(self, kinds, a, b):
@@ -742,9 +760,9 @@ class Tangent3D(Constrain3D):
                     ]
                     return solver.Constraint(solver.TANGENT, own)
         if SPLINE in (items[0].kind, items[1].kind):
-            raise ValueError("Tangent: a spline can be tangent where it starts or ends on the curve.")
+            raise ValueError(tr("Tangent: a spline can be tangent where it starts or ends on the curve."))
         if items[0].kind == items[1].kind == ARC:
-            raise ValueError("Tangent: two arcs can be tangent where they share an end.")
+            raise ValueError(tr("Tangent: two arcs can be tangent where they share an end."))
         return solver.Constraint(solver.TANGENT, refs)
 
     def _ends(self, obj, item, ref):
@@ -765,9 +783,10 @@ class Tangent3D(Constrain3D):
 
 
 class Equal3D(Constrain3D):
-    title = "Equal"
+    title = tr("Equal")
     command = "Fission180_SketchEqual"
-    takes = "two 3D lines, or two arcs or circles"
+    asks = tr("click two 3D lines, or two arcs or circles.")
+    works_on = tr("it works on two 3D lines, or two arcs or circles")
     first = second = (LINE, ARC)
 
     def pair(self, kinds, a, b):
@@ -775,14 +794,15 @@ class Equal3D(Constrain3D):
 
     def build(self, items, refs):
         if any(r[0] not in "la" for r in refs):
-            raise ValueError("Equal: both have to be 3D curves (dimension it to match a flat one).")
+            raise ValueError(tr("Equal: both have to be 3D curves (dimension it to match a flat one)."))
         return solver.Constraint(solver.EQUAL, refs)
 
 
 class Midpoint3D(Constrain3D):
-    title = "Midpoint"
+    title = tr("Midpoint")
     command = "Fission180_SketchMidpoint"
-    takes = "a point and a 3D line or arc"
+    asks = tr("click a point and a 3D line or arc.")
+    works_on = tr("it works on a point and a 3D line or arc")
     first = second = (POINT, LINE, ARC)
 
     def pair(self, kinds, a, b):
@@ -792,14 +812,15 @@ class Midpoint3D(Constrain3D):
         if items[0].kind != POINT:
             refs = refs[::-1]
         if refs[1][0] not in "la":
-            raise ValueError("Midpoint: the line has to be a 3D line.")
+            raise ValueError(tr("Midpoint: the line has to be a 3D line."))
         return solver.Constraint(solver.MIDPOINT, refs)
 
 
 class Concentric3D(Constrain3D):
-    title = "Concentric"
+    title = tr("Concentric")
     command = "Fission180_SketchConcentric"
-    takes = "two arcs or circles"
+    asks = tr("click two arcs or circles.")
+    works_on = tr("it works on two arcs or circles")
     first = second = (ARC,)
 
     def build(self, items, refs):
@@ -811,18 +832,18 @@ class Symmetry3D(Constrain3D):
     second one is the first turned half round it (on the sketch plane that is the flat
     sketch's Symmetry), about a plane its mirror image."""
 
-    title = "Symmetry"
+    title = tr("Symmetry")
     command = "Fission180_SketchSymmetry"
-    takes = "two points, lines or arcs, then the line or plane between them"
+    works_on = tr("it works on two points, lines or arcs, then the line or plane between them")
     takes_faces = takes_planes = True
     needs = 3
     first = (POINT, LINE, ARC)
 
     def prompt(self):
         return (
-            "click the first point, line or arc.",
-            "click the one that mirrors it.",
-            "click the line or plane between them.",
+            tr("click the first point, line or arc."),
+            tr("click the one that mirrors it."),
+            tr("click the line or plane between them."),
         )[min(len(self.items), 2)]
 
     def fits(self, items, item):
@@ -834,11 +855,11 @@ class Symmetry3D(Constrain3D):
 
     def build(self, items, refs):
         if all(r[0] not in "plac" for r in refs[:2]):
-            raise ValueError("Symmetry: one of the two has to be a 3D curve or point.")
+            raise ValueError(tr("Symmetry: one of the two has to be a 3D curve or point."))
         if items[1].is_flat or items[1].model is not None:
             refs = [refs[1], refs[0], refs[2]]
         if items[0].kind == LINE and any(r[0] != "l" for r in refs[:2]):
-            raise ValueError("Symmetry: both lines have to be 3D lines.")
+            raise ValueError(tr("Symmetry: both lines have to be 3D lines."))
         m = self._model()
         m.outside.update(constrain._outside(self.curves(), self.sketch, [solver.Constraint("", refs)]))
         flag = [solver.CROSSED] if solver.crossed(m, refs) else []
@@ -846,9 +867,10 @@ class Symmetry3D(Constrain3D):
 
 
 class Curvature3D(Constrain3D):
-    title = "Curvature"
+    title = tr("Curvature")
     command = "Fission180_SketchCurvature"
-    takes = "a spline and the line, arc or spline it joins"
+    asks = tr("click a spline and the line, arc or spline it joins.")
+    works_on = tr("it works on a spline and the line, arc or spline it joins")
     first = second = (SPLINE, LINE, ARC)
 
     def pair(self, kinds, a, b):
@@ -861,9 +883,10 @@ class Curvature3D(Constrain3D):
 
 
 class Fix3D(Constrain3D):
-    title = "Fix/Unfix"
+    title = tr("Fix/Unfix")
     command = "Fission180_SketchFix"
-    takes = "a point or a curve"
+    asks = tr("click a point or a curve.")
+    works_on = tr("it works on a point or a curve")
     needs = 1
     first = (POINT, LINE, ARC, SPLINE)
 
@@ -880,7 +903,7 @@ class Fillet3D(Pick3D):
     """Rounds the corner of two 3D lines (or a 3D line and a sketch line): click the corner,
     then move to size it or type the radius; a click or Enter makes it."""
 
-    title = "Fillet"
+    title = tr("Fillet")
     command = "Fission180_SketchFillet"
     last_radius = None
 
@@ -891,8 +914,8 @@ class Fillet3D(Pick3D):
 
     def prompt(self):
         if self.corner is None:
-            return "click the corner where two lines meet."
-        return "move to size it or type the radius; click or Enter makes it."
+            return tr("click the corner where two lines meet.")
+        return tr("move to size it or type the radius; click or Enter makes it.")
 
     def fields(self):
         return [draw.Field("radius", draw.LENGTH, "R")] if self.corner is not None else []
@@ -1070,16 +1093,16 @@ class Arc3D(ui.Line3D):
     """An arc whose points may leave the sketch plane: start, end, then a point it goes through
     (or its radius typed)."""
 
-    title = "3D Arc"
+    title = tr("3D Arc")
     command = "Fission180_SketchArc3Point"
 
     def prompt(self):
         plane = self._plane_name()
         if not self.chain:
-            return "click the start of the arc (on the %s, or a point or curve)." % plane
+            return tr("click the start of the arc (on the {plane}, or a point or curve).", plane=plane)
         if len(self.chain) == 1:
-            return "click the end of the arc (on the %s)." % plane
-        return "click a point the arc goes through, or type its radius."
+            return tr("click the end of the arc (on the {plane}).", plane=plane)
+        return tr("click a point the arc goes through, or type its radius.")
 
     def fields(self):
         return [draw.Field("radius", draw.LENGTH, "R")] if len(self.chain) == 2 else []
@@ -1099,7 +1122,7 @@ class Arc3D(ui.Line3D):
         chord = core.sub(b, a)
         half = core.length(chord) / 2
         if typed < half:
-            raise ValueError("the radius must be at least %.4g mm here." % half)
+            raise ValueError(tr("the radius must be at least {least} mm here.", least="%.4g" % half))
         middle = core.mul(core.add(a, b), 0.5)
         out = core.sub(point, middle)
         out = core.sub(out, core.mul(chord, core.dot(out, chord) / core.dot(chord, chord)))
@@ -1142,7 +1165,7 @@ class Arc3D(ui.Line3D):
             self.say(str(exc))
             return
         if middle is None:
-            self.say("these three points are on one line: click beside it.")
+            self.say(tr("these three points are on one line: click beside it."))
             return
         field = self.boxes.field("radius")
         (a, tie_a), (b, tie_b) = self.chain
@@ -1160,7 +1183,7 @@ class Arc3D(ui.Line3D):
         except Exception as exc:
             transactions.close(doc, abort=True)
             warn("%s: %s" % (self.title, exc))
-            self.say("the arc could not be made. Nothing was added.")
+            self.say(tr("the arc could not be made. Nothing was added."))
             self.chain = []
             self._after_point()
             return

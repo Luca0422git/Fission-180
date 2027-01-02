@@ -12,8 +12,9 @@ number is worse than the limit, then orange to green up to twice the limit, the 
 import numpy as np
 
 from . import form_subdiv as fs
+from .i18n import tr
 
-THICKNESS, CURVATURE, DISTANCE = KINDS = ("Thickness", "Curvature", "Distance to Mesh")
+THICKNESS, CURVATURE, DISTANCE = KINDS = (tr("Thickness"), tr("Curvature"), tr("Distance to Mesh"))
 MOST = 5000  # places a wall is measured from
 AT_ONCE = 512
 HEAP = 16  # triangles looked at together
@@ -216,16 +217,16 @@ def words(kind, numbers, places, limit):
     if kind == THICKNESS:
         i = int(np.argmin(numbers))
         if not np.isfinite(numbers[i]):
-            return "⚠ The form is open, so it has no wall yet: Fill Hole or Thicken first."
-        text = "The thinnest wall is %s mm, near (%s)." % (mm(numbers[i]), spot(places[i]))
+            return tr("⚠ The form is open, so it has no wall yet: Fill Hole or Thicken first.")
+        text = tr("The thinnest wall is {thickness} mm, near ({place}).", thickness=mm(numbers[i]), place=spot(places[i]))
         return ("⚠ " if numbers[i] < limit else "") + text
     if kind == CURVATURE:
         i = int(np.argmax(np.abs(numbers)))
         if abs(numbers[i]) < 1e-9:
-            return "Nothing bends here."
-        text = "The tightest bend has a radius of %s mm, near (%s)." % (mm(1 / abs(numbers[i])), spot(places[i]))
+            return tr("Nothing bends here.")
+        text = tr("The tightest bend has a radius of {radius} mm, near ({place}).", radius=mm(1 / abs(numbers[i])), place=spot(places[i]))
         return ("⚠ " if abs(numbers[i]) * limit > 1 else "") + text
     i = int(np.argmax(numbers))
-    text = "The clay lies %s mm from the mesh on average, %s mm at most, near (%s)." % (
-        mm(numbers.mean()), mm(numbers[i]), spot(places[i]))  # fmt: skip
+    text = tr("The clay lies {average} mm from the mesh on average, {most} mm at most, near ({place}).",
+        average=mm(numbers.mean()), most=mm(numbers[i]), place=spot(places[i]))  # fmt: skip
     return ("⚠ " if numbers[i] > limit else "") + text

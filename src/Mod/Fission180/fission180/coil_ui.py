@@ -20,18 +20,19 @@ from . import bodies, change_log, coil, components, extrude_bodies, primitive_bo
 from . import design_units
 from .compat import QtCore, QtWidgets
 from .primitives_ui import POSITION_LABELS, PlacedPanel, combo, safe, set_combo, start
+from .i18n import tr
 
 TYPE_LABELS = [
-    ("Revolution and Height", "rev_height"),
-    ("Revolution and Pitch", "rev_pitch"),
-    ("Height and Pitch", "height_pitch"),
-    ("Spiral", "spiral"),
+    (tr("Revolution and Height"), "rev_height"),
+    (tr("Revolution and Pitch"), "rev_pitch"),
+    (tr("Height and Pitch"), "height_pitch"),
+    (tr("Spiral"), "spiral"),
 ]
 SECTION_LABELS = [
-    ("Circular", "circular"),
-    ("Square", "square"),
-    ("Triangular (External)", "tri_ext"),
-    ("Triangular (Internal)", "tri_int"),
+    (tr("Circular"), "circular"),
+    (tr("Square"), "square"),
+    (tr("Triangular (External)"), "tri_ext"),
+    (tr("Triangular (Internal)"), "tri_int"),
 ]
 
 
@@ -43,14 +44,14 @@ class CoilPanel(PlacedPanel):
     READY_KEY = "height"
     CIRCLE_KEY = "diameter"
     _told = None  # ((the design's number, what was asked), what coil.auto_into said to it)
-    title = "Coil"
+    title = tr("Coil")
     icon = "coil"
     kind = "coil"
     clicks = 2
     last = None
     HINTS = (
-        "Click the centre on the plane.",
-        "Click a point on the circle, or type the Diameter and press Enter.",
+        tr("Click the centre on the plane."),
+        tr("Click a point on the circle, or type the Diameter and press Enter."),
     )
 
     def _defaults(self):
@@ -120,35 +121,35 @@ class CoilPanel(PlacedPanel):
     # -- form -----------------------------------------------------------------------------------------
     def _build_fields(self, form):
         self.type = combo(TYPE_LABELS, self.options["type"], "Fission180Coil_type")
-        form.addRow("Type", self.type)
+        form.addRow(tr("Type"), self.type)
         self.diameter, _ = self.distance_field(
-            form, "Diameter", "diameter", name="Fission180Coil_diameter"
+            form, tr("Diameter"), "diameter", name="Fission180Coil_diameter"
         )
         self.rotation = QtWidgets.QPushButton()
         self.rotation.setCheckable(True)
         self.rotation.setObjectName("Fission180Coil_rotation")
-        self.rotation.setToolTip("Click to turn the coil the other way")
-        form.addRow("Rotation", self.rotation)
+        self.rotation.setToolTip(tr("Click to turn the coil the other way"))
+        form.addRow(tr("Rotation"), self.rotation)
         self.revolutions, self.revolutions_label = self.distance_field(
-            form, "Revolutions", "revolutions", unit="", name="Fission180Coil_revolutions"
+            form, tr("Revolutions"), "revolutions", unit="", name="Fission180Coil_revolutions"
         )
         self.height, self.height_label = self.distance_field(
-            form, "Height", "height", name="Fission180Coil_height"
+            form, tr("Height"), "height", name="Fission180Coil_height"
         )
         self.pitch, self.pitch_label = self.distance_field(
-            form, "Pitch", "pitch", name="Fission180Coil_pitch"
+            form, tr("Pitch"), "pitch", name="Fission180Coil_pitch"
         )
         self.angle, self.angle_label = self.distance_field(
-            form, "Angle", "angle", unit="deg", name="Fission180Coil_angle"
+            form, tr("Angle"), "angle", unit="deg", name="Fission180Coil_angle"
         )
         self.section = combo(SECTION_LABELS, self.options["section"], "Fission180Coil_section")
-        form.addRow("Section", self.section)
+        form.addRow(tr("Section"), self.section)
         self.section_position = combo(
             POSITION_LABELS, self.options["section_position"], "Fission180Coil_position"
         )
-        form.addRow("Section Position", self.section_position)
+        form.addRow(tr("Section Position"), self.section_position)
         self.section_size, _ = self.distance_field(
-            form, "Section Size", "section_size", name="Fission180Coil_section_size"
+            form, tr("Section Size"), "section_size", name="Fission180Coil_section_size"
         )
         self.type.currentIndexChanged.connect(self._type_changed)
         self.section.currentIndexChanged.connect(self._choice)
@@ -177,7 +178,7 @@ class CoilPanel(PlacedPanel):
 
     def _update_visibility(self):
         uses = coil.USES[self.type.currentData() or "rev_height"]
-        self.rotation.setText("Counterclockwise" if self.rotation.isChecked() else "Clockwise")
+        self.rotation.setText(tr("Counterclockwise") if self.rotation.isChecked() else tr("Clockwise"))
         for widgets, key in (
             ((self.revolutions.widget, self.revolutions_label), "revolutions"),
             ((self.height.widget, self.height_label), "height"),
@@ -304,9 +305,9 @@ class CoilCommand:
         from . import ui_icon_path
 
         return {
-            "MenuText": "Coil",
-            "ToolTip": "Coil: pick a plane or flat face, click the centre and the diameter; "
-            "revolutions, height, pitch, angle, section shape and size",
+            "MenuText": tr("Coil"),
+            "ToolTip": tr("Coil: pick a plane or flat face, click the centre and the diameter; "
+            "revolutions, height, pitch, angle, section shape and size"),
             "Pixmap": ui_icon_path("coil"),
         }
 

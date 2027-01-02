@@ -13,6 +13,7 @@ Fission180Tests/unit/test_loft_skin_core.py). loft_skin.py builds the faces with
 
 import bisect
 import math
+from .i18n import tr
 
 
 class SkinError(ValueError):
@@ -50,7 +51,7 @@ def norm(a):
 def unit(a):
     size = norm(a)
     if size < 1e-14:
-        raise SkinError("internal: a direction of no length")
+        raise SkinError("internal: a direction of no length")  # no-tr
     return mul(a, 1.0 / size)
 
 
@@ -77,9 +78,9 @@ class Spline:
         self.xs = [float(x) for x in xs]
         self.values = [tuple(float(c) for c in v) for v in values]
         if len(self.xs) != len(self.values) or len(self.xs) < 2:
-            raise SkinError("internal: a spline needs two values or more")
+            raise SkinError("internal: a spline needs two values or more")  # no-tr
         if any(b <= a for a, b in zip(self.xs, self.xs[1:])):
-            raise SkinError("internal: the places of a spline must follow each other")
+            raise SkinError("internal: the places of a spline must follow each other")  # no-tr
         self.slopes = self._periodic() if ends == "periodic" else self._open(ends or (None, None))
 
     def _open(self, ends):
@@ -253,7 +254,7 @@ def match_pieces(outlines, names=None):
     order = _anchor_order(outlines, names)
     if closed:
         if not order:
-            raise SkinError("internal: closed outlines need a start point")
+            raise SkinError("internal: closed outlines need a start point")  # no-tr
         first = order[0]
         starts = [o.anchors[first] for o in outlines]
         # every share measured from the first anchor on: 0 .. 1, back at the anchor again
@@ -289,8 +290,8 @@ def match_pieces(outlines, names=None):
     for a, b in zip(marks, marks[1:]):
         if any(y - x < SAME for x, y in zip(a, b)):
             raise SkinError(
-                "Two rails (or a rail and a start point) come to the same place on a profile. "
-                "Take one away, or drag the start point to the other side."
+                tr("Two rails (or a rail and a start point) come to the same place on a profile. "
+                "Take one away, or drag the start point to the other side.")
             )
     # places: [(share per profile, is it an edge of the side faces)]
     places = []
@@ -369,10 +370,20 @@ def _anchor_order(outlines, names=None):
         way = [0.0 if closed and 1.0 - w < SAME else w for w in way]
         orders.append(sorted(range(count), key=lambda k: (way[k], k)))
     if any(order != orders[0] for order in orders[1:]):
-        what = " and ".join(sorted(set(names or ["The rails"])))
+        kinds = set(names or ["rails"])
+        if kinds == {"rails"}:
+            raise SkinError(
+                tr("The rails cross each other between the profiles: they come in another order round one "
+                "profile than round another.")
+            )
+        if kinds == {"starts"}:
+            raise SkinError(
+                tr("The start points cross each other between the profiles: they come in another order round one "
+                "profile than round another.")
+            )
         raise SkinError(
-            "%s cross each other between the profiles: they come in another order round one "
-            "profile than round another." % what
+            tr("The rails and The start points cross each other between the profiles: they come in another order "
+            "round one profile than round another.")
         )
     return orders[0]
 
@@ -443,7 +454,7 @@ class Fit:
             r1, r2 = add(r1, mul(z, x)), add(r2, mul(z, y))
         det = a11 * a22 - a12 * a12
         if det <= 1e-12 * (a11 + a22) ** 2:
-            raise SkinError("The rails meet here, so the profile would shrink to nothing.")
+            raise SkinError(tr("The rails meet here, so the profile would shrink to nothing."))
         f1 = mul(sub(mul(r1, a22), mul(r2, a12)), 1.0 / det)
         f2 = mul(sub(mul(r2, a11), mul(r1, a12)), 1.0 / det)
         rows = []
@@ -597,8 +608,8 @@ class Turn:
             axis = cross(n0, sub(c1, c0))
             if norm(axis) < 1e-9 * max(1.0, norm(sub(c1, c0))):
                 raise SkinError(
-                    "Two profiles that follow each other face opposite ways on one line. Put "
-                    "one more profile between them."
+                    tr("Two profiles that follow each other face opposite ways on one line. Put "
+                    "one more profile between them.")
                 )
             axis = unit(axis)
             spot = mul(add(c0, c1), 0.5)

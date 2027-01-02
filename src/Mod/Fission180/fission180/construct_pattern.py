@@ -16,6 +16,7 @@ import FreeCAD as App
 from . import component_pattern, construct, labels, log, pattern, warn
 from . import pattern_core as core
 from .pattern_core import PatternError
+from .i18n import tr
 
 V = App.Vector
 OBJECT = "App::FeaturePython"
@@ -111,7 +112,7 @@ class ConstructionPatternFeature:
     def ensure_properties(obj):
         component_pattern.ComponentPatternFeature.ensure_properties(obj)  # (the same choices)
         if "Sources" not in obj.PropertiesList:
-            text = "The construction geometry that is repeated"
+            text = "The construction geometry that is repeated"  # no-tr
             obj.addProperty("App::PropertyLinkListGlobal", "Sources", "Pattern", text)
 
     def onDocumentRestored(self, obj):
@@ -121,8 +122,8 @@ class ConstructionPatternFeature:
         sources = sources_of(obj)
         if not sources:
             raise PatternError(
-                "The construction geometry it repeated was deleted; its copies stay as they are. "
-                "Delete this step, or undo the delete."
+                tr("The construction geometry it repeated was deleted; its copies stay as they are. "
+                "Delete this step, or undo the delete.")
             )
         kind = pattern.kind_of(obj)
         options = read(obj)
@@ -152,9 +153,9 @@ class CopyFrame:
     def __init__(self, obj):
         obj.Proxy = self
         for kind, name, text in (
-            ("App::PropertyLinkGlobal", "Source", "The original"),
-            ("App::PropertyLinkGlobal", "Step", "The pattern"),
-            ("App::PropertyInteger", "Index", "Which copy"),
+            ("App::PropertyLinkGlobal", "Source", "The original"),  # no-tr
+            ("App::PropertyLinkGlobal", "Step", "The pattern"),  # no-tr
+            ("App::PropertyInteger", "Index", "Which copy"),  # no-tr
         ):
             obj.addProperty(kind, name, "Pattern", text)
         obj.addProperty("App::PropertyBool", "Fission180Timeline", "Fission180", "Not a step")
@@ -224,16 +225,17 @@ def check(kind, options):
     found = picked_sources(options)
     if not found:
         raise pattern.NeedsPick(
-            "Select the construction planes, axes or points to %s."
-            % ("mirror" if kind == "mirror" else "repeat")
+            tr("Select the construction planes, axes or points to mirror.")
+            if kind == "mirror"
+            else tr("Select the construction planes, axes or points to repeat.")
         )
     for datum in found:
         if construct.owner_body(datum) is None:
-            raise PatternError("%s is in no body: it cannot be repeated." % datum.Label)
+            raise PatternError(tr("{name} is in no body: it cannot be repeated.", name=datum.Label))
         for key in ("direction", "direction2", "axis", "plane"):
             ref = options.get(key)
             if kind == "mirror" and key == "plane" and ref is not None and ref[0] is datum:
-                raise PatternError("%s is the mirror plane itself." % datum.Label)
+                raise PatternError(tr("{name} is the mirror plane itself.", name=datum.Label))
 
 
 def build(kind, options, feature=None, name=None):

@@ -18,8 +18,9 @@ import os
 import re
 
 from . import parameters_core as core, parameters_text, text_core
+from .i18n import tr
 
-COLUMNS = ("Name", "Unit", "Expression", "Value", "Comments", "Favorite")
+COLUMNS = ("Name", "Unit", "Expression", "Value", "Comments", "Favorite")  # (the file's own words: English)
 _FIELDS = {
     "name": "name",
     "parameter": "name",
@@ -33,7 +34,7 @@ _FIELDS = {
     "favourite": "favorite",
     "favorites": "favorite",
 }
-_NO_UNIT = ("no units", "no unit", "none", "unitless", "-")
+_NO_UNIT = ("no units", "no unit", "none", "unitless", "-")  # no-tr
 _UNIT_WORDS = {
     "millimeter": "mm",
     "millimeters": "mm",
@@ -110,7 +111,7 @@ def rows_of(text):
     ]
     lines = [line for line in lines if any(line)]
     if not lines:
-        raise core.ParameterError("The file is empty.")
+        raise core.ParameterError(tr("The file is empty."))
     head = [_FIELDS.get(cell.lower()) for cell in lines[0]]
     if "name" in head and ("expression" in head or "value" in head):
         lines = lines[1:]
@@ -136,8 +137,8 @@ def rows_of(text):
         )
     if not rows:
         raise core.ParameterError(
-            "The file holds no parameters. Each line needs a Name and an Expression (the columns "
-            "are %s)." % ", ".join(COLUMNS)
+            tr("The file holds no parameters. Each line needs a Name and an Expression (the columns "
+            "are {columns}).", columns=", ".join(COLUMNS))
         )
     return rows
 
@@ -146,17 +147,17 @@ def rows_of(text):
 def read_file(path):
     try:
         if os.path.getsize(path) > MAX_BYTES:
-            raise core.ParameterError("The file is too big to be a list of parameters.")
+            raise core.ParameterError(tr("The file is too big to be a list of parameters."))
         with open(path, "rb") as handle:
             data = handle.read()
     except OSError as exc:
-        raise core.ParameterError("The file could not be read: %s" % (exc.strerror or exc))
+        raise core.ParameterError(tr("The file could not be read: {error}", error=(exc.strerror or exc)))
     if b"\x00" in data and not data.startswith((b"\xff\xfe", b"\xfe\xff")):
-        raise core.ParameterError("This is no CSV file: save the table as CSV first.")
+        raise core.ParameterError(tr("This is no CSV file: save the table as CSV first."))
     try:
         return rows_of(_decoded(data))
     except csv.Error as exc:
-        raise core.ParameterError("The file could not be read: %s" % exc)
+        raise core.ParameterError(tr("The file could not be read: {error}", error=str(exc)))
 
 
 def export_file(doc, path):
@@ -166,7 +167,7 @@ def export_file(doc, path):
 
     rows = parameters.user_rows(doc)
     if not rows:
-        raise core.ParameterError("This design has no user parameters to export.")
+        raise core.ParameterError(tr("This design has no user parameters to export."))
     if not path.lower().endswith(".csv"):
         path += ".csv"
     part = path + ".part"
@@ -179,7 +180,7 @@ def export_file(doc, path):
             os.remove(part)
         except OSError:
             pass
-        raise core.ParameterError("The file could not be written: %s" % (exc.strerror or exc))
+        raise core.ParameterError(tr("The file could not be written: {error}", error=(exc.strerror or exc)))
     return path, len(rows)
 
 
@@ -233,7 +234,7 @@ def _change(doc, row):
 
     name = row["name"]
     if name in parameters.derived_names(doc):
-        raise core.ParameterError("it comes from another design (Derive)")
+        raise core.ParameterError(tr("it comes from another design (Derive)"))
     unit = parameters.unit_of_parameter(doc, name)
     other = row["unit"] is not None and row["unit"] != unit
     if other:
@@ -267,12 +268,12 @@ def import_rows(doc, rows, mode=NEW):
     for row in rows:
         name = row["name"]
         if name in seen:
-            refused.append((name, "it is in the file twice"))
+            refused.append((name, tr("it is in the file twice")))
             continue
         seen.add(name)
         if row.get("split"):
             refused.append(
-                (name, "its line has more cells than the headings: put a text with a comma in quotes")
+                (name, tr("its line has more cells than the headings: put a text with a comma in quotes"))
             )
             continue
         if mode == CHANGE and name in taken:

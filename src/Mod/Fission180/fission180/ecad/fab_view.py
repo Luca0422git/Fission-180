@@ -17,13 +17,14 @@ from dataclasses import dataclass, field
 
 from . import fab, gerber_read, items, poly
 from .index import Grid
+from ..i18n import tr
 
 ERROR = 5_000  # nm a round edge may be off in the picture
 KINDS = {  # the X2 file function: (our kind, what a person calls it)
-    "Copper": ("copper", "Copper"), "Soldermask": ("mask", "Solder mask"), "Paste": ("paste", "Solder paste"),
-    "Legend": ("silk", "Silkscreen"), "Profile": ("edge", "Board outline"), "Glue": ("glue", "Glue"),
-    "AssemblyDrawing": ("assembly", "Assembly drawing"), "Plated": ("drill", "Holes with copper"),
-    "NonPlated": ("drill", "Bare holes"), "MixedPlating": ("drill", "Holes"),
+    "Copper": ("copper", tr("Copper")), "Soldermask": ("mask", tr("Solder mask")), "Paste": ("paste", tr("Solder paste")),
+    "Legend": ("silk", tr("Silkscreen")), "Profile": ("edge", tr("Board outline")), "Glue": ("glue", tr("Glue")),
+    "AssemblyDrawing": ("assembly", tr("Assembly drawing")), "Plated": ("drill", tr("Holes with copper")),
+    "NonPlated": ("drill", tr("Bare holes")), "MixedPlating": ("drill", tr("Holes")),
 }  # fmt: skip
 ORDER = ("copper", "mask", "silk", "paste", "edge", "drill", "glue", "assembly", "other")
 SIDES = {"Top": "top", "Bot": "bottom", "Inr": "inner"}
@@ -92,6 +93,14 @@ def _painted(items_):
         now += one.polygons(ERROR)
 
 
+def _on_side(title, side):
+    if side == "top":
+        return tr("{what}, top", what=title)
+    if side == "bottom":
+        return tr("{what}, bottom", what=title)
+    return tr("{what}, inner", what=title) if side else title + ", "
+
+
 def read(made):
     """[Sheet] of the Gerber and drill files among {name: text}, in the order a person looks at them."""
     out = []
@@ -108,11 +117,11 @@ def read(made):
         number = 0
         if kind == "copper":
             number = int(what[1][1:]) if len(what) > 1 and what[1][1:].isdigit() else 0
-            title += ", inside, layer %d" % number if side == "inner" else ", " + side
+            title = tr("{what}, inside, layer {number}", what=title, number="%d" % number) if side == "inner" else _on_side(title, side)
         elif kind == "drill" and what[-1] in ("Blind", "Buried"):
-            title += ", layer %s to %s" % (what[1], what[2])
+            title = tr("{what}, layer {first} to {last}", what=title, first=what[1], last=what[2])
         elif side and title:
-            title += ", " + side
+            title = _on_side(title, side)
         out.append(Sheet(name, kind, side, title or name, layer, number))
     out.sort(key=lambda one: (ORDER.index(one.kind), one.number, one.side == "bottom", one.name))
     return out

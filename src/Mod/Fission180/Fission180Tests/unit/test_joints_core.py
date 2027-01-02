@@ -256,31 +256,39 @@ class SnapTests(unittest.TestCase):
 class FightingTests(unittest.TestCase):
     """The message when the joints cannot all hold: right grammar for one and for several."""
 
+    START = "The joints cannot all be satisfied together: "
+    ONE = " Change one of them, suppress a joint, or Cancel."
+
     def test_one_two_and_three(self):
-        self.assertEqual(core.fighting(["Rigid 1"]), ("Rigid 1 fights the others", "Change it"))
+        alone = " Change it, suppress a joint, or Cancel."
+        self.assertEqual(core.fighting(["Rigid 1"]), self.START + "Rigid 1 fights the others." + alone)
         self.assertEqual(
             core.fighting(["Rigid 1", "Rigid 2"]),
-            ("Rigid 1 and Rigid 2 fight the others", "Change one of them"),
+            self.START + "Rigid 1 and Rigid 2 fight the others." + self.ONE,
         )
         self.assertEqual(
-            core.fighting(["Rigid 1", "Rigid 2", "Ball 1"])[0],
-            "Rigid 1, Rigid 2 and Ball 1 fight the others",
+            core.fighting(["Rigid 1", "Rigid 2", "Ball 1"]),
+            self.START + "Rigid 1, Rigid 2 and Ball 1 fight the others." + self.ONE,
         )
-        self.assertEqual(core.fighting([])[0], "a joint fights the others")
+        self.assertEqual(core.fighting([]), self.START + "a joint fights the others." + alone)
 
     def test_with_whom(self):
         self.assertEqual(
             core.fighting(["Rigid 3"], ["Revolute 1", "Revolute 2"]),
-            ("Rigid 3 fights Revolute 1 and Revolute 2", "Change one of them"),
+            self.START + "Rigid 3 fights Revolute 1 and Revolute 2." + self.ONE,
         )
         self.assertEqual(
-            core.fighting(["Rigid 3"], ["Revolute 1"], flip=True)[1],
-            "Flip Rigid 3 and it holds; or change one of them",
+            core.fighting(["Rigid 3"], ["Revolute 1"], flip=True),
+            self.START
+            + "Rigid 3 fights Revolute 1. Flip Rigid 3 and it holds; or change one of them, suppress a "
+            "joint, or Cancel.",
         )
         many = ["Revolute %d" % k for k in range(1, 10)]
         self.assertEqual(
-            core.fighting(["Rigid 1"], many)[0],
-            "Rigid 1 fights Revolute 1, Revolute 2, Revolute 3, Revolute 4, Revolute 5 and 4 more",
+            core.fighting(["Rigid 1"], many),
+            self.START
+            + "Rigid 1 fights Revolute 1, Revolute 2, Revolute 3, Revolute 4, Revolute 5 and 4 more."
+            + self.ONE,
         )
 
     def test_the_joints_between_two_components(self):

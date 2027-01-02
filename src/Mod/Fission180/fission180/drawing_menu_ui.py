@@ -8,6 +8,7 @@ import FreeCADGui as Gui
 
 from . import commands, drawing, drawing_annot, drawing_ui, warn
 from .compat import QtCore
+from .i18n import tr
 
 STATE = {"page": None, "point": None}  # where the menu was opened
 
@@ -19,19 +20,19 @@ def under(page, point):
 
     dim = drawing_annot_ui.dimension_at(page, point)
     if dim is not None:
-        return dim, "Edit Dimension", "dw_dimension"
+        return dim, tr("Edit Dimension"), "dw_dimension"
     note = drawing_annot_ui.annotation_at(page, point)
     if note is not None:
         kind = drawing_annot.annotation_kind(note)
         if kind in ("ordinate", "arc", "holetags"):
             return note, "", ""  # (they have no dialog of their own)
         icon = "sketch_create" if kind == "sketch" else "dw_symbol"
-        return note, "Edit %s" % drawing_annot.KIND_LABELS.get(kind, "Annotation"), icon
+        return note, tr("Edit {kind}", kind=drawing_annot.KIND_LABELS.get(kind, tr("Annotation"))), icon
     view = drawing_ui.view_at(page, point)
     if view is not None:
-        return view, "Edit View", "dw_base_view"
+        return view, tr("Edit View"), "dw_base_view"
     if drawing_ui.in_title_block(page, point):
-        return None, "Edit Title Block", "dw_title_block"
+        return None, tr("Edit Title Block"), "dw_title_block"
     return None, "", ""
 
 
@@ -136,8 +137,8 @@ def _open(page, point, pos):
 
 
 class EditItemCommand(drawing_ui._Base):
-    title = "Edit"
-    tip = "Open the dialog of what was right-clicked on the sheet"
+    title = tr("Edit")
+    tip = tr("Open the dialog of what was right-clicked on the sheet")
     icon = "dw_base_view"
 
     def run(self):

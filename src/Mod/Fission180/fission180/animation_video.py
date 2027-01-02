@@ -37,6 +37,7 @@ from . import animation, animation_view, log, os_files, warn
 from . import animation_core as core
 from . import animation_video_core as video
 from .compat import QtCore, QtGui
+from .i18n import tjoin, tr
 
 FRAME_RATES = (12, 24, 30, 60)
 MAX_MP4_WIDTH, MAX_MP4_HEIGHT = 4096, 2304  # (mp4_h264_core: what Windows plays)
@@ -44,7 +45,7 @@ EXTENSIONS = {"avi": "avi", "mp4": "mp4", "png": "png"}
 JPEG_QUALITY = 92
 _JOB = [None]
 PART_SUFFIX = ".part"  # the file being written: "Video.mp4.part" until it is complete
-CLOSED = "the design was closed"
+CLOSED = tr("the design was closed")
 _LIVE = []  # the jobs not finished yet (Publish Video's, Motion Study's Save Video, the AI's)
 _WATCH = [None]
 
@@ -85,7 +86,10 @@ def mp4_problem():
     try:
         from . import mp4_h264_core  # noqa: F401  (imports numpy)
     except Exception as exc:
-        return "MP4 needs the numpy module of FreeCAD's Python, which is missing here (%s)." % exc
+        return tr(
+            "MP4 needs the numpy module of FreeCAD's Python, which is missing here ({error}).",
+            error=str(exc),
+        )
     return None
 
 
@@ -95,22 +99,25 @@ def formats():
     return [
         (
             "mp4",
-            "MP4 video (H.264)",
+            tr("MP4 video (H.264)"),
             problem is None,
             problem
             or (
-                "Written by Fission 180 itself, nothing to install: plays in Windows' Media "
-                "Player and Photos, phones, browsers and VLC (at most %d x %d pixels)"
-                % (MAX_MP4_WIDTH, MAX_MP4_HEIGHT)
+                tr(
+                    "Written by Fission 180 itself, nothing to install: plays in Windows' Media "
+                    "Player and Photos, phones, browsers and VLC (at most {width} x {height} pixels)",
+                    width=MAX_MP4_WIDTH,
+                    height=MAX_MP4_HEIGHT,
+                )
             ),
         ),
         (
             "avi",
-            "AVI video (Motion JPEG)",
+            tr("AVI video (Motion JPEG)"),
             True,
-            "Written by Fission 180 itself: plays in VLC, mpv and Windows' players",
+            tr("Written by Fission 180 itself: plays in VLC, mpv and Windows' players"),
         ),
-        ("png", "PNG images (one per frame)", True, "A folder of numbered pictures"),
+        ("png", tr("PNG images (one per frame)"), True, tr("A folder of numbered pictures")),
     ]
 
 
@@ -121,7 +128,7 @@ def default_format():
 def encoder_note():
     if mp4_problem() is None:
         return (
-            "Fission 180 writes the video itself: MP4 (H.264) and AVI need nothing installed."
+            tr("Fission 180 writes the video itself: MP4 (H.264) and AVI need nothing installed.")
         )
     return mp4_problem()
 
@@ -166,36 +173,40 @@ def check(doc, settings):
     names = [n for n in names if animation.duration(doc, n) > 0]
     if not names:
         raise core.AnimationError(
-            "There is nothing to publish: the storyboard has no action yet. Move the playhead "
-            "past 0 and transform or explode a component first."
+            tr("There is nothing to publish: the storyboard has no action yet. Move the playhead "
+            "past 0 and transform or explode a component first.")
         )
     kind = settings.get("format") or default_format()
     if kind not in EXTENSIONS:
-        raise core.AnimationError("Choose a file type.")
+        raise core.AnimationError(tr("Choose a file type."))
     if kind == "mp4" and mp4_problem() is not None:
-        raise core.AnimationError(mp4_problem() + " Choose AVI instead.")
+        raise core.AnimationError(tjoin(" ", [mp4_problem(), tr("Choose AVI instead.")]))
     path = (settings.get("path") or "").strip()
     if not path:
-        raise core.AnimationError("Say where to save the video (Save As).")
+        raise core.AnimationError(tr("Say where to save the video (Save As)."))
     path = os.path.abspath(os.path.expanduser(path))
     if os.path.splitext(path)[1].lower() != "." + EXTENSIONS[kind]:
         # (a .avi name for an MP4: the name follows the type)
         path = video.without_ending(path) + "." + EXTENSIONS[kind]
     folder = os.path.dirname(path)
     if not os.path.isdir(folder):
-        raise core.AnimationError('The folder "%s" does not exist.' % folder)
+        raise core.AnimationError(tr('The folder "{folder}" does not exist.', folder=folder))
     if not os.access(folder, os.W_OK):
-        raise core.AnimationError('The folder "%s" cannot be written to.' % folder)
+        raise core.AnimationError(tr('The folder "{folder}" cannot be written to.', folder=folder))
     fps = int(settings.get("fps") or 24)
     if fps < 1 or fps > 120:
-        raise core.AnimationError("Choose between 1 and 120 frames a second.")
+        raise core.AnimationError(tr("Choose between 1 and 120 frames a second."))
     width, height = video.even(settings.get("width") or 0), video.even(settings.get("height") or 0)
     if width < 16 or height < 16 or width > 8192 or height > 8192:
-        raise core.AnimationError("The video's size must be between 16 and 8192 pixels a side.")
+        raise core.AnimationError(tr("The video's size must be between 16 and 8192 pixels a side."))
     if kind == "mp4" and (width > MAX_MP4_WIDTH or height > MAX_MP4_HEIGHT):
         raise core.AnimationError(
-            "An MP4 can be at most %d x %d pixels (larger ones do not play in Windows' "
-            "players): make it smaller, or choose AVI or PNG." % (MAX_MP4_WIDTH, MAX_MP4_HEIGHT)
+            tr(
+                "An MP4 can be at most {width} x {height} pixels (larger ones do not play in Windows' "
+                "players): make it smaller, or choose AVI or PNG.",
+                width=MAX_MP4_WIDTH,
+                height=MAX_MP4_HEIGHT,
+            )
         )
     return {
         "names": names,
@@ -281,7 +292,7 @@ class Job:
 
     def start(self):
         if self.view is None:
-            raise core.AnimationError("The design's 3D view is not open.")
+            raise core.AnimationError(tr("The design's 3D view is not open."))
         log(
             "publishing %d frames (%s, %d x %d, %d fps) to %s"
             % (
@@ -346,14 +357,14 @@ class Job:
             self.view.saveImage(shot, s["width"], s["height"], "Current")
         image = QtGui.QImage(shot)
         if image.isNull():
-            raise IOError("the 3D view gave no picture for frame %d" % (index + 1))
+            raise IOError(tr("the 3D view gave no picture for frame {number}", number=index + 1))
         if image.width() != s["width"] or image.height() != s["height"]:
             image = image.scaled(
                 s["width"], s["height"], QtCore.Qt.IgnoreAspectRatio, QtCore.Qt.SmoothTransformation
             )
         if s["format"] == "png":
             if not image.save(video.numbered(self.out_folder, index, "png"), "PNG"):
-                raise IOError("frame %d could not be written" % (index + 1))
+                raise IOError(tr("frame {number} could not be written", number=index + 1))
             return
         if s["format"] == "mp4":
             flat = image.convertToFormat(QtGui.QImage.Format_RGB888)
@@ -364,7 +375,7 @@ class Job:
         buffer.open(QtCore.QIODevice.WriteOnly)
         flat = image.convertToFormat(QtGui.QImage.Format_RGB888)
         if not flat.save(buffer, "JPG", JPEG_QUALITY):
-            raise IOError("frame %d could not be made a JPEG" % (index + 1))
+            raise IOError(tr("frame {number} could not be made a JPEG", number=index + 1))
         buffer.close()
         jpeg = bytes(data.data())
         self.writer.add(jpeg)
@@ -443,13 +454,13 @@ def plain_error(exc):
     code = getattr(exc, "errno", None)
     if code in (errno.ENOSPC, getattr(errno, "EDQUOT", -1)):
         return (
-            "The disk is full: free some space, or save the video in another place, and try "
-            "again. Nothing was saved."
+            tr("The disk is full: free some space, or save the video in another place, and try "
+            "again. Nothing was saved.")
         )
     if code in (errno.EACCES, errno.EPERM, errno.EROFS):
-        return "That folder cannot be written to: choose another place to save the video."
+        return tr("That folder cannot be written to: choose another place to save the video.")
     reason = getattr(exc, "strerror", None) or str(exc)
-    return "The video could not be written (%s). Nothing was saved." % reason
+    return tr("The video could not be written ({reason}). Nothing was saved.", reason=reason)
 
 
 def _image_bytes(image):
@@ -468,13 +479,13 @@ def _image_bytes(image):
 def start(doc, settings, on_progress=None, on_finished=None):
     """Start publishing; returns the Job. AnimationError refuses with what to change."""
     if _JOB[0] is not None and not _JOB[0].finished:
-        raise core.AnimationError("A video is being published already: wait for it or cancel it.")
+        raise core.AnimationError(tr("A video is being published already: wait for it or cancel it."))
     job = Job(doc, check(doc, settings), on_progress, on_finished)
     _JOB[0] = job
     try:
         job.start()
     except Exception:
-        job._end(error="could not start", quiet=True)
+        job._end(error=tr("could not start"), quiet=True)
         raise
     return job
 
@@ -496,14 +507,14 @@ def publish(doc, settings):
     returns the path. Needs the design's 3D view (the program's window)."""
     if not App.GuiUp:
         raise core.AnimationError(
-            "Publishing a video needs the program's window: it renders the 3D view."
+            tr("Publishing a video needs the program's window: it renders the 3D view.")
         )
     job = Job(doc, check(doc, settings))
     if job.view is None:
-        job._end(error="no view", quiet=True)
-        raise core.AnimationError("The design's 3D view is not open.")
+        job._end(error=tr("no view"), quiet=True)
+        raise core.AnimationError(tr("The design's 3D view is not open."))
     while not job.finished:
         job._tick()
     if job.error:
-        raise core.AnimationError("The video could not be written: %s" % job.error)
+        raise core.AnimationError(tr("The video could not be written: {error}", error=job.error))
     return job.result

@@ -26,13 +26,23 @@ import traceback
 
 import FreeCAD as App
 
+try:
+    from .i18n import tr
+except Exception:  # (a program of its own: English; manufacture.py knows the translations)
+
+    def tr(text, /, about="", **values):
+        for name, value in values.items():
+            text = text.replace("{%s}" % name, str(value))
+        return text
+
+
 VERSION = 2
 
 
 def _log(text):
     """A line of the engine's own log (the child's output, kept with the job's files)."""
     try:
-        sys.stderr.write("[Fission 180] manufacture engine: %s\n" % text)
+        sys.stderr.write("[Fission 180] manufacture engine: %s\n" % text)  # no-tr
     except Exception:
         pass
 
@@ -184,7 +194,9 @@ class _FittingAdaptive:
         wires = []
         for path in paths:
             points = [App.Vector(p[0], p[1], 0) for p in path]
-            points = [p for i, p in enumerate(points) if i == 0 or (p - points[i - 1]).Length > 1e-6]
+            points = [
+                p for i, p in enumerate(points) if i == 0 or (p - points[i - 1]).Length > 1e-6
+            ]
             if (points[0] - points[-1]).Length > 1e-6:
                 points.append(points[0])
             if len(points) > 3:
@@ -496,10 +508,10 @@ class Engine:
         obj.ToolNumber = int(spec.get("number", 1))
         obj.SpindleSpeed = float(spec.get("spindle", 10000.0))
         obj.SpindleDir = spec.get("spindle_dir") or "Forward"
-        obj.HorizFeed = "%.6f mm/min" % float(spec.get("hfeed", 600.0))
-        obj.VertFeed = "%.6f mm/min" % float(spec.get("vfeed", 200.0))
-        obj.HorizRapid = "%.6f mm/min" % float(spec.get("rapid", 5000.0))
-        obj.VertRapid = "%.6f mm/min" % float(spec.get("rapid", 5000.0))
+        obj.HorizFeed = "%.6f mm/min" % float(spec.get("hfeed", 600.0))  # no-tr
+        obj.VertFeed = "%.6f mm/min" % float(spec.get("vfeed", 200.0))  # no-tr
+        obj.HorizRapid = "%.6f mm/min" % float(spec.get("rapid", 5000.0))  # no-tr
+        obj.VertRapid = "%.6f mm/min" % float(spec.get("rapid", 5000.0))  # no-tr
         self.job.Proxy.addToolController(obj)
         self.controllers[key] = obj
         return obj
@@ -515,7 +527,7 @@ class Engine:
             for sub in subs:
                 for prefix, n in count.items():
                     if sub.startswith(prefix) and int(sub[len(prefix) :]) > n:
-                        raise ValueError("%s is not on the model any more" % sub)
+                        raise ValueError(tr("{pick} is not on the model any more", pick=sub))
             base.append((clone, tuple(subs)))
         for name in part.get("areas") or []:
             # (a flat area or curves Fission 180 made for this toolpath: manufacture_regions)
@@ -557,12 +569,14 @@ class Engine:
             try:
                 obj.Proxy.generateTags(obj, count)
             except Exception as exc:
-                raise ValueError("the tabs could not be placed on this contour (%s)" % exc)
+                raise ValueError(
+                    tr("the tabs could not be placed on this contour ({error})", error=exc)
+                )
             return obj
         if module == "LeadInOut":
             import Path.Dressup.Gui.LeadInOut as Mod
         else:
-            raise ValueError("unknown dress-up %s" % module)
+            raise ValueError("unknown dress-up %s" % module)  # no-tr
         obj = self.doc.addObject("Path::FeaturePython", "Dressup" + module)
         proxy = Mod.ObjectDressup(obj)
         obj.Base = base_op
@@ -593,19 +607,26 @@ class Engine:
                     best = (distance, pairs[0][0])
             if best is None or best[0] > reach:
                 raise ValueError(
-                    "tab position %d is not on this contour (it is %.1f mm from the toolpath): "
-                    "click on the contour's edge" % (number, best[0] if best else 0.0)
+                    tr(
+                        "tab position {number} is not on this contour (it is {distance} mm from the toolpath): "
+                        "click on the contour's edge",
+                        number=number,
+                        distance="%.1f" % (best[0] if best else 0.0),
+                    )
                 )
             positions.append(App.Vector(best[1].x, best[1].y, data.minZ))
         if not positions:
-            raise ValueError("no tab position was given")
+            raise ValueError(tr("no tab position was given"))
         obj.Positions = positions
         obj.Disabled = []
         self.doc.recompute()
         if len(obj.Disabled):
             raise ValueError(
-                "%d of the tabs overlap another tab or the start of the cut: put them "
-                "further apart" % len(obj.Disabled)
+                tr(
+                    "{count} of the tabs overlap another tab or the start of the cut: put them "
+                    "further apart",
+                    count=len(obj.Disabled),
+                )
             )
 
     def _vcarve(self, part):
@@ -680,7 +701,7 @@ class Engine:
                 self.doc.recompute()
             state = list(getattr(final, "State", []))
             if "Invalid" in state or "Invalid" in list(getattr(op, "State", [])):
-                raise ValueError("FreeCAD's CAM could not compute it")
+                raise ValueError(tr("FreeCAD's CAM could not compute it"))
             path = final.Path
         finally:
             if put_back is not None:
@@ -733,7 +754,10 @@ class Engine:
                 words = commands[i].Parameters
                 if "X" not in words and "Y" not in words:
                     continue
-                if abs(words.get("X", old[0]) - old[0]) + abs(words.get("Y", old[1]) - old[1]) > 1e-6:
+                if (
+                    abs(words.get("X", old[0]) - old[0]) + abs(words.get("Y", old[1]) - old[1])
+                    > 1e-6
+                ):
                     break  # (away from it)
                 commands[i] = Path.Command(commands[i].Name, dict(words, X=new[0], Y=new[1]))
         out, done = [], 0
@@ -850,7 +874,7 @@ class Engine:
                         )
                 out["gcode"] = "\n".join(c.strip("\n") for c in chunks if c.strip())
                 if not out["gcode"]:
-                    raise ValueError("no toolpath came out for this selection")
+                    raise ValueError(tr("no toolpath came out for this selection"))
         except Exception as exc:
             text = str(exc).strip() or exc.__class__.__name__
             out["error"] = text
@@ -895,7 +919,9 @@ class Engine:
                 _fresh_fixtures()
                 processor = PostProcessorFactory.get_post_processor(job, spec["post"])
                 if processor is None:
-                    raise ValueError("FreeCAD has no post processor named %s" % spec["post"])
+                    raise ValueError(
+                        tr("FreeCAD has no post processor named {post}", post=spec["post"])
+                    )
                 sections = processor.export()
                 text = ""
                 for _name, gcode in sections or []:
@@ -905,14 +931,15 @@ class Engine:
                     with open(target, "r", encoding="utf-8", errors="replace") as handle:
                         text = handle.read()
                 if not text.strip():
-                    raise ValueError("the post processor wrote nothing")
+                    raise ValueError(tr("the post processor wrote nothing"))
                 out["gcode"] = text
         except SystemExit:
             # (a post that does not take one of its arguments stops with argparse's usage
             # message and SystemExit: run in Fission 180's own process that ended the program)
-            out["error"] = "FreeCAD's %s post processor refused its options (%s)." % (
-                spec.get("post"),
-                spec.get("args") or "",
+            out["error"] = tr(
+                "FreeCAD's {post} post processor refused its options ({options}).",
+                post=spec.get("post"),
+                options=spec.get("args") or "",
             )
             out["trace"] = traceback.format_exc()[-1500:]
         except Exception as exc:
@@ -1068,7 +1095,7 @@ def _progress(folder, done, total):
 def main():
     folder = os.environ.get("FISSION180_CAM_JOB")
     if not folder or not os.path.isdir(folder):
-        sys.stderr.write("[Fission 180] manufacture engine: no job folder\n")
+        sys.stderr.write("[Fission 180] manufacture engine: no job folder\n")  # no-tr
         os._exit(2)
     code = 0
     try:

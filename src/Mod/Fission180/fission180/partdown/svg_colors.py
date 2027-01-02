@@ -3,7 +3,9 @@
 
 import colorsys
 import re
+from ..i18n import tr
 
+# no-tr: begin
 _NAMES = """
 aliceblue f0f8ff antiquewhite faebd7 aqua 00ffff aquamarine 7fffd4 azure f0ffff beige f5f5dc bisque ffe4c4 black 000000
 blanchedalmond ffebcd blue 0000ff blueviolet 8a2be2 brown a52a2a burlywood deb887 cadetblue 5f9ea0 chartreuse 7fff00
@@ -29,9 +31,10 @@ silver c0c0c0 skyblue 87ceeb slateblue 6a5acd slategray 708090 slategrey 708090 
 steelblue 4682b4 tan d2b48c teal 008080 thistle d8bfd8 tomato ff6347 turquoise 40e0d0 violet ee82ee wheat f5deb3
 white ffffff whitesmoke f5f5f5 yellow ffff00 yellowgreen 9acd32
 """.split()
+# no-tr: end
 NAMES = {name: "#" + value for name, value in zip(_NAMES[::2], _NAMES[1::2])}
 WHITE = "#ffffff"
-MIXED = "a gradient or a pattern"
+MIXED = tr("a gradient or a pattern")
 
 _HEX = re.compile(r"#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$")
 _CALL = re.compile(r"(rgb|rgba|hsl|hsla)\(([^()]*)\)$")

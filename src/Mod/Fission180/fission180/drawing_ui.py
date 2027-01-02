@@ -29,6 +29,7 @@ from . import (
     drawing_tools,
     log,
     os_files,
+    sheet_letters,
     taskui,
     ui_icon_path,
     warn,
@@ -37,6 +38,7 @@ from . import drawing_core as core
 from .compat import QtCore, QtGui, QtWidgets
 from .number_box import NumberBox
 from . import typed_number
+from .i18n import tjoin, tr, trn
 
 PAGE_VIEW = "TechDrawGui::MDIViewPage"
 MOUSE_PICK_PIXELS = 8  # how near (screen pixels) a click must be to an edge to pick it
@@ -257,6 +259,9 @@ def load_techdraw():
     try:
         import TechDrawGui  # noqa: F401
 
+        from . import i18n_freecad
+
+        i18n_freecad.keep_safely()  # (it brought its own German names for a page and its views)
         return True
     except Exception as exc:
         warn("TechDraw could not be loaded: %s" % exc)
@@ -376,6 +381,7 @@ def _click_focus_only(gv):
 # ------------------------------------------------------------------ drawing mode
 def enable():
     """Called when the Fission 180 interface turns on."""
+    sheet_letters.start()
     area = _area()
     if area is not None and not STATE["connected"]:
         area.subWindowActivated.connect(_window_changed)
@@ -1581,7 +1587,7 @@ def _combo(items, current=None, editable=False):
 class DrawingPanel(taskui.Panel):
     """A drawing command's dialog: one undo step; the sheet's clicks come here."""
 
-    title = "Drawing"
+    title = tr("Drawing")
     icon = "dw_base_view"
     DESIGN_UNIT_TEXTS = False  # (a sheet has units of its own)
     last = None
@@ -1772,7 +1778,7 @@ def _need_page():
     page = active_page()
     if page is None:
         commands.tell(
-            "Open a drawing first: File > New Drawing, or double-click one in the browser."
+            tr("Open a drawing first: File > New Drawing, or double-click one in the browser.")
         )
     return page
 
@@ -1786,7 +1792,7 @@ def _start(panel_class, *args):
     return _open_panel(lambda: panel_class(page, *args), panel_class.__name__)
 
 
-def _open_panel(make, name="drawing command"):
+def _open_panel(make, name="drawing command"):  # no-tr
     """Make a drawing dialog and show it; one that refuses to start (a DrawingError: "make
     the parts list first") says why next to the mouse and leaves nothing behind."""
     before = _sheet_handler()
@@ -1835,13 +1841,13 @@ def _single_base(page):
 class CreateDrawingPanel(taskui.Panel):
     """Fusion's Create Drawing dialog (File > New Drawing > From Design)."""
 
-    title = "Create Drawing"
+    title = tr("Create Drawing")
     icon = "dw_new"
     DESIGN_UNIT_TEXTS = False  # (sheet sizes)
     last = None
 
     def __init__(self, doc, preselect=None, storyboard=None):
-        super().__init__(doc, "New Drawing")
+        super().__init__(doc, tr("New Drawing"))
         type(self).last = self
         # preselect: the bodies of the component the command was started on (the browser's
         # right-click > Create Drawing). Fusion: "The Contents setting is automatically set
@@ -1851,7 +1857,7 @@ class CreateDrawingPanel(taskui.Panel):
         start = drawing_settings.new_defaults()  # (what a person keeps for new drawings)
         standard = start.get("standard") or core.default_standard(units)
         self.reference = QtWidgets.QLabel(doc.Label)
-        self.layout.addRow("Design", self.reference)
+        self.layout.addRow(tr("Design"), self.reference)
         # Fusion's New Drawing > From Animation: the drawing shows a storyboard's end
         boards = drawing_exploded.storyboards(doc)
         self.representation = _combo(
@@ -1859,14 +1865,14 @@ class CreateDrawingPanel(taskui.Panel):
         )
         self.representation.setObjectName("Fission180DrawingRepresentation")
         if boards:
-            self.layout.addRow("Representation", self.representation)
+            self.layout.addRow(tr("Representation"), self.representation)
         # Fusion: Create Drawing of a configured design picks the configuration
         self.configuration = _configuration_combo(doc, "")
         if self.configuration.count() > 1:
-            self.layout.addRow("Configuration", self.configuration)
-        self.contents = _combo(["Full Assembly", "Visible Only", "Select"])
+            self.layout.addRow(tr("Configuration"), self.configuration)
+        self.contents = _combo([tr("Full Assembly"), tr("Visible Only"), tr("Select")])
         self.contents.setObjectName("Fission180DrawingContents")
-        self.layout.addRow("Contents", self.contents)
+        self.layout.addRow(tr("Contents"), self.contents)
         self.bodies = QtWidgets.QListWidget()
         self.bodies.setObjectName("Fission180DrawingBodies")
         self.bodies.setMaximumHeight(110)
@@ -1879,7 +1885,7 @@ class CreateDrawingPanel(taskui.Panel):
             self.bodies.addItem(item)
         for flat in _flat_patterns(doc):
             # Fusion: a sheet metal part's flat pattern can be drawn instead (sm-flat)
-            item = QtWidgets.QListWidgetItem("Flat Pattern / %s" % _body_caption(flat.Body))
+            item = QtWidgets.QListWidgetItem(tr("Flat Pattern / {body}", body=_body_caption(flat.Body)))
             item.setData(QtCore.Qt.UserRole, flat.Name)
             item.setFlags(item.flags() | QtCore.Qt.ItemIsUserCheckable)
             item.setCheckState(QtCore.Qt.Unchecked)
@@ -1889,22 +1895,22 @@ class CreateDrawingPanel(taskui.Panel):
         from . import drawing_templates
 
         self.template = _combo(drawing_templates.choices())
-        self.layout.addRow("Template", self.template)
+        self.layout.addRow(tr("Template"), self.template)
         self.standard = _combo(core.STANDARDS, standard)
-        self.layout.addRow("Standard", self.standard)
+        self.layout.addRow(tr("Standard", about="a norm, like ISO or ASME"), self.standard)
         self.units = _combo(core.UNITS, units)
-        self.layout.addRow("Units", self.units)
+        self.layout.addRow(tr("Units"), self.units)
         self.sheet = _combo(
             core.sheet_names(standard), start.get("sheet") or core.DEFAULT_SHEET[standard]
         )
-        self.layout.addRow("Sheet Size", self.sheet)
+        self.layout.addRow(tr("Sheet Size"), self.sheet)
         self.projection = _combo(
-            ["By the standard"] + list(drawing_settings.PROJECTIONS), start["projection"] or None
+            [tr("By the standard")] + list(drawing_settings.PROJECTIONS), start["projection"] or None
         )
         self.projection.setObjectName("Fission180DrawingProjection")
-        self.layout.addRow("Projection", self.projection)
-        self.views = _combo(["Manual (place the base view)", "Automatic (base, projected, iso)"])
-        self.layout.addRow("Views", self.views)
+        self.layout.addRow(tr("Projection"), self.projection)
+        self.views = _combo([tr("Manual (place the base view)"), tr("Automatic (base, projected, iso)")])
+        self.layout.addRow(tr("Views"), self.views)
         self.contents.currentTextChanged.connect(self._contents_changed)
         self.standard.currentTextChanged.connect(self._standard_changed)
         self.finish_layout()
@@ -1914,9 +1920,9 @@ class CreateDrawingPanel(taskui.Panel):
         if wanted:
             self.contents.setCurrentText("Select")
 
-    def _contents_changed(self, text):
+    def _contents_changed(self, *_args):
         try:
-            self.bodies.setVisible(text == "Select")
+            self.bodies.setVisible(self.contents.currentText() == "Select")
         except RuntimeError:
             pass
 
@@ -1998,7 +2004,7 @@ def _configuration_combo(doc, chosen):
 
     combo = QtWidgets.QComboBox()
     combo.setObjectName("Fission180DrawingConfiguration")
-    combo.addItem("Active (follows the design)", "")
+    combo.addItem(tr("Active (follows the design)"), "")
     try:
         for row_id, name in drawing_configuration.choices(doc):
             combo.addItem(name, row_id)
@@ -2056,7 +2062,7 @@ def start_base_view(page, flat=None):
     shown = drawing._get(page, "Fission180Storyboard", "") or None
     if shown is None and drawing.alive(flat):
         shown = flat.Label
-    return _open_panel(lambda: BaseViewPanel(page, None, shown), "base view")
+    return _open_panel(lambda: BaseViewPanel(page, None, shown), "base view")  # no-tr
 
 
 def automatic_views(page):
@@ -2066,7 +2072,7 @@ def automatic_views(page):
     sources = [s for s in page.Fission180Sources if drawing.alive(s)]
     if not sources:
         return None
-    doc.openTransaction("Automatic Views")
+    doc.openTransaction(tr("Automatic Views"))
     try:
         # the scale and the places at which the four views do not touch (they were laid
         # out as if the isometric view were as small as the part's depth, and the kind of
@@ -2083,14 +2089,14 @@ def automatic_views(page):
         taskui._end_transaction(doc, abort=True)
         warn("automatic views: %s" % exc)
         commands.tell(
-            "The automatic views could not be made (%s). Place them yourself: "
-            "CREATE > Base View, then Projected View." % exc
+            tr("The automatic views could not be made ({error}). Place them yourself: "
+            "CREATE > Base View, then Projected View.", error=str(exc))
         )
         return None
     if not getattr(page, "Fission180AutoFits", True):
         commands.tell(
-            "The design is too big for this sheet even at the smallest scale: the views "
-            "overlap. Choose a bigger sheet, or scale the base view down (double-click it)."
+            tr("The design is too big for this sheet even at the smallest scale: the views "
+            "overlap. Choose a bigger sheet, or scale the base view down (double-click it).")
         )
     _later(refresh_drawings, doc.Name, ms=100)
     return base
@@ -2101,17 +2107,17 @@ class BaseViewPanel(DrawingPanel):
     """Fusion's Base View: the view follows the mouse until a click places it; the
     Orientation, Style, Scale and Tangent Edges change it live."""
 
-    title = "Base View"
+    title = tr("Base View")
     icon = "dw_base_view"
 
     def __init__(self, page, view=None, representation=None):
-        super().__init__(page, "Base View" if view is None else "Edit View")
+        super().__init__(page, tr("Base View") if view is None else tr("Edit View"))
         self.editing = view is not None
         sources = [s for s in getattr(page, "Fission180Sources", []) if drawing.alive(s)]
         if not sources:
             sources = drawing.design_bodies(page.Document)
         if not sources:
-            raise drawing.DrawingError("The design has no solid bodies to draw.")
+            raise drawing.DrawingError(tr("The design has no solid bodies to draw."))
         self.placed = self.editing
         if view is None:
             x0, y0, x1, y1 = core.drawing_area(
@@ -2144,7 +2150,7 @@ class BaseViewPanel(DrawingPanel):
         self.representation = _combo(names, shown or None)
         self.representation.setObjectName("Fission180DrawingRepresentation")
         if boards or self.flats:
-            self.layout.addRow("Representation", self.representation)
+            self.layout.addRow(tr("Representation"), self.representation)
         # a view of a configured design: any of its configurations (Fusion's Switch
         # Configuration on a view)
         from . import drawing_configuration
@@ -2154,19 +2160,19 @@ class BaseViewPanel(DrawingPanel):
             chosen = drawing._get(page, "Fission180Configuration", "")
         self.configuration = _configuration_combo(page.Document, "" if not self.editing else chosen)
         if self.configuration.count() > 1:
-            self.layout.addRow("Configuration", self.configuration)
+            self.layout.addRow(tr("Configuration"), self.configuration)
         # Fusion's Switch Configuration > Scope: this view (with the ones projected from it) or
         # every view of the drawing
-        self.scope = _combo(["View Set", "Drawing"])
+        self.scope = _combo([tr("View Set"), tr("Drawing")])
         self.scope.setObjectName("Fission180DrawingConfigurationScope")
         if self.configuration.count() > 1 and self.editing:
-            self.layout.addRow("Scope", self.scope)
+            self.layout.addRow(tr("Scope"), self.scope)
         self.configuration.currentIndexChanged.connect(lambda *_: self._configuration())
         self.scope.currentIndexChanged.connect(lambda *_: self._configuration())
-        self.layout.addRow("Orientation", self.orientation)
-        self.layout.addRow("Style", self.style)
-        self.layout.addRow("Scale", self.scale)
-        self.layout.addRow("Tangent Edges", self.tangent)
+        self.layout.addRow(tr("Orientation"), self.orientation)
+        self.layout.addRow(tr("Style"), self.style)
+        self.layout.addRow(tr("Scale", about="of a drawing, like 1:2"), self.scale)
+        self.layout.addRow(tr("Tangent Edges"), self.tangent)
         self.show_label = _label_rows(self, view)
         self.auto_boxes = _auto_mark_rows(self, view)
         self.representation.currentTextChanged.connect(self._representation)
@@ -2176,17 +2182,17 @@ class BaseViewPanel(DrawingPanel):
         self.scale.currentTextChanged.connect(self._scale)
         self.finish_layout()
         self.say(
-            "Change the options, then OK."
+            tr("Change the options, then OK.")
             if self.placed
-            else "Move the view where you want it and click to place it."
+            else tr("Move the view where you want it and click to place it.")
         )
         if representation and not self.editing:
             if representation in boards or representation in self.flats:
                 self.representation.setCurrentText(representation)  # (-> _representation)
             else:
                 self.message.setText(
-                    'The design has no storyboard named "%s": the view shows the design '
-                    "as it is." % representation
+                    tr('The design has no storyboard named "{storyboard}": the view shows the design '
+                    "as it is.", storyboard=representation)
                 )
         elif chosen and not self.editing:
             self.configuration.setCurrentIndex(max(0, self.configuration.findData(chosen)))
@@ -2195,12 +2201,13 @@ class BaseViewPanel(DrawingPanel):
     def target_view(self):
         return self.view
 
-    def _representation(self, text):
+    def _representation(self, *_args):
         """Model or a storyboard: the view (and the views projected from it) show the
         design as it is, or the storyboard's end. A new view takes the scale its parts
         then fit the sheet at (an exploded assembly is bigger)."""
         if self._closed:
             return
+        text = self.representation.currentText()
         try:
             changed = self._flat_or_folded(text)
             if text not in self.flats:
@@ -2209,7 +2216,7 @@ class BaseViewPanel(DrawingPanel):
             self.message.setText(str(exc))
             return
         except Exception as exc:
-            self.message.setText("The storyboard could not be shown: %s" % exc)
+            self.message.setText(tr("The storyboard could not be shown: {error}", error=str(exc)))
             warn("representation: %s" % exc)
             return
         if changed:  # (a storyboard shows the design as it is, not one configuration)
@@ -2260,7 +2267,7 @@ class BaseViewPanel(DrawingPanel):
             self.configuration.blockSignals(False)
             return
         except Exception as exc:
-            self.message.setText("The configuration could not be shown: %s" % exc)
+            self.message.setText(tr("The configuration could not be shown: {error}", error=str(exc)))
             warn("drawing of a configuration: %s" % exc)
             return
         if changed:
@@ -2281,9 +2288,9 @@ class BaseViewPanel(DrawingPanel):
             self.scale.blockSignals(False)
         self.schedule()
 
-    def _orientation(self, text):
+    def _orientation(self, *_args):
         if not self._closed:
-            drawing.set_base_orientation(self.view, text)
+            drawing.set_base_orientation(self.view, self.orientation.currentText())
             self.schedule()
 
     def _style(self, _text=None):
@@ -2296,7 +2303,7 @@ class BaseViewPanel(DrawingPanel):
             return
         value = core.parse_scale(text)
         if value is None:
-            self.message.setText("Type a scale like 1:2 or 2:1.")
+            self.message.setText(tr("Type a scale like 1:2 or 2:1."))
             return
         self.message.setText("")
         drawing.set_scale(self.view, value)
@@ -2312,7 +2319,7 @@ class BaseViewPanel(DrawingPanel):
             self.view.X = point[0]
             self.view.Y = point[1]
             self.placed = True
-            self.say("Change the options, then OK.")
+            self.say(tr("Change the options, then OK."))
         return True
 
 
@@ -2321,16 +2328,16 @@ class ProjectedPanel(DrawingPanel):
     """Fusion's Projected View: click the parent view, move round it and click to place a
     view in that direction; several in a row; Enter, Esc or OK ends."""
 
-    title = "Projected View"
+    title = tr("Projected View")
     icon = "dw_projected_view"
 
     def __init__(self, page):
-        super().__init__(page, "Projected View")
+        super().__init__(page, tr("Projected View"))
         self.parent = None
         self.preview = None
         self.placed = []
         if not drawing.base_views(page):
-            raise drawing.DrawingError("Place a base view first (CREATE > Base View).")
+            raise drawing.DrawingError(tr("Place a base view first (CREATE > Base View)."))
         self.finish_layout()
         # Fusion: the parent view is clicked first (one that is already selected counts).
         # While the only base view was the parent by itself, a look-alike preview followed
@@ -2340,17 +2347,17 @@ class ProjectedPanel(DrawingPanel):
         if len(preselected) == 1:
             self._use(preselected[0])
         else:
-            self.say("Click the view to project from.")
+            self.say(tr("Click the view to project from."))
 
     def _use(self, view):
         self.parent = view
-        self.say("Move round the view and click to place a projected view; Enter or Esc when done.")
+        self.say(tr("Move round the view and click to place a projected view; Enter or Esc when done."))
 
     def on_press(self, point, event):
         if self.parent is None:
             view = view_at(self.page, point, (drawing.PART_VIEW,))
             if view is None:
-                self.message.setText("Click a base or projected view.")
+                self.message.setText(tr("Click a base or projected view."))
                 return True
             self.message.setText("")
             self._use(view)
@@ -2362,11 +2369,11 @@ class ProjectedPanel(DrawingPanel):
             self.placed.append(self.preview)
             self.preview = None
             self.message.setText("")
-            self.say("Placed. Click to place another one; Enter or Esc when done.")
+            self.say(tr("Placed. Click to place another one; Enter or Esc when done."))
         elif not self.message.text():
             self.message.setText(
-                "Move off the view to the side (or the corner) the new view should stand "
-                "on, then click."
+                tr("Move off the view to the side (or the corner) the new view should stand "
+                "on, then click.")
             )
         return True
 
@@ -2390,8 +2397,8 @@ class ProjectedPanel(DrawingPanel):
             self._drop_preview()
             # (never silently nothing: say why no view follows the mouse here)
             self.message.setText(
-                "This view already has a %s view. Move to another side or to a corner (an "
-                "isometric view)." % drawing._kind_label(kind)
+                tr("This view already has a {side} view. Move to another side or to a corner (an "
+                "isometric view).", side=drawing._kind_label(kind))
             )
             return
         self.message.setText("")
@@ -2436,19 +2443,19 @@ class AuxiliaryPanel(DrawingPanel):
     side to look from (the view follows, lined up with its parent square to the edge),
     click to place it; OK."""
 
-    title = "Auxiliary View"
+    title = tr("Auxiliary View")
     icon = "dw_projected_view"
 
     def __init__(self, page):
-        super().__init__(page, "Auxiliary View")
+        super().__init__(page, tr("Auxiliary View"))
         self.parent = None
         self.line = None
         self.preview = None
         self.placed = None
         if not drawing.base_views(page):
-            raise drawing.DrawingError("Place a base view first (CREATE > Base View).")
+            raise drawing.DrawingError(tr("Place a base view first (CREATE > Base View)."))
         self.finish_layout()
-        self.say("Click a straight edge of a view: the new view looks square to it.")
+        self.say(tr("Click a straight edge of a view: the new view looks square to it."))
 
     def on_press(self, point, event):
         if self.placed is not None:
@@ -2464,26 +2471,26 @@ class AuxiliaryPanel(DrawingPanel):
             )
             info = drawing.edge_info(view, name) if view is not None and name else None
             if info is None or info["kind"] != "line":
-                self.message.setText("Click a straight edge of a view.")
+                self.message.setText(tr("Click a straight edge of a view."))
                 return True
             if drawing.is_isometric(view):
                 self.message.setText(
-                    "Pick an edge of a view seen square (an isometric view's edges are "
-                    "foreshortened)."
+                    tr("Pick an edge of a view seen square (an isometric view's edges are "
+                    "foreshortened).")
                 )
                 return True
             self.message.setText("")
             self.parent, self.line = view, (info["p1"], info["p2"])
-            self.say("Move away from the edge to the side to look from, then click.")
+            self.say(tr("Move away from the edge to the side to look from, then click."))
             return True
         self.on_move(point, event)  # (a click with no move before it)
         if self.preview is None:
             if not self.message.text():
-                self.message.setText("Move off the edge to the side to look from, then click.")
+                self.message.setText(tr("Move off the edge to the side to look from, then click."))
             return True
         self.placed, self.preview = self.preview, None
         self.message.setText("")
-        self.say("Placed. Change Style or Scale later by double-clicking the view; OK.")
+        self.say(tr("Placed. Change Style or Scale later by double-clicking the view; OK."))
         return True
 
     def _side(self, point):
@@ -2539,7 +2546,7 @@ class AuxiliaryPanel(DrawingPanel):
     def accept(self):
         if self.placed is None:
             self._drop_preview()
-            self.message.setText("Click a straight edge, then click where the view goes.")
+            self.message.setText(tr("Click a straight edge, then click where the view goes."))
             return False
         return super().accept()
 
@@ -2548,16 +2555,27 @@ class AuxiliaryPanel(DrawingPanel):
 PLACE_ZONE = 12.0  # mm beyond the parent view's box: a click there places the section
 
 
+def _section_kind(section):
+    """What kind of cut a section view is, for the dialog."""
+    kind = drawing.section_kind_of(section)
+    return {
+        "Full": tr("Full", about="section view"),
+        "Half": tr("Half", about="section view"),
+        "Offset": tr("Offset", about="section view"),
+        "Aligned": tr("Aligned", about="section view"),
+    }.get(kind, kind)
+
+
 class SectionPanel(DrawingPanel):
     """Fusion's Section View: click the view, the cut line's points (more than two make
     a half, offset or aligned section), Enter (or move well away from the view), then
     place the section view on either side (it moves lined up with its parent)."""
 
-    title = "Section View"
+    title = tr("Section View")
     icon = "dw_section_view"
 
     def __init__(self, page, section=None):
-        super().__init__(page, "Section View" if section is None else "Edit View")
+        super().__init__(page, tr("Section View") if section is None else tr("Edit View"))
         self.parent = None
         self.points = []
         self.line_done = False
@@ -2567,7 +2585,7 @@ class SectionPanel(DrawingPanel):
         self.label = QtWidgets.QLineEdit(section.SectionSymbol if section is not None else "")
         self.label.setObjectName("Fission180DrawingLabel")
         self.kind = QtWidgets.QLabel(
-            drawing.section_kind_of(section) if section is not None else ""
+            _section_kind(section) if section is not None else ""
         )
         self.kind.setObjectName("Fission180SectionKind")
         self.scale = _combo(
@@ -2576,7 +2594,7 @@ class SectionPanel(DrawingPanel):
             True,
         )
         self.style = _combo(
-            core.STYLES, drawing.style_of(section) if section is not None else "Visible Edges"
+            core.STYLES, drawing.style_of(section) if section is not None else core.STYLES[0]
         )
         self.style.setObjectName("Fission180DrawingStyle")
         mode, value = drawing.section_depth(section) if section is not None else ("Full", 10.0)
@@ -2584,20 +2602,20 @@ class SectionPanel(DrawingPanel):
         self.depth.setObjectName("Fission180SectionDepth")
         self.distance = QtWidgets.QLineEdit(units_text(value or 10.0, page))
         self.distance.setObjectName("Fission180SectionDistance")
-        self.hatch = QtWidgets.QCheckBox("Hatch the cut faces")
+        self.hatch = QtWidgets.QCheckBox(tr("Hatch the cut faces"))
         self.hatch.setChecked(section is None or drawing_cut.hatched(section))
-        self.layout.addRow("Label", self.label)
-        self.layout.addRow("Type", self.kind)
-        self.layout.addRow("Scale", self.scale)
-        self.layout.addRow("Style", self.style)
-        self.layout.addRow("Section Depth", self.depth)
-        self.layout.addRow("Distance (%s)" % unit_of(page), self.distance)
+        self.layout.addRow(tr("Label", about="the text at a view"), self.label)
+        self.layout.addRow(tr("Type"), self.kind)
+        self.layout.addRow(tr("Scale", about="of a drawing, like 1:2"), self.scale)
+        self.layout.addRow(tr("Style"), self.style)
+        self.layout.addRow(tr("Section Depth"), self.depth)
+        self.layout.addRow(tr("Distance ({unit})", unit=unit_of(page)), self.distance)
         self.layout.addRow(self.hatch)
         self.cut_list = QtWidgets.QListWidget()  # Fusion's Objects to Cut
         self.cut_list.setObjectName("Fission180ObjectsToCut")
-        self.cut_list.setToolTip("Parts without a tick are drawn whole (screws, pins, shafts)")
+        self.cut_list.setToolTip(tr("Parts without a tick are drawn whole (screws, pins, shafts)"))
         self.cut_list.setMaximumHeight(110)
-        self.layout.addRow("Objects to Cut", self.cut_list)
+        self.layout.addRow(tr("Objects to Cut"), self.cut_list)
         self.cut_list.itemChanged.connect(self._cut_changed)
         self._cut_rows()
         self.show_label = _label_rows(self, section, with_text=False)
@@ -2611,13 +2629,13 @@ class SectionPanel(DrawingPanel):
         self._depth_rows()
         self.finish_layout()
         if section is not None:
-            self.say("Change the options, then OK.")
+            self.say(tr("Change the options, then OK."))
         else:
             preselected = _selected_views(page)
             if len(preselected) == 1:
                 self._parent(preselected[0])
             else:
-                self.say("Click the view to cut.")
+                self.say(tr("Click the view to cut."))
 
     def target_view(self):
         return self.section
@@ -2630,11 +2648,11 @@ class SectionPanel(DrawingPanel):
 
     def _parent(self, view):
         if view.TypeId == drawing.DETAIL:
-            self.message.setText("Pick a base, projected or section view (not a detail view).")
+            self.message.setText(tr("Pick a base, projected or section view (not a detail view)."))
             return
         self.parent = view
         self.message.setText("")
-        self.say("Click where the cut line starts (it snaps to points, centres and middles).")
+        self.say(tr("Click where the cut line starts (it snaps to points, centres and middles)."))
 
     def _far_out(self, point):
         """The mouse is well away from the parent view: where a section view goes."""
@@ -2648,7 +2666,7 @@ class SectionPanel(DrawingPanel):
         if self.parent is None:
             view = view_at(self.page, point)
             if view is None:
-                self.message.setText("Click on a view.")
+                self.message.setText(tr("Click on a view."))
                 return True
             self._parent(view)
             return True
@@ -2667,16 +2685,16 @@ class SectionPanel(DrawingPanel):
                     if len(self.points) >= 2:
                         self._finish_line()  # a click on the last point again ends the line
                         return True
-                    self.message.setText("Click a second point away from the first one.")
+                    self.message.setText(tr("Click a second point away from the first one."))
                     return True
             self.points.append(local)
             self.message.setText("")
             if len(self.points) == 1:
-                self.say("Click where the cut line ends.")
+                self.say(tr("Click where the cut line ends."))
             else:
                 self.say(
-                    "Click more points to bend the line, or Enter (or move away from the view) "
-                    "and click to place the section view."
+                    tr("Click more points to bend the line, or Enter (or move away from the view) "
+                    "and click to place the section view.")
                 )
             self._draw_line(None)
             return True
@@ -2686,22 +2704,22 @@ class SectionPanel(DrawingPanel):
         if self.section is not None:
             self.placed = True
             self.clear_overlay()
-            self.say("Change the options, then OK.")
+            self.say(tr("Change the options, then OK."))
         return True
 
     def _finish_line(self):
         if len(self.points) < 2:
-            self.message.setText("Click at least two points for the cut line.")
+            self.message.setText(tr("Click at least two points for the cut line."))
             return False
         kind = core.section_kind(self.points)
         if kind is None:
-            self.message.setText("Two points of the cut line are the same: click again.")
+            self.message.setText(tr("Two points of the cut line are the same: click again."))
             self.points = self.points[:1]
             return False
         self.line_done = True
         self.kind.setText(kind)
         self.clear_overlay()
-        self.say("Move to the side the section view goes and click to place it.")
+        self.say(tr("Move to the side the section view goes and click to place it."))
         return True
 
     def _draw_line(self, mouse_local):
@@ -2795,7 +2813,7 @@ class SectionPanel(DrawingPanel):
         self.scale.blockSignals(True)
         self.scale.setEditText(core.format_scale(drawing.scale_of(self.section)))
         self.scale.blockSignals(False)
-        self.kind.setText(drawing.section_kind_of(self.section))
+        self.kind.setText(_section_kind(self.section))
 
     def _drop(self):
         if self.section is not None and drawing.alive(self.section):
@@ -2826,7 +2844,7 @@ class SectionPanel(DrawingPanel):
         owner = drawing.label_owner(self.page, text, but=self.section)
         if owner:
             # (two views of one drawing with one letter: which A-A is meant?)
-            self.message.setText("%s already has the letter %s: choose another." % (owner, text))
+            self.message.setText(tr("{view} already has the letter {letter}: choose another.", view=owner, letter=text))
             return
         self.message.setText("")
         self.section.SectionSymbol = text
@@ -2841,10 +2859,10 @@ class SectionPanel(DrawingPanel):
         drawing.set_scale(self.section, value)
         self.schedule()
 
-    def _style(self, text):
+    def _style(self, *_args):
         if self.section is None or self._closed:
             return
-        drawing.set_view_style(self.section, text)
+        drawing.set_view_style(self.section, self.style.currentText())
         self.schedule()
 
     def _depth_value(self):
@@ -2862,7 +2880,7 @@ class SectionPanel(DrawingPanel):
         except ValueError as exc:
             if "can mean" in str(exc):
                 return str(exc)
-        return "Type how far behind the cut the section shows (more than 0)."
+        return tr("Type how far behind the cut the section shows (more than 0).")
 
     def _depth(self, *_args):
         if self._closed:
@@ -2935,7 +2953,7 @@ class SectionPanel(DrawingPanel):
 
     def accept(self):
         if self.section is None:
-            self.message.setText("Draw the cut line and place the section view first.")
+            self.message.setText(tr("Draw the cut line and place the section view first."))
             return False
         mode, value = self._depth_value()
         if mode == "Distance" and value <= 0:
@@ -2952,8 +2970,8 @@ def _label_rows(panel, view, with_text=True):
     if with_text:
         text = QtWidgets.QLineEdit(drawing.view_label(view) if view is not None else "")
         text.setObjectName("Fission180ViewLabel")
-        panel.layout.addRow("View label", text)
-    shown = QtWidgets.QCheckBox("Show the view label")
+        panel.layout.addRow(tr("View label"), text)
+    shown = QtWidgets.QCheckBox(tr("Show the view label"))
     shown.setObjectName("Fission180ViewLabelShown")
     shown.setChecked(drawing.label_shown(view) if view is not None else not with_text)
     panel.layout.addRow(shown)
@@ -2984,19 +3002,19 @@ def _auto_mark_rows(panel, view):
     layout = QtWidgets.QGridLayout(row)
     layout.setContentsMargins(0, 0, 0, 0)
     boxes = {}
-    for key, text in (("holes", "Holes"), ("cuts", "Round Cuts"), ("extrudes", "Round Extrudes")):
+    for key, text in (("holes", tr("Holes")), ("cuts", tr("Round Cuts")), ("extrudes", tr("Round Extrudes"))):
         box = QtWidgets.QCheckBox(text)
         box.setObjectName("Fission180AutoMarks_" + key)
         box.setChecked(bool(settings.get(key)))
         box.toggled.connect(lambda _on, p=panel: _apply_auto_marks(p))
         layout.addWidget(box, *divmod(len(boxes), 2))
         boxes[key] = box
-    panel.layout.addRow("Center marks", row)
+    panel.layout.addRow(tr("Center marks"), row)
     panel.thread_edges = None
     if view is None or view.TypeId != drawing.DETAIL:  # (TechDraw's details show none)
         from . import drawing_threads
 
-        box = QtWidgets.QCheckBox("Thread Edges")
+        box = QtWidgets.QCheckBox(tr("Thread Edges"))
         box.setObjectName("Fission180ThreadEdges")
         box.setChecked(drawing_threads.shown(view) if view is not None else True)
         box.toggled.connect(lambda _on, p=panel: _apply_thread_edges(p))
@@ -3068,11 +3086,11 @@ class DetailPanel(DrawingPanel):
     """Fusion's Detail View: click the circle's centre, then its size, then place the
     detail (twice the parent's scale)."""
 
-    title = "Detail View"
+    title = tr("Detail View")
     icon = "dw_detail_view"
 
     def __init__(self, page, detail=None):
-        super().__init__(page, "Detail View" if detail is None else "Edit View")
+        super().__init__(page, tr("Detail View") if detail is None else tr("Edit View"))
         self.parent = None
         self.centre = None
         self.radius = None
@@ -3086,12 +3104,12 @@ class DetailPanel(DrawingPanel):
             True,
         )
         self.style = _combo(
-            core.STYLES, drawing.style_of(detail) if detail is not None else "Visible Edges"
+            core.STYLES, drawing.style_of(detail) if detail is not None else core.STYLES[0]
         )
         self.style.setObjectName("Fission180DrawingStyle")
-        self.layout.addRow("Label", self.label)
-        self.layout.addRow("Scale", self.scale)
-        self.layout.addRow("Style", self.style)
+        self.layout.addRow(tr("Label", about="the text at a view"), self.label)
+        self.layout.addRow(tr("Scale", about="of a drawing, like 1:2"), self.scale)
+        self.layout.addRow(tr("Style"), self.style)
         self.show_label = _label_rows(self, detail, with_text=False)
         self.auto_boxes = _auto_mark_rows(self, detail)
         self.label.textChanged.connect(self._label)
@@ -3099,27 +3117,27 @@ class DetailPanel(DrawingPanel):
         self.style.currentTextChanged.connect(self._style)
         self.finish_layout()
         if detail is not None:
-            self.say("Change the options, then OK.")
+            self.say(tr("Change the options, then OK."))
         else:
             preselected = _selected_views(page)
             if len(preselected) == 1:
                 self._parent(preselected[0])
             else:
-                self.say("Click the view to take the detail from.")
+                self.say(tr("Click the view to take the detail from."))
 
     def target_view(self):
         return self.detail
 
-    def _style(self, text):
+    def _style(self, *_args):
         if self.detail is None or self._closed:
             return
-        drawing.set_view_style(self.detail, text)
+        drawing.set_view_style(self.detail, self.style.currentText())
         self.schedule()
 
     def _parent(self, view):
         self.parent = view
         self.message.setText("")
-        self.say("Click the centre of the detail circle.")
+        self.say(tr("Click the centre of the detail circle."))
 
     def on_press(self, point, event):
         if self.placed:
@@ -3127,7 +3145,7 @@ class DetailPanel(DrawingPanel):
         if self.parent is None:
             view = view_at(self.page, point)
             if view is None:
-                self.message.setText("Click on a view.")
+                self.message.setText(tr("Click on a view."))
                 return True
             self._parent(view)
             return True
@@ -3135,31 +3153,31 @@ class DetailPanel(DrawingPanel):
         if self.centre is None:
             self.centre = snap_point(self.parent, local, self.tolerance())
             self.message.setText("")
-            self.say("Move out and click to set the size of the circle.")
+            self.say(tr("Move out and click to set the size of the circle."))
             return True
         if self.radius is None:
             radius = math.hypot(local[0] - self.centre[0], local[1] - self.centre[1])
             if radius < 1e-3:
-                self.message.setText("Move away from the centre to give the circle a size.")
+                self.message.setText(tr("Move away from the centre to give the circle a size."))
                 return True
             if not drawing._circle_shows_part(self.parent, self.centre, radius):
                 # (TechDraw made an invalid detail view of such a circle: a red view)
                 self.message.setText(
-                    "The circle shows nothing of the part: click its centre again, over the "
-                    "part's lines."
+                    tr("The circle shows nothing of the part: click its centre again, over the "
+                    "part's lines.")
                 )
                 self.centre = None
                 self.clear_overlay()
-                self.say("Click the centre of the detail circle.")
+                self.say(tr("Click the centre of the detail circle."))
                 return True
             self.message.setText("")
             self.radius = radius
             self.clear_overlay()
-            self.say("Move the detail view where you want it and click to place it.")
+            self.say(tr("Move the detail view where you want it and click to place it."))
             self.on_move(point, event)
             return True
         self.placed = True
-        self.say("Change the options, then OK.")
+        self.say(tr("Change the options, then OK."))
         return True
 
     def on_move(self, point, event):
@@ -3196,7 +3214,7 @@ class DetailPanel(DrawingPanel):
             return
         owner = drawing.label_owner(self.page, text, but=self.detail)
         if owner:
-            self.message.setText("%s already has the letter %s: choose another." % (owner, text))
+            self.message.setText(tr("{view} already has the letter {letter}: choose another.", view=owner, letter=text))
             return
         self.message.setText("")
         self.detail.Reference = text
@@ -3213,7 +3231,7 @@ class DetailPanel(DrawingPanel):
 
     def accept(self):
         if self.detail is None:
-            self.message.setText("Click the circle's centre and size, then place the detail.")
+            self.message.setText(tr("Click the circle's centre and size, then place the detail."))
             return False
         return super().accept()
 
@@ -3223,20 +3241,20 @@ class BreakPanel(DrawingPanel):
     """Fusion's Break View: click a view, then the two ends of the part to take out; the
     direction (across or up) follows the view's longer side."""
 
-    title = "Break View"
+    title = tr("Break View")
     icon = "dw_break_view"
 
     def __init__(self, page):
-        super().__init__(page, "Break View")
+        super().__init__(page, tr("Break View"))
         self.view = None
         self.a = None
         self.broken = None
         self.gap = LengthBox(page, 1.0, 100.0, 10.0)
         self.gap.setObjectName("Fission180DrawingGap")
-        self.layout.addRow("Gap", self.gap)
+        self.layout.addRow(tr("Gap", about="between the two halves of a broken view"), self.gap)
         self.gap.valueChanged.connect(self._gap)
         self.finish_layout()
-        self.say("Click the view to break.")
+        self.say(tr("Click the view to break."))
 
     def on_press(self, point, event):
         if self.broken is not None:
@@ -3244,19 +3262,19 @@ class BreakPanel(DrawingPanel):
         if self.view is None:
             view = view_at(self.page, point)
             if view is None:
-                self.message.setText("Click on a view.")
+                self.message.setText(tr("Click on a view."))
                 return True
             if view.TypeId in (drawing.DETAIL, drawing.BROKEN):
-                self.message.setText("Pick a base, projected or section view.")
+                self.message.setText(tr("Pick a base, projected or section view."))
                 return True
             self.view = view
             self.message.setText("")
-            self.say("Click where the break starts.")
+            self.say(tr("Click where the break starts."))
             return True
         local = drawing.page_to_local(self.view, point)
         if self.a is None:
             self.a = local
-            self.say("Click where the break ends.")
+            self.say(tr("Click where the break ends."))
             return True
         try:
             self.broken = drawing.add_break(self.view, self.a, local, self.gap.mm())
@@ -3265,11 +3283,11 @@ class BreakPanel(DrawingPanel):
             self.a = None
             self.clear_overlay()
             self.message.setText(str(exc))
-            self.say("Click where the break starts.")
+            self.say(tr("Click where the break starts."))
             return True
         self.message.setText("")
         self.clear_overlay()
-        self.say("Change the gap, then OK.")
+        self.say(tr("Change the gap, then OK."))
         self.schedule()
         return True
 
@@ -3295,7 +3313,7 @@ class BreakPanel(DrawingPanel):
 
     def accept(self):
         if self.broken is None:
-            self.message.setText("Click the view and the two ends of the break first.")
+            self.message.setText(tr("Click the view and the two ends of the break first."))
             return False
         return super().accept()
 
@@ -3304,14 +3322,14 @@ class BreakPanel(DrawingPanel):
 class CenterMarkPanel(DrawingPanel):
     """Fusion's Center Mark: click circles and arcs; each gets a mark. Esc or OK ends."""
 
-    title = "Center Mark"
+    title = tr("Center Mark")
     icon = "dw_center_mark"
 
     def __init__(self, page):
-        super().__init__(page, "Center Mark")
+        super().__init__(page, tr("Center Mark"))
         self.made = []
         self.finish_layout()
-        self.say("Click circles or arcs on the views; Enter or Esc when done.")
+        self.say(tr("Click circles or arcs on the views; Enter or Esc when done."))
 
     def on_press(self, point, event):
         view, name, _local = pick_at(
@@ -3319,21 +3337,20 @@ class CenterMarkPanel(DrawingPanel):
         )
         info = drawing.edge_info(view, name) if view is not None and name else None
         if info is None or info["kind"] not in ("circle", "arc"):
-            self.message.setText("Click on a circle or an arc.")
+            self.message.setText(tr("Click on a circle or an arc."))
             return True
         self.message.setText("")
         if any(
             abs(m["c"][0] - info["center"][0]) < 1e-6 and abs(m["c"][1] - info["center"][1]) < 1e-6
             for m in drawing.center_marks(view)
         ):
-            self.message.setText("That circle already has a centre mark.")
+            self.message.setText(tr("That circle already has a centre mark."))
             return True
         drawing.add_center_mark(view, name)
         self.made.append(view.Name)
         view.requestPaint()
         self.say(
-            "%d centre mark%s. Click more, or Enter / Esc."
-            % (len(self.made), "" if len(self.made) == 1 else "s")
+            trn("{n} centre mark. Click more, or Enter / Esc.", "{n} centre marks. Click more, or Enter / Esc.", len(self.made))
         )
         self.schedule()
         return True
@@ -3345,7 +3362,7 @@ class CenterMarkPanel(DrawingPanel):
 class CenterlinePanel(DrawingPanel):
     """Fusion's Centerline: click two parallel edges; the line goes midway between them."""
 
-    title = "Centerline"
+    title = tr("Centerline")
     icon = "dw_centerline"
 
     def __init__(self, page):
@@ -3353,7 +3370,7 @@ class CenterlinePanel(DrawingPanel):
         self.first = None
         self.made = 0
         self.finish_layout()
-        self.say("Click the first of two edges that run side by side.")
+        self.say(tr("Click the first of two edges that run side by side."))
 
     def on_press(self, point, event):
         view, name, _local = pick_at(
@@ -3361,12 +3378,12 @@ class CenterlinePanel(DrawingPanel):
         )
         info = drawing.edge_info(view, name) if view is not None and name else None
         if info is None or info["kind"] != "line":
-            self.message.setText("Click a straight edge.")
+            self.message.setText(tr("Click a straight edge."))
             return True
         self.message.setText("")
         if self.first is None or self.first[0] is not view:
             self.first = (view, name)
-            self.say("Click the second edge.")
+            self.say(tr("Click the second edge."))
             return True
         try:
             drawing.add_centerline(view, self.first[1], name)
@@ -3375,7 +3392,7 @@ class CenterlinePanel(DrawingPanel):
             return True
         self.first = None
         self.made += 1
-        self.say("Centreline added. Click two more edges, or Enter / Esc.")
+        self.say(tr("Centreline added. Click two more edges, or Enter / Esc."))
         self.schedule()
         return True
 
@@ -3388,7 +3405,7 @@ class DimensionPanel(DrawingPanel):
     """Fusion's Dimension: click an edge, a circle, or two things; the dimension follows
     the mouse; a click on the sheet places it. The command stays for the next one."""
 
-    title = "Dimension"
+    title = tr("Dimension")
     icon = "dw_dimension"
     FORCED = {
         "linear": ("DistanceX", "DistanceY"),
@@ -3399,7 +3416,7 @@ class DimensionPanel(DrawingPanel):
     }
 
     def __init__(self, page, forced=None):
-        super().__init__(page, "Dimension")
+        super().__init__(page, tr("Dimension"))
         self.forced = forced
         self.picks = []  # [(view, name, info)]
         self.dim = None
@@ -3409,17 +3426,17 @@ class DimensionPanel(DrawingPanel):
 
     def _first_hint(self):
         return {
-            "radius": "Click an arc or a circle.",
-            "diameter": "Click a circle or an arc.",
-            "angular": "Click two straight edges.",
-        }.get(self.forced, "Click an edge, a circle, or a point; Esc when done.")
+            "radius": tr("Click an arc or a circle."),
+            "diameter": tr("Click a circle or an arc."),
+            "angular": tr("Click two straight edges."),
+        }.get(self.forced, tr("Click an edge, a circle, or a point; Esc when done."))
 
     def on_press(self, point, event):
         view, name, local = pick_at(self.page, point, self.tolerance())
         if name is not None and drawing.is_isometric(view):
             self.message.setText(
-                "An isometric view cannot be dimensioned: its lengths are drawn shorter "
-                "than they are. Dimension a front, top or side view."
+                tr("An isometric view cannot be dimensioned: its lengths are drawn shorter "
+                "than they are. Dimension a front, top or side view.")
             )
             return True
         if (
@@ -3430,19 +3447,19 @@ class DimensionPanel(DrawingPanel):
             info = drawing.edge_info(view, name)
             if self.picks and name == self.picks[0][1]:
                 # (a double click on an edge: it read 0, the distance from it to itself)
-                self.message.setText("Move away from the edge, then click to place the dimension.")
+                self.message.setText(tr("Move away from the edge, then click to place the dimension."))
                 return True
             if info is not None:
                 self._pick(view, name, info, point)
                 return True
         if name is not None and self.picks and not drawing.same(self.picks[0][0], view):
-            self.message.setText("A dimension measures within one view: pick from the same view.")
+            self.message.setText(tr("A dimension measures within one view: pick from the same view."))
             return True
         if self.dim is not None:
             self._place(point)
             return True
         if not self.picks:
-            self.message.setText("Click on an edge, a circle or a point of a view.")
+            self.message.setText(tr("Click on an edge, a circle or a point of a view."))
         return True
 
     def _pick(self, view, name, info, point):
@@ -3472,7 +3489,15 @@ class DimensionPanel(DrawingPanel):
                 elif self.forced == "angular" and len(infos) < 2:
                     return {"need": "more"}
                 else:
-                    return {"error": "That is not something a %s dimension measures." % self.forced}
+                    return {
+                        "error": {
+                            "linear": tr("That is not something a linear dimension measures."),
+                            "aligned": tr("That is not something an aligned dimension measures."),
+                            "angular": tr("That is not something an angular dimension measures."),
+                            "radius": tr("That is not something a radius dimension measures."),
+                            "diameter": tr("That is not something a diameter dimension measures."),
+                        }[self.forced]
+                    }
         return result
 
     def _refs(self, result):
@@ -3497,12 +3522,12 @@ class DimensionPanel(DrawingPanel):
             self._clear_picks(keep_message=True)
             return
         if "need" in result:
-            self.say("Click the second point or edge.")
+            self.say(tr("Click the second point or edge."))
             return
         refs = self._refs(result)
         if refs is None:
             self.message.setText(
-                "Could not find that circle's centre point: pick its edge instead."
+                tr("Could not find that circle's centre point: pick its edge instead.")
             )
             self._clear_picks(keep_message=True)
             return
@@ -3514,7 +3539,7 @@ class DimensionPanel(DrawingPanel):
             self._clear_picks(keep_message=True)
             return
         self.say(
-            "Move the dimension where you want it and click to place it (or click a second edge)."
+            tr("Move the dimension where you want it and click to place it (or click a second edge).")
         )
         self.schedule()
 
@@ -3548,7 +3573,7 @@ class DimensionPanel(DrawingPanel):
         Gui.Selection.clearSelection()
         taskui._end_transaction(self.doc)
         self.doc.openTransaction("Dimension")
-        self.say("Placed. " + self._first_hint())
+        self.say(tjoin(" ", [tr("Placed."), self._first_hint()]))
 
     def _drop_dim(self):
         if self.dim is not None and drawing.alive(self.dim):
@@ -3587,14 +3612,14 @@ class DimensionPanel(DrawingPanel):
 class TextPanel(DrawingPanel):
     """Fusion's Text: click two corners of the text box, then type."""
 
-    title = "Text"
+    title = tr("Text")
     icon = "dw_text"
 
     def __init__(self, page, note=None):
-        super().__init__(page, "Text" if note is None else "Edit Text")
+        super().__init__(page, tr("Text") if note is None else tr("Edit Text"))
         self.corner = None
         self.note = note
-        self.text = QtWidgets.QPlainTextEdit("\n".join(note.Text) if note is not None else "")
+        self.text = QtWidgets.QPlainTextEdit("\n".join(map(core.said_line, note.Text)) if note is not None else "")
         self.text.setObjectName("Fission180DrawingText")
         self.text.setMaximumHeight(90)
         self.size = LengthBox(
@@ -3604,15 +3629,15 @@ class TextPanel(DrawingPanel):
             float(note.TextSize) if note is not None else drawing_settings.text_height(page),
         )
         self.size.setObjectName("Fission180DrawingTextHeight")
-        self.layout.addRow("Text", self.text)
-        self.layout.addRow("Height", self.size)
+        self.layout.addRow(tr("Text"), self.text)
+        self.layout.addRow(tr("Height"), self.size)
         self.text.textChanged.connect(self._typed)
         self.size.valueChanged.connect(self._typed)
         self.finish_layout()
         self.say(
-            "Click the first corner of the text box."
+            tr("Click the first corner of the text box.")
             if note is None
-            else "Change the text, then OK."
+            else tr("Change the text, then OK.")
         )
 
     def on_press(self, point, event):
@@ -3621,7 +3646,7 @@ class TextPanel(DrawingPanel):
         if self.corner is None:
             self.corner = point
             self.pressed = point
-            self.say("Click the opposite corner (or drag to it).")
+            self.say(tr("Click the opposite corner (or drag to it)."))
             return True
         return self._frame(point)
 
@@ -3643,7 +3668,7 @@ class TextPanel(DrawingPanel):
         lines = self.text.toPlainText().splitlines() or ["Text"]
         self.note = drawing.add_text(self.page, lines, centre, self.size.mm(), width or None)
         self.clear_overlay()
-        self.say("Type the text, then OK.")
+        self.say(tr("Type the text, then OK."))
         self.schedule()
         try:
             self.text.setFocus()
@@ -3663,7 +3688,7 @@ class TextPanel(DrawingPanel):
         if self.note is None or self._closed:
             return
         lines = self.text.toPlainText().splitlines() or [""]
-        self.note.Text = lines
+        self.note.Text = [core.note_line(line) for line in lines]
         self.note.TextSize = self.size.mm()
         self.schedule()
 
@@ -3674,10 +3699,10 @@ class TextPanel(DrawingPanel):
 
     def accept(self):
         if self.note is None:
-            self.message.setText("Click two corners of the text box first.")
+            self.message.setText(tr("Click two corners of the text box first."))
             return False
         if not self.text.toPlainText().strip():
-            self.message.setText("Type some text (or Cancel).")
+            self.message.setText(tr("Type some text (or Cancel)."))
             return False
         return super().accept()
 
@@ -3687,16 +3712,16 @@ class TablePanel(DrawingPanel):
     """Fusion's Table (parts list): pick the view, then click where the table's top left
     corner goes; balloons appear on the view."""
 
-    title = "Table"
+    title = tr("Table")
     icon = "dw_table"
 
     def __init__(self, page):
-        super().__init__(page, "Parts List")
+        super().__init__(page, tr("Parts List"))
         if drawing.parts_list_of(page) is not None:
-            raise drawing.DrawingError("This drawing already has a parts list.")
+            raise drawing.DrawingError(tr("This drawing already has a parts list."))
         if not drawing.base_views(page):
             raise drawing.DrawingError(
-                "Place a base view first: the parts list lists what it shows."
+                tr("Place a base view first: the parts list lists what it shows.")
             )
         self.view = _single_base(page)
         self.table = None
@@ -3705,14 +3730,14 @@ class TablePanel(DrawingPanel):
         if self.view is not None:
             self._use(self.view)
         else:
-            self.say("Click the view whose components the table lists.")
+            self.say(tr("Click the view whose components the table lists."))
 
     def _use(self, view):
         self.view = view
         rows = drawing.parts_rows_for(view)
         layout = core.table_layout(rows, text=drawing_settings.table_text(self.page))
         self.layout_size = (layout["width"], layout["height"])
-        self.say("Move the table where you want it and click to place its top left corner.")
+        self.say(tr("Move the table where you want it and click to place its top left corner."))
 
     def on_press(self, point, event):
         if self.table is not None:
@@ -3720,7 +3745,7 @@ class TablePanel(DrawingPanel):
         if self.view is None:
             view = view_at(self.page, point)
             if view is None:
-                self.message.setText("Click on a view.")
+                self.message.setText(tr("Click on a view."))
                 return True
             self._use(view)
             return True
@@ -3733,12 +3758,11 @@ class TablePanel(DrawingPanel):
         self.clear_overlay()
         rows = drawing.table_rows(self.table)
         self.say(
-            "Parts list with %d row%s and %d balloon%s. OK to finish."
-            % (
+            trn(
+                "Parts list with {n} row and {balloons}. OK to finish.",
+                "Parts list with {n} rows and {balloons}. OK to finish.",
                 len(rows),
-                "" if len(rows) == 1 else "s",
-                len(balloons),
-                "" if len(balloons) == 1 else "s",
+                balloons=trn("{n} balloon", "{n} balloons", len(balloons)),
             )
         )
         have = {b.Text for b in balloons}
@@ -3746,9 +3770,14 @@ class TablePanel(DrawingPanel):
         if without:
             # (never a row without its balloon and no word about it)
             self.message.setText(
-                "No balloon for %s: this view does not show %s (hidden behind other "
-                "parts). Use TABLES > Balloon on a view that does."
-                % (", ".join(without), "it" if len(without) == 1 else "them")
+                trn(
+                    "No balloon for {parts}: this view does not show it (hidden behind other "
+                    "parts). Use TABLES > Balloon on a view that does.",
+                    "No balloon for {parts}: this view does not show them (hidden behind other "
+                    "parts). Use TABLES > Balloon on a view that does.",
+                    len(without),
+                    parts=", ".join(without),
+                )
             )
         self.schedule()
         return True
@@ -3763,7 +3792,7 @@ class TablePanel(DrawingPanel):
 
     def accept(self):
         if self.table is None:
-            self.message.setText("Click where the table goes first.")
+            self.message.setText(tr("Click where the table goes first."))
             return False
         return super().accept()
 
@@ -3772,49 +3801,49 @@ class PartsListPanel(TablePanel):
     """TABLES > Parts List (Fusion has it beside Table, whose dialog starts on Parts List
     too): the same command under the name the book uses."""
 
-    title = "Parts List"
+    title = tr("Parts List")
 
 
 class BalloonPanel(DrawingPanel):
     """Fusion's Balloon: click a component's edge on a view, then where the balloon
     goes; its number is the component's item in the parts list."""
 
-    title = "Balloon"
+    title = tr("Balloon")
     icon = "dw_balloon"
 
     def __init__(self, page):
         super().__init__(page, "Balloon")
         if drawing.parts_list_of(page) is None:
             raise drawing.DrawingError(
-                "Balloons number the parts list's rows: make the parts list first "
-                "(TABLES > Parts List)."
+                tr("Balloons number the parts list's rows: make the parts list first "
+                "(TABLES > Parts List).")
             )
         self.origin = None
         self.made = []
         self.finish_layout()
-        self.say("Click an edge of a component on a view.")
+        self.say(tr("Click an edge of a component on a view."))
 
     def on_press(self, point, event):
         if self.origin is None:
             view, name, local = pick_at(self.page, point, self.tolerance(), want_vertex=False)
             if view is None or name is None:
-                self.message.setText("Click on an edge of a component.")
+                self.message.setText(tr("Click on an edge of a component."))
                 return True
             reach = self.tolerance() / (drawing.scale_of(view) or 1.0)
             body = drawing.component_near(view, local, reach)
             item = drawing.item_for_body(self.page, body) if body is not None else None
             if item is None:
-                self.message.setText("That is not one of the parts list's components.")
+                self.message.setText(tr("That is not one of the parts list's components."))
                 return True
             self.message.setText("")
             self.origin = (view, point, item)
-            self.say("Click where balloon %s goes." % item)
+            self.say(tr("Click where balloon {item} goes.", item=item))
             return True
         view, origin, item = self.origin
         self.made.append(drawing.add_balloon_at(view, origin, point, item).Name)
         self.origin = None
         self.clear_overlay()
-        self.say("Balloon %s placed. Click the next component, or Enter / Esc." % item)
+        self.say(tr("Balloon {item} placed. Click the next component, or Enter / Esc.", item=item))
         self.schedule()
         return True
 
@@ -3829,7 +3858,7 @@ class BalloonPanel(DrawingPanel):
         if self.origin is not None:
             self.origin = None
             self.clear_overlay()
-            self.say("Click an edge of a component on a view.")
+            self.say(tr("Click an edge of a component on a view."))
             return
         taskui.press_dialog_button("accept")
 
@@ -3841,35 +3870,35 @@ class EditViewPanel(DrawingPanel):
     parent's change, as Fusion's overrides do), a broken view's Gap, the label and centre
     marks."""
 
-    title = "Edit View"
+    title = tr("Edit View")
     icon = "dw_base_view"
 
     def __init__(self, page, view):
-        super().__init__(page, "Edit View")
+        super().__init__(page, tr("Edit View"))
         self.view = view
         self.style = _combo(core.STYLES, drawing.style_of(view))
         self.style.setObjectName("Fission180DrawingStyle")
-        self.layout.addRow("Style", self.style)
+        self.layout.addRow(tr("Style"), self.style)
         self.style.currentTextChanged.connect(self._style)
         self.scale = _combo(core.scale_choices(), core.format_scale(drawing.scale_of(view)), True)
         self.scale.setObjectName("Fission180DrawingScale")
-        self.layout.addRow("Scale", self.scale)
+        self.layout.addRow(tr("Scale", about="of a drawing, like 1:2"), self.scale)
         self.scale.currentTextChanged.connect(self._scale)
         self.gap = None
         if view.TypeId == drawing.BROKEN:
             self.gap = LengthBox(page, 1.0, 100.0, float(view.Gap))
-            self.layout.addRow("Gap", self.gap)
+            self.layout.addRow(tr("Gap", about="between the two halves of a broken view"), self.gap)
             self.gap.valueChanged.connect(self._gap)
         self.show_label = _label_rows(self, view)
         self.auto_boxes = _auto_mark_rows(self, view)
         self.finish_layout()
-        self.say("Change the options, then OK.")
+        self.say(tr("Change the options, then OK."))
 
     def target_view(self):
         return self.view
 
-    def _style(self, text):
-        drawing.set_view_style(self.view, text)
+    def _style(self, *_args):
+        drawing.set_view_style(self.view, self.style.currentText())
         self.schedule()
 
     def _scale(self, text):
@@ -3877,7 +3906,7 @@ class EditViewPanel(DrawingPanel):
             return
         value = core.parse_scale(text)
         if value is None:
-            self.message.setText("Type a scale like 1:2 or 2:1.")
+            self.message.setText(tr("Type a scale like 1:2 or 2:1."))
             return
         self.message.setText("")
         drawing.set_scale(self.view, value)
@@ -3896,25 +3925,25 @@ def edit_view(view):
     if page is None:
         return None
     if drawing.kind(view) == "BaseView":
-        return _open_panel(lambda: BaseViewPanel(page, view), "edit view")
+        return _open_panel(lambda: BaseViewPanel(page, view), "edit view")  # no-tr
     if drawing.is_section(view):
-        return _open_panel(lambda: SectionPanel(page, view), "edit view")
+        return _open_panel(lambda: SectionPanel(page, view), "edit view")  # no-tr
     if view.TypeId == drawing.DETAIL:
-        return _open_panel(lambda: DetailPanel(page, view), "edit view")
-    return _open_panel(lambda: EditViewPanel(page, view), "edit view")
+        return _open_panel(lambda: DetailPanel(page, view), "edit view")  # no-tr
+    return _open_panel(lambda: EditViewPanel(page, view), "edit view")  # no-tr
 
 
 class TitleBlockPanel(DrawingPanel):
     """Fusion: double-click the title block to fill it in. A field typed here stops
     following the design."""
 
-    title = "Title Block"
+    title = tr("Title Block")
     icon = "dw_title_block"
 
     def __init__(self, page):
-        super().__init__(page, "Edit Title Block")
+        super().__init__(page, tr("Edit Title Block"))
         if drawing.title_template(page) is None or not getattr(page, "Fission180TitleBlock", True):
-            raise drawing.DrawingError("This sheet has no title block.")
+            raise drawing.DrawingError(tr("This sheet has no title block."))
         values = drawing.title(page)
         self.fields = {}
         # (a layout of its own: its fields in its order, those a person added too)
@@ -3930,19 +3959,19 @@ class TitleBlockPanel(DrawingPanel):
         logo = QtWidgets.QWidget()
         row = QtWidgets.QHBoxLayout(logo)
         row.setContentsMargins(0, 0, 0, 0)
-        self.logo_button = QtWidgets.QPushButton("Choose...")
+        self.logo_button = QtWidgets.QPushButton(tr("Choose..."))
         self.logo_button.setObjectName("Fission180TitleLogo")
-        self.logo_button.setToolTip("A picture of your own in the title block (PNG, JPEG...)")
+        self.logo_button.setToolTip(tr("A picture of your own in the title block (PNG, JPEG...)"))
         self.logo_button.clicked.connect(lambda: self.choose_logo())
-        self.no_logo_button = QtWidgets.QPushButton("Remove")
+        self.no_logo_button = QtWidgets.QPushButton(tr("Remove"))
         self.no_logo_button.setObjectName("Fission180TitleNoLogo")
         self.no_logo_button.clicked.connect(lambda: self.set_logo(None))
         self.no_logo_button.setEnabled(bool((layout or {}).get("logo")))
         row.addWidget(self.logo_button)
         row.addWidget(self.no_logo_button)
-        self.layout.addRow("Logo", logo)
+        self.layout.addRow(tr("Logo"), logo)
         self.finish_layout()
-        self.say("Type into the fields; OK keeps them.")
+        self.say(tr("Type into the fields; OK keeps them."))
 
     def _edited(self, key, text):
         from . import drawing_sheets
@@ -3952,7 +3981,7 @@ class TitleBlockPanel(DrawingPanel):
 
     def choose_logo(self):
         path, _kind = QtWidgets.QFileDialog.getOpenFileName(
-            self.form, "Logo", "", "Pictures (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.svg *.webp)"
+            self.form, tr("Logo"), "", tr("Pictures (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.svg *.webp)")
         )
         if path:
             self.set_logo(path)
@@ -3970,14 +3999,14 @@ class TitleBlockPanel(DrawingPanel):
         except (ValueError, OSError, drawing.DrawingError) as exc:
             self.message.setText(str(exc))
         except Exception as exc:
-            self.message.setText("The logo could not be used: %s" % exc)
+            self.message.setText(tr("The logo could not be used: {error}", error=str(exc)))
             warn("logo: %s" % exc)
 
     @classmethod
     def start(cls, page):
         if not commands.finish_open_dialog():
             return None
-        return _open_panel(lambda: cls(page), "title block")
+        return _open_panel(lambda: cls(page), "title block")  # no-tr
 
 
 # ------------------------------------------------------------------ delete
@@ -3986,7 +4015,7 @@ def delete_selected():
     if page is None:
         return False
     if Gui.Control.activeDialog():
-        commands.tell("Finish the open command first (OK or Cancel), then delete.")
+        commands.tell(tr("Finish the open command first (OK or Cancel), then delete."))
         return False
     targets = []
     for sel in Gui.Selection.getSelectionEx("", 0):
@@ -4003,7 +4032,7 @@ def delete_selected():
                 [(x.ObjectName, x.SubElementNames) for x in Gui.Selection.getSelectionEx("", 0)],
             )
         )
-        commands.tell("Select views, dimensions, text or balloons on the sheet, then Delete.")
+        commands.tell(tr("Select views, dimensions, text or balloons on the sheet, then Delete."))
         return False
     doc = page.Document
     Gui.Selection.clearSelection()
@@ -4032,23 +4061,23 @@ class ExportDialog(QtWidgets.QDialog):
         self.page = page
         self.kind = kind
         self.setObjectName("Fission180DrawingExport")
-        self.setWindowTitle("Export %s" % kind.upper())
+        self.setWindowTitle(tr("Export {format}", format=kind.upper()))
         from . import drawing_sheets
 
         layout = QtWidgets.QFormLayout(self)
         self.name = QtWidgets.QLineEdit(drawing_sheets.main_page(page).Label)
         self.name.setObjectName("Fission180DrawingExportName")
         # Fusion: All Sheets in one PDF, or the current sheet; a DXF per sheet
-        self.sheets = _combo(["All Sheets", "Current Sheet"])
+        self.sheets = _combo([tr("All Sheets"), tr("Current Sheet")])
         self.sheets.setObjectName("Fission180DrawingExportSheets")
         self.folder = QtWidgets.QLineEdit(_default_folder(page.Document))
         self.folder.setObjectName("Fission180DrawingExportFolder")
-        browse = QtWidgets.QPushButton("Browse...")
+        browse = QtWidgets.QPushButton(tr("Browse..."))
         browse.clicked.connect(self._browse)
         row = QtWidgets.QHBoxLayout()
         row.addWidget(self.folder, 1)
         row.addWidget(browse)
-        self.open_after = QtWidgets.QCheckBox("Open the %s afterwards" % kind.upper())
+        self.open_after = QtWidgets.QCheckBox(tr("Open the {format} afterwards", format=kind.upper()))
         self.open_after.setChecked(kind == "pdf")
         self.open_after.setObjectName("Fission180DrawingExportOpen")
         from . import export_ui
@@ -4059,13 +4088,13 @@ class ExportDialog(QtWidgets.QDialog):
         self.message = QtWidgets.QLabel("")
         self.message.setWordWrap(True)
         self.message.setStyleSheet("color: #ff8a80;")
-        layout.addRow("Name", self.name)
-        layout.addRow("Sheets", self.sheets)
-        layout.addRow("Location", row)
+        layout.addRow(tr("Name"), self.name)
+        layout.addRow(tr("Sheets"), self.sheets)
+        layout.addRow(tr("Location"), row)
         layout.addRow(self.open_after)
         layout.addRow(self.message)
         buttons = QtWidgets.QDialogButtonBox()
-        self.export_button = buttons.addButton("Export", QtWidgets.QDialogButtonBox.AcceptRole)
+        self.export_button = buttons.addButton(tr("Export"), QtWidgets.QDialogButtonBox.AcceptRole)
         self.export_button.setObjectName("Fission180DrawingExportButton")
         cancel = buttons.addButton(QtWidgets.QDialogButtonBox.Cancel)
         self.export_button.clicked.connect(self._export)
@@ -4106,7 +4135,7 @@ class ExportDialog(QtWidgets.QDialog):
     def _browse(self):
         try:
             folder = QtWidgets.QFileDialog.getExistingDirectory(
-                self, "Location", self.folder.text()
+                self, tr("Location"), self.folder.text()
             )
             if folder:
                 self.folder.setText(folder)
@@ -4118,17 +4147,17 @@ class ExportDialog(QtWidgets.QDialog):
             name = self.name.text().strip()
             folder = os.path.expanduser(self.folder.text().strip())
             if not name:
-                self.message.setText("Give the file a name.")
+                self.message.setText(tr("Give the file a name."))
                 return
             if not folder:
-                self.message.setText("Choose where the file goes.")
+                self.message.setText(tr("Choose where the file goes."))
                 return
             if not name.lower().endswith("." + self.kind):
                 name += "." + self.kind
             path = os.path.join(folder, name)
             if not os.path.isdir(folder):
                 self.message.setText(
-                    "There is no folder %s: choose one that exists (Browse...)." % folder
+                    tr("There is no folder {folder}: choose one that exists (Browse...).", folder=folder)
                 )
                 return
             which = "all" if self.sheets.currentIndex() == 0 else "current"
@@ -4139,12 +4168,12 @@ class ExportDialog(QtWidgets.QDialog):
             if self.open_after.isChecked():
                 OPENER["open"](path)
             self.accept()
-            commands.tell("Exported %s" % path)
+            commands.tell(tr("Exported {file}", file=path))
             self._report(which)
         except drawing.DrawingError as exc:
             self.message.setText(str(exc))  # (a refusal that says what to do: no error)
         except Exception as exc:
-            self.message.setText("Could not export: %s" % os_files.problem(exc))
+            self.message.setText(tr("Could not export: {error}", error=os_files.problem(exc)))
             warn("export %s: %s" % (self.kind, exc))
 
 
@@ -4172,11 +4201,11 @@ def export(kind):
 def fill_workspace_menu(menu):
     """The Drawing entry of the workspace button: From Design, then the design's drawings."""
     doc = App.ActiveDocument
-    new = menu.addAction(QtGui.QIcon(ui_icon_path("dw_new")), "From Design...")
+    new = menu.addAction(QtGui.QIcon(ui_icon_path("dw_new")), tr("From Design..."))
     new.triggered.connect(lambda: _later(Gui.runCommand, "Fission180_NewDrawing"))
     new.setEnabled(doc is not None)
     # Fusion: Drawing > From Animation (an exploded drawing of a storyboard)
-    anim = menu.addAction(QtGui.QIcon(ui_icon_path("dw_new")), "From Animation...")
+    anim = menu.addAction(QtGui.QIcon(ui_icon_path("dw_new")), tr("From Animation..."))
     anim.triggered.connect(lambda: _later(Gui.runCommand, "Fission180_NewDrawingFromAnimation"))
     anim.setEnabled(doc is not None)
     pages = drawing.drawings(doc) if doc is not None else []
@@ -4210,8 +4239,8 @@ class _Base:
 
 
 class NewDrawingCommand(_Base):
-    title = "New Drawing"
-    tip = "A drawing of this design: views, dimensions and a title block on a sheet"
+    title = tr("New Drawing")
+    tip = tr("A drawing of this design: views, dimensions and a title block on a sheet")
     icon = "dw_new"
 
     def IsActive(self):
@@ -4226,24 +4255,24 @@ class NewDrawingCommand(_Base):
             return
         doc = App.ActiveDocument
         if doc is None:
-            commands.tell("Open or make a design first.")
+            commands.tell(tr("Open or make a design first."))
             return
         if self.from_animation:
-            reason = drawing_exploded.why_none(doc)
+            reason = drawing_exploded.why_none(doc, for_drawing=True)
             if reason:
-                commands.tell(reason.replace("choose Exploded View", "make the drawing"))
+                commands.tell(reason)
                 return
         if not drawing.design_bodies(doc):
             commands.tell(
-                "There is nothing to draw yet: the design has no solid bodies. Make a body "
-                "first, then File > New Drawing."
+                tr("There is nothing to draw yet: the design has no solid bodies. Make a body "
+                "first, then File > New Drawing.")
             )
             return
         picked, named = _picked_for_drawing(doc)
         if named and not picked:
             commands.tell(
-                "%s has no solid body to draw yet. Make a body in it first, or choose "
-                "File > New Drawing for the whole design." % named
+                tr("{component} has no solid body to draw yet. Make a body in it first, or choose "
+                "File > New Drawing for the whole design.", component=named)
             )
             return
         if active_page() is not None:
@@ -4285,8 +4314,8 @@ class NewDrawingFromAnimationCommand(NewDrawingCommand):
     """Fusion's File > New Drawing > From Animation: the Create Drawing dialog with a
     storyboard chosen; the views then show the storyboard's end (an exploded drawing)."""
 
-    title = "New Drawing From Animation"
-    tip = "An exploded drawing: the design as a storyboard of the Animation workspace ends"
+    title = tr("New Drawing From Animation")
+    tip = tr("An exploded drawing: the design as a storyboard of the Animation workspace ends")
     icon = "dw_new"
     from_animation = True
 
@@ -4295,8 +4324,8 @@ class ExplodedViewCommand(_Base):
     """CREATE > Exploded View: a base view of a storyboard (Fusion: Base View with the
     storyboard chosen under Representation)."""
 
-    title = "Exploded View"
-    tip = "A view of the design taken apart: an animation storyboard's end"
+    title = tr("Exploded View")
+    tip = tr("A view of the design taken apart: an animation storyboard's end")
     icon = "dw_base_view"
 
     def run(self):
@@ -4314,8 +4343,8 @@ class ExplodedViewCommand(_Base):
 
 
 class BaseViewCommand(_Base):
-    title = "Base View"
-    tip = "The first view of the design on the sheet"
+    title = tr("Base View")
+    tip = tr("The first view of the design on the sheet")
     icon = "dw_base_view"
 
     def run(self):
@@ -4325,8 +4354,8 @@ class BaseViewCommand(_Base):
 
 
 class ProjectedViewCommand(_Base):
-    title = "Projected View"
-    tip = "Views made from the base view: move round it and click"
+    title = tr("Projected View")
+    tip = tr("Views made from the base view: move round it and click")
     icon = "dw_projected_view"
 
     def run(self):
@@ -4334,8 +4363,8 @@ class ProjectedViewCommand(_Base):
 
 
 class AuxiliaryViewCommand(_Base):
-    title = "Auxiliary View"
-    tip = "A view square to a slanted edge: its face's true shape"
+    title = tr("Auxiliary View")
+    tip = tr("A view square to a slanted edge: its face's true shape")
     icon = "dw_projected_view"
 
     def run(self):
@@ -4343,8 +4372,8 @@ class AuxiliaryViewCommand(_Base):
 
 
 class SectionViewCommand(_Base):
-    title = "Section View"
-    tip = "Cut a view along a line and show the cut"
+    title = tr("Section View")
+    tip = tr("Cut a view along a line and show the cut")
     icon = "dw_section_view"
 
     def run(self):
@@ -4352,8 +4381,8 @@ class SectionViewCommand(_Base):
 
 
 class DetailViewCommand(_Base):
-    title = "Detail View"
-    tip = "A circle of a view, drawn larger"
+    title = tr("Detail View")
+    tip = tr("A circle of a view, drawn larger")
     icon = "dw_detail_view"
 
     def run(self):
@@ -4361,8 +4390,8 @@ class DetailViewCommand(_Base):
 
 
 class BreakViewCommand(_Base):
-    title = "Break View"
-    tip = "Leave out the middle of a long view"
+    title = tr("Break View")
+    tip = tr("Leave out the middle of a long view")
     icon = "dw_break_view"
 
     def run(self):
@@ -4370,8 +4399,8 @@ class BreakViewCommand(_Base):
 
 
 class CenterMarkCommand(_Base):
-    title = "Center Mark"
-    tip = "Cross lines at the centre of circles and arcs"
+    title = tr("Center Mark")
+    tip = tr("Cross lines at the centre of circles and arcs")
     icon = "dw_center_mark"
 
     def run(self):
@@ -4379,8 +4408,8 @@ class CenterMarkCommand(_Base):
 
 
 class CenterlineCommand(_Base):
-    title = "Centerline"
-    tip = "A centre line midway between two parallel edges"
+    title = tr("Centerline")
+    tip = tr("A centre line midway between two parallel edges")
     icon = "dw_centerline"
 
     def run(self):
@@ -4388,8 +4417,8 @@ class CenterlineCommand(_Base):
 
 
 class DimensionCommand(_Base):
-    title = "Dimension"
-    tip = "Lengths, distances, angles, radii and diameters: the kind follows what you pick (D)"
+    title = tr("Dimension")
+    tip = tr("Lengths, distances, angles, radii and diameters: the kind follows what you pick (D)")
     icon = "dw_dimension"
     forced = None
 
@@ -4398,38 +4427,38 @@ class DimensionCommand(_Base):
 
 
 class LinearDimensionCommand(DimensionCommand):
-    title = "Linear Dimension"
-    tip = "A horizontal or vertical distance"
+    title = tr("Linear Dimension")
+    tip = tr("A horizontal or vertical distance")
     forced = "linear"
 
 
 class AlignedDimensionCommand(DimensionCommand):
-    title = "Aligned Dimension"
-    tip = "A distance along the picked edge or points"
+    title = tr("Aligned Dimension")
+    tip = tr("A distance along the picked edge or points")
     forced = "aligned"
 
 
 class AngularDimensionCommand(DimensionCommand):
-    title = "Angular Dimension"
-    tip = "The angle between two edges"
+    title = tr("Angular Dimension")
+    tip = tr("The angle between two edges")
     forced = "angular"
 
 
 class RadiusDimensionCommand(DimensionCommand):
-    title = "Radius Dimension"
-    tip = "The radius of an arc or circle"
+    title = tr("Radius Dimension")
+    tip = tr("The radius of an arc or circle")
     forced = "radius"
 
 
 class DiameterDimensionCommand(DimensionCommand):
-    title = "Diameter Dimension"
-    tip = "The diameter of a circle or arc"
+    title = tr("Diameter Dimension")
+    tip = tr("The diameter of a circle or arc")
     forced = "diameter"
 
 
 class TextCommand(_Base):
-    title = "Text"
-    tip = "A note on the sheet: click two corners, then type"
+    title = tr("Text")
+    tip = tr("A note on the sheet: click two corners, then type")
     icon = "dw_text"
 
     def run(self):
@@ -4437,8 +4466,8 @@ class TextCommand(_Base):
 
 
 class TableCommand(_Base):
-    title = "Table"
-    tip = "A parts list of the components a view shows, with balloons"
+    title = tr("Table")
+    tip = tr("A parts list of the components a view shows, with balloons")
     icon = "dw_table"
 
     def run(self):
@@ -4446,8 +4475,8 @@ class TableCommand(_Base):
 
 
 class PartsListCommand(_Base):
-    title = "Parts List"
-    tip = "The components a view shows, listed with item numbers, and a balloon on each"
+    title = tr("Parts List")
+    tip = tr("The components a view shows, listed with item numbers, and a balloon on each")
     icon = "dw_table"
 
     def run(self):
@@ -4455,8 +4484,8 @@ class PartsListCommand(_Base):
 
 
 class BalloonCommand(_Base):
-    title = "Balloon"
-    tip = "A numbered balloon pointing at a component (needs the parts list)"
+    title = tr("Balloon")
+    tip = tr("A numbered balloon pointing at a component (needs the parts list)")
     icon = "dw_balloon"
 
     def run(self):
@@ -4464,8 +4493,8 @@ class BalloonCommand(_Base):
 
 
 class EditViewCommand(_Base):
-    title = "Edit View"
-    tip = "Change the selected view (or double-click a view)"
+    title = tr("Edit View")
+    tip = tr("Change the selected view (or double-click a view)")
     icon = "dw_base_view"
 
     def run(self):
@@ -4474,14 +4503,14 @@ class EditViewCommand(_Base):
             return
         views = _selected_views(page)
         if len(views) != 1:
-            commands.tell("Select one view on the sheet (or double-click it).")
+            commands.tell(tr("Select one view on the sheet (or double-click it)."))
             return
         edit_view(views[0])
 
 
 class TitleBlockCommand(_Base):
-    title = "Title Block"
-    tip = "Fill in the title block (or double-click it)"
+    title = tr("Title Block")
+    tip = tr("Fill in the title block (or double-click it)")
     icon = "dw_title_block"
 
     def run(self):
@@ -4491,8 +4520,8 @@ class TitleBlockCommand(_Base):
 
 
 class DeleteCommand(_Base):
-    title = "Delete"
-    tip = "Delete what is selected on the sheet (a view takes its dimensions along) (Del)"
+    title = tr("Delete")
+    tip = tr("Delete what is selected on the sheet (a view takes its dimensions along) (Del)")
     icon = "delete"
 
     def run(self):
@@ -4500,8 +4529,8 @@ class DeleteCommand(_Base):
 
 
 class ExportPdfCommand(_Base):
-    title = "Export PDF"
-    tip = "The sheet as a PDF file"
+    title = tr("Export PDF")
+    tip = tr("The sheet as a PDF file")
     icon = "dw_export_pdf"
 
     def run(self):
@@ -4509,8 +4538,8 @@ class ExportPdfCommand(_Base):
 
 
 class ExportDxfCommand(_Base):
-    title = "Export DXF"
-    tip = "The sheet as a DXF file (for CAD and laser cutters)"
+    title = tr("Export DXF")
+    tip = tr("The sheet as a DXF file (for CAD and laser cutters)")
     icon = "dw_export_dxf"
 
     def run(self):

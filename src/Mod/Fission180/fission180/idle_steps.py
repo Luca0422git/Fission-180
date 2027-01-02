@@ -14,6 +14,7 @@ with as many faces, edges and corners as it had.
 """
 
 from . import other_than_saved, shape_id
+from .i18n import tr
 
 SUBTRACTIVE = ("PartDesign::Hole", "PartDesign::Pocket", "PartDesign::Groove", "PartDesign::Subtractive")
 PIPES = ("PartDesign::AdditivePipe", "PartDesign::SubtractivePipe", "PartDesign::FeaturePython")
@@ -30,8 +31,8 @@ def problem(obj):
         swept = obj.TypeId in PIPES and _swept(obj)
         base = getattr(obj, "BaseFeature", None)
         if cuts and _all_gone(obj, base):
-            return ("This cut takes the whole body away: nothing is left of it. Edit it: make the profile or the "
-                    "distance smaller.")
+            return (tr("This cut takes the whole body away: nothing is left of it. Edit it: make the profile or the "
+                    "distance smaller."))
         shell = obj.TypeId == "PartDesign::Thickness"
         thread = getattr(getattr(obj, "Proxy", None), "__module__", "").endswith(".thread")
         if not (cuts or swept or shell or thread) or obj.Shape.isNull():
@@ -49,7 +50,7 @@ def problem(obj):
             if not said and cuts and base is not None:
                 said = _reason(obj, base)
             elif not said and shell and base is not None and _same(obj.Shape, base.Shape):
-                said = "The wall is too thick for this body, so nothing was hollowed out. Edit it: type a thinner wall."
+                said = tr("The wall is too thick for this body, so nothing was hollowed out. Edit it: type a thinner wall.")
             elif not said and thread and base is not None:
                 said = _misfit(obj)
             known = of_design[obj.Name] = (stamp, said)
@@ -68,11 +69,11 @@ def _misfit(obj):
         root = max(radii) if lay.internal else min(radii)
         half = abs(root - lay.crest) / 2.0
         if lay.internal and one["radius"] > root + half:
-            return ("This thread is smaller than the hole it is in now, and makes the hole narrower. Edit it: pick the "
-                    "size that fits, or make the hole smaller again.")
+            return (tr("This thread is smaller than the hole it is in now, and makes the hole narrower. Edit it: pick the "
+                    "size that fits, or make the hole smaller again."))
         if not lay.internal and one["radius"] < lay.crest - half:
-            return ("This thread is thicker than the rod it is on now, and makes the rod thicker. Edit it: pick the "
-                    "size that fits, or make the rod thicker again.")
+            return (tr("This thread is thicker than the rod it is on now, and makes the rod thicker. Edit it: pick the "
+                    "size that fits, or make the rod thicker again."))
     return ""
 
 
@@ -119,5 +120,5 @@ def _reason(obj, base):
     if extrude_bodies.followers_of(obj):
         return ""  # (one step over several bodies: it may cut another one)
     if obj.TypeId == "PartDesign::Hole":
-        return "This hole is beside the part now and cuts nothing. Edit it and click its new place."
-    return "This cut does not reach the part now and cuts nothing. Edit it, or delete it."
+        return tr("This hole is beside the part now and cuts nothing. Edit it and click its new place.")
+    return tr("This cut does not reach the part now and cuts nothing. Edit it, or delete it.")

@@ -27,6 +27,7 @@ import time
 import FreeCAD as App
 
 from . import log, os_files
+from .i18n import tfmt, tr
 
 LIMIT_S = [60.0]  # (a list: the tests set it)
 POLES = 900  # control points of the moved faces from which the job goes outside
@@ -211,7 +212,7 @@ def run(op, shapes, params, words, limit=None):
     could be started (the caller does the job here). Raises TooLong, Cancelled or Refused.
     `words`: what the progress window says."""
     limit = LIMIT_S[0] if limit is None else limit
-    stops = " (it stops by itself after %d s)" % limit
+    stops = " " + tr("(it stops by itself after {limit} s)", limit="%d" % limit)
     found = run_all(op, [(shapes, params)], lambda done: words, limit, stops)
     return None if found is None else found[0]
 
@@ -243,7 +244,7 @@ def run_all(op, jobs, words, limit, stops="", most=1, shown=None):
                     raise TooLong()
             if progress is not None:
                 seconds = int(time.time() - started)
-                progress.tell("%s\n%d s%s" % (words(len(answers)), seconds, stops))
+                progress.tell(tfmt("{work}\n{seconds} s{stops}", work=words(len(answers)), seconds=seconds, stops=stops))
                 progress.pump()
                 if progress.cancelled():
                     STATE["cancelled"] += 1

@@ -44,6 +44,7 @@ import FreeCADGui as Gui
 
 from . import log, pointer, warn
 from .compat import QtCore, QtGui, QtWidgets
+from .i18n import english, pair, shown, tfmt, tr
 
 NAME = "view"
 CONTROLS = "Fission180ViewControls"
@@ -54,7 +55,7 @@ FISSION_BLUE = "#3fa9f5"  # Fission 180's blue (theme.DARK / LIGHT "accent")
 BLACK = "#000000"
 MARGIN = 12  # px from the window's corner to the buttons
 GRIPS = "Fission180ResizeGrip"  # titlebar_ui's, left to it
-VIEW_PARAMS = "User parameter:BaseApp/Preferences/View"
+VIEW_PARAMS = "User parameter:BaseApp/Preferences/View"  # no-tr
 
 STATE = {
     "on": False,
@@ -158,7 +159,7 @@ def enter_workspace():
         doc = App.ActiveDocument
         gdoc = Gui.ActiveDocument
         if doc is None or gdoc is None or not hasattr(gdoc.ActiveView, "getViewer"):
-            commands.tell("Open a design first: the View workspace shows a design's bodies.")
+            commands.tell(tr("Open a design first: the View workspace shows a design's bodies."))
             return False
         if STATE["on"]:
             return True
@@ -180,15 +181,15 @@ def enter_workspace():
             pass
         STATE["on"] = True
         STATE["doc"] = doc.Name
-        _safely(_hide_window_parts, "the window")
-        _safely(lambda: _full_screen(True), "full screen")
-        _safely(_viewer_off, "the 3D view")
-        _safely(_bodies_only, "the bodies")
-        _safely(lambda: _holds(True), "the ViewCube, grid, timeline and keys")
-        _safely(lambda: _effects(True), "Neon Lights' screen effects")
-        _safely(lambda: _panel(True), "the buttons")
-        _safely(lambda: _watch(True), "the design")
-        _safely(_hologram_apply, "Hologram")
+        _safely(_hide_window_parts, "the window")  # no-tr
+        _safely(lambda: _full_screen(True), "full screen")  # no-tr
+        _safely(_viewer_off, "the 3D view")  # no-tr
+        _safely(_bodies_only, "the bodies")  # no-tr
+        _safely(lambda: _holds(True), "the ViewCube, grid, timeline and keys")  # no-tr
+        _safely(lambda: _effects(True), "Neon Lights' screen effects")  # no-tr
+        _safely(lambda: _panel(True), "the buttons")  # no-tr
+        _safely(lambda: _watch(True), "the design")  # no-tr
+        _safely(_hologram_apply, "Hologram")  # no-tr
         QtCore.QTimer.singleShot(0, _fit_view)
         log("VIEW workspace (%s)" % doc.Label)
         return True
@@ -205,15 +206,15 @@ def leave_workspace():
         STATE["on"] = False
         # (VR is a mode of its own since the VR port: it keeps running in the workspace you go
         # to; Esc in View still ends it, _escape)
-        _safely(lambda: _watch(False), "the design")
-        _safely(lambda: _panel(False), "the buttons")
-        _safely(_hologram_remove, "Hologram")
-        _safely(lambda: _effects(False), "Neon Lights' screen effects")
-        _safely(lambda: _holds(False), "the ViewCube, grid, timeline and keys")
-        _safely(_bodies_back, "the bodies")
-        _safely(_viewer_back, "the 3D view")
-        _safely(lambda: _full_screen(False), "full screen")
-        _safely(_show_window_parts, "the window")
+        _safely(lambda: _watch(False), "the design")  # no-tr
+        _safely(lambda: _panel(False), "the buttons")  # no-tr
+        _safely(_hologram_remove, "Hologram")  # no-tr
+        _safely(lambda: _effects(False), "Neon Lights' screen effects")  # no-tr
+        _safely(lambda: _holds(False), "the ViewCube, grid, timeline and keys")  # no-tr
+        _safely(_bodies_back, "the bodies")  # no-tr
+        _safely(_viewer_back, "the 3D view")  # no-tr
+        _safely(lambda: _full_screen(False), "full screen")  # no-tr
+        _safely(_show_window_parts, "the window")  # no-tr
         STATE["doc"] = None
         STATE["closing"] = False
         QtCore.QTimer.singleShot(0, _fit_view)
@@ -268,7 +269,7 @@ def _window_parts():
 # keeps the bar hidden (doc_tabs): a 34 px strip under the 3D view. A bar with tabs of no height
 # asks for none, so the 3D view reaches the window's bottom.)
 _NO_TABS = (
-    "QTabBar { max-height: 0px; } "
+    "QTabBar { max-height: 0px; } "  # no-tr
     "QTabBar::tab { height: 0px; min-height: 0px; padding: 0px; margin: 0px; border: none; }"
 )
 
@@ -289,7 +290,7 @@ def _tab_room(on):
 
 
 def _hide_window_parts():
-    _safely(lambda: _tab_room(True), "the tab bar's room")
+    _safely(lambda: _tab_room(True), "the tab bar's room")  # no-tr
     hidden = []
     for widget in _window_parts():
         try:
@@ -301,7 +302,7 @@ def _hide_window_parts():
 
 
 def _show_window_parts():
-    _safely(lambda: _tab_room(False), "the tab bar's room")
+    _safely(lambda: _tab_room(False), "the tab bar's room")  # no-tr
     hidden, STATE["hidden"] = STATE["hidden"], []
     for widget in hidden:
         try:
@@ -439,13 +440,13 @@ def _viewer_back():
         viewer = view.getViewer()
     except Exception:
         return  # (the design was closed: its view is gone)
-    _safely(lambda: _background_back(viewer), "the background")
+    _safely(lambda: _background_back(viewer), "the background")  # no-tr
     if "navi" in kept:
-        _safely(lambda: viewer.setEnabledNaviCube(kept["navi"]), "the navigation cube")
+        _safely(lambda: viewer.setEnabledNaviCube(kept["navi"]), "the navigation cube")  # no-tr
     if "cross" in kept:
-        _safely(lambda: view.setAxisCross(kept["cross"]), "the axis cross")
+        _safely(lambda: view.setAxisCross(kept["cross"]), "the axis cross")  # no-tr
     if "corner" in kept:
-        _safely(lambda: view.setCornerCrossVisible(kept["corner"]), "the corner axes")
+        _safely(lambda: view.setCornerCrossVisible(kept["corner"]), "the corner axes")  # no-tr
     root = _selection_root(view)
     for name, value in kept.get("selection", {}).items():
         _safely(lambda name=name, value=value: root.getField(name).set(value), "selection")
@@ -822,11 +823,11 @@ class _Panel(QtWidgets.QWidget):
         row = QtWidgets.QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(8)
-        self.workspace = _Button(WORKSPACE_BUTTON, "Workspace\nGo back to Design or another workspace (Esc: Design)", self)
-        self.workspace.setText("VIEW ▾")
+        self.workspace = _Button(WORKSPACE_BUTTON, tr("Workspace\nGo back to Design or another workspace (Esc: Design)"), self)
+        self.workspace.setText(tr("VIEW ▾"))
         self.workspace.clicked.connect(self._workspace_menu)
         row.addWidget(self.workspace)
-        self.hologram = _Button(HOLOGRAM_BUTTON, "Hologram\nShow the bodies as see-through holograms", self)
+        self.hologram = _Button(HOLOGRAM_BUTTON, tr("Hologram\nShow the bodies as see-through holograms"), self)
         self.hologram.setCheckable(True)
         self.hologram.picture = _hologram_picture
         self.hologram.clicked.connect(self._hologram_clicked)
@@ -838,9 +839,10 @@ class _Panel(QtWidgets.QWidget):
             if vr_view.available():  # (only builds with the VR module, Fission180XR)
                 from . import vr_beta
 
-                tip = "%s\n%s" % (vr_beta.LABEL, textwrap.fill(vr_beta.TIP, 60))
+                about = pair(textwrap.fill(english(vr_beta.TIP), 60), textwrap.fill(shown(vr_beta.TIP), 60))
+                tip = tfmt("{title}\n{text}", title=vr_beta.LABEL, text=about)
                 self.vr = _Button(VR_BUTTON, tip, self)
-                self.vr.setText("VR")  # (the button's face; its tooltip and the box say beta)
+                self.vr.setText(tr("VR"))  # (the button's face; its tooltip and the box say beta)
                 self.vr.setCheckable(True)
                 self.vr.clicked.connect(self._vr_clicked)
                 row.addWidget(self.vr)

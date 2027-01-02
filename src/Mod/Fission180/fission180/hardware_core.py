@@ -46,10 +46,12 @@ Where a part sits (its own frame: z = 0 is the clicked face, +z points out of th
 
 import math
 import re
+import unicodedata
 from fractions import Fraction
 
 from . import hardware_tables as T
-from . import hole_tables, thread_tables
+from . import find_words, hole_tables, thread_tables, typed_number
+from .i18n import language, tfmt, tr
 
 SQRT3 = math.sqrt(3.0)
 INCH = T.INCH
@@ -61,24 +63,32 @@ class HardwareError(ValueError):
 
 
 KINDS = (
-    ("screw", "Screw"),
-    ("setscrew", "Set screw"),
-    ("shoulder", "Shoulder screw"),
-    ("nut", "Nut"),
-    ("washer", "Washer"),
-    ("oring", "O-ring"),
-    ("bearing", "Ball bearing"),
-    ("ring", "Retaining ring"),
-    ("pin", "Dowel pin"),
-    ("key", "Key"),
-    ("standoff", "Standoff / spacer"),
-    ("insert", "Heat-set insert"),
-    ("magnet", "Magnet"),
+    ("screw", tr("Screw")),
+    ("setscrew", tr("Set screw")),
+    ("shoulder", tr("Shoulder screw")),
+    ("nut", tr("Nut")),
+    ("washer", tr("Washer")),
+    ("oring", tr("O-ring")),
+    ("bearing", tr("Ball bearing")),
+    ("ring", tr("Retaining ring")),
+    ("pin", tr("Dowel pin")),
+    ("key", tr("Key", about="the part between a shaft and its wheel")),
+    ("standoff", tr("Standoff / spacer")),
+    ("insert", tr("Heat-set insert")),
+    ("magnet", tr("Magnet")),
 )
-SYSTEMS = (("metric", "Metric"), ("inch", "Inch"))
-FITS = (("close", "Close"), ("normal", "Normal"), ("loose", "Loose"))
-HOLE_DEPTHS = (("all", "Through All"), ("length", "Screw length"))
-VARIANTS = (("open", "Open"), ("zz", "Shielded (ZZ)"), ("2rs", "Sealed (2RS)"))
+SYSTEMS = (("metric", tr("Metric")), ("inch", tr("Inch")))
+FITS = (
+    ("close", tr("Close", about="how tight a screw sits in its hole")),
+    ("normal", tr("Normal", about="how tight a screw sits in its hole")),
+    ("loose", tr("Loose", about="how tight a screw sits in its hole")),
+)
+HOLE_DEPTHS = (("all", tr("Through All")), ("length", tr("Screw length")))
+VARIANTS = (
+    ("open", tr("Open", about="a bearing without seals")),
+    ("zz", tr("Shielded (ZZ)")),
+    ("2rs", tr("Sealed (2RS)")),
+)
 
 INSERT_EXTRA_DEPTH = 1.0  # the hole is this much deeper than the insert (Guess)
 MAGNET_CLEARANCE = 0.2  # mm on the diameter (Guess: printed holes come out small)
@@ -111,111 +121,116 @@ def _add(key, kind, system, label, noun, source, table, **more):
 
 
 M, I = "metric", "inch"
-_add("iso4762", "screw", M, "Socket head cap screw (ISO 4762)", "Socket Head Cap Screw",
-     "ISO 4762", T.ISO_4762, head="socket", words="shcs allen cap hex socket")  # fmt: skip
-_add("iso7380", "screw", M, "Button head screw (ISO 7380)", "Button Head Screw",
-     "ISO 7380-1", T.ISO_7380, head="button", words="bhcs dome round allen socket")  # fmt: skip
-_add("iso10642", "screw", M, "Countersunk screw (ISO 10642)", "Countersunk Screw",
+_add("iso4762", "screw", M, tr("Socket head cap screw (ISO 4762)"), tr("Socket Head Cap Screw"),
+     "ISO 4762", T.ISO_4762, head="socket", words="shcs allen cap hex socket")  # no-tr # fmt: skip
+_add("iso7380", "screw", M, tr("Button head screw (ISO 7380)"), tr("Button Head Screw"),
+     "ISO 7380-1", T.ISO_7380, head="button", words="bhcs dome round allen socket")  # no-tr # fmt: skip
+_add("iso10642", "screw", M, tr("Countersunk screw (ISO 10642)"), tr("Countersunk Screw"),
      "ISO 10642", T.ISO_10642, head="flat", angle=90.0,
-     words="flat head fhcs csk allen socket")  # fmt: skip
-_add("din7984", "screw", M, "Low head socket cap screw (DIN 7984)", "Low Head Cap Screw",
-     "DIN 7984", T.DIN_7984, head="low", words="low profile socket allen")  # fmt: skip
-_add("iso4017", "screw", M, "Hex head screw (ISO 4017)", "Hex Head Screw",
-     "ISO 4017", T.ISO_4017, head="hex", words="hex bolt hexagon cap")  # fmt: skip
-_add("iso7045", "screw", M, "Pan head screw, Phillips (ISO 7045)", "Phillips Pan Head Screw",
-     "ISO 7045", T.ISO_7045, head="pan_ph", words="pan cross recess machine")  # fmt: skip
-_add("iso1580", "screw", M, "Pan head screw, slotted (ISO 1580)", "Slotted Pan Head Screw",
-     "ISO 1580", T.ISO_1580, head="pan_sl", words="pan slot machine")  # fmt: skip
-_add("asme_shcs", "screw", I, "Socket head cap screw (ASME B18.3)", "Socket Head Cap Screw",
-     "ASME B18.3", T.ASME_SHCS, head="socket", words="shcs allen cap hex socket unc")  # fmt: skip
-_add("asme_bhcs", "screw", I, "Button head screw (ASME B18.3)", "Button Head Screw",
-     "ASME B18.3", T.ASME_BHCS, head="button", words="bhcs dome round allen socket")  # fmt: skip
-_add("asme_fhcs", "screw", I, "Flat head screw (ASME B18.3)", "Flat Head Screw",
+     words="flat head fhcs csk allen socket")  # no-tr # fmt: skip
+_add("din7984", "screw", M, tr("Low head socket cap screw (DIN 7984)"), tr("Low Head Cap Screw"),
+     "DIN 7984", T.DIN_7984, head="low", words="low profile socket allen")  # no-tr # fmt: skip
+_add("iso4017", "screw", M, tr("Hex head screw (ISO 4017)"), tr("Hex Head Screw"),
+     "ISO 4017", T.ISO_4017, head="hex", words="hex bolt hexagon cap")  # no-tr # fmt: skip
+_add("iso7045", "screw", M, tr("Pan head screw, Phillips (ISO 7045)"), tr("Phillips Pan Head Screw"),
+     "ISO 7045", T.ISO_7045, head="pan_ph", words="pan cross recess machine")  # no-tr # fmt: skip
+_add("iso1580", "screw", M, tr("Pan head screw, slotted (ISO 1580)"), tr("Slotted Pan Head Screw"),
+     "ISO 1580", T.ISO_1580, head="pan_sl", words="pan slot machine")  # no-tr # fmt: skip
+_add("asme_shcs", "screw", I, tr("Socket head cap screw (ASME B18.3)"), tr("Socket Head Cap Screw"),
+     "ASME B18.3", T.ASME_SHCS, head="socket", words="shcs allen cap hex socket unc")  # no-tr # fmt: skip
+_add("asme_bhcs", "screw", I, tr("Button head screw (ASME B18.3)"), tr("Button Head Screw"),
+     "ASME B18.3", T.ASME_BHCS, head="button", words="bhcs dome round allen socket")  # no-tr # fmt: skip
+_add("asme_fhcs", "screw", I, tr("Flat head screw (ASME B18.3)"), tr("Flat Head Screw"),
      "ASME B18.3", T.ASME_FHCS, head="flat", angle=82.0,
-     words="countersunk fhcs csk allen socket")  # fmt: skip
-_add("asme_lhcs", "screw", I, "Low head socket cap screw (ASME B18.3)", "Low Head Cap Screw",
-     "ASME B18.3", T.ASME_LHCS, head="low", words="low profile socket allen")  # fmt: skip
-_add("asme_hex", "screw", I, "Hex cap screw (ASME B18.2.1)", "Hex Cap Screw",
-     "ASME B18.2.1", T.ASME_HEX, head="hex", words="hex bolt hexagon head")  # fmt: skip
-_add("asme_pan_ph", "screw", I, "Pan head screw, Phillips (ASME B18.6.3)",
-     "Phillips Pan Head Screw", "ASME B18.6.3", T.ASME_PAN, head="pan_ph",
-     words="pan cross recess machine")  # fmt: skip
-_add("asme_pan_sl", "screw", I, "Pan head screw, slotted (ASME B18.6.3)",
-     "Slotted Pan Head Screw", "ASME B18.6.3", T.ASME_PAN, head="pan_sl",
-     words="pan slot machine")  # fmt: skip
-for _point, _iso, _label in (
-    ("cup", "ISO 4029", "Cup"),
-    ("flat", "ISO 4026", "Flat"),
-    ("cone", "ISO 4027", "Cone"),
-    ("dog", "ISO 4028", "Dog"),
+     words="countersunk fhcs csk allen socket")  # no-tr # fmt: skip
+_add("asme_lhcs", "screw", I, tr("Low head socket cap screw (ASME B18.3)"), tr("Low Head Cap Screw"),
+     "ASME B18.3", T.ASME_LHCS, head="low", words="low profile socket allen")  # no-tr # fmt: skip
+_add("asme_hex", "screw", I, tr("Hex cap screw (ASME B18.2.1)"), tr("Hex Cap Screw"),
+     "ASME B18.2.1", T.ASME_HEX, head="hex", words="hex bolt hexagon head")  # no-tr # fmt: skip
+_add("asme_pan_ph", "screw", I, tr("Pan head screw, Phillips (ASME B18.6.3)"),
+     tr("Phillips Pan Head Screw"), "ASME B18.6.3", T.ASME_PAN, head="pan_ph",
+     words="pan cross recess machine")  # no-tr # fmt: skip
+_add("asme_pan_sl", "screw", I, tr("Pan head screw, slotted (ASME B18.6.3)"),
+     tr("Slotted Pan Head Screw"), "ASME B18.6.3", T.ASME_PAN, head="pan_sl",
+     words="pan slot machine")  # no-tr # fmt: skip
+for _point, _iso, _label, _noun in (
+    ("cup", "ISO 4029", tr("Cup point set screw (ISO 4029)"), tr("Cup Point Set Screw")),
+    ("flat", "ISO 4026", tr("Flat point set screw (ISO 4026)"), tr("Flat Point Set Screw")),
+    ("cone", "ISO 4027", tr("Cone point set screw (ISO 4027)"), tr("Cone Point Set Screw")),
+    ("dog", "ISO 4028", tr("Dog point set screw (ISO 4028)"), tr("Dog Point Set Screw")),
 ):
-    _add("iso" + _iso[-4:], "setscrew", M, "%s point set screw (%s)" % (_label, _iso),
-         "%s Point Set Screw" % _label, _iso, T.ISO_SET, point=_point,
-         words="setscrew grub socket allen")  # fmt: skip
-for _point, _label in (("cup", "Cup"), ("flat", "Flat"), ("cone", "Cone"), ("dog", "Half dog")):
-    _add("asme_ss_" + _point, "setscrew", I, "%s point set screw (ASME B18.3)" % _label,
-         "%s Point Set Screw" % _label, "ASME B18.3", T.ASME_SET, point=_point,
-         words="setscrew grub socket allen")  # fmt: skip
-_add("iso7379", "shoulder", M, "Shoulder screw (ISO 7379)", "Shoulder Screw", "ISO 7379",
-     T.ISO_7379, words="shoulder bolt stripper")  # fmt: skip
-_add("asme_shoulder", "shoulder", I, "Shoulder screw (ASME B18.3)", "Shoulder Screw",
-     "ASME B18.3", T.ASME_SHOULDER, words="shoulder bolt stripper")  # fmt: skip
-_add("iso4032", "nut", M, "Hex nut (ISO 4032)", "Hex Nut", "ISO 4032", T.ISO_4032,
+    _add("iso" + _iso[-4:], "setscrew", M, _label, _noun, _iso, T.ISO_SET, point=_point,
+         words="setscrew grub socket allen")  # no-tr # fmt: skip
+for _point, _label, _noun in (
+    ("cup", tr("Cup point set screw (ASME B18.3)"), tr("Cup Point Set Screw")),
+    ("flat", tr("Flat point set screw (ASME B18.3)"), tr("Flat Point Set Screw")),
+    ("cone", tr("Cone point set screw (ASME B18.3)"), tr("Cone Point Set Screw")),
+    ("dog", tr("Half dog point set screw (ASME B18.3)"), tr("Half Dog Point Set Screw")),
+):
+    _add("asme_ss_" + _point, "setscrew", I, _label, _noun, "ASME B18.3", T.ASME_SET, point=_point,
+         words="setscrew grub socket allen")  # no-tr # fmt: skip
+_add("iso7379", "shoulder", M, tr("Shoulder screw (ISO 7379)"), tr("Shoulder Screw"), "ISO 7379",
+     T.ISO_7379, words="shoulder bolt stripper")  # no-tr # fmt: skip
+_add("asme_shoulder", "shoulder", I, tr("Shoulder screw (ASME B18.3)"), tr("Shoulder Screw"),
+     "ASME B18.3", T.ASME_SHOULDER, words="shoulder bolt stripper")  # no-tr # fmt: skip
+_add("iso4032", "nut", M, tr("Hex nut (ISO 4032)"), tr("Hex Nut"), "ISO 4032", T.ISO_4032,
      words="hexagon")  # fmt: skip
-_add("iso4035", "nut", M, "Thin hex nut / jam nut (ISO 4035)", "Thin Hex Nut", "ISO 4035",
-     T.ISO_4035, words="jam hexagon")  # fmt: skip
-_add("iso7040", "nut", M, "Nylon insert lock nut (ISO 7040)", "Nylon Lock Nut", "ISO 7040",
-     T.ISO_7040, words="locknut nyloc nylock hex")  # fmt: skip
-_add("asme_nut", "nut", I, "Hex nut (ASME B18.2.2)", "Hex Nut", "ASME B18.2.2", T.ASME_NUT,
-     words="hexagon machine")  # fmt: skip
-_add("asme_jam", "nut", I, "Jam nut (ASME B18.2.2)", "Jam Nut", "ASME B18.2.2", T.ASME_JAM,
-     words="thin hex")  # fmt: skip
-_add("asme_locknut", "nut", I, "Nylon insert lock nut (ASME B18.16.6)", "Nylon Lock Nut",
-     "ASME B18.16.6", T.ASME_LOCKNUT, words="locknut nyloc nylock hex")  # fmt: skip
-_add("iso7089", "washer", M, "Plain washer (ISO 7089)", "Flat Washer", "ISO 7089",
-     T.ISO_7089, words="flat plain")  # fmt: skip
-_add("din127", "washer", M, "Split lock washer (DIN 127)", "Split Lock Washer", "DIN 127",
+_add("iso4035", "nut", M, tr("Thin hex nut / jam nut (ISO 4035)"), tr("Thin Hex Nut"), "ISO 4035",
+     T.ISO_4035, words="jam hexagon")  # no-tr # fmt: skip
+_add("iso7040", "nut", M, tr("Nylon insert lock nut (ISO 7040)"), tr("Nylon Lock Nut"), "ISO 7040",
+     T.ISO_7040, words="locknut nyloc nylock hex")  # no-tr # fmt: skip
+_add("asme_nut", "nut", I, tr("Hex nut (ASME B18.2.2)"), tr("Hex Nut"), "ASME B18.2.2", T.ASME_NUT,
+     words="hexagon machine")  # no-tr # fmt: skip
+_add("asme_jam", "nut", I, tr("Jam nut (ASME B18.2.2)"), tr("Jam Nut"), "ASME B18.2.2", T.ASME_JAM,
+     words="thin hex")  # no-tr # fmt: skip
+_add("asme_locknut", "nut", I, tr("Nylon insert lock nut (ASME B18.16.6)"), tr("Nylon Lock Nut"),
+     "ASME B18.16.6", T.ASME_LOCKNUT, words="locknut nyloc nylock hex")  # no-tr # fmt: skip
+_add("iso7089", "washer", M, tr("Plain washer (ISO 7089)"), tr("Flat Washer"), "ISO 7089",
+     T.ISO_7089, words="flat plain")  # no-tr # fmt: skip
+_add("din127", "washer", M, tr("Split lock washer (DIN 127)"), tr("Split Lock Washer"), "DIN 127",
      T.DIN_127, split=True, words="spring")  # fmt: skip
-_add("asme_washer_sae", "washer", I, "Flat washer, SAE (ASME B18.21.1)", "Flat Washer (SAE)",
-     "ASME B18.21.1", T.ASME_WASHER_SAE, words="plain narrow")  # fmt: skip
-_add("asme_washer_uss", "washer", I, "Flat washer, USS (ASME B18.21.1)", "Flat Washer (USS)",
-     "ASME B18.21.1", T.ASME_WASHER_USS, words="plain wide")  # fmt: skip
-_add("asme_lockwasher", "washer", I, "Split lock washer (ASME B18.21.1)", "Split Lock Washer",
+_add("asme_washer_sae", "washer", I, tr("Flat washer, SAE (ASME B18.21.1)"), tr("Flat Washer (SAE)"),
+     "ASME B18.21.1", T.ASME_WASHER_SAE, words="plain narrow")  # no-tr # fmt: skip
+_add("asme_washer_uss", "washer", I, tr("Flat washer, USS (ASME B18.21.1)"), tr("Flat Washer (USS)"),
+     "ASME B18.21.1", T.ASME_WASHER_USS, words="plain wide")  # no-tr # fmt: skip
+_add("asme_lockwasher", "washer", I, tr("Split lock washer (ASME B18.21.1)"), tr("Split Lock Washer"),
      "ASME B18.21.1", T.ASME_LOCKWASHER, split=True, words="spring")  # fmt: skip
-_add("as568", "oring", I, "O-ring, dash number (AS568)", "O-Ring", "SAE AS568", AS568,
-     words="oring o ring seal dash")  # fmt: skip
-_add("oring_metric", "oring", M, "O-ring, metric (inside x section)", "O-Ring", "ISO 3601",
-     ORING_METRIC, words="oring o ring seal")  # fmt: skip
-_add("bearing", "bearing", M, "Deep groove ball bearing (ISO 15)", "Ball Bearing", "ISO 15",
-     T.BEARINGS, words="bearing deep groove radial")  # fmt: skip
-_add("bearing_inch", "bearing", I, "Ball bearing, inch R series", "Ball Bearing", "ABMA 12",
-     T.BEARINGS_INCH, words="bearing deep groove radial")  # fmt: skip
-_add("din471", "ring", M, "External retaining ring (DIN 471)", "External Retaining Ring",
-     "DIN 471", T.DIN_471, external=True, words="circlip snap shaft")  # fmt: skip
-_add("din472", "ring", M, "Internal retaining ring (DIN 472)", "Internal Retaining Ring",
-     "DIN 472", T.DIN_472, external=False, words="circlip snap bore")  # fmt: skip
-_add("asme_ring_ext", "ring", I, "External retaining ring (ASME B18.27.1)",
-     "External Retaining Ring", "ASME B18.27.1", T.ASME_RING_EXT, external=True,
-     words="circlip snap shaft")  # fmt: skip
-_add("asme_ring_int", "ring", I, "Internal retaining ring (ASME B18.27.1)",
-     "Internal Retaining Ring", "ASME B18.27.1", T.ASME_RING_INT, external=False,
-     words="circlip snap bore")  # fmt: skip
-_add("iso2338", "pin", M, "Dowel pin (ISO 2338)", "Dowel Pin", "ISO 2338", T.ISO_2338,
+_add("as568", "oring", I, tr("O-ring, dash number (AS568)"), tr("O-Ring"), "SAE AS568", AS568,
+     words="oring o ring seal dash")  # no-tr # fmt: skip
+_add("oring_metric", "oring", M, tr("O-ring, metric (inside x section)"), tr("O-Ring"), "ISO 3601",
+     ORING_METRIC, words="oring o ring seal")  # no-tr # fmt: skip
+_add("bearing", "bearing", M, tr("Deep groove ball bearing (ISO 15)"), tr("Ball Bearing"), "ISO 15",
+     T.BEARINGS, words="bearing deep groove radial")  # no-tr # fmt: skip
+_add("bearing_inch", "bearing", I, tr("Ball bearing, inch R series"), tr("Ball Bearing"), "ABMA 12",
+     T.BEARINGS_INCH, words="bearing deep groove radial")  # no-tr # fmt: skip
+_add("din471", "ring", M, tr("External retaining ring (DIN 471)"), tr("External Retaining Ring"),
+     "DIN 471", T.DIN_471, external=True, words="circlip snap shaft")  # no-tr # fmt: skip
+_add("din472", "ring", M, tr("Internal retaining ring (DIN 472)"), tr("Internal Retaining Ring"),
+     "DIN 472", T.DIN_472, external=False, words="circlip snap bore")  # no-tr # fmt: skip
+_add("asme_ring_ext", "ring", I, tr("External retaining ring (ASME B18.27.1)"),
+     tr("External Retaining Ring"), "ASME B18.27.1", T.ASME_RING_EXT, external=True,
+     words="circlip snap shaft")  # no-tr # fmt: skip
+_add("asme_ring_int", "ring", I, tr("Internal retaining ring (ASME B18.27.1)"),
+     tr("Internal Retaining Ring"), "ASME B18.27.1", T.ASME_RING_INT, external=False,
+     words="circlip snap bore")  # no-tr # fmt: skip
+_add("iso2338", "pin", M, tr("Dowel pin (ISO 2338)"), tr("Dowel Pin"), "ISO 2338", T.ISO_2338,
      words="parallel")  # fmt: skip
-_add("asme_dowel", "pin", I, "Dowel pin (ASME B18.8.2)", "Dowel Pin", "ASME B18.8.2",
+_add("asme_dowel", "pin", I, tr("Dowel pin (ASME B18.8.2)"), tr("Dowel Pin"), "ASME B18.8.2",
      T.ASME_DOWEL, words="parallel")  # fmt: skip
-_add("din6885", "key", M, "Parallel key (DIN 6885 A)", "Key", "DIN 6885", T.DIN_6885,
-     round_ends=True, words="feather machine")  # fmt: skip
-_add("asme_key", "key", I, "Square key (ASME B17.1)", "Key", "ASME B17.1", T.ASME_KEY,
-     round_ends=False, words="machine parallel")  # fmt: skip
-_add("standoff_hex", "standoff", M, "Hex standoff, threaded through", "Hex Standoff",
-     "commercial", T.STANDOFF_HEX, words="spacer pillar")  # fmt: skip
-_add("spacer_round", "standoff", M, "Round spacer, unthreaded", "Round Spacer", "commercial",
-     T.SPACER_ROUND, words="standoff sleeve")  # fmt: skip
-_add("insert", "insert", M, "Heat-set insert (3D printing)", "Heat-Set Insert", "commercial",
-     T.INSERTS, words="threaded brass heat set")  # fmt: skip
-_add("magnet", "magnet", M, "Round magnet", "Magnet", "commercial", T.MAGNETS,
-     words="disc neodymium")  # fmt: skip
+_add("din6885", "key", M, tr("Parallel key (DIN 6885 A)"), tr("Key", about="the part between a shaft and its wheel"),
+     "DIN 6885", T.DIN_6885,
+     round_ends=True, words="feather machine")  # no-tr # fmt: skip
+_add("asme_key", "key", I, tr("Square key (ASME B17.1)"), tr("Key", about="the part between a shaft and its wheel"),
+     "ASME B17.1", T.ASME_KEY,
+     round_ends=False, words="machine parallel")  # no-tr # fmt: skip
+_add("standoff_hex", "standoff", M, tr("Hex standoff, threaded through"), tr("Hex Standoff"),
+     "commercial", T.STANDOFF_HEX, words="spacer pillar")  # no-tr # fmt: skip
+_add("spacer_round", "standoff", M, tr("Round spacer, unthreaded"), tr("Round Spacer"), "commercial",
+     T.SPACER_ROUND, words="standoff sleeve")  # no-tr # fmt: skip
+_add("insert", "insert", M, tr("Heat-set insert (3D printing)"), tr("Heat-Set Insert"), "commercial",
+     T.INSERTS, words="threaded brass heat set")  # no-tr # fmt: skip
+_add("magnet", "magnet", M, tr("Round magnet"), tr("Magnet"), "commercial", T.MAGNETS,
+     words="disc neodymium")  # no-tr # fmt: skip
 STANDARD_ORDER = tuple(STANDARD_ORDER)
 del M, I
 
@@ -280,7 +295,7 @@ LOOKS = {  # appearance.LIBRARY keys
 # -- reading the tables -------------------------------------------------------------------------
 def std(standard):
     if standard not in STANDARDS:
-        raise HardwareError("Unknown hardware standard %r." % (standard,))
+        raise HardwareError(tr("Unknown hardware standard {standard}.", standard=repr(standard)))
     return STANDARDS[standard]
 
 
@@ -356,8 +371,12 @@ def row(standard, size):
         if len(some) > 14:
             some = some[:12] + ["...", some[-1]]
         raise HardwareError(
-            "%s has no size %s. Pick one of: %s."
-            % (STANDARDS.get(standard, {"label": standard})["label"], size, ", ".join(some))
+            tr(
+                "{standard} has no size {size}. Pick one of: {sizes}.",
+                standard=STANDARDS.get(standard, {"label": standard})["label"],
+                size=size,
+                sizes=", ".join(some),
+            )
         )
     return table[size]
 
@@ -710,24 +729,24 @@ def check(options):
     kind = o["kind"]
     if has_length(o["standard"]):
         if o["length"] <= 0:
-            raise HardwareError("The length must be more than 0.")
+            raise HardwareError(tr("The length must be more than 0."))
         dm = dims(o["standard"], o["size"])
         if kind == "screw" and dm["head"] == "flat" and o["length"] <= dm["k"]:
-            raise HardwareError("A countersunk screw's length counts its head: make it longer.")
+            raise HardwareError(tr("A countersunk screw's length counts its head: make it longer."))
         if kind == "setscrew" and socket_depth(o) < 0.15 * dm["d"]:
-            raise HardwareError("That set screw is too short for its point: make it longer.")
+            raise HardwareError(tr("That set screw is too short for its point: make it longer."))
         if kind == "pin" and o["length"] <= 2.0 * dm["c"]:
-            raise HardwareError("That pin is too short: make it longer.")
+            raise HardwareError(tr("That pin is too short: make it longer."))
         if kind == "key" and dm["round_ends"] and o["length"] < dm["b"]:
-            raise HardwareError("A key with round ends cannot be shorter than it is wide.")
+            raise HardwareError(tr("A key with round ends cannot be shorter than it is wide."))
     if o["fit"] not in dict(FITS):
-        raise HardwareError("The fit must be Close, Normal or Loose.")
+        raise HardwareError(tr("The fit must be Close, Normal or Loose."))
     if o["hole_depth"] not in dict(HOLE_DEPTHS):
-        raise HardwareError("The hole depth must be Through All or Screw length.")
+        raise HardwareError(tr("The hole depth must be Through All or Screw length."))
     if kind == "magnet" and not 0.0 <= o["clearance"] < 5.0:
-        raise HardwareError("The magnet's clearance must be between 0 and 5 mm.")
+        raise HardwareError(tr("The magnet's clearance must be between 0 and 5 mm."))
     if o["modeled"] and kind in THREADED_KINDS and kind != "insert" and designation(o) is None:
-        raise HardwareError("No thread is known for this size: untick Modeled threads.")
+        raise HardwareError(tr("No thread is known for this size: untick Modeled threads."))
     return o
 
 
@@ -750,28 +769,27 @@ def name(options):
     s = std(o["standard"])
     kind, inch, noun = s["kind"], s["system"] == "inch", s["noun"]
     if kind == "magnet":
-        return "Magnet %g x %g" % T.MAGNETS[o["size"]]
+        return tfmt("{part} {size}", part=noun, size="%g x %g" % T.MAGNETS[o["size"]])
     if kind == "oring":
-        if inch:
-            return "O-Ring AS568-%s" % o["size"]
-        return "O-Ring %s" % o["size"].replace("x", " x ")
+        size = "AS568-%s" % o["size"] if inch else o["size"].replace("x", " x ")
+        return tfmt("{part} {size}", part=noun, size=size)
     if kind == "bearing":
         suffix = {"open": "", "zz": "-ZZ", "2rs": "-2RS"}[o["variant"]]
-        return "%s %s%s" % (noun, o["size"], suffix)
+        return tfmt("{part} {size}", part=noun, size=o["size"] + suffix)
     if kind == "ring":
-        return "%s %s %s" % (noun, o["size"], "in" if inch else "mm")
+        return tfmt("{part} {size}", part=noun, size=o["size"] + (" in" if inch else " mm"))
     long = length_label(o["standard"], o["length"]) if has_length(o["standard"]) else ""
     if not inch:
         long = long.replace(" mm", "")
     if kind == "pin":
-        return "%s %s x %s" % (noun, o["size"], long)
+        return tfmt("{part} {size}", part=noun, size="%s x %s" % (o["size"], long))
     if kind == "key":
-        return "%s %s x %s" % (noun, o["size"].replace("x", " x "), long)
+        return tfmt("{part} {size}", part=noun, size="%s x %s" % (o["size"].replace("x", " x "), long))
     if kind == "shoulder":
-        return "%s x %s %s (%s)" % (o["size"], long, noun, thread_name(o))
+        return tfmt("{size} x {length} {part} ({thread})", size=o["size"], length=long, part=noun, thread=thread_name(o))
     if kind in ("screw", "setscrew", "standoff"):
-        return "%s x %s %s" % (thread_name(o), long, noun)
-    return "%s %s" % (thread_name(o), noun)
+        return tfmt("{size} x {length} {part}", size=thread_name(o), length=long, part=noun)
+    return tfmt("{size} {part}", size=thread_name(o), part=noun)
 
 
 def description(options):
@@ -1062,7 +1080,7 @@ def under_head_problem(fastener):
     sits in its countersink."""
     f = with_defaults(fastener)
     if f["kind"] == "screw" and dims(f["standard"], f["size"])["head"] == "flat":
-        return (
+        return tr(
             "A countersunk head sits in its countersink: no washer goes under it. Put the "
             "washer at the end (On the screw: At the end)."
         )
@@ -1081,11 +1099,14 @@ def fit_to_fastener(options, fastener):
     noun = std(o["standard"])["noun"].lower()
     if o["kind"] not in STACK_KINDS:
         raise HardwareError(
-            "Only a nut or a washer goes onto a screw. Click a hole, a round edge or a face "
-            "for a %s." % noun
+            tr(
+                "Only a nut or a washer goes onto a screw. Click a hole, a round edge or a face "
+                "for a {part}.",
+                part=noun,
+            )
         )
     if f["kind"] not in SHANK_KINDS:
-        raise HardwareError("A nut or a washer goes onto a screw with a head.")
+        raise HardwareError(tr("A nut or a washer goes onto a screw with a head."))
     size = thread_size(f["standard"], f["size"])
     system = system_of(f["standard"])
     choices = [o["standard"]] if system_of(o["standard"]) == system else []
@@ -1101,7 +1122,11 @@ def fit_to_fastener(options, fastener):
         out.update(make_hole=False, sink_head=False, seat=None)
         return check(out)
     raise HardwareError(
-        "No %s fits a %s screw: pick another kind." % (noun, size_label(f["standard"], f["size"]))
+        tr(
+            "No {part} fits a {size} screw: pick another kind.",
+            part=noun,
+            size=size_label(f["standard"], f["size"]),
+        )
     )
 
 
@@ -1424,7 +1449,7 @@ def _words_of(standard):
     text = " ".join(
         (s["label"], s["noun"], s["source"], s.get("words", ""), dict(KINDS)[s["kind"]])
     )
-    text += " " + s["system"] + (" imperial unified" if s["system"] == "inch" else " iso")
+    text += " " + s["system"] + (" imperial unified" if s["system"] == "inch" else " iso")  # no-tr
     return set(re.findall(r"[a-z0-9.]+", text.lower()))
 
 
@@ -1432,13 +1457,39 @@ def _word_fits(word, words):
     return any(w == word or (len(word) >= 3 and w.startswith(word)) for w in words)
 
 
+def _fits(word, standard):
+    """Whether a word typed names the part: its English, or its name as the window shows it, where a part of a word is
+    enough ("schraube" in Zylinderschraube)."""
+    if _word_fits(word, _words_of(standard)):
+        return True
+    if language() == "en" or word.isascii() and len(word) < 3:
+        return False
+    s = STANDARDS[standard]
+    return find_words.fits(word, s["label"], s["noun"], dict(KINDS)[s["kind"]])
+
+
+_OTHER_LETTERS = "(?=[\u0600-\u1fff\u3040-\ud7ff])"
+
+
+def _typed(text):
+    """The sizes in a search as every keyboard writes them: full width "Ｍ３", Russian "М3", "M3ネジ" without a space."""
+    if text.isascii():
+        return text
+    text = unicodedata.normalize("NFKC", text)
+    text = re.sub(r"(?<!\w)[мМ](?=\d)", "m", text)
+    text = re.sub(r"(?<=\d)[хХ](?=\d)", "x", text)
+    return re.sub("(?<=[0-9A-Za-z])" + _OTHER_LETTERS, " ", text)
+
+
 def search(text, limit=40):
     """What the Search box finds: [{"standard", "size", "length" (maybe), "thread" (maybe),
     "variant" (maybe), "label"}], best first. Words name the part ("set screw", "o-ring",
     "bearing", "pan phillips"), the rest its size: "m3", "m3x10", "1/4-20", "#10", "6202",
     "608zz", "-012" or "as568-012", "10x2", a length as "x20", "20mm" or 3/4"."""
-    text = (text or "").lower().replace("o-ring", "oring").replace("o ring", "oring")
-    text = text.replace("heat-set", "heat set").replace(",", " ").replace("×", "x")
+    # ("m2,5" is M2.5: a comma between two digits is no space)
+    text = re.sub(r"(?<=\d),(?=\d)", ".", _typed(typed_number.western(text)))
+    text = text.lower().replace("o-ring", "oring").replace("o ring", "oring")
+    text = text.replace("heat-set", "heat set").replace(",", " ").replace("×", "x")  # no-tr
     tokens = [t for t in re.split(r"\s+", text.strip()) if t]
     if not tokens:
         return []
@@ -1495,8 +1546,7 @@ def search(text, limit=40):
     results = []
     for standard in STANDARD_ORDER:
         s = STANDARDS[standard]
-        have = _words_of(standard)
-        if not all(_word_fits(w, have) for w in words):
+        if not all(_fits(w, standard) for w in words):
             continue
         table = s["table"]
         picked = []
@@ -1554,5 +1604,5 @@ def search(text, limit=40):
 
 def _narrow(words):
     """True when the words name one family only (its every size is then listed)."""
-    fits = [k for k in STANDARD_ORDER if all(_word_fits(w, _words_of(k)) for w in words)]
+    fits = [k for k in STANDARD_ORDER if all(_fits(w, k) for w in words)]
     return len(fits) == 1

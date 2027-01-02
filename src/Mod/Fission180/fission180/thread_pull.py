@@ -18,6 +18,7 @@ import json
 
 from . import thread
 from . import thread_core as core
+from .i18n import tr
 
 SIDE_WORDS = {"crest": "crest", "root": "root", "lower": "flank", "upper": "flank"}
 
@@ -49,21 +50,34 @@ CHOICES = (
 ThreadError = thread.ThreadError
 
 
+# (the crest, the root, how many flanks): (title, words)
+_WORDS = {
+    (True, True, 2): (tr("All faces"), tr("all its faces")),
+    (True, True, 1): (tr("Crest and root and one flank"), tr("its crest and root and one flank")),
+    (True, True, 0): (tr("Crest and root"), tr("its crest and root")),
+    (True, False, 2): (tr("Crest and flanks"), tr("its crest and flanks")),
+    (True, False, 1): (tr("Crest and one flank"), tr("its crest and one flank")),
+    (True, False, 0): (tr("Crest"), tr("its crest")),
+    (False, True, 2): (tr("Root and flanks"), tr("its root and flanks")),
+    (False, True, 1): (tr("Root and one flank"), tr("its root and one flank")),
+    (False, True, 0): (tr("Root"), tr("its root")),
+    (False, False, 2): (tr("Flanks"), tr("its flanks")),
+    (False, False, 1): (tr("One flank"), tr("its one flank")),
+}
+
+
+def _picked(sides):
+    return "crest" in sides, "root" in sides, sum(1 for side in sides if SIDE_WORDS[side] == "flank")
+
+
 def title(sides):
     """ "All faces", "Crest and flanks", "One flank": in a list to choose from."""
-    said = words(sides).split(" ", 1)[1]
-    return "All faces" if len(sides) == len(core.SIDES) else said[0].upper() + said[1:]
+    return _WORDS[_picked(sides)][0]
 
 
 def words(sides):
     """ "all its faces", "its flanks", "its crest and one flank"."""
-    if len(sides) == len(core.SIDES):
-        return "all its faces"
-    flanks = sum(1 for side in sides if SIDE_WORDS[side] == "flank")
-    said = [side for side in sides if SIDE_WORDS[side] != "flank"]
-    if flanks:
-        said.append("flanks" if flanks == 2 else "one flank")
-    return "its " + " and ".join(said)
+    return _WORDS[_picked(sides)][1]
 
 
 class MixedFaces(thread.ThreadError):
@@ -155,8 +169,8 @@ def find(tip, faces):
             continue
         if not all(sides):
             raise MixedFaces(
-                "Some of these faces are the thread of %s and some are not: move the thread's "
-                "faces on their own, and the others in a step of their own." % step.Label
+                tr("Some of these faces are the thread of {step} and some are not: move the thread's "
+                "faces on their own, and the others in a step of their own.", step=step.Label)
             )
         picked = {side for side in sides if side}
         if len(picked) < len(core.SIDES):
@@ -167,9 +181,9 @@ def find(tip, faces):
     hole = _holes_thread(tip, faces)
     if hole is not None:
         raise thread.ThreadError(
-            "These faces are the thread %s cuts itself, which cannot be moved. Turn off Modeled "
+            tr("These faces are the thread {step} cuts itself, which cannot be moved. Turn off Modeled "
             "in that hole, put a Thread (Modeled) on its wall, and move the faces of that "
-            "thread." % hole.Label
+            "thread.", step=hole.Label)
         )
     return None
 

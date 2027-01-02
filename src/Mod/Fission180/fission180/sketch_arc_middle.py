@@ -36,6 +36,7 @@ from . import log, warn
 from . import sketch_solved
 from . import transactions
 from .sketch_helpers import unseen
+from .i18n import tr
 
 ARC = "Part::GeomArcOfCircle"
 TOLERANCE = 1e-6  # mm: the constraints must be met this well, else everything is taken back
@@ -59,7 +60,7 @@ class Held:
         return [self.line, self.chord]
 
     def __repr__(self):
-        return "Held(line=%d, chord=%d, arc=%d, point=%r, constraints=%r)" % (
+        return "Held(line=%d, chord=%d, arc=%d, point=%r, constraints=%r)" % (  # no-tr
             self.line,
             self.chord,
             self.arc,
@@ -502,7 +503,7 @@ def upgrade(sketch):
         return 0
     doc = sketch.Document
     done = 0
-    doc.openTransaction("Update midpoints")
+    doc.openTransaction(tr("Update midpoints"))
     try:
         ids = [f.Id for f in sketch.GeometryFacadeList]
         keep = [

@@ -35,12 +35,13 @@ import FreeCAD as App
 from . import fonts, log, sketch_geometry, warn
 from . import text_core as core
 from . import merge_faces
+from .i18n import tr, trn
 
 TYPE = "Part::Part2DObjectPython"
 KIND = "SketchText"
 ROLE_PROP = "Fission180Role"
 CACHE_EM = 100.0  # glyph outlines are made at this em size, then scaled
-TYPE_NAMES = {"text": "Text", "path": "Text On Path"}
+TYPE_NAMES = {"text": "Text", "path": "Text On Path"}  # no-tr (stored in the design)
 H_NAMES = {"left": "Left", "center": "Center", "right": "Right"}
 V_NAMES = {"top": "Top", "middle": "Middle", "bottom": "Bottom"}
 DEFAULT_HEIGHT = 5.0
@@ -145,18 +146,18 @@ def resolve_font(family, bold=False, italic=False):
         fallback = cat.default_family()
         if fallback is None:
             raise TextError(
-                "No font was found on this computer. Install a TrueType font (for example "
-                "DejaVu Sans) and try again."
+                tr("No font was found on this computer. Install a TrueType font (for example "
+                "DejaVu Sans) and try again.")
             )
         if family:
             note = (
-                "The font '%s' is not installed on this computer: the text uses '%s'. "
-                "Pick a font to keep it that way." % (family, fallback)
+                tr("The font '{family}' is not installed on this computer: the text uses '{fallback}'. "
+                "Pick a font to keep it that way.", family=family, fallback=fallback)
             )
         used = fallback
     face = cat.face_for(used, bold, italic)
     if face is None:
-        raise TextError("The font '%s' cannot be read." % used)
+        raise TextError(tr("The font '{font}' cannot be read.", font=used))
     info, make_bold, make_italic = face
     return info, make_bold, make_italic, used, note
 
@@ -547,7 +548,7 @@ def check_spec(spec):
     core.check_height(spec["height"])
     core.check_spacing(spec["spacing"])
     if spec["type"] not in core.TYPES:
-        raise TextError("Unknown text type %r." % spec["type"])
+        raise TextError("Unknown text type %r." % spec["type"])  # no-tr
 
 
 def plan(spec, sketch=None, text=None, lookup=None):
@@ -572,15 +573,18 @@ def plan(spec, sketch=None, text=None, lookup=None):
     missing = sorted({c for c in text if not c.isspace() and not info.has_char(c)})
     if missing:
         result.notes.append(
-            "'%s' has no %s: shown as the font's empty box."
-            % (used, ", ".join("'%s'" % c for c in missing[:8]))
+            tr(
+                "'{font}' has no {letters}: shown as the font's empty box.",
+                font=used,
+                letters=", ".join("'%s'" % c for c in missing[:8]),
+            )
         )
     if spec["type"] == "path":
         _plan_path(result, spec, sketch, text, info, make_bold, glyphs, local)
     else:
         _plan_frame(result, spec, sketch, text, info, make_bold, glyphs, local)
     if not result.glyphs:
-        raise TextError("Type some text first: an empty text makes no profile.")
+        raise TextError(tr("Type some text first: an empty text makes no profile."))
     return result
 
 
@@ -619,8 +623,11 @@ def _plan_frame(result, spec, sketch, text, info, make_bold, glyphs, local):
         needed = lines[0][2] - lines[-1][2] + (info.ascender - info.descender) * scale
         if needed > height + 0.05 * spec["height"]:
             result.notes.append(
-                "The words need %d lines in this frame and run past its edge: make the "
-                "frame taller or the letters smaller." % len(lines)
+                trn(
+                    "The words need {n} line in this frame and run past its edge: make the frame taller or the letters smaller.",
+                    "The words need {n} lines in this frame and run past its edge: make the frame taller or the letters smaller.",
+                    len(lines),
+                )
             )
     frame = core.frame_transform(corner, angle, width, height, spec["flip_h"], spec["flip_v"])
     for g in placed:
@@ -644,7 +651,7 @@ def _plan_frame(result, spec, sketch, text, info, make_bold, glyphs, local):
 def _plan_path(result, spec, sketch, text, info, make_bold, glyphs, local):
     edge = path_edge(sketch, spec["path_id"]) if sketch is not None else None
     if edge is None:
-        raise TextError("Select the path: click a curve of the sketch for the text to follow.")
+        raise TextError(tr("Select the path: click a curve of the sketch for the text to follow."))
     sampler = PathSampler(edge)
     try:
         result.path_points = [(p.x, p.y) for p in sampler.edge.discretize(Deflection=0.05)]
@@ -664,8 +671,11 @@ def _plan_path(result, spec, sketch, text, info, make_bold, glyphs, local):
     )
     if not spec["fit"] and width > length + 1e-6:
         result.notes.append(
-            "The text is longer than the path (%.1f mm of %.1f mm): it runs past its end."
-            % (width, length)
+            tr(
+                "The text is longer than the path ({width} mm of {length} mm): it runs past its end.",
+                width="%.1f" % width,
+                length="%.1f" % length,
+            )
         )
     offset = 0.0 if spec["above"] else core.below_offset(info, spec["height"])
     for g, distance in slots:
@@ -680,7 +690,7 @@ def _plan_path(result, spec, sketch, text, info, make_bold, glyphs, local):
         t = core.path_glyph_transform(point, tangent, g, offset, False, spec["flip_v"])
         result.glyphs.append(Placement2D(shape, core.compose(t, local), g.char))
     if spec["underline"]:
-        result.notes.append("Underline is not drawn for text on a path.")
+        result.notes.append(tr("Underline is not drawn for text on a path."))
 
 
 # -- the path -----------------------------------------------------------------------------------
@@ -954,6 +964,7 @@ class TextFeature:
 
     @staticmethod
     def ensure_properties(obj):
+        # no-tr: begin (the properties' descriptions are saved with the design)
         _add(obj, "App::PropertyLink", "Sketch", "The sketch the text belongs to", hidden=True)
         _add(obj, "App::PropertyString", "Text", "The text (Fusion: 'text' + parameter)")
         if _add(obj, "App::PropertyLength", "TextHeight", "Height of the letters' em box"):
@@ -992,6 +1003,7 @@ class TextFeature:
         _add(obj, "App::PropertyLinkGlobal", "Parameters", "Parameters the text uses", hidden=True)
         if _add(obj, "App::PropertyString", ROLE_PROP, "What Fission 180 made this for", "Fission180"):
             obj.setEditorMode(ROLE_PROP, 2)
+        # no-tr: end
         setattr(obj, ROLE_PROP, KIND)
         if "Fission180Type" not in obj.PropertiesList:
             obj.addProperty("App::PropertyString", "Fission180Type", "Base", "", 4)
@@ -1020,9 +1032,9 @@ class TextFeature:
                     _FONTS["told"].add(key)
                     # A plain note, not a warning: nothing is wrong with the design.
                     msg = (
-                        "%s uses the font '%s', which this computer does not have. It keeps "
-                        "its saved letters until it is rebuilt, then it uses '%s'. Double-click "
-                        "the text to pick another font." % (obj.Label, family, default_family())
+                        tr("{text} uses the font '{family}', which this computer does not have. It keeps "
+                        "its saved letters until it is rebuilt, then it uses '{other}'. Double-click "
+                        "the text to pick another font.", text=obj.Label, family=family, other=default_family())
                     )
                     log(msg)
                     _FONTS["missing"].append((obj.Document.Name, msg))
@@ -1037,7 +1049,7 @@ class TextFeature:
     def execute(self, obj):
         sketch = obj.Sketch
         if sketch is None:
-            raise TextError("%s has lost its sketch." % obj.Label)
+            raise TextError(tr("{text} has lost its sketch.", text=obj.Label))
         spec = spec_of(obj)
         lookup = parameter_lookup(obj.Document, getattr(obj, "Parameters", None))
         text = core.evaluate(spec["text"], lookup)
@@ -1403,13 +1415,13 @@ def explode(obj):
 
     sketch = obj.Sketch
     if sketch is None:
-        raise TextError("%s has lost its sketch." % obj.Label)
+        raise TextError(tr("{text} has lost its sketch.", text=obj.Label))
     shape = obj.Shape
     if shape.isNull() or not (shape.Faces or shape.Edges):
         obj.recompute()
         shape = obj.Shape
     if shape.isNull() or not (shape.Faces or shape.Edges):
-        raise TextError("%s has nothing to explode." % obj.Label)
+        raise TextError(tr("{text} has nothing to explode.", text=obj.Label))
     local = shape.copy()
     local.Placement = App.Placement()  # the shape is in sketch coordinates
     ink = [f.copy() for f in local.Faces]

@@ -5,6 +5,7 @@
 import copy
 
 from .values import number
+from ..i18n import tr, trn
 
 
 def one_by_one(plan, tell):
@@ -18,7 +19,7 @@ def one_by_one(plan, tell):
             made = _joints(joint, assembly, things, many)
             leader = (joint.get("follows") or "").partition(".")[0]
             if not isinstance(made, str) and size.get(leader, 1) > 1:
-                made = "it follows a set of %d joints: the file does not say which one." % size[leader]
+                made = tr("it follows a set of {count} joints: the file does not say which one.", count=size[leader])
             if isinstance(made, str):
                 tell(assembly, joint, made, "stop")
                 joints.append(dict(joint, cannot=made))
@@ -60,8 +61,8 @@ def originals(plan):
             break
         name = use["assembly"]
         seen.add(name)
-        own = "original of %s" % name.replace(".", "_")  # (no name in a file has a space)
-        aside.append({"id": own, "op": use["op"], "key": "%s#%s" % (main["id"], own), "title": "Original of %s" % use["title"],
+        own = "original of %s" % name.replace(".", "_")  # no-tr (no name in a file has a space)
+        aside.append({"id": own, "op": use["op"], "key": "%s#%s" % (main["id"], own), "title": "Original of %s" % use["title"],  # no-tr
                       "file": use["file"], "line": use["line"], "text": use["text"], "note": None, "assembly": name, "mirror": None,
                       "copies": 1, "given": use["given"], "aside": True})  # fmt: skip
         waiting += walk(things[name])
@@ -72,13 +73,13 @@ def _not_kept(joint):
     """What the file says of a joint that Fission's joints cannot hold."""
     limits = joint["limits"]
     if "lean" in limits:
-        yield "Fission's Ball joint leans as far as it is moved: its limit is not kept."
+        yield tr("Fission's Ball joint leans as far as it is moved: its limit is not kept.")
     if joint["kind"] in ("planar", "parallel") and any(k in limits for k in "xyz"):
-        yield "Fission's Planar joint has no limits for its slides: they are not kept."
+        yield tr("Fission's Planar joint has no limits for its slides: they are not kept.")
     if joint.get("twist") is False:
-        yield "Fission's Ball joint also turns about its own axis: twist: false is not kept."
+        yield tr("Fission's Ball joint also turns about its own axis: twist: false is not kept.")
     if joint.get("motor"):
-        yield "Fission's joints have no motors: the joint is there, its motor is not kept."
+        yield tr("Fission's joints have no motors: the joint is there, its motor is not kept.")
 
 
 def by_number(used, names):
@@ -110,11 +111,15 @@ def _joints(joint, assembly, things, many):
     a, b = len(ends["a"]), len(ends["b"])
     size = max(a, b)
     if min(a, b) not in (1, size):
-        return "one side of it has %d frames and the other %d: they cannot be paired." % (a, b)
+        return tr("one side of it has {first} frames and the other {second}: they cannot be paired.", first=a, second=b)
     if size == 1:
         out = [joint]
     elif min(a, b) == 1 and not joint.get("close") and not _several_parts(ends["a" if a == size else "b"]):
-        return "one part cannot stand on %d frames: use it with copies: %d." % (size, size)
+        return trn(
+            "one part cannot stand on {n} frame: use it with copies: {n}.",
+            "one part cannot stand on {n} frames: use it with copies: {n}.",
+            size,
+        )
     else:
         out = [_one(joint, k) for k in range(size)]
     for k, one in enumerate(out):
@@ -147,7 +152,7 @@ def _ends(end, assembly, things, many):
     if isinstance(out, str) or max(counts) == 1:
         return out
     if len(out) > 1 or sum(1 for n in counts if n > 1) > 1:
-        return "several copies that have several frames each: the file does not say which one goes where."
+        return tr("several copies that have several frames each: the file does not say which one goes where.")
     at = next(i for i, n in enumerate(counts) if n > 1)
     found = []
     for k in range(counts[at]):

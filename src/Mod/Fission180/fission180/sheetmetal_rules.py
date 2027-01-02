@@ -17,8 +17,9 @@ import FreeCAD as App
 from . import log, sheetmetal, warn
 from . import sheetmetal_core as core
 from . import sheetmetal_formulas
+from .i18n import tr
 
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/SheetMetal"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/SheetMetal"  # no-tr
 
 
 # -- the library ---------------------------------------------------------------------------------
@@ -70,7 +71,7 @@ def save_library_rule(rule, old_name=None):
         raise ValueError(problem)
     if old_name and is_builtin(old_name):
         raise ValueError(
-            "'%s' is one of Fission 180's built-in rules: copy it (New) to make your own" % old_name
+            tr("'{name}' is one of Fission 180's built-in rules: copy it (New) to make your own", name=core.rule_label(old_name))
         )
     rules = [r for r in user_library() if r["name"] not in (old_name, rule["name"])]
     rules.append(sheetmetal_formulas.plain(rule))  # (a parameter is one design's own)
@@ -80,7 +81,7 @@ def save_library_rule(rule, old_name=None):
 
 def delete_library_rule(name):
     if is_builtin(name):
-        raise ValueError("'%s' is one of Fission 180's built-in rules and cannot be deleted" % name)
+        raise ValueError(tr("'{name}' is one of Fission 180's built-in rules and cannot be deleted", name=core.rule_label(name)))
     _write_user_library([r for r in user_library() if r["name"] != name])
 
 
@@ -130,13 +131,13 @@ def delete_design_rule(doc, name):
     users = in_use(doc, name)
     if users:
         raise ValueError(
-            "'%s' is used by %s: give those bodies another rule first" % (name, ", ".join(users))
+            tr("'{name}' is used by {bodies}: give those bodies another rule first", name=core.rule_label(name), bodies=", ".join(users))
         )
     rules = sheetmetal.design_rules(doc)
     if len(rules) <= 1:
-        raise ValueError("A design keeps at least one rule.")
+        raise ValueError(tr("A design keeps at least one rule."))
     if sheetmetal.active_rule_name(doc) == name:
-        raise ValueError("'%s' is the active rule: make another rule active first." % name)
+        raise ValueError(tr("'{name}' is the active rule: make another rule active first.", name=core.rule_label(name)))
     # a Sheet Metal component's own active rule is in use too (its next flange starts with it)
     owners = [
         o.Label
@@ -145,8 +146,7 @@ def delete_design_rule(doc, name):
     ]
     if owners:
         raise ValueError(
-            "'%s' is the active rule of %s: make another rule active there first."
-            % (name, ", ".join(owners))
+            tr("'{name}' is the active rule of {components}: make another rule active there first.", name=core.rule_label(name), components=", ".join(owners))
         )
     sheetmetal.delete_rule(doc, name)
 
@@ -156,7 +156,7 @@ def copy_to_design(doc, name):
     name). Returns the name it got."""
     rule = find_library_rule(name)
     if rule is None:
-        raise ValueError("No library rule named '%s'." % name)
+        raise ValueError(tr("No library rule named '{name}'.", name=core.rule_label(name)))
     taken = [r["name"] for r in sheetmetal.design_rules(doc)]
     rule["name"] = core.unique_name(rule["name"], taken)
     sheetmetal.save_rule(doc, rule)
@@ -167,7 +167,7 @@ def copy_to_library(doc, name):
     """A design rule copied into the user's library. Returns the name it got."""
     rule = sheetmetal.find_rule(doc, name)
     if rule is None:
-        raise ValueError("No rule named '%s' in this design." % name)
+        raise ValueError(tr("No rule named '{name}' in this design.", name=core.rule_label(name)))
     rule["name"] = core.unique_name(rule["name"], [r["name"] for r in library_rules()])
     save_library_rule(rule)
     return rule["name"]

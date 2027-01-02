@@ -105,7 +105,7 @@ class _Surface:
 
     def __init__(self, one):
         if one[0] != "9":
-            raise turns._Leave("no spline surface")
+            raise turns._Leave("no spline surface")  # no-tr
         self.each = 4 if "1" in one[1:3] else 3
         self.degrees = int(one[5]), int(one[6])
         nu, nv, ku, kv = (int(x) for x in one[7:11])
@@ -123,7 +123,7 @@ class _Surface:
     def _opened(self, way):
         knots, times = self.knots[way], str(self.degrees[way])
         if knots[1] != times or knots[-1] != times:
-            raise turns._Leave("a tube without a seam")
+            raise turns._Leave("a tube without a seam")  # no-tr
         knots[1] = knots[-1] = str(self.degrees[way] + 1)
         self.rows = [row + row[:1] for row in self.rows] if way else self.rows + self.rows[:1]
 
@@ -292,11 +292,11 @@ def _cut(whole, face, number, place, surface, way, cuts):
     def joint(at, low, high):
         a, b = ring[low][4], ring[high][4]
         if b[1 - way] - a[1 - way] < 1e-9:
-            raise turns._Leave("a joint without length")
+            raise turns._Leave("a joint without length")  # no-tr
         return surface.line(way, at), place, a[1 - way], b[1 - way]
 
     if not pairs:
-        raise turns._Leave("nowhere to cut")
+        raise turns._Leave("nowhere to cut")  # no-tr
     for one in ring:  # (joined, face and edge are as far apart as SAME allows)
         for item in (one[1], *(part for _s, part, _p in one[1].parts)):
             if float(item.own.split(None, 1)[0]) < turns.LOOSE:
@@ -344,7 +344,7 @@ def light(shape):
     solid."""
     if not is_long(shape):
         return shape
-    return turns.checked(shape, rewritten, lambda made: _alike(made, shape), "a long face's pieces")
+    return turns.checked(shape, rewritten, lambda made: _alike(made, shape), "a long face's pieces")  # no-tr
 
 
 def _alike(made, shape):

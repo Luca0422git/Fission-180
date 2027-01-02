@@ -19,6 +19,7 @@ FreeCAD's own Refine (docs/fission180/core-patches.md, 81)."""
 import FreeCAD as App
 
 from . import log, shape_checks, shape_read
+from .i18n import tr
 
 WARNING = "Fission180Warning"  # (timeline_ops.WARNING)
 KINDS = {"PartDesign::AdditiveHelix": "join", "PartDesign::SubtractiveHelix": "cut"}
@@ -30,13 +31,33 @@ REL = 1e-6  # the pieces add up to a body within this share of it...
 OFF = 2e-4  # mm: ...and as if the wire's faces lay so far beside their place (the curves where round walls meet are fitted)
 SAME = 1e-5  # a merge changes the volume and the area by no more than this share
 
-SAID = (
-    "The coil only touches the part along a line, and OpenCASCADE cannot %s the two that way, so the part is as it was "
-    "before this step. Let the coil go 0.01 mm into the part, or keep it that far away from it."
-)
+WAYS = {
+    "join": tr(
+        "The coil only touches the part along a line, and OpenCASCADE cannot join the two that way, so the part is as it "
+        "was before this step. Let the coil go 0.01 mm into the part, or keep it that far away from it."
+    ),
+    "cut": tr(
+        "The coil only touches the part along a line, and OpenCASCADE cannot cut the two that way, so the part is as it "
+        "was before this step. Let the coil go 0.01 mm into the part, or keep it that far away from it."
+    ),
+    "intersect": tr(
+        "The coil only touches the part along a line, and OpenCASCADE cannot intersect the two that way, so the part is "
+        "as it was before this step. Let the coil go 0.01 mm into the part, or keep it that far away from it."
+    ),
+}
+
+
+class _Said:
+    """SAID % "join": the whole sentence for that operation."""
+
+    def __mod__(self, how):
+        return WAYS[how]
+
+
+SAID = _Said()
 NOTHING = (
-    "The coil only touches the part along a line, so Intersect would leave nothing of it. The part is as it was before "
-    "this step."
+    tr("The coil only touches the part along a line, so Intersect would leave nothing of it. The part is as it was before "
+    "this step.")
 )
 WORDS = ("join", "cut", "intersect")
 _COUNTS = {"touching": 0, "refused": 0}  # (tests read them)

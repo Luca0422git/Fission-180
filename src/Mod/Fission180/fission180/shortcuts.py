@@ -20,6 +20,7 @@ import os
 import stat
 
 from . import busy, config, log, warn
+from .i18n_qt import menu_text
 
 _bound = {}  # normalised key -> (command name, QShortcut)
 # the only keys that go on while held
@@ -33,8 +34,8 @@ _parked_actions = []
 # A shortcut set from Python goes into FreeCAD's preferences, and FreeCAD saves those when
 # it quits: after quitting with Fission 180 on, FreeCAD's own keys (L, C, D...) were saved
 # empty and never came back. The parked keys are kept here too, until they are given back.
-PARKED = "User parameter:BaseApp/Preferences/Mod/Fission180/ParkedShortcuts"
-SHORTCUT_PREFS = "User parameter:BaseApp/Preferences/Shortcut"  # FreeCAD's own
+PARKED = "User parameter:BaseApp/Preferences/Mod/Fission180/ParkedShortcuts"  # no-tr
+SHORTCUT_PREFS = "User parameter:BaseApp/Preferences/Shortcut"  # FreeCAD's own  # no-tr
 
 
 # FreeCAD commands whose keys are taken away while Fission 180 is on, whatever Fission 180's own
@@ -145,7 +146,7 @@ def _run(name):
 
         label = name
         try:
-            label = (cmd.getInfo().get("menuText") or name).replace("&", "")
+            label = menu_text(name, cmd.getInfo().get("menuText") or name).replace("&", "")
         except Exception:
             pass
         recent.record(name, label)

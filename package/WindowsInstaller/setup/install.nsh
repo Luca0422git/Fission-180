@@ -16,7 +16,7 @@ Section -ProgramFiles SecProgramFiles
   # https://nsis.sourceforge.io/Reference/SetDetailsPrint
   SetDetailsPrint textonly
   ${If} $RemoveInstDir == "true"
-    ${DetailPrintToBoth} "Cleaning install folder '$INSTDIR'"
+    ${DetailPrintToBoth} "$(CleaningFolder): $INSTDIR"
     # FISSION180: RMDir /r deleted file after file and gave up at the first one in use (Fission 180's
     # AI connector), leaving no working Fission 180; the folder is now moved aside in one step
     # first, after stopping the connector (include/utils.nsh, docs/fission180/core-patches.md #19)
@@ -34,10 +34,10 @@ Section -ProgramFiles SecProgramFiles
   # $PLUGINSDIR is automatically deleted when the installer exits.
   InitPluginsDir
 
-  ${DetailPrintToBoth} "Extracting files..."
+  ${DetailPrintToBoth} "$(ExtractingFiles)..."
 
   # Binaries
-  ${DetailPrintToBoth} "Extracting files to '$INSTDIR\bin\'"
+  ${DetailPrintToBoth} "$(ExtractingFiles): $INSTDIR\bin\"
   SetOutPath "$INSTDIR\bin"
   # recursively copy all files under bin
   File /r "${FILES_FREECAD}\bin\*.*"
@@ -50,26 +50,26 @@ Section -ProgramFiles SecProgramFiles
   !endif
 
   # Others
-  ${DetailPrintToBoth} "Extracting files to '$INSTDIR\data\'"
+  ${DetailPrintToBoth} "$(ExtractingFiles): $INSTDIR\data\"
   SetOutPath "$INSTDIR\data"
   File /r "${FILES_FREECAD}\data\*.*"
-  ${DetailPrintToBoth} "Extracting files to '$INSTDIR\doc\'"
+  ${DetailPrintToBoth} "$(ExtractingFiles): $INSTDIR\doc\"
   SetOutPath "$INSTDIR\doc"
   File /r "${FILES_FREECAD}\doc\*.*"
-  ${DetailPrintToBoth} "Extracting files to '$INSTDIR\Ext\'"
+  ${DetailPrintToBoth} "$(ExtractingFiles): $INSTDIR\Ext\"
   SetOutPath "$INSTDIR\Ext"
   File /r "${FILES_FREECAD}\Ext\*.*"
-  ${DetailPrintToBoth} "Extracting files to '$INSTDIR\lib\'"
+  ${DetailPrintToBoth} "$(ExtractingFiles): $INSTDIR\lib\"
   SetOutPath "$INSTDIR\lib"
   File /r "${FILES_FREECAD}\lib\*.*"
-  ${DetailPrintToBoth} "Extracting files to '$INSTDIR\Mod\'"
+  ${DetailPrintToBoth} "$(ExtractingFiles): $INSTDIR\Mod\"
   SetOutPath "$INSTDIR\Mod"
   File /r "${FILES_FREECAD}\Mod\*.*"
   # FISSION180: the renderer of the RENDER workspace, a program of its own with its own libraries
   # (docs/fission180/core-patches.md #37). A bundle made without it has no such folder: then nothing
   # is installed for it and the workspace's commands are greyed.
   !if /FileExists "${FILES_FREECAD}\fission180-renderer\cycles.exe"
-    ${DetailPrintToBoth} "Extracting files to '$INSTDIR\fission180-renderer\'"
+    ${DetailPrintToBoth} "$(ExtractingFiles): $INSTDIR\fission180-renderer\"
     SetOutPath "$INSTDIR\fission180-renderer"
     File /r "${FILES_FREECAD}\fission180-renderer\*.*"
   !else
@@ -80,7 +80,7 @@ Section -ProgramFiles SecProgramFiles
   # (docs/fission180/core-patches.md #13).
 
   SetDetailsPrint both
-  DetailPrint "Writing uninstaller to '$INSTDIR'"
+  DetailPrint "$(WritingUninstaller): $INSTDIR"
   WriteUninstaller "$INSTDIR\${SETUP_UNINSTALLER}"
 
   # FISSION180: an installed SciForge (the old name) goes, its settings stay (include/utils.nsh)

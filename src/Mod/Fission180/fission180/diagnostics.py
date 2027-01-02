@@ -4,7 +4,8 @@ import sys
 
 import FreeCAD as App
 
-from . import RECENT, __version__, registry
+from . import RECENT, __version__, mirror, registry
+from .i18n import tr
 
 
 def report(recent_lines=60):
@@ -43,6 +44,8 @@ def report(recent_lines=60):
         core_id = update_core.installed_core() or "unknown"
     except Exception:
         core_id = "unknown"
+    # (sent to whoever helps: English in every language)
+    # no-tr: begin
     lines = [
         "Fission 180 %s (build %s)" % (__version__, build.strip()),
         "FreeCAD %s" % fc_version,
@@ -64,6 +67,7 @@ def report(recent_lines=60):
         lines.extend("  " + m for m in RECENT[-recent_lines:])
         if not RECENT:
             lines.append("  (none)")
+    # no-tr: end
     return "\n".join(lines)
 
 
@@ -89,7 +93,7 @@ def run_self_check(dialog, box):
         return ""
 
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 
 
 def _line_text():
@@ -100,7 +104,7 @@ def _line_text():
         own, chosen = update_ui.program_line(), update_ui.line()
         text = version_core.line_label(own)
         if chosen != own:
-            text += " (updates from %s)" % version_core.line_label(chosen)
+            text += " (updates from %s)" % version_core.line_label(chosen)  # no-tr
         return text
     except Exception:
         return "unknown"
@@ -142,34 +146,34 @@ def show():
         from .compat import QtGui, QtWidgets
 
         dialog = QtWidgets.QDialog(Gui.getMainWindow())
-        dialog.setWindowTitle("Fission 180 Diagnostics")
+        dialog.setWindowTitle(tr("Fission 180 Diagnostics"))
         dialog.resize(760, 520)
         layout = QtWidgets.QVBoxLayout(dialog)
         layout.addWidget(
-            QtWidgets.QLabel("Select all and copy this text when reporting a problem:")
+            QtWidgets.QLabel(tr("Select all and copy this text when reporting a problem:"))
         )
-        box = QtWidgets.QPlainTextEdit(text)
+        box = mirror.keep(QtWidgets.QPlainTextEdit(text))
         box.setReadOnly(True)
         box.setFont(QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.FixedFont))
         layout.addWidget(box)
         buttons = QtWidgets.QDialogButtonBox()
-        copy = buttons.addButton("Copy", QtWidgets.QDialogButtonBox.ActionRole)
+        copy = buttons.addButton(tr("Copy"), QtWidgets.QDialogButtonBox.ActionRole)
         copy.clicked.connect(lambda: QtWidgets.QApplication.clipboard().setText(box.toPlainText()))
-        check = buttons.addButton("Neon self-check", QtWidgets.QDialogButtonBox.ActionRole)
+        check = buttons.addButton(tr("Neon self-check"), QtWidgets.QDialogButtonBox.ActionRole)
         check.setObjectName("Fission180NeonSelfCheck")
         check.setToolTip(
-            "Orbits a sample part with the Neon Lights effects off and on, measures the idle CPU\n"
-            "and checks the 3D view's shader (about half a minute). Copy the result and send it."
+            tr("Orbits a sample part with the Neon Lights effects off and on, measures the idle CPU\n"
+            "and checks the 3D view's shader (about half a minute). Copy the result and send it.")
         )
         check.clicked.connect(lambda: run_self_check(dialog, box))
         if test_lines():  # (none since VR joined Fission 180 as a beta, 0.1.0-beta.4.5.0)
-            lines = buttons.addButton("Experimental update lines", QtWidgets.QDialogButtonBox.ActionRole)
+            lines = buttons.addButton(tr("Experimental update lines"), QtWidgets.QDialogButtonBox.ActionRole)
             lines.setObjectName("Fission180ExperimentalLines")
             lines.setCheckable(True)
             lines.setChecked(experimental_lines())
             lines.setToolTip(
-                "On: Preferences > General > Updates shows 'Updates from', where you can switch to\n"
-                "a test line (less tested than the normal versions)."
+                tr("On: Preferences > General > Updates shows 'Updates from', where you can switch to\n"
+                "a test line (less tested than the normal versions).")
             )
             lines.toggled.connect(set_experimental_lines)
         buttons.addButton(QtWidgets.QDialogButtonBox.Close)

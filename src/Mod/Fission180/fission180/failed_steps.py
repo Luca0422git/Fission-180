@@ -31,6 +31,8 @@ import os
 
 import FreeCAD as App
 
+from .i18n import known_text
+
 NOTE = "Fission180.FailedSteps"  # Document.Meta: {step: why it failed}
 TRIED = "Fission180.FailedStepsTried"  # Document.Meta: {"by": _maker(), "steps": those that failed with all they hold}
 NO_REASON = ("", "Error")  # (what FreeCAD says of a step it did not try in this recompute)
@@ -274,11 +276,9 @@ def why(obj):
     """obj.getStatusString(), and the reason a step in error failed for when FreeCAD did not try it
     this time (or tried it with a change that was undone since: stood)."""
     text = _status(obj) if _failed(obj) else obj.getStatusString() or ""
-    if at_rest(obj):
-        return _reasons.get(obj.Document.Name, {}).get(obj.Name) or text
-    if text.strip() in NO_REASON and _failed(obj):
-        return _reasons.get(obj.Document.Name, {}).get(obj.Name) or text
-    return text
+    if at_rest(obj) or text.strip() in NO_REASON and _failed(obj):
+        text = _reasons.get(obj.Document.Name, {}).get(obj.Name) or text
+    return known_text(text)
 
 
 def wake(doc):

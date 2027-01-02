@@ -9,15 +9,17 @@ import os
 from PySide import QtWidgets
 
 from . import log, simulation, warn
+from . import simulation_nonlinear_core as nl
 from . import simulation_results as results_data
 from . import simulation_results_core as core
 from . import simulation_results_panels as panels
 from . import simulation_steps_core as steps_core
 from . import simulation_time_ui as time_ui
+from .i18n import tjoin, tr
 
 CHART_MARGINS = (58, 24, 40, 40)  # (the unit stays clear of the topmost number)
 AT_POINTS = ""  # what the curve shows: the result of the legend, or else a constraint's name
-NOT_STEPPED = "This study has no steps to draw: solve a Nonlinear Static Stress study first."
+NOT_STEPPED = tr("This study has no steps to draw: solve a Nonlinear Static Stress study first.")
 
 
 def _axis(kind, rows, now):
@@ -58,7 +60,7 @@ def reaction_curve(study, name, now=None, paper=False):
         for (n, values), colour in zip(steps_core.reaction_lines(found), time_ui.colours(paper))
     ]
     size, when = steps_core.highest_force(done, name)
-    return data, [steps_core.curve_highest("The most", [when], [size / per], unit, kind, rows)]
+    return data, [steps_core.curve_highest(tr("The most"), [when], [size / per], unit, kind, rows)]
 
 
 def result_curve(study, result, unit, session=None, now=None, paper=False):
@@ -73,9 +75,9 @@ def result_curve(study, result, unit, session=None, now=None, paper=False):
     data = dict(_axis(kind, rows, now), unit=unit)
     shown = lambda values: [core.convert(v, unit) for v in values]  # noqa: E731
     if not known.shape[1]:
-        return data, ["The part has no %s." % core.result_name(result)]
+        return data, [tr("The part has no {result}.", result=core.result_name(result))]
     lows, highs = shown(known.min(axis=1).tolist()), shown(known.max(axis=1).tolist())
-    data["band"] = (lows, highs, "whole part")
+    data["band"] = (lows, highs, tr("whole part"))
     if session is not None:
         for k, (name, where) in enumerate(time_ui.places_of(session)[: time_ui.MOST_CURVES]):
             values = results_data.history_at(study, session.data, where, result)
@@ -83,7 +85,7 @@ def result_curve(study, result, unit, session=None, now=None, paper=False):
                 colour = time_ui.colours(paper)[k]
                 data["series"].append({"name": name, "colour": colour, "values": shown(values)})
     most = steps_core.curve_highest(
-        "The most of the whole part", data["x"], highs, unit, kind, rows
+        tr("The most of the whole part"), data["x"], highs, unit, kind, rows
     )
     return data, [most]
 
@@ -117,7 +119,7 @@ class StepCurvePanel(panels.ProbePanel):
     """Step Curve: click points of the part, the result shown in the legend is drawn over the steps; or
     choose a constraint to see the force that holds it."""
 
-    title = "Step Curve"
+    title = tr("Step Curve")
 
     def __init__(self, session):
         self.chart = None
@@ -132,9 +134,9 @@ class StepCurvePanel(panels.ProbePanel):
         self.what.setMinimumContentsLength(14)
         self.what.addItem("", AT_POINTS)
         for name in steps_core.reaction_names(simulation.summary(session.study)):
-            self.what.addItem("Force of %s" % name, name)
+            self.what.addItem(tr("Force of {constraint}", constraint=name), name)
         if steps_core.energy_rows(simulation.summary(session.study)):
-            self.what.addItem(steps_core.ENERGY, steps_core.ENERGY)
+            self.what.addItem(tr("Energy"), steps_core.ENERGY)
         self.what.setCurrentIndex(max(self.what.findData(session.step_shown), 0))
         self.what.currentIndexChanged.connect(self._chosen)
         box.insertWidget(0, self.what)
@@ -159,23 +161,25 @@ class StepCurvePanel(panels.ProbePanel):
             return
         session = self.session
         at_points = session.step_shown == AT_POINTS
-        over = steps_core.over(session.kind)
         self.what.setItemText(0, core.result_name(session.result))
         self.hint.setText(
-            "Click on the part: the result chosen in the legend is drawn over %s at each point. "
-            "The grey area is the whole part, from its lowest to its highest value." % over
+            tr("Click on the part: the result chosen in the legend is drawn over the time at each point. "
+            "The grey area is the whole part, from its lowest to its highest value.")
+            if at_points and session.kind == nl.EVENT
+            else tr("Click on the part: the result chosen in the legend is drawn over the steps at each point. "
+            "The grey area is the whole part, from its lowest to its highest value.")
             if at_points
             else (
                 steps_core.ENERGY_NOTE
                 if session.step_shown == steps_core.ENERGY
-                else "The force with which this constraint holds or moves the part. One line when it acts along one "
-                "axis, else its size and its shares along X, Y and Z."
+                else tr("The force with which this constraint holds or moves the part. One line when it acts along one "
+                "axis, else its size and its shares along X, Y and Z.")
             )
         )
         data, said = curves(session)
         _room(self.chart, data)
         self.chart.set_data(data)
-        self.answer.setText("\n".join(said))
+        self.answer.setText(tjoin("\n", said))
         for widget in (self.listing, self.remove_button, self.clear_button):
             widget.setVisible(at_points)
         if at_points:
@@ -216,24 +220,29 @@ def curve_picture(session, study, folder, size):
     try:
         own = study is session.study
         done = simulation.summary(study)
-        over = steps_core.over(results_data.kind_of(study))
+        event = results_data.kind_of(study) == nl.EVENT
         unit = session.unit("displacement")
         rows = [
             (
-                "How far the part moves over %s (grey: from the place that moves least to the one "
-                "that moves most)" % over,
+                tr("How far the part moves over the time (grey: from the place that moves least to the one "
+                "that moves most)")
+                if event
+                else tr("How far the part moves over the steps (grey: from the place that moves least to the one "
+                "that moves most)"),
                 result_curve(study, "displacement", unit, session if own else None, None, True)[0],
             )
         ]
         for name in steps_core.reaction_names(done)[:3]:
             rows.append(
                 (
-                    "The force of %s over %s" % (name, over),
+                    tr("The force of {constraint} over the time", constraint=name)
+                    if event
+                    else tr("The force of {constraint} over the steps", constraint=name),
                     reaction_curve(study, name, None, True)[0],
                 )
             )
         if steps_core.energy_rows(done):
-            rows.append(("The energies over the time", energy_curve(study, None, True)[0]))
+            rows.append((tr("The energies over the time"), energy_curve(study, None, True)[0]))
         for k, (caption, data) in enumerate(rows):
             chart = _chart(data, paper=True)
             chart.resize(max(460, int(size[0] * 0.8)), max(250, int(size[1] * 0.5)))

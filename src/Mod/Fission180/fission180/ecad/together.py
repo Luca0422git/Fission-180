@@ -3,6 +3,7 @@
 
 import os
 import tempfile
+from ..i18n import tr
 
 
 def write(goals):
@@ -13,7 +14,7 @@ def write(goals):
         for goal, data in goals.items():
             goal = str(goal)
             if os.path.isdir(goal):
-                raise IsADirectoryError(21, "A folder has that name", goal)
+                raise IsADirectoryError(21, tr("A folder has that name"), goal)
             handle, made = tempfile.mkstemp(prefix=".fission180-", dir=os.path.dirname(goal) or ".")
             ready.append((made, goal))
             with os.fdopen(handle, "wb") as file:

@@ -18,8 +18,9 @@ return that dict (unit tested); load() / save() talk to FreeCAD.
 """
 
 import json
+from .i18n import tr
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Ribbon"
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Ribbon"  # no-tr
 KEY = "Pinned"
 
 
@@ -54,8 +55,8 @@ def is_pinned(store, tab_id, group_id, label, built_in=()):
     return label in shown(store, tab_id, group_id, built_in)
 
 
-PIN = "Pin to Toolbar"
-UNPIN = "Unpin from Toolbar"
+PIN = tr("Pin to Toolbar")
+UNPIN = tr("Unpin from Toolbar")
 
 
 def option(store, tab_id, group_id, label, built_in=()):

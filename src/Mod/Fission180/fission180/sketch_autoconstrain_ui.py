@@ -17,18 +17,20 @@ from . import sketch_autoconstrain as engine
 from . import sketch_autoconstrain_core as core
 from . import sketch_infer_core as icore
 from .compat import QtCore, QtGui, QtWidgets
+from .i18n import tjoin, tr, trn
+from .sketch_explain_core import capital
 
 SIZE_COLOUR, SIGN_COLOUR, BACKING = "#9fd4ff", "#ffc04d", "#232830"
 MAX_SIGNS = 300  # beyond: the sizes alone (a drawing of hundreds of curves is no picture then)
 SIGNS = {
-    "Horizontal": "level",
-    "Vertical": "upright",
-    "Parallel": "parallel",
-    "Perpendicular": "square",
+    "Horizontal": tr("level", about="a line that is horizontal"),
+    "Vertical": tr("upright", about="a line that is vertical"),
+    "Parallel": tr("parallel", about="a line"),
+    "Perpendicular": tr("square", about="two lines at a right angle"),
     "Equal": "=",
-    "Tangent": "tangent",
-    "Symmetric": "sym",
-    "Block": "fixed",
+    "Tangent": tr("tangent", about="a curve"),
+    "Symmetric": tr("sym", about="short for symmetric"),
+    "Block": tr("fixed", about="a curve that cannot move"),
 }
 
 
@@ -70,7 +72,7 @@ def signs(result):
                 for g in core.curves_of(args):
                     words.setdefault(middle(g), []).append(SIGNS[kind])
     out = [
-        (place, " ".join(sorted(set(names)))) for place, names in words.items() if place is not None
+        (place, tjoin(" ", sorted(set(names)))) for place, names in words.items() if place is not None
     ]
     return out, [d for d in dots if d is not None]
 
@@ -115,7 +117,7 @@ def size_lines(result, args, cursor):
 
 
 class AutoConstrain(draw.DrawTool):
-    title = "AutoConstrain"
+    title = tr("AutoConstrain")
     command = "Fission180_SketchAutoConstrain"
     repeat = False
     snap_dot = False
@@ -141,8 +143,8 @@ class AutoConstrain(draw.DrawTool):
 
     def prompt(self):
         if self.results:
-            return "OK (or Enter) adds the lit result; a click on a point makes it the datum."
-        return "nothing to add."
+            return tr("OK (or Enter) adds the lit result; a click on a point makes it the datum.")
+        return tr("nothing to add.")
 
     def start(self):
         super().start()
@@ -195,7 +197,7 @@ class AutoConstrain(draw.DrawTool):
             self.problem = str(exc)
             log("AutoConstrain: %s" % exc)
         except Exception as exc:
-            self.problem = "no result could be worked out (%s)" % exc
+            self.problem = tr("no result could be worked out ({reason})", reason=str(exc))
             warn("AutoConstrain: %s" % exc)
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
@@ -214,14 +216,16 @@ class AutoConstrain(draw.DrawTool):
         found = []
         if lines:
             found.append(
-                "%d line%s nearly level or upright" % (lines, " is" if lines == 1 else "s are")
+                trn("{n} line is nearly level or upright", "{n} lines are nearly level or upright", lines)
             )
         if gaps:
             found.append(
-                "%d end%s nearly meet%s"
-                % (gaps, "" if gaps == 1 else "s", "s" if gaps == 1 else "")
+                trn("{n} end nearly meets", "{n} ends nearly meet", gaps)
             )
-        return "%s: tick Modify Geometry to put that right." % " and ".join(found) if found else ""
+        if not found:
+            return ""
+        what = found[0] if len(found) == 1 else tr("{names} and {last}", names=found[0], last=found[1])
+        return tr("{problem}: tick Modify Geometry to put that right.", problem=what)
 
     def result(self):
         return self.results[self.chosen] if 0 <= self.chosen < len(self.results) else None
@@ -295,7 +299,7 @@ class AutoConstrain(draw.DrawTool):
             self.datum = datum
             self.work()
         elif found is None:
-            self.say("click a point of the sketch to measure from it.")
+            self.say(tr("click a point of the sketch to measure from it."))
 
     def moved(self, snap):
         pass
@@ -315,11 +319,11 @@ class AutoConstrain(draw.DrawTool):
 
         result = self.result()
         if result is None:
-            self.say(self.problem or "nothing to add")
+            self.say(self.problem or tr("nothing to add"))
             return
         if self._state_now() != self._looked:
             self.work()
-            self.say("the sketch changed meanwhile: these are the results for it now.")
+            self.say(tr("the sketch changed meanwhile: these are the results for it now."))
             return
         doc = self.doc
         doc.openTransaction(self.title)
@@ -330,18 +334,19 @@ class AutoConstrain(draw.DrawTool):
                 engine.apply(self.sketch, result)
         except Exception as exc:
             transactions.close(doc, abort=True)
-            self.problem = "%s. The sketch is as it was." % exc
+            self.problem = tr("{reason}. The sketch is as it was.", reason=str(exc))
             self.results = []
             self.refresh()
             self.say(self.problem)
             log("AutoConstrain: refused: %s" % exc)
             return
         transactions.close(doc)
-        text = "AutoConstrain: %s added." % core.said(result.accepted, 0).split(". ")[0]
+        text = tr("AutoConstrain: {constraints} added.", constraints=core.counted(result.accepted))
         if result.left:
-            text += " Still free: %s." % engine.curve_words(self.sketch, result.loose)
+            free = engine.curve_words(self.sketch, result.loose)
+            text = tjoin(" ", [text, tr("Still free: {curves}.", curves=free)])
         else:
-            text += " The sketch is fully constrained."
+            text = tjoin(" ", [text, tr("The sketch is fully constrained.")])
         finish = self.finish_after and stop
         if stop:
             self.stop()
@@ -357,7 +362,7 @@ class FinishWithAutoConstrain(AutoConstrain):
     results are chosen while the sketch is still open (they are drawn in it), and OK closes
     it. With nothing to add it is Finish Sketch."""
 
-    title = "Finish with AutoConstrain"
+    title = tr("Finish with AutoConstrain")
     command = "Fission180_FinishAutoConstrain"
     finish_after = True
 
@@ -368,7 +373,7 @@ class FinishWithAutoConstrain(AutoConstrain):
 
             reason = self.problem
             self.stop()
-            commands.tell("The sketch is finished: %s." % reason.rstrip("."))
+            commands.tell(tr("The sketch is finished: {reason}.", reason=reason.rstrip(".")))
             QtCore.QTimer.singleShot(0, sketch_mode.finish_sketch)
 
 
@@ -414,7 +419,7 @@ class AutoConstrainBox(theme.OwnBackground, QtWidgets.QFrame):
             sketch_palette.STYLE.replace("Fission180SketchPalette", self.objectName())
         )
         layout = QtWidgets.QFormLayout(self)
-        title = QtWidgets.QLabel("AUTOCONSTRAIN")
+        title = QtWidgets.QLabel(tr("AUTOCONSTRAIN"))
         title.setProperty("role", "title")
         layout.addRow(title)
         self.list = QtWidgets.QListWidget()
@@ -427,14 +432,14 @@ class AutoConstrainBox(theme.OwnBackground, QtWidgets.QFrame):
         self.datum = QtWidgets.QLabel("")
         self.datum.setObjectName("Fission180AutoConstrainDatum")
         self.datum.setToolTip(
-            "Where places are measured from. Click a point of the sketch to change it."
+            tr("Where places are measured from. Click a point of the sketch to change it.")
         )
-        layout.addRow("Datum", self.datum)
-        self.modify = QtWidgets.QCheckBox("Modify Geometry")
+        layout.addRow(tr("Datum"), self.datum)
+        self.modify = QtWidgets.QCheckBox(tr("Modify Geometry"))
         self.modify.setObjectName("Fission180AutoConstrainModify")
         self.modify.setToolTip(
-            "Curves may move by up to the tolerance: nearly level lines become level, ends "
-            "that nearly meet are joined"
+            tr("Curves may move by up to the tolerance: nearly level lines become level, ends "
+            "that nearly meet are joined")
         )
         self.modify.setFocusPolicy(QtCore.Qt.NoFocus)
         self.modify.toggled.connect(lambda on: self._set("modify", bool(on)))
@@ -446,14 +451,14 @@ class AutoConstrainBox(theme.OwnBackground, QtWidgets.QFrame):
         self.tolerance.setKeyboardTracking(False)  # (worked out when the number is typed whole)
         self.tolerance.setValue(tool.tolerance)
         self.tolerance.valueChanged.connect(lambda v: self._set("tolerance", float(v)))
-        self.tolerance_caption = QtWidgets.QLabel("Tolerance")
+        self.tolerance_caption = QtWidgets.QLabel(tr("Tolerance"))
         layout.addRow(self.tolerance_caption, self.tolerance)
-        self.splines = QtWidgets.QCheckBox("Fix splines and ellipses in place")
+        self.splines = QtWidgets.QCheckBox(tr("Fix splines and ellipses in place"))
         self.splines.setObjectName("Fission180AutoConstrainFixSplines")
         self.splines.setToolTip(
-            "Sizes hold a spline's ends, not its middle, and nothing of an imported ellipse without "
+            tr("Sizes hold a spline's ends, not its middle, and nothing of an imported ellipse without "
             "axes. Ticked, such a curve is fixed where it is; "
-            "Fix/Unfix frees it again"
+            "Fix/Unfix frees it again")
         )
         self.splines.setFocusPolicy(QtCore.Qt.NoFocus)
         self.splines.toggled.connect(lambda on: self._set("fix_splines", bool(on)))
@@ -462,10 +467,10 @@ class AutoConstrainBox(theme.OwnBackground, QtWidgets.QFrame):
         self.hint.setObjectName("Fission180AutoConstrainHint")
         self.hint.setWordWrap(True)
         layout.addRow(self.hint)
-        self.ok = QtWidgets.QPushButton("OK")
+        self.ok = QtWidgets.QPushButton(tr("OK"))
         self.ok.setObjectName("Fission180AutoConstrainOK")
         self.ok.clicked.connect(lambda: QtCore.QTimer.singleShot(0, self._ok))
-        cancel = QtWidgets.QPushButton("Cancel")
+        cancel = QtWidgets.QPushButton(tr("Cancel"))
         cancel.setObjectName("Fission180AutoConstrainCancel")
         cancel.clicked.connect(lambda: QtCore.QTimer.singleShot(0, self._cancel))
         for button in (self.ok, cancel):
@@ -503,17 +508,17 @@ class AutoConstrainBox(theme.OwnBackground, QtWidgets.QFrame):
         self.list.blockSignals(True)
         self.list.clear()
         for r in tool.results:
-            self.list.addItem("%s\n%s" % (r.title, r.text))
+            self.list.addItem(tjoin("\n", [r.title, r.text]))
         self.list.setCurrentRow(tool.chosen if tool.results else -1)
         self.list.blockSignals(False)
         height = sum(self.list.sizeHintForRow(i) for i in range(self.list.count()))
         self.list.setFixedHeight(height + 2 * self.list.frameWidth() + 4)
         self.list.setVisible(bool(tool.results))
         if tool.datum == core.ORIGIN:
-            self.datum.setText("Origin (click a point to change it)")
+            self.datum.setText(tr("Origin (click a point to change it)"))
         else:
             place = engine.read(tool.sketch).points.get(tool.datum, (0.0, 0.0))
-            self.datum.setText("Point at %.3g, %.3g" % place)
+            self.datum.setText(tr("Point at {x}, {y}", x="%.3g" % place[0], y="%.3g" % place[1]))
         for widget in (self.tolerance, self.tolerance_caption):
             widget.setVisible(tool.modify)
         result = tool.result()
@@ -526,22 +531,27 @@ class AutoConstrainBox(theme.OwnBackground, QtWidgets.QFrame):
     def _words(self):
         tool = self.tool
         if tool.problem:
-            return "⚠ " + tool.problem[:1].upper() + tool.problem[1:] + "."
+            return "⚠ " + capital(tool.problem) + "."
         result = tool.result()
         said = []
         if result is not None and not result.whole:
-            said.append("This is a big sketch: the search stopped before the end.")
+            said.append(tr("This is a big sketch: the search stopped before the end."))
         if result is not None and result.left:
-            said.append("Still free: %s." % engine.curve_words(tool.sketch, result.loose))
+            said.append(tr("Still free: {curves}.", curves=engine.curve_words(tool.sketch, result.loose)))
             if not engine.free_spline(tool.sketch, result):
-                said.append("Give it a size, or Fix it.")
+                said.append(tr("Give it a size, or Fix it."))
         if result is not None and result.moved:
-            n = len(result.moved)
-            said.append("%d curve%s a little (drawn blue)." % (n, " moves" if n == 1 else "s move"))
+            said.append(
+                trn(
+                    "{n} curve moves a little (drawn blue).",
+                    "{n} curves move a little (drawn blue).",
+                    len(result.moved),
+                )
+            )
         if tool.note:
             said.append(tool.note)
-        said.append("Nothing is in the sketch until OK.")
-        return " ".join(said)
+        said.append(tr("Nothing is in the sketch until OK."))
+        return tjoin(" ", said)
 
     def _ok(self):
         try:
@@ -574,12 +584,12 @@ COMMANDS = {
     "Fission180_SketchAutoConstrain": _command(
         AutoConstrain,
         "c_auto",
-        "Find the constraints and dimensions a sketch still misses: choose a result, see it "
-        "drawn, OK",
+        tr("Find the constraints and dimensions a sketch still misses: choose a result, see it "
+        "drawn, OK"),
     ),
     "Fission180_FinishAutoConstrain": _command(
         FinishWithAutoConstrain,
         "finish_sketch",
-        "Give the sketch the constraints and dimensions it misses, then close it",
+        tr("Give the sketch the constraints and dimensions it misses, then close it"),
     ),
 }

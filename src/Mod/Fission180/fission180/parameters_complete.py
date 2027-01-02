@@ -261,11 +261,11 @@ def _typed(_text=None):
     _show(edit, found)
 
 
-LOOK = (
+LOOK = (  # no-tr: begin
     "QListWidget { background: #ffffff; color: #111111; border: 1px solid #3fa9f5; }"
     " QListWidget::item { padding: 2px 8px; }"
     " QListWidget::item:selected { background: #3fa9f5; color: #ffffff; }"
-)
+)  # no-tr: end
 
 
 def _neon_look(widget=None):
@@ -281,6 +281,7 @@ def _neon_look(widget=None):
     p = theme.palette()
     clear = neon_popups.see_through(widget) if widget is not None else neon_popups.compositing()
     ground = "transparent" if clear else p["menu"]
+    # no-tr: begin
     return (
         "QListWidget { background: %s; color: %s; %s }"
         " QListWidget::item { padding: 2px 8px 2px 4px; border-width: 0px 0px 0px 4px;"
@@ -288,6 +289,7 @@ def _neon_look(widget=None):
         " QListWidget::item:selected { color: %s; %s }"
         % (ground, p["text"], border(frames, "menu"), p["primary_hot"], border(frames, "menu_item"))
     )
+    # no-tr: end
 
 
 def _look(p):

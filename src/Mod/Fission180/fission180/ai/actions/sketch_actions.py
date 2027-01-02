@@ -28,7 +28,7 @@ def _value_text(quantity, doc):
 
     if quantity.Unit == App.Units.Length and design_units.design_is_inch(doc):
         return person_units.shown(design_units.length_text(quantity.Value, doc, 6))
-    return quantity.UserString
+    return design_units.neutral_text(quantity)
 
 
 def _sketch(ctx, ident):

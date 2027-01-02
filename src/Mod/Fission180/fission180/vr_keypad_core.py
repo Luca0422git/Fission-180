@@ -42,10 +42,12 @@ import math
 import re
 
 from . import vr_math as m
+from .i18n import tr
 
 BACKSPACE = "⌫"  # ⌫
-ENTER = "Enter"
-NEXT = "Next"
+ENTER = tr("Enter", about="a key")
+NEXT = tr("Next", about="a key")
+UNIT = tr("unit", about="a key")
 FORMULA = "= abc"  # "=" and the VR keyboard for a parameter name or a formula
 TO_KEYBOARD = "keyboard"  # Typing's action: the VR keyboard takes the field
 OPS = ("+", "−", "×", "÷")  # + − × ÷
@@ -54,7 +56,7 @@ ROWS = (
     ("7", "8", "9", "×"),
     ("4", "5", "6", "−"),
     ("1", "2", "3", "+"),
-    ("0", ".", "unit", NEXT),
+    ("0", ".", UNIT, NEXT),
     (ENTER,),
 )
 # the pad while VR has its keyboard: the same keys, and FORMULA left of Enter
@@ -179,7 +181,7 @@ class Typing:
             self.reset()
             return [("tab",)]
         current = current or ""
-        if label == "unit":
+        if label == UNIT:
             if self.unit is not None and self.text is not None:
                 before = UNITS[self.unit]
                 self.unit = (self.unit + 1) % len(UNITS)

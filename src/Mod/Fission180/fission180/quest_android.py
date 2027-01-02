@@ -26,6 +26,7 @@ import os
 
 from . import log, warn
 from . import quest_android_core as core
+from .i18n import shown
 
 BRIDGE = None  # tests: a function(text) -> bool standing in for _f180android.show_status
 
@@ -96,10 +97,10 @@ def _write_file(text):
     path = os.path.join(results, core.STATUS_FILE)
     try:
         with open(path + ".tmp", "w", encoding="utf-8") as handle:
-            handle.write(text if text else "(hidden: VR is running)\n")
+            handle.write(text if text else "(hidden: VR is running)\n")  # no-tr
         os.replace(path + ".tmp", path)
     except Exception as exc:
-        _warn_once("writing %s" % path, exc)
+        _warn_once("writing %s" % path, exc)  # no-tr
 
 
 def _send(text):
@@ -114,9 +115,9 @@ def _send(text):
     STATE["bridge"] = where
     if show is not None:
         try:
-            show(text)
+            show(shown(text))
         except Exception as exc:
-            _warn_once("the status screen", exc)
+            _warn_once("the status screen", exc)  # no-tr
     if not text:
         log("Quest mode: the status screen is hidden (%s)" % ("Fission's window is up" if STATE.get("window_up") else "VR runs"))
         return
@@ -145,7 +146,7 @@ def step(name):
         screen().step(name)
         _refresh()
     except Exception as exc:
-        _warn_once("the status screen (%s)" % name, exc)
+        _warn_once("the status screen (%s)" % name, exc)  # no-tr
 
 
 def vr_failed(message):
@@ -156,7 +157,7 @@ def vr_failed(message):
         if text is not None:
             _send(text)
     except Exception as exc:
-        _warn_once("the status screen (VR did not start)", exc)
+        _warn_once("the status screen (VR did not start)", exc)  # no-tr
 
 
 def vr_started():
@@ -172,7 +173,7 @@ def vr_started():
             for text in STATE["notices"]:
                 commands.tell(text)
     except Exception as exc:
-        _warn_once("the status screen (VR started)", exc)
+        _warn_once("the status screen (VR started)", exc)  # no-tr
 
 
 def window_up():
@@ -190,7 +191,7 @@ def window_up():
                 commands.tell(text)
         return STATE["bridge"]
     except Exception as exc:
-        _warn_once("the status screen (the window is up)", exc)
+        _warn_once("the status screen (the window is up)", exc)  # no-tr
         return None
 
 
@@ -215,7 +216,7 @@ def _writable(folder):
     os.makedirs(folder, exist_ok=True)
     probe = os.path.join(folder, ".fission180-write-check")
     with open(probe, "w", encoding="utf-8") as handle:
-        handle.write("Fission 180 checks it may write here; this file is removed at once.\n")
+        handle.write("Fission 180 checks it may write here; this file is removed at once.\n")  # no-tr
     os.remove(probe)
     return True
 
@@ -250,7 +251,7 @@ def apply_designs_folder(environ=None):
             if os.path.isdir(app_folder) and not os.path.samefile(app_folder, place["folder"]):
                 _notice(core.designs_left_behind(app_folder, os.listdir(app_folder)))
         except Exception as exc:
-            _warn_once("looking for designs left in the app's own folder", exc)
+            _warn_once("looking for designs left in the app's own folder", exc)  # no-tr
     else:
         warn("Quest mode: designs are saved in the app's own folder %s, not in the shared Documents "
              "folder (%s): %s" % (folder, place["why"], core.GRANT_IN_SETTINGS))

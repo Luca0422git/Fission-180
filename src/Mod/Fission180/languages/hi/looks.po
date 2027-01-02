@@ -1,0 +1,4103 @@
+# Fission 180 in Hindi (हिन्दी): looks.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: hi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/appearance.py
+#: fission180/appearance_library.py
+msgid "Custom {colour}"
+msgstr "कस्टम {colour}"
+
+#: fission180/appearance.py
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "My Appearances"
+msgstr "मेरी अपीयरेंस"
+
+#: fission180/appearance.py
+msgid "This is the design's default look: bodies show it until they are given another. Edit it instead."
+msgstr "यह डिज़ाइन की डिफ़ॉल्ट अपीयरेंस है: दूसरी दिए जाने तक बॉडी यही दिखाती हैं। इसे हटाने के बजाय एडिट करें।"
+
+#: fission180/appearance.py
+msgid "{bodies} shows this look because of its physical material. Give it another appearance or another material first."
+msgstr "{bodies} में यह अपीयरेंस उसके फ़िज़िकल मटीरियल की वजह से दिखती है। पहले उसे दूसरी अपीयरेंस या दूसरा मटीरियल दें।"
+
+#: fission180/appearance.py
+#: fission180/appearance_library.py
+msgid "{look} (default)"
+msgstr "{look} (डिफ़ॉल्ट)"
+
+#: fission180/appearance_edit_ui.py
+msgid "#RRGGBB, or empty for automatic"
+msgstr "#RRGGBB, या ऑटोमैटिक के लिए खाली"
+
+#: fission180/appearance_edit_ui.py
+msgid "#RRGGBB: the colour of the pattern's dark parts. Empty: a deeper shade of the look's own colour."
+msgstr "#RRGGBB: पैटर्न के गहरे हिस्सों का रंग। खाली: अपीयरेंस के अपने रंग का गहरा शेड।"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/plastic_lip_ui.py
+msgid "Advanced"
+msgstr "एडवांस्ड"
+
+#: fission180/appearance_edit_ui.py
+msgid "Another look of this design is called {name} already."
+msgstr "इस डिज़ाइन में “{name}” नाम की दूसरी अपीयरेंस पहले से है।"
+
+#: fission180/appearance_edit_ui.py
+msgid "Automatic (a shade of the colour)"
+msgstr "ऑटोमैटिक (रंग का ही एक शेड)"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/materials_ui.py
+#: fission180/render_core.py
+#: fission180/render_light.py
+msgid "Brightness"
+msgstr "ब्राइटनेस"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Colour"
+msgstr "रंग"
+
+#: fission180/appearance_edit_ui.py
+msgid "Cut-outs"
+msgstr "कटआउट"
+
+#: fission180/appearance_edit_ui.py
+msgid "Edit Appearance"
+msgstr "अपीयरेंस एडिट करें"
+
+#: fission180/appearance_edit_ui.py
+msgid "Give the look a name."
+msgstr "अपीयरेंस को नाम दें।"
+
+#: fission180/appearance_edit_ui.py
+msgid "Glow"
+msgstr "ग्लो"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/hardware_ui.py
+#: fission180/manufacture_core.py
+#: fission180/plastic_boss_ui.py
+msgid "None"
+msgstr "कोई नहीं"
+
+#: fission180/appearance_edit_ui.py
+msgid "Only a renderer shows this; the 3D view shows colour, shine, see-through, glow and pattern."
+msgstr "यह सिर्फ़ रेंडरर में दिखता है; 3D व्यू रंग, चमक, पारदर्शिता, ग्लो और पैटर्न दिखाता है।"
+
+#: fission180/appearance_edit_ui.py
+msgctxt "a picture that repeats on a surface"
+msgid "Pattern"
+msgstr "पैटर्न"
+
+#: fission180/appearance_edit_ui.py
+msgid "Pattern colour"
+msgstr "पैटर्न का रंग"
+
+#: fission180/appearance_edit_ui.py
+msgid "Relief pattern (bump)"
+msgstr "उभार का पैटर्न (बंप)"
+
+#: fission180/appearance_edit_ui.py
+msgid "renderer only"
+msgstr "सिर्फ़ रेंडरर में"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/appearance_map_ui.py
+#: fission180/coil_ui.py
+#: fission180/form_edit_ui.py
+msgid "Rotation"
+msgstr "रोटेशन"
+
+#: fission180/appearance_edit_ui.py
+msgid "Roughness map"
+msgstr "रफ़नेस मैप"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/appearance_map_ui.py
+msgctxt "how large the picture on a surface is"
+msgid "Scale"
+msgstr "स्केल"
+
+#: fission180/appearance_edit_ui.py
+msgid "Scale and Rotation turn and size a pattern: this look has none."
+msgstr "“स्केल” और “रोटेशन” पैटर्न का साइज़ बदलते और उसे घुमाते हैं: इस अपीयरेंस में कोई पैटर्न नहीं है।"
+
+#: fission180/appearance_edit_ui.py
+msgid "See-through"
+msgstr "पारदर्शिता"
+
+#: fission180/appearance_edit_ui.py
+msgid "Shine"
+msgstr "चमक"
+
+#: fission180/appearance_edit_ui.py
+msgid "Type a colour as #RRGGBB (for example #FF6FB5)."
+msgstr "रंग को #RRGGBB के रूप में लिखें (जैसे #FF6FB5)।"
+
+#: fission180/appearance_library.py
+msgid "ABS, black"
+msgstr "ABS, काला"
+
+#: fission180/appearance_library.py
+msgid "ABS, blue"
+msgstr "ABS, नीला"
+
+#: fission180/appearance_library.py
+msgid "ABS, green"
+msgstr "ABS, हरा"
+
+#: fission180/appearance_library.py
+msgid "ABS, grey"
+msgstr "ABS, ग्रे"
+
+#: fission180/appearance_library.py
+msgid "ABS, red"
+msgstr "ABS, लाल"
+
+#: fission180/appearance_library.py
+msgid "ABS, textured black"
+msgstr "ABS, टेक्सचर वाला काला"
+
+#: fission180/appearance_library.py
+msgid "ABS, white"
+msgstr "ABS, सफ़ेद"
+
+#: fission180/appearance_library.py
+msgid "ABS, yellow"
+msgstr "ABS, पीला"
+
+#: fission180/appearance_library.py
+msgid "Acetal, white"
+msgstr "एसीटल, सफ़ेद"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, blue tint"
+msgstr "ऐक्रेलिक, नीला टिंट"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, clear"
+msgstr "ऐक्रेलिक, पारदर्शी"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, red tint"
+msgstr "ऐक्रेलिक, लाल टिंट"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, smoke"
+msgstr "ऐक्रेलिक, स्मोक"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized black"
+msgstr "एल्युमिनियम, एनोडाइज़्ड काला"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized blue"
+msgstr "एल्युमिनियम, एनोडाइज़्ड नीला"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized clear"
+msgstr "एल्युमिनियम, एनोडाइज़्ड क्लियर"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized gold"
+msgstr "एल्युमिनियम, एनोडाइज़्ड सुनहरा"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized green"
+msgstr "एल्युमिनियम, एनोडाइज़्ड हरा"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, anodized orange"
+msgstr "एल्युमिनियम, एनोडाइज़्ड नारंगी"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, anodized purple"
+msgstr "एल्युमिनियम, एनोडाइज़्ड बैंगनी"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized red"
+msgstr "एल्युमिनियम, एनोडाइज़्ड लाल"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, brushed"
+msgstr "एल्युमिनियम, ब्रश्ड"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, cast"
+msgstr "एल्युमिनियम, कास्ट"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, polished"
+msgstr "एल्युमिनियम, पॉलिश्ड"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, satin"
+msgstr "एल्युमिनियम, साटन"
+
+#: fission180/appearance_library.py
+msgctxt "the wood"
+msgid "Ash"
+msgstr "ऐश"
+
+#: fission180/appearance_library.py
+msgid "Baked dough"
+msgstr "पका हुआ आटा"
+
+#: fission180/appearance_library.py
+msgid "Bamboo"
+msgstr "बाँस"
+
+#: fission180/appearance_library.py
+msgid "Beech"
+msgstr "बीचवुड"
+
+#: fission180/appearance_library.py
+msgid "Birch"
+msgstr "बर्च"
+
+#: fission180/appearance_library.py
+#: fission180/manufacture_core.py
+#: fission180/material.py
+msgid "Brass"
+msgstr "पीतल"
+
+#: fission180/appearance_library.py
+msgid "Brass, brushed"
+msgstr "पीतल, ब्रश्ड"
+
+#: fission180/appearance_library.py
+msgid "Brass, polished"
+msgstr "पीतल, पॉलिश्ड"
+
+#: fission180/appearance_library.py
+msgid "Brass, satin"
+msgstr "पीतल, साटन"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Bronze"
+msgstr "काँसा"
+
+#: fission180/appearance_library.py
+msgid "Bronze, aged"
+msgstr "काँसा, पुराना"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Carbon Fibre"
+msgstr "कार्बन फ़ाइबर"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, forged"
+msgstr "कार्बन फ़ाइबर, फ़ोर्ज्ड"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, matte"
+msgstr "कार्बन फ़ाइबर, मैट"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, plain weave"
+msgstr "कार्बन फ़ाइबर, सादी बुनाई"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, twill"
+msgstr "कार्बन फ़ाइबर, ट्विल"
+
+#: fission180/appearance_library.py
+msgid "Cardboard"
+msgstr "गत्ता"
+
+#: fission180/appearance_library.py
+msgid "Ceramic"
+msgstr "सिरेमिक"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, black glazed"
+msgstr "सिरेमिक, काला ग्लेज़"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, blue glazed"
+msgstr "सिरेमिक, नीला ग्लेज़"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, matte white"
+msgstr "सिरेमिक, मैट सफ़ेद"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, white glazed"
+msgstr "सिरेमिक, सफ़ेद ग्लेज़"
+
+#: fission180/appearance_library.py
+msgctxt "the wood"
+msgid "Cherry"
+msgstr "चेरी"
+
+#: fission180/appearance_library.py
+msgid "Chrome"
+msgstr "क्रोम"
+
+#: fission180/appearance_library.py
+msgid "Chrome, black"
+msgstr "क्रोम, काला"
+
+#: fission180/appearance_library.py
+msgid "Clear plastic"
+msgstr "पारदर्शी प्लास्टिक"
+
+#: fission180/appearance_library.py
+msgid "Cloth, black"
+msgstr "कपड़ा, काला"
+
+#: fission180/appearance_library.py
+msgid "Cloth, blue"
+msgstr "कपड़ा, नीला"
+
+#: fission180/appearance_library.py
+msgid "Cloth, canvas"
+msgstr "कपड़ा, कैनवस"
+
+#: fission180/appearance_library.py
+msgid "Cloth, denim"
+msgstr "कपड़ा, डेनिम"
+
+#: fission180/appearance_library.py
+msgid "Cloth, grey"
+msgstr "कपड़ा, ग्रे"
+
+#: fission180/appearance_library.py
+msgid "Cloth, red"
+msgstr "कपड़ा, लाल"
+
+#: fission180/appearance_library.py
+msgid "Cloth, white"
+msgstr "कपड़ा, सफ़ेद"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Concrete"
+msgstr "कंक्रीट"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgctxt "the metal"
+msgid "Copper"
+msgstr "कॉपर"
+
+#: fission180/appearance_library.py
+msgid "Copper, patina"
+msgstr "कॉपर, पैटिना"
+
+#: fission180/appearance_library.py
+msgid "Copper, polished"
+msgstr "कॉपर, पॉलिश्ड"
+
+#: fission180/appearance_library.py
+msgid "Cork"
+msgstr "कॉर्क"
+
+#: fission180/appearance_library.py
+msgid "Display, lit"
+msgstr "डिस्प्ले, चालू"
+
+#: fission180/appearance_library.py
+msgid "Ebony"
+msgstr "आबनूस"
+
+#: fission180/appearance_library.py
+msgid "Emissive"
+msgstr "रोशनी देने वाले"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Fibreglass"
+msgstr "फ़ाइबरग्लास"
+
+#: fission180/appearance_library.py
+msgid "Foam, black"
+msgstr "फ़ोम, काला"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Glass"
+msgstr "काँच"
+
+#: fission180/appearance_library.py
+msgid "Glass, amber"
+msgstr "काँच, ऐंबर"
+
+#: fission180/appearance_library.py
+msgid "Glass, blue tint"
+msgstr "काँच, नीला टिंट"
+
+#: fission180/appearance_library.py
+msgid "Glass, clear"
+msgstr "काँच, पारदर्शी"
+
+#: fission180/appearance_library.py
+msgid "Glass, frosted"
+msgstr "काँच, फ़्रॉस्टेड"
+
+#: fission180/appearance_library.py
+msgid "Glass, green tint"
+msgstr "काँच, हरा टिंट"
+
+#: fission180/appearance_library.py
+msgid "Glass, red tint"
+msgstr "काँच, लाल टिंट"
+
+#: fission180/appearance_library.py
+msgid "Glass, smoke"
+msgstr "काँच, स्मोक"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, black"
+msgstr "ग्लॉसी प्लास्टिक, काला"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, blue"
+msgstr "ग्लॉसी प्लास्टिक, नीला"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, brown"
+msgstr "ग्लॉसी प्लास्टिक, भूरा"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, green"
+msgstr "ग्लॉसी प्लास्टिक, हरा"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, grey"
+msgstr "ग्लॉसी प्लास्टिक, ग्रे"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, orange"
+msgstr "ग्लॉसी प्लास्टिक, नारंगी"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, pink"
+msgstr "ग्लॉसी प्लास्टिक, गुलाबी"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, purple"
+msgstr "ग्लॉसी प्लास्टिक, बैंगनी"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, red"
+msgstr "ग्लॉसी प्लास्टिक, लाल"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, white"
+msgstr "ग्लॉसी प्लास्टिक, सफ़ेद"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, yellow"
+msgstr "ग्लॉसी प्लास्टिक, पीला"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Gold"
+msgstr "सोना"
+
+#: fission180/appearance_library.py
+msgid "Gold, polished"
+msgstr "सोना, पॉलिश्ड"
+
+#: fission180/appearance_library.py
+msgid "Gold, rose"
+msgstr "सोना, गुलाबी"
+
+#: fission180/appearance_library.py
+msgid "Granite"
+msgstr "ग्रेनाइट"
+
+#: fission180/appearance_library.py
+msgid "Ice"
+msgstr "बर्फ़"
+
+#: fission180/appearance_library.py
+msgid "Icing, pink"
+msgstr "आइसिंग, गुलाबी"
+
+#: fission180/appearance_library.py
+msgid "Iron, cast"
+msgstr "लोहा, कास्ट"
+
+#: fission180/appearance_library.py
+msgid "Iron, wrought"
+msgstr "लोहा, पिटवाँ"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgctxt "the metal"
+msgid "Lead"
+msgstr "सीसा"
+
+#: fission180/appearance_library.py
+msgid "Leather and Cloth"
+msgstr "चमड़ा और कपड़ा"
+
+#: fission180/appearance_library.py
+msgid "Leather, black"
+msgstr "चमड़ा, काला"
+
+#: fission180/appearance_library.py
+msgid "Leather, brown"
+msgstr "चमड़ा, भूरा"
+
+#: fission180/appearance_library.py
+msgid "Leather, pebbled brown"
+msgstr "चमड़ा, दानेदार भूरा"
+
+#: fission180/appearance_library.py
+msgid "Leather, red"
+msgstr "चमड़ा, लाल"
+
+#: fission180/appearance_library.py
+msgid "Leather, tan"
+msgstr "चमड़ा, टैन"
+
+#: fission180/appearance_library.py
+msgid "Leather, white"
+msgstr "चमड़ा, सफ़ेद"
+
+#: fission180/appearance_library.py
+msgid "LED, blue"
+msgstr "LED, नीला"
+
+#: fission180/appearance_library.py
+msgid "LED, green"
+msgstr "LED, हरा"
+
+#: fission180/appearance_library.py
+msgid "LED, orange"
+msgstr "LED, नारंगी"
+
+#: fission180/appearance_library.py
+msgid "LED, red"
+msgstr "LED, लाल"
+
+#: fission180/appearance_library.py
+msgid "LED, warm white"
+msgstr "LED, वॉर्म वाइट"
+
+#: fission180/appearance_library.py
+msgid "LED, white"
+msgstr "LED, सफ़ेद"
+
+#: fission180/appearance_library.py
+msgid "LED, yellow"
+msgstr "LED, पीला"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Magnesium"
+msgstr "मैग्नीशियम"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Mahogany"
+msgstr "महोगनी"
+
+#: fission180/appearance_library.py
+msgid "Maple"
+msgstr "मेपल"
+
+#: fission180/appearance_library.py
+msgid "Marble, black"
+msgstr "संगमरमर, काला"
+
+#: fission180/appearance_library.py
+msgid "Marble, white"
+msgstr "संगमरमर, सफ़ेद"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, black"
+msgstr "मैट प्लास्टिक, काला"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, blue"
+msgstr "मैट प्लास्टिक, नीला"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, green"
+msgstr "मैट प्लास्टिक, हरा"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, grey"
+msgstr "मैट प्लास्टिक, ग्रे"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, orange"
+msgstr "मैट प्लास्टिक, नारंगी"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, red"
+msgstr "मैट प्लास्टिक, लाल"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, white"
+msgstr "मैट प्लास्टिक, सफ़ेद"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, yellow"
+msgstr "मैट प्लास्टिक, पीला"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Metal"
+msgstr "धातु"
+
+#: fission180/appearance_library.py
+msgid "Metal, knurled"
+msgstr "धातु, नर्ल्ड"
+
+#: fission180/appearance_library.py
+msgid "Metal, tread plate"
+msgstr "धातु, ट्रेड प्लेट"
+
+#: fission180/appearance_library.py
+msgctxt "a material: what a looking glass is made of"
+msgid "Mirror"
+msgstr "आईना"
+
+#: fission180/appearance_library.py
+msgid "Modelling clay, grey"
+msgstr "मॉडलिंग क्ले, ग्रे"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Nickel"
+msgstr "निकल"
+
+#: fission180/appearance_library.py
+msgid "Nylon, black"
+msgstr "नायलॉन, काला"
+
+#: fission180/appearance_library.py
+msgid "Nylon, natural"
+msgstr "नायलॉन, नैचुरल"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Oak"
+msgstr "ओक"
+
+#: fission180/appearance_library.py
+msgid "Oak, dark stain"
+msgstr "ओक, गहरा स्टेन"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+#: fission180/my_library_core.py
+msgid "Other"
+msgstr "अन्य"
+
+#: fission180/appearance_library.py
+msgid "Paint"
+msgstr "पेंट"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss black"
+msgstr "पेंट, ग्लॉसी काला"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss blue"
+msgstr "पेंट, ग्लॉसी नीला"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss green"
+msgstr "पेंट, ग्लॉसी हरा"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss orange"
+msgstr "पेंट, ग्लॉसी नारंगी"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss red"
+msgstr "पेंट, ग्लॉसी लाल"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss white"
+msgstr "पेंट, ग्लॉसी सफ़ेद"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss yellow"
+msgstr "पेंट, ग्लॉसी पीला"
+
+#: fission180/appearance_library.py
+msgid "Paint, matte black"
+msgstr "पेंट, मैट काला"
+
+#: fission180/appearance_library.py
+msgid "Paint, matte grey"
+msgstr "पेंट, मैट ग्रे"
+
+#: fission180/appearance_library.py
+msgid "Paint, matte white"
+msgstr "पेंट, मैट सफ़ेद"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic black"
+msgstr "पेंट, मेटैलिक काला"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic blue"
+msgstr "पेंट, मेटैलिक नीला"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic gold"
+msgstr "पेंट, मेटैलिक सुनहरा"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic green"
+msgstr "पेंट, मेटैलिक हरा"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic red"
+msgstr "पेंट, मेटैलिक लाल"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic silver"
+msgstr "पेंट, मेटैलिक सिल्वर"
+
+#: fission180/appearance_library.py
+msgid "Paint, primer grey"
+msgstr "पेंट, प्राइमर ग्रे"
+
+#: fission180/appearance_library.py
+msgid "Paper, white"
+msgstr "कागज़, सफ़ेद"
+
+#: fission180/appearance_library.py
+msgid "PEEK, natural"
+msgstr "PEEK, नैचुरल"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Pine"
+msgstr "पाइन"
+
+#: fission180/appearance_library.py
+msgid "PLA, grey"
+msgstr "PLA, ग्रे"
+
+#: fission180/appearance_library.py
+msgid "PLA, white"
+msgstr "PLA, सफ़ेद"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Plastic"
+msgstr "प्लास्टिक"
+
+#: fission180/appearance_library.py
+msgid "Plywood"
+msgstr "प्लाईवुड"
+
+#: fission180/appearance_library.py
+msgid "Polycarbonate, clear"
+msgstr "पॉलीकार्बोनेट, पारदर्शी"
+
+#: fission180/appearance_library.py
+msgid "Polystyrene foam"
+msgstr "पॉलीस्टाइरीन फ़ोम"
+
+#: fission180/appearance_library.py
+msgid "Polystyrene foam, blue"
+msgstr "पॉलीस्टाइरीन फ़ोम, नीला"
+
+#: fission180/appearance_library.py
+msgid "Porcelain"
+msgstr "पोर्सिलेन"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, black"
+msgstr "पाउडर कोट, काला"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, blue"
+msgstr "पाउडर कोट, नीला"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, green"
+msgstr "पाउडर कोट, हरा"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, grey"
+msgstr "पाउडर कोट, ग्रे"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, orange"
+msgstr "पाउडर कोट, नारंगी"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, red"
+msgstr "पाउडर कोट, लाल"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, white"
+msgstr "पाउडर कोट, सफ़ेद"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, yellow"
+msgstr "पाउडर कोट, पीला"
+
+#: fission180/appearance_library.py
+msgid "PTFE, white"
+msgstr "PTFE, सफ़ेद"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Rubber"
+msgstr "रबर"
+
+#: fission180/appearance_library.py
+msgid "Rubber, black"
+msgstr "रबर, काला"
+
+#: fission180/appearance_library.py
+msgid "Rubber, blue"
+msgstr "रबर, नीला"
+
+#: fission180/appearance_library.py
+msgid "Rubber, grey"
+msgstr "रबर, ग्रे"
+
+#: fission180/appearance_library.py
+msgid "Rubber, hard"
+msgstr "रबर, सख्त"
+
+#: fission180/appearance_library.py
+msgid "Rubber, red"
+msgstr "रबर, लाल"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Rubber, soft"
+msgstr "रबर, नरम"
+
+#: fission180/appearance_library.py
+msgid "Rubber, textured"
+msgstr "रबर, टेक्सचर वाला"
+
+#: fission180/appearance_library.py
+msgid "Rubber, white"
+msgstr "रबर, सफ़ेद"
+
+#: fission180/appearance_library.py
+msgid "Sandstone"
+msgstr "बलुआ पत्थर"
+
+#: fission180/appearance_library.py
+msgid "Silicone, clear"
+msgstr "सिलिकॉन, पारदर्शी"
+
+#: fission180/appearance_library.py
+msgid "Silicone, red"
+msgstr "सिलिकॉन, लाल"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Silver"
+msgstr "चाँदी"
+
+#: fission180/appearance_library.py
+msgid "Slate"
+msgstr "स्लेट"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel mesh, square large"
+msgstr "स्टेनलेस स्टील की जाली, बड़ी चौकोर"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel mesh, square small"
+msgstr "स्टेनलेस स्टील की जाली, छोटी चौकोर"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, brushed"
+msgstr "स्टेनलेस स्टील, ब्रश्ड"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, brushed long"
+msgstr "स्टेनलेस स्टील, लंबा ब्रश्ड"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, polished"
+msgstr "स्टेनलेस स्टील, पॉलिश्ड"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, satin"
+msgstr "स्टेनलेस स्टील, साटन"
+
+#: fission180/appearance_library.py
+msgid "Steel, black oxide"
+msgstr "स्टील, ब्लैक ऑक्साइड"
+
+#: fission180/appearance_library.py
+msgid "Steel, blued"
+msgstr "स्टील, ब्लूड"
+
+#: fission180/appearance_library.py
+msgid "Steel, brushed"
+msgstr "स्टील, ब्रश्ड"
+
+#: fission180/appearance_library.py
+msgid "Steel, galvanized"
+msgstr "स्टील, गैल्वनाइज़्ड"
+
+#: fission180/appearance_library.py
+msgid "Steel, polished"
+msgstr "स्टील, पॉलिश्ड"
+
+#: fission180/appearance_library.py
+msgid "Steel, rusty"
+msgstr "स्टील, ज़ंग लगा"
+
+#: fission180/appearance_library.py
+msgid "Steel, satin"
+msgstr "स्टील, साटन"
+
+#: fission180/appearance_library.py
+msgid "Stone"
+msgstr "पत्थर"
+
+#: fission180/appearance_library.py
+msgid "Teak"
+msgstr "सागौन"
+
+#: fission180/appearance_library.py
+msgid "Terracotta"
+msgstr "टेराकोटा"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+#: fission180/simulation_core.py
+msgid "Titanium"
+msgstr "टाइटेनियम"
+
+#: fission180/appearance_library.py
+msgid "Titanium, polished"
+msgstr "टाइटेनियम, पॉलिश्ड"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Tungsten"
+msgstr "टंगस्टन"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgctxt "the wood"
+msgid "Walnut"
+msgstr "वॉलनट"
+
+#: fission180/appearance_library.py
+msgid "Water"
+msgstr "पानी"
+
+#: fission180/appearance_library.py
+msgid "Wax"
+msgstr "मोम"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Wood"
+msgstr "लकड़ी"
+
+#: fission180/appearance_library.py
+msgid "Wood, dark"
+msgstr "लकड़ी, गहरी"
+
+#: fission180/appearance_library.py
+msgid "Wood, light"
+msgstr "लकड़ी, हल्की"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Zinc"
+msgstr "ज़िंक"
+
+#: fission180/appearance_map_ui.py
+msgid "Automatic and Box work out the direction of each face themselves"
+msgstr "“ऑटोमैटिक” और “बॉक्स” हर फ़ेस की दिशा खुद तय करते हैं"
+
+#: fission180/appearance_map_ui.py
+msgid "Automatic, no offset, no turn, 100 %"
+msgstr "ऑटोमैटिक, न ऑफ़सेट, न घुमाव, 100%"
+
+#: fission180/appearance_map_ui.py
+#: fission180/form_edit_ui.py
+#: fission180/insert_ui.py
+#: fission180/measure_ui.py
+msgid "Body"
+msgstr "बॉडी"
+
+#: fission180/appearance_map_ui.py
+msgid "Click the body first."
+msgstr "पहले बॉडी पर क्लिक करें।"
+
+#: fission180/appearance_map_ui.py
+msgid "Click the body whose pattern to place (or Cancel)."
+msgstr "जिस बॉडी का पैटर्न बैठाना है उस पर क्लिक करें (या “रद्द करें”)।"
+
+#: fission180/appearance_map_ui.py
+msgid "Click the body whose pattern to place."
+msgstr "जिस बॉडी का पैटर्न बैठाना है उस पर क्लिक करें।"
+
+#: fission180/appearance_map_ui.py
+msgid "Offset U"
+msgstr "ऑफ़सेट U"
+
+#: fission180/appearance_map_ui.py
+msgid "Offset V"
+msgstr "ऑफ़सेट V"
+
+#: fission180/appearance_map_ui.py
+msgid "Place the pattern of a textured look on a body: projection, axis, offset, rotation and scale"
+msgstr "टेक्सचर वाली अपीयरेंस का पैटर्न बॉडी पर बैठाएँ: प्रोजेक्शन, एक्सिस, ऑफ़सेट, रोटेशन और स्केल"
+
+#: fission180/appearance_map_ui.py
+#: fission180/drawing_settings_ui.py
+#: fission180/drawing_ui.py
+msgid "Projection"
+msgstr "प्रोजेक्शन"
+
+#: fission180/appearance_map_ui.py
+#: fission180/command_options.py
+#: fission180/insert_ui.py
+#: fission180/mesh_move_ui.py
+msgid "Reset"
+msgstr "रीसेट करें"
+
+#: fission180/appearance_map_ui.py
+#: fission180/browser_core.py
+#: fission180/ribbon_config.py
+msgid "Texture Map Controls"
+msgstr "टेक्सचर मैप कंट्रोल"
+
+#: fission180/appearance_map_ui.py
+msgid "The body is gone. Click the body whose pattern to place."
+msgstr "बॉडी अब नहीं है। जिस बॉडी का पैटर्न बैठाना है उस पर क्लिक करें।"
+
+#: fission180/appearance_map_ui.py
+msgid "{body}'s look has no pattern any more, so there is nothing to place."
+msgstr "बॉडी “{body}” की अपीयरेंस में अब कोई पैटर्न नहीं है, इसलिए बैठाने के लिए कुछ नहीं है।"
+
+#: fission180/appearance_map_ui.py
+msgid "{body}'s look has no pattern, so there is nothing to see yet. Give it a textured look first (Appearance: a wood, leather, brushed metal, carbon fibre...)."
+msgstr "बॉडी “{body}” की अपीयरेंस में कोई पैटर्न नहीं है, इसलिए अभी देखने के लिए कुछ नहीं है। पहले उसे टेक्सचर वाली अपीयरेंस दें (“अपीयरेंस” में: लकड़ी, चमड़ा, ब्रश्ड धातु, कार्बन फ़ाइबर...)।"
+
+#: fission180/appearance_map_ui.py
+msgid "⚠ That is not a body: click a body."
+msgstr "⚠ यह बॉडी नहीं है: किसी बॉडी पर क्लिक करें।"
+
+#: fission180/appearance_mapping.py
+#: fission180/fillet_ui.py
+#: fission180/offset_type.py
+#: fission180/plastic_snap_core.py
+msgid "Automatic"
+msgstr "ऑटोमैटिक"
+
+#: fission180/appearance_mapping.py
+msgctxt "how a picture is laid on a body"
+msgid "Box"
+msgstr "बॉक्स"
+
+#: fission180/appearance_mapping.py
+msgid "Cylindrical"
+msgstr "सिलिंड्रिकल"
+
+#: fission180/appearance_mapping.py
+msgid "Planar"
+msgstr "प्लेनर"
+
+#: fission180/appearance_mapping.py
+msgid "Spherical"
+msgstr "स्फ़ेरिकल"
+
+#: fission180/appearance_textures.py
+msgid "Brushed, long"
+msgstr "ब्रश्ड, लंबा"
+
+#: fission180/appearance_textures.py
+msgid "Brushed, short"
+msgstr "ब्रश्ड, छोटा"
+
+#: fission180/appearance_textures.py
+msgid "Carbon weave, plain"
+msgstr "कार्बन की बुनाई, सादी"
+
+#: fission180/appearance_textures.py
+msgid "Carbon weave, twill"
+msgstr "कार्बन की बुनाई, ट्विल"
+
+#: fission180/appearance_textures.py
+msgid "Foam beads"
+msgstr "फ़ोम के दाने"
+
+#: fission180/appearance_textures.py
+msgid "Knurled"
+msgstr "नर्ल्ड"
+
+#: fission180/appearance_textures.py
+msgid "Leather, fine"
+msgstr "चमड़ा, बारीक"
+
+#: fission180/appearance_textures.py
+msgid "Leather, pebbled"
+msgstr "चमड़ा, दानेदार"
+
+#: fission180/appearance_textures.py
+msgid "Mesh, large squares"
+msgstr "जाली, बड़े चौकोर"
+
+#: fission180/appearance_textures.py
+msgid "Mesh, small squares"
+msgstr "जाली, छोटे चौकोर"
+
+#: fission180/appearance_textures.py
+msgid "Metallic flake"
+msgstr "मेटैलिक फ़्लेक"
+
+#: fission180/appearance_textures.py
+msgid "Mottled"
+msgstr "चितकबरा"
+
+#: fission180/appearance_textures.py
+msgid "Speckled"
+msgstr "छींटेदार"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, fine"
+msgstr "लकड़ी के रेशे, बारीक"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, open"
+msgstr "लकड़ी के रेशे, खुले"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, softwood"
+msgstr "लकड़ी के रेशे, सॉफ़्टवुड"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, wavy"
+msgstr "लकड़ी के रेशे, लहरदार"
+
+#: fission180/appearance_textures.py
+msgid "Woven cloth"
+msgstr "बुना हुआ कपड़ा"
+
+#: fission180/appearance_ui.py
+msgid "(remove)"
+msgstr "(निकालें)"
+
+#: fission180/appearance_ui.py
+msgid "<b>Custom</b>"
+msgstr "<b>कस्टम</b>"
+
+#: fission180/appearance_ui.py
+#: fission180/material_ui.py
+msgid "<b>In This Design</b>"
+msgstr "<b>इस डिज़ाइन में</b>"
+
+#: fission180/appearance_ui.py
+msgid "<b>Keep</b>: those faces keep their looks over {look}. <b>Remove</b>: the whole body gets it."
+msgstr "<b>बनाए रखें</b>: “{look}” के ऊपर उन फ़ेस की अपनी अपीयरेंस बनी रहती है। <b>निकालें</b>: पूरी बॉडी को “{look}” मिलती है।"
+
+#: fission180/appearance_ui.py
+#: fission180/material_ui.py
+msgid "<b>Library</b>"
+msgstr "<b>लाइब्रेरी</b>"
+
+#: fission180/appearance_ui.py
+msgid "a face of {body}"
+msgstr "बॉडी “{body}” का एक फ़ेस"
+
+#: fission180/appearance_ui.py
+msgid "a face of {body}: its own look taken away"
+msgstr "बॉडी “{body}” का एक फ़ेस: उसकी अपनी अपीयरेंस हटाई गई"
+
+#: fission180/appearance_ui.py
+msgid "a face of {body}: that face has no look of its own"
+msgstr "बॉडी “{body}” का एक फ़ेस: उसकी अपनी कोई अपीयरेंस नहीं है"
+
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Add to Favorites"
+msgstr "पसंदीदा में जोड़ें"
+
+#: fission180/appearance_ui.py
+msgctxt "every look or material"
+msgid "All"
+msgstr "सभी"
+
+#: fission180/appearance_ui.py
+msgid "Answer the question first: Keep (the faces keep their looks), Remove (the whole body gets the new look) or Cancel."
+msgstr "पहले सवाल का जवाब दें: “बनाए रखें” (फ़ेस की अपीयरेंस बनी रहती है), “निकालें” (पूरी बॉडी को नई अपीयरेंस मिलती है) या “रद्द करें”।"
+
+#: fission180/appearance_ui.py
+#: fission180/browser_core.py
+#: fission180/configurations.py
+#: fission180/materials_ui.py
+msgid "Appearance"
+msgstr "अपीयरेंस"
+
+#: fission180/appearance_ui.py
+msgid "Apply To"
+msgstr "किस पर लागू करें"
+
+#: fission180/appearance_ui.py
+msgid "Bodies/Components"
+msgstr "बॉडी/कंपोनेंट"
+
+#: fission180/appearance_ui.py
+#: fission180/browser_ui.py
+#: fission180/command_options.py
+#: fission180/delete_ui.py
+msgid "Cancel"
+msgstr "रद्द करें"
+
+#: fission180/appearance_ui.py
+msgid "Click a body to take its Appearance away (its material's look shows)."
+msgstr "बॉडी की अपीयरेंस हटाने के लिए उस पर क्लिक करें (फिर उसके मटीरियल की अपीयरेंस दिखती है)।"
+
+#: fission180/appearance_ui.py
+msgid "Click a face to take its own look away."
+msgstr "किसी फ़ेस की अपनी अपीयरेंस हटाने के लिए उस पर क्लिक करें।"
+
+#: fission180/appearance_ui.py
+msgid "Click bodies (or faces) to give them this look."
+msgstr "यह अपीयरेंस देने के लिए बॉडी (या फ़ेस) पर क्लिक करें।"
+
+#: fission180/appearance_ui.py
+#: fission180/drawing_menu_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/generative_browser.py
+msgid "Edit"
+msgstr "एडिट करें"
+
+#: fission180/appearance_ui.py
+#: fission180/delete_ui.py
+#: fission180/draft_ui.py
+#: fission180/emboss_ui.py
+msgid "Faces"
+msgstr "फ़ेस"
+
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Favorites"
+msgstr "पसंदीदा"
+
+#: fission180/appearance_ui.py
+msgid "Give bodies or faces a look: metals, plastics, woods, paints, glass, leather, carbon fibre or any colour"
+msgstr "बॉडी या फ़ेस को अपीयरेंस दें: धातु, प्लास्टिक, लकड़ी, पेंट, काँच, चमड़ा, कार्बन फ़ाइबर या कोई भी रंग"
+
+#: fission180/appearance_ui.py
+#: fission180/generative_browser.py
+#: fission180/generative_panels.py
+#: fission180/generative_ui.py
+msgid "Keep"
+msgstr "बनाए रखें"
+
+#: fission180/appearance_ui.py
+#: fission180/prefs_core.py
+msgid "Look"
+msgstr "अपीयरेंस"
+
+#: fission180/appearance_ui.py
+msgid "No favourites yet: right-click a look > Add to Favorites."
+msgstr "अभी कोई पसंदीदा नहीं: किसी अपीयरेंस पर राइट-क्लिक करें > “पसंदीदा में जोड़ें”।"
+
+#: fission180/appearance_ui.py
+msgid "No look called \"{name}\" in {category}. Try fewer letters, or All."
+msgstr "{category} में “{name}” नाम की कोई अपीयरेंस नहीं है। कम अक्षर लिखें, या “सभी” चुनें।"
+
+#: fission180/appearance_ui.py
+msgid "None yet: right-click a look of the design > Add to Favorites."
+msgstr "अभी कोई नहीं: डिज़ाइन की किसी अपीयरेंस पर राइट-क्लिक करें > “पसंदीदा में जोड़ें”।"
+
+#: fission180/appearance_ui.py
+msgid "not on anything"
+msgstr "किसी पर नहीं लगी"
+
+#: fission180/appearance_ui.py
+msgid "Nothing changes"
+msgstr "कुछ भी नहीं बदलता"
+
+#: fission180/appearance_ui.py
+msgid "Pick a look first (click one), then click."
+msgstr "पहले कोई अपीयरेंस चुनें (उस पर क्लिक करें), फिर क्लिक करें।"
+
+#: fission180/appearance_ui.py
+msgid "Pick a look for the selection."
+msgstr "चयन के लिए अपीयरेंस चुनें।"
+
+#: fission180/appearance_ui.py
+msgid "Pick a look, then click bodies (or faces) to give them that look (or drag it onto them)."
+msgstr "कोई अपीयरेंस चुनें, फिर जिन बॉडी (या फ़ेस) को वह देनी है उन पर क्लिक करें (या अपीयरेंस को उन पर ड्रैग करें)।"
+
+#: fission180/appearance_ui.py
+msgid "Pick a look, then click bodies (or faces)."
+msgstr "कोई अपीयरेंस चुनें, फिर बॉडी (या फ़ेस) पर क्लिक करें।"
+
+#: fission180/appearance_ui.py
+msgid "Pick this colour as the look"
+msgstr "इस रंग को अपीयरेंस के रूप में चुनें"
+
+#: fission180/appearance_ui.py
+msgctxt "answer to a question: the faces lose their own looks"
+msgid "Remove"
+msgstr "निकालें"
+
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Remove from Favorites"
+msgstr "पसंदीदा से निकालें"
+
+#: fission180/appearance_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/hardware_ui.py
+#: fission180/material_ui.py
+msgid "Search"
+msgstr "खोजें"
+
+#: fission180/appearance_ui.py
+msgid "Select Objects Applied To"
+msgstr "जिन पर लागू है वे ऑब्जेक्ट चुनें"
+
+#: fission180/appearance_ui.py
+msgid "Take a look away again: click a body to show its material's look, or (Apply To Faces) a face to show the body's look"
+msgstr "दी हुई अपीयरेंस हटाएँ: बॉडी पर क्लिक करें तो उसके मटीरियल की अपीयरेंस दिखती है, या (“किस पर लागू करें” में “फ़ेस”) फ़ेस पर क्लिक करें तो बॉडी की अपीयरेंस दिखती है"
+
+#: fission180/appearance_ui.py
+msgid "the body"
+msgstr "बॉडी"
+
+#: fission180/appearance_ui.py
+msgid "The looks in this design. Drag a look from the library onto one of them to replace it everywhere it is used."
+msgstr "इस डिज़ाइन की अपीयरेंस। लाइब्रेरी से कोई अपीयरेंस इनमें से किसी पर ड्रैग करें, तो वह जहाँ-जहाँ लगी है वहाँ उसकी जगह नई लग जाती है।"
+
+#: fission180/appearance_ui.py
+msgid "The whole body gets the new look"
+msgstr "पूरी बॉडी को नई अपीयरेंस मिलती है"
+
+#: fission180/appearance_ui.py
+msgid "Those faces keep their looks over the new one"
+msgstr "नई अपीयरेंस के ऊपर उन फ़ेस की अपनी अपीयरेंस बनी रहती है"
+
+#: fission180/appearance_ui.py
+msgid "Type a colour as #RRGGBB, then Enter"
+msgstr "रंग को #RRGGBB के रूप में लिखें, फिर Enter दबाएँ"
+
+#: fission180/appearance_ui.py
+msgid "Type part of a name (\"oak\", \"anod red\"): the list shows the matches"
+msgstr "नाम का हिस्सा लिखें (“ओक”, “एनो लाल”): सूची मिलते-जुलते नाम दिखाती है"
+
+#: fission180/appearance_ui.py
+#: fission180/electronics_library_panels.py
+msgid "Use"
+msgstr "इस्तेमाल करें"
+
+#: fission180/appearance_ui.py
+msgid "{bodies}: nothing changed"
+msgstr "{bodies}: कुछ भी नहीं बदला गया"
+
+#: fission180/appearance_ui.py
+msgid "{bodies}: {look} (the faces keep their looks)"
+msgstr "{bodies}: {look} (फ़ेस की अपनी अपीयरेंस बनी रहती है)"
+
+#: fission180/appearance_ui.py
+msgid "{body} has no Appearance of its own"
+msgstr "बॉडी “{body}” की अपनी कोई अपीयरेंस नहीं है"
+
+#: fission180/appearance_ui.py
+msgid "{body} has {n} face with a look of its own."
+msgid_plural "{body} has {n} faces with a look of their own."
+msgstr[0] "बॉडी “{body}” के {n} फ़ेस की अपनी अपीयरेंस है।"
+msgstr[1] "बॉडी “{body}” के {n} फ़ेस की अपनी अपीयरेंस हैं।"
+
+#: fission180/appearance_ui.py
+msgid "{body}: Appearance taken away"
+msgstr "बॉडी “{body}”: अपीयरेंस हटाई गई"
+
+#: fission180/appearance_ui.py
+msgid "{component}: {look} on {n} body"
+msgid_plural "{component}: {look} on {n} bodies"
+msgstr[0] "{component}: {n} बॉडी पर {look}"
+msgstr[1] "{component}: {n} बॉडी पर {look}"
+
+#: fission180/appearance_ui.py
+msgid "{look} deleted"
+msgstr "“{look}” को हटाया गया"
+
+#: fission180/appearance_ui.py
+msgid "{look} deleted (taken off {bodies})"
+msgstr "“{look}” को हटाया गया (इन पर से भी: {bodies})"
+
+#: fission180/appearance_ui.py
+msgid "{look} is not on anything"
+msgstr "“{look}” किसी पर नहीं लगी है"
+
+#: fission180/appearance_ui.py
+msgid "{look} is on {bodies}"
+msgstr "“{look}” इन पर लगी है: {bodies}"
+
+#: fission180/appearance_ui.py
+msgid "{look} made: it is in In This Design"
+msgstr "“{look}” को बनाया गया: यह “इस डिज़ाइन में” के नीचे है"
+
+#: fission180/appearance_ui.py
+msgid "{look} was not on anything: nothing to replace"
+msgstr "“{look}” किसी पर नहीं लगी थी: रिप्लेस करने के लिए कुछ नहीं है"
+
+#: fission180/appearance_ui.py
+msgid "{look}: added to Favorites"
+msgstr "“{look}” को पसंदीदा में जोड़ा गया"
+
+#: fission180/appearance_ui.py
+msgid "{look}: removed from Favorites"
+msgstr "“{look}” को पसंदीदा से निकाला गया"
+
+#: fission180/appearance_ui.py
+msgid "{n} body ({bodies}) has faces with looks of its own."
+msgid_plural "{n} bodies ({bodies}) have faces with looks of their own."
+msgstr[0] "{n} बॉडी ({bodies}) के कुछ फ़ेस की अपनी अपीयरेंस है।"
+msgstr[1] "{n} बॉडी ({bodies}) के कुछ फ़ेस की अपनी अपीयरेंस हैं।"
+
+#: fission180/appearance_ui.py
+#: fission180/delete_ui.py
+#: fission180/draft_ui.py
+#: fission180/form_edit_ui.py
+msgid "{n} face"
+msgid_plural "{n} faces"
+msgstr[0] "{n} फ़ेस"
+msgstr[1] "{n} फ़ेस"
+
+#: fission180/appearance_ui.py
+msgid "{n} look"
+msgid_plural "{n} looks"
+msgstr[0] "{n} अपीयरेंस"
+msgstr[1] "{n} अपीयरेंस"
+
+#: fission180/appearance_ui.py
+msgid "{old} replaced by {new} on {n} body"
+msgid_plural "{old} replaced by {new} on {n} bodies"
+msgstr[0] "{n} बॉडी पर “{old}” को “{new}” से रिप्लेस किया गया"
+msgstr[1] "{n} बॉडी पर “{old}” को “{new}” से रिप्लेस किया गया"
+
+#: fission180/appearance_ui.py
+msgid "{old} replaced by {new} on {n} body ({faces})"
+msgid_plural "{old} replaced by {new} on {n} bodies ({faces})"
+msgstr[0] "{n} बॉडी पर “{old}” को “{new}” से रिप्लेस किया गया ({faces})"
+msgstr[1] "{n} बॉडी पर “{old}” को “{new}” से रिप्लेस किया गया ({faces})"
+
+#: fission180/appearance_ui.py
+msgid "⚠ Apply To is Faces: click a face in the 3D view, or set Apply To to Bodies/Components to give the whole body the look. No look was changed."
+msgstr "⚠ “किस पर लागू करें” में “फ़ेस” चुना है: 3D व्यू में किसी फ़ेस पर क्लिक करें, या पूरी बॉडी को अपीयरेंस देने के लिए “किस पर लागू करें” में “बॉडी/कंपोनेंट” चुनें। कोई अपीयरेंस नहीं बदली गई।"
+
+#: fission180/appearance_ui.py
+msgid "⚠ Apply To is Faces: drop the look on a face in the 3D view. A row of the browser is a whole body. No look was changed."
+msgstr "⚠ “किस पर लागू करें” में “फ़ेस” चुना है: अपीयरेंस को 3D व्यू में किसी फ़ेस पर छोड़ें। ब्राउज़र की रो पूरी बॉडी होती है। कोई अपीयरेंस नहीं बदली गई।"
+
+#: fission180/appearance_ui.py
+msgid "⚠ Drop the look on a body or a face: nothing was there."
+msgstr "⚠ अपीयरेंस को बॉडी या फ़ेस पर छोड़ें: वहाँ कुछ नहीं था।"
+
+#: fission180/appearance_ui.py
+msgid "⚠ Drop the look on a body's or a component's row (or on the part in the 3D view): that row has no body."
+msgstr "⚠ अपीयरेंस को किसी बॉडी या कंपोनेंट की रो पर (या 3D व्यू में पार्ट पर) छोड़ें: इस रो में कोई बॉडी नहीं है।"
+
+#: fission180/appearance_ui.py
+msgid "⚠ Drop the look on a look under In This Design to replace that one everywhere."
+msgstr "⚠ किसी अपीयरेंस को हर जगह रिप्लेस करने के लिए नई अपीयरेंस को “इस डिज़ाइन में” के नीचे उस पर छोड़ें।"
+
+#: fission180/appearance_ui.py
+msgid "⚠ That face is no longer on the body as it is now: click the body itself."
+msgstr "⚠ वह फ़ेस अब इस बॉडी पर नहीं है: बॉडी पर ही क्लिक करें।"
+
+#: fission180/appearance_ui.py
+msgid "⚠ That is not a body: looks go on bodies and their faces. No look was changed."
+msgstr "⚠ यह बॉडी नहीं है: अपीयरेंस बॉडी और उनके फ़ेस पर लगती है। कोई अपीयरेंस नहीं बदली गई।"
+
+#: fission180/appearance_ui.py
+msgid "⚠ That is not a body: there is no look to take away."
+msgstr "⚠ यह बॉडी नहीं है: हटाने के लिए कोई अपीयरेंस नहीं है।"
+
+#: fission180/appearance_ui.py
+msgid "⚠ That landed on an edge, not on a face, and no look was changed. Drop (or click) inside the face; zoom in when the face is small."
+msgstr "⚠ यह फ़ेस पर नहीं, एज पर पड़ा, और कोई अपीयरेंस नहीं बदली गई। फ़ेस के अंदर छोड़ें (या क्लिक करें); फ़ेस छोटा हो तो ज़ूम इन करें।"
+
+#: fission180/appearance_ui.py
+msgid "⚠ Type a colour as #RRGGBB (for example #3366CC)."
+msgstr "⚠ रंग को #RRGGBB के रूप में लिखें (जैसे #3366CC)।"
+
+#: fission180/appearance_ui.py
+msgid "⚠ {obj} is not a body: looks go on bodies and their faces. No look was changed."
+msgstr "⚠ “{obj}” बॉडी नहीं है: अपीयरेंस बॉडी और उनके फ़ेस पर लगती है। कोई अपीयरेंस नहीं बदली गई।"
+
+#: fission180/appearance_ui.py
+msgid "⚠ {obj} is not a body: there is no look to take away."
+msgstr "⚠ “{obj}” बॉडी नहीं है: हटाने के लिए कोई अपीयरेंस नहीं है।"
+
+#: fission180/decal.py
+#: fission180/insert.py
+#: fission180/step_import.py
+msgid "(no file)"
+msgstr "(कोई फ़ाइल नहीं)"
+
+#: fission180/decal.py
+msgid "Choose a PNG, JPEG, TIFF or BMP image."
+msgstr "PNG, JPEG, TIFF या BMP इमेज चुनें।"
+
+#: fission180/decal.py
+#: fission180/hole_ui.py
+msgid "Click a face of a body."
+msgstr "किसी बॉडी के फ़ेस पर क्लिक करें।"
+
+#: fission180/decal.py
+msgid "The body of this decal is gone (deleted?). Delete the decal."
+msgstr "इस डिकैल की बॉडी अब नहीं है (क्या उसे हटाया गया?)। डिकैल हटा दें।"
+
+#: fission180/decal.py
+msgid "The face this decal was on is gone (a step removed or replaced it). Double-click the decal and click a face to put it there, or delete it."
+msgstr "जिस फ़ेस पर यह डिकैल था वह अब नहीं है (किसी चरण ने उसे निकाल दिया या रिप्लेस कर दिया)। डिकैल पर डबल-क्लिक करें और उसे रखने के लिए किसी फ़ेस पर क्लिक करें, या उसे हटा दें।"
+
+#: fission180/decal.py
+#: fission180/insert.py
+msgid "The image was not found: {file}"
+msgstr "इमेज नहीं मिली: {file}"
+
+#: fission180/decal.py
+msgid "{body} has no faces to put the decal on."
+msgstr "बॉडी “{body}” में डिकैल लगाने के लिए कोई फ़ेस नहीं है।"
+
+#: fission180/decal_core.py
+#: fission180/insert.py
+msgid "The image has no size."
+msgstr "इमेज का कोई साइज़ नहीं है।"
+
+#: fission180/decal_ui.py
+msgid "A decal goes on a face of a body: this design has no body yet."
+msgstr "डिकैल बॉडी के फ़ेस पर लगता है: इस डिज़ाइन में अभी कोई बॉडी नहीं है।"
+
+#: fission180/decal_ui.py
+msgid "A picture on a face of a body, flat or curved (labels, logos, markings)"
+msgstr "बॉडी के फ़ेस पर इमेज, सपाट हो या घुमावदार (लेबल, लोगो, निशान)"
+
+#: fission180/decal_ui.py
+#: fission180/surface_ui.py
+msgid "Chain Faces"
+msgstr "फ़ेस चेन"
+
+#: fission180/decal_ui.py
+msgid "Click a face of a body"
+msgstr "बॉडी के किसी फ़ेस पर क्लिक करें"
+
+#: fission180/decal_ui.py
+msgid "Click a face of a body (flat or curved)."
+msgstr "बॉडी के किसी फ़ेस पर क्लिक करें (सपाट या घुमावदार)।"
+
+#: fission180/decal_ui.py
+msgid "Click it, then a face: the decal goes there"
+msgstr "इस पर क्लिक करें, फिर किसी फ़ेस पर: डिकैल वहीं लगेगा"
+
+#: fission180/decal_ui.py
+msgid "Click the face to put the picture on (flat or curved)."
+msgstr "जिस फ़ेस पर इमेज लगानी है, उस पर क्लिक करें (सपाट या घुमावदार)।"
+
+#: fission180/decal_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Decal"
+msgstr "डिकैल"
+
+#: fission180/decal_ui.py
+msgid "Drag the arrows to move it, the curved handle to turn it, the right arrow to scale it."
+msgstr "मूव करने के लिए तीर, घुमाने के लिए घुमावदार हैंडल और स्केल करने के लिए दायाँ तीर ड्रैग करें।"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Horizontal Flip"
+msgstr "हॉरिज़ॉन्टल पलटें"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Image"
+msgstr "इमेज"
+
+#: fission180/decal_ui.py
+msgid "Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp);;All files (*)"
+msgstr "इमेज (*.png *.jpg *.jpeg *.tif *.tiff *.bmp);;सभी फ़ाइलें (*)"
+
+#: fission180/decal_ui.py
+msgid "Insert Decal"
+msgstr "डिकैल डालें"
+
+#: fission180/decal_ui.py
+#: fission180/surface_analysis_ui.py
+msgid "Opacity"
+msgstr "ओपेसिटी"
+
+#: fission180/decal_ui.py
+msgid "Opacity, position, angle and scale of a decal"
+msgstr "डिकैल की ओपेसिटी, पोज़ीशन, कोण और स्केल"
+
+#: fission180/decal_ui.py
+msgid "Open a design with a body first: a decal goes on a face of a body."
+msgstr "पहले बॉडी वाला डिज़ाइन खोलें: डिकैल बॉडी के फ़ेस पर लगता है।"
+
+#: fission180/decal_ui.py
+msgid "Pick the decal first (right-click it in the browser > Edit Decal)."
+msgstr "पहले डिकैल चुनें (ब्राउज़र में उस पर राइट-क्लिक करें > “डिकैल एडिट करें”)।"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Scale Plane XY"
+msgstr "XY प्लेन में स्केल"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Scale X"
+msgstr "X स्केल"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Scale Y"
+msgstr "Y स्केल"
+
+#: fission180/decal_ui.py
+msgid "Select Face"
+msgstr "फ़ेस चुनें"
+
+#: fission180/decal_ui.py
+msgid "The face this decal was on is gone. Click a face to put the picture there."
+msgstr "जिस फ़ेस पर यह डिकैल था, वह अब मौजूद नहीं है। इमेज लगाने के लिए किसी फ़ेस पर क्लिक करें।"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "The image could not be read: {file}"
+msgstr "इमेज को पढ़ा नहीं जा सका: {file}"
+
+#: fission180/decal_ui.py
+msgid "The scale has to be between 0.001 and 10000."
+msgstr "स्केल 0.001 और 10000 के बीच होना चाहिए।"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Vertical Flip"
+msgstr "वर्टिकल पलटें"
+
+#: fission180/decal_ui.py
+msgid "{body} {face} (gone)"
+msgstr "{body} {face} (मौजूद नहीं)"
+
+#: fission180/decal_ui.py
+msgid "{width} x {height} pixels, {size} on a curved face."
+msgstr "{width} x {height} पिक्सेल, घुमावदार फ़ेस पर {size}।"
+
+#: fission180/decal_ui.py
+msgid "{width} x {height} pixels, {size} on a cylindrical face."
+msgstr "{width} x {height} पिक्सेल, सिलिंड्रिकल फ़ेस पर {size}।"
+
+#: fission180/decal_ui.py
+msgid "{width} x {height} pixels, {size} on a flat face."
+msgstr "{width} x {height} पिक्सेल, सपाट फ़ेस पर {size}।"
+
+#: fission180/decal_ui.py
+msgid "⚠ Click a face of a body first."
+msgstr "⚠ पहले बॉडी के किसी फ़ेस पर क्लिक करें।"
+
+#: fission180/display_detail.py
+msgid "There is no detail '{level}'."
+msgstr "“{level}” नाम का कोई डिटेल लेवल नहीं है।"
+
+#: fission180/display_detail_ui.py
+#: fission180/mesh_core.py
+msgid "Adaptive"
+msgstr "अडैप्टिव"
+
+#: fission180/display_detail_ui.py
+msgid "As fine as its size asks for"
+msgstr "साइज़ के हिसाब से जितना बारीक चाहिए"
+
+#: fission180/display_detail_ui.py
+msgid "Display detail of {bodies}: {detail}."
+msgstr "{bodies} का डिस्प्ले डिटेल: {detail}।"
+
+#: fission180/display_detail_ui.py
+msgid "Far fewer triangles: a heavy part turns more smoothly"
+msgstr "बहुत कम त्रिभुज: भारी पार्ट ज़्यादा आसानी से घूमता है"
+
+#: fission180/display_detail_ui.py
+msgid "Finer than normal"
+msgstr "सामान्य से बारीक"
+
+#: fission180/display_detail_ui.py
+msgid "Fixed: High"
+msgstr "फ़िक्स्ड: ज़्यादा"
+
+#: fission180/display_detail_ui.py
+msgid "Fixed: Low"
+msgstr "फ़िक्स्ड: कम"
+
+#: fission180/display_detail_ui.py
+msgid "Fixed: Medium"
+msgstr "फ़िक्स्ड: मध्यम"
+
+#: fission180/display_detail_ui.py
+msgid "Round circles from near; more work for the graphics card"
+msgstr "पास से भी सर्कल गोल दिखते हैं; ग्राफ़िक्स कार्ड पर ज़्यादा काम"
+
+#: fission180/display_detail_ui.py
+msgid "The display detail could not be changed: {error}"
+msgstr "डिस्प्ले डिटेल को बदला नहीं जा सका: {error}"
+
+#: fission180/display_detail_ui.py
+msgid "There is no body in it to draw"
+msgstr "इसमें दिखाने के लिए कोई बॉडी नहीं है"
+
+#: fission180/display_ui.py
+msgid "Bodies cast shadows on each other"
+msgstr "बॉडी की परछाईं एक-दूसरे पर पड़ती है"
+
+#: fission180/display_ui.py
+msgid "Camera: {projection}"
+msgstr "कैमरा: {projection}"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Construction Axes"
+msgstr "कंस्ट्रक्शन एक्सिस"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Construction Planes"
+msgstr "कंस्ट्रक्शन प्लेन"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Construction Points"
+msgstr "कंस्ट्रक्शन पॉइंट"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Cool Light"
+msgstr "ठंडी रोशनी"
+
+#: fission180/display_ui.py
+msgid "Corners and narrow gaps are drawn darker"
+msgstr "कोने और पतले गैप ज़्यादा गहरे रंग में दिखते हैं"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Dark Sky"
+msgstr "अँधेरा आसमान"
+
+#: fission180/display_ui.py
+msgid "Draw edges and curves smoothly, without steps"
+msgstr "एज और कर्व स्मूद दिखाएँ, सीढ़ी जैसे नहीं"
+
+#: fission180/display_ui.py
+msgid "Environment: {environment} (the 3D view's background and lights)"
+msgstr "एनवायरनमेंट: {environment} (3D व्यू का बैकग्राउंड और रोशनी)"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Grey Room"
+msgstr "ग्रे रूम"
+
+#: fission180/display_ui.py
+#: fission180/render_core.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+msgid "Ground Plane"
+msgstr "ग्राउंड प्लेन"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Ground Plane Offset"
+msgstr "ग्राउंड प्लेन ऑफ़सेट"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Ground Shadow"
+msgstr "ग्राउंड की परछाईं"
+
+#: fission180/display_ui.py
+msgid "How far below the model the ground lies"
+msgstr "ग्राउंड मॉडल से कितना नीचे है"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Infinity Pool"
+msgstr "इनफ़िनिटी पूल"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Mesh Bodies"
+msgstr "मेश बॉडी"
+
+#: fission180/display_ui.py
+msgid "Mirror the bodies in the ground plane"
+msgstr "ग्राउंड प्लेन में बॉडी का रिफ़्लेक्शन दिखाएँ"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Origins"
+msgstr "ओरिजिन"
+
+#: fission180/display_ui.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+#: fission180/viewcube_ui.py
+msgid "Orthographic"
+msgstr "ऑर्थोग्राफ़िक"
+
+#: fission180/display_ui.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+#: fission180/viewcube_ui.py
+msgid "Perspective"
+msgstr "पर्सपेक्टिव"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+#: fission180/viewcube_ui.py
+msgid "Perspective with Ortho Faces"
+msgstr "ऑर्थो फ़ेस के साथ पर्सपेक्टिव"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Photo Booth"
+msgstr "फ़ोटो बूथ"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Rim Highlights"
+msgstr "किनारों पर चमक"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "River Rubicon"
+msgstr "रिवर रूबिकॉन"
+
+#: fission180/display_ui.py
+#: fission180/drawing_core.py
+#: fission180/ribbon_config.py
+#: fission180/vr_menus_core.py
+msgid "Shaded"
+msgstr "शेडेड"
+
+#: fission180/display_ui.py
+#: fission180/drawing_core.py
+#: fission180/ribbon_config.py
+msgid "Shaded with Hidden Edges"
+msgstr "छिपी एज के साथ शेडेड"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Shaded with Visible Edges Only"
+msgstr "सिर्फ़ दिखने वाली एज के साथ शेडेड"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Sharp Highlights"
+msgstr "तेज़ चमक"
+
+#: fission180/display_ui.py
+msgid "Show or hide every analysis in the 3D view"
+msgstr "3D व्यू में सभी एनालिसिस दिखाएँ या छिपाएँ"
+
+#: fission180/display_ui.py
+msgid "Show or hide every canvases in the 3D view"
+msgstr "3D व्यू में सभी कैनवस दिखाएँ या छिपाएँ"
+
+#: fission180/display_ui.py
+msgid "Show or hide every construction axes in the 3D view"
+msgstr "3D व्यू में सभी कंस्ट्रक्शन एक्सिस दिखाएँ या छिपाएँ"
+
+#: fission180/display_ui.py
+msgid "Show or hide every construction planes in the 3D view"
+msgstr "3D व्यू में सभी कंस्ट्रक्शन प्लेन दिखाएँ या छिपाएँ"
+
+#: fission180/display_ui.py
+msgid "Show or hide every construction points in the 3D view"
+msgstr "3D व्यू में सभी कंस्ट्रक्शन पॉइंट दिखाएँ या छिपाएँ"
+
+#: fission180/display_ui.py
+msgid "Show or hide every joint origins in the 3D view"
+msgstr "3D व्यू में सभी जॉइंट ओरिजिन दिखाएँ या छिपाएँ"
+
+#: fission180/display_ui.py
+msgid "Show or hide every joints in the 3D view"
+msgstr "3D व्यू में सभी जॉइंट दिखाएँ या छिपाएँ"
+
+#: fission180/display_ui.py
+msgid "Show or hide every kind of object"
+msgstr "हर तरह के ऑब्जेक्ट दिखाएँ या छिपाएँ"
+
+#: fission180/display_ui.py
+msgid "Show or hide every mesh bodies in the 3D view"
+msgstr "3D व्यू में सभी मेश बॉडी दिखाएँ या छिपाएँ"
+
+#: fission180/display_ui.py
+msgid "Show or hide every origins in the 3D view"
+msgstr "3D व्यू में सभी ओरिजिन दिखाएँ या छिपाएँ"
+
+#: fission180/display_ui.py
+msgid "Show or hide every sketches in the 3D view"
+msgstr "3D व्यू में सभी स्केच दिखाएँ या छिपाएँ"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Soft Light"
+msgstr "हल्की रोशनी"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Theme"
+msgstr "थीम"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Tranquility Blue"
+msgstr "शांत नीला"
+
+#: fission180/display_ui.py
+msgid "Visual style: {style}"
+msgstr "विज़ुअल स्टाइल: {style}"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Warm Light"
+msgstr "गर्म रोशनी"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/vr_menus_core.py
+msgid "Wireframe"
+msgstr "वायरफ़्रेम"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Wireframe with Hidden Edges"
+msgstr "छिपी एज के साथ वायरफ़्रेम"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Wireframe with Visible Edges Only"
+msgstr "सिर्फ़ दिखने वाली एज के साथ वायरफ़्रेम"
+
+#: fission180/display_ui.py
+msgid "{effect} is not drawn here: {why}."
+msgstr "“{effect}” यहाँ नहीं दिखाया जाता: {why}।"
+
+#: fission180/material.py
+msgid "A material's name cannot have \\ / : * ? \" < > |."
+msgstr "मटीरियल के नाम में ये नहीं हो सकते: \\ / : * ? \" < > |"
+
+#: fission180/material.py
+msgid "ABS Plastic"
+msgstr "ABS प्लास्टिक"
+
+#: fission180/material.py
+msgid "Acetal (POM)"
+msgstr "एसीटल (POM)"
+
+#: fission180/material.py
+msgid "Acrylic (PMMA)"
+msgstr "ऐक्रेलिक (PMMA)"
+
+#: fission180/material.py
+msgid "Aluminium"
+msgstr "एल्युमिनियम"
+
+#: fission180/material.py
+msgid "Aluminium 6061"
+msgstr "एल्युमिनियम 6061"
+
+#: fission180/material.py
+msgid "Aluminium 7075"
+msgstr "एल्युमिनियम 7075"
+
+#: fission180/material.py
+msgid "Aluminium AlMg3 (5754)"
+msgstr "एल्युमिनियम AlMg3 (5754)"
+
+#: fission180/material.py
+msgid "Cast Iron"
+msgstr "कास्ट आयरन"
+
+#: fission180/material.py
+msgid "Composite"
+msgstr "कंपोज़िट"
+
+#: fission180/material.py
+msgid "FreeCAD's material library has no {material}."
+msgstr "FreeCAD की मटीरियल लाइब्रेरी में “{material}” नहीं है।"
+
+#: fission180/material.py
+msgid "Give the new material a name."
+msgstr "नए मटीरियल को एक नाम दें।"
+
+#: fission180/material.py
+msgid "Iron"
+msgstr "लोहा"
+
+#: fission180/material.py
+msgid "Leather"
+msgstr "चमड़ा"
+
+#: fission180/material.py
+#: fission180/materials_ui.py
+msgid "My Materials"
+msgstr "मेरे मटीरियल"
+
+#: fission180/material.py
+msgid "Nylon 6"
+msgstr "नायलॉन 6"
+
+#: fission180/material.py
+msgid "Only a material of your own can be edited (make a copy first)."
+msgstr "सिर्फ़ आपका अपना मटीरियल एडिट किया जा सकता है (पहले कॉपी बनाएँ)।"
+
+#: fission180/material.py
+msgid "Pick the material it is based on."
+msgstr "वह मटीरियल चुनें जिस पर यह आधारित है।"
+
+#: fission180/material.py
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Poisson's Ratio"
+msgstr "पॉइसन रेशियो"
+
+#: fission180/material.py
+msgid "Poisson's Ratio is from 0 to 0.5."
+msgstr "पॉइसन रेशियो 0 से 0.5 तक होता है।"
+
+#: fission180/material.py
+#: fission180/plastic_core.py
+msgid "Polycarbonate"
+msgstr "पॉलीकार्बोनेट"
+
+#: fission180/material.py
+msgid "Polyethylene (HDPE)"
+msgstr "पॉलीएथिलीन (HDPE)"
+
+#: fission180/material.py
+#: fission180/plastic_core.py
+#: fission180/simulation_molding_core.py
+msgid "Polypropylene"
+msgstr "पॉलीप्रोपाइलीन"
+
+#: fission180/material.py
+#: fission180/simulation_molding_core.py
+msgid "Polystyrene"
+msgstr "पॉलीस्टाइरीन"
+
+#: fission180/material.py
+msgid "Polystyrene Foam"
+msgstr "पॉलीस्टाइरीन फ़ोम"
+
+#: fission180/material.py
+msgid "Silicone Rubber"
+msgstr "सिलिकॉन रबर"
+
+#: fission180/material.py
+msgid "Specific Heat (J/kg·K)"
+msgstr "स्पेसिफ़िक हीट (J/kg·K)"
+
+#: fission180/material.py
+msgid "Stainless Steel"
+msgstr "स्टेनलेस स्टील"
+
+#: fission180/material.py
+#: fission180/simulation_core.py
+msgid "Steel"
+msgstr "स्टील"
+
+#: fission180/material.py
+msgid "The density can be at most {max_density} g/cm³."
+msgstr "घनत्व ज़्यादा से ज़्यादा {max_density} g/cm³ हो सकता है।"
+
+#: fission180/material.py
+msgid "The density is a number in g/cm³ ({error})"
+msgstr "घनत्व g/cm³ में एक संख्या है ({error})"
+
+#: fission180/material.py
+msgid "The density is a number in g/cm³."
+msgstr "घनत्व g/cm³ में एक संख्या है।"
+
+#: fission180/material.py
+msgid "The density must be more than 0 g/cm³."
+msgstr "घनत्व 0 g/cm³ से ज़्यादा होना चाहिए।"
+
+#: fission180/material.py
+msgid "There is already a material called {name}."
+msgstr "“{name}” नाम का मटीरियल पहले से मौजूद है।"
+
+#: fission180/material.py
+msgid "Thermal Conductivity (W/m·K)"
+msgstr "थर्मल कंडक्टिविटी (W/m·K)"
+
+#: fission180/material.py
+msgid "Thermal Expansion (µm/m·K)"
+msgstr "थर्मल एक्सपैंशन (µm/m·K)"
+
+#: fission180/material.py
+msgid "Ultimate Tensile Strength (MPa)"
+msgstr "अल्टीमेट टेन्साइल स्ट्रेंथ (MPa)"
+
+#: fission180/material.py
+#: fission180/shape_setup.py
+msgid "Unknown material {material}."
+msgstr "अज्ञात मटीरियल: {material}।"
+
+#: fission180/material.py
+msgid "Yield Strength (MPa)"
+msgstr "यील्ड स्ट्रेंथ (MPa)"
+
+#: fission180/material.py
+msgid "Young's Modulus (GPa)"
+msgstr "यंग मॉड्यूलस (GPa)"
+
+#: fission180/material.py
+msgid "{label} is a number."
+msgstr "“{label}” एक संख्या है।"
+
+#: fission180/material.py
+msgid "{label} is from {low} to {high}."
+msgstr "“{label}” का मान {low} से {high} तक होता है।"
+
+#: fission180/material.py
+msgid "{label} must be more than 0 (at most {high})."
+msgstr "“{label}” का मान 0 से ज़्यादा होना चाहिए (अधिकतम {high})।"
+
+#: fission180/material.py
+msgid "{material} (default)"
+msgstr "{material} (डिफ़ॉल्ट)"
+
+#: fission180/material.py
+msgid "{name} was saved but FreeCAD does not list it."
+msgstr "“{name}” को सेव किया गया, लेकिन वह FreeCAD की सूची में नहीं है।"
+
+#: fission180/material_ui.py
+msgid "Click bodies to make them of {material}."
+msgstr "जिन बॉडी को “{material}” का बनाना है, उन पर क्लिक करें।"
+
+#: fission180/material_ui.py
+msgid "Copy of"
+msgstr "किसकी कॉपी"
+
+#: fission180/material_ui.py
+#: fission180/materials_ui.py
+msgid "Density (g/cm³)"
+msgstr "घनत्व (g/cm³)"
+
+#: fission180/material_ui.py
+msgid "Library materials cannot be changed. Give the copy a name, a density and, for Simulation, its stiffness, strength and thermal values, then Create."
+msgstr "लाइब्रेरी के मटीरियल बदले नहीं जा सकते। कॉपी को नाम और घनत्व दें, और सिमुलेशन के लिए उसकी स्टिफ़नेस, स्ट्रेंथ और थर्मल मान भी, फिर “बनाएँ” पर क्लिक करें।"
+
+#: fission180/material_ui.py
+msgid "No material called \"{name}\". Try fewer letters."
+msgstr "“{name}” नाम का कोई मटीरियल नहीं है। कम अक्षर लिखकर देखें।"
+
+#: fission180/material_ui.py
+msgid "Pick a material first, then click."
+msgstr "पहले मटीरियल चुनें, फिर क्लिक करें।"
+
+#: fission180/material_ui.py
+msgid "Pick a material for the selected bodies."
+msgstr "चुनी हुई बॉडी के लिए मटीरियल चुनें।"
+
+#: fission180/material_ui.py
+msgid "Pick a material, then click bodies to make them of it (or drag it onto them)."
+msgstr "मटीरियल चुनें, फिर उन बॉडी पर क्लिक करें जिन्हें उसका बनाना है (या उसे उन पर ड्रैग करें)।"
+
+#: fission180/material_ui.py
+msgid "Say what bodies are made of (steel, aluminium, plastics...): their mass and look follow"
+msgstr "बताएँ कि बॉडी किस चीज़ की बनी हैं (स्टील, एल्युमिनियम, प्लास्टिक...): मास और रंग-रूप उसी के हिसाब से होते हैं"
+
+#: fission180/material_ui.py
+msgid "{bodies} and {n} more"
+msgid_plural "{bodies} and {n} more"
+msgstr[0] "{bodies} और {n} अन्य"
+msgstr[1] "{bodies} और {n} अन्य"
+
+#: fission180/material_ui.py
+msgid "{body}: {material} (it keeps its Appearance, {look})"
+msgstr "{body}: {material} (अपीयरेंस वही रहती है: {look})"
+
+#: fission180/material_ui.py
+msgid "{component}: {material} on {n} body"
+msgid_plural "{component}: {material} on {n} bodies"
+msgstr[0] "{component}: {n} बॉडी पर {material}"
+msgstr[1] "{component}: {n} बॉडी पर {material}"
+
+#: fission180/material_ui.py
+msgid "{material} ({group}). Double-click to make a copy of your own with another density."
+msgstr "{material} ({group})। दूसरे घनत्व वाली अपनी कॉपी बनाने के लिए डबल-क्लिक करें।"
+
+#: fission180/material_ui.py
+msgid "{material} changed: {n} body made of it"
+msgid_plural "{material} changed: {n} bodies made of it"
+msgstr[0] "मटीरियल “{material}” बदला गया: इससे {n} बॉडी बनी है"
+msgstr[1] "मटीरियल “{material}” बदला गया: इससे {n} बॉडी बनी हैं"
+
+#: fission180/material_ui.py
+msgid "{material} is one of your own materials: what you change here changes on every body made of it (one undo step). Apply."
+msgstr "“{material}” आपका अपना मटीरियल है: यहाँ जो बदलेंगे, वह इससे बनी हर बॉडी पर बदल जाएगा (पूर्ववत करने का एक ही चरण)। “लागू करें” पर क्लिक करें।"
+
+#: fission180/material_ui.py
+msgid "{material} made: it is under My Materials"
+msgstr "मटीरियल “{material}” बनाया गया: यह “मेरे मटीरियल” में है"
+
+#: fission180/material_ui.py
+msgid "{n} material"
+msgid_plural "{n} materials"
+msgstr[0] "{n} मटीरियल"
+msgstr[1] "{n} मटीरियल"
+
+#: fission180/material_ui.py
+msgid "{n} more: being worked out..."
+msgid_plural "{n} more: being worked out..."
+msgstr[0] "{n} और: गणना हो रही है..."
+msgstr[1] "{n} और: गणना हो रही है..."
+
+#: fission180/material_ui.py
+msgid "⚠ Drop the material on a body's or a component's row (or on the part in the 3D view): that row has no body."
+msgstr "⚠ मटीरियल को किसी बॉडी या कंपोनेंट की रो पर (या 3D व्यू में पार्ट पर) छोड़ें: उस रो में कोई बॉडी नहीं है।"
+
+#: fission180/material_ui.py
+msgid "⚠ Drop the material on a body: nothing was there."
+msgstr "⚠ मटीरियल को किसी बॉडी पर छोड़ें: वहाँ कुछ नहीं था।"
+
+#: fission180/materials_ui.py
+msgid "Added to Favorites."
+msgstr "पसंदीदा में जोड़ा गया।"
+
+#: fission180/materials_ui.py
+msgid "Assign to Selection"
+msgstr "चयन पर लगाएँ"
+
+#: fission180/materials_ui.py
+msgid "Based on"
+msgstr "किस पर आधारित"
+
+#: fission180/materials_ui.py
+#: fission180/properties_core.py
+#: fission180/simulation_dialogs.py
+msgid "Density"
+msgstr "घनत्व"
+
+#: fission180/materials_ui.py
+msgid "Give the new appearance a name."
+msgstr "नई अपीयरेंस को एक नाम दें।"
+
+#: fission180/materials_ui.py
+#: fission180/plastic_rules_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "In This Design"
+msgstr "इस डिज़ाइन में"
+
+#: fission180/materials_ui.py
+#: fission180/ribbon_config.py
+msgid "Manage Materials"
+msgstr "मटीरियल मैनेज करें"
+
+#: fission180/materials_ui.py
+msgid "Manage Materials could not open: {error}"
+msgstr "“मटीरियल मैनेज करें” को खोला नहीं जा सका: {error}"
+
+#: fission180/materials_ui.py
+msgid "Material Browser"
+msgstr "मटीरियल ब्राउज़र"
+
+#: fission180/materials_ui.py
+msgid "New Appearance"
+msgstr "नई अपीयरेंस"
+
+#: fission180/materials_ui.py
+msgid "New Material"
+msgstr "नया मटीरियल"
+
+#: fission180/materials_ui.py
+msgid "Only your own materials and appearances are deleted."
+msgstr "सिर्फ़ आपके अपने मटीरियल और अपीयरेंस हटाए जाते हैं।"
+
+#: fission180/materials_ui.py
+#: fission180/properties_core.py
+msgid "Physical"
+msgstr "फ़िज़िकल"
+
+#: fission180/materials_ui.py
+msgid "Pick a material first."
+msgstr "पहले मटीरियल चुनें।"
+
+#: fission180/materials_ui.py
+msgid "pick it on the wheel, or type a code: #3a7bd5"
+msgstr "कलर व्हील पर चुनें, या कोड लिखें: #3a7bd5"
+
+#: fission180/materials_ui.py
+msgid "Removed from Favorites."
+msgstr "पसंदीदा से निकाला गया।"
+
+#: fission180/materials_ui.py
+msgid "Select the bodies first (in the browser or the 3D view), then Assign."
+msgstr "पहले बॉडी चुनें (ब्राउज़र या 3D व्यू में), फिर “चयन पर लगाएँ”।"
+
+#: fission180/materials_ui.py
+msgid "Specific Heat"
+msgstr "स्पेसिफ़िक हीट"
+
+#: fission180/materials_ui.py
+msgid "The colour is a hex code such as #3a7bd5."
+msgstr "रंग एक हेक्स कोड होता है, जैसे #3a7bd5।"
+
+#: fission180/materials_ui.py
+msgid "The physical materials and appearances: In This Design, Favorites, the library and your own"
+msgstr "फ़िज़िकल मटीरियल और अपीयरेंस: “इस डिज़ाइन में”, “पसंदीदा”, लाइब्रेरी और आपके अपने"
+
+#: fission180/materials_ui.py
+msgid "There is already an appearance called {name}."
+msgstr "“{name}” नाम की अपीयरेंस पहले से मौजूद है।"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Thermal Conductivity"
+msgstr "थर्मल कंडक्टिविटी"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Ultimate Tensile Strength"
+msgstr "अल्टीमेट टेन्साइल स्ट्रेंथ"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_nonlinear_core.py
+msgid "Yield Strength"
+msgstr "यील्ड स्ट्रेंथ"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Young's Modulus"
+msgstr "यंग मॉड्यूलस"
+
+#: fission180/materials_ui.py
+msgid "{name} deleted (bodies keep what they were given)."
+msgstr "“{name}” को हटाया गया (बॉडी पर जो लगा था, वह बना रहता है)।"
+
+#: fission180/materials_ui.py
+msgid "{name} made: it is in {group}."
+msgstr "“{name}” को बनाया गया: यह “{group}” में है।"
+
+#: fission180/measure.py
+#: fission180/properties_core.py
+msgid "Area"
+msgstr "एरिया"
+
+#: fission180/measure.py
+msgid "Axis to Axis"
+msgstr "एक्सिस से एक्सिस"
+
+#: fission180/measure.py
+msgid "Center to Center"
+msgstr "सेंटर से सेंटर"
+
+#: fission180/measure.py
+msgid "Click a corner of {obj}, or use the Body filter."
+msgstr "“{obj}” के किसी कोने पर क्लिक करें, या “बॉडी” फ़िल्टर इस्तेमाल करें।"
+
+#: fission180/measure.py
+msgid "Could not measure between these."
+msgstr "इनके बीच मापा नहीं जा सका।"
+
+#: fission180/measure.py
+msgid "Could not measure between these: {error}"
+msgstr "इनके बीच मापा नहीं जा सका: {error}"
+
+#: fission180/measure.py
+msgid "Delta X"
+msgstr "डेल्टा X"
+
+#: fission180/measure.py
+msgid "Delta Y"
+msgstr "डेल्टा Y"
+
+#: fission180/measure.py
+msgid "Delta Z"
+msgstr "डेल्टा Z"
+
+#: fission180/measure.py
+msgid "Half Angle"
+msgstr "आधा कोण"
+
+#: fission180/measure.py
+msgid "Large End Radius"
+msgstr "बड़े सिरे का रेडियस"
+
+#: fission180/measure.py
+#: fission180/properties_core.py
+msgid "Loop Length"
+msgstr "लूप की लंबाई"
+
+#: fission180/measure.py
+msgid "Small End Radius"
+msgstr "छोटे सिरे का रेडियस"
+
+#: fission180/measure.py
+msgid "That corner of {obj} is no longer there."
+msgstr "“{obj}” का वह कोना अब मौजूद नहीं है।"
+
+#: fission180/measure.py
+msgid "That sketch element is no longer there."
+msgstr "वह स्केच एलिमेंट अब मौजूद नहीं है।"
+
+#: fission180/measure.py
+msgid "That sketch point is no longer there."
+msgstr "वह स्केच पॉइंट अब मौजूद नहीं है।"
+
+#: fission180/measure.py
+msgid "{body} edge"
+msgstr "{body} की एज"
+
+#: fission180/measure.py
+msgid "{body} face"
+msgstr "{body} का फ़ेस"
+
+#: fission180/measure.py
+msgid "{body} has no solid or surface to measure."
+msgstr "“{body}” में मापने के लिए कोई सॉलिड या सरफ़ेस नहीं है।"
+
+#: fission180/measure.py
+msgid "{body} point"
+msgstr "{body} का पॉइंट"
+
+#: fission180/measure.py
+msgid "{body} {element} is no longer there."
+msgstr "{body} {element} अब मौजूद नहीं है।"
+
+#: fission180/measure.py
+msgid "{component} has no body to measure."
+msgstr "“{component}” में मापने के लिए कोई बॉडी नहीं है।"
+
+#: fission180/measure.py
+msgid "{name} cannot be measured."
+msgstr "“{name}” को मापा नहीं जा सकता।"
+
+#: fission180/measure.py
+msgid "{obj} cannot be measured."
+msgstr "“{obj}” को मापा नहीं जा सकता।"
+
+#: fission180/measure.py
+msgid "{obj} has no faces to measure."
+msgstr "“{obj}” में मापने के लिए कोई फ़ेस नहीं है।"
+
+#: fission180/measure.py
+msgid "{obj} mesh corner"
+msgstr "{obj} मेश का कोना"
+
+#: fission180/measure.py
+msgid "{sketch} curve"
+msgstr "{sketch} का कर्व"
+
+#: fission180/measure.py
+msgid "{sketch} horizontal axis"
+msgstr "{sketch} का हॉरिज़ॉन्टल एक्सिस"
+
+#: fission180/measure.py
+msgid "{sketch} origin"
+msgstr "{sketch} का ओरिजिन"
+
+#: fission180/measure.py
+msgid "{sketch} point"
+msgstr "{sketch} का पॉइंट"
+
+#: fission180/measure.py
+msgid "{sketch} sketch curve"
+msgstr "{sketch} का स्केच कर्व"
+
+#: fission180/measure.py
+msgid "{sketch} sketch point"
+msgstr "{sketch} का स्केच पॉइंट"
+
+#: fission180/measure.py
+msgid "{sketch} vertical axis"
+msgstr "{sketch} का वर्टिकल एक्सिस"
+
+#: fission180/measure_mesh.py
+msgid "the mesh has no faces"
+msgstr "मेश में कोई फ़ेस नहीं है"
+
+#: fission180/measure_mesh.py
+msgid "The mesh has too many faces beside this one to measure to it whole. Pick a corner of the mesh (Selection Filter Face/Edge/Vertex), or Reduce the mesh."
+msgstr "इस फ़ेस के पास मेश के इतने ज़्यादा फ़ेस हैं कि पूरे मेश तक नहीं मापा जा सकता। मेश का एक कोना चुनें (चयन फ़िल्टर “फ़ेस/एज/वर्टेक्स”), या मेश के त्रिभुज घटाएँ।"
+
+#: fission180/measure_mesh.py
+msgid "These meshes have too many faces beside each other to measure whole. Pick a corner on each (Selection Filter Face/Edge/Vertex)."
+msgstr "इन मेश के इतने ज़्यादा फ़ेस पास-पास हैं कि इन्हें पूरा नहीं मापा जा सकता। हर एक पर एक कोना चुनें (चयन फ़िल्टर “फ़ेस/एज/वर्टेक्स”)।"
+
+#: fission180/measure_ui.py
+msgid "A click picks the whole component it lands on"
+msgstr "क्लिक जिस कंपोनेंट पर पड़े, वह पूरा चुना जाता है"
+
+#: fission180/measure_ui.py
+msgid "Click a face, an edge, a corner or a body to measure."
+msgstr "मापने के लिए किसी फ़ेस, एज, कोने या बॉडी पर क्लिक करें।"
+
+#: fission180/measure_ui.py
+msgid "Click a second item to measure between the two."
+msgstr "दो चीज़ों के बीच मापने के लिए दूसरी चीज़ पर क्लिक करें।"
+
+#: fission180/measure_ui.py
+msgid "Click a value to copy it"
+msgstr "मान को कॉपी करने के लिए उस पर क्लिक करें"
+
+#: fission180/measure_ui.py
+msgid "Copied {value}"
+msgstr "{value} को कॉपी किया गया"
+
+#: fission180/measure_ui.py
+msgid "End Measure (Esc); the sketch stays open"
+msgstr "मापना बंद करें (Esc); स्केच खुला रहता है"
+
+#: fission180/measure_ui.py
+msgid "Face/Edge/Vertex"
+msgstr "फ़ेस/एज/वर्टेक्स"
+
+#: fission180/measure_ui.py
+msgid "Inside a sketch Measure picks its curves and points."
+msgstr "स्केच के अंदर “मापें” उसके कर्व और पॉइंट चुनता है।"
+
+#: fission180/measure_ui.py
+msgid "MEASURE"
+msgstr "मापें"
+
+#: fission180/measure_ui.py
+msgid "Measure lengths, areas, volumes, distances and angles (I)"
+msgstr "लंबाई, एरिया, वॉल्यूम, दूरी और कोण मापें (I)"
+
+#: fission180/measure_ui.py
+msgid "Open or start a design to measure it."
+msgstr "मापने के लिए कोई डिज़ाइन खोलें या शुरू करें।"
+
+#: fission180/measure_ui.py
+msgid "Restart Selection"
+msgstr "चयन फिर से शुरू करें"
+
+#: fission180/measure_ui.py
+#: fission180/simulation_results_core.py
+#: fission180/simulation_setup_core.py
+msgid "Results"
+msgstr "नतीजे"
+
+#: fission180/measure_ui.py
+msgid "Selection {number}"
+msgstr "चयन {number}"
+
+#: fission180/measure_ui.py
+msgid "Show Snap Points"
+msgstr "स्नैप पॉइंट दिखाएँ"
+
+#: fission180/measure_ui.py
+msgid "Snap point"
+msgstr "स्नैप पॉइंट"
+
+#: fission180/measure_ui.py
+msgid "the sketch's panel is not there"
+msgstr "स्केच का पैनल मौजूद नहीं है"
+
+#: fission180/measure_ui.py
+msgid "{body} is not in a component (it is at the top of the design): pick a component's body, or use the Body filter."
+msgstr "“{body}” किसी कंपोनेंट में नहीं है (डिज़ाइन में सबसे ऊपर है): किसी कंपोनेंट की बॉडी चुनें, या “बॉडी” फ़िल्टर इस्तेमाल करें।"
+
+#: fission180/render.py
+msgid "A decal's picture cannot be read."
+msgstr "एक डिकैल की इमेज पढ़ी नहीं जा सकती।"
+
+#: fission180/render.py
+msgid "A decal's picture could not be prepared."
+msgstr "एक डिकैल की इमेज तैयार नहीं हो सकी।"
+
+#: fission180/render.py
+msgid "A JPEG picture cannot have a transparent background: end the name in .png."
+msgstr "JPEG इमेज का बैकग्राउंड पारदर्शी नहीं हो सकता: नाम के अंत में .png लिखें।"
+
+#: fission180/render.py
+msgid "A picture is saved as PNG or JPEG, not as {ending}: end the name in .png or .jpg."
+msgstr "इमेज PNG या JPEG में सेव होती है, {ending} में नहीं: नाम के अंत में .png या .jpg लिखें।"
+
+#: fission180/render.py
+msgid "A picture with this name is being made now: choose another name."
+msgstr "इस नाम की इमेज अभी बनाई जा रही है: दूसरा नाम चुनें।"
+
+#: fission180/render.py
+msgid "Changing the scene"
+msgstr "सीन बदला जा रहा है"
+
+#: fission180/render.py
+msgid "Getting the design ready to render"
+msgstr "डिज़ाइन को रेंडर के लिए तैयार किया जा रहा है"
+
+#: fission180/render.py
+msgid "No picture can be saved in the folder \"{folder}\": {error}"
+msgstr "फ़ोल्डर “{folder}” में कोई इमेज सेव नहीं की जा सकती: {error}"
+
+#: fission180/render.py
+msgid "Preparing the scene"
+msgstr "सीन तैयार किया जा रहा है"
+
+#: fission180/render.py
+msgid "Reading {body}"
+msgstr "“{body}” को पढ़ा जा रहा है"
+
+#: fission180/render.py
+msgid "Reading {n} bodies"
+msgid_plural "Reading {n} bodies"
+msgstr[0] "{n} बॉडी पढ़ी जा रही है"
+msgstr[1] "{n} बॉडी पढ़ी जा रही हैं"
+
+#: fission180/render.py
+msgid "Rendering"
+msgstr "रेंडर किया जा रहा है"
+
+#: fission180/render.py
+msgid "Rendering needs a computer: there is no renderer for the headset or a phone. Open the design on a PC to render it."
+msgstr "रेंडर के लिए कंप्यूटर चाहिए: हेडसेट या फ़ोन के लिए रेंडरर नहीं है। रेंडर करने के लिए डिज़ाइन को PC पर खोलें।"
+
+#: fission180/render.py
+msgid "Rendering needs numpy, which this Fission 180's Python does not have."
+msgstr "रेंडर के लिए numpy चाहिए, जो इस Fission 180 के Python में नहीं है।"
+
+#: fission180/render.py
+#: fission180/render_turntable.py
+msgid "Saved {path}"
+msgstr "{path} को सेव किया गया"
+
+#: fission180/render.py
+msgid "Saving the picture"
+msgstr "इमेज सेव की जा रही है"
+
+#: fission180/render.py
+#: fission180/render_configurations.py
+msgid "Say where the picture is taken from."
+msgstr "बताएँ कि इमेज कहाँ से ली जाए।"
+
+#: fission180/render.py
+msgid "Say where to save the picture."
+msgstr "बताएँ कि इमेज कहाँ सेव करनी है।"
+
+#: fission180/render.py
+#: fission180/render_configurations.py
+msgid "Stopped: no picture was saved."
+msgstr "रोका गया: कोई इमेज सेव नहीं हुई।"
+
+#: fission180/render.py
+msgid "The design has no picture of its own yet: choose one for its surroundings first."
+msgstr "डिज़ाइन की अभी अपनी कोई इमेज नहीं है: पहले उसके आसपास के नज़ारे के लिए एक इमेज चुनें।"
+
+#: fission180/render.py
+#: fission180/render_configurations.py
+msgid "The design was closed: no picture was saved."
+msgstr "डिज़ाइन बंद कर दिया गया: कोई इमेज सेव नहीं हुई।"
+
+#: fission180/render.py
+msgid "The JPEG picture could not be made: save it as .png."
+msgstr "JPEG इमेज नहीं बन सकी: उसे .png में सेव करें।"
+
+#: fission180/render.py
+msgid "The picture"
+msgstr "इमेज"
+
+#: fission180/render.py
+#: fission180/render_live.py
+msgid "The picture could not be made ({error})."
+msgstr "इमेज नहीं बन सकी ({error})।"
+
+#: fission180/render.py
+msgid "The picture could not be saved as {path} ({reason}). It is here instead: {other_path}"
+msgstr "इमेज को {path} के रूप में सेव नहीं किया जा सका ({reason})। वह यहाँ है: {other_path}"
+
+#: fission180/render.py
+msgid "The picture is not an OpenEXR (.exr) file."
+msgstr "यह इमेज OpenEXR (.exr) फ़ाइल नहीं है।"
+
+#: fission180/render.py
+msgid "The picture is too big for this computer's memory."
+msgstr "इमेज इस कंप्यूटर की मेमोरी के लिए बहुत बड़ी है।"
+
+#: fission180/render.py
+msgid "The picture of the design's surroundings is gone: choose one in Scene Settings."
+msgstr "डिज़ाइन के आसपास के नज़ारे की इमेज अब मौजूद नहीं है: “सीन सेटिंग्स” में एक इमेज चुनें।"
+
+#: fission180/render.py
+msgid "The picture's temporary files cannot be written: {error}"
+msgstr "इमेज की अस्थायी फ़ाइलें लिखी नहीं जा सकतीं: {error}"
+
+#: fission180/render.py
+msgid "The renderer gave a picture of another size."
+msgstr "रेंडरर ने किसी दूसरे साइज़ की इमेज दी।"
+
+#: fission180/render.py
+msgid "The renderer stopped without a picture (exit code {code})."
+msgstr "रेंडरर बिना इमेज बनाए रुक गया (एग्ज़िट कोड {code})।"
+
+#: fission180/render.py
+msgid "The renderer stopped without a picture: {message}"
+msgstr "रेंडरर बिना इमेज बनाए रुक गया: {message}"
+
+#: fission180/render.py
+msgid "The renderer {path} may not be started: {error}"
+msgstr "रेंडरर {path} को शुरू करने की अनुमति नहीं है: {error}"
+
+#: fission180/render.py
+msgid "The renderer's picture"
+msgstr "रेंडरर की इमेज"
+
+#: fission180/render.py
+#: fission180/render_live.py
+msgid "The visible bodies have more than {count} million triangles: hide some, or reduce the mesh bodies (MESH > Reduce)."
+msgstr "दिख रही बॉडी में {count} मिलियन से ज़्यादा त्रिभुज हैं: कुछ बॉडी छिपाएँ, या मेश बॉडी के त्रिभुज घटाएँ (मेश > त्रिभुज घटाएँ)।"
+
+#: fission180/render.py
+msgid "There is no file \"{path}\"."
+msgstr "“{path}” नाम की कोई फ़ाइल नहीं है।"
+
+#: fission180/render.py
+msgid "There is no space left on the disk."
+msgstr "डिस्क पर जगह नहीं बची है।"
+
+#: fission180/render.py
+msgid "There is no view called {view}: {names}."
+msgstr "“{view}” नाम का कोई व्यू नहीं है: {names}।"
+
+#: fission180/render.py
+#: fission180/render_canvas.py
+#: fission180/render_configurations.py
+#: fission180/render_live.py
+msgid "There is nothing to render: no body of the design is visible."
+msgstr "रेंडर करने के लिए कुछ नहीं है: डिज़ाइन की कोई बॉडी नहीं दिख रही है।"
+
+#: fission180/render.py
+msgid "There is nothing to render: the visible bodies are empty."
+msgstr "रेंडर करने के लिए कुछ नहीं है: दिख रही बॉडी खाली हैं।"
+
+#: fission180/render.py
+msgid "There is too little space on the disk for the temporary files of this picture ({free} MB free, about {needed} MB needed in \"{folder}\"). Make space, or make the picture smaller."
+msgstr "इस इमेज की अस्थायी फ़ाइलों के लिए डिस्क पर जगह कम है ({free} MB खाली, “{folder}” में करीब {needed} MB चाहिए)। जगह बनाएँ, या इमेज छोटी करें।"
+
+#: fission180/render.py
+msgid "This build of Fission 180 has no renderer yet. One can be unzipped into {user_folder} (where to get it: docs/fission180/render.md)."
+msgstr "Fission 180 के इस बिल्ड में अभी कोई रेंडरर नहीं है। रेंडरर को {user_folder} में अनज़िप किया जा सकता है (कहाँ मिलेगा: docs/fission180/render.md)।"
+
+#: fission180/render.py
+msgid "This OpenEXR picture is damaged, or of a kind that is not read here: save it as .hdr."
+msgstr "यह OpenEXR इमेज खराब है, या ऐसे प्रकार की है जो यहाँ नहीं पढ़ा जाता: उसे .hdr में सेव करें।"
+
+#: fission180/render.py
+msgid "This picture cannot be read ({error})."
+msgstr "यह इमेज पढ़ी नहीं जा सकती ({error})।"
+
+#: fission180/render.py
+msgid "This picture cannot be read: {reason}."
+msgstr "यह इमेज पढ़ी नहीं जा सकती: {reason}।"
+
+#: fission180/render.py
+msgid "unknown kind"
+msgstr "अज्ञात प्रकार"
+
+#: fission180/render.py
+msgid "Your computer does not let Fission 180 write there."
+msgstr "आपका कंप्यूटर Fission 180 को वहाँ लिखने की अनुमति नहीं देता।"
+
+#: fission180/render_canvas.py
+msgid "a dialog is open"
+msgstr "एक डायलॉग खुला है"
+
+#: fission180/render_canvas.py
+msgid "a picture is being made"
+msgstr "एक इमेज बनाई जा रही है"
+
+#: fission180/render_canvas.py
+msgid "another design shows"
+msgstr "दूसरा डिज़ाइन दिख रहा है"
+
+#: fission180/render_canvas.py
+msgid "Back to the ordinary 3D view"
+msgstr "सामान्य 3D व्यू पर वापस जाएँ"
+
+#: fission180/render_canvas.py
+msgid "Finished  {time}   {paths} of {limit} light paths"
+msgstr "पूरा हुआ  {time}   {limit} में से {paths} लाइट पाथ"
+
+#: fission180/render_canvas.py
+msgid "In-canvas Render paused"
+msgstr "व्यू में रेंडर पॉज़ है"
+
+#: fission180/render_canvas.py
+msgid "In-canvas Render waits: {reason}"
+msgstr "व्यू में रेंडर रुका हुआ है: {reason}"
+
+#: fission180/render_canvas.py
+msgid "In-canvas Render: waits until the view rests"
+msgstr "व्यू में रेंडर: व्यू के स्थिर होने का इंतज़ार"
+
+#: fission180/render_canvas.py
+msgid "made at {width} x {height} pixels"
+msgstr "{width} x {height} पिक्सेल में बनाई गई"
+
+#: fission180/render_canvas.py
+msgid "Paused  {time}   {paths} of {limit} light paths"
+msgstr "पॉज़ है  {time}   {limit} में से {paths} लाइट पाथ"
+
+#: fission180/render_canvas.py
+#: fission180/render_panels.py
+msgid "Picture saved: {path}"
+msgstr "इमेज सेव की गई: {path}"
+
+#: fission180/render_canvas.py
+msgid "Rendering  {time}   {paths} of {limit} light paths"
+msgstr "रेंडर हो रहा है  {time}   {limit} में से {paths} लाइट पाथ"
+
+#: fission180/render_canvas.py
+msgid "Resume"
+msgstr "जारी रखें"
+
+#: fission180/render_canvas.py
+msgid "Save Picture..."
+msgstr "इमेज सेव करें..."
+
+#: fission180/render_canvas.py
+msgid "Save what the 3D view shows now as a file"
+msgstr "3D व्यू में अभी जो दिख रहा है, उसे फ़ाइल में सेव करें"
+
+#: fission180/render_canvas.py
+msgid "Starting... {time}"
+msgstr "शुरू हो रहा है... {time}"
+
+#: fission180/render_canvas.py
+msgid "The processor is free; Resume goes on with the same picture"
+msgstr "प्रोसेसर खाली है; “जारी रखें” से यही इमेज आगे बनती है"
+
+#: fission180/render_canvas.py
+msgid "the time of a turntable is being measured"
+msgstr "टर्नटेबल में लगने वाला समय मापा जा रहा है"
+
+#: fission180/render_canvas.py
+msgid "There is no picture in the 3D view yet."
+msgstr "3D व्यू में अभी कोई इमेज नहीं है।"
+
+#: fission180/render_configurations.py
+msgid "A camera for each: the small ones are shown as big as the big ones"
+msgstr "हर एक के लिए अलग कैमरा: छोटे पार्ट भी बड़े पार्ट जितने बड़े दिखते हैं"
+
+#: fission180/render_configurations.py
+#: fission180/render_panels.py
+msgid "As the 3D View"
+msgstr "3D व्यू जैसा"
+
+#: fission180/render_configurations.py
+msgid "Choose at least one configuration to render."
+msgstr "रेंडर करने के लिए कम से कम एक कॉन्फ़िगरेशन चुनें।"
+
+#: fission180/render_configurations.py
+msgid "Each Fills Its Picture"
+msgstr "हर एक अपनी इमेज भरे"
+
+#: fission180/render_configurations.py
+#: fission180/simulation_configurations.py
+msgid "Making a copy of the design"
+msgstr "डिज़ाइन की कॉपी बनाई जा रही है"
+
+#: fission180/render_configurations.py
+msgid "Not made: {configurations}"
+msgstr "इनकी इमेज नहीं बनी: {configurations}"
+
+#: fission180/render_configurations.py
+msgid "One camera for all: a part twice as long is twice as long in its picture"
+msgstr "सबके लिए एक ही कैमरा: दोगुना लंबा पार्ट अपनी इमेज में भी दोगुना लंबा दिखता है"
+
+#: fission180/render_configurations.py
+msgid "Reading {configuration}"
+msgstr "“{configuration}” को पढ़ा जा रहा है"
+
+#: fission180/render_configurations.py
+msgid "Saved {n} picture"
+msgid_plural "Saved {n} pictures"
+msgstr[0] "{n} इमेज सेव की गई"
+msgstr[1] "{n} इमेज सेव की गईं"
+
+#: fission180/render_configurations.py
+msgid "Stopped: {n} of {count} pictures was saved."
+msgid_plural "Stopped: {n} of {count} pictures were saved."
+msgstr[0] "रोका गया: {count} में से {n} इमेज सेव हुई।"
+msgstr[1] "रोका गया: {count} में से {n} इमेज सेव हुईं।"
+
+#: fission180/render_configurations.py
+msgid "The design was closed: {n} of {count} pictures was saved."
+msgid_plural "The design was closed: {n} of {count} pictures were saved."
+msgstr[0] "डिज़ाइन बंद कर दिया गया: {count} में से {n} इमेज सेव हुई।"
+msgstr[1] "डिज़ाइन बंद कर दिया गया: {count} में से {n} इमेज सेव हुईं।"
+
+#: fission180/render_configurations.py
+msgid "The pictures could not be made ({error})."
+msgstr "इमेज नहीं बन सकीं ({error})।"
+
+#: fission180/render_configurations.py
+msgid "The Same in All"
+msgstr "सबमें एक जैसा"
+
+#: fission180/render_configurations.py
+msgid "There is no scale called {scale}."
+msgstr "“{scale}” नाम का कोई स्केल नहीं है।"
+
+#: fission180/render_configurations.py
+msgid "These configurations have more than {count} million triangles together: render fewer of them at a time."
+msgstr "इन कॉन्फ़िगरेशन में कुल मिलाकर {count} मिलियन से ज़्यादा त्रिभुज हैं: एक बार में कम कॉन्फ़िगरेशन रेंडर करें।"
+
+#: fission180/render_configurations.py
+msgid "What the 3D view shows now, for all: what stands out of it is cut off"
+msgstr "3D व्यू में अभी जो दिखता है, सबके लिए वही: जो उससे बाहर निकले, वह कट जाता है"
+
+#: fission180/render_core.py
+msgid "(the f-number)"
+msgstr "(F-नंबर)"
+
+#: fission180/render_core.py
+msgid "A color is three numbers from 0 to 1 (red, green, blue), or #rrggbb."
+msgstr "रंग 0 से 1 तक की तीन संख्याओं में (लाल, हरा, नीला) या #rrggbb के रूप में दिया जाता है।"
+
+#: fission180/render_core.py
+msgid "A color is written #rrggbb, for example #ffffff for white."
+msgstr "रंग #rrggbb के रूप में लिखा जाता है, जैसे सफ़ेद के लिए #ffffff।"
+
+#: fission180/render_core.py
+msgid "as fine as {quality}"
+msgstr "“{quality}” जितनी बारीक"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Aspect Ratio"
+msgstr "आस्पेक्ट रेशियो"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+msgid "Camera"
+msgstr "कैमरा"
+
+#: fission180/render_core.py
+msgid "deg"
+msgstr "डिग्री"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Depth of Field"
+msgstr "डेप्थ ऑफ़ फ़ील्ड"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "Draft"
+msgstr "कच्चा"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis_ui.py
+msgid "Environment"
+msgstr "एनवायरनमेंट"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Exposure"
+msgstr "एक्सपोज़र"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "F-Number"
+msgstr "F-नंबर"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "Final"
+msgstr "फ़ाइनल"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Focal Length"
+msgstr "फ़ोकल लेंथ"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Focus"
+msgstr "फ़ोकस"
+
+#: fission180/render_core.py
+msgid "For a first look: seconds"
+msgstr "पहली झलक के लिए: कुछ सेकंड"
+
+#: fission180/render_core.py
+msgid "Good for most pictures"
+msgstr "ज़्यादातर इमेज के लिए अच्छी"
+
+#: fission180/render_core.py
+#: fission180/render_lamps_ui.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Lamps"
+msgstr "लैंप"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Picture"
+msgstr "इमेज"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Reflections"
+msgstr "रिफ़्लेक्शन"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "rough"
+msgstr "कच्ची"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "Standard"
+msgstr "स्टैंडर्ड"
+
+#: fission180/render_core.py
+msgctxt "steps of brightness of a camera"
+msgid "stops"
+msgstr "स्टॉप"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Surface Relief"
+msgstr "सरफ़ेस रिलीफ़"
+
+#: fission180/render_core.py
+msgid "The cleanest: glass and small lamps without specks"
+msgstr "सबसे साफ़: काँच और छोटे लैंप भी बिना दानों के"
+
+#: fission180/render_core.py
+msgid "The picture can be {min_pixels} to {max_pixels} pixels wide and high."
+msgstr "इमेज की चौड़ाई और ऊँचाई {min_pixels} से {max_pixels} पिक्सेल तक हो सकती है।"
+
+#: fission180/render_core.py
+msgid "The picture of the surroundings is said by its file."
+msgstr "आसपास के नज़ारे की इमेज उसकी फ़ाइल से बताई जाती है।"
+
+#: fission180/render_core.py
+msgid "The picture's width and height are numbers of pixels."
+msgstr "इमेज की चौड़ाई और ऊँचाई पिक्सेल की संख्या में होती हैं।"
+
+#: fission180/render_core.py
+msgid "The point in focus is behind the camera: pick another one."
+msgstr "फ़ोकस वाला पॉइंट कैमरे के पीछे है: दूसरा चुनें।"
+
+#: fission180/render_core.py
+msgid "The point in focus is three numbers (x, y, z), or none for the design's middle."
+msgstr "फ़ोकस वाला पॉइंट तीन संख्याओं में दिया जाता है (x, y, z); कुछ न देने पर डिज़ाइन का बीच लिया जाता है।"
+
+#: fission180/render_core.py
+msgid "The view has no direction."
+msgstr "व्यू की कोई दिशा नहीं है।"
+
+#: fission180/render_core.py
+msgid "The view shows nothing: it has no size."
+msgstr "व्यू में कुछ नहीं दिखता: उसका कोई साइज़ नहीं है।"
+
+#: fission180/render_core.py
+msgid "There is no quality called {quality}: choose {names}."
+msgstr "“{quality}” नाम की कोई क्वालिटी नहीं है। इनमें से चुनें: {names}।"
+
+#: fission180/render_core.py
+msgid "There is no scene setting called {key}: they are {names}."
+msgstr "{key} नाम की कोई सीन सेटिंग नहीं है। उपलब्ध सेटिंग्स: {names}।"
+
+#: fission180/render_core.py
+#: fission180/render_light.py
+msgid "{name} is between {low} and {high} {unit}."
+msgstr "“{name}” का मान {low} और {high} {unit} के बीच होता है।"
+
+#: fission180/render_core.py
+msgid "{name} is on or off."
+msgstr "“{name}” का मान चालू या बंद होता है।"
+
+#: fission180/render_core.py
+msgid "{name} is one of: {choices}."
+msgstr "“{name}” का मान इनमें से एक होता है: {choices}।"
+
+#: fission180/render_core.py
+msgid "{width} x {height} is more than {limit} million pixels: more memory than most computers have free. Make it smaller."
+msgstr "{width} x {height} यानी {limit} मिलियन पिक्सेल से ज़्यादा: इतनी मेमोरी ज़्यादातर कंप्यूटर में खाली नहीं होती। साइज़ छोटा करें।"
+
+#: fission180/render_images.py
+msgid "A clear sky and the sun: hard shadows"
+msgstr "साफ़ आसमान और सूरज: तीखी परछाइयाँ"
+
+#: fission180/render_images.py
+msgid "A low, warm sun: long shadows"
+msgstr "नीचे झुका, गर्म रोशनी वाला सूरज: लंबी परछाइयाँ"
+
+#: fission180/render_images.py
+msgid "A white sky: soft shadows, true colours"
+msgstr "सफ़ेद आसमान: हल्की परछाइयाँ, असली रंग"
+
+#: fission180/render_images.py
+msgid "Cloudy Day"
+msgstr "बादलों वाला दिन"
+
+#: fission180/render_images.py
+msgid "Dark Studio"
+msgstr "अँधेरा स्टूडियो"
+
+#: fission180/render_images.py
+msgid "Even White"
+msgstr "एकसार सफ़ेद"
+
+#: fission180/render_images.py
+msgid "Evening Sun"
+msgstr "शाम की धूप"
+
+#: fission180/render_images.py
+msgid "Light from behind in a dark room: bright edges"
+msgstr "अँधेरे कमरे में पीछे से रोशनी: चमकते किनारे"
+
+#: fission180/render_images.py
+msgid "Light Tubes"
+msgstr "लाइट ट्यूब"
+
+#: fission180/render_images.py
+msgid "Long lamps above: shows the shape of shiny parts"
+msgstr "ऊपर लंबे लैंप: चमकदार पार्ट का शेप दिखाते हैं"
+
+#: fission180/render_images.py
+msgid "Soft lamps in a grey room: good for nearly everything"
+msgstr "ग्रे रूम में हल्की रोशनी वाले लैंप: लगभग हर चीज़ के लिए अच्छे"
+
+#: fission180/render_images.py
+msgid "Studio Softboxes"
+msgstr "स्टूडियो सॉफ़्ट बॉक्स"
+
+#: fission180/render_images.py
+msgid "Sunny Day"
+msgstr "धूप वाला दिन"
+
+#: fission180/render_images.py
+msgid "The renderer's picture cannot be read ({error})."
+msgstr "रेंडरर की इमेज पढ़ी नहीं जा सकती ({error})।"
+
+#: fission180/render_images.py
+msgid "The renderer's picture has no sensible size."
+msgstr "रेंडरर की इमेज का साइज़ सही नहीं है।"
+
+#: fission180/render_images.py
+msgid "The renderer's picture is an OpenEXR file of a kind not read here."
+msgstr "रेंडरर की इमेज ऐसे प्रकार की OpenEXR फ़ाइल है जो यहाँ नहीं पढ़ा जाता।"
+
+#: fission180/render_images.py
+msgid "The renderer's picture is cut off."
+msgstr "रेंडरर की इमेज अधूरी है।"
+
+#: fission180/render_images.py
+msgid "The renderer's picture is not an OpenEXR file."
+msgstr "रेंडरर की इमेज OpenEXR फ़ाइल नहीं है।"
+
+#: fission180/render_images.py
+msgid "The renderer's picture is packed in a way not read here ({packing})."
+msgstr "रेंडरर की इमेज ऐसे तरीके से पैक की गई है जो यहाँ नहीं पढ़ा जाता ({packing})।"
+
+#: fission180/render_images.py
+msgid "The same light from everywhere: no shadows to speak of"
+msgstr "हर तरफ़ से एक जैसी रोशनी: परछाइयाँ न के बराबर"
+
+#: fission180/render_images.py
+msgid "There is no environment called {key}."
+msgstr "{key} नाम का कोई एनवायरनमेंट नहीं है।"
+
+#: fission180/render_lamps_ui.py
+msgid "A large soft box gives soft shadows and a broad reflection"
+msgstr "बड़ा सॉफ़्ट बॉक्स हल्की परछाइयाँ और चौड़ा रिफ़्लेक्शन देता है"
+
+#: fission180/render_lamps_ui.py
+msgid "Add Soft Box"
+msgstr "सॉफ़्ट बॉक्स जोड़ें"
+
+#: fission180/render_lamps_ui.py
+msgid "Add Spot"
+msgstr "स्पॉट जोड़ें"
+
+#: fission180/render_lamps_ui.py
+msgid "Aimed At"
+msgstr "किस ओर"
+
+#: fission180/render_lamps_ui.py
+msgid "Click a point of the design to aim the lamp at it. The Environment shines too: set its Brightness in Scene Settings."
+msgstr "लैंप की दिशा तय करने के लिए डिज़ाइन के किसी पॉइंट पर क्लिक करें। एनवायरनमेंट भी रोशनी देता है: उसकी “ब्राइटनेस” “सीन सेटिंग्स” में तय करें।"
+
+#: fission180/render_lamps_ui.py
+msgid "From the lamp to the point it is aimed at. Near: the light falls off fast"
+msgstr "लैंप से उस पॉइंट तक की दूरी जिसकी ओर वह है। पास होने पर रोशनी तेज़ी से घटती है"
+
+#: fission180/render_lamps_ui.py
+msgid "How big the spot's lamp is: small gives sharp shadows"
+msgstr "स्पॉट का लैंप कितना बड़ा है: छोटा लैंप तीखी परछाइयाँ देता है"
+
+#: fission180/render_lamps_ui.py
+msgid "How high it stands: 0 at the horizon, 90 straight above"
+msgstr "वह कितनी ऊँचाई पर है: 0 होराइज़न पर, 90 ठीक ऊपर"
+
+#: fission180/render_lamps_ui.py
+msgid "Lamp"
+msgstr "लैंप"
+
+#: fission180/render_lamps_ui.py
+msgid "No lamps yet: the light comes from the Environment alone. Add one."
+msgstr "अभी कोई लैंप नहीं है: रोशनी सिर्फ़ एनवायरनमेंट से आती है। एक लैंप जोड़ें।"
+
+#: fission180/render_lamps_ui.py
+msgctxt "a lamp shines"
+msgid "On"
+msgstr "चालू"
+
+#: fission180/render_lamps_ui.py
+msgid "The Lamp's Color"
+msgstr "लैंप का रंग"
+
+#: fission180/render_lamps_ui.py
+msgid "The spot's cone of light, from edge to edge"
+msgstr "स्पॉट की रोशनी का कोन, एक किनारे से दूसरे किनारे तक"
+
+#: fission180/render_lamps_ui.py
+msgid "Where the lamp is aimed: 100 % alone makes white paper white there"
+msgstr "जहाँ लैंप की रोशनी पड़ती है: अकेले 100% से वहाँ सफ़ेद कागज़ सफ़ेद दिखता है"
+
+#: fission180/render_lamps_ui.py
+msgid "Where the lamp stands, from the design's front to the right: 90 is its right side, 180 behind"
+msgstr "लैंप कहाँ है, डिज़ाइन के सामने से दाईं ओर गिनकर: 90 उसकी दाईं तरफ़ है, 180 पीछे"
+
+#: fission180/render_lamps_ui.py
+msgid "⚠ There is nothing to light: no body of the design is visible."
+msgstr "⚠ रोशनी डालने के लिए कुछ नहीं है: डिज़ाइन की कोई बॉडी नहीं दिख रही है।"
+
+#: fission180/render_light.py
+msgid "A lamp is a set of names and values."
+msgstr "लैंप नामों और मानों का एक सेट है।"
+
+#: fission180/render_light.py
+msgid "A lamp is one of: {kinds}."
+msgstr "लैंप इनमें से एक होता है: {kinds}।"
+
+#: fission180/render_light.py
+msgid "A scene can have {most} lamps."
+msgstr "सीन में {most} लैंप हो सकते हैं।"
+
+#: fission180/render_light.py
+msgid "Beam Angle"
+msgstr "बीम का कोण"
+
+#: fission180/render_light.py
+msgid "Height Angle"
+msgstr "ऊँचाई का कोण"
+
+#: fission180/render_light.py
+msgid "Lamp Size"
+msgstr "लैंप का साइज़"
+
+#: fission180/render_light.py
+msgid "Soft Box"
+msgstr "सॉफ़्ट बॉक्स"
+
+#: fission180/render_light.py
+msgctxt "a lamp with a cone of light"
+msgid "Spot"
+msgstr "स्पॉट"
+
+#: fission180/render_light.py
+msgid "The .hdr picture has no sensible size."
+msgstr ".hdr इमेज का साइज़ सही नहीं है।"
+
+#: fission180/render_light.py
+msgid "The .hdr picture is cut off, or packed in the old way not read here."
+msgstr ".hdr इमेज अधूरी है, या पुराने तरीके से पैक की गई है जो यहाँ नहीं पढ़ा जाता।"
+
+#: fission180/render_light.py
+msgid "The .hdr picture is cut off."
+msgstr ".hdr इमेज अधूरी है।"
+
+#: fission180/render_light.py
+msgid "The .hdr picture is damaged: its size cannot be read."
+msgstr ".hdr इमेज खराब है: उसका साइज़ पढ़ा नहीं जा सकता।"
+
+#: fission180/render_light.py
+msgid "The lamps are a list."
+msgstr "लैंप एक सूची में होते हैं।"
+
+#: fission180/render_light.py
+msgid "The picture gives no light: it is black in its upper half."
+msgstr "इमेज से रोशनी नहीं मिलती: उसका ऊपरी आधा हिस्सा काला है।"
+
+#: fission180/render_light.py
+msgid "The picture is not a Radiance (.hdr) file."
+msgstr "यह इमेज Radiance (.hdr) फ़ाइल नहीं है।"
+
+#: fission180/render_light.py
+msgid "The picture is too small."
+msgstr "इमेज बहुत छोटी है।"
+
+#: fission180/render_light.py
+msgid "The point a lamp is aimed at is three numbers (x, y, z)."
+msgstr "लैंप जिस पॉइंट की ओर होता है, वह तीन संख्याओं में दिया जाता है (x, y, z)।"
+
+#: fission180/render_light.py
+msgid "There is no setting of a lamp called {key}: they are {names}."
+msgstr "{key} नाम की कोई लैंप सेटिंग नहीं है। उपलब्ध सेटिंग्स: {names}।"
+
+#: fission180/render_light.py
+msgid "This .hdr picture holds XYZ colors, which are not read here: save it as RGB."
+msgstr "इस .hdr इमेज में XYZ रंग हैं, जो यहाँ नहीं पढ़े जाते: उसे RGB में सेव करें।"
+
+#: fission180/render_light.py
+msgid "This .hdr picture lies on its side, which is not read here."
+msgstr "यह .hdr इमेज आड़ी रखी है, जो यहाँ नहीं पढ़ी जाती।"
+
+#: fission180/render_panels.py
+msgid "A picture for each row of the table"
+msgstr "टेबल की हर रो के लिए एक इमेज"
+
+#: fission180/render_panels.py
+msgid "A picture of all that is around (.hdr, .exr), a panorama or a photo. It is kept in the design"
+msgstr "आसपास के पूरे नज़ारे की इमेज (.hdr, .exr), पैनोरमा या फ़ोटो। यह डिज़ाइन में रखी जाती है"
+
+#: fission180/render_panels.py
+msgid "A thread that is not modeled looks smooth in it ({names}): to see the thread, edit its step and tick Modeled."
+msgstr "जो थ्रेड मॉडल किया हुआ नहीं है, वह इमेज में चिकना दिखता है ({names}): थ्रेड देखने के लिए उसका चरण एडिट करें और “मॉडल किया हुआ” पर टिक करें।"
+
+#: fission180/render_panels.py
+msgid "Active Only ({active})"
+msgstr "सिर्फ़ एक्टिव ({active})"
+
+#: fission180/render_panels.py
+msgid "All ({count})"
+msgstr "सभी ({count})"
+
+#: fission180/render_panels.py
+msgid "Background Color"
+msgstr "बैकग्राउंड का रंग"
+
+#: fission180/render_panels.py
+msgid "Choose Picture..."
+msgstr "इमेज चुनें..."
+
+#: fission180/render_panels.py
+msgid "Click Generate Preview to see these settings on the design."
+msgstr "डिज़ाइन पर ये सेटिंग्स देखने के लिए “प्रीव्यू जनरेट करें” पर क्लिक करें।"
+
+#: fission180/render_panels.py
+msgid "Configurations to Render"
+msgstr "रेंडर के लिए कॉन्फ़िगरेशन"
+
+#: fission180/render_panels.py
+msgid "Everything is sharp."
+msgstr "सब कुछ साफ़ दिखता है।"
+
+#: fission180/render_panels.py
+msgid "Generate Preview"
+msgstr "प्रीव्यू जनरेट करें"
+
+#: fission180/render_panels.py
+msgid "Large"
+msgstr "बड़ा"
+
+#: fission180/render_panels.py
+msgid "Light and surroundings from a picture of yours"
+msgstr "आपकी अपनी इमेज से रोशनी और आसपास का नज़ारा"
+
+#: fission180/render_panels.py
+msgid "Make a small picture of the design with these settings. A big design takes a while; you can go on meanwhile"
+msgstr "इन सेटिंग्स से डिज़ाइन की छोटी इमेज बनाएँ। बड़े डिज़ाइन में कुछ समय लगता है; तब तक आप काम जारी रख सकते हैं"
+
+#: fission180/render_panels.py
+msgctxt "size of a picture"
+msgid "Medium"
+msgstr "मध्यम"
+
+#: fission180/render_panels.py
+msgid "No preview yet"
+msgstr "अभी कोई प्रीव्यू नहीं"
+
+#: fission180/render_panels.py
+msgid "One more: the picture is twice as bright"
+msgstr "एक ज़्यादा: इमेज दोगुनी चमकीली होती है"
+
+#: fission180/render_panels.py
+msgid "One picture: the design as it is now"
+msgstr "एक इमेज: डिज़ाइन अभी जैसा है"
+
+#: fission180/render_panels.py
+msgid "Only what is as far away as the point in focus is sharp"
+msgstr "सिर्फ़ वही साफ़ दिखता है जो फ़ोकस वाले पॉइंट जितनी दूरी पर है"
+
+#: fission180/render_panels.py
+msgid "Own Picture"
+msgstr "अपनी इमेज"
+
+#: fission180/render_panels.py
+msgid "Picture Size"
+msgstr "इमेज का साइज़"
+
+#: fission180/render_panels.py
+msgid "PNG picture (*.png);;JPEG picture (*.jpg *.jpeg)"
+msgstr "PNG इमेज (*.png);;JPEG इमेज (*.jpg *.jpeg)"
+
+#: fission180/render_panels.py
+msgid "Quality"
+msgstr "क्वालिटी"
+
+#: fission180/render_panels.py
+msgid "Reading the design for the picture"
+msgstr "इमेज के लिए डिज़ाइन पढ़ा जा रहा है"
+
+#: fission180/render_panels.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Render"
+msgstr "रेंडर"
+
+#: fission180/render_panels.py
+#: fission180/simulation_molding_ui.py
+msgid "Reset to Default"
+msgstr "डिफ़ॉल्ट पर रीसेट करें"
+
+#: fission180/render_panels.py
+msgid "Save the Picture"
+msgstr "इमेज सेव करें"
+
+#: fission180/render_panels.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Scene Settings"
+msgstr "सीन सेटिंग्स"
+
+#: fission180/render_panels.py
+msgid "Short: a wide angle, strong perspective. Long: a flat, calm picture"
+msgstr "छोटी: चौड़ा कोण, गहरा पर्सपेक्टिव। लंबी: सपाट, शांत इमेज"
+
+#: fission180/render_panels.py
+msgid "Size in the Pictures"
+msgstr "इमेज में साइज़"
+
+#: fission180/render_panels.py
+msgid "Small"
+msgstr "छोटा"
+
+#: fission180/render_panels.py
+msgid "Solid Color"
+msgstr "एक ही रंग"
+
+#: fission180/render_panels.py
+msgid "Square 1:1"
+msgstr "चौकोर 1:1"
+
+#: fission180/render_panels.py
+msgid "Stop making the picture: nothing is saved"
+msgstr "इमेज बनाना रोकें: कुछ सेव नहीं होता"
+
+#: fission180/render_panels.py
+msgid "Stop making the small picture"
+msgstr "छोटी इमेज बनाना रोकें"
+
+#: fission180/render_panels.py
+msgid "The 3D view shows these settings (In-canvas Render)."
+msgstr "3D व्यू ये सेटिंग्स दिखा रहा है (व्यू में रेंडर)।"
+
+#: fission180/render_panels.py
+msgid "The background is left out: the picture can be laid on another one"
+msgstr "बैकग्राउंड छोड़ दिया जाता है: इमेज को किसी दूसरी इमेज के ऊपर रखा जा सकता है"
+
+#: fission180/render_panels.py
+msgid "The background's color"
+msgstr "बैकग्राउंड का रंग"
+
+#: fission180/render_panels.py
+msgid "The design stands on a floor that shows its shadow"
+msgstr "डिज़ाइन एक फ़र्श पर खड़ा रहता है जिस पर उसकी परछाईं दिखती है"
+
+#: fission180/render_panels.py
+msgid "The design stays on its configuration."
+msgstr "डिज़ाइन अपने मौजूदा कॉन्फ़िगरेशन पर ही रहता है।"
+
+#: fission180/render_panels.py
+msgid "The design's middle. Click a point of the design to focus on it."
+msgstr "डिज़ाइन का बीच। फ़ोकस करने के लिए डिज़ाइन के किसी पॉइंट पर क्लिक करें।"
+
+#: fission180/render_panels.py
+msgid "The Design's Surroundings"
+msgstr "डिज़ाइन के आसपास का नज़ारा"
+
+#: fission180/render_panels.py
+msgid "The floor is polished: it mirrors the design"
+msgstr "फ़र्श चमकदार है: उसमें डिज़ाइन का रिफ़्लेक्शन दिखता है"
+
+#: fission180/render_panels.py
+msgid "The lens' opening: 2 blurs much, 16 little. A real lens: near and small things blur more"
+msgstr "लेंस कितना खुला है: 2 बहुत धुंधला करता है, 16 कम। असली लेंस की तरह: पास की और छोटी चीज़ें ज़्यादा धुंधली होती हैं"
+
+#: fission180/render_panels.py
+msgid "The picture goes on being made and is shown when it is saved."
+msgstr "इमेज का बनना जारी रहता है और सेव होने पर वह दिखाई जाती है।"
+
+#: fission180/render_panels.py
+msgid "The picture goes on being made; you are told when it is saved."
+msgstr "इमेज का बनना जारी रहता है; सेव होने पर आपको बताया जाएगा।"
+
+#: fission180/render_panels.py
+msgid "The picture shows the bodies as the 3D view shows them now, with the light and background of Scene Settings ({scene})."
+msgstr "इमेज में बॉडी वैसी ही होती हैं जैसी 3D व्यू में अभी दिख रही हैं, “सीन सेटिंग्स” की रोशनी और बैकग्राउंड के साथ ({scene})।"
+
+#: fission180/render_panels.py
+msgid "The picture was not made: {message}"
+msgstr "इमेज नहीं बनी: {message}"
+
+#: fission180/render_panels.py
+msgid "The pictures were stopped before the first was made: another command was started."
+msgstr "पहली इमेज बनने से पहले ही इमेज बनाना रोक दिया गया: दूसरा कमांड शुरू किया गया।"
+
+#: fission180/render_panels.py
+msgid "Tick the rows a picture is made of"
+msgstr "उन रो पर टिक करें जिनकी इमेज बनानी है"
+
+#: fission180/render_panels.py
+msgid "Transparent Background"
+msgstr "पारदर्शी बैकग्राउंड"
+
+#: fission180/render_panels.py
+msgid "Very Large (4K)"
+msgstr "बहुत बड़ा (4K)"
+
+#: fission180/render_panels.py
+msgid "Wood, knurls, carbon, leather and brushed metal have real heights, not only colors"
+msgstr "लकड़ी, नर्लिंग, कार्बन, चमड़े और ब्रश्ड मेटल में सिर्फ़ रंग नहीं, असली उभार होते हैं"
+
+#: fission180/render_panels.py
+msgid "{n} of {count}..."
+msgstr "{count} में से {n}..."
+
+#: fission180/render_panels.py
+msgid "{n} picture, {base}-<configuration>.png: exactly as the 3D view stands now."
+msgid_plural "{n} pictures, {base}-<configuration>.png: exactly as the 3D view stands now."
+msgstr[0] "{n} इमेज, {base}-<configuration>.png: ठीक वैसी जैसी 3D व्यू में अभी दिख रही है।"
+msgstr[1] "{n} इमेज, {base}-<configuration>.png: ठीक वैसी जैसी 3D व्यू में अभी दिख रही है।"
+
+#: fission180/render_panels.py
+msgid "{n} picture, {base}-<configuration>.png: from the side the 3D view shows now; the camera moves until each fills its picture."
+msgid_plural "{n} pictures, {base}-<configuration>.png: from the side the 3D view shows now; the camera moves until each fills its picture."
+msgstr[0] "{n} इमेज, {base}-<configuration>.png: उसी तरफ़ से जो 3D व्यू में अभी दिख रही है; कैमरा तब तक आगे-पीछे होता है जब तक हर एक अपनी इमेज न भर दे।"
+msgstr[1] "{n} इमेज, {base}-<configuration>.png: उसी तरफ़ से जो 3D व्यू में अभी दिख रही है; कैमरा तब तक आगे-पीछे होता है जब तक हर एक अपनी इमेज न भर दे।"
+
+#: fission180/render_panels.py
+msgid "{n} picture, {base}-<configuration>.png: from the side the 3D view shows now; the camera stands where all of them fit in, so a longer part is longer in its picture."
+msgid_plural "{n} pictures, {base}-<configuration>.png: from the side the 3D view shows now; the camera stands where all of them fit in, so a longer part is longer in its picture."
+msgstr[0] "{n} इमेज, {base}-<configuration>.png: उसी तरफ़ से जो 3D व्यू में अभी दिख रही है; कैमरा वहाँ होता है जहाँ से सब समा जाएँ, इसलिए ज़्यादा लंबा पार्ट अपनी इमेज में भी ज़्यादा लंबा दिखता है।"
+msgstr[1] "{n} इमेज, {base}-<configuration>.png: उसी तरफ़ से जो 3D व्यू में अभी दिख रही है; कैमरा वहाँ होता है जहाँ से सब समा जाएँ, इसलिए ज़्यादा लंबा पार्ट अपनी इमेज में भी ज़्यादा लंबा दिखता है।"
+
+#: fission180/render_panels.py
+msgid ""
+"{path}\n"
+"{width} x {height} pixels"
+msgstr ""
+"{path}\n"
+"{width} x {height} पिक्सेल"
+
+#: fission180/render_panels.py
+msgid "{point}. Click a point of the design to focus on it."
+msgstr "{point}। फ़ोकस करने के लिए डिज़ाइन के किसी पॉइंट पर क्लिक करें।"
+
+#: fission180/render_panels.py
+msgid "⚠ Out of date: something was changed since. Click Generate Preview for a new one."
+msgstr "⚠ पुराना हो चुका है: इसके बाद कुछ बदला गया है। नए प्रीव्यू के लिए “प्रीव्यू जनरेट करें” पर क्लिक करें।"
+
+#: fission180/render_panels.py
+#: fission180/render_turntable_ui.py
+msgid "⚠ There is a file with this name already. Click OK again to replace it."
+msgstr "⚠ इस नाम की फ़ाइल पहले से मौजूद है। उसे रिप्लेस करने के लिए फिर से “ठीक है” पर क्लिक करें।"
+
+#: fission180/render_panels.py
+msgid "⚠ {n} file with this name is there already. Click OK again to replace it."
+msgid_plural "⚠ {n} files with these names are there already. Click OK again to replace them."
+msgstr[0] "⚠ इस नाम की {n} फ़ाइल पहले से मौजूद है। उसे रिप्लेस करने के लिए फिर से “ठीक है” पर क्लिक करें।"
+msgstr[1] "⚠ इन नामों की {n} फ़ाइलें पहले से मौजूद हैं। उन्हें रिप्लेस करने के लिए फिर से “ठीक है” पर क्लिक करें।"
+
+#: fission180/render_surroundings.py
+msgid "Pictures (*.hdr *.exr *.jpg *.jpeg *.png *.tif *.tiff *.webp *.bmp);;All files (*)"
+msgstr "इमेज (*.hdr *.exr *.jpg *.jpeg *.png *.tif *.tiff *.webp *.bmp);;सभी फ़ाइलें (*)"
+
+#: fission180/render_surroundings.py
+msgid "What is around the design. Drag it left or right to turn it"
+msgstr "डिज़ाइन के आसपास का नज़ारा। घुमाने के लिए बाएँ या दाएँ ड्रैग करें"
+
+#: fission180/render_turntable.py
+msgid "A turntable has {fewest} to {most} pictures."
+msgstr "टर्नटेबल में {fewest} से {most} इमेज होती हैं।"
+
+#: fission180/render_turntable.py
+msgid "A turntable is one of: {kinds}."
+msgstr "टर्नटेबल इनमें से एक होता है: {kinds}।"
+
+#: fission180/render_turntable.py
+msgid "A turntable with this name is being made now: choose another name."
+msgstr "इस नाम का टर्नटेबल अभी बनाया जा रहा है: दूसरा नाम चुनें।"
+
+#: fission180/render_turntable.py
+msgid "A video can be at most {max_width} x {max_height} pixels (larger ones do not play in Windows' players)."
+msgstr "वीडियो ज़्यादा से ज़्यादा {max_width} x {max_height} पिक्सेल का हो सकता है (इससे बड़े Windows के प्लेयर में नहीं चलते)।"
+
+#: fission180/render_turntable.py
+msgid "A video shows 1 to 120 pictures a second."
+msgstr "वीडियो में हर सेकंड 1 से 120 इमेज दिखती हैं।"
+
+#: fission180/render_turntable.py
+msgid "Pictures (PNG)"
+msgstr "इमेज (PNG)"
+
+#: fission180/render_turntable.py
+msgid "Rendering picture {number} of {count}"
+msgstr "{count} में से इमेज {number} रेंडर की जा रही है"
+
+#: fission180/render_turntable.py
+msgid "Say where to save the turntable."
+msgstr "बताएँ कि टर्नटेबल कहाँ सेव करना है।"
+
+#: fission180/render_turntable.py
+#: fission180/simulation_setup_core.py
+msgid "Stopped"
+msgstr "रोका गया"
+
+#: fission180/render_turntable.py
+msgid "Stopped: nothing was saved."
+msgstr "रोका गया: कुछ भी सेव नहीं हुआ।"
+
+#: fission180/render_turntable.py
+msgid "The number of pictures is a whole number."
+msgstr "इमेज की संख्या एक पूर्णांक होती है।"
+
+#: fission180/render_turntable.py
+msgid "The turntable could not be started."
+msgstr "टर्नटेबल को शुरू नहीं किया जा सका।"
+
+#: fission180/render_turntable.py
+msgid "There is a file called \"{path}\": the pictures need a folder. Give another name."
+msgstr "“{path}” नाम की एक फ़ाइल मौजूद है: इमेज के लिए फ़ोल्डर चाहिए। दूसरा नाम दें।"
+
+#: fission180/render_turntable.py
+msgid "Video (MP4)"
+msgstr "वीडियो (MP4)"
+
+#: fission180/render_turntable_core.py
+msgid "{n} hour {minutes} minutes"
+msgid_plural "{n} hours {minutes} minutes"
+msgstr[0] "{n} घंटा {minutes} मिनट"
+msgstr[1] "{n} घंटे {minutes} मिनट"
+
+#: fission180/render_turntable_core.py
+msgid "{n} second"
+msgid_plural "{n} seconds"
+msgstr[0] "{n} सेकंड"
+msgstr[1] "{n} सेकंड"
+
+#: fission180/render_turntable_ui.py
+msgid "A Folder for the Pictures"
+msgstr "इमेज के लिए फ़ोल्डर"
+
+#: fission180/render_turntable_ui.py
+msgid "About {time}: {n} picture, {each} each"
+msgid_plural "About {time}: {n} pictures, {each} each"
+msgstr[0] "करीब {time}: {n} इमेज, हर एक में {each}"
+msgstr[1] "करीब {time}: {n} इमेज, हर एक में {each}"
+
+#: fission180/render_turntable_ui.py
+msgctxt "how long it takes"
+msgid "Length"
+msgstr "अवधि"
+
+#: fission180/render_turntable_ui.py
+msgid "Making a small piece to see how long it takes..."
+msgstr "कितना समय लगेगा, यह जानने के लिए एक छोटा हिस्सा बनाया जा रहा है..."
+
+#: fission180/render_turntable_ui.py
+msgid "MP4 video (*.mp4)"
+msgstr "MP4 वीडियो (*.mp4)"
+
+#: fission180/render_turntable_ui.py
+msgid "Output"
+msgstr "आउटपुट"
+
+#: fission180/render_turntable_ui.py
+msgid "Save the Turntable"
+msgstr "टर्नटेबल सेव करें"
+
+#: fission180/render_turntable_ui.py
+msgid "The design turns once round; camera and light stand still, as the 3D view and Scene Settings have them."
+msgstr "डिज़ाइन एक पूरा चक्कर घूमता है; कैमरा और रोशनी स्थिर रहते हैं, जैसे 3D व्यू और “सीन सेटिंग्स” में हैं।"
+
+#: fission180/render_turntable_ui.py
+msgid "The pictures go into a folder of this name."
+msgstr "इमेज इस नाम के फ़ोल्डर में रखी जाती हैं।"
+
+#: fission180/render_turntable_ui.py
+msgid "The video can be played round and round."
+msgstr "वीडियो को बार-बार लगातार चलाया जा सकता है।"
+
+#: fission180/render_turntable_ui.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Turntable"
+msgstr "टर्नटेबल"
+
+#: fission180/render_turntable_ui.py
+msgid "{count} a second"
+msgstr "{count} प्रति सेकंड"
+
+#: fission180/render_turntable_ui.py
+msgid ""
+"{path}\n"
+"{n} picture, {width} x {height} pixels"
+msgid_plural ""
+"{path}\n"
+"{n} pictures, {width} x {height} pixels"
+msgstr[0] ""
+"{path}\n"
+"{n} इमेज, {width} x {height} पिक्सेल"
+msgstr[1] ""
+"{path}\n"
+"{n} इमेज, {width} x {height} पिक्सेल"
+
+#: fission180/render_turntable_ui.py
+msgid "{time} left"
+msgstr "{time} बाकी"
+
+#: fission180/render_turntable_ui.py
+msgid "⚠ There is a turntable's pictures in this folder already. Click OK again to replace it."
+msgstr "⚠ इस फ़ोल्डर में पहले से एक टर्नटेबल की इमेज हैं। उन्हें रिप्लेस करने के लिए फिर से “ठीक है” पर क्लिक करें।"
+
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "In-canvas Render"
+msgstr "व्यू में रेंडर"
+
+#: fission180/render_ui.py
+msgid "Light, background, ground and camera of the design's pictures"
+msgstr "डिज़ाइन की इमेज के लिए रोशनी, बैकग्राउंड, ग्राउंड और कैमरा"
+
+#: fission180/render_ui.py
+msgid "Make a photo-like picture of the design as the 3D view shows it"
+msgstr "3D व्यू में डिज़ाइन जैसा दिख रहा है, उसकी फ़ोटो जैसी इमेज बनाएँ"
+
+#: fission180/render_ui.py
+msgid "Open a design first: the Render workspace works on a design."
+msgstr "पहले कोई डिज़ाइन खोलें: “रेंडर” वर्कस्पेस डिज़ाइन पर काम करता है।"
+
+#: fission180/render_ui.py
+msgid "Pictures or a video of the design turning once round"
+msgstr "एक पूरा चक्कर घूमते डिज़ाइन की इमेज या वीडियो"
+
+#: fission180/render_ui.py
+msgid "Render Workspace"
+msgstr "रेंडर वर्कस्पेस"
+
+#: fission180/render_ui.py
+msgid "Show the photo-like picture in the 3D view itself, finer from second to second"
+msgstr "फ़ोटो जैसी इमेज सीधे 3D व्यू में दिखाएँ, जो हर सेकंड और बारीक होती जाती है"
+
+#: fission180/render_ui.py
+msgid "Soft boxes and spots placed round the design"
+msgstr "डिज़ाइन के चारों ओर रखे सॉफ़्ट बॉक्स और स्पॉट"
+
+#: fission180/render_ui.py
+msgid "Switch to the Render workspace: photo-like pictures of the design"
+msgstr "“रेंडर” वर्कस्पेस पर जाएँ: डिज़ाइन की फ़ोटो जैसी इमेज"
+
+#: fission180/render_ui.py
+msgid "The picture is in the 3D view of Fission's window: the headset does not show it. Render makes one that it shows."
+msgstr "इमेज Fission की विंडो के 3D व्यू में है: हेडसेट उसे नहीं दिखाता। “रेंडर” ऐसी इमेज बनाता है जो हेडसेट में दिखती है।"
+
+#: fission180/section.py
+#: fission180/section_ui.py
+msgid "From Body"
+msgstr "बॉडी से"
+
+#: fission180/section.py
+msgid "The plane or face of this section is gone. Edit it and pick one."
+msgstr "इस सेक्शन का प्लेन या फ़ेस अब मौजूद नहीं है। इसे एडिट करें और एक चुनें।"
+
+#: fission180/section_ui.py
+msgid "Click a plane or a flat face to cut along"
+msgstr "जिस प्लेन या सपाट फ़ेस पर काटना है, उस पर क्लिक करें"
+
+#: fission180/section_ui.py
+msgid "Click a plane or a flat face to cut along."
+msgstr "जिस प्लेन या सपाट फ़ेस पर काटना है, उस पर क्लिक करें।"
+
+#: fission180/section_ui.py
+msgid "Cut away the other side"
+msgstr "दूसरी तरफ़ का हिस्सा काटकर हटाएँ"
+
+#: fission180/section_ui.py
+#: fission180/surface_analysis_ui.py
+msgid "Edit {analysis}"
+msgstr "{analysis} एडिट करें"
+
+#: fission180/section_ui.py
+msgid "Section Color"
+msgstr "सेक्शन का रंग"
+
+#: fission180/section_ui.py
+msgid "Show Hatch"
+msgstr "हैच दिखाएँ"
+
+#: fission180/section_ui.py
+msgid "Show the design cut along a plane (select an analysis first to edit it)"
+msgstr "डिज़ाइन को प्लेन पर कटा हुआ दिखाएँ (एडिट करने के लिए पहले कोई एनालिसिस चुनें)"
+
+#: fission180/view_edit_ui.py
+msgid "Edit the step that made the face or edge under the mouse, or the sketch: the design is rolled back to it while its dialog is open (a double-click on it does the same)"
+msgstr "माउस के नीचे के फ़ेस या एज को बनाने वाला चरण, या स्केच एडिट करें: डायलॉग खुला रहने तक डिज़ाइन उसी चरण पर रोलबैक रहता है (उस पर डबल-क्लिक से भी यही होता है)"
+
+#: fission180/view_effects.py
+msgid "a phone's or tablet's graphics cannot draw it"
+msgstr "फ़ोन या टैबलेट का ग्राफ़िक्स इसे नहीं दिखा सकता"
+
+#: fission180/view_effects.py
+msgid "Fission 180 stopped while it was first drawn on this computer"
+msgstr "इस कंप्यूटर पर इसे पहली बार दिखाते समय Fission 180 बंद हो गया था"
+
+#: fission180/view_effects.py
+msgid "the headset draws the design itself"
+msgstr "डिज़ाइन को हेडसेट खुद दिखाता है"
+
+#: fission180/view_effects.py
+msgid "this graphics card takes {seconds} seconds for one picture of it"
+msgstr "यह ग्राफ़िक्स कार्ड इसकी एक इमेज में {seconds} सेकंड लेता है"
+
+#: fission180/view_effects_gl.py
+msgid "a trial picture came out wrong ({place}: {seen}, not {expected})"
+msgstr "परीक्षण इमेज गलत बनी ({place}: {seen}, जबकि {expected} होना चाहिए था)"
+
+#: fission180/view_effects_gl.py
+msgid "the background"
+msgstr "बैकग्राउंड"
+
+#: fission180/view_effects_gl.py
+msgid "the camera's matrix has no inverse"
+msgstr "कैमरे के मैट्रिक्स का इनवर्स नहीं है"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics card refuses a {width} x {height} buffer (0x{code})"
+msgstr "ग्राफ़िक्स कार्ड {width} x {height} का बफ़र स्वीकार नहीं करता (0x{code})"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver cannot put its shader together ({name})"
+msgstr "ग्राफ़िक्स ड्राइवर इसका शेडर तैयार नहीं कर पाता ({name})"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver does not take its shader"
+msgstr "ग्राफ़िक्स ड्राइवर इसका शेडर स्वीकार नहीं करता"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver reports error 0x{code}"
+msgstr "ग्राफ़िक्स ड्राइवर ने त्रुटि 0x{code} बताई"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver reports error 0x{code} in a trial picture"
+msgstr "ग्राफ़िक्स ड्राइवर ने परीक्षण इमेज में त्रुटि 0x{code} बताई"
+
+#: fission180/view_effects_gl.py
+msgid "the ground"
+msgstr "ग्राउंड"
+
+#: fission180/view_effects_gl.py
+msgid "the view's depth cannot be read"
+msgstr "व्यू की गहराई पढ़ी नहीं जा सकती"
+
+#: fission180/view_fit_ui.py
+msgid "Come closer to the middle of the view (Ctrl++)"
+msgstr "व्यू के बीच के पास आएँ (Ctrl++)"
+
+#: fission180/view_fit_ui.py
+msgid "Fit the design (or the sketch being edited) to the view"
+msgstr "डिज़ाइन (या एडिट हो रहे स्केच) को व्यू में फ़िट करें"
+
+#: fission180/view_fit_ui.py
+msgid "Go back from the middle of the view (Ctrl+-)"
+msgstr "व्यू के बीच से दूर जाएँ (Ctrl+-)"
+
+#: fission180/view_fit_ui.py
+msgid "There is no 3D view to fit."
+msgstr "फ़िट करने के लिए कोई 3D व्यू नहीं है।"
+
+#: fission180/view_fit_ui.py
+msgid "Zoom In"
+msgstr "ज़ूम इन करें"
+
+#: fission180/view_fit_ui.py
+msgid "Zoom Out"
+msgstr "ज़ूम आउट करें"
+
+#: fission180/view_ui.py
+msgid ""
+"Hologram\n"
+"Show the bodies as see-through holograms"
+msgstr ""
+"होलोग्राम\n"
+"बॉडी को पारदर्शी होलोग्राम के रूप में दिखाएँ"
+
+#: fission180/view_ui.py
+msgid "Open a design first: the View workspace shows a design's bodies."
+msgstr "पहले कोई डिज़ाइन खोलें: “व्यू” वर्कस्पेस डिज़ाइन की बॉडी दिखाता है।"
+
+#: fission180/view_ui.py
+msgid "VIEW ▾"
+msgstr "व्यू ▾"
+
+#: fission180/view_ui.py
+#: fission180/vr_view.py
+msgid "VR"
+msgstr "VR"
+
+#: fission180/view_ui.py
+msgid ""
+"Workspace\n"
+"Go back to Design or another workspace (Esc: Design)"
+msgstr ""
+"वर्कस्पेस\n"
+"“डिज़ाइन” या किसी दूसरे वर्कस्पेस पर वापस जाएँ (Esc: डिज़ाइन)"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "BACK"
+msgstr "पीछे"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "BOTTOM"
+msgstr "नीचे"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "FRONT"
+msgstr "सामने"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "LEFT"
+msgstr "बाएँ"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "RIGHT"
+msgstr "दाएँ"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "TOP"
+msgstr "ऊपर"
+
+#: fission180/viewcube_ui.py
+msgid "Fixed Distance"
+msgstr "तय दूरी"
+
+#: fission180/viewcube_ui.py
+msgid "Go Home"
+msgstr "होम पर जाएँ"
+
+#: fission180/viewcube_ui.py
+msgid "Reset Front"
+msgstr "सामने का व्यू रीसेट करें"
+
+#: fission180/viewcube_ui.py
+msgid "Reset Home"
+msgstr "होम रीसेट करें"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Back"
+msgstr "मौजूदा व्यू को पीछे का व्यू बनाएँ"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Bottom"
+msgstr "मौजूदा व्यू को नीचे का व्यू बनाएँ"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Front"
+msgstr "मौजूदा व्यू को सामने का व्यू बनाएँ"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Home"
+msgstr "मौजूदा व्यू को होम बनाएँ"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Left"
+msgstr "मौजूदा व्यू को बाईं तरफ़ का व्यू बनाएँ"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Right"
+msgstr "मौजूदा व्यू को दाईं तरफ़ का व्यू बनाएँ"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Top"
+msgstr "मौजूदा व्यू को ऊपर का व्यू बनाएँ"
+
+#: fission180/viewcube_ui.py
+msgid "Show or hide the ViewCube in the top-right corner of the view (Ctrl+Alt+V)"
+msgstr "व्यू के ऊपरी दाएँ कोने में व्यू क्यूब दिखाएँ या छिपाएँ (Ctrl+Alt+V)"
+
+#: fission180/viewcube_ui.py
+msgid "Show/Hide ViewCube"
+msgstr "व्यू क्यूब दिखाएँ/छिपाएँ"
+
+#: fission180/viewports_ui.py
+msgid "Click in the design's 3D view first."
+msgstr "पहले डिज़ाइन के 3D व्यू में क्लिक करें।"
+
+#: fission180/viewports_ui.py
+msgid "Four views: Top, Front, Right and 3D"
+msgstr "चार व्यू: ऊपर, सामने, दाएँ और 3D"
+
+#: fission180/viewports_ui.py
+msgid "Multiple Views on / off"
+msgstr "कई व्यू चालू / बंद"
+
+#: fission180/viewports_ui.py
+msgid "One 3D view"
+msgstr "एक 3D व्यू"
+
+#: fission180/viewports_ui.py
+msgid "Show the design in four views (Top, Front, Right, 3D), or one again"
+msgstr "डिज़ाइन को चार व्यू में दिखाएँ (ऊपर, सामने, दाएँ, 3D), या फिर से एक में"
+
+#: fission180/viewports_ui.py
+msgid "Two 3D views one above the other"
+msgstr "ऊपर-नीचे दो 3D व्यू"
+
+#: fission180/viewports_ui.py
+msgid "Two 3D views side by side"
+msgstr "अगल-बगल दो 3D व्यू"

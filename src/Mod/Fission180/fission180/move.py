@@ -46,6 +46,7 @@ import math
 import FreeCAD as App
 
 from . import bodies, seam_edges, stood
+from .i18n import tr
 
 TYPE = "PartDesign::FeaturePython"
 COPY_TYPE = "Part::FeaturePython"
@@ -169,9 +170,9 @@ def transform(options):
     if kind == "translate" and options.get("direction") == "pick":
         way = _vec(options.get("dir_vec"))
         if way is None:
-            raise NeedsPick("Select the edge or axis to move along.")
+            raise NeedsPick(tr("Select the edge or axis to move along."))
         if way.Length < 1e-12:
-            raise MoveError("That direction has no length.")
+            raise MoveError(tr("That direction has no length."))
         return App.Placement(
             App.Vector(way).normalize() * float(options["distance"]), App.Rotation()
         )
@@ -190,25 +191,25 @@ def transform(options):
     if kind == "rotate":
         point, direction = _vec(options["axis_point"]), _vec(options["axis_dir"])
         if point is None or direction is None:
-            raise NeedsPick("Select the axis to rotate about: an origin axis or a straight edge.")
+            raise NeedsPick(tr("Select the axis to rotate about: an origin axis or a straight edge."))
         if direction.Length < 1e-12:
-            raise MoveError("That axis has no direction.")
+            raise MoveError(tr("That axis has no direction."))
         rot = App.Rotation(App.Vector(direction).normalize(), options["angle"])
         return App.Placement(App.Vector(), rot, point)
     if kind == "point_to_point":
         start, end = _vec(options["from_point"]), _vec(options["to_point"])
         if start is None:
-            raise NeedsPick("Select the point to move from (a corner, a circle's centre...).")
+            raise NeedsPick(tr("Select the point to move from (a corner, a circle's centre...)."))
         if end is None:
-            raise NeedsPick("Select the point to move to.")
+            raise NeedsPick(tr("Select the point to move to."))
         return App.Placement(end - start, App.Rotation())
     if kind == "point_to_position":
         start = _vec(options["from_point"])
         if start is None:
-            raise NeedsPick("Select the point to move (a corner, a circle's centre...).")
+            raise NeedsPick(tr("Select the point to move (a corner, a circle's centre...)."))
         end = App.Vector(options["px"], options["py"], options["pz"])
         return App.Placement(end - start, App.Rotation())
-    raise MoveError("Unknown move type %r." % kind)
+    raise MoveError("Unknown move type %r." % (kind,))  # no-tr
 
 
 def is_identity(place, tol=1e-9):
@@ -274,8 +275,10 @@ def _properties(obj, group):
             return True
         return False
 
+    # no-tr: begin (what FreeCAD keeps with the property)
     add("App::PropertyPlacement", "Movement", "The movement, in design coordinates")
     add("App::PropertyString", "MoveId", "Steps made by one Move/Copy share this")
+    # no-tr: end
     bodies.mark(obj, FISSION180_TYPE)
 
 
@@ -306,7 +309,7 @@ class MoveFeature:
         # (faces counted, not listed: 0.15 s for 8,500 faces on every rebuild)
         if shape is None or shape.isNull() or shape.countElement("Face") == 0:
             # (a surface body moves too: Fusion's SURFACE > MODIFY > Move/Copy, surface-4)
-            raise MoveError("There is nothing before this step to move.")
+            raise MoveError(tr("There is nothing before this step to move."))
         # One copy of the base's solid where the movement puts it (placed_copy), the step
         # itself at no placement: sketches on its faces keep the design's origin.
         if getattr(obj, "OwnFrames", False):  # (the movement counts in the body's own coordinates, however it stands)
@@ -357,7 +360,7 @@ class CopyFeature:
             return
         shape = source.Shape  # with its own placement
         if shape.isNull() or shape.countElement("Face") == 0:
-            raise MoveError("The body it copies has nothing here.")
+            raise MoveError(tr("The body it copies has nothing here."))
         # The new body takes this shape in its own coordinates: a body in a moved
         # component would otherwise be moved twice (components-2). One copy of the source's
         # solid (placed_copy), from the source's coordinates to the new body's.
@@ -575,14 +578,14 @@ def _bodies_of(steps):
 
 def check(options):
     if not options["bodies"]:
-        raise NeedsPick("Select the bodies to move.")
+        raise NeedsPick(tr("Select the bodies to move."))
     if options["move_type"] not in MOVE_TYPES:
-        raise MoveError("Pick a move type.")
+        raise MoveError(tr("Pick a move type."))
     from . import surfmod
 
     for body in options["bodies"]:
         if not surfmod.body_has_faces(body):  # a solid or a surface body (surface-4)
-            raise MoveError("%s has nothing to move yet." % body.Label)
+            raise MoveError(tr("{body} has nothing to move yet.", body=body.Label))
     transform(options)  # raises NeedsPick while an axis or a point is still missing
 
 
@@ -634,7 +637,7 @@ def build(options, steps=None, move_id=None, name="Move"):
         if step is None:
             step = _copy(body, name, options.get("into")) if options["copy"] else _move(body, name)
             if options.get("own_frames") and not options["copy"]:
-                text = "Moved along the axes of its own component, also when that one is turned"
+                text = "Moved along the axes of its own component, also when that one is turned"  # no-tr
                 step.addProperty("App::PropertyBool", "OwnFrames", "Move", text)
                 step.OwnFrames = True
         if not step.Movement.isSame(place, 1e-12):
@@ -662,7 +665,7 @@ def _copy(body, name, into=None):
     CopyFeature(obj)
     obj.Source = body.Tip
     if into is not None:
-        text = "The original as it stands in its own component"
+        text = "The original as it stands in its own component"  # no-tr
         obj.addProperty("App::PropertyBool", "OwnFrames", "Move", text)
         obj.OwnFrames = True
     new = into or bodies.new_body(doc, like=body)

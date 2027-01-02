@@ -1,0 +1,4369 @@
+# Fission 180 in Indonesian (Bahasa Indonesia): assembly.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/align.py
+#: fission180/modify_common.py
+#: fission180/revolve.py
+#: fission180/split_ui.py
+msgid "Edge of {name}"
+msgstr "Tepi {name}"
+
+#: fission180/align.py
+#: fission180/modify_common.py
+#: fission180/revolve.py
+#: fission180/split_ui.py
+msgid "Face of {name}"
+msgstr "Muka {name}"
+
+#: fission180/align.py
+msgid "Pick Bodies or Components."
+msgstr "Pilih Bodi atau Komponen."
+
+#: fission180/align.py
+msgid "Select the From geometry: a corner, an edge, a face or a plane of what moves."
+msgstr "Pilih geometri Dari: titik sudut, tepi, muka, atau bidang dari yang bergerak."
+
+#: fission180/align.py
+msgid "Select the To geometry it goes to."
+msgstr "Pilih geometri Ke yang ditujunya."
+
+#: fission180/align.py
+msgid "The From geometry must be on a body (or, with Components, inside a component)."
+msgstr "Geometri Dari harus berada pada bodi (atau, dengan Komponen, di dalam komponen)."
+
+#: fission180/align.py
+msgid "The To geometry is on what moves. Pick it on another body or a plane."
+msgstr "Geometri Ke berada pada objek yang bergerak. Pilih pada bodi lain atau bidang."
+
+#: fission180/align.py
+#: fission180/move.py
+msgid "There is nothing before this step to move."
+msgstr "Tidak ada yang dapat dipindahkan sebelum langkah ini."
+
+#: fission180/align.py
+#: fission180/modify_common.py
+#: fission180/split_ui.py
+msgid "Vertex of {name}"
+msgstr "Verteks {name}"
+
+#: fission180/align.py
+#: fission180/move.py
+msgid "{body} has nothing to move yet."
+msgstr "{body} belum memiliki apa pun untuk dipindahkan."
+
+#: fission180/align_core.py
+msgid "a direction of no length"
+msgstr "arah tanpa panjang"
+
+#: fission180/align_core.py
+msgid "flipped"
+msgstr "dibalik"
+
+#: fission180/align_core.py
+msgid "turned {angle} degrees"
+msgstr "diputar {angle} derajat"
+
+#: fission180/align_ui.py
+#: fission180/drawing_arrange_ui.py
+#: fission180/electronics_pcb_editor.py
+#: fission180/electronics_sch_ui.py
+msgid "Align"
+msgstr "Selaraskan"
+
+#: fission180/align_ui.py
+#: fission180/animation_panels.py
+#: fission180/coil_ui.py
+#: fission180/configurations_more.py
+msgid "Angle"
+msgstr "Sudut"
+
+#: fission180/align_ui.py
+#: fission180/browser_core.py
+#: fission180/derive_core.py
+#: fission180/export_ui.py
+msgid "Bodies"
+msgstr "Bodi"
+
+#: fission180/align_ui.py
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/derive_core.py
+msgid "Components"
+msgstr "Komponen"
+
+#: fission180/align_ui.py
+msgid "Edit Align"
+msgstr "Edit Selaraskan"
+
+#: fission180/align_ui.py
+#: fission180/extrude_ui.py
+#: fission180/fillet_ui.py
+#: fission180/form_modify.py
+msgid "Flip"
+msgstr "Balik"
+
+#: fission180/align_ui.py
+msgid "From"
+msgstr "Dari"
+
+#: fission180/align_ui.py
+msgid "Move a body or component so that a face, edge or point of it goes onto another (Flip turns it over, Angle turns it 90 degrees)"
+msgstr "Pindahkan bodi atau komponen sehingga salah satu muka, tepi, atau titiknya menempel pada yang lain (Balik membalikkannya, Sudut memutarnya 90 derajat)"
+
+#: fission180/align_ui.py
+#: fission180/move_ui.py
+#: fission180/pattern_ui.py
+#: fission180/remove_ui.py
+msgid "Objects"
+msgstr "Objek"
+
+#: fission180/align_ui.py
+msgid "Pick a corner, an edge, a face or a plane of what moves."
+msgstr "Pilih titik sudut, tepi, muka, atau bidang dari yang bergerak."
+
+#: fission180/align_ui.py
+msgid "Pick a corner, an edge, a face, a plane or an axis."
+msgstr "Pilih titik sudut, tepi, muka, bidang, atau sumbu."
+
+#: fission180/align_ui.py
+msgid "Pick the From and the To geometry."
+msgstr "Pilih geometri Dari dan Ke."
+
+#: fission180/align_ui.py
+#: fission180/appearance_map_ui.py
+#: fission180/bodies_panel.py
+#: fission180/bodypick.py
+msgid "Select"
+msgstr "Pilih"
+
+#: fission180/align_ui.py
+msgid "That is not on a body in a component."
+msgstr "Itu tidak berada pada bodi di dalam komponen."
+
+#: fission180/align_ui.py
+msgid "That is not on a body."
+msgstr "Itu tidak berada pada bodi."
+
+#: fission180/align_ui.py
+msgid "That is on what moves. Pick the geometry it goes to."
+msgstr "Itu berada pada objek yang bergerak. Pilih geometri yang ditujunya."
+
+#: fission180/align_ui.py
+msgid "To"
+msgstr "Ke"
+
+#: fission180/align_ui.py
+msgid "Turn the result 90 degrees about the To geometry"
+msgstr "Putar hasilnya 90 derajat mengelilingi geometri Ke"
+
+#: fission180/align_ui.py
+msgid "Turn the result over (180 degrees)"
+msgstr "Balikkan hasilnya (180 derajat)"
+
+#: fission180/animation.py
+msgid "Already home: the storyboard has not moved that here."
+msgstr "Sudah di posisi awal: storyboard belum memindahkannya di sini."
+
+#: fission180/animation.py
+msgid "An animation moves components (as in Fusion), and this design has no components, only one body. Create Components from Bodies puts each body in a component of its own, where it is: one step in the design's timeline (in Design, Undo takes it back)."
+msgid_plural "An animation moves components (as in Fusion), and this design has no components, only {n} bodies. Create Components from Bodies puts each body in a component of its own, where it is: one step in the design's timeline (in Design, Undo takes it back)."
+msgstr[0] "Animasi menggerakkan komponen (seperti di Fusion), dan desain ini tidak memiliki komponen, hanya {n} bodi. Buat Komponen dari Bodi memasukkan setiap bodi ke komponennya sendiri, di tempatnya sekarang: satu langkah di linimasa desain (di Desain, Urungkan membatalkannya)."
+
+#: fission180/animation.py
+msgid "An animation moves components, and this design has none (and no bodies to make them from). Model something in Design first."
+msgstr "Animasi menggerakkan komponen, dan desain ini tidak memilikinya (juga tidak ada bodi untuk dijadikan komponen). Modelkan sesuatu di Desain dahulu."
+
+#: fission180/animation.py
+#: fission180/animation_panels.py
+msgid "Auto Explode"
+msgstr "Urai Otomatis"
+
+#: fission180/animation.py
+msgid "Copy a storyboard first."
+msgstr "Salin storyboard dahulu."
+
+#: fission180/animation.py
+msgid "Copy actions of the timeline first."
+msgstr "Salin tindakan dari linimasa dahulu."
+
+#: fission180/animation.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Create Callout"
+msgstr "Buat Keterangan"
+
+#: fission180/animation.py
+msgid "Delete Storyboard"
+msgstr "Hapus Storyboard"
+
+#: fission180/animation.py
+msgid "Duplicate Storyboard"
+msgstr "Gandakan Storyboard"
+
+#: fission180/animation.py
+msgid "It would not move at all: give it a distance, or delete the action (Del in the timeline)."
+msgstr "Komponen tidak akan bergerak sama sekali: beri jarak, atau hapus tindakannya (Del di linimasa)."
+
+#: fission180/animation.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Manual Explode"
+msgstr "Urai Manual"
+
+#: fission180/animation.py
+msgid "Move Storyboard"
+msgstr "Pindahkan Storyboard"
+
+#: fission180/animation.py
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "New Storyboard"
+msgstr "Storyboard Baru"
+
+#: fission180/animation.py
+msgid "Nothing to explode here: the components sit on top of each other or there is only one."
+msgstr "Tidak ada yang dapat diurai di sini: komponennya saling bertumpuk atau hanya ada satu."
+
+#: fission180/animation.py
+msgid "Only a move or a turn of a component has a distance or an angle."
+msgstr "Hanya pemindahan atau putaran komponen yang memiliki jarak atau sudut."
+
+#: fission180/animation.py
+#: fission180/animation_ui.py
+#: fission180/generative.py
+#: fission180/manufacture.py
+msgid "Open a design first."
+msgstr "Buka desain dahulu."
+
+#: fission180/animation.py
+#: fission180/animation_browser.py
+msgid "Paste Actions"
+msgstr "Tempel Tindakan"
+
+#: fission180/animation.py
+msgid "Paste Storyboard"
+msgstr "Tempel Storyboard"
+
+#: fission180/animation.py
+msgid "Pick a component and its axis, and a distance above 0."
+msgstr "Pilih komponen dan sumbunya, serta jarak di atas 0."
+
+#: fission180/animation.py
+msgid "Pick the axis {component} explodes along."
+msgstr "Pilih sumbu arah urai {component}."
+
+#: fission180/animation.py
+msgid "Pick the components to send home first."
+msgstr "Pilih dahulu komponen yang akan dikembalikan ke posisi awal."
+
+#: fission180/animation.py
+msgid "Pick the components to show or hide first."
+msgstr "Pilih dahulu komponen yang akan ditampilkan atau disembunyikan."
+
+#: fission180/animation.py
+msgid "Pick the components to transform first."
+msgstr "Pilih dahulu komponen yang akan ditransformasi."
+
+#: fission180/animation.py
+#: fission180/animation_timeline_ui.py
+msgid "Rename Storyboard"
+msgstr "Ganti Nama Storyboard"
+
+#: fission180/animation.py
+#: fission180/animation_browser.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Restore Home"
+msgstr "Pulihkan Posisi Awal"
+
+#: fission180/animation.py
+msgid "Reverse Storyboard"
+msgstr "Balik Storyboard"
+
+#: fission180/animation.py
+msgid "The components of the copied actions are not in the design any more."
+msgstr "Komponen dari tindakan yang disalin sudah tidak ada di desain."
+
+#: fission180/animation.py
+msgid "There is nothing to explode: pick a component that holds parts."
+msgstr "Tidak ada yang dapat diurai: pilih komponen yang berisi part."
+
+#: fission180/animation.py
+msgid "This design has no storyboard named \"{name}\"."
+msgstr "Desain ini tidak memiliki storyboard bernama \"{name}\"."
+
+#: fission180/animation.py
+msgid "What was copied is of another design: its components are not in this one."
+msgstr "Yang disalin berasal dari desain lain: komponennya tidak ada di desain ini."
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/components_ui.py
+#: fission180/configurations_ui.py
+msgid "Activate"
+msgstr "Aktifkan"
+
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Auto Explode: All Levels"
+msgstr "Urai Otomatis: Semua Level"
+
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Auto Explode: One Level"
+msgstr "Urai Otomatis: Satu Level"
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/generative_browser.py
+#: fission180/manufacture_core.py
+msgid "Click to change the units of this design"
+msgstr "Klik untuk mengubah satuan desain ini"
+
+#: fission180/animation_browser.py
+msgid "Click to select; the eye shows or hides it at the playhead, in this storyboard only (the design keeps its own eye)"
+msgstr "Klik untuk memilih; ikon mata menampilkan atau menyembunyikannya pada penanda waktu, hanya di storyboard ini (desain memiliki ikon matanya sendiri)"
+
+#: fission180/animation_browser.py
+#: fission180/render_panels.py
+msgid "Configurations"
+msgstr "Konfigurasi"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/appearance_ui.py
+#: fission180/browser_core.py
+msgid "Delete"
+msgstr "Hapus"
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/drawing_settings_ui.py
+#: fission180/generative_browser.py
+msgid "Document Settings"
+msgstr "Setelan Dokumen"
+
+#: fission180/animation_browser.py
+msgid "Double-click to make the design this configuration: each has its own storyboards"
+msgstr "Klik ganda untuk mengalihkan desain ke konfigurasi ini: setiap konfigurasi memiliki storyboard sendiri"
+
+#: fission180/animation_browser.py
+msgid "Double-click to show this storyboard"
+msgstr "Klik ganda untuk menampilkan storyboard ini"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/appearance_ui.py
+#: fission180/configurations_ui.py
+msgid "Duplicate"
+msgstr "Gandakan"
+
+#: fission180/animation_browser.py
+msgid "Hidden in the design: this storyboard starts with it hidden"
+msgstr "Disembunyikan di desain: storyboard ini dimulai dengan objek ini tersembunyi"
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/generative_browser.py
+#: fission180/manufacture_core.py
+msgid "Named Views"
+msgstr "Tampilan Bernama"
+
+#: fission180/animation_browser.py
+msgid "Not drawn now: it is inside {component}, hidden at the playhead"
+msgstr "Tidak digambar sekarang: berada di dalam {component}, yang tersembunyi pada penanda waktu"
+
+#: fission180/animation_browser.py
+msgid "Nothing of the design is deleted from the Animation workspace: go back to Design for that. (A storyboard's row or an action's bar can be deleted.)"
+msgstr "Tidak ada bagian desain yang dihapus dari ruang kerja Animasi: kembali ke Desain untuk itu. (Baris storyboard atau batang tindakan dapat dihapus.)"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/browser_core.py
+#: fission180/clipboard_ui.py
+msgid "Paste"
+msgstr "Tempel"
+
+#: fission180/animation_browser.py
+msgid "Paste Actions Reversed"
+msgstr "Tempel Tindakan Terbalik"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/appearance_ui.py
+#: fission180/browser_core.py
+msgid "Rename"
+msgstr "Ganti Nama"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+msgid "Reverse"
+msgstr "Balik"
+
+#: fission180/animation_browser.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_setup_core.py
+msgid "Show/Hide"
+msgstr "Tampilkan/Sembunyikan"
+
+#: fission180/animation_browser.py
+msgid "Storyboards"
+msgstr "Storyboard"
+
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Transform Components"
+msgstr "Transformasi Komponen"
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/generative_browser.py
+#: fission180/manufacture_core.py
+msgid "Units: {units}"
+msgstr "Satuan: {units}"
+
+#: fission180/animation_core.py
+#: fission180/animation_panels.py
+msgid "A storyboard needs a name."
+msgstr "Storyboard memerlukan nama."
+
+#: fission180/animation_core.py
+msgid "A trail line can be made longer, not shorter than the move."
+msgstr "Garis jejak dapat dibuat lebih panjang, tidak lebih pendek daripada pemindahannya."
+
+#: fission180/animation_core.py
+msgid "Actions of one component can be pasted onto another; these are of several (or of none)."
+msgstr "Tindakan dari satu komponen dapat ditempel ke komponen lain; tindakan ini milik beberapa komponen (atau bukan milik komponen mana pun)."
+
+#: fission180/animation_core.py
+msgid "An action cannot end before it starts."
+msgstr "Tindakan tidak dapat berakhir sebelum dimulai."
+
+#: fission180/animation_core.py
+msgid "An action cannot start before 0 seconds."
+msgstr "Tindakan tidak dapat dimulai sebelum 0 detik."
+
+#: fission180/animation_core.py
+msgid "Callout"
+msgstr "Keterangan"
+
+#: fission180/animation_core.py
+msgid "Click the actions to copy in the timeline first."
+msgstr "Klik dahulu tindakan yang akan disalin di linimasa."
+
+#: fission180/animation_core.py
+#: fission180/browser_ui.py
+#: fission180/drawing_dims_core.py
+#: fission180/electronics_sch_ui.py
+msgid "Hide"
+msgstr "Sembunyikan"
+
+#: fission180/animation_core.py
+#: fission180/drawing_sketch_ui.py
+#: fission180/drawing_tools_ui.py
+#: fission180/electronics_library_tools.py
+msgid "Move"
+msgstr "Pindahkan"
+
+#: fission180/animation_core.py
+msgid "Only a move or a turn has a trail line."
+msgstr "Hanya pemindahan atau putaran yang memiliki garis jejak."
+
+#: fission180/animation_core.py
+#: fission180/drawing_tools_ui.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+msgid "Rotate"
+msgstr "Putar"
+
+#: fission180/animation_core.py
+#: fission180/browser_ui.py
+#: fission180/drawing_dims_core.py
+#: fission180/electronics_board3d_ui.py
+msgid "Show"
+msgstr "Tampilkan"
+
+#: fission180/animation_core.py
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "That action is gone."
+msgstr "Tindakan itu sudah tidak ada."
+
+#: fission180/animation_core.py
+msgid "There is already a storyboard named \"{name}\"."
+msgstr "Sudah ada storyboard bernama \"{name}\"."
+
+#: fission180/animation_core.py
+msgid "Transform"
+msgstr "Transformasi"
+
+#: fission180/animation_core.py
+#: fission180/animation_panels.py
+msgid "Type the callout's text first."
+msgstr "Ketik teks keterangan dahulu."
+
+#: fission180/animation_core.py
+#: fission180/animation_timeline_ui.py
+#: fission180/animation_ui.py
+msgctxt "noun: how the model is looked at"
+msgid "View"
+msgstr "Tampilan"
+
+#: fission180/animation_core.py
+msgid "{action} needs at least {seconds} s: make the end later."
+msgstr "{action} memerlukan setidaknya {seconds} detik: buat waktu akhirnya lebih lambat."
+
+#: fission180/animation_panels.py
+msgid "A storyboard is one animation. A design can have several: each has its own tab under the timeline."
+msgstr "Storyboard adalah satu animasi. Desain dapat memiliki beberapa: masing-masing memiliki tab di bawah linimasa."
+
+#: fission180/animation_panels.py
+msgid "Action"
+msgstr "Tindakan"
+
+#: fission180/animation_panels.py
+msgid "Action: {start} to the end."
+msgstr "Tindakan: {start} sampai akhir."
+
+#: fission180/animation_panels.py
+msgid "Action: {start} to {end}."
+msgstr "Tindakan: {start} sampai {end}."
+
+#: fission180/animation_panels.py
+msgid "All Storyboards"
+msgstr "Semua Storyboard"
+
+#: fission180/animation_panels.py
+#: fission180/appearance_map_ui.py
+#: fission180/form_entries.py
+#: fission180/form_modify.py
+msgid "Axis"
+msgstr "Sumbu"
+
+#: fission180/animation_panels.py
+#: fission180/configurations_ui.py
+#: fission180/drawing_ui.py
+#: fission180/electronics_fab_ui.py
+msgid "Browse..."
+msgstr "Telusuri..."
+
+#: fission180/animation_panels.py
+msgid "Callout \"{text}\" added."
+msgstr "Keterangan \"{text}\" ditambahkan."
+
+#: fission180/animation_panels.py
+msgid "Clean"
+msgstr "Bersih"
+
+#: fission180/animation_panels.py
+msgid "Clean: the components where the design has them. Start from end of previous: where the storyboard shown now leaves them."
+msgstr "Bersih: komponen di tempatnya dalam desain. Mulai dari akhir sebelumnya: di tempat storyboard yang tampil sekarang meninggalkannya."
+
+#: fission180/animation_panels.py
+msgid "Click a component, then the axis it goes along (an arrow on it, or the Axis list). Repeat for each component."
+msgstr "Klik komponen, lalu sumbu arah geraknya (panah padanya, atau daftar Sumbu). Ulangi untuk setiap komponen."
+
+#: fission180/animation_panels.py
+msgid "Click a point on the model"
+msgstr "Klik titik pada model"
+
+#: fission180/animation_panels.py
+msgid "Click another point on the model to move the callout there"
+msgstr "Klik titik lain pada model untuk memindahkan keterangan ke sana"
+
+#: fission180/animation_panels.py
+msgid "Click the point on the model the callout points to."
+msgstr "Klik titik pada model yang ditunjuk keterangan."
+
+#: fission180/animation_panels.py
+msgid "Click the point on the model the manipulator should stand on."
+msgstr "Klik titik pada model tempat manipulator harus berada."
+
+#: fission180/animation_panels.py
+msgid "Click where the callout points to, then type its text. On a component the pin is green and follows it; elsewhere it is red and stays in space. It shows from the playhead (the start) on; drag its bar in the timeline to change that."
+msgstr "Klik titik yang ditunjuk keterangan, lalu ketik teksnya. Pada komponen, pinnya hijau dan ikut bergerak; di tempat lain pinnya merah dan tetap di ruang. Keterangan terlihat mulai dari penanda waktu (awal); seret batangnya di linimasa untuk mengubahnya."
+
+#: fission180/animation_panels.py
+msgid "Click where the callout points to, then type its text. On a component the pin is green and follows it; elsewhere it is red and stays in space. It shows from the playhead ({time}) on; drag its bar in the timeline to change that."
+msgstr "Klik titik yang ditunjuk keterangan, lalu ketik teksnya. Pada komponen, pinnya hijau dan ikut bergerak; di tempat lain pinnya merah dan tetap di ruang. Keterangan terlihat mulai dari penanda waktu ({time}); seret batangnya di linimasa untuk mengubahnya."
+
+#: fission180/animation_panels.py
+msgid "Current Document Window Size"
+msgstr "Ukuran Jendela Dokumen Saat Ini"
+
+#: fission180/animation_panels.py
+msgid "Current Storyboard"
+msgstr "Storyboard Saat Ini"
+
+#: fission180/animation_panels.py
+#: fission180/appearance.py
+#: fission180/capture_ui.py
+#: fission180/drawing_annot_ui.py
+msgid "Custom"
+msgstr "Kustom"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/construct_ui.py
+#: fission180/drawing.py
+msgid "Distance"
+msgstr "Jarak"
+
+#: fission180/animation_panels.py
+msgid "Draw the path of each component as a line"
+msgstr "Gambar lintasan setiap komponen sebagai garis"
+
+#: fission180/animation_panels.py
+msgid "Draw the path of the components as a line"
+msgstr "Gambar lintasan komponen sebagai garis"
+
+#: fission180/animation_panels.py
+#: fission180/simulation_time_core.py
+#: fission180/simulation_time_settings.py
+msgid "Duration"
+msgstr "Durasi"
+
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "Edit Action"
+msgstr "Edit Tindakan"
+
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "Edit Start/End"
+msgstr "Edit Awal/Akhir"
+
+#: fission180/animation_panels.py
+msgid "End"
+msgstr "Akhir"
+
+#: fission180/animation_panels.py
+msgid "Explode"
+msgstr "Urai"
+
+#: fission180/animation_panels.py
+msgid "Explosion Scale"
+msgstr "Skala Urai"
+
+#: fission180/animation_panels.py
+msgid "File Type"
+msgstr "Jenis Berkas"
+
+#: fission180/animation_panels.py
+msgid "Frame Rate"
+msgstr "Laju Frame"
+
+#: fission180/animation_panels.py
+#: fission180/capture_ui.py
+#: fission180/coil_ui.py
+#: fission180/drawing_settings_ui.py
+msgid "Height"
+msgstr "Tinggi"
+
+#: fission180/animation_panels.py
+msgid "How far it turns, about the axis it was given"
+msgstr "Seberapa jauh berputar, mengelilingi sumbu yang diberikan"
+
+#: fission180/animation_panels.py
+msgid "How far the trail line runs on past the component (drag its blue arrow)"
+msgstr "Seberapa jauh garis jejak berlanjut melewati komponen (seret panah birunya)"
+
+#: fission180/animation_panels.py
+msgid "How long it takes: another duration moves the end"
+msgstr "Berapa lama tindakan berlangsung: durasi lain menggeser waktu akhirnya"
+
+#: fission180/animation_panels.py
+msgid "In space"
+msgstr "Di ruang"
+
+#: fission180/animation_panels.py
+msgid "In space (not on a component)"
+msgstr "Di ruang (tidak pada komponen)"
+
+#: fission180/animation_panels.py
+msgid "In the scratch zone: {name} starts exploded."
+msgstr "Di zona awal: {name} dimulai dalam keadaan terurai."
+
+#: fission180/animation_panels.py
+msgid "In the scratch zone: {name} starts with that."
+msgstr "Di zona awal: {name} dimulai dengan itu."
+
+#: fission180/animation_panels.py
+msgid "Instant"
+msgstr "Seketika"
+
+#: fission180/animation_panels.py
+msgid "Instant: shown or hidden at once. Duration: it fades between Start and End."
+msgstr "Seketika: langsung ditampilkan atau disembunyikan. Durasi: memudar antara Awal dan Akhir."
+
+#: fission180/animation_panels.py
+msgid "Left: closer together. Right: further apart."
+msgstr "Kiri: lebih rapat. Kanan: lebih renggang."
+
+#: fission180/animation_panels.py
+#: fission180/render_panels.py
+msgid "Lock Aspect Ratio"
+msgstr "Kunci Rasio Aspek"
+
+#: fission180/animation_panels.py
+msgid "Longer Trail Line"
+msgstr "Garis Jejak Lebih Panjang"
+
+#: fission180/animation_panels.py
+#: fission180/appearance_edit_ui.py
+#: fission180/components_ui.py
+#: fission180/configurations_series_ui.py
+msgid "Name"
+msgstr "Nama"
+
+#: fission180/animation_panels.py
+msgid "Nothing moved yet: drag an arrow or a turn handle, or type a distance or an angle."
+msgstr "Belum ada yang bergerak: seret panah atau gagang putar, atau ketik jarak atau sudut."
+
+#: fission180/animation_panels.py
+msgid "Nothing moves at this scale."
+msgstr "Tidak ada yang bergerak pada skala ini."
+
+#: fission180/animation_panels.py
+msgid "Nothing to explode here: there is only one component, or they sit on the same spot. Pick an assembly with several parts, or use Manual Explode."
+msgstr "Tidak ada yang dapat diurai di sini: hanya ada satu komponen, atau semuanya berada di tempat yang sama. Pilih rakitan dengan beberapa part, atau gunakan Urai Manual."
+
+#: fission180/animation_panels.py
+msgid "On {component}"
+msgstr "Pada {component}"
+
+#: fission180/animation_panels.py
+msgid "One-Step Explosion"
+msgstr "Urai Satu Langkah"
+
+#: fission180/animation_panels.py
+msgid "One-Step: every component moves at the same time. Sequential: one after another, the outermost first."
+msgstr "Satu Langkah: semua komponen bergerak bersamaan. Berurutan: satu demi satu, yang terluar lebih dahulu."
+
+#: fission180/animation_panels.py
+msgid "Pick a component first: click it in the view or in the browser."
+msgstr "Pilih komponen dahulu: klik di tampilan atau di penjelajah."
+
+#: fission180/animation_panels.py
+msgid "Pick an axis"
+msgstr "Pilih sumbu"
+
+#: fission180/animation_panels.py
+msgid "pick its axis"
+msgstr "pilih sumbunya"
+
+#: fission180/animation_panels.py
+msgid "Pick the axis {component} explodes along: click one of its arrows, or choose it in the Axis list."
+msgstr "Pilih sumbu arah urai {component}: klik salah satu panahnya, atau pilih di daftar Sumbu."
+
+#: fission180/animation_panels.py
+msgid "Pick the components to transform first: click them in the view or in the browser."
+msgstr "Pilih dahulu komponen yang akan ditransformasi: klik di tampilan atau di penjelajah."
+
+#: fission180/animation_panels.py
+#: fission180/move_ui.py
+msgid "Pivot"
+msgstr "Poros"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/measure.py
+#: fission180/move_ui.py
+msgid "Point"
+msgstr "Titik"
+
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Publish Video"
+msgstr "Terbitkan Video"
+
+#: fission180/animation_panels.py
+msgid "Recorded on {name} as an action that ends at the playhead ({time})."
+msgstr "Direkam pada {name} sebagai tindakan yang berakhir pada penanda waktu ({time})."
+
+#: fission180/animation_panels.py
+msgid "Rendering... (Cancel stops it)"
+msgstr "Merender... (Batal menghentikannya)"
+
+#: fission180/animation_panels.py
+#: fission180/qt_words.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+msgid "Save As"
+msgstr "Simpan Sebagai"
+
+#: fission180/animation_panels.py
+msgid "Select components"
+msgstr "Pilih komponen"
+
+#: fission180/animation_panels.py
+msgid "Sequence"
+msgstr "Urutan"
+
+#: fission180/animation_panels.py
+msgid "Sequential Explosion"
+msgstr "Urai Berurutan"
+
+#: fission180/animation_panels.py
+#: fission180/move_ui.py
+msgid "Set Pivot"
+msgstr "Atur Poros"
+
+#: fission180/animation_panels.py
+msgid "Shown until the storyboard ends"
+msgstr "Terlihat sampai storyboard berakhir"
+
+#: fission180/animation_panels.py
+#: fission180/extrude_ui.py
+#: fission180/simulation_nonlinear_core.py
+#: fission180/simulation_time_core.py
+msgid "Start"
+msgstr "Awal"
+
+#: fission180/animation_panels.py
+msgid "Start from end of previous"
+msgstr "Mulai dari akhir sebelumnya"
+
+#: fission180/animation_panels.py
+msgid "Storyboard Type"
+msgstr "Jenis Storyboard"
+
+#: fission180/animation_panels.py
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_sketch_ui.py
+#: fission180/drawing_ui.py
+msgid "Text"
+msgstr "Teks"
+
+#: fission180/animation_panels.py
+msgid "That is not in a component: an animation moves components (in Design: right-click the body > Create Components from Bodies)."
+msgstr "Itu tidak berada dalam komponen: animasi menggerakkan komponen (di Desain: klik kanan bodi > Buat Komponen dari Bodi)."
+
+#: fission180/animation_panels.py
+msgid "The direction the component picked in the list goes (or click one of the six arrows on it in the view)"
+msgstr "Arah gerak komponen yang dipilih dalam daftar (atau klik salah satu dari enam panahnya di tampilan)"
+
+#: fission180/animation_panels.py
+msgid "The distance is 0: type a distance, or move the scale."
+msgstr "Jaraknya 0: ketik jarak, atau geser skalanya."
+
+#: fission180/animation_panels.py
+msgid "The playhead is in the scratch zone: this sets how {name} starts, nothing is recorded as an action."
+msgstr "Penanda waktu berada di zona awal: ini mengatur awal {name}, tidak ada yang direkam sebagai tindakan."
+
+#: fission180/animation_panels.py
+msgid "The video goes on being written; you are told when it is saved."
+msgstr "Video terus ditulis; Anda akan diberi tahu setelah tersimpan."
+
+#: fission180/animation_panels.py
+msgid "The video was not saved: {error}"
+msgstr "Video tidak disimpan: {error}"
+
+#: fission180/animation_panels.py
+msgid "The whole design"
+msgstr "Seluruh desain"
+
+#: fission180/animation_panels.py
+msgid "Then click a point on the model: the manipulator moves there and turns go about it"
+msgstr "Lalu klik titik pada model: manipulator pindah ke sana dan putaran berpusat di titik itu"
+
+#: fission180/animation_panels.py
+msgid "There is nothing to publish yet: no storyboard has an action. Move the playhead past 0 and transform or explode a component first."
+msgstr "Belum ada yang dapat diterbitkan: tidak ada storyboard yang memiliki tindakan. Geser penanda waktu melewati 0 dan transformasi atau urai komponen dahulu."
+
+#: fission180/animation_panels.py
+msgid "To the end"
+msgstr "Sampai akhir"
+
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "Trail Line Visibility"
+msgstr "Visibilitas Garis Jejak"
+
+#: fission180/animation_panels.py
+msgid "Transition"
+msgstr "Transisi"
+
+#: fission180/animation_panels.py
+msgid "Video Resolution"
+msgstr "Resolusi Video"
+
+#: fission180/animation_panels.py
+msgid "Video saved: {path}"
+msgstr "Video disimpan: {path}"
+
+#: fission180/animation_panels.py
+msgid "Video Scope"
+msgstr "Cakupan Video"
+
+#: fission180/animation_panels.py
+msgid "What the callout says"
+msgstr "Isi keterangan"
+
+#: fission180/animation_panels.py
+#: fission180/capture_ui.py
+#: fission180/drawing_templates_ui.py
+#: fission180/electronics_library_panels.py
+msgid "Width"
+msgstr "Lebar"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/insert_ui.py
+#: fission180/move_ui.py
+msgid "X Angle"
+msgstr "Sudut X"
+
+#: fission180/animation_panels.py
+#: fission180/decal_ui.py
+#: fission180/drawing_tools_ui.py
+#: fission180/insert_ui.py
+msgid "X Distance"
+msgstr "Jarak X"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/insert_ui.py
+#: fission180/move_ui.py
+msgid "Y Angle"
+msgstr "Sudut Y"
+
+#: fission180/animation_panels.py
+#: fission180/decal_ui.py
+#: fission180/drawing_tools_ui.py
+#: fission180/insert_ui.py
+msgid "Y Distance"
+msgstr "Jarak Y"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Z Angle"
+msgstr "Sudut Z"
+
+#: fission180/animation_panels.py
+#: fission180/insert_ui.py
+#: fission180/move_ui.py
+#: fission180/parameters.py
+msgid "Z Distance"
+msgstr "Jarak Z"
+
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "{action} of {component}"
+msgstr "{action} pada {component}"
+
+#: fission180/animation_panels.py
+msgid "{body} is not in a component: an animation moves components (in Design: right-click the body > Create Components from Bodies)."
+msgstr "{body} tidak berada dalam komponen: animasi menggerakkan komponen (di Desain: klik kanan bodi > Buat Komponen dari Bodi)."
+
+#: fission180/animation_panels.py
+msgid "{component} is picked (with everything in it). Click the same part again for {inner}, the component inside it."
+msgstr "{component} dipilih (beserta semua isinya). Klik part yang sama lagi untuk {inner}, komponen di dalamnya."
+
+#: fission180/animation_panels.py
+msgid "{name} made."
+msgstr "{name} dibuat."
+
+#: fission180/animation_panels.py
+msgid "{n} action recorded, ending at {time}."
+msgid_plural "{n} actions recorded, ending at {time}."
+msgstr[0] "{n} tindakan direkam, berakhir pada {time}."
+
+#: fission180/animation_panels.py
+#: fission180/component_move_ui.py
+#: fission180/derive_core.py
+#: fission180/electronics_sch_panels.py
+msgid "{n} component"
+msgid_plural "{n} components"
+msgstr[0] "{n} komponen"
+
+#: fission180/animation_panels.py
+msgid "{n} component exploded (scratch zone: the storyboard starts that way)."
+msgid_plural "{n} components exploded (scratch zone: the storyboard starts that way)."
+msgstr[0] "{n} komponen diurai (zona awal: storyboard dimulai dalam keadaan itu)."
+
+#: fission180/animation_panels.py
+msgid "{n} component exploded, ending at {time}."
+msgid_plural "{n} components exploded, ending at {time}."
+msgstr[0] "{n} komponen diurai, berakhir pada {time}."
+
+#: fission180/animation_panels.py
+msgid "{n} component move."
+msgid_plural "{n} components move."
+msgstr[0] "{n} komponen bergerak."
+
+#: fission180/animation_panels.py
+msgid "{n} frame a second"
+msgid_plural "{n} frames a second"
+msgstr[0] "{n} frame per detik"
+
+#: fission180/animation_panels.py
+msgid "{n} move action recorded, ending at {time}."
+msgid_plural "{n} move actions recorded, ending at {time}."
+msgstr[0] "{n} tindakan gerak direkam, berakhir pada {time}."
+
+#: fission180/animation_panels.py
+msgid "{time}, {n} frames, {width} x {height}. {note}"
+msgid_plural "{time}, {n} frames, {width} x {height}. {note}"
+msgstr[0] "{time}, {n} frame, {width} x {height}. {note}"
+
+#: fission180/animation_timeline_ui.py
+msgid "Action copied. Move the playhead, then Ctrl+V."
+msgid_plural "{n} actions copied. Move the playhead, then Ctrl+V."
+msgstr[0] "{n} tindakan disalin. Geser penanda waktu, lalu Ctrl+V."
+
+#: fission180/animation_timeline_ui.py
+msgid "Along the ruler (Ctrl+wheel over it zooms, Shift+wheel moves)"
+msgstr "Sepanjang mistar (Ctrl+roda di atasnya melakukan zoom, Shift+roda menggesernya)"
+
+#: fission180/animation_timeline_ui.py
+msgid "ANIMATION TIMELINE"
+msgstr "LINIMASA ANIMASI"
+
+#: fission180/animation_timeline_ui.py
+msgid "Animation Timeline"
+msgstr "Linimasa Animasi"
+
+#: fission180/animation_timeline_ui.py
+msgid "Callouts"
+msgstr "Keterangan"
+
+#: fission180/animation_timeline_ui.py
+msgid "Change Action Length"
+msgstr "Ubah Durasi Tindakan"
+
+#: fission180/animation_timeline_ui.py
+msgid "Click an action's bar first, then press Ctrl+C."
+msgstr "Klik batang tindakan dahulu, lalu tekan Ctrl+C."
+
+#: fission180/animation_timeline_ui.py
+msgid "Click an action's bar first, then press Del."
+msgstr "Klik batang tindakan dahulu, lalu tekan Del."
+
+#: fission180/animation_timeline_ui.py
+msgid "Copy Actions"
+msgstr "Salin Tindakan"
+
+#: fission180/animation_timeline_ui.py
+#: fission180/browser_core.py
+#: fission180/components_ui.py
+msgid "Create Components from Bodies"
+msgstr "Buat Komponen dari Bodi"
+
+#: fission180/animation_timeline_ui.py
+msgid "Delete Action"
+msgstr "Hapus Tindakan"
+
+#: fission180/animation_timeline_ui.py
+msgid "Delete Actions"
+msgstr "Hapus Tindakan"
+
+#: fission180/animation_timeline_ui.py
+msgid "Delete Actions of This Row"
+msgstr "Hapus Tindakan di Baris Ini"
+
+#: fission180/animation_timeline_ui.py
+msgid "Drag the playhead past 0, then transform or explode components: each change becomes a bar here."
+msgstr "Seret penanda waktu melewati 0, lalu transformasi atau urai komponen: setiap perubahan menjadi batang di sini."
+
+#: fission180/animation_timeline_ui.py
+msgid "Finish the open command first (OK or Cancel), then move the playhead or a bar."
+msgstr "Selesaikan perintah yang terbuka dahulu (OK atau Batal), lalu geser penanda waktu atau batang."
+
+#: fission180/animation_timeline_ui.py
+msgid "Go to the end of the storyboard"
+msgstr "Ke akhir storyboard"
+
+#: fission180/animation_timeline_ui.py
+msgid "Go to the start of the storyboard"
+msgstr "Ke awal storyboard"
+
+#: fission180/animation_timeline_ui.py
+msgid "Loop: play again from the start at the end"
+msgstr "Berulang: setelah akhir, putar lagi dari awal"
+
+#: fission180/animation_timeline_ui.py
+msgid "Move Action"
+msgstr "Pindahkan Tindakan"
+
+#: fission180/animation_timeline_ui.py
+msgid "Move Actions"
+msgstr "Pindahkan Tindakan"
+
+#: fission180/animation_timeline_ui.py
+msgid "Move Actions: {n} action earlier by {time}."
+msgid_plural "Move Actions: {n} actions earlier by {time}."
+msgstr[0] "Pindahkan Tindakan: {n} tindakan {time} lebih awal."
+
+#: fission180/animation_timeline_ui.py
+msgid "Move Actions: {n} action later by {time}."
+msgid_plural "Move Actions: {n} actions later by {time}."
+msgstr[0] "Pindahkan Tindakan: {n} tindakan {time} lebih lambat."
+
+#: fission180/animation_timeline_ui.py
+msgid "Next action"
+msgstr "Tindakan berikutnya"
+
+#: fission180/animation_timeline_ui.py
+msgid "Paste onto {component}"
+msgstr "Tempel ke {component}"
+
+#: fission180/animation_timeline_ui.py
+msgid "Paste Reversed"
+msgstr "Tempel Terbalik"
+
+#: fission180/animation_timeline_ui.py
+msgid "Paste Reversed onto {component}"
+msgstr "Tempel Terbalik ke {component}"
+
+#: fission180/animation_timeline_ui.py
+msgid "Play / pause (Space)"
+msgstr "Putar / jeda (Spasi)"
+
+#: fission180/animation_timeline_ui.py
+msgid "Playback speed (a published video is always real time)"
+msgstr "Kecepatan putar (video yang diterbitkan selalu dalam waktu nyata)"
+
+#: fission180/animation_timeline_ui.py
+msgid "Previous action"
+msgstr "Tindakan sebelumnya"
+
+#: fission180/animation_timeline_ui.py
+msgid "scratch zone"
+msgstr "zona awal"
+
+#: fission180/animation_timeline_ui.py
+msgid "Trail Line"
+msgstr "Garis Jejak"
+
+#: fission180/animation_timeline_ui.py
+msgid "View: off"
+msgstr "Tampilan: nonaktif"
+
+#: fission180/animation_timeline_ui.py
+msgid "View: recording"
+msgstr "Tampilan: merekam"
+
+#: fission180/animation_timeline_ui.py
+msgid "{action}: {when}. Drag to move, drag an end to change its length, double-click to type the times."
+msgstr "{action}: {when}. Seret untuk memindahkan, seret ujungnya untuk mengubah durasinya, klik ganda untuk mengetik waktunya."
+
+#: fission180/animation_timeline_ui.py
+msgid "{copy} is a copy of {name}."
+msgstr "{copy} adalah salinan dari {name}."
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} copied: right-click a storyboard's tab > Paste."
+msgstr "{name} disalin: klik kanan tab storyboard > Tempel."
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} deleted (Ctrl+Z brings it back)."
+msgstr "{name} dihapus (Ctrl+Z mengembalikannya)."
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} has no actions to reverse yet."
+msgstr "{name} belum memiliki tindakan untuk dibalik."
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} is still empty: record something on it first (it is made in the design with its first action)."
+msgstr "{name} masih kosong: rekam sesuatu di dalamnya dahulu (storyboard dibuat di desain bersama tindakan pertamanya)."
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} is still empty: there is nothing to copy."
+msgstr "{name} masih kosong: tidak ada yang dapat disalin."
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} now plays backwards."
+msgstr "{name} sekarang diputar mundur."
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} pasted."
+msgstr "{name} ditempel."
+
+#: fission180/animation_timeline_ui.py
+msgid "{n} action deleted."
+msgid_plural "{n} actions deleted."
+msgstr[0] "{n} tindakan dihapus."
+
+#: fission180/animation_timeline_ui.py
+msgid "{n} action pasted at {time}."
+msgid_plural "{n} actions pasted at {time}."
+msgstr[0] "{n} tindakan ditempel pada {time}."
+
+#: fission180/animation_timeline_ui.py
+msgid "{n} action pasted reversed at {time}."
+msgid_plural "{n} actions pasted reversed at {time}."
+msgstr[0] "{n} tindakan ditempel terbalik pada {time}."
+
+#: fission180/animation_timeline_ui.py
+msgid "{n} action takes {percent} % of the time it took."
+msgid_plural "{n} actions take {percent} % of the time they took."
+msgstr[0] "{n} tindakan berlangsung {percent}% dari durasi sebelumnya."
+
+#: fission180/animation_timeline_ui.py
+msgid "{start} to the end"
+msgstr "{start} sampai akhir"
+
+#: fission180/animation_timeline_ui.py
+msgid "{start} to {end}"
+msgstr "{start} sampai {end}"
+
+#: fission180/animation_ui.py
+msgid "A text note pinned to a point of a component, shown from the playhead on"
+msgstr "Catatan teks yang disematkan ke titik pada komponen, terlihat mulai dari penanda waktu"
+
+#: fission180/animation_ui.py
+msgid "Add a storyboard: a clean one, or one that starts where the previous one ends"
+msgstr "Tambahkan storyboard: yang bersih, atau yang dimulai dari akhir storyboard sebelumnya"
+
+#: fission180/animation_ui.py
+#: fission180/ribbon_ui.py
+msgid "Animation"
+msgstr "Animasi"
+
+#: fission180/animation_ui.py
+msgid "In the headset your head is the view, so nothing of it is recorded: View actions are made in Fission's window on a PC."
+msgstr "Di headset, kepala Anda adalah tampilannya, jadi gerakannya tidak direkam: tindakan Tampilan dibuat di jendela Fission pada PC."
+
+#: fission180/animation_ui.py
+msgid "In the scratch zone: the storyboard starts with that shown / hidden."
+msgstr "Di zona awal: storyboard dimulai dengan objek itu ditampilkan / disembunyikan."
+
+#: fission180/animation_ui.py
+msgid "Its button is on the animation's timeline: X on the left controller."
+msgstr "Tombolnya ada di linimasa animasi: X di kontroler kiri."
+
+#: fission180/animation_ui.py
+msgid "Move or turn components; past the scratch zone it is recorded at the playhead"
+msgstr "Pindahkan atau putar komponen; setelah zona awal, gerakan direkam pada penanda waktu"
+
+#: fission180/animation_ui.py
+msgid "Move the components apart, and the parts of every subassembly too"
+msgstr "Pisahkan komponen, termasuk part setiap subrakitan"
+
+#: fission180/animation_ui.py
+msgid "Move the components of the selected assembly apart (subassemblies stay whole)"
+msgstr "Pisahkan komponen rakitan yang dipilih (subrakitan tetap utuh)"
+
+#: fission180/animation_ui.py
+msgid "Nothing more of the animation to undo. The next step back is the design's (\"{step}\"): go to the Design workspace to undo it."
+msgstr "Tidak ada lagi dari animasi yang dapat diurungkan. Langkah mundur berikutnya milik desain (\"{step}\"): buka ruang kerja Desain untuk mengurungkannya."
+
+#: fission180/animation_ui.py
+msgid "Nothing to change: already that way at this time."
+msgstr "Tidak ada yang perlu diubah: keadaannya sudah begitu pada waktu ini."
+
+#: fission180/animation_ui.py
+msgid "On: view changes are recorded as View actions. Off: nothing of the view is recorded"
+msgstr "Aktif: perubahan tampilan direkam sebagai tindakan Tampilan. Nonaktif: perubahan tampilan tidak direkam"
+
+#: fission180/animation_ui.py
+msgid "Open a design first: the Animation workspace works on a design."
+msgstr "Buka desain dahulu: ruang kerja Animasi bekerja pada desain."
+
+#: fission180/animation_ui.py
+msgid "Pick components and the axis each explodes along"
+msgstr "Pilih komponen dan sumbu arah urai masing-masing"
+
+#: fission180/animation_ui.py
+msgid "Play Storyboard"
+msgstr "Putar Storyboard"
+
+#: fission180/animation_ui.py
+msgid "Play the storyboard from the playhead, or pause it"
+msgstr "Putar storyboard dari penanda waktu, atau jeda"
+
+#: fission180/animation_ui.py
+msgid "Save the storyboard (or all of them) as a video file"
+msgstr "Simpan storyboard (atau semuanya) sebagai berkas video"
+
+#: fission180/animation_ui.py
+msgid "Select the components to send home first (click them in the view or in the browser), then Restore Home."
+msgstr "Pilih dahulu komponen yang akan dikembalikan ke posisi awal (klik di tampilan atau di penjelajah), lalu Pulihkan Posisi Awal."
+
+#: fission180/animation_ui.py
+msgid "Select the components to show or hide first (click them in the view or in the browser), then Show/Hide."
+msgstr "Pilih dahulu komponen yang akan ditampilkan atau disembunyikan (klik di tampilan atau di penjelajah), lalu Tampilkan/Sembunyikan."
+
+#: fission180/animation_ui.py
+msgid "Send the selected components back to where the design has them"
+msgstr "Kembalikan komponen yang dipilih ke tempatnya dalam desain"
+
+#: fission180/animation_ui.py
+msgid "Show or hide the selected components at the playhead"
+msgstr "Tampilkan atau sembunyikan komponen yang dipilih pada penanda waktu"
+
+#: fission180/animation_ui.py
+msgid "Switch to the Animation workspace: exploded views and assembly animations"
+msgstr "Beralih ke ruang kerja Animasi: tampilan terurai dan animasi rakitan"
+
+#: fission180/animation_ui.py
+msgid "There is nothing to play yet: move the playhead past 0 and transform or explode a component."
+msgstr "Belum ada yang dapat diputar: geser penanda waktu melewati 0 dan transformasi atau urai komponen."
+
+#: fission180/animation_ui.py
+msgid "View is off: orbit, pan and zoom freely, nothing is recorded."
+msgstr "Tampilan nonaktif: orbit, geser, dan zoom dengan bebas, tidak ada yang direkam."
+
+#: fission180/animation_ui.py
+msgid "View is on: changes of the view are recorded as View actions (past the scratch zone)."
+msgstr "Tampilan aktif: perubahan tampilan direkam sebagai tindakan Tampilan (setelah zona awal)."
+
+#: fission180/animation_ui.py
+msgid "X on the left controller shows the animation's timeline: Play, the playhead and the storyboards."
+msgstr "X di kontroler kiri menampilkan linimasa animasi: Putar, penanda waktu, dan storyboard."
+
+#: fission180/animation_ui.py
+msgid "{components} back home (in the scratch zone: the storyboard starts that way)."
+msgstr "{components} kembali ke posisi awal (di zona awal: storyboard dimulai dalam keadaan itu)."
+
+#: fission180/animation_ui.py
+msgid "{components} back home."
+msgstr "{components} kembali ke posisi awal."
+
+#: fission180/animation_ui.py
+msgid "{n} action of deleted components left out (Undo the deletion to get them back; the next change drops them for good)."
+msgid_plural "{n} actions of deleted components left out (Undo the deletion to get them back; the next change drops them for good)."
+msgstr[0] "{n} tindakan dari komponen yang dihapus tidak disertakan (Urungkan penghapusannya untuk mengembalikannya; perubahan berikutnya membuangnya secara permanen)."
+
+#: fission180/animation_ui.py
+msgid "{n} component made: select it and animate."
+msgid_plural "{n} components made: select them and animate."
+msgstr[0] "{n} komponen dibuat: pilih dan animasikan."
+
+#: fission180/animation_ui.py
+msgid "{n} visibility action at {time}."
+msgid_plural "{n} visibility actions at {time}."
+msgstr[0] "{n} tindakan visibilitas pada {time}."
+
+#: fission180/animation_video.py
+msgid "A folder of numbered pictures"
+msgstr "Folder berisi gambar bernomor"
+
+#: fission180/animation_video.py
+msgid "A video is being published already: wait for it or cancel it."
+msgstr "Sebuah video sedang diterbitkan: tunggu sampai selesai atau batalkan."
+
+#: fission180/animation_video.py
+msgid "An MP4 can be at most {width} x {height} pixels (larger ones do not play in Windows' players): make it smaller, or choose AVI or PNG."
+msgstr "MP4 paling besar {width} x {height} piksel (yang lebih besar tidak dapat diputar di pemutar bawaan Windows): perkecil, atau pilih AVI atau PNG."
+
+#: fission180/animation_video.py
+msgid "AVI video (Motion JPEG)"
+msgstr "Video AVI (Motion JPEG)"
+
+#: fission180/animation_video.py
+msgid "Choose a file type."
+msgstr "Pilih jenis berkas."
+
+#: fission180/animation_video.py
+msgid "Choose AVI instead."
+msgstr "Pilih AVI sebagai gantinya."
+
+#: fission180/animation_video.py
+msgid "Choose between 1 and 120 frames a second."
+msgstr "Pilih antara 1 dan 120 frame per detik."
+
+#: fission180/animation_video.py
+msgid "could not start"
+msgstr "tidak dapat dimulai"
+
+#: fission180/animation_video.py
+msgid "Fission 180 writes the video itself: MP4 (H.264) and AVI need nothing installed."
+msgstr "Fission 180 menulis videonya sendiri: MP4 (H.264) dan AVI tidak memerlukan instalasi apa pun."
+
+#: fission180/animation_video.py
+msgid "frame {number} could not be made a JPEG"
+msgstr "frame {number} tidak dapat dijadikan JPEG"
+
+#: fission180/animation_video.py
+msgid "frame {number} could not be written"
+msgstr "frame {number} tidak dapat ditulis"
+
+#: fission180/animation_video.py
+msgid "MP4 needs the numpy module of FreeCAD's Python, which is missing here ({error})."
+msgstr "MP4 memerlukan modul numpy dari Python milik FreeCAD, yang tidak ada di sini ({error})."
+
+#: fission180/animation_video.py
+msgid "MP4 video (H.264)"
+msgstr "Video MP4 (H.264)"
+
+#: fission180/animation_video.py
+msgid "no view"
+msgstr "tidak ada tampilan"
+
+#: fission180/animation_video.py
+msgid "PNG images (one per frame)"
+msgstr "Gambar PNG (satu per frame)"
+
+#: fission180/animation_video.py
+msgid "Publishing a video needs the program's window: it renders the 3D view."
+msgstr "Menerbitkan video memerlukan jendela program: video dirender dari tampilan 3D."
+
+#: fission180/animation_video.py
+msgid "Say where to save the video (Save As)."
+msgstr "Tentukan tempat menyimpan video (Simpan Sebagai)."
+
+#: fission180/animation_video.py
+msgid "That folder cannot be written to: choose another place to save the video."
+msgstr "Folder itu tidak dapat ditulisi: pilih tempat lain untuk menyimpan video."
+
+#: fission180/animation_video.py
+msgid "the 3D view gave no picture for frame {number}"
+msgstr "tampilan 3D tidak memberikan gambar untuk frame {number}"
+
+#: fission180/animation_video.py
+msgid "the design was closed"
+msgstr "desain ditutup"
+
+#: fission180/animation_video.py
+#: fission180/render_canvas.py
+#: fission180/render_panels.py
+msgid "The design's 3D view is not open."
+msgstr "Tampilan 3D desain ini tidak terbuka."
+
+#: fission180/animation_video.py
+msgid "The disk is full: free some space, or save the video in another place, and try again. Nothing was saved."
+msgstr "Disk penuh: kosongkan sebagian ruang, atau simpan video di tempat lain, lalu coba lagi. Tidak ada yang disimpan."
+
+#: fission180/animation_video.py
+#: fission180/render.py
+#: fission180/render_turntable.py
+msgid "The folder \"{folder}\" cannot be written to."
+msgstr "Folder \"{folder}\" tidak dapat ditulisi."
+
+#: fission180/animation_video.py
+#: fission180/render.py
+#: fission180/render_turntable.py
+msgid "The folder \"{folder}\" does not exist."
+msgstr "Folder \"{folder}\" tidak ada."
+
+#: fission180/animation_video.py
+msgid "The video could not be written ({reason}). Nothing was saved."
+msgstr "Video tidak dapat ditulis ({reason}). Tidak ada yang disimpan."
+
+#: fission180/animation_video.py
+msgid "The video could not be written: {error}"
+msgstr "Video tidak dapat ditulis: {error}"
+
+#: fission180/animation_video.py
+msgid "The video's size must be between 16 and 8192 pixels a side."
+msgstr "Ukuran video harus antara 16 dan 8192 piksel per sisi."
+
+#: fission180/animation_video.py
+msgid "There is nothing to publish: the storyboard has no action yet. Move the playhead past 0 and transform or explode a component first."
+msgstr "Tidak ada yang dapat diterbitkan: storyboard belum memiliki tindakan. Geser penanda waktu melewati 0 dan transformasi atau urai komponen dahulu."
+
+#: fission180/animation_video.py
+msgid "Written by Fission 180 itself, nothing to install: plays in Windows' Media Player and Photos, phones, browsers and VLC (at most {width} x {height} pixels)"
+msgstr "Ditulis oleh Fission 180 sendiri, tanpa instalasi apa pun: dapat diputar di Media Player dan Photos milik Windows, ponsel, peramban, dan VLC (paling besar {width} x {height} piksel)"
+
+#: fission180/animation_video.py
+msgid "Written by Fission 180 itself: plays in VLC, mpv and Windows' players"
+msgstr "Ditulis oleh Fission 180 sendiri: dapat diputar di VLC, mpv, dan pemutar bawaan Windows"
+
+#: fission180/animation_video_core.py
+msgid "A frame is not a JPEG picture."
+msgstr "Ada frame yang bukan gambar JPEG."
+
+#: fission180/animation_video_core.py
+msgid "A video needs a width and a height."
+msgstr "Video memerlukan lebar dan tinggi."
+
+#: fission180/animation_video_core.py
+#: fission180/mp4_h264_core.py
+msgid "A video needs at least one frame a second."
+msgstr "Video memerlukan setidaknya satu frame per detik."
+
+#: fission180/animation_video_core.py
+#: fission180/mp4_h264_core.py
+msgid "The video is already finished."
+msgstr "Video sudah selesai."
+
+#: fission180/animation_video_core.py
+msgid "{path} is not an AVI file."
+msgstr "{path} bukan berkas AVI."
+
+#: fission180/component_colors_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_ui.py
+msgid "Component Color Swatch"
+msgstr "Contoh Warna Komponen"
+
+#: fission180/component_colors_ui.py
+msgid "Component Color Swatch is on. This design has no components yet: the colour marks show in the browser and the timeline once it has one (ASSEMBLE > New Component)."
+msgstr "Contoh Warna Komponen aktif. Desain ini belum memiliki komponen: tanda warna muncul di penjelajah dan linimasa setelah ada komponen (RAKIT > Komponen Baru)."
+
+#: fission180/component_colors_ui.py
+msgid "Component colours are off. Turn on INSPECT > Display Component Colors (Shift+N) or Component Color Swatch first."
+msgstr "Warna komponen nonaktif. Aktifkan PERIKSA > Tampilkan Warna Komponen (Shift+N) atau Contoh Warna Komponen dahulu."
+
+#: fission180/component_colors_ui.py
+#: fission180/ribbon_config.py
+msgid "Display Component Colors"
+msgstr "Tampilkan Warna Komponen"
+
+#: fission180/component_colors_ui.py
+msgid "Draw every component in a colour of its own (again: back to normal)"
+msgstr "Gambar setiap komponen dengan warnanya sendiri (sekali lagi: kembali ke normal)"
+
+#: fission180/component_colors_ui.py
+msgid "Give the selected component the next colour"
+msgstr "Beri komponen yang dipilih warna berikutnya"
+
+#: fission180/component_colors_ui.py
+msgid "Mark each component's colour on its browser row and its timeline steps (again: hide the marks)"
+msgstr "Tandai warna setiap komponen pada barisnya di penjelajah dan pada langkahnya di linimasa (sekali lagi: sembunyikan tandanya)"
+
+#: fission180/component_colors_ui.py
+msgid "Right-click a component in the browser and choose Cycle Component Color."
+msgstr "Klik kanan komponen di penjelajah dan pilih Ganti Warna Komponen Bergiliran."
+
+#: fission180/component_move.py
+msgid "Pick a component."
+msgstr "Pilih komponen."
+
+#: fission180/component_move.py
+#: fission180/component_move_ui.py
+msgid "Select the components to move."
+msgstr "Pilih komponen yang akan dipindahkan."
+
+#: fission180/component_move.py
+msgid "{part} is a copy placed by {pattern}: edit the pattern to move it, or move the original."
+msgstr "{part} adalah salinan yang ditempatkan oleh {pattern}: edit polanya untuk memindahkannya, atau pindahkan aslinya."
+
+#: fission180/component_move.py
+msgid "{part} is part of {copy}, which a pattern places: move it in the original (every copy follows)."
+msgstr "{part} adalah bagian dari {copy}, yang ditempatkan oleh sebuah pola: pindahkan di aslinya (setiap salinan mengikuti)."
+
+#: fission180/component_move.py
+msgid "{part} is part of {copy}, which a pattern places: move {original} in the original (every copy follows)."
+msgstr "{part} adalah bagian dari {copy}, yang ditempatkan oleh sebuah pola: pindahkan {original} di aslinya (setiap salinan mengikuti)."
+
+#: fission180/component_move.py
+msgid "{part} is part of {linked}, which is linked to another design: move {linked} as a whole, or open that design to move it there."
+msgstr "{part} adalah bagian dari {linked}, yang tertaut ke desain lain: pindahkan {linked} secara utuh, atau buka desain itu untuk memindahkannya di sana."
+
+#: fission180/component_move_ui.py
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+msgid "Capture Position"
+msgstr "Rekam Posisi"
+
+#: fission180/component_move_ui.py
+#: fission180/move_ui.py
+msgid "Pick a point: a corner, an edge or a round edge's centre."
+msgstr "Pilih titik: titik sudut, tepi, atau pusat tepi bundar."
+
+#: fission180/component_move_ui.py
+#: fission180/move_ui.py
+msgid "Pick an axis: an origin axis, a straight edge or a round edge or face."
+msgstr "Pilih sumbu: sumbu titik asal, tepi lurus, atau tepi atau muka bundar."
+
+#: fission180/component_move_ui.py
+msgid "Record the move in the timeline (a Move step you can edit and roll back); off, the component just stands where you put it"
+msgstr "Rekam pemindahan di linimasa (langkah Pindahkan yang dapat diedit dan dimundurkan); jika nonaktif, komponen hanya berada di tempat Anda meletakkannya"
+
+#: fission180/component_move_ui.py
+msgid "That body is in no component. Pick a component, or set Move Object to Bodies to move the body."
+msgstr "Bodi itu tidak berada dalam komponen. Pilih komponen, atau atur Pindahkan Objek ke Bodi untuk memindahkan bodinya."
+
+#: fission180/component_move_ui.py
+msgid "{step} cancelled: the copy was removed."
+msgstr "{step} dibatalkan: salinannya dibuang."
+
+#: fission180/component_pattern.py
+msgid "A pattern of components can be rectangular, circular or on a path."
+msgstr "Pola komponen dapat berupa persegi, melingkar, atau pada lintasan."
+
+#: fission180/component_pattern.py
+msgid "Select one component: each component gets its own mirror."
+msgstr "Pilih satu komponen: setiap komponen mendapat cerminannya sendiri."
+
+#: fission180/component_pattern.py
+msgid "Select one component: each component gets its own pattern."
+msgstr "Pilih satu komponen: setiap komponen mendapat polanya sendiri."
+
+#: fission180/component_pattern.py
+msgid "Select the component to mirror."
+msgstr "Pilih komponen yang akan dicerminkan."
+
+#: fission180/component_pattern.py
+msgid "Select the component to pattern."
+msgstr "Pilih komponen yang akan dibuat polanya."
+
+#: fission180/component_pattern.py
+#: fission180/pattern.py
+msgid "Select the mirror plane: a plane or a flat face."
+msgstr "Pilih bidang cermin: sebuah bidang atau muka datar."
+
+#: fission180/component_pattern.py
+msgid "The component it repeated was deleted; its copies stay as they are. Delete this step, or undo the delete."
+msgstr "Komponen yang diulangnya telah dihapus; salinannya tetap seperti adanya. Hapus langkah ini, atau urungkan penghapusan itu."
+
+#: fission180/component_pattern.py
+msgid "{component} has no body to repeat yet."
+msgstr "{component} belum memiliki bodi untuk diulang."
+
+#: fission180/component_pattern.py
+msgid "{part} is a copy of {original}: pattern the original component."
+msgstr "{part} adalah salinan dari {original}: buat pola dari komponen aslinya."
+
+#: fission180/component_pattern.py
+msgid "{part} is part of a copy: mirror the original's {original}."
+msgstr "{part} adalah bagian dari sebuah salinan: cerminkan {original} milik aslinya."
+
+#: fission180/component_pattern.py
+msgid "{part} is part of a copy: pattern the original's {original}."
+msgstr "{part} adalah bagian dari sebuah salinan: buat pola dari {original} milik aslinya."
+
+#: fission180/component_pattern.py
+msgid "{part} is part of {linked}, which is linked to another design: mirror the whole {linked}."
+msgstr "{part} adalah bagian dari {linked}, yang tertaut ke desain lain: cerminkan {linked} secara utuh."
+
+#: fission180/component_pattern.py
+msgid "{part} is part of {linked}, which is linked to another design: pattern the whole {linked}."
+msgstr "{part} adalah bagian dari {linked}, yang tertaut ke desain lain: buat pola dari {linked} secara utuh."
+
+#: fission180/components.py
+msgid "Delete {component}"
+msgstr "Hapus {component}"
+
+#: fission180/components.py
+msgid "it is a copy that follows {body} itself, so {body} cannot follow it back; use the original"
+msgstr "ini adalah salinan yang mengikuti {body}, jadi {body} tidak dapat balik mengikutinya; gunakan aslinya"
+
+#: fission180/components.py
+msgid "step"
+msgstr "langkah"
+
+#: fission180/components.py
+msgid "The new body {body} is in the design, beside the body it was made from (not in the active component {active})."
+msgstr "Bodi baru {body} berada di desain, di samping bodi asalnya (bukan di komponen aktif {active})."
+
+#: fission180/components.py
+msgid "The new body {body} is in {component}, beside the body it was made from (not in the active component {active})."
+msgstr "Bodi baru {body} berada di {component}, di samping bodi asalnya (bukan di komponen aktif {active})."
+
+#: fission180/components.py
+msgid "{body} is in the design, not in the active component {active}: the {step} changes it there."
+msgstr "{body} berada di desain, bukan di komponen aktif {active}: {step} mengubahnya di sana."
+
+#: fission180/components.py
+msgid "{body} is in {component}, not in the active component {active}: the {step} changes it there."
+msgstr "{body} berada di {component}, bukan di komponen aktif {active}: {step} mengubahnya di sana."
+
+#: fission180/components.py
+msgid "{component} cannot go into itself: pick another component."
+msgstr "{component} tidak dapat dimasukkan ke dalam dirinya sendiri: pilih komponen lain."
+
+#: fission180/components.py
+msgid "{component} is a linked copy: what is in it follows the original. Do this on the original, or use Paste New for a copy of its own."
+msgstr "{component} adalah salinan tertaut: isinya mengikuti aslinya. Lakukan ini pada aslinya, atau gunakan Tempel Baru untuk salinan yang berdiri sendiri."
+
+#: fission180/components.py
+msgid "{component} is a linked copy: what is in it follows the original. Paste into the original."
+msgstr "{component} adalah salinan tertaut: isinya mengikuti aslinya. Tempel ke aslinya."
+
+#: fission180/components.py
+msgid "{component} is edited in place: what is in it belongs to its own design, so {part} cannot go in or out."
+msgstr "{component} diedit di tempat: isinya milik desainnya sendiri, jadi {part} tidak dapat dimasukkan atau dikeluarkan."
+
+#: fission180/components.py
+#: fission180/components_ui.py
+msgid "{design} (root)"
+msgstr "{design} (akar)"
+
+#: fission180/components.py
+msgid "{part} has a copy of {component} in it, or takes a shape from it, so it cannot go into it."
+msgstr "{part} berisi salinan {component}, atau mengambil bentuk darinya, jadi tidak dapat dimasukkan ke dalamnya."
+
+#: fission180/components_ui.py
+msgid "Activate Component"
+msgstr "Aktifkan Komponen"
+
+#: fission180/components_ui.py
+msgid "Click the bodies (in the window or the browser)."
+msgstr "Klik bodi (di jendela atau penjelajah)."
+
+#: fission180/components_ui.py
+msgid "Create a component: a container for bodies, sketches and more components"
+msgstr "Buat komponen: wadah untuk bodi, sketsa, dan komponen lain"
+
+#: fission180/components_ui.py
+msgid "Delete {components}"
+msgstr "Hapus {components}"
+
+#: fission180/components_ui.py
+msgid "External"
+msgstr "Eksternal"
+
+#: fission180/components_ui.py
+msgid "External: a component saved as a design of its own that this design refers to. Not built: Fission 180 keeps one design per file. Make the component Internal; to use a part in several designs, save it as a design of its own and bring it in with INSERT > Insert into Current Design (it comes in linked; Break Link to change it here)."
+msgstr "Eksternal: komponen yang disimpan sebagai desain tersendiri dan dirujuk oleh desain ini. Belum tersedia: Fission 180 menyimpan satu desain per berkas. Jadikan komponen Internal; untuk memakai part di beberapa desain, simpan sebagai desain tersendiri dan masukkan dengan SISIPKAN > Sisipkan ke Desain Saat Ini (part masuk dalam keadaan tertaut; Putuskan Tautan untuk mengubahnya di sini)."
+
+#: fission180/components_ui.py
+msgid "From Bodies"
+msgstr "Dari Bodi"
+
+#: fission180/components_ui.py
+msgid "Internal"
+msgstr "Internal"
+
+#: fission180/components_ui.py
+msgid "Into"
+msgstr "Tujuan"
+
+#: fission180/components_ui.py
+msgid "Make the selected component the active one (new work goes there)"
+msgstr "Jadikan komponen yang dipilih sebagai komponen aktif (pekerjaan baru masuk ke sana)"
+
+#: fission180/components_ui.py
+msgid "Move the selected bodies or components into another component"
+msgstr "Pindahkan bodi atau komponen yang dipilih ke komponen lain"
+
+#: fission180/components_ui.py
+msgid "Move to the root"
+msgstr "Pindahkan ke akar"
+
+#: fission180/components_ui.py
+msgid "Move to {component}"
+msgstr "Pindahkan ke {component}"
+
+#: fission180/components_ui.py
+msgid "Moving"
+msgstr "Yang Dipindahkan"
+
+#: fission180/components_ui.py
+msgid "Parent"
+msgstr "Induk"
+
+#: fission180/components_ui.py
+msgid "Pick one or more bodies first (in the browser or the window)."
+msgstr "Pilih dahulu satu bodi atau lebih (di penjelajah atau jendela)."
+
+#: fission180/components_ui.py
+msgid "Put each selected body into a component of its own"
+msgstr "Masukkan setiap bodi yang dipilih ke komponennya sendiri"
+
+#: fission180/components_ui.py
+#: fission180/fillet_ui.py
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Rule"
+msgstr "Aturan"
+
+#: fission180/components_ui.py
+msgid "Saved"
+msgstr "Disimpan"
+
+#: fission180/components_ui.py
+msgid "Select a body or a component to isolate it."
+msgstr "Pilih bodi atau komponen untuk mengisolasinya."
+
+#: fission180/components_ui.py
+msgid "Select a component (or a body in it) to activate it."
+msgstr "Pilih komponen (atau bodi di dalamnya) untuk mengaktifkannya."
+
+#: fission180/components_ui.py
+msgid "Select the bodies or components to move first."
+msgstr "Pilih dahulu bodi atau komponen yang akan dipindahkan."
+
+#: fission180/components_ui.py
+#: fission180/sheetmetal_bend_panel.py
+#: fission180/unfold_panel.py
+msgid "Sheet Metal"
+msgstr "Pelat Logam"
+
+#: fission180/components_ui.py
+msgid "Show again what Isolate hid"
+msgstr "Tampilkan kembali yang disembunyikan Isolasi"
+
+#: fission180/components_ui.py
+msgid "Show only the selected body or component"
+msgstr "Tampilkan hanya bodi atau komponen yang dipilih"
+
+#: fission180/components_ui.py
+#: fission180/generative_core.py
+#: fission180/generative_panels.py
+#: fission180/touchpad_core.py
+msgid "Standard"
+msgstr "Standar"
+
+#: fission180/components_ui.py
+msgid "The component is kept inside this design."
+msgstr "Komponen disimpan di dalam desain ini."
+
+#: fission180/components_ui.py
+msgid "{n} body will move into the new component: {names}. Click a body to add or drop it."
+msgid_plural "{n} bodies will move into the new component: {names}. Click a body to add or drop it."
+msgstr[0] "{n} bodi akan pindah ke komponen baru: {names}. Klik bodi untuk menambah atau melepasnya."
+
+#: fission180/components_ui.py
+msgid "⚠ Click at least one body, or untick From Bodies."
+msgstr "⚠ Klik setidaknya satu bodi, atau hapus centang Dari Bodi."
+
+#: fission180/components_ui.py
+msgid "⚠ There is no component to move this into."
+msgstr "⚠ Tidak ada komponen tujuan untuk pemindahan ini."
+
+#: fission180/components_ui.py
+msgid "⚠ Type a name for the component."
+msgstr "⚠ Ketik nama untuk komponen."
+
+#: fission180/hardware.py
+#: fission180/versions_ui.py
+msgid "Delete {name}"
+msgstr "Hapus {name}"
+
+#: fission180/hardware.py
+msgid "No face of {body} there to make the hole in."
+msgstr "Tidak ada muka {body} di sana untuk membuat lubang."
+
+#: fission180/hardware.py
+msgid "The face it was placed on is gone. Click a new place."
+msgstr "Muka tempatnya diletakkan sudah tidak ada. Klik tempat baru."
+
+#: fission180/hardware.py
+msgid "There is no flat face here to make the hole in. Untick Make the hole too, or click a flat face."
+msgstr "Tidak ada muka datar di sini untuk membuat lubang. Hapus centang \"Buat lubangnya juga\", atau klik muka datar."
+
+#: fission180/hardware.py
+msgid "{body} has no solid to make the hole in."
+msgstr "{body} tidak memiliki solid untuk membuat lubang."
+
+#: fission180/hardware_catalog.py
+msgid "A web address has no spaces."
+msgstr "Alamat web tidak memiliki spasi."
+
+#: fission180/hardware_catalog.py
+msgid "Give the supplier's web address (https://...)."
+msgstr "Berikan alamat web pemasok (https://...)."
+
+#: fission180/hardware_catalog.py
+msgid "Only a web address (https://...) can be opened."
+msgstr "Hanya alamat web (https://...) yang dapat dibuka."
+
+#: fission180/hardware_catalog.py
+msgid "The catalogue is the supplier's own website: find the part there, download its 3D model as STEP, then insert the file here."
+msgstr "Katalognya adalah situs web milik pemasok sendiri: temukan part di sana, unduh model 3D-nya sebagai STEP, lalu sisipkan berkasnya di sini."
+
+#: fission180/hardware_catalog.py
+msgid "{count} h ago"
+msgstr "{count} jam yang lalu"
+
+#: fission180/hardware_catalog.py
+msgid "{count} min ago"
+msgstr "{count} menit yang lalu"
+
+#: fission180/hardware_catalog_ui.py
+msgid "A part from a supplier's online catalogue (McMaster-Carr and others): open the supplier's website in your web browser, download the part as STEP, and insert the downloaded file as a component"
+msgstr "Part dari katalog daring pemasok (McMaster-Carr dan lainnya): buka situs web pemasok di peramban web Anda, unduh part sebagai STEP, dan sisipkan berkas unduhannya sebagai komponen"
+
+#: fission180/hardware_catalog_ui.py
+msgid "A part number or what you look for (optional)"
+msgstr "Nomor part atau yang Anda cari (opsional)"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Add a supplier of your own: type its name and web address below"
+msgstr "Tambahkan pemasok Anda sendiri: ketik nama dan alamat webnya di bawah"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Downloaded file"
+msgstr "Berkas yang diunduh"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Insert Catalogue Part"
+msgstr "Sisipkan Part Katalog"
+
+#: fission180/hardware_catalog_ui.py
+#: fission180/ribbon_config.py
+msgid "Insert Catalogue Part..."
+msgstr "Sisipkan Part Katalog..."
+
+#: fission180/hardware_catalog_ui.py
+msgid "Insert the file I downloaded"
+msgstr "Sisipkan berkas yang saya unduh"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Inserted {part}."
+msgstr "{part} disisipkan."
+
+#: fission180/hardware_catalog_ui.py
+msgid "Inserted, but not kept in My Library: {error}"
+msgstr "Disisipkan, tetapi tidak disimpan di Pustaka Saya: {error}"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Keep in My Library"
+msgstr "Simpan di Pustaka Saya"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Looking in {folder}"
+msgstr "Mencari di {folder}"
+
+#: fission180/hardware_catalog_ui.py
+msgid "No STEP or IGES file in {folder} yet."
+msgstr "Belum ada berkas STEP atau IGES di {folder}."
+
+#: fission180/hardware_catalog_ui.py
+msgid "Open in my web browser"
+msgstr "Buka di peramban web saya"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Opened {address} in your web browser. Download the part as STEP; it shows up here."
+msgstr "{address} dibuka di peramban web Anda. Unduh part sebagai STEP; berkasnya akan muncul di sini."
+
+#: fission180/hardware_catalog_ui.py
+msgid "Take this supplier off the list"
+msgstr "Keluarkan pemasok ini dari daftar"
+
+#: fission180/hardware_catalog_ui.py
+msgid "The part is there for your other designs too: INSERT > My Library"
+msgstr "Part juga tersedia untuk desain Anda yang lain: SISIPKAN > Pustaka Saya"
+
+#: fission180/hardware_catalog_ui.py
+msgid "The supplier's name"
+msgstr "Nama pemasok"
+
+#: fission180/hardware_catalog_ui.py
+msgid "The supplier's web address. Put {} where a part number or search words go"
+msgstr "Alamat web pemasok. Tulis {} di tempat nomor part atau kata pencarian"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Type the new supplier's name and web address, then + again."
+msgstr "Ketik nama dan alamat web pemasok baru, lalu klik + lagi."
+
+#: fission180/hardware_catalog_ui.py
+msgid "Where in My Library: choose one or type a new one"
+msgstr "Tempatnya di Pustaka Saya: pilih yang ada atau ketik yang baru"
+
+#: fission180/hardware_catalog_ui.py
+msgid "{file} could not be inserted: {error}"
+msgstr "{file} tidak dapat disisipkan: {error}"
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ Give the new supplier a name."
+msgstr "⚠ Beri nama pemasok baru."
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ No downloaded file yet. In the supplier's page download the part's 3D model as STEP, then pick it here (or Browse)."
+msgstr "⚠ Belum ada berkas yang diunduh. Di halaman pemasok, unduh model 3D part sebagai STEP, lalu pilih di sini (atau Telusuri)."
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ Pick a STEP or IGES file (.step, .stp, .iges, .igs)."
+msgstr "⚠ Pilih berkas STEP atau IGES (.step, .stp, .iges, .igs)."
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ The last supplier stays: change its address instead."
+msgstr "⚠ Pemasok terakhir harus tetap ada: ubah saja alamatnya."
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ The web browser could not be started. Open {address} yourself."
+msgstr "⚠ Peramban web tidak dapat dijalankan. Buka sendiri {address}."
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ There is already a supplier called {name}."
+msgstr "⚠ Sudah ada pemasok bernama {name}."
+
+#: fission180/hardware_core.py
+msgid "A countersunk head sits in its countersink: no washer goes under it. Put the washer at the end (On the screw: At the end)."
+msgstr "Kepala benam masuk ke dalam countersink-nya: tidak ada ring di bawahnya. Pasang ring di ujung (Pada sekrup: Di ujung)."
+
+#: fission180/hardware_core.py
+msgid "A countersunk screw's length counts its head: make it longer."
+msgstr "Panjang sekrup kepala benam mencakup kepalanya: buat lebih panjang."
+
+#: fission180/hardware_core.py
+msgid "A key with round ends cannot be shorter than it is wide."
+msgstr "Pasak dengan ujung bulat tidak dapat lebih pendek daripada lebarnya."
+
+#: fission180/hardware_core.py
+msgid "A nut or a washer goes onto a screw with a head."
+msgstr "Mur atau ring dipasang pada sekrup yang memiliki kepala."
+
+#: fission180/hardware_core.py
+msgid "Ball Bearing"
+msgstr "Bantalan Bola"
+
+#: fission180/hardware_core.py
+msgid "Ball bearing"
+msgstr "Bantalan bola"
+
+#: fission180/hardware_core.py
+msgid "Ball bearing, inch R series"
+msgstr "Bantalan bola, seri R inci"
+
+#: fission180/hardware_core.py
+msgid "Button Head Screw"
+msgstr "Sekrup Kepala Kubah"
+
+#: fission180/hardware_core.py
+msgid "Button head screw (ASME B18.3)"
+msgstr "Sekrup kepala kubah (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Button head screw (ISO 7380)"
+msgstr "Sekrup kepala kubah (ISO 7380)"
+
+#: fission180/hardware_core.py
+#: fission180/hole_ui.py
+msgctxt "how tight a screw sits in its hole"
+msgid "Close"
+msgstr "Rapat"
+
+#: fission180/hardware_core.py
+msgid "Cone Point Set Screw"
+msgstr "Sekrup Tanam Ujung Kerucut"
+
+#: fission180/hardware_core.py
+msgid "Cone point set screw (ASME B18.3)"
+msgstr "Sekrup tanam ujung kerucut (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Cone point set screw (ISO 4027)"
+msgstr "Sekrup tanam ujung kerucut (ISO 4027)"
+
+#: fission180/hardware_core.py
+msgid "Countersunk Screw"
+msgstr "Sekrup Kepala Benam"
+
+#: fission180/hardware_core.py
+msgid "Countersunk screw (ISO 10642)"
+msgstr "Sekrup kepala benam (ISO 10642)"
+
+#: fission180/hardware_core.py
+msgid "Cup Point Set Screw"
+msgstr "Sekrup Tanam Ujung Cekung"
+
+#: fission180/hardware_core.py
+msgid "Cup point set screw (ASME B18.3)"
+msgstr "Sekrup tanam ujung cekung (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Cup point set screw (ISO 4029)"
+msgstr "Sekrup tanam ujung cekung (ISO 4029)"
+
+#: fission180/hardware_core.py
+msgid "Deep groove ball bearing (ISO 15)"
+msgstr "Bantalan bola alur dalam (ISO 15)"
+
+#: fission180/hardware_core.py
+msgid "Dog Point Set Screw"
+msgstr "Sekrup Tanam Ujung Silinder"
+
+#: fission180/hardware_core.py
+msgid "Dog point set screw (ISO 4028)"
+msgstr "Sekrup tanam ujung silinder (ISO 4028)"
+
+#: fission180/hardware_core.py
+msgid "Dowel Pin"
+msgstr "Pin Penepat"
+
+#: fission180/hardware_core.py
+msgid "Dowel pin"
+msgstr "Pin penepat"
+
+#: fission180/hardware_core.py
+msgid "Dowel pin (ASME B18.8.2)"
+msgstr "Pin penepat (ASME B18.8.2)"
+
+#: fission180/hardware_core.py
+msgid "Dowel pin (ISO 2338)"
+msgstr "Pin penepat (ISO 2338)"
+
+#: fission180/hardware_core.py
+msgid "External Retaining Ring"
+msgstr "Ring Penahan Luar"
+
+#: fission180/hardware_core.py
+msgid "External retaining ring (ASME B18.27.1)"
+msgstr "Ring penahan luar (ASME B18.27.1)"
+
+#: fission180/hardware_core.py
+msgid "External retaining ring (DIN 471)"
+msgstr "Ring penahan luar (DIN 471)"
+
+#: fission180/hardware_core.py
+msgid "Flat Head Screw"
+msgstr "Sekrup Kepala Rata"
+
+#: fission180/hardware_core.py
+msgid "Flat head screw (ASME B18.3)"
+msgstr "Sekrup kepala rata (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Flat Point Set Screw"
+msgstr "Sekrup Tanam Ujung Datar"
+
+#: fission180/hardware_core.py
+msgid "Flat point set screw (ASME B18.3)"
+msgstr "Sekrup tanam ujung datar (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Flat point set screw (ISO 4026)"
+msgstr "Sekrup tanam ujung datar (ISO 4026)"
+
+#: fission180/hardware_core.py
+msgid "Flat Washer"
+msgstr "Ring Datar"
+
+#: fission180/hardware_core.py
+msgid "Flat Washer (SAE)"
+msgstr "Ring Datar (SAE)"
+
+#: fission180/hardware_core.py
+msgid "Flat Washer (USS)"
+msgstr "Ring Datar (USS)"
+
+#: fission180/hardware_core.py
+msgid "Flat washer, SAE (ASME B18.21.1)"
+msgstr "Ring datar, SAE (ASME B18.21.1)"
+
+#: fission180/hardware_core.py
+msgid "Flat washer, USS (ASME B18.21.1)"
+msgstr "Ring datar, USS (ASME B18.21.1)"
+
+#: fission180/hardware_core.py
+msgid "Half Dog Point Set Screw"
+msgstr "Sekrup Tanam Ujung Silinder Pendek"
+
+#: fission180/hardware_core.py
+msgid "Half dog point set screw (ASME B18.3)"
+msgstr "Sekrup tanam ujung silinder pendek (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Heat-Set Insert"
+msgstr "Insert Ulir Tanam Panas"
+
+#: fission180/hardware_core.py
+msgid "Heat-set insert"
+msgstr "Insert ulir tanam panas"
+
+#: fission180/hardware_core.py
+msgid "Heat-set insert (3D printing)"
+msgstr "Insert ulir tanam panas (cetak 3D)"
+
+#: fission180/hardware_core.py
+msgid "Hex Cap Screw"
+msgstr "Baut Segi Enam"
+
+#: fission180/hardware_core.py
+msgid "Hex cap screw (ASME B18.2.1)"
+msgstr "Baut segi enam (ASME B18.2.1)"
+
+#: fission180/hardware_core.py
+msgid "Hex Head Screw"
+msgstr "Sekrup Kepala Segi Enam"
+
+#: fission180/hardware_core.py
+msgid "Hex head screw (ISO 4017)"
+msgstr "Sekrup kepala segi enam (ISO 4017)"
+
+#: fission180/hardware_core.py
+msgid "Hex Nut"
+msgstr "Mur Segi Enam"
+
+#: fission180/hardware_core.py
+msgid "Hex nut (ASME B18.2.2)"
+msgstr "Mur segi enam (ASME B18.2.2)"
+
+#: fission180/hardware_core.py
+msgid "Hex nut (ISO 4032)"
+msgstr "Mur segi enam (ISO 4032)"
+
+#: fission180/hardware_core.py
+msgid "Hex Standoff"
+msgstr "Standoff Segi Enam"
+
+#: fission180/hardware_core.py
+msgid "Hex standoff, threaded through"
+msgstr "Standoff segi enam, berulir tembus"
+
+#: fission180/hardware_core.py
+msgid "Internal Retaining Ring"
+msgstr "Ring Penahan Dalam"
+
+#: fission180/hardware_core.py
+msgid "Internal retaining ring (ASME B18.27.1)"
+msgstr "Ring penahan dalam (ASME B18.27.1)"
+
+#: fission180/hardware_core.py
+msgid "Internal retaining ring (DIN 472)"
+msgstr "Ring penahan dalam (DIN 472)"
+
+#: fission180/hardware_core.py
+msgid "Jam Nut"
+msgstr "Mur Kontra"
+
+#: fission180/hardware_core.py
+msgid "Jam nut (ASME B18.2.2)"
+msgstr "Mur kontra (ASME B18.2.2)"
+
+#: fission180/hardware_core.py
+msgctxt "the part between a shaft and its wheel"
+msgid "Key"
+msgstr "Pasak"
+
+#: fission180/hardware_core.py
+#: fission180/hole_ui.py
+msgctxt "how tight a screw sits in its hole"
+msgid "Loose"
+msgstr "Longgar"
+
+#: fission180/hardware_core.py
+msgid "Low Head Cap Screw"
+msgstr "Sekrup Kepala Rendah"
+
+#: fission180/hardware_core.py
+msgid "Low head socket cap screw (ASME B18.3)"
+msgstr "Sekrup kepala soket rendah (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Low head socket cap screw (DIN 7984)"
+msgstr "Sekrup kepala soket rendah (DIN 7984)"
+
+#: fission180/hardware_core.py
+msgid "Magnet"
+msgstr "Magnet"
+
+#: fission180/hardware_core.py
+msgid "No thread is known for this size: untick Modeled threads."
+msgstr "Tidak ada ulir yang dikenal untuk ukuran ini: hapus centang \"Ulir dimodelkan\"."
+
+#: fission180/hardware_core.py
+msgid "No {part} fits a {size} screw: pick another kind."
+msgstr "Tidak ada {part} yang cocok dengan sekrup {size}: pilih jenis lain."
+
+#: fission180/hardware_core.py
+#: fission180/hole_ui.py
+msgctxt "how tight a screw sits in its hole"
+msgid "Normal"
+msgstr "Normal"
+
+#: fission180/hardware_core.py
+#: fission180/simulation_extras_ui.py
+msgid "Nut"
+msgstr "Mur"
+
+#: fission180/hardware_core.py
+msgid "Nylon insert lock nut (ASME B18.16.6)"
+msgstr "Mur pengunci sisipan nilon (ASME B18.16.6)"
+
+#: fission180/hardware_core.py
+msgid "Nylon insert lock nut (ISO 7040)"
+msgstr "Mur pengunci sisipan nilon (ISO 7040)"
+
+#: fission180/hardware_core.py
+msgid "Nylon Lock Nut"
+msgstr "Mur Pengunci Nilon"
+
+#: fission180/hardware_core.py
+msgid "O-Ring"
+msgstr "O-Ring"
+
+#: fission180/hardware_core.py
+msgid "O-ring"
+msgstr "O-ring"
+
+#: fission180/hardware_core.py
+msgid "O-ring, dash number (AS568)"
+msgstr "O-ring, nomor dash (AS568)"
+
+#: fission180/hardware_core.py
+msgid "O-ring, metric (inside x section)"
+msgstr "O-ring, metrik (diameter dalam x penampang)"
+
+#: fission180/hardware_core.py
+msgid "Only a nut or a washer goes onto a screw. Click a hole, a round edge or a face for a {part}."
+msgstr "Hanya mur atau ring yang dipasang pada sekrup. Klik lubang, tepi bundar, atau muka untuk {part}."
+
+#: fission180/hardware_core.py
+msgctxt "a bearing without seals"
+msgid "Open"
+msgstr "Terbuka"
+
+#: fission180/hardware_core.py
+msgid "Pan head screw, Phillips (ASME B18.6.3)"
+msgstr "Sekrup kepala pan, Phillips (ASME B18.6.3)"
+
+#: fission180/hardware_core.py
+msgid "Pan head screw, Phillips (ISO 7045)"
+msgstr "Sekrup kepala pan, Phillips (ISO 7045)"
+
+#: fission180/hardware_core.py
+msgid "Pan head screw, slotted (ASME B18.6.3)"
+msgstr "Sekrup kepala pan, minus (ASME B18.6.3)"
+
+#: fission180/hardware_core.py
+msgid "Pan head screw, slotted (ISO 1580)"
+msgstr "Sekrup kepala pan, minus (ISO 1580)"
+
+#: fission180/hardware_core.py
+msgid "Parallel key (DIN 6885 A)"
+msgstr "Pasak sejajar (DIN 6885 A)"
+
+#: fission180/hardware_core.py
+msgid "Phillips Pan Head Screw"
+msgstr "Sekrup Phillips Kepala Pan"
+
+#: fission180/hardware_core.py
+msgid "Plain washer (ISO 7089)"
+msgstr "Ring datar (ISO 7089)"
+
+#: fission180/hardware_core.py
+msgid "Retaining ring"
+msgstr "Ring penahan"
+
+#: fission180/hardware_core.py
+msgid "Round magnet"
+msgstr "Magnet bulat"
+
+#: fission180/hardware_core.py
+msgid "Round Spacer"
+msgstr "Spacer Bulat"
+
+#: fission180/hardware_core.py
+msgid "Round spacer, unthreaded"
+msgstr "Spacer bulat, tanpa ulir"
+
+#: fission180/hardware_core.py
+msgid "Screw"
+msgstr "Sekrup"
+
+#: fission180/hardware_core.py
+msgid "Screw length"
+msgstr "Panjang sekrup"
+
+#: fission180/hardware_core.py
+msgid "Sealed (2RS)"
+msgstr "Bersegel (2RS)"
+
+#: fission180/hardware_core.py
+msgid "Set screw"
+msgstr "Sekrup tanam"
+
+#: fission180/hardware_core.py
+msgid "Shielded (ZZ)"
+msgstr "Berpelindung (ZZ)"
+
+#: fission180/hardware_core.py
+msgid "Shoulder Screw"
+msgstr "Sekrup Bahu"
+
+#: fission180/hardware_core.py
+msgid "Shoulder screw"
+msgstr "Sekrup bahu"
+
+#: fission180/hardware_core.py
+msgid "Shoulder screw (ASME B18.3)"
+msgstr "Sekrup bahu (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Shoulder screw (ISO 7379)"
+msgstr "Sekrup bahu (ISO 7379)"
+
+#: fission180/hardware_core.py
+msgid "Slotted Pan Head Screw"
+msgstr "Sekrup Minus Kepala Pan"
+
+#: fission180/hardware_core.py
+msgid "Socket Head Cap Screw"
+msgstr "Sekrup Kepala Soket"
+
+#: fission180/hardware_core.py
+msgid "Socket head cap screw (ASME B18.3)"
+msgstr "Sekrup kepala soket (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Socket head cap screw (ISO 4762)"
+msgstr "Sekrup kepala soket (ISO 4762)"
+
+#: fission180/hardware_core.py
+msgid "Split Lock Washer"
+msgstr "Ring Pegas"
+
+#: fission180/hardware_core.py
+msgid "Split lock washer (ASME B18.21.1)"
+msgstr "Ring pegas (ASME B18.21.1)"
+
+#: fission180/hardware_core.py
+msgid "Split lock washer (DIN 127)"
+msgstr "Ring pegas (DIN 127)"
+
+#: fission180/hardware_core.py
+msgid "Square key (ASME B17.1)"
+msgstr "Pasak persegi (ASME B17.1)"
+
+#: fission180/hardware_core.py
+msgid "Standoff / spacer"
+msgstr "Standoff / spacer"
+
+#: fission180/hardware_core.py
+msgid "That pin is too short: make it longer."
+msgstr "Pin itu terlalu pendek: buat lebih panjang."
+
+#: fission180/hardware_core.py
+msgid "That set screw is too short for its point: make it longer."
+msgstr "Sekrup tanam itu terlalu pendek untuk ujungnya: buat lebih panjang."
+
+#: fission180/hardware_core.py
+msgid "The fit must be Close, Normal or Loose."
+msgstr "Suaian harus Rapat, Normal, atau Longgar."
+
+#: fission180/hardware_core.py
+msgid "The hole depth must be Through All or Screw length."
+msgstr "Kedalaman lubang harus Tembus Semua atau Panjang sekrup."
+
+#: fission180/hardware_core.py
+msgid "The length must be more than 0."
+msgstr "Panjangnya harus lebih dari 0."
+
+#: fission180/hardware_core.py
+msgid "The magnet's clearance must be between 0 and 5 mm."
+msgstr "Kelonggaran magnet harus antara 0 dan 5 mm."
+
+#: fission180/hardware_core.py
+msgid "Thin Hex Nut"
+msgstr "Mur Segi Enam Tipis"
+
+#: fission180/hardware_core.py
+msgid "Thin hex nut / jam nut (ISO 4035)"
+msgstr "Mur segi enam tipis / mur kontra (ISO 4035)"
+
+#: fission180/hardware_core.py
+msgid "Through All"
+msgstr "Tembus Semua"
+
+#: fission180/hardware_core.py
+msgid "Unknown hardware standard {standard}."
+msgstr "Standar komponen {standard} tidak dikenal."
+
+#: fission180/hardware_core.py
+msgid "Washer"
+msgstr "Ring"
+
+#: fission180/hardware_core.py
+msgid "{standard} has no size {size}. Pick one of: {sizes}."
+msgstr "{standard} tidak memiliki ukuran {size}. Pilih salah satu: {sizes}."
+
+#: fission180/hardware_place.py
+msgid "A nut or a washer goes onto a screw: click a screw."
+msgstr "Mur atau ring dipasang pada sekrup: klik sebuah sekrup."
+
+#: fission180/hardware_place.py
+msgid "Click a hole (its rim, its wall or its countersink), a round edge, a shaft, a flat face of the part or a sketch point (a nut or a washer: a screw)."
+msgstr "Klik lubang (pinggiran, dinding, atau countersink-nya), tepi bundar, poros, muka datar part, atau titik sketsa (untuk mur atau ring: sekrup)."
+
+#: fission180/hardware_place.py
+msgid "Click a hole, a round edge or a flat face of a solid body."
+msgstr "Klik lubang, tepi bundar, atau muka datar bodi solid."
+
+#: fission180/hardware_place.py
+msgid "Click a round edge, a hole or the side of a round shaft."
+msgstr "Klik tepi bundar, lubang, atau sisi poros bulat."
+
+#: fission180/hardware_place.py
+msgid "That cone is not a hole's countersink. Click a hole, a round edge or a flat face."
+msgstr "Kerucut itu bukan countersink lubang. Klik lubang, tepi bundar, atau muka datar."
+
+#: fission180/hardware_place.py
+msgid "That edge is not round. Click a hole, a round edge or a flat face."
+msgstr "Tepi itu tidak bundar. Klik lubang, tepi bundar, atau muka datar."
+
+#: fission180/hardware_place.py
+msgid "That edge or face is gone. Click the part again."
+msgstr "Tepi atau muka itu sudah tidak ada. Klik part-nya lagi."
+
+#: fission180/hardware_place.py
+msgid "That face is curved. Click a hole, a round edge or a flat face."
+msgstr "Muka itu lengkung. Klik lubang, tepi bundar, atau muka datar."
+
+#: fission180/hardware_place.py
+msgid "That hole could not be read. Click its rim on a flat face."
+msgstr "Lubang itu tidak dapat dibaca. Klik pinggirannya pada muka datar."
+
+#: fission180/hardware_place.py
+msgid "That hole is closed at both ends: nothing can be put into it."
+msgstr "Lubang itu tertutup di kedua ujungnya: tidak ada yang dapat dimasukkan ke dalamnya."
+
+#: fission180/hardware_place.py
+msgid "That sketch point is gone. Click the point again."
+msgstr "Titik sketsa itu sudah tidak ada. Klik titiknya lagi."
+
+#: fission180/hardware_shapes.py
+msgid "The thread could not be modeled ({error}). Untick Modeled threads."
+msgstr "Ulir tidak dapat dimodelkan ({error}). Hapus centang \"Ulir dimodelkan\"."
+
+#: fission180/hardware_ui.py
+msgid "All holes like it"
+msgstr "Semua lubang serupa"
+
+#: fission180/hardware_ui.py
+msgid "At the end"
+msgstr "Di ujung"
+
+#: fission180/hardware_ui.py
+#: fission180/plastic_core.py
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_lip_ui.py
+msgctxt "free room between two parts that fit together"
+msgid "Clearance"
+msgstr "Kelonggaran"
+
+#: fission180/hardware_ui.py
+msgid "Clearance {diameter} mm"
+msgstr "Longgar {diameter} mm"
+
+#: fission180/hardware_ui.py
+msgid "Click a new place for it (a hole, an edge or a face)."
+msgstr "Klik tempat baru untuknya (lubang, tepi, atau muka)."
+
+#: fission180/hardware_ui.py
+msgid "counterbore {diameter} x {depth} mm"
+msgstr "counterbore {diameter} x {depth} mm"
+
+#: fission180/hardware_ui.py
+msgid "countersink {diameter} mm x {angle}°"
+msgstr "countersink {diameter} mm x {angle}°"
+
+#: fission180/hardware_ui.py
+msgid "Cut the real thread (slower). Off: a plain cylinder at the thread's size, like a cosmetic thread"
+msgstr "Potong ulir sebenarnya (lebih lambat). Nonaktif: silinder polos seukuran ulirnya, seperti ulir kosmetik"
+
+#: fission180/hardware_ui.py
+msgid "Drill the hole this part needs as a Hole step in the part you clicked"
+msgstr "Bor lubang yang diperlukan part ini sebagai langkah Lubang di part yang Anda klik"
+
+#: fission180/hardware_ui.py
+msgid "Edit Hardware"
+msgstr "Edit Komponen Standar"
+
+#: fission180/hardware_ui.py
+msgid "Fill every hole of the same size that opens on the same face"
+msgstr "Isi setiap lubang berukuran sama yang membuka di muka yang sama"
+
+#: fission180/hardware_ui.py
+#: fission180/timeline_core.py
+msgid "Hardware"
+msgstr "Komponen Standar"
+
+#: fission180/hardware_ui.py
+#: fission180/ribbon_config.py
+msgid "Hardware..."
+msgstr "Komponen Standar..."
+
+#: fission180/hardware_ui.py
+msgid "Head sunk in"
+msgstr "Kepala dibenamkan"
+
+#: fission180/hardware_ui.py
+msgid "Hold the part to the component it was put on, so it moves with it (an as-built rigid joint)"
+msgstr "Tahan part pada komponen tempatnya dipasang agar bergerak bersamanya (sambungan di tempat berjenis Kaku)"
+
+#: fission180/hardware_ui.py
+msgid "Hole ({body})"
+msgstr "Lubang ({body})"
+
+#: fission180/hardware_ui.py
+msgid "Hole depth"
+msgstr "Kedalaman lubang"
+
+#: fission180/hardware_ui.py
+msgid "How much wider than the magnet its pocket is"
+msgstr "Seberapa jauh kantongnya lebih lebar daripada magnet"
+
+#: fission180/hardware_ui.py
+msgid "Insert a standard part as its own component: screws, set screws, nuts, washers, O-rings, ball bearings, retaining rings, pins, keys, standoffs, heat-set inserts and magnets, metric or inch, on a hole, a shaft or a face, with the hole it needs"
+msgstr "Sisipkan part standar sebagai komponen tersendiri: sekrup, sekrup tanam, mur, ring, O-ring, bantalan bola, ring penahan, pin, pasak, standoff, insert ulir tanam panas, dan magnet, metrik atau inci, pada lubang, poros, atau muka, beserta lubang yang diperlukannya"
+
+#: fission180/hardware_ui.py
+msgid "Insert Hardware"
+msgstr "Sisipkan Komponen Standar"
+
+#: fission180/hardware_ui.py
+msgid "Make the hole too"
+msgstr "Buat lubangnya juga"
+
+#: fission180/hardware_ui.py
+msgid "Modeled threads"
+msgstr "Ulir dimodelkan"
+
+#: fission180/hardware_ui.py
+msgid "No {part} size fits this {diameter} mm hole: the size stays {size}. Pick the size."
+msgstr "Tidak ada ukuran {part} yang cocok dengan lubang {diameter} mm ini: ukurannya tetap {size}. Pilih ukurannya."
+
+#: fission180/hardware_ui.py
+msgid "No {part} size fits this {diameter} mm shaft: the size stays {size}. Pick the size."
+msgstr "Tidak ada ukuran {part} yang cocok dengan poros {diameter} mm ini: ukurannya tetap {size}. Pilih ukurannya."
+
+#: fission180/hardware_ui.py
+msgid "Nothing clicked yet: OK puts it at the origin and opens Move."
+msgstr "Belum ada yang diklik: OK meletakkannya di titik asal dan membuka Pindahkan."
+
+#: fission180/hardware_ui.py
+msgid "Nothing found for “{search}”. Try the kind of part and a size: set screw m3, bearing 608, o-ring 012."
+msgstr "Tidak ada yang ditemukan untuk \"{search}\". Coba jenis part dan ukurannya: sekrup tanam m3, bantalan 608, o-ring 012."
+
+#: fission180/hardware_ui.py
+msgid "On the screw"
+msgstr "Pada sekrup"
+
+#: fission180/hardware_ui.py
+msgid "Only a nut or a washer goes onto a screw: pick Nut or Washer, or click another place."
+msgstr "Hanya mur atau ring yang dipasang pada sekrup: pilih Mur atau Ring, atau klik tempat lain."
+
+#: fission180/hardware_ui.py
+msgid "Place on"
+msgstr "Letakkan pada"
+
+#: fission180/hardware_ui.py
+msgid "Rigid joint to what it is placed on"
+msgstr "Sambungan kaku ke tempatnya dipasang"
+
+#: fission180/hardware_ui.py
+msgid "Round edge ({body})"
+msgstr "Tepi bundar ({body})"
+
+#: fission180/hardware_ui.py
+msgid "Screw ({component})"
+msgstr "Sekrup ({component})"
+
+#: fission180/hardware_ui.py
+msgid "Seals"
+msgstr "Segel"
+
+#: fission180/hardware_ui.py
+msgid "Select a hole, an edge or a face"
+msgstr "Pilih lubang, tepi, atau muka"
+
+#: fission180/hardware_ui.py
+msgid "set screw m3, 6202, o-ring 012, 1/4-20 pan ..."
+msgstr "sekrup tanam m3, 6202, o-ring 012, 1/4-20 pan ..."
+
+#: fission180/hardware_ui.py
+msgid "Sketch point ({sketch})"
+msgstr "Titik sketsa ({sketch})"
+
+#: fission180/hardware_ui.py
+msgid "Slide the part along its axis: out of the part is plus (an O-ring down into its groove: minus)"
+msgstr "Geser part sepanjang sumbunya: keluar dari part bernilai plus (O-ring turun ke alurnya: minus)"
+
+#: fission180/hardware_ui.py
+msgid "Tapped {thread}, {depth} mm deep"
+msgstr "Ulir {thread}, kedalaman {depth} mm"
+
+#: fission180/hardware_ui.py
+msgid "The head goes into a counterbore (socket, button, pan and hexagon heads) or a countersink (countersunk heads)"
+msgstr "Kepala masuk ke counterbore (kepala soket, kubah, pan, dan segi enam) atau countersink (kepala benam)"
+
+#: fission180/hardware_ui.py
+msgid "The hole misses the part: click a face of the part."
+msgstr "Lubangnya meleset dari part: klik muka part."
+
+#: fission180/hardware_ui.py
+msgid "The part cannot go there: {error}"
+msgstr "Part tidak dapat dipasang di sana: {error}"
+
+#: fission180/hardware_ui.py
+msgid "The screw is too short for the parts it holds: it ends before this."
+msgstr "Sekrup terlalu pendek untuk part yang ditahannya: sekrup berakhir sebelum titik ini."
+
+#: fission180/hardware_ui.py
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "Thread"
+msgstr "Ulir"
+
+#: fission180/hardware_ui.py
+msgid "through all"
+msgstr "tembus semua"
+
+#: fission180/hardware_ui.py
+msgid "Turn the part round on its axis"
+msgstr "Balik arah part pada sumbunya"
+
+#: fission180/hardware_ui.py
+msgid "Under the head"
+msgstr "Di bawah kepala"
+
+#: fission180/hardware_ui.py
+msgid "Where on the screw the washer goes: under its head (the screw moves out by the washer's thickness) or at its end, past the parts it holds"
+msgstr "Letak ring pada sekrup: di bawah kepalanya (sekrup bergeser keluar setebal ring) atau di ujungnya, di balik part yang ditahannya"
+
+#: fission180/hardware_ui.py
+msgid "Words and a size: the kind of part, then M3, 1/4-20, #10, a bearing's number, an O-ring's dash number; a length as x20 or 3/4\""
+msgstr "Kata dan ukuran: jenis part, lalu M3, 1/4-20, #10, nomor bantalan, nomor dash O-ring; panjang sebagai x20 atau 3/4\""
+
+#: fission180/hardware_ui.py
+msgid "{depth} mm deep"
+msgstr "kedalaman {depth} mm"
+
+#: fission180/hardware_ui.py
+msgid "{diameter} mm, {depth} mm deep, flat bottom"
+msgstr "{diameter} mm, kedalaman {depth} mm, dasar datar"
+
+#: fission180/hardware_ui.py
+msgid "{n} hole ({body})"
+msgid_plural "{n} holes ({body})"
+msgstr[0] "{n} lubang ({body})"
+
+#: fission180/hardware_ui.py
+msgid "{n} hole is filled. Click a hole to fill it too, one of the parts to take it away, or the x beside Place on to start over."
+msgid_plural "{n} holes are filled. Click a hole to fill it too, one of the parts to take it away, or the x beside Place on to start over."
+msgstr[0] "{n} lubang terisi. Klik lubang untuk ikut mengisinya, klik salah satu part untuk mengeluarkannya, atau x di samping \"Letakkan pada\" untuk memulai dari awal."
+
+#: fission180/hardware_ui.py
+msgid "{n} screw"
+msgid_plural "{n} screws"
+msgstr[0] "{n} sekrup"
+
+#: fission180/instances.py
+msgid "That component's original was deleted: it cannot be copied."
+msgstr "Asli dari komponen itu telah dihapus: komponen tidak dapat disalin."
+
+#: fission180/instances.py
+msgid "That component's original was deleted: Paste New cannot copy it."
+msgstr "Asli dari komponen itu telah dihapus: Tempel Baru tidak dapat menyalinnya."
+
+#: fission180/instances.py
+msgid "{copy} is a linked copy: this is done on the original, {original}, and every copy gets it."
+msgstr "{copy} adalah salinan tertaut: ini dilakukan pada aslinya, {original}, dan setiap salinan ikut mendapatkannya."
+
+#: fission180/instances.py
+msgid "{part} is without the mesh body {names} of its original: Paste New copies it."
+msgid_plural "{part} is without the mesh bodies {names} of its original: Paste New copies them."
+msgstr[0] "{part} tidak memuat bodi mesh {names} dari aslinya: Tempel Baru menyalinnya."
+
+#: fission180/interference_ui.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_motion_ui.py
+msgid "Body 1"
+msgstr "Bodi 1"
+
+#: fission180/interference_ui.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_motion_ui.py
+msgid "Body 2"
+msgstr "Bodi 2"
+
+#: fission180/interference_ui.py
+msgid "But {bodies} have a red step: compared without that step."
+msgstr "Namun {bodies} memiliki langkah merah: dibandingkan tanpa langkah itu."
+
+#: fission180/interference_ui.py
+msgid "But {body} has a red step: compared without that step."
+msgstr "Namun {body} memiliki langkah merah: dibandingkan tanpa langkah itu."
+
+#: fission180/interference_ui.py
+msgid "Click the bodies or components to compare (two bodies or more)"
+msgstr "Klik bodi atau komponen yang akan dibandingkan (dua bodi atau lebih)"
+
+#: fission180/interference_ui.py
+msgid "Click two or more bodies, then Compute."
+msgstr "Klik dua bodi atau lebih, lalu Hitung."
+
+#: fission180/interference_ui.py
+msgid "Compute"
+msgstr "Hitung"
+
+#: fission180/interference_ui.py
+msgid "Create Bodies From Interferences"
+msgstr "Buat Bodi dari Interferensi"
+
+#: fission180/interference_ui.py
+#: fission180/ribbon_config.py
+#: fission180/shape_study_ui.py
+#: fission180/shape_study_view.py
+msgid "Create Body"
+msgstr "Buat Bodi"
+
+#: fission180/interference_ui.py
+#: fission180/my_library_ui.py
+msgid "Edit {name}"
+msgstr "Edit {name}"
+
+#: fission180/interference_ui.py
+msgid "Find where the bodies you pick overlap"
+msgstr "Temukan tempat bodi yang Anda pilih saling tumpang tindih"
+
+#: fission180/interference_ui.py
+msgid "Include Coincident Faces"
+msgstr "Sertakan Muka Berimpit"
+
+#: fission180/interference_ui.py
+#: fission180/ribbon_config.py
+msgid "Interference"
+msgstr "Interferensi"
+
+#: fission180/interference_ui.py
+msgid "Looking for parts that overlap"
+msgstr "Mencari part yang tumpang tindih"
+
+#: fission180/interference_ui.py
+msgid "No interference: the bodies do not overlap."
+msgstr "Tidak ada interferensi: bodi tidak tumpang tindih."
+
+#: fission180/interference_ui.py
+msgid "OK makes {n} body of the shared volume."
+msgid_plural "OK makes {n} bodies of the shared volume."
+msgstr[0] "OK membuat {n} bodi dari volume bersama."
+
+#: fission180/interference_ui.py
+msgid "On OK, each ticked overlap becomes a new body (a body without history)"
+msgstr "Saat OK, setiap tumpang tindih yang dicentang menjadi bodi baru (bodi tanpa riwayat)"
+
+#: fission180/interference_ui.py
+msgid "Press Compute to look for overlaps."
+msgstr "Tekan Hitung untuk mencari tumpang tindih."
+
+#: fission180/interference_ui.py
+msgid "The bodies were not compared. Mend the red step in {bodies} first."
+msgstr "Bodi tidak dibandingkan. Perbaiki langkah merah di {bodies} dahulu."
+
+#: fission180/interference_ui.py
+msgid "The bodies were not compared. Press Compute again."
+msgstr "Bodi tidak dibandingkan. Tekan Hitung lagi."
+
+#: fission180/interference_ui.py
+msgctxt "two bodies that touch without overlap"
+msgid "touching"
+msgstr "bersentuhan"
+
+#: fission180/interference_ui.py
+msgid "{n} interference found."
+msgid_plural "{n} interferences found."
+msgstr[0] "{n} interferensi ditemukan."
+
+#: fission180/joints.py
+msgid "A component in it is pinned, so {part} around it cannot move. Unpin it first."
+msgstr "Ada komponen di dalamnya yang disematkan, jadi {part} yang memuatnya tidak dapat bergerak. Lepas sematannya dahulu."
+
+#: fission180/joints.py
+msgid "A motion link needs two plain numbers."
+msgstr "Kaitan gerakan memerlukan dua angka biasa."
+
+#: fission180/joints.py
+msgid "Between Two Faces needs flat faces: pick a flat face."
+msgstr "Di Antara Dua Muka memerlukan muka datar: pilih muka datar."
+
+#: fission180/joints.py
+msgid "Between Two Faces needs two faces."
+msgstr "Di Antara Dua Muka memerlukan dua muka."
+
+#: fission180/joints.py
+#: fission180/joints_ui.py
+msgid "Both picks are on {part}. Pick a point on another component."
+msgstr "Kedua pilihan berada pada {part}. Pilih titik pada komponen lain."
+
+#: fission180/joints.py
+msgid "Both picks are on {part}. Pick two different components."
+msgstr "Kedua pilihan berada pada {part}. Pilih dua komponen yang berbeda."
+
+#: fission180/joints.py
+msgid "FreeCAD's Assembly workbench is missing: joints cannot be made."
+msgstr "Workbench Assembly milik FreeCAD tidak ada: sambungan tidak dapat dibuat."
+
+#: fission180/joints.py
+msgid "Link the joint's turn with its slide (two different motions)."
+msgstr "Kaitkan putaran sambungan dengan luncurannya (dua gerakan yang berbeda)."
+
+#: fission180/joints.py
+msgid "No component is grounded, so nothing holds the assembly: ground one (right-click a body in the browser)."
+msgstr "Tidak ada komponen yang dijangkarkan, jadi tidak ada yang menahan rakitan: jangkarkan salah satu (klik kanan bodi di penjelajah)."
+
+#: fission180/joints.py
+#: fission180/joints_ui.py
+msgid "Nothing to capture: there are no joints yet."
+msgstr "Tidak ada yang dapat direkam: belum ada sambungan."
+
+#: fission180/joints.py
+msgid "Nothing to revert to: no position was captured."
+msgstr "Tidak ada posisi untuk dikembalikan: belum ada posisi yang direkam."
+
+#: fission180/joints.py
+msgid "Pick a point on each of two components."
+msgstr "Pilih satu titik pada masing-masing dari dua komponen."
+
+#: fission180/joints.py
+msgid "Pick a snap point on a component."
+msgstr "Pilih titik snap pada komponen."
+
+#: fission180/joints.py
+msgid "Pick a snap point: the joint origin goes there, between the faces."
+msgstr "Pilih titik snap: titik asal sambungan diletakkan di sana, di antara kedua muka."
+
+#: fission180/joints.py
+msgid "Pick both on one body ({body})."
+msgstr "Pilih keduanya pada satu bodi ({body})."
+
+#: fission180/joints.py
+msgid "Pick the joint's position (a snap point) on one of the components."
+msgstr "Pilih posisi sambungan (titik snap) pada salah satu komponen."
+
+#: fission180/joints.py
+#: fission180/joints_ui.py
+msgid "Pick the snap point on {body}, where the two faces are."
+msgstr "Pilih titik snap pada {body}, tempat kedua muka berada."
+
+#: fission180/joints.py
+#: fission180/joints_ui.py
+msgid "Pick two components."
+msgstr "Pilih dua komponen."
+
+#: fission180/joints.py
+msgid "Pick two different edges."
+msgstr "Pilih dua tepi yang berbeda."
+
+#: fission180/joints.py
+msgid "Pick two different faces."
+msgstr "Pilih dua muka yang berbeda."
+
+#: fission180/joints.py
+msgid "Pick two edges."
+msgstr "Pilih dua tepi."
+
+#: fission180/joints.py
+msgid "Pick two faces."
+msgstr "Pilih dua muka."
+
+#: fission180/joints.py
+msgid "Pick two joints to link."
+msgstr "Pilih dua sambungan untuk dikaitkan."
+
+#: fission180/joints.py
+msgid "Pick two or more components for a contact set."
+msgstr "Pilih dua komponen atau lebih untuk set kontak."
+
+#: fission180/joints.py
+msgid "Pick two or more components for a rigid group."
+msgstr "Pilih dua komponen atau lebih untuk grup kaku."
+
+#: fission180/joints.py
+msgid "The joint's position is gone from {part}. Pick it again."
+msgstr "Posisi sambungan sudah tidak ada di {part}. Pilih lagi."
+
+#: fission180/joints.py
+msgid "The joints cannot all be satisfied together (one of them fights another). Undo the last change or suppress a joint."
+msgstr "Semua sambungan tidak dapat dipenuhi sekaligus (salah satunya bertentangan dengan yang lain). Urungkan perubahan terakhir atau nonaktifkan sebuah sambungan."
+
+#: fission180/joints.py
+msgid "The other joints let {joint} go no further than {reached}: it stops there."
+msgstr "Sambungan lain tidak membiarkan {joint} melewati {reached}: gerakannya berhenti di sana."
+
+#: fission180/joints.py
+msgid "The solver could not place the components (code {code})."
+msgstr "Solver tidak dapat menempatkan komponen (kode {code})."
+
+#: fission180/joints.py
+#: fission180/joints_core.py
+msgid "The two edges are parallel: they never meet. Pick two edges that do."
+msgstr "Kedua tepi sejajar: tidak pernah bertemu. Pilih dua tepi yang bertemu."
+
+#: fission180/joints.py
+msgid "Two Edge Intersection needs two edges."
+msgstr "Perpotongan Dua Tepi memerlukan dua tepi."
+
+#: fission180/joints.py
+msgid "Two Edge Intersection needs two edges: pick an edge."
+msgstr "Perpotongan Dua Tepi memerlukan dua tepi: pilih sebuah tepi."
+
+#: fission180/joints.py
+msgid "Two Edge Intersection takes straight edges or arcs."
+msgstr "Perpotongan Dua Tepi menerima tepi lurus atau busur."
+
+#: fission180/joints.py
+msgid "Unknown axis {name}."
+msgstr "Sumbu {name} tidak dikenal."
+
+#: fission180/joints.py
+msgid "Unknown contact mode {mode}."
+msgstr "Mode kontak {mode} tidak dikenal."
+
+#: fission180/joints.py
+msgid "Unknown joint type {kind}."
+msgstr "Jenis sambungan {kind} tidak dikenal."
+
+#: fission180/joints.py
+msgid "Unknown offset {name}."
+msgstr "Offset {name} tidak dikenal."
+
+#: fission180/joints.py
+msgid "{component} is pinned, so {part} around it cannot move. Unpin it first."
+msgstr "{component} disematkan, jadi {part} yang memuatnya tidak dapat bergerak. Lepas sematannya dahulu."
+
+#: fission180/joints.py
+msgid "{first} and {second} are both grounded, so the joint can move neither. Right-click one in the browser > Unground From Parent."
+msgstr "{first} dan {second} sama-sama dijangkarkan, jadi sambungan tidak dapat menggerakkan keduanya. Klik kanan salah satunya di penjelajah > Lepas Jangkar dari Induk."
+
+#: fission180/joints.py
+msgid "{first} and {second} are both grounded: unground one to drive {joint}."
+msgstr "{first} dan {second} sama-sama dijangkarkan: lepas jangkar salah satunya untuk menggerakkan {joint}."
+
+#: fission180/joints.py
+msgid "{joint} (locked)"
+msgstr "{joint} (terkunci)"
+
+#: fission180/joints.py
+msgid "{joint} cannot slide."
+msgstr "{joint} tidak dapat meluncur."
+
+#: fission180/joints.py
+msgid "{joint} cannot turn."
+msgstr "{joint} tidak dapat berputar."
+
+#: fission180/joints.py
+msgid "{joint} has no axis to turn over."
+msgstr "{joint} tidak memiliki sumbu untuk dibalik."
+
+#: fission180/joints.py
+#: fission180/joints_motion_ui.py
+msgid "{joint} has one motion only: Link with Same Joint needs a joint that both turns and slides (Cylindrical, Pin-Slot)."
+msgstr "{joint} hanya memiliki satu gerakan: Kaitkan dengan Sambungan yang Sama memerlukan sambungan yang dapat berputar dan meluncur (Silindris, Pin-Slot)."
+
+#: fission180/joints.py
+msgid "{joint} is locked: right-click it in the browser > Unlock to move it."
+msgstr "{joint} terkunci: klik kanan di penjelajah > Buka Kunci untuk menggerakkannya."
+
+#: fission180/joints.py
+#: fission180/joints_motion_ui.py
+msgid "{joint} is rigid: it has no motion to link."
+msgstr "{joint} kaku: tidak memiliki gerakan untuk dikaitkan."
+
+#: fission180/joints.py
+msgid "{joint} is rigid: it has no motion to lock."
+msgstr "{joint} kaku: tidak memiliki gerakan untuk dikunci."
+
+#: fission180/joints.py
+msgid "{joint} lost the face or edge it was made on (on a component): a later change removed it. Its components stay where they are. Click its position again (a snap point on one of the two components)."
+msgstr "{joint} kehilangan muka atau tepi tempatnya dibuat (pada sebuah komponen): perubahan setelahnya membuangnya. Komponennya tetap di tempat. Klik lagi posisinya (titik snap pada salah satu dari kedua komponen)."
+
+#: fission180/joints.py
+msgid "{joint} lost the face or edge it was made on (on a component): a later change removed it. Its components stay where they are. Right-click it > Edit Joint and pick that side again."
+msgstr "{joint} kehilangan muka atau tepi tempatnya dibuat (pada sebuah komponen): perubahan setelahnya membuangnya. Komponennya tetap di tempat. Klik kanan > Edit Sambungan dan pilih lagi sisi itu."
+
+#: fission180/joints.py
+msgid "{joint} lost the face or edge it was made on (on {components}): a later change removed it. Its components stay where they are. Click its position again (a snap point on one of the two components)."
+msgstr "{joint} kehilangan muka atau tepi tempatnya dibuat (pada {components}): perubahan setelahnya membuangnya. Komponennya tetap di tempat. Klik lagi posisinya (titik snap pada salah satu dari kedua komponen)."
+
+#: fission180/joints.py
+msgid "{joint} lost the face or edge it was made on (on {components}): a later change removed it. Its components stay where they are. Right-click it > Edit Joint and pick that side again."
+msgstr "{joint} kehilangan muka atau tepi tempatnya dibuat (pada {components}): perubahan setelahnya membuangnya. Komponennya tetap di tempat. Klik kanan > Edit Sambungan dan pilih lagi sisi itu."
+
+#: fission180/joints.py
+msgid "{kind} (locked)"
+msgstr "{kind} (terkunci)"
+
+#: fission180/joints.py
+msgid "{kind} joint: {components}"
+msgstr "Sambungan {kind}: {components}"
+
+#: fission180/joints.py
+msgid "{kind} joint: {components} (locked)"
+msgstr "Sambungan {kind}: {components} (terkunci)"
+
+#: fission180/joints.py
+msgid "{part} has no flat face: a Planar or Pin-Slot joint needs one on each component."
+msgstr "{part} tidak memiliki muka datar: sambungan Planar atau Pin-Slot memerlukannya pada setiap komponen."
+
+#: fission180/joints.py
+msgid "{part} has no geometry to joint."
+msgstr "{part} tidak memiliki geometri untuk disambungkan."
+
+#: fission180/joints.py
+msgid "{part} is grounded to its parent, so it cannot move. Right-click it in the browser > Unground From Parent."
+msgstr "{part} dijangkarkan ke induknya, jadi tidak dapat bergerak. Klik kanan di penjelajah > Lepas Jangkar dari Induk."
+
+#: fission180/joints.py
+msgid "{part} is held by rigid joints to a grounded component: it does not move."
+msgstr "{part} ditahan oleh sambungan kaku ke komponen yang dijangkarkan: tidak dapat bergerak."
+
+#: fission180/joints.py
+msgid "{part} is not a component or body that joints can move."
+msgstr "{part} bukan komponen atau bodi yang dapat digerakkan sambungan."
+
+#: fission180/joints.py
+msgid "{part} is pinned, so it cannot move. Right-click it in the browser > Unpin."
+msgstr "{part} disematkan, jadi tidak dapat bergerak. Klik kanan di penjelajah > Lepas Sematan."
+
+#: fission180/joints_core.py
+#: fission180/mesh_core.py
+#: fission180/surface_core.py
+#: fission180/surface_geom.py
+msgid "A direction of zero length."
+msgstr "Arah dengan panjang nol."
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Ball"
+msgstr "Bola"
+
+#: fission180/joints_core.py
+#: fission180/joints_ui.py
+msgid "Between Two Faces"
+msgstr "Di Antara Dua Muka"
+
+#: fission180/joints_core.py
+msgid "Change it, suppress a joint, or Cancel."
+msgstr "Ubah sambungan itu, nonaktifkan sebuah sambungan, atau Batal."
+
+#: fission180/joints_core.py
+msgid "Change one of them, suppress a joint, or Cancel."
+msgstr "Ubah salah satunya, nonaktifkan sebuah sambungan, atau Batal."
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Cylindrical"
+msgstr "Silindris"
+
+#: fission180/joints_core.py
+msgid "Flip {joint} and it holds; or change one of them, suppress a joint, or Cancel."
+msgstr "Balik {joint} agar sambungan dapat dipenuhi; atau ubah salah satunya, nonaktifkan sebuah sambungan, atau Batal."
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Pin-Slot"
+msgstr "Pin-Slot"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Planar"
+msgstr "Planar"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Revolute"
+msgstr "Engsel"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Rigid"
+msgstr "Kaku"
+
+#: fission180/joints_core.py
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgctxt "how a joint moves"
+msgid "Rotate"
+msgstr "Putaran"
+
+#: fission180/joints_core.py
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgctxt "how a joint moves"
+msgid "Slide"
+msgstr "Luncuran"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Slider"
+msgstr "Luncur"
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: a joint fights the others."
+msgstr "Semua sambungan tidak dapat dipenuhi sekaligus: ada sambungan yang bertentangan dengan yang lain."
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: a joint fights {others}."
+msgstr "Semua sambungan tidak dapat dipenuhi sekaligus: ada sambungan yang bertentangan dengan {others}."
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: {joints} fight the others."
+msgstr "Semua sambungan tidak dapat dipenuhi sekaligus: {joints} bertentangan dengan yang lain."
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: {joints} fight {others}."
+msgstr "Semua sambungan tidak dapat dipenuhi sekaligus: {joints} bertentangan dengan {others}."
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: {joint} fights the others."
+msgstr "Semua sambungan tidak dapat dipenuhi sekaligus: {joint} bertentangan dengan yang lain."
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: {joint} fights {others}."
+msgstr "Semua sambungan tidak dapat dipenuhi sekaligus: {joint} bertentangan dengan {others}."
+
+#: fission180/joints_core.py
+msgid "The rest position must lie between the minimum and the maximum."
+msgstr "Posisi diam harus berada di antara minimum dan maksimum."
+
+#: fission180/joints_core.py
+msgid "The two faces lie in one plane: there is nothing between them. Pick two faces that face each other (or meet at an angle)."
+msgstr "Kedua muka terletak pada satu bidang: tidak ada apa pun di antaranya. Pilih dua muka yang saling berhadapan (atau bertemu membentuk sudut)."
+
+#: fission180/joints_core.py
+#: fission180/joints_ui.py
+msgid "Two Edge Intersection"
+msgstr "Perpotongan Dua Tepi"
+
+#: fission180/joints_core.py
+msgid "Unknown axis {axis}."
+msgstr "Sumbu {axis} tidak dikenal."
+
+#: fission180/joints_core.py
+#: fission180/manufacture_setup_ui.py
+#: fission180/pattern.py
+#: fission180/sketch_pattern_tool.py
+msgid "Y Axis"
+msgstr "Sumbu Y"
+
+#: fission180/joints_core.py
+msgid "{angle} degrees"
+msgstr "{angle} derajat"
+
+#: fission180/joints_core.py
+msgid "{asked} is past the joint's Maximum limit ({limit}): it stops there."
+msgstr "{asked} melewati batas Maksimum sambungan ({limit}): gerakannya berhenti di sana."
+
+#: fission180/joints_core.py
+msgid "{asked} is past the joint's Minimum limit ({limit}): it stops there."
+msgstr "{asked} melewati batas Minimum sambungan ({limit}): gerakannya berhenti di sana."
+
+#: fission180/joints_core.py
+msgid "{asked} is too far for {joint}, which a motion link takes along: it is at its limit at {limit}, and the motion stops there."
+msgstr "{asked} terlalu jauh untuk {joint}, yang ikut digerakkan oleh kaitan gerakan: batasnya tercapai di {limit}, dan gerakan berhenti di sana."
+
+#: fission180/joints_drag.py
+msgid "Drag {part}"
+msgstr "Seret {part}"
+
+#: fission180/joints_drag.py
+msgid "Getting the parts ready to move"
+msgstr "Menyiapkan part untuk digerakkan"
+
+#: fission180/joints_motion_ui.py
+msgid "A contact set needs two components or bodies in the design."
+msgstr "Set kontak memerlukan dua komponen atau bodi di desain."
+
+#: fission180/joints_motion_ui.py
+msgid "A motion link needs two joints with a motion (Revolute, Slider...)."
+msgstr "Kaitan gerakan memerlukan dua sambungan yang dapat bergerak (Engsel, Luncur...)."
+
+#: fission180/joints_motion_ui.py
+msgid "A motion link ties two joints; clear one first."
+msgstr "Kaitan gerakan mengaitkan dua sambungan; kosongkan salah satunya dahulu."
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Animate"
+msgstr "Animasikan"
+
+#: fission180/joints_motion_ui.py
+msgid "Click a joint's line at a step, type its value there and press Enter (a key point); the line shows the joint's value over the steps. Drag a point to move it, right-click it to delete it"
+msgstr "Klik garis sambungan pada suatu langkah, ketik nilainya di sana dan tekan Enter (titik kunci); garis menunjukkan nilai sambungan sepanjang langkah. Seret titik untuk memindahkannya, klik kanan untuk menghapusnya"
+
+#: fission180/joints_motion_ui.py
+msgid "Click a point in the list first."
+msgstr "Klik titik dalam daftar dahulu."
+
+#: fission180/joints_motion_ui.py
+msgid "Click the joints to move (their rows in the browser or timeline, or a jointed component), then set their values at the steps."
+msgstr "Klik sambungan yang akan digerakkan (barisnya di penjelajah atau linimasa, atau komponen tersambung), lalu atur nilainya pada setiap langkah."
+
+#: fission180/joints_motion_ui.py
+msgid "Click two joints (their rows in the browser or timeline, or a jointed component): when the first moves, the second follows. For a screw, click one joint that turns and slides and tick Link with Same Joint."
+msgstr "Klik dua sambungan (barisnya di penjelajah atau linimasa, atau komponen tersambung): jika yang pertama bergerak, yang kedua mengikuti. Untuk sekrup, klik satu sambungan yang dapat berputar dan meluncur, lalu centang Kaitkan dengan Sambungan yang Sama."
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgid "Click two or more components (in the view or the browser)."
+msgstr "Klik dua komponen atau lebih (di tampilan atau penjelajah)."
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Component Drag"
+msgstr "Seret Komponen"
+
+#: fission180/joints_motion_ui.py
+msgid "Components move through each other (the default)."
+msgstr "Komponen bergerak saling menembus (bawaan)."
+
+#: fission180/joints_motion_ui.py
+msgid "Components that stop where they touch while contact sets are on."
+msgstr "Komponen yang berhenti begitu bersentuhan selama set kontak aktif."
+
+#: fission180/joints_motion_ui.py
+msgid "Contact is off: turn on ASSEMBLE > Enable Contact Sets for the set to stop the motion."
+msgstr "Kontak nonaktif: aktifkan RAKIT > Aktifkan Set Kontak agar set menghentikan gerakan."
+
+#: fission180/joints_motion_ui.py
+msgid "Delete Point"
+msgstr "Hapus Titik"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Disable Contact"
+msgstr "Nonaktifkan Kontak"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Enable All Contact"
+msgstr "Aktifkan Semua Kontak"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Enable Contact Sets"
+msgstr "Aktifkan Set Kontak"
+
+#: fission180/joints_motion_ui.py
+msgid "Every component stops where it touches another when moved (slower)."
+msgstr "Setiap komponen berhenti begitu menyentuh yang lain saat digerakkan (lebih lambat)."
+
+#: fission180/joints_motion_ui.py
+msgid "it was cancelled"
+msgstr "dibatalkan"
+
+#: fission180/joints_motion_ui.py
+msgid "Joint 2 moves the other way"
+msgstr "Sambungan 2 bergerak ke arah sebaliknya"
+
+#: fission180/joints_motion_ui.py
+msgid "Joint {number} = {formula}"
+msgstr "Sambungan {number} = {formula}"
+
+#: fission180/joints_motion_ui.py
+msgid "Joint {number}: {joint}"
+msgstr "Sambungan {number}: {joint}"
+
+#: fission180/joints_motion_ui.py
+msgid "Link with Same Joint"
+msgstr "Kaitkan dengan Sambungan yang Sama"
+
+#: fission180/joints_motion_ui.py
+msgid "Link with Same Joint is ticked: untick it to link two joints, or clear the joint to pick another."
+msgstr "Kaitkan dengan Sambungan yang Sama dicentang: hapus centangnya untuk mengaitkan dua sambungan, atau kosongkan sambungan untuk memilih yang lain."
+
+#: fission180/joints_motion_ui.py
+msgid "Link with Same Joint needs one joint that both turns and slides (Cylindrical, Pin-Slot): click it first."
+msgstr "Kaitkan dengan Sambungan yang Sama memerlukan satu sambungan yang dapat berputar dan meluncur (Silindris, Pin-Slot): klik sambungan itu dahulu."
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgid "Make a joint with a motion (Revolute, Slider...) first."
+msgstr "Buat sambungan yang dapat bergerak (Engsel, Luncur...) dahulu."
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgid "Motion"
+msgstr "Gerakan"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Motion Link"
+msgstr "Kaitan Gerakan"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Motion Study"
+msgstr "Studi Gerakan"
+
+#: fission180/joints_motion_ui.py
+msgid "MP4 video (*.mp4);;AVI video (*.avi)"
+msgstr "Video MP4 (*.mp4);;Video AVI (*.avi)"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "New Contact Set"
+msgstr "Set Kontak Baru"
+
+#: fission180/joints_motion_ui.py
+msgid "Pick a joint first."
+msgstr "Pilih sambungan dahulu."
+
+#: fission180/joints_motion_ui.py
+msgid "Pick the joints to move first."
+msgstr "Pilih dahulu sambungan yang akan digerakkan."
+
+#: fission180/joints_motion_ui.py
+msgid "Pick the joints to move."
+msgstr "Pilih sambungan yang akan digerakkan."
+
+#: fission180/joints_motion_ui.py
+msgid "Pick two joints."
+msgstr "Pilih dua sambungan."
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgid "Pick two or more components."
+msgstr "Pilih dua komponen atau lebih."
+
+#: fission180/joints_motion_ui.py
+#: fission180/manufacture_simulate_ui.py
+#: fission180/simulation_results_view.py
+#: fission180/simulation_time_ui.py
+msgid "Play"
+msgstr "Putar"
+
+#: fission180/joints_motion_ui.py
+msgid "Playhead"
+msgstr "Penanda waktu"
+
+#: fission180/joints_motion_ui.py
+msgctxt "tick box: the other way round"
+msgid "Reverse"
+msgstr "Terbalik"
+
+#: fission180/joints_motion_ui.py
+msgid "Save the study, played once at its speed, as a video (MP4, or AVI by the name)"
+msgstr "Simpan studi, diputar sekali pada kecepatannya, sebagai video (MP4, atau AVI menurut namanya)"
+
+#: fission180/joints_motion_ui.py
+msgid "Save Video"
+msgstr "Simpan Video"
+
+#: fission180/joints_motion_ui.py
+msgid "Save Video..."
+msgstr "Simpan Video..."
+
+#: fission180/joints_motion_ui.py
+msgid "Saved {file}."
+msgstr "{file} disimpan."
+
+#: fission180/joints_motion_ui.py
+msgid "Saving the video: {done} of {n} frame."
+msgid_plural "Saving the video: {done} of {n} frames."
+msgstr[0] "Menyimpan video: {done} dari {n} frame."
+
+#: fission180/joints_motion_ui.py
+msgid "Set joint values at steps and play them back (once, in a loop or back and forth)."
+msgstr "Atur nilai sambungan pada langkah-langkah, lalu putar gerakannya (sekali, berulang, atau bolak-balik)."
+
+#: fission180/joints_motion_ui.py
+msgid "Set Point"
+msgstr "Atur Titik"
+
+#: fission180/joints_motion_ui.py
+#: fission180/manufacture_simulate_ui.py
+msgid "Speed"
+msgstr "Kecepatan"
+
+#: fission180/joints_motion_ui.py
+msgctxt "a place on the bar of a motion study, 0 to 100"
+msgid "Step"
+msgstr "Langkah"
+
+#: fission180/joints_motion_ui.py
+msgid "The components of each contact set stop where they touch when moved."
+msgstr "Komponen dalam setiap set kontak berhenti begitu bersentuhan saat digerakkan."
+
+#: fission180/joints_motion_ui.py
+#: fission180/motion_core.py
+msgid "The first joint's value cannot be 0: type how far it moves."
+msgstr "Nilai sambungan pertama tidak boleh 0: ketik seberapa jauh sambungan itu bergerak."
+
+#: fission180/joints_motion_ui.py
+msgid "The joint takes this value at this step"
+msgstr "Sambungan mengambil nilai ini pada langkah ini"
+
+#: fission180/joints_motion_ui.py
+msgid "the Motion Study was closed"
+msgstr "Studi Gerakan ditutup"
+
+#: fission180/joints_motion_ui.py
+msgid "Tie one joint's rotation to its own slide (a screw): pick a joint that both turns and slides (Cylindrical, Pin-Slot)"
+msgstr "Kaitkan putaran satu sambungan dengan luncurannya sendiri (sekrup): pilih sambungan yang dapat berputar dan meluncur (Silindris, Pin-Slot)"
+
+#: fission180/joints_motion_ui.py
+msgid "Tie two joints' motion: when one moves, the other follows by a ratio (a gear and a rack, two gears)."
+msgstr "Kaitkan gerakan dua sambungan: jika satu bergerak, yang lain mengikuti menurut rasio (roda gigi dan rack, dua roda gigi)."
+
+#: fission180/joints_motion_ui.py
+msgid "When ticked, dragging a component with the mouse moves it along its joints; untick it to draw a selection box from a component instead."
+msgstr "Jika dicentang, menyeret komponen dengan mouse menggerakkannya menurut sambungannya; hapus centangnya untuk menggambar kotak pilihan mulai dari komponen."
+
+#: fission180/joints_motion_ui.py
+msgid "{first} and {second} touch: the motion stops there (contact is on)."
+msgstr "{first} dan {second} bersentuhan: gerakan berhenti di sana (kontak aktif)."
+
+#: fission180/joints_motion_ui.py
+msgid "{joint} is rigid: it has no motion to study."
+msgstr "{joint} kaku: tidak memiliki gerakan untuk Studi Gerakan."
+
+#: fission180/joints_motion_ui.py
+msgid "{joint}: its rotation"
+msgstr "{joint}: putarannya"
+
+#: fission180/joints_motion_ui.py
+msgid "{joint}: its slide"
+msgstr "{joint}: luncurannya"
+
+#: fission180/joints_motion_ui.py
+msgid "{part} has no joint with a motion."
+msgstr "{part} tidak memiliki sambungan yang dapat bergerak."
+
+#: fission180/joints_motion_ui.py
+msgid "⚠ The video was not saved: {error}"
+msgstr "⚠ Video tidak disimpan: {error}"
+
+#: fission180/joints_ui.py
+msgid "A joint needs two bodies or components in the design."
+msgstr "Sambungan memerlukan dua bodi atau komponen dalam desain."
+
+#: fission180/joints_ui.py
+msgid "A rigid group needs two bodies or components in the design."
+msgstr "Grup kaku memerlukan dua bodi atau komponen dalam desain."
+
+#: fission180/joints_ui.py
+msgid "A rigid joint has no motion to animate."
+msgstr "Sambungan kaku tidak memiliki gerakan untuk dianimasikan."
+
+#: fission180/joints_ui.py
+msgid "An as-built joint needs two bodies or components in the design."
+msgstr "Sambungan di tempat memerlukan dua bodi atau komponen dalam desain."
+
+#: fission180/joints_ui.py
+msgid "An as-built joint takes two components; clear one first."
+msgstr "Sambungan di tempat menerima dua komponen; kosongkan salah satu dahulu."
+
+#: fission180/joints_ui.py
+msgid "Angle limits"
+msgstr "Batas sudut"
+
+#: fission180/joints_ui.py
+msgid "angle {angle}°"
+msgstr "sudut {angle}°"
+
+#: fission180/joints_ui.py
+#: fission180/timeline_core.py
+msgid "As-Built Joint"
+msgstr "Sambungan di Tempat"
+
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+msgid "As-built Joint"
+msgstr "Sambungan di Tempat"
+
+#: fission180/joints_ui.py
+msgid "between two faces"
+msgstr "di antara dua muka"
+
+#: fission180/joints_ui.py
+msgid "Between Two Faces needs a flat face: click one."
+msgstr "Di Antara Dua Muka memerlukan muka datar: klik salah satu."
+
+#: fission180/joints_ui.py
+msgid "centre"
+msgstr "pusat"
+
+#: fission180/joints_ui.py
+msgid "circle centre"
+msgstr "pusat lingkaran"
+
+#: fission180/joints_ui.py
+msgid "Click a face, edge or corner of the component (a snap point)."
+msgstr "Klik muka, tepi, atau titik sudut komponen (titik snap)."
+
+#: fission180/joints_ui.py
+msgid "Click a joint (in the browser or the timeline), or a jointed component."
+msgstr "Klik sambungan (di penjelajah atau linimasa), atau komponen yang tersambung."
+
+#: fission180/joints_ui.py
+msgid "Click a snap point on a component: the joint origin goes there."
+msgstr "Klik titik snap pada komponen: titik asal sambungan diletakkan di sana."
+
+#: fission180/joints_ui.py
+msgid "Click a snap point on the first component (the one that will move)."
+msgstr "Klik titik snap pada komponen pertama (yang akan bergerak)."
+
+#: fission180/joints_ui.py
+msgid "Click a snap point on the second component."
+msgstr "Klik titik snap pada komponen kedua."
+
+#: fission180/joints_ui.py
+msgid "Click a snap point: it is brought onto the plane between the two faces."
+msgstr "Klik titik snap: titik itu dibawa ke bidang di antara kedua muka."
+
+#: fission180/joints_ui.py
+msgid "Click two components (in the view or the browser)."
+msgstr "Klik dua komponen (di tampilan atau di penjelajah)."
+
+#: fission180/joints_ui.py
+msgid "Click two edges of the first component (the one that will move): the joint origin goes where they meet."
+msgstr "Klik dua tepi komponen pertama (yang akan bergerak): titik asal sambungan diletakkan di titik temunya."
+
+#: fission180/joints_ui.py
+msgid "Click two edges of the second component: the joint origin goes where they meet."
+msgstr "Klik dua tepi komponen kedua: titik asal sambungan diletakkan di titik temunya."
+
+#: fission180/joints_ui.py
+msgid "Click two edges: the joint origin goes where they meet."
+msgstr "Klik dua tepi: titik asal sambungan diletakkan di titik temunya."
+
+#: fission180/joints_ui.py
+msgid "Click two flat faces (Plane 1, Plane 2), then a snap point: the joint origin goes between the faces."
+msgstr "Klik dua muka datar (Bidang 1, Bidang 2), lalu titik snap: titik asal sambungan diletakkan di antara kedua muka."
+
+#: fission180/joints_ui.py
+msgid "Click two flat faces of the first component (the one that will move) (Plane 1, Plane 2): the joint origin goes halfway between them."
+msgstr "Klik dua muka datar komponen pertama (yang akan bergerak) (Bidang 1, Bidang 2): titik asal sambungan diletakkan tepat di tengah keduanya."
+
+#: fission180/joints_ui.py
+msgid "Click two flat faces of the second component (Plane 1, Plane 2): the joint origin goes halfway between them."
+msgstr "Klik dua muka datar komponen kedua (Bidang 1, Bidang 2): titik asal sambungan diletakkan tepat di tengah keduanya."
+
+#: fission180/joints_ui.py
+#: fission180/tangent_ui.py
+msgid "Component 1"
+msgstr "Komponen 1"
+
+#: fission180/joints_ui.py
+#: fission180/tangent_ui.py
+msgid "Component 2"
+msgstr "Komponen 2"
+
+#: fission180/joints_ui.py
+msgid "Components inside the picked components are locked in too"
+msgstr "Komponen di dalam komponen yang dipilih juga ikut dikunci"
+
+#: fission180/joints_ui.py
+msgid "Components moved"
+msgstr "Komponen dipindahkan"
+
+#: fission180/joints_ui.py
+#: fission180/partdown/merge.py
+msgid "corner"
+msgstr "titik sudut"
+
+#: fission180/joints_ui.py
+msgid "edge intersection"
+msgstr "perpotongan tepi"
+
+#: fission180/joints_ui.py
+msgid "Edit As-Built Joint"
+msgstr "Edit Sambungan di Tempat"
+
+#: fission180/joints_ui.py
+msgid "Fix the selected component where it is in this design (or free it again)."
+msgstr "Tetapkan komponen yang dipilih di tempatnya dalam desain ini (atau bebaskan lagi)."
+
+#: fission180/joints_ui.py
+msgid "Flip the limits to the other side of the joint's zero (Minimum and Maximum change places)"
+msgstr "Balik batas ke sisi lain titik nol sambungan (Minimum dan Maksimum bertukar tempat)"
+
+#: fission180/joints_ui.py
+msgid "Go to {step}"
+msgstr "Ke {step}"
+
+#: fission180/joints_ui.py
+msgid "Ground / Unground"
+msgstr "Jangkarkan / Lepas Jangkar"
+
+#: fission180/joints_ui.py
+msgid "Ground {part}"
+msgstr "Jangkarkan {part}"
+
+#: fission180/joints_ui.py
+msgid "Hold the selected body or component in place (or free it again)."
+msgstr "Tahan bodi atau komponen yang dipilih di tempatnya (atau bebaskan lagi)."
+
+#: fission180/joints_ui.py
+msgid "Include Child Components"
+msgstr "Sertakan Komponen Anak"
+
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Joint Origin"
+msgstr "Titik Asal Sambungan"
+
+#: fission180/joints_ui.py
+msgid "Joint two components where they stand (nothing moves): pick them, the type and, for a moving joint, the position of its axis."
+msgstr "Sambungkan dua komponen di tempatnya (tidak ada yang bergerak): pilih keduanya, jenisnya, dan, untuk sambungan yang bergerak, posisi sumbunya."
+
+#: fission180/joints_ui.py
+msgid "Joint two components: click a snap point on each (J). Rigid, Revolute, Slider, Cylindrical, Pin-Slot, Planar or Ball, with offsets, limits and an animated preview."
+msgstr "Sambungkan dua komponen: klik titik snap pada masing-masing (J). Kaku, Engsel, Luncur, Silindris, Pin-Slot, Planar, atau Bola, dengan offset, batas, dan pratinjau animasi."
+
+#: fission180/joints_ui.py
+msgid "Lock two or more components together where they stand."
+msgstr "Kunci dua komponen atau lebih menjadi satu di tempatnya."
+
+#: fission180/joints_ui.py
+msgid "Lock {joint}"
+msgstr "Kunci {joint}"
+
+#: fission180/joints_ui.py
+msgid "Maximum"
+msgstr "Maksimum"
+
+#: fission180/joints_ui.py
+msgid "midpoint"
+msgstr "titik tengah"
+
+#: fission180/joints_ui.py
+msgid "Minimum"
+msgstr "Minimum"
+
+#: fission180/joints_ui.py
+msgid "Move a joint to an angle or a distance, with a slider and Animate."
+msgstr "Gerakkan sambungan ke suatu sudut atau jarak, dengan penggeser dan Animasikan."
+
+#: fission180/joints_ui.py
+msgid "No snap point there; try a face, an edge or a corner."
+msgstr "Tidak ada titik snap di sana; coba muka, tepi, atau titik sudut."
+
+#: fission180/joints_ui.py
+msgid "Nothing moved since the last position: nothing to capture."
+msgstr "Tidak ada yang bergerak sejak posisi terakhir: tidak ada yang perlu direkam."
+
+#: fission180/joints_ui.py
+msgid "Nothing moved since the last position: nothing to revert."
+msgstr "Tidak ada yang bergerak sejak posisi terakhir: tidak ada yang perlu dikembalikan."
+
+#: fission180/joints_ui.py
+msgid "Nothing to revert: there are no joints yet."
+msgstr "Tidak ada yang perlu dikembalikan: belum ada sambungan."
+
+#: fission180/joints_ui.py
+msgid "Now: {values}."
+msgstr "Sekarang: {values}."
+
+#: fission180/joints_ui.py
+msgid "Pick a body or component to ground."
+msgstr "Pilih bodi atau komponen yang akan dijangkarkan."
+
+#: fission180/joints_ui.py
+msgid "Pick a body or component to pin."
+msgstr "Pilih bodi atau komponen yang akan disematkan."
+
+#: fission180/joints_ui.py
+msgid "Pick a different edge."
+msgstr "Pilih tepi lain."
+
+#: fission180/joints_ui.py
+msgid "Pick a different face."
+msgstr "Pilih muka lain."
+
+#: fission180/joints_ui.py
+msgid "Pick a joint to drive."
+msgstr "Pilih sambungan yang akan digerakkan."
+
+#: fission180/joints_ui.py
+msgid "Pick a snap point on each of two components."
+msgstr "Pilih satu titik snap pada masing-masing dari dua komponen."
+
+#: fission180/joints_ui.py
+msgid "Pick a snap point."
+msgstr "Pilih titik snap."
+
+#: fission180/joints_ui.py
+msgid "Pick both on {body}."
+msgstr "Pilih keduanya pada {body}."
+
+#: fission180/joints_ui.py
+msgid "Pick the joint's components (and its position) first."
+msgstr "Pilih komponen sambungan (dan posisinya) dahulu."
+
+#: fission180/joints_ui.py
+msgid "Pick the position on one of the two components."
+msgstr "Pilih posisi pada salah satu dari kedua komponen."
+
+#: fission180/joints_ui.py
+msgid "Pick the two faces first (Plane 1 and Plane 2)."
+msgstr "Pilih kedua muka dahulu (Bidang 1 dan Bidang 2)."
+
+#: fission180/joints_ui.py
+msgid "Pin / Unpin"
+msgstr "Sematkan / Lepas Sematan"
+
+#: fission180/joints_ui.py
+msgid "Pin {part}"
+msgstr "Sematkan {part}"
+
+#: fission180/joints_ui.py
+msgid "Play the joint with all its motions and limits, and everything tied to it"
+msgstr "Putar sambungan dengan semua gerakan dan batasnya, beserta semua yang terikat padanya"
+
+#: fission180/joints_ui.py
+msgid "Play the joint's motion (press again or Esc to stop)"
+msgstr "Putar gerakan sambungan (tekan lagi atau Esc untuk menghentikan)"
+
+#: fission180/joints_ui.py
+msgid "Play this motion between its limits (press again or Esc to stop). Alone: nothing else holds the component back."
+msgstr "Putar gerakan ini di antara batasnya (tekan lagi atau Esc untuk menghentikan). Sendiri: tidak ada hal lain yang menahan komponen."
+
+#: fission180/joints_ui.py
+msgid "Preview Motion"
+msgstr "Pratinjau Gerakan"
+
+#: fission180/joints_ui.py
+msgid "Put a joint origin on a component at a snap point, with offsets, angle and flip; joints can snap to it."
+msgstr "Letakkan titik asal sambungan pada komponen di titik snap, dengan offset, sudut, dan balik; sambungan dapat di-snap ke titik itu."
+
+#: fission180/joints_ui.py
+msgid "Put the components back where the last captured position (or the joints) left them."
+msgstr "Kembalikan komponen ke tempat yang ditentukan posisi terakhir yang direkam (atau sambungannya)."
+
+#: fission180/joints_ui.py
+msgid "Record where the components stand now as a step in the timeline."
+msgstr "Rekam tempat komponen berada sekarang sebagai langkah di linimasa."
+
+#: fission180/joints_ui.py
+msgid "Remove joints of deleted components"
+msgstr "Buang sambungan dari komponen yang dihapus"
+
+#: fission180/joints_ui.py
+msgctxt "where a joint stands when nothing moves it"
+msgid "Rest"
+msgstr "Posisi Diam"
+
+#: fission180/joints_ui.py
+msgid "Revert"
+msgstr "Kembalikan"
+
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+msgid "Revert Position"
+msgstr "Kembalikan Posisi"
+
+#: fission180/joints_ui.py
+msgid "Select a body or component first (click it, or its browser row)."
+msgstr "Pilih bodi atau komponen dahulu (klik bodi atau komponen itu, atau barisnya di penjelajah)."
+
+#: fission180/joints_ui.py
+msgid "Select snap"
+msgstr "Pilih snap"
+
+#: fission180/joints_ui.py
+msgid "Slide limits"
+msgstr "Batas luncuran"
+
+#: fission180/joints_ui.py
+msgid "slide {slide} mm"
+msgstr "luncuran {slide} mm"
+
+#: fission180/joints_ui.py
+msgctxt "noun: the point a joint sits on"
+msgid "Snap"
+msgstr "Snap"
+
+#: fission180/joints_ui.py
+msgid ""
+"Some components were moved since the last captured position.\n"
+"\n"
+"Capture Position keeps them where they are (a Position step in the timeline); Revert puts them back where they were."
+msgstr ""
+"Beberapa komponen dipindahkan sejak posisi terakhir direkam.\n"
+"\n"
+"Rekam Posisi mempertahankannya di tempatnya sekarang (sebagai langkah Posisi di linimasa); Kembalikan mengembalikannya ke tempat semula."
+
+#: fission180/joints_ui.py
+msgid "Turn component 1 over the joint origin"
+msgstr "Putar komponen 1 terhadap titik asal sambungan"
+
+#: fission180/joints_ui.py
+msgid "Two Edge Intersection needs an edge: click one."
+msgstr "Perpotongan Dua Tepi memerlukan tepi: klik salah satu."
+
+#: fission180/joints_ui.py
+msgid "Unground {part}"
+msgstr "Lepas jangkar {part}"
+
+#: fission180/joints_ui.py
+msgid "Unlock {joint}"
+msgstr "Buka kunci {joint}"
+
+#: fission180/joints_ui.py
+msgid "Unpin {part}"
+msgstr "Lepas sematan {part}"
+
+#: fission180/joints_ui.py
+msgid "With All Limits"
+msgstr "Dengan Semua Batas"
+
+#: fission180/joints_ui.py
+msgid "{command} is not finished: {reason}"
+msgstr "{command} belum selesai: {reason}"
+
+#: fission180/joints_ui.py
+msgid "{command} was cancelled (it was not finished)."
+msgstr "{command} dibatalkan (belum selesai)."
+
+#: fission180/joints_ui.py
+msgid "{command} was cancelled: {reason}"
+msgstr "{command} dibatalkan: {reason}"
+
+#: fission180/joints_ui.py
+msgid "{first} and {second} touch: the motion stops there (contact sets are on)."
+msgstr "{first} dan {second} bersentuhan: gerakan berhenti di sana (set kontak aktif)."
+
+#: fission180/joints_ui.py
+msgid "{joint} cannot move now: it lost the face or edge it was made on (Edit Joint, pick it again)."
+msgstr "{joint} tidak dapat bergerak sekarang: muka atau tepi tempatnya dibuat sudah hilang (Edit Sambungan, lalu pilih lagi)."
+
+#: fission180/joints_ui.py
+msgid "{joint} cannot move now: the history marker stands before it."
+msgstr "{joint} tidak dapat bergerak sekarang: penanda linimasa berada sebelum sambungan ini."
+
+#: fission180/joints_ui.py
+msgid "{joint} is rigid: it has no motion to drive."
+msgstr "{joint} bersifat kaku: tidak ada gerakan yang dapat digerakkan."
+
+#: fission180/joints_ui.py
+msgid "{joint} needs a position: click a snap point on one of the two components (the joint's axis goes through it)."
+msgstr "{joint} memerlukan posisi: klik titik snap pada salah satu dari kedua komponen (sumbu sambungan melalui titik itu)."
+
+#: fission180/joints_ui.py
+msgid "{part} has no joint with a motion to drive."
+msgstr "{part} tidak memiliki sambungan dengan gerakan yang dapat digerakkan."
+
+#: fission180/joints_ui.py
+msgid "{part} was grounded to its parent: it is ungrounded so that it can move onto {target} (the first component picked is the one that moves)."
+msgstr "{part} tadinya dijangkarkan ke induknya: jangkarnya dilepas agar dapat bergerak ke {target} (komponen yang dipilih pertama adalah yang bergerak)."
+
+#: fission180/motion_core.py
+msgctxt "play it over and over"
+msgid "Loop"
+msgstr "Berulang"
+
+#: fission180/motion_core.py
+msgctxt "play it forth and back"
+msgid "Ping-Pong"
+msgstr "Bolak-balik"
+
+#: fission180/motion_core.py
+#: fission180/simulation_results_core.py
+msgid "Play Once"
+msgstr "Putar Sekali"
+
+#: fission180/motion_core.py
+msgid "{joint} slides {turn} {unit} for each turn ({amount} {unit} for each degree it turns)."
+msgstr "{joint} meluncur {turn} {unit} untuk setiap putaran ({amount} {unit} untuk setiap derajat putarannya)."
+
+#: fission180/motion_core.py
+msgid "{joint} turns {amount} deg for each {unit} it slides."
+msgstr "{joint} berputar {amount} derajat untuk setiap {unit} luncurannya."
+
+#: fission180/motion_core.py
+msgid "{second} moves {amount} {second_unit} for each {first_unit} {first} moves."
+msgstr "{second} bergerak {amount} {second_unit} untuk setiap {first_unit} gerakan {first}."
+
+#: fission180/my_library.py
+msgid "A part cannot be inserted into itself."
+msgstr "Part tidak dapat disisipkan ke dalam dirinya sendiri."
+
+#: fission180/my_library.py
+msgid "Choose a component or a body."
+msgstr "Pilih komponen atau bodi."
+
+#: fission180/my_library.py
+msgid "Fission 180, from the public standards"
+msgstr "Fission 180, dari standar publik"
+
+#: fission180/my_library.py
+msgid "It is linked to another design ({files}) and would not open without it. Use Break Link on it first."
+msgstr "Komponen ini tertaut ke desain lain ({files}) dan tidak akan terbuka tanpanya. Gunakan Putuskan Tautan dahulu."
+
+#: fission180/my_library.py
+msgid "My Library's folder %s cannot be reached now: connect its drive. If the folder was deleted, make an empty one there."
+msgstr "Folder Pustaka Saya %s tidak dapat dijangkau sekarang: hubungkan drive-nya. Jika foldernya sudah dihapus, buat folder kosong di sana."
+
+#: fission180/my_library.py
+msgid "Search for {part} again."
+msgstr "Cari {part} lagi."
+
+#: fission180/my_library.py
+msgid "Standard Hardware"
+msgstr "Komponen Standar"
+
+#: fission180/my_library.py
+msgid "The design cannot be opened ({error})."
+msgstr "Desain tidak dapat dibuka ({error})."
+
+#: fission180/my_library.py
+msgid "The file is not there any more."
+msgstr "Berkas sudah tidak ada di sana."
+
+#: fission180/my_library.py
+msgid "The part was written to {file} but cannot be read there."
+msgstr "Part ditulis ke {file} tetapi tidak dapat dibaca di sana."
+
+#: fission180/my_library.py
+msgid "There is no solid in it."
+msgstr "Tidak ada solid di dalamnya."
+
+#: fission180/my_library.py
+msgid "{design} is open in a tab. Close it first."
+msgstr "{design} sedang terbuka di sebuah tab. Tutup dahulu."
+
+#: fission180/my_library.py
+msgid "{part} cannot be changed here."
+msgstr "{part} tidak dapat diubah di sini."
+
+#: fission180/my_library.py
+msgid "{part} holds a linked design and would not open without it. Use Break Link on it first."
+msgstr "{part} berisi desain tertaut dan tidak akan terbuka tanpanya. Gunakan Putuskan Tautan dahulu."
+
+#: fission180/my_library.py
+msgid "{part} is linked to a design that is not there. Find it, or use Break Link, first."
+msgstr "{part} tertaut ke desain yang tidak ada di sana. Temukan desain itu, atau gunakan Putuskan Tautan, dahulu."
+
+#: fission180/my_library.py
+msgid "{part} is not in My Library's folder now."
+msgstr "{part} sekarang tidak ada di folder Pustaka Saya."
+
+#: fission180/my_library.py
+msgid "{part} was in My Library already."
+msgstr "{part} sudah ada di Pustaka Saya."
+
+#: fission180/my_library_core.py
+msgid "Bearings"
+msgstr "Bantalan"
+
+#: fission180/my_library_core.py
+msgid "Fasteners"
+msgstr "Pengencang"
+
+#: fission180/my_library_core.py
+msgid "Fission 180 cannot write in {folder}."
+msgstr "Fission 180 tidak dapat menulis di {folder}."
+
+#: fission180/my_library_core.py
+msgid "Gears, Belts and Chains"
+msgstr "Roda Gigi, Sabuk, dan Rantai"
+
+#: fission180/my_library_core.py
+#: fission180/my_library_ui.py
+msgid "Give the part a name."
+msgstr "Beri nama untuk part ini."
+
+#: fission180/my_library_core.py
+msgid "Handles and Hinges"
+msgstr "Pegangan dan Engsel"
+
+#: fission180/my_library_core.py
+msgid "It changed while it was written: try again."
+msgstr "Berkas berubah saat sedang ditulis: coba lagi."
+
+#: fission180/my_library_core.py
+msgid "It is not a design of Fission 180."
+msgstr "Ini bukan desain Fission 180."
+
+#: fission180/my_library_core.py
+msgid "Motors and Actuators"
+msgstr "Motor dan Aktuator"
+
+#: fission180/my_library_core.py
+msgid "My Library takes STEP and IGES files, Fission 180 designs, and KiCad or EAGLE parts"
+msgstr "Pustaka Saya menerima berkas STEP dan IGES, desain Fission 180, serta part KiCad atau EAGLE"
+
+#: fission180/my_library_core.py
+msgid "My Library's folder cannot be reached now."
+msgstr "Folder Pustaka Saya tidak dapat dijangkau sekarang."
+
+#: fission180/my_library_core.py
+msgid "Nothing was added."
+msgstr "Tidak ada yang ditambahkan."
+
+#: fission180/my_library_core.py
+msgid "Pneumatics and Fluids"
+msgstr "Pneumatik dan Fluida"
+
+#: fission180/my_library_core.py
+msgid "Profiles and Brackets"
+msgstr "Profil dan Braket"
+
+#: fission180/my_library_core.py
+msgctxt "rings that keep oil or water in"
+msgid "Seals"
+msgstr "Seal"
+
+#: fission180/my_library_core.py
+msgid "Sensors and Switches"
+msgstr "Sensor dan Sakelar"
+
+#: fission180/my_library_core.py
+msgid "Shafts and Couplings"
+msgstr "Poros dan Kopling"
+
+#: fission180/my_library_core.py
+msgid "Springs"
+msgstr "Pegas"
+
+#: fission180/my_library_core.py
+msgid "The file cannot be read ({error})."
+msgstr "Berkas tidak dapat dibaca ({error})."
+
+#: fission180/my_library_core.py
+msgid "The part is not in My Library any more."
+msgstr "Part ini sudah tidak ada di Pustaka Saya."
+
+#: fission180/my_library_core.py
+msgid "There is already a part called {part} in {category}."
+msgstr "Sudah ada part bernama {part} di {category}."
+
+#: fission180/my_library_core.py
+msgid "There is no such part in My Library."
+msgstr "Tidak ada part seperti itu di Pustaka Saya."
+
+#: fission180/my_library_core.py
+msgid "{file} could not be changed: {error}"
+msgstr "{file} tidak dapat diubah: {error}"
+
+#: fission180/my_library_core.py
+msgid "{file} was not added: {why}"
+msgstr "{file} tidak ditambahkan: {why}"
+
+#: fission180/my_library_core.py
+msgid "{folder} is a file, not a folder."
+msgstr "{folder} adalah berkas, bukan folder."
+
+#: fission180/my_library_core.py
+msgid "{part} cannot be used on this computer."
+msgstr "{part} tidak dapat digunakan di komputer ini."
+
+#: fission180/my_library_core.py
+msgid "{part} could not be moved: {error}"
+msgstr "{part} tidak dapat dipindahkan: {error}"
+
+#: fission180/my_library_core.py
+msgid "{part} could not be removed: {error}"
+msgstr "{part} tidak dapat dibuang: {error}"
+
+#: fission180/my_library_ui.py
+msgid "A web page starts with https:// (or leave it empty)."
+msgstr "Halaman web dimulai dengan https:// (atau biarkan kosong)."
+
+#: fission180/my_library_ui.py
+msgctxt "when it was added"
+msgid "Added"
+msgstr "Ditambahkan"
+
+#: fission180/my_library_ui.py
+msgid "Adding ..."
+msgstr "Menambahkan ..."
+
+#: fission180/my_library_ui.py
+msgid "All parts"
+msgstr "Semua part"
+
+#: fission180/my_library_ui.py
+msgid "Category: {category}"
+msgstr "Kategori: {category}"
+
+#: fission180/my_library_ui.py
+msgid "Choose a part to see what is known about it."
+msgstr "Pilih part untuk melihat apa yang diketahui tentangnya."
+
+#: fission180/my_library_ui.py
+msgid "Choose one or type a new one. A / makes one inside another: Fasteners/Metric"
+msgstr "Pilih salah satu atau ketik yang baru. Tanda / membuat kategori di dalam kategori lain: Pengencang/Metrik"
+
+#: fission180/my_library_ui.py
+msgid "Electronic"
+msgstr "Elektronik"
+
+#: fission180/my_library_ui.py
+msgid "Fission 180's own part"
+msgstr "Part bawaan Fission 180"
+
+#: fission180/my_library_ui.py
+msgid "From the library {library}"
+msgstr "Dari pustaka {library}"
+
+#: fission180/my_library_ui.py
+msgid "https://... (optional)"
+msgstr "https://... (opsional)"
+
+#: fission180/my_library_ui.py
+msgid "Inserted {part} from My Library: place it, then OK."
+msgstr "{part} disisipkan dari Pustaka Saya: tempatkan, lalu OK."
+
+#: fission180/my_library_ui.py
+msgid "It was deleted before it could be added."
+msgstr "Berkas dihapus sebelum sempat ditambahkan."
+
+#: fission180/my_library_ui.py
+msgid "Its name, category, supplier, part number ..."
+msgstr "Nama, kategori, pemasok, nomor part ..."
+
+#: fission180/my_library_ui.py
+msgid "Keep a copy of the selected component or body in My Library, for other designs"
+msgstr "Simpan salinan komponen atau bodi yang dipilih di Pustaka Saya, untuk desain lain"
+
+#: fission180/my_library_ui.py
+msgid "Keep a STEP or IGES file you downloaded, a design, or a KiCad or EAGLE part. You can also drop files on this window"
+msgstr "Simpan berkas STEP atau IGES yang Anda unduh, desain, atau part KiCad atau EAGLE. Anda juga dapat menjatuhkan berkas ke jendela ini"
+
+#: fission180/my_library_ui.py
+msgid "Kept in {folder}"
+msgstr "Disimpan di {folder}"
+
+#: fission180/my_library_ui.py
+msgid "Looking ..."
+msgstr "Mencari ..."
+
+#: fission180/my_library_ui.py
+msgid "Made from"
+msgstr "Dibuat dari"
+
+#: fission180/my_library_ui.py
+msgid "Mechanical"
+msgstr "Mekanis"
+
+#: fission180/my_library_ui.py
+msgid "More words to find it by (optional)"
+msgstr "Kata lain untuk menemukannya (opsional)"
+
+#: fission180/my_library_ui.py
+#: fission180/ribbon_config.py
+msgid "My Library..."
+msgstr "Pustaka Saya..."
+
+#: fission180/my_library_ui.py
+msgid "Nothing found for “{search}”. Try fewer words, a size (M5) or a part number."
+msgstr "Tidak ada yang ditemukan untuk \"{search}\". Coba lebih sedikit kata, ukuran (M5), atau nomor part."
+
+#: fission180/my_library_ui.py
+msgctxt "said about the parts of a library that is still empty"
+msgid "of your own (a search finds the standard ones too)"
+msgstr "milik Anda sendiri (pencarian juga menemukan part standar)"
+
+#: fission180/my_library_ui.py
+msgid "Open the Folder"
+msgstr "Buka Folder"
+
+#: fission180/my_library_ui.py
+msgid "Open Web Page"
+msgstr "Buka Halaman Web"
+
+#: fission180/my_library_ui.py
+msgctxt "the supplier's number of a bought part"
+msgid "Part number"
+msgstr "Nomor part"
+
+#: fission180/my_library_ui.py
+msgid "Parts (*.step *.stp *.iges *.igs *.FCStd *.kicad_sym *.kicad_mod *.lbr *.zip *.STEP *.STP *.IGES *.IGS *.ZIP);;All files (*)"
+msgstr "Part (*.step *.stp *.iges *.igs *.FCStd *.kicad_sym *.kicad_mod *.lbr *.zip *.STEP *.STP *.IGES *.IGS *.ZIP);;Semua berkas (*)"
+
+#: fission180/my_library_ui.py
+msgid "Put a copy into the design; then place it with the arrows (or double-click the card)"
+msgstr "Masukkan salinan ke dalam desain; lalu tempatkan dengan panah (atau klik ganda kartunya)"
+
+#: fission180/my_library_ui.py
+msgid "Reading the library"
+msgstr "Membaca pustaka"
+
+#: fission180/my_library_ui.py
+msgid "Search words"
+msgstr "Kata pencarian"
+
+#: fission180/my_library_ui.py
+msgid "Search: a name, a size, a part number ..."
+msgstr "Cari: nama, ukuran, nomor part ..."
+
+#: fission180/my_library_ui.py
+msgid "Select a component or a body first: Add to My Library keeps a copy of it."
+msgstr "Pilih komponen atau bodi dahulu: Tambahkan ke Pustaka Saya menyimpan salinannya."
+
+#: fission180/my_library_ui.py
+msgid "Take it out of My Library. It goes to the library's trash folder; designs that use it keep their copy"
+msgstr "Keluarkan dari Pustaka Saya. Part dipindahkan ke folder sampah pustaka; desain yang memakainya tetap memiliki salinannya"
+
+#: fission180/my_library_ui.py
+msgid ""
+"Take {part} out of My Library?\n"
+"\n"
+"It goes to the library's trash folder. Designs that use it keep their own copy."
+msgstr ""
+"Keluarkan {part} dari Pustaka Saya?\n"
+"\n"
+"Part dipindahkan ke folder sampah pustaka. Desain yang memakainya tetap memiliki salinannya sendiri."
+
+#: fission180/my_library_ui.py
+msgid "The first {n} part: type a word to find the others"
+msgid_plural "The first {n} parts: type a word to find the others"
+msgstr[0] "{n} part pertama: ketik sebuah kata untuk menemukan yang lain"
+
+#: fission180/my_library_ui.py
+msgid "The folder My Library is kept in"
+msgstr "Folder tempat Pustaka Saya disimpan"
+
+#: fission180/my_library_ui.py
+msgid "The supplier's page, in your own web browser"
+msgstr "Halaman pemasok, di peramban web Anda sendiri"
+
+#: fission180/my_library_ui.py
+msgid "The supplier's part number (optional)"
+msgstr "Nomor part dari pemasok (opsional)"
+
+#: fission180/my_library_ui.py
+msgid ""
+"There is nothing here yet.\n"
+"\n"
+"Drop a STEP file from a supplier on this window, or click Add File. In a design, right-click a component in the browser and choose Add to My Library."
+msgstr ""
+"Belum ada apa-apa di sini.\n"
+"\n"
+"Jatuhkan berkas STEP dari pemasok ke jendela ini, atau klik Tambah Berkas. Di dalam desain, klik kanan komponen di penjelajah dan pilih Tambahkan ke Pustaka Saya."
+
+#: fission180/my_library_ui.py
+msgid "Use the Standard Folder"
+msgstr "Gunakan Folder Standar"
+
+#: fission180/my_library_ui.py
+msgid "Web page"
+msgstr "Halaman web"
+
+#: fission180/my_library_ui.py
+msgid "What its maker allows, if you know it (optional)"
+msgstr "Apa yang diizinkan pembuatnya, jika Anda tahu (opsional)"
+
+#: fission180/my_library_ui.py
+msgid "Where My Library is kept"
+msgstr "Tempat Pustaka Saya disimpan"
+
+#: fission180/my_library_ui.py
+msgid "Who sells it (optional)"
+msgstr "Siapa yang menjualnya (opsional)"
+
+#: fission180/my_library_ui.py
+msgid "Your own parts, for every design: keep the STEP files you download and the components you make, find them by name, size or part number, and insert a copy"
+msgstr "Part milik Anda sendiri, untuk setiap desain: simpan berkas STEP yang Anda unduh dan komponen yang Anda buat, temukan menurut nama, ukuran, atau nomor part, lalu sisipkan salinannya"
+
+#: fission180/my_library_ui.py
+msgid "{name}: not stated"
+msgstr "{name}: tidak disebutkan"
+
+#: fission180/my_library_ui.py
+msgid "{n} part of your own (a search finds the standard ones too)"
+msgid_plural "{n} parts of your own (a search finds the standard ones too)"
+msgstr[0] "{n} part milik Anda sendiri (pencarian juga menemukan part standar)"
+
+#: fission180/my_library_ui.py
+msgid "{n} part, {mine} of them yours"
+msgid_plural "{n} parts, {mine} of them yours"
+msgstr[0] "{n} part, {mine} di antaranya milik Anda"
+
+#: fission180/my_library_ui.py
+msgid "{part} was not inserted: {error}"
+msgstr "{part} tidak disisipkan: {error}"
+
+#: fission180/my_library_ui.py
+msgid "{part} was removed: it is in the library's trash folder."
+msgstr "{part} dibuang: sekarang ada di folder sampah pustaka."

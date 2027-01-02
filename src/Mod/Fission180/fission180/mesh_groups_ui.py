@@ -18,37 +18,38 @@ import FreeCAD as App
 
 from . import commands, insert_ui, log, mesh, mesh_near, mesh_pick_ui, mesh_ui, warn
 from . import mesh_core as core
+from .i18n import tr, trn
 
 
 class CreateFaceGroupPanel(mesh_pick_ui.FacePickPanel):
     """Fusion's Create Face Group: the picked faces become one face group."""
 
-    title = "Create Face Group"
+    title = tr("Create Face Group")
     icon = "mesh_create_group"
     step_kind = "MeshCreateFaceGroup"
-    wait_text = "Click the mesh body, then paint over the faces of the new face group."
+    wait_text = tr("Click the mesh body, then paint over the faces of the new face group.")
 
     def report(self):
         mesh_pick_ui.FacePickPanel.report(self)
         if self.step is not None and not self.picked_faces:
             self.say(
-                "Click the faces of the new face group (each click takes the faces within "
-                "the Brush Size; Ctrl+click takes them off)."
+                tr("Click the faces of the new face group (each click takes the faces within "
+                "the Brush Size; Ctrl+click takes them off).")
             )
 
 
 class CombineFaceGroupsPanel(mesh_ui.MeshPanel):
     """Fusion's Combine Face Groups: two or more face groups that touch become one."""
 
-    title = "Combine Face Groups"
+    title = tr("Combine Face Groups")
     icon = "mesh_combine_groups"
     step_kind = "MeshCombineFaceGroups"
     preview_box = False
-    wait_text = "Click the mesh body, then the face groups to combine."
+    wait_text = tr("Click the mesh body, then the face groups to combine.")
 
     def build(self):
         self.chosen = []  # [(group number, centre of the face clicked)]
-        self.groups_field = self.add_field("groups", "Face Groups", "Select face groups")
+        self.groups_field = self.add_field("groups", tr("Face Groups"), tr("Select face groups"))
 
     def first_waiting(self):
         return "groups"
@@ -69,8 +70,8 @@ class CombineFaceGroupsPanel(mesh_ui.MeshPanel):
         groups = self._body_groups()
         if core.group_count(groups) < 2:
             self.message.setText(
-                "⚠ The body has no face groups to combine: PREPARE > Generate Face Groups "
-                "first (or Create Face Group)."
+                tr("⚠ The body has no face groups to combine: PREPARE > Generate Face Groups "
+                "first (or Create Face Group).")
             )
             return
         index = mesh_ui.facet_at(self.body, point)
@@ -95,7 +96,7 @@ class CombineFaceGroupsPanel(mesh_ui.MeshPanel):
     def _show_groups(self):
         count = len(self.chosen)
         self.groups_field.set_text(
-            "%d face group%s" % (count, "" if count == 1 else "s") if count else ""
+            trn("{n} face group", "{n} face groups", count) if count else ""
         )
 
     def load(self, feature):
@@ -124,32 +125,32 @@ class CombineFaceGroupsPanel(mesh_ui.MeshPanel):
         if self.step is not None and len(self.chosen) < 2:
             self.message.setText("")
             self.say(
-                "Click two or more face groups that touch (a click on a picked group drops it)."
+                tr("Click two or more face groups that touch (a click on a picked group drops it).")
             )
 
     def _accept(self):
         if self.step is not None and len(self.chosen) < 2:
-            self.message.setText("⚠ Pick two or more face groups that touch.")
+            self.message.setText(tr("⚠ Pick two or more face groups that touch."))
             return False
         return mesh_ui.MeshPanel._accept(self)
 
 
 class CreateFaceGroupCommand(mesh_ui._MeshCommand):
-    text = "Create Face Group"
-    tip = "Make faces of a mesh body one face group"
+    text = tr("Create Face Group")
+    tip = tr("Make faces of a mesh body one face group")
     icon = "mesh_create_group"
     panel = CreateFaceGroupPanel
 
 
 class CombineFaceGroupsCommand(mesh_ui._MeshCommand):
-    text = "Combine Face Groups"
-    tip = "Join face groups of a mesh body that touch into one"
+    text = tr("Combine Face Groups")
+    tip = tr("Join face groups of a mesh body that touch into one")
     icon = "mesh_combine_groups"
     panel = CombineFaceGroupsPanel
 
 
 # ----------------------------------------------------------------- Display Mesh Face Groups
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Mesh"
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Mesh"  # no-tr
 
 
 def groups_shown():
@@ -175,8 +176,8 @@ class DisplayFaceGroupsCommand:
         from . import ui_icon_path
 
         return {
-            "MenuText": "Display Mesh Face Groups",
-            "ToolTip": "Show the face groups of mesh bodies in colours of their own, or not",
+            "MenuText": tr("Display Mesh Face Groups"),
+            "ToolTip": tr("Show the face groups of mesh bodies in colours of their own, or not"),
             "Pixmap": ui_icon_path("mesh_face_groups"),
         }
 
@@ -192,8 +193,11 @@ class DisplayFaceGroupsCommand:
                 len(getattr(o, "FaceGroups", []) or []) for o in mesh.mesh_bodies(doc)
             ):
                 commands.tell(
-                    "Face group colours are %s. No mesh body here has face groups yet: MESH > "
-                    "PREPARE > Generate Face Groups." % ("on" if groups_shown() else "off")
+                    tr("Face group colours are on. No mesh body here has face groups yet: MESH > "
+                       "PREPARE > Generate Face Groups.")
+                    if groups_shown()
+                    else tr("Face group colours are off. No mesh body here has face groups yet: MESH > "
+                            "PREPARE > Generate Face Groups.")
                 )
         except Exception as exc:
             warn("Display Mesh Face Groups: %s" % exc)

@@ -6,6 +6,7 @@ Refused is raised; its text says which operation, why, and what to do."""
 import difflib
 
 from . import units
+from ..i18n import tr
 
 MM = units.MM
 
@@ -34,7 +35,7 @@ def near(name, names, most=5):
         return ""
     found = names if len(names) <= 12 else difflib.get_close_matches(str(name), names, most, 0.5) or names[:12]
     more = "..." if len(names) > len(found) else ""
-    return " (there is %s%s)" % (", ".join(found), more)
+    return " " + tr("(there is {names})", names=", ".join(found) + more)
 
 
 SHAPES = ("line", "rect", "circle", "arc", "poly")
@@ -43,13 +44,14 @@ SHAPES = ("line", "rect", "circle", "arc", "poly")
 def shape(op):
     """(kind, points as given) of an operation that draws: its points are as many as the shape needs."""
     kind, points = op["shape"], [tuple(p) for p in op["points"]]
-    need = {"rect": (2, "two opposite corners"), "circle": (2, "its middle and a point on it"), "arc": (3, "its start, a point on it and its end")}.get(kind)
+    need = {"rect": (2, tr("rect needs 2 points: two opposite corners")), "circle": (2, tr("circle needs 2 points: its middle and a point on it")),
+            "arc": (3, tr("arc needs 3 points: its start, a point on it and its end"))}.get(kind)
     if need and len(points) != need[0]:
-        raise Refused("%s needs %d points: %s" % (kind, *need))
+        raise Refused(need[1])
     if kind == "poly" and len(points) < 3:
-        raise Refused("poly needs three corners or more")
+        raise Refused(tr("poly needs three corners or more"))
     if len(set(points)) < min(len(points), 3 if kind in ("poly", "arc") else 2):
-        raise Refused("the points of %s are all at one place" % kind if len(set(points)) == 1 else "two points of %s are at one place" % kind)
+        raise Refused(tr("the points of {kind} are all at one place", kind=kind) if len(set(points)) == 1 else tr("two points of {kind} are at one place", kind=kind))
     return kind, points
 
 
@@ -59,7 +61,7 @@ def run(steps, ops):
         try:
             step = steps.get(op.get("do"))
             if step is None:
-                raise Refused("there is no operation %s" % op.get("do"))
+                raise Refused(tr("there is no operation {name}", name=op.get("do")))
             step(op)
         except Refused as exc:
             if exc.at is None:

@@ -16,6 +16,7 @@ import re
 import numpy as np
 
 from . import render_images as images
+from .i18n import tr
 
 # -- Scene Settings --------------------------------------------------------------------------------
 CAMERAS = ("view", "orthographic", "perspective")
@@ -57,32 +58,32 @@ LIMITS = {
     "exposure": (-10.0, 10.0),
     "f_number": (0.5, 1000.0),
 }
-UNITS = {"rotation": "deg", "brightness": "%", "focal_length": "mm", "exposure": "stops", "f_number": "(the f-number)"}
+UNITS = {"rotation": tr("deg"), "brightness": "%", "focal_length": "mm", "exposure": tr("stops", about="steps of brightness of a camera"), "f_number": tr("(the f-number)")}
 NAMES = {
-    "environment": "Environment",
-    "rotation": "Rotation",
-    "brightness": "Brightness",
-    "background": "Background",
-    "color": "Color",
-    "ground": "Ground Plane",
-    "reflections": "Reflections",
-    "camera": "Camera",
-    "focal_length": "Focal Length",
-    "exposure": "Exposure",
-    "blur": "Depth of Field",
-    "f_number": "F-Number",
-    "focus": "Focus",
-    "shape": "Aspect Ratio",
-    "relief": "Surface Relief",
-    "lamps": "Lamps",
-    "picture": "Picture",
+    "environment": tr("Environment"),
+    "rotation": tr("Rotation"),
+    "brightness": tr("Brightness"),
+    "background": tr("Background"),
+    "color": tr("Color"),
+    "ground": tr("Ground Plane"),
+    "reflections": tr("Reflections"),
+    "camera": tr("Camera"),
+    "focal_length": tr("Focal Length"),
+    "exposure": tr("Exposure"),
+    "blur": tr("Depth of Field"),
+    "f_number": tr("F-Number"),
+    "focus": tr("Focus"),
+    "shape": tr("Aspect Ratio"),
+    "relief": tr("Surface Relief"),
+    "lamps": tr("Lamps"),
+    "picture": tr("Picture"),
 }
 
 # (key, name, light paths per pixel, tip)
 QUALITIES = (
-    ("draft", "Draft", 48, "For a first look: seconds"),
-    ("standard", "Standard", 160, "Good for most pictures"),
-    ("final", "Final", 640, "The cleanest: glass and small lamps without specks"),
+    ("draft", tr("Draft", about="quality of a picture"), 48, tr("For a first look: seconds")),
+    ("standard", tr("Standard", about="quality of a picture"), 160, tr("Good for most pictures")),
+    ("final", tr("Final", about="quality of a picture"), 640, tr("The cleanest: glass and small lamps without specks")),
 )
 LIVE_PATHS = 640  # the picture in the 3D view is done after so many light paths per pixel (as Final)
 LIVE_AREA = 1500000  # pixels: the biggest it is made; a bigger view shows it enlarged
@@ -107,16 +108,16 @@ def samples(quality):
         if key == quality:
             return count
     raise RenderError(
-        "There is no quality called %s: choose %s." % (quality, ", ".join(q[0] for q in QUALITIES))
+        tr("There is no quality called {quality}: choose {names}.", quality=quality, names=", ".join(q[0] for q in QUALITIES))
     )
 
 
 def fineness(paths):
     """What so many light paths per pixel are as good as, in the Render dialog's words."""
-    name = "rough"
+    name = tr("rough", about="quality of a picture")
     for _key, label, count, _tip in QUALITIES:
         if paths >= count:
-            name = "as fine as " + label
+            name = tr("as fine as {quality}", quality=label)
     return name
 
 
@@ -156,7 +157,7 @@ def changed(current, changes):
     for key, value in changes.items():
         if key not in DEFAULTS:
             raise RenderError(
-                "There is no scene setting called %s: they are %s." % (key, ", ".join(DEFAULTS))
+                tr("There is no scene setting called {key}: they are {names}.", key=key, names=", ".join(DEFAULTS))
             )
         name = NAMES[key]
         if key in LIMITS:
@@ -164,14 +165,14 @@ def changed(current, changes):
             try:
                 value = float(value)
             except (TypeError, ValueError):
-                raise RenderError("%s is a number." % name)
+                raise RenderError(tr("{name} is a number.", name=name))
             if not math.isfinite(value) or value < low or value > high:
                 raise RenderError(
-                    "%s is between %g and %g %s." % (name, low, high, UNITS[key])
+                    tr("{name} is between {low} and {high} {unit}.", name=name, low="%g" % (low,), high="%g" % (high,), unit=UNITS[key])
                 )
         elif key in ("ground", "reflections", "relief", "blur"):
             if not isinstance(value, (bool, int)):
-                raise RenderError("%s is on or off." % name)
+                raise RenderError(tr("{name} is on or off.", name=name))
             value = bool(value)
         elif key == "color":
             value = _color(value)
@@ -191,7 +192,7 @@ def changed(current, changes):
                 "shape": tuple(SHAPES),
             }[key]
             if value not in choices:
-                raise RenderError("%s is one of: %s." % (name, ", ".join(choices)))
+                raise RenderError(tr("{name} is one of: {choices}.", name=name, choices=", ".join(choices)))
         out[key] = value
     return out
 
@@ -225,7 +226,7 @@ def _point(value):
     except (TypeError, ValueError):
         out = [0.0]
     if len(out) not in (0, 3) or not all(math.isfinite(c) and abs(c) < 1e9 for c in out):
-        raise RenderError("The point in focus is three numbers (x, y, z), or none for the design's middle.")
+        raise RenderError(tr("The point in focus is three numbers (x, y, z), or none for the design's middle."))
     return out
 
 
@@ -236,7 +237,7 @@ def _picture(value):
     try:
         name, show = str(value["name"])[:200], float(value.get("show", 1.0))
     except (TypeError, KeyError, ValueError, AttributeError):
-        raise RenderError("The picture of the surroundings is said by its file.")
+        raise RenderError(tr("The picture of the surroundings is said by its file."))
     if not (math.isfinite(show) and 0.0 < show <= 1.0):
         show = 1.0
     return {"name": name, "show": show}
@@ -246,14 +247,14 @@ def _color(value):
     if isinstance(value, str):
         text = value.strip().lstrip("#")
         if not re.fullmatch(r"[0-9a-fA-F]{6}", text):
-            raise RenderError("A color is written #rrggbb, for example #ffffff for white.")
+            raise RenderError(tr("A color is written #rrggbb, for example #ffffff for white."))
         return [int(text[i : i + 2], 16) / 255.0 for i in (0, 2, 4)]
     try:
         out = [float(c) for c in value]
     except (TypeError, ValueError):
         out = []
     if len(out) != 3 or not all(0.0 <= c <= 1.0 for c in out):
-        raise RenderError("A color is three numbers from 0 to 1 (red, green, blue), or #rrggbb.")
+        raise RenderError(tr("A color is three numbers from 0 to 1 (red, green, blue), or #rrggbb."))
     return out
 
 
@@ -262,15 +263,15 @@ def picture_size(width, height):
     try:
         width, height = int(round(float(width))), int(round(float(height)))
     except (TypeError, ValueError, OverflowError):
-        raise RenderError("The picture's width and height are numbers of pixels.")
+        raise RenderError(tr("The picture's width and height are numbers of pixels."))
     if min(width, height) < MIN_PIXELS or max(width, height) > MAX_PIXELS:
         raise RenderError(
-            "The picture can be %d to %d pixels wide and high." % (MIN_PIXELS, MAX_PIXELS)
+            tr("The picture can be {min_pixels} to {max_pixels} pixels wide and high.", min_pixels="%d" % (MIN_PIXELS,), max_pixels="%d" % (MAX_PIXELS,))
         )
     if width * height > MAX_AREA:
         raise RenderError(
-            "%d x %d is more than %d million pixels: more memory than most computers have free. "
-            "Make it smaller." % (width, height, MAX_AREA // 1000000)
+            tr("{width} x {height} is more than {limit} million pixels: more memory than most computers have free. "
+            "Make it smaller.", width="%d" % (width,), height="%d" % (height,), limit="%d" % (MAX_AREA // 1000000,))
         )
     return width, height
 
@@ -354,7 +355,7 @@ def _unit(v):
     v = np.asarray(v, dtype=np.float64)
     size = float(np.linalg.norm(v))
     if size < 1e-12:
-        raise RenderError("The view has no direction.")
+        raise RenderError(tr("The view has no direction."))
     return v / size
 
 
@@ -377,7 +378,7 @@ class Camera:
         self.up = np.cross(self.right, self.forward)
         self.extent = float(extent)
         if not self.extent > 0.0:
-            raise RenderError("The view shows nothing: it has no size.")
+            raise RenderError(tr("The view shows nothing: it has no size."))
 
     def depth(self, point):
         return float(np.dot(np.asarray(point, dtype=np.float64) - self.position, self.forward))
@@ -528,7 +529,7 @@ def lens(camera, scene, middle):
     else:
         length = focal_length(camera.extent)
     if away <= 1e-9:
-        raise RenderError("The point in focus is behind the camera: pick another one.")
+        raise RenderError(tr("The point in focus is behind the camera: pick another one."))
     return length / scene["f_number"] / 2.0, away
 
 
@@ -819,7 +820,7 @@ class Scene:
             relief = self.materials.get(material, ({},))[0].get("relief")
             if relief and relief["stretch"] > 0.0:
                 across = across_strokes(points, triangles, uvs)
-                text.append(' tangent="%s" tangent_sign="%s"' % (_floats(across), "1 " * len(across)))
+                text.append(' tangent="%s" tangent_sign="%s"' % (_floats(across), "1 " * len(across)))  # no-tr
         text.append(' verts="%s"' % _ints(triangles))
         text.append(' nverts="%s"' % " ".join(["3"] * len(triangles)))
         text.append(" />\n</state>")
@@ -832,14 +833,14 @@ class Scene:
         if opening is not None:
             sharp = camera.depth(scene["focus"] or self.middle)
             if sharp <= 1e-9:
-                raise RenderError("The point in focus is behind the camera: pick another one.")
+                raise RenderError(tr("The point in focus is behind the camera: pick another one."))
             radius = opening[0] * sharp / opening[1] * self.scale
             if camera.kind == "orthographic":  # (its matrix makes the picture's half 1 long)
                 radius /= camera.extent / 2.0 * self.scale
-            blur = ' aperturesize="%s" focaldistance="%.9g"' % (_num(radius), sharp * self.scale)
+            blur = ' aperturesize="%s" focaldistance="%.9g"' % (_num(radius), sharp * self.scale)  # no-tr
         place = self.placed(camera.position)[0:3]
         size = 1.0
-        kind = 'camera_type="perspective" fov="%s"' % _num(camera.extent)
+        kind = 'camera_type="perspective" fov="%s"' % _num(camera.extent)  # no-tr
         if camera.kind == "orthographic":
             size = camera.extent / 2.0 * self.scale
             kind = 'camera_type="orthograph"'  # (its name for it: another one is a perspective)
@@ -858,7 +859,7 @@ class Scene:
         corners = "%g %g %.7g  %g %g %.7g  %g %g %.7g  %g %g %.7g" % (
             (-far, -far, z, far, -far, z, far, far, z, -far, far, z)
         )
-        look = 'base_color="0.8 0.8 0.8" roughness="%s" specular_ior_level="%s"' % (
+        look = 'base_color="0.8 0.8 0.8" roughness="%s" specular_ior_level="%s"' % (  # no-tr
             ("0.12", "0.5") if reflections else ("1", "0")
         )
         return (

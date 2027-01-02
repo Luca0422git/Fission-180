@@ -32,9 +32,11 @@ test_vr_messages_core.py.
 
 import html
 import re
+import unicodedata
 
 from . import vr_math as vm
 from . import vr_room_core
+from .i18n import Text, pair, shown, tjoin, tr, trn
 
 # what a message is
 INFO = "info"  # a note
@@ -87,6 +89,8 @@ def clean(text):
     spaces and line breaks made single spaces. "" for nothing."""
     if text is None:
         return ""
+    if isinstance(text, Text):  # (its translation cleaned too)
+        return pair(clean(text.english), clean(text.shown))
     text = str(text)
     if "<" in text and ">" in text:
         text = re.sub(r"(?i)<br\s*/?>|</p>|</li>|</div>", " ", text)
@@ -94,6 +98,11 @@ def clean(text):
     if "&" in text:
         text = html.unescape(text)
     return " ".join(text.split())
+
+
+def same(one, other):
+    """The same message (one of them may be only its translation: Qt's tooltip gives back what it shows)."""
+    return one == other or shown(one) == shown(other)
 
 
 def rank(kind):
@@ -114,20 +123,28 @@ def show_seconds(text, kind=INFO):
     return min(seconds, MAX_S)
 
 
+def line_letters(text, width):
+    """How many of the text's characters a line with room for `width` letters holds (Chinese, Japanese and Korean
+    ones are about twice as wide)."""
+    wide = sum(1 for c in text or "" if unicodedata.east_asian_width(c) in "WF")
+    return int(width) if not wide else int(width * len(text) / (len(text) + wide))
+
+
 def wrap(text, width=MAX_CHARS, max_lines=MAX_LINES):
-    """The text cut into lines of at most `width` characters, at word ends (a longer word is cut
-    where the line ends); more than max_lines: the last one shown ends with an ellipsis."""
-    width = max(int(width), 2)
+    """The text (as the window's language shows it) cut into lines of at most `width` characters, at word ends (a
+    longer word is cut where the line ends); more than max_lines: the last one shown ends with an ellipsis."""
+    text = shown(text)
+    width = max(line_letters(text, width), 2)
     lines, line = [], ""
-    for word in clean(text).split(" "):
+    for word in clean(text).split(" "):  # stays-english (shown already)
         if not word:
             continue
         while len(word) > width:  # (a path, a long name: cut)
             if line:
                 lines.append(line)
                 line = ""
-            lines.append(word[:width])
-            word = word[width:]
+            lines.append(word[:width])  # stays-english (shown already)
+            word = word[width:]  # stays-english
         if not line:
             line = word
         elif len(line) + 1 + len(word) <= width:
@@ -148,14 +165,14 @@ def wrap(text, width=MAX_CHARS, max_lines=MAX_LINES):
 def failed_text(failures):
     """The message for the steps that failed in one recompute: failures [(label, why)] in the
     design's order. The first one with its reason, and how many more failed."""
-    failures = [(clean(label) or "A step", clean(why)) for label, why in failures]
+    failures = [(clean(label) or tr("A step"), clean(why)) for label, why in failures]
     if not failures:
         return ""
     label, why = failures[0]
-    text = "%s failed: %s." % (label, why.rstrip(".")) if why else "%s failed." % label
+    text = tr("{step} failed: {reason}.", step=label, reason=why.rstrip(".")) if why else tr("{step} failed.", step=label)
     more = len(failures) - 1
     if more:
-        text += " %d more step%s failed too." % (more, "" if more == 1 else "s")
+        text = tjoin(" ", [text, trn("{n} more step failed too.", "{n} more steps failed too.", more)])
     return text
 
 
@@ -206,7 +223,9 @@ class Line:
         if not text:
             return False
         for k, entry in enumerate(self.queue):
-            if entry.text == text:
+            if same(entry.text, text):
+                if isinstance(text, Text):  # (this one has its translation)
+                    entry.text = text
                 if rank(kind) > rank(entry.kind):
                     entry.kind = kind
                 if k == 0:
@@ -270,13 +289,21 @@ class History:
             return False
         for k in range(len(self.entries) - 1, max(len(self.entries) - 1 - self.dedupe, -1), -1):
             old_stamp, old_kind, old_text = self.entries[k]
-            if old_text == text:
-                if rank(kind) > rank(old_kind):
-                    self.entries[k] = (old_stamp, kind, old_text)
+            if same(old_text, text):
+                if isinstance(text, Text):  # (the report's plain line came first: this one has its translation)
+                    old_text = text
+                self.entries[k] = (old_stamp, kind if rank(kind) > rank(old_kind) else old_kind, old_text)
                 return False
         self.entries.append((str(stamp or ""), kind, text))
         del self.entries[:-self.size]
         return True
+
+    def with_english(self, text):
+        """`text` as one of the last few messages has it, when it is that message's translation; else itself."""
+        for _stamp, _kind, old_text in reversed(self.entries[-self.dedupe:]):
+            if isinstance(old_text, Text) and same(old_text, text):
+                return old_text
+        return text
 
     def newest(self, count=None):
         """The entries, newest first (count: at most that many)."""

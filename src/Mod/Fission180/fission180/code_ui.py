@@ -13,19 +13,20 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies_row_ui, code_design, code_examples, code_programs, code_run, code_step, code_words, commands, components
-from . import design_units, log, preview, primitive_bodies, primitives, ui_icon_path, warn
+from . import design_units, find_words, log, mirror, preview, primitive_bodies, primitives, ui_icon_path, warn
 from .code_editor import Editor
 from .compat import QtCore, QtWidgets
 from .primitives_ui import OPERATION_LABELS, SelectionField, _plain, combo, safe, start
 from .taskui import DistanceField, Panel
+from .i18n import english, shown, tfmt, tjoin, tr, trn
 
 TYPED_MS = 450  # the program runs when nothing was typed for this long
 LOOK_MS = 25  # how often a run is looked at
 SLOW_S = 0.6  # a run longer than this says that it runs
 UNITS = {"length": "mm", "angle": "deg", "number": ""}
-FIRST = "Start from an example..."
-DROPPED = "The program you cancelled last"
-HINT = "Ctrl+Space: the words that fit at this place"  # below the program, where there is nothing else to say
+FIRST = tr("Start from an example...")
+DROPPED = tr("The program you cancelled last")
+HINT = tr("Ctrl+Space: the words that fit at this place")  # below the program, where there is nothing else to say
 _LAST = {"dropped": ""}
 
 
@@ -48,13 +49,13 @@ make(part)
 
 
 class CodePanel(Panel):
-    title = "Code"
+    title = tr("Code")
     icon = "code"
     DESIGN_UNIT_TEXTS = False  # (what a program says is in the program's own unit)
     last = None
 
     def __init__(self, doc, feature=None):
-        super().__init__(doc, "Code" if feature is None else "Edit Code")
+        super().__init__(doc, "Code" if feature is None else tr("Edit Code"))
         CodePanel.last = self
         self.escape = preview.EscapeCancels(self)
         self.undo_guard = preview.UndoCancels(self)
@@ -103,17 +104,17 @@ class CodePanel(Panel):
         self.examples = QtWidgets.QComboBox()
         self.examples.setObjectName("Fission180Code_examples")
         self._fill_examples()
-        self.examples.setToolTip("Puts another program in the box. Ctrl+Z in the box brings yours back.")
+        self.examples.setToolTip(tr("Puts another program in the box. Ctrl+Z in the box brings yours back."))
         self.examples.activated.connect(self._example)
         self.files = QtWidgets.QToolButton()
         self.files.setObjectName("Fission180Code_files")
-        self.files.setText("Programs")
-        self.files.setToolTip("Save this program under a name, delete one of yours; import and export as a text file; read an "
-                              "OpenSCAD file")
+        self.files.setText(tr("Programs"))
+        self.files.setToolTip(tr("Save this program under a name, delete one of yours; import and export as a text file; read an "
+                              "OpenSCAD file"))
         self.files.setPopupMode(QtWidgets.QToolButton.InstantPopup)
         menu = QtWidgets.QMenu(self.files)
-        for title, how in (("Save as...", self._save_as), ("Delete One of Yours...", self._delete_own), (None, None),
-                           ("Import (also OpenSCAD)...", self._import), ("Export as a Text File...", self._export)):
+        for title, how in ((tr("Save as..."), self._save_as), (tr("Delete One of Yours..."), self._delete_own), (None, None),
+                           (tr("Import (also OpenSCAD)..."), self._import), (tr("Export as a Text File..."), self._export)):
             if title is None:
                 menu.addSeparator()
             else:
@@ -146,13 +147,13 @@ class CodePanel(Panel):
         self.place.addWidget(self.box)
         form.addRow(self.place)
         buttons = QtWidgets.QHBoxLayout()
-        self.larger = QtWidgets.QPushButton("Larger Window")
+        self.larger = QtWidgets.QPushButton(tr("Larger Window"))
         self.larger.setObjectName("Fission180Code_larger")
-        self.larger.setToolTip("The program in a window of its own, beside the model")
+        self.larger.setToolTip(tr("The program in a window of its own, beside the model"))
         self.larger.clicked.connect(self._larger)
-        self.help = QtWidgets.QPushButton("Words")
+        self.help = QtWidgets.QPushButton(tr("Words"))
         self.help.setObjectName("Fission180Code_words")
-        self.help.setToolTip("Every word the language has, with what it takes")
+        self.help.setToolTip(tr("Every word the language has, with what it takes"))
         self.help.clicked.connect(self._help)
         for button in (self.larger, self.help):
             button.setAutoDefault(False)
@@ -167,17 +168,17 @@ class CodePanel(Panel):
         self.params_form = QtWidgets.QFormLayout(self.params)
         self.params_form.setContentsMargins(0, 0, 0, 0)
         form.addRow(self.params)
-        self.back = QtWidgets.QPushButton("Values from the Code")
+        self.back = QtWidgets.QPushButton(tr("Values from the Code"))
         self.back.setObjectName("Fission180Code_back")
         self.back.setAutoDefault(False)
-        self.back.setToolTip("Every value as the program says it")
+        self.back.setToolTip(tr("Every value as the program says it"))
         self.back.clicked.connect(self._values_back)
         form.addRow(self.back)
         self.operation = combo(OPERATION_LABELS, self.options["operation"], "Fission180Operation")
-        form.addRow("Operation", self.operation)
+        form.addRow(tr("Operation"), self.operation)
         self.operation.activated.connect(self._operation_picked)
         self.bodies_active = False
-        self.bodies_field = SelectionField(self, "bodies", "No bodies")
+        self.bodies_field = SelectionField(self, "bodies", tr("No bodies"))
         self.bodies_row = bodies_row_ui.BodiesRow(self, form, self.bodies_field, "part")
         self._show_bodies_row()
         self.info = QtWidgets.QLabel("")
@@ -201,12 +202,12 @@ class CodePanel(Panel):
         self.examples.addItem(FIRST)
         for name in code_programs.names():
             self.examples.addItem(name, "own")
-            self.examples.setItemData(self.examples.count() - 1, "Your own program", QtCore.Qt.ToolTipRole)
+            self.examples.setItemData(self.examples.count() - 1, shown(tr("Your own program")), QtCore.Qt.ToolTipRole)
         if self.examples.count() > 1:
             self.examples.insertSeparator(self.examples.count())
         for title, what, _text in code_examples.EXAMPLES:
             self.examples.addItem(title, "example")
-            self.examples.setItemData(self.examples.count() - 1, what, QtCore.Qt.ToolTipRole)
+            self.examples.setItemData(self.examples.count() - 1, shown(what), QtCore.Qt.ToolTipRole)
         if _LAST["dropped"]:
             self.examples.addItem(DROPPED, "dropped")
 
@@ -236,7 +237,7 @@ class CodePanel(Panel):
 
     # -- the person's own programs --
     def _say(self, text):
-        box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Information, "Code", text, parent=Gui.getMainWindow())
+        box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Information, tr("Code"), text, parent=Gui.getMainWindow())
         box.setTextFormat(QtCore.Qt.PlainText)  # (it may say what stands in a stranger's file)
         box.exec()
 
@@ -250,32 +251,32 @@ class CodePanel(Panel):
 
     @safe
     def _save_as(self, *_):
-        name, good = QtWidgets.QInputDialog.getText(Gui.getMainWindow(), "Save Program", "Name:")
+        name, good = QtWidgets.QInputDialog.getText(Gui.getMainWindow(), tr("Save Program"), tr("Name:"))
         if not good or self._closed:
             return
         name = self._tried(code_programs.checked, name)
         if name is None or name in code_programs.names() and not self._sure(
-                "There is a program of yours called %s already. Replace it?" % name):
+                tr("There is a program of yours called {name} already. Replace it?", name=name)):
             return
         self.save_as(name)
 
     @staticmethod
     def _sure(question):
         yes, no = QtWidgets.QMessageBox.Yes, QtWidgets.QMessageBox.No
-        return QtWidgets.QMessageBox.question(Gui.getMainWindow(), "Code", question, yes | no, no) == yes
+        return QtWidgets.QMessageBox.question(Gui.getMainWindow(), tr("Code"), question, yes | no, no) == yes
 
     def save_as(self, name):
         if self._tried(code_programs.save, name, self.editor.toPlainText()) is not None:
             self._fill_examples()
-            self.info.setText("Saved as %s. It is in the list \"Start from\" now." % name)
+            self.info.setText(tr("Saved as {name}. It is in the list \"Start from an example...\" now.", name=name))
 
     @safe
     def _delete_own(self, *_):
         own = code_programs.names()
         if not own:
-            self._say("There is no program of yours yet. Save as... keeps the one in the box under a name.")
+            self._say(tr("There is no program of yours yet. Save as... keeps the one in the box under a name."))
             return
-        name, good = QtWidgets.QInputDialog.getItem(Gui.getMainWindow(), "Delete Program", "Delete for good:", own, 0, False)
+        name, good = QtWidgets.QInputDialog.getItem(Gui.getMainWindow(), tr("Delete Program"), tr("Delete for good:"), own, 0, False)
         if good and not self._closed:
             self._tried(code_programs.remove, name)
             self._fill_examples()
@@ -283,8 +284,8 @@ class CodePanel(Panel):
     @safe
     def _import(self, *_):
         path, _kind = QtWidgets.QFileDialog.getOpenFileName(
-            Gui.getMainWindow(), "Import a Program", "",
-            "Programs (*%s *.scad *.txt);;OpenSCAD (*.scad);;All files (*)" % code_programs.SUFFIX)
+            Gui.getMainWindow(), tr("Import a Program"), "",
+            tr("Programs (*{suffix} *.scad *.txt);;OpenSCAD (*.scad);;All files (*)", suffix=code_programs.SUFFIX))
         if path and not self._closed:
             self.import_file(path)
 
@@ -305,8 +306,8 @@ class CodePanel(Panel):
     @safe
     def _export(self, *_):
         path, _kind = QtWidgets.QFileDialog.getSaveFileName(
-            Gui.getMainWindow(), "Export the Program", "program" + code_programs.SUFFIX,
-            "Programs (*%s);;Text (*.txt)" % code_programs.SUFFIX)
+            Gui.getMainWindow(), tr("Export the Program"), "program" + code_programs.SUFFIX,
+            tr("Programs (*{suffix});;Text (*.txt)", suffix=code_programs.SUFFIX))
         if path and not self._closed:
             self.export_file(path)
 
@@ -333,7 +334,7 @@ class CodePanel(Panel):
             return
         self.window = _Window(self)
         self.window.layout().addWidget(self.box)
-        self.larger.setText("Back into the Panel")
+        self.larger.setText(tr("Back into the Panel"))
         _beside(self.window, self.form, "right")
         self.window.show()
         self.editor.setFocus()
@@ -345,7 +346,7 @@ class CodePanel(Panel):
         if not self._closed:
             self.place.addWidget(self.box)
             self.box.show()
-            self.larger.setText("Larger Window")
+            self.larger.setText(tr("Larger Window"))
         window.deleteLater()
 
     @safe
@@ -402,7 +403,7 @@ class CodePanel(Panel):
         if result is None:
             if self.job.asked is None and self.job.age() > SLOW_S:
                 line = self.job.line()
-                self.info.setText("Working%s..." % (" (line %d)" % line if line else ""))
+                self.info.setText(tr("Working (line {line})...", line=line) if line else tr("Working..."))
             return
         pushed = self.job.displaced and result.shape is None
         if pushed and code_run.busy():
@@ -417,7 +418,8 @@ class CodePanel(Panel):
 
     def _ended(self, result, what):
         """A run of what is there now ended."""
-        self.printed.setText("\n".join("line %d: %s" % pair for pair in result.printed[-12:]))
+        self.printed.setText(tjoin(
+            "\n", [tr("line {line}: {message}", line=line, message=said) for line, said in result.printed[-12:]]))
         self.printed.setVisible(bool(result.printed))
         if result.shape is None:
             self.wrong = result
@@ -530,7 +532,7 @@ class CodePanel(Panel):
         """The button that puts the program's own values back, while one is another."""
         others = [n for n in self.values if n in self.rows]
         self.back.setVisible(bool(others))
-        self.back.setToolTip("Every value as the program says it. Not so now: %s" % ", ".join(others))
+        self.back.setToolTip(tr("Every value as the program says it. Not so now: {names}", names=", ".join(others)))
 
     # (preview.FormulaInput calls these)
     def formula_typed(self, key, text, value):
@@ -623,7 +625,7 @@ class CodePanel(Panel):
                 self._apply()
             preview.recompute(self.doc)
         except Exception as exc:
-            self.error = "This part cannot be made: %s" % exc
+            self.error = tr("This part cannot be made: {error}", error=str(exc))
         self.show_status()
 
     def _apply(self):
@@ -660,16 +662,17 @@ class CodePanel(Panel):
         self.message.setText("⚠ " + said if said else "")
         lines = [self.hidden_note] if getattr(self, "hidden_note", "") else []
         if self.wrong is not None and self.target is not None:
-            lines.append("The view shows the last program that worked.")
+            lines.append(tr("The view shows the last program that worked."))
         elif not said and self.result is not None:
             box = self.result.shape.optimalBoundingBox(False, False)
             lines.append("%s x %s x %s" % tuple(
                 design_units.length_text(v, self.doc) for v in (box.XLength, box.YLength, box.ZLength)))
-        self.info.setText("\n".join(lines))
+        self.info.setText(tjoin("\n", lines))
 
     def _problem(self):
         if self.formula_errors:
-            return "%s: %s" % list(self.formula_errors.items())[0]
+            name, error = next(iter(self.formula_errors.items()))
+            return tfmt("{name}: {error}", name=name, error=error)
         if self.wrong is not None:
             return self.wrong.message
         if self.error:
@@ -684,7 +687,7 @@ class CodePanel(Panel):
             return self._accept()
         except Exception as exc:
             warn("Code OK: %s" % exc)
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return False
 
     def _accept(self):
@@ -777,10 +780,12 @@ def _beside(window, form, side):
     program it puts words into."""
     main = Gui.getMainWindow()
     corner = main.mapToGlobal(QtCore.QPoint(0, 0))
-    x = corner.x() + 12
+    x = 12
     if side == "right":
-        x = max(x, form.mapToGlobal(QtCore.QPoint(0, 0)).x() - window.width() - 24)
-    window.move(x, corner.y() + max(0, min(150, main.height() - window.height())))
+        left = form.mapToGlobal(QtCore.QPoint(0, 0)).x() - corner.x()
+        x = max(x, mirror.across(main.width(), left, form.width()) - window.width() - 24)
+    x = mirror.across(main.width(), x, window.width())
+    window.move(corner.x() + x, corner.y() + max(0, min(150, main.height() - window.height())))
 
 
 class _Window(QtWidgets.QDialog):
@@ -790,7 +795,7 @@ class _Window(QtWidgets.QDialog):
         super().__init__(Gui.getMainWindow())
         self.panel = panel
         self.setObjectName("Fission180CodeWindow")
-        self.setWindowTitle("Code")
+        self.setWindowTitle(tr("Code"))
         self.setWindowFlags(self.windowFlags() | QtCore.Qt.Tool)
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
@@ -813,17 +818,19 @@ class _Missing(QtWidgets.QDialog):
     def __init__(self, translation):
         super().__init__(Gui.getMainWindow())
         self.setObjectName("Fission180CodeMissing")
-        self.setWindowTitle("The OpenSCAD file")
+        self.setWindowTitle(tr("The OpenSCAD file"))
         self.setWindowFlags(self.windowFlags() | QtCore.Qt.Tool)
         layout = QtWidgets.QVBoxLayout(self)
         count = len(translation.missing)
         top = QtWidgets.QLabel(
-            "%d thing%s of the file could not be read. The part is made without %s; the lines are those of the file. In the "
-            "program each has a comment: not read." % (count, "" if count == 1 else "s", "it" if count == 1 else "them")
-            if count else "Everything in the file was read. This is a little different here:")
+            trn("{n} thing of the file could not be read. The part is made without it; the lines are those of the file. In "
+                "the program each has a comment: not read.",
+                "{n} things of the file could not be read. The part is made without them; the lines are those of the file. In "
+                "the program each has a comment: not read.", count)
+            if count else tr("Everything in the file was read. This is a little different here:"))
         top.setWordWrap(True)
         layout.addWidget(top)
-        self.rows = QtWidgets.QPlainTextEdit("\n".join(code_programs.told(translation)))
+        self.rows = QtWidgets.QPlainTextEdit(tjoin("\n", code_programs.told(translation)))
         self.rows.setReadOnly(True)
         layout.addWidget(self.rows)
         self.resize(560, 300)
@@ -836,11 +843,11 @@ class _Words(QtWidgets.QDialog):
         super().__init__(Gui.getMainWindow())
         self.panel = panel
         self.setObjectName("Fission180CodeWords")
-        self.setWindowTitle("The words of the Code step")
+        self.setWindowTitle(tr("The words of the Code step"))
         self.setWindowFlags(self.windowFlags() | QtCore.Qt.Tool)
         layout = QtWidgets.QVBoxLayout(self)
         self.search = QtWidgets.QLineEdit()
-        self.search.setPlaceholderText("Look for a word (round, hole, wall...)")
+        self.search.setPlaceholderText(tr("Look for a word (round, hole, wall...)"))
         self.search.textChanged.connect(self._filter)
         layout.addWidget(self.search)
         self.tree = QtWidgets.QTreeWidget()
@@ -860,7 +867,7 @@ class _Words(QtWidgets.QDialog):
         self.resize(520, 640)
 
     def _fill(self):
-        for title, words in [("How it works", None)] + code_words.groups() + [("Which edges, which faces", None)]:
+        for title, words in [(tr("How it works"), None)] + code_words.groups() + [(tr("Which edges, which faces"), None)]:
             top = QtWidgets.QTreeWidgetItem([title])
             self.tree.addTopLevelItem(top)
             if words is not None:
@@ -868,28 +875,30 @@ class _Words(QtWidgets.QDialog):
             elif title.startswith("How"):
                 rows = [(rule, "", "") for rule in code_words.RULES]
             else:
-                rows = [("%s: %s" % pair, code_words.EDGE_RULE, "") for pair in code_words.EDGE_WORDS]
-            for shown, told, put in rows:
-                item = QtWidgets.QTreeWidgetItem([shown])
-                item.setToolTip(0, told or shown)
-                item.setData(0, QtCore.Qt.UserRole, (shown, told, put))
+                rows = [(tfmt("{words}: {meaning}", words=words_, meaning=meaning), code_words.EDGE_RULE, "")
+                        for words_, meaning in code_words.EDGE_WORDS]
+            for said, told, put in rows:
+                item = QtWidgets.QTreeWidgetItem([said])
+                item.setToolTip(0, told or said)
+                # (as it is read, and what to look in: the English too, the language's own words are English)
+                item.setData(0, QtCore.Qt.UserRole, (
+                    shown(said), shown(told), put, "\n".join(one(t) for t in (said, told) for one in (shown, english))))
                 top.addChild(item)
         self.tree.topLevelItem(1).setExpanded(True)
         self.tree.topLevelItem(2).setExpanded(True)
 
     def _filter(self, text):
         try:
-            wanted = text.lower().split()
+            wanted = find_words.words(text)
             for i in range(self.tree.topLevelItemCount()):
                 top = self.tree.topLevelItem(i)
-                shown = 0
+                seen = 0
                 for j in range(top.childCount()):
                     item = top.child(j)
-                    said = " ".join(item.data(0, QtCore.Qt.UserRole)).lower()
-                    fits = all(word in said for word in wanted)
+                    fits = find_words.fits(wanted, *item.data(0, QtCore.Qt.UserRole)[2:])
                     item.setHidden(not fits)
-                    shown += fits
-                top.setHidden(not shown)
+                    seen += fits
+                top.setHidden(not seen)
                 if wanted:
                     top.setExpanded(True)
         except Exception as exc:
@@ -927,9 +936,9 @@ def edit(step):
 class CodeCommand:
     def GetResources(self):
         return {
-            "MenuText": "Code",
-            "ToolTip": "Code: write a part as a short program; its numbers can be changed later and other steps go on "
-            "from it (Fission 180's own)",
+            "MenuText": tr("Code"),
+            "ToolTip": tr("Code: write a part as a short program; its numbers can be changed later and other steps go on "
+            "from it (Fission 180's own)"),
             "Pixmap": ui_icon_path("code"),
         }
 

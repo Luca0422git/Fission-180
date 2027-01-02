@@ -297,7 +297,7 @@ def install():
 
                 doc_opened.on_opened(_opened)
     except Exception as exc:
-        _info("design change watch: %s" % exc)
+        _info("design change watch: %s" % exc)  # no-tr
     try:
         import FreeCAD as App
 
@@ -307,7 +307,7 @@ def install():
             _observers["gui"] = _watcher(_GUI_SLOTS)
             Gui.addDocumentObserver(_observers["gui"])
     except Exception as exc:
-        _info("design change watch (views): %s" % exc)
+        _info("design change watch (views): %s" % exc)  # no-tr
 
 
 _READ = [None, None]  # the last object asked for while a file was read, and its design
@@ -383,7 +383,7 @@ def opened(ready=False):
             try:
                 again()
             except Exception as exc:
-                _info("after opening: %s" % exc)
+                _info("after opening: %s" % exc)  # no-tr
     finally:
         _READY[0] = False
 

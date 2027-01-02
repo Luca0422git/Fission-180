@@ -25,6 +25,7 @@ import FreeCAD as App
 
 from . import bodies, log, sheetmetal, sheetmetal_bend as sb, sheetmetal_bend_core as core
 from . import merge_faces, stood
+from .i18n import tr
 
 V = App.Vector
 TYPE = "PartDesign::FeaturePython"
@@ -50,15 +51,15 @@ def profile_wire(edges):
     import Part
 
     if not edges:
-        raise sb.SheetMetalError("A profile is empty.")
+        raise sb.SheetMetalError(tr("A profile is empty."))
     for edge in edges:
         if not isinstance(edge.Curve, (Part.Line, Part.LineSegment, Part.Circle, Part.ArcOfCircle)):
             raise sb.SheetMetalError(
-                "Lofted flange profiles may hold only lines and arcs (use Contour for splines)."
+                tr("Lofted flange profiles may hold only lines and arcs.")
             )
     groups = Part.sortEdges(list(edges))
     if len(groups) != 1:
-        raise sb.SheetMetalError("A profile must be one connected chain of lines and arcs.")
+        raise sb.SheetMetalError(tr("A profile must be one connected chain of lines and arcs."))
     return Part.Wire(groups[0])
 
 
@@ -241,7 +242,7 @@ def _thick_strip(p1, p2, closed, thickness, side, plane1, plane2):
         if (q1 - q0).cross(q2 - q0).Length > 1e-9:
             tris.append(tri)
     if not tris:
-        raise sb.SheetMetalError("The profiles give no facets.")
+        raise sb.SheetMetalError(tr("The profiles give no facets."))
     normals = []
     for tri in tris:
         q0, q1, q2 = pts[tri[0]], pts[tri[1]], pts[tri[2]]
@@ -302,7 +303,7 @@ def _thick_strip(p1, p2, closed, thickness, side, plane1, plane2):
 
         solid = solid_of(shell)
     except Exception:
-        raise sb.SheetMetalError("The facets could not be closed into a sheet.")
+        raise sb.SheetMetalError(tr("The facets could not be closed into a sheet."))
     return solid
 
 
@@ -377,7 +378,7 @@ def _die(w1, w2, thickness, orientation):
     except sb.SheetMetalError:
         raise
     except Exception as exc:
-        raise sb.SheetMetalError("The die-formed flange could not be made here (%s)." % exc)
+        raise sb.SheetMetalError(tr("The die-formed flange could not be made here ({error}).", error=str(exc)))
 
 
 def lofted_shape(edges1, edges2, options, thickness):
@@ -387,10 +388,10 @@ def lofted_shape(edges1, edges2, options, thickness):
     w1 = profile_wire(edges1)
     w2 = profile_wire(edges2)
     if w1.isClosed() != w2.isClosed():
-        raise sb.SheetMetalError("Both profiles must be open, or both closed.")
+        raise sb.SheetMetalError(tr("Both profiles must be open, or both closed."))
     common = w1.common(w2)
     if common.Edges:
-        raise sb.SheetMetalError("The two profiles touch; they must be on separate planes.")
+        raise sb.SheetMetalError(tr("The two profiles touch; they must be on separate planes."))
     try:
         both = Part.Compound([w1, w2])
         flat = both.findPlane()
@@ -399,7 +400,7 @@ def lofted_shape(edges1, edges2, options, thickness):
     # two straight lines on separate sketch planes always share a plane (parallel lines): that
     # is a flat, slanted flange, not two profiles drawn in one plane
     if flat is not None and (_profile_plane(w1) is not None or _profile_plane(w2) is not None):
-        raise sb.SheetMetalError("The two profiles lie in one plane; put them on separate planes.")
+        raise sb.SheetMetalError(tr("The two profiles lie in one plane; put them on separate planes."))
     orientation = options.get("orientation", "side1")
     if options.get("forming", "brake") == "brake":
         solid = _brake(w1, w2, options, thickness, orientation)
@@ -407,11 +408,11 @@ def lofted_shape(edges1, edges2, options, thickness):
         solid = _die(w1, w2, thickness, orientation)
     solids = list(solid.Solids) if not solid.isNull() else []
     if not solids:
-        raise sb.SheetMetalError("The flange could not be made this thick here.")
+        raise sb.SheetMetalError(tr("The flange could not be made this thick here."))
     out = solids[0] if len(solids) == 1 else solids[0].fuse(solids[1:])
     if out.Volume < 0:
         out.reverse()
-    return sb.one_solid(out, "This lofted flange")
+    return sb.one_solid(out, tr("This lofted flange"))
 
 
 def _rewire_from(wire, point):
@@ -439,6 +440,7 @@ class LoftedFlangeFeature:
             return False
 
         # Global links: the profiles' sketches may sit in another body
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkSubListGlobal", "Profile1", "First profile")
         add("App::PropertyLinkSubListGlobal", "Profile2", "Second profile")
         if add("App::PropertyEnumeration", "FormingType", "Brake Form or Die Form"):
@@ -461,6 +463,7 @@ class LoftedFlangeFeature:
             pass
         if add("App::PropertyBool", "Refine", "Merge faces that end up in one plane"):
             obj.Refine = True
+        # no-tr: end
         bodies.mark(obj, KIND)
 
     def onDocumentRestored(self, obj):
@@ -515,7 +518,7 @@ def profile_edges(links):
                 try:
                     out.append(shape.getElement(name))
                 except Exception:
-                    raise sb.SheetMetalError("A profile edge is gone; pick the profile again.")
+                    raise sb.SheetMetalError(tr("A profile edge is gone; pick the profile again."))
         else:
             out += list(shape.Edges)
     return out
@@ -531,7 +534,7 @@ def build(obj):
     base = obj.BaseFeature
     if obj.Join and base is not None and not base.Shape.isNull() and base.Shape.Solids:
         shape = bodies.shape_before(obj)
-        local = sb.one_solid(sb.fuse_all(shape, [local], refine=bool(obj.Refine)), "Join")
+        local = sb.one_solid(sb.fuse_all(shape, [local], refine=bool(obj.Refine)), tr("Join"))
     elif obj.Refine:
         try:
             local = merge_faces.refined(local)

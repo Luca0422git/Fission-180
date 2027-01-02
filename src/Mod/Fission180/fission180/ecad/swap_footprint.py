@@ -8,6 +8,7 @@ its symbol in the schematic is told, so that the next update leaves it alone.
 from types import SimpleNamespace
 
 from . import board_ops, parts, sync
+from ..i18n import tr
 
 _KEPT = ("sheet_name", "sheet_file", "in_bom", "in_positions", "board_only")
 
@@ -20,7 +21,7 @@ def pins(footprint):
 def _parts(design, uids):
     found = [one for kind, one in board_ops.named(design, uids) if kind == "footprint"]
     if not found:
-        raise board_ops.BoardError("Choose a part first.")
+        raise board_ops.BoardError(tr("Choose a part first."))
     return found
 
 
@@ -48,8 +49,8 @@ def replace(design, uids, footprint):
     board_ops._unlocked([("footprint", one) for one in those], "replaced")
     for one in those:
         if not fits(footprint, one):
-            raise board_ops.BoardError("%s has the pins %s; %s has %s." % (
-                one.reference or one.name, _listed(pins(one)), footprint.name, _listed(pins(footprint))))
+            raise board_ops.BoardError(tr("{part} has the pins {pins}; {footprint} has {others}.",
+                part=one.reference or one.name, pins=_listed(pins(one)), footprint=footprint.name, others=_listed(pins(footprint))))
     board = design.board
     for old in those:
         new = sync._swapped(footprint, SimpleNamespace(footprint=footprint.id), old, board.copper)
@@ -76,6 +77,8 @@ def replace(design, uids, footprint):
 
 def _listed(numbers):
     many = sorted(numbers, key=lambda n: (not n.isdigit(), int(n) if n.isdigit() else 0, n))
-    return ", ".join(many[:8]) + (" and %d more" % (len(many) - 8) if len(many) > 8 else "") if many else "none"
+    if len(many) > 8:
+        return tr("{names} and {count} more", names=", ".join(many[:8]), count=len(many) - 8)
+    return ", ".join(many) if many else tr("none", about="no pins")
 
 

@@ -10,6 +10,7 @@ The solver side is simulation_print.py. Spec: docs/fission180/dev/briefs/track-e
 
 
 from . import simulation_core as core
+from .i18n import tr, trn
 
 fmt = core.fmt
 
@@ -48,22 +49,27 @@ INFILL_STRONG = (0.3, 1.5)
 BINS = 10  # how many mixes of solid and infill the elements of a body are sorted into
 
 SOURCES = (
-    "Prusament PLA and PETG data sheets; Materials 2025, 18, 3262 (PLA at 25 to 100 % infill); "
+    tr("Prusament PLA and PETG data sheets; Materials 2025, 18, 3262 (PLA at 25 to 100 % infill); "
     "Biomimetics 2026, 11, 774 (PLA gyroid); CNC Kitchen (layer adhesion); Gibson and Ashby, "
-    "Cellular Solids"
+    "Cellular Solids")
 )
-ESTIMATE = (
-    "%s is 3D-printed (%s): its stiffness and strength are an ESTIMATE from published tests of other "
-    "prints. The same settings can come out twice as strong or half as strong on another printer: "
-    "print a test piece, and keep a safety factor of 4 or more."
-)
-WITHOUT_GROUPS = (
-    "Netgen made the mesh, so Fission 180 could not tell the bodies apart: %s was taken as an even mix "
-    "of walls and infill."
-)
-NOT_A_PLASTIC = "%s is set as 3D-printed in %s: the estimate is for plastics."
 PLASTICS_BELOW = 20000.0  # MPa: stiffer than this is no printed plastic
 MARK = ", 3D-printed"
+
+
+def estimate(body, settings):
+    return tr("{body} is 3D-printed ({settings}): its stiffness and strength are an ESTIMATE from published tests of other "
+    "prints. The same settings can come out twice as strong or half as strong on another printer: "
+    "print a test piece, and keep a safety factor of 4 or more.", body=body, settings=settings)
+
+
+def without_groups(body):
+    return tr("Netgen made the mesh, so Fission 180 could not tell the bodies apart: {body} was taken as an even mix "
+    "of walls and infill.", body=body)
+
+
+def not_a_plastic(body, material):
+    return tr("{body} is set as 3D-printed in {material}: the estimate is for plastics.", body=body, material=material)
 
 
 def options(raw):
@@ -84,12 +90,11 @@ def describe(opts):
     names = {(1, 0, 0): "X", (0, 1, 0): "Y", (0, 0, 1): "Z"}
     d = tuple(abs(round(c, 6)) for c in opts["direction"])
     along = names.get(d) or "[%s]" % ", ".join(fmt(c, 3) for c in opts["direction"])
-    return "%s %% infill, %d wall%s, layers stacked along %s" % (
-        fmt(opts["infill"]),
-        opts["walls"],
-        "" if opts["walls"] == 1 else "s",
-        along,
-    )
+    return trn(
+        "{infill} % infill, {n} wall, layers stacked along {axis}",
+        "{infill} % infill, {n} walls, layers stacked along {axis}",
+        opts["walls"], infill=fmt(opts["infill"]), axis=along,
+    )  # fmt: skip
 
 
 def skins(opts):
@@ -97,13 +102,8 @@ def skins(opts):
     return opts["walls"] * opts["line_width"], opts["layers"] * opts["layer_height"]
 
 
-WALL_SIZE = 1.2  # elements this many times a print's thinnest wall see it well (WALL_NOTE's sizes)
+WALL_SIZE = 1.2  # elements this many times a print's thinnest wall see it well (wall_note()'s sizes)
 WALL_ELEMENTS = 40000  # and no more than about this many of them
-WALL_NOTE = (
-    "%s: its printed walls and top layers (%s mm) are thinner than the mesh's elements (%s mm), so it "
-    "bends more in the study than it should: up to about %d %%. A smaller element size (Study "
-    "Settings, Mesh) comes closer and takes longer."
-)
 
 
 def wall_sizes(rows):
@@ -134,7 +134,9 @@ def wall_note(label, opts, size):
         return None
     steps = ((1.7, 20), (2.5, 35), (3.1, 40), (4.0, 50), (6.0, 65), (8.0, 70))
     off = next((most for times, most in steps if size <= times * thin), 85)
-    return WALL_NOTE % (label, fmt(thin, 3), fmt(size, 3), off)
+    return tr("{body}: its printed walls and top layers ({walls} mm) are thinner than the mesh's elements ({size} mm), so it "
+    "bends more in the study than it should: up to about {percent} %. A smaller element size (Study "
+    "Settings, Mesh) comes closer and takes longer.", body=label, walls=fmt(thin, 3), size=fmt(size, 3), percent=off)
 
 
 def _open(law, r):
@@ -209,7 +211,11 @@ def plain_name(name):
 def mark_of(name):
     """ ", 3D-printed, 20 %" of a printed material's name, "" of another."""
     text = str(name)
-    return text[len(plain_name(text)) :].split("#")[0]
+    mark = text[len(plain_name(text)) :].split("#")[0]
+    start, end = MARK + ", ", " %"
+    if mark.startswith(start) and mark.endswith(end):  # (as effective() names it)
+        return tr(", 3D-printed, {infill} %", about="after a material's name", infill=mark[len(start) : -len(end)])
+    return mark
 
 
 def base_name(name):

@@ -16,6 +16,7 @@ plane's own frame; handles3d.LinearHandle draws and drags them.
     plane_resize.current()   the grips shown now, or None (tests)
 """
 
+
 MIN_SIDE = 1.0  # mm
 SIDES = ("x1", "x0", "y1", "y0")  # the edge each grip moves: right, left, top, bottom
 
@@ -152,7 +153,7 @@ class Grips:
                 from . import transactions
 
                 doc = self.datum.Document
-                doc.openTransaction("Resize Plane")
+                doc.openTransaction("Resize Plane")  # no-tr
                 try:
                     plane_size.store(self.datum, box)
                 finally:

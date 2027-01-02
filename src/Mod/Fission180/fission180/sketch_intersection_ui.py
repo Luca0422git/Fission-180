@@ -12,12 +12,14 @@ from . import commands, log, sketch_draw as draw, sketch_intersection as engine
 from . import sketch_panel_buttons, sketch_project, sketch_project_tool, theme, transactions, warn
 from .compat import QtCore, QtWidgets
 from .neon_scene_core import Live
+from .i18n import tr, trn
+from .sketch_explain_core import capital
 
 PURPLE = Live(engine.PURPLE, "rail")
 
 
 class IntersectionCurve(sketch_project_tool.ProjectToSurface):
-    title = "Intersection Curve"
+    title = tr("Intersection Curve")
     command = "Fission180_SketchIntersectionCurve"
 
     def __init__(self, session, obj=None):
@@ -34,8 +36,8 @@ class IntersectionCurve(sketch_project_tool.ProjectToSurface):
 
     def prompt(self):
         if self.step == 0:
-            return "click the curves of one sketch, then Next (or Enter)."
-        return "click the curves of another sketch, or faces, then OK (or Enter)."
+            return tr("click the curves of one sketch, then Next (or Enter).")
+        return tr("click the curves of another sketch, or faces, then OK (or Enter).")
 
     def start(self):
         draw.DrawTool.start(self)
@@ -80,7 +82,7 @@ class IntersectionCurve(sketch_project_tool.ProjectToSurface):
             self._up_to_date()
             name = sketch_project.sketch_edge_name(self.sketch, geo)
             if name is None:
-                self.say("a construction curve cannot be used (make it a normal curve first).")
+                self.say(tr("a construction curve cannot be used (make it a normal curve first)."))
                 return None
             return self.sketch, name
         found = self._object_at(self.press_pos) if self.press_pos is not None else None
@@ -117,7 +119,7 @@ class IntersectionCurve(sketch_project_tool.ProjectToSurface):
         obj, sub = picked
         if self.step == 0:
             if not engine.is_sketch(obj) or not sub.startswith("Edge"):
-                self.say("the first set takes the curves of a sketch.")
+                self.say(tr("the first set takes the curves of a sketch."))
                 return
             self._toggle(self.first, obj, sub)
         else:
@@ -126,7 +128,7 @@ class IntersectionCurve(sketch_project_tool.ProjectToSurface):
                 if wanted:
                     engine.check(self.first, wanted)
             except engine.IntersectionError as exc:
-                self.say("%s." % exc)
+                self.say(str(exc) + ".")
                 return
             self._toggle(self.second, obj, sub)
         self._calm()
@@ -142,7 +144,7 @@ class IntersectionCurve(sketch_project_tool.ProjectToSurface):
             except engine.IntersectionError as exc:
                 self.problem = str(exc)
             except Exception as exc:
-                self.problem = "this curve cannot be made (%s)" % exc
+                self.problem = tr("this curve cannot be made ({reason})", reason=str(exc))
         self.preview_count = len(edges)
         try:
             self._draw(edges)
@@ -164,7 +166,7 @@ class IntersectionCurve(sketch_project_tool.ProjectToSurface):
     # -- steps -------------------------------------------------------------------------
     def go_on(self):
         if not self.first:
-            self.say("click at least one curve of a sketch first.")
+            self.say(tr("click at least one curve of a sketch first."))
             return
         self.step = 1
         self._tell()
@@ -190,15 +192,15 @@ class IntersectionCurve(sketch_project_tool.ProjectToSurface):
     def accept_box(self, stop=True):
         """OK: the curves are kept in the sketch (one undo step)."""
         if not self.first or not self.second or self.problem:
-            self.say("%s." % (self.problem or self.prompt().rstrip(".")))
+            self.say((self.problem or self.prompt().rstrip(".")) + ".")
             return
         doc = self.doc
-        doc.openTransaction("Edit Intersection Curve" if self.editing is not None else self.title)
+        doc.openTransaction(tr("Edit Intersection Curve") if self.editing is not None else self.title)
         try:
             engine.make(self.sketch, self.first, self.second, self.editing)
         except Exception as exc:
             transactions.close(doc, abort=True)
-            self.say("%s." % exc)
+            self.say(str(exc) + ".")
             log("Intersection Curve: refused: %s" % exc)
             return
         transactions.close(doc)
@@ -229,30 +231,30 @@ class IntersectionBox(theme.OwnBackground, QtWidgets.QFrame):
             sketch_palette.STYLE.replace("Fission180SketchPalette", self.objectName())
         )
         layout = QtWidgets.QFormLayout(self)
-        title = QtWidgets.QLabel("INTERSECTION CURVE")
+        title = QtWidgets.QLabel(tr("INTERSECTION CURVE"))
         title.setProperty("role", "title")
         layout.addRow(title)
         self.first = QtWidgets.QPushButton("")
         self.first.setObjectName("Fission180IntersectionFirst")
-        self.first.setToolTip("The curves of one sketch: click here to pick more, or take one out")
+        self.first.setToolTip(tr("The curves of one sketch: click here to pick more, or take one out"))
         self.first.clicked.connect(lambda: self._run(tool.go_back))
-        layout.addRow("Sketch Curves", self.first)
+        layout.addRow(tr("Sketch Curves"), self.first)
         self.second = QtWidgets.QPushButton("")
         self.second.setObjectName("Fission180IntersectionSecond")
-        self.second.setToolTip("The curves of another sketch, or faces, they are intersected with")
+        self.second.setToolTip(tr("The curves of another sketch, or faces, they are intersected with"))
         self.second.clicked.connect(lambda: self._run(tool.go_on))
-        layout.addRow("Intersect With", self.second)
+        layout.addRow(tr("Intersect With"), self.second)
         self.hint = QtWidgets.QLabel("")
         self.hint.setObjectName("Fission180IntersectionHint")
         self.hint.setWordWrap(True)
         layout.addRow(self.hint)
-        self.next = QtWidgets.QPushButton("Next")
+        self.next = QtWidgets.QPushButton(tr("Next"))
         self.next.setObjectName("Fission180IntersectionNext")
         self.next.clicked.connect(lambda: self._run(tool.go_on))
-        self.ok = QtWidgets.QPushButton("OK")
+        self.ok = QtWidgets.QPushButton(tr("OK"))
         self.ok.setObjectName("Fission180IntersectionOK")
         self.ok.clicked.connect(lambda: self._run(tool.accept_box))
-        cancel = QtWidgets.QPushButton("Cancel")
+        cancel = QtWidgets.QPushButton(tr("Cancel"))
         cancel.setObjectName("Fission180IntersectionCancel")
         cancel.clicked.connect(lambda: self._run(tool.stop))
         for button in (self.first, self.second, self.next, self.ok, cancel):
@@ -280,20 +282,19 @@ class IntersectionBox(theme.OwnBackground, QtWidgets.QFrame):
             (self.first, tool.first, tool.step == 0),
             (self.second, tool.second, tool.step == 1),
         ):
-            text = "%d selected" % len(items) if items else "Select"
+            text = tr("{count} selected", count=len(items)) if items else tr("Select")
             button.setText("▸ " + text if mine else text)
         self.next.setEnabled(tool.step == 0 and bool(tool.first))
         self.ok.setEnabled(bool(tool.preview_count) and not tool.problem)
         if tool.problem:
-            self.hint.setText("⚠ " + tool.problem[:1].upper() + tool.problem[1:] + ".")
+            self.hint.setText("⚠ " + capital(tool.problem) + ".")
         elif tool.preview_count:
             n = tool.preview_count
             self.hint.setText(
-                "%d curve%s (drawn purple). OK keeps %s in the sketch."
-                % (n, "" if n == 1 else "s", "it" if n == 1 else "them")
+                trn("{n} curve (drawn purple). OK keeps it in the sketch.", "{n} curves (drawn purple). OK keeps them in the sketch.", n)
             )
         else:
-            self.hint.setText(tool.prompt()[:1].upper() + tool.prompt()[1:])
+            self.hint.setText(capital(tool.prompt()))
 
     def close_box(self):
         try:
@@ -311,7 +312,7 @@ def edit(obj):
 
     sketch = sketch_companions.owner(obj)
     if sketch is None:
-        commands.tell("%s belongs to no sketch." % obj.Label)
+        commands.tell(tr("{feature} belongs to no sketch.", feature=obj.Label))
         return
     if sketch_mode.editing_sketch() is not sketch:
         sketch_ui.edit_sketch(sketch)
@@ -340,8 +341,8 @@ COMMANDS = {
     "Fission180_SketchIntersectionCurve": _command(
         IntersectionCurve,
         "sk_intersect",
-        "The 3D curve where a sketch curve meets the curve of another sketch, or a face, each "
-        "stretched along its sketch's normal",
+        tr("The 3D curve where a sketch curve meets the curve of another sketch, or a face, each "
+        "stretched along its sketch's normal"),
     ),
 }
 EDITORS = {"Fission180::" + engine.KIND: edit}

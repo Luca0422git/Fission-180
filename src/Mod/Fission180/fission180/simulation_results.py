@@ -27,6 +27,8 @@ from . import simulation_studies_core as rules
 from . import simulation_time_core as time_core
 from . import simulation_setup_core as setup_core
 from . import simulation_simplify as simplify
+from .i18n import known_text, shown as as_shown, tfmt, tjoin, tr, trn
+from .saved_words import known_words
 
 SimulationError = sim.SimulationError
 _CACHE = {}  # (document, study) -> ResultData of its last solve
@@ -60,7 +62,7 @@ class ResultData:
         self.solved = simulation.summary(study).get("solved")
         mesh = results.mesh
         if mesh is None:
-            raise SimulationError("The results have no mesh: solve the study again.")
+            raise SimulationError(tr("The results have no mesh: solve the study again."))
         self.mesh_of = _mesh_of(self.result, len(results.node_ids))
         if like is not None and self.mesh_of and like.mesh_of == self.mesh_of:
             # (another mode of the same solve: they share one mesh)
@@ -125,12 +127,11 @@ class ResultData:
                 else:
                     raw = self.results.values(key)
             except Exception as exc:
-                raise SimulationError("No %s in these results: %s" % (core.result_name(key), exc))
+                raise SimulationError(tr("No {result} in these results: {error}", result=core.result_name(key), error=exc))
             out = np.asarray([float("nan") if v is None else float(v) for v in raw], dtype=float)
             if len(out) != len(self.points):
                 raise SimulationError(
-                    "The %s values do not match the mesh: solve the study again."
-                    % sim.result_title(key)
+                    tr("The {result} values do not match the mesh: solve the study again.", result=sim.result_title(key))
                 )
             self._values[key] = out
         return self._values[key]
@@ -366,7 +367,7 @@ def _step_verdict(study, case=None):
     more += _solve_words(done)
     wrong = doubt(study, case)
     if wrong:
-        return "doubt", wrong, ["As it was solved: %s" % head] + more
+        return "doubt", wrong, [tr("As it was solved: {verdict}", verdict=head)] + more
     return state, head, more
 def verdict(study, lower=None, upper=None, case=None, rows=None):
     """(state, headline, [sentences]) of a study's results: the safety factor against the
@@ -405,7 +406,7 @@ def short_verdict(study, lower, upper, case=None):
     """(state, a few words) for the legend."""
     state, text = _short_verdict(study, lower, upper, case)
     if text and is_estimate(study, case):
-        text += " (3D-printed: an estimate)"
+        text = tr("{verdict} (3D-printed: an estimate)", verdict=text)
     return state, text
 
 
@@ -437,12 +438,17 @@ def _told_stale(study, kind):
     return kind == "electronics_cooling" and out_of_date(study)
 
 
+def _kept(sentences):
+    """The sentences a solve kept with the design (they are saved in English)."""
+    return [known_words(str(s)) for s in sentences or [] if s]
+
+
 def _solve_words(done):
-    words = [str(w) for w in done.get("words") or []]
-    words += [n for n in done.get("notes") or [] if "ESTIMATE" in n]
+    words = _kept(done.get("words"))
+    words += [n for n in _kept(done.get("notes")) if "ESTIMATE" in n]
     first = [label for label, b in (done.get("bodies") or {}).items() if b.get("breaks_first")]
     if first:
-        words.append(sim.BREAKS_FIRST % (", ".join(first), "The safety factor"))
+        words.append(sim.BREAKS_FIRST % (", ".join(first), tr("The safety factor")))
     return words
 
 
@@ -452,7 +458,7 @@ def said(study, case=None):
     done = simulation.summary(study, case)
     if done.get("molding"):
         shown = molding_core.sentences(done["molding"], *mold_units(study.Document)[1:])
-        return shown + [str(n) for n in done.get("notes") or []]
+        return shown + _kept(done.get("notes"))
     words = _solve_words(done)
     if done.get("stepped"):
         mm, mpa = steps_core.writers(*_step_units(study))
@@ -542,8 +548,8 @@ def history(study, case=None, result="temperature"):
 
 
 NO_HISTORY = (
-    "This study has no temperatures over time: switch on Heat over Time in the Study Settings of a "
-    "Thermal study and solve it."
+    tr("This study has no temperatures over time: switch on Heat over Time in the Study Settings of a "
+    "Thermal study and solve it.")
 )
 
 
@@ -606,8 +612,8 @@ class Swings:
 
 
 NO_SWINGS = (
-    "This study does not know how much the part shakes: switch on Shake at a Frequency in the Study "
-    "Settings of a Modal Frequencies study and solve it."
+    tr("This study does not know how much the part shakes: switch on Shake at a Frequency in the Study "
+    "Settings of a Modal Frequencies study and solve it.")
 )
 
 
@@ -670,8 +676,8 @@ def results_dropped(study):
 
 
 DROPPED = (
-    "The results of this study were not kept with the design (Study Settings: Keep results "
-    "in the file): solve it again to see them."
+    tr("The results of this study were not kept with the design (Study Settings: Keep the results "
+    "in the design file): solve it again to see them.")
 )
 
 
@@ -786,13 +792,13 @@ def doubt(study, case=None):
     found = balance(study, case)
     said = simulation_balance.sentence(found, *force_unit(study.Document)) if found else ""
     done = simulation.summary(study, case)
-    return said or done.get("moves_far") or sim.linear_doubt(done.get("mesh"))
+    return said or known_text(done.get("moves_far")) or sim.linear_doubt(done.get("mesh"))
 
 
 def lattice_words(study, case=None):
     """What these results do not say of the lattices in the study ("" when there is none)."""
     rows = simulation.summary(study, case).get("lattice") or {}
-    return " ".join(str(row.get("said") or "") for row in rows.values())
+    return tjoin(" ", [known_words(str(row.get("said") or "")) for row in rows.values()])
 
 
 def reaction_moments(study, case=None):
@@ -868,21 +874,27 @@ def reaction_places(study):
 def _picks_text(item):
     """What a constraint or load is on, in plain words: "Bracket: 2 faces", "Beam: 1 edge,
     1 corner", "Block: whole body" (never FreeCAD's element names such as Face10)."""
-    words = (("Face", "face", "faces"), ("Edge", "edge", "edges"), ("Vertex", "corner", "corners"))
     parts = []
     try:
         for obj, subs in item.References or []:
             subs = [subs] if isinstance(subs, str) else list(subs or [])
             subs = [s.split(".")[-1] for s in subs if s]
             counts = []
-            for prefix, one, many in words:
-                n = sum(1 for s in subs if s.startswith(prefix))
-                if n:
-                    counts.append("%d %s" % (n, one if n == 1 else many))
-            parts.append("%s: %s" % (obj.Label, ", ".join(counts) if counts else "whole body"))
+            faces, edges, corners = (
+                sum(1 for s in subs if s.startswith(prefix)) for prefix in ("Face", "Edge", "Vertex")  # no-tr
+            )
+            if faces:
+                counts.append(trn("{n} face", "{n} faces", faces))
+            if edges:
+                counts.append(trn("{n} edge", "{n} edges", edges))
+            if corners:
+                counts.append(trn("{n} corner", "{n} corners", corners))
+            parts.append(
+                tfmt("{body}: {picks}", body=obj.Label, picks=tjoin(", ", counts) if counts else tr("whole body"))
+            )
     except Exception:
         pass
-    return "; ".join(parts) or "-"
+    return tjoin("; ", parts) or "-"
 
 
 def report_data(
@@ -905,15 +917,15 @@ def report_data(
     heat = heat_unit(study.Document)
     if unit_of is not None and core.unit_ok("temperature", unit_of("temperature")):
         heat = unit_of("temperature")
-    weighs = "Off"
+    weighs = tr("Off")
     if gravity["on"]:
-        weighs = "On, %s m/s2 along %s" % (core.fmt(gravity["g"] / 1000.0), gravity["direction"])
+        weighs = tr("On, {acceleration} m/s2 along {direction}", acceleration=core.fmt(gravity["g"] / 1000.0), direction=gravity["direction"])
     rows = [
-        ("Average element size", "%s %% of the model size" % core.fmt(mesh["size_pct"])),
-        ("Element order", "Parabolic" if mesh["order"] == "parabolic" else "Linear"),
-        ("Curved elements", "Yes" if mesh["curved"] else "No"),
-        *([] if kind in rules.HEAT_ONLY + (rules.MOLDING,) else [("Gravity", weighs)]),
-        *([("Safety factor based on", sim.basis_title(basis, breaking))] if rules.has_safety(kind) else []),
+        (tr("Average element size"), tr("{percent} % of the model size", percent=core.fmt(mesh["size_pct"]))),
+        (tr("Element order"), tr("Parabolic") if mesh["order"] == "parabolic" else tr("Linear", about="elements with straight sides")),
+        (tr("Curved elements"), tr("Yes") if mesh["curved"] else tr("No")),
+        *([] if kind in rules.HEAT_ONLY + (rules.MOLDING,) else [(tr("Gravity"), weighs)]),
+        *([(tr("Safety factor based on"), sim.basis_title(basis, breaking))] if rules.has_safety(kind) else []),
         *rules.setting_rows(kind, settings, core.convert, heat),
         *(
             time_core.setting_rows(settings, lambda t: rules.degrees(t, heat))
@@ -927,13 +939,12 @@ def report_data(
             if kind == rules.MOLDING
             else [
                 (
-                    "Contacts",
-                    "Separation, unless a pair says otherwise"  # (motion.pair_type: not the static setting)
+                    tr("Contacts"),
+                    tr("Separation, unless a pair says otherwise")  # (motion.pair_type: not the static setting)
                     if motion.moving(kind)
-                    else "%s, %s mm tolerance"
-                    % (
-                        sim.contact_title(settings.get("contacts", "bonded")),
-                        core.fmt(settings["contact_tolerance"]),
+                    else tr("{contact}, {tolerance} mm tolerance",
+                        contact=sim.contact_title(settings.get("contacts", "bonded")),
+                        tolerance=core.fmt(settings["contact_tolerance"]),
                     ),
                 )
             ]
@@ -942,14 +953,16 @@ def report_data(
     rows = simulation.own_solver.ask(study, "report_rows", default=rows)
     simplified = simplify.describe(study)
     if simplified:
-        rows.append(("Simplify", simplified))
+        rows.append((tr("Simplify"), simplified))
     materials = []
     for body in simulation.study_bodies(study):
         try:
             name, props, source = simulation.study_material(study, body)
         except Exception:
             continue
-        label = simulation.material_label(name) + (" (study only)" if source == "study" else "")
+        label = simulation.material_label(name)
+        if source == "study":
+            label = tr("{material} (study only)", material=label)
         if kind == rules.MOLDING:
             from . import simulation_molding
 
@@ -969,7 +982,7 @@ def report_data(
                 core.fmt_plain(props.get("yield_mpa")),
                 core.fmt_plain(props.get("ultimate_mpa")),
                 (
-                    "Ultimate tensile strength (it is lower than the yield strength)"
+                    tr("Ultimate tensile strength (it is lower than the yield strength)")
                     if sim.breaks_first(props) and simulation.body_basis(study, body) == "yield"
                     else sim.basis_title(simulation.body_basis(study, body))
                 ),
@@ -992,20 +1005,20 @@ def report_data(
         except Exception:
             title_kind, detail = info.get("kind", "?"), ""
         if item.Suppressed:
-            detail += " (suppressed)"
+            detail = tr("{details} (suppressed)", details=detail)
         where = _picks_text(item)
         if info["category"] == "load" and sim.kind_info("load", info["kind"]).get("family") == (
             "global"
         ):
-            where = "Every body"
+            where = tr("Every body")
         row = (item.Label, title_kind, where, detail)
         (constraints if info["category"] == "constraint" else loads).append(row)
     mesh_done = done.get("mesh") or {}
     mesh_rows = [
-        ("Nodes", mesh_done.get("nodes", "-")),
-        ("Elements", mesh_done.get("elements", "-")),
-        ("Average element size (mm)", core.fmt(mesh_done.get("size"))),
-        ("Element order", "Parabolic" if mesh_done.get("order") == "parabolic" else "Linear"),
+        (tr("Nodes"), mesh_done.get("nodes", "-")),
+        (tr("Elements"), mesh_done.get("elements", "-")),
+        (tr("Average element size (mm)"), core.fmt(mesh_done.get("size"))),
+        (tr("Element order"), tr("Parabolic") if mesh_done.get("order") == "parabolic" else tr("Linear", about="elements with straight sides")),
     ]
     results = []
     stats = done.get("stats") or {}
@@ -1049,35 +1062,39 @@ def report_data(
     notes = []
     if done.get("solved"):
         notes.append(
-            "Solved on this computer by %s on %s in %s s."
-            % (
-                "Fission 180's own solver"
-                if rules.own_solver(kind)
-                else "%s (mesh by Gmsh)" % ("Fission 180" if kind == rules.MOLDING else "CalculiX"),
-                done["solved"],
-                core.fmt(done.get("seconds")),
+            tr(
+                "Solved on this computer by Fission 180's own solver on {date} in {seconds} s.",
+                date=done["solved"],
+                seconds=core.fmt(done.get("seconds")),
+            )
+            if rules.own_solver(kind)
+            else tr(
+                "Solved on this computer by {program} (mesh by Gmsh) on {date} in {seconds} s.",
+                program="Fission 180" if kind == rules.MOLDING else "CalculiX",  # no-tr
+                date=done["solved"],
+                seconds=core.fmt(done.get("seconds")),
             )
         )
-    notes += [str(n) for n in done.get("notes") or [] if n]  # (what the solve said)
-    extra = {"thermal": ["Conductivity (W/(m K))"]}
+    notes += _kept(done.get("notes"))  # (what the solve said)
+    extra = {"thermal": [tr("Conductivity (W/(m K))")]}
     material_columns = list(core.MATERIAL_COLUMNS)
     if kind == rules.MOLDING:
-        material_columns = material_columns[:2] + ["Where its numbers come from"]
+        material_columns = material_columns[:2] + [tr("Where its numbers come from")]
     elif kind in rules.HEAT_ONLY:
         material_columns = material_columns[:2] + extra["thermal"]
     elif kind == "thermal_stress":
-        material_columns += extra["thermal"] + ["Expansion (um/(m K))"]
+        material_columns += extra["thermal"] + [tr("Expansion (um/(m K))")]
     return {
-        "title": title or "%s report" % study.Label,
+        "title": title or tr("{study} report", study=study.Label),
         "author": author,
         "date": time.strftime("%Y-%m-%d %H:%M"),
         "version": __version__,
         "design": study.Document.Label,
         "study": (
-            "%s, %s"
-            % (
-                study.Label,
-                simulation.case_label(
+            tfmt(
+                "{study}, {load_case}",
+                study=study.Label,
+                load_case=simulation.case_label(
                     study, case if rules.is_moment(case) else rules.load_case_of(case)
                 ),
             )
@@ -1132,10 +1149,11 @@ def _contacts_text(study):
     except Exception:
         pairs = []
     if not pairs:
-        return "No bodies of the study touch."
-    return "Bodies that touch: %s." % "; ".join(
-        "%s and %s, %s" % (a.Label, b.Label, sim.contact_title(kind)) for a, b, kind in pairs
-    )
+        return tr("No bodies of the study touch.")
+    return tr("Bodies that touch: {contacts}.", contacts=tjoin("; ", [
+        tr("{body} and {other}, {contact}", body=a.Label, other=b.Label, contact=sim.contact_title(kind))
+        for a, b, kind in pairs
+    ]))  # fmt: skip
 
 
 IMAGE_TYPES = {
@@ -1175,7 +1193,7 @@ def write_report(
     studies = []
     for one, pictures in entries:
         if not has_results(one):
-            raise SimulationError("%s: %s" % (one.Label, core.NO_RESULTS))
+            raise SimulationError(tfmt("{study}: {error}", study=one.Label, error=core.NO_RESULTS))
         # pictures: [(caption, png)] of the case shown, or {load case: [(caption, png)]}
         by_case = pictures if isinstance(pictures, dict) else {None: pictures}
         embedded_by = {}
@@ -1190,7 +1208,7 @@ def write_report(
         # a study with several load cases: a part per case (its pictures are the case shown)
         solved = simulation.solved_cases(one)
         if not solved:
-            raise SimulationError("%s: %s" % (one.Label, core.NO_RESULTS))
+            raise SimulationError(tfmt("{study}: {error}", study=one.Label, error=core.NO_RESULTS))
         shown = simulation.shown_case(one)
         if shown not in solved:  # (made after the solve: it has no results)
             shown = solved[0]
@@ -1224,7 +1242,7 @@ def write_report(
     for key in ("summary", "project", "approver", "revision"):
         if cover.get(key):
             data[key] = str(cover[key])
-    for key, name in (("logo", "logo"), ("picture", "cover picture")):
+    for key, name in (("logo", "logo"), ("picture", "cover picture")):  # no-tr (the log)
         if cover.get(key):
             try:
                 data[key] = image_source(cover[key])
@@ -1235,7 +1253,7 @@ def write_report(
     if folder and not os.path.isdir(folder):
         os.makedirs(folder, exist_ok=True)
     with open(path, "w", encoding="utf-8") as handle:
-        handle.write(text)
+        handle.write(as_shown(text))
     return path
 
 

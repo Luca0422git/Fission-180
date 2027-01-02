@@ -24,6 +24,7 @@ import os
 
 from . import export_report_core as core
 from . import log, warn
+from .i18n import tfmt
 
 # Types of the steps that only hold a shape brought in from a file (no history to lose).
 SHAPE_ONLY_STEPS = ("InsertSTEP", "InsertMesh")
@@ -526,7 +527,7 @@ def _undone(mesh_bodies):
             for step in mesh.history(obj):
                 why = mesh.problem(step)
                 if why:
-                    out.append("%s (%s)" % (step.Label, why.rstrip(".")))
+                    out.append(tfmt("{step} ({why})", step=step.Label, why=why.rstrip(".")))
         except Exception:
             continue
     return out
@@ -702,7 +703,7 @@ def _reference_curves(sketch):
 # -- a drawing -------------------------------------------------------------------------------
 def drawing_facts(page, which="all"):
     """Counts for a drawing's Export PDF / DXF (all sheets, or the current one)."""
-    from . import drawing, drawing_late
+    from . import drawing, drawing_late, drawing_pdf_export, sheet_letters
 
     out = {}
     if page is None:
@@ -716,8 +717,13 @@ def drawing_facts(page, which="all"):
     pages = every if which == "all" else [page]
     out["sheets_left"] = max(0, len(every) - len(pages))
     hidden = dims = symbols = tables = curves = hatched = texts = 0
+    strange = []
     for sheet in pages:
         drawing_late.ready(sheet)
+        try:
+            strange += sheet_letters.lacking(drawing_pdf_export.foreign_texts(sheet))
+        except Exception as exc:
+            log("fonts of %s: %s" % (sheet.Label, exc))
         try:
             if bool(drawing._get(sheet, "Fission180TitleBlock", True)):
                 texts += 1
@@ -760,6 +766,8 @@ def drawing_facts(page, which="all"):
             "hatching": hatched,
             "logo": 1 if (drawing.layout_of(page) or {}).get("logo") else 0,
             "texts": texts,
+            "boxes": strange,
+            "package": sheet_letters.package(strange),
         }
     )
     return out
@@ -958,12 +966,12 @@ def curve_import_items(path, notes):
 
 
 # ==================================================================== the message
-def describe(file_name, entries, verb="Not in"):
+def describe(file_name, entries, verb="Not in"):  # no-tr
     """The one line of a report (log, AI tools)."""
     return core.summary(file_name, entries, verb)
 
 
-def log_report(file_name, entries, verb="Not in"):
+def log_report(file_name, entries, verb="Not in"):  # no-tr
     line = core.summary(file_name, entries, verb)
     if line:
         log(line)

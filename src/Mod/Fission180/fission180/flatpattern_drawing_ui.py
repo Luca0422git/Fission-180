@@ -14,6 +14,7 @@ import FreeCADGui as Gui
 from . import commands, drawing, drawing_ui, log, ui_icon_path, warn
 from . import transactions
 from . import flatpattern_drawing as fpd
+from .i18n import tr
 
 
 def _picked_view(page):
@@ -33,17 +34,17 @@ def bend_table(page=None):
 
     page = page or drawing_ui.active_page()
     if page is None:
-        commands.tell("Open a drawing first.")
+        commands.tell(tr("Open a drawing first."))
         return None
     view = _picked_view(page)
     if view is None:
         commands.tell(
-            "A bend table needs a view of a flat pattern: make a drawing of the flat pattern "
-            "(New Drawing > Contents Select > Flat Pattern)."
+            tr("A bend table needs a view of a flat pattern: make a drawing of the flat pattern "
+            "(New Drawing > Contents Select > Flat Pattern).")
         )
         return None
     doc = page.Document
-    doc.openTransaction("Bend Table")
+    doc.openTransaction("Bend Table")  # no-tr
     try:
         table, balloons = fpd.add_bend_table(page, view, None)
         doc.recompute()
@@ -64,14 +65,14 @@ class BendNotePanel(drawing_ui.DrawingPanel):
     """Fusion's Bend Note: every click on a bend centre line of a flat pattern view writes
     that bend's note along it."""
 
-    title = "Bend Note"
+    title = tr("Bend Note")
     icon = "dw_text"
 
     def __init__(self, page):
-        super().__init__(page, "Bend Note")
+        super().__init__(page, tr("Bend Note"))
         self.notes = []
         self.finish_layout()
-        self.say("Click a bend centre line of the flat pattern view.")
+        self.say(tr("Click a bend centre line of the flat pattern view."))
 
     def on_press(self, point, event):
         try:
@@ -85,12 +86,12 @@ class BendNotePanel(drawing_ui.DrawingPanel):
             self.page, point, self.tolerance(), want_vertex=False, curve="line"
         )
         if view is None or fpd.flat_of(view) is None:
-            self.message.setText("Click a bend centre line of a flat pattern view.")
+            self.message.setText(tr("Click a bend centre line of a flat pattern view."))
             return
         reach = self.tolerance() / (drawing.scale_of(view) or 1.0)
         index = fpd.bend_at(view, local, reach)
         if index is None:
-            self.message.setText("That is not a bend centre line: click the dash-dot line.")
+            self.message.setText(tr("That is not a bend centre line: click the dash-dot line."))
             return
         try:
             note = fpd.add_bend_note(self.page, view, index)
@@ -100,13 +101,13 @@ class BendNotePanel(drawing_ui.DrawingPanel):
         self.notes.append(note)
         self.message.setText("")
         self._recompute()
-        self.say("%d bend note(s). Click more bend centre lines, then OK." % len(self.notes))
+        self.say(tr("{count} bend note(s). Click more bend centre lines, then OK.", count="%d" % (len(self.notes)),))
 
 
 class BendNoteCommand(drawing_ui._Base):
-    title = "Bend Note"
+    title = tr("Bend Note")
     tip = (
-        "Click bend centre lines of a flat pattern view: each gets its direction, angle and radius"
+        tr("Click bend centre lines of a flat pattern view: each gets its direction, angle and radius")
     )
     icon = "dw_text"
 
@@ -116,8 +117,8 @@ class BendNoteCommand(drawing_ui._Base):
             return
         if not fpd.flat_views(page):
             commands.tell(
-                "Bend notes go on a view of a flat pattern: make a drawing of the flat pattern "
-                "(New Drawing > Contents Select > Flat Pattern)."
+                tr("Bend notes go on a view of a flat pattern: make a drawing of the flat pattern "
+                "(New Drawing > Contents Select > Flat Pattern).")
             )
             return
         drawing_ui._start(BendNotePanel)
@@ -126,8 +127,8 @@ class BendNoteCommand(drawing_ui._Base):
 class BendTableCommand:
     def GetResources(self):
         return {
-            "MenuText": "Bend Table",
-            "ToolTip": "A table of a flat pattern view's bends, with their identifiers",
+            "MenuText": tr("Bend Table"),
+            "ToolTip": tr("A table of a flat pattern view's bends, with their identifiers"),
             "Pixmap": ui_icon_path("dw_table"),
         }
 

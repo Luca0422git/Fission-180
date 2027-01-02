@@ -14,8 +14,9 @@ from . import simulation_molding_core as molding
 from . import simulation_panels as panels
 from . import simulation_results_core as rcore
 from .compat import QtWidgets
+from .i18n import tfmt, tjoin, tr, trn
 
-TITLE = "Injection Locations"
+TITLE = tr("Injection Locations")
 
 
 def _sim():
@@ -74,9 +75,9 @@ class LocationsPanel(pickpanel.PickPanel):
         self.list.setMaximumHeight(120)
         self.list.currentRowChanged.connect(self._row_changed)
         self.layout.addRow(self.list)
-        self.remove = QtWidgets.QPushButton("Delete")
+        self.remove = QtWidgets.QPushButton(tr("Delete"))
         self.remove.setObjectName("Fission180Sim_location_delete")
-        self.remove.setToolTip("Take the location marked in the list out")
+        self.remove.setToolTip(tr("Take the location marked in the list out"))
         self.remove.clicked.connect(self._delete)
         self.layout.addRow(self.remove)
         self.fields = {}
@@ -86,15 +87,15 @@ class LocationsPanel(pickpanel.PickPanel):
                 "p" + axis,
                 0.0,
                 "length",
-                "Where the marked location is. It moves to the nearest point of the part",
+                tr("Where the marked location is. It moves to the nearest point of the part"),
                 unit,
             )
             field.editingFinished.connect(self._typed)
             self.fields[axis] = field
             self.layout.addRow(axis.upper(), field)
         note = QtWidgets.QLabel(
-            "Good places: in the middle of the part, so that every way is short; on a thick wall; not on a "
-            "face people look at."
+            tr("Good places: in the middle of the part, so that every way is short; on a thick wall; not on a "
+            "face people look at.")
         )
         note.setWordWrap(True)
         note.setStyleSheet(panels.HINT_STYLE)
@@ -126,14 +127,15 @@ class LocationsPanel(pickpanel.PickPanel):
     def _text(self, number, row):
         point = self._point(row)
         if point is None:
-            return "%d: what it was on is gone" % number
+            return tr("{number}: what it was on is gone", number=number)
         unit = panels.doc_units(self.doc).get("length")
         where = ", ".join(
             panels.score.format_quantity(round(v, 6), "length", 4, unit)
             for v in (point.x, point.y, point.z)
         )
-        off = " (suppressed)" if row["item"] is not None and row["item"].Suppressed else ""
-        return "%d: %s%s" % (number, where, off)
+        if row["item"] is not None and row["item"].Suppressed:
+            return tr("{number}: {place} (suppressed)", number=number, place=where)
+        return "%d: %s" % (number, where)
 
     def _show(self):
         """The list, the numbers and the buttons as the places are now."""
@@ -246,15 +248,17 @@ class LocationsPanel(pickpanel.PickPanel):
         if problem and self.places:
             self.say(problem, error=True)
         elif not self.places:
-            self.say("Click on the part where the plastic comes in.")
+            self.say(tr("Click on the part where the plastic comes in."))
         else:
-            self.say("Click for one more, or press OK.")
+            self.say(tr("Click for one more, or press OK."))
 
     def _problem(self):
         gone = sum(1 for r in self.places if r["pick"] is None)
         if gone:
-            return "What %s was on is gone (the design changed): delete %s and click again." % (
-                ("one location", "it") if gone == 1 else ("%d locations" % gone, "them")
+            return trn(
+                "What one location was on is gone (the design changed): delete it and click again.",
+                "What {n} locations were on is gone (the design changed): delete them and click again.",
+                gone,
             )
         return ""
 
@@ -275,7 +279,7 @@ class LocationsPanel(pickpanel.PickPanel):
         self._typed()
         try:
             if not bodies.alive(self.study):
-                self.say("The study is gone (undone or deleted).", error=True)
+                self.say(tr("The study is gone (undone or deleted)."), error=True)
                 return False
             problem = self._problem()
             if problem:
@@ -288,7 +292,7 @@ class LocationsPanel(pickpanel.PickPanel):
             return False
         except Exception as exc:
             warn("%s: %s" % (TITLE, exc))
-            self.say("It could not be kept: %s" % exc, error=True)
+            self.say(tr("It could not be kept: {error}", error=str(exc)), error=True)
             return False
         self.finish_ok()
         if first and self.made:
@@ -344,12 +348,12 @@ def open_locations(study, item=None):
 class ProcessPanel(dialogs._SimPanel):
     """How the machine works: a value that is not typed is the plastic's own, or the solver's."""
 
-    title = "Process Settings"
+    title = tr("Process Settings")
     icon = "sim_process"
     last = None
 
     def __init__(self, doc, study):
-        super().__init__(doc, "Process Settings")
+        super().__init__(doc, "Process Settings")  # no-tr (the undo step)
         ProcessPanel.last = self
         self.study = study
         sim = _sim()
@@ -362,10 +366,10 @@ class ProcessPanel(dialogs._SimPanel):
         self.form.setObjectName("Fission180SimProcessSettings")
         self.time = QtWidgets.QComboBox()
         self.time.setObjectName("Fission180SimInjectionTime")
-        self.time.addItem("Automatic", "automatic")
-        self.time.addItem("Specified", "specified")
-        self.time.setToolTip("Automatic: the time that needs the least pressure")
-        self.layout.addRow("Injection Time", self.time)
+        self.time.addItem(tr("Automatic"), "automatic")
+        self.time.addItem(tr("Specified"), "specified")
+        self.time.setToolTip(tr("Automatic: the time that needs the least pressure"))
+        self.layout.addRow(tr("Injection Time"), self.time)
         typed = self.base["injection_time"]
         self.seconds = dialogs._spin(
             "Fission180SimInjectionSeconds",
@@ -375,24 +379,24 @@ class ProcessPanel(dialogs._SimPanel):
             2,
             " s",
             0.1,
-            "From the moment the melt comes in until the part is full",
+            tr("From the moment the melt comes in until the part is full"),
         )
-        self.layout.addRow("Time", self.seconds)
+        self.layout.addRow(tr("Time"), self.seconds)
         self.time.setCurrentIndex(1 if typed else 0)
         self.time.currentIndexChanged.connect(self._time_changed)
         self.temperatures = {}
         for key, words, span, tip in (
             (
                 "melt_temperature",
-                "Melt Temperature",
+                tr("Melt Temperature"),
                 known["melt"],
-                "Of the plastic as it comes in",
+                tr("Of the plastic as it comes in"),
             ),
             (
                 "mold_temperature",
-                "Mold Surface Temperature",
+                tr("Mold Surface Temperature"),
                 known["mold"],
-                "Of the steel the plastic touches",
+                tr("Of the steel the plastic touches"),
             ),
         ):
             self._temperature(key, words, span, tip, known["name"])
@@ -406,31 +410,31 @@ class ProcessPanel(dialogs._SimPanel):
             0,
             " " + self.pressure_unit,
             10.0 / self.factor if self.factor > 0.5 else 1000.0,
-            "What the machine can push with at most. Ask your molder; 180 MPa is usual",
+            tr("What the machine can push with at most. Ask your molder; 180 MPa is usual"),
         )
         self._pressure_shown = self.pressure.value()
-        self.layout.addRow("Maximum Injection Pressure", self.pressure)
+        self.layout.addRow(tr("Maximum Injection Pressure"), self.pressure)
         self.opening = QtWidgets.QComboBox()
         self.opening.setObjectName("Fission180SimMoldOpening")
         for key, words in molding.OPENINGS:
             self.opening.addItem(words, key)
         self.opening.setCurrentIndex(max(self.opening.findData(self.base["opening"]), 0))
         self.opening.setToolTip(
-            "The way the two halves of the mold come apart: for the force that holds them shut and for where "
+            tr("The way the two halves of the mold come apart: for the force that holds them shut and for where "
             "air can get out. Automatic: X, Y or Z, where the part is seen largest; a component that is turned: "
-            "square to its largest flat side"
+            "square to its largest flat side")
         )
-        self.layout.addRow("Mold Opens Along", self.opening)
+        self.layout.addRow(tr("Mold Opens Along"), self.opening)
         for words, name in (
-            ("Packing", "Fission180SimPacking"),
-            ("Warping", "Fission180SimWarping"),
+            (tr("Packing"), "Fission180SimPacking"),
+            (tr("Warping"), "Fission180SimWarping"),
         ):
-            title, grey = dialogs._note(words), dialogs._note("Not estimated")
+            title, grey = dialogs._note(words), dialogs._note(tr("Not estimated"))
             grey.setObjectName(name)
             for label in (title, grey):
                 label.setToolTip(molding.NO_WARP)
             self.layout.addRow(title, grey)
-        self.reset = QtWidgets.QPushButton("Reset to Default")
+        self.reset = QtWidgets.QPushButton(tr("Reset to Default"))
         self.reset.setObjectName("Fission180SimProcessReset")
         self.reset.clicked.connect(self._reset)
         self.layout.addRow(self.reset)
@@ -451,13 +455,16 @@ class ProcessPanel(dialogs._SimPanel):
             0,
             " " + self.heat,
             5.0,
-            "%s. Usual for %s: %s to %s %s"
-            % (
-                tip,
-                name,
-                core.fmt(self._shown(span[0])),
-                core.fmt(self._shown(span[1])),
-                self.heat,
+            tfmt(
+                "{tip}. {usual}",
+                tip=tip,
+                usual=tr(
+                    "Usual for {plastic}: {least} to {most} {unit}",
+                    plastic=name,
+                    least=core.fmt(self._shown(span[0])),
+                    most=core.fmt(self._shown(span[1])),
+                    unit=self.heat,
+                ),
             ),
         )
         self.temperatures[key] = (box, box.value(), own)
@@ -493,7 +500,7 @@ class ProcessPanel(dialogs._SimPanel):
 
     def apply(self):
         if not bodies.alive(self.study):
-            return "The study is gone (undone or deleted)."
+            return tr("The study is gone (undone or deleted).")
         _sim().set_settings(self.study, {"molding": self.values()})
         log("process settings of %s changed" % self.study.Label)
         return None
@@ -523,30 +530,30 @@ def summary_rows(study):
         key = "plastic"
         for word, where in (
             (molding.NO_LOCATION, "places"),
-            ("is for one part", "body"),
-            ("Melt Temperature", "melt"),
-            ("Mold Surface Temperature", "mold"),
-            ("The mold is at", "mold"),
+            ("is for one part", "body"),  # no-tr
+            ("Melt Temperature", "melt"),  # no-tr
+            ("Mold Surface Temperature", "mold"),  # no-tr
+            ("The mold is at", "mold"),  # no-tr
         ):
             if word in text:
                 key = where
         said[key].append((level, text))
     lost = sum(1 for item in places if engine.place_of(item) is None)
     if lost:
-        said["places"].append(("error", "What a location was on is gone: edit it and click again."))
+        said["places"].append(("error", tr("What a location was on is gone: edit it and click again.")))
     own = sim.settings(study)["molding"]
     rows = [
-        ("Target Body", ", ".join(b.Label for b in found) or "None", None, "body"),
-        ("Material", plastic["name"] if plastic else "No flow data", "materials", "plastic"),
-        ("Injection Locations", str(len(places)) if places else "None", "locations", "places"),
+        (tr("Target Body"), ", ".join(b.Label for b in found) or tr("None"), None, "body"),
+        (tr("Material"), plastic["name"] if plastic else tr("No flow data"), "materials", "plastic"),
+        (tr("Injection Locations"), str(len(places)) if places else tr("None"), "locations", "places"),
         (
-            "Injection Time",
-            molding.seconds(own["injection_time"]) if own["injection_time"] else "Automatic",
+            tr("Injection Time"),
+            molding.seconds(own["injection_time"]) if own["injection_time"] else tr("Automatic"),
             "process",
             None,
         ),
-        ("Melt Temperature", warm(now["melt"]) if now else "", "process", "melt"),
-        ("Mold Surface Temperature", warm(now["mold"]) if now else "", "process", "mold"),
+        (tr("Melt Temperature"), warm(now["melt"]) if now else "", "process", "melt"),
+        (tr("Mold Surface Temperature"), warm(now["mold"]) if now else "", "process", "mold"),
     ]
     out = []
     for title, text, opens, key in rows:
@@ -554,7 +561,7 @@ def summary_rows(study):
         level = "ok"
         if problems:
             level = "error" if any(p[0] == "error" for p in problems) else "warning"
-        out.append((title, text, opens, level, " ".join(p[1] for p in problems)))
+        out.append((title, text, opens, level, tjoin(" ", [p[1] for p in problems])))
     return out
 
 
@@ -565,7 +572,7 @@ class SummaryDialog(dialogs.FocusBack, QtWidgets.QDialog):
         super().__init__(Gui.getMainWindow())
         self.study = study
         self.setObjectName("Fission180SimSetupSummary")
-        self.setWindowTitle("Setup Summary")
+        self.setWindowTitle(tr("Setup Summary"))
         outer = QtWidgets.QVBoxLayout(self)
         outer.addWidget(QtWidgets.QLabel(study.Label))
         grid = QtWidgets.QGridLayout()
@@ -579,7 +586,7 @@ class SummaryDialog(dialogs.FocusBack, QtWidgets.QDialog):
             grid.addWidget(QtWidgets.QLabel(title), 2 * k, 1)
             grid.addWidget(QtWidgets.QLabel(text), 2 * k, 2)
             if opens:
-                button = QtWidgets.QPushButton("Edit")
+                button = QtWidgets.QPushButton(tr("Edit"))
                 button.setObjectName("Fission180SimSummary_" + title.replace(" ", ""))
                 button.setAutoDefault(False)
                 button.clicked.connect(lambda _on=False, what=opens: self._open(what))
@@ -599,13 +606,13 @@ class SummaryDialog(dialogs.FocusBack, QtWidgets.QDialog):
         outer.addWidget(dialogs._note(molding.LIMITS))
         box = QtWidgets.QHBoxLayout()
         box.addStretch(1)
-        self.solve = QtWidgets.QPushButton("Solve")
+        self.solve = QtWidgets.QPushButton(tr("Solve"))
         self.solve.setObjectName("Fission180SimSummarySolve")
         ready = all(r[3] != "error" for r in self.rows)
         self.solve.setEnabled(ready)
         self.solve.setAutoDefault(ready)  # (greyed, it does not look like the one to press)
         self.solve.clicked.connect(lambda: self._open("solve"))
-        close = QtWidgets.QPushButton("Close")
+        close = QtWidgets.QPushButton(tr("Close"))
         close.setObjectName("Fission180SimSummaryClose")
         close.clicked.connect(self.reject)
         box.addWidget(self.solve)
@@ -617,7 +624,7 @@ class SummaryDialog(dialogs.FocusBack, QtWidgets.QDialog):
         try:
             self.accept()
             if not bodies.alive(self.study):
-                commands.tell("The study is gone (undone or deleted).")
+                commands.tell(tr("The study is gone (undone or deleted)."))
             elif what == "materials":
                 dialogs.open_materials(self.study)
             elif what == "locations":

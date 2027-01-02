@@ -49,12 +49,39 @@ from . import merge_faces
 from . import primitive_sizes, shape_checks
 from . import bodies
 from .bodies import has_result
+from .i18n import tr, trn
 
 KINDS = core.KINDS
 OPERATIONS = core.OPERATIONS
 POSITIONS = core.POSITIONS
 NATIVE = {"box": "Box", "cylinder": "Cylinder", "sphere": "Sphere", "torus": "Torus"}
-TITLES = dict(NATIVE)
+TITLES = {"box": tr("Box"), "cylinder": tr("Cylinder"), "sphere": tr("Sphere"), "torus": tr("Torus")}
+# How a sentence calls the solid a step makes: "This box cannot be built", "Make the box smaller"
+WORDS = {
+    "box": tr("box", about="noun: the solid a Box makes"),
+    "cylinder": tr("cylinder", about="noun: the solid a Cylinder makes"),
+    "sphere": tr("sphere", about="noun: the solid a Sphere makes"),
+    "torus": tr("torus", about="noun: the solid a Torus makes"),
+    "coil": tr("coil", about="noun: the solid a Coil makes"),
+    "gear": tr("gear", about="noun: the solid a Gear makes"),
+}
+THE_WORDS = {
+    "box": tr("the box"),
+    "cylinder": tr("the cylinder"),
+    "sphere": tr("the sphere"),
+    "torus": tr("the torus"),
+    "coil": tr("the coil"),
+    "gear": tr("the gear"),
+}
+MISSES = {
+    "the box": tr("The box does not overlap the body, so Intersect would leave nothing."),
+    "the cylinder": tr("The cylinder does not overlap the body, so Intersect would leave nothing."),
+    "the sphere": tr("The sphere does not overlap the body, so Intersect would leave nothing."),
+    "the torus": tr("The torus does not overlap the body, so Intersect would leave nothing."),
+    "the coil": tr("The coil does not overlap the body, so Intersect would leave nothing."),
+    "the gear": tr("The gear does not overlap the body, so Intersect would leave nothing."),
+    "the part": tr("The part does not overlap the body, so Intersect would leave nothing."),
+}
 FP_TYPE = "PartDesign::FeaturePython"
 META = "Fission180Primitive"
 ROLE = "Fission180Role"
@@ -110,25 +137,25 @@ def is_plane(obj):
 def check_ref(ref):
     """The plane reference, or raise PrimitiveError saying what to pick instead."""
     if not ref or ref[0] is None:
-        raise PrimitiveError("Select a plane or a flat face to put it on.")
+        raise PrimitiveError(tr("Select a plane or a flat face to put it on."))
     obj, sub = ref[0], ref[1] or ""
     try:
         if obj.Document.getObject(obj.Name) is None:
-            raise PrimitiveError("The plane it sat on is gone. Select a plane or a flat face.")
+            raise PrimitiveError(tr("The plane it sat on is gone. Select a plane or a flat face."))
     except ReferenceError:
-        raise PrimitiveError("The plane it sat on is gone. Select a plane or a flat face.")
+        raise PrimitiveError(tr("The plane it sat on is gone. Select a plane or a flat face."))
     if is_plane(obj):
         return (obj, "")
     if not sub.startswith("Face"):
-        raise PrimitiveError("Select a plane or a flat face to put it on.")
+        raise PrimitiveError(tr("Select a plane or a flat face to put it on."))
     try:
         face = obj.Shape.getElement(sub)
     except Exception:
-        raise PrimitiveError("The face it sat on is gone. Select a plane or a flat face.")
+        raise PrimitiveError(tr("The face it sat on is gone. Select a plane or a flat face."))
     if face.Surface.TypeId != "Part::GeomPlane":
-        raise PrimitiveError("It needs a flat face or a plane. Pick a flat one.")
+        raise PrimitiveError(tr("It needs a flat face or a plane. Pick a flat one."))
     if owner_body(obj) is None:
-        raise PrimitiveError("Pick a face of a body or a plane.")
+        raise PrimitiveError(tr("Pick a face of a body or a plane."))
     return (obj, sub)
 
 
@@ -208,7 +235,7 @@ def frame(ref, options=None):
     try:
         place = engine.calculateAttachedPlacement(App.Placement())
     except Exception as exc:
-        raise PrimitiveError("Cannot put it on %s: %s" % (ref_label(ref), exc))
+        raise PrimitiveError(tr("Cannot put it on {place}: {error}", place=ref_label(ref), error=str(exc)))
     return place.multiply(lift((obj, sub), options))
 
 
@@ -230,12 +257,13 @@ def ref_label(ref):
     obj, sub = ref
     if is_plane(obj):
         role = getattr(obj, "Role", "") or ""
-        for key, text in (("XY", "XY Plane"), ("XZ", "XZ Plane"), ("YZ", "YZ Plane")):
+        planes = (("XY", tr("XY Plane")), ("XZ", tr("XZ Plane")), ("YZ", tr("YZ Plane")))
+        for key, text in planes:
             if role.startswith(key):
                 return text
         return obj.Label
     if sub:
-        return "Face of %s" % step_name(obj)
+        return tr("{element} of {name}", element=tr("Face"), name=step_name(obj))
     return step_name(obj)
 
 
@@ -623,6 +651,16 @@ def has_solid(body, before=None):
     return tip is not None and not tip.Shape.isNull() and bool(tip.Shape.Solids)
 
 
+def word(title):
+    """ "box" of "Box": the name of a shape inside a sentence."""
+    return WORDS.get(title.lower(), title.lower())
+
+
+def the_word(title):
+    """ "the box" of "Box"."""
+    return THE_WORDS.get(title.lower(), "the " + title.lower())
+
+
 def problem(feature, what="it"):
     """What is wrong with a computed step that FreeCAD accepts without a word, or ''.
     FreeCAD's Subtractive box / helix / pipe that misses the part changes nothing, one that
@@ -641,21 +679,25 @@ def problem(feature, what="it"):
             return ""
         if shape.isNull() or not shape.Solids or shape.Volume < TOL:
             if keeps_inside:
-                return "%s does not overlap the body, so Intersect would leave nothing." % (
-                    what[:1].upper() + what[1:]
+                return MISSES.get(what) or tr(
+                    "{shape} does not overlap the body, so Intersect would leave nothing.",
+                    shape=what[:1].upper() + what[1:],
                 )
-            return "This cut would remove the whole body. Make %s smaller or move it." % what
+            return tr("This cut would remove the whole body. Make {shape} smaller or move it.", shape=what)
         if len(shape.Solids) > 1:
             return (
-                "This would leave %d separate pieces in one body. Use New Body, or change "
-                "the size or the position so it stays one piece." % len(shape.Solids)
+                trn(
+                    "This would leave {n} separate piece in one body. Use New Body, or change the size or the position so it stays one piece.",
+                    "This would leave {n} separate pieces in one body. Use New Body, or change the size or the position so it stays one piece.",
+                    len(shape.Solids),
+                )
             )
         if subtractive and not keeps_inside:
             before = base.Shape.Volume
             if abs(before - shape.Volume) <= 1e-9 * max(1.0, before):
                 return (
-                    "The cut does not touch the body. Move %s into the part, or use Join or "
-                    "New Body." % what
+                    tr("The cut does not touch the body. Move {shape} into the part, or use Join or "
+                    "New Body.", shape=what)
                 )
     except Exception:
         return ""
@@ -771,7 +813,7 @@ def bodies_for(feature, src, options, tool_fn, prop=META, what="shape"):
         if options["operation"] == "join":
             options["operation"] = "new_body"  # touching nothing: a new body (Fusion)
             return src, None, options
-        raise PrimitiveError(extrude_bodies.nothing_touched(options, what, doc))
+        raise PrimitiveError(extrude_bodies.nothing_touched(options, WORDS.get(what, what), doc))
     return primitive_bodies.lead_body(src, found, feature), found, options
 
 
@@ -786,13 +828,14 @@ def build_step(
     from . import extrude_bodies, primitive_bodies
 
     if src is None:
-        raise PrimitiveError("Select a plane or a face of a body first.")
+        raise PrimitiveError(tr("Select a plane or a face of a body first."))
     if operation in ("cut", "intersect") and not has_solid(
         src, feature if feature is not None and owner_body(feature) is src else None
     ):
         raise PrimitiveError(
-            "%s needs a solid to work on, and there is none yet. Use Join or New Body."
-            % {"cut": "Cut", "intersect": "Intersect"}[operation]
+            tr("Cut needs a solid to work on, and there is none yet. Use Join or New Body.")
+            if operation == "cut"
+            else tr("Intersect needs a solid to work on, and there is none yet. Use Join or New Body.")
         )
     target, created = structure(feature, src, operation, prop)
     # (acting on other bodies, or did: its hidden steps there follow; else as before)
@@ -809,8 +852,8 @@ def build_step(
         blocking = [o for o in extrude.dependents(feature) if not is_helper(o)]
         if blocking:
             raise PrimitiveError(
-                "%s is used by %s, so its operation cannot change here. Make a new one "
-                "instead." % (feature.Label, ", ".join(o.Label for o in blocking))
+                tr("{feature} is used by {steps}, so its operation cannot change here. Make a new one "
+                "instead.", feature=feature.Label, steps=", ".join(o.Label for o in blocking))
             )
     if target is None:
         target = created = new_body(src, component=operation == "new_component")
@@ -980,6 +1023,7 @@ class PrimitiveFeature:
         if "Fission180Type" not in obj.PropertiesList:
             obj.addProperty("App::PropertyString", "Fission180Type", "Base", "", 4)
             obj.Fission180Type = NATIVE.get(kind, "Box")
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkSubList", "AttachmentSupport", "The plane it sits on", "Attachment")
         if add("App::PropertyEnumeration", "MapMode", "Attached or fixed", "Attachment"):
             obj.MapMode = ["Deactivated", "FlatFace"]
@@ -992,6 +1036,7 @@ class PrimitiveFeature:
                 setattr(obj, name, 10.0)
         if add("App::PropertyBool", "Refine", "Merge coplanar faces, like Fusion"):
             obj.Refine = True
+        # no-tr: end
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
@@ -1001,16 +1046,13 @@ class PrimitiveFeature:
         kind = KIND_OF_TYPE.get(obj.Fission180Type, "box")
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
-            raise PrimitiveError("Intersect needs a solid before it in the timeline.")
+            raise PrimitiveError(tr("Intersect needs a solid before it in the timeline."))
         tool = self.tool(obj)
         result = base.Shape.common(tool)
         if obj.Refine:
             result = merge_faces.refined(result)
         if result.isNull() or not result.Solids or result.Volume < TOL:
-            raise PrimitiveError(
-                "The %s does not overlap the body, so Intersect would leave nothing."
-                % TITLES[kind].lower()
-            )
+            raise PrimitiveError(MISSES["the " + kind])
         bodies.set_shape(obj, result.Solids[0] if len(result.Solids) == 1 else result)
 
     @staticmethod
@@ -1109,14 +1151,13 @@ def build(kind, ref, options, feature=None, name=None):
     ref = check_ref(ref)
     src = work_body(owner_body(ref[0]), options, ref[0].Document)
     if src is None:
-        raise PrimitiveError("Select a plane or a face of a body.")
+        raise PrimitiveError(tr("Select a plane or a face of a body."))
     if feature is not None and _uses_itself(feature, ref):
         raise PrimitiveError(
-            "That face belongs to this %s itself. Pick a face that was there before it."
-            % TITLES[kind].lower()
+            tr("That face belongs to this {shape} itself. Pick a face that was there before it.", shape=word(kind))
         )
     src, found, options = bodies_for(
-        feature, src, options, lambda: tool_shape(kind, ref, options), META, TITLES[kind].lower()
+        feature, src, options, lambda: tool_shape(kind, ref, options), META, kind
     )
     if options["operation"] == "join" and found is None:
         try:
@@ -1358,7 +1399,7 @@ def read(feature):
 
     kind = kind_of(feature)
     if kind is None:
-        raise PrimitiveError("%s is not a box, cylinder, sphere or torus." % feature.Label)
+        raise PrimitiveError(tr("{feature} is not a box, cylinder, sphere or torus.", feature=feature.Label))
     meta = load_meta(feature)
     options = with_defaults(kind, meta.get("options", {}))
     ref = None

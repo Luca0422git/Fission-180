@@ -9,6 +9,7 @@ import math
 from . import manufacture as cam
 from . import manufacture_core as core
 from . import warn
+from .i18n import tfmt, tjoin, tr
 
 MOST_MOVES = 60000  # (a longer program is not simulated unasked: Simulate, cam_simulate)
 _TOPS = {}  # the part's heights of the last setup asked about (model_heights)
@@ -17,10 +18,11 @@ _PLAYED = {}  # {which operations, as they were: (the stock's heights after them
 
 def cut_words(area, deepest, at):
     """How much of the part a cut took."""
-    return "up to %s mm deep over %s mm2, the deepest at (%s)" % (
-        core.fmt(deepest, 2),
-        core.fmt(area, 1),
-        ", ".join(core.fmt(c, 1) for c in at),
+    return tr(
+        "up to {deepest} mm deep over {area} mm2, the deepest at ({point})",
+        deepest=core.fmt(deepest, 2),
+        area=core.fmt(area, 1),
+        point=", ".join(core.fmt(c, 1) for c in at),
     )
 
 
@@ -55,7 +57,7 @@ def play(setup, playing, model, only=None, tick=None):
     last = stock.start_volume() - stock.volume()  # (what was cut before these)
     for at, item in enumerate(playing.operations):
         if tick is not None:
-            tick("simulating %s" % item["label"], at, len(playing.operations))
+            tick(tr("simulating {operation}", operation=item["label"]), at, len(playing.operations))
         look = model is not None and (only is None or item["name"] in only)
         before = stock.heights.copy() if look else None
         while not playing.done() and playing.steps[playing.at][0] <= at:
@@ -129,6 +131,28 @@ def against_part(setup, ops, tick=None):
     return out
 
 
+def _hit(part, operation, depth, point):
+    """`part`: which part of the tool is in the stock (manufacture_sim)."""
+    where = {"operation": operation, "depth": depth, "point": point}
+    if part == "shoulder":
+        return tr(
+            "{operation}: the tool's shoulder runs into the stock, {depth} mm deep at {point} (only "
+            "the flutes cut): use a longer tool, or clear the stock above first.",
+            **where
+        )
+    if part == "shaft":
+        return tr(
+            "{operation}: the tool's shaft runs into the stock, {depth} mm deep at {point} (only the "
+            "flutes cut): use a longer tool, or clear the stock above first.",
+            **where
+        )
+    return tr(
+        "{operation}: the tool's holder runs into the stock, {depth} mm deep at {point} (only the "
+        "flutes cut): use a longer tool, or clear the stock above first.",
+        **where
+    )
+
+
 def _sentences(op, row, crashes, hits, bottom, load):
     said, wrong, numbers = [], [], {}
     data = cam.op_data(op)
@@ -136,29 +160,36 @@ def _sentences(op, row, crashes, hits, bottom, load):
     if row.get("new_gouge_mm2"):
         area, deepest, at = row["new_gouge_mm2"], row["deepest_gouge_mm"], row["gouge_at"]
         numbers = {"gouge_mm2": area, "deepest_gouge_mm": deepest, "gouge_at": at}
-        text = "%s cuts into the part: %s" % (op.Label, cut_words(area, deepest, at))
+        text = tr(
+            "{operation} cuts into the part: {how}.",
+            operation=op.Label,
+            how=cut_words(area, deepest, at),
+        )
         if on_purpose(op):
-            said.append(
-                text + ". Right only if that mark is meant and is not drawn in the model; else "
-                "raise its Bottom Height or pick a smaller tool."
+            more = tr(
+                "Right only if that mark is meant and is not drawn in the model; else raise its "
+                "Bottom Height or pick a smaller tool."
             )
+            said.append(tjoin(" ", [text, more]))
         else:
-            wrong.append(text + ". Check its picks, heights, tool and stock to leave.")
+            more = tr("Check its picks, heights, tool and stock to leave.")
+            wrong.append(tjoin(" ", [text, more]))
     if crashes:
         worst = max(crashes, key=lambda c: c["depth"])
         numbers["rapids_into_stock"] = len(crashes)
         wrong.append(
-            "%s moves into the stock at rapid speed (%s mm deep at %s): raise its Retract / Feed "
-            "Height or change the order." % (op.Label, core.fmt(worst["depth"]), worst["point"])
+            tr(
+                "{operation} moves into the stock at rapid speed ({depth} mm deep at {point}): raise its Retract / Feed "
+                "Height or change the order.",
+                operation=op.Label,
+                depth=core.fmt(worst["depth"]),
+                point=worst["point"],
+            )
         )
     if hits:
         worst = max(hits, key=lambda c: c["depth"])
         numbers["holder_hits"] = len(hits)
-        wrong.append(
-            "%s: the tool's %s runs into the stock, %s mm deep at %s (only the flutes cut): use a "
-            "longer tool, or clear the stock above first."
-            % (op.Label, worst["part"], core.fmt(worst["depth"]), worst["point"])
-        )
+        wrong.append(_hit(worst["part"], op.Label, core.fmt(worst["depth"]), worst["point"]))
     if tool.get("type") == "tap" and row["removed_mm3"] > 0:
         radius = float(tool["diameter"]) / 2.0
         # (more than a turn's depth of solid metal a hole: a tap cannot drill)
@@ -167,25 +198,36 @@ def _sentences(op, row, crashes, hits, bottom, load):
         if row["removed_mm3"] > holes * turn:
             numbers["tap_into_solid_mm3"] = row["removed_mm3"]
             wrong.append(
-                "%s runs into solid material: its hole is not drilled as wide or as deep before "
-                "it (a tap breaks). Drill it first, deeper than the tap goes." % op.Label
+                tr(
+                    "{operation} runs into solid material: its hole is not drilled as wide or as deep before "
+                    "it (a tap breaks). Drill it first, deeper than the tap goes.",
+                    operation=op.Label,
+                )
             )
     if data["kind"] == "drill":
         lowest = ((cam.result(op).get("stats") or {}).get("min_cut_z")) or 0.0
         if bottom - lowest > 0.01:
             said.append(
-                "%s goes %s mm below the stock: keep that clear (a board under it, no vise "
-                "parallels there)." % (op.Label, core.fmt(bottom - lowest))
+                tr(
+                    "{operation} goes {depth} mm below the stock: keep that clear (a board under it, no vise "
+                    "parallels there).",
+                    operation=op.Label,
+                    depth=core.fmt(bottom - lowest),
+                )
             )
     deep = _deep_pass(op, row["removed_mm3"]) or _heavy_pass(op, load)
     if deep:
         said.append(deep)
     if load is not None and load.down is not None and load.down[0] > 2.0 * load.d + 0.05:
         said.append(
-            "%s goes straight down %s mm into solid material, and its tool is %s mm wide: an end "
-            "mill cuts badly downwards and breaks. Take the stock above away first (Face), use "
-            "Multiple Depths, or a Helix ramp."
-            % (op.Label, core.fmt(load.down[0], 1), core.fmt(load.d))
+            tr(
+                "{operation} goes straight down {depth} mm into solid material, and its tool is {diameter} mm wide: an end "
+                "mill cuts badly downwards and breaks. Take the stock above away first (Face), use "
+                "Multiple Depths, or a Helix ramp.",
+                operation=op.Label,
+                depth=core.fmt(load.down[0], 1),
+                diameter=core.fmt(load.d),
+            )
         )
     return {"said": said, "wrong": wrong, "numbers": numbers}
 
@@ -208,9 +250,12 @@ def _deep_pass(op, removed):
         stats.get("cut_length") or 0.0
     ):
         return ""
-    return (
-        "%s cuts %s mm deep in one pass and its tool's stepdown is %s mm: Multiple Depths "
-        "(Passes tab) takes it in steps." % (op.Label, core.fmt(depth), core.fmt(step))
+    return tr(
+        "{operation} cuts {depth} mm deep in one pass and its tool's stepdown is {step} mm: Multiple Depths "
+        "(Passes tab) takes it in steps.",
+        operation=op.Label,
+        depth=core.fmt(depth),
+        step=core.fmt(step),
     )
 
 
@@ -220,16 +265,14 @@ def _heavy_pass(op, load):
     if load is None or load.pass_ is None:
         return ""
     deep, wide, at = load.pass_
-    return (
-        "%s cuts %s mm deep and %s mm wide in one pass at (%s), and its tool is %s mm wide: it may "
-        "break. Take the material away first (Face, 2D or 3D Adaptive Clearing) or cut in steps."
-        % (
-            op.Label,
-            core.fmt(deep, 1),
-            core.fmt(wide, 1),
-            ", ".join(core.fmt(c, 1) for c in at),
-            core.fmt(load.d),
-        )
+    return tr(
+        "{operation} cuts {depth} mm deep and {width} mm wide in one pass at ({point}), and its tool is {diameter} mm wide: it may "
+        "break. Take the material away first (Face, 2D or 3D Adaptive Clearing) or cut in steps.",
+        operation=op.Label,
+        depth=core.fmt(deep, 1),
+        width=core.fmt(wide, 1),
+        point=", ".join(core.fmt(c, 1) for c in at),
+        diameter=core.fmt(load.d),
     )
 
 
@@ -237,7 +280,9 @@ def not_played(ops):
     """What is wrong with the operations of a program that was not played (too long): the
     heights inside the stock are known without."""
     found = [(op.Label, cam.heights_inside(op)) for op in ops]
-    return ["%s: %s" % (label, text) for label, text in found if text]
+    return [
+        tfmt("{operation}: {text}", operation=label, text=text) for label, text in found if text
+    ]
 
 
 def before_posting(groups):
@@ -248,7 +293,9 @@ def before_posting(groups):
         found = against_part(setup, ops)
         if found is None:
             wrong += not_played(ops)
-            said.append("%s was not compared with the part: Simulate does that." % setup.Label)
+            said.append(
+                tr("{setup} was not compared with the part: Simulate does that.", setup=setup.Label)
+            )
             continue
         for seen in found.values():
             wrong += seen["wrong"]

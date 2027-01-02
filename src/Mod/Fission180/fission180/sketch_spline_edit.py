@@ -31,6 +31,7 @@ import math
 import FreeCAD as App
 
 from . import log, warn
+from .i18n import tr
 
 V = App.Vector
 START, END = 1, 2
@@ -172,7 +173,7 @@ def extended_curve(g, pos, grow):
     factor, u = grow
     n = grown(toward_end(g, pos), factor)
     if n is None:
-        raise SplineEditError("the spline cannot be continued that far")
+        raise SplineEditError(tr("the spline cannot be continued that far"))
     n.segment(n.FirstParameter, u)
     if pos == START:
         n.reverse()
@@ -313,8 +314,7 @@ def reshape(sketch, geo, new):
     knots_old, knots_new = old.getKnots(), new.getKnots()
     if len(poles_old) != len(poles_new) or len(knots_old) != len(knots_new):
         raise SplineEditError(
-            "the spline would need another number of points (%d -> %d)"
-            % (len(poles_old), len(poles_new))
+            tr("the spline would need another number of points ({before} -> {after})", before=len(poles_old), after=len(poles_new))
         )
     w_old, w_new = old.getWeights(), new.getWeights()
     changes = {geo: new}
@@ -376,14 +376,14 @@ def extend(sketch, geo, plan):
     sketch.solve()
     if (_end(sketch.Geometry[geo], pos) - target).Length > 1e-6:
         raise SplineEditError(
-            "this end of the spline is held where it is (a constraint on it): it cannot grow"
+            tr("this end of the spline is held where it is (a constraint on it): it cannot grow")
         )
     sketch.addConstraint(Sketcher.Constraint("PointOnObject", geo, pos, other))
     sketch.solve()
     if mt.moved_curves(sketch, before):
-        raise SplineEditError("extending the spline would move other curves")
+        raise SplineEditError(tr("extending the spline would move other curves"))
     if (_end(sketch.Geometry[geo], pos) - target).Length > 1e-6:
-        raise SplineEditError("the spline's end does not stay on the curve it meets")
+        raise SplineEditError(tr("the spline's end does not stay on the curve it meets"))
     log("Extend: spline %d grown to [%.6g, %.6g]" % (geo + 1, target.x, target.y))
     return True
 
@@ -470,17 +470,17 @@ def fillet(sketch, picks, refs, r):
     g1, g2 = picks
     c1, c2 = (ft.curve_of(sketch.Geometry[g]) for g in picks)
     if c1 is None or c2 is None:
-        raise SplineEditError("only a spline and a line or arc are filleted together")
+        raise SplineEditError(tr("only a spline and a line or arc are filleted together"))
     try:
         centre, t1, t2 = core.check(c1, c2, r, refs[0], refs[1])
         whole = core.takes_whole(c1, c2, r, refs[0], refs[1])
     except core.FilletError as exc:
         raise SplineEditError(str(exc).rstrip("."))
     if any(whole):
-        raise SplineEditError("the fillet would use a curve up: make it smaller")
+        raise SplineEditError(tr("the fillet would use a curve up: make it smaller"))
     corner = core.corner_of(c1, c2, refs[0], refs[1])
     if corner is None:
-        raise SplineEditError("the curves make no corner")
+        raise SplineEditError(tr("the curves make no corner"))
     ids = {g: mt._geometry_id(sketch, g) for g in picks}
     ends = {}
     for g in picks:
@@ -542,9 +542,9 @@ def fillet(sketch, picks, refs, r):
     made = sketch.Geometry[arc]
     off = math.hypot(made.Center.x - centre[0], made.Center.y - centre[1])
     if off > 1e-6 * max(1.0, r) or abs(made.Radius - r) > 1e-6 * max(1.0, r):
-        raise SplineEditError("the arc would not stay where it touches both curves (%.3g mm off)" % off)
+        raise SplineEditError(tr("the arc would not stay where it touches both curves ({distance} mm off)", distance="%.3g" % off))
     if mt.moved_curves(sketch, before):
-        raise SplineEditError("the fillet would move other curves")
+        raise SplineEditError(tr("the fillet would move other curves"))
     log(
         "Fillet: a spline corner rounded with R%.6g at [%.6g, %.6g]%s"
         % (r, corner[0], corner[1], " (corner point %s kept)" % (pid,) if pid else "")

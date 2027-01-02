@@ -14,6 +14,7 @@ from . import step_parts, values
 from .text import Trouble
 from .values import formula, is_num, number
 from .vocabulary import JOINTS
+from ..i18n import Text, english, pair, shown, tfmt, tjoin, tr, trn
 
 NEAR = 1e-5  # mm, degrees: closer than this is the same (a solved sketch is not exact to the last digit)
 # Fields that say where a line stands, or repeat what other fields say: never a change of a step.
@@ -23,14 +24,43 @@ QUIET = ("frame", "datum", "tolerance")  # lines that make no step
 READ_BACK = ("turn", "z")  # the motions of a joint whose range and place Fission's own joints tell
 COUNTS = {"count", "copies", "half", "solid", "ratio", "scale", "bulge", "turns"}
 WORDS = {
-    "d": "diameter",
-    "r": "radius",
-    "at": "place",
-    "by": "distance",
-    "size": "size",
-    "on": "plane",
-    "counterbore_d": "diameter of the counterbore",
-    "countersink_d": "diameter of the countersink",
+    "d": tr("diameter"),
+    "r": tr("radius"),
+    "at": tr("place"),
+    "by": tr("distance"),
+    "size": tr("size"),
+    "on": tr("plane"),
+    "counterbore_d": tr("diameter of the counterbore"),
+    "countersink_d": tr("diameter of the countersink"),
+    "angle": tr("angle"),
+    "axis": tr("axis"),
+    "center": tr("center"),
+    "corner": tr("corner"),
+    "count": tr("count"),
+    "depth": tr("depth"),
+    "draft": tr("draft"),
+    "edges": tr("edges"),
+    "faces": tr("faces"),
+    "height": tr("height"),
+    "length": tr("length"),
+    "pitch": tr("pitch"),
+    "point": tr("point"),
+    "points": tr("points"),
+    "radius": tr("radius"),
+    "scale": tr("scale"),
+    "sketch": tr("sketch"),
+    "thickness": tr("thickness"),
+    "wall": tr("wall"),
+    "width": tr("width"),
+}
+TEXTS = {"title": tr("title"), "color": tr("color"), "designation": tr("designation"), "material": tr("material")}
+KINDS = {"line": tr("line"), "arc": tr("arc"), "spline": tr("spline")}  # of a path's pieces
+SAID_WORDS = {
+    "min": tr("lowest value"),
+    "max": tr("highest value"),
+    "note": tr("note"),
+    "label": tr("label"),
+    "kind": tr("kind"),
 }
 
 
@@ -234,7 +264,7 @@ class _Comparison:
         lost = [f for f in self.new["findings"] if f["level"] == "refused"]
         if lost and not self.new["parts"] and not self.new["assemblies"]:
             for found in lost:
-                self.say("blocked", None, found, "The new file cannot be read, so nothing changes: %s" % found["reason"])
+                self.say("blocked", None, found, tr("The new file cannot be read, so nothing changes: {reason}", reason=found["reason"]))
             return self.out
         old, fresh = _things(self.before), _things(self.new)
         self.freed = set()  # parts that stopped at a line which is gone now, or another
@@ -246,7 +276,7 @@ class _Comparison:
             if key in old:
                 self.thing(old[key], thing)
             else:
-                self.say("add", key, dict(thing, line=1), "%s is new." % _quoted(thing["title"]))
+                self.say("add", key, dict(thing, line=1), tr("{name} is new.", name=_quoted(thing["title"])))
         for key, thing in old.items():
             if key not in fresh:
                 self.lost_thing(key, thing)
@@ -298,7 +328,7 @@ class _Comparison:
     def thing(self, old, new):
         table, key, self.file = self.tables[old["id"]], new["id"], new["file"]
         if not self.is_there(key):
-            self.say("keep", key, dict(new, line=1), "%s: you removed it, and it stays removed." % _quoted(old["title"]))
+            self.say("keep", key, dict(new, line=1), tr("{name}: you removed it, and it stays removed.", name=_quoted(old["title"])))
             return
         for word in ("title", "color", "designation"):
             self.word(key, word, old.get(word), new.get(word), new)
@@ -328,15 +358,19 @@ class _Comparison:
             if step_key in before:
                 self.step(before[step_key], line, table)
                 if step_key in moved:
-                    self.say("move", step_key, line, "%s stands elsewhere in the order." % _name(line), after=above)
+                    self.say("move", step_key, line, tr("{name} stands elsewhere in the order.", name=_name(line)), after=above)
             elif step_key in never and _alike(never[step_key], line) and not freed:
                 pass  # (it could not be built, and nothing about it changed)
             elif stop is not None and steps.get(step_key, -1) >= stop:
-                why = line.get("cannot") or "the part stops at line %d of the file" % new["steps"][stop]["line"]
-                self.say("blocked", step_key, line, "%s cannot be added: %s" % (_name(line), _ended(why)))
+                why = line.get("cannot") or tr("the part stops at line {line} of the file", line=new["steps"][stop]["line"])
+                self.say("blocked", step_key, line, tr("{name} cannot be added: {reason}", name=_name(line), reason=_ended(why)))
             else:
-                said = "%s could not be built before, and can be tried again." if step_key in never else "%s is new."
-                self.say("add", step_key, line, said % _name(line), after=above)
+                said = (
+                    tr("{name} could not be built before, and can be tried again.", name=_name(line))
+                    if step_key in never
+                    else tr("{name} is new.", name=_name(line))
+                )
+                self.say("add", step_key, line, said, after=above)
             above = step_key
             for gone in after.pop(step_key, []):
                 self.lost(before[gone], table, new)
@@ -361,16 +395,30 @@ class _Comparison:
             return
         where = dict(thing, line=1)
         three = {"path": path, "before": was, "new": says, "now": held if mine else was}
-        three["called"] = "%s: the %s" % (_quoted(thing["title"]), path)
+        name, what = _quoted(thing["title"]), TEXTS[path]
+        three["called"] = tr("{name}: the {what}", name=name, what=what)
         if mine:
-            three.update(held=str(held), says=str(says or "none"))
+            three.update(held=str(held), says=str(says or tr("none")))
         if was == says:
-            self.say("keep", key, where, "%s: your %s %s stays." % (_quoted(thing["title"]), path, held), **three)
+            self.say("keep", key, where, tr("{name}: your {what} {value} stays.", name=name, what=what, value=held), **three)
         elif mine:
-            said = "%s: you changed the %s from %s to %s, and the file now says %s."
-            self.say("conflict", key, where, said % (_quoted(thing["title"]), path, was, held, says), **three)
+            said = tr(
+                "{name}: you changed the {what} from {before} to {held}, and the file now says {new}.",
+                name=name,
+                what=what,
+                before=was,
+                held=held,
+                new=says,
+            )
+            self.say("conflict", key, where, said, **three)
         else:
-            said = "%s: the %s %s becomes %s." % (_quoted(thing["title"]), path, was or "(none)", says or "(none)")
+            said = tr(
+                "{name}: the {what} {before} becomes {new}.",
+                name=name,
+                what=what,
+                before=was or tr("(none)"),
+                new=says or tr("(none)"),
+            )
             self.say("set", key, where, said, **three)
 
     # ---- one line of the file
@@ -378,8 +426,12 @@ class _Comparison:
     def step(self, old, new, table):
         key = new["key"]
         if new.get("cannot"):
-            said = "%s stays as it is, because its new line cannot be converted: %s"
-            self.say("blocked", key, new, said % (_name(new), _ended(new["cannot"])))
+            said = tr(
+                "{name} stays as it is, because its new line cannot be converted: {reason}",
+                name=_name(new),
+                reason=_ended(new["cannot"]),
+            )
+            self.say("blocked", key, new, said)
             return
         old_values, new_values = values_of(old), values_of(new)
         hands = {}
@@ -393,15 +445,15 @@ class _Comparison:
             if new.get("op") == "joint" and not all(self.is_there(k) for k in _uses_of(new)):
                 return  # (it went with its part, which is said there)
             if same_form and not changed:
-                said = "%s: you removed it, and it stays removed." % _name(new)
-                self.say("keep", key, new, said, held="stays removed", says="is made again")
+                said = tr("{name}: you removed it, and it stays removed.", name=_name(new))
+                self.say("keep", key, new, said, held=tr("stays removed"), says=tr("is made again"))
             else:
-                said = "%s: you removed it, and the file changes it." % _name(new)
-                self.say("conflict", key, new, said, held="stays removed", says="is made again")
+                said = tr("{name}: you removed it, and the file changes it.", name=_name(new))
+                self.say("conflict", key, new, said, held=tr("stays removed"), says=tr("is made again"))
             return
         self.switched(old, new)
         if self.now.get(key, {}).get("formed"):
-            said = "%s: you changed more in it than its numbers, and that stays." % _name(new)
+            said = tr("{name}: you changed more in it than its numbers, and that stays.", name=_name(new))
             self.say("keep", key, new, said, path="form")
         if not same_form:
             self.remake(old, new, hands, old_values, new_values)
@@ -414,18 +466,18 @@ class _Comparison:
         """One number: from the file, from the hand, or from both."""
         three = {"path": path, "before": was, "new": says, "now": was if held is None else held}
         param, unit, key = _is_param(new), _unit(path, new), new["key"]
-        what = _name(new) if param else "%s: %s" % (_name(new), _called(path, new))
+        what = _name(new) if param else tfmt("{name}: {what}", name=_name(new), what=_called(path, new))
         three["called"] = what
         was, says, held = (None if v is None else _told(path, v, unit) for v in (was, says, held))
         if held is not None:
             three.update(held=held, says=says)
         if held is None:
             if changed:
-                self.say("set", key, new, "%s becomes %s instead of %s." % (what, says, was), **three)
+                self.say("set", key, new, tr("{what} becomes {new} instead of {before}.", what=what, new=says, before=was), **three)
         elif not changed:
-            self.say("keep", key, new, "%s: you made it %s, and it stays so." % (what, held), **three)
+            self.say("keep", key, new, tr("{what}: you made it {held}, and it stays so.", what=what, held=held), **three)
         elif not _close(three["now"], three["new"]):
-            said = "%s: you changed it from %s to %s, and the file now says %s." % (what, was, held, says)
+            said = tr("{what}: you changed it from {before} to {held}, and the file now says {new}.", what=what, before=was, held=held, new=says)
             self.say("conflict", key, new, said, **three)
 
     def switched(self, old, new):
@@ -434,13 +486,21 @@ class _Comparison:
         held = bool(self.now.get(new["key"], {}).get("off", was))
         three = {"path": "off", "before": was, "new": says, "now": held}
         if held != was:
-            three.update(held="off" if held else "on", says="off" if says else "on")
+            three.update(held=_switch(held), says=_switch(says))
         if was != says and held != says:
-            word = "switches it off" if says else "switches it on again"
-            self.say("set", new["key"], new, "%s: the file %s." % (_name(new), word), **three)
+            said = (
+                tr("{name}: the file switches it off.", name=_name(new))
+                if says
+                else tr("{name}: the file switches it on again.", name=_name(new))
+            )
+            self.say("set", new["key"], new, said, **three)
         elif was == says and held != was:
-            word = "off" if held else "on"
-            self.say("keep", new["key"], new, "%s: you switched it %s, and it stays so." % (_name(new), word), **three)
+            said = (
+                tr("{name}: you switched it off, and it stays so.", name=_name(new))
+                if held
+                else tr("{name}: you switched it on, and it stays so.", name=_name(new))
+            )
+            self.say("keep", new["key"], new, said, **three)
 
     def said(self, old, new):
         """What is written about a line: its note, and a param's label, kind and range."""
@@ -448,25 +508,29 @@ class _Comparison:
             was, says = old.get(path), new.get(path)
             if was == says or (path in ("min", "max") and None not in (was, says) and _same(was, says)):
                 continue
-            what = {"min": "lowest value", "max": "highest value"}.get(path, path)
+            what = SAID_WORDS[path]
             three = {"path": path, "before": was, "new": says, "now": was}
-            self.say("set", new["key"], new, "%s: its %s changes." % (_name(new), what), **three)
+            self.say("set", new["key"], new, tr("{name}: its {what} changes.", name=_name(new), what=what), **three)
         if step_parts.moved(old, new):
             three = {"path": "stands", "before": old["stands"], "new": new["stands"], "now": old["stands"]}
-            self.say("set", new["key"], new, "%s stands elsewhere in the STEP file now." % _name(new), **three)
+            self.say("set", new["key"], new, tr("{name} stands elsewhere in the STEP file now.", name=_name(new)), **three)
 
     def remake(self, old, new, hands, old_values, new_values):
         """More than numbers changed: other faces, another shape, one option more."""
         what = _differs(_form_of(old), _form_of(new))
-        said = "%s is made again, because this is different: %s." % (_name(new), ", ".join(what[:4]))
+        said = tr("{name} is made again, because this is different: {changes}.", name=_name(new), changes=tjoin(", ", what[:4]))
         self.say("remake", new["key"], new, said, what=what, stands=self.standing(new["key"]))
         for path, held in hands.items():
             unit = _unit(path, new)
             three = {"path": path, "before": old_values[path], "new": new_values.get(path), "now": held}
             if path not in new_values:
-                said = "%s: you changed %s to %s, and the new line does not have it any more."
-                said = said % (_name(new), _called(path, old), _told(path, held, unit))
-                self.say("conflict", new["key"], new, said, held=_told(path, held, unit), says="does not have it", **three)
+                said = tr(
+                    "{name}: you changed {what} to {held}, and the new line does not have it any more.",
+                    name=_name(new),
+                    what=_called(path, old),
+                    held=_told(path, held, unit),
+                )
+                self.say("conflict", new["key"], new, said, held=_told(path, held, unit), says=tr("does not have it"), **three)
             else:
                 changed = not _same(old_values[path], new_values[path])
                 self.value(old, new, path, old_values[path], new_values[path], held, changed)
@@ -485,27 +549,32 @@ class _Comparison:
             f for f in new["findings"] if f["step"] == old["id"] and f["level"] != "note" and f["file"] == new["file"]
         ]
         if broken:
-            said = "%s stays as it is, because its new line cannot be read: %s" % (_name(old), _ended(broken[0]["reason"]))
+            said = tr("{name} stays as it is, because its new line cannot be read: {reason}", name=_name(old), reason=_ended(broken[0]["reason"]))
             self.say("blocked", key, broken[0], said)
             return
         standing = self.standing(key)
         if standing:
-            said = "%s is not in the file any more, but it cannot be removed: %s %s on it."
-            said = said % (_name(old), _listed(standing), "stands" if len(standing) == 1 else "stand")
+            said = trn(
+                "{name} is not in the file any more, but it cannot be removed: {others} stands on it.",
+                "{name} is not in the file any more, but it cannot be removed: {others} stand on it.",
+                len(standing),
+                name=_name(old),
+                others=_listed(standing),
+            )
             self.say("blocked", key, where, said, stands=standing)
             self.staying.add(key)
             return
         if old.get("op") == "joint" and self.staying.intersection(_uses_of(old)):
-            said = "%s is not in the file any more, but it stays with the part that it holds." % _name(old)
+            said = tr("{name} is not in the file any more, but it stays with the part that it holds.", name=_name(old))
             self.say("blocked", key, where, said, stands=sorted(self.staying.intersection(_uses_of(old))))
             return
         hands = [p for p, was in values_of(old).items() if self.by_hand(key, p, was, table) is not None]
         if hands:
-            said = "%s is not in the file any more, but you changed %s." % (_name(old), _called(hands[0], old))
+            said = tr("{name} is not in the file any more, but you changed {what}.", name=_name(old), what=_called(hands[0], old))
             self.say("conflict", key, where, said, before=old_value(old, hands[0]), now=self.held(key, hands[0]),
-                     path=hands[0], held="stays, as you changed it", says="is removed", called=_name(old))  # fmt: skip
+                     path=hands[0], held=tr("stays, as you changed it"), says=tr("is removed"), called=_name(old))  # fmt: skip
             return
-        self.say("remove", key, where, "%s is not in the file any more." % _name(old))
+        self.say("remove", key, where, tr("{name} is not in the file any more.", name=_name(old)))
 
     def lost_thing(self, key, thing):
         """A whole part or assembly that the new design does not have."""
@@ -514,28 +583,33 @@ class _Comparison:
         where = {"file": thing["file"], "line": 1}
         troubles = [f for f in self.new["findings"] if f["level"] != "note"]
         if troubles:
-            said = "%s stays, because the new files cannot all be read (%s, line %d)."
-            said = said % (_quoted(thing["title"]), troubles[0]["file"], troubles[0]["line"])
+            said = tr(
+                "{name} stays, because the new files cannot all be read ({file}, line {line}).",
+                name=_quoted(thing["title"]),
+                file=troubles[0]["file"],
+                line=troubles[0]["line"],
+            )
             self.say("blocked", key, where, said)
             return
         standing = self.standing(key)
         if standing:
-            said = "%s is not in the design's files any more, but %s %s it." % (
-                _quoted(thing["title"]),
-                _listed(standing),
-                "needs" if len(standing) == 1 else "need",
+            said = trn(
+                "{name} is not in the design's files any more, but {others} needs it.",
+                "{name} is not in the design's files any more, but {others} need it.",
+                len(standing),
+                name=_quoted(thing["title"]),
+                others=_listed(standing),
             )
             self.say("blocked", key, where, said, stands=standing)
         else:
-            self.say("remove", key, where, "%s is not in the design's files any more." % _quoted(thing["title"]))
+            self.say("remove", key, where, tr("{name} is not in the design's files any more.", name=_quoted(thing["title"])))
 
     def say(self, do, key, where, sentence, **more):
         out = {"do": do, "key": key, "path": None, "before": None, "new": None, "now": None, "after": None, "held": None, "says": None,
                "called": _name(where) if where.get("title") else ""}  # fmt: skip
         out.update(more)
         file = where.get("file") or self.file
-        place = "(%s, line %d)" % (file, where["line"])
-        said = "%s %s." % (sentence[:-1], place) if sentence.endswith(".") else "%s %s" % (sentence, place)
+        said = _with_place(sentence, tr("({file}, line {line})", file=file, line=where["line"]))
         out.update(file=file, line=where["line"], say=said)
         self.out.append(out)
 
@@ -611,13 +685,30 @@ def _name(line):
     return _quoted(line["title"])
 
 
+def _with_place(sentence, place):
+    """The sentence with the place in the file before its full stop, in English and as it is shown."""
+    if isinstance(sentence, Text) or isinstance(place, Text):
+        return pair(_with_place(english(sentence), english(place)), _with_place(shown(sentence), shown(place)))
+    end = sentence[-1:] if sentence.endswith((".", "。", "।")) else ""
+    return "%s %s%s" % (sentence[: len(sentence) - len(end)], place, end)
+
+
+def _switch(off):
+    return tr("off", about="a step that is switched off") if off else tr("on", about="a step that is switched on")
+
+
+def _word(name):
+    """An option of the language, such as counterbore_d, as a word."""
+    return WORDS.get(name) or name.replace("_", " ")
+
+
 def _ended(sentence):
     return sentence if sentence.endswith((".", "?")) else sentence + "."
 
 
 def _listed(names):
     names = [_quoted(n.rsplit("#", 1)[-1]) for n in names]
-    return names[0] if len(names) == 1 else "%s and %s" % (", ".join(names[:-1]), names[-1])
+    return names[0] if len(names) == 1 else tr("{names} and {last}", names=", ".join(names[:-1]), last=names[-1])
 
 
 def _unit(path, thing):
@@ -637,8 +728,10 @@ def _told(path, value, unit):
 def _range(value, unit):
     low, high = (None if math.isinf(number(v)) else _shown(v, unit) for v in value)
     if low is None and high is None:
-        return "without limits"
-    return "up to %s" % high if low is None else "from %s" % low if high is None else "%s to %s" % (low, high)
+        return tr("without limits")
+    if low is None:
+        return tr("up to {high}", high=high)
+    return tr("from {low}", low=low) if high is None else tr("{low} to {high}", low=low, high=high)
 
 
 def _shown(value, unit):
@@ -663,13 +756,14 @@ def _called(path, step):
     """shapes.rim.pieces.2.points.1 -> point 1 of the spline (piece 3) of "rim"."""
     shape, names = shape_of(path, step)
     if shape is not None:
-        return '%s of "%s"' % (_inner(names, next(s for s in step["shapes"] if s["id"] == shape)), shape)
+        what = _inner(names, next(s for s in step["shapes"] if s["id"] == shape))
+        return tr('{what} of "{shape}"', what=what, shape=shape)
     if names[0] == "plane":
-        return "the place of its plane"
+        return tr("the place of its plane")
     if names[0] == "limits":
-        return "the range of its motion"
+        return tr("the range of its motion")
     if names[0] == "at" and "joint" == step.get("op"):
-        return "how far along it stands" if names[-1] == "z" else "how far it is turned"
+        return tr("how far along it stands") if names[-1] == "z" else tr("how far it is turned")
     return _inner(names, step)
 
 
@@ -677,15 +771,24 @@ def _inner(names, shape):
     if names[0] == "pieces" and len(names) > 1:
         pieces = shape.get("pieces", [])
         k = int(names[1])
-        kind = pieces[k]["kind"] if k < len(pieces) else "piece"
+        kind = pieces[k]["kind"] if k < len(pieces) else tr("piece")
+        kind = KINDS.get(kind, kind)
         if len(names) > 3 and names[2] == "points":
-            return "point %d of the %s (piece %d)" % (int(names[3]) + (0 if k else 1), kind, k + 1)
-        words = {"to": "the end", "from": "the start"}
-        return "%s of the %s (piece %d)" % (words.get(names[2], "the " + names[2]), kind, k + 1)
+            return tr(
+                "point {number} of the {kind} (piece {piece})",
+                number=int(names[3]) + (0 if k else 1),
+                kind=kind,
+                piece=k + 1,
+            )
+        if names[2] == "to":
+            return tr("the end of the {kind} (piece {piece})", kind=kind, piece=k + 1)
+        if names[2] == "from":
+            return tr("the start of the {kind} (piece {piece})", kind=kind, piece=k + 1)
+        return tr("the {what} of the {kind} (piece {piece})", what=WORDS.get(names[2], names[2]), kind=kind, piece=k + 1)
     if names[-1].isdigit():
-        word = {"points": "point", "at": "place", "size": "size", "corner": "corner"}.get(names[0], names[0])
-        return "%s %d" % (word, int(names[-1]) + 1)
-    return "the " + WORDS.get(names[-1], names[-1].replace("_", " "))
+        words = {"points": tr("point"), "at": tr("place"), "size": tr("size"), "corner": tr("corner")}
+        return tfmt("{what} {number}", what=words.get(names[0], names[0]), number=int(names[-1]) + 1)
+    return tr("the {what}", what=_word(names[-1]))
 
 
 def _differs(old, new):
@@ -698,20 +801,23 @@ def _differs(old, new):
             shapes = [old[key], new[key]] if key in old and key in new else [{}, {}]
             for name in list(shapes[1]) + [k for k in shapes[0] if k not in shapes[1]]:
                 if shapes[0].get(name) != shapes[1].get(name):
-                    out.append('shape "%s"%s' % (name, _whether(name, *shapes)))
+                    out.append(_whether(tr('shape "{name}"', name=name), name, *shapes))
         elif key == "import" and key in old and key in new:
             same = old[key].get("step") == new[key].get("step")
             if same and old[key].get("stamp") != new[key].get("stamp"):
-                out.append("what is in %s" % new[key]["step"])
+                out.append(tr("what is in {file}", file=new[key]["step"]))
             if dict(old[key], stamp="") != dict(new[key], stamp=""):
-                out.append("how it takes %s in" % (new[key].get("step") or new[key].get("part")))
+                out.append(tr("how it takes {file} in", file=new[key].get("step") or new[key].get("part")))
         elif key in ("names", "area"):
-            if "how its shapes are joined" not in out:
-                out.append("how its shapes are joined")
+            joined = tr("how its shapes are joined")
+            if joined not in out:
+                out.append(joined)
         else:
-            out.append(WORDS.get(key, key.replace("_", " ")) + _whether(key, old, new))
-    return out or ["kind of line"]
+            out.append(_whether(_word(key), key, old, new))
+    return out or [tr("kind of line")]
 
 
-def _whether(name, old, new):
-    return " (new)" if name not in old else " (gone)" if name not in new else ""
+def _whether(what, name, old, new):
+    if name not in old:
+        return tr("{what} (new)", what=what)
+    return tr("{what} (gone)", what=what) if name not in new else what

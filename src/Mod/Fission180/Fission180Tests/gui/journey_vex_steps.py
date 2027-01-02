@@ -2337,8 +2337,7 @@ def results_steps():
         h.check("j8: the report written", os.path.isfile(S.get("report", "")), S.get("report"))
         if not os.path.isfile(S.get("report", "")):
             return
-        with open(S["report"], encoding="utf-8") as handle:
-            text = handle.read()
+        text = h.read_file(S["report"])
         sf = (S.get("fine") or {}).get("sf", 0.0)
         for name, needle in (
             ("the study", "Study 1 - Static Stress"),

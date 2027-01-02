@@ -7,6 +7,7 @@ How Fusion does them: docs/fission180/parity/form-modify.md."""
 import numpy as np
 
 from . import form_cage as fc, form_modify_base as fb
+from .i18n import tr
 
 THICKEN = ("sharp", "soft", "none")
 
@@ -27,10 +28,10 @@ def crease(cage, edges=(), points=()):
     """Crease: the edges become sharp; a point does at an outside corner. -> (Cage, the picks)."""
     edges, points = fb.pick_edges(cage, edges, 0), fb.pick_points(cage, points, 0)
     if not edges and not points:
-        raise fc.FormError("Pick edges to make sharp.")
+        raise fc.FormError(tr("Pick edges to make sharp."))
     around, rim = cage.around(), {p for e in cage.rim() for p in e}
     if any(p not in rim or len(around[p]) != 1 for p in points):
-        raise fc.FormError("Only a point at an outside corner can be made sharp by itself. Pick edges.")
+        raise fc.FormError(tr("Only a point at an outside corner can be made sharp by itself. Pick edges."))
     out = cage.copy()
     out.creases |= _lines(cage, edges)
     out.corners |= set(points)
@@ -42,7 +43,7 @@ def uncrease(cage, edges=(), points=()):
     edges, points = fb.pick_edges(cage, edges, 0), fb.pick_points(cage, points, 0)
     lines = _lines(cage, edges)
     if not (lines & cage.creases or set(points) & cage.corners):
-        raise fc.FormError("Nothing that is picked is creased.")
+        raise fc.FormError(tr("Nothing that is picked is creased."))
     out = cage.copy()
     out.creases -= lines
     out.corners -= set(points)
@@ -55,7 +56,7 @@ def _held_by(cage, points, edges, faces):
     faces = fb.pick_faces(cage, faces, 0)
     out = set(points) | {p for e in edges for p in e} | {p for n in faces for p in cage.faces[n]}
     if not out:
-        raise fc.FormError("Pick faces or edges first.")
+        raise fc.FormError(tr("Pick faces or edges first."))
     if edges or faces:  # (the surface there also follows the points one face further)
         core = {p for e in edges for p in e} | {p for n in faces for p in cage.faces[n]}
         near = fb.touching(cage, core)
@@ -76,8 +77,8 @@ def unfreeze(cage, points=(), edges=(), faces=(), everything=False):
     """UnFreeze: what Freeze did for the same picks, or everything. -> (Cage, the picks)."""
     free = set(cage.frozen) if everything else _held_by(cage, points, edges, faces)
     if not free & cage.frozen:
-        raise fc.FormError("Nothing in this form is frozen." if not cage.frozen
-                           else "Nothing that is picked is frozen.")
+        raise fc.FormError(tr("Nothing in this form is frozen.") if not cage.frozen
+                           else tr("Nothing that is picked is frozen."))
     out = cage.copy()
     out.frozen -= free
     return out, fb.picked(points, fb.pick_edges(cage, edges, 0), faces)
@@ -104,17 +105,17 @@ def slide_edge(cage, edges, at=0.5):
     """Slide Edge: the edges move along the cage towards the neighbouring ones: 0.5 half way, below 0
     to the other side. -> (Cage, the edges)."""
     edges = fb.pick_edges(cage, edges)
-    at = fb.number(at, "The place", -1, 1)
+    at = fb.number(at, "The place", -1, 1)  # no-tr
     if not 1e-3 <= abs(at) <= 1 - 1e-3:
-        raise fc.FormError("Choose a place between 0 and 1, or between -1 and 0: at 1 the edge would "
-                           "lie on its neighbour.")  # fmt: skip
+        raise fc.FormError(tr("Choose a place between 0 and 1, or between -1 and 0: at 1 the edge would "
+                           "lie on its neighbour."))  # fmt: skip
     ways, chosen, rim, steps = fb.ways_of(cage), set(edges), set(cage.rim()), {}
     for a, b in fb.directed(edges).values():
         way = (a, b) if at > 0 else (b, a)
         if way not in ways and fc.edge(a, b) in rim:
             way = way[::-1]  # (a rim has one side only)
         if way not in ways:
-            raise fc.FormError("The neighbouring edge ends in a T point there. Slide it the other way.")
+            raise fc.FormError(tr("The neighbouring edge ends in a T point there. Slide it the other way."))
         face = cage.faces[ways[way]]
         for p in way:
             other = next(q for q in _next_to(face, p) if q not in way) if len(face) > 3 else (
@@ -123,7 +124,7 @@ def slide_edge(cage, edges, at=0.5):
                     else abs(at) * (cage.points[other] - cage.points[p]))  # fmt: skip
             steps.setdefault(p, []).append(step)
     if not set(steps) - cage.frozen:
-        raise fc.FormError("These edges are frozen. UnFreeze them first.")
+        raise fc.FormError(tr("These edges are frozen. UnFreeze them first."))
     places = {p: cage.points[p] + np.mean(some, axis=0) for p, some in steps.items()}
     return fb.done(fb.moved(cage, places)), fb.picked(edges=edges)
 
@@ -159,12 +160,12 @@ def bevel_edge(cage, edges, at=0.5, segments=1):
     `segments` flat faces between. Where three or more meet a face of its own lies between them. A
     line that ends inside the form ends at its last point. -> (Cage, the faces between)."""
     chosen = set(fb.pick_edges(cage, edges))
-    at = fb.number(at, "The bevel location", 0.001, 0.999)
-    count = fb.whole(segments, "The number of segments", 1, 50)
+    at = fb.number(at, "The bevel location", 0.001, 0.999)  # no-tr
+    count = fb.whole(segments, "The number of segments", 1, 50)  # no-tr
     cage = fb.without_tees(cage, fb.touching(cage, {p for e in chosen for p in e}))
     there = cage.edges()
     if any(e not in there or len(there[e]) != 2 for e in chosen):
-        raise fc.FormError("An edge with a face on one side only cannot be bevelled.")
+        raise fc.FormError(tr("An edge with a face on one side only cannot be bevelled."))
     points, made = [p for p in cage.points], {}
     rim, around, ends = {p for e in cage.rim() for p in e}, cage.around(), {}
     for e in chosen:
@@ -201,8 +202,8 @@ def bevel_edge(cage, edges, at=0.5, segments=1):
             inner = [p for p in face if have.get((n, p), [p])[0] == made.get((p, "in", n), -1)]
             crossing = crossing or any(fc.edge(p, q) in there for p in inner for q in inner if p != q)
     if crossing:
-        raise fc.FormError("Two of the edges are only one face apart, so the new ones would cross. "
-                           "Choose a bevel location below 0.5.")  # fmt: skip
+        raise fc.FormError(tr("Two of the edges are only one face apart, so the new ones would cross. "
+                           "Choose a bevel location below 0.5."))  # fmt: skip
     faces = [[q for p in face for q in have.get((n, p), [p])] for n, face in enumerate(cage.faces)]
     legs, open_at, creases = {}, {}, set(cage.creases) - chosen
     sharp = {}
@@ -270,7 +271,7 @@ def bevel_edge(cage, edges, at=0.5, segments=1):
         while after.get(loop[-1], x) != x and len(loop) <= len(after):
             loop.append(after[loop[-1]])
         if len(loop) != len(after):
-            raise fc.FormError("These edges cannot be bevelled together. Bevel some of them first.")
+            raise fc.FormError(tr("These edges cannot be bevelled together. Bevel some of them first."))
         faces.append(loop)
     tees = _legs(cage, faces, legs, have, dict(cage.tees), {x: name for name, x in made.items()})
     for a, b in cage.creases - chosen:  # what a creased edge that stays is made of now
@@ -281,7 +282,7 @@ def bevel_edge(cage, edges, at=0.5, segments=1):
             creases |= {fc.edge(x, y) for f in faces for x, y in zip(f, f[1:] + f[:1])
                         if x in line and y in line}  # fmt: skip
     out, _number = fb.rebuild(cage, faces, np.array(points), creases, tees)
-    fb.done(out, "These edges cannot be bevelled together. Bevel some of them, then the others.")
+    fb.done(out, tr("These edges cannot be bevelled together. Bevel some of them, then the others."))
     return out, fb.picked(faces=range(len(cage.faces), between))
 
 
@@ -294,8 +295,8 @@ def _legs(cage, faces, legs, have, tees, names):
             q = names[leg[0]][1]
             beyond = next((n for n in there[fc.edge(p, q)] if have[(n, p)] == [p]), None)
             if beyond is None:
-                raise fc.FormError("The line of edges ends at a point with only two edges. Pick the "
-                                   "edge after it too.")  # fmt: skip
+                raise fc.FormError(tr("The line of edges ends at a point with only two edges. Pick the "
+                                   "edge after it too."))  # fmt: skip
             on[(p, q)] = (beyond, leg[::-1])
     for (p, q), (n, line) in on.items():
         face = faces[n]
@@ -317,10 +318,10 @@ def thicken(cage, thickness, kind="sharp", direction=None, faces=None):
     joined by a straight face with sharp edges ("sharp"), a rounded one ("soft") or not ("none"); a
     closed body becomes hollow. faces: only the bodies these belong to. Whether the surfaces cross is not looked at, as in Fusion.
     -> (Cage, the faces of the second surface)."""
-    thickness = fb.number(thickness, "The thickness", -1e6, 1e6)
-    fb.choice(kind, "The kind of edge", THICKEN)
+    thickness = fb.number(thickness, "The thickness", -1e6, 1e6)  # no-tr
+    fb.choice(kind, "The kind of edge", THICKEN)  # no-tr
     if abs(thickness) < 1e-6:
-        raise fc.FormError("The thickness must not be 0.")
+        raise fc.FormError(tr("The thickness must not be 0."))
     if faces is not None:
         chosen = set(fb.pick_faces(cage, faces))
         bodies = [(chosen.isdisjoint(body), body) for body in cage.bodies()]
@@ -337,21 +338,21 @@ def thicken(cage, thickness, kind="sharp", direction=None, faces=None):
     outer = [thickness > 0] * len(cage.faces)
     if direction is None:
         if (np.linalg.norm(outward, axis=1) < 0.5).any():
-            raise fc.FormError("The form is folded flat at a point, so it has no outside there. Pull "
-                               "it open first, or thicken along an axis.")  # fmt: skip
+            raise fc.FormError(tr("The form is folded flat at a point, so it has no outside there. Pull "
+                               "it open first, or thicken along an axis."))  # fmt: skip
     else:
-        direction = fb.vector(direction, "The axis")
+        direction = fb.vector(direction, tr("The axis"))
         step = np.tile(direction * thickness, (count, 1))
         rim_faces = {cage.edges()[e][0] for e in rim}
         for body in cage.bodies():
             if not rim_faces.intersection(body):
-                raise fc.FormError("A closed body can only be thickened along its own surface. "
-                                   "Choose Normal.")  # fmt: skip
+                raise fc.FormError(tr("A closed body can only be thickened along its own surface. "
+                                   "Choose Normal."))  # fmt: skip
             area = sum(np.cross(p, np.roll(p, -1, axis=0)).sum(axis=0) / 2
                        for p in (cage.points[list(cage.faces[n])] for n in body))  # fmt: skip
             along = float(np.dot(area, direction)) * thickness
             if abs(along) <= 1e-9 * abs(thickness) * max(1.0, float(np.linalg.norm(area))):
-                raise fc.FormError("The axis lies along the surface. Choose one that leaves it.")
+                raise fc.FormError(tr("The axis lies along the surface. Choose one that leaves it."))
             for n in body:
                 outer[n] = along > 0
     second = [tuple(p + count for p in f) for f in cage.faces]
@@ -383,6 +384,6 @@ def thicken(cage, thickness, kind="sharp", direction=None, faces=None):
     out = fc.Cage(np.vstack([cage.points, cage.points + step]), faces, creases, corners, tees,
                   cage.frozen, cage.symmetry,
                   {**cage.knots, **{(a + count, b + count): k for (a, b), k in cage.knots.items()}})  # fmt: skip
-    fb.done(out, "Two parts of the form touch in one point there. Join them or take them apart, then "
-            "thicken.")  # fmt: skip
+    fb.done(out, tr("Two parts of the form touch in one point there. Join them or take them apart, then "
+            "thicken."))  # fmt: skip
     return out, fb.picked(faces=range(len(cage.faces), 2 * len(cage.faces)))

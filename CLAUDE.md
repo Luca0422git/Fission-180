@@ -53,6 +53,8 @@ Lessons learned the hard way (the stories and commands: `docs/fission180/dev/les
   it before showing Luca; layout tests come from the reference's data. Low poly means low.
 - Code that only runs on Windows (ctypes names, DLLs): check it against the published Windows
   build; the sandbox is Linux.
+- A new text for people: `tr("whole sentence with {places}")` / `trn()`, then `tools/fission180/languages.py check`, `lost` and
+  `update` (`docs/fission180/languages.md`; `test_languages.py` fails on an unmarked text).
 - GUI tests: no fixed waits (`check_waits.py`, run it before pushing); time-based behaviour
   reads a clock the test drives. A flaky test has a cause: find it before retrying.
 - VR work (`experimental-vr`): after merging parallel work run `tools/fission180/xr_check.sh` too

@@ -41,6 +41,8 @@ import contextlib
 import threading
 import time
 
+from ..i18n import known_text, tfmt, tr
+
 PUMP_EVERY = 0.1  # seconds between two looks at the window during a call (at most)
 SHOW_AFTER = 0.4  # seconds a call runs before its working line shows (short calls never flash)
 # Work on the window alone (turning the 3D view, taking its picture: window_work) takes well
@@ -52,8 +54,8 @@ WINDOW_LIMIT = 15.0
 
 # why a call is stopped, when Undo wants it out of its way (for_undo): the AI's own undo, and the
 # person's Ctrl+Z in the window (alive.py)
-UNDO_CALLED = "undo was called"
-UNDO_PRESSED = "the person pressed Undo in Fission 180"
+UNDO_CALLED = "undo was called"  # no-tr: (told to an AI)
+UNDO_PRESSED = "the person pressed Undo in Fission 180"  # no-tr
 
 
 def for_undo(reason):
@@ -343,9 +345,11 @@ def seconds_words(seconds):
     """'12 s', '3 min 40 s'."""
     seconds = max(0, int(seconds))
     if seconds < 60:
-        return "%d s" % seconds
+        return tr("{seconds} s", seconds=seconds)
     minutes, rest = divmod(seconds, 60)
-    return "%d min %d s" % (minutes, rest) if rest else "%d min" % minutes
+    if rest:
+        return tr("{minutes} min {seconds} s", minutes=minutes, seconds=rest)
+    return tr("{minutes} min", minutes=minutes)
 
 
 def _count(value):
@@ -360,9 +364,12 @@ def _count(value):
 
 def doing_words(what, done=None, total=None):
     """'comparing faces 1,200 of 3,209', 'comparing faces', ''."""
-    words = (what or "").strip()
+    words = known_text((what or "").strip())
     if done is not None and total:
-        words += (" " if words else "") + "%s of %s" % (_count(done), _count(total))
+        done, total = _count(done), _count(total)
+        if words:
+            return tr("{what} {done} of {total}", what=words, done=done, total=total)
+        return tr("{done} of {total}", done=done, total=total)
     elif done is not None:
         words += (" " if words else "") + _count(done)
     return words
@@ -373,14 +380,23 @@ def line(status):
     comparing faces 1,200 of 3,209'; 'AI: stopping ...' once a stop was asked."""
     if not status:
         return ""
-    head = "AI: %s %s%s (%s)" % (
-        "stopping" if status.get("stopping") else "working on",
-        status.get("tool") or "a call",
-        " for Undo" if for_undo(status.get("reason")) else "",
-        seconds_words(status.get("seconds") or 0),
-    )
+    tool, seconds = status.get("tool"), seconds_words(status.get("seconds") or 0)
+    if for_undo(status.get("reason")):  # (a reason is there only once a stop was asked)
+        if tool:
+            head = tr("AI: stopping {tool} for Undo ({time})", tool=tool, time=seconds)
+        else:
+            head = tr("AI: stopping a call for Undo ({time})", time=seconds)
+    elif status.get("stopping"):
+        if tool:
+            head = tr("AI: stopping {tool} ({time})", tool=tool, time=seconds)
+        else:
+            head = tr("AI: stopping a call ({time})", time=seconds)
+    elif tool:
+        head = tr("AI: working on {tool} ({time})", tool=tool, time=seconds)
+    else:
+        head = tr("AI: working on a call ({time})", time=seconds)
     doing = doing_words(status.get("what"), status.get("done"), status.get("total"))
-    return head + (": " + doing if doing else "")
+    return tfmt("{line}: {doing}", line=head, doing=doing) if doing else head
 
 
 def added_steps(now, before):
@@ -393,6 +409,7 @@ def added_steps(now, before):
     return now[::-1]
 
 
+# no-tr: begin (an AI's answer)
 def stopped_text(tool, reason, seconds, done_steps=()):
     """The answer of a call that was stopped: what stopped it, and what was changed."""
     text = "Stopped after %s: %s did not finish (%s)." % (seconds_words(seconds), tool, reason)

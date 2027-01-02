@@ -28,10 +28,11 @@ from . import simulation_motion_core as motion
 from . import simulation_nonlinear as steps
 from . import simulation_nonlinear_core as nl
 from . import simulation_studies as studies
+from .i18n import tjoin, tr
 
 SimulationError = core.SimulationError
 
-NO_NODES = "%s found no mesh of the body it is on: make the mesh finer."
+NO_NODES = tr("%s found no mesh of the body it is on: make the mesh finer.")
 TAIL = 6000  # bytes at the end of the solver's output file, looked at for how far it is
 
 
@@ -335,7 +336,7 @@ class Event(moving.Moving):
         self.reached = min(reached, self.end)
         self.told = out
         job._background_call(self._read, "results")
-        job.message = "Reading the results"
+        job.message = tr("Reading the results")
         return True
 
     def no_start(self):
@@ -590,7 +591,7 @@ def drop_test(study, height, floor=None):
     sim = studies._sim()
     data = sim.study_data(study)
     if data["type"] != motion.EVENT:
-        raise SimulationError(motion.FOR_EVENT % "Drop Test")
+        raise SimulationError(motion.FOR_EVENT % tr("Drop Test"))
     wrong = event.drop_problem(height)
     if wrong:
         raise SimulationError(wrong)
@@ -605,7 +606,7 @@ def drop_test(study, height, floor=None):
             raise SimulationError(wrong)
     own = not doc.HasPendingTransaction  # (inside a command: its undo step)
     if own:
-        doc.openTransaction("Drop Test")
+        doc.openTransaction("Drop Test")  # no-tr
     try:
         found = _drop(study, float(height), floor, falling, before, old)
     except Exception:
@@ -873,7 +874,7 @@ def _no_hit(rows, end, until):
         text = event.TOO_LATE % (*names, event.time_text(late[0]), event.time_text(end))
     else:
         text = event.NEVER_THERE % tuple(names)
-    return ("warning", text + event.PERHAPS) if turns else ("error", text)
+    return ("warning", tjoin(" ", [text, event.PERHAPS])) if turns else ("error", text)
 
 
 def _flies_long(one, other, found, end, speed):
@@ -989,7 +990,7 @@ def _spins_too_fast(study, item, opts):
                              for z in (box.ZMin, box.ZMax)], at, axis)  # fmt: skip
         if event.speed_problem("", reach * float(opts["velocity"])):  # (a box reaches further than a round part)
             reach = event.reach([tuple(p) for p in shape.tessellate(0.01 * box.DiagonalLength)[0]], at, axis)
-            said = event.speed_problem("The outermost point of %s" % body.Label, reach * float(opts["velocity"]))
+            said = event.speed_problem(tr("The outermost point of {body}", body=body.Label), reach * float(opts["velocity"]))
             out += [("error", said)] if said else []
     return out
 
@@ -1035,7 +1036,7 @@ def checks(study, case):
                 out.append(("warning", event.FAST_SAID % body.Label))
     for a, b, opts in moving.pairs(study):
         if opts["type"] == "separation" and opts["friction"] > event.TOO_ROUGH:
-            names = "%s and %s" % (a.Label, b.Label)
+            names = core.both([a.Label, b.Label])
             out.append(("warning", event.TOO_ROUGH_SAID % (names, core.fmt(opts["friction"], 3))))
     if not happens:
         out.append(("error", event.NOTHING_HAPPENS))

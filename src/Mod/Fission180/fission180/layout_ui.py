@@ -10,10 +10,11 @@ the timeline are back then, as always."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, log, ui_icon_path, warn
+from . import commands, log, mirror, ui_icon_path, warn
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
-CONSOLE = "Python console"  # FreeCAD's panel where commands are typed (Fusion: Text Commands)
+CONSOLE = "Python console"  # no-tr (FreeCAD's panel where commands are typed (Fusion: Text Commands))
 BROWSER_WIDTH = 260
 _STATE = {"window": None}
 
@@ -108,7 +109,7 @@ def text_commands_shown():
 def show_text_commands(on):
     dock = _dock(CONSOLE)
     if dock is None:
-        commands.tell("The text commands panel could not be found.")
+        commands.tell(tr("The text commands panel could not be found."))
         return
     if not on:
         dock.hide()
@@ -132,8 +133,9 @@ def reset():
     main, dock = Gui.getMainWindow(), browser_ui._state.get("dock")
     if dock is not None:
         dock.setFloating(False)
-        if main.dockWidgetArea(dock) != QtCore.Qt.LeftDockWidgetArea:
-            main.addDockWidget(QtCore.Qt.LeftDockWidgetArea, dock)
+        area = mirror.side(QtCore.Qt.LeftDockWidgetArea)
+        if main.dockWidgetArea(dock) != area:
+            main.addDockWidget(area, dock)
         main.resizeDocks([dock], [BROWSER_WIDTH], QtCore.Qt.Horizontal)
     show_timeline(True)
     from . import timeline_ui
@@ -187,7 +189,7 @@ def step_workspace(by):
     from . import ribbon_ui, workspace_switch
 
     if App.ActiveDocument is None or _home() is not None:
-        commands.tell("Open a design first: a workspace shows a design.")
+        commands.tell(tr("Open a design first: a workspace shows a design."))
         return
     # (a greyed one is passed by, as its row in the menu cannot be clicked: Ctrl+] stayed in Design for good, 2026-12-24)
     names = [name for name, _label in ribbon_ui.WORKSPACES if name == workspace_switch.current() or not ribbon_ui.refused(name)]
@@ -213,69 +215,69 @@ def _command(title, tip, icon, run):
                 run()
             except Exception as exc:
                 warn("%s: %s" % (title, exc))
-                commands.tell("%s did not work: %s" % (title, exc))
+                commands.tell(tr("{command} did not work: {error}", command=title, error=exc))
 
     return Command
 
 
 COMMANDS = {
     "Fission180_ToggleBrowser": _command(
-        "Show/Hide Browser",
-        "Show or hide the browser, the list of the design's parts (Ctrl+Alt+B)",
+        tr("Show/Hide Browser"),
+        tr("Show or hide the browser, the list of the design's parts (Ctrl+Alt+B)"),
         "folder",
         _toggle(browser_shown, show_browser),
     ),
     "Fission180_ToggleNavigationBar": _command(
-        "Show/Hide Navigation Bar",
-        "Show or hide the bar with Orbit, Pan and Zoom under the 3D view (Ctrl+Alt+N)",
+        tr("Show/Hide Navigation Bar"),
+        tr("Show or hide the bar with Orbit, Pan and Zoom under the 3D view (Ctrl+Alt+N)"),
         "nav_orbit",
         _toggle(navigation_bar_shown, show_navigation_bar),
     ),
     "Fission180_TextCommands": _command(
-        "Show/Hide Text Commands",
-        "Show or hide the panel where commands are typed in Python (Ctrl+Alt+C)",
+        tr("Show/Hide Text Commands"),
+        tr("Show or hide the panel where commands are typed in Python (Ctrl+Alt+C)"),
         "document",
         _toggle(text_commands_shown, show_text_commands),
     ),
     "Fission180_ResetLayout": _command(
-        "Reset to Default Layout",
-        "Put the browser, the timeline and the bars back where they were at first (Ctrl+Alt+R)",
+        tr("Reset to Default Layout"),
+        tr("Put the browser, the timeline and the bars back where they were at first (Ctrl+Alt+R)"),
         "nav_display",
         reset,
     ),
     "Fission180_FullScreen": _command(
-        "Enter Full Screen",
-        "Fission 180 over the whole screen, or back to a window (Ctrl+Shift+F)",
+        tr("Enter Full Screen"),
+        tr("Fission 180 over the whole screen, or back to a window (Ctrl+Shift+F)"),
         "nav_fit",
         toggle_full_screen,
     ),
     "Fission180_NextTab": _command(
-        "Next Tab",
-        "Bring the next open design to the front (Ctrl+Tab)",
+        tr("Next Tab"),
+        tr("Bring the next open design to the front (Ctrl+Tab)"),
         "nav_display",
         lambda: step_tab(1),
     ),
     "Fission180_PreviousTab": _command(
-        "Previous Tab",
-        "Bring the open design before this one to the front (Ctrl+Shift+Tab)",
+        tr("Previous Tab"),
+        tr("Bring the open design before this one to the front (Ctrl+Shift+Tab)"),
         "nav_display",
         lambda: step_tab(-1),
     ),
     "Fission180_NextWorkspace": _command(
-        "Next Workspace",
-        "Go to the next workspace of the workspace menu (Ctrl+])",
+        tr("Next Workspace"),
+        tr("Go to the next workspace of the workspace menu (Ctrl+])"),
         "nav_display",
         lambda: step_workspace(1),
     ),
     "Fission180_PreviousWorkspace": _command(
-        "Previous Workspace",
-        "Go to the workspace above this one in the workspace menu (Ctrl+[)",
+        tr("Previous Workspace"),
+        tr("Go to the workspace above this one in the workspace menu (Ctrl+[)"),
         "nav_display",
         lambda: step_workspace(-1),
     ),
     "Fission180_Upload": _command(
-        "Upload",
-        "Copy designs or STEP / IGES files into the folder the Data Panel shows",
+        tr("Upload"),
+        tr("Copy designs or STEP / IGES files into the folder the Data Panel shows"),
         "folder",
         upload,
     ),

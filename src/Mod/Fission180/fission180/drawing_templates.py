@@ -12,9 +12,10 @@ import os
 
 from . import drawing, log
 from . import drawing_core as core
+from .i18n import tr
 
-DEFAULT = "Fission 180 title block"
-BLANK = "Blank sheet (frame only)"
+DEFAULT = tr("Fission 180 title block")
+BLANK = tr("Blank sheet (frame only)")
 BAD_CHARS = '\\/:*?"<>|'  # (not in a file name on Windows)
 
 
@@ -31,9 +32,9 @@ def folder():
 def _safe(name):
     name = str(name or "").strip()
     if not name or name in (DEFAULT, BLANK):
-        raise TemplateError("Give the template a name of its own.")
+        raise TemplateError(tr("Give the template a name of its own."))
     if any(c in name for c in BAD_CHARS) or name.startswith("."):
-        raise TemplateError("A template's name cannot have %s in it." % " ".join(BAD_CHARS))
+        raise TemplateError(tr("A template's name cannot have {signs} in it.", signs=" ".join(BAD_CHARS)))
     return name
 
 
@@ -72,7 +73,7 @@ def load(name):
     except TemplateError:
         raise
     except Exception as exc:
-        raise TemplateError("The template %s cannot be read: %s" % (name, exc))
+        raise TemplateError(tr("The template {name} cannot be read: {error}", name=name, error=str(exc)))
 
 
 def choices():

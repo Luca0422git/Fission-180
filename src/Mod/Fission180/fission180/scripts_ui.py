@@ -26,8 +26,9 @@ from . import commands, log, ui_icon, ui_icon_path, warn
 from . import scripts_core as core
 from .compat import QtCore, QtWidgets
 from . import layout_items
+from .i18n import tr
 
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"  # no-tr
 STARTUP_KEY = "RunOnStartup"
 # Tests replace these: a function(title, start) -> path for the + button, and the program
 # starter for Edit / Open File Location ([program, args...] -> True when started).
@@ -99,7 +100,7 @@ def run_script(entry):
     opened = False
     if doc is not None:
         try:
-            doc.openTransaction("Script %s" % entry["name"])
+            doc.openTransaction(tr("Script {name}", name=entry["name"]))
             opened = True
         except Exception:
             opened = False
@@ -118,8 +119,8 @@ def run_script(entry):
             except Exception:
                 pass
         text = core.short_error(traceback.format_exc())
-        _note("script %s stopped" % entry["name"], text)
-        return False, "%s stopped with an error: %s" % (entry["name"], text)
+        _note("script %s stopped" % entry["name"], text)  # no-tr
+        return False, tr("{name} stopped with an error: {error}", name=entry["name"], error=text)
     return _ran(entry, doc, opened)
 
 
@@ -134,7 +135,7 @@ def _ran(entry, doc, opened):
         except Exception:
             pass
     log("script %s ran" % entry["name"])
-    return True, "%s ran." % entry["name"]
+    return True, tr("{name} ran.", name=entry["name"])
 
 
 def _note(what, detail):
@@ -157,7 +158,7 @@ def start_addin(entry, at_startup=False):
     """Load an add-in and call its run(context). Returns (ok, message)."""
     name = entry["name"]
     if name in _running:
-        return True, "%s is running already." % name
+        return True, tr("{name} is running already.", name=name)
     module_name = "fission180_addin_%s" % name
     try:
         spec = importlib.util.spec_from_file_location(module_name, entry["main"])
@@ -168,32 +169,32 @@ def start_addin(entry, at_startup=False):
             spec.loader.exec_module(module)
             run = getattr(module, "run", None)
             if run is None:
-                return False, "%s has no run(context) function." % name
+                return False, tr("{name} has no run(context) function.", name=name)
             run({"IsApplicationStartup": bool(at_startup)})
     except BaseException:
         text = core.short_error(traceback.format_exc())
-        _note("add-in %s did not start" % name, text)
-        return False, "%s could not start: %s" % (name, text)
+        _note("add-in %s did not start" % name, text)  # no-tr
+        return False, tr("{name} could not start: {error}", name=name, error=text)
     _running[name] = module
     log("add-in %s started" % name)
-    return True, "%s is running." % name
+    return True, tr("{name} is running.", name=name)
 
 
 def stop_addin(entry):
     name = entry["name"]
     module = _running.pop(name, None)
     if module is None:
-        return True, "%s is not running." % name
+        return True, tr("{name} is not running.", name=name)
     try:
         stop = getattr(module, "stop", None)
         if stop is not None:
             stop({"IsApplicationStartup": False})
     except BaseException:
         text = core.short_error(traceback.format_exc())
-        _note("add-in %s stopped" % name, text)
-        return False, "%s stopped with an error: %s" % (name, text)
+        _note("add-in %s stopped" % name, text)  # no-tr
+        return False, tr("{name} stopped with an error: {error}", name=name, error=text)
     log("add-in %s stopped" % name)
-    return True, "%s stopped." % name
+    return True, tr("{name} stopped.", name=name)
 
 
 def run_entry(entry, at_startup=False):
@@ -238,15 +239,13 @@ def edit_entry(entry):
     program = editor()
     if program:
         if start_program([program, path]):
-            return True, "Opened %s in %s." % (os.path.basename(path), os.path.basename(program))
-        return False, "The editor %s could not be started (Preferences > General > API)." % (
-            program
-        )
+            return True, tr("Opened {file} in {program}.", file=os.path.basename(path), program=os.path.basename(program))
+        return False, tr("The editor {program} could not be started (Preferences > General > API).", program=program)
     try:
         Gui.open(path)  # FreeCAD's own Python editor, in a tab of its own
-        return True, "Opened %s in FreeCAD's editor." % os.path.basename(path)
+        return True, tr("Opened {file} in FreeCAD's editor.", file=os.path.basename(path))
     except Exception as exc:
-        return False, "Could not open %s: %s" % (os.path.basename(path), exc)
+        return False, tr("Could not open {file}: {error}", file=os.path.basename(path), error=str(exc))
 
 
 def open_location(entry):
@@ -276,22 +275,22 @@ def create(kind, name, description=""):
     for entry in entries():
         if entry["kind"] == kind and entry["name"] == name:
             return entry
-    raise core.ScriptError("%s was written but is not listed." % name)
+    raise core.ScriptError(tr("{name} was written but is not listed.", name=name))
 
 
 def add_existing(path):
     """The + button: a script from elsewhere copied into the scripts folder."""
     if not path or not os.path.isfile(path):
-        raise core.ScriptError("The file was not found.")
+        raise core.ScriptError(tr("The file was not found."))
     if not core.is_script_file(os.path.basename(path)):
-        raise core.ScriptError("Pick a script (.FCMacro or .py).")
+        raise core.ScriptError(tr("Pick a script (.FCMacro or .py)."))
     folder = scripts_folder()
     os.makedirs(folder, exist_ok=True)
     target = os.path.join(folder, os.path.basename(path))
     if os.path.abspath(target) != os.path.abspath(path):
         if os.path.exists(target):
             raise core.ScriptError(
-                "There is already a script called %s." % os.path.splitext(os.path.basename(path))[0]
+                tr("There is already a script called {name}.", name=os.path.splitext(os.path.basename(path))[0])
             )
         shutil.copyfile(path, target)
     for entry in entries():
@@ -299,11 +298,11 @@ def add_existing(path):
             target
         ):
             return entry
-    raise core.ScriptError("The script was copied but is not listed.")
+    raise core.ScriptError(tr("The script was copied but is not listed."))
 
 
 # -- the dialogs ---------------------------------------------------------------------------------
-ADDONS = "User parameter:BaseApp/Preferences/Addons"
+ADDONS = "User parameter:BaseApp/Preferences/Addons"  # no-tr
 
 
 def addon_manager_allowed(parent=None):
@@ -316,16 +315,16 @@ def addon_manager_allowed(parent=None):
         return True
     box = QtWidgets.QMessageBox(parent or Gui.getMainWindow())
     box.setObjectName("Fission180AddonsQuestion")
-    box.setWindowTitle("Add-on Manager")
+    box.setWindowTitle(tr("Add-on Manager"))
     box.setIcon(QtWidgets.QMessageBox.Warning)
-    box.setText("Add-ons are made by other people, not by Fission 180.")
+    box.setText(tr("Add-ons are made by other people, not by Fission 180."))
     box.setInformativeText(
-        "The Add-on Manager goes online to list them, and an add-on you install runs its own "
+        tr("The Add-on Manager goes online to list them, and an add-on you install runs its own "
         "code on this computer. Nobody has checked that they are safe or that they work here. "
-        "Install only what you trust."
+        "Install only what you trust.")
     )
-    go = box.addButton("Open Add-on Manager", QtWidgets.QMessageBox.AcceptRole)
-    cancel = box.addButton("Cancel", QtWidgets.QMessageBox.RejectRole)
+    go = box.addButton(tr("Open Add-on Manager"), QtWidgets.QMessageBox.AcceptRole)
+    cancel = box.addButton(tr("Cancel"), QtWidgets.QMessageBox.RejectRole)
     box.setDefaultButton(cancel)
     box.setEscapeButton(cancel)
     box.exec_()
@@ -341,20 +340,20 @@ class CreateDialog(QtWidgets.QDialog):
     def __init__(self, parent):
         super().__init__(parent)
         self.setObjectName("Fission180ScriptCreate")
-        self.setWindowTitle("Create New Script or Add-In")
+        self.setWindowTitle(tr("Create New Script or Add-In"))
         self.setModal(True)
         form = QtWidgets.QFormLayout(self)
         self.kind = QtWidgets.QComboBox()
         self.kind.setObjectName("Fission180ScriptCreateKind")
-        self.kind.addItem("Script", core.SCRIPT)
-        self.kind.addItem("Add-In", core.ADDIN)
-        form.addRow("Type", self.kind)
+        self.kind.addItem(tr("Script"), core.SCRIPT)
+        self.kind.addItem(tr("Add-In"), core.ADDIN)
+        form.addRow(tr("Type"), self.kind)
         self.name = QtWidgets.QLineEdit()
         self.name.setObjectName("Fission180ScriptCreateName")
-        form.addRow("Name", self.name)
+        form.addRow(tr("Name"), self.name)
         self.description = QtWidgets.QLineEdit()
         self.description.setObjectName("Fission180ScriptCreateDescription")
-        form.addRow("Description", self.description)
+        form.addRow(tr("Description"), self.description)
         self.message = QtWidgets.QLabel("")
         self.message.setWordWrap(True)
         self.message.setStyleSheet("color: #ff8a80;")
@@ -362,7 +361,7 @@ class CreateDialog(QtWidgets.QDialog):
         buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
         )
-        buttons.button(QtWidgets.QDialogButtonBox.Ok).setText("Create")
+        buttons.button(QtWidgets.QDialogButtonBox.Ok).setText(tr("Create"))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         form.addRow(buttons)
@@ -374,35 +373,36 @@ class CreateDialog(QtWidgets.QDialog):
                 self.kind.currentData(), self.name.text(), self.description.text()
             )
         except core.ScriptError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return
         except OSError as exc:
-            self.message.setText("⚠ It could not be written: %s" % exc)
+            self.message.setText(tr("⚠ It could not be written: {error}", error=str(exc)))
             return
         super().accept()
 
 
 class ScriptsDialog(QtWidgets.QDialog):
     last = None
-    COLUMNS = ["Name", "Type", "Run on Startup", "Status"]
+    COLUMNS = [tr("Name"), tr("Type"), tr("Run on Startup"), tr("Status")]
 
     def __init__(self, parent=None):
         super().__init__(parent or Gui.getMainWindow())
         ScriptsDialog.last = self
         self.setObjectName("Fission180Scripts")
-        self.setWindowTitle("Scripts and Add-Ins")
+        self.setWindowTitle(tr("Scripts and Add-Ins"))
         self.setWindowIcon(ui_icon("parameters"))
         self.resize(620, 460)
         layout = QtWidgets.QVBoxLayout(self)
         top = QtWidgets.QHBoxLayout()
         self.filter = QtWidgets.QLineEdit()
         self.filter.setObjectName("Fission180ScriptsFilter")
-        self.filter.setPlaceholderText("Search")
+        self.filter.setPlaceholderText(tr("Search"))
         self.filter.textChanged.connect(lambda *_: self._guarded(self.refresh))
         self.add_button = QtWidgets.QPushButton("+")
         self.add_button.setObjectName("Fission180ScriptsAdd")
         self.add_button.setFixedWidth(32)
-        self.add_button.setToolTip("Add a script from another folder (it is copied here)")
+        self.add_button.setStyleSheet("padding: 4px 0;")  # (the look's own left the + no room)
+        self.add_button.setToolTip(tr("Add a script from another folder (it is copied here)"))
         self.add_button.clicked.connect(lambda _=False: self._guarded(self._add))
         top.addWidget(self.filter, 1)
         top.addWidget(self.add_button)
@@ -431,11 +431,11 @@ class ScriptsDialog(QtWidgets.QDialog):
         self.message.setWordWrap(True)
         layout.addWidget(self.message)
         row = QtWidgets.QHBoxLayout()
-        self.run_button = self._button("Run", "Fission180ScriptsRun", self.run_selected)
-        self.create_button = self._button("Create", "Fission180ScriptsCreate", self.create_new)
-        self.edit_button = self._button("Edit", "Fission180ScriptsEdit", self.edit_selected)
-        self.get_button = self._button("Get Add-Ons", "Fission180ScriptsGet", self._addon_manager)
-        self.get_button.setToolTip("FreeCAD's Add-on Manager: workbenches and macros to install")
+        self.run_button = self._button(tr("Run"), "Fission180ScriptsRun", self.run_selected)
+        self.create_button = self._button(tr("Create"), "Fission180ScriptsCreate", self.create_new)
+        self.edit_button = self._button(tr("Edit"), "Fission180ScriptsEdit", self.edit_selected)
+        self.get_button = self._button(tr("Get Add-Ons"), "Fission180ScriptsGet", self._addon_manager)
+        self.get_button.setToolTip(tr("FreeCAD's Add-on Manager: workbenches and macros to install"))
         # (the headset's and the phone's app has no Add-on Manager)
         if "Std_AddonMgr" not in Gui.listCommands():
             self.get_button.hide()
@@ -443,7 +443,7 @@ class ScriptsDialog(QtWidgets.QDialog):
             row.addWidget(button)
         row.addStretch(1)
         row.addWidget(self.get_button)
-        close = self._button("Close", "Fission180ScriptsClose", self.reject)
+        close = self._button(tr("Close"), "Fission180ScriptsClose", self.reject)
         row.addWidget(close)
         layout_items.add_layout(layout, row)
         self._loading = False
@@ -484,7 +484,7 @@ class ScriptsDialog(QtWidgets.QDialog):
                         entry["name"],
                         core.KIND_TITLES[entry["kind"]],
                         "",
-                        "Running" if is_running(entry) else "",
+                        tr("Running") if is_running(entry) else "",
                     ],
                 )
                 item.setData(0, QtCore.Qt.UserRole, entry)
@@ -500,7 +500,7 @@ class ScriptsDialog(QtWidgets.QDialog):
                 self.list.resizeColumnToContents(c)
         finally:
             self._loading = False
-        self.where.setText("Scripts: %s\nAdd-ins: %s" % (scripts_folder(), addins_folder()))
+        self.where.setText(tr("Scripts: {scripts}\nAdd-ins: {addins}", scripts=scripts_folder(), addins=addins_folder()))
         self._buttons()
 
     def selected(self):
@@ -523,7 +523,7 @@ class ScriptsDialog(QtWidgets.QDialog):
         entry = self.selected()
         self.run_button.setEnabled(entry is not None)
         self.edit_button.setEnabled(entry is not None)
-        self.run_button.setText("Stop" if entry is not None and is_running(entry) else "Run")
+        self.run_button.setText(tr("Stop") if entry is not None and is_running(entry) else tr("Run"))
 
     def _item_changed(self, item, column):
         if self._loading or column != 2:
@@ -535,9 +535,9 @@ class ScriptsDialog(QtWidgets.QDialog):
         try:
             set_startup(entry, on)
             self.say(
-                "%s runs when Fission 180 starts." % entry["name"]
+                tr("{name} runs when Fission 180 starts.", name=entry["name"])
                 if on
-                else "%s no longer runs at start-up." % entry["name"]
+                else tr("{name} no longer runs at start-up.", name=entry["name"])
             )
         except Exception as exc:
             warn("Run on Startup: %s" % exc)
@@ -546,7 +546,7 @@ class ScriptsDialog(QtWidgets.QDialog):
     def run_selected(self):
         entry = self.selected()
         if entry is None:
-            raise core.ScriptError("Pick a script or an add-in first.")
+            raise core.ScriptError(tr("Pick a script or an add-in first."))
         ok, message = run_entry(entry)
         self.say(message, ok)
         self.refresh(core.entry_key(entry))
@@ -559,7 +559,7 @@ class ScriptsDialog(QtWidgets.QDialog):
     def edit_selected(self):
         entry = self.selected()
         if entry is None:
-            raise core.ScriptError("Pick a script or an add-in first.")
+            raise core.ScriptError(tr("Pick a script or an add-in first."))
         ok, message = edit_entry(entry)
         self.say(message, ok)
 
@@ -574,14 +574,18 @@ class ScriptsDialog(QtWidgets.QDialog):
         if entry is None:
             return
         self.refresh(core.entry_key(entry))
-        self.say("%s %s created. Edit opens it." % (core.KIND_TITLES[entry["kind"]], entry["name"]))
+        self.say(
+            tr("Add-In {name} created. Edit opens it.", name=entry["name"])
+            if entry["kind"] == core.ADDIN
+            else tr("Script {name} created. Edit opens it.", name=entry["name"])
+        )
 
     def _add(self):
         def pick():
             if FILE_PICKER is not None:
-                return FILE_PICKER("Add Script", scripts_folder())
+                return FILE_PICKER(tr("Add Script"), scripts_folder())
             path, _f = QtWidgets.QFileDialog.getOpenFileName(
-                self, "Add Script", os.path.expanduser("~"), "Scripts (*.FCMacro *.py)"
+                self, tr("Add Script"), os.path.expanduser("~"), tr("Scripts (*.FCMacro *.py)")
             )
             return path
 
@@ -591,11 +595,11 @@ class ScriptsDialog(QtWidgets.QDialog):
                 return
             entry = add_existing(path)
             self.refresh(core.entry_key(entry))
-            self.say("%s added." % entry["name"])
+            self.say(tr("{name} added.", name=entry["name"]))
         except core.ScriptError as exc:
             self.say(str(exc), False)
         except OSError as exc:
-            self.say("It could not be copied: %s" % exc, False)
+            self.say(tr("It could not be copied: {error}", error=str(exc)), False)
 
     def _addon_manager(self):
         try:
@@ -603,7 +607,7 @@ class ScriptsDialog(QtWidgets.QDialog):
                 return
             Gui.runCommand("Std_AddonMgr")
         except Exception as exc:
-            self.say("The Add-on Manager could not open: %s" % exc, False)
+            self.say(tr("The Add-on Manager could not open: {error}", error=str(exc)), False)
 
     def _menu(self, pos):
         item = self.list.itemAt(pos)
@@ -613,9 +617,9 @@ class ScriptsDialog(QtWidgets.QDialog):
         entry = item.data(0, QtCore.Qt.UserRole)
         menu = QtWidgets.QMenu(self)
         menu.setObjectName("Fission180ScriptsMenu")
-        run = menu.addAction("Stop" if is_running(entry) else "Run")
-        edit = menu.addAction("Edit")
-        where = menu.addAction("Open File Location")
+        run = menu.addAction(tr("Stop") if is_running(entry) else tr("Run"))
+        edit = menu.addAction(tr("Edit"))
+        where = menu.addAction(tr("Open File Location"))
         chosen = menu.exec_(self.list.viewport().mapToGlobal(pos))
         if chosen is run:
             self._guarded(self.run_selected)
@@ -653,8 +657,8 @@ def show():
 class ScriptsCommand:
     def GetResources(self):
         return {
-            "MenuText": "Scripts and Add-Ins",
-            "ToolTip": "Run, create and edit scripts and add-ins; choose which run at start-up",
+            "MenuText": tr("Scripts and Add-Ins"),
+            "ToolTip": tr("Run, create and edit scripts and add-ins; choose which run at start-up"),
             "Pixmap": ui_icon_path("parameters"),
         }
 
@@ -666,7 +670,7 @@ class ScriptsCommand:
             show()
         except Exception as exc:
             warn("Scripts and Add-Ins: %s" % exc)
-            commands.tell("Scripts and Add-Ins could not open: %s" % exc)
+            commands.tell(tr("Scripts and Add-Ins could not open: {error}", error=str(exc)))
 
 
 COMMANDS = {"Fission180_ScriptsAddIns": ScriptsCommand}

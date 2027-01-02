@@ -1,0 +1,3579 @@
+# Fission 180 in Hindi (हिन्दी): ribbon.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: hi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/command_options.py
+msgid "Change Keyboard Shortcut"
+msgstr "कीबोर्ड शॉर्टकट बदलें"
+
+#: fission180/command_options.py
+msgid "Change Keyboard Shortcut..."
+msgstr "कीबोर्ड शॉर्टकट बदलें..."
+
+#: fission180/command_options.py
+msgctxt "empty a field"
+msgid "Clear"
+msgstr "साफ़ करें"
+
+#: fission180/command_options.py
+msgid "Current: none"
+msgstr "मौजूदा: कोई नहीं"
+
+#: fission180/command_options.py
+msgid "Current: {key}"
+msgstr "अभी: {key}"
+
+#: fission180/command_options.py
+msgid "Give the command its default key back"
+msgstr "कमांड को उसकी डिफ़ॉल्ट कुंजी वापस दें"
+
+#: fission180/command_options.py
+msgid "No key for this command"
+msgstr "इस कमांड के लिए कोई कुंजी नहीं"
+
+#: fission180/command_options.py
+msgid "No key: the command runs from the menus."
+msgstr "कोई कुंजी नहीं: कमांड मेन्यू से चलता है।"
+
+#: fission180/command_options.py
+msgid "One key please, with Shift, Ctrl or Alt if you like."
+msgstr "एक ही कुंजी दबाएँ, चाहें तो Shift, Ctrl या Alt के साथ।"
+
+#: fission180/command_options.py
+msgid "Override"
+msgstr "ओवरराइड करें"
+
+#: fission180/command_options.py
+msgid "Press the new key for <b>{command}</b> (with Shift, Ctrl or Alt if you like)."
+msgstr "<b>{command}</b> के लिए नई कुंजी दबाएँ (चाहें तो Shift, Ctrl या Alt के साथ)।"
+
+#: fission180/command_options.py
+msgid "Put the toolbar back as it came: every group's own commands, nothing pinned?"
+msgstr "टूलबार को शुरुआती रूप में लौटाएँ? हर ग्रुप में सिर्फ़ उसके अपने कमांड होंगे, कुछ भी पिन नहीं रहेगा।"
+
+#: fission180/command_options.py
+#: fission180/ribbon_ui.py
+msgid "Reset All Toolbar Customization"
+msgstr "टूलबार के सभी बदलाव रीसेट करें"
+
+#: fission180/command_options.py
+msgid "{key} is the key of {others}. Override gives it to {command} and takes it away from {others}."
+msgstr "{key} इनकी कुंजी है: {others}। “ओवरराइड करें” से यह “{command}” को मिल जाएगी और इनसे हट जाएगी: {others}।"
+
+#: fission180/commands.py
+msgid "Create a sketch: click an origin plane or a flat face (creates a body if needed)"
+msgstr "स्केच बनाएँ: ओरिजिन प्लेन या किसी सपाट फ़ेस पर क्लिक करें (ज़रूरत हो तो बॉडी बनाता है)"
+
+#: fission180/commands.py
+#: fission180/prefs_core.py
+msgid "Diagnostics"
+msgstr "डायग्नोस्टिक्स"
+
+#: fission180/commands.py
+msgid "Find and run any command by name"
+msgstr "किसी भी कमांड को नाम से खोजें और चलाएँ"
+
+#: fission180/commands.py
+msgid "Finish the open command first (OK or Cancel in the panel on the right)."
+msgstr "पहले खुला हुआ कमांड पूरा करें (दाईं ओर के पैनल में “ठीक है” या “रद्द करें”)।"
+
+#: fission180/commands.py
+#: fission180/derive_ui.py
+#: fission180/home_ui.py
+#: fission180/ribbon_config.py
+msgid "New Design"
+msgstr "नया डिज़ाइन"
+
+#: fission180/commands.py
+msgid "Nothing to redo while a command is open: finish or cancel it first."
+msgstr "कमांड खुला होने पर फिर से करने के लिए कुछ नहीं है: पहले उसे पूरा करें या रद्द करें।"
+
+#: fission180/commands.py
+msgid "Nothing to redo."
+msgstr "फिर से करने के लिए कुछ नहीं है।"
+
+#: fission180/commands.py
+msgid "Nothing to undo."
+msgstr "पूर्ववत करने के लिए कुछ नहीं है।"
+
+#: fission180/commands.py
+msgid "Restore Original Shortcuts"
+msgstr "मूल शॉर्टकट वापस लाएँ"
+
+#: fission180/commands.py
+msgid "Search Commands"
+msgstr "कमांड खोजें"
+
+#: fission180/commands.py
+msgid "Show or hide the feature timeline"
+msgstr "फ़ीचर टाइमलाइन दिखाएँ या छिपाएँ"
+
+#: fission180/commands.py
+msgid "Show versions and any commands Fission 180 could not find"
+msgstr "वर्शन दिखाएँ, और वे कमांड भी जो Fission 180 को नहीं मिले"
+
+#: fission180/commands.py
+msgid "Start a design: creates a document and a body if needed"
+msgstr "डिज़ाइन शुरू करें: ज़रूरत हो तो डॉक्यूमेंट और बॉडी बनाता है"
+
+#: fission180/commands.py
+msgid "The body here is a lattice, which is a mesh and no solid. Do this before the lattice: drag the marker in the timeline to just before the Volumetric Lattice step."
+msgstr "यहाँ की बॉडी एक लैटिस है, यानी मेश है, सॉलिड नहीं। यह काम लैटिस से पहले करें: टाइमलाइन में मार्कर को ड्रैग करके “वॉल्यूमेट्रिक लैटिस” चरण के ठीक पहले लाएँ।"
+
+#: fission180/commands.py
+msgid "The body here is a mesh and no solid. Use the tools of the MESH tab, or make a solid of it with MESH > Convert Mesh."
+msgstr "यहाँ की बॉडी मेश है, सॉलिड नहीं। “मेश” टैब के टूल इस्तेमाल करें, या मेश > मेश कन्वर्ट करें से इसे सॉलिड बनाएँ।"
+
+#: fission180/commands.py
+msgid "Toggle Timeline"
+msgstr "टाइमलाइन दिखाएँ/छिपाएँ"
+
+#: fission180/commands.py
+msgid "Undo the Fusion-style shortcut map"
+msgstr "Fusion जैसे शॉर्टकट हटाकर पहले वाले लाएँ"
+
+#: fission180/commands.py
+msgid "{command} cannot start now. {why}"
+msgstr "“{command}” को अभी शुरू नहीं किया जा सकता। {why}"
+
+#: fission180/commands.py
+msgid "{command} is a FreeCAD command that cannot run in Fission 180."
+msgstr "“{command}” FreeCAD का कमांड है, जो Fission 180 में नहीं चल सकता।"
+
+#: fission180/commands.py
+msgid "{command} is not part of this copy of Fission 180."
+msgstr "“{command}” Fission 180 की इस कॉपी में शामिल नहीं है।"
+
+#: fission180/commands.py
+msgid "{command} works in a design: open one, or click New design."
+msgstr "“{command}” का इस्तेमाल डिज़ाइन में होता है: कोई डिज़ाइन खोलें या “नया डिज़ाइन” पर क्लिक करें।"
+
+#: fission180/commands.py
+#: fission180/sketch_move_ui.py
+#: fission180/sketch_pick_ui.py
+#: fission180/sketch_tools_ui.py
+msgid "{command} works inside a sketch: click Create Sketch (or edit a sketch) first."
+msgstr "“{command}” का इस्तेमाल स्केच के अंदर होता है: पहले “स्केच बनाएँ” पर क्लिक करें (या कोई स्केच एडिट करें)।"
+
+#: fission180/freecad_tools_ui.py
+msgid "All of FreeCAD's tools: switch to one of its workbenches (Part Design, Part, TechDraw, FEM...). Your designs stay open; Back to Fission 180 returns."
+msgstr "FreeCAD के सभी टूल: उसके किसी वर्कबेंच पर जाएँ (Part Design, Part, TechDraw, FEM...)। आपके डिज़ाइन खुले रहते हैं; “Fission 180 पर वापस जाएँ” से लौटें।"
+
+#: fission180/freecad_tools_ui.py
+msgid "Back to Fission 180"
+msgstr "Fission 180 पर वापस जाएँ"
+
+#: fission180/freecad_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "FreeCAD Tools"
+msgstr "FreeCAD टूल"
+
+#: fission180/freecad_tools_ui.py
+msgid "FreeCAD's {workbench} could not be opened: {error}"
+msgstr "FreeCAD के “{workbench}” को खोला नहीं जा सका: {error}"
+
+#: fission180/freecad_tools_ui.py
+msgid "FreeCAD's {workbench} with its own menus and toolbars"
+msgstr "FreeCAD का {workbench}, अपने मेन्यू और टूलबार के साथ"
+
+#: fission180/freecad_tools_ui.py
+msgid "Leave FreeCAD's interface: Fission 180's ribbon, browser and timeline"
+msgstr "FreeCAD का इंटरफ़ेस छोड़ें: Fission 180 का रिबन, ब्राउज़र और टाइमलाइन"
+
+#: fission180/freecad_tools_ui.py
+msgid "Switch to FreeCAD's interface:"
+msgstr "FreeCAD के इंटरफ़ेस पर जाएँ:"
+
+#: fission180/freecad_tools_ui.py
+msgid "This is FreeCAD's own interface: all of its menus and tools. Your designs stay open. Back to Fission 180: the button at the top left."
+msgstr "यह FreeCAD का अपना इंटरफ़ेस है: उसके सभी मेन्यू और टूल। आपके डिज़ाइन खुले रहते हैं। Fission 180 पर लौटने के लिए ऊपर बाईं ओर का बटन दबाएँ।"
+
+#: fission180/marking_menu.py
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+msgid "Repeat"
+msgstr "दोहराएँ"
+
+#: fission180/marking_menu.py
+msgid "Repeat {command}"
+msgstr "दोहराएँ: {command}"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "2-Point Circle"
+msgstr "2-पॉइंट सर्कल"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+msgid "2-Point Rectangle"
+msgstr "2-पॉइंट रेक्टेंगल"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "2-Tangent Circle"
+msgstr "2-टैंजेंट सर्कल"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_ui.py
+msgid "3-Point Arc"
+msgstr "3-पॉइंट आर्क"
+
+#: fission180/ribbon_config.py
+msgid "3-Point Circle"
+msgstr "3-पॉइंट सर्कल"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "3-Point Rectangle"
+msgstr "3-पॉइंट रेक्टेंगल"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "3-Tangent Circle"
+msgstr "3-टैंजेंट सर्कल"
+
+#: fission180/ribbon_config.py
+msgid "A ball of clay made of four-cornered faces only."
+msgstr "सिर्फ़ चार कोनों वाले फ़ेस से बनी क्ले की गेंद।"
+
+#: fission180/ribbon_config.py
+msgid "A ball of clay with two poles."
+msgstr "दो पोल वाली क्ले की गेंद।"
+
+#: fission180/ribbon_config.py
+msgid "A box also takes what is hidden behind other faces"
+msgstr "चयन बॉक्स में दूसरे फ़ेस के पीछे छिपी चीज़ें भी चुनी जाती हैं"
+
+#: fission180/ribbon_config.py
+msgid "A box and a lid whose cut-outs follow the board (Fission 180's own)"
+msgstr "बॉक्स और ढक्कन, जिनके कटआउट बोर्ड के साथ बदलते हैं (Fission 180 का अपना)"
+
+#: fission180/ribbon_config.py
+msgid "A box of clay: a rectangle on a plane, its height, faces along each side."
+msgstr "क्ले का बॉक्स: प्लेन पर रेक्टेंगल, उसकी ऊँचाई, हर तरफ़ के फ़ेस की संख्या।"
+
+#: fission180/ribbon_config.py
+msgid "A box: left to right takes what is fully inside, right to left what it touches"
+msgstr "बॉक्स: बाएँ से दाएँ, जो पूरा अंदर है वह चुनता है; दाएँ से बाएँ, जिसे छूता है वह"
+
+#: fission180/ribbon_config.py
+msgid "A cylinder of clay, without its ends."
+msgstr "क्ले का सिलिंडर, बिना सिरों के।"
+
+#: fission180/ribbon_config.py
+msgid "A design holds its board itself. Import Electronics brings one in from a file."
+msgstr "बोर्ड डिज़ाइन के अंदर ही रहता है। फ़ाइल से लाने के लिए “इलेक्ट्रॉनिक्स इंपोर्ट करें” इस्तेमाल करें।"
+
+#: fission180/ribbon_config.py
+msgid "A design holds its schematic itself. Import Electronics brings one in from a file."
+msgstr "स्कीमैटिक डिज़ाइन के अंदर ही रहता है। फ़ाइल से लाने के लिए “इलेक्ट्रॉनिक्स इंपोर्ट करें” इस्तेमाल करें।"
+
+#: fission180/ribbon_config.py
+msgid "A drawing's sheets"
+msgstr "ड्रॉइंग की शीट"
+
+#: fission180/ribbon_config.py
+msgid "A flat sheet of clay on a plane."
+msgstr "प्लेन पर क्ले की सपाट शीट।"
+
+#: fission180/ribbon_config.py
+msgid "A free shape drawn around things; the direction works like the box"
+msgstr "चीज़ों के चारों ओर बनाया गया मुक्त आकार; दिशा का असर बॉक्स जैसा ही है"
+
+#: fission180/ribbon_config.py
+msgid "A KiCad or EAGLE design or library into this design"
+msgstr "KiCad या EAGLE का डिज़ाइन या लाइब्रेरी इस डिज़ाइन में लाएँ"
+
+#: fission180/ribbon_config.py
+msgid "A mesh body bigger or smaller by a factor, the same all round or per direction."
+msgstr "मेश बॉडी को किसी फ़ैक्टर से बड़ा या छोटा करें, सब तरफ़ एक जैसा या हर दिशा में अलग।"
+
+#: fission180/ribbon_config.py
+msgid "A mesh body into a solid body: faceted, or prismatic (flat faces merged)."
+msgstr "मेश बॉडी से सॉलिड बॉडी: फ़ैसेटेड, या प्रिज़्मैटिक (सपाट फ़ेस मर्ज किए हुए)।"
+
+#: fission180/ribbon_config.py
+msgid "A mirrored copy that moves alike."
+msgstr "मिरर की हुई कॉपी, जो एक जैसी चलती है।"
+
+#: fission180/ribbon_config.py
+msgid "A new edge beside the picked ones."
+msgstr "चुनी हुई एज के पास नई एज।"
+
+#: fission180/ribbon_config.py
+msgid "A part has one symbol here. One with several units can be taken in from a KiCad library."
+msgstr "यहाँ एक पार्ट का एक ही सिंबल होता है। कई यूनिट वाला पार्ट KiCad लाइब्रेरी से लाया जा सकता है।"
+
+#: fission180/ribbon_config.py
+msgid "A part written as a short program: its numbers can be changed, later steps go on from it."
+msgstr "छोटे प्रोग्राम के रूप में लिखा गया पार्ट: उसके मान बदले जा सकते हैं और बाद के चरण उसी से आगे बढ़ते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "A parts list of the components a view shows, with balloons."
+msgstr "व्यू में दिखने वाले कंपोनेंट की पार्ट्स लिस्ट, बैलून के साथ।"
+
+#: fission180/ribbon_config.py
+msgid "A picture on a face, flat or curved."
+msgstr "फ़ेस पर इमेज, सपाट हो या घुमावदार।"
+
+#: fission180/ribbon_config.py
+msgid "A reference image on a plane."
+msgstr "प्लेन पर रेफ़रेंस इमेज।"
+
+#: fission180/ribbon_config.py
+msgid "a result or a reaction force over the steps of a nonlinear study"
+msgstr "नॉनलीनियर स्टडी के स्टेप पर कोई नतीजा या रिएक्शन फ़ोर्स"
+
+#: fission180/ribbon_config.py
+msgid "A ring of clay."
+msgstr "क्ले की रिंग।"
+
+#: fission180/ribbon_config.py
+msgid "A row for each configuration, with the columns you pick (a tabulated drawing)."
+msgstr "हर कॉन्फ़िगरेशन के लिए एक रो, आपके चुने हुए कॉलम के साथ (टेबल वाली ड्रॉइंग)।"
+
+#: fission180/ribbon_config.py
+msgid "A sheet of clay given a thickness."
+msgstr "क्ले की शीट को मोटाई मिलती है।"
+
+#: fission180/ribbon_config.py
+msgid "A sketch of where a plane cuts a mesh body."
+msgstr "जहाँ प्लेन मेश बॉडी को काटता है, वहाँ का स्केच।"
+
+#: fission180/ribbon_config.py
+msgid "A solid body into a mesh body, at a refinement; its faces become face groups."
+msgstr "सॉलिड बॉडी से मेश बॉडी, तय बारीकी पर; उसके हर फ़ेस से एक फ़ेस ग्रुप बनता है।"
+
+#: fission180/ribbon_config.py
+msgid "A standard part (screws, O-rings, bearings ... metric or inch) and its hole."
+msgstr "स्टैंडर्ड पार्ट (स्क्रू, O-रिंग, बेयरिंग ... मीट्रिक या इंच) और उसका होल।"
+
+#: fission180/ribbon_config.py
+msgid "A STEP or IGES file as a component: its parts, copies, names, colours."
+msgstr "STEP या IGES फ़ाइल कंपोनेंट के रूप में: उसके पार्ट, कॉपी, नाम, रंग।"
+
+#: fission180/ribbon_config.py
+msgid "A supplier's website in your browser; the STEP you download comes in."
+msgstr "सप्लायर की वेबसाइट आपके वेब ब्राउज़र में; आप जो STEP डाउनलोड करते हैं, वह यहाँ आ जाता है।"
+
+#: fission180/ribbon_config.py
+msgid "A title block of your own, offered to every new drawing"
+msgstr "आपका अपना टाइटल ब्लॉक, जो हर नई ड्रॉइंग में मिलता है"
+
+#: fission180/ribbon_config.py
+msgid "A view of an animation storyboard's end: the design taken apart."
+msgstr "एनिमेशन स्टोरीबोर्ड के अंत का व्यू: डिज़ाइन के हिस्से अलग-अलग।"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Accessibility Analysis"
+msgstr "एक्सेसिबिलिटी एनालिसिस"
+
+#: fission180/ribbon_config.py
+msgid "ACTIONS"
+msgstr "एक्शन"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Actual"
+msgstr "वास्तविक"
+
+#: fission180/ribbon_config.py
+msgid "Add Part"
+msgstr "पार्ट जोड़ें"
+
+#: fission180/ribbon_config.py
+msgid "ADD-INS"
+msgstr "ऐड-इन"
+
+#: fission180/ribbon_config.py
+#: fission180/scripts_ui.py
+msgid "Add-on Manager"
+msgstr "ऐड-ऑन मैनेजर"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Adjusted"
+msgstr "एडजस्टेड"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Adjusted x 0.5"
+msgstr "एडजस्टेड x 0.5"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Adjusted x 2"
+msgstr "एडजस्टेड x 2"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Adjusted x 5"
+msgstr "एडजस्टेड x 5"
+
+#: fission180/ribbon_config.py
+msgid "AI Panel"
+msgstr "AI पैनल"
+
+#: fission180/ribbon_config.py
+msgid "All FreeCAD menus"
+msgstr "FreeCAD के सभी मेन्यू"
+
+#: fission180/ribbon_config.py
+msgid "An AI rebuilds the selected body (an imported STEP, a mesh) as timeline steps, checked against the original"
+msgstr "AI चुनी हुई बॉडी (इंपोर्ट किया हुआ STEP, मेश) को टाइमलाइन के चरणों के रूप में दोबारा बनाता है और मूल से मिलाकर जाँचता है"
+
+#: fission180/ribbon_config.py
+msgid "An edge moved along the faces beside it."
+msgstr "एज अपने पास के फ़ेस पर खिसकती है।"
+
+#: fission180/ribbon_config.py
+msgid "An edge replaced by two, with faces between them."
+msgstr "एक एज की जगह दो एज, बीच में फ़ेस के साथ।"
+
+#: fission180/ribbon_config.py
+msgid "An exploded drawing of one of the design's animation storyboards"
+msgstr "डिज़ाइन के किसी एनिमेशन स्टोरीबोर्ड की एक्सप्लोडेड ड्रॉइंग"
+
+#: fission180/ribbon_config.py
+msgid "An older version, opened from Version History, becomes the newest"
+msgstr "वर्शन हिस्ट्री से खोला गया पुराना वर्शन सबसे नया बन जाता है"
+
+#: fission180/ribbon_config.py
+msgid "An open rim closed with faces."
+msgstr "खुला रिम फ़ेस से बंद हो जाता है।"
+
+#: fission180/ribbon_config.py
+msgid "An open rim onto a sketch curve or an edge."
+msgstr "खुला रिम स्केच कर्व या एज पर आ जाता है।"
+
+#: fission180/ribbon_config.py
+msgid "An STL, OBJ, 3MF or PLY file as a mesh body."
+msgstr "STL, OBJ, 3MF या PLY फ़ाइल को मेश बॉडी के रूप में लाएँ।"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Angular Global Load"
+msgstr "एंगुलर ग्लोबल लोड"
+
+#: fission180/ribbon_config.py
+msgid "ANIMATION"
+msgstr "एनिमेशन"
+
+#: fission180/ribbon_config.py
+msgid "ANNOTATION"
+msgstr "एनोटेशन"
+
+#: fission180/ribbon_config.py
+msgid "Another design as a component linked to its file (Break Link: a copy)"
+msgstr "दूसरा डिज़ाइन कंपोनेंट के रूप में, अपनी फ़ाइल से लिंक (लिंक तोड़ें: कॉपी बन जाती है)"
+
+#: fission180/ribbon_config.py
+msgid "ASSEMBLE"
+msgstr "असेंबल"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_autoconstrain_ui.py
+msgid "AutoConstrain"
+msgstr "ऑटो-कंस्ट्रेन"
+
+#: fission180/ribbon_config.py
+msgid "AUTOMATE"
+msgstr "ऑटोमेट"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Automatic Contacts"
+msgstr "ऑटोमैटिक कॉन्टैक्ट"
+
+#: fission180/ribbon_config.py
+msgid "Back to the folded part."
+msgstr "मुड़े हुए पार्ट पर वापस जाएँ।"
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_bend_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Bend"
+msgstr "बेंड"
+
+#: fission180/ribbon_config.py
+msgid "Bodies, sketches, planes and parameters into another design, linked."
+msgstr "बॉडी, स्केच, प्लेन और पैरामीटर दूसरे डिज़ाइन में लाएँ, लिंक के साथ।"
+
+#: fission180/ribbon_config.py
+msgid "Bodies, sketches, planes and parameters of a saved design, linked."
+msgstr "सेव किए हुए डिज़ाइन की बॉडी, स्केच, प्लेन और पैरामीटर, लिंक के साथ।"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Body Edges"
+msgstr "बॉडी की एज"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Body Faces"
+msgstr "बॉडी के फ़ेस"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Body Vertices"
+msgstr "बॉडी के वर्टेक्स"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_extras.py
+#: fission180/simulation_ui.py
+msgid "Bolt Connector"
+msgstr "बोल्ट कनेक्टर"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Boundary Fill"
+msgstr "बाउंड्री फ़िल"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_modify_tools.py
+msgid "Break"
+msgstr "ब्रेक"
+
+#: fission180/ribbon_config.py
+msgid "Brushes for the clay: grab, inflate, smooth, flatten, pinch."
+msgstr "क्ले के ब्रश: पकड़ें, फुलाएँ, स्मूद करें, चपटा करें, पिंच करें।"
+
+#: fission180/ribbon_config.py
+msgid "CAM Processor"
+msgstr "CAM प्रोसेसर"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+msgid "Center Diameter Circle"
+msgstr "सेंटर-डायमीटर सर्कल"
+
+#: fission180/ribbon_config.py
+msgid "Center Point Arc"
+msgstr "सेंटर पॉइंट आर्क"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_mode.py
+msgid "Center Point Arc Slot"
+msgstr "सेंटर पॉइंट आर्क स्लॉट"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Center Point Slot"
+msgstr "सेंटर पॉइंट स्लॉट"
+
+#: fission180/ribbon_config.py
+msgid "Center Rectangle"
+msgstr "सेंटर रेक्टेंगल"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Center to Center Slot"
+msgstr "सेंटर से सेंटर स्लॉट"
+
+#: fission180/ribbon_config.py
+msgid "Chat with an AI that builds here"
+msgstr "ऐसे AI से चैट करें जो यहीं मॉडल बनाता है"
+
+#: fission180/ribbon_config.py
+msgid "Chat, your AIs, AI control on / off"
+msgstr "चैट, आपके AI, AI कंट्रोल चालू / बंद"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_tools_ui.py
+msgid "Circumscribed Polygon"
+msgstr "सर्कल के बाहर पॉलीगॉन"
+
+#: fission180/ribbon_config.py
+msgid "Claude Desktop, Gemini CLI, others"
+msgstr "Claude Desktop, Gemini CLI और दूसरे"
+
+#: fission180/ribbon_config.py
+msgid "Clay along sketch lines, joined where they meet."
+msgstr "स्केच की लाइनों पर क्ले, जहाँ वे मिलती हैं वहाँ जुड़ी हुई।"
+
+#: fission180/ribbon_config.py
+msgid "Clay from a sketch curve along a path."
+msgstr "स्केच कर्व को पाथ पर चलाकर बना क्ले।"
+
+#: fission180/ribbon_config.py
+msgid "Clay from a sketch curve turned about an axis."
+msgstr "स्केच कर्व को एक्सिस के चारों ओर घुमाकर बना क्ले।"
+
+#: fission180/ribbon_config.py
+msgid "Clay from a sketch curve, straight along a distance."
+msgstr "स्केच कर्व से क्ले, सीधे एक तय दूरी तक।"
+
+#: fission180/ribbon_config.py
+msgid "Clay laid around a scan and pulled onto it."
+msgstr "स्कैन के चारों ओर लपेटा और उस पर खींचा गया क्ले।"
+
+#: fission180/ribbon_config.py
+msgid "Clay through two or more sketch curves."
+msgstr "दो या ज़्यादा स्केच कर्व से होकर जाता क्ले।"
+
+#: fission180/ribbon_config.py
+msgid "Click a component on a view, then where the balloon goes."
+msgstr "व्यू पर किसी कंपोनेंट पर क्लिक करें, फिर जहाँ बैलून जाना है।"
+
+#: fission180/ribbon_config.py
+msgid "Click a dimension, then more points: each one from the point before."
+msgstr "डाइमेंशन पर क्लिक करें, फिर और पॉइंट पर: हर एक पिछले पॉइंट से।"
+
+#: fission180/ribbon_config.py
+msgid "Click a dimension, then more points: each one from the same start."
+msgstr "डाइमेंशन पर क्लिक करें, फिर और पॉइंट पर: हर एक उसी शुरुआत से।"
+
+#: fission180/ribbon_config.py
+msgid "Click a face or plane and type; Finish Sketch, then Extrude or Emboss it."
+msgstr "फ़ेस या प्लेन पर क्लिक करके लिखें; “स्केच पूरा करें”, फिर उसे एक्सट्रूड या एम्बॉस करें।"
+
+#: fission180/ribbon_config.py
+msgid "Click a hole's edge, then where the note goes: size, depth, thread, count."
+msgstr "होल की एज पर क्लिक करें, फिर जहाँ नोट जाना है: साइज़, गहराई, थ्रेड, संख्या।"
+
+#: fission180/ribbon_config.py
+msgid "Click a long view, then the two ends of the part to leave out."
+msgstr "लंबे व्यू पर क्लिक करें, फिर छोड़े जाने वाले हिस्से के दोनों सिरों पर।"
+
+#: fission180/ribbon_config.py
+msgid "Click a slanted edge of a view, then place a view square to it."
+msgstr "व्यू की किसी तिरछी एज पर क्लिक करें, फिर उसके परपेंडिकुलर व्यू रखें।"
+
+#: fission180/ribbon_config.py
+msgid "Click a snap point on each component; component 1 moves onto component 2."
+msgstr "हर कंपोनेंट के एक स्नैप पॉइंट पर क्लिक करें; कंपोनेंट 1 कंपोनेंट 2 पर आ जाता है।"
+
+#: fission180/ribbon_config.py
+msgid "Click a view, draw the cut line with two clicks, then place the section."
+msgstr "व्यू पर क्लिक करें, दो क्लिक से कट लाइन बनाएँ, फिर सेक्शन रखें।"
+
+#: fission180/ribbon_config.py
+msgid "Click a view, the origin, then the place: every hole with a tag, X, Y, size."
+msgstr "व्यू पर, ओरिजिन पर, फिर जगह पर क्लिक करें: हर होल का टैग, X, Y, साइज़।"
+
+#: fission180/ribbon_config.py
+msgid "Click a view, then a closed boundary around what should show inside."
+msgstr "व्यू पर क्लिक करें, फिर जो अंदर दिखना चाहिए उसके चारों ओर बंद बाउंड्री बनाएँ।"
+
+#: fission180/ribbon_config.py
+msgid "Click an edge, then where the text goes; type the text."
+msgstr "एज पर क्लिक करें, फिर जहाँ टेक्स्ट जाना है; टेक्स्ट लिखें।"
+
+#: fission180/ribbon_config.py
+msgid "Click balloons, Enter, click where their line goes."
+msgstr "बैलून पर क्लिक करें, Enter दबाएँ, फिर जहाँ उनकी लाइन जानी है वहाँ क्लिक करें।"
+
+#: fission180/ribbon_config.py
+msgid "Click bend centre lines of a flat pattern view: direction, angle and radius."
+msgstr "फ़्लैट पैटर्न व्यू की बेंड सेंटरलाइन पर क्लिक करें: दिशा, कोण और रेडियस।"
+
+#: fission180/ribbon_config.py
+msgid "Click next to what changed: a triangle with the revision's letter."
+msgstr "जो बदला है उसके पास क्लिक करें: रिविज़न के अक्षर वाला त्रिभुज।"
+
+#: fission180/ribbon_config.py
+msgid "Click the centre and the size of a circle on a view, then place it larger."
+msgstr "व्यू पर सर्कल के सेंटर और साइज़ के लिए क्लिक करें, फिर उसे बड़ा करके रखें।"
+
+#: fission180/ribbon_config.py
+msgid "Click the dimension that stays, then the ones to space evenly from it."
+msgstr "जो डाइमेंशन अपनी जगह रहेगा उस पर क्लिक करें, फिर उन पर जिन्हें उससे बराबर दूरी पर रखना है।"
+
+#: fission180/ribbon_config.py
+msgid "Click the holes of a pattern, Enter: marks and the line or circle through them."
+msgstr "पैटर्न के होल पर क्लिक करें, फिर Enter: मार्क और उनसे होकर जाती लाइन या सर्कल।"
+
+#: fission180/ribbon_config.py
+msgid "Click the joint's edge, then the line's start: type, side, size, length."
+msgstr "जोड़ की एज पर क्लिक करें, फिर लाइन की शुरुआत पर: प्रकार, साइड, साइज़, लंबाई।"
+
+#: fission180/ribbon_config.py
+msgid "Click the origin, then each point and where its value goes."
+msgstr "ओरिजिन पर क्लिक करें, फिर हर पॉइंट पर और जहाँ उसका मान जाना है।"
+
+#: fission180/ribbon_config.py
+msgid "Click to select; drag a box (left to right: fully inside, right to left: touched); hold the button on the model for Select Other"
+msgstr "चुनने के लिए क्लिक करें; बॉक्स ड्रैग करें (बाएँ से दाएँ: जो पूरा अंदर है, दाएँ से बाएँ: जिसे बॉक्स छूता है); “दूसरा चुनें” के लिए मॉडल पर बटन दबाए रखें"
+
+#: fission180/ribbon_config.py
+msgid "Click two corners round what changed: a cloud with the revision's letter."
+msgstr "जो बदला है उसके चारों ओर दो कोनों पर क्लिक करें: रिविज़न के अक्षर वाला क्लाउड।"
+
+#: fission180/ribbon_config.py
+msgid "Click two corners, then type."
+msgstr "दो कोनों पर क्लिक करें, फिर लिखें।"
+
+#: fission180/ribbon_config.py
+msgid "Click two edges: they reach to where they would meet (a rounded corner)."
+msgstr "दो एज पर क्लिक करें: वे वहाँ तक पहुँचती हैं जहाँ मिलतीं (गोल किया हुआ कोना)।"
+
+#: fission180/ribbon_config.py
+msgid "Close holes, turn flipped faces round, stitch cracks, or rebuild it closed."
+msgstr "होल बंद करें, उलटे फ़ेस सीधे करें, दरारें स्टिच करें, या बंद मेश के रूप में दोबारा बनाएँ।"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Coincident"
+msgstr "कॉइन्सिडेंट"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Collinear"
+msgstr "कोलिनियर"
+
+#: fission180/ribbon_config.py
+msgid "Command Search"
+msgstr "कमांड खोज"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+#: fission180/versions_ui.py
+msgid "Compare"
+msgstr "तुलना करें"
+
+#: fission180/ribbon_config.py
+msgid "CONDITIONS"
+msgstr "कंडीशन"
+
+#: fission180/ribbon_config.py
+msgid "CONFIGURE"
+msgstr "कॉन्फ़िगर"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+#: fission180/sketch_explain_core.py
+msgid "Conic Curve"
+msgstr "कॉनिक कर्व"
+
+#: fission180/ribbon_config.py
+msgid "CONNECT"
+msgstr "कनेक्ट"
+
+#: fission180/ribbon_config.py
+msgid "CONSTRAINTS"
+msgstr "कंस्ट्रेंट"
+
+#: fission180/ribbon_config.py
+msgctxt "simulation: what holds the part"
+msgid "CONSTRAINTS"
+msgstr "कंस्ट्रेंट"
+
+#: fission180/ribbon_config.py
+msgid "CONSTRUCT"
+msgstr "कंस्ट्रक्ट"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_motion_ui.py
+#: fission180/simulation_setup_core.py
+msgid "Contact Manager"
+msgstr "कॉन्टैक्ट मैनेजर"
+
+#: fission180/ribbon_config.py
+msgid "CONTACTS"
+msgstr "कॉन्टैक्ट"
+
+#: fission180/ribbon_config.py
+msgid "Control Point Spline"
+msgstr "कंट्रोल पॉइंट स्प्लाइन"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Convergence Plot"
+msgstr "कन्वर्जेंस प्लॉट"
+
+#: fission180/ribbon_config.py
+msgid "CONVERT"
+msgstr "कन्वर्ट"
+
+#: fission180/ribbon_config.py
+#: fission180/sm_convert_ui.py
+#: fission180/unfold_ui.py
+msgid "Convert to Sheet Metal"
+msgstr "शीट मेटल में कन्वर्ट करें"
+
+#: fission180/ribbon_config.py
+msgid "COOLING"
+msgstr "कूलिंग"
+
+#: fission180/ribbon_config.py
+msgid "Copies about an axis that move alike."
+msgstr "एक्सिस के चारों ओर कॉपी, जो एक जैसी चलती हैं।"
+
+#: fission180/ribbon_config.py
+msgid "COPPER POUR"
+msgstr "कॉपर पोर"
+
+#: fission180/ribbon_config.py
+msgid "Copy a jointed component (a screw and its nut) to new places, joined there."
+msgstr "जॉइंट वाले कंपोनेंट (जैसे स्क्रू और उसका नट) को नई जगहों पर कॉपी करें, जॉइंट के साथ।"
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_corner_ui.py
+msgid "Corner Closure"
+msgstr "कॉर्नर क्लोज़र"
+
+#: fission180/ribbon_config.py
+msgid "CREATE"
+msgstr "बनाएँ"
+
+#: fission180/ribbon_config.py
+#: fission180/shape_study_ui.py
+msgid "Create Mesh Body"
+msgstr "मेश बॉडी बनाएँ"
+
+#: fission180/ribbon_config.py
+msgid "CRITERIA"
+msgstr "मापदंड"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Curvature Comb Analysis"
+msgstr "कर्वेचर कॉम्ब एनालिसिस"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Curvature Map Analysis"
+msgstr "कर्वेचर मैप एनालिसिस"
+
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Data Panel"
+msgstr "डेटा पैनल"
+
+#: fission180/ribbon_config.py
+msgid "DEFORMATION"
+msgstr "डिफ़ॉर्मेशन"
+
+#: fission180/ribbon_config.py
+msgid "Design Preferences"
+msgstr "डिज़ाइन की प्राथमिकताएँ"
+
+#: fission180/ribbon_config.py
+msgid "DESIGN SPACE"
+msgstr "डिज़ाइन स्पेस"
+
+#: fission180/ribbon_config.py
+msgid "DIMENSIONS"
+msgstr "डाइमेंशन"
+
+#: fission180/ribbon_config.py
+msgid "Direct edits kept as one base feature per body, not as single steps."
+msgstr "डायरेक्ट एडिट अलग-अलग चरणों के बजाय हर बॉडी के एक बेस फ़ीचर में रहते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "DIRECT MESH EDITING"
+msgstr "डायरेक्ट मेश एडिटिंग"
+
+#: fission180/ribbon_config.py
+msgid "DISPLAY"
+msgstr "डिस्प्ले"
+
+#: fission180/ribbon_config.py
+msgid "Display Settings"
+msgstr "डिस्प्ले सेटिंग्स"
+
+#: fission180/ribbon_config.py
+msgid "DOCUMENT"
+msgstr "डॉक्यूमेंट"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_ui.py
+msgid "DOF View"
+msgstr "DOF व्यू"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Draft Analysis"
+msgstr "ड्राफ़्ट एनालिसिस"
+
+#: fission180/ribbon_config.py
+msgid "Drag over things: everything the pointer passes is selected"
+msgstr "चीज़ों के ऊपर ड्रैग करें: पॉइंटर जिन पर से गुज़रता है, वे सब चुन ली जाती हैं"
+
+#: fission180/ribbon_config.py
+msgid "Drag to move the view (or the middle button)"
+msgstr "व्यू खिसकाने के लिए ड्रैग करें (या माउस का बीच वाला बटन दबाकर)"
+
+#: fission180/ribbon_config.py
+msgid "Drag up or down (or the wheel)"
+msgstr "ऊपर या नीचे ड्रैग करें (या माउस का व्हील घुमाएँ)"
+
+#: fission180/ribbon_config.py
+msgid "Dragging a component moves it along its joints (untick: a drag draws a box)"
+msgstr "कंपोनेंट को ड्रैग करने पर वह अपने जॉइंट के हिसाब से चलता है (टिक हटाएँ: ड्रैग से बॉक्स बनता है)"
+
+#: fission180/ribbon_config.py
+msgid "DRAWING"
+msgstr "ड्रॉइंग"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_event.py
+#: fission180/simulation_event_ui.py
+#: fission180/simulation_studies_core.py
+msgid "Drop Test"
+msgstr "ड्रॉप टेस्ट"
+
+#: fission180/ribbon_config.py
+msgid "DXF curves into a sketch."
+msgstr "DXF के कर्व स्केच में लाएँ।"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Edge Polygon"
+msgstr "एक भुजा से पॉलीगॉन"
+
+#: fission180/ribbon_config.py
+msgid "Effects"
+msgstr "इफ़ेक्ट"
+
+#: fission180/ribbon_config.py
+msgid "Electronics Cooling: every part against its limit, fans, vents, the air on a cut"
+msgstr "इलेक्ट्रॉनिक्स कूलिंग: हर पार्ट अपनी सीमा के मुकाबले, फ़ैन, वेंट, सेक्शन पर हवा"
+
+#: fission180/ribbon_config.py
+msgid "Electronics Cooling: heat sources, fans, vents, circuit boards"
+msgstr "इलेक्ट्रॉनिक्स कूलिंग: हीट सोर्स, फ़ैन, वेंट, सर्किट बोर्ड"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Environmental Map Analysis"
+msgstr "एनवायरनमेंट मैप एनालिसिस"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Equal"
+msgstr "बराबर"
+
+#: fission180/ribbon_config.py
+msgid "Equal parts about an axis move alike."
+msgstr "एक्सिस के चारों ओर बराबर हिस्से एक जैसे चलते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "Every face the same share of the surface."
+msgstr "हर फ़ेस को सरफ़ेस का बराबर हिस्सा मिलता है।"
+
+#: fission180/ribbon_config.py
+msgid "Every parameter and step computed again; the steps that fail are listed."
+msgstr "हर पैरामीटर और चरण की फिर से गणना; जो चरण सफल नहीं होते, उनकी सूची बनती है।"
+
+#: fission180/ribbon_config.py
+msgid "Every save is a version: v1, v2, ... with a description"
+msgstr "हर बार सेव करने पर एक वर्शन बनता है: v1, v2, ... विवरण के साथ"
+
+#: fission180/ribbon_config.py
+msgid "Every step is in the design at once: there is nothing to finish."
+msgstr "हर चरण तुरंत डिज़ाइन में आ जाता है: पूरा करने के लिए कुछ नहीं है।"
+
+#: fission180/ribbon_config.py
+msgid "Everything of the same kind that is not selected, instead of what is"
+msgstr "जो चुना है उसकी जगह उसी तरह की वे सभी चीज़ें जो नहीं चुनी गई हैं"
+
+#: fission180/ribbon_config.py
+msgid "Everything under the pointer, front to back (or hold the left button there)"
+msgstr "पॉइंटर के नीचे की हर चीज़, आगे से पीछे तक (या वहाँ बायाँ बटन दबाए रखें)"
+
+#: fission180/ribbon_config.py
+msgid "EXPLORE"
+msgstr "एक्सप्लोर"
+
+#: fission180/ribbon_config.py
+msgid "EXPORT"
+msgstr "एक्सपोर्ट"
+
+#: fission180/ribbon_config.py
+msgid "Export ODB++"
+msgstr "ODB++ एक्सपोर्ट करें"
+
+#: fission180/ribbon_config.py
+msgid "Face groups that touch become one."
+msgstr "एक-दूसरे को छूने वाले फ़ेस ग्रुप एक हो जाते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "Faces from one opening to another, or through a body."
+msgstr "एक खुली जगह से दूसरी तक, या बॉडी के आर-पार फ़ेस।"
+
+#: fission180/ribbon_config.py
+msgid "Faces or edges taken out and the gap closed."
+msgstr "फ़ेस या एज निकल जाती हैं और खाली जगह भर जाती है।"
+
+#: fission180/ribbon_config.py
+msgid "Faces or meshes into clay, clay into a body."
+msgstr "फ़ेस या मेश से क्ले, क्ले से बॉडी।"
+
+#: fission180/ribbon_config.py
+msgid "Faces you paint over become one face group."
+msgstr "जिन फ़ेस पर आप पेंट करते हैं, वे एक फ़ेस ग्रुप बन जाते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "Faces: push/pull. Edges: fillet. A fillet face: change its radius."
+msgstr "फ़ेस: पुश/पुल। एज: फ़िलेट। फ़िलेट का फ़ेस: उसका रेडियस बदलें।"
+
+#: fission180/ribbon_config.py
+msgid "Fills a body with a lattice inside a solid skin: a mesh body, for 3D printing."
+msgstr "सॉलिड परत के अंदर बॉडी को लैटिस से भरता है: 3D प्रिंटिंग के लिए मेश बॉडी।"
+
+#: fission180/ribbon_config.py
+msgid "FINISH DIRECT EDITING"
+msgstr "डायरेक्ट एडिटिंग पूरी करें"
+
+#: fission180/ribbon_config.py
+msgid "FINISH FLAT PATTERN"
+msgstr "फ़्लैट पैटर्न पूरा करें"
+
+#: fission180/ribbon_config.py
+msgid "FINISH FORM"
+msgstr "फ़ॉर्म पूरा करें"
+
+#: fission180/ribbon_config.py
+msgid "FINISH RESULTS"
+msgstr "नतीजे बंद करें"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Finish Results"
+msgstr "नतीजे बंद करें"
+
+#: fission180/ribbon_config.py
+msgid "FINISH SKETCH"
+msgstr "स्केच पूरा करें"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+#: fission180/sketch_palette.py
+#: fission180/sketch_tools_ui.py
+msgid "Finish Sketch"
+msgstr "स्केच पूरा करें"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Finish with AutoConstrain"
+msgstr "ऑटो-कंस्ट्रेन के साथ पूरा करें"
+
+#: fission180/ribbon_config.py
+msgid "Finished traces are not laid anew yet. Ripup Connected and then QuickRoute Signal finds a fresh way."
+msgstr "बने हुए ट्रेस अभी दोबारा नहीं बिछाए जाते। “पूरा नेट रिपअप करें” और फिर “सिग्नल क्विक रूट करें” नया रास्ता खोजता है।"
+
+#: fission180/ribbon_config.py
+msgid "Fission 180's own: Fusion's Thermal study has no time"
+msgstr "Fission 180 का अपना: Fusion की थर्मल स्टडी में समय नहीं होता"
+
+#: fission180/ribbon_config.py
+msgid "Fission 180's own: how far points swing at every frequency"
+msgstr "Fission 180 का अपना: हर फ़्रीक्वेंसी पर पॉइंट कितना झूलते हैं"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_fit_section_tool.py
+#: fission180/sketch_fit_section_ui.py
+msgid "Fit Curves to Mesh Section"
+msgstr "मेश सेक्शन पर कर्व फ़िट करें"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_ui.py
+msgid "Fit Point Spline"
+msgstr "फ़िट पॉइंट स्प्लाइन"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_marking.py
+msgid "Fix/Unfix"
+msgstr "फ़िक्स/अनफ़िक्स"
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_flange_ui.py
+msgid "Flange"
+msgstr "फ़्लैंज"
+
+#: fission180/ribbon_config.py
+msgid "FLAT PATTERN"
+msgstr "फ़्लैट पैटर्न"
+
+#: fission180/ribbon_config.py
+msgid "Flip Component"
+msgstr "कंपोनेंट पलटें"
+
+#: fission180/ribbon_config.py
+msgid "Fold the unfolded bends back."
+msgstr "अनफ़ोल्ड किए हुए बेंड को वापस मोड़ें।"
+
+#: fission180/ribbon_config.py
+msgid "FOOTPRINT"
+msgstr "फ़ुटप्रिंट"
+
+#: fission180/ribbon_config.py
+msgid "FORM"
+msgstr "फ़ॉर्म"
+
+#: fission180/ribbon_config.py
+msgid "FreeCAD's own workbenches; your designs stay open."
+msgstr "FreeCAD के अपने वर्कबेंच; आपके डिज़ाइन खुले रहते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "FreeCAD's workbenches"
+msgstr "FreeCAD के वर्कबेंच"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Freeform Selection"
+msgstr "फ़्रीहैंड चयन"
+
+#: fission180/ribbon_config.py
+msgid "From Design: views of this design on a sheet"
+msgstr "डिज़ाइन से: इस डिज़ाइन के व्यू एक शीट पर"
+
+#: fission180/ribbon_config.py
+msgid "GD&T: characteristic, tolerance and datums; click an edge, then the place."
+msgstr "GD&T: कैरेक्टरिस्टिक, टॉलरेंस और डेटम; एज पर क्लिक करें, फिर जगह पर।"
+
+#: fission180/ribbon_config.py
+msgid "GENERATE"
+msgstr "जनरेट"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Generate Mesh"
+msgstr "मेश जनरेट करें"
+
+#: fission180/ribbon_config.py
+msgid "GENERATIVE DESIGN"
+msgstr "जनरेटिव डिज़ाइन"
+
+#: fission180/ribbon_config.py
+msgid "GEOMETRY"
+msgstr "ज्योमेट्री"
+
+#: fission180/ribbon_config.py
+msgid "Give the rebuild up: the original is shown again"
+msgstr "दोबारा बनाना छोड़ दें: मूल फिर से दिखने लगता है"
+
+#: fission180/ribbon_config.py
+msgid "Grid and Snaps"
+msgstr "ग्रिड और स्नैप"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/simulation_time_ui.py
+msgid "Heat Curve"
+msgstr "हीट कर्व"
+
+#: fission180/ribbon_config.py
+msgid "Held edges and faces free again."
+msgstr "टिकी हुई एज और फ़ेस फिर से मुक्त हो जाते हैं।"
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_hem_ui.py
+msgid "Hem"
+msgstr "हेम"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_explain_core.py
+msgid "Horizontal/Vertical"
+msgstr "हॉरिज़ॉन्टल/वर्टिकल"
+
+#: fission180/ribbon_config.py
+msgid "How a textured look's pattern lies on a body: projection, turn, size."
+msgstr "टेक्सचर का पैटर्न बॉडी पर कैसे दिखे: प्रोजेक्शन, घुमाव, साइज़।"
+
+#: fission180/ribbon_config.py
+msgid "How far the rebuild is: missing material red, extra green"
+msgstr "दोबारा बनाने का काम कहाँ तक पहुँचा: जो मटीरियल कम है वह लाल, जो ज़्यादा है वह हरा"
+
+#: fission180/ribbon_config.py
+msgid "IN-CANVAS RENDER"
+msgstr "व्यू में रेंडर"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_include3d.py
+#: fission180/sketch_tools_ui.py
+msgid "Include 3D Geometry"
+msgstr "3D ज्योमेट्री शामिल करें"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Initial Angular Velocity"
+msgstr "शुरुआती एंगुलर वेलोसिटी"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Initial Linear Velocity"
+msgstr "शुरुआती लीनियर वेलोसिटी"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_molding_ui.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Injection Locations"
+msgstr "इंजेक्शन की जगहें"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_tools_ui.py
+msgid "Inscribed Polygon"
+msgstr "सर्कल के भीतर पॉलीगॉन"
+
+#: fission180/ribbon_config.py
+msgid "INSERT"
+msgstr "डालें"
+
+#: fission180/ribbon_config.py
+msgid "Insert Component"
+msgstr "कंपोनेंट डालें"
+
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Insert Design"
+msgstr "डिज़ाइन डालें"
+
+#: fission180/ribbon_config.py
+msgid "Insert Electronic Design"
+msgstr "इलेक्ट्रॉनिक डिज़ाइन डालें"
+
+#: fission180/ribbon_config.py
+msgid "Inserted or derived designs whose file is not where it was"
+msgstr "डाले गए या डिराइव किए गए डिज़ाइन, जिनकी फ़ाइल अपनी पुरानी जगह पर नहीं है"
+
+#: fission180/ribbon_config.py
+msgid "INSPECT"
+msgstr "जाँचें"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_mode.py
+#: fission180/sketch_tools_ui.py
+msgctxt "sketch: the curves where the sketch plane cuts the part"
+msgid "Intersect"
+msgstr "इंटरसेक्ट"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_intersection_ui.py
+msgid "Intersection Curve"
+msgstr "इंटरसेक्शन कर्व"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Iso-surface"
+msgstr "आइसो-सरफ़ेस"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Isocurve Analysis"
+msgstr "आइसोकर्व एनालिसिस"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_iso_ui.py
+msgid "Isoparametric Curve"
+msgstr "आइसोपैरामीट्रिक कर्व"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_solve_dialog.py
+#: fission180/simulation_ui.py
+msgid "Job Status"
+msgstr "जॉब की स्थिति"
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_bend_join.py
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Join by Bend"
+msgstr "बेंड से आपस में जोड़ें"
+
+#: fission180/ribbon_config.py
+msgid "Join, cut or new body in one dialog; drag into the part to cut."
+msgstr "आपस में जोड़ें, काटें या नई बॉडी बनाएँ, एक ही डायलॉग में; काटने के लिए पार्ट के अंदर की ओर ड्रैग करें।"
+
+#: fission180/ribbon_config.py
+msgid "Joint values at steps 0 to 100, played back."
+msgstr "0 से 100 तक के स्टेप पर जॉइंट के मान, चलाकर देखें।"
+
+#: fission180/ribbon_config.py
+msgid "Keep a face of one component touching a face of another (a cam's follower)."
+msgstr "एक कंपोनेंट का फ़ेस दूसरे के फ़ेस से छूता रहे (जैसे कैम का फ़ॉलोअर)।"
+
+#: fission180/ribbon_config.py
+msgid "Keep the edits as one step in the timeline."
+msgstr "बदलावों को टाइमलाइन में एक चरण के रूप में रखें।"
+
+#: fission180/ribbon_config.py
+msgid "Lay bends flat to cut across them."
+msgstr "बेंड को सपाट खोलें, ताकि उनके आर-पार काटा जा सके।"
+
+#: fission180/ribbon_config.py
+msgid "Lay it from another top or bottom face of the part."
+msgstr "पार्ट के ऊपर या नीचे के किसी दूसरे फ़ेस से बिछाएँ।"
+
+#: fission180/ribbon_config.py
+msgid "Lay the sheet metal part flat from a top or bottom face (FLAT PATTERN tab)."
+msgstr "ऊपर या नीचे के फ़ेस से शीट मेटल पार्ट को सपाट बिछाएँ (“फ़्लैट पैटर्न” टैब)।"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Legend Min/Max"
+msgstr "लेजेंड का न्यूनतम/अधिकतम"
+
+#: fission180/ribbon_config.py
+msgid "LIBRARY"
+msgstr "लाइब्रेरी"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Linear Global Load"
+msgstr "लीनियर ग्लोबल लोड"
+
+#: fission180/ribbon_config.py
+msgid "Lines, rectangles, circles and texts of your own on the sheet or on a view."
+msgstr "शीट या व्यू पर आपकी अपनी लाइनें, रेक्टेंगल, सर्कल और टेक्स्ट।"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Load Case Attributes"
+msgstr "लोड केस के एट्रिब्यूट"
+
+#: fission180/ribbon_config.py
+msgid "LOADS"
+msgstr "लोड"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Loads and Constraints"
+msgstr "लोड और कंस्ट्रेंट"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_panels.py
+#: fission180/simulation_setup_core.py
+msgid "Local Mesh Control"
+msgstr "लोकल मेश कंट्रोल"
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Lofted Flange"
+msgstr "लॉफ़्टेड फ़्लैंज"
+
+#: fission180/ribbon_config.py
+msgid "MAKE"
+msgstr "मेक"
+
+#: fission180/ribbon_config.py
+msgid "Make a solid of even thickness sheet metal."
+msgstr "एक जैसी मोटाई वाले सॉलिड को शीट मेटल बनाएँ।"
+
+#: fission180/ribbon_config.py
+msgid "MANAGE"
+msgstr "मैनेज"
+
+#: fission180/ribbon_config.py
+msgid "Manage Physical Materials"
+msgstr "फ़िज़िकल मटीरियल मैनेज करें"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_contact_ui.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Manual Contacts"
+msgstr "मैनुअल कॉन्टैक्ट"
+
+#: fission180/ribbon_config.py
+msgid "MANUFACTURING"
+msgstr "मैन्युफ़ैक्चरिंग"
+
+#: fission180/ribbon_config.py
+msgid "Mass, volume, area, centre of mass and size of what is selected."
+msgstr "चुनी हुई चीज़ का मास, वॉल्यूम, एरिया, सेंटर ऑफ़ मास और साइज़।"
+
+#: fission180/ribbon_config.py
+msgid "MATERIALS"
+msgstr "मटीरियल"
+
+#: fission180/ribbon_config.py
+msgid "Meander"
+msgstr "मिएंडर"
+
+#: fission180/ribbon_config.py
+msgid "Menu"
+msgstr "मेन्यू"
+
+#: fission180/ribbon_config.py
+msgid "MESH"
+msgstr "मेश"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Midpoint"
+msgstr "मिडपॉइंट"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Midpoint Line"
+msgstr "मिडपॉइंट लाइन"
+
+#: fission180/ribbon_config.py
+msgid "MILLING"
+msgstr "मिलिंग"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Minimum Radius Analysis"
+msgstr "न्यूनतम रेडियस एनालिसिस"
+
+#: fission180/ribbon_config.py
+msgid "MODIFY"
+msgstr "मॉडिफ़ाई"
+
+#: fission180/ribbon_config.py
+msgid "Move Component"
+msgstr "कंपोनेंट मूव करें"
+
+#: fission180/ribbon_config.py
+msgid "Move or turn the picked faces with arrows and turn handles."
+msgstr "तीरों और घुमाने वाले हैंडल से चुने हुए फ़ेस को मूव करें या घुमाएँ।"
+
+#: fission180/ribbon_config.py
+msgid "Move round the base view and click: top, side and isometric views."
+msgstr "बेस व्यू के चारों ओर पॉइंटर घुमाकर क्लिक करें: ऊपर, साइड और आइसोमेट्रिक व्यू।"
+
+#: fission180/ribbon_config.py
+#: fission180/viewports_ui.py
+msgid "Multiple Views"
+msgstr "कई व्यू"
+
+#: fission180/ribbon_config.py
+msgid "Navigation, units of new designs, design history, materials, graphics."
+msgstr "नेविगेशन, नए डिज़ाइन की यूनिट, डिज़ाइन हिस्ट्री, मटीरियल, ग्राफ़िक्स।"
+
+#: fission180/ribbon_config.py
+msgid "Needs a DWG converter program on this computer; a DXF otherwise."
+msgstr "इस कंप्यूटर पर DWG कन्वर्टर प्रोग्राम चाहिए; नहीं तो DXF बनता है।"
+
+#: fission180/ribbon_config.py
+#: fission180/vr_menus_core.py
+msgid "New"
+msgstr "नया"
+
+#: fission180/ribbon_config.py
+msgid "New points on edges, joined across the faces."
+msgstr "एज पर नए पॉइंट, जो फ़ेस के ऊपर से आपस में जुड़ते हैं।"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_ui.py
+msgid "New Simulation Study"
+msgstr "नई सिमुलेशन स्टडी"
+
+#: fission180/ribbon_config.py
+msgid "Object Visibility"
+msgstr "ऑब्जेक्ट की विज़िबिलिटी"
+
+#: fission180/ribbon_config.py
+msgid "On: orbiting, panning and zooming with the playhead past the scratch zone is recorded as a View action. Off: the view is yours."
+msgstr "चालू: प्लेहेड स्क्रैच ज़ोन के आगे हो तो ऑर्बिट, पैन और ज़ूम “व्यू” एक्शन के रूप में रिकॉर्ड होते हैं। बंद: व्यू सिर्फ़ आपके देखने के लिए है।"
+
+#: fission180/ribbon_config.py
+msgid "One design in several variants, kept in a table."
+msgstr "एक डिज़ाइन के कई वेरिएंट, एक टेबल में।"
+
+#: fission180/ribbon_config.py
+msgid "One electronics design cannot stand inside another yet. Copy and Paste takes parts and wires over."
+msgstr "एक इलेक्ट्रॉनिक्स डिज़ाइन अभी दूसरे के अंदर नहीं रखा जा सकता। कॉपी और पेस्ट से पार्ट और वायर ले जाए जा सकते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "One face, corner by corner."
+msgstr "एक फ़ेस, एक-एक कोना करके।"
+
+#: fission180/ribbon_config.py
+msgid "Only edges of bodies"
+msgstr "सिर्फ़ बॉडी की एज"
+
+#: fission180/ribbon_config.py
+msgid "Only faces of bodies"
+msgstr "सिर्फ़ बॉडी के फ़ेस"
+
+#: fission180/ribbon_config.py
+msgid "Only for a study solved with adaptive mesh refinement (Settings)"
+msgstr "सिर्फ़ अडैप्टिव मेश रिफ़ाइनमेंट से सॉल्व की गई स्टडी के लिए (सेटिंग्स)"
+
+#: fission180/ribbon_config.py
+msgid "Only whole bodies; the active priority clicked again clears the filter"
+msgstr "सिर्फ़ पूरी बॉडी; एक्टिव वरीयता पर फिर से क्लिक करने से फ़िल्टर हट जाता है"
+
+#: fission180/ribbon_config.py
+msgid "Only whole components: a click on a body selects its component"
+msgstr "सिर्फ़ पूरे कंपोनेंट: बॉडी पर क्लिक करने से उसका कंपोनेंट चुना जाता है"
+
+#: fission180/ribbon_config.py
+msgid "Open a closed sheet: a face, an edge or a line."
+msgstr "बंद शीट को खोलें: फ़ेस, एज या लाइन से।"
+
+#: fission180/ribbon_config.py
+msgid "Or double-click a dimension: text, tolerance, fits, basic, reference."
+msgstr "या डाइमेंशन पर डबल-क्लिक करें: टेक्स्ट, टॉलरेंस, फ़िट, बेसिक, रेफ़रेंस।"
+
+#: fission180/ribbon_config.py
+msgid "Or double-click a view"
+msgstr "या व्यू पर डबल-क्लिक करें"
+
+#: fission180/ribbon_config.py
+msgid "Or double-click the title block"
+msgstr "या टाइटल ब्लॉक पर डबल-क्लिक करें"
+
+#: fission180/ribbon_config.py
+msgid "Or right-click a sheet's tab, or the drawing in the browser"
+msgstr "या शीट के टैब पर, या ब्राउज़र में ड्रॉइंग पर राइट-क्लिक करें"
+
+#: fission180/ribbon_config.py
+msgid "Orbit"
+msgstr "ऑर्बिट"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Overall Slot"
+msgstr "पूरी लंबाई का स्लॉट"
+
+#: fission180/ribbon_config.py
+msgid "PACKAGE"
+msgstr "पैकेज"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Paint Selection"
+msgstr "पेंट से चयन"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Parallel"
+msgstr "पैरेलल"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Patch"
+msgstr "पैच"
+
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Pattern"
+msgstr "पैटर्न"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Perpendicular"
+msgstr "परपेंडिकुलर"
+
+#: fission180/ribbon_config.py
+msgid "Pick an edge, a circle or two things; the right kind of dimension follows."
+msgstr "एज, सर्कल या दो चीज़ें चुनें; सही प्रकार का डाइमेंशन अपने आप बनता है।"
+
+#: fission180/ribbon_config.py
+msgid "Pick single faces of a mesh body: delete, fill, group, turn, move, smooth."
+msgstr "मेश बॉडी के अलग-अलग फ़ेस चुनें: हटाएँ, भरें, ग्रुप बनाएँ, घुमाएँ, मूव करें, स्मूद करें।"
+
+#: fission180/ribbon_config.py
+msgid "Pick views, tables, text or balloons, then two points (or drag a view)."
+msgstr "व्यू, टेबल, टेक्स्ट या बैलून चुनें, फिर दो पॉइंट (या व्यू को ड्रैग करें)।"
+
+#: fission180/ribbon_config.py
+msgid "Pick views, then type the angle."
+msgstr "व्यू चुनें, फिर कोण लिखें।"
+
+#: fission180/ribbon_config.py
+msgid "PLACE"
+msgstr "प्लेस"
+
+#: fission180/ribbon_config.py
+msgid "PLASTIC"
+msgstr "प्लास्टिक"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_extras.py
+#: fission180/simulation_ui.py
+msgid "Point Mass (Auto)"
+msgstr "पॉइंट मास (ऑटो)"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Point Mass (Manual)"
+msgstr "पॉइंट मास (मैनुअल)"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Point Probes"
+msgstr "पॉइंट प्रोब"
+
+#: fission180/ribbon_config.py
+msgid "PREPARE"
+msgstr "तैयार करें"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Prescribed Rotation"
+msgstr "तय किया हुआ रोटेशन"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Prescribed Translation"
+msgstr "तय किया हुआ ट्रांसलेशन"
+
+#: fission180/ribbon_config.py
+#: fission180/shape_study_ui.py
+#: fission180/simulation_core.py
+#: fission180/simulation_setup_core.py
+msgid "Preserve Region"
+msgstr "प्रिज़र्व रीजन"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_molding_ui.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Process Settings"
+msgstr "प्रोसेस सेटिंग्स"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+#: fission180/sketch_mode.py
+#: fission180/sketch_tools_ui.py
+msgctxt "sketch: project geometry"
+msgid "Project"
+msgstr "प्रोजेक्ट करें"
+
+#: fission180/ribbon_config.py
+msgid "Project / Include"
+msgstr "प्रोजेक्ट / शामिल करें"
+
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Project and Recovery Settings"
+msgstr "प्रोजेक्ट और रिकवरी सेटिंग्स"
+
+#: fission180/ribbon_config.py
+msgid "Project folder, recovery copies, version descriptions, git"
+msgstr "प्रोजेक्ट फ़ोल्डर, रिकवरी कॉपी, वर्शन के विवरण, git"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface"
+msgstr "सरफ़ेस पर प्रोजेक्ट करें"
+
+#: fission180/ribbon_config.py
+msgid "PUBLISH"
+msgstr "पब्लिश"
+
+#: fission180/ribbon_config.py
+msgid "Push and pull a body like clay, then turn it into an ordinary body."
+msgstr "बॉडी को क्ले की तरह दबाएँ और खींचें, फिर उसे साधारण बॉडी बनाएँ।"
+
+#: fission180/ribbon_config.py
+msgid "Push to 3D PCB"
+msgstr "3D PCB में भेजें"
+
+#: fission180/ribbon_config.py
+msgid "Push, pull, turn and scale faces, edges and points."
+msgstr "फ़ेस, एज और पॉइंट को धकेलें, खींचें, घुमाएँ और स्केल करें।"
+
+#: fission180/ribbon_config.py
+msgid "QUICK ROUTE"
+msgstr "क्विक रूट"
+
+#: fission180/ribbon_config.py
+msgid "Quicker, less exact drawing."
+msgstr "तेज़, पर कम सटीक डिस्प्ले।"
+
+#: fission180/ribbon_config.py
+msgid "QuickRoute Guided"
+msgstr "गाइडेड क्विक रूट"
+
+#: fission180/ribbon_config.py
+msgid "QuickRoute Smooth"
+msgstr "स्मूद क्विक रूट"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Reaction Force"
+msgstr "रिएक्शन फ़ोर्स"
+
+#: fission180/ribbon_config.py
+msgid "Rebuild a closed (watertight) body from a broken mesh (Repair > Rebuild)."
+msgstr "टूटे हुए मेश से बंद (वॉटरटाइट) बॉडी दोबारा बनाएँ (रिपेयर करें > दोबारा बनाएँ)।"
+
+#: fission180/ribbon_config.py
+msgid "Recent designs, New design, Open"
+msgstr "हाल के डिज़ाइन, नया डिज़ाइन, खोलें"
+
+#: fission180/ribbon_config.py
+msgid "Recent designs, New design, Open (Fusion's Home icon, at the far left)"
+msgstr "हाल के डिज़ाइन, नया डिज़ाइन, खोलें (Fusion का होम आइकन, सबसे बाईं ओर)"
+
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Recover Documents"
+msgstr "डॉक्यूमेंट रिकवर करें"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+#: fission180/vr_menus_core.py
+msgid "Redo"
+msgstr "फिर से करें"
+
+#: fission180/ribbon_config.py
+msgid "Reference a PCB"
+msgstr "PCB का रेफ़रेंस जोड़ें"
+
+#: fission180/ribbon_config.py
+msgid "Reference a Schematic"
+msgstr "स्कीमैटिक का रेफ़रेंस जोड़ें"
+
+#: fission180/ribbon_config.py
+#: fission180/unfold_ui.py
+msgid "Refold"
+msgstr "रीफ़ोल्ड"
+
+#: fission180/ribbon_config.py
+msgid "RENDER"
+msgstr "रेंडर"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_primitives_ui.py
+#: fission180/simulation_ui.py
+msgid "Replace with Primitives"
+msgstr "प्रिमिटिव से रिप्लेस करें"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Report"
+msgstr "रिपोर्ट"
+
+#: fission180/ribbon_config.py
+msgid "RESULT TOOLS"
+msgstr "नतीजों के टूल"
+
+#: fission180/ribbon_config.py
+msgid "RESULTS"
+msgstr "नतीजे"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Results Details"
+msgstr "नतीजों का विवरण"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_motion.py
+#: fission180/simulation_motion_ui.py
+#: fission180/simulation_setup_core.py
+msgid "Rigid Bodies"
+msgstr "रिजिड बॉडी"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Rigid Body Connector"
+msgstr "रिजिड बॉडी कनेक्टर"
+
+#: fission180/ribbon_config.py
+#: fission180/rip_ui.py
+#: fission180/unfold_ui.py
+msgid "Rip"
+msgstr "रिप"
+
+#: fission180/ribbon_config.py
+msgid "ROUTE"
+msgstr "रूट"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Ruled"
+msgstr "रूल्ड"
+
+#: fission180/ribbon_config.py
+msgid "RULES"
+msgstr "रूल"
+
+#: fission180/ribbon_config.py
+msgid "Run ULP"
+msgstr "ULP चलाएँ"
+
+#: fission180/ribbon_config.py
+msgid "Run, create and edit scripts and add-ins; Run on Startup."
+msgstr "स्क्रिप्ट और ऐड-इन चलाएँ, बनाएँ और एडिट करें; स्टार्टअप पर चलाएँ।"
+
+#: fission180/ribbon_config.py
+#: fission180/save_copy_ui.py
+#: fission180/versions_ui.py
+msgid "Save As Latest"
+msgstr "सबसे नए वर्शन के रूप में सेव करें"
+
+#: fission180/ribbon_config.py
+msgid "SCHEMATIC"
+msgstr "स्कीमैटिक"
+
+#: fission180/ribbon_config.py
+#: fission180/section_ui.py
+msgid "Section Analysis"
+msgstr "सेक्शन एनालिसिस"
+
+#: fission180/ribbon_config.py
+msgid "SELECT"
+msgstr "चुनें"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Select Body Priority"
+msgstr "बॉडी को वरीयता दें"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_tools_ui.py
+msgid "Select By Boundary"
+msgstr "बाउंड्री से चुनें"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_tools_ui.py
+msgid "Select By Size"
+msgstr "साइज़ से चुनें"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Select Component Priority"
+msgstr "कंपोनेंट को वरीयता दें"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Select Edge Priority"
+msgstr "एज को वरीयता दें"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Select Face Priority"
+msgstr "फ़ेस को वरीयता दें"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_ui.py
+msgid "Select Other"
+msgstr "दूसरा चुनें"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_ui.py
+msgid "Select Through"
+msgstr "आर-पार चुनें"
+
+#: fission180/ribbon_config.py
+msgid "Selection Filters"
+msgstr "चयन फ़िल्टर"
+
+#: fission180/ribbon_config.py
+msgid "Selection Priority"
+msgstr "चयन वरीयता"
+
+#: fission180/ribbon_config.py
+msgid "Selection Tools"
+msgstr "चयन टूल"
+
+#: fission180/ribbon_config.py
+msgid "Send the bodies straight to your slicer (or save a 3MF / STL file)."
+msgstr "बॉडी को सीधे अपने स्लाइसर में भेजें (या 3MF / STL फ़ाइल सेव करें)।"
+
+#: fission180/ribbon_config.py
+msgid "SETUP"
+msgstr "सेटअप"
+
+#: fission180/ribbon_config.py
+msgctxt "group with rules, looks and scene"
+msgid "SETUP"
+msgstr "सेटअप"
+
+#: fission180/ribbon_config.py
+msgctxt "machining: how the part lies on the machine"
+msgid "SETUP"
+msgstr "सेटअप"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_molding_ui.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Setup Summary"
+msgstr "सेटअप सारांश"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/simulation_shake_ui.py
+msgid "Shake Curve"
+msgstr "शेक कर्व"
+
+#: fission180/ribbon_config.py
+#: fission180/shape_study_ui.py
+#: fission180/simulation_setup_core.py
+msgid "Shape Criteria"
+msgstr "शेप के मापदंड"
+
+#: fission180/ribbon_config.py
+msgid "SHAPE OPTIMIZATION"
+msgstr "शेप ऑप्टिमाइज़ेशन"
+
+#: fission180/ribbon_config.py
+msgid "SHEET METAL"
+msgstr "शीट मेटल"
+
+#: fission180/ribbon_config.py
+msgid "Shift + middle mouse button"
+msgstr "Shift + माउस का बीच वाला बटन"
+
+#: fission180/ribbon_config.py
+msgid "Show as Box"
+msgstr "बॉक्स के रूप में दिखाएँ"
+
+#: fission180/ribbon_config.py
+msgid "Show Browser"
+msgstr "ब्राउज़र दिखाएँ"
+
+#: fission180/ribbon_config.py
+msgid "Show Control Frame"
+msgstr "कंट्रोल फ़्रेम दिखाएँ"
+
+#: fission180/ribbon_config.py
+msgid "Show Data Panel"
+msgstr "डेटा पैनल दिखाएँ"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/simulation_ui.py
+msgid "Show Mesh"
+msgstr "मेश दिखाएँ"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Show Min/Max"
+msgstr "न्यूनतम/अधिकतम दिखाएँ"
+
+#: fission180/ribbon_config.py
+msgid "Show Navigation Bar"
+msgstr "नेविगेशन बार दिखाएँ"
+
+#: fission180/ribbon_config.py
+msgid "Show Smooth"
+msgstr "स्मूद रूप में दिखाएँ"
+
+#: fission180/ribbon_config.py
+msgid "Show Text Commands"
+msgstr "टेक्स्ट कमांड दिखाएँ"
+
+#: fission180/ribbon_config.py
+msgid "Show Timeline"
+msgstr "टाइमलाइन दिखाएँ"
+
+#: fission180/ribbon_config.py
+msgid "Show ViewCube"
+msgstr "व्यू क्यूब दिखाएँ"
+
+#: fission180/ribbon_config.py
+#: fission180/silhouette_ui.py
+#: fission180/timeline_core.py
+msgid "Silhouette Split"
+msgstr "सिलुएट स्प्लिट"
+
+#: fission180/ribbon_config.py
+msgid "SIMPLIFY"
+msgstr "सरल करें"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_results.py
+#: fission180/simulation_simplify_ui.py
+msgid "Simplify"
+msgstr "सरल करें"
+
+#: fission180/ribbon_config.py
+msgid "SIMULATE"
+msgstr "सिमुलेट"
+
+#: fission180/ribbon_config.py
+#: fission180/viewports_ui.py
+msgid "Single View"
+msgstr "एक व्यू"
+
+#: fission180/ribbon_config.py
+msgid "SKETCH"
+msgstr "स्केच"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+#: fission180/sketch_intersection_ui.py
+msgid "Sketch Curves"
+msgstr "स्केच कर्व"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_dimension_tool.py
+#: fission180/sketch_marking.py
+msgid "Sketch Dimension"
+msgstr "स्केच डाइमेंशन"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_scale_tool.py
+#: fission180/sketch_scale_ui.py
+msgid "Sketch Scale"
+msgstr "स्केच स्केल"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Slice Plane"
+msgstr "स्लाइस प्लेन"
+
+#: fission180/ribbon_config.py
+msgid "SOLID"
+msgstr "सॉलिड"
+
+#: fission180/ribbon_config.py
+msgid "SOLVE"
+msgstr "सॉल्व"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_configurations_ui.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_molding_ui.py
+msgid "Solve"
+msgstr "सॉल्व करें"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_ui.py
+msgid "Solve Configurations"
+msgstr "कॉन्फ़िगरेशन सॉल्व करें"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Solver Data"
+msgstr "सॉल्वर डेटा"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_explain_core.py
+msgid "Spline"
+msgstr "स्प्लाइन"
+
+#: fission180/ribbon_config.py
+#: fission180/split_face_ui.py
+#: fission180/timeline_core.py
+msgid "Split Face"
+msgstr "फ़ेस स्प्लिट करें"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_spun_ui.py
+msgid "Spun Profile"
+msgstr "घूमी हुई प्रोफ़ाइल"
+
+#: fission180/ribbon_config.py
+msgid "Star points, T points and crossings found and put right."
+msgstr "स्टार पॉइंट, T पॉइंट और खुद को काटने वाली जगहें खोजकर ठीक करता है।"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/simulation_steps_ui.py
+msgid "Step Curve"
+msgstr "स्टेप कर्व"
+
+#: fission180/ribbon_config.py
+msgid "STEP with components, IGES, STL, 3MF, OBJ; a sketch as DXF."
+msgstr "कंपोनेंट के साथ STEP, IGES, STL, 3MF, OBJ; स्केच DXF के रूप में।"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Stitch"
+msgstr "स्टिच"
+
+#: fission180/ribbon_config.py
+msgid "STORYBOARD"
+msgstr "स्टोरीबोर्ड"
+
+#: fission180/ribbon_config.py
+msgid "STUDY"
+msgstr "स्टडी"
+
+#: fission180/ribbon_config.py
+msgid "SURFACE"
+msgstr "सरफ़ेस"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Surface Probes"
+msgstr "सरफ़ेस प्रोब"
+
+#: fission180/ribbon_config.py
+msgid "SVG curves into a sketch."
+msgstr "SVG के कर्व स्केच में लाएँ।"
+
+#: fission180/ribbon_config.py
+msgid "SWITCH"
+msgstr "स्विच"
+
+#: fission180/ribbon_config.py
+msgid "SYMBOL"
+msgstr "सिंबल"
+
+#: fission180/ribbon_config.py
+msgid "SYMBOLS"
+msgstr "सिंबल"
+
+#: fission180/ribbon_config.py
+msgid "SYMMETRY"
+msgstr "सिमेट्री"
+
+#: fission180/ribbon_config.py
+msgid "TABLES"
+msgstr "टेबल"
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+msgid "Tangent"
+msgstr "टैंजेंट"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Tangent Arc"
+msgstr "टैंजेंट आर्क"
+
+#: fission180/ribbon_config.py
+#: fission180/tangent.py
+#: fission180/tangent_ui.py
+#: fission180/timeline_core.py
+msgid "Tangent Relationship"
+msgstr "टैंजेंट संबंध"
+
+#: fission180/ribbon_config.py
+msgid "Tell us what went wrong; you see the whole report before anything is sent"
+msgstr "हमें बताएँ कि क्या गड़बड़ हुई; कुछ भी भेजने से पहले आप पूरी रिपोर्ट देख सकते हैं"
+
+#: fission180/ribbon_config.py
+#: fission180/text_ui.py
+msgid "TEXT"
+msgstr "टेक्स्ट"
+
+#: fission180/ribbon_config.py
+msgid "The 2D board has followed already: this shows it"
+msgstr "2D बोर्ड पहले ही बदल चुका है: यह उसे दिखाता है"
+
+#: fission180/ribbon_config.py
+msgid "The 3D board follows by itself: this shows it"
+msgstr "3D बोर्ड अपने आप साथ बदलता है: यह उसे दिखाता है"
+
+#: fission180/ribbon_config.py
+msgid "The bends of a flat pattern view, with their identifiers."
+msgstr "फ़्लैट पैटर्न व्यू के बेंड, अपने लेबल के साथ।"
+
+#: fission180/ribbon_config.py
+msgid "The board with its parts, in the design's 3D view"
+msgstr "बोर्ड अपने पार्ट के साथ, डिज़ाइन के 3D व्यू में"
+
+#: fission180/ribbon_config.py
+msgid "The bodies between a smallest and a largest size"
+msgstr "सबसे छोटे और सबसे बड़े साइज़ के बीच की बॉडी"
+
+#: fission180/ribbon_config.py
+msgid "The bodies inside or outside a box, a cylinder or a sphere"
+msgstr "बॉक्स, सिलिंडर या स्फ़ीयर के अंदर या बाहर की बॉडी"
+
+#: fission180/ribbon_config.py
+msgid "The cage itself."
+msgstr "खुद केज।"
+
+#: fission180/ribbon_config.py
+msgid "The clay becomes ordinary bodies, one step in the timeline."
+msgstr "क्ले साधारण बॉडी बन जाता है, टाइमलाइन में एक चरण।"
+
+#: fission180/ribbon_config.py
+msgid "The components a view shows, numbered, with a balloon on each."
+msgstr "व्यू में दिखने वाले कंपोनेंट, नंबर के साथ, हर एक पर बैलून।"
+
+#: fission180/ribbon_config.py
+msgid "The design as it was before this form was opened."
+msgstr "डिज़ाइन वैसा ही, जैसा यह फ़ॉर्म खोलने से पहले था।"
+
+#: fission180/ribbon_config.py
+msgid "The design in your VR headset at true size; again to end VR. A beta: tested with a Meta Quest 3 through Virtual Desktop on Windows"
+msgstr "आपके VR हेडसेट में डिज़ाइन, असली साइज़ में; VR बंद करने के लिए फिर से क्लिक करें। बीटा: Windows पर Virtual Desktop के ज़रिए Meta Quest 3 के साथ टेस्ट किया गया"
+
+#: fission180/ribbon_config.py
+msgid "The electronics design for KiCad 9 or 10"
+msgstr "KiCad 9 या 10 के लिए इलेक्ट्रॉनिक्स डिज़ाइन"
+
+#: fission180/ribbon_config.py
+msgid "The face groups of mesh bodies in colours of their own, or not."
+msgstr "मेश बॉडी के फ़ेस ग्रुप अलग-अलग रंगों में दिखाएँ या नहीं।"
+
+#: fission180/ribbon_config.py
+msgid "The faces on both sides of an edge taken apart."
+msgstr "एज के दोनों तरफ़ के फ़ेस अलग हो जाते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "The first view of the design: orientation, style and scale; click to place it."
+msgstr "डिज़ाइन का पहला व्यू: ओरिएंटेशन, स्टाइल और स्केल; रखने के लिए क्लिक करें।"
+
+#: fission180/ribbon_config.py
+msgid "The flat pattern as a STEP solid at full size, for CAM or another CAD."
+msgstr "पूरे साइज़ में STEP सॉलिड के रूप में फ़्लैट पैटर्न, CAM या दूसरे CAD के लिए।"
+
+#: fission180/ribbon_config.py
+msgid "The flat pattern as DXF for a laser or water-jet cutter, bend lines on layers."
+msgstr "लेज़र या वॉटर-जेट कटर के लिए DXF में फ़्लैट पैटर्न, बेंड लाइनें अलग लेयर पर।"
+
+#: fission180/ribbon_config.py
+msgid "The force each constraint takes (when the solve worked them out)"
+msgstr "हर कंस्ट्रेंट कितना फ़ोर्स सहता है (अगर सॉल्व करते समय इसकी गणना हुई हो)"
+
+#: fission180/ribbon_config.py
+msgid "The loads and constraints drawn on the results (with the SETUP tab's glyphs)"
+msgstr "नतीजों पर दिखाए गए लोड और कंस्ट्रेंट (“सेटअप” टैब के निशानों के साथ)"
+
+#: fission180/ribbon_config.py
+msgid "The material libraries: Physical and Appearance, favourites, your own."
+msgstr "मटीरियल लाइब्रेरी: फ़िज़िकल और अपीयरेंस, पसंदीदा, आपकी अपनी।"
+
+#: fission180/ribbon_config.py
+msgid "The parts list (or a bend table) as a file for a spreadsheet."
+msgstr "पार्ट्स लिस्ट (या बेंड टेबल) स्प्रेडशीट के लिए फ़ाइल के रूप में।"
+
+#: fission180/ribbon_config.py
+msgid "The picked edges and faces held where they are."
+msgstr "चुनी हुई एज और फ़ेस अपनी जगह पर टिके रहते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "The picked edges made sharp."
+msgstr "चुनी हुई एज तीखी हो जाती हैं।"
+
+#: fission180/ribbon_config.py
+msgid "The picked edges made smooth again."
+msgstr "चुनी हुई एज फिर से स्मूद हो जाती हैं।"
+
+#: fission180/ribbon_config.py
+msgid "The picked faces become one face group."
+msgstr "चुने हुए फ़ेस एक फ़ेस ग्रुप बन जाते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "The picked faces cut into smaller ones."
+msgstr "चुने हुए फ़ेस छोटे फ़ेस में बँट जाते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "The picked faces go and the gap is closed."
+msgstr "चुने हुए फ़ेस हट जाते हैं और खाली जगह भर जाती है।"
+
+#: fission180/ribbon_config.py
+msgid "The picked faces go, the hole stays open."
+msgstr "चुने हुए फ़ेस हट जाते हैं, होल खुला रहता है।"
+
+#: fission180/ribbon_config.py
+msgid "The picked faces leave the symmetry."
+msgstr "चुने हुए फ़ेस सिमेट्री से बाहर हो जाते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "The picked faces made round about an axis."
+msgstr "चुने हुए फ़ेस एक्सिस के चारों ओर गोल हो जाते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "The picked faces smoothed; their rim stays."
+msgstr "चुने हुए फ़ेस स्मूद हो जाते हैं; उनका रिम वैसा ही रहता है।"
+
+#: fission180/ribbon_config.py
+msgid "The picked faces turned over."
+msgstr "चुने हुए फ़ेस की दिशा उलट जाती है।"
+
+#: fission180/ribbon_config.py
+msgid "The picked faces, edges or points taken out (Del)."
+msgstr "चुने हुए फ़ेस, एज या पॉइंट निकल जाते हैं (Del)।"
+
+#: fission180/ribbon_config.py
+msgid "The picked points evened out."
+msgstr "चुने हुए पॉइंट एकसार हो जाते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "The picked points into one line."
+msgstr "चुने हुए पॉइंट एक सीधी लाइन में आ जाते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "The picked points into one plane."
+msgstr "चुने हुए पॉइंट एक प्लेन में आ जाते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "The picked points onto another body's surface."
+msgstr "चुने हुए पॉइंट दूसरी बॉडी के सरफ़ेस पर आ जाते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "The project folder's designs with thumbnails (Fusion's Data Panel)"
+msgstr "प्रोजेक्ट फ़ोल्डर के डिज़ाइन, थंबनेल के साथ (Fusion का डेटा पैनल)"
+
+#: fission180/ribbon_config.py
+msgid "The rebuild takes the original's name and place"
+msgstr "दोबारा बनी बॉडी को मूल का नाम और जगह मिल जाती है"
+
+#: fission180/ribbon_config.py
+msgid "The router cannot follow a sketched path yet. Route Manual goes where you click and round what is in its way."
+msgstr "राउटर अभी स्केच किए हुए पाथ पर नहीं चल सकता। “मैनुअल रूट” वहाँ जाता है जहाँ आप क्लिक करते हैं और रास्ते की रुकावटों से बचकर निकलता है।"
+
+#: fission180/ribbon_config.py
+msgid "The sheet's revisions in its top right corner: type what changed, when, by whom."
+msgstr "शीट के ऊपरी दाएँ कोने में उसके रिविज़न: क्या बदला, कब और किसने, यह लिखें।"
+
+#: fission180/ribbon_config.py
+msgid "The smooth body with the cage round it."
+msgstr "स्मूद बॉडी, उसके चारों ओर के केज के साथ।"
+
+#: fission180/ribbon_config.py
+msgid "The smooth body with the cage's lines on it."
+msgstr "स्मूद बॉडी, उस पर केज की लाइनों के साथ।"
+
+#: fission180/ribbon_config.py
+msgid "The surface through the points, or the points on it."
+msgstr "सरफ़ेस पॉइंट से होकर जाए, या पॉइंट सरफ़ेस पर रहें।"
+
+#: fission180/ribbon_config.py
+msgid "The title block's fields: where they are, how big; save it as a template."
+msgstr "टाइटल ब्लॉक के फ़ील्ड: कहाँ हैं, कितने बड़े हैं; टेम्पलेट के रूप में सेव करें।"
+
+#: fission180/ribbon_config.py
+msgid "The values the legend's colours run between (not for the safety factor)"
+msgstr "वे मान जिनके बीच लेजेंड के रंग चलते हैं (सेफ़्टी फ़ैक्टर के लिए नहीं)"
+
+#: fission180/ribbon_config.py
+msgid "The whole design as STEP + STL + 3MF + a picture, in a folder beside it."
+msgstr "पूरा डिज़ाइन STEP + STL + 3MF + इमेज के रूप में, उसके साथ वाले फ़ोल्डर में।"
+
+#: fission180/ribbon_config.py
+msgid "The window with all files for the board maker"
+msgstr "बोर्ड बनाने वाले के लिए सभी फ़ाइलों वाली विंडो"
+
+#: fission180/ribbon_config.py
+msgid "There is no window of that name: see Grid Settings, Display Layers and Design Rules."
+msgstr "इस नाम की कोई विंडो नहीं है: “ग्रिड सेटिंग्स”, “लेयर दिखाएँ” और “डिज़ाइन रूल” देखें।"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_panels.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Thermal Loads"
+msgstr "थर्मल लोड"
+
+#: fission180/ribbon_config.py
+msgid "Thin walls, tight bends or the distance from a mesh in colours, while you shape."
+msgstr "आकार देते समय पतली दीवारें, तंग मोड़ या मेश से दूरी रंगों में देखें।"
+
+#: fission180/ribbon_config.py
+msgid "This format is not written yet. Board makers take the Gerber and drill files as well."
+msgstr "यह फ़ॉर्मैट अभी नहीं लिखा जा सकता। बोर्ड बनाने वाले Gerber और ड्रिल फ़ाइलें भी लेते हैं।"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Three Point Arc Slot"
+msgstr "3-पॉइंट आर्क स्लॉट"
+
+#: fission180/ribbon_config.py
+msgid "Tie two joints: when one moves, the other follows by a ratio (gear and rack)."
+msgstr "दो जॉइंट को बाँधें: एक चले तो दूसरा तय अनुपात में साथ चलता है (गियर और रैक)।"
+
+#: fission180/ribbon_config.py
+msgid "Toggle Construction"
+msgstr "कंस्ट्रक्शन चालू/बंद करें"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_ui.py
+msgid "Toggle Gravity On/Off"
+msgstr "ग्रैविटी चालू/बंद करें"
+
+#: fission180/ribbon_config.py
+msgid "Traces are not lengthened by themselves yet. Route Differential Pair shows the lengths; draw the bends with Route Manual."
+msgstr "ट्रेस अभी अपने आप लंबे नहीं होते। “डिफ़रेंशियल पेयर रूट करें” लंबाइयाँ दिखाता है; मोड़ “मैनुअल रूट” से बनाएँ।"
+
+#: fission180/ribbon_config.py
+msgid "TRANSFORM"
+msgstr "ट्रांसफ़ॉर्म"
+
+#: fission180/ribbon_config.py
+msgid "Trim or split a mesh body with a plane, the cut closed."
+msgstr "प्लेन से मेश बॉडी को ट्रिम या स्प्लिट करें, कटी हुई जगह बंद रहती है।"
+
+#: fission180/ribbon_config.py
+msgid "Tumbles in any direction, rolling included"
+msgstr "किसी भी दिशा में घूमता है, रोल भी करता है"
+
+#: fission180/ribbon_config.py
+msgid "Turns about the up axis and tilts; never rolls"
+msgstr "ऊपर वाले एक्सिस के चारों ओर घूमता है और झुकता है; कभी रोल नहीं करता"
+
+#: fission180/ribbon_config.py
+msgid "Two open rims joined into one edge."
+msgstr "दो खुले रिम जुड़कर एक एज बन जाते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "Two or more points made one."
+msgstr "दो या ज़्यादा पॉइंट मिलकर एक बन जाते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "Two sides of one body move alike."
+msgstr "एक बॉडी के दोनों तरफ़ एक जैसे चलते हैं।"
+
+#: fission180/ribbon_config.py
+msgid "Two to four studies in split views on one colour scale"
+msgstr "दो से चार स्टडी अलग-अलग व्यू में, रंगों के एक ही स्केल पर"
+
+#: fission180/ribbon_config.py
+#: fission180/viewports_ui.py
+msgid "Two Views Horizontal"
+msgstr "दो व्यू हॉरिज़ॉन्टल"
+
+#: fission180/ribbon_config.py
+#: fission180/viewports_ui.py
+msgid "Two Views Vertical"
+msgstr "दो व्यू वर्टिकल"
+
+#: fission180/ribbon_config.py
+msgid "Type the number, click the balloon that gets it; the parts list sorts."
+msgstr "नंबर लिखें और जिस बैलून को देना है उस पर क्लिक करें; पार्ट्स लिस्ट उसी क्रम में लग जाती है।"
+
+#: fission180/ribbon_config.py
+msgid "ULP is EAGLE's own script language. Run Script runs Python here."
+msgstr "ULP EAGLE की अपनी स्क्रिप्ट भाषा है। यहाँ “स्क्रिप्ट चलाएँ” से Python चलता है।"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Undeformed"
+msgstr "बिना डिफ़ॉर्मेशन"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Undeformed Model"
+msgstr "बिना डिफ़ॉर्मेशन का मॉडल"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+#: fission180/vr_menus_core.py
+msgid "Undo"
+msgstr "पूर्ववत करें"
+
+#: fission180/ribbon_config.py
+#: fission180/unfold_ui.py
+msgid "Unfold"
+msgstr "अनफ़ोल्ड"
+
+#: fission180/ribbon_config.py
+msgid "UNROUTE"
+msgstr "अनरूट"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Unstitch"
+msgstr "अनस्टिच"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Untrim"
+msgstr "अनट्रिम"
+
+#: fission180/ribbon_config.py
+msgid "UTILITIES"
+msgstr "यूटिलिटीज़"
+
+#: fission180/ribbon_config.py
+msgid "UTILITY"
+msgstr "यूटिलिटी"
+
+#: fission180/ribbon_config.py
+msgid "VALIDATE"
+msgstr "वैलिडेट"
+
+#: fission180/ribbon_config.py
+msgid "VIEW"
+msgstr "व्यू"
+
+#: fission180/ribbon_config.py
+msgid "View"
+msgstr "व्यू"
+
+#: fission180/ribbon_config.py
+msgid "Viewports"
+msgstr "व्यूपोर्ट"
+
+#: fission180/ribbon_config.py
+msgid "Visual Style"
+msgstr "विज़ुअल स्टाइल"
+
+#: fission180/ribbon_config.py
+#: fission180/vr_beta.py
+msgid "VR (beta)"
+msgstr "VR (बीटा)"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Window Selection"
+msgstr "विंडो से चयन"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Work Geometry"
+msgstr "वर्क ज्योमेट्री"
+
+#: fission180/ribbon_config.py
+msgid "Your own parts, for every design: found by name, size or part number."
+msgstr "आपके अपने पार्ट, हर डिज़ाइन के लिए: नाम, साइज़ या पार्ट नंबर से खोजें।"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Zebra Analysis"
+msgstr "ज़ेब्रा एनालिसिस"
+
+#: fission180/ribbon_pins.py
+msgid "Pin to Toolbar"
+msgstr "टूलबार पर पिन करें"
+
+#: fission180/ribbon_pins.py
+msgid "Unpin from Toolbar"
+msgstr "टूलबार से अनपिन करें"
+
+#: fission180/ribbon_ui.py
+msgid "ANIMATION ▾"
+msgstr "एनिमेशन ▾"
+
+#: fission180/ribbon_ui.py
+msgid "DESIGN ▾"
+msgstr "डिज़ाइन ▾"
+
+#: fission180/ribbon_ui.py
+msgid "DRAWING ▾"
+msgstr "ड्रॉइंग ▾"
+
+#: fission180/ribbon_ui.py
+msgid "Electronics"
+msgstr "इलेक्ट्रॉनिक्स"
+
+#: fission180/ribbon_ui.py
+msgid "ELECTRONICS ▾"
+msgstr "इलेक्ट्रॉनिक्स ▾"
+
+#: fission180/ribbon_ui.py
+msgid "Generative"
+msgstr "जनरेटिव"
+
+#: fission180/ribbon_ui.py
+#: fission180/timeline_core.py
+msgid "Generative Design"
+msgstr "जनरेटिव डिज़ाइन"
+
+#: fission180/ribbon_ui.py
+msgid "GENERATIVE ▾"
+msgstr "जनरेटिव ▾"
+
+#: fission180/ribbon_ui.py
+msgid "It could not be loaded."
+msgstr "इसे लोड नहीं किया जा सका।"
+
+#: fission180/ribbon_ui.py
+msgid "Manufacture"
+msgstr "मैन्युफ़ैक्चर"
+
+#: fission180/ribbon_ui.py
+msgid "MANUFACTURE ▾"
+msgstr "मैन्युफ़ैक्चर ▾"
+
+#: fission180/ribbon_ui.py
+msgid "New Design  (Ctrl+N)"
+msgstr "नया डिज़ाइन  (Ctrl+N)"
+
+#: fission180/ribbon_ui.py
+#: fission180/tips_ui.py
+msgid "Not available in Fission 180 yet"
+msgstr "Fission 180 में अभी उपलब्ध नहीं"
+
+#: fission180/ribbon_ui.py
+msgid "Opening {workspace}"
+msgstr "“{workspace}” को खोला जा रहा है"
+
+#: fission180/ribbon_ui.py
+msgid "Options: Pin to Toolbar, Change Keyboard Shortcut"
+msgstr "विकल्प: टूलबार पर पिन करें, कीबोर्ड शॉर्टकट बदलें"
+
+#: fission180/ribbon_ui.py
+msgid "Out of date: a newer version exists. Click for Get Latest"
+msgstr "पुराना हो चुका है: नया वर्शन मौजूद है। “सबसे नया वर्शन लें” के लिए क्लिक करें"
+
+#: fission180/ribbon_ui.py
+msgid "Out of date: {changes}. Click for Get Latest."
+msgstr "पुराने हो चुके हैं: {changes}। “सबसे नया वर्शन लें” के लिए क्लिक करें।"
+
+#: fission180/ribbon_ui.py
+msgid "Parts worked out from what they must hold and carry"
+msgstr "पार्ट का आकार इस बात से निकाला जाता है कि उसे क्या पकड़ना और उठाना है"
+
+#: fission180/ribbon_ui.py
+msgctxt "the workspace"
+msgid "Render"
+msgstr "रेंडर"
+
+#: fission180/ribbon_ui.py
+msgid "RENDER ▾"
+msgstr "रेंडर ▾"
+
+#: fission180/ribbon_ui.py
+msgid "Search commands  (S)"
+msgstr "कमांड खोजें  (S)"
+
+#: fission180/ribbon_ui.py
+msgid "SIMULATION ▾"
+msgstr "सिमुलेशन ▾"
+
+#: fission180/ribbon_ui.py
+msgctxt "the workspace"
+msgid "View"
+msgstr "व्यू"
+
+#: fission180/ribbon_ui.py
+msgid "{version} is available"
+msgstr "{version} उपलब्ध है"
+
+#: fission180/ribbon_ui.py
+msgid "{version} is available. Click to update."
+msgstr "{version} उपलब्ध है। अपडेट करने के लिए क्लिक करें।"
+
+#: fission180/search_core.py
+msgid "A form is open already: FINISH FORM first, or Cancel Form."
+msgstr "एक फ़ॉर्म पहले से खुला है: पहले “फ़ॉर्म पूरा करें” या “फ़ॉर्म रद्द करें”।"
+
+#: fission180/search_core.py
+msgid "Make a body first (Create Sketch, then Extrude)."
+msgstr "पहले एक बॉडी बनाएँ (“स्केच बनाएँ”, फिर “एक्सट्रूड”)।"
+
+#: fission180/search_core.py
+msgid "Make a surface first (SURFACE > Create)."
+msgstr "पहले एक सरफ़ेस बनाएँ (सरफ़ेस > बनाएँ)।"
+
+#: fission180/search_core.py
+msgid "Make two bodies first (Create Sketch, then Extrude)."
+msgstr "पहले दो बॉडी बनाएँ (“स्केच बनाएँ”, फिर “एक्सट्रूड”)।"
+
+#: fission180/search_core.py
+msgid "Needs a body or component in the design to put it on."
+msgstr "इसे लगाने के लिए डिज़ाइन में कोई बॉडी या कंपोनेंट चाहिए।"
+
+#: fission180/search_core.py
+msgid "Needs a configured design: start one with CONFIGURE > Create Configured Design."
+msgstr "कॉन्फ़िगर किया हुआ डिज़ाइन चाहिए: कॉन्फ़िगर > कॉन्फ़िगर किया हुआ डिज़ाइन बनाएँ से शुरू करें।"
+
+#: fission180/search_core.py
+msgid "Needs a joint that moves (not Rigid): add one with ASSEMBLE > Joint."
+msgstr "ऐसा जॉइंट चाहिए जो चलता हो (रिजिड नहीं): असेंबल > जॉइंट से जोड़ें।"
+
+#: fission180/search_core.py
+msgid "Needs two bodies or components in the design."
+msgstr "डिज़ाइन में दो बॉडी या कंपोनेंट होने चाहिए।"
+
+#: fission180/search_core.py
+msgid "Needs two joints that move (not Rigid): add them with ASSEMBLE > Joint."
+msgstr "ऐसे दो जॉइंट चाहिए जो चलते हों (रिजिड नहीं): असेंबल > जॉइंट से जोड़ें।"
+
+#: fission180/search_core.py
+msgid "Not available here now: it needs something selected first, or another kind of design."
+msgstr "यहाँ अभी उपलब्ध नहीं: पहले कुछ चुनना होगा, या दूसरी तरह का डिज़ाइन चाहिए।"
+
+#: fission180/search_core.py
+msgid "Nothing has moved since the last position (or there are no joints yet)."
+msgstr "पिछली पोज़ीशन के बाद कुछ नहीं हिला (या अभी कोई जॉइंट नहीं है)।"
+
+#: fission180/search_core.py
+msgid "Only while a base feature is open (Create Base Feature)."
+msgstr "सिर्फ़ तब, जब कोई बेस फ़ीचर खुला हो (“बेस फ़ीचर बनाएँ”)।"
+
+#: fission180/search_core.py
+msgid "Only while a design is being rebuilt (UTILITIES > AI > Rebuild with Timeline (AI)...)."
+msgstr "सिर्फ़ तब, जब कोई डिज़ाइन दोबारा बनाया जा रहा हो (यूटिलिटीज़ > AI > टाइमलाइन के साथ दोबारा बनाएँ (AI)...)।"
+
+#: fission180/search_core.py
+msgid "Open a design or start a new one first."
+msgstr "पहले कोई डिज़ाइन खोलें या नया शुरू करें।"
+
+#: fission180/search_core.py
+msgid "This copy of Fission 180 was built without VR."
+msgstr "Fission 180 की यह कॉपी VR के बिना बनी है।"
+
+#: fission180/search_core.py
+msgid "Works in a drawing: open one, or make one with File > New Drawing."
+msgstr "ड्रॉइंग में काम करता है: कोई ड्रॉइंग खोलें, या फ़ाइल > नई ड्रॉइंग से बनाएँ।"
+
+#: fission180/search_core.py
+msgid "Works in SIMULATION: choose it in the workspace list, left of the toolbar."
+msgstr "“सिमुलेशन” में काम करता है: टूलबार के बाईं ओर वर्कस्पेस की सूची से उसे चुनें।"
+
+#: fission180/search_core.py
+msgid "Works inside a sketch: open a sketch, or start one with Create Sketch."
+msgstr "स्केच के अंदर काम करता है: कोई स्केच खोलें, या “स्केच बनाएँ” से शुरू करें।"
+
+#: fission180/search_core.py
+msgid "Works on a form: SOLID > CREATE > Create Form first (or double-click a form in the timeline)."
+msgstr "फ़ॉर्म पर काम करता है: पहले सॉलिड > बनाएँ > फ़ॉर्म बनाएँ (या टाइमलाइन में किसी फ़ॉर्म पर डबल-क्लिक करें)।"
+
+#: fission180/search_core.py
+msgid "Works on a solved study: Solve it first (SOLVE > Solve), then its results show."
+msgstr "सॉल्व की हुई स्टडी पर काम करता है: पहले उसे सॉल्व करें (सॉल्व > सॉल्व करें), फिर उसके नतीजे दिखेंगे।"
+
+#: fission180/search_core.py
+msgid "Works on the study's setup: click Finish Results first."
+msgstr "स्टडी के सेटअप पर काम करता है: पहले “नतीजे बंद करें” पर क्लिक करें।"
+
+#: fission180/search_core.py
+msgid "Works while a mesh is edited: MESH > Direct Edit first."
+msgstr "मेश एडिट करते समय काम करता है: पहले मेश > डायरेक्ट एडिट।"
+
+#: fission180/search_ui.py
+msgid "Add-Ins"
+msgstr "ऐड-इन"
+
+#: fission180/search_ui.py
+#: fission180/viewcube_ui.py
+msgid "Fit to View"
+msgstr "व्यू में फ़िट करें"
+
+#: fission180/search_ui.py
+#: fission180/sketch_move_ui.py
+msgid "Rotate (Move/Copy)"
+msgstr "घुमाएँ (मूव/कॉपी)"
+
+#: fission180/search_ui.py
+msgid "Search commands..."
+msgstr "कमांड खोजें..."
+
+#: fission180/search_ui.py
+msgid "Spur Gear"
+msgstr "स्पर गियर"
+
+#: fission180/search_ui.py
+msgid "{command} cannot run now. {reason}"
+msgstr "“{command}” को अभी नहीं चलाया जा सकता। {reason}"
+
+#: fission180/search_words.py
+msgid "along a path, follow a curve, tube"
+msgstr "पाथ पर, कर्व के साथ, ट्यूब, नली"
+
+#: fission180/search_words.py
+msgid "animate, move over time, motor"
+msgstr "एनिमेट, समय के साथ चलाना, मोटर"
+
+#: fission180/search_words.py
+msgid "animation, movie, exploded view"
+msgstr "एनिमेशन, मूवी, एक्सप्लोडेड व्यू"
+
+#: fission180/search_words.py
+msgid "array, repeat, copies along a curve, duplicate"
+msgstr "ऐरे, दोहराना, कर्व पर कॉपी, डुप्लिकेट"
+
+#: fission180/search_words.py
+msgid "array, repeat, copies, around, polar, radial, duplicate"
+msgstr "ऐरे, दोहराना, कॉपी, चारों ओर, पोलर, रेडियल, डुप्लिकेट"
+
+#: fission180/search_words.py
+msgid "array, repeat, copies, rows, columns, grid of, duplicate, linear pattern"
+msgstr "ऐरे, दोहराना, कॉपी, रो, कॉलम, ग्रिड, डुप्लिकेट, लीनियर पैटर्न"
+
+#: fission180/search_words.py
+msgid "background lines"
+msgstr "बैकग्राउंड की लाइनें"
+
+#: fission180/search_words.py
+msgid "backup, zip, whole project"
+msgstr "बैकअप, zip, पूरा प्रोजेक्ट"
+
+#: fission180/search_words.py
+msgid "ball, globe"
+msgstr "गेंद, गोला, ग्लोब"
+
+#: fission180/search_words.py
+msgid "bend up an edge, sheet metal wall, tab"
+msgstr "एज मोड़ना, शीट मेटल की दीवार, टैब"
+
+#: fission180/search_words.py
+msgid "bevel, cut a corner"
+msgstr "बेवल, कोना काटना"
+
+#: fission180/search_words.py
+msgid "bevel, slanted edge, cut a corner, angled edge"
+msgstr "बेवल, तिरछी एज, कोना काटना, कोण वाली एज"
+
+#: fission180/search_words.py
+msgid "blend between shapes, transition, morph"
+msgstr "आकारों के बीच ब्लेंड, ट्रांज़िशन, मॉर्फ़"
+
+#: fission180/search_words.py
+msgid "box selection, rectangle selection"
+msgstr "बॉक्स से चयन, रेक्टेंगल से चयन"
+
+#: fission180/search_words.py
+msgid "bug, feedback, help, crash"
+msgstr "बग, फ़ीडबैक, मदद, क्रैश, सुझाव"
+
+#: fission180/search_words.py
+msgid "cam, roll, touch, follow"
+msgstr "कैम, लुढ़कना, छूना, फ़ॉलो"
+
+#: fission180/search_words.py
+msgid "centre line, center line, centreline"
+msgstr "सेंटर लाइन, सेंटरलाइन, बीच की लाइन"
+
+#: fission180/search_words.py
+msgid "centre of gravity, center of gravity, balance, weight"
+msgstr "सेंटर ऑफ़ ग्रैविटी, गुरुत्व केंद्र, संतुलन, बैलेंस, वज़न"
+
+#: fission180/search_words.py
+msgid "chat, assistant, claude, chatgpt, help"
+msgstr "चैट, असिस्टेंट, claude, chatgpt, मदद"
+
+#: fission180/search_words.py
+msgid "clay, sculpt, sculpting, organic shape, freeform, free form, smooth shape, t-spline, subdivision, push and pull, mold like clay, ergonomic, mouse shape"
+msgstr "क्ले, मिट्टी, स्कल्प्ट, मूर्ति, ऑर्गेनिक आकार, फ़्रीफ़ॉर्म, मुक्त आकार, चिकना आकार, t-spline, सबडिविज़न, दबाना और खींचना, मिट्टी की तरह ढालना, एर्गोनॉमिक, माउस का आकार"
+
+#: fission180/search_words.py
+msgid "clip, latch, hook, click together"
+msgstr "क्लिप, लैच, हुक, क्लिक से जुड़ना"
+
+#: fission180/search_words.py
+msgid "close, cap"
+msgstr "बंद करना, ढकना"
+
+#: fission180/search_words.py
+msgid "cnc, milling, machining, toolpath, stock"
+msgstr "cnc, मिलिंग, मशीनिंग, टूलपाथ, स्टॉक"
+
+#: fission180/search_words.py
+msgid "cog, teeth, sprocket"
+msgstr "गरारी, दाँते, स्प्रॉकेट"
+
+#: fission180/search_words.py
+msgid "collision, clash, overlap, do parts touch"
+msgstr "टक्कर, क्लैश, ओवरलैप, क्या पार्ट छूते हैं"
+
+#: fission180/search_words.py
+msgid "collision, touch, stop against"
+msgstr "टक्कर, छूना, टकराकर रुकना"
+
+#: fission180/search_words.py
+msgid "colour, color, paint, texture, look, finish"
+msgstr "रंग, कलर, पेंट, टेक्सचर, लुक, फ़िनिश"
+
+#: fission180/search_words.py
+msgid "connect, join, handle, hole through"
+msgstr "कनेक्ट, जोड़ना, हैंडल, आर-पार होल"
+
+#: fission180/search_words.py
+msgid "copy an edge, reference geometry, use edges, convert entities"
+msgstr "एज कॉपी करना, रेफ़रेंस ज्योमेट्री, एज इस्तेमाल करना, एंटिटी कन्वर्ट करना"
+
+#: fission180/search_words.py
+msgid "copy of the design, another name, duplicate"
+msgstr "डिज़ाइन की कॉपी, दूसरा नाम, डुप्लिकेट"
+
+#: fission180/search_words.py
+msgid "crash, lost work, unsaved"
+msgstr "क्रैश, खोया हुआ काम, सेव नहीं किया"
+
+#: fission180/search_words.py
+msgid "cross section, cut view, look inside, clipping, cutaway, cut away"
+msgstr "क्रॉस सेक्शन, कटा हुआ व्यू, अंदर देखना, क्लिपिंग, कटअवे"
+
+#: fission180/search_words.py
+msgid "cube, block, cuboid"
+msgstr "क्यूब, घन, ब्लॉक, डिब्बा"
+
+#: fission180/search_words.py
+msgid "curve, freehand, smooth line"
+msgstr "कर्व, फ़्रीहैंड, चिकनी लाइन"
+
+#: fission180/search_words.py
+msgid "cut in two, divide, slice, halve, saw"
+msgstr "दो में काटना, बाँटना, स्लाइस, आधा करना, आरी"
+
+#: fission180/search_words.py
+msgid "cut off, scissors, clean up, erase part"
+msgstr "काटना, कैंची, साफ़ करना, हिस्सा मिटाना"
+
+#: fission180/search_words.py
+msgid "delete, erase, take away"
+msgstr "डिलीट, हटाना, मिटाना, निकालना"
+
+#: fission180/search_words.py
+msgid "distance, length, angle, ruler, how far, how long, area, volume, dimension"
+msgstr "दूरी, लंबाई, कोण, रूलर, कितनी दूर, कितना लंबा, एरिया, वॉल्यूम, डाइमेंशन, नापना"
+
+#: fission180/search_words.py
+msgid "divide a face, imprint"
+msgstr "फ़ेस बाँटना, इंप्रिंट"
+
+#: fission180/search_words.py
+msgid "done, solid, make a body, exit, leave, close"
+msgstr "हो गया, सॉलिड, बॉडी बनाना, बाहर निकलना, छोड़ना, बंद करना"
+
+#: fission180/search_words.py
+msgid "donut, doughnut, ring, tyre"
+msgstr "डोनट, रिंग, छल्ला, टायर"
+
+#: fission180/search_words.py
+msgid "draw, drawing, profile"
+msgstr "बनाना, ड्रॉ, ड्रॉइंग, प्रोफ़ाइल, रेखाचित्र"
+
+#: fission180/search_words.py
+msgid "drill, bore, screw, bolt, counterbore, countersink, tapped"
+msgstr "ड्रिल, छेद, बोर, स्क्रू, बोल्ट, काउंटरबोर, काउंटरसिंक, टैप्ड"
+
+#: fission180/search_words.py
+msgid "electronics, chip, fan, vent, grille, airflow, heat sink, overheating, pcb, circuit board, enclosure"
+msgstr "इलेक्ट्रॉनिक्स, चिप, फ़ैन, पंखा, वेंट, ग्रिल, एयरफ़्लो, हीट सिंक, ओवरहीटिंग, pcb, सर्किट बोर्ड, एनक्लोज़र"
+
+#: fission180/search_words.py
+msgid "engrave, letters, raised text, logo, wrap, deboss"
+msgstr "खुदाई, नक्काशी, अक्षर, उभरा टेक्स्ट, लोगो, लपेटना, डीबॉस"
+
+#: fission180/search_words.py
+msgid "even triangles"
+msgstr "एक जैसे त्रिभुज"
+
+#: fission180/search_words.py
+msgid "explode, take surfaces apart"
+msgstr "एक्सप्लोड, सरफ़ेस अलग करना"
+
+#: fission180/search_words.py
+msgid "exploded view, take apart"
+msgstr "एक्सप्लोडेड व्यू, अलग-अलग करना"
+
+#: fission180/search_words.py
+msgid "export all sizes, all variants, every size as a file"
+msgstr "सभी साइज़ एक्सपोर्ट करना, सभी वेरिएंट, हर साइज़ की फ़ाइल"
+
+#: fission180/search_words.py
+msgid "face the sketch, straight on, view normal to"
+msgstr "स्केच के सामने, सीधे सामने से, नॉर्मल दिशा से देखना"
+
+#: fission180/search_words.py
+msgid "file, empty, start"
+msgstr "फ़ाइल, खाली, शुरू"
+
+#: fission180/search_words.py
+msgid "fill a hole, cap, close a surface"
+msgstr "होल भरना, छेद भरना, ढकना, सरफ़ेस बंद करना"
+
+#: fission180/search_words.py
+msgid "fill, enclose, volume between"
+msgstr "भरना, घेरना, बीच का वॉल्यूम"
+
+#: fission180/search_words.py
+msgid "first view, front view, sheet"
+msgstr "पहला व्यू, सामने का व्यू, शीट"
+
+#: fission180/search_words.py
+msgid "fix, heal, close holes"
+msgstr "ठीक करना, मरम्मत, होल बंद करना"
+
+#: fission180/search_words.py
+msgid "fixed, held, support"
+msgstr "फ़िक्स, पकड़ा हुआ, सपोर्ट, सहारा"
+
+#: fission180/search_words.py
+msgid "flatten, unroll"
+msgstr "सपाट करना, खोलना"
+
+#: fission180/search_words.py
+msgid "flip, reflect, symmetric copy, other side"
+msgstr "पलटना, रिफ़्लेक्ट, सिमेट्रिक कॉपी, दूसरी तरफ़, आईना"
+
+#: fission180/search_words.py
+msgid "fold back"
+msgstr "वापस मोड़ना"
+
+#: fission180/search_words.py
+msgid "folder, backup, recovery, git"
+msgstr "फ़ोल्डर, बैकअप, रिकवरी, git"
+
+#: fission180/search_words.py
+msgid "force, pressure, weight, push"
+msgstr "फ़ोर्स, प्रेशर, दबाव, वज़न, धक्का"
+
+#: fission180/search_words.py
+msgid "g-code, gcode, nc file, cnc"
+msgstr "g-code, gcode, nc फ़ाइल, cnc"
+
+#: fission180/search_words.py
+msgid "gate, sprue, plastic, melt, mold, mould, injection molding"
+msgstr "गेट, स्प्रू, प्लास्टिक, पिघलना, मोल्ड, साँचा, इंजेक्शन मोल्डिंग"
+
+#: fission180/search_words.py
+msgid "gear ratio, couple, linked joints"
+msgstr "गियर अनुपात, कपल, लिंक किए हुए जॉइंट"
+
+#: fission180/search_words.py
+msgid "groove, box lid, edge of a lid"
+msgstr "ग्रूव, बॉक्स का ढक्कन, ढक्कन का किनारा"
+
+#: fission180/search_words.py
+msgid "gyroid, infill, honeycomb, lightweight, lighter, foam, sponge, truss, octet, tpms, implicit, sparse, hollow, fill a body, 3d print, drain hole, blend"
+msgstr "जाइरॉइड, इनफ़िल, हनीकॉम्ब, मधुमक्खी का छत्ता, हल्का वज़न, हल्का, फ़ोम, स्पंज, ट्रस, ऑक्टेट, tpms, इंप्लिसिट, विरल, खोखला, बॉडी भरना, 3d प्रिंट, ड्रेन होल, ब्लेंड"
+
+#: fission180/search_words.py
+msgid "heat, temperature, hot, cold, cooling, convection, radiation, watt"
+msgstr "गर्मी, हीट, तापमान, गर्म, ठंडा, कूलिंग, कन्वेक्शन, रेडिएशन, वाट"
+
+#: fission180/search_words.py
+msgid "helper line, dashed, guide line"
+msgstr "सहायक लाइन, डैश वाली, गाइड लाइन"
+
+#: fission180/search_words.py
+msgid "hexagon, pentagon, octagon, triangle"
+msgstr "षट्भुज, हेक्सागॉन, पंचभुज, पेंटागॉन, अष्टभुज, ऑक्टागॉन, त्रिभुज"
+
+#: fission180/search_words.py
+msgid "hollow, wall thickness, empty inside, make a box thin"
+msgstr "खोखला, दीवार की मोटाई, अंदर से खाली, बॉक्स पतला करना"
+
+#: fission180/search_words.py
+msgid "import, add a part, insert a file, link"
+msgstr "इंपोर्ट, पार्ट जोड़ना, फ़ाइल डालना, लिंक"
+
+#: fission180/search_words.py
+msgid "import, autocad, laser, dwg"
+msgstr "इंपोर्ट, autocad, लेज़र, dwg"
+
+#: fission180/search_words.py
+msgid "import, stl, obj, 3mf, scan"
+msgstr "इंपोर्ट, stl, obj, 3mf, स्कैन"
+
+#: fission180/search_words.py
+msgid "import, stp"
+msgstr "इंपोर्ट, stp"
+
+#: fission180/search_words.py
+msgid "import, vector, logo, inkscape, illustrator"
+msgstr "इंपोर्ट, वेक्टर, लोगो, inkscape, illustrator"
+
+#: fission180/search_words.py
+msgid "injection molding, checklist, missing"
+msgstr "इंजेक्शन मोल्डिंग, चेकलिस्ट, क्या बाकी है"
+
+#: fission180/search_words.py
+msgid "invisible, switch off, eye"
+msgstr "अदृश्य, बंद करना, आँख"
+
+#: fission180/search_words.py
+msgid "join points, attach, connect"
+msgstr "पॉइंट जोड़ना, अटैच, कनेक्ट"
+
+#: fission180/search_words.py
+msgid "join, combine faces"
+msgstr "आपस में जोड़ना, फ़ेस मिलाना"
+
+#: fission180/search_words.py
+msgid "join, union, merge bodies, add, subtract, cut, difference, intersect, boolean, weld, glue"
+msgstr "आपस में जोड़ना, यूनियन, बॉडी मर्ज करना, जोड़ना, घटाना, काटना, अंतर, इंटरसेक्ट, बूलियन, वेल्ड, चिपकाना"
+
+#: fission180/search_words.py
+msgid "join, union, merge, subtract, boolean"
+msgstr "आपस में जोड़ना, यूनियन, मर्ज, घटाना, बूलियन"
+
+#: fission180/search_words.py
+msgid "keep, topology optimization, shape optimization"
+msgstr "बनाए रखना, टोपोलॉजी ऑप्टिमाइज़ेशन, शेप ऑप्टिमाइज़ेशन"
+
+#: fission180/search_words.py
+msgid "letters, words, font, write"
+msgstr "अक्षर, शब्द, फ़ॉन्ट, लिखना"
+
+#: fission180/search_words.py
+msgid "letters, words, font, write, label, engrave"
+msgstr "अक्षर, शब्द, फ़ॉन्ट, लिखना, लेबल, खुदाई"
+
+#: fission180/search_words.py
+msgid "light, lighting, shadow, background, environment, camera, sun, studio, ground"
+msgstr "रोशनी, लाइटिंग, परछाईं, बैकग्राउंड, एनवायरनमेंट, कैमरा, सूरज, स्टूडियो, ग्राउंड"
+
+#: fission180/search_words.py
+msgid "line up, snap to, position, place on, centre, center"
+msgstr "सीध में लाना, स्नैप करना, पोज़ीशन, ऊपर रखना, सेंटर"
+
+#: fission180/search_words.py
+msgid "load, file, step, import"
+msgstr "लोड, फ़ाइल, step, इंपोर्ट"
+
+#: fission180/search_words.py
+msgid "lock together, group, fix together, weld"
+msgstr "साथ लॉक करना, ग्रुप, साथ फ़िक्स करना, वेल्ड"
+
+#: fission180/search_words.py
+msgid "lock, unlock, anchor, ground, pin"
+msgstr "लॉक, अनलॉक, एंकर, ग्राउंड, पिन"
+
+#: fission180/search_words.py
+msgid "loop cut, add edge, more detail, more faces"
+msgstr "लूप कट, एज जोड़ना, ज़्यादा बारीकी, ज़्यादा फ़ेस"
+
+#: fission180/search_words.py
+msgid "make a mesh, stl, triangles"
+msgstr "मेश बनाना, stl, त्रिभुज"
+
+#: fission180/search_words.py
+msgid "make bendable, solid to sheet"
+msgstr "मोड़ने लायक बनाना, सॉलिड से शीट"
+
+#: fission180/search_words.py
+msgid "mate point, connection point"
+msgstr "मेट पॉइंट, कनेक्शन पॉइंट, जोड़ने का पॉइंट"
+
+#: fission180/search_words.py
+msgid "mate, connect in place, hinge, slider"
+msgstr "मेट, अपनी जगह पर कनेक्ट, कब्ज़ा, हिंज, स्लाइडर"
+
+#: fission180/search_words.py
+msgid "mate, connect, hinge, slider, attach, constrain parts, motion, ball"
+msgstr "मेट, कनेक्ट, जोड़ना, कब्ज़ा, हिंज, स्लाइडर, अटैच, पार्ट कंस्ट्रेन करना, मोशन, बॉल"
+
+#: fission180/search_words.py
+msgid "maximize, bigger window"
+msgstr "बड़ा करना, बड़ी विंडो"
+
+#: fission180/search_words.py
+msgid "melt temperature, mold temperature, injection time, pressure, machine"
+msgstr "मेल्ट तापमान, मोल्ड तापमान, इंजेक्शन का समय, प्रेशर, मशीन"
+
+#: fission180/search_words.py
+msgid "middle, centre plane, center plane, halfway"
+msgstr "बीच, सेंटर प्लेन, आधे पर"
+
+#: fission180/search_words.py
+msgid "mirror, shape optimization, topology optimization"
+msgstr "मिरर, शेप ऑप्टिमाइज़ेशन, टोपोलॉजी ऑप्टिमाइज़ेशन"
+
+#: fission180/search_words.py
+msgid "more detail, more faces, split"
+msgstr "ज़्यादा बारीकी, ज़्यादा फ़ेस, स्प्लिट"
+
+#: fission180/search_words.py
+msgid "move a texture, turn a texture"
+msgstr "टेक्सचर खिसकाना, टेक्सचर घुमाना"
+
+#: fission180/search_words.py
+msgid "move, turn a joint, animate a joint, motor"
+msgstr "चलाना, जॉइंट घुमाना, जॉइंट एनिमेट करना, मोटर"
+
+#: fission180/search_words.py
+msgid "movie, mp4, record"
+msgstr "मूवी, फ़िल्म, mp4, रिकॉर्ड"
+
+#: fission180/search_words.py
+msgid "old versions, go back, restore, backup, milestones"
+msgstr "पुराने वर्शन, वापस जाना, रीस्टोर, बैकअप, माइलस्टोन"
+
+#: fission180/search_words.py
+msgid "own parts, favourites, collection, mcmaster, supplier, step, reuse, component library"
+msgstr "अपने पार्ट, पसंदीदा, कलेक्शन, mcmaster, सप्लायर, step, दोबारा इस्तेमाल, कंपोनेंट लाइब्रेरी"
+
+#: fission180/search_words.py
+msgid "parallel copy, outline, border"
+msgstr "पैरेलल कॉपी, आउटलाइन, बॉर्डर"
+
+#: fission180/search_words.py
+msgid "parallel plane, plane at a distance, workplane, work plane"
+msgstr "पैरेलल प्लेन, दूरी पर प्लेन, वर्कप्लेन, वर्क प्लेन"
+
+#: fission180/search_words.py
+msgid "part, subassembly"
+msgstr "पार्ट, सबअसेंबली"
+
+#: fission180/search_words.py
+msgid "parting line, mould, mold, divide"
+msgstr "पार्टिंग लाइन, मोल्ड, साँचा, बाँटना"
+
+#: fission180/search_words.py
+msgid "photo, picture, realistic, photo-like, product picture, light, shadow, background, environment, cycles, ray tracing"
+msgstr "फ़ोटो, इमेज, रियलिस्टिक, असली जैसा, प्रोडक्ट की इमेज, रोशनी, परछाईं, बैकग्राउंड, एनवायरनमेंट, cycles, रे ट्रेसिंग"
+
+#: fission180/search_words.py
+msgid "photo, realistic, save a picture, image, ray tracing, cycles"
+msgstr "फ़ोटो, रियलिस्टिक, इमेज सेव करना, इमेज, रे ट्रेसिंग, cycles"
+
+#: fission180/search_words.py
+msgid "picture, photo, image, trace, blueprint, reference image, background image"
+msgstr "इमेज, फ़ोटो, तस्वीर, ट्रेस, ब्लूप्रिंट, रेफ़रेंस इमेज, बैकग्राउंड इमेज"
+
+#: fission180/search_words.py
+msgid "platform, support"
+msgstr "प्लेटफ़ॉर्म, सपोर्ट, सहारा"
+
+#: fission180/search_words.py
+msgid "preview the toolpath, cnc"
+msgstr "टूलपाथ का प्रीव्यू, cnc"
+
+#: fission180/search_words.py
+msgid "print, paper"
+msgstr "प्रिंट, कागज़, पेपर"
+
+#: fission180/search_words.py
+msgid "program, script, python, openscad, cadquery, parametric, write a part, formula"
+msgstr "प्रोग्राम, स्क्रिप्ट, python, openscad, cadquery, पैरामीट्रिक, पार्ट लिखना, फ़ॉर्मूला"
+
+#: fission180/search_words.py
+msgid "pull up, height, solid, thicken a sketch, cut, pocket, pad, boss, raise"
+msgstr "ऊपर खींचना, ऊँचाई, सॉलिड, स्केच मोटा करना, काटना, पॉकेट, पैड, बॉस, उठाना"
+
+#: fission180/search_words.py
+msgid "push pull, move a face, resize a face"
+msgstr "पुश पुल, फ़ेस मूव करना, फ़ेस का साइज़ बदलना"
+
+#: fission180/search_words.py
+msgid "push pull, pushpull, resize a face, move a face, drag a face"
+msgstr "पुश पुल, दबाना खींचना, फ़ेस का साइज़ बदलना, फ़ेस मूव करना, फ़ेस ड्रैग करना"
+
+#: fission180/search_words.py
+msgid "push, pull, move, drag, sculpt, shape, stretch"
+msgstr "दबाना, खींचना, मूव, ड्रैग, स्कल्प्ट, आकार देना, तानना"
+
+#: fission180/search_words.py
+msgid "python, macro, plugin, plug-in, extension"
+msgstr "python, मैक्रो, प्लगइन, प्लग-इन, एक्सटेंशन"
+
+#: fission180/search_words.py
+msgid "rebuild, recalculate, update, regenerate, refresh"
+msgstr "दोबारा बनाना, फिर से गणना, अपडेट, रीजनरेट, रीफ़्रेश"
+
+#: fission180/search_words.py
+msgid "remove, erase, take away"
+msgstr "हटाना, मिटाना, निकालना"
+
+#: fission180/search_words.py
+msgid "resize, bigger, smaller, enlarge, shrink, size, inches to millimetres"
+msgstr "साइज़ बदलना, बड़ा, छोटा, बड़ा करना, छोटा करना, साइज़, इंच से मिलीमीटर"
+
+#: fission180/search_words.py
+msgid "reuse, copy from another design, linked"
+msgstr "दोबारा इस्तेमाल, दूसरे डिज़ाइन से कॉपी, लिंक किया हुआ"
+
+#: fission180/search_words.py
+msgid "right angle, 90 degrees, square to"
+msgstr "समकोण, 90 डिग्री, सीधे कोण पर"
+
+#: fission180/search_words.py
+msgid "rod, disc, disk, round bar"
+msgstr "रॉड, छड़, डिस्क, गोल बार, बेलन"
+
+#: fission180/search_words.py
+msgid "room temperature, natural convection, gravity, altitude, radiation"
+msgstr "कमरे का तापमान, प्राकृतिक कन्वेक्शन, ग्रैविटी, ऊँचाई, रेडिएशन"
+
+#: fission180/search_words.py
+msgid "rotate the view, turn the view, spin"
+msgstr "व्यू घुमाना, व्यू मोड़ना, चक्कर"
+
+#: fission180/search_words.py
+msgid "round a corner, radius"
+msgstr "कोना गोल करना, रेडियस"
+
+#: fission180/search_words.py
+msgid "round, disc"
+msgstr "गोल, डिस्क, वृत्त"
+
+#: fission180/search_words.py
+msgid "round, round edge, radius, smooth an edge, soften, blend"
+msgstr "गोल करना, गोल एज, रेडियस, एज स्मूद करना, नरम, ब्लेंड"
+
+#: fission180/search_words.py
+msgid "run, calculate, start"
+msgstr "चलाना, गणना, शुरू"
+
+#: fission180/search_words.py
+msgid "same centre, same center"
+msgstr "एक ही सेंटर, समान केंद्र"
+
+#: fission180/search_words.py
+msgid "same size, same length"
+msgstr "एक ही साइज़, एक ही लंबाई"
+
+#: fission180/search_words.py
+msgid "screw post, standoff, stand-off"
+msgstr "स्क्रू पोस्ट, स्टैंडऑफ़, स्टैंड-ऑफ़"
+
+#: fission180/search_words.py
+msgid "screw, bolt, nut, washer, bearing, fastener"
+msgstr "स्क्रू, पेच, बोल्ट, नट, वॉशर, बेयरिंग, फ़ास्टनर"
+
+#: fission180/search_words.py
+msgid "screw, bolt, nut, washer, bearing, fastener, mcmaster"
+msgstr "स्क्रू, पेच, बोल्ट, नट, वॉशर, बेयरिंग, फ़ास्टनर, mcmaster"
+
+#: fission180/search_words.py
+msgid "screw, bolt, tap, helix"
+msgstr "स्क्रू, बोल्ट, टैप, चूड़ी, हेलिक्स"
+
+#: fission180/search_words.py
+msgid "see through, x-ray"
+msgstr "आर-पार देखना, एक्स-रे, x-ray"
+
+#: fission180/search_words.py
+msgid "segment, straight"
+msgstr "सेगमेंट, सीधी रेखा"
+
+#: fission180/search_words.py
+msgid "settings, options, units, inch, millimetre, language, theme, dark, light, mouse, keyboard shortcuts"
+msgstr "सेटिंग्स, विकल्प, यूनिट, इंच, मिलीमीटर, भाषा, थीम, डार्क, लाइट, माउस, कीबोर्ड शॉर्टकट"
+
+#: fission180/search_words.py
+msgid "sew, join surfaces, close, make solid"
+msgstr "सिलना, सरफ़ेस जोड़ना, बंद करना, सॉलिड बनाना"
+
+#: fission180/search_words.py
+msgid "sharp edge, hard edge, corner"
+msgstr "तीखी एज, हार्ड एज, कोना"
+
+#: fission180/search_words.py
+msgid "simplify, fewer triangles, decimate, smaller file"
+msgstr "सरल करना, कम त्रिभुज, डेसीमेट, छोटी फ़ाइल"
+
+#: fission180/search_words.py
+msgid "simulate, stress, strength, load, force, fea, fem, will it break, analysis, vibration, frequency, resonance, buckling, heat, temperature, hot, cooling"
+msgstr "सिमुलेट, स्ट्रेस, मज़बूती, लोड, फ़ोर्स, fea, fem, क्या टूटेगा, एनालिसिस, वाइब्रेशन, फ़्रीक्वेंसी, रेज़ोनेंस, बकलिंग, गर्मी, हीट, तापमान, गर्म, कूलिंग"
+
+#: fission180/search_words.py
+msgid "size, length, distance, angle, radius, measure"
+msgstr "साइज़, लंबाई, दूरी, कोण, रेडियस, माप, नाप"
+
+#: fission180/search_words.py
+msgid "slice, split a mesh, saw"
+msgstr "स्लाइस, मेश स्प्लिट करना, आरी"
+
+#: fission180/search_words.py
+msgid "slicer, stl, 3mf, cura, prusa, bambu, printer"
+msgstr "स्लाइसर, stl, 3mf, cura, prusa, bambu, प्रिंटर"
+
+#: fission180/search_words.py
+msgid "soften, relax"
+msgstr "नरम करना, चिकना करना, रिलैक्स"
+
+#: fission180/search_words.py
+msgid "soften, round, smooth edge"
+msgstr "नरम करना, गोल, स्मूद एज"
+
+#: fission180/search_words.py
+msgid "split a line, divide"
+msgstr "लाइन तोड़ना, बाँटना"
+
+#: fission180/search_words.py
+msgid "spring, helix, spiral"
+msgstr "स्प्रिंग, हेलिक्स, स्पाइरल"
+
+#: fission180/search_words.py
+msgid "square, box"
+msgstr "स्क्वेयर, वर्ग, आयत, बॉक्स"
+
+#: fission180/search_words.py
+msgid "start page, recent files"
+msgstr "शुरुआती पेज, हाल की फ़ाइलें"
+
+#: fission180/search_words.py
+msgid "stationary face, flip the flat, other side up, turn over"
+msgstr "स्थिर फ़ेस, फ़्लैट पलटना, दूसरी तरफ़ ऊपर, उलटना"
+
+#: fission180/search_words.py
+msgid "steel, aluminium, aluminum, plastic, wood, weight, mass, density"
+msgstr "स्टील, एल्युमिनियम, प्लास्टिक, लकड़ी, वज़न, मास, घनत्व"
+
+#: fission180/search_words.py
+msgid "sticker, picture on a face, image, logo"
+msgstr "स्टिकर, फ़ेस पर इमेज, इमेज, लोगो"
+
+#: fission180/search_words.py
+msgid "stiffener, brace, support, strengthen"
+msgstr "स्टिफ़नर, ब्रेस, सहारा, सपोर्ट, मज़बूत करना"
+
+#: fission180/search_words.py
+msgid "stl to solid, mesh to brep, make solid, reverse engineer"
+msgstr "stl से सॉलिड, मेश से brep, सॉलिड बनाना, रिवर्स इंजीनियरिंग"
+
+#: fission180/search_words.py
+msgid "stl, step, stp, 3mf, obj, dxf, save as another type, convert, share"
+msgstr "stl, step, stp, 3mf, obj, dxf, दूसरे प्रकार में सेव करना, कन्वर्ट, शेयर"
+
+#: fission180/search_words.py
+msgid "stop, done, exit, leave, close the sketch"
+msgstr "रोकना, हो गया, बाहर निकलना, छोड़ना, स्केच बंद करना"
+
+#: fission180/search_words.py
+msgid "store, version"
+msgstr "स्टोर, वर्शन, सहेजना"
+
+#: fission180/search_words.py
+msgid "straight, level, upright"
+msgstr "सीधा, लेवल, खड़ा, आड़ा"
+
+#: fission180/search_words.py
+msgid "stress, strength, load, force, fea, fem, will it break, analysis, vibration, frequency, resonance, buckling, heat, temperature"
+msgstr "स्ट्रेस, मज़बूती, लोड, फ़ोर्स, fea, fem, क्या टूटेगा, एनालिसिस, वाइब्रेशन, फ़्रीक्वेंसी, रेज़ोनेंस, बकलिंग, गर्मी, हीट, तापमान"
+
+#: fission180/search_words.py
+msgid "stripes, smoothness"
+msgstr "धारियाँ, चिकनापन"
+
+#: fission180/search_words.py
+msgid "swap a face, extend to a surface"
+msgstr "फ़ेस बदलना, सरफ़ेस तक बढ़ाना"
+
+#: fission180/search_words.py
+msgid "symmetric, mirror constraint"
+msgstr "सिमेट्रिक, मिरर कंस्ट्रेंट"
+
+#: fission180/search_words.py
+msgid "symmetry, symmetric, around, radial"
+msgstr "सिमेट्री, सिमेट्रिक, चारों ओर, रेडियल"
+
+#: fission180/search_words.py
+msgid "symmetry, symmetric, both sides, left and right"
+msgstr "सिमेट्री, सिमेट्रिक, दोनों तरफ़, बायाँ और दायाँ"
+
+#: fission180/search_words.py
+msgid "taper, mould, mold, undercut"
+msgstr "टेपर, मोल्ड, साँचा, अंडरकट"
+
+#: fission180/search_words.py
+msgid "taper, slant faces, mould, mold, angle a face"
+msgstr "टेपर, फ़ेस तिरछे करना, मोल्ड, साँचा, फ़ेस को कोण देना"
+
+#: fission180/search_words.py
+msgid "tear, open a corner"
+msgstr "फाड़ना, कोना खोलना"
+
+#: fission180/search_words.py
+msgid "thickness, give a surface thickness, wall"
+msgstr "मोटाई, सरफ़ेस को मोटाई देना, दीवार"
+
+#: fission180/search_words.py
+msgid "thickness, k factor, bend radius, gauge"
+msgstr "मोटाई, k फ़ैक्टर, बेंड रेडियस, गेज"
+
+#: fission180/search_words.py
+msgid "tilted plane, slanted plane, workplane, work plane"
+msgstr "झुका हुआ प्लेन, तिरछा प्लेन, वर्कप्लेन, वर्क प्लेन"
+
+#: fission180/search_words.py
+msgid "topology optimization, lighter, light weight, generative, target mass, remove material"
+msgstr "टोपोलॉजी ऑप्टिमाइज़ेशन, हल्का, हल्का वज़न, जनरेटिव, टारगेट मास, मटीरियल घटाना"
+
+#: fission180/search_words.py
+msgid "topology optimization, promote mesh, shape optimization, result to body"
+msgstr "टोपोलॉजी ऑप्टिमाइज़ेशन, मेश प्रमोट करना, शेप ऑप्टिमाइज़ेशन, नतीजे से बॉडी"
+
+#: fission180/search_words.py
+msgid "translate, rotate, copy, duplicate, shift"
+msgstr "ट्रांसलेट, खिसकाना, घुमाना, कॉपी, डुप्लिकेट, सरकाना"
+
+#: fission180/search_words.py
+msgid "translate, rotate, turn, copy, duplicate, shift, position, place"
+msgstr "ट्रांसलेट, खिसकाना, घुमाना, कॉपी, डुप्लिकेट, सरकाना, पोज़ीशन, रखना"
+
+#: fission180/search_words.py
+msgid "tube, hose, hollow"
+msgstr "ट्यूब, होज़, नली, खोखला"
+
+#: fission180/search_words.py
+msgid "turn, spin, lathe, round part, ring, rotate a sketch"
+msgstr "घुमाना, चक्कर, लेथ, खराद, गोल पार्ट, रिंग, छल्ला, स्केच घुमाना"
+
+#: fission180/search_words.py
+msgid "unfold, flatten, unroll, laser, dxf, cut out"
+msgstr "अनफ़ोल्ड, सपाट करना, खोलना, लेज़र, dxf, कटआउट"
+
+#: fission180/search_words.py
+msgid "unhide, bring back, invisible, hidden"
+msgstr "फिर दिखाना, वापस लाना, अदृश्य, छिपा हुआ"
+
+#: fission180/search_words.py
+msgid "variables, equations, formula, fx, values, user parameter, expressions"
+msgstr "वेरिएबल, समीकरण, फ़ॉर्मूला, fx, मान, यूज़र पैरामीटर, एक्सप्रेशन"
+
+#: fission180/search_words.py
+msgid "variants, sizes, versions of a part"
+msgstr "वेरिएंट, साइज़, पार्ट के वर्शन"
+
+#: fission180/search_words.py
+msgid "wall, thickness, hollow"
+msgstr "दीवार, मोटाई, खोखला"
+
+#: fission180/search_words.py
+msgid "weight, mass, volume, area, density"
+msgstr "वज़न, मास, वॉल्यूम, एरिया, घनत्व"
+
+#: fission180/search_words.py
+msgid "which size is strong enough, compare variants, lightest, strength of every size"
+msgstr "कौन सा साइज़ काफ़ी मज़बूत है, वेरिएंट की तुलना, सबसे हल्का, हर साइज़ की मज़बूती"
+
+#: fission180/search_words.py
+msgid "zoom to all, see everything, centre the view, reset the view"
+msgstr "पूरा ज़ूम, सब देखना, व्यू बीच में लाना, व्यू रीसेट करना"
+
+#: fission180/shortcut_pins.py
+msgid "Pin to Shortcuts"
+msgstr "शॉर्टकट में पिन करें"
+
+#: fission180/shortcut_pins.py
+msgid "Unpin from Shortcuts"
+msgstr "शॉर्टकट से अनपिन करें"
+
+#: fission180/shortcuts_core.py
+msgid "One key, with Shift, Ctrl or Alt if you like (not {key})"
+msgstr "एक ही कुंजी, चाहें तो Shift, Ctrl या Alt के साथ ({key} नहीं)"
+
+#: fission180/shortcuts_core.py
+msgid "{key} is already the key of {commands}"
+msgstr "{key} पहले से इनकी कुंजी है: {commands}"
+
+#: fission180/workspace_switch.py
+msgid "Nothing more of the drawing to undo. The next step back is the design's (\"{step}\"): go to the design's tab to undo it."
+msgstr "ड्रॉइंग में पूर्ववत करने के लिए और कुछ नहीं है। इससे पिछला चरण डिज़ाइन का है (“{step}”): उसे पूर्ववत करने के लिए डिज़ाइन के टैब पर जाएँ।"
+
+#: fission180/workspace_switch.py
+msgid "Nothing more of this workspace to undo. The next step back is the design's (\"{step}\"): go to the Design workspace to undo it."
+msgstr "इस वर्कस्पेस में पूर्ववत करने के लिए और कुछ नहीं है। इससे पिछला चरण डिज़ाइन का है (“{step}”): उसे पूर्ववत करने के लिए डिज़ाइन वर्कस्पेस पर जाएँ।"

@@ -12,6 +12,7 @@ The dialog's side: HoleRow below, on bodies_row_ui.BodiesRow; the AI's: cut().""
 import FreeCAD as App
 
 from . import bodies, hole
+from .i18n import tr
 
 
 def tool(feature, reach=()):
@@ -23,7 +24,7 @@ def tool(feature, reach=()):
 
     sub = feature.AddSubShape
     if sub.isNull() or not sub.Solids:
-        raise hole.HoleError("The hole has no shape yet.")
+        raise hole.HoleError(tr("The hole has no shape yet."))
     solid = extrude_bodies._placed_tool(feature, sub)
     if not reach or feature.DepthType != "ThroughAll":
         return solid
@@ -164,7 +165,7 @@ def make_row(panel, form, field):
             """A click on a body with the row active; what to say ("" when it worked)."""
             home = hole.owner_body(panel.target) if panel.target is not None else None
             if home is not None and bodies.body_of(obj) is home:
-                return "The hole starts on %s, so it always cuts it." % home.Label
+                return tr("The hole starts on {body}, so it always cuts it.", body=home.Label)
             return self.picked(obj, "cut")
 
         def none_but_home(self):

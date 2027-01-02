@@ -18,7 +18,7 @@ TAG_PREFIX = "fission180-v"
 MAIN = "main"
 EXPERIMENTAL_VR = "experimental-vr"
 LINES = {
-    MAIN: {"prefix": TAG_PREFIX, "label": "Fission 180"},
+    MAIN: {"prefix": TAG_PREFIX, "label": "Fission 180"},  # no-tr
 }
 # Lines that ended. Their names stay readable, as SciForge's did after the rename (legacy.py):
 # their tags still parse and line_of still names their line, so the check of the main line
@@ -29,7 +29,7 @@ LINES = {
 RETIRED_LINES = {
     EXPERIMENTAL_VR: {
         "prefix": "fission180-exp-vr-v",
-        "label": "Experimental: VR",
+        "label": "Experimental: VR",  # no-tr (the log)
         "until": "0.1.0-beta.4.5.0",  # the first main-line version with VR in it
     },
 }

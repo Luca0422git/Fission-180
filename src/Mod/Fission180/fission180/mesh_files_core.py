@@ -17,6 +17,7 @@ from xml.etree import ElementTree
 import numpy as np
 
 from . import mesh_core as core
+from .i18n import tr
 
 MAX_FACETS = 30000000  # a plate of more than this is refused (memory), not tried
 DEEPEST = 32  # objects made of objects made of objects...
@@ -61,7 +62,7 @@ def _numbers(block, quick, tags, names):
         for tag in tags.findall(block):
             found = [w.search(tag) for w in wanted]
             if not all(found):
-                raise FileError("a point or triangle of the file is not complete")
+                raise FileError(tr("a point or triangle of the file is not complete"))
             rows.append(tuple(f.group(1) for f in found))
     return np.array(rows, dtype="S").reshape(-1, 3)
 
@@ -70,7 +71,7 @@ def _mesh_arrays(block):
     points = _numbers(block, _VERTEX, _VERTICES, (b"x", b"y", b"z")).astype(float)
     facets = _numbers(block, _TRIANGLE, _TRIANGLES, (b"v1", b"v2", b"v3")).astype(np.int64)
     if len(facets) and (facets.min() < 0 or facets.max() >= len(points)):
-        raise FileError("its triangles name points that are not in it")
+        raise FileError(tr("its triangles name points that are not in it"))
     return points, facets
 
 
@@ -159,7 +160,7 @@ def _main_model(archive):
         pass
     models = [n for n in names if n.lower().endswith(".model")]
     if not models:
-        raise FileError("it holds no 3D model")
+        raise FileError(tr("it holds no 3D model"))
     return "3D/3dmodel.model" if "3D/3dmodel.model" in models else models[0]
 
 
@@ -182,7 +183,7 @@ def read_3mf(path):
 
         def place(where, number, matrices, depth):
             if depth > DEEPEST:
-                raise FileError("its objects are made of each other without an end")
+                raise FileError(tr("its objects are made of each other without an end"))
             if number not in part(where).objects:
                 return
             meshes, components = part(where).objects[number]
@@ -199,7 +200,7 @@ def read_3mf(path):
                 size[0] += len(points)
                 size[1] += len(facets)
                 if size[1] > MAX_FACETS:
-                    raise FileError("it holds more than %d triangles" % MAX_FACETS)
+                    raise FileError(tr("it holds more than {count} triangles", count="%d" % (MAX_FACETS),))
             for child, file_, matrix in components:
                 inner = matrices if matrix is None else [matrix] + matrices
                 place(file_ or where, child, inner, depth + 1)
@@ -272,7 +273,7 @@ def write_3mf(path, objects, unit="millimeter"):
     core's base materials, which need no extension. The numbers have 9 digits: every 32-bit
     number comes back exactly (FreeCAD's writer keeps 6: a hundredth of a millimetre at 1 m)."""
     if unit not in UNITS_3MF:
-        raise ValueError("no unit of a 3MF: %s" % unit)
+        raise ValueError("no unit of a 3MF: %s" % unit)  # no-tr
     palette = []
     for thing in objects:
         for colour, opacity in thing.get("colours") or []:
@@ -306,7 +307,7 @@ def write_3mf(path, objects, unit="millimeter"):
                     % (
                         number,
                         _quoted(thing["name"]),
-                        ' pid="1" pindex="%d"' % colours[0] if colours else "",
+                        ' pid="1" pindex="%d"' % colours[0] if colours else "",  # no-tr
                     )
                 )
                 points = np.asarray(thing["points"], dtype=float)
@@ -361,7 +362,7 @@ def read_obj(path):
                 n = int(word.split(b"/", 1)[0])
                 n = n - 1 if n > 0 else len(points) + n
                 if not 0 <= n < len(points):
-                    raise FileError("its faces name points that are not in it")
+                    raise FileError(tr("its faces name points that are not in it"))
                 if not corners or corners[-1] != n:
                     corners.append(n)
             facets += cut_face(points, corners)
@@ -407,9 +408,9 @@ def cut_polygons(points, counts, corners):
     if not len(counts):
         return np.zeros((0, 3), dtype=np.int64)
     if counts.min() < 0 or counts.sum() != len(corners):
-        raise FileError("its faces do not add up to its list of corners")
+        raise FileError(tr("its faces do not add up to its list of corners"))
     if len(corners) and (corners.min() < 0 or corners.max() >= len(points)):
-        raise FileError("its faces name points that are not in it")
+        raise FileError(tr("its faces name points that are not in it"))
     start = np.concatenate([[0], np.cumsum(counts)[:-1]])
     order, found = [], []
     three = np.nonzero(counts == 3)[0]
@@ -461,7 +462,7 @@ def unit_named(metres):
     into that Unit Type (1 for a unit Insert Mesh has; another one becomes millimetres)."""
     metres = float(metres)
     if not 0 < metres < float("inf"):
-        raise FileError("it says its unit is %r metres long" % metres)
+        raise FileError(tr("it says its unit is {metres} metres long", metres="%r" % (metres),))
     for name, size in METRES.items():
         if abs(metres / size - 1.0) < 1e-6:
             return name, 1.0
@@ -498,7 +499,7 @@ def _ply_header(data):
     the numbers start)."""
     end = re.search(rb"(?:^|\n)end_header[ \t]*\r?\n", data[:1000000])
     if not data.startswith(b"ply") or end is None:
-        raise FileError("it is not a PLY file")
+        raise FileError(tr("it is not a PLY file"))
     order, elements = None, []
     for line in data[: end.start()].decode("latin-1").splitlines():
         words = line.split()
@@ -511,10 +512,10 @@ def _ply_header(data):
         elif words[:1] == ["property"] and elements and len(words) > 2:
             kinds = [_PLY_TYPES.get(w) for w in words[1:-1] if w != "list"]
             if None in kinds or len(kinds) != (2 if words[1] == "list" else 1):
-                raise FileError("its header names a kind of number that is not known")
+                raise FileError(tr("its header names a kind of number that is not known"))
             elements[-1][2].append((words[-1], kinds[-1], kinds[0] if words[1] == "list" else None))
     if order is None:
-        raise FileError("its header does not say how the numbers are written")
+        raise FileError(tr("its header does not say how the numbers are written"))
     return order, elements, end.end()
 
 
@@ -569,7 +570,7 @@ def read_ply(path):
         for name, count, properties in elements:
             names = [n for n, _t, _c in properties]
             if name == "vertex" and any(c for _n, _t, c in properties):
-                raise FileError("its points are written in a way that is not known")
+                raise FileError(tr("its points are written in a way that is not known"))
             if order == "ascii":
                 block = lines[line : line + count]
                 line += count
@@ -600,13 +601,13 @@ def read_ply(path):
                     points = np.column_stack([table[a].astype(float) for a in "xyz"])
                 at += count * row.itemsize
     except (ValueError, IndexError, KeyError) as exc:
-        raise FileError("it stops early or a number in it cannot be read") from exc
+        raise FileError(tr("it stops early or a number in it cannot be read")) from exc
     if points is None or not len(points):
-        raise FileError("it holds no points")
+        raise FileError(tr("it holds no points"))
     facets = []
     for block in rows:
         if len(block) and (block.min() < 0 or block.max() >= len(points)):
-            raise FileError("its faces name points that are not in it")
+            raise FileError(tr("its faces name points that are not in it"))
         if block.shape[1] == 3:
             facets.append(block)
         elif block.shape[1] > 3:
@@ -614,7 +615,7 @@ def read_ply(path):
                 facets.append(np.array(cut_face(points, face.tolist()), np.int64).reshape(-1, 3))
     if not facets:
         raise FileError(
-            "it holds only points, no triangles: make a mesh of them in the scanner's own "
-            "program first"
+            tr("it holds only points, no triangles: make a mesh of them in the scanner's own "
+            "program first")
         )
     return _welded(points, np.vstack(facets))

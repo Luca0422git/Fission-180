@@ -16,6 +16,7 @@ import FreeCAD as App
 
 from . import bodies, log, sheetmetal_bend as sb, sheetmetal_bend_core as core
 from . import merge_faces, sheetmetal_core as sheet_core, sheetmetal_since
+from .i18n import tr
 
 V = App.Vector
 TYPE = "PartDesign::FeaturePython"
@@ -56,7 +57,7 @@ def hem_shape(shape, edge_names, options, thickness, rule_radius, miter_gap, rul
     """The body's solid with hems on `edge_names`. `rule`: the body's, for the bend reliefs where
     the sheet goes on beside a hem (None: without). Raises sb.SheetMetalError."""
     if not edge_names:
-        raise sb.SheetMetalError("Pick one or more edges of the sheet to hem.")
+        raise sb.SheetMetalError(tr("Pick one or more edges of the sheet to hem."))
     values = dict(options)
     try:
         segs, inner = core.hem_segments(values, thickness, rule_radius)
@@ -71,7 +72,7 @@ def hem_shape(shape, edge_names, options, thickness, rule_radius, miter_gap, rul
         thickness,
         sheet_core.seam_gap(miter_gap) if options.get("miter", True) else None,
         bool(options.get("flip", False)),
-        "This hem",
+        tr("This hem"),
         rule,
     )
 
@@ -153,6 +154,7 @@ class HemFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkSub", "Edges", "The edges hemmed")
         if add("App::PropertyEnumeration", "HemType", "Flat, Open, Rolled, Teardrop, Rope, Double"):
             obj.HemType = TYPES
@@ -177,6 +179,7 @@ class HemFeature:
             obj.BendRadius = 1.0
         if add("App::PropertyBool", "Refine", "Merge faces that end up in one plane"):
             obj.Refine = True
+        # no-tr: end
         bodies.mark(obj, KIND)
 
     def onDocumentRestored(self, obj):
@@ -253,7 +256,7 @@ def options_of(obj):
 def build(obj):
     base = obj.BaseFeature
     if base is None or base.Shape.isNull() or not base.Shape.Solids:
-        raise sb.SheetMetalError("There is no sheet to hem before this step.")
+        raise sb.SheetMetalError(tr("There is no sheet to hem before this step."))
     body = bodies.body_of(obj)
     opts = options_of(obj)
     thickness, radius, _k, rule = sb.rule_values(

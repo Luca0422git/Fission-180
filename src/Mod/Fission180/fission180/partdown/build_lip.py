@@ -7,6 +7,7 @@ import Part
 from . import faces, values
 from .build_faces import FaceSteps
 from .making import Cannot, mark
+from ..i18n import tr
 
 CONVERTED = ("lip",)
 
@@ -51,7 +52,7 @@ class Lips(FaceSteps):
         """The strip of a flat face beside some others, raised or cut in: Fission's Lip. One step for each row of edges
         that hangs together: the first is the line's own, the others are marked .row2 and so on."""
         if abs(values.number(step["height"])) < 1e-9:
-            self.note(step, "its height is 0 now, so there is no step for it: when the height changes, import the file again.")
+            self.note(step, tr("its height is 0 now, so there is no step for it: when the height changes, import the file again."))
             return None
         shape = self._tip().Shape
         face_name, face, way = faces.one_flat(step["face"], self.traces, shape)
@@ -60,10 +61,10 @@ class Lips(FaceSteps):
         edges = [("Edge%d" % i, e) for i, e in enumerate(shape.Edges, start=1)
                  if any(e.isSame(o) for o in face.Edges) and any(e.isSame(o) for w in walls for o in w.Edges)]  # fmt: skip
         if not edges:
-            raise Cannot("the faces after along: do not meet that face.")
+            raise Cannot(tr("the faces after along: do not meet that face."))
         rows = rows_of(edges)
         if any(goes_round_a_corner(face, row) for row in rows):
-            self.note(step, "where it goes round a sharp corner, the strip has a square corner; the file does not say how it looks there.")
+            self.note(step, tr("where it goes round a sharp corner, the strip has a square corner; the file does not say how it looks there."))
         made = [self._one_lip(step, self._tip(), face_name, [name for name, _edge in rows[0]])]
         try:
             for number, row in enumerate(rows[1:], start=2):
@@ -92,7 +93,7 @@ class Lips(FaceSteps):
                      if same_edge(e, edge) and any(e.isSame(o) for o in now.Edges)]  # fmt: skip
             if len(names) == len(edges):
                 return "Face%d" % i, names
-        raise Cannot("two of its strips run into each other.")
+        raise Cannot(tr("two of its strips run into each other."))
 
     def _one_lip(self, step, tip, face, names):
         from .. import plastic_lip

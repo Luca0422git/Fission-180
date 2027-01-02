@@ -44,8 +44,9 @@ from . import log
 from . import vr_panels as vp
 from . import vr_home_core as core
 from .compat import QtWidgets
+from .i18n import tr
 
-NOTE_TEXT = "Type it on the keyboard"
+NOTE_TEXT = tr("Type it on the keyboard")
 HOME = "home"
 PAGE = "page"
 VIEW_3D = "Gui::View3DInventor"  # the tabs that are a design's 3D view: VR shows the design itself
@@ -237,7 +238,7 @@ class Screen:
         if self.panel is None:
             width, _height, _density = core.fit(widget.width(), widget.height(), core.HOME_PX_PER_M,
                                                 core.HOME_MAX_W, core.HOME_MAX_H)
-            self.panel = vp.MirrorPanel("VR %s screen" % kind, widget, width, ctx.room.overlay,
+            self.panel = vp.MirrorPanel("VR %s screen" % kind, widget, width, ctx.room.overlay,  # no-tr
                                         px_per_m=core.HOME_PX_PER_M, max_height=core.HOME_MAX_H,
                                         max_width=core.HOME_MAX_W, grab_every=core.GRAB_EVERY,
                                         tile_px=core.PIECE_PX)
@@ -374,7 +375,7 @@ class Screens:
         try:
             self.screen.update(ctx, now)
         except Exception as exc:
-            vp._warn_once("the %s screen" % (self.screen.kind or "big"), exc)
+            vp._warn_once("the %s screen" % (self.screen.kind or "big"), exc)  # no-tr
 
     def sticks(self, ctx, frame):
         """The left stick on the page in front (vr_panels.Layer, after the panels)."""
@@ -404,4 +405,4 @@ class Screens:
         try:
             self.screen.close()
         except Exception as exc:
-            vp._warn_once("closing the big screen", exc)
+            vp._warn_once("closing the big screen", exc)  # no-tr

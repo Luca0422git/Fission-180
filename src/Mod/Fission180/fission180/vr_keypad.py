@@ -108,8 +108,18 @@ PAGE_PROPERTY = "fission180_pad"
 NUMBERS, LETTERS = "123", "ABC"
 
 
+def fitting(font, text, width):
+    """The font, smaller when a key's word (in another language) is wider than the key."""
+    wide = QtGui.QFontMetricsF(font).horizontalAdvance(text)
+    if wide > width > 0:
+        font.setPixelSize(max(int(font.pixelSize() * width / wide), 1))
+    return font
+
+
 def _numeric(edit):
-    return isinstance(edit.validator(), (QtGui.QIntValidator, QtGui.QDoubleValidator))
+    validator = edit.validator()
+    validator = getattr(validator, "old", validator)  # (number_signs.Signs stands before it)
+    return isinstance(validator, (QtGui.QIntValidator, QtGui.QDoubleValidator))
 
 
 def _number_box(edit):
@@ -327,7 +337,7 @@ def _sketch_keys(field):
 
         sketch_mode.watch_field(field)
     except Exception as exc:
-        vp._warn_once("sketch field keys", exc)
+        vp._warn_once("sketch field keys", exc)  # no-tr
 
 
 def keyboard_layer(ctx):
@@ -426,7 +436,7 @@ class Layer:
         try:
             self._update(ctx)
         except Exception as exc:
-            vp._warn_once("number pad", exc)
+            vp._warn_once("number pad", exc)  # no-tr
 
     def _find(self, ctx):
         """(field, the widget its keys go to, mode) of the value field to type into now, or None:
@@ -503,7 +513,7 @@ class Layer:
         self._keyboard = keyboard_layer(ctx)
         width, height, self._keys = core.layout(formula=self._keyboard is not None)
         self.scale = core.fit_scale(core.ring_inner(vr_menus_core), width, height)
-        self.panel = vp.Panel("number pad", width * self.scale, height * self.scale, ctx.room.left,
+        self.panel = vp.Panel("number pad", width * self.scale, height * self.scale, ctx.room.left,  # no-tr
                               px_per_m=PX_PER_M / self.scale)
         self.panel.on_hover = self._hover
         self.panel.on_leave = self._leave
@@ -574,7 +584,7 @@ class Layer:
             key_font = painter.font()
             key_font.setPixelSize(int(kh * s * (0.34 if len(label) > 1 else 0.5)))
             key_font.setBold(label in (core.ENTER, core.NEXT))
-            painter.setFont(key_font)
+            painter.setFont(fitting(key_font, label, rect.width() - 4))
             painter.setPen(_colour("text"))
             painter.drawText(rect, QtCore.Qt.AlignCenter, label)
 
@@ -588,7 +598,7 @@ class Layer:
             if self.panel is not None:
                 self._paint()
         except Exception as exc:
-            vp._warn_once("number pad hover", exc)
+            vp._warn_once("number pad hover", exc)  # no-tr
 
     def _leave(self):
         self.lit = None
@@ -623,7 +633,7 @@ class Layer:
                 self.done_serial = vp.STATE.get("press_serial", 0)
             self._paint()
         except Exception as exc:
-            vp._warn_once("number pad key", exc)
+            vp._warn_once("number pad key", exc)  # no-tr
 
     def _release(self, button, x, y):
         self.down = None
@@ -646,7 +656,7 @@ class Layer:
         try:
             keyboard.take(field, self.target)
         except Exception as exc:
-            vp._warn_once("number pad: the keyboard", exc)
+            vp._warn_once("number pad: the keyboard", exc)  # no-tr
             return
         self.done = field  # (until the field is clicked again: the keyboard has it)
         self.done_serial = vp.STATE.get("press_serial", 0)
@@ -706,7 +716,7 @@ class Layer:
             if self.panel is not None:
                 self.panel.destroy()
         except Exception as exc:
-            vp._warn_once("closing the number pad", exc)
+            vp._warn_once("closing the number pad", exc)  # no-tr
         self.panel = None
         self.field = self.target = self.held = None
 

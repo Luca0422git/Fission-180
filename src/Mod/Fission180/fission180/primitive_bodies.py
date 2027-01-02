@@ -33,6 +33,7 @@ import FreeCAD as App
 from . import bodies, coil_touch, extrude_bodies, stood
 from . import extrude_bodies_core as core
 from .extrude import ExtrudeError, owner_body
+from .i18n import tr
 
 KEY = "bodies"  # in the step's JSON: the names of the bodies it acts on
 OPERATIONS = ("join", "cut", "intersect")
@@ -109,7 +110,7 @@ def lead_tool(lead):
     proxy = getattr(lead, "Proxy", None)
     local = proxy.tool(lead) if hasattr(proxy, "tool") else None
     if local is None or local.isNull() or not local.Solids:
-        raise ExtrudeError("%s has no solid to act on other bodies with." % lead.Label)
+        raise ExtrudeError(tr("{step} has no solid to act on other bodies with.", step=lead.Label))
     out = bodies.baked(local)
     body = owner_body(lead)
     place = stood.place_of(body) if body is not None else App.Placement()
@@ -128,10 +129,10 @@ class PrimitiveFollower(extrude_bodies.ExtrudeFollower):
     def _build(self, obj):
         base = obj.BaseFeature
         body = owner_body(obj)
-        label = body.Label if body is not None else "this body"
+        label = body.Label if body is not None else tr("this body")
         extrude_bodies._set_used_up(obj, False)
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
-            raise ExtrudeError("%s has no solid here for the step to act on." % label)
+            raise ExtrudeError(tr("{body} has no solid here for the step to act on.", body=label))
         lead = extrude_bodies.lead_of(obj)
         if (
             lead is None
@@ -164,8 +165,7 @@ class PrimitiveFollower(extrude_bodies.ExtrudeFollower):
         if not solids:
             if obj.Operation == "Intersect":
                 raise ExtrudeError(
-                    "%s does not overlap %s, so Intersect would leave nothing of it."
-                    % (label, what)
+                    tr("{body} does not overlap {step}, so Intersect would leave nothing of it.", body=label, step=what)
                 )
             # The cut takes all of the body: it is used up (hidden, back when the step is
             # undone, suppressed or rolled back), as an extrude's cut does.
@@ -176,7 +176,7 @@ class PrimitiveFollower(extrude_bodies.ExtrudeFollower):
         shape = bodies.as_result(solids, refine=bool(obj.Refine))
         note = ""
         if abs(shape.Volume - before.Volume) < 1e-9 and obj.Operation == "Cut":
-            note = "%s no longer reaches %s; it stays as it was." % (what, label)
+            note = tr("{step} no longer reaches {body}; it stays as it was.", step=what, body=label)
         extrude_bodies._set_note(obj, note)
         if since is not None:
             shape = bodies.moved_by(shape, since.inverse())
@@ -282,7 +282,7 @@ def relabel(lead):
     """The followers' names after their step's ("Box1 (Body2)", "Box1 (merge)")."""
     for obj in followers_of(lead):
         if extrude_bodies.is_merge(obj):
-            label = "%s (merge)" % lead.Label
+            label = "%s (merge)" % lead.Label  # no-tr
         else:
             body = owner_body(obj)
             label = "%s (%s)" % (lead.Label, body.Label if body is not None else "?")

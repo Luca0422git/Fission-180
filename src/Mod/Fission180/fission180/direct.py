@@ -27,6 +27,7 @@ import FreeCAD as App
 
 from . import bodies, direct_core as core, log, warn
 from . import transactions
+from .i18n import tr
 
 SETTINGS = "Fission180Design"
 ROLE = "Fission180Role"
@@ -744,7 +745,7 @@ def _tid(transaction):
         return None
 
 
-def bake_step(doc, title="Apply Without History"):
+def bake_step(doc, title="Apply Without History"):  # no-tr
     """Bake what is pending as an undo step of its own (a change made by a FreeCAD command
     in a design without history). Returns True when something was baked."""
     if not pending(doc):
@@ -793,7 +794,7 @@ def history_off(doc):
     if is_direct(doc):
         return False
     if session(doc) is not None:
-        raise DirectError("Finish the base feature first (Finish Base Feature).")
+        raise DirectError(tr("Finish the base feature first (Finish Base Feature)."))
     if not doc.UndoMode:
         doc.UndoMode = 1
     doc.openTransaction(timeline_ops.transaction_title(core.CAPTURE_OFF))
@@ -817,7 +818,7 @@ def history_off(doc):
 
 def _count(doc):
     n = len(bodies.list_bodies(doc))
-    return n, "y" if n == 1 else "ies"
+    return n, "y" if n == 1 else "ies"  # no-tr
 
 
 def _drop_suppressed_leftovers(doc):
@@ -897,11 +898,11 @@ def start_base_feature(doc):
     body, never the single steps). Nothing is added to the document yet."""
     if is_direct(doc):
         raise DirectError(
-            "This design does not capture history: every change is already direct. "
-            "Turn on Capture Design History to use base features."
+            tr("This design does not capture history: every change is already direct. "
+            "Turn on Capture Design History to use base features.")
         )
     if session(doc) is not None:
-        raise DirectError("A base feature is open: finish it first (Finish Base Feature).")
+        raise DirectError(tr("A base feature is open: finish it first (Finish Base Feature)."))
     s = Session(doc, core.next_base_id(_base_ids(doc)))
     SESSIONS[doc.Name] = s
     log("base feature %s started" % s.base_id)
@@ -917,9 +918,9 @@ def edit_base_feature(step):
 
     doc = step.Document
     if is_direct(doc):
-        raise DirectError("This design does not capture history: edit the bodies directly.")
+        raise DirectError(tr("This design does not capture history: edit the bodies directly."))
     if session(doc) is not None:
-        raise DirectError("A base feature is open: finish it first (Finish Base Feature).")
+        raise DirectError(tr("A base feature is open: finish it first (Finish Base Feature)."))
     members = members_of(step)
     tl = ops.timeline(doc, deps=False)
     saved = (tl.at_end, tcore.active_count(tl), tl.before)
@@ -951,7 +952,7 @@ def finish_base_feature(doc):
         return None
     try:
         if pending(doc) and not doc.HasPendingTransaction:
-            bake_step(doc, "Finish Base Feature")
+            bake_step(doc, "Finish Base Feature")  # no-tr
     finally:
         SESSIONS.pop(doc.Name, None)
     if s.editing and s.saved:

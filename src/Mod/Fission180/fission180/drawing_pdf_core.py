@@ -29,8 +29,10 @@ line is. Five things are added afterwards, without touching how anything looks:
   their recognised text) placed over the drawn text, on the same layer, with osifont
   embedded as a subset (drawing_pdf_font.py). Text Qt already printed as text (dimensions,
   notes, balloons, captions) is found by reading the page and is not added twice there. A
-  text with a character osifont lacks (′ ″, Chinese...) also carries its ActualText, so
-  search and copy find all of it.
+  text with a character osifont lacks (′ ″, Chinese, Arabic...) is written with letters of its
+  own that have no outlines (drawing_pdf_font.DrawnLetters), each where it is drawn; without a
+  font for it, it carries its ActualText: search and copy find all of it. Hindi that Qt printed
+  as text has its vowels in the order they are drawn: it gets its ActualText too (say_notes).
 * Links: a URL (https://..., www....) or mailto: in any text becomes a clickable link.
 * Metadata: title, author, subject and keywords from the drawing's title block,
   Fission 180 as the creating tool, in the document information and its XMP twin.
@@ -50,18 +52,19 @@ import re
 import zlib
 
 from . import drawing_pdf_objects as po
+from .drawing_pdf_font import DrawnLetters
 from .drawing_pdf_objects import Name, Ref, String
 
 MM = 72.0 / 25.4  # PDF points per millimetre
 
 # (key, the name a PDF viewer shows), in the order of the viewer's layer list
 LAYERS = (
-    ("visible", "Visible Edges"),
-    ("hidden", "Hidden Edges"),
-    ("centre", "Centerlines and Center Marks"),
-    ("hatching", "Hatching and Section Lines"),
-    ("annotations", "Dimensions and Annotations"),
-    ("border", "Border and Title Block"),
+    ("visible", "Visible Edges"),  # no-tr
+    ("hidden", "Hidden Edges"),  # no-tr
+    ("centre", "Centerlines and Center Marks"),  # no-tr
+    ("hatching", "Hatching and Section Lines"),  # no-tr
+    ("annotations", "Dimensions and Annotations"),  # no-tr
+    ("border", "Border and Title Block"),  # no-tr
 )
 LAYER_NAMES = dict(LAYERS)
 
@@ -190,7 +193,7 @@ def layer_content(content, codes, hidden_widths=None, layers=True, cosmetic=None
     cosmetic = cosmetic or {}
     ops = po.operations(content) if ops is None else ops
     if layers and any(op.op in (b"BMC", b"BDC", b"EMC") for op in ops):
-        raise LayerError("the page already has marked content")
+        raise LayerError("the page already has marked content")  # no-tr
     n = len(ops)
     cat = [None] * n
     drop = [False] * n
@@ -302,7 +305,7 @@ def layer_content(content, codes, hidden_widths=None, layers=True, cosmetic=None
         elif o in FILL_COLOUR_OPS:
             fill = _fill_of(op, fill)
     if text_start is not None:
-        raise LayerError("a text object has no end")
+        raise LayerError("a text object has no end")  # no-tr
 
     out = []
     used = set()
@@ -568,7 +571,7 @@ def page_content(doc, page_num):
             continue
         data = doc.stream_data(ref.num)
         if data is None:
-            raise LayerError("the page's content uses a filter that cannot be read")
+            raise LayerError("the page's content uses a filter that cannot be read")  # no-tr
         parts.append(data)
     return b"\n".join(parts)
 
@@ -629,11 +632,12 @@ def sheet_point(x_mm, y_mm, sheet_mm, media):
     return x_mm * MM, media[3] - (sheet_mm[1] - y_mm) * MM
 
 
-def overlay(texts, font, sheet_mm, media):
+def overlay(texts, font, sheet_mm, media, blank=None):
     """Content bytes for invisible text over drawn text, and the links in it: `texts` is
     [{"text", "x", "y", "size", "anchor", "width", "angle", "layer"}] in page mm (x, y the
-    anchor point on the baseline, size the font size, width the drawn width when known).
-    Returns (content, [(rect, uri, layer)], layers used)."""
+    anchor point on the baseline, size the font size, width the drawn width when known), and
+    "letters" (sheet_letters.Shape.letters) where `font` lacks some: they go into `blank`, the
+    DrawnLetters without outlines. Returns (content, [(rect, uri, layer)], layers used)."""
     import math
 
     out = [b"q"]
@@ -649,7 +653,14 @@ def overlay(texts, font, sheet_mm, media):
             x, y = sheet_point(float(item["x"]), float(item["y"]), sheet_mm, media)
         except (KeyError, TypeError, ValueError):
             continue
-        natural = font.width(text) / 1000.0 * size
+        letters = item.get("letters") if blank is not None else None
+
+        def wide(count, letters=letters, text=text):
+            if letters:
+                return sum(one.wide for one in letters) * count / max(len(text), 1)
+            return font.width(text[:count])
+
+        natural = wide(len(text)) / 1000.0 * size
         drawn = item.get("width")
         target = float(drawn) * MM if isinstance(drawn, (int, float)) and drawn > 0 else natural
         scale = 100.0
@@ -670,24 +681,25 @@ def overlay(texts, font, sheet_mm, media):
             open_layer = layer or None
         # a character the font lacks is drawn as .notdef, which has no text: the whole
         # text is then given as ActualText, so search and copy still find all of it
-        spoken = not getattr(font, "covers", lambda _t: True)(text)
+        spoken = not letters and not getattr(font, "covers", lambda _t: True)(text)
         if spoken:
             out.append(b"/Span << /ActualText " + po.serialize(po.text_string(text)) + b" >> BDC")
         out.append(b"BT")
         out.append(b"3 Tr")
-        out.append(b"/SFText " + po.serialize(round(size, 4)) + b" Tf")
+        if not letters:
+            out.append(b"/SFText " + po.serialize(round(size, 4)) + b" Tf")
         if abs(scale - 100.0) > 0.01:
             out.append(po.serialize(round(scale, 3)) + b" Tz")
         matrix = [ca, sa, -sa, ca, ox, oy]
         out.append(b" ".join(po.serialize(round(v, 4)) for v in matrix) + b" Tm")
-        out.append(po.serialize(font.encode(text)) + b" Tj")
+        out.append(blank.show(letters, size) if letters else po.serialize(font.encode(text)) + b" Tj")
         out.append(b"ET")
         if spoken:
             out.append(b"EMC")
         for start, end, uri in find_links(text):
             k = scale / 100.0 * size / 1000.0
-            a = font.width(text[:start]) * k
-            b = font.width(text[:end]) * k
+            a = wide(start) * k
+            b = wide(end) * k
             corners = [
                 (ox + u * ca - v * sa, oy + u * sa + v * ca)
                 for u in (a, b)
@@ -704,6 +716,53 @@ def overlay(texts, font, sheet_mm, media):
         out.append(b"EMC")
     out.append(b"Q")
     return b"\n".join(out) + b"\n", links, used
+
+
+HINDI = re.compile("[\u0900-\u097f\u200c\u200d]+(?:\\s+[\u0900-\u097f\u200c\u200d]+)*")
+
+
+def say_notes(content, doc, page_num, notes):
+    """The page's content with an ActualText round the Hindi Qt printed as text: a glyph of it
+    says what it stands for, but the glyphs are in the order they are drawn ("\u093f" before its
+    letter) and a joined one says nothing. `notes`: the texts of the sheet's notes. A printed
+    piece is the one it shares most letters with; none: it stays as it is."""
+    from collections import Counter
+
+    wanted = [m.group() for note in notes for m in HINDI.finditer(note)]
+    if not wanted:
+        return content
+    counted = [(text, Counter(_norm(text))) for text in dict.fromkeys(wanted)]
+    resources = doc.get(doc.objects[page_num].get(b"Resources")) or {}
+    fonts, infos = doc.get(resources.get(b"Font")) or {}, {}
+    out, last, start, font, said = [], 0, None, None, ""
+    for op in po.operations(content):
+        if op.op == b"BT":
+            start, said = op.start, ""
+        elif start is None:
+            continue
+        elif op.op == b"Tf" and len(op.args) == 2:
+            key = bytes(op.args[0])
+            if key not in infos:
+                infos[key] = _FontInfo(doc, fonts.get(key))
+            font = infos[key]
+        elif op.op in (b"Tj", b"TJ") and font is not None and op.args:
+            parts = op.args[0] if isinstance(op.args[0], list) else [op.args[0]]
+            for part in parts:
+                if isinstance(part, bytes):
+                    said += "".join(font.char(code) for code in font.codes(bytes(part)))
+        elif op.op == b"ET":
+            if HINDI.search(said):
+                mine = Counter(_norm(said))
+                most = lambda one: sum((one[1] & mine).values()) / max(sum(one[1].values()), sum(mine.values()))  # noqa: E731
+                best = max(counted, key=most)
+                if most(best) > 0.5:
+                    out.append(content[last:start])
+                    spoken = po.serialize(po.text_string(best[0]))
+                    out.append(b"/Span << /ActualText " + spoken + b" >> BDC\n" + content[start : op.stop] + b"\nEMC")
+                    last = op.stop
+            start = None
+    out.append(content[last:])
+    return b"".join(out)
 
 
 # ------------------------------------------------------------------ metadata
@@ -837,13 +896,14 @@ def enhance(data, sheets, meta, font=None):
     doc = po.read(data)
     root = doc.get(doc.trailer.get(b"Root"))
     if not isinstance(root, dict):
-        raise po.PdfError("This PDF has no catalogue.")
+        raise po.PdfError("This PDF has no catalogue.")  # no-tr
     pages = doc.pages()
     kept, pdfa, pdfx = _identity_of(doc, root)
     # PDF/A-1 forbids layers, PDF/X before X-4 too; both want every font embedded and
     # PDF/X wants no annotations on the printed area (so no links there)
     layers_allowed = not pdfa and (not pdfx or bool(re.match(r"PDF/X-[4-9]", pdfx)))
     archival = bool(pdfa or pdfx)
+    blank = DrawnLetters("SFLetters", drawn=False)
     if archival and not getattr(font, "embedded", False):
         font = None  # Helvetica is not embedded: no added text
     report = {"pages": [], "pdfa": bool(pdfa), "pdfx": pdfx or ""}
@@ -880,28 +940,32 @@ def enhance(data, sheets, meta, font=None):
                 )
                 entry["markers"] = len(found)
                 if not layers_allowed:
-                    entry["note"] = "%s: no layers" % ("PDF/A-%s" % pdfa if pdfa else pdfx)
+                    entry["note"] = "%s: no layers" % ("PDF/A-%s" % pdfa if pdfa else pdfx)  # no-tr
                 elif codes and not found:
                     # no marker printed: the layers would all be wrong
                     new, used = content, set()
-                    entry["note"] = "no markers were printed: no layers"
+                    entry["note"] = "no markers were printed: no layers"  # no-tr
             except (LayerError, po.PdfError) as exc:
                 new, used = content, set()
-                entry["note"] = "no layers: %s" % exc
+                entry["note"] = "no layers: %s" % exc  # no-tr
         links = []
         runs = []
         if pdfx:
-            entry["note"] = (entry["note"] + "; " if entry["note"] else "") + "no links (PDF/X)"
+            entry["note"] = (entry["note"] + "; " if entry["note"] else "") + "no links (PDF/X)"  # no-tr
         try:
             runs = text_runs(doc, num, content, ops)
         except (po.PdfError, LayerError, KeyError, TypeError, ValueError) as exc:
-            entry["note"] = (entry["note"] + "; " if entry["note"] else "") + "text: %s" % exc
+            entry["note"] = (entry["note"] + "; " if entry["note"] else "") + "text: %s" % exc  # no-tr
         printed = [(_norm(r["text"]), _union(r["boxes"])) for r in runs]
         for run in runs:
             for start, end, uri in find_links(run["text"]):
                 rect = _union(run["boxes"][start:end])
                 if rect:
                     links.append((rect, uri, "annotations" if used else ""))
+        try:
+            new = say_notes(new, doc, num, (info or {}).get("notes") or [])
+        except (po.PdfError, KeyError, TypeError, ValueError) as exc:
+            entry["note"] = (entry["note"] + "; " if entry["note"] else "") + "notes: %s" % exc  # no-tr
         added = []
         size = (info or {}).get("size")
         if font is not None and size:
@@ -918,7 +982,7 @@ def enhance(data, sheets, meta, font=None):
                     item["layer"] = ""
                 added.append(item)
         if added:
-            extra, extra_links, extra_used = overlay(added, font, size, media)
+            extra, extra_links, extra_used = overlay(added, font, size, media, blank)
             # the page's own drawing leaves its transformation behind (Qt's first cm
             # is outside any q/Q): the added text starts from the page's own
             new = b"q\n" + new + b"Q\n" + extra
@@ -940,6 +1004,7 @@ def enhance(data, sheets, meta, font=None):
     font_ref = None
     if font is not None and any(p and p[4] for p in page_plans):
         font_ref = font.objects(doc)
+    blank_refs = blank.objects(doc)
     for plan in page_plans:
         if plan is None:
             continue
@@ -957,6 +1022,7 @@ def enhance(data, sheets, meta, font=None):
         if has_text and font_ref is not None:
             fonts = dict(doc.get(resources.get(b"Font")) or {})
             fonts[b"SFText"] = font_ref
+            fonts.update(blank_refs)
             resources[b"Font"] = fonts
         page[b"Resources"] = resources
         annots = list(doc.get(page.get(b"Annots")) or [])
@@ -988,7 +1054,7 @@ def enhance(data, sheets, meta, font=None):
         root[b"OCProperties"] = {
             b"OCGs": order,
             b"D": {
-                b"Name": po.text_string("Fission 180 drawing layers"),
+                b"Name": po.text_string("Fission 180 drawing layers"),  # no-tr
                 b"Order": order,
                 b"ON": list(order),
                 b"OFF": [],

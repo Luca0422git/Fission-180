@@ -27,6 +27,7 @@ import FreeCAD as App
 from . import appearance, bodies, os_files, render, render_ahead, warn
 from . import render_core as core
 from . import render_images as images
+from .i18n import tr
 
 # the first pictures: (how many times smaller, light paths, the size of the light's map)
 ROUGH = ((3, 8, 512), (2, 8, 1024))
@@ -99,7 +100,7 @@ class _Work(render.Job):
             finally:
                 self.seconds = time.monotonic() - began
 
-        self._worker = threading.Thread(target=run, name="Fission 180 live render", daemon=True)
+        self._worker = threading.Thread(target=run, name="Fission 180 live render", daemon=True)  # no-tr
         self._worker.start()
         return self
 
@@ -283,7 +284,7 @@ class Live:
         except OSError as exc:
             self._fail(os_files.problem(exc))
         except Exception as exc:
-            self._fail("The picture could not be made (%s)." % exc)
+            self._fail(tr("The picture could not be made ({error}).", error=str(exc)))
         return False
 
     def _turn(self):
@@ -338,7 +339,7 @@ class Live:
             box = render.box_of(shown)
             if box is None:
                 self._stale, self._order = False, []  # (what is shown again is a change)
-                raise core.RenderError("There is nothing to render: no body of the design is visible.")
+                raise core.RenderError(tr("There is nothing to render: no body of the design is visible."))
             self._box = box
             tolerance = self._tolerance(core.Scene(*box))
             self._waiting, self._changed = [], False
@@ -375,8 +376,8 @@ class Live:
             self._not_ahead()
             if sum(p[2].triangles for p in self._parts.values()) > render.MAX_TRIANGLES:
                 raise core.RenderError(
-                    "The visible bodies have more than %d million triangles: hide some, or reduce "
-                    "the mesh bodies (MESH > Reduce)." % (render.MAX_TRIANGLES // 1000000)
+                    tr("The visible bodies have more than {count} million triangles: hide some, or reduce "
+                    "the mesh bodies (MESH > Reduce).", count="%d" % ((render.MAX_TRIANGLES // 1000000,)))
                 )
             if self._changed:
                 self._written = None

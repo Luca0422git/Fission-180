@@ -13,13 +13,14 @@ import math
 
 from . import shape_id
 from . import simulation_primitives_core as pcore
+from .i18n import tr
 
-SHAPES = (("box", "Box"), ("cylinder", "Cylinder"), ("sphere", "Sphere"))
-AXES = (("auto", "Best fit"), ("x", "X"), ("y", "Y"), ("z", "Z"))
+SHAPES = (("box", tr("Box")), ("cylinder", tr("Cylinder")), ("sphere", tr("Sphere")))
+AXES = (("auto", tr("Best fit")), ("x", "X"), ("y", "Y"), ("z", "Z"))
 SIZES = {
-    "box": ("Length (X)", "Width (Y)", "Height (Z)"),
-    "cylinder": ("Diameter", "Height"),
-    "sphere": ("Diameter",),
+    "box": (tr("Length (X)"), tr("Width (Y)"), tr("Height (Z)")),
+    "cylinder": (tr("Diameter"), tr("Height")),
+    "sphere": (tr("Diameter"),),
 }
 MIN_SIZE = 1e-3  # mm
 _FITS = {}  # {key: fit} the last ones
@@ -119,5 +120,17 @@ def solid(shapes, row):
 
 def describe(labels, row):
     first = labels[0] if labels else "?"
-    more = "" if len(labels) < 2 else " and %d more" % (len(labels) - 1)
-    return "%s%s as a %s" % (first, more, dict(SHAPES)[row["shape"]].lower())
+    more = len(labels) - 1
+    if row["shape"] == "box":
+        return tr("{body} as a box", body=first) if more < 1 else tr("{body} and {count} more as a box", body=first, count=more)
+    if row["shape"] == "cylinder":
+        return (
+            tr("{body} as a cylinder", body=first)
+            if more < 1
+            else tr("{body} and {count} more as a cylinder", body=first, count=more)
+        )
+    return (
+        tr("{body} as a sphere", body=first)
+        if more < 1
+        else tr("{body} and {count} more as a sphere", body=first, count=more)
+    )

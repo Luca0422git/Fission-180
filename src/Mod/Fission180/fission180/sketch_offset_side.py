@@ -20,15 +20,16 @@ import FreeCAD as App
 from . import sketch_geometry, sketch_helpers
 from . import sketch_offset_build as build
 from . import sketch_offset_core as core
+from .i18n import tr
 
 NEAR = 1e-5  # mm: an offset curve this near to where the offset has it has not been changed
 ALONE = -2000  # FreeCAD's "no second curve"
 
-CHANGED = (
+CHANGED = tr(
     "This offset was changed after it was made, so it cannot change sides here. Delete it and "
     "offset the curves again on the other side."
 )
-HELD = (
+HELD = tr(
     "Other dimensions or constraints hold this offset on its side. Take them out first, or "
     "delete the offset and offset the curves again on the other side."
 )
@@ -140,8 +141,10 @@ class OtherSide:
         doc = self.sketch.Document
         step = value_limits.step_for()
         most = core.largest_step([chain], curves, [side], self.size, step)
-        said = "%s does not fit on the other side" % _length(self.size, doc)
-        return "%s: at most %s does." % (said, _length(most, doc)) if most else "%s." % said
+        if most:
+            return tr("{length} does not fit on the other side: at most {most} does.",
+                      length=_length(self.size, doc), most=_length(most, doc))
+        return tr("{length} does not fit on the other side.", length=_length(self.size, doc))
 
     def place(self):
         """The offset's curves and its square lines go where they will be. Nothing is solved:
@@ -158,10 +161,8 @@ class OtherSide:
         )
 
     def said(self):
-        return (
-            "The offset is on the other side now, %s away. Its dimension shows the size, without a "
-            "sign." % _length(self.size, self.sketch.Document)
-        )
+        return tr("The offset is on the other side now, {length} away. Its dimension shows the size, without a sign.",
+                  length=_length(self.size, self.sketch.Document))
 
 
 def _length(mm, doc):

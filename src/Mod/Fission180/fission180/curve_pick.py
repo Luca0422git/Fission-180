@@ -27,6 +27,7 @@ from .taskui import BoxCarrier
 from .neon_scene_core import Live
 from .number_box import NumberBox
 from . import typed_number
+from .i18n import tr
 
 EXACT_PIXELS = 1.5  # this close to a line is right on it (line_meant)
 
@@ -48,7 +49,7 @@ def safe(prefix):
             except Exception as exc:
                 warn("%s: %s" % (prefix, exc))
                 try:
-                    self.message.setText("⚠ %s" % exc)
+                    self.message.setText("⚠ " + str(exc))
                 except Exception:
                     pass
             return None
@@ -532,6 +533,8 @@ class RatioBox(NumberBox):
     formulas=True: a parameter or a formula can be typed too ("share", "share / 2"); the
     dialog reads it through RatioField and preview.FormulaInput."""
 
+    formulas = False  # (the box reads its first number while it is made, before __init__ has gone on)
+
     def __init__(self, value=1.0, parent=None, formulas=False):
         super().__init__(parent)
         self.formulas = formulas
@@ -539,7 +542,6 @@ class RatioBox(NumberBox):
         self.setRange(0.0, 1.0)
         self.setSingleStep(0.05)
         self.setKeyboardTracking(False)
-        self.setLocale(QtCore.QLocale.c())
         self.setValue(float(value))
 
     def _finished(self):
@@ -557,7 +559,7 @@ class RatioBox(NumberBox):
             # "2", "-1": typed as it is and refused with the reason (RatioField.refuses). The
             # box let only some of the keys through ("5 mm" came out as "mm", "-1" as "-").
             return (QtGui.QValidator.Intermediate, text, pos)
-        return QtWidgets.QDoubleSpinBox.validate(self, text.replace(",", "."), pos)
+        return QtWidgets.QDoubleSpinBox.validate(self, typed_number.western(text).replace(",", "."), pos)
 
     def _outside(self, text):
         if text.strip() == "-":
@@ -590,15 +592,14 @@ class RatioField:
         if self.widget.minimum() <= value <= self.widget.maximum():
             return ""
         return (
-            "The distance is a share of the path: type a number from %g to 1 (1 is all of it)."
-            % self.widget.minimum()
+            tr("The distance is a share of the path: type a number from {least} to 1 (1 is all of it).", least="%g" % self.widget.minimum())
         )
 
     def parse(self, text):
         try:
             return typed_number.plain(text)
         except ValueError:
-            raise ValueError("'%s' is not a value. Type a number from 0 to 1." % text)
+            raise ValueError(tr("'{typed}' is not a value. Type a number from 0 to 1.", typed=text))
 
     def value(self):
         return self.widget.value()

@@ -26,6 +26,7 @@ import math
 from . import kernel_offset
 from . import flat_faces, merge_faces, seam_edges
 from . import presspull_freeform, shape_id
+from .i18n import tr, trn
 
 TOL = 1e-6
 
@@ -64,10 +65,10 @@ def slab(face, distance):
         raise
     except Exception as exc:
         raise PressPullError(
-            "This face cannot be offset by %g mm (%s). Try a smaller distance." % (distance, exc)
+            tr("This face cannot be offset by {distance} mm ({error}). Try a smaller distance.", distance="%g" % (distance,), error=str(exc))
         )
     if solid.isNull() or solid.Volume < TOL:
-        raise PressPullError("Offsetting this face by %g mm gives no material." % distance)
+        raise PressPullError(tr("Offsetting this face by {distance} mm gives no material.", distance="%g" % (distance),))
     return solid
 
 
@@ -88,8 +89,8 @@ def _cylinder_slab(face, distance):
     new_radius = radius + distance if outward_grows else radius - distance
     if new_radius <= TOL:
         raise PressPullError(
-            "Pushing this round face by %g mm would shrink its radius (%g mm) to nothing. "
-            "Use a distance smaller than the radius." % (distance, radius)
+            tr("Pushing this round face by {distance} mm would shrink its radius ({radius} mm) to nothing. "
+            "Use a distance smaller than the radius.", distance="%g" % (distance,), radius="%g" % (radius,))
         )
     r_in, r_out = sorted((radius, new_radius))
     start = face.valueAt(u0, vm)
@@ -143,8 +144,8 @@ def _sphere_slab(face, distance):
     new_radius = radius + distance if outward_grows else radius - distance
     if new_radius <= TOL:
         raise PressPullError(
-            "Pushing this ball by %g mm would shrink its radius (%g mm) to nothing. "
-            "Use a distance smaller than the radius." % (distance, radius)
+            tr("Pushing this ball by {distance} mm would shrink its radius ({radius} mm) to nothing. "
+            "Use a distance smaller than the radius.", distance="%g" % (distance,), radius="%g" % (radius,))
         )
     r_in, r_out = sorted((radius, new_radius))
     return Part.makeSphere(r_out, center).cut(Part.makeSphere(r_in, center))
@@ -196,8 +197,9 @@ def _torus_slab(face, distance):
     new_minor = minor + distance if outward_grows else minor - distance
     if new_minor <= TOL or new_minor >= surf.MajorRadius:
         raise PressPullError(
-            "Moving this ring by %g mm would make its tube %s. Use a smaller distance."
-            % (distance, "vanish" if new_minor <= TOL else "fill its hole")
+            tr("Moving this ring by {distance} mm would make its tube vanish. Use a smaller distance.", distance="%g" % (distance,))
+            if new_minor <= TOL
+            else tr("Moving this ring by {distance} mm would make its tube fill its hole. Use a smaller distance.", distance="%g" % (distance,))
         )
     r_in, r_out = sorted((minor, new_minor))
     outer = Part.makeTorus(surf.MajorRadius, r_out, surf.Center, axis)
@@ -305,9 +307,9 @@ def _press_pull(base, faces, distance, refine=True, report=None, pieces=None):
     note when the neighbours could not be extended (the step then stays). `pieces`, a list,
     gets the material added or taken away (the slabs fused into one solid)."""
     if not faces:
-        raise PressPullError("Select one or more faces to push or pull.")
+        raise PressPullError(tr("Select one or more faces to push or pull."))
     if not math.isfinite(distance):  # (OpenCASCADE never came back from "not a number")
-        raise PressPullError("The distance is not a number.")
+        raise PressPullError(tr("The distance is not a number."))
     if abs(distance) < TOL:
         out = base.copy()
         place = out.Placement
@@ -439,12 +441,9 @@ def _face_gone(base, faces, distance, gone, refine, pieces):
     except Exception:
         pass
     raise PressPullError(
-        "Moved by %.4g mm, nothing is left of %s: the faces next to %s meet. Use a smaller "
-        "distance." % (
-            math.copysign(gone.reach, distance),
-            "this face" if len(faces) == 1 else "these faces",
-            "it" if len(faces) == 1 else "them",
-        )
+        trn("Moved by {reach} mm, nothing is left of this face: the faces next to it meet. Use a smaller "
+        "distance.", "Moved by {reach} mm, nothing is left of these faces: the faces next to them meet. Use a smaller "
+        "distance.", len(faces), reach="%.4g" % (math.copysign(gone.reach, distance),))
     )
 
 
@@ -471,9 +470,8 @@ def check_through(base, faces, distance):
         depth = max((p.x - x) * n.x + (p.y - y) * n.y + (p.z - z) * n.z for x, y, z in corners)
         if -distance >= depth - 1e-7:
             raise PressPullError(
-                "Pushing this face in by %g mm goes through the whole part: it is %.4g mm deep "
-                "behind the face. Use a smaller distance, between -%.4g and 0."
-                % (-distance, depth, depth)
+                tr("Pushing this face in by {distance} mm goes through the whole part: it is {depth} mm deep "
+                "behind the face. Use a smaller distance, between -{limit} and 0.", distance="%g" % (-distance,), depth="%.4g" % (depth,), limit="%.4g" % (depth,))
             )
 
 
@@ -512,7 +510,7 @@ def _move(base, faces, distance, refine=True, report=None, pieces=None):
         if refine:
             result = merge_faces.refined(result)
     except Exception as exc:
-        raise PressPullError("The kernel could not combine the result: %s" % exc)
+        raise PressPullError(tr("The kernel could not combine the result: {error}", error=str(exc)))
     if _nothing_moved(base, result, tool):
         # The boolean came back with (almost) nothing added or taken: OpenCASCADE lost its way
         # on the surface the slab shares with the face (a wavy B-spline top pushed 2 mm in:
@@ -525,7 +523,7 @@ def _move(base, faces, distance, refine=True, report=None, pieces=None):
             split = _add_clipped(base, faces, distance, refine)
         if split is None:
             raise PressPullError(
-                "The kernel could not move these faces by %g mm. Try another distance." % distance
+                tr("The kernel could not move these faces by {distance} mm. Try another distance.", distance="%g" % (distance),)
             )
         result = split
     steps = step_faces(base, faces, slabs, result)
@@ -555,27 +553,27 @@ def _move(base, faces, distance, refine=True, report=None, pieces=None):
         if healed is not None:
             result, steps = healed, left
         elif smooth and distance < 0:
-            raise PressPullError(_TANGENT_PUSH % abs(distance))
+            raise PressPullError(_tangent_push(abs(distance)))
     if smooth and distance > 0:
         result = _keep_inside_neighbours(base, result, faces, smooth, refine)
         if steps:  # the neighbour going on along its surface may have closed the step
             steps = step_faces(base, faces, slabs, result)
     if _nothing_moved(base, result, tool):
         raise PressPullError(
-            "The kernel could not move these faces by %g mm. Try another distance." % distance
+            tr("The kernel could not move these faces by {distance} mm. Try another distance.", distance="%g" % (distance),)
         )
     exact = wound and all(flat_faces.flat(face) for face in faces)  # (prisms: nothing to doubt)
     if steps and not exact and not _clean(result) and _clean(base):
         # the step's side runs through its neighbour (a wavy wall pulled out next to flat
         # ones): isValid() does not see it, but later steps go wrong on such a part
         raise PressPullError(
-            "The faces next to the moved ones cannot be extended to meet them at %g mm. Try a "
-            "smaller distance." % distance
+            tr("The faces next to the moved ones cannot be extended to meet them at {distance} mm. Try a "
+            "smaller distance.", distance="%g" % (distance),)
         )
     if steps and report is not None:
         report.append(
-            "The faces next to the moved ones could not be extended to meet them; "
-            "the result keeps a step there."
+            tr("The faces next to the moved ones could not be extended to meet them; "
+            "the result keeps a step there.")
         )
     check_result(base, result, distance)
     return result
@@ -586,11 +584,13 @@ def _nothing_moved(base, result, tool):
     return abs(result.Volume - base.Volume) < 1e-3 * abs(tool.Volume)
 
 
-_TANGENT_PUSH = (
-    "A face next to this one runs smoothly into it and cannot reach it once it is pushed in "
-    "by %g mm (it would have to grow back into the part). Turn on Tangent Chain to push "
-    "them together, or pull instead."
-)
+def _tangent_push(depth):
+    return tr(
+        "A face next to this one runs smoothly into it and cannot reach it once it is pushed in "
+        "by {distance} mm (it would have to grow back into the part). Turn on Tangent Chain to push "
+        "them together, or pull instead.",
+        distance="%g" % depth,
+    )
 
 
 def _tangent_neighbours(base, faces):
@@ -1189,16 +1189,16 @@ def _vertex(point):
 def check_result(base, result, distance):
     if result.isNull() or not result.Solids:
         raise PressPullError(
-            "Pushing by %g mm would remove the whole body. Use a smaller distance." % distance
+            tr("Pushing by {distance} mm would remove the whole body. Use a smaller distance.", distance="%g" % (distance),)
         )
     if len(result.Solids) > len(base.Solids):
         raise PressPullError(
-            "Pushing by %g mm would cut the part into separate pieces (the offset collapses a "
-            "wall). Use a smaller distance." % distance
+            tr("Pushing by {distance} mm would cut the part into separate pieces (the offset collapses a "
+            "wall). Use a smaller distance.", distance="%g" % (distance),)
         )
     if not result.isValid():
         raise PressPullError(
-            "The result is not a valid solid. Try a smaller distance or fewer faces."
+            tr("The result is not a valid solid. Try a smaller distance or fewer faces.")
         )
     # a pull adds material and a push takes it away: a result the other way round is wrong
     # (a slab turned inside out, a neighbour extended the wrong way), never shown as right
@@ -1207,9 +1207,11 @@ def check_result(base, result, distance):
         distance < 0 and result.Volume > base.Volume + slack
     ):
         raise PressPullError(
-            "Moving these faces by %g mm did not give a sensible solid (it %s material). "
-            "Try a smaller distance or fewer faces."
-            % (distance, "lost" if distance > 0 else "gained")
+            tr("Moving these faces by {distance} mm did not give a sensible solid (it lost material). "
+            "Try a smaller distance or fewer faces.", distance="%g" % (distance,))
+            if distance > 0
+            else tr("Moving these faces by {distance} mm did not give a sensible solid (it gained material). "
+            "Try a smaller distance or fewer faces.", distance="%g" % (distance,))
         )
 
 
@@ -1273,7 +1275,7 @@ def face_names(shape, faces):
                 names.append("Face%d" % i)
                 break
         else:
-            raise PressPullError("A selected face is not on the current end of the body.")
+            raise PressPullError(tr("A selected face is not on the current end of the body."))
     return names
 
 

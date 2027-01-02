@@ -184,7 +184,7 @@ class _Pool:
         for program in list(self.programs):
             if program.job and program.spent() > self._limit(program):
                 STATE["too_long"] += 1
-                self._gone(program, out, "OpenCASCADE did not come back within %d s." % self._limit(program))
+                self._gone(program, out, "OpenCASCADE did not come back within %d s." % self._limit(program))  # no-tr
         self._hand_out()
         return out
 
@@ -297,7 +297,7 @@ class _Pool:
             return
         if message is None:
             self.failed += program.job is not None
-            self._gone(program, out, "OpenCASCADE gave up on them.")
+            self._gone(program, out, "OpenCASCADE gave up on them.")  # no-tr
             return
         if message.get("ready"):  # (its start does not count: some seconds on a busy computer)
             program.begin()

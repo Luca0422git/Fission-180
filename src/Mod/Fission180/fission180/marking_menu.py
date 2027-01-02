@@ -17,9 +17,10 @@ import math
 import FreeCADGui as Gui
 
 from . import neon_qss_panels, pointer, recent, registry, ribbon_config as cfg, right_click, taskui, theme
-from . import ui_icon, warn
+from . import mirror, ui_icon, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .ribbon_ui import build_menu, resolve, run
+from .i18n import tr
 
 RADIUS = 110
 CLICK_SLOP = 6  # pixels the mouse may move and still count as a click
@@ -72,13 +73,14 @@ class MarkingMenu(QtWidgets.QWidget):
         self.slots = []
         ring = list(cfg.MARKING_MENU)
         if self.in_command():
-            ring[OK_SLOT] = cfg.item("OK", "__ok__", "finish_sketch")
-            ring[CANCEL_SLOT] = cfg.item("Cancel", "__cancel__", "cancel")
+            ring[OK_SLOT] = cfg.item(tr("OK"), "__ok__", "finish_sketch")
+            ring[CANCEL_SLOT] = cfg.item(tr("Cancel"), "__cancel__", "cancel")
         for i, entry in enumerate(ring):
             if LEAVE_OUT is not None and LEAVE_OUT.left_out_entry(entry):
                 continue  # (its place on the ring stays free: the others keep theirs)
-            angle = math.radians(90 - 45 * i)  # N first, clockwise
-            pos = mid + QtCore.QPoint(int(RADIUS * math.cos(angle)), int(-RADIUS * math.sin(angle)))
+            angle = math.radians(90 - 45 * i)  # N first, clockwise (in a window from right to left: the other way)
+            aside = mirror.across(0, int(RADIUS * math.cos(angle)))
+            pos = mid + QtCore.QPoint(aside, int(-RADIUS * math.sin(angle)))
             self.slots.append(self._slot(entry, pos, available))
         entries = list(cfg.MARKING_LIST)
         for extra in list(CONTEXT_ITEMS):
@@ -136,7 +138,7 @@ class MarkingMenu(QtWidgets.QWidget):
         else:
             if entry["command"] == "__repeat__":
                 last = recent.last()
-                label = "Repeat " + last[2] if last else "Repeat"
+                label = tr("Repeat {command}", command=last[2]) if last else tr("Repeat")
                 resolved = (last[0], last[1]) if last else None
                 # (the command is remembered under its own name: run as "Repeat Measure", the
                 # next menu said "Repeat Repeat Measure", Luca's Quest photo 2026-12-21)

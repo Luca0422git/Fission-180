@@ -14,6 +14,7 @@ import math
 from . import simulation_core as core
 from . import simulation_event_core as event
 from . import simulation_meeting_core as meets
+from .i18n import tjoin, tr
 
 fmt = core.fmt
 
@@ -34,9 +35,9 @@ def stepped(kind):
 RAMP = ((0.0, 0.0), (1.0, 1.0))
 UNLOAD = ((0.0, 0.0), (0.5, 1.0), (1.0, 0.0))
 CURVES = (
-    ("ramp", "Comes on evenly", RAMP),
-    ("unload", "Comes on, then off again", UNLOAD),
-    ("table", "Table", None),
+    ("ramp", tr("Comes on evenly"), RAMP),
+    ("unload", tr("Comes on, then off again"), UNLOAD),
+    ("table", tr("Table"), None),
 )
 MOST_POINTS = 50
 LEAST_RESULTS, MOST_RESULTS = 1, 100
@@ -47,21 +48,21 @@ def curve_problem(points, end=1.0):
     try:
         rows = [(float(t), float(m)) for t, m in points]
     except (TypeError, ValueError):
-        return "Each row of a load curve needs two numbers: a time and a share of the load."
+        return tr("Each row of a load curve needs two numbers: a time and a share of the load.")
     if len(rows) < 2:
-        return "A load curve needs at least two rows."
+        return tr("A load curve needs at least two rows.")
     if len(rows) > MOST_POINTS:
-        return "A load curve can have at most %d rows." % MOST_POINTS
+        return tr("A load curve can have at most {most_points} rows.", most_points=MOST_POINTS)
     if not all(math.isfinite(t) and math.isfinite(m) for t, m in rows):
-        return "A load curve cannot hold infinite numbers."
+        return tr("A load curve cannot hold infinite numbers.")
     if rows[0][0] < 0:
-        return "A load curve starts at time 0 or later."
+        return tr("A load curve starts at time 0 or later.")
     if any(b[0] <= a[0] for a, b in zip(rows, rows[1:])):
-        return "The times of a load curve go up from row to row."
+        return tr("The times of a load curve go up from row to row.")
     if rows[0][0] >= end:
-        return "The load curve starts after the study ends (%s)." % fmt(end)
+        return tr("The load curve starts after the study ends ({end}).", end=fmt(end))
     if not any(m for _t, m in rows):
-        return "The load curve is 0 all the time: nothing would push."
+        return tr("The load curve is 0 all the time: nothing would push.")
     return ""
 
 
@@ -162,12 +163,12 @@ def load_cards(groups):
 # What a body's material does in a study that follows large strains. "auto": what its card allows (a
 # rubber as rubber, a metal or plastic with a yield strength yields, anything else stays elastic).
 MODELS = (
-    ("auto", "From the material"),
-    ("elastic", "Elastic"),
-    ("plastic", "Elastic, then yields"),
-    ("curve", "Stress-strain table"),
-    ("neo_hooke", "Rubber: Neo-Hookean"),
-    ("mooney", "Rubber: Mooney-Rivlin"),
+    ("auto", tr("From the material")),
+    ("elastic", tr("Elastic")),
+    ("plastic", tr("Elastic, then yields")),
+    ("curve", tr("Stress-strain table")),
+    ("neo_hooke", tr("Rubber: Neo-Hookean")),
+    ("mooney", tr("Rubber: Mooney-Rivlin")),
 )
 RUBBER_MODELS = ("neo_hooke", "mooney")
 YIELDING_MODELS = ("plastic", "curve")
@@ -175,8 +176,8 @@ RUBBER_YOUNGS = 100.0  # MPa: softer than this, and nearly incompressible, is a 
 RUBBER_POISSON = 0.45
 NUMBERS = {  # model -> its numbers a person can type: (key, name, unit)
     "plastic": (
-        ("yield", "Yield Strength", "MPa"),
-        ("tangent", "Tangent Modulus", "MPa"),
+        ("yield", tr("Yield Strength"), "MPa"),
+        ("tangent", tr("Tangent Modulus"), "MPa"),
     ),
     "neo_hooke": (("c10", "C10", "MPa"), ("d1", "D1", "1/MPa")),
     "mooney": (("c10", "C10", "MPa"), ("c01", "C01", "MPa"), ("d1", "D1", "1/MPa")),
@@ -249,12 +250,12 @@ def material_problem(name, props, choice=None, stress=_mpa):
     if model == "plastic":
         sy = given.get("yield", props.get("yield_mpa"))
         if not _known(sy):
-            return "%s has no yield strength: type one, or let it stay elastic." % name
+            return tr("{name} has no yield strength: type one, or let it stay elastic.", name=name)
         tangent = given.get("tangent", 0.0) or 0.0
         if not 0.0 <= tangent < float(props["youngs_mpa"]):
             return (
-                "%s: the Tangent Modulus is the slope past the yield point, from 0 to less than "
-                "Young's modulus (%s)." % (name, stress(props["youngs_mpa"]))
+                tr("{name}: the Tangent Modulus is the slope past the yield point, from 0 to less than "
+                "Young's modulus ({modulus}).", name=name, modulus=stress(props["youngs_mpa"]))
             )
     elif model == "curve":
         return table_problem(name, props, choice.get("table"))
@@ -262,13 +263,13 @@ def material_problem(name, props, choice=None, stress=_mpa):
         c10, d1 = given.get("c10"), given.get("d1")
         c01 = given.get("c01", 0.0) or 0.0
         if model == "mooney" and c10 is None:
-            return "%s: type C10 and C01 of the Mooney-Rivlin rubber." % name
+            return tr("{name}: type C10 and C01 of the Mooney-Rivlin rubber.", name=name)
         if c10 is not None and not c10 + c01 > 0:
-            return "%s: C10 and C01 together must be above 0." % name
+            return tr("{name}: C10 and C01 together must be above 0.", name=name)
         if d1 is not None and not d1 > 0:
-            return "%s: D1 must be above 0 (a small number is a rubber that hardly changes volume)." % name
+            return tr("{name}: D1 must be above 0 (a small number is a rubber that hardly changes volume).", name=name)
         if c10 is None and not 0.0 < float(props["poisson"]) < 0.5:
-            return "%s's Poisson's ratio must be from 0 to just under 0.5." % name
+            return tr("{name}'s Poisson's ratio must be from 0 to just under 0.5.", name=name)
     return ""
 
 
@@ -279,17 +280,17 @@ def table_problem(name, props, table):
     except (TypeError, ValueError):
         rows = []
     if not rows:
-        return "%s: the table needs rows of true stress and plastic strain." % name
+        return tr("{name}: the table needs rows of true stress and plastic strain.", name=name)
     if len(rows) > 200:
-        return "%s: the table can have at most 200 rows." % name
+        return tr("{name}: the table can have at most 200 rows.", name=name)
     if not all(math.isfinite(s) and math.isfinite(p) and s > 0 for s, p in rows):
-        return "%s: every stress in the table is above 0." % name
+        return tr("{name}: every stress in the table is above 0.", name=name)
     if rows[0][1] != 0:
-        return "%s: the table starts at plastic strain 0, with the stress where yielding begins." % name
+        return tr("{name}: the table starts at plastic strain 0, with the stress where yielding begins.", name=name)
     if any(b[1] <= a[1] for a, b in zip(rows, rows[1:])):
-        return "%s: the plastic strain goes up from row to row." % name
+        return tr("{name}: the plastic strain goes up from row to row.", name=name)
     if any(b[0] < a[0] for a, b in zip(rows, rows[1:])):
-        return "%s: the stress in the table never falls (this study cannot follow a part that tears)." % name
+        return tr("{name}: the stress in the table never falls (this study cannot follow a part that tears).", name=name)
     return ""
 
 
@@ -312,22 +313,21 @@ def behaviour(name, props, choice=None, stress=_mpa):
         cards = elastic + "*PLASTIC\n%.13g,0.\n" % sy
         if slope > 0:
             cards += "%.13g,10.\n" % (sy + 10.0 * slope)
-        said = "%s yields at %s" % (name, stress(sy))
+        at = {"name": name, "stress": stress(sy)}
         if slope > 0:
-            said += " and then gets stronger by %s per unit of strain." % stress(tangent)
+            said = tr("{name} yields at {stress} and then gets stronger by {tangent} per unit of strain.",
+                      tangent=stress(tangent), **at)
         elif known:
-            said += " and then stretches at that stress."
+            said = tr("{name} yields at {stress} and then stretches at that stress.", **at)
         else:
-            said += (
-                "; how much stronger it gets after that is not in its data, so it stretches at that "
-                "stress (the part looks softer than it is, never stronger)."
-            )
+            said = tr("{name} yields at {stress}; how much stronger it gets after that is not in its data, so it "
+                      "stretches at that stress (the part looks softer than it is, never stronger).", **at)
         curve = [(sy, 0.0)] + ([(sy + 10.0 * slope, 10.0)] if slope > 0 else [])
         return {"model": model, "cards": cards, "yield": sy, "said": said, "curve": curve}
     if model == "curve":
         rows = [(float(s), float(p)) for s, p in choice["table"]]
         cards = elastic + "*PLASTIC\n" + "".join("%.13g,%.13g\n" % row for row in rows)
-        said = "%s yields at %s and then follows its table." % (name, stress(rows[0][0]))
+        said = tr("{name} yields at {stress} and then follows its table.", name=name, stress=stress(rows[0][0]))
         return {"model": model, "cards": cards, "yield": rows[0][0], "said": said, "curve": rows}
     if model in RUBBER_MODELS:
         c10, d1 = rubber_numbers(props) if nu < 0.5 else (e / 6.0, 0.0)
@@ -336,17 +336,17 @@ def behaviour(name, props, choice=None, stress=_mpa):
         if model == "mooney":
             c01 = float(given.get("c01") or 0.0)
             cards = "*HYPERELASTIC,MOONEY-RIVLIN\n%.13g,%.13g,%.13g\n" % (c10, c01, d1)
-            said = "%s stretches as a Mooney-Rivlin rubber (C10 %s, C01 %s)." % (
-                name, stress(c10), stress(c01))
+            said = tr("{name} stretches as a Mooney-Rivlin rubber (C10 {c10}, C01 {c01}).", 
+                name=name, c10=stress(c10), c01=stress(c01))
         else:
             cards = "*HYPERELASTIC,NEO HOOKE\n%.13g,%.13g\n" % (c10, d1)
-            said = "%s stretches as a Neo-Hookean rubber (C10 %s)." % (name, stress(c10))
+            said = tr("{name} stretches as a Neo-Hookean rubber (C10 {c10}).", name=name, c10=stress(c10))
         return {"model": model, "cards": cards, "yield": None, "said": said}
     said = ""
     if choice.get("model", "auto") == "auto" and core.breaks_first(props):
         said = (
-            "%s breaks at %s, before it yields: it is followed as if it never broke. Where the safety factor "
-            "is below 1 it would have broken." % (name, stress(props["ultimate_mpa"]))
+            tr("{name} breaks at {stress}, before it yields: it is followed as if it never broke. Where the safety factor "
+            "is below 1 it would have broken.", name=name, stress=stress(props["ultimate_mpa"]))
         )
     return {"model": "elastic", "cards": elastic, "yield": None, "said": said}
 
@@ -413,7 +413,7 @@ def progress(sta):
 def gave_up(output):
     """Whether the solver stopped because it found no balance (not for a fault in its input)."""
     low = (output or "").lower()
-    return any(word in low for word in ("increment size smaller", "too many cutbacks", "divergence"))
+    return any(word in low for word in ("increment size smaller", "too many cutbacks", "divergence"))  # no-tr
 
 
 def flew_off(*tables):
@@ -535,13 +535,13 @@ def reactions_over(text):
 PERMANENT = 1e-6  # a plastic strain above this is one
 LIMITS = {
     NONLINEAR: (
-        "Nonlinear static: large movements, yielding and rubber are followed step by step, slowly enough "
+        tr("Nonlinear static: large movements, yielding and rubber are followed step by step, slowly enough "
         "that nothing swings. The material is the same in every direction, it does not tear or crack, "
-        "and nothing creeps. Results are a guide, not a guarantee."
+        "and nothing creeps. Results are a guide, not a guarantee.")
     ),
     QUASI: (
-        "A slow movement followed step by step: nothing swings, whatever the time is. The material does "
-        "not tear or crack, and friction is the same at any speed. Results are a guide, not a guarantee."
+        tr("A slow movement followed step by step: nothing swings, whatever the time is. The material does "
+        "not tear or crack, and friction is the same at any speed. Results are a guide, not a guarantee.")
     ),
     EVENT: event.LIMITS,
 }
@@ -556,25 +556,25 @@ def moment_label(kind, row):
     """A moment as the lists name it: the share of the load in a Nonlinear Static Stress study
     ("40 % of the load"), the step in a Quasi-Static one ("Step 1.5"), the time in an Event one."""
     if row["seconds"] <= 0:
-        return "Start"
+        return tr("Start")
     if kind == QUASI:
-        return "Step %s" % fmt(row["seconds"], 3)
+        return tr("Step {number}", number=fmt(row["seconds"], 3))
     if kind == NONLINEAR:
         share = row.get("share", row["seconds"])
         if row.get("falling"):
-            return "Back to %s" % share_text(share) if share else "Load off"
-        return "%s of the load" % share_text(share)
+            return tr("Back to {share}", share=share_text(share)) if share else tr("Load off")
+        return tr("{share} of the load", share=share_text(share))
     return event.time_text(row["seconds"])
 
 
 CRUSHED = (
-    "The results stop at %s: after it the solver squashed a piece of the mesh to less than half its "
+    tr("The results stop at %s: after it the solver squashed a piece of the mesh to less than half its "
     "volume, which no part does, so what it found from there on is left out. Make the mesh finer where "
-    "the parts meet, or keep results at more moments."
+    "the parts meet, or keep results at more moments.")
 )
 CRUSHED_AT_ONCE = (
-    "The solver squashed a piece of the mesh to less than half its volume right at the start, which no "
-    "part does: there is no result. Make the mesh finer where the parts meet."
+    tr("The solver squashed a piece of the mesh to less than half its volume right at the start, which no "
+    "part does: there is no result. Make the mesh finer where the parts meet.")
 )
 
 
@@ -583,29 +583,29 @@ def strain_text(value):
     return "%s %%" % fmt(100.0 * value, 3)
 
 
-STOPPED_BY_HAND = "You stopped the solve at %s of the way. What it had solved by then is kept; the rest is missing."
+STOPPED_BY_HAND = tr("You stopped the solve at %s of the way. What it had solved by then is kept; the rest is missing.")
 
 
 def stopped_sentence(kind, reached, end, yielding, contact):
     """What it means that the solver stopped before the end."""
     if kind in (NONLINEAR, QUASI):
-        head = "It could be followed only up to %s of the way." % share_text(reached / end)
+        head = tr("It could be followed only up to {share} of the way.", share=share_text(reached / end))
     else:
         return event.STOPPED % (event.time_text(reached), event.time_text(end))
     if yielding:
-        return head + (
-            " Often that is the moment the part gives way: more load than this only stretches it. Look at "
+        return tjoin(" ", [head, tr(
+            "Often that is the moment the part gives way: more load than this only stretches it. Look at "
             "the last moment: where the permanent strain runs right through the part, it fails there."
-        )
+        )])
     if contact:
-        return head + (
-            " Often a body lost its contact there and nothing else holds it, or it snapped over: hold it "
+        return tjoin(" ", [head, tr(
+            "Often a body lost its contact there and nothing else holds it, or it snapped over: hold it "
             "in the directions it should not move, or move it a given way in place of pushing it."
-        )
-    return head + (
-        " Often that is the moment the part snaps or buckles to another shape: push it there by a "
+        )])
+    return tjoin(" ", [head, tr(
+        "Often that is the moment the part snaps or buckles to another shape: push it there by a "
         "Prescribed Displacement in place of a force."
-    )
+    )])
 
 
 def past_yield(done):
@@ -646,7 +646,7 @@ def sentences(kind, done, length=None, stress=None):
         out.append(meets.STRAYS % (moment_label(kind, row).lower(), label))
     far = max(rows, key=lambda r: r["displacement"])
     out.append(
-        "It moves up to %s (%s)." % (length(far["displacement"]), moment_label(kind, far).lower())
+        tr("It moves up to {distance} ({moment}).", distance=length(far["displacement"]), moment=moment_label(kind, far).lower())
     )
     last = rows[-1]
     plastic = max(r.get("plastic") or 0.0 for r in rows)
@@ -655,27 +655,27 @@ def sentences(kind, done, length=None, stress=None):
         if plastic > PERMANENT:
             first = next(r for r in rows if (r.get("plastic") or 0.0) > PERMANENT)
             out.append(
-                "It yields: first seen at %s; at most %s of permanent strain."
-                % (moment_label(kind, first).lower(), strain_text(plastic))
+                tr("It yields: first seen at {moment}; at most {strain} of permanent strain.",
+                   moment=moment_label(kind, first).lower(), strain=strain_text(plastic))
             )
         else:
             high = max(r["von_mises"] for r in rows)
             if beyond:
                 out.append(
-                    "The highest stress is %s: past the yield strength, in a body that was told to stay "
-                    "elastic. A real one would stay bent." % stress(high)
+                    tr("The highest stress is {stress}: past the yield strength, in a body that was told to stay "
+                    "elastic. A real one would stay bent.", stress=stress(high))
                 )
             elif done.get("missed"):
-                out.append("The highest stress is %s." % stress(high))
+                out.append(tr("The highest stress is {stress}.", stress=stress(high)))
             else:
-                out.append("Nothing yields: the highest stress is %s." % stress(high))
+                out.append(tr("Nothing yields: the highest stress is {stress}.", stress=stress(high)))
     if last.get("off") and reached >= end * (1 - 1e-6):
         if plastic > PERMANENT:
-            out.append("With the load off, %s of the movement stays." % length(last["displacement"]))
+            out.append(tr("With the load off, {distance} of the movement stays.", distance=length(last["displacement"])))
         elif last["displacement"] > 0.01 * far["displacement"]:
-            out.append("With the load off it still sits %s away." % length(last["displacement"]))
+            out.append(tr("With the load off it still sits {distance} away.", distance=length(last["displacement"])))
         else:
-            out.append("With the load off it goes back to where it was.")
+            out.append(tr("With the load off it goes back to where it was."))
     if kind == EVENT:
         out += event.sentences(done, length)
     return out
@@ -690,16 +690,16 @@ def short(kind, done, length=None):
         return "none", ""
     if done.get("reached", 1.0) < done.get("end", 1.0) * (1 - 1e-6):
         share = done["reached"] / done["end"]
-        return "below", "Followed only to %s" % share_text(share)
+        return "below", tr("Followed only to {share}", share=share_text(share))
     if done.get("missed"):  # (never "Nothing yields" in blue for a part that met nothing)
         return "meets", meets.missed_short(done["missed"], kind == EVENT)
     plastic = max(r.get("plastic") or 0.0 for r in rows)
     if plastic > PERMANENT:
-        return "meets", "Yields: %s permanent strain" % strain_text(plastic)
+        return "meets", tr("Yields: {strain} permanent strain", strain=strain_text(plastic))
     if past_yield(done):
-        return "meets", "Past the yield strength"
+        return "meets", tr("Past the yield strength")
     if done.get("strayed"):  # (never a calm "Nothing yields" above a force that is not to be trusted)
-        return "meets", "A force jumps: look closer"
+        return "meets", tr("A force jumps: look closer")
     if done.get("can_yield"):
-        return "above", "Nothing yields"
-    return "none", "Moves %s" % length(max(r["displacement"] for r in rows))
+        return "above", tr("Nothing yields")
+    return "none", tr("Moves {distance}", distance=length(max(r["displacement"] for r in rows)))

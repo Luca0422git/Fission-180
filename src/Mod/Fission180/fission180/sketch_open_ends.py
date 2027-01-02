@@ -13,6 +13,7 @@ Gaps a hair wide are closed by themselves (sketch_regions.bridges): they get no 
 """
 
 from . import sketch_regions, warn
+from .i18n import tjoin, tr, trn
 
 RED = (0.92, 0.16, 0.12)
 RING_PIXELS = 15
@@ -97,19 +98,35 @@ def unused(sketches):
     return found
 
 
+_NO_AREA = {  # what the step does with an area: the whole sentence
+    "extrude": lambda name: tr(
+        "{sketch} has no closed area to extrude. Close the sketch's outline.", sketch=name
+    ),
+    "revolve": lambda name: tr(
+        "{sketch} has no closed area to revolve. Close the sketch's outline.", sketch=name
+    ),
+    "loft": lambda name: tr(
+        "{sketch} has no closed area to loft. Close the sketch's outline.", sketch=name
+    ),
+    "sweep": lambda name: tr(
+        "{sketch} has no closed area to sweep. Close the sketch's outline.", sketch=name
+    ),
+}
+
+
 def no_area(sketch, verb):
     """The refusal of a whole sketch without an area, with where it is open ("at (0, 0.5)"):
     a script or an AI model has no red rings to look at."""
     from .timeline_ops import shown_label
 
-    text = "%s has no closed area to %s. Close the sketch's outline." % (
-        shown_label(sketch), verb,
-    )  # fmt: skip
+    text = _NO_AREA[verb](shown_label(sketch))
     try:
         points = open_points(sketch)
         if points:
-            named = ", ".join("(%.6g, %.6g)" % (p.x + 0.0, p.y + 0.0) for p in points[:6])
-            text += " It is open at %s%s." % (named, ", ..." if len(points) > 6 else "")
+            named = ["(%.6g, %.6g)" % (p.x + 0.0, p.y + 0.0) for p in points[:6]]
+            if len(points) > 6:
+                named.append("...")
+            text = tjoin(" ", [text, tr("It is open at {points}.", points=", ".join(named))])
     except Exception:
         pass
     return text
@@ -130,27 +147,29 @@ def why_nothing(sketches, thin=False):
         for sketch in sketches:
             count = len(open_points(sketch))
             if count:
-                where = "at the red ring" if count == 1 else "at the %d red rings" % count
-                words = (
-                    "%s has no closed area: its outline is open %s. Edit the sketch and join "
-                    "the ends there." % (shown_label(sketch), where)
+                words = trn(
+                    "{sketch} has no closed area: its outline is open at the red ring. Edit the sketch and join "
+                    "the ends there.",
+                    "{sketch} has no closed area: its outline is open at the {n} red rings. Edit the sketch and join "
+                    "the ends there.",
+                    count,
+                    sketch=shown_label(sketch),
                 )
                 if thin:
-                    words += " (Thin Extrude makes a wall from open lines.)"
+                    words = tjoin(" ", [words, tr("(Thin Extrude makes a wall from open lines.)")])
                 return words
         for sketch in sketches:
             if sketch_regions.sketch_edges(sketch):
                 return (
-                    "%s has no closed area. Edit the sketch and draw a closed outline."
-                    % shown_label(sketch)
+                    tr("{sketch} has no closed area. Edit the sketch and draw a closed outline.", sketch=shown_label(sketch))
                 )
         for sketch in sketches:
             if sketch_regions.sketch_edges(sketch, include_construction=True, projected=False):
                 return (
-                    "%s has only construction lines, and they make no area. Edit the sketch, "
-                    "select the lines and press X to make them normal lines." % shown_label(sketch)
+                    tr("{sketch} has only construction lines, and they make no area. Edit the sketch, "
+                    "select the lines and press X to make them normal lines.", sketch=shown_label(sketch))
                 )
-        return "%s is empty. Edit the sketch and draw a closed outline." % shown_label(sketches[0])
+        return tr("{sketch} is empty. Edit the sketch and draw a closed outline.", sketch=shown_label(sketches[0]))
     except Exception as exc:
         warn("no area: %s" % exc)
         return ""

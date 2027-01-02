@@ -26,12 +26,13 @@ Rotations are quaternions (x, y, z, w) like FreeCAD's ``Rotation.Q``; see viewcu
 import math
 
 from . import viewcube
+from .i18n import tr
 
 CONSTRAINED = "constrained"
 FREE = "free"
 MODES = (CONSTRAINED, FREE)
 DEFAULT_MODE = CONSTRAINED
-LABELS = {CONSTRAINED: "Constrained Orbit", FREE: "Free Orbit"}
+LABELS = {CONSTRAINED: tr("Constrained Orbit"), FREE: tr("Free Orbit")}
 # FreeCAD's OrbitStyle for each mode (View preference group).
 FREECAD_STYLE = {CONSTRAINED: 2, FREE: 4}
 

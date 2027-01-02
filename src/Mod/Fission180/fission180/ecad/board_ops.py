@@ -14,7 +14,9 @@ import math
 from dataclasses import fields
 
 from . import model, place
+from .finding import big
 from .units import MM, angle as tidy
+from ..i18n import tjoin, tr, trn
 
 EDGE = "Edge.Cuts"
 KINDS = ("footprint", "track", "via", "zone", "graphic")
@@ -52,7 +54,7 @@ def find(design, uid):
     for kind, one in everything(design.board):
         if one.uid == uid:
             return kind, one
-    raise BoardError("There is nothing with the id %s on the board." % uid)
+    raise BoardError(tr("There is nothing with the id {uid} on the board.", uid=uid))
 
 
 def named(design, uids):
@@ -62,7 +64,7 @@ def named(design, uids):
     known, out, seen = table(design.board), [], set()
     for uid in uids:
         if uid not in known:
-            raise BoardError("There is nothing with the id %s on the board." % uid)
+            raise BoardError(tr("There is nothing with the id {uid} on the board.", uid=uid))
         if uid not in seen:
             seen.add(uid)
             out.append(known[uid])
@@ -74,31 +76,52 @@ def footprint(design, name):
     for one in design.board.footprints:
         if one.uid == name or one.reference == name:
             return one
-    raise BoardError("There is no part %s on the board." % name)
+    raise BoardError(tr("There is no part {name} on the board.", name=name))
 
 
 def title(kind, thing):
     """How a thing is called in a sentence."""
     if kind == "footprint":
-        return thing.reference or thing.name or "the part"
+        return thing.reference or thing.name or tr("the part", about="a part on a circuit board")
     if kind == "zone":
-        return "the keep-out area" if thing.keepout is not None else "the pour %s" % (thing.name or thing.net or "without a net")
-    return {"track": "the trace", "via": "the via", "graphic": "the drawing"}[kind]
+        if thing.keepout is not None:
+            return tr("the keep-out area")
+        name = thing.name or thing.net
+        return tr("the pour {name}", name=name) if name else tr("the pour without a net")
+    return {"track": tr("the trace"), "via": tr("the via"), "graphic": tr("the drawing")}[kind]
+
+
+_LOCKED = {
+    "changed": lambda n, things: trn(
+        "{things} is locked, so nothing was changed. Unlock it first.", "{things} are locked, so nothing was changed. Unlock them first.", n, things=things),
+    "moved": lambda n, things: trn(
+        "{things} is locked, so nothing was moved. Unlock it first.", "{things} are locked, so nothing was moved. Unlock them first.", n, things=things),
+    "turned": lambda n, things: trn(
+        "{things} is locked, so nothing was turned. Unlock it first.", "{things} are locked, so nothing was turned. Unlock them first.", n, things=things),
+    "flipped": lambda n, things: trn(
+        "{things} is locked, so nothing was flipped. Unlock it first.", "{things} are locked, so nothing was flipped. Unlock them first.", n, things=things),
+    "deleted": lambda n, things: trn(
+        "{things} is locked, so nothing was deleted. Unlock it first.", "{things} are locked, so nothing was deleted. Unlock them first.", n, things=things),
+    "split": lambda n, things: trn(
+        "{things} is locked, so nothing was split. Unlock it first.", "{things} are locked, so nothing was split. Unlock them first.", n, things=things),
+    "replaced": lambda n, things: trn(
+        "{things} is locked, so nothing was replaced. Unlock it first.", "{things} are locked, so nothing was replaced. Unlock them first.", n, things=things),
+    "cut": lambda n, things: trn(
+        "{things} is locked, so nothing was cut. Unlock it first.", "{things} are locked, so nothing was cut. Unlock them first.", n, things=things),
+}
 
 
 def _unlocked(found, what="changed"):
     held = [title(k, t) for k, t in found if getattr(t, "locked", False)]
     if held:
-        raise BoardError("%s %s locked, so nothing was %s. Unlock %s first." % (
-            _and(held).capitalize() if held[0][:4] == "the " else _and(held), "is" if len(held) == 1 else "are", what,
-            "it" if len(held) == 1 else "them"))
+        raise BoardError(_LOCKED[what](len(held), big(_and(held)) if held[0][:4] == "the " else _and(held)))
 
 
 def _and(names):
     names = list(dict.fromkeys(names))
     if len(names) > 4:
-        return "%s and %d more" % (", ".join(names[:3]), len(names) - 3)
-    return names[0] if len(names) == 1 else "%s and %s" % (", ".join(names[:-1]), names[-1])
+        return tr("{names} and {count} more", names=tjoin(", ", names[:3]), count="%d" % (len(names) - 3))
+    return names[0] if len(names) == 1 else tr("{names} and {last}", names=tjoin(", ", names[:-1]), last=names[-1])
 
 
 def symbol_uid(design, fp):
@@ -121,9 +144,9 @@ def stale(design):
 
 def need_layer(board, layer, copper=False):
     if copper and layer not in board.copper:
-        raise BoardError("%s is no copper layer of this board (it has %s)." % (layer or '""', ", ".join(board.copper)))
+        raise BoardError(tr("{layer} is no copper layer of this board (it has {layers}).", layer=layer or '""', layers=", ".join(board.copper)))
     if not copper and board.layers and layer not in [one.name for one in board.layers]:
-        raise BoardError("This board has no layer %s." % layer)
+        raise BoardError(tr("This board has no layer {layer}.", layer=layer))
     return layer
 
 
@@ -384,7 +407,7 @@ def on_board(design, found):
         fid = part.footprint if part else found
         found = next((f for f in lib.footprints if f.id == fid or f.name == fid), None)
         if found is None:
-            raise BoardError("There is no footprint %s in this design's library." % fid)
+            raise BoardError(tr("There is no footprint {footprint} in this design's library.", footprint=fid))
     made = model.BoardFootprint.from_dict(found.to_dict())
     made.uid = model.new_uid()
     for one in list(made.pads) + list(made.graphics) + list(made.fields):
@@ -401,7 +424,7 @@ def place_footprint(design, found, x, y, angle=0, side="front", reference="", va
     if side == "back":
         turn_over(fp, design.board.copper)
     elif side != "front":
-        raise BoardError("A part is on the front or on the back.")
+        raise BoardError(tr("A part is on the front or on the back."))
     fp.angle = tidy(angle)
     if reference or not fp.reference:
         model.set_field(fp, "Reference", reference or free_reference(design, "U"))
@@ -526,10 +549,10 @@ ALIGN = ("left", "right", "top", "bottom", "middle_x", "middle_y")
 def align(design, uids, how, to=None):
     """Edges or middles of the things in line with the first one's (or with the thing `to`)."""
     if how not in ALIGN:
-        raise BoardError("Align takes one of: %s." % ", ".join(ALIGN))
+        raise BoardError(tr("Align takes one of: {choices}.", choices=", ".join(ALIGN)))
     found = named(design, uids)
     if len(found) < 2 and to is None:
-        raise BoardError("Align needs two things or more.")
+        raise BoardError(tr("Align needs two things or more."))
     base = thing_box(*(named(design, [to])[0] if to else found[0]), texts=False)
     changed = []
     for kind, thing in found:
@@ -555,7 +578,7 @@ def distribute(design, uids, direction="x"):
     """The same distance from middle to middle; the two outer ones stay."""
     found = named(design, uids)
     if len(found) < 3:
-        raise BoardError("Distribute needs three things or more.")
+        raise BoardError(tr("Distribute needs three things or more."))
     i = 0 if direction == "x" else 1
     placed = []
     for kind, thing in found:
@@ -693,12 +716,12 @@ def add_track(design, points, layer, width=None, net=None, locked=False):
     board = design.board
     need_layer(board, layer, copper=True)
     if len(points) < 2:
-        raise BoardError("A trace needs two points or more.")
+        raise BoardError(tr("A trace needs two points or more."))
     if net is None:
         net = net_at(design, *points[0][-2:], layer) or net_at(design, *points[-1][-2:], layer)
     width = int(width or class_of(design, net).track)
     if width <= 0:
-        raise BoardError("A trace's width is more than 0.")
+        raise BoardError(tr("A trace's width is more than 0."))
     made, last = [], tuple(int(v) for v in points[0][-2:])
     for one in points[1:]:
         here = int(one[-2]), int(one[-1])
@@ -709,7 +732,7 @@ def add_track(design, points, layer, width=None, net=None, locked=False):
             made.append(model.Track(*last, *here, width, layer, net, mid, locked))
         last = here
     if not made:
-        raise BoardError("The trace has no length.")
+        raise BoardError(tr("The trace has no length."))
     board.tracks += made
     add_net(design, net)
     stale(design)
@@ -723,7 +746,7 @@ def add_via(design, x, y, net=None, size=None, drill=None, layers=None, kind="th
     for one in layers:
         need_layer(board, one, copper=True)
     if kind == "through" and set(layers) != {copper[0], copper[-1]}:
-        raise BoardError("A through via goes from %s to %s." % (copper[0], copper[-1]))
+        raise BoardError(tr("A through via goes from {first} to {last}.", first=copper[0], last=copper[-1]))
     if net is None:
         net = net_at(design, x, y)
     cls = class_of(design, net)
@@ -731,7 +754,7 @@ def add_via(design, x, y, net=None, size=None, drill=None, layers=None, kind="th
     size = int(size or (cls.micro_via if small else cls.via))
     drill = int(drill or (cls.micro_via_drill if small else cls.via_drill))
     if not 0 < drill < size:
-        raise BoardError("A via's hole is smaller than the via.")
+        raise BoardError(tr("A via's hole is smaller than the via."))
     via = model.Via(int(x), int(y), size, drill, sorted(layers, key=model.copper_order), kind, net)
     board.vias.append(via)
     add_net(design, net)
@@ -747,8 +770,8 @@ def delete(design, uids, force=False):
     if not force:
         held = [title(k, t) for k, t in found if k == "footprint" and symbol_uid(design, t)]
         if held:
-            raise BoardError("%s %s in the schematic: delete %s there, and the board follows." % (
-                _and(held), "is" if len(held) == 1 else "are", "it" if len(held) == 1 else "them"))
+            raise BoardError(trn("{parts} is in the schematic: delete it there, and the board follows.",
+                                 "{parts} are in the schematic: delete them there, and the board follows.", len(held), parts=_and(held)))
     gone = {t.uid for _k, t in found}
     board = design.board
     for _kind, those in lists(board):
@@ -766,11 +789,11 @@ def split_track(design, uid, x, y):
     """A trace in two at the point of it nearest to (x, y). -> [the first half's uid (the old one), the second's]"""
     kind, track = named(design, [uid])[0]
     if kind != "track":
-        raise BoardError("Only a trace can be split.")
+        raise BoardError(tr("Only a trace can be split."))
     _unlocked([(kind, track)], "split")
     x, y = nearest_on_track(track, x, y)
     if (x, y) in ((track.x1, track.y1), (track.x2, track.y2)):
-        raise BoardError("Click between the ends of the trace.")
+        raise BoardError(tr("Click between the ends of the trace."))
     second = track.copy(fresh=True)
     if track.mid:
         cx, cy, r, start, sweep = arc_sweep((track.x1, track.y1), track.mid, (track.x2, track.y2))
@@ -817,10 +840,10 @@ def to_track(track, x, y):
 
 def set_width(design, uids, width):
     if int(width) <= 0:
-        raise BoardError("A width is more than 0.")
+        raise BoardError(tr("A width is more than 0."))
     found = [(k, t) for k, t in named(design, uids) if k in ("track", "graphic")]
     if not found:
-        raise BoardError("Choose a trace or a drawn line.")
+        raise BoardError(tr("Choose a trace or a drawn line."))
     _unlocked(found)
     for _kind, thing in found:
         thing.width = int(width)
@@ -831,11 +854,11 @@ def set_width(design, uids, width):
 def set_via(design, uids, size=None, drill=None):
     found = [(k, t) for k, t in named(design, uids) if k == "via"]
     if not found:
-        raise BoardError("Choose a via.")
+        raise BoardError(tr("Choose a via."))
     _unlocked(found)
     for _kind, via in found:
         if not 0 < int(drill or via.drill) < int(size or via.size):
-            raise BoardError("A via's hole is smaller than the via.")
+            raise BoardError(tr("A via's hole is smaller than the via."))
     for _kind, via in found:
         via.size, via.drill = int(size or via.size), int(drill or via.drill)
     stale(design)
@@ -846,7 +869,7 @@ def set_net(design, uids, net):
     """The net of tracks, vias and pours. A part's pads get theirs from the schematic."""
     found = named(design, uids)
     if any(k == "footprint" and symbol_uid(design, t) for k, t in found):
-        raise BoardError("Connections of a part are made in the schematic.")
+        raise BoardError(tr("Connections of a part are made in the schematic."))
     _unlocked(found)
     changed = []
     for kind, thing in found:
@@ -904,8 +927,8 @@ def rip_up(design, uids=None, net=None, all=False):
     ]
     if want and not gone:
         if any(one.uid in want for one in list(board.tracks) + list(board.vias)):
-            raise BoardError("The trace is locked: unlock it first.")
-        raise BoardError("Choose a trace or a via.")
+            raise BoardError(tr("The trace is locked: unlock it first."))
+        raise BoardError(tr("Choose a trace or a via."))
     dead = set(gone)
     board.tracks[:] = [one for one in board.tracks if one.uid not in dead]
     board.vias[:] = [one for one in board.vias if one.uid not in dead]
@@ -919,7 +942,7 @@ def connected(design, uid):
     board = design.board
     kind, first = named(design, [uid])[0]
     if kind not in ("track", "via"):
-        raise BoardError("Choose a trace or a via.")
+        raise BoardError(tr("Choose a trace or a via."))
     copper, spots = board.copper, {}
     for track in board.tracks:
         if track.net == first.net:
@@ -966,18 +989,18 @@ def _outline_free(design, found, force=False):
     """Refuses a change of an outline that follows a sketch, unless the sketch can follow back (electronics_sketch.py
     does that in the same undo step, or refuses with the reason)."""
     if design.link.outline and design.link.options.get("outline_uids") is None and (force or any(k == "graphic" and t.layer == EDGE for k, t in found)):
-        raise BoardError("The board's outline follows the sketch %s: edit the sketch, or break the link first."
-                         % (design.link.options.get("sketch_label") or design.link.outline))
+        raise BoardError(tr("The board's outline follows the sketch {sketch}: edit the sketch, or break the link first.",
+                            sketch=design.link.options.get("sketch_label") or design.link.outline))
 
 
 def rectangle(x1, y1, x2, y2, radius=0):
     """The pieces of a rectangle with rounded corners: what set_outline and add_cutout take."""
     x1, x2, y1, y2 = min(x1, x2), max(x1, x2), min(y1, y2), max(y1, y2)
     if x1 == x2 or y1 == y2:
-        raise BoardError("The rectangle has no area.")
+        raise BoardError(tr("The rectangle has no area."))
     r = int(radius)
     if r < 0 or 2 * r > min(x2 - x1, y2 - y1):
-        raise BoardError("The corners' radius is at most half of the shorter side.")
+        raise BoardError(tr("The corners' radius is at most half of the shorter side."))
     if not r:
         return polygon([(x1, y1), (x2, y1), (x2, y2), (x1, y2)])
     k = r - round(r * math.sqrt(0.5))
@@ -998,13 +1021,13 @@ def polygon(corners):
     if len(corners) > 1 and corners[0] == corners[-1]:
         corners.pop()
     if len(set(corners)) < 3:
-        raise BoardError("An area needs three corners or more.")
+        raise BoardError(tr("An area needs three corners or more."))
     return [("line", p, q) for p, q in zip(corners, corners[1:] + corners[:1]) if p != q]
 
 
 def circle(x, y, radius):
     if radius <= 0:
-        raise BoardError("The radius is more than 0.")
+        raise BoardError(tr("The radius is more than 0."))
     return [("circle", (x, y), (x + int(radius), y))]
 
 
@@ -1012,7 +1035,7 @@ def slot(x1, y1, x2, y2, width):
     """A slot from middle to middle of its round ends."""
     long = math.hypot(x2 - x1, y2 - y1)
     if not long or width <= 0:
-        raise BoardError("A slot needs a length and a width.")
+        raise BoardError(tr("A slot needs a length and a width."))
     ux, uy, r = (x2 - x1) / long, (y2 - y1) / long, width / 2
 
     def at(x, y, along, across):
@@ -1027,7 +1050,7 @@ def _edge_graphics(pieces, width=50_000):
     for piece in pieces:
         kind, pts = piece[0], [(int(x), int(y)) for x, y in piece[1:]]
         if kind not in ("line", "arc", "circle", "curve", "rect"):
-            raise BoardError("The outline takes lines, arcs, circles and curves.")
+            raise BoardError(tr("The outline takes lines, arcs, circles and curves."))
         if kind == "arc" and arc_circle(*pts) is None:
             kind, pts = "line", [pts[0], pts[2]]
         out.append(model.Graphic(kind, pts, width, layer=EDGE, uid=model.new_uid()))
@@ -1123,8 +1146,9 @@ def set_outline(design, pieces, keep_cutouts=True, from_link=False):
     loops = edge_loops(test)
     if not loops or not all(closed for _u, _p, closed in loops):
         gap = next((points for _u, points, closed in loops if not closed), None)
-        raise BoardError("The outline is not closed%s." % (
-            ": it starts at %s and ends at %s" % (_spot(gap[0]), _spot(gap[-1])) if gap else ""))
+        if gap:
+            raise BoardError(tr("The outline is not closed: it starts at {start} and ends at {end}.", start=_spot(gap[0]), end=_spot(gap[-1])))
+        raise BoardError(tr("The outline is not closed."))
     board = design.board
     old = edge_loops(board)
     gone = {uid for n, (uids, _p, closed) in enumerate(old) if n == 0 or not closed or not keep_cutouts for uid in uids}
@@ -1143,12 +1167,12 @@ def add_cutout(design, pieces):
     made = _edge_graphics(pieces)
     loops = edge_loops(model.Board(graphics=list(made)))
     if len(loops) != 1 or not loops[0][2]:
-        raise BoardError("The cut-out is not one closed line.")
+        raise BoardError(tr("The cut-out is not one closed line."))
     outer = next((points for _u, points, closed in edge_loops(design.board) if closed), None)
     if outer is None:
-        raise BoardError("Draw the board's outline first.")
+        raise BoardError(tr("Draw the board's outline first."))
     if not all(inside(outer, *p) for p in loops[0][1]):
-        raise BoardError("The cut-out crosses the board's outline or lies beside the board.")
+        raise BoardError(tr("The cut-out crosses the board's outline or lies beside the board."))
     design.board.graphics += made
     stale(design)
     return [g.uid for g in made]
@@ -1171,7 +1195,7 @@ def outline_box(design):
 def add_mounting_hole(design, x, y, drill=3_200_000, pad=0, net=""):
     """A hole for a screw: bare, or plated with a ring of copper `pad` wide across (which can have a net)."""
     if drill <= 0 or (pad and pad <= drill):
-        raise BoardError("The ring of copper is wider than the hole.")
+        raise BoardError(tr("The ring of copper must be wider than the hole."))
     layers = ["*.Cu", "*.Mask"]
     hole = model.Pad("1" if pad else "", "thru" if pad else "npth", "circle", width=pad or drill, height=pad or drill,
                      drill=drill, layers=layers, net=net if pad else "", uid=model.new_uid())
@@ -1225,7 +1249,7 @@ def add_keepout(design, corners, layers, no=("tracks", "vias", "pour"), name="")
     """An area where something is not allowed: `no` of "tracks", "vias", "pads", "pour", "footprints"."""
     bad = [one for one in no if one not in KEEPOUT]
     if bad or not no:
-        raise BoardError("A keep-out area forbids one or more of: %s." % ", ".join(KEEPOUT))
+        raise BoardError(tr("A keep-out area forbids one or more of: {choices}.", choices=", ".join(KEEPOUT)))
     zone = _zone(design, corners, layers)
     zone.keepout, zone.name = {one: one in no for one in KEEPOUT}, name
     design.board.zones.append(zone)
@@ -1238,14 +1262,14 @@ def _zone(design, corners, layers):
     for one in layers:
         need_layer(design.board, one, copper=True)
     if not layers:
-        raise BoardError("Choose a copper layer.")
+        raise BoardError(tr("Choose a copper layer."))
     rings = corners if corners and isinstance(corners[0][0], (list, tuple)) else [corners]
     tidy_rings = []
     for ring in rings:
         ring = [(int(x), int(y)) for x, y in ring]
         ring = [p for i, p in enumerate(ring) if p != ring[i - 1]]
         if len(ring) < 3 or not area(ring):
-            raise BoardError("An area needs three corners or more, not all in a line.")
+            raise BoardError(tr("An area needs three corners or more, not all in a line."))
         tidy_rings.append(ring)
     return model.Zone(layers=layers, outline=[tidy_rings])
 
@@ -1259,14 +1283,14 @@ def set_zone(design, zone, **settings):
     if isinstance(zone, str):
         kind, zone = named(design, [zone])[0]
         if kind != "zone":
-            raise BoardError("Choose a pour.")
+            raise BoardError(tr("Choose a pour."))
     for key, value in settings.items():
         if key not in ZONE_SETTINGS:
-            raise BoardError("A pour has no setting %s." % key)
+            raise BoardError(tr("A pour has no setting {setting}.", setting=key))
         if key in ("clearance", "thermal_gap", "thermal_width", "corner_radius", "island_area") and value < 0:
-            raise BoardError("A pour's %s is not below 0." % key.replace("_", " "))
+            raise BoardError(tr("A pour's {setting} is not below 0.", setting=key.replace("_", " ")))
         if key == "min_width" and value < 1_000:
-            raise BoardError("A pour's smallest width is more than 0.")
+            raise BoardError(tr("A pour's smallest width is more than 0."))
         if key == "layers":
             for one in value:
                 need_layer(design.board, one, copper=True)
@@ -1282,7 +1306,7 @@ def pour_from_outline(design, layers, net="", **settings):
     """A pour as large as the board (its copper keeps the rules' distance from the edge)."""
     outer = next((points for _u, points, closed in edge_loops(design.board) if closed), None)
     if outer is None:
-        raise BoardError("The board has no closed outline yet.")
+        raise BoardError(tr("The board has no closed outline yet."))
     return add_zone(design, outer[:-1] if outer[0] == outer[-1] else outer, layers, net, **settings)
 
 
@@ -1290,9 +1314,9 @@ def add_text(design, text, x, y, layer="F.SilkS", height=1 * MM, thickness=0, an
     """A text on the board; on the back it is mirrored, to be read from there."""
     need_layer(design.board, layer)
     if not text.strip():
-        raise BoardError("The text is empty.")
+        raise BoardError(tr("The text is empty."))
     if height <= 0:
-        raise BoardError("The text's height is more than 0.")
+        raise BoardError(tr("The text's height is more than 0."))
     style = model.TextStyle(height=int(height), thickness=int(thickness), justify=justify,
                             mirror=layer.startswith("B.") if mirror is None else mirror)
     made = model.Graphic("text", [(int(x), int(y))], text=text, layer=layer, angle=tidy(angle), style=style, uid=model.new_uid())
@@ -1306,9 +1330,9 @@ def add_graphic(design, kind, points, layer="F.SilkS", width=150_000, fill="", r
     """A line, polyline, poly, rect, circle, arc or curve (model.Graphic) on a layer."""
     need = {"line": 2, "rect": 2, "circle": 2, "arc": 3, "curve": 4}.get(kind)
     if kind not in ("line", "rect", "circle", "arc", "curve", "polyline", "poly"):
-        raise BoardError("There is no drawing of the kind %s." % kind)
+        raise BoardError(tr("There is no drawing of the kind {kind}.", kind=kind))
     if (need and len(points) != need) or len(points) < 2 or (kind == "poly" and len(points) < 3):
-        raise BoardError("A %s needs %s points." % (kind, need or "more"))
+        raise BoardError(trn("A {kind} needs {n} point.", "A {kind} needs {n} points.", need, kind=kind) if need else tr("A {kind} needs more points.", kind=kind))
     need_layer(design.board, layer)
     if layer == EDGE:
         _outline_free(design, (), force=True)
@@ -1326,7 +1350,7 @@ def add_dimension(design, a, b, to, way="parallel", layer="Dwgs.User", unit="mm"
 
     need_layer(design.board, layer)
     if layer in design.board.copper or layer == EDGE:
-        raise BoardError("A dimension goes on the silkscreen or on a layer for drawings, not on %s." % layer)
+        raise BoardError(tr("A dimension goes on the silkscreen or on a layer for drawings, not on {layer}.", layer=layer))
     made = dimension.make(a, b, to, way, layer, unit)
     design.board.graphics.append(made)
     return [made.uid]
@@ -1338,7 +1362,7 @@ def set_text(design, uid, text=None, field=None, **style):
     if kind == "footprint":
         thing = model.find_field(thing, field or "Reference")
         if thing is None:
-            raise BoardError("The part has no %s." % field)
+            raise BoardError(tr("The part has no {field}.", field=field))
         if text is not None:
             thing.value = text
     elif kind == "graphic" and thing.kind in ("text", "textbox"):
@@ -1346,14 +1370,14 @@ def set_text(design, uid, text=None, field=None, **style):
             thing.text = text
         thing.style = thing.style or model.TextStyle()
     else:
-        raise BoardError("Choose a text.")
+        raise BoardError(tr("Choose a text."))
     for key, value in style.items():
         if key in ("x", "y", "angle", "layer", "hidden") and hasattr(thing, key):
             setattr(thing, key, value)
         elif hasattr(thing.style, key):
             setattr(thing.style, key, value)
         else:
-            raise BoardError("A text has no %s." % key)
+            raise BoardError(tr("A text has no {setting}.", setting=key))
     return [uid]
 
 
@@ -1362,7 +1386,7 @@ def move_field(design, uid, field, x, y):
     fp = named(design, [uid])[0][1]
     one = model.find_field(fp, field)
     if one is None:
-        raise BoardError("The part has no %s." % field)
+        raise BoardError(tr("The part has no {field}.", field=field))
     a, b, c, d, e, f = place.footprint_matrix(fp)
     x, y = x - e, y - f
     one.x, one.y = place.apply((a, c, b, d, 0, 0), x, y)
@@ -1377,7 +1401,7 @@ CLASS_FIELDS = ("clearance", "track", "via", "via_drill", "micro_via", "micro_vi
 def set_class(design, name, **values):
     """Makes or changes a net class. (These give back the class's name: there is nothing on the board to name.)"""
     if not name.strip():
-        raise BoardError("A net class needs a name.")
+        raise BoardError(tr("A net class needs a name."))
     rules = design.rules
     cls = next((one for one in rules.classes if one.name == name), None)
     new = cls is None
@@ -1388,12 +1412,12 @@ def set_class(design, name, **values):
     test = {key: getattr(cls, key) for key in CLASS_FIELDS}
     for key, value in values.items():
         if key not in CLASS_FIELDS:
-            raise BoardError("A net class has no %s." % key)
+            raise BoardError(tr("A net class has no {setting}.", setting=key))
         if key not in ("color", "priority") and (value < 0 or (value == 0 and key != "clearance")):
-            raise BoardError("The %s of a net class is more than 0." % key.replace("_", " "))
+            raise BoardError(tr("The {setting} of a net class is more than 0.", setting=key.replace("_", " ")))
         test[key] = value
     if test["via_drill"] >= test["via"] or test["micro_via_drill"] >= test["micro_via"]:
-        raise BoardError("A via's hole is smaller than the via.")
+        raise BoardError(tr("A via's hole is smaller than the via."))
     for key, value in test.items():
         setattr(cls, key, value)
     if new:
@@ -1405,9 +1429,9 @@ def set_class(design, name, **values):
 def remove_class(design, name):
     rules = design.rules
     if rules.classes and rules.classes[0].name == name:
-        raise BoardError("The class %s stays: nets without another one are in it." % name)
+        raise BoardError(tr("The class {name} stays: nets without another one are in it.", name=name))
     if name not in [one.name for one in rules.classes]:
-        raise BoardError("There is no net class %s." % name)
+        raise BoardError(tr("There is no net class {name}.", name=name))
     rules.classes[:] = [one for one in rules.classes if one.name != name]
     rules.assignments = {net: [c for c in names if c != name] for net, names in rules.assignments.items()}
     rules.assignments = {net: names for net, names in rules.assignments.items() if names}
@@ -1420,7 +1444,7 @@ def assign_class(design, nets, name):
     """The nets into that class only (the first class: into no other)."""
     rules = design.rules
     if name not in [one.name for one in rules.classes]:
-        raise BoardError("There is no net class %s." % name)
+        raise BoardError(tr("There is no net class {name}.", name=name))
     nets = [nets] if isinstance(nets, str) else list(nets)
     for net in nets:
         if name == rules.classes[0].name:
@@ -1439,9 +1463,9 @@ def set_rules(design, **values):
     """The board maker's limits (model.Rules)."""
     for key, value in values.items():
         if key not in RULE_FIELDS:
-            raise BoardError("There is no rule %s." % key)
+            raise BoardError(tr("There is no rule {rule}.", rule=key))
         if value < 0 and key != "silk_clearance":
-            raise BoardError("The rule %s is not below 0." % key.replace("_", " "))
+            raise BoardError(tr("The rule {rule} is not below 0.", rule=key.replace("_", " ")))
     for key, value in values.items():
         setattr(design.rules, key, value)
     stale(design)
@@ -1456,7 +1480,7 @@ def set_layer_count(design, copper):
     try:
         fresh = model.default_layers(copper)
     except ValueError as exc:
-        raise BoardError(str(exc).capitalize() + ".")
+        raise BoardError(big(str(exc)) + ".")
     names = [one.name for one in fresh if one.name.endswith(".Cu")]
     gone = [one for one in old if one not in names]
     if gone:
@@ -1464,7 +1488,10 @@ def set_layer_count(design, copper):
             + [v.uid for v in board.vias if v.kind != "through" and set(v.layers) & set(gone)] \
             + [g.uid for g in board.graphics if g.layer in gone]
         if used:
-            raise BoardError("There are %d things on %s: move or delete them first." % (len(used), " and ".join(gone)))
+            layers = gone[0]
+            for one in gone[1:]:
+                layers = tr("{names} and {last}", names=layers, last=one)
+            raise BoardError(trn("There is {n} thing on {layers}: move or delete it first.", "There are {n} things on {layers}: move or delete them first.", len(used), layers=layers))
     known = {one.name: one for one in board.layers}
     board.layers = [known.pop(one.name, one) for one in fresh] + [
         one for name, one in known.items() if not name.endswith(".Cu")]
@@ -1482,12 +1509,12 @@ def set_stack(design, stack):
     """The build-up as a list of model.StackLayer, top to bottom. The board's thickness is its sum."""
     copper = [one.name for one in stack if one.kind == "copper"]
     if copper != design.board.copper:
-        raise BoardError("The build-up's copper layers are not the board's (%s)." % ", ".join(design.board.copper))
+        raise BoardError(tr("The build-up's copper layers are not the board's ({layers}).", layers=", ".join(design.board.copper)))
     if any(one.thickness <= 0 for one in stack if one.kind in ("copper", "core", "prepreg")):
-        raise BoardError("Every layer has a thickness of more than 0.")
+        raise BoardError(tr("Every layer has a thickness of more than 0."))
     for a, b in zip(stack, stack[1:]):
         if a.kind == b.kind == "copper":
-            raise BoardError("Between two copper layers there is a core or a prepreg.")
+            raise BoardError(tr("Between two copper layers there is a core or a prepreg."))
     design.board.stack = [one.copy() for one in stack]
     design.board.thickness = sum(one.thickness for one in stack)
     return copper
@@ -1500,7 +1527,7 @@ def set_thickness(design, thickness):
     inner = [one for one in stack if one.kind in ("core", "prepreg")]
     room = int(thickness) - sum(one.thickness for one in stack if one not in inner)
     if room < 10_000 * len(inner):
-        raise BoardError("That is too thin for this build-up.")
+        raise BoardError(tr("That is too thin for this build-up."))
     total, left = sum(one.thickness for one in inner), room
     for one in inner[1:]:
         one.thickness = max(10_000, room * one.thickness // total)
@@ -1520,7 +1547,7 @@ def lock(design, uids, locked=True):
 def group(design, uids, name=""):
     found = named(design, uids)
     if len(found) < 2:
-        raise BoardError("A group needs two things or more.")
+        raise BoardError(tr("A group needs two things or more."))
     ids = [t.uid for _k, t in found]
     ungroup(design, ids)
     made = model.Group(name or "", ids)
@@ -1586,7 +1613,7 @@ def copies(design, uids):
     out = {}
     for kind, thing in named(design, uids):
         if kind == "footprint" and symbol_uid(design, thing):
-            raise BoardError("%s is in the schematic: copy it there, and the board gets its footprint." % thing.reference)
+            raise BoardError(tr("{part} is in the schematic: copy it there, and the board gets its footprint.", part=thing.reference))
         out.setdefault(kind, []).append(thing.to_dict())
     return out
 
@@ -1601,7 +1628,7 @@ def paste(design, held, dx=0, dy=0):
     made = []
     for kind, those in held.items():
         if kind not in _CLASSES:
-            raise BoardError("This cannot be pasted on a board.")
+            raise BoardError(tr("This cannot be pasted on a board."))
         for data in those:
             one = _CLASSES[kind].from_dict(data).copy(fresh=True)
             layers = [getattr(one, "layer", "")] if kind in ("track", "graphic") else one.layers if kind in ("zone", "via") else []
@@ -1629,11 +1656,11 @@ def paste(design, held, dx=0, dy=0):
 def array(design, uids, columns=1, rows=1, dx=0, dy=0):
     """Copies in a grid: (columns x rows - 1) of them, dx to the right and dy down from one to the next."""
     if columns < 1 or rows < 1 or columns * rows < 2:
-        raise BoardError("An array needs two columns or two rows.")
+        raise BoardError(tr("An array needs two columns or two rows."))
     if columns * rows > 10_000:
-        raise BoardError("That are more than 10000 copies.")
+        raise BoardError(tr("That is more than 10000 copies."))
     if (columns > 1 and not dx) or (rows > 1 and not dy):
-        raise BoardError("The copies need a distance.")
+        raise BoardError(tr("The copies need a distance."))
     held, made = copies(design, uids), []
     for r in range(rows):
         for c in range(columns):
@@ -1645,7 +1672,7 @@ def array(design, uids, columns=1, rows=1, dx=0, dy=0):
 def array_round(design, uids, count, x, y, degrees=360):
     """Copies in a circle about (x, y): `count` with the first one."""
     if not 2 <= count <= 1000:
-        raise BoardError("A round array has 2 to 1000 copies.")
+        raise BoardError(tr("A round array has 2 to 1000 copies."))
     step = degrees / count if degrees % 360 == 0 else degrees / (count - 1)
     held, made = copies(design, uids), []
     for n in range(1, count):

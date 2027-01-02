@@ -19,6 +19,7 @@ A constraint is described from a plain dict (built by sketch_explain.constraint_
 """
 
 import math
+from .i18n import Text, english, pair, shown, tfmt, tjoin, tr, trn
 
 GEO_UNDEF = -2000  # FreeCAD's "no curve" in a constraint
 DIMENSIONS = ("Distance", "DistanceX", "DistanceY", "Radius", "Diameter", "Angle")
@@ -26,32 +27,44 @@ LENGTHS = ("Distance", "DistanceX", "DistanceY", "Radius", "Diameter")
 
 # FreeCAD geometry -> what Fusion calls the curve
 KIND_NAMES = {
-    "Part::GeomLineSegment": "Line",
-    "Part::GeomCircle": "Circle",
-    "Part::GeomArcOfCircle": "Arc",
-    "Part::GeomEllipse": "Ellipse",
-    "Part::GeomArcOfEllipse": "Elliptical Arc",
-    "Part::GeomBSplineCurve": "Spline",
-    "Part::GeomPoint": "Point",
-    "Part::GeomArcOfHyperbola": "Conic Curve",
-    "Part::GeomArcOfParabola": "Conic Curve",
+    "Part::GeomLineSegment": tr("Line"),
+    "Part::GeomCircle": tr("Circle"),
+    "Part::GeomArcOfCircle": tr("Arc"),
+    "Part::GeomEllipse": tr("Ellipse"),
+    "Part::GeomArcOfEllipse": tr("Elliptical Arc"),
+    "Part::GeomBSplineCurve": tr("Spline"),
+    "Part::GeomPoint": tr("Point"),
+    "Part::GeomArcOfHyperbola": tr("Conic Curve"),
+    "Part::GeomArcOfParabola": tr("Conic Curve"),
 }
 
 # FreeCAD constraint -> Fusion's name for it (the pick tools' titles, ribbon CONSTRAINTS)
 FUSION_NAMES = {
-    "Coincident": "Coincident",
-    "PointOnObject": "Coincident",
-    "Horizontal": "Horizontal",
-    "Vertical": "Vertical",
-    "Parallel": "Parallel",
-    "Perpendicular": "Perpendicular",
-    "Tangent": "Tangent",
-    "Equal": "Equal",
-    "Symmetric": "Symmetry",
-    "Block": "Fix",
-    "SnellsLaw": "Refraction",
-    "Weight": "Weight",
+    "Coincident": tr("Coincident"),
+    "PointOnObject": tr("Coincident"),
+    "Horizontal": tr("Horizontal"),
+    "Vertical": tr("Vertical"),
+    "Parallel": tr("Parallel"),
+    "Perpendicular": tr("Perpendicular"),
+    "Tangent": tr("Tangent"),
+    "Equal": tr("Equal"),
+    "Symmetric": tr("Symmetry"),
+    "Block": tr("Fix", about="constraint"),
+    "SnellsLaw": tr("Refraction"),
+    "Weight": tr("Weight", about="of a spline's control point"),
 }
+
+
+def on_both(text, change):
+    """change(text), done to the English and to its translation (a text cut or taken apart)."""
+    if isinstance(text, Text):
+        return pair(change(english(text)), change(shown(text)))
+    return change(text)
+
+
+def capital(text):
+    """`text` with a capital letter first."""
+    return on_both(text, lambda t: t[:1].upper() + t[1:])
 
 
 # -- names ---------------------------------------------------------------------------------
@@ -61,9 +74,9 @@ def curve_names(type_ids):
     names = {}
     counts = {}
     for index, type_id in enumerate(type_ids):
-        kind = KIND_NAMES.get(type_id, "Curve")
+        kind = KIND_NAMES.get(type_id, tr("Curve"))
         counts[kind] = counts.get(kind, 0) + 1
-        names[index] = "%s %d" % (kind, counts[kind])
+        names[index] = tfmt("{curve} {number}", curve=kind, number=counts[kind])
     return names
 
 
@@ -72,18 +85,18 @@ def curve_name(geo, names):
     if geo is None or geo == GEO_UNDEF:
         return ""
     if geo >= 0:
-        return names.get(geo, "Curve %d" % (geo + 1))
+        return names.get(geo, tr("Curve {number}", number=geo + 1))
     if geo == -1:
-        return "the X axis"
+        return tr("the X axis")
     if geo == -2:
-        return "the Y axis"
-    return "Projected Curve %d" % (-geo - 2)
+        return tr("the Y axis")
+    return tr("Projected Curve {number}", number=-geo - 2)
 
 
 def _point_owner(geo, pos, names):
     """The curve a constraint's point belongs to; the origin for the root point."""
     if geo == -1 and pos == 1:
-        return "the origin"
+        return tr("the origin")
     return curve_name(geo, names)
 
 
@@ -91,7 +104,7 @@ def format_value(c):
     """The dimension's value the way it is shown: "30 mm", "45 deg"."""
     value = c.get("value") or 0.0
     if c.get("type") == "Angle":
-        return "%s deg" % _number(math.degrees(abs(value)))
+        return tr("{value} deg", value=_number(math.degrees(abs(value))))
     return "%s mm" % _number(abs(value))
 
 
@@ -101,17 +114,23 @@ def _number(value):
     return text if text not in ("", "-0") else "0"
 
 
-def _between(parts):
+def _the(constraint, parts):
+    """"the Horizontal on Line 2", "the Parallel between Line 1 and Line 3"."""
     parts = [p for p in parts if p]
     unique = []
     for p in parts:
         if p not in unique:
             unique.append(p)
     if not unique:
-        return ""
+        return tr("the {constraint}", constraint=constraint)
     if len(unique) == 1:
-        return " on %s" % unique[0]
-    return " between %s and %s" % (", ".join(unique[:-1]), unique[-1])
+        return tr("the {constraint} on {curve}", constraint=constraint, curve=unique[0])
+    return tr(
+        "the {constraint} between {curves} and {last}",
+        constraint=constraint,
+        curves=tjoin(", ", unique[:-1]),
+        last=unique[-1],
+    )
 
 
 def describe(c, names, kinds=None):
@@ -122,41 +141,48 @@ def describe(c, names, kinds=None):
     kinds = kinds or {}
     first, second, third = c.get("first"), c.get("second"), c.get("third", GEO_UNDEF)
     p1, p2 = c.get("first_pos", 0), c.get("second_pos", 0)
-    label = (" '%s'" % c["name"]) if c.get("name") else ""
     if kind in DIMENSIONS:
-        value = format_value(c)
+        value, name = format_value(c), c.get("name")
         if kind == "Radius":
-            return "the %s radius%s" % (value, label)
+            if name:
+                return tr("the {value} radius '{name}'", value=value, name=name)
+            return tr("the {value} radius", value=value)
         if kind == "Diameter":
-            return "the %s diameter%s" % (value, label)
+            if name:
+                return tr("the {value} diameter '{name}'", value=value, name=name)
+            return tr("the {value} diameter", value=value)
         if kind == "Angle":
-            return "the %s angle%s" % (value, label)
-        return "the %s dimension%s" % (value, label)
+            if name:
+                return tr("the {value} angle '{name}'", value=value, name=name)
+            return tr("the {value} angle", value=value)
+        if name:
+            return tr("the {value} dimension '{name}'", value=value, name=name)
+        return tr("the {value} dimension", value=value)
     if kind == "Coincident" and p1 == 3 and p2 == 3:
-        return "the Concentric%s" % _between([curve_name(first, names), curve_name(second, names)])
+        return _the(tr("Concentric"), [curve_name(first, names), curve_name(second, names)])
     if kind == "Tangent" and _is_line(first, kinds) and _is_line(second, kinds) and p1 == 0:
-        return "the Collinear%s" % _between([curve_name(first, names), curve_name(second, names)])
+        return _the(tr("Collinear"), [curve_name(first, names), curve_name(second, names)])
     if kind == "Symmetric":
         if third is not None and third != GEO_UNDEF:
             mirror = c.get("third_pos", 0)
             if first == second and mirror != 0:
-                return "the Midpoint%s" % _between(
-                    [curve_name(first, names), _point_owner(third, mirror, names)]
+                return _the(
+                    tr("Midpoint"), [curve_name(first, names), _point_owner(third, mirror, names)]
                 )
-            return "the Symmetry about %s" % (
-                _point_owner(third, mirror, names)
-                if mirror
-                else (curve_name(third, names) or "a line")
-            )
+            about = _point_owner(third, mirror, names) if mirror else curve_name(third, names)
+            if not about and not mirror:
+                return tr("the Symmetry about a line")
+            return tr("the Symmetry about {line}", line=about)
     if kind == "InternalAlignment":
-        return "the shape of %s" % (curve_name(second, names) or "a curve")
+        curve = curve_name(second, names)
+        return tr("the shape of {curve}", curve=curve) if curve else tr("the shape of a curve")
     word = FUSION_NAMES.get(kind, kind)
     owners = [_point_owner(first, p1, names)]
     if second is not None and second != GEO_UNDEF:
         owners.append(_point_owner(second, p2, names))
     if third is not None and third != GEO_UNDEF:
         owners.append(_point_owner(third, c.get("third_pos", 0), names))
-    return "the %s%s" % (word, _between(owners))
+    return _the(word, owners)
 
 
 def _is_line(geo, kinds):
@@ -169,30 +195,30 @@ def _is_line(geo, kinds):
 # step does not say which (Horizontal/Vertical): the title is the type of the constraint added.
 BY_TYPE = ""
 STEP_TITLES = {
-    "horizontal": "Horizontal",
-    "vertical": "Vertical",
+    "horizontal": tr("Horizontal"),
+    "vertical": tr("Vertical"),
     "horizontal/vertical": BY_TYPE,
-    "coincident": "Coincident",
-    "point on object": "Coincident",
-    "parallel": "Parallel",
-    "perpendicular": "Perpendicular",
-    "perpendicularity": "Perpendicular",
-    "tangent": "Tangent",
-    "equality": "Equal",
-    "symmetric": "Symmetry",
-    "'lock'": "Fix",
-    "relative 'lock'": "Fix",
-    "block": "Fix",
-    "fixed": "Fix",
+    "coincident": tr("Coincident"),
+    "point on object": tr("Coincident"),
+    "parallel": tr("Parallel"),
+    "perpendicular": tr("Perpendicular"),
+    "perpendicularity": tr("Perpendicular"),
+    "tangent": tr("Tangent"),
+    "equality": tr("Equal"),
+    "symmetric": tr("Symmetry"),
+    "'lock'": tr("Fix", about="constraint"),
+    "relative 'lock'": tr("Fix", about="constraint"),
+    "block": tr("Fix", about="constraint"),
+    "fixed": tr("Fix", about="constraint"),
 }
 # the endings of those steps: "Add horizontal constraint", "Add vertical alignment" (two
 # points made level or upright), "Add tangent constraint point" (tangent through a new point)
-STEP_ENDINGS = (" constraint point", " constraint", " alignment")
+STEP_ENDINGS = (" constraint point", " constraint", " alignment")  # no-tr
 # Tangent on curves whose ends are already joined: FreeCAD swaps the join for an end-to-end
 # tangency in one step, so the number of constraints does not grow (the new one is the last)
 SWAP_STEPS = {
-    "swap coincident+tangency with ptp tangency": "Tangent",
-    "swap point on object and tangency with point to curve tangency": "Tangent",
+    "swap coincident+tangency with ptp tangency": tr("Tangent"),
+    "swap point on object and tangency with point to curve tangency": tr("Tangent"),
 }
 
 
@@ -213,8 +239,8 @@ def constraint_step_title(step, types=()):
     if title == BY_TYPE:
         for kind in types:
             if kind in ("Horizontal", "Vertical"):
-                return kind
-        return "Horizontal/Vertical"
+                return FUSION_NAMES[kind]
+        return tr("Horizontal/Vertical")
     return title
 
 
@@ -253,11 +279,15 @@ def join_list(texts, limit=3):
     if not texts:
         return ""
     if len(texts) > limit:
-        rest = len(texts) - limit
-        return "%s and %d more" % (", ".join(texts[:limit]), rest)
+        return trn(
+            "{names} and {n} more",
+            "{names} and {n} more",
+            len(texts) - limit,
+            names=tjoin(", ", texts[:limit]),
+        )
     if len(texts) == 1:
         return texts[0]
-    return "%s and %s" % (", ".join(texts[:-1]), texts[-1])
+    return tr("{names} and {last}", names=tjoin(", ", texts[:-1]), last=texts[-1])
 
 
 def culprit_list(items, names, kinds=None, limit=3):
@@ -267,22 +297,27 @@ def culprit_list(items, names, kinds=None, limit=3):
     rest = ordered[limit:]
     if len(rest) > 1 and all(c.get("type") in ("Coincident", "PointOnObject") for c in rest):
         named = [describe(c, names, kinds) for c in ordered[:limit]]
-        return "%s and %d Coincidents" % (", ".join(named), len(rest))
+        return trn(
+            "{names} and {n} Coincident",
+            "{names} and {n} Coincidents",
+            len(rest),
+            names=tjoin(", ", named),
+        )
     return join_list([describe(c, names, kinds) for c in ordered], limit)
 
 
-UNSEEN = "what holds a pattern's, an offset's or a text frame's curves in place"
+UNSEEN = tr("what holds a pattern's, an offset's or a text frame's curves in place")
 
 
 def with_unseen(culprits_text):
     """The culprits' text with the unseen ties of a pattern, offset or text frame added."""
     if not culprits_text:
         return UNSEEN
-    return "%s and %s" % (culprits_text, UNSEEN)
+    return tr("{names} and {last}", names=culprits_text, last=UNSEEN)
 
 
 # -- the messages ------------------------------------------------------------------------------
-SHOWN = " (highlighted in the sketch)"
+SHOWN = " (highlighted in the sketch)"  # no-tr (the AI tools take it out of a message)
 
 
 def refused_constraint(title, kind, culprits_text, count=1, partial=False):
@@ -291,22 +326,27 @@ def refused_constraint(title, kind, culprits_text, count=1, partial=False):
     cut short on a big sketch, so they are only some of the reason)."""
     if kind == "conflict":
         if culprits_text:
-            return "%s: not added, it conflicts with %s%s." % (title, culprits_text, SHOWN)
-        return "%s: not added, it does not fit the sketch's other constraints." % title
+            return tr(
+                "{title}: not added, it conflicts with {culprits} (highlighted in the sketch).",
+                title=title,
+                culprits=culprits_text,
+            )
+        return tr("{title}: not added, it does not fit the sketch's other constraints.", title=title)
     if culprits_text and partial:
-        return "%s: not added, it is so already (%s, among others%s)." % (
-            title,
-            culprits_text,
-            SHOWN.replace(" (", "; ").rstrip(")"),
+        return tr(
+            "{title}: not added, it is so already ({culprits}, among others; highlighted in the sketch).",
+            title=title,
+            culprits=culprits_text,
         )
     if culprits_text:
-        return "%s: not added, %s already make%s it so%s." % (
-            title,
-            culprits_text,
-            "" if count > 1 else "s",
-            SHOWN,
+        return trn(
+            "{title}: not added, {culprits} already makes it so (highlighted in the sketch).",
+            "{title}: not added, {culprits} already make it so (highlighted in the sketch).",
+            count,
+            title=title,
+            culprits=culprits_text,
         )
-    return "%s: not added, it is so already." % title
+    return tr("{title}: not added, it is so already.", title=title)
 
 
 def refused_unmet(title, neighbours_text):
@@ -315,10 +355,10 @@ def refused_unmet(title, neighbours_text):
     are shown, as the place to look."""
     if neighbours_text:
         return (
-            "%s: not added, it cannot be met together with the other constraints on these "
-            "curves (%s%s)." % (title, neighbours_text, SHOWN.replace(" (", "; ").rstrip(")"))
+            tr("{title}: not added, it cannot be met together with the other constraints on these "
+            "curves ({constraints}; highlighted in the sketch).", title=title, constraints=neighbours_text)
         )
-    return "%s: not added, it does not fit the sketch's other constraints." % title
+    return tr("{title}: not added, it does not fit the sketch's other constraints.", title=title)
 
 
 def refused_partial(title, culprits_text):
@@ -326,35 +366,41 @@ def refused_partial(title, culprits_text):
     that cannot simply be replaced (a dimension, a Fix): FreeCAD's solver takes neither."""
     if culprits_text:
         return (
-            "%s: not added, part of it is already said by %s%s. Delete that first, then add "
-            "%s again." % (title, culprits_text, SHOWN, title)
+            tr("{title}: not added, part of it is already said by {culprits} (highlighted in the sketch). "
+            "Delete that first, then add {title} again.", title=title, culprits=culprits_text)
         )
     return (
-        "%s: not added, part of it is already said by the sketch's other constraints; the "
-        "sketch solver cannot take both." % title
+        tr("{title}: not added, part of it is already said by the sketch's other constraints; the "
+        "sketch solver cannot take both.", title=title)
     )
 
 
 def driven_dimension(culprits_text, partial=False):
     """A dimension on a size the sketch already sets: it is added as a driven dimension."""
     if culprits_text and partial:
-        culprits_text += ", among others,"
+        return (
+            tr("That size is already set by {culprits}, among others, (highlighted in the sketch): added as a "
+            "driven dimension (it shows the size, it does not change it).", culprits=culprits_text)
+        )
     if culprits_text:
         return (
-            "That size is already set by %s%s: added as a driven dimension (it shows the "
-            "size, it does not change it)." % (culprits_text, SHOWN)
+            tr("That size is already set by {culprits} (highlighted in the sketch): added as a driven dimension "
+            "(it shows the size, it does not change it).", culprits=culprits_text)
         )
     return (
-        "That size is already set by other dimensions: added as a driven dimension "
-        "(it shows the size, it does not change it)."
+        tr("That size is already set by other dimensions: added as a driven dimension "
+        "(it shows the size, it does not change it).")
     )
 
 
 def value_conflict(culprits_text):
     """A dimension's new value the sketch cannot take."""
     if culprits_text:
-        return "That value does not fit: it conflicts with %s%s." % (culprits_text, SHOWN)
-    return "That value does not fit the other dimensions and constraints of the sketch."
+        return tr(
+            "That value does not fit: it conflicts with {culprits} (highlighted in the sketch).",
+            culprits=culprits_text,
+        )
+    return tr("That value does not fit the other dimensions and constraints of the sketch.")
 
 
 # -- inferred constraints in priority order ------------------------------------------------------
@@ -459,27 +505,52 @@ def freedom_note(dof, locked, conflicting=False, redundant=False, malformed=Fals
     palette shows, so one numbering is on screen): conflicting, broken, redundant, partly
     redundant constraints, a solver that found no solution, then what is left to define (an
     empty sketch: nothing, as in Fusion; FreeCAD's line said "Empty sketch")."""
-    for found, word in (
-        (conflicting, "Conflicting"),
-        (malformed, "Broken"),
-        (redundant, "Redundant"),
-        (partial, "Partly redundant"),
+    for found, all_of_them, some in (
+        (
+            conflicting,
+            tr("Conflicting constraints"),
+            lambda n, which: trn(
+                "Conflicting constraint {numbers}", "Conflicting constraints {numbers}", n, numbers=which
+            ),
+        ),
+        (
+            malformed,
+            tr("Broken constraints"),
+            lambda n, which: trn(
+                "Broken constraint {numbers}", "Broken constraints {numbers}", n, numbers=which
+            ),
+        ),
+        (
+            redundant,
+            tr("Redundant constraints"),
+            lambda n, which: trn(
+                "Redundant constraint {numbers}", "Redundant constraints {numbers}", n, numbers=which
+            ),
+        ),
+        (
+            partial,
+            tr("Partly redundant constraints"),
+            lambda n, which: trn(
+                "Partly redundant constraint {numbers}",
+                "Partly redundant constraints {numbers}",
+                n,
+                numbers=which,
+            ),
+        ),
     ):
         if not found:
             continue
         if found is True:
-            return "%s constraints" % word
+            return all_of_them
         found = list(found)
-        return "%s constraint%s %s" % (
-            word, "" if len(found) == 1 else "s", constraint_numbers(found)
-        )
+        return some(len(found), constraint_numbers(found))
     if failed:
-        return "The solver found no solution"
+        return tr("The solver found no solution")
     if locked:
-        return "Fully constrained"
+        return tr("Fully constrained")
     if dof is None or dof <= 0:
         return ""
-    return "%d left to define" % dof
+    return trn("{n} left to define", "{n} left to define", int(dof))
 
 
 # -- Change Parameters checked on a trial ----------------------------------------------------------
@@ -489,11 +560,19 @@ def parameter_refusal(what, problems):
     if not problems:
         return ""
     step, reason = problems[0]
-    text = "Not changed: with %s, %s would break: %s." % (what, step, reason.rstrip("."))
+    text = tr(
+        "Not changed: with {change}, {step} would break: {reason}.",
+        change=what,
+        step=step,
+        reason=reason.rstrip("."),
+    )
     if len(problems) == 2:
-        text += " %s would break too." % problems[1][0]
+        text = tjoin(" ", [text, tr("{step} would break too.", step=problems[1][0])])
     elif len(problems) > 2:
-        text += " %d more steps would break too." % (len(problems) - 1)
+        more = trn(
+            "{n} more step would break too.", "{n} more steps would break too.", len(problems) - 1
+        )
+        text = tjoin(" ", [text, more])
     return text
 
 
@@ -523,17 +602,41 @@ def bad_size(kind, value, offset=False):
 def bad_size_reason(c, names):
     """Why a sketch breaks when dimension `c` (a dict, see describe) has no size: "its radius
     'r' of Circle 1 would be -2 mm, and a size must be more than 0"."""
-    what = {"Radius": "radius", "Diameter": "diameter"}.get(c.get("type"), "dimension")
-    label = (" '%s'" % c["name"]) if c.get("name") else ""
-    if not label and c.get("dimension"):
-        label = " %s" % c["dimension"]  # what Change Parameters calls an unnamed one
-    elif not label and c.get("index") is not None:
-        label = " d%d" % (c["index"] + 1)
+    kind, value = c.get("type"), _number(c.get("value") or 0.0)
+    name = ("'%s'" % c["name"]) if c.get("name") else ""
+    if not name and c.get("dimension"):
+        name = "%s" % c["dimension"]  # what Change Parameters calls an unnamed one
+    elif not name and c.get("index") is not None:
+        name = "d%d" % (c["index"] + 1)
     owner = curve_name(c.get("first"), names)
-    where = (" of %s" % owner) if owner else ""
-    return "its %s%s%s would be %s mm, and a size must be more than 0" % (
-        what,
-        label,
-        where,
-        _number(c.get("value") or 0.0),
+    if name and owner:
+        if kind == "Radius":
+            return tr(
+                "its radius {name} of {curve} would be {value} mm, and a size must be more than 0",
+                name=name,
+                curve=owner,
+                value=value,
+            )
+        if kind == "Diameter":
+            return tr(
+                "its diameter {name} of {curve} would be {value} mm, and a size must be more than 0",
+                name=name,
+                curve=owner,
+                value=value,
+            )
+        return tr(
+            "its dimension {name} of {curve} would be {value} mm, and a size must be more than 0",
+            name=name,
+            curve=owner,
+            value=value,
+        )
+    what = tr("radius") if kind == "Radius" else tr("diameter") if kind == "Diameter" else tr("dimension")
+    if name:
+        what = tfmt("{size} {name}", size=what, name=name)
+    if owner:
+        what = tr("{element} of {body}", element=what, body=owner)
+    return tr(
+        "its {size} would be {value} mm, and a size must be more than 0",
+        size=what,
+        value=value,
     )

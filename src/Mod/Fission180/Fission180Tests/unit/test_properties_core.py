@@ -1,24 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The numbers of the Properties dialog and the selection read-out (pure Python)."""
 
-import importlib.util
 import os
 import sys
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-PKG = os.path.join(HERE, "..", "..", "fission180")
-
-
-def _load(name):
-    spec = importlib.util.spec_from_file_location(name, os.path.join(PKG, name + ".py"))
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-core = _load("properties_core")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+from fission180 import properties_core as core  # noqa: E402
 
 
 def box(x0, y0, z0, dx, dy, dz, density=None):

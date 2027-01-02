@@ -21,6 +21,7 @@ from . import cut_in, drawings, geom, items, poly, stroke_font, textvars
 from .index import Grid
 from .model import TextStyle, copper_order
 from .place import apply, expand_layers, footprint_matrix, pad_matrix, via_layers
+from ..i18n import known_text, tr
 
 SOFTWARE = ("Fission 180", "Electronics")
 ARC_ERROR = 2_000  # nm: where an arc has to be straight pieces (inside pads and areas)
@@ -645,10 +646,12 @@ class Layers:
             if layer not in names:
                 continue
             if layer not in zone.filled:
-                self.note(
-                    "The copper area %s on %s is not filled: fill the areas first (Pour), or it is missing in the file."
-                    % (('"%s"' % zone.name) if zone.name else ("of net " + zone.net if zone.net else "without a net"), layer)
-                )
+                if zone.name:
+                    self.note(tr('The copper area "{area}" on {layer} is not filled: fill the areas first (Ratsnest), or it is missing in the file.', area=zone.name, layer=layer))
+                elif zone.net:
+                    self.note(tr("The copper area of net {net} on {layer} is not filled: fill the areas first (Ratsnest), or it is missing in the file.", net=zone.net, layer=layer))
+                else:
+                    self.note(tr("The copper area without a net on {layer} is not filled: fill the areas first (Ratsnest), or it is missing in the file.", layer=layer))
                 continue
             rings = [ring for polygon in zone.filled[layer] for ring in cut_in.contours(polygon)]
             if rings:
@@ -709,14 +712,12 @@ class Layers:
                 return [Op("area", rings=[ring for polygon in rings for ring in polygon], function=function)]
         if style.face:
             self.note(
-                'The font "%s" of the text "%s" on %s is not known here: the text is written in Fission 180\'s own letters.'
-                % (style.face, text.replace("\n", " ")[:40], layer)
+                tr('The font "{face}" of the text "{text}" on {layer} is not known here: the text is written in Fission 180\'s own letters.', face=style.face, text=text.replace("\n", " ")[:40], layer=layer)
             )
         unknown = "".join(sorted({c for c in stroke_font.shown(text) if c > " " and not stroke_font.has(c)}))
         if unknown:
             self.note(
-                "Fission 180's letters have no %s: the text \"%s\" on %s is written with a box in that place."
-                % (unknown[:20], text.replace("\n", " ")[:40], layer)
+                tr("Fission 180's letters have no {characters}: the text \"{text}\" on {layer} is written with a box in that place.", characters=unknown[:20], text=text.replace("\n", " ")[:40], layer=layer)
             )
         pen = stroke_font.thickness(style)
         chains = stroke_font.strokes(text, style, x, y, angle)
@@ -754,7 +755,10 @@ class Layers:
             return []
         drawn = drawings.kept(one)
         if drawn is None:
-            self.note("A %s on %s is not written to the Gerber file." % (one.text or "drawing", layer))
+            if one.text:
+                self.note(tr("A {kind} on {layer} is not written to the Gerber file.", kind=known_text(one.text), layer=layer))
+            else:
+                self.note(tr("A drawing on {layer} is not written to the Gerber file.", layer=layer))
             return []
         place = (lambda p: tuple(p)) if matrix is None else (lambda p: apply(matrix, *p))
         out = [Op("draw", width=width, points=[place(p) for p in points]) for width, points in drawn.lines]
@@ -789,7 +793,10 @@ class Layers:
             return self.other(one, layer, matrix, placed)
         if one.kind in ("image", "other"):
             # (KiCad does not plot a picture either: it is there to be traced)
-            self.note("A %s on %s is not part of the Gerber file." % (_what(one), layer))
+            if one.kind == "image":
+                self.note(tr("A picture on {layer} is not part of the Gerber file.", layer=layer))
+            else:
+                self.note(tr("A drawing on {layer} is not part of the Gerber file.", layer=layer))
             return []
         function = "Conductor" if layer.endswith(".Cu") else "Profile" if layer == "Edge.Cuts" else ""
         net = one.net if layer.endswith(".Cu") else None
@@ -907,10 +914,6 @@ class Layers:
                 rings = [ring for polygon in added for ring in cut_in.contours(polygon)]
                 out.append(Op("area", rings=rings, function="Material"))
         return out
-
-
-def _what(one):
-    return {"textbox": "text box", "image": "picture"}.get(one.kind, one.kind if one.kind != "other" else "drawing")
 
 
 def _apart(chain):
@@ -1305,8 +1308,9 @@ def write(design, ops, options, function, polarity="Positive"):
         writer.draw(op, options.netlist or op.pin is None and op.net is None)
     lines = header(design, options, function, polarity)
     lines += [
-        "%FSLAX46Y46*%", "G04 Gerber Fmt 4.6, Leading zero omitted, Abs format (unit mm)*",
-        "G04 Created by Fission 180*", "%MOMM*%", "%LPD*%", "G01*",
+        "%FSLAX46Y46*%", "G04 Gerber Fmt 4.6, Leading zero omitted, Abs format (unit mm)*",  # no-tr
+        "G04 Created by Fission 180*",  # no-tr
+        "%MOMM*%", "%LPD*%", "G01*",
     ]  # fmt: skip
     return "\n".join(lines + writer.heads() + writer.body + ["M02*", ""])
 

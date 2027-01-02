@@ -25,6 +25,7 @@ import FreeCAD as App
 
 from . import electronics, electronics_board3d, log, sketch_geometry, warn
 from .ecad import board_ops, model, outline
+from .i18n import tjoin, tr
 
 MM = 1e6
 EDGE = "Edge.Cuts"
@@ -128,16 +129,16 @@ def graphics_of(design, sketch):
 def problem(sketch):
     """Why this sketch cannot be a board's outline ("" when it can)."""
     if not is_sketch(sketch):
-        return "Pick a sketch with a closed outline."
+        return tr("Pick a sketch with a closed outline.")
     test = model.new_design()
     made = graphics_of(test, sketch)
     if not made:
-        return "The sketch %s has no lines yet (construction lines do not count)." % sketch.Label
+        return tr("The sketch {sketch} has no lines yet (construction lines do not count).", sketch=sketch.Label)
     why = outline.problem(model.Board(graphics=made))
     if not why and any(not one.closed for one in outline.loops(model.Board(graphics=made))):
-        why = "It is not closed."
+        why = tr("It is not closed.")
     if why:
-        return "The sketch %s is no board outline: %s" % (sketch.Label, why)
+        return tr("The sketch {sketch} is no board outline: {why}", sketch=sketch.Label, why=why)
     return ""
 
 
@@ -175,7 +176,7 @@ def _place_new_board(obj, design, sketch):
         part.Placement = sketch.getGlobalPlacement()
 
 
-def link(obj, sketch, name="Create Associative PCB"):
+def link(obj, sketch, name=tr("Create Associative PCB")):
     """The board's outline follows `sketch` from now on; a 3D board is made on the sketch's plane when there is none."""
     why = problem(sketch)
     if why:
@@ -194,7 +195,7 @@ def link(obj, sketch, name="Create Associative PCB"):
         electronics_board3d.paint(obj.Document)
 
 
-def copy(obj, sketch, name="Create Independent PCB"):
+def copy(obj, sketch, name=tr("Create Independent PCB")):
     """The board's outline is the sketch's as it is now; later changes of either leave the other alone."""
     why = problem(sketch)
     if why:
@@ -241,7 +242,7 @@ def own(design):
 
 
 def unlink(obj):
-    with electronics.edit(obj, "Break Link to Sketch", ["design", "board_graphics"]) as design:
+    with electronics.edit(obj, tr("Break Link to Sketch"), ["design", "board_graphics"]) as design:
         _own(design)
 
 
@@ -256,8 +257,8 @@ def link_again(obj):
     """The outline follows that sketch again, as the sketch is now."""
     sketch = before(obj)
     if sketch is None:
-        raise OutlineError("There is no broken link to a sketch to restore. Link to 2D PCB links the outline to any sketch.")
-    link(obj, sketch, "Re-associate Derived Outline")
+        raise OutlineError(tr("There is no broken link to a sketch to restore. Link to 2D PCB links the outline to any sketch."))
+    link(obj, sketch, tr("Re-associate Derived Outline"))
     return sketch
 
 
@@ -269,9 +270,9 @@ def sketch_of_face(shape_object, face_name):
     face = bodies.global_shape(shape_object).getElement(face_name)
     normal = face.normalAt(0, 0)
     middle = face.CenterOfMass
-    body = bodies.new_body(doc, "Board outline")
+    body = bodies.new_body(doc, "Board outline")  # no-tr (a name in the design)
     sketch = body.newObject("Sketcher::SketchObject", "Sketch")
-    sketch.Label = "Board outline"
+    sketch.Label = "Board outline"  # no-tr
     x_axis = App.Vector(1, 0, 0) if abs(normal.x) < 0.9 else App.Vector(0, 1, 0)
     turn = App.Rotation(x_axis - normal * x_axis.dot(normal), App.Vector(), normal, "ZXY")
     there = App.Placement(middle, turn)
@@ -349,7 +350,7 @@ def _curve_like(graphic, design):
         return Part.ArcOfCircle(*pts)
     if graphic.kind == "circle":
         return Part.Circle(pts[0], App.Vector(0, 0, 1), (pts[1] - pts[0]).Length)
-    raise OutlineError("a curve of this kind cannot be put into the sketch")
+    raise OutlineError(tr("a curve of this kind cannot be put into the sketch"))
 
 
 def _formulas(sketch):
@@ -389,7 +390,7 @@ def _give(design, sketch):
     label = sketch.Label
     for uid in changed + gone:
         if not curves[uid][2]:
-            raise OutlineError("The board's outline follows the sketch %s, and this edge is a free curve there: change it in the sketch." % label)
+            raise OutlineError(tr("The board's outline follows the sketch {sketch}, and this edge is a free curve there: change it in the sketch.", sketch=label))
     if gone:
         _delete(sketch, sorted({curves[uid][0] for uid in gone}), label)
         curves = {uid: (index, piece, whole) for uid, index, piece, whole in curves_of(sketch)}
@@ -425,7 +426,7 @@ def _delete(sketch, indices, label):
     """Curves the board's editor deleted. Not when a dimension or a later step stands on them."""
     for one in sketch.Constraints:
         if one.Type in SIZES and {one.First, one.Second, one.Third} & set(indices):
-            raise OutlineError("The board's outline follows the sketch %s, and a dimension there belongs to this edge: change it in the sketch." % label)
+            raise OutlineError(tr("The board's outline follows the sketch {sketch}, and a dimension there belongs to this edge: change it in the sketch.", sketch=label))
     sketch.delGeometries(list(indices))
 
 
@@ -450,8 +451,10 @@ def _corners(geo):
 
 def _cannot(sketch):
     formulas = _formulas(sketch)
-    why = "a dimension there is worked out by a formula (%s)" % next(iter(formulas.values())) if formulas else "a constraint there holds this edge"
-    return "The board's outline follows the sketch %s, and %s: change it in the sketch." % (sketch.Label, why)
+    if formulas:
+        return tr("The board's outline follows the sketch {sketch}, and a dimension there is worked out by a formula ({formula}): change it in the sketch.",
+                  sketch=sketch.Label, formula=next(iter(formulas.values())))
+    return tr("The board's outline follows the sketch {sketch}, and a constraint there holds this edge: change it in the sketch.", sketch=sketch.Label)
 
 
 def _hold(sketch, changes):
@@ -573,10 +576,10 @@ def take_sketches(doc, names):
             continue
         _TAKING.append(obj)
         try:
-            with electronics.edit(obj, "Board Outline", ["design", "board", "board_graphics", "board_zones"]) as design:
+            with electronics.edit(obj, tr("Board Outline"), ["design", "board", "board_graphics", "board_zones"]) as design:
                 _take(design, sketch)
         except OutlineError as exc:
-            words.append("%s The board keeps its outline until then." % exc)
+            words.append(tjoin(" ", [str(exc), tr("The board keeps its outline until then.")]))
         finally:
             _TAKING.remove(obj)
     for one in words:

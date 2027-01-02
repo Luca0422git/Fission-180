@@ -31,95 +31,96 @@ import functools
 import heapq
 import re
 from dataclasses import dataclass, field
+from .i18n import tfmt, tjoin, tr
 
 # kind -> (Fusion's name for the step, icon in icons/ui)
 KINDS = {
-    "sketch": ("Sketch", "sk_rectangle"),
-    "extrude": ("Extrude", "extrude"),
-    "revolve": ("Revolve", "revolve"),
-    "sweep": ("Sweep", "sweep"),
-    "loft": ("Loft", "loft"),
-    "rib": ("Rib", "rib"),
-    "web": ("Web", "web"),
-    "emboss": ("Emboss", "emboss"),
-    "hole": ("Hole", "hole"),
-    "thread": ("Thread", "thread"),
-    "box": ("Box", "box"),
-    "cylinder": ("Cylinder", "cylinder"),
-    "sphere": ("Sphere", "sphere"),
-    "torus": ("Torus", "torus"),
-    "coil": ("Coil", "coil"),
-    "pipe": ("Pipe", "pipe"),
-    "code": ("Code", "code"),
-    "gear": ("Gear", "gear"),
-    "hardware": ("Hardware", "hardware"),  # INSERT > Hardware... (hardware.py)
-    "primitive": ("Primitive", "box"),
-    "pattern_rect": ("Rectangular Pattern", "pattern_rect"),
-    "pattern_circ": ("Circular Pattern", "pattern_circ"),
-    "pattern_path": ("Pattern on Path", "pattern_rect"),
-    "pattern": ("Pattern", "pattern_rect"),
-    "mirror": ("Mirror", "mirror"),
-    "thicken": ("Thicken", "thicken"),
-    "fillet": ("Fillet", "fillet"),
-    "chamfer": ("Chamfer", "chamfer"),
-    "shell": ("Shell", "shell"),
-    "draft": ("Draft", "draft"),
-    "scale": ("Scale", "scale"),
-    "combine": ("Combine", "combine"),
-    "split_body": ("Split Body", "split_body"),
-    "split_face": ("Split Face", "split_face"),
-    "move": ("Move", "move"),
-    "component_move": ("Move", "move"),  # a captured move of a component (Capture Position)
-    "presspull": ("Press Pull", "press_pull"),
-    "offset_face": ("Offset Face", "offset_face"),
-    "replace_face": ("Replace Face", "replace_face"),
-    "delete_face": ("Delete Face", "delete"),
-    "plane": ("Plane", "offset_plane"),
-    "axis": ("Axis", "axis"),
-    "point": ("Point", "point"),
-    "ucs": ("Coordinate System", "ucs"),
-    "derive": ("Derive", "derive"),
-    "decal": ("Decal", "decal"),
-    "insert_mesh": ("Insert Mesh", "insert_mesh"),
-    "convert_mesh": ("Convert Mesh", "convert_mesh"),
-    "mesh_repair": ("Repair", "mesh_repair"),
-    "mesh_remesh": ("Remesh", "mesh_remesh"),
-    "mesh_reduce": ("Reduce", "mesh_reduce"),
-    "mesh_smooth": ("Smooth", "mesh_smooth"),
-    "mesh_scale": ("Scale", "scale"),
-    "mesh_move": ("Move", "move"),
-    "mesh_plane_cut": ("Plane Cut", "mesh_plane_cut"),
-    "mesh_separate": ("Separate", "mesh_separate"),
-    "mesh_combine": ("Combine", "mesh_combine"),
-    "mesh_reverse_normal": ("Reverse Normal", "mesh_reverse_normal"),
-    "mesh_shell": ("Shell", "mesh_shell"),
-    "mesh_erase_fill": ("Erase And Fill", "mesh_erase_fill"),
-    "mesh_delete_faces": ("Delete Faces", "mesh_delete_faces"),
-    "mesh_face_groups": ("Generate Face Groups", "mesh_face_groups"),
-    "mesh_direct_edit": ("Mesh Base Feature", "mesh_direct_edit"),
-    "mesh_create_group": ("Create Face Group", "mesh_create_group"),
-    "mesh_combine_groups": ("Combine Face Groups", "mesh_combine_groups"),
-    "tessellate": ("Tessellate", "mesh_tessellate"),
-    "lattice": ("Volumetric Lattice", "lattice"),
-    "insert_step": ("Insert STEP", "insert_step"),
-    "base": ("Base Feature", "base_feature"),
-    "form": ("Form", "form_create"),
-    "generated": ("Generative Design", "gen_outcome"),
-    "shape_optimized": ("Shape Optimization", "sim_shape"),
-    "form_cut": ("Cut to the Original", "combine"),
-    "remove": ("Remove", "remove"),
-    "align": ("Align", "align"),
-    "silhouette_split": ("Silhouette Split", "silhouette_split"),
-    "component": ("Component", "new_component"),
-    "group": ("Group", "folder"),
-    "joint": ("Joint", "joint"),
-    "as_built_joint": ("As-Built Joint", "joint_asbuilt"),
-    "joint_origin": ("Joint Origin", "joint_origin"),
-    "rigid_group": ("Rigid Group", "rigid_group"),
-    "position": ("Position", "position"),
-    "motion_link": ("Motion Link", "motion_link"),
-    "tangent": ("Tangent Relationship", "tangent_relationship"),
-    "other": ("Feature", "workspace_design"),
+    "sketch": (tr("Sketch"), "sk_rectangle"),
+    "extrude": (tr("Extrude"), "extrude"),
+    "revolve": (tr("Revolve"), "revolve"),
+    "sweep": (tr("Sweep"), "sweep"),
+    "loft": (tr("Loft"), "loft"),
+    "rib": (tr("Rib"), "rib"),
+    "web": (tr("Web"), "web"),
+    "emboss": (tr("Emboss"), "emboss"),
+    "hole": (tr("Hole"), "hole"),
+    "thread": (tr("Thread"), "thread"),
+    "box": (tr("Box"), "box"),
+    "cylinder": (tr("Cylinder"), "cylinder"),
+    "sphere": (tr("Sphere"), "sphere"),
+    "torus": (tr("Torus"), "torus"),
+    "coil": (tr("Coil"), "coil"),
+    "pipe": (tr("Pipe"), "pipe"),
+    "code": (tr("Code"), "code"),
+    "gear": (tr("Gear"), "gear"),
+    "hardware": (tr("Hardware"), "hardware"),  # INSERT > Hardware... (hardware.py)
+    "primitive": (tr("Primitive"), "box"),
+    "pattern_rect": (tr("Rectangular Pattern"), "pattern_rect"),
+    "pattern_circ": (tr("Circular Pattern"), "pattern_circ"),
+    "pattern_path": (tr("Pattern on Path"), "pattern_rect"),
+    "pattern": (tr("Pattern"), "pattern_rect"),
+    "mirror": (tr("Mirror"), "mirror"),
+    "thicken": (tr("Thicken"), "thicken"),
+    "fillet": (tr("Fillet"), "fillet"),
+    "chamfer": (tr("Chamfer"), "chamfer"),
+    "shell": (tr("Shell"), "shell"),
+    "draft": (tr("Draft"), "draft"),
+    "scale": (tr("Scale"), "scale"),
+    "combine": (tr("Combine"), "combine"),
+    "split_body": (tr("Split Body"), "split_body"),
+    "split_face": (tr("Split Face"), "split_face"),
+    "move": (tr("Move"), "move"),
+    "component_move": (tr("Move"), "move"),  # a captured move of a component (Capture Position)
+    "presspull": (tr("Press Pull"), "press_pull"),
+    "offset_face": (tr("Offset Face"), "offset_face"),
+    "replace_face": (tr("Replace Face"), "replace_face"),
+    "delete_face": (tr("Delete Face"), "delete"),
+    "plane": (tr("Plane"), "offset_plane"),
+    "axis": (tr("Axis"), "axis"),
+    "point": (tr("Point"), "point"),
+    "ucs": (tr("Coordinate System"), "ucs"),
+    "derive": (tr("Derive"), "derive"),
+    "decal": (tr("Decal"), "decal"),
+    "insert_mesh": (tr("Insert Mesh"), "insert_mesh"),
+    "convert_mesh": (tr("Convert Mesh"), "convert_mesh"),
+    "mesh_repair": (tr("Repair"), "mesh_repair"),
+    "mesh_remesh": (tr("Remesh"), "mesh_remesh"),
+    "mesh_reduce": (tr("Reduce"), "mesh_reduce"),
+    "mesh_smooth": (tr("Smooth"), "mesh_smooth"),
+    "mesh_scale": (tr("Scale"), "scale"),
+    "mesh_move": (tr("Move"), "move"),
+    "mesh_plane_cut": (tr("Plane Cut"), "mesh_plane_cut"),
+    "mesh_separate": (tr("Separate"), "mesh_separate"),
+    "mesh_combine": (tr("Combine"), "mesh_combine"),
+    "mesh_reverse_normal": (tr("Reverse Normal"), "mesh_reverse_normal"),
+    "mesh_shell": (tr("Shell"), "mesh_shell"),
+    "mesh_erase_fill": (tr("Erase And Fill"), "mesh_erase_fill"),
+    "mesh_delete_faces": (tr("Delete Faces"), "mesh_delete_faces"),
+    "mesh_face_groups": (tr("Generate Face Groups"), "mesh_face_groups"),
+    "mesh_direct_edit": (tr("Mesh Base Feature"), "mesh_direct_edit"),
+    "mesh_create_group": (tr("Create Face Group"), "mesh_create_group"),
+    "mesh_combine_groups": (tr("Combine Face Groups"), "mesh_combine_groups"),
+    "tessellate": (tr("Tessellate"), "mesh_tessellate"),
+    "lattice": (tr("Volumetric Lattice"), "lattice"),
+    "insert_step": (tr("Insert STEP"), "insert_step"),
+    "base": (tr("Base Feature"), "base_feature"),
+    "form": (tr("Form"), "form_create"),
+    "generated": (tr("Generative Design"), "gen_outcome"),
+    "shape_optimized": (tr("Shape Optimization"), "sim_shape"),
+    "form_cut": (tr("Cut to the Original"), "combine"),
+    "remove": (tr("Remove", about="takes a body out of the design from this step on"), "remove"),
+    "align": (tr("Align"), "align"),
+    "silhouette_split": (tr("Silhouette Split"), "silhouette_split"),
+    "component": (tr("Component"), "new_component"),
+    "group": (tr("Group", about="noun: timeline steps in a folder"), "folder"),
+    "joint": (tr("Joint"), "joint"),
+    "as_built_joint": (tr("As-Built Joint"), "joint_asbuilt"),
+    "joint_origin": (tr("Joint Origin"), "joint_origin"),
+    "rigid_group": (tr("Rigid Group"), "rigid_group"),
+    "position": (tr("Position"), "position"),
+    "motion_link": (tr("Motion Link"), "motion_link"),
+    "tangent": (tr("Tangent Relationship"), "tangent_relationship"),
+    "other": (tr("Feature"), "workspace_design"),
 }
 
 KIND_BY_TYPEID = {
@@ -579,7 +580,7 @@ def build(features, tips, marker_before=None, last=None):
         else:
             state = "done" if i < marker else "rolled_back"
         base = title_base(f["type_id"], kind)
-        title = "%s %d" % (base, numbers[i])
+        title = tfmt("{kind} {number}", kind=base, number=numbers[i])
         before_it = items_before.get(f["name"])
         if before_it is not None and before_it[0] is f:
             item = before_it[1]
@@ -629,7 +630,7 @@ def display_names(rows):
     names = {}
     for f, kind, number in zip(rows, kinds, _numbers(rows, kinds)):
         label = f.get("label", f["name"])
-        title = "%s %d" % (title_base(f["type_id"], kind), number)
+        title = tfmt("{kind} {number}", kind=title_base(f["type_id"], kind), number=number)
         names[f["name"]] = title if is_default_label(label, f["name"]) else label
     return names
 
@@ -640,20 +641,20 @@ def tooltip(item):
     if item.display != item.title and item.kind != "component":
         lines.append(item.title)
     if item.kind == "component":
-        lines.append("Component (its bodies and sketches are in the browser)")
+        lines.append(tr("Component (its bodies and sketches are in the browser)"))
     if item.component:
-        lines.append("In component: %s" % item.component)
+        lines.append(tr("In component: {component}", component=item.component))
     if item.suppressed:
-        lines.append("Suppressed")
+        lines.append(tr("Suppressed"))
     elif item.state == "rolled_back":
-        lines.append("After the history marker (not computed)")
+        lines.append(tr("After the history marker (not computed)"))
     if item.locked:
-        lines.append("Fully constrained")
+        lines.append(tr("Fully constrained"))
     if item.status == "error":
-        lines.append("Error: " + item.message)
+        lines.append(tr("Error: {message}", message=item.message))
     elif item.status == "warning":
-        lines.append("Warning: " + item.message)
-    return "\n".join(lines)
+        lines.append(tr("Warning: {message}", message=item.message))
+    return tjoin("\n", lines)
 
 
 def signature(timeline, extra=None):
@@ -710,15 +711,15 @@ def can_group(timeline, names):
     """Fusion groups neighbouring steps that are not in a group yet. Returns
     (ok, reason)."""
     if len(names) < 2:
-        return False, "Select two or more neighbouring steps (Shift+click)."
+        return False, tr("Select two or more neighbouring steps (Shift+click).")
     index = {item.name: k for k, item in enumerate(timeline.items)}
     picks = sorted(index[n] for n in names if n in index)
     if len(picks) != len(names):
-        return False, "Unknown step."
+        return False, tr("Unknown step.")
     if picks != list(range(picks[0], picks[-1] + 1)):
-        return False, "Only neighbouring steps can be grouped."
+        return False, tr("Only neighbouring steps can be grouped.")
     if any(timeline.items[k].group for k in picks):
-        return False, "Some of these steps are already in a group."
+        return False, tr("Some of these steps are already in a group.")
     return True, ""
 
 
@@ -733,9 +734,9 @@ def new_group_id(timeline):
 def new_group_name(timeline):
     names = {i.group_name for i in timeline.items if i.group}
     n = 1
-    while "Group %d" % n in names:
+    while "Group %d" % n in names:  # no-tr
         n += 1
-    return "Group %d" % n
+    return "Group %d" % n  # no-tr (kept in the design, a person's to change: English)
 
 
 def groups_after_move(timeline, plan):
@@ -846,7 +847,7 @@ def tips_for_step(timeline, where):
     elif where == "next":
         count = current + 1
     else:
-        raise ValueError("unknown step %r" % where)
+        raise ValueError("unknown step %r" % where)  # no-tr
     if count < 0 or count > len(solids):
         return None
     if count == current and _consistent(timeline):
@@ -934,7 +935,7 @@ def plan_move(timeline, name, slot):
     items = list(timeline.items)
     moving = timeline.find(name)
     if moving is None:
-        return MovePlan(False, "Unknown step.")
+        return MovePlan(False, tr("Unknown step."))
     pair = part_pair_of(timeline, name)
     if pair:  # a Hardware part's two steps move as one, like Fusion's one step
         return _plan_pair_move(timeline, pair, slot)
@@ -954,15 +955,16 @@ def plan_move(timeline, name, slot):
         for dep in item.deps:
             if dep in pos and pos[dep] > pos[item.name]:
                 if item.name == name:
-                    reason = "%s uses %s, so it cannot come before it." % (
-                        titles[name],
-                        titles[dep],
+                    reason = tr(
+                        "{step} uses {other}, so it cannot come before it.",
+                        step=titles[name],
+                        other=titles[dep],
                     )
                 else:
-                    reason = "%s uses %s, so %s cannot move after it." % (
-                        titles[item.name],
-                        titles[name],
-                        titles[name],
+                    reason = tr(
+                        "{step} uses {other}, so {other} cannot move after it.",
+                        step=titles[item.name],
+                        other=titles[name],
                     )
                 return MovePlan(False, reason, order, name=name)
     body_orders = {}
@@ -1015,16 +1017,16 @@ def plan_group_move(timeline, gid, slot):
     items = list(timeline.items)
     block = group_members(timeline, gid)
     if not block:
-        return MovePlan(False, "Unknown group.")
-    title = block[0].group_name or "The group"
+        return MovePlan(False, tr("Unknown group."))
+    title = block[0].group_name or tr("The group")
     start, end = block[0].index, block[-1].index + 1
     if [i.index for i in block] != list(range(start, end)):
-        return MovePlan(False, "%s is not one run of steps." % title)
+        return MovePlan(False, tr("{group} is not one run of steps.", group=title))
     if start < timeline.marker < end:
         return MovePlan(
             False,
-            "The history marker is inside %s. Move the marker before or after the group "
-            "first, then drag the group." % title,
+            tr("The history marker is inside {group}. Move the marker before or after the group "
+            "first, then drag the group.", group=title),
         )
     if start <= slot <= end:
         return MovePlan(False, "", tuple(i.name for i in items), name=block[0].name)
@@ -1037,8 +1039,11 @@ def plan_group_move(timeline, gid, slot):
         if left.group and left.group == right.group:
             return MovePlan(
                 False,
-                "%s cannot go inside %s (a group cannot hold another group)."
-                % (title, left.group_name or "another group"),
+                tr(
+                    "{group} cannot go inside {other} (a group cannot hold another group).",
+                    group=title,
+                    other=left.group_name or tr("another group"),
+                ),
                 name=block[0].name,
             )
     return _plan_block(timeline, block, others, target, title)
@@ -1090,16 +1095,18 @@ def _plan_block(timeline, block, others, target, title):
             ):
                 continue
             if item.name in inside:
-                reason = "%s uses %s, so %s cannot come before it." % (
-                    titles[item.name],
-                    titles[dep],
-                    title,
+                reason = tr(
+                    "{step} uses {other}, so {moved} cannot come before it.",
+                    step=titles[item.name],
+                    other=titles[dep],
+                    moved=title,
                 )
             else:
-                reason = "%s uses %s, so %s cannot move after it." % (
-                    titles[item.name],
-                    titles[dep],
-                    title,
+                reason = tr(
+                    "{step} uses {other}, so {moved} cannot move after it.",
+                    step=titles[item.name],
+                    other=titles[dep],
+                    moved=title,
                 )
             return MovePlan(False, reason, order, name=block[0].name)
     body_orders = {}
@@ -1247,7 +1254,7 @@ def rebased(old_timeline, plan):
 # step's reason: a person who sees "BRep_API: command not done" in the timeline's tool tip or
 # in Compute All's list learns nothing. Matched in lower case.
 KERNEL_FAILURES = (
-    "command not done",
+    "command not done",  # no-tr
     "stdfail_notdone",
     "brepalgoapi",
     "brepfilletapi",
@@ -1256,7 +1263,7 @@ KERNEL_FAILURES = (
     "standard_domainerror",
     "standard_nullobject",
     "gp_vectorwithnullmagnitude",
-    "occ error",
+    "occ error",  # no-tr
 )
 
 
@@ -1269,38 +1276,44 @@ def kernel_reason(text, type_id="", label=""):
         return None
     what = "%s %s" % (type_id or "", label or "")
     if re.search(r"fillet|chamfer|blend|round", what, re.IGNORECASE):
-        return (
-            "The geometry kernel could not %s these edges at this size: it is usually "
+        if re.search(r"chamfer", what, re.IGNORECASE):
+            return tr(
+                "The geometry kernel could not cut a chamfer on these edges at this size: it is usually "
+                "too big for one of the edges or faces next to them. Edit it: try a smaller size "
+                "or fewer edges."
+            )
+        return tr(
+            "The geometry kernel could not round these edges at this size: it is usually "
             "too big for one of the edges or faces next to them. Edit it: try a smaller size "
             "or fewer edges."
-        ) % ("cut a chamfer on" if re.search(r"chamfer", what, re.IGNORECASE) else "round")
-    return (
-        "The geometry kernel could not build this step with these values. "
-        + (what_to_try(what) or "Edit it and change a size, or check the sketch or faces it uses.")
-    )
+        )
+    return tjoin(" ", [
+        tr("The geometry kernel could not build this step with these values."),
+        what_to_try(what) or tr("Edit it and change a size, or check the sketch or faces it uses."),
+    ])  # fmt: skip
 
 
 # What to do about a step that failed without a reason of its own, by its kind (the words of its
 # FreeCAD type and its name): the usual cause, then the way out.
 TRY = (
-    (r"fillet|chamfer|blend|round", "It is usually too big for one of the edges or faces next to them. Edit it: try "
-     "a smaller size or fewer edges."),
-    (r"thickness|shell", "The wall is usually too thick for a round or a narrow place of the body. Edit it: try a "
-     "thinner wall, or put the rounds after the shell."),
-    (r"draft", "The angle is usually too steep: the faces meet before the end of the part. Edit it: try a smaller "
-     "angle or fewer faces."),
-    (r"hole", "Edit it: try a smaller diameter or depth, or click its place again."),
-    (r"thread", "Edit it: try another size, or Modeled off, which only draws the thread."),
-    (r"loft", "Edit it: check the order of the profiles, or give both ends the same number of corners."),
-    (r"pipe|sweep", "The path usually bends more tightly than the profile is wide. Edit it: try a smaller profile or "
-     "a wider bend in the path."),
-    (r"helix|coil", "The turns usually run into each other. Edit it: try a thinner section or a larger pitch."),
-    (r"revol|groove", "Edit it: check that the profile lies on one side of the axis."),
-    (r"pattern|mirror", "Edit it: try fewer copies or another distance, or Compute Option: Identical."),
-    (r"boolean|combine", "Faces that lie almost on each other are the usual cause. Move one of the bodies by a "
-     "tenth of a millimetre."),
-    (r"split", "Edit it: check that the cutting plane or face goes all the way through the body."),
-    (r"pad|pocket|extrude", "Edit it: check the distance and the taper angle, and that the sketch's lines do not cross."),
+    (r"fillet|chamfer|blend|round", tr("It is usually too big for one of the edges or faces next to them. Edit it: try "
+     "a smaller size or fewer edges.")),
+    (r"thickness|shell", tr("The wall is usually too thick for a round or a narrow place of the body. Edit it: try a "
+     "thinner wall, or put the rounds after the shell.")),
+    (r"draft", tr("The angle is usually too steep: the faces meet before the end of the part. Edit it: try a smaller "
+     "angle or fewer faces.")),
+    (r"hole", tr("Edit it: try a smaller diameter or depth, or click its place again.")),
+    (r"thread", tr("Edit it: try another size, or Modeled off, which only draws the thread.")),
+    (r"loft", tr("Edit it: check the order of the profiles, or give both ends the same number of corners.")),
+    (r"pipe|sweep", tr("The path usually bends more tightly than the profile is wide. Edit it: try a smaller profile or "
+     "a wider bend in the path.")),
+    (r"helix|coil", tr("The turns usually run into each other. Edit it: try a thinner section or a larger pitch.")),
+    (r"revol|groove", tr("Edit it: check that the profile lies on one side of the axis.")),
+    (r"pattern|mirror", tr("Edit it: try fewer copies or another distance, or Compute Option: Identical.")),
+    (r"boolean|combine", tr("Faces that lie almost on each other are the usual cause. Move one of the bodies by a "
+     "tenth of a millimetre.")),
+    (r"split", tr("Edit it: check that the cutting plane or face goes all the way through the body.")),
+    (r"pad|pocket|extrude", tr("Edit it: check the distance and the taper angle, and that the sketch's lines do not cross.")),
 )  # fmt: skip
 
 

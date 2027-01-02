@@ -48,6 +48,7 @@ import FreeCAD as App
 
 from . import inside_solid, shape_checks, shape_read
 from .piecewise import in_pieces
+from .i18n import tjoin, tr, trn
 
 OPERATIONS = ("join", "cut", "intersect")
 FINE = 1e-6  # mm: faces a rounding apart (a boss's wall 4e-6 off the round end under it, which
@@ -345,7 +346,7 @@ def _deep_in(shape, point, budget):
 
 
 def _what(i):
-    return "the target body" if i == 0 else "tool body %d" % i
+    return tr("the target body") if i == 0 else tr("tool body {number}", number=i)
 
 
 def _rounds(points):
@@ -375,11 +376,11 @@ def _by_points(result, facts, operation, budget=None, volumes=None):
                 lost.add(i)
             yield
         if lost:
-            wrong.append("the join left out part of %s" % ", ".join(_what(i) for i in sorted(lost)))
+            wrong.append(tr("the join left out part of {bodies}", bodies=tjoin(", ", (_what(i) for i in sorted(lost)))))
         for p in own:
             found = [_holds(b, p, budget, NEAR) for b in inputs]
             if None not in found and not any(found):
-                wrong.append("the join holds material none of its bodies had")
+                wrong.append(tr("the join holds material none of its bodies had"))
                 break
             yield
     elif operation == "cut":
@@ -392,8 +393,10 @@ def _by_points(result, facts, operation, budget=None, volumes=None):
             yield
         if kept:
             wrong.append(
-                "the cut left in place what %s should take away"
-                % ", ".join(_what(i) for i in sorted(kept))
+                tr(
+                    "the cut left in place what {bodies} should take away",
+                    bodies=tjoin(", ", (_what(i) for i in sorted(kept))),
+                )
             )
         for p in points[0]:  # the target's points outside every tool: kept; those in a tool: gone
             clear = [_holds(t, p, budget, NEAR) for t in facts.tools]
@@ -403,22 +406,24 @@ def _by_points(result, facts, operation, budget=None, volumes=None):
             if any(clear):
                 deep = [i for i, t in enumerate(facts.tools) if clear[i] and _deep_in(t, p, budget)]
                 if deep and not kept and _holds(result, p, budget):
-                    wrong.append("the cut left in place what %s should take away" % _what(deep[0] + 1))
+                    wrong.append(
+                        tr("the cut left in place what {bodies} should take away", bodies=_what(deep[0] + 1))
+                    )
                     break
                 continue
             if _holds(result, p, budget) is False:
-                wrong.append("the cut took away material no tool body covers")
+                wrong.append(tr("the cut took away material no tool body covers"))
                 break
         for p in own:
             if _holds(facts.base, p, budget, NEAR) is False:
-                wrong.append("the cut holds material outside the target body")
+                wrong.append(tr("the cut holds material outside the target body"))
                 break
             yield
     else:
         for p in own:
             found = [_holds(b, p, budget, NEAR) for b in inputs]
             if False in found:
-                wrong.append("the intersection holds material outside one of its bodies")
+                wrong.append(tr("the intersection holds material outside one of its bodies"))
                 break
             yield
         # (an empty shell "holds" every point: with no volume nothing is held)
@@ -430,7 +435,7 @@ def _by_points(result, facts, operation, budget=None, volumes=None):
             if None in inside or not all(inside):
                 continue
             if empty or _holds(result, p, budget) is False:
-                wrong.append("the intersection left out material every body shares")
+                wrong.append(tr("the intersection left out material every body shares"))
                 break
     return wrong
 
@@ -497,30 +502,50 @@ def _by_volume(v, vb, vt, eps, operation):
     wrong = []
     if operation == "cut":
         if v > vb + max(1e-6, REL * vb):  # (a big tool says nothing about how exact a small body is)
-            wrong.append("the cut added material (%.1f mm3 before, %.1f mm3 after)" % (vb, v))
+            wrong.append(
+                tr(
+                    "the cut added material ({before} mm3 before, {after} mm3 after)",
+                    before="%.1f" % vb,
+                    after="%.1f" % v,
+                )
+            )
         if v < vb - sum(vt) - eps:
             wrong.append(
-                "the cut took away more than the tool bodies hold (%.1f mm3 before, %.1f mm3 "
-                "after, the tools %.1f mm3)" % (vb, v, sum(vt))
+                tr(
+                    "the cut took away more than the tool bodies hold ({before} mm3 before, {after} mm3 "
+                    "after, the tools {tools} mm3)",
+                    before="%.1f" % vb,
+                    after="%.1f" % v,
+                    tools="%.1f" % sum(vt),
+                )
             )
     elif operation == "join":
         biggest = max([vb] + vt)
         if v < biggest - eps:
             wrong.append(
-                "the join came out smaller (%.1f mm3) than its biggest body (%.1f mm3)"
-                % (v, biggest)
+                tr(
+                    "the join came out smaller ({volume} mm3) than its biggest body ({biggest} mm3)",
+                    volume="%.1f" % v,
+                    biggest="%.1f" % biggest,
+                )
             )
         if v > vb + sum(vt) + eps:
             wrong.append(
-                "the join came out bigger (%.1f mm3) than all its bodies together (%.1f mm3)"
-                % (v, vb + sum(vt))
+                tr(
+                    "the join came out bigger ({volume} mm3) than all its bodies together ({together} mm3)",
+                    volume="%.1f" % v,
+                    together="%.1f" % (vb + sum(vt)),
+                )
             )
     else:
         smallest = min([vb] + vt)
         if v > smallest + max(1e-6, REL * smallest):
             wrong.append(
-                "the intersection came out bigger (%.1f mm3) than its smallest body (%.1f mm3)"
-                % (v, smallest)
+                tr(
+                    "the intersection came out bigger ({volume} mm3) than its smallest body ({smallest} mm3)",
+                    volume="%.1f" % v,
+                    smallest="%.1f" % smallest,
+                )
             )
     return wrong
 
@@ -531,7 +556,7 @@ def judge(result, facts, operation, pieces=True, budget=None):
     that; soft: suspect (tried again; kept when every way agrees)."""
     hard, soft = [], []
     if result is None:
-        return ["it gave no shape"], soft
+        return [tr("it gave no shape")], soft
     volumes = _volumes(result)
     yield
     n = len(volumes)
@@ -546,18 +571,22 @@ def judge(result, facts, operation, pieces=True, budget=None):
     if operation == "cut":
         limit = max(MIN_PIECES, PIECES * facts.pieces)
         if pieces and n > limit:
-            soft.append("the result fell into %d separate solids" % n)
+            soft.append(tr("the result fell into {count} separate solids", count=n))
     elif operation == "join":
         if n > facts.pieces:
-            hard.append("the join came out in %d solids, more than its bodies had" % n)
+            hard.append(trn(
+                "the join came out in {n} solid, more than its bodies had",
+                "the join came out in {n} solids, more than its bodies had",
+                n,
+            ))
         if not hard:
             try:
                 tol = max(1e-4, 1e-6 * result.BoundBox.DiagonalLength)
             except Exception:
                 tol = 1e-4
-            shapes = [("the target body", facts.base, facts.vb)]
+            shapes = [(_what(0), facts.base, facts.vb)]
             shapes += [
-                ("tool body %d" % (i + 1), t, vt)
+                (_what(i + 1), t, vt)
                 for i, (t, vt) in enumerate(zip(facts.tools, facts.vt))
             ]
             lost = []
@@ -567,21 +596,22 @@ def judge(result, facts, operation, pieces=True, budget=None):
                 outside = _lost(result, shape)
                 yield
                 if outside > max(eps, REL * volume):
-                    lost.append("%s (%.2f mm3 of it)" % (what, outside))
+                    lost.append(tr("{body} ({volume} mm3 of it)", body=what, volume="%.2f" % outside))
             if lost:
-                hard.append("the join left out part of %s" % ", ".join(lost))
+                hard.append(tr("the join left out part of {bodies}", bodies=tjoin(", ", lost)))
     if not hard and n and facts.formed():
         sound = shape_checks.is_valid(result)
         yield
         if not sound and (yield from _Facts.free.pieces(facts)):
-            hard.append("the result is not a sound solid")
+            hard.append(tr("the result is not a sound solid"))
     if not hard:
         hard.extend((yield from _by_points.pieces(result, facts, operation, _Budget(budget or BUDGET), volumes)))
     return hard, soft
 
 
 def _ways(operation, count):
-    """(how, fuzzy value, one tool at a time) in the order they are tried."""
+    """(how, fuzzy value, one tool at a time) in the order they are tried. (how: for the log.)"""
+    # no-tr: begin
     ways = [("at once", 0.0, False), ("with a fuzzy value of %g mm" % FUZZY[0], FUZZY[0], False)]
     if count == 1:
         ways.insert(1, ("with a fuzzy value of %g mm" % FINE, FINE, False))
@@ -590,6 +620,7 @@ def _ways(operation, count):
         ways.append(("one tool at a time with a fuzzy value of %g mm" % FUZZY[1], FUZZY[1], True))
     else:
         ways.append(("with a fuzzy value of %g mm" % FUZZY[1], FUZZY[1], False))
+    # no-tr: end
     return ways
 
 
@@ -601,9 +632,9 @@ def _all_ways(facts, operation):  # (its pieces are None)
     for _piece in _Facts.free.pieces(facts):
         yield None
     if facts.free():
-        yield "with a fuzzy value of %g mm" % COARSE, COARSE, False, tools
+        yield "with a fuzzy value of %g mm" % COARSE, COARSE, False, tools  # no-tr
         for hair in HAIRS:
-            yield "with a hair between (%g mm)" % hair, 0.0, False, _aside(tools, hair)
+            yield "with a hair between (%g mm)" % hair, 0.0, False, _aside(tools, hair)  # no-tr
 
 
 @in_pieces
@@ -614,7 +645,7 @@ def run(base, tools, operation, what="", check=True, pieces=True, budget=BUDGET)
     not suspect (an extrude's one tool). budget: how many faces its points are classified
     against (BUDGET; an extrude, recomputed often, gives half)."""
     if operation not in OPERATIONS:
-        raise ValueError("Unknown operation %r." % operation)
+        raise ValueError("Unknown operation %r." % (operation,))  # no-tr
     tools = list(tools)
     if not check:
         return (yield from _do.pieces(base, tools, operation))
@@ -633,7 +664,7 @@ def run(base, tools, operation, what="", check=True, pieces=True, budget=BUDGET)
         except Exception as exc:
             if first_error is None:
                 first_error = exc
-            seen.append((how, None, ["it failed: %s" % exc], []))
+            seen.append((how, None, ["it failed: %s" % exc], []))  # no-tr
             yield
             continue
         yield
@@ -675,10 +706,13 @@ def run(base, tools, operation, what="", check=True, pieces=True, budget=BUDGET)
     problems = first_problems[0] or first_problems[1]
     _log("%s%s refused: %s" % (operation, _of(what), "; ".join(_said(s) for s in seen)))
     raise BooleanRefused(
-        "OpenCASCADE gave a wrong result, so nothing was changed: %s (tried again with a fuzzy "
-        "value and one tool at a time; every way went wrong). Bodies whose faces lie almost "
-        "exactly on each other cause this: move a tool body a little (0.01 mm), or join the "
-        "tool bodies first and use the one body." % problems[0]
+        tr(
+            "OpenCASCADE gave a wrong result, so nothing was changed: {problem} (tried again with a fuzzy "
+            "value and one tool at a time; every way went wrong). Bodies whose faces lie almost "
+            "exactly on each other cause this: move a tool body a little (0.01 mm), or join the "
+            "tool bodies first and use the one body.",
+            problem=problems[0],
+        )
     )
 
 

@@ -21,6 +21,7 @@
 import math
 
 from . import simulation_core as core
+from .i18n import tr
 
 STEEL = "steel"
 
@@ -276,8 +277,8 @@ def held_as_a_whole(nodes, points, weights, at, moves, turns, blocked=()):
         pivot = int(size.argmax())
         if size[pivot] <= 1e-9:
             raise core.SimulationError(
-                "the other constraints on its faces hold them already in one of its directions: "
-                "switch that direction off, or pick other faces."
+                tr("the other constraints on its faces hold them already in one of its directions: "
+                "switch that direction off, or pick other faces.")
             )
         a[r] /= a[r, pivot]
         for other in range(len(rows)):
@@ -484,7 +485,7 @@ def moves_from_dat(text, set_name, steps=1):
     """{node: [ux, uy, uz]} CalculiX printed for a node set (*NODE PRINT ... U), summed over the
     last `steps` tables."""
     tables, lines = [], (text or "").splitlines()
-    head = "displacements (vx,vy,vz) for set %s" % set_name.lower()
+    head = "displacements (vx,vy,vz) for set %s" % set_name.lower()  # no-tr
     for i, line in enumerate(lines):
         if not line.strip().lower().startswith(head + " "):
             continue

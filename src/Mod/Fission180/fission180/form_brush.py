@@ -20,8 +20,9 @@ import math
 import numpy as np
 
 from . import form_cage as fc, form_subdiv as fs
+from .i18n import tjoin, tr, trn
 
-GRAB, INFLATE, SMOOTH, FLATTEN, PINCH = KINDS = ("Grab", "Inflate", "Smooth", "Flatten", "Pinch")
+GRAB, INFLATE, SMOOTH, FLATTEN, PINCH = KINDS = (tr("Grab"), tr("Inflate"), tr("Smooth"), tr("Flatten"), tr("Pinch"))
 STRENGTH = {GRAB: 100.0, INFLATE: 50.0, SMOOTH: 50.0, FLATTEN: 50.0, PINCH: 50.0}  # %, to begin with
 TURNS = (INFLATE, PINCH)  # those that can be turned round (press in, spread)
 HEIGHT = 0.1  # Inflate at 100 %: this much of the ring's width
@@ -53,7 +54,7 @@ class Clay:
     def __init__(self, cage, fine=None):
         """fine: the form_subdiv.Refined of the picture, if there is one (its points may be older)."""
         if not cage.faces:
-            raise fc.FormError("The form is empty: make a body first (CREATE > Box, Cylinder...).")
+            raise fc.FormError(tr("The form is empty: make a body first (CREATE > Box, Cylinder...)."))
         self.fine = fine or fs.Refined(cage, levels(len(cage.faces)))
         n = self.count = len(cage.points)
         self.row, self.col, self.val = self.fine.sums(np.arange(n))
@@ -178,8 +179,8 @@ class Clay:
         wide = self.wide(face)
         if wide <= size / 2 * (1 + 1e-6):
             return ""
-        return ("The faces here are %s mm wide, too coarse for a %s mm brush: make it %s mm or larger, or "
-                "press Refine Here." % (_mm(wide), _mm(size), _mm(_up(2 * wide))))  # fmt: skip
+        return (tr("The faces here are {wide} mm wide, too coarse for a {size} mm brush: make it {larger} mm or larger, or "
+                "press Refine Here.", wide=_mm(wide), size=_mm(size), larger=_mm(_up(2 * wide))))  # fmt: skip
 
     # ---------------------------------------------------------------- how the surface follows
     def follow(self, move):
@@ -281,12 +282,12 @@ class Stroke:
 
     def __init__(self, clay, kind, size, strength, foot, turned=False):
         if kind not in KINDS:
-            raise fc.FormError("There is no brush %s. There are: %s." % (kind, ", ".join(KINDS)))
-        size, strength = _number(size, "The size"), _number(strength, "The strength")
+            raise fc.FormError("There is no brush %s. There are: %s." % (kind, ", ".join(KINDS)))  # no-tr
+        size, strength = _number(size, "The size"), _number(strength, "The strength")  # no-tr
         if size <= 0:
-            raise fc.FormError("The size of a brush is above 0.")
+            raise fc.FormError(tr("The size of a brush is above 0."))
         if not 0 < strength <= 100:
-            raise fc.FormError("The strength is above 0 and at most 100 %.")
+            raise fc.FormError(tr("The strength is above 0 and at most 100 %."))
         why = clay.coarse(foot[3], size)
         if why:
             raise fc.FormError(why)
@@ -336,7 +337,7 @@ class Stroke:
         with a leap wider than the ring (over an edge to what lies behind). work: False: more follows at once,
         finish() then works out where the points go."""
         if self.kind == GRAB:
-            raise ValueError("Grab is pulled, not drawn")
+            raise ValueError("Grab is pulled, not drawn")  # no-tr
         gap = float(np.linalg.norm(foot[0] - self.last[0]))
         if gap < 1e-6 * self.radius and not lifted:
             return self.points
@@ -397,7 +398,7 @@ class Stroke:
         for _ in range(3):  # (of what looks the same way as the place under the mouse, not of the sides and the back)
             size = np.linalg.norm(up)
             if size < SMALL:
-                raise fc.FormError("There is no side to flatten here: the clay looks every way under this ring.")
+                raise fc.FormError(tr("There is no side to flatten here: the clay looks every way under this ring."))
             some = share * _facing(clay.normals @ (up / size))
             up = (some[:, None] * clay.normals).sum(0) if some.any() else up
         some = some if some.any() else share
@@ -413,8 +414,8 @@ class Stroke:
         alone = clay.solve(np.repeat(share[:, None], 1, axis=1), (share > 0) & ~clay.stay)
         goes = float((part[row] * val * alone[col, 0]).sum())
         if goes < 0.2:
-            raise fc.FormError("What is under the brush is frozen. UnFreeze it first." if clay.stay.any() else
-                               "The clay cannot follow here: take a larger brush, or press Refine Here.")  # fmt: skip
+            raise fc.FormError(tr("What is under the brush is frozen. UnFreeze it first.") if clay.stay.any() else
+                               tr("The clay cannot follow here: take a larger brush, or press Refine Here."))  # fmt: skip
         self.moves = []
         for k in range(3):
             wish = share[:, None] * np.eye(3)[k]
@@ -455,7 +456,7 @@ class Stroke:
         if not self.moved():
             return old
         if not np.isfinite(self.points).all():
-            raise fc.FormError("This stroke gives no shape.")
+            raise fc.FormError(tr("This stroke gives no shape."))
         new = old.copy(self.points)
         if new.symmetry:
             from . import form_symmetry
@@ -468,9 +469,9 @@ def _number(value, what):
     try:
         value = float(value)
     except (TypeError, ValueError):
-        raise fc.FormError("%s needs a number." % what) from None
+        raise fc.FormError("%s needs a number." % what) from None  # no-tr
     if not math.isfinite(value):
-        raise fc.FormError("%s needs a number." % what)
+        raise fc.FormError("%s needs a number." % what)  # no-tr
     return value
 
 
@@ -508,12 +509,13 @@ def refine(cage, place, size, rounds=8):
             faces = too_wide(clay, foot, size) or [foot[3]]
         new, bent = halved(ft, cage, faces)
         if len(new.faces) > MOST:
-            raise fc.FormError("The form would get more than %d faces. Take a larger brush." % MOST)
+            raise fc.FormError(tr("The form would get more than {most} faces. Take a larger brush.", most=MOST))
         cage, nearly = new, nearly or bent
     more = len(cage.faces) - before
     if not more:
-        return cage, "The faces are fine enough here."
-    return cage, "%d faces more.%s" % (more, " The shape changed a little there." if nearly else "")
+        return cage, tr("The faces are fine enough here.")
+    said = trn("{n} face more.", "{n} faces more.", more)
+    return cage, said + " " + tr("The shape changed a little there.") if nearly else said
 
 
 def halved(ft, cage, faces):
@@ -545,16 +547,16 @@ def run(cage, kind, path, size, strength=None, by=None, turned=False, times=1, f
     kind = next((k for k in KINDS if k.lower() == str(kind).lower()), kind)
     strength = STRENGTH.get(kind, 50.0) if strength is None else strength
     path = np.asarray(path, dtype=float).reshape(-1, 3)
-    size, notes = _number(size, "The size"), []
+    size, notes = _number(size, "The size"), []  # no-tr
     if not len(path) or not np.isfinite(path).all():
-        raise fc.FormError("A brush needs a place [x, y, z] on the form, or several for a line.")
+        raise fc.FormError("A brush needs a place [x, y, z] on the form, or several for a line.")  # no-tr
     if kind == GRAB:
         if by is None or not np.any(by):
-            raise fc.FormError("Grab needs by: how far it pulls, [x, y, z] in mm.")
+            raise fc.FormError("Grab needs by: how far it pulls, [x, y, z] in mm.")  # no-tr
         if len(path) != 1:
-            raise fc.FormError("Grab takes hold of one place.")
+            raise fc.FormError("Grab takes hold of one place.")  # no-tr
     elif by is not None:
-        raise fc.FormError("by is for Grab.")
+        raise fc.FormError("by is for Grab.")  # no-tr
     if finer and size > 0:
         for place in path:
             cage, said = refine(cage, place, size)
@@ -566,7 +568,7 @@ def run(cage, kind, path, size, strength=None, by=None, turned=False, times=1, f
         feet = [clay.foot(place) for place in path]
         for place, foot in zip(path, feet):
             if np.linalg.norm(place - foot[0]) > 0.35 * big:
-                raise fc.FormError("Nothing of the form is near (%s)." % ", ".join("%g" % x for x in place))
+                raise fc.FormError("Nothing of the form is near (%s)." % ", ".join("%g" % x for x in place))  # no-tr
         stroke = Stroke(clay, kind, size, strength, feet[0], turned)
         for one, two in zip(feet, feet[1:]):
             for foot in clay.between(one, two, STEP * size / 2):
@@ -579,4 +581,4 @@ def run(cage, kind, path, size, strength=None, by=None, turned=False, times=1, f
             stroke.pull(by)
         cage = stroke.cage()
         clay = clay.again(cage)
-    return cage, " ".join(notes)
+    return cage, tjoin(" ", notes)

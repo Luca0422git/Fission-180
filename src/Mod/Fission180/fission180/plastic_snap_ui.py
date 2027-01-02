@@ -26,8 +26,9 @@ from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
 from . import typed_number
+from .i18n import tjoin, tr, trn
 
-safe = curve_pick.safe("snap fit")
+safe = curve_pick.safe("snap fit")  # no-tr
 
 TYPE_LABELS = [(core.TYPE_TITLES[k], k) for k in core.TYPES]
 SELECTION_LABELS = [(core.SELECTION_TITLES[k], k) for k in core.SELECTIONS]
@@ -47,7 +48,16 @@ HOOK_FIELDS = [
     ("fillet", "mm"),
 ]
 OTHER_FIELDS = [("clearance", "mm"), ("loop_thickness", "mm")]
-OTHER_TITLES = {"parallel": "Groove", "perpendicular": "Hook Undercut", "loop": "Loop"}
+OTHER_TITLES = {"parallel": tr("Groove"), "perpendicular": tr("Hook Undercut"), "loop": tr("Loop", about="a snap fit's frame")}
+NO_OTHER = {
+    "parallel": tr(
+        "no body found in front of the catches for the groove: click it in the Body box, or use Flip"
+    ),
+    "perpendicular": tr(
+        "no body found in front of the catches for the hook undercut: click it in the Body box, or use Flip"
+    ),
+    "loop": tr("no body found in front of the catches for the loop: click it in the Body box, or use Flip"),
+}
 MAX_TURN_HANDLES = 12  # Independent: a rotation handle for each of the first 12 snap fits
 MIN_DRAG = 0.1  # mm: the smallest length or depth an arrow gives
 
@@ -91,12 +101,12 @@ def _rule_here(doc, feature=None):
 
 
 class SnapFitPanel(Panel):
-    title = "Snap Fit"
+    title = tr("Snap Fit")
     icon = "pl_snap_fit"
     last = None
 
     def __init__(self, doc, feature=None):
-        super().__init__(doc, "Snap Fit" if feature is None else "Edit Snap Fit")
+        super().__init__(doc, "Snap Fit" if feature is None else "Edit Snap Fit")  # no-tr (the undo step)
         SnapFitPanel.last = self
         self.escape = preview.EscapeCancels(self)
         self.undo_guard = preview.UndoCancels(self)
@@ -141,56 +151,56 @@ class SnapFitPanel(Panel):
         form = self.layout
         self.type = curve_pick.combo(TYPE_LABELS, self.options["type"])
         self.type.setObjectName("Fission180Snap_type")
-        form.addRow("Type", self.type)
+        form.addRow(tr("Type"), self.type)
         self.selection = curve_pick.combo(SELECTION_LABELS, self.options["selection"])
         self.selection.setObjectName("Fission180Snap_selection")
-        form.addRow("Selection Mode", self.selection)
-        self.field = SelectionField(self, "points", "Select sketch points")
+        form.addRow(tr("Selection Mode"), self.selection)
+        self.field = SelectionField(self, "points", tr("Select sketch points"))
         self.field.button.setObjectName("Fission180Snap_points")
         self.field.clear.setObjectName("Fission180Snap_clear_points")
         self.field.set_active(True)
-        form.addRow("Points", self.field.widget)
+        form.addRow(tr("Points"), self.field.widget)
         self.rotation = curve_pick.combo(ROTATION_LABELS, self.options["rotation"])
         self.rotation.setObjectName("Fission180Snap_rotation")
-        form.addRow("Rotation Type", self.rotation)
+        form.addRow(tr("Rotation Type"), self.rotation)
         self.angle = DistanceField(
             self.options["angle"], unit="deg", on_change=self._typed("angle")
         )
         self.angle.widget.setObjectName("Fission180Snap_angle")
-        self.angle_label = QtWidgets.QLabel("Rotation Angle")
+        self.angle_label = QtWidgets.QLabel(tr("Rotation Angle"))
         form.addRow(self.angle_label, self.angle.widget)
         self.angles = QtWidgets.QLineEdit()
         self.angles.setObjectName("Fission180Snap_angles")
-        self.angles.setToolTip("Independent: one angle per snap fit, in order (degrees)")
+        self.angles.setToolTip(tr("Independent: one angle per snap fit, in order (degrees)"))
         self.angles.editingFinished.connect(self._angles_typed)
-        self.angles_label = QtWidgets.QLabel("Angles")
+        self.angles_label = QtWidgets.QLabel(tr("Angles"))
         form.addRow(self.angles_label, self.angles)
-        self.inward = curve_pick.checkbox("Face In", False)
+        self.inward = curve_pick.checkbox(tr("Face In"), False)
         self.inward.setObjectName("Fission180Snap_inward")
-        self.inward.setToolTip("Aligned: the catches face the middle of the points")
+        self.inward.setToolTip(tr("Aligned: the catches face the middle of the points"))
         form.addRow("", self.inward)
-        self.align_field = SelectionField(self, "align", "Middle of the points")
+        self.align_field = SelectionField(self, "align", tr("Middle of the points"))
         self.align_field.button.setObjectName("Fission180Snap_align")
         self.align_field.clear.setObjectName("Fission180Snap_clear_align")
-        self.align_label = QtWidgets.QLabel("Align To")
+        self.align_label = QtWidgets.QLabel(tr("Align To"))
         form.addRow(self.align_label, self.align_field.widget)
-        self.flip = curve_pick.checkbox("Flip", self.options["flip"])
+        self.flip = curve_pick.checkbox(tr("Flip"), self.options["flip"])
         self.flip.setObjectName("Fission180Snap_flip")
-        self.flip.setToolTip("The hook on the other side of the sketch plane")
+        self.flip.setToolTip(tr("The hook on the other side of the sketch plane"))
         form.addRow("", self.flip)
         # Hook
-        hook_box = QtWidgets.QGroupBox("Hook")
+        hook_box = QtWidgets.QGroupBox(tr("Hook"))
         hook = QtWidgets.QFormLayout(hook_box)
-        self.hook = curve_pick.checkbox("Hook", self.options["hook"])
+        self.hook = curve_pick.checkbox(tr("Hook"), self.options["hook"])
         self.hook.setObjectName("Fission180Snap_hook")
         hook.addRow("", self.hook)
-        self.hook_field = SelectionField(self, "hook", "Found")
+        self.hook_field = SelectionField(self, "hook", tr("Found"))
         self.hook_field.button.setObjectName("Fission180Snap_hook_body")
         self.hook_field.clear.setObjectName("Fission180Snap_clear_hook_body")
-        hook.addRow("Hook Body", self.hook_field.widget)
+        hook.addRow(tr("Hook Body"), self.hook_field.widget)
         self.extent = curve_pick.combo(EXTENT_LABELS, self.options["extent"])
         self.extent.setObjectName("Fission180Snap_extent")
-        hook.addRow("Extent Type", self.extent)
+        hook.addRow(tr("Extent Type"), self.extent)
         self.fields = {}
         self.labels = {}
         for key, unit in HOOK_FIELDS:
@@ -208,14 +218,14 @@ class SnapFitPanel(Panel):
             self._add_field(other, key, unit)
         self.other_label = QtWidgets.QLabel("")
         self.other_label.setObjectName("Fission180Snap_other_body")
-        self.other_field = SelectionField(self, "other", "Found")
+        self.other_field = SelectionField(self, "other", tr("Found"))
         self.other_field.button.setObjectName("Fission180Snap_other")
         self.other_field.clear.setObjectName("Fission180Snap_clear_other")
-        other.addRow("Body", self.other_field.widget)
+        other.addRow(tr("Body"), self.other_field.widget)
         other.addRow("", self.other_label)
-        self.hide_other = curve_pick.checkbox("Hide Other Body", False)
+        self.hide_other = curve_pick.checkbox(tr("Hide Other Body"), False)
         self.hide_other.setObjectName("Fission180Snap_hide_other")
-        self.hide_other.setToolTip("See the hooks: the other body hidden while the dialog is open")
+        self.hide_other.setToolTip(tr("See the hooks: the other body hidden while the dialog is open"))
         other.addRow("", self.hide_other)
         form.addRow(self.other_box)
         self.rule_label = QtWidgets.QLabel(self._rule_text())
@@ -248,7 +258,11 @@ class SnapFitPanel(Panel):
     def _rule_text(self):
         rule = self.rule or {}
         name = rule.get("name", plastic_core.DEFAULT_RULE)
-        return "Plastic rule: %s (%s)" % (name, rule.get("material", "ABS"))
+        return tr(
+            "Plastic rule: {rule} ({material})",
+            rule=plastic_core.rule_label(name),
+            material=plastic_core.material_label(rule.get("material", "ABS")),  # no-tr
+        )
 
     def _show_options(self):
         self._quiet = True
@@ -263,7 +277,7 @@ class SnapFitPanel(Panel):
             self.hook.setChecked(self.options["hook"])
             self.groove.setChecked(self.options["groove"])
             self.inward.setChecked(bool(self.options.get("align_inward")))
-            self.align_field.set_text("Picked point" if self.options.get("align_point") else "")
+            self.align_field.set_text(tr("Picked point") if self.options.get("align_point") else "")
             for key, field in self.fields.items():
                 field.set_value(self.options[key])
         finally:
@@ -314,12 +328,9 @@ class SnapFitPanel(Panel):
             return
         text = self.angles.text()
         try:
-            if ";" in text:  # (then a comma is a decimal comma)
-                values = [typed_number.plain(t) for t in text.split(";") if t.strip()]
-            else:
-                values = [float(t) for t in text.split(",") if t.strip()]
-        except ValueError:
-            self.message.setText("⚠ Angles: numbers separated by commas, e.g. 0, 90, 180")
+            values = typed_number.several(text)
+        except ValueError as exc:
+            self.message.setText(tr("⚠ Angles, for example 0, 90, 180: {error}", error=exc))
             return
         self.options["angles"] = values
         self._changed()
@@ -401,7 +412,7 @@ class SnapFitPanel(Panel):
             else:
                 at = item.CenterOfMass if hasattr(item, "CenterOfMass") else item.BoundBox.Center
         except Exception as exc:
-            self.message.setText("⚠ Pick a point, an edge or a face to align to: %s" % exc)
+            self.message.setText(tr("⚠ Pick a point, an edge or a face to align to: {error}", error=str(exc)))
             return
         self.options["align_point"] = (at.x, at.y, at.z)
         self.options["align_line"] = line
@@ -412,16 +423,16 @@ class SnapFitPanel(Panel):
     def _hook_picked(self, obj, short):
         body = obj if bodies.is_body(obj) else bodies.body_of(obj)
         if body is None or not bodies.has_solid(body):
-            self.message.setText("⚠ Click a solid body for the hooks.")
+            self.message.setText(tr("⚠ Click a solid body for the hooks."))
             return
         if body is self.other_pick:
-            self.message.setText("⚠ The hooks cannot go on the body that takes the grooves.")
+            self.message.setText(tr("⚠ The hooks cannot go on the body that takes the grooves."))
             return
         if self.editing and self.target is not None and bodies.body_of(self.target) is not body:
             # the step lives in its hook body's history: it cannot move to another body
             self.message.setText(
-                "⚠ This snap fit's hooks stay on %s: to put them on %s, delete this Snap Fit "
-                "and make a new one (Hook Body)." % (bodies.body_of(self.target).Label, body.Label)
+                tr("⚠ This snap fit's hooks stay on {target}: to put them on {body}, delete this Snap Fit "
+                "and make a new one (Hook Body).", target=bodies.body_of(self.target).Label, body=body.Label)
             )
             self.activate("points")
             return
@@ -445,10 +456,10 @@ class SnapFitPanel(Panel):
         body = obj if bodies.is_body(obj) else bodies.body_of(obj)
         hook_body = bodies.body_of(self.target) if self.target is not None else None
         if body is None or not bodies.has_solid(body):
-            self.message.setText("⚠ Click a solid body for the groove, slot or loop.")
+            self.message.setText(tr("⚠ Click a solid body for the groove, slot or loop."))
             return
         if body is hook_body:
-            self.message.setText("⚠ The other body cannot be the hook's own body.")
+            self.message.setText(tr("⚠ The other body cannot be the hook's own body."))
             return
         self.other_pick = body
         self.other_field.set_text(body.Label)
@@ -487,7 +498,7 @@ class SnapFitPanel(Panel):
 
     def _start(self):
         if not bodies.solid_bodies(self.doc):
-            self.message.setText("⚠ Make the two halves first: Snap Fit joins two solid bodies.")
+            self.message.setText(tr("⚠ Make the two halves first: Snap Fit joins two solid bodies."))
             return
         sketch, indices = preselected()
         try:
@@ -505,7 +516,7 @@ class SnapFitPanel(Panel):
             self._picks_changed()
         else:
             self.message.setText(
-                "Click a sketch with points on the parting plane (Manual: click the points)."
+                tr("Click a sketch with points on the parting plane (Manual: click the points).")
             )
 
     def _watch(self):
@@ -550,14 +561,14 @@ class SnapFitPanel(Panel):
             return
         if not extrude.is_sketch(obj):
             self.message.setText(
-                "⚠ Snap fits go at sketch points: click a sketch with points on the parting "
-                "plane."
+                tr("⚠ Snap fits go at sketch points: click a sketch with points on the parting "
+                "plane.")
             )
             return
         points = plastic_snap.sketch_points(obj)
         if not points:
             self.message.setText(
-                "⚠ %s has no points: sketch points where the snap fits go." % obj.Label
+                tr("⚠ {obj} has no points: sketch points where the snap fits go.", obj=obj.Label)
             )
             return
         if self.options["selection"] == "automatic":
@@ -568,12 +579,12 @@ class SnapFitPanel(Panel):
                 self.sketch = obj
                 self.indices = []
             if not short.startswith("Vertex"):
-                self.message.setText("Manual: click the sketch's points one by one.")
+                self.message.setText(tr("Manual: click the sketch's points one by one."))
                 self._refresh_picks()
                 return
             i = point_index(obj, short)
             if i is None:
-                self.message.setText("⚠ That is not a sketch point: click a point.")
+                self.message.setText(tr("⚠ That is not a sketch point: click a point."))
                 return
             if i in self.indices:
                 self.indices.remove(i)
@@ -612,7 +623,7 @@ class SnapFitPanel(Panel):
             self.field.set_text("")
             return
         n = self._count()
-        self.field.set_text("%d point%s (%s)" % (n, "" if n == 1 else "s", self.sketch.Label))
+        self.field.set_text(trn("{n} point ({sketch})", "{n} points ({sketch})", n, sketch=self.sketch.Label))
 
     def _picks_changed(self):
         self._refresh_picks()
@@ -623,7 +634,7 @@ class SnapFitPanel(Panel):
                 self.target = None
                 self.schedule()
             self._remove_arrows()
-            self.error = "Pick the snap fits' points." if self.editing else ""
+            self.error = tr("Pick the snap fits' points.") if self.editing else ""
             self.message.setText(("⚠ " + self.error) if self.error else "")
             return
         self.find_other = self.find_other or not self.editing
@@ -644,7 +655,7 @@ class SnapFitPanel(Panel):
             if not any(_dragging(a) for a in self.arrows.values()):
                 self._make_arrows()
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
 
     def _apply(self):
         if self.sketch is None or self._count() == 0:
@@ -670,7 +681,7 @@ class SnapFitPanel(Panel):
         except plastic_snap.SnapError as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "This snap fit cannot be built: %s" % exc
+            self.error = tr("This snap fit cannot be built: {error}", error=str(exc))
 
     def feature(self):
         return self.target
@@ -678,13 +689,15 @@ class SnapFitPanel(Panel):
     def show_status(self):
         other = plastic_snap.other_body(self.target) if self.target is not None else None
         if self.options["groove"]:
-            self.other_label.setText(other.Label if other is not None else "(none found)")
+            self.other_label.setText(other.Label if other is not None else tr("(none found)"))
         else:
-            self.other_label.setText("(off)")
+            self.other_label.setText(tr("(off)"))
         material = (self.rule or {}).get("material", "ABS")
         try:
             state, text = core.strain_note(
-                self.options, material, plastic_core.ALLOWABLE_STRAIN.get(material)
+                self.options,
+                plastic_core.material_label(material),
+                plastic_core.ALLOWABLE_STRAIN.get(material),
             )
         except Exception:
             state, text = "ok", ""
@@ -695,17 +708,14 @@ class SnapFitPanel(Panel):
             return
         text = failure(self.target)
         if not text and self.target is not None:
-            notes = [getattr(self.target, "Fission180Warning", "")]
-            notes += [getattr(f, "Fission180Warning", "") for f in _followers(self.target)]
+            notes = []
+            for step in [self.target, *_followers(self.target)]:
+                notes += plastic_snap.notes_in(getattr(step, "Fission180Warning", ""))
             if self.options["groove"] and other is None:
                 # e.g. the sketch on the hook body's own face: its normal points away from it
-                notes.append(
-                    "no body found in front of the catches for the %s: click it in the Body "
-                    "box, or use Flip" % OTHER_TITLES[self.options["type"]].lower()
-                )
-            notes = [n for n in notes if n]
+                notes.append(NO_OTHER[self.options["type"]])
             if notes:
-                self.message.setText("Note: " + "; ".join(notes))
+                self.message.setText(tr("Note: {notes}", notes=tjoin("; ", notes)))
                 return
         self.message.setText("⚠ " + text if text else "")
 
@@ -894,7 +904,7 @@ class SnapFitPanel(Panel):
             return self._accept()
         except Exception as exc:
             warn("Snap Fit OK: %s" % exc)
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
 
     # -- values past what fits stop at the largest (smallest) that fits (plastic_hold) ---------
@@ -920,7 +930,7 @@ class SnapFitPanel(Panel):
     def _accept(self):
         self.holder.show_now()  # (a number typed and held: the box shows the value used)
         if self.sketch is None or self._count() == 0:
-            self.message.setText("⚠ Pick a sketch with points first.")
+            self.message.setText(tr("⚠ Pick a sketch with points first."))
             return False
         self._timer.stop()
         if self.dirty or self.target is None:
@@ -930,7 +940,7 @@ class SnapFitPanel(Panel):
             self.message.setText("⚠ " + self.error)
             return False
         if self.target is None:
-            self.message.setText("⚠ This snap fit cannot be built.")
+            self.message.setText(tr("⚠ This snap fit cannot be built."))
             return False
         preview.recompute(self.doc)
         text = failure(self.target)
@@ -1057,7 +1067,7 @@ def start():
             return
         doc = App.ActiveDocument
         if doc is None or not bodies.solid_bodies(doc):
-            commands.tell("Snap Fit joins two solid bodies: make the two halves first.")
+            commands.tell(tr("Snap Fit joins two solid bodies: make the two halves first."))
             return
         Gui.Control.showDialog(SnapFitPanel(doc))
         log("Snap Fit started")
@@ -1068,9 +1078,9 @@ def start():
 class SnapFitCommand:
     def GetResources(self):
         return {
-            "MenuText": "Snap Fit",
-            "ToolTip": "Cantilever snap fits at sketch points between two bodies: the hook on "
-            "one, the groove, slot or loop it catches on the other",
+            "MenuText": tr("Snap Fit"),
+            "ToolTip": tr("Cantilever snap fits at sketch points between two bodies: the hook on "
+            "one, the groove, slot or loop it catches on the other"),
             "Pixmap": ui_icon_path("pl_snap_fit"),
         }
 
@@ -1097,15 +1107,15 @@ def _register():
     try:
         from . import parameters, timeline_core
 
-        timeline_core.KINDS.setdefault("snap_fit", ("Snap Fit", "pl_snap_fit"))
+        timeline_core.KINDS.setdefault("snap_fit", (tr("Snap Fit"), "pl_snap_fit"))
         parameters.FISSION180_PROPS.setdefault(
             "SnapFit",
             [
-                ("BeamLength", "Beam Length"),
-                ("BeamWidth", "Beam Width"),
-                ("RootThickness", "Thickness at Root"),
-                ("CatchDepth", "Catch Depth"),
-                ("Clearance", "Clearance"),
+                ("BeamLength", tr("Beam Length")),
+                ("BeamWidth", tr("Beam Width")),
+                ("RootThickness", tr("Thickness at Root")),
+                ("CatchDepth", tr("Catch Depth")),
+                ("Clearance", tr("Clearance", about="free room between two parts that fit together")),
             ],
         )
     except Exception as exc:

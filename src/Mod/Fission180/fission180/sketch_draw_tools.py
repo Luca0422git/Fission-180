@@ -18,6 +18,7 @@ from . import sketch_infer_core as icore
 from . import warn
 from .compat import QtCore
 from .sketch_draw import ANGLE, COUNT, LENGTH, RATIO, Field, Snap
+from .i18n import tr
 
 
 def _con(*args):
@@ -76,7 +77,7 @@ class _Directed(draw.DrawTool):
         start = self.snaps[0].point
         if self.boxes.typed("length") is not None or self.boxes.typed("angle") is not None:
             if self.end_from(start, snap) is None:
-                self.say("move the pointer the way it should go, then press Enter or click.")
+                self.say(tr("move the pointer the way it should go, then press Enter or click."))
                 return False
         return core.dist(snap.point, start) > 1e-7
 
@@ -105,15 +106,15 @@ class _Directed(draw.DrawTool):
 
 # -- Midpoint Line ---------------------------------------------------------------------------
 class MidpointLine(_Directed):
-    title = "Midpoint Line"
+    title = tr("Midpoint Line")
     command = "Fission180_SketchMidpointLine"
     direction_steps = (1,)
     absorbs_twins = True  # drawn along a line already there: no second line on top of it
 
     def prompt(self):
         if self.step == 0:
-            return "click the middle of the line."
-        return "click the end (or type the length, Tab, the angle, Enter)."
+            return tr("click the middle of the line.")
+        return tr("click the end (or type the length, Tab, the angle, Enter).")
 
     def fields(self):
         if self.step == 1:
@@ -177,7 +178,7 @@ class ThreePointRectangle(_Directed):
     how wide the rectangle is, square to that side. (FreeCAD's rectangle has a "3 corners"
     mode, but it makes a parallelogram through the third click.)"""
 
-    title = "3-Point Rectangle"
+    title = tr("3-Point Rectangle")
     command = "Fission180_SketchRectangle3Point"
     direction_steps = (1,)
     absorbs_twins = True  # a side drawn on an existing line: that line is the side
@@ -188,9 +189,9 @@ class ThreePointRectangle(_Directed):
 
     def prompt(self):
         return [
-            "click the first corner.",
-            "click the second corner (or type the length, Tab, the angle, Enter).",
-            "click to set the width (or type it, Enter).",
+            tr("click the first corner."),
+            tr("click the second corner (or type the length, Tab, the angle, Enter)."),
+            tr("click to set the width (or type it, Enter)."),
         ][self.step]
 
     def fields(self):
@@ -264,13 +265,13 @@ class ThreePointRectangle(_Directed):
 
 # -- circles ----------------------------------------------------------------------------------
 class TwoPointCircle(draw.DrawTool):
-    title = "2-Point Circle"
+    title = tr("2-Point Circle")
     command = "Fission180_SketchCircle2Point"
 
     def prompt(self):
         if self.step == 0:
-            return "click one end of the diameter."
-        return "click the other end (or type the diameter, Enter)."
+            return tr("click one end of the diameter.")
+        return tr("click the other end (or type the diameter, Enter).")
 
     def fields(self):
         if self.step == 1:
@@ -296,7 +297,7 @@ class TwoPointCircle(draw.DrawTool):
         if core.dist(snap.point, self.snaps[0].point) > 1e-7:
             return True
         if self.boxes.typed("diameter") is not None:
-            self.say("move the pointer the way it should go, then press Enter or click.")
+            self.say(tr("move the pointer the way it should go, then press Enter or click."))
         return False
 
     def moved(self, snap):
@@ -365,10 +366,10 @@ class _LinePicker(draw.DrawTool):
             snap.raw, draw.pick_pixels() * self._px(), kinds=("Part::GeomLineSegment",)
         )
         if hit is None:
-            self.say("%s: click a line." % self.title)
+            self.say(tr("{tool}: click a line.", tool=self.title))
             return
         if hit[0] in self.picks:
-            self.say("%s: that line is picked already; click another one." % self.title)
+            self.say(tr("{tool}: that line is picked already; click another one.", tool=self.title))
             return
         self.picks.append(hit[0])
         self.next_step()
@@ -421,22 +422,22 @@ class _LinePicker(draw.DrawTool):
         if not self.boxes.take():
             return
         if self.circle(snap) is None:
-            self.say("%s: no circle touches those lines there." % self.title)
+            self.say(tr("{tool}: no circle touches those lines there.", tool=self.title))
             return
         self.snaps.append(snap)
         self.make()
 
 
 class TwoTangentCircle(_LinePicker):
-    title = "2-Tangent Circle"
+    title = tr("2-Tangent Circle")
     command = "Fission180_SketchCircle2Tangent"
     lines_needed = 2
 
     def prompt(self):
         return [
-            "click the first line.",
-            "click the second line.",
-            "click on the side the circle goes (or type the radius, Enter).",
+            tr("click the first line."),
+            tr("click the second line."),
+            tr("click on the side the circle goes (or type the radius, Enter)."),
         ][min(self.step, 2)]
 
     def fields(self):
@@ -467,16 +468,16 @@ class TwoTangentCircle(_LinePicker):
 
 
 class ThreeTangentCircle(_LinePicker):
-    title = "3-Tangent Circle"
+    title = tr("3-Tangent Circle")
     command = "Fission180_SketchCircle3Tangent"
     lines_needed = 3
 
     def prompt(self):
         return [
-            "click the first line.",
-            "click the second line.",
-            "click the third line.",
-            "click near the circle you want (each gap between the lines has one).",
+            tr("click the first line."),
+            tr("click the second line."),
+            tr("click the third line."),
+            tr("click near the circle you want (each gap between the lines has one)."),
         ][min(self.step, 3)]
 
     def circle(self, snap):
@@ -494,13 +495,13 @@ class ThreeTangentCircle(_LinePicker):
 
 # -- Tangent Arc ------------------------------------------------------------------------------
 class TangentArc(draw.DrawTool):
-    title = "Tangent Arc"
+    title = tr("Tangent Arc")
     command = "Fission180_SketchTangentArc"
 
     def prompt(self):
         if self.step == 0:
-            return "click the end of a line or arc to start from."
-        return "click the arc's end (or type the radius, Enter)."
+            return tr("click the end of a line or arc to start from.")
+        return tr("click the arc's end (or type the radius, Enter).")
 
     def fields(self):
         if self.step == 1:
@@ -539,11 +540,11 @@ class TangentArc(draw.DrawTool):
     def accept(self, snap):
         if self.step == 0:
             if self._start(snap) is None:
-                self.say("Tangent Arc: click the end point of a line or an arc.")
+                self.say(tr("Tangent Arc: click the end point of a line or an arc."))
                 return False
             return True
         if self.arc(snap) is None:
-            self.say("move the pointer off the line it goes on from: that is the arc's side.")
+            self.say(tr("move the pointer off the line it goes on from: that is the arc's side."))
             return False
         return True
 
@@ -589,7 +590,7 @@ class TangentArc(draw.DrawTool):
         start_snap, end_snap = self.snaps
         arc = self.arc(end_snap)
         if arc is None:
-            raise ValueError("no arc there")
+            raise ValueError(tr("no arc there"))
         _start, _tangent, prev = self._start(start_snap)
         shape = build.add_tangent_arc(self.sketch, arc, prev, construction)
         out = self.snap_constraints(shape["anchors"]["end"], end_snap)
@@ -601,7 +602,7 @@ class TangentArc(draw.DrawTool):
 
 # -- Edge Polygon --------------------------------------------------------------------------
 class EdgePolygon(_Directed):
-    title = "Edge Polygon"
+    title = tr("Edge Polygon")
     command = "Fission180_SketchPolygonEdge"
     direction_steps = (1,)
     absorbs_twins = True  # its edge clicked on a line already there: that line is the side
@@ -612,16 +613,16 @@ class EdgePolygon(_Directed):
 
     def prompt(self):
         return [
-            "click one end of an edge.",
-            "click the other end (or type the length, Tab, the angle, Enter).",
-            "click the side the polygon goes to (U / J or type the number of sides).",
+            tr("click one end of an edge."),
+            tr("click the other end (or type the length, Tab, the angle, Enter)."),
+            tr("click the side the polygon goes to (U / J or type the number of sides)."),
         ][self.step]
 
     def fields(self):
         if self.step == 1:
             return [Field("length", LENGTH, "L"), Field("angle", ANGLE, "A")]
         if self.step == 2:
-            f = Field("sides", COUNT, "Sides", low=3, high=64)
+            f = Field("sides", COUNT, tr("Sides"), low=3, high=64)
             f.value = EdgePolygon.sides
             return [f]
         return []
@@ -641,7 +642,7 @@ class EdgePolygon(_Directed):
         try:
             transactions.step(self.doc, sketch_mode.INFER_STEP, sketch.delGeometry, first)
             sketch.solve()
-            self.say("that polygon is there already.")
+            self.say(tr("that polygon is there already."))
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
         finally:
@@ -733,11 +734,17 @@ class LinearSlot(_Directed):
     direction_steps = (1,)
     PROMPTS = {
         core.CENTER_TO_CENTER: (
-            "click the centre of one end.",
-            "click the centre of the other end",
+            tr("click the centre of one end."),
+            tr("click the centre of the other end (or type the length, Tab, the angle, Enter)."),
         ),
-        core.OVERALL: ("click one end of the slot.", "click the other end"),
-        core.CENTER_POINT: ("click the middle of the slot.", "click the centre of one end"),
+        core.OVERALL: (
+            tr("click one end of the slot."),
+            tr("click the other end (or type the length, Tab, the angle, Enter)."),
+        ),
+        core.CENTER_POINT: (
+            tr("click the middle of the slot."),
+            tr("click the centre of one end (or type the length, Tab, the angle, Enter)."),
+        ),
     }
 
     def steps(self):
@@ -748,8 +755,8 @@ class LinearSlot(_Directed):
         if self.step == 0:
             return first
         if self.step == 1:
-            return second + " (or type the length, Tab, the angle, Enter)."
-        return "click to set the width (or type it, Enter)."
+            return second
+        return tr("click to set the width (or type it, Enter).")
 
     def fields(self):
         if self.step == 1:
@@ -784,7 +791,7 @@ class LinearSlot(_Directed):
                 self.kind, self.snaps[0].point, self.snaps[1].point, w
             )
             if not ok:
-                self.say("%s: the slot is too short for that width." % self.title)
+                self.say(tr("{tool}: the slot is too short for that width.", tool=self.title))
             return bool(ok)
         return True
 
@@ -858,25 +865,25 @@ class LinearSlot(_Directed):
 
 
 class CenterToCenterSlot(LinearSlot):
-    title = "Center to Center Slot"
+    title = tr("Center to Center Slot")
     command = "Fission180_SketchSlotCenter"
     kind = core.CENTER_TO_CENTER
 
 
 class OverallSlot(LinearSlot):
-    title = "Overall Slot"
+    title = tr("Overall Slot")
     command = "Fission180_SketchSlotOverall"
     kind = core.OVERALL
 
 
 class CenterPointSlot(LinearSlot):
-    title = "Center Point Slot"
+    title = tr("Center Point Slot")
     command = "Fission180_SketchSlotCenterPoint"
     kind = core.CENTER_POINT
 
 
 class ThreePointArcSlot(draw.DrawTool):
-    title = "Three Point Arc Slot"
+    title = tr("Three Point Arc Slot")
     command = "Fission180_SketchSlotArc3Point"
 
     def steps(self):
@@ -884,10 +891,10 @@ class ThreePointArcSlot(draw.DrawTool):
 
     def prompt(self):
         return [
-            "click the centre of one end.",
-            "click the centre of the other end.",
-            "click a point the slot's centre arc passes through.",
-            "click to set the width (or type it, Enter).",
+            tr("click the centre of one end."),
+            tr("click the centre of the other end."),
+            tr("click a point the slot's centre arc passes through."),
+            tr("click to set the width (or type it, Enter)."),
         ][self.step]
 
     def fields(self):
@@ -911,12 +918,12 @@ class ThreePointArcSlot(draw.DrawTool):
         if self.step == 2:
             ok = core.arc_through(self.snaps[0].point, snap.point, self.snaps[1].point) is not None
             if not ok:
-                self.say("Three Point Arc Slot: the three points are in a line; click off it.")
+                self.say(tr("Three Point Arc Slot: the three points are in a line; click off it."))
             return ok
         if self.step == 3:
             ok = self.slot(snap) is not None
             if not ok:
-                self.say("Three Point Arc Slot: the slot is too wide for its arc.")
+                self.say(tr("Three Point Arc Slot: the slot is too wide for its arc."))
             return ok
         return True
 
@@ -979,7 +986,7 @@ class ThreePointArcSlot(draw.DrawTool):
 
 # -- Conic ------------------------------------------------------------------------------------
 class ConicCurve(draw.DrawTool):
-    title = "Conic Curve"
+    title = tr("Conic Curve")
     command = "Fission180_SketchConic"
 
     def steps(self):
@@ -987,15 +994,15 @@ class ConicCurve(draw.DrawTool):
 
     def prompt(self):
         return [
-            "click the start of the curve.",
-            "click its end.",
-            "click the apex (where the curve's end directions meet).",
-            "move to shape it (rho), click or press Enter (or type rho between 0 and 1).",
+            tr("click the start of the curve."),
+            tr("click its end."),
+            tr("click the apex (where the curve's end directions meet)."),
+            tr("move to shape it (rho), click or press Enter (or type rho between 0 and 1)."),
         ][self.step]
 
     def fields(self):
         if self.step == 3:
-            f = Field("rho", RATIO, "Rho", low=core.RHO_MIN, high=core.RHO_MAX)
+            f = Field("rho", RATIO, tr("Rho"), low=core.RHO_MIN, high=core.RHO_MAX)
             f.value = 0.5
             return [f]
         return []
@@ -1017,7 +1024,7 @@ class ConicCurve(draw.DrawTool):
             a, b = self.snaps[0].point, self.snaps[1].point
             ok = core.point_line_distance(snap.point, a, b) > 1e-6
             if not ok:
-                self.say("Conic Curve: the apex must be off the line from start to end.")
+                self.say(tr("Conic Curve: the apex must be off the line from start to end."))
             return ok
         return True
 

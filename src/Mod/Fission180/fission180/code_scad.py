@@ -20,6 +20,7 @@ import re
 import time
 
 from . import code_lang, code_words
+from .i18n import tfmt, tjoin, tr, trn
 
 LONGEST = 200000  # characters of a file
 DEEPEST = 60
@@ -30,7 +31,7 @@ _UNTIL = [0.0]
 def _look():
     """Ends the reading of a file that takes too long (a stranger's: thousands of modules that call each other)."""
     if time.monotonic() >= _UNTIL[0]:  # (Windows' clock stands still for 15 ms at a time)
-        raise ScadError("the file is too involved to be read (over %d seconds)." % SECONDS)
+        raise ScadError(tr("the file is too involved to be read (over {seconds} seconds).", seconds="%d" % SECONDS))
 
 
 TOKEN = re.compile(
@@ -50,7 +51,7 @@ class ScadError(ValueError):
     """The file cannot be read at all; `line`: where."""
 
     def __init__(self, text, line=0):
-        super().__init__("line %d: %s" % (line, text) if line else text)
+        super().__init__(tr("line {line}: {message}", line=line, message=text) if line else text)
         self.line = line
 
 
@@ -73,7 +74,8 @@ class Node:
 def _tokens(text, missing):
     def left(found):
         line = text.count("\n", 0, found.start()) + 1
-        missing.append((line, "%s <%s>: another file is not read" % (found.group(1), found.group(2)[:60])))
+        missing.append((line, tr("{command} <{file}>: another file is not read",
+                                 command=found.group(1), file=found.group(2)[:60])))
         return " " * 0 + "\n" * found.group().count("\n")
 
     # (not in a comment or a text: those are cut out first and put back as they were)
@@ -87,7 +89,7 @@ def _tokens(text, missing):
             continue
         one = TOKEN.match(text, at)
         if one is None:
-            raise ScadError("the sign %s cannot be read." % text[at], line)
+            raise ScadError(tr("the sign {sign} cannot be read.", sign=text[at]), line)
         kind = one.lastgroup
         if kind not in ("space", "comment"):
             found.append((kind, one.group(), line))
@@ -117,7 +119,9 @@ class Reader:
 
     def take(self, sign):
         if self.tokens[self.at][0] == "text" or self.peek() != sign:
-            raise ScadError("%s is missing before %s." % (sign, self.peek()[:20] or "the end"), self.line)
+            said = self.peek()[:20]
+            raise ScadError(tr("{sign} is missing before {word}.", sign=sign, word=said) if said
+                            else tr("{sign} is missing before the end.", sign=sign), self.line)
         self.next()
 
     def has(self, sign):
@@ -129,7 +133,8 @@ class Reader:
     def name(self):
         kind, said, line = self.next()
         if kind != "name":
-            raise ScadError("a name is missing before %s." % (said[:20] or "the end"), line)
+            raise ScadError(tr("a name is missing before {word}.", word=said[:20]) if said
+                            else tr("a name is missing before the end."), line)
         return said
 
     # statements
@@ -143,7 +148,7 @@ class Reader:
         _look()
         self.depth += 1
         if self.depth > DEEPEST:
-            raise ScadError("this is nested too deep.", self.line)
+            raise ScadError(tr("this is nested too deep."), self.line)
 
     def block(self):
         """{ ... } or one statement: its statements."""
@@ -151,7 +156,7 @@ class Reader:
             found = []
             while not self.has("}"):
                 if self.tokens[self.at][0] == "end":
-                    raise ScadError("} is missing at the end.", self.line)
+                    raise ScadError(tr("} is missing at the end."), self.line)
                 found += self.statement()
             return found
         return self.statement()
@@ -239,7 +244,7 @@ class Reader:
                 args = self.args()
                 return Node("let" if word == "let" else "checked", line, args=args, value=self.expression(), word=word)
             if self.peek() == "function" and self.peek(1) == "(":
-                raise ScadError("a function as a value is not read.", line)
+                raise ScadError(tr("a function as a value is not read."), line)
             test = self.level(0)
             if self.has("?"):
                 yes = self.expression()
@@ -289,7 +294,8 @@ class Reader:
         elif said == "[":
             found = self.list(line)
         else:
-            raise ScadError("a value is missing before %s." % (said[:20] or "the end"), line)
+            raise ScadError(tr("a value is missing before {word}.", word=said[:20]) if said
+                            else tr("a value is missing before the end."), line)
         while True:
             line = self.line
             if self.has("["):
@@ -298,7 +304,7 @@ class Reader:
             elif self.has("."):
                 name = self.name()
                 if name not in ("x", "y", "z"):
-                    raise ScadError(".%s is not known." % name, line)
+                    raise ScadError(tr(".{name} is not known.", name=name), line)
                 found = Node("index", line, a=found, at=Node("number", line, value=str("xyz".index(name))))
             else:
                 return found
@@ -472,9 +478,10 @@ class Writer:
         self.count = 0
         made = self.block(self.tree, top, top_level=True)
         if made is None:
-            told = "; ".join("line %d: %s" % one for one in sorted(set(self.missing))[:3])
-            raise ScadError("nothing in this file could be read as a part (%s)." % told[:300]
-                            if self.missing else "this file makes no part.")
+            told = tjoin("; ", [tr("line {line}: {message}", line=line, message=what)
+                                for line, what in sorted(set(self.missing))[:3]])
+            raise ScadError(tr("nothing in this file could be read as a part ({reasons}).", reasons=code_lang.cut(told, 300))
+                            if self.missing else tr("this file makes no part."))
         self.out("")
         self.out("make(%s)" % self.one(made))
         return "\n".join(self.lines).strip() + "\n"
@@ -531,7 +538,7 @@ class Writer:
             try:
                 said = self.value(var.value, scope)
             except Unread as exc:
-                self.left(var.value.line, "%s = ...: %s" % (node.name, exc))
+                self.left(var.value.line, tfmt("{name} = ...: {error}", name=node.name, error=str(exc)))
                 var.ready = var.dead = True
                 continue
             var.ready, var.dead = True, False
@@ -576,7 +583,7 @@ class Writer:
             try:
                 value = self.value(start, found.scope)
             except Unread as exc:
-                self.left(start.line, "%s = ...: %s" % (name, exc))
+                self.left(start.line, tfmt("{name} = ...: {error}", name=name, error=str(exc)))
                 said.append(var.ours + "=None")
                 continue
             self.saw(var, value.kind)
@@ -592,7 +599,7 @@ class Writer:
         try:
             value = self.value(found.node.value, found.inside)
         except Unread as exc:
-            self.left(found.node.line, "function %s: %s" % (found.node.name, exc))
+            self.left(found.node.line, tr("function {name}: {error}", name=found.node.name, error=str(exc)))
             found.dead = True
             return
         found.dead = False
@@ -603,13 +610,13 @@ class Writer:
         self.out("def %s(%s):" % (found.ours, head))
         self.indent += 1
         self.fill(later)
-        self.out("return %s" % value)
+        self.out("return %s" % value)  # no-tr
         self.indent -= 1
         self.out("")
 
     def fill(self, later):
         for name, value in later:
-            self.out("if %s is None:" % name)
+            self.out("if %s is None:" % name)  # no-tr
             self.out("    %s = %s" % (name, value))
 
     def module(self, found):
@@ -624,7 +631,7 @@ class Writer:
         kind = MANY if found.ours in self.recursive or made[0] == MANY else ONE
         if found.kind != kind:
             found.kind, self.changed = kind, True
-        self.out("return %s" % ("[%s]" % made[1] if kind == MANY and made[0] == ONE else made[1]))
+        self.out("return %s" % ("[%s]" % made[1] if kind == MANY and made[0] == ONE else made[1]))  # no-tr
         self.indent -= 1
         self.out("")
 
@@ -677,7 +684,7 @@ class Writer:
             return ONE, text + tail
         self.count += 1
         name = "s%d" % self.count
-        return MANY, "[%s%s for %s in %s]" % (name, tail, name, text)
+        return MANY, "[%s%s for %s in %s]" % (name, tail, name, text)  # no-tr
 
     def shape(self, node, scope):
         """Writes what a statement needs before it; gives its shape."""
@@ -686,7 +693,7 @@ class Writer:
         if "*" in mark or "%" in mark:
             return None  # (switched off, or only shown: not part of the thing)
         if "!" in mark:
-            self.note("line %d: ! (show only this) is taken as if it were not there" % node.line)
+            self.note(tr("line {line}: ! (show only this) is taken as if it were not there", line=node.line))
         at, count, missing = len(self.lines), self.count, len(self.missing)
         try:
             if node.kind == "if":
@@ -698,7 +705,8 @@ class Writer:
                 del self.missing[missing:]
                 self.count = count
             name = node.name if node.kind == "call" else node.kind
-            self.left(node.line, str(exc) if str(exc).startswith(name + ":") else "%s: %s" % (name, exc))
+            self.left(node.line, str(exc) if str(exc).startswith(name + ":")
+                      else tfmt("{name}: {error}", name=name, error=str(exc)))
             return None
 
     def inner(self, body, scope):
@@ -734,7 +742,7 @@ class Writer:
         test = self.truth(node.test, scope)
         name = self.pieces(scope)
         self.out("%s = []" % name)
-        self.out("if %s:" % test)
+        self.out("if %s:" % test)  # no-tr
         self.indent += 1
         self.collect(name, self.block(node.body, self.inner(node.body, scope)))
         self.indent -= 1
@@ -751,11 +759,11 @@ class Writer:
         inside, depth = self.inner(node.kids, scope), 0
         for var_name, values in node.args:
             if var_name is None:
-                raise Unread("a loop needs a name")
+                raise Unread(tr("a loop needs a name"))
             if var_name not in inside.vars:
                 inside.vars[var_name] = Var(self.fresh(inside, var_name))
             text = self.items(values, inside, inside.vars[var_name])
-            self.out("for %s in %s:" % (inside.vars[var_name].ours, text))
+            self.out("for %s in %s:" % (inside.vars[var_name].ours, text))  # no-tr
             self.indent += 1
             depth += 1
         self.collect(name, self.block(node.kids, inside))
@@ -783,11 +791,11 @@ class Writer:
         way = getattr(self, "s_" + name, None)
         if way is None:
             raise Unread({
-                "hull": "hull has no exact way in the geometry kernel; loft or fillet may do",
-                "minkowski": "minkowski has no exact way in the geometry kernel; fillet may do",
-                "import": "another file is not read (File > Open or Insert does)", "surface": "another file is not read",
-                "polyhedron": "a shape made of single triangles is not read", "projection": "not read", "resize": "not read",
-                "multmatrix": "a matrix is not read"}.get(name, "there is no such module in this file"))
+                "hull": tr("hull has no exact way in the geometry kernel; loft or fillet may do"),
+                "minkowski": tr("minkowski has no exact way in the geometry kernel; fillet may do"),
+                "import": tr("another file is not read (File > Open or Insert does)"), "surface": tr("another file is not read"),
+                "polyhedron": tr("a shape made of single triangles is not read"), "projection": tr("not read"), "resize": tr("not read"),
+                "multmatrix": tr("a matrix is not read")}.get(name, tr("there is no such module in this file")))
         return way(node, scope)
 
     def own(self, node, module, scope):
@@ -810,7 +818,7 @@ class Writer:
         for name, value in node.args:
             if name is not None and name.startswith("$"):
                 if name != "$fn":
-                    self.note("line %d: %s is taken as if it were not there" % (node.line, name))
+                    self.note(tr("line {line}: {name} is taken as if it were not there", line=node.line, name=name))
                 continue
             named = name is not None
             if not named:
@@ -818,7 +826,7 @@ class Writer:
                     continue  # (one too many: left aside there too)
                 name, place = names[place], place + 1
             if name not in names:
-                self.note("line %d: %s has no value called %s" % (node.line, node.name, name))
+                self.note(tr("line {line}: {module} has no value called {name}", line=node.line, module=node.name, name=name))
                 continue
             said = self.value(value, scope)
             if seen is not None:
@@ -849,12 +857,12 @@ class Writer:
         except Unread:
             known = None
         if known is None:
-            self.note("line %d: how many corners $fn asks for is not known beforehand: it is round here" % node.line)
+            self.note(tr("line {line}: how many corners $fn asks for is not known beforehand: it is round here", line=node.line))
             return None
         if 0 < known < 9:
             return max(3, int(known))
         if known:
-            self.note("circles, cylinders and spheres are truly round here, not polygons with $fn corners")
+            self.note(tr("circles, cylinders and spheres are truly round here, not polygons with $fn corners"))
         return None
 
     def across(self, given, r="r", d="d", start=1.0):
@@ -873,7 +881,7 @@ class Writer:
         if said is None or said.text in ("False", "None"):
             return False
         if said.text != "True":
-            raise Unread("center must be true or false written there")
+            raise Unread(tr("center must be true or false written there"))
         return True
 
     # the words
@@ -883,7 +891,7 @@ class Writer:
     s_group = s_render = s_union
 
     def s_color(self, node, scope):
-        self.note("colours are left out: the part takes the look of its body")
+        self.note(tr("colours are left out: the part takes the look of its body"))
         return self.children(node, scope)
 
     def s_echo(self, node, scope):
@@ -894,8 +902,8 @@ class Writer:
 
     def s_assert(self, node, scope):
         if node.args:
-            self.out("if not %s:" % self.truth(node.args[0][1], scope, NOT))
-            why = self.value(node.args[1][1], scope) if len(node.args) > 1 else Said('"The file\'s assert fails."', kind=TEXT)
+            self.out("if not %s:" % self.truth(node.args[0][1], scope, NOT))  # no-tr
+            why = self.value(node.args[1][1], scope) if len(node.args) > 1 else Said('"The file\'s assert fails."', kind=TEXT)  # no-tr
             self.out("    stop(%s)" % (why if why.kind == TEXT else "str(%s)" % why))
         return self.children(node, scope) if node.kids else None
 
@@ -921,12 +929,12 @@ class Writer:
             names = owner.kid_name if owner is not None and owner.kids else None
             one = one.parent
         if names is None:
-            raise Unread("children() outside a module")
+            raise Unread(tr("children() outside a module"))
         if not node.args:
             return MANY, names
         at = self.value(node.args[0][1], scope)
         if at.kind != NUMBER:
-            raise Unread("children() with a list")
+            raise Unread(tr("children() with a list"))
         return ONE, "%s[%s]" % (names, at)
 
     def all_modules(self):
@@ -943,10 +951,10 @@ class Writer:
         if not made or not nodes:
             return None
         if len(made) < len(nodes):
-            self.note("line %d: a piece of this difference is missing (see the list)" % node.line)
+            self.note(tr("line {line}: a piece of this difference is missing (see the list)", line=node.line))
         first, rest = made[0], made[1:]
         if len(made) < len(nodes) and self.gone_first(nodes[0], scope):
-            raise Unread("difference: its first shape could not be read")
+            raise Unread(tr("difference: its first shape could not be read"))
         if not rest:
             return first
         if len(rest) == 1 and rest[0][0] == ONE:
@@ -957,7 +965,7 @@ class Writer:
             return ONE, "(%s%s)" % (first[1], tail)
         self.count += 1
         name = "s%d" % self.count
-        return MANY, "[%s%s for %s in %s]" % (name, tail, name, first[1])
+        return MANY, "[%s%s for %s in %s]" % (name, tail, name, first[1])  # no-tr
 
     def gone_first(self, node, scope):
         """Is the first shape the one that could not be read?"""
@@ -973,7 +981,7 @@ class Writer:
     def s_intersection(self, node, scope):
         made, nodes = self.pairs(node, scope)
         if len(made) < len(nodes):
-            raise Unread("intersection: one of its shapes could not be read")
+            raise Unread(tr("intersection: one of its shapes could not be read"))
         if len(made) < 2:
             return made[0] if made else None
         if len(made) == 2:
@@ -989,12 +997,12 @@ class Writer:
         """The three numbers of a vector: Said each."""
         if said.kind == LIST and getattr(said, "items", None) is not None:
             if len(said.items) < least or any(one.kind != NUMBER for one in said.items):
-                raise Unread("%d numbers are needed in [ ]" % least)
+                raise Unread(trn("{n} numbers are needed in [ ]", "{n} numbers are needed in [ ]", least))
             return list(said.items)
         if said.kind == LIST:
             text = said.at(ATOM)
             return [Said("%s[%d]" % (text, i)) for i in range(3)]
-        raise Unread("a vector [x, y, z] is needed")
+        raise Unread(tr("a vector [x, y, z] is needed"))
 
     def s_translate(self, node, scope):
         v = self.given(node, scope, "v").get("v")
@@ -1002,7 +1010,7 @@ class Writer:
         if v is None or made is None:
             return made
         if v.kind != LIST:
-            raise Unread("a vector [x, y, z] is needed")
+            raise Unread(tr("a vector [x, y, z] is needed"))
         items = getattr(v, "items", None)
         if items is None:
             return self.each(made, ".move(%s)" % v)
@@ -1017,7 +1025,7 @@ class Writer:
             return made
         if a.kind != LIST:
             if a.kind != NUMBER:
-                raise Unread("an angle or [x, y, z] is needed")
+                raise Unread(tr("an angle or [x, y, z] is needed"))
             if a.value == 0.0:
                 return made
             axis = '"z"' if "v" not in given else str(given["v"])
@@ -1034,7 +1042,7 @@ class Writer:
             return self.each(made, ".scale(%s)" % v)
         items = self.parts(v, node)
         if getattr(v, "items", None) is None:
-            self.note("line %d: three numbers are expected in scale" % node.line)
+            self.note(tr("line {line}: three numbers are expected in scale", line=node.line))
         return self.each(made, ".scale(%s)" % ", ".join(str(one) for one in (items + [number(1), number(1)])[:3]))
 
     def s_mirror(self, node, scope):
@@ -1057,7 +1065,7 @@ class Writer:
         size = given.get("size", number(1))
         items = [size] * 3 if size.kind == NUMBER else self.parts(size, node)
         if len(items) < 3:
-            raise Unread("three sizes are needed")
+            raise Unread(tr("three sizes are needed"))
         text = "box(%s)" % ", ".join(str(one) for one in items[:3])
         if self.centred(given, node):
             return ONE, "%s.move(z=%s)" % (text, self.half(items[2], True))
@@ -1071,7 +1079,7 @@ class Writer:
     def s_sphere(self, node, scope):
         given = self.given(node, scope, "r", "d")
         if self.sides(node, scope):
-            self.note("line %d: a sphere with few corners ($fn) is a round ball here" % node.line)
+            self.note(tr("line {line}: a sphere with few corners ($fn) is a round ball here", line=node.line))
         return ONE, "sphere(%s)" % self.across(given)
 
     def s_cylinder(self, node, scope):
@@ -1087,14 +1095,14 @@ class Writer:
         same = ends[0] is ends[1] or ends[0].text == ends[1].text
         sides = self.sides(node, scope)
         if sides and same:
-            text = "regular_polygon(%d, %s).extrude(%s)" % (sides, ends[0], high)
+            text = "regular_polygon(%d, %s).extrude(%s)" % (sides, ends[0], high)  # no-tr
         elif sides:
             if ends[0].value is None or ends[1].value is None:
-                self.note("line %d: a pyramid whose top or bottom becomes 0 needs a small number there" % node.line)
+                self.note(tr("line {line}: a pyramid whose top or bottom becomes 0 needs a small number there", line=node.line))
             if 0.0 in (ends[0].value, ends[1].value):
-                self.note("line %d: the point of the pyramid is 0.001 wide" % node.line)
-            rims = ["regular_polygon(%d, %s)" % (sides, one if one.value != 0.0 else "0.001") for one in ends]
-            text = "loft([%s, %s.move(z=%s)], straight=True)" % (rims[0], rims[1], high)
+                self.note(tr("line {line}: the point of the pyramid is 0.001 wide", line=node.line))
+            rims = ["regular_polygon(%d, %s)" % (sides, one if one.value != 0.0 else "0.001") for one in ends]  # no-tr
+            text = "loft([%s, %s.move(z=%s)], straight=True)" % (rims[0], rims[1], high)  # no-tr
         elif same:
             text = "cylinder(%s, %s)" % (ends[0], high)
         else:
@@ -1117,34 +1125,34 @@ class Writer:
         given = self.given(node, scope, "r", "d")
         sides = self.sides(node, scope)
         if sides:
-            return ONE, "regular_polygon(%d, %s)" % (sides, self.across(given))
+            return ONE, "regular_polygon(%d, %s)" % (sides, self.across(given))  # no-tr
         return ONE, "circle(%s)" % self.across(given)
 
     def s_polygon(self, node, scope):
         given = self.given(node, scope, "points", "paths", "convexity")
         points = given.get("points")
         if points is None or points.kind != LIST:
-            raise Unread("polygon without a list of points")
+            raise Unread(tr("polygon without a list of points"))
         paths = given.get("paths")
         if paths is None or paths.text == "None":
             return ONE, "polygon(%s)" % points
         rows = getattr(paths, "items", None)
         if rows is None:
-            raise Unread("polygon: paths must be written there")
+            raise Unread(tr("polygon: paths must be written there"))
         if rows and rows[0].kind != LIST:
             rows = [paths]
-        made = ["polygon([%s[i] for i in %s])" % (points.at(ATOM), row) for row in rows]
+        made = ["polygon([%s[i] for i in %s])" % (points.at(ATOM), row) for row in rows]  # no-tr
         if len(made) == 1:
             return ONE, made[0]
-        self.note("line %d: the first path of the polygon is its outside, the others are holes" % node.line)
+        self.note(tr("line {line}: the first path of the polygon is its outside, the others are holes", line=node.line))
         return ONE, "(%s - [%s])" % (made[0], ", ".join(made[1:]))
 
     def s_text(self, node, scope):
         given = self.given(node, scope, "text", "size", "font", "halign", "valign", "spacing", "direction", "language",
                            "script")
         if "text" not in given:
-            raise Unread("text without letters")
-        self.note("letters are of another font here: their width differs a little")
+            raise Unread(tr("text without letters"))
+        self.note(tr("letters are of another font here: their width differs a little"))
         said = given["text"]
         text = "text(%s, %s)" % (said if said.kind == TEXT else "str(%s)" % said, given.get("size", number(10)))
         moves = []
@@ -1166,15 +1174,15 @@ class Writer:
         if made is None:
             return None
         if self.truly(given, "chamfer"):
-            raise Unread("offset with chamfer")
+            raise Unread(tr("offset with chamfer"))
         by = given.get("delta") or given.get("r") or number(1)
-        return ONE, "%s.offset(%s%s)" % (self.one(made), by, "" if "delta" in given else ", round=True")
+        return ONE, "%s.offset(%s%s)" % (self.one(made), by, "" if "delta" in given else ", round=True")  # no-tr
 
     # flat to solid
     def s_linear_extrude(self, node, scope):
         given = self.given(node, scope, "height", "center", "convexity", "twist", "slices", "scale")
         if "file" in given or any(n in ("file", "layer") for n, _v in node.args):
-            raise Unread("another file is not read")
+            raise Unread(tr("another file is not read"))
         made = self.children(node, scope)
         if made is None:
             return None
@@ -1187,9 +1195,9 @@ class Writer:
             scale = None
         if scale is not None:
             if twist is not None:
-                raise Unread("linear_extrude with twist and scale at once")
+                raise Unread(tr("linear_extrude with twist and scale at once"))
             if scale.value == 0.0:
-                raise Unread("linear_extrude that ends in a point (scale = 0)")
+                raise Unread(tr("linear_extrude that ends in a point (scale = 0)"))
             if scale.kind == LIST:
                 two = self.parts(scale, node)
                 tail = ".scale(%s, %s, 1)" % (two[0], two[1])
@@ -1197,7 +1205,7 @@ class Writer:
                 tail = ".scale(%s)" % scale
             name = self.pieces(scope)
             self.out("%s = %s" % (name, self.one(made)))
-            found = ONE, "loft([%s, %s%s.move(z=%s)], straight=True)" % (name, name, tail, high)
+            found = ONE, "loft([%s, %s%s.move(z=%s)], straight=True)" % (name, name, tail, high)  # no-tr
         else:
             found = self.each(made, ".extrude(%s%s)" % (
                 high, "" if twist is None else ", twist=%s" % self.negative(twist)))
@@ -1239,14 +1247,14 @@ class Writer:
         if node.name == "$children":
             return Said("len(%s)" % self.s_children(Node("call", node.line, args=[]), scope)[1])
         if node.name.startswith("$"):
-            raise Unread("%s is not read" % node.name)
+            raise Unread(tr("{name} is not read", name=node.name))
         var = scope.find("vars", node.name)
         if var is None:
-            raise Unread("%s has no value" % node.name)
+            raise Unread(tr("{name} has no value", name=node.name))
         if getattr(var, "dead", False):
-            raise Unread("%s could not be read" % node.name)
+            raise Unread(tr("{name} could not be read", name=node.name))
         if var.kind == MIXED:
-            self.note("%s is a number in one place and a list in another: look at the lines with it" % node.name)
+            self.note(tr("{name} is a number in one place and a list in another: look at the lines with it", name=node.name))
         return Said(var.ours, kind=var.kind if var.kind is not None else NUMBER, value=getattr(var, "known", None)
                     if var.value is not None else None)
 
@@ -1279,29 +1287,29 @@ class Writer:
         """A list for one for / if / each within [ ]."""
         if node.kind == "each":
             if self.many(node.value) or node.value.kind in ("each_of", "only"):
-                raise Unread("each before a for")
+                raise Unread(tr("each before a for"))
             said = self.value(node.value, scope)
             return said.at(PLUS + 1) if said.kind == LIST else "[%s]" % said
         loops, inside = "", scope
         while node.kind in ("each_of", "only", "let"):
             if node.kind == "only":
                 if node.other is not None or not loops:
-                    raise Unread("an if with else, or without a for, within [ ]")
-                loops += " if %s" % self.truth(node.test, inside, OR)
+                    raise Unread(tr("an if with else, or without a for, within [ ]"))
+                loops += " if %s" % self.truth(node.test, inside, OR)  # no-tr
                 node = node.value
                 continue
             inside = self.bound(node, inside)
             if node.kind == "each_of":
                 for name, values in node.args:
                     if name is None:
-                        raise Unread("a for without a name")
+                        raise Unread(tr("a for without a name"))
                     var = inside.vars.get(name) or Var(self.fresh(inside, name))
                     text = self.items(values, inside, var)
                     inside.vars[name] = var
-                    loops += " for %s in %s" % (var.ours, text)
+                    loops += " for %s in %s" % (var.ours, text)  # no-tr
             node = node.value
         if node.kind == "each":
-            raise Unread("each within a for")
+            raise Unread(tr("each within a for"))
         return "[%s%s]" % (self.value(node, inside).at(CHOICE), loops)
 
     def bound(self, node, scope):
@@ -1317,7 +1325,7 @@ class Writer:
                     continue
                 said = self.value(value, inside)
                 if len(said.text) > 400:
-                    raise Unread("a let that is used too often")
+                    raise Unread(tr("a let that is used too often"))
                 inside.vars[name] = Written(said)
         return inside
 
@@ -1338,7 +1346,7 @@ class Writer:
                 if said.kind == NUMBER:
                     self.saw(var, NUMBER)
                     return "[%s]" % said
-                raise Unread("a loop over something that is no list")
+                raise Unread(tr("a loop over something that is no list"))
             items = getattr(said, "items", None)
             if items is not None:
                 for one in items:
@@ -1350,11 +1358,11 @@ class Writer:
         start, end = self.value(node.start, scope), self.value(node.end, scope)
         step = self.value(node.step, scope) if node.step is not None else number(1)
         if step.value == 0.0:
-            raise Unread("a range with the step 0")
+            raise Unread(tr("a range with the step 0"))
         whole = start.value is not None and start.value.is_integer() and step.value is not None and step.value.is_integer() \
             and self.is_plain(node.start) and (node.step is None or self.is_plain(node.step))
         if node.step is None and start.value is not None and end.value is not None and end.value < start.value:
-            self.note("line %d: a range that runs backwards without a step is turned round, as OpenSCAD 2021 does" % node.line)
+            self.note(tr("line {line}: a range that runs backwards without a step is turned round, as OpenSCAD 2021 does", line=node.line))
             start, end, whole = end, start, False
         if whole and step.value > 0:
             var.counts = start.value >= 0
@@ -1367,7 +1375,7 @@ class Writer:
             return "range(%s, %s, %s)" % (start, last, step)
         name = self.fresh_name(scope, node)
         steps = "floor((%s - %s) / %s + 0.000001) + 1" % (end.at(PLUS), start.at(TIMES), step.at(ATOM))
-        return "[%s + %s * %s for %s in range(%s)]" % (start.at(PLUS), name, step.at(ATOM), name, steps)
+        return "[%s + %s * %s for %s in range(%s)]" % (start.at(PLUS), name, step.at(ATOM), name, steps)  # no-tr
 
     def fresh_name(self, scope, node):
         table = self.__dict__.setdefault("_steps", {})
@@ -1406,13 +1414,13 @@ class Writer:
 
     def v_choice(self, node, scope):
         yes, no = self.value(node.yes, scope), self.value(node.no, scope)
-        return Said("%s if %s else %s" % (yes.at(OR), self.truth(node.test, scope, OR), no.at(CHOICE)), CHOICE,
+        return Said("%s if %s else %s" % (yes.at(OR), self.truth(node.test, scope, OR), no.at(CHOICE)), CHOICE,  # no-tr
                     _join(yes.kind, no.kind))
 
     def v_unary(self, node, scope):
         said = self.value(node.a, scope)
         if node.sign == "!":
-            return Said("not %s" % said.at(NOT), NOT, TRUTH)
+            return Said("not %s" % said.at(NOT), NOT, TRUTH)  # no-tr
         return said if node.sign == "+" else self.negative(said)
 
     def negative(self, said):
@@ -1437,8 +1445,8 @@ class Writer:
         names = ["p%d" % self.letters, "q%d" % self.letters][:len(lists)]
         said = how.format(*names)
         if len(lists) == 1:
-            return Said("[%s for %s in %s]" % (said, names[0], lists[0].at(OR)), kind=LIST)
-        return Said("[%s for %s in zip(%s, %s)]" % (said, ", ".join(names), lists[0], lists[1]), kind=LIST)
+            return Said("[%s for %s in %s]" % (said, names[0], lists[0].at(OR)), kind=LIST)  # no-tr
+        return Said("[%s for %s in zip(%s, %s)]" % (said, ", ".join(names), lists[0], lists[1]), kind=LIST)  # no-tr
 
     def v_binary(self, node, scope):
         a, b, sign = self.value(node.a, scope), self.value(node.b, scope), node.sign
@@ -1448,9 +1456,9 @@ class Writer:
         if sign in ("==", "!=", "<", "<=", ">", ">="):
             return Said("%s %s %s" % (a.at(COMPARE + 1), sign, b.at(COMPARE + 1)), COMPARE, TRUTH)
         if MIXED in (a.kind, b.kind):
-            raise Unread("%s between a number and what may be a list" % sign)
+            raise Unread(tr("{sign} between a number and what may be a list", sign=sign))
         if TEXT in (a.kind, b.kind):
-            raise Unread("%s with a text" % sign)
+            raise Unread(tr("{sign} with a text", sign=sign))
         if LIST in (a.kind, b.kind):
             return self.vectors(sign, a, b)
         if sign == "%":
@@ -1470,11 +1478,11 @@ class Writer:
         ia, ib = getattr(a, "items", None), getattr(b, "items", None)
         if a.kind == b.kind:
             if any(one.kind != NUMBER for one in (ia or []) + (ib or [])):
-                raise Unread("%s between lists of lists" % sign)
+                raise Unread(tr("{sign} between lists of lists", sign=sign))
             if sign == "*":
                 return Said("sum(%s)" % self.over_list("{0} * {1}", a, b))
             if sign not in "+-":
-                raise Unread("%s between two lists" % sign)
+                raise Unread(tr("{sign} between two lists", sign=sign))
             if ia is not None and ib is not None:
                 return self.listed([self.plus(p, sign, q) for p, q in zip(ia, ib)])
             return self.over_list("{0} %s {1}" % sign, a, b)
@@ -1482,11 +1490,11 @@ class Writer:
             row, by = (a, b) if a.kind == LIST else (b, a)
             items = getattr(row, "items", None)
             if any(one.kind != NUMBER for one in items or []):
-                raise Unread("%s with a list of lists" % sign)
+                raise Unread(tr("{sign} with a list of lists", sign=sign))
             if items is not None:
                 return self.listed([self.times(one, by) if sign == "*" else self.over(one, by) for one in items])
             return self.over_list("{0} %s %s" % (sign, by.at(TIMES + 1).replace("{", "{{").replace("}", "}}")), row)
-        raise Unread("%s between a number and a list" % sign)
+        raise Unread(tr("{sign} between a number and a list", sign=sign))
 
     def plus(self, a, sign, b):
         return Said("%s %s %s" % (a.at(PLUS), sign, b.at(PLUS if sign == "+" else TIMES)), PLUS)
@@ -1514,14 +1522,14 @@ class Writer:
         name = node.name
         found = scope.find("functions", name)
         if found is not None and getattr(found, "dead", False):
-            raise Unread("the function %s could not be read" % name)
+            raise Unread(tr("the function {name} could not be read", name=name))
         if found is not None:
             said = self.fit(node, [n for n, _s in found.node.params], scope, found.args)
             return Said("%s(%s)" % (found.ours, ", ".join(said.values())), kind=found.kind or NUMBER)
         args = [self.value(v, scope) for _n, v in node.args]
         if name in SAME and all(one.kind == NUMBER for one in args) and args:
             if name == "round":  # (theirs goes away from 0 at .5, ours to the even number)
-                return Said("floor(abs(%s) + 0.5) * (1 if %s >= 0 else -1)" % (args[0], args[0].at(COMPARE + 1)), TIMES)
+                return Said("floor(abs(%s) + 0.5) * (1 if %s >= 0 else -1)" % (args[0], args[0].at(COMPARE + 1)), TIMES)  # no-tr
             return Said("%s(%s)" % (name, ", ".join(str(one) for one in args)))
         if name in ("min", "max") and args:
             return Said("%s(%s)" % (name, ", ".join(str(one) for one in args)))
@@ -1531,12 +1539,12 @@ class Writer:
             return Said("2.718281828459045 ** %s" % args[0].at(MINUS), POWER)
         if name == "sign" and len(args) == 1:
             x = args[0].at(COMPARE + 1)
-            return Said("(1 if %s > 0 else -1 if %s < 0 else 0)" % (x, x))
+            return Said("(1 if %s > 0 else -1 if %s < 0 else 0)" % (x, x))  # no-tr
         if name == "len" and len(args) == 1:
             return Said("len(%s)" % args[0])
         if name == "str":
             if any(one.kind not in (TEXT, NUMBER) for one in args):
-                raise Unread("str of a list")
+                raise Unread(tr("str of a list"))
             return Said("(%s)" % " + ".join(str(one) if one.kind == TEXT else "str(%s)" % one for one in args)
                         if len(args) != 1 else "str(%s)" % args[0], kind=TEXT)
         if name == "concat":
@@ -1545,8 +1553,8 @@ class Writer:
         if name == "norm" and len(args) == 1 and args[0].kind == LIST:
             return Said("sqrt(sum(%s))" % self.over_list("{0} * {0}", args[0]))
         if name in ("is_undef",) and len(args) == 1:
-            return Said("%s is None" % args[0].at(COMPARE + 1), COMPARE, TRUTH)
-        raise Unread("%s(...) is not read" % name)
+            return Said("%s is None" % args[0].at(COMPARE + 1), COMPARE, TRUTH)  # no-tr
+        raise Unread(tr("{name}(...) is not read", name=name))
 
 
 class Written(Var):
@@ -1636,23 +1644,27 @@ def _in_circles(calls):
 def translate(text, name=""):
     """A Translation of an OpenSCAD file's text. Raises ScadError when nothing of it can be read."""
     if len(text) > LONGEST:
-        raise ScadError("the file is too long (%d characters, at most %d)." % (len(text), LONGEST))
+        raise ScadError(trn(
+            "the file is too long ({n} character, at most {most}).",
+            "the file is too long ({n} characters, at most {most}).",
+            len(text), most=LONGEST,
+        ))
     missing = []
     _UNTIL[0] = time.monotonic() + SECONDS
     try:
         tree = Reader(text.replace("\ufeff", ""), missing).file()
         writer = Program(tree, missing)
         program = writer.run()
-        top = ["# From the OpenSCAD file %s." % (" ".join(name.split())[:80] or "that was imported")]
+        top = ["# From the OpenSCAD file %s." % (" ".join(name.split())[:80] or "that was imported")]  # no-tr
         if missing:
             top.append("# %d thing%s of it could not be read: look for \"not read\"." % (
-                len(missing), "" if len(missing) == 1 else "s"))
+                len(missing), "" if len(missing) == 1 else "s"))  # no-tr
         program = "\n".join(top) + "\n" + re.sub(r"\n{3,}", "\n\n", program)
         code_lang.parse(program)
     except RecursionError:
-        raise ScadError("the file is nested too deep.")
+        raise ScadError(tr("the file is nested too deep."))
     except code_lang.CodeError as exc:
-        raise ScadError("the file could not be turned into a program (%s)." % exc)
+        raise ScadError(tr("the file could not be turned into a program ({error}).", error=str(exc)))
     return Translation(program, sorted(set(missing)), writer.notes)
 
 

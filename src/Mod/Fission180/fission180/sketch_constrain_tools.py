@@ -50,6 +50,7 @@ from . import sketch_explain as explain
 from . import sketch_explain_core as explain_core
 from . import sketch_geometry
 from . import sketch_infer_core as icore
+from .i18n import tfmt, tjoin, tr, trn
 
 LINE = ("Part::GeomLineSegment",)
 CIRCULAR = ("Part::GeomCircle", "Part::GeomArcOfCircle")
@@ -213,11 +214,10 @@ def vanished(sketch, sizes, but=()):
 def shrink_words(sketch, geos):
     """ "Line 2 and Line 4 would shrink to nothing"."""
     names, _kinds = explain.names(sketch)
-    said = [explain_core.curve_name(g, names) for g in geos[:3]]
-    if len(geos) > 3:
-        said.append("%d more" % (len(geos) - 3))
-    text = said[0] if len(said) == 1 else "%s and %s" % (", ".join(said[:-1]), said[-1])
-    return "%s would shrink to nothing" % text
+    curves = explain_core.join_list([explain_core.curve_name(g, names) for g in geos], 3)
+    return trn(
+        "{curves} would shrink to nothing", "{curves} would shrink to nothing", len(geos), curves=curves
+    )
 
 
 def fixes(sketch):
@@ -444,7 +444,7 @@ def _add_forms(sketch, title, forms, holds, replace_first, solve=True):
             # (it fits but does not say it all: the next form)
         elif gone:  # (the plainest reason: over what another form was refused for)
             words = shrink_words(sketch, gone)
-            refusal = Outcome(False, "%s: not added, %s." % (title, words), kind="conflict")
+            refusal = Outcome(False, tr("{title}: not added, {reason}.", title=title, reason=words), kind="conflict")
         elif refusal is None and stay:
             text, count = explain.words(sketch, stay)
             kind = "conflict" if verdict == core.CONFLICT else "redundant"
@@ -470,7 +470,7 @@ def _add_forms(sketch, title, forms, holds, replace_first, solve=True):
     if candidate is not None:
         return replace(*candidate)
     if refusal is None:
-        refusal = Outcome(False, "%s: could not be added here." % title)
+        refusal = Outcome(False, tr("{title}: could not be added here.", title=title))
     return refusal
 
 
@@ -560,24 +560,42 @@ def _name(sketch, item):
     geo, pos = item
     names, _kinds = explain.names(sketch)
     if geo == -1 and pos == 1:
-        return "the origin"
+        return tr("the origin")
     owner = explain_core.curve_name(geo, names)
     if pos == 0:
         return owner
-    what = {1: "start", 2: "end", 3: "centre"}.get(pos, "point")
     try:
         if geo >= 0 and sketch.Geometry[geo].TypeId == "Part::GeomPoint":
             return owner
     except Exception:
         pass
-    return "the %s of %s" % (what, owner)
+    if pos == 1:
+        return tr("the start of {curve}", curve=owner)
+    if pos == 2:
+        return tr("the end of {curve}", curve=owner)
+    if pos == 3:
+        return tr("the centre of {curve}", curve=owner)
+    return tr("the point of {curve}", curve=owner)
+
+
+# a kind of curve: what it is called, and the sentence about a click on one that does not fit
+KIND_WORDS = {
+    POINT: (tr("a point"), tr("that is a point")),
+    "Part::GeomPoint": (tr("a point"), tr("that is a point")),
+    "Part::GeomLineSegment": (tr("a line"), tr("that is a line")),
+    "Part::GeomCircle": (tr("a circle"), tr("that is a circle")),
+    "Part::GeomArcOfCircle": (tr("an arc"), tr("that is an arc")),
+    "Part::GeomEllipse": (tr("an ellipse"), tr("that is an ellipse")),
+    "Part::GeomArcOfEllipse": (tr("an elliptical arc"), tr("that is an elliptical arc")),
+    "Part::GeomBSplineCurve": (tr("a spline"), tr("that is a spline")),
+    "Part::GeomArcOfHyperbola": (tr("a conic curve"), tr("that is a conic curve")),
+    "Part::GeomArcOfParabola": (tr("a conic curve"), tr("that is a conic curve")),
+}
+A_CURVE = (tr("a curve"), tr("that is a curve"))
 
 
 def _kind_word(kind):
-    if kind == POINT:
-        return "a point"
-    word = explain_core.KIND_NAMES.get(kind, "curve").lower()
-    return ("an %s" if word[:1] in "aeiou" else "a %s") % word
+    return KIND_WORDS.get(kind, A_CURVE)[0]
 
 
 # -- the tool -------------------------------------------------------------------------------------
@@ -616,7 +634,9 @@ class PickConstraint(draw.DrawTool):
     references_model = True  # (a click on a model edge projects it, then picks it)
     points_ok = False  # a sketch point can be picked
     snap_dot = False  # it picks curves: they light up instead
-    takes = "two curves"  # what it works on, for the message of a click that does not fit
+    # what it works on, for the message of a click and of a selection that do not fit
+    works_on = tr("it works on two curves")
+    misfit = tr("The constraint works on two curves: what was selected does not fit.")
     replace_first = False  # see add_forms
 
     def steps(self):
@@ -671,18 +691,20 @@ class PickConstraint(draw.DrawTool):
     def why_not(self, picks, item):
         """Why the clicked item is not taken."""
         if item is None:
-            return "nothing there. %s" % self._capital(self.prompt())
+            return tjoin(" ", [tr("nothing there."), self._capital(self.prompt())])
         if item in picks:
-            return "that one is picked already. %s" % self._capital(self.prompt())
-        return "it works on %s; that is %s. %s" % (
-            self.takes,
-            _kind_word(self.kind_of(item)),
-            self._capital(self.prompt()),
+            return tjoin(" ", [tr("that one is picked already."), self._capital(self.prompt())])
+        that_is = KIND_WORDS.get(self.kind_of(item), A_CURVE)[1]
+        return tfmt(
+            "{works_on}; {that_is}. {prompt}",
+            works_on=self.works_on,
+            that_is=that_is,
+            prompt=self._capital(self.prompt()),
         )
 
     @staticmethod
     def _capital(text):
-        return text[:1].upper() + text[1:]
+        return explain_core.capital(text)
 
     # -- picks made before the tool -----------------------------------------------------
     def plan(self, selection):
@@ -714,10 +736,7 @@ class PickConstraint(draw.DrawTool):
                     % (self.title, len(picks), self.prompt())
                 )
                 return
-            self.say(
-                "%s works on %s: what was selected does not fit. %s"
-                % (self.title, self.takes, self._capital(self.prompt()))
-            )
+            self.say(tjoin(" ", [self.misfit, self._capital(self.prompt())]))
             return
         outcome = self.apply(groups)
         self.stop()  # Fusion: with a selection made first the constraint is all
@@ -748,9 +767,9 @@ class PickConstraint(draw.DrawTool):
     def say(self, text):
         """A refusal or note beside the pointer. A text that names its constraint itself
         ("Vertical: not added, ...") is shown as it is."""
-        head = text.split(":", 1)[0]
+        head = text.split(":", 1)[0]  # stays-english
         if not (text.startswith(self.title) or head in explain_core.FUSION_NAMES.values()):
-            text = "%s: %s" % (self.title, text)
+            text = tfmt("{tool}: {message}", tool=self.title, message=text)
         _remember(text)
         log(text)
         try:
@@ -788,7 +807,8 @@ class PickConstraint(draw.DrawTool):
     def released(self, press_snap, snap, moved):
         item = self.item_at(press_snap)
         if item is None or item in self.picks or not self.fits(self.picks, item):
-            self.say("%s: %s" % (self.title, self.why_not(self.picks, item)))
+            why = self.why_not(self.picks, item)
+            self.say(tfmt("{tool}: {message}", tool=self.title, message=why))
             return
         self.picks.append(item)
         if not self.complete(self.picks):
@@ -833,7 +853,7 @@ class PickConstraint(draw.DrawTool):
             end_step(doc, abort=True)
             self._settle()
             log("%s: refused: %s" % (self.title, exc))
-            return Outcome(False, "%s: could not be added (%s)." % (self.title, _plain(exc)))
+            return Outcome(False, tr("{title}: could not be added ({error}).", title=self.title, error=_plain(exc)))
         if not added:
             end_step(doc, abort=True)
             self._settle()
@@ -845,7 +865,9 @@ class PickConstraint(draw.DrawTool):
         names = ", ".join(c.Type for c in sketch.Constraints[first:])
         log("%s: added (%s)" % (self.title, names or "replacing older constraints"))
         if told is not None and not told.ok and len(groups) > 1:
-            told.text = "%s (%d of %d added.)" % (told.text, added, len(groups))
+            told.text = tjoin(
+                " ", [told.text, tr("({added} of {count} added.)", added=added, count=len(groups))]
+            )
         return told
 
     def _settle(self):
@@ -860,7 +882,9 @@ class PickConstraint(draw.DrawTool):
         try:
             forms = self.forms(picks)
         except ValueError as exc:
-            return Outcome(False, "%s: %s" % (self.title, _sentence(exc)))
+            return Outcome(
+                False, tfmt("{tool}: {message}", tool=self.title, message=_sentence(exc))
+            )
         if forms is None:
             return self._constrain_own(picks)
         outcome = add_forms(
@@ -881,7 +905,7 @@ class PickConstraint(draw.DrawTool):
             with preview.quiet():  # (what a failed try means is said here)
                 note = self.constrain(picks)
         except ValueError as exc:
-            raise TakeBack(Outcome(False, "%s: not added, %s" % (self.title, _sentence(exc))))
+            raise TakeBack(Outcome(False, tr("{title}: not added, {reason}", title=self.title, reason=_sentence(exc))))
         new = list(range(first, len(sketch.Constraints)))
         finding = explain.check_new(sketch, new, probe=False)
         if finding.kind == "conflict":
@@ -903,7 +927,7 @@ class PickConstraint(draw.DrawTool):
         if ours:
             sketch_solved.solve(sketch)
         if len(sketch.Constraints) == first:
-            raise TakeBack(Outcome(False, "%s: not added, it is so already." % self.title))
+            raise TakeBack(Outcome(False, tr("{title}: not added, it is so already.", title=self.title)))
         return Outcome(True, note=note or "")
 
     def forms(self, picks):
@@ -934,11 +958,13 @@ def _sentence(exc):
 
 
 def _plain(exc):
-    text = str(exc).strip().splitlines()[0] if str(exc).strip() else exc.__class__.__name__
-    return text[:120]
+    text = str(exc).strip()
+    if not text:
+        return exc.__class__.__name__[:120]
+    return explain_core.on_both(text, lambda t: t.splitlines()[0][:120])
 
 
-BOTH_FIXED = "both are fixed (an axis, the origin or projected geometry): neither can move"
+BOTH_FIXED = tr("both are fixed (an axis, the origin or projected geometry): neither can move")
 
 
 # -- Coincident -----------------------------------------------------------------------------------
@@ -946,17 +972,18 @@ class Coincident(PickConstraint):
     """Fusion's Coincident: two points meet, or a point goes onto a curve (anywhere on it:
     its middle is the Midpoint constraint's)."""
 
-    title = "Coincident"
+    title = tr("Coincident")
     command = "Fission180_SketchCoincident"
     points_ok = True
-    takes = "a point and another point or a curve"
+    works_on = tr("it works on a point and another point or a curve")
+    misfit = tr("Coincident works on a point and another point or a curve: what was selected does not fit.")
 
     def prompt(self):
         if not self.picks:
-            return "click a point, then the point or curve it goes onto."
+            return tr("click a point, then the point or curve it goes onto.")
         if self.picks[0][1] != 0:
-            return "click the point or curve it goes onto."
-        return "click the point to put on that curve."
+            return tr("click the point or curve it goes onto.")
+        return tr("click the point to put on that curve.")
 
     def fits(self, picks, item):
         if item in picks:
@@ -970,7 +997,7 @@ class Coincident(PickConstraint):
 
     def why_not(self, picks, item):
         if item is not None and picks and picks[0][1] == 0 and item[1] == 0:
-            return "two curves cannot be made coincident: click a point to put on the curve."
+            return tr("two curves cannot be made coincident: click a point to put on the curve.")
         return PickConstraint.why_not(self, picks, item)
 
     def plan(self, selection):
@@ -985,23 +1012,23 @@ class Coincident(PickConstraint):
         if b[1] != 0:
             if a[0] == b[0] and a[0] >= 0:
                 raise ValueError(
-                    "both points belong to %s: it would shrink to nothing."
-                    % _name(self.sketch, (a[0], 0))
+                    tr("both points belong to {curve}: it would shrink to nothing.", curve=_name(self.sketch, (a[0], 0)))
                 )
             return [[_con("Coincident", a[0], a[1], b[0], b[1])]]
         if a[0] == b[0]:
-            raise ValueError("that point belongs to the curve itself.")
+            raise ValueError(tr("that point belongs to the curve itself."))
         return [[_con("PointOnObject", a[0], a[1], b[0])]]
 
 
 # -- Collinear ------------------------------------------------------------------------------------
 class Collinear(PickConstraint):
-    title = "Collinear"
+    title = tr("Collinear")
     command = "Fission180_SketchCollinear"
-    takes = "two lines"
+    works_on = tr("it works on two lines")
+    misfit = tr("Collinear works on two lines: what was selected does not fit.")
 
     def prompt(self):
-        return "click the first line." if not self.picks else "click the line to bring onto it."
+        return tr("click the first line.") if not self.picks else tr("click the line to bring onto it.")
 
     def fits(self, picks, item):
         return item[1] == 0 and self.kind_of(item) in LINE and item not in picks
@@ -1040,15 +1067,16 @@ class Collinear(PickConstraint):
 
 # -- Concentric -----------------------------------------------------------------------------------
 class Concentric(PickConstraint):
-    title = "Concentric"
+    title = tr("Concentric")
     command = "Fission180_SketchConcentric"
-    takes = "two circles, arcs or ellipses"
+    works_on = tr("it works on two circles, arcs or ellipses")
+    misfit = tr("Concentric works on two circles, arcs or ellipses: what was selected does not fit.")
 
     def prompt(self):
         return (
-            "click a circle, arc or ellipse."
+            tr("click a circle, arc or ellipse.")
             if not self.picks
-            else "click the one to share its centre."
+            else tr("click the one to share its centre.")
         )
 
     def fits(self, picks, item):
@@ -1063,17 +1091,18 @@ class Concentric(PickConstraint):
 
 # -- Midpoint -------------------------------------------------------------------------------------
 class Midpoint(PickConstraint):
-    title = "Midpoint"
+    title = tr("Midpoint")
     command = "Fission180_SketchMidpoint"
     points_ok = True
-    takes = "a point and a line or arc"
+    works_on = tr("it works on a point and a line or arc")
+    misfit = tr("Midpoint works on a point and a line or arc: what was selected does not fit.")
 
     def prompt(self):
         if not self.picks:
-            return "click a point, then the line or arc whose middle it goes to."
+            return tr("click a point, then the line or arc whose middle it goes to.")
         if self.picks[0][1] != 0:
-            return "click the line or arc whose middle the point goes to."
-        return "click the point to put at its middle."
+            return tr("click the line or arc whose middle the point goes to.")
+        return tr("click the point to put at its middle.")
 
     def fits(self, picks, item):
         kind = self.kind_of(item)
@@ -1113,18 +1142,19 @@ class Midpoint(PickConstraint):
         if sketch_arc_middle.held_at(sketch, point, curve) is not None:
             return None  # (so already: _constrain_own says it)
         if not sketch_arc_middle.hold(sketch, point, curve):
-            raise ValueError("the point cannot reach the arc's middle")
+            raise ValueError(tr("the point cannot reach the arc's middle"))
         return None
 
 
 # -- Parallel -------------------------------------------------------------------------------------
 class Parallel(PickConstraint):
-    title = "Parallel"
+    title = tr("Parallel")
     command = "Fission180_SketchParallel"
-    takes = "two lines"
+    works_on = tr("it works on two lines")
+    misfit = tr("Parallel works on two lines: what was selected does not fit.")
 
     def prompt(self):
-        return "click the first line." if not self.picks else "click the line to turn."
+        return tr("click the first line.") if not self.picks else tr("click the line to turn.")
 
     def fits(self, picks, item):
         return item[1] == 0 and self.kind_of(item) in LINE and item not in picks
@@ -1141,12 +1171,13 @@ class Perpendicular(PickConstraint):
     """Two lines at a right angle; a line and a circle or arc: the line through its centre;
     curves that share an end: square to each other there."""
 
-    title = "Perpendicular"
+    title = tr("Perpendicular")
     command = "Fission180_SketchPerpendicular"
-    takes = "two lines, or a line and a curve"
+    works_on = tr("it works on two lines, or a line and a curve")
+    misfit = tr("Perpendicular works on two lines, or a line and a curve: what was selected does not fit.")
 
     def prompt(self):
-        return "click the first line or curve." if not self.picks else "click the other one."
+        return tr("click the first line or curve.") if not self.picks else tr("click the other one.")
 
     def fits(self, picks, item):
         if item[1] != 0 or item in picks:
@@ -1180,8 +1211,8 @@ class Perpendicular(PickConstraint):
             forms.append([_con("Perpendicular", a, b)])
         if not forms:
             raise ValueError(
-                "%s and %s must share an end point to be perpendicular there: join them "
-                "first (Coincident)." % (_name(sketch, picks[0]), _name(sketch, picks[1]))
+                tr("{curve} and {other} must share an end point to be perpendicular there: join them "
+                "first (Coincident).", curve=_name(sketch, picks[0]), other=_name(sketch, picks[1]))
             )
         return forms
 
@@ -1192,15 +1223,16 @@ class HorizontalVertical(PickConstraint):
     vertical, whichever is closest to how they are (Autodesk help). For two points, when the
     closest cannot be (it conflicts) and the other fits, the other is made and said."""
 
-    title = "Horizontal/Vertical"
+    title = tr("Horizontal/Vertical")
     command = "Fission180_SketchHorizontalVertical"
     points_ok = True
-    takes = "a line, or two points"
+    works_on = tr("it works on a line, or two points")
+    misfit = tr("Horizontal/Vertical works on a line, or two points: what was selected does not fit.")
 
     def prompt(self):
         if not self.picks:
-            return "click a line, or a point and then a second point."
-        return "click the point to line up with it."
+            return tr("click a line, or a point and then a second point.")
+        return tr("click the point to line up with it.")
 
     def fits(self, picks, item):
         if item in picks:
@@ -1212,11 +1244,11 @@ class HorizontalVertical(PickConstraint):
 
     def why_not(self, picks, item):
         if item is not None and not picks and item[0] in (-1, -2) and item[1] == 0:
-            return "the axes are horizontal and vertical already. Click a line or a point."
+            return tr("the axes are horizontal and vertical already. Click a line or a point.")
         if item is not None and picks and item[1] == 0:
-            return "a point is picked: click the second point to line up with it."
+            return tr("a point is picked: click the second point to line up with it.")
         if item is not None and item[1] == 0 and item[0] < -2:
-            return "a projected line follows the part and cannot be turned. Click a sketch line."
+            return tr("a projected line follows the part and cannot be turned. Click a sketch line.")
         return PickConstraint.why_not(self, picks, item)
 
     def complete(self, picks):
@@ -1246,7 +1278,9 @@ class HorizontalVertical(PickConstraint):
         sketch = self.sketch
         if len(picks) == 2:
             if self._fixed(picks[0]) and self._fixed(picks[1]):
-                return Outcome(False, "%s: %s." % (self.title, BOTH_FIXED))
+                return Outcome(
+                    False, tfmt("{tool}: {message}.", tool=self.title, message=BOTH_FIXED)
+                )
             if picks[0][0] == picks[1][0] and picks[0][0] >= 0:
                 kind = draw._type_of(sketch, picks[0][0])
                 if kind in LINE:
@@ -1254,38 +1288,52 @@ class HorizontalVertical(PickConstraint):
         dx, dy = self._delta(picks)
         name = core.hv_choice(dx, dy)
         # (a refusal says which of the two it was: "Vertical: not added, it conflicts...")
-        outcome = add_forms(sketch, name, [[self._constraint(name, picks)]])
+        outcome = add_forms(sketch, explain_core.FUSION_NAMES[name], [[self._constraint(name, picks)]])
         if outcome.ok or len(picks) != 2 or outcome.kind != "conflict":
             return outcome
         other = core.other_hv(name)
-        second = add_forms(sketch, other, [[self._constraint(other, picks)]])
+        second = add_forms(sketch, explain_core.FUSION_NAMES[other], [[self._constraint(other, picks)]])
         if not second.ok:
             return outcome
         culprits, _count = explain.words(sketch, outcome.culprits)
-        why = (" (it conflicts with %s)" % culprits) if culprits else ""
-        second.note = (
-            "Horizontal/Vertical: the points are nearer to %s, but that does not fit%s: "
-            "made %s instead. Undo if that is not what you want."
-            % (name.lower(), why, other.lower())
-        )
+        if culprits and name == "Horizontal":
+            second.note = tr(
+                "Horizontal/Vertical: the points are nearer to horizontal, but that does not fit (it conflicts "
+                "with {culprits}): made vertical instead. Undo if that is not what you want.",
+                culprits=culprits,
+            )
+        elif culprits:
+            second.note = tr(
+                "Horizontal/Vertical: the points are nearer to vertical, but that does not fit (it conflicts "
+                "with {culprits}): made horizontal instead. Undo if that is not what you want.",
+                culprits=culprits,
+            )
+        elif name == "Horizontal":
+            second.note = tr(
+                "Horizontal/Vertical: the points are nearer to horizontal, but that does not fit: made "
+                "vertical instead. Undo if that is not what you want."
+            )
+        else:
+            second.note = tr(
+                "Horizontal/Vertical: the points are nearer to vertical, but that does not fit: made "
+                "horizontal instead. Undo if that is not what you want."
+            )
         return second
 
 
 # -- Tangent --------------------------------------------------------------------------------------
-SPLINE_NOTE = (
-    "Tangent: a spline can only be made tangent at one of its ends (FreeCAD's sketch solver "
-    "has no tangency along a spline): its nearest end was joined to %s and made tangent there."
-)
-
-
 class Tangent(PickConstraint):
-    title = "Tangent"
+    title = tr("Tangent")
     command = "Fission180_SketchTangent"
     replace_first = True  # joined ends: the end-to-end tangency takes the join's place
-    takes = "two curves (at least one of them a circle, arc, ellipse or spline)"
+    works_on = tr("it works on two curves (at least one of them a circle, arc, ellipse or spline)")
+    misfit = tr(
+        "Tangent works on two curves (at least one of them a circle, arc, ellipse or spline): "
+        "what was selected does not fit."
+    )
 
     def prompt(self):
-        return "click the first curve." if not self.picks else "click the curve to touch it."
+        return tr("click the first curve.") if not self.picks else tr("click the curve to touch it.")
 
     def fits(self, picks, item):
         if item[1] != 0 or item in picks:
@@ -1301,8 +1349,8 @@ class Tangent(PickConstraint):
         if item is not None and picks and item[1] == 0 and self.kind_of(item) in LINE:
             if self.kind_of(picks[0]) in LINE:
                 return (
-                    "two lines cannot be tangent (Collinear puts them on one line). Click a "
-                    "circle, arc or spline."
+                    tr("two lines cannot be tangent (Collinear puts them on one line). Click a "
+                    "circle, arc or spline.")
                 )
         return PickConstraint.why_not(self, picks, item)
 
@@ -1336,7 +1384,7 @@ class Tangent(PickConstraint):
             return [_con("Tangent", spline, near[0], other, near[1])], near[2] > TOUCH
         if on is not None:
             return [_con("Tangent", spline, on[0], other)], on[1] > TOUCH
-        raise ValueError("that spline has no end to make tangent.")
+        raise ValueError(tr("that spline has no end to make tangent."))
 
     def forms(self, picks):
         sketch = self.sketch
@@ -1368,19 +1416,26 @@ class Tangent(PickConstraint):
 
     def note(self, picks):
         joined = getattr(self, "_joined", None)
-        return (SPLINE_NOTE % joined) if joined else None
+        if not joined:
+            return None
+        return tr(
+            "Tangent: a spline can only be made tangent at one of its ends (FreeCAD's sketch solver "
+            "has no tangency along a spline): its nearest end was joined to {curve} and made tangent there.",
+            curve=joined,
+        )
 
 
 # -- Equal ----------------------------------------------------------------------------------------
 class Equal(PickConstraint):
-    title = "Equal"
+    title = tr("Equal")
     command = "Fission180_SketchEqual"
-    takes = "two lines, or two circles or arcs"
+    works_on = tr("it works on two lines, or two circles or arcs")
+    misfit = tr("Equal works on two lines, or two circles or arcs: what was selected does not fit.")
 
     def prompt(self):
         if not self.picks:
-            return "click a line, circle or arc."
-        return "click the one to make the same size."
+            return tr("click a line, circle or arc.")
+        return tr("click the one to make the same size.")
 
     def _class(self, item):
         if item[1] != 0:
@@ -1402,9 +1457,9 @@ class Equal(PickConstraint):
 
     def why_not(self, picks, item):
         if item is not None and picks and self._class(item) not in (None, self._class(picks[0])):
-            return "a line and a circle have no size to share: click another %s." % (
-                "line" if self._class(picks[0]) == "line" else "circle or arc"
-            )
+            if self._class(picks[0]) == "line":
+                return tr("a line and a circle have no size to share: click another line.")
+            return tr("a line and a circle have no size to share: click another circle or arc.")
         return PickConstraint.why_not(self, picks, item)
 
     def plan(self, selection):
@@ -1424,18 +1479,22 @@ class Symmetry(PickConstraint):
     Two points, two lines, two circles or two arcs. (FreeCAD's own tool knows only two
     points; two points about a third point still works here.)"""
 
-    title = "Symmetry"
+    title = tr("Symmetry")
     command = "Fission180_SketchSymmetry"
     needs = 3
     points_ok = True
-    takes = "two points, two lines, two circles or two arcs, then the line to mirror about"
+    works_on = tr("it works on two points, two lines, two circles or two arcs, then the line to mirror about")
+    misfit = tr(
+        "Symmetry works on two points, two lines, two circles or two arcs, then the line to mirror about: "
+        "what was selected does not fit."
+    )
 
     def prompt(self):
         if not self.picks:
-            return "click the first point, line, circle or arc."
+            return tr("click the first point, line, circle or arc.")
         if len(self.picks) == 1:
-            return "click the one that mirrors it."
-        return "click the line to mirror about."
+            return tr("click the one that mirrors it.")
+        return tr("click the line to mirror about.")
 
     def _class(self, item):
         if item[1] != 0:
@@ -1473,11 +1532,12 @@ class Symmetry(PickConstraint):
                 self._class(picks[0]),
             )
         ):
-            return "the second must be the same kind of thing as the first (%s)." % _kind_word(
-                self.kind_of(picks[0])
+            return tr(
+                "the second must be the same kind of thing as the first ({kind}).",
+                kind=_kind_word(self.kind_of(picks[0])),
             )
         if item is not None and len(picks) == 2 and self._class(item) != "line":
-            return "click the LINE to mirror about (a construction line or an axis)."
+            return tr("click the LINE to mirror about (a construction line or an axis).")
         return PickConstraint.why_not(self, picks, item)
 
     def plan(self, selection):
@@ -1519,12 +1579,12 @@ class Symmetry(PickConstraint):
                 # other one could only come to lie on it
                 if item[0] == m or (item == (-1, 1) and m in (-1, -2)):
                     raise ValueError(
-                        "%s lies on the line to mirror about, so it is its own mirror image. To "
-                        "make two points meet use Coincident." % _name(sketch, item)
+                        tr("{point} lies on the line to mirror about, so it is its own mirror image. To "
+                        "make two points meet use Coincident.", point=_name(sketch, item))
                     )
             return [[_con("Symmetric", a[0], a[1], b[0], b[1], m)]]
         if m in (a[0], b[0]):
-            raise ValueError("the line to mirror about cannot be one of the two mirrored.")
+            raise ValueError(tr("the line to mirror about cannot be one of the two mirrored."))
         origin, direction = _line_frame(sketch, m)
         ga, gb = a[0], b[0]
         if cls == "line":
@@ -1590,8 +1650,8 @@ class Symmetry(PickConstraint):
                 # one of them cannot leave the mirror line (fixed there, say): both on one
                 # spot, which the solver calls conflicting at the next solve
                 text = (
-                    "%s: not added, both points would come to lie on one spot of the line to "
-                    "mirror about. To make two points meet use Coincident." % self.title
+                    tr("{title}: not added, both points would come to lie on one spot of the line to "
+                    "mirror about. To make two points meet use Coincident.", title=self.title)
                 )
                 raise TakeBack(Outcome(False, text, kind="conflict"))
         return outcome
@@ -1636,21 +1696,22 @@ class Fix(PickConstraint):
     FreeCAD's Block for a curve, its Lock (a horizontal and a vertical distance from the
     origin) for a point."""
 
-    title = "Fix/Unfix"
+    title = tr("Fix/Unfix")
     command = "Fission180_SketchFix"
     needs = 1
     points_ok = True
-    takes = "curves and points of this sketch"
+    works_on = tr("it works on curves and points of this sketch")
+    misfit = tr("Fix/Unfix works on curves and points of this sketch: what was selected does not fit.")
 
     def prompt(self):
-        return "click a curve or point to fix it where it is (a fixed one: to free it)."
+        return tr("click a curve or point to fix it where it is (a fixed one: to free it).")
 
     def fits(self, picks, item):
         return item[0] >= 0
 
     def why_not(self, picks, item):
         if item is not None and item[0] < 0:
-            return "the axes, the origin and projected geometry are always fixed."
+            return tr("the axes, the origin and projected geometry are always fixed.")
         return PickConstraint.why_not(self, picks, item)
 
     def item_at(self, snap):
@@ -1700,13 +1761,13 @@ class Fix(PickConstraint):
     def _fix(self, item):
         sketch = self.sketch
         if item[1] == 0:
-            return add_forms(sketch, "Fix", [[_con("Block", item[0])]])
+            return add_forms(sketch, tr("Fix", about="constraint"), [[_con("Block", item[0])]])
         p = point_of(sketch, item)
         across = _con("DistanceX", -1, 1, item[0], item[1], p[0])
         up = _con("DistanceY", -1, 1, item[0], item[1], p[1])
         # one way may be held already (the next corner of a rectangle, level with a fixed
         # one): the other way alone fixes the point
-        return add_forms(sketch, "Fix", [[across, up], [across], [up]])
+        return add_forms(sketch, tr("Fix", about="constraint"), [[across, up], [across], [up]])
 
     def _unfix(self, item):
         sketch = self.sketch
@@ -1726,8 +1787,15 @@ class Fix(PickConstraint):
         if action == "unfix":
             for item in items:
                 self._unfix(item)
-            what = _name(sketch, items[0]) if len(items) == 1 else "%d things" % len(items)
-            return Outcome(True, note="Fix/Unfix: %s freed (no longer fixed)." % what)
+            if len(items) == 1:
+                what = _name(sketch, items[0])
+                return Outcome(True, note=tr("Fix/Unfix: {curve} freed (no longer fixed).", curve=what))
+            note = trn(
+                "Fix/Unfix: {n} thing freed (no longer fixed).",
+                "Fix/Unfix: {n} things freed (no longer fixed).",
+                len(items),
+            )
+            return Outcome(True, note=note)
         fixed, refused = 0, None
         for item in items:
             outcome = self._fix(item)
@@ -1735,44 +1803,61 @@ class Fix(PickConstraint):
                 fixed += 1
             elif refused is None:
                 refused = outcome
-                refused.text = "Fix/Unfix: %s cannot be fixed: %s" % (
-                    _name(sketch, item),
-                    outcome.text.split(": ", 1)[-1],
+                refused.text = tr(
+                    "Fix/Unfix: {curve} cannot be fixed: {reason}",
+                    curve=_name(sketch, item),
+                    reason=explain_core.on_both(outcome.text, lambda t: t.split(": ", 1)[-1]),
                 )
         if not fixed:
             return refused
         already = len(picks) - len(items)
         note = ""
         if refused is not None:
-            note = "%s (%d fixed.)" % (refused.text, fixed)
+            note = tjoin(" ", [refused.text, trn("({n} fixed.)", "({n} fixed.)", fixed)])
         elif already:
-            note = "Fix/Unfix: %d fixed (%d %s fixed already)." % (
-                fixed,
+            note = trn(
+                "Fix/Unfix: {fixed} fixed ({n} was fixed already).",
+                "Fix/Unfix: {fixed} fixed ({n} were fixed already).",
                 already,
-                "was" if already == 1 else "were",
+                fixed=fixed,
             )
         return Outcome(True, note=note, culprits=refused.culprits if refused else ())
 
 
 # -- Curvature ------------------------------------------------------------------------------------
-G2_NOTE = (
-    "Curvature: FreeCAD's sketch solver has no curvature (G2) constraint for a spline and "
-    "%s, so the two are made tangent (G1). A spline and a line join with matching curvature."
-)
+G2_NOTES = {
+    "line": tr(
+        "Curvature: FreeCAD's sketch solver has no curvature (G2) constraint for a spline and a line (a "
+        "spline of three control points cannot flatten at its end), so the two are made tangent (G1). A "
+        "spline and a line join with matching curvature."
+    ),
+    "arc": tr(
+        "Curvature: FreeCAD's sketch solver has no curvature (G2) constraint for a spline and an arc, so "
+        "the two are made tangent (G1). A spline and a line join with matching curvature."
+    ),
+    "spline": tr(
+        "Curvature: FreeCAD's sketch solver has no curvature (G2) constraint for a spline and another "
+        "spline, so the two are made tangent (G1). A spline and a line join with matching curvature."
+    ),
+}
 
 
 class Curvature(PickConstraint):
-    title = "Curvature"
+    title = tr("Curvature")
     command = "Fission180_SketchCurvature"
-    takes = "a spline and the line, arc or spline it joins"
+    works_on = tr("it works on a spline and the line, arc or spline it joins")
+    misfit = tr(
+        "Curvature works on a spline and the line, arc or spline it joins: "
+        "what was selected does not fit."
+    )
 
     def prompt(self):
         if not self.picks:
-            return "click a spline, then the curve it joins."
+            return tr("click a spline, then the curve it joins.")
         return (
-            "click the curve joined to it."
+            tr("click the curve joined to it.")
             if self.kind_of(self.picks[0]) in SPLINE
-            else ("click the spline joined to it.")
+            else (tr("click the spline joined to it."))
         )
 
     def fits(self, picks, item):
@@ -1799,14 +1884,12 @@ class Curvature(PickConstraint):
             # (G2 with a line): the third pole on the line too
             pole = _pole_circle(sketch, spline, 2 if s_pos == 1 else -3)
             if pole is None:
-                raise ValueError("the spline's control points are not shown")
+                raise ValueError(tr("the spline's control points are not shown"))
             sketch.addConstraint(_con("PointOnObject", pole, 3, other))
             return None
         if kind in LINE:
-            what = "a line (a spline of three control points cannot flatten at its end)"
-        else:
-            what = "an arc" if kind == "Part::GeomArcOfCircle" else "another spline"
-        return G2_NOTE % what
+            return G2_NOTES["line"]
+        return G2_NOTES["arc" if kind == "Part::GeomArcOfCircle" else "spline"]
 
 
 def _pole_circle(sketch, spline, index):

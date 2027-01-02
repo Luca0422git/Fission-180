@@ -1,0 +1,4369 @@
+# Fission 180 in Chinese (Simplified) (简体中文): assembly.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: zh-CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/align.py
+#: fission180/modify_common.py
+#: fission180/revolve.py
+#: fission180/split_ui.py
+msgid "Edge of {name}"
+msgstr "“{name}”的边"
+
+#: fission180/align.py
+#: fission180/modify_common.py
+#: fission180/revolve.py
+#: fission180/split_ui.py
+msgid "Face of {name}"
+msgstr "“{name}”的面"
+
+#: fission180/align.py
+msgid "Pick Bodies or Components."
+msgstr "选择“实体”或“零部件”。"
+
+#: fission180/align.py
+msgid "Select the From geometry: a corner, an edge, a face or a plane of what moves."
+msgstr "选择“起始”几何：移动对象的角点、边、面或平面。"
+
+#: fission180/align.py
+msgid "Select the To geometry it goes to."
+msgstr "选择要对齐到的“目标”几何。"
+
+#: fission180/align.py
+msgid "The From geometry must be on a body (or, with Components, inside a component)."
+msgstr "“起始”几何必须位于实体上（选择“零部件”时，必须位于零部件内）。"
+
+#: fission180/align.py
+msgid "The To geometry is on what moves. Pick it on another body or a plane."
+msgstr "“目标”几何位于移动的对象上。请在其他实体或平面上选择。"
+
+#: fission180/align.py
+#: fission180/move.py
+msgid "There is nothing before this step to move."
+msgstr "此步骤之前没有可移动的内容。"
+
+#: fission180/align.py
+#: fission180/modify_common.py
+#: fission180/split_ui.py
+msgid "Vertex of {name}"
+msgstr "“{name}”的顶点"
+
+#: fission180/align.py
+#: fission180/move.py
+msgid "{body} has nothing to move yet."
+msgstr "“{body}”尚无可移动的内容。"
+
+#: fission180/align_core.py
+msgid "a direction of no length"
+msgstr "长度为零的方向"
+
+#: fission180/align_core.py
+msgid "flipped"
+msgstr "已翻转"
+
+#: fission180/align_core.py
+msgid "turned {angle} degrees"
+msgstr "已旋转 {angle} 度"
+
+#: fission180/align_ui.py
+#: fission180/drawing_arrange_ui.py
+#: fission180/electronics_pcb_editor.py
+#: fission180/electronics_sch_ui.py
+msgid "Align"
+msgstr "对齐"
+
+#: fission180/align_ui.py
+#: fission180/animation_panels.py
+#: fission180/coil_ui.py
+#: fission180/configurations_more.py
+msgid "Angle"
+msgstr "角度"
+
+#: fission180/align_ui.py
+#: fission180/browser_core.py
+#: fission180/derive_core.py
+#: fission180/export_ui.py
+msgid "Bodies"
+msgstr "实体"
+
+#: fission180/align_ui.py
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/derive_core.py
+msgid "Components"
+msgstr "零部件"
+
+#: fission180/align_ui.py
+msgid "Edit Align"
+msgstr "编辑对齐"
+
+#: fission180/align_ui.py
+#: fission180/extrude_ui.py
+#: fission180/fillet_ui.py
+#: fission180/form_modify.py
+msgid "Flip"
+msgstr "翻转"
+
+#: fission180/align_ui.py
+msgid "From"
+msgstr "起始"
+
+#: fission180/align_ui.py
+msgid "Move a body or component so that a face, edge or point of it goes onto another (Flip turns it over, Angle turns it 90 degrees)"
+msgstr "移动实体或零部件，使其面、边或点与另一个对象对齐（“翻转”将其翻面，“角度”将其旋转 90 度）"
+
+#: fission180/align_ui.py
+#: fission180/move_ui.py
+#: fission180/pattern_ui.py
+#: fission180/remove_ui.py
+msgid "Objects"
+msgstr "对象"
+
+#: fission180/align_ui.py
+msgid "Pick a corner, an edge, a face or a plane of what moves."
+msgstr "选择移动对象的角点、边、面或平面。"
+
+#: fission180/align_ui.py
+msgid "Pick a corner, an edge, a face, a plane or an axis."
+msgstr "选择角点、边、面、平面或轴。"
+
+#: fission180/align_ui.py
+msgid "Pick the From and the To geometry."
+msgstr "选择“起始”几何和“目标”几何。"
+
+#: fission180/align_ui.py
+#: fission180/appearance_map_ui.py
+#: fission180/bodies_panel.py
+#: fission180/bodypick.py
+msgid "Select"
+msgstr "选择"
+
+#: fission180/align_ui.py
+msgid "That is not on a body in a component."
+msgstr "该对象不在零部件内的实体上。"
+
+#: fission180/align_ui.py
+msgid "That is not on a body."
+msgstr "该对象不在实体上。"
+
+#: fission180/align_ui.py
+msgid "That is on what moves. Pick the geometry it goes to."
+msgstr "该几何位于移动的对象上。请选择要对齐到的几何。"
+
+#: fission180/align_ui.py
+msgid "To"
+msgstr "目标"
+
+#: fission180/align_ui.py
+msgid "Turn the result 90 degrees about the To geometry"
+msgstr "将结果绕“目标”几何旋转 90 度"
+
+#: fission180/align_ui.py
+msgid "Turn the result over (180 degrees)"
+msgstr "翻转结果（180 度）"
+
+#: fission180/animation.py
+msgid "Already home: the storyboard has not moved that here."
+msgstr "已在初始位置：该故事板此时尚未移动它。"
+
+#: fission180/animation.py
+msgid "An animation moves components (as in Fusion), and this design has no components, only one body. Create Components from Bodies puts each body in a component of its own, where it is: one step in the design's timeline (in Design, Undo takes it back)."
+msgid_plural "An animation moves components (as in Fusion), and this design has no components, only {n} bodies. Create Components from Bodies puts each body in a component of its own, where it is: one step in the design's timeline (in Design, Undo takes it back)."
+msgstr[0] "动画移动的是零部件（与 Fusion 相同），而此设计没有零部件，只有 {n} 个实体。“从实体创建零部件”会将每个实体原位放入各自的零部件：在设计的时间轴中为一个步骤（可在“设计”中使用“撤销”撤回）。"
+
+#: fission180/animation.py
+msgid "An animation moves components, and this design has none (and no bodies to make them from). Model something in Design first."
+msgstr "动画移动的是零部件，而此设计没有零部件（也没有可用于创建零部件的实体）。请先在“设计”中建模。"
+
+#: fission180/animation.py
+#: fission180/animation_panels.py
+msgid "Auto Explode"
+msgstr "自动爆炸"
+
+#: fission180/animation.py
+msgid "Copy a storyboard first."
+msgstr "请先复制故事板。"
+
+#: fission180/animation.py
+msgid "Copy actions of the timeline first."
+msgstr "请先复制时间轴中的动作。"
+
+#: fission180/animation.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Create Callout"
+msgstr "创建说明框"
+
+#: fission180/animation.py
+msgid "Delete Storyboard"
+msgstr "删除故事板"
+
+#: fission180/animation.py
+msgid "Duplicate Storyboard"
+msgstr "制作故事板副本"
+
+#: fission180/animation.py
+msgid "It would not move at all: give it a distance, or delete the action (Del in the timeline)."
+msgstr "它完全不会移动：请为其指定距离，或删除该动作（在时间轴中按 Del）。"
+
+#: fission180/animation.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Manual Explode"
+msgstr "手动爆炸"
+
+#: fission180/animation.py
+msgid "Move Storyboard"
+msgstr "移动故事板"
+
+#: fission180/animation.py
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "New Storyboard"
+msgstr "新建故事板"
+
+#: fission180/animation.py
+msgid "Nothing to explode here: the components sit on top of each other or there is only one."
+msgstr "此处没有可爆炸的内容：零部件彼此重叠，或只有一个零部件。"
+
+#: fission180/animation.py
+msgid "Only a move or a turn of a component has a distance or an angle."
+msgstr "只有零部件的移动或旋转才有距离或角度。"
+
+#: fission180/animation.py
+#: fission180/animation_ui.py
+#: fission180/generative.py
+#: fission180/manufacture.py
+msgid "Open a design first."
+msgstr "请先打开一个设计。"
+
+#: fission180/animation.py
+#: fission180/animation_browser.py
+msgid "Paste Actions"
+msgstr "粘贴动作"
+
+#: fission180/animation.py
+msgid "Paste Storyboard"
+msgstr "粘贴故事板"
+
+#: fission180/animation.py
+msgid "Pick a component and its axis, and a distance above 0."
+msgstr "选择零部件及其轴，以及大于 0 的距离。"
+
+#: fission180/animation.py
+msgid "Pick the axis {component} explodes along."
+msgstr "选择零部件“{component}”的爆炸轴。"
+
+#: fission180/animation.py
+msgid "Pick the components to send home first."
+msgstr "请先选择要恢复初始位置的零部件。"
+
+#: fission180/animation.py
+msgid "Pick the components to show or hide first."
+msgstr "请先选择要显示或隐藏的零部件。"
+
+#: fission180/animation.py
+msgid "Pick the components to transform first."
+msgstr "请先选择要变换的零部件。"
+
+#: fission180/animation.py
+#: fission180/animation_timeline_ui.py
+msgid "Rename Storyboard"
+msgstr "重命名故事板"
+
+#: fission180/animation.py
+#: fission180/animation_browser.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Restore Home"
+msgstr "恢复初始位置"
+
+#: fission180/animation.py
+msgid "Reverse Storyboard"
+msgstr "反转故事板"
+
+#: fission180/animation.py
+msgid "The components of the copied actions are not in the design any more."
+msgstr "所复制动作的零部件已不在设计中。"
+
+#: fission180/animation.py
+msgid "There is nothing to explode: pick a component that holds parts."
+msgstr "没有可爆炸的内容：请选择包含零件的零部件。"
+
+#: fission180/animation.py
+msgid "This design has no storyboard named \"{name}\"."
+msgstr "此设计没有名为“{name}”的故事板。"
+
+#: fission180/animation.py
+msgid "What was copied is of another design: its components are not in this one."
+msgstr "复制的内容来自其他设计：其零部件不在此设计中。"
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/components_ui.py
+#: fission180/configurations_ui.py
+msgid "Activate"
+msgstr "激活"
+
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Auto Explode: All Levels"
+msgstr "自动爆炸：所有层级"
+
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Auto Explode: One Level"
+msgstr "自动爆炸：一个层级"
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/generative_browser.py
+#: fission180/manufacture_core.py
+msgid "Click to change the units of this design"
+msgstr "单击可更改此设计的单位"
+
+#: fission180/animation_browser.py
+msgid "Click to select; the eye shows or hides it at the playhead, in this storyboard only (the design keeps its own eye)"
+msgstr "单击可选择；眼睛图标在播放头处显示或隐藏它，仅限此故事板（设计有自己的眼睛图标）"
+
+#: fission180/animation_browser.py
+#: fission180/render_panels.py
+msgid "Configurations"
+msgstr "配置"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/appearance_ui.py
+#: fission180/browser_core.py
+msgid "Delete"
+msgstr "删除"
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/drawing_settings_ui.py
+#: fission180/generative_browser.py
+msgid "Document Settings"
+msgstr "文档设置"
+
+#: fission180/animation_browser.py
+msgid "Double-click to make the design this configuration: each has its own storyboards"
+msgstr "双击可使设计采用此配置：每个配置都有自己的故事板"
+
+#: fission180/animation_browser.py
+msgid "Double-click to show this storyboard"
+msgstr "双击可显示此故事板"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/appearance_ui.py
+#: fission180/configurations_ui.py
+msgid "Duplicate"
+msgstr "制作副本"
+
+#: fission180/animation_browser.py
+msgid "Hidden in the design: this storyboard starts with it hidden"
+msgstr "在设计中已隐藏：此故事板开始时它处于隐藏状态"
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/generative_browser.py
+#: fission180/manufacture_core.py
+msgid "Named Views"
+msgstr "命名视图"
+
+#: fission180/animation_browser.py
+msgid "Not drawn now: it is inside {component}, hidden at the playhead"
+msgstr "当前不显示：它位于零部件“{component}”内，该零部件在播放头处已隐藏"
+
+#: fission180/animation_browser.py
+msgid "Nothing of the design is deleted from the Animation workspace: go back to Design for that. (A storyboard's row or an action's bar can be deleted.)"
+msgstr "在“动画”工作空间中不能删除设计的任何内容：请返回“设计”进行删除。（可以删除故事板的行或动作的条。）"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/browser_core.py
+#: fission180/clipboard_ui.py
+msgid "Paste"
+msgstr "粘贴"
+
+#: fission180/animation_browser.py
+msgid "Paste Actions Reversed"
+msgstr "反转粘贴动作"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/appearance_ui.py
+#: fission180/browser_core.py
+msgid "Rename"
+msgstr "重命名"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+msgid "Reverse"
+msgstr "反转"
+
+#: fission180/animation_browser.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_setup_core.py
+msgid "Show/Hide"
+msgstr "显示/隐藏"
+
+#: fission180/animation_browser.py
+msgid "Storyboards"
+msgstr "故事板"
+
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Transform Components"
+msgstr "变换零部件"
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/generative_browser.py
+#: fission180/manufacture_core.py
+msgid "Units: {units}"
+msgstr "单位：{units}"
+
+#: fission180/animation_core.py
+#: fission180/animation_panels.py
+msgid "A storyboard needs a name."
+msgstr "故事板需要名称。"
+
+#: fission180/animation_core.py
+msgid "A trail line can be made longer, not shorter than the move."
+msgstr "轨迹线可以加长，但不能短于移动距离。"
+
+#: fission180/animation_core.py
+msgid "Actions of one component can be pasted onto another; these are of several (or of none)."
+msgstr "一个零部件的动作可以粘贴到另一个零部件上；这些动作属于多个零部件（或不属于任何零部件）。"
+
+#: fission180/animation_core.py
+msgid "An action cannot end before it starts."
+msgstr "动作的结束不能早于开始。"
+
+#: fission180/animation_core.py
+msgid "An action cannot start before 0 seconds."
+msgstr "动作不能在 0 秒之前开始。"
+
+#: fission180/animation_core.py
+msgid "Callout"
+msgstr "说明框"
+
+#: fission180/animation_core.py
+msgid "Click the actions to copy in the timeline first."
+msgstr "请先在时间轴中单击要复制的动作。"
+
+#: fission180/animation_core.py
+#: fission180/browser_ui.py
+#: fission180/drawing_dims_core.py
+#: fission180/electronics_sch_ui.py
+msgid "Hide"
+msgstr "隐藏"
+
+#: fission180/animation_core.py
+#: fission180/drawing_sketch_ui.py
+#: fission180/drawing_tools_ui.py
+#: fission180/electronics_library_tools.py
+msgid "Move"
+msgstr "移动"
+
+#: fission180/animation_core.py
+msgid "Only a move or a turn has a trail line."
+msgstr "只有移动或旋转才有轨迹线。"
+
+#: fission180/animation_core.py
+#: fission180/drawing_tools_ui.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+msgid "Rotate"
+msgstr "旋转"
+
+#: fission180/animation_core.py
+#: fission180/browser_ui.py
+#: fission180/drawing_dims_core.py
+#: fission180/electronics_board3d_ui.py
+msgid "Show"
+msgstr "显示"
+
+#: fission180/animation_core.py
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "That action is gone."
+msgstr "该动作已不存在。"
+
+#: fission180/animation_core.py
+msgid "There is already a storyboard named \"{name}\"."
+msgstr "已有名为“{name}”的故事板。"
+
+#: fission180/animation_core.py
+msgid "Transform"
+msgstr "变换"
+
+#: fission180/animation_core.py
+#: fission180/animation_panels.py
+msgid "Type the callout's text first."
+msgstr "请先输入说明框的文本。"
+
+#: fission180/animation_core.py
+#: fission180/animation_timeline_ui.py
+#: fission180/animation_ui.py
+msgctxt "noun: how the model is looked at"
+msgid "View"
+msgstr "视图"
+
+#: fission180/animation_core.py
+msgid "{action} needs at least {seconds} s: make the end later."
+msgstr "“{action}”至少需要 {seconds} 秒：请将结束时间延后。"
+
+#: fission180/animation_panels.py
+msgid "A storyboard is one animation. A design can have several: each has its own tab under the timeline."
+msgstr "一个故事板就是一段动画。一个设计可以有多个故事板：每个故事板在时间轴下方都有自己的选项卡。"
+
+#: fission180/animation_panels.py
+msgid "Action"
+msgstr "动作"
+
+#: fission180/animation_panels.py
+msgid "Action: {start} to the end."
+msgstr "动作：{start} 到结尾。"
+
+#: fission180/animation_panels.py
+msgid "Action: {start} to {end}."
+msgstr "动作：{start} 到 {end}。"
+
+#: fission180/animation_panels.py
+msgid "All Storyboards"
+msgstr "所有故事板"
+
+#: fission180/animation_panels.py
+#: fission180/appearance_map_ui.py
+#: fission180/form_entries.py
+#: fission180/form_modify.py
+msgid "Axis"
+msgstr "轴"
+
+#: fission180/animation_panels.py
+#: fission180/configurations_ui.py
+#: fission180/drawing_ui.py
+#: fission180/electronics_fab_ui.py
+msgid "Browse..."
+msgstr "浏览..."
+
+#: fission180/animation_panels.py
+msgid "Callout \"{text}\" added."
+msgstr "已添加说明框“{text}”。"
+
+#: fission180/animation_panels.py
+msgid "Clean"
+msgstr "全新"
+
+#: fission180/animation_panels.py
+msgid "Clean: the components where the design has them. Start from end of previous: where the storyboard shown now leaves them."
+msgstr "全新：零部件位于设计中的位置。从上一个的结尾开始：零部件位于当前显示的故事板结束时的位置。"
+
+#: fission180/animation_panels.py
+msgid "Click a component, then the axis it goes along (an arrow on it, or the Axis list). Repeat for each component."
+msgstr "单击一个零部件，然后单击其移动所沿的轴（其上的箭头，或“轴”列表）。对每个零部件重复此操作。"
+
+#: fission180/animation_panels.py
+msgid "Click a point on the model"
+msgstr "单击模型上的一个点"
+
+#: fission180/animation_panels.py
+msgid "Click another point on the model to move the callout there"
+msgstr "单击模型上的另一个点，将说明框移到该处"
+
+#: fission180/animation_panels.py
+msgid "Click the point on the model the callout points to."
+msgstr "单击说明框在模型上指向的点。"
+
+#: fission180/animation_panels.py
+msgid "Click the point on the model the manipulator should stand on."
+msgstr "单击模型上要放置操纵器的点。"
+
+#: fission180/animation_panels.py
+msgid "Click where the callout points to, then type its text. On a component the pin is green and follows it; elsewhere it is red and stays in space. It shows from the playhead (the start) on; drag its bar in the timeline to change that."
+msgstr "单击说明框指向的位置，然后输入文本。位于零部件上时，图钉为绿色并随零部件移动；在其他位置时为红色并停留在空间中。它从播放头处（起点）开始显示；拖动它在时间轴中的条可更改时间。"
+
+#: fission180/animation_panels.py
+msgid "Click where the callout points to, then type its text. On a component the pin is green and follows it; elsewhere it is red and stays in space. It shows from the playhead ({time}) on; drag its bar in the timeline to change that."
+msgstr "单击说明框指向的位置，然后输入文本。位于零部件上时，图钉为绿色并随零部件移动；在其他位置时为红色并停留在空间中。它从播放头处（{time}）开始显示；拖动它在时间轴中的条可更改时间。"
+
+#: fission180/animation_panels.py
+msgid "Current Document Window Size"
+msgstr "当前文档窗口大小"
+
+#: fission180/animation_panels.py
+msgid "Current Storyboard"
+msgstr "当前故事板"
+
+#: fission180/animation_panels.py
+#: fission180/appearance.py
+#: fission180/capture_ui.py
+#: fission180/drawing_annot_ui.py
+msgid "Custom"
+msgstr "自定义"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/construct_ui.py
+#: fission180/drawing.py
+msgid "Distance"
+msgstr "距离"
+
+#: fission180/animation_panels.py
+msgid "Draw the path of each component as a line"
+msgstr "将每个零部件的路径绘制为一条线"
+
+#: fission180/animation_panels.py
+msgid "Draw the path of the components as a line"
+msgstr "将零部件的路径绘制为一条线"
+
+#: fission180/animation_panels.py
+#: fission180/simulation_time_core.py
+#: fission180/simulation_time_settings.py
+msgid "Duration"
+msgstr "时长"
+
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "Edit Action"
+msgstr "编辑动作"
+
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "Edit Start/End"
+msgstr "编辑开始/结束"
+
+#: fission180/animation_panels.py
+msgid "End"
+msgstr "结束"
+
+#: fission180/animation_panels.py
+msgid "Explode"
+msgstr "爆炸"
+
+#: fission180/animation_panels.py
+msgid "Explosion Scale"
+msgstr "爆炸比例"
+
+#: fission180/animation_panels.py
+msgid "File Type"
+msgstr "文件类型"
+
+#: fission180/animation_panels.py
+msgid "Frame Rate"
+msgstr "帧率"
+
+#: fission180/animation_panels.py
+#: fission180/capture_ui.py
+#: fission180/coil_ui.py
+#: fission180/drawing_settings_ui.py
+msgid "Height"
+msgstr "高度"
+
+#: fission180/animation_panels.py
+msgid "How far it turns, about the axis it was given"
+msgstr "绕指定的轴旋转的角度"
+
+#: fission180/animation_panels.py
+msgid "How far the trail line runs on past the component (drag its blue arrow)"
+msgstr "轨迹线超出零部件的长度（拖动其蓝色箭头）"
+
+#: fission180/animation_panels.py
+msgid "How long it takes: another duration moves the end"
+msgstr "持续的时间：更改时长会移动结束时间"
+
+#: fission180/animation_panels.py
+msgid "In space"
+msgstr "在空间中"
+
+#: fission180/animation_panels.py
+msgid "In space (not on a component)"
+msgstr "在空间中（不在零部件上）"
+
+#: fission180/animation_panels.py
+msgid "In the scratch zone: {name} starts exploded."
+msgstr "在起始区：“{name}”以爆炸状态开始。"
+
+#: fission180/animation_panels.py
+msgid "In the scratch zone: {name} starts with that."
+msgstr "在起始区：“{name}”以此状态开始。"
+
+#: fission180/animation_panels.py
+msgid "Instant"
+msgstr "瞬间"
+
+#: fission180/animation_panels.py
+msgid "Instant: shown or hidden at once. Duration: it fades between Start and End."
+msgstr "瞬间：立即显示或隐藏。时长：在开始和结束之间淡入淡出。"
+
+#: fission180/animation_panels.py
+msgid "Left: closer together. Right: further apart."
+msgstr "向左：更靠近。向右：更分散。"
+
+#: fission180/animation_panels.py
+#: fission180/render_panels.py
+msgid "Lock Aspect Ratio"
+msgstr "锁定宽高比"
+
+#: fission180/animation_panels.py
+msgid "Longer Trail Line"
+msgstr "加长轨迹线"
+
+#: fission180/animation_panels.py
+#: fission180/appearance_edit_ui.py
+#: fission180/components_ui.py
+#: fission180/configurations_series_ui.py
+msgid "Name"
+msgstr "名称"
+
+#: fission180/animation_panels.py
+msgid "Nothing moved yet: drag an arrow or a turn handle, or type a distance or an angle."
+msgstr "尚未移动任何对象：拖动箭头或旋转控制柄，或输入距离或角度。"
+
+#: fission180/animation_panels.py
+msgid "Nothing moves at this scale."
+msgstr "在此比例下没有任何对象移动。"
+
+#: fission180/animation_panels.py
+msgid "Nothing to explode here: there is only one component, or they sit on the same spot. Pick an assembly with several parts, or use Manual Explode."
+msgstr "此处没有可爆炸的内容：只有一个零部件，或各零部件位于同一位置。请选择包含多个零件的装配体，或使用“手动爆炸”。"
+
+#: fission180/animation_panels.py
+msgid "On {component}"
+msgstr "在零部件“{component}”上"
+
+#: fission180/animation_panels.py
+msgid "One-Step Explosion"
+msgstr "一步爆炸"
+
+#: fission180/animation_panels.py
+msgid "One-Step: every component moves at the same time. Sequential: one after another, the outermost first."
+msgstr "一步：所有零部件同时移动。依次：逐个移动，最外侧的先移动。"
+
+#: fission180/animation_panels.py
+msgid "Pick a component first: click it in the view or in the browser."
+msgstr "请先选择零部件：在视图或浏览器中单击它。"
+
+#: fission180/animation_panels.py
+msgid "Pick an axis"
+msgstr "选择一个轴"
+
+#: fission180/animation_panels.py
+msgid "pick its axis"
+msgstr "选择其轴"
+
+#: fission180/animation_panels.py
+msgid "Pick the axis {component} explodes along: click one of its arrows, or choose it in the Axis list."
+msgstr "选择零部件“{component}”的爆炸轴：单击其箭头之一，或在“轴”列表中选择。"
+
+#: fission180/animation_panels.py
+msgid "Pick the components to transform first: click them in the view or in the browser."
+msgstr "请先选择要变换的零部件：在视图或浏览器中单击它们。"
+
+#: fission180/animation_panels.py
+#: fission180/move_ui.py
+msgid "Pivot"
+msgstr "枢轴"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/measure.py
+#: fission180/move_ui.py
+msgid "Point"
+msgstr "点"
+
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Publish Video"
+msgstr "发布视频"
+
+#: fission180/animation_panels.py
+msgid "Recorded on {name} as an action that ends at the playhead ({time})."
+msgstr "已在“{name}”上记录为在播放头（{time}）处结束的动作。"
+
+#: fission180/animation_panels.py
+msgid "Rendering... (Cancel stops it)"
+msgstr "正在渲染...（“取消”可停止）"
+
+#: fission180/animation_panels.py
+#: fission180/qt_words.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+msgid "Save As"
+msgstr "另存为"
+
+#: fission180/animation_panels.py
+msgid "Select components"
+msgstr "选择零部件"
+
+#: fission180/animation_panels.py
+msgid "Sequence"
+msgstr "顺序"
+
+#: fission180/animation_panels.py
+msgid "Sequential Explosion"
+msgstr "依次爆炸"
+
+#: fission180/animation_panels.py
+#: fission180/move_ui.py
+msgid "Set Pivot"
+msgstr "设置枢轴"
+
+#: fission180/animation_panels.py
+msgid "Shown until the storyboard ends"
+msgstr "一直显示到故事板结束"
+
+#: fission180/animation_panels.py
+#: fission180/extrude_ui.py
+#: fission180/simulation_nonlinear_core.py
+#: fission180/simulation_time_core.py
+msgid "Start"
+msgstr "开始"
+
+#: fission180/animation_panels.py
+msgid "Start from end of previous"
+msgstr "从上一个的结尾开始"
+
+#: fission180/animation_panels.py
+msgid "Storyboard Type"
+msgstr "故事板类型"
+
+#: fission180/animation_panels.py
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_sketch_ui.py
+#: fission180/drawing_ui.py
+msgid "Text"
+msgstr "文本"
+
+#: fission180/animation_panels.py
+msgid "That is not in a component: an animation moves components (in Design: right-click the body > Create Components from Bodies)."
+msgstr "该对象不在零部件内：动画移动的是零部件（在“设计”中：右键单击实体并选择“从实体创建零部件”）。"
+
+#: fission180/animation_panels.py
+msgid "The direction the component picked in the list goes (or click one of the six arrows on it in the view)"
+msgstr "列表中所选零部件的移动方向（或在视图中单击其上的六个箭头之一）"
+
+#: fission180/animation_panels.py
+msgid "The distance is 0: type a distance, or move the scale."
+msgstr "距离为 0：请输入距离，或移动比例滑块。"
+
+#: fission180/animation_panels.py
+msgid "The playhead is in the scratch zone: this sets how {name} starts, nothing is recorded as an action."
+msgstr "播放头位于起始区：此操作设置“{name}”的起始状态，不会记录为动作。"
+
+#: fission180/animation_panels.py
+msgid "The video goes on being written; you are told when it is saved."
+msgstr "视频会继续写入；保存完成后会有提示。"
+
+#: fission180/animation_panels.py
+msgid "The video was not saved: {error}"
+msgstr "未保存视频：{error}"
+
+#: fission180/animation_panels.py
+msgid "The whole design"
+msgstr "整个设计"
+
+#: fission180/animation_panels.py
+msgid "Then click a point on the model: the manipulator moves there and turns go about it"
+msgstr "然后单击模型上的一个点：操纵器会移到该处，旋转将绕该点进行"
+
+#: fission180/animation_panels.py
+msgid "There is nothing to publish yet: no storyboard has an action. Move the playhead past 0 and transform or explode a component first."
+msgstr "尚无可发布的内容：所有故事板都没有动作。请将播放头移到 0 之后，并先变换或爆炸一个零部件。"
+
+#: fission180/animation_panels.py
+msgid "To the end"
+msgstr "到结尾"
+
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "Trail Line Visibility"
+msgstr "轨迹线可见性"
+
+#: fission180/animation_panels.py
+msgid "Transition"
+msgstr "过渡"
+
+#: fission180/animation_panels.py
+msgid "Video Resolution"
+msgstr "视频分辨率"
+
+#: fission180/animation_panels.py
+msgid "Video saved: {path}"
+msgstr "已保存视频：{path}"
+
+#: fission180/animation_panels.py
+msgid "Video Scope"
+msgstr "视频范围"
+
+#: fission180/animation_panels.py
+msgid "What the callout says"
+msgstr "说明框的内容"
+
+#: fission180/animation_panels.py
+#: fission180/capture_ui.py
+#: fission180/drawing_templates_ui.py
+#: fission180/electronics_library_panels.py
+msgid "Width"
+msgstr "宽度"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/insert_ui.py
+#: fission180/move_ui.py
+msgid "X Angle"
+msgstr "X 角度"
+
+#: fission180/animation_panels.py
+#: fission180/decal_ui.py
+#: fission180/drawing_tools_ui.py
+#: fission180/insert_ui.py
+msgid "X Distance"
+msgstr "X 距离"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/insert_ui.py
+#: fission180/move_ui.py
+msgid "Y Angle"
+msgstr "Y 角度"
+
+#: fission180/animation_panels.py
+#: fission180/decal_ui.py
+#: fission180/drawing_tools_ui.py
+#: fission180/insert_ui.py
+msgid "Y Distance"
+msgstr "Y 距离"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Z Angle"
+msgstr "Z 角度"
+
+#: fission180/animation_panels.py
+#: fission180/insert_ui.py
+#: fission180/move_ui.py
+#: fission180/parameters.py
+msgid "Z Distance"
+msgstr "Z 距离"
+
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "{action} of {component}"
+msgstr "{action}：{component}"
+
+#: fission180/animation_panels.py
+msgid "{body} is not in a component: an animation moves components (in Design: right-click the body > Create Components from Bodies)."
+msgstr "实体“{body}”不在零部件内：动画移动的是零部件（在“设计”中：右键单击实体并选择“从实体创建零部件”）。"
+
+#: fission180/animation_panels.py
+msgid "{component} is picked (with everything in it). Click the same part again for {inner}, the component inside it."
+msgstr "已选择零部件“{component}”（及其包含的所有内容）。再次单击同一零件可选择其中的零部件“{inner}”。"
+
+#: fission180/animation_panels.py
+msgid "{name} made."
+msgstr "已创建“{name}”。"
+
+#: fission180/animation_panels.py
+msgid "{n} action recorded, ending at {time}."
+msgid_plural "{n} actions recorded, ending at {time}."
+msgstr[0] "已记录 {n} 个动作，在 {time} 处结束。"
+
+#: fission180/animation_panels.py
+#: fission180/component_move_ui.py
+#: fission180/derive_core.py
+#: fission180/electronics_sch_panels.py
+msgid "{n} component"
+msgid_plural "{n} components"
+msgstr[0] "{n} 个零部件"
+
+#: fission180/animation_panels.py
+msgid "{n} component exploded (scratch zone: the storyboard starts that way)."
+msgid_plural "{n} components exploded (scratch zone: the storyboard starts that way)."
+msgstr[0] "已爆炸 {n} 个零部件（起始区：故事板以此状态开始）。"
+
+#: fission180/animation_panels.py
+msgid "{n} component exploded, ending at {time}."
+msgid_plural "{n} components exploded, ending at {time}."
+msgstr[0] "已爆炸 {n} 个零部件，在 {time} 处结束。"
+
+#: fission180/animation_panels.py
+msgid "{n} component move."
+msgid_plural "{n} components move."
+msgstr[0] "{n} 个零部件会移动。"
+
+#: fission180/animation_panels.py
+msgid "{n} frame a second"
+msgid_plural "{n} frames a second"
+msgstr[0] "每秒 {n} 帧"
+
+#: fission180/animation_panels.py
+msgid "{n} move action recorded, ending at {time}."
+msgid_plural "{n} move actions recorded, ending at {time}."
+msgstr[0] "已记录 {n} 个移动动作，在 {time} 处结束。"
+
+#: fission180/animation_panels.py
+msgid "{time}, {n} frames, {width} x {height}. {note}"
+msgid_plural "{time}, {n} frames, {width} x {height}. {note}"
+msgstr[0] "{time}，{n} 帧，{width} x {height}。{note}"
+
+#: fission180/animation_timeline_ui.py
+msgid "Action copied. Move the playhead, then Ctrl+V."
+msgid_plural "{n} actions copied. Move the playhead, then Ctrl+V."
+msgstr[0] "已复制 {n} 个动作。移动播放头，然后按 Ctrl+V。"
+
+#: fission180/animation_timeline_ui.py
+msgid "Along the ruler (Ctrl+wheel over it zooms, Shift+wheel moves)"
+msgstr "沿标尺（在其上按 Ctrl+滚轮可缩放，按 Shift+滚轮可移动）"
+
+#: fission180/animation_timeline_ui.py
+msgid "ANIMATION TIMELINE"
+msgstr "动画时间轴"
+
+#: fission180/animation_timeline_ui.py
+msgid "Animation Timeline"
+msgstr "动画时间轴"
+
+#: fission180/animation_timeline_ui.py
+msgid "Callouts"
+msgstr "说明框"
+
+#: fission180/animation_timeline_ui.py
+msgid "Change Action Length"
+msgstr "更改动作长度"
+
+#: fission180/animation_timeline_ui.py
+msgid "Click an action's bar first, then press Ctrl+C."
+msgstr "请先单击动作的条，然后按 Ctrl+C。"
+
+#: fission180/animation_timeline_ui.py
+msgid "Click an action's bar first, then press Del."
+msgstr "请先单击动作的条，然后按 Del。"
+
+#: fission180/animation_timeline_ui.py
+msgid "Copy Actions"
+msgstr "复制动作"
+
+#: fission180/animation_timeline_ui.py
+#: fission180/browser_core.py
+#: fission180/components_ui.py
+msgid "Create Components from Bodies"
+msgstr "从实体创建零部件"
+
+#: fission180/animation_timeline_ui.py
+msgid "Delete Action"
+msgstr "删除动作"
+
+#: fission180/animation_timeline_ui.py
+msgid "Delete Actions"
+msgstr "删除动作"
+
+#: fission180/animation_timeline_ui.py
+msgid "Delete Actions of This Row"
+msgstr "删除此行的动作"
+
+#: fission180/animation_timeline_ui.py
+msgid "Drag the playhead past 0, then transform or explode components: each change becomes a bar here."
+msgstr "将播放头拖到 0 之后，然后变换或爆炸零部件：每项更改都会在此成为一个条。"
+
+#: fission180/animation_timeline_ui.py
+msgid "Finish the open command first (OK or Cancel), then move the playhead or a bar."
+msgstr "请先完成打开的命令（“确定”或“取消”），然后移动播放头或条。"
+
+#: fission180/animation_timeline_ui.py
+msgid "Go to the end of the storyboard"
+msgstr "转到故事板的结尾"
+
+#: fission180/animation_timeline_ui.py
+msgid "Go to the start of the storyboard"
+msgstr "转到故事板的开头"
+
+#: fission180/animation_timeline_ui.py
+msgid "Loop: play again from the start at the end"
+msgstr "循环：到结尾时从头重新播放"
+
+#: fission180/animation_timeline_ui.py
+msgid "Move Action"
+msgstr "移动动作"
+
+#: fission180/animation_timeline_ui.py
+msgid "Move Actions"
+msgstr "移动动作"
+
+#: fission180/animation_timeline_ui.py
+msgid "Move Actions: {n} action earlier by {time}."
+msgid_plural "Move Actions: {n} actions earlier by {time}."
+msgstr[0] "移动动作：{n} 个动作提前 {time}。"
+
+#: fission180/animation_timeline_ui.py
+msgid "Move Actions: {n} action later by {time}."
+msgid_plural "Move Actions: {n} actions later by {time}."
+msgstr[0] "移动动作：{n} 个动作延后 {time}。"
+
+#: fission180/animation_timeline_ui.py
+msgid "Next action"
+msgstr "下一个动作"
+
+#: fission180/animation_timeline_ui.py
+msgid "Paste onto {component}"
+msgstr "粘贴到零部件“{component}”上"
+
+#: fission180/animation_timeline_ui.py
+msgid "Paste Reversed"
+msgstr "反转粘贴"
+
+#: fission180/animation_timeline_ui.py
+msgid "Paste Reversed onto {component}"
+msgstr "反转粘贴到零部件“{component}”上"
+
+#: fission180/animation_timeline_ui.py
+msgid "Play / pause (Space)"
+msgstr "播放/暂停（空格键）"
+
+#: fission180/animation_timeline_ui.py
+msgid "Playback speed (a published video is always real time)"
+msgstr "播放速度（发布的视频始终为实时速度）"
+
+#: fission180/animation_timeline_ui.py
+msgid "Previous action"
+msgstr "上一个动作"
+
+#: fission180/animation_timeline_ui.py
+msgid "scratch zone"
+msgstr "起始区"
+
+#: fission180/animation_timeline_ui.py
+msgid "Trail Line"
+msgstr "轨迹线"
+
+#: fission180/animation_timeline_ui.py
+msgid "View: off"
+msgstr "视图：关"
+
+#: fission180/animation_timeline_ui.py
+msgid "View: recording"
+msgstr "视图：正在记录"
+
+#: fission180/animation_timeline_ui.py
+msgid "{action}: {when}. Drag to move, drag an end to change its length, double-click to type the times."
+msgstr "{action}：{when}。拖动可移动，拖动一端可更改长度，双击可输入时间。"
+
+#: fission180/animation_timeline_ui.py
+msgid "{copy} is a copy of {name}."
+msgstr "“{copy}”是“{name}”的副本。"
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} copied: right-click a storyboard's tab > Paste."
+msgstr "已复制“{name}”：右键单击故事板的选项卡并选择“粘贴”。"
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} deleted (Ctrl+Z brings it back)."
+msgstr "已删除“{name}”（按 Ctrl+Z 可恢复）。"
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} has no actions to reverse yet."
+msgstr "“{name}”尚无可反转的动作。"
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} is still empty: record something on it first (it is made in the design with its first action)."
+msgstr "“{name}”仍为空：请先在其上记录内容（它会随第一个动作在设计中创建）。"
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} is still empty: there is nothing to copy."
+msgstr "“{name}”仍为空：没有可复制的内容。"
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} now plays backwards."
+msgstr "“{name}”现在倒序播放。"
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} pasted."
+msgstr "已粘贴“{name}”。"
+
+#: fission180/animation_timeline_ui.py
+msgid "{n} action deleted."
+msgid_plural "{n} actions deleted."
+msgstr[0] "已删除 {n} 个动作。"
+
+#: fission180/animation_timeline_ui.py
+msgid "{n} action pasted at {time}."
+msgid_plural "{n} actions pasted at {time}."
+msgstr[0] "已在 {time} 处粘贴 {n} 个动作。"
+
+#: fission180/animation_timeline_ui.py
+msgid "{n} action pasted reversed at {time}."
+msgid_plural "{n} actions pasted reversed at {time}."
+msgstr[0] "已在 {time} 处反转粘贴 {n} 个动作。"
+
+#: fission180/animation_timeline_ui.py
+msgid "{n} action takes {percent} % of the time it took."
+msgid_plural "{n} actions take {percent} % of the time they took."
+msgstr[0] "{n} 个动作的时长变为原来的 {percent} %。"
+
+#: fission180/animation_timeline_ui.py
+msgid "{start} to the end"
+msgstr "{start} 到结尾"
+
+#: fission180/animation_timeline_ui.py
+msgid "{start} to {end}"
+msgstr "{start} 到 {end}"
+
+#: fission180/animation_ui.py
+msgid "A text note pinned to a point of a component, shown from the playhead on"
+msgstr "固定在零部件某一点上的文本注释，从播放头处开始显示"
+
+#: fission180/animation_ui.py
+msgid "Add a storyboard: a clean one, or one that starts where the previous one ends"
+msgstr "添加故事板：全新的故事板，或从上一个的结尾开始的故事板"
+
+#: fission180/animation_ui.py
+#: fission180/ribbon_ui.py
+msgid "Animation"
+msgstr "动画"
+
+#: fission180/animation_ui.py
+msgid "In the headset your head is the view, so nothing of it is recorded: View actions are made in Fission's window on a PC."
+msgstr "在头显中，视图随头部移动，因此不会记录视图的任何更改：请在电脑上的 Fission 窗口中创建“视图”动作。"
+
+#: fission180/animation_ui.py
+msgid "In the scratch zone: the storyboard starts with that shown / hidden."
+msgstr "在起始区：故事板以此显示/隐藏状态开始。"
+
+#: fission180/animation_ui.py
+msgid "Its button is on the animation's timeline: X on the left controller."
+msgstr "其按钮位于动画的时间轴上：按左手柄上的 X 可显示时间轴。"
+
+#: fission180/animation_ui.py
+msgid "Move or turn components; past the scratch zone it is recorded at the playhead"
+msgstr "移动或旋转零部件；在起始区之后，会在播放头处记录"
+
+#: fission180/animation_ui.py
+msgid "Move the components apart, and the parts of every subassembly too"
+msgstr "将零部件分开，同时分开每个子装配体的零件"
+
+#: fission180/animation_ui.py
+msgid "Move the components of the selected assembly apart (subassemblies stay whole)"
+msgstr "将所选装配体的零部件分开（子装配体保持整体）"
+
+#: fission180/animation_ui.py
+msgid "Nothing more of the animation to undo. The next step back is the design's (\"{step}\"): go to the Design workspace to undo it."
+msgstr "动画中没有更多可撤销的内容。再往前的一步属于设计（“{step}”）：请转到“设计”工作空间进行撤销。"
+
+#: fission180/animation_ui.py
+msgid "Nothing to change: already that way at this time."
+msgstr "没有可更改的内容：此时已是该状态。"
+
+#: fission180/animation_ui.py
+msgid "On: view changes are recorded as View actions. Off: nothing of the view is recorded"
+msgstr "开：视图更改记录为“视图”动作。关：不记录视图的任何更改"
+
+#: fission180/animation_ui.py
+msgid "Open a design first: the Animation workspace works on a design."
+msgstr "请先打开设计：“动画”工作空间需要在设计中使用。"
+
+#: fission180/animation_ui.py
+msgid "Pick components and the axis each explodes along"
+msgstr "选择零部件以及每个零部件的爆炸轴"
+
+#: fission180/animation_ui.py
+msgid "Play Storyboard"
+msgstr "播放故事板"
+
+#: fission180/animation_ui.py
+msgid "Play the storyboard from the playhead, or pause it"
+msgstr "从播放头处播放故事板，或将其暂停"
+
+#: fission180/animation_ui.py
+msgid "Save the storyboard (or all of them) as a video file"
+msgstr "将故事板（或所有故事板）保存为视频文件"
+
+#: fission180/animation_ui.py
+msgid "Select the components to send home first (click them in the view or in the browser), then Restore Home."
+msgstr "请先选择要恢复初始位置的零部件（在视图或浏览器中单击它们），然后单击“恢复初始位置”。"
+
+#: fission180/animation_ui.py
+msgid "Select the components to show or hide first (click them in the view or in the browser), then Show/Hide."
+msgstr "请先选择要显示或隐藏的零部件（在视图或浏览器中单击它们），然后单击“显示/隐藏”。"
+
+#: fission180/animation_ui.py
+msgid "Send the selected components back to where the design has them"
+msgstr "将所选零部件放回其在设计中的位置"
+
+#: fission180/animation_ui.py
+msgid "Show or hide the selected components at the playhead"
+msgstr "在播放头处显示或隐藏所选零部件"
+
+#: fission180/animation_ui.py
+msgid "Switch to the Animation workspace: exploded views and assembly animations"
+msgstr "切换到“动画”工作空间：爆炸视图和装配体动画"
+
+#: fission180/animation_ui.py
+msgid "There is nothing to play yet: move the playhead past 0 and transform or explode a component."
+msgstr "尚无可播放的内容：请将播放头移到 0 之后，并变换或爆炸一个零部件。"
+
+#: fission180/animation_ui.py
+msgid "View is off: orbit, pan and zoom freely, nothing is recorded."
+msgstr "“视图”已关闭：可自由进行动态观察、平移和视图缩放，不会记录任何内容。"
+
+#: fission180/animation_ui.py
+msgid "View is on: changes of the view are recorded as View actions (past the scratch zone)."
+msgstr "“视图”已打开：视图的更改会记录为“视图”动作（在起始区之后）。"
+
+#: fission180/animation_ui.py
+msgid "X on the left controller shows the animation's timeline: Play, the playhead and the storyboards."
+msgstr "按左手柄上的 X 可显示动画的时间轴：“播放”、播放头和故事板。"
+
+#: fission180/animation_ui.py
+msgid "{components} back home (in the scratch zone: the storyboard starts that way)."
+msgstr "{components} 已恢复初始位置（在起始区：故事板以此状态开始）。"
+
+#: fission180/animation_ui.py
+msgid "{components} back home."
+msgstr "{components} 已恢复初始位置。"
+
+#: fission180/animation_ui.py
+msgid "{n} action of deleted components left out (Undo the deletion to get them back; the next change drops them for good)."
+msgid_plural "{n} actions of deleted components left out (Undo the deletion to get them back; the next change drops them for good)."
+msgstr[0] "已略去已删除零部件的 {n} 个动作（撤销删除可将其恢复；下一次更改会将其永久丢弃）。"
+
+#: fission180/animation_ui.py
+msgid "{n} component made: select it and animate."
+msgid_plural "{n} components made: select them and animate."
+msgstr[0] "已创建 {n} 个零部件：选择后即可制作动画。"
+
+#: fission180/animation_ui.py
+msgid "{n} visibility action at {time}."
+msgid_plural "{n} visibility actions at {time}."
+msgstr[0] "已在 {time} 处记录 {n} 个可见性动作。"
+
+#: fission180/animation_video.py
+msgid "A folder of numbered pictures"
+msgstr "包含编号图片的文件夹"
+
+#: fission180/animation_video.py
+msgid "A video is being published already: wait for it or cancel it."
+msgstr "已在发布视频：请等待其完成或将其取消。"
+
+#: fission180/animation_video.py
+msgid "An MP4 can be at most {width} x {height} pixels (larger ones do not play in Windows' players): make it smaller, or choose AVI or PNG."
+msgstr "MP4 最大为 {width} x {height} 像素（更大的视频无法在 Windows 的播放器中播放）：请将其缩小，或选择 AVI 或 PNG。"
+
+#: fission180/animation_video.py
+msgid "AVI video (Motion JPEG)"
+msgstr "AVI 视频（Motion JPEG）"
+
+#: fission180/animation_video.py
+msgid "Choose a file type."
+msgstr "请选择文件类型。"
+
+#: fission180/animation_video.py
+msgid "Choose AVI instead."
+msgstr "请改为选择 AVI。"
+
+#: fission180/animation_video.py
+msgid "Choose between 1 and 120 frames a second."
+msgstr "请选择每秒 1 到 120 帧。"
+
+#: fission180/animation_video.py
+msgid "could not start"
+msgstr "无法启动"
+
+#: fission180/animation_video.py
+msgid "Fission 180 writes the video itself: MP4 (H.264) and AVI need nothing installed."
+msgstr "Fission 180 自行写入视频：MP4（H.264）和 AVI 无需安装任何程序。"
+
+#: fission180/animation_video.py
+msgid "frame {number} could not be made a JPEG"
+msgstr "无法将第 {number} 帧转换为 JPEG"
+
+#: fission180/animation_video.py
+msgid "frame {number} could not be written"
+msgstr "无法写入第 {number} 帧"
+
+#: fission180/animation_video.py
+msgid "MP4 needs the numpy module of FreeCAD's Python, which is missing here ({error})."
+msgstr "MP4 需要 FreeCAD 的 Python 中的 numpy 模块，而此处缺少该模块（{error}）。"
+
+#: fission180/animation_video.py
+msgid "MP4 video (H.264)"
+msgstr "MP4 视频（H.264）"
+
+#: fission180/animation_video.py
+msgid "no view"
+msgstr "没有视图"
+
+#: fission180/animation_video.py
+msgid "PNG images (one per frame)"
+msgstr "PNG 图片（每帧一张）"
+
+#: fission180/animation_video.py
+msgid "Publishing a video needs the program's window: it renders the 3D view."
+msgstr "发布视频需要程序的窗口：它要渲染 3D 视图。"
+
+#: fission180/animation_video.py
+msgid "Say where to save the video (Save As)."
+msgstr "请指定视频的保存位置（“另存为”）。"
+
+#: fission180/animation_video.py
+msgid "That folder cannot be written to: choose another place to save the video."
+msgstr "无法写入该文件夹：请选择其他位置保存视频。"
+
+#: fission180/animation_video.py
+msgid "the 3D view gave no picture for frame {number}"
+msgstr "3D 视图未提供第 {number} 帧的图片"
+
+#: fission180/animation_video.py
+msgid "the design was closed"
+msgstr "设计已关闭"
+
+#: fission180/animation_video.py
+#: fission180/render_canvas.py
+#: fission180/render_panels.py
+msgid "The design's 3D view is not open."
+msgstr "此设计的 3D 视图未打开。"
+
+#: fission180/animation_video.py
+msgid "The disk is full: free some space, or save the video in another place, and try again. Nothing was saved."
+msgstr "磁盘已满：请释放一些空间或将视频保存到其他位置，然后重试。未保存任何内容。"
+
+#: fission180/animation_video.py
+#: fission180/render.py
+#: fission180/render_turntable.py
+msgid "The folder \"{folder}\" cannot be written to."
+msgstr "无法写入文件夹“{folder}”。"
+
+#: fission180/animation_video.py
+#: fission180/render.py
+#: fission180/render_turntable.py
+msgid "The folder \"{folder}\" does not exist."
+msgstr "文件夹“{folder}”不存在。"
+
+#: fission180/animation_video.py
+msgid "The video could not be written ({reason}). Nothing was saved."
+msgstr "无法写入视频（{reason}）。未保存任何内容。"
+
+#: fission180/animation_video.py
+msgid "The video could not be written: {error}"
+msgstr "无法写入视频：{error}"
+
+#: fission180/animation_video.py
+msgid "The video's size must be between 16 and 8192 pixels a side."
+msgstr "视频每边的大小必须在 16 到 8192 像素之间。"
+
+#: fission180/animation_video.py
+msgid "There is nothing to publish: the storyboard has no action yet. Move the playhead past 0 and transform or explode a component first."
+msgstr "没有可发布的内容：故事板尚无动作。请将播放头移到 0 之后，并先变换或爆炸一个零部件。"
+
+#: fission180/animation_video.py
+msgid "Written by Fission 180 itself, nothing to install: plays in Windows' Media Player and Photos, phones, browsers and VLC (at most {width} x {height} pixels)"
+msgstr "由 Fission 180 自行写入，无需安装任何程序：可在 Windows 的“媒体播放器”和“照片”、手机、浏览器和 VLC 中播放（最大 {width} x {height} 像素）"
+
+#: fission180/animation_video.py
+msgid "Written by Fission 180 itself: plays in VLC, mpv and Windows' players"
+msgstr "由 Fission 180 自行写入：可在 VLC、mpv 和 Windows 的播放器中播放"
+
+#: fission180/animation_video_core.py
+msgid "A frame is not a JPEG picture."
+msgstr "有一帧不是 JPEG 图片。"
+
+#: fission180/animation_video_core.py
+msgid "A video needs a width and a height."
+msgstr "视频需要宽度和高度。"
+
+#: fission180/animation_video_core.py
+#: fission180/mp4_h264_core.py
+msgid "A video needs at least one frame a second."
+msgstr "视频每秒至少需要一帧。"
+
+#: fission180/animation_video_core.py
+#: fission180/mp4_h264_core.py
+msgid "The video is already finished."
+msgstr "视频已经完成。"
+
+#: fission180/animation_video_core.py
+msgid "{path} is not an AVI file."
+msgstr "{path} 不是 AVI 文件。"
+
+#: fission180/component_colors_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_ui.py
+msgid "Component Color Swatch"
+msgstr "零部件颜色色板"
+
+#: fission180/component_colors_ui.py
+msgid "Component Color Swatch is on. This design has no components yet: the colour marks show in the browser and the timeline once it has one (ASSEMBLE > New Component)."
+msgstr "“零部件颜色色板”已打开。此设计尚无零部件：有零部件后，颜色标记会显示在浏览器和时间轴中（装配 > 新建零部件）。"
+
+#: fission180/component_colors_ui.py
+msgid "Component colours are off. Turn on INSPECT > Display Component Colors (Shift+N) or Component Color Swatch first."
+msgstr "零部件颜色已关闭。请先打开“检查 > 显示零部件颜色”（Shift+N）或“零部件颜色色板”。"
+
+#: fission180/component_colors_ui.py
+#: fission180/ribbon_config.py
+msgid "Display Component Colors"
+msgstr "显示零部件颜色"
+
+#: fission180/component_colors_ui.py
+msgid "Draw every component in a colour of its own (again: back to normal)"
+msgstr "以各自的颜色显示每个零部件（再次单击：恢复正常）"
+
+#: fission180/component_colors_ui.py
+msgid "Give the selected component the next colour"
+msgstr "为所选零部件指定下一种颜色"
+
+#: fission180/component_colors_ui.py
+msgid "Mark each component's colour on its browser row and its timeline steps (again: hide the marks)"
+msgstr "在每个零部件的浏览器行及其时间轴步骤上标记颜色（再次单击：隐藏标记）"
+
+#: fission180/component_colors_ui.py
+msgid "Right-click a component in the browser and choose Cycle Component Color."
+msgstr "在浏览器中右键单击零部件并选择“切换零部件颜色”。"
+
+#: fission180/component_move.py
+msgid "Pick a component."
+msgstr "选择一个零部件。"
+
+#: fission180/component_move.py
+#: fission180/component_move_ui.py
+msgid "Select the components to move."
+msgstr "选择要移动的零部件。"
+
+#: fission180/component_move.py
+msgid "{part} is a copy placed by {pattern}: edit the pattern to move it, or move the original."
+msgstr "“{part}”是由“{pattern}”放置的副本：请编辑该阵列来移动它，或移动原件。"
+
+#: fission180/component_move.py
+msgid "{part} is part of {copy}, which a pattern places: move it in the original (every copy follows)."
+msgstr "“{part}”属于由阵列放置的“{copy}”：请在原件中移动它（所有副本都会随之更新）。"
+
+#: fission180/component_move.py
+msgid "{part} is part of {copy}, which a pattern places: move {original} in the original (every copy follows)."
+msgstr "“{part}”属于由阵列放置的“{copy}”：请在原件中移动“{original}”（所有副本都会随之更新）。"
+
+#: fission180/component_move.py
+msgid "{part} is part of {linked}, which is linked to another design: move {linked} as a whole, or open that design to move it there."
+msgstr "“{part}”属于“{linked}”，后者链接到其他设计：请整体移动“{linked}”，或打开该设计并在其中移动。"
+
+#: fission180/component_move_ui.py
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+msgid "Capture Position"
+msgstr "记录位置"
+
+#: fission180/component_move_ui.py
+#: fission180/move_ui.py
+msgid "Pick a point: a corner, an edge or a round edge's centre."
+msgstr "选择一个点：角点、边或圆形边的圆心。"
+
+#: fission180/component_move_ui.py
+#: fission180/move_ui.py
+msgid "Pick an axis: an origin axis, a straight edge or a round edge or face."
+msgstr "选择一条轴：原点轴、直边、圆形边或圆柱面。"
+
+#: fission180/component_move_ui.py
+msgid "Record the move in the timeline (a Move step you can edit and roll back); off, the component just stands where you put it"
+msgstr "在时间轴中记录移动（一个可编辑和回退的“移动”步骤）；关闭时，零部件只停留在放置的位置"
+
+#: fission180/component_move_ui.py
+msgid "That body is in no component. Pick a component, or set Move Object to Bodies to move the body."
+msgstr "该实体不在任何零部件内。请选择零部件，或将“移动对象”设为“实体”以移动该实体。"
+
+#: fission180/component_move_ui.py
+msgid "{step} cancelled: the copy was removed."
+msgstr "已取消“{step}”：副本已移除。"
+
+#: fission180/component_pattern.py
+msgid "A pattern of components can be rectangular, circular or on a path."
+msgstr "零部件阵列可以是矩形、环形或沿路径的阵列。"
+
+#: fission180/component_pattern.py
+msgid "Select one component: each component gets its own mirror."
+msgstr "请选择一个零部件：每个零部件有各自的镜像。"
+
+#: fission180/component_pattern.py
+msgid "Select one component: each component gets its own pattern."
+msgstr "请选择一个零部件：每个零部件有各自的阵列。"
+
+#: fission180/component_pattern.py
+msgid "Select the component to mirror."
+msgstr "选择要镜像的零部件。"
+
+#: fission180/component_pattern.py
+msgid "Select the component to pattern."
+msgstr "选择要阵列的零部件。"
+
+#: fission180/component_pattern.py
+#: fission180/pattern.py
+msgid "Select the mirror plane: a plane or a flat face."
+msgstr "选择镜像平面：平面或平整面。"
+
+#: fission180/component_pattern.py
+msgid "The component it repeated was deleted; its copies stay as they are. Delete this step, or undo the delete."
+msgstr "其重复的零部件已删除；副本保持原样。请删除此步骤，或撤销删除操作。"
+
+#: fission180/component_pattern.py
+msgid "{component} has no body to repeat yet."
+msgstr "零部件“{component}”尚无可重复的实体。"
+
+#: fission180/component_pattern.py
+msgid "{part} is a copy of {original}: pattern the original component."
+msgstr "“{part}”是“{original}”的副本：请阵列原零部件。"
+
+#: fission180/component_pattern.py
+msgid "{part} is part of a copy: mirror the original's {original}."
+msgstr "“{part}”属于副本：请镜像原件中的“{original}”。"
+
+#: fission180/component_pattern.py
+msgid "{part} is part of a copy: pattern the original's {original}."
+msgstr "“{part}”属于副本：请阵列原件中的“{original}”。"
+
+#: fission180/component_pattern.py
+msgid "{part} is part of {linked}, which is linked to another design: mirror the whole {linked}."
+msgstr "“{part}”属于“{linked}”，后者链接到其他设计：请镜像整个“{linked}”。"
+
+#: fission180/component_pattern.py
+msgid "{part} is part of {linked}, which is linked to another design: pattern the whole {linked}."
+msgstr "“{part}”属于“{linked}”，后者链接到其他设计：请阵列整个“{linked}”。"
+
+#: fission180/components.py
+msgid "Delete {component}"
+msgstr "删除零部件“{component}”"
+
+#: fission180/components.py
+msgid "it is a copy that follows {body} itself, so {body} cannot follow it back; use the original"
+msgstr "它是随“{body}”自身更新的副本，因此“{body}”不能反过来随它更新；请使用原件"
+
+#: fission180/components.py
+msgid "step"
+msgstr "步骤"
+
+#: fission180/components.py
+msgid "The new body {body} is in the design, beside the body it was made from (not in the active component {active})."
+msgstr "新实体“{body}”位于设计中，与其来源实体在同一处（不在当前零部件“{active}”中）。"
+
+#: fission180/components.py
+msgid "The new body {body} is in {component}, beside the body it was made from (not in the active component {active})."
+msgstr "新实体“{body}”位于零部件“{component}”中，与其来源实体在同一处（不在当前零部件“{active}”中）。"
+
+#: fission180/components.py
+msgid "{body} is in the design, not in the active component {active}: the {step} changes it there."
+msgstr "实体“{body}”位于设计中，而不在当前零部件“{active}”中：“{step}”会在原处更改它。"
+
+#: fission180/components.py
+msgid "{body} is in {component}, not in the active component {active}: the {step} changes it there."
+msgstr "实体“{body}”位于零部件“{component}”中，而不在当前零部件“{active}”中：“{step}”会在原处更改它。"
+
+#: fission180/components.py
+msgid "{component} cannot go into itself: pick another component."
+msgstr "零部件“{component}”不能放入自身：请选择其他零部件。"
+
+#: fission180/components.py
+msgid "{component} is a linked copy: what is in it follows the original. Do this on the original, or use Paste New for a copy of its own."
+msgstr "零部件“{component}”是链接副本：其内容随原件更新。请在原件上执行此操作，或使用“粘贴为新对象”创建独立的副本。"
+
+#: fission180/components.py
+msgid "{component} is a linked copy: what is in it follows the original. Paste into the original."
+msgstr "零部件“{component}”是链接副本：其内容随原件更新。请粘贴到原件中。"
+
+#: fission180/components.py
+msgid "{component} is edited in place: what is in it belongs to its own design, so {part} cannot go in or out."
+msgstr "正在就地编辑零部件“{component}”：其内容属于它自己的设计，因此“{part}”不能移入或移出。"
+
+#: fission180/components.py
+#: fission180/components_ui.py
+msgid "{design} (root)"
+msgstr "{design}（根）"
+
+#: fission180/components.py
+msgid "{part} has a copy of {component} in it, or takes a shape from it, so it cannot go into it."
+msgstr "“{part}”包含零部件“{component}”的副本，或使用了其中的形状，因此不能放入该零部件。"
+
+#: fission180/components_ui.py
+msgid "Activate Component"
+msgstr "激活零部件"
+
+#: fission180/components_ui.py
+msgid "Click the bodies (in the window or the browser)."
+msgstr "单击实体（在窗口或浏览器中）。"
+
+#: fission180/components_ui.py
+msgid "Create a component: a container for bodies, sketches and more components"
+msgstr "创建零部件：用于容纳实体、草图和其他零部件"
+
+#: fission180/components_ui.py
+msgid "Delete {components}"
+msgstr "删除 {components}"
+
+#: fission180/components_ui.py
+msgid "External"
+msgstr "外部"
+
+#: fission180/components_ui.py
+msgid "External: a component saved as a design of its own that this design refers to. Not built: Fission 180 keeps one design per file. Make the component Internal; to use a part in several designs, save it as a design of its own and bring it in with INSERT > Insert into Current Design (it comes in linked; Break Link to change it here)."
+msgstr "外部：将零部件保存为独立的设计，并由此设计引用。尚未提供：Fission 180 的每个文件只保存一个设计。请将零部件设为“内部”；如需在多个设计中使用某个零件，请将其保存为独立的设计，并使用“插入 > 插入当前设计”导入（导入后为链接状态；使用“断开链接”可在此处更改）。"
+
+#: fission180/components_ui.py
+msgid "From Bodies"
+msgstr "从实体"
+
+#: fission180/components_ui.py
+msgid "Internal"
+msgstr "内部"
+
+#: fission180/components_ui.py
+msgid "Into"
+msgstr "移到"
+
+#: fission180/components_ui.py
+msgid "Make the selected component the active one (new work goes there)"
+msgstr "将所选零部件设为当前零部件（新内容会放入其中）"
+
+#: fission180/components_ui.py
+msgid "Move the selected bodies or components into another component"
+msgstr "将所选实体或零部件移到另一个零部件中"
+
+#: fission180/components_ui.py
+msgid "Move to the root"
+msgstr "移到根"
+
+#: fission180/components_ui.py
+msgid "Move to {component}"
+msgstr "移到零部件“{component}”"
+
+#: fission180/components_ui.py
+msgid "Moving"
+msgstr "移动对象"
+
+#: fission180/components_ui.py
+msgid "Parent"
+msgstr "父级"
+
+#: fission180/components_ui.py
+msgid "Pick one or more bodies first (in the browser or the window)."
+msgstr "请先选择一个或多个实体（在浏览器或窗口中）。"
+
+#: fission180/components_ui.py
+msgid "Put each selected body into a component of its own"
+msgstr "将每个所选实体放入各自的零部件"
+
+#: fission180/components_ui.py
+#: fission180/fillet_ui.py
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Rule"
+msgstr "规则"
+
+#: fission180/components_ui.py
+msgid "Saved"
+msgstr "已保存"
+
+#: fission180/components_ui.py
+msgid "Select a body or a component to isolate it."
+msgstr "选择要隔离的实体或零部件。"
+
+#: fission180/components_ui.py
+msgid "Select a component (or a body in it) to activate it."
+msgstr "选择要激活的零部件（或其中的实体）。"
+
+#: fission180/components_ui.py
+msgid "Select the bodies or components to move first."
+msgstr "请先选择要移动的实体或零部件。"
+
+#: fission180/components_ui.py
+#: fission180/sheetmetal_bend_panel.py
+#: fission180/unfold_panel.py
+msgid "Sheet Metal"
+msgstr "钣金"
+
+#: fission180/components_ui.py
+msgid "Show again what Isolate hid"
+msgstr "重新显示“隔离”所隐藏的对象"
+
+#: fission180/components_ui.py
+msgid "Show only the selected body or component"
+msgstr "仅显示所选实体或零部件"
+
+#: fission180/components_ui.py
+#: fission180/generative_core.py
+#: fission180/generative_panels.py
+#: fission180/touchpad_core.py
+msgid "Standard"
+msgstr "标准"
+
+#: fission180/components_ui.py
+msgid "The component is kept inside this design."
+msgstr "零部件保存在此设计内。"
+
+#: fission180/components_ui.py
+msgid "{n} body will move into the new component: {names}. Click a body to add or drop it."
+msgid_plural "{n} bodies will move into the new component: {names}. Click a body to add or drop it."
+msgstr[0] "{n} 个实体将移到新零部件中：{names}。单击实体可添加或移除。"
+
+#: fission180/components_ui.py
+msgid "⚠ Click at least one body, or untick From Bodies."
+msgstr "⚠ 请至少单击一个实体，或取消勾选“从实体”。"
+
+#: fission180/components_ui.py
+msgid "⚠ There is no component to move this into."
+msgstr "⚠ 没有可将其移入的零部件。"
+
+#: fission180/components_ui.py
+msgid "⚠ Type a name for the component."
+msgstr "⚠ 请输入零部件的名称。"
+
+#: fission180/hardware.py
+#: fission180/versions_ui.py
+msgid "Delete {name}"
+msgstr "删除“{name}”"
+
+#: fission180/hardware.py
+msgid "No face of {body} there to make the hole in."
+msgstr "该处没有实体“{body}”的面可打孔。"
+
+#: fission180/hardware.py
+msgid "The face it was placed on is gone. Click a new place."
+msgstr "放置时所用的面已不存在。请单击新位置。"
+
+#: fission180/hardware.py
+msgid "There is no flat face here to make the hole in. Untick Make the hole too, or click a flat face."
+msgstr "此处没有可打孔的平整面。请取消勾选“同时创建孔”，或单击一个平整面。"
+
+#: fission180/hardware.py
+msgid "{body} has no solid to make the hole in."
+msgstr "实体“{body}”没有可打孔的实心体。"
+
+#: fission180/hardware_catalog.py
+msgid "A web address has no spaces."
+msgstr "网址中不能有空格。"
+
+#: fission180/hardware_catalog.py
+msgid "Give the supplier's web address (https://...)."
+msgstr "请输入供应商的网址（https://...）。"
+
+#: fission180/hardware_catalog.py
+msgid "Only a web address (https://...) can be opened."
+msgstr "只能打开网址（https://...）。"
+
+#: fission180/hardware_catalog.py
+msgid "The catalogue is the supplier's own website: find the part there, download its 3D model as STEP, then insert the file here."
+msgstr "产品目录就是供应商自己的网站：在其中找到零件，下载其 STEP 格式的 3D 模型，然后在此处插入文件。"
+
+#: fission180/hardware_catalog.py
+msgid "{count} h ago"
+msgstr "{count} 小时前"
+
+#: fission180/hardware_catalog.py
+msgid "{count} min ago"
+msgstr "{count} 分钟前"
+
+#: fission180/hardware_catalog_ui.py
+msgid "A part from a supplier's online catalogue (McMaster-Carr and others): open the supplier's website in your web browser, download the part as STEP, and insert the downloaded file as a component"
+msgstr "来自供应商在线产品目录（McMaster-Carr 等）的零件：在网页浏览器中打开供应商的网站，下载 STEP 格式的零件，并将下载的文件作为零部件插入"
+
+#: fission180/hardware_catalog_ui.py
+msgid "A part number or what you look for (optional)"
+msgstr "零件编号或要查找的内容（可选）"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Add a supplier of your own: type its name and web address below"
+msgstr "添加自己的供应商：在下方输入其名称和网址"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Downloaded file"
+msgstr "已下载的文件"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Insert Catalogue Part"
+msgstr "插入供应商零件"
+
+#: fission180/hardware_catalog_ui.py
+#: fission180/ribbon_config.py
+msgid "Insert Catalogue Part..."
+msgstr "插入供应商零件..."
+
+#: fission180/hardware_catalog_ui.py
+msgid "Insert the file I downloaded"
+msgstr "插入已下载的文件"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Inserted {part}."
+msgstr "已插入“{part}”。"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Inserted, but not kept in My Library: {error}"
+msgstr "已插入，但未保存到“我的库”：{error}"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Keep in My Library"
+msgstr "保存到我的库"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Looking in {folder}"
+msgstr "正在 {folder} 中查找"
+
+#: fission180/hardware_catalog_ui.py
+msgid "No STEP or IGES file in {folder} yet."
+msgstr "{folder} 中尚无 STEP 或 IGES 文件。"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Open in my web browser"
+msgstr "在网页浏览器中打开"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Opened {address} in your web browser. Download the part as STEP; it shows up here."
+msgstr "已在网页浏览器中打开 {address}。请下载 STEP 格式的零件；它会显示在此处。"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Take this supplier off the list"
+msgstr "从列表中移除此供应商"
+
+#: fission180/hardware_catalog_ui.py
+msgid "The part is there for your other designs too: INSERT > My Library"
+msgstr "该零件也可供其他设计使用：插入 > 我的库"
+
+#: fission180/hardware_catalog_ui.py
+msgid "The supplier's name"
+msgstr "供应商名称"
+
+#: fission180/hardware_catalog_ui.py
+msgid "The supplier's web address. Put {} where a part number or search words go"
+msgstr "供应商的网址。在零件编号或搜索词的位置输入 {}"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Type the new supplier's name and web address, then + again."
+msgstr "输入新供应商的名称和网址，然后再次单击 +。"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Where in My Library: choose one or type a new one"
+msgstr "在“我的库”中的位置：选择一个类别或输入新类别"
+
+#: fission180/hardware_catalog_ui.py
+msgid "{file} could not be inserted: {error}"
+msgstr "无法插入 {file}：{error}"
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ Give the new supplier a name."
+msgstr "⚠ 请输入新供应商的名称。"
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ No downloaded file yet. In the supplier's page download the part's 3D model as STEP, then pick it here (or Browse)."
+msgstr "⚠ 尚无已下载的文件。请在供应商的页面中下载零件的 STEP 格式 3D 模型，然后在此处选择（或单击“浏览”）。"
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ Pick a STEP or IGES file (.step, .stp, .iges, .igs)."
+msgstr "⚠ 请选择 STEP 或 IGES 文件（.step、.stp、.iges、.igs）。"
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ The last supplier stays: change its address instead."
+msgstr "⚠ 最后一个供应商必须保留：请改为更改其网址。"
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ The web browser could not be started. Open {address} yourself."
+msgstr "⚠ 无法启动网页浏览器。请自行打开 {address}。"
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ There is already a supplier called {name}."
+msgstr "⚠ 已有名为“{name}”的供应商。"
+
+#: fission180/hardware_core.py
+msgid "A countersunk head sits in its countersink: no washer goes under it. Put the washer at the end (On the screw: At the end)."
+msgstr "沉头螺钉的头部位于其锥形沉头孔中：头部下方不放垫圈。请将垫圈放在末端（“在螺钉上的位置”：“在末端”）。"
+
+#: fission180/hardware_core.py
+msgid "A countersunk screw's length counts its head: make it longer."
+msgstr "沉头螺钉的长度包括头部：请将其加长。"
+
+#: fission180/hardware_core.py
+msgid "A key with round ends cannot be shorter than it is wide."
+msgstr "两端为圆头的键，其长度不能小于宽度。"
+
+#: fission180/hardware_core.py
+msgid "A nut or a washer goes onto a screw with a head."
+msgstr "螺母或垫圈只能套在有头部的螺钉上。"
+
+#: fission180/hardware_core.py
+msgid "Ball Bearing"
+msgstr "球轴承"
+
+#: fission180/hardware_core.py
+msgid "Ball bearing"
+msgstr "球轴承"
+
+#: fission180/hardware_core.py
+msgid "Ball bearing, inch R series"
+msgstr "球轴承，英制 R 系列"
+
+#: fission180/hardware_core.py
+msgid "Button Head Screw"
+msgstr "内六角平圆头螺钉"
+
+#: fission180/hardware_core.py
+msgid "Button head screw (ASME B18.3)"
+msgstr "内六角平圆头螺钉（ASME B18.3）"
+
+#: fission180/hardware_core.py
+msgid "Button head screw (ISO 7380)"
+msgstr "内六角平圆头螺钉（ISO 7380）"
+
+#: fission180/hardware_core.py
+#: fission180/hole_ui.py
+msgctxt "how tight a screw sits in its hole"
+msgid "Close"
+msgstr "紧密"
+
+#: fission180/hardware_core.py
+msgid "Cone Point Set Screw"
+msgstr "锥端紧定螺钉"
+
+#: fission180/hardware_core.py
+msgid "Cone point set screw (ASME B18.3)"
+msgstr "锥端紧定螺钉（ASME B18.3）"
+
+#: fission180/hardware_core.py
+msgid "Cone point set screw (ISO 4027)"
+msgstr "锥端紧定螺钉（ISO 4027）"
+
+#: fission180/hardware_core.py
+msgid "Countersunk Screw"
+msgstr "内六角沉头螺钉"
+
+#: fission180/hardware_core.py
+msgid "Countersunk screw (ISO 10642)"
+msgstr "内六角沉头螺钉（ISO 10642）"
+
+#: fission180/hardware_core.py
+msgid "Cup Point Set Screw"
+msgstr "凹端紧定螺钉"
+
+#: fission180/hardware_core.py
+msgid "Cup point set screw (ASME B18.3)"
+msgstr "凹端紧定螺钉（ASME B18.3）"
+
+#: fission180/hardware_core.py
+msgid "Cup point set screw (ISO 4029)"
+msgstr "凹端紧定螺钉（ISO 4029）"
+
+#: fission180/hardware_core.py
+msgid "Deep groove ball bearing (ISO 15)"
+msgstr "深沟球轴承（ISO 15）"
+
+#: fission180/hardware_core.py
+msgid "Dog Point Set Screw"
+msgstr "圆柱端紧定螺钉"
+
+#: fission180/hardware_core.py
+msgid "Dog point set screw (ISO 4028)"
+msgstr "圆柱端紧定螺钉（ISO 4028）"
+
+#: fission180/hardware_core.py
+msgid "Dowel Pin"
+msgstr "圆柱销"
+
+#: fission180/hardware_core.py
+msgid "Dowel pin"
+msgstr "圆柱销"
+
+#: fission180/hardware_core.py
+msgid "Dowel pin (ASME B18.8.2)"
+msgstr "圆柱销（ASME B18.8.2）"
+
+#: fission180/hardware_core.py
+msgid "Dowel pin (ISO 2338)"
+msgstr "圆柱销（ISO 2338）"
+
+#: fission180/hardware_core.py
+msgid "External Retaining Ring"
+msgstr "轴用弹性挡圈"
+
+#: fission180/hardware_core.py
+msgid "External retaining ring (ASME B18.27.1)"
+msgstr "轴用弹性挡圈（ASME B18.27.1）"
+
+#: fission180/hardware_core.py
+msgid "External retaining ring (DIN 471)"
+msgstr "轴用弹性挡圈（DIN 471）"
+
+#: fission180/hardware_core.py
+msgid "Flat Head Screw"
+msgstr "内六角沉头螺钉"
+
+#: fission180/hardware_core.py
+msgid "Flat head screw (ASME B18.3)"
+msgstr "内六角沉头螺钉（ASME B18.3）"
+
+#: fission180/hardware_core.py
+msgid "Flat Point Set Screw"
+msgstr "平端紧定螺钉"
+
+#: fission180/hardware_core.py
+msgid "Flat point set screw (ASME B18.3)"
+msgstr "平端紧定螺钉（ASME B18.3）"
+
+#: fission180/hardware_core.py
+msgid "Flat point set screw (ISO 4026)"
+msgstr "平端紧定螺钉（ISO 4026）"
+
+#: fission180/hardware_core.py
+msgid "Flat Washer"
+msgstr "平垫圈"
+
+#: fission180/hardware_core.py
+msgid "Flat Washer (SAE)"
+msgstr "平垫圈（SAE）"
+
+#: fission180/hardware_core.py
+msgid "Flat Washer (USS)"
+msgstr "平垫圈（USS）"
+
+#: fission180/hardware_core.py
+msgid "Flat washer, SAE (ASME B18.21.1)"
+msgstr "平垫圈，SAE（ASME B18.21.1）"
+
+#: fission180/hardware_core.py
+msgid "Flat washer, USS (ASME B18.21.1)"
+msgstr "平垫圈，USS（ASME B18.21.1）"
+
+#: fission180/hardware_core.py
+msgid "Half Dog Point Set Screw"
+msgstr "短圆柱端紧定螺钉"
+
+#: fission180/hardware_core.py
+msgid "Half dog point set screw (ASME B18.3)"
+msgstr "短圆柱端紧定螺钉（ASME B18.3）"
+
+#: fission180/hardware_core.py
+msgid "Heat-Set Insert"
+msgstr "热熔螺纹嵌件"
+
+#: fission180/hardware_core.py
+msgid "Heat-set insert"
+msgstr "热熔螺纹嵌件"
+
+#: fission180/hardware_core.py
+msgid "Heat-set insert (3D printing)"
+msgstr "热熔螺纹嵌件（3D 打印）"
+
+#: fission180/hardware_core.py
+msgid "Hex Cap Screw"
+msgstr "六角头螺钉"
+
+#: fission180/hardware_core.py
+msgid "Hex cap screw (ASME B18.2.1)"
+msgstr "六角头螺钉（ASME B18.2.1）"
+
+#: fission180/hardware_core.py
+msgid "Hex Head Screw"
+msgstr "六角头螺钉"
+
+#: fission180/hardware_core.py
+msgid "Hex head screw (ISO 4017)"
+msgstr "六角头螺钉（ISO 4017）"
+
+#: fission180/hardware_core.py
+msgid "Hex Nut"
+msgstr "六角螺母"
+
+#: fission180/hardware_core.py
+msgid "Hex nut (ASME B18.2.2)"
+msgstr "六角螺母（ASME B18.2.2）"
+
+#: fission180/hardware_core.py
+msgid "Hex nut (ISO 4032)"
+msgstr "六角螺母（ISO 4032）"
+
+#: fission180/hardware_core.py
+msgid "Hex Standoff"
+msgstr "六角支柱"
+
+#: fission180/hardware_core.py
+msgid "Hex standoff, threaded through"
+msgstr "六角支柱，贯穿螺纹"
+
+#: fission180/hardware_core.py
+msgid "Internal Retaining Ring"
+msgstr "孔用弹性挡圈"
+
+#: fission180/hardware_core.py
+msgid "Internal retaining ring (ASME B18.27.1)"
+msgstr "孔用弹性挡圈（ASME B18.27.1）"
+
+#: fission180/hardware_core.py
+msgid "Internal retaining ring (DIN 472)"
+msgstr "孔用弹性挡圈（DIN 472）"
+
+#: fission180/hardware_core.py
+msgid "Jam Nut"
+msgstr "六角薄螺母"
+
+#: fission180/hardware_core.py
+msgid "Jam nut (ASME B18.2.2)"
+msgstr "六角薄螺母（ASME B18.2.2）"
+
+#: fission180/hardware_core.py
+msgctxt "the part between a shaft and its wheel"
+msgid "Key"
+msgstr "键"
+
+#: fission180/hardware_core.py
+#: fission180/hole_ui.py
+msgctxt "how tight a screw sits in its hole"
+msgid "Loose"
+msgstr "宽松"
+
+#: fission180/hardware_core.py
+msgid "Low Head Cap Screw"
+msgstr "内六角低圆柱头螺钉"
+
+#: fission180/hardware_core.py
+msgid "Low head socket cap screw (ASME B18.3)"
+msgstr "内六角低圆柱头螺钉（ASME B18.3）"
+
+#: fission180/hardware_core.py
+msgid "Low head socket cap screw (DIN 7984)"
+msgstr "内六角低圆柱头螺钉（DIN 7984）"
+
+#: fission180/hardware_core.py
+msgid "Magnet"
+msgstr "磁铁"
+
+#: fission180/hardware_core.py
+msgid "No thread is known for this size: untick Modeled threads."
+msgstr "此规格没有已知的螺纹：请取消勾选“建模螺纹”。"
+
+#: fission180/hardware_core.py
+msgid "No {part} fits a {size} screw: pick another kind."
+msgstr "没有适合 {size} 螺钉的{part}：请选择其他类型。"
+
+#: fission180/hardware_core.py
+#: fission180/hole_ui.py
+msgctxt "how tight a screw sits in its hole"
+msgid "Normal"
+msgstr "正常"
+
+#: fission180/hardware_core.py
+#: fission180/simulation_extras_ui.py
+msgid "Nut"
+msgstr "螺母"
+
+#: fission180/hardware_core.py
+msgid "Nylon insert lock nut (ASME B18.16.6)"
+msgstr "尼龙嵌件锁紧螺母（ASME B18.16.6）"
+
+#: fission180/hardware_core.py
+msgid "Nylon insert lock nut (ISO 7040)"
+msgstr "尼龙嵌件锁紧螺母（ISO 7040）"
+
+#: fission180/hardware_core.py
+msgid "Nylon Lock Nut"
+msgstr "尼龙锁紧螺母"
+
+#: fission180/hardware_core.py
+msgid "O-Ring"
+msgstr "O 形圈"
+
+#: fission180/hardware_core.py
+msgid "O-ring"
+msgstr "O 形圈"
+
+#: fission180/hardware_core.py
+msgid "O-ring, dash number (AS568)"
+msgstr "O 形圈，规格代号（AS568）"
+
+#: fission180/hardware_core.py
+msgid "O-ring, metric (inside x section)"
+msgstr "O 形圈，公制（内径 x 截面直径）"
+
+#: fission180/hardware_core.py
+msgid "Only a nut or a washer goes onto a screw. Click a hole, a round edge or a face for a {part}."
+msgstr "只有螺母或垫圈可以套在螺钉上。请为{part}单击孔、圆形边或面。"
+
+#: fission180/hardware_core.py
+msgctxt "a bearing without seals"
+msgid "Open"
+msgstr "开式"
+
+#: fission180/hardware_core.py
+msgid "Pan head screw, Phillips (ASME B18.6.3)"
+msgstr "十字槽盘头螺钉（ASME B18.6.3）"
+
+#: fission180/hardware_core.py
+msgid "Pan head screw, Phillips (ISO 7045)"
+msgstr "十字槽盘头螺钉（ISO 7045）"
+
+#: fission180/hardware_core.py
+msgid "Pan head screw, slotted (ASME B18.6.3)"
+msgstr "开槽盘头螺钉（ASME B18.6.3）"
+
+#: fission180/hardware_core.py
+msgid "Pan head screw, slotted (ISO 1580)"
+msgstr "开槽盘头螺钉（ISO 1580）"
+
+#: fission180/hardware_core.py
+msgid "Parallel key (DIN 6885 A)"
+msgstr "平键（DIN 6885 A）"
+
+#: fission180/hardware_core.py
+msgid "Phillips Pan Head Screw"
+msgstr "十字槽盘头螺钉"
+
+#: fission180/hardware_core.py
+msgid "Plain washer (ISO 7089)"
+msgstr "平垫圈（ISO 7089）"
+
+#: fission180/hardware_core.py
+msgid "Retaining ring"
+msgstr "弹性挡圈"
+
+#: fission180/hardware_core.py
+msgid "Round magnet"
+msgstr "圆形磁铁"
+
+#: fission180/hardware_core.py
+msgid "Round Spacer"
+msgstr "圆形隔套"
+
+#: fission180/hardware_core.py
+msgid "Round spacer, unthreaded"
+msgstr "圆形隔套，无螺纹"
+
+#: fission180/hardware_core.py
+msgid "Screw"
+msgstr "螺钉"
+
+#: fission180/hardware_core.py
+msgid "Screw length"
+msgstr "螺钉长度"
+
+#: fission180/hardware_core.py
+msgid "Sealed (2RS)"
+msgstr "带密封圈（2RS）"
+
+#: fission180/hardware_core.py
+msgid "Set screw"
+msgstr "紧定螺钉"
+
+#: fission180/hardware_core.py
+msgid "Shielded (ZZ)"
+msgstr "带防尘盖（ZZ）"
+
+#: fission180/hardware_core.py
+msgid "Shoulder Screw"
+msgstr "轴肩螺钉"
+
+#: fission180/hardware_core.py
+msgid "Shoulder screw"
+msgstr "轴肩螺钉"
+
+#: fission180/hardware_core.py
+msgid "Shoulder screw (ASME B18.3)"
+msgstr "轴肩螺钉（ASME B18.3）"
+
+#: fission180/hardware_core.py
+msgid "Shoulder screw (ISO 7379)"
+msgstr "轴肩螺钉（ISO 7379）"
+
+#: fission180/hardware_core.py
+msgid "Slotted Pan Head Screw"
+msgstr "开槽盘头螺钉"
+
+#: fission180/hardware_core.py
+msgid "Socket Head Cap Screw"
+msgstr "内六角圆柱头螺钉"
+
+#: fission180/hardware_core.py
+msgid "Socket head cap screw (ASME B18.3)"
+msgstr "内六角圆柱头螺钉（ASME B18.3）"
+
+#: fission180/hardware_core.py
+msgid "Socket head cap screw (ISO 4762)"
+msgstr "内六角圆柱头螺钉（ISO 4762）"
+
+#: fission180/hardware_core.py
+msgid "Split Lock Washer"
+msgstr "弹簧垫圈"
+
+#: fission180/hardware_core.py
+msgid "Split lock washer (ASME B18.21.1)"
+msgstr "弹簧垫圈（ASME B18.21.1）"
+
+#: fission180/hardware_core.py
+msgid "Split lock washer (DIN 127)"
+msgstr "弹簧垫圈（DIN 127）"
+
+#: fission180/hardware_core.py
+msgid "Square key (ASME B17.1)"
+msgstr "方键（ASME B17.1）"
+
+#: fission180/hardware_core.py
+msgid "Standoff / spacer"
+msgstr "支柱/隔套"
+
+#: fission180/hardware_core.py
+msgid "That pin is too short: make it longer."
+msgstr "该销过短：请将其加长。"
+
+#: fission180/hardware_core.py
+msgid "That set screw is too short for its point: make it longer."
+msgstr "该紧定螺钉对于其端部过短：请将其加长。"
+
+#: fission180/hardware_core.py
+msgid "The fit must be Close, Normal or Loose."
+msgstr "配合必须为“紧密”、“正常”或“宽松”。"
+
+#: fission180/hardware_core.py
+msgid "The hole depth must be Through All or Screw length."
+msgstr "孔深必须为“完全贯穿”或“螺钉长度”。"
+
+#: fission180/hardware_core.py
+msgid "The length must be more than 0."
+msgstr "长度必须大于 0。"
+
+#: fission180/hardware_core.py
+msgid "The magnet's clearance must be between 0 and 5 mm."
+msgstr "磁铁的间隙必须在 0 到 5 mm 之间。"
+
+#: fission180/hardware_core.py
+msgid "Thin Hex Nut"
+msgstr "六角薄螺母"
+
+#: fission180/hardware_core.py
+msgid "Thin hex nut / jam nut (ISO 4035)"
+msgstr "六角薄螺母（ISO 4035）"
+
+#: fission180/hardware_core.py
+msgid "Through All"
+msgstr "完全贯穿"
+
+#: fission180/hardware_core.py
+msgid "Unknown hardware standard {standard}."
+msgstr "未知的标准件标准 {standard}。"
+
+#: fission180/hardware_core.py
+msgid "Washer"
+msgstr "垫圈"
+
+#: fission180/hardware_core.py
+msgid "{standard} has no size {size}. Pick one of: {sizes}."
+msgstr "{standard} 没有规格 {size}。请选择以下之一：{sizes}。"
+
+#: fission180/hardware_place.py
+msgid "A nut or a washer goes onto a screw: click a screw."
+msgstr "螺母或垫圈要套在螺钉上：请单击螺钉。"
+
+#: fission180/hardware_place.py
+msgid "Click a hole (its rim, its wall or its countersink), a round edge, a shaft, a flat face of the part or a sketch point (a nut or a washer: a screw)."
+msgstr "单击孔（其开口边缘、孔壁或锥形沉头孔）、圆形边、轴、零件的平整面或草图点（螺母或垫圈：单击螺钉）。"
+
+#: fission180/hardware_place.py
+msgid "Click a hole, a round edge or a flat face of a solid body."
+msgstr "请单击实心体的孔、圆形边或平整面。"
+
+#: fission180/hardware_place.py
+msgid "Click a round edge, a hole or the side of a round shaft."
+msgstr "请单击圆形边、孔或圆轴的侧面。"
+
+#: fission180/hardware_place.py
+msgid "That cone is not a hole's countersink. Click a hole, a round edge or a flat face."
+msgstr "该锥面不是孔的锥形沉头孔。请单击孔、圆形边或平整面。"
+
+#: fission180/hardware_place.py
+msgid "That edge is not round. Click a hole, a round edge or a flat face."
+msgstr "该边不是圆形。请单击孔、圆形边或平整面。"
+
+#: fission180/hardware_place.py
+msgid "That edge or face is gone. Click the part again."
+msgstr "该边或面已不存在。请重新单击零件。"
+
+#: fission180/hardware_place.py
+msgid "That face is curved. Click a hole, a round edge or a flat face."
+msgstr "该面是曲面。请单击孔、圆形边或平整面。"
+
+#: fission180/hardware_place.py
+msgid "That hole could not be read. Click its rim on a flat face."
+msgstr "无法读取该孔。请单击它在平整面上的开口边缘。"
+
+#: fission180/hardware_place.py
+msgid "That hole is closed at both ends: nothing can be put into it."
+msgstr "该孔两端封闭：无法放入任何对象。"
+
+#: fission180/hardware_place.py
+msgid "That sketch point is gone. Click the point again."
+msgstr "该草图点已不存在。请重新单击该点。"
+
+#: fission180/hardware_shapes.py
+msgid "The thread could not be modeled ({error}). Untick Modeled threads."
+msgstr "无法对螺纹建模（{error}）。请取消勾选“建模螺纹”。"
+
+#: fission180/hardware_ui.py
+msgid "All holes like it"
+msgstr "所有相同的孔"
+
+#: fission180/hardware_ui.py
+msgid "At the end"
+msgstr "在末端"
+
+#: fission180/hardware_ui.py
+#: fission180/plastic_core.py
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_lip_ui.py
+msgctxt "free room between two parts that fit together"
+msgid "Clearance"
+msgstr "间隙"
+
+#: fission180/hardware_ui.py
+msgid "Clearance {diameter} mm"
+msgstr "间隙孔 {diameter} mm"
+
+#: fission180/hardware_ui.py
+msgid "Click a new place for it (a hole, an edge or a face)."
+msgstr "请为其单击新位置（孔、边或面）。"
+
+#: fission180/hardware_ui.py
+msgid "counterbore {diameter} x {depth} mm"
+msgstr "柱形沉头孔 {diameter} x {depth} mm"
+
+#: fission180/hardware_ui.py
+msgid "countersink {diameter} mm x {angle}°"
+msgstr "锥形沉头孔 {diameter} mm x {angle}°"
+
+#: fission180/hardware_ui.py
+msgid "Cut the real thread (slower). Off: a plain cylinder at the thread's size, like a cosmetic thread"
+msgstr "切出真实的螺纹（较慢）。关：采用螺纹规格的普通圆柱体，类似装饰螺纹"
+
+#: fission180/hardware_ui.py
+msgid "Drill the hole this part needs as a Hole step in the part you clicked"
+msgstr "在单击的零件中，以“孔”步骤钻出此标准件所需的孔"
+
+#: fission180/hardware_ui.py
+msgid "Edit Hardware"
+msgstr "编辑标准件"
+
+#: fission180/hardware_ui.py
+msgid "Fill every hole of the same size that opens on the same face"
+msgstr "填充开口于同一面上的所有相同规格的孔"
+
+#: fission180/hardware_ui.py
+#: fission180/timeline_core.py
+msgid "Hardware"
+msgstr "标准件"
+
+#: fission180/hardware_ui.py
+#: fission180/ribbon_config.py
+msgid "Hardware..."
+msgstr "标准件..."
+
+#: fission180/hardware_ui.py
+msgid "Head sunk in"
+msgstr "头部沉入"
+
+#: fission180/hardware_ui.py
+msgid "Hold the part to the component it was put on, so it moves with it (an as-built rigid joint)"
+msgstr "将零件固定到其所放置的零部件上，使其随之移动（原位刚性联接）"
+
+#: fission180/hardware_ui.py
+msgid "Hole ({body})"
+msgstr "孔（{body}）"
+
+#: fission180/hardware_ui.py
+msgid "Hole depth"
+msgstr "孔深"
+
+#: fission180/hardware_ui.py
+msgid "How much wider than the magnet its pocket is"
+msgstr "磁铁型腔比磁铁宽出的尺寸"
+
+#: fission180/hardware_ui.py
+msgid "Insert a standard part as its own component: screws, set screws, nuts, washers, O-rings, ball bearings, retaining rings, pins, keys, standoffs, heat-set inserts and magnets, metric or inch, on a hole, a shaft or a face, with the hole it needs"
+msgstr "将标准件作为独立的零部件插入：螺钉、紧定螺钉、螺母、垫圈、O 形圈、球轴承、弹性挡圈、销、键、支柱、热熔螺纹嵌件和磁铁，公制或英制，可放在孔、轴或面上，并创建所需的孔"
+
+#: fission180/hardware_ui.py
+msgid "Insert Hardware"
+msgstr "插入标准件"
+
+#: fission180/hardware_ui.py
+msgid "Make the hole too"
+msgstr "同时创建孔"
+
+#: fission180/hardware_ui.py
+msgid "Modeled threads"
+msgstr "建模螺纹"
+
+#: fission180/hardware_ui.py
+msgid "No {part} size fits this {diameter} mm hole: the size stays {size}. Pick the size."
+msgstr "没有适合此 {diameter} mm 孔的{part}规格：规格保持为 {size}。请选择规格。"
+
+#: fission180/hardware_ui.py
+msgid "No {part} size fits this {diameter} mm shaft: the size stays {size}. Pick the size."
+msgstr "没有适合此 {diameter} mm 轴的{part}规格：规格保持为 {size}。请选择规格。"
+
+#: fission180/hardware_ui.py
+msgid "Nothing clicked yet: OK puts it at the origin and opens Move."
+msgstr "尚未单击任何对象：“确定”会将其放在原点并打开“移动”。"
+
+#: fission180/hardware_ui.py
+msgid "Nothing found for “{search}”. Try the kind of part and a size: set screw m3, bearing 608, o-ring 012."
+msgstr "未找到“{search}”。请尝试输入零件类型和规格：set screw m3, bearing 608, o-ring 012。"
+
+#: fission180/hardware_ui.py
+msgid "On the screw"
+msgstr "在螺钉上的位置"
+
+#: fission180/hardware_ui.py
+msgid "Only a nut or a washer goes onto a screw: pick Nut or Washer, or click another place."
+msgstr "只有螺母或垫圈可以套在螺钉上：请选择“螺母”或“垫圈”，或单击其他位置。"
+
+#: fission180/hardware_ui.py
+msgid "Place on"
+msgstr "放置在"
+
+#: fission180/hardware_ui.py
+msgid "Rigid joint to what it is placed on"
+msgstr "与放置对象刚性联接"
+
+#: fission180/hardware_ui.py
+msgid "Round edge ({body})"
+msgstr "圆形边（{body}）"
+
+#: fission180/hardware_ui.py
+msgid "Screw ({component})"
+msgstr "螺钉（{component}）"
+
+#: fission180/hardware_ui.py
+msgid "Seals"
+msgstr "密封"
+
+#: fission180/hardware_ui.py
+msgid "Select a hole, an edge or a face"
+msgstr "选择孔、边或面"
+
+#: fission180/hardware_ui.py
+msgid "set screw m3, 6202, o-ring 012, 1/4-20 pan ..."
+msgstr ""
+
+#: fission180/hardware_ui.py
+msgid "Sketch point ({sketch})"
+msgstr "草图点（{sketch}）"
+
+#: fission180/hardware_ui.py
+msgid "Slide the part along its axis: out of the part is plus (an O-ring down into its groove: minus)"
+msgstr "沿零件的轴滑动零件：向外为正（O 形圈向下进入凹槽：为负）"
+
+#: fission180/hardware_ui.py
+msgid "Tapped {thread}, {depth} mm deep"
+msgstr "螺纹孔 {thread}，深 {depth} mm"
+
+#: fission180/hardware_ui.py
+msgid "The head goes into a counterbore (socket, button, pan and hexagon heads) or a countersink (countersunk heads)"
+msgstr "头部位于柱形沉头孔中（内六角圆柱头、平圆头、盘头和六角头）或锥形沉头孔中（沉头）"
+
+#: fission180/hardware_ui.py
+msgid "The hole misses the part: click a face of the part."
+msgstr "孔未与零件相交：请单击零件的一个面。"
+
+#: fission180/hardware_ui.py
+msgid "The part cannot go there: {error}"
+msgstr "无法将零件放在该处：{error}"
+
+#: fission180/hardware_ui.py
+msgid "The screw is too short for the parts it holds: it ends before this."
+msgstr "螺钉对于其所紧固的零件过短：它在到达此处之前就结束了。"
+
+#: fission180/hardware_ui.py
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "Thread"
+msgstr "螺纹"
+
+#: fission180/hardware_ui.py
+msgid "through all"
+msgstr "完全贯穿"
+
+#: fission180/hardware_ui.py
+msgid "Turn the part round on its axis"
+msgstr "绕零件的轴旋转零件"
+
+#: fission180/hardware_ui.py
+msgid "Under the head"
+msgstr "在头部下方"
+
+#: fission180/hardware_ui.py
+msgid "Where on the screw the washer goes: under its head (the screw moves out by the washer's thickness) or at its end, past the parts it holds"
+msgstr "垫圈在螺钉上的位置：在头部下方（螺钉会向外移动垫圈的厚度），或在末端，位于螺钉所紧固零件的另一侧"
+
+#: fission180/hardware_ui.py
+msgid "Words and a size: the kind of part, then M3, 1/4-20, #10, a bearing's number, an O-ring's dash number; a length as x20 or 3/4\""
+msgstr "关键词和规格：零件类型，然后是 M3、1/4-20、#10、轴承型号或 O 形圈的规格代号；长度写作 x20 或 3/4\""
+
+#: fission180/hardware_ui.py
+msgid "{depth} mm deep"
+msgstr "深 {depth} mm"
+
+#: fission180/hardware_ui.py
+msgid "{diameter} mm, {depth} mm deep, flat bottom"
+msgstr "{diameter} mm，深 {depth} mm，平底"
+
+#: fission180/hardware_ui.py
+msgid "{n} hole ({body})"
+msgid_plural "{n} holes ({body})"
+msgstr[0] "{n} 个孔（{body}）"
+
+#: fission180/hardware_ui.py
+msgid "{n} hole is filled. Click a hole to fill it too, one of the parts to take it away, or the x beside Place on to start over."
+msgid_plural "{n} holes are filled. Click a hole to fill it too, one of the parts to take it away, or the x beside Place on to start over."
+msgstr[0] "已填充 {n} 个孔。单击其他孔可将其填充，单击其中一个零件可将其移除，单击“放置在”旁边的 x 可重新开始。"
+
+#: fission180/hardware_ui.py
+msgid "{n} screw"
+msgid_plural "{n} screws"
+msgstr[0] "{n} 个螺钉"
+
+#: fission180/instances.py
+msgid "That component's original was deleted: it cannot be copied."
+msgstr "该零部件的原件已删除：无法复制。"
+
+#: fission180/instances.py
+msgid "That component's original was deleted: Paste New cannot copy it."
+msgstr "该零部件的原件已删除：“粘贴为新对象”无法复制它。"
+
+#: fission180/instances.py
+msgid "{copy} is a linked copy: this is done on the original, {original}, and every copy gets it."
+msgstr "“{copy}”是链接副本：此操作要在原件“{original}”上执行，所有副本都会随之更新。"
+
+#: fission180/instances.py
+msgid "{part} is without the mesh body {names} of its original: Paste New copies it."
+msgid_plural "{part} is without the mesh bodies {names} of its original: Paste New copies them."
+msgstr[0] "“{part}”缺少其原件的网格体 {names}：“粘贴为新对象”可复制网格体。"
+
+#: fission180/interference_ui.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_motion_ui.py
+msgid "Body 1"
+msgstr "实体 1"
+
+#: fission180/interference_ui.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_motion_ui.py
+msgid "Body 2"
+msgstr "实体 2"
+
+#: fission180/interference_ui.py
+msgid "But {bodies} have a red step: compared without that step."
+msgstr "但 {bodies} 有红色步骤：比较时未包含该步骤。"
+
+#: fission180/interference_ui.py
+msgid "But {body} has a red step: compared without that step."
+msgstr "但实体“{body}”有红色步骤：比较时未包含该步骤。"
+
+#: fission180/interference_ui.py
+msgid "Click the bodies or components to compare (two bodies or more)"
+msgstr "单击要比较的实体或零部件（两个或多个实体）"
+
+#: fission180/interference_ui.py
+msgid "Click two or more bodies, then Compute."
+msgstr "单击两个或多个实体，然后单击“计算”。"
+
+#: fission180/interference_ui.py
+msgid "Compute"
+msgstr "计算"
+
+#: fission180/interference_ui.py
+msgid "Create Bodies From Interferences"
+msgstr "从干涉创建实体"
+
+#: fission180/interference_ui.py
+#: fission180/ribbon_config.py
+#: fission180/shape_study_ui.py
+#: fission180/shape_study_view.py
+msgid "Create Body"
+msgstr "创建实体"
+
+#: fission180/interference_ui.py
+#: fission180/my_library_ui.py
+msgid "Edit {name}"
+msgstr "编辑“{name}”"
+
+#: fission180/interference_ui.py
+msgid "Find where the bodies you pick overlap"
+msgstr "查找所选实体重叠的位置"
+
+#: fission180/interference_ui.py
+msgid "Include Coincident Faces"
+msgstr "包括重合面"
+
+#: fission180/interference_ui.py
+#: fission180/ribbon_config.py
+msgid "Interference"
+msgstr "干涉"
+
+#: fission180/interference_ui.py
+msgid "Looking for parts that overlap"
+msgstr "正在查找重叠的零件"
+
+#: fission180/interference_ui.py
+msgid "No interference: the bodies do not overlap."
+msgstr "无干涉：各实体没有重叠。"
+
+#: fission180/interference_ui.py
+msgid "OK makes {n} body of the shared volume."
+msgid_plural "OK makes {n} bodies of the shared volume."
+msgstr[0] "“确定”会将重叠部分创建为 {n} 个实体。"
+
+#: fission180/interference_ui.py
+msgid "On OK, each ticked overlap becomes a new body (a body without history)"
+msgstr "单击“确定”后，每个勾选的重叠部分会成为一个新实体（无历史的实体）"
+
+#: fission180/interference_ui.py
+msgid "Press Compute to look for overlaps."
+msgstr "单击“计算”以查找重叠。"
+
+#: fission180/interference_ui.py
+msgid "The bodies were not compared. Mend the red step in {bodies} first."
+msgstr "未比较这些实体。请先修复 {bodies} 中的红色步骤。"
+
+#: fission180/interference_ui.py
+msgid "The bodies were not compared. Press Compute again."
+msgstr "未比较这些实体。请再次单击“计算”。"
+
+#: fission180/interference_ui.py
+msgctxt "two bodies that touch without overlap"
+msgid "touching"
+msgstr "接触"
+
+#: fission180/interference_ui.py
+msgid "{n} interference found."
+msgid_plural "{n} interferences found."
+msgstr[0] "已找到 {n} 处干涉。"
+
+#: fission180/joints.py
+msgid "A component in it is pinned, so {part} around it cannot move. Unpin it first."
+msgstr "其中有一个零部件已固定，因此包含它的“{part}”无法移动。请先将其取消固定。"
+
+#: fission180/joints.py
+msgid "A motion link needs two plain numbers."
+msgstr "运动关联需要两个普通数字。"
+
+#: fission180/joints.py
+msgid "Between Two Faces needs flat faces: pick a flat face."
+msgstr "“两个面之间”需要平整面：请选择一个平整面。"
+
+#: fission180/joints.py
+msgid "Between Two Faces needs two faces."
+msgstr "“两个面之间”需要两个面。"
+
+#: fission180/joints.py
+#: fission180/joints_ui.py
+msgid "Both picks are on {part}. Pick a point on another component."
+msgstr "两次选择都在“{part}”上。请在另一个零部件上选择一个点。"
+
+#: fission180/joints.py
+msgid "Both picks are on {part}. Pick two different components."
+msgstr "两次选择都在“{part}”上。请选择两个不同的零部件。"
+
+#: fission180/joints.py
+msgid "FreeCAD's Assembly workbench is missing: joints cannot be made."
+msgstr "缺少 FreeCAD 的 Assembly 工作台：无法创建联接。"
+
+#: fission180/joints.py
+msgid "Link the joint's turn with its slide (two different motions)."
+msgstr "请将联接的旋转与其滑动关联（两种不同的运动）。"
+
+#: fission180/joints.py
+msgid "No component is grounded, so nothing holds the assembly: ground one (right-click a body in the browser)."
+msgstr "没有零部件固定到父级，因此装配体没有固定基准：请将一个零部件固定到父级（在浏览器中右键单击实体）。"
+
+#: fission180/joints.py
+#: fission180/joints_ui.py
+msgid "Nothing to capture: there are no joints yet."
+msgstr "没有可记录的内容：尚无联接。"
+
+#: fission180/joints.py
+msgid "Nothing to revert to: no position was captured."
+msgstr "没有可还原的内容：尚未记录位置。"
+
+#: fission180/joints.py
+msgid "Pick a point on each of two components."
+msgstr "在两个零部件上各选择一个点。"
+
+#: fission180/joints.py
+msgid "Pick a snap point on a component."
+msgstr "选择零部件上的一个捕捉点。"
+
+#: fission180/joints.py
+msgid "Pick a snap point: the joint origin goes there, between the faces."
+msgstr "选择一个捕捉点：联接原点将放在该处，位于两个面之间。"
+
+#: fission180/joints.py
+msgid "Pick both on one body ({body})."
+msgstr "请在同一个实体（“{body}”）上选择这两个对象。"
+
+#: fission180/joints.py
+msgid "Pick the joint's position (a snap point) on one of the components."
+msgstr "在其中一个零部件上选择联接的位置（捕捉点）。"
+
+#: fission180/joints.py
+#: fission180/joints_ui.py
+msgid "Pick the snap point on {body}, where the two faces are."
+msgstr "在两个面所在的实体“{body}”上选择捕捉点。"
+
+#: fission180/joints.py
+#: fission180/joints_ui.py
+msgid "Pick two components."
+msgstr "选择两个零部件。"
+
+#: fission180/joints.py
+msgid "Pick two different edges."
+msgstr "请选择两条不同的边。"
+
+#: fission180/joints.py
+msgid "Pick two different faces."
+msgstr "请选择两个不同的面。"
+
+#: fission180/joints.py
+msgid "Pick two edges."
+msgstr "选择两条边。"
+
+#: fission180/joints.py
+msgid "Pick two faces."
+msgstr "选择两个面。"
+
+#: fission180/joints.py
+msgid "Pick two joints to link."
+msgstr "选择两个要关联的联接。"
+
+#: fission180/joints.py
+msgid "Pick two or more components for a contact set."
+msgstr "请为接触集选择两个或多个零部件。"
+
+#: fission180/joints.py
+msgid "Pick two or more components for a rigid group."
+msgstr "请为刚性组选择两个或多个零部件。"
+
+#: fission180/joints.py
+msgid "The joint's position is gone from {part}. Pick it again."
+msgstr "联接在“{part}”上的位置已不存在。请重新选择。"
+
+#: fission180/joints.py
+msgid "The joints cannot all be satisfied together (one of them fights another). Undo the last change or suppress a joint."
+msgstr "无法同时满足所有联接（其中一个与另一个冲突）。请撤销上一次更改或抑制某个联接。"
+
+#: fission180/joints.py
+msgid "The other joints let {joint} go no further than {reached}: it stops there."
+msgstr "其他联接只允许“{joint}”运动到 {reached}：它在此处停止。"
+
+#: fission180/joints.py
+msgid "The solver could not place the components (code {code})."
+msgstr "求解器无法放置零部件（代码 {code}）。"
+
+#: fission180/joints.py
+#: fission180/joints_core.py
+msgid "The two edges are parallel: they never meet. Pick two edges that do."
+msgstr "两条边平行：它们永不相交。请选择两条相交的边。"
+
+#: fission180/joints.py
+msgid "Two Edge Intersection needs two edges."
+msgstr "“两条边的交点”需要两条边。"
+
+#: fission180/joints.py
+msgid "Two Edge Intersection needs two edges: pick an edge."
+msgstr "“两条边的交点”需要两条边：请选择一条边。"
+
+#: fission180/joints.py
+msgid "Two Edge Intersection takes straight edges or arcs."
+msgstr "“两条边的交点”需要直边或圆弧。"
+
+#: fission180/joints.py
+msgid "Unknown axis {name}."
+msgstr "未知的轴“{name}”。"
+
+#: fission180/joints.py
+msgid "Unknown contact mode {mode}."
+msgstr "未知的接触模式“{mode}”。"
+
+#: fission180/joints.py
+msgid "Unknown joint type {kind}."
+msgstr "未知的联接类型“{kind}”。"
+
+#: fission180/joints.py
+msgid "Unknown offset {name}."
+msgstr "未知的偏移“{name}”。"
+
+#: fission180/joints.py
+msgid "{component} is pinned, so {part} around it cannot move. Unpin it first."
+msgstr "零部件“{component}”已固定，因此包含它的“{part}”无法移动。请先将其取消固定。"
+
+#: fission180/joints.py
+msgid "{first} and {second} are both grounded, so the joint can move neither. Right-click one in the browser > Unground From Parent."
+msgstr "“{first}”和“{second}”都已固定到父级，因此联接无法移动其中任何一个。请在浏览器中右键单击其中一个并选择“取消固定到父级”。"
+
+#: fission180/joints.py
+msgid "{first} and {second} are both grounded: unground one to drive {joint}."
+msgstr "“{first}”和“{second}”都已固定到父级：要驱动联接“{joint}”，请对其中一个使用“取消固定到父级”。"
+
+#: fission180/joints.py
+msgid "{joint} (locked)"
+msgstr "{joint}（已锁定）"
+
+#: fission180/joints.py
+msgid "{joint} cannot slide."
+msgstr "联接“{joint}”无法滑动。"
+
+#: fission180/joints.py
+msgid "{joint} cannot turn."
+msgstr "联接“{joint}”无法旋转。"
+
+#: fission180/joints.py
+msgid "{joint} has no axis to turn over."
+msgstr "联接“{joint}”没有可翻转的轴。"
+
+#: fission180/joints.py
+#: fission180/joints_motion_ui.py
+msgid "{joint} has one motion only: Link with Same Joint needs a joint that both turns and slides (Cylindrical, Pin-Slot)."
+msgstr "联接“{joint}”只有一种运动：“与同一联接关联”需要既能旋转又能滑动的联接（圆柱副、销槽副）。"
+
+#: fission180/joints.py
+msgid "{joint} is locked: right-click it in the browser > Unlock to move it."
+msgstr "联接“{joint}”已锁定：要使其运动，请在浏览器中右键单击它并选择“解锁”。"
+
+#: fission180/joints.py
+#: fission180/joints_motion_ui.py
+msgid "{joint} is rigid: it has no motion to link."
+msgstr "联接“{joint}”是刚性的：没有可关联的运动。"
+
+#: fission180/joints.py
+msgid "{joint} is rigid: it has no motion to lock."
+msgstr "联接“{joint}”是刚性的：没有可锁定的运动。"
+
+#: fission180/joints.py
+msgid "{joint} lost the face or edge it was made on (on a component): a later change removed it. Its components stay where they are. Click its position again (a snap point on one of the two components)."
+msgstr "联接“{joint}”丢失了创建它时所用的面或边（在某个零部件上）：后来的更改移除了该面或边。其零部件保持原位。请重新单击其位置（两个零部件之一上的捕捉点）。"
+
+#: fission180/joints.py
+msgid "{joint} lost the face or edge it was made on (on a component): a later change removed it. Its components stay where they are. Right-click it > Edit Joint and pick that side again."
+msgstr "联接“{joint}”丢失了创建它时所用的面或边（在某个零部件上）：后来的更改移除了该面或边。其零部件保持原位。请右键单击它并选择“编辑联接”，然后重新选择该侧。"
+
+#: fission180/joints.py
+msgid "{joint} lost the face or edge it was made on (on {components}): a later change removed it. Its components stay where they are. Click its position again (a snap point on one of the two components)."
+msgstr "联接“{joint}”丢失了创建它时所用的面或边（在 {components} 上）：后来的更改移除了该面或边。其零部件保持原位。请重新单击其位置（两个零部件之一上的捕捉点）。"
+
+#: fission180/joints.py
+msgid "{joint} lost the face or edge it was made on (on {components}): a later change removed it. Its components stay where they are. Right-click it > Edit Joint and pick that side again."
+msgstr "联接“{joint}”丢失了创建它时所用的面或边（在 {components} 上）：后来的更改移除了该面或边。其零部件保持原位。请右键单击它并选择“编辑联接”，然后重新选择该侧。"
+
+#: fission180/joints.py
+msgid "{kind} (locked)"
+msgstr "{kind}（已锁定）"
+
+#: fission180/joints.py
+msgid "{kind} joint: {components}"
+msgstr "{kind}联接：{components}"
+
+#: fission180/joints.py
+msgid "{kind} joint: {components} (locked)"
+msgstr "{kind}联接：{components}（已锁定）"
+
+#: fission180/joints.py
+msgid "{part} has no flat face: a Planar or Pin-Slot joint needs one on each component."
+msgstr "“{part}”没有平整面：平面副或销槽副联接需要每个零部件上各有一个平整面。"
+
+#: fission180/joints.py
+msgid "{part} has no geometry to joint."
+msgstr "“{part}”没有可联接的几何。"
+
+#: fission180/joints.py
+msgid "{part} is grounded to its parent, so it cannot move. Right-click it in the browser > Unground From Parent."
+msgstr "“{part}”已固定到父级，因此无法移动。请在浏览器中右键单击它并选择“取消固定到父级”。"
+
+#: fission180/joints.py
+msgid "{part} is held by rigid joints to a grounded component: it does not move."
+msgstr "“{part}”通过刚性联接与固定到父级的零部件相连：它不会移动。"
+
+#: fission180/joints.py
+msgid "{part} is not a component or body that joints can move."
+msgstr "“{part}”不是联接可以移动的零部件或实体。"
+
+#: fission180/joints.py
+msgid "{part} is pinned, so it cannot move. Right-click it in the browser > Unpin."
+msgstr "“{part}”已固定，因此无法移动。请在浏览器中右键单击它并选择“取消固定”。"
+
+#: fission180/joints_core.py
+#: fission180/mesh_core.py
+#: fission180/surface_core.py
+#: fission180/surface_geom.py
+msgid "A direction of zero length."
+msgstr "方向的长度为零。"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Ball"
+msgstr "球面副"
+
+#: fission180/joints_core.py
+#: fission180/joints_ui.py
+msgid "Between Two Faces"
+msgstr "两个面之间"
+
+#: fission180/joints_core.py
+msgid "Change it, suppress a joint, or Cancel."
+msgstr "请更改该联接、抑制某个联接或单击“取消”。"
+
+#: fission180/joints_core.py
+msgid "Change one of them, suppress a joint, or Cancel."
+msgstr "请更改其中一个联接、抑制某个联接或单击“取消”。"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Cylindrical"
+msgstr "圆柱副"
+
+#: fission180/joints_core.py
+msgid "Flip {joint} and it holds; or change one of them, suppress a joint, or Cancel."
+msgstr "翻转“{joint}”即可满足；也可以更改其中一个联接、抑制某个联接或单击“取消”。"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Pin-Slot"
+msgstr "销槽副"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Planar"
+msgstr "平面副"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Revolute"
+msgstr "旋转副"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Rigid"
+msgstr "刚性"
+
+#: fission180/joints_core.py
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgctxt "how a joint moves"
+msgid "Rotate"
+msgstr "旋转"
+
+#: fission180/joints_core.py
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgctxt "how a joint moves"
+msgid "Slide"
+msgstr "滑动"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Slider"
+msgstr "滑动副"
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: a joint fights the others."
+msgstr "无法同时满足所有联接：某个联接与其他联接冲突。"
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: a joint fights {others}."
+msgstr "无法同时满足所有联接：某个联接与 {others} 冲突。"
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: {joints} fight the others."
+msgstr "无法同时满足所有联接：{joints} 与其他联接冲突。"
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: {joints} fight {others}."
+msgstr "无法同时满足所有联接：{joints} 与 {others} 冲突。"
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: {joint} fights the others."
+msgstr "无法同时满足所有联接：“{joint}”与其他联接冲突。"
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: {joint} fights {others}."
+msgstr "无法同时满足所有联接：“{joint}”与 {others} 冲突。"
+
+#: fission180/joints_core.py
+msgid "The rest position must lie between the minimum and the maximum."
+msgstr "静止位置必须在最小值和最大值之间。"
+
+#: fission180/joints_core.py
+msgid "The two faces lie in one plane: there is nothing between them. Pick two faces that face each other (or meet at an angle)."
+msgstr "两个面位于同一平面内：它们之间没有空间。请选择两个相对（或成一定角度相交）的面。"
+
+#: fission180/joints_core.py
+#: fission180/joints_ui.py
+msgid "Two Edge Intersection"
+msgstr "两条边的交点"
+
+#: fission180/joints_core.py
+msgid "Unknown axis {axis}."
+msgstr "未知的轴“{axis}”。"
+
+#: fission180/joints_core.py
+#: fission180/manufacture_setup_ui.py
+#: fission180/pattern.py
+#: fission180/sketch_pattern_tool.py
+msgid "Y Axis"
+msgstr "Y 轴"
+
+#: fission180/joints_core.py
+msgid "{angle} degrees"
+msgstr "{angle} 度"
+
+#: fission180/joints_core.py
+msgid "{asked} is past the joint's Maximum limit ({limit}): it stops there."
+msgstr "{asked} 超出联接的最大值限制（{limit}）：它在此处停止。"
+
+#: fission180/joints_core.py
+msgid "{asked} is past the joint's Minimum limit ({limit}): it stops there."
+msgstr "{asked} 超出联接的最小值限制（{limit}）：它在此处停止。"
+
+#: fission180/joints_core.py
+msgid "{asked} is too far for {joint}, which a motion link takes along: it is at its limit at {limit}, and the motion stops there."
+msgstr "{asked} 对于联接“{joint}”过大，该联接由运动关联带动：它已达到限制 {limit}，运动在此处停止。"
+
+#: fission180/joints_drag.py
+msgid "Drag {part}"
+msgstr "拖动“{part}”"
+
+#: fission180/joints_drag.py
+msgid "Getting the parts ready to move"
+msgstr "正在准备移动零件"
+
+#: fission180/joints_motion_ui.py
+msgid "A contact set needs two components or bodies in the design."
+msgstr "接触集需要设计中有两个零部件或实体。"
+
+#: fission180/joints_motion_ui.py
+msgid "A motion link needs two joints with a motion (Revolute, Slider...)."
+msgstr "运动关联需要两个可运动的联接（旋转副、滑动副等）。"
+
+#: fission180/joints_motion_ui.py
+msgid "A motion link ties two joints; clear one first."
+msgstr "运动关联只关联两个联接；请先清除一个。"
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Animate"
+msgstr "播放动画"
+
+#: fission180/joints_motion_ui.py
+msgid "Click a joint's line at a step, type its value there and press Enter (a key point); the line shows the joint's value over the steps. Drag a point to move it, right-click it to delete it"
+msgstr "在时间点处单击联接的线，在该处输入值并按 Enter（创建关键点）；线显示联接在各时间点的值。拖动点可移动它，右键单击可将其删除"
+
+#: fission180/joints_motion_ui.py
+msgid "Click a point in the list first."
+msgstr "请先单击列表中的一个点。"
+
+#: fission180/joints_motion_ui.py
+msgid "Click the joints to move (their rows in the browser or timeline, or a jointed component), then set their values at the steps."
+msgstr "单击要运动的联接（其在浏览器或时间轴中的行，或已联接的零部件），然后设置其在各时间点的值。"
+
+#: fission180/joints_motion_ui.py
+msgid "Click two joints (their rows in the browser or timeline, or a jointed component): when the first moves, the second follows. For a screw, click one joint that turns and slides and tick Link with Same Joint."
+msgstr "单击两个联接（其在浏览器或时间轴中的行，或已联接的零部件）：第一个运动时，第二个随之运动。对于螺旋运动，请单击一个既能旋转又能滑动的联接，并勾选“与同一联接关联”。"
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgid "Click two or more components (in the view or the browser)."
+msgstr "单击两个或多个零部件（在视图或浏览器中）。"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Component Drag"
+msgstr "拖动零部件"
+
+#: fission180/joints_motion_ui.py
+msgid "Components move through each other (the default)."
+msgstr "零部件可相互穿过（默认）。"
+
+#: fission180/joints_motion_ui.py
+msgid "Components that stop where they touch while contact sets are on."
+msgstr "启用接触集时，在相互接触处停止的零部件。"
+
+#: fission180/joints_motion_ui.py
+msgid "Contact is off: turn on ASSEMBLE > Enable Contact Sets for the set to stop the motion."
+msgstr "接触已关闭：请打开“装配 > 启用接触集”，使接触集能够停止运动。"
+
+#: fission180/joints_motion_ui.py
+msgid "Delete Point"
+msgstr "删除点"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Disable Contact"
+msgstr "禁用接触"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Enable All Contact"
+msgstr "启用所有接触"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Enable Contact Sets"
+msgstr "启用接触集"
+
+#: fission180/joints_motion_ui.py
+msgid "Every component stops where it touches another when moved (slower)."
+msgstr "移动时，每个零部件在与其他零部件接触处停止（较慢）。"
+
+#: fission180/joints_motion_ui.py
+msgid "it was cancelled"
+msgstr "已取消"
+
+#: fission180/joints_motion_ui.py
+msgid "Joint 2 moves the other way"
+msgstr "联接 2 反向运动"
+
+#: fission180/joints_motion_ui.py
+msgid "Joint {number} = {formula}"
+msgstr "联接 {number} = {formula}"
+
+#: fission180/joints_motion_ui.py
+msgid "Joint {number}: {joint}"
+msgstr "联接 {number}：{joint}"
+
+#: fission180/joints_motion_ui.py
+msgid "Link with Same Joint"
+msgstr "与同一联接关联"
+
+#: fission180/joints_motion_ui.py
+msgid "Link with Same Joint is ticked: untick it to link two joints, or clear the joint to pick another."
+msgstr "已勾选“与同一联接关联”：要关联两个联接，请取消勾选；要选择其他联接，请清除当前联接。"
+
+#: fission180/joints_motion_ui.py
+msgid "Link with Same Joint needs one joint that both turns and slides (Cylindrical, Pin-Slot): click it first."
+msgstr "“与同一联接关联”需要一个既能旋转又能滑动的联接（圆柱副、销槽副）：请先单击它。"
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgid "Make a joint with a motion (Revolute, Slider...) first."
+msgstr "请先创建可运动的联接（旋转副、滑动副等）。"
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgid "Motion"
+msgstr "运动"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Motion Link"
+msgstr "运动关联"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Motion Study"
+msgstr "运动算例"
+
+#: fission180/joints_motion_ui.py
+msgid "MP4 video (*.mp4);;AVI video (*.avi)"
+msgstr "MP4 视频 (*.mp4);;AVI 视频 (*.avi)"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "New Contact Set"
+msgstr "新建接触集"
+
+#: fission180/joints_motion_ui.py
+msgid "Pick a joint first."
+msgstr "请先选择联接。"
+
+#: fission180/joints_motion_ui.py
+msgid "Pick the joints to move first."
+msgstr "请先选择要运动的联接。"
+
+#: fission180/joints_motion_ui.py
+msgid "Pick the joints to move."
+msgstr "选择要运动的联接。"
+
+#: fission180/joints_motion_ui.py
+msgid "Pick two joints."
+msgstr "选择两个联接。"
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgid "Pick two or more components."
+msgstr "选择两个或多个零部件。"
+
+#: fission180/joints_motion_ui.py
+#: fission180/manufacture_simulate_ui.py
+#: fission180/simulation_results_view.py
+#: fission180/simulation_time_ui.py
+msgid "Play"
+msgstr "播放"
+
+#: fission180/joints_motion_ui.py
+msgid "Playhead"
+msgstr "播放头"
+
+#: fission180/joints_motion_ui.py
+msgctxt "tick box: the other way round"
+msgid "Reverse"
+msgstr "反向"
+
+#: fission180/joints_motion_ui.py
+msgid "Save the study, played once at its speed, as a video (MP4, or AVI by the name)"
+msgstr "将算例按其速度播放一次并保存为视频（MP4，或按文件名保存为 AVI）"
+
+#: fission180/joints_motion_ui.py
+msgid "Save Video"
+msgstr "保存视频"
+
+#: fission180/joints_motion_ui.py
+msgid "Save Video..."
+msgstr "保存视频..."
+
+#: fission180/joints_motion_ui.py
+msgid "Saved {file}."
+msgstr "已保存 {file}。"
+
+#: fission180/joints_motion_ui.py
+msgid "Saving the video: {done} of {n} frame."
+msgid_plural "Saving the video: {done} of {n} frames."
+msgstr[0] "正在保存视频：{done} / {n} 帧。"
+
+#: fission180/joints_motion_ui.py
+msgid "Set joint values at steps and play them back (once, in a loop or back and forth)."
+msgstr "在各时间点设置联接值并播放（一次、循环或往返）。"
+
+#: fission180/joints_motion_ui.py
+msgid "Set Point"
+msgstr "设置点"
+
+#: fission180/joints_motion_ui.py
+#: fission180/manufacture_simulate_ui.py
+msgid "Speed"
+msgstr "速度"
+
+#: fission180/joints_motion_ui.py
+msgctxt "a place on the bar of a motion study, 0 to 100"
+msgid "Step"
+msgstr "时间点"
+
+#: fission180/joints_motion_ui.py
+msgid "The components of each contact set stop where they touch when moved."
+msgstr "移动时，每个接触集中的零部件在相互接触处停止。"
+
+#: fission180/joints_motion_ui.py
+#: fission180/motion_core.py
+msgid "The first joint's value cannot be 0: type how far it moves."
+msgstr "第一个联接的值不能为 0：请输入其运动量。"
+
+#: fission180/joints_motion_ui.py
+msgid "The joint takes this value at this step"
+msgstr "联接在此时间点取此值"
+
+#: fission180/joints_motion_ui.py
+msgid "the Motion Study was closed"
+msgstr "运动算例已关闭"
+
+#: fission180/joints_motion_ui.py
+msgid "Tie one joint's rotation to its own slide (a screw): pick a joint that both turns and slides (Cylindrical, Pin-Slot)"
+msgstr "将一个联接的旋转与其自身的滑动关联（螺旋运动）：选择既能旋转又能滑动的联接（圆柱副、销槽副）"
+
+#: fission180/joints_motion_ui.py
+msgid "Tie two joints' motion: when one moves, the other follows by a ratio (a gear and a rack, two gears)."
+msgstr "关联两个联接的运动：一个运动时，另一个按比率随之运动（齿轮和齿条、两个齿轮）。"
+
+#: fission180/joints_motion_ui.py
+msgid "When ticked, dragging a component with the mouse moves it along its joints; untick it to draw a selection box from a component instead."
+msgstr "勾选后，用鼠标拖动零部件会使其沿联接运动；取消勾选后，从零部件上开始拖动会拖出选择框。"
+
+#: fission180/joints_motion_ui.py
+msgid "{first} and {second} touch: the motion stops there (contact is on)."
+msgstr "“{first}”与“{second}”相互接触：运动在此处停止（接触已启用）。"
+
+#: fission180/joints_motion_ui.py
+msgid "{joint} is rigid: it has no motion to study."
+msgstr "联接“{joint}”是刚性的：没有可用于算例的运动。"
+
+#: fission180/joints_motion_ui.py
+msgid "{joint}: its rotation"
+msgstr "{joint}：旋转"
+
+#: fission180/joints_motion_ui.py
+msgid "{joint}: its slide"
+msgstr "{joint}：滑动"
+
+#: fission180/joints_motion_ui.py
+msgid "{part} has no joint with a motion."
+msgstr "“{part}”没有可运动的联接。"
+
+#: fission180/joints_motion_ui.py
+msgid "⚠ The video was not saved: {error}"
+msgstr "⚠ 未保存视频：{error}"
+
+#: fission180/joints_ui.py
+msgid "A joint needs two bodies or components in the design."
+msgstr "联接需要设计中有两个实体或零部件。"
+
+#: fission180/joints_ui.py
+msgid "A rigid group needs two bodies or components in the design."
+msgstr "刚性组需要设计中有两个实体或零部件。"
+
+#: fission180/joints_ui.py
+msgid "A rigid joint has no motion to animate."
+msgstr "刚性联接没有可播放的运动。"
+
+#: fission180/joints_ui.py
+msgid "An as-built joint needs two bodies or components in the design."
+msgstr "原位联接需要设计中有两个实体或零部件。"
+
+#: fission180/joints_ui.py
+msgid "An as-built joint takes two components; clear one first."
+msgstr "原位联接只需两个零部件；请先清除一个。"
+
+#: fission180/joints_ui.py
+msgid "Angle limits"
+msgstr "角度限制"
+
+#: fission180/joints_ui.py
+msgid "angle {angle}°"
+msgstr "角度 {angle}°"
+
+#: fission180/joints_ui.py
+#: fission180/timeline_core.py
+msgid "As-Built Joint"
+msgstr "原位联接"
+
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+msgid "As-built Joint"
+msgstr "原位联接"
+
+#: fission180/joints_ui.py
+msgid "between two faces"
+msgstr "两个面之间"
+
+#: fission180/joints_ui.py
+msgid "Between Two Faces needs a flat face: click one."
+msgstr "“两个面之间”需要平整面：请单击一个。"
+
+#: fission180/joints_ui.py
+msgid "centre"
+msgstr "中心"
+
+#: fission180/joints_ui.py
+msgid "circle centre"
+msgstr "圆心"
+
+#: fission180/joints_ui.py
+msgid "Click a face, edge or corner of the component (a snap point)."
+msgstr "单击零部件的面、边或角点（捕捉点）。"
+
+#: fission180/joints_ui.py
+msgid "Click a joint (in the browser or the timeline), or a jointed component."
+msgstr "单击一个联接（在浏览器或时间轴中），或一个已联接的零部件。"
+
+#: fission180/joints_ui.py
+msgid "Click a snap point on a component: the joint origin goes there."
+msgstr "单击零部件上的捕捉点：联接原点将放在该处。"
+
+#: fission180/joints_ui.py
+msgid "Click a snap point on the first component (the one that will move)."
+msgstr "单击第一个零部件（将要移动的零部件）上的捕捉点。"
+
+#: fission180/joints_ui.py
+msgid "Click a snap point on the second component."
+msgstr "单击第二个零部件上的捕捉点。"
+
+#: fission180/joints_ui.py
+msgid "Click a snap point: it is brought onto the plane between the two faces."
+msgstr "单击一个捕捉点：它会被移到两个面之间的平面上。"
+
+#: fission180/joints_ui.py
+msgid "Click two components (in the view or the browser)."
+msgstr "单击两个零部件（在视图或浏览器中）。"
+
+#: fission180/joints_ui.py
+msgid "Click two edges of the first component (the one that will move): the joint origin goes where they meet."
+msgstr "单击第一个零部件（将要移动的零部件）的两条边：联接原点将位于两条边的交点。"
+
+#: fission180/joints_ui.py
+msgid "Click two edges of the second component: the joint origin goes where they meet."
+msgstr "单击第二个零部件的两条边：联接原点将位于两条边的交点。"
+
+#: fission180/joints_ui.py
+msgid "Click two edges: the joint origin goes where they meet."
+msgstr "单击两条边：联接原点将位于两条边的交点。"
+
+#: fission180/joints_ui.py
+msgid "Click two flat faces (Plane 1, Plane 2), then a snap point: the joint origin goes between the faces."
+msgstr "单击两个平整面（平面 1、平面 2），然后单击一个捕捉点：联接原点将位于两个面之间。"
+
+#: fission180/joints_ui.py
+msgid "Click two flat faces of the first component (the one that will move) (Plane 1, Plane 2): the joint origin goes halfway between them."
+msgstr "单击第一个零部件（将要移动的零部件）的两个平整面（平面 1、平面 2）：联接原点将位于两者正中间。"
+
+#: fission180/joints_ui.py
+msgid "Click two flat faces of the second component (Plane 1, Plane 2): the joint origin goes halfway between them."
+msgstr "单击第二个零部件的两个平整面（平面 1、平面 2）：联接原点将位于两者正中间。"
+
+#: fission180/joints_ui.py
+#: fission180/tangent_ui.py
+msgid "Component 1"
+msgstr "零部件 1"
+
+#: fission180/joints_ui.py
+#: fission180/tangent_ui.py
+msgid "Component 2"
+msgstr "零部件 2"
+
+#: fission180/joints_ui.py
+msgid "Components inside the picked components are locked in too"
+msgstr "所选零部件内部的零部件也一并锁定"
+
+#: fission180/joints_ui.py
+msgid "Components moved"
+msgstr "零部件已移动"
+
+#: fission180/joints_ui.py
+#: fission180/partdown/merge.py
+msgid "corner"
+msgstr "角点"
+
+#: fission180/joints_ui.py
+msgid "edge intersection"
+msgstr "边的交点"
+
+#: fission180/joints_ui.py
+msgid "Edit As-Built Joint"
+msgstr "编辑原位联接"
+
+#: fission180/joints_ui.py
+msgid "Fix the selected component where it is in this design (or free it again)."
+msgstr "将所选零部件固定在此设计中的当前位置（或再次释放）。"
+
+#: fission180/joints_ui.py
+msgid "Flip the limits to the other side of the joint's zero (Minimum and Maximum change places)"
+msgstr "将限制翻转到联接零点的另一侧（最小值和最大值互换）"
+
+#: fission180/joints_ui.py
+msgid "Go to {step}"
+msgstr "转到“{step}”"
+
+#: fission180/joints_ui.py
+msgid "Ground / Unground"
+msgstr "固定/取消固定到父级"
+
+#: fission180/joints_ui.py
+msgid "Ground {part}"
+msgstr "将“{part}”固定到父级"
+
+#: fission180/joints_ui.py
+msgid "Hold the selected body or component in place (or free it again)."
+msgstr "将所选实体或零部件固定到父级（或再次释放）。"
+
+#: fission180/joints_ui.py
+msgid "Include Child Components"
+msgstr "包含子零部件"
+
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Joint Origin"
+msgstr "联接原点"
+
+#: fission180/joints_ui.py
+msgid "Joint two components where they stand (nothing moves): pick them, the type and, for a moving joint, the position of its axis."
+msgstr "在当前位置联接两个零部件（不移动任何对象）：选择零部件和类型；对于可运动的联接，还要选择其轴的位置。"
+
+#: fission180/joints_ui.py
+msgid "Joint two components: click a snap point on each (J). Rigid, Revolute, Slider, Cylindrical, Pin-Slot, Planar or Ball, with offsets, limits and an animated preview."
+msgstr "联接两个零部件：在每个零部件上单击一个捕捉点（J）。刚性、旋转副、滑动副、圆柱副、销槽副、平面副或球面副，带有偏移、限制和动画预览。"
+
+#: fission180/joints_ui.py
+msgid "Lock two or more components together where they stand."
+msgstr "将两个或多个零部件在当前位置锁定在一起。"
+
+#: fission180/joints_ui.py
+msgid "Lock {joint}"
+msgstr "锁定“{joint}”"
+
+#: fission180/joints_ui.py
+msgid "Maximum"
+msgstr "最大值"
+
+#: fission180/joints_ui.py
+msgid "midpoint"
+msgstr "中点"
+
+#: fission180/joints_ui.py
+msgid "Minimum"
+msgstr "最小值"
+
+#: fission180/joints_ui.py
+msgid "Move a joint to an angle or a distance, with a slider and Animate."
+msgstr "使用滑块和“播放动画”，将联接驱动到某个角度或距离。"
+
+#: fission180/joints_ui.py
+msgid "No snap point there; try a face, an edge or a corner."
+msgstr "此处没有捕捉点；请尝试面、边或角点。"
+
+#: fission180/joints_ui.py
+msgid "Nothing moved since the last position: nothing to capture."
+msgstr "自上次记录位置以来没有任何移动：没有可记录的内容。"
+
+#: fission180/joints_ui.py
+msgid "Nothing moved since the last position: nothing to revert."
+msgstr "自上次记录位置以来没有任何移动：没有可还原的内容。"
+
+#: fission180/joints_ui.py
+msgid "Nothing to revert: there are no joints yet."
+msgstr "没有可还原的内容：尚无联接。"
+
+#: fission180/joints_ui.py
+msgid "Now: {values}."
+msgstr "当前：{values}。"
+
+#: fission180/joints_ui.py
+msgid "Pick a body or component to ground."
+msgstr "选择要固定到父级的实体或零部件。"
+
+#: fission180/joints_ui.py
+msgid "Pick a body or component to pin."
+msgstr "选择要固定的实体或零部件。"
+
+#: fission180/joints_ui.py
+msgid "Pick a different edge."
+msgstr "请选择其他边。"
+
+#: fission180/joints_ui.py
+msgid "Pick a different face."
+msgstr "请选择其他面。"
+
+#: fission180/joints_ui.py
+msgid "Pick a joint to drive."
+msgstr "选择要驱动的联接。"
+
+#: fission180/joints_ui.py
+msgid "Pick a snap point on each of two components."
+msgstr "在两个零部件上各选择一个捕捉点。"
+
+#: fission180/joints_ui.py
+msgid "Pick a snap point."
+msgstr "选择一个捕捉点。"
+
+#: fission180/joints_ui.py
+msgid "Pick both on {body}."
+msgstr "请在“{body}”上选择这两个对象。"
+
+#: fission180/joints_ui.py
+msgid "Pick the joint's components (and its position) first."
+msgstr "请先选择联接的零部件（及其位置）。"
+
+#: fission180/joints_ui.py
+msgid "Pick the position on one of the two components."
+msgstr "选择两个零部件之一上的位置。"
+
+#: fission180/joints_ui.py
+msgid "Pick the two faces first (Plane 1 and Plane 2)."
+msgstr "请先选择两个面（平面 1 和平面 2）。"
+
+#: fission180/joints_ui.py
+msgid "Pin / Unpin"
+msgstr "固定/取消固定"
+
+#: fission180/joints_ui.py
+msgid "Pin {part}"
+msgstr "固定“{part}”"
+
+#: fission180/joints_ui.py
+msgid "Play the joint with all its motions and limits, and everything tied to it"
+msgstr "播放联接的所有运动（含所有限制），并带动与其相连的所有对象"
+
+#: fission180/joints_ui.py
+msgid "Play the joint's motion (press again or Esc to stop)"
+msgstr "播放联接的运动（再按一次或按 Esc 停止）"
+
+#: fission180/joints_ui.py
+msgid "Play this motion between its limits (press again or Esc to stop). Alone: nothing else holds the component back."
+msgstr "在限制范围内播放此运动（再按一次或按 Esc 停止）。单独播放：不受其他零部件约束。"
+
+#: fission180/joints_ui.py
+msgid "Preview Motion"
+msgstr "预览运动"
+
+#: fission180/joints_ui.py
+msgid "Put a joint origin on a component at a snap point, with offsets, angle and flip; joints can snap to it."
+msgstr "在零部件的捕捉点处放置联接原点，可设置偏移、角度和翻转；联接可以捕捉到它。"
+
+#: fission180/joints_ui.py
+msgid "Put the components back where the last captured position (or the joints) left them."
+msgstr "将零部件放回上次记录的位置（或联接确定的位置）。"
+
+#: fission180/joints_ui.py
+msgid "Record where the components stand now as a step in the timeline."
+msgstr "将零部件的当前位置记录为时间轴中的一个步骤。"
+
+#: fission180/joints_ui.py
+msgid "Remove joints of deleted components"
+msgstr "移除已删除零部件的联接"
+
+#: fission180/joints_ui.py
+msgctxt "where a joint stands when nothing moves it"
+msgid "Rest"
+msgstr "静止位置"
+
+#: fission180/joints_ui.py
+msgid "Revert"
+msgstr "还原"
+
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+msgid "Revert Position"
+msgstr "还原位置"
+
+#: fission180/joints_ui.py
+msgid "Select a body or component first (click it, or its browser row)."
+msgstr "请先选择一个实体或零部件（单击它或其在浏览器中的行）。"
+
+#: fission180/joints_ui.py
+msgid "Select snap"
+msgstr "选择捕捉点"
+
+#: fission180/joints_ui.py
+msgid "Slide limits"
+msgstr "滑动限制"
+
+#: fission180/joints_ui.py
+msgid "slide {slide} mm"
+msgstr "滑动 {slide} mm"
+
+#: fission180/joints_ui.py
+msgctxt "noun: the point a joint sits on"
+msgid "Snap"
+msgstr "捕捉点"
+
+#: fission180/joints_ui.py
+msgid ""
+"Some components were moved since the last captured position.\n"
+"\n"
+"Capture Position keeps them where they are (a Position step in the timeline); Revert puts them back where they were."
+msgstr ""
+"自上次记录位置以来，部分零部件已移动。\n"
+"\n"
+"“记录位置”会让它们留在当前位置（时间轴中的“位置”步骤）；“还原”会将它们放回原处。"
+
+#: fission180/joints_ui.py
+msgid "Turn component 1 over the joint origin"
+msgstr "在联接原点处翻转零部件 1"
+
+#: fission180/joints_ui.py
+msgid "Two Edge Intersection needs an edge: click one."
+msgstr "“两条边的交点”需要边：请单击一条。"
+
+#: fission180/joints_ui.py
+msgid "Unground {part}"
+msgstr "取消将“{part}”固定到父级"
+
+#: fission180/joints_ui.py
+msgid "Unlock {joint}"
+msgstr "解锁“{joint}”"
+
+#: fission180/joints_ui.py
+msgid "Unpin {part}"
+msgstr "取消固定“{part}”"
+
+#: fission180/joints_ui.py
+msgid "With All Limits"
+msgstr "应用所有限制"
+
+#: fission180/joints_ui.py
+msgid "{command} is not finished: {reason}"
+msgstr "“{command}”未完成：{reason}"
+
+#: fission180/joints_ui.py
+msgid "{command} was cancelled (it was not finished)."
+msgstr "已取消“{command}”（未完成）。"
+
+#: fission180/joints_ui.py
+msgid "{command} was cancelled: {reason}"
+msgstr "已取消“{command}”：{reason}"
+
+#: fission180/joints_ui.py
+msgid "{first} and {second} touch: the motion stops there (contact sets are on)."
+msgstr "“{first}”与“{second}”相互接触：运动在此处停止（接触集已启用）。"
+
+#: fission180/joints_ui.py
+msgid "{joint} cannot move now: it lost the face or edge it was made on (Edit Joint, pick it again)."
+msgstr "联接“{joint}”现在无法运动：创建它时所用的面或边已丢失（请使用“编辑联接”重新选择）。"
+
+#: fission180/joints_ui.py
+msgid "{joint} cannot move now: the history marker stands before it."
+msgstr "联接“{joint}”现在无法运动：历史标记位于它之前。"
+
+#: fission180/joints_ui.py
+msgid "{joint} is rigid: it has no motion to drive."
+msgstr "联接“{joint}”是刚性的：没有可驱动的运动。"
+
+#: fission180/joints_ui.py
+msgid "{joint} needs a position: click a snap point on one of the two components (the joint's axis goes through it)."
+msgstr "联接“{joint}”需要位置：单击两个零部件之一上的捕捉点（联接的轴将通过该点）。"
+
+#: fission180/joints_ui.py
+msgid "{part} has no joint with a motion to drive."
+msgstr "“{part}”没有可驱动运动的联接。"
+
+#: fission180/joints_ui.py
+msgid "{part} was grounded to its parent: it is ungrounded so that it can move onto {target} (the first component picked is the one that moves)."
+msgstr "“{part}”原已固定到父级：现已取消固定，使其可以移到“{target}”上（先选择的零部件会移动）。"
+
+#: fission180/motion_core.py
+msgctxt "play it over and over"
+msgid "Loop"
+msgstr "循环"
+
+#: fission180/motion_core.py
+msgctxt "play it forth and back"
+msgid "Ping-Pong"
+msgstr "往返循环"
+
+#: fission180/motion_core.py
+#: fission180/simulation_results_core.py
+msgid "Play Once"
+msgstr "播放一次"
+
+#: fission180/motion_core.py
+msgid "{joint} slides {turn} {unit} for each turn ({amount} {unit} for each degree it turns)."
+msgstr "“{joint}”每转一圈滑动 {turn} {unit}（每转一度滑动 {amount} {unit}）。"
+
+#: fission180/motion_core.py
+msgid "{joint} turns {amount} deg for each {unit} it slides."
+msgstr "“{joint}”每滑动 1 {unit} 转动 {amount} 度。"
+
+#: fission180/motion_core.py
+msgid "{second} moves {amount} {second_unit} for each {first_unit} {first} moves."
+msgstr "“{first}”每移动 1 {first_unit}，“{second}”移动 {amount} {second_unit}。"
+
+#: fission180/my_library.py
+msgid "A part cannot be inserted into itself."
+msgstr "零件不能插入到自身中。"
+
+#: fission180/my_library.py
+msgid "Choose a component or a body."
+msgstr "选择一个零部件或实体。"
+
+#: fission180/my_library.py
+msgid "Fission 180, from the public standards"
+msgstr "Fission 180，依据公开标准"
+
+#: fission180/my_library.py
+msgid "It is linked to another design ({files}) and would not open without it. Use Break Link on it first."
+msgstr "它链接到其他设计（{files}），缺少这些设计就无法打开。请先对其使用“断开链接”。"
+
+#: fission180/my_library.py
+msgid "My Library's folder %s cannot be reached now: connect its drive. If the folder was deleted, make an empty one there."
+msgstr "当前无法访问“我的库”的文件夹 %s：请连接其所在的驱动器。如果该文件夹已被删除，请在原处新建一个空文件夹。"
+
+#: fission180/my_library.py
+msgid "Search for {part} again."
+msgstr "请重新搜索“{part}”。"
+
+#: fission180/my_library.py
+msgid "Standard Hardware"
+msgstr "标准件"
+
+#: fission180/my_library.py
+msgid "The design cannot be opened ({error})."
+msgstr "无法打开该设计（{error}）。"
+
+#: fission180/my_library.py
+msgid "The file is not there any more."
+msgstr "该文件已不存在。"
+
+#: fission180/my_library.py
+msgid "The part was written to {file} but cannot be read there."
+msgstr "零件已写入 {file}，但无法从中读取。"
+
+#: fission180/my_library.py
+msgid "There is no solid in it."
+msgstr "其中没有实心体。"
+
+#: fission180/my_library.py
+msgid "{design} is open in a tab. Close it first."
+msgstr "“{design}”已在选项卡中打开。请先将其关闭。"
+
+#: fission180/my_library.py
+msgid "{part} cannot be changed here."
+msgstr "无法在此处更改“{part}”。"
+
+#: fission180/my_library.py
+msgid "{part} holds a linked design and would not open without it. Use Break Link on it first."
+msgstr "“{part}”包含链接的设计，缺少该设计就无法打开。请先对其使用“断开链接”。"
+
+#: fission180/my_library.py
+msgid "{part} is linked to a design that is not there. Find it, or use Break Link, first."
+msgstr "“{part}”链接到一个不存在的设计。请先找到该设计，或使用“断开链接”。"
+
+#: fission180/my_library.py
+msgid "{part} is not in My Library's folder now."
+msgstr "“{part}”现在不在“我的库”的文件夹中。"
+
+#: fission180/my_library.py
+msgid "{part} was in My Library already."
+msgstr "“{part}”之前已在“我的库”中。"
+
+#: fission180/my_library_core.py
+msgid "Bearings"
+msgstr "轴承"
+
+#: fission180/my_library_core.py
+msgid "Fasteners"
+msgstr "紧固件"
+
+#: fission180/my_library_core.py
+msgid "Fission 180 cannot write in {folder}."
+msgstr "Fission 180 无法写入 {folder}。"
+
+#: fission180/my_library_core.py
+msgid "Gears, Belts and Chains"
+msgstr "齿轮、带和链"
+
+#: fission180/my_library_core.py
+#: fission180/my_library_ui.py
+msgid "Give the part a name."
+msgstr "请为零件命名。"
+
+#: fission180/my_library_core.py
+msgid "Handles and Hinges"
+msgstr "把手和铰链"
+
+#: fission180/my_library_core.py
+msgid "It changed while it was written: try again."
+msgstr "文件在写入过程中发生了更改：请重试。"
+
+#: fission180/my_library_core.py
+msgid "It is not a design of Fission 180."
+msgstr "这不是 Fission 180 的设计。"
+
+#: fission180/my_library_core.py
+msgid "Motors and Actuators"
+msgstr "电机和执行器"
+
+#: fission180/my_library_core.py
+msgid "My Library takes STEP and IGES files, Fission 180 designs, and KiCad or EAGLE parts"
+msgstr "“我的库”支持 STEP 和 IGES 文件、Fission 180 设计以及 KiCad 或 EAGLE 元器件"
+
+#: fission180/my_library_core.py
+msgid "My Library's folder cannot be reached now."
+msgstr "当前无法访问“我的库”的文件夹。"
+
+#: fission180/my_library_core.py
+msgid "Nothing was added."
+msgstr "未添加任何内容。"
+
+#: fission180/my_library_core.py
+msgid "Pneumatics and Fluids"
+msgstr "气动和流体"
+
+#: fission180/my_library_core.py
+msgid "Profiles and Brackets"
+msgstr "型材和支架"
+
+#: fission180/my_library_core.py
+msgctxt "rings that keep oil or water in"
+msgid "Seals"
+msgstr "密封件"
+
+#: fission180/my_library_core.py
+msgid "Sensors and Switches"
+msgstr "传感器和开关"
+
+#: fission180/my_library_core.py
+msgid "Shafts and Couplings"
+msgstr "轴和联轴器"
+
+#: fission180/my_library_core.py
+msgid "Springs"
+msgstr "弹簧"
+
+#: fission180/my_library_core.py
+msgid "The file cannot be read ({error})."
+msgstr "无法读取该文件（{error}）。"
+
+#: fission180/my_library_core.py
+msgid "The part is not in My Library any more."
+msgstr "该零件已不在“我的库”中。"
+
+#: fission180/my_library_core.py
+msgid "There is already a part called {part} in {category}."
+msgstr "类别“{category}”中已有名为“{part}”的零件。"
+
+#: fission180/my_library_core.py
+msgid "There is no such part in My Library."
+msgstr "“我的库”中没有此零件。"
+
+#: fission180/my_library_core.py
+msgid "{file} could not be changed: {error}"
+msgstr "无法更改 {file}：{error}"
+
+#: fission180/my_library_core.py
+msgid "{file} was not added: {why}"
+msgstr "未添加 {file}：{why}"
+
+#: fission180/my_library_core.py
+msgid "{folder} is a file, not a folder."
+msgstr "{folder} 是文件，不是文件夹。"
+
+#: fission180/my_library_core.py
+msgid "{part} cannot be used on this computer."
+msgstr "“{part}”无法在此电脑上使用。"
+
+#: fission180/my_library_core.py
+msgid "{part} could not be moved: {error}"
+msgstr "无法移动“{part}”：{error}"
+
+#: fission180/my_library_core.py
+msgid "{part} could not be removed: {error}"
+msgstr "无法移除“{part}”：{error}"
+
+#: fission180/my_library_ui.py
+msgid "A web page starts with https:// (or leave it empty)."
+msgstr "网页地址以 https:// 开头（也可留空）。"
+
+#: fission180/my_library_ui.py
+msgctxt "when it was added"
+msgid "Added"
+msgstr "添加时间"
+
+#: fission180/my_library_ui.py
+msgid "Adding ..."
+msgstr "正在添加..."
+
+#: fission180/my_library_ui.py
+msgid "All parts"
+msgstr "所有零件"
+
+#: fission180/my_library_ui.py
+msgid "Category: {category}"
+msgstr "类别：{category}"
+
+#: fission180/my_library_ui.py
+msgid "Choose a part to see what is known about it."
+msgstr "选择一个零件可查看其已知信息。"
+
+#: fission180/my_library_ui.py
+msgid "Choose one or type a new one. A / makes one inside another: Fasteners/Metric"
+msgstr "选择一个类别或输入新类别。用 / 可在类别中创建子类别：紧固件/公制"
+
+#: fission180/my_library_ui.py
+msgid "Electronic"
+msgstr "电子"
+
+#: fission180/my_library_ui.py
+msgid "Fission 180's own part"
+msgstr "Fission 180 自带的零件"
+
+#: fission180/my_library_ui.py
+msgid "From the library {library}"
+msgstr "来自库“{library}”"
+
+#: fission180/my_library_ui.py
+msgid "https://... (optional)"
+msgstr "https://...（可选）"
+
+#: fission180/my_library_ui.py
+msgid "Inserted {part} from My Library: place it, then OK."
+msgstr "已从“我的库”插入“{part}”：放置后单击“确定”。"
+
+#: fission180/my_library_ui.py
+msgid "It was deleted before it could be added."
+msgstr "它在添加之前已被删除。"
+
+#: fission180/my_library_ui.py
+msgid "Its name, category, supplier, part number ..."
+msgstr "名称、类别、供应商、零件编号..."
+
+#: fission180/my_library_ui.py
+msgid "Keep a copy of the selected component or body in My Library, for other designs"
+msgstr "将所选零部件或实体的副本保存到“我的库”，供其他设计使用"
+
+#: fission180/my_library_ui.py
+msgid "Keep a STEP or IGES file you downloaded, a design, or a KiCad or EAGLE part. You can also drop files on this window"
+msgstr "保存下载的 STEP 或 IGES 文件、设计，或 KiCad 或 EAGLE 元器件。也可将文件拖放到此窗口"
+
+#: fission180/my_library_ui.py
+msgid "Kept in {folder}"
+msgstr "保存在 {folder} 中"
+
+#: fission180/my_library_ui.py
+msgid "Looking ..."
+msgstr "正在查找..."
+
+#: fission180/my_library_ui.py
+msgid "Made from"
+msgstr "来源"
+
+#: fission180/my_library_ui.py
+msgid "Mechanical"
+msgstr "机械"
+
+#: fission180/my_library_ui.py
+msgid "More words to find it by (optional)"
+msgstr "便于查找的其他关键词（可选）"
+
+#: fission180/my_library_ui.py
+#: fission180/ribbon_config.py
+msgid "My Library..."
+msgstr "我的库..."
+
+#: fission180/my_library_ui.py
+msgid "Nothing found for “{search}”. Try fewer words, a size (M5) or a part number."
+msgstr "未找到“{search}”。请尝试减少关键词，或搜索规格（M5）或零件编号。"
+
+#: fission180/my_library_ui.py
+msgctxt "said about the parts of a library that is still empty"
+msgid "of your own (a search finds the standard ones too)"
+msgstr "还没有自己的零件（搜索时也会找到标准零件）"
+
+#: fission180/my_library_ui.py
+msgid "Open the Folder"
+msgstr "打开文件夹"
+
+#: fission180/my_library_ui.py
+msgid "Open Web Page"
+msgstr "打开网页"
+
+#: fission180/my_library_ui.py
+msgctxt "the supplier's number of a bought part"
+msgid "Part number"
+msgstr "零件编号"
+
+#: fission180/my_library_ui.py
+msgid "Parts (*.step *.stp *.iges *.igs *.FCStd *.kicad_sym *.kicad_mod *.lbr *.zip *.STEP *.STP *.IGES *.IGS *.ZIP);;All files (*)"
+msgstr "零件 (*.step *.stp *.iges *.igs *.FCStd *.kicad_sym *.kicad_mod *.lbr *.zip *.STEP *.STP *.IGES *.IGS *.ZIP);;所有文件 (*)"
+
+#: fission180/my_library_ui.py
+msgid "Put a copy into the design; then place it with the arrows (or double-click the card)"
+msgstr "将副本放入设计，然后用箭头放置（或双击卡片）"
+
+#: fission180/my_library_ui.py
+msgid "Reading the library"
+msgstr "正在读取库"
+
+#: fission180/my_library_ui.py
+msgid "Search words"
+msgstr "搜索词"
+
+#: fission180/my_library_ui.py
+msgid "Search: a name, a size, a part number ..."
+msgstr "搜索：名称、规格、零件编号..."
+
+#: fission180/my_library_ui.py
+msgid "Select a component or a body first: Add to My Library keeps a copy of it."
+msgstr "请先选择一个零部件或实体：“添加到我的库”会保留其副本。"
+
+#: fission180/my_library_ui.py
+msgid "Take it out of My Library. It goes to the library's trash folder; designs that use it keep their copy"
+msgstr "将其从“我的库”中移除。它会移到库的回收站文件夹；使用它的设计会保留各自的副本"
+
+#: fission180/my_library_ui.py
+msgid ""
+"Take {part} out of My Library?\n"
+"\n"
+"It goes to the library's trash folder. Designs that use it keep their own copy."
+msgstr ""
+"要将“{part}”从“我的库”中移除吗？\n"
+"\n"
+"它会移到库的回收站文件夹。使用它的设计会保留各自的副本。"
+
+#: fission180/my_library_ui.py
+msgid "The first {n} part: type a word to find the others"
+msgid_plural "The first {n} parts: type a word to find the others"
+msgstr[0] "前 {n} 个零件：输入关键词可查找其他零件"
+
+#: fission180/my_library_ui.py
+msgid "The folder My Library is kept in"
+msgstr "“我的库”所在的文件夹"
+
+#: fission180/my_library_ui.py
+msgid "The supplier's page, in your own web browser"
+msgstr "在网页浏览器中打开供应商的页面"
+
+#: fission180/my_library_ui.py
+msgid "The supplier's part number (optional)"
+msgstr "供应商的零件编号（可选）"
+
+#: fission180/my_library_ui.py
+msgid ""
+"There is nothing here yet.\n"
+"\n"
+"Drop a STEP file from a supplier on this window, or click Add File. In a design, right-click a component in the browser and choose Add to My Library."
+msgstr ""
+"这里还没有任何内容。\n"
+"\n"
+"将供应商提供的 STEP 文件拖放到此窗口，或单击“添加文件”。在设计中，可在浏览器中右键单击零部件并选择“添加到我的库”。"
+
+#: fission180/my_library_ui.py
+msgid "Use the Standard Folder"
+msgstr "使用标准文件夹"
+
+#: fission180/my_library_ui.py
+msgid "Web page"
+msgstr "网页"
+
+#: fission180/my_library_ui.py
+msgid "What its maker allows, if you know it (optional)"
+msgstr "制作者允许的用途（如果知道，可选）"
+
+#: fission180/my_library_ui.py
+msgid "Where My Library is kept"
+msgstr "“我的库”的保存位置"
+
+#: fission180/my_library_ui.py
+msgid "Who sells it (optional)"
+msgstr "销售商（可选）"
+
+#: fission180/my_library_ui.py
+msgid "Your own parts, for every design: keep the STEP files you download and the components you make, find them by name, size or part number, and insert a copy"
+msgstr "自己的零件，可用于每个设计：保存下载的 STEP 文件和自己创建的零部件，按名称、规格或零件编号查找，并插入副本"
+
+#: fission180/my_library_ui.py
+msgid "{name}: not stated"
+msgstr "{name}：未注明"
+
+#: fission180/my_library_ui.py
+msgid "{n} part of your own (a search finds the standard ones too)"
+msgid_plural "{n} parts of your own (a search finds the standard ones too)"
+msgstr[0] "{n} 个自己的零件（搜索时也会找到标准零件）"
+
+#: fission180/my_library_ui.py
+msgid "{n} part, {mine} of them yours"
+msgid_plural "{n} parts, {mine} of them yours"
+msgstr[0] "{n} 个零件，其中 {mine} 个是自己的"
+
+#: fission180/my_library_ui.py
+msgid "{part} was not inserted: {error}"
+msgstr "未插入“{part}”：{error}"
+
+#: fission180/my_library_ui.py
+msgid "{part} was removed: it is in the library's trash folder."
+msgstr "已移除“{part}”：它在库的回收站文件夹中。"

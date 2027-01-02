@@ -1,0 +1,4077 @@
+# Fission 180 in Indonesian (Bahasa Indonesia): looks.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/appearance.py
+#: fission180/appearance_library.py
+msgid "Custom {colour}"
+msgstr "Kustom {colour}"
+
+#: fission180/appearance.py
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "My Appearances"
+msgstr "Penampilan Saya"
+
+#: fission180/appearance.py
+msgid "This is the design's default look: bodies show it until they are given another. Edit it instead."
+msgstr "Ini penampilan bawaan desain: bodi menampilkannya sampai diberi yang lain. Edit saja penampilan ini."
+
+#: fission180/appearance.py
+msgid "{bodies} shows this look because of its physical material. Give it another appearance or another material first."
+msgstr "{bodies} menampilkan penampilan ini karena material fisiknya. Beri penampilan atau material lain dahulu."
+
+#: fission180/appearance.py
+#: fission180/appearance_library.py
+msgid "{look} (default)"
+msgstr "{look} (bawaan)"
+
+#: fission180/appearance_edit_ui.py
+msgid "#RRGGBB, or empty for automatic"
+msgstr "#RRGGBB, atau kosong untuk otomatis"
+
+#: fission180/appearance_edit_ui.py
+msgid "#RRGGBB: the colour of the pattern's dark parts. Empty: a deeper shade of the look's own colour."
+msgstr "#RRGGBB: warna bagian gelap pola. Kosong: nuansa yang lebih gelap dari warna penampilan itu sendiri."
+
+#: fission180/appearance_edit_ui.py
+#: fission180/plastic_lip_ui.py
+msgid "Advanced"
+msgstr "Lanjutan"
+
+#: fission180/appearance_edit_ui.py
+msgid "Another look of this design is called {name} already."
+msgstr "Penampilan lain dalam desain ini sudah bernama {name}."
+
+#: fission180/appearance_edit_ui.py
+msgid "Automatic (a shade of the colour)"
+msgstr "Otomatis (nuansa dari warnanya)"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/materials_ui.py
+#: fission180/render_core.py
+#: fission180/render_light.py
+msgid "Brightness"
+msgstr "Kecerahan"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Colour"
+msgstr "Warna"
+
+#: fission180/appearance_edit_ui.py
+msgid "Cut-outs"
+msgstr "Lubang potongan"
+
+#: fission180/appearance_edit_ui.py
+msgid "Edit Appearance"
+msgstr "Edit Penampilan"
+
+#: fission180/appearance_edit_ui.py
+msgid "Give the look a name."
+msgstr "Beri nama penampilan ini."
+
+#: fission180/appearance_edit_ui.py
+msgid "Glow"
+msgstr "Pendaran"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/hardware_ui.py
+#: fission180/manufacture_core.py
+#: fission180/plastic_boss_ui.py
+msgid "None"
+msgstr "Tidak Ada"
+
+#: fission180/appearance_edit_ui.py
+msgid "Only a renderer shows this; the 3D view shows colour, shine, see-through, glow and pattern."
+msgstr "Hanya program render yang menampilkannya; tampilan 3D menampilkan warna, kilap, tembus pandang, pendaran, dan pola."
+
+#: fission180/appearance_edit_ui.py
+msgctxt "a picture that repeats on a surface"
+msgid "Pattern"
+msgstr "Pola"
+
+#: fission180/appearance_edit_ui.py
+msgid "Pattern colour"
+msgstr "Warna pola"
+
+#: fission180/appearance_edit_ui.py
+msgid "Relief pattern (bump)"
+msgstr "Pola relief (bump)"
+
+#: fission180/appearance_edit_ui.py
+msgid "renderer only"
+msgstr "hanya program render"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/appearance_map_ui.py
+#: fission180/coil_ui.py
+#: fission180/form_edit_ui.py
+msgid "Rotation"
+msgstr "Rotasi"
+
+#: fission180/appearance_edit_ui.py
+msgid "Roughness map"
+msgstr "Peta kekasaran"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/appearance_map_ui.py
+msgctxt "how large the picture on a surface is"
+msgid "Scale"
+msgstr "Skala"
+
+#: fission180/appearance_edit_ui.py
+msgid "Scale and Rotation turn and size a pattern: this look has none."
+msgstr "Skala dan Rotasi mengatur ukuran dan putaran pola: penampilan ini tidak memiliki pola."
+
+#: fission180/appearance_edit_ui.py
+msgid "See-through"
+msgstr "Tembus pandang"
+
+#: fission180/appearance_edit_ui.py
+msgid "Shine"
+msgstr "Kilap"
+
+#: fission180/appearance_edit_ui.py
+msgid "Type a colour as #RRGGBB (for example #FF6FB5)."
+msgstr "Ketik warna sebagai #RRGGBB (misalnya #FF6FB5)."
+
+#: fission180/appearance_library.py
+msgid "ABS, black"
+msgstr "ABS, hitam"
+
+#: fission180/appearance_library.py
+msgid "ABS, blue"
+msgstr "ABS, biru"
+
+#: fission180/appearance_library.py
+msgid "ABS, green"
+msgstr "ABS, hijau"
+
+#: fission180/appearance_library.py
+msgid "ABS, grey"
+msgstr "ABS, abu-abu"
+
+#: fission180/appearance_library.py
+msgid "ABS, red"
+msgstr "ABS, merah"
+
+#: fission180/appearance_library.py
+msgid "ABS, textured black"
+msgstr "ABS, hitam bertekstur"
+
+#: fission180/appearance_library.py
+msgid "ABS, white"
+msgstr "ABS, putih"
+
+#: fission180/appearance_library.py
+msgid "ABS, yellow"
+msgstr "ABS, kuning"
+
+#: fission180/appearance_library.py
+msgid "Acetal, white"
+msgstr "Asetal, putih"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, blue tint"
+msgstr "Akrilik, semburat biru"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, clear"
+msgstr "Akrilik, bening"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, red tint"
+msgstr "Akrilik, semburat merah"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, smoke"
+msgstr "Akrilik, kelabu asap"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized black"
+msgstr "Aluminium, anodisasi hitam"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized blue"
+msgstr "Aluminium, anodisasi biru"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized clear"
+msgstr "Aluminium, anodisasi bening"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized gold"
+msgstr "Aluminium, anodisasi emas"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized green"
+msgstr "Aluminium, anodisasi hijau"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, anodized orange"
+msgstr "Aluminium, anodisasi oranye"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, anodized purple"
+msgstr "Aluminium, anodisasi ungu"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized red"
+msgstr "Aluminium, anodisasi merah"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, brushed"
+msgstr "Aluminium, disikat"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, cast"
+msgstr "Aluminium, cor"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, polished"
+msgstr "Aluminium, dipoles"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, satin"
+msgstr "Aluminium, satin"
+
+#: fission180/appearance_library.py
+msgctxt "the wood"
+msgid "Ash"
+msgstr "Ash"
+
+#: fission180/appearance_library.py
+msgid "Baked dough"
+msgstr "Adonan panggang"
+
+#: fission180/appearance_library.py
+msgid "Bamboo"
+msgstr "Bambu"
+
+#: fission180/appearance_library.py
+msgid "Beech"
+msgstr "Beech"
+
+#: fission180/appearance_library.py
+msgid "Birch"
+msgstr "Birch"
+
+#: fission180/appearance_library.py
+#: fission180/manufacture_core.py
+#: fission180/material.py
+msgid "Brass"
+msgstr "Kuningan"
+
+#: fission180/appearance_library.py
+msgid "Brass, brushed"
+msgstr "Kuningan, disikat"
+
+#: fission180/appearance_library.py
+msgid "Brass, polished"
+msgstr "Kuningan, dipoles"
+
+#: fission180/appearance_library.py
+msgid "Brass, satin"
+msgstr "Kuningan, satin"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Bronze"
+msgstr "Perunggu"
+
+#: fission180/appearance_library.py
+msgid "Bronze, aged"
+msgstr "Perunggu, tua"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Carbon Fibre"
+msgstr "Serat Karbon"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, forged"
+msgstr "Serat karbon, forged"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, matte"
+msgstr "Serat karbon, doff"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, plain weave"
+msgstr "Serat karbon, anyaman polos"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, twill"
+msgstr "Serat karbon, anyaman twill"
+
+#: fission180/appearance_library.py
+msgid "Cardboard"
+msgstr "Kardus"
+
+#: fission180/appearance_library.py
+msgid "Ceramic"
+msgstr "Keramik"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, black glazed"
+msgstr "Keramik, glasir hitam"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, blue glazed"
+msgstr "Keramik, glasir biru"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, matte white"
+msgstr "Keramik, putih doff"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, white glazed"
+msgstr "Keramik, glasir putih"
+
+#: fission180/appearance_library.py
+msgctxt "the wood"
+msgid "Cherry"
+msgstr "Ceri"
+
+#: fission180/appearance_library.py
+msgid "Chrome"
+msgstr "Krom"
+
+#: fission180/appearance_library.py
+msgid "Chrome, black"
+msgstr "Krom, hitam"
+
+#: fission180/appearance_library.py
+msgid "Clear plastic"
+msgstr "Plastik bening"
+
+#: fission180/appearance_library.py
+msgid "Cloth, black"
+msgstr "Kain, hitam"
+
+#: fission180/appearance_library.py
+msgid "Cloth, blue"
+msgstr "Kain, biru"
+
+#: fission180/appearance_library.py
+msgid "Cloth, canvas"
+msgstr "Kain, kanvas"
+
+#: fission180/appearance_library.py
+msgid "Cloth, denim"
+msgstr "Kain, denim"
+
+#: fission180/appearance_library.py
+msgid "Cloth, grey"
+msgstr "Kain, abu-abu"
+
+#: fission180/appearance_library.py
+msgid "Cloth, red"
+msgstr "Kain, merah"
+
+#: fission180/appearance_library.py
+msgid "Cloth, white"
+msgstr "Kain, putih"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Concrete"
+msgstr "Beton"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgctxt "the metal"
+msgid "Copper"
+msgstr "Tembaga"
+
+#: fission180/appearance_library.py
+msgid "Copper, patina"
+msgstr "Tembaga, patina"
+
+#: fission180/appearance_library.py
+msgid "Copper, polished"
+msgstr "Tembaga, dipoles"
+
+#: fission180/appearance_library.py
+msgid "Cork"
+msgstr "Gabus"
+
+#: fission180/appearance_library.py
+msgid "Display, lit"
+msgstr "Layar, menyala"
+
+#: fission180/appearance_library.py
+msgid "Ebony"
+msgstr "Eboni"
+
+#: fission180/appearance_library.py
+msgid "Emissive"
+msgstr "Bercahaya"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Fibreglass"
+msgstr "Serat kaca"
+
+#: fission180/appearance_library.py
+msgid "Foam, black"
+msgstr "Busa, hitam"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Glass"
+msgstr "Kaca"
+
+#: fission180/appearance_library.py
+msgid "Glass, amber"
+msgstr "Kaca, amber"
+
+#: fission180/appearance_library.py
+msgid "Glass, blue tint"
+msgstr "Kaca, semburat biru"
+
+#: fission180/appearance_library.py
+msgid "Glass, clear"
+msgstr "Kaca, bening"
+
+#: fission180/appearance_library.py
+msgid "Glass, frosted"
+msgstr "Kaca, buram"
+
+#: fission180/appearance_library.py
+msgid "Glass, green tint"
+msgstr "Kaca, semburat hijau"
+
+#: fission180/appearance_library.py
+msgid "Glass, red tint"
+msgstr "Kaca, semburat merah"
+
+#: fission180/appearance_library.py
+msgid "Glass, smoke"
+msgstr "Kaca, kelabu asap"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, black"
+msgstr "Plastik mengilap, hitam"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, blue"
+msgstr "Plastik mengilap, biru"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, brown"
+msgstr "Plastik mengilap, cokelat"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, green"
+msgstr "Plastik mengilap, hijau"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, grey"
+msgstr "Plastik mengilap, abu-abu"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, orange"
+msgstr "Plastik mengilap, oranye"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, pink"
+msgstr "Plastik mengilap, merah muda"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, purple"
+msgstr "Plastik mengilap, ungu"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, red"
+msgstr "Plastik mengilap, merah"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, white"
+msgstr "Plastik mengilap, putih"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, yellow"
+msgstr "Plastik mengilap, kuning"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Gold"
+msgstr "Emas"
+
+#: fission180/appearance_library.py
+msgid "Gold, polished"
+msgstr "Emas, dipoles"
+
+#: fission180/appearance_library.py
+msgid "Gold, rose"
+msgstr "Emas, rose"
+
+#: fission180/appearance_library.py
+msgid "Granite"
+msgstr "Granit"
+
+#: fission180/appearance_library.py
+msgid "Ice"
+msgstr "Es"
+
+#: fission180/appearance_library.py
+msgid "Icing, pink"
+msgstr "Icing, merah muda"
+
+#: fission180/appearance_library.py
+msgid "Iron, cast"
+msgstr "Besi, cor"
+
+#: fission180/appearance_library.py
+msgid "Iron, wrought"
+msgstr "Besi, tempa"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgctxt "the metal"
+msgid "Lead"
+msgstr "Timbal"
+
+#: fission180/appearance_library.py
+msgid "Leather and Cloth"
+msgstr "Kulit dan Kain"
+
+#: fission180/appearance_library.py
+msgid "Leather, black"
+msgstr "Kulit, hitam"
+
+#: fission180/appearance_library.py
+msgid "Leather, brown"
+msgstr "Kulit, cokelat"
+
+#: fission180/appearance_library.py
+msgid "Leather, pebbled brown"
+msgstr "Kulit, cokelat berbutir"
+
+#: fission180/appearance_library.py
+msgid "Leather, red"
+msgstr "Kulit, merah"
+
+#: fission180/appearance_library.py
+msgid "Leather, tan"
+msgstr "Kulit, cokelat muda"
+
+#: fission180/appearance_library.py
+msgid "Leather, white"
+msgstr "Kulit, putih"
+
+#: fission180/appearance_library.py
+msgid "LED, blue"
+msgstr "LED, biru"
+
+#: fission180/appearance_library.py
+msgid "LED, green"
+msgstr "LED, hijau"
+
+#: fission180/appearance_library.py
+msgid "LED, orange"
+msgstr "LED, oranye"
+
+#: fission180/appearance_library.py
+msgid "LED, red"
+msgstr "LED, merah"
+
+#: fission180/appearance_library.py
+msgid "LED, warm white"
+msgstr "LED, putih hangat"
+
+#: fission180/appearance_library.py
+msgid "LED, white"
+msgstr "LED, putih"
+
+#: fission180/appearance_library.py
+msgid "LED, yellow"
+msgstr "LED, kuning"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Magnesium"
+msgstr "Magnesium"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Mahogany"
+msgstr "Mahoni"
+
+#: fission180/appearance_library.py
+msgid "Maple"
+msgstr "Maple"
+
+#: fission180/appearance_library.py
+msgid "Marble, black"
+msgstr "Marmer, hitam"
+
+#: fission180/appearance_library.py
+msgid "Marble, white"
+msgstr "Marmer, putih"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, black"
+msgstr "Plastik doff, hitam"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, blue"
+msgstr "Plastik doff, biru"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, green"
+msgstr "Plastik doff, hijau"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, grey"
+msgstr "Plastik doff, abu-abu"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, orange"
+msgstr "Plastik doff, oranye"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, red"
+msgstr "Plastik doff, merah"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, white"
+msgstr "Plastik doff, putih"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, yellow"
+msgstr "Plastik doff, kuning"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Metal"
+msgstr "Logam"
+
+#: fission180/appearance_library.py
+msgid "Metal, knurled"
+msgstr "Logam, kartel"
+
+#: fission180/appearance_library.py
+msgid "Metal, tread plate"
+msgstr "Logam, pelat bordes"
+
+#: fission180/appearance_library.py
+msgctxt "a material: what a looking glass is made of"
+msgid "Mirror"
+msgstr "Cermin"
+
+#: fission180/appearance_library.py
+msgid "Modelling clay, grey"
+msgstr "Tanah liat model, abu-abu"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Nickel"
+msgstr "Nikel"
+
+#: fission180/appearance_library.py
+msgid "Nylon, black"
+msgstr "Nilon, hitam"
+
+#: fission180/appearance_library.py
+msgid "Nylon, natural"
+msgstr "Nilon, alami"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Oak"
+msgstr "Ek"
+
+#: fission180/appearance_library.py
+msgid "Oak, dark stain"
+msgstr "Ek, pewarna gelap"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+#: fission180/my_library_core.py
+msgid "Other"
+msgstr "Lainnya"
+
+#: fission180/appearance_library.py
+msgid "Paint"
+msgstr "Cat"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss black"
+msgstr "Cat, hitam mengilap"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss blue"
+msgstr "Cat, biru mengilap"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss green"
+msgstr "Cat, hijau mengilap"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss orange"
+msgstr "Cat, oranye mengilap"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss red"
+msgstr "Cat, merah mengilap"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss white"
+msgstr "Cat, putih mengilap"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss yellow"
+msgstr "Cat, kuning mengilap"
+
+#: fission180/appearance_library.py
+msgid "Paint, matte black"
+msgstr "Cat, hitam doff"
+
+#: fission180/appearance_library.py
+msgid "Paint, matte grey"
+msgstr "Cat, abu-abu doff"
+
+#: fission180/appearance_library.py
+msgid "Paint, matte white"
+msgstr "Cat, putih doff"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic black"
+msgstr "Cat, hitam metalik"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic blue"
+msgstr "Cat, biru metalik"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic gold"
+msgstr "Cat, emas metalik"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic green"
+msgstr "Cat, hijau metalik"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic red"
+msgstr "Cat, merah metalik"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic silver"
+msgstr "Cat, perak metalik"
+
+#: fission180/appearance_library.py
+msgid "Paint, primer grey"
+msgstr "Cat, primer abu-abu"
+
+#: fission180/appearance_library.py
+msgid "Paper, white"
+msgstr "Kertas, putih"
+
+#: fission180/appearance_library.py
+msgid "PEEK, natural"
+msgstr "PEEK, alami"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Pine"
+msgstr "Pinus"
+
+#: fission180/appearance_library.py
+msgid "PLA, grey"
+msgstr "PLA, abu-abu"
+
+#: fission180/appearance_library.py
+msgid "PLA, white"
+msgstr "PLA, putih"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Plastic"
+msgstr "Plastik"
+
+#: fission180/appearance_library.py
+msgid "Plywood"
+msgstr "Kayu lapis"
+
+#: fission180/appearance_library.py
+msgid "Polycarbonate, clear"
+msgstr "Polikarbonat, bening"
+
+#: fission180/appearance_library.py
+msgid "Polystyrene foam"
+msgstr "Busa polistirena"
+
+#: fission180/appearance_library.py
+msgid "Polystyrene foam, blue"
+msgstr "Busa polistirena, biru"
+
+#: fission180/appearance_library.py
+msgid "Porcelain"
+msgstr "Porselen"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, black"
+msgstr "Powder coating, hitam"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, blue"
+msgstr "Powder coating, biru"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, green"
+msgstr "Powder coating, hijau"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, grey"
+msgstr "Powder coating, abu-abu"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, orange"
+msgstr "Powder coating, oranye"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, red"
+msgstr "Powder coating, merah"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, white"
+msgstr "Powder coating, putih"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, yellow"
+msgstr "Powder coating, kuning"
+
+#: fission180/appearance_library.py
+msgid "PTFE, white"
+msgstr "PTFE, putih"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Rubber"
+msgstr "Karet"
+
+#: fission180/appearance_library.py
+msgid "Rubber, black"
+msgstr "Karet, hitam"
+
+#: fission180/appearance_library.py
+msgid "Rubber, blue"
+msgstr "Karet, biru"
+
+#: fission180/appearance_library.py
+msgid "Rubber, grey"
+msgstr "Karet, abu-abu"
+
+#: fission180/appearance_library.py
+msgid "Rubber, hard"
+msgstr "Karet, keras"
+
+#: fission180/appearance_library.py
+msgid "Rubber, red"
+msgstr "Karet, merah"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Rubber, soft"
+msgstr "Karet, lunak"
+
+#: fission180/appearance_library.py
+msgid "Rubber, textured"
+msgstr "Karet, bertekstur"
+
+#: fission180/appearance_library.py
+msgid "Rubber, white"
+msgstr "Karet, putih"
+
+#: fission180/appearance_library.py
+msgid "Sandstone"
+msgstr "Batu pasir"
+
+#: fission180/appearance_library.py
+msgid "Silicone, clear"
+msgstr "Silikon, bening"
+
+#: fission180/appearance_library.py
+msgid "Silicone, red"
+msgstr "Silikon, merah"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Silver"
+msgstr "Perak"
+
+#: fission180/appearance_library.py
+msgid "Slate"
+msgstr "Batu sabak"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel mesh, square large"
+msgstr "Kasa baja tahan karat, kotak besar"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel mesh, square small"
+msgstr "Kasa baja tahan karat, kotak kecil"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, brushed"
+msgstr "Baja tahan karat, disikat"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, brushed long"
+msgstr "Baja tahan karat, disikat panjang"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, polished"
+msgstr "Baja tahan karat, dipoles"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, satin"
+msgstr "Baja tahan karat, satin"
+
+#: fission180/appearance_library.py
+msgid "Steel, black oxide"
+msgstr "Baja, oksida hitam"
+
+#: fission180/appearance_library.py
+msgid "Steel, blued"
+msgstr "Baja, dibirukan"
+
+#: fission180/appearance_library.py
+msgid "Steel, brushed"
+msgstr "Baja, disikat"
+
+#: fission180/appearance_library.py
+msgid "Steel, galvanized"
+msgstr "Baja, galvanis"
+
+#: fission180/appearance_library.py
+msgid "Steel, polished"
+msgstr "Baja, dipoles"
+
+#: fission180/appearance_library.py
+msgid "Steel, rusty"
+msgstr "Baja, berkarat"
+
+#: fission180/appearance_library.py
+msgid "Steel, satin"
+msgstr "Baja, satin"
+
+#: fission180/appearance_library.py
+msgid "Stone"
+msgstr "Batu"
+
+#: fission180/appearance_library.py
+msgid "Teak"
+msgstr "Jati"
+
+#: fission180/appearance_library.py
+msgid "Terracotta"
+msgstr "Terakota"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+#: fission180/simulation_core.py
+msgid "Titanium"
+msgstr "Titanium"
+
+#: fission180/appearance_library.py
+msgid "Titanium, polished"
+msgstr "Titanium, dipoles"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Tungsten"
+msgstr "Tungsten"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgctxt "the wood"
+msgid "Walnut"
+msgstr "Walnut"
+
+#: fission180/appearance_library.py
+msgid "Water"
+msgstr "Air"
+
+#: fission180/appearance_library.py
+msgid "Wax"
+msgstr "Lilin"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Wood"
+msgstr "Kayu"
+
+#: fission180/appearance_library.py
+msgid "Wood, dark"
+msgstr "Kayu, gelap"
+
+#: fission180/appearance_library.py
+msgid "Wood, light"
+msgstr "Kayu, terang"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Zinc"
+msgstr "Seng"
+
+#: fission180/appearance_map_ui.py
+msgid "Automatic and Box work out the direction of each face themselves"
+msgstr "Otomatis dan Kotak menentukan sendiri arah setiap muka"
+
+#: fission180/appearance_map_ui.py
+msgid "Automatic, no offset, no turn, 100 %"
+msgstr "Otomatis, tanpa offset, tanpa putaran, 100%"
+
+#: fission180/appearance_map_ui.py
+#: fission180/form_edit_ui.py
+#: fission180/insert_ui.py
+#: fission180/measure_ui.py
+msgid "Body"
+msgstr "Bodi"
+
+#: fission180/appearance_map_ui.py
+msgid "Click the body first."
+msgstr "Klik bodi dahulu."
+
+#: fission180/appearance_map_ui.py
+msgid "Click the body whose pattern to place (or Cancel)."
+msgstr "Klik bodi yang polanya ingin ditempatkan (atau Batal)."
+
+#: fission180/appearance_map_ui.py
+msgid "Click the body whose pattern to place."
+msgstr "Klik bodi yang polanya ingin ditempatkan."
+
+#: fission180/appearance_map_ui.py
+msgid "Offset U"
+msgstr "Offset U"
+
+#: fission180/appearance_map_ui.py
+msgid "Offset V"
+msgstr "Offset V"
+
+#: fission180/appearance_map_ui.py
+msgid "Place the pattern of a textured look on a body: projection, axis, offset, rotation and scale"
+msgstr "Tempatkan pola penampilan bertekstur pada bodi: proyeksi, sumbu, offset, rotasi, dan skala"
+
+#: fission180/appearance_map_ui.py
+#: fission180/drawing_settings_ui.py
+#: fission180/drawing_ui.py
+msgid "Projection"
+msgstr "Proyeksi"
+
+#: fission180/appearance_map_ui.py
+#: fission180/command_options.py
+#: fission180/insert_ui.py
+#: fission180/mesh_move_ui.py
+msgid "Reset"
+msgstr "Reset"
+
+#: fission180/appearance_map_ui.py
+#: fission180/browser_core.py
+#: fission180/ribbon_config.py
+msgid "Texture Map Controls"
+msgstr "Kontrol Peta Tekstur"
+
+#: fission180/appearance_map_ui.py
+msgid "The body is gone. Click the body whose pattern to place."
+msgstr "Bodi sudah tidak ada. Klik bodi yang polanya ingin ditempatkan."
+
+#: fission180/appearance_map_ui.py
+msgid "{body}'s look has no pattern any more, so there is nothing to place."
+msgstr "Penampilan {body} tidak lagi memiliki pola, jadi tidak ada yang dapat ditempatkan."
+
+#: fission180/appearance_map_ui.py
+msgid "{body}'s look has no pattern, so there is nothing to see yet. Give it a textured look first (Appearance: a wood, leather, brushed metal, carbon fibre...)."
+msgstr "Penampilan {body} tidak memiliki pola, jadi belum ada yang terlihat. Beri penampilan bertekstur dahulu (Penampilan: kayu, kulit, logam yang disikat, serat karbon...)."
+
+#: fission180/appearance_map_ui.py
+msgid "⚠ That is not a body: click a body."
+msgstr "⚠ Itu bukan bodi: klik sebuah bodi."
+
+#: fission180/appearance_mapping.py
+#: fission180/fillet_ui.py
+#: fission180/offset_type.py
+#: fission180/plastic_snap_core.py
+msgid "Automatic"
+msgstr "Otomatis"
+
+#: fission180/appearance_mapping.py
+msgctxt "how a picture is laid on a body"
+msgid "Box"
+msgstr "Kotak"
+
+#: fission180/appearance_mapping.py
+msgid "Cylindrical"
+msgstr "Silindris"
+
+#: fission180/appearance_mapping.py
+msgid "Planar"
+msgstr "Planar"
+
+#: fission180/appearance_mapping.py
+msgid "Spherical"
+msgstr "Sferis"
+
+#: fission180/appearance_textures.py
+msgid "Brushed, long"
+msgstr "Disikat, panjang"
+
+#: fission180/appearance_textures.py
+msgid "Brushed, short"
+msgstr "Disikat, pendek"
+
+#: fission180/appearance_textures.py
+msgid "Carbon weave, plain"
+msgstr "Anyaman karbon, polos"
+
+#: fission180/appearance_textures.py
+msgid "Carbon weave, twill"
+msgstr "Anyaman karbon, twill"
+
+#: fission180/appearance_textures.py
+msgid "Foam beads"
+msgstr "Butiran busa"
+
+#: fission180/appearance_textures.py
+msgid "Knurled"
+msgstr "Kartel"
+
+#: fission180/appearance_textures.py
+msgid "Leather, fine"
+msgstr "Kulit, halus"
+
+#: fission180/appearance_textures.py
+msgid "Leather, pebbled"
+msgstr "Kulit, berbutir"
+
+#: fission180/appearance_textures.py
+msgid "Mesh, large squares"
+msgstr "Kasa, kotak besar"
+
+#: fission180/appearance_textures.py
+msgid "Mesh, small squares"
+msgstr "Kasa, kotak kecil"
+
+#: fission180/appearance_textures.py
+msgid "Metallic flake"
+msgstr "Serpihan metalik"
+
+#: fission180/appearance_textures.py
+msgid "Mottled"
+msgstr "Bercak"
+
+#: fission180/appearance_textures.py
+msgid "Speckled"
+msgstr "Berbintik"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, fine"
+msgstr "Serat kayu, halus"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, open"
+msgstr "Serat kayu, terbuka"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, softwood"
+msgstr "Serat kayu, kayu lunak"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, wavy"
+msgstr "Serat kayu, bergelombang"
+
+#: fission180/appearance_textures.py
+msgid "Woven cloth"
+msgstr "Kain tenun"
+
+#: fission180/appearance_ui.py
+msgid "(remove)"
+msgstr "(buang)"
+
+#: fission180/appearance_ui.py
+msgid "<b>Custom</b>"
+msgstr "<b>Kustom</b>"
+
+#: fission180/appearance_ui.py
+#: fission180/material_ui.py
+msgid "<b>In This Design</b>"
+msgstr "<b>Dalam Desain Ini</b>"
+
+#: fission180/appearance_ui.py
+msgid "<b>Keep</b>: those faces keep their looks over {look}. <b>Remove</b>: the whole body gets it."
+msgstr "<b>Pertahankan</b>: muka tersebut mempertahankan penampilannya di atas {look}. <b>Buang</b>: seluruh bodi mendapatkannya."
+
+#: fission180/appearance_ui.py
+#: fission180/material_ui.py
+msgid "<b>Library</b>"
+msgstr "<b>Pustaka</b>"
+
+#: fission180/appearance_ui.py
+msgid "a face of {body}"
+msgstr "muka dari {body}"
+
+#: fission180/appearance_ui.py
+msgid "a face of {body}: its own look taken away"
+msgstr "muka dari {body}: penampilannya sendiri dilepaskan"
+
+#: fission180/appearance_ui.py
+msgid "a face of {body}: that face has no look of its own"
+msgstr "muka dari {body}: muka itu tidak memiliki penampilan sendiri"
+
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Add to Favorites"
+msgstr "Tambahkan ke Favorit"
+
+#: fission180/appearance_ui.py
+msgctxt "every look or material"
+msgid "All"
+msgstr "Semua"
+
+#: fission180/appearance_ui.py
+msgid "Answer the question first: Keep (the faces keep their looks), Remove (the whole body gets the new look) or Cancel."
+msgstr "Jawab pertanyaannya dahulu: Pertahankan (muka mempertahankan penampilannya), Buang (seluruh bodi mendapat penampilan baru), atau Batal."
+
+#: fission180/appearance_ui.py
+#: fission180/browser_core.py
+#: fission180/configurations.py
+#: fission180/materials_ui.py
+msgid "Appearance"
+msgstr "Penampilan"
+
+#: fission180/appearance_ui.py
+msgid "Apply To"
+msgstr "Terapkan ke"
+
+#: fission180/appearance_ui.py
+msgid "Bodies/Components"
+msgstr "Bodi/Komponen"
+
+#: fission180/appearance_ui.py
+#: fission180/browser_ui.py
+#: fission180/command_options.py
+#: fission180/delete_ui.py
+msgid "Cancel"
+msgstr "Batal"
+
+#: fission180/appearance_ui.py
+msgid "Click a body to take its Appearance away (its material's look shows)."
+msgstr "Klik bodi untuk melepaskan Penampilannya (penampilan materialnya tampil)."
+
+#: fission180/appearance_ui.py
+msgid "Click a face to take its own look away."
+msgstr "Klik muka untuk melepaskan penampilannya sendiri."
+
+#: fission180/appearance_ui.py
+msgid "Click bodies (or faces) to give them this look."
+msgstr "Klik bodi (atau muka) untuk memberinya penampilan ini."
+
+#: fission180/appearance_ui.py
+#: fission180/drawing_menu_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/generative_browser.py
+msgid "Edit"
+msgstr "Edit"
+
+#: fission180/appearance_ui.py
+#: fission180/delete_ui.py
+#: fission180/draft_ui.py
+#: fission180/emboss_ui.py
+msgid "Faces"
+msgstr "Muka"
+
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Favorites"
+msgstr "Favorit"
+
+#: fission180/appearance_ui.py
+msgid "Give bodies or faces a look: metals, plastics, woods, paints, glass, leather, carbon fibre or any colour"
+msgstr "Beri bodi atau muka penampilan: logam, plastik, kayu, cat, kaca, kulit, serat karbon, atau warna apa pun"
+
+#: fission180/appearance_ui.py
+#: fission180/generative_browser.py
+#: fission180/generative_panels.py
+#: fission180/generative_ui.py
+msgid "Keep"
+msgstr "Pertahankan"
+
+#: fission180/appearance_ui.py
+#: fission180/prefs_core.py
+msgid "Look"
+msgstr "Penampilan"
+
+#: fission180/appearance_ui.py
+msgid "No favourites yet: right-click a look > Add to Favorites."
+msgstr "Belum ada favorit: klik kanan penampilan > Tambahkan ke Favorit."
+
+#: fission180/appearance_ui.py
+msgid "No look called \"{name}\" in {category}. Try fewer letters, or All."
+msgstr "Tidak ada penampilan bernama \"{name}\" di {category}. Coba dengan huruf lebih sedikit, atau Semua."
+
+#: fission180/appearance_ui.py
+msgid "None yet: right-click a look of the design > Add to Favorites."
+msgstr "Belum ada: klik kanan penampilan dalam desain > Tambahkan ke Favorit."
+
+#: fission180/appearance_ui.py
+msgid "not on anything"
+msgstr "tidak dipakai"
+
+#: fission180/appearance_ui.py
+msgid "Nothing changes"
+msgstr "Tidak ada yang berubah"
+
+#: fission180/appearance_ui.py
+msgid "Pick a look first (click one), then click."
+msgstr "Pilih penampilan dahulu (klik salah satu), lalu klik."
+
+#: fission180/appearance_ui.py
+msgid "Pick a look for the selection."
+msgstr "Pilih penampilan untuk pilihan ini."
+
+#: fission180/appearance_ui.py
+msgid "Pick a look, then click bodies (or faces) to give them that look (or drag it onto them)."
+msgstr "Pilih penampilan, lalu klik bodi (atau muka) untuk memberinya penampilan itu (atau seret ke sana)."
+
+#: fission180/appearance_ui.py
+msgid "Pick a look, then click bodies (or faces)."
+msgstr "Pilih penampilan, lalu klik bodi (atau muka)."
+
+#: fission180/appearance_ui.py
+msgid "Pick this colour as the look"
+msgstr "Pilih warna ini sebagai penampilan"
+
+#: fission180/appearance_ui.py
+msgctxt "answer to a question: the faces lose their own looks"
+msgid "Remove"
+msgstr "Buang"
+
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Remove from Favorites"
+msgstr "Buang dari Favorit"
+
+#: fission180/appearance_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/hardware_ui.py
+#: fission180/material_ui.py
+msgid "Search"
+msgstr "Cari"
+
+#: fission180/appearance_ui.py
+msgid "Select Objects Applied To"
+msgstr "Pilih Objek yang Memakainya"
+
+#: fission180/appearance_ui.py
+msgid "Take a look away again: click a body to show its material's look, or (Apply To Faces) a face to show the body's look"
+msgstr "Lepaskan kembali penampilan: klik bodi agar menampilkan penampilan materialnya, atau (Terapkan ke Muka) klik muka agar menampilkan penampilan bodinya"
+
+#: fission180/appearance_ui.py
+msgid "the body"
+msgstr "bodi"
+
+#: fission180/appearance_ui.py
+msgid "The looks in this design. Drag a look from the library onto one of them to replace it everywhere it is used."
+msgstr "Penampilan dalam desain ini. Seret penampilan dari pustaka ke salah satunya untuk menggantinya di semua tempat pemakaiannya."
+
+#: fission180/appearance_ui.py
+msgid "The whole body gets the new look"
+msgstr "Seluruh bodi mendapat penampilan baru"
+
+#: fission180/appearance_ui.py
+msgid "Those faces keep their looks over the new one"
+msgstr "Muka tersebut mempertahankan penampilannya di atas yang baru"
+
+#: fission180/appearance_ui.py
+msgid "Type a colour as #RRGGBB, then Enter"
+msgstr "Ketik warna sebagai #RRGGBB, lalu Enter"
+
+#: fission180/appearance_ui.py
+msgid "Type part of a name (\"oak\", \"anod red\"): the list shows the matches"
+msgstr "Ketik sebagian nama (\"ek\", \"anod merah\"): daftar menampilkan yang cocok"
+
+#: fission180/appearance_ui.py
+#: fission180/electronics_library_panels.py
+msgid "Use"
+msgstr "Gunakan"
+
+#: fission180/appearance_ui.py
+msgid "{bodies}: nothing changed"
+msgstr "{bodies}: tidak ada yang diubah"
+
+#: fission180/appearance_ui.py
+msgid "{bodies}: {look} (the faces keep their looks)"
+msgstr "{bodies}: {look} (muka mempertahankan penampilannya)"
+
+#: fission180/appearance_ui.py
+msgid "{body} has no Appearance of its own"
+msgstr "{body} tidak memiliki Penampilan sendiri"
+
+#: fission180/appearance_ui.py
+msgid "{body} has {n} face with a look of its own."
+msgid_plural "{body} has {n} faces with a look of their own."
+msgstr[0] "{body} memiliki {n} muka dengan penampilan sendiri."
+
+#: fission180/appearance_ui.py
+msgid "{body}: Appearance taken away"
+msgstr "{body}: Penampilan dilepaskan"
+
+#: fission180/appearance_ui.py
+msgid "{component}: {look} on {n} body"
+msgid_plural "{component}: {look} on {n} bodies"
+msgstr[0] "{component}: {look} pada {n} bodi"
+
+#: fission180/appearance_ui.py
+msgid "{look} deleted"
+msgstr "{look} dihapus"
+
+#: fission180/appearance_ui.py
+msgid "{look} deleted (taken off {bodies})"
+msgstr "{look} dihapus (dilepaskan dari {bodies})"
+
+#: fission180/appearance_ui.py
+msgid "{look} is not on anything"
+msgstr "{look} tidak dipakai"
+
+#: fission180/appearance_ui.py
+msgid "{look} is on {bodies}"
+msgstr "{look} dipakai pada {bodies}"
+
+#: fission180/appearance_ui.py
+msgid "{look} made: it is in In This Design"
+msgstr "{look} dibuat: ada di Dalam Desain Ini"
+
+#: fission180/appearance_ui.py
+msgid "{look} was not on anything: nothing to replace"
+msgstr "{look} tidak dipakai: tidak ada yang diganti"
+
+#: fission180/appearance_ui.py
+msgid "{look}: added to Favorites"
+msgstr "{look}: ditambahkan ke Favorit"
+
+#: fission180/appearance_ui.py
+msgid "{look}: removed from Favorites"
+msgstr "{look}: dibuang dari Favorit"
+
+#: fission180/appearance_ui.py
+msgid "{n} body ({bodies}) has faces with looks of its own."
+msgid_plural "{n} bodies ({bodies}) have faces with looks of their own."
+msgstr[0] "{n} bodi ({bodies}) memiliki muka dengan penampilan sendiri."
+
+#: fission180/appearance_ui.py
+#: fission180/delete_ui.py
+#: fission180/draft_ui.py
+#: fission180/form_edit_ui.py
+msgid "{n} face"
+msgid_plural "{n} faces"
+msgstr[0] "{n} muka"
+
+#: fission180/appearance_ui.py
+msgid "{n} look"
+msgid_plural "{n} looks"
+msgstr[0] "{n} penampilan"
+
+#: fission180/appearance_ui.py
+msgid "{old} replaced by {new} on {n} body"
+msgid_plural "{old} replaced by {new} on {n} bodies"
+msgstr[0] "{old} diganti dengan {new} pada {n} bodi"
+
+#: fission180/appearance_ui.py
+msgid "{old} replaced by {new} on {n} body ({faces})"
+msgid_plural "{old} replaced by {new} on {n} bodies ({faces})"
+msgstr[0] "{old} diganti dengan {new} pada {n} bodi ({faces})"
+
+#: fission180/appearance_ui.py
+msgid "⚠ Apply To is Faces: click a face in the 3D view, or set Apply To to Bodies/Components to give the whole body the look. No look was changed."
+msgstr "⚠ \"Terapkan ke\" diatur ke Muka: klik muka di tampilan 3D, atau atur \"Terapkan ke\" ke Bodi/Komponen untuk memberi seluruh bodi penampilan itu. Tidak ada penampilan yang diubah."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Apply To is Faces: drop the look on a face in the 3D view. A row of the browser is a whole body. No look was changed."
+msgstr "⚠ \"Terapkan ke\" diatur ke Muka: jatuhkan penampilan pada muka di tampilan 3D. Satu baris penjelajah adalah satu bodi utuh. Tidak ada penampilan yang diubah."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Drop the look on a body or a face: nothing was there."
+msgstr "⚠ Jatuhkan penampilan pada bodi atau muka: tidak ada apa pun di sana."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Drop the look on a body's or a component's row (or on the part in the 3D view): that row has no body."
+msgstr "⚠ Jatuhkan penampilan pada baris bodi atau komponen (atau pada part di tampilan 3D): baris itu tidak memiliki bodi."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Drop the look on a look under In This Design to replace that one everywhere."
+msgstr "⚠ Jatuhkan penampilan pada penampilan di bawah Dalam Desain Ini untuk menggantinya di semua tempat."
+
+#: fission180/appearance_ui.py
+msgid "⚠ That face is no longer on the body as it is now: click the body itself."
+msgstr "⚠ Muka itu tidak ada lagi pada bodi yang sekarang: klik bodinya langsung."
+
+#: fission180/appearance_ui.py
+msgid "⚠ That is not a body: looks go on bodies and their faces. No look was changed."
+msgstr "⚠ Itu bukan bodi: penampilan diterapkan pada bodi dan mukanya. Tidak ada penampilan yang diubah."
+
+#: fission180/appearance_ui.py
+msgid "⚠ That is not a body: there is no look to take away."
+msgstr "⚠ Itu bukan bodi: tidak ada penampilan yang dapat dilepaskan."
+
+#: fission180/appearance_ui.py
+msgid "⚠ That landed on an edge, not on a face, and no look was changed. Drop (or click) inside the face; zoom in when the face is small."
+msgstr "⚠ Itu jatuh pada tepi, bukan pada muka, dan tidak ada penampilan yang diubah. Jatuhkan (atau klik) di dalam muka; perbesar tampilan jika mukanya kecil."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Type a colour as #RRGGBB (for example #3366CC)."
+msgstr "⚠ Ketik warna sebagai #RRGGBB (misalnya #3366CC)."
+
+#: fission180/appearance_ui.py
+msgid "⚠ {obj} is not a body: looks go on bodies and their faces. No look was changed."
+msgstr "⚠ {obj} bukan bodi: penampilan diterapkan pada bodi dan mukanya. Tidak ada penampilan yang diubah."
+
+#: fission180/appearance_ui.py
+msgid "⚠ {obj} is not a body: there is no look to take away."
+msgstr "⚠ {obj} bukan bodi: tidak ada penampilan yang dapat dilepaskan."
+
+#: fission180/decal.py
+#: fission180/insert.py
+#: fission180/step_import.py
+msgid "(no file)"
+msgstr "(tidak ada berkas)"
+
+#: fission180/decal.py
+msgid "Choose a PNG, JPEG, TIFF or BMP image."
+msgstr "Pilih gambar PNG, JPEG, TIFF, atau BMP."
+
+#: fission180/decal.py
+#: fission180/hole_ui.py
+msgid "Click a face of a body."
+msgstr "Klik muka sebuah bodi."
+
+#: fission180/decal.py
+msgid "The body of this decal is gone (deleted?). Delete the decal."
+msgstr "Bodi stiker ini sudah tidak ada (dihapus?). Hapus stikernya."
+
+#: fission180/decal.py
+msgid "The face this decal was on is gone (a step removed or replaced it). Double-click the decal and click a face to put it there, or delete it."
+msgstr "Muka tempat stiker ini berada sudah tidak ada (dibuang atau diganti oleh sebuah langkah). Klik ganda stiker dan klik muka untuk menempatkannya di sana, atau hapus."
+
+#: fission180/decal.py
+#: fission180/insert.py
+msgid "The image was not found: {file}"
+msgstr "Gambar tidak ditemukan: {file}"
+
+#: fission180/decal.py
+msgid "{body} has no faces to put the decal on."
+msgstr "{body} tidak memiliki muka untuk menempatkan stiker."
+
+#: fission180/decal_core.py
+#: fission180/insert.py
+msgid "The image has no size."
+msgstr "Gambar tidak memiliki ukuran."
+
+#: fission180/decal_ui.py
+msgid "A decal goes on a face of a body: this design has no body yet."
+msgstr "Stiker ditempelkan pada muka bodi: desain ini belum memiliki bodi."
+
+#: fission180/decal_ui.py
+msgid "A picture on a face of a body, flat or curved (labels, logos, markings)"
+msgstr "Gambar pada muka bodi, datar atau lengkung (label, logo, penanda)"
+
+#: fission180/decal_ui.py
+#: fission180/surface_ui.py
+msgid "Chain Faces"
+msgstr "Muka Berantai"
+
+#: fission180/decal_ui.py
+msgid "Click a face of a body"
+msgstr "Klik muka sebuah bodi"
+
+#: fission180/decal_ui.py
+msgid "Click a face of a body (flat or curved)."
+msgstr "Klik muka sebuah bodi (datar atau lengkung)."
+
+#: fission180/decal_ui.py
+msgid "Click it, then a face: the decal goes there"
+msgstr "Klik ini, lalu sebuah muka: stiker ditempatkan di sana"
+
+#: fission180/decal_ui.py
+msgid "Click the face to put the picture on (flat or curved)."
+msgstr "Klik muka tempat gambar akan ditempelkan (datar atau lengkung)."
+
+#: fission180/decal_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Decal"
+msgstr "Stiker"
+
+#: fission180/decal_ui.py
+msgid "Drag the arrows to move it, the curved handle to turn it, the right arrow to scale it."
+msgstr "Seret panah untuk memindahkannya, gagang lengkung untuk memutarnya, panah kanan untuk menskalakannya."
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Horizontal Flip"
+msgstr "Balik Horizontal"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Image"
+msgstr "Gambar"
+
+#: fission180/decal_ui.py
+msgid "Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp);;All files (*)"
+msgstr "Gambar (*.png *.jpg *.jpeg *.tif *.tiff *.bmp);;Semua berkas (*)"
+
+#: fission180/decal_ui.py
+msgid "Insert Decal"
+msgstr "Sisipkan Stiker"
+
+#: fission180/decal_ui.py
+#: fission180/surface_analysis_ui.py
+msgid "Opacity"
+msgstr "Opasitas"
+
+#: fission180/decal_ui.py
+msgid "Opacity, position, angle and scale of a decal"
+msgstr "Opasitas, posisi, sudut, dan skala stiker"
+
+#: fission180/decal_ui.py
+msgid "Open a design with a body first: a decal goes on a face of a body."
+msgstr "Buka desain yang memiliki bodi dahulu: stiker ditempelkan pada muka bodi."
+
+#: fission180/decal_ui.py
+msgid "Pick the decal first (right-click it in the browser > Edit Decal)."
+msgstr "Pilih stikernya dahulu (klik kanan di penjelajah > Edit Stiker)."
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Scale Plane XY"
+msgstr "Skala Bidang XY"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Scale X"
+msgstr "Skala X"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Scale Y"
+msgstr "Skala Y"
+
+#: fission180/decal_ui.py
+msgid "Select Face"
+msgstr "Pilih Muka"
+
+#: fission180/decal_ui.py
+msgid "The face this decal was on is gone. Click a face to put the picture there."
+msgstr "Muka tempat stiker ini sudah tidak ada. Klik sebuah muka untuk menempatkan gambar di sana."
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "The image could not be read: {file}"
+msgstr "Gambar tidak dapat dibaca: {file}"
+
+#: fission180/decal_ui.py
+msgid "The scale has to be between 0.001 and 10000."
+msgstr "Skala harus antara 0,001 dan 10000."
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Vertical Flip"
+msgstr "Balik Vertikal"
+
+#: fission180/decal_ui.py
+msgid "{body} {face} (gone)"
+msgstr "{body} {face} (hilang)"
+
+#: fission180/decal_ui.py
+msgid "{width} x {height} pixels, {size} on a curved face."
+msgstr "{width} x {height} piksel, {size} pada muka lengkung."
+
+#: fission180/decal_ui.py
+msgid "{width} x {height} pixels, {size} on a cylindrical face."
+msgstr "{width} x {height} piksel, {size} pada muka silindris."
+
+#: fission180/decal_ui.py
+msgid "{width} x {height} pixels, {size} on a flat face."
+msgstr "{width} x {height} piksel, {size} pada muka datar."
+
+#: fission180/decal_ui.py
+msgid "⚠ Click a face of a body first."
+msgstr "⚠ Klik muka sebuah bodi dahulu."
+
+#: fission180/display_detail.py
+msgid "There is no detail '{level}'."
+msgstr "Tidak ada tingkat detail \"{level}\"."
+
+#: fission180/display_detail_ui.py
+#: fission180/mesh_core.py
+msgid "Adaptive"
+msgstr "Adaptif"
+
+#: fission180/display_detail_ui.py
+msgid "As fine as its size asks for"
+msgstr "Sehalus yang diperlukan ukurannya"
+
+#: fission180/display_detail_ui.py
+msgid "Display detail of {bodies}: {detail}."
+msgstr "Detail tampilan {bodies}: {detail}."
+
+#: fission180/display_detail_ui.py
+msgid "Far fewer triangles: a heavy part turns more smoothly"
+msgstr "Segitiga jauh lebih sedikit: part yang berat berputar lebih lancar"
+
+#: fission180/display_detail_ui.py
+msgid "Finer than normal"
+msgstr "Lebih halus daripada biasa"
+
+#: fission180/display_detail_ui.py
+msgid "Fixed: High"
+msgstr "Tetap: Tinggi"
+
+#: fission180/display_detail_ui.py
+msgid "Fixed: Low"
+msgstr "Tetap: Rendah"
+
+#: fission180/display_detail_ui.py
+msgid "Fixed: Medium"
+msgstr "Tetap: Sedang"
+
+#: fission180/display_detail_ui.py
+msgid "Round circles from near; more work for the graphics card"
+msgstr "Lingkaran tampak bulat dari dekat; kartu grafis bekerja lebih berat"
+
+#: fission180/display_detail_ui.py
+msgid "The display detail could not be changed: {error}"
+msgstr "Detail tampilan tidak dapat diubah: {error}"
+
+#: fission180/display_detail_ui.py
+msgid "There is no body in it to draw"
+msgstr "Tidak ada bodi di dalamnya untuk digambar"
+
+#: fission180/display_ui.py
+msgid "Bodies cast shadows on each other"
+msgstr "Bodi saling memberi bayangan"
+
+#: fission180/display_ui.py
+msgid "Camera: {projection}"
+msgstr "Kamera: {projection}"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Construction Axes"
+msgstr "Sumbu Konstruksi"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Construction Planes"
+msgstr "Bidang Konstruksi"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Construction Points"
+msgstr "Titik Konstruksi"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Cool Light"
+msgstr "Cahaya Dingin"
+
+#: fission180/display_ui.py
+msgid "Corners and narrow gaps are drawn darker"
+msgstr "Sudut dan celah sempit digambar lebih gelap"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Dark Sky"
+msgstr "Langit Gelap"
+
+#: fission180/display_ui.py
+msgid "Draw edges and curves smoothly, without steps"
+msgstr "Gambar tepi dan kurva dengan mulus, tanpa undakan"
+
+#: fission180/display_ui.py
+msgid "Environment: {environment} (the 3D view's background and lights)"
+msgstr "Lingkungan: {environment} (latar belakang dan cahaya tampilan 3D)"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Grey Room"
+msgstr "Ruang Abu-abu"
+
+#: fission180/display_ui.py
+#: fission180/render_core.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+msgid "Ground Plane"
+msgstr "Bidang Lantai"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Ground Plane Offset"
+msgstr "Offset Bidang Lantai"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Ground Shadow"
+msgstr "Bayangan Lantai"
+
+#: fission180/display_ui.py
+msgid "How far below the model the ground lies"
+msgstr "Seberapa jauh lantai berada di bawah model"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Infinity Pool"
+msgstr "Kolam Tanpa Batas"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Mesh Bodies"
+msgstr "Bodi Mesh"
+
+#: fission180/display_ui.py
+msgid "Mirror the bodies in the ground plane"
+msgstr "Pantulkan bodi pada bidang lantai"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Origins"
+msgstr "Titik Asal"
+
+#: fission180/display_ui.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+#: fission180/viewcube_ui.py
+msgid "Orthographic"
+msgstr "Ortografis"
+
+#: fission180/display_ui.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+#: fission180/viewcube_ui.py
+msgid "Perspective"
+msgstr "Perspektif"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+#: fission180/viewcube_ui.py
+msgid "Perspective with Ortho Faces"
+msgstr "Perspektif dengan Muka Ortografis"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Photo Booth"
+msgstr "Bilik Foto"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Rim Highlights"
+msgstr "Sorotan Tepi"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "River Rubicon"
+msgstr "Sungai Rubicon"
+
+#: fission180/display_ui.py
+#: fission180/drawing_core.py
+#: fission180/ribbon_config.py
+#: fission180/vr_menus_core.py
+msgid "Shaded"
+msgstr "Berbayang"
+
+#: fission180/display_ui.py
+#: fission180/drawing_core.py
+#: fission180/ribbon_config.py
+msgid "Shaded with Hidden Edges"
+msgstr "Berbayang dengan Tepi Tersembunyi"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Shaded with Visible Edges Only"
+msgstr "Berbayang dengan Tepi Terlihat Saja"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Sharp Highlights"
+msgstr "Sorotan Tajam"
+
+#: fission180/display_ui.py
+msgid "Show or hide every analysis in the 3D view"
+msgstr "Tampilkan atau sembunyikan semua analisis di tampilan 3D"
+
+#: fission180/display_ui.py
+msgid "Show or hide every canvases in the 3D view"
+msgstr "Tampilkan atau sembunyikan semua kanvas di tampilan 3D"
+
+#: fission180/display_ui.py
+msgid "Show or hide every construction axes in the 3D view"
+msgstr "Tampilkan atau sembunyikan semua sumbu konstruksi di tampilan 3D"
+
+#: fission180/display_ui.py
+msgid "Show or hide every construction planes in the 3D view"
+msgstr "Tampilkan atau sembunyikan semua bidang konstruksi di tampilan 3D"
+
+#: fission180/display_ui.py
+msgid "Show or hide every construction points in the 3D view"
+msgstr "Tampilkan atau sembunyikan semua titik konstruksi di tampilan 3D"
+
+#: fission180/display_ui.py
+msgid "Show or hide every joint origins in the 3D view"
+msgstr "Tampilkan atau sembunyikan semua titik asal sambungan di tampilan 3D"
+
+#: fission180/display_ui.py
+msgid "Show or hide every joints in the 3D view"
+msgstr "Tampilkan atau sembunyikan semua sambungan di tampilan 3D"
+
+#: fission180/display_ui.py
+msgid "Show or hide every kind of object"
+msgstr "Tampilkan atau sembunyikan semua jenis objek"
+
+#: fission180/display_ui.py
+msgid "Show or hide every mesh bodies in the 3D view"
+msgstr "Tampilkan atau sembunyikan semua bodi mesh di tampilan 3D"
+
+#: fission180/display_ui.py
+msgid "Show or hide every origins in the 3D view"
+msgstr "Tampilkan atau sembunyikan semua titik asal di tampilan 3D"
+
+#: fission180/display_ui.py
+msgid "Show or hide every sketches in the 3D view"
+msgstr "Tampilkan atau sembunyikan semua sketsa di tampilan 3D"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Soft Light"
+msgstr "Cahaya Lembut"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Theme"
+msgstr "Tema"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Tranquility Blue"
+msgstr "Biru Tenang"
+
+#: fission180/display_ui.py
+msgid "Visual style: {style}"
+msgstr "Gaya visual: {style}"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Warm Light"
+msgstr "Cahaya Hangat"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/vr_menus_core.py
+msgid "Wireframe"
+msgstr "Rangka Kawat"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Wireframe with Hidden Edges"
+msgstr "Rangka Kawat dengan Tepi Tersembunyi"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Wireframe with Visible Edges Only"
+msgstr "Rangka Kawat dengan Tepi Terlihat Saja"
+
+#: fission180/display_ui.py
+msgid "{effect} is not drawn here: {why}."
+msgstr "{effect} tidak digambar di sini: {why}."
+
+#: fission180/material.py
+msgid "A material's name cannot have \\ / : * ? \" < > |."
+msgstr "Nama material tidak boleh memuat \\ / : * ? \" < > |."
+
+#: fission180/material.py
+msgid "ABS Plastic"
+msgstr "Plastik ABS"
+
+#: fission180/material.py
+msgid "Acetal (POM)"
+msgstr "Asetal (POM)"
+
+#: fission180/material.py
+msgid "Acrylic (PMMA)"
+msgstr "Akrilik (PMMA)"
+
+#: fission180/material.py
+msgid "Aluminium"
+msgstr "Aluminium"
+
+#: fission180/material.py
+msgid "Aluminium 6061"
+msgstr "Aluminium 6061"
+
+#: fission180/material.py
+msgid "Aluminium 7075"
+msgstr "Aluminium 7075"
+
+#: fission180/material.py
+msgid "Aluminium AlMg3 (5754)"
+msgstr "Aluminium AlMg3 (5754)"
+
+#: fission180/material.py
+msgid "Cast Iron"
+msgstr "Besi Cor"
+
+#: fission180/material.py
+msgid "Composite"
+msgstr "Komposit"
+
+#: fission180/material.py
+msgid "FreeCAD's material library has no {material}."
+msgstr "Pustaka material FreeCAD tidak memiliki {material}."
+
+#: fission180/material.py
+msgid "Give the new material a name."
+msgstr "Beri nama material baru itu."
+
+#: fission180/material.py
+msgid "Iron"
+msgstr "Besi"
+
+#: fission180/material.py
+msgid "Leather"
+msgstr "Kulit"
+
+#: fission180/material.py
+#: fission180/materials_ui.py
+msgid "My Materials"
+msgstr "Material Saya"
+
+#: fission180/material.py
+msgid "Nylon 6"
+msgstr "Nilon 6"
+
+#: fission180/material.py
+msgid "Only a material of your own can be edited (make a copy first)."
+msgstr "Hanya material Anda sendiri yang dapat diedit (buat salinannya dahulu)."
+
+#: fission180/material.py
+msgid "Pick the material it is based on."
+msgstr "Pilih material yang menjadi dasarnya."
+
+#: fission180/material.py
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Poisson's Ratio"
+msgstr "Rasio Poisson"
+
+#: fission180/material.py
+msgid "Poisson's Ratio is from 0 to 0.5."
+msgstr "Rasio Poisson harus antara 0 dan 0,5."
+
+#: fission180/material.py
+#: fission180/plastic_core.py
+msgid "Polycarbonate"
+msgstr "Polikarbonat"
+
+#: fission180/material.py
+msgid "Polyethylene (HDPE)"
+msgstr "Polietilena (HDPE)"
+
+#: fission180/material.py
+#: fission180/plastic_core.py
+#: fission180/simulation_molding_core.py
+msgid "Polypropylene"
+msgstr "Polipropilena"
+
+#: fission180/material.py
+#: fission180/simulation_molding_core.py
+msgid "Polystyrene"
+msgstr "Polistirena"
+
+#: fission180/material.py
+msgid "Polystyrene Foam"
+msgstr "Busa Polistirena"
+
+#: fission180/material.py
+msgid "Silicone Rubber"
+msgstr "Karet Silikon"
+
+#: fission180/material.py
+msgid "Specific Heat (J/kg·K)"
+msgstr "Kalor Jenis (J/kg·K)"
+
+#: fission180/material.py
+msgid "Stainless Steel"
+msgstr "Baja Tahan Karat"
+
+#: fission180/material.py
+#: fission180/simulation_core.py
+msgid "Steel"
+msgstr "Baja"
+
+#: fission180/material.py
+msgid "The density can be at most {max_density} g/cm³."
+msgstr "Massa jenis paling besar {max_density} g/cm³."
+
+#: fission180/material.py
+msgid "The density is a number in g/cm³ ({error})"
+msgstr "Massa jenis adalah angka dalam g/cm³ ({error})"
+
+#: fission180/material.py
+msgid "The density is a number in g/cm³."
+msgstr "Massa jenis adalah angka dalam g/cm³."
+
+#: fission180/material.py
+msgid "The density must be more than 0 g/cm³."
+msgstr "Massa jenis harus lebih dari 0 g/cm³."
+
+#: fission180/material.py
+msgid "There is already a material called {name}."
+msgstr "Material bernama {name} sudah ada."
+
+#: fission180/material.py
+msgid "Thermal Conductivity (W/m·K)"
+msgstr "Konduktivitas Termal (W/m·K)"
+
+#: fission180/material.py
+msgid "Thermal Expansion (µm/m·K)"
+msgstr "Muai Termal (µm/m·K)"
+
+#: fission180/material.py
+msgid "Ultimate Tensile Strength (MPa)"
+msgstr "Kekuatan Tarik Ultimat (MPa)"
+
+#: fission180/material.py
+#: fission180/shape_setup.py
+msgid "Unknown material {material}."
+msgstr "Material {material} tidak dikenal."
+
+#: fission180/material.py
+msgid "Yield Strength (MPa)"
+msgstr "Kekuatan Luluh (MPa)"
+
+#: fission180/material.py
+msgid "Young's Modulus (GPa)"
+msgstr "Modulus Young (GPa)"
+
+#: fission180/material.py
+msgid "{label} is a number."
+msgstr "{label} harus berupa angka."
+
+#: fission180/material.py
+msgid "{label} is from {low} to {high}."
+msgstr "{label} harus antara {low} dan {high}."
+
+#: fission180/material.py
+msgid "{label} must be more than 0 (at most {high})."
+msgstr "{label} harus lebih dari 0 (paling besar {high})."
+
+#: fission180/material.py
+msgid "{material} (default)"
+msgstr "{material} (bawaan)"
+
+#: fission180/material.py
+msgid "{name} was saved but FreeCAD does not list it."
+msgstr "{name} disimpan, tetapi FreeCAD tidak mencantumkannya."
+
+#: fission180/material_ui.py
+msgid "Click bodies to make them of {material}."
+msgstr "Klik bodi untuk memberinya material {material}."
+
+#: fission180/material_ui.py
+msgid "Copy of"
+msgstr "Salinan dari"
+
+#: fission180/material_ui.py
+#: fission180/materials_ui.py
+msgid "Density (g/cm³)"
+msgstr "Massa Jenis (g/cm³)"
+
+#: fission180/material_ui.py
+msgid "Library materials cannot be changed. Give the copy a name, a density and, for Simulation, its stiffness, strength and thermal values, then Create."
+msgstr "Material pustaka tidak dapat diubah. Beri salinannya nama, massa jenis, dan, untuk Simulasi, kekakuan, kekuatan, serta nilai termalnya, lalu klik Buat."
+
+#: fission180/material_ui.py
+msgid "No material called \"{name}\". Try fewer letters."
+msgstr "Tidak ada material bernama \"{name}\". Coba dengan huruf lebih sedikit."
+
+#: fission180/material_ui.py
+msgid "Pick a material first, then click."
+msgstr "Pilih material dahulu, lalu klik."
+
+#: fission180/material_ui.py
+msgid "Pick a material for the selected bodies."
+msgstr "Pilih material untuk bodi yang dipilih."
+
+#: fission180/material_ui.py
+msgid "Pick a material, then click bodies to make them of it (or drag it onto them)."
+msgstr "Pilih material, lalu klik bodi untuk memberinya material itu (atau seret material ke bodi)."
+
+#: fission180/material_ui.py
+msgid "Say what bodies are made of (steel, aluminium, plastics...): their mass and look follow"
+msgstr "Tentukan material bodi (baja, aluminium, plastik...): massa dan penampilannya mengikuti"
+
+#: fission180/material_ui.py
+msgid "{bodies} and {n} more"
+msgid_plural "{bodies} and {n} more"
+msgstr[0] "{bodies} dan {n} lainnya"
+
+#: fission180/material_ui.py
+msgid "{body}: {material} (it keeps its Appearance, {look})"
+msgstr "{body}: {material} (Penampilannya tetap, {look})"
+
+#: fission180/material_ui.py
+msgid "{component}: {material} on {n} body"
+msgid_plural "{component}: {material} on {n} bodies"
+msgstr[0] "{component}: {material} pada {n} bodi"
+
+#: fission180/material_ui.py
+msgid "{material} ({group}). Double-click to make a copy of your own with another density."
+msgstr "{material} ({group}). Klik ganda untuk membuat salinan Anda sendiri dengan massa jenis lain."
+
+#: fission180/material_ui.py
+msgid "{material} changed: {n} body made of it"
+msgid_plural "{material} changed: {n} bodies made of it"
+msgstr[0] "{material} diubah: {n} bodi memakainya"
+
+#: fission180/material_ui.py
+msgid "{material} is one of your own materials: what you change here changes on every body made of it (one undo step). Apply."
+msgstr "{material} adalah material Anda sendiri: perubahan di sini berlaku pada setiap bodi yang memakainya (satu langkah urungkan). Terapkan."
+
+#: fission180/material_ui.py
+msgid "{material} made: it is under My Materials"
+msgstr "{material} dibuat: ada di Material Saya"
+
+#: fission180/material_ui.py
+msgid "{n} material"
+msgid_plural "{n} materials"
+msgstr[0] "{n} material"
+
+#: fission180/material_ui.py
+msgid "{n} more: being worked out..."
+msgid_plural "{n} more: being worked out..."
+msgstr[0] "{n} lagi: sedang dihitung..."
+
+#: fission180/material_ui.py
+msgid "⚠ Drop the material on a body's or a component's row (or on the part in the 3D view): that row has no body."
+msgstr "⚠ Lepaskan material pada baris bodi atau komponen (atau pada part di tampilan 3D): baris itu tidak memiliki bodi."
+
+#: fission180/material_ui.py
+msgid "⚠ Drop the material on a body: nothing was there."
+msgstr "⚠ Lepaskan material pada bodi: tidak ada apa pun di sana."
+
+#: fission180/materials_ui.py
+msgid "Added to Favorites."
+msgstr "Ditambahkan ke Favorit."
+
+#: fission180/materials_ui.py
+msgid "Assign to Selection"
+msgstr "Tetapkan ke Pilihan"
+
+#: fission180/materials_ui.py
+msgid "Based on"
+msgstr "Berdasarkan"
+
+#: fission180/materials_ui.py
+#: fission180/properties_core.py
+#: fission180/simulation_dialogs.py
+msgid "Density"
+msgstr "Kerapatan"
+
+#: fission180/materials_ui.py
+msgid "Give the new appearance a name."
+msgstr "Beri nama penampilan baru itu."
+
+#: fission180/materials_ui.py
+#: fission180/plastic_rules_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "In This Design"
+msgstr "Dalam Desain Ini"
+
+#: fission180/materials_ui.py
+#: fission180/ribbon_config.py
+msgid "Manage Materials"
+msgstr "Kelola Material"
+
+#: fission180/materials_ui.py
+msgid "Manage Materials could not open: {error}"
+msgstr "Kelola Material tidak dapat dibuka: {error}"
+
+#: fission180/materials_ui.py
+msgid "Material Browser"
+msgstr "Penjelajah Material"
+
+#: fission180/materials_ui.py
+msgid "New Appearance"
+msgstr "Penampilan Baru"
+
+#: fission180/materials_ui.py
+msgid "New Material"
+msgstr "Material Baru"
+
+#: fission180/materials_ui.py
+msgid "Only your own materials and appearances are deleted."
+msgstr "Hanya material dan penampilan Anda sendiri yang dapat dihapus."
+
+#: fission180/materials_ui.py
+#: fission180/properties_core.py
+msgid "Physical"
+msgstr "Fisik"
+
+#: fission180/materials_ui.py
+msgid "Pick a material first."
+msgstr "Pilih material dahulu."
+
+#: fission180/materials_ui.py
+msgid "pick it on the wheel, or type a code: #3a7bd5"
+msgstr "pilih pada roda warna, atau ketik kode: #3a7bd5"
+
+#: fission180/materials_ui.py
+msgid "Removed from Favorites."
+msgstr "Dibuang dari Favorit."
+
+#: fission180/materials_ui.py
+msgid "Select the bodies first (in the browser or the 3D view), then Assign."
+msgstr "Pilih bodinya dahulu (di penjelajah atau tampilan 3D), lalu Tetapkan."
+
+#: fission180/materials_ui.py
+msgid "Specific Heat"
+msgstr "Kalor Jenis"
+
+#: fission180/materials_ui.py
+msgid "The colour is a hex code such as #3a7bd5."
+msgstr "Warna adalah kode heksadesimal seperti #3a7bd5."
+
+#: fission180/materials_ui.py
+msgid "The physical materials and appearances: In This Design, Favorites, the library and your own"
+msgstr "Material fisik dan penampilan: Dalam Desain Ini, Favorit, pustaka, dan milik Anda sendiri"
+
+#: fission180/materials_ui.py
+msgid "There is already an appearance called {name}."
+msgstr "Penampilan bernama {name} sudah ada."
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Thermal Conductivity"
+msgstr "Konduktivitas Termal"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Ultimate Tensile Strength"
+msgstr "Kekuatan Tarik Ultimat"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_nonlinear_core.py
+msgid "Yield Strength"
+msgstr "Kekuatan Luluh"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Young's Modulus"
+msgstr "Modulus Young"
+
+#: fission180/materials_ui.py
+msgid "{name} deleted (bodies keep what they were given)."
+msgstr "{name} dihapus (bodi tetap memakai yang sudah diberikan)."
+
+#: fission180/materials_ui.py
+msgid "{name} made: it is in {group}."
+msgstr "{name} dibuat: ada di {group}."
+
+#: fission180/measure.py
+#: fission180/properties_core.py
+msgid "Area"
+msgstr "Luas"
+
+#: fission180/measure.py
+msgid "Axis to Axis"
+msgstr "Sumbu ke Sumbu"
+
+#: fission180/measure.py
+msgid "Center to Center"
+msgstr "Pusat ke Pusat"
+
+#: fission180/measure.py
+msgid "Click a corner of {obj}, or use the Body filter."
+msgstr "Klik titik sudut pada {obj}, atau gunakan filter Bodi."
+
+#: fission180/measure.py
+msgid "Could not measure between these."
+msgstr "Tidak dapat mengukur di antara keduanya."
+
+#: fission180/measure.py
+msgid "Could not measure between these: {error}"
+msgstr "Tidak dapat mengukur di antara keduanya: {error}"
+
+#: fission180/measure.py
+msgid "Delta X"
+msgstr "Delta X"
+
+#: fission180/measure.py
+msgid "Delta Y"
+msgstr "Delta Y"
+
+#: fission180/measure.py
+msgid "Delta Z"
+msgstr "Delta Z"
+
+#: fission180/measure.py
+msgid "Half Angle"
+msgstr "Setengah Sudut"
+
+#: fission180/measure.py
+msgid "Large End Radius"
+msgstr "Jari-jari Ujung Besar"
+
+#: fission180/measure.py
+#: fission180/properties_core.py
+msgid "Loop Length"
+msgstr "Panjang Loop"
+
+#: fission180/measure.py
+msgid "Small End Radius"
+msgstr "Jari-jari Ujung Kecil"
+
+#: fission180/measure.py
+msgid "That corner of {obj} is no longer there."
+msgstr "Titik sudut pada {obj} itu sudah tidak ada."
+
+#: fission180/measure.py
+msgid "That sketch element is no longer there."
+msgstr "Elemen sketsa itu sudah tidak ada."
+
+#: fission180/measure.py
+msgid "That sketch point is no longer there."
+msgstr "Titik sketsa itu sudah tidak ada."
+
+#: fission180/measure.py
+msgid "{body} edge"
+msgstr "tepi {body}"
+
+#: fission180/measure.py
+msgid "{body} face"
+msgstr "muka {body}"
+
+#: fission180/measure.py
+msgid "{body} has no solid or surface to measure."
+msgstr "{body} tidak memiliki solid atau permukaan untuk diukur."
+
+#: fission180/measure.py
+msgid "{body} point"
+msgstr "titik {body}"
+
+#: fission180/measure.py
+msgid "{body} {element} is no longer there."
+msgstr "{body} {element} sudah tidak ada."
+
+#: fission180/measure.py
+msgid "{component} has no body to measure."
+msgstr "{component} tidak memiliki bodi untuk diukur."
+
+#: fission180/measure.py
+msgid "{name} cannot be measured."
+msgstr "{name} tidak dapat diukur."
+
+#: fission180/measure.py
+msgid "{obj} cannot be measured."
+msgstr "{obj} tidak dapat diukur."
+
+#: fission180/measure.py
+msgid "{obj} has no faces to measure."
+msgstr "{obj} tidak memiliki muka untuk diukur."
+
+#: fission180/measure.py
+msgid "{obj} mesh corner"
+msgstr "titik sudut mesh {obj}"
+
+#: fission180/measure.py
+msgid "{sketch} curve"
+msgstr "kurva {sketch}"
+
+#: fission180/measure.py
+msgid "{sketch} horizontal axis"
+msgstr "sumbu horizontal {sketch}"
+
+#: fission180/measure.py
+msgid "{sketch} origin"
+msgstr "titik asal {sketch}"
+
+#: fission180/measure.py
+msgid "{sketch} point"
+msgstr "titik {sketch}"
+
+#: fission180/measure.py
+msgid "{sketch} sketch curve"
+msgstr "kurva sketsa {sketch}"
+
+#: fission180/measure.py
+msgid "{sketch} sketch point"
+msgstr "titik sketsa {sketch}"
+
+#: fission180/measure.py
+msgid "{sketch} vertical axis"
+msgstr "sumbu vertikal {sketch}"
+
+#: fission180/measure_mesh.py
+msgid "the mesh has no faces"
+msgstr "mesh tidak memiliki muka"
+
+#: fission180/measure_mesh.py
+msgid "The mesh has too many faces beside this one to measure to it whole. Pick a corner of the mesh (Selection Filter Face/Edge/Vertex), or Reduce the mesh."
+msgstr "Mesh memiliki terlalu banyak muka di dekat objek ini untuk diukur seluruhnya. Pilih titik sudut mesh (Filter Pilihan Muka/Tepi/Verteks), atau gunakan Kurangi pada mesh."
+
+#: fission180/measure_mesh.py
+msgid "These meshes have too many faces beside each other to measure whole. Pick a corner on each (Selection Filter Face/Edge/Vertex)."
+msgstr "Kedua mesh memiliki terlalu banyak muka yang berdekatan untuk diukur seluruhnya. Pilih satu titik sudut pada masing-masing (Filter Pilihan Muka/Tepi/Verteks)."
+
+#: fission180/measure_ui.py
+msgid "A click picks the whole component it lands on"
+msgstr "Klik memilih seluruh komponen yang terkena"
+
+#: fission180/measure_ui.py
+msgid "Click a face, an edge, a corner or a body to measure."
+msgstr "Klik muka, tepi, titik sudut, atau bodi untuk mengukur."
+
+#: fission180/measure_ui.py
+msgid "Click a second item to measure between the two."
+msgstr "Klik objek kedua untuk mengukur di antara keduanya."
+
+#: fission180/measure_ui.py
+msgid "Click a value to copy it"
+msgstr "Klik nilai untuk menyalinnya"
+
+#: fission180/measure_ui.py
+msgid "Copied {value}"
+msgstr "{value} disalin"
+
+#: fission180/measure_ui.py
+msgid "End Measure (Esc); the sketch stays open"
+msgstr "Akhiri Ukur (Esc); sketsa tetap terbuka"
+
+#: fission180/measure_ui.py
+msgid "Face/Edge/Vertex"
+msgstr "Muka/Tepi/Verteks"
+
+#: fission180/measure_ui.py
+msgid "Inside a sketch Measure picks its curves and points."
+msgstr "Di dalam sketsa, Ukur memilih kurva dan titik sketsa itu."
+
+#: fission180/measure_ui.py
+msgid "MEASURE"
+msgstr "UKUR"
+
+#: fission180/measure_ui.py
+msgid "Measure lengths, areas, volumes, distances and angles (I)"
+msgstr "Ukur panjang, luas, volume, jarak, dan sudut (I)"
+
+#: fission180/measure_ui.py
+msgid "Open or start a design to measure it."
+msgstr "Buka atau mulai desain untuk mengukurnya."
+
+#: fission180/measure_ui.py
+msgid "Restart Selection"
+msgstr "Mulai Ulang Pilihan"
+
+#: fission180/measure_ui.py
+#: fission180/simulation_results_core.py
+#: fission180/simulation_setup_core.py
+msgid "Results"
+msgstr "Hasil"
+
+#: fission180/measure_ui.py
+msgid "Selection {number}"
+msgstr "Pilihan {number}"
+
+#: fission180/measure_ui.py
+msgid "Show Snap Points"
+msgstr "Tampilkan Titik Snap"
+
+#: fission180/measure_ui.py
+msgid "Snap point"
+msgstr "Titik snap"
+
+#: fission180/measure_ui.py
+msgid "the sketch's panel is not there"
+msgstr "panel sketsa tidak ada"
+
+#: fission180/measure_ui.py
+msgid "{body} is not in a component (it is at the top of the design): pick a component's body, or use the Body filter."
+msgstr "{body} tidak berada dalam komponen (letaknya di tingkat teratas desain): pilih bodi sebuah komponen, atau gunakan filter Bodi."
+
+#: fission180/render.py
+msgid "A decal's picture cannot be read."
+msgstr "Gambar sebuah stiker tidak dapat dibaca."
+
+#: fission180/render.py
+msgid "A decal's picture could not be prepared."
+msgstr "Gambar sebuah stiker tidak dapat disiapkan."
+
+#: fission180/render.py
+msgid "A JPEG picture cannot have a transparent background: end the name in .png."
+msgstr "Gambar JPEG tidak dapat memiliki latar belakang transparan: akhiri nama dengan .png."
+
+#: fission180/render.py
+msgid "A picture is saved as PNG or JPEG, not as {ending}: end the name in .png or .jpg."
+msgstr "Gambar disimpan sebagai PNG atau JPEG, bukan {ending}: akhiri nama dengan .png atau .jpg."
+
+#: fission180/render.py
+msgid "A picture with this name is being made now: choose another name."
+msgstr "Gambar dengan nama ini sedang dibuat: pilih nama lain."
+
+#: fission180/render.py
+msgid "Changing the scene"
+msgstr "Mengubah adegan"
+
+#: fission180/render.py
+msgid "Getting the design ready to render"
+msgstr "Menyiapkan desain untuk di-render"
+
+#: fission180/render.py
+msgid "No picture can be saved in the folder \"{folder}\": {error}"
+msgstr "Gambar tidak dapat disimpan di folder \"{folder}\": {error}"
+
+#: fission180/render.py
+msgid "Preparing the scene"
+msgstr "Menyiapkan adegan"
+
+#: fission180/render.py
+msgid "Reading {body}"
+msgstr "Membaca {body}"
+
+#: fission180/render.py
+msgid "Reading {n} bodies"
+msgid_plural "Reading {n} bodies"
+msgstr[0] "Membaca {n} bodi"
+
+#: fission180/render.py
+msgid "Rendering"
+msgstr "Melakukan render"
+
+#: fission180/render.py
+msgid "Rendering needs a computer: there is no renderer for the headset or a phone. Open the design on a PC to render it."
+msgstr "Render memerlukan komputer: tidak ada program render untuk headset atau ponsel. Buka desain di PC untuk melakukan render."
+
+#: fission180/render.py
+msgid "Rendering needs numpy, which this Fission 180's Python does not have."
+msgstr "Render memerlukan numpy, yang tidak ada di Python milik Fission 180 ini."
+
+#: fission180/render.py
+#: fission180/render_turntable.py
+msgid "Saved {path}"
+msgstr "{path} disimpan"
+
+#: fission180/render.py
+msgid "Saving the picture"
+msgstr "Menyimpan gambar"
+
+#: fission180/render.py
+#: fission180/render_configurations.py
+msgid "Say where the picture is taken from."
+msgstr "Tentukan dari mana gambar diambil."
+
+#: fission180/render.py
+msgid "Say where to save the picture."
+msgstr "Tentukan tempat menyimpan gambar."
+
+#: fission180/render.py
+#: fission180/render_configurations.py
+msgid "Stopped: no picture was saved."
+msgstr "Dihentikan: tidak ada gambar yang disimpan."
+
+#: fission180/render.py
+msgid "The design has no picture of its own yet: choose one for its surroundings first."
+msgstr "Desain belum memiliki gambarnya sendiri: pilih dahulu gambar untuk lingkungan sekitarnya."
+
+#: fission180/render.py
+#: fission180/render_configurations.py
+msgid "The design was closed: no picture was saved."
+msgstr "Desain ditutup: tidak ada gambar yang disimpan."
+
+#: fission180/render.py
+msgid "The JPEG picture could not be made: save it as .png."
+msgstr "Gambar JPEG tidak dapat dibuat: simpan sebagai .png."
+
+#: fission180/render.py
+msgid "The picture"
+msgstr "Gambar"
+
+#: fission180/render.py
+#: fission180/render_live.py
+msgid "The picture could not be made ({error})."
+msgstr "Gambar tidak dapat dibuat ({error})."
+
+#: fission180/render.py
+msgid "The picture could not be saved as {path} ({reason}). It is here instead: {other_path}"
+msgstr "Gambar tidak dapat disimpan sebagai {path} ({reason}). Gambar disimpan di sini: {other_path}"
+
+#: fission180/render.py
+msgid "The picture is not an OpenEXR (.exr) file."
+msgstr "Gambar ini bukan berkas OpenEXR (.exr)."
+
+#: fission180/render.py
+msgid "The picture is too big for this computer's memory."
+msgstr "Gambar terlalu besar untuk memori komputer ini."
+
+#: fission180/render.py
+msgid "The picture of the design's surroundings is gone: choose one in Scene Settings."
+msgstr "Gambar lingkungan sekitar desain sudah tidak ada: pilih yang lain di Setelan Adegan."
+
+#: fission180/render.py
+msgid "The picture's temporary files cannot be written: {error}"
+msgstr "Berkas sementara gambar tidak dapat ditulis: {error}"
+
+#: fission180/render.py
+msgid "The renderer gave a picture of another size."
+msgstr "Program render memberikan gambar dengan ukuran lain."
+
+#: fission180/render.py
+msgid "The renderer stopped without a picture (exit code {code})."
+msgstr "Program render berhenti tanpa gambar (kode keluar {code})."
+
+#: fission180/render.py
+msgid "The renderer stopped without a picture: {message}"
+msgstr "Program render berhenti tanpa gambar: {message}"
+
+#: fission180/render.py
+msgid "The renderer {path} may not be started: {error}"
+msgstr "Program render {path} tidak boleh dijalankan: {error}"
+
+#: fission180/render.py
+msgid "The renderer's picture"
+msgstr "Gambar dari program render"
+
+#: fission180/render.py
+#: fission180/render_live.py
+msgid "The visible bodies have more than {count} million triangles: hide some, or reduce the mesh bodies (MESH > Reduce)."
+msgstr "Bodi yang terlihat memiliki lebih dari {count} juta segitiga: sembunyikan beberapa, atau kurangi bodi mesh (MESH > Kurangi)."
+
+#: fission180/render.py
+msgid "There is no file \"{path}\"."
+msgstr "Tidak ada berkas \"{path}\"."
+
+#: fission180/render.py
+msgid "There is no space left on the disk."
+msgstr "Tidak ada ruang tersisa di disk."
+
+#: fission180/render.py
+msgid "There is no view called {view}: {names}."
+msgstr "Tidak ada tampilan bernama {view}: {names}."
+
+#: fission180/render.py
+#: fission180/render_canvas.py
+#: fission180/render_configurations.py
+#: fission180/render_live.py
+msgid "There is nothing to render: no body of the design is visible."
+msgstr "Tidak ada yang dapat di-render: tidak ada bodi desain yang terlihat."
+
+#: fission180/render.py
+msgid "There is nothing to render: the visible bodies are empty."
+msgstr "Tidak ada yang dapat di-render: bodi yang terlihat kosong."
+
+#: fission180/render.py
+msgid "There is too little space on the disk for the temporary files of this picture ({free} MB free, about {needed} MB needed in \"{folder}\"). Make space, or make the picture smaller."
+msgstr "Ruang disk terlalu sedikit untuk berkas sementara gambar ini (tersedia {free} MB, perlu sekitar {needed} MB di \"{folder}\"). Kosongkan ruang, atau perkecil gambarnya."
+
+#: fission180/render.py
+msgid "This build of Fission 180 has no renderer yet. One can be unzipped into {user_folder} (where to get it: docs/fission180/render.md)."
+msgstr "Build Fission 180 ini belum memiliki program render. Anda dapat mengekstraknya ke {user_folder} (tempat mendapatkannya: docs/fission180/render.md)."
+
+#: fission180/render.py
+msgid "This OpenEXR picture is damaged, or of a kind that is not read here: save it as .hdr."
+msgstr "Gambar OpenEXR ini rusak, atau dari jenis yang tidak dibaca di sini: simpan sebagai .hdr."
+
+#: fission180/render.py
+msgid "This picture cannot be read ({error})."
+msgstr "Gambar ini tidak dapat dibaca ({error})."
+
+#: fission180/render.py
+msgid "This picture cannot be read: {reason}."
+msgstr "Gambar ini tidak dapat dibaca: {reason}."
+
+#: fission180/render.py
+msgid "unknown kind"
+msgstr "jenis tidak dikenal"
+
+#: fission180/render.py
+msgid "Your computer does not let Fission 180 write there."
+msgstr "Komputer Anda tidak mengizinkan Fission 180 menulis di sana."
+
+#: fission180/render_canvas.py
+msgid "a dialog is open"
+msgstr "sebuah dialog sedang terbuka"
+
+#: fission180/render_canvas.py
+msgid "a picture is being made"
+msgstr "sebuah gambar sedang dibuat"
+
+#: fission180/render_canvas.py
+msgid "another design shows"
+msgstr "desain lain sedang ditampilkan"
+
+#: fission180/render_canvas.py
+msgid "Back to the ordinary 3D view"
+msgstr "Kembali ke tampilan 3D biasa"
+
+#: fission180/render_canvas.py
+msgid "Finished  {time}   {paths} of {limit} light paths"
+msgstr "Selesai  {time}   {paths} dari {limit} lintasan cahaya"
+
+#: fission180/render_canvas.py
+msgid "In-canvas Render paused"
+msgstr "Render di Layar dijeda"
+
+#: fission180/render_canvas.py
+msgid "In-canvas Render waits: {reason}"
+msgstr "Render di Layar menunggu: {reason}"
+
+#: fission180/render_canvas.py
+msgid "In-canvas Render: waits until the view rests"
+msgstr "Render di Layar: menunggu sampai tampilan diam"
+
+#: fission180/render_canvas.py
+msgid "made at {width} x {height} pixels"
+msgstr "dibuat pada {width} x {height} piksel"
+
+#: fission180/render_canvas.py
+msgid "Paused  {time}   {paths} of {limit} light paths"
+msgstr "Dijeda  {time}   {paths} dari {limit} lintasan cahaya"
+
+#: fission180/render_canvas.py
+#: fission180/render_panels.py
+msgid "Picture saved: {path}"
+msgstr "Gambar disimpan: {path}"
+
+#: fission180/render_canvas.py
+msgid "Rendering  {time}   {paths} of {limit} light paths"
+msgstr "Render berjalan  {time}   {paths} dari {limit} lintasan cahaya"
+
+#: fission180/render_canvas.py
+msgid "Resume"
+msgstr "Lanjutkan"
+
+#: fission180/render_canvas.py
+msgid "Save Picture..."
+msgstr "Simpan Gambar..."
+
+#: fission180/render_canvas.py
+msgid "Save what the 3D view shows now as a file"
+msgstr "Simpan yang sekarang terlihat di tampilan 3D sebagai berkas"
+
+#: fission180/render_canvas.py
+msgid "Starting... {time}"
+msgstr "Memulai... {time}"
+
+#: fission180/render_canvas.py
+msgid "The processor is free; Resume goes on with the same picture"
+msgstr "Prosesor bebas; Lanjutkan meneruskan gambar yang sama"
+
+#: fission180/render_canvas.py
+msgid "the time of a turntable is being measured"
+msgstr "waktu meja putar sedang diukur"
+
+#: fission180/render_canvas.py
+msgid "There is no picture in the 3D view yet."
+msgstr "Belum ada gambar di tampilan 3D."
+
+#: fission180/render_configurations.py
+msgid "A camera for each: the small ones are shown as big as the big ones"
+msgstr "Kamera sendiri untuk masing-masing: yang kecil tampak sebesar yang besar"
+
+#: fission180/render_configurations.py
+#: fission180/render_panels.py
+msgid "As the 3D View"
+msgstr "Seperti Tampilan 3D"
+
+#: fission180/render_configurations.py
+msgid "Choose at least one configuration to render."
+msgstr "Pilih setidaknya satu konfigurasi untuk di-render."
+
+#: fission180/render_configurations.py
+msgid "Each Fills Its Picture"
+msgstr "Masing-masing Memenuhi Gambar"
+
+#: fission180/render_configurations.py
+#: fission180/simulation_configurations.py
+msgid "Making a copy of the design"
+msgstr "Membuat salinan desain"
+
+#: fission180/render_configurations.py
+msgid "Not made: {configurations}"
+msgstr "Tidak dibuat: {configurations}"
+
+#: fission180/render_configurations.py
+msgid "One camera for all: a part twice as long is twice as long in its picture"
+msgstr "Satu kamera untuk semua: part yang dua kali lebih panjang tampak dua kali lebih panjang di gambarnya"
+
+#: fission180/render_configurations.py
+msgid "Reading {configuration}"
+msgstr "Membaca {configuration}"
+
+#: fission180/render_configurations.py
+msgid "Saved {n} picture"
+msgid_plural "Saved {n} pictures"
+msgstr[0] "{n} gambar disimpan"
+
+#: fission180/render_configurations.py
+msgid "Stopped: {n} of {count} pictures was saved."
+msgid_plural "Stopped: {n} of {count} pictures were saved."
+msgstr[0] "Dihentikan: {n} dari {count} gambar disimpan."
+
+#: fission180/render_configurations.py
+msgid "The design was closed: {n} of {count} pictures was saved."
+msgid_plural "The design was closed: {n} of {count} pictures were saved."
+msgstr[0] "Desain ditutup: {n} dari {count} gambar disimpan."
+
+#: fission180/render_configurations.py
+msgid "The pictures could not be made ({error})."
+msgstr "Gambar tidak dapat dibuat ({error})."
+
+#: fission180/render_configurations.py
+msgid "The Same in All"
+msgstr "Sama di Semua"
+
+#: fission180/render_configurations.py
+msgid "There is no scale called {scale}."
+msgstr "Tidak ada skala bernama {scale}."
+
+#: fission180/render_configurations.py
+msgid "These configurations have more than {count} million triangles together: render fewer of them at a time."
+msgstr "Konfigurasi ini secara keseluruhan memiliki lebih dari {count} juta segitiga: kurangi jumlah yang di-render sekaligus."
+
+#: fission180/render_configurations.py
+msgid "What the 3D view shows now, for all: what stands out of it is cut off"
+msgstr "Yang sekarang terlihat di tampilan 3D, untuk semua: yang keluar dari batasnya terpotong"
+
+#: fission180/render_core.py
+msgid "(the f-number)"
+msgstr "(angka f)"
+
+#: fission180/render_core.py
+msgid "A color is three numbers from 0 to 1 (red, green, blue), or #rrggbb."
+msgstr "Warna berupa tiga angka dari 0 sampai 1 (merah, hijau, biru), atau #rrggbb."
+
+#: fission180/render_core.py
+msgid "A color is written #rrggbb, for example #ffffff for white."
+msgstr "Warna ditulis #rrggbb, misalnya #ffffff untuk putih."
+
+#: fission180/render_core.py
+msgid "as fine as {quality}"
+msgstr "sehalus {quality}"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Aspect Ratio"
+msgstr "Rasio Aspek"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+msgid "Camera"
+msgstr "Kamera"
+
+#: fission180/render_core.py
+msgid "deg"
+msgstr "derajat"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Depth of Field"
+msgstr "Kedalaman Bidang"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "Draft"
+msgstr "Cepat"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis_ui.py
+msgid "Environment"
+msgstr "Lingkungan"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Exposure"
+msgstr "Eksposur"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "F-Number"
+msgstr "Angka F"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "Final"
+msgstr "Akhir"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Focal Length"
+msgstr "Panjang Fokus"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Focus"
+msgstr "Fokus"
+
+#: fission180/render_core.py
+msgid "For a first look: seconds"
+msgstr "Untuk melihat hasil awal: beberapa detik"
+
+#: fission180/render_core.py
+msgid "Good for most pictures"
+msgstr "Cocok untuk sebagian besar gambar"
+
+#: fission180/render_core.py
+#: fission180/render_lamps_ui.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Lamps"
+msgstr "Lampu"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Picture"
+msgstr "Gambar"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Reflections"
+msgstr "Pantulan"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "rough"
+msgstr "kasar"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "Standard"
+msgstr "Standar"
+
+#: fission180/render_core.py
+msgctxt "steps of brightness of a camera"
+msgid "stops"
+msgstr "stop"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Surface Relief"
+msgstr "Relief Permukaan"
+
+#: fission180/render_core.py
+msgid "The cleanest: glass and small lamps without specks"
+msgstr "Paling bersih: kaca dan lampu kecil tanpa bintik"
+
+#: fission180/render_core.py
+msgid "The picture can be {min_pixels} to {max_pixels} pixels wide and high."
+msgstr "Lebar dan tinggi gambar dapat {min_pixels} sampai {max_pixels} piksel."
+
+#: fission180/render_core.py
+msgid "The picture of the surroundings is said by its file."
+msgstr "Gambar lingkungan sekitar ditentukan dengan berkasnya."
+
+#: fission180/render_core.py
+msgid "The picture's width and height are numbers of pixels."
+msgstr "Lebar dan tinggi gambar adalah jumlah piksel."
+
+#: fission180/render_core.py
+msgid "The point in focus is behind the camera: pick another one."
+msgstr "Titik fokus berada di belakang kamera: pilih titik lain."
+
+#: fission180/render_core.py
+msgid "The point in focus is three numbers (x, y, z), or none for the design's middle."
+msgstr "Titik fokus berupa tiga angka (x, y, z), atau kosong untuk bagian tengah desain."
+
+#: fission180/render_core.py
+msgid "The view has no direction."
+msgstr "Tampilan tidak memiliki arah."
+
+#: fission180/render_core.py
+msgid "The view shows nothing: it has no size."
+msgstr "Tampilan tidak menunjukkan apa pun: ukurannya tidak ada."
+
+#: fission180/render_core.py
+msgid "There is no quality called {quality}: choose {names}."
+msgstr "Tidak ada kualitas bernama {quality}: pilih {names}."
+
+#: fission180/render_core.py
+msgid "There is no scene setting called {key}: they are {names}."
+msgstr "Tidak ada setelan adegan bernama {key}: yang ada {names}."
+
+#: fission180/render_core.py
+#: fission180/render_light.py
+msgid "{name} is between {low} and {high} {unit}."
+msgstr "{name} bernilai antara {low} dan {high} {unit}."
+
+#: fission180/render_core.py
+msgid "{name} is on or off."
+msgstr "{name} bernilai aktif atau nonaktif."
+
+#: fission180/render_core.py
+msgid "{name} is one of: {choices}."
+msgstr "{name} adalah salah satu dari: {choices}."
+
+#: fission180/render_core.py
+msgid "{width} x {height} is more than {limit} million pixels: more memory than most computers have free. Make it smaller."
+msgstr "{width} x {height} lebih dari {limit} juta piksel: memori yang diperlukan melebihi yang tersedia di kebanyakan komputer. Perkecil gambarnya."
+
+#: fission180/render_images.py
+msgid "A clear sky and the sun: hard shadows"
+msgstr "Langit cerah dan matahari: bayangan tegas"
+
+#: fission180/render_images.py
+msgid "A low, warm sun: long shadows"
+msgstr "Matahari rendah dan hangat: bayangan panjang"
+
+#: fission180/render_images.py
+msgid "A white sky: soft shadows, true colours"
+msgstr "Langit putih: bayangan lembut, warna sesuai aslinya"
+
+#: fission180/render_images.py
+msgid "Cloudy Day"
+msgstr "Hari Berawan"
+
+#: fission180/render_images.py
+msgid "Dark Studio"
+msgstr "Studio Gelap"
+
+#: fission180/render_images.py
+msgid "Even White"
+msgstr "Putih Merata"
+
+#: fission180/render_images.py
+msgid "Evening Sun"
+msgstr "Matahari Sore"
+
+#: fission180/render_images.py
+msgid "Light from behind in a dark room: bright edges"
+msgstr "Cahaya dari belakang di ruang gelap: tepi tampak terang"
+
+#: fission180/render_images.py
+msgid "Light Tubes"
+msgstr "Tabung Cahaya"
+
+#: fission180/render_images.py
+msgid "Long lamps above: shows the shape of shiny parts"
+msgstr "Lampu panjang di atas: menonjolkan bentuk part yang mengilap"
+
+#: fission180/render_images.py
+msgid "Soft lamps in a grey room: good for nearly everything"
+msgstr "Lampu lembut di ruang abu-abu: cocok untuk hampir semuanya"
+
+#: fission180/render_images.py
+msgid "Studio Softboxes"
+msgstr "Softbox Studio"
+
+#: fission180/render_images.py
+msgid "Sunny Day"
+msgstr "Hari Cerah"
+
+#: fission180/render_images.py
+msgid "The renderer's picture cannot be read ({error})."
+msgstr "Gambar dari program render tidak dapat dibaca ({error})."
+
+#: fission180/render_images.py
+msgid "The renderer's picture has no sensible size."
+msgstr "Ukuran gambar dari program render tidak masuk akal."
+
+#: fission180/render_images.py
+msgid "The renderer's picture is an OpenEXR file of a kind not read here."
+msgstr "Gambar dari program render adalah berkas OpenEXR dari jenis yang tidak dibaca di sini."
+
+#: fission180/render_images.py
+msgid "The renderer's picture is cut off."
+msgstr "Gambar dari program render terpotong."
+
+#: fission180/render_images.py
+msgid "The renderer's picture is not an OpenEXR file."
+msgstr "Gambar dari program render bukan berkas OpenEXR."
+
+#: fission180/render_images.py
+msgid "The renderer's picture is packed in a way not read here ({packing})."
+msgstr "Gambar dari program render dikompresi dengan cara yang tidak dibaca di sini ({packing})."
+
+#: fission180/render_images.py
+msgid "The same light from everywhere: no shadows to speak of"
+msgstr "Cahaya sama dari segala arah: hampir tanpa bayangan"
+
+#: fission180/render_images.py
+msgid "There is no environment called {key}."
+msgstr "Tidak ada lingkungan bernama {key}."
+
+#: fission180/render_lamps_ui.py
+msgid "A large soft box gives soft shadows and a broad reflection"
+msgstr "Softbox besar memberi bayangan lembut dan pantulan lebar"
+
+#: fission180/render_lamps_ui.py
+msgid "Add Soft Box"
+msgstr "Tambah Softbox"
+
+#: fission180/render_lamps_ui.py
+msgid "Add Spot"
+msgstr "Tambah Lampu Sorot"
+
+#: fission180/render_lamps_ui.py
+msgid "Aimed At"
+msgstr "Diarahkan ke"
+
+#: fission180/render_lamps_ui.py
+msgid "Click a point of the design to aim the lamp at it. The Environment shines too: set its Brightness in Scene Settings."
+msgstr "Klik satu titik pada desain untuk mengarahkan lampu ke sana. Lingkungan juga memberi cahaya: atur Kecerahannya di Setelan Adegan."
+
+#: fission180/render_lamps_ui.py
+msgid "From the lamp to the point it is aimed at. Near: the light falls off fast"
+msgstr "Dari lampu ke titik sasarannya. Dekat: cahaya cepat meredup"
+
+#: fission180/render_lamps_ui.py
+msgid "How big the spot's lamp is: small gives sharp shadows"
+msgstr "Seberapa besar lampu sorotnya: yang kecil memberi bayangan tajam"
+
+#: fission180/render_lamps_ui.py
+msgid "How high it stands: 0 at the horizon, 90 straight above"
+msgstr "Seberapa tinggi lampu berada: 0 di cakrawala, 90 tepat di atas"
+
+#: fission180/render_lamps_ui.py
+msgid "Lamp"
+msgstr "Lampu"
+
+#: fission180/render_lamps_ui.py
+msgid "No lamps yet: the light comes from the Environment alone. Add one."
+msgstr "Belum ada lampu: cahaya hanya berasal dari Lingkungan. Tambahkan satu."
+
+#: fission180/render_lamps_ui.py
+msgctxt "a lamp shines"
+msgid "On"
+msgstr "Menyala"
+
+#: fission180/render_lamps_ui.py
+msgid "The Lamp's Color"
+msgstr "Warna Lampu"
+
+#: fission180/render_lamps_ui.py
+msgid "The spot's cone of light, from edge to edge"
+msgstr "Kerucut cahaya lampu sorot, dari tepi ke tepi"
+
+#: fission180/render_lamps_ui.py
+msgid "Where the lamp is aimed: 100 % alone makes white paper white there"
+msgstr "Di titik sasaran lampu: 100% saja sudah membuat kertas putih tampak putih di sana"
+
+#: fission180/render_lamps_ui.py
+msgid "Where the lamp stands, from the design's front to the right: 90 is its right side, 180 behind"
+msgstr "Letak lampu, dari depan desain ke kanan: 90 adalah sisi kanannya, 180 di belakang"
+
+#: fission180/render_lamps_ui.py
+msgid "⚠ There is nothing to light: no body of the design is visible."
+msgstr "⚠ Tidak ada yang dapat disinari: tidak ada bodi desain yang terlihat."
+
+#: fission180/render_light.py
+msgid "A lamp is a set of names and values."
+msgstr "Lampu adalah sekumpulan nama dan nilai."
+
+#: fission180/render_light.py
+msgid "A lamp is one of: {kinds}."
+msgstr "Lampu adalah salah satu dari: {kinds}."
+
+#: fission180/render_light.py
+msgid "A scene can have {most} lamps."
+msgstr "Satu adegan dapat memiliki paling banyak {most} lampu."
+
+#: fission180/render_light.py
+msgid "Beam Angle"
+msgstr "Sudut Berkas Cahaya"
+
+#: fission180/render_light.py
+msgid "Height Angle"
+msgstr "Sudut Ketinggian"
+
+#: fission180/render_light.py
+msgid "Lamp Size"
+msgstr "Ukuran Lampu"
+
+#: fission180/render_light.py
+msgid "Soft Box"
+msgstr "Softbox"
+
+#: fission180/render_light.py
+msgctxt "a lamp with a cone of light"
+msgid "Spot"
+msgstr "Lampu Sorot"
+
+#: fission180/render_light.py
+msgid "The .hdr picture has no sensible size."
+msgstr "Ukuran gambar .hdr tidak masuk akal."
+
+#: fission180/render_light.py
+msgid "The .hdr picture is cut off, or packed in the old way not read here."
+msgstr "Gambar .hdr terpotong, atau dikompresi dengan cara lama yang tidak dibaca di sini."
+
+#: fission180/render_light.py
+msgid "The .hdr picture is cut off."
+msgstr "Gambar .hdr terpotong."
+
+#: fission180/render_light.py
+msgid "The .hdr picture is damaged: its size cannot be read."
+msgstr "Gambar .hdr rusak: ukurannya tidak dapat dibaca."
+
+#: fission180/render_light.py
+msgid "The lamps are a list."
+msgstr "Lampu harus berupa daftar."
+
+#: fission180/render_light.py
+msgid "The picture gives no light: it is black in its upper half."
+msgstr "Gambar ini tidak memberi cahaya: separuh atasnya hitam."
+
+#: fission180/render_light.py
+msgid "The picture is not a Radiance (.hdr) file."
+msgstr "Gambar ini bukan berkas Radiance (.hdr)."
+
+#: fission180/render_light.py
+msgid "The picture is too small."
+msgstr "Gambar terlalu kecil."
+
+#: fission180/render_light.py
+msgid "The point a lamp is aimed at is three numbers (x, y, z)."
+msgstr "Titik sasaran lampu berupa tiga angka (x, y, z)."
+
+#: fission180/render_light.py
+msgid "There is no setting of a lamp called {key}: they are {names}."
+msgstr "Tidak ada setelan lampu bernama {key}: yang ada {names}."
+
+#: fission180/render_light.py
+msgid "This .hdr picture holds XYZ colors, which are not read here: save it as RGB."
+msgstr "Gambar .hdr ini memuat warna XYZ, yang tidak dibaca di sini: simpan sebagai RGB."
+
+#: fission180/render_light.py
+msgid "This .hdr picture lies on its side, which is not read here."
+msgstr "Gambar .hdr ini tersimpan dalam posisi rebah, yang tidak dibaca di sini."
+
+#: fission180/render_panels.py
+msgid "A picture for each row of the table"
+msgstr "Satu gambar untuk setiap baris tabel"
+
+#: fission180/render_panels.py
+msgid "A picture of all that is around (.hdr, .exr), a panorama or a photo. It is kept in the design"
+msgstr "Gambar semua yang ada di sekeliling (.hdr, .exr), panorama, atau foto. Gambar ini disimpan dalam desain"
+
+#: fission180/render_panels.py
+msgid "A thread that is not modeled looks smooth in it ({names}): to see the thread, edit its step and tick Modeled."
+msgstr "Ulir yang tidak dimodelkan tampak halus di gambar ({names}): agar ulirnya terlihat, edit langkahnya dan centang Dimodelkan."
+
+#: fission180/render_panels.py
+msgid "Active Only ({active})"
+msgstr "Hanya yang Aktif ({active})"
+
+#: fission180/render_panels.py
+msgid "All ({count})"
+msgstr "Semua ({count})"
+
+#: fission180/render_panels.py
+msgid "Background Color"
+msgstr "Warna Latar Belakang"
+
+#: fission180/render_panels.py
+msgid "Choose Picture..."
+msgstr "Pilih Gambar..."
+
+#: fission180/render_panels.py
+msgid "Click Generate Preview to see these settings on the design."
+msgstr "Klik Hasilkan Pratinjau untuk melihat setelan ini pada desain."
+
+#: fission180/render_panels.py
+msgid "Configurations to Render"
+msgstr "Konfigurasi untuk Di-render"
+
+#: fission180/render_panels.py
+msgid "Everything is sharp."
+msgstr "Semuanya tajam."
+
+#: fission180/render_panels.py
+msgid "Generate Preview"
+msgstr "Hasilkan Pratinjau"
+
+#: fission180/render_panels.py
+msgid "Large"
+msgstr "Besar"
+
+#: fission180/render_panels.py
+msgid "Light and surroundings from a picture of yours"
+msgstr "Cahaya dan lingkungan sekitar dari gambar Anda"
+
+#: fission180/render_panels.py
+msgid "Make a small picture of the design with these settings. A big design takes a while; you can go on meanwhile"
+msgstr "Buat gambar kecil desain dengan setelan ini. Desain besar memerlukan waktu; sementara itu Anda dapat terus bekerja"
+
+#: fission180/render_panels.py
+msgctxt "size of a picture"
+msgid "Medium"
+msgstr "Sedang"
+
+#: fission180/render_panels.py
+msgid "No preview yet"
+msgstr "Belum ada pratinjau"
+
+#: fission180/render_panels.py
+msgid "One more: the picture is twice as bright"
+msgstr "Naik satu: gambar dua kali lebih terang"
+
+#: fission180/render_panels.py
+msgid "One picture: the design as it is now"
+msgstr "Satu gambar: desain seperti saat ini"
+
+#: fission180/render_panels.py
+msgid "Only what is as far away as the point in focus is sharp"
+msgstr "Hanya yang sejauh titik fokus yang tajam"
+
+#: fission180/render_panels.py
+msgid "Own Picture"
+msgstr "Gambar Sendiri"
+
+#: fission180/render_panels.py
+msgid "Picture Size"
+msgstr "Ukuran Gambar"
+
+#: fission180/render_panels.py
+msgid "PNG picture (*.png);;JPEG picture (*.jpg *.jpeg)"
+msgstr "Gambar PNG (*.png);;Gambar JPEG (*.jpg *.jpeg)"
+
+#: fission180/render_panels.py
+msgid "Quality"
+msgstr "Kualitas"
+
+#: fission180/render_panels.py
+msgid "Reading the design for the picture"
+msgstr "Membaca desain untuk gambar"
+
+#: fission180/render_panels.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Render"
+msgstr "Render"
+
+#: fission180/render_panels.py
+#: fission180/simulation_molding_ui.py
+msgid "Reset to Default"
+msgstr "Reset ke Bawaan"
+
+#: fission180/render_panels.py
+msgid "Save the Picture"
+msgstr "Simpan Gambar"
+
+#: fission180/render_panels.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Scene Settings"
+msgstr "Setelan Adegan"
+
+#: fission180/render_panels.py
+msgid "Short: a wide angle, strong perspective. Long: a flat, calm picture"
+msgstr "Pendek: sudut lebar, perspektif kuat. Panjang: gambar datar dan tenang"
+
+#: fission180/render_panels.py
+msgid "Size in the Pictures"
+msgstr "Ukuran di Gambar"
+
+#: fission180/render_panels.py
+msgid "Small"
+msgstr "Kecil"
+
+#: fission180/render_panels.py
+msgid "Solid Color"
+msgstr "Warna Polos"
+
+#: fission180/render_panels.py
+msgid "Square 1:1"
+msgstr "Persegi 1:1"
+
+#: fission180/render_panels.py
+msgid "Stop making the picture: nothing is saved"
+msgstr "Berhenti membuat gambar: tidak ada yang disimpan"
+
+#: fission180/render_panels.py
+msgid "Stop making the small picture"
+msgstr "Berhenti membuat gambar kecil"
+
+#: fission180/render_panels.py
+msgid "The 3D view shows these settings (In-canvas Render)."
+msgstr "Tampilan 3D menunjukkan setelan ini (Render di Layar)."
+
+#: fission180/render_panels.py
+msgid "The background is left out: the picture can be laid on another one"
+msgstr "Latar belakang dihilangkan: gambar dapat diletakkan di atas gambar lain"
+
+#: fission180/render_panels.py
+msgid "The background's color"
+msgstr "Warna latar belakang"
+
+#: fission180/render_panels.py
+msgid "The design stands on a floor that shows its shadow"
+msgstr "Desain berdiri di atas lantai yang menampilkan bayangannya"
+
+#: fission180/render_panels.py
+msgid "The design stays on its configuration."
+msgstr "Desain tetap pada konfigurasinya."
+
+#: fission180/render_panels.py
+msgid "The design's middle. Click a point of the design to focus on it."
+msgstr "Bagian tengah desain. Klik satu titik pada desain untuk menempatkan fokus di sana."
+
+#: fission180/render_panels.py
+msgid "The Design's Surroundings"
+msgstr "Lingkungan Sekitar Desain"
+
+#: fission180/render_panels.py
+msgid "The floor is polished: it mirrors the design"
+msgstr "Lantainya mengilap: desain terpantul di sana"
+
+#: fission180/render_panels.py
+msgid "The lens' opening: 2 blurs much, 16 little. A real lens: near and small things blur more"
+msgstr "Bukaan lensa: 2 sangat mengaburkan, 16 sedikit. Seperti lensa asli: benda yang dekat dan kecil lebih kabur"
+
+#: fission180/render_panels.py
+msgid "The picture goes on being made and is shown when it is saved."
+msgstr "Pembuatan gambar terus berjalan dan gambarnya ditampilkan setelah disimpan."
+
+#: fission180/render_panels.py
+msgid "The picture goes on being made; you are told when it is saved."
+msgstr "Pembuatan gambar terus berjalan; Anda diberi tahu setelah gambar disimpan."
+
+#: fission180/render_panels.py
+msgid "The picture shows the bodies as the 3D view shows them now, with the light and background of Scene Settings ({scene})."
+msgstr "Gambar menampilkan bodi seperti yang sekarang terlihat di tampilan 3D, dengan cahaya dan latar belakang dari Setelan Adegan ({scene})."
+
+#: fission180/render_panels.py
+msgid "The picture was not made: {message}"
+msgstr "Gambar tidak dibuat: {message}"
+
+#: fission180/render_panels.py
+msgid "The pictures were stopped before the first was made: another command was started."
+msgstr "Pembuatan gambar dihentikan sebelum yang pertama selesai: perintah lain dimulai."
+
+#: fission180/render_panels.py
+msgid "Tick the rows a picture is made of"
+msgstr "Centang baris yang akan dibuatkan gambar"
+
+#: fission180/render_panels.py
+msgid "Transparent Background"
+msgstr "Latar Belakang Transparan"
+
+#: fission180/render_panels.py
+msgid "Very Large (4K)"
+msgstr "Sangat Besar (4K)"
+
+#: fission180/render_panels.py
+msgid "Wood, knurls, carbon, leather and brushed metal have real heights, not only colors"
+msgstr "Kayu, kartel, karbon, kulit, dan logam sikat memiliki tinggi sungguhan, bukan hanya warna"
+
+#: fission180/render_panels.py
+msgid "{n} of {count}..."
+msgstr "{n} dari {count}..."
+
+#: fission180/render_panels.py
+msgid "{n} picture, {base}-<configuration>.png: exactly as the 3D view stands now."
+msgid_plural "{n} pictures, {base}-<configuration>.png: exactly as the 3D view stands now."
+msgstr[0] "{n} gambar, {base}-<configuration>.png: persis seperti tampilan 3D saat ini."
+
+#: fission180/render_panels.py
+msgid "{n} picture, {base}-<configuration>.png: from the side the 3D view shows now; the camera moves until each fills its picture."
+msgid_plural "{n} pictures, {base}-<configuration>.png: from the side the 3D view shows now; the camera moves until each fills its picture."
+msgstr[0] "{n} gambar, {base}-<configuration>.png: dari sisi yang sekarang terlihat di tampilan 3D; kamera bergerak sampai masing-masing memenuhi gambarnya."
+
+#: fission180/render_panels.py
+msgid "{n} picture, {base}-<configuration>.png: from the side the 3D view shows now; the camera stands where all of them fit in, so a longer part is longer in its picture."
+msgid_plural "{n} pictures, {base}-<configuration>.png: from the side the 3D view shows now; the camera stands where all of them fit in, so a longer part is longer in its picture."
+msgstr[0] "{n} gambar, {base}-<configuration>.png: dari sisi yang sekarang terlihat di tampilan 3D; kamera berada di tempat semuanya muat, jadi part yang lebih panjang tampak lebih panjang di gambarnya."
+
+#: fission180/render_panels.py
+msgid ""
+"{path}\n"
+"{width} x {height} pixels"
+msgstr ""
+"{path}\n"
+"{width} x {height} piksel"
+
+#: fission180/render_panels.py
+msgid "{point}. Click a point of the design to focus on it."
+msgstr "{point}. Klik satu titik pada desain untuk menempatkan fokus di sana."
+
+#: fission180/render_panels.py
+msgid "⚠ Out of date: something was changed since. Click Generate Preview for a new one."
+msgstr "⚠ Kedaluwarsa: ada yang diubah sejak itu. Klik Hasilkan Pratinjau untuk membuat yang baru."
+
+#: fission180/render_panels.py
+#: fission180/render_turntable_ui.py
+msgid "⚠ There is a file with this name already. Click OK again to replace it."
+msgstr "⚠ Berkas dengan nama ini sudah ada. Klik OK lagi untuk menggantinya."
+
+#: fission180/render_panels.py
+msgid "⚠ {n} file with this name is there already. Click OK again to replace it."
+msgid_plural "⚠ {n} files with these names are there already. Click OK again to replace them."
+msgstr[0] "⚠ {n} berkas dengan nama ini sudah ada. Klik OK lagi untuk menggantinya."
+
+#: fission180/render_surroundings.py
+msgid "Pictures (*.hdr *.exr *.jpg *.jpeg *.png *.tif *.tiff *.webp *.bmp);;All files (*)"
+msgstr "Gambar (*.hdr *.exr *.jpg *.jpeg *.png *.tif *.tiff *.webp *.bmp);;Semua berkas (*)"
+
+#: fission180/render_surroundings.py
+msgid "What is around the design. Drag it left or right to turn it"
+msgstr "Yang ada di sekeliling desain. Seret ke kiri atau kanan untuk memutarnya"
+
+#: fission180/render_turntable.py
+msgid "A turntable has {fewest} to {most} pictures."
+msgstr "Meja putar memiliki {fewest} sampai {most} gambar."
+
+#: fission180/render_turntable.py
+msgid "A turntable is one of: {kinds}."
+msgstr "Meja putar adalah salah satu dari: {kinds}."
+
+#: fission180/render_turntable.py
+msgid "A turntable with this name is being made now: choose another name."
+msgstr "Meja putar dengan nama ini sedang dibuat: pilih nama lain."
+
+#: fission180/render_turntable.py
+msgid "A video can be at most {max_width} x {max_height} pixels (larger ones do not play in Windows' players)."
+msgstr "Ukuran video paling besar {max_width} x {max_height} piksel (yang lebih besar tidak dapat diputar di pemutar Windows)."
+
+#: fission180/render_turntable.py
+msgid "A video shows 1 to 120 pictures a second."
+msgstr "Video menampilkan 1 sampai 120 gambar per detik."
+
+#: fission180/render_turntable.py
+msgid "Pictures (PNG)"
+msgstr "Gambar (PNG)"
+
+#: fission180/render_turntable.py
+msgid "Rendering picture {number} of {count}"
+msgstr "Render gambar {number} dari {count}"
+
+#: fission180/render_turntable.py
+msgid "Say where to save the turntable."
+msgstr "Tentukan tempat menyimpan meja putar."
+
+#: fission180/render_turntable.py
+#: fission180/simulation_setup_core.py
+msgid "Stopped"
+msgstr "Dihentikan"
+
+#: fission180/render_turntable.py
+msgid "Stopped: nothing was saved."
+msgstr "Dihentikan: tidak ada yang disimpan."
+
+#: fission180/render_turntable.py
+msgid "The number of pictures is a whole number."
+msgstr "Jumlah gambar harus bilangan bulat."
+
+#: fission180/render_turntable.py
+msgid "The turntable could not be started."
+msgstr "Meja putar tidak dapat dimulai."
+
+#: fission180/render_turntable.py
+msgid "There is a file called \"{path}\": the pictures need a folder. Give another name."
+msgstr "Ada berkas bernama \"{path}\": gambar-gambar ini memerlukan folder. Beri nama lain."
+
+#: fission180/render_turntable.py
+msgid "Video (MP4)"
+msgstr "Video (MP4)"
+
+#: fission180/render_turntable_core.py
+msgid "{n} hour {minutes} minutes"
+msgid_plural "{n} hours {minutes} minutes"
+msgstr[0] "{n} jam {minutes} menit"
+
+#: fission180/render_turntable_core.py
+msgid "{n} second"
+msgid_plural "{n} seconds"
+msgstr[0] "{n} detik"
+
+#: fission180/render_turntable_ui.py
+msgid "A Folder for the Pictures"
+msgstr "Folder untuk Gambar"
+
+#: fission180/render_turntable_ui.py
+msgid "About {time}: {n} picture, {each} each"
+msgid_plural "About {time}: {n} pictures, {each} each"
+msgstr[0] "Sekitar {time}: {n} gambar, masing-masing {each}"
+
+#: fission180/render_turntable_ui.py
+msgctxt "how long it takes"
+msgid "Length"
+msgstr "Durasi"
+
+#: fission180/render_turntable_ui.py
+msgid "Making a small piece to see how long it takes..."
+msgstr "Membuat satu bagian kecil untuk mengetahui lamanya..."
+
+#: fission180/render_turntable_ui.py
+msgid "MP4 video (*.mp4)"
+msgstr "Video MP4 (*.mp4)"
+
+#: fission180/render_turntable_ui.py
+msgid "Output"
+msgstr "Keluaran"
+
+#: fission180/render_turntable_ui.py
+msgid "Save the Turntable"
+msgstr "Simpan Meja Putar"
+
+#: fission180/render_turntable_ui.py
+msgid "The design turns once round; camera and light stand still, as the 3D view and Scene Settings have them."
+msgstr "Desain berputar satu putaran penuh; kamera dan cahaya diam, seperti pada tampilan 3D dan Setelan Adegan."
+
+#: fission180/render_turntable_ui.py
+msgid "The pictures go into a folder of this name."
+msgstr "Gambar disimpan ke folder dengan nama ini."
+
+#: fission180/render_turntable_ui.py
+msgid "The video can be played round and round."
+msgstr "Video dapat diputar berulang tanpa henti."
+
+#: fission180/render_turntable_ui.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Turntable"
+msgstr "Meja Putar"
+
+#: fission180/render_turntable_ui.py
+msgid "{count} a second"
+msgstr "{count} per detik"
+
+#: fission180/render_turntable_ui.py
+msgid ""
+"{path}\n"
+"{n} picture, {width} x {height} pixels"
+msgid_plural ""
+"{path}\n"
+"{n} pictures, {width} x {height} pixels"
+msgstr[0] ""
+"{path}\n"
+"{n} gambar, {width} x {height} piksel"
+
+#: fission180/render_turntable_ui.py
+msgid "{time} left"
+msgstr "Tersisa {time}"
+
+#: fission180/render_turntable_ui.py
+msgid "⚠ There is a turntable's pictures in this folder already. Click OK again to replace it."
+msgstr "⚠ Gambar sebuah meja putar sudah ada di folder ini. Klik OK lagi untuk menggantinya."
+
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "In-canvas Render"
+msgstr "Render di Layar"
+
+#: fission180/render_ui.py
+msgid "Light, background, ground and camera of the design's pictures"
+msgstr "Cahaya, latar belakang, lantai, dan kamera untuk gambar desain"
+
+#: fission180/render_ui.py
+msgid "Make a photo-like picture of the design as the 3D view shows it"
+msgstr "Buat gambar mirip foto dari desain seperti yang terlihat di tampilan 3D"
+
+#: fission180/render_ui.py
+msgid "Open a design first: the Render workspace works on a design."
+msgstr "Buka desain dahulu: ruang kerja Render bekerja pada sebuah desain."
+
+#: fission180/render_ui.py
+msgid "Pictures or a video of the design turning once round"
+msgstr "Gambar atau video desain yang berputar satu putaran penuh"
+
+#: fission180/render_ui.py
+msgid "Render Workspace"
+msgstr "Ruang Kerja Render"
+
+#: fission180/render_ui.py
+msgid "Show the photo-like picture in the 3D view itself, finer from second to second"
+msgstr "Tampilkan gambar mirip foto langsung di tampilan 3D, makin halus dari detik ke detik"
+
+#: fission180/render_ui.py
+msgid "Soft boxes and spots placed round the design"
+msgstr "Softbox dan lampu sorot yang ditempatkan di sekeliling desain"
+
+#: fission180/render_ui.py
+msgid "Switch to the Render workspace: photo-like pictures of the design"
+msgstr "Beralih ke ruang kerja Render: gambar desain yang mirip foto"
+
+#: fission180/render_ui.py
+msgid "The picture is in the 3D view of Fission's window: the headset does not show it. Render makes one that it shows."
+msgstr "Gambarnya ada di tampilan 3D jendela Fission: headset tidak menampilkannya. Render membuat gambar yang ditampilkan headset."
+
+#: fission180/section.py
+#: fission180/section_ui.py
+msgid "From Body"
+msgstr "Dari Bodi"
+
+#: fission180/section.py
+msgid "The plane or face of this section is gone. Edit it and pick one."
+msgstr "Bidang atau muka penampang ini sudah tidak ada. Edit dan pilih yang lain."
+
+#: fission180/section_ui.py
+msgid "Click a plane or a flat face to cut along"
+msgstr "Klik bidang atau muka datar tempat memotong"
+
+#: fission180/section_ui.py
+msgid "Click a plane or a flat face to cut along."
+msgstr "Klik bidang atau muka datar tempat memotong."
+
+#: fission180/section_ui.py
+msgid "Cut away the other side"
+msgstr "Potong sisi yang lain"
+
+#: fission180/section_ui.py
+#: fission180/surface_analysis_ui.py
+msgid "Edit {analysis}"
+msgstr "Edit {analysis}"
+
+#: fission180/section_ui.py
+msgid "Section Color"
+msgstr "Warna Penampang"
+
+#: fission180/section_ui.py
+msgid "Show Hatch"
+msgstr "Tampilkan Arsiran"
+
+#: fission180/section_ui.py
+msgid "Show the design cut along a plane (select an analysis first to edit it)"
+msgstr "Tampilkan desain terpotong pada sebuah bidang (pilih analisis dahulu untuk mengeditnya)"
+
+#: fission180/view_edit_ui.py
+msgid "Edit the step that made the face or edge under the mouse, or the sketch: the design is rolled back to it while its dialog is open (a double-click on it does the same)"
+msgstr "Edit langkah yang membuat muka atau tepi di bawah mouse, atau sketsanya: desain dimundurkan ke langkah itu selama dialognya terbuka (klik ganda padanya melakukan hal yang sama)"
+
+#: fission180/view_effects.py
+msgid "a phone's or tablet's graphics cannot draw it"
+msgstr "grafis ponsel atau tablet tidak dapat menggambarnya"
+
+#: fission180/view_effects.py
+msgid "Fission 180 stopped while it was first drawn on this computer"
+msgstr "Fission 180 berhenti saat ini pertama kali digambar di komputer ini"
+
+#: fission180/view_effects.py
+msgid "the headset draws the design itself"
+msgstr "headset menggambar desainnya sendiri"
+
+#: fission180/view_effects.py
+msgid "this graphics card takes {seconds} seconds for one picture of it"
+msgstr "kartu grafis ini memerlukan {seconds} detik untuk satu gambarnya"
+
+#: fission180/view_effects_gl.py
+msgid "a trial picture came out wrong ({place}: {seen}, not {expected})"
+msgstr "gambar percobaan keliru ({place}: {seen}, bukan {expected})"
+
+#: fission180/view_effects_gl.py
+msgid "the background"
+msgstr "latar belakang"
+
+#: fission180/view_effects_gl.py
+msgid "the camera's matrix has no inverse"
+msgstr "matriks kamera tidak memiliki invers"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics card refuses a {width} x {height} buffer (0x{code})"
+msgstr "kartu grafis menolak buffer {width} x {height} (0x{code})"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver cannot put its shader together ({name})"
+msgstr "driver grafis tidak dapat menyusun shader-nya ({name})"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver does not take its shader"
+msgstr "driver grafis tidak menerima shader-nya"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver reports error 0x{code}"
+msgstr "driver grafis melaporkan kesalahan 0x{code}"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver reports error 0x{code} in a trial picture"
+msgstr "driver grafis melaporkan kesalahan 0x{code} pada gambar percobaan"
+
+#: fission180/view_effects_gl.py
+msgid "the ground"
+msgstr "lantai"
+
+#: fission180/view_effects_gl.py
+msgid "the view's depth cannot be read"
+msgstr "kedalaman tampilan tidak dapat dibaca"
+
+#: fission180/view_fit_ui.py
+msgid "Come closer to the middle of the view (Ctrl++)"
+msgstr "Mendekat ke tengah tampilan (Ctrl++)"
+
+#: fission180/view_fit_ui.py
+msgid "Fit the design (or the sketch being edited) to the view"
+msgstr "Paskan desain (atau sketsa yang sedang diedit) ke tampilan"
+
+#: fission180/view_fit_ui.py
+msgid "Go back from the middle of the view (Ctrl+-)"
+msgstr "Menjauh dari tengah tampilan (Ctrl+-)"
+
+#: fission180/view_fit_ui.py
+msgid "There is no 3D view to fit."
+msgstr "Tidak ada tampilan 3D untuk dipaskan."
+
+#: fission180/view_fit_ui.py
+msgid "Zoom In"
+msgstr "Perbesar"
+
+#: fission180/view_fit_ui.py
+msgid "Zoom Out"
+msgstr "Perkecil"
+
+#: fission180/view_ui.py
+msgid ""
+"Hologram\n"
+"Show the bodies as see-through holograms"
+msgstr ""
+"Hologram\n"
+"Tampilkan bodi sebagai hologram tembus pandang"
+
+#: fission180/view_ui.py
+msgid "Open a design first: the View workspace shows a design's bodies."
+msgstr "Buka desain dahulu: ruang kerja Tampilan menampilkan bodi sebuah desain."
+
+#: fission180/view_ui.py
+msgid "VIEW ▾"
+msgstr "TAMPILAN ▾"
+
+#: fission180/view_ui.py
+#: fission180/vr_view.py
+msgid "VR"
+msgstr "VR"
+
+#: fission180/view_ui.py
+msgid ""
+"Workspace\n"
+"Go back to Design or another workspace (Esc: Design)"
+msgstr ""
+"Ruang Kerja\n"
+"Kembali ke Desain atau ruang kerja lain (Esc: Desain)"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "BACK"
+msgstr "BELAKANG"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "BOTTOM"
+msgstr "BAWAH"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "FRONT"
+msgstr "DEPAN"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "LEFT"
+msgstr "KIRI"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "RIGHT"
+msgstr "KANAN"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "TOP"
+msgstr "ATAS"
+
+#: fission180/viewcube_ui.py
+msgid "Fixed Distance"
+msgstr "Jarak Tetap"
+
+#: fission180/viewcube_ui.py
+msgid "Go Home"
+msgstr "Ke Posisi Awal"
+
+#: fission180/viewcube_ui.py
+msgid "Reset Front"
+msgstr "Reset Depan"
+
+#: fission180/viewcube_ui.py
+msgid "Reset Home"
+msgstr "Reset Posisi Awal"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Back"
+msgstr "Jadikan Tampilan Ini Belakang"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Bottom"
+msgstr "Jadikan Tampilan Ini Bawah"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Front"
+msgstr "Jadikan Tampilan Ini Depan"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Home"
+msgstr "Jadikan Tampilan Ini Posisi Awal"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Left"
+msgstr "Jadikan Tampilan Ini Kiri"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Right"
+msgstr "Jadikan Tampilan Ini Kanan"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Top"
+msgstr "Jadikan Tampilan Ini Atas"
+
+#: fission180/viewcube_ui.py
+msgid "Show or hide the ViewCube in the top-right corner of the view (Ctrl+Alt+V)"
+msgstr "Tampilkan atau sembunyikan Kubus Pandang di sudut kanan atas tampilan (Ctrl+Alt+V)"
+
+#: fission180/viewcube_ui.py
+msgid "Show/Hide ViewCube"
+msgstr "Tampilkan/Sembunyikan Kubus Pandang"
+
+#: fission180/viewports_ui.py
+msgid "Click in the design's 3D view first."
+msgstr "Klik di tampilan 3D desain dahulu."
+
+#: fission180/viewports_ui.py
+msgid "Four views: Top, Front, Right and 3D"
+msgstr "Empat tampilan: Atas, Depan, Kanan, dan 3D"
+
+#: fission180/viewports_ui.py
+msgid "Multiple Views on / off"
+msgstr "Beberapa Tampilan aktif / nonaktif"
+
+#: fission180/viewports_ui.py
+msgid "One 3D view"
+msgstr "Satu tampilan 3D"
+
+#: fission180/viewports_ui.py
+msgid "Show the design in four views (Top, Front, Right, 3D), or one again"
+msgstr "Tampilkan desain dalam empat tampilan (Atas, Depan, Kanan, 3D), atau kembali ke satu"
+
+#: fission180/viewports_ui.py
+msgid "Two 3D views one above the other"
+msgstr "Dua tampilan 3D atas bawah"
+
+#: fission180/viewports_ui.py
+msgid "Two 3D views side by side"
+msgstr "Dua tampilan 3D bersebelahan"

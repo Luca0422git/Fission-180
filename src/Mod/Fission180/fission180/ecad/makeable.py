@@ -6,11 +6,12 @@ without a size, pads under the solder mask. (The rule check, drc.py, has KiCad's
     other_packages(nets) -> [sentence]            nets: netlist.build(schematic)"""
 
 from . import items, parts, place, poly
+from .model import and_all, some
+from ..i18n import tr, trn
 
 
 def _names(many, most=4):
-    many = list(dict.fromkeys(many))
-    return ", ".join(many[:most]) + (" and %d more" % (len(many) - most) if len(many) > most else "")
+    return some(list(dict.fromkeys(many)), most)
 
 
 def _corners(footprint, pad):
@@ -37,29 +38,29 @@ def problems(design, polygons):
         beside = [one.reference or one.name for one in board.footprints
                   if any(pad.number and pad.net and off(_corners(one, pad)) for pad in one.pads)]
         if beside:
-            out.append("%s: pads lie beside the board or in a cut-out of it, where nothing is made." % _names(beside))
+            out.append(tr("{parts}: pads lie beside the board or in a cut-out of it, where nothing is made.", parts=_names(beside)))
         lost = sum(off([(one.x1, one.y1), (one.x2, one.y2), one.mid or ((one.x1 + one.x2) // 2, (one.y1 + one.y2) // 2)]) for one in board.tracks)
         lost += sum(off([(one.x, one.y)]) for one in board.vias)
         if lost:
-            out.append("%d track%s beside the board or in a cut-out of it." % (lost, " or via lies" if lost == 1 else "s and vias lie"))
+            out.append(trn("{n} track or via lies beside the board or in a cut-out of it.", "{n} tracks and vias lie beside the board or in a cut-out of it.", lost))
     thin = sum(one.width <= 0 for one in board.tracks)
     if thin:
-        out.append("%d track%s no width: there is no copper in the files." % (thin, " has" if thin == 1 else "s have"))
+        out.append(trn("{n} track has no width: there is no copper in the files.", "{n} tracks have no width: there is no copper in the files.", thin))
     empty, covered = [], []
     for one in board.footprints:
         open_ = {pad.number for pad in one.pads if _opening(board, one, pad)}
         for pad in one.pads:
             if not pad.number or not pad.net:
                 continue
-            name = "pad %s of %s" % (pad.number, one.reference or one.name)
+            name = tr("pad {number} of {part}", number=pad.number, part=one.reference or one.name)
             if pad.shape != "custom" and (pad.width <= 0 or pad.height <= 0):
                 empty.append(name)
             elif pad.kind == "smd" and pad.number not in open_ and any(layer.endswith(".Paste") for layer in pad.layers):
                 covered.append(name)
     if empty:
-        out.append("No copper, because its size is 0: %s." % _names(empty))
+        out.append(tr("No copper, because its size is 0: {pads}.", pads=_names(empty)))
     if covered:
-        out.append("Under the solder mask, so nothing can be soldered to it: %s." % _names(covered))
+        out.append(tr("Under the solder mask, so nothing can be soldered to it: {pads}.", pads=_names(covered)))
     return out
 
 
@@ -73,8 +74,8 @@ def other_packages(nets):
     for one in parts.library().parts:
         if one.category in _FAMILY and one.footprint:
             known.setdefault(one.symbol, set()).add(_family(one.footprint))
-    return ["%s (%s) is in the package %s; the order of its pins was compared for %s only. Look into the data sheet of the part you will buy: the same pin "
-            "numbers may be other pins." % (reference, one.value or "no value", _family(one.footprint), " and ".join(sorted(known[one.symbol])))
+    return [tr("{reference} ({part_value}) is in the package {package}; the order of its pins was compared for {packages} only. Look into the data sheet of the part you will buy: the same pin numbers may be other pins.",
+               reference=reference, part_value=one.value or tr("no value"), package=_family(one.footprint), packages=and_all(sorted(known[one.symbol])))
             for reference, one in nets.parts.items() if one.on_board and one.footprint and _family(one.footprint) not in known.get(one.symbol, {_family(one.footprint)})]
 
 

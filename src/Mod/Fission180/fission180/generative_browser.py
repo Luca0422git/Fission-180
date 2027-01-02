@@ -9,6 +9,8 @@ from . import generative as gen
 from . import generative_core as core
 from . import simulation_setup_core as score
 from .compat import QtCore, QtWidgets
+from .i18n import tfmt, tjoin, tr
+from .saved_words import known_words
 
 DOCUMENT, STUDY, OUTCOMES, OUTCOME = "sim_gen_document", "sim_gen_study", "sim_gen_outcomes", "sim_gen_outcome"
 SPACE, ROLE, BODY, PANEL = "sim_gen_space", "sim_gen_role", "sim_gen_body", "sim_gen_panel"
@@ -57,9 +59,9 @@ def tree(doc):
 
     now = _ui().active_study(doc)
     settings = _node(
-        "settings", "Document Settings", "tl_settings", "settings",
-        children=[_node("settings:units", "Units: %s" % browser_ui.units(doc), "units", "units",
-                        tip="Click to change the units of this design")],
+        "settings", tr("Document Settings"), "tl_settings", "settings",
+        children=[_node("settings:units", tr("Units: {units}", units=browser_ui.units(doc)), "units", "units",
+                        tip=tr("Click to change the units of this design"))],
     )  # fmt: skip
     named = [_node("view:" + label, label.upper(), "nav_lookat", "view", command) for label, command in browser_core.NAMED_VIEWS]
     named += [_node("saved_view:" + v, v, "nav_lookat", "saved_view", v) for v in browser_ui.saved_views(doc) or ()]
@@ -71,7 +73,7 @@ def tree(doc):
             warn("generative browser: %s: %s" % (study.Label, exc))
     return _node(
         DOCUMENT, doc.Label, "document", DOCUMENT,
-        children=[settings, _node("views", "Named Views", "folder", "views", children=named)] + rows,
+        children=[settings, _node("views", tr("Named Views"), "folder", "views", children=named)] + rows,
     )  # fmt: skip
 
 
@@ -80,7 +82,7 @@ def _role(study, role, title, icon, found, tip):
         _node("%s:%s:%s" % (BODY, study.Name, b.Name), b.Label, "box", BODY, b.Name, _visible(b), object_label=b.Label, study=study.Name)
         for b in found
     ]
-    words = title if kids else "%s: none" % title
+    words = title if kids else tr("{title}: none", title=title)
     return _node("%s:%s:%s" % (ROLE, study.Name, role), words, icon, ROLE, None, None, children=kids, study=study.Name, role=role, tip=tip)
 
 
@@ -94,14 +96,12 @@ def _visible(body):
 def objective_text(chosen, units):
     out = []
     if chosen["light"]["on"]:
-        words = "light"
-        if chosen["light"]["movement"]:
-            words += ", at most %s" % score.format_quantity(chosen["light"]["movement"], "length", 3, units["length"])
-        out.append(words)
+        most = chosen["light"]["movement"]
+        out.append(tr("light, at most {movement}", movement=score.format_quantity(most, "length", 3, units["length"])) if most else tr("light", about="an objective: a part of little weight"))
     if chosen["stiff"]["on"]:
         mass = chosen["stiff"]["mass"]
-        out.append("stiffest" + (" of %s" % score.format_quantity(mass, "mass", 3, units["mass"]) if mass else ""))
-    return "; ".join(out) + ", safety factor %s" % core.fmt(chosen["light"]["safety"], 3) if out else "none"
+        out.append(tr("stiffest of {mass}", mass=score.format_quantity(mass, "mass", 3, units["mass"])) if mass else tr("stiffest"))
+    return tr("{objectives}, safety factor {safety}", objectives=tjoin("; ", out), safety=core.fmt(chosen["light"]["safety"], 3)) if out else tr("none")
 
 
 def _study(study, active):
@@ -111,30 +111,30 @@ def _study(study, active):
     cases = [score._case_node(row, name, c, k == 0, len(row["cases"])) for k, c in enumerate(row["cases"])]
     start = gen.starting(study)
     space = _node(
-        "%s:%s" % (SPACE, name), "Design Space", "gen_space", SPACE, None, None, study=name,
-        tip="What the part must have, and where it may be",
+        "%s:%s" % (SPACE, name), tr("Design Space"), "gen_space", SPACE, None, None, study=name,
+        tip=tr("What the part must have, and where it may be"),
         children=[
-            _role(study, "keep", "Keep", "gen_keep", gen.kept(study), "The bodies the part must have"),
-            _role(study, "avoid", "Avoid", "gen_avoid", gen.avoided(study), "The bodies the part must stay out of"),
-            _role(study, "start", "Starting Shape", "gen_start", [start] if start is not None else [], "What the part is made out of"),
+            _role(study, "keep", tr("Keep"), "gen_keep", gen.kept(study), tr("The bodies the part must have")),
+            _role(study, "avoid", tr("Avoid"), "gen_avoid", gen.avoided(study), tr("The bodies the part must stay out of")),
+            _role(study, "start", tr("Starting Shape"), "gen_start", [start] if start is not None else [], tr("What the part is made out of")),
         ],
     )  # fmt: skip
-    ways = ", ".join(dict.fromkeys(core.WAY_TITLES[m["way"]] for m in core.makings(chosen))) or "none"
-    materials = ", ".join(m["name"] for m in gen.materials(study)) or "none"
+    ways = tjoin(", ", dict.fromkeys(core.WAY_TITLES[m["way"]] for m in core.makings(chosen))) or tr("none")
+    materials = tjoin(", ", [known_words(m["name"]) for m in gen.materials(study)]) or tr("none")
 
     def panel(key, title, value, icon):
-        return _node("%s:%s:%s" % (PANEL, name, key), "%s: %s" % (title, value), icon, PANEL, None, None, study=name, panel=key,
-                     tip="Double-click to change it")  # fmt: skip
+        return _node("%s:%s:%s" % (PANEL, name, key), tfmt("{title}: {value}", title=title, value=value), icon, PANEL, None, None, study=name, panel=key,
+                     tip=tr("Double-click to change it"))  # fmt: skip
 
-    kids = [space, panel("open_materials", "Study Materials", materials, "sim_materials")] + cases
+    kids = [space, panel("open_materials", tr("Study Materials"), materials, "sim_materials")] + cases
     kids += [
-        panel("open_objective", "Objective", objective_text(chosen, units), "gen_objective"),
-        panel("open_ways", "Ways of Making", ways, "gen_ways"),
+        panel("open_objective", tr("Objective"), objective_text(chosen, units), "gen_objective"),
+        panel("open_ways", tr("Ways of Making"), ways, "gen_ways"),
         _outcomes(study),
     ]
     node = _node("%s:%s" % (STUDY, name), study.Label, "gen_study", STUDY, name, None, children=kids, object_label=study.Label, study=name)
     node["active"] = active
-    node["tip"] = "The commands work on this study" if active else "Double-click to make it the active study"
+    node["tip"] = tr("The commands work on this study") if active else tr("Double-click to make it the active study")
     return node
 
 
@@ -146,23 +146,23 @@ def _outcomes(study):
     for r in rows:
         node = _node(
             "%s:%s" % (OUTCOME, r["name"]),
-            "%s: %s, %s" % (r["title"], core.way_text(r["making"]), score.format_quantity(r["mass"], "mass", 3, units["mass"])),
+            tfmt("{outcome}: {way}, {mass}", outcome=r["title"], way=core.way_text(r["making"]), mass=score.format_quantity(r["mass"], "mass", 3, units["mass"])),
             "gen_outcome", OUTCOME, r["name"], None, study=study.Name, object_label=r["title"],
         )  # fmt: skip
-        tips = [r["material"], core.status(r), core.form_line(r).capitalize()]
+        tips = [known_words(r["material"]), core.status(r), core.form_head(r)]
         if best is not None and best["name"] == r["name"]:
             node["active"] = True
-            tips.insert(0, "Recommended")
+            tips.insert(0, tr("Recommended"))
         if r["state"] != core.MEETS:
             node["status"] = "warning"
             tips.append(shape_study.spoken(study.Document)(r["why"]))
         if r["stale"]:
             node["status"] = "warning"
             tips.append(shape_study.spoken(study.Document)(r["stale_why"]))
-        node["tip"] = ". ".join(t.rstrip(".") for t in tips if t)
+        node["tip"] = tjoin(". ", [t.rstrip(".") for t in tips if t])
         kids.append(node)
-    return _node("%s:%s" % (OUTCOMES, study.Name), "Outcomes" if kids else "Outcomes: none yet", "gen_explore", OUTCOMES, None, None,
-                 children=kids, study=study.Name, tip="Double-click: Explore")  # fmt: skip
+    return _node("%s:%s" % (OUTCOMES, study.Name), tr("Outcomes") if kids else tr("Outcomes: none yet"), "gen_explore", OUTCOMES, None, None,
+                 children=kids, study=study.Name, tip=tr("Double-click: Explore"))  # fmt: skip
 
 
 def starts_open(key):
@@ -232,7 +232,7 @@ def rename(widget, node, text):
         return
     obj = _object(doc, node)
     if obj is not None and node.get("kind") in (STUDY, OUTCOME) and text != obj.Label:
-        simulation_browser._transaction(doc, "Rename", lambda: setattr(obj, "Label", text))
+        simulation_browser._transaction(doc, tr("Rename"), lambda: setattr(obj, "Label", text))
         _later(_ui().refresh)
 
 
@@ -246,7 +246,7 @@ def delete(widget, nodes):
     if mine:
         delete_objects(doc, mine)
     elif not theirs:
-        commands.tell("Nothing of the design is deleted from the Generative Design workspace: go back to Design for that.")
+        commands.tell(tr("Nothing of the design is deleted from the Generative Design workspace: go back to Design for that."))
     _later(_ui().refresh)
 
 
@@ -268,7 +268,7 @@ def delete_objects(doc, found):
             else:
                 gen.delete_outcome(obj)
 
-    simulation_browser._transaction(doc, "Delete %s" % names if len(found) == 1 else "Delete", change)
+    simulation_browser._transaction(doc, tr("Delete {names}", names=names) if len(found) == 1 else tr("Delete"), change)
     log("deleted %s" % names)
 
 
@@ -276,7 +276,7 @@ def clone(doc, study):
     if study is None or not commands.finish_open_dialog():
         return
     made = {}
-    simulation_browser._transaction(doc, "Clone Study", lambda: made.update(study=gen.clone_study(study)))
+    simulation_browser._transaction(doc, tr("Clone Study"), lambda: made.update(study=gen.clone_study(study)))
     _ui().set_active_study(made["study"])
 
 
@@ -316,30 +316,30 @@ def build_menu(widget, item, node):
 
     if kind == STUDY and study is not None:
         if not node.get("active"):
-            add("Activate", lambda: _ui().set_active_study(study), bold=True)
-        add("Study Settings", lambda: _panels().open_settings(study))
-        add("Clone Study", lambda: clone(doc, study))
+            add(tr("Activate"), lambda: _ui().set_active_study(study), bold=True)
+        add(tr("Study Settings"), lambda: _panels().open_settings(study))
+        add(tr("Clone Study"), lambda: clone(doc, study))
         menu.addSeparator()
-        add("Generate", lambda: _explore().open_generate(study), "gen_generate")
-        add("Explore", lambda: _explore().open_explore(study), "gen_explore")
+        add(tr("Generate"), lambda: _explore().open_generate(study), "gen_generate")
+        add(tr("Explore"), lambda: _explore().open_explore(study), "gen_explore")
         menu.addSeparator()
-        add("Rename", lambda key=node["key"]: widget._rename_key(key))
-        add("Delete", lambda: delete(widget, [node]), "delete")
+        add(tr("Rename"), lambda key=node["key"]: widget._rename_key(key))
+        add(tr("Delete"), lambda: delete(widget, [node]), "delete")
     elif kind in (SPACE, ROLE):
-        add("Edit Design Space", lambda: _panels().open_space(study, node.get("role") or "keep"), bold=True)
-        add("Preview Space", run("Fission180_GenPreviewSpace"))
+        add(tr("Edit Design Space"), lambda: _panels().open_space(study, node.get("role") or "keep"), bold=True)
+        add(tr("Preview Space"), run("Fission180_GenPreviewSpace"))
     elif kind == BODY and obj is not None:
-        add("Hide" if node.get("visible") else "Show", lambda: toggle_eye(widget, node))
+        add(tr("Hide") if node.get("visible") else tr("Show"), lambda: toggle_eye(widget, node))
     elif kind == PANEL:
-        add("Edit", lambda: getattr(_panels(), node["panel"])(study), bold=True)
+        add(tr("Edit"), lambda: getattr(_panels(), node["panel"])(study), bold=True)
     elif kind == OUTCOMES:
-        add("Explore", lambda: _explore().open_explore(study), "gen_explore", True)
-        add("Generate", lambda: _explore().open_generate(study), "gen_generate")
+        add(tr("Explore"), lambda: _explore().open_explore(study), "gen_explore", True)
+        add(tr("Generate"), lambda: _explore().open_generate(study), "gen_generate")
     elif kind == OUTCOME and obj is not None:
-        add("Show in the 3D View", lambda: _explore().show_outcome(obj), bold=True)
-        add("Explore", lambda: _explore().open_explore(study, obj.Name), "gen_explore")
+        add(tr("Show in the 3D View"), lambda: _explore().show_outcome(obj), bold=True)
+        add(tr("Explore"), lambda: _explore().open_explore(study, obj.Name), "gen_explore")
         menu.addSeparator()
-        makes = [("Make a Body of It", "solid", "gen_make"), ("Make an Editable Form of It", "form", None)]
+        makes = [(tr("Make a Body of It"), "solid", "gen_make"), (tr("Make an Editable Form of It"), "form", None)]
         row = gen.row_of(obj)
         if row and (core.taken(row) or {}).get("take") == core.FORM:  # (the one that keeps the limits first)
             makes.reverse()
@@ -348,11 +348,11 @@ def build_menu(widget, item, node):
         form.setEnabled(not gen.no_form(obj))
         form.setToolTip(gen.no_form(obj) or _explore().FORM_TIP)
         menu.addSeparator()
-        add("Rename", lambda key=node["key"]: widget._rename_key(key))
-        add("Delete", lambda: delete(widget, [node]), "delete")
+        add(tr("Rename"), lambda key=node["key"]: widget._rename_key(key))
+        add(tr("Delete"), lambda: delete(widget, [node]), "delete")
     elif kind == DOCUMENT:
-        add("New Study", run("Fission180_GenNewStudy"), "gen_new_study")
-        add("Rename", lambda key=node["key"]: widget._rename_key(key))
+        add(tr("New Study"), run("Fission180_GenNewStudy"), "gen_new_study")
+        add(tr("Rename"), lambda key=node["key"]: widget._rename_key(key))
     else:
         return None
     return menu

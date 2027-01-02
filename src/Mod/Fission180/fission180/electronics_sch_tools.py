@@ -15,6 +15,7 @@ from .compat import QtCore, QtGui
 from .ecad import annotate, netlist, place, sch_ops
 from .ecad import model as m
 from .electronics_canvas import ALT, CTRL, SHIFT, Tool
+from .i18n import tr
 
 G = 1_270_000
 CELL = 5_080_000
@@ -186,10 +187,10 @@ class MoveTool(PageTool):
     """Moves what is chosen, its wires follow. Started by a drag (press comes at once), or by M: then the first click takes
     hold (or takes the thing under it) and the next one puts it down."""
 
-    name = "Move"
+    name = tr("Move")
     keys = ("R", "Space", "X", "Y", "Shift+R")
-    WAIT = "Move: click what to move"
-    GO = "Click to put it down; right click or R turns it, middle click or Y turns it over, Esc leaves it"
+    WAIT = tr("Move: click what to move")
+    GO = tr("Click to put it down; right click or R turns it, middle click or Y turns it over, Esc leaves it")
 
     def __init__(self, page, uids=(), drag=False):
         super().__init__(page)
@@ -326,7 +327,7 @@ class MoveTool(PageTool):
         done = self.held_at is not None and (self.at != self.held_at or self.turns or self.flips)
         self.ghost.clear()
         if done:
-            self.page.do("Move", self._step)
+            self.page.do(tr("Move"), self._step)
         self.held_at, self.at, self.turns, self.flips, self.shown = None, None, 0, "", None
         self.uids = []
         if self.by_drag or not self.page.keep_moving:
@@ -405,7 +406,7 @@ def _join(did, more):
 class PlaceTool(PageTool):
     """A part on the pointer, one after the other. `what`: a Part, a Symbol, or a name."""
 
-    name = "Place Component"
+    name = tr("Place Component")
     keys = ("R", "Space", "X", "Y", "Shift+R")
 
     def __init__(self, page, what, angle=0, mirror=""):
@@ -422,8 +423,11 @@ class PlaceTool(PageTool):
             self.move(*self.canvas.at)
 
     def _say(self):
-        part = "" if self.units < 2 else ", unit %s of %d" % (sch_draw.unit_name(self.unit), self.units)
-        self.say("Click to place %s%s; right click or R turns it, middle click or Y turns it over, Esc ends" % (self.words, part))
+        if self.units < 2:
+            self.say(tr("Click to place {part}; right click or R turns it, middle click or Y turns it over, Esc ends", part=self.words))
+        else:
+            self.say(tr("Click to place {part}, unit {unit} of {units}; right click or R turns it, middle click or Y turns it over, Esc ends",
+                        part=self.words, unit=sch_draw.unit_name(self.unit), units=self.units))
 
     def _make(self):
         """The picture of it, at (0, 0)."""
@@ -459,7 +463,7 @@ class PlaceTool(PageTool):
         self.move(x, y, mods)
         x, y = self.at
         did = self.page.do(
-            "Place Component", sch_ops.place_part, self.what, x, y, self.page.sheet, self.angle, self.flipped, self.unit, self.reference,
+            tr("Place Component"), sch_ops.place_part, self.what, x, y, self.page.sheet, self.angle, self.flipped, self.unit, self.reference,
             connects=True,
         )
         if did is None:
@@ -594,14 +598,14 @@ class WireTool(PageTool):
     """Net (and Bus): corner by corner."""
 
     keys = ("Backspace", "Ctrl+Z", "Space", "Enter")
-    BEGIN = "Click where the %s begins: a pin, a net, or anywhere"
-    ON = "Click the corners, and a pin or a net to end it; right click: the other way round; double click: end here"
+    BEGIN = {False: tr("Click where the net begins: a pin, a net, or anywhere"), True: tr("Click where the bus begins: a pin, a net, or anywhere")}
+    ON = tr("Click the corners, and a pin or a net to end it; right click: the other way round; double click: end here")
 
     def __init__(self, page, bus=False, start=None):
         super().__init__(page)
         self.bus = bus
-        self.name = "Bus" if bus else "Net"
-        self.hint = self.BEGIN % self.name.lower()
+        self.name = tr("Bus") if bus else tr("Net")
+        self.hint = self.BEGIN[self.bus]
         self.points, self.legs = [], []  # the fixed points, and how many of them each click has added
         self.aim_, self.kind, self.way, self.free = None, "", 0, False
         self.chain, self.pressed, self.first = [], None, None
@@ -697,7 +701,7 @@ class WireTool(PageTool):
             count = self.legs.pop()
             del self.points[len(self.points) - count:]
             if not self.points:
-                self.say(self.BEGIN % self.name.lower())
+                self.say(self.BEGIN[self.bus])
             self.way, self.first = 0, None
             self._route()
         elif name == "Space" and self.points:
@@ -716,13 +720,13 @@ class WireTool(PageTool):
         points, self.points, self.legs, self.chain = self.points, [], [], []
         self.way, self.first = 0, None
         self.page.join_net(points, self.bus, kind)
-        self.say(self.BEGIN % self.name.lower())
+        self.say(self.BEGIN[self.bus])
 
     def cancel(self):
         if not self.points:
             return False
         self.points, self.legs, self.chain = [], [], []
-        self.say(self.BEGIN % self.name.lower())
+        self.say(self.BEGIN[self.bus])
         return True
 
     def redraw(self):
@@ -809,12 +813,12 @@ class SplitTool(PageTool):
 
     cursor = QtCore.Qt.PointingHandCursor
     keys = ("Space",)
-    BEGIN = "Click a wire: it gets a corner there"
-    ON = "Click where the corner goes; right click: the other end goes along; Shift: straight"
+    BEGIN = tr("Click a wire: it gets a corner there")
+    ON = tr("Click where the corner goes; right click: the other end goes along; Shift: straight")
 
     def __init__(self, page):
         super().__init__(page)
-        self.name, self.hint = "Split", self.BEGIN
+        self.name, self.hint = tr("Split"), self.BEGIN
         self.uid, self.side, self.from_, self.at, self.free = None, "b", None, None, False
 
     def _wire(self):
@@ -892,10 +896,10 @@ class ShapeTool(PageTool):
 
     keys = ("Backspace", "Ctrl+Z", "Enter")
     HINTS = {
-        "line": "Click the points; double click or Enter ends it. A line is only a drawing: Net connects",
-        "poly": "Click the corners; double click or Enter closes it",
-        "rect": "Click two opposite corners", "circle": "Click the middle, then a point on the circle",
-        "arc": "Click the beginning, the end, then a point on the arc",
+        "line": tr("Click the points; double click or Enter ends it. A line is only a drawing: Net connects"),
+        "poly": tr("Click the corners; double click or Enter closes it"),
+        "rect": tr("Click two opposite corners"), "circle": tr("Click the middle, then a point on the circle"),
+        "arc": tr("Click the beginning, the end, then a point on the arc"),
     }
     NEED = {"rect": 2, "circle": 2, "arc": 3}
 
@@ -972,10 +976,10 @@ class ShapeTool(PageTool):
 class PasteTool(PageTool):
     """What was copied hangs on the pointer; a click puts it down (`again`: and the next one too)."""
 
-    name = "Paste"
-    hint = "Click to put it down, Esc leaves it"
+    name = tr("Paste")
+    hint = tr("Click to put it down, Esc leaves it")
 
-    def __init__(self, page, clip, name="Paste"):
+    def __init__(self, page, clip, name=tr("Paste")):
         super().__init__(page)
         self.name, self.clip = name, clip
         design = trial(page.design, page.sheet)

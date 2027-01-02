@@ -28,6 +28,7 @@ action (move, axis, pivot) are in that parent frame too.
 
 import copy
 import math
+from .i18n import tr
 
 VERSION = 1
 EPS = 1e-9
@@ -475,7 +476,7 @@ def copy_name(names, name):
     candidate = "%s (copy)" % name
     n = 2
     while candidate in taken:
-        candidate = "%s (copy %d)" % (name, n)
+        candidate = "%s (copy %d)" % (name, n)  # no-tr
         n += 1
     return candidate
 
@@ -495,9 +496,9 @@ def check_name(data, name, but=None):
     """A storyboard's new name, or AnimationError with why not."""
     text = str(name or "").strip()
     if not text:
-        raise AnimationError("A storyboard needs a name.")
+        raise AnimationError(tr("A storyboard needs a name."))
     if any(b["name"] == text and b is not but for b in data.get("storyboards", [])):
-        raise AnimationError('There is already a storyboard named "%s".' % text)
+        raise AnimationError(tr('There is already a storyboard named "{name}".', name=text))
     return text
 
 
@@ -556,13 +557,15 @@ def title(act):
         moved = v_len(_vec(act.get("move"))) > 1e-9
         turned = abs(float(act.get("angle") or 0.0)) > 1e-9
         return (
-            "Move" if moved and not turned else ("Rotate" if turned and not moved else "Transform")
+            tr("Move")
+            if moved and not turned
+            else (tr("Rotate") if turned and not moved else tr("Transform"))
         )
     if act["kind"] == "visibility":
-        return "Show" if act.get("show") else "Hide"
+        return tr("Show") if act.get("show") else tr("Hide")
     if act["kind"] == "view":
-        return "View"
-    return "Callout"
+        return tr("View", about="noun: how the model is looked at")
+    return tr("Callout")
 
 
 # -- the state at a time ---------------------------------------------------------------------
@@ -824,7 +827,7 @@ def record_view(storyboard, camera, playhead, before=None):
 def record_callout(storyboard, target, point, text, playhead):
     text = str(text or "").strip()
     if not text:
-        raise AnimationError("Type the callout's text first.")
+        raise AnimationError(tr("Type the callout's text first."))
     values = {
         "kind": "callout",
         "target": target or "",
@@ -847,19 +850,23 @@ def set_span(storyboard, action_id, start, end):
     """Give an action its start and end (Edit Start/End). Refuses with why."""
     act = action(storyboard, action_id)
     if act is None:
-        raise AnimationError("That action is gone.")
+        raise AnimationError(tr("That action is gone."))
     start = float(start)
     if start < 0:
-        raise AnimationError("An action cannot start before 0 seconds.")
+        raise AnimationError(tr("An action cannot start before 0 seconds."))
     if end is None and act["kind"] == "callout":
         act["start"], act["end"] = start, None
         return act
     end = float(end)
     if end < start - EPS:
-        raise AnimationError("An action cannot end before it starts.")
+        raise AnimationError(tr("An action cannot end before it starts."))
     if end - start < min_length(act) - EPS:
         raise AnimationError(
-            "%s needs at least %.1f s: make the end later." % (title(act), min_length(act))
+            tr(
+                "{action} needs at least {seconds} s: make the end later.",
+                action=title(act),
+                seconds="%.1f" % min_length(act),
+            )
         )
     act["start"], act["end"] = start, max(start, end)
     return act
@@ -951,10 +958,10 @@ def set_trail_more(storyboard, action_id, longer):
     longer, never shorter than the move)."""
     act = action(storyboard, action_id)
     if act is None or act["kind"] != "transform":
-        raise AnimationError("Only a move or a turn has a trail line.")
+        raise AnimationError(tr("Only a move or a turn has a trail line."))
     longer = float(longer)
     if longer < 0.0:
-        raise AnimationError("A trail line can be made longer, not shorter than the move.")
+        raise AnimationError(tr("A trail line can be made longer, not shorter than the move."))
     if longer > 1e-9:
         act["trail_more"] = longer
     else:
@@ -976,7 +983,7 @@ def set_trail_line(storyboard, action_id, shown):
     as they are). Turning one on also turns on its component's Trail Line Visibility."""
     act = action(storyboard, action_id)
     if act is None or act["kind"] != "transform":
-        raise AnimationError("Only a move or a turn has a trail line.")
+        raise AnimationError(tr("Only a move or a turn has a trail line."))
     if shown:
         act.pop("trail_hidden", None)
         trails = storyboard.setdefault("trails", [])
@@ -1197,7 +1204,7 @@ def clip(storyboard, action_ids):
     ids = set(action_ids)
     acts = [copy.deepcopy(a) for a in ordered(storyboard) if a["id"] in ids]
     if not acts:
-        raise AnimationError("Click the actions to copy in the timeline first.")
+        raise AnimationError(tr("Click the actions to copy in the timeline first."))
     first = min(float(a["start"]) for a in acts)
     out = new_storyboard("")
     # (without them: a Hide at once has hidden its component already at the time it starts)
@@ -1237,8 +1244,8 @@ def paste(storyboard, clipped, at, backwards=False, onto=None, fit=None):
     clipped = reversed_storyboard(clipped) if backwards else clipped
     if onto and len(clip_targets(clipped)) != 1:
         raise AnimationError(
-            "Actions of one component can be pasted onto another; these are of several (or of "
-            "none)."
+            tr("Actions of one component can be pasted onto another; these are of several (or of "
+            "none).")
         )
     fit = fit or {"turn": (0.0, 0.0, 0.0, 1.0), "from": (0.0, 0.0, 0.0), "to": (0.0, 0.0, 0.0)}
     turn, made = tuple(fit["turn"]), []

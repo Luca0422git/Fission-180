@@ -21,6 +21,7 @@ Pure functions first (no FreeCAD: unit tested), then the parts that change the s
 import math
 
 from . import log, warn
+from .i18n import tr
 
 POINT, CIRCLE, BSPLINE = "Part::GeomPoint", "Part::GeomCircle", "Part::GeomBSplineCurve"
 TOL = 1e-6
@@ -214,7 +215,7 @@ def activate(sketch, spline, point):
 
     spl = sketch.Geometry[spline]
     if spl.TypeId != BSPLINE:
-        raise ValueError("this is not a spline")
+        raise ValueError(tr("this is not a spline"))
     existing = handle_of(sketch, spline, point)
     if existing is not None:
         return existing, spline
@@ -222,20 +223,20 @@ def activate(sketch, spline, point):
     u = spl.parameter(App.Vector(point[0], point[1], 0))
     index = knot_at(spl.getKnots(), u)
     if index is None:
-        raise ValueError("this point is not a fit point of the spline")
+        raise ValueError(tr("this point is not a fit point of the spline"))
     more = raise_by(spl.getMultiplicities(), index, spl.Degree)
     if more:
         sketch.modifyBSplineKnotMultiplicity(spline, index + 1, more)
         spline = _spline_at(sketch, point, before)
         if spline is None:
-            raise ValueError("the spline could not be changed for a handle")
+            raise ValueError(tr("the spline could not be changed for a handle"))
     sketch_spline_edit.expose(sketch, spline)
     spl = sketch.Geometry[spline]
     poles = [_xy(p) for p in spl.getPoles()]
     pair = flanking_poles(poles, point)
     circles = pole_circles(sketch, spline)
     if pair is None or pair[0] not in circles or pair[1] not in circles:
-        raise ValueError("no handle can be made at this fit point")
+        raise ValueError(tr("no handle can be made at this fit point"))
     a, b = poles[pair[0]], poles[pair[1]]
     end = _end_pole(pair, len(poles))
     if end is None:

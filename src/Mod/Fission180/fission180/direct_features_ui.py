@@ -7,6 +7,7 @@ import FreeCADGui as Gui
 
 from . import commands, direct, direct_features, log, preview, taskui, warn
 from . import transactions
+from .i18n import tr
 
 
 def rows(body):
@@ -52,18 +53,18 @@ def edit(body, ident):
     Gui.Selection.clearSelection()
     if not doc.UndoMode:
         doc.UndoMode = 1
-    doc.openTransaction("Edit %s" % found["title"])
+    doc.openTransaction("Edit %s" % found["title"])  # no-tr
     try:
         step = direct_features.prepare_edit(body, ident)
         with taskui.in_open_step(doc):  # (the dialog works in this undo step)
             _open(step, found["kind"])
         opened = taskui.current() is not None
-        problem = "" if opened else "%s could not be opened." % found["title"]
+        problem = "" if opened else tr("{feature} could not be opened.", feature=found["title"])
     except direct_features.FeatureError as exc:
         opened, problem = False, str(exc)
     except Exception as exc:
         warn("edit %s: %s" % (found["title"], exc))
-        opened, problem = False, "%s cannot be edited here: %s" % (found["title"], exc)
+        opened, problem = False, tr("{feature} cannot be edited here: {error}", feature=found["title"], error=str(exc))
     if opened:
         log("editing %s without history" % found["title"])
         return
@@ -121,7 +122,7 @@ def delete(body, idents):
             body.Document.recompute()
 
     titles = ", ".join(_title(body, i) for i in idents[:3])
-    return _change(body, "Delete %s" % titles, work)
+    return _change(body, "Delete %s" % titles, work)  # no-tr
 
 
 def dissolve(body, idents):
@@ -129,7 +130,7 @@ def dissolve(body, idents):
         for ident in idents:
             direct_features.dissolve(body, ident)
 
-    return _change(body, "Dissolve %s" % ", ".join(_title(body, i) for i in idents[:3]), work)
+    return _change(body, "Dissolve %s" % ", ".join(_title(body, i) for i in idents[:3]), work)  # no-tr
 
 
 def rename(body, ident, title):

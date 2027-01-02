@@ -41,8 +41,13 @@ from .primitives_ui import (
 from .taskui import DistanceField, Panel, ValueBoxes
 from .neon_scene_core import Live
 from . import curve_pick
+from .i18n import tfmt, tjoin, tr
 
-SECTION_LABELS = [("Circular", "circular"), ("Square", "square"), ("Triangular", "triangular")]
+SECTION_LABELS = [
+    (tr("Circular"), "circular"),
+    (tr("Square"), "square"),
+    (tr("Triangular", about="cross-section of a pipe"), "triangular"),
+]
 PATH_COLOR = Live((0.12, 0.53, 0.90), "pick")
 
 
@@ -185,13 +190,13 @@ class PipePanel(proposed_operation.Proposes, Panel, value_limits.LimitedValues):
     dragged or typed under what the wall needs) stops at the value that still works and the
     dialog says so (Luca, 2026-10-21; Fusion refuses it: value_limits.py)."""
 
-    title = "Pipe"
+    title = tr("Pipe")
     icon = "pipe"
     last = None
     MESSAGE_LINES = 3
 
     def __init__(self, doc, feature=None):
-        super().__init__(doc, "Pipe" if feature is None else "Edit Pipe")
+        super().__init__(doc, self.title if feature is None else tr("Edit {title}", title=self.title))
         PipePanel.last = self
         try:
             primitives.drop_orphans(doc)  # helpers a timeline Delete left behind
@@ -258,13 +263,13 @@ class PipePanel(proposed_operation.Proposes, Panel, value_limits.LimitedValues):
     # -- form --------------------------------------------------------------------------------------------
     def _build_form(self):
         form = self.layout
-        self.path_field = SelectionField(self, "path", "Select path")
-        form.addRow("Path", self.path_field.widget)
-        self.chain = QtWidgets.QCheckBox("Chain Selection")
+        self.path_field = SelectionField(self, "path", tr("Select path"))
+        form.addRow(tr("Path"), self.path_field.widget)
+        self.chain = QtWidgets.QCheckBox(tr("Chain Selection"))
         self.chain.setObjectName("Fission180Pipe_chain")
         self.chain.setToolTip(
-            "One click takes every sketch curve joined to the clicked one, corners too, or the "
-            "body's edges that continue it smoothly"
+            tr("One click takes every sketch curve joined to the clicked one, corners too, or the "
+            "body's edges that continue it smoothly")
         )
         form.addRow(self.chain)
         self.info = QtWidgets.QLabel("")
@@ -276,26 +281,26 @@ class PipePanel(proposed_operation.Proposes, Panel, value_limits.LimitedValues):
         self.distance_box = _Field(self.distance)  # where numbers typed over the view go
         self.distance.setObjectName("Fission180Pipe_distance")
         self.distance.setMinimum(0.01)
-        form.addRow("Distance", self.distance)
+        form.addRow(tr("Distance"), self.distance)
         self.section = combo(SECTION_LABELS, self.options["section"], "Fission180Pipe_section")
-        form.addRow("Section", self.section)
+        form.addRow(tr("Section"), self.section)
         self.size = DistanceField(self.options["section_size"], on_change=self._size_typed)
         self.size.widget.setObjectName("Fission180Pipe_size")
         self.size.enter_filter = EnterTakesNumber(self.size)
-        form.addRow("Section Size", self.size.widget)
-        self.hollow = QtWidgets.QCheckBox("Hollow")
+        form.addRow(tr("Section Size"), self.size.widget)
+        self.hollow = QtWidgets.QCheckBox(tr("Hollow"))
         self.hollow.setObjectName("Fission180Pipe_hollow")
         form.addRow(self.hollow)
         self.thickness = DistanceField(self.options["thickness"], on_change=self._thickness_typed)
         self.thickness.widget.setObjectName("Fission180Pipe_thickness")
         self.thickness.enter_filter = EnterTakesNumber(self.thickness)
-        self.thickness_label = QtWidgets.QLabel("Section Thickness")
+        self.thickness_label = QtWidgets.QLabel(tr("Section Thickness"))
         form.addRow(self.thickness_label, self.thickness.widget)
         self.operation = combo(OPERATION_LABELS, self.options["operation"], "Fission180Operation")
-        form.addRow("Operation", self.operation)
+        form.addRow(tr("Operation"), self.operation)
         # Bodies to Cut: every body in the way (Fusion's Objects To Cut)
         self.bodies_active = False
-        self.bodies_field = SelectionField(self, "bodies", "No bodies")
+        self.bodies_field = SelectionField(self, "bodies", tr("No bodies"))
         self.bodies_row = bodies_row_ui.BodiesRow(self, form, self.bodies_field, "pipe")
         self._show_bodies_row()
         self.formulas = QtWidgets.QLabel("")  # values that follow a parameter
@@ -411,7 +416,7 @@ class PipePanel(proposed_operation.Proposes, Panel, value_limits.LimitedValues):
 
     def limit_name(self, what):
         """What the note calls a value held when it names it."""
-        return {"section_size": "Section Size", "thickness": "Section Thickness"}.get(what, what)
+        return {"section_size": tr("Section Size"), "thickness": tr("Section Thickness")}.get(what, what)
 
     def limit_in_use(self, what):
         """The section's thickness counts only for a hollow pipe."""
@@ -462,16 +467,16 @@ class PipePanel(proposed_operation.Proposes, Panel, value_limits.LimitedValues):
 
     def show_formulas(self):
         names = {
-            "section_size": "Section Size",
-            "thickness": "Section Thickness",
-            "distance": "Distance",
+            "section_size": tr("Section Size"),
+            "thickness": tr("Section Thickness"),
+            "distance": tr("Distance"),
         }
         rows = [
-            "%s = %s" % (names.get(k, k), v)
+            tfmt("{name} = {value}", name=names.get(k, k), value=v)
             for k, v in sorted(self.options.get("expressions", {}).items())
             if v
         ]
-        self.formulas.setText("\n".join(rows))
+        self.formulas.setText(tjoin("\n", rows))
 
     def activate(self, name):
         self.bodies_active = name == "bodies" and bool(self.path)
@@ -579,11 +584,11 @@ class PipePanel(proposed_operation.Proposes, Panel, value_limits.LimitedValues):
         changed = False
         for obj, sub in picks:
             if not sub.startswith("Edge"):
-                self.message.setText("⚠ Pick sketch curves or edges of the model for the path.")
+                self.message.setText(tr("⚠ Pick sketch curves or edges of the model for the path."))
                 continue
             ref = self._base_edge(obj, sub)
             if ref is None:
-                self.message.setText("⚠ That edge belongs to this pipe itself. Pick another.")
+                self.message.setText(tr("⚠ That edge belongs to this pipe itself. Pick another."))
                 continue
             self._toggle(ref)
             changed = True
@@ -666,7 +671,7 @@ class PipePanel(proposed_operation.Proposes, Panel, value_limits.LimitedValues):
                 self.target = None
                 self._remove_handles()
                 self.schedule()
-            self.error = "Pick at least one curve for the path." if self.editing else ""
+            self.error = tr("Pick at least one curve for the path.") if self.editing else ""
             self.message.setText("⚠ " + self.error if self.error else "")
             return
         try:
@@ -700,9 +705,9 @@ class PipePanel(proposed_operation.Proposes, Panel, value_limits.LimitedValues):
 
     def _refresh_path(self):
         count = len(self.path)
-        self.path_field.set_text("%d selected" % count if count else "")
+        self.path_field.set_text(tr("{count} selected", count=count) if count else "")
         self.info.setText(
-            "" if count else "Click sketch curves or edges of the model for the path."
+            "" if count else tr("Click sketch curves or edges of the model for the path.")
         )
         if self.look is not None:
             self.look.show(self.path)
@@ -801,7 +806,7 @@ class PipePanel(proposed_operation.Proposes, Panel, value_limits.LimitedValues):
                 self._geometry_changed = False
                 self._make_handles()
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
 
     def _apply(self):
         """The change worked in: the operation proposed for it (once: a value held at the largest that works
@@ -847,7 +852,7 @@ class PipePanel(proposed_operation.Proposes, Panel, value_limits.LimitedValues):
         except (PrimitiveError, ValueError) as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "This pipe cannot be built: %s" % exc
+            self.error = tr("This pipe cannot be built: {error}", error=str(exc))
         self.bodies_row.built(self.target)
         self.bodies_row.show_cut(operation, bool(self.error))
         self._show_bodies_row()
@@ -1073,7 +1078,7 @@ class PipePanel(proposed_operation.Proposes, Panel, value_limits.LimitedValues):
             return self._accept()
         except Exception as exc:
             warn("Pipe OK: %s" % exc)
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return False
 
     def _accept(self):
@@ -1085,7 +1090,7 @@ class PipePanel(proposed_operation.Proposes, Panel, value_limits.LimitedValues):
 
     def _accept_now(self):
         if self.target is None:
-            text = self.error or "Pick the path first: click sketch curves or model edges."
+            text = self.error or tr("Pick the path first: click sketch curves or model edges.")
             self.message.setText("⚠ " + text)
             return False
         if self.formula_error:
@@ -1223,9 +1228,9 @@ class ViewProviderPipe:
 class PipeCommand:
     def GetResources(self):
         return {
-            "MenuText": "Pipe",
-            "ToolTip": "Pipe: pick sketch curves or model edges as the path; round, square or "
-            "triangular section, hollow, distance along the path",
+            "MenuText": tr("Pipe"),
+            "ToolTip": tr("Pipe: pick sketch curves or model edges as the path; round, square or "
+            "triangular section, hollow, distance along the path"),
             "Pixmap": ui_icon_path("pipe"),
         }
 

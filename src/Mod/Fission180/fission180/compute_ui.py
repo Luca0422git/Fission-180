@@ -14,6 +14,7 @@ from . import busy, commands, in_pieces, in_pieces_ui, log, ui_icon, ui_icon_pat
 from .compute_core import ordered, summary_words
 from .compat import QtCore, QtWidgets
 from . import layout_items
+from .i18n import tr, trn
 
 _state = {"dialog": None}
 
@@ -53,12 +54,12 @@ def _status(text):
 
 def _say_stopped():
     commands.tell(
-        "Compute All was stopped. The steps it did not reach wait: your next change computes them, or Compute All "
-        "(Ctrl+B)."
+        tr("Compute All was stopped. The steps it did not reach wait: your next change computes them, or Compute All "
+        "(Ctrl+B).")
     )
 
 
-@busy.says("Computing all steps")
+@busy.says(tr("Computing all steps"))
 def compute_all(doc):
     """Touch everything and recompute (quietly: failures are shown in the timeline, never as
     Report-view errors). Returns (step count, seconds, problems). Stopped by the person: what was not computed yet waits
@@ -66,7 +67,7 @@ def compute_all(doc):
     from . import timeline_ops
 
     steps = _steps(doc)
-    _status("Computing all %d steps of %s..." % (len(steps), doc.Label))
+    _status(trn("Computing all {n} steps of {design}...", "Computing all {n} steps of {design}...", len(steps), design=doc.Label))
     QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
     QtWidgets.QApplication.processEvents()
     start = time.perf_counter()
@@ -79,8 +80,9 @@ def compute_all(doc):
             except Exception:
                 pass
         # (in VR the headset's picture stands still meanwhile: it says why)
-        with vr_feedback.busy("Computing all %d steps of %s…" % (len(steps), doc.Label)):
-            in_pieces_ui.operate(doc, "Computing all steps", lambda: timeline_ops.recompute(doc), _say_stopped)
+        words = trn("Computing all {n} steps of {design}…", "Computing all {n} steps of {design}…", len(steps), design=doc.Label)
+        with vr_feedback.busy(words):
+            in_pieces_ui.operate(doc, tr("Computing all steps"), lambda: timeline_ops.recompute(doc), _say_stopped)
     finally:
         QtWidgets.QApplication.restoreOverrideCursor()
     seconds = time.perf_counter() - start
@@ -104,7 +106,7 @@ class SummaryDialog(QtWidgets.QDialog):
         SummaryDialog.last = self
         self.doc_name = doc.Name
         self.setObjectName("Fission180ComputeAll")
-        self.setWindowTitle("Compute All")
+        self.setWindowTitle(tr("Compute All"))
         self.setWindowIcon(ui_icon("compute"))
         self.resize(560, 300)
         layout = QtWidgets.QVBoxLayout(self)
@@ -114,11 +116,11 @@ class SummaryDialog(QtWidgets.QDialog):
         layout.addWidget(self.words)
         self.list = QtWidgets.QTreeWidget()
         self.list.setObjectName("Fission180ComputeAllList")
-        self.list.setHeaderLabels(["Step", "", "Why"])
+        self.list.setHeaderLabels([tr("Step"), "", tr("Why")])
         self.list.setRootIsDecorated(False)
         for name, label, kind, reason in found:
             item = QtWidgets.QTreeWidgetItem(
-                self.list, [label, "Error" if kind == "error" else "Warning", reason]
+                self.list, [label, tr("Error") if kind == "error" else tr("Warning"), reason]
             )
             item.setData(0, QtCore.Qt.UserRole, name)
             item.setToolTip(2, reason)
@@ -127,10 +129,10 @@ class SummaryDialog(QtWidgets.QDialog):
         self.list.itemDoubleClicked.connect(lambda *_: self.find_selected())
         layout.addWidget(self.list, 1)
         row = QtWidgets.QHBoxLayout()
-        self.find_button = QtWidgets.QPushButton("Find in Timeline")
+        self.find_button = QtWidgets.QPushButton(tr("Find in Timeline"))
         self.find_button.setObjectName("Fission180ComputeAllFind")
         self.find_button.clicked.connect(self.find_selected)
-        close = QtWidgets.QPushButton("Close")
+        close = QtWidgets.QPushButton(tr("Close"))
         close.setObjectName("Fission180ComputeAllClose")
         close.clicked.connect(self.reject)
         row.addWidget(self.find_button)
@@ -157,7 +159,7 @@ class SummaryDialog(QtWidgets.QDialog):
 def run():
     doc = App.ActiveDocument
     if doc is None:
-        commands.tell("Open a design first: Compute All computes the open design again.")
+        commands.tell(tr("Open a design first: Compute All computes the open design again."))
         return None
     if not commands.finish_open_dialog():
         return None
@@ -191,9 +193,9 @@ def run():
 class ComputeAllCommand:
     def GetResources(self):
         return {
-            "MenuText": "Compute All",
-            "ToolTip": "Compute every parameter and step of the design again (Ctrl+B); the "
-            "steps that fail are listed",
+            "MenuText": tr("Compute All"),
+            "ToolTip": tr("Compute every parameter and step of the design again (Ctrl+B); the "
+            "steps that fail are listed"),
             "Pixmap": ui_icon_path("compute"),
         }
 
@@ -205,7 +207,7 @@ class ComputeAllCommand:
             run()
         except Exception as exc:
             warn("Compute All: %s" % exc)
-            commands.tell("Compute All did not finish: %s" % exc)
+            commands.tell(tr("Compute All did not finish: {error}", error=exc))
 
 
 COMMANDS = {"Fission180_ComputeAll": ComputeAllCommand}

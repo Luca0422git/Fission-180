@@ -451,12 +451,5 @@ class Imports(unittest.TestCase):
         self.assertFalse(core.obj_has_colours("# Created by FreeCAD\ng Body\nv 0 0 0\n"))
 
 
-class Words(unittest.TestCase):
-    def test_plural(self):
-        self.assertEqual(core.plural(1, "sketch", "sketches"), "1 sketch")
-        self.assertEqual(core.plural(0, "body", "bodies"), "0 bodies")
-        self.assertEqual(core.plural(3, "step"), "3 steps")
-
-
 if __name__ == "__main__":
     unittest.main()

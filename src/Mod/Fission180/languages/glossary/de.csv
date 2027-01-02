@@ -1,0 +1,1616 @@
+english,translation,meaning,note
+body,Körper,general,"der Körper, plural die Körper"
+component,Komponente,general,"die; in Electronics (a part on the board) say ""Bauteil"""
+assembly,Baugruppe,general,"die; FreeCAD's ""Assembly"" is only its workbench name"
+occurrence,Exemplar,general,das; one placed copy of a component
+sketch,Skizze,general,"die; never ""Zeichnung"" (= drawing)"
+profile,Profil,general,das
+feature,Feature,general,"das; plural Features. FreeCAD's ""Merkmal"" is rare in German CAD use"
+timeline,Zeitachse,general,die
+step,Schritt,in the timeline,"der; FreeCAD's ""Schrittweite"" is an increment"
+browser,Browser,the tree on the left,"der; the tree of the design, not a web browser (Webbrowser)"
+ribbon,Multifunktionsleiste,general,die
+workspace,Arbeitsbereich,general,der
+tab,Registerkarte,general,"die; the Tab key is ""Tabulatortaste"""
+face,Fläche,general,"die; a side of a body. The outside as a whole is ""Oberfläche"""
+edge,Kante,general,die
+vertex,Eckpunkt,general,"der; departs from FreeCAD ""Knoten"", which is kept for mesh nodes"
+loop,Schleife,general,die; closed ring of edges round a face
+tangent chain,Tangentenkette,general,die; tangential verbundene Kanten
+solid body,Volumenkörper,general,"der; the usual word in German CAD, FreeCAD says ""Festkörper"""
+surface body,Flächenkörper,general,der
+mesh body,Netzkörper,general,der
+construction plane,Konstruktionsebene,general,"die; FreeCAD says ""Bezugsebene"", kept free for datum = Bezug"
+construction axis,Konstruktionsachse,general,die
+construction point,Konstruktionspunkt,general,der
+origin,Ursprung,general,der
+axis,Achse,general,die
+plane,Ebene,general,"die; never ""Fläche"" (= face)"
+normal,Normale,general,"die (noun); FreeCAD ""Normal"" is the adjective"
+radius,Radius,general,der; plural Radien
+diameter,Durchmesser,general,der
+angle,Winkel,general,der
+taper angle,Verjüngungswinkel,general,"der; FreeCAD's ""Schrägungswinkel"" is the helix angle of a gear"
+draft angle,Formschrägenwinkel,general,der; do not mix up with taper angle
+distance,Abstand,general,der
+offset,Versatz,general,"der; the verb is ""versetzen"""
+thickness,Dicke,general,"die; of a hollow part also ""Wandstärke"""
+height,Höhe,general,die
+width,Breite,general,die
+depth,Tiefe,general,die
+length,Länge,general,die
+pitch,Steigung,thread,"die; of a pattern say ""Abstand"", of pins ""Rastermaß"""
+thread,Gewinde,general,das; never the spatial coil (Wendel)
+tapped hole,Gewindebohrung,general,die
+clearance hole,Durchgangsloch,general,"das; the term of ISO 273 for screws. A hole that goes through is ""durchgehende Bohrung"""
+counterbore,Flachsenkung,general,die
+countersink,Kegelsenkung,general,die
+through all,Durch alles,general,
+symmetric,Symmetrisch,general,
+one side,Einseitig,general,
+two sides,Zweiseitig,general,
+To object,Bis Objekt,general,
+start,Start,general,"der; verb ""starten"""
+extent,Ausdehnung,general,"die; FreeCAD's ""Umfang"" means circumference"
+direction,Richtung,general,die
+operation,Operation,general,"die; New Body / Join / Cut / Intersect, and one machining operation in Manufacture (FreeCAD: ""Bearbeitung"")"
+New Body,Neuer Körper,general,
+Join,Vereinigen,general,"departs from FreeCAD ""Verbinden"": too close to joint = Verbindung. Not Combine, Merge or Stitch"
+Cut,Ausschneiden,general,"both the operation and the clipboard; never ""Schneiden"""
+Intersect,Schnittmenge,general,"noun: what the bodies share. The verb in a sentence is ""schneiden"""
+New Component,Neue Komponente,general,
+constraint,Abhängigkeit,general,"die; in sketches. FreeCAD's ""Randbedingung"" is kept for simulation"
+dimension,Bemaßung,sketch,"die; FreeCAD ""Maß"" is the value, ""Bemaßung"" what is drawn"
+driven dimension,Gesteuerte Bemaßung,general,die; it only shows the value
+fully constrained,Vollständig bestimmt,general,
+over-constrained,Überbestimmt,general,
+coincident,Koinzident,general,
+collinear,Kollinear,general,
+concentric,Konzentrisch,general,
+parallel,Parallel,general,
+perpendicular,Rechtwinklig,general,"not ""Senkrecht"", which people also read as vertical"
+tangent,Tangential,general,"the constraint; the line is ""die Tangente"""
+equal,Gleich,general,
+symmetry,Symmetrie,general,die
+horizontal,Horizontal,general,
+vertical,Vertikal,general,"not ""Senkrecht"""
+midpoint,Mittelpunkt,general,"der; middle of a line or edge. The center of a circle is ""Zentrum"" (as in the snap names of 2D CAD)"
+fix / unfix,Fixieren/Freigeben,general,"not ""Lösen"" (= Solve), not ""Verankern"" (= Ground)"
+curvature,Krümmung,G2,"die; the continuity stays ""G2"""
+spline,Spline,general,der
+control point,Kontrollpunkt,general,"der; pulls the curve, need not lie on it"
+fit point,Stützpunkt,general,der; the curve goes through it
+arc,Bogen,general,"der; FreeCAD ""Kreisbogen"" is right but long"
+circle,Kreis,general,der
+ellipse,Ellipse,general,die
+slot,Langloch,general,"das; departs from FreeCAD ""Nut"", which is groove"
+polygon,Polygon,general,"das; FreeCAD ""Vieleck"", Polygon is the CAD word"
+construction line,Konstruktionslinie,general,die
+centerline,Mittellinie,general,die
+trim,Trimmen,general,"remove the piece up to the next crossing; not ""Ausschneiden"", not ""Teilen"""
+extend,Verlängern,general,
+break,Aufbrechen,general,"cuts a curve in two at crossings, removes nothing; not ""Teilen"" (= Split)"
+project,Projizieren,geometry into a sketch,"verb; FreeCAD's ""Projekt"" is the noun (project folder)"
+parameter,Parameter,general,der; plural die Parameter
+user parameter,Benutzerparameter,general,der
+formula / expression,Formel/Ausdruck,general,"die Formel, der Ausdruck; prefer ""Formel"""
+unit,Einheit,general,die
+value,Wert,general,der
+selection,Auswahl,general,die
+selection filter,Auswahlfilter,general,der
+preview,Vorschau,general,die
+suppress,Unterdrücken,general,
+unsuppress,Unterdrückung aufheben,general,
+rollback,Zurückrollen,general,"the marker on the timeline goes back; not ""Zurücksetzen"" (= reset, revert)"
+roll history marker here,Verlaufsmarke hierher verschieben,general,
+recompute,Neu berechnen,general,
+joint,Verbindung,general,"die; not Join (Vereinigen). FreeCAD also has ""Gelenk"", not used"
+rigid,Starr,general,
+revolute,Drehverbindung,general,die
+slider,Gleitverbindung,joint,"die; a slider in a window is ""Schieberegler"""
+cylindrical,Zylindrische Verbindung,joint,die
+pin-slot,Stift-Langloch-Verbindung,general,die
+planar,Planare Verbindung,joint,"die; FreeCAD ""Planar""; made like the other joint types"
+ball,Kugelverbindung,joint,die
+as-built joint,Verbindung in Einbaulage,general,die; the parts stay where they are
+motion,Bewegung,general,die
+drive joints,Verbindungen antreiben,general,
+contact,Kontakt,general,der
+interference,Kollision,general,"die; bodies overlap (Kollisionsprüfung). A wanted one is ""Übermaß"""
+ground,Verankern,fasten a component in place,"FreeCAD's verb; not ""Fixieren"" (= Fix in a sketch). Electrical ground is ""Masse"""
+gusset,Eckversteifung,general,die
+rib,Rippe,general,die; across the sketch plane
+web,Steg,general,der; perpendicular to the sketch plane
+boss,Schraubdom,general,"der; the plastic post for a screw. Not ""Prägen"" (= Emboss)"
+snap fit,Schnappverbindung,general,die
+lip,Lippe,general,die
+groove,Nut,general,die; counterpart of the lip. Not slot (Langloch)
+rest,Auflage,plastic,die; flat seat on a plastic part
+flange,Lasche,general,"die; the word of German sheet metal CAD. ""Flansch"" only for pipes"
+bend,Biegung,general,die
+bend radius,Biegeradius,general,der
+bend relief,Biegefreistellung,general,die
+corner relief,Eckenfreistellung,general,die
+hem,Umschlag,general,"der; the workshop word (Saum, Falz are also heard)"
+unfold,Auffalten,general,"a step in the model; the flat result for cutting is ""Abwicklung"""
+refold,Zurückfalten,general,
+flat pattern,Abwicklung,general,die
+rip,Schlitzen,general,"opens a closed sheet along an edge. Not ""Auftrennen"" (= Ripup on a PCB)"
+sheet metal rule,Blechregel,general,die
+K factor,K-Faktor,general,der
+patch,Füllfläche,general,die; closes an open boundary with a surface
+stitch,Heften,general,"surfaces to one body; not Join, Merge or Combine"
+unstitch,Heftung aufheben,general,
+thicken,Verdicken,general,surface into solid
+ruled surface,Regelfläche,general,die; same thing as the command Ruled
+trim,Trimmen,surface,surface: same word as in a sketch
+extrude,Extrudieren,general,"not ""Austragen"""
+revolve,Rotieren,general,"departs from FreeCAD ""Drehen"", which is Rotate"
+sweep,Austragung,general,die; a profile along a path
+loft,Ausformung,general,"die; from profile to profile. Not ""Entformung"" (= mould release)"
+fillet,Verrundung,general,die
+chamfer,Fase,general,die
+shell,Schale,general,"die; departs from FreeCAD ""Hüllkörper"" (= its shell object). In a sentence: ""Körper aushöhlen"""
+draft,Formschräge,general,"die; FreeCAD's ""Draft"" is the name of a workbench. Not ""Entwurf"""
+scale,Skalieren,general,"on a drawing the noun is ""Maßstab"""
+combine,Kombinieren,general,"the command; its operations are Vereinigen, Ausschneiden, Schnittmenge"
+mirror,Spiegeln,general,
+pattern,Muster,general,"das; not ""Anordnung"" (= Array on a PCB)"
+split,Teilen,general,
+press pull,Drücken/Ziehen,general,
+move/copy,Verschieben/Kopieren,general,
+align,Ausrichten,general,
+emboss,Prägen,general,"raised or sunk text and shapes; not ""Gravieren"" (= Engrave)"
+coil,Wendel,general,"die; a spring-like solid. Not ""Gewinde"", not ""Spirale"" (flat)"
+torus,Torus,general,der
+knurl,Rändelung,general,die
+gear,Zahnrad,general,das
+lattice,Gitterstruktur,general,"die; not ""Raster"" (= grid), not ""Netz"" (= mesh)"
+gyroid,Gyroid,general,das
+strut,Strebe,general,die
+infill,Füllung,general,die; as in German slicers
+form,Freiform,sculpted body,"die; departs from FreeCAD ""Form"", which means shape"
+crease,Knickkante,general,"die; a sharp edge in a form. Not ""Knickung"" (= buckling)"
+edge loop,Kantenschleife,general,die
+subdivide,Unterteilen,general,
+appearance,Erscheinungsbild,general,das; plural Erscheinungsbilder
+material,Material,general,das; plural Materialien
+physical material,Werkstoff,general,"der; the engineering word: strength, density"
+render,Rendern,general,
+environment,Umgebung,general,die
+scene,Szene,general,die
+ray tracing,Raytracing,general,das
+denoise,Entrauschen,general,
+camera,Kamera,general,die
+exploded view,Explosionsansicht,general,die
+storyboard,Storyboard,general,das
+transform,Transformieren,animation,
+trail line,Explosionslinie,general,die; shows the way a part has moved
+drawing,Zeichnung,general,"die; the 2D sheet, never a sketch"
+drawing sheet,Zeichnungsblatt,general,"das; short ""Blatt"""
+title block,Schriftfeld,general,das; term of ISO 7200
+border,Zeichnungsrahmen,general,der
+base view,Basisansicht,general,die; without FreeCAD's hyphen
+projected view,Projizierte Ansicht,general,die
+section view,Schnittansicht,general,die
+detail view,Detailansicht,general,die
+break view,Unterbrochene Ansicht,general,die; a long part shown shortened. Not the Ausbruchansicht (breakout)
+hidden lines,Verdeckte Linien,general,"FreeCAD ""Verdeckte Kante"""
+center mark,Zentrumsmarkierung,general,die
+bill of materials,Stückliste,BOM,die
+balloon,Positionsnummer,general,"die; the drawing-office word, FreeCAD says ""Hinweisfeld"""
+parts list,Teileliste,general,die; the table on a sheet. BOM = Stückliste
+tolerance,Toleranz,general,die
+surface finish,Oberflächengüte,general,die
+datum,Bezug,general,"der; ISO 5459. FreeCAD's ""Datum"" means calendar date: wrong"
+leader,Hinweislinie,general,die
+annotation,Beschriftung,general,die
+simulation,Simulation,general,die
+study,Studie,general,die
+static stress,Statische Spannungsanalyse,general,die
+modal frequencies,Eigenfrequenzen,general,die (plural)
+buckling,Knickung,general,die
+thermal,Thermisch,general,
+nonlinear,Nichtlinear,general,
+event simulation,Ereignissimulation,general,die
+injection molding,Spritzguss,general,der
+load,Last,general,"die; FreeCAD's ""Laden"" is loading a file: wrong here"
+force,Kraft,general,die
+pressure,Druck,general,"der; printing is ""Drucken"""
+moment,Moment,general,das
+bearing load,Lagerlast,general,die
+gravity,Schwerkraft,general,die
+support / constraint,Randbedingung,simulation,"die; only in simulation, in sketches ""Abhängigkeit"". A support alone may be ""Lager"""
+pinned,Gelenkig gelagert,general,
+frictionless,Reibungsfrei,general,
+mesh,Netz,simulation,"das; same word as the electrical net, the two never stand together"
+element,Element,general,das; finite element
+node,Knoten,general,der; point of a mesh. Corner of a body = Eckpunkt
+stress,Spannung,general,"die; same word as voltage, write ""elektrische Spannung"" if unclear"
+von Mises stress,Von-Mises-Spannung,general,"die; ""von-Mises-Spannung"" inside a sentence"
+strain,Dehnung,general,die
+displacement,Verschiebung,general,"die; the result. The command Move is ""Verschieben"""
+safety factor,Sicherheitsfaktor,general,der
+reaction force,Reaktionskraft,general,die
+yield strength,Streckgrenze,general,die
+tensile strength,Zugfestigkeit,general,die
+Young's modulus,Elastizitätsmodul,general,"der; short ""E-Modul"""
+Poisson's ratio,Querkontraktionszahl,general,"die; also ""Poissonzahl"""
+density,Dichte,general,die
+shape optimization,Formoptimierung,general,die
+generative design,Generatives Design,general,das
+preserve geometry,Zu erhaltende Geometrie,general,die
+obstacle geometry,Hindernisgeometrie,general,die
+manufacture,Fertigung,general,die; the workspace
+setup,Aufspannung,general,"die; how the stock is clamped for machining; FreeCAD ""Einrichtung"". Title SETUP: see context rows. Not ""Einstellungen"""
+stock,Rohteil,general,"das; the shop word; FreeCAD mixes Materialkörper, Material, Bestand"
+toolpath,Werkzeugweg,general,der; FreeCAD mixes Werkzeugpfad and Werkzeugweg
+tool library,Werkzeugbibliothek,general,die
+end mill,Schaftfräser,general,der
+feed rate,Vorschubgeschwindigkeit,general,"die; short ""Vorschub"""
+spindle speed,Spindeldrehzahl,general,die
+stepover,Seitliche Zustellung,general,"die; FreeCAD's ""Überspringen"" (= skip) is wrong"
+stepdown,Tiefenzustellung,general,die
+roughing,Schruppen,general,
+finishing,Schlichten,general,machining only; Finish as a button = Fertigstellen
+facing,Planfräsen,general,
+contour,Kontur,general,die
+pocket,Tasche,general,"die; departs from FreeCAD ""Vertiefung""; millers say Tasche"
+drilling,Bohren,general,the operation; the command Drill is the same word on purpose
+post processor,Postprozessor,general,der
+G-code,G-Code,general,der
+electronics,Elektronik,general,die
+schematic,Schaltplan,general,der
+PCB / board,Leiterplatte,general,"die; everyday also ""Platine"", but use one word"
+netlist / net,Netzliste/Netz,general,"die Netzliste, das Netz"
+footprint,Footprint,general,der; used as is in German PCB programs
+symbol,Symbol,in a schematic,das
+pad,Pad,general,"das; FreeCAD's ""Aufpolsterung"" is its extrusion: wrong here"
+via,Via,general,das; plural Vias (Durchkontaktierung)
+trace / track,Leiterbahn,general,die
+copper pour,Kupferfläche,general,die
+airwire,Luftlinie,general,die
+silkscreen,Bestückungsdruck,general,der
+solder mask,Lötstoppmaske,general,die
+design rule check,Designregelprüfung,DRC,die; the short form stays DRC
+electrical rule check,Elektrische Regelprüfung,ERC,die; the short form stays ERC
+bolt,Maschinenschraube,general,"die; only beside ""screw"". Alone, ""Schraube"" is enough. Never ""Bolzen"" (= pin without thread)"
+screw,Schraube,general,die
+nut,Mutter,general,die; plural Muttern
+washer,Unterlegscheibe,general,die
+insert,Gewindeeinsatz,threaded,"der; the verb Insert is ""Einfügen"""
+nozzle,Düse,general,die
+layer height,Schichthöhe,general,die
+slicer,Slicer,general,der
+3D print,3D-Druck,general,"der; verb ""3D-drucken"""
+export,Exportieren,general,
+import,Importieren,general,
+design,Design,a file,"das; plural Designs. Not ""Entwurf"", not ""Konstruktion"" (= Construct)"
+version,Version,general,die
+save,Speichern,general,
+recover,Wiederherstellen,general,
+autosave,Automatisches Speichern,general,das
+recent designs,Zuletzt verwendete Designs,general,
+project folder,Projektordner,general,der
+cloud place,Cloud-Speicherort,general,der
+preferences,Voreinstellungen,general,"die (plural); departs from FreeCAD ""Einstellungen"", which is Settings"
+shortcut,Tastaturkürzel,general,das
+command,Befehl,general,der
+search,Suche,general,"die; verb and button ""Suchen"""
+tooltip,Tooltip,general,"der; FreeCAD ""Quick-Info"""
+dialog,Dialog,general,der
+OK,OK,general,
+Cancel,Abbrechen,general,
+Apply,Übernehmen,general,"not ""Anwenden"""
+Close,Schließen,general,
+Delete,Löschen,general,"it is gone; not ""Entfernen"" (= Remove)"
+Rename,Umbenennen,general,
+Undo,Rückgängig,general,"in a sentence ""rückgängig machen"""
+Redo,Wiederholen,general,the counterpart of Undo; not Repeat (Erneut ausführen)
+Edit,Bearbeiten,general,"not ""Ändern"" (= Modify)"
+Show,Einblenden,general,"the counterpart of Hide; FreeCAD says ""Anzeigen"", kept for ""show as"""
+Hide,Ausblenden,general,
+isolate,Isolieren,general,
+opacity,Deckkraft,general,die
+section analysis,Schnittanalyse,general,die
+measure,Messen,general,
+center of mass,Schwerpunkt,general,der
+zebra analysis,Zebra-Analyse,general,die
+curvature comb,Krümmungskamm,general,der
+draft analysis,Formschrägenanalyse,general,die
+undercut,Hinterschnitt,general,"der; also ""Hinterschneidung"", use one"
+view cube,Ansichtswürfel,general,"der; FreeCAD ""Navigationswürfel"""
+orbit,Orbit,general,"der; the mouse action in a sentence: ""Ansicht drehen"""
+pan,Schwenken,general,
+zoom,Zoomen,general,
+fit,Einpassen,general,"the view; a shaft/hole fit is ""Passung"" (FreeCAD's word)"
+grid,Raster,general,"das; not ""Gitter"""
+snap,Einrasten,general,
+laser pointer,Laserpointer,VR,der
+headset,Headset,general,das
+controller,Controller,VR,der
+AI connector,KI-Connector,general,der; AI = KI
+chat,Chat,general,der
+update,Aktualisierung,general,"die; button ""Aktualisieren"""
+installer,Installationsprogramm,general,das
+error,Fehler,general,"der; plural also ""Fehler"", so same word as Errors"
+warning,Warnung,general,die
+could not be computed,konnte nicht berechnet werden,general,"plural ""konnten nicht berechnet werden"""
+self-intersecting,selbstüberschneidend,general,"the body ""überschneidet sich selbst"""
+watertight,wasserdicht,general,"a mesh without holes; also ""geschlossen"""
+boundary edge,Randkante,general,die
+triangle,Dreieck,general,das
+Create Callout,Hinweis erstellen,menu ANNOTATION,
+Auto Explode: All Levels,Automatisch explodieren: Alle Ebenen,ANIM_MARKING_LIST,Ebenen = levels here; a plane is the same word
+Manual Explode,Manuell explodieren,ANIM_MARKING_LIST,
+New Storyboard,Neues Storyboard,ANIM_MARKING_LIST,
+Look At,Ansicht ausrichten,ANIM_MARKING_LIST,"the view turns square to the picked face; Align = Ausrichten. FreeCAD ""Anschauen"""
+Set Orbit Center,Orbit-Zentrum festlegen,ANIM_MARKING_LIST,
+Reset Orbit Center,Orbit-Zentrum zurücksetzen,ANIM_MARKING_LIST,
+Repeat,Erneut ausführen,ANIM_MARKING_MENU,"""Wiederholen"" is Redo"
+Transform Components,Komponenten transformieren,ANIM_MARKING_MENU,
+Show/Hide,Ein-/Ausblenden,ANIM_MARKING_MENU,
+Auto Explode: One Level,Automatisch explodieren: Eine Ebene,ANIM_MARKING_MENU,
+Restore Home,Ausgangslage wiederherstellen,ANIM_MARKING_MENU,components go back to where the design has them
+Publish Video,Video ausgeben,ANIM_MARKING_MENU,"saves a file; ""veröffentlichen"" would mean putting it online"
+PUBLISH,AUSGABE,ribbon group,"it writes a video file; ""veröffentlichen"" would mean putting it online"
+VIEW,ANSICHT,ribbon group,
+ASSEMBLE,ZUSAMMENBAU,ribbon group,der
+Joint Origin,Verbindungsursprung,menu ASSEMBLE,der
+Rigid Group,Starre Gruppe,menu ASSEMBLE,
+Tangent Relationship,Tangentiale Beziehung,menu ASSEMBLE,
+Duplicate With Joints,Mit Verbindungen duplizieren,menu ASSEMBLE,
+Motion Link,Bewegungsverknüpfung,menu ASSEMBLE,die
+Enable Contact Sets,Kontaktsätze aktivieren,menu ASSEMBLE,
+Enable All Contact,Alle Kontakte aktivieren,menu ASSEMBLE,
+Disable Contact,Kontakt deaktivieren,menu ASSEMBLE,
+New Contact Set,Neuer Kontaktsatz,menu ASSEMBLE,
+Motion Study,Bewegungsstudie,menu ASSEMBLE,
+Capture Position,Position erfassen,menu ASSEMBLE,
+Revert Position,Position zurücksetzen,menu ASSEMBLE,
+2D,2D,ribbon group,compounds with a hyphen: 2D-Kontur
+2D Adaptive Clearing,Adaptives 2D-Schruppen,menu 2D,"""Räumen"" is another process (broaching)"
+2D Pocket,2D-Tasche,menu 2D,
+2D Contour,2D-Kontur,menu 2D,
+Trace,Nachfahren,milling: the tool follows a curve (menu 2D),the tool follows a curve; on a PCB trace = Leiterbahn
+Bore,Bohrfräsen,milling a hole on a helix (menu 2D),mill a hole on a helix; Drill = Bohren
+Circular,Zirkularfräsen,menu 2D,"milling here, the shop word; the shape or pattern is ""Kreisförmig"" (see context rows)"
+Engrave,Gravieren,menu 2D,
+2D Chamfer,2D-Fase,menu 2D,
+3D,3D,ribbon group,compounds with a hyphen
+Adaptive Clearing,Adaptives Schruppen,menu 3D,
+Pocket Clearing,Taschenschruppen,menu 3D,
+Scallop,Konstante Rautiefe,milling: ridges of equal height (menu 3D),ridges of equal height
+Pencil,Kehlschlichten,milling: a pass along inner corners (menu 3D),"one pass along inner corners; ""Bleistift"" would say nothing"
+Spiral,Spirale,menu 3D,"die; flat. The solid Coil is ""Wendel"""
+Radial,Radial,menu 3D,
+ACTIONS,AKTIONEN,ribbon group,
+Generate,Generieren,menu ACTIONS,"departs from FreeCAD ""Erstellen"", which is Create"
+Simulate,Simulieren,menu ACTIONS,
+Post Process,Postprozessor ausführen,menu ACTIONS,"FreeCAD's ""Nachbearbeitung"" is rework of a part"
+NC Program,NC-Programm,menu ACTIONS,das
+Setup Sheet,Einrichteblatt,menu ACTIONS,"das; the shop word, FreeCAD ""Konfigurationsblatt"""
+Drill,Bohren,menu DRILLING,"the command for the operation ""drilling"": same word on purpose"
+MANAGE,VERWALTEN,ribbon group,
+New Setup,Neue Aufspannung,CAM_MARKING_MENU,
+CONFIGURE,KONFIGURIEREN,ribbon group,
+Create Configured Design,Konfiguriertes Design erstellen,menu CONFIGURE,
+Configuration Table,Konfigurationstabelle,menu CONFIGURE,
+Export Configurations,Konfigurationen exportieren,menu CONFIGURE,
+CONSTRUCT,KONSTRUKTION,ribbon group,"planes, axes, points"
+User Coordinate System,Benutzerkoordinatensystem,menu CONSTRUCT,das; short BKS
+Offset Plane,Versetzte Ebene,menu CONSTRUCT,
+Plane at Angle,Ebene im Winkel,menu CONSTRUCT,
+Tangent Plane,Tangentialebene,menu CONSTRUCT,
+Midplane,Mittelebene,menu CONSTRUCT,
+Plane Tangent to Face at Point,Ebene tangential zu Fläche an Punkt,menu CONSTRUCT,
+Plane Through Two Edges,Ebene durch zwei Kanten,menu CONSTRUCT,
+Plane Through Three Points,Ebene durch drei Punkte,menu CONSTRUCT,
+Plane Along Path,Ebene entlang Pfad,menu CONSTRUCT,
+Axis Through Cylinder/Cone/Torus,Achse durch Zylinder/Kegel/Torus,menu CONSTRUCT,
+Axis Perpendicular to Face at Point,Achse rechtwinklig zu Fläche an Punkt,menu CONSTRUCT,
+Axis Through Two Planes,Achse durch zwei Ebenen,menu CONSTRUCT,
+Axis Through Two Points,Achse durch zwei Punkte,menu CONSTRUCT,
+Axis Through Edge,Achse durch Kante,menu CONSTRUCT,
+Point at Vertex,Punkt an Eckpunkt,menu CONSTRUCT,
+Point Through Two Edges,Punkt durch zwei Kanten,menu CONSTRUCT,
+Point Through Three Planes,Punkt durch drei Ebenen,menu CONSTRUCT,
+Point at Center of Circle/Sphere/Torus,Punkt im Zentrum von Kreis/Kugel/Torus,menu CONSTRUCT,
+Point at Edge and Plane,Punkt an Kante und Ebene,menu CONSTRUCT,
+Point Along Path,Punkt entlang Pfad,menu CONSTRUCT,
+CREATE,ERSTELLEN,ribbon group,
+Auxiliary View,Hilfsansicht,menu CREATE,
+Create Sketch,Skizze erstellen,menu CREATE,
+Breakout Section View,Ausbruchansicht,menu CREATE,part of the front cut away; not the Unterbrochene Ansicht (break view)
+DIMENSIONS,BEMASSUNGEN,ribbon group,in capitals ß becomes SS
+Linear Dimension,Lineare Bemaßung,menu DIMENSIONS,
+Aligned Dimension,Ausgerichtete Bemaßung,menu DIMENSIONS,
+Angular Dimension,Winkelbemaßung,menu DIMENSIONS,
+Radius Dimension,Radiusbemaßung,menu DIMENSIONS,"FreeCAD ""Radiusmaß"""
+Diameter Dimension,Durchmesserbemaßung,menu DIMENSIONS,"FreeCAD ""Durchmessermaß"""
+Arc Length Dimension,Bogenlängenbemaßung,menu DIMENSIONS,"FreeCAD's ""Bogenmaß"" means radians: wrong"
+Ordinate Dimension,Koordinatenbemaßung,menu DIMENSIONS,
+Baseline Dimension,Basislinienbemaßung,menu DIMENSIONS,
+Chain Dimension,Kettenbemaßung,menu DIMENSIONS,
+Arrange Dimensions,Bemaßungen anordnen,menu DIMENSIONS,
+Edit Dimension,Bemaßung bearbeiten,menu DIMENSIONS,
+Print,Drucken,menu EXPORT,
+Export PDF,PDF exportieren,menu EXPORT,
+Export DXF,DXF exportieren,menu EXPORT,
+Export DWG,DWG exportieren,menu EXPORT,
+Export CSV,CSV exportieren,menu EXPORT,
+GEOMETRY,GEOMETRIE,ribbon group,
+Center Mark Pattern,Zentrumsmarkierungen für Muster,menu GEOMETRY,
+Edge Extension,Kantenverlängerung,menu GEOMETRY,
+Move,Verschieben,DRAWING_MARKING_LIST,
+Text,Text,DRAWING_MARKING_MENU,
+MODIFY,ÄNDERN,ribbon group,"departs from FreeCAD ""Bearbeiten"", which is Edit"
+Edit View,Ansicht bearbeiten,menu MODIFY,
+Title Block Layout,Schriftfeld-Layout,menu MODIFY,
+Document Settings,Dokumenteinstellungen,menu MODIFY,
+Rotate,Drehen,menu MODIFY,"Revolve is ""Rotieren"""
+SYMBOLS,SYMBOLE,ribbon group,
+Surface Texture,Oberflächenangabe,menu SYMBOLS,the symbol of ISO 21920 on a drawing; surface finish = Oberflächengüte
+Feature Control Frame,Toleranzrahmen,menu SYMBOLS,der; ISO 1101
+Datum Identifier,Bezugskennzeichen,menu SYMBOLS,das; the letter in a box
+Welding Symbol,Schweißsymbol,menu SYMBOLS,
+Revision Marker,Revisionsmarkierung,menu SYMBOLS,
+Revision Cloud,Revisionswolke,menu SYMBOLS,
+TABLES,TABELLEN,ribbon group,
+Table,Tabelle,menu TABLES,
+Bend Table,Biegetabelle,menu TABLES,
+Hole Table,Bohrungstabelle,menu TABLES,
+Revision Table,Revisionstabelle,menu TABLES,
+Renumber,Neu nummerieren,menu TABLES,
+Align Balloons,Positionsnummern ausrichten,menu TABLES,
+Hole and Thread Note,Bohrungs- und Gewindeangabe,menu TEXT,
+Bend Note,Biegeangabe,menu TEXT,
+PCB Hole,Leiterplattenbohrung,menu CREATE,
+Create Enclosure from Board,Gehäuse aus Leiterplatte erstellen,menu CREATE,"enclosure = Gehäuse, package = Bauform"
+Move Component,Bauteil verschieben,menu MODIFY,"on a board: Bauteil, not Komponente"
+Flip Component,Bauteil umdrehen,menu MODIFY,on a board: Bauteil; to the other side
+PCB,LEITERPLATTE,ribbon group,"same thing as ""PCB / board""; in capitals because it is a group title"
+New Electronics Design,Neues Elektronik-Design,menu PCB,
+Import Electronics,Elektronik importieren,menu PCB,
+Export KiCad Project,KiCad-Projekt exportieren,menu PCB,
+2D PCB,2D-Leiterplatte,menu PCB,
+Push to 2D PCB,An 2D-Leiterplatte übergeben,menu PCB,
+Link to 2D PCB,Mit 2D-Leiterplatte verknüpfen,menu PCB,
+3D PCB Settings,Einstellungen der 3D-Leiterplatte,menu PCB,
+Re-associate Derived Outline,Abgeleiteten Umriss neu zuordnen,menu PCB,
+CONNECT,VERBINDEN,ribbon group,wires in a schematic; Join = Vereinigen
+Add Part,Bauteil hinzufügen,menu CONNECT,electronics library
+New Variant,Neue Variante,menu CONNECT,
+Prefix,Präfix,menu CONNECT,"das; the letters before the number: R, U, J"
+Attribute,Attribut,menu CONNECT,das
+Create New Component,Neues Bauteil erstellen,menu CREATE,"electronics library: Bauteil. FreeCAD ""Neue Komponente erstellen"" is right only in an assembly"
+Create New Symbol,Neues Symbol erstellen,menu CREATE,
+Create New Footprint,Neuen Footprint erstellen,menu CREATE,
+Create New Package,Neue Bauform erstellen,menu CREATE,
+Package Generator,Bauform-Generator,menu CREATE,
+SMD Pad,SMD-Pad,menu FOOTPRINT,
+SMD Pad Array,SMD-Pad-Anordnung,menu FOOTPRINT,
+PTH Pad,PTH-Pad,menu FOOTPRINT,plated hole
+PTH Pad Array,PTH-Pad-Anordnung,menu FOOTPRINT,
+Hole,Bohrung,menu FOOTPRINT,"die; ""Loch"" only for an unwanted gap (Fill Hole)"
+PACKAGE,BAUFORM,ribbon group,die; the case of a chip. Gehäuse = enclosure
+Align Package,Bauform ausrichten,menu PACKAGE,
+Finish,Fertigstellen,menu PACKAGE,"FreeCAD also ""Fertig"". Machining: Schlichten"
+Pin,Pin,menu SYMBOL,"der; of a chip. A mechanical pin is ""Stift"""
+Pin Array,Pin-Anordnung,menu SYMBOL,
+DOCUMENT,DOKUMENT,ribbon group,
+Line,Linie,menu DOCUMENT,
+Rectangle,Rechteck,menu DOCUMENT,
+Polygon Shape,Polygonform,menu DOCUMENT,
+LIBRARY,BIBLIOTHEK,ribbon group,
+Open Library Manager,Bibliotheksmanager öffnen,menu LIBRARY,
+Update Design from All Libraries,Design aus allen Bibliotheken aktualisieren,menu LIBRARY,
+MANUFACTURING,FERTIGUNG,ribbon group,"group of outputs in Electronics; same word as the workspace Manufacture, never together"
+CAM Preview,CAM-Vorschau,menu MANUFACTURING,
+CAM Processor,CAM-Prozessor,menu MANUFACTURING,
+"Export Gerber, NC Drill, Assembly and Drawing Outputs","Gerber-, NC-Bohr-, Bestückungs- und Zeichnungsdaten exportieren",menu MANUFACTURING,
+Export ODB++,ODB++ exportieren,menu MANUFACTURING,
+Pick-and-Place List,Bestückungsliste,menu MANUFACTURING,
+Flip,Umdrehen,menu MODIFY,
+Align Left,Links ausrichten,menu MODIFY,
+Align Right,Rechts ausrichten,menu MODIFY,
+Align Top,Oben ausrichten,menu MODIFY,
+Align Bottom,Unten ausrichten,menu MODIFY,
+Align in a Column,In einer Spalte ausrichten,menu MODIFY,
+Align in a Row,In einer Reihe ausrichten,menu MODIFY,
+Distribute Across,Horizontal verteilen,menu MODIFY,
+Distribute Down,Vertikal verteilen,menu MODIFY,
+Array,Anordnung,menu MODIFY,"die; Pattern is ""Muster"""
+Name,Name,menu MODIFY,"der; as a command ""Benennen"""
+Replace,Ersetzen,menu MODIFY,
+Miter,Ecke abschrägen,menu MODIFY,"a wire or trace corner; a wood or sheet miter is ""Gehrung"" (FreeCAD)"
+Optimize,Optimieren,menu MODIFY,
+Slice,Aufschneiden,menu MODIFY,"not ""Teilen"" (= Split), not ""Ausschneiden"" (= Cut)"
+PLACE,PLATZIEREN,ribbon group,
+Board Shape,Leiterplattenumriss,menu PLACE,der
+Lock,Sperren,menu PLACE,
+Lock All,Alle sperren,menu PLACE,
+Copper Pour from Outline,Kupferfläche aus Umriss,menu COPPER POUR,
+Copper Pour Cutout,Aussparung in Kupferfläche,menu COPPER POUR,
+QUICK ROUTE,SCHNELLROUTING,ribbon group,
+QuickRoute Airwire,Schnellrouting: Luftlinie,menu QUICK ROUTE,
+QuickRoute Signal,Schnellrouting: Signal,menu QUICK ROUTE,
+QuickRoute Multiple,Schnellrouting: Mehrere,menu QUICK ROUTE,
+QuickRoute Guided,Schnellrouting: Geführt,menu QUICK ROUTE,
+QuickRoute Smooth,Schnellrouting: Geglättet,menu QUICK ROUTE,
+Autorouter,Autorouter,menu QUICK ROUTE,der
+ROUTE,ROUTEN,ribbon group,"verb; ""Entflechten"" also means this, never use it for Unroute"
+Route Manual,Manuell routen,menu ROUTE,
+Route Differential Pair,Differenzielles Paar routen,menu ROUTE,
+Route Multiple,Mehrere routen,menu ROUTE,
+Via Stitching,Via-Stitching,menu ROUTE,"das; used as is by PCB makers. Not ""Heften"""
+Fanout Device,Fanout für Bauteil,menu ROUTE,
+Fanout Signal,Fanout für Signal,menu ROUTE,
+Meander,Mäander,menu ROUTE,der
+Ratsnest,Luftlinien berechnen,menu ROUTE,fills the pours again and counts what is left to route
+RULES,REGELN,ribbon group,
+Design Rules,Designregeln,menu RULES,
+DRC,DRC,menu RULES,Designregelprüfung
+Errors,Fehler,menu RULES,"plural is the same word as ""error""; with a number: 1 Fehler, 3 Fehler"
+Net Classes,Netzklassen,menu RULES,
+Layer Stack Manager,Lagenaufbau-Manager,menu RULES,"layer of a board = Lage, of a 3D print = Schicht"
+Design Preferences,Design-Voreinstellungen,menu RULES,
+SELECT,AUSWÄHLEN,ribbon group,
+Info,Info,menu SELECT,
+Grid Settings,Rastereinstellungen,menu SELECT,
+Display Layers,Lagen einblenden,menu SELECT,which layers show; on a board Lage
+View from Below,Ansicht von unten,menu SELECT,
+SWITCH,WECHSELN,ribbon group,"FreeCAD's ""Auswahl"" is Selection"
+Switch to Schematic Document,Zum Schaltplan wechseln,menu SWITCH,
+Push to 3D PCB,An 3D-Leiterplatte übergeben,menu SWITCH,
+Push to 3D PCB with Options,An 3D-Leiterplatte übergeben mit Optionen,menu SWITCH,
+Update from Schematic,Aus Schaltplan aktualisieren,menu SWITCH,
+Reference a PCB,Leiterplatte referenzieren,menu SWITCH,
+UNROUTE,ROUTING AUFHEBEN,ribbon group,"not ""Entflechten"", which means routing"
+Ripup,Auftrennen,take traces and vias back,take traces back
+Ripup Connected,Verbundene auftrennen,menu UNROUTE,
+Ripup Part to Part,Von Bauteil zu Bauteil auftrennen,menu UNROUTE,
+Ripup All,Alles auftrennen,menu UNROUTE,
+AUTOMATE,AUTOMATISIEREN,ribbon group,
+Run ULP,ULP ausführen,menu AUTOMATE,
+Run Script,Skript ausführen,menu AUTOMATE,
+Net,Netz,menu CONNECT,"das; same word as mesh, the two never stand together"
+Label,Label,the name on a net,"das; the name on a net (Netzlabel); FreeCAD ""Beschriftung"" is annotation"
+Junction,Knotenpunkt,menu CONNECT,der; nets that cross become one
+No Connect,Nicht verbunden,menu CONNECT,mark on a pin left open on purpose
+Net Breakout,Netze herausführen,menu CONNECT,short named nets on open pins
+Bus,Bus,menu CONNECT,der; plural Busse
+Bus Breakout,Netze aus Bus herausführen,menu CONNECT,
+Module,Modul,part of a schematic on its own page,das; of a gear: der Modul
+Port,Port,menu CONNECT,der
+Pin Swap,Pins tauschen,menu MODIFY,
+Gate Swap,Gatter tauschen,menu MODIFY,
+Renumber Designators,Bauteilkennungen neu nummerieren,menu MODIFY,"designator (R1, U2) = Bauteilkennung"
+Place Component,Bauteil platzieren,menu PLACE,
+Insert Electronic Design,Elektronik-Design einfügen,menu PLACE,
+Add Model,Modell hinzufügen,menu SIMULATE,
+Voltage Probe,Spannungssonde,menu SIMULATE,electrical voltage
+Phase Probe,Phasensonde,menu SIMULATE,
+Source Setup,Quelle einrichten,menu SIMULATE,current or voltage source
+Switch to PCB Document,Zur Leiterplatte wechseln,menu SWITCH,
+3D PCB,3D-Leiterplatte,menu SWITCH,
+Reference a Schematic,Schaltplan referenzieren,menu SWITCH,
+VALIDATE,VALIDIEREN,ribbon group,INSPECT is PRÜFEN
+ERC,ERC,menu VALIDATE,Elektrische Regelprüfung
+Class,Netzklasse,net class of a net,a net's class
+Home,Startseite,Fission's start page,"Fission's first page; the home view is ""Ausgangsansicht"", the key is ""Pos1"""
+New Design,Neues Design,FILE_MENU,
+New Drawing,Neue Zeichnung,FILE_MENU,
+New Drawing From Animation,Neue Zeichnung aus Animation,FILE_MENU,
+New Drawing Template,Neue Zeichnungsvorlage,FILE_MENU,
+Open,Öffnen,FILE_MENU,
+Upload,Hochladen,FILE_MENU,
+Recover Documents,Dokumente wiederherstellen,FILE_MENU,
+Save As,Speichern unter,FILE_MENU,
+Save As Latest,Als neueste Version speichern,FILE_MENU,
+Version History,Versionsverlauf,FILE_MENU,der
+Export Everything,Alles exportieren,FILE_MENU,
+Capture Image,Bild aufnehmen,FILE_MENU,
+Insert Mesh,Netz einfügen,FILE_MENU,
+Insert STEP,STEP einfügen,FILE_MENU,
+Insert SVG,SVG einfügen,FILE_MENU,
+Insert DXF,DXF einfügen,FILE_MENU,
+Canvas,Referenzbild,FILE_MENU,"das; a picture to draw over, ""Leinwand"" would mislead"
+Insert Design,Design einfügen,FILE_MENU,
+Project and Recovery Settings,Projekt- und Wiederherstellungseinstellungen,FILE_MENU,
+Connect a Cloud or NAS,Cloud oder NAS verbinden,FILE_MENU,
+AI Panel,KI-Bedienfeld,FILE_MENU,das; panel = Bedienfeld
+Add an AI App,KI-App hinzufügen,FILE_MENU,
+AI Activity,KI-Aktivität,FILE_MENU,
+AI Chat,KI-Chat,FILE_MENU,
+FreeCAD Tools,FreeCAD-Werkzeuge,FILE_MENU,
+Show Data Panel,Datenbedienfeld einblenden,FILE_VIEW_MENU,
+Show Browser,Browser einblenden,FILE_VIEW_MENU,
+Show Text Commands,Textbefehle einblenden,FILE_VIEW_MENU,
+Show Navigation Bar,Navigationsleiste einblenden,FILE_VIEW_MENU,
+Show ViewCube,Ansichtswürfel einblenden,FILE_VIEW_MENU,
+Show Timeline,Zeitachse einblenden,FILE_VIEW_MENU,
+Reset to Default Layout,Auf Standardlayout zurücksetzen,FILE_VIEW_MENU,
+FINISH FLAT PATTERN,ABWICKLUNG FERTIG,ribbon group,"short for ""fertigstellen"": it stands under one button"
+FINISH SKETCH,SKIZZE FERTIG,ribbon group,"short for the group title; in a sentence and as a tooltip ""Skizze fertigstellen"""
+Finish with AutoConstrain,Fertigstellen mit automatischen Abhängigkeiten,menu FINISH SKETCH,
+Toggle Construction,Konstruktionslinie umschalten,menu FINISH SKETCH,normal line to construction line and back
+Export STEP,STEP exportieren,menu EXPORT,
+Edit Flat Pattern,Abwicklung bearbeiten,menu MODIFY,
+Box,Quader,the solid (menu CREATE),"der; an input box is ""Feld"""
+Cylinder,Zylinder,menu CREATE,
+Sphere,Kugel,menu CREATE,
+Quadball,Quadkugel,menu CREATE,die; ball made of four-sided faces
+Pipe,Rohr,menu CREATE,
+Wrap Mesh,Netz umhüllen,menu CREATE,
+FINISH FORM,FREIFORM FERTIG,ribbon group,"short for ""fertigstellen"""
+Cancel Form,Freiform abbrechen,menu FINISH FORM,
+Bridge,Überbrücken,FORM_MARKING_LIST,
+Fill Hole,Loch füllen,FORM_MARKING_LIST,"an opening in a surface or mesh, so Loch, not Bohrung"
+Show as Box,Als Quader anzeigen,FORM_MARKING_LIST,the cage without smoothing
+Show Control Frame,Kontrollkäfig einblenden,FORM_MARKING_LIST,
+Show Smooth,Glatt anzeigen,FORM_MARKING_LIST,
+Insert Edge,Kante einfügen,FORM_MARKING_MENU,
+Edit Form,Freiform bearbeiten,FORM_MARKING_MENU,
+Sculpt,Modellieren,menu MODIFY,with brushes
+Insert Point,Punkt einfügen,menu MODIFY,
+Merge Edge,Kante zusammenführen,menu MODIFY,
+Erase And Fill,Löschen und füllen,menu MODIFY,
+Weld Vertices,Eckpunkte verschweißen,menu MODIFY,
+UnWeld Edges,Kantenverschweißung aufheben,menu MODIFY,
+UnCrease,Knickkante aufheben,menu MODIFY,
+Bevel Edge,Kante abschrägen,menu MODIFY,"Chamfer is ""Fase"""
+Slide Edge,Kante entlangschieben,menu MODIFY,
+Smooth,Glätten,menu MODIFY,"as a display mode: ""Glatt"""
+Cylindrify,Zylindrisch formen,menu MODIFY,
+Pull,Heranziehen,form: points onto another surface,points onto another body's surface; Press Pull = Drücken/Ziehen
+Flatten,Abflachen,menu MODIFY,
+Straighten,Begradigen,menu MODIFY,
+Match,Angleichen,form: open rim onto a curve,
+Interpolate,Interpolieren,menu MODIFY,
+Freeze,Einfrieren,menu MODIFY,
+UnFreeze,Auftauen,menu MODIFY,
+Mirror - Internal,Spiegeln – intern,menu SYMMETRY,"German dash, small letter after it"
+Circular - Internal,Kreisförmig – intern,menu SYMMETRY,"German dash, small letter after it"
+Mirror - Duplicate,Spiegeln – Duplikat,menu SYMMETRY,German dash
+Circular - Duplicate,Kreisförmig – Duplikat,menu SYMMETRY,German dash
+Clear Symmetry,Symmetrie entfernen,menu SYMMETRY,
+Isolate Symmetry,Von Symmetrie ausnehmen,menu SYMMETRY,the picked faces leave the symmetry
+UTILITIES,DIENSTPROGRAMME,ribbon group,the tab; the group UTILITY in it is EXTRAS
+Display Mode,Anzeigemodus,menu UTILITIES,
+Control Frame,Kontrollkäfig,menu UTILITIES,der; the cage round a form
+Clay Analysis,Clay-Analyse,menu UTILITIES,
+Repair Body,Körper reparieren,menu UTILITIES,
+Make Uniform,Flächen vergleichmäßigen,menu UTILITIES,every face the same share of the surface
+Convert,Umwandeln,menu UTILITIES,
+Enable Better Performance,Bessere Leistung aktivieren,menu UTILITIES,
+CONDITIONS,BEDINGUNGEN,ribbon group,
+Structural Constraints,Strukturelle Randbedingungen,menu CONDITIONS,
+Structural Loads,Strukturelle Lasten,menu CONDITIONS,
+New Load Case,Neuer Lastfall,menu CONDITIONS,
+CRITERIA,KRITERIEN,ribbon group,
+Objective,Ziel,menu CRITERIA,"das; what is made better, lightest or stiffest"
+Ways of Making,Fertigungsverfahren,menu CRITERIA,plural is the same
+EXPLORE,ERKUNDEN,ribbon group,
+Pre-check,Vorprüfung,menu GENERATE,
+Study Materials,Materialien der Studie,GEN_MARKING_LIST,
+Preview Space,Bauraumvorschau,GEN_MARKING_LIST,the room the part may use
+Keep,Beibehalten,generative: bodies the part must have,
+Avoid,Freihalten,generative: bodies the part must stay out of,bodies the part must stay out of
+MATERIALS,MATERIALIEN,ribbon group,
+Manage Physical Materials,Werkstoffe verwalten,menu MATERIALS,
+DESIGN SPACE,BAURAUM,ribbon group,"der; the engineering word. The room inside a 3D printer is ""Druckraum"""
+Starting Shape,Ausgangsform,menu DESIGN SPACE,
+New Study,Neue Studie,menu STUDY,
+Study Settings,Studieneinstellungen,menu STUDY,
+Decal,Aufkleber,menu INSERT,der; plural is the same word
+Insert Component,Komponente einfügen,menu INSERT,
+Insert Derive,Ableitung einfügen,menu INSERT,
+Hardware...,Normteile...,menu INSERT,"screws, nuts, washers"
+Insert Catalogue Part...,Katalogteil einfügen...,menu INSERT,
+My Library...,Meine Bibliothek...,menu INSERT,
+INSPECT,PRÜFEN,ribbon group,
+Curvature Comb Analysis,Krümmungskamm-Analyse,menu INSPECT,
+Curvature Map Analysis,Krümmungskarten-Analyse,menu INSPECT,
+Isocurve Analysis,Isokurven-Analyse,menu INSPECT,
+Accessibility Analysis,Zugänglichkeitsanalyse,menu INSPECT,can a tool reach the face
+Minimum Radius Analysis,Mindestradius-Analyse,menu INSPECT,
+Environmental Map Analysis,Umgebungsreflexions-Analyse,menu INSPECT,
+Display Component Colors,Komponentenfarben einblenden,menu INSPECT,
+Component Color Swatch,Komponentenfarbmarken,menu INSPECT,shows a small colour mark per component in the browser and on the timeline
+Display Mesh Face Groups,Netz-Flächengruppen einblenden,menu INSPECT,
+Properties,Eigenschaften,menu INSPECT,
+Show All,Alle einblenden,MARKING_LIST,
+Find in Browser,Im Browser suchen,MARKING_LIST,"the tree, not the web"
+Find in Window,Im Fenster suchen,MARKING_LIST,
+Select Other,Anderes auswählen,MARKING_LIST,
+Convert Mesh,Netz umwandeln,menu CONVERT,
+Tessellate,Tessellieren,menu CREATE,
+Create Mesh Section Sketch,Netzschnittskizze erstellen,menu CREATE,
+FINISH DIRECT EDITING,BEARBEITUNG FERTIG,ribbon group,"short for ""Direktbearbeitung fertigstellen"""
+Reverse Normal,Normale umkehren,menu MODIFY,
+PREPARE,VORBEREITEN,ribbon group,
+Create Face Group,Flächengruppe erstellen,menu PREPARE,
+Grow,Vergrößern,menu SELECT,the selection
+Shrink,Verkleinern,menu SELECT,the selection
+Invert,Umkehren,menu SELECT,
+Expand To Face Group,Auf Flächengruppe erweitern,menu SELECT,
+Expand To Connected,Auf Verbundene erweitern,menu SELECT,
+Clear Selection,Auswahl aufheben,menu SELECT,
+Remesh,Neu vernetzen,menu MODIFY,
+Reduce,Reduzieren,menu MODIFY,
+Plane Cut,Ebenenschnitt,menu MODIFY,
+Scale Mesh,Netz skalieren,menu MODIFY,
+Separate,Trennen,menu MODIFY,Split = Teilen
+Direct Edit,Direkt bearbeiten,menu MODIFY,
+Delete Faces,Flächen löschen,menu MODIFY,
+Make Closed Mesh,Geschlossenes Netz erstellen,menu MODIFY,
+Generate Face Groups,Flächengruppen generieren,menu PREPARE,
+Combine Face Groups,Flächengruppen kombinieren,menu PREPARE,
+Repair,Reparieren,menu PREPARE,
+Constrained Orbit,Eingeschränkter Orbit,NAV_BAR,
+Free Orbit,Freier Orbit,NAV_BAR,
+Zoom Window,Zoomfenster,NAV_BAR,
+Display Settings,Anzeigeeinstellungen,NAV_BAR,
+Visual Style,Visueller Stil,NAV_BAR,
+Shaded,Schattiert,NAV_BAR,
+Shaded with Hidden Edges,Schattiert mit verdeckten Kanten,NAV_BAR,
+Shaded with Visible Edges Only,Schattiert nur mit sichtbaren Kanten,NAV_BAR,
+Wireframe,Drahtgitter,NAV_BAR,
+Wireframe with Hidden Edges,Drahtgitter mit verdeckten Kanten,NAV_BAR,
+Wireframe with Visible Edges Only,Drahtgitter nur mit sichtbaren Kanten,NAV_BAR,
+Theme,Theme,NAV_BAR,"das; not ""Design"", which is a design here"
+Photo Booth,Fotostudio,NAV_BAR,lighting picture
+River Rubicon,River Rubicon,NAV_BAR,"a name, stays"
+Dark Sky,Dunkler Himmel,NAV_BAR,
+Infinity Pool,Infinity-Pool,NAV_BAR,
+Grey Room,Grauer Raum,NAV_BAR,
+Tranquility Blue,Ruhiges Blau,NAV_BAR,
+Cool Light,Kühles Licht,NAV_BAR,
+Rim Highlights,Randlichter,NAV_BAR,
+Soft Light,Weiches Licht,NAV_BAR,
+Sharp Highlights,Scharfe Glanzlichter,NAV_BAR,
+Warm Light,Warmes Licht,NAV_BAR,
+Effects,Effekte,NAV_BAR,
+Ground Plane,Bodenebene,NAV_BAR,
+Ground Shadow,Bodenschatten,NAV_BAR,
+Ground Reflection,Bodenspiegelung,NAV_BAR,
+Object Shadow,Objektschatten,NAV_BAR,
+Ambient Occlusion,Umgebungsverdeckung,NAV_BAR,
+Anti-Aliasing,Kantenglättung,NAV_BAR,
+Object Visibility,Objektsichtbarkeit,NAV_BAR,
+Origins,Ursprünge,NAV_BAR,
+Analysis,Analyse,NAV_BAR,
+Joints,Verbindungen,NAV_BAR,"FreeCAD ""Gelenke"" does not fit its own ""Verbindung"""
+Joint Origins,Verbindungsursprünge,NAV_BAR,
+Sketches,Skizzen,NAV_BAR,
+Construction Planes,Konstruktionsebenen,NAV_BAR,
+Construction Axes,Konstruktionsachsen,NAV_BAR,
+Construction Points,Konstruktionspunkte,NAV_BAR,
+Canvases,Referenzbilder,NAV_BAR,
+Mesh Bodies,Netzkörper,NAV_BAR,"plural is the same word as ""mesh body"""
+Orthographic,Orthografisch,NAV_BAR,
+Perspective,Perspektivisch,NAV_BAR,
+Perspective with Ortho Faces,Perspektivisch mit orthografischen Seiten,NAV_BAR,"straight views (front, top) without perspective"
+Ground Plane Offset,Versatz der Bodenebene,NAV_BAR,
+Enter Full Screen,Vollbildmodus starten,NAV_BAR,
+Grid and Snaps,Raster und Einrasten,NAV_BAR,
+Layout Grid,Layoutraster,NAV_BAR,
+Layout Grid Lock,Layoutraster sperren,NAV_BAR,
+Snap to Grid,Am Raster einrasten,NAV_BAR,"FreeCAD ""Auf Raster einrasten"""
+Incremental Move,Schrittweise verschieben,NAV_BAR,
+Set Increments,Schrittweiten festlegen,NAV_BAR,
+Viewports,Ansichtsfenster,NAV_BAR,
+Single View,Einzelansicht,NAV_BAR,
+Two Views Horizontal,Zwei Ansichten horizontal,NAV_BAR,
+Two Views Vertical,Zwei Ansichten vertikal,NAV_BAR,
+Multiple Views,Mehrere Ansichten,NAV_BAR,
+Rectangular Pattern,Rechteckiges Muster,menu CREATE,
+Circular Pattern,Kreisförmiges Muster,menu CREATE,
+Pattern on Path,Muster entlang Pfad,menu CREATE,
+Design Advice,Designhinweise,menu INSPECT,"plural; ""Designberatung"" would be a consulting service"
+Rule Fillet,Regelverrundung,menu MODIFY,
+Offset Face,Fläche versetzen,menu MODIFY,
+Replace Face,Fläche ersetzen,menu MODIFY,
+Split Face,Fläche teilen,menu MODIFY,
+Split Body,Körper teilen,menu MODIFY,
+Silhouette Split,Silhouettenteilung,menu MODIFY,
+Manage Materials,Materialien verwalten,menu MODIFY,
+Change Parameters,Parameter ändern,menu MODIFY,
+Compute All,Alles berechnen,menu MODIFY,
+Assign Plastic Rule,Kunststoffregel zuweisen,menu SETUP,
+Manage Plastic Rules,Kunststoffregeln verwalten,menu SETUP,
+Data Panel,Datenbedienfeld,QUICK_ACCESS,das
+Menu,Menü,QUICK_ACCESS,
+New,Neu,QUICK_ACCESS,
+IN-CANVAS RENDER,ANSICHT RENDERN,ribbon group,renders right in the 3D view
+Lamps,Lampen,RENDER_MARKING_LIST,
+Turntable,Drehscheibe,RENDER_MARKING_LIST,
+Texture Map Controls,Texturzuordnung,RENDER_MARKING_LIST,
+Scene Settings,Szeneneinstellungen,RENDER_MARKING_MENU,
+Window Selection,Fensterauswahl,menu SELECT,
+Freeform Selection,Freihandauswahl,menu SELECT,"""Freiform"" is Form"
+Paint Selection,Pinselauswahl,menu SELECT,
+Selection Filters,Auswahlfilter,menu SELECT,"plural is the same word as ""selection filter"""
+Select Through,Verdecktes mit auswählen,menu SELECT,
+Bodies,Körper,menu SELECT,"plural is the same word as ""body"""
+Body Faces,Körperflächen,menu SELECT,
+Body Edges,Körperkanten,menu SELECT,
+Body Vertices,Körpereckpunkte,menu SELECT,
+Sketch Curves,Skizzenkurven,menu SELECT,
+Sketch Points,Skizzenpunkte,menu SELECT,
+Work Geometry,Konstruktionsgeometrie,menu SELECT,"planes, axes, points"
+Components,Komponenten,menu SELECT,
+Decals,Aufkleber,menu SELECT,"plural is the same word as ""Decal"""
+Selection Priority,Auswahlpriorität,menu SELECT,
+Select Body Priority,Körper bevorzugt auswählen,menu SELECT,
+Select Face Priority,Flächen bevorzugt auswählen,menu SELECT,
+Select Edge Priority,Kanten bevorzugt auswählen,menu SELECT,
+Select Component Priority,Komponenten bevorzugt auswählen,menu SELECT,
+Selection Tools,Auswahlwerkzeuge,menu SELECT,
+Invert Selection,Auswahl umkehren,menu SELECT,
+Select By Size,Nach Größe auswählen,menu SELECT,
+Select By Boundary,Nach Begrenzung auswählen,menu SELECT,
+Select All,Alles auswählen,menu SELECT,
+Component Drag,Komponenten ziehen,menu SELECT,
+Lofted Flange,Ausgeformte Lasche,menu CREATE,
+Join by Bend,Mit Biegung verbinden,menu CREATE,"not ""vereinigen"": two sheets get a bend between them"
+Create Flat Pattern,Abwicklung erstellen,menu CREATE,
+Derive,Ableiten,menu CREATE,
+Corner Closure,Eckenschluss,menu MODIFY,der
+Convert to Sheet Metal,In Blech umwandeln,menu MODIFY,
+Sheet Metal Rules,Blechregeln,menu MODIFY,
+COOLING,KÜHLUNG,ribbon group,
+Cooling Results,Kühlungsergebnisse,menu COOLING,
+DEFORMATION,VERFORMUNG,ribbon group,
+Undeformed,Unverformt,menu DEFORMATION,
+Actual,Tatsächlich,menu DEFORMATION,
+Adjusted x 0.5,"Angepasst x 0,5",menu DEFORMATION,decimal comma
+Adjusted,Angepasst,menu DEFORMATION,
+Adjusted x 2,Angepasst x 2,menu DEFORMATION,
+Adjusted x 5,Angepasst x 5,menu DEFORMATION,
+DISPLAY,ANZEIGE,ribbon group,
+Show Mesh,Netz einblenden,menu DISPLAY,
+Undeformed Model,Unverformtes Modell,menu DISPLAY,
+Loads and Constraints,Lasten und Randbedingungen,menu DISPLAY,
+FINISH RESULTS,ERGEBNISSE BEENDEN,ribbon group,leaves the results
+Surface Probes,Oberflächensonden,menu INSPECT,
+Show Min/Max,Min/Max einblenden,menu INSPECT,
+Slice Plane,Schnittebene,menu INSPECT,
+Point Probes,Punktsonden,menu INSPECT,
+Iso-surface,Isofläche,menu INSPECT,
+Heat Curve,Temperaturkurve,menu INSPECT,temperature over time
+Shake Curve,Schwingungskurve,menu INSPECT,how far points swing at every frequency
+Step Curve,Schrittkurve,menu INSPECT,a result over the solver's steps
+Solver Data,Solver-Daten,menu INSPECT,
+Animate,Animieren,SIMR_MARKING_MENU,
+Results Details,Ergebnisdetails,SIMR_MARKING_MENU,
+Report,Bericht,SIMR_MARKING_MENU,
+Create Body,Körper erstellen,menu SHAPE OPTIMIZATION,
+Create Mesh Body,Netzkörper erstellen,menu SHAPE OPTIMIZATION,
+Shape Criteria,Formkriterien,menu SHAPE OPTIMIZATION,
+RESULT TOOLS,ERGEBNISWERKZEUGE,ribbon group,
+Convergence Plot,Konvergenzdiagramm,menu RESULT TOOLS,
+Legend Min/Max,Legende Min/Max,menu RESULT TOOLS,
+Compare,Vergleichen,menu RESULT TOOLS,
+CONSTRAINTS,ABHÄNGIGKEITEN,ribbon group in SKETCH and in SIMULATION,TWO MEANINGS: in SKETCH as given; in SIMULATION it must be RANDBEDINGUNGEN if the two can be translated apart
+Bolt Connector,Schraubenverbinder,menu CONSTRAINTS,
+Rigid Body Connector,Starrkörperverbinder,menu CONSTRAINTS,
+Rigid Bodies,Starrkörper,menu CONSTRAINTS,
+Prescribed Translation,Vorgegebene Translation,menu CONSTRAINTS,
+Prescribed Rotation,Vorgegebene Rotation,menu CONSTRAINTS,
+CONTACTS,KONTAKTE,ribbon group,
+Automatic Contacts,Automatische Kontakte,menu CONTACTS,
+Manual Contacts,Manuelle Kontakte,menu CONTACTS,
+Contact Manager,Kontaktmanager,menu CONTACTS,
+Airflow Settings,Luftstromeinstellungen,menu COOLING,
+DOF View,Freiheitsgradansicht,menu DISPLAY,die; degree of freedom = Freiheitsgrad
+LOADS,LASTEN,ribbon group,"FreeCAD's ""Laden"" (open a file) is wrong here"
+Thermal Loads,Thermische Lasten,menu LOADS,
+Injection Locations,Anspritzpunkte,menu LOADS,
+Toggle Gravity On/Off,Schwerkraft ein-/ausschalten,menu LOADS,
+Linear Global Load,Globale Last (linear),menu LOADS,the whole model speeds up in a straight line; same form as the next one
+Angular Global Load,Globale Last (Rotation),menu LOADS,"the whole model turns about an axis; ""Winkellast"" is no German term"
+Point Mass (Auto),Punktmasse (automatisch),menu LOADS,
+Point Mass (Manual),Punktmasse (manuell),menu LOADS,
+Initial Linear Velocity,Lineare Anfangsgeschwindigkeit,menu LOADS,
+Initial Angular Velocity,Anfangswinkelgeschwindigkeit,menu LOADS,
+Drop Test,Falltest,menu LOADS,
+Settings,Einstellungen,menu MANAGE,Preferences = Voreinstellungen; Setup = Aufspannung
+Local Mesh Control,Lokale Netzsteuerung,menu MANAGE,
+Load Case Attributes,Lastfallattribute,menu MANAGE,
+Process Settings,Prozesseinstellungen,menu MANAGE,
+Generate Mesh,Netz generieren,SIM_MARKING_LIST,
+Solve,Lösen,SIM_MARKING_MENU,"run the calculation; releasing something is ""freigeben"" or ""aufheben"""
+Preserve Region,Bereich erhalten,menu SHAPE OPTIMIZATION,
+SIMPLIFY,VEREINFACHEN,ribbon group,
+Replace with Primitives,Durch Grundkörper ersetzen,menu SIMPLIFY,
+Setup Summary,Zusammenfassung der Vorgaben,menu SOLVE,what the study starts from; not a machining Aufspannung
+Solve Configurations,Konfigurationen lösen,menu SOLVE,
+Job Status,Auftragsstatus,menu SOLVE,
+New Simulation Study,Neue Simulationsstudie,menu STUDY,
+Fix/Unfix,Fixieren/Freigeben,menu CONSTRAINTS,"same command as ""fix / unfix"""
+Horizontal/Vertical,Horizontal/Vertikal,menu CONSTRAINTS,
+AutoConstrain,Automatische Abhängigkeiten,menu CONSTRAINTS,
+Midpoint Line,Linie (ab Mittelpunkt),menu CREATE,
+2-Point Rectangle,Rechteck (2 Punkte),menu CREATE,
+3-Point Rectangle,Rechteck (3 Punkte),menu CREATE,
+Center Rectangle,Rechteck (Zentrum),menu CREATE,
+Center Diameter Circle,"Kreis (Zentrum, Durchmesser)",menu CREATE,
+2-Point Circle,Kreis (2 Punkte),menu CREATE,
+3-Point Circle,Kreis (3 Punkte),menu CREATE,
+2-Tangent Circle,Kreis (2 Tangenten),menu CREATE,
+3-Tangent Circle,Kreis (3 Tangenten),menu CREATE,
+3-Point Arc,Bogen (3 Punkte),menu CREATE,
+Center Point Arc,Bogen (Zentrum),menu CREATE,
+Tangent Arc,Bogen (tangential),menu CREATE,
+Circumscribed Polygon,Polygon (umschrieben),menu CREATE,round the circle: its sides touch it
+Inscribed Polygon,Polygon (einbeschrieben),menu CREATE,in the circle: its corners lie on it
+Edge Polygon,Polygon (aus Kante),menu CREATE,
+Center to Center Slot,Langloch (Zentrum zu Zentrum),menu CREATE,
+Overall Slot,Langloch (Gesamtlänge),menu CREATE,
+Center Point Slot,Langloch (ab Zentrum),menu CREATE,
+Three Point Arc Slot,Bogenlangloch (3 Punkte),menu CREATE,
+Center Point Arc Slot,Bogenlangloch (Zentrum),menu CREATE,
+Fit Point Spline,Spline (Stützpunkte),menu CREATE,
+Control Point Spline,Spline (Kontrollpunkte),menu CREATE,
+Conic Curve,Kegelschnittkurve,menu CREATE,
+Point,Punkt,menu CREATE,
+Project / Include,Projizieren/Einbeziehen,menu CREATE,
+Include 3D Geometry,3D-Geometrie einbeziehen,menu CREATE,
+Project to Surface,Auf Oberfläche projizieren,menu CREATE,
+Spun Profile,Rotationsprofil,menu CREATE,das; the outline a body sweeps when it spins
+Isoparametric Curve,Isoparametrische Kurve,menu CREATE,
+Intersection Curve,Schnittkurve,menu CREATE,
+Fit Curves to Mesh Section,Kurven an Netzschnitt anpassen,menu CREATE,
+Sketch Dimension,Skizzenbemaßung,menu CREATE,
+Sketch Scale,Skizze skalieren,menu MODIFY,
+Create Form,Freiform erstellen,menu CREATE,
+Code,Code,menu CREATE,der
+Boundary Fill,Begrenzungsfüllung,menu CREATE,die; fills the cells between bodies and planes. Patch = Füllfläche
+Create Base Feature,Basis-Feature erstellen,menu CREATE,
+Finish Base Feature,Basis-Feature fertigstellen,menu CREATE,
+Create PCB,Leiterplatte erstellen,menu CREATE,
+Create Associative PCB,Assoziative Leiterplatte erstellen,menu CREATE,
+Create Independent PCB,Unabhängige Leiterplatte erstellen,menu CREATE,
+Volumetric Lattice,Volumetrische Gitterstruktur,menu MODIFY,
+Remove,Entfernen,menu MODIFY,"out of this place, a step in the timeline; not ""Löschen"" (= Delete)"
+Ruled,Regelfläche,menu CREATE,the command that makes a ruled surface: same word on purpose
+Untrim,Trimmung aufheben,menu MODIFY,
+Merge,Zusammenführen,menu MODIFY,"faces or edges to one; not Join, Combine or Stitch"
+SOLID,VOLUMEN,ribbon group,"tab title; the body is ""Volumenkörper""; FreeCAD ""Festkörper"""
+SURFACE,FLÄCHEN,ribbon group,"tab title; the body is ""Flächenkörper"", one face ""Fläche"". FreeCAD ""Oberfläche"" is the skin"
+SHEET METAL,BLECH,ribbon group,
+PLASTIC,KUNSTSTOFF,ribbon group,
+MAKE,HERSTELLEN,ribbon group,3D print and export; CREATE = ERSTELLEN
+ADD-INS,ADD-INS,ribbon group,
+Scripts and Add-Ins,Skripte und Add-Ins,menu ADD-INS,
+Add-on Manager,Add-on-Manager,menu ADD-INS,
+AI,KI,ribbon group,
+Rebuild with Timeline (AI)...,Mit Zeitachse neu aufbauen (KI)...,menu AI,
+Compare with Reference,Mit Referenz vergleichen,menu AI,
+Finish Rebuild,Neuaufbau fertigstellen,menu AI,
+Stop Rebuild...,Neuaufbau stoppen...,menu AI,
+FREECAD,FREECAD,ribbon group,
+UTILITY,EXTRAS,ribbon group,group in the tab DIENSTPROGRAMME
+Find Design,Design suchen,menu UTILITY,
+Fission 180 Diagnostics,Diagnose für Fission 180,menu UTILITY,"the name stays in one piece, no hyphens"
+Report a Problem,Problem melden,menu UTILITY,
+Command Search,Befehlssuche,menu UTILITY,
+VR (beta),VR (Beta),menu UTILITY,
+DIRECT MESH EDITING,DIREKTBEARBEITUNG,ribbon group,"tab title, stands beside NETZ; ""NETZ DIREKT"" was no German phrase. In a sentence ""direkte Netzbearbeitung"""
+RESULTS,ERGEBNISSE,ribbon group,
+MILLING,FRÄSEN,ribbon group,
+ANIMATION,ANIMATION,ribbon group,
+CONSTRAINTS,ABHÄNGIGKEITEN,group in the tab SKETCH,context: sketch
+CONSTRAINTS,RANDBEDINGUNGEN,group in the tab SETUP of Simulation,context: simulation
+SETUP,EINRICHTEN,the tab in Simulation; the groups in PLASTIC and RENDER,"context: getting ready to work, not machining"
+SETUP,AUFSPANNUNG,"group in Manufacture, with New Setup",context: machining
+DISPLAY,ANZEIGE,ribbon group; also the group in Preferences,"context: noun. The verb (Display Layers, Display Component Colors) is ""einblenden"""
+Draft,Formschräge,"the command, and an issue in Design Advice","context: plastic and solid. Never ""Entwurf""; an unfinished text or mail would be that"
+Circular,Kreisförmig,"a shape, a section of a pipe, a kind of symmetry",context: shape. Milling = Zirkularfräsen
+Slot,Nutfräsen,milling operation (menu 2D),context: machining. In a sketch and on a pad = Langloch
+Face,Planfräsen,milling operation (menu 2D),context: machining. The side of a body = Fläche
+Thread,Gewindefräsen,milling operation (menu 2D),context: machining. On a hole or a bolt = Gewinde
+Clearance,Spiel,"gap between lip and groove, snap fit",context: plastic
+Clearance,Freiraum,free room round an avoided body,context: generative design
+clearance,Isolationsabstand,between copper of two nets,"context: PCB; ""der"", short ""Abstand"""
+Clearance,Spielpassung,kind of shaft/hole fit,context: drawing; also Clearance fit
+Transition,Übergangspassung,kind of shaft/hole fit,context: drawing. In an animation = Übergang
+Interference,Übermaßpassung,kind of shaft/hole fit,context: drawing. Bodies that overlap = Kollision
+pitch,Abstand,of a pattern: from one copy to the next,context: pattern
+pitch,Rastermaß,from pin to pin of a part,"context: electronics; ""das"""
+Post,NC-Programm ausgeben,button that writes the G-code,"context: button. The choice ""Post"" in the same dialog = Postprozessor"
+Load,Laden,"open a file, load a preset",context: verb. In simulation = Last
+Open,Offen,"a state: open hem, open edge, open loop",context: adjective. The command = Öffnen
+Clear,Leeren,empties a box or a selection field,context: button. In the direct mesh menu = Auswahl aufheben
+key,Taste,on the keyboard,"context: keyboard; ""die"""
+Key,Schlüssel,secret of an AI provider,"context: AI chat; ""der"", in full ""API-Schlüssel"""
+component,Bauteil,a part in a schematic or on a board,"context: electronics; ""das"". In an assembly = Komponente"
+layer,Lage,copper layer of a board,"context: PCB; ""die"". Its drawing layers (silkscreen, courtyard) too"
+layer,Schicht,of a 3D print,"context: 3D print; ""die"""
+layer,Layer,in a DXF file,"context: DXF; ""der"""
+ground,Masse,"electrical, GND","context: electronics; ""die"". Fasten a component = Verankern"
+Rest,Ruhelage,where a joint stands when nothing moves it,"context: joint limits; ""Rest Angle"" = Ruhewinkel. On a plastic part = Auflage"
+support,Lager,holds the part in a study,"context: simulation; ""das"". Under a 3D print = Stützstruktur"
+theme,Theme,"the look of the program, and the theme table of a configuration","context: same word in both; ""das"""
+target body,Zielkörper,general,der; the body that is changed
+tool body,Werkzeugkörper,general,der; the body that cuts or is joined
+flip direction,Richtung umkehren,general,
+guide rail,Leitkurve,"loft, sweep","""die""; not ""Schiene"""
+takeoff weight,Startgewichtung,loft,die; how far the start direction reaches in
+takeoff angle,Startwinkel,loft,der
+tangency weight,Tangentialgewichtung,"loft, patch",die
+chain selection,Kettenauswahl,general,die; edges that run on smoothly are picked too
+wall thickness,Wandstärke,general,die
+rotation,Rotation,general,"""die""; the command Rotate = Drehen"
+orientation,Ausrichtung,general,die
+placement,Platzierung,general,die
+quantity,Anzahl,parts list,die
+part number,Teilenummer,general,"""die""; FreeCAD ""Bauteilnummer"" sounds like electronics"
+configuration,Konfiguration,general,die
+break link,Verknüpfung aufheben,inserted design,"not ""Aufbrechen"" (= Break in a sketch)"
+out of date,Veraltet,"a link, a result, a view",
+read-only,Schreibgeschützt,general,
+named view,Benannte Ansicht,general,die
+favorites,Favoriten,general,die (plural)
+bounding box,Hüllquader,general,"""der""; FreeCAD ""Begrenzungsrahmen"" is flat"
+drag,Ziehen,with the mouse,
+handle,Griff,arrow or dot to drag in the view,"""der""; at a spline ""Tangentengriff"""
+first angle,Projektionsmethode 1,drawing,"""die""; ISO 128, European"
+third angle,Projektionsmethode 3,drawing,"""die""; ISO 128, American"
+revision,Revision,drawing,die
+edit in place,An Ort und Stelle bearbeiten,general,
+milestone,Meilenstein,version history,der
+lead-in / lead-out,Anfahrbewegung/Abfahrbewegung,machining,"""die""; short ""Anfahren/Abfahren"""
+ramp,Rampe,machining,"""die""; feed rate: Rampenvorschub"
+plunge,Eintauchen,machining,feed rate: Eintauchvorschub
+retract,Rückzug,machining,"""der""; height: Rückzugshöhe"
+clearance height,Sicherheitshöhe,machining,"""die""; FreeCAD ""Freiraumhöhe"" is not a shop word"
+climb milling,Gleichlauffräsen,machining,"short ""Gleichlauf"""
+conventional milling,Gegenlauffräsen,machining,"short ""Gegenlauf"""
+coolant,Kühlschmierstoff,machining,"""der""; short ""Kühlung"""
+flute length,Schneidenlänge,milling tool,"""die""; ""Nut"" is wrong here"
+tap,Gewindebohrer,tool,"""der""; the hole = Gewindebohrung"
+keep-out area,Sperrfläche,PCB,die
+courtyard,Bestückungsfreiraum,PCB,"""der""; the room a part takes on the board"
+designator,Bauteilkennung,electronics,"""die""; R1, U2"
+differential pair,Differenzielles Paar,PCB,das
+sheet pin,Blatt-Pin,schematic,der; joins a page to the one above it
+supplier,Lieferant,parts and prices,der
+heat flux,Wärmestromdichte,simulation,"""die""; per area (W/m²). ""Wärmestrom"" is the whole heat per second"
+heat source,Wärmequelle,simulation,die
+ambient temperature,Umgebungstemperatur,simulation,die
+ultimate tensile strength,Zugfestigkeit,material,"same as tensile strength, Rm; ""die"""
+friction,Reibung,simulation,die
+degree of freedom,Freiheitsgrad,"joints, simulation",der
+steady state / transient,Stationär/Transient,simulation,
+convergence,Konvergenz,simulation,die
+mold,Form,injection molding,"""die"", also ""Spritzgussform""; the sculpted body = Freiform"
+gate,Anschnitt,injection molding,"""der""; a logic gate = Gatter"
+weld line,Bindenaht,injection molding,"""die""; never ""Schweißnaht"", where parts are welded"
+weld,Schweißnaht,joining metal,die
+pull direction,Entformungsrichtung,"draft, plastic",die
+parting line,Trennlinie,"draft, plastic",die
+trigger,Trigger,VR controller,"""der""; the grip button = Grifftaste"
+backup,Sicherungskopie,general,die
+clay,Knetmasse,in a comparison: like clay,"context: picture of soft material; ""die"". Never ""Ton"""
+clay,Freiform,the body in the FORM tab,"context: Form; ""die"""
+workbench,Arbeitsbereich,FreeCAD's workbenches,"der; same word as workspace; ""FreeCAD-Arbeitsbereich"". Names (Part Design, TechDraw) stay"
+DESIGN,DESIGN,workspace name,same word; stays in capitals in a sentence
+SIMULATION,SIMULATION,workspace name,
+RENDER,RENDERN,workspace name,
+GENERATIVE DESIGN,GENERATIVES DESIGN,workspace name,
+MANUFACTURE,FERTIGUNG,workspace name,
+ELECTRONICS,ELEKTRONIK,workspace name,
+SCHEMATIC,SCHALTPLAN,tab,
+DRAWING,ZEICHNUNG,workspace name,
+SKETCH,SKIZZE,tab,
+MESH,NETZ,tab,
+FORM,FREIFORM,tab,
+FLAT PATTERN,ABWICKLUNG,tab,
+SOLVE,LÖSEN,ribbon group,
+Finish Sketch,Skizze fertigstellen,button,the group title FINISH SKETCH is the short SKIZZE FERTIG
+Finish Form,Freiform fertigstellen,button,
+Finish Flat Pattern,Abwicklung fertigstellen,button,
+Finish Direct Editing,Direktbearbeitung fertigstellen,button,
+Finish Results,Ergebnisse beenden,button,"nothing is completed, a view is left: beenden"
+Finish Compare,Vergleich beenden,button,
+Back to Fission 180,Zurück zu Fission 180,button,
+button,Schaltfläche,general,"die; not ""Knopf"""
+panel,Bedienfeld,general,das; the dialog at the right too
+palette,Palette,general,"die; ""SKIZZENPALETTE"""
+field,Feld,general,"das; also for ""box"" where something is typed or picked"
+checkbox,Kontrollkästchen,general,"das; short ""Kästchen"""
+drop-down list,Liste,general,die
+pointer,Mauszeiger,general,"der; not ""Cursor"""
+Inspector,Inspektor,panel in Electronics,der
+playhead,Abspielmarke,animation,die
+outline,Umriss,general,"der; of the board, of a part. The edge line of a drawing view: Kontur"
+rim,Rand,general,der
+cut-out,Ausschnitt,general,der; also cutout
+wire,Leitung,in a schematic,"context: electronics; ""die"". A wire of metal = Draht"
+note,Angabe,"on a drawing: hole note, bend note","context: drawing; ""die"""
+note,Notiz,free words on a sheet or in a design,"context: general; ""die"""
+scan,Scan,general,"der; plural ""Scans""; ""gescannt"""
+type,eingeben,with the keyboard,"verb; never ""tippen"". ""Click or type: Length, Tab, Angle, Enter"" = ""klicken oder eingeben: Länge, Tab, Winkel, Eingabetaste"""
+tick,aktivieren,a named option,"context: ""„Vorschau“ aktivieren""; stays on: ""aktiviert lassen"". If the option itself is called ""... aktivieren"": einschalten"
+tick,anhaken,an entry of a list,"context: ""Die Studien anhaken"". Not ""ankreuzen"""
+untick,deaktivieren,a named option,"context: ""„Volle Länge“ deaktivieren"""
+untick,Häkchen entfernen,an entry of a list,"context: ""Bei den Körpern das Häkchen entfernen"""
+right-click,Rechtsklick,general,"der; with a menu path ""Rechtsklick auf X > „Befehl“"", in a sentence ""mit der rechten Maustaste auf X klicken"""
+double-click,doppelklicken,general,"""auf X doppelklicken""; noun ""Doppelklick"""
+Ctrl,Strg,key,"""Strg+Z""; ""Strg+Klick"""
+Shift,Umschalt,key,"""Umschalt+P""; ""Umschalt gedrückt halten"""
+Del,Entf,key,"no article: ""Entf drücken"""
+Enter,Eingabetaste,key,"die; ""die Eingabetaste drücken"""
+Backspace,Rücktaste,key,die
+Space,Leertaste,key,die
+Tab,Tab,"key, in a row of things to type","context: key; in a sentence ""die Tabulatortaste"". The tab of a window = Registerkarte"
+Home,Pos1,key,context: key. The start page = Startseite
+End,Ende,key,context: key
+arrow keys,Pfeiltasten,key,"""Umschalt+Pfeil nach oben"""
+Get Latest,Neueste Version holen,version history,
+Get All Latest,Alle neuesten Versionen holen,version history,
+Mark as Milestone,Als Meilenstein markieren,version history,
+Milestones only,Nur Meilensteine,version history,
+Promote,Hochstufen,version history,makes an old version the newest
+Later,Später,button,
+Search Commands,Befehle suchen,general,
+Pin to Toolbar,An Symbolleiste anheften,menu,
+Unpin from Toolbar,Von Symbolleiste lösen,menu,
+Pin to Shortcuts,An Befehlssuche anheften,menu,the box that S opens
+Unpin from Shortcuts,Von Befehlssuche lösen,menu,
+Change Keyboard Shortcut,Tastaturkürzel ändern,menu,
+Override,Überschreiben,button,
+Browse...,Durchsuchen...,button,
+Clear All,Alle entfernen,button,
+Reset,Zurücksetzen,button,
+Reset to Default,Auf Standard zurücksetzen,button,
+Default,Standard,"button, choice",der
+Set As Default,Als Standard festlegen,button,also Set as Default
+Set Active,Als aktiv festlegen,button,
+Custom,Benutzerdefiniert,choice,
+Automatic,Automatisch,choice,short Auto = Auto
+Specified,Vorgegeben,choice,
+Manual,Manuell,choice,
+Done,Fertig,button,
+Next,Weiter,button,
+Update,Aktualisieren,button,
+Stop,Stoppen,button,"Not ""Stopp"""
+Pause,Pause,button,
+Play,Abspielen,button,
+Suggest,Vorschlagen,button,
+Find,Suchen,button,
+Compute,Berechnen,button,
+Run,Ausführen,button,
+Install,Installieren,button,
+Send,Senden,button,
+Advanced,Erweitert,part of a dialog that opens,
+General,Allgemein,tab,
+Method,Methode,field,
+Format,Format,field,das
+Location,Speicherort,field of a file,"context: file; ""der"". A place in space = Position"
+Destination,Ziel,field,das
+Size,Größe,field,die
+Full,Voll,choice,
+Partial,Teilweise,choice,
+Create Copy,Kopie erstellen,option,
+Keep Copy,Kopie beibehalten,option,
+Copy to Clipboard,In Zwischenablage kopieren,button,
+Detail,Detailgrad,choice: how fine it is computed,"context: how fine; ""der"". The view of a drawing = Detailansicht"
+Coarse,Grob,"choice of Detail, Quality",
+Fine,Fein,"choice of Detail, Quality",
+Draft,Entwurf,the quickest quality of a picture or a study,"context: quality; ""der"""
+Low,Niedrig,choice,
+Medium,Mittel,choice,
+High,Hoch,choice,
+Fast,Schnell,choice,
+Normal,Normal,choice of quality,"context: quality. A direction = Normale, ""normal zu"""
+Accurate,Genau,choice,
+Quality,Qualität,field,die
+Refinement,Verfeinerung,field,die
+Clean,Ab Ausgangslage,storyboard type,"every component starts where the design has it. Not ""Neu"", ""Leer"""
+Start from end of previous,Am Ende des vorherigen beginnen,storyboard type,
+Storyboard Type,Storyboard-Typ,field,der
+Current Storyboard,Aktuelles Storyboard,choice,
+All Storyboards,Alle Storyboards,choice,
+Video Scope,Videoumfang,field,der
+Explosion Scale,Explosionsmaßstab,field,der
+One-Step,In einem Schritt,choice,
+Sequential,Nacheinander,choice,
+Set Pivot,Drehpunkt festlegen,button,
+Trail Line Visibility,Sichtbarkeit der Explosionslinien,option,trail line = Explosionslinie
+Save as Template,Als Vorlage speichern,button,
+Representation,Darstellung,field of a view,die
+Add Field,Feld hinzufügen,button,
+Add Revision,Revision hinzufügen,button,
+Stack,Stapeln,dimensions at even distances,
+Spacing,Abstand,from one dimension line to the next,context: drawing
+Spacing,Einzelabstand,pattern: from one copy to the next,"context: pattern; the other choice is ""Ausdehnung"""
+Fit,Einpassen,"print: smaller, to the paper",context: printing
+Counts,Gilt,where a net's name counts,electronics
+Mark as Unused,Als unbenutzt markieren,menu,
+To the Grid,Auf das Raster,menu,
+Add Power Flag,Power-Flag hinzufügen,button,das
+Makes,Erzeugt,field: outline or cutout,electronics
+From a Sketch...,Aus Skizze...,button,
+Push,Verdrängen,a new trace moves the others aside,context: routing
+Filled,Gefüllt,option,
+Straight,Gerade,choice,
+Rounded,Abgerundet,corner of a trace or a wall,
+Findings,Befunde,tab of the board rules,
+New Class,Neue Klasse,choice,net class
+Approve,Genehmigen,takes a finding off the list,
+Disapprove,Genehmigung aufheben,puts it back,
+Live,Live,option: checks after every change,
+Over frequency,Über der Frequenz,choice,
+Save Files,Dateien speichern,button,
+Make Footprint,Footprint erstellen,button,
+Name,Benennen,command in the schematic (N),context: verb. The field = Name
+parts list,Stückliste,electronics (BOM),"context: electronics; ""die"". On a mechanical drawing = Teileliste"
+Show,Hervorheben,electronics: find a part or a net and light it up,context: command in the schematic and on the board (Ctrl+F). Elsewhere = Einblenden
+Grab,Greifen,Form brush,
+Inflate,Aufblasen,Form brush,"Not ""Aufblähen"""
+Pinch,Zusammenziehen,Form brush,
+Faces over the Mesh,Flächen über dem Netz,choice,
+Refine Where Far,Bei großem Abstand verfeinern,option,
+Refine Here,Hier verfeinern,button,
+Soft Modification,Weiche Änderung,option,
+Weld to Tolerance,Innerhalb der Toleranz verschweißen,choice,
+Nothing,Nichts,choice,
+Work out the room,Bauraum ermitteln,option,generative design
+No wall thinner than,Keine Wand dünner als,option,
+The lightest part,Das leichteste Teil,objective,
+It may move at most,Höchstzulässige Verschiebung,objective,
+Unrestricted,Uneingeschränkt,way of making,
+Clone Load Case,Lastfall klonen,menu,
+Clone Study,Studie klonen,menu,
+Make a Body of It,Körper daraus erstellen,button,
+Tool,Werkzeug,tab of an operation,
+Heights,Höhen,tab of an operation,
+Passes,Bahnen,tab of an operation,
+Cutter,Schneide,tab of a tool,
+Cutting Data,Schnittdaten,tab of a tool,plural
+Optimal Load,Optimale Belastung,field,
+Maximum Stepover,Maximale seitliche Zustellung,field,
+Multiple Depths,Mehrere Tiefen,option,
+Stock to Leave,Aufmaß,field,das
+Cusp Height,Rautiefe,field,die; how high the ridges stay
+Overthickness,Überdicke,field,die
+Center Point,Zentrum,field,das
+Angular Step,Winkelschritt,field,der
+Inner Limit,Innere Grenze,field,
+Tabs,Haltestege,bridges that hold the part,"context: machining; one is ""der Haltesteg"". In a window = Registerkarten"
+Next Move,Nächste Bewegung,button,
+To End,Zum Ende,button,
+Output Folder,Ausgabeordner,field,der
+Program Name/Number,Programmname/-nummer,field,
+New Tool,Neues Werkzeug,button,
+Copy To Local,Nach Lokal kopieren,button,
+ball end mill,Kugelfräser,machining,der
+chip,Span,cutting waste,"context: machining; ""der"", plural ""Späne"". An electronic part = Chip"
+Close Holes,Löcher schließen,repair type,
+Stitch and Remove,Heften und entfernen,repair type,
+Wrap,Umhüllen,repair type,
+Rebuild,Neu aufbauen,repair type,
+Repair Type,Reparaturtyp,field,der
+Remesh Type,Vernetzungstyp,field,der
+Uniform,Gleichmäßig,choice,
+Non Uniform,Ungleichmäßig,choice,
+Adaptive,Adaptiv,choice,
+Proportion,Anteil,choice,der
+Face Count,Flächenanzahl,choice,die
+Reduce Target,Reduzierungsziel,field,das
+Fill Type,Fülltyp,field,der
+Stays in Place,Fester Punkt,field,
+Smoothness,Glättung,field,die
+Keep Tools,Werkzeuge beibehalten,option,
+Remove Tools,Werkzeuge entfernen,option,
+Keep Body,Körper beibehalten,option,
+Maximum Edge Length,Maximale Kantenlänge,field,
+Brush Size,Pinselgröße,field,die
+Angle Threshold,Winkelschwelle,field,die
+After,Nachher,line of numbers,
+Preserve Sharp Edges,Scharfe Kanten erhalten,option,
+Flat Face,Ebene Fläche,button,
+Side Face,Seitenfläche,button,
+Center,Zentrieren,button: put it in the middle,context: verb
+Center,Mitte,"where the bend line sits: Start, Center, End",context: position. The middle of a circle = Zentrum
+Move to Ground,Auf Boden verschieben,button,
+Scale Factor,Skalierfaktor,field,der
+Unit Type,Einheitentyp,field,der
+Separate Type,Trennungstyp,field,der
+Mesh Shells,Netzschalen,choice,
+Apply Move,Verschiebung übernehmen,button,
+Clear Faces,Flächen leeren,button,
+Parametric,Parametrisch,choice,
+Base Feature,Basis-Feature,choice,das
+In This Design,In diesem Design,group in a list,
+Nominal Radius,Nennradius,plastic rule,der
+Reveal Height,Schattenfugenhöhe,plastic rule,die; the small gap all round is the Schattenfuge
+Lip And Groove,Lippe und Nut,choice,
+Lip Width,Lippenbreite,field,die
+Lip Height,Lippenhöhe,field,die
+Save Rule,Regel speichern,button,
+Thread Diameter,Gewindedurchmesser,field,der
+Fastener,Verbindungselement,general,das
+Fastener Type,Schraubentyp,field of a hole,der
+Create Component,Komponente erstellen,option,
+Beam Length,Balkenlänge,field of a snap fit,die
+Thickness at Root,Dicke am Fuß,field of a snap fit,
+Catch Depth,Rasttiefe,field of a snap fit,die
+Rotation Angle,Drehwinkel,field,der
+Hide Other Body,Anderen Körper ausblenden,option,
+All Edges,Alle Kanten,choice,
+Between Faces/Features,Zwischen Flächen/Features,choice,
+Issues,Probleme,list,
+Display Thickness,Dicke anzeigen,option,
+colour map,Farbkarte,general,die
+colour scale,Farbskala,general,die
+Generate Preview,Vorschau generieren,button,
+Save Picture,Bild speichern,button,
+Picture Size,Bildgröße,field,die
+Transparent Background,Transparenter Hintergrund,option,
+Reflections,Spiegelungen,option,
+Focal Length,Brennweite,field,die
+Exposure,Belichtung,field,die
+Brightness,Helligkeit,field,die
+Sunny Day,Sonniger Tag,choice,
+Cloudy Day,Bewölkter Tag,choice,
+Dark Studio,Dunkles Studio,choice,
+Add Soft Box,Softbox hinzufügen,button,die Softbox
+Add Spot,Spot hinzufügen,button,der Spot
+Height Angle,Höhenwinkel,field,der
+Brake Form,Abkantform,lofted flange,die
+Die Form,Gesenkform,lofted flange,die
+Rolled,Gerollt,hem,
+Teardrop,Tropfenform,hem,
+Rope,Seilform,hem,
+Double,Doppelt,hem,
+Miter/Rip/Seam Gap,Spalt für Gehrung/Schlitz/Naht,sheet metal rule,der
+Rule Gap,Spalt der Regel,option,
+Gap,Spalt,sheet metal,"context: sheet metal; ""der"". In a broken view of a drawing = Lücke"
+Gap Distance,Spaltmaß,field,das
+Symmetric Gap,Symmetrischer Spalt,corner,
+Overlap,Überlappung,corner,die
+Bend Position,Biegeposition,field,die
+Bend Line,Biegelinie,field,die
+Values For,Werte für,field,
+Two Offsets,Zwei Versätze,width,
+Forming Type,Umformart,field,die
+Facet Control,Facettensteuerung,field,die
+Stationary Side,Feste Seite,field,
+Stationary Face,Feste Fläche,field,
+Stationary Entity,Festes Element,field,
+Miter Corners,Ecken auf Gehrung,option,
+Use Rule Bend Radius,Biegeradius der Regel verwenden,option,
++ New Set,+ Neuer Satz,button,
+Unfold All Bends,Alle Biegungen auffalten,option,
+Along Edge,Entlang Kante,choice,
+Between Points,Zwischen Punkten,choice,
+Dominant Edge,Dominante Kante,field,
+Submissive Edge,Untergeordnete Kante,field,
+Relief Shape,Freistellungsform,field,die
+Template Rule,Vorlagenregel,field,die
+Convert Splines to Polylines,Splines in Polylinien umwandeln,option,
+Structural Buckling,Strukturelle Knickung,study type,
+Thermal Stress,Thermische Spannung,study type,
+Nonlinear Static Stress,Nichtlineare statische Spannungsanalyse,study type,
+Quasi-Static,Quasistatisch,study type,
+Study Material,Studienmaterial,column,das
+Model Material,Modellmaterial,column,das
+(Same as Model),(Wie Modell),choice,
+Fixed,Fest,kind of constraint,"context: simulation. Never ""Fixiert""; the constraint Fix of a sketch = Fixieren"
+Pin,Gelenkig gelagert,kind of constraint: holds a round hole that may turn,context: simulation. Of a chip = Pin
+Pin,Anheften,"a design in a list, a button",context: verb
+Prescribed Displacement,Vorgegebene Verschiebung,kind of constraint,
+Remote Force,Externe Kraft,load,
+Applied Temperature,Vorgegebene Temperatur,thermal load,
+Convection,Konvektion,thermal load,die
+Radiation,Strahlung,thermal load,die
+Internal Heat,Innere Wärme,thermal load,
+Velocity,Geschwindigkeit,field,die
+Acceleration,Beschleunigung,field,die
+Force Per Entity,Kraft pro Objekt,option,
+Bonded,Verklebt,contact,
+Offset Bonded,Verklebt mit Versatz,contact,
+Separation,Trennung,contact,
+Sliding,Gleitend,contact,
+Rough,Rau,contact,
+No Contact,Kein Kontakt,contact,
+Average Element Size,Durchschnittliche Elementgröße,field,
+Adaptive Mesh Refinement,Adaptive Netzverfeinerung,field,
+Cut the result away,Ergebnis wegschneiden,choice,
+Slice alone,Nur Schnitt,choice,
+Heat over Time,Wärme über die Zeit,choice,
+Shake at a Frequency,Schwingung bei einer Frequenz,choice,
+Create Study,Studie erstellen,button,
+setup,Vorgaben,"what a study starts from: loads, constraints, contacts",context: simulation; plural. In machining = Aufspannung
+Body Selection,Körperauswahl,option,die
+3D-printed,3D-gedruckt,option,
+Own table,Eigene Tabelle,choice,
+Play Once,Einmal abspielen,choice,
+Mirror Loop,Schleife hin und zurück,choice,
+Save and Open,Speichern und öffnen,button,
+Remove Slice,Schnitt entfernen,button,
+Remove Iso-surface,Isofläche entfernen,button,
+Electronics Cooling,Elektronikkühlung,study,die
+fan,Lüfter,electronics cooling,der
+vent,Lüftungsöffnung,electronics cooling,die
+Airflow lines,Strömungslinien,option,
+Air Speed,Luftgeschwindigkeit,choice,die
+Air Temperature,Lufttemperatur,choice,die
+3D Sketch,3D-Skizze,option,die
+Equal distance,Gleicher Abstand,chamfer type,
+Distance and angle,Abstand und Winkel,chamfer type,
+Two distances,Zwei Abstände,chamfer type,
+Text On Path,Text auf Pfad,choice,
+Mirror Line,Spiegellinie,field,die
+Mirror Plane,Spiegelebene,field,die
+Total Angle,Gesamtwinkel,field,der
+Suppression,Unterdrückung,option,die
+Included Curves,Einbezogene Kurven,folder in the browser,
+Intersection Curves,Schnittkurven,folder in the browser,
+Along Vector,Entlang Vektor,choice,
+Single,Einzeln,choice,
+Distributed,Verteilt,choice,
+Fit Tolerance,Anpassungstoleranz,field,die
+Max Deviation,Max. Abweichung,field,die
+Point to Point,Punkt zu Punkt,move type,
+Modify Geometry,Geometrie ändern,option,
+Linetype,Linientyp,field,der
+Update Derive,Ableitung aktualisieren,menu,
+Closed,Geschlossen,option,
+To Next,Bis zum Nächsten,depth,
+Depth Options,Tiefenoptionen,field,
+Extend Curves,Kurven verlängern,option,
+Deboss,Vertiefen,effect,the counterpart of Emboss = Prägen
+Hole Type,Bohrungstyp,field,der
+Hole Tap Type,Gewindeart der Bohrung,field,
+Clearance,Durchgangsloch,kind of hole for a screw,"context: hole; ""das"""
+Thread Type,Gewindetyp,field,der
+Designation,Bezeichnung,field of a thread,die
+Full Length,Volle Länge,option,
+Thread Length,Gewindelänge,field,die
+Modeled,Modelliert,thread as real geometry,
+Revolutions,Umdrehungen,coil,
+Section,Querschnitt,"coil, pipe","context: shape cut across; ""der"". Section of a view = Schnitt"
+Section Size,Querschnittsgröße,field,die
+Inner Diameter,Innendurchmesser,field,der
+Torus Diameter,Torusdurchmesser,field,der
+Number of Teeth,Zähnezahl,gear,die
+Pressure Angle,Eingriffswinkel,gear,der
+Backlash,Flankenspiel,gear,das
+Root Fillet Radius,Fußrundungsradius,gear,der
+Pitch Diameter,Teilkreisdurchmesser,gear,der
+Diametral Pitch,Diametral Pitch,gear,"der; stays English, used so in German workshops"
+Spur,Stirnrad,gear,das
+Internal,Innenverzahnung,gear,"context: gear; ""die"""
+Rack,Zahnstange,gear,die
+Hollow,Hohl,option,
+Pattern Type,Mustertyp,field,der
+Full Round Fillet,Vollverrundung,fillet type,die
+Chord Length,Sehnenlänge,fillet,die
+Variable,Variabel,fillet,
+Solidity,Volumenanteil,lattice,der; how much of the inside is filled
+skin,Außenhaut,lattice,"die; not ""Haut"""
+Cell Shape,Zellform,lattice,die
+Cell Size,Zellgröße,lattice,die
+Density by,Dichte über,lattice,
+Distribution,Verteilung,lattice,die
+Blend Distance,Übergangsabstand,lattice,der
+Drain Holes,Ablauflöcher,lattice,
+Cells,Zellen,Boundary Fill,
+Split Type,Teilungstyp,field,der
+Split Faces Only,Nur Flächen teilen,choice,
+Splitting Tool,Teilungswerkzeug,field,das
+Extend Splitting Tool,Teilungswerkzeug verlängern,option,
+Source Faces,Ausgangsflächen,field,
+Target Faces,Zielflächen,field,
+View Direction,Blickrichtung,field,die
+From,Von,field of Align,
+To,Nach,field of Align,context: Align. An extent (To object) = Bis
+Apply To,Anwenden auf,field,
+Assign to Selection,Der Auswahl zuweisen,menu,
+New Material,Neues Material,button,
+Thin Extrude,Dünn extrudieren,type,
+Taper,Verjüngung,sweep,die
+Twist,Verdrehung,sweep,die
+Path + Guide Rail,Pfad + Leitkurve,sweep type,
+Path + Guide Surface,Pfad + Leitfläche,sweep type,
+Rails,Leitkurven,loft,"one is ""die Leitkurve"""
+Interior Rails/Points,Innere Leitkurven/Punkte,patch,
+Flip Side,Seite wechseln,option,
+Font,Schriftart,field,die
+Bold,Fett,option,
+Italic,Kursiv,option,
+Inside,Innen,direction,
+Outside,Außen,direction,
+Both,Beide,direction,
+Continuity,Stetigkeit,field,die
+Connected,Verbunden,continuity,
+Natural,Natürlich,extension,
+Internal Edges,Innere Kanten,choice,
+External Edges,Äußere Kanten,choice,
+Extend Type,Verlängerungstyp,field,der
+Sharp Offset,Scharfer Versatz,choice,corners stay sharp
+Rounded Offset,Gerundeter Versatz,choice,corners become round
+Existing Design,Vorhandenes Design,choice,
+From Bodies,Aus Körpern,option,
+Activate,Aktivieren,menu and option,"""„Aktivieren“ eingeschaltet lassen"""
+Motion Studies,Bewegungsstudien,folder in the browser,"one is ""die Bewegungsstudie"""
+Repeats,Wiederholungen,stripes,
+Lock Stripes,Streifen sperren,option,
+Horizon,Horizont,choice,der
+Reflection Strength,Reflexionsstärke,field,die
+Chain Faces,Flächen verketten,option,
+Calibrate,Kalibrieren,menu,
+Canvas Opacity,Deckkraft des Referenzbilds,field,die
+Insert Mode,Einfügemodus,field,der
+Show Snap Points,Einrastpunkte einblenden,option,
+Include Coincident Faces,Koinzidente Flächen einbeziehen,option,
+Show Combs,Kämme einblenden,option,
+Comb Scale,Kammskalierung,field,die
+Map Type,Kartentyp,field,der
+Minimum Radius,Mindestradius,field,der
+Tool Radius,Werkzeugradius,field,der
+Minimum Size,Mindestgröße,field,die
+Maximum Size,Maximalgröße,field,die
+Intersected,Geschnitten,option,
+Make the hole too,Auch die Bohrung erstellen,option,
+Insert Catalogue Part,Katalogteil einfügen,button,
+Add File,Datei hinzufügen,button,
+Add to My Library,Zu meiner Bibliothek hinzufügen,menu,
+Keep in My Library,In meiner Bibliothek behalten,option,
+Open the PDF afterwards,PDF danach öffnen,option,
+Run on Startup,Beim Start ausführen,option,
+Get Add-Ons,Add-ons holen,button,"FreeCAD's ""Add-ons""; Fission 180's own are ""Add-Ins"""
+Activity,Aktivität,tab of the AI chat,die
+Your AIs,Ihre KIs,list,
++ Add an AI,+ KI hinzufügen,button,
+Undo last AI step,Letzten KI-Schritt rückgängig machen,button,
+Save key,Schlüssel speichern,button,
+Compare Again,Erneut vergleichen,button,
+Add Configurations,Konfigurationen hinzufügen,button,
+Add Series,Reihe hinzufügen,button,
+Check All,Alle prüfen,button,
+Spreadsheet,Tabellenkalkulation,general,die
++ User Parameter,+ Benutzerparameter,button,
+Open on GitHub,Auf GitHub öffnen,button,
+Save report...,Bericht speichern...,button,
+Include the last crash log,Letztes Absturzprotokoll beifügen,option,
+Default Units,Standardeinheiten,Preferences,
+Graphics,Grafik,Preferences,die
+Recovery copy every,Wiederherstellungskopie alle,Preferences,
+selection box,Auswahlfenster,general,"das; ""drag a box"" = ""ein Fenster aufziehen"""
+Paste New,Neu einfügen,button,an independent copy of a component
+Unpin,Lösen,a component or a design,counterpart of Anheften
+Callout,Hinweis,animation,"its pin is the ""Markierung"""
+boss,Zapfen,"any raised round shape: milling, measuring, press pull",context: not the plastic screw post (= Schraubdom)
+stock,Rohmaterial,material added round the part,context: the material; the piece itself = Rohteil
+mode,Eigenform,simulation,"""die""; a rigid body mode = Starrkörpermode"
+preset,Vorgabe,general,die
+Limit Target,Zielbereich begrenzen,"button, simulation",
+Highest Frequency,Höchste Frequenz,"field, simulation",
+Compute Preloaded Modes,Eigenformen unter Vorspannung berechnen,"option, simulation",
+Tear,Riss,sheet metal relief shape,der
+Relief Remnant,Freistellungsrest,sheet metal,der
+cut,Schnitt,"what was cut, a noun",context: the result; the command = Ausschneiden
+Gap,Lücke,between the halves of a broken view,context: drawing
+Gap,Abstand,free room between two traces of a pair,context: PCB
+board edge,Leiterplattenrand,PCB,der
+molded,umpresst,PCB package,
+thermals,Wärmefallen,PCB,die (plural)
+thermal spoke,Wärmefallensteg,PCB,der
+skew,Längenunterschied,"PCB, the two traces of a pair",der
+row,Zeile,of a table,context: table; objects in a line = Reihe
+column,Spalte,of a table,die
+line width,Linienbreite,general,"""die""; not Linienstärke"
+frame,Bezugssystem,Partdown,context: Partdown; of a window or sheet = Rahmen
+bus entry,Busabzweig,schematic,der
+Keep This One,Diese Fassung behalten,"button, two copies of a file",
+Weld,Verschweißen,join open edges that meet,"context: form, verb; on a drawing = Schweißnaht"
+outcome,Ergebnis,generative design,das
+teardrop,Teardrop,PCB,context: PCB; the hem = Tropfenform
+Clearance,Spiel,"free room between two parts that fit together: plastic, hardware","context: plastic and hardware; column of the PCB net classes = Abstand"

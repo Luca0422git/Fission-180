@@ -357,7 +357,7 @@ Function ${UN}Fission180FolderFree
   ${Fission180InFolder} $R0
   ${If} $R0 == "connector"
   ${AndIf} $R1 == ""
-    MessageBox MB_OKCANCEL|MB_ICONINFORMATION "Fission 180's AI connector is running: an AI app you connected to Fission 180 (Claude Desktop, Gemini CLI or Claude Code) keeps Fission 180's python.exe open, so its files cannot be replaced.$\r$\n$\r$\nClick OK to stop the connector and go on (the AI app starts it again the next time it opens), or Cancel to stop here.$\r$\n$\r$\nNothing has been changed yet." /SD IDOK IDOK stopconnector
+    MessageBox MB_OKCANCEL|MB_ICONINFORMATION "$(ConnectorRunning)" /SD IDOK IDOK stopconnector
     StrCpy $R0 "stop"
     Goto done
     stopconnector:
@@ -366,9 +366,9 @@ Function ${UN}Fission180FolderFree
     Goto retry
   ${ElseIf} $R0 != ""
     ${If} $R0 == "connector"
-      StrCpy $R0 "python.exe (Fission 180's AI connector: quit Claude Desktop from its icon by the clock, or close Gemini CLI or Claude Code)"
+      StrCpy $R0 "$(ConnectorName)"
     ${EndIf}
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Still running from '$INSTDIR': $R0.$\r$\n$\r$\nClose it (save your work first), then click Retry.$\r$\n$\r$\nNothing has been changed yet: the ${APP_DISPLAY_NAME} you have still works." /SD IDCANCEL IDRETRY retry
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(StillRunning)" /SD IDCANCEL IDRETRY retry
     StrCpy $R0 "stop"
     Goto done
   ${EndIf}
@@ -408,16 +408,16 @@ Function Fission180ReplaceInstDir
   ClearErrors
   Rename "$INSTDIR" "$R1"
   ${If} ${Errors}
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "A file in '$INSTDIR' is still open (an Explorer window or a command prompt in that folder, a program started from it, or a virus scan), so Windows does not let the old ${APP_DISPLAY_NAME} be replaced.$\r$\n$\r$\nClose it, then click Retry.$\r$\n$\r$\nNothing has been changed yet: the ${APP_DISPLAY_NAME} you have still works." /SD IDCANCEL IDRETRY retry
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(FolderInUse)" /SD IDCANCEL IDRETRY retry
     Pop $R1
     Pop $R0
     Abort
   ${EndIf}
-  ${DetailPrintToBoth} "Removing the old version (moved to '$R1')"
+  ${DetailPrintToBoth} "$(RemovingOldVersion)"
   ClearErrors
   RMDir /r "$R1"
   ${If} ${Errors}
-    DetailPrint "Some files of the old version stay in '$R1' (in use); the next update removes them."
+    DetailPrint "$(OldFilesStay)"
   ${EndIf}
   Pop $R1
   Pop $R0
@@ -453,12 +453,12 @@ Function Fission180RemoveSciForge
     ReadRegStr $R3 SHCTX "SOFTWARE\$R1" "" # SciForge's folder
     ${FindProc} $R4 "SciForge.exe"
     ${If} $R4 == "0"
-      MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "SciForge (Fission 180's old name) is still open, so it cannot be removed.$\r$\n$\r$\nClose it, then click OK. Cancel keeps SciForge installed next to Fission 180 (you can uninstall it later in Settings > Apps)." /SD IDCANCEL IDOK sciforge_closed
+      MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(SciForgeRunning)" /SD IDCANCEL IDOK sciforge_closed
       IntOp $R0 $R0 + 1
       ${Continue}
       sciforge_closed:
     ${EndIf}
-    ${DetailPrintToBoth} "Removing SciForge, Fission 180's old name ('$R3'); its settings stay"
+    ${DetailPrintToBoth} "$(RemovingSciForge)"
     ${If} ${FileExists} "$R2"
     ${AndIf} $R3 != ""
       ExecWait '"$R2" /S _?=$R3'

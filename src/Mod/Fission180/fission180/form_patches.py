@@ -29,6 +29,7 @@ import numpy as np
 from . import form_cage as fc
 from . import form_knots
 from . import form_subdiv as fs
+from .i18n import tr
 
 LEVELS = 6  # how often the knots halve towards a star point (at least 4: Smoothing's rows)
 LONGEST = 8  # faces of the cage along a patch at most. The kernel sums volumes and areas over a fixed number
@@ -102,7 +103,7 @@ def fans(quads, held):
             sides.append(now)
         divided = ends[point] >= 2
         if point in held or ends[point] > 2:
-            kind = "held" if divided else "held round"
+            kind = "held" if divided else "held round"  # no-tr
         else:
             kind = "crease" if divided else ("dart" if ends[point] else "smooth")
         fan = Fan(point, sides, kind, ends[point] == 1)
@@ -451,7 +452,7 @@ class Surface:
 
     def __init__(self, cage, levels=LEVELS):
         if not cage.faces:
-            raise fc.FormError("The form has no faces.")
+            raise fc.FormError(tr("The form has no faces."))
         self.cage, self.levels = cage, max(Smoothing.ROWS + 1, int(levels))
         plain = form_knots.plain(cage)
         source, base = plain.source, plain.cage

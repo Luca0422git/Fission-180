@@ -33,6 +33,7 @@ import time
 import zipfile
 
 from . import os_files
+from .i18n import known_text, tfmt, tr
 
 DESIGN_SUFFIX = ".FCStd"
 VERSIONS_SUFFIX = ".versions"  # <Design>.versions/ beside the design (plain store)
@@ -51,9 +52,27 @@ HIDDEN_FOLDERS = {".git", TRASH_FOLDER}
 # design, so the tag names the version); plain copies mark it in index.json.
 MILESTONE_TAG = "fission180-milestone-"
 # Commits that only move or rename a design (the Data Panel's Move, Rename): not versions.
-MOVE_MESSAGE = "[Fission 180] moved"
-AUTO_CLOSE_DESCRIPTION = "Automatic version on close"
-UNRECORDED = "The file as it was found"  # (keep_unrecorded)
+MOVE_MESSAGE = "[Fission 180] moved"  # no-tr (compared in the git log)
+AUTO_CLOSE_DESCRIPTION = tr("Automatic version on close")
+UNRECORDED = tr("The file as it was found")  # (keep_unrecorded)
+# no-tr: begin
+_OUR_WORDS = (  # how the descriptions begin that Fission 180 writes itself (_own_words)
+    "Automatic version on close",
+    "The file as it was found",
+    "Recovered after a crash",
+    "Promoted v",
+    "Copy of ",
+    "Saved as a new design from ",
+    "Saved as a copy of ",
+    "Saved by an AI app",
+)
+# no-tr: end
+
+
+def _own_words(description):
+    """A version's description to be shown: one that Fission 180 wrote has its translation again, a person's own
+    words stay as they are."""
+    return known_text(description) if description.startswith(_OUR_WORDS) else description
 
 
 class StoreError(Exception):
@@ -156,14 +175,14 @@ def finish_save(design, since=None, settle=0.0, now=None):
         # it up: a minute later Python could not rename either) while writing a new file
         # works, as FreeCAD's own temporary file shows: the save is written under the
         # design's name instead, and the temporary file removed when allowed.
-        FINISH["last_error"] = "rename refused (%s); copied instead" % exc
+        FINISH["last_error"] = "rename refused (%s); copied instead" % exc  # no-tr (the log)
         try:
             shutil.copyfile(newest, design)  # (written, never renamed)
         except OSError as exc2:
-            FINISH["last_error"] = "rename refused (%s), copy refused (%s)" % (exc, exc2)
+            FINISH["last_error"] = "rename refused (%s), copy refused (%s)" % (exc, exc2)  # no-tr
             return False
         if not complete_save(design):
-            FINISH["last_error"] += "; the copy is not complete"
+            FINISH["last_error"] += "; the copy is not complete"  # no-tr
             return False
         try:
             os.remove(newest)
@@ -217,7 +236,7 @@ def typed_name(text):
     while text.lower().endswith(DESIGN_SUFFIX.lower()):
         text = text[: -len(DESIGN_SUFFIX)].rstrip()
     if _BAD_CHARS.search(text):
-        raise StoreError('A name cannot hold < > : " / \\ | ? *. Leave them out.')
+        raise StoreError(tr('A name cannot hold < > : " / \\ | ? *. Leave them out.'))
     return clean_name(text)
 
 
@@ -387,7 +406,7 @@ class VersionInfo:
     ):
         self.number = int(number)
         self.time = time_iso or ""
-        self.description = description or ""
+        self.description = _own_words(description or "")
         self.size = int(size or 0)
         self.key = key
         self.backend = backend
@@ -411,7 +430,7 @@ class VersionInfo:
         }
 
     def __repr__(self):
-        return "VersionInfo(%s %s %r)" % (self.label, self.time, self.description)
+        return "VersionInfo(%s %s %r)" % (self.label, self.time, self.description)  # no-tr
 
 
 # -- the plain store: copies in <Design>.versions/ -----------------------------------------
@@ -517,7 +536,7 @@ class PlainStore:
         file on this computer with the same bytes (its SHA-1 `sha1`), read instead of the
         design on a network drive; report(done, total): how far the copy is."""
         if not os.path.isfile(self.design):
-            raise StoreError("The design file %s is not there to be versioned." % self.design)
+            raise StoreError(tr("The design file {file} is not there to be versioned.", file=self.design))
         data = self.read_index()
         entries = data["versions"]
         number = max([e.get("number", 0) for e in entries] + [0]) + 1
@@ -563,7 +582,7 @@ class PlainStore:
                     entry.pop("milestone", None)
                 self._write_index(data)
                 return True
-        raise StoreError("%s was not found in the version list." % info.label)
+        raise StoreError(tr("{version} was not found in the version list.", version=info.label))
 
     def path_of(self, info):
         return os.path.join(self.folder, info.key)
@@ -572,7 +591,7 @@ class PlainStore:
         """Copy version `info` to dest_folder (as "<Name> v3.FCStd" by default); the path."""
         src = self.path_of(info)
         if not os.path.isfile(src):
-            raise StoreError("The copy of %s is missing (%s)." % (info.label, src))
+            raise StoreError(tr("The copy of {version} is missing ({file}).", version=info.label, file=src))
         dest = os.path.join(
             dest_folder, file_name or "%s %s%s" % (self.name, info.label, DESIGN_SUFFIX)
         )
@@ -615,10 +634,10 @@ class PlainStore:
         all) and is recorded as the next version."""
         src = self.path_of(info)
         if not os.path.isfile(src):
-            raise StoreError("The copy of %s is missing (%s)." % (info.label, src))
+            raise StoreError(tr("The copy of {version} is missing ({file}).", version=info.label, file=src))
         self.keep_unrecorded()
         atomic_copy(src, self.design)
-        return self.record(description or "Promoted %s" % info.label)
+        return self.record(description or tr("Promoted {version}", version=info.label))
 
 
 def _user():
@@ -634,7 +653,7 @@ def _run_git(args, cwd, binary=False, stdin_text=None, timeout=None):
     git's own words when it fails. No console window on Windows."""
     git = git_program()
     if not git:
-        raise StoreError("The git program is not installed.")
+        raise StoreError(tr("The git program is not installed."))
     kwargs = {"cwd": cwd, "timeout": timeout or GIT_TIMEOUT}
     if stdin_text is not None:
         kwargs["input"] = stdin_text.encode("utf-8")
@@ -653,12 +672,12 @@ def _run_git(args, cwd, binary=False, stdin_text=None, timeout=None):
             **kwargs,
         )
     except (OSError, subprocess.SubprocessError) as exc:
-        error = StoreError("git could not run: %s" % exc)
+        error = StoreError(tr("git could not run: {error}", error=str(exc)))
         error.timed_out = isinstance(exc, subprocess.TimeoutExpired)
         raise error
     if result.returncode != 0:
         err = result.stderr.decode("utf-8", "replace").strip()
-        raise StoreError("git %s failed: %s" % (args[0], err or "unknown error"))
+        raise StoreError(tr("git {command} failed: {error}", command=args[0], error=err or tr("unknown error")))
     return result.stdout if binary else result.stdout.decode("utf-8", "replace")
 
 
@@ -745,7 +764,7 @@ class GitStore:
         self.name = design_name(self.design)
         self.root = os.path.normpath(root)
         if not inside(self.root, self.design):
-            raise StoreError("%s is not inside the repository %s" % (self.design, self.root))
+            raise StoreError(tr("{file} is not inside the repository {folder}", file=self.design, folder=self.root))
         self.rel = os.path.relpath(self.design, self.root).replace(os.sep, "/")
 
     def _log(self):
@@ -863,7 +882,7 @@ class GitStore:
     ):
         """The design's file committed (source, sha1 and report are the plain store's)."""
         if not os.path.isfile(self.design):
-            raise StoreError("The design file %s is not there to be versioned." % self.design)
+            raise StoreError(tr("The design file {file} is not there to be versioned.", file=self.design))
         # a big design on a slow drive takes git longer (reckoned at 200 KB a second)
         timeout = GIT_TIMEOUT + os.path.getsize(self.design) / 200e3
         drop_stale_lock(self.root)
@@ -890,7 +909,7 @@ class GitStore:
         )
         versions = self.versions()
         if not versions:
-            raise StoreError("git recorded nothing for %s" % self.rel)
+            raise StoreError(tr("git recorded nothing for {file}", file=self.rel))
         newest = versions[-1]
         if milestone:
             self.set_milestone(newest, True)
@@ -931,7 +950,7 @@ class GitStore:
         folder = os.path.dirname(self.design)
         tmp = self.extract(info, folder, ".sf-promote-%s.tmp" % path_key(self.design))
         os_files.replace_file(tmp, self.design)
-        return self.record(description or "Promoted %s" % info.label)
+        return self.record(description or tr("Promoted {version}", version=info.label))
 
 
 def _description_of(message):
@@ -1006,7 +1025,7 @@ def store_for(design_file, project_folder=None, use_git=True, fallback_root=None
     design_file = os.path.abspath(design_file)
     if use_git and project_folder and inside(project_folder, design_file):
         if not git_available():
-            notes.append("git is not installed: versions are kept as copies")
+            notes.append("git is not installed: versions are kept as copies")  # no-tr (the log)
         else:
             try:
                 root = repo_root(project_folder)
@@ -1016,14 +1035,14 @@ def store_for(design_file, project_folder=None, use_git=True, fallback_root=None
                     # share, and then refuses to work in it: this raises with its reason)
                     _run_git(["rev-parse", "--git-dir"], project_folder)
                     root = project_folder
-                    notes.append("made the project folder %s a git repository" % project_folder)
+                    notes.append("made the project folder %s a git repository" % project_folder)  # no-tr
                 return GitStore(design_file, root)
             except StoreError as exc:
-                notes.append("git cannot be used here (%s): versions are kept as copies" % exc)
+                notes.append("git cannot be used here (%s): versions are kept as copies" % exc)  # no-tr
     store = PlainStore(design_file, fallback_root)
     if store.fallback:
         notes.append(
-            "the folder of %s cannot be written: its versions are kept in %s"
+            "the folder of %s cannot be written: its versions are kept in %s"  # no-tr
             % (os.path.basename(design_file), store.folder)
         )
     return store
@@ -1236,13 +1255,13 @@ def _unescape(text):
 
 
 COMPARE_ROWS = [
-    ("bodies", "Bodies"),
-    ("sketches", "Sketches"),
-    ("features", "Features"),
-    ("objects", "Objects in the file"),
-    ("volume", "Total volume (%s^3)"),
-    ("size", "File size"),
-    ("lastModifiedDate", "Last saved"),
+    ("bodies", tr("Bodies")),
+    ("sketches", tr("Sketches")),
+    ("features", tr("Features")),
+    ("objects", tr("Objects in the file")),
+    ("volume", ""),  # (compare: with its unit)
+    ("size", tr("File size")),
+    ("lastModifiedDate", tr("Last saved")),
 ]
 
 
@@ -1258,7 +1277,7 @@ def compare(a, b, unit="mm", per=1.0):
         if key == "size":
             text_a, text_b = human_size(va), human_size(vb)
         elif key == "volume":
-            title = title % unit
+            title = tr("Total volume ({unit}^3)", unit=unit)
             digits = 2 if unit == "mm" else 4
             text_a, text_b = (
                 "%.*f" % (digits, v / per**3) if isinstance(v, (int, float)) else "?"
@@ -1321,7 +1340,7 @@ def list_folder(folder):
 
 def breadcrumbs(project_folder, folder):
     """[(label, path)] from the project folder down to `folder` ("Project" first)."""
-    crumbs = [("Project", os.path.abspath(project_folder))]
+    crumbs = [(tr("Project"), os.path.abspath(project_folder))]
     if not inside(project_folder, folder) or same_path(project_folder, folder):
         return crumbs
     rel = os.path.relpath(os.path.abspath(folder), os.path.abspath(project_folder))
@@ -1334,9 +1353,9 @@ def breadcrumbs(project_folder, folder):
     return crumbs
 
 
-def new_folder(parent, base="New Folder"):
+def new_folder(parent, base="New Folder"):  # no-tr (the name on the disk)
     """Make "New Folder" (or "New Folder 2"...) in parent; the path."""
-    name = unique_name(parent, clean_name(base) or "New Folder")
+    name = unique_name(parent, clean_name(base) or "New Folder")  # no-tr
     path = os.path.join(parent, name)
     os.makedirs(path)
     return path
@@ -1350,21 +1369,21 @@ def rename_design(
     the versions follow the new name."""
     new_name = typed_name(new_name)
     if not new_name:
-        raise StoreError("Give the design a name.")
+        raise StoreError(tr("Give the design a name."))
     folder = os.path.dirname(path)
     long = os_files.too_long(folder, new_name, DESIGN_SUFFIX)
     if long:
         raise StoreError(long)
     target = design_path(folder, new_name)
     if os.path.exists(target) and not same_path(target, path):
-        raise StoreError("A design called %s is already in this folder." % new_name)
+        raise StoreError(tr("A design called {name} is already in this folder.", name=new_name))
     users = referrers(path, search or project_folder)
     _relocate(path, target, project_folder, use_git, fallback_root)
     try:
         _follow(users, path, target)  # the designs that insert or derive it: the new name
     except StoreError as exc:
         _relocate(target, path, project_folder, use_git, fallback_root)
-        raise StoreError("%s Nothing was renamed." % exc)
+        raise StoreError(tr("{error} Nothing was renamed.", error=str(exc)))
     return target
 
 
@@ -1380,7 +1399,7 @@ def _follow(users, old, new):
             xml, n = retarget_xml(read_design_xml(other), here, here, old, new)
             if n:
                 if not os.access(other, os.W_OK):
-                    raise PermissionError("it is read-only")
+                    raise PermissionError(tr("it is read-only"))
                 write_design_xml(other, xml)
                 changed.append(other)
         except Exception as exc:
@@ -1392,8 +1411,8 @@ def _follow(users, old, new):
                 except Exception:
                     pass
             raise StoreError(
-                "%s uses it and could not be changed to find it again (%s)."
-                % (design_name(other), getattr(exc, "strerror", None) or exc)
+                tr("{design} uses it and could not be changed to find it again ({reason}).", design=design_name(other),
+                   reason=getattr(exc, "strerror", None) or str(exc))
             )
     return changed
 
@@ -1643,8 +1662,8 @@ def move_tree(folder, target, search, project_folder=None, use_git=True, fallbac
     folder, target = os.path.abspath(folder), os.path.abspath(target)
     if os.path.exists(target) and not same_path(folder, target):
         raise StoreError(
-            "A folder called %s is already in %s."
-            % (os.path.basename(target), os.path.basename(os.path.dirname(target)))
+            tr("A folder called {name} is already in {folder}.", name=os.path.basename(target),
+               folder=os.path.basename(os.path.dirname(target)))
         )
 
     def there(path):
@@ -1665,12 +1684,11 @@ def move_tree(folder, target, search, project_folder=None, use_git=True, fallbac
             continue
         if not os.access(design, os.W_OK):
             raise StoreError(
-                "%s %s and cannot be changed to find %s again (it is read-only)."
-                % (
-                    design_name(design),
-                    "uses other designs" if goes else "uses a design of %s" % os.path.basename(folder),
-                    "them" if goes else "it",
-                )
+                tr("{design} uses other designs and cannot be changed to find them again (it is read-only).",
+                   design=design_name(design))
+                if goes
+                else tr("{design} uses a design of {folder} and cannot be changed to find it again (it is read-only).",
+                        design=design_name(design), folder=os.path.basename(folder))
             )
         rewrite.append((there(design) if goes else design, xml, before))
         if not goes:
@@ -1687,7 +1705,7 @@ def move_tree(folder, target, search, project_folder=None, use_git=True, fallbac
             return
         a, b = (os.path.relpath(p, root).replace(os.sep, "/") for p in (old, new))
         _run_git(["mv", "--", a, b], root)
-        message = "%s %s to %s" % (MOVE_MESSAGE, a, b)
+        message = "%s %s to %s" % (MOVE_MESSAGE, a, b)  # no-tr
         _run_git(_identity_args() + ["commit", "-q", "-m", message, "--only", "--", a, b], root)
 
     try:
@@ -1709,8 +1727,8 @@ def move_tree(folder, target, search, project_folder=None, use_git=True, fallbac
                 pass
         go(target, folder)
         raise StoreError(
-            "%s uses other designs and could not be changed to find them again (%s). Nothing was "
-            "moved." % (design_name(path), getattr(exc, "strerror", None) or exc)
+            tr("{design} uses other designs and could not be changed to find them again ({reason}). Nothing was "
+               "moved.", design=design_name(path), reason=getattr(exc, "strerror", None) or str(exc))
         )
     for design in moved:
         _kept_elsewhere_follow(design, there(design), fallback_root)
@@ -1734,7 +1752,7 @@ def _relocate(path, target, project_folder, use_git, fallback_root):
                 "commit",
                 "-q",
                 "-m",
-                "%s %s to %s" % (MOVE_MESSAGE, rel_old, rel_new),
+                "%s %s to %s" % (MOVE_MESSAGE, rel_old, rel_new),  # no-tr
                 "--only",
                 "--",
                 rel_old,
@@ -1762,14 +1780,14 @@ def move_design(
     path = os.path.abspath(path)
     dest_folder = os.path.abspath(dest_folder)
     if not os.path.isfile(path):
-        raise StoreError("The design %s is not there." % path)
+        raise StoreError(tr("The design {file} is not there.", file=path))
     if same_path(os.path.dirname(path), dest_folder):
-        raise StoreError("%s is in that folder already." % design_name(path))
+        raise StoreError(tr("{design} is in that folder already.", design=design_name(path)))
     target = os.path.join(dest_folder, os.path.basename(path))
     if os.path.exists(target):
         raise StoreError(
-            "A design called %s is already in %s."
-            % (design_name(path), os.path.basename(dest_folder))
+            tr("A design called {design} is already in {folder}.", design=design_name(path),
+               folder=os.path.basename(dest_folder))
         )
     users = referrers(path, search or project_folder)
     _relocate(path, target, project_folder, use_git, fallback_root)
@@ -1783,7 +1801,7 @@ def move_design(
             raise
     except StoreError as exc:
         _relocate(target, path, project_folder, use_git, fallback_root)
-        raise StoreError("%s Nothing was moved." % exc)
+        raise StoreError(tr("{error} Nothing was moved.", error=str(exc)))
     return target, updated
 
 
@@ -1799,8 +1817,8 @@ def _keep_links(design, old, new):
             write_design_xml(design, xml)
         except Exception as exc:
             raise StoreError(
-                "The links of %s to other designs could not be kept (%s)."
-                % (design_name(design), getattr(exc, "strerror", None) or exc)
+                tr("The links of {design} to other designs could not be kept ({reason}).", design=design_name(design),
+                   reason=getattr(exc, "strerror", None) or str(exc))
             )
 
 
@@ -1811,7 +1829,7 @@ def copy_design(path, dest_folder):
     path = os.path.abspath(path)
     dest_folder = os.path.abspath(dest_folder)
     if not os.path.isfile(path):
-        raise StoreError("The design %s is not there." % path)
+        raise StoreError(tr("The design {file} is not there.", file=path))
     name = unique_name(dest_folder, design_name(path), DESIGN_SUFFIX)
     target = os.path.join(dest_folder, name + DESIGN_SUFFIX)
     atomic_copy(path, target)
@@ -1826,7 +1844,7 @@ def copy_design(path, dest_folder):
 def project_folders(project_folder):
     """[(label, path)] of the project folder and every folder in it, for the Move / Copy
     dialog: "Project", "Project / Robots", "Project / Robots / Arm"..."""
-    found = [("Project", os.path.abspath(project_folder))]
+    found = [(tr("Project"), os.path.abspath(project_folder))]
     for root, dirs, _files in os.walk(project_folder):
         dirs[:] = sorted(
             (
@@ -1841,7 +1859,7 @@ def project_folders(project_folder):
         for d in dirs:
             full = os.path.join(root, d)
             rel = os.path.relpath(full, project_folder).replace(os.sep, " / ")
-            found.append(("Project / " + rel, full))
+            found.append((tfmt("{project} / {folder}", project=tr("Project"), folder=rel), full))
     return found[:1] + sorted(found[1:], key=lambda row: row[0].lower())
 
 

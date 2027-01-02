@@ -36,6 +36,7 @@ from . import kernel_offset
 from . import merge_faces
 
 from . import sheetmetal_core as sm_core, sheetmetal_pockets as pockets
+from .i18n import tr, trn
 
 LIN_TOL = 1e-4  # mm
 COS_TANGENT = 1.0 - 1e-6
@@ -52,7 +53,7 @@ def face_index(name):
     """'Face7' -> 6."""
     name = str(name)
     if not name.startswith("Face"):
-        raise UnfoldError("%s is not a face" % name)
+        raise UnfoldError(tr("{name} is not a face", name=name))
     return int(name[4:]) - 1
 
 
@@ -128,11 +129,11 @@ def thickness_at(solid, face, point=None):
     try:
         cut = solid.section(ray)
     except Exception as exc:
-        raise UnfoldError("the thickness could not be measured: %s" % exc)
+        raise UnfoldError(tr("the thickness could not be measured: {error}", error=str(exc)))
     found = [(v.Point - p).Length for v in cut.Vertexes]
     found = [d for d in found if d > 10 * LIN_TOL]
     if not found:
-        raise UnfoldError("the thickness could not be measured at that face")
+        raise UnfoldError(tr("the thickness could not be measured at that face"))
     return min(found)
 
 
@@ -409,7 +410,7 @@ def develop_face(fmap):
     inner = [_map_wire(w, fn) for w in closed if not w.isSame(border)]
     face = Part.makeFace([outer] + inner, "Part::FaceMakerBullseye")
     if face.isNull() or face.Area < 1e-9:
-        raise UnfoldError("the bend at Face%d could not be developed" % (fmap.index + 1))
+        raise UnfoldError(tr("the bend at Face{number} could not be developed", number=fmap.index + 1))
     return face
 
 
@@ -437,7 +438,7 @@ def _bend_slab_folded(fmap, thickness):
             return slab
     except Exception:
         pass
-    raise UnfoldError("the bend at Face%d could not be kept folded" % (fmap.index + 1))
+    raise UnfoldError(tr("the bend at Face{number} could not be kept folded", number=fmap.index + 1))
 
 
 # -- the unfolder -----------------------------------------------------------------------------
@@ -514,33 +515,36 @@ def unfold(
     material, so that it folds back into the part (sheetmetal_foldback). Returns a Result.
     Raises UnfoldError with the reason."""
     if shape is None or shape.isNull():
-        raise UnfoldError("there is no solid to unfold")
+        raise UnfoldError(tr("there is no solid to unfold"))
     solids = shape.Solids
     if len(solids) != 1:
         if solids:
             raise UnfoldError(
-                "the body is in %d separate pieces (a cut left loose ones, like the middle of a "
-                "letter O): join them or remove the loose ones first" % len(solids)
+                trn(
+                    "the body is in {n} separate piece (a cut left loose ones, like the middle of a letter O): join them or remove the loose ones first",
+                    "the body is in {n} separate pieces (a cut left loose ones, like the middle of a letter O): join them or remove the loose ones first",
+                    len(solids),
+                )
             )
-        raise UnfoldError("the body must be one solid (it has none)")
+        raise UnfoldError(tr("the body must be one solid (it has none)"))
     solid = solids[0]
     index = face_index(face_name)
     if index >= len(shape.Faces):
-        raise UnfoldError("%s does not exist any more" % face_name)
+        raise UnfoldError(tr("{face} does not exist any more", face=face_name))
     # face indices of shape and of its single solid are the same for a one-solid shape
     faces = solid.Faces
     start = faces[index]
     if not is_planar(start):
         raise UnfoldError(
-            "the stationary face must be a flat face of a wall (a top or bottom face)"
+            tr("the stationary face must be a flat face of a wall (a top or bottom face)")
         )
     T = thickness if thickness else sheet_thickness(solid, start)
     if T <= LIN_TOL:
-        raise UnfoldError("the sheet has no thickness at that face")
+        raise UnfoldError(tr("the sheet has no thickness at that face"))
     # a top/bottom face is wider than the thickness; an edge face is as wide as it
     if start.Area / max(e.Length for e in start.Edges) <= T * 1.01:
         raise UnfoldError(
-            "that is an edge face of the sheet: pick a wide top or bottom face of a wall"
+            tr("that is an edge face of the sheet: pick a wide top or bottom face of a wall")
         )
     k = float(k_factor)
     result = Result()
@@ -604,7 +608,7 @@ def unfold(
             )
         except Exception as exc:
             raise UnfoldError(
-                "the pockets in Face%d could not be read (%s)" % (fmap.index + 1, exc)
+                tr("the pockets in Face{number} could not be read ({error})", number=fmap.index + 1, error=str(exc))
             )
     if check and sharp:
         _check_fill_sharp(solid, order, T)
@@ -620,8 +624,8 @@ def unfold(
             raise
         except Exception as exc:  # an OpenCASCADE failure: said as a reason, never raw
             raise UnfoldError(
-                "Face%d could not be laid flat (%s): the faces next to it may be cut in a way "
-                "the unfolder cannot follow" % (fmap.index + 1, exc)
+                tr("Face{number} could not be laid flat ({error}): the faces next to it may be cut in a way "
+                "the unfolder cannot follow", number=fmap.index + 1, error=str(exc))
             )
     result.slabs = slabs
     if square and not sharp:
@@ -631,7 +635,7 @@ def unfold(
             slabs = sheetmetal_foldback.square_ends(solid, faces, adj, result, T)
             result.slabs = slabs
         except Exception as exc:
-            result.clash = sheetmetal_foldback.UNSURE % exc
+            result.clash = sheetmetal_foldback.unsure(exc)
     shapes = [s for _m, s in slabs]
     # a sharp fold's bend allowance: the strip between its two walls laid flat
     shapes.extend(line.strip for line in sharp if line.strip is not None)
@@ -641,7 +645,7 @@ def unfold(
         try:
             fused = shapes[0].fuse(shapes[1:])
         except Exception as exc:
-            raise UnfoldError("the laid-flat pieces could not be joined (%s)" % exc)
+            raise UnfoldError(tr("the laid-flat pieces could not be joined ({error})", error=str(exc)))
     try:
         fused = merge_faces.refined(fused)
     except Exception:
@@ -654,11 +658,11 @@ def unfold(
         total = max(fused.Volume, total - sum(line.overlap for line in sharp))
     if check and fused.Volume < total - max(1e-3, total * 1e-4):
         raise UnfoldError(
-            "the flat shape overlaps itself (%.3f mm3 counted twice): add a Rip or "
-            "change the stationary face" % (total - fused.Volume)
+            tr("the flat shape overlaps itself ({volume} mm3 counted twice): add a Rip or "
+            "change the stationary face", volume="%.3f" % ((total - fused.Volume)))
         )
     if len(fused.Solids) != 1:
-        raise UnfoldError("the unfolded shape falls apart into %d pieces" % len(fused.Solids))
+        raise UnfoldError(tr("the unfolded shape falls apart into {count} pieces", count=len(fused.Solids)))
     result.shape = fused.Solids[0]
     if not sharp:
         result.shape = _cut_apart(result.shape, slabs, joined, T)
@@ -774,8 +778,8 @@ def _check_sharp_loop(existing, fmap, edge, T):
     mid = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
     if (existing.map_point(mid) - fmap.map_point(mid)).Length > max(1e-3, T * 1e-3):
         raise UnfoldError(
-            "the sheet closes on itself (a closed loop, like a tube or a box): add a Rip "
-            "to open it, then unfold"
+            tr("the sheet closes on itself (a closed loop, like a tube or a box): add a Rip "
+            "to open it, then unfold")
         )
 
 
@@ -799,8 +803,8 @@ def _check_fill_sharp(solid, maps, T):
     # (a lofted flange's facets are only about T thick: a looser check than _check_fill's)
     if abs(mean - want) > max(1e-2, want * 0.05):
         raise UnfoldError(
-            "the body is not one sheet of even thickness %.3f mm (the walls found from that "
-            "face hold %.1f of its %.1f mm3)" % (T, mean, want)
+            tr("the body is not one sheet of even thickness {thickness} mm (the walls found from that "
+            "face hold {found} of its {volume} mm3)", thickness="%.3f" % T, found="%.1f" % mean, volume="%.1f" % want)
         )
 
 
@@ -812,8 +816,8 @@ def _new_map(index, face, parent, edge, T, k, all_bends, picks):
         return fmap
     if not is_cylinder(face):
         raise UnfoldError(
-            "face %d is curved in two directions (not a bend): sheet metal is made of flat "
-            "walls and round bends only" % (index + 1)
+            tr("face {number} is curved in two directions (not a bend): sheet metal is made of flat "
+            "walls and round bends only", number=index + 1)
         )
     cyl = face.Surface
     axis = App.Vector(cyl.Axis).normalize()
@@ -825,7 +829,7 @@ def _new_map(index, face, parent, edge, T, k, all_bends, picks):
     mid = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
     rho0 = _radial(mid, center, axis)
     if rho0.Length < 1e-9:
-        raise UnfoldError("the bend at Face%d has no radius" % (index + 1))
+        raise UnfoldError(tr("the bend at Face{number} has no radius", number=index + 1))
     fmap.rho0 = App.Vector(rho0).normalize()
     n = normal_at(face, mid)
     fmap.concave = n.dot(fmap.rho0) < 0  # normal toward the axis: the inside of the bend
@@ -833,9 +837,9 @@ def _new_map(index, face, parent, edge, T, k, all_bends, picks):
     fmap.inner_radius = fmap.radius if fmap.concave else fmap.radius - T
     if fmap.inner_radius < -LIN_TOL:
         raise UnfoldError(
-            "Face%d is a round of radius %.3f mm on a sheet %.3f mm thick: a rounded edge of "
+            tr("Face{number} is a round of radius {radius} mm on a sheet {thickness} mm thick: a rounded edge of "
             "the sheet, or a bend too tight for it. Take the rounding off, or give the outside "
-            "of the bend its inside radius + the thickness" % (index + 1, fmap.radius, T)
+            "of the bend its inside radius + the thickness", number=index + 1, radius="%.3f" % fmap.radius, thickness="%.3f" % T)
         )
     fmap.inner_radius = max(0.0, fmap.inner_radius)
     fmap.rn = fmap.inner_radius + k * T
@@ -847,9 +851,9 @@ def _new_map(index, face, parent, edge, T, k, all_bends, picks):
     if all_bends or _bend_matches(fmap, picks):
         if fmap.rn <= LIN_TOL:
             raise UnfoldError(
-                "the bend at Face%d has no length laid flat, because its bend radius and the "
+                tr("the bend at Face{number} has no length laid flat, because its bend radius and the "
                 "K factor are both 0: give the sheet metal rule a K factor above 0 (0.44 is "
-                "usual)" % (index + 1)
+                "usual)", number=index + 1)
             )
         fmap.parent = rigid
     else:
@@ -868,8 +872,8 @@ def _check_loop(cur, other, edge, T):
     b = other.map_point(mid)
     if (a - b).Length > max(1e-3, T * 1e-3):
         raise UnfoldError(
-            "the sheet closes on itself (a closed loop, like a tube or a box): add a Rip "
-            "to open it, then unfold"
+            tr("the sheet closes on itself (a closed loop, like a tube or a box): add a Rip "
+            "to open it, then unfold")
         )
 
 
@@ -961,9 +965,8 @@ def _check_fill(solid, maps, T):
     for m in maps:
         if m.pockets is not None and m.pockets.standing:
             raise UnfoldError(
-                "something stands on the sheet at Face%d (a boss, a rib): a sheet has the "
-                "same thickness everywhere. Suppress that step, or make it a body of its own"
-                % (m.index + 1)
+                tr("something stands on the sheet at Face{number} (a boss, a rib): a sheet has the "
+                "same thickness everywhere. Suppress that step, or make it a body of its own", number=m.index + 1)
             )
     carried = [m.pockets for m in maps if m.pockets is not None]
     # (the sheet as if its pockets were not there)
@@ -985,18 +988,18 @@ def _check_fill(solid, maps, T):
         other = _other_thickness(solid, maps, T)
         if other:
             raise UnfoldError(
-                "the body is not one sheet of even thickness: the wall at %s is %.3f mm thick, "
-                "the picked one %.3f mm" % (other[0], other[1], T)
+                tr("the body is not one sheet of even thickness: the wall at {face} is {thickness} mm thick, "
+                "the picked one {picked} mm", face=other[0], thickness="%.3f" % other[1], picked="%.3f" % T)
             )
         sharp = _sharp_corner(solid, maps, T)
         if sharp:
             raise UnfoldError(
-                "edge %s is a sharp corner between two walls, not a bend: fillet it (inside "
-                "with the bend radius, outside with radius + thickness) or Rip it" % sharp
+                tr("edge {edge} is a sharp corner between two walls, not a bend: fillet it (inside "
+                "with the bend radius, outside with radius + thickness) or Rip it", edge=sharp)
             )
         raise UnfoldError(
-            "the body is not one sheet of even thickness %.3f mm (the walls and bends found "
-            "from that face hold %.2f of its %.2f mm3)" % (T, have, want)
+            tr("the body is not one sheet of even thickness {thickness} mm (the walls and bends found "
+            "from that face hold {found} of its {volume} mm3)", thickness="%.3f" % T, found="%.2f" % have, volume="%.2f" % want)
         )
 
 
@@ -1115,7 +1118,7 @@ def _bend_lines(fmap, T):
 # -- flat pattern frame -------------------------------------------------------------------------
 def bends_text(count):
     """"1 bend", "3 bends", "no bends"."""
-    return "%s bend%s" % (count or "no", "" if count == 1 else "s")
+    return trn("{n} bend", "{n} bends", count) if count else tr("no bends")
 
 
 def longest_fold(bends):
@@ -1215,7 +1218,7 @@ def refold(folded, result, flat_after, gap=0.02):
             # the cut tools reach into the part but nothing was taken: a failed boolean,
             # never a silent no-op
             raise UnfoldError(
-                "the cut could not be folded back onto the part (the boolean failed)"
+                tr("the cut could not be folded back onto the part (the boolean failed)")
             )
     adds = []
     if added.Volume > 1e-6:
@@ -1225,8 +1228,8 @@ def refold(folded, result, flat_after, gap=0.02):
                 continue
             if fmap.kind == "bend":
                 raise UnfoldError(
-                    "material added across the bend at Face%d in the unfolded state cannot be "
-                    "folded back: add it after the Refold" % (fmap.index + 1)
+                    tr("material added across the bend at Face{number} in the unfolded state cannot be "
+                    "folded back: add it after the Refold", number=fmap.index + 1)
                 )
             back = part.copy()
             back.transformShape(fmap.rigid.inverse())
@@ -1312,12 +1315,11 @@ def _fold_piece(fmap, piece, T, gap):
             tool = _boolean_ready(_fold_polygon(fmap, wire, base, lo_r, hi_r))
         except Exception as exc:
             raise UnfoldError(
-                "the cut across the bend at Face%d could not be folded: %s" % (fmap.index + 1, exc)
+                tr("the cut across the bend at Face{number} could not be folded: {error}", number=fmap.index + 1, error=str(exc))
             )
         if tool is None:
             raise UnfoldError(
-                "the cut across the bend at Face%d could not be folded into a clean solid"
-                % (fmap.index + 1)
+                tr("the cut across the bend at Face{number} could not be folded into a clean solid", number=fmap.index + 1)
             )
         tools.append(tool)
     return tools
@@ -1399,7 +1401,7 @@ def _fold_wire(fmap, wire, base, lo_r, hi_r):
 
     tool = solid_of(shell)
     if not tool.isValid() or tool.Volume < 1e-9:
-        raise UnfoldError("ruled tool not valid")
+        raise UnfoldError("ruled tool not valid")  # no-tr
     return tool
 
 
@@ -1410,7 +1412,7 @@ def _fold_polygon(fmap, wire, base, lo_r, hi_r):
     if len(pts) > 1 and (pts[0] - pts[-1]).Length < 1e-7:
         pts = pts[:-1]
     if len(pts) < 3:
-        raise UnfoldError("the cut's outline is too small")
+        raise UnfoldError(tr("the cut's outline is too small"))
     rings = []
     for radius in (lo_r, hi_r):
         fn = _to_radius(fmap, base, radius)

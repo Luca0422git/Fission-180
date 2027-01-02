@@ -9,6 +9,7 @@ import os
 import FreeCAD as App
 
 from ... import warn
+from ...i18n import tr
 from .. import bridge_core, executor, where_words
 from ..executor import UserError, _broken, broke_text, json_result, summary
 from . import action
@@ -465,7 +466,7 @@ def export_losses(doc, objects, fmt, file_name, **options):
 
         entries = export_report.safe_losses(doc, objects, fmt, **options)
         several = str(file_name).endswith(" files")
-        lead = "Not kept in these files:" if several else "Not kept in this file:"
+        lead = tr("Not kept in these files:") if several else tr("Not kept in this file:")
         export_report_ui.report_export(file_name, entries, lead=lead)
         return report_lines(lead, entries)
     except Exception as exc:

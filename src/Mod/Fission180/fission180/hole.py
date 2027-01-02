@@ -35,6 +35,7 @@ import FreeCAD as App
 
 from . import flat_faces, hole_tables, shape_checks, sketch_upright, stood
 from . import thread_tables as tables
+from .i18n import tr
 
 TYPE = "PartDesign::Hole"
 SKETCH_TYPE = "Sketcher::SketchObject"
@@ -237,7 +238,7 @@ def display_name(hole):
 
 
 def helper_label(hole):
-    return "%s Sketch" % display_name(hole)
+    return "%s Sketch" % display_name(hole)  # no-tr (a name in the design)
 
 
 def sync_label(hole):
@@ -397,7 +398,7 @@ def _origin_plane(body, role="XY_Plane"):
     for feature in body.Origin.OriginFeatures:
         if (getattr(feature, "Role", "") or feature.Name).startswith(role):
             return feature
-    raise HoleError("The body has no %s." % role)
+    raise HoleError("The body has no %s." % role)  # no-tr (never seen)
 
 
 def _history(feature):
@@ -593,7 +594,7 @@ def point_line_distance(p, line):
 def check_reference(sketch, edge_ref):
     """None if the edge can be a reference for the hole, else why not."""
     if _line_xy(sketch, edge_ref) is None:
-        return "Pick a straight edge that does not stand straight up from the face."
+        return tr("Pick a straight edge that does not stand straight up from the face.")
     return None
 
 
@@ -621,7 +622,7 @@ def _centre_xy(sketch, edge_ref):
 def check_concentric(sketch, edge_ref):
     """None if the hole can be concentric with this round edge, else why not."""
     if _centre_xy(sketch, edge_ref) is None:
-        return "Pick a round edge that runs level with the face the hole is on."
+        return tr("Pick a round edge that runs level with the face the hole is on.")
     return None
 
 
@@ -714,9 +715,9 @@ def on_flat_face(hole):
 
 
 FREEFORM_NOTE = (
-    "\u26a0 Freeform face (a loft, sweep or patch): the hole is placed square to the face once "
+    tr("\u26a0 Freeform face (a loft, sweep or patch): the hole is placed square to the face once "
     "and does not follow the face when earlier steps change it. Holes on such shapes are a "
-    "known limitation."
+    "known limitation.")
 )
 
 
@@ -762,13 +763,13 @@ def set_position(hole, base, face_name, point, refs=None, centre=None):
     the hole's (x, y) in its sketch after the references moved it."""
     sketch = helper_sketch(hole)
     if sketch is None:
-        raise HoleError("This hole is placed from a sketch; edit that sketch to move it.")
+        raise HoleError(tr("This hole is placed from a sketch; edit that sketch to move it."))
     body = owner_body(hole)
     try:
         face = base.Shape.getElement(face_name)
         point = snap_to_face(face, point)
     except Exception:
-        raise HoleError("That face is gone. Click a face of the part.")
+        raise HoleError(tr("That face is gone. Click a face of the part."))
     current = sketch.AttachmentSupport
     if flat_faces.flat(face):
         src, src_name = earliest_face(base, face_name, point)
@@ -838,7 +839,7 @@ def set_reference_distance(hole, index, distance):
     for i, c in enumerate(sketch.Constraints):
         if c.Name == name:
             if distance <= 0:
-                raise HoleError("A reference distance must be more than 0.")
+                raise HoleError(tr("A reference distance must be more than 0."))
             sketch.setDatum(i, App.Units.Quantity("%r mm" % float(distance)))
             sketch.solve()
             sketch.recompute()
@@ -910,8 +911,8 @@ def set_position_formulas(hole, formulas):
                 sketch.delConstraint(index)
                 sketch.solve()
                 raise HoleError(
-                    "The hole's place is set by its distances from the edges: put the formula "
-                    "in one of those boxes."
+                    tr("The hole's place is set by its distances from the edges: put the formula "
+                    "in one of those boxes.")
                 )
         sketch.setExpression("Constraints.%s" % name, parameters_core.to_freecad(text, names))
     sketch.solve()
@@ -949,7 +950,7 @@ def _new_hole(body, name):
 
 def _check_base(base):
     if base is None or base.Shape.isNull() or not base.Shape.Solids:
-        raise HoleError("A hole needs a solid. Extrude a sketch first.")
+        raise HoleError(tr("A hole needs a solid. Extrude a sketch first."))
 
 
 def make_single(body, base, face_name, point, options=None, name="Hole", refs=None, centre=None):
@@ -1069,7 +1070,7 @@ def make_from_sketch(body, sketch, subs, options=None, name="Hole"):
     base = body.Tip
     _check_base(base)
     if not (subs or sketch_targets(sketch)):
-        raise HoleError("That sketch has no points or circles to drill at.")
+        raise HoleError(tr("That sketch has no points or circles to drill at."))
     hole = _new_hole(body, name)
     hole.Profile = (sketch, list(subs or []))
     body.Tip = hole
@@ -1215,7 +1216,7 @@ def depth_to(hole, ref):
     """The depth that takes the first hole to the face or plane `ref` = (obj, sub)."""
     found = centres(hole)
     if not found:
-        raise HoleError("Place the hole first.")
+        raise HoleError(tr("Place the hole first."))
     point, direction = found[0]
     return depth_along(point, direction, ref)
 
@@ -1227,7 +1228,7 @@ def depth_along(point, direction, ref):
 
     obj, sub = ref
     if obj is None:
-        raise HoleError("The face the hole goes to is gone. Pick it again.")
+        raise HoleError(tr("The face the hole goes to is gone. Pick it again."))
     if obj.TypeId in PLANE_TYPES:
         # Origin and construction planes: an infinite plane through their placement.
         place = stood.place_of(obj)
@@ -1235,7 +1236,7 @@ def depth_along(point, direction, ref):
     try:
         face = obj.Shape.getElement(sub)
     except Exception:
-        raise HoleError("That face no longer exists. Pick the face again.")
+        raise HoleError(tr("That face no longer exists. Pick the face again."))
     face = face.copy()
     base_place = body_placement(obj)
     if not base_place.isIdentity():
@@ -1252,20 +1253,20 @@ def depth_along(point, direction, ref):
             if (v.Point - point).dot(direction) > TOL
         ]
         if not hits:
-            raise HoleError("The hole does not reach that face. Pick another face.")
+            raise HoleError(tr("The hole does not reach that face. Pick another face."))
         t = min(hits)
     if t <= TOL:
-        raise HoleError("That face is not ahead of the hole. Pick a face the hole runs into.")
+        raise HoleError(tr("That face is not ahead of the hole. Pick a face the hole runs into."))
     return t
 
 
 def _plane_distance(point, direction, origin, normal):
     denom = direction.dot(normal)
     if abs(denom) < 1e-9:
-        raise HoleError("The hole runs parallel to that face and never reaches it.")
+        raise HoleError(tr("The hole runs parallel to that face and never reaches it."))
     t = (origin - point).dot(normal) / denom
     if t <= TOL:
-        raise HoleError("That face is not ahead of the hole. Pick a face the hole runs into.")
+        raise HoleError(tr("That face is not ahead of the hole. Pick a face the hole runs into."))
     return t
 
 
@@ -1292,11 +1293,13 @@ class HoleToDistance:
             if name not in obj.PropertiesList:
                 obj.addProperty(kind, name, "Hole To", doc)
 
+        # no-tr: begin (what FreeCAD keeps with the property)
         add("App::PropertyLink", "Sketch", "The sketch the hole is drilled from")
         add("App::PropertyStringList", "Spots", "Its points/circles drilled at (none: all)")
         add("App::PropertyBool", "Reversed", "The hole drills the other way (Flip)")
         add("App::PropertyLinkSubGlobal", "Target", "The face or plane the hole goes to")
         add("App::PropertyDistance", "Distance", "The depth to the target (worked out)")
+        # no-tr: end
         try:
             obj.setPropertyStatus("Distance", "Output")
         except Exception:
@@ -1311,13 +1314,13 @@ class HoleToDistance:
 
         sketch = obj.Sketch
         if sketch is None:
-            raise HoleError("The hole's sketch is gone.")
+            raise HoleError(tr("The hole's sketch is gone."))
         found = spots(sketch, list(obj.Spots), obj.Reversed, owner_body(obj))
         if not found:
-            raise HoleError("The hole has no point to start from.")
+            raise HoleError(tr("The hole has no point to start from."))
         target = obj.Target
         if not target or target[0] is None:
-            raise HoleError("The face the hole goes to is gone. Edit the hole and pick it again.")
+            raise HoleError(tr("The face the hole goes to is gone. Edit the hole and pick it again."))
         subs = [s for s in (target[1] or []) if s]
         point, direction = found[0]
         depth = depth_along(point, direction, (target[0], subs[0] if subs else ""))
@@ -1394,7 +1397,7 @@ def _follow_to(hole, ref):
         or [s for s in current[1] if s] != ([sub] if sub else [])
     ):
         helper.Target = (obj, [sub] if sub else [])
-    label = "%s To" % display_name(hole)
+    label = "%s To" % display_name(hole)  # no-tr
     if helper.Label != label:
         helper.Label = label
     _hide(helper)
@@ -1447,12 +1450,14 @@ class HoleOnFace:
             if name not in obj.PropertiesList:
                 obj.addProperty(kind, name, "Hole On Face", doc)
 
+        # no-tr: begin (what FreeCAD keeps with the property)
         add("App::PropertyLinkSub", "Face", "The curved face the hole sits on")
         add("App::PropertyFloat", "U", "Surface parameter u of the spot")
         add("App::PropertyFloat", "V", "Surface parameter v of the spot")
         add("App::PropertyString", "Kind", "The face's surface type")
         add("App::PropertyVector", "Last", "Where the spot was last (body coordinates)")
         add("App::PropertyPlacement", "Spot", "The hole's start: on the face, square to it")
+        # no-tr: end
         try:
             obj.setPropertyStatus("Spot", "Output")
             obj.setPropertyStatus("Last", "Output")
@@ -1467,7 +1472,7 @@ class HoleOnFace:
 
         link = obj.Face
         if not link or link[0] is None:
-            raise HoleError("The face the hole sits on is gone. Edit the hole and click a face.")
+            raise HoleError(tr("The face the hole sits on is gone. Edit the hole and click a face."))
         base = link[0]
         name = (list(link[1]) or [""])[0]
         face = None
@@ -1479,7 +1484,7 @@ class HoleOnFace:
             face, name = _refind_curved(base.Shape, obj.Kind, obj.Last)
             if face is None:
                 raise HoleError(
-                    "The curved face the hole sits on is gone. Edit the hole and click a face."
+                    tr("The curved face the hole sits on is gone. Edit the hole and click a face.")
                 )
             obj.Face = (base, [name])  # stop FreeCAD reporting the lost name every time
         point = App.Vector(face.Surface.value(obj.U, obj.V))
@@ -1599,7 +1604,7 @@ def designation_of(options):
         sizes = tables.designations(options["standard"], options["size"])
         d = sizes[0] if sizes else None
     if d is None:
-        raise HoleError("Unknown thread size %s." % options["designation"])
+        raise HoleError(tr("Unknown thread size {size}.", size=options["designation"]))
     return d
 
 
@@ -1610,7 +1615,7 @@ def taper_of(options):
         sizes = hole_tables.taper_sizes(options["taper_kind"])
         found = hole_tables.taper_thread(options["taper_kind"], sizes[0]) if sizes else None
     if found is None:
-        raise HoleError("Unknown pipe thread %s." % options["taper_size"])
+        raise HoleError(tr("Unknown pipe thread {size}.", size=options["taper_size"]))
     return found
 
 
@@ -1745,7 +1750,7 @@ def _apply(hole, options, resting):
         ("drill_point", DRILL_POINTS),
     ):
         if o[key] not in allowed:
-            raise HoleError("%s must be one of %s" % (key, ", ".join(allowed)))
+            raise HoleError("%s must be one of %s" % (key, ", ".join(allowed)))  # no-tr (a mistake in our code)
     tap = o["tap_type"]
     pitch = 0.0
     taper = None
@@ -1768,7 +1773,7 @@ def _apply(hole, options, resting):
         if hole.Threaded:
             hole.Threaded = False
         if o["diameter"] <= 0:
-            raise HoleError("The diameter must be more than 0.")
+            raise HoleError(tr("The diameter must be more than 0."))
         _set(hole, "Diameter", o["diameter"])
     else:
         d = designation_of(o)
@@ -1802,13 +1807,13 @@ def _apply(hole, options, resting):
     else:
         if o["extent"] == "to":
             if not o.get("to"):
-                raise HoleError("Pick the face or plane the hole goes to.")
+                raise HoleError(tr("Pick the face or plane the hole goes to."))
             depth = depth_to(hole, o["to"])
             o["depth"] = depth
         else:
             depth = float(o["depth"])
         if depth <= 0:
-            raise HoleError("The depth must be more than 0.")
+            raise HoleError(tr("The depth must be more than 0."))
         _set(hole, "DepthType", "Dimension")
         _set(hole, "Depth", depth)
         if o["extent"] == "to":
@@ -1818,11 +1823,11 @@ def _apply(hole, options, resting):
     _set(hole, "DrillPoint", "Angled" if o["drill_point"] == "angle" else "Flat")
     if o["drill_point"] == "angle":
         if not 0 < o["drill_angle"] < 180:
-            raise HoleError("The drill point angle must be between 0 and 180 degrees.")
+            raise HoleError(tr("The drill point angle must be between 0 and 180 degrees."))
         _set(hole, "DrillPointAngle", o["drill_angle"])
     if tap == "tapped":
         if o["full_tap"] and not (o["extent"] == "all" and o["modeled"]):
-            _set(hole, "ThreadDepthType", "Hole Depth")
+            _set(hole, "ThreadDepthType", "Hole Depth")  # no-tr
         else:
             if o["full_tap"]:
                 # A through hole: a modeled thread as long as the part is thick, not as long
@@ -1833,7 +1838,7 @@ def _apply(hole, options, resting):
             else:
                 length = float(o["tap_depth"])
                 if length <= 0:
-                    raise HoleError("The tap depth must be more than 0.")
+                    raise HoleError(tr("The tap depth must be more than 0."))
             _set(hole, "ThreadDepthType", "Dimension")
             _set(hole, "ThreadDepth", length)
     elif taper is not None and o["modeled"]:
@@ -1841,7 +1846,7 @@ def _apply(hole, options, resting):
             _set(hole, "ThreadDepthType", "Dimension")
             _set(hole, "ThreadDepth", min(through_length(hole) + pitch, hole.Depth.Value))
         else:
-            _set(hole, "ThreadDepthType", "Hole Depth")
+            _set(hole, "ThreadDepthType", "Hole Depth")  # no-tr
     if taper is not None:
         _set(hole, "Diameter", taper.minor)
     kind = o["hole_type"]
@@ -1929,8 +1934,8 @@ def _through_taper(hole, taper):
     most = 0.95 * taper.minor / 2.0 / math.tan(math.radians(hole_tables.TAPER_HALF_ANGLE))
     if through_length(hole) > most:
         raise HoleError(
-            "This part is too thick here: a %s hole narrows to nothing before it is through. "
-            "Pick a bigger size, or give it a depth." % taper.size
+            tr("This part is too thick here: a {size} hole narrows to nothing before it is through. "
+            "Pick a bigger size, or give it a depth.", size=taper.size)
         )
     return most
 
@@ -1943,18 +1948,22 @@ def _check_cut(options, diameter):
         return
     wide = float(options["cbore_diameter" if kind == "counterbore" else "csink_diameter"])
     if abs(wide - diameter) < 1e-6:
-        raise HoleError("The %s must be wider than the hole." % kind)
+        raise HoleError(
+            tr("The counterbore must be wider than the hole.")
+            if kind == "counterbore"
+            else tr("The countersink must be wider than the hole.")
+        )
     if kind == "countersink":
         if not 0 < float(options["csink_angle"]) < 180:
-            raise HoleError("The countersink angle must be between 0 and 180 degrees.")
+            raise HoleError(tr("The countersink angle must be between 0 and 180 degrees."))
         return
     deep = float(options["cbore_depth"])
     if deep <= 0:
-        raise HoleError("The counterbore depth must be more than 0.")
+        raise HoleError(tr("The counterbore depth must be more than 0."))
     if options["extent"] == "distance" and abs(deep - float(options["depth"])) < 1e-6:
         raise HoleError(
-            "The counterbore is as deep as the hole. Make the hole deeper or the counterbore "
-            "shallower."
+            tr("The counterbore is as deep as the hole. Make the hole deeper or the counterbore "
+            "shallower.")
         )
 
 

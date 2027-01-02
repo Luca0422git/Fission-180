@@ -18,6 +18,7 @@ import operator
 import re
 
 from . import typed_number
+from .i18n import tfmt, tr
 
 # Bend relief at the ends of a bend that does not run the whole edge (Fusion's
 # BendReliefShapes: Straight, Tear, Round).
@@ -42,7 +43,7 @@ MM_PER_UNIT = {"mm": 1.0, "in": 25.4}
 # Field -> (kind, default). kind "length": a number or an expression in Thickness (in the
 # rule's units); "number": a plain number; "choice": one of the tuple named by the field.
 FIELDS = {
-    "name": ("text", "Steel (mm)"),
+    "name": ("text", "Steel (mm)"),  # no-tr
     "units": ("choice", "mm"),
     "thickness": ("length", "1.0"),
     "bend_radius": ("length", "Thickness"),
@@ -76,7 +77,7 @@ def make_rule(name, **values):
     rule["name"] = name
     for key, value in values.items():
         if key not in FIELDS:
-            raise KeyError("unknown sheet metal rule field: %s" % key)
+            raise KeyError("unknown sheet metal rule field: %s" % key)  # no-tr
         rule[key] = value if isinstance(value, str) else repr(float(value))
     return rule
 
@@ -86,6 +87,7 @@ def make_rule(name, **values):
 # The first rule is the default of a new design.
 # Thicknesses: Fission 180's own starting values (fusion-sheet-metal.md 3.2, marked G there:
 # Fusion's exact library could not be read); K 0.44 and bend radius = Thickness are Fusion's.
+# no-tr: begin (the names as designs and settings store them; rule_label says them to people)
 LIBRARY = (
     make_rule("Steel (mm)", thickness="1.0"),
     make_rule("Steel (in)", units="in", thickness="0.06"),
@@ -96,8 +98,27 @@ LIBRARY = (
     make_rule("Copper (mm)", thickness="1.0"),
     make_rule("Copper (in)", units="in", thickness="0.04"),
 )
+# no-tr: end
+_LABELS = {
+    text: text
+    for text in (
+        tr("Steel (mm)"),
+        tr("Steel (in)"),
+        tr("Stainless Steel (mm)"),
+        tr("Stainless Steel (in)"),
+        tr("Aluminum (mm)"),
+        tr("Aluminum (in)"),
+        tr("Copper (mm)"),
+        tr("Copper (in)"),
+    )
+}
 DEFAULT_RULE = LIBRARY[0]["name"]
 DEFAULT_RULE_INCH = LIBRARY[1]["name"]  # in a design in inches
+
+
+def rule_label(name):
+    """A rule's name for people: the built-in rules' in the window's language, any other as the person wrote it."""
+    return _LABELS.get(name, name)
 
 
 def library_rule(name):
@@ -125,9 +146,9 @@ def check_name(name, taken, old=None):
     name, which it may keep), else the reason."""
     name = (name or "").strip()
     if not name:
-        return "A rule needs a name."
+        return tr("A rule needs a name.")
     if name != old and name in set(taken):
-        return "There is already a rule named '%s': names are unique in a list." % name
+        return tr("There is already a rule named '{name}': names are unique in a list.", name=rule_label(name))
     return ""
 
 
@@ -154,7 +175,7 @@ def parse_length(text, units):
     for unit in UNITS:
         if text.endswith(unit):
             if unit != units:
-                raise ValueError("this rule is in %s (units are fixed when a rule is made)" % units)
+                raise ValueError(tr("this rule is in {units} (units are fixed when a rule is made)", units=units))
             text = text[: -len(unit)].strip()
             break
     evaluate_expression(text, 1.0)  # raises ValueError with a reason
@@ -196,13 +217,13 @@ def _eval(node, names):
         for key, value in names.items():
             if key.lower() == node.id.lower():
                 return float(value)
-        raise ValueError("unknown name '%s' (use Thickness)" % node.id)
+        raise ValueError(tr("unknown name '{name}' (use Thickness)", name=node.id))
     if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
         return _OPS[type(node.op)](_eval(node.left, names), _eval(node.right, names))
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
         value = _eval(node.operand, names)
         return -value if isinstance(node.op, ast.USub) else value
-    raise ValueError("not a number or an expression in Thickness")
+    raise ValueError(tr("not a number or an expression in Thickness"))
 
 
 def evaluate_expression(text, thickness=None):
@@ -211,17 +232,17 @@ def evaluate_expression(text, thickness=None):
     ValueError with a reason."""
     text = str(text).strip()
     if not text:
-        raise ValueError("empty value")
+        raise ValueError(tr("empty value"))
     names = {} if thickness is None else {"Thickness": thickness}
     text = typed_number.with_dots(text)
     try:
         tree = ast.parse(text, mode="eval")
     except SyntaxError:
-        raise ValueError("'%s' is not a number or an expression in Thickness" % text)
+        raise ValueError(tr("'{text}' is not a number or an expression in Thickness", text=text))
     try:
         return _eval(tree, names)
     except ZeroDivisionError:
-        raise ValueError("'%s' divides by zero" % text)
+        raise ValueError(tr("'{text}' divides by zero", text=text))
 
 
 def validate(rule):
@@ -229,32 +250,32 @@ def validate(rule):
     problems = []
     for key, (kind, _default) in FIELDS.items():
         if key not in rule:
-            problems.append("%s is missing" % key)
+            problems.append("%s is missing" % key)  # no-tr
             continue
         if kind == "choice" and rule[key] not in CHOICES[key]:
-            problems.append("%s must be one of %s" % (key, ", ".join(CHOICES[key])))
+            problems.append("%s must be one of %s" % (key, ", ".join(CHOICES[key])))  # no-tr
     if problems:
         return problems
     try:
         thickness = evaluate_expression(rule["thickness"])
     except ValueError as exc:
-        return ["Thickness: %s" % exc]
+        return [tr("Thickness: {error}", error=str(exc))]
     if thickness <= 0:
-        return ["Thickness must be more than 0"]
+        return [tr("Thickness must be more than 0")]
     for key in LENGTH_FIELDS:
         try:
             value = evaluate_expression(rule[key], thickness)
         except ValueError as exc:
-            problems.append("%s: %s" % (key, exc))
+            problems.append(tfmt("{key}: {error}", key=key, error=str(exc)))
             continue
         if value < 0:
-            problems.append("%s cannot be negative" % key)
+            problems.append(tr("{key} cannot be negative", key=key))
     try:
         k = float(rule["k_factor"])
         if not 0.0 <= k <= 1.0:
-            problems.append("K-factor must be between 0 and 1")
+            problems.append(tr("K-factor must be between 0 and 1"))
     except ValueError:
-        problems.append("K-factor must be a number")
+        problems.append(tr("K-factor must be a number"))
     return problems
 
 
@@ -364,7 +385,7 @@ def bend_start_x(position, angle_deg, inner_radius, thickness):
         return 0.0
     if position in ("inside", "outside") and angle_deg >= 180.0 - 1e-6:
         raise ValueError(
-            "at 180 degrees the faces never meet: use Bend Position Adjacent or Tangent"
+            tr("at 180 degrees the faces never meet: use Bend Position Adjacent or Tangent")
         )
     if position == "outside":
         return -inner_radius * math.tan(half)
@@ -380,7 +401,7 @@ def wall_length(height, datum, angle_deg, inner_radius, thickness):
     datum has no sharp (a 180 degree fold) or the height does not reach past the bend."""
     if datum in ("inner", "outer") and angle_deg >= 180.0 - 1e-9:
         raise ValueError(
-            "a 180 degree flange has no corner to measure from: use Height Datum Tangent To Bend"
+            tr("a 180 degree flange has no corner to measure from: use Height Datum Tangent To Bend")
         )
     half = math.radians(angle_deg) / 2.0
     if datum == "inner":
@@ -391,7 +412,7 @@ def wall_length(height, datum, angle_deg, inner_radius, thickness):
         length = height
     if length <= 1e-6:
         raise ValueError(
-            "the height must reach past the bend: more than %.3f mm" % (height - length)
+            tr("the height must reach past the bend: more than {length} mm", length="%.3f" % ((height - length)))
         )
     return length
 
@@ -411,7 +432,7 @@ def width_range(width_type, edge_length, width=0.0, distance1=0.0, distance2=0.0
     else:
         t0, t1 = 0.0, edge_length
     if t1 - t0 <= 1e-6:
-        raise ValueError("the flange width must be more than 0")
+        raise ValueError(tr("the flange width must be more than 0"))
     return t0, t1
 
 
@@ -424,7 +445,7 @@ def width_between(t_a, t_b, offset_a=0.0, offset_b=0.0):
     else:
         t0, t1 = t_b + offset_b, t_a - offset_a
     if t1 - t0 <= 1e-6:
-        raise ValueError("the offsets leave no width between the two references")
+        raise ValueError(tr("the offsets leave no width between the two references"))
     return t0, t1
 
 

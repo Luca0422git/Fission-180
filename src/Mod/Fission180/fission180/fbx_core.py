@@ -21,6 +21,7 @@ import numpy as np
 
 from . import mesh_files_core as files
 from .mesh_files_core import FileError
+from .i18n import tr
 
 MAGIC = b"Kaydara FBX Binary  \x00\x1a\x00"
 VERSION = 7400
@@ -110,7 +111,7 @@ def file_bytes(parts, name="Design", unit="Millimeter"):
     "opacity"}]), its numbers in `unit`. Raises FileError when there is nothing to write."""
     parts = [p for p in parts if len(p.get("points", ())) and len(p.get("triangles", ()))]
     if not parts:
-        raise FileError("There is nothing to export: no body has a surface yet.")
+        raise FileError(tr("There is nothing to export: no body has a surface yet."))
     metres = files.METRES[unit]
     numbers = iter(range(1000001, 10**9))
     objects, links = [], []
@@ -119,7 +120,7 @@ def file_bytes(parts, name="Design", unit="Millimeter"):
         points = np.asarray(part["points"], dtype=float) * (0.001 / metres)
         facets = np.asarray(part["triangles"], dtype=np.int64)
         if facets.min() < 0 or facets.max() >= len(points):
-            raise FileError("%s: a triangle names a point that is not there." % part["name"])
+            raise FileError(tr("{body}: a triangle names a point that is not there.", body=part["name"]))
         corners = facets.copy()
         corners[:, 2] = -corners[:, 2] - 1  # (the last corner of a face is written so)
         a, b, c = (points[facets[:, k]] for k in range(3))
@@ -132,7 +133,7 @@ def file_bytes(parts, name="Design", unit="Millimeter"):
         shape, model = _Long(next(numbers)), _Long(next(numbers))
         if look not in looks:
             looks[look] = _Long(next(numbers))
-        label = str(part.get("name") or "Body")
+        label = str(part.get("name") or "Body")  # no-tr
         objects.append(
             Node(
                 "Geometry",
@@ -189,9 +190,9 @@ def file_bytes(parts, name="Design", unit="Millimeter"):
                         "Properties70",
                         [],
                         [
-                            _property("Lcl Translation", "Lcl Translation", "", 0.0, 0.0, 0.0),
-                            _property("Lcl Rotation", "Lcl Rotation", "", 0.0, 0.0, 0.0),
-                            _property("Lcl Scaling", "Lcl Scaling", "", 1.0, 1.0, 1.0),
+                            _property("Lcl Translation", "Lcl Translation", "", 0.0, 0.0, 0.0),  # no-tr
+                            _property("Lcl Rotation", "Lcl Rotation", "", 0.0, 0.0, 0.0),  # no-tr
+                            _property("Lcl Scaling", "Lcl Scaling", "", 1.0, 1.0, 1.0),  # no-tr
                             _property("DefaultAttributeIndex", "int", "Integer", 0),
                         ],
                     ),
@@ -205,7 +206,7 @@ def file_bytes(parts, name="Design", unit="Millimeter"):
         objects.append(
             Node(
                 "Material",
-                [number, _named("Look %d" % (index + 1), "Material"), ""],
+                [number, _named("Look %d" % (index + 1), "Material"), ""],  # no-tr
                 [
                     Node("Version", [102]),
                     Node("ShadingModel", ["phong"]),
@@ -334,9 +335,9 @@ def _read_values(data, pos, count, end):
             values.append(np.frombuffer(raw, dtype=kind, count=length))
             pos += 12 + size
         else:
-            raise FileError("a value of a kind that is not known (%r)" % code)
+            raise FileError(tr("a value of a kind that is not known ({code})", code="%r" % code))
         if pos > end:
-            raise FileError("the file stops early")
+            raise FileError(tr("the file stops early"))
     return values
 
 
@@ -346,7 +347,7 @@ def _binary_nodes(data, version):
 
     def read(pos, limit, depth):
         if depth > DEEPEST:
-            raise FileError("its nodes are nested without an end")
+            raise FileError(tr("its nodes are nested without an end"))
         nodes = []
         while pos + size <= limit:
             end, count, length, name_size = struct.unpack_from(head, data, pos)
@@ -354,7 +355,7 @@ def _binary_nodes(data, version):
                 return nodes
             start = pos + size + name_size
             if not start + length <= end <= limit:
-                raise FileError("the file stops early")
+                raise FileError(tr("the file stops early"))
             name = data[pos + size : start].decode("ascii", "replace")
             values = _read_values(data, start, count, end)
             inside = read(start + length, end, depth + 1) if start + length < end else []
@@ -395,12 +396,12 @@ def _text_nodes(text):
         elif kind == "mark":
             if match.group("mark") == "{":
                 if current is None or len(stack) > DEEPEST:
-                    raise FileError("its brackets do not match")
+                    raise FileError(tr("its brackets do not match"))
                 stack.append(current)
                 current = None
             elif match.group("mark") == "}":
                 if len(stack) < 2:
-                    raise FileError("its brackets do not match")
+                    raise FileError(tr("its brackets do not match"))
                 stack.pop()
                 current = None
         elif current is not None:
@@ -413,7 +414,7 @@ def _text_nodes(text):
             else:
                 current.values.append(match.group("word"))
     if len(stack) != 1:
-        raise FileError("the file stops early")
+        raise FileError(tr("the file stops early"))
     return top.nodes
 
 
@@ -421,19 +422,19 @@ def read_nodes(data):
     """(version, the top nodes) of an FBX file's bytes, binary or text."""
     if data.startswith(MAGIC[:18]):
         if len(data) < len(MAGIC) + 4:
-            raise FileError("the file stops early")
+            raise FileError(tr("the file stops early"))
         version = struct.unpack_from("<I", data, len(MAGIC))[0]
         try:
             return version, _binary_nodes(data, version)
         except (struct.error, zlib.error, ValueError) as exc:
             if isinstance(exc, FileError):
                 raise
-            raise FileError("the file is damaged (%s)" % exc)
+            raise FileError(tr("the file is damaged ({error})", error=str(exc)))
     text = data.decode("utf-8", "replace").lstrip("\ufeff")
     nodes = _text_nodes(text + "\n") if "FBXHeaderExtension" in text else []
     header = next((n for n in nodes if n.name == "FBXHeaderExtension"), None)
     if header is None:
-        raise FileError("this is not an FBX file")
+        raise FileError(tr("this is not an FBX file"))
     return int(header.value("FBXVersion", 0) or 0), nodes
 
 
@@ -488,13 +489,13 @@ def _local_matrix(props):
         after = np.linalg.inv(_turn(_place(props, "PostRotation", none)))
     pivot = _place(props, "RotationPivot", none)
     spivot = _place(props, "ScalingPivot", none)
-    size = np.diag(_place(props, "Lcl Scaling", one) + [1.0])
+    size = np.diag(_place(props, "Lcl Scaling", one) + [1.0])  # no-tr
     steps = [
-        _shift(_place(props, "Lcl Translation", none)),
+        _shift(_place(props, "Lcl Translation", none)),  # no-tr
         _shift(_place(props, "RotationOffset", none)),
         _shift(pivot),
         before,
-        _turn(_place(props, "Lcl Rotation", none), order),
+        _turn(_place(props, "Lcl Rotation", none), order),  # no-tr
         after,
         _shift([-v for v in pivot]),
         _shift(_place(props, "ScalingOffset", none)),
@@ -545,8 +546,8 @@ def read_fbx(path):
         version, top = read_nodes(handle.read())
     if version < 7000:
         raise FileError(
-            "it is an old FBX (version %.1f): save it as FBX 7 (2011 or newer) in the other "
-            "program" % (version / 1000.0)
+            tr("it is an old FBX (version {version}): save it as FBX 7 (2011 or newer) in the other "
+            "program", version="%.1f" % (version / 1000.0))
         )
     part = {n.name: n for n in top}
     settings = _properties(part.get("GlobalSettings"))
@@ -578,7 +579,7 @@ def read_fbx(path):
         chain = []
         while model is not None and model not in world:
             if model in chain:
-                raise FileError("its models are in each other without an end")
+                raise FileError(tr("its models are in each other without an end"))
             chain.append(model)
             model = parents.get(model)
         for name in reversed(chain):
@@ -593,7 +594,7 @@ def read_fbx(path):
         points = np.asarray(node.value("Vertices", ()), dtype=float)
         ends = np.asarray(node.value("PolygonVertexIndex", ()), dtype=np.int64)
         if len(points) % 3:
-            raise FileError("its points are not complete")
+            raise FileError(tr("its points are not complete"))
         if not len(points) or not len(ends):
             continue
         last = np.nonzero(ends < 0)[0]
@@ -611,7 +612,7 @@ def read_fbx(path):
             size += len(p)
             count += len(f)
             if count > files.MAX_FACETS:
-                raise FileError("it holds more than %d triangles" % files.MAX_FACETS)
+                raise FileError(tr("it holds more than {most} triangles", most=files.MAX_FACETS))
     facts = {"objects": len(out_facets), "colours": colours, "unit": unit, "version": version}
     if not out_facets:
         return np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64), facts

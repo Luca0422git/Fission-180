@@ -22,10 +22,18 @@ from . import board_ops, geom, items, model, place, shove
 from .geom import Shape
 from .netrules import NetRules, own_clearance
 from .route_field import Block, Field, legs, length, tidy
+from ..i18n import Text, tr
 
 
 class RouteError(board_ops.BoardError):
     """Why it does not go, in words for the person."""
+
+
+def big(text):
+    """The words at the start of a sentence: with a capital letter, their translation too."""
+    if isinstance(text, Text):
+        return Text(big(text.english), lambda: big(text.shown))
+    return text[:1].upper() + text[1:]
 
 
 @dataclass
@@ -305,10 +313,10 @@ class Router:
     def set_width(self, width):
         """0: the net class's again."""
         if width < 0:
-            raise RouteError("A trace's width is more than 0.")
+            raise RouteError(tr("A trace's width is more than 0."))
         least = self.design.rules.track
         if width and width < least:
-            raise RouteError("The rules ask for traces of %.4g mm or more." % (least / 1e6))
+            raise RouteError(tr("The rules ask for traces of {width} mm or more.", width="%.4g" % (least / 1e6)))
         self.typed_width = int(width)
         if self.active:
             self._sizes()
@@ -316,20 +324,20 @@ class Router:
 
     def set_via(self, size=0, drill=0):
         if size and drill and drill >= size:
-            raise RouteError("A via's hole is smaller than the via.")
+            raise RouteError(tr("A via's hole is smaller than the via."))
         self.typed_via, self.typed_drill = int(size), int(drill)
         if self.active:
             self._sizes()
 
     def set_mode(self, mode):
         if mode not in self.MODES:
-            raise RouteError("There is no obstacle mode %s." % mode)
+            raise RouteError(tr("There is no obstacle mode {mode}.", mode=mode))
         self.mode = mode
         self._again()
 
     def set_corner(self, corner):
         if corner not in self.CORNERS:
-            raise RouteError("There is no corner style %s." % corner)
+            raise RouteError(tr("There is no corner style {corner}.", corner=corner))
         self.corner = corner
         self._again()
 
@@ -366,11 +374,11 @@ class Router:
         self.clear()
         item = self.world.copper_at(x, y, layer, reach)
         if item is None and net is None:
-            raise RouteError("Start on a pad, a trace, a via or an airwire.")
+            raise RouteError(tr("Start on a pad, a trace, a via or an airwire."))
         if item is not None:
             on = self.world.layers_of(item)
             if not on:
-                raise RouteError("This pad has no copper.")
+                raise RouteError(tr("This pad has no copper."))
             self.layer = layer if layer in on else on[0]
             self.net, self.begun_on = item.net, item
             self.at = spot_of(item, x, y)
@@ -528,25 +536,29 @@ class Router:
             return ""
         if len(made.points) < 2 and made.blocked:
             block = made.blocked[0]
-            return "A trace of %.4g mm does not fit here: it would be nearer than %.4g mm to %s. Type a smaller width." % (
-                self.width / 1e6, block.gap / 1e6, self.name_of(block.item))
+            return tr("A trace of {width} mm does not fit here: it would be nearer than {gap} mm to {item}. Type a smaller width.",
+                      width="%.4g" % (self.width / 1e6), gap="%.4g" % (block.gap / 1e6), item=self.name_of(block.item))
         if not made.blocked:
             return ""
-        name = self.name_of(made.blocked[0].item)
-        return "%s%s is in the way." % (name[0].upper(), name[1:])
+        return tr("{item} is in the way.", item=big(self.name_of(made.blocked[0].item)))
 
     @staticmethod
     def name_of(item):
         thing = item.thing
         if item.kind == "edge":
-            return "the board's edge"
+            return tr("the board's edge")
         if item.kind == "keepout":
-            return "a keep-out area"
+            return tr("a keep-out area")
         if isinstance(thing, model.Pad):
             name = getattr(item.owner, "reference", "")
-            return "pad %s of %s" % (thing.number, name) if thing.number and name else "a hole" if item.kind == "npth" else "a pad"
-        what = {"via": "a via", "track": "a trace", "arc": "a trace", "hole": "a via"}.get(item.kind, "copper")
-        return "%s of %s" % (what, item.net) if item.net else what
+            if thing.number and name:
+                return tr("pad {number} of {part}", number=thing.number, part=name)
+            return tr("a hole") if item.kind == "npth" else tr("a pad")
+        if item.kind in ("via", "hole"):
+            return tr("a via of {net}", net=item.net) if item.net else tr("a via")
+        if item.kind in ("track", "arc"):
+            return tr("a trace of {net}", net=item.net) if item.net else tr("a trace")
+        return tr("copper of {net}", net=item.net) if item.net else tr("copper")
 
     def _walk(self, goal):
         if self.corner in ("free", "arc"):
@@ -731,12 +743,12 @@ class Router:
             spot = self.world.via_place(*end, self.via_size, self.via_drill, self.net, None, self._own(), also=reached)
             if spot is None:
                 blocks = self.world.via_blocks(*end, self.via_size, self.via_drill, self.net, None, self._own())
-                raise RouteError("There is no room for a via here: %s is too near." % self.name_of(blocks[0].item))
+                raise RouteError(tr("There is no room for a via here: {item} is too near.", item=self.name_of(blocks[0].item)))
         if spot != end:
             made = self.move(*spot)
             self.goal = end
             if made.end != spot:
-                raise RouteError("There is no room for a via here.")
+                raise RouteError(tr("There is no room for a via here."))
         self._keep_via(spot)
         del self._steps[steps + 1:]
 

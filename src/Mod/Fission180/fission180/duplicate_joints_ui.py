@@ -14,10 +14,11 @@ import FreeCAD as App
 
 from . import commands, duplicate_joints as dj, joints, joints_ui, log, ui_icon_path, warn
 from .compat import QtWidgets
+from .i18n import tr, trn
 
 
 class DuplicatePanel(joints_ui._JointsPanel):
-    title = "Duplicate With Joints"
+    title = tr("Duplicate With Joints")
     icon = "duplicate_joints"
     needs_pick = (joints_ui.NeedsPick,)
     hover_boxes = ("position",)
@@ -28,7 +29,7 @@ class DuplicatePanel(joints_ui._JointsPanel):
         self.choices = []  # [(joint, side)] the open joints of the members
         self.copies = []  # occurrences made (all of them, every click)
         self.made_joints = []
-        super().__init__(doc, "Duplicate With Joints")
+        super().__init__(doc, "Duplicate With Joints")  # no-tr (the undo step)
         DuplicatePanel.last = self
         self.activate("components")
         self.start_from_selection()
@@ -38,13 +39,13 @@ class DuplicatePanel(joints_ui._JointsPanel):
 
     # -- form ------------------------------------------------------------------------------------
     def build_form(self):
-        self.form_box(self.layout, "components", "Components", "Select")
+        self.form_box(self.layout, "components", tr("Components"), tr("Select"))
         self.joint_box = QtWidgets.QComboBox()
         self.joint_box.setObjectName("Fission180DuplicateJoint")
         self.joint_box.currentIndexChanged.connect(lambda *_: self._guarded(self._joint_changed))
-        self.joint_caption = QtWidgets.QLabel("Joint")
+        self.joint_caption = QtWidgets.QLabel(tr("Joint"))
         self.layout.addRow(self.joint_caption, self.joint_box)
-        self.slots = {"position": joints_ui.PositionSlot(self, self.layout, "position", "Position")}
+        self.slots = {"position": joints_ui.PositionSlot(self, self.layout, "position", tr("Position"))}
         # (Fusion's Duplicate With Joints offers Simple and Between Two Faces)
         combo = self.slots["position"].combo
         for i in range(combo.count() - 1, -1, -1):
@@ -61,7 +62,7 @@ class DuplicatePanel(joints_ui._JointsPanel):
             self.joint_box.clear()
             for joint, side in self.choices:
                 other = joints.part2(joint) if side == 0 else joints.part1(joint)
-                self.joint_box.addItem("%s (to %s)" % (joint.Label, other.Label))
+                self.joint_box.addItem(tr("{joint} (to {other})", joint=joint.Label, other=other.Label))
         finally:
             self._quiet = False
         shown = len(self.choices) > 1
@@ -97,10 +98,10 @@ class DuplicatePanel(joints_ui._JointsPanel):
         slot_box = self.active if self.slot_of(self.active) is not None else None
         if slot_box:
             if pick is None or not (pick.element or pick.is_datum()):
-                self.info.setText("Click a snap point where the copy goes.")
+                self.info.setText(tr("Click a snap point where the copy goes."))
                 return
             if any(part is m for m in self.members):
-                self.refuse("Click where the copy goes, not on %s itself." % part.Label)
+                self.refuse(tr("Click where the copy goes, not on {component} itself.", component=part.Label))
                 return
             taken = self.take_position("position", slot_box, pick, point)
             if taken is None:
@@ -156,13 +157,13 @@ class DuplicatePanel(joints_ui._JointsPanel):
             return
         except Exception as exc:
             warn("Duplicate With Joints: %s" % exc)
-            self.refuse("The copy could not be made: %s" % exc)
+            self.refuse(tr("The copy could not be made: {error}", error=str(exc)))
             return
         self.copies.extend(copies)
         self.made_joints.extend(made)
         self.took()
         n = self.copy_count()
-        self.count.setText("%d cop%s made" % (n, "y" if n == 1 else "ies"))
+        self.count.setText(trn("{n} copy made", "{n} copies made", n))
         try:
             joints_ui.attach_views(self.doc)
         except Exception:
@@ -189,7 +190,7 @@ class DuplicatePanel(joints_ui._JointsPanel):
     def apply(self):
         if not self.members:
             raise joints_ui.NeedsPick(
-                "Click the jointed components to copy (a screw, or a screw and its nut)."
+                tr("Click the jointed components to copy (a screw, or a screw and its nut).")
             )
         joint, side = self.chosen()
         why = dj.check(self.members, joint, side)
@@ -197,20 +198,20 @@ class DuplicatePanel(joints_ui._JointsPanel):
             raise joints_ui.NeedsPick(why)
         if not self.copies:
             raise joints_ui.NeedsPick(
-                "Click where each copy goes (a hole's centre, a round edge): each click adds a "
-                "copy joined there like %s." % joint.Label
+                tr("Click where each copy goes (a hole's centre, a round edge): each click adds a "
+                "copy joined there like {joint}.", joint=joint.Label)
             )
 
     def can_finish(self):
-        return "" if self.copies else "Click where a copy goes first (or Cancel)."
+        return "" if self.copies else tr("Click where a copy goes first (or Cancel).")
 
 
 class DuplicateWithJointsCommand:
     def GetResources(self):
         return {
-            "MenuText": "Duplicate With Joints",
-            "ToolTip": "Copy jointed components (a screw, a screw and its nut) to new places: "
-            "each click makes a copy joined there like the original",
+            "MenuText": tr("Duplicate With Joints"),
+            "ToolTip": tr("Copy jointed components (a screw, a screw and its nut) to new places: "
+            "each click makes a copy joined there like the original"),
             "Pixmap": ui_icon_path("duplicate_joints"),
         }
 
@@ -220,12 +221,12 @@ class DuplicateWithJointsCommand:
     def Activated(self):
         try:
             if App.ActiveDocument is None:
-                commands.tell("Open or start a design first.")
+                commands.tell(tr("Open or start a design first."))
                 return
             if not joints.joints(App.ActiveDocument):
                 commands.tell(
-                    "Duplicate With Joints copies a jointed component: make a joint first "
-                    "(ASSEMBLE > Joint)."
+                    tr("Duplicate With Joints copies a jointed component: make a joint first "
+                    "(ASSEMBLE > Joint).")
                 )
                 return
             commands.start_after_positions(joints_ui._start, DuplicatePanel)

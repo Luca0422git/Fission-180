@@ -15,6 +15,7 @@ import FreeCAD as App
 
 from . import bodies, log, sheetmetal_bend as sb, sheetmetal_bend_core as core
 from . import merge_faces
+from .i18n import tr
 
 V = App.Vector
 TYPE = "PartDesign::FeaturePython"
@@ -23,8 +24,8 @@ KIND_CHAMFER = "SheetMetalChamfer"
 META = "Fission180SmRound"
 
 
-GONE = (
-    "A corner it should %s is gone: an earlier step cut that corner off or changed it. Edit this "
+GONE = tr(
+    "A corner it should round or bevel is gone: an earlier step cut that corner off or changed it. Edit this "
     "step and pick its corner edges again, or undo that change."
 )
 
@@ -36,13 +37,13 @@ def thickness_edge(shape, edge_name, thickness):
     try:
         edge = shape.getElement(edge_name)
     except Exception:
-        return GONE % "round or bevel"
+        return GONE
     if not isinstance(edge.Curve, (Part.Line, Part.LineSegment)):
-        return "Only the edges through the sheet's thickness can be rounded (this one is curved)."
+        return tr("Only the edges through the sheet's thickness can be rounded (this one is curved).")
     a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
     direction = b - a
     if direction.Length < 1e-9:
-        return "That edge has no length."
+        return tr("That edge has no length.")
     direction.normalize()
     ends = 0
     for face in shape.Faces:
@@ -57,8 +58,8 @@ def thickness_edge(shape, edge_name, thickness):
     normal = (direction.x, direction.y, direction.z)
     if ends < 2 or not core.is_thickness_edge(normal, normal, edge.Length, thickness):
         return (
-            "Only the edges through the sheet's thickness (the corners of a plate) can be "
-            "rounded or chamfered in sheet metal."
+            tr("Only the edges through the sheet's thickness (the corners of a plate) can be "
+            "rounded or chamfered in sheet metal.")
         )
     return ""
 
@@ -68,14 +69,16 @@ def round_shape(shape, kind, sets, thickness):
     ('chamfer', value = distance). sets: [{"edges": [names], "value": mm}]."""
     if not sets or not any(s.get("edges") for s in sets):
         raise sb.SheetMetalError(
-            "Pick the corner edges to %s." % ("round" if kind == "fillet" else "chamfer")
+            tr("Pick the corner edges to round.") if kind == "fillet" else tr("Pick the corner edges to chamfer.")
         )
     targets = []
     for entry in sets:
         value = float(entry.get("value", 0.0))
         if value <= 0:
             raise sb.SheetMetalError(
-                "Each %s must be more than 0." % ("radius" if kind == "fillet" else "distance")
+                tr("Each radius must be more than 0.")
+                if kind == "fillet"
+                else tr("Each distance must be more than 0.")
             )
         for name in entry.get("edges", []):
             why = thickness_edge(shape, name, thickness)
@@ -91,7 +94,7 @@ def round_shape(shape, kind, sets, thickness):
                 found = edge
                 break
         if found is None:
-            raise sb.SheetMetalError("Two corners are too close together for these sizes.")
+            raise sb.SheetMetalError(tr("Two corners are too close together for these sizes."))
         try:
             if kind == "fillet":
                 result = result.makeFillet(value, [found])
@@ -99,10 +102,11 @@ def round_shape(shape, kind, sets, thickness):
                 result = result.makeChamfer(value, [found])
         except Exception:
             raise sb.SheetMetalError(
-                "This %s is too big for the corner; make it smaller."
-                % ("radius" if kind == "fillet" else "distance")
+                tr("This radius is too big for the corner; make it smaller.")
+                if kind == "fillet"
+                else tr("This distance is too big for the corner; make it smaller.")
             )
-    return sb.one_solid(result, "This %s" % kind)
+    return sb.one_solid(result, tr("This fillet") if kind == "fillet" else tr("This chamfer"))
 
 
 class RoundFeature:
@@ -120,11 +124,13 @@ class RoundFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkSub", "Edges", "The corner edges (through the thickness)")
         if add("App::PropertyLength", "Size", "Radius (Fillet) or distance (Chamfer) of set 1"):
             obj.Size = 2.0
         if add("App::PropertyBool", "Refine", "Merge faces that end up in one plane"):
             obj.Refine = True
+        # no-tr: end
         if kind is not None:
             bodies.mark(obj, KIND_FILLET if kind == "fillet" else KIND_CHAMFER)
 
@@ -179,14 +185,14 @@ def sets_of(obj):
 def build(obj):
     base = obj.BaseFeature
     if base is None or base.Shape.isNull() or not base.Shape.Solids:
-        raise sb.SheetMetalError("There is no sheet before this step.")
+        raise sb.SheetMetalError(tr("There is no sheet before this step."))
     body = bodies.body_of(obj)
     thickness = sb.rule_values(body)[0]
     shape = bodies.shape_before(obj)
     sets = sets_of(obj)
     kept = bodies.load_meta(obj, META).get("sets") or []
     if any(s.get("edges") for s in kept) and not any(s["edges"] for s in sets):
-        raise sb.SheetMetalError(GONE % "round or bevel")
+        raise sb.SheetMetalError(GONE)
     result = round_shape(shape, kind_of(obj), sets, thickness)
     if obj.Refine:
         try:

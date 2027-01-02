@@ -22,34 +22,36 @@ from . import simulation_motion_core as motion
 from . import simulation_nonlinear as steps
 from . import simulation_nonlinear_core as nl
 from . import simulation_studies as studies
+from .i18n import tfmt, tr
 
 SimulationError = core.SimulationError
 
 BOTH = (
-    "%s is on a rigid body and on others: a rigid body is held and moved whole. Make one constraint for "
-    "each."
+    tr("%s is on a rigid body and on others: a rigid body is held and moved whole. Make one constraint for "
+    "each.")
 )
-TWICE = "%s and %s both move %s in %s: suppress one of them."
-RIGID_ONLY = "%s turns rigid bodies only: make %s rigid (CONSTRAINTS > Rigid Bodies), or take it out."
-NOT_FACES = "%s can hold a rigid body only whole: use Fixed or Prescribed Translation on it."
+TWICE = tr("%s and %s both move %s in %s: suppress one of them.")
+TWICE_TURNED = tr("%s and %s both move %s in its turn: suppress one of them.")
+RIGID_ONLY = tr("%s turns rigid bodies only: make %s rigid (CONSTRAINTS > Rigid Bodies), or take it out.")
+NOT_FACES = tr("%s can hold a rigid body only whole: use Fixed or Prescribed Translation on it.")
 FREE_BODY = (
-    "Nothing holds %s: in a Quasi-Static study each body is held or moved by something. Hold it in the "
-    "directions it should not move, with a Fixed or a Prescribed Translation of 0."
+    tr("Nothing holds %s: in a Quasi-Static study each body is held or moved by something. Hold it in the "
+    "directions it should not move, with a Fixed or a Prescribed Translation of 0.")
 )
 FREE_WAY = (
-    "%s can still %s. That is fine when a contact stops it from the start on; if not, hold it there with a "
-    "Prescribed Translation of 0."
+    tr("%s can still %s. That is fine when a contact stops it from the start on; if not, hold it there with a "
+    "Prescribed Translation of 0.")
 )
 OVERLAP = (
-    "%s and %s overlap at the start (%s mm3): they push each other apart from the first moment on, as a "
-    "shrunk-on ring does. Move them apart if that is not what you meant."
+    tr("%s and %s overlap at the start (%s mm3): they push each other apart from the first moment on, as a "
+    "shrunk-on ring does. Move them apart if that is not what you meant.")
 )
-ALL_HELD = "Nothing moves in this study: add a Prescribed Translation or a load."
+ALL_HELD = tr("Nothing moves in this study: add a Prescribed Translation or a load.")
 BOTH_RIGID = (
-    "%s and %s are both rigid: they do not feel each other and pass through. Let one of them bend if they "
-    "are to meet."
+    tr("%s and %s are both rigid: they do not feel each other and pass through. Let one of them bend if they "
+    "are to meet.")
 )
-NOTHING_MEETS = "Every contact between the bodies is off: they pass through each other."
+NOTHING_MEETS = tr("Every contact between the bodies is off: they pass through each other.")
 
 
 # -- the study's data ------------------------------------------------------------------------------
@@ -64,12 +66,12 @@ def set_rigid(study, chosen):
     sim = studies._sim()
     data = sim.study_data(study)
     if not motion.moving(data["type"]):
-        raise SimulationError(motion.FOR_MOVING % "Rigid Bodies")
+        raise SimulationError(motion.FOR_MOVING % tr("Rigid Bodies"))
     inside = {b.Name for b in sim.study_bodies(study)}
     names = []
     for body in chosen:
         if body.Name not in inside:
-            raise SimulationError("%s is not in this study." % body.Label)
+            raise SimulationError(tr("{body} is not in this study.", body=body.Label))
         if body.Name not in names:
             names.append(body.Name)
     data.pop("rigid", None)
@@ -356,7 +358,7 @@ class Moving(steps.Steps):
                 own = {3 + k: float(turn) * axis[k] for k in range(3)}
                 if opts["point"]:
                     if row.get("point"):
-                        raise SimulationError(TWICE % (item.Label, row["point"][0], body.Label, "its turn"))
+                        raise SimulationError(TWICE_TURNED % (item.Label, row["point"][0], body.Label))
                     row["point"] = (item.Label, tuple(float(c) for c in opts["point"]))
             elif data["kind"] == "fixed":
                 own = {k: 0.0 for k, a in enumerate("xyz") if opts.get(a)}
@@ -364,8 +366,8 @@ class Moving(steps.Steps):
                 own = {k: float(opts[a]) for k, a in enumerate("xyz") if opts.get(a) is not None}
             for k, value in own.items():
                 if k in row and row[k][0] != item.Label:
-                    where = ("X", "Y", "Z", "its turn", "its turn", "its turn")[k]
-                    raise SimulationError(TWICE % (item.Label, row[k][0], body.Label, where))
+                    both = item.Label, row[k][0], body.Label
+                    raise SimulationError(TWICE % (*both, "XYZ"[k]) if k < 3 else TWICE_TURNED % both)
                 row[k] = (item.Label, value)
 
     def middle_of(self, name):
@@ -457,7 +459,7 @@ class Moving(steps.Steps):
             if not near_a or not near_b:
                 continue
             self.meet.append((near_a, near_b))
-            self.contacts.append(("%s and %s" % (a.Label, b.Label), a.Name, b.Name))
+            self.contacts.append((core.both([a.Label, b.Label]), a.Name, b.Name))
             soft = [n for n in (a.Name, b.Name) if n not in self.rigid]
             self.touch_sizes.append((sizes[a.Name], sizes[b.Name]))
             lines += motion.contact_cards(
@@ -509,15 +511,15 @@ def checks(study, case, touching):
             continue
         refused = motion.refused_item(kind, data["kind"], info["title"], info.get("family"))
         if refused:
-            out.append(("error", "%s: %s" % (item.Label, refused)))
+            out.append(("error", tfmt("{item}: {problem}", item=item.Label, problem=refused)))
             continue
         opts = core.options(data["category"], data["kind"], data["options"])
         own = steps.item_curve(item)
         wrong = motion.curve_problem(kind, own, end) if own else ""
         if wrong:
-            out.append(("error", "%s: %s" % (item.Label, wrong)))
+            out.append(("error", tfmt("{item}: {problem}", item=item.Label, problem=wrong)))
         if kind == motion.QUASI and opts.get("by") == "velocity":
-            out.append(("error", "%s: %s" % (item.Label, motion.ONLY_STEPS)))
+            out.append(("error", tfmt("{item}: {problem}", item=item.Label, problem=motion.ONLY_STEPS)))
         if data["category"] == "constraint":
             for obj, _sub in sim._picks(item.References):
                 body = obj if bodies.is_body(obj) else bodies.body_of(obj)
@@ -539,7 +541,7 @@ def checks(study, case, touching):
         for piece, free in sim.not_held(study, touching, case):
             if all(b.Name in held for b in piece):
                 names = ", ".join(b.Label for b in piece)
-                out.append(("warning", FREE_WAY % (names, " or ".join(free))))
+                out.append(("warning", FREE_WAY % (names, core.either(free))))
         if not moves and not sim.settings(study)["gravity"]["on"]:
             out.append(("error", ALL_HELD))
     for a, b, volume in sim._contact_data(study)[1] if len(sim.study_bodies(study)) > 1 else ():

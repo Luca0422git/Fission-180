@@ -18,62 +18,65 @@ import math
 from . import simulation_core as sim
 from . import simulation_nonlinear_core as nl
 from . import simulation_studies_core as rules
+from . import typed_number
+from .i18n import LANGUAGES, language, pair, right_to_left, tfmt, tjoin, tr
+from .saved_words import known_words
 
 # -- the result list -------------------------------------------------------------------------------
 # Fusion's legend: a first drop-down picks the result type, a second one its component (research
 # 5.3 and 5.5). Each entry: (group key, Fusion's name, ((result key, component name), ...)). The
 # result keys are simulation_core.RESULTS's.
 LEGEND = (
-    ("safety", "Safety Factor", (("safety", "Safety Factor"),)),
+    ("safety", tr("Safety Factor"), (("safety", tr("Safety Factor")),)),
     (
         "stress",
-        "Stress",
+        tr("Stress"),
         (
-            ("von_mises", "Von Mises"),
-            ("principal_1", "1st Principal"),
-            ("principal_3", "3rd Principal"),
-            ("sxx", "Normal XX"),
-            ("syy", "Normal YY"),
-            ("szz", "Normal ZZ"),
-            ("sxy", "Shear XY"),
-            ("syz", "Shear YZ"),
-            ("szx", "Shear ZX"),
+            ("von_mises", tr("Von Mises")),
+            ("principal_1", tr("1st Principal")),
+            ("principal_3", tr("3rd Principal")),
+            ("sxx", tr("Normal XX")),
+            ("syy", tr("Normal YY")),
+            ("szz", tr("Normal ZZ")),
+            ("sxy", tr("Shear XY")),
+            ("syz", tr("Shear YZ")),
+            ("szx", tr("Shear ZX")),
         ),
     ),
     (
         "displacement",
-        "Displacement",
-        (("displacement", "Total"), ("dx", "X"), ("dy", "Y"), ("dz", "Z")),
+        tr("Displacement"),
+        (("displacement", tr("Total")), ("dx", "X"), ("dy", "Y"), ("dz", "Z")),
     ),
     (
         "strain",
-        "Strain",
+        tr("Strain"),
         (
-            ("strain", "Equivalent"),
-            ("strain_1", "1st Principal"),
-            ("strain_3", "3rd Principal"),
-            ("exx", "Normal XX"),
-            ("eyy", "Normal YY"),
-            ("ezz", "Normal ZZ"),
-            ("exy", "Shear XY"),
-            ("eyz", "Shear YZ"),
-            ("ezx", "Shear ZX"),
+            ("strain", tr("Equivalent")),
+            ("strain_1", tr("1st Principal")),
+            ("strain_3", tr("3rd Principal")),
+            ("exx", tr("Normal XX")),
+            ("eyy", tr("Normal YY")),
+            ("ezz", tr("Normal ZZ")),
+            ("exy", tr("Shear XY")),
+            ("eyz", tr("Shear YZ")),
+            ("ezx", tr("Shear ZX")),
         ),
     ),
     # Fusion's Contact Pressure (a study with a contact that can open: Separation, Rough)
-    ("contact", "Contact Pressure", (("contact_pressure", "Pressure"),)),
+    ("contact", tr("Contact Pressure"), (("contact_pressure", tr("Pressure")),)),
 )
 MODE_LEGEND = (
-    ("mode", "Mode Shape", (("mode", "Total"), ("mode_x", "X"), ("mode_y", "Y"), ("mode_z", "Z"))),
+    ("mode", tr("Mode Shape"), (("mode", tr("Total")), ("mode_x", "X"), ("mode_y", "Y"), ("mode_z", "Z"))),
 )
 HEAT_LEGEND = (
-    ("temperature", "Temperature", (("temperature", "Temperature"),)),
+    ("temperature", tr("Temperature"), (("temperature", tr("Temperature")),)),
     (
         "heat_flux",
-        "Heat Flux",
-        (("heat_flux", "Total"), ("heat_flux_x", "X"), ("heat_flux_y", "Y"), ("heat_flux_z", "Z")),
+        tr("Heat Flux"),
+        (("heat_flux", tr("Total")), ("heat_flux_x", "X"), ("heat_flux_y", "Y"), ("heat_flux_z", "Z")),
     ),
-    ("gradient", "Thermal Gradient", (("gradient", "Total"),)),
+    ("gradient", tr("Thermal Gradient"), (("gradient", tr("Total")),)),
 )
 # How a part shakes at a frequency: how far each place swings, and its highest stress in a swing
 SHAKE_LEGEND = tuple(
@@ -84,12 +87,12 @@ SHAKE_LEGEND = tuple(
 )
 MOLD_LEGEND = tuple((key, title, ((key, title),)) for key, title, _unit in sim.MOLD_RESULTS)
 # A study solved step by step keeps every moment: of the strain only its size, and what stays of it
-_STEP_STRAIN = ("strain", "Strain", (("strain", "Equivalent"), ("plastic_strain", "Equivalent Plastic")))
+_STEP_STRAIN = ("strain", tr("Strain"), (("strain", tr("Equivalent")), ("plastic_strain", tr("Equivalent Plastic"))))
 STEP_LEGEND = tuple(_STEP_STRAIN if group[0] == "strain" else group for group in LEGEND)
 # An Event Simulation: how fast each place moves, and how fast that changes
 EVENT_ONLY = (
-    ("velocity", "Velocity", (("velocity", "Total"),)),
-    ("acceleration", "Acceleration", (("acceleration", "Total"),)),
+    ("velocity", tr("Velocity"), (("velocity", tr("Total")),)),
+    ("acceleration", tr("Acceleration"), (("acceleration", tr("Total")),)),
 )
 ALL_LEGENDS = LEGEND + MODE_LEGEND + HEAT_LEGEND + MOLD_LEGEND + (_STEP_STRAIN,) + EVENT_ONLY
 
@@ -119,14 +122,14 @@ def legend_of(kind):
 # results Fission 180 works out itself from the solve's strain tensor at each node (the engine lists
 # the equivalent strain): (key, Fusion's name)
 EXTRA_RESULTS = (
-    ("strain_1", "Strain: 1st Principal"),
-    ("strain_3", "Strain: 3rd Principal"),
-    ("exx", "Strain: Normal XX"),
-    ("eyy", "Strain: Normal YY"),
-    ("ezz", "Strain: Normal ZZ"),
-    ("exy", "Strain: Shear XY"),
-    ("eyz", "Strain: Shear YZ"),
-    ("ezx", "Strain: Shear ZX"),
+    ("strain_1", tr("Strain: 1st Principal")),
+    ("strain_3", tr("Strain: 3rd Principal")),
+    ("exx", tr("Strain: Normal XX")),
+    ("eyy", tr("Strain: Normal YY")),
+    ("ezz", tr("Strain: Normal ZZ")),
+    ("exy", tr("Strain: Shear XY")),
+    ("eyz", tr("Strain: Shear YZ")),
+    ("ezx", tr("Strain: Shear ZX")),
 )
 DEFAULT_RESULT = "safety"  # Fusion opens a Static Stress study's results on Safety Factor
 
@@ -335,13 +338,13 @@ def fmt(value, digits=4):
 
 
 BOLT_COLUMNS = [
-    "Bolt",
-    "Diameter (mm)",
-    "Preload (N)",
-    "Axial force (N)",
-    "Shear force (N)",
-    "Bending moment (N mm)",
-    "Stress in the bolt (MPa)",
+    tr("Bolt"),
+    tr("Diameter (mm)"),
+    tr("Preload (N)"),
+    tr("Axial force (N)"),
+    tr("Shear force (N)"),
+    tr("Bending moment (N mm)"),
+    tr("Stress in the bolt (MPa)"),
 ]
 
 
@@ -519,17 +522,16 @@ def legend(result, stats, unit=None, count=9, banded=False, targets=None, span=N
         "bands": None,
         "custom": custom,
         "span_text": (
-            "Colours from %s to %s"
-            % (with_unit(convert(lo, unit), unit), with_unit(convert(hi, unit), unit))
+            tr("Colours from {lo} to {hi}", lo=with_unit(convert(lo, unit), unit), hi=with_unit(convert(hi, unit), unit))
             if custom
             else ""
         ),
     }
     if result == "safety" and targets is not None:
         out["bands"] = [
-            ("above", "Above %s" % fmt(targets[1]), BAND_COLOURS["above"]),
-            ("meets", "%s to %s" % (fmt(targets[0]), fmt(targets[1])), BAND_COLOURS["meets"]),
-            ("below", "Below %s" % fmt(targets[0]), BAND_COLOURS["below"]),
+            ("above", tr("Above {target}", target=fmt(targets[1])), BAND_COLOURS["above"]),
+            ("meets", tr("{lower} to {upper}", lower=fmt(targets[0]), upper=fmt(targets[1])), BAND_COLOURS["meets"]),
+            ("below", tr("Below {target}", target=fmt(targets[0])), BAND_COLOURS["below"]),
         ]
     return out
 
@@ -581,12 +583,12 @@ def verdict(min_safety, lower, upper, where=None, doubt="", breaks=False, lattic
     with a lattice in the study (`lattice`: what is not known of it), whose walls nobody judged."""
     found = _judged(min_safety, lower, upper, where, breaks)
     if doubt:
-        return "doubt", doubt, ["As it was solved: %s" % found[1]] + ([lattice] if lattice else [])
+        return "doubt", doubt, [tr("As it was solved: {verdict}", verdict=found[1])] + ([lattice] if lattice else [])
     if not lattice:
         return found
     if min_safety is None or min_safety != min_safety:
         return "doubt", lattice, []
-    return "doubt", lattice, ["Of the solid parts alone (its skin too): %s" % found[1]]
+    return "doubt", lattice, [tr("Of the solid parts alone (its skin too): {verdict}", verdict=found[1])]
 
 
 def _judged(min_safety, lower, upper, where=None, breaks=False):
@@ -597,47 +599,56 @@ def _judged(min_safety, lower, upper, where=None, breaks=False):
     if min_safety is None or min_safety != min_safety:
         return (
             "none",
-            "No safety factor: the study material has no strength to compare the stress with.",
-            ["Choose a study material with a yield strength (Study Materials)."],
+            tr("No safety factor: the study material has no strength to compare the stress with."),
+            [tr("Choose a study material with a yield strength (Study Materials).")],
         )
-    value = fmt(min_safety) + (", in %s" % where if where else "")
+    said = {"value": fmt(min_safety), "body": where, "lower": fmt(lower), "upper": fmt(upper)}
     state = target_band(min_safety, lower, upper)
     if state == "below":
-        head = "Below the safety factor target: the lowest safety factor is %s (target %s)." % (
-            value,
-            fmt(lower),
+        head = (
+            tr("Below the safety factor target: the lowest safety factor is {value}, in {body} (target {lower}).", **said)
+            if where
+            else tr("Below the safety factor target: the lowest safety factor is {value} (target {lower}).", **said)
         )
         advice = [
-            "Add material where the stress is high (thicker walls, bigger fillets).",
-            "Choose a stronger material in Study Materials.",
-            "Check that the loads and constraints are what you meant.",
+            tr("Add material where the stress is high (thicker walls, bigger fillets)."),
+            tr("Choose a stronger material in Study Materials."),
+            tr("Check that the loads and constraints are what you meant."),
         ]
         if min_safety < 1.0:
-            head += " Below 1 the part %s under these loads." % (
-                "breaks" if breaks else "bends for good (it yields)"
+            worse = (
+                tr("Below 1 the part breaks under these loads.")
+                if breaks
+                else tr("Below 1 the part bends for good (it yields) under these loads.")
             )
+            head = tjoin(" ", [head, worse])
         else:
             advice.insert(
                 0,
-                "Above 1 the part does not %s, but it has less margin than the target asks."
-                % ("break" if breaks else "yield"),
+                tr("Above 1 the part does not break, but it has less margin than the target asks.")
+                if breaks
+                else tr("Above 1 the part does not yield, but it has less margin than the target asks."),
             )
         return state, head, advice
     if state == "above":
         return (
             state,
-            "Meets the safety factor target with room to spare: the lowest safety factor is %s "
-            "(more than %s)." % (value, fmt(upper)),
+            tr("Meets the safety factor target with room to spare: the lowest safety factor is {value}, in {body} "
+            "(more than {upper}).", **said)
+            if where
+            else tr("Meets the safety factor target with room to spare: the lowest safety factor is {value} "
+            "(more than {upper}).", **said),
             [
-                "The part is much stronger than needed: material could be removed to make it "
-                "lighter.",
+                tr("The part is much stronger than needed: material could be removed to make it "
+                "lighter."),
             ],
         )
     return (
         state,
-        "Meets the safety factor target: the lowest safety factor is %s (target %s to %s)."
-        % (value, fmt(lower), fmt(upper)),
-        ["Make the mesh finer near the lowest safety factor to confirm the number."],
+        tr("Meets the safety factor target: the lowest safety factor is {value}, in {body} (target {lower} to {upper}).", **said)
+        if where
+        else tr("Meets the safety factor target: the lowest safety factor is {value} (target {lower} to {upper}).", **said),
+        [tr("Make the mesh finer near the lowest safety factor to confirm the number.")],
     )
 
 
@@ -645,26 +656,30 @@ def short_verdict(min_safety, lower, upper, doubt="", breaks=False, lattice=""):
     """(state, text) for the legend: the lowest safety factor against the targets in a few
     words (Results Details has the whole sentence)."""
     if doubt:
-        return "doubt", "Do not trust these results yet: Results Details says why"
+        return "doubt", tr("Do not trust these results yet: Results Details says why")
     if lattice:
-        return "doubt", "Not of the lattice itself: Results Details says more"
+        return "doubt", tr("Not of the lattice itself: Results Details says more")
     if min_safety is None or min_safety != min_safety:
-        return "none", "No safety factor (no strength)"
+        return "none", tr("No safety factor (no strength)")
     state = target_band(min_safety, lower, upper)
     value = fmt(min_safety)
     if state == "below":
         if min_safety < 1.0:
-            return state, "Lowest %s: below 1, the part %s" % (value, "breaks" if breaks else "yields")
-        return state, "Lowest %s: below the target %s" % (value, fmt(lower))
+            return state, (
+                tr("Lowest {value}: below 1, the part breaks", value=value)
+                if breaks
+                else tr("Lowest {value}: below 1, the part yields", value=value)
+            )
+        return state, tr("Lowest {value}: below the target {lower}", value=value, lower=fmt(lower))
     if state == "above":
-        return state, "Lowest %s: above %s, very strong" % (value, fmt(upper))
-    return state, "Lowest %s: meets the target %s to %s" % (value, fmt(lower), fmt(upper))
+        return state, tr("Lowest {value}: above {upper}, very strong", value=value, upper=fmt(upper))
+    return state, tr("Lowest {value}: meets the target {lower} to {upper}", value=value, lower=fmt(lower), upper=fmt(upper))
 
 
 LIMITS = (
-    "Linear static stress: small deflections, the material stays elastic and the same in every "
+    tr("Linear static stress: small deflections, the material stays elastic and the same in every "
     "direction (for a print tick 3D-printed in Study Materials), loads do not change. Results are "
-    "a guide, not a guarantee."
+    "a guide, not a guarantee.")
 )
 
 
@@ -674,10 +689,9 @@ def limits(kind=rules.STATIC):
 
 
 OUT_OF_DATE = (
-    "These results are out of date: the design or the study changed after the solve. Solve "
-    "again to see results for the design as it is now."
+    tr("These results are out of date: the design or the study changed after the solve. Solve "
+    "again to see results for the design as it is now.")
 )
-OLD = "Out of date, solve again. It said: %s"
 
 
 def dated(state, head, old):
@@ -685,58 +699,60 @@ def dated(state, head, old):
     never in the colour of a good one. A doubt keeps its own colour."""
     if not old or not head:
         return state, head
-    return ("doubt" if state == "doubt" else "old"), OLD % head
+    return ("doubt" if state == "doubt" else "old"), tr("Out of date, solve again. It said: {verdict}", verdict=head)
 
 
 NOTHING_IN_COMMON = (
-    "These studies have no result in common to compare: choose studies of the same type (a "
-    "Thermal Stress study also compares with a Static Stress or a Thermal one)."
+    tr("These studies have no result in common to compare: choose studies of the same type (a "
+    "Thermal Stress study also compares with a Static Stress or a Thermal one).")
 )
-NO_RESULTS = "This study has no results yet: solve it (SETUP > Solve)."
+NO_RESULTS = tr("This study has no results yet: solve it (SETUP > Solve).")
 
 
 # -- the tables of Results Details and the report --------------------------------------------------
 def body_table(kind, rows, stress="MPa", length="mm", heat="°C"):
     """(headers, [cell texts], column of the safety factor or None) of the table per body.
     rows: simulation_results.body_rows; the units the numbers are shown in."""
-    head, columns, safety = ["Body", "Material"], [], None
+    head, columns, safety = [tr("Body"), tr("Material")], [], None
     if rules.has_modes(kind):
-        head.append("Largest movement (% of the shape's largest)")
+        head.append(tr("Largest movement (% of the shape's largest)"))
         columns.append(lambda r: fmt(100.0 * (r.get("mode_max") or 0.0), 3))
     if rules.has_safety(kind) or kind == rules.SHAKE:
         safety = 4
         head += [
-            "Strength (%s)" % stress,
-            "Max von Mises (%s)" % stress,
-            "Min safety factor",
-            "Max displacement (%s)" % length,
+            tr("Strength ({unit})", unit=stress),
+            tr("Max von Mises ({unit})", unit=stress),
+            tr("Min safety factor"),
+            tr("Max displacement ({unit})", unit=length),
         ]
         columns += [
-            lambda r: "%s (%s)"
-            % (
-                fmt(convert(r["strength"], stress)),
-                "ultimate, lower than yield"
+            lambda r: tfmt(
+                "{strength} ({basis})",
+                strength=fmt(convert(r["strength"], stress)),
+                basis=tr("ultimate, lower than yield", about="which strength")
                 if r.get("breaks_first")
-                else "yield" if r["basis"] == "yield" else "ultimate",
+                else tr("yield", about="which strength")
+                if r["basis"] == "yield"
+                else tr("ultimate", about="which strength"),
             ),
             lambda r: fmt(convert(r["von_mises_max"], stress)),
             lambda r: fmt(r["safety_min"]),
             lambda r: fmt(convert(r["displacement_max"], length)),
         ]
     if kind == rules.MOLDING:
-        head += ["Full after (s)", "Thickest wall (%s)" % length]
+        head += [tr("Full after (s)"), tr("Thickest wall ({unit})", unit=length)]
         columns += [
             lambda r: fmt(r.get("fill_time_max")),
             lambda r: fmt(convert(r.get("wall_thickness_max"), length)),
         ]
     if nl.stepped(kind):
-        head.append("Permanent strain (%)")
+        head.append(tr("Permanent strain (%)"))
         columns.append(lambda r: fmt(100.0 * (r.get("plastic_max") or 0.0), 3))
     if rules.has_heat(kind):
         head += [
-            "Lowest temperature (%s)" % heat,
-            "Highest temperature (%s)" % heat,
-            "Conductivity (W/(m K))",
+            tr("Lowest temperature ({unit})", unit=heat),
+            tr("Highest temperature ({unit})", unit=heat),
+            tr("Conductivity (W/(m K))"),
         ]
         columns += [
             lambda r: fmt(convert(r.get("temperature_min"), heat)),
@@ -807,11 +823,11 @@ def deformations():
 def no_deformation(kind, key=None):
     """Why a study type does not draw its results bent (by scale `key`), "" when it does."""
     if kind == "thermal":
-        return "A Thermal study finds temperatures, not movements: make a Thermal Stress study."
+        return tr("A Thermal study finds temperatures, not movements: make a Thermal Stress study.")
     if kind == rules.MOLDING:
-        return "An Injection Molding study finds how the melt fills the part, not how the part moves."
+        return tr("An Injection Molding study finds how the melt fills the part, not how the part moves.")
     if key == "actual" and rules.has_modes(kind):
-        return "A mode is a shape without a size: it has no true size to draw."
+        return tr("A mode is a shape without a size: it has no true size to draw.")
     return ""
 
 
@@ -827,7 +843,7 @@ def deformation_factor(key, max_displacement, diagonal):
     return sim.deformation_factor(key, max_displacement, diagonal)
 
 
-ANIMATION_MODES = (("once", "Play Once"), ("loop", "Loop"), ("mirror", "Mirror Loop"))
+ANIMATION_MODES = (("once", tr("Play Once")), ("loop", tr("Loop", about="play an animation again and again")), ("mirror", tr("Mirror Loop")))
 ANIMATION_SPEEDS = (0.25, 0.5, 1.0, 1.5, 2.0)  # Fusion: 0.25x to 2x (research 5.7)
 ANIMATION_FRAMES = (10, 20, 40, 60, 100)  # Fusion: up to 100 steps
 SECONDS_PER_PASS = 1.2  # undeformed to deformed at 1x
@@ -865,9 +881,9 @@ def animation_cycle(frames, mode, swings=False):
 
 
 ANIMATION_FILES = (
-    ("gif", "Animated GIF (*.gif)"),
-    ("mp4", "Video (*.mp4)"),
-    ("webp", "Animated WebP (*.webp)"),
+    ("gif", tr("Animated GIF (*.gif)")),
+    ("mp4", tr("Video (*.mp4)")),
+    ("webp", tr("Animated WebP (*.webp)")),
 )
 VIDEO_ROUNDS = 3  # times a loop is played in a video (a player stops at its end)
 
@@ -1509,16 +1525,16 @@ def at_point(values, tets, where):
 
 # -- Solver Data -----------------------------------------------------------------------------------
 STAGE_NAMES = (
-    ("model", "Preparing the model"),
-    ("mesh", "Meshing"),
-    ("mesh_read", "Reading the mesh"),
-    ("mesh_stats", "Measuring the mesh"),
-    ("refine", "Refining the mesh (adaptive)"),
-    ("input", "Writing the solver input"),
-    ("solve", "Solving (CalculiX)"),
-    ("solve_read", "Reading the solver's output"),
-    ("results_read", "Reading the results"),
-    ("results", "Results into the design"),
+    ("model", tr("Preparing the model")),
+    ("mesh", tr("Meshing")),
+    ("mesh_read", tr("Reading the mesh")),
+    ("mesh_stats", tr("Measuring the mesh")),
+    ("refine", tr("Refining the mesh (adaptive)")),
+    ("input", tr("Writing the solver input")),
+    ("solve", tr("Solving (CalculiX)")),
+    ("solve_read", tr("Reading the solver's output")),
+    ("results_read", tr("Reading the results")),
+    ("results", tr("Results into the design")),
 )
 
 
@@ -1533,9 +1549,9 @@ def solver_rows(summary, mesh=None):
     rows = []
     solve = []
     if summary.get("solved"):
-        solve.append(("Solved", str(summary["solved"])))
+        solve.append((tr("Solved"), str(summary["solved"])))
     if summary.get("seconds") is not None:
-        solve.append(("Time taken", _seconds(summary["seconds"])))
+        solve.append((tr("Time taken"), _seconds(summary["seconds"])))
     known = dict(STAGE_NAMES)
     timings = summary.get("timings") or {}
     for key, _name in STAGE_NAMES:
@@ -1547,74 +1563,73 @@ def solver_rows(summary, mesh=None):
     if basis:
         solve.append(
             (
-                "Safety factor from",
+                tr("Safety factor from"),
                 sim.basis_title(
                     basis, any(b.get("breaks_first") for b in (summary.get("bodies") or {}).values())
                 ),
             )
         )
     if solve:
-        rows.append(("Solve", solve))
+        rows.append((tr("Solve", about="noun: one run of the solver"), solve))
     info = dict(mesh or {})
     info.update({k: v for k, v in (summary.get("mesh") or {}).items() if v is not None})
     meshed = []
     if info.get("nodes") is not None:
-        meshed.append(("Nodes", "{:,}".format(int(info["nodes"]))))
+        meshed.append((tr("Nodes"), typed_number.counted(int(info["nodes"]))))
         per_node = 1 if summary.get("type") in ("thermal", rules.MOLDING) else 3
-        meshed.append(("Degrees of freedom", "{:,}".format(per_node * int(info["nodes"]))))
+        meshed.append((tr("Degrees of freedom"), typed_number.counted(per_node * int(info["nodes"]))))
     if info.get("elements") is not None:
-        meshed.append(("Elements", "{:,}".format(int(info["elements"]))))
+        meshed.append((tr("Elements"), typed_number.counted(int(info["elements"]))))
     order = info.get("order")
     if order:
         meshed.append(
             (
-                "Element order",
+                tr("Element order"),
                 (
-                    "Parabolic (10-node tetrahedra)"
+                    tr("Parabolic (10-node tetrahedra)")
                     if order == "parabolic"
-                    else "Linear (4-node tetrahedra)"
+                    else tr("Linear (4-node tetrahedra)")
                 ),
             )
         )
     for key, name in (
-        ("size", "Element size"),
-        ("smallest", "Smallest element edge"),
-        ("largest", "Largest element edge"),
+        ("size", tr("Element size")),
+        ("smallest", tr("Smallest element edge")),
+        ("largest", tr("Largest element edge")),
     ):
         if info.get(key) is not None:
             meshed.append((name, "%s mm" % fmt(info[key])))
     if info.get("worst_aspect") is not None:
-        meshed.append(("Worst aspect ratio", fmt(info["worst_aspect"], 3)))
+        meshed.append((tr("Worst aspect ratio"), fmt(info["worst_aspect"], 3)))
     if info.get("over_limit") is not None:
-        meshed.append(("Elements over the aspect ratio limit", str(int(info["over_limit"]))))
+        meshed.append((tr("Elements over the aspect ratio limit"), str(int(info["over_limit"]))))
     if info.get("mesher"):
-        meshed.append(("Mesher", str(info["mesher"]).capitalize()))
+        meshed.append((tr("Mesher"), str(info["mesher"]).capitalize()))
     if meshed:
-        rows.append(("Mesh", meshed))
+        rows.append((tr("Mesh"), meshed))
     adaptive = summary.get("adaptive") or {}
     passes = adaptive.get("passes") or []
     if passes:
         key = adaptive.get("result")
-        title = result_name(key) if key else "Result"
+        title = result_name(key) if key else tr("Result")
         unit = base_unit(key) if is_result(key) else ""
         steps = []
         for number, step in enumerate(passes, 1):
             steps.append(
                 (
-                    "Solve %d" % number,
-                    "%s nodes, %s elements; %s %s"
-                    % (
-                        "{:,}".format(int(step.get("nodes", 0))),
-                        "{:,}".format(int(step.get("elements", 0))),
-                        title,
-                        with_unit(step.get("value"), unit) if unit else fmt(step.get("value")),
+                    tr("Solve {number}", number=number),
+                    tr("{nodes} nodes, {elements} elements; {result} {value}",
+                        nodes=typed_number.counted(int(step.get("nodes", 0))),
+                        elements=typed_number.counted(int(step.get("elements", 0))),
+                        result=title,
+                        value=with_unit(step.get("value"), unit) if unit else fmt(step.get("value")),
                     ),
                 )
             )
-        rows.append(("Adaptive mesh refinement", steps))
-    notes = [str(n) for n in summary.get("notes") or []]
+        rows.append((tr("Adaptive mesh refinement"), steps))
+    notes = [known_words(str(n)) for n in summary.get("notes") or []]
     if notes:
-        rows.append(("Messages", [("", n) for n in notes]))
+        rows.append((tr("Messages"), [("", n) for n in notes]))
     return rows
 
 
@@ -1624,8 +1639,8 @@ def solver_text(rows):
     for section, items in rows:
         out.append(section)
         for name, value in items:
-            out.append("  %s: %s" % (name, value) if name else "  %s" % value)
-    return "\n".join(out)
+            out.append(tfmt("  {name}: {value}", name=name, value=value) if name else "  %s" % value)
+    return tjoin("\n", out)
 
 
 # -- the convergence plot (adaptive mesh refinement) -----------------------------------------------
@@ -1682,14 +1697,15 @@ def convergence(adaptive, tolerance=None, unit=None):
         unit = base_unit(key) if is_known else ""
     shown = (lambda v: convert(v, unit)) if unit else (lambda v: v)  # noqa: E731
     title = result_name(key) if is_known else str(key)
-    extreme = "lowest" if key == "principal_3" else "highest"
-    said = "the %s value in the part" % extreme
+    low = key == "principal_3"
+    extreme = tr("lowest") if low else tr("highest")
+    said = tr("the lowest value in the part") if low else tr("the highest value in the part")
     if key == "temperature":  # (a difference: hottest less coldest)
-        extreme, said = "range", "the hottest less the coldest place of the part"
+        extreme, said = tr("range", about="highest less lowest"), tr("the hottest less the coldest place of the part")
         shown = lambda v: None if v is None else v * _PER_BASE.get(unit, 1.0)  # noqa: E731
     elif key == "frequency":
-        title, extreme, unit = "Frequency", "lowest", "Hz"
-        said = "the lowest vibration of the part"
+        title, extreme, unit = tr("Frequency", about="how fast the part shakes by itself"), tr("lowest"), "Hz"
+        said = tr("the lowest vibration of the part")
         shown = lambda v: v  # noqa: E731
     solves = []
     previous = None
@@ -1711,19 +1727,19 @@ def convergence(adaptive, tolerance=None, unit=None):
     if last is not None and tolerance is not None:
         converged = last <= float(tolerance) + 1e-9
     if len(solves) == 1:
-        sentence = "One solve only: there is no second solve to compare it with."
+        sentence = tr("One solve only: there is no second solve to compare it with.")
     elif converged is None:
-        sentence = "The result changed by %s %% between the last two solves." % fmt(last, 3)
+        sentence = tr("The result changed by {percent} % between the last two solves.", percent=fmt(last, 3))
     elif converged:
         sentence = (
-            "Converged: the result changed by %s %% between the last two solves, within the "
-            "%s %% tolerance. A finer mesh would change it little." % (fmt(last, 3), fmt(tolerance))
+            tr("Converged: the result changed by {percent} % between the last two solves, within the "
+            "{tolerance} % tolerance. A finer mesh would change it little.", percent=fmt(last, 3), tolerance=fmt(tolerance))
         )
     else:
         sentence = (
-            "Not converged: the result still changed by %s %% between the last two solves, more "
-            "than the %s %% tolerance. Allow more refinements (Settings > Adaptive Mesh "
-            "Refinement) for a more accurate result." % (fmt(last, 3), fmt(tolerance))
+            tr("Not converged: the result still changed by {percent} % between the last two solves, more "
+            "than the {tolerance} % tolerance. Allow more refinements (Settings > Adaptive Mesh "
+            "Refinement) for a more accurate result.", percent=fmt(last, 3), tolerance=fmt(tolerance))
         )
     return {
         "result": key,
@@ -1745,11 +1761,11 @@ def _cell(value):
 
 def _table(headers, rows, cls=""):
     out = ['<table class="%s">' % cls if cls else "<table>"]
-    out.append("<tr>%s</tr>" % "".join("<th>%s</th>" % html.escape(h) for h in headers))
+    out.append("<tr>%s</tr>" % tjoin("", ["<th>%s</th>" % html.escape(h) for h in headers]))
     for row in rows:
-        out.append("<tr>%s</tr>" % "".join(_cell(c) for c in row))
+        out.append("<tr>%s</tr>" % tjoin("", [_cell(c) for c in row]))
     out.append("</table>")
-    return "\n".join(out)
+    return tjoin("\n", out)
 
 
 REPORT_STYLE = """
@@ -1777,6 +1793,13 @@ h1.study { font-size: 22px; margin-top: 48px; border-top: 3px solid #3fa9f5; pad
 """
 
 
+def _page_language():
+    """The <html> tag's attributes."""
+    if language() == "en" or language() not in LANGUAGES:
+        return 'lang="en"'
+    return pair('lang="en"', 'lang="%s"%s' % (language(), ' dir="rtl"' if right_to_left() else ""))
+
+
 def report_html(data):
     """The report (Fusion's RESULTS > Report, research 5.12) as one HTML page.
 
@@ -1789,11 +1812,11 @@ def report_html(data):
     "images": [(caption, src)], "notes": [text]}]. Without "studies" the data is one study's
     (its keys beside the cover's). Any key may be missing."""
     esc = html.escape
-    title = data.get("title") or "Static Stress report"
+    title = data.get("title") or tr("Static Stress report")
     studies = data.get("studies") or [data]
     parts = [
         "<!DOCTYPE html>",
-        '<html lang="en"><head><meta charset="utf-8">',
+        '<html %s><head><meta charset="utf-8">' % _page_language(),
         "<title>%s</title>" % esc(title),
         "<style>%s</style></head><body>" % REPORT_STYLE,
     ]
@@ -1802,49 +1825,58 @@ def report_html(data):
     parts.append("<h1>%s</h1>" % esc(title))
     names = [s.get("study") for s in studies if s.get("study")]
     meta = [
-        data.get("design") and "Design: %s" % data["design"],
-        names and ("Study: %s" if len(names) == 1 else "Studies: %s") % ", ".join(names),
-        data.get("author") and "Author: %s" % data["author"],
-        data.get("date") and "Date: %s" % data["date"],
-        data.get("version") and "Made with Fission 180 %s" % data["version"],
+        data.get("design") and tr("Design: {design}", design=data["design"]),
+        names
+        and (
+            tr("Study: {study}", study=names[0])
+            if len(names) == 1
+            else tr("Studies: {studies}", studies=tjoin(", ", names))
+        ),
+        data.get("author") and tr("Author: {author}", author=data["author"]),
+        data.get("date") and tr("Date: {date}", date=data["date"]),
+        data.get("version") and tr("Made with Fission 180 {version}", version=data["version"]),
     ]
-    parts.append('<p class="meta">%s</p>' % esc(" | ".join(m for m in meta if m)))
+    parts.append('<p class="meta">%s</p>' % esc(tjoin(" | ", [m for m in meta if m])))
     if data.get("picture"):
         parts.append(
-            '<img class="cover" src="%s" alt="Cover picture">' % esc(data["picture"], quote=True)
+            tfmt(
+                '<img class="cover" src="{source}" alt="{words}">',
+                source=esc(data["picture"], quote=True),
+                words=esc(tr("Cover picture"), quote=True),
+            )
         )
     properties = [
         (name, data[key])
         for name, key in (
-            ("Project", "project"),
-            ("Approved by", "approver"),
-            ("Revision", "revision"),
+            (tr("Project", about="in a report: the project a study belongs to"), "project"),
+            (tr("Approved by"), "approver"),
+            (tr("Revision"), "revision"),
         )
         if data.get(key)
     ]
     if properties:
-        parts.append(_table(["Property", "Value"], properties, "properties"))
+        parts.append(_table([tr("Property"), tr("Value")], properties, "properties"))
     summary = (data.get("summary") or "").strip()
     if summary:
         for paragraph in [p.strip() for p in summary.split("\n\n") if p.strip()]:
             parts.append('<p class="summary">%s</p>' % esc(paragraph).replace("\n", "<br>"))
     for study in studies:
         if len(studies) > 1:
-            parts.append('<h1 class="study">%s</h1>' % esc(study.get("study") or "Study"))
+            parts.append('<h1 class="study">%s</h1>' % esc(study.get("study") or tr("Study")))
         parts.extend(_study_html(study))
     parts.append("</body></html>")
-    return "\n".join(parts) + "\n"
+    return tjoin("\n", parts) + "\n"
 
 
 MATERIAL_COLUMNS = [
-    "Body",
-    "Study material",
-    "Young's modulus (MPa)",
-    "Poisson's ratio",
-    "Density (kg/m3)",
-    "Yield strength (MPa)",
-    "Ultimate strength (MPa)",
-    "Safety factor based on",
+    tr("Body"),
+    tr("Study material"),
+    tr("Young's modulus (MPa)"),
+    tr("Poisson's ratio"),
+    tr("Density (kg/m3)"),
+    tr("Yield strength (MPa)"),
+    tr("Ultimate strength (MPa)"),
+    tr("Safety factor based on"),
 ]
 
 
@@ -1859,60 +1891,60 @@ def _study_html(data):
         state, head, advice = verdict_data
         state, head = dated(state, head, data.get("out_of_date"))
         state = "meets" if state == "old" else state  # (its amber)
-        parts.append('<div class="verdict %s"><b>%s</b>' % (esc(state), esc(head)))
+        parts.append(tfmt('<div class="verdict {state}"><b>{verdict}</b>', state=esc(state), verdict=esc(head)))
         if advice:
-            parts.append("<ul>%s</ul>" % "".join("<li>%s</li>" % esc(a) for a in advice))
+            parts.append("<ul>%s</ul>" % tjoin("", ["<li>%s</li>" % esc(a) for a in advice]))
         parts.append("</div>")
     parts.append('<p class="limits">%s</p>' % esc(data.get("limits") or LIMITS))
 
-    parts.append("<h2>Study</h2>")
-    rows = [("Study type", data.get("study_type") or "Static Stress")]
+    parts.append("<h2>%s</h2>" % tr("Study"))
+    rows = [(tr("Study type"), data.get("study_type") or tr("Static Stress"))]
     rows += list(data.get("settings") or [])
-    parts.append(_table(["Setting", "Value"], rows))
+    parts.append(_table([tr("Setting"), tr("Value")], rows))
 
-    parts.append("<h2>Materials</h2>")
+    parts.append("<h2>%s</h2>" % tr("Materials"))
     parts.append(
         _table(data.get("material_columns") or MATERIAL_COLUMNS, data.get("materials") or [])
     )
-    parts.append("<h2>Constraints and loads</h2>")
-    parts.append("<h3>Constraints</h3>")
+    parts.append("<h2>%s</h2>" % tr("Constraints and loads"))
+    parts.append("<h3>%s</h3>" % tr("Constraints"))
     if data.get("constraints"):
-        parts.append(_table(["Name", "Type", "On", "Details"], data["constraints"]))
+        parts.append(_table([tr("Name"), tr("Type"), tr("On", about="what it is on: faces, bodies"), tr("Details")], data["constraints"]))
     else:
-        parts.append("<p>None.</p>")
-    parts.append("<h3>Loads</h3>")
+        parts.append("<p>%s</p>" % tr("None."))
+    parts.append("<h3>%s</h3>" % tr("Loads"))
     if data.get("loads"):
-        parts.append(_table(["Name", "Type", "On", "Details"], data["loads"]))
+        parts.append(_table([tr("Name"), tr("Type"), tr("On", about="what it is on: faces, bodies"), tr("Details")], data["loads"]))
     else:
-        parts.append("<p>None.</p>")
+        parts.append("<p>%s</p>" % tr("None."))
     if data.get("contacts"):
-        parts.append("<h3>Contacts</h3><p>%s</p>" % esc(data["contacts"]))
+        parts.append(tfmt("<h3>{title}</h3><p>{contacts}</p>", title=tr("Contacts"), contacts=esc(data["contacts"])))
 
-    parts.append("<h2>Mesh</h2>")
-    parts.append(_table(["", "Value"], data.get("mesh") or []))
+    parts.append("<h2>%s</h2>" % tr("Mesh"))
+    parts.append(_table(["", tr("Value")], data.get("mesh") or []))
     convergence = data.get("convergence")
     if convergence:
         unit = convergence.get("unit") or ""
-        parts.append("<h3>Adaptive mesh refinement</h3>")
+        parts.append("<h3>%s</h3>" % tr("Adaptive mesh refinement"))
         parts.append(
             _table(
                 [
-                    "Solve",
-                    "Nodes",
-                    "Elements",
-                    "%s, %s%s"
-                    % (
-                        convergence["title"],
-                        convergence["extreme"],
-                        " (%s)" % unit if unit else "",
+                    tr("Solve", about="noun: one run of the solver"),
+                    tr("Nodes"),
+                    tr("Elements"),
+                    tfmt(
+                        "{result}, {extreme}{unit}",
+                        result=convergence["title"],
+                        extreme=convergence["extreme"],
+                        unit=" (%s)" % unit if unit else "",
                     ),
-                    "Change",
+                    tr("Change", about="noun: how much a result changed"),
                 ],
                 [
                     (
                         step["solve"],
-                        "{:,}".format(step["nodes"]),
-                        "{:,}".format(step["elements"]),
+                        typed_number.counted(step["nodes"]),
+                        typed_number.counted(step["elements"]),
                         fmt(step["value"]),
                         "-" if step["change"] is None else "%s %%" % fmt(step["change"], 3),
                     )
@@ -1922,7 +1954,7 @@ def _study_html(data):
         )
         parts.append("<p>%s</p>" % esc(convergence["sentence"]))
 
-    parts.append("<h2>Results</h2>")
+    parts.append("<h2>%s</h2>" % tr("Results"))
     if data.get("modes"):
         parts.append(_table(data["modes"][0], data["modes"][1:]))
     result_rows = [
@@ -1930,42 +1962,46 @@ def _study_html(data):
         for key, lo, hi, unit in data.get("results") or []
     ]
     if result_rows or not data.get("modes"):
-        parts.append(_table(["Result", "Min", "Max", "Unit"], result_rows))
+        parts.append(_table([tr("Result"), tr("Min"), tr("Max"), tr("Unit")], result_rows))
     if data.get("bodies"):
-        parts.append("<h3>Per body</h3>")
+        parts.append("<h3>%s</h3>" % tr("Per body"))
         columns = (
             data.get("body_columns")
             or body_table(rules.STATIC, [], *(data.get("body_units") or ()))[0]
         )
         parts.append(_table(columns, data["bodies"]))
     if data.get("molding"):
-        parts.append("<h2>Fill Estimate</h2>")
+        parts.append("<h2>%s</h2>" % tr("Fill Estimate"))
         parts.append(_table(data["molding"][0], data["molding"][1:]))
     if data.get("heat"):
-        parts.append("<h3>Heat</h3>")
+        parts.append("<h3>%s</h3>" % tr("Heat"))
         parts.append(_table(data["heat"][0], data["heat"][1:]))
     if data.get("reactions"):
-        parts.append("<h3>Reaction force</h3>")
+        parts.append("<h3>%s</h3>" % tr("Reaction force"))
         parts.append(
             _table(
-                ["Constraint"]
+                [tr("Constraint")]
                 + [
-                    "%s (%s)" % (c, data.get("reaction_unit") or "N")
-                    for c in ("X", "Y", "Z", "Total")
+                    tfmt("{axis} ({unit})", axis=c, unit=data.get("reaction_unit") or "N")
+                    for c in ("X", "Y", "Z", tr("Total"))
                 ],
                 data["reactions"],
             )
         )
     if data.get("bolts"):
-        parts.append("<h3>Bolts</h3>")
+        parts.append("<h3>%s</h3>" % tr("Bolts"))
         parts.append(_table(BOLT_COLUMNS, data["bolts"]))
     images = data.get("images") or []
     if images:
-        parts.append("<h2>Pictures</h2>")
+        parts.append("<h2>%s</h2>" % tr("Pictures"))
         for caption, src in images:
             parts.append(
-                '<figure><img src="%s" alt="%s"><figcaption>%s</figcaption></figure>'
-                % (esc(src, quote=True), esc(caption, quote=True), esc(caption))
+                tfmt(
+                    '<figure><img src="{source}" alt="{words}"><figcaption>{caption}</figcaption></figure>',
+                    source=esc(src, quote=True),
+                    words=esc(caption, quote=True),
+                    caption=esc(caption),
+                )
             )
     for note in data.get("notes") or []:
         parts.append('<p class="limits">%s</p>' % esc(note))

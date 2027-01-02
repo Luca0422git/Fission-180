@@ -11,13 +11,14 @@ is there again (the change taken back, a step switched on again).
 import FreeCAD as App
 
 from . import curves, log
+from .i18n import tr
 
 KEPT = "Fission180KeptPlane"  # the way it was attached ("FlatFace"), while its face is gone
 WARNING = "Fission180Warning"  # (timeline_ops.WARNING)
 OFF = "Deactivated"
 GONE = (
-    "The face it was on is gone; it stays where it was. Right-click it > Redefine Sketch Plane "
-    "to put it on another face."
+    tr("The face it was on is gone; it stays where it was. Right-click it > Redefine Sketch Plane "
+    "to put it on another face.")
 )
 
 

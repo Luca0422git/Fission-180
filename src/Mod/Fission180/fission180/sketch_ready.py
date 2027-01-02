@@ -13,11 +13,12 @@ from time import perf_counter
 from . import log
 
 # (what sketch_ui.edit_sketch takes in on the first sketch; one that is loaded already costs nothing)
-OURS = (
+OURS = (  # no-tr: begin
     "dialog_place edit_marker edit_rollback sketch_arc_middle sketch_areas sketch_axes sketch_centerline "
     "sketch_curve_picks sketch_dimension_signs sketch_draw_helpers sketch_external sketch_feature_options "
     "sketch_field_names sketch_grid sketch_helpers sketch_line sketch_mode sketch_palette sketch_pattern_core "
     "sketch_pattern_glyphs sketch_pattern_record sketch_put_back sketch_right_angles sketch_select sketch_ui"
+    # no-tr: end
 ).split()
 THEIRS = ("SketcherGui", "Sketcher", "Profiles", "Show")
 

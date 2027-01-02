@@ -505,7 +505,7 @@ def section_lines(section):
         return found
 
     drawn = drawing_drawn.of(section)
-    found = work() if drawn is None else list(drawn.keep("by index", work))
+    found = work() if drawn is None else list(drawn.keep("by index", work))  # no-tr
     # TechDraw lists the lines added to a view after its own, and goes on listing those taken off
     # (or taken back by an undo) until it has drawn the view again: they looked like lines of
     # the part meanwhile, and the depth and the hatching were worked out from them.
@@ -779,7 +779,7 @@ def refresh(section, force=False):
         from . import drawing_bent
 
         say = log if isinstance(exc, drawing_bent.NotFound) else warn
-        say("lines of %s: %s" % (section.Label, exc))
+        say("lines of %s: %s" % (section.Label, exc))  # no-tr
         hidden = {}
     data = [[i] + [round(c, 4) for c in _middle(e)] for i, e in sorted(hidden.items())]
     changed = _apply(section, hidden, data)

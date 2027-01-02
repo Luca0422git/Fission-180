@@ -31,6 +31,7 @@ import FreeCAD as App
 
 from . import bodies, change_log, log
 from . import decal_core as core
+from .i18n import tr
 
 TYPE = "Decal"
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp")
@@ -48,8 +49,8 @@ OPTION_PROPS = {
 TANGENT_DEG = 2.0  # faces meeting within this angle are one surface for Chain Faces
 RECORD = "FaceRecord"
 GONE = (
-    "The face this decal was on is gone (a step removed or replaced it). Double-click the "
-    "decal and click a face to put it there, or delete it."
+    tr("The face this decal was on is gone (a step removed or replaced it). Double-click the "
+    "decal and click a face to put it there, or delete it.")
 )
 
 
@@ -85,6 +86,7 @@ class DecalFeature:
             obj.addProperty(kind, name, "Decal", doc, status)
             return True
 
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkGlobal", "Body", "The body the decal is on")
         add("App::PropertyString", "FaceName", "The face it is on (found again when renamed)")
         add("App::PropertyPlacement", "Anchor", "Its frame on the face", True)
@@ -118,6 +120,7 @@ class DecalFeature:
         add("App::PropertyInteger", MESH_RULE, "How what is drawn was cut", True, True)
         add("App::PropertyString", RECORD, "The face at the last compute (followed)", True, True)
         add("App::PropertyPlacement", "BodyPlace", "The body's placement then", True, True)
+        # no-tr: end
         bodies.mark(obj, TYPE)
 
     def onDocumentRestored(self, obj):
@@ -150,10 +153,10 @@ class DecalFeature:
 def body_shape(body):
     """The body's solid as it is now (in its component's coordinates)."""
     if body is None or not bodies.alive(body):
-        raise DecalError("The body of this decal is gone (deleted?). Delete the decal.")
+        raise DecalError(tr("The body of this decal is gone (deleted?). Delete the decal."))
     shape = body.Shape
     if shape.isNull() or not shape.Faces:
-        raise DecalError("%s has no faces to put the decal on." % body.Label)
+        raise DecalError(tr("{body} has no faces to put the decal on.", body=body.Label))
     return shape
 
 
@@ -1219,7 +1222,7 @@ def _laid(body, face_name, point):
     try:
         face = shape.getElement(face_name)
     except Exception:
-        raise DecalError("Click a face of a body.") from None
+        raise DecalError(tr("Click a face of a body.")) from None
     point = App.Vector(point)
     try:
         point = face.Surface.value(*face.Surface.parameter(point))  # exactly on the face
@@ -1245,9 +1248,9 @@ def make(body, face_name, point, image_path, pixels, label=None):
     """A decal on `face_name` of `body` at `point` (the body's component's coordinates) with
     the picture `image_path` of `pixels` (w, h). Returns it (recomputed)."""
     if not image_path or not os.path.isfile(image_path):
-        raise DecalError("The image was not found: %s" % (image_path or "(no file)"))
+        raise DecalError(tr("The image was not found: {file}", file=image_path or tr("(no file)")))
     if os.path.splitext(image_path)[1].lower() not in IMAGE_EXTENSIONS:
-        raise DecalError("Choose a PNG, JPEG, TIFF or BMP image.")
+        raise DecalError(tr("Choose a PNG, JPEG, TIFF or BMP image."))
     face, anchor, kind, cylinder = _laid(body, face_name, point)
     doc = body.Document
     obj = doc.addObject("App::FeaturePython", "Decal")

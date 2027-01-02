@@ -27,7 +27,7 @@ ANGLE = 10.0  # render.tessellated's
 def triangles(folder, files, tolerance, progress=None):
     """In the other program: render._tessellated of each file's shape (None: it could not be done)."""
     if threading.current_thread() is not threading.main_thread():
-        raise RuntimeError("no other program could be started")  # (own_process: "it runs here, as before")
+        raise RuntimeError("no other program could be started")  # no-tr (own_process: "it runs here, as before")
     import Part
 
     from . import render
@@ -97,7 +97,7 @@ class Ahead:
                 self._write()
                 return True
             if self._thread is None:
-                self._thread = threading.Thread(target=self._ask, name="Fission 180 render, triangles", daemon=True)
+                self._thread = threading.Thread(target=self._ask, name="Fission 180 render, triangles", daemon=True)  # no-tr
                 self._thread.start()
             if self._thread.is_alive():
                 return True

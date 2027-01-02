@@ -22,6 +22,7 @@ import FreeCAD as App
 from . import log, warn
 
 _OLD = {}  # document name -> [(kind, section name)]
+# no-tr: begin (only the log says these)
 WHY = {
     "coil": "a coil with a negative angle was its mirror image, a tapered coil on a raised "
     "face drifted",
@@ -29,6 +30,7 @@ WHY = {
     "body_pattern": "a pattern or mirror of bodies copied the body as it is now, so a Move or "
     "an edit of the original after the pattern reached every copy",
 }
+# no-tr: end
 
 
 def mark(section, kind):

@@ -1,0 +1,4929 @@
+# Fission 180 in Hindi (हिन्दी): files.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: hi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/clipboard_ui.py
+msgid "A mesh body is not pasted into another design: export it there, then Insert Mesh here."
+msgstr "मेश बॉडी दूसरे डिज़ाइन में पेस्ट नहीं होती: उसे वहाँ एक्सपोर्ट करें, फिर यहाँ “मेश डालें” चुनें।"
+
+#: fission180/clipboard_ui.py
+msgid "Copy the selected component or body (Ctrl+C); paste it with Ctrl+V"
+msgstr "चुने हुए कंपोनेंट या बॉडी को कॉपी करें (Ctrl+C); Ctrl+V से पेस्ट करें"
+
+#: fission180/clipboard_ui.py
+msgid "Could not paste: {error}"
+msgstr "पेस्ट नहीं हो सका: {error}"
+
+#: fission180/clipboard_ui.py
+msgid "Cut moves solid bodies and components, not mesh bodies."
+msgstr "“कट करें” सॉलिड बॉडी और कंपोनेंट को मूव करता है, मेश बॉडी को नहीं।"
+
+#: fission180/clipboard_ui.py
+msgid "Cut moves things inside one design. To bring {names} here, press Ctrl+C in {design}, then paste."
+msgstr "“कट करें” एक ही डिज़ाइन के अंदर चीज़ों को मूव करता है। {names} को यहाँ लाने के लिए “{design}” में Ctrl+C दबाएँ, फिर पेस्ट करें।"
+
+#: fission180/clipboard_ui.py
+msgid "Cut the selected component or body (Ctrl+X); Paste then moves it into another component"
+msgstr "चुने हुए कंपोनेंट या बॉडी को कट करें (Ctrl+X); फिर “पेस्ट करें” उसे दूसरे कंपोनेंट में मूव करता है"
+
+#: fission180/clipboard_ui.py
+msgid "Cut: {names}. Right-click the component it goes into, then Paste."
+msgstr "कट किया गया: {names}। जिस कंपोनेंट में डालना है उस पर राइट-क्लिक करें, फिर “पेस्ट करें” चुनें।"
+
+#: fission180/clipboard_ui.py
+msgid "Nothing to paste: select a component or a body and press Ctrl+C first."
+msgstr "पेस्ट करने के लिए कुछ नहीं है: पहले कोई कंपोनेंट या बॉडी चुनें और Ctrl+C दबाएँ।"
+
+#: fission180/clipboard_ui.py
+msgid "Nothing to paste: the design it was copied in is closed. Open it, copy again, then paste here."
+msgstr "पेस्ट करने के लिए कुछ नहीं है: जिस डिज़ाइन में कॉपी किया गया था, वह बंद है। उसे खोलें, फिर से कॉपी करें, फिर यहाँ पेस्ट करें।"
+
+#: fission180/clipboard_ui.py
+msgid "Paste the copied component as a linked instance (editing one changes both), or a copy of the copied body (Ctrl+V). Copied in another open design: an independent copy with its features"
+msgstr "कॉपी किए हुए कंपोनेंट को लिंक किए हुए इंस्टेंस के रूप में पेस्ट करें (एक को एडिट करने से दोनों बदलते हैं), या कॉपी की हुई बॉडी की कॉपी (Ctrl+V)। दूसरे खुले डिज़ाइन से कॉपी किया हो, तो अपने फ़ीचर के साथ स्वतंत्र कॉपी"
+
+#: fission180/clipboard_ui.py
+msgid "Paste the copied component as an independent copy with its own features"
+msgstr "कॉपी किए हुए कंपोनेंट को अपने फ़ीचर वाली स्वतंत्र कॉपी के रूप में पेस्ट करें"
+
+#: fission180/clipboard_ui.py
+msgid "Pasted from {design}: {names}, an independent copy with its own features."
+msgstr "“{design}” से पेस्ट किया गया: {names}, अपने फ़ीचर के साथ स्वतंत्र कॉपी।"
+
+#: fission180/clipboard_ui.py
+msgid "Pasting"
+msgstr "पेस्ट किया जा रहा है"
+
+#: fission180/clipboard_ui.py
+msgid "Select a component or a body to copy (click it, or its browser row)."
+msgstr "कॉपी करने के लिए कोई कंपोनेंट या बॉडी चुनें (उस पर या ब्राउज़र में उसकी रो पर क्लिक करें)।"
+
+#: fission180/clipboard_ui.py
+msgid "Select a component or a body to cut (click it, or its browser row)."
+msgstr "कट करने के लिए कोई कंपोनेंट या बॉडी चुनें (उस पर या ब्राउज़र में उसकी रो पर क्लिक करें)।"
+
+#: fission180/clipboard_ui.py
+msgid "Switched off, because both sides are in one component now: {joints}."
+msgstr "बंद किए गए, क्योंकि अब दोनों तरफ़ें एक ही कंपोनेंट में हैं: {joints}।"
+
+#: fission180/clipboard_ui.py
+msgid "That mesh body has changed since it was copied: copy it again."
+msgstr "कॉपी करने के बाद वह मेश बॉडी बदल गई है: उसे फिर से कॉपी करें।"
+
+#: fission180/clipboard_ui.py
+msgid "{copy} is not the same as {part}: look at {names} and {count} more before you go on. Undo takes the copy away again."
+msgstr "“{copy}” और “{part}” एक जैसे नहीं हैं: आगे बढ़ने से पहले {names} और {count} अन्य को देख लें। “पूर्ववत करें” से कॉपी फिर हट जाती है।"
+
+#: fission180/clipboard_ui.py
+msgid "{copy} is not the same as {part}: look at {names} before you go on. Undo takes the copy away again."
+msgstr "“{copy}” और “{part}” एक जैसे नहीं हैं: आगे बढ़ने से पहले {names} को देख लें। “पूर्ववत करें” से कॉपी फिर हट जाती है।"
+
+#: fission180/clipboard_ui.py
+msgid "{names} is in the design's top level already."
+msgstr "डिज़ाइन के सबसे ऊपरी लेवल पर पहले से: {names}।"
+
+#: fission180/clipboard_ui.py
+msgid "{names} is in {component} already."
+msgstr "“{component}” में पहले से: {names}।"
+
+#: fission180/clipboard_ui.py
+msgid "{names} moved to the design's top level."
+msgstr "{names} को डिज़ाइन के सबसे ऊपरी लेवल पर मूव किया गया।"
+
+#: fission180/clipboard_ui.py
+msgid "{names} moved to {component}."
+msgstr "{names} को “{component}” में मूव किया गया।"
+
+#: fission180/data_panel_core.py
+#: fission180/data_panel_ui.py
+msgid "(conflict)"
+msgstr "(टकराव)"
+
+#: fission180/data_panel_core.py
+#: fission180/versions.py
+msgid "A folder called {name} is already in {folder}."
+msgstr "“{folder}” में “{name}” नाम का फ़ोल्डर पहले से है।"
+
+#: fission180/data_panel_core.py
+msgid "A name cannot hold < > : \" / \\ | ? * or end with a dot."
+msgstr "नाम में < > : \" / \\ | ? * नहीं हो सकते और उसके अंत में बिंदु नहीं हो सकता।"
+
+#: fission180/data_panel_core.py
+msgid "in the top folder"
+msgstr "सबसे ऊपरी फ़ोल्डर में"
+
+#: fission180/data_panel_core.py
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+msgid "in {folder}"
+msgstr "“{folder}” में"
+
+#: fission180/data_panel_core.py
+#: fission180/hardware_catalog.py
+#: fission180/home_core.py
+msgid "just now"
+msgstr "अभी-अभी"
+
+#: fission180/data_panel_core.py
+#: fission180/versions.py
+msgid "Last saved"
+msgstr "पिछली बार सेव किया गया"
+
+#: fission180/data_panel_core.py
+msgid "Nothing called \"{query}\" in this place."
+msgstr "इस लोकेशन में “{query}” नाम की कोई चीज़ नहीं है।"
+
+#: fission180/data_panel_core.py
+#: fission180/qt_words.py
+#: fission180/versions_ui.py
+msgctxt "of a file, in bytes"
+msgid "Size"
+msgstr "साइज़"
+
+#: fission180/data_panel_core.py
+msgid "STEP / IGES file"
+msgstr "STEP / IGES फ़ाइल"
+
+#: fission180/data_panel_core.py
+msgid "Type a name."
+msgstr "नाम लिखें।"
+
+#: fission180/data_panel_core.py
+msgid "Windows keeps the name {name} for itself. Choose another name."
+msgstr "{name} नाम Windows अपने लिए रखता है। दूसरा नाम चुनें।"
+
+#: fission180/data_panel_core.py
+#: fission180/home_core.py
+msgid "yesterday"
+msgstr "कल"
+
+#: fission180/data_panel_core.py
+msgid "{count} found for \"{query}\""
+msgstr "“{query}” के लिए {count} मिले"
+
+#: fission180/data_panel_core.py
+msgid "{count} found for \"{query}\" (the first ones)"
+msgstr "“{query}” के लिए {count} मिले (शुरुआती)"
+
+#: fission180/data_panel_core.py
+#: fission180/home_core.py
+msgid "{hours} h ago"
+msgstr "{hours} घंटे पहले"
+
+#: fission180/data_panel_core.py
+#: fission180/home_core.py
+msgid "{minutes} min ago"
+msgstr "{minutes} मिनट पहले"
+
+#: fission180/data_panel_core.py
+msgid "{name} cannot go into itself."
+msgstr "“{name}” को उसी के अंदर नहीं रखा जा सकता।"
+
+#: fission180/data_panel_core.py
+msgid "{name} is in that folder already."
+msgstr "“{name}” पहले से उसी फ़ोल्डर में है।"
+
+#: fission180/data_panel_core.py
+msgid "{name} is there already. Choose another name."
+msgstr "“{name}” पहले से मौजूद है। दूसरा नाम चुनें।"
+
+#: fission180/data_panel_core.py
+#: fission180/hardware_catalog.py
+#: fission180/home_core.py
+msgid "{n} day ago"
+msgid_plural "{n} days ago"
+msgstr[0] "{n} दिन पहले"
+msgstr[1] "{n} दिन पहले"
+
+#: fission180/data_panel_core.py
+msgid "{n} design"
+msgid_plural "{n} designs"
+msgstr[0] "{n} डिज़ाइन"
+msgstr[1] "{n} डिज़ाइन"
+
+#: fission180/data_panel_core.py
+msgid "{n} folder"
+msgid_plural "{n} folders"
+msgstr[0] "{n} फ़ोल्डर"
+msgstr[1] "{n} फ़ोल्डर"
+
+#: fission180/data_panel_core.py
+msgid "{size}, last saved {time}"
+msgstr "{size}, पिछली बार सेव किया गया: {time}"
+
+#: fission180/data_panel_core.py
+msgid "{size}, last saved {time}, {n} version"
+msgid_plural "{size}, last saved {time}, {n} versions"
+msgstr[0] "{size}, पिछली बार सेव किया गया: {time}, {n} वर्शन"
+msgstr[1] "{size}, पिछली बार सेव किया गया: {time}, {n} वर्शन"
+
+#: fission180/data_panel_ui.py
+msgid "(offline)"
+msgstr "(ऑफ़लाइन)"
+
+#: fission180/data_panel_ui.py
+msgid "A design called {name} is there already. Choose another name."
+msgstr "“{name}” नाम का डिज़ाइन पहले से मौजूद है। दूसरा नाम चुनें।"
+
+#: fission180/data_panel_ui.py
+msgid "An uploaded STEP, IGES or Partdown file keeps its name here."
+msgstr "अपलोड की हुई STEP, IGES या Partdown फ़ाइल का नाम यहाँ वही रहता है।"
+
+#: fission180/data_panel_ui.py
+msgid "Choose the project folder (your NAS folder)"
+msgstr "प्रोजेक्ट फ़ोल्डर चुनें (आपका NAS फ़ोल्डर)"
+
+#: fission180/data_panel_ui.py
+msgid "Close the design before renaming it."
+msgstr "नाम बदलने से पहले डिज़ाइन बंद करें।"
+
+#: fission180/data_panel_ui.py
+msgid "Close the details"
+msgstr "विवरण बंद करें"
+
+#: fission180/data_panel_ui.py
+msgid "Close {designs} first: it uses {name}."
+msgstr "पहले {designs} को बंद करें: उसमें “{name}” का इस्तेमाल है।"
+
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+msgid "Compare with {name}"
+msgstr "“{name}” से तुलना करें"
+
+#: fission180/data_panel_ui.py
+msgid "Copy a design or a STEP / IGES file into this folder (or drop files on the panel)"
+msgstr "कोई डिज़ाइन या STEP / IGES फ़ाइल इस फ़ोल्डर में कॉपी करें (या फ़ाइलें पैनल पर छोड़ें)"
+
+#: fission180/data_panel_ui.py
+msgid "Copy..."
+msgstr "कॉपी करें..."
+
+#: fission180/data_panel_ui.py
+#: fission180/versions_ui.py
+msgid "Could not move: {error}"
+msgstr "मूव नहीं हो सका: {error}"
+
+#: fission180/data_panel_ui.py
+msgid "Could not rename: {error}"
+msgstr "नाम नहीं बदला जा सका: {error}"
+
+#: fission180/data_panel_ui.py
+msgid "Designs and STEP / IGES files (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS);;Partdown designs (*.zip *.asm *.part *.asm.txt *.part.txt)"
+msgstr "डिज़ाइन और STEP / IGES फ़ाइलें (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS);;Partdown डिज़ाइन (*.zip *.asm *.part *.asm.txt *.part.txt)"
+
+#: fission180/data_panel_ui.py
+msgid "Find designs and folders by name, in every folder of this place"
+msgstr "इस लोकेशन के हर फ़ोल्डर में डिज़ाइन और फ़ोल्डर नाम से खोजें"
+
+#: fission180/data_panel_ui.py
+#: fission180/electronics_fab_ui.py
+#: fission180/locations_core.py
+#: fission180/locations_ui.py
+msgid "Folder"
+msgstr "फ़ोल्डर"
+
+#: fission180/data_panel_ui.py
+msgid "Folder, in {folder}"
+msgstr "फ़ोल्डर, “{folder}” में"
+
+#: fission180/data_panel_ui.py
+msgctxt "how files are shown"
+msgid "Grid"
+msgstr "ग्रिड"
+
+#: fission180/data_panel_ui.py
+#: fission180/my_library_ui.py
+msgid "Insert"
+msgstr "डालें"
+
+#: fission180/data_panel_ui.py
+msgid "Insert a Copy into Current Design"
+msgstr "मौजूदा डिज़ाइन में कॉपी डालें"
+
+#: fission180/data_panel_ui.py
+msgid "Insert into Current Design"
+msgstr "मौजूदा डिज़ाइन में डालें"
+
+#: fission180/data_panel_ui.py
+msgid "Insert into Current Design (linked)"
+msgstr "मौजूदा डिज़ाइन में डालें (लिंक के साथ)"
+
+#: fission180/data_panel_ui.py
+msgid "Insert into the open design (or drag the card into its 3D view: a copy goes in)"
+msgstr "खुले हुए डिज़ाइन में डालें (या कार्ड को उसके 3D व्यू में ड्रैग करें: उसकी कॉपी डाली जाती है)"
+
+#: fission180/data_panel_ui.py
+msgid "It inserts no other design"
+msgstr "इसमें कोई दूसरा डिज़ाइन नहीं डाला गया है"
+
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+msgid "Keep This One"
+msgstr "इसे बनाए रखें"
+
+#: fission180/data_panel_ui.py
+msgctxt "how files are shown"
+msgid "List"
+msgstr "सूची"
+
+#: fission180/data_panel_ui.py
+msgid "List view / grid view"
+msgstr "सूची व्यू / ग्रिड व्यू"
+
+#: fission180/data_panel_ui.py
+msgid "Looking for {folder}..."
+msgstr "{folder} को खोजा जा रहा है..."
+
+#: fission180/data_panel_ui.py
+msgid "Milestones"
+msgstr "माइलस्टोन"
+
+#: fission180/data_panel_ui.py
+msgid "Move it to the trash folder (after a question)"
+msgstr "इसे ट्रैश फ़ोल्डर में डालें (पहले पूछा जाता है)"
+
+#: fission180/data_panel_ui.py
+msgid "Move..."
+msgstr "मूव करें..."
+
+#: fission180/data_panel_ui.py
+#: fission180/electronics_sch_panels.py
+#: fission180/my_library_core.py
+#: fission180/my_library_ui.py
+msgid "My Library"
+msgstr "मेरी लाइब्रेरी"
+
+#: fission180/data_panel_ui.py
+#: fission180/qt_words.py
+#: fission180/versions_ui.py
+msgid "New Folder"
+msgstr "नया फ़ोल्डर"
+
+#: fission180/data_panel_ui.py
+msgid "New Folder in the folder shown; type its name"
+msgstr "दिख रहे फ़ोल्डर में नया फ़ोल्डर; उसका नाम लिखें"
+
+#: fission180/data_panel_ui.py
+msgid "New Project"
+msgstr "नया प्रोजेक्ट"
+
+#: fission180/data_panel_ui.py
+msgid "New Project: a new project (a folder at the top of this place); type its name"
+msgstr "नया प्रोजेक्ट: एक नया प्रोजेक्ट (इस लोकेशन में सबसे ऊपर एक फ़ोल्डर); उसका नाम लिखें"
+
+#: fission180/data_panel_ui.py
+msgid "No design of this place inserts it"
+msgstr "इस लोकेशन के किसी डिज़ाइन में यह नहीं डाला गया है"
+
+#: fission180/data_panel_ui.py
+msgid "No versions saved yet"
+msgstr "अभी कोई वर्शन सेव नहीं हुआ"
+
+#: fission180/data_panel_ui.py
+#: fission180/versions.py
+#: fission180/versions_ui.py
+msgid "Project"
+msgstr "प्रोजेक्ट"
+
+#: fission180/data_panel_ui.py
+msgid "Project folder (where your designs live)"
+msgstr "प्रोजेक्ट फ़ोल्डर (जहाँ आपके डिज़ाइन रहते हैं)"
+
+#: fission180/data_panel_ui.py
+msgid "Project, in {folder}"
+msgstr "प्रोजेक्ट, “{folder}” में"
+
+#: fission180/data_panel_ui.py
+#: fission180/versions_ui.py
+msgid "Promote"
+msgstr "प्रमोट करें"
+
+#: fission180/data_panel_ui.py
+msgid "Refresh"
+msgstr "रीफ़्रेश करें"
+
+#: fission180/data_panel_ui.py
+msgid "Search this place"
+msgstr "इस लोकेशन में खोजें"
+
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+#: fission180/render_panels.py
+msgid "Show in Folder"
+msgstr "फ़ोल्डर में दिखाएँ"
+
+#: fission180/data_panel_ui.py
+msgid "Sort the designs (folders stay first)"
+msgstr "डिज़ाइन को क्रम में लगाएँ (फ़ोल्डर पहले रहते हैं)"
+
+#: fission180/data_panel_ui.py
+#: fission180/versions_ui.py
+msgid "The design could not be inserted: {error}"
+msgstr "डिज़ाइन को डाला नहीं जा सका: {error}"
+
+#: fission180/data_panel_ui.py
+msgid "The file could not be uploaded: {error}"
+msgstr "फ़ाइल को अपलोड नहीं किया जा सका: {error}"
+
+#: fission180/data_panel_ui.py
+msgid "The files could not be inserted: {error}"
+msgstr "फ़ाइलों को डाला नहीं जा सका: {error}"
+
+#: fission180/data_panel_ui.py
+#: fission180/versions_ui.py
+msgid "The folder could not be made: {error}"
+msgstr "फ़ोल्डर को बनाया नहीं जा सका: {error}"
+
+#: fission180/data_panel_ui.py
+msgid "The folder could not be read: {error}"
+msgstr "फ़ोल्डर को पढ़ा नहीं जा सका: {error}"
+
+#: fission180/data_panel_ui.py
+msgid "The project could not be made: {error}"
+msgstr "प्रोजेक्ट को बनाया नहीं जा सका: {error}"
+
+#: fission180/data_panel_ui.py
+msgid "The project folder {folder} is not there. Choose one with the ... button."
+msgstr "प्रोजेक्ट फ़ोल्डर {folder} वहाँ नहीं है। ... बटन से कोई फ़ोल्डर चुनें।"
+
+#: fission180/data_panel_ui.py
+msgid "This place is offline: {folder} is not reachable now (is the cloud app running, the NAS on?)."
+msgstr "यह लोकेशन ऑफ़लाइन है: {folder} तक अभी पहुँचा नहीं जा सकता (क्या क्लाउड ऐप चल रहा है, NAS चालू है?)।"
+
+#: fission180/data_panel_ui.py
+#: fission180/surface_ui.py
+msgid "Up"
+msgstr "ऊपर"
+
+#: fission180/data_panel_ui.py
+msgid "Up one folder (Backspace)"
+msgstr "एक फ़ोल्डर ऊपर (Backspace)"
+
+#: fission180/data_panel_ui.py
+#: fission180/layout_ui.py
+#: fission180/ribbon_config.py
+msgid "Upload"
+msgstr "अपलोड करें"
+
+#: fission180/data_panel_ui.py
+msgid "Upload takes designs (.FCStd), STEP (.step, .stp) or IGES (.iges, .igs) files and Partdown designs (a folder, .zip, .asm or .part)."
+msgstr "“अपलोड करें” में डिज़ाइन (.FCStd), STEP (.step, .stp) या IGES (.iges, .igs) फ़ाइलें और Partdown डिज़ाइन (फ़ोल्डर, .zip, .asm या .part) लिए जाते हैं।"
+
+#: fission180/data_panel_ui.py
+msgid "Upload..."
+msgstr "अपलोड करें..."
+
+#: fission180/data_panel_ui.py
+msgid "Used In"
+msgstr "इनमें इस्तेमाल"
+
+#: fission180/data_panel_ui.py
+msgid "Uses"
+msgstr "इस्तेमाल करता है"
+
+#: fission180/data_panel_ui.py
+msgid "Uses ({count})"
+msgstr "इस्तेमाल करता है ({count})"
+
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Version History"
+msgstr "वर्शन हिस्ट्री"
+
+#: fission180/data_panel_ui.py
+msgid "Versions"
+msgstr "वर्शन"
+
+#: fission180/data_panel_ui.py
+msgid "Which place to show: this computer, a cloud or a NAS"
+msgstr "कौन सी लोकेशन दिखानी है: यह कंप्यूटर, कोई क्लाउड या NAS"
+
+#: fission180/data_panel_ui.py
+msgid "{file} is in the project: double-click it to open it."
+msgstr "{file} प्रोजेक्ट में है: खोलने के लिए उस पर डबल-क्लिक करें।"
+
+#: fission180/design_insert.py
+msgid "A body"
+msgstr "एक बॉडी"
+
+#: fission180/design_insert.py
+#: fission180/versions_ui.py
+msgid "A design cannot be inserted into itself."
+msgstr "किसी डिज़ाइन को उसी में नहीं डाला जा सकता।"
+
+#: fission180/design_insert.py
+msgid "Brought up to date with the saved design: {names} (changed since this design was saved)."
+msgid_plural "Brought up to date with the saved designs: {names} (changed since this design was saved)."
+msgstr[0] "सेव किए हुए डिज़ाइन के मुताबिक अपडेट किया गया: {names} (इस डिज़ाइन को सेव करने के बाद बदला गया)।"
+msgstr[1] "सेव किए हुए डिज़ाइन के मुताबिक अपडेट किए गए: {names} (इस डिज़ाइन को सेव करने के बाद बदले गए)।"
+
+#: fission180/design_insert.py
+msgid "Found in another folder and connected again: {names}."
+msgstr "दूसरे फ़ोल्डर में मिले और फिर से जोड़े गए: {names}।"
+
+#: fission180/design_insert.py
+msgid "Shown as last saved in its own design: {names} (this design still held another shape of it)."
+msgid_plural "Shown as last saved in their own designs: {names} (this design still held another shape of them)."
+msgstr[0] "वैसा दिखाया गया जैसा उसके अपने डिज़ाइन में पिछली बार सेव हुआ था: {names} (इस डिज़ाइन में अब भी उसका दूसरा शेप था)।"
+msgstr[1] "वैसे दिखाए गए जैसे उनके अपने डिज़ाइन में पिछली बार सेव हुए थे: {names} (इस डिज़ाइन में अब भी उनका दूसरा शेप था)।"
+
+#: fission180/design_insert.py
+msgid "Some bodies of {component} are not found in its design {file}: Get Latest first."
+msgstr "“{component}” की कुछ बॉडी उसके डिज़ाइन {file} में नहीं मिलीं: पहले “सबसे नया वर्शन लें” चुनें।"
+
+#: fission180/design_insert.py
+msgid "That configuration of {design} has no bodies to insert."
+msgstr "“{design}” के उस कॉन्फ़िगरेशन में डालने के लिए कोई बॉडी नहीं है।"
+
+#: fission180/design_insert.py
+msgid "The design {design} is only partly open: open it, then Break Link."
+msgstr "डिज़ाइन “{design}” पूरा नहीं खुला है: उसे खोलें, फिर “लिंक तोड़ें” चुनें।"
+
+#: fission180/design_insert.py
+msgid "{body} could not be copied from {design}."
+msgstr "बॉडी “{body}” को “{design}” से कॉपी नहीं किया जा सका।"
+
+#: fission180/design_insert.py
+msgid "{body} of {design} is not found: Get Latest first."
+msgstr "“{design}” की बॉडी “{body}” नहीं मिली: पहले “सबसे नया वर्शन लें” चुनें।"
+
+#: fission180/design_insert.py
+msgid "{component} has no body left, so there is nothing to save. Press Ctrl+Z to bring one back, or choose Discard Changes."
+msgstr "“{component}” में कोई बॉडी नहीं बची, इसलिए सेव करने के लिए कुछ नहीं है। बॉडी वापस लाने के लिए Ctrl+Z दबाएँ, या “बदलाव छोड़ दें” चुनें।"
+
+#: fission180/design_insert.py
+msgid "{component} is being edited in place: Finish Edit In Place first."
+msgstr "“{component}” को यहीं एडिट किया जा रहा है: पहले “यहीं एडिट करना पूरा करें” चुनें।"
+
+#: fission180/design_insert.py
+msgid "{component} is edited in place: Finish Edit In Place first."
+msgstr "“{component}” को यहीं एडिट किया जा रहा है: पहले “यहीं एडिट करना पूरा करें” चुनें।"
+
+#: fission180/design_insert.py
+msgid "{component} is linked to the design {file}: right-click {component} > Edit In Place (or open that design) to change it, or Break Link to make it part of this design."
+msgstr "“{component}” डिज़ाइन {file} से लिंक है: बदलने के लिए “{component}” पर राइट-क्लिक करें > “यहीं एडिट करें” (या वह डिज़ाइन खोलें), या इसे इस डिज़ाइन का हिस्सा बनाने के लिए “लिंक तोड़ें” चुनें।"
+
+#: fission180/design_insert.py
+msgid "{component} is not edited in place."
+msgstr "“{component}” को यहीं एडिट नहीं किया जा रहा है।"
+
+#: fission180/design_insert.py
+msgid "{component} is not linked to another design."
+msgstr "“{component}” किसी दूसरे डिज़ाइन से लिंक नहीं है।"
+
+#: fission180/design_insert.py
+msgid "{design} could not be written whole: it was left as it was."
+msgstr "“{design}” को पूरा लिखा नहीं जा सका: वह जैसा था वैसा ही छोड़ दिया गया।"
+
+#: fission180/design_insert.py
+msgid "{design} has no bodies to insert."
+msgstr "“{design}” में डालने के लिए कोई बॉडी नहीं है।"
+
+#: fission180/design_insert.py
+msgid "{design} has no such configuration any more: right-click its component > Switch Configuration and pick another one."
+msgstr "“{design}” में अब ऐसा कोई कॉन्फ़िगरेशन नहीं है: उसके कंपोनेंट पर राइट-क्लिक करें > “कॉन्फ़िगरेशन बदलें”, और दूसरा चुनें।"
+
+#: fission180/design_insert.py
+msgid "{design} is built with this design (it, or a design inserted in it, uses {this_design}), so it cannot be inserted here."
+msgstr "“{design}” इसी डिज़ाइन से बना है (उसमें, या उसमें डाले गए किसी डिज़ाइन में, “{this_design}” का इस्तेमाल है), इसलिए उसे यहाँ नहीं डाला जा सकता।"
+
+#: fission180/design_insert.py
+msgid "{design} is not found ({file}): put it back in the project folder, or Break Link (the part stays as it is, without its features)."
+msgstr "“{design}” नहीं मिला ({file}): उसे वापस प्रोजेक्ट फ़ोल्डर में रखें, या “लिंक तोड़ें” चुनें (पार्ट जैसा है वैसा ही रहता है, पर उसके फ़ीचर नहीं रहते)।"
+
+#: fission180/design_insert.py
+msgid "{design} is not found: put it back in the project folder first."
+msgstr "“{design}” नहीं मिला: पहले उसे वापस प्रोजेक्ट फ़ोल्डर में रखें।"
+
+#: fission180/design_insert.py
+msgid "{design} is open with changes not saved: save it first (Get Latest takes the saved design)."
+msgstr "“{design}” खुला है और उसके बदलाव सेव नहीं हैं: पहले उसे सेव करें (“सबसे नया वर्शन लें” सेव किया हुआ डिज़ाइन लेता है)।"
+
+#: fission180/design_insert.py
+msgid "{design} is open with changes not saved: save it first (its saved configurations are inserted)."
+msgstr "“{design}” खुला है और उसके बदलाव सेव नहीं हैं: पहले उसे सेव करें (उसके सेव किए हुए कॉन्फ़िगरेशन डाले जाते हैं)।"
+
+#: fission180/design_insert.py
+msgid "{design} is open with changes not saved: save it first."
+msgstr "“{design}” खुला है और उसके बदलाव सेव नहीं हैं: पहले उसे सेव करें।"
+
+#: fission180/design_insert.py
+msgid "{design} was not saved whole: it was put back as it was."
+msgstr "“{design}” पूरा सेव नहीं हुआ: उसे पहले जैसा कर दिया गया।"
+
+#: fission180/design_insert.py
+msgid "{file} is read-only, so changes could not be saved to it."
+msgstr "{file} सिर्फ़ पढ़ने के लिए है, इसलिए उसमें बदलाव सेव नहीं हो सके।"
+
+#: fission180/design_paste.py
+msgid "That is in this design already."
+msgstr "यह पहले से इस डिज़ाइन में है।"
+
+#: fission180/design_paste.py
+msgid "The mirror plane of {part} is gone: it cannot be copied."
+msgstr "“{part}” का मिरर प्लेन अब नहीं है: इसे कॉपी नहीं किया जा सकता।"
+
+#: fission180/design_paste.py
+msgid "The original of {name} was deleted: it cannot be copied."
+msgstr "“{name}” का मूल हटा दिया गया: इसे कॉपी नहीं किया जा सकता।"
+
+#: fission180/design_paste.py
+msgid "The parameter {name} could not be copied."
+msgstr "पैरामीटर {name} को कॉपी नहीं किया जा सका।"
+
+#: fission180/design_save.py
+msgid "a part of it cannot be read"
+msgstr "इसका एक हिस्सा पढ़ा नहीं जा सकता"
+
+#: fission180/design_save.py
+msgid "a part of it is missing: it was cut off, or it is no design"
+msgstr "इसका एक हिस्सा नहीं मिला: फ़ाइल बीच में कट गई, या यह डिज़ाइन नहीं है"
+
+#: fission180/design_save.py
+msgid "another save is still running"
+msgstr "दूसरा सेव अभी चल रहा है"
+
+#: fission180/design_save.py
+msgid "Fission 180 may not write there, or another program holds the file"
+msgstr "Fission 180 को वहाँ लिखने की अनुमति नहीं है, या फ़ाइल किसी दूसरे प्रोग्राम में खुली है"
+
+#: fission180/design_save.py
+msgid "it could not be read ({error})"
+msgstr "इसे पढ़ा नहीं जा सका ({error})"
+
+#: fission180/design_save.py
+msgid "it could not be written whole: the disk is full, or the drive went away"
+msgstr "इसे पूरा लिखा नहीं जा सका: डिस्क भर गई है, या ड्राइव हट गई"
+
+#: fission180/design_save.py
+msgid "it is empty (0 bytes)"
+msgstr "यह खाली है (0 बाइट)"
+
+#: fission180/design_save.py
+msgid "it is not there any more"
+msgstr "यह अब वहाँ नहीं है"
+
+#: fission180/design_save.py
+msgid "it was stopped"
+msgstr "इसे रोका गया"
+
+#: fission180/design_save.py
+msgid "only a part of this design was read (for another design that uses it): open it from its file first"
+msgstr "इस डिज़ाइन का सिर्फ़ एक हिस्सा पढ़ा गया था (उसे इस्तेमाल करने वाले दूसरे डिज़ाइन के लिए): पहले इसे इसकी फ़ाइल से खोलें"
+
+#: fission180/design_save.py
+msgid "that place can only be read, not written to"
+msgstr "उस जगह को सिर्फ़ पढ़ा जा सकता है, वहाँ लिखा नहीं जा सकता"
+
+#: fission180/design_save.py
+msgid "the design has no file yet"
+msgstr "डिज़ाइन की अभी कोई फ़ाइल नहीं है"
+
+#: fission180/design_save.py
+msgid "the disk is full"
+msgstr "डिस्क भर गई है"
+
+#: fission180/design_save.py
+msgid "the drive stopped answering (is the NAS or network still there?)"
+msgstr "ड्राइव ने जवाब देना बंद कर दिया (क्या NAS या नेटवर्क अब भी उपलब्ध है?)"
+
+#: fission180/design_save.py
+msgid "the file is marked as read-only"
+msgstr "फ़ाइल को सिर्फ़ पढ़ने के लिए मार्क किया गया है"
+
+#: fission180/design_save.py
+msgid "the folder is not there"
+msgstr "फ़ोल्डर वहाँ नहीं है"
+
+#: fission180/design_save.py
+msgid "the folder is not there ({folder})"
+msgstr "फ़ोल्डर वहाँ नहीं है ({folder})"
+
+#: fission180/design_save.py
+msgid "the name is too long"
+msgstr "नाम बहुत लंबा है"
+
+#: fission180/design_save.py
+msgid "{count} of its shapes are missing"
+msgstr "इसके {count} शेप नहीं मिले"
+
+#: fission180/design_sync.py
+msgid "its steps could not all be copied"
+msgstr "इसके सभी चरण कॉपी नहीं हो सके"
+
+#: fission180/design_sync.py
+msgid "{bodies} did not come out the same there"
+msgstr "{bodies}: वहाँ नतीजा वैसा ही नहीं निकला"
+
+#: fission180/design_units.py
+msgid "Type a number, a parameter or a formula"
+msgstr "संख्या, पैरामीटर या फ़ॉर्मूला लिखें"
+
+#: fission180/design_units.py
+msgid "Type a value (deg), a parameter or a formula"
+msgstr "मान (deg), पैरामीटर या फ़ॉर्मूला लिखें"
+
+#: fission180/design_units.py
+msgid "Type a value ({unit}), a parameter or a formula"
+msgstr "मान ({unit}), पैरामीटर या फ़ॉर्मूला लिखें"
+
+#: fission180/exchange.py
+msgid "Drawing the sheets, which follow the design, for the file..."
+msgstr "फ़ाइल के लिए डिज़ाइन के साथ बदलने वाली शीट बनाई जा रही हैं..."
+
+#: fission180/exchange.py
+#: fission180/export.py
+msgid "Exporting {file}"
+msgstr "{file} एक्सपोर्ट की जा रही है"
+
+#: fission180/exchange.py
+msgid "Not a CAD type: {kind}"
+msgstr "यह CAD का प्रकार नहीं है: {kind}"
+
+#: fission180/exchange.py
+#: fission180/export_ui.py
+msgid "Pick the component to export."
+msgstr "एक्सपोर्ट करने के लिए कंपोनेंट चुनें।"
+
+#: fission180/exchange.py
+msgid "Stopped: its drawings were not drawn to the end, so nothing was written."
+msgstr "रोका गया: इसकी ड्रॉइंग पूरी नहीं बनीं, इसलिए कुछ भी नहीं लिखा गया।"
+
+#: fission180/exchange.py
+msgid "The design could not be exported: {error}."
+msgstr "डिज़ाइन को एक्सपोर्ट नहीं किया जा सका: {error}।"
+
+#: fission180/exchange.py
+msgid "The file could not be written: {file}"
+msgstr "फ़ाइल को लिखा नहीं जा सका: {file}"
+
+#: fission180/exchange.py
+msgid "the names of the bodies"
+msgstr "बॉडी के नाम"
+
+#: fission180/exchange.py
+msgid "There is no solid body to export (hidden bodies are left out)."
+msgstr "एक्सपोर्ट करने के लिए कोई सॉलिड बॉडी नहीं है (छिपी हुई बॉडी छोड़ दी जाती हैं)।"
+
+#: fission180/exchange.py
+#: fission180/export.py
+msgid "writing the file"
+msgstr "फ़ाइल लिखी जा रही है"
+
+#: fission180/exchange.py
+msgid "{sketch} has no curves to save (construction lines are left out)."
+msgstr "स्केच “{sketch}” में सेव करने के लिए कोई कर्व नहीं है (कंस्ट्रक्शन लाइनें छोड़ दी जाती हैं)।"
+
+#: fission180/exchange_core.py
+msgid "DWG is a drawing: use INSERT > Insert DXF, which takes DWG files too, in a new design."
+msgstr "DWG एक ड्रॉइंग है: नए डिज़ाइन में डालें > DXF डालें इस्तेमाल करें, जो DWG फ़ाइलें भी लेता है।"
+
+#: fission180/exchange_core.py
+msgid "DWG is AutoCAD's own format: a free program has to write it, and none is installed (the ODA File Converter, LibreDWG or QCAD). Get a DWG Converter helps you to one, or export DXF: AutoCAD and every other CAD program open DXF too."
+msgstr "DWG, AutoCAD का अपना फ़ॉर्मैट है: इसे लिखने के लिए एक मुफ़्त प्रोग्राम चाहिए, और यहाँ कोई इंस्टॉल नहीं है (ODA File Converter, LibreDWG या QCAD)। “DWG कन्वर्टर पाएँ” से आप उसे पा सकते हैं, या DXF एक्सपोर्ट करें: AutoCAD और बाकी सभी CAD प्रोग्राम DXF भी खोलते हैं।"
+
+#: fission180/exchange_core.py
+msgid "F3D is Fusion's own archive; export the design from Fusion as STEP."
+msgstr "F3D, Fusion की अपनी आर्काइव फ़ाइल है; Fusion से डिज़ाइन को STEP के रूप में एक्सपोर्ट करें।"
+
+#: fission180/exchange_core.py
+msgid "Fission 180 opens designs (.FCStd), STEP (.step, .stp), IGES (.iges, .igs), SAT (.sat) and mesh (.stl, .obj, .3mf, .ply, .fbx, .usdz, .usda) files and KiCad projects (.kicad_pro), not {ending}."
+msgstr "Fission 180 डिज़ाइन (.FCStd), STEP (.step, .stp), IGES (.iges, .igs), SAT (.sat) और मेश (.stl, .obj, .3mf, .ply, .fbx, .usdz, .usda) फ़ाइलें और KiCad प्रोजेक्ट (.kicad_pro) खोलता है, {ending} नहीं।"
+
+#: fission180/exchange_core.py
+msgid "Fission 180 opens designs (.FCStd), STEP (.step, .stp), IGES (.iges, .igs), SAT (.sat) and mesh (.stl, .obj, .3mf, .ply, .fbx, .usdz, .usda) files and KiCad projects (.kicad_pro)."
+msgstr "Fission 180 डिज़ाइन (.FCStd), STEP (.step, .stp), IGES (.iges, .igs), SAT (.sat) और मेश (.stl, .obj, .3mf, .ply, .fbx, .usdz, .usda) फ़ाइलें और KiCad प्रोजेक्ट (.kicad_pro) खोलता है।"
+
+#: fission180/exchange_core.py
+msgid "SAB is the binary form of SAT (ACIS), which is not published. Save the part as STEP in the other program."
+msgstr "SAB, SAT (ACIS) का बाइनरी रूप है, जिसकी जानकारी सार्वजनिक नहीं है। दूसरे प्रोग्राम में पार्ट को STEP के रूप में सेव करें।"
+
+#: fission180/exchange_core.py
+msgid "SMT is Autodesk's own format; save the part as STEP in the other program."
+msgstr "SMT, Autodesk का अपना फ़ॉर्मैट है; दूसरे प्रोग्राम में पार्ट को STEP के रूप में सेव करें।"
+
+#: fission180/exchange_core.py
+msgid "Unknown type: {type}"
+msgstr "अज्ञात प्रकार: {type}"
+
+#: fission180/exchange_core.py
+msgid "{n} copy"
+msgid_plural "{n} copies"
+msgstr[0] "{n} कॉपी"
+msgstr[1] "{n} कॉपी"
+
+#: fission180/exchange_ui.py
+msgid "A body or component as 3MF, STL or OBJ"
+msgstr "बॉडी या कंपोनेंट 3MF, STL या OBJ के रूप में"
+
+#: fission180/exchange_ui.py
+msgid "Bring a component inserted from another design up to date with that design's saved file"
+msgstr "किसी दूसरे डिज़ाइन से डाले गए कंपोनेंट को उस डिज़ाइन की सेव की हुई फ़ाइल के मुताबिक अपडेट करें"
+
+#: fission180/exchange_ui.py
+msgid "Designs, CAD and mesh files (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat *.SAT *.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc *.USDC *.usd *.USD *.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd *.part *.asm *.part.txt *.asm.txt *.zip);;Designs (*.FCStd *.fcstd);;STEP files (*.step *.stp *.STEP *.STP);;IGES files (*.iges *.igs *.IGES *.IGS);;SAT files (*.sat *.SAT);;Mesh files (*.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc *.USDC *.usd *.USD);;KiCad and EAGLE designs (*.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd);;Partdown designs (*.part *.asm *.part.txt *.asm.txt *.zip);;All files (*)"
+msgstr "डिज़ाइन, CAD और मेश फ़ाइलें (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat *.SAT *.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc *.USDC *.usd *.USD *.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd *.part *.asm *.part.txt *.asm.txt *.zip);;डिज़ाइन (*.FCStd *.fcstd);;STEP फ़ाइलें (*.step *.stp *.STEP *.STP);;IGES फ़ाइलें (*.iges *.igs *.IGES *.IGS);;SAT फ़ाइलें (*.sat *.SAT);;मेश फ़ाइलें (*.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc *.USDC *.usd *.USD);;KiCad और EAGLE डिज़ाइन (*.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd);;Partdown डिज़ाइन (*.part *.asm *.part.txt *.asm.txt *.zip);;सभी फ़ाइलें (*)"
+
+#: fission180/exchange_ui.py
+msgid "Inserted {n} file ({again} of them again: occurrences of parts already here). Place them with the arrows (or type the values), then OK."
+msgid_plural "Inserted {n} files ({again} of them again: occurrences of parts already here). Place them with the arrows (or type the values), then OK."
+msgstr[0] "{n} फ़ाइल डाली गई (इनमें से {again} दोबारा: यहाँ पहले से मौजूद पार्ट के इंस्टेंस)। तीरों से उन्हें जगह पर रखें (या मान लिखें), फिर “ठीक है” पर क्लिक करें।"
+msgstr[1] "{n} फ़ाइलें डाली गईं (इनमें से {again} दोबारा: यहाँ पहले से मौजूद पार्ट के इंस्टेंस)। तीरों से उन्हें जगह पर रखें (या मान लिखें), फिर “ठीक है” पर क्लिक करें।"
+
+#: fission180/exchange_ui.py
+msgid "Inserted {n} file. Place it with the arrows (or type the values), then OK."
+msgid_plural "Inserted {n} files. Place them with the arrows (or type the values), then OK."
+msgstr[0] "{n} फ़ाइल डाली गई। तीरों से उसे जगह पर रखें (या मान लिखें), फिर “ठीक है” पर क्लिक करें।"
+msgstr[1] "{n} फ़ाइलें डाली गईं। तीरों से उन्हें जगह पर रखें (या मान लिखें), फिर “ठीक है” पर क्लिक करें।"
+
+#: fission180/exchange_ui.py
+msgid "Inserted {what}. Place it with the arrows (or type the values), then OK."
+msgstr "{what} को डाला गया। तीरों से जगह पर रखें (या मान लिखें), फिर “ठीक है” पर क्लिक करें।"
+
+#: fission180/exchange_ui.py
+msgid "Inserting"
+msgstr "डाला जा रहा है"
+
+#: fission180/exchange_ui.py
+msgid "Inserting {file}"
+msgstr "{file} डाली जा रही है"
+
+#: fission180/exchange_ui.py
+msgid "Inserting {n} file"
+msgid_plural "Inserting {n} files"
+msgstr[0] "{n} फ़ाइल डाली जा रही है"
+msgstr[1] "{n} फ़ाइलें डाली जा रही हैं"
+
+#: fission180/exchange_ui.py
+msgid "Make an inserted design independent: its features are copied in"
+msgstr "डाले गए डिज़ाइन को स्वतंत्र बनाएँ: उसके फ़ीचर यहाँ कॉपी हो जाते हैं"
+
+#: fission180/exchange_ui.py
+msgid "making the parts"
+msgstr "पार्ट बनाए जा रहे हैं"
+
+#: fission180/exchange_ui.py
+msgid "Not inserted: {files} ({why})."
+msgstr "नहीं डाली गईं: {files} ({why})।"
+
+#: fission180/exchange_ui.py
+#: fission180/step_import.py
+msgid "Nothing could be read from the file."
+msgstr "फ़ाइल से कुछ भी पढ़ा नहीं जा सका।"
+
+#: fission180/exchange_ui.py
+msgid "Open a design, a STEP / IGES / SAT file as a new design with its components, an STL / OBJ / 3MF / PLY / FBX / USD file as a new design with a mesh body, a KiCad or EAGLE design, or a Partdown design (.zip, .asm, .part) with its timeline"
+msgstr "डिज़ाइन खोलें; STEP / IGES / SAT फ़ाइल को उसके कंपोनेंट के साथ नए डिज़ाइन के रूप में, STL / OBJ / 3MF / PLY / FBX / USD फ़ाइल को मेश बॉडी वाले नए डिज़ाइन के रूप में, KiCad या EAGLE डिज़ाइन, या Partdown डिज़ाइन (.zip, .asm, .part) को उसकी टाइमलाइन के साथ खोलें"
+
+#: fission180/exchange_ui.py
+msgid "Opened {file}: a mesh body of {count} triangles ({unit})"
+msgstr "{file} को खोला गया: {count} त्रिभुजों वाली मेश बॉडी ({unit})"
+
+#: fission180/exchange_ui.py
+msgid "Opened {what}"
+msgstr "{what} को खोला गया"
+
+#: fission180/exchange_ui.py
+msgid "reading {file}"
+msgstr "{file} पढ़ी जा रही है"
+
+#: fission180/exchange_ui.py
+msgid "Saved {name} as {file}"
+msgstr "“{name}” को {file} के रूप में सेव किया गया"
+
+#: fission180/exchange_ui.py
+msgid "Select a body or a component first, then Save As Mesh."
+msgstr "पहले बॉडी या कंपोनेंट चुनें, फिर “मेश के रूप में सेव करें”।"
+
+#: fission180/exchange_ui.py
+msgid "Select a component inserted from another design first."
+msgstr "पहले किसी दूसरे डिज़ाइन से डाला गया कंपोनेंट चुनें।"
+
+#: fission180/exchange_ui.py
+msgid "Select a sketch (or a flat face) first, then Save As DXF."
+msgstr "पहले स्केच (या सपाट फ़ेस) चुनें, फिर “DXF के रूप में सेव करें”।"
+
+#: fission180/exchange_ui.py
+msgid "Stopped: nothing was inserted."
+msgstr "रोका गया: कुछ भी नहीं डाला गया।"
+
+#: fission180/exchange_ui.py
+msgid "The DXF could not be saved: {error}"
+msgstr "DXF को सेव नहीं किया जा सका: {error}"
+
+#: fission180/exchange_ui.py
+#: fission180/versions_ui.py
+msgid "The file could not be opened: {error}"
+msgstr "फ़ाइल को खोला नहीं जा सका: {error}"
+
+#: fission180/exchange_ui.py
+#: fission180/insert.py
+#: fission180/step_import.py
+msgid "The file was not found: {file}"
+msgstr "फ़ाइल नहीं मिली: {file}"
+
+#: fission180/exchange_ui.py
+msgid "The link could not be broken: {error}"
+msgstr "लिंक तोड़ा नहीं जा सका: {error}"
+
+#: fission180/exchange_ui.py
+msgid "The sketch's curves as a DXF file (for laser and plasma cutting)"
+msgstr "स्केच के कर्व DXF फ़ाइल के रूप में (लेज़र और प्लाज़्मा कटिंग के लिए)"
+
+#: fission180/exchange_ui.py
+msgid "{component} could not be brought up to date: {error}"
+msgstr "“{component}” को अपडेट नहीं किया जा सका: {error}"
+
+#: fission180/exchange_ui.py
+msgid "{component} is now part of this design as it stands. Its own design was not found, so it has no features: put that file back and press Ctrl+Z to link it again."
+msgstr "“{component}” अब अपने मौजूदा रूप में इस डिज़ाइन का हिस्सा है। इसका अपना डिज़ाइन नहीं मिला, इसलिए इसमें कोई फ़ीचर नहीं है: इसे फिर से लिंक करने के लिए वह फ़ाइल वापस रखें और Ctrl+Z दबाएँ।"
+
+#: fission180/exchange_ui.py
+msgid "{component} is now part of this design: its features can be edited here."
+msgstr "“{component}” अब इस डिज़ाइन का हिस्सा है: इसके फ़ीचर यहाँ एडिट किए जा सकते हैं।"
+
+#: fission180/exchange_ui.py
+msgid "{component} is up to date with its design now."
+msgstr "“{component}” अब अपने डिज़ाइन के मुताबिक अप-टू-डेट है।"
+
+#: fission180/exchange_ui.py
+msgid "{component} was up to date already."
+msgstr "“{component}” पहले से अप-टू-डेट था।"
+
+#: fission180/exchange_ui.py
+msgid "{design} is not found ({file}): put it back in the project folder, or Break Link."
+msgstr "डिज़ाइन “{design}” नहीं मिला ({file}): उसे प्रोजेक्ट फ़ोल्डर में वापस रखें, या “लिंक तोड़ें”।"
+
+#: fission180/exchange_ui.py
+msgid "{file} could not be opened: {error}"
+msgstr "{file} को खोला नहीं जा सका: {error}"
+
+#: fission180/exchange_ui.py
+msgid "{file}: another occurrence ({component})"
+msgstr "{file}: एक और इंस्टेंस ({component})"
+
+#: fission180/export.py
+msgid "a picture of the design as it was on screen"
+msgstr "डिज़ाइन की इमेज, जैसा वह स्क्रीन पर दिख रहा था"
+
+#: fission180/export.py
+msgid "all bodies as one triangle mesh (3MF, with the bodies' names); for slicers"
+msgstr "सभी बॉडी त्रिभुजों वाले एक ही मेश के रूप में (3MF, बॉडी के नामों के साथ); स्लाइसर के लिए"
+
+#: fission180/export.py
+msgid "all bodies as one triangle mesh (OBJ, named groups); for mesh and 3D tools"
+msgstr "सभी बॉडी त्रिभुजों वाले एक ही मेश के रूप में (OBJ, नाम वाले ग्रुप); मेश और 3D टूल के लिए"
+
+#: fission180/export.py
+msgid "all bodies as one triangle mesh (STL); for slicers and mesh tools"
+msgstr "सभी बॉडी त्रिभुजों वाले एक ही मेश के रूप में (STL); स्लाइसर और मेश टूल के लिए"
+
+#: fission180/export.py
+msgid "Bodies: (none)"
+msgstr "बॉडी: (कोई नहीं)"
+
+#: fission180/export.py
+msgid "Bodies: {bodies}"
+msgstr "बॉडी: {bodies}"
+
+#: fission180/export.py
+msgid "Choose the slicer program first (its .exe or app)."
+msgstr "पहले स्लाइसर प्रोग्राम चुनें (उसका .exe या ऐप)।"
+
+#: fission180/export.py
+#: fission180/mesh_core.py
+msgctxt "how fine a mesh is: own numbers"
+msgid "Custom"
+msgstr "कस्टम"
+
+#: fission180/export.py
+msgid "Custom refinement needs a surface and a normal deviation."
+msgstr "“कस्टम” रिफ़ाइनमेंट के लिए सरफ़ेस और नॉर्मल डेविएशन चाहिए।"
+
+#: fission180/export.py
+msgid "Every file here is an open format you can use in any other program:"
+msgstr "यहाँ की हर फ़ाइल खुले फ़ॉर्मैट में है, जिसे आप किसी भी दूसरे प्रोग्राम में इस्तेमाल कर सकते हैं:"
+
+#: fission180/export.py
+msgid "Export of {design} (Fission 180)"
+msgstr "{design} का एक्सपोर्ट (Fission 180)"
+
+#: fission180/export.py
+#: fission180/export_ui.py
+msgid "Exporting everything"
+msgstr "सब कुछ एक्सपोर्ट किया जा रहा है"
+
+#: fission180/export.py
+#: fission180/lattice.py
+#: fission180/mesh_core.py
+#: fission180/simulation_dialogs.py
+msgid "High"
+msgstr "ज़्यादा"
+
+#: fission180/export.py
+msgid "in its middle"
+msgstr "बीच में"
+
+#: fission180/export.py
+#: fission180/lattice.py
+#: fission180/mesh_core.py
+#: fission180/simulation_dialogs.py
+msgid "Low"
+msgstr "कम"
+
+#: fission180/export.py
+#: fission180/lattice.py
+#: fission180/mesh_core.py
+#: fission180/shape_study_core.py
+msgid "Medium"
+msgstr "मध्यम"
+
+#: fission180/export.py
+msgid "Meshes use the Medium refinement ({deviation} mm surface deviation, {angle} degrees)."
+msgstr "मेश में “मध्यम” रिफ़ाइनमेंट इस्तेमाल होता है ({deviation} mm सरफ़ेस डेविएशन, {angle} डिग्री)।"
+
+#: fission180/export.py
+msgid "near its back"
+msgstr "पीछे की तरफ़ के पास"
+
+#: fission180/export.py
+msgid "near its bottom"
+msgstr "निचले हिस्से के पास"
+
+#: fission180/export.py
+msgid "near its front"
+msgstr "सामने की तरफ़ के पास"
+
+#: fission180/export.py
+msgid "near its left side"
+msgstr "बाईं तरफ़ के पास"
+
+#: fission180/export.py
+msgid "near its right side"
+msgstr "दाईं तरफ़ के पास"
+
+#: fission180/export.py
+msgid "near its top"
+msgstr "ऊपरी हिस्से के पास"
+
+#: fission180/export.py
+msgid "Nothing solid to export: the body is empty."
+msgstr "एक्सपोर्ट करने के लिए कुछ सॉलिड नहीं है: बॉडी खाली है।"
+
+#: fission180/export.py
+msgid "One File"
+msgstr "एक फ़ाइल"
+
+#: fission180/export.py
+msgid "One File Per Body"
+msgstr "हर बॉडी की एक फ़ाइल"
+
+#: fission180/export.py
+msgid "Pick at least one body to export."
+msgstr "एक्सपोर्ट करने के लिए कम से कम एक बॉडी चुनें।"
+
+#: fission180/export.py
+msgid "Surface and normal deviation must be more than 0."
+msgstr "सरफ़ेस और नॉर्मल डेविएशन 0 से ज़्यादा होने चाहिए।"
+
+#: fission180/export.py
+msgid "That folder cannot be written to: choose another place."
+msgstr "उस फ़ोल्डर में लिखा नहीं जा सकता: कोई दूसरी जगह चुनें।"
+
+#: fission180/export.py
+msgid "That is a very big mesh; a lower refinement prints just as well."
+msgstr "यह मेश बहुत बड़ा है; कम रिफ़ाइनमेंट से भी प्रिंट उतना ही अच्छा आता है।"
+
+#: fission180/export.py
+msgid "The disk is full: free some space, or export to another place, and try again. Nothing was saved."
+msgstr "डिस्क भर गई है: कुछ जगह खाली करें या किसी दूसरी जगह एक्सपोर्ट करें, और फिर से कोशिश करें। कुछ भी सेव नहीं किया गया।"
+
+#: fission180/export.py
+msgid "the exact solids (STEP)"
+msgstr "सटीक सॉलिड (STEP)"
+
+#: fission180/export.py
+msgid "the exact solids with names and colours (STEP); for other CAD programs"
+msgstr "सटीक सॉलिड, नामों और रंगों के साथ (STEP); दूसरे CAD प्रोग्राम के लिए"
+
+#: fission180/export.py
+msgid "The export was stopped."
+msgstr "एक्सपोर्ट रोका गया।"
+
+#: fission180/export.py
+msgid "The file could not be written ({error}). Nothing was saved."
+msgstr "फ़ाइल लिखी नहीं जा सकी ({error})। कुछ भी सेव नहीं किया गया।"
+
+#: fission180/export.py
+msgid "The file could not be written: nothing came out. Nothing was saved."
+msgstr "फ़ाइल लिखी नहीं जा सकी: कुछ भी नहीं बना। कुछ भी सेव नहीं किया गया।"
+
+#: fission180/export.py
+#: fission180/export_ui.py
+msgid "There is no solid body or mesh body to export yet."
+msgstr "एक्सपोर्ट करने के लिए अभी कोई सॉलिड बॉडी या मेश बॉडी नहीं है।"
+
+#: fission180/export.py
+#: fission180/sat_core.py
+msgid "There is nothing to export."
+msgstr "एक्सपोर्ट करने के लिए कुछ नहीं है।"
+
+#: fission180/export.py
+msgid "triangles of {body}"
+msgstr "“{body}” के त्रिभुज"
+
+#: fission180/export.py
+msgid "Unknown format: {format}"
+msgstr "अज्ञात फ़ॉर्मैट: {format}"
+
+#: fission180/export.py
+#: fission180/insert.py
+msgid "Unknown unit type: {unit}"
+msgstr "यूनिट का अज्ञात प्रकार: {unit}"
+
+#: fission180/export.py
+msgid "Writing {n} triangle to the file..."
+msgid_plural "Writing {n} triangles to the file..."
+msgstr[0] "फ़ाइल में {n} त्रिभुज लिखा जा रहा है..."
+msgstr[1] "फ़ाइल में {n} त्रिभुज लिखे जा रहे हैं..."
+
+#: fission180/export.py
+msgid "{format} holds solid bodies only (IGES too), and {bodies} is filled with a lattice (triangles): export it as 3MF, STL or OBJ, or suppress the lattice step to export the solid part it was made of."
+msgstr "{format} में सिर्फ़ सॉलिड बॉडी होती हैं (IGES में भी), और {bodies} में लैटिस (त्रिभुज) भरी है: 3MF, STL या OBJ के रूप में एक्सपोर्ट करें, या जिस सॉलिड पार्ट से वह बनी है उसे एक्सपोर्ट करने के लिए लैटिस वाला चरण सप्रेस करें।"
+
+#: fission180/export.py
+msgid "{format} holds solid bodies only (IGES too): convert the mesh bodies first (MESH > Convert Mesh), or export them as STL, 3MF or OBJ."
+msgstr "{format} में सिर्फ़ सॉलिड बॉडी होती हैं (IGES में भी): पहले मेश बॉडी कन्वर्ट करें (मेश > मेश कन्वर्ट करें), या उन्हें STL, 3MF या OBJ के रूप में एक्सपोर्ट करें।"
+
+#: fission180/export.py
+msgid "{format} holds solid bodies only, and {bodies} is filled with a lattice (triangles): export it as 3MF, STL or OBJ, or suppress the lattice step to export the solid part it was made of."
+msgstr "{format} में सिर्फ़ सॉलिड बॉडी होती हैं, और {bodies} में लैटिस (त्रिभुज) भरी है: 3MF, STL या OBJ के रूप में एक्सपोर्ट करें, या जिस सॉलिड पार्ट से वह बनी है उसे एक्सपोर्ट करने के लिए लैटिस वाला चरण सप्रेस करें।"
+
+#: fission180/export.py
+msgid "{format} holds solid bodies only: convert the mesh bodies first (MESH > Convert Mesh), or export them as STL, 3MF or OBJ."
+msgstr "{format} में सिर्फ़ सॉलिड बॉडी होती हैं: पहले मेश बॉडी कन्वर्ट करें (मेश > मेश कन्वर्ट करें), या उन्हें STL, 3MF या OBJ के रूप में एक्सपोर्ट करें।"
+
+#: fission180/export_report_core.py
+msgid "... and {count} more (see the Report view)"
+msgstr "... और {count} अन्य (रिपोर्ट व्यू देखें)"
+
+#: fission180/export_report_core.py
+msgid "A slicer may complain; a finer refinement may close it"
+msgid_plural "A slicer may complain; a finer refinement may close them"
+msgstr[0] "स्लाइसर शिकायत कर सकता है; ज़्यादा बारीक रिफ़ाइनमेंट से वह बंद हो सकता है"
+msgstr[1] "स्लाइसर शिकायत कर सकता है; ज़्यादा बारीक रिफ़ाइनमेंट से वे बंद हो सकते हैं"
+
+#: fission180/export_report_core.py
+msgid "centimetres"
+msgstr "सेंटीमीटर"
+
+#: fission180/export_report_core.py
+msgid "exact curves: {n} curved face becomes small flat triangles"
+msgid_plural "exact curves: {n} curved faces become small flat triangles"
+msgstr[0] "सटीक कर्व: {n} घुमावदार फ़ेस छोटे सपाट त्रिभुजों में बदल जाता है"
+msgstr[1] "सटीक कर्व: {n} घुमावदार फ़ेस छोटे सपाट त्रिभुजों में बदल जाते हैं"
+
+#: fission180/export_report_core.py
+msgid "exact curves: {n} curved face becomes small flat triangles (within {deviation} mm)"
+msgid_plural "exact curves: {n} curved faces become small flat triangles (within {deviation} mm)"
+msgstr[0] "सटीक कर्व: {n} घुमावदार फ़ेस छोटे सपाट त्रिभुजों में बदल जाता है ({deviation} mm के अंदर)"
+msgstr[1] "सटीक कर्व: {n} घुमावदार फ़ेस छोटे सपाट त्रिभुजों में बदल जाते हैं ({deviation} mm के अंदर)"
+
+#: fission180/export_report_core.py
+msgid "feet"
+msgstr "फ़ुट"
+
+#: fission180/export_report_core.py
+msgid "inches"
+msgstr "इंच"
+
+#: fission180/export_report_core.py
+msgid "metres"
+msgstr "मीटर"
+
+#: fission180/export_report_core.py
+msgid "micrometres"
+msgstr "माइक्रोमीटर"
+
+#: fission180/export_report_core.py
+msgid "millimetres"
+msgstr "मिलीमीटर"
+
+#: fission180/export_report_core.py
+msgid "see-through looks on {n} body (written as solid colours)"
+msgid_plural "see-through looks on {n} bodies (written as solid colours)"
+msgstr[0] "{n} बॉडी की पारदर्शी अपीयरेंस (ठोस रंग के रूप में लिखी गई)"
+msgstr[1] "{n} बॉडी की पारदर्शी अपीयरेंस (ठोस रंगों के रूप में लिखी गईं)"
+
+#: fission180/export_report_core.py
+msgid "the closed surface of {body}: a small gap in its triangles {where}."
+msgstr "“{body}” का बंद सरफ़ेस: {where} उसके त्रिभुजों में एक छोटा गैप है।"
+
+#: fission180/export_report_core.py
+msgid "the closed surface of {body}: a small gap in its triangles."
+msgstr "“{body}” का बंद सरफ़ेस: उसके त्रिभुजों में एक छोटा गैप है।"
+
+#: fission180/export_report_core.py
+msgid "the closed surface of {count} bodies: small gaps in their triangles ({bodies})."
+msgstr "{count} बॉडी के बंद सरफ़ेस: उनके त्रिभुजों में छोटे गैप हैं ({bodies})।"
+
+#: fission180/export_report_core.py
+msgid "the colours of {n} body (FreeCAD writes STEP colours only with the window open)"
+msgid_plural "the colours of {n} bodies (FreeCAD writes STEP colours only with the window open)"
+msgstr[0] "{n} बॉडी के रंग (FreeCAD STEP के रंग तभी लिखता है जब विंडो खुली हो)"
+msgstr[1] "{n} बॉडी के रंग (FreeCAD STEP के रंग तभी लिखता है जब विंडो खुली हो)"
+
+#: fission180/export_report_core.py
+msgid "the colours of {n} body (the file is written without colours)"
+msgid_plural "the colours of {n} bodies (the file is written without colours)"
+msgstr[0] "{n} बॉडी के रंग (फ़ाइल बिना रंगों के लिखी जाती है)"
+msgstr[1] "{n} बॉडी के रंग (फ़ाइल बिना रंगों के लिखी जाती है)"
+
+#: fission180/export_report_core.py
+msgid "the components ({count}): every body is written on its own, flat"
+msgstr "कंपोनेंट ({count}): हर बॉडी अलग से लिखी जाती है, बिना किसी स्ट्रक्चर के"
+
+#: fission180/export_report_core.py
+msgid "the file says its numbers are in {file_unit}; it came in as {unit}: change Unit Type if the size is wrong"
+msgstr "फ़ाइल के मुताबिक उसकी संख्याएँ {file_unit} में हैं; इसे {unit} में लिया गया: साइज़ गलत हो तो “यूनिट का प्रकार” बदलें"
+
+#: fission180/export_report_core.py
+msgid "the file says its numbers are in {file_unit}; it came in as {unit}: scale it by {factor} if the size is wrong (Unit Type has no {file_unit})"
+msgstr "फ़ाइल के मुताबिक उसकी संख्याएँ {file_unit} में हैं; इसे {unit} में लिया गया: साइज़ गलत हो तो {factor} से स्केल करें (“यूनिट का प्रकार” में {file_unit} नहीं है)"
+
+#: fission180/export_report_core.py
+msgid "the file's colours (Insert Mesh takes the shape only)"
+msgstr "फ़ाइल के रंग (“मेश डालें” सिर्फ़ शेप लेता है)"
+
+#: fission180/export_report_core.py
+msgid "the file's {n} object came in as one mesh body (its name is not kept)"
+msgid_plural "the file's {n} objects came in as one mesh body (their names are not kept)"
+msgstr[0] "फ़ाइल का {n} ऑब्जेक्ट एक ही मेश बॉडी के रूप में आया (उसका नाम नहीं रखा जाता)"
+msgstr[1] "फ़ाइल के {n} ऑब्जेक्ट एक ही मेश बॉडी के रूप में आए (उनके नाम नहीं रखे जाते)"
+
+#: fission180/export_report_core.py
+msgid "the font of the text (the DXF names none: other programs use their own)"
+msgstr "टेक्स्ट का फ़ॉन्ट (DXF में किसी फ़ॉन्ट का नाम नहीं होता: दूसरे प्रोग्राम अपना फ़ॉन्ट इस्तेमाल करते हैं)"
+
+#: fission180/export_report_core.py
+msgid "the hatching of {n} section view as separate lines (no hatch area)"
+msgid_plural "the hatching of {n} section views as separate lines (no hatch area)"
+msgstr[0] "{n} सेक्शन व्यू की हैच अलग-अलग लाइनों के रूप में (हैच एरिया नहीं)"
+msgstr[1] "{n} सेक्शन व्यू की हैच अलग-अलग लाइनों के रूप में (हैच एरिया नहीं)"
+
+#: fission180/export_report_core.py
+msgid "the letters of \"{text}\": this computer has no font for them, so they are boxes in the PDF. Install a font for that language (Linux: the package {package}), then export again"
+msgstr "\"{text}\" के अक्षर: इस कंप्यूटर पर इनका फ़ॉन्ट नहीं है, इसलिए PDF में चौखाने दिखते हैं। उस भाषा का फ़ॉन्ट (Linux: पैकेज {package}) इंस्टॉल करें, फिर दोबारा एक्सपोर्ट करें"
+
+#: fission180/export_report_core.py
+msgid "the logo in the title block (the PDF has it)"
+msgstr "टाइटल ब्लॉक का लोगो (PDF में वह होता है)"
+
+#: fission180/export_report_core.py
+msgid "the mesh is not closed: {n} open edge (holes); it is not a watertight solid"
+msgid_plural "the mesh is not closed: {n} open edges (holes); it is not a watertight solid"
+msgstr[0] "मेश बंद नहीं है: {n} खुली एज (होल); यह वॉटरटाइट सॉलिड नहीं है"
+msgstr[1] "मेश बंद नहीं है: {n} खुली एज (होल); यह वॉटरटाइट सॉलिड नहीं है"
+
+#: fission180/export_report_core.py
+msgid "the mesh is {n} separate piece in one body"
+msgid_plural "the mesh is {n} separate pieces in one body"
+msgstr[0] "मेश एक ही बॉडी में {n} अलग टुकड़े का है"
+msgstr[1] "मेश एक ही बॉडी में {n} अलग-अलग टुकड़ों का है"
+
+#: fission180/export_report_core.py
+msgid "the names of {n} body (they come back as Body1, Body2 ...)"
+msgid_plural "the names of {n} bodies (they come back as Body1, Body2 ...)"
+msgstr[0] "{n} बॉडी का नाम (वह Body1, Body2 ... नाम से वापस आती है)"
+msgstr[1] "{n} बॉडी के नाम (वे Body1, Body2 ... नाम से वापस आती हैं)"
+
+#: fission180/export_report_core.py
+msgid "the names of {n} body ({format} holds unnamed shapes)"
+msgid_plural "the names of {n} bodies ({format} holds unnamed shapes)"
+msgstr[0] "{n} बॉडी का नाम ({format} में शेप बिना नाम के होते हैं)"
+msgstr[1] "{n} बॉडी के नाम ({format} में शेप बिना नाम के होते हैं)"
+
+#: fission180/export_report_core.py
+msgid "the names of {n} body when Fission 180 opens the file (they come back as Body1, Body2 ...; other programs read the names IGES keeps)"
+msgid_plural "the names of {n} bodies when Fission 180 opens the file (they come back as Body1, Body2 ...; other programs read the names IGES keeps)"
+msgstr[0] "{n} बॉडी का नाम, जब Fission 180 फ़ाइल खोलता है (वह Body1, Body2 ... नाम से वापस आती है; दूसरे प्रोग्राम IGES में रखे नाम पढ़ते हैं)"
+msgstr[1] "{n} बॉडी के नाम, जब Fission 180 फ़ाइल खोलता है (वे Body1, Body2 ... नाम से वापस आती हैं; दूसरे प्रोग्राम IGES में रखे नाम पढ़ते हैं)"
+
+#: fission180/export_report_core.py
+msgid "the physical material of {n} body (mass and density)"
+msgid_plural "the physical material of {n} bodies (mass and density)"
+msgstr[0] "{n} बॉडी का फ़िज़िकल मटीरियल (मास और घनत्व)"
+msgstr[1] "{n} बॉडी के फ़िज़िकल मटीरियल (मास और घनत्व)"
+
+#: fission180/export_report_core.py
+msgid "the timeline ({n} step): the file holds the finished shapes only"
+msgid_plural "the timeline ({n} steps): the file holds the finished shapes only"
+msgstr[0] "टाइमलाइन ({n} चरण): फ़ाइल में सिर्फ़ तैयार शेप होते हैं"
+msgstr[1] "टाइमलाइन ({n} चरण): फ़ाइल में सिर्फ़ तैयार शेप होते हैं"
+
+#: fission180/export_report_core.py
+msgid "the unit: the numbers are in {unit}, but the file cannot say so (most programs read millimetres)"
+msgstr "यूनिट: संख्याएँ {unit} में हैं, लेकिन फ़ाइल यह बता नहीं सकती (ज़्यादातर प्रोग्राम मिलीमीटर मानते हैं)"
+
+#: fission180/export_report_core.py
+msgid "Unknown export type: {type}"
+msgstr "एक्सपोर्ट का अज्ञात प्रकार: {type}"
+
+#: fission180/export_report_core.py
+msgid "what is printed on {n} circuit board (traces, pads, names): a picture, which only USDZ takes along"
+msgid_plural "what is printed on {n} circuit boards (traces, pads, names): a picture, which only USDZ takes along"
+msgstr[0] "{n} सर्किट बोर्ड पर छपी चीज़ें (ट्रेस, पैड, नाम): यह एक इमेज है, जो सिर्फ़ USDZ में साथ जाती है"
+msgstr[1] "{n} सर्किट बोर्ड पर छपी चीज़ें (ट्रेस, पैड, नाम): ये इमेज हैं, जो सिर्फ़ USDZ में साथ जाती हैं"
+
+#: fission180/export_report_core.py
+msgid "where the sketch sits in 3D (the file is flat, in the sketch's own X and Y)"
+msgstr "3D में स्केच की जगह (फ़ाइल सपाट है, स्केच के अपने X और Y में)"
+
+#: fission180/export_report_core.py
+msgid "{n} 3D body"
+msgid_plural "{n} 3D bodies"
+msgstr[0] "{n} 3D बॉडी"
+msgstr[1] "{n} 3D बॉडी"
+
+#: fission180/export_report_core.py
+msgid "{n} 3D face"
+msgid_plural "{n} 3D faces"
+msgstr[0] "{n} 3D फ़ेस"
+msgstr[1] "{n} 3D फ़ेस"
+
+#: fission180/export_report_core.py
+msgid "{n} 3D solid"
+msgid_plural "{n} 3D solids"
+msgstr[0] "{n} 3D सॉलिड"
+msgstr[1] "{n} 3D सॉलिड"
+
+#: fission180/export_report_core.py
+msgid "{n} body becomes one mesh: no names, no separate parts"
+msgid_plural "{n} bodies become one mesh: no names, no separate parts"
+msgstr[0] "{n} बॉडी एक मेश बन जाती है: न नाम, न अलग-अलग पार्ट"
+msgstr[1] "{n} बॉडी एक मेश बन जाती हैं: न नाम, न अलग-अलग पार्ट"
+
+#: fission180/export_report_core.py
+msgid "{n} body hidden (only shown bodies are exported)"
+msgid_plural "{n} bodies hidden (only shown bodies are exported)"
+msgstr[0] "{n} बॉडी छिपी है (सिर्फ़ दिखने वाली बॉडी एक्सपोर्ट होती हैं)"
+msgstr[1] "{n} बॉडी छिपी हैं (सिर्फ़ दिखने वाली बॉडी एक्सपोर्ट होती हैं)"
+
+#: fission180/export_report_core.py
+msgid "{n} body with geometry errors from the file: later steps on them may fail"
+msgid_plural "{n} bodies with geometry errors from the file: later steps on them may fail"
+msgstr[0] "फ़ाइल से आई {n} बॉडी में ज्योमेट्री की त्रुटियाँ हैं: उस पर आगे के चरण विफल हो सकते हैं"
+msgstr[1] "फ़ाइल से आई {n} बॉडी में ज्योमेट्री की त्रुटियाँ हैं: उन पर आगे के चरण विफल हो सकते हैं"
+
+#: fission180/export_report_core.py
+msgid "{n} component hidden, with its bodies"
+msgid_plural "{n} components hidden, with their bodies"
+msgstr[0] "{n} कंपोनेंट छिपा है, अपनी बॉडी के साथ"
+msgstr[1] "{n} कंपोनेंट छिपे हैं, अपनी बॉडी के साथ"
+
+#: fission180/export_report_core.py
+#: fission180/sketch_autoconstrain_core.py
+msgid "{n} constraint"
+msgid_plural "{n} constraints"
+msgstr[0] "{n} कंस्ट्रेंट"
+msgstr[1] "{n} कंस्ट्रेंट"
+
+#: fission180/export_report_core.py
+msgid "{n} construction curve (construction)"
+msgid_plural "{n} construction curves (construction)"
+msgstr[0] "{n} कंस्ट्रक्शन कर्व"
+msgstr[1] "{n} कंस्ट्रक्शन कर्व"
+
+#: fission180/export_report_core.py
+msgid "{n} construction feature (planes, axes, points)"
+msgid_plural "{n} construction features (planes, axes, points)"
+msgstr[0] "{n} कंस्ट्रक्शन फ़ीचर (प्लेन, एक्सिस, पॉइंट)"
+msgstr[1] "{n} कंस्ट्रक्शन फ़ीचर (प्लेन, एक्सिस, पॉइंट)"
+
+#: fission180/export_report_core.py
+msgid "{n} cosmetic thread (only Modeled threads are real shape)"
+msgid_plural "{n} cosmetic threads (only Modeled threads are real shape)"
+msgstr[0] "{n} कॉस्मेटिक थ्रेड (सिर्फ़ “मॉडल किया हुआ” थ्रेड असली शेप होता है)"
+msgstr[1] "{n} कॉस्मेटिक थ्रेड (सिर्फ़ “मॉडल किया हुआ” थ्रेड असली शेप होता है)"
+
+#: fission180/export_report_core.py
+msgid "{n} curve a sketch cannot hold"
+msgid_plural "{n} curves a sketch cannot hold"
+msgstr[0] "{n} कर्व जो स्केच में नहीं रह सकता"
+msgstr[1] "{n} कर्व जो स्केच में नहीं रह सकते"
+
+#: fission180/export_report_core.py
+msgid "{n} curve not flat in the file, laid flat on the sketch"
+msgid_plural "{n} curves not flat in the file, laid flat on the sketch"
+msgstr[0] "{n} कर्व फ़ाइल में सपाट नहीं था, उसे स्केच पर सपाट रखा गया"
+msgstr[1] "{n} कर्व फ़ाइल में सपाट नहीं थे, उन्हें स्केच पर सपाट रखा गया"
+
+#: fission180/export_report_core.py
+msgid "{n} curve or point (only solids and surfaces are brought in)"
+msgid_plural "{n} curves and points (only solids and surfaces are brought in)"
+msgstr[0] "{n} कर्व या पॉइंट (सिर्फ़ सॉलिड और सरफ़ेस लाए जाते हैं)"
+msgstr[1] "{n} कर्व और पॉइंट (सिर्फ़ सॉलिड और सरफ़ेस लाए जाते हैं)"
+
+#: fission180/export_report_core.py
+msgid "{n} curved edge that is not a circle or an arc, as short straight lines"
+msgid_plural "{n} curved edges that are not circles or arcs, as short straight lines"
+msgstr[0] "{n} मुड़ी हुई एज, जो सर्कल या आर्क नहीं है, छोटी सीधी लाइनों के रूप में"
+msgstr[1] "{n} मुड़ी हुई एज, जो सर्कल या आर्क नहीं हैं, छोटी सीधी लाइनों के रूप में"
+
+#: fission180/export_report_core.py
+msgid "{n} decal or canvas"
+msgid_plural "{n} decals and canvases"
+msgstr[0] "{n} डिकैल या कैनवस"
+msgstr[1] "{n} डिकैल और कैनवस"
+
+#: fission180/export_report_core.py
+#: fission180/sketch_autoconstrain_core.py
+msgid "{n} dimension"
+msgid_plural "{n} dimensions"
+msgstr[0] "{n} डाइमेंशन"
+msgstr[1] "{n} डाइमेंशन"
+
+#: fission180/export_report_core.py
+msgid "{n} dimension as plain lines and text: it no longer measures the view"
+msgid_plural "{n} dimensions as plain lines and text: they no longer measure the views"
+msgstr[0] "{n} डाइमेंशन सादी लाइनों और टेक्स्ट के रूप में: वह अब व्यू को नहीं मापता"
+msgstr[1] "{n} डाइमेंशन सादी लाइनों और टेक्स्ट के रूप में: वे अब व्यू को नहीं मापते"
+
+#: fission180/export_report_core.py
+msgid "{n} edge shared by more than two triangles"
+msgid_plural "{n} edges shared by more than two triangles"
+msgstr[0] "{n} एज दो से ज़्यादा त्रिभुजों में साझा है"
+msgstr[1] "{n} एज दो से ज़्यादा त्रिभुजों में साझा हैं"
+
+#: fission180/export_report_core.py
+msgid "{n} filled area"
+msgid_plural "{n} filled areas"
+msgstr[0] "{n} भरा हुआ एरिया"
+msgstr[1] "{n} भरे हुए एरिया"
+
+#: fission180/export_report_core.py
+msgid "{n} hatch"
+msgid_plural "{n} hatches"
+msgstr[0] "{n} हैच"
+msgstr[1] "{n} हैच"
+
+#: fission180/export_report_core.py
+msgid "{n} hidden view"
+msgid_plural "{n} hidden views"
+msgstr[0] "{n} छिपा हुआ व्यू"
+msgstr[1] "{n} छिपे हुए व्यू"
+
+#: fission180/export_report_core.py
+msgid "{n} joint (the parts stay where they are now)"
+msgid_plural "{n} joints (the parts stay where they are now)"
+msgstr[0] "{n} जॉइंट (पार्ट वहीं रहते हैं जहाँ वे अभी हैं)"
+msgstr[1] "{n} जॉइंट (पार्ट वहीं रहते हैं जहाँ वे अभी हैं)"
+
+#: fission180/export_report_core.py
+msgid "{n} loose face that is not part of a solid (only the solids of those parts came in)"
+msgid_plural "{n} loose faces that are not part of a solid (only the solids of those parts came in)"
+msgstr[0] "{n} अलग फ़ेस जो किसी सॉलिड का हिस्सा नहीं है (उन पार्ट के सिर्फ़ सॉलिड आए)"
+msgstr[1] "{n} अलग फ़ेस जो किसी सॉलिड का हिस्सा नहीं हैं (उन पार्ट के सिर्फ़ सॉलिड आए)"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh"
+msgid_plural "{n} meshes"
+msgstr[0] "{n} मेश"
+msgstr[1] "{n} मेश"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh body ({format} holds exact solids only: export it as STL, 3MF or OBJ)"
+msgid_plural "{n} mesh bodies ({format} holds exact solids only: export them as STL, 3MF or OBJ)"
+msgstr[0] "{n} मेश बॉडी ({format} में सिर्फ़ सटीक सॉलिड होते हैं: इसे STL, 3MF या OBJ के रूप में एक्सपोर्ट करें)"
+msgstr[1] "{n} मेश बॉडी ({format} में सिर्फ़ सटीक सॉलिड होते हैं: इन्हें STL, 3MF या OBJ के रूप में एक्सपोर्ट करें)"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh body not closed (holes): a slicer may complain"
+msgid_plural "{n} mesh bodies not closed (holes): a slicer may complain"
+msgstr[0] "{n} मेश बॉडी बंद नहीं है (होल): स्लाइसर शिकायत कर सकता है"
+msgstr[1] "{n} मेश बॉडी बंद नहीं हैं (होल): स्लाइसर शिकायत कर सकता है"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh body not in the {formats} (exact solids only): it is in the {others}"
+msgid_plural "{n} mesh bodies not in the {formats} (exact solids only): they are in the {others}"
+msgstr[0] "{n} मेश बॉडी {formats} में नहीं है (उनमें सिर्फ़ सटीक सॉलिड होते हैं): वह {others} में है"
+msgstr[1] "{n} मेश बॉडी {formats} में नहीं हैं (उनमें सिर्फ़ सटीक सॉलिड होते हैं): वे {others} में हैं"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh body of the originals that linked copies of components lack (Paste New copies them)"
+msgid_plural "{n} mesh bodies of the originals that linked copies of components lack (Paste New copies them)"
+msgstr[0] "मूल कंपोनेंट की {n} मेश बॉडी, जो उनकी लिंक की हुई कॉपी में नहीं है (“नया पेस्ट करें” उसे कॉपी करता है)"
+msgstr[1] "मूल कंपोनेंट की {n} मेश बॉडी, जो उनकी लिंक की हुई कॉपी में नहीं हैं (“नया पेस्ट करें” उन्हें कॉपी करता है)"
+
+#: fission180/export_report_core.py
+msgid "{n} other sheet (only the current sheet was exported)"
+msgid_plural "{n} other sheets (only the current sheet was exported)"
+msgstr[0] "{n} दूसरी शीट (सिर्फ़ मौजूदा शीट एक्सपोर्ट हुई)"
+msgstr[1] "{n} दूसरी शीट (सिर्फ़ मौजूदा शीट एक्सपोर्ट हुई)"
+
+#: fission180/export_report_core.py
+msgid "{n} parameter (its value is built in)"
+msgid_plural "{n} parameters (their values are built in)"
+msgstr[0] "{n} पैरामीटर (उसका मान शेप में शामिल है)"
+msgstr[1] "{n} पैरामीटर (उनके मान शेप में शामिल हैं)"
+
+#: fission180/export_report_core.py
+msgid "{n} parts list as plain lines and text"
+msgid_plural "{n} parts lists as plain lines and text"
+msgstr[0] "{n} पार्ट्स लिस्ट सादी लाइनों और टेक्स्ट के रूप में"
+msgstr[1] "{n} पार्ट्स लिस्ट सादी लाइनों और टेक्स्ट के रूप में"
+
+#: fission180/export_report_core.py
+msgid "{n} picture"
+msgid_plural "{n} pictures"
+msgstr[0] "{n} इमेज"
+msgstr[1] "{n} इमेज"
+
+#: fission180/export_report_core.py
+msgid "{n} point (only curves go into the sketch)"
+msgid_plural "{n} points (only curves go into the sketch)"
+msgstr[0] "{n} पॉइंट (स्केच में सिर्फ़ कर्व जाते हैं)"
+msgstr[1] "{n} पॉइंट (स्केच में सिर्फ़ कर्व जाते हैं)"
+
+#: fission180/export_report_core.py
+msgid "{n} projected curve"
+msgid_plural "{n} projected curves"
+msgstr[0] "{n} प्रोजेक्ट किया हुआ कर्व"
+msgstr[1] "{n} प्रोजेक्ट किए हुए कर्व"
+
+#: fission180/export_report_core.py
+msgid "{n} region"
+msgid_plural "{n} regions"
+msgstr[0] "{n} रीजन"
+msgstr[1] "{n} रीजन"
+
+#: fission180/export_report_core.py
+msgid "{n} set of loose faces became surface bodies (they do not close into a solid)"
+msgid_plural "{n} sets of loose faces became surface bodies (they do not close into a solid)"
+msgstr[0] "अलग फ़ेस का {n} सेट सरफ़ेस बॉडी बन गया (वे बंद होकर सॉलिड नहीं बनते)"
+msgstr[1] "अलग फ़ेस के {n} सेट सरफ़ेस बॉडी बन गए (वे बंद होकर सॉलिड नहीं बनते)"
+
+#: fission180/export_report_core.py
+msgid "{n} sketch point"
+msgid_plural "{n} sketch points"
+msgstr[0] "{n} स्केच पॉइंट"
+msgstr[1] "{n} स्केच पॉइंट"
+
+#: fission180/export_report_core.py
+msgid "{n} step that could not be done, so the body is written without it: {steps}"
+msgid_plural "{n} steps that could not be done, so the body is written without them: {steps}"
+msgstr[0] "{n} चरण जो पूरा नहीं हो सका, इसलिए बॉडी उसके बिना लिखी गई है: {steps}"
+msgstr[1] "{n} चरण जो पूरे नहीं हो सके, इसलिए बॉडी उनके बिना लिखी गई है: {steps}"
+
+#: fission180/export_report_core.py
+msgid "{n} surface body (only solid bodies are exported)"
+msgid_plural "{n} surface bodies (only solid bodies are exported)"
+msgstr[0] "{n} सरफ़ेस बॉडी (सिर्फ़ सॉलिड बॉडी एक्सपोर्ट होती हैं)"
+msgstr[1] "{n} सरफ़ेस बॉडी (सिर्फ़ सॉलिड बॉडी एक्सपोर्ट होती हैं)"
+
+#: fission180/export_report_core.py
+msgid "{n} symbol (GD&T, datums, surface finish, notes) as plain lines and text"
+msgid_plural "{n} symbols (GD&T, datums, surface finish, notes) as plain lines and text"
+msgstr[0] "{n} सिंबल (GD&T, डेटम, सरफ़ेस फ़िनिश, नोट) सादी लाइनों और टेक्स्ट के रूप में"
+msgstr[1] "{n} सिंबल (GD&T, डेटम, सरफ़ेस फ़िनिश, नोट) सादी लाइनों और टेक्स्ट के रूप में"
+
+#: fission180/export_report_core.py
+msgid "{n} text (only curves go into the sketch)"
+msgid_plural "{n} texts (only curves go into the sketch)"
+msgstr[0] "{n} टेक्स्ट (स्केच में सिर्फ़ कर्व जाते हैं)"
+msgstr[1] "{n} टेक्स्ट (स्केच में सिर्फ़ कर्व जाते हैं)"
+
+#: fission180/export_report_core.py
+msgid "{n} text or dimension (only curves go into the sketch)"
+msgid_plural "{n} texts and dimensions (only curves go into the sketch)"
+msgstr[0] "{n} टेक्स्ट या डाइमेंशन (स्केच में सिर्फ़ कर्व जाते हैं)"
+msgstr[1] "{n} टेक्स्ट और डाइमेंशन (स्केच में सिर्फ़ कर्व जाते हैं)"
+
+#: fission180/export_report_core.py
+msgid "{n} triangle facing the wrong way"
+msgid_plural "{n} triangles facing the wrong way"
+msgstr[0] "{n} त्रिभुज का रुख गलत तरफ़ है"
+msgstr[1] "{n} त्रिभुजों का रुख गलत तरफ़ है"
+
+#: fission180/export_report_core.py
+msgid "{n} wipeout"
+msgid_plural "{n} wipeouts"
+msgstr[0] "{n} वाइपआउट"
+msgstr[1] "{n} वाइपआउट"
+
+#: fission180/export_report_core.py
+msgid "{n} {entity} entity"
+msgid_plural "{n} {entity} entities"
+msgstr[0] "{n} {entity} एंटिटी"
+msgstr[1] "{n} {entity} एंटिटी"
+
+#: fission180/export_report_core.py
+msgid "{what} (FreeCAD cannot read it)"
+msgid_plural "{what} (FreeCAD cannot read them)"
+msgstr[0] "{what} (FreeCAD इसे नहीं पढ़ सकता)"
+msgstr[1] "{what} (FreeCAD इन्हें नहीं पढ़ सकता)"
+
+#: fission180/export_report_ui.py
+msgid "Inserted {file}"
+msgstr "{file} को डाला गया"
+
+#: fission180/export_report_ui.py
+msgid "Not brought in, or changed:"
+msgstr "नहीं लाया गया, या बदला गया:"
+
+#: fission180/export_report_ui.py
+msgid "Not kept in these files:"
+msgstr "इन फ़ाइलों में नहीं रखा गया:"
+
+#: fission180/export_report_ui.py
+msgid "Not kept in this file:"
+msgstr "इस फ़ाइल में नहीं रखा गया:"
+
+#: fission180/export_report_ui.py
+msgid "Opened {file}"
+msgstr "{file} को खोला गया"
+
+#: fission180/export_report_ui.py
+#: fission180/export_ui.py
+msgid "Saved {file}"
+msgstr "“{file}” को सेव किया गया"
+
+#: fission180/export_report_ui.py
+msgid "Sent {file}"
+msgstr "भेजी गई फ़ाइल: {file}"
+
+#: fission180/export_ui.py
+msgid "(pick a sketch or a flat face, then Use Selection)"
+msgstr "(स्केच या सपाट फ़ेस चुनें, फिर “चयन इस्तेमाल करें”)"
+
+#: fission180/export_ui.py
+#: fission180/prefs_core.py
+#: fission180/ribbon_config.py
+msgid "3D Print"
+msgstr "3D प्रिंट"
+
+#: fission180/export_ui.py
+msgid "A component"
+msgstr "एक कंपोनेंट"
+
+#: fission180/export_ui.py
+msgid "A slicer always gets millimetres."
+msgstr "स्लाइसर को हमेशा मिलीमीटर मिलते हैं।"
+
+#: fission180/export_ui.py
+msgid "All files (*)"
+msgstr "सभी फ़ाइलें (*)"
+
+#: fission180/export_ui.py
+#: fission180/prefs_core.py
+msgid "Also save a copy next to the design"
+msgstr "डिज़ाइन के साथ भी एक कॉपी सेव करें"
+
+#: fission180/export_ui.py
+#: fission180/measure_ui.py
+#: fission180/plastic_rules_ui.py
+#: fission180/timeline_core.py
+msgid "Component"
+msgstr "कंपोनेंट"
+
+#: fission180/export_ui.py
+msgid "DXF and DWG take a sketch or a flat face: pick one, then Use Selection."
+msgstr "DXF और DWG के लिए स्केच या सपाट फ़ेस चाहिए: एक चुनें, फिर “चयन इस्तेमाल करें”।"
+
+#: fission180/export_ui.py
+msgid "DXF writes the picked sketch's curves (or a flat face's edges) in 2D, in the design's units."
+msgstr "DXF चुने हुए स्केच के कर्व (या सपाट फ़ेस की एज) 2D में, डिज़ाइन की यूनिट में लिखता है।"
+
+#: fission180/export_ui.py
+#: fission180/ribbon_config.py
+msgid "Export Everything"
+msgstr "सब कुछ एक्सपोर्ट करें"
+
+#: fission180/export_ui.py
+msgid "Export everything to"
+msgstr "सब कुछ यहाँ एक्सपोर्ट करें"
+
+#: fission180/export_ui.py
+msgid "Export to"
+msgstr "यहाँ एक्सपोर्ट करें"
+
+#: fission180/export_ui.py
+msgid "Exported {n} file to {folder}"
+msgid_plural "Exported {n} files to {folder}"
+msgstr[0] "{n} फ़ाइल को “{folder}” में एक्सपोर्ट किया गया"
+msgstr[1] "{n} फ़ाइलों को “{folder}” में एक्सपोर्ट किया गया"
+
+#: fission180/export_ui.py
+msgid "Exporting {path}"
+msgstr "{path} एक्सपोर्ट की जा रही है"
+
+#: fission180/export_ui.py
+msgid "FBX (Blender, Unity, 3ds Max...): the bodies as meshes with their names and colours. The file says its unit and that Z is up."
+msgstr "FBX (Blender, Unity, 3ds Max...): बॉडी मेश के रूप में, उनके नामों और रंगों के साथ। फ़ाइल में उसकी यूनिट और यह दर्ज होता है कि Z ऊपर है।"
+
+#: fission180/export_ui.py
+#: fission180/prefs_core.py
+msgid "Format"
+msgstr "फ़ॉर्मैट"
+
+#: fission180/export_ui.py
+msgid "Found on this computer: {names}."
+msgstr "इस कंप्यूटर पर मिले: {names}।"
+
+#: fission180/export_ui.py
+msgid "Get a DWG Converter..."
+msgstr "DWG कन्वर्टर पाएँ..."
+
+#: fission180/export_ui.py
+msgid "Hand the mesh to your slicer instead of saving a file (what 3D Print does)"
+msgstr "फ़ाइल सेव करने के बजाय मेश आपके स्लाइसर को देता है (जैसा “3D प्रिंट” करता है)"
+
+#: fission180/export_ui.py
+msgid "IGES keeps the solids, not the components."
+msgstr "IGES में सॉलिड बने रहते हैं, कंपोनेंट नहीं।"
+
+#: fission180/export_ui.py
+#: fission180/mesh_ui.py
+msgid "Normal Deviation"
+msgstr "नॉर्मल डेविएशन"
+
+#: fission180/export_ui.py
+#: fission180/mesh_ui.py
+msgid "Number of Triangles"
+msgstr "त्रिभुजों की संख्या"
+
+#: fission180/export_ui.py
+msgid "Open the folder after saving"
+msgstr "सेव करने के बाद फ़ोल्डर खोलें"
+
+#: fission180/export_ui.py
+msgid "Open the folder afterwards"
+msgstr "बाद में फ़ोल्डर खोलें"
+
+#: fission180/export_ui.py
+msgid "Pick a sketch (browser or window) or a flat face, then click"
+msgstr "स्केच (ब्राउज़र या विंडो में) या सपाट फ़ेस चुनें, फिर क्लिक करें"
+
+#: fission180/export_ui.py
+msgid "Pick a sketch (in the browser or the window) or a flat face first."
+msgstr "पहले स्केच (ब्राउज़र या विंडो में) या सपाट फ़ेस चुनें।"
+
+#: fission180/export_ui.py
+msgid "Pick your slicer's program"
+msgstr "अपने स्लाइसर का प्रोग्राम चुनें"
+
+#: fission180/export_ui.py
+msgid "Print Utility"
+msgstr "प्रिंट यूटिलिटी"
+
+#: fission180/export_ui.py
+#: fission180/manufacture_core.py
+msgid "Program"
+msgstr "प्रोग्राम"
+
+#: fission180/export_ui.py
+msgid "Programs (*.exe *.lnk *.bat *.cmd);;All files (*)"
+msgstr "प्रोग्राम (*.exe *.lnk *.bat *.cmd);;सभी फ़ाइलें (*)"
+
+#: fission180/export_ui.py
+msgid "SAT keeps the solids, not the components, and takes bodies with flat faces only (how curved ones are written is not published): for those export STEP."
+msgstr "SAT में सॉलिड बने रहते हैं, कंपोनेंट नहीं, और सिर्फ़ सपाट फ़ेस वाली बॉडी जाती हैं (घुमावदार फ़ेस कैसे लिखे जाते हैं, यह सार्वजनिक नहीं है): उनके लिए STEP एक्सपोर्ट करें।"
+
+#: fission180/export_ui.py
+msgid "Save for 3D printing"
+msgstr "3D प्रिंटिंग के लिए सेव करें"
+
+#: fission180/export_ui.py
+msgid "Selected bodies"
+msgstr "चुनी हुई बॉडी"
+
+#: fission180/export_ui.py
+msgid "Send the bodies to your slicer (PrusaSlicer, Bambu Studio, OrcaSlicer, Cura...)"
+msgstr "बॉडी को अपने स्लाइसर में भेजें (PrusaSlicer, Bambu Studio, OrcaSlicer, Cura...)"
+
+#: fission180/export_ui.py
+#: fission180/prefs_core.py
+msgid "Send to"
+msgstr "यहाँ भेजें"
+
+#: fission180/export_ui.py
+msgid "Send to 3D Print Utility"
+msgstr "3D प्रिंट यूटिलिटी में भेजें"
+
+#: fission180/export_ui.py
+msgid "Sent to {program}: {file}"
+msgstr "{program} को भेजा गया: {file}"
+
+#: fission180/export_ui.py
+msgid "Sketch or face"
+msgstr "स्केच या फ़ेस"
+
+#: fission180/export_ui.py
+msgid "STEP (with its components), IGES, STL, 3MF, OBJ, or a sketch as DXF"
+msgstr "STEP (उसके कंपोनेंट के साथ), IGES, STL, 3MF, OBJ, या स्केच DXF के रूप में"
+
+#: fission180/export_ui.py
+msgid "STEP keeps the components, their names and colours."
+msgstr "STEP में कंपोनेंट, उनके नाम और रंग बने रहते हैं।"
+
+#: fission180/export_ui.py
+msgid "Structure"
+msgstr "स्ट्रक्चर"
+
+#: fission180/export_ui.py
+#: fission180/mesh_ui.py
+msgid "Surface Deviation"
+msgstr "सरफ़ेस डेविएशन"
+
+#: fission180/export_ui.py
+msgid "The design has no components."
+msgstr "डिज़ाइन में कोई कंपोनेंट नहीं है।"
+
+#: fission180/export_ui.py
+msgid "The export failed: {error}"
+msgstr "एक्सपोर्ट नहीं हो सका: {error}"
+
+#: fission180/export_ui.py
+msgid "The slicer could not be started: {program}"
+msgstr "स्लाइसर शुरू नहीं किया जा सका: {program}"
+
+#: fission180/export_ui.py
+msgid "The slicer could not be started: {program} ({error})"
+msgstr "स्लाइसर शुरू नहीं किया जा सका: {program} ({error})"
+
+#: fission180/export_ui.py
+msgid "The unit the file counts in."
+msgstr "वह यूनिट जिसमें फ़ाइल की संख्याएँ हैं।"
+
+#: fission180/export_ui.py
+msgid "The whole design as STEP + STL + 3MF + OBJ + a picture, in a folder beside it"
+msgstr "पूरा डिज़ाइन STEP + STL + 3MF + OBJ + इमेज के रूप में, उसके पास के एक फ़ोल्डर में"
+
+#: fission180/export_ui.py
+msgid "The whole design with its timeline, sketches, parameters and hidden bodies, as a file Fission 180 opens (like Fusion's archive)."
+msgstr "पूरा डिज़ाइन, अपनी टाइमलाइन, स्केच, पैरामीटर और छिपी हुई बॉडी के साथ, ऐसी फ़ाइल के रूप में जिसे Fission 180 खोलता है (Fusion की आर्काइव फ़ाइल की तरह)।"
+
+#: fission180/export_ui.py
+msgid "There is no body to print yet."
+msgstr "प्रिंट करने के लिए अभी कोई बॉडी नहीं है।"
+
+#: fission180/export_ui.py
+msgid "There is no body with a solid to export yet."
+msgstr "एक्सपोर्ट करने के लिए अभी सॉलिड वाली कोई बॉडी नहीं है।"
+
+#: fission180/export_ui.py
+msgid "Tick at least one body (or switch to Whole design)."
+msgstr "कम से कम एक बॉडी पर टिक करें (या “पूरा डिज़ाइन” चुनें)।"
+
+#: fission180/export_ui.py
+msgid "Tick at least one body to print."
+msgstr "प्रिंट करने के लिए कम से कम एक बॉडी पर टिक करें।"
+
+#: fission180/export_ui.py
+msgid "USDA is USD as text (Blender, Omniverse...): the bodies as meshes with their names and colours, in metres with Y up whatever the Unit Type."
+msgstr "USDA, टेक्स्ट के रूप में USD है (Blender, Omniverse...): बॉडी मेश के रूप में, उनके नामों और रंगों के साथ, मीटर में और Y ऊपर, “यूनिट का प्रकार” चाहे जो हो।"
+
+#: fission180/export_ui.py
+msgid "USDZ is for AR viewers (a phone's AR view): the bodies as meshes with their colours, in metres with Y up whatever the Unit Type."
+msgstr "USDZ, AR व्यूअर (फ़ोन के AR व्यू) के लिए है: बॉडी मेश के रूप में, उनके रंगों के साथ, मीटर में और Y ऊपर, “यूनिट का प्रकार” चाहे जो हो।"
+
+#: fission180/export_ui.py
+msgid "Use Selection"
+msgstr "चयन इस्तेमाल करें"
+
+#: fission180/export_ui.py
+msgid "Whole design"
+msgstr "पूरा डिज़ाइन"
+
+#: fission180/export_ui.py
+msgid "Your slicer program"
+msgstr "आपका स्लाइसर प्रोग्राम"
+
+#: fission180/export_ui.py
+msgid "Your slicer's program (.exe, shortcut or AppImage)"
+msgstr "आपके स्लाइसर का प्रोग्राम (.exe, शॉर्टकट या AppImage)"
+
+#: fission180/export_ui.py
+msgid "{body} has no solid to save as a mesh yet."
+msgstr "बॉडी “{body}” में अभी मेश के रूप में सेव करने के लिए कोई सॉलिड नहीं है।"
+
+#: fission180/export_ui.py
+msgid "{command} could not be done: {error}"
+msgstr "“{command}” पूरा नहीं हो सका: {error}"
+
+#: fission180/export_ui.py
+msgid "{count} and counting"
+msgstr "{count} और गिनती जारी है"
+
+#: fission180/export_ui.py
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] "{n} फ़ाइल"
+msgstr[1] "{n} फ़ाइलें"
+
+#: fission180/export_ui.py
+msgid "{n} file written to {folder}"
+msgid_plural "{n} files written to {folder}"
+msgstr[0] "{n} फ़ाइल “{folder}” में लिखी गई"
+msgstr[1] "{n} फ़ाइलें “{folder}” में लिखी गईं"
+
+#: fission180/export_usd.py
+msgid "A USDZ file needs its USD layer."
+msgstr "USDZ फ़ाइल को उसकी USD लेयर चाहिए।"
+
+#: fission180/export_usd.py
+msgid "The first file of a USDZ must be its USD layer, not {file}."
+msgstr "USDZ की पहली फ़ाइल उसकी USD लेयर होनी चाहिए, {file} नहीं।"
+
+#: fission180/export_usd.py
+#: fission180/fbx_core.py
+msgid "There is nothing to export: no body has a surface yet."
+msgstr "एक्सपोर्ट करने के लिए कुछ नहीं है: अभी किसी बॉडी में सरफ़ेस नहीं है।"
+
+#: fission180/export_usd.py
+#: fission180/fbx_core.py
+msgid "{body}: a triangle names a point that is not there."
+msgstr "बॉडी “{body}”: एक त्रिभुज में ऐसे पॉइंट का हवाला है जो मौजूद नहीं है।"
+
+#: fission180/export_usd.py
+msgid "{file} is not a USDZ file (no zip archive)."
+msgstr "{file} USDZ फ़ाइल नहीं है (यह zip आर्काइव नहीं है)।"
+
+#: fission180/file_drop.py
+msgid "... and {count} more."
+msgstr "... और {count} अन्य।"
+
+#: fission180/file_drop.py
+msgid "INSERT > Canvas"
+msgstr "डालें > कैनवस"
+
+#: fission180/file_drop.py
+msgid "INSERT > Insert DXF"
+msgstr "डालें > DXF डालें"
+
+#: fission180/file_drop.py
+msgid "INSERT > Insert SVG"
+msgstr "डालें > SVG डालें"
+
+#: fission180/file_drop.py
+msgid "The files could not be opened: {error}"
+msgstr "फ़ाइलें खोली नहीं जा सकीं: {error}"
+
+#: fission180/file_drop.py
+msgid "{file} goes into a design: open one, then {command}."
+msgstr "{file} डिज़ाइन के अंदर जाती है: कोई डिज़ाइन खोलें, फिर {command}।"
+
+#: fission180/file_drop.py
+msgid "{name} is a folder: drop the files in it."
+msgstr "“{name}” एक फ़ोल्डर है: उसके अंदर की फ़ाइलें यहाँ छोड़ें।"
+
+#: fission180/home_core.py
+msgid "edited {when}"
+msgstr "एडिट किया गया: {when}"
+
+#: fission180/home_core.py
+msgid "Not found"
+msgstr "नहीं मिला"
+
+#: fission180/home_core.py
+msgid "Online only"
+msgstr "सिर्फ़ ऑनलाइन"
+
+#: fission180/home_core.py
+msgid "{place}, online only"
+msgstr "{place}, सिर्फ़ ऑनलाइन"
+
+#: fission180/home_notices_ui.py
+msgid "Cheat sheet"
+msgstr "चीट शीट"
+
+#: fission180/home_notices_ui.py
+#: fission180/home_update_ui.py
+msgid "Dismiss"
+msgstr "खारिज करें"
+
+#: fission180/home_notices_ui.py
+msgid "Fission 180 cheat sheet"
+msgstr "Fission 180 चीट शीट"
+
+#: fission180/home_notices_ui.py
+#: fission180/language_ui.py
+msgid "Hide this for good"
+msgstr "इसे हमेशा के लिए छिपाएँ"
+
+#: fission180/home_notices_ui.py
+msgid "Open an example"
+msgstr "उदाहरण खोलें"
+
+#: fission180/home_notices_ui.py
+msgid "Report a problem"
+msgstr "समस्या की रिपोर्ट करें"
+
+#: fission180/home_notices_ui.py
+msgid "Report it"
+msgstr "इसकी रिपोर्ट करें"
+
+#: fission180/home_ui.py
+msgid "+ Connect a cloud or NAS"
+msgstr "+ क्लाउड या NAS कनेक्ट करें"
+
+#: fission180/home_ui.py
+msgid "A new design could not be started: {error}"
+msgstr "नया डिज़ाइन शुरू नहीं किया जा सका: {error}"
+
+#: fission180/home_ui.py
+#: fission180/my_library_ui.py
+msgid "Change Folder..."
+msgstr "फ़ोल्डर बदलें..."
+
+#: fission180/home_ui.py
+msgid "Chat, your AIs, what they did (also UTILITIES > AI)"
+msgstr "चैट, आपके AI, उन्होंने क्या किया (यूटिलिटीज़ > AI में भी)"
+
+#: fission180/home_ui.py
+msgid "Clear List"
+msgstr "सूची साफ़ करें"
+
+#: fission180/home_ui.py
+msgid "Conflict copy"
+msgstr "टकराव वाली कॉपी"
+
+#: fission180/home_ui.py
+msgid "Conflict copy, {who}"
+msgstr "टकराव वाली कॉपी, {who}"
+
+#: fission180/home_ui.py
+msgid "Disconnect"
+msgstr "डिस्कनेक्ट करें"
+
+#: fission180/home_ui.py
+msgid "Elsewhere on this computer"
+msgstr "इस कंप्यूटर पर कहीं और"
+
+#: fission180/home_ui.py
+msgid "Elsewhere on this device"
+msgstr "इस डिवाइस पर कहीं और"
+
+#: fission180/home_ui.py
+msgid "Elsewhere on this headset"
+msgstr "इस हेडसेट पर कहीं और"
+
+#: fission180/home_ui.py
+msgid "Fission 180 {version}"
+msgstr "Fission 180 {version}"
+
+#: fission180/home_ui.py
+msgid "Fission 180's Preferences: the look (dark or light), navigation, units, AI..."
+msgstr "Fission 180 की प्राथमिकताएँ: रूप (गहरा या हल्का), नेविगेशन, यूनिट, AI..."
+
+#: fission180/home_ui.py
+#: fission180/ribbon_config.py
+#: fission180/vr_menus_core.py
+msgid "Home"
+msgstr "होम"
+
+#: fission180/home_ui.py
+msgid "Home: your recent designs, New design, Open"
+msgstr "होम: आपके हाल के डिज़ाइन, नया डिज़ाइन, खोलें"
+
+#: fission180/home_ui.py
+#: fission180/locations_ui.py
+#: fission180/ribbon_config.py
+msgid "Keep designs in your Dropbox, OneDrive, Google Drive or NAS folder"
+msgstr "डिज़ाइन अपने Dropbox, OneDrive, Google Drive या NAS फ़ोल्डर में रखें"
+
+#: fission180/home_ui.py
+msgid "Let Claude Desktop, Gemini CLI or another AI app build here"
+msgstr "Claude Desktop, Gemini CLI या किसी दूसरे AI ऐप को यहाँ डिज़ाइन बनाने दें"
+
+#: fission180/home_ui.py
+msgid "Locate"
+msgstr "जगह बताएँ"
+
+#: fission180/home_ui.py
+msgid "Locate..."
+msgstr "जगह बताएँ..."
+
+#: fission180/home_ui.py
+msgid "looking for it..."
+msgstr "इसे खोजा जा रहा है..."
+
+#: fission180/home_ui.py
+msgid "Looking for the network drive of {design} ({folder}). Try again in a moment."
+msgstr "डिज़ाइन “{design}” की नेटवर्क ड्राइव खोजी जा रही है ({folder})। थोड़ी देर में फिर से कोशिश करें।"
+
+#: fission180/home_ui.py
+msgid "Looking for {place} ({folder})..."
+msgstr "{place} को खोजा जा रहा है ({folder})..."
+
+#: fission180/home_ui.py
+msgid "New design"
+msgstr "नया डिज़ाइन"
+
+#: fission180/home_ui.py
+msgid "New Design: start a new design"
+msgstr "नया डिज़ाइन: नया डिज़ाइन शुरू करें"
+
+#: fission180/home_ui.py
+msgid "No AI added yet"
+msgstr "अभी कोई AI नहीं जोड़ा गया"
+
+#: fission180/home_ui.py
+msgid "No designs here yet."
+msgstr "यहाँ अभी कोई डिज़ाइन नहीं है।"
+
+#: fission180/home_ui.py
+msgid "No recent designs yet. Click New design to start one, or Open... to open a design. The designs you open and save show here."
+msgstr "अभी कोई हाल का डिज़ाइन नहीं है। नया शुरू करने के लिए “नया डिज़ाइन” पर, या कोई डिज़ाइन खोलने के लिए “खोलें...” पर क्लिक करें। जो डिज़ाइन आप खोलते और सेव करते हैं, वे यहाँ दिखते हैं।"
+
+#: fission180/home_ui.py
+msgid ""
+"Not found: {file}\n"
+"Right-click it to Locate it or Remove it from the list."
+msgstr ""
+"नहीं मिली: {file}\n"
+"जगह बताने या सूची से निकालने के लिए इस पर राइट-क्लिक करें।"
+
+#: fission180/home_ui.py
+msgid "Nothing here matches “{query}”."
+msgstr "“{query}” से मेल खाता यहाँ कुछ नहीं है।"
+
+#: fission180/home_ui.py
+msgid "offline"
+msgstr "ऑफ़लाइन"
+
+#: fission180/home_ui.py
+msgid "Offline"
+msgstr "ऑफ़लाइन"
+
+#: fission180/home_ui.py
+msgid "Open a design, a STEP / IGES file or an STL / OBJ / 3MF / PLY mesh (Ctrl+O)"
+msgstr "डिज़ाइन, STEP / IGES फ़ाइल या STL / OBJ / 3MF / PLY मेश खोलें (Ctrl+O)"
+
+#: fission180/home_ui.py
+msgid "Open AI panel"
+msgstr "AI पैनल खोलें"
+
+#: fission180/home_ui.py
+msgid "Open..."
+msgstr "खोलें..."
+
+#: fission180/home_ui.py
+msgctxt "a design in a list"
+msgid "Pin"
+msgstr "पिन करें"
+
+#: fission180/home_ui.py
+#: fission180/language_ui.py
+#: fission180/preferences_ui.py
+#: fission180/ribbon_config.py
+msgid "Preferences"
+msgstr "प्राथमिकताएँ"
+
+#: fission180/home_ui.py
+msgid "Recent"
+msgstr "हाल के"
+
+#: fission180/home_ui.py
+msgid "Recover..."
+msgstr "रिकवर करें..."
+
+#: fission180/home_ui.py
+msgid "Remove every design that is not pinned from Recent"
+msgstr "जो डिज़ाइन पिन नहीं हैं, उन सबको “हाल के” से निकालें"
+
+#: fission180/home_ui.py
+msgid "Remove from List"
+msgstr "सूची से निकालें"
+
+#: fission180/home_ui.py
+msgid ""
+"Saved outside This computer's folder, in:\n"
+"{file}"
+msgstr ""
+"“यह कंप्यूटर” के फ़ोल्डर के बाहर सेव है, यहाँ:\n"
+"{file}"
+
+#: fission180/home_ui.py
+msgid ""
+"Saved outside This device's folder, in:\n"
+"{file}"
+msgstr ""
+"“यह डिवाइस” के फ़ोल्डर के बाहर सेव है, यहाँ:\n"
+"{file}"
+
+#: fission180/home_ui.py
+msgid ""
+"Saved outside This headset's folder, in:\n"
+"{file}"
+msgstr ""
+"“यह हेडसेट” के फ़ोल्डर के बाहर सेव है, यहाँ:\n"
+"{file}"
+
+#: fission180/home_ui.py
+msgid "Search designs"
+msgstr "डिज़ाइन खोजें"
+
+#: fission180/home_ui.py
+msgid "Show in Folder, and more"
+msgstr "“फ़ोल्डर में दिखाएँ” और दूसरे विकल्प"
+
+#: fission180/home_ui.py
+msgid "Start a new design (Ctrl+N)"
+msgstr "नया डिज़ाइन शुरू करें (Ctrl+N)"
+
+#: fission180/home_ui.py
+msgid "The AIs you added. Double-click one to use it."
+msgstr "आपके जोड़े हुए AI। इस्तेमाल करने के लिए किसी पर डबल-क्लिक करें।"
+
+#: fission180/home_ui.py
+msgid "The folder of {place} ({folder}) is not there. Choose another one in the ... menu (Change Folder...)."
+msgstr "{place} का फ़ोल्डर ({folder}) वहाँ नहीं है। ... मेन्यू में दूसरा चुनें (“फ़ोल्डर बदलें...”)।"
+
+#: fission180/home_ui.py
+#: fission180/locations_core.py
+msgid "This computer"
+msgstr "यह कंप्यूटर"
+
+#: fission180/home_ui.py
+msgid "This device"
+msgstr "यह डिवाइस"
+
+#: fission180/home_ui.py
+msgid "This headset"
+msgstr "यह हेडसेट"
+
+#: fission180/home_ui.py
+msgctxt "a design in a list"
+msgid "Unpin"
+msgstr "अनपिन करें"
+
+#: fission180/home_ui.py
+msgid "{design} is not at {file} any more. Right-click it to Locate it, or to Remove it from the list."
+msgstr "डिज़ाइन “{design}” अब {file} पर नहीं है। उसकी जगह बताने या उसे सूची से निकालने के लिए उस पर राइट-क्लिक करें।"
+
+#: fission180/home_ui.py
+msgid "{design} is not there any more: right-click > Remove from List takes it off."
+msgstr "डिज़ाइन “{design}” अब वहाँ नहीं है: उसे हटाने के लिए राइट-क्लिक करें > “सूची से निकालें”।"
+
+#: fission180/home_ui.py
+msgid "{design} is on a network drive that is not reachable now ({folder}). Is the NAS on, this computer on its network?"
+msgstr "डिज़ाइन “{design}” ऐसी नेटवर्क ड्राइव पर है जिस तक अभी पहुँचा नहीं जा सकता ({folder})। क्या NAS चालू है और यह कंप्यूटर उसके नेटवर्क पर है?"
+
+#: fission180/home_ui.py
+msgid ""
+"{file}\n"
+"Kept online only by your cloud app: it downloads when you open it."
+msgstr ""
+"{file}\n"
+"आपके क्लाउड ऐप ने इसे सिर्फ़ ऑनलाइन रखा है: खोलने पर यह डाउनलोड होती है।"
+
+#: fission180/home_ui.py
+msgid ""
+"{file}\n"
+"On a network drive that is being looked for."
+msgstr ""
+"{file}\n"
+"ऐसी नेटवर्क ड्राइव पर है जिसे अभी खोजा जा रहा है।"
+
+#: fission180/home_ui.py
+msgid ""
+"{file}\n"
+"On a network drive that is not reachable now."
+msgstr ""
+"{file}\n"
+"ऐसी नेटवर्क ड्राइव पर है जिस तक अभी पहुँचा नहीं जा सकता।"
+
+#: fission180/home_ui.py
+msgid ""
+"{file}\n"
+"Your cloud app made this copy: {original} was changed on two computers. Right-click: Compare, Keep This One."
+msgstr ""
+"{file}\n"
+"यह कॉपी आपके क्लाउड ऐप ने बनाई: {original} को दो कंप्यूटर पर बदला गया था। राइट-क्लिक करें: “तुलना करें”, “इसे बनाए रखें”।"
+
+#: fission180/home_ui.py
+msgid "{place} is offline: {folder} is not reachable now. Is the cloud app running, the NAS on? Its designs come back when it is."
+msgstr "{place} ऑफ़लाइन है: {folder} तक अभी पहुँचा नहीं जा सकता। क्या क्लाउड ऐप चल रहा है और NAS चालू है? कनेक्शन लौटने पर इसके डिज़ाइन वापस आ जाते हैं।"
+
+#: fission180/home_ui.py
+msgid "{place}, offline"
+msgstr "{place}, ऑफ़लाइन"
+
+#: fission180/home_update_ui.py
+msgid "Updated to {version}."
+msgstr "{version} पर अपडेट किया गया।"
+
+#: fission180/home_update_ui.py
+#: fission180/ribbon_ui.py
+#: fission180/update_ui.py
+msgid "What's new"
+msgstr "नया क्या है"
+
+#: fission180/home_update_ui.py
+msgid "{version} is available."
+msgstr "{version} उपलब्ध है।"
+
+#: fission180/insert.py
+#: fission180/timeline_core.py
+msgid "Base Feature"
+msgstr "बेस फ़ीचर"
+
+#: fission180/insert.py
+msgid "Choose a PNG, JPEG, BMP, GIF or TIFF image."
+msgstr "PNG, JPEG, BMP, GIF या TIFF इमेज चुनें।"
+
+#: fission180/insert.py
+msgid "Choose an STL, OBJ, 3MF, PLY, FBX or USD file ({ending} is not one)."
+msgstr "STL, OBJ, 3MF, PLY, FBX या USD फ़ाइल चुनें ({ending} इनमें से नहीं है)।"
+
+#: fission180/insert.py
+msgid "Choose an SVG, DXF or DWG file."
+msgstr "SVG, DXF या DWG फ़ाइल चुनें।"
+
+#: fission180/insert.py
+msgid "Click two different points on the image."
+msgstr "इमेज पर दो अलग-अलग पॉइंट पर क्लिक करें।"
+
+#: fission180/insert.py
+msgid "Faceted"
+msgstr "फ़ैसेटेड"
+
+#: fission180/insert.py
+msgid "Its faces could not be fitted."
+msgstr "इसके फ़ेस फ़िट नहीं किए जा सके।"
+
+#: fission180/insert.py
+msgid "Its mesh body is gone (deleted?). Edit the step and pick one."
+msgstr "इसकी मेश बॉडी अब नहीं है (क्या उसे हटाया गया?)। चरण को एडिट करें और एक चुनें।"
+
+#: fission180/insert.py
+msgid "Its small rounded edges (radius about {radius} mm, {length} mm of them in all) were left sharp: put them back with Fillet."
+msgstr "इसकी छोटी गोल एज (रेडियस करीब {radius} mm, कुल लंबाई {length} mm) तीखी छोड़ दी गईं: “फ़िलेट” से उन्हें फिर गोल करें।"
+
+#: fission180/insert.py
+msgid "Left out, because they are no meshes: {parts}."
+msgstr "छोड़ दिए गए, क्योंकि ये मेश नहीं हैं: {parts}।"
+
+#: fission180/insert.py
+msgid "no ending"
+msgstr "बिना एक्सटेंशन"
+
+#: fission180/insert.py
+msgid "Organic"
+msgstr "ऑर्गेनिक"
+
+#: fission180/insert.py
+msgid "Parametric"
+msgstr "पैरामीट्रिक"
+
+#: fission180/insert.py
+msgid "Parts of it are in other files that were not found: {files}."
+msgstr "इसके कुछ हिस्से दूसरी फ़ाइलों में हैं, जो नहीं मिलीं: {files}।"
+
+#: fission180/insert.py
+msgid "Prismatic"
+msgstr "प्रिज़्मैटिक"
+
+#: fission180/insert.py
+msgid "Reading {file} ({size} MB)..."
+msgstr "{file} पढ़ी जा रही है ({size} MB)..."
+
+#: fission180/insert.py
+msgid "Stopped: nothing was converted. Method Faceted is the quickest, or make the mesh smaller first (MESH > MODIFY > Reduce)."
+msgstr "रोका गया: कुछ भी कन्वर्ट नहीं हुआ। “फ़ैसेटेड” तरीका सबसे तेज़ है, या पहले मेश को छोटा करें (मेश > मॉडिफ़ाई > त्रिभुज घटाएँ)।"
+
+#: fission180/insert.py
+msgid "That is very big: if it should be smaller, choose another Unit Type."
+msgstr "यह बहुत बड़ा है: अगर इसे छोटा होना चाहिए, तो “यूनिट का प्रकार” में कुछ और चुनें।"
+
+#: fission180/insert.py
+msgid "That is very small: if it should be bigger, choose another Unit Type."
+msgstr "यह बहुत छोटा है: अगर इसे बड़ा होना चाहिए, तो “यूनिट का प्रकार” में कुछ और चुनें।"
+
+#: fission180/insert.py
+#: fission180/sheetmetal_corner_round_ui.py
+#: fission180/sheetmetal_form.py
+#: fission180/sketch_chamfer_core.py
+msgid "The distance must be more than 0."
+msgstr "दूरी 0 से ज़्यादा होनी चाहिए।"
+
+#: fission180/insert.py
+msgid "The file could not be read as a mesh: {error}"
+msgstr "फ़ाइल को मेश के रूप में पढ़ा नहीं जा सका: {error}"
+
+#: fission180/insert.py
+msgid "The file could not be read: it is damaged, cut off or no {ext} file."
+msgstr "फ़ाइल पढ़ी नहीं जा सकी: वह खराब है, अधूरी है या {ext} फ़ाइल नहीं है।"
+
+#: fission180/insert.py
+msgid "The file could not be read: {error}."
+msgstr "फ़ाइल पढ़ी नहीं जा सकी: {error}।"
+
+#: fission180/insert.py
+msgid "The file holds no meshes. {why}"
+msgstr "फ़ाइल में कोई मेश नहीं है। {why}"
+
+#: fission180/insert.py
+msgid "The file holds no triangles."
+msgstr "फ़ाइल में कोई त्रिभुज नहीं है।"
+
+#: fission180/insert.py
+msgid "The file holds no usable triangles: their corners are not numbers."
+msgstr "फ़ाइल में काम के त्रिभुज नहीं हैं: उनके कोनों के मान संख्या नहीं हैं।"
+
+#: fission180/insert.py
+msgid "The file holds only triangles with no area (all their corners on one line or in one point), so there is no shape to insert."
+msgstr "फ़ाइल में सिर्फ़ बिना एरिया वाले त्रिभुज हैं (उनके सभी कोने एक ही लाइन या एक ही पॉइंट पर हैं), इसलिए डालने के लिए कोई शेप नहीं है।"
+
+#: fission180/insert.py
+msgid "The file is cut short: it should hold {promised} triangles and holds {count} (a download that broke off?). Those were read; MESH > Repair can close the rest."
+msgstr "फ़ाइल बीच में कटी हुई है: उसमें {promised} त्रिभुज होने चाहिए, पर {count} हैं (शायद डाउनलोड अधूरा रह गया?)। जो थे, वे पढ़ लिए गए; बाकी हिस्सा मेश > रिपेयर करें से बंद किया जा सकता है।"
+
+#: fission180/insert.py
+msgid "The mesh body has no triangles."
+msgstr "मेश बॉडी में कोई त्रिभुज नहीं है।"
+
+#: fission180/insert.py
+msgid "The mesh does not close into a solid."
+msgstr "मेश बंद होकर सॉलिड नहीं बनता।"
+
+#: fission180/insert.py
+msgid "The mesh does not make a valid solid (its faces cross or fold). Repair it first (MESH tab > Repair, Rebuild)."
+msgstr "मेश से सही सॉलिड नहीं बनता (उसके फ़ेस एक-दूसरे को काटते या मुड़कर चढ़ते हैं)। पहले उसे रिपेयर करें (मेश टैब > रिपेयर करें, “दोबारा बनाएँ”)।"
+
+#: fission180/insert.py
+msgid "The mesh encloses no space (it is a flat sheet), so it is no solid."
+msgstr "मेश के अंदर कोई जगह नहीं घिरती (वह सपाट शीट है), इसलिए वह सॉलिड नहीं है।"
+
+#: fission180/insert.py
+msgid "The mesh has %s triangles, too many to convert. Give it fewer first (MESH tab > Reduce or Remesh), then convert it."
+msgstr "मेश में %s त्रिभुज हैं, जो कन्वर्ट करने के लिए बहुत ज़्यादा हैं। पहले इन्हें कम करें (मेश टैब > त्रिभुज घटाएँ या रीमेश करें), फिर कन्वर्ट करें।"
+
+#: fission180/insert.py
+msgid "The mesh is not watertight (it has holes or loose triangles), so it cannot become a solid. Repair the mesh first (MESH tab > Repair)."
+msgstr "मेश वॉटरटाइट नहीं है (उसमें होल या अलग त्रिभुज हैं), इसलिए वह सॉलिड नहीं बन सकता। पहले मेश रिपेयर करें (मेश टैब > रिपेयर करें)।"
+
+#: fission180/insert.py
+msgid "The PLY file could not be read: {error}."
+msgstr "PLY फ़ाइल पढ़ी नहीं जा सकी: {error}।"
+
+#: fission180/insert.py
+msgid "The scan's noise (about {size} mm) was cleaned off."
+msgstr "स्कैन का नॉइज़ (करीब {size} mm) साफ़ कर दिया गया।"
+
+#: fission180/insert.py
+msgid "The solid would have %s flat faces, too many to work with. Give the mesh fewer faces first (MESH tab > Reduce or Remesh), then convert it."
+msgstr "सॉलिड में %s सपाट फ़ेस होंगे, जो काम करने के लिए बहुत ज़्यादा हैं। पहले मेश के फ़ेस कम करें (मेश टैब > त्रिभुज घटाएँ या रीमेश करें), फिर उसे कन्वर्ट करें।"
+
+#: fission180/insert.py
+msgid "The triangles could not be sewn into faces."
+msgstr "त्रिभुजों को सिलकर फ़ेस नहीं बनाए जा सके।"
+
+#: fission180/insert.py
+msgid "This is mostly a free-form body: where nothing flat or round fits, Prismatic makes one flat face per triangle. Method Organic makes smooth faces."
+msgstr "यह ज़्यादातर फ़्रीफ़ॉर्म बॉडी है: जहाँ कुछ सपाट या गोल फ़िट नहीं होता, वहाँ “प्रिज़्मैटिक” हर त्रिभुज का एक सपाट फ़ेस बनाता है। “ऑर्गेनिक” तरीका स्मूद फ़ेस बनाता है।"
+
+#: fission180/insert.py
+msgid "This noisy scan is not made of flat and round faces alone, so the solid has one flat face per triangle. Method Organic makes smooth faces."
+msgstr "यह नॉइज़ वाला स्कैन सिर्फ़ सपाट और गोल फ़ेस से नहीं बना है, इसलिए सॉलिड में हर त्रिभुज का एक सपाट फ़ेस है। “ऑर्गेनिक” तरीका स्मूद फ़ेस बनाता है।"
+
+#: fission180/insert.py
+msgid "{n} triangle with corners that are not numbers was left out."
+msgid_plural "{n} triangles with corners that are not numbers were left out."
+msgstr[0] "{n} त्रिभुज छोड़ दिया गया, जिसके कोनों के मान संख्या नहीं थे।"
+msgstr[1] "{n} त्रिभुज छोड़ दिए गए, जिनके कोनों के मान संख्या नहीं थे।"
+
+#: fission180/insert_ui.py
+msgid "(mesh body)"
+msgstr "(मेश बॉडी)"
+
+#: fission180/insert_ui.py
+msgid "A mesh body into a solid body (faceted or prismatic)"
+msgstr "मेश बॉडी से सॉलिड बॉडी (फ़ैसेटेड या प्रिज़्मैटिक)"
+
+#: fission180/insert_ui.py
+msgid "A reference picture on a plane or a flat face"
+msgstr "किसी प्लेन या सपाट फ़ेस पर रेफ़रेंस इमेज"
+
+#: fission180/insert_ui.py
+msgid "An STL, OBJ, 3MF or PLY file as a mesh body"
+msgstr "STL, OBJ, 3MF या PLY फ़ाइल मेश बॉडी के रूप में"
+
+#: fission180/insert_ui.py
+msgid "As in the file"
+msgstr "जैसा फ़ाइल में है"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+msgid "Canvas"
+msgstr "कैनवस"
+
+#: fission180/insert_ui.py
+msgid "Canvas Opacity"
+msgstr "कैनवस की ओपेसिटी"
+
+#: fission180/insert_ui.py
+#: fission180/mesh_move_ui.py
+msgctxt "verb: put in the middle"
+msgid "Center"
+msgstr "सेंटर करें"
+
+#: fission180/insert_ui.py
+msgid "Click a flat face or one of the origin planes."
+msgstr "किसी सपाट फ़ेस या ओरिजिन प्लेन पर क्लिक करें।"
+
+#: fission180/insert_ui.py
+msgid "Click a plane or a flat face"
+msgstr "किसी प्लेन या सपाट फ़ेस पर क्लिक करें"
+
+#: fission180/insert_ui.py
+msgid "Click a second, different point."
+msgstr "किसी दूसरे, अलग पॉइंट पर क्लिक करें।"
+
+#: fission180/insert_ui.py
+msgid "Click on the image."
+msgstr "इमेज पर क्लिक करें।"
+
+#: fission180/insert_ui.py
+msgid "Click the first point on the image."
+msgstr "इमेज पर पहले पॉइंट पर क्लिक करें।"
+
+#: fission180/insert_ui.py
+msgid "Click the mesh body to convert."
+msgstr "कन्वर्ट करने के लिए मेश बॉडी पर क्लिक करें।"
+
+#: fission180/insert_ui.py
+msgid "Click the second point on the image."
+msgstr "इमेज पर दूसरे पॉइंट पर क्लिक करें।"
+
+#: fission180/insert_ui.py
+msgid "Display Through"
+msgstr "आर-पार दिखाएँ"
+
+#: fission180/insert_ui.py
+msgid "DXF and DWG files (*.dxf *.DXF *.dwg *.DWG);;All files (*)"
+msgstr "DXF और DWG फ़ाइलें (*.dxf *.DXF *.dwg *.DWG);;सभी फ़ाइलें (*)"
+
+#: fission180/insert_ui.py
+msgid "DXF Layers"
+msgstr "DXF लेयर"
+
+#: fission180/insert_ui.py
+msgid "Edit Convert Mesh"
+msgstr "“मेश कन्वर्ट करें” एडिट करें"
+
+#: fission180/insert_ui.py
+msgid "Edit Insert Mesh"
+msgstr "“मेश डालें” एडिट करें"
+
+#: fission180/insert_ui.py
+msgid "Flip Up Direction"
+msgstr "ऊपर की दिशा पलटें"
+
+#: fission180/insert_ui.py
+msgid "Images (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff);;All files (*)"
+msgstr "इमेज (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff);;सभी फ़ाइलें (*)"
+
+#: fission180/insert_ui.py
+msgid "Insert Canvas"
+msgstr "कैनवस डालें"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+msgid "Insert DXF"
+msgstr "DXF डालें"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Insert Mesh"
+msgstr "मेश डालें"
+
+#: fission180/insert_ui.py
+msgid "Insert Mode"
+msgstr "डालने का मोड"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Insert STEP"
+msgstr "STEP डालें"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+msgid "Insert SVG"
+msgstr "SVG डालें"
+
+#: fission180/insert_ui.py
+msgid "Mesh files (*.stl *.obj *.3mf *.ply *.fbx *.usdz *.usda *.usdc *.usd *.STL *.OBJ *.3MF *.PLY *.FBX *.USDZ *.USDA *.USDC *.USD);;All files (*)"
+msgstr "मेश फ़ाइलें (*.stl *.obj *.3mf *.ply *.fbx *.usdz *.usda *.usdc *.usd *.STL *.OBJ *.3MF *.PLY *.FBX *.USDZ *.USDA *.USDC *.USD);;सभी फ़ाइलें (*)"
+
+#: fission180/insert_ui.py
+#: fission180/mesh_ui.py
+msgid "Method"
+msgstr "तरीका"
+
+#: fission180/insert_ui.py
+#: fission180/mesh_move_ui.py
+msgid "Move to Ground"
+msgstr "ग्राउंड पर लाएँ"
+
+#: fission180/insert_ui.py
+msgid "not watertight: repair the mesh first (MESH tab > Repair)"
+msgstr "वॉटरटाइट नहीं है: पहले मेश रिपेयर करें (मेश टैब > रिपेयर करें)"
+
+#: fission180/insert_ui.py
+msgid "One Sketch per Layer"
+msgstr "हर लेयर का एक स्केच"
+
+#: fission180/insert_ui.py
+msgid "Opacity, Display Through, position and scale of a canvas"
+msgstr "कैनवस की ओपेसिटी, “आर-पार दिखाएँ”, पोज़ीशन और स्केल"
+
+#: fission180/insert_ui.py
+msgid "Pick a canvas to calibrate (right-click it in the browser)."
+msgstr "कैलिब्रेट करने के लिए कैनवस चुनें (ब्राउज़र में उस पर राइट-क्लिक करें)।"
+
+#: fission180/insert_ui.py
+msgid "Pick the canvas first (right-click it in the browser > Calibrate)."
+msgstr "पहले कैनवस चुनें (ब्राउज़र में उस पर राइट-क्लिक करें > “कैलिब्रेट करें”)।"
+
+#: fission180/insert_ui.py
+msgid "Pick the canvas first (right-click it in the browser > Edit Canvas)."
+msgstr "पहले कैनवस चुनें (ब्राउज़र में उस पर राइट-क्लिक करें > “कैनवस एडिट करें”)।"
+
+#: fission180/insert_ui.py
+msgid "Selectable"
+msgstr "चुनने योग्य"
+
+#: fission180/insert_ui.py
+msgid "Single Sketch"
+msgstr "एक ही स्केच"
+
+#: fission180/insert_ui.py
+msgid "Sketch: {name}"
+msgstr "स्केच: {name}"
+
+#: fission180/insert_ui.py
+msgid "STEP or IGES files as components: their parts, copies, names and colours (pick several at once; a part inserted again is another occurrence of it). Also Partdown designs, with their timeline"
+msgstr "STEP या IGES फ़ाइलें कंपोनेंट के रूप में: उनके पार्ट, कॉपी, नाम और रंग (एक साथ कई चुनें; दोबारा डाला गया पार्ट उसी का एक और इंस्टेंस होता है)। Partdown डिज़ाइन भी, अपनी टाइमलाइन के साथ"
+
+#: fission180/insert_ui.py
+msgid "STEP, IGES and SAT files (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat *.SAT);;Partdown designs (*.zip *.asm *.part *.asm.txt *.part.txt);;All files (*)"
+msgstr "STEP, IGES और SAT फ़ाइलें (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat *.SAT);;Partdown डिज़ाइन (*.zip *.asm *.part *.asm.txt *.part.txt);;सभी फ़ाइलें (*)"
+
+#: fission180/insert_ui.py
+msgid "SVG files (*.svg *.SVG);;All files (*)"
+msgstr "SVG फ़ाइलें (*.svg *.SVG);;सभी फ़ाइलें (*)"
+
+#: fission180/insert_ui.py
+#: fission180/mesh_ui.py
+msgid "That is not a mesh body: click a mesh body (INSERT > Insert Mesh)."
+msgstr "यह मेश बॉडी नहीं है: किसी मेश बॉडी पर क्लिक करें (डालें > मेश डालें)।"
+
+#: fission180/insert_ui.py
+msgid "The curves of a DXF or DWG file into a sketch (layers kept apart if you like)"
+msgstr "DXF या DWG फ़ाइल के कर्व स्केच में (चाहें तो लेयर अलग-अलग रहती हैं)"
+
+#: fission180/insert_ui.py
+msgid "The curves of an SVG file into a sketch"
+msgstr "SVG फ़ाइल के कर्व स्केच में"
+
+#: fission180/insert_ui.py
+msgid "The file holds no curves that can go into a sketch."
+msgstr "फ़ाइल में ऐसा कोई कर्व नहीं है जो स्केच में जा सके।"
+
+#: fission180/insert_ui.py
+msgid "the mesh is not watertight (open edges)"
+msgstr "मेश वॉटरटाइट नहीं है (खुली एज)"
+
+#: fission180/insert_ui.py
+msgid "The scale is a number, like 2 or 0.5."
+msgstr "स्केल एक संख्या है, जैसे 2 या 0.5।"
+
+#: fission180/insert_ui.py
+msgid "There is no mesh body to convert yet (INSERT > Insert Mesh first)."
+msgstr "कन्वर्ट करने के लिए अभी कोई मेश बॉडी नहीं है (पहले डालें > मेश डालें)।"
+
+#: fission180/insert_ui.py
+msgid "Two points on the canvas and their real distance size the picture"
+msgstr "कैनवस के दो पॉइंट और उनकी असली दूरी से इमेज का साइज़ तय होता है"
+
+#: fission180/insert_ui.py
+msgid "Type the real distance between the two points and press Enter."
+msgstr "दोनों पॉइंट के बीच की असली दूरी लिखें और Enter दबाएँ।"
+
+#: fission180/insert_ui.py
+msgid "{count} curves in {n} layer"
+msgid_plural "{count} curves in {n} layers"
+msgstr[0] "{n} लेयर में {count} कर्व"
+msgstr[1] "{n} लेयर में {count} कर्व"
+
+#: fission180/insert_ui.py
+msgid "{layer} ({n} curve)"
+msgid_plural "{layer} ({n} curves)"
+msgstr[0] "{layer} ({n} कर्व)"
+msgstr[1] "{layer} ({n} कर्व)"
+
+#: fission180/insert_ui.py
+msgid "{n} triangle"
+msgid_plural "{n} triangles"
+msgstr[0] "{n} त्रिभुज"
+msgstr[1] "{n} त्रिभुज"
+
+#: fission180/insert_ui.py
+msgid "{n} triangle, {size}"
+msgid_plural "{n} triangles, {size}"
+msgstr[0] "{n} त्रिभुज, {size}"
+msgstr[1] "{n} त्रिभुज, {size}"
+
+#: fission180/insert_ui.py
+msgid "{n} triangle: a big mesh, the conversion can take a while"
+msgid_plural "{n} triangles: a big mesh, the conversion can take a while"
+msgstr[0] "{n} त्रिभुज: मेश बड़ा है, कन्वर्ट करने में समय लग सकता है"
+msgstr[1] "{n} त्रिभुज: मेश बड़ा है, कन्वर्ट करने में समय लग सकता है"
+
+#: fission180/insert_ui.py
+msgid "{width} x {height} pixels, {size}. Drag the arrows to move it, the curved handle to turn it, the right arrow to scale it."
+msgstr "{width} x {height} पिक्सेल, {size}। मूव करने के लिए तीर, घुमाने के लिए घुमावदार हैंडल और स्केल करने के लिए दायाँ तीर ड्रैग करें।"
+
+#: fission180/insert_ui.py
+msgid "{width} x {height} pixels, {size}. Drag the arrows to move it, the curved handle to turn it, the right arrow to scale it. To size it exactly: right-click the canvas in the browser > Calibrate."
+msgstr "{width} x {height} पिक्सेल, {size}। मूव करने के लिए तीर, घुमाने के लिए घुमावदार हैंडल और स्केल करने के लिए दायाँ तीर ड्रैग करें। सटीक साइज़ के लिए: ब्राउज़र में कैनवस पर राइट-क्लिक करें > “कैलिब्रेट करें”।"
+
+#: fission180/insert_ui.py
+msgid "⚠ Click a plane or a flat face first."
+msgstr "⚠ पहले किसी प्लेन या सपाट फ़ेस पर क्लिक करें।"
+
+#: fission180/insert_ui.py
+msgid "⚠ Click the mesh body to convert."
+msgstr "⚠ कन्वर्ट करने के लिए मेश बॉडी पर क्लिक करें।"
+
+#: fission180/insert_ui.py
+msgid "⚠ Click two points on the image first."
+msgstr "⚠ पहले इमेज पर दो पॉइंट पर क्लिक करें।"
+
+#: fission180/insert_ui.py
+msgid "⚠ Nothing to insert: tick at least one layer."
+msgstr "⚠ डालने के लिए कुछ नहीं है: कम से कम एक लेयर पर टिक करें।"
+
+#: fission180/insert_ui.py
+msgid "⚠ The scale must be more than 0."
+msgstr "⚠ स्केल 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/locations_core.py
+msgid "Dropbox (work)"
+msgstr "Dropbox (ऑफ़िस)"
+
+#: fission180/locations_core.py
+#: fission180/locations_ui.py
+msgid "OneDrive (work)"
+msgstr "OneDrive (ऑफ़िस)"
+
+#: fission180/locations_core.py
+msgid "The place {place} ({place_folder}) is inside {folder}."
+msgstr "लोकेशन “{place}” ({place_folder}) फ़ोल्डर “{folder}” के अंदर है।"
+
+#: fission180/locations_core.py
+msgid "Unknown kind of place: {kind}"
+msgstr "अनजान प्रकार की लोकेशन: {kind}"
+
+#: fission180/locations_core.py
+msgid "{folder} is already the place {place}."
+msgstr "फ़ोल्डर “{folder}” पहले से लोकेशन “{place}” है।"
+
+#: fission180/locations_core.py
+msgid "{folder} is inside the place {place} ({place_folder})."
+msgstr "फ़ोल्डर “{folder}” लोकेशन “{place}” ({place_folder}) के अंदर है।"
+
+#: fission180/locations_core.py
+msgctxt "whose copy of a design it is"
+msgid "{name}'s"
+msgstr "{name} की कॉपी"
+
+#: fission180/locations_ui.py
+msgid "Another folder"
+msgstr "दूसरा फ़ोल्डर"
+
+#: fission180/locations_ui.py
+msgid "Changed since you opened it"
+msgstr "आपके खोलने के बाद बदला गया"
+
+#: fission180/locations_ui.py
+msgid "Choose any folder for your designs."
+msgstr "अपने डिज़ाइन के लिए कोई भी फ़ोल्डर चुनें।"
+
+#: fission180/locations_ui.py
+msgid "Choose the folder: a mapped drive or a network path such as \\\\nas\\share\\Fission180. An offline NAS shows greyed, never an error."
+msgstr "फ़ोल्डर चुनें: मैप की हुई ड्राइव या \\\\nas\\share\\Fission180 जैसा नेटवर्क पाथ। ऑफ़लाइन NAS ग्रे दिखता है, कभी त्रुटि नहीं देता।"
+
+#: fission180/locations_ui.py
+msgid "Connect a cloud or NAS"
+msgstr "क्लाउड या NAS कनेक्ट करें"
+
+#: fission180/locations_ui.py
+#: fission180/ribbon_config.py
+msgid "Connect a Cloud or NAS"
+msgstr "क्लाउड या NAS कनेक्ट करें"
+
+#: fission180/locations_ui.py
+msgid "Found {cloud} at {folder}. Fission 180 keeps your designs in a {subfolder} folder there; the {cloud} app keeps them in sync with your other computers."
+msgstr "{cloud} यहाँ मिला: {folder}। Fission 180 आपके डिज़ाइन वहाँ “{subfolder}” फ़ोल्डर में रखता है; {cloud} ऐप उन्हें आपके दूसरे कंप्यूटरों के साथ सिंक रखता है।"
+
+#: fission180/locations_ui.py
+msgid ""
+"If you change it here too, one of the two windows' work is overwritten (Fission 180 asks before saving).\n"
+"\n"
+"Open read-only to look at it, or Open anyway to work on it here."
+msgstr ""
+"अगर आप इसे यहाँ भी बदलते हैं, तो दो में से एक विंडो का काम मिट जाएगा (Fission 180 सेव करने से पहले पूछता है)।\n"
+"\n"
+"देखने के लिए “सिर्फ़ पढ़ने के लिए खोलें” चुनें, या यहाँ इस पर काम करने के लिए “फिर भी खोलें”।"
+
+#: fission180/locations_ui.py
+msgid "Keep both"
+msgstr "दोनों रखें"
+
+#: fission180/locations_ui.py
+msgid "Keep versions with git (only if no cloud app syncs it)"
+msgstr "वर्शन git से रखें (सिर्फ़ तब, जब कोई क्लाउड ऐप इसे सिंक न करता हो)"
+
+#: fission180/locations_ui.py
+msgid "NAS or network folder"
+msgstr "NAS या नेटवर्क फ़ोल्डर"
+
+#: fission180/locations_ui.py
+msgid "Open anyway"
+msgstr "फिर भी खोलें"
+
+#: fission180/locations_ui.py
+msgctxt "the design is open there"
+msgid "Open in another Fission 180 window"
+msgstr "Fission 180 की दूसरी विंडो में खुला है"
+
+#: fission180/locations_ui.py
+msgctxt "the design is open there"
+msgid "Open on another computer"
+msgstr "दूसरे कंप्यूटर पर खुला है"
+
+#: fission180/locations_ui.py
+msgid "Open read-only"
+msgstr "सिर्फ़ पढ़ने के लिए खोलें"
+
+#: fission180/locations_ui.py
+msgid "Open theirs"
+msgstr "उनका डिज़ाइन खोलें"
+
+#: fission180/locations_ui.py
+msgid "Replace theirs"
+msgstr "उनका डिज़ाइन रिप्लेस करें"
+
+#: fission180/locations_ui.py
+msgid "Saved yours as {file}. Theirs stays as {other}."
+msgstr "आपका डिज़ाइन “{file}” के रूप में सेव किया गया। उनका “{other}” के रूप में बना रहता है।"
+
+#: fission180/locations_ui.py
+#: fission180/manufacture_templates_ui.py
+msgid "That did not work: {error}"
+msgstr "यह नहीं हो सका: {error}"
+
+#: fission180/locations_ui.py
+msgid "The folder {folder} cannot be made: {error}"
+msgstr "फ़ोल्डर “{folder}” को बनाया नहीं जा सकता: {error}"
+
+#: fission180/locations_ui.py
+msgid "The place could not be connected: {error}"
+msgstr "लोकेशन को कनेक्ट नहीं किया जा सका: {error}"
+
+#: fission180/locations_ui.py
+msgid "Where"
+msgstr "कहाँ"
+
+#: fission180/locations_ui.py
+msgid "{cloud} was not found on this computer. Is its app installed and signed in? You can also choose its folder with Browse..."
+msgstr "{cloud} इस कंप्यूटर पर नहीं मिला। क्या उसका ऐप इंस्टॉल है और आप उसमें साइन इन हैं? आप “ब्राउज़ करें...” से उसका फ़ोल्डर भी चुन सकते हैं।"
+
+#: fission180/locations_ui.py
+msgid "{design} is open in another Fission 180 window on this computer since {time}."
+msgstr "डिज़ाइन “{design}” इस कंप्यूटर पर Fission 180 की दूसरी विंडो में {time} से खुला है।"
+
+#: fission180/locations_ui.py
+msgid "{design} is open on {computer} ({user}) since {time}."
+msgstr "डिज़ाइन “{design}” कंप्यूटर “{computer}” ({user}) पर {time} से खुला है।"
+
+#: fission180/locations_ui.py
+msgid "{design} is open on {computer} since {time}."
+msgstr "डिज़ाइन “{design}” कंप्यूटर “{computer}” पर {time} से खुला है।"
+
+#: fission180/locations_ui.py
+msgid ""
+"{design} was changed at {time}, after you opened it here (on another computer, in another Fission 180 window or by another program). Saving now would overwrite that work.\n"
+"\n"
+"Keep both: your design is saved beside it as a copy. Replace theirs: your design overwrites it. Open theirs: their design opens read-only next to yours."
+msgstr ""
+"डिज़ाइन “{design}” को आपके यहाँ खोलने के बाद {time} पर बदला गया (किसी दूसरे कंप्यूटर पर, Fission 180 की दूसरी विंडो में या किसी और प्रोग्राम से)। अभी सेव करने से वह काम मिट जाएगा।\n"
+"\n"
+"“दोनों रखें”: आपका डिज़ाइन उसके साथ कॉपी के रूप में सेव होता है। “उनका डिज़ाइन रिप्लेस करें”: आपका डिज़ाइन उनके डिज़ाइन की जगह ले लेता है। “उनका डिज़ाइन खोलें”: उनका डिज़ाइन आपके डिज़ाइन के साथ सिर्फ़ पढ़ने के लिए खुलता है।"
+
+#: fission180/locations_ui.py
+msgid "{design} was opened read-only: it is open on another computer. Use Save As to keep your changes as a new design."
+msgstr "डिज़ाइन “{design}” सिर्फ़ पढ़ने के लिए खोला गया: वह किसी दूसरे कंप्यूटर पर खुला है। अपने बदलाव नए डिज़ाइन के रूप में रखने के लिए “इस रूप में सेव करें” इस्तेमाल करें।"
+
+#: fission180/preferences_ui.py
+msgid "(Not available in Fission 180 yet.)"
+msgstr "(Fission 180 में अभी उपलब्ध नहीं।)"
+
+#: fission180/preferences_ui.py
+msgid "Change..."
+msgstr "बदलें..."
+
+#: fission180/preferences_ui.py
+msgid "Command"
+msgstr "कमांड"
+
+#: fission180/preferences_ui.py
+msgid "Defaults shown: OK or Apply keeps them."
+msgstr "डिफ़ॉल्ट मान दिखाए गए हैं: “ठीक है” या “लागू करें” से वे बने रहते हैं।"
+
+#: fission180/preferences_ui.py
+msgid "Fission 180 sends nothing by itself except the update check: one request to GitHub that asks for the newest release (General > Updates switches it off). There is no account and no data collection. Besides that, only the Add-on Manager goes online, with these settings."
+msgstr "Fission 180 अपने आप अपडेट की जाँच के अलावा कुछ नहीं भेजता: यह GitHub को भेजी गई एक रिक्वेस्ट है, जो सबसे नई रिलीज़ के बारे में पूछती है (इसे सामान्य > अपडेट में बंद किया जा सकता है)। न कोई अकाउंट है, न डेटा जमा किया जाता है। इसके अलावा सिर्फ़ ऐड-ऑन मैनेजर ऑनलाइन जाता है, इन्हीं सेटिंग्स के साथ।"
+
+#: fission180/preferences_ui.py
+msgid "Fission 180's preferences: navigation, units of new designs, design history, materials, graphics, network (Fusion's Preferences window)"
+msgstr "Fission 180 की प्राथमिकताएँ: नेविगेशन, नए डिज़ाइन की यूनिट, डिज़ाइन हिस्ट्री, मटीरियल, ग्राफ़िक्स, नेटवर्क (Fusion की Preferences विंडो)"
+
+#: fission180/preferences_ui.py
+msgid "Found on this computer: {programs}"
+msgstr "इस कंप्यूटर पर मिले: {programs}"
+
+#: fission180/preferences_ui.py
+msgid "Give every command its default key back?"
+msgstr "हर कमांड को उसकी डिफ़ॉल्ट कुंजी वापस दें?"
+
+#: fission180/preferences_ui.py
+msgid "Key"
+msgstr "कुंजी"
+
+#: fission180/preferences_ui.py
+msgid "Preferences could not open: {error}"
+msgstr "प्राथमिकताओं को खोला नहीं जा सका: {error}"
+
+#: fission180/preferences_ui.py
+msgid "Reset All Shortcuts"
+msgstr "सभी शॉर्टकट रीसेट करें"
+
+#: fission180/preferences_ui.py
+msgid "Restart Fission 180 to see the new {options}."
+msgstr "बदलाव देखने के लिए Fission 180 को फिर से शुरू करें: {options}।"
+
+#: fission180/preferences_ui.py
+#: fission180/qt_words.py
+msgid "Restore Defaults"
+msgstr "डिफ़ॉल्ट वापस लाएँ"
+
+#: fission180/preferences_ui.py
+msgid "Search commands or keys"
+msgstr "कमांड या कुंजियाँ खोजें"
+
+#: fission180/prefs_core.py
+msgid "3MF keeps every body as its own named object, in millimetres; STL is one mesh."
+msgstr "3MF हर बॉडी को उसके नाम वाले अलग ऑब्जेक्ट के रूप में रखता है, मिलीमीटर में; STL एक ही मेश होता है।"
+
+#: fission180/prefs_core.py
+msgid "A body shows its material's look; a default look of its own is not built yet."
+msgstr "बॉडी अपने मटीरियल की अपीयरेंस दिखाती है; अलग डिफ़ॉल्ट अपीयरेंस अभी नहीं बनी है।"
+
+#: fission180/prefs_core.py
+msgid "A design's own units: Document Settings > Units in its browser."
+msgstr "किसी डिज़ाइन की अपनी यूनिट: उसके ब्राउज़र में डॉक्यूमेंट सेटिंग्स > यूनिट।"
+
+#: fission180/prefs_core.py
+msgid "A new sketch on a flat face of the part gets the face's edges as projected (purple) curves, so the shapes you draw against them make profiles. Delete them in the sketch if you do not want them: they stay deleted."
+msgstr "पार्ट के सपाट फ़ेस पर नए स्केच में उस फ़ेस की एज प्रोजेक्ट किए हुए (बैंगनी) कर्व के रूप में आती हैं, ताकि उनसे लगाकर बनाए गए शेप प्रोफ़ाइल बनाएँ। नहीं चाहिए तो स्केच में उन्हें हटा दें: वे हटी रहती हैं।"
+
+#: fission180/prefs_core.py
+msgid "A program (VS Code, Notepad++...) that Edit opens scripts with; empty: FreeCAD's own editor."
+msgstr "वह प्रोग्राम (VS Code, Notepad++...) जिसमें “एडिट करें” स्क्रिप्ट खोलता है; खाली: FreeCAD का अपना एडिटर।"
+
+#: fission180/prefs_core.py
+msgid "Active component visibility"
+msgstr "एक्टिव कंपोनेंट की विज़िबिलिटी"
+
+#: fission180/prefs_core.py
+msgid "Add a constraint when a point is placed on a guide"
+msgstr "गाइड पर पॉइंट रखने पर कंस्ट्रेंट जोड़ें"
+
+#: fission180/prefs_core.py
+msgid "Add-ins folder"
+msgstr "ऐड-इन फ़ोल्डर"
+
+#: fission180/prefs_core.py
+msgid "AI apps"
+msgstr "AI ऐप"
+
+#: fission180/prefs_core.py
+msgid "Alias's Shift + Alt + mouse buttons are not built yet."
+msgstr "Alias के Shift + Alt + माउस बटन अभी नहीं बने हैं।"
+
+#: fission180/prefs_core.py
+msgid "Angles are shown with the general precision."
+msgstr "कोण सामान्य प्रिसिज़न से दिखाए जाते हैं।"
+
+#: fission180/prefs_core.py
+msgid "Anti-aliasing"
+msgstr "एंटी-एलियासिंग"
+
+#: fission180/prefs_core.py
+msgid "Ask for a version description on every save"
+msgstr "हर बार सेव करने पर वर्शन का विवरण पूछें"
+
+#: fission180/prefs_core.py
+msgid "Auto project edges on reference"
+msgstr "रेफ़रेंस लेने पर एज अपने आप प्रोजेक्ट करें"
+
+#: fission180/prefs_core.py
+msgid "Auto project geometry on active sketch plane"
+msgstr "एक्टिव स्केच प्लेन की ज्योमेट्री अपने आप प्रोजेक्ट करें"
+
+#: fission180/prefs_core.py
+msgid "Auto: on a laptop's touchpad, two fingers dragged pan the view (with Shift held they orbit it) and a pinch zooms about the pointer; a mouse wheel still zooms. Off: scrolling zooms, as with a mouse wheel (pick it if your mouse's wheel ever pans). On: scrolling always pans and a pinch or Ctrl + scroll zooms (for a touchpad Auto does not recognise; a mouse wheel then pans too)."
+msgstr "ऑटो: लैपटॉप के टचपैड पर दो उँगलियाँ ड्रैग करने से व्यू पैन होता है (Shift दबाए रखने पर ऑर्बिट) और पिंच से पॉइंटर के आसपास ज़ूम होता है; माउस का पहिया पहले की तरह ज़ूम करता है। बंद: स्क्रॉल करने से ज़ूम होता है, जैसे माउस के पहिये से (अगर आपके माउस का पहिया कभी पैन करे तो इसे चुनें)। चालू: स्क्रॉल करने से हमेशा पैन होता है और पिंच या Ctrl + स्क्रॉल से ज़ूम (ऐसे टचपैड के लिए जिसे “ऑटो” नहीं पहचानता; तब माउस का पहिया भी पैन करता है)।"
+
+#: fission180/prefs_core.py
+#: fission180/versions.py
+msgid "Automatic version on close"
+msgstr "बंद करने पर अपने आप वर्शन"
+
+#: fission180/prefs_core.py
+msgid "Betas too"
+msgstr "बीटा भी"
+
+#: fission180/prefs_core.py
+msgid "Better display"
+msgstr "बेहतर डिस्प्ले"
+
+#: fission180/prefs_core.py
+msgid "Better performance"
+msgstr "बेहतर परफ़ॉर्मेंस"
+
+#: fission180/prefs_core.py
+msgid "Capture design history"
+msgstr "डिज़ाइन हिस्ट्री रिकॉर्ड करें"
+
+#: fission180/prefs_core.py
+msgid "Check for updates when Fission 180 starts"
+msgstr "Fission 180 शुरू होने पर अपडेट देखें"
+
+#: fission180/prefs_core.py
+msgid "Constrained turns about the up axis and never rolls; Free tumbles."
+msgstr "“सीमित” ऊपर वाली एक्सिस के चारों ओर घुमाता है और कभी तिरछा नहीं होता; “मुक्त” हर ओर घूमता है।"
+
+#: fission180/prefs_core.py
+msgid "Dark (Fission 180's own)"
+msgstr "डार्क (Fission 180 का अपना)"
+
+#: fission180/prefs_core.py
+msgid "Dashed guides from the points you hover, level / upright / perpendicular snaps."
+msgstr "जिन पॉइंट पर पॉइंटर ले जाते हैं उनसे डैश वाली गाइड; हॉरिज़ॉन्टल / वर्टिकल / परपेंडिकुलर स्नैप।"
+
+#: fission180/prefs_core.py
+msgid "Decimal places shown in value boxes and measurements."
+msgstr "मान के फ़ील्ड और माप में दिखने वाले दशमलव अंक।"
+
+#: fission180/prefs_core.py
+msgid "decimals"
+msgstr "दशमलव अंक"
+
+#: fission180/prefs_core.py
+msgid "Default appearance"
+msgstr "डिफ़ॉल्ट अपीयरेंस"
+
+#: fission180/prefs_core.py
+msgid "Default modeling orientation"
+msgstr "मॉडलिंग का डिफ़ॉल्ट ओरिएंटेशन"
+
+#: fission180/prefs_core.py
+msgid "Default Orbit type"
+msgstr "ऑर्बिट का डिफ़ॉल्ट प्रकार"
+
+#: fission180/prefs_core.py
+msgid "Default physical material"
+msgstr "डिफ़ॉल्ट फ़िज़िकल मटीरियल"
+
+#: fission180/prefs_core.py
+msgid "Default Units"
+msgstr "डिफ़ॉल्ट यूनिट"
+
+#: fission180/prefs_core.py
+msgid "Default units for new designs"
+msgstr "नए डिज़ाइन की डिफ़ॉल्ट यूनिट"
+
+#: fission180/prefs_core.py
+#: fission180/ribbon_ui.py
+msgctxt "the workspace"
+msgid "Design"
+msgstr "डिज़ाइन"
+
+#: fission180/prefs_core.py
+msgid "Design History"
+msgstr "डिज़ाइन हिस्ट्री"
+
+#: fission180/prefs_core.py
+msgctxt "a group of settings: how the screen is drawn"
+msgid "Display"
+msgstr "डिस्प्ले"
+
+#: fission180/prefs_core.py
+msgid "Editor for Edit"
+msgstr "“एडिट करें” के लिए एडिटर"
+
+#: fission180/prefs_core.py
+msgid "Expanded tooltip delay"
+msgstr "विस्तृत टूलटिप की देरी"
+
+#: fission180/prefs_core.py
+msgid "First component Ground to Parent"
+msgstr "पहले कंपोनेंट को पैरेंट से ग्राउंड करें"
+
+#: fission180/prefs_core.py
+msgid "Fission 180 always draws with OpenGL."
+msgstr "Fission 180 हमेशा OpenGL से दिखाता है।"
+
+#: fission180/prefs_core.py
+msgid "Fission 180's colours. Dark: Fission 180's own look. Light: the white look of Fusion's default. Neon Lights: a cyberpunk look with glowing colours you choose (its own page in Preferences). The window changes at once; a few icons of FreeCAD's own menus change at the next start."
+msgstr "Fission 180 के रंग। “डार्क”: Fission 180 का अपना रूप। “लाइट”: Fusion के डिफ़ॉल्ट जैसा सफ़ेद रूप। “नियॉन लाइट्स”: साइबरपंक रूप, आपके चुने हुए चमकते रंगों के साथ (प्राथमिकताओं में इसका अपना पेज है)। विंडो तुरंत बदल जाती है; FreeCAD के अपने मेन्यू के कुछ आइकन अगली बार शुरू होने पर बदलते हैं।"
+
+#: fission180/prefs_core.py
+msgid "Fission 180's views, ViewCube and sketches are made for Z up."
+msgstr "Fission 180 के व्यू, व्यू क्यूब और स्केच “Z ऊपर” के लिए बने हैं।"
+
+#: fission180/prefs_core.py
+msgid "Fission 180's: no title bar from the system (more room for the design); minimize, maximize and close sit at the right end of Fission 180's top row, drag an empty part of that row to move the window, double-click it to maximize, drag the window's edges to resize it. The system's: the usual title bar above Fission 180."
+msgstr "Fission 180 का: सिस्टम का टाइटल बार नहीं (डिज़ाइन के लिए ज़्यादा जगह); छोटा करने, बड़ा करने और बंद करने के बटन Fission 180 की सबसे ऊपर की रो के दाएँ सिरे पर रहते हैं; विंडो खिसकाने के लिए उस रो का खाली हिस्सा ड्रैग करें, बड़ा करने के लिए उस पर डबल-क्लिक करें, साइज़ बदलने के लिए विंडो के किनारे ड्रैग करें। सिस्टम का: Fission 180 के ऊपर आम टाइटल बार।"
+
+#: fission180/prefs_core.py
+msgid "Fission 180: the normal versions. A test line: builds of something still being tried, less tested than the normal ones. Switching offers the other one's newest version (the full installer); switch back the same way."
+msgstr "Fission 180: सामान्य वर्शन। टेस्ट लाइन: किसी ऐसी चीज़ के बिल्ड जो अभी आज़माई जा रही है, सामान्य वर्शन से कम जाँचे हुए। बदलने पर दूसरी लाइन का सबसे नया वर्शन मिलता है (पूरा इंस्टॉलर); वापस भी इसी तरह जाएँ।"
+
+#: fission180/prefs_core.py
+msgid "For the Add-on Manager (Scripts and Add-Ins > Get Add-Ons). The check for updates goes through the system's own settings."
+msgstr "ऐड-ऑन मैनेजर के लिए (स्क्रिप्ट और ऐड-इन > ऐड-ऑन पाएँ)। अपडेट की जाँच सिस्टम की अपनी सेटिंग्स से होती है।"
+
+#: fission180/prefs_core.py
+msgid "Fusion always asks; Enter saves without a description."
+msgstr "Fusion हमेशा पूछता है; Enter बिना विवरण के सेव करता है।"
+
+#: fission180/prefs_core.py
+msgid "Fusion: middle button pans, Shift + middle orbits, the wheel zooms. SolidWorks: middle button orbits, Ctrl + middle pans."
+msgstr "Fusion: बीच वाला बटन पैन करता है, Shift + बीच वाला बटन ऑर्बिट, पहिया ज़ूम। SolidWorks: बीच वाला बटन ऑर्बिट करता है, Ctrl + बीच वाला बटन पैन।"
+
+#: fission180/prefs_core.py
+msgid "General precision"
+msgstr "सामान्य प्रिसिज़न"
+
+#: fission180/prefs_core.py
+msgid "Graphics"
+msgstr "ग्राफ़िक्स"
+
+#: fission180/prefs_core.py
+msgid "Graphics driver"
+msgstr "ग्राफ़िक्स ड्राइवर"
+
+#: fission180/prefs_core.py
+msgid "How long the pointer stays still on a command before its expanded tooltip shows (1000 ms is one second)."
+msgstr "विस्तृत टूलटिप दिखने से पहले पॉइंटर कमांड पर कितनी देर स्थिर रहे (1000 ms यानी एक सेकंड)।"
+
+#: fission180/prefs_core.py
+msgid "How often a recovery copy of every changed design is written."
+msgstr "हर बदले हुए डिज़ाइन की रिकवरी कॉपी कितनी बार लिखी जाए।"
+
+#: fission180/prefs_core.py
+msgid "Interface size"
+msgstr "इंटरफ़ेस का साइज़"
+
+#: fission180/prefs_core.py
+msgid "Inventor's F2 / F3 / F4 with the left button are not built in Fission 180 yet."
+msgstr "बाएँ बटन के साथ Inventor के F2 / F3 / F4 अभी Fission 180 में नहीं बने हैं।"
+
+#: fission180/prefs_core.py
+msgid "Keep versions with git in the project folder"
+msgstr "प्रोजेक्ट फ़ोल्डर में वर्शन git से रखें"
+
+#: fission180/prefs_core.py
+msgid "Keyboard Shortcuts"
+msgstr "कीबोर्ड शॉर्टकट"
+
+#: fission180/prefs_core.py
+msgid "Language"
+msgstr "भाषा"
+
+#: fission180/prefs_core.py
+msgid "Light (white, like Fusion's default)"
+msgstr "लाइट (सफ़ेद, Fusion के डिफ़ॉल्ट जैसा)"
+
+#: fission180/prefs_core.py
+msgid "Modeling"
+msgstr "मॉडलिंग"
+
+#: fission180/prefs_core.py
+msgid "Navigation"
+msgstr "नेविगेशन"
+
+#: fission180/prefs_core.py
+msgid "Neon Lights (cyberpunk, your colours)"
+msgstr "नियॉन लाइट्स (साइबरपंक, आपके रंग)"
+
+#: fission180/prefs_core.py
+msgid "Network"
+msgstr "नेटवर्क"
+
+#: fission180/prefs_core.py
+msgid "New designs record a timeline (parametric). Off: new designs start without history (direct modeling); a design's own setting is in its browser menu."
+msgstr "नए डिज़ाइन टाइमलाइन रिकॉर्ड करते हैं (पैरामीट्रिक)। बंद: नए डिज़ाइन बिना हिस्ट्री के शुरू होते हैं (डायरेक्ट मॉडलिंग); किसी एक डिज़ाइन की अपनी सेटिंग उसके ब्राउज़र मेन्यू में है।"
+
+#: fission180/prefs_core.py
+msgid "No proxy"
+msgstr "प्रॉक्सी नहीं"
+
+#: fission180/prefs_core.py
+msgid "Off: rolling the wheel away from you zooms in. On: it zooms out."
+msgstr "बंद: पहिया अपने से दूर घुमाने पर ज़ूम इन होता है। चालू: ज़ूम आउट होता है।"
+
+#: fission180/prefs_core.py
+msgid "On (Fusion's default): closing a saved design with changes saves them as a new version. Off: closing it asks whether to save a version first."
+msgstr "चालू (Fusion का डिफ़ॉल्ट): सेव किए हुए डिज़ाइन को बदलावों के साथ बंद करने पर वे नए वर्शन के रूप में सेव होते हैं। बंद: बंद करते समय पूछा जाता है कि पहले वर्शन सेव करना है या नहीं।"
+
+#: fission180/prefs_core.py
+msgid "On: an AI app set up with File > Add an AI App can build, change and save designs; Fission 180 asks you the first time in each session, and every step is one Undo. Off: nothing reaches Fission 180."
+msgstr "चालू: फ़ाइल > AI ऐप जोड़ें से सेट अप किया गया AI ऐप डिज़ाइन बना, बदल और सेव कर सकता है; Fission 180 हर सेशन में पहली बार आपसे पूछता है, और हर चरण एक बार “पूर्ववत करें” से वापस होता है। बंद: Fission 180 तक कुछ नहीं पहुँचता।"
+
+#: fission180/prefs_core.py
+msgid "On: Fission 180 opens on its Home tab (your recent designs, New design, Open), and closing the last design comes back to it. Off: an empty window, as before."
+msgstr "चालू: Fission 180 अपने “होम” टैब पर खुलता है (हाल के डिज़ाइन, नया डिज़ाइन, खोलें), और आखिरी डिज़ाइन बंद करने पर वहीं लौटता है। बंद: पहले की तरह खाली विंडो।"
+
+#: fission180/prefs_core.py
+msgid "On: in the 3D view one finger dragged turns the view (while a command or a sketch is open it works like the mouse), two fingers pan, a pinch zooms, a tap clicks, and holding a finger still or tapping with two fingers right-clicks. Off: a finger works like the mouse everywhere."
+msgstr "चालू: 3D व्यू में एक उँगली ड्रैग करने से व्यू घूमता है (कमांड या स्केच खुला हो तो वह माउस की तरह काम करती है), दो उँगलियों से पैन, पिंच से ज़ूम, टैप से क्लिक, और उँगली स्थिर दबाए रखने या दो उँगलियों से टैप करने पर राइट-क्लिक होता है। बंद: उँगली हर जगह माउस की तरह काम करती है।"
+
+#: fission180/prefs_core.py
+msgid "On: keep the pointer still on a ribbon command and its tooltip grows into a picture, what it does and the steps to use it. Off: only its name, one line and its key."
+msgstr "चालू: पॉइंटर को रिबन के किसी कमांड पर स्थिर रखें, तो उसका टूलटिप बड़ा होकर इमेज, कमांड का काम और इस्तेमाल के चरण दिखाता है। बंद: सिर्फ़ नाम, एक लाइन और कुंजी।"
+
+#: fission180/prefs_core.py
+msgid "On: once a day Fission 180 asks GitHub whether a newer version exists (one request, nothing about you is sent) and says so on the Home tab. Off: only Help > Check for Updates asks. Nothing is ever installed without your click on Update now."
+msgstr "चालू: Fission 180 दिन में एक बार GitHub से पूछता है कि कोई नया वर्शन है या नहीं (एक रिक्वेस्ट, आपके बारे में कुछ नहीं भेजा जाता) और “होम” टैब पर बताता है। बंद: सिर्फ़ मदद > अपडेट देखें से पूछा जाता है। “अभी अपडेट करें” पर आपके क्लिक के बिना कभी कुछ इंस्टॉल नहीं होता।"
+
+#: fission180/prefs_core.py
+msgid "On: the program opens straight in Fission 180, without FreeCAD's Start page, from the next start. Off: FreeCAD's own start workbench and Start page as before."
+msgstr "चालू: अगली बार से प्रोग्राम FreeCAD के Start पेज के बिना सीधे Fission 180 में खुलता है। बंद: पहले की तरह FreeCAD का अपना स्टार्ट वर्कबेंच और Start पेज।"
+
+#: fission180/prefs_core.py
+msgid "On: whenever something takes longer than about a second, a line over the 3D view says what it is and for how long (\"Opening Drone (12 s)\"), with a ring that turns, also while the window itself cannot answer. Off: no such line. (The windows with a Cancel button and the AI's line with Stop are always shown.)"
+msgstr "चालू: जब भी किसी काम में करीब एक सेकंड से ज़्यादा लगता है, 3D व्यू के ऊपर एक लाइन बताती है कि क्या हो रहा है और कितनी देर से (“Drone को खोला जा रहा है (12 s)”), साथ में घूमती हुई रिंग, तब भी जब विंडो खुद जवाब नहीं दे सकती। बंद: ऐसी कोई लाइन नहीं। (“रद्द करें” बटन वाली विंडो और “रोकें” वाली AI की लाइन हमेशा दिखती हैं।)"
+
+#: fission180/prefs_core.py
+msgid "Other (the program below)"
+msgstr "अन्य (नीचे दिया गया प्रोग्राम)"
+
+#: fission180/prefs_core.py
+msgid "Pan, Zoom, Orbit Shortcuts"
+msgstr "पैन, ज़ूम, ऑर्बिट के शॉर्टकट"
+
+#: fission180/prefs_core.py
+msgid "PowerMill's orbit is not built yet."
+msgstr "PowerMill का ऑर्बिट अभी नहीं बना है।"
+
+#: fission180/prefs_core.py
+msgid "Program (Other)"
+msgstr "प्रोग्राम (अन्य)"
+
+#: fission180/prefs_core.py
+#: fission180/versions_ui.py
+msgid "Project folder"
+msgstr "प्रोजेक्ट फ़ोल्डर"
+
+#: fission180/prefs_core.py
+msgid "Proxy"
+msgstr "प्रॉक्सी"
+
+#: fission180/prefs_core.py
+msgid "Proxy host"
+msgstr "प्रॉक्सी होस्ट"
+
+#: fission180/prefs_core.py
+msgid "Proxy port"
+msgstr "प्रॉक्सी पोर्ट"
+
+#: fission180/prefs_core.py
+msgid "Proxy settings"
+msgstr "प्रॉक्सी सेटिंग्स"
+
+#: fission180/prefs_core.py
+msgid "Recovery save time interval"
+msgstr "रिकवरी सेव का अंतराल"
+
+#: fission180/prefs_core.py
+msgid "Reverse zoom direction"
+msgstr "ज़ूम की दिशा उलटें"
+
+#: fission180/prefs_core.py
+msgid "Same as the computer ({language})"
+msgstr "कंप्यूटर जैसी ही ({language})"
+
+#: fission180/prefs_core.py
+msgid "Saving and Recovery"
+msgstr "सेव और रिकवरी"
+
+#: fission180/prefs_core.py
+msgid "Scale entire sketch at first dimension"
+msgstr "पहले डाइमेंशन पर पूरा स्केच स्केल करें"
+
+#: fission180/prefs_core.py
+#: fission180/ribbon_config.py
+#: fission180/scripts_ui.py
+msgid "Scripts and Add-Ins"
+msgstr "स्क्रिप्ट और ऐड-इन"
+
+#: fission180/prefs_core.py
+msgid "Scripts folder"
+msgstr "स्क्रिप्ट फ़ोल्डर"
+
+#: fission180/prefs_core.py
+msgid "Show expanded tooltips"
+msgstr "विस्तृत टूलटिप दिखाएँ"
+
+#: fission180/prefs_core.py
+msgid "Show frame rate"
+msgstr "फ़्रेम रेट दिखाएँ"
+
+#: fission180/prefs_core.py
+msgid "Show Home at start"
+msgstr "शुरू होने पर होम दिखाएँ"
+
+#: fission180/prefs_core.py
+msgid "Show inference guides while sketching"
+msgstr "स्केच बनाते समय अनुमान गाइड दिखाएँ"
+
+#: fission180/prefs_core.py
+msgid "Show when Fission 180 is working"
+msgstr "दिखाएँ कि Fission 180 कब काम कर रहा है"
+
+#: fission180/prefs_core.py
+msgid "Slicer"
+msgstr "स्लाइसर"
+
+#: fission180/prefs_core.py
+msgid "Smoother edges (the same as Display Settings > Effects > Anti-Aliasing). On a slow graphics card they rest while the view turns."
+msgstr "ज़्यादा स्मूद एज (वही जो डिस्प्ले सेटिंग्स > इफ़ेक्ट > एंटी-एलियासिंग में है)। धीमे ग्राफ़िक्स कार्ड पर व्यू घूमते समय यह रुक जाता है।"
+
+#: fission180/prefs_core.py
+msgid "Stable only"
+msgstr "सिर्फ़ स्टेबल"
+
+#: fission180/prefs_core.py
+msgid "Stable only: finished versions. Betas too: also the test versions that come before them. A beta starts with Betas too."
+msgstr "“सिर्फ़ स्टेबल”: तैयार वर्शन। “बीटा भी”: उनसे पहले आने वाले टेस्ट वर्शन भी। बीटा वर्शन “बीटा भी” के साथ शुरू होता है।"
+
+#: fission180/prefs_core.py
+msgid "Start in Fission 180"
+msgstr "Fission 180 में शुरू करें"
+
+#: fission180/prefs_core.py
+msgid "Startup"
+msgstr "स्टार्टअप"
+
+#: fission180/prefs_core.py
+msgid "The first component made at each level of a design is grounded: it stays put while the parts joined to it move. Right-click it > Unground From Parent to free it."
+msgstr "डिज़ाइन के हर लेवल पर बनाया गया पहला कंपोनेंट ग्राउंड होता है: वह अपनी जगह पर रहता है और उससे जुड़े पार्ट चलते हैं। उसे मुक्त करने के लिए उस पर राइट-क्लिक करें > पैरेंट से अनग्राउंड करें।"
+
+#: fission180/prefs_core.py
+msgid "The first slicer found"
+msgstr "सबसे पहले मिला स्लाइसर"
+
+#: fission180/prefs_core.py
+msgid "The folder the Data Panel shows (Fusion's project; your NAS folder)."
+msgstr "वह फ़ोल्डर जो “डेटा पैनल” दिखाता है (Fusion का प्रोजेक्ट; आपका NAS फ़ोल्डर)।"
+
+#: fission180/prefs_core.py
+msgid "The language of Fission 180's windows, from the next start on. FreeCAD's own windows, under UTILITIES > FreeCAD Tools, get the same one, except Hindi, which FreeCAD does not have: they are in English then."
+msgstr "Fission 180 की विंडो की भाषा, अगली बार शुरू होने से। यूटिलिटीज़ > FreeCAD टूल के नीचे FreeCAD की अपनी विंडो भी इसी भाषा में होती हैं, सिर्फ़ हिंदी को छोड़कर, जो FreeCAD में नहीं है: तब वे अंग्रेज़ी में रहती हैं।"
+
+#: fission180/prefs_core.py
+msgid "The toolbar, panels, text and icons smaller (more room for the 3D view) or bigger, on top of the system's own display scaling. Shows when Fission 180 starts again."
+msgstr "टूलबार, पैनल, टेक्स्ट और आइकन छोटे (3D व्यू के लिए ज़्यादा जगह) या बड़े, सिस्टम की अपनी डिस्प्ले स्केलिंग के ऊपर। बदलाव Fission 180 फिर से शुरू होने पर दिखता है।"
+
+#: fission180/prefs_core.py
+msgid "The value typed into the first dimension you place in a sketch scales everything drawn in it by the same factor, so a shape drawn by eye keeps its proportions. Not when something in the sketch is fixed or projected."
+msgstr "स्केच में लगाए गए पहले डाइमेंशन में लिखा मान उसमें बनी हर चीज़ को उसी फ़ैक्टर से स्केल करता है, ताकि अंदाज़े से बनाए गए शेप का अनुपात बना रहे। तब नहीं, जब स्केच में कुछ फ़िक्स या प्रोजेक्ट किया हुआ हो।"
+
+#: fission180/prefs_core.py
+msgid "Tinkercad orbits with the right button, which opens Fission 180's marking menu."
+msgstr "Tinkercad दाएँ बटन से ऑर्बिट करता है, लेकिन Fission 180 में वही बटन मार्किंग मेन्यू खोलता है।"
+
+#: fission180/prefs_core.py
+msgid "Title bar"
+msgstr "टाइटल बार"
+
+#: fission180/prefs_core.py
+msgid "Tooltips"
+msgstr "टूलटिप"
+
+#: fission180/prefs_core.py
+msgid "Touchpad"
+msgstr "टचपैड"
+
+#: fission180/prefs_core.py
+msgid "Touchpad orbit"
+msgstr "टचपैड ऑर्बिट"
+
+#: fission180/prefs_core.py
+msgid "Touchscreen"
+msgstr "टचस्क्रीन"
+
+#: fission180/prefs_core.py
+msgid "Transparency effects"
+msgstr "पारदर्शिता के इफ़ेक्ट"
+
+#: fission180/prefs_core.py
+msgid "Unit and Value Display"
+msgstr "यूनिट और मान का डिस्प्ले"
+
+#: fission180/prefs_core.py
+msgid "Updates"
+msgstr "अपडेट"
+
+#: fission180/prefs_core.py
+msgid "Updates from"
+msgstr "अपडेट कहाँ से"
+
+#: fission180/prefs_core.py
+msgid "Use the system's proxy settings"
+msgstr "सिस्टम की प्रॉक्सी सेटिंग्स इस्तेमाल करें"
+
+#: fission180/prefs_core.py
+msgid "Use this proxy"
+msgstr "यह प्रॉक्सी इस्तेमाल करें"
+
+#: fission180/prefs_core.py
+msgid "User Language"
+msgstr "यूज़र की भाषा"
+
+#: fission180/prefs_core.py
+msgid "What a body counts as (its mass) until it is given a Physical Material."
+msgstr "“फ़िज़िकल मटीरियल” दिए जाने तक बॉडी किस मटीरियल की मानी जाए (उसका मास)।"
+
+#: fission180/prefs_core.py
+msgid "When sending to a slicer, a copy of the file goes beside the design file too."
+msgstr "स्लाइसर में भेजते समय फ़ाइल की एक कॉपी डिज़ाइन फ़ाइल के साथ भी रखी जाती है।"
+
+#: fission180/prefs_core.py
+msgid "Where 3D Print sends the design: a slicer Fission 180 found on this computer, the program below, or only a saved file. The 3D Print dialog changes it too."
+msgstr "“3D प्रिंट” डिज़ाइन को कहाँ भेजता है: इस कंप्यूटर पर Fission 180 को मिला स्लाइसर, नीचे दिया गया प्रोग्राम, या सिर्फ़ सेव की हुई फ़ाइल। इसे “3D प्रिंट” डायलॉग में भी बदला जा सकता है।"
+
+#: fission180/prefs_core.py
+msgid "Where Scripts and Add-Ins finds and creates add-ins (one folder each)."
+msgstr "“स्क्रिप्ट और ऐड-इन” ऐड-इन कहाँ ढूँढता और बनाता है (हर एक का अपना फ़ोल्डर)।"
+
+#: fission180/prefs_core.py
+msgid "Where Scripts and Add-Ins finds and creates your scripts (FreeCAD's macros)."
+msgstr "“स्क्रिप्ट और ऐड-इन” आपकी स्क्रिप्ट (FreeCAD के मैक्रो) कहाँ ढूँढता और बनाता है।"
+
+#: fission180/prefs_core.py
+msgid "Which way the view turns when you hold Shift and drag two fingers on a touchpad. Pick Reversed if it turns the opposite way to what you expect."
+msgstr "Shift दबाकर टचपैड पर दो उँगलियाँ ड्रैग करने पर व्यू किस ओर घूमे। अगर वह आपकी उम्मीद से उलटी ओर घूमता है तो “उलटा” चुनें।"
+
+#: fission180/prefs_core.py
+msgid "While a component is active, everything outside it is drawn see-through (it can still be picked). Off: everything stays as it is."
+msgstr "जब तक कोई कंपोनेंट एक्टिव है, उसके बाहर की हर चीज़ पारदर्शी दिखती है (उसे फिर भी चुना जा सकता है)। बंद: सब कुछ जैसा है वैसा ही रहता है।"
+
+#: fission180/prefs_core.py
+msgid "While you draw, constrain or dimension in a sketch, a click on an edge or corner of the model (also of another body or component) projects it into the sketch as a purple curve and snaps to it. Off: only what you project with Project (P) can be snapped to."
+msgstr "स्केच में बनाते, कंस्ट्रेंट या डाइमेंशन लगाते समय मॉडल की किसी एज या कोने पर क्लिक (किसी दूसरी बॉडी या कंपोनेंट पर भी) उसे बैंगनी कर्व के रूप में स्केच में प्रोजेक्ट करता है और उस पर स्नैप करता है। बंद: सिर्फ़ उसी पर स्नैप हो सकता है जिसे आप “प्रोजेक्ट करें” (P) से प्रोजेक्ट करते हैं।"
+
+#: fission180/prefs_core.py
+#: fission180/shape_study_ui.py
+msgid "Y up"
+msgstr "Y ऊपर"
+
+#: fission180/prefs_core.py
+msgid "Your slicer's program (its .exe, a shortcut to it, or an AppImage), for a slicer Fission 180 does not find by itself."
+msgstr "आपके स्लाइसर का प्रोग्राम (उसकी .exe, उसका शॉर्टकट, या AppImage), ऐसे स्लाइसर के लिए जो Fission 180 को अपने आप नहीं मिलता।"
+
+#: fission180/prefs_core.py
+#: fission180/shape_study_ui.py
+msgid "Z up"
+msgstr "Z ऊपर"
+
+#: fission180/prefs_core.py
+msgid "{choice} is not available."
+msgstr "“{choice}” उपलब्ध नहीं है।"
+
+#: fission180/prefs_core.py
+msgid "{option} needs a whole number."
+msgstr "“{option}” में पूरी संख्या चाहिए।"
+
+#: fission180/prefs_core.py
+msgid "{option}: {value} is not one of its choices."
+msgstr "“{option}”: {value} इसके विकल्पों में से नहीं है।"
+
+#: fission180/report_ui.py
+msgid "Copied. Paste it into an email or an issue."
+msgstr "कॉपी हो गई। इसे ईमेल या GitHub के issue में पेस्ट करें।"
+
+#: fission180/report_ui.py
+#: fission180/versions_ui.py
+msgid "Could not copy: {error}"
+msgstr "कॉपी नहीं हो सका: {error}"
+
+#: fission180/report_ui.py
+msgid "Could not open GitHub: {error}"
+msgstr "GitHub को खोला नहीं जा सका: {error}"
+
+#: fission180/report_ui.py
+msgid "Could not save the report: {error}"
+msgstr "रिपोर्ट को सेव नहीं किया जा सका: {error}"
+
+#: fission180/report_ui.py
+msgid "For example: I pressed Q on a face and Fission 180 closed."
+msgstr "जैसे: मैंने एक फ़ेस पर Q दबाया और Fission 180 बंद हो गया।"
+
+#: fission180/report_ui.py
+msgid "GitHub is opening in your browser with the form filled in. The whole report is on your clipboard too."
+msgstr "GitHub भरे हुए फ़ॉर्म के साथ आपके वेब ब्राउज़र में खुल रहा है। पूरी रिपोर्ट आपके क्लिपबोर्ड पर भी है।"
+
+#: fission180/report_ui.py
+msgid "GitHub is opening in your browser. The log was too long for the address, so the whole report is on your clipboard: paste it (Ctrl+V) into the issue's Diagnostics box."
+msgstr "GitHub आपके वेब ब्राउज़र में खुल रहा है। लॉग पते के लिए बहुत लंबा था, इसलिए पूरी रिपोर्ट आपके क्लिपबोर्ड पर है: इसे issue के Diagnostics फ़ील्ड में पेस्ट करें (Ctrl+V)।"
+
+#: fission180/report_ui.py
+msgid "Include the last crash log"
+msgstr "पिछला क्रैश लॉग शामिल करें"
+
+#: fission180/report_ui.py
+msgid "Include the last crash log (there is none)"
+msgstr "पिछला क्रैश लॉग शामिल करें (कोई नहीं है)"
+
+#: fission180/report_ui.py
+msgid "Open on GitHub"
+msgstr "GitHub पर खोलें"
+
+#: fission180/report_ui.py
+#: fission180/ribbon_config.py
+msgid "Report a Problem"
+msgstr "समस्या की रिपोर्ट करें"
+
+#: fission180/report_ui.py
+msgid "Report a Problem..."
+msgstr "समस्या की रिपोर्ट करें..."
+
+#: fission180/report_ui.py
+msgid "Save report"
+msgstr "रिपोर्ट सेव करें"
+
+#: fission180/report_ui.py
+msgid "Save report..."
+msgstr "रिपोर्ट सेव करें..."
+
+#: fission180/report_ui.py
+msgid "Say what happened first."
+msgstr "पहले बताएँ कि क्या हुआ।"
+
+#: fission180/report_ui.py
+msgid "Tell us what went wrong. Below is everything a report holds, so you can see it first. Fission 180 sends nothing by itself: Open on GitHub opens your browser (you need a free GitHub account for that); Save or Copy work without one."
+msgstr "हमें बताएँ कि क्या गड़बड़ हुई। रिपोर्ट में जो कुछ होता है वह सब नीचे है, ताकि आप उसे पहले देख सकें। Fission 180 अपने आप कुछ नहीं भेजता: “GitHub पर खोलें” आपका वेब ब्राउज़र खोलता है (इसके लिए मुफ़्त GitHub अकाउंट चाहिए); “सेव करें” या “कॉपी करें” बिना अकाउंट के काम करते हैं।"
+
+#: fission180/report_ui.py
+msgid "Tell us what went wrong: a report you see before anything is sent"
+msgstr "हमें बताएँ कि क्या गड़बड़ हुई: कुछ भी भेजे जाने से पहले आप रिपोर्ट देखते हैं"
+
+#: fission180/report_ui.py
+msgid "Text files (*.txt)"
+msgstr "टेक्स्ट फ़ाइलें (*.txt)"
+
+#: fission180/report_ui.py
+msgid "The browser could not be opened. The report is on your clipboard: paste it into a new issue at {address}"
+msgstr "वेब ब्राउज़र को खोला नहीं जा सका। रिपोर्ट आपके क्लिपबोर्ड पर है: इसे {address} पर नए issue में पेस्ट करें"
+
+#: fission180/report_ui.py
+msgid "The Report a Problem window could not be opened: {error}"
+msgstr "“समस्या की रिपोर्ट करें” विंडो को खोला नहीं जा सका: {error}"
+
+#: fission180/report_ui.py
+msgid "What did you expect? (optional)"
+msgstr "आपको क्या उम्मीद थी? (वैकल्पिक)"
+
+#: fission180/report_ui.py
+msgid "What happened?"
+msgstr "क्या हुआ?"
+
+#: fission180/report_ui.py
+msgid "What will be included:"
+msgstr "क्या-क्या शामिल होगा:"
+
+#: fission180/report_ui.py
+msgid "Write what happened above, then Open on GitHub, Save report and Copy are ready."
+msgstr "पहले ऊपर लिखें कि क्या हुआ, फिर “GitHub पर खोलें”, “रिपोर्ट सेव करें” और “कॉपी करें” तैयार हो जाते हैं।"
+
+#: fission180/sat_core.py
+msgid "A face or edge has no size."
+msgstr "किसी फ़ेस या एज का कोई साइज़ नहीं है।"
+
+#: fission180/sat_core.py
+msgid "curved edges"
+msgstr "घुमावदार एज"
+
+#: fission180/sat_core.py
+msgid "cylinders or cones"
+msgstr "सिलिंडर या कोन"
+
+#: fission180/sat_core.py
+msgid "free forms"
+msgstr "फ़्रीफ़ॉर्म"
+
+#: fission180/sat_core.py
+msgid "It has curved faces ({what}). Only SAT bodies with flat faces can be read: how the others are written is not published. Save the part as STEP in the other program."
+msgstr "इसमें घुमावदार फ़ेस हैं ({what})। सिर्फ़ सपाट फ़ेस वाली SAT बॉडी पढ़ी जा सकती हैं: बाकी कैसे लिखी जाती हैं, यह प्रकाशित नहीं है। दूसरे प्रोग्राम में पार्ट को STEP के रूप में सेव करें।"
+
+#: fission180/sat_core.py
+msgid "it holds no body with faces"
+msgstr "इसमें फ़ेस वाली कोई बॉडी नहीं है"
+
+#: fission180/sat_core.py
+#: fission180/usd_crate_core.py
+msgid "it is too big to be read"
+msgstr "यह पढ़े जाने के लिए बहुत बड़ी है"
+
+#: fission180/sat_core.py
+msgid "its faces are grouped in a way that is not published (subshells)"
+msgstr "इसके फ़ेस ऐसे तरीके से ग्रुप किए गए हैं जो प्रकाशित नहीं है (सबशेल)"
+
+#: fission180/sat_core.py
+msgid "spheres"
+msgstr "स्फ़ीयर"
+
+#: fission180/sat_core.py
+msgid "The body is not closed, or faces meet along one edge more than twice."
+msgstr "बॉडी बंद नहीं है, या एक ही एज पर दो से ज़्यादा फ़ेस मिलते हैं।"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (a body's place)"
+msgstr "फ़ाइल खराब है (बॉडी की जगह)"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (a face's edges)"
+msgstr "फ़ाइल खराब है (फ़ेस की एज)"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (a point)"
+msgstr "फ़ाइल खराब है (एक पॉइंट)"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (an empty record)"
+msgstr "फ़ाइल खराब है (एक खाली रिकॉर्ड)"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (its {records})"
+msgstr "फ़ाइल खराब है (उसके {records})"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (record {number} names one that is not there)"
+msgstr "फ़ाइल खराब है (रिकॉर्ड {number} में ऐसे रिकॉर्ड का हवाला है जो मौजूद नहीं है)"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (record {number})"
+msgstr "फ़ाइल खराब है (रिकॉर्ड {number})"
+
+#: fission180/sat_core.py
+msgid "this is not a SAT file"
+msgstr "यह SAT फ़ाइल नहीं है"
+
+#: fission180/sat_core.py
+msgid "tori"
+msgstr "टोरस"
+
+#: fission180/sat_core.py
+msgid "{body} has curved faces or edges. SAT can only be written for bodies with flat faces: how the others are written is not published. Export STEP instead: it keeps the curves exact."
+msgstr "बॉडी “{body}” में घुमावदार फ़ेस या एज हैं। SAT सिर्फ़ सपाट फ़ेस वाली बॉडी के लिए लिखी जा सकती है: बाकी कैसे लिखी जाती हैं, यह प्रकाशित नहीं है। इसकी जगह STEP एक्सपोर्ट करें: उसमें कर्व सटीक रहते हैं।"
+
+#: fission180/sat_shapes.py
+msgid "A face has an edge that goes round."
+msgstr "किसी फ़ेस की एक एज गोल घूमकर बंद होती है।"
+
+#: fission180/sat_shapes.py
+msgid "a face of it is not flat ({error})"
+msgstr "इसका एक फ़ेस सपाट नहीं है ({error})"
+
+#: fission180/sat_shapes.py
+msgid "it is a binary ACIS file (SAB), whose form is not published"
+msgstr "यह बाइनरी ACIS फ़ाइल (SAB) है, जिसका फ़ॉर्मैट प्रकाशित नहीं है"
+
+#: fission180/sat_shapes.py
+msgid "its faces do not make a solid"
+msgstr "इसके फ़ेस से सॉलिड नहीं बनता"
+
+#: fission180/save_copy_ui.py
+msgid "It uses {names}: that came along, hidden."
+msgstr "यह इनका इस्तेमाल करता है: {names}। ये भी साथ आए हैं, छिपे हुए।"
+
+#: fission180/save_copy_ui.py
+msgid "Left out, as they go to something outside it: {names}."
+msgstr "छोड़ दिए गए, क्योंकि ये इसके बाहर की किसी चीज़ से जुड़े हैं: {names}।"
+
+#: fission180/save_copy_ui.py
+msgid "Make the older version that is open the newest one; the later versions stay in the history"
+msgstr "खुले हुए पुराने वर्शन को सबसे नया बनाएँ; बाद के वर्शन हिस्ट्री में बने रहते हैं"
+
+#: fission180/save_copy_ui.py
+msgid "Save the selected component as a new design of its own"
+msgstr "चुने हुए कंपोनेंट को अलग नए डिज़ाइन के रूप में सेव करें"
+
+#: fission180/save_copy_ui.py
+msgid "Saved as a copy of {component}"
+msgstr "कंपोनेंट “{component}” की कॉपी के रूप में सेव किया गया"
+
+#: fission180/save_copy_ui.py
+msgid "Select a component first."
+msgstr "पहले कंपोनेंट चुनें।"
+
+#: fission180/save_copy_ui.py
+msgid "Select a component first: {command} saves it as a design of its own."
+msgstr "पहले कंपोनेंट चुनें: “{command}” उसे अलग डिज़ाइन के रूप में सेव करता है।"
+
+#: fission180/save_copy_ui.py
+msgid "The component was deleted before it could be saved."
+msgstr "सेव होने से पहले ही कंपोनेंट हटा दिया गया।"
+
+#: fission180/save_copy_ui.py
+msgid "The copy was not saved: {error}"
+msgstr "कॉपी सेव नहीं हुई: {error}"
+
+#: fission180/save_copy_ui.py
+msgid "This is the newest version already. To go back to an older one: File > Version History, Open it, then Save As Latest."
+msgstr "यह पहले से सबसे नया वर्शन है। पुराने वर्शन पर लौटने के लिए: फ़ाइल > वर्शन हिस्ट्री, उसे “खोलें”, फिर “सबसे नए वर्शन के रूप में सेव करें”।"
+
+#: fission180/save_copy_ui.py
+msgid "{component} is empty: there is nothing to save."
+msgstr "कंपोनेंट “{component}” खाली है: सेव करने के लिए कुछ नहीं है।"
+
+#: fission180/save_copy_ui.py
+msgid "{component} is saved as a design of its own."
+msgstr "कंपोनेंट “{component}” को अलग डिज़ाइन के रूप में सेव किया गया।"
+
+#: fission180/save_progress.py
+msgid "it was stopped (the drive did not answer)"
+msgstr "इसे रोक दिया गया (ड्राइव ने जवाब नहीं दिया)"
+
+#: fission180/save_progress.py
+msgid "{done} of {total} MB"
+msgstr "{total} में से {done} MB"
+
+#: fission180/update_core.py
+msgid "Could not reach GitHub ({error})."
+msgstr "GitHub तक पहुँचा नहीं जा सका ({error})।"
+
+#: fission180/update_core.py
+msgid "Download the new version from the release page."
+msgstr "नया वर्शन रिलीज़ पेज से डाउनलोड करें।"
+
+#: fission180/update_core.py
+msgid "Fission 180 cannot change its folder (no permission there). Move the AppImage into a folder of your own, such as ~/Applications, and Update now works from then on."
+msgstr "Fission 180 अपना फ़ोल्डर बदल नहीं सकता (वहाँ अनुमति नहीं है)। AppImage को अपने किसी फ़ोल्डर में ले जाएँ, जैसे ~/Applications; उसके बाद “अभी अपडेट करें” काम करेगा।"
+
+#: fission180/update_core.py
+msgid "Fission 180 cannot change {folder} (no permission there). Move the AppImage into a folder of your own, such as ~/Applications, and Update now works from then on."
+msgstr "Fission 180 फ़ोल्डर “{folder}” को बदल नहीं सकता (वहाँ अनुमति नहीं है)। AppImage को अपने किसी फ़ोल्डर में ले जाएँ, जैसे ~/Applications; उसके बाद “अभी अपडेट करें” काम करेगा।"
+
+#: fission180/update_core.py
+msgid ""
+"Fission 180 could not be updated. Your old version was put back.\n"
+"\n"
+"{message}\n"
+"\n"
+"Details: {log}"
+msgstr ""
+"Fission 180 को अपडेट नहीं किया जा सका। आपका पुराना वर्शन वापस लगा दिया गया।\n"
+"\n"
+"{message}\n"
+"\n"
+"विवरण: {log}"
+
+#: fission180/update_core.py
+msgid "GitHub answered HTTP {code}."
+msgstr "GitHub ने HTTP {code} जवाब दिया।"
+
+#: fission180/update_core.py
+msgid "GitHub is limiting requests right now (HTTP {code})."
+msgstr "GitHub अभी रिक्वेस्ट सीमित कर रहा है (HTTP {code})।"
+
+#: fission180/update_core.py
+msgid "Not a web address."
+msgstr "यह वेब पता नहीं है।"
+
+#: fission180/update_core.py
+msgid "Not a web address: {url}"
+msgstr "यह वेब पता नहीं है: {url}"
+
+#: fission180/update_core.py
+msgid "Only Fission 180's own files changed: a small update."
+msgstr "सिर्फ़ Fission 180 की अपनी फ़ाइलें बदली हैं: छोटा अपडेट।"
+
+#: fission180/update_core.py
+msgid "The answer from GitHub is too big."
+msgstr "GitHub का जवाब बहुत बड़ा है।"
+
+#: fission180/update_core.py
+msgid "The download ended early ({done} of {total} bytes)."
+msgstr "डाउनलोड समय से पहले रुक गया ({total} में से {done} बाइट)।"
+
+#: fission180/update_core.py
+msgid "The file's checksum does not match."
+msgstr "फ़ाइल का चेकसम मेल नहीं खाता।"
+
+#: fission180/update_core.py
+msgid "The new AppImage is put in place of this one, then Fission 180 starts again."
+msgstr "नया AppImage इसकी जगह रखा जाता है, फिर Fission 180 दोबारा शुरू होता है।"
+
+#: fission180/update_core.py
+msgid "The program itself changed: the full installer."
+msgstr "प्रोग्राम खुद बदला है: पूरा इंस्टॉलर।"
+
+#: fission180/update_core.py
+msgid "The update file is not what Fission 180 expected ({file})."
+msgstr "अपडेट फ़ाइल वैसी नहीं है जैसी Fission 180 को चाहिए थी ({file})।"
+
+#: fission180/update_core.py
+msgid "This release has no AppImage, so it is not installed from here."
+msgstr "इस रिलीज़ में AppImage नहीं है, इसलिए इसे यहाँ से इंस्टॉल नहीं किया जाता।"
+
+#: fission180/update_core.py
+msgid "This release has no checksum file, so it is not installed from here."
+msgstr "इस रिलीज़ में चेकसम फ़ाइल नहीं है, इसलिए इसे यहाँ से इंस्टॉल नहीं किया जाता।"
+
+#: fission180/update_core.py
+msgid "This release has no installer for Windows, so it is not installed from here."
+msgstr "इस रिलीज़ में Windows का इंस्टॉलर नहीं है, इसलिए इसे यहाँ से इंस्टॉल नहीं किया जाता।"
+
+#: fission180/update_core.py
+msgid "This release has no small update: the full installer."
+msgstr "इस रिलीज़ का छोटा अपडेट नहीं है: पूरा इंस्टॉलर।"
+
+#: fission180/update_core.py
+#: fission180/update_ui.py
+msgid "{n} byte"
+msgid_plural "{n} bytes"
+msgstr[0] "{n} बाइट"
+msgstr[1] "{n} बाइट"
+
+#: fission180/update_ui.py
+msgid "A command is open. Finish or cancel it, then click Update now again."
+msgstr "एक कमांड खुला है। उसे पूरा करें या रद्द करें, फिर “अभी अपडेट करें” पर दोबारा क्लिक करें।"
+
+#: fission180/update_ui.py
+msgid "A command is still open. Finish it or cancel it, then click Update now again."
+msgstr "एक कमांड अब भी खुला है। उसे पूरा करें या रद्द करें, फिर “अभी अपडेट करें” पर दोबारा क्लिक करें।"
+
+#: fission180/update_ui.py
+msgid "Ask GitHub whether a newer Fission 180 is available"
+msgstr "GitHub से पूछें कि Fission 180 का नया वर्शन उपलब्ध है या नहीं"
+
+#: fission180/update_ui.py
+msgid "Cancelling..."
+msgstr "रद्द किया जा रहा है..."
+
+#: fission180/update_ui.py
+msgid "Check for Updates..."
+msgstr "अपडेट देखें..."
+
+#: fission180/update_ui.py
+msgid "Could not reach GitHub. Check your internet connection and try again."
+msgstr "GitHub तक पहुँचा नहीं जा सका। अपना इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।"
+
+#: fission180/update_ui.py
+msgid "Downloading Fission 180 {version}"
+msgstr "Fission 180 {version} डाउनलोड किया जा रहा है"
+
+#: fission180/update_ui.py
+msgid "Downloading Fission 180 {version} ({size})"
+msgstr "Fission 180 {version} डाउनलोड किया जा रहा है ({size})"
+
+#: fission180/update_ui.py
+msgid "Fission 180 could not start the update ({error}). Nothing was changed."
+msgstr "Fission 180 अपडेट शुरू नहीं कर सका ({error})। कुछ भी नहीं बदला गया।"
+
+#: fission180/update_ui.py
+msgid "Fission 180 {version} is available (you have {installed})."
+msgstr "Fission 180 {version} उपलब्ध है (आपके पास {installed} है)।"
+
+#: fission180/update_ui.py
+msgid "Fission 180 {version}: the release page has the files."
+msgstr "Fission 180 {version}: फ़ाइलें रिलीज़ पेज पर हैं।"
+
+#: fission180/update_ui.py
+msgid "GitHub is limiting requests from this computer right now, so Fission 180 could not look for updates. Try again in about an hour."
+msgstr "GitHub अभी इस कंप्यूटर की रिक्वेस्ट सीमित कर रहा है, इसलिए Fission 180 अपडेट नहीं देख सका। करीब एक घंटे बाद फिर से कोशिश करें।"
+
+#: fission180/update_ui.py
+msgid "No {line} version is published yet."
+msgstr "“{line}” का कोई वर्शन अभी पब्लिश नहीं हुआ है।"
+
+#: fission180/update_ui.py
+msgid "Open the release page"
+msgstr "रिलीज़ पेज खोलें"
+
+#: fission180/update_ui.py
+msgid "Something went wrong before the download started. Nothing was changed."
+msgstr "डाउनलोड शुरू होने से पहले कुछ गड़बड़ हो गई। कुछ भी नहीं बदला गया।"
+
+#: fission180/update_ui.py
+msgid "Starting..."
+msgstr "शुरू हो रहा है..."
+
+#: fission180/update_ui.py
+msgid ""
+"The download did not finish: {reason}\n"
+"\n"
+"Nothing was changed."
+msgstr ""
+"डाउनलोड पूरा नहीं हुआ: {reason}\n"
+"\n"
+"कुछ भी नहीं बदला गया।"
+
+#: fission180/update_ui.py
+msgid "The download is checked against its checksum, then Fission 180 closes (it asks about unsaved designs), puts the new AppImage in place of this one and starts again. Your menu entry and shortcuts keep working."
+msgstr "डाउनलोड को उसके चेकसम से जाँचा जाता है, फिर Fission 180 बंद होता है (बिना सेव किए डिज़ाइन के बारे में पूछता है), नया AppImage इसकी जगह रखता है और दोबारा शुरू होता है। आपकी मेन्यू एंट्री और शॉर्टकट काम करते रहते हैं।"
+
+#: fission180/update_ui.py
+msgid "The download is checked against its checksum, then Fission 180 closes (it asks about unsaved designs), updates and starts again. Windows may ask for permission to change files."
+msgstr "डाउनलोड को उसके चेकसम से जाँचा जाता है, फिर Fission 180 बंद होता है (बिना सेव किए डिज़ाइन के बारे में पूछता है), अपडेट होता है और दोबारा शुरू होता है। Windows फ़ाइलें बदलने की अनुमति माँग सकता है।"
+
+#: fission180/update_ui.py
+msgid "The downloaded file did not match its checksum, so Fission 180 deleted it and installed nothing. Try again; if it happens again, please report it (Help > Report a Problem)."
+msgstr "डाउनलोड की हुई फ़ाइल अपने चेकसम से मेल नहीं खाई, इसलिए Fission 180 ने उसे हटा दिया और कुछ भी इंस्टॉल नहीं किया। फिर से कोशिश करें; दोबारा ऐसा हो तो कृपया इसकी रिपोर्ट करें (मदद > समस्या की रिपोर्ट करें)।"
+
+#: fission180/update_ui.py
+msgid "the new AppImage is not beside the running one"
+msgstr "नया AppImage चल रहे AppImage के साथ नहीं है"
+
+#: fission180/update_ui.py
+msgid "the update file is not what Fission 180 expected"
+msgstr "अपडेट फ़ाइल वैसी नहीं है जैसी Fission 180 को चाहिए थी"
+
+#: fission180/update_ui.py
+msgid "The update was stopped, Fission 180 stays open. Nothing was changed."
+msgstr "अपडेट रोक दिया गया, Fission 180 खुला रहता है। कुछ भी नहीं बदला गया।"
+
+#: fission180/update_ui.py
+msgid "There is not enough free space beside the AppImage for the new one ({need} needed, {free} free). Make some room, then click Update now again. Nothing was changed."
+msgstr "AppImage के साथ नए AppImage के लिए खाली जगह काफ़ी नहीं है ({need} चाहिए, {free} खाली)। कुछ जगह बनाएँ, फिर “अभी अपडेट करें” पर दोबारा क्लिक करें। कुछ भी नहीं बदला गया।"
+
+#: fission180/update_ui.py
+msgid "Unexpected: {error}"
+msgstr "अनपेक्षित त्रुटि: {error}"
+
+#: fission180/update_ui.py
+msgid "Updating Fission 180"
+msgstr "Fission 180 अपडेट किया जा रहा है"
+
+#: fission180/update_ui.py
+msgid "When the installer opens, Windows may say \"Windows protected your PC\" (Fission 180 is not signed with a paid certificate). Click More info, then Run anyway. The download is checked against its checksum first."
+msgstr "इंस्टॉलर खुलने पर Windows “Windows protected your PC” दिखा सकता है (Fission 180 पर पैसे देकर लिए गए सर्टिफ़िकेट का साइन नहीं है)। More info पर क्लिक करें, फिर Run anyway पर। डाउनलोड को पहले उसके चेकसम से जाँचा जाता है।"
+
+#: fission180/update_ui.py
+msgid "{program} is up to date."
+msgstr "{program} पहले से सबसे नया है।"
+
+#: fission180/update_ui.py
+msgid "{version} is available (you have {installed})."
+msgstr "{version} उपलब्ध है (आपके पास {installed} है)।"
+
+#: fission180/update_ui.py
+msgid "{version} is available (you have {installed}). Update now installs it in place of this one."
+msgstr "{version} उपलब्ध है (आपके पास {installed} है)। “अभी अपडेट करें” इसे मौजूदा वर्शन की जगह इंस्टॉल करता है।"
+
+#: fission180/versions.py
+msgid "A design called {design} is already in {folder}."
+msgstr "“{folder}” में “{design}” नाम का डिज़ाइन पहले से है।"
+
+#: fission180/versions.py
+msgid "A design called {name} is already in this folder."
+msgstr "इस फ़ोल्डर में “{name}” नाम का डिज़ाइन पहले से है।"
+
+#: fission180/versions.py
+msgid "A name cannot hold < > : \" / \\ | ? *. Leave them out."
+msgstr "नाम में < > : \" / \\ | ? * नहीं हो सकते। इन्हें हटा दें।"
+
+#: fission180/versions.py
+msgid "File size"
+msgstr "फ़ाइल का साइज़"
+
+#: fission180/versions.py
+msgid "git could not run: {error}"
+msgstr "git को चलाया नहीं जा सका: {error}"
+
+#: fission180/versions.py
+msgid "git recorded nothing for {file}"
+msgstr "git ने “{file}” के लिए कुछ रिकॉर्ड नहीं किया"
+
+#: fission180/versions.py
+msgid "git {command} failed: {error}"
+msgstr "git {command} नहीं हो सका: {error}"
+
+#: fission180/versions.py
+#: fission180/versions_ui.py
+msgid "Give the design a name."
+msgstr "डिज़ाइन को नाम दें।"
+
+#: fission180/versions.py
+msgid "it is read-only"
+msgstr "यह सिर्फ़ पढ़ने के लिए है"
+
+#: fission180/versions.py
+msgid "Objects in the file"
+msgstr "फ़ाइल में ऑब्जेक्ट"
+
+#: fission180/versions.py
+#: fission180/versions_ui.py
+msgid "Promoted {version}"
+msgstr "वर्शन {version} को प्रमोट किया गया"
+
+#: fission180/versions.py
+msgid "The copy of {version} is missing ({file})."
+msgstr "वर्शन {version} की कॉपी नहीं मिल रही ({file})।"
+
+#: fission180/versions.py
+msgid "The design file {file} is not there to be versioned."
+msgstr "डिज़ाइन फ़ाइल “{file}” वहाँ नहीं है, इसलिए उसका वर्शन नहीं बन सकता।"
+
+#: fission180/versions.py
+msgid "The design {file} is not there."
+msgstr "डिज़ाइन “{file}” वहाँ नहीं है।"
+
+#: fission180/versions.py
+msgid "The file as it was found"
+msgstr "फ़ाइल जैसी मिली थी"
+
+#: fission180/versions.py
+msgid "The git program is not installed."
+msgstr "git प्रोग्राम इंस्टॉल नहीं है।"
+
+#: fission180/versions.py
+msgid "The links of {design} to other designs could not be kept ({reason})."
+msgstr "डिज़ाइन “{design}” के दूसरे डिज़ाइन से लिंक बनाए नहीं रखे जा सके ({reason})।"
+
+#: fission180/versions.py
+msgid "Total volume ({unit}^3)"
+msgstr "कुल वॉल्यूम ({unit}^3)"
+
+#: fission180/versions.py
+msgid "{design} is in that folder already."
+msgstr "डिज़ाइन “{design}” पहले से उसी फ़ोल्डर में है।"
+
+#: fission180/versions.py
+msgid "{design} uses a design of {folder} and cannot be changed to find it again (it is read-only)."
+msgstr "डिज़ाइन “{design}” फ़ोल्डर “{folder}” के एक डिज़ाइन का इस्तेमाल करता है और उसे फिर से ढूँढने के लिए बदला नहीं जा सकता (वह सिर्फ़ पढ़ने के लिए है)।"
+
+#: fission180/versions.py
+msgid "{design} uses it and could not be changed to find it again ({reason})."
+msgstr "डिज़ाइन “{design}” इसका इस्तेमाल करता है और इसे फिर से ढूँढने के लिए बदला नहीं जा सका ({reason})।"
+
+#: fission180/versions.py
+msgid "{design} uses other designs and cannot be changed to find them again (it is read-only)."
+msgstr "डिज़ाइन “{design}” दूसरे डिज़ाइन का इस्तेमाल करता है और उन्हें फिर से ढूँढने के लिए बदला नहीं जा सकता (वह सिर्फ़ पढ़ने के लिए है)।"
+
+#: fission180/versions.py
+msgid "{design} uses other designs and could not be changed to find them again ({reason}). Nothing was moved."
+msgstr "डिज़ाइन “{design}” दूसरे डिज़ाइन का इस्तेमाल करता है और उन्हें फिर से ढूँढने के लिए बदला नहीं जा सका ({reason})। कुछ भी मूव नहीं किया गया।"
+
+#: fission180/versions.py
+msgid "{error} Nothing was moved."
+msgstr "{error} कुछ भी मूव नहीं किया गया।"
+
+#: fission180/versions.py
+msgid "{error} Nothing was renamed."
+msgstr "{error} किसी का नाम नहीं बदला गया।"
+
+#: fission180/versions.py
+msgid "{file} is not inside the repository {folder}"
+msgstr "फ़ाइल “{file}” रिपॉज़िटरी “{folder}” के अंदर नहीं है"
+
+#: fission180/versions.py
+msgid "{version} was not found in the version list."
+msgstr "वर्शन {version} वर्शन सूची में नहीं मिला।"
+
+#: fission180/versions_ui.py
+msgid "a design cannot be inserted into itself"
+msgstr "किसी डिज़ाइन को उसी में नहीं डाला जा सकता"
+
+#: fission180/versions_ui.py
+msgid "Ask for a version description on every save (Fusion)"
+msgstr "हर बार सेव करने पर वर्शन का विवरण पूछें (Fusion)"
+
+#: fission180/versions_ui.py
+msgid "Choose a folder to save in."
+msgstr "सेव करने के लिए फ़ोल्डर चुनें।"
+
+#: fission180/versions_ui.py
+msgid "Choose another folder"
+msgstr "दूसरा फ़ोल्डर चुनें"
+
+#: fission180/versions_ui.py
+msgid "Close every open design; changes are kept as versions, or you are asked"
+msgstr "सभी खुले डिज़ाइन बंद करें; बदलाव वर्शन के रूप में रखे जाते हैं, या आपसे पूछा जाता है"
+
+#: fission180/versions_ui.py
+msgid "Close the Data Panel  (Ctrl+Alt+P)"
+msgstr "डेटा पैनल बंद करें  (Ctrl+Alt+P)"
+
+#: fission180/versions_ui.py
+msgid "Close {design}"
+msgstr "“{design}” को बंद करें"
+
+#: fission180/versions_ui.py
+msgid "Close {design} first."
+msgstr "पहले “{design}” को बंद करें।"
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it is in {folder}."
+msgid_plural "Close {names} first: they are in {folder}."
+msgstr[0] "पहले {names} को बंद करें: यह “{folder}” में है।"
+msgstr[1] "पहले {names} को बंद करें: ये “{folder}” में हैं।"
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it uses designs of {folder}, and deleting needs them where they are."
+msgid_plural "Close {names} first: they use designs of {folder}, and deleting needs them where they are."
+msgstr[0] "पहले {names} को बंद करें: यह “{folder}” के डिज़ाइन का इस्तेमाल करता है, और हटाने के लिए उनका अपनी जगह पर होना ज़रूरी है।"
+msgstr[1] "पहले {names} को बंद करें: ये “{folder}” के डिज़ाइन का इस्तेमाल करते हैं, और हटाने के लिए उनका अपनी जगह पर होना ज़रूरी है।"
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it uses designs of {folder}, and moving needs them where they are."
+msgid_plural "Close {names} first: they use designs of {folder}, and moving needs them where they are."
+msgstr[0] "पहले {names} को बंद करें: यह “{folder}” के डिज़ाइन का इस्तेमाल करता है, और मूव करने के लिए उनका अपनी जगह पर होना ज़रूरी है।"
+msgstr[1] "पहले {names} को बंद करें: ये “{folder}” के डिज़ाइन का इस्तेमाल करते हैं, और मूव करने के लिए उनका अपनी जगह पर होना ज़रूरी है।"
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it uses designs of {folder}, and renaming needs them where they are."
+msgid_plural "Close {names} first: they use designs of {folder}, and renaming needs them where they are."
+msgstr[0] "पहले {names} को बंद करें: यह “{folder}” के डिज़ाइन का इस्तेमाल करता है, और नाम बदलने के लिए उनका अपनी जगह पर होना ज़रूरी है।"
+msgstr[1] "पहले {names} को बंद करें: ये “{folder}” के डिज़ाइन का इस्तेमाल करते हैं, और नाम बदलने के लिए उनका अपनी जगह पर होना ज़रूरी है।"
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it uses {design}, and it is pointed at its new place."
+msgid_plural "Close {names} first: they use {design}, and they are pointed at its new place."
+msgstr[0] "पहले {names} को बंद करें: यह “{design}” का इस्तेमाल करता है, और इसे उसकी नई जगह से लिंक किया जाता है।"
+msgstr[1] "पहले {names} को बंद करें: ये “{design}” का इस्तेमाल करते हैं, और इन्हें उसकी नई जगह से लिंक किया जाता है।"
+
+#: fission180/versions_ui.py
+msgid "Close {name} before moving it."
+msgstr "मूव करने से पहले “{name}” को बंद करें।"
+
+#: fission180/versions_ui.py
+msgid "Compare {first} and {second}"
+msgstr "{first} और {second} की तुलना करें"
+
+#: fission180/versions_ui.py
+msgid "Copy of {design}"
+msgstr "“{design}” की कॉपी"
+
+#: fission180/versions_ui.py
+msgid "Copy of {design} v{number}"
+msgstr "“{design}” v{number} की कॉपी"
+
+#: fission180/versions_ui.py
+msgid "Copy the folder {name} to (its designs become separate designs, v1):"
+msgstr "फ़ोल्डर “{name}” को यहाँ कॉपी करें (उसके डिज़ाइन अलग डिज़ाइन बन जाते हैं, v1):"
+
+#: fission180/versions_ui.py
+msgid "Copy {name}"
+msgstr "“{name}” को कॉपी करें"
+
+#: fission180/versions_ui.py
+msgid "Copy {name} to (the copy is a separate design, v1):"
+msgstr "“{name}” को यहाँ कॉपी करें (कॉपी एक अलग डिज़ाइन है, v1):"
+
+#: fission180/versions_ui.py
+msgid "Could not compare"
+msgstr "तुलना नहीं हो सकी"
+
+#: fission180/versions_ui.py
+msgid "Could not delete: {error}"
+msgstr "हटाया नहीं जा सका: {error}"
+
+#: fission180/versions_ui.py
+msgid "Could not keep this one: {error}"
+msgstr "इसे रखा नहीं जा सका: {error}"
+
+#: fission180/versions_ui.py
+msgid "Damaged design"
+msgstr "खराब डिज़ाइन"
+
+#: fission180/versions_ui.py
+msgid "damaged, only a part can be read"
+msgstr "खराब है, सिर्फ़ एक हिस्सा पढ़ा जा सकता है"
+
+#: fission180/versions_ui.py
+msgid "DATA PANEL"
+msgstr "डेटा पैनल"
+
+#: fission180/versions_ui.py
+msgid "Designs (*.FCStd)"
+msgstr "डिज़ाइन (*.FCStd)"
+
+#: fission180/versions_ui.py
+msgid "Designs this one uses that are not where they were: say where they are now"
+msgstr "इस डिज़ाइन में इस्तेमाल हुए वे डिज़ाइन जो अपनी जगह पर नहीं मिले: बताएँ कि वे अब कहाँ हैं"
+
+#: fission180/versions_ui.py
+msgid "Don't Save"
+msgstr "सेव न करें"
+
+#: fission180/versions_ui.py
+msgid "Finish the open command first, then the recovery copies are written."
+msgstr "पहले खुला कमांड पूरा करें, फिर रिकवरी कॉपी लिखी जाती हैं।"
+
+#: fission180/versions_ui.py
+msgid "Fission 180 did not close properly last time. These designs had unsaved changes; a recovery copy of each was kept. Tick the ones to open."
+msgstr "पिछली बार Fission 180 ठीक से बंद नहीं हुआ था। इन डिज़ाइन में बिना सेव किए बदलाव थे; हर एक की रिकवरी कॉपी रखी गई है। जिन्हें खोलना है उन पर टिक करें।"
+
+#: fission180/versions_ui.py
+msgid "Get All Latest"
+msgstr "सबके सबसे नए वर्शन लें"
+
+#: fission180/versions_ui.py
+msgid "Get Latest: {design}"
+msgstr "सबसे नया वर्शन लें: {design}"
+
+#: fission180/versions_ui.py
+msgid "Got the latest of {n} design."
+msgid_plural "Got the latest of {n} designs."
+msgstr[0] "{n} डिज़ाइन का सबसे नया वर्शन लिया गया।"
+msgstr[1] "{n} डिज़ाइन के सबसे नए वर्शन लिए गए।"
+
+#: fission180/versions_ui.py
+msgid "Insert another design's bodies, linked to its file by a relative path"
+msgstr "दूसरे डिज़ाइन की बॉडी डालें, रिलेटिव पाथ से उसकी फ़ाइल से लिंक करके"
+
+#: fission180/versions_ui.py
+msgid "Insert Copy"
+msgstr "कॉपी डालें"
+
+#: fission180/versions_ui.py
+msgid "Insert Designs"
+msgstr "डिज़ाइन डालें"
+
+#: fission180/versions_ui.py
+msgid "Inserted a copy of {design} (not linked to its file): place it, then OK."
+msgstr "“{design}” की कॉपी डाली गई (उसकी फ़ाइल से लिंक नहीं): इसे जगह पर रखें, फिर “ठीक है”।"
+
+#: fission180/versions_ui.py
+msgid "Inserted {design} as a component linked to its file: place it, then OK."
+msgstr "“{design}” को अपनी फ़ाइल से लिंक किए हुए कंपोनेंट के रूप में डाला गया: इसे जगह पर रखें, फिर “ठीक है”।"
+
+#: fission180/versions_ui.py
+msgid "Inserted {n} design, linked to its file: place it, then OK."
+msgid_plural "Inserted {n} designs, each linked to its file: place them, then OK."
+msgstr[0] "{n} डिज़ाइन डाला गया, अपनी फ़ाइल से लिंक है: उसे जगह पर रखें, फिर “ठीक है”।"
+msgstr[1] "{n} डिज़ाइन डाले गए, हर एक अपनी फ़ाइल से लिंक है: उन्हें जगह पर रखें, फिर “ठीक है”।"
+
+#: fission180/versions_ui.py
+msgid "It could not be opened. The file is left as it is."
+msgstr "इसे खोला नहीं जा सका। फ़ाइल को वैसा ही छोड़ा गया है।"
+
+#: fission180/versions_ui.py
+msgid "It goes to {trash}, where you can take it back with the file manager."
+msgstr "यह “{trash}” में जाता है, जहाँ से आप फ़ाइल मैनेजर से इसे वापस ले सकते हैं।"
+
+#: fission180/versions_ui.py
+msgid "It is open: its tab will be closed and its unsaved changes are lost."
+msgstr "यह खुला है: इसका टैब बंद हो जाएगा और बिना सेव किए बदलाव मिट जाएँगे।"
+
+#: fission180/versions_ui.py
+msgid "It is open: its tab will be closed."
+msgstr "यह खुला है: इसका टैब बंद हो जाएगा।"
+
+#: fission180/versions_ui.py
+msgid "it was opened from a damaged file"
+msgstr "इसे खराब फ़ाइल से खोला गया था"
+
+#: fission180/versions_ui.py
+msgid "it was opened read-only"
+msgstr "इसे सिर्फ़ पढ़ने के लिए खोला गया था"
+
+#: fission180/versions_ui.py
+msgid "its file was not found"
+msgstr "इसकी फ़ाइल नहीं मिली"
+
+#: fission180/versions_ui.py
+msgid "its file was saved by somebody else since it was opened"
+msgstr "खोले जाने के बाद इसकी फ़ाइल किसी और ने सेव की है"
+
+#: fission180/versions_ui.py
+msgid "Keep the copies; File menu > Recover Documents shows them again"
+msgstr "कॉपी बनाए रखें; फ़ाइल मेन्यू > डॉक्यूमेंट रिकवर करें में वे फिर दिखती हैं"
+
+#: fission180/versions_ui.py
+msgid "Keep versions with git in the project folder (git found)"
+msgstr "प्रोजेक्ट फ़ोल्डर में वर्शन git से रखें (git मिला)"
+
+#: fission180/versions_ui.py
+msgid "Keep versions with git in the project folder (git is not installed: copies are used)"
+msgstr "प्रोजेक्ट फ़ोल्डर में वर्शन git से रखें (git इंस्टॉल नहीं है: कॉपी इस्तेमाल होती हैं)"
+
+#: fission180/versions_ui.py
+msgid "Keeping this version of {design}"
+msgstr "डिज़ाइन “{design}” का यह वर्शन रखा जा रहा है"
+
+#: fission180/versions_ui.py
+msgid "List only the versions marked as milestones"
+msgstr "सिर्फ़ वे वर्शन दिखाएँ जो माइलस्टोन हैं"
+
+#: fission180/versions_ui.py
+msgid "Make a new folder inside the location and save there"
+msgstr "इस लोकेशन के अंदर नया फ़ोल्डर बनाएँ और वहाँ सेव करें"
+
+#: fission180/versions_ui.py
+msgid "Make this version the newest (Save As Latest)"
+msgstr "इस वर्शन को सबसे नया बनाएँ (“सबसे नए वर्शन के रूप में सेव करें”)"
+
+#: fission180/versions_ui.py
+msgid "Mark as Milestone"
+msgstr "माइलस्टोन बनाएँ"
+
+#: fission180/versions_ui.py
+msgid "Mark this version as a milestone, or take the mark off"
+msgstr "इस वर्शन को माइलस्टोन बनाएँ, या माइलस्टोन निकालें"
+
+#: fission180/versions_ui.py
+msgid "Mark this version as a milestone: Version History can list only those"
+msgstr "इस वर्शन को माइलस्टोन बनाएँ: “वर्शन हिस्ट्री” सिर्फ़ माइलस्टोन भी दिखा सकती है"
+
+#: fission180/versions_ui.py
+msgid "Milestone"
+msgstr "माइलस्टोन"
+
+#: fission180/versions_ui.py
+msgid "Milestones only"
+msgstr "सिर्फ़ माइलस्टोन"
+
+#: fission180/versions_ui.py
+msgctxt "after a number: every 5 minutes"
+msgid "minutes"
+msgstr "मिनट"
+
+#: fission180/versions_ui.py
+msgid "Move the folder {name} and everything in it to:"
+msgstr "फ़ोल्डर “{name}” और उसके अंदर की हर चीज़ को यहाँ मूव करें:"
+
+#: fission180/versions_ui.py
+msgid "Move the folder {name} to the trash?"
+msgstr "फ़ोल्डर “{name}” को ट्रैश में डालें?"
+
+#: fission180/versions_ui.py
+msgid "Move to Trash"
+msgstr "ट्रैश में डालें"
+
+#: fission180/versions_ui.py
+msgid "Move {name}"
+msgstr "“{name}” को मूव करें"
+
+#: fission180/versions_ui.py
+msgid "Move {name} and its versions to:"
+msgstr "“{name}” और उसके वर्शन यहाँ मूव करें:"
+
+#: fission180/versions_ui.py
+msgid "Move {name} to the trash folder?"
+msgstr "“{name}” को ट्रैश फ़ोल्डर में डालें?"
+
+#: fission180/versions_ui.py
+msgid "Name of the design"
+msgstr "डिज़ाइन का नाम"
+
+#: fission180/versions_ui.py
+msgid "never saved"
+msgstr "कभी सेव नहीं किया गया"
+
+#: fission180/versions_ui.py
+msgid "No milestones yet: select a version and Mark as Milestone (or tick Milestone when saving)."
+msgstr "अभी कोई माइलस्टोन नहीं: कोई वर्शन चुनें और “माइलस्टोन बनाएँ” (या सेव करते समय “माइलस्टोन” पर टिक करें)।"
+
+#: fission180/versions_ui.py
+msgid "No other design is open."
+msgstr "कोई दूसरा डिज़ाइन खुला नहीं है।"
+
+#: fission180/versions_ui.py
+msgid "No recovery copy of {design} could be kept ({reason}): save it yourself (Ctrl+S)."
+msgstr "डिज़ाइन “{design}” की रिकवरी कॉपी नहीं रखी जा सकी ({reason}): इसे खुद सेव करें (Ctrl+S)।"
+
+#: fission180/versions_ui.py
+msgid "No unsaved work to recover: every design was saved or closed properly."
+msgstr "रिकवर करने के लिए बिना सेव किया कोई काम नहीं है: हर डिज़ाइन सेव किया गया था या ठीक से बंद हुआ था।"
+
+#: fission180/versions_ui.py
+msgid "No versions yet: the first save makes v1."
+msgstr "अभी कोई वर्शन नहीं: पहली बार सेव करने पर v1 बनता है।"
+
+#: fission180/versions_ui.py
+msgid "Not inserted: {reason}."
+msgstr "नहीं डाला गया: {reason}।"
+
+#: fission180/versions_ui.py
+msgid "Not saved"
+msgstr "सेव नहीं हुआ"
+
+#: fission180/versions_ui.py
+msgid "Nothing is lost: your work is still open here, and Fission 180 kept a recovery copy of it on this computer. What was saved there before is unchanged. Make room or check the place and try again, or save somewhere else."
+msgstr "कुछ भी नहीं खोया: आपका काम यहाँ अब भी खुला है, और Fission 180 ने इस कंप्यूटर पर उसकी रिकवरी कॉपी रखी है। वहाँ पहले जो सेव था वह नहीं बदला है। जगह खाली करें या लोकेशन जाँचें और फिर से कोशिश करें, या कहीं और सेव करें।"
+
+#: fission180/versions_ui.py
+msgid "Nothing is lost: your work is still open here. What was saved there before is unchanged. Make room or check the place and try again, or save somewhere else."
+msgstr "कुछ भी नहीं खोया: आपका काम यहाँ अब भी खुला है। वहाँ पहले जो सेव था वह नहीं बदला है। जगह खाली करें या लोकेशन जाँचें और फिर से कोशिश करें, या कहीं और सेव करें।"
+
+#: fission180/versions_ui.py
+msgid "Nothing to compare."
+msgstr "तुलना करने के लिए कुछ नहीं है।"
+
+#: fission180/versions_ui.py
+msgid "Nothing to save: no design is open."
+msgstr "सेव करने के लिए कुछ नहीं है: कोई डिज़ाइन खुला नहीं है।"
+
+#: fission180/versions_ui.py
+msgid "Only designs (.FCStd) can be dragged into a design."
+msgstr "किसी डिज़ाइन में सिर्फ़ डिज़ाइन (.FCStd) ही ड्रैग किए जा सकते हैं।"
+
+#: fission180/versions_ui.py
+msgid "open in another Fission 180 window now"
+msgstr "अभी Fission 180 की दूसरी विंडो में खुला है"
+
+#: fission180/versions_ui.py
+msgid "Open the Newest Version"
+msgstr "सबसे नया वर्शन खोलें"
+
+#: fission180/versions_ui.py
+msgid "Open the recovery copies kept from a session that did not close properly"
+msgstr "ठीक से बंद न हुए सेशन की रखी हुई रिकवरी कॉपी खोलें"
+
+#: fission180/versions_ui.py
+msgid "Open this version read-only, in its own tab"
+msgstr "यह वर्शन सिर्फ़ पढ़ने के लिए अपने टैब में खोलें"
+
+#: fission180/versions_ui.py
+msgid "Outside the project folder, versions are kept as copies in a <Design>.versions folder beside the design. Recovery copies go to {folder}."
+msgstr "प्रोजेक्ट फ़ोल्डर के बाहर वर्शन डिज़ाइन के साथ <Design>.versions फ़ोल्डर में कॉपी के रूप में रखे जाते हैं। रिकवरी कॉपी “{folder}” में जाती हैं।"
+
+#: fission180/versions_ui.py
+msgctxt "noun: where files are kept, this computer or a cloud"
+msgid "Place"
+msgstr "जगह"
+
+#: fission180/versions_ui.py
+msgid "Place: {path}"
+msgstr "लोकेशन: {path}"
+
+#: fission180/versions_ui.py
+msgid "Recover"
+msgstr "रिकवर करें"
+
+#: fission180/versions_ui.py
+msgid "Recover unsaved work?"
+msgstr "बिना सेव किया काम रिकवर करें?"
+
+#: fission180/versions_ui.py
+msgid "Recovered after a crash"
+msgstr "क्रैश के बाद रिकवर किया गया"
+
+#: fission180/versions_ui.py
+msgid "Recovery copies are only written while Fission 180 is on."
+msgstr "रिकवरी कॉपी सिर्फ़ तब लिखी जाती हैं जब Fission 180 चालू हो।"
+
+#: fission180/versions_ui.py
+msgid "Recovery copy every"
+msgstr "रिकवरी कॉपी का अंतराल"
+
+#: fission180/versions_ui.py
+msgid "Recovery copy written ({n})."
+msgid_plural "Recovery copies written ({n})."
+msgstr[0] "रिकवरी कॉपी लिखी गई ({n})।"
+msgstr[1] "रिकवरी कॉपी लिखी गईं ({n})।"
+
+#: fission180/versions_ui.py
+msgid "Remove Milestone"
+msgstr "माइलस्टोन निकालें"
+
+#: fission180/versions_ui.py
+msgid "Save As New Design"
+msgstr "नए डिज़ाइन के रूप में सेव करें"
+
+#: fission180/versions_ui.py
+msgid "Save or close {design} first."
+msgstr "पहले डिज़ाइन “{design}” को सेव या बंद करें।"
+
+#: fission180/versions_ui.py
+msgid "Save Somewhere Else..."
+msgstr "कहीं और सेव करें..."
+
+#: fission180/versions_ui.py
+msgid "Save the design as a new design in another place (v1 there)"
+msgstr "डिज़ाइन को दूसरी जगह नए डिज़ाइन के रूप में सेव करें (वहाँ v1)"
+
+#: fission180/versions_ui.py
+msgid "Save the design as the next version (Ctrl+S)"
+msgstr "डिज़ाइन को अगले वर्शन के रूप में सेव करें (Ctrl+S)"
+
+#: fission180/versions_ui.py
+msgid "Save the design first: a linked design is stored relative to this file."
+msgstr "पहले डिज़ाइन सेव करें: लिंक किए हुए डिज़ाइन का पाथ इस फ़ाइल के हिसाब से रखा जाता है।"
+
+#: fission180/versions_ui.py
+msgid "Save the design first: its version history starts with the first save."
+msgstr "पहले डिज़ाइन सेव करें: इसकी वर्शन हिस्ट्री पहली बार सेव करने से शुरू होती है।"
+
+#: fission180/versions_ui.py
+msgid "Saved as a new design from {design}"
+msgstr "डिज़ाइन “{design}” से नए डिज़ाइन के रूप में सेव किया गया"
+
+#: fission180/versions_ui.py
+msgid "Saved {design} ({version})"
+msgstr "डिज़ाइन “{design}” को सेव किया गया ({version})"
+
+#: fission180/versions_ui.py
+msgid "Saved {design} ({version}, milestone)"
+msgstr "डिज़ाइन “{design}” को सेव किया गया ({version}, माइलस्टोन)"
+
+#: fission180/versions_ui.py
+msgid "Saved, but the version could not be recorded: {error}"
+msgstr "सेव हो गया, लेकिन वर्शन को रिकॉर्ड नहीं किया जा सका: {error}"
+
+#: fission180/versions_ui.py
+msgid "Saving a version of {design}…"
+msgstr "डिज़ाइन “{design}” का वर्शन सेव किया जा रहा है…"
+
+#: fission180/versions_ui.py
+msgid "Saving {design} to {folder}"
+msgstr "डिज़ाइन “{design}” को “{folder}” में सेव किया जा रहा है"
+
+#: fission180/versions_ui.py
+msgid "Saving {design}…"
+msgstr "डिज़ाइन “{design}” को सेव किया जा रहा है…"
+
+#: fission180/versions_ui.py
+msgid "Show or hide the project folder's designs (Ctrl+Alt+P)"
+msgstr "प्रोजेक्ट फ़ोल्डर के डिज़ाइन दिखाएँ या छिपाएँ (Ctrl+Alt+P)"
+
+#: fission180/versions_ui.py
+msgid "That version was not found."
+msgstr "वह वर्शन नहीं मिला।"
+
+#: fission180/versions_ui.py
+msgid "The design could not be opened: {error}"
+msgstr "डिज़ाइन को खोला नहीं जा सका: {error}"
+
+#: fission180/versions_ui.py
+msgid "The design is not there any more."
+msgstr "डिज़ाइन अब वहाँ नहीं है।"
+
+#: fission180/versions_ui.py
+msgid "The design was closed before it could be saved."
+msgstr "सेव होने से पहले ही डिज़ाइन बंद कर दिया गया।"
+
+#: fission180/versions_ui.py
+msgid "the design was saved again after this copy, on {date}"
+msgstr "इस कॉपी के बाद, {date} को डिज़ाइन फिर से सेव किया गया"
+
+#: fission180/versions_ui.py
+msgid "The design {path} was not found."
+msgstr "डिज़ाइन “{path}” नहीं मिला।"
+
+#: fission180/versions_ui.py
+msgid "The designs could not be inserted: {error}"
+msgstr "डिज़ाइन डाले नहीं जा सके: {error}"
+
+#: fission180/versions_ui.py
+msgid "The file could not be inserted: {error}"
+msgstr "फ़ाइल को डाला नहीं जा सका: {error}"
+
+#: fission180/versions_ui.py
+msgid "the file was cut off (is the disk full?)"
+msgstr "फ़ाइल बीच में कट गई (क्या डिस्क भरी हुई है?)"
+
+#: fission180/versions_ui.py
+msgid "The folder could not be renamed: {error}"
+msgstr "फ़ोल्डर का नाम बदला नहीं जा सका: {error}"
+
+#: fission180/versions_ui.py
+msgid "The folder is not there any more."
+msgstr "फ़ोल्डर अब वहाँ नहीं है।"
+
+#: fission180/versions_ui.py
+msgid "The folder {folder} cannot be written. Choose another one."
+msgstr "फ़ोल्डर “{folder}” में लिखा नहीं जा सकता। दूसरा चुनें।"
+
+#: fission180/versions_ui.py
+msgid "The milestone could not be set: {error}"
+msgstr "माइलस्टोन तय नहीं हो सका: {error}"
+
+#: fission180/versions_ui.py
+msgid "The project folder, how often recovery copies are written, the description prompt"
+msgstr "प्रोजेक्ट फ़ोल्डर, रिकवरी कॉपी कितनी बार बने, विवरण पूछना"
+
+#: fission180/versions_ui.py
+msgid "The projects and folders of this place: click where to save"
+msgstr "इस लोकेशन के प्रोजेक्ट और फ़ोल्डर: जहाँ सेव करना है वहाँ क्लिक करें"
+
+#: fission180/versions_ui.py
+msgid "The recovery copy could not be opened: {error}"
+msgstr "रिकवरी कॉपी को खोला नहीं जा सका: {error}"
+
+#: fission180/versions_ui.py
+msgid "The saved versions of this design: open one read-only, promote, compare"
+msgstr "इस डिज़ाइन के सेव किए हुए वर्शन: किसी को सिर्फ़ पढ़ने के लिए खोलें, प्रमोट करें, तुलना करें"
+
+#: fission180/versions_ui.py
+msgid "The version could not be opened: {error}"
+msgstr "वर्शन को खोला नहीं जा सका: {error}"
+
+#: fission180/versions_ui.py
+msgid "The version could not be promoted: {error}"
+msgstr "वर्शन को प्रमोट नहीं किया जा सका: {error}"
+
+#: fission180/versions_ui.py
+msgid "The versions could not be read: {error}"
+msgstr "वर्शन पढ़े नहीं जा सके: {error}"
+
+#: fission180/versions_ui.py
+msgid "There is already a design called {name} in this folder. Choose another name."
+msgstr "इस फ़ोल्डर में “{name}” नाम का डिज़ाइन पहले से है। दूसरा नाम चुनें।"
+
+#: fission180/versions_ui.py
+msgid "This is v{number} of {design}, opened read-only, and it was changed. The changes are lost when it closes; to keep them, Cancel and press Save (Save As Latest or Save As New Design)."
+msgstr "यह डिज़ाइन “{design}” का v{number} है, सिर्फ़ पढ़ने के लिए खुला है, और इसे बदला गया है। बंद होने पर बदलाव मिट जाते हैं; उन्हें रखने के लिए “रद्द करें”, फिर “सेव करें” दबाएँ (“सबसे नए वर्शन के रूप में सेव करें” या “नए डिज़ाइन के रूप में सेव करें”)।"
+
+#: fission180/versions_ui.py
+msgid ""
+"This is v{number} of {design}, opened read-only. A newer version exists.\n"
+"\n"
+"Make this version the newest (Save As Latest), or save it as a new design."
+msgstr ""
+"यह डिज़ाइन “{design}” का v{number} है, सिर्फ़ पढ़ने के लिए खुला है। इससे नया वर्शन मौजूद है।\n"
+"\n"
+"इस वर्शन को सबसे नया बनाएँ (“सबसे नए वर्शन के रूप में सेव करें”), या इसे नए डिज़ाइन के रूप में सेव करें।"
+
+#: fission180/versions_ui.py
+msgid "This is v{number} of {design}; a newer version exists"
+msgstr "यह डिज़ाइन “{design}” का v{number} है; इससे नया वर्शन मौजूद है"
+
+#: fission180/versions_ui.py
+msgid "Throw the ticked recovery copies away"
+msgstr "टिक की हुई रिकवरी कॉपी हटा दें"
+
+#: fission180/versions_ui.py
+msgid "Version Description"
+msgstr "वर्शन का विवरण"
+
+#: fission180/versions_ui.py
+msgid "Version History has {n} saved version of it."
+msgid_plural "Version History has {n} saved versions of it."
+msgstr[0] "“वर्शन हिस्ट्री” में इसका {n} सेव किया हुआ वर्शन है।"
+msgstr[1] "“वर्शन हिस्ट्री” में इसके {n} सेव किए हुए वर्शन हैं।"
+
+#: fission180/versions_ui.py
+msgid "Version History: {design}"
+msgstr "वर्शन हिस्ट्री: {design}"
+
+#: fission180/versions_ui.py
+msgid "Versions are copies in {folder}."
+msgstr "वर्शन “{folder}” में कॉपी के रूप में हैं।"
+
+#: fission180/versions_ui.py
+msgid "Versions are git commits in the project folder."
+msgstr "वर्शन प्रोजेक्ट फ़ोल्डर में git कमिट हैं।"
+
+#: fission180/versions_ui.py
+msgid "What changed in this version (optional). Enter saves."
+msgstr "इस वर्शन में क्या बदला (वैकल्पिक)। Enter से सेव होता है।"
+
+#: fission180/versions_ui.py
+msgid "What could be read is open, but parts of the design may be missing or empty. The file is left as it is: saving asks for a new name."
+msgstr "जो पढ़ा जा सका वह खुला है, लेकिन डिज़ाइन के कुछ हिस्से गायब या खाली हो सकते हैं। फ़ाइल को वैसा ही छोड़ा गया है: सेव करते समय नया नाम पूछा जाता है।"
+
+#: fission180/versions_ui.py
+msgid "What differs between this version and the newest"
+msgstr "इस वर्शन और सबसे नए वर्शन में क्या अंतर है"
+
+#: fission180/versions_ui.py
+msgid "Write a recovery copy of every open design now (Ctrl+Shift+S); no version is made"
+msgstr "हर खुले डिज़ाइन की रिकवरी कॉपी अभी लिखें (Ctrl+Shift+S); कोई वर्शन नहीं बनता"
+
+#: fission180/versions_ui.py
+msgid "Write Recovery Copies Now"
+msgstr "रिकवरी कॉपी अभी लिखें"
+
+#: fission180/versions_ui.py
+msgid "You are saving {version} of {design} as the latest version. The later versions stay in the history."
+msgstr "आप डिज़ाइन “{design}” के वर्शन {version} को सबसे नए वर्शन के रूप में सेव कर रहे हैं। बाद के वर्शन हिस्ट्री में बने रहते हैं।"
+
+#: fission180/versions_ui.py
+msgid "You can take it back from the trash of your computer."
+msgstr "आप इसे अपने कंप्यूटर के ट्रैश से वापस ले सकते हैं।"
+
+#: fission180/versions_ui.py
+msgid "{changed} of {count} rows differ."
+msgstr "{count} में से {changed} रो अलग हैं।"
+
+#: fission180/versions_ui.py
+msgid "{count} linked design(s) were not found ({names}). Right-click it in the browser > Find Design to say where it is now."
+msgstr "लिंक किए हुए {count} डिज़ाइन नहीं मिले ({names})। यह बताने के लिए कि डिज़ाइन अब कहाँ है, ब्राउज़र में उस पर राइट-क्लिक करें > “डिज़ाइन खोजें”।"
+
+#: fission180/versions_ui.py
+msgid "{count} more, that git could not take, are copies in {folder}."
+msgstr "{count} और, जिन्हें git नहीं ले सका, “{folder}” में कॉपी के रूप में हैं।"
+
+#: fission180/versions_ui.py
+msgid "{count} version(s), {marked} milestone(s)."
+msgstr "{count} वर्शन, {marked} माइलस्टोन।"
+
+#: fission180/versions_ui.py
+msgid "{derive}: {design} was saved again"
+msgstr "{derive}: डिज़ाइन “{design}” को फिर से सेव किया गया"
+
+#: fission180/versions_ui.py
+msgid "{design} copied to {folder} as {copy} ({version})."
+msgstr "डिज़ाइन “{design}” को “{folder}” में “{copy}” के रूप में कॉपी किया गया ({version})।"
+
+#: fission180/versions_ui.py
+msgid "{design} copied to {folder} as {copy}."
+msgstr "डिज़ाइन “{design}” को “{folder}” में “{copy}” के रूप में कॉपी किया गया।"
+
+#: fission180/versions_ui.py
+msgid "{design} could not be saved: {error}"
+msgstr "डिज़ाइन “{design}” को सेव नहीं किया जा सका: {error}"
+
+#: fission180/versions_ui.py
+msgid "{design} has changes that are not saved, and its file was saved by somebody else (or another window) since you opened it. Save yours before it closes? You are asked how."
+msgstr "डिज़ाइन “{design}” में बिना सेव किए बदलाव हैं, और आपके खोलने के बाद इसकी फ़ाइल किसी और ने (या दूसरी विंडो ने) सेव की है। बंद होने से पहले अपना सेव करें? आपसे पूछा जाता है कि कैसे।"
+
+#: fission180/versions_ui.py
+msgid "{design} has changes that are not saved. Save them as a new version before it closes?"
+msgstr "डिज़ाइन “{design}” में बिना सेव किए बदलाव हैं। बंद होने से पहले उन्हें नए वर्शन के रूप में सेव करें?"
+
+#: fission180/versions_ui.py
+msgid "{design} has never been saved. Save it before it closes?"
+msgstr "डिज़ाइन “{design}” कभी सेव नहीं किया गया। बंद होने से पहले इसे सेव करें?"
+
+#: fission180/versions_ui.py
+msgid "{design} has unsaved changes. Save them first (Ctrl+S, they become a version), or close it without saving, then promote."
+msgstr "डिज़ाइन “{design}” में बिना सेव किए बदलाव हैं। पहले उन्हें सेव करें (Ctrl+S, वे एक वर्शन बन जाते हैं), या बिना सेव किए बंद करें, फिर प्रमोट करें।"
+
+#: fission180/versions_ui.py
+msgid "{design} has unsaved changes: only its saved file is copied."
+msgstr "डिज़ाइन “{design}” में बिना सेव किए बदलाव हैं: सिर्फ़ उसकी सेव की हुई फ़ाइल कॉपी होती है।"
+
+#: fission180/versions_ui.py
+msgid "{design} is damaged: {what}."
+msgstr "डिज़ाइन “{design}” खराब है: {what}।"
+
+#: fission180/versions_ui.py
+msgid "{design} is open with unsaved changes: the copy is of what is open now."
+msgstr "डिज़ाइन “{design}” बिना सेव किए बदलावों के साथ खुला है: कॉपी उसी की है जो अभी खुला है।"
+
+#: fission180/versions_ui.py
+msgid "{design} is the design now; the other one is in the {folder} folder."
+msgstr "अब “{design}” ही डिज़ाइन है; दूसरा “{folder}” फ़ोल्डर में है।"
+
+#: fission180/versions_ui.py
+msgid "{design} moved to {folder} with its versions ({names} now points there)."
+msgid_plural "{design} moved to {folder} with its versions ({names} now point there)."
+msgstr[0] "डिज़ाइन “{design}” को उसके वर्शन के साथ “{folder}” में मूव किया गया ({names} अब वहाँ से लिंक है)।"
+msgstr[1] "डिज़ाइन “{design}” को उसके वर्शन के साथ “{folder}” में मूव किया गया ({names} अब वहाँ से लिंक हैं)।"
+
+#: fission180/versions_ui.py
+msgid "{design} moved to {folder} with its versions."
+msgstr "डिज़ाइन “{design}” को उसके वर्शन के साथ “{folder}” में मूव किया गया।"
+
+#: fission180/versions_ui.py
+msgid "{design} recovered. Press Ctrl+S to save it back into its file."
+msgstr "डिज़ाइन “{design}” को रिकवर किया गया। इसे वापस इसकी फ़ाइल में सेव करने के लिए Ctrl+S दबाएँ।"
+
+#: fission180/versions_ui.py
+msgid "{design} recovered. Press Ctrl+S to save it."
+msgstr "डिज़ाइन “{design}” को रिकवर किया गया। इसे सेव करने के लिए Ctrl+S दबाएँ।"
+
+#: fission180/versions_ui.py
+msgid "{design} was changed here, but it was opened from a damaged file. Save your changes as a new design before it closes?"
+msgstr "डिज़ाइन “{design}” को यहाँ बदला गया, लेकिन इसे खराब फ़ाइल से खोला गया था। बंद होने से पहले अपने बदलाव नए डिज़ाइन के रूप में सेव करें?"
+
+#: fission180/versions_ui.py
+msgid "{design} was changed here, but it was opened read-only. Save your changes as a new design before it closes?"
+msgstr "डिज़ाइन “{design}” को यहाँ बदला गया, लेकिन इसे सिर्फ़ पढ़ने के लिए खोला गया था। बंद होने से पहले अपने बदलाव नए डिज़ाइन के रूप में सेव करें?"
+
+#: fission180/versions_ui.py
+msgid "{design} was NOT saved: {reason}."
+msgstr "डिज़ाइन “{design}” सेव नहीं हुआ: {reason}।"
+
+#: fission180/versions_ui.py
+msgid "{design} was opened from a damaged file: it is saved as a new design."
+msgstr "डिज़ाइन “{design}” को खराब फ़ाइल से खोला गया था: इसे नए डिज़ाइन के रूप में सेव किया जाता है।"
+
+#: fission180/versions_ui.py
+msgid "{design} was saved again"
+msgstr "डिज़ाइन “{design}” को फिर से सेव किया गया"
+
+#: fission180/versions_ui.py
+msgid "{file} is not there any more."
+msgstr "फ़ाइल “{file}” अब वहाँ नहीं है।"
+
+#: fission180/versions_ui.py
+msgid "{folder}  (here now)"
+msgstr "{folder}  (अभी यहाँ है)"
+
+#: fission180/versions_ui.py
+msgid "{folder}: {n} other design now points to it."
+msgid_plural "{folder}: {n} other designs now point to it."
+msgstr[0] "{folder}: {n} दूसरा डिज़ाइन अब इससे लिंक है।"
+msgstr[1] "{folder}: {n} दूसरे डिज़ाइन अब इससे लिंक हैं।"
+
+#: fission180/versions_ui.py
+msgid "{names} uses designs of it: its links to them will be broken."
+msgid_plural "{names} use designs of it: their links to them will be broken."
+msgstr[0] "{names} में इसके डिज़ाइन का इस्तेमाल है: उनसे उसके लिंक टूट जाएँगे।"
+msgstr[1] "{names} में इसके डिज़ाइन का इस्तेमाल है: उनसे इनके लिंक टूट जाएँगे।"
+
+#: fission180/versions_ui.py
+msgid "{names} uses it: its link to it will be broken."
+msgid_plural "{names} use it: their link to it will be broken."
+msgstr[0] "{names} में इसका इस्तेमाल है: इससे उसका लिंक टूट जाएगा।"
+msgstr[1] "{names} में इसका इस्तेमाल है: इससे उनके लिंक टूट जाएँगे।"
+
+#: fission180/versions_ui.py
+msgid "{name} copied to {folder} as {copy} ({n} design, each a separate design)."
+msgid_plural "{name} copied to {folder} as {copy} ({n} designs, each a separate design)."
+msgstr[0] "“{name}” को “{folder}” में “{copy}” के रूप में कॉपी किया गया ({n} डिज़ाइन, हर एक अलग डिज़ाइन)।"
+msgstr[1] "“{name}” को “{folder}” में “{copy}” के रूप में कॉपी किया गया ({n} डिज़ाइन, हर एक अलग डिज़ाइन)।"
+
+#: fission180/versions_ui.py
+msgid "{name} is in the trash folder ({trash})."
+msgstr "“{name}” ट्रैश फ़ोल्डर में है ({trash})।"
+
+#: fission180/versions_ui.py
+msgid "{name} is in the trash of your computer."
+msgstr "“{name}” आपके कंप्यूटर के ट्रैश में है।"
+
+#: fission180/versions_ui.py
+msgid "{name} moved to {folder} with {n} design ({others} other designs now point there)."
+msgid_plural "{name} moved to {folder} with {n} designs ({others} other designs now point there)."
+msgstr[0] "“{name}” को {n} डिज़ाइन के साथ “{folder}” में मूव किया गया ({others} दूसरे डिज़ाइन अब वहाँ से लिंक हैं)।"
+msgstr[1] "“{name}” को {n} डिज़ाइन के साथ “{folder}” में मूव किया गया ({others} दूसरे डिज़ाइन अब वहाँ से लिंक हैं)।"
+
+#: fission180/versions_ui.py
+msgid "{name} moved to {folder} with {n} design."
+msgid_plural "{name} moved to {folder} with {n} designs."
+msgstr[0] "“{name}” को {n} डिज़ाइन के साथ “{folder}” में मूव किया गया।"
+msgstr[1] "“{name}” को {n} डिज़ाइन के साथ “{folder}” में मूव किया गया।"
+
+#: fission180/versions_ui.py
+msgid "{n} design in it goes with it."
+msgid_plural "{n} designs in it go with it."
+msgstr[0] "इसके अंदर का {n} डिज़ाइन भी साथ जाता है।"
+msgstr[1] "इसके अंदर के {n} डिज़ाइन भी साथ जाते हैं।"
+
+#: fission180/versions_ui.py
+msgid "{place} (offline)"
+msgstr "{place} (ऑफ़लाइन)"
+
+#: fission180/versions_ui.py
+msgid "{root} is not reachable now (is the NAS on, this computer on its network?)."
+msgstr "“{root}” तक अभी पहुँचा नहीं जा सकता (क्या NAS चालू है और यह कंप्यूटर उसके नेटवर्क पर है?)।"
+
+#: fission180/versions_ui.py
+msgid "{version}  (current)"
+msgstr "{version}  (मौजूदा)"
+
+#: fission180/versions_ui.py
+msgid "{version} is now the newest version ({new})."
+msgstr "वर्शन {version} अब सबसे नया वर्शन है ({new})।"
+
+#: fission180/versions_ui.py
+msgid "{version} of {design} is already open (read-only)."
+msgstr "डिज़ाइन “{design}” का वर्शन {version} पहले से खुला है (सिर्फ़ पढ़ने के लिए)।"
+
+#: fission180/versions_ui.py
+msgid "{version} of {design} is no longer a milestone."
+msgstr "डिज़ाइन “{design}” का वर्शन {version} अब माइलस्टोन नहीं है।"
+
+#: fission180/versions_ui.py
+msgid "{version} of {design} marked as a milestone."
+msgstr "डिज़ाइन “{design}” के वर्शन {version} को माइलस्टोन बनाया गया।"
+
+#: fission180/versions_ui.py
+msgid "{version} opened read-only. Save is blocked here: use Promote to make it the newest version, or Save As for a new design."
+msgstr "वर्शन {version} सिर्फ़ पढ़ने के लिए खोला गया। यहाँ सेव करना बंद है: इसे सबसे नया वर्शन बनाने के लिए “प्रमोट करें” इस्तेमाल करें, या नए डिज़ाइन के लिए “इस रूप में सेव करें”।"

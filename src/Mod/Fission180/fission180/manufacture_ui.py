@@ -28,6 +28,7 @@ import FreeCADGui as Gui
 from . import commands, log, ui_icon_path, warn
 from . import manufacture_core as core
 from .compat import QtCore, QtWidgets
+from .i18n import tfmt, tr, trn
 
 STATE = {
     "on": False,  # the ribbon shows the MANUFACTURE workspace now
@@ -142,7 +143,7 @@ def enter_workspace():
     try:
         doc = _doc()
         if doc is None:
-            commands.tell("Open a design first: the Manufacture workspace works on a design.")
+            commands.tell(tr("Open a design first: the Manufacture workspace works on a design."))
             return False
         if in_workspace(doc) and STATE["on"]:
             return True
@@ -526,10 +527,17 @@ def _poll_run():
             for name, text in run.errors.items():
                 STATE["last_errors"][name] = text
                 obj = doc.getObject(name)
-                said.append("%s: %s" % (obj.Label if obj is not None else name, text))
+                label = obj.Label if obj is not None else name
+                said.append(tfmt("{operation}: {text}", operation=label, text=text))
             if said:
                 commands.tell(
-                    said[0] if len(said) == 1 else "%d toolpaths failed. %s" % (len(said), said[0])
+                    said[0]
+                    if len(said) == 1
+                    else trn(
+                        "{n} toolpath failed. {reason}",
+                        "{n} toolpaths failed. {reason}",
+                        len(said), reason=said[0],
+                    )
                 )
             log(
                 "generated %d toolpath(s) in %.1f s%s"
@@ -584,7 +592,7 @@ def _ready():
     """The design in the workspace with no other command open, or None after saying why."""
     doc = _doc()
     if doc is None:
-        commands.tell("Open a design first.")
+        commands.tell(tr("Open a design first."))
         return None
     if not in_workspace(doc) and not enter_workspace():
         return None
@@ -606,7 +614,13 @@ def new_operation(kind):
         return
     ok, why = _cam().available(kind)
     if not ok:
-        commands.tell("%s is not available here. %s" % (core.OPERATIONS[kind]["title"], why))
+        commands.tell(
+            tr(
+                "{operation} is not available here. {reason}",
+                operation=core.OPERATIONS[kind]["title"],
+                reason=why,
+            )
+        )
         return
     from . import manufacture_op_ui
 
@@ -623,16 +637,19 @@ def generate_command():
     if not todo:
         setup = active_setup(doc)
         if setup is None:
-            commands.tell("There is no setup yet: SETUP > New Setup.")
+            commands.tell(tr("There is no setup yet: SETUP > New Setup."))
             return
         todo = cam.needing(setup)
         if not todo:
             if not cam.operations(setup):
                 commands.tell(
-                    "%s has no operations yet: add one from 2D, 3D or DRILLING." % setup.Label
+                    tr(
+                        "{setup} has no operations yet: add one from 2D, 3D or DRILLING.",
+                        setup=setup.Label,
+                    )
                 )
             else:
-                commands.tell("Every toolpath of %s is up to date." % setup.Label)
+                commands.tell(tr("Every toolpath of {setup} is up to date.", setup=setup.Label))
             return
     generate(todo)
 
@@ -702,8 +719,8 @@ class _Command:
 
 
 class NewSetupCommand(_Command):
-    label = "New Setup"
-    tip = (
+    label = tr("New Setup")
+    tip = tr(
         "Say how the part sits on the machine: the origin, the directions and the stock it is "
         "cut from"
     )
@@ -716,26 +733,26 @@ class NewSetupCommand(_Command):
 def _op_command(kind):
     info = core.OPERATIONS[kind]
     tips = {
-        "face": "Mill the top of the stock flat, down to the top of the part",
-        "adaptive2d": "Clear a pocket with curved passes that keep an even load on the tool",
-        "pocket2d": "Clear a pocket with passes that follow its outline",
-        "contour2d": "Cut along an outline, with holding tabs if wanted",
-        "slot": "Mill along the middle of a slot",
-        "trace": "Follow curves with the tool's centre",
-        "engrave": "Engrave along edges with a chamfer mill",
-        "chamfer2d": "Break edges with a chamfer mill",
-        "thread": "Mill a thread into a hole or onto a boss",
-        "bore": "Mill a hole to size with a helix",
-        "circular": "Mill a round pocket or hole",
-        "drill": "Drill holes, with pecking if wanted",
-        "adaptive3d": "Rough a 3D shape out of the stock in level steps",
-        "pocket3d": "Clear 3D pockets level by level",
-        "parallel": "Finish a 3D shape with parallel passes",
-        "contour3d": "Finish steep walls with passes at constant heights",
-        "scallop": "Finish a 3D shape with passes the same distance apart all over its surface",
-        "pencil": "Clean the inside corners of a 3D shape with a pass along each one",
-        "spiral": "Finish a round 3D shape along one spiral, without stops",
-        "radial": "Finish a round 3D shape with passes like the spokes of a wheel",
+        "face": tr("Mill the top of the stock flat, down to the top of the part"),
+        "adaptive2d": tr("Clear a pocket with curved passes that keep an even load on the tool"),
+        "pocket2d": tr("Clear a pocket with passes that follow its outline"),
+        "contour2d": tr("Cut along an outline, with holding tabs if wanted"),
+        "slot": tr("Mill along the middle of a slot"),
+        "trace": tr("Follow curves with the tool's centre"),
+        "engrave": tr("Engrave along edges with a chamfer mill"),
+        "chamfer2d": tr("Break edges with a chamfer mill"),
+        "thread": tr("Mill a thread into a hole or onto a boss"),
+        "bore": tr("Mill a hole to size with a helix"),
+        "circular": tr("Mill a round pocket or hole"),
+        "drill": tr("Drill holes, with pecking if wanted"),
+        "adaptive3d": tr("Rough a 3D shape out of the stock in level steps"),
+        "pocket3d": tr("Clear 3D pockets level by level"),
+        "parallel": tr("Finish a 3D shape with parallel passes"),
+        "contour3d": tr("Finish steep walls with passes at constant heights"),
+        "scallop": tr("Finish a 3D shape with passes the same distance apart all over its surface"),
+        "pencil": tr("Clean the inside corners of a 3D shape with a pass along each one"),
+        "spiral": tr("Finish a round 3D shape along one spiral, without stops"),
+        "radial": tr("Finish a round 3D shape with passes like the spokes of a wheel"),
     }
 
     class OperationCommand(_Command):
@@ -751,8 +768,8 @@ def _op_command(kind):
 
 
 class GenerateCommand(_Command):
-    label = "Generate"
-    tip = (
+    label = tr("Generate")
+    tip = tr(
         "Make the toolpaths that are missing or out of date (of the picked operations, or the "
         "active setup)"
     )
@@ -763,8 +780,10 @@ class GenerateCommand(_Command):
 
 
 class SimulateCommand(_Command):
-    label = "Simulate"
-    tip = "Watch the tool cut the stock, with the machining time and any rapid move into material"
+    label = tr("Simulate")
+    tip = tr(
+        "Watch the tool cut the stock, with the machining time and any rapid move into material"
+    )
     icon = "cam_simulate"
 
     def run(self):
@@ -772,8 +791,8 @@ class SimulateCommand(_Command):
 
 
 class PostProcessCommand(_Command):
-    label = "Post Process"
-    tip = "Write the G-code program for your machine's controller"
+    label = tr("Post Process")
+    tip = tr("Write the G-code program for your machine's controller")
     icon = "cam_post"
 
     def run(self):
@@ -781,8 +800,8 @@ class PostProcessCommand(_Command):
 
 
 class NCProgramCommand(_Command):
-    label = "NC Program"
-    tip = (
+    label = tr("NC Program")
+    tip = tr(
         "A program of the operations of one or more setups, kept in the browser with its post, "
         "folder and file: post it again whenever the toolpaths change"
     )
@@ -793,8 +812,8 @@ class NCProgramCommand(_Command):
 
 
 class SetupSheetCommand(_Command):
-    label = "Setup Sheet"
-    tip = "A page for the machine: the tools, the operations, their times and the stock"
+    label = tr("Setup Sheet")
+    tip = tr("A page for the machine: the tools, the operations, their times and the stock")
     icon = "cam_sheet"
 
     def run(self):
@@ -802,8 +821,8 @@ class SetupSheetCommand(_Command):
 
 
 class ToolLibraryCommand(_Command):
-    label = "Tool Library"
-    tip = "The tools of this design, your own libraries and Fission 180's samples"
+    label = tr("Tool Library")
+    tip = tr("The tools of this design, your own libraries and Fission 180's samples")
     icon = "cam_tools"
 
     def run(self):

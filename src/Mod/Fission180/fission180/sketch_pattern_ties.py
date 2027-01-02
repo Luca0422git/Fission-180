@@ -37,6 +37,7 @@ import math
 
 from . import log
 from . import sketch_pattern_core as core
+from .i18n import tr
 
 ZERO = 1e-9
 AT_CENTRE = 1e-7
@@ -312,7 +313,7 @@ class Spokes:
         ids = list(ids) if isinstance(ids, (list, tuple)) else [ids]
         wanted = list(range(self.first, self.first + len(lines)))
         if ids != wanted:
-            raise RuntimeError("the pattern's hidden lines are not where they were expected")
+            raise RuntimeError(tr("the pattern's hidden lines are not where they were expected"))
         self.lines = ids
         return ids
 
@@ -414,7 +415,7 @@ class Legs:
         ids = self.sketch.addGeometry(lines, True)
         ids = list(ids) if isinstance(ids, (list, tuple)) else [ids]
         if ids != list(range(self.first, self.first + len(lines))):
-            raise RuntimeError("the pattern's hidden lines are not where they were expected")
+            raise RuntimeError(tr("the pattern's hidden lines are not where they were expected"))
         self.lines = ids
         return ids
 

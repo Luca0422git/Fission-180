@@ -11,6 +11,8 @@ from the data worked out here (mesh(), comb_lines(), iso_lines()), again after e
 Saved documents store "fission180.surface_analysis.SurfaceAnalysis": keep the name stable.
 """
 
+from .i18n import tr
+
 try:
     import FreeCAD as App
 
@@ -35,29 +37,30 @@ ENVIRONMENT = "EnvironmentMapAnalysis"  # Fusion's Environmental Map Analysis (S
 # kind -> title (command and dialog), label base (browser: Zebra1 ...), icon, what is picked
 # ("bodies", "faces" or "edges"), whether a pull / access direction is picked too.
 KINDS = {
-    ZEBRA: ("Zebra Analysis", "Zebra", "zebra", "bodies", False),
-    DRAFT: ("Draft Analysis", "Draft", "draft_analysis", "bodies", True),
-    COMB: ("Curvature Comb Analysis", "Curvature Comb", "curvature", "edges", False),
-    CURVATURE_MAP: ("Curvature Map Analysis", "Curvature Map", "curvature_map", "bodies", False),
-    ISOCURVE: ("Isocurve Analysis", "Isocurve", "isocurve", "faces", False),
-    ACCESSIBILITY: ("Accessibility Analysis", "Accessibility", "accessibility", "bodies", True),
-    MIN_RADIUS: ("Minimum Radius Analysis", "Minimum Radius", "min_radius", "bodies", False),
+    ZEBRA: (tr("Zebra Analysis"), "Zebra", "zebra", "bodies", False),
+    DRAFT: (tr("Draft Analysis"), "Draft", "draft_analysis", "bodies", True),
+    COMB: (tr("Curvature Comb Analysis"), "Curvature Comb", "curvature", "edges", False),  # no-tr
+    CURVATURE_MAP: (tr("Curvature Map Analysis"), "Curvature Map", "curvature_map", "bodies", False),  # no-tr
+    ISOCURVE: (tr("Isocurve Analysis"), "Isocurve", "isocurve", "faces", False),
+    ACCESSIBILITY: (tr("Accessibility Analysis"), "Accessibility", "accessibility", "bodies", True),
+    MIN_RADIUS: (tr("Minimum Radius Analysis"), "Minimum Radius", "min_radius", "bodies", False),  # no-tr
     ENVIRONMENT: (
-        "Environmental Map Analysis",
-        "Environmental Map",
+        tr("Environmental Map Analysis"),
+        "Environmental Map",  # no-tr
         "environment_map",
         "bodies",
         False,
     ),
 }
-ZEBRA_DIRECTIONS = ("Vertical", "Horizontal")
-MAP_DISPLAYS = ("Smooth", "Bands")
-ISO_TYPES = ("U and V", "U", "V")
+ZEBRA_DIRECTIONS = (tr("Vertical"), tr("Horizontal"))
+MAP_DISPLAYS = (tr("Smooth", about="colours that run into each other, not in bands"), tr("Bands"))
+ISO_TYPES = (tr("U and V"), "U", "V")
 # The studio the Environmental Map reflects: soft light strips over a dark floor (Studio),
 # or a bright sky over a dark ground (Horizon).
-ENVIRONMENTS = ("Studio", "Horizon")
+ENVIRONMENTS = (tr("Studio"), tr("Horizon"))
 
 # (type, name, tooltip, default) per kind, after the common ones
+# no-tr: begin (property descriptions stay English)
 COMMON = [
     ("App::PropertyLinkSubListGlobal", "Targets", "Bodies, faces or edges analysed", None),
     ("App::PropertyString", "Problem", "Why the analysis shows nothing", ""),
@@ -125,6 +128,7 @@ PROPS = {
         ),
     ],
 }
+# no-tr: end
 ENUMS = {
     "Direction": ZEBRA_DIRECTIONS,
     "MapType": core.MAP_TYPES,
@@ -270,8 +274,8 @@ class SurfaceAnalysis:
                 problem = GONE[picks(obj.Fission180Type)]
                 if any(is_mesh_owner(o) and _mesh_end(o) is None for o, _s in obj.Targets or []):
                     problem = (
-                        "Its mesh body does not exist at the history marker (the marker stands "
-                        "before it): roll the marker forward to see the analysis."
+                        tr("Its mesh body does not exist at the history marker (the marker stands "
+                        "before it): roll the marker forward to see the analysis.")
                     )
             elif has_direction(obj.Fission180Type):
                 vector = pull_vector(obj)
@@ -280,7 +284,7 @@ class SurfaceAnalysis:
         except AnalysisError as exc:
             problem = str(exc)
         except Exception as exc:
-            problem = str(exc) or "This analysis could not be worked out."
+            problem = str(exc) or tr("This analysis could not be worked out.")
         if obj.Problem != problem:
             obj.Problem = problem
 
@@ -298,9 +302,9 @@ class SurfaceAnalysis:
 
 
 GONE = {
-    "bodies": "The bodies of this analysis are gone. Edit it and pick a body.",
-    "faces": "The faces of this analysis are gone. Edit it and pick a face.",
-    "edges": "The edges of this analysis are gone. Edit it and pick an edge.",
+    "bodies": tr("The bodies of this analysis are gone. Edit it and pick a body."),
+    "faces": tr("The faces of this analysis are gone. Edit it and pick a face."),
+    "edges": tr("The edges of this analysis are gone. Edit it and pick an edge."),
 }
 
 
@@ -344,8 +348,8 @@ def takes_meshes(kind):
 def mesh_refusal(kind):
     """Why a mesh body cannot take this analysis (said when one is clicked)."""
     return (
-        "%s needs a solid or surface body: a mesh body has no exact surface. Mesh bodies "
-        "take Zebra and Curvature Map Analysis (or MESH > Convert Mesh first)." % title(kind)
+        tr("{analysis} needs a solid or surface body: a mesh body has no exact surface. Mesh bodies "
+        "take Zebra and Curvature Map Analysis (or MESH > Convert Mesh first).", analysis=title(kind))
     )
 
 
@@ -529,8 +533,8 @@ def pull_vector(obj):
         target, subs = link if isinstance(link, tuple) else (link, [""])
         if not alive(target):
             raise AnalysisError(
-                "The direction of this analysis is gone. Edit it and pick a plane, a flat "
-                "face, a straight edge or an axis."
+                tr("The direction of this analysis is gone. Edit it and pick a plane, a flat "
+                "face, a straight edge or an axis.")
             )
         sub = (subs[0] if isinstance(subs, (list, tuple)) and subs else subs) or ""
         direction = direction_of(construct.normalize_pick(target, sub))
@@ -570,9 +574,11 @@ def direction_of(ref):
             return V(construct.revolution_of(ref)[1])
     except construct.ConstructError as exc:
         raise AnalysisError(str(exc))
+    picked = construct.describe(*ref)
     raise AnalysisError(
-        "%s gives no direction: pick a plane, a flat face, a straight edge or an axis."
-        % (construct.describe(*ref) or "That")
+        tr("{object} gives no direction: pick a plane, a flat face, a straight edge or an axis.", object=picked)
+        if picked
+        else tr("That gives no direction: pick a plane, a flat face, a straight edge or an axis.")
     )
 
 

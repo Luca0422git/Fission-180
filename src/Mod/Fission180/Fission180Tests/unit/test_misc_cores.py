@@ -389,9 +389,12 @@ class PrefsCore(unittest.TestCase):
         self.assertIs(plan["expanded_tooltips"], True)
         self.assertEqual(plan["expanded_tooltip_delay"], 1000)
         self.assertEqual(prefs_core.normalise("expanded_tooltip_delay", 99999), 5000)
-        self.assertEqual(prefs_core.languages(), ["English"])
-        self.assertEqual(prefs_core.languages("Deutsch"), ["English", "Deutsch"])
-        self.assertEqual(prefs_core.languages("English"), ["English"])
+        languages = prefs_core.languages("de")
+        self.assertEqual(languages[0], ("", "Same as the computer (Deutsch)"))
+        self.assertEqual(languages[1], ("en", "English"))
+        self.assertIn(("de", "Deutsch (German)"), languages)
+        self.assertEqual(len(languages), 14)
+        self.assertEqual(plan["language"], "")
         # the update check (brief beta-release.md R3): on, and the channel follows the version
         self.assertIs(plan["check_updates"], True)
         self.assertEqual(

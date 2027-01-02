@@ -29,6 +29,7 @@ import FreeCAD as App
 
 from . import bodies, curves, presspull_core as pp, stood
 from . import merge_faces
+from .i18n import tjoin, tr
 
 TYPE = "PartDesign::FeaturePython"
 FISSION180_TYPE = "ReplaceFace"
@@ -211,14 +212,14 @@ def _inner_region(target, kind, point_in, size, around, direction=None):
         try:
             region = target.extrude(direction * (-4.0 * size))
             if region.isNull() or not region.Solids:
-                raise ValueError("no solid")
+                raise ValueError("no solid")  # no-tr (instead of the kernel's words)
             if region.Volume < 0:
                 region.reverse()
             return region
         except Exception as exc:
             raise ReplaceFaceError(
-                "The target surface cannot be used here (%s). Pick a target that lies "
-                "straight across the faces' way." % (str(exc) or "OpenCASCADE")
+                tr("The target surface cannot be used here ({error}). Pick a target that lies "
+                "straight across the faces' way.", error=str(exc) or "OpenCASCADE")
             )
     if kind == "Plane":
         normal = pp.face_normal(target)
@@ -253,18 +254,18 @@ def replace(base, sources, target, refine=True, report=None):
     """New shape: ``base`` with the faces ``sources`` (Part.Face objects of base) replaced by
     the target face ``target`` (a Part.Face, body coordinates). Raises ReplaceFaceError."""
     if not sources:
-        raise ReplaceFaceError("Select the faces to replace.")
+        raise ReplaceFaceError(tr("Select the faces to replace."))
     if not base.isNull() and base.Faces and not base.Solids:
         return _replace_open(base, sources, target)  # a surface body (surface-4)
     if base.isNull() or not base.Solids:
-        raise ReplaceFaceError("There is no solid before this step.")
+        raise ReplaceFaceError(tr("There is no solid before this step."))
     parallel = _as_press_pull(base, sources, target, refine, report)
     if parallel is not None:
         return parallel
     if len(sources) == 1 and _at_right_angles(sources[0], target):
         raise ReplaceFaceError(
-            "The target stands at a right angle to the face: it does not lie in front of or "
-            "behind it. Pick a target the face looks at, or turn the face less far."
+            tr("The target stands at a right angle to the face: it does not lie in front of or "
+            "behind it. Pick a target the face looks at, or turn the face less far.")
         )
     turned = _turned(base, sources, target, refine)
     if turned is not None:
@@ -273,7 +274,7 @@ def replace(base, sources, target, refine=True, report=None):
     faces = _movable(sources, direction)
     if not faces:
         raise ReplaceFaceError(
-            "These faces cannot be moved onto the target. Pick the faces that face the target."
+            tr("These faces cannot be moved onto the target. Pick the faces that face the target.")
         )
     size = max(base.BoundBox.DiagonalLength, 1.0) * 3.0 + 50.0
     kind = type(target.Surface).__name__
@@ -282,8 +283,8 @@ def replace(base, sources, target, refine=True, report=None):
     t = _crossing(surface, center, direction, size * 2)
     if t is None:
         raise ReplaceFaceError(
-            "The target does not lie in front of or behind the faces: pick a target the faces "
-            "can be moved straight onto."
+            tr("The target does not lie in front of or behind the faces: pick a target the faces "
+            "can be moved straight onto.")
         )
     meet = center + direction * t
     region = _inner_region(surface, kind, meet - direction * 0.01, size, base, direction)
@@ -314,7 +315,7 @@ def replace(base, sources, target, refine=True, report=None):
         if refine:
             result = merge_faces.refined(result)
     except Exception as exc:
-        raise ReplaceFaceError("The kernel could not move the faces there: %s" % exc)
+        raise ReplaceFaceError(tr("The kernel could not move the faces there: {error}", error=str(exc)))
     steps = pp.step_faces(base, faces, columns_out + columns_in, result)
     if steps:
         healed = pp.extend_neighbours(result, steps, refine)
@@ -326,18 +327,18 @@ def replace(base, sources, target, refine=True, report=None):
             result = healed
         elif report is not None:
             report.append(
-                "The faces next to the replaced ones could not be extended to meet the "
-                "target; the result keeps a step there."
+                tr("The faces next to the replaced ones could not be extended to meet the "
+                "target; the result keeps a step there.")
             )
     if result.isNull() or not result.Solids:
-        raise ReplaceFaceError("Moving the faces there would remove the whole body.")
+        raise ReplaceFaceError(tr("Moving the faces there would remove the whole body."))
     if len(result.Solids) > len(base.Solids):
         raise ReplaceFaceError(
-            "Moving the faces there would cut the body into pieces. Pick a target that "
-            "does not cross the whole body."
+            tr("Moving the faces there would cut the body into pieces. Pick a target that "
+            "does not cross the whole body.")
         )
     if not result.isValid():
-        raise ReplaceFaceError("The result is not a valid solid. Try another target.")
+        raise ReplaceFaceError(tr("The result is not a valid solid. Try another target."))
     if refine:
         from . import face_merge
 
@@ -454,8 +455,8 @@ def _turned(base, sources, target, refine):
         return out
     except presspull_planes.FaceGone:
         raise ReplaceFaceError(
-            "Nothing is left of the face there: the faces next to it meet before it gets to the "
-            "target. Move or turn it less far."
+            tr("Nothing is left of the face there: the faces next to it meet before it gets to the "
+            "target. Move or turn it less far.")
         )
     except Exception:
         return None
@@ -490,7 +491,7 @@ def _local_target(obj, sub, body):
 
     if obj is None:
         raise ReplaceFaceError(
-            "Its target is gone (deleted?). Edit the Replace Face and pick a target."
+            tr("Its target is gone (deleted?). Edit the Replace Face and pick a target.")
         )
     if obj.TypeId in PLANE_TYPES or (not sub and obj.TypeId.endswith("Plane")):
         place = stood.place_of(obj)
@@ -498,13 +499,13 @@ def _local_target(obj, sub, body):
         face = Part.Plane(place.Base, normal).toShape(-1, 1, -1, 1)
     else:
         if not sub.startswith("Face"):
-            raise ReplaceFaceError("Pick a face or a plane as the target.")
+            raise ReplaceFaceError(tr("Pick a face or a plane as the target."))
         try:
             face = _global_face(obj, sub)
         except Exception:
             raise ReplaceFaceError(
-                "The target face no longer exists (an earlier step changed the model). Edit the "
-                "Replace Face and pick the target again."
+                tr("The target face no longer exists (an earlier step changed the model). Edit the "
+                "Replace Face and pick the target again.")
             )
     return bodies.to_local(face, body)
 
@@ -537,12 +538,14 @@ class ReplaceFaceFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkSub", "Faces", "The faces replaced (source faces)")
         if add("App::PropertyBool", "TangentChain", "Also the faces that continue them smoothly"):
             obj.TangentChain = True
         add("App::PropertyLinkSubGlobal", "Target", "The face or plane they go to")
         if add("App::PropertyBool", "Refine", "Merge faces that end up in one plane"):
             obj.Refine = True
+        # no-tr: end
         bodies.mark(obj, FISSION180_TYPE)
 
     def onDocumentRestored(self, obj):
@@ -559,11 +562,11 @@ class ReplaceFaceFeature:
     def _build(self, obj):
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Faces:
-            raise ReplaceFaceError("There is no solid or surface before this step.")
+            raise ReplaceFaceError(tr("There is no solid or surface before this step."))
         curves.refind(obj, ("Faces",))
         link = obj.Faces
         if not link or not link[1]:
-            raise ReplaceFaceError("Select the faces to replace.")
+            raise ReplaceFaceError(tr("Select the faces to replace."))
         source, names = link[0], list(link[1])
         if obj.TangentChain:
             names = pp.tangent_chain(source.Shape, names)
@@ -573,13 +576,13 @@ class ReplaceFaceFeature:
                 faces.append(source.Shape.getElement(name))
             except Exception:
                 raise ReplaceFaceError(
-                    "The face %s no longer exists (an earlier step changed the model). Edit "
-                    "the Replace Face and pick the faces again." % name
+                    tr("The face {name} no longer exists (an earlier step changed the model). Edit "
+                    "the Replace Face and pick the faces again.", name=name)
                 )
         target = obj.Target
         if not target or target[0] is None:
             raise ReplaceFaceError(
-                "Its target is gone (deleted?). Edit the Replace Face and pick a target."
+                tr("Its target is gone (deleted?). Edit the Replace Face and pick a target.")
             )
         sub = (list(target[1]) or [""])[0]
         body = bodies.body_of(obj)
@@ -587,7 +590,7 @@ class ReplaceFaceFeature:
         notes = []
         obj.Shape = replace(base.Shape, faces, face, bool(obj.Refine), notes)
         curves.remember(obj, ("Faces",))
-        self.note = " ".join(notes)
+        self.note = tjoin(" ", notes)
 
     def dumps(self):
         return None
@@ -602,9 +605,9 @@ class ReplaceFaceFeature:
 def check(options):
     faces, target = options["faces"], options["target"]
     if not faces or not faces[1]:
-        raise NeedsPick("Select the faces to replace (faces of one body).")
+        raise NeedsPick(tr("Select the faces to replace (faces of one body)."))
     if target is None:
-        raise NeedsPick("Select the target: a face of any body, or a plane.")
+        raise NeedsPick(tr("Select the target: a face of any body, or a plane."))
 
 
 @stood.asked_for("feature")
@@ -615,7 +618,7 @@ def build(options, feature=None, name="ReplaceFace"):
     source, names = options["faces"]
     body = bodies.body_of(source)
     if body is None:
-        raise ReplaceFaceError("The faces must be faces of a body.")
+        raise ReplaceFaceError(tr("The faces must be faces of a body."))
     if feature is not None and bodies.alive(feature) and bodies.body_of(feature) is not body:
         bodies.remove_step(feature)
         feature = None

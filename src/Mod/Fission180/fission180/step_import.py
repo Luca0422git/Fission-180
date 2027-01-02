@@ -18,6 +18,7 @@ import FreeCAD as App
 
 from . import bodies, components, insert, instances, log, warn
 from . import exchange_core as core
+from .i18n import english, pair, shown, tr
 
 UNIT_TYPES = ("App::LinkGroup", "App::Part", "App::Link")
 SKIP_TYPES = ("App::Origin", "App::Line", "App::Plane", "App::Point")
@@ -67,15 +68,15 @@ def read_tree(path, notes=None):
     from . import exchange
 
     if not path or not os.path.isfile(path):
-        raise core.ExchangeError("The file was not found: %s" % (path or "(no file)"))
+        raise core.ExchangeError(tr("The file was not found: {file}", file=(path or tr("(no file)"))))
     if core.file_kind(path) not in core.CAD_KINDS:
         raise core.ExchangeError(
-            "Choose a STEP (.step, .stp), IGES (.iges, .igs) or SAT (.sat) file."
+            tr("Choose a STEP (.step, .stp), IGES (.iges, .igs) or SAT (.sat) file.")
         )
     if core.file_kind(path) == "sat":
         return _read_sat(path, notes)
     if core.file_kind(path) == "iges" and not _iges_has_parts(path):
-        raise core.ExchangeError("The file holds no parts: it is empty, cut off or no IGES file.")
+        raise core.ExchangeError(tr("The file holds no parts: it is empty, cut off or no IGES file."))
     body_names = _body_names(path)
     doc, active = insert._temp_document()
     try:
@@ -87,8 +88,7 @@ def read_tree(path, notes=None):
         except Exception as exc:
             log("%s could not be read: %s" % (path, exc))
             raise core.ExchangeError(
-                "The file could not be read: it is damaged, cut off or no %s file."
-                % ("IGES" if core.file_kind(path) == "iges" else "STEP")
+                tr("The file could not be read: it is damaged, cut off or no {format} file.", format=("IGES" if core.file_kind(path) == "iges" else "STEP"))
             )
         doc.recompute()
         colours = {}
@@ -103,10 +103,10 @@ def read_tree(path, notes=None):
         nodes = [_walk(top, top, "", colours, notes, body_names) for top in tops]
         nodes = [n for n in nodes if n is not None]
         if not nodes:
-            raise core.ExchangeError("Nothing could be read from the file.")
+            raise core.ExchangeError(tr("Nothing could be read from the file."))
         if not any(_has_pieces(n) for n in nodes):
             raise core.ExchangeError(
-                "The file holds no solid or surface body (lines and points are not taken)."
+                tr("The file holds no solid or surface body (lines and points are not taken).")
             )
         return nodes
     finally:
@@ -133,7 +133,7 @@ def _read_sat(path, notes=None):
     try:
         pieces = [(shape, [], surface, "") for shape, surface in sat_shapes.read(path)]
     except sat_shapes.SatError as exc:
-        raise core.ExchangeError("The SAT file could not be read. %s" % _sentence(exc))
+        raise core.ExchangeError(tr("The SAT file could not be read. {error}", error=_sentence(exc)))
     if notes is not None:
         export_report.piece_notes(pieces, notes)
     return [core.node(core.base_name(path), core.PART, key="SAT", pieces=pieces)]
@@ -141,6 +141,10 @@ def _read_sat(path, notes=None):
 
 def _sentence(exc):
     text = str(exc).rstrip(".")
+    return pair(_as_sentence(english(text)), _as_sentence(shown(text)))
+
+
+def _as_sentence(text):
     return text[:1].upper() + text[1:] + "."
 
 
@@ -325,8 +329,10 @@ def inserted_from(doc, path):
 
 
 def _remember_file(comp, path):
+    # no-tr: begin (property descriptions stay English)
     bodies.add_prop(comp, "App::PropertyString", FILE_PROP, "Insert", "The file it came from")
     bodies.add_prop(comp, "App::PropertyString", STAMP_PROP, "Insert", "Its size and digest")
+    # no-tr: end
     setattr(comp, FILE_PROP, path)
     setattr(comp, STAMP_PROP, file_stamp(path))
 
@@ -381,12 +387,12 @@ def _import_file(
                 warn("insert: %s comes in as its own copy (%s)" % (core.base_name(path), exc))
     name = label or core.base_name(path)
     # (Cancel while the file is read and a new design is built. In an insert's undo step nobody else gets a turn.)
-    steps = export.Steps("Opening %s" % name, core.Stopped("Stopped: the file was not opened."))
+    steps = export.Steps(tr("Opening {name}", name=name), core.Stopped(tr("Stopped: the file was not opened.")))
     with steps if mode == core.OPEN else contextlib.nullcontext():
         if tree is not None:
             tops, made.notes = tree
         else:
-            export.Steps.step("reading the file")
+            export.Steps.step(tr("reading the file"))
             tops = read_tree(path, made.notes)
         _build(doc, tops, mode, name, parent, made)
     if finish:
@@ -519,7 +525,9 @@ def _hide(obj):
 def mark_step(tip, path):
     """The first step of an imported body is an Insert STEP step, and says which file it came from."""
     bodies.mark(tip, insert.TYPE_STEP)
+    # no-tr: begin (property descriptions stay English)
     bodies.add_prop(tip, "App::PropertyString", SOURCE, "Insert", "The file it came from")
+    # no-tr: end
     setattr(tip, SOURCE, path)
 
 

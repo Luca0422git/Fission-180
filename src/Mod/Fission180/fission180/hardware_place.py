@@ -36,13 +36,14 @@ import FreeCAD as App
 
 from . import bodies, hole
 from .hardware_core import HardwareError
+from .i18n import tr
 
 TOL = 1e-6
 PROBE = 0.05  # mm beside a rim where the material is looked for
 ROUND = ("Part::GeomCylinder", "Part::GeomCone")
 WAITING = (
-    "Click a hole (its rim, its wall or its countersink), a round edge, a shaft, a flat "
-    "face of the part or a sketch point (a nut or a washer: a screw)."
+    tr("Click a hole (its rim, its wall or its countersink), a round edge, a shaft, a flat "
+    "face of the part or a sketch point (a nut or a washer: a screw).")
 )
 SHANK_GAP = 0.02  # mm around a screw's shank the parts it holds are looked for from
 SKETCH = "Sketcher::SketchObject"
@@ -232,7 +233,7 @@ def _hole_place(shape, body, seed, ref, every=False):
     pieces = _stack(shape, origin, axis, True)
     mine = [p for p in pieces if p.face.isSame(seed)]
     if not mine:
-        raise HardwareError("That hole could not be read. Click its rim on a flat face.")
+        raise HardwareError(tr("That hole could not be read. Click its rim on a flat face."))
     chain, lo, hi = _chain(pieces, mine[0])
     ends = []
     for z, out in ((lo, axis * -1.0), (hi, axis)):
@@ -240,7 +241,7 @@ def _hole_place(shape, body, seed, ref, every=False):
         if not _inside(shape, point + out * PROBE):  # open: no material beyond it
             ends.append((abs((ref - origin).dot(axis) - z), z, out))
     if not ends:
-        raise HardwareError("That hole is closed at both ends: nothing can be put into it.")
+        raise HardwareError(tr("That hole is closed at both ends: nothing can be put into it."))
     ends.sort(key=lambda e: e[0])
     if every:
         found = []
@@ -272,7 +273,7 @@ def _opening(shape, body, chain, origin, axis, z_open, normal):
     order = [steps[k] for k in sorted(steps)]
     first = order[0]
     if first[0] > 1e-5:
-        raise HardwareError("That hole could not be read. Click its rim on a flat face.")
+        raise HardwareError(tr("That hole could not be read. Click its rim on a flat face."))
     top_diameter = 2.0 * first[2]
     place = {
         "center": centre,
@@ -329,7 +330,7 @@ def _shaft_place(shape, body, seed, ref):
     origin, axis = _axis_of(seed.Surface)
     piece = _Piece(seed, "", origin, axis)
     if not piece.ok or piece.cone:
-        raise HardwareError("Click a round edge, a hole or the side of a round shaft.")
+        raise HardwareError(tr("Click a round edge, a hole or the side of a round shaft."))
     radius = piece.r0
     ends = []
     for z, out in ((piece.z0, axis * -1.0), (piece.z1, axis)):
@@ -536,7 +537,7 @@ def _fastener_place(found, skip=(), point=None, stack="auto", lifted=0.0):
     step, options, body = found
     o = core.with_defaults(options)
     if o["kind"] not in core.SHANK_KINDS:
-        raise HardwareError("A nut or a washer goes onto a screw: click a screw.")
+        raise HardwareError(tr("A nut or a washer goes onto a screw: click a screw."))
     head, tip, length, radius = _screw_line(o, body)
     side = screw_side(found, point) if stack == "auto" else stack
     place = {
@@ -616,7 +617,7 @@ def _sketch_place(obj, sub):
     try:
         vertex = global_shape(obj).getElement(sub)
     except Exception:
-        raise HardwareError("That sketch point is gone. Click the point again.")
+        raise HardwareError(tr("That sketch point is gone. Click the point again."))
     if vertex is None or not hasattr(vertex, "Point"):
         raise HardwareError(WAITING)
     point = App.Vector(vertex.Point)
@@ -670,16 +671,16 @@ def spot(obj, sub, point=None, skip=(), stack="auto", lifted=None):
         return _fastener_place(found, skip, point, stack, by)
     body = bodies.body_of(obj)
     if body is None or obj.Shape.isNull() or not obj.Shape.Solids:
-        raise HardwareError("Click a hole, a round edge or a flat face of a solid body.")
+        raise HardwareError(tr("Click a hole, a round edge or a flat face of a solid body."))
     shape = global_shape(obj)
     try:
         element = shape.getElement(sub)
     except Exception:
-        raise HardwareError("That edge or face is gone. Click the part again.")
+        raise HardwareError(tr("That edge or face is gone. Click the part again."))
     if sub.startswith("Edge"):
         if _type(element, "Curve") != "Part::GeomCircle":
             raise HardwareError(
-                "That edge is not round. Click a hole, a round edge or a flat face."
+                tr("That edge is not round. Click a hole, a round edge or a flat face.")
             )
         ref = App.Vector(element.Curve.Center)
         walls = []
@@ -703,10 +704,10 @@ def spot(obj, sub, point=None, skip=(), stack="auto", lifted=None):
         if kind == "Part::GeomCylinder":
             return _shaft_place(shape, body, element, ref)
         raise HardwareError(
-            "That cone is not a hole's countersink. Click a hole, a round edge or a flat face."
+            tr("That cone is not a hole's countersink. Click a hole, a round edge or a flat face.")
         )
     if kind != "Part::GeomPlane":
-        raise HardwareError("That face is curved. Click a hole, a round edge or a flat face.")
+        raise HardwareError(tr("That face is curved. Click a hole, a round edge or a flat face."))
     if point is None:
         point = element.CenterOfMass
     point = hole.snap_to_face(element, point)

@@ -71,6 +71,7 @@ import math
 
 from . import blend, edge_faces, edge_kind, fillet_core, flat_faces
 from . import merge_faces
+from .i18n import tr
 
 TOL = 1e-6
 ANGLE_TOL = math.radians(0.05)
@@ -125,25 +126,25 @@ def _about(face, center, axis):
 
 
 SURFACE_WORDS = {
-    "Cylinder": "a cylinder",
-    "Cone": "a cone",
-    "Sphere": "a sphere",
-    "Toroid": "a torus",
-    "SurfaceOfRevolution": "a turned (revolved) surface",
-    "SurfaceOfExtrusion": "an extruded curve",
-    "OffsetSurface": "an offset surface",
+    "Cylinder": tr("a cylinder", about="a kind of face"),
+    "Cone": tr("a cone", about="a kind of face"),
+    "Sphere": tr("a sphere", about="a kind of face"),
+    "Toroid": tr("a torus", about="a kind of face"),
+    "SurfaceOfRevolution": tr("a turned (revolved) surface", about="a kind of face"),
+    "SurfaceOfExtrusion": tr("an extruded curve", about="a kind of face"),
+    "OffsetSurface": tr("an offset surface", about="a kind of face"),
 }
 CURVE_WORDS = {
-    "Ellipse": "an ellipse",
-    "Hyperbola": "a hyperbola",
-    "Parabola": "a parabola",
-    "OffsetCurve": "an offset curve",
+    "Ellipse": tr("it is an ellipse, not a straight line or a circle"),
+    "Hyperbola": tr("it is a hyperbola, not a straight line or a circle"),
+    "Parabola": tr("it is a parabola, not a straight line or a circle"),
+    "OffsetCurve": tr("it is an offset curve, not a straight line or a circle"),
 }
 
 
 def _surface_words(face):
     name = face.Surface.__class__.__name__
-    return SURFACE_WORDS.get(name, "a freeform (spline) surface")
+    return SURFACE_WORDS.get(name, tr("a freeform (spline) surface", about="a kind of face"))
 
 
 class Why(str):
@@ -168,11 +169,11 @@ class _Piece:
         self.edge = (edges if edges is not None else shape.Edges)[self.index - 1]
         self.ok = False
         self.frame = None
-        self.why = "it does not lie between two faces"
+        self.why = tr("it does not lie between two faces")
         self.faces = blend.faces_of(shape, self.edge)
         if len(self.faces) != 2:
             return
-        self.why = "its two faces meet smoothly there, with no corner to round"
+        self.why = tr("its two faces meet smoothly there, with no corner to round")
         self.frame = blend.frame(shape, self.edge, self.faces)
         if self.frame is None:
             return
@@ -186,30 +187,30 @@ class _Piece:
         if name == "Line":
             bent = [f for f in self.faces if not flat(f)]
             if bent:
-                self.why = "it is straight but runs along a curved face (%s)" % _surface_words(
+                self.why = tr("it is straight but runs along a curved face ({surface})", surface=_surface_words(
                     bent[0]
-                )
+                ))
                 return
             self.kind = "line"
             self.direction = _unit(self.end - self.start)
-            self.why = "it has no length"
+            self.why = tr("it has no length")
             if self.direction is None:
                 return
             self.length = (self.end - self.start).Length
         elif name == "Circle":
             self.center, self.axis = curve.Center, _unit(curve.Axis)
-            self.why = "it has no axis"
+            self.why = tr("it has no axis")
             if self.axis is None:
                 return
             off = [f for f in self.faces if not _about(f, self.center, self.axis)]
             if off:
                 if flat(off[0]) or _axis_of(off[0]) is not None:
                     self.why = (
-                        "it is a circle but a face along it is not turned round the circle's "
-                        "own axis"
+                        tr("it is a circle but a face along it is not turned round the circle's "
+                        "own axis")
                     )
                 else:
-                    self.why = "it is a circle but runs along %s" % _surface_words(off[0])
+                    self.why = tr("it is a circle but runs along {surface}", surface=_surface_words(off[0]))
                 return
             self.kind = "circle"
             self.angle = last - first
@@ -219,8 +220,8 @@ class _Piece:
             self.out_start = _unit(self.axis.cross(self.start - self.center)) * -1.0
             self.out_end = _unit(self.axis.cross(self.end - self.center))
         else:
-            self.why = "it is %s, not a straight line or a circle" % CURVE_WORDS.get(
-                name, "a freeform (spline) curve"
+            self.why = CURVE_WORDS.get(
+                name, tr("it is a freeform (spline) curve, not a straight line or a circle")
             )
             return
         if self.kind == "line":
@@ -1495,8 +1496,8 @@ def _end_words(shape, piece, point):
     words for the dialog."""
     for face in _end_faces(shape, point, piece.faces):
         if not flat(face):
-            return "it ends on a curved face (%s)" % _surface_words(face)
-    return "no face ends it across its end (the faces there run along it)"
+            return tr("it ends on a curved face ({surface})", surface=_surface_words(face))
+    return tr("no face ends it across its end (the faces there run along it)")
 
 
 def _within(point, planes, tol=1e-7):

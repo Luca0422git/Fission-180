@@ -25,6 +25,7 @@ Files written (all committed; re-run after editing the design):
   package/WindowsInstaller/icons/Fission180.ico      installer / uninstaller icon
   package/WindowsInstaller/graphics/fission180-header.bmp   (150 x 57, 24-bit)
   package/WindowsInstaller/graphics/fission180-banner.bmp   (164 x 314, 24-bit)
+  package/WindowsInstaller/graphics/fission180-banner-plain.bmp   (the same without English words)
   tools/fission180/android/app/android/res/mipmap-*/ic_launcher.png
                                                      the Quest app's icon (its Library tile),
                                                      one size per Android screen density
@@ -192,8 +193,8 @@ def render_nsis_header():
     return image
 
 
-def render_nsis_banner():
-    """164 x 314, the left side of the welcome and finish pages."""
+def render_nsis_banner(words=True):
+    """164 x 314, the left side of the welcome and finish pages. Without `words`: for every language but English."""
     w, h = 164, 314
     image = _gradient(w, h, DARK_BAND, DARK)
     draw = ImageDraw.Draw(image)
@@ -201,6 +202,8 @@ def render_nsis_banner():
     size = wordmark_size(w - 14, 26)
     width = font(FONT_BOLD, size).getlength(WORD + NUMBER)
     wordmark(draw, (w - width) / 2, 176 - size, size)
+    if not words:
+        return image
     f = font(FONT_REGULAR, 12)
     for i, line in enumerate(["Parametric CAD with", "the Fusion workflow"]):
         draw.text(((w - f.getlength(line)) / 2, 192 + 18 * i), line, font=f, fill=TEXT_SOFT)
@@ -274,8 +277,10 @@ def main(argv=None):
     header = os.path.join(nsis_graphics, "fission180-header.bmp")
     banner = os.path.join(nsis_graphics, "fission180-banner.bmp")
     write_bmp(render_nsis_header(), header)
+    plain = os.path.join(nsis_graphics, "fission180-banner-plain.bmp")
     write_bmp(render_nsis_banner(), banner)
-    written += [header, banner]
+    write_bmp(render_nsis_banner(words=False), plain)
+    written += [header, banner, plain]
     for density, size in ANDROID_LAUNCHER_SIZES.items():
         folder = os.path.join(android_res, "mipmap-%s" % density)
         os.makedirs(folder, exist_ok=True)

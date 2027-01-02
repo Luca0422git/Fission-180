@@ -131,6 +131,7 @@ class Step:
                 pass
 
     # -- the answer -----------------------------------------------------------------------
+    # no-tr: begin (why a recompute is needed: only counted and read by the tests)
     def settle(self, more=False):
         """True when the design is up to date without a recompute (see the module). `more`: the
         step goes on watching, from here on (a dialog's preview)."""
@@ -225,6 +226,7 @@ class Step:
                     return "%s is built from it" % user.Name
         return ""
 
+    # no-tr: end
     def _carried(self, copy, moved):
         """True for a linked copy whose original looks the same from the copied component."""
         from . import instances

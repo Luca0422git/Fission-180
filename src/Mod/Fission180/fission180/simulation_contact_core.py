@@ -8,6 +8,7 @@ themselves are simulation_motion_core.contact_cards; what is held against the re
 Units: mm, N, MPa."""
 
 import math
+from .i18n import tr
 
 # -- rounded edges -------------------------------------------------------------------------------------
 # A hook of 0.5 mm elements had two flat pieces round its catch's edge of radius 0.3: at the first touch the
@@ -17,17 +18,17 @@ MOST_BENDS = 6000.0  # their area / the size squared, all together: more takes h
 MOST_TURN = math.radians(181.0)  # round a cylinder: more is a pin or a hole
 NEAR = 0.1  # of the other part's size: so far past its way are edges still looked at
 BENDS = (
-    "The rounded edges that the parts run over have elements of %s mm, a third of their radius, so that the contact "
-    "goes smoothly over them. A Local Mesh Control on such a face sets another size."
+    tr("The rounded edges that the parts run over have elements of %s mm, a third of their radius, so that the contact "
+    "goes smoothly over them. A Local Mesh Control on such a face sets another size.")
 )
 COARSE_BENDS = (
-    "%s: the Local Mesh Control gives a rounded edge that another part can run over elements of %s mm. Above about "
-    "%s mm (a third of its radius) the solve can stop there. Leave that face out of the control, or make it smaller."
+    tr("%s: the Local Mesh Control gives a rounded edge that another part can run over elements of %s mm. Above about "
+    "%s mm (a third of its radius) the solve can stop there. Leave that face out of the control, or make it smaller.")
 )
 MANY_BENDS = (
-    "%s has rounded edges that another part can run over. Their elements should be about %s mm, and that is too "
+    tr("%s has rounded edges that another part can run over. Their elements should be about %s mm, and that is too "
     "many for one study. If the solve stops where the parts first touch, put a Local Mesh Control of that size on "
-    "the edges that really meet."
+    "the edges that really meet.")
 )
 
 
@@ -37,10 +38,10 @@ MANY_BENDS = (
 FITS = 1e-4  # mm: so much thicker than its hole is a round part that still fits
 COAXIAL = 0.1  # of the radius: so far apart may the two axes be
 PRESSED_IN = (
-    "%s is %s mm thicker than the hole in %s, and it is moved along it. The push while a round part is pressed in "
+    tr("%s is %s mm thicker than the hole in %s, and it is moved along it. The push while a round part is pressed in "
     "is not solved reliably yet. Draw it where it ends up, move it by 0 mm and set Friction to 0: the study "
     "then shows the pressure between the two and their stress. The push to move it is about the friction coefficient "
-    "x that pressure x the area where they touch."
+    "x that pressure x the area where they touch.")
 )
 
 
@@ -81,8 +82,12 @@ BEND_NODES = 40.0  # for every element of size x size on a rounded edge: the mes
 LONG = 300.0  # seconds that are worth a word
 ALIKE = (1500.0, 7500.0)  # half of what comes out for the smaller hook, and one and a half of the larger
 TAKES_LONG = (
-    "Parts that run over small rounded edges take long to solve: this study %s. Cancel keeps the moments it has "
-    "solved by then."
+    tr("Parts that run over small rounded edges take long to solve: this study can take hours. Cancel keeps the moments "
+    "it has solved by then.")
+)
+TAKES_HALF_AN_HOUR = (
+    tr("Parts that run over small rounded edges take long to solve: this study takes roughly half an hour to 2 hours. "
+    "Cancel keeps the moments it has solved by then.")
 )
 
 
@@ -91,8 +96,8 @@ def lasts(way, size, nodes):
     return ROUNDS * way / size * PER_NODE * nodes
 
 
-def lasts_text(seconds):
-    return "takes roughly half an hour to 2 hours" if ALIKE[0] <= seconds <= ALIKE[1] else "can take hours"
+def takes_long(seconds):
+    return TAKES_HALF_AN_HOUR if ALIKE[0] <= seconds <= ALIKE[1] else TAKES_LONG
 
 
 def coarse_bend(radius, size):
@@ -163,8 +168,8 @@ SLENDER = 10.0  # L / t, with t = 2 V / A: hooks have 28 and 39
 SANK_WAY = 0.01  # of the longest way: so far two parts may sink into each other without a word
 SANK_SIZE = 0.02  # or so much of their elements where they meet
 SANK = (
-    "The contact was made softer so that the solver gets through, and the parts sank into each other by up to "
-    "%s mm. Forces and stresses where they touch are less certain by that."
+    tr("The contact was made softer so that the solver gets through, and the parts sank into each other by up to "
+    "%s mm. Forces and stresses where they touch are less certain by that.")
 )
 
 

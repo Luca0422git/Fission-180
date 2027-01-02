@@ -10,6 +10,7 @@ from .ecad import board_ops, model, place, route_bundle
 from .electronics_pcb_draw import _shape_prims, title
 from .electronics_pcb_tools import BoardTool
 from .progress_window import ProgressWindow
+from .i18n import tfmt, tjoin, tr, trn
 
 
 class BundleTool(BoardTool):
@@ -22,9 +23,9 @@ class BundleTool(BoardTool):
     def __init__(self, editor, multiple=False):
         super().__init__(editor)
         self.multiple = multiple
-        self.name = "Route Multiple" if multiple else "Route Differential Pair"
-        self.first = ("Click the pads that the traces begin at, one after the other, then press Enter" if multiple
-                      else "Click a pad of a pair: its signals are named alike but for P and N, or + and -, at the end")
+        self.name = tr("Route Multiple") if multiple else tr("Route Differential Pair")
+        self.first = (tr("Click the pads that the traces begin at, one after the other, then press Enter") if multiple
+                      else tr("Click a pad of a pair: its signals are named alike but for P and N, or + and -, at the end"))
         self.hint = self.first
         self.keys = ("Backspace", "Enter", "Space", "Shift+Space", "Ctrl+Up", "Ctrl+Down")
         self.gathered = []  # [(footprint, pad)]
@@ -64,18 +65,18 @@ class BundleTool(BoardTool):
         fp, pad = self._pad_at(x, y)
         if self.multiple:
             if pad is None:
-                return editor.say("Click a pad, or an airwire near the pad it begins at.")
+                return editor.say(tr("Click a pad, or an airwire near the pad it begins at."))
             if any(one is pad for _f, one in self.gathered):
                 self.gathered = [pair for pair in self.gathered if pair[1] is not pad]
             elif not pad.net or any(one.net == pad.net for _f, one in self.gathered):
-                return editor.say("Each trace of the bundle is of a signal of its own." if pad.net else "This pad has no signal.")
+                return editor.say(tr("Each trace of the bundle is of a signal of its own.") if pad.net else tr("This pad has no signal."))
             else:
                 self.gathered.append((fp, pad))
             count = len(self.gathered)
-            self.say(self.first if not count else "%d pad%s: click more, or press Enter to draw the traces" % (count, "" if count == 1 else "s"))
+            self.say(self.first if not count else trn("{n} pad: click more, or press Enter to draw the traces", "{n} pads: click more, or press Enter to draw the traces", count))
             return self.update()
         if pad is None:
-            return editor.say("Click a pad of a differential pair.")
+            return editor.say(tr("Click a pad of a differential pair."))
         try:
             self.bundle = route_bundle.pair(editor.design, *map(round, place.pad_position(fp, pad)), editor.look.active, state=editor.live.state)
             self._sized()
@@ -126,7 +127,7 @@ class BundleTool(BoardTool):
 
     def _cross_over(self, x, y):
         """The pads there are the other way round: vias on the way, where there is room."""
-        wait = ProgressWindow("Looking for room for vias...", cancel="Stop", name="Fission180ElecCrossing", after_ms=400)
+        wait = ProgressWindow(tr("Looking for room for vias..."), cancel=tr("Stop"), name="Fission180ElecCrossing", after_ms=400)
 
         def stopped():
             wait.pump()
@@ -186,22 +187,23 @@ class BundleTool(BoardTool):
     def _say(self):
         bundle, made = self.bundle, self.bundle.proposal
         if bundle.swapped:
-            return self.say("%s   These pads are the other way round: a click crosses the two over vias on the way" % ", ".join(bundle.nets))
+            return self.say(tr("{nets}   These pads are the other way round: a click crosses the two over vias on the way", nets=", ".join(bundle.nets)))
         if not made.legal and bundle.done and not bundle.fixed and bundle.goal:
             via = bundle.done[-1].vias[0]
             if math.dist((via.x, via.y), bundle.goal[:2]) < 3_000_000:  # (the pointer is still at the vias)
-                return self.say("%s   On %s now. Click where the traces go on, Backspace: without these vias" % (
-                    ", ".join(bundle.nets), title(self.editor.design.board, bundle.layer)))
+                return self.say(tr("{nets}   On {layer} now. Click where the traces go on, Backspace: without these vias",
+                                   nets=", ".join(bundle.nets), layer=title(self.editor.design.board, bundle.layer)))
         if not made.legal:
-            return self.say("%s   %s" % (", ".join(bundle.nets), made.why))
-        self.say("%s   %s%s" % (", ".join(bundle.nets), self._long(), ".   Click to end it here" if made.reached else
-                                  ".   Click to fix the corners, Space: vias and the other side, Backspace: back, Enter: it ends at the last click"))
+            return self.say(tfmt("{nets}   {why}", nets=", ".join(bundle.nets), why=made.why))
+        self.say(tfmt("{nets}   {long}   {hint}", nets=", ".join(bundle.nets), long=self._long(), hint=tr("Click to end it here") if made.reached else
+                      tr("Click to fix the corners, Space: vias and the other side, Backspace: back, Enter: it ends at the last click")))
 
     def _long(self):
         long = self.bundle.lengths()
         if self.multiple:
-            return "up to %s long" % self.length(round(max(long.values())))
-        return "%s and %s long, skew %s" % (*[self.length(round(one)) for one in long.values()], self.length(round(self.bundle.skew)))
+            return tr("up to {length} long.", length=self.length(round(max(long.values()))))
+        first, second = [self.length(round(one)) for one in long.values()]
+        return tr("{first} and {second} long, skew {skew}.", first=first, second=second, skew=self.length(round(self.bundle.skew)))
 
     # -- the end
     def _done(self):
@@ -212,10 +214,11 @@ class BundleTool(BoardTool):
         if bundle.lead is not None or bundle.done:
             bundle.proposal = bundle.kept() or route_bundle.Proposal()
             long = bundle.lengths()
-            said = "%s: %s. " % (", ".join(bundle.nets), "; ".join(self.length(round(v)) for v in long.values()) + (
-                "" if self.multiple else " long, skew %s" % self.length(round(bundle.skew))))
+            nets, lengths = ", ".join(bundle.nets), "; ".join(self.length(round(v)) for v in long.values())
+            said = tfmt("{nets}: {lengths}.", nets=nets, lengths=lengths) if self.multiple else tr(
+                "{nets}: {lengths} long, skew {skew}.", nets=nets, lengths=lengths, skew=self.length(round(bundle.skew)))
             self.editor.edit(self.name, bundle.commit, ("board", "board_tracks", "board_vias", "board_zones"))
-        self.say((said if arrived else said and said + "Route Manual goes on from there. ") + self.first)
+        self.say(tjoin(" ", ([said] if said else []) + ([tr("Route Manual goes on from there.")] if said and not arrived else []) + [self.first]))
         self.editor.options_changed()
         self.update()
 
@@ -325,13 +328,13 @@ class BundleTool(BoardTool):
 
         editor, bundle = self.editor, self.bundle
         width, gap = (bundle.width, bundle.gap) if bundle else (self.how["width"], self.how["gap"])
-        rows = [Row("Signals", "info", ", ".join(bundle.nets) if bundle else ", ".join(pad.net for _f, pad in self.gathered) or "none yet"),
-                Row("Layer", "info", title(editor.design.board, bundle.layer if bundle else editor.look.active)),
-                Row("Width", "length", width, self._set("width"), hint="0: that of the net class"),
-                Row("Gap", "length", gap, self._set("gap"), hint="0: that of the net class")]
+        rows = [Row(tr("Signals"), "info", ", ".join(bundle.nets) if bundle else ", ".join(pad.net for _f, pad in self.gathered) or tr("none yet")),
+                Row(tr("Layer"), "info", title(editor.design.board, bundle.layer if bundle else editor.look.active)),
+                Row(tr("Width"), "length", width, self._set("width"), hint=tr("0: that of the net class")),
+                Row(tr("Gap", about="free room between traces"), "length", gap, self._set("gap"), hint=tr("0: that of the net class"))]
         if bundle and bundle.proposal.legal and bundle.proposal.lines:
-            rows += [Row("Length of %s" % net, "info", self.length(round(long))) for net, long in bundle.lengths().items()]
-            rows.append(Row("Skew", "info", self.length(round(bundle.skew)), hint="The longest less the shortest"))
+            rows += [Row(tr("Length of {net}", net=net), "info", self.length(round(long))) for net, long in bundle.lengths().items()]
+            rows.append(Row(tr("Skew"), "info", self.length(round(bundle.skew)), hint=tr("The longest less the shortest")))
         return rows
 
 

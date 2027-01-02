@@ -22,14 +22,15 @@ of the body (the ray test Fission 180's Accessibility Analysis uses too).
 """
 
 import math
+from .i18n import tfmt, tjoin, tr
 
 CHECKS = ("thickness", "variation", "draft", "knife", "undercut")
 CHECK_TITLES = {
-    "thickness": "Thickness",
-    "variation": "Thickness Variation",
-    "draft": "Draft",
-    "knife": "Knife Edges",
-    "undercut": "Undercuts",
+    "thickness": tr("Thickness"),
+    "variation": tr("Thickness Variation"),
+    "draft": tr("Draft"),
+    "knife": tr("Knife Edges"),
+    "undercut": tr("Undercuts"),
 }
 KNIFE_ANGLE = math.degrees(2.0 * math.atan(0.5))  # 53.13 degrees
 SQUARE = 89.5  # degrees of draft from which a face counts as square to the pull (a top)
@@ -62,7 +63,7 @@ def _dot(a, b):
 def _unit(a):
     n = math.sqrt(_dot(a, a))
     if n < EPS:
-        raise ValueError("zero vector")
+        raise ValueError("zero vector")  # no-tr
     return (a[0] / n, a[1] / n, a[2] / n)
 
 
@@ -187,17 +188,17 @@ def blended_many(points, samples, power=2.0):
 def describe(issue, value):
     """The text of one issue for the list."""
     if issue == "thin":
-        return "Too thin: %.2f mm" % value
+        return tr("Too thin: {thickness} mm", thickness="%.2f" % value)
     if issue == "thick":
-        return "Too thick: %.2f mm" % value
+        return tr("Too thick: {thickness} mm", thickness="%.2f" % value)
     if issue == "variation":
-        return "Thickness varies: %.2f mm" % value
+        return tr("Thickness varies: {thickness} mm", thickness="%.2f" % value)
     if issue == "draft":
-        return "Draft %.2f deg" % value
+        return tr("Draft {angle} deg", angle="%.2f" % value)
     if issue == "undercut":
-        return "Undercut"
+        return tr("Undercut")
     if issue == "knife":
-        return "Knife edge: %.1f deg" % value if value is not None else "Knife edge"
+        return tr("Knife edge: {angle} deg", angle="%.1f" % value) if value is not None else tr("Knife edge")
     return issue
 
 
@@ -246,9 +247,9 @@ def summary(results):
 def summary_text(results):
     counts = summary(results)
     if not any(counts.values()):
-        return "No issues: the design follows its plastic rule."
-    parts = ["%s %d" % (CHECK_TITLES[c], counts[c]) for c in CHECKS if counts[c]]
-    return "Issues: " + ", ".join(parts)
+        return tr("No issues: the design follows its plastic rule.")
+    parts = [tfmt("{check} {count}", check=CHECK_TITLES[c], count=counts[c]) for c in CHECKS if counts[c]]
+    return tr("Issues: {issues}", issues=tjoin(", ", parts))
 
 
 # -- ray casting --------------------------------------------------------------------------------

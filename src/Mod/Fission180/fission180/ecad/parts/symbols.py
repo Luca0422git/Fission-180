@@ -14,6 +14,7 @@ GRID = 1.27
 LINE = 0.254  # a body's outline
 THIN = 0.0  # the sheet's default
 
+# no-tr: begin (a symbol's own description and search words go into files; what a person reads of a part is in parts.py)
 MAKERS = {}  # {symbol name: function without arguments}
 
 
@@ -882,3 +883,4 @@ def _usb_c():
     s.at("Reference", -7.62, 13.97, "left")
     s.at("Value", 0, 13.97, "left")
     return s.finish(offset=1.016)
+# no-tr: end

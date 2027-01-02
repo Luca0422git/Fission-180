@@ -42,6 +42,7 @@ from . import log, sheetmetal_bend as sb
 from . import sheetmetal_bend_core as bend_core
 from . import sheetmetal_weld as weld
 from . import merge_faces
+from .i18n import tr
 
 V = App.Vector
 SHAPES = ("round", "square")
@@ -321,10 +322,10 @@ def corner_tools(solid, corner, thickness, k_factor):
         return []
     groups = weld._bends_near(solid, point, normal, 8.0 * thickness + 20.0)
     if len(groups) < 2:
-        raise ReliefError("the two bends of the corner were not found")
+        raise ReliefError(tr("the two bends of the corner were not found"))
     (ca, aa, fa), (cb, ab, fb) = groups[0], groups[1]
     if abs(aa.dot(ab)) > 1.0 - 1e-6:
-        raise ReliefError("the two bends nearest the corner are parallel")
+        raise ReliefError(tr("the two bends nearest the corner are parallel"))
     try:
         frames = [
             _Frame(ca, aa, weld._bend_frame(solid, ca, aa, fa, normal, point), thickness, k_factor),
@@ -375,7 +376,7 @@ def corner_tools(solid, corner, thickness, k_factor):
         size_for_place = size - 2.0 * bend_core.TANGENT_OVERRUN
     centre2d = fcore.relief_centre(placement, bend2d(fa_), bend2d(fb_), size_for_place)
     if centre2d is None:
-        raise ReliefError("the two bends do not cross on the flat")
+        raise ReliefError(tr("the two bends do not cross on the flat"))
     centre = origin + e1 * centre2d[0] + e2 * centre2d[1]
     # the square's sides run along bend a (as on the flat pattern)
     sq1, sq2 = fa_.a, fa_.e
@@ -462,10 +463,10 @@ def cut_corners(solid, corners, thickness, k_factor):
     try:
         out = solid.cut(tools)
     except Exception as exc:
-        raise ReliefError("the corner relief could not be cut (%s)" % exc)
+        raise ReliefError(tr("the corner relief could not be cut ({error})", error=str(exc)))
     kept = [s for s in out.Solids if s.Volume > 1e-3 * thickness**3]
     if len(kept) != 1:
-        raise ReliefError("the corner relief would split the part into %d pieces" % len(kept))
+        raise ReliefError(tr("the corner relief would split the part into {count} pieces", count=len(kept)))
     out = kept[0]
     try:
         out = merge_faces.refined(out)

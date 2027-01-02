@@ -8,12 +8,13 @@ from . import shapes
 from .shapes import Arc, Cubic, Line, arc_between
 from .text import Trouble
 from .values import number
+from ..i18n import tr
 
 FIT = 2e-6  # mm: how far the side of a curved stroke may lie beside the exact one
 SMOOTH = 1e-6  # radians: two pieces that run on without a corner
 TOLD = (
-    "What the ends and corners of a stroke() look like is not written down; they are made flat at the ends and sharp at"
-    " the corners."
+    tr("What the ends and corners of a stroke() look like is not written down; they are made flat at the ends and sharp at"
+    " the corners.")
 )
 
 
@@ -23,7 +24,7 @@ middle = shapes.rows  # the curves of the line itself, piece by piece: [[Line | 
 def way(curve, end):
     found = shapes.way(curve, end)
     if found is None:
-        raise Trouble("Two points of this stroke are in the same place.")
+        raise Trouble(tr("Two points of this stroke are in the same place."))
     return found
 
 
@@ -48,8 +49,8 @@ def sides(shape):
     first, last = rows[0][0].a, rows[-1][-1].b
     if math.dist(first, last) < 1e-7:
         raise Trouble(
-            "How a stroke() closes on itself is not written down: draw a closed line of some width as a shape minus the"
-            " same shape made smaller with offset()."
+            tr("How a stroke() closes on itself is not written down: draw a closed line of some width as a shape minus the"
+            " same shape made smaller with offset().")
         )
     joints = [_square(first, way(rows[0][0], 0), half)]
     for i, (row, after) in enumerate(zip(rows, rows[1:])):
@@ -73,11 +74,11 @@ def _corner(before, after, half, number_):
         return _square(p, u, half)
     if not (isinstance(before, Line) and isinstance(after, Line)):
         raise Trouble(
-            "What a stroke() looks like at a corner beside an arc or a spline is not written down (its piece %d): let"
-            " the pieces run on smoothly, or draw two strokes that overlap." % number_
+            tr("What a stroke() looks like at a corner beside an arc or a spline is not written down (its piece {number}): let"
+            " the pieces run on smoothly, or draw two strokes that overlap.", number="%d" % (number_),)
         )
     if abs(turn) > math.radians(179.9):
-        raise Trouble("This stroke turns back on itself at its piece %d." % number_)
+        raise Trouble(tr("This stroke turns back on itself at its piece {number}.", number="%d" % (number_),))
     far = half / (1.0 + math.cos(turn))
     nx, ny = (-u[1] - v[1]) * far, (u[0] + v[0]) * far
     return (p[0] - nx, p[1] - ny), (p[0] + nx, p[1] + ny)
@@ -89,11 +90,11 @@ def _beside(row, by, a, b):
     if isinstance(curve, Line):
         ux, uy = way(curve, 0)
         if ux * (b[0] - a[0]) + uy * (b[1] - a[1]) < 1e-7:
-            raise Trouble("This stroke is too wide for the short piece between two of its corners.")
+            raise Trouble(tr("This stroke is too wide for the short piece between two of its corners."))
         return [Line(a, b)]
     if isinstance(curve, Arc):
         if curve.r - math.copysign(by, by * curve.sweep) < 1e-6:
-            raise Trouble("This stroke is too wide for its arc: the radius has to be more than half the width.")
+            raise Trouble(tr("This stroke is too wide for its arc: the radius has to be more than half the width."))
         return [arc_between(curve.c, a, b, curve.sweep > 0)]
     out = [made for cubic in row for made in _along(cubic, by, 0.0, 1.0)]
     out[0], out[-1] = Cubic(a, *out[0].poles[1:]), Cubic(*out[-1].poles[:3], b)
@@ -107,7 +108,7 @@ def _along(cubic, by, t0, t1, deep=0):
         (x, y), (dx, dy) = cubic.at(t), _slope(cubic, t)
         size = math.hypot(dx, dy)
         if size < 1e-12 or 1.0 - by * _bend(cubic, t) < 1e-3:
-            raise Trouble("This stroke is too wide for the tightest bend of its spline.")
+            raise Trouble(tr("This stroke is too wide for the tightest bend of its spline."))
         return x - dy / size * by, y + dx / size * by
 
     def slope(t):
@@ -119,7 +120,7 @@ def _along(cubic, by, t0, t1, deep=0):
     if all(math.dist(made.at(k / 8.0), at(t0 + (t1 - t0) * k / 8.0)) < FIT for k in range(1, 8)):
         return [made]
     if deep > 12:
-        raise Trouble("The side of this stroke could not be worked out.")
+        raise Trouble(tr("The side of this stroke could not be worked out."))
     t = (t0 + t1) / 2.0
     return _along(cubic, by, t0, t, deep + 1) + _along(cubic, by, t, t1, deep + 1)
 

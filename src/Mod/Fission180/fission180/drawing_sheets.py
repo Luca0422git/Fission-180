@@ -18,6 +18,7 @@ import FreeCAD as App
 
 from . import drawing, drawing_settings
 from . import log, warn
+from .i18n import tr
 
 SHEET_TYPE = "DrawingSheet"
 
@@ -75,7 +76,7 @@ def sheet_name(page):
     if name:
         return name
     number, _count = sheet_number(page)
-    return "Sheet %d" % number
+    return "Sheet %d" % number  # no-tr
 
 
 def _save_order(main, pages):
@@ -100,9 +101,9 @@ def relabel(main):
 def _next_name(main):
     taken = {sheet_name(p) for p in sheets(main)}
     n = len(taken) + 1
-    while "Sheet %d" % n in taken:
+    while "Sheet %d" % n in taken:  # no-tr
         n += 1
-    return "Sheet %d" % n
+    return "Sheet %d" % n  # no-tr
 
 
 def add_sheet(page, index=None):
@@ -159,14 +160,13 @@ def set_sheet_settings(page, standard=None, sheet=None):
     the paper: returns the labels of those that are now (partly) off the sheet."""
     standard = standard or drawing.standard_of(page)
     if standard not in drawing.core.STANDARDS:
-        raise SheetError("Choose ASME or ISO.")
+        raise SheetError(tr("Choose ASME or ISO."))
     old_standard, old_sheet = drawing.standard_of(page), drawing.sheet_of(page)
     if not sheet:
         sheet = drawing.core.same_size_in(old_standard, old_sheet, standard)
     if sheet not in drawing.core.sheet_names(standard):
         raise SheetError(
-            "%s has no %s sheet: choose one of %s."
-            % (standard, sheet, ", ".join(drawing.core.sheet_names(standard)))
+            tr("{standard} has no {sheet} sheet: choose one of {sizes}.", standard=standard, sheet=sheet, sizes=", ".join(drawing.core.sheet_names(standard)))
         )
     if (standard, sheet) == (old_standard, old_sheet):
         return []
@@ -278,11 +278,11 @@ def _swap_projected(page):
 def rename_sheet(page, name):
     name = (name or "").strip()
     if not name:
-        raise SheetError("Give the sheet a name.")
+        raise SheetError(tr("Give the sheet a name."))
     main = main_page(page)
     for other in sheets(main):
         if not drawing.same(other, page) and sheet_name(other) == name:
-            raise SheetError("Another sheet of this drawing is called %s." % name)
+            raise SheetError(tr("Another sheet of this drawing is called {name}.", name=name))
     drawing._add(page, "App::PropertyString", "Fission180SheetName", name)
     if page is not main:
         page.Label = page_label(main, name)
@@ -331,8 +331,8 @@ def delete_sheet(page):
     order = sheets(main)
     if len(order) <= 1:
         raise SheetError(
-            "A drawing keeps at least one sheet: delete the whole drawing in the browser "
-            "(Drawings folder) instead."
+            tr("A drawing keeps at least one sheet: delete the whole drawing in the browser "
+            "(Drawings folder) instead.")
         )
     index = [i for i, p in enumerate(order) if drawing.same(p, page)][0]
     rest = [p for p in order if not drawing.same(p, page)]
@@ -387,7 +387,7 @@ def logo_from(path):
             reader.setScaledSize(full.scaled(LOGO_PIXELS, LOGO_PIXELS, QtCore.Qt.KeepAspectRatio))
         image = reader.read()
         if image.isNull():
-            raise ValueError("That file is not a picture that can be read: %s" % reader.errorString())
+            raise ValueError(tr("That file is not a picture that can be read: {reason}", reason=reader.errorString()))
         data = QtCore.QBuffer()
         data.open(QtCore.QIODevice.WriteOnly)
         image.save(data, "PNG")

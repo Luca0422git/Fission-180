@@ -17,10 +17,11 @@ sources when they change, and gives up or frees one curve at a time (sketch_surf
 import FreeCAD as App
 
 from . import log, warn
+from .i18n import tr
 
 KIND = "ProjectedCurves"  # (its Fission180Type: linked, purple, part of its sketch)
-LABEL = "Intersection Curves"
-GROUP = "Intersection Curve"
+LABEL = "Intersection Curves"  # no-tr
+GROUP = "Intersection Curve"  # no-tr
 PURPLE = (0.75, 0.52, 0.99)
 PARALLEL = 1e-6
 
@@ -101,7 +102,7 @@ def _element(obj, sub, owner=None):
         shape = global_shape(obj, sub.rsplit(".", 1)[-1])
     if shape is None:
         raise IntersectionError(
-            "%s of %s is not there any more: pick it again" % (sub.lstrip("?"), obj.Label)
+            tr("{element} of {body} is not there any more: pick it again", element=sub.lstrip("?"), body=obj.Label)
         )
     return shape
 
@@ -116,28 +117,28 @@ def _wall(edge, normal, reach):
 def check(first, second):
     """Refuse what cannot give a curve, in words. first, second: [(object, sub)]."""
     if not first:
-        raise IntersectionError("click the curve of a sketch first")
+        raise IntersectionError(tr("click the curve of a sketch first"))
     if not second:
-        raise IntersectionError("click a curve of another sketch, or a face, to intersect it with")
+        raise IntersectionError(tr("click a curve of another sketch, or a face, to intersect it with"))
     for obj, sub in first:
         if not is_sketch(obj) or not sub.lstrip("?").startswith("Edge"):
-            raise IntersectionError("the first set takes the curves of a sketch")
+            raise IntersectionError(tr("the first set takes the curves of a sketch"))
     ways = [(obj, normal_of(obj)) for obj, _sub in first]
     for obj, sub in second:
         if is_sketch(obj):
             for other, way in ways:
                 if other is obj:
                     raise IntersectionError(
-                        "both curves are in %s: the second must be in another sketch" % obj.Label
+                        tr("both curves are in {sketch}: the second must be in another sketch", sketch=obj.Label)
                     )
                 if way.cross(normal_of(obj)).Length < PARALLEL:
                     raise IntersectionError(
-                        "%s and %s face the same way, so their curves never cross in space: use a "
-                        "sketch on a plane at an angle to it" % (other.Label, obj.Label)
+                        tr("{sketch} and {other_sketch} face the same way, so their curves never cross in space: use a "
+                        "sketch on a plane at an angle to it", sketch=other.Label, other_sketch=obj.Label)
                     )
         elif not is_plane(obj) and not sub.lstrip("?").startswith("Face"):
             raise IntersectionError(
-                "the second set takes the curves of another sketch, faces or planes"
+                tr("the second set takes the curves of another sketch, faces or planes")
             )
 
 
@@ -168,7 +169,7 @@ def intersect(first, second, owner=None):
                 found += [e for e in cut.Edges if e.Length > 1e-6]
         out.append(_joined(found))
     if not any(out):
-        raise IntersectionError("they do not cross: no curve")
+        raise IntersectionError(tr("they do not cross: no curve"))
     return out
 
 
@@ -202,8 +203,8 @@ class IntersectionCurves:
 
     def setup(self, obj):
         for name, doc in (
-            ("First", "Sketch curves"),
-            ("Second", "Curves of another sketch, or faces, they are intersected with"),
+            ("First", "Sketch curves"),  # no-tr
+            ("Second", "Curves of another sketch, or faces, they are intersected with"),  # no-tr
         ):
             if name not in obj.PropertiesList:
                 obj.addProperty("App::PropertyLinkSubListGlobal", name, GROUP, doc)
@@ -319,6 +320,6 @@ def make(sketch, first, second, obj=None):
     if "Invalid" in obj.State or obj.Shape.isNull() or not obj.Shape.Edges:
         if new:
             doc.removeObject(obj.Name)
-        raise IntersectionError("they do not cross: no curve")
+        raise IntersectionError(tr("they do not cross: no curve"))
     log("Intersection Curve: %d curve(s) in %s" % (count, sketch.Label))
     return obj

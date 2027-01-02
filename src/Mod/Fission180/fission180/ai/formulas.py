@@ -22,6 +22,7 @@ that quietly stops following is what an agent cannot find out by itself.
 import re
 
 from .. import warn
+# no-tr: begin (an AI reads what follows, always in English)
 
 TOLERANCE = 1e-6
 

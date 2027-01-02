@@ -11,12 +11,13 @@ Units: mm, N, MPa, tonnes, seconds; shapes with a mass of 1 (as CalculiX writes 
 import math
 
 from . import simulation_core as core
+from .i18n import tjoin, tr
 
 fmt = core.fmt
 
 BY = (
-    ("loads", "The loads swing to and fro"),
-    ("holding", "What holds it shakes"),
+    ("loads", tr("The loads swing to and fro")),
+    ("holding", tr("What holds it shakes")),
 )
 REACH = 2.0  # modes are looked for up to this many times the frequency asked for
 NEAR = 0.2  # this close to a vibration (share) the damping decides
@@ -100,41 +101,42 @@ def curve_places(modes_hz, hz, damping):
 
 # -- the sentences ---------------------------------------------------------------------------------
 NOTHING_SHAKES = (
-    "Shake at a Frequency is on, but nothing pushes: add the load that swings, or let what holds the "
-    "part shake (Study Settings)."
+    tr("Shake at a Frequency is on, but nothing pushes: add the load that swings, or let what holds the "
+    "part shake (Study Settings).")
 )
 REST_OR_SWING = (
-    "With Compute Preloaded Modes the loads stand still on the part, so they cannot swing too: choose "
-    "What holds it shakes in Study Settings, or switch one of the two off."
+    tr("With Compute Preloaded Modes the loads stand still on the part, so they cannot swing too: choose "
+    "What holds it shakes in Study Settings, or switch one of the two off.")
 )
-GRAVITY_RESTS = "Gravity does not swing: it is left out of the shaking (add its stress yourself)."
+GRAVITY_RESTS = tr("Gravity does not swing: it is left out of the shaking (add its stress yourself).")
 RANGE_LEFT_OUT = (
-    "The frequency range is left out: the shaking needs every vibration up to twice its frequency."
+    tr("The frequency range is left out: the shaking needs every vibration up to twice its frequency.")
 )
-TURNING_LEFT_OUT = "%s does not swing: it is left out of the shaking."
+
+
+def turning_left_out(load):
+    return tr("{load} does not swing: it is left out of the shaking.", load=load)
+
+
 BUCKLED = (
-    "The model buckles under its loads, so it cannot swing about its place: how much it shakes was "
-    "not worked out."
-)
-TOO_FAST = (
-    "TAKE CARE: its vibrations were looked for only up to %s (the first %d). There can be others near "
-    "%s, and then it swings farther and is stressed more than shown here."
+    tr("The model buckles under its loads, so it cannot swing about its place: how much it shakes was "
+    "not worked out.")
 )
 FATIGUE = (
-    "A stress that comes back millions of times breaks a part far below its yield strength (fatigue): "
-    "keep the safety factor at 3 or more."
+    tr("A stress that comes back millions of times breaks a part far below its yield strength (fatigue): "
+    "keep the safety factor at 3 or more.")
 )
 LIMITS = (
-    "Steady shaking after the start has died away: small movements, the same damping for every "
+    tr("Steady shaking after the start has died away: small movements, the same damping for every "
     "vibration. Close to a vibration the damping you typed decides the size. Results are a guide, not "
-    "a guarantee."
+    "a guarantee.")
 )
 
 
 def label(number, hz):
     from . import simulation_studies_core as rules
 
-    return "Shaking at %s" % rules.hz_text(hz) if number else "The same at rest"
+    return tr("Shaking at {frequency}", frequency=rules.hz_text(hz)) if number else tr("The same at rest")
 
 
 def sentences(done, length="mm", per=1.0, stress="MPa", stress_per=1.0):
@@ -143,46 +145,52 @@ def sentences(done, length="mm", per=1.0, stress="MPa", stress_per=1.0):
     from . import simulation_studies_core as rules
 
     hz, most, rest = done["hz"], done["most"], done["rest"]
-    size = "%s %s" % (fmt(most * per, 3), length)
-    out = [
-        "At %s the part swings up to %s to each side%s."
-        % (
-            rules.hz_text(hz),
-            size,
-            (
-                ", %s times as far as under the same push at rest" % fmt(most / rest, 3)
-                if rest > 0
-                else ""
-            ),
-        )
-    ]
+    said = {"frequency": rules.hz_text(hz), "size": "%s %s" % (fmt(most * per, 3), length)}
+    if rest > 0:
+        said["times"] = fmt(most / rest, 3)
     if done.get("against_holding"):
-        out[0] = out[0][:-1] + " (against what holds it)."
+        first = (
+            tr("At {frequency} the part swings up to {size} to each side, {times} times as far as under the same push "
+            "at rest (against what holds it).", **said)
+            if rest > 0
+            else tr("At {frequency} the part swings up to {size} to each side (against what holds it).", **said)
+        )
+    elif rest > 0:
+        first = tr("At {frequency} the part swings up to {size} to each side, {times} times as far as under the same push "
+        "at rest.", **said)
+    else:
+        first = tr("At {frequency} the part swings up to {size} to each side.", **said)
+    out = [first]
     vm = done.get("stress")
     if vm:
-        text = "Its highest stress is %s %s" % (fmt(vm * stress_per, 3), stress)
-        if done.get("safety") is not None:
-            text += ", %s times below the %s strength" % (
-                fmt(done["safety"], 3),
-                "ultimate tensile" if done.get("breaks_first") else "yield",
-            )
-        out.append(text + ". " + FATIGUE)
+        said = {"stress": "%s %s" % (fmt(vm * stress_per, 3), stress)}
+        if done.get("safety") is None:
+            text = tr("Its highest stress is {stress}.", **said)
+        elif done.get("breaks_first"):
+            text = tr("Its highest stress is {stress}, {times} times below the ultimate tensile strength.",
+                      times=fmt(done["safety"], 3), **said)  # fmt: skip
+        else:
+            text = tr("Its highest stress is {stress}, {times} times below the yield strength.",
+                      times=fmt(done["safety"], 3), **said)  # fmt: skip
+        out.append(tjoin(" ", [text, FATIGUE]))
     short_of = done.get("looked_to")
     if short_of:
-        out.append(TOO_FAST % (rules.hz_text(short_of), done["modes"], rules.hz_text(hz)))
+        out.append(
+            tr("TAKE CARE: its vibrations were looked for only up to {highest} (the first {count}). There can be others near "
+            "{frequency}, and then it swings farther and is stressed more than shown here.",
+            highest=rules.hz_text(short_of), count=done["modes"], frequency=rules.hz_text(hz))
+        )
     near = done.get("nearest")
     if near:
         off = abs(near - hz) / near
         if off <= NEAR:
             out.append(
-                "TAKE CARE: it vibrates by itself at %s, so close that the damping (%s %%) decides how far it "
-                "swings. Move the two apart: stiffen the part, or change the speed."
-                % (rules.hz_text(near), fmt(100.0 * done["damping"]))
+                tr("TAKE CARE: it vibrates by itself at {frequency}, so close that the damping ({damping} %) decides how far it "
+                "swings. Move the two apart: stiffen the part, or change the speed.", frequency=rules.hz_text(near), damping=fmt(100.0 * done["damping"]))
             )
         elif not short_of:
             out.append(
-                "The nearest vibration of its own is at %s, %s %% away."
-                % (rules.hz_text(near), fmt(100.0 * off, 2))
+                tr("The nearest vibration of its own is at {frequency}, {percent} % away.", frequency=rules.hz_text(near), percent=fmt(100.0 * off, 2))
             )
     return out
 
@@ -201,7 +209,7 @@ def state(done):
 def short(done, length="mm", per=1.0):
     from . import simulation_studies_core as rules
 
-    return "Swings %s %s at %s" % (fmt(done["most"] * per, 3), length, rules.hz_text(done["hz"]))
+    return tr("Swings {size} at {frequency}", size="%s %s" % (fmt(done["most"] * per, 3), length), frequency=rules.hz_text(done["hz"]))
 
 
 def setting_rows(opts):
@@ -209,12 +217,12 @@ def setting_rows(opts):
     from . import simulation_studies_core as rules
 
     rows = [
-        ("Shaking at", rules.hz_text(opts["shake_hz"])),
-        ("Damping", "%s %%" % fmt(opts["damping"])),
-        ("What shakes", dict(BY)[opts["shake_by"]]),
+        (tr("Shaking at"), rules.hz_text(opts["shake_hz"])),
+        (tr("Damping"), "%s %%" % fmt(opts["damping"])),
+        (tr("What shakes"), dict(BY)[opts["shake_by"]]),
     ]
     if opts["shake_by"] == "holding":
         rows.append(
-            ("How hard", "%s g along %s" % (fmt(opts["shake_g"]), list(opts["shake_direction"])))
+            (tr("How hard"), tr("{acceleration} g along {direction}", acceleration=fmt(opts["shake_g"]), direction=list(opts["shake_direction"])))
         )
     return rows

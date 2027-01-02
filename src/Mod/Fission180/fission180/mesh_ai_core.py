@@ -11,6 +11,7 @@ import math
 
 from . import mesh_convert_core as convert
 from . import mesh_core as core
+# no-tr: begin (an AI reads what follows, always in English)
 
 # -- how long things take ------------------------------------------------------------------------
 # Seconds per thousand triangles in the build sandbox (4 CPUs shared by ten builders, wave 8;

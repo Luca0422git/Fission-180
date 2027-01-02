@@ -8,13 +8,14 @@ or FreeCAD's), a corner selected then is taken. Clicked again while it runs, it 
 (the corner picked is not lost), as Move/Copy and Fillet."""
 
 from . import sketch_move_ui
+from .i18n import tr
 
 
 class SketchChamferCommand(sketch_move_ui.SketchMoveCommand):
-    title = "Chamfer"
+    title = tr("Chamfer")
     tip = (
-        "Cut a corner off with a straight line: pick the Chamfer Type, click the corner (or its "
-        "two lines), then drag the arrows or type the values; OK"
+        tr("Cut a corner off with a straight line: pick the Chamfer Type, click the corner (or its "
+        "two lines), then drag the arrows or type the values; OK")
     )
     icon = "sk_chamfer"
 

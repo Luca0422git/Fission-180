@@ -1,0 +1,4828 @@
+# Fission 180 in Indonesian (Bahasa Indonesia): files.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/clipboard_ui.py
+msgid "A mesh body is not pasted into another design: export it there, then Insert Mesh here."
+msgstr "Bodi mesh tidak dapat ditempel ke desain lain: ekspor di sana, lalu gunakan Sisipkan Mesh di sini."
+
+#: fission180/clipboard_ui.py
+msgid "Copy the selected component or body (Ctrl+C); paste it with Ctrl+V"
+msgstr "Salin komponen atau bodi yang dipilih (Ctrl+C); tempelkan dengan Ctrl+V"
+
+#: fission180/clipboard_ui.py
+msgid "Could not paste: {error}"
+msgstr "Tidak dapat menempel: {error}"
+
+#: fission180/clipboard_ui.py
+msgid "Cut moves solid bodies and components, not mesh bodies."
+msgstr "Potong memindahkan bodi solid dan komponen, bukan bodi mesh."
+
+#: fission180/clipboard_ui.py
+msgid "Cut moves things inside one design. To bring {names} here, press Ctrl+C in {design}, then paste."
+msgstr "Potong memindahkan objek di dalam satu desain. Untuk membawa {names} ke sini, tekan Ctrl+C di {design}, lalu tempelkan."
+
+#: fission180/clipboard_ui.py
+msgid "Cut the selected component or body (Ctrl+X); Paste then moves it into another component"
+msgstr "Potong komponen atau bodi yang dipilih (Ctrl+X); Tempel lalu memindahkannya ke komponen lain"
+
+#: fission180/clipboard_ui.py
+msgid "Cut: {names}. Right-click the component it goes into, then Paste."
+msgstr "Dipotong: {names}. Klik kanan komponen tujuannya, lalu Tempel."
+
+#: fission180/clipboard_ui.py
+msgid "Nothing to paste: select a component or a body and press Ctrl+C first."
+msgstr "Tidak ada yang dapat ditempel: pilih komponen atau bodi dan tekan Ctrl+C dahulu."
+
+#: fission180/clipboard_ui.py
+msgid "Nothing to paste: the design it was copied in is closed. Open it, copy again, then paste here."
+msgstr "Tidak ada yang dapat ditempel: desain asal salinannya sudah ditutup. Buka desain itu, salin lagi, lalu tempelkan di sini."
+
+#: fission180/clipboard_ui.py
+msgid "Paste the copied component as a linked instance (editing one changes both), or a copy of the copied body (Ctrl+V). Copied in another open design: an independent copy with its features"
+msgstr "Tempelkan komponen yang disalin sebagai instans tertaut (mengedit yang satu mengubah keduanya), atau salinan bodi yang disalin (Ctrl+V). Jika disalin di desain lain yang terbuka: salinan mandiri beserta fiturnya"
+
+#: fission180/clipboard_ui.py
+msgid "Paste the copied component as an independent copy with its own features"
+msgstr "Tempelkan komponen yang disalin sebagai salinan mandiri dengan fiturnya sendiri"
+
+#: fission180/clipboard_ui.py
+msgid "Pasted from {design}: {names}, an independent copy with its own features."
+msgstr "Ditempel dari {design}: {names}, salinan mandiri dengan fiturnya sendiri."
+
+#: fission180/clipboard_ui.py
+msgid "Pasting"
+msgstr "Menempelkan"
+
+#: fission180/clipboard_ui.py
+msgid "Select a component or a body to copy (click it, or its browser row)."
+msgstr "Pilih komponen atau bodi yang akan disalin (klik di tampilan, atau klik barisnya di penjelajah)."
+
+#: fission180/clipboard_ui.py
+msgid "Select a component or a body to cut (click it, or its browser row)."
+msgstr "Pilih komponen atau bodi yang akan dipotong (klik di tampilan, atau klik barisnya di penjelajah)."
+
+#: fission180/clipboard_ui.py
+msgid "Switched off, because both sides are in one component now: {joints}."
+msgstr "Dinonaktifkan, karena kedua sisinya kini berada dalam satu komponen: {joints}."
+
+#: fission180/clipboard_ui.py
+msgid "That mesh body has changed since it was copied: copy it again."
+msgstr "Bodi mesh itu telah berubah sejak disalin: salin lagi."
+
+#: fission180/clipboard_ui.py
+msgid "{copy} is not the same as {part}: look at {names} and {count} more before you go on. Undo takes the copy away again."
+msgstr "{copy} tidak sama dengan {part}: periksa {names} dan {count} lainnya sebelum melanjutkan. Urungkan akan membuang salinan itu."
+
+#: fission180/clipboard_ui.py
+msgid "{copy} is not the same as {part}: look at {names} before you go on. Undo takes the copy away again."
+msgstr "{copy} tidak sama dengan {part}: periksa {names} sebelum melanjutkan. Urungkan akan membuang salinan itu."
+
+#: fission180/clipboard_ui.py
+msgid "{names} is in the design's top level already."
+msgstr "{names} sudah ada di tingkat teratas desain."
+
+#: fission180/clipboard_ui.py
+msgid "{names} is in {component} already."
+msgstr "{names} sudah ada di {component}."
+
+#: fission180/clipboard_ui.py
+msgid "{names} moved to the design's top level."
+msgstr "{names} dipindahkan ke tingkat teratas desain."
+
+#: fission180/clipboard_ui.py
+msgid "{names} moved to {component}."
+msgstr "{names} dipindahkan ke {component}."
+
+#: fission180/data_panel_core.py
+#: fission180/data_panel_ui.py
+msgid "(conflict)"
+msgstr "(konflik)"
+
+#: fission180/data_panel_core.py
+#: fission180/versions.py
+msgid "A folder called {name} is already in {folder}."
+msgstr "Folder bernama {name} sudah ada di {folder}."
+
+#: fission180/data_panel_core.py
+msgid "A name cannot hold < > : \" / \\ | ? * or end with a dot."
+msgstr "Nama tidak boleh mengandung < > : \" / \\ | ? * atau diakhiri titik."
+
+#: fission180/data_panel_core.py
+msgid "in the top folder"
+msgstr "di folder teratas"
+
+#: fission180/data_panel_core.py
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+msgid "in {folder}"
+msgstr "di {folder}"
+
+#: fission180/data_panel_core.py
+#: fission180/hardware_catalog.py
+#: fission180/home_core.py
+msgid "just now"
+msgstr "baru saja"
+
+#: fission180/data_panel_core.py
+#: fission180/versions.py
+msgid "Last saved"
+msgstr "Terakhir disimpan"
+
+#: fission180/data_panel_core.py
+msgid "Nothing called \"{query}\" in this place."
+msgstr "Tidak ada yang bernama \"{query}\" di lokasi ini."
+
+#: fission180/data_panel_core.py
+#: fission180/qt_words.py
+#: fission180/versions_ui.py
+msgctxt "of a file, in bytes"
+msgid "Size"
+msgstr "Ukuran"
+
+#: fission180/data_panel_core.py
+msgid "STEP / IGES file"
+msgstr "Berkas STEP / IGES"
+
+#: fission180/data_panel_core.py
+msgid "Type a name."
+msgstr "Ketik nama."
+
+#: fission180/data_panel_core.py
+msgid "Windows keeps the name {name} for itself. Choose another name."
+msgstr "Windows mencadangkan nama {name} untuk dirinya sendiri. Pilih nama lain."
+
+#: fission180/data_panel_core.py
+#: fission180/home_core.py
+msgid "yesterday"
+msgstr "kemarin"
+
+#: fission180/data_panel_core.py
+msgid "{count} found for \"{query}\""
+msgstr "{count} ditemukan untuk \"{query}\""
+
+#: fission180/data_panel_core.py
+msgid "{count} found for \"{query}\" (the first ones)"
+msgstr "{count} ditemukan untuk \"{query}\" (yang pertama saja)"
+
+#: fission180/data_panel_core.py
+#: fission180/home_core.py
+msgid "{hours} h ago"
+msgstr "{hours} jam yang lalu"
+
+#: fission180/data_panel_core.py
+#: fission180/home_core.py
+msgid "{minutes} min ago"
+msgstr "{minutes} menit yang lalu"
+
+#: fission180/data_panel_core.py
+msgid "{name} cannot go into itself."
+msgstr "{name} tidak dapat dimasukkan ke dalam dirinya sendiri."
+
+#: fission180/data_panel_core.py
+msgid "{name} is in that folder already."
+msgstr "{name} sudah ada di folder itu."
+
+#: fission180/data_panel_core.py
+msgid "{name} is there already. Choose another name."
+msgstr "{name} sudah ada di sana. Pilih nama lain."
+
+#: fission180/data_panel_core.py
+#: fission180/hardware_catalog.py
+#: fission180/home_core.py
+msgid "{n} day ago"
+msgid_plural "{n} days ago"
+msgstr[0] "{n} hari yang lalu"
+
+#: fission180/data_panel_core.py
+msgid "{n} design"
+msgid_plural "{n} designs"
+msgstr[0] "{n} desain"
+
+#: fission180/data_panel_core.py
+msgid "{n} folder"
+msgid_plural "{n} folders"
+msgstr[0] "{n} folder"
+
+#: fission180/data_panel_core.py
+msgid "{size}, last saved {time}"
+msgstr "{size}, terakhir disimpan {time}"
+
+#: fission180/data_panel_core.py
+msgid "{size}, last saved {time}, {n} version"
+msgid_plural "{size}, last saved {time}, {n} versions"
+msgstr[0] "{size}, terakhir disimpan {time}, {n} versi"
+
+#: fission180/data_panel_ui.py
+msgid "(offline)"
+msgstr "(offline)"
+
+#: fission180/data_panel_ui.py
+msgid "A design called {name} is there already. Choose another name."
+msgstr "Desain bernama {name} sudah ada di sana. Pilih nama lain."
+
+#: fission180/data_panel_ui.py
+msgid "An uploaded STEP, IGES or Partdown file keeps its name here."
+msgstr "Berkas STEP, IGES, atau Partdown yang diunggah mempertahankan namanya di sini."
+
+#: fission180/data_panel_ui.py
+msgid "Choose the project folder (your NAS folder)"
+msgstr "Pilih folder proyek (folder NAS Anda)"
+
+#: fission180/data_panel_ui.py
+msgid "Close the design before renaming it."
+msgstr "Tutup desain sebelum mengganti namanya."
+
+#: fission180/data_panel_ui.py
+msgid "Close the details"
+msgstr "Tutup detail"
+
+#: fission180/data_panel_ui.py
+msgid "Close {designs} first: it uses {name}."
+msgstr "Tutup {designs} dahulu: {name} digunakan di dalamnya."
+
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+msgid "Compare with {name}"
+msgstr "Bandingkan dengan {name}"
+
+#: fission180/data_panel_ui.py
+msgid "Copy a design or a STEP / IGES file into this folder (or drop files on the panel)"
+msgstr "Salin desain atau berkas STEP / IGES ke folder ini (atau jatuhkan berkas pada panel)"
+
+#: fission180/data_panel_ui.py
+msgid "Copy..."
+msgstr "Salin..."
+
+#: fission180/data_panel_ui.py
+#: fission180/versions_ui.py
+msgid "Could not move: {error}"
+msgstr "Tidak dapat memindahkan: {error}"
+
+#: fission180/data_panel_ui.py
+msgid "Could not rename: {error}"
+msgstr "Nama tidak dapat diganti: {error}"
+
+#: fission180/data_panel_ui.py
+msgid "Designs and STEP / IGES files (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS);;Partdown designs (*.zip *.asm *.part *.asm.txt *.part.txt)"
+msgstr "Desain dan berkas STEP / IGES (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS);;Desain Partdown (*.zip *.asm *.part *.asm.txt *.part.txt)"
+
+#: fission180/data_panel_ui.py
+msgid "Find designs and folders by name, in every folder of this place"
+msgstr "Temukan desain dan folder menurut nama, di setiap folder lokasi ini"
+
+#: fission180/data_panel_ui.py
+#: fission180/electronics_fab_ui.py
+#: fission180/locations_core.py
+#: fission180/locations_ui.py
+msgid "Folder"
+msgstr "Folder"
+
+#: fission180/data_panel_ui.py
+msgid "Folder, in {folder}"
+msgstr "Folder, di {folder}"
+
+#: fission180/data_panel_ui.py
+msgctxt "how files are shown"
+msgid "Grid"
+msgstr "Kisi"
+
+#: fission180/data_panel_ui.py
+#: fission180/my_library_ui.py
+msgid "Insert"
+msgstr "Sisipkan"
+
+#: fission180/data_panel_ui.py
+msgid "Insert a Copy into Current Design"
+msgstr "Sisipkan Salinan ke Desain Saat Ini"
+
+#: fission180/data_panel_ui.py
+msgid "Insert into Current Design"
+msgstr "Sisipkan ke Desain Saat Ini"
+
+#: fission180/data_panel_ui.py
+msgid "Insert into Current Design (linked)"
+msgstr "Sisipkan ke Desain Saat Ini (tertaut)"
+
+#: fission180/data_panel_ui.py
+msgid "Insert into the open design (or drag the card into its 3D view: a copy goes in)"
+msgstr "Sisipkan ke desain yang terbuka (atau seret kartu ke tampilan 3D-nya: yang masuk berupa salinan)"
+
+#: fission180/data_panel_ui.py
+msgid "It inserts no other design"
+msgstr "Tidak menyisipkan desain lain"
+
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+msgid "Keep This One"
+msgstr "Pertahankan yang Ini"
+
+#: fission180/data_panel_ui.py
+msgctxt "how files are shown"
+msgid "List"
+msgstr "Daftar"
+
+#: fission180/data_panel_ui.py
+msgid "List view / grid view"
+msgstr "Tampilan daftar / tampilan kisi"
+
+#: fission180/data_panel_ui.py
+msgid "Looking for {folder}..."
+msgstr "Mencari {folder}..."
+
+#: fission180/data_panel_ui.py
+msgid "Milestones"
+msgstr "Tonggak"
+
+#: fission180/data_panel_ui.py
+msgid "Move it to the trash folder (after a question)"
+msgstr "Pindahkan ke folder sampah (setelah konfirmasi)"
+
+#: fission180/data_panel_ui.py
+msgid "Move..."
+msgstr "Pindahkan..."
+
+#: fission180/data_panel_ui.py
+#: fission180/electronics_sch_panels.py
+#: fission180/my_library_core.py
+#: fission180/my_library_ui.py
+msgid "My Library"
+msgstr "Pustaka Saya"
+
+#: fission180/data_panel_ui.py
+#: fission180/qt_words.py
+#: fission180/versions_ui.py
+msgid "New Folder"
+msgstr "Folder Baru"
+
+#: fission180/data_panel_ui.py
+msgid "New Folder in the folder shown; type its name"
+msgstr "Folder Baru di folder yang ditampilkan; ketik namanya"
+
+#: fission180/data_panel_ui.py
+msgid "New Project"
+msgstr "Proyek Baru"
+
+#: fission180/data_panel_ui.py
+msgid "New Project: a new project (a folder at the top of this place); type its name"
+msgstr "Proyek Baru: proyek baru (folder di tingkat teratas lokasi ini); ketik namanya"
+
+#: fission180/data_panel_ui.py
+msgid "No design of this place inserts it"
+msgstr "Tidak ada desain di lokasi ini yang menyisipkannya"
+
+#: fission180/data_panel_ui.py
+msgid "No versions saved yet"
+msgstr "Belum ada versi yang disimpan"
+
+#: fission180/data_panel_ui.py
+#: fission180/versions.py
+#: fission180/versions_ui.py
+msgid "Project"
+msgstr "Proyek"
+
+#: fission180/data_panel_ui.py
+msgid "Project folder (where your designs live)"
+msgstr "Folder proyek (tempat desain Anda disimpan)"
+
+#: fission180/data_panel_ui.py
+msgid "Project, in {folder}"
+msgstr "Proyek, di {folder}"
+
+#: fission180/data_panel_ui.py
+#: fission180/versions_ui.py
+msgid "Promote"
+msgstr "Promosikan"
+
+#: fission180/data_panel_ui.py
+msgid "Refresh"
+msgstr "Segarkan"
+
+#: fission180/data_panel_ui.py
+msgid "Search this place"
+msgstr "Cari di lokasi ini"
+
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+#: fission180/render_panels.py
+msgid "Show in Folder"
+msgstr "Tampilkan di Folder"
+
+#: fission180/data_panel_ui.py
+msgid "Sort the designs (folders stay first)"
+msgstr "Urutkan desain (folder tetap di awal)"
+
+#: fission180/data_panel_ui.py
+#: fission180/versions_ui.py
+msgid "The design could not be inserted: {error}"
+msgstr "Desain tidak dapat disisipkan: {error}"
+
+#: fission180/data_panel_ui.py
+msgid "The file could not be uploaded: {error}"
+msgstr "Berkas tidak dapat diunggah: {error}"
+
+#: fission180/data_panel_ui.py
+msgid "The files could not be inserted: {error}"
+msgstr "Berkas tidak dapat disisipkan: {error}"
+
+#: fission180/data_panel_ui.py
+#: fission180/versions_ui.py
+msgid "The folder could not be made: {error}"
+msgstr "Folder tidak dapat dibuat: {error}"
+
+#: fission180/data_panel_ui.py
+msgid "The folder could not be read: {error}"
+msgstr "Folder tidak dapat dibaca: {error}"
+
+#: fission180/data_panel_ui.py
+msgid "The project could not be made: {error}"
+msgstr "Proyek tidak dapat dibuat: {error}"
+
+#: fission180/data_panel_ui.py
+msgid "The project folder {folder} is not there. Choose one with the ... button."
+msgstr "Folder proyek {folder} tidak ada. Pilih folder dengan tombol \"...\"."
+
+#: fission180/data_panel_ui.py
+msgid "This place is offline: {folder} is not reachable now (is the cloud app running, the NAS on?)."
+msgstr "Lokasi ini offline: {folder} tidak dapat dijangkau saat ini (apakah aplikasi cloud berjalan, apakah NAS menyala?)."
+
+#: fission180/data_panel_ui.py
+#: fission180/surface_ui.py
+msgid "Up"
+msgstr "Ke Atas"
+
+#: fission180/data_panel_ui.py
+msgid "Up one folder (Backspace)"
+msgstr "Naik satu folder (Backspace)"
+
+#: fission180/data_panel_ui.py
+#: fission180/layout_ui.py
+#: fission180/ribbon_config.py
+msgid "Upload"
+msgstr "Unggah"
+
+#: fission180/data_panel_ui.py
+msgid "Upload takes designs (.FCStd), STEP (.step, .stp) or IGES (.iges, .igs) files and Partdown designs (a folder, .zip, .asm or .part)."
+msgstr "Unggah menerima desain (.FCStd), berkas STEP (.step, .stp) atau IGES (.iges, .igs), dan desain Partdown (folder, .zip, .asm, atau .part)."
+
+#: fission180/data_panel_ui.py
+msgid "Upload..."
+msgstr "Unggah..."
+
+#: fission180/data_panel_ui.py
+msgid "Used In"
+msgstr "Digunakan di"
+
+#: fission180/data_panel_ui.py
+msgid "Uses"
+msgstr "Menggunakan"
+
+#: fission180/data_panel_ui.py
+msgid "Uses ({count})"
+msgstr "Menggunakan ({count})"
+
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Version History"
+msgstr "Riwayat Versi"
+
+#: fission180/data_panel_ui.py
+msgid "Versions"
+msgstr "Versi"
+
+#: fission180/data_panel_ui.py
+msgid "Which place to show: this computer, a cloud or a NAS"
+msgstr "Lokasi yang ditampilkan: komputer ini, cloud, atau NAS"
+
+#: fission180/data_panel_ui.py
+msgid "{file} is in the project: double-click it to open it."
+msgstr "{file} ada di dalam proyek: klik ganda untuk membukanya."
+
+#: fission180/design_insert.py
+msgid "A body"
+msgstr "Sebuah bodi"
+
+#: fission180/design_insert.py
+#: fission180/versions_ui.py
+msgid "A design cannot be inserted into itself."
+msgstr "Desain tidak dapat disisipkan ke dalam dirinya sendiri."
+
+#: fission180/design_insert.py
+msgid "Brought up to date with the saved design: {names} (changed since this design was saved)."
+msgid_plural "Brought up to date with the saved designs: {names} (changed since this design was saved)."
+msgstr[0] "Diperbarui sesuai desain tersimpan: {names} (berubah sejak desain ini disimpan)."
+
+#: fission180/design_insert.py
+msgid "Found in another folder and connected again: {names}."
+msgstr "Ditemukan di folder lain dan ditautkan lagi: {names}."
+
+#: fission180/design_insert.py
+msgid "Shown as last saved in its own design: {names} (this design still held another shape of it)."
+msgid_plural "Shown as last saved in their own designs: {names} (this design still held another shape of them)."
+msgstr[0] "Ditampilkan seperti terakhir disimpan dalam desainnya sendiri: {names} (desain ini masih menyimpan bentuk yang berbeda)."
+
+#: fission180/design_insert.py
+msgid "Some bodies of {component} are not found in its design {file}: Get Latest first."
+msgstr "Beberapa bodi {component} tidak ditemukan dalam desainnya {file}: gunakan Ambil Versi Terbaru dahulu."
+
+#: fission180/design_insert.py
+msgid "That configuration of {design} has no bodies to insert."
+msgstr "Konfigurasi {design} itu tidak memiliki bodi untuk disisipkan."
+
+#: fission180/design_insert.py
+msgid "The design {design} is only partly open: open it, then Break Link."
+msgstr "Desain {design} hanya terbuka sebagian: buka dahulu, lalu Putuskan Tautan."
+
+#: fission180/design_insert.py
+msgid "{body} could not be copied from {design}."
+msgstr "{body} tidak dapat disalin dari {design}."
+
+#: fission180/design_insert.py
+msgid "{body} of {design} is not found: Get Latest first."
+msgstr "{body} dari {design} tidak ditemukan: gunakan Ambil Versi Terbaru dahulu."
+
+#: fission180/design_insert.py
+msgid "{component} has no body left, so there is nothing to save. Press Ctrl+Z to bring one back, or choose Discard Changes."
+msgstr "{component} tidak lagi memiliki bodi, jadi tidak ada yang dapat disimpan. Tekan Ctrl+Z untuk mengembalikannya, atau pilih Buang Perubahan."
+
+#: fission180/design_insert.py
+msgid "{component} is being edited in place: Finish Edit In Place first."
+msgstr "{component} sedang diedit di tempat: gunakan Selesai Edit di Tempat dahulu."
+
+#: fission180/design_insert.py
+msgid "{component} is edited in place: Finish Edit In Place first."
+msgstr "{component} sedang diedit di tempat: gunakan Selesai Edit di Tempat dahulu."
+
+#: fission180/design_insert.py
+msgid "{component} is linked to the design {file}: right-click {component} > Edit In Place (or open that design) to change it, or Break Link to make it part of this design."
+msgstr "{component} tertaut ke desain {file}: klik kanan {component} > Edit di Tempat (atau buka desain itu) untuk mengubahnya, atau Putuskan Tautan untuk menjadikannya bagian dari desain ini."
+
+#: fission180/design_insert.py
+msgid "{component} is not edited in place."
+msgstr "{component} tidak sedang diedit di tempat."
+
+#: fission180/design_insert.py
+msgid "{component} is not linked to another design."
+msgstr "{component} tidak tertaut ke desain lain."
+
+#: fission180/design_insert.py
+msgid "{design} could not be written whole: it was left as it was."
+msgstr "{design} tidak dapat ditulis secara utuh: berkasnya dibiarkan seperti semula."
+
+#: fission180/design_insert.py
+msgid "{design} has no bodies to insert."
+msgstr "{design} tidak memiliki bodi untuk disisipkan."
+
+#: fission180/design_insert.py
+msgid "{design} has no such configuration any more: right-click its component > Switch Configuration and pick another one."
+msgstr "{design} tidak lagi memiliki konfigurasi itu: klik kanan komponennya > Ganti Konfigurasi dan pilih yang lain."
+
+#: fission180/design_insert.py
+msgid "{design} is built with this design (it, or a design inserted in it, uses {this_design}), so it cannot be inserted here."
+msgstr "{design} dibuat dengan desain ini (desain itu, atau desain yang disisipkan di dalamnya, menggunakan {this_design}), jadi tidak dapat disisipkan di sini."
+
+#: fission180/design_insert.py
+msgid "{design} is not found ({file}): put it back in the project folder, or Break Link (the part stays as it is, without its features)."
+msgstr "{design} tidak ditemukan ({file}): kembalikan ke folder proyek, atau gunakan Putuskan Tautan (part tetap seperti semula, tanpa fiturnya)."
+
+#: fission180/design_insert.py
+msgid "{design} is not found: put it back in the project folder first."
+msgstr "{design} tidak ditemukan: kembalikan ke folder proyek dahulu."
+
+#: fission180/design_insert.py
+msgid "{design} is open with changes not saved: save it first (Get Latest takes the saved design)."
+msgstr "{design} terbuka dengan perubahan yang belum disimpan: simpan dahulu (Ambil Versi Terbaru mengambil desain tersimpan)."
+
+#: fission180/design_insert.py
+msgid "{design} is open with changes not saved: save it first (its saved configurations are inserted)."
+msgstr "{design} terbuka dengan perubahan yang belum disimpan: simpan dahulu (yang disisipkan adalah konfigurasi tersimpannya)."
+
+#: fission180/design_insert.py
+msgid "{design} is open with changes not saved: save it first."
+msgstr "{design} terbuka dengan perubahan yang belum disimpan: simpan dahulu."
+
+#: fission180/design_insert.py
+msgid "{design} was not saved whole: it was put back as it was."
+msgstr "{design} tidak tersimpan secara utuh: berkasnya dikembalikan seperti semula."
+
+#: fission180/design_insert.py
+msgid "{file} is read-only, so changes could not be saved to it."
+msgstr "{file} hanya baca, jadi perubahan tidak dapat disimpan ke dalamnya."
+
+#: fission180/design_paste.py
+msgid "That is in this design already."
+msgstr "Itu sudah ada dalam desain ini."
+
+#: fission180/design_paste.py
+msgid "The mirror plane of {part} is gone: it cannot be copied."
+msgstr "Bidang cermin {part} sudah tidak ada: tidak dapat disalin."
+
+#: fission180/design_paste.py
+msgid "The original of {name} was deleted: it cannot be copied."
+msgstr "Objek asli dari {name} telah dihapus: tidak dapat disalin."
+
+#: fission180/design_paste.py
+msgid "The parameter {name} could not be copied."
+msgstr "Parameter {name} tidak dapat disalin."
+
+#: fission180/design_save.py
+msgid "a part of it cannot be read"
+msgstr "sebagian isinya tidak dapat dibaca"
+
+#: fission180/design_save.py
+msgid "a part of it is missing: it was cut off, or it is no design"
+msgstr "sebagian isinya hilang: berkas terpotong, atau bukan desain"
+
+#: fission180/design_save.py
+msgid "another save is still running"
+msgstr "penyimpanan lain masih berlangsung"
+
+#: fission180/design_save.py
+msgid "Fission 180 may not write there, or another program holds the file"
+msgstr "Fission 180 tidak diizinkan menulis di sana, atau program lain sedang memakai berkasnya"
+
+#: fission180/design_save.py
+msgid "it could not be read ({error})"
+msgstr "tidak dapat dibaca ({error})"
+
+#: fission180/design_save.py
+msgid "it could not be written whole: the disk is full, or the drive went away"
+msgstr "tidak dapat ditulis secara utuh: disk penuh, atau drive terputus"
+
+#: fission180/design_save.py
+msgid "it is empty (0 bytes)"
+msgstr "kosong (0 byte)"
+
+#: fission180/design_save.py
+msgid "it is not there any more"
+msgstr "sudah tidak ada di sana"
+
+#: fission180/design_save.py
+msgid "it was stopped"
+msgstr "dihentikan"
+
+#: fission180/design_save.py
+msgid "only a part of this design was read (for another design that uses it): open it from its file first"
+msgstr "hanya sebagian desain ini yang dibaca (untuk desain lain yang menggunakannya): buka dari berkasnya dahulu"
+
+#: fission180/design_save.py
+msgid "that place can only be read, not written to"
+msgstr "lokasi itu hanya dapat dibaca, tidak dapat ditulisi"
+
+#: fission180/design_save.py
+msgid "the design has no file yet"
+msgstr "desain belum memiliki berkas"
+
+#: fission180/design_save.py
+msgid "the disk is full"
+msgstr "disk penuh"
+
+#: fission180/design_save.py
+msgid "the drive stopped answering (is the NAS or network still there?)"
+msgstr "drive berhenti merespons (apakah NAS atau jaringan masih terhubung?)"
+
+#: fission180/design_save.py
+msgid "the file is marked as read-only"
+msgstr "berkas ditandai hanya baca"
+
+#: fission180/design_save.py
+msgid "the folder is not there"
+msgstr "folder tidak ada di sana"
+
+#: fission180/design_save.py
+msgid "the folder is not there ({folder})"
+msgstr "folder tidak ada di sana ({folder})"
+
+#: fission180/design_save.py
+msgid "the name is too long"
+msgstr "namanya terlalu panjang"
+
+#: fission180/design_save.py
+msgid "{count} of its shapes are missing"
+msgstr "{count} bentuknya hilang"
+
+#: fission180/design_sync.py
+msgid "its steps could not all be copied"
+msgstr "tidak semua langkahnya dapat disalin"
+
+#: fission180/design_sync.py
+msgid "{bodies} did not come out the same there"
+msgstr "hasil {bodies} tidak sama di sana"
+
+#: fission180/design_units.py
+msgid "Type a number, a parameter or a formula"
+msgstr "Ketik angka, parameter, atau rumus"
+
+#: fission180/design_units.py
+msgid "Type a value (deg), a parameter or a formula"
+msgstr "Ketik nilai (deg), parameter, atau rumus"
+
+#: fission180/design_units.py
+msgid "Type a value ({unit}), a parameter or a formula"
+msgstr "Ketik nilai ({unit}), parameter, atau rumus"
+
+#: fission180/exchange.py
+msgid "Drawing the sheets, which follow the design, for the file..."
+msgstr "Menggambar lembar yang mengikuti desain untuk berkas..."
+
+#: fission180/exchange.py
+#: fission180/export.py
+msgid "Exporting {file}"
+msgstr "Mengekspor {file}"
+
+#: fission180/exchange.py
+msgid "Not a CAD type: {kind}"
+msgstr "Bukan jenis CAD: {kind}"
+
+#: fission180/exchange.py
+#: fission180/export_ui.py
+msgid "Pick the component to export."
+msgstr "Pilih komponen yang akan diekspor."
+
+#: fission180/exchange.py
+msgid "Stopped: its drawings were not drawn to the end, so nothing was written."
+msgstr "Dihentikan: gambar tekniknya tidak digambar sampai selesai, jadi tidak ada yang ditulis."
+
+#: fission180/exchange.py
+msgid "The design could not be exported: {error}."
+msgstr "Desain tidak dapat diekspor: {error}."
+
+#: fission180/exchange.py
+msgid "The file could not be written: {file}"
+msgstr "Berkas tidak dapat ditulis: {file}"
+
+#: fission180/exchange.py
+msgid "the names of the bodies"
+msgstr "nama bodi"
+
+#: fission180/exchange.py
+msgid "There is no solid body to export (hidden bodies are left out)."
+msgstr "Tidak ada bodi solid untuk diekspor (bodi tersembunyi tidak disertakan)."
+
+#: fission180/exchange.py
+#: fission180/export.py
+msgid "writing the file"
+msgstr "menulis berkas"
+
+#: fission180/exchange.py
+msgid "{sketch} has no curves to save (construction lines are left out)."
+msgstr "{sketch} tidak memiliki kurva untuk disimpan (garis konstruksi tidak disertakan)."
+
+#: fission180/exchange_core.py
+msgid "DWG is a drawing: use INSERT > Insert DXF, which takes DWG files too, in a new design."
+msgstr "DWG adalah gambar teknik: gunakan SISIPKAN > Sisipkan DXF, yang juga menerima berkas DWG, dalam desain baru."
+
+#: fission180/exchange_core.py
+msgid "DWG is AutoCAD's own format: a free program has to write it, and none is installed (the ODA File Converter, LibreDWG or QCAD). Get a DWG Converter helps you to one, or export DXF: AutoCAD and every other CAD program open DXF too."
+msgstr "DWG adalah format milik AutoCAD: perlu program gratis untuk menulisnya, dan belum ada yang terinstal (ODA File Converter, LibreDWG, atau QCAD). Dapatkan Konverter DWG membantu Anda memperolehnya, atau ekspor DXF: AutoCAD dan semua program CAD lain juga dapat membuka DXF."
+
+#: fission180/exchange_core.py
+msgid "F3D is Fusion's own archive; export the design from Fusion as STEP."
+msgstr "F3D adalah arsip milik Fusion; ekspor desain dari Fusion sebagai STEP."
+
+#: fission180/exchange_core.py
+msgid "Fission 180 opens designs (.FCStd), STEP (.step, .stp), IGES (.iges, .igs), SAT (.sat) and mesh (.stl, .obj, .3mf, .ply, .fbx, .usdz, .usda) files and KiCad projects (.kicad_pro), not {ending}."
+msgstr "Fission 180 membuka berkas desain (.FCStd), STEP (.step, .stp), IGES (.iges, .igs), SAT (.sat), dan mesh (.stl, .obj, .3mf, .ply, .fbx, .usdz, .usda) serta proyek KiCad (.kicad_pro), bukan {ending}."
+
+#: fission180/exchange_core.py
+msgid "Fission 180 opens designs (.FCStd), STEP (.step, .stp), IGES (.iges, .igs), SAT (.sat) and mesh (.stl, .obj, .3mf, .ply, .fbx, .usdz, .usda) files and KiCad projects (.kicad_pro)."
+msgstr "Fission 180 membuka berkas desain (.FCStd), STEP (.step, .stp), IGES (.iges, .igs), SAT (.sat), dan mesh (.stl, .obj, .3mf, .ply, .fbx, .usdz, .usda) serta proyek KiCad (.kicad_pro)."
+
+#: fission180/exchange_core.py
+msgid "SAB is the binary form of SAT (ACIS), which is not published. Save the part as STEP in the other program."
+msgstr "SAB adalah bentuk biner dari SAT (ACIS), yang formatnya tidak dipublikasikan. Simpan part sebagai STEP di program lain itu."
+
+#: fission180/exchange_core.py
+msgid "SMT is Autodesk's own format; save the part as STEP in the other program."
+msgstr "SMT adalah format milik Autodesk; simpan part sebagai STEP di program lain itu."
+
+#: fission180/exchange_core.py
+msgid "Unknown type: {type}"
+msgstr "Jenis tidak dikenal: {type}"
+
+#: fission180/exchange_core.py
+msgid "{n} copy"
+msgid_plural "{n} copies"
+msgstr[0] "{n} salinan"
+
+#: fission180/exchange_ui.py
+msgid "A body or component as 3MF, STL or OBJ"
+msgstr "Bodi atau komponen sebagai 3MF, STL, atau OBJ"
+
+#: fission180/exchange_ui.py
+msgid "Bring a component inserted from another design up to date with that design's saved file"
+msgstr "Perbarui komponen yang disisipkan dari desain lain sesuai berkas tersimpan desain itu"
+
+#: fission180/exchange_ui.py
+msgid "Designs, CAD and mesh files (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat *.SAT *.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc *.USDC *.usd *.USD *.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd *.part *.asm *.part.txt *.asm.txt *.zip);;Designs (*.FCStd *.fcstd);;STEP files (*.step *.stp *.STEP *.STP);;IGES files (*.iges *.igs *.IGES *.IGS);;SAT files (*.sat *.SAT);;Mesh files (*.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc *.USDC *.usd *.USD);;KiCad and EAGLE designs (*.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd);;Partdown designs (*.part *.asm *.part.txt *.asm.txt *.zip);;All files (*)"
+msgstr "Berkas desain, CAD, dan mesh (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat *.SAT *.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc *.USDC *.usd *.USD *.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd *.part *.asm *.part.txt *.asm.txt *.zip);;Desain (*.FCStd *.fcstd);;Berkas STEP (*.step *.stp *.STEP *.STP);;Berkas IGES (*.iges *.igs *.IGES *.IGS);;Berkas SAT (*.sat *.SAT);;Berkas mesh (*.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc *.USDC *.usd *.USD);;Desain KiCad dan EAGLE (*.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd);;Desain Partdown (*.part *.asm *.part.txt *.asm.txt *.zip);;Semua berkas (*)"
+
+#: fission180/exchange_ui.py
+msgid "Inserted {n} file ({again} of them again: occurrences of parts already here). Place them with the arrows (or type the values), then OK."
+msgid_plural "Inserted {n} files ({again} of them again: occurrences of parts already here). Place them with the arrows (or type the values), then OK."
+msgstr[0] "{n} berkas disisipkan ({again} di antaranya disisipkan lagi: instans dari part yang sudah ada di sini). Tempatkan dengan panah (atau ketik nilainya), lalu OK."
+
+#: fission180/exchange_ui.py
+msgid "Inserted {n} file. Place it with the arrows (or type the values), then OK."
+msgid_plural "Inserted {n} files. Place them with the arrows (or type the values), then OK."
+msgstr[0] "{n} berkas disisipkan. Tempatkan dengan panah (atau ketik nilainya), lalu OK."
+
+#: fission180/exchange_ui.py
+msgid "Inserted {what}. Place it with the arrows (or type the values), then OK."
+msgstr "{what} disisipkan. Tempatkan dengan panah (atau ketik nilainya), lalu OK."
+
+#: fission180/exchange_ui.py
+msgid "Inserting"
+msgstr "Menyisipkan"
+
+#: fission180/exchange_ui.py
+msgid "Inserting {file}"
+msgstr "Menyisipkan {file}"
+
+#: fission180/exchange_ui.py
+msgid "Inserting {n} file"
+msgid_plural "Inserting {n} files"
+msgstr[0] "Menyisipkan {n} berkas"
+
+#: fission180/exchange_ui.py
+msgid "Make an inserted design independent: its features are copied in"
+msgstr "Jadikan desain yang disisipkan mandiri: fiturnya disalin ke sini"
+
+#: fission180/exchange_ui.py
+msgid "making the parts"
+msgstr "membuat part"
+
+#: fission180/exchange_ui.py
+msgid "Not inserted: {files} ({why})."
+msgstr "Tidak disisipkan: {files} ({why})."
+
+#: fission180/exchange_ui.py
+#: fission180/step_import.py
+msgid "Nothing could be read from the file."
+msgstr "Tidak ada yang dapat dibaca dari berkas."
+
+#: fission180/exchange_ui.py
+msgid "Open a design, a STEP / IGES / SAT file as a new design with its components, an STL / OBJ / 3MF / PLY / FBX / USD file as a new design with a mesh body, a KiCad or EAGLE design, or a Partdown design (.zip, .asm, .part) with its timeline"
+msgstr "Buka desain, berkas STEP / IGES / SAT sebagai desain baru beserta komponennya, berkas STL / OBJ / 3MF / PLY / FBX / USD sebagai desain baru dengan bodi mesh, desain KiCad atau EAGLE, atau desain Partdown (.zip, .asm, .part) beserta linimasanya"
+
+#: fission180/exchange_ui.py
+msgid "Opened {file}: a mesh body of {count} triangles ({unit})"
+msgstr "{file} dibuka: bodi mesh dengan {count} segitiga ({unit})"
+
+#: fission180/exchange_ui.py
+msgid "Opened {what}"
+msgstr "{what} dibuka"
+
+#: fission180/exchange_ui.py
+msgid "reading {file}"
+msgstr "membaca {file}"
+
+#: fission180/exchange_ui.py
+msgid "Saved {name} as {file}"
+msgstr "{name} disimpan sebagai {file}"
+
+#: fission180/exchange_ui.py
+msgid "Select a body or a component first, then Save As Mesh."
+msgstr "Pilih bodi atau komponen dahulu, lalu Simpan sebagai Mesh."
+
+#: fission180/exchange_ui.py
+msgid "Select a component inserted from another design first."
+msgstr "Pilih komponen yang disisipkan dari desain lain dahulu."
+
+#: fission180/exchange_ui.py
+msgid "Select a sketch (or a flat face) first, then Save As DXF."
+msgstr "Pilih sketsa (atau muka datar) dahulu, lalu Simpan sebagai DXF."
+
+#: fission180/exchange_ui.py
+msgid "Stopped: nothing was inserted."
+msgstr "Dihentikan: tidak ada yang disisipkan."
+
+#: fission180/exchange_ui.py
+msgid "The DXF could not be saved: {error}"
+msgstr "DXF tidak dapat disimpan: {error}"
+
+#: fission180/exchange_ui.py
+#: fission180/versions_ui.py
+msgid "The file could not be opened: {error}"
+msgstr "Berkas tidak dapat dibuka: {error}"
+
+#: fission180/exchange_ui.py
+#: fission180/insert.py
+#: fission180/step_import.py
+msgid "The file was not found: {file}"
+msgstr "Berkas tidak ditemukan: {file}"
+
+#: fission180/exchange_ui.py
+msgid "The link could not be broken: {error}"
+msgstr "Tautan tidak dapat diputuskan: {error}"
+
+#: fission180/exchange_ui.py
+msgid "The sketch's curves as a DXF file (for laser and plasma cutting)"
+msgstr "Kurva sketsa sebagai berkas DXF (untuk pemotongan laser dan plasma)"
+
+#: fission180/exchange_ui.py
+msgid "{component} could not be brought up to date: {error}"
+msgstr "{component} tidak dapat diperbarui: {error}"
+
+#: fission180/exchange_ui.py
+msgid "{component} is now part of this design as it stands. Its own design was not found, so it has no features: put that file back and press Ctrl+Z to link it again."
+msgstr "{component} sekarang menjadi bagian dari desain ini sebagaimana adanya. Desain asalnya tidak ditemukan, jadi tidak ada fiturnya: kembalikan berkas itu dan tekan Ctrl+Z untuk menautkannya lagi."
+
+#: fission180/exchange_ui.py
+msgid "{component} is now part of this design: its features can be edited here."
+msgstr "{component} sekarang menjadi bagian dari desain ini: fiturnya dapat diedit di sini."
+
+#: fission180/exchange_ui.py
+msgid "{component} is up to date with its design now."
+msgstr "{component} sekarang sudah sesuai dengan desain asalnya."
+
+#: fission180/exchange_ui.py
+msgid "{component} was up to date already."
+msgstr "{component} memang sudah terkini."
+
+#: fission180/exchange_ui.py
+msgid "{design} is not found ({file}): put it back in the project folder, or Break Link."
+msgstr "{design} tidak ditemukan ({file}): kembalikan ke folder proyek, atau Putuskan Tautan."
+
+#: fission180/exchange_ui.py
+msgid "{file} could not be opened: {error}"
+msgstr "{file} tidak dapat dibuka: {error}"
+
+#: fission180/exchange_ui.py
+msgid "{file}: another occurrence ({component})"
+msgstr "{file}: satu instans lagi ({component})"
+
+#: fission180/export.py
+msgid "a picture of the design as it was on screen"
+msgstr "gambar desain sebagaimana tampak di layar"
+
+#: fission180/export.py
+msgid "all bodies as one triangle mesh (3MF, with the bodies' names); for slicers"
+msgstr "semua bodi sebagai satu mesh segitiga (3MF, dengan nama bodi); untuk slicer"
+
+#: fission180/export.py
+msgid "all bodies as one triangle mesh (OBJ, named groups); for mesh and 3D tools"
+msgstr "semua bodi sebagai satu mesh segitiga (OBJ, grup bernama); untuk alat mesh dan 3D"
+
+#: fission180/export.py
+msgid "all bodies as one triangle mesh (STL); for slicers and mesh tools"
+msgstr "semua bodi sebagai satu mesh segitiga (STL); untuk slicer dan alat mesh"
+
+#: fission180/export.py
+msgid "Bodies: (none)"
+msgstr "Bodi: (tidak ada)"
+
+#: fission180/export.py
+msgid "Bodies: {bodies}"
+msgstr "Bodi: {bodies}"
+
+#: fission180/export.py
+msgid "Choose the slicer program first (its .exe or app)."
+msgstr "Pilih program slicer dahulu (berkas .exe atau app-nya)."
+
+#: fission180/export.py
+#: fission180/mesh_core.py
+msgctxt "how fine a mesh is: own numbers"
+msgid "Custom"
+msgstr "Kustom"
+
+#: fission180/export.py
+msgid "Custom refinement needs a surface and a normal deviation."
+msgstr "Penghalusan kustom memerlukan deviasi permukaan dan deviasi normal."
+
+#: fission180/export.py
+msgid "Every file here is an open format you can use in any other program:"
+msgstr "Setiap berkas di sini berformat terbuka yang dapat digunakan di program lain mana pun:"
+
+#: fission180/export.py
+msgid "Export of {design} (Fission 180)"
+msgstr "Ekspor {design} (Fission 180)"
+
+#: fission180/export.py
+#: fission180/export_ui.py
+msgid "Exporting everything"
+msgstr "Mengekspor semua"
+
+#: fission180/export.py
+#: fission180/lattice.py
+#: fission180/mesh_core.py
+#: fission180/simulation_dialogs.py
+msgid "High"
+msgstr "Tinggi"
+
+#: fission180/export.py
+msgid "in its middle"
+msgstr "di tengahnya"
+
+#: fission180/export.py
+#: fission180/lattice.py
+#: fission180/mesh_core.py
+#: fission180/simulation_dialogs.py
+msgid "Low"
+msgstr "Rendah"
+
+#: fission180/export.py
+#: fission180/lattice.py
+#: fission180/mesh_core.py
+#: fission180/shape_study_core.py
+msgid "Medium"
+msgstr "Sedang"
+
+#: fission180/export.py
+msgid "Meshes use the Medium refinement ({deviation} mm surface deviation, {angle} degrees)."
+msgstr "Mesh menggunakan penghalusan Sedang (deviasi permukaan {deviation} mm, {angle} derajat)."
+
+#: fission180/export.py
+msgid "near its back"
+msgstr "di dekat sisi belakangnya"
+
+#: fission180/export.py
+msgid "near its bottom"
+msgstr "di dekat sisi bawahnya"
+
+#: fission180/export.py
+msgid "near its front"
+msgstr "di dekat sisi depannya"
+
+#: fission180/export.py
+msgid "near its left side"
+msgstr "di dekat sisi kirinya"
+
+#: fission180/export.py
+msgid "near its right side"
+msgstr "di dekat sisi kanannya"
+
+#: fission180/export.py
+msgid "near its top"
+msgstr "di dekat sisi atasnya"
+
+#: fission180/export.py
+msgid "Nothing solid to export: the body is empty."
+msgstr "Tidak ada solid untuk diekspor: bodi kosong."
+
+#: fission180/export.py
+msgid "One File"
+msgstr "Satu Berkas"
+
+#: fission180/export.py
+msgid "One File Per Body"
+msgstr "Satu Berkas per Bodi"
+
+#: fission180/export.py
+msgid "Pick at least one body to export."
+msgstr "Pilih sedikitnya satu bodi untuk diekspor."
+
+#: fission180/export.py
+msgid "Surface and normal deviation must be more than 0."
+msgstr "Deviasi permukaan dan deviasi normal harus lebih dari 0."
+
+#: fission180/export.py
+msgid "That folder cannot be written to: choose another place."
+msgstr "Folder itu tidak dapat ditulisi: pilih tempat lain."
+
+#: fission180/export.py
+msgid "That is a very big mesh; a lower refinement prints just as well."
+msgstr "Mesh itu sangat besar; penghalusan yang lebih rendah memberi hasil cetak yang sama baiknya."
+
+#: fission180/export.py
+msgid "The disk is full: free some space, or export to another place, and try again. Nothing was saved."
+msgstr "Disk penuh: kosongkan sebagian ruang, atau ekspor ke tempat lain, lalu coba lagi. Tidak ada yang disimpan."
+
+#: fission180/export.py
+msgid "the exact solids (STEP)"
+msgstr "solid eksak (STEP)"
+
+#: fission180/export.py
+msgid "the exact solids with names and colours (STEP); for other CAD programs"
+msgstr "solid eksak dengan nama dan warna (STEP); untuk program CAD lain"
+
+#: fission180/export.py
+msgid "The export was stopped."
+msgstr "Ekspor dihentikan."
+
+#: fission180/export.py
+msgid "The file could not be written ({error}). Nothing was saved."
+msgstr "Berkas tidak dapat ditulis ({error}). Tidak ada yang disimpan."
+
+#: fission180/export.py
+msgid "The file could not be written: nothing came out. Nothing was saved."
+msgstr "Berkas tidak dapat ditulis: tidak ada hasilnya. Tidak ada yang disimpan."
+
+#: fission180/export.py
+#: fission180/export_ui.py
+msgid "There is no solid body or mesh body to export yet."
+msgstr "Belum ada bodi solid atau bodi mesh untuk diekspor."
+
+#: fission180/export.py
+#: fission180/sat_core.py
+msgid "There is nothing to export."
+msgstr "Tidak ada yang dapat diekspor."
+
+#: fission180/export.py
+msgid "triangles of {body}"
+msgstr "segitiga {body}"
+
+#: fission180/export.py
+msgid "Unknown format: {format}"
+msgstr "Format tidak dikenal: {format}"
+
+#: fission180/export.py
+#: fission180/insert.py
+msgid "Unknown unit type: {unit}"
+msgstr "Jenis satuan tidak dikenal: {unit}"
+
+#: fission180/export.py
+msgid "Writing {n} triangle to the file..."
+msgid_plural "Writing {n} triangles to the file..."
+msgstr[0] "Menulis {n} segitiga ke berkas..."
+
+#: fission180/export.py
+msgid "{format} holds solid bodies only (IGES too), and {bodies} is filled with a lattice (triangles): export it as 3MF, STL or OBJ, or suppress the lattice step to export the solid part it was made of."
+msgstr "{format} hanya memuat bodi solid (begitu juga IGES), sedangkan {bodies} diisi lattice (segitiga): ekspor sebagai 3MF, STL, atau OBJ, atau nonaktifkan langkah lattice untuk mengekspor part solid asalnya."
+
+#: fission180/export.py
+msgid "{format} holds solid bodies only (IGES too): convert the mesh bodies first (MESH > Convert Mesh), or export them as STL, 3MF or OBJ."
+msgstr "{format} hanya memuat bodi solid (begitu juga IGES): konversi bodi mesh dahulu (MESH > Konversi Mesh), atau ekspor sebagai STL, 3MF, atau OBJ."
+
+#: fission180/export.py
+msgid "{format} holds solid bodies only, and {bodies} is filled with a lattice (triangles): export it as 3MF, STL or OBJ, or suppress the lattice step to export the solid part it was made of."
+msgstr "{format} hanya memuat bodi solid, sedangkan {bodies} diisi lattice (segitiga): ekspor sebagai 3MF, STL, atau OBJ, atau nonaktifkan langkah lattice untuk mengekspor part solid asalnya."
+
+#: fission180/export.py
+msgid "{format} holds solid bodies only: convert the mesh bodies first (MESH > Convert Mesh), or export them as STL, 3MF or OBJ."
+msgstr "{format} hanya memuat bodi solid: konversi bodi mesh dahulu (MESH > Konversi Mesh), atau ekspor sebagai STL, 3MF, atau OBJ."
+
+#: fission180/export_report_core.py
+msgid "... and {count} more (see the Report view)"
+msgstr "... dan {count} lainnya (lihat tampilan Laporan)"
+
+#: fission180/export_report_core.py
+msgid "A slicer may complain; a finer refinement may close it"
+msgid_plural "A slicer may complain; a finer refinement may close them"
+msgstr[0] "Slicer mungkin memberi peringatan; penghalusan yang lebih halus mungkin menutupnya"
+
+#: fission180/export_report_core.py
+msgid "centimetres"
+msgstr "sentimeter"
+
+#: fission180/export_report_core.py
+msgid "exact curves: {n} curved face becomes small flat triangles"
+msgid_plural "exact curves: {n} curved faces become small flat triangles"
+msgstr[0] "kurva eksak: {n} muka lengkung menjadi segitiga datar kecil"
+
+#: fission180/export_report_core.py
+msgid "exact curves: {n} curved face becomes small flat triangles (within {deviation} mm)"
+msgid_plural "exact curves: {n} curved faces become small flat triangles (within {deviation} mm)"
+msgstr[0] "kurva eksak: {n} muka lengkung menjadi segitiga datar kecil (dalam batas {deviation} mm)"
+
+#: fission180/export_report_core.py
+msgid "feet"
+msgstr "kaki"
+
+#: fission180/export_report_core.py
+msgid "inches"
+msgstr "inci"
+
+#: fission180/export_report_core.py
+msgid "metres"
+msgstr "meter"
+
+#: fission180/export_report_core.py
+msgid "micrometres"
+msgstr "mikrometer"
+
+#: fission180/export_report_core.py
+msgid "millimetres"
+msgstr "milimeter"
+
+#: fission180/export_report_core.py
+msgid "see-through looks on {n} body (written as solid colours)"
+msgid_plural "see-through looks on {n} bodies (written as solid colours)"
+msgstr[0] "penampilan tembus pandang pada {n} bodi (ditulis sebagai warna solid)"
+
+#: fission180/export_report_core.py
+msgid "the closed surface of {body}: a small gap in its triangles {where}."
+msgstr "permukaan tertutup {body}: ada celah kecil di antara segitiganya {where}."
+
+#: fission180/export_report_core.py
+msgid "the closed surface of {body}: a small gap in its triangles."
+msgstr "permukaan tertutup {body}: ada celah kecil di antara segitiganya."
+
+#: fission180/export_report_core.py
+msgid "the closed surface of {count} bodies: small gaps in their triangles ({bodies})."
+msgstr "permukaan tertutup {count} bodi: ada celah kecil di antara segitiganya ({bodies})."
+
+#: fission180/export_report_core.py
+msgid "the colours of {n} body (FreeCAD writes STEP colours only with the window open)"
+msgid_plural "the colours of {n} bodies (FreeCAD writes STEP colours only with the window open)"
+msgstr[0] "warna {n} bodi (FreeCAD hanya menulis warna STEP saat jendelanya terbuka)"
+
+#: fission180/export_report_core.py
+msgid "the colours of {n} body (the file is written without colours)"
+msgid_plural "the colours of {n} bodies (the file is written without colours)"
+msgstr[0] "warna {n} bodi (berkas ditulis tanpa warna)"
+
+#: fission180/export_report_core.py
+msgid "the components ({count}): every body is written on its own, flat"
+msgstr "komponen ({count}): setiap bodi ditulis tersendiri, tanpa struktur"
+
+#: fission180/export_report_core.py
+msgid "the file says its numbers are in {file_unit}; it came in as {unit}: change Unit Type if the size is wrong"
+msgstr "berkas menyebutkan angkanya dalam {file_unit}; berkas masuk sebagai {unit}: ubah Jenis Satuan jika ukurannya salah"
+
+#: fission180/export_report_core.py
+msgid "the file says its numbers are in {file_unit}; it came in as {unit}: scale it by {factor} if the size is wrong (Unit Type has no {file_unit})"
+msgstr "berkas menyebutkan angkanya dalam {file_unit}; berkas masuk sebagai {unit}: skalakan dengan {factor} jika ukurannya salah (Jenis Satuan tidak memiliki {file_unit})"
+
+#: fission180/export_report_core.py
+msgid "the file's colours (Insert Mesh takes the shape only)"
+msgstr "warna dalam berkas (Sisipkan Mesh hanya mengambil bentuknya)"
+
+#: fission180/export_report_core.py
+msgid "the file's {n} object came in as one mesh body (its name is not kept)"
+msgid_plural "the file's {n} objects came in as one mesh body (their names are not kept)"
+msgstr[0] "{n} objek dalam berkas masuk sebagai satu bodi mesh (namanya tidak dipertahankan)"
+
+#: fission180/export_report_core.py
+msgid "the font of the text (the DXF names none: other programs use their own)"
+msgstr "fon teks (DXF tidak menyebutkannya: program lain memakai fonnya sendiri)"
+
+#: fission180/export_report_core.py
+msgid "the hatching of {n} section view as separate lines (no hatch area)"
+msgid_plural "the hatching of {n} section views as separate lines (no hatch area)"
+msgstr[0] "arsiran {n} pandangan potongan sebagai garis terpisah (tanpa area arsiran)"
+
+#: fission180/export_report_core.py
+msgid "the letters of \"{text}\": this computer has no font for them, so they are boxes in the PDF. Install a font for that language (Linux: the package {package}), then export again"
+msgstr "huruf pada \"{text}\": komputer ini tidak punya font untuknya, jadi di PDF tampil sebagai kotak. Pasang font untuk bahasa itu (Linux: paket {package}), lalu ekspor lagi"
+
+#: fission180/export_report_core.py
+msgid "the logo in the title block (the PDF has it)"
+msgstr "logo dalam etiket (PDF memilikinya)"
+
+#: fission180/export_report_core.py
+msgid "the mesh is not closed: {n} open edge (holes); it is not a watertight solid"
+msgid_plural "the mesh is not closed: {n} open edges (holes); it is not a watertight solid"
+msgstr[0] "mesh tidak tertutup: {n} tepi terbuka (lubang); bukan solid yang kedap air"
+
+#: fission180/export_report_core.py
+msgid "the mesh is {n} separate piece in one body"
+msgid_plural "the mesh is {n} separate pieces in one body"
+msgstr[0] "mesh terdiri dari {n} bagian terpisah dalam satu bodi"
+
+#: fission180/export_report_core.py
+msgid "the names of {n} body (they come back as Body1, Body2 ...)"
+msgid_plural "the names of {n} bodies (they come back as Body1, Body2 ...)"
+msgstr[0] "nama {n} bodi (akan muncul kembali sebagai Body1, Body2 ...)"
+
+#: fission180/export_report_core.py
+msgid "the names of {n} body ({format} holds unnamed shapes)"
+msgid_plural "the names of {n} bodies ({format} holds unnamed shapes)"
+msgstr[0] "nama {n} bodi ({format} memuat bentuk tanpa nama)"
+
+#: fission180/export_report_core.py
+msgid "the names of {n} body when Fission 180 opens the file (they come back as Body1, Body2 ...; other programs read the names IGES keeps)"
+msgid_plural "the names of {n} bodies when Fission 180 opens the file (they come back as Body1, Body2 ...; other programs read the names IGES keeps)"
+msgstr[0] "nama {n} bodi saat Fission 180 membuka berkas (akan muncul kembali sebagai Body1, Body2 ...; program lain membaca nama yang disimpan IGES)"
+
+#: fission180/export_report_core.py
+msgid "the physical material of {n} body (mass and density)"
+msgid_plural "the physical material of {n} bodies (mass and density)"
+msgstr[0] "material fisik {n} bodi (massa dan massa jenis)"
+
+#: fission180/export_report_core.py
+msgid "the timeline ({n} step): the file holds the finished shapes only"
+msgid_plural "the timeline ({n} steps): the file holds the finished shapes only"
+msgstr[0] "linimasa ({n} langkah): berkas hanya memuat bentuk jadinya"
+
+#: fission180/export_report_core.py
+msgid "the unit: the numbers are in {unit}, but the file cannot say so (most programs read millimetres)"
+msgstr "satuan: angkanya dalam {unit}, tetapi berkas tidak dapat menyebutkannya (sebagian besar program membacanya sebagai milimeter)"
+
+#: fission180/export_report_core.py
+msgid "Unknown export type: {type}"
+msgstr "Jenis ekspor tidak dikenal: {type}"
+
+#: fission180/export_report_core.py
+msgid "what is printed on {n} circuit board (traces, pads, names): a picture, which only USDZ takes along"
+msgid_plural "what is printed on {n} circuit boards (traces, pads, names): a picture, which only USDZ takes along"
+msgstr[0] "yang tercetak pada {n} papan sirkuit (jalur, pad, nama): berupa gambar, yang hanya dibawa oleh USDZ"
+
+#: fission180/export_report_core.py
+msgid "where the sketch sits in 3D (the file is flat, in the sketch's own X and Y)"
+msgstr "letak sketsa dalam 3D (berkasnya datar, dalam X dan Y sketsa itu sendiri)"
+
+#: fission180/export_report_core.py
+msgid "{n} 3D body"
+msgid_plural "{n} 3D bodies"
+msgstr[0] "{n} bodi 3D"
+
+#: fission180/export_report_core.py
+msgid "{n} 3D face"
+msgid_plural "{n} 3D faces"
+msgstr[0] "{n} muka 3D"
+
+#: fission180/export_report_core.py
+msgid "{n} 3D solid"
+msgid_plural "{n} 3D solids"
+msgstr[0] "{n} solid 3D"
+
+#: fission180/export_report_core.py
+msgid "{n} body becomes one mesh: no names, no separate parts"
+msgid_plural "{n} bodies become one mesh: no names, no separate parts"
+msgstr[0] "{n} bodi menjadi satu mesh: tanpa nama, tanpa part terpisah"
+
+#: fission180/export_report_core.py
+msgid "{n} body hidden (only shown bodies are exported)"
+msgid_plural "{n} bodies hidden (only shown bodies are exported)"
+msgstr[0] "{n} bodi tersembunyi (hanya bodi yang ditampilkan yang diekspor)"
+
+#: fission180/export_report_core.py
+msgid "{n} body with geometry errors from the file: later steps on them may fail"
+msgid_plural "{n} bodies with geometry errors from the file: later steps on them may fail"
+msgstr[0] "{n} bodi dengan kesalahan geometri dari berkas: langkah berikutnya padanya mungkin gagal"
+
+#: fission180/export_report_core.py
+msgid "{n} component hidden, with its bodies"
+msgid_plural "{n} components hidden, with their bodies"
+msgstr[0] "{n} komponen tersembunyi, beserta bodinya"
+
+#: fission180/export_report_core.py
+#: fission180/sketch_autoconstrain_core.py
+msgid "{n} constraint"
+msgid_plural "{n} constraints"
+msgstr[0] "{n} batasan"
+
+#: fission180/export_report_core.py
+msgid "{n} construction curve (construction)"
+msgid_plural "{n} construction curves (construction)"
+msgstr[0] "{n} kurva konstruksi (konstruksi)"
+
+#: fission180/export_report_core.py
+msgid "{n} construction feature (planes, axes, points)"
+msgid_plural "{n} construction features (planes, axes, points)"
+msgstr[0] "{n} fitur konstruksi (bidang, sumbu, titik)"
+
+#: fission180/export_report_core.py
+msgid "{n} cosmetic thread (only Modeled threads are real shape)"
+msgid_plural "{n} cosmetic threads (only Modeled threads are real shape)"
+msgstr[0] "{n} ulir kosmetik (hanya ulir Dimodelkan yang berbentuk nyata)"
+
+#: fission180/export_report_core.py
+msgid "{n} curve a sketch cannot hold"
+msgid_plural "{n} curves a sketch cannot hold"
+msgstr[0] "{n} kurva yang tidak dapat dimuat sketsa"
+
+#: fission180/export_report_core.py
+msgid "{n} curve not flat in the file, laid flat on the sketch"
+msgid_plural "{n} curves not flat in the file, laid flat on the sketch"
+msgstr[0] "{n} kurva yang tidak datar dalam berkas, didatarkan pada sketsa"
+
+#: fission180/export_report_core.py
+msgid "{n} curve or point (only solids and surfaces are brought in)"
+msgid_plural "{n} curves and points (only solids and surfaces are brought in)"
+msgstr[0] "{n} kurva atau titik (hanya solid dan permukaan yang dimasukkan)"
+
+#: fission180/export_report_core.py
+msgid "{n} curved edge that is not a circle or an arc, as short straight lines"
+msgid_plural "{n} curved edges that are not circles or arcs, as short straight lines"
+msgstr[0] "{n} tepi lengkung yang bukan lingkaran atau busur, sebagai garis lurus pendek"
+
+#: fission180/export_report_core.py
+msgid "{n} decal or canvas"
+msgid_plural "{n} decals and canvases"
+msgstr[0] "{n} stiker atau kanvas"
+
+#: fission180/export_report_core.py
+#: fission180/sketch_autoconstrain_core.py
+msgid "{n} dimension"
+msgid_plural "{n} dimensions"
+msgstr[0] "{n} dimensi"
+
+#: fission180/export_report_core.py
+msgid "{n} dimension as plain lines and text: it no longer measures the view"
+msgid_plural "{n} dimensions as plain lines and text: they no longer measure the views"
+msgstr[0] "{n} dimensi sebagai garis dan teks biasa: tidak lagi mengukur pandangan"
+
+#: fission180/export_report_core.py
+msgid "{n} edge shared by more than two triangles"
+msgid_plural "{n} edges shared by more than two triangles"
+msgstr[0] "{n} tepi yang dipakai bersama oleh lebih dari dua segitiga"
+
+#: fission180/export_report_core.py
+msgid "{n} filled area"
+msgid_plural "{n} filled areas"
+msgstr[0] "{n} area terisi"
+
+#: fission180/export_report_core.py
+msgid "{n} hatch"
+msgid_plural "{n} hatches"
+msgstr[0] "{n} arsiran"
+
+#: fission180/export_report_core.py
+msgid "{n} hidden view"
+msgid_plural "{n} hidden views"
+msgstr[0] "{n} pandangan tersembunyi"
+
+#: fission180/export_report_core.py
+msgid "{n} joint (the parts stay where they are now)"
+msgid_plural "{n} joints (the parts stay where they are now)"
+msgstr[0] "{n} sambungan (part tetap di tempatnya sekarang)"
+
+#: fission180/export_report_core.py
+msgid "{n} loose face that is not part of a solid (only the solids of those parts came in)"
+msgid_plural "{n} loose faces that are not part of a solid (only the solids of those parts came in)"
+msgstr[0] "{n} muka lepas yang bukan bagian dari solid (hanya solid dari part itu yang masuk)"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh"
+msgid_plural "{n} meshes"
+msgstr[0] "{n} mesh"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh body ({format} holds exact solids only: export it as STL, 3MF or OBJ)"
+msgid_plural "{n} mesh bodies ({format} holds exact solids only: export them as STL, 3MF or OBJ)"
+msgstr[0] "{n} bodi mesh ({format} hanya memuat solid eksak: ekspor sebagai STL, 3MF, atau OBJ)"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh body not closed (holes): a slicer may complain"
+msgid_plural "{n} mesh bodies not closed (holes): a slicer may complain"
+msgstr[0] "{n} bodi mesh tidak tertutup (berlubang): slicer mungkin memberi peringatan"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh body not in the {formats} (exact solids only): it is in the {others}"
+msgid_plural "{n} mesh bodies not in the {formats} (exact solids only): they are in the {others}"
+msgstr[0] "{n} bodi mesh tidak ada dalam {formats} (hanya solid eksak): tersedia dalam {others}"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh body of the originals that linked copies of components lack (Paste New copies them)"
+msgid_plural "{n} mesh bodies of the originals that linked copies of components lack (Paste New copies them)"
+msgstr[0] "{n} bodi mesh dari aslinya yang tidak ada pada salinan komponen yang tertaut (Tempel Baru menyalinnya)"
+
+#: fission180/export_report_core.py
+msgid "{n} other sheet (only the current sheet was exported)"
+msgid_plural "{n} other sheets (only the current sheet was exported)"
+msgstr[0] "{n} lembar lain (hanya lembar saat ini yang diekspor)"
+
+#: fission180/export_report_core.py
+msgid "{n} parameter (its value is built in)"
+msgid_plural "{n} parameters (their values are built in)"
+msgstr[0] "{n} parameter (nilainya sudah menyatu dalam bentuk)"
+
+#: fission180/export_report_core.py
+msgid "{n} parts list as plain lines and text"
+msgid_plural "{n} parts lists as plain lines and text"
+msgstr[0] "{n} daftar part sebagai garis dan teks biasa"
+
+#: fission180/export_report_core.py
+msgid "{n} picture"
+msgid_plural "{n} pictures"
+msgstr[0] "{n} gambar"
+
+#: fission180/export_report_core.py
+msgid "{n} point (only curves go into the sketch)"
+msgid_plural "{n} points (only curves go into the sketch)"
+msgstr[0] "{n} titik (hanya kurva yang masuk ke sketsa)"
+
+#: fission180/export_report_core.py
+msgid "{n} projected curve"
+msgid_plural "{n} projected curves"
+msgstr[0] "{n} kurva proyeksi"
+
+#: fission180/export_report_core.py
+msgid "{n} region"
+msgid_plural "{n} regions"
+msgstr[0] "{n} region"
+
+#: fission180/export_report_core.py
+msgid "{n} set of loose faces became surface bodies (they do not close into a solid)"
+msgid_plural "{n} sets of loose faces became surface bodies (they do not close into a solid)"
+msgstr[0] "{n} set muka lepas menjadi bodi permukaan (tidak menutup menjadi solid)"
+
+#: fission180/export_report_core.py
+msgid "{n} sketch point"
+msgid_plural "{n} sketch points"
+msgstr[0] "{n} titik sketsa"
+
+#: fission180/export_report_core.py
+msgid "{n} step that could not be done, so the body is written without it: {steps}"
+msgid_plural "{n} steps that could not be done, so the body is written without them: {steps}"
+msgstr[0] "{n} langkah yang tidak dapat dilakukan, sehingga bodi ditulis tanpanya: {steps}"
+
+#: fission180/export_report_core.py
+msgid "{n} surface body (only solid bodies are exported)"
+msgid_plural "{n} surface bodies (only solid bodies are exported)"
+msgstr[0] "{n} bodi permukaan (hanya bodi solid yang diekspor)"
+
+#: fission180/export_report_core.py
+msgid "{n} symbol (GD&T, datums, surface finish, notes) as plain lines and text"
+msgid_plural "{n} symbols (GD&T, datums, surface finish, notes) as plain lines and text"
+msgstr[0] "{n} simbol (GD&T, datum, kekasaran permukaan, catatan) sebagai garis dan teks biasa"
+
+#: fission180/export_report_core.py
+msgid "{n} text (only curves go into the sketch)"
+msgid_plural "{n} texts (only curves go into the sketch)"
+msgstr[0] "{n} teks (hanya kurva yang masuk ke sketsa)"
+
+#: fission180/export_report_core.py
+msgid "{n} text or dimension (only curves go into the sketch)"
+msgid_plural "{n} texts and dimensions (only curves go into the sketch)"
+msgstr[0] "{n} teks atau dimensi (hanya kurva yang masuk ke sketsa)"
+
+#: fission180/export_report_core.py
+msgid "{n} triangle facing the wrong way"
+msgid_plural "{n} triangles facing the wrong way"
+msgstr[0] "{n} segitiga yang menghadap ke arah yang salah"
+
+#: fission180/export_report_core.py
+msgid "{n} wipeout"
+msgid_plural "{n} wipeouts"
+msgstr[0] "{n} wipeout"
+
+#: fission180/export_report_core.py
+msgid "{n} {entity} entity"
+msgid_plural "{n} {entity} entities"
+msgstr[0] "{n} entitas {entity}"
+
+#: fission180/export_report_core.py
+msgid "{what} (FreeCAD cannot read it)"
+msgid_plural "{what} (FreeCAD cannot read them)"
+msgstr[0] "{what} (FreeCAD tidak dapat membacanya)"
+
+#: fission180/export_report_ui.py
+msgid "Inserted {file}"
+msgstr "{file} disisipkan"
+
+#: fission180/export_report_ui.py
+msgid "Not brought in, or changed:"
+msgstr "Tidak dimasukkan, atau diubah:"
+
+#: fission180/export_report_ui.py
+msgid "Not kept in these files:"
+msgstr "Tidak dipertahankan dalam berkas-berkas ini:"
+
+#: fission180/export_report_ui.py
+msgid "Not kept in this file:"
+msgstr "Tidak dipertahankan dalam berkas ini:"
+
+#: fission180/export_report_ui.py
+msgid "Opened {file}"
+msgstr "{file} dibuka"
+
+#: fission180/export_report_ui.py
+#: fission180/export_ui.py
+msgid "Saved {file}"
+msgstr "{file} disimpan"
+
+#: fission180/export_report_ui.py
+msgid "Sent {file}"
+msgstr "{file} dikirim"
+
+#: fission180/export_ui.py
+msgid "(pick a sketch or a flat face, then Use Selection)"
+msgstr "(pilih sketsa atau muka datar, lalu Gunakan Pilihan)"
+
+#: fission180/export_ui.py
+#: fission180/prefs_core.py
+#: fission180/ribbon_config.py
+msgid "3D Print"
+msgstr "Cetak 3D"
+
+#: fission180/export_ui.py
+msgid "A component"
+msgstr "Sebuah komponen"
+
+#: fission180/export_ui.py
+msgid "A slicer always gets millimetres."
+msgstr "Slicer selalu menerima milimeter."
+
+#: fission180/export_ui.py
+msgid "All files (*)"
+msgstr "Semua berkas (*)"
+
+#: fission180/export_ui.py
+#: fission180/prefs_core.py
+msgid "Also save a copy next to the design"
+msgstr "Simpan juga salinan di samping desain"
+
+#: fission180/export_ui.py
+#: fission180/measure_ui.py
+#: fission180/plastic_rules_ui.py
+#: fission180/timeline_core.py
+msgid "Component"
+msgstr "Komponen"
+
+#: fission180/export_ui.py
+msgid "DXF and DWG take a sketch or a flat face: pick one, then Use Selection."
+msgstr "DXF dan DWG memerlukan sketsa atau muka datar: pilih satu, lalu Gunakan Pilihan."
+
+#: fission180/export_ui.py
+msgid "DXF writes the picked sketch's curves (or a flat face's edges) in 2D, in the design's units."
+msgstr "DXF menulis kurva sketsa yang dipilih (atau tepi muka datar) dalam 2D, dengan satuan desain."
+
+#: fission180/export_ui.py
+#: fission180/ribbon_config.py
+msgid "Export Everything"
+msgstr "Ekspor Semua"
+
+#: fission180/export_ui.py
+msgid "Export everything to"
+msgstr "Ekspor semua ke"
+
+#: fission180/export_ui.py
+msgid "Export to"
+msgstr "Ekspor ke"
+
+#: fission180/export_ui.py
+msgid "Exported {n} file to {folder}"
+msgid_plural "Exported {n} files to {folder}"
+msgstr[0] "{n} berkas diekspor ke {folder}"
+
+#: fission180/export_ui.py
+msgid "Exporting {path}"
+msgstr "Mengekspor {path}"
+
+#: fission180/export_ui.py
+msgid "FBX (Blender, Unity, 3ds Max...): the bodies as meshes with their names and colours. The file says its unit and that Z is up."
+msgstr "FBX (Blender, Unity, 3ds Max...): bodi sebagai mesh dengan nama dan warnanya. Berkas menyebutkan satuannya dan bahwa Z mengarah ke atas."
+
+#: fission180/export_ui.py
+#: fission180/prefs_core.py
+msgid "Format"
+msgstr "Format"
+
+#: fission180/export_ui.py
+msgid "Found on this computer: {names}."
+msgstr "Ditemukan di komputer ini: {names}."
+
+#: fission180/export_ui.py
+msgid "Get a DWG Converter..."
+msgstr "Dapatkan Konverter DWG..."
+
+#: fission180/export_ui.py
+msgid "Hand the mesh to your slicer instead of saving a file (what 3D Print does)"
+msgstr "Serahkan mesh ke slicer Anda alih-alih menyimpan berkas (seperti yang dilakukan Cetak 3D)"
+
+#: fission180/export_ui.py
+msgid "IGES keeps the solids, not the components."
+msgstr "IGES mempertahankan solid, bukan komponen."
+
+#: fission180/export_ui.py
+#: fission180/mesh_ui.py
+msgid "Normal Deviation"
+msgstr "Deviasi Normal"
+
+#: fission180/export_ui.py
+#: fission180/mesh_ui.py
+msgid "Number of Triangles"
+msgstr "Jumlah Segitiga"
+
+#: fission180/export_ui.py
+msgid "Open the folder after saving"
+msgstr "Buka folder setelah menyimpan"
+
+#: fission180/export_ui.py
+msgid "Open the folder afterwards"
+msgstr "Buka foldernya setelah itu"
+
+#: fission180/export_ui.py
+msgid "Pick a sketch (browser or window) or a flat face, then click"
+msgstr "Pilih sketsa (di penjelajah atau jendela) atau muka datar, lalu klik"
+
+#: fission180/export_ui.py
+msgid "Pick a sketch (in the browser or the window) or a flat face first."
+msgstr "Pilih sketsa (di penjelajah atau jendela) atau muka datar dahulu."
+
+#: fission180/export_ui.py
+msgid "Pick your slicer's program"
+msgstr "Pilih program slicer Anda"
+
+#: fission180/export_ui.py
+msgid "Print Utility"
+msgstr "Utilitas Cetak"
+
+#: fission180/export_ui.py
+#: fission180/manufacture_core.py
+msgid "Program"
+msgstr "Program"
+
+#: fission180/export_ui.py
+msgid "Programs (*.exe *.lnk *.bat *.cmd);;All files (*)"
+msgstr "Program (*.exe *.lnk *.bat *.cmd);;Semua berkas (*)"
+
+#: fission180/export_ui.py
+msgid "SAT keeps the solids, not the components, and takes bodies with flat faces only (how curved ones are written is not published): for those export STEP."
+msgstr "SAT mempertahankan solid, bukan komponen, dan hanya menerima bodi dengan muka datar (cara menulis muka lengkung tidak dipublikasikan): untuk bodi dengan muka lengkung, ekspor STEP."
+
+#: fission180/export_ui.py
+msgid "Save for 3D printing"
+msgstr "Simpan untuk pencetakan 3D"
+
+#: fission180/export_ui.py
+msgid "Selected bodies"
+msgstr "Bodi yang dipilih"
+
+#: fission180/export_ui.py
+msgid "Send the bodies to your slicer (PrusaSlicer, Bambu Studio, OrcaSlicer, Cura...)"
+msgstr "Kirim bodi ke slicer Anda (PrusaSlicer, Bambu Studio, OrcaSlicer, Cura...)"
+
+#: fission180/export_ui.py
+#: fission180/prefs_core.py
+msgid "Send to"
+msgstr "Kirim ke"
+
+#: fission180/export_ui.py
+msgid "Send to 3D Print Utility"
+msgstr "Kirim ke Utilitas Cetak 3D"
+
+#: fission180/export_ui.py
+msgid "Sent to {program}: {file}"
+msgstr "Dikirim ke {program}: {file}"
+
+#: fission180/export_ui.py
+msgid "Sketch or face"
+msgstr "Sketsa atau muka"
+
+#: fission180/export_ui.py
+msgid "STEP (with its components), IGES, STL, 3MF, OBJ, or a sketch as DXF"
+msgstr "STEP (beserta komponennya), IGES, STL, 3MF, OBJ, atau sketsa sebagai DXF"
+
+#: fission180/export_ui.py
+msgid "STEP keeps the components, their names and colours."
+msgstr "STEP mempertahankan komponen, nama, dan warnanya."
+
+#: fission180/export_ui.py
+msgid "Structure"
+msgstr "Struktur"
+
+#: fission180/export_ui.py
+#: fission180/mesh_ui.py
+msgid "Surface Deviation"
+msgstr "Deviasi Permukaan"
+
+#: fission180/export_ui.py
+msgid "The design has no components."
+msgstr "Desain ini tidak memiliki komponen."
+
+#: fission180/export_ui.py
+msgid "The export failed: {error}"
+msgstr "Ekspor gagal: {error}"
+
+#: fission180/export_ui.py
+msgid "The slicer could not be started: {program}"
+msgstr "Slicer tidak dapat dijalankan: {program}"
+
+#: fission180/export_ui.py
+msgid "The slicer could not be started: {program} ({error})"
+msgstr "Slicer tidak dapat dijalankan: {program} ({error})"
+
+#: fission180/export_ui.py
+msgid "The unit the file counts in."
+msgstr "Satuan yang dipakai berkas."
+
+#: fission180/export_ui.py
+msgid "The whole design as STEP + STL + 3MF + OBJ + a picture, in a folder beside it"
+msgstr "Seluruh desain sebagai STEP + STL + 3MF + OBJ + gambar, dalam folder di sampingnya"
+
+#: fission180/export_ui.py
+msgid "The whole design with its timeline, sketches, parameters and hidden bodies, as a file Fission 180 opens (like Fusion's archive)."
+msgstr "Seluruh desain dengan linimasa, sketsa, parameter, dan bodi tersembunyi, sebagai berkas yang dapat dibuka Fission 180 (seperti arsip Fusion)."
+
+#: fission180/export_ui.py
+msgid "There is no body to print yet."
+msgstr "Belum ada bodi untuk dicetak."
+
+#: fission180/export_ui.py
+msgid "There is no body with a solid to export yet."
+msgstr "Belum ada bodi dengan solid untuk diekspor."
+
+#: fission180/export_ui.py
+msgid "Tick at least one body (or switch to Whole design)."
+msgstr "Centang sedikitnya satu bodi (atau beralih ke Seluruh desain)."
+
+#: fission180/export_ui.py
+msgid "Tick at least one body to print."
+msgstr "Centang sedikitnya satu bodi untuk dicetak."
+
+#: fission180/export_ui.py
+msgid "USDA is USD as text (Blender, Omniverse...): the bodies as meshes with their names and colours, in metres with Y up whatever the Unit Type."
+msgstr "USDA adalah USD sebagai teks (Blender, Omniverse...): bodi sebagai mesh dengan nama dan warnanya, dalam meter dengan Y ke atas apa pun Jenis Satuannya."
+
+#: fission180/export_ui.py
+msgid "USDZ is for AR viewers (a phone's AR view): the bodies as meshes with their colours, in metres with Y up whatever the Unit Type."
+msgstr "USDZ ditujukan untuk penampil AR (tampilan AR di ponsel): bodi sebagai mesh dengan warnanya, dalam meter dengan Y ke atas apa pun Jenis Satuannya."
+
+#: fission180/export_ui.py
+msgid "Use Selection"
+msgstr "Gunakan Pilihan"
+
+#: fission180/export_ui.py
+msgid "Whole design"
+msgstr "Seluruh desain"
+
+#: fission180/export_ui.py
+msgid "Your slicer program"
+msgstr "Program slicer Anda"
+
+#: fission180/export_ui.py
+msgid "Your slicer's program (.exe, shortcut or AppImage)"
+msgstr "Program slicer Anda (.exe, pintasan, atau AppImage)"
+
+#: fission180/export_ui.py
+msgid "{body} has no solid to save as a mesh yet."
+msgstr "{body} belum memiliki solid untuk disimpan sebagai mesh."
+
+#: fission180/export_ui.py
+msgid "{command} could not be done: {error}"
+msgstr "{command} tidak dapat dilakukan: {error}"
+
+#: fission180/export_ui.py
+msgid "{count} and counting"
+msgstr "{count} dan terus bertambah"
+
+#: fission180/export_ui.py
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] "{n} berkas"
+
+#: fission180/export_ui.py
+msgid "{n} file written to {folder}"
+msgid_plural "{n} files written to {folder}"
+msgstr[0] "{n} berkas ditulis ke {folder}"
+
+#: fission180/export_usd.py
+msgid "A USDZ file needs its USD layer."
+msgstr "Berkas USDZ memerlukan lapisan USD-nya."
+
+#: fission180/export_usd.py
+msgid "The first file of a USDZ must be its USD layer, not {file}."
+msgstr "Berkas pertama dalam USDZ harus berupa lapisan USD-nya, bukan {file}."
+
+#: fission180/export_usd.py
+#: fission180/fbx_core.py
+msgid "There is nothing to export: no body has a surface yet."
+msgstr "Tidak ada yang dapat diekspor: belum ada bodi yang memiliki permukaan."
+
+#: fission180/export_usd.py
+#: fission180/fbx_core.py
+msgid "{body}: a triangle names a point that is not there."
+msgstr "{body}: ada segitiga yang merujuk titik yang tidak ada."
+
+#: fission180/export_usd.py
+msgid "{file} is not a USDZ file (no zip archive)."
+msgstr "{file} bukan berkas USDZ (bukan arsip zip)."
+
+#: fission180/file_drop.py
+msgid "... and {count} more."
+msgstr "... dan {count} lainnya."
+
+#: fission180/file_drop.py
+msgid "INSERT > Canvas"
+msgstr "SISIPKAN > Kanvas"
+
+#: fission180/file_drop.py
+msgid "INSERT > Insert DXF"
+msgstr "SISIPKAN > Sisipkan DXF"
+
+#: fission180/file_drop.py
+msgid "INSERT > Insert SVG"
+msgstr "SISIPKAN > Sisipkan SVG"
+
+#: fission180/file_drop.py
+msgid "The files could not be opened: {error}"
+msgstr "Berkas tidak dapat dibuka: {error}"
+
+#: fission180/file_drop.py
+msgid "{file} goes into a design: open one, then {command}."
+msgstr "{file} harus masuk ke sebuah desain: buka desain dahulu, lalu {command}."
+
+#: fission180/file_drop.py
+msgid "{name} is a folder: drop the files in it."
+msgstr "{name} adalah folder: lepaskan berkas yang ada di dalamnya."
+
+#: fission180/home_core.py
+msgid "edited {when}"
+msgstr "diedit {when}"
+
+#: fission180/home_core.py
+msgid "Not found"
+msgstr "Tidak ditemukan"
+
+#: fission180/home_core.py
+msgid "Online only"
+msgstr "Hanya online"
+
+#: fission180/home_core.py
+msgid "{place}, online only"
+msgstr "{place}, hanya online"
+
+#: fission180/home_notices_ui.py
+msgid "Cheat sheet"
+msgstr "Lembar contekan"
+
+#: fission180/home_notices_ui.py
+#: fission180/home_update_ui.py
+msgid "Dismiss"
+msgstr "Tutup"
+
+#: fission180/home_notices_ui.py
+msgid "Fission 180 cheat sheet"
+msgstr "Lembar contekan Fission 180"
+
+#: fission180/home_notices_ui.py
+#: fission180/language_ui.py
+msgid "Hide this for good"
+msgstr "Sembunyikan ini seterusnya"
+
+#: fission180/home_notices_ui.py
+msgid "Open an example"
+msgstr "Buka contoh"
+
+#: fission180/home_notices_ui.py
+msgid "Report a problem"
+msgstr "Laporkan masalah"
+
+#: fission180/home_notices_ui.py
+msgid "Report it"
+msgstr "Laporkan"
+
+#: fission180/home_ui.py
+msgid "+ Connect a cloud or NAS"
+msgstr "+ Hubungkan cloud atau NAS"
+
+#: fission180/home_ui.py
+msgid "A new design could not be started: {error}"
+msgstr "Desain baru tidak dapat dimulai: {error}"
+
+#: fission180/home_ui.py
+#: fission180/my_library_ui.py
+msgid "Change Folder..."
+msgstr "Ganti Folder..."
+
+#: fission180/home_ui.py
+msgid "Chat, your AIs, what they did (also UTILITIES > AI)"
+msgstr "Obrolan, AI Anda, dan apa yang dilakukannya (juga UTILITAS > AI)"
+
+#: fission180/home_ui.py
+msgid "Clear List"
+msgstr "Kosongkan Daftar"
+
+#: fission180/home_ui.py
+msgid "Conflict copy"
+msgstr "Salinan konflik"
+
+#: fission180/home_ui.py
+msgid "Conflict copy, {who}"
+msgstr "Salinan konflik, {who}"
+
+#: fission180/home_ui.py
+msgid "Disconnect"
+msgstr "Putuskan Koneksi"
+
+#: fission180/home_ui.py
+msgid "Elsewhere on this computer"
+msgstr "Di tempat lain pada komputer ini"
+
+#: fission180/home_ui.py
+msgid "Elsewhere on this device"
+msgstr "Di tempat lain pada perangkat ini"
+
+#: fission180/home_ui.py
+msgid "Elsewhere on this headset"
+msgstr "Di tempat lain pada headset ini"
+
+#: fission180/home_ui.py
+msgid "Fission 180 {version}"
+msgstr "Fission 180 {version}"
+
+#: fission180/home_ui.py
+msgid "Fission 180's Preferences: the look (dark or light), navigation, units, AI..."
+msgstr "Preferensi Fission 180: tampilan (gelap atau terang), navigasi, satuan, AI..."
+
+#: fission180/home_ui.py
+#: fission180/ribbon_config.py
+#: fission180/vr_menus_core.py
+msgid "Home"
+msgstr "Beranda"
+
+#: fission180/home_ui.py
+msgid "Home: your recent designs, New design, Open"
+msgstr "Beranda: desain terkini Anda, Desain Baru, Buka"
+
+#: fission180/home_ui.py
+#: fission180/locations_ui.py
+#: fission180/ribbon_config.py
+msgid "Keep designs in your Dropbox, OneDrive, Google Drive or NAS folder"
+msgstr "Simpan desain di folder Dropbox, OneDrive, Google Drive, atau NAS Anda"
+
+#: fission180/home_ui.py
+msgid "Let Claude Desktop, Gemini CLI or another AI app build here"
+msgstr "Izinkan Claude Desktop, Gemini CLI, atau aplikasi AI lain membangun di sini"
+
+#: fission180/home_ui.py
+msgid "Locate"
+msgstr "Cari Lokasi"
+
+#: fission180/home_ui.py
+msgid "Locate..."
+msgstr "Cari Lokasi..."
+
+#: fission180/home_ui.py
+msgid "looking for it..."
+msgstr "sedang mencarinya..."
+
+#: fission180/home_ui.py
+msgid "Looking for the network drive of {design} ({folder}). Try again in a moment."
+msgstr "Mencari drive jaringan untuk {design} ({folder}). Coba lagi sebentar lagi."
+
+#: fission180/home_ui.py
+msgid "Looking for {place} ({folder})..."
+msgstr "Mencari {place} ({folder})..."
+
+#: fission180/home_ui.py
+msgid "New design"
+msgstr "Desain Baru"
+
+#: fission180/home_ui.py
+msgid "New Design: start a new design"
+msgstr "Desain Baru: mulai desain baru"
+
+#: fission180/home_ui.py
+msgid "No AI added yet"
+msgstr "Belum ada AI yang ditambahkan"
+
+#: fission180/home_ui.py
+msgid "No designs here yet."
+msgstr "Belum ada desain di sini."
+
+#: fission180/home_ui.py
+msgid "No recent designs yet. Click New design to start one, or Open... to open a design. The designs you open and save show here."
+msgstr "Belum ada desain terkini. Klik Desain Baru untuk memulai, atau Buka... untuk membuka desain. Desain yang Anda buka dan simpan tampil di sini."
+
+#: fission180/home_ui.py
+msgid ""
+"Not found: {file}\n"
+"Right-click it to Locate it or Remove it from the list."
+msgstr ""
+"Tidak ditemukan: {file}\n"
+"Klik kanan untuk Cari Lokasi atau Buang dari Daftar."
+
+#: fission180/home_ui.py
+msgid "Nothing here matches “{query}”."
+msgstr "Tidak ada yang cocok dengan \"{query}\" di sini."
+
+#: fission180/home_ui.py
+msgid "offline"
+msgstr "offline"
+
+#: fission180/home_ui.py
+msgid "Offline"
+msgstr "Offline"
+
+#: fission180/home_ui.py
+msgid "Open a design, a STEP / IGES file or an STL / OBJ / 3MF / PLY mesh (Ctrl+O)"
+msgstr "Buka desain, berkas STEP / IGES, atau mesh STL / OBJ / 3MF / PLY (Ctrl+O)"
+
+#: fission180/home_ui.py
+msgid "Open AI panel"
+msgstr "Buka panel AI"
+
+#: fission180/home_ui.py
+msgid "Open..."
+msgstr "Buka..."
+
+#: fission180/home_ui.py
+msgctxt "a design in a list"
+msgid "Pin"
+msgstr "Sematkan"
+
+#: fission180/home_ui.py
+#: fission180/language_ui.py
+#: fission180/preferences_ui.py
+#: fission180/ribbon_config.py
+msgid "Preferences"
+msgstr "Preferensi"
+
+#: fission180/home_ui.py
+msgid "Recent"
+msgstr "Terkini"
+
+#: fission180/home_ui.py
+msgid "Recover..."
+msgstr "Pulihkan..."
+
+#: fission180/home_ui.py
+msgid "Remove every design that is not pinned from Recent"
+msgstr "Buang setiap desain yang tidak disematkan dari Terkini"
+
+#: fission180/home_ui.py
+msgid "Remove from List"
+msgstr "Buang dari Daftar"
+
+#: fission180/home_ui.py
+msgid ""
+"Saved outside This computer's folder, in:\n"
+"{file}"
+msgstr ""
+"Disimpan di luar folder Komputer ini, di:\n"
+"{file}"
+
+#: fission180/home_ui.py
+msgid ""
+"Saved outside This device's folder, in:\n"
+"{file}"
+msgstr ""
+"Disimpan di luar folder Perangkat ini, di:\n"
+"{file}"
+
+#: fission180/home_ui.py
+msgid ""
+"Saved outside This headset's folder, in:\n"
+"{file}"
+msgstr ""
+"Disimpan di luar folder Headset ini, di:\n"
+"{file}"
+
+#: fission180/home_ui.py
+msgid "Search designs"
+msgstr "Cari desain"
+
+#: fission180/home_ui.py
+msgid "Show in Folder, and more"
+msgstr "Tampilkan di Folder, dan lainnya"
+
+#: fission180/home_ui.py
+msgid "Start a new design (Ctrl+N)"
+msgstr "Mulai desain baru (Ctrl+N)"
+
+#: fission180/home_ui.py
+msgid "The AIs you added. Double-click one to use it."
+msgstr "AI yang Anda tambahkan. Klik ganda salah satunya untuk menggunakannya."
+
+#: fission180/home_ui.py
+msgid "The folder of {place} ({folder}) is not there. Choose another one in the ... menu (Change Folder...)."
+msgstr "Folder {place} ({folder}) tidak ada. Pilih folder lain di menu ... (Ganti Folder...)."
+
+#: fission180/home_ui.py
+#: fission180/locations_core.py
+msgid "This computer"
+msgstr "Komputer ini"
+
+#: fission180/home_ui.py
+msgid "This device"
+msgstr "Perangkat ini"
+
+#: fission180/home_ui.py
+msgid "This headset"
+msgstr "Headset ini"
+
+#: fission180/home_ui.py
+msgctxt "a design in a list"
+msgid "Unpin"
+msgstr "Lepas Sematan"
+
+#: fission180/home_ui.py
+msgid "{design} is not at {file} any more. Right-click it to Locate it, or to Remove it from the list."
+msgstr "{design} sudah tidak ada di {file}. Klik kanan untuk Cari Lokasi, atau untuk Buang dari Daftar."
+
+#: fission180/home_ui.py
+msgid "{design} is not there any more: right-click > Remove from List takes it off."
+msgstr "{design} sudah tidak ada di sana: klik kanan > Buang dari Daftar untuk mengeluarkannya."
+
+#: fission180/home_ui.py
+msgid "{design} is on a network drive that is not reachable now ({folder}). Is the NAS on, this computer on its network?"
+msgstr "{design} berada di drive jaringan yang saat ini tidak dapat dijangkau ({folder}). Apakah NAS menyala, dan komputer ini terhubung ke jaringannya?"
+
+#: fission180/home_ui.py
+msgid ""
+"{file}\n"
+"Kept online only by your cloud app: it downloads when you open it."
+msgstr ""
+"{file}\n"
+"Hanya disimpan online oleh aplikasi cloud Anda: berkas diunduh saat Anda membukanya."
+
+#: fission180/home_ui.py
+msgid ""
+"{file}\n"
+"On a network drive that is being looked for."
+msgstr ""
+"{file}\n"
+"Di drive jaringan yang sedang dicari."
+
+#: fission180/home_ui.py
+msgid ""
+"{file}\n"
+"On a network drive that is not reachable now."
+msgstr ""
+"{file}\n"
+"Di drive jaringan yang saat ini tidak dapat dijangkau."
+
+#: fission180/home_ui.py
+msgid ""
+"{file}\n"
+"Your cloud app made this copy: {original} was changed on two computers. Right-click: Compare, Keep This One."
+msgstr ""
+"{file}\n"
+"Aplikasi cloud Anda membuat salinan ini: {original} diubah di dua komputer. Klik kanan: Bandingkan, Pertahankan yang Ini."
+
+#: fission180/home_ui.py
+msgid "{place} is offline: {folder} is not reachable now. Is the cloud app running, the NAS on? Its designs come back when it is."
+msgstr "{place} offline: {folder} tidak dapat dijangkau saat ini. Apakah aplikasi cloud berjalan, dan NAS menyala? Desainnya akan kembali setelah itu."
+
+#: fission180/home_ui.py
+msgid "{place}, offline"
+msgstr "{place}, offline"
+
+#: fission180/home_update_ui.py
+msgid "Updated to {version}."
+msgstr "Diperbarui ke {version}."
+
+#: fission180/home_update_ui.py
+#: fission180/ribbon_ui.py
+#: fission180/update_ui.py
+msgid "What's new"
+msgstr "Yang Baru"
+
+#: fission180/home_update_ui.py
+msgid "{version} is available."
+msgstr "{version} tersedia."
+
+#: fission180/insert.py
+#: fission180/timeline_core.py
+msgid "Base Feature"
+msgstr "Fitur Dasar"
+
+#: fission180/insert.py
+msgid "Choose a PNG, JPEG, BMP, GIF or TIFF image."
+msgstr "Pilih gambar PNG, JPEG, BMP, GIF, atau TIFF."
+
+#: fission180/insert.py
+msgid "Choose an STL, OBJ, 3MF, PLY, FBX or USD file ({ending} is not one)."
+msgstr "Pilih berkas STL, OBJ, 3MF, PLY, FBX, atau USD ({ending} bukan salah satunya)."
+
+#: fission180/insert.py
+msgid "Choose an SVG, DXF or DWG file."
+msgstr "Pilih berkas SVG, DXF, atau DWG."
+
+#: fission180/insert.py
+msgid "Click two different points on the image."
+msgstr "Klik dua titik berbeda pada gambar."
+
+#: fission180/insert.py
+msgid "Faceted"
+msgstr "Berfaset"
+
+#: fission180/insert.py
+msgid "Its faces could not be fitted."
+msgstr "Mukanya tidak dapat dipaskan."
+
+#: fission180/insert.py
+msgid "Its mesh body is gone (deleted?). Edit the step and pick one."
+msgstr "Bodi mesh-nya sudah tidak ada (dihapus?). Edit langkah ini dan pilih satu."
+
+#: fission180/insert.py
+msgid "Its small rounded edges (radius about {radius} mm, {length} mm of them in all) were left sharp: put them back with Fillet."
+msgstr "Tepi kecilnya yang membulat (jari-jari sekitar {radius} mm, total {length} mm) dibiarkan tajam: kembalikan dengan Fillet."
+
+#: fission180/insert.py
+msgid "Left out, because they are no meshes: {parts}."
+msgstr "Tidak disertakan karena bukan mesh: {parts}."
+
+#: fission180/insert.py
+msgid "no ending"
+msgstr "tanpa ekstensi"
+
+#: fission180/insert.py
+msgid "Organic"
+msgstr "Organik"
+
+#: fission180/insert.py
+msgid "Parametric"
+msgstr "Parametrik"
+
+#: fission180/insert.py
+msgid "Parts of it are in other files that were not found: {files}."
+msgstr "Sebagian isinya ada di berkas lain yang tidak ditemukan: {files}."
+
+#: fission180/insert.py
+msgid "Prismatic"
+msgstr "Prismatik"
+
+#: fission180/insert.py
+msgid "Reading {file} ({size} MB)..."
+msgstr "Membaca {file} ({size} MB)..."
+
+#: fission180/insert.py
+msgid "Stopped: nothing was converted. Method Faceted is the quickest, or make the mesh smaller first (MESH > MODIFY > Reduce)."
+msgstr "Dihentikan: tidak ada yang dikonversi. Metode Berfaset paling cepat, atau perkecil mesh dahulu (MESH > MODIFIKASI > Kurangi)."
+
+#: fission180/insert.py
+msgid "That is very big: if it should be smaller, choose another Unit Type."
+msgstr "Itu sangat besar: jika seharusnya lebih kecil, pilih Jenis Satuan lain."
+
+#: fission180/insert.py
+msgid "That is very small: if it should be bigger, choose another Unit Type."
+msgstr "Itu sangat kecil: jika seharusnya lebih besar, pilih Jenis Satuan lain."
+
+#: fission180/insert.py
+#: fission180/sheetmetal_corner_round_ui.py
+#: fission180/sheetmetal_form.py
+#: fission180/sketch_chamfer_core.py
+msgid "The distance must be more than 0."
+msgstr "Jarak harus lebih dari 0."
+
+#: fission180/insert.py
+msgid "The file could not be read as a mesh: {error}"
+msgstr "Berkas tidak dapat dibaca sebagai mesh: {error}"
+
+#: fission180/insert.py
+msgid "The file could not be read: it is damaged, cut off or no {ext} file."
+msgstr "Berkas tidak dapat dibaca: rusak, terpotong, atau bukan berkas {ext}."
+
+#: fission180/insert.py
+msgid "The file could not be read: {error}."
+msgstr "Berkas tidak dapat dibaca: {error}."
+
+#: fission180/insert.py
+msgid "The file holds no meshes. {why}"
+msgstr "Berkas tidak memuat mesh. {why}"
+
+#: fission180/insert.py
+msgid "The file holds no triangles."
+msgstr "Berkas tidak memuat segitiga."
+
+#: fission180/insert.py
+msgid "The file holds no usable triangles: their corners are not numbers."
+msgstr "Berkas tidak memuat segitiga yang dapat digunakan: titik sudutnya bukan angka."
+
+#: fission180/insert.py
+msgid "The file holds only triangles with no area (all their corners on one line or in one point), so there is no shape to insert."
+msgstr "Berkas hanya memuat segitiga tanpa luas (semua titik sudutnya pada satu garis atau satu titik), jadi tidak ada bentuk untuk disisipkan."
+
+#: fission180/insert.py
+msgid "The file is cut short: it should hold {promised} triangles and holds {count} (a download that broke off?). Those were read; MESH > Repair can close the rest."
+msgstr "Berkas terpotong: seharusnya memuat {promised} segitiga, tetapi hanya memuat {count} (unduhan yang terputus?). Segitiga itu sudah dibaca; MESH > Perbaiki dapat menutup sisanya."
+
+#: fission180/insert.py
+msgid "The mesh body has no triangles."
+msgstr "Bodi mesh tidak memiliki segitiga."
+
+#: fission180/insert.py
+msgid "The mesh does not close into a solid."
+msgstr "Mesh tidak menutup menjadi solid."
+
+#: fission180/insert.py
+msgid "The mesh does not make a valid solid (its faces cross or fold). Repair it first (MESH tab > Repair, Rebuild)."
+msgstr "Mesh tidak menghasilkan solid yang valid (mukanya bersilangan atau terlipat). Perbaiki dahulu (tab MESH > Perbaiki, Bangun Ulang)."
+
+#: fission180/insert.py
+msgid "The mesh encloses no space (it is a flat sheet), so it is no solid."
+msgstr "Mesh tidak melingkupi ruang (berupa lembaran datar), jadi bukan solid."
+
+#: fission180/insert.py
+msgid "The mesh has %s triangles, too many to convert. Give it fewer first (MESH tab > Reduce or Remesh), then convert it."
+msgstr "Mesh memiliki %s segitiga, terlalu banyak untuk dikonversi. Kurangi dahulu (tab MESH > Kurangi atau Mesh Ulang), lalu konversi."
+
+#: fission180/insert.py
+msgid "The mesh is not watertight (it has holes or loose triangles), so it cannot become a solid. Repair the mesh first (MESH tab > Repair)."
+msgstr "Mesh tidak kedap air (ada lubang atau segitiga lepas), sehingga tidak dapat menjadi solid. Perbaiki mesh dahulu (tab MESH > Perbaiki)."
+
+#: fission180/insert.py
+msgid "The PLY file could not be read: {error}."
+msgstr "Berkas PLY tidak dapat dibaca: {error}."
+
+#: fission180/insert.py
+msgid "The scan's noise (about {size} mm) was cleaned off."
+msgstr "Noise hasil pindaian (sekitar {size} mm) telah dibersihkan."
+
+#: fission180/insert.py
+msgid "The solid would have %s flat faces, too many to work with. Give the mesh fewer faces first (MESH tab > Reduce or Remesh), then convert it."
+msgstr "Solid akan memiliki %s muka datar, terlalu banyak untuk dikerjakan. Kurangi muka mesh dahulu (tab MESH > Kurangi atau Mesh Ulang), lalu konversi."
+
+#: fission180/insert.py
+msgid "The triangles could not be sewn into faces."
+msgstr "Segitiga tidak dapat dijahit menjadi muka."
+
+#: fission180/insert.py
+msgid "This is mostly a free-form body: where nothing flat or round fits, Prismatic makes one flat face per triangle. Method Organic makes smooth faces."
+msgstr "Ini sebagian besar bodi bentuk bebas: di tempat yang tidak cocok dengan bentuk datar atau bundar, Prismatik membuat satu muka datar per segitiga. Metode Organik membuat muka yang halus."
+
+#: fission180/insert.py
+msgid "This noisy scan is not made of flat and round faces alone, so the solid has one flat face per triangle. Method Organic makes smooth faces."
+msgstr "Hasil pindaian yang ber-noise ini tidak hanya terdiri dari muka datar dan bundar, jadi solid memiliki satu muka datar per segitiga. Metode Organik membuat muka yang halus."
+
+#: fission180/insert.py
+msgid "{n} triangle with corners that are not numbers was left out."
+msgid_plural "{n} triangles with corners that are not numbers were left out."
+msgstr[0] "{n} segitiga dengan titik sudut yang bukan angka tidak disertakan."
+
+#: fission180/insert_ui.py
+msgid "(mesh body)"
+msgstr "(bodi mesh)"
+
+#: fission180/insert_ui.py
+msgid "A mesh body into a solid body (faceted or prismatic)"
+msgstr "Bodi mesh menjadi bodi solid (berfaset atau prismatik)"
+
+#: fission180/insert_ui.py
+msgid "A reference picture on a plane or a flat face"
+msgstr "Gambar referensi pada bidang atau muka datar"
+
+#: fission180/insert_ui.py
+msgid "An STL, OBJ, 3MF or PLY file as a mesh body"
+msgstr "Berkas STL, OBJ, 3MF, atau PLY sebagai bodi mesh"
+
+#: fission180/insert_ui.py
+msgid "As in the file"
+msgstr "Seperti dalam berkas"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+msgid "Canvas"
+msgstr "Kanvas"
+
+#: fission180/insert_ui.py
+msgid "Canvas Opacity"
+msgstr "Opasitas Kanvas"
+
+#: fission180/insert_ui.py
+#: fission180/mesh_move_ui.py
+msgctxt "verb: put in the middle"
+msgid "Center"
+msgstr "Pusatkan"
+
+#: fission180/insert_ui.py
+msgid "Click a flat face or one of the origin planes."
+msgstr "Klik muka datar atau salah satu bidang titik asal."
+
+#: fission180/insert_ui.py
+msgid "Click a plane or a flat face"
+msgstr "Klik bidang atau muka datar"
+
+#: fission180/insert_ui.py
+msgid "Click a second, different point."
+msgstr "Klik titik kedua yang berbeda."
+
+#: fission180/insert_ui.py
+msgid "Click on the image."
+msgstr "Klik pada gambar."
+
+#: fission180/insert_ui.py
+msgid "Click the first point on the image."
+msgstr "Klik titik pertama pada gambar."
+
+#: fission180/insert_ui.py
+msgid "Click the mesh body to convert."
+msgstr "Klik bodi mesh yang akan dikonversi."
+
+#: fission180/insert_ui.py
+msgid "Click the second point on the image."
+msgstr "Klik titik kedua pada gambar."
+
+#: fission180/insert_ui.py
+msgid "Display Through"
+msgstr "Tampilkan Tembus"
+
+#: fission180/insert_ui.py
+msgid "DXF and DWG files (*.dxf *.DXF *.dwg *.DWG);;All files (*)"
+msgstr "Berkas DXF dan DWG (*.dxf *.DXF *.dwg *.DWG);;Semua berkas (*)"
+
+#: fission180/insert_ui.py
+msgid "DXF Layers"
+msgstr "Lapisan DXF"
+
+#: fission180/insert_ui.py
+msgid "Edit Convert Mesh"
+msgstr "Edit Konversi Mesh"
+
+#: fission180/insert_ui.py
+msgid "Edit Insert Mesh"
+msgstr "Edit Sisipkan Mesh"
+
+#: fission180/insert_ui.py
+msgid "Flip Up Direction"
+msgstr "Balik Arah Atas"
+
+#: fission180/insert_ui.py
+msgid "Images (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff);;All files (*)"
+msgstr "Gambar (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff);;Semua berkas (*)"
+
+#: fission180/insert_ui.py
+msgid "Insert Canvas"
+msgstr "Sisipkan Kanvas"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+msgid "Insert DXF"
+msgstr "Sisipkan DXF"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Insert Mesh"
+msgstr "Sisipkan Mesh"
+
+#: fission180/insert_ui.py
+msgid "Insert Mode"
+msgstr "Mode Sisipan"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Insert STEP"
+msgstr "Sisipkan STEP"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+msgid "Insert SVG"
+msgstr "Sisipkan SVG"
+
+#: fission180/insert_ui.py
+msgid "Mesh files (*.stl *.obj *.3mf *.ply *.fbx *.usdz *.usda *.usdc *.usd *.STL *.OBJ *.3MF *.PLY *.FBX *.USDZ *.USDA *.USDC *.USD);;All files (*)"
+msgstr "Berkas mesh (*.stl *.obj *.3mf *.ply *.fbx *.usdz *.usda *.usdc *.usd *.STL *.OBJ *.3MF *.PLY *.FBX *.USDZ *.USDA *.USDC *.USD);;Semua berkas (*)"
+
+#: fission180/insert_ui.py
+#: fission180/mesh_ui.py
+msgid "Method"
+msgstr "Metode"
+
+#: fission180/insert_ui.py
+#: fission180/mesh_move_ui.py
+msgid "Move to Ground"
+msgstr "Pindahkan ke Lantai"
+
+#: fission180/insert_ui.py
+msgid "not watertight: repair the mesh first (MESH tab > Repair)"
+msgstr "tidak kedap air: perbaiki mesh dahulu (tab MESH > Perbaiki)"
+
+#: fission180/insert_ui.py
+msgid "One Sketch per Layer"
+msgstr "Satu Sketsa per Lapisan"
+
+#: fission180/insert_ui.py
+msgid "Opacity, Display Through, position and scale of a canvas"
+msgstr "Opasitas, Tampilkan Tembus, posisi, dan skala kanvas"
+
+#: fission180/insert_ui.py
+msgid "Pick a canvas to calibrate (right-click it in the browser)."
+msgstr "Pilih kanvas yang akan dikalibrasi (klik kanan di penjelajah)."
+
+#: fission180/insert_ui.py
+msgid "Pick the canvas first (right-click it in the browser > Calibrate)."
+msgstr "Pilih kanvas dahulu (klik kanan di penjelajah > Kalibrasi)."
+
+#: fission180/insert_ui.py
+msgid "Pick the canvas first (right-click it in the browser > Edit Canvas)."
+msgstr "Pilih kanvas dahulu (klik kanan di penjelajah > Edit Kanvas)."
+
+#: fission180/insert_ui.py
+msgid "Selectable"
+msgstr "Dapat Dipilih"
+
+#: fission180/insert_ui.py
+msgid "Single Sketch"
+msgstr "Satu Sketsa"
+
+#: fission180/insert_ui.py
+msgid "Sketch: {name}"
+msgstr "Sketsa: {name}"
+
+#: fission180/insert_ui.py
+msgid "STEP or IGES files as components: their parts, copies, names and colours (pick several at once; a part inserted again is another occurrence of it). Also Partdown designs, with their timeline"
+msgstr "Berkas STEP atau IGES sebagai komponen: part, salinan, nama, dan warnanya (pilih beberapa sekaligus; part yang disisipkan lagi menjadi instans lain darinya). Juga desain Partdown, beserta linimasanya"
+
+#: fission180/insert_ui.py
+msgid "STEP, IGES and SAT files (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat *.SAT);;Partdown designs (*.zip *.asm *.part *.asm.txt *.part.txt);;All files (*)"
+msgstr "Berkas STEP, IGES, dan SAT (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat *.SAT);;Desain Partdown (*.zip *.asm *.part *.asm.txt *.part.txt);;Semua berkas (*)"
+
+#: fission180/insert_ui.py
+msgid "SVG files (*.svg *.SVG);;All files (*)"
+msgstr "Berkas SVG (*.svg *.SVG);;Semua berkas (*)"
+
+#: fission180/insert_ui.py
+#: fission180/mesh_ui.py
+msgid "That is not a mesh body: click a mesh body (INSERT > Insert Mesh)."
+msgstr "Itu bukan bodi mesh: klik bodi mesh (SISIPKAN > Sisipkan Mesh)."
+
+#: fission180/insert_ui.py
+msgid "The curves of a DXF or DWG file into a sketch (layers kept apart if you like)"
+msgstr "Kurva dari berkas DXF atau DWG ke dalam sketsa (lapisannya dapat dipisahkan jika diinginkan)"
+
+#: fission180/insert_ui.py
+msgid "The curves of an SVG file into a sketch"
+msgstr "Kurva dari berkas SVG ke dalam sketsa"
+
+#: fission180/insert_ui.py
+msgid "The file holds no curves that can go into a sketch."
+msgstr "Berkas tidak memuat kurva yang dapat masuk ke sketsa."
+
+#: fission180/insert_ui.py
+msgid "the mesh is not watertight (open edges)"
+msgstr "mesh tidak kedap air (ada tepi terbuka)"
+
+#: fission180/insert_ui.py
+msgid "The scale is a number, like 2 or 0.5."
+msgstr "Skala berupa angka, misalnya 2 atau 0,5."
+
+#: fission180/insert_ui.py
+msgid "There is no mesh body to convert yet (INSERT > Insert Mesh first)."
+msgstr "Belum ada bodi mesh untuk dikonversi (SISIPKAN > Sisipkan Mesh dahulu)."
+
+#: fission180/insert_ui.py
+msgid "Two points on the canvas and their real distance size the picture"
+msgstr "Dua titik pada kanvas dan jarak sebenarnya menentukan ukuran gambar"
+
+#: fission180/insert_ui.py
+msgid "Type the real distance between the two points and press Enter."
+msgstr "Ketik jarak sebenarnya antara kedua titik dan tekan Enter."
+
+#: fission180/insert_ui.py
+msgid "{count} curves in {n} layer"
+msgid_plural "{count} curves in {n} layers"
+msgstr[0] "{count} kurva dalam {n} lapisan"
+
+#: fission180/insert_ui.py
+msgid "{layer} ({n} curve)"
+msgid_plural "{layer} ({n} curves)"
+msgstr[0] "{layer} ({n} kurva)"
+
+#: fission180/insert_ui.py
+msgid "{n} triangle"
+msgid_plural "{n} triangles"
+msgstr[0] "{n} segitiga"
+
+#: fission180/insert_ui.py
+msgid "{n} triangle, {size}"
+msgid_plural "{n} triangles, {size}"
+msgstr[0] "{n} segitiga, {size}"
+
+#: fission180/insert_ui.py
+msgid "{n} triangle: a big mesh, the conversion can take a while"
+msgid_plural "{n} triangles: a big mesh, the conversion can take a while"
+msgstr[0] "{n} segitiga: mesh besar, konversi dapat memakan waktu"
+
+#: fission180/insert_ui.py
+msgid "{width} x {height} pixels, {size}. Drag the arrows to move it, the curved handle to turn it, the right arrow to scale it."
+msgstr "{width} x {height} piksel, {size}. Seret panah untuk memindahkannya, gagang lengkung untuk memutarnya, panah kanan untuk menskalakannya."
+
+#: fission180/insert_ui.py
+msgid "{width} x {height} pixels, {size}. Drag the arrows to move it, the curved handle to turn it, the right arrow to scale it. To size it exactly: right-click the canvas in the browser > Calibrate."
+msgstr "{width} x {height} piksel, {size}. Seret panah untuk memindahkannya, gagang lengkung untuk memutarnya, panah kanan untuk menskalakannya. Untuk ukuran yang tepat: klik kanan kanvas di penjelajah > Kalibrasi."
+
+#: fission180/insert_ui.py
+msgid "⚠ Click a plane or a flat face first."
+msgstr "⚠ Klik bidang atau muka datar dahulu."
+
+#: fission180/insert_ui.py
+msgid "⚠ Click the mesh body to convert."
+msgstr "⚠ Klik bodi mesh yang akan dikonversi."
+
+#: fission180/insert_ui.py
+msgid "⚠ Click two points on the image first."
+msgstr "⚠ Klik dua titik pada gambar dahulu."
+
+#: fission180/insert_ui.py
+msgid "⚠ Nothing to insert: tick at least one layer."
+msgstr "⚠ Tidak ada yang akan disisipkan: centang sedikitnya satu lapisan."
+
+#: fission180/insert_ui.py
+msgid "⚠ The scale must be more than 0."
+msgstr "⚠ Skala harus lebih dari 0."
+
+#: fission180/locations_core.py
+msgid "Dropbox (work)"
+msgstr "Dropbox (kerja)"
+
+#: fission180/locations_core.py
+#: fission180/locations_ui.py
+msgid "OneDrive (work)"
+msgstr "OneDrive (kerja)"
+
+#: fission180/locations_core.py
+msgid "The place {place} ({place_folder}) is inside {folder}."
+msgstr "Lokasi {place} ({place_folder}) berada di dalam {folder}."
+
+#: fission180/locations_core.py
+msgid "Unknown kind of place: {kind}"
+msgstr "Jenis lokasi tidak dikenal: {kind}"
+
+#: fission180/locations_core.py
+msgid "{folder} is already the place {place}."
+msgstr "{folder} sudah menjadi lokasi {place}."
+
+#: fission180/locations_core.py
+msgid "{folder} is inside the place {place} ({place_folder})."
+msgstr "{folder} berada di dalam lokasi {place} ({place_folder})."
+
+#: fission180/locations_core.py
+msgctxt "whose copy of a design it is"
+msgid "{name}'s"
+msgstr "Milik {name}"
+
+#: fission180/locations_ui.py
+msgid "Another folder"
+msgstr "Folder lain"
+
+#: fission180/locations_ui.py
+msgid "Changed since you opened it"
+msgstr "Berubah sejak Anda membukanya"
+
+#: fission180/locations_ui.py
+msgid "Choose any folder for your designs."
+msgstr "Pilih folder mana saja untuk desain Anda."
+
+#: fission180/locations_ui.py
+msgid "Choose the folder: a mapped drive or a network path such as \\\\nas\\share\\Fission180. An offline NAS shows greyed, never an error."
+msgstr "Pilih folder: drive yang dipetakan atau jalur jaringan seperti \\\\nas\\share\\Fission180. NAS yang offline ditampilkan redup, tidak pernah sebagai kesalahan."
+
+#: fission180/locations_ui.py
+msgid "Connect a cloud or NAS"
+msgstr "Hubungkan cloud atau NAS"
+
+#: fission180/locations_ui.py
+#: fission180/ribbon_config.py
+msgid "Connect a Cloud or NAS"
+msgstr "Hubungkan Cloud atau NAS"
+
+#: fission180/locations_ui.py
+msgid "Found {cloud} at {folder}. Fission 180 keeps your designs in a {subfolder} folder there; the {cloud} app keeps them in sync with your other computers."
+msgstr "{cloud} ditemukan di {folder}. Fission 180 menyimpan desain Anda dalam folder {subfolder} di sana; aplikasi {cloud} menyinkronkannya dengan komputer Anda yang lain."
+
+#: fission180/locations_ui.py
+msgid ""
+"If you change it here too, one of the two windows' work is overwritten (Fission 180 asks before saving).\n"
+"\n"
+"Open read-only to look at it, or Open anyway to work on it here."
+msgstr ""
+"Jika Anda mengubahnya di sini juga, pekerjaan di salah satu dari kedua jendela akan tertimpa (Fission 180 bertanya sebelum menyimpan).\n"
+"\n"
+"Buka Hanya Baca untuk melihatnya, atau Tetap Buka untuk mengerjakannya di sini."
+
+#: fission180/locations_ui.py
+msgid "Keep both"
+msgstr "Pertahankan Keduanya"
+
+#: fission180/locations_ui.py
+msgid "Keep versions with git (only if no cloud app syncs it)"
+msgstr "Simpan versi dengan git (hanya jika tidak ada aplikasi cloud yang menyinkronkannya)"
+
+#: fission180/locations_ui.py
+msgid "NAS or network folder"
+msgstr "NAS atau folder jaringan"
+
+#: fission180/locations_ui.py
+msgid "Open anyway"
+msgstr "Tetap Buka"
+
+#: fission180/locations_ui.py
+msgctxt "the design is open there"
+msgid "Open in another Fission 180 window"
+msgstr "Terbuka di jendela Fission 180 lain"
+
+#: fission180/locations_ui.py
+msgctxt "the design is open there"
+msgid "Open on another computer"
+msgstr "Terbuka di komputer lain"
+
+#: fission180/locations_ui.py
+msgid "Open read-only"
+msgstr "Buka Hanya Baca"
+
+#: fission180/locations_ui.py
+msgid "Open theirs"
+msgstr "Buka Milik Mereka"
+
+#: fission180/locations_ui.py
+msgid "Replace theirs"
+msgstr "Ganti Milik Mereka"
+
+#: fission180/locations_ui.py
+msgid "Saved yours as {file}. Theirs stays as {other}."
+msgstr "Milik Anda disimpan sebagai {file}. Milik mereka tetap sebagai {other}."
+
+#: fission180/locations_ui.py
+#: fission180/manufacture_templates_ui.py
+msgid "That did not work: {error}"
+msgstr "Tidak berhasil: {error}"
+
+#: fission180/locations_ui.py
+msgid "The folder {folder} cannot be made: {error}"
+msgstr "Folder {folder} tidak dapat dibuat: {error}"
+
+#: fission180/locations_ui.py
+msgid "The place could not be connected: {error}"
+msgstr "Lokasi tidak dapat dihubungkan: {error}"
+
+#: fission180/locations_ui.py
+msgid "Where"
+msgstr "Lokasi"
+
+#: fission180/locations_ui.py
+msgid "{cloud} was not found on this computer. Is its app installed and signed in? You can also choose its folder with Browse..."
+msgstr "{cloud} tidak ditemukan di komputer ini. Apakah aplikasinya terinstal dan sudah masuk ke akun? Anda juga dapat memilih foldernya dengan Telusuri..."
+
+#: fission180/locations_ui.py
+msgid "{design} is open in another Fission 180 window on this computer since {time}."
+msgstr "{design} terbuka di jendela Fission 180 lain di komputer ini sejak {time}."
+
+#: fission180/locations_ui.py
+msgid "{design} is open on {computer} ({user}) since {time}."
+msgstr "{design} terbuka di {computer} ({user}) sejak {time}."
+
+#: fission180/locations_ui.py
+msgid "{design} is open on {computer} since {time}."
+msgstr "{design} terbuka di {computer} sejak {time}."
+
+#: fission180/locations_ui.py
+msgid ""
+"{design} was changed at {time}, after you opened it here (on another computer, in another Fission 180 window or by another program). Saving now would overwrite that work.\n"
+"\n"
+"Keep both: your design is saved beside it as a copy. Replace theirs: your design overwrites it. Open theirs: their design opens read-only next to yours."
+msgstr ""
+"{design} diubah pada {time}, setelah Anda membukanya di sini (di komputer lain, di jendela Fission 180 lain, atau oleh program lain). Menyimpan sekarang akan menimpa pekerjaan itu.\n"
+"\n"
+"Pertahankan Keduanya: desain Anda disimpan di sampingnya sebagai salinan. Ganti Milik Mereka: desain Anda menimpanya. Buka Milik Mereka: desain mereka dibuka hanya baca di samping desain Anda."
+
+#: fission180/locations_ui.py
+msgid "{design} was opened read-only: it is open on another computer. Use Save As to keep your changes as a new design."
+msgstr "{design} dibuka hanya baca: desain ini sedang terbuka di komputer lain. Gunakan Simpan Sebagai untuk menyimpan perubahan Anda sebagai desain baru."
+
+#: fission180/preferences_ui.py
+msgid "(Not available in Fission 180 yet.)"
+msgstr "(Belum tersedia di Fission 180.)"
+
+#: fission180/preferences_ui.py
+msgid "Change..."
+msgstr "Ubah..."
+
+#: fission180/preferences_ui.py
+msgid "Command"
+msgstr "Perintah"
+
+#: fission180/preferences_ui.py
+msgid "Defaults shown: OK or Apply keeps them."
+msgstr "Nilai bawaan ditampilkan: OK atau Terapkan menyimpannya."
+
+#: fission180/preferences_ui.py
+msgid "Fission 180 sends nothing by itself except the update check: one request to GitHub that asks for the newest release (General > Updates switches it off). There is no account and no data collection. Besides that, only the Add-on Manager goes online, with these settings."
+msgstr "Fission 180 tidak mengirim apa pun dengan sendirinya selain pemeriksaan pembaruan: satu permintaan ke GitHub yang menanyakan rilis terbaru (Umum > Pembaruan menonaktifkannya). Tidak ada akun dan tidak ada pengumpulan data. Selain itu, hanya Manajer Pengaya yang terhubung ke internet, dengan setelan ini."
+
+#: fission180/preferences_ui.py
+msgid "Fission 180's preferences: navigation, units of new designs, design history, materials, graphics, network (Fusion's Preferences window)"
+msgstr "Preferensi Fission 180: navigasi, satuan desain baru, riwayat desain, material, grafis, jaringan (jendela Preferences di Fusion)"
+
+#: fission180/preferences_ui.py
+msgid "Found on this computer: {programs}"
+msgstr "Ditemukan di komputer ini: {programs}"
+
+#: fission180/preferences_ui.py
+msgid "Give every command its default key back?"
+msgstr "Kembalikan setiap perintah ke tombol bawaannya?"
+
+#: fission180/preferences_ui.py
+msgid "Key"
+msgstr "Tombol"
+
+#: fission180/preferences_ui.py
+msgid "Preferences could not open: {error}"
+msgstr "Preferensi tidak dapat dibuka: {error}"
+
+#: fission180/preferences_ui.py
+msgid "Reset All Shortcuts"
+msgstr "Reset Semua Pintasan"
+
+#: fission180/preferences_ui.py
+msgid "Restart Fission 180 to see the new {options}."
+msgstr "Mulai ulang Fission 180 untuk melihat {options} yang baru."
+
+#: fission180/preferences_ui.py
+#: fission180/qt_words.py
+msgid "Restore Defaults"
+msgstr "Pulihkan Bawaan"
+
+#: fission180/preferences_ui.py
+msgid "Search commands or keys"
+msgstr "Cari perintah atau tombol"
+
+#: fission180/prefs_core.py
+msgid "3MF keeps every body as its own named object, in millimetres; STL is one mesh."
+msgstr "3MF menyimpan setiap bodi sebagai objek tersendiri dengan namanya, dalam milimeter; STL adalah satu mesh."
+
+#: fission180/prefs_core.py
+msgid "A body shows its material's look; a default look of its own is not built yet."
+msgstr "Bodi menampilkan penampilan materialnya; penampilan bawaan tersendiri belum tersedia."
+
+#: fission180/prefs_core.py
+msgid "A design's own units: Document Settings > Units in its browser."
+msgstr "Satuan sebuah desain: Setelan Dokumen > Satuan di penjelajahnya."
+
+#: fission180/prefs_core.py
+msgid "A new sketch on a flat face of the part gets the face's edges as projected (purple) curves, so the shapes you draw against them make profiles. Delete them in the sketch if you do not want them: they stay deleted."
+msgstr "Sketsa baru pada muka datar part mendapat tepi muka itu sebagai kurva proyeksi (ungu), sehingga bentuk yang Anda gambar pada tepi itu membentuk profil. Hapus kurva itu di sketsa jika tidak diinginkan: kurva tidak akan muncul lagi."
+
+#: fission180/prefs_core.py
+msgid "A program (VS Code, Notepad++...) that Edit opens scripts with; empty: FreeCAD's own editor."
+msgstr "Program (VS Code, Notepad++...) yang dipakai Edit untuk membuka skrip; kosong: editor FreeCAD sendiri."
+
+#: fission180/prefs_core.py
+msgid "Active component visibility"
+msgstr "Visibilitas komponen aktif"
+
+#: fission180/prefs_core.py
+msgid "Add a constraint when a point is placed on a guide"
+msgstr "Tambahkan batasan saat titik ditempatkan pada garis bantu"
+
+#: fission180/prefs_core.py
+msgid "Add-ins folder"
+msgstr "Folder add-in"
+
+#: fission180/prefs_core.py
+msgid "AI apps"
+msgstr "Aplikasi AI"
+
+#: fission180/prefs_core.py
+msgid "Alias's Shift + Alt + mouse buttons are not built yet."
+msgstr "Shift + Alt + tombol mouse dari Alias belum tersedia."
+
+#: fission180/prefs_core.py
+msgid "Angles are shown with the general precision."
+msgstr "Sudut ditampilkan dengan presisi umum."
+
+#: fission180/prefs_core.py
+msgid "Anti-aliasing"
+msgstr "Anti-aliasing"
+
+#: fission180/prefs_core.py
+msgid "Ask for a version description on every save"
+msgstr "Minta deskripsi versi setiap kali menyimpan"
+
+#: fission180/prefs_core.py
+msgid "Auto project edges on reference"
+msgstr "Proyeksikan otomatis tepi yang dirujuk"
+
+#: fission180/prefs_core.py
+msgid "Auto project geometry on active sketch plane"
+msgstr "Proyeksikan otomatis geometri pada bidang sketsa aktif"
+
+#: fission180/prefs_core.py
+msgid "Auto: on a laptop's touchpad, two fingers dragged pan the view (with Shift held they orbit it) and a pinch zooms about the pointer; a mouse wheel still zooms. Off: scrolling zooms, as with a mouse wheel (pick it if your mouse's wheel ever pans). On: scrolling always pans and a pinch or Ctrl + scroll zooms (for a touchpad Auto does not recognise; a mouse wheel then pans too)."
+msgstr "Otomatis: pada touchpad laptop, seretan dua jari menggeser tampilan (dengan Shift ditahan, melakukan orbit) dan cubitan melakukan zoom di sekitar penunjuk; roda mouse tetap melakukan zoom. Nonaktif: menggulir melakukan zoom, seperti dengan roda mouse (pilih ini jika roda mouse Anda sesekali menggeser tampilan). Aktif: menggulir selalu menggeser, dan cubitan atau Ctrl + gulir melakukan zoom (untuk touchpad yang tidak dikenali Otomatis; roda mouse saat itu juga menggeser)."
+
+#: fission180/prefs_core.py
+#: fission180/versions.py
+msgid "Automatic version on close"
+msgstr "Versi otomatis saat menutup"
+
+#: fission180/prefs_core.py
+msgid "Betas too"
+msgstr "Beta juga"
+
+#: fission180/prefs_core.py
+msgid "Better display"
+msgstr "Tampilan lebih baik"
+
+#: fission180/prefs_core.py
+msgid "Better performance"
+msgstr "Performa lebih baik"
+
+#: fission180/prefs_core.py
+msgid "Capture design history"
+msgstr "Rekam riwayat desain"
+
+#: fission180/prefs_core.py
+msgid "Check for updates when Fission 180 starts"
+msgstr "Periksa pembaruan saat Fission 180 dimulai"
+
+#: fission180/prefs_core.py
+msgid "Constrained turns about the up axis and never rolls; Free tumbles."
+msgstr "Orbit Terbatas berputar pada sumbu tegak dan tidak pernah miring; Orbit Bebas berputar ke segala arah."
+
+#: fission180/prefs_core.py
+msgid "Dark (Fission 180's own)"
+msgstr "Gelap (khas Fission 180)"
+
+#: fission180/prefs_core.py
+msgid "Dashed guides from the points you hover, level / upright / perpendicular snaps."
+msgstr "Garis bantu putus-putus dari titik yang dilewati penunjuk, snap mendatar / tegak / tegak lurus."
+
+#: fission180/prefs_core.py
+msgid "Decimal places shown in value boxes and measurements."
+msgstr "Jumlah angka desimal di kotak nilai dan hasil pengukuran."
+
+#: fission180/prefs_core.py
+msgid "decimals"
+msgstr "desimal"
+
+#: fission180/prefs_core.py
+msgid "Default appearance"
+msgstr "Penampilan bawaan"
+
+#: fission180/prefs_core.py
+msgid "Default modeling orientation"
+msgstr "Orientasi pemodelan bawaan"
+
+#: fission180/prefs_core.py
+msgid "Default Orbit type"
+msgstr "Jenis orbit bawaan"
+
+#: fission180/prefs_core.py
+msgid "Default physical material"
+msgstr "Material fisik bawaan"
+
+#: fission180/prefs_core.py
+msgid "Default Units"
+msgstr "Satuan Bawaan"
+
+#: fission180/prefs_core.py
+msgid "Default units for new designs"
+msgstr "Satuan bawaan untuk desain baru"
+
+#: fission180/prefs_core.py
+#: fission180/ribbon_ui.py
+msgctxt "the workspace"
+msgid "Design"
+msgstr "Desain"
+
+#: fission180/prefs_core.py
+msgid "Design History"
+msgstr "Riwayat Desain"
+
+#: fission180/prefs_core.py
+msgctxt "a group of settings: how the screen is drawn"
+msgid "Display"
+msgstr "Tampilan"
+
+#: fission180/prefs_core.py
+msgid "Editor for Edit"
+msgstr "Editor untuk Edit"
+
+#: fission180/prefs_core.py
+msgid "Expanded tooltip delay"
+msgstr "Jeda tooltip yang diperluas"
+
+#: fission180/prefs_core.py
+msgid "First component Ground to Parent"
+msgstr "Jangkarkan komponen pertama ke induk"
+
+#: fission180/prefs_core.py
+msgid "Fission 180 always draws with OpenGL."
+msgstr "Fission 180 selalu menggambar dengan OpenGL."
+
+#: fission180/prefs_core.py
+msgid "Fission 180's colours. Dark: Fission 180's own look. Light: the white look of Fusion's default. Neon Lights: a cyberpunk look with glowing colours you choose (its own page in Preferences). The window changes at once; a few icons of FreeCAD's own menus change at the next start."
+msgstr "Warna Fission 180. Gelap: tampilan khas Fission 180. Terang: tampilan putih seperti bawaan Fusion. Lampu Neon: tampilan cyberpunk dengan warna menyala pilihan Anda (dengan halaman sendiri di Preferensi). Jendela langsung berubah; beberapa ikon pada menu FreeCAD sendiri berubah saat program dimulai berikutnya."
+
+#: fission180/prefs_core.py
+msgid "Fission 180's views, ViewCube and sketches are made for Z up."
+msgstr "Tampilan, Kubus Pandang, dan sketsa Fission 180 dibuat untuk Z ke atas."
+
+#: fission180/prefs_core.py
+msgid "Fission 180's: no title bar from the system (more room for the design); minimize, maximize and close sit at the right end of Fission 180's top row, drag an empty part of that row to move the window, double-click it to maximize, drag the window's edges to resize it. The system's: the usual title bar above Fission 180."
+msgstr "Milik Fission 180: tanpa bilah judul dari sistem (lebih banyak ruang untuk desain); perkecil, perbesar, dan tutup ada di ujung kanan baris atas Fission 180, seret bagian kosong baris itu untuk memindahkan jendela, klik ganda untuk memperbesarnya, seret tepi jendela untuk mengubah ukurannya. Milik sistem: bilah judul biasa di atas Fission 180."
+
+#: fission180/prefs_core.py
+msgid "Fission 180: the normal versions. A test line: builds of something still being tried, less tested than the normal ones. Switching offers the other one's newest version (the full installer); switch back the same way."
+msgstr "Fission 180: versi normal. Jalur uji: versi dari sesuatu yang masih dicoba, kurang teruji dibanding versi normal. Saat beralih, versi terbaru dari jalur yang dipilih ditawarkan (penginstal lengkap); beralih kembali dengan cara yang sama."
+
+#: fission180/prefs_core.py
+msgid "For the Add-on Manager (Scripts and Add-Ins > Get Add-Ons). The check for updates goes through the system's own settings."
+msgstr "Untuk Manajer Pengaya (Skrip dan Add-In > Dapatkan Pengaya). Pemeriksaan pembaruan memakai setelan sistem."
+
+#: fission180/prefs_core.py
+msgid "Fusion always asks; Enter saves without a description."
+msgstr "Fusion selalu bertanya; Enter menyimpan tanpa deskripsi."
+
+#: fission180/prefs_core.py
+msgid "Fusion: middle button pans, Shift + middle orbits, the wheel zooms. SolidWorks: middle button orbits, Ctrl + middle pans."
+msgstr "Fusion: tombol tengah menggeser, Shift + tombol tengah melakukan orbit, roda melakukan zoom. SolidWorks: tombol tengah melakukan orbit, Ctrl + tombol tengah menggeser."
+
+#: fission180/prefs_core.py
+msgid "General precision"
+msgstr "Presisi umum"
+
+#: fission180/prefs_core.py
+msgid "Graphics"
+msgstr "Grafis"
+
+#: fission180/prefs_core.py
+msgid "Graphics driver"
+msgstr "Driver grafis"
+
+#: fission180/prefs_core.py
+msgid "How long the pointer stays still on a command before its expanded tooltip shows (1000 ms is one second)."
+msgstr "Berapa lama penunjuk diam pada perintah sebelum tooltip yang diperluas muncul (1000 ms adalah satu detik)."
+
+#: fission180/prefs_core.py
+msgid "How often a recovery copy of every changed design is written."
+msgstr "Seberapa sering salinan pemulihan dari setiap desain yang berubah ditulis."
+
+#: fission180/prefs_core.py
+msgid "Interface size"
+msgstr "Ukuran antarmuka"
+
+#: fission180/prefs_core.py
+msgid "Inventor's F2 / F3 / F4 with the left button are not built in Fission 180 yet."
+msgstr "F2 / F3 / F4 dari Inventor dengan tombol kiri belum tersedia di Fission 180."
+
+#: fission180/prefs_core.py
+msgid "Keep versions with git in the project folder"
+msgstr "Simpan versi dengan git di folder proyek"
+
+#: fission180/prefs_core.py
+msgid "Keyboard Shortcuts"
+msgstr "Pintasan Keyboard"
+
+#: fission180/prefs_core.py
+msgid "Language"
+msgstr "Bahasa"
+
+#: fission180/prefs_core.py
+msgid "Light (white, like Fusion's default)"
+msgstr "Terang (putih, seperti bawaan Fusion)"
+
+#: fission180/prefs_core.py
+msgid "Modeling"
+msgstr "Pemodelan"
+
+#: fission180/prefs_core.py
+msgid "Navigation"
+msgstr "Navigasi"
+
+#: fission180/prefs_core.py
+msgid "Neon Lights (cyberpunk, your colours)"
+msgstr "Lampu Neon (cyberpunk, warna Anda sendiri)"
+
+#: fission180/prefs_core.py
+msgid "Network"
+msgstr "Jaringan"
+
+#: fission180/prefs_core.py
+msgid "New designs record a timeline (parametric). Off: new designs start without history (direct modeling); a design's own setting is in its browser menu."
+msgstr "Desain baru merekam linimasa (parametrik). Nonaktif: desain baru dimulai tanpa riwayat (pemodelan langsung); setelan masing-masing desain ada di menunya di penjelajah."
+
+#: fission180/prefs_core.py
+msgid "No proxy"
+msgstr "Tanpa proxy"
+
+#: fission180/prefs_core.py
+msgid "Off: rolling the wheel away from you zooms in. On: it zooms out."
+msgstr "Nonaktif: memutar roda menjauhi Anda memperbesar tampilan. Aktif: memperkecil tampilan."
+
+#: fission180/prefs_core.py
+msgid "On (Fusion's default): closing a saved design with changes saves them as a new version. Off: closing it asks whether to save a version first."
+msgstr "Aktif (bawaan Fusion): menutup desain tersimpan yang berubah akan menyimpan perubahannya sebagai versi baru. Nonaktif: saat menutup, Anda ditanya apakah ingin menyimpan versi dahulu."
+
+#: fission180/prefs_core.py
+msgid "On: an AI app set up with File > Add an AI App can build, change and save designs; Fission 180 asks you the first time in each session, and every step is one Undo. Off: nothing reaches Fission 180."
+msgstr "Aktif: aplikasi AI yang disiapkan dengan Berkas > Tambah Aplikasi AI dapat membuat, mengubah, dan menyimpan desain; Fission 180 meminta izin Anda pada kali pertama di setiap sesi, dan setiap langkah adalah satu Urungkan. Nonaktif: tidak ada yang dapat menjangkau Fission 180."
+
+#: fission180/prefs_core.py
+msgid "On: Fission 180 opens on its Home tab (your recent designs, New design, Open), and closing the last design comes back to it. Off: an empty window, as before."
+msgstr "Aktif: Fission 180 terbuka di tab Beranda (desain terkini Anda, Desain Baru, Buka), dan kembali ke sana setelah desain terakhir ditutup. Nonaktif: jendela kosong, seperti sebelumnya."
+
+#: fission180/prefs_core.py
+msgid "On: in the 3D view one finger dragged turns the view (while a command or a sketch is open it works like the mouse), two fingers pan, a pinch zooms, a tap clicks, and holding a finger still or tapping with two fingers right-clicks. Off: a finger works like the mouse everywhere."
+msgstr "Aktif: di tampilan 3D, seretan satu jari memutar tampilan (saat perintah atau sketsa terbuka, satu jari bekerja seperti mouse), dua jari menggeser, cubitan melakukan zoom, ketukan mengeklik, dan menahan satu jari diam atau mengetuk dengan dua jari melakukan klik kanan. Nonaktif: jari bekerja seperti mouse di mana saja."
+
+#: fission180/prefs_core.py
+msgid "On: keep the pointer still on a ribbon command and its tooltip grows into a picture, what it does and the steps to use it. Off: only its name, one line and its key."
+msgstr "Aktif: diamkan penunjuk pada perintah di pita dan tooltip-nya meluas menjadi gambar, kegunaannya, dan langkah-langkah memakainya. Nonaktif: hanya nama, satu baris, dan tombolnya."
+
+#: fission180/prefs_core.py
+msgid "On: once a day Fission 180 asks GitHub whether a newer version exists (one request, nothing about you is sent) and says so on the Home tab. Off: only Help > Check for Updates asks. Nothing is ever installed without your click on Update now."
+msgstr "Aktif: sekali sehari Fission 180 menanyakan kepada GitHub apakah ada versi yang lebih baru (satu permintaan, tidak ada data tentang Anda yang dikirim) dan memberitahukannya di tab Beranda. Nonaktif: hanya Bantuan > Periksa Pembaruan yang bertanya. Tidak ada yang pernah diinstal tanpa klik Anda pada Perbarui Sekarang."
+
+#: fission180/prefs_core.py
+msgid "On: the program opens straight in Fission 180, without FreeCAD's Start page, from the next start. Off: FreeCAD's own start workbench and Start page as before."
+msgstr "Aktif: mulai pembukaan berikutnya, program langsung terbuka di Fission 180, tanpa halaman Mulai FreeCAD. Nonaktif: workbench awal dan halaman Mulai FreeCAD sendiri seperti sebelumnya."
+
+#: fission180/prefs_core.py
+msgid "On: whenever something takes longer than about a second, a line over the 3D view says what it is and for how long (\"Opening Drone (12 s)\"), with a ring that turns, also while the window itself cannot answer. Off: no such line. (The windows with a Cancel button and the AI's line with Stop are always shown.)"
+msgstr "Aktif: setiap kali sesuatu berlangsung lebih dari sekitar satu detik, sebuah baris di atas tampilan 3D menyebutkan apa yang sedang dikerjakan dan sudah berapa lama (\"Membuka Drone (12 s)\"), dengan cincin yang berputar, juga selama jendela itu sendiri tidak dapat merespons. Nonaktif: tanpa baris itu. (Jendela dengan tombol Batal dan baris AI dengan Hentikan selalu ditampilkan.)"
+
+#: fission180/prefs_core.py
+msgid "Other (the program below)"
+msgstr "Lainnya (program di bawah)"
+
+#: fission180/prefs_core.py
+msgid "Pan, Zoom, Orbit Shortcuts"
+msgstr "Pintasan Geser, Zoom, Orbit"
+
+#: fission180/prefs_core.py
+msgid "PowerMill's orbit is not built yet."
+msgstr "Orbit dari PowerMill belum tersedia."
+
+#: fission180/prefs_core.py
+msgid "Program (Other)"
+msgstr "Program (Lainnya)"
+
+#: fission180/prefs_core.py
+#: fission180/versions_ui.py
+msgid "Project folder"
+msgstr "Folder proyek"
+
+#: fission180/prefs_core.py
+msgid "Proxy"
+msgstr "Proxy"
+
+#: fission180/prefs_core.py
+msgid "Proxy host"
+msgstr "Host proxy"
+
+#: fission180/prefs_core.py
+msgid "Proxy port"
+msgstr "Port proxy"
+
+#: fission180/prefs_core.py
+msgid "Proxy settings"
+msgstr "Setelan proxy"
+
+#: fission180/prefs_core.py
+msgid "Recovery save time interval"
+msgstr "Selang waktu penyimpanan pemulihan"
+
+#: fission180/prefs_core.py
+msgid "Reverse zoom direction"
+msgstr "Balik arah zoom"
+
+#: fission180/prefs_core.py
+msgid "Same as the computer ({language})"
+msgstr "Sama seperti komputer ({language})"
+
+#: fission180/prefs_core.py
+msgid "Saving and Recovery"
+msgstr "Penyimpanan dan Pemulihan"
+
+#: fission180/prefs_core.py
+msgid "Scale entire sketch at first dimension"
+msgstr "Skalakan seluruh sketsa pada dimensi pertama"
+
+#: fission180/prefs_core.py
+#: fission180/ribbon_config.py
+#: fission180/scripts_ui.py
+msgid "Scripts and Add-Ins"
+msgstr "Skrip dan Add-In"
+
+#: fission180/prefs_core.py
+msgid "Scripts folder"
+msgstr "Folder skrip"
+
+#: fission180/prefs_core.py
+msgid "Show expanded tooltips"
+msgstr "Tampilkan tooltip yang diperluas"
+
+#: fission180/prefs_core.py
+msgid "Show frame rate"
+msgstr "Tampilkan laju frame"
+
+#: fission180/prefs_core.py
+msgid "Show Home at start"
+msgstr "Tampilkan Beranda saat mulai"
+
+#: fission180/prefs_core.py
+msgid "Show inference guides while sketching"
+msgstr "Tampilkan garis bantu inferensi saat membuat sketsa"
+
+#: fission180/prefs_core.py
+msgid "Show when Fission 180 is working"
+msgstr "Tampilkan saat Fission 180 sedang bekerja"
+
+#: fission180/prefs_core.py
+msgid "Slicer"
+msgstr "Slicer"
+
+#: fission180/prefs_core.py
+msgid "Smoother edges (the same as Display Settings > Effects > Anti-Aliasing). On a slow graphics card they rest while the view turns."
+msgstr "Tepi lebih halus (sama dengan Setelan Tampilan > Efek > Anti-Aliasing). Pada kartu grafis yang lambat, efek ini berhenti sementara selama tampilan berputar."
+
+#: fission180/prefs_core.py
+msgid "Stable only"
+msgstr "Hanya stabil"
+
+#: fission180/prefs_core.py
+msgid "Stable only: finished versions. Betas too: also the test versions that come before them. A beta starts with Betas too."
+msgstr "Hanya stabil: versi yang sudah jadi. Beta juga: termasuk versi uji yang terbit sebelumnya. Versi beta dimulai dengan \"Beta juga\"."
+
+#: fission180/prefs_core.py
+msgid "Start in Fission 180"
+msgstr "Mulai di Fission 180"
+
+#: fission180/prefs_core.py
+msgid "Startup"
+msgstr "Saat Mulai"
+
+#: fission180/prefs_core.py
+msgid "The first component made at each level of a design is grounded: it stays put while the parts joined to it move. Right-click it > Unground From Parent to free it."
+msgstr "Komponen pertama yang dibuat di setiap tingkat desain dijangkarkan: komponen itu tetap di tempat sementara part yang tersambung padanya bergerak. Klik kanan > Lepas Jangkar dari Induk untuk membebaskannya."
+
+#: fission180/prefs_core.py
+msgid "The first slicer found"
+msgstr "Slicer pertama yang ditemukan"
+
+#: fission180/prefs_core.py
+msgid "The folder the Data Panel shows (Fusion's project; your NAS folder)."
+msgstr "Folder yang ditampilkan Panel Data (proyek di Fusion; folder NAS Anda)."
+
+#: fission180/prefs_core.py
+msgid "The language of Fission 180's windows, from the next start on. FreeCAD's own windows, under UTILITIES > FreeCAD Tools, get the same one, except Hindi, which FreeCAD does not have: they are in English then."
+msgstr "Bahasa jendela Fission 180, mulai dari peluncuran berikutnya. Jendela FreeCAD sendiri, di UTILITAS > Alat FreeCAD, mendapat bahasa yang sama, kecuali Hindi, yang tidak dimiliki FreeCAD: dalam hal itu jendelanya berbahasa Inggris."
+
+#: fission180/prefs_core.py
+msgid "The toolbar, panels, text and icons smaller (more room for the 3D view) or bigger, on top of the system's own display scaling. Shows when Fission 180 starts again."
+msgstr "Bilah alat, panel, teks, dan ikon lebih kecil (lebih banyak ruang untuk tampilan 3D) atau lebih besar, di samping penskalaan layar dari sistem. Terlihat setelah Fission 180 dimulai lagi."
+
+#: fission180/prefs_core.py
+msgid "The value typed into the first dimension you place in a sketch scales everything drawn in it by the same factor, so a shape drawn by eye keeps its proportions. Not when something in the sketch is fixed or projected."
+msgstr "Nilai yang diketik pada dimensi pertama dalam sketsa menskalakan semua yang tergambar di dalamnya dengan faktor yang sama, sehingga bentuk yang digambar kira-kira tetap proporsional. Tidak berlaku jika ada yang difiksasi atau diproyeksikan dalam sketsa."
+
+#: fission180/prefs_core.py
+msgid "Tinkercad orbits with the right button, which opens Fission 180's marking menu."
+msgstr "Tinkercad melakukan orbit dengan tombol kanan, yang di Fission 180 membuka menu klik kanan (marking menu)."
+
+#: fission180/prefs_core.py
+msgid "Title bar"
+msgstr "Bilah judul"
+
+#: fission180/prefs_core.py
+msgid "Tooltips"
+msgstr "Tooltip"
+
+#: fission180/prefs_core.py
+msgid "Touchpad"
+msgstr "Touchpad"
+
+#: fission180/prefs_core.py
+msgid "Touchpad orbit"
+msgstr "Orbit touchpad"
+
+#: fission180/prefs_core.py
+msgid "Touchscreen"
+msgstr "Layar sentuh"
+
+#: fission180/prefs_core.py
+msgid "Transparency effects"
+msgstr "Efek transparansi"
+
+#: fission180/prefs_core.py
+msgid "Unit and Value Display"
+msgstr "Tampilan Satuan dan Nilai"
+
+#: fission180/prefs_core.py
+msgid "Updates"
+msgstr "Pembaruan"
+
+#: fission180/prefs_core.py
+msgid "Updates from"
+msgstr "Pembaruan dari"
+
+#: fission180/prefs_core.py
+msgid "Use the system's proxy settings"
+msgstr "Gunakan setelan proxy sistem"
+
+#: fission180/prefs_core.py
+msgid "Use this proxy"
+msgstr "Gunakan proxy ini"
+
+#: fission180/prefs_core.py
+msgid "User Language"
+msgstr "Bahasa Pengguna"
+
+#: fission180/prefs_core.py
+msgid "What a body counts as (its mass) until it is given a Physical Material."
+msgstr "Material yang dianggap dimiliki bodi (untuk massanya) sampai diberi Material Fisik."
+
+#: fission180/prefs_core.py
+msgid "When sending to a slicer, a copy of the file goes beside the design file too."
+msgstr "Saat mengirim ke slicer, salinan berkas juga disimpan di samping berkas desain."
+
+#: fission180/prefs_core.py
+msgid "Where 3D Print sends the design: a slicer Fission 180 found on this computer, the program below, or only a saved file. The 3D Print dialog changes it too."
+msgstr "Tujuan pengiriman desain dari Cetak 3D: slicer yang ditemukan Fission 180 di komputer ini, program di bawah, atau hanya berkas yang disimpan. Dialog Cetak 3D juga mengubahnya."
+
+#: fission180/prefs_core.py
+msgid "Where Scripts and Add-Ins finds and creates add-ins (one folder each)."
+msgstr "Tempat Skrip dan Add-In menemukan dan membuat add-in (satu folder untuk masing-masing)."
+
+#: fission180/prefs_core.py
+msgid "Where Scripts and Add-Ins finds and creates your scripts (FreeCAD's macros)."
+msgstr "Tempat Skrip dan Add-In menemukan dan membuat skrip Anda (makro FreeCAD)."
+
+#: fission180/prefs_core.py
+msgid "Which way the view turns when you hold Shift and drag two fingers on a touchpad. Pick Reversed if it turns the opposite way to what you expect."
+msgstr "Arah putaran tampilan saat Anda menahan Shift dan menyeret dua jari pada touchpad. Pilih Terbalik jika putarannya berlawanan dengan yang Anda harapkan."
+
+#: fission180/prefs_core.py
+msgid "While a component is active, everything outside it is drawn see-through (it can still be picked). Off: everything stays as it is."
+msgstr "Selama sebuah komponen aktif, semua yang di luarnya digambar tembus pandang (tetap dapat dipilih). Nonaktif: semuanya tampil seperti biasa."
+
+#: fission180/prefs_core.py
+msgid "While you draw, constrain or dimension in a sketch, a click on an edge or corner of the model (also of another body or component) projects it into the sketch as a purple curve and snaps to it. Off: only what you project with Project (P) can be snapped to."
+msgstr "Saat Anda menggambar, memberi batasan, atau memberi dimensi dalam sketsa, klik pada tepi atau titik sudut model (juga dari bodi atau komponen lain) memproyeksikannya ke sketsa sebagai kurva ungu dan melakukan snap ke sana. Nonaktif: snap hanya ke yang Anda proyeksikan dengan Proyeksikan (P)."
+
+#: fission180/prefs_core.py
+#: fission180/shape_study_ui.py
+msgid "Y up"
+msgstr "Y ke atas"
+
+#: fission180/prefs_core.py
+msgid "Your slicer's program (its .exe, a shortcut to it, or an AppImage), for a slicer Fission 180 does not find by itself."
+msgstr "Program slicer Anda (berkas .exe, pintasannya, atau AppImage), untuk slicer yang tidak ditemukan sendiri oleh Fission 180."
+
+#: fission180/prefs_core.py
+#: fission180/shape_study_ui.py
+msgid "Z up"
+msgstr "Z ke atas"
+
+#: fission180/prefs_core.py
+msgid "{choice} is not available."
+msgstr "{choice} tidak tersedia."
+
+#: fission180/prefs_core.py
+msgid "{option} needs a whole number."
+msgstr "{option} memerlukan bilangan bulat."
+
+#: fission180/prefs_core.py
+msgid "{option}: {value} is not one of its choices."
+msgstr "{option}: {value} bukan salah satu pilihannya."
+
+#: fission180/report_ui.py
+msgid "Copied. Paste it into an email or an issue."
+msgstr "Disalin. Tempelkan ke email atau issue."
+
+#: fission180/report_ui.py
+#: fission180/versions_ui.py
+msgid "Could not copy: {error}"
+msgstr "Tidak dapat menyalin: {error}"
+
+#: fission180/report_ui.py
+msgid "Could not open GitHub: {error}"
+msgstr "Tidak dapat membuka GitHub: {error}"
+
+#: fission180/report_ui.py
+msgid "Could not save the report: {error}"
+msgstr "Tidak dapat menyimpan laporan: {error}"
+
+#: fission180/report_ui.py
+msgid "For example: I pressed Q on a face and Fission 180 closed."
+msgstr "Misalnya: Saya menekan Q pada muka dan Fission 180 tertutup."
+
+#: fission180/report_ui.py
+msgid "GitHub is opening in your browser with the form filled in. The whole report is on your clipboard too."
+msgstr "GitHub sedang dibuka di peramban Anda dengan formulir yang sudah terisi. Seluruh laporan juga ada di papan klip Anda."
+
+#: fission180/report_ui.py
+msgid "GitHub is opening in your browser. The log was too long for the address, so the whole report is on your clipboard: paste it (Ctrl+V) into the issue's Diagnostics box."
+msgstr "GitHub sedang dibuka di peramban Anda. Log terlalu panjang untuk alamatnya, jadi seluruh laporan ada di papan klip Anda: tempelkan (Ctrl+V) ke kotak Diagnostics pada issue."
+
+#: fission180/report_ui.py
+msgid "Include the last crash log"
+msgstr "Sertakan log crash terakhir"
+
+#: fission180/report_ui.py
+msgid "Include the last crash log (there is none)"
+msgstr "Sertakan log crash terakhir (tidak ada)"
+
+#: fission180/report_ui.py
+msgid "Open on GitHub"
+msgstr "Buka di GitHub"
+
+#: fission180/report_ui.py
+#: fission180/ribbon_config.py
+msgid "Report a Problem"
+msgstr "Laporkan Masalah"
+
+#: fission180/report_ui.py
+msgid "Report a Problem..."
+msgstr "Laporkan Masalah..."
+
+#: fission180/report_ui.py
+msgid "Save report"
+msgstr "Simpan Laporan"
+
+#: fission180/report_ui.py
+msgid "Save report..."
+msgstr "Simpan Laporan..."
+
+#: fission180/report_ui.py
+msgid "Say what happened first."
+msgstr "Tuliskan dahulu apa yang terjadi."
+
+#: fission180/report_ui.py
+msgid "Tell us what went wrong. Below is everything a report holds, so you can see it first. Fission 180 sends nothing by itself: Open on GitHub opens your browser (you need a free GitHub account for that); Save or Copy work without one."
+msgstr "Ceritakan apa yang salah. Di bawah ini adalah seluruh isi laporan, sehingga Anda dapat melihatnya dahulu. Fission 180 tidak mengirim apa pun dengan sendirinya: Buka di GitHub membuka peramban Anda (memerlukan akun GitHub gratis); Simpan atau Salin dapat dipakai tanpa akun."
+
+#: fission180/report_ui.py
+msgid "Tell us what went wrong: a report you see before anything is sent"
+msgstr "Ceritakan apa yang salah: laporan yang Anda lihat sebelum ada yang dikirim"
+
+#: fission180/report_ui.py
+msgid "Text files (*.txt)"
+msgstr "Berkas teks (*.txt)"
+
+#: fission180/report_ui.py
+msgid "The browser could not be opened. The report is on your clipboard: paste it into a new issue at {address}"
+msgstr "Peramban tidak dapat dibuka. Laporan ada di papan klip Anda: tempelkan ke issue baru di {address}"
+
+#: fission180/report_ui.py
+msgid "The Report a Problem window could not be opened: {error}"
+msgstr "Jendela Laporkan Masalah tidak dapat dibuka: {error}"
+
+#: fission180/report_ui.py
+msgid "What did you expect? (optional)"
+msgstr "Apa yang Anda harapkan? (opsional)"
+
+#: fission180/report_ui.py
+msgid "What happened?"
+msgstr "Apa yang terjadi?"
+
+#: fission180/report_ui.py
+msgid "What will be included:"
+msgstr "Yang akan disertakan:"
+
+#: fission180/report_ui.py
+msgid "Write what happened above, then Open on GitHub, Save report and Copy are ready."
+msgstr "Tulis di atas apa yang terjadi, lalu Buka di GitHub, Simpan Laporan, dan Salin siap digunakan."
+
+#: fission180/sat_core.py
+msgid "A face or edge has no size."
+msgstr "Ada muka atau tepi yang tidak memiliki ukuran."
+
+#: fission180/sat_core.py
+msgid "curved edges"
+msgstr "tepi lengkung"
+
+#: fission180/sat_core.py
+msgid "cylinders or cones"
+msgstr "silinder atau kerucut"
+
+#: fission180/sat_core.py
+msgid "free forms"
+msgstr "bentuk bebas"
+
+#: fission180/sat_core.py
+msgid "It has curved faces ({what}). Only SAT bodies with flat faces can be read: how the others are written is not published. Save the part as STEP in the other program."
+msgstr "Berkas ini memiliki muka lengkung ({what}). Hanya bodi SAT dengan muka datar yang dapat dibaca: cara penulisan bentuk lain tidak dipublikasikan. Simpan part sebagai STEP di program asalnya."
+
+#: fission180/sat_core.py
+msgid "it holds no body with faces"
+msgstr "tidak memuat bodi yang memiliki muka"
+
+#: fission180/sat_core.py
+#: fission180/usd_crate_core.py
+msgid "it is too big to be read"
+msgstr "terlalu besar untuk dibaca"
+
+#: fission180/sat_core.py
+msgid "its faces are grouped in a way that is not published (subshells)"
+msgstr "mukanya dikelompokkan dengan cara yang tidak dipublikasikan (subshell)"
+
+#: fission180/sat_core.py
+msgid "spheres"
+msgstr "bola"
+
+#: fission180/sat_core.py
+msgid "The body is not closed, or faces meet along one edge more than twice."
+msgstr "Bodi tidak tertutup, atau lebih dari dua muka bertemu pada satu tepi."
+
+#: fission180/sat_core.py
+msgid "the file is damaged (a body's place)"
+msgstr "berkas rusak (posisi bodi)"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (a face's edges)"
+msgstr "berkas rusak (tepi muka)"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (a point)"
+msgstr "berkas rusak (sebuah titik)"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (an empty record)"
+msgstr "berkas rusak (rekaman kosong)"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (its {records})"
+msgstr "berkas rusak (bagian {records})"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (record {number} names one that is not there)"
+msgstr "berkas rusak (rekaman {number} merujuk rekaman yang tidak ada)"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (record {number})"
+msgstr "berkas rusak (rekaman {number})"
+
+#: fission180/sat_core.py
+msgid "this is not a SAT file"
+msgstr "ini bukan berkas SAT"
+
+#: fission180/sat_core.py
+msgid "tori"
+msgstr "torus"
+
+#: fission180/sat_core.py
+msgid "{body} has curved faces or edges. SAT can only be written for bodies with flat faces: how the others are written is not published. Export STEP instead: it keeps the curves exact."
+msgstr "{body} memiliki muka atau tepi lengkung. SAT hanya dapat ditulis untuk bodi dengan muka datar: cara penulisan bentuk lain tidak dipublikasikan. Ekspor STEP saja: lengkungannya tetap tepat."
+
+#: fission180/sat_shapes.py
+msgid "A face has an edge that goes round."
+msgstr "Ada muka dengan tepi yang melingkar penuh."
+
+#: fission180/sat_shapes.py
+msgid "a face of it is not flat ({error})"
+msgstr "salah satu mukanya tidak datar ({error})"
+
+#: fission180/sat_shapes.py
+msgid "it is a binary ACIS file (SAB), whose form is not published"
+msgstr "ini berkas ACIS biner (SAB), yang formatnya tidak dipublikasikan"
+
+#: fission180/sat_shapes.py
+msgid "its faces do not make a solid"
+msgstr "mukanya tidak membentuk solid"
+
+#: fission180/save_copy_ui.py
+msgid "It uses {names}: that came along, hidden."
+msgstr "Komponen ini memakai {names}, yang ikut disertakan dalam keadaan tersembunyi."
+
+#: fission180/save_copy_ui.py
+msgid "Left out, as they go to something outside it: {names}."
+msgstr "Tidak disertakan karena terhubung ke sesuatu di luarnya: {names}."
+
+#: fission180/save_copy_ui.py
+msgid "Make the older version that is open the newest one; the later versions stay in the history"
+msgstr "Jadikan versi lama yang sedang terbuka sebagai versi terbaru; versi setelahnya tetap ada dalam riwayat"
+
+#: fission180/save_copy_ui.py
+msgid "Save the selected component as a new design of its own"
+msgstr "Simpan komponen yang dipilih sebagai desain baru tersendiri"
+
+#: fission180/save_copy_ui.py
+msgid "Saved as a copy of {component}"
+msgstr "Disimpan sebagai salinan {component}"
+
+#: fission180/save_copy_ui.py
+msgid "Select a component first."
+msgstr "Pilih komponen dahulu."
+
+#: fission180/save_copy_ui.py
+msgid "Select a component first: {command} saves it as a design of its own."
+msgstr "Pilih komponen dahulu: {command} menyimpannya sebagai desain tersendiri."
+
+#: fission180/save_copy_ui.py
+msgid "The component was deleted before it could be saved."
+msgstr "Komponen dihapus sebelum sempat disimpan."
+
+#: fission180/save_copy_ui.py
+msgid "The copy was not saved: {error}"
+msgstr "Salinan tidak disimpan: {error}"
+
+#: fission180/save_copy_ui.py
+msgid "This is the newest version already. To go back to an older one: File > Version History, Open it, then Save As Latest."
+msgstr "Ini sudah versi terbaru. Untuk kembali ke versi lama: Berkas > Riwayat Versi, Buka versi itu, lalu Simpan sebagai Versi Terbaru."
+
+#: fission180/save_copy_ui.py
+msgid "{component} is empty: there is nothing to save."
+msgstr "{component} kosong: tidak ada yang dapat disimpan."
+
+#: fission180/save_copy_ui.py
+msgid "{component} is saved as a design of its own."
+msgstr "{component} disimpan sebagai desain tersendiri."
+
+#: fission180/save_progress.py
+msgid "it was stopped (the drive did not answer)"
+msgstr "dihentikan (drive tidak merespons)"
+
+#: fission180/save_progress.py
+msgid "{done} of {total} MB"
+msgstr "{done} dari {total} MB"
+
+#: fission180/update_core.py
+msgid "Could not reach GitHub ({error})."
+msgstr "Tidak dapat menghubungi GitHub ({error})."
+
+#: fission180/update_core.py
+msgid "Download the new version from the release page."
+msgstr "Unduh versi baru dari halaman rilis."
+
+#: fission180/update_core.py
+msgid "Fission 180 cannot change its folder (no permission there). Move the AppImage into a folder of your own, such as ~/Applications, and Update now works from then on."
+msgstr "Fission 180 tidak dapat mengubah foldernya (tidak ada izin di sana). Pindahkan AppImage ke folder Anda sendiri, misalnya ~/Applications, dan sejak itu Perbarui Sekarang dapat dipakai."
+
+#: fission180/update_core.py
+msgid "Fission 180 cannot change {folder} (no permission there). Move the AppImage into a folder of your own, such as ~/Applications, and Update now works from then on."
+msgstr "Fission 180 tidak dapat mengubah {folder} (tidak ada izin di sana). Pindahkan AppImage ke folder Anda sendiri, misalnya ~/Applications, dan sejak itu Perbarui Sekarang dapat dipakai."
+
+#: fission180/update_core.py
+msgid ""
+"Fission 180 could not be updated. Your old version was put back.\n"
+"\n"
+"{message}\n"
+"\n"
+"Details: {log}"
+msgstr ""
+"Fission 180 tidak dapat diperbarui. Versi lama Anda telah dipasang kembali.\n"
+"\n"
+"{message}\n"
+"\n"
+"Detail: {log}"
+
+#: fission180/update_core.py
+msgid "GitHub answered HTTP {code}."
+msgstr "GitHub menjawab HTTP {code}."
+
+#: fission180/update_core.py
+msgid "GitHub is limiting requests right now (HTTP {code})."
+msgstr "GitHub sedang membatasi permintaan (HTTP {code})."
+
+#: fission180/update_core.py
+msgid "Not a web address."
+msgstr "Bukan alamat web."
+
+#: fission180/update_core.py
+msgid "Not a web address: {url}"
+msgstr "Bukan alamat web: {url}"
+
+#: fission180/update_core.py
+msgid "Only Fission 180's own files changed: a small update."
+msgstr "Hanya berkas Fission 180 sendiri yang berubah: pembaruan kecil."
+
+#: fission180/update_core.py
+msgid "The answer from GitHub is too big."
+msgstr "Jawaban dari GitHub terlalu besar."
+
+#: fission180/update_core.py
+msgid "The download ended early ({done} of {total} bytes)."
+msgstr "Unduhan terhenti sebelum selesai ({done} dari {total} byte)."
+
+#: fission180/update_core.py
+msgid "The file's checksum does not match."
+msgstr "Checksum berkas tidak cocok."
+
+#: fission180/update_core.py
+msgid "The new AppImage is put in place of this one, then Fission 180 starts again."
+msgstr "AppImage baru menggantikan yang ini, lalu Fission 180 dimulai lagi."
+
+#: fission180/update_core.py
+msgid "The program itself changed: the full installer."
+msgstr "Programnya sendiri berubah: penginstal lengkap."
+
+#: fission180/update_core.py
+msgid "The update file is not what Fission 180 expected ({file})."
+msgstr "Berkas pembaruan tidak sesuai dengan yang diharapkan Fission 180 ({file})."
+
+#: fission180/update_core.py
+msgid "This release has no AppImage, so it is not installed from here."
+msgstr "Rilis ini tidak memiliki AppImage, jadi tidak diinstal dari sini."
+
+#: fission180/update_core.py
+msgid "This release has no checksum file, so it is not installed from here."
+msgstr "Rilis ini tidak memiliki berkas checksum, jadi tidak diinstal dari sini."
+
+#: fission180/update_core.py
+msgid "This release has no installer for Windows, so it is not installed from here."
+msgstr "Rilis ini tidak memiliki penginstal untuk Windows, jadi tidak diinstal dari sini."
+
+#: fission180/update_core.py
+msgid "This release has no small update: the full installer."
+msgstr "Rilis ini tidak memiliki pembaruan kecil: penginstal lengkap."
+
+#: fission180/update_core.py
+#: fission180/update_ui.py
+msgid "{n} byte"
+msgid_plural "{n} bytes"
+msgstr[0] "{n} byte"
+
+#: fission180/update_ui.py
+msgid "A command is open. Finish or cancel it, then click Update now again."
+msgstr "Ada perintah yang terbuka. Selesaikan atau batalkan, lalu klik Perbarui Sekarang lagi."
+
+#: fission180/update_ui.py
+msgid "A command is still open. Finish it or cancel it, then click Update now again."
+msgstr "Masih ada perintah yang terbuka. Selesaikan atau batalkan, lalu klik Perbarui Sekarang lagi."
+
+#: fission180/update_ui.py
+msgid "Ask GitHub whether a newer Fission 180 is available"
+msgstr "Tanyakan kepada GitHub apakah ada Fission 180 yang lebih baru"
+
+#: fission180/update_ui.py
+msgid "Cancelling..."
+msgstr "Membatalkan..."
+
+#: fission180/update_ui.py
+msgid "Check for Updates..."
+msgstr "Periksa Pembaruan..."
+
+#: fission180/update_ui.py
+msgid "Could not reach GitHub. Check your internet connection and try again."
+msgstr "Tidak dapat menghubungi GitHub. Periksa koneksi internet Anda dan coba lagi."
+
+#: fission180/update_ui.py
+msgid "Downloading Fission 180 {version}"
+msgstr "Mengunduh Fission 180 {version}"
+
+#: fission180/update_ui.py
+msgid "Downloading Fission 180 {version} ({size})"
+msgstr "Mengunduh Fission 180 {version} ({size})"
+
+#: fission180/update_ui.py
+msgid "Fission 180 could not start the update ({error}). Nothing was changed."
+msgstr "Fission 180 tidak dapat memulai pembaruan ({error}). Tidak ada yang diubah."
+
+#: fission180/update_ui.py
+msgid "Fission 180 {version} is available (you have {installed})."
+msgstr "Fission 180 {version} tersedia (Anda memakai {installed})."
+
+#: fission180/update_ui.py
+msgid "Fission 180 {version}: the release page has the files."
+msgstr "Fission 180 {version}: berkasnya ada di halaman rilis."
+
+#: fission180/update_ui.py
+msgid "GitHub is limiting requests from this computer right now, so Fission 180 could not look for updates. Try again in about an hour."
+msgstr "GitHub sedang membatasi permintaan dari komputer ini, jadi Fission 180 tidak dapat memeriksa pembaruan. Coba lagi sekitar satu jam lagi."
+
+#: fission180/update_ui.py
+msgid "No {line} version is published yet."
+msgstr "Belum ada versi {line} yang diterbitkan."
+
+#: fission180/update_ui.py
+msgid "Open the release page"
+msgstr "Buka Halaman Rilis"
+
+#: fission180/update_ui.py
+msgid "Something went wrong before the download started. Nothing was changed."
+msgstr "Terjadi kesalahan sebelum unduhan dimulai. Tidak ada yang diubah."
+
+#: fission180/update_ui.py
+msgid "Starting..."
+msgstr "Memulai..."
+
+#: fission180/update_ui.py
+msgid ""
+"The download did not finish: {reason}\n"
+"\n"
+"Nothing was changed."
+msgstr ""
+"Unduhan tidak selesai: {reason}\n"
+"\n"
+"Tidak ada yang diubah."
+
+#: fission180/update_ui.py
+msgid "The download is checked against its checksum, then Fission 180 closes (it asks about unsaved designs), puts the new AppImage in place of this one and starts again. Your menu entry and shortcuts keep working."
+msgstr "Unduhan diperiksa dengan checksum-nya, lalu Fission 180 ditutup (Anda ditanya tentang desain yang belum disimpan), mengganti AppImage ini dengan yang baru, dan dimulai lagi. Entri menu dan pintasan Anda tetap berfungsi."
+
+#: fission180/update_ui.py
+msgid "The download is checked against its checksum, then Fission 180 closes (it asks about unsaved designs), updates and starts again. Windows may ask for permission to change files."
+msgstr "Unduhan diperiksa dengan checksum-nya, lalu Fission 180 ditutup (Anda ditanya tentang desain yang belum disimpan), diperbarui, dan dimulai lagi. Windows mungkin meminta izin untuk mengubah berkas."
+
+#: fission180/update_ui.py
+msgid "The downloaded file did not match its checksum, so Fission 180 deleted it and installed nothing. Try again; if it happens again, please report it (Help > Report a Problem)."
+msgstr "Berkas yang diunduh tidak cocok dengan checksum-nya, jadi Fission 180 menghapusnya dan tidak menginstal apa pun. Coba lagi; jika terjadi lagi, laporkan (Bantuan > Laporkan Masalah)."
+
+#: fission180/update_ui.py
+msgid "the new AppImage is not beside the running one"
+msgstr "AppImage baru tidak berada di samping yang sedang berjalan"
+
+#: fission180/update_ui.py
+msgid "the update file is not what Fission 180 expected"
+msgstr "berkas pembaruan tidak sesuai dengan yang diharapkan Fission 180"
+
+#: fission180/update_ui.py
+msgid "The update was stopped, Fission 180 stays open. Nothing was changed."
+msgstr "Pembaruan dihentikan, Fission 180 tetap terbuka. Tidak ada yang diubah."
+
+#: fission180/update_ui.py
+msgid "There is not enough free space beside the AppImage for the new one ({need} needed, {free} free). Make some room, then click Update now again. Nothing was changed."
+msgstr "Ruang kosong di samping AppImage tidak cukup untuk yang baru (diperlukan {need}, tersedia {free}). Kosongkan sebagian ruang, lalu klik Perbarui Sekarang lagi. Tidak ada yang diubah."
+
+#: fission180/update_ui.py
+msgid "Unexpected: {error}"
+msgstr "Kesalahan tidak terduga: {error}"
+
+#: fission180/update_ui.py
+msgid "Updating Fission 180"
+msgstr "Memperbarui Fission 180"
+
+#: fission180/update_ui.py
+msgid "When the installer opens, Windows may say \"Windows protected your PC\" (Fission 180 is not signed with a paid certificate). Click More info, then Run anyway. The download is checked against its checksum first."
+msgstr "Saat penginstal terbuka, Windows mungkin menampilkan \"Windows melindungi PC Anda\" (Fission 180 tidak ditandatangani dengan sertifikat berbayar). Klik Info selengkapnya, lalu Tetap jalankan. Unduhan diperiksa dengan checksum-nya dahulu."
+
+#: fission180/update_ui.py
+msgid "{program} is up to date."
+msgstr "{program} sudah versi terbaru."
+
+#: fission180/update_ui.py
+msgid "{version} is available (you have {installed})."
+msgstr "{version} tersedia (Anda memakai {installed})."
+
+#: fission180/update_ui.py
+msgid "{version} is available (you have {installed}). Update now installs it in place of this one."
+msgstr "{version} tersedia (Anda memakai {installed}). Perbarui Sekarang menginstalnya sebagai pengganti versi ini."
+
+#: fission180/versions.py
+msgid "A design called {design} is already in {folder}."
+msgstr "Desain bernama {design} sudah ada di {folder}."
+
+#: fission180/versions.py
+msgid "A design called {name} is already in this folder."
+msgstr "Desain bernama {name} sudah ada di folder ini."
+
+#: fission180/versions.py
+msgid "A name cannot hold < > : \" / \\ | ? *. Leave them out."
+msgstr "Nama tidak boleh memuat < > : \" / \\ | ? *. Hilangkan karakter itu."
+
+#: fission180/versions.py
+msgid "File size"
+msgstr "Ukuran berkas"
+
+#: fission180/versions.py
+msgid "git could not run: {error}"
+msgstr "git tidak dapat dijalankan: {error}"
+
+#: fission180/versions.py
+msgid "git recorded nothing for {file}"
+msgstr "git tidak mencatat apa pun untuk {file}"
+
+#: fission180/versions.py
+msgid "git {command} failed: {error}"
+msgstr "git {command} tidak berhasil: {error}"
+
+#: fission180/versions.py
+#: fission180/versions_ui.py
+msgid "Give the design a name."
+msgstr "Beri nama desain ini."
+
+#: fission180/versions.py
+msgid "it is read-only"
+msgstr "hanya baca"
+
+#: fission180/versions.py
+msgid "Objects in the file"
+msgstr "Objek dalam berkas"
+
+#: fission180/versions.py
+#: fission180/versions_ui.py
+msgid "Promoted {version}"
+msgstr "{version} dipromosikan"
+
+#: fission180/versions.py
+msgid "The copy of {version} is missing ({file})."
+msgstr "Salinan {version} hilang ({file})."
+
+#: fission180/versions.py
+msgid "The design file {file} is not there to be versioned."
+msgstr "Berkas desain {file} tidak ada, jadi versinya tidak dapat dibuat."
+
+#: fission180/versions.py
+msgid "The design {file} is not there."
+msgstr "Desain {file} tidak ada di sana."
+
+#: fission180/versions.py
+msgid "The file as it was found"
+msgstr "Berkas seperti saat ditemukan"
+
+#: fission180/versions.py
+msgid "The git program is not installed."
+msgstr "Program git tidak terinstal."
+
+#: fission180/versions.py
+msgid "The links of {design} to other designs could not be kept ({reason})."
+msgstr "Tautan {design} ke desain lain tidak dapat dipertahankan ({reason})."
+
+#: fission180/versions.py
+msgid "Total volume ({unit}^3)"
+msgstr "Volume total ({unit}^3)"
+
+#: fission180/versions.py
+msgid "{design} is in that folder already."
+msgstr "{design} sudah ada di folder itu."
+
+#: fission180/versions.py
+msgid "{design} uses a design of {folder} and cannot be changed to find it again (it is read-only)."
+msgstr "{design} memakai desain dari {folder} dan tidak dapat diubah agar menemukannya kembali (hanya baca)."
+
+#: fission180/versions.py
+msgid "{design} uses it and could not be changed to find it again ({reason})."
+msgstr "{design} memakainya dan tidak dapat diubah agar menemukannya kembali ({reason})."
+
+#: fission180/versions.py
+msgid "{design} uses other designs and cannot be changed to find them again (it is read-only)."
+msgstr "{design} memakai desain lain dan tidak dapat diubah agar menemukannya kembali (hanya baca)."
+
+#: fission180/versions.py
+msgid "{design} uses other designs and could not be changed to find them again ({reason}). Nothing was moved."
+msgstr "{design} memakai desain lain dan tidak dapat diubah agar menemukannya kembali ({reason}). Tidak ada yang dipindahkan."
+
+#: fission180/versions.py
+msgid "{error} Nothing was moved."
+msgstr "{error} Tidak ada yang dipindahkan."
+
+#: fission180/versions.py
+msgid "{error} Nothing was renamed."
+msgstr "{error} Tidak ada yang diganti namanya."
+
+#: fission180/versions.py
+msgid "{file} is not inside the repository {folder}"
+msgstr "{file} tidak berada di dalam repositori {folder}"
+
+#: fission180/versions.py
+msgid "{version} was not found in the version list."
+msgstr "{version} tidak ditemukan dalam daftar versi."
+
+#: fission180/versions_ui.py
+msgid "a design cannot be inserted into itself"
+msgstr "desain tidak dapat disisipkan ke dalam dirinya sendiri"
+
+#: fission180/versions_ui.py
+msgid "Ask for a version description on every save (Fusion)"
+msgstr "Minta deskripsi versi setiap kali menyimpan (Fusion)"
+
+#: fission180/versions_ui.py
+msgid "Choose a folder to save in."
+msgstr "Pilih folder tempat menyimpan."
+
+#: fission180/versions_ui.py
+msgid "Choose another folder"
+msgstr "Pilih folder lain"
+
+#: fission180/versions_ui.py
+msgid "Close every open design; changes are kept as versions, or you are asked"
+msgstr "Tutup setiap desain yang terbuka; perubahan disimpan sebagai versi, atau Anda ditanya"
+
+#: fission180/versions_ui.py
+msgid "Close the Data Panel  (Ctrl+Alt+P)"
+msgstr "Tutup Panel Data  (Ctrl+Alt+P)"
+
+#: fission180/versions_ui.py
+msgid "Close {design}"
+msgstr "Tutup {design}"
+
+#: fission180/versions_ui.py
+msgid "Close {design} first."
+msgstr "Tutup {design} dahulu."
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it is in {folder}."
+msgid_plural "Close {names} first: they are in {folder}."
+msgstr[0] "Tutup {names} dahulu: ada di {folder}."
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it uses designs of {folder}, and deleting needs them where they are."
+msgid_plural "Close {names} first: they use designs of {folder}, and deleting needs them where they are."
+msgstr[0] "Tutup {names} dahulu: memakai desain dari {folder}, dan penghapusan memerlukan desain itu tetap di tempatnya."
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it uses designs of {folder}, and moving needs them where they are."
+msgid_plural "Close {names} first: they use designs of {folder}, and moving needs them where they are."
+msgstr[0] "Tutup {names} dahulu: memakai desain dari {folder}, dan pemindahan memerlukan desain itu tetap di tempatnya."
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it uses designs of {folder}, and renaming needs them where they are."
+msgid_plural "Close {names} first: they use designs of {folder}, and renaming needs them where they are."
+msgstr[0] "Tutup {names} dahulu: memakai desain dari {folder}, dan penggantian nama memerlukan desain itu tetap di tempatnya."
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it uses {design}, and it is pointed at its new place."
+msgid_plural "Close {names} first: they use {design}, and they are pointed at its new place."
+msgstr[0] "Tutup {names} dahulu: memakai {design}, dan tautannya diarahkan ke tempatnya yang baru."
+
+#: fission180/versions_ui.py
+msgid "Close {name} before moving it."
+msgstr "Tutup {name} sebelum memindahkannya."
+
+#: fission180/versions_ui.py
+msgid "Compare {first} and {second}"
+msgstr "Bandingkan {first} dan {second}"
+
+#: fission180/versions_ui.py
+msgid "Copy of {design}"
+msgstr "Salinan {design}"
+
+#: fission180/versions_ui.py
+msgid "Copy of {design} v{number}"
+msgstr "Salinan {design} v{number}"
+
+#: fission180/versions_ui.py
+msgid "Copy the folder {name} to (its designs become separate designs, v1):"
+msgstr "Salin folder {name} ke (desainnya menjadi desain terpisah, v1):"
+
+#: fission180/versions_ui.py
+msgid "Copy {name}"
+msgstr "Salin {name}"
+
+#: fission180/versions_ui.py
+msgid "Copy {name} to (the copy is a separate design, v1):"
+msgstr "Salin {name} ke (salinannya adalah desain terpisah, v1):"
+
+#: fission180/versions_ui.py
+msgid "Could not compare"
+msgstr "Tidak dapat membandingkan"
+
+#: fission180/versions_ui.py
+msgid "Could not delete: {error}"
+msgstr "Tidak dapat menghapus: {error}"
+
+#: fission180/versions_ui.py
+msgid "Could not keep this one: {error}"
+msgstr "Yang ini tidak dapat dipertahankan: {error}"
+
+#: fission180/versions_ui.py
+msgid "Damaged design"
+msgstr "Desain rusak"
+
+#: fission180/versions_ui.py
+msgid "damaged, only a part can be read"
+msgstr "rusak, hanya sebagian yang dapat dibaca"
+
+#: fission180/versions_ui.py
+msgid "DATA PANEL"
+msgstr "PANEL DATA"
+
+#: fission180/versions_ui.py
+msgid "Designs (*.FCStd)"
+msgstr "Desain (*.FCStd)"
+
+#: fission180/versions_ui.py
+msgid "Designs this one uses that are not where they were: say where they are now"
+msgstr "Desain yang dipakai desain ini tetapi tidak ada di tempat semula: tunjukkan letaknya sekarang"
+
+#: fission180/versions_ui.py
+msgid "Don't Save"
+msgstr "Jangan Simpan"
+
+#: fission180/versions_ui.py
+msgid "Finish the open command first, then the recovery copies are written."
+msgstr "Selesaikan perintah yang terbuka dahulu, lalu salinan pemulihan ditulis."
+
+#: fission180/versions_ui.py
+msgid "Fission 180 did not close properly last time. These designs had unsaved changes; a recovery copy of each was kept. Tick the ones to open."
+msgstr "Fission 180 tidak ditutup dengan benar terakhir kali. Desain berikut memiliki perubahan yang belum disimpan; salinan pemulihan masing-masing telah disimpan. Centang yang ingin dibuka."
+
+#: fission180/versions_ui.py
+msgid "Get All Latest"
+msgstr "Ambil Semua Versi Terbaru"
+
+#: fission180/versions_ui.py
+msgid "Get Latest: {design}"
+msgstr "Ambil Versi Terbaru: {design}"
+
+#: fission180/versions_ui.py
+msgid "Got the latest of {n} design."
+msgid_plural "Got the latest of {n} designs."
+msgstr[0] "Versi terbaru dari {n} desain telah diambil."
+
+#: fission180/versions_ui.py
+msgid "Insert another design's bodies, linked to its file by a relative path"
+msgstr "Sisipkan bodi dari desain lain, tertaut ke berkasnya melalui jalur relatif"
+
+#: fission180/versions_ui.py
+msgid "Insert Copy"
+msgstr "Sisipkan Salinan"
+
+#: fission180/versions_ui.py
+msgid "Insert Designs"
+msgstr "Sisipkan Desain"
+
+#: fission180/versions_ui.py
+msgid "Inserted a copy of {design} (not linked to its file): place it, then OK."
+msgstr "Salinan {design} disisipkan (tidak tertaut ke berkasnya): tempatkan, lalu OK."
+
+#: fission180/versions_ui.py
+msgid "Inserted {design} as a component linked to its file: place it, then OK."
+msgstr "{design} disisipkan sebagai komponen yang tertaut ke berkasnya: tempatkan, lalu OK."
+
+#: fission180/versions_ui.py
+msgid "Inserted {n} design, linked to its file: place it, then OK."
+msgid_plural "Inserted {n} designs, each linked to its file: place them, then OK."
+msgstr[0] "{n} desain disisipkan, masing-masing tertaut ke berkasnya: tempatkan, lalu OK."
+
+#: fission180/versions_ui.py
+msgid "It could not be opened. The file is left as it is."
+msgstr "Desain tidak dapat dibuka. Berkas dibiarkan apa adanya."
+
+#: fission180/versions_ui.py
+msgid "It goes to {trash}, where you can take it back with the file manager."
+msgstr "Dipindahkan ke {trash}, tempat Anda dapat mengambilnya kembali dengan pengelola berkas."
+
+#: fission180/versions_ui.py
+msgid "It is open: its tab will be closed and its unsaved changes are lost."
+msgstr "Desain ini terbuka: tabnya akan ditutup dan perubahan yang belum disimpan hilang."
+
+#: fission180/versions_ui.py
+msgid "It is open: its tab will be closed."
+msgstr "Desain ini terbuka: tabnya akan ditutup."
+
+#: fission180/versions_ui.py
+msgid "it was opened from a damaged file"
+msgstr "desain dibuka dari berkas yang rusak"
+
+#: fission180/versions_ui.py
+msgid "it was opened read-only"
+msgstr "desain dibuka hanya baca"
+
+#: fission180/versions_ui.py
+msgid "its file was not found"
+msgstr "berkasnya tidak ditemukan"
+
+#: fission180/versions_ui.py
+msgid "its file was saved by somebody else since it was opened"
+msgstr "berkasnya disimpan oleh orang lain sejak dibuka"
+
+#: fission180/versions_ui.py
+msgid "Keep the copies; File menu > Recover Documents shows them again"
+msgstr "Pertahankan salinannya; menu Berkas > Pulihkan Dokumen menampilkannya lagi"
+
+#: fission180/versions_ui.py
+msgid "Keep versions with git in the project folder (git found)"
+msgstr "Simpan versi dengan git di folder proyek (git ditemukan)"
+
+#: fission180/versions_ui.py
+msgid "Keep versions with git in the project folder (git is not installed: copies are used)"
+msgstr "Simpan versi dengan git di folder proyek (git tidak terinstal: salinan dipakai)"
+
+#: fission180/versions_ui.py
+msgid "Keeping this version of {design}"
+msgstr "Menyimpan versi {design} ini"
+
+#: fission180/versions_ui.py
+msgid "List only the versions marked as milestones"
+msgstr "Tampilkan hanya versi yang ditandai sebagai tonggak"
+
+#: fission180/versions_ui.py
+msgid "Make a new folder inside the location and save there"
+msgstr "Buat folder baru di dalam lokasi ini dan simpan di sana"
+
+#: fission180/versions_ui.py
+msgid "Make this version the newest (Save As Latest)"
+msgstr "Jadikan versi ini yang terbaru (Simpan sebagai Versi Terbaru)"
+
+#: fission180/versions_ui.py
+msgid "Mark as Milestone"
+msgstr "Tandai sebagai Tonggak"
+
+#: fission180/versions_ui.py
+msgid "Mark this version as a milestone, or take the mark off"
+msgstr "Tandai versi ini sebagai tonggak, atau hapus tandanya"
+
+#: fission180/versions_ui.py
+msgid "Mark this version as a milestone: Version History can list only those"
+msgstr "Tandai versi ini sebagai tonggak: Riwayat Versi dapat menampilkan yang ditandai saja"
+
+#: fission180/versions_ui.py
+msgid "Milestone"
+msgstr "Tonggak"
+
+#: fission180/versions_ui.py
+msgid "Milestones only"
+msgstr "Hanya tonggak"
+
+#: fission180/versions_ui.py
+msgctxt "after a number: every 5 minutes"
+msgid "minutes"
+msgstr "menit"
+
+#: fission180/versions_ui.py
+msgid "Move the folder {name} and everything in it to:"
+msgstr "Pindahkan folder {name} dan semua isinya ke:"
+
+#: fission180/versions_ui.py
+msgid "Move the folder {name} to the trash?"
+msgstr "Pindahkan folder {name} ke tempat sampah?"
+
+#: fission180/versions_ui.py
+msgid "Move to Trash"
+msgstr "Pindahkan ke Tempat Sampah"
+
+#: fission180/versions_ui.py
+msgid "Move {name}"
+msgstr "Pindahkan {name}"
+
+#: fission180/versions_ui.py
+msgid "Move {name} and its versions to:"
+msgstr "Pindahkan {name} dan versinya ke:"
+
+#: fission180/versions_ui.py
+msgid "Move {name} to the trash folder?"
+msgstr "Pindahkan {name} ke folder sampah?"
+
+#: fission180/versions_ui.py
+msgid "Name of the design"
+msgstr "Nama desain"
+
+#: fission180/versions_ui.py
+msgid "never saved"
+msgstr "belum pernah disimpan"
+
+#: fission180/versions_ui.py
+msgid "No milestones yet: select a version and Mark as Milestone (or tick Milestone when saving)."
+msgstr "Belum ada tonggak: pilih versi dan Tandai sebagai Tonggak (atau centang Tonggak saat menyimpan)."
+
+#: fission180/versions_ui.py
+msgid "No other design is open."
+msgstr "Tidak ada desain lain yang terbuka."
+
+#: fission180/versions_ui.py
+msgid "No recovery copy of {design} could be kept ({reason}): save it yourself (Ctrl+S)."
+msgstr "Salinan pemulihan {design} tidak dapat disimpan ({reason}): simpan sendiri desainnya (Ctrl+S)."
+
+#: fission180/versions_ui.py
+msgid "No unsaved work to recover: every design was saved or closed properly."
+msgstr "Tidak ada pekerjaan yang perlu dipulihkan: setiap desain sudah disimpan atau ditutup dengan benar."
+
+#: fission180/versions_ui.py
+msgid "No versions yet: the first save makes v1."
+msgstr "Belum ada versi: penyimpanan pertama membuat v1."
+
+#: fission180/versions_ui.py
+msgid "Not inserted: {reason}."
+msgstr "Tidak disisipkan: {reason}."
+
+#: fission180/versions_ui.py
+msgid "Not saved"
+msgstr "Tidak disimpan"
+
+#: fission180/versions_ui.py
+msgid "Nothing is lost: your work is still open here, and Fission 180 kept a recovery copy of it on this computer. What was saved there before is unchanged. Make room or check the place and try again, or save somewhere else."
+msgstr "Tidak ada yang hilang: pekerjaan Anda masih terbuka di sini, dan Fission 180 menyimpan salinan pemulihannya di komputer ini. Yang tersimpan di sana sebelumnya tidak berubah. Kosongkan sebagian ruang atau periksa lokasinya dan coba lagi, atau simpan di tempat lain."
+
+#: fission180/versions_ui.py
+msgid "Nothing is lost: your work is still open here. What was saved there before is unchanged. Make room or check the place and try again, or save somewhere else."
+msgstr "Tidak ada yang hilang: pekerjaan Anda masih terbuka di sini. Yang tersimpan di sana sebelumnya tidak berubah. Kosongkan sebagian ruang atau periksa lokasinya dan coba lagi, atau simpan di tempat lain."
+
+#: fission180/versions_ui.py
+msgid "Nothing to compare."
+msgstr "Tidak ada yang dapat dibandingkan."
+
+#: fission180/versions_ui.py
+msgid "Nothing to save: no design is open."
+msgstr "Tidak ada yang dapat disimpan: tidak ada desain yang terbuka."
+
+#: fission180/versions_ui.py
+msgid "Only designs (.FCStd) can be dragged into a design."
+msgstr "Hanya desain (.FCStd) yang dapat diseret ke dalam desain."
+
+#: fission180/versions_ui.py
+msgid "open in another Fission 180 window now"
+msgstr "sedang terbuka di jendela Fission 180 lain"
+
+#: fission180/versions_ui.py
+msgid "Open the Newest Version"
+msgstr "Buka Versi Terbaru"
+
+#: fission180/versions_ui.py
+msgid "Open the recovery copies kept from a session that did not close properly"
+msgstr "Buka salinan pemulihan yang disimpan dari sesi yang tidak ditutup dengan benar"
+
+#: fission180/versions_ui.py
+msgid "Open this version read-only, in its own tab"
+msgstr "Buka versi ini hanya baca, di tabnya sendiri"
+
+#: fission180/versions_ui.py
+msgid "Outside the project folder, versions are kept as copies in a <Design>.versions folder beside the design. Recovery copies go to {folder}."
+msgstr "Di luar folder proyek, versi disimpan sebagai salinan dalam folder <Design>.versions di samping desain. Salinan pemulihan disimpan ke {folder}."
+
+#: fission180/versions_ui.py
+msgctxt "noun: where files are kept, this computer or a cloud"
+msgid "Place"
+msgstr "Tempat"
+
+#: fission180/versions_ui.py
+msgid "Place: {path}"
+msgstr "Lokasi: {path}"
+
+#: fission180/versions_ui.py
+msgid "Recover"
+msgstr "Pulihkan"
+
+#: fission180/versions_ui.py
+msgid "Recover unsaved work?"
+msgstr "Pulihkan pekerjaan yang belum disimpan?"
+
+#: fission180/versions_ui.py
+msgid "Recovered after a crash"
+msgstr "Dipulihkan setelah crash"
+
+#: fission180/versions_ui.py
+msgid "Recovery copies are only written while Fission 180 is on."
+msgstr "Salinan pemulihan hanya ditulis selama Fission 180 aktif."
+
+#: fission180/versions_ui.py
+msgid "Recovery copy every"
+msgstr "Salinan pemulihan setiap"
+
+#: fission180/versions_ui.py
+msgid "Recovery copy written ({n})."
+msgid_plural "Recovery copies written ({n})."
+msgstr[0] "Salinan pemulihan ditulis ({n})."
+
+#: fission180/versions_ui.py
+msgid "Remove Milestone"
+msgstr "Hapus Tanda Tonggak"
+
+#: fission180/versions_ui.py
+msgid "Save As New Design"
+msgstr "Simpan sebagai Desain Baru"
+
+#: fission180/versions_ui.py
+msgid "Save or close {design} first."
+msgstr "Simpan atau tutup {design} dahulu."
+
+#: fission180/versions_ui.py
+msgid "Save Somewhere Else..."
+msgstr "Simpan di Tempat Lain..."
+
+#: fission180/versions_ui.py
+msgid "Save the design as a new design in another place (v1 there)"
+msgstr "Simpan desain sebagai desain baru di tempat lain (v1 di sana)"
+
+#: fission180/versions_ui.py
+msgid "Save the design as the next version (Ctrl+S)"
+msgstr "Simpan desain sebagai versi berikutnya (Ctrl+S)"
+
+#: fission180/versions_ui.py
+msgid "Save the design first: a linked design is stored relative to this file."
+msgstr "Simpan desain dahulu: desain tertaut disimpan relatif terhadap berkas ini."
+
+#: fission180/versions_ui.py
+msgid "Save the design first: its version history starts with the first save."
+msgstr "Simpan desain dahulu: riwayat versinya dimulai dengan penyimpanan pertama."
+
+#: fission180/versions_ui.py
+msgid "Saved as a new design from {design}"
+msgstr "Disimpan sebagai desain baru dari {design}"
+
+#: fission180/versions_ui.py
+msgid "Saved {design} ({version})"
+msgstr "{design} disimpan ({version})"
+
+#: fission180/versions_ui.py
+msgid "Saved {design} ({version}, milestone)"
+msgstr "{design} disimpan ({version}, tonggak)"
+
+#: fission180/versions_ui.py
+msgid "Saved, but the version could not be recorded: {error}"
+msgstr "Sudah disimpan, tetapi versinya tidak dapat dicatat: {error}"
+
+#: fission180/versions_ui.py
+msgid "Saving a version of {design}…"
+msgstr "Menyimpan versi {design}…"
+
+#: fission180/versions_ui.py
+msgid "Saving {design} to {folder}"
+msgstr "Menyimpan {design} ke {folder}"
+
+#: fission180/versions_ui.py
+msgid "Saving {design}…"
+msgstr "Menyimpan {design}…"
+
+#: fission180/versions_ui.py
+msgid "Show or hide the project folder's designs (Ctrl+Alt+P)"
+msgstr "Tampilkan atau sembunyikan desain dalam folder proyek (Ctrl+Alt+P)"
+
+#: fission180/versions_ui.py
+msgid "That version was not found."
+msgstr "Versi itu tidak ditemukan."
+
+#: fission180/versions_ui.py
+msgid "The design could not be opened: {error}"
+msgstr "Desain tidak dapat dibuka: {error}"
+
+#: fission180/versions_ui.py
+msgid "The design is not there any more."
+msgstr "Desain sudah tidak ada di sana."
+
+#: fission180/versions_ui.py
+msgid "The design was closed before it could be saved."
+msgstr "Desain ditutup sebelum sempat disimpan."
+
+#: fission180/versions_ui.py
+msgid "the design was saved again after this copy, on {date}"
+msgstr "desain disimpan lagi setelah salinan ini, pada {date}"
+
+#: fission180/versions_ui.py
+msgid "The design {path} was not found."
+msgstr "Desain {path} tidak ditemukan."
+
+#: fission180/versions_ui.py
+msgid "The designs could not be inserted: {error}"
+msgstr "Desain tidak dapat disisipkan: {error}"
+
+#: fission180/versions_ui.py
+msgid "The file could not be inserted: {error}"
+msgstr "Berkas tidak dapat disisipkan: {error}"
+
+#: fission180/versions_ui.py
+msgid "the file was cut off (is the disk full?)"
+msgstr "berkas terpotong (apakah disk penuh?)"
+
+#: fission180/versions_ui.py
+msgid "The folder could not be renamed: {error}"
+msgstr "Folder tidak dapat diganti namanya: {error}"
+
+#: fission180/versions_ui.py
+msgid "The folder is not there any more."
+msgstr "Folder sudah tidak ada di sana."
+
+#: fission180/versions_ui.py
+msgid "The folder {folder} cannot be written. Choose another one."
+msgstr "Folder {folder} tidak dapat ditulisi. Pilih folder lain."
+
+#: fission180/versions_ui.py
+msgid "The milestone could not be set: {error}"
+msgstr "Tonggak tidak dapat diatur: {error}"
+
+#: fission180/versions_ui.py
+msgid "The project folder, how often recovery copies are written, the description prompt"
+msgstr "Folder proyek, seberapa sering salinan pemulihan ditulis, permintaan deskripsi"
+
+#: fission180/versions_ui.py
+msgid "The projects and folders of this place: click where to save"
+msgstr "Proyek dan folder di lokasi ini: klik tempat penyimpanannya"
+
+#: fission180/versions_ui.py
+msgid "The recovery copy could not be opened: {error}"
+msgstr "Salinan pemulihan tidak dapat dibuka: {error}"
+
+#: fission180/versions_ui.py
+msgid "The saved versions of this design: open one read-only, promote, compare"
+msgstr "Versi tersimpan dari desain ini: buka salah satu hanya baca, promosikan, bandingkan"
+
+#: fission180/versions_ui.py
+msgid "The version could not be opened: {error}"
+msgstr "Versi tidak dapat dibuka: {error}"
+
+#: fission180/versions_ui.py
+msgid "The version could not be promoted: {error}"
+msgstr "Versi tidak dapat dipromosikan: {error}"
+
+#: fission180/versions_ui.py
+msgid "The versions could not be read: {error}"
+msgstr "Versi tidak dapat dibaca: {error}"
+
+#: fission180/versions_ui.py
+msgid "There is already a design called {name} in this folder. Choose another name."
+msgstr "Sudah ada desain bernama {name} di folder ini. Pilih nama lain."
+
+#: fission180/versions_ui.py
+msgid "This is v{number} of {design}, opened read-only, and it was changed. The changes are lost when it closes; to keep them, Cancel and press Save (Save As Latest or Save As New Design)."
+msgstr "Ini v{number} dari {design}, dibuka hanya baca, dan sudah diubah. Perubahannya hilang saat ditutup; untuk mempertahankannya, klik Batal dan tekan Simpan (Simpan sebagai Versi Terbaru atau Simpan sebagai Desain Baru)."
+
+#: fission180/versions_ui.py
+msgid ""
+"This is v{number} of {design}, opened read-only. A newer version exists.\n"
+"\n"
+"Make this version the newest (Save As Latest), or save it as a new design."
+msgstr ""
+"Ini v{number} dari {design}, dibuka hanya baca. Ada versi yang lebih baru.\n"
+"\n"
+"Jadikan versi ini yang terbaru (Simpan sebagai Versi Terbaru), atau simpan sebagai desain baru."
+
+#: fission180/versions_ui.py
+msgid "This is v{number} of {design}; a newer version exists"
+msgstr "Ini v{number} dari {design}; ada versi yang lebih baru"
+
+#: fission180/versions_ui.py
+msgid "Throw the ticked recovery copies away"
+msgstr "Hapus salinan pemulihan yang dicentang"
+
+#: fission180/versions_ui.py
+msgid "Version Description"
+msgstr "Deskripsi Versi"
+
+#: fission180/versions_ui.py
+msgid "Version History has {n} saved version of it."
+msgid_plural "Version History has {n} saved versions of it."
+msgstr[0] "Riwayat Versi memiliki {n} versi tersimpan dari desain ini."
+
+#: fission180/versions_ui.py
+msgid "Version History: {design}"
+msgstr "Riwayat Versi: {design}"
+
+#: fission180/versions_ui.py
+msgid "Versions are copies in {folder}."
+msgstr "Versi berupa salinan di {folder}."
+
+#: fission180/versions_ui.py
+msgid "Versions are git commits in the project folder."
+msgstr "Versi berupa commit git di folder proyek."
+
+#: fission180/versions_ui.py
+msgid "What changed in this version (optional). Enter saves."
+msgstr "Yang berubah dalam versi ini (opsional). Enter menyimpan."
+
+#: fission180/versions_ui.py
+msgid "What could be read is open, but parts of the design may be missing or empty. The file is left as it is: saving asks for a new name."
+msgstr "Yang dapat dibaca sudah dibuka, tetapi sebagian desain mungkin hilang atau kosong. Berkas dibiarkan apa adanya: saat menyimpan, Anda diminta memberi nama baru."
+
+#: fission180/versions_ui.py
+msgid "What differs between this version and the newest"
+msgstr "Perbedaan antara versi ini dan yang terbaru"
+
+#: fission180/versions_ui.py
+msgid "Write a recovery copy of every open design now (Ctrl+Shift+S); no version is made"
+msgstr "Tulis salinan pemulihan dari setiap desain yang terbuka sekarang (Ctrl+Shift+S); tidak ada versi yang dibuat"
+
+#: fission180/versions_ui.py
+msgid "Write Recovery Copies Now"
+msgstr "Tulis Salinan Pemulihan Sekarang"
+
+#: fission180/versions_ui.py
+msgid "You are saving {version} of {design} as the latest version. The later versions stay in the history."
+msgstr "Anda menyimpan {version} dari {design} sebagai versi terbaru. Versi setelahnya tetap ada dalam riwayat."
+
+#: fission180/versions_ui.py
+msgid "You can take it back from the trash of your computer."
+msgstr "Anda dapat mengambilnya kembali dari tempat sampah komputer Anda."
+
+#: fission180/versions_ui.py
+msgid "{changed} of {count} rows differ."
+msgstr "{changed} dari {count} baris berbeda."
+
+#: fission180/versions_ui.py
+msgid "{count} linked design(s) were not found ({names}). Right-click it in the browser > Find Design to say where it is now."
+msgstr "{count} desain tertaut tidak ditemukan ({names}). Klik kanan di penjelajah > Temukan Desain untuk menunjukkan letaknya sekarang."
+
+#: fission180/versions_ui.py
+msgid "{count} more, that git could not take, are copies in {folder}."
+msgstr "{count} lainnya, yang tidak dapat ditangani git, berupa salinan di {folder}."
+
+#: fission180/versions_ui.py
+msgid "{count} version(s), {marked} milestone(s)."
+msgstr "{count} versi, {marked} tonggak."
+
+#: fission180/versions_ui.py
+msgid "{derive}: {design} was saved again"
+msgstr "{derive}: {design} disimpan lagi"
+
+#: fission180/versions_ui.py
+msgid "{design} copied to {folder} as {copy} ({version})."
+msgstr "{design} disalin ke {folder} sebagai {copy} ({version})."
+
+#: fission180/versions_ui.py
+msgid "{design} copied to {folder} as {copy}."
+msgstr "{design} disalin ke {folder} sebagai {copy}."
+
+#: fission180/versions_ui.py
+msgid "{design} could not be saved: {error}"
+msgstr "{design} tidak dapat disimpan: {error}"
+
+#: fission180/versions_ui.py
+msgid "{design} has changes that are not saved, and its file was saved by somebody else (or another window) since you opened it. Save yours before it closes? You are asked how."
+msgstr "{design} memiliki perubahan yang belum disimpan, dan berkasnya disimpan oleh orang lain (atau jendela lain) sejak Anda membukanya. Simpan milik Anda sebelum ditutup? Anda akan ditanya caranya."
+
+#: fission180/versions_ui.py
+msgid "{design} has changes that are not saved. Save them as a new version before it closes?"
+msgstr "{design} memiliki perubahan yang belum disimpan. Simpan sebagai versi baru sebelum ditutup?"
+
+#: fission180/versions_ui.py
+msgid "{design} has never been saved. Save it before it closes?"
+msgstr "{design} belum pernah disimpan. Simpan sebelum ditutup?"
+
+#: fission180/versions_ui.py
+msgid "{design} has unsaved changes. Save them first (Ctrl+S, they become a version), or close it without saving, then promote."
+msgstr "{design} memiliki perubahan yang belum disimpan. Simpan dahulu (Ctrl+S, menjadi sebuah versi), atau tutup tanpa menyimpan, lalu promosikan."
+
+#: fission180/versions_ui.py
+msgid "{design} has unsaved changes: only its saved file is copied."
+msgstr "{design} memiliki perubahan yang belum disimpan: hanya berkas tersimpannya yang disalin."
+
+#: fission180/versions_ui.py
+msgid "{design} is damaged: {what}."
+msgstr "{design} rusak: {what}."
+
+#: fission180/versions_ui.py
+msgid "{design} is open with unsaved changes: the copy is of what is open now."
+msgstr "{design} terbuka dengan perubahan yang belum disimpan: yang disalin adalah keadaan yang terbuka sekarang."
+
+#: fission180/versions_ui.py
+msgid "{design} is the design now; the other one is in the {folder} folder."
+msgstr "{design} kini menjadi desainnya; yang lain ada di folder {folder}."
+
+#: fission180/versions_ui.py
+msgid "{design} moved to {folder} with its versions ({names} now points there)."
+msgid_plural "{design} moved to {folder} with its versions ({names} now point there)."
+msgstr[0] "{design} dipindahkan ke {folder} beserta versinya ({names} kini menunjuk ke sana)."
+
+#: fission180/versions_ui.py
+msgid "{design} moved to {folder} with its versions."
+msgstr "{design} dipindahkan ke {folder} beserta versinya."
+
+#: fission180/versions_ui.py
+msgid "{design} recovered. Press Ctrl+S to save it back into its file."
+msgstr "{design} dipulihkan. Tekan Ctrl+S untuk menyimpannya kembali ke berkasnya."
+
+#: fission180/versions_ui.py
+msgid "{design} recovered. Press Ctrl+S to save it."
+msgstr "{design} dipulihkan. Tekan Ctrl+S untuk menyimpannya."
+
+#: fission180/versions_ui.py
+msgid "{design} was changed here, but it was opened from a damaged file. Save your changes as a new design before it closes?"
+msgstr "{design} diubah di sini, tetapi dibuka dari berkas yang rusak. Simpan perubahan Anda sebagai desain baru sebelum ditutup?"
+
+#: fission180/versions_ui.py
+msgid "{design} was changed here, but it was opened read-only. Save your changes as a new design before it closes?"
+msgstr "{design} diubah di sini, tetapi dibuka hanya baca. Simpan perubahan Anda sebagai desain baru sebelum ditutup?"
+
+#: fission180/versions_ui.py
+msgid "{design} was NOT saved: {reason}."
+msgstr "{design} TIDAK disimpan: {reason}."
+
+#: fission180/versions_ui.py
+msgid "{design} was opened from a damaged file: it is saved as a new design."
+msgstr "{design} dibuka dari berkas yang rusak: desain disimpan sebagai desain baru."
+
+#: fission180/versions_ui.py
+msgid "{design} was saved again"
+msgstr "{design} disimpan lagi"
+
+#: fission180/versions_ui.py
+msgid "{file} is not there any more."
+msgstr "{file} sudah tidak ada di sana."
+
+#: fission180/versions_ui.py
+msgid "{folder}  (here now)"
+msgstr "{folder}  (sekarang di sini)"
+
+#: fission180/versions_ui.py
+msgid "{folder}: {n} other design now points to it."
+msgid_plural "{folder}: {n} other designs now point to it."
+msgstr[0] "{folder}: {n} desain lain kini menunjuk ke sana."
+
+#: fission180/versions_ui.py
+msgid "{names} uses designs of it: its links to them will be broken."
+msgid_plural "{names} use designs of it: their links to them will be broken."
+msgstr[0] "{names} memakai desain darinya: tautannya ke sana akan terputus."
+
+#: fission180/versions_ui.py
+msgid "{names} uses it: its link to it will be broken."
+msgid_plural "{names} use it: their link to it will be broken."
+msgstr[0] "{names} memakainya: tautannya ke sana akan terputus."
+
+#: fission180/versions_ui.py
+msgid "{name} copied to {folder} as {copy} ({n} design, each a separate design)."
+msgid_plural "{name} copied to {folder} as {copy} ({n} designs, each a separate design)."
+msgstr[0] "{name} disalin ke {folder} sebagai {copy} ({n} desain, masing-masing desain terpisah)."
+
+#: fission180/versions_ui.py
+msgid "{name} is in the trash folder ({trash})."
+msgstr "{name} ada di folder sampah ({trash})."
+
+#: fission180/versions_ui.py
+msgid "{name} is in the trash of your computer."
+msgstr "{name} ada di tempat sampah komputer Anda."
+
+#: fission180/versions_ui.py
+msgid "{name} moved to {folder} with {n} design ({others} other designs now point there)."
+msgid_plural "{name} moved to {folder} with {n} designs ({others} other designs now point there)."
+msgstr[0] "{name} dipindahkan ke {folder} dengan {n} desain ({others} desain lain kini menunjuk ke sana)."
+
+#: fission180/versions_ui.py
+msgid "{name} moved to {folder} with {n} design."
+msgid_plural "{name} moved to {folder} with {n} designs."
+msgstr[0] "{name} dipindahkan ke {folder} dengan {n} desain."
+
+#: fission180/versions_ui.py
+msgid "{n} design in it goes with it."
+msgid_plural "{n} designs in it go with it."
+msgstr[0] "{n} desain di dalamnya ikut dipindahkan."
+
+#: fission180/versions_ui.py
+msgid "{place} (offline)"
+msgstr "{place} (offline)"
+
+#: fission180/versions_ui.py
+msgid "{root} is not reachable now (is the NAS on, this computer on its network?)."
+msgstr "{root} tidak dapat dijangkau saat ini (apakah NAS menyala, dan komputer ini terhubung ke jaringannya?)."
+
+#: fission180/versions_ui.py
+msgid "{version}  (current)"
+msgstr "{version}  (saat ini)"
+
+#: fission180/versions_ui.py
+msgid "{version} is now the newest version ({new})."
+msgstr "{version} kini menjadi versi terbaru ({new})."
+
+#: fission180/versions_ui.py
+msgid "{version} of {design} is already open (read-only)."
+msgstr "{version} dari {design} sudah terbuka (hanya baca)."
+
+#: fission180/versions_ui.py
+msgid "{version} of {design} is no longer a milestone."
+msgstr "{version} dari {design} bukan lagi tonggak."
+
+#: fission180/versions_ui.py
+msgid "{version} of {design} marked as a milestone."
+msgstr "{version} dari {design} ditandai sebagai tonggak."
+
+#: fission180/versions_ui.py
+msgid "{version} opened read-only. Save is blocked here: use Promote to make it the newest version, or Save As for a new design."
+msgstr "{version} dibuka hanya baca. Simpan diblokir di sini: gunakan Promosikan untuk menjadikannya versi terbaru, atau Simpan Sebagai untuk desain baru."

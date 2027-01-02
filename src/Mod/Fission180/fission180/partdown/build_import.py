@@ -9,13 +9,14 @@ import FreeCAD as App
 
 from . import build_wrap, faces, sketches, values
 from .making import Cannot, mark, turned_to
+from ..i18n import tfmt, tr
 
 LEFT_OUT = {
-    "stitch": "Fission joins the surfaces of a file by itself when it opens one, not by a distance that is given.",
-    "thick": "making a solid of open surfaces is not converted yet.",
-    "side": "making a solid of open surfaces is not converted yet.",
-    "simplify": "it is only for triangle meshes, which cannot be converted yet.",
-    "unit": "it is only for triangle meshes, which cannot be converted yet.",
+    "stitch": tr("Fission joins the surfaces of a file by itself when it opens one, not by a distance that is given."),
+    "thick": tr("making a solid of open surfaces is not converted yet."),
+    "side": tr("making a solid of open surfaces is not converted yet."),
+    "simplify": tr("it is only for triangle meshes, which cannot be converted yet."),
+    "unit": tr("it is only for triangle meshes, which cannot be converted yet."),
 }
 
 
@@ -25,9 +26,9 @@ def place_of(told):
     if isinstance(origin, dict):
         place = origin.get("place")
         if place is None or place.get("spin"):
-            raise Cannot("this origin is not a point and not one place.")
+            raise Cannot(tr("this origin is not a point and not one place."))
         if place.get("x") is None:
-            raise Cannot("the file does not say which way of the import becomes the X of the part: add x: to the place.")
+            raise Cannot(tr("the file does not say which way of the import becomes the X of the part: add x: to the place."))
         return place["origin"], place["z"], place["x"]
     return origin, None, None
 
@@ -55,7 +56,7 @@ def put(body, told, names, name):
         moved(".moved", "moved", expressions={k: v for k, v in texts.items() if v}, **{k: values.number(c) for k, c in away.items()})
     if z is not None:
         if any(values.formula(c) for c in list(z) + list(x)):
-            raise Cannot("an import that is turned by a param is not converted yet.")
+            raise Cannot(tr("an import that is turned by a param is not converted yet."))
         z, x = (App.Vector(*(values.number(c) for c in way)) for way in (z, x))
         turn = turned_to(z, x).inverted()
         if turn.Angle > 1e-9:
@@ -83,7 +84,7 @@ class Imports(build_wrap.Wraps):
             told["gap"] = step["gap"]
         for word, why in LEFT_OUT.items():
             if told.get(word) is not None:
-                raise Cannot("%s: %s" % (word, why))
+                raise Cannot(tfmt("{option}: {reason}", option=word, reason=why))
         return told
 
     def _source(self, told):
@@ -93,10 +94,10 @@ class Imports(build_wrap.Wraps):
         else:
             for word in ("solid", "named"):
                 if told.get(word) is not None:
-                    raise Cannot("%s: is for a STEP file, and %s is drawn here." % (word, told["part"]))
+                    raise Cannot(tr("{option}: is for a STEP file, and {part} is drawn here.", option=word, part=told["part"]))
             body = self.sources(told["part"]) if self.sources else None
         if body is None:
-            raise Cannot("%s, which it takes in, could not be built." % told["part"])
+            raise Cannot(tr("{part}, which it takes in, could not be built.", part=told["part"]))
         if is_moved(told):
             body = self.placed(body, told, self.names)
         gap = told.get("gap")
@@ -118,7 +119,7 @@ class Imports(build_wrap.Wraps):
             else:
                 first = self._copy_into(self._source(dict(told, origin=None, scale=None)), self.body, step["id"])
                 self.doc.recompute([self.body])
-            rows = [(first, ".taken", "as it comes")] + put(self.body, told, self.names, step["id"])
+            rows = [(first, ".taken", "as it comes")] + put(self.body, told, self.names, step["id"])  # no-tr
         except Exception:  # (one of several steps failed: none of them stays)
             from . import design_files
 

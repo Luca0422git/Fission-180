@@ -24,14 +24,25 @@ Section -InstallData
    StrCpy $StartmenuFolder "${APP_DIR}"
   ${endif}
   CreateDirectory "$SMPROGRAMS\$StartmenuFolder"
-  CreateShortCut "$SMPROGRAMS\$StartmenuFolder\${APP_DISPLAY_NAME}.lnk" "$INSTDIR\${APP_RUN}" "" "$INSTDIR\${APP_RUN}" "" "" "" "${APP_SHORTCUT_INFO}"
+  CreateShortCut "$SMPROGRAMS\$StartmenuFolder\${APP_DISPLAY_NAME}.lnk" "$INSTDIR\${APP_RUN}" "" "$INSTDIR\${APP_RUN}" "" "" "" "$(ShortcutInfo)"
   # Link to website and Wiki
-  WriteINIStr "$SMPROGRAMS\$StartmenuFolder\${APP_WEBPAGE_INFO}.url" "InternetShortcut" "URL" "${APP_WEBPAGE}"
-  WriteINIStr "$SMPROGRAMS\$StartmenuFolder\${APP_WIKI_INFO}.url" "InternetShortcut" "URL" "${APP_WIKI}"
+  # FISSION180: named in the installer's language; those of an earlier install, in whatever language, go
+  FindFirst $0 $1 "$SMPROGRAMS\$StartmenuFolder\*.url"
+  ${DoWhile} $1 != ""
+    ReadINIStr $2 "$SMPROGRAMS\$StartmenuFolder\$1" "InternetShortcut" "URL"
+    ${If} $2 == "${APP_WEBPAGE}"
+    ${OrIf} $2 == "${APP_WIKI}"
+      Delete "$SMPROGRAMS\$StartmenuFolder\$1"
+    ${EndIf}
+    FindNext $0 $1
+  ${Loop}
+  FindClose $0
+  WriteINIStr "$SMPROGRAMS\$StartmenuFolder\$(WebpageLinkName).url" "InternetShortcut" "URL" "${APP_WEBPAGE}"
+  WriteINIStr "$SMPROGRAMS\$StartmenuFolder\$(ProblemLinkName).url" "InternetShortcut" "URL" "${APP_WIKI}"
   # create desktop icon
   ${if} $CreateDesktopIcon == "true"
    SetOutPath "$INSTDIR\bin"
-   CreateShortCut "$DESKTOP\${APP_DISPLAY_NAME}.lnk" "$INSTDIR\${APP_RUN}" "" "$INSTDIR\${APP_RUN}" "" "" "" "${APP_SHORTCUT_INFO}" # FISSION180: "Fission180.lnk"
+   CreateShortCut "$DESKTOP\${APP_DISPLAY_NAME}.lnk" "$INSTDIR\${APP_RUN}" "" "$INSTDIR\${APP_RUN}" "" "" "" "$(ShortcutInfo)" # FISSION180: "Fission180.lnk"
   ${endif}
 
   # Uninstaller information
@@ -76,7 +87,7 @@ Section -Configure
 
   ${if} $CreateFileAssociations == "true"
    WriteRegStr SHCTX "${APP_DIR_REGKEY}" "" "$INSTDIR\${APP_RUN}"
-   WriteRegStr SHCTX "Software\Classes\${APP_REGNAME_DOC}" "" "${APP_DISPLAY_NAME} Document"
+   WriteRegStr SHCTX "Software\Classes\${APP_REGNAME_DOC}" "" "$(DocumentType)"
    WriteRegStr SHCTX "Software\Classes\${APP_REGNAME_DOC}\DefaultIcon" "" "$INSTDIR\${APP_RUN},0"
    WriteRegStr SHCTX "Software\Classes\${APP_REGNAME_DOC}\Shell\open\command" "" '"$INSTDIR\${APP_RUN}" --single-instance "%1"'
    # we need to update also the automatically created entry about the FreeCAD.exe

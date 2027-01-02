@@ -32,9 +32,10 @@ import copy
 import json
 
 from . import _common, _stream
+from ...i18n import tr
 
 NAME = "openai"
-DISPLAY_NAME = "ChatGPT (OpenAI)"
+DISPLAY_NAME = "ChatGPT (OpenAI)"  # no-tr
 NEEDS_KEY = True
 BASE_URL = "https://api.openai.com/v1"
 # NOT VERIFIED against OpenAI's model list (platform.openai.com unreachable from the
@@ -274,7 +275,7 @@ class StreamReader(_stream.StreamReader):
             self.finished = True
         elif kind == "response.failed":
             response = event.get("response") or {}
-            self._set_error({"error": response.get("error") or {"message": "the answer failed"}})
+            self._set_error({"error": response.get("error") or {"message": tr("the answer failed")}})
         elif kind == "error":
             error = event.get("error")
             if not isinstance(error, dict):

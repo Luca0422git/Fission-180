@@ -39,6 +39,7 @@ import time
 import zipfile
 
 from .. import os_files
+from ..i18n import tjoin, tr
 
 SERVER_NAME = "fission180"
 ENTRY_POINT = "server/fission180/ai/fission180_mcp.py"
@@ -60,6 +61,9 @@ _SERVER_MODULES = (
 _DOCS = ("docs", "ai")  # the documents for AI models (resources fission180://docs/...)
 _GOLDEN = ("Fission180Tests", "golden", "models")  # examples (fission180://examples/golden/...)
 _BESIDE = (
+    "i18n.py",  # (the others say their texts with it; without languages beside it: English)
+    "i18n_bidi.py",  # (i18n.py: Arabic beside Latin words)
+    "i18n_po.py",  # (i18n.py reads a language's files with it)
     "mesh_words.py",
     "code_words.py",
     "code_examples.py",
@@ -115,18 +119,18 @@ def _read_json(path):
         with open(path, encoding="utf-8-sig") as stream:
             text = stream.read()
     except (OSError, UnicodeDecodeError) as exc:
-        raise InstallError("Fission 180 could not read %s: %s" % (path, exc))
+        raise InstallError(tr("Fission 180 could not read {path}: {error}", path=path, error=exc))
     if not text.strip():
         return {}, True
     try:
         data = json.loads(text)
     except ValueError as exc:
         raise InstallError(
-            "Fission 180 did not change %s because it is not valid JSON (%s). Fix or remove the "
-            "file, then try again." % (path, exc)
+            tr("Fission 180 did not change {path} because it is not valid JSON ({error}). Fix or remove the "
+            "file, then try again.", path=path, error=exc)
         )
     if not isinstance(data, dict):
-        raise InstallError("Fission 180 did not change %s: it does not hold a JSON object." % path)
+        raise InstallError(tr("Fission 180 did not change {path}: it does not hold a JSON object.", path=path))
     return data, True
 
 
@@ -142,7 +146,7 @@ def _backup(path, now=None):
             copy.write(source.read())
     except OSError as exc:
         raise InstallError(
-            "Fission 180 could not back up %s, so it did not change it: %s" % (path, exc)
+            tr("Fission 180 could not back up {path}, so it did not change it: {error}", path=path, error=exc)
         )
     return target
 
@@ -168,7 +172,7 @@ def _write_atomic(path, data):
                 pass
             raise
     except OSError as exc:
-        raise InstallError("Fission 180 could not write %s: %s" % (path, exc))
+        raise InstallError(tr("Fission 180 could not write {path}: {error}", path=path, error=exc))
 
 
 def _dump(data):
@@ -181,21 +185,23 @@ def add_to_json_config(path, command, args, server_name=SERVER_NAME, env=None, n
     data, existed = _read_json(path)
     servers = data.get("mcpServers", {})
     if not isinstance(servers, dict):
-        raise InstallError('Fission 180 did not change %s: its "mcpServers" is not an object.' % path)
+        raise InstallError(tr('Fission 180 did not change {path}: its "mcpServers" is not an object.', path=path))
     entry = {"command": command, "args": list(args)}
     if env:
         entry["env"] = dict(env)
     if servers.get(server_name) == entry:
-        return "Fission 180 was already set up in %s; nothing changed." % path
+        return tr("Fission 180 was already set up in {path}; nothing changed.", path=path)
     replaced = server_name in servers
     backup = _backup(path, now) if existed else None
     servers[server_name] = entry
     data["mcpServers"] = servers
     _write_atomic(path, _dump(data))
-    words = "Updated Fission 180's entry in" if replaced else "Added Fission 180 to"
-    text = "%s %s." % (words, path)
+    if replaced:
+        text = tr("Updated Fission 180's entry in {path}.", path=path)
+    else:
+        text = tr("Added Fission 180 to {path}.", path=path)
     if backup:
-        text += " The previous file was kept as %s." % backup
+        text = tjoin(" ", [text, tr("The previous file was kept as {backup}.", backup=backup)])
     return text
 
 
@@ -204,11 +210,11 @@ def remove_from_json_config(path, server_name=SERVER_NAME, now=None):
     data, existed = _read_json(path)
     servers = data.get("mcpServers")
     if not existed or not isinstance(servers, dict) or server_name not in servers:
-        return "Fission 180 was not set up in %s; nothing changed." % path
+        return tr("Fission 180 was not set up in {path}; nothing changed.", path=path)
     backup = _backup(path, now)
     del servers[server_name]
     _write_atomic(path, _dump(data))
-    return "Removed Fission 180 from %s. The previous file was kept as %s." % (path, backup)
+    return tr("Removed Fission 180 from {path}. The previous file was kept as {backup}.", path=path, backup=backup)
 
 
 def is_configured(path, server_name=SERVER_NAME):
@@ -222,20 +228,17 @@ def is_configured(path, server_name=SERVER_NAME):
 
 
 ONE_CLAUDE_CONNECTION = (
-    " If Claude Desktop also lists Fission 180 as an extension (Settings > Extensions), remove "
+    tr("If Claude Desktop also lists Fission 180 as an extension (Settings > Extensions), remove "
     "that one: two connections to the same Fission 180 send it the same work twice, and an "
-    "extension keeps the connector of the Fission 180 it was made with, also after an update."
+    "extension keeps the connector of the Fission 180 it was made with, also after an update.")
 )
 
 
 def add_to_claude_desktop(command, args, path=None, now=None):
     path = path or claude_desktop_config_path()
     text = add_to_json_config(path, command, args, now=now)
-    return (
-        text
-        + " Quit Claude Desktop completely (also from the tray) and start it again."
-        + ONE_CLAUDE_CONNECTION
-    )
+    again = tr("Quit Claude Desktop completely (also from the tray) and start it again.")
+    return tjoin(" ", [text, again, ONE_CLAUDE_CONNECTION])
 
 
 def remove_from_claude_desktop(path=None, now=None):
@@ -245,7 +248,8 @@ def remove_from_claude_desktop(path=None, now=None):
 def add_to_gemini(command, args, path=None, now=None):
     path = path or gemini_settings_path()
     text = add_to_json_config(path, command, args, now=now)
-    return text + " Start Gemini CLI again and type /mcp to check that Fission 180 is listed."
+    again = tr("Start Gemini CLI again and type /mcp to check that Fission 180 is listed.")
+    return tjoin(" ", [text, again])
 
 
 def remove_from_gemini(path=None, now=None):
@@ -260,7 +264,7 @@ def manifest(version, python_exe, entry_point=ENTRY_POINT, bridge_file=None, too
     """The extension's manifest.json. python_exe: Fission 180's bundled Python (an absolute
     path, so the extension does not depend on a Python installed on the computer)."""
     if not isinstance(version, str) or not _SEMVER.match(version):
-        raise InstallError("the extension needs a version like 1.2.3, got %r" % (version,))
+        raise InstallError(tr("the extension needs a version like 1.2.3, got {version}", version=repr(version)))
     args = ["${__dirname}/" + entry_point]
     if bridge_file:
         args += ["--bridge-file", bridge_file]
@@ -277,7 +281,7 @@ def manifest(version, python_exe, entry_point=ENTRY_POINT, bridge_file=None, too
         "display_name": "Fission 180",
         "version": version,
         "description": "Lets Claude build and change the design open in Fission 180, step by step "
-        "and with undo.",
+        "and with undo.",  # no-tr: (in the extension's file)
         "author": {"name": "Fission 180"},
         "server": {
             "type": "python",
@@ -328,10 +332,10 @@ def build_mcpb(out_path, files, manifest_data):
     for name in files:
         parts = name.replace("\\", "/").split("/")
         if name.startswith(("/", "\\")) or ".." in parts or ":" in name or name == "manifest.json":
-            raise InstallError("%r cannot go into the extension" % name)
+            raise InstallError(tr("{name} cannot go into the extension", name=repr(name)))
     for source in files.values():
         if not os.path.isfile(source):
-            raise InstallError("Fission 180 could not find %s to put into the extension." % source)
+            raise InstallError(tr("Fission 180 could not find {path} to put into the extension.", path=source))
     folder = os.path.dirname(os.path.abspath(out_path))
     try:
         os.makedirs(folder, exist_ok=True)
@@ -350,7 +354,7 @@ def build_mcpb(out_path, files, manifest_data):
                 pass
             raise
     except OSError as exc:
-        raise InstallError("Fission 180 could not write the extension %s: %s" % (out_path, exc))
+        raise InstallError(tr("Fission 180 could not write the extension {path}: {error}", path=out_path, error=exc))
     return out_path
 
 
@@ -366,14 +370,15 @@ def command_line(command, args, platform=None):
 def other_app_text(command, args, platform=None):
     """What to copy for apps Fission 180 cannot set up itself."""
     line = command_line(command, args, platform)
-    return "\n".join(
+    return tjoin(
+        "\n",
         [
-            "Claude Code:",
-            "  claude mcp add --transport stdio --scope user %s -- %s" % (SERVER_NAME, line),
+            "Claude Code:",  # no-tr
+            "  claude mcp add --transport stdio --scope user %s -- %s" % (SERVER_NAME, line),  # no-tr
             "Codex CLI:",
-            "  codex mcp add %s -- %s" % (SERVER_NAME, line),
-            "Other MCP apps (stdio server):",
-            "  command: %s" % command,
-            "  arguments: %s" % json.dumps(list(args)),
-        ]
+            "  codex mcp add %s -- %s" % (SERVER_NAME, line),  # no-tr
+            tr("Other MCP apps (stdio server):"),
+            "  " + tr("command: {command}", command=command),
+            "  " + tr("arguments: {arguments}", arguments=json.dumps(list(args))),
+        ],
     )

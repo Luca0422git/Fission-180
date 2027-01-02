@@ -8,15 +8,14 @@ cut (each a compound of the copies). It writes result.brep and then done.json ({
 or {"ok": false, "error": "..."}); done.json comes last, so a result is whole when it is
 there.
 
-It runs alone (not as part of the fission180 package): only FreeCAD's Part (and the
-OpenCASCADE of pythonocc, when it is there: boolean()) is used, and the same two booleans as
-fission180.pattern.combine.
+It runs alone (not as part of the fission180 package, so nothing here may say "from ."): only
+FreeCAD's Part (and the OpenCASCADE of pythonocc, when it is there: boolean()) and the package's
+merge_faces are used, and the same two booleans as fission180.pattern.combine.
 """
 
 import json
 import os
 import sys
-from . import merge_faces
 
 
 def _read(folder, name):
@@ -28,6 +27,15 @@ def _read(folder, name):
     shape = Part.Shape()
     shape.importBrep(path)
     return shape
+
+
+def _refined(shape):
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from fission180 import merge_faces
+
+    return merge_faces.refined(shape)
 
 
 def _kernel_boolean(kind, shape, tools):
@@ -89,7 +97,7 @@ def run(folder):
         result = boolean("cut", result, cuts.SubShapes)
     if job.get("refine", True):
         try:
-            result = merge_faces.refined(result)
+            result = _refined(result)
         except Exception:
             pass
     result.exportBrep(os.path.join(folder, "result.brep"))

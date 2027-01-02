@@ -21,6 +21,7 @@ import FreeCADGui as Gui
 
 from . import log, warn
 from .compat import QtCore, QtGui, QtWidgets
+from .i18n import tr
 
 NAME = "Fission180SketchCheck"
 SIZE = 22  # px, the check's diameter
@@ -219,9 +220,9 @@ class FloatingCheck:
                 button.move(left, top)
                 button.raise_()  # over FreeCAD's length and angle boxes
             tip = (
-                "Finish this chain of lines (the Line tool stays on)"
+                tr("Finish this chain of lines (the Line tool stays on)")
                 if kind == "line"
-                else "Finish this spline (the tool stays on)"
+                else tr("Finish this spline (the tool stays on)")
             )
             if button.toolTip() != tip:
                 button.setToolTip(tip)

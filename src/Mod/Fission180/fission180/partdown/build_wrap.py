@@ -6,6 +6,7 @@ import FreeCAD as App
 from . import faces, values
 from .build_rounds import Rounds
 from .making import Cannot
+from ..i18n import tr
 
 
 class Wraps(Rounds):
@@ -15,17 +16,17 @@ class Wraps(Rounds):
 
         for word in ("down", "both", "from", "to", "draft", "upright", "outside"):
             if step.get(word):
-                raise Cannot("wrap: together with %s: the language does not know that." % word)
+                raise Cannot(tr("wrap: together with {option}: the language does not know that.", option=word))
         size = step.get("height", step.get("depth"))
         if size is None:
-            raise Cannot("wrap: needs a height or depth, measured from the round face.")
+            raise Cannot(tr("wrap: needs a height or depth, measured from the round face."))
         sketch, profile = self._profile(step)
         tip = self._tip()
         names = faces.find(step["wrap"], self.traces, tip.Shape)
         kinds = {type(tip.Shape.getElement(n).Surface).__name__ for n in names}
         if kinds != {"Cylinder"}:
-            raise Cannot("wrap: round another face than a cylinder is not converted: on a cone, a ball or a ring the file does "
-                         "not say exactly enough where a shape of the sketch lies on the face.")  # fmt: skip
+            raise Cannot(tr("wrap: round another face than a cylinder is not converted: on a cone, a ball or a ring the file does "
+                         "not say exactly enough where a shape of the sketch lies on the face."))  # fmt: skip
         self._through_axis(sketch, tip.Shape.getElement(names[0]).Surface)
         options = dict(emboss_core.default_options(), depth=values.number(size), from_axis=True, tangent_chain=False,
                        effect="deboss" if step["op"] == "cut" else "emboss")  # fmt: skip
@@ -41,7 +42,7 @@ class Wraps(Rounds):
         way = sketch.Placement.Rotation.multVec(App.Vector(0, 0, 1))
         beside = (surface.Center - sketch.Placement.Base).dot(way)
         if abs(way.dot(surface.Axis)) > 1e-7 or abs(beside) > 1e-5:
-            raise Cannot("wrap: the sketch has to lie on a plane through the axis of the round face.")
+            raise Cannot(tr("wrap: the sketch has to lie on a plane through the axis of the round face."))
 
     def trace_again(self, step, obj):
         if not step.get("wrap"):

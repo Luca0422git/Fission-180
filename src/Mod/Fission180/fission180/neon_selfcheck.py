@@ -25,6 +25,8 @@ import time
 
 from . import log, warn
 
+# no-tr: begin (the report stays English: it is pasted back to whoever works on Fission 180)
+
 FRAMES = 120
 WARMUP = 10
 IDLE_S = 5.0
@@ -476,3 +478,4 @@ def _run(say):
     else:
         out.append("Neon parts switched off: none")
     return out
+# no-tr: end

@@ -3,18 +3,21 @@
 
 from . import electronics_draw as draw
 from . import electronics_sch_draw as sch_draw
-from . import layout_items, warn
+from . import find_words, layout_items, mirror, typed_number, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .ecad import netlist, parts, sch_ops, shelf, textvars
 from .ecad import model as m
 from .electronics_canvas import fill_menu
+from .i18n import known_text, pair, shown, tfmt, tjoin, tr, trn
 
 ROLE = QtCore.Qt.UserRole
-SEVERAL = "(several)"
+SEVERAL = tr("(several)")
+# no-tr: begin
 STYLE = (
     "QLabel[quiet=\"true\"] { color: #97a1af; } QLabel[head=\"true\"] { font-weight: bold; }"
     "QTreeWidget, QTableWidget { border: 1px solid #4a5361; }"
 )
+# no-tr: end
 
 
 def libraries(design):
@@ -45,6 +48,7 @@ class Picture(QtWidgets.QWidget):
 
     def __init__(self, parent=None, high=150, limit=1.1e-5):
         super().__init__(parent)
+        mirror.keep(self)  # (a drawing)
         self.limit = limit  # pixels for a nm at most: a small symbol is not blown up
         self.setMinimumHeight(high)
         self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
@@ -124,7 +128,7 @@ class PlacePanel(QtWidgets.QWidget):
         over.setContentsMargins(8, 8, 8, 8)
         self.search = QtWidgets.QLineEdit()
         self.search.setObjectName("Fission180ElecPlaceSearch")
-        self.search.setPlaceholderText("Search: led 0805, header 1x04, gnd...")
+        self.search.setPlaceholderText(tr("Search: led 0805, header 1x04, gnd..."))
         self.search.setClearButtonEnabled(True)
         self.tree = QtWidgets.QTreeWidget()
         self.tree.setObjectName("Fission180ElecPlaceList")
@@ -135,12 +139,12 @@ class PlacePanel(QtWidgets.QWidget):
         self.symbol, self.footprint = Picture(high=110), Picture(high=110, limit=4e-5)
         self.words = _label("", quiet=True)
         self.words.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
-        self.button = QtWidgets.QPushButton("Place")
+        self.button = QtWidgets.QPushButton(tr("Place"))
         self.button.setObjectName("Fission180ElecPlaceButton")
         self.button.setEnabled(False)
-        self.where = QtWidgets.QPushButton("Libraries...")
+        self.where = QtWidgets.QPushButton(tr("Libraries..."))
         self.where.setObjectName("Fission180ElecPlaceLibraries")
-        self.where.setToolTip("Which libraries on this computer are searched: My Library, KiCad's, your own")
+        self.where.setToolTip(tr("Which libraries on this computer are searched: My Library, KiCad's, your own"))
         self.where.clicked.connect(self._libraries)
         over.addWidget(self.search)
         over.addWidget(self.tree, 3)
@@ -206,7 +210,7 @@ class PlacePanel(QtWidgets.QWidget):
 
     def found(self, text):
         """[(category, [Part or Symbol])] for what is typed."""
-        words = text.lower().split()
+        words = find_words.words(text)
         out, seen = {}, set()
         for library in libraries(self.page.design):
             own = library is self.page.design.library
@@ -224,22 +228,25 @@ class PlacePanel(QtWidgets.QWidget):
                 if (type(one), one.name) in seen:
                     continue
                 seen.add((type(one), one.name))
-                group = "In this design" if own else (getattr(one, "category", "") or library.name or "Symbols")
+                group = tr("In this design") if own else (getattr(one, "category", "") or library.name or tr("Symbols", about="a part's sign in the schematic"))
                 out.setdefault(group, []).append(one)
         mine, further = {}, {}
         for row in _mine().SHELVES.search(text, MOST_FOUND):
             if row.place.own:
-                mine.setdefault("My Library", []).append(row)
+                mine.setdefault(tr("My Library"), []).append(row)
             elif text:
-                further.setdefault("%s: %s" % (row.place.title, row.library), []).append(row)
+                further.setdefault(tfmt("{place}: {library}", place=row.place.title, library=row.library), []).append(row)
         first = [one for one in out.items() if one[0] == "In this design"]
         return first + list(mine.items()) + [one for one in out.items() if one[0] != "In this design"] + list(further.items())
 
     def _waiting(self, text):
         """What the further libraries have to say for themselves: that they are only searched, that they are being read."""
         if _mine().progress() is not None and not _mine().ready():
-            return ["The libraries on this computer are being read..."]
-        return [] if text else ["%s: %s. Type to search." % (one.title, "1 part" if len(one.rows) == 1 else "{:,} parts".format(len(one.rows))) for one in _mine().places() if one.on and not one.own and one.rows]
+            return [tr("The libraries on this computer are being read...")]
+        return [] if text else [
+            tr("{library}: {parts}. Type to search.", library=one.title,
+               parts=trn("{count} part", "{count} parts", len(one.rows), count=typed_number.counted(len(one.rows))))
+            for one in _mine().places() if one.on and not one.own and one.rows]
 
     def fill(self):
         """The list for what is typed: whole categories closed, a search's finds open."""
@@ -252,7 +259,7 @@ class PlacePanel(QtWidgets.QWidget):
             groups = self.found(text)
             first = None
             for name, many in groups:
-                head = QtWidgets.QTreeWidgetItem(["%s (%d)" % (name, len(many))])
+                head = QtWidgets.QTreeWidgetItem([tfmt("{name} ({count})", name=known_text(name), count=len(many))])
                 head.setFlags(QtCore.Qt.ItemIsEnabled)
                 self.tree.addTopLevelItem(head)
                 for one in many[:400]:
@@ -272,7 +279,7 @@ class PlacePanel(QtWidgets.QWidget):
         if text and first is not None:
             self.tree.setCurrentItem(first)
         else:
-            self._show(None, "" if groups else "Nothing found for %s." % text)
+            self._show(None, "" if groups else tr("Nothing found for {text}.", text=text))
 
     def _own(self):
         library = self.page.design.library
@@ -300,14 +307,14 @@ class PlacePanel(QtWidgets.QWidget):
         if part is None:
             self.symbol.show_scene(None)
             self.footprint.show_scene(None)
-            self.words.setText(words or "Choose a part: it hangs on the pointer until Esc.")
+            self.words.setText(words or tr("Choose a part: it hangs on the pointer until Esc."))
             return
         if isinstance(part, shelf.Row):
             try:
                 loan = _mine().SHELVES.fetch(part)
             except (ValueError, OSError) as exc:
                 self.button.setEnabled(False)
-                self.symbol.show_scene(None, "No picture")
+                self.symbol.show_scene(None, tr("No picture"))
                 self.footprint.show_scene(None)
                 self.words.setText(str(exc))
                 return
@@ -317,19 +324,19 @@ class PlacePanel(QtWidgets.QWidget):
             shelves, said = libraries(self.page.design), part
         symbol, library = (part, None) if isinstance(part, m.Symbol) else sch_ops.find_symbol(shelves, part.symbol)
         try:
-            self.symbol.show_scene(sch_draw.symbol_scene(sch_ops.flat(symbol, library)) if symbol is not None else None, "No symbol")
+            self.symbol.show_scene(sch_draw.symbol_scene(sch_ops.flat(symbol, library)) if symbol is not None else None, tr("No symbol"))
         except Exception as exc:
             warn("symbol preview: %s" % exc)
-            self.symbol.show_scene(None, "No picture")
+            self.symbol.show_scene(None, tr("No picture"))
         name = m.field_value(part, "Footprint") if isinstance(part, m.Symbol) else part.footprint
         footprint = sch_ops.find_footprint(shelves, name) if name else None
         try:
-            self.footprint.show_scene(footprint_scene(footprint) if footprint is not None else None, "No footprint" if not name else name)
+            self.footprint.show_scene(footprint_scene(footprint) if footprint is not None else None, tr("No footprint") if not name else name)
         except Exception as exc:
             warn("footprint preview: %s" % exc)
-            self.footprint.show_scene(None, "No picture")
+            self.footprint.show_scene(None, tr("No picture"))
         self.words.setText(_words(said))
-        self.words.setToolTip(m.field_value(said, "Description") if isinstance(said, m.Symbol) else said.description)
+        self.words.setToolTip(known_text(m.field_value(said, "Description") if isinstance(said, m.Symbol) else said.description))
 
     def _entered(self):
         if self._late.isActive():
@@ -355,7 +362,7 @@ class PlacePanel(QtWidgets.QWidget):
         """The next part goes in the place of these (none: it is placed)."""
         self.instead = list(uids)
         names = [self.page.words_of(uid).split(" ")[0] for uid in self.instead]
-        self.button.setText("Place" if not names else "Replace %s" % (names[0] if len(names) == 1 else "%d Components" % len(names)))
+        self.button.setText(tr("Place") if not names else tr("Replace {part}", part=names[0]) if len(names) == 1 else tr("Replace {count} Components", count=len(names)))
 
     def choose(self, name):
         """The part of that name in the list (tests, the search of the program)."""
@@ -377,14 +384,18 @@ def _mine():
     return electronics_my_library
 
 
+STANDARD = {"Datasheet": tr("Data sheet"), "Description": tr("Description")}  # the attributes every part has: their names as people read them
+
+
 def _name(one):
-    return one.title if isinstance(one, shelf.Row) else one.name
+    return one.title if isinstance(one, shelf.Row) else known_text(one.name)  # (in a design its English is left)
 
 
 def _all_words(one):
     if isinstance(one, m.Symbol):
-        return " ".join([one.name] + [f.value for f in one.fields]).lower()
-    return " ".join([one.name, one.value, one.category, one.description, one.symbol, one.footprint] + [str(v) for v in one.fields.values()]).lower()
+        return find_words.hay(one.name, *[find_words.known(f.value) for f in one.fields])
+    known = find_words.known  # (a part in a design has only the English of what the library says)
+    return find_words.hay(one.name, one.value, known(one.category), known(one.description), one.symbol, one.footprint, *one.fields.values())
 
 
 def _far(name, words):
@@ -396,27 +407,28 @@ def _far(name, words):
 def _short(text):
     """A description in a few lines (EAGLE's libraries tell whole stories); the tooltip has all of it."""
     text = " ".join(text.split())
-    return text if len(text) <= 200 else text[:200].rsplit(" ", 1)[0] + "..."
+    return known_text(text) if len(text) <= 200 else text[:200].rsplit(" ", 1)[0] + "..."
 
 
 def _words(one):
     if isinstance(one, shelf.Row):
-        lines = [_short(one.description) or one.title, "From %s" % one.place.title + ("" if one.place.own else ", library %s" % one.library)]
-        lines += ["%s: %s" % (label, text) for label, text in (
-            ("Footprint", one.footprint.split(":")[-1]), ("Maker", one.maker), ("Part number", one.number), ("License", one.license or "not stated")) if text]
-        return "\n".join(lines)
+        lines = [_short(one.description) or one.title, tr("From {place}", place=one.place.title) if one.place.own
+                 else tr("From {place}, library {library}", place=one.place.title, library=one.library)]
+        lines += [tfmt("{name}: {value}", name=label, value=text) for label, text in (
+            (tr("Footprint"), one.footprint.split(":")[-1]), (tr("Maker"), one.maker), (tr("Part number"), one.number), (tr("License"), known_text(one.license) or tr("not stated"))) if text]
+        return tjoin("\n", lines)
     if isinstance(one, m.Symbol):
         return _short(m.field_value(one, "Description")) or one.name
     lines = [_short(one.description) or one.name]
     if one.footprint:
-        lines.append("Footprint: %s" % one.footprint.split(":")[-1])
+        lines.append(tr("Footprint: {footprint}", footprint=one.footprint.split(":")[-1]))
     lines += ["%s: %s" % (key, value) for key, value in list(one.fields.items())[:4]]
-    return "\n".join(lines)
+    return tjoin("\n", lines)
 
 
 # ------------------------------------------------------------------------------------------------- Inspector
-SHAPES = [("Plain", "passive"), ("Input", "input"), ("Output", "output"), ("Both ways", "bidirectional"), ("Three states", "tri_state")]
-KINDS = [("On every sheet", "global"), ("On this sheet only", "local"), ("To the sheet above", "sheet")]
+SHAPES = [(tr("Plain", about="shape of a net's label"), "passive"), (tr("Input", about="kind of a pin"), "input"), (tr("Output", about="kind of a pin"), "output"), (tr("Both ways"), "bidirectional"), (tr("Three states"), "tri_state")]
+KINDS = [(tr("On every sheet"), "global"), (tr("On this sheet only"), "local"), (tr("To the sheet above"), "sheet")]
 PAPERS = ["A5", "A4", "A3", "A2", "A1", "A0", "A", "B", "C", "D", "E", "USLetter", "USLegal"]
 
 
@@ -561,9 +573,9 @@ class InspectorPanel(QtWidgets.QScrollArea):
         else:
             counts = {}
             for one in things:
-                counts[_NAMES.get(type(one), "thing")] = counts.get(_NAMES.get(type(one), "thing"), 0) + 1
-            self._begin("%d chosen" % len(things))
-            self.over.addWidget(_label("\n".join("%d %s%s" % (n, word, "" if n == 1 else "s") for word, n in counts.items()), quiet=True))
+                counts[type(one)] = counts.get(type(one), 0) + 1
+            self._begin(tr("{count} chosen", count="%d" % (len(things)),))
+            self.over.addWidget(_label(tjoin("\n", [_counted(kind, n) for kind, n in counts.items()]), quiet=True))
         self._end()
 
     @staticmethod
@@ -592,7 +604,7 @@ class InspectorPanel(QtWidgets.QScrollArea):
                 did.changed += sch_ops.set_field(design, uid, name, value).changed
             return did
 
-        return self.page.do(name if name in ("Value", "Reference", "Footprint") else "Attribute", work, connects=True)
+        return self.page.do({"Value": tr("Value"), "Reference": tr("Reference", about="a part's designator, R1"), "Footprint": tr("Footprint")}.get(name) or tr("Attribute"), work, connects=True)
 
     def _parts(self, things):
         page = self.page
@@ -601,26 +613,26 @@ class InspectorPanel(QtWidgets.QScrollArea):
         power = all(one is not None and one.power for one in drawn)
         names = [netlist.reference_of(one, page.path) for one in things]
         if power:
-            self._begin("Power symbol" if len(things) == 1 else "%d power symbols" % len(things))
-            self._line("Net", self._shared(m.field_value(one, "Value") for one in things), lambda text: text.strip() and self._set(uids, "Value", text.strip()))
-            self.over.addWidget(_label("Everything with this name is one net, on every sheet.", quiet=True))
+            self._begin(tr("Power symbol") if len(things) == 1 else trn("{n} power symbol", "{n} power symbols", len(things)))
+            self._line(tr("Net"), self._shared(m.field_value(one, "Value") for one in things), lambda text: text.strip() and self._set(uids, "Value", text.strip()))
+            self.over.addWidget(_label(tr("Everything with this name is one net, on every sheet."), quiet=True))
             return
-        self._begin(names[0] if len(things) == 1 else "%d components" % len(things))
+        self._begin(names[0] if len(things) == 1 else trn("{n} component", "{n} components", len(things)))
         if len(things) == 1:
-            self._line("Name", names[0], lambda text: self._set(uids, "Reference", text.strip()))
-        self._line("Value", self._shared(m.field_value(one, "Value") for one in things), lambda text: self._set(uids, "Value", text))
+            self._line(tr("Name"), names[0], lambda text: self._set(uids, "Reference", text.strip()))
+        self._line(tr("Value"), self._shared(m.field_value(one, "Value") for one in things), lambda text: self._set(uids, "Value", text))
         self._footprint(things, uids)
         if len(things) == 1 and drawn[0] is not None and drawn[0].units > 1:
             now = netlist.unit_of(things[0], page.path)
             self._combo(
                 "Unit", [(sch_draw.unit_name(n, drawn[0]), n) for n in range(1, drawn[0].units + 1)], now,
-                lambda n: page.do("Gate Swap", sch_ops.swap_unit, uids[0], n, page.path, connects=True),
+                lambda n: page.do(tr("Gate Swap"), sch_ops.swap_unit, uids[0], n, page.path, connects=True),
             )
-        self._tick("Fitted", _same(one.fitted for one in things), lambda on: self._do("Fitted", uids, lambda one: setattr(one, "fitted", on)),
-                   "Off: the part is not put on the board when it is made")
-        self._tick("In the parts list", _same(one.in_bom for one in things), lambda on: self._do("In the Parts List", uids, lambda one: setattr(one, "in_bom", on)))
-        self._tick("On the board", _same(one.on_board for one in things), lambda on: self._do("On the Board", uids, lambda one: setattr(one, "on_board", on)),
-                   "Off: only in the schematic, without a footprint")
+        self._tick(tr("Fitted"), _same(one.fitted for one in things), lambda on: self._do(tr("Fitted"), uids, lambda one: setattr(one, "fitted", on)),
+                   tr("Off: the part is not put on the board when it is made"))
+        self._tick(tr("In the parts list"), _same(one.in_bom for one in things), lambda on: self._do(tr("In the Parts List"), uids, lambda one: setattr(one, "in_bom", on)))
+        self._tick(tr("On the board"), _same(one.on_board for one in things), lambda on: self._do(tr("On the Board"), uids, lambda one: setattr(one, "on_board", on)),
+                   tr("Off: only in the schematic, without a footprint"))
         self._attributes(things, uids)
         if len(things) == 1 and drawn[0] is not None:
             self._pins(things[0], drawn[0], names[0])
@@ -639,8 +651,8 @@ class InspectorPanel(QtWidgets.QScrollArea):
         if drawn is not None and m.field_value(drawn, "ki_fp_filters"):  # (KiCad's symbols say which ones fit)
             fitting += _mine().SHELVES.prints(m.field_value(drawn, "ki_fp_filters"))
         fitting = list(dict.fromkeys(fitting))
-        fitting.sort(key=lambda name: (name.split(":")[-1].split("_")[0] != now.split(":")[-1].split("_")[0], name))
-        entries = [("None", "")] + ([(now.split(":")[-1], now)] if now and now not in fitting else []) + [(name.split(":")[-1], name) for name in fitting[:300]]
+        fitting.sort(key=lambda name: (name.split(":")[-1].split("_")[0] != now.split(":")[-1].split("_")[0], name))  # stays-english
+        entries = [(tr("None", about="no footprint"), "")] + ([(now.split(":")[-1], now)] if now and now not in fitting else []) + [(name.split(":")[-1], name) for name in fitting[:300]]  # stays-english
         shelves = libraries(design)[1 if libraries(design)[0] is design.library else 0:]
 
         def take(name):
@@ -652,9 +664,9 @@ class InspectorPanel(QtWidgets.QScrollArea):
                     did.changed += sch_ops.change_footprint(design_, uid, name, shelves).changed
                 return did
 
-            self.page.do("Replace", work, connects=True)
+            self.page.do(tr("Replace"), work, connects=True)
 
-        box = self._combo("Footprint", entries, now, take)
+        box = self._combo(tr("Footprint"), entries, now, take)
         box.setToolTip(now)
 
     def _attributes(self, things, uids):
@@ -662,10 +674,10 @@ class InspectorPanel(QtWidgets.QScrollArea):
         names = []
         for one in things:
             names += [f.name for f in one.fields if f.name not in ("Reference", "Value", "Footprint") and f.name not in names and not f.name.startswith("ki_")]
-        self.over.addWidget(_label("Attributes", head=True))
+        self.over.addWidget(_label(tr("Attributes"), head=True))
         table = QtWidgets.QTableWidget(len(names) + 1, 3)
         table.setObjectName("Fission180ElecAttributes")
-        table.setHorizontalHeaderLabels(["Name", "Value", "Show"])
+        table.setHorizontalHeaderLabels([tr("Name"), tr("Value"), tr("Show")])
         table.verticalHeader().hide()
         table.verticalHeader().setDefaultSectionSize(24)
         head = table.horizontalHeader()
@@ -674,7 +686,7 @@ class InspectorPanel(QtWidgets.QScrollArea):
         head.setSectionResizeMode(2, QtWidgets.QHeaderView.ResizeToContents)
         table.setColumnWidth(0, 90)
         for row, name in enumerate(names):
-            first = QtWidgets.QTableWidgetItem(name)
+            first = QtWidgets.QTableWidgetItem(pair(name, shown(STANDARD[name])) if name in STANDARD else name)
             first.setFlags(QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsSelectable)
             value = self._shared(m.field_value(one, name) for one in things)
             fields = [m.find_field(one, name) for one in things]
@@ -687,7 +699,7 @@ class InspectorPanel(QtWidgets.QScrollArea):
         for column, text in enumerate(("", "")):
             table.setItem(len(names), column, QtWidgets.QTableWidgetItem(text))
         last = table.item(len(names), 0)
-        last.setToolTip("Type a name here for a new attribute")
+        last.setToolTip(tr("Type a name here for a new attribute"))
         empty = QtWidgets.QTableWidgetItem()
         empty.setFlags(QtCore.Qt.NoItemFlags)
         table.setItem(len(names), 2, empty)
@@ -718,47 +730,47 @@ class InspectorPanel(QtWidgets.QScrollArea):
             if text is not None:
                 text.hidden = not on
 
-        self._do("Show Attribute" if on else "Hide Attribute", uids, change)
+        self._do(tr("Show Attribute") if on else tr("Hide Attribute"), uids, change)
 
     def _pins(self, one, drawn, reference):
         """Which pin is on which net."""
         nets = self.page.nets
         many = sorted({(pin.number, pin.name) for pin in drawn.pins}, key=lambda pin: netlist.natural(pin[0]))
-        self.over.addWidget(_label("Pins", head=True))
+        self.over.addWidget(_label(tr("Pins"), head=True))
         lines = []
         for number, name in many[:200]:
             net = nets.pads.get((reference, netlist.pin_numbers(number)[0]), "")
-            net = "not connected" if not net or net.startswith("unconnected-") else net
-            lines.append("%s%s: %s" % (number, "  " + name if name not in ("", "~") else "", net))
-        words = _label("\n".join(lines), quiet=True)
+            net = tr("not connected") if not net or net.startswith("unconnected-") else net
+            lines.append(tfmt("{pin}: {net}", pin="%s  %s" % (number, name) if name not in ("", "~") else number, net=net))
+        words = _label(tjoin("\n", lines), quiet=True)
         words.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
         self.over.addWidget(words)
         self.rows["Pins"] = words
 
     def _labels(self, things):
         page, uids = self.page, [one.uid for one in things]
-        self._begin("Label" if len(things) == 1 else "%d labels" % len(things))
+        self._begin(tr("Label") if len(things) == 1 else trn("{n} label", "{n} labels", len(things)))
         if all(one.kind == "class" for one in things):
-            self._line("Net class", self._shared(m.field_value(one, "Netclass") or one.text for one in things), lambda text: self._set(uids, "Netclass", text))
+            self._line(tr("Net class"), self._shared(m.field_value(one, "Netclass") or one.text for one in things), lambda text: self._set(uids, "Netclass", text))
             return
-        self._line("Net", self._shared(one.text for one in things), lambda text: self._rename(uids, text))
-        self._combo("Counts", KINDS, self._shared(one.kind for one in things), lambda kind: self._do("Label", uids, lambda one: _kind(one, kind)))
-        self._combo("Shape", SHAPES, self._shared(one.shape for one in things), lambda shape: self._do("Label", uids, lambda one: setattr(one, "shape", shape)))
+        self._line(tr("Net"), self._shared(one.text for one in things), lambda text: self._rename(uids, text))
+        self._combo(tr("Counts", about="where a net's name counts"), KINDS, self._shared(one.kind for one in things), lambda kind: self._do(tr("Label"), uids, lambda one: _kind(one, kind)))
+        self._combo(tr("Shape"), SHAPES, self._shared(one.shape for one in things), lambda shape: self._do(tr("Label"), uids, lambda one: setattr(one, "shape", shape)))
         if len(things) == 1:
             self._net_words(things[0].uid)
 
     def _rename(self, uids, text):
         text = text.strip()
         if not text:
-            self.page.tell("A net name needs at least one character.")
+            self.page.tell(tr("A net name needs at least one character."))
             return
-        self._do("Name", uids, lambda one: setattr(one, "text", text))
+        self._do(tr("Name"), uids, lambda one: setattr(one, "text", text))
 
     def _net(self, things):
         page = self.page
         names = {page.net_name(one.uid) for one in things}
         bus = any(getattr(one, "bus", False) for one in things)
-        self._begin(("Bus" if bus else "Net %s" % next(iter(names))) if len(names) == 1 else "%d nets" % len(names))
+        self._begin((tr("Bus") if bus else tr("Net {net}", net=next(iter(names)))) if len(names) == 1 else trn("{n} net", "{n} nets", len(names)))
         if len(names) != 1:
             self.over.addWidget(_label("\n".join(sorted(names, key=netlist.natural)), quiet=True))
             return
@@ -769,9 +781,9 @@ class InspectorPanel(QtWidgets.QScrollArea):
         given = [label.text for label in group.labels if label.kind != "class"]
         from . import electronics_sch_ui as ui
 
-        self._line("Name", given[0] if given else "", lambda text: page.do("Name", sch_ops.name_net, uid, text, ui._keep["scope"], page.path, connects=True), "no name of its own")
+        self._line(tr("Name"), given[0] if given else "", lambda text: page.do(tr("Name"), sch_ops.name_net, uid, text, ui._keep["scope"], page.path, connects=True), tr("no name of its own"))
         self._combo(
-            "Name goes to", [("The whole net", "all"), ("This sheet", "sheet"), ("This piece", "segment")], ui._keep["scope"],
+            tr("Name goes to"), [(tr("The whole net"), "all"), (tr("This sheet"), "sheet"), (tr("This piece"), "segment")], ui._keep["scope"],
             lambda scope: ui._keep.update(scope=scope),
         )
         self._net_words(uid)
@@ -781,37 +793,37 @@ class InspectorPanel(QtWidgets.QScrollArea):
         name = nets.net_of(uid, self.page.path)
         group = nets.group_of(uid, self.page.path)
         if group is not None and group.bus:
-            words = "Its nets: %s" % (", ".join(group.nets) or "none: give it a name such as D[0..7]")
+            words = tr("Its nets: {nets}", nets=", ".join(group.nets)) if group.nets else tr("Its nets: none: give it a name such as D[0..7]")
         else:
             pins = nets.nets.get(name, [])
-            words = "%d pin%s: %s" % (len(pins), "" if len(pins) == 1 else "s", ", ".join("%s.%s" % (pin[0], pin[1]) for pin in pins[:60])) if pins else "It is on no pin yet."
+            words = trn("{n} pin: {pins}", "{n} pins: {pins}", len(pins), pins=", ".join("%s.%s" % (pin[0], pin[1]) for pin in pins[:60])) if pins else tr("It is on no pin yet.")
             classes = nets.classes.get(name)
             if classes:
-                words += "\nNet class: %s" % ", ".join(classes)
+                words = tjoin("\n", [words, tr("Net class: {classes}", classes=", ".join(classes))])
         made = _label(words, quiet=True)
         self.over.addWidget(made)
         self.rows["Words"] = made
 
     def _box(self, one):
         page = self.page
-        self._begin("Sheet %s" % one.name)
-        self._line("Name", one.name, lambda text: page.do("Rename Sheet", sch_ops.rename_sheet, one.uid, text))
-        self._text("Pins", ", ".join(pin.text for pin in one.pins) or "none")
-        for text, run in (("Open Sheet", lambda: page.enter(one)), ("Update Sheet Pins", lambda: page.update_sheet_pins(one.uid))):
+        self._begin(tr("Sheet {sheet}", sheet=one.name))
+        self._line(tr("Name"), one.name, lambda text: page.do(tr("Rename Sheet"), sch_ops.rename_sheet, one.uid, text))
+        self._text(tr("Pins"), ", ".join(pin.text for pin in one.pins) or tr("none", about="no pins"))
+        for text, run in ((tr("Open Sheet"), lambda: page.enter(one)), (tr("Update Sheet Pins"), lambda: page.update_sheet_pins(one.uid))):
             button = QtWidgets.QPushButton(text)
             button.clicked.connect(lambda _=False, run=run: self._guard(lambda _v: run(), None))
             self.over.addWidget(button)
 
     def _graphic(self, one):
         page = self.page
-        self._begin("Text" if one.kind in ("text", "textbox") else "Drawing")
+        self._begin(tr("Text") if one.kind in ("text", "textbox") else tr("Drawing", about="something drawn"))
         if one.kind in ("text", "textbox"):
             box = QtWidgets.QPlainTextEdit(one.text)
             box.setMaximumHeight(110)
-            self.form.addRow("Text", box)
+            self.form.addRow(tr("Text"), box)
             self.rows["Text"] = box
-            button = QtWidgets.QPushButton("Apply")
-            button.clicked.connect(lambda *_: self._guard(lambda _v: self._do("Text", [one.uid], lambda t: setattr(t, "text", box.toPlainText())), None))
+            button = QtWidgets.QPushButton(tr("Apply"))
+            button.clicked.connect(lambda *_: self._guard(lambda _v: self._do(tr("Text"), [one.uid], lambda t: setattr(t, "text", box.toPlainText())), None))
             self.over.addWidget(button)
             style = one.style or m.TextStyle()
             sizes = [("%.4g mm" % (n / 1e6), n) for n in (1_000_000, 1_270_000, 1_500_000, 2_000_000, 2_540_000, 3_500_000, 5_000_000, 7_000_000)]
@@ -823,16 +835,16 @@ class InspectorPanel(QtWidgets.QScrollArea):
                     text.style = text.style or m.TextStyle()
                     text.style.height, text.style.width = value, 0
 
-                self._do("Text", [one.uid], change)
+                self._do(tr("Text"), [one.uid], change)
 
-            self._combo("Height", sizes, style.height, size)
+            self._combo(tr("Height"), sizes, style.height, size)
             return
-        self.over.addWidget(_label("Decoration: it connects nothing. Net does.", quiet=True))
-        lines = [("Solid", ""), ("Dashes", "dash"), ("Dots", "dot"), ("Dash and dot", "dash_dot")]
-        self._combo("Line", lines, one.line, lambda kind: page.do("Line", self._change_of(one.uid, "line", kind)))
-        fills = [("None", ""), ("Solid", "solid"), ("Background", "background")]
+        self.over.addWidget(_label(tr("Decoration: it connects nothing. Net does."), quiet=True))
+        lines = [(tr("Solid", about="a line without gaps"), ""), (tr("Dashes"), "dash"), (tr("Dots"), "dot"), (tr("Dash and dot"), "dash_dot")]
+        self._combo(tr("Line", about="how a line is drawn: solid, dashes or dots"), lines, one.line, lambda kind: page.do(tr("Line", about="how a line is drawn: solid, dashes or dots"), self._change_of(one.uid, "line", kind)))
+        fills = [(tr("None", about="no filling"), ""), (tr("Solid", about="filled all over"), "solid"), (tr("Background"), "background")]
         if one.kind != "arc":
-            self._combo("Filling", fills, one.fill, lambda kind: page.do("Filling", self._change_of(one.uid, "fill", kind)))
+            self._combo(tr("Filling"), fills, one.fill, lambda kind: page.do(tr("Filling"), self._change_of(one.uid, "fill", kind)))
 
     def _change_of(self, uid, name, value):
         def work(design):
@@ -846,7 +858,7 @@ class InspectorPanel(QtWidgets.QScrollArea):
         """Nothing is chosen: the sheet's own."""
         page = self.page
         sheet = sch_ops.sheet_of(page.design, page.sheet)
-        self._begin("Sheet")
+        self._begin(tr("Sheet"))
 
         def change(name, value):
             def work(design):
@@ -857,27 +869,33 @@ class InspectorPanel(QtWidgets.QScrollArea):
                     setattr(here.title, name, value)
                 return sch_ops.Did(page.sheet, changed=[here])
 
-            page.do("Sheet Settings", work)
+            page.do(tr("Sheet Settings"), work)
 
-        lying = [("%s" % name, name) for name in PAPERS] + [("%s upright" % name, "%s portrait" % name) for name in PAPERS[:6]]
+        lying = [("%s" % name, name) for name in PAPERS] + [(tr("{paper} upright", paper=name), "%s portrait" % name) for name in PAPERS[:6]]  # no-tr
         if sheet.paper not in [value for _t, value in lying]:
             lying.append((sheet.paper, sheet.paper))
-        self._combo("Paper", lying, sheet.paper, lambda value: change("paper", value))
-        for name, key in (("Title", "title"), ("Company", "company"), ("Date", "date"), ("Revision", "revision")):
+        self._combo(tr("Paper"), lying, sheet.paper, lambda value: change("paper", value))
+        for name, key in ((tr("Title"), "title"), (tr("Company"), "company"), (tr("Date"), "date"), (tr("Revision"), "revision")):
             written = getattr(sheet.title, key)
             self._line(name, written, lambda text, key=key: change(key, text))
             if "${" in written:  # (what it says, under what is written)
-                self.form.addRow("", _label(page.said("${%s}" % {"title": "TITLE", "company": "COMPANY", "date": "ISSUE_DATE", "revision": "REVISION"}[key]), quiet=True))
+                self.form.addRow("", _label(page.said("${%s}" % {"title": "TITLE", "company": "COMPANY", "date": "ISSUE_DATE", "revision": "REVISION"}[key]), quiet=True))  # no-tr
         design = page.design
         parts_ = len(page.nets.parts)
-        self.over.addWidget(_label("%d component%s, %d net%s in %s." % (
-            parts_, "" if parts_ == 1 else "s", len(page.nets.nets), "" if len(page.nets.nets) == 1 else "s", design.name), quiet=True))
+        self.over.addWidget(_label(tr(
+            "{components}, {nets} in {design}.", components=trn("{n} component", "{n} components", parts_),
+            nets=trn("{n} net", "{n} nets", len(page.nets.nets)), design=design.name), quiet=True))
 
 
-_NAMES = {
-    m.SheetSymbol: "component", m.Wire: "piece of net", m.Label: "label", m.Junction: "junction", m.NoConnect: "no-connect mark",
-    m.SheetBox: "sheet", m.Graphic: "drawing", m.BusEntry: "bus entry", m.SheetPin: "sheet pin",
-}
+def _counted(kind, n):
+    """ "3 labels": so many things of a class of the model."""
+    return {
+        m.SheetSymbol: trn("{n} component", "{n} components", n), m.Wire: trn("{n} piece of net", "{n} pieces of net", n),
+        m.Label: trn("{n} label", "{n} labels", n), m.Junction: trn("{n} junction", "{n} junctions", n),
+        m.NoConnect: trn("{n} no-connect mark", "{n} no-connect marks", n), m.SheetBox: trn("{n} sheet", "{n} sheets", n),
+        m.Graphic: trn("{n} drawing", "{n} drawings", n), m.BusEntry: trn("{n} bus entry", "{n} bus entries", n),
+        m.SheetPin: trn("{n} sheet pin", "{n} sheet pins", n),
+    }.get(kind) or trn("{n} thing", "{n} things", n)
 
 
 def _kind(one, kind):
@@ -926,10 +944,10 @@ class ErrorsPanel(QtWidgets.QWidget):
         over = QtWidgets.QVBoxLayout(self)
         over.setContentsMargins(8, 8, 8, 8)
         top = QtWidgets.QHBoxLayout()
-        self.run = QtWidgets.QPushButton("Run ERC")
+        self.run = QtWidgets.QPushButton(tr("Run ERC"))
         self.run.setObjectName("Fission180ElecErcRun")
-        self.keep = QtWidgets.QCheckBox("Live")
-        self.keep.setToolTip("Check again after every change and mark it on the sheet")
+        self.keep = QtWidgets.QCheckBox(tr("Live"))
+        self.keep.setToolTip(tr("Check again after every change and mark it on the sheet"))
         top.addWidget(self.run)
         top.addWidget(self.keep)
         top.addStretch(1)
@@ -944,16 +962,16 @@ class ErrorsPanel(QtWidgets.QWidget):
         self.tree.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         over.addWidget(self.tree, 1)
         row = QtWidgets.QHBoxLayout()
-        self.approve, self.disapprove = QtWidgets.QPushButton("Approve"), QtWidgets.QPushButton("Disapprove")
-        self.approve.setToolTip("It is meant so: off the list, also in later checks")
-        self.fix = QtWidgets.QPushButton("Fix")
+        self.approve, self.disapprove = QtWidgets.QPushButton(tr("Approve")), QtWidgets.QPushButton(tr("Disapprove"))
+        self.approve.setToolTip(tr("It is meant so: off the list, also in later checks"))
+        self.fix = QtWidgets.QPushButton(tr("Fix", about="repair what the check found"))
         self.fix.setObjectName("Fission180ElecErcFix")
         self.fix.hide()
         over.addWidget(self.fix)
         row.addWidget(self.approve)
         row.addWidget(self.disapprove)
         layout_items.add_layout(over, row)
-        self.words = _label("The check has not run yet.", quiet=True)
+        self.words = _label(tr("The check has not run yet."), quiet=True)
         over.addWidget(self.words)
         self.run.clicked.connect(lambda *_: self._run())
         self.keep.toggled.connect(self._live)
@@ -986,17 +1004,17 @@ class ErrorsPanel(QtWidgets.QWidget):
         chosen = {item.data(0, ROLE) for item in self.tree.selectedItems()}
         self.tree.clear()
         palette = draw.Palette()
-        for name, role in (("Errors", "error"), ("Warnings", "warning"), ("Approved", "accepted")):
+        for name, title, role in (("Errors", tr("Errors"), "error"), ("Warnings", tr("Warnings"), "warning"), ("Approved", tr("Approved"), "accepted")):
             if not groups[name]:
                 continue
-            head = QtWidgets.QTreeWidgetItem(["%s (%d)" % (name, len(groups[name]))])
+            head = QtWidgets.QTreeWidgetItem([tfmt("{name} ({count})", name=title, count=len(groups[name]))])
             head.setFlags(QtCore.Qt.ItemIsEnabled)
             head.setForeground(0, palette.colour(role))
             self.tree.addTopLevelItem(head)
             for one in groups[name]:
-                words = draw.plain(one.text)
+                words = pair(draw.plain(one.text), draw.plain(shown(one.text)))
                 item = QtWidgets.QTreeWidgetItem([words])
-                item.setToolTip(0, "%s\n%s" % (words, one.rule))
+                item.setToolTip(0, tjoin("\n", [words, one.rule]))
                 item.setData(0, ROLE, one.key())
                 head.addChild(item)
                 item.setSelected(one.key() in chosen)
@@ -1004,13 +1022,14 @@ class ErrorsPanel(QtWidgets.QWidget):
         self._fixes()
         ran = self.page.checked
         open_ = len(groups["Errors"]) + len(groups["Warnings"])
-        self.words.setText("The check has not run yet." if not ran else "Nothing found: the schematic follows the rules." if not open_ else "Click a line to go there.")
+        said = (tr("The check has not run yet.") if not ran else tr("Nothing found: the schematic follows the rules.") if not open_ else tr("Click a line to go there."))
         if ran and self.page.erc_notes:
-            self.words.setText("%s Not checked: %s" % (self.words.text(), " ".join(self.page.erc_notes)))
+            said = tjoin(" ", [said, tr("Not checked: {reasons}", reasons=tjoin(" ", self.page.erc_notes))])
+        self.words.setText(said)
 
     def old(self):
         """The list is of the drawing before the last change (a check that takes long does not run by itself)."""
-        self.words.setText("The drawing has changed since. The check takes %.1f s here, so it does not run by itself: Run ERC." % self.page.erc_seconds)
+        self.words.setText(tr("The drawing has changed since. The check takes {seconds} s here, so it does not run by itself: Run ERC.", seconds="%.1f" % self.page.erc_seconds))
 
     def _finding(self, item):
         key = item.data(0, ROLE)
@@ -1067,8 +1086,8 @@ class ErrorsPanel(QtWidgets.QWidget):
         menu = QtWidgets.QMenu(self)
         fix = self._fix_of(item)
         fill_menu(menu, ([fix] if fix else []) + [
-            ("Go There", lambda: self._go(item)), ("Approve", lambda: self._accept(True)), ("Disapprove", lambda: self._accept(False)), None,
-            ("Approve All", lambda: self.page.accept([one.key() for one in self.page.findings], True)),
+            (tr("Go There"), lambda: self._go(item)), (tr("Approve"), lambda: self._accept(True)), (tr("Disapprove"), lambda: self._accept(False)), None,
+            (tr("Approve All"), lambda: self.page.accept([one.key() for one in self.page.findings], True)),
         ])
         menu.popup(self.tree.viewport().mapToGlobal(at))
 
@@ -1085,10 +1104,10 @@ class FindPanel(QtWidgets.QWidget):
         over = QtWidgets.QVBoxLayout(self)
         over.setContentsMargins(8, 8, 8, 8)
         self.kind = QtWidgets.QComboBox()
-        self.kind.addItems(["Components", "Nets"])
+        self.kind.addItems([tr("Components"), tr("Nets")])
         self.search = QtWidgets.QLineEdit()
         self.search.setObjectName("Fission180ElecFindText")
-        self.search.setPlaceholderText("R1, 10k, GND...")
+        self.search.setPlaceholderText(tr("R1, 10k, GND..."))
         self.search.setClearButtonEnabled(True)
         self.table = QtWidgets.QTreeWidget()
         self.table.setObjectName("Fission180ElecFindList")
@@ -1121,14 +1140,14 @@ class FindPanel(QtWidgets.QWidget):
             nets, words = self.page.nets, self.search.text().lower().split()
             rows = []
             if self.kind.currentIndex() == 0:
-                head = ["Name", "Value", "Footprint"]
+                head = [tr("Name"), tr("Value"), tr("Footprint")]
                 for name in sorted(nets.parts, key=netlist.natural):
                     one = nets.parts[name]
                     row = [name, one.value, one.footprint.split(":")[-1]]
                     if all(word in " ".join(row).lower() for word in words):
                         rows.append((row, ("part", name)))
             else:
-                head = ["Net", "Pins"]
+                head = [tr("Net"), tr("Pins")]
                 for name in sorted(nets.nets, key=netlist.natural):
                     if all(word in name.lower() for word in words):
                         rows.append(([name, str(len(nets.nets[name]))], ("net", name)))
@@ -1207,13 +1226,13 @@ class SheetsBar(QtWidgets.QWidget):
         self.plus = QtWidgets.QToolButton()
         self.plus.setObjectName("Fission180ElecNewSheet")
         self.plus.setText("+")
-        self.plus.setToolTip("New Sheet")
+        self.plus.setToolTip(tr("New Sheet"))
         self.plus.setAutoRaise(True)
         self.plus.setFocusPolicy(QtCore.Qt.NoFocus)
         self.all = QtWidgets.QToolButton()
         self.all.setObjectName("Fission180ElecAllSheets")
         self.all.setArrowType(QtCore.Qt.UpArrow)
-        self.all.setToolTip("All sheets")
+        self.all.setToolTip(tr("All sheets"))
         self.all.setAutoRaise(True)
         self.all.setFocusPolicy(QtCore.Qt.NoFocus)
         self.all.clicked.connect(lambda *_: self.show_all())
@@ -1241,8 +1260,8 @@ class SheetsBar(QtWidgets.QWidget):
                     index = self.tabs.addTab(name if len(name) <= LONG else name[: LONG - 1].rstrip() + "…")
                     self.tabs.setTabData(index, use.path)
                     where = use.name.strip("/").replace("/", " > ")
-                    self.tabs.setTabToolTip(index, "%s%s\nRight click for more" % (
-                        ("Page %s: " % use.page) if use.page else "", where if where and where != name else name))
+                    self.tabs.setTabToolTip(index, tjoin("\n", [
+                        tr("Page {page}: {sheet}", page=use.page, sheet=where or name) if use.page else where or name, tr("Right click for more")]))
             finally:
                 self._filling = False
             self.all.setVisible(len(uses) > 1)
@@ -1277,7 +1296,7 @@ class SheetsBar(QtWidgets.QWidget):
             return lambda: self.page.show_sheet(use.file, use.path)
 
         return [
-            ("%s%s%s" % ("      " * deep, name.replace("&", "&&"), "\t%s" % use.page if use.page else ""), go(use), True, use.path == self.page.path)
+            (tfmt("{indent}{name}{page}", indent="      " * deep, name=name.replace("&", "&&"), page="\t%s" % use.page if use.page else ""), go(use), True, use.path == self.page.path)
             for use, name, deep in self.tree()
         ]
 
@@ -1287,7 +1306,7 @@ class SheetsBar(QtWidgets.QWidget):
         menu.setObjectName("Fission180ElecSheetList")
         menu.setAttribute(QtCore.Qt.WA_DeleteOnClose)
         fill_menu(menu, self.all_entries())
-        menu.popup(self.all.mapToGlobal(QtCore.QPoint(0, -menu.sizeHint().height())))
+        menu.popup(mirror.below(self.all, menu, -menu.sizeHint().height()))
         return menu
 
     def _clicked(self, index):
@@ -1339,13 +1358,13 @@ class SheetsBar(QtWidgets.QWidget):
         menu.popup(self.tabs.mapToGlobal(at))
 
     def entries(self, index):
-        entries = [("New Sheet", self.page.new_sheet)]
+        entries = [(tr("New Sheet"), self.page.new_sheet)]
         if index >= 0:
             path = self.tabs.tabData(index)
             first = path.count("/") == 1
             entries += [
-                None, ("Rename...", lambda: self.rename_inline(index)),
-                ("Delete Sheet", lambda: self.page.delete_sheet(path), "The first sheet stays" if first else True),
+                None, (tr("Rename..."), lambda: self.rename_inline(index)),
+                (tr("Delete Sheet"), lambda: self.page.delete_sheet(path), tr("The first sheet stays") if first else True),
             ]
         return entries
 

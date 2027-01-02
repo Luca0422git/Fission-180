@@ -17,7 +17,8 @@ import FreeCADGui as Gui
 from . import config, log, registry, ribbon_pins, shortcut_pins, shortcuts
 from . import shortcuts_core as core, warn
 from .compat import QtCore, QtGui, QtWidgets
-from . import layout_items
+from . import i18n_qt, layout_items
+from .i18n import tjoin, tr
 
 
 # -- the keys ---------------------------------------------------------------------------------
@@ -100,7 +101,7 @@ def label_of(name):
                     return entry["label"]
         cmd = Gui.Command.get(name)
         if cmd is not None:
-            return (cmd.getInfo().get("menuText") or name).replace("&", "")
+            return i18n_qt.menu_text(name, cmd.getInfo().get("menuText") or name).replace("&", "")
     except Exception:
         pass
     return name
@@ -117,18 +118,20 @@ class KeyDialog(QtWidgets.QDialog):
         super().__init__(parent or Gui.getMainWindow())
         KeyDialog.last = self
         self.setObjectName("Fission180KeyDialog")
-        self.setWindowTitle("Change Keyboard Shortcut")
+        self.setWindowTitle(tr("Change Keyboard Shortcut"))
         self.setMinimumWidth(460)  # the text wraps and Override fits (it was cut off)
         self.command = command
         self.entry_label = entry_label
         self.current = core.key_of(command, config.SHORTCUTS, overrides(), config.PREFERRED)
         layout = QtWidgets.QVBoxLayout(self)
         head = QtWidgets.QLabel(
-            "Press the new key for <b>%s</b> (with Shift, Ctrl or Alt if you like)." % entry_label
+            tr("Press the new key for <b>{command}</b> (with Shift, Ctrl or Alt if you like).", command=entry_label)
         )
         head.setWordWrap(True)
         layout.addWidget(head)
-        self.now = QtWidgets.QLabel("Current: %s" % (self.current or "none"))
+        self.now = QtWidgets.QLabel(
+            tr("Current: {key}", key=self.current) if self.current else tr("Current: none")
+        )
         layout.addWidget(self.now)
         self.edit = QtWidgets.QKeySequenceEdit()
         self.edit.setObjectName("Fission180KeyEdit")
@@ -146,18 +149,18 @@ class KeyDialog(QtWidgets.QDialog):
         self.message.setStyleSheet("color: #ffcc66;")
         layout.addWidget(self.message)
         row = QtWidgets.QHBoxLayout()
-        self.reset_button = QtWidgets.QPushButton("Reset")
-        self.reset_button.setToolTip("Give the command its default key back")
+        self.reset_button = QtWidgets.QPushButton(tr("Reset"))
+        self.reset_button.setToolTip(tr("Give the command its default key back"))
         self.reset_button.clicked.connect(self._reset)
-        self.clear_button = QtWidgets.QPushButton("Clear")
-        self.clear_button.setToolTip("No key for this command")
+        self.clear_button = QtWidgets.QPushButton(tr("Clear", about="empty a field"))
+        self.clear_button.setToolTip(tr("No key for this command"))
         self.clear_button.clicked.connect(lambda: self.edit.setKeySequence(QtGui.QKeySequence()))
-        self.ok_button = QtWidgets.QPushButton("Override")  # its widest text sets its width
+        self.ok_button = QtWidgets.QPushButton(tr("Override"))  # its widest text sets its width
         self.ok_button.setMinimumWidth(self.ok_button.sizeHint().width() + 12)
-        self.ok_button.setText("OK")
+        self.ok_button.setText(tr("OK"))
         self.ok_button.setDefault(True)
         self.ok_button.clicked.connect(self._ok)
-        self.cancel_button = QtWidgets.QPushButton("Cancel")
+        self.cancel_button = QtWidgets.QPushButton(tr("Cancel"))
         self.cancel_button.clicked.connect(self.reject)
         # the keys are bound to the main window: it must be the active one again after this
         # dialog (without a window manager nothing gives it back)
@@ -181,21 +184,25 @@ class KeyDialog(QtWidgets.QDialog):
                 self.command, key, config.SHORTCUTS, overrides(), config.PREFERRED
             )
             if key and not core.is_single_key(key):
-                self.message.setText("One key please, with Shift, Ctrl or Alt if you like.")
-                self.ok_button.setText("OK")
+                self.message.setText(tr("One key please, with Shift, Ctrl or Alt if you like."))
+                self.ok_button.setText(tr("OK"))
                 self.ok_button.setEnabled(False)
                 return
             self.ok_button.setEnabled(True)
             if taken:
-                names = ", ".join(label_of(t) for t in taken)
+                names = tjoin(", ", [label_of(t) for t in taken])
                 self.message.setText(
-                    "%s is the key of %s. Override gives it to %s and takes it away from %s."
-                    % (key, names, self.entry_label, names)
+                    tr(
+                        "{key} is the key of {others}. Override gives it to {command} and takes it away from {others}.",
+                        key=key,
+                        others=names,
+                        command=self.entry_label,
+                    )
                 )
-                self.ok_button.setText("Override")
+                self.ok_button.setText(tr("Override"))
             else:
-                self.message.setText("" if key else "No key: the command runs from the menus.")
-                self.ok_button.setText("OK")
+                self.message.setText("" if key else tr("No key: the command runs from the menus."))
+                self.ok_button.setText(tr("OK"))
         except Exception as exc:
             warn("shortcut dialog: %s" % exc)
 
@@ -276,7 +283,7 @@ def options_menu(parent, entry, context=None):
         shortcut.setEnabled(False)
     else:
         shortcut.triggered.connect(lambda: set_shortcut_pinned(workspace, command, box_on, label))
-    change = menu.addAction("Change Keyboard Shortcut...")
+    change = menu.addAction(tr("Change Keyboard Shortcut..."))
     if command is None:
         change.setEnabled(False)
     else:
@@ -337,8 +344,8 @@ def reset_all_toolbar(parent=None):
     try:
         answer = QtWidgets.QMessageBox.question(
             parent or Gui.getMainWindow(),
-            "Reset All Toolbar Customization",
-            "Put the toolbar back as it came: every group's own commands, nothing pinned?",
+            tr("Reset All Toolbar Customization"),
+            tr("Put the toolbar back as it came: every group's own commands, nothing pinned?"),
             QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
             QtWidgets.QMessageBox.No,
         )

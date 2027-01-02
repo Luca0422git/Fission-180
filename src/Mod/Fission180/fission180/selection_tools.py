@@ -163,7 +163,7 @@ class Boundary:
 
     def __init__(self, shape, centre, size=(10, 10, 10), radius=5.0, height=10.0, axis="Z"):
         if shape not in SHAPES:
-            raise ValueError("unknown boundary %r" % (shape,))
+            raise ValueError("unknown boundary %r" % (shape,))  # no-tr
         self.shape, self.centre = shape, App.Vector(*centre)
         self.size = tuple(float(v) for v in size)
         self.radius, self.height, self.axis = float(radius), float(height), axis

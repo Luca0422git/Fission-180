@@ -51,6 +51,7 @@ from . import sketch_mirror_link as mirror_link
 from . import sketch_solved
 from .sketch_pattern_ties import _half_circle
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 OBJECTS, LINE = "objects", "line"
 LINE_TYPE = "Part::GeomLineSegment"
@@ -80,7 +81,7 @@ def _ends(sketch, geo):
 
 
 class SketchMirror(draw.DrawTool):
-    title = "Mirror"
+    title = tr("Mirror")
     command = "Fission180_SketchMirror"
     repeat = False  # Fusion's Mirror ends with OK
     snap_dot = False  # it picks curves: they light up instead
@@ -145,13 +146,13 @@ class SketchMirror(draw.DrawTool):
     def prompt(self):
         if self.field == OBJECTS:
             if not self.objects:
-                return "click the curves to mirror; then Mirror Line in the panel."
+                return tr("click the curves to mirror; then Mirror Line in the panel.")
             if self.mirror_line is None:
-                return "click more curves, or Mirror Line's Select in the panel, then the line."
-            return "OK or Enter makes the mirror."
+                return tr("click more curves, or Mirror Line's Select in the panel, then the line.")
+            return tr("OK or Enter makes the mirror.")
         if self.mirror_line is None:
-            return "click the line to mirror about (a line, an axis or a projected line)."
-        return "OK or Enter makes the mirror; click another line to change it."
+            return tr("click the line to mirror about (a line, an axis or a projected line).")
+        return tr("OK or Enter makes the mirror; click another line to change it.")
 
     def ready(self):
         return bool(self.objects) and self.mirror_line is not None
@@ -217,7 +218,7 @@ class SketchMirror(draw.DrawTool):
 
     def set_line(self, geo):
         if _type(self.sketch, geo) != LINE_TYPE:
-            self.say("pick a line to mirror about (a line, an axis or a projected line).")
+            self.say(tr("pick a line to mirror about (a line, an axis or a projected line)."))
             return
         self.mirror_line = geo
         if geo in self.objects:  # a line is not mirrored about itself
@@ -351,9 +352,9 @@ class SketchMirror(draw.DrawTool):
         self._press_hit = None
         if hit is None:
             if self.field == OBJECTS:
-                self.say("click a curve of the sketch to mirror it.")
+                self.say(tr("click a curve of the sketch to mirror it."))
             else:
-                self.say("click a line, an axis or a projected line to mirror about.")
+                self.say(tr("click a line, an axis or a projected line to mirror about."))
             return
         if self.field == OBJECTS:
             self.toggle(hit)
@@ -365,7 +366,7 @@ class SketchMirror(draw.DrawTool):
         """Enter: OK when Objects and Mirror Line are set (else the sketch's Enter)."""
         if not self.ready():
             if self.objects and self.mirror_line is None:
-                self.say("pick the mirror line first: Mirror Line's Select in the panel.")
+                self.say(tr("pick the mirror line first: Mirror Line's Select in the panel."))
                 return True
             return False
         self.accept()
@@ -418,14 +419,14 @@ class SketchMirror(draw.DrawTool):
     # -- making it -------------------------------------------------------------------------------
     def accept(self):
         if not self.objects:
-            self.say("click the curves to mirror first.")
+            self.say(tr("click the curves to mirror first."))
             return
         if self.mirror_line is None:
-            self.say("pick the mirror line: Mirror Line's Select in the panel, then the line.")
+            self.say(tr("pick the mirror line: Mirror Line's Select in the panel, then the line."))
             return
         self.make()  # one undo step; ends the tool when it worked
         if self.active:
-            self.say("the sketch did not take the mirror (the report says why).")
+            self.say(tr("the sketch did not take the mirror (the report says why)."))
 
     def build(self, construction):
         """Mirror the Objects (the mirror kept with the sketch to be edited later); editing a
@@ -679,7 +680,7 @@ class SketchMirror(draw.DrawTool):
         if not landed:
             return ""
         linked = getattr(self, "linked", None)
-        words = linked.words() if linked is not None else "nothing to tie"
+        words = linked.words() if linked is not None else tr("nothing to tie")
         return core.landed_text(landed, words, numbers)
 
     def _landed(self, a, b, helpers, aligned):
@@ -779,7 +780,7 @@ class SketchMirror(draw.DrawTool):
                 # what was tied to the curves there already (or that nothing could be)
                 from .sketch_fillet_tool import tell_later
 
-                tell_later("Mirror: %s" % note)
+                tell_later(tr("Mirror: {note}", note=note))
         except Exception as exc:
             warn("Mirror: %s" % exc)
 
@@ -853,7 +854,7 @@ class MirrorPanel(theme.OwnBackground, QtWidgets.QFrame):
 
         panel = sketch_palette.sketch_panel()
         if panel is None or panel.layout() is None:
-            raise RuntimeError("the sketch panel is not there: no MIRROR panel")
+            raise RuntimeError("the sketch panel is not there: no MIRROR panel")  # no-tr
         super().__init__(panel)
         self.tool = tool
         self.setObjectName("Fission180MirrorPanel")
@@ -861,22 +862,22 @@ class MirrorPanel(theme.OwnBackground, QtWidgets.QFrame):
             sketch_palette.STYLE.replace("Fission180SketchPalette", self.objectName()) + _BUTTONS
         )
         layout = QtWidgets.QFormLayout(self)
-        title = QtWidgets.QLabel("MIRROR")
+        title = QtWidgets.QLabel(tr("MIRROR"))
         title.setProperty("role", "title")
         layout.addRow(title)
         self.objects, self.clear_objects = self._selector(
             layout,
-            "Objects",
+            tr("Objects"),
             "Fission180MirrorObjects",
-            "Click the curves to mirror; a click on a picked curve drops it",
+            tr("Click the curves to mirror; a click on a picked curve drops it"),
             lambda: tool.set_field(OBJECTS),
             tool.clear_objects,
         )
         self.line, self.clear_line = self._selector(
             layout,
-            "Mirror Line",
+            tr("Mirror Line"),
             "Fission180MirrorLine",
-            "Click here, then the line to mirror about (a line, an axis or a projected line)",
+            tr("Click here, then the line to mirror about (a line, an axis or a projected line)"),
             lambda: tool.set_field(LINE),
             tool.clear_line,
         )
@@ -885,10 +886,10 @@ class MirrorPanel(theme.OwnBackground, QtWidgets.QFrame):
         self.message.setWordWrap(True)
         self.message.setStyleSheet("color: #9fd2ff;")
         layout.addRow(self.message)
-        self.ok = QtWidgets.QPushButton("OK")
+        self.ok = QtWidgets.QPushButton(tr("OK"))
         self.ok.setObjectName("Fission180MirrorOK")
         self.ok.clicked.connect(lambda *_: self._later(self.tool.accept))
-        cancel = QtWidgets.QPushButton("Cancel")
+        cancel = QtWidgets.QPushButton(tr("Cancel"))
         cancel.setObjectName("Fission180MirrorCancel")
         cancel.clicked.connect(lambda *_: self._later(self.tool.stop))
         buttons = sketch_panel_buttons.box(self.ok, cancel)
@@ -906,7 +907,7 @@ class MirrorPanel(theme.OwnBackground, QtWidgets.QFrame):
         line = QtWidgets.QHBoxLayout(row)
         line.setContentsMargins(0, 0, 0, 0)
         line.setSpacing(4)
-        button = QtWidgets.QPushButton("Select")
+        button = QtWidgets.QPushButton(tr("Select"))
         button.setIcon(ui_icon("select"))
         button.setObjectName(name)
         button.setToolTip(tip)
@@ -914,7 +915,7 @@ class MirrorPanel(theme.OwnBackground, QtWidgets.QFrame):
         drop = QtWidgets.QToolButton()
         drop.setObjectName(name + "Clear")
         drop.setIcon(ui_icon("panel_close"))
-        drop.setToolTip("Drop the selection")
+        drop.setToolTip(tr("Drop the selection"))
         drop.clicked.connect(lambda *_: self._later(clear))
         line.addWidget(button, 1)
         line.addWidget(drop)
@@ -925,16 +926,16 @@ class MirrorPanel(theme.OwnBackground, QtWidgets.QFrame):
         try:
             tool = self.tool
             count = len(tool.objects)
-            self.objects.setText("%d selected" % count if count else "Select")
+            self.objects.setText(tr("{count} selected", count=count) if count else tr("Select"))
             self.clear_objects.setVisible(bool(count))
-            self.line.setText("1 selected" if tool.mirror_line is not None else "Select")
+            self.line.setText(tr("1 selected") if tool.mirror_line is not None else tr("Select"))
             self.clear_line.setVisible(tool.mirror_line is not None)
             theme.set_style(self.objects, _ACTIVE if tool.field == OBJECTS else "")
             theme.set_style(self.line, _ACTIVE if tool.field == LINE else "")
             self.ok.setEnabled(tool.ready())
             text = ""
             if count and tool.mirror_line is None and tool.field == OBJECTS:
-                text = "Next: Mirror Line, then click the line to mirror about."
+                text = tr("Next: Mirror Line, then click the line to mirror about.")
             self.message.setText(text)
             self.message.setVisible(bool(text))
         except RuntimeError:
@@ -981,7 +982,7 @@ class MirrorPanel(theme.OwnBackground, QtWidgets.QFrame):
 
 
 _ACTIVE = (
-    "QPushButton { background: #1f6fbf; color: white; border: 1px solid #5aa0e6;"
+    "QPushButton { background: #1f6fbf; color: white; border: 1px solid #5aa0e6;"  # no-tr
     " padding: 2px 8px; }"
 )
 _BUTTONS = """

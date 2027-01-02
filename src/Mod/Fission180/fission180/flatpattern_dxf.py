@@ -136,7 +136,7 @@ def _put(dxf, item, layer):
     elif kind == "spline":
         dxf.spline(item[1], item[2], item[3], layer)
     else:
-        raise ValueError("unknown DXF entity %r" % (kind,))
+        raise ValueError("unknown DXF entity %r" % (kind,))  # no-tr
 
 
 def count_by_layer(text):

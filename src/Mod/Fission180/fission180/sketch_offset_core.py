@@ -20,6 +20,7 @@ import math
 
 from . import sketch_offset_free as free
 from .sketch_offset_free import FREE
+from .i18n import tr
 
 LINE, ARC, CIRCLE = "line", "arc", "circle"
 TOL = 1e-6
@@ -232,7 +233,7 @@ class Chain:
         return [k for k, _r in self.items]
 
     def __repr__(self):
-        return "Chain(%r, closed=%r)" % (self.items, self.closed)
+        return "Chain(%r, closed=%r)" % (self.items, self.closed)  # no-tr
 
 
 def _cluster(points_, tol):
@@ -406,7 +407,7 @@ def offset_curve(curve, rev, d):
     # anticlockwise travel: the right is outside
     radius = r - d if rev else r + d
     if radius <= TOL:
-        raise OffsetError("too far: a circle or arc would shrink to nothing.")
+        raise OffsetError(tr("too far: a circle or arc would shrink to nothing."))
     if kind == ARC:
         return (ARC, c, radius, curve[3], curve[4])
     return (CIRCLE, c, radius)
@@ -477,7 +478,7 @@ def _trimmed(original, moved, rev, start, end):
     if kind == LINE:
         p, q = (end, start) if rev else (start, end)
         if _dot(_sub(q, p), _sub(original[2], original[1])) <= TOL * TOL:
-            raise OffsetError("too far: a line would turn over.")
+            raise OffsetError(tr("too far: a line would turn over."))
         return (LINE, p, q)
     if kind == FREE:
         shape = moved[1]
@@ -485,7 +486,7 @@ def _trimmed(original, moved, rev, start, end):
         wide = _dist(p, shape.at(shape.a)) + _dist(q, shape.at(shape.b)) + 1.0
         a, b = shape.nearest(p, wide, -1)[0], shape.nearest(q, wide, 1)[0]
         if b - a <= 1e-9 * (shape.hi - shape.lo):
-            raise OffsetError("too far: a curve would turn over.")
+            raise OffsetError(tr("too far: a curve would turn over."))
         shape = shape.copy(a=a, b=b, pins=(p, q))
         if shape.too_tight():
             raise OffsetError(TIGHT)
@@ -496,24 +497,24 @@ def _trimmed(original, moved, rev, start, end):
     b1 = _near_angle(_angle(c, s_point), a1)
     b2 = _near_angle(_angle(c, e_point), a2)
     if b2 - b1 <= 1e-9 or b2 - b1 >= TWO_PI - 1e-9:
-        raise OffsetError("too far: an arc would turn over.")
+        raise OffsetError(tr("too far: an arc would turn over."))
     return (ARC, c, r, b1, b2)
 
 
-TIGHT = "too far: a curve bends more tightly than that on this side."
+TIGHT = tr("too far: a curve bends more tightly than that on this side.")
 
 
 def offset(chain, curves, d):
     """The chain moved d to its right (negative: left) with sharp corners: [curve] in the
     chain's order. OffsetError when it cannot be made."""
     if abs(d) <= TOL:
-        raise OffsetError("the distance must be more than 0.")
+        raise OffsetError(tr("the distance must be more than 0."))
     items = chain.items
     n = len(items)
     originals = [curves[k] for k, _r in items]
     smooth = [c[1] for c in originals if c[0] == FREE]
     if any(c.kinked for c in smooth):
-        raise OffsetError("a spline with a sharp corner in it cannot be offset. Break it there.")
+        raise OffsetError(tr("a spline with a sharp corner in it cannot be offset. Break it there."))
     moved = [offset_curve(c, r, d) for c, (_k, r) in zip(originals, items)]
     if n == 1 and is_closed_curve(moved[0]):
         if smooth and moved[0][1].too_tight():
@@ -523,7 +524,7 @@ def offset(chain, curves, d):
         return moved
     if n == 1 and chain.closed:
         raise OffsetError(
-            "a closed curve with a sharp corner cannot be offset. Break it in two first."
+            tr("a closed curve with a sharp corner cannot be offset. Break it in two first.")
         )
     wide = 50.0 * abs(d) + size(originals) if smooth else 0.0
     starts = [travel_ends(m, r)[0] for m, (_k, r) in zip(moved, items)]
@@ -545,7 +546,7 @@ def offset(chain, curves, d):
         joined = (-1 if items[i][1] else 1, 1 if items[j][1] else -1)
         point = _meet(moved[i], moved[j], corner, wide, joined)
         if point is None:
-            raise OffsetError("too far: neighbouring curves no longer meet.")
+            raise OffsetError(tr("too far: neighbouring curves no longer meet."))
         meet[i] = point
     out = []
     for i in range(n):
@@ -561,7 +562,7 @@ def offset(chain, curves, d):
     return out
 
 
-THROUGH = "too far: the offset would run through itself."
+THROUGH = tr("too far: the offset would run through itself.")
 
 
 def _nearly_smooth(c1, r1, c2, r2):

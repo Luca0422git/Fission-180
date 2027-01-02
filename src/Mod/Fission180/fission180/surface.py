@@ -33,6 +33,7 @@ import FreeCAD as App
 from . import bodies, curves, log, stood, warn
 from . import surface_core as core
 from .surface_core import NeedsPick, SurfaceError
+from .i18n import known_text, tjoin, tr, trn
 
 WARNING = "Fission180Warning"  # (timeline_ops.WARNING: the timeline shows it in yellow)
 
@@ -92,7 +93,7 @@ PROPERTY_TYPES = {
     "Tolerance": "App::PropertyLength",
 }
 # What each kind keeps in its three link lists.
-ROLES = {
+ROLES = {  # no-tr: begin (for who reads this)
     "extrude": ("profile", "to_object (All: the bodies it goes through)", "start_object"),
     "revolve": ("profile", "axis", "to_object"),
     "sweep": ("profile", "path", "rail (Guide Surface: its faces)"),
@@ -109,7 +110,7 @@ ROLES = {
     "unstitch": ("faces", None, None),
     "reverse_normal": (None, None, None),
     "piece": (None, None, None),
-}
+}  # no-tr: end
 
 
 # -- finding surface steps and bodies ---------------------------------------------------------
@@ -200,11 +201,11 @@ class SurfaceFeature:
             bodies.mark(obj, core.fission180_type(kind))
         kind = kind_of(obj)
         for prop in LINKS:
-            add("App::PropertyLinkSubListGlobal", prop, "Picked curves, faces, bodies", mode=0)
-        add("App::PropertyLinkGlobal", "Leader", "The step this one follows", mode=4)
+            add("App::PropertyLinkSubListGlobal", prop, "Picked curves, faces, bodies", mode=0)  # no-tr
+        add("App::PropertyLinkGlobal", "Leader", "The step this one follows", mode=4)  # no-tr
         if kind == "piece":
-            add("App::PropertyLinkGlobal", "Source", "The Unstitch it comes from")
-            add("App::PropertyInteger", "Index", "Which face (1 = first)")
+            add("App::PropertyLinkGlobal", "Source", "The Unstitch it comes from")  # no-tr
+            add("App::PropertyInteger", "Index", "Which face (1 = first)")  # no-tr
         if kind in ("unstitch", "untrim") and "Pieces" not in obj.PropertiesList:
             obj.addProperty("Part::PropertyPartShape", "Pieces", "Surface", "", 4 | 16)
         for option, prop in NUMBERS.get(kind, {}).items():
@@ -416,8 +417,8 @@ def element_of(obj, sub):
         element = None
     if element is None or element.isNull():
         raise SurfaceError(
-            "Something picked from %s is gone (an earlier step changed it). Edit this step "
-            "and pick it again." % getattr(obj, "Label", "?")
+            tr("Something picked from {object} is gone (an earlier step changed it). Edit this step "
+            "and pick it again.", object=getattr(obj, "Label", "?"))
         )
     return _global(obj, element)
 
@@ -441,10 +442,10 @@ def whole_shape(obj):
     if bodies.is_body(obj):
         obj = obj.Tip
     if obj is None:
-        raise SurfaceError("A body picked has no shape (yet).")
+        raise SurfaceError(tr("A body picked has no shape (yet)."))
     shape = bodies.global_shape(obj)
     if shape.isNull():
-        raise SurfaceError("%s has no shape." % obj.Label)
+        raise SurfaceError(tr("{body} has no shape.", body=obj.Label))
     return shape
 
 
@@ -486,10 +487,10 @@ def plane_of_ref(obj, sub):
     if sub.startswith("Face"):
         face = element_of(obj, sub)
         if face.Surface.TypeId != "Part::GeomPlane":
-            raise SurfaceError("Pick a flat face or a plane.")
+            raise SurfaceError(tr("Pick a flat face or a plane."))
         u0, u1, v0, v1 = face.ParameterRange
         return face.CenterOfMass, face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
-    raise SurfaceError("Pick a flat face or a plane.")
+    raise SurfaceError(tr("Pick a flat face or a plane."))
 
 
 def axis_of_ref(ref):
@@ -515,8 +516,8 @@ def sketch_normal(refs):
     flat = g.plane_of(edges_of(refs))
     if flat is None:
         raise SurfaceError(
-            "The curves do not lie in one plane, so there is no direction to extrude them in. "
-            "Pick curves of one sketch."
+            tr("The curves do not lie in one plane, so there is no direction to extrude them in. "
+            "Pick curves of one sketch.")
         )
     return flat[1]
 
@@ -543,7 +544,7 @@ def compute(obj):
     """The shape of a surface step in design coordinates."""
     kind = kind_of(obj)
     if kind is None:
-        raise SurfaceError("Not a surface step.")
+        raise SurfaceError(tr("Not a surface step."))
     if kind == "piece":
         return _compute_piece(obj)
     leader = leader_of(obj)
@@ -556,7 +557,13 @@ def compute(obj):
 def _base(obj, what="surface"):
     base = getattr(obj, "BaseFeature", None)
     if base is None or base.Shape.isNull():
-        raise SurfaceError("There is no %s before this step in its body." % what)
+        raise SurfaceError(
+            tr("There is no solid before this step in its body.")
+            if what == "solid"
+            else tr("There is no body before this step in its body.")
+            if what == "body"
+            else tr("There is no surface before this step in its body.")
+        )
     return bodies.global_shape(base)
 
 
@@ -588,10 +595,10 @@ def target_of_ref(obj, sub, chain=False):
             return ("plane",) + tuple(plane_of_ref(obj, sub))
         return ("shape", face)
     if sub.startswith("Edge") or curves.is_sketch(obj):
-        raise SurfaceError("Pick a plane, a face, a body or a point (not a curve).")
+        raise SurfaceError(tr("Pick a plane, a face, a body or a point (not a curve)."))
     shape = whole_shape(obj)
     if not shape.Faces:
-        raise SurfaceError("%s has no faces to extrude to." % obj.Label)
+        raise SurfaceError(tr("{object} has no faces to extrude to.", object=obj.Label))
     return ("shape", shape if shape.Solids else Part.makeCompound(shape.Faces))
 
 
@@ -600,20 +607,20 @@ def _c_extrude(obj, leader, o, refs):
 
     profile = refs[0]
     if not profile:
-        raise NeedsPick("Select the profile: sketch curves or edges of a body.")
+        raise NeedsPick(tr("Select the profile: sketch curves or edges of a body."))
     normal = sketch_normal(profile)
     target = None
     through = None
     if o["extent"] == "to_object":
         if not refs[1]:
-            raise NeedsPick("Select the object to extrude to: a plane, a face, a body or a point.")
+            raise NeedsPick(tr("Select the object to extrude to: a plane, a face, a body or a point."))
         target = target_of_ref(*refs[1][0], chain=bool(o.get("chain_faces", True)))
     elif o["extent"] == "all":
         through = [whole_shape(b) for b, _s in refs[1]]
     start = None
     if o["start"] == "object":
         if not refs[2]:
-            raise NeedsPick("Select where the extrusion starts: a plane, a face or a point.")
+            raise NeedsPick(tr("Select where the extrusion starts: a plane, a face or a point."))
         start = target_of_ref(*refs[2][0])
     return g.extrude_curves(edges_of(profile), normal, o, target, start, through)
 
@@ -623,9 +630,9 @@ def _c_revolve(obj, leader, o, refs):
     from . import surface_geom as g
 
     if not refs[0]:
-        raise NeedsPick("Select the profile: sketch curves or edges of a body.")
+        raise NeedsPick(tr("Select the profile: sketch curves or edges of a body."))
     if not refs[1]:
-        raise NeedsPick("Select the axis: a sketch line, a straight edge or an axis.")
+        raise NeedsPick(tr("Select the axis: a sketch line, a straight edge or an axis."))
     point, direction = axis_of_ref(refs[1][0])
     edges = edges_of(refs[0])
     if o.get("project_axis"):
@@ -635,12 +642,12 @@ def _c_revolve(obj, leader, o, refs):
     if o["type"] == "to":
         if not refs[2]:
             raise NeedsPick(
-                "Select the object to revolve to: a plane or flat face through the axis, an "
-                "edge or a point."
+                tr("Select the object to revolve to: a plane or flat face through the axis, an "
+                "edge or a point.")
             )
         two = o.get("direction") == "two_sides"
         if two and len(refs[2]) < 2:
-            raise NeedsPick("Select the object the second side revolves to.")
+            raise NeedsPick(tr("Select the object the second side revolves to."))
         try:
             directions = revolve.target_directions(refs[2][0], point, direction)
             if two:
@@ -654,9 +661,9 @@ def _c_sweep(obj, leader, o, refs):
     from . import surface_geom as g
 
     if not refs[0]:
-        raise NeedsPick("Select the profile: sketch curves or edges of a body.")
+        raise NeedsPick(tr("Select the profile: sketch curves or edges of a body."))
     if not refs[1]:
-        raise NeedsPick("Select the path: sketch curves or edges of a body.")
+        raise NeedsPick(tr("Select the path: sketch curves or edges of a body."))
     try:
         path = curves.Path(edges_of(refs[1]))
     except curves.CurveError as exc:
@@ -665,15 +672,15 @@ def _c_sweep(obj, leader, o, refs):
     guide = None
     if o.get("type") == "rail":
         if not refs[2]:
-            raise NeedsPick("Select the guide rail: sketch curves or edges of a body.")
+            raise NeedsPick(tr("Select the guide rail: sketch curves or edges of a body."))
         try:
             rail = curves.Path(edges_of(refs[2]), start_near=path.start)
         except curves.CurveError as exc:
-            raise SurfaceError("Guide rail: %s" % exc)
+            raise SurfaceError(tr("Guide rail: {error}", error=str(exc)))
     elif o.get("type") == "surface":
         guide = faces_of([r for r in refs[2] if r[1].startswith("Face")])
         if not guide:
-            raise NeedsPick("Select the guide surface: faces the path runs along.")
+            raise NeedsPick(tr("Select the guide surface: faces the path runs along."))
     return g.sweep_curves(edges_of(refs[0]), path, o, rail, guide)
 
 
@@ -700,7 +707,7 @@ def _c_loft(obj, leader, o, refs):
                     centerline, near, shapes[-1].BoundBox.Center
                 )
         except curves.CurveError as exc:
-            raise SurfaceError("Centerline: %s" % exc)
+            raise SurfaceError(tr("Centerline: {error}", error=str(exc)))
     return g.loft_surface(shapes, o, rails, centerline, profiles)
 
 
@@ -740,7 +747,7 @@ def rail_paths(edges, near=None):
         try:
             paths.append(curves.Path(group, start_near=near))
         except curves.CurveError as exc:
-            raise SurfaceError("Rail: %s" % exc)
+            raise SurfaceError(tr("Rail: {error}", error=str(exc)))
     return paths
 
 
@@ -791,8 +798,11 @@ def section_shape(group):
     wires = g.wires_of(edges_of(group))
     if len(wires) != 1:
         raise SurfaceError(
-            "A loft profile must be one connected curve (it has %d pieces). Pick connected "
-            "curves for each profile." % len(wires)
+            trn(
+                "A loft profile must be one connected curve (it has {n} piece). Pick connected curves for each profile.",
+                "A loft profile must be one connected curve (it has {n} pieces). Pick connected curves for each profile.",
+                len(wires),
+            )
         )
     return wires[0]
 
@@ -801,7 +811,7 @@ def _c_patch(obj, leader, o, refs):
     from . import surface_geom as g
 
     if not refs[0]:
-        raise NeedsPick("Select the boundary: edges of a body or sketch curves.")
+        raise NeedsPick(tr("Select the boundary: edges of a body or sketch curves."))
     boundary = []
     per_edge = list(o.get("edge_continuity") or [])
     weights = list(o.get("edge_weight") or [])
@@ -830,7 +840,7 @@ def _c_patch(obj, leader, o, refs):
         boundary, o["continuity"], interior, points, bool(o.get("reverse")), o["weight"], beside, closer
     )
     off = max(beside, default=0.0)
-    _note(obj, (PATCH_BESIDE if closer else PATCH_BEFORE) % off if off > g.MISS else "")
+    _note(obj, _patch_note(off, closer) if off > g.MISS else "")
     return shape
 
 
@@ -845,17 +855,14 @@ def from_before(step):
     return kind_of(step) == "patch" and bool(refs_of(step, "Refs2")) and not bodies.load_meta(step, META).get(CLOSER)
 
 
-PATCH_BEFORE = (
-    "The patch passes up to %.2f mm beside its inner curves or points. It keeps the surface it was made "
+def _patch_note(off, closer):
+    if closer:
+        return tr("The patch passes up to {gap} mm beside its inner curves or points: one smooth surface cannot "
+        "follow them all the way. A curve with corners, or one that leaves the boundary at a slant in a "
+        "corner of it, does that. Round the curve, or make one patch on each side of it.", gap="%.2f" % off)
+    return tr("The patch passes up to {gap} mm beside its inner curves or points. It keeps the surface it was made "
     "with. Edit it and press OK to make it anew, closer where one smooth surface can be (then look at the "
-    "steps after it)."
-)
-
-PATCH_BESIDE = (
-    "The patch passes up to %.2f mm beside its inner curves or points: one smooth surface cannot "
-    "follow them all the way. A curve with corners, or one that leaves the boundary at a slant in a "
-    "corner of it, does that. Round the curve, or make one patch on each side of it."
-)
+    "steps after it).", gap="%.2f" % off)
 
 
 def _note(obj, text):
@@ -871,7 +878,7 @@ def _c_ruled(obj, leader, o, refs):
     from . import surface_geom as g
 
     if not refs[0]:
-        raise NeedsPick("Select edges of a body or sketch curves.")
+        raise NeedsPick(tr("Select edges of a body or sketch curves."))
     items = []
     for ref in refs[0]:
         target, sub = ref
@@ -888,7 +895,7 @@ def _c_ruled(obj, leader, o, refs):
     direction = None
     if o["ruled_type"] == "direction":
         if not refs[1]:
-            raise NeedsPick("Select the direction: a straight edge, an axis or a plane.")
+            raise NeedsPick(tr("Select the direction: a straight edge, an axis or a plane."))
         direction = direction_of_ref(refs[1][0])
     return g.ruled(items, o["ruled_type"], o["distance"], o["angle"], direction, o["mitered"])
 
@@ -905,7 +912,7 @@ def _c_offset(obj, leader, o, refs):
 
     faces = faces_of(refs[0])
     if not faces:
-        raise NeedsPick("Select the faces to offset.")
+        raise NeedsPick(tr("Select the faces to offset."))
     kind = o.get("offset_type", "sharp")
     return _looked_at(obj, lambda doubts: g.offset_faces(faces, o["distance"], kind, doubts))
 
@@ -915,8 +922,8 @@ def _c_offset(obj, leader, o, refs):
 # closed with OK as it was: it is made anew where that works, and else left. Neither: left as it was, with a yellow note.
 LOOKED_AT = "looked_at"
 CHANGED, OPENED = "changed", "opened"
-AS_BEFORE = "%s An earlier version made it so. Edit the step and press OK: it is made anew where that works."
-AS_OPENED = "%s An earlier version made it so, and it stays like this until you change it."
+AS_BEFORE = tr("An earlier version made it so. Edit the step and press OK: it is made anew where that works.")
+AS_OPENED = tr("An earlier version made it so, and it stays like this until you change it.")
 
 
 def _looked_at(obj, make):
@@ -932,9 +939,16 @@ def _looked_at(obj, make):
                 raise
     doubts = []
     made = make(doubts)
-    words = " ".join(dict.fromkeys(doubts))
-    _note(obj, (AS_OPENED if how else AS_BEFORE) % words if words else "")
+    _note(obj, tjoin(" ", [*dict.fromkeys(doubts), AS_OPENED if how else AS_BEFORE]) if doubts else "")
     return made
+
+
+def known_note(text):
+    """A step's note as saved with it (_note: plain English), with its translation again."""
+    for ending in (AS_BEFORE, AS_OPENED):
+        if text.endswith(" " + ending):
+            return tjoin(" ", [known_text(text[: -len(ending) - 1]), ending])
+    return known_text(text)
 
 
 # In a Thicken step's META: made or edited since 2026-12-30, when the walls round several faces were first made here
@@ -948,7 +962,7 @@ def _c_thicken(obj, leader, o, refs):
 
     faces = faces_of(refs[0])
     if not faces:
-        raise NeedsPick("Select the faces (or a surface body) to thicken.")
+        raise NeedsPick(tr("Select the faces (or a surface body) to thicken."))
     own = bool(bodies.load_meta(obj, META).get(RIM))
     how = o["thickness"], o["direction"], o["thicken_type"], own
     solid = _looked_at(obj, lambda doubts: g.thicken(faces, *how, doubts))
@@ -981,7 +995,7 @@ def _c_boundary_fill(obj, leader, o, refs):
     from . import surface_geom as g
 
     if not refs[0]:
-        raise NeedsPick("Select the tools: bodies, surfaces and planes that close a space.")
+        raise NeedsPick(tr("Select the tools: bodies, surfaces and planes that close a space."))
     solid = g.fill_cells(tool_shapes(refs[0]), cells_of(leader))
     if core.is_solid_operation(o["operation"]):
         return g.thicken_cut(_base(obj, "solid"), solid, o["operation"])
@@ -995,7 +1009,7 @@ def trim_cutter(step, leader, refs, around):
 
     tool = refs[0][0] if refs[0] else None
     if tool is None:
-        raise NeedsPick("Select the trim tool: a surface, a plane, a sketch curve or a body.")
+        raise NeedsPick(tr("Select the trim tool: a surface, a plane, a sketch curve or a body."))
     obj, sub = tool
     body = bodies.body_of(step)
     own = bodies.body_of(obj) is body and obj.TypeId not in CONSTRUCTION_TYPES
@@ -1005,7 +1019,7 @@ def trim_cutter(step, leader, refs, around):
     if body is not None and own and not curve:
         others = [whole_shape(o) for o, _s in refs[1]]
         if not others:
-            raise SurfaceError("Nothing to trim the trim tool itself against.")
+            raise SurfaceError(tr("Nothing to trim the trim tool itself against."))
         return g.compound(others)
     return tool_cutter(tool, around)
 
@@ -1043,7 +1057,7 @@ def _c_trim(obj, leader, o, refs):
     body = bodies.body_of(obj)
     points = [p for name, p in cells_of(leader) if body is not None and name == body.Name]
     if not points:
-        raise NeedsPick("Click the pieces to remove.")
+        raise NeedsPick(tr("Click the pieces to remove."))
     return g.trim(base, cutter, points)
 
 
@@ -1061,11 +1075,11 @@ def _c_untrim(obj, leader, o, refs):
             faces.append(_matching(base, element_of(*ref), "Face"))
     if o["loop_type"] == "manual":
         if not loops:
-            raise NeedsPick("Select the loops to remove: click an edge of each.")
+            raise NeedsPick(tr("Select the loops to remove: click an edge of each."))
         result = g.untrim_loops(base, loops, o["distance"] if o.get("extend") else 0.0)
     else:
         if not faces:
-            raise NeedsPick("Select the faces to untrim.")
+            raise NeedsPick(tr("Select the faces to untrim."))
         result = g.untrim(base, faces, o["loop_type"], o["distance"] if o.get("extend") else 0.0)
     # Keep Copy: the surface as it was goes on in a body of its own (the step's piece)
     obj.Pieces = Part.makeCompound([base.copy()]) if o.get("keep_copy") else Part.Shape()
@@ -1122,7 +1136,11 @@ def _matching(shape, element, kind):
     ]
     best = min(near, key=lambda x: g.distance(x, point)) if near else None
     if best is None or g.distance(best, point) > 1e-4:
-        raise SurfaceError("A %s picked is not on this body any more." % kind.lower())
+        raise SurfaceError(
+            tr("A face picked is not on this body any more.")
+            if kind == "Face"
+            else tr("An edge picked is not on this body any more.")
+        )
     return best
 
 
@@ -1152,7 +1170,7 @@ def _c_extend(obj, leader, o, refs):
     base = _base(obj)
     edges = [_matching(base, element_of(*ref), "Edge") for ref in refs[0]]
     if not edges:
-        raise NeedsPick("Select edges on the outside of a surface body.")
+        raise NeedsPick(tr("Select edges on the outside of a surface body."))
     return g.extend(base, edges, o["distance"], o["extend_type"], o["alignment"])
 
 
@@ -1164,12 +1182,12 @@ def _c_stitch(obj, leader, o, refs):
         # Join / Cut / Intersect: the step is in the solid body it acts on; every surface
         # picked is stitched, and the closed result combined with that solid
         if not others:
-            raise NeedsPick("Select the surface bodies to stitch.")
+            raise NeedsPick(tr("Select the surface bodies to stitch."))
         shape, _open = g.stitch(others, o["tolerance"], o["close_gaps"])
         return g.stitched_operation(_base(obj, "solid"), shape, o["operation"])
     base = _base(obj)
     if not others:
-        raise NeedsPick("Select the other surface bodies to stitch to this one.")
+        raise NeedsPick(tr("Select the other surface bodies to stitch to this one."))
     shape, _open = g.stitch([base] + others, o["tolerance"], o["close_gaps"])
     return shape
 
@@ -1192,17 +1210,17 @@ def _compute_piece(obj):
     source = getattr(obj, "Source", None)
     if source is None or not bodies.alive(source):
         if obj.Shape.isNull():
-            raise SurfaceError("The Unstitch this face came from is gone.")
+            raise SurfaceError(tr("The Unstitch this face came from is gone."))
         return bodies.global_shape(obj)  # keeps its last shape
     if kind_of(source) == "untrim":  # Untrim's Keep Copy: the surface before the untrim
         if source.Pieces.isNull() or not source.Pieces.Faces:
-            raise SurfaceError("The Untrim this copy came from no longer keeps a copy.")
+            raise SurfaceError(tr("The Untrim this copy came from no longer keeps a copy."))
         kept = source.Pieces.copy()
         shapes = kept.childShapes() if kept.ShapeType == "Compound" else [kept]
         return shapes[0] if len(shapes) == 1 else kept
     faces = source.Pieces.Faces if not source.Pieces.isNull() else []
     if obj.Index - 1 >= len(faces) or obj.Index < 1:
-        raise SurfaceError("The Unstitch it came from no longer makes this face.")
+        raise SurfaceError(tr("The Unstitch it came from no longer makes this face."))
     return faces[obj.Index - 1].copy()  # stored in design coordinates
 
 
@@ -1260,7 +1278,7 @@ def _set_links(step, prop, refs, keep_steps=None):
             if step_obj is step or (step_obj is not None and _after(step_obj, step)):
                 step_obj = step.BaseFeature  # this step's own body: as it was before it
             if step_obj is None:
-                raise SurfaceError("%s has nothing in it yet." % obj.Label)
+                raise SurfaceError(tr("{object} has nothing in it yet.", object=obj.Label))
             value.append((step_obj, ""))
         else:
             value.append((obj, sub))
@@ -1363,8 +1381,8 @@ def _host_for(kind, refs, options, doc):
         target = options.get("target")
         if target is None or not bodies.has_solid(target):
             raise SurfaceError(
-                "Join, Cut and Intersect need a solid body to act on. Pick New Body, or make "
-                "a solid first."
+                tr("Join, Cut and Intersect need a solid body to act on. Pick New Body, or make "
+                "a solid first.")
             )
         return target, False
     if core.makes_body(kind):
@@ -1373,29 +1391,28 @@ def _host_for(kind, refs, options, doc):
         first = refs.get("refs")[0][0] if refs.get("refs") else None
         body = bodies.body_of(first) if first is not None else None
         if body is None:
-            raise NeedsPick("Select the surface bodies to stitch.")
+            raise NeedsPick(tr("Select the surface bodies to stitch."))
         return body, False
     picks = _flat(refs.get("refs"))
     if not picks:
         raise NeedsPick(_hint(kind))
     body = bodies.body_of(picks[0][0])
     if body is None:
-        raise SurfaceError("Pick something on a surface body.")
+        raise SurfaceError(tr("Pick something on a surface body."))
     for obj, _sub in picks[1:]:
         if bodies.body_of(obj) is not body:
             raise SurfaceError(
-                "%s works on one body at a time: everything picked must be on %s."
-                % (core.title(kind), body.Label)
+                tr("{command} works on one body at a time: everything picked must be on {body}.", command=core.title(kind), body=body.Label)
             )
     return body, False
 
 
 def _hint(kind):
     return {
-        "untrim": "Select the faces to untrim.",
-        "extend": "Select edges on the outside of a surface body.",
-        "unstitch": "Select the faces (or bodies) to unstitch.",
-    }.get(kind, "Select what to work on.")
+        "untrim": tr("Select the faces to untrim."),
+        "extend": tr("Select edges on the outside of a surface body."),
+        "unstitch": tr("Select the faces (or bodies) to unstitch."),
+    }.get(kind, tr("Select what to work on."))
 
 
 def _all_bodies(refs, options, doc, feature):
@@ -1421,7 +1438,7 @@ class TakesLong(Exception):
     about, for all of them."""
 
     def __init__(self, seconds):
-        super().__init__("about %.1f s" % seconds)
+        super().__init__("about %.1f s" % seconds)  # no-tr
         self.seconds = seconds
 
 
@@ -1572,14 +1589,14 @@ def _build_trim(refs, options, feature, name):
     step), the others follow it."""
     tool = _flat(refs.get("refs"))
     if not tool:
-        raise NeedsPick("Select the trim tool: a surface, a plane, a sketch curve or a body.")
+        raise NeedsPick(tr("Select the trim tool: a surface, a plane, a sketch curve or a body."))
     cells = [(n, list(map(float, p))) for n, p in options.get("cells") or []]
     names = []
     for body_name, _p in cells:
         if body_name not in names:
             names.append(body_name)
     if not names:
-        raise NeedsPick("Click the pieces to remove.")
+        raise NeedsPick(tr("Click the pieces to remove."))
     doc = tool[0][0].Document
     wanted = [doc.getObject(n) for n in names if doc.getObject(n) is not None]
     existing = {bodies.body_of(s).Name: s for s in _group(feature) if bodies.body_of(s)}
@@ -1621,11 +1638,11 @@ def _show_in_timeline(step):
 def _build_reverse(options, feature, name):
     wanted = [b for b in options.get("bodies") or [] if bodies.alive(b)]
     if not wanted:
-        raise NeedsPick("Select the surface bodies (or their faces) to reverse.")
+        raise NeedsPick(tr("Select the surface bodies (or their faces) to reverse."))
     for body in wanted:
         if not is_surface_body(body) and not _reverse_member(feature, body):
             raise SurfaceError(
-                "%s is a solid: Reverse Normal works on surface bodies." % body.Label
+                tr("{body} is a solid: Reverse Normal works on surface bodies.", body=body.Label)
             )
     existing = {bodies.body_of(s).Name: s for s in _group(feature) if bodies.body_of(s)}
     steps = []
@@ -1800,7 +1817,7 @@ def two_sided(body):
     try:
         vobj = body.ViewObject
         if vobj is not None and "Lighting" in vobj.PropertiesList and vobj.Lighting != "Two side":
-            vobj.Lighting = "Two side"
+            vobj.Lighting = "Two side"  # no-tr
     except Exception:
         pass
 

@@ -14,6 +14,7 @@ import struct
 import zlib
 
 import numpy as np
+from .i18n import tr
 
 EXR_MAGIC = b"\x76\x2f\x31\x01"
 HALF, FLOAT = 1, 2
@@ -239,14 +240,14 @@ def read_exr(path, most=None):
     except (struct.error, IndexError, KeyError, ValueError, zlib.error) as exc:
         if isinstance(exc, PictureError):
             raise
-        raise PictureError("The renderer's picture cannot be read (%s)." % exc)
+        raise PictureError(tr("The renderer's picture cannot be read ({error}).", error=str(exc)))
 
 
 def _read_exr(data, most=None):
     if data[:4] != EXR_MAGIC:
-        raise PictureError("The renderer's picture is not an OpenEXR file.")
+        raise PictureError(tr("The renderer's picture is not an OpenEXR file."))
     if struct.unpack_from("<i", data, 4)[0] & 0x1A00:
-        raise PictureError("The renderer's picture is an OpenEXR file of a kind not read here.")
+        raise PictureError(tr("The renderer's picture is an OpenEXR file of a kind not read here."))
     at, found = 8, {}
     while data[at] != 0:
         end = data.index(b"\0", at)
@@ -258,11 +259,11 @@ def _read_exr(data, most=None):
     packing = found[b"compression"][0]
     lines = {0: 1, 2: 1, 3: 16}.get(packing)
     if lines is None:
-        raise PictureError("The renderer's picture is packed in a way not read here (%d)." % packing)
+        raise PictureError(tr("The renderer's picture is packed in a way not read here ({packing}).", packing="%d" % (packing),))
     x0, y0, x1, y1 = struct.unpack("<4i", found[b"dataWindow"])
     w, h = x1 - x0 + 1, y1 - y0 + 1
     if w < 1 or h < 1 or w > 65536 or h > 65536:
-        raise PictureError("The renderer's picture has no sensible size.")
+        raise PictureError(tr("The renderer's picture has no sensible size."))
     channels, pos, listed = [], 0, found[b"channels"]
     while listed[pos] != 0:
         end = listed.index(b"\0", pos)
@@ -281,7 +282,7 @@ def _read_exr(data, most=None):
         if packing and size < whole:
             block = _unmixed(zlib.decompress(block))
         if len(block) != whole:
-            raise PictureError("The renderer's picture is cut off.")
+            raise PictureError(tr("The renderer's picture is cut off."))
         pos, at_row = 0, top - y0 if shrunk is None else 0
         for row in range(rows):
             for (name, kind), size in zip(channels, sizes):
@@ -508,13 +509,13 @@ def _strips(d):
 
 # key: (name, what it is good for, its maker, how bright a white ground is under it)
 ENVIRONMENTS = {
-    "studio": ("Studio Softboxes", "Soft lamps in a grey room: good for nearly everything", _studio, 1.0),
-    "even": ("Even White", "The same light from everywhere: no shadows to speak of", _even, None),
-    "strips": ("Light Tubes", "Long lamps above: shows the shape of shiny parts", _strips, 0.95),
-    "dark": ("Dark Studio", "Light from behind in a dark room: bright edges", _dark, 0.55),
-    "day": ("Sunny Day", "A clear sky and the sun: hard shadows", _day, 1.0),
-    "overcast": ("Cloudy Day", "A white sky: soft shadows, true colours", _overcast, 1.0),
-    "evening": ("Evening Sun", "A low, warm sun: long shadows", _evening, 0.8),
+    "studio": (tr("Studio Softboxes"), tr("Soft lamps in a grey room: good for nearly everything"), _studio, 1.0),
+    "even": (tr("Even White"), tr("The same light from everywhere: no shadows to speak of"), _even, None),
+    "strips": (tr("Light Tubes"), tr("Long lamps above: shows the shape of shiny parts"), _strips, 0.95),
+    "dark": (tr("Dark Studio"), tr("Light from behind in a dark room: bright edges"), _dark, 0.55),
+    "day": (tr("Sunny Day"), tr("A clear sky and the sun: hard shadows"), _day, 1.0),
+    "overcast": (tr("Cloudy Day"), tr("A white sky: soft shadows, true colours"), _overcast, 1.0),
+    "evening": (tr("Evening Sun"), tr("A low, warm sun: long shadows"), _evening, 0.8),
 }
 ENVIRONMENT_KEYS = tuple(ENVIRONMENTS)
 
@@ -524,7 +525,7 @@ def environment(key, width=ENV_WIDTH, rotation=0.0):
     that a white ground under it is about as bright as white paper. rotation: degrees, turned
     counter-clockwise seen from above."""
     if key not in ENVIRONMENTS:
-        raise PictureError("There is no environment called %s." % key)
+        raise PictureError(tr("There is no environment called {key}.", key=key))
     _label, _tip, make, level = ENVIRONMENTS[key]
     d = directions(int(width))
     light = np.asarray(make(d), dtype=np.float32)

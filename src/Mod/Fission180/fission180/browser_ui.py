@@ -26,7 +26,8 @@ from . import timeline_ops as ops
 from . import log, neon_shell_paint as neon_paint, ui_icon, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .inline_edit import InlineEditor
-from . import pointer
+from . import mirror, pointer
+from .i18n import tjoin, tr
 
 
 def _neon(role, literal):
@@ -190,7 +191,7 @@ def _rename_mesh_body(doc, obj, text):
     """A mesh body's name is carried by every step of its history (mesh.py): one undo step."""
     from . import mesh
 
-    doc.openTransaction("Rename %s" % obj.Label)
+    doc.openTransaction("Rename %s" % obj.Label)  # no-tr
     try:
         mesh.rename_body(obj, text)
     except Exception as exc:
@@ -366,9 +367,9 @@ def _is_linked(obj):
 # (beta 3 QA) a body being rebuilt: its right-click has the rebuild's own entries instead of
 # Rebuild with Timeline (AI)... (which refused it: "the rebuild of ..."), as the 3D view's has
 REBUILD_ENTRIES = (
-    ("Compare with Reference", "Fission180_CompareReference"),
-    ("Finish Rebuild", "Fission180_FinishRebuild"),
-    ("Stop Rebuild...", "Fission180_StopRebuild"),
+    (tr("Compare with Reference"), "Fission180_CompareReference"),
+    (tr("Finish Rebuild"), "Fission180_FinishRebuild"),
+    (tr("Stop Rebuild..."), "Fission180_StopRebuild"),
 )
 
 
@@ -399,10 +400,10 @@ def _settings_rows(doc):
         return (
             (
                 "settings:sheet_metal",
-                "Sheet Metal Rule: %s" % name,
+                tr("Sheet Metal Rule: {name}", name=name),
                 "sm_rules",
                 "sheet_metal_rule",
-                "Click to open Sheet Metal Rules",
+                tr("Click to open Sheet Metal Rules"),
             ),
         )
     except Exception:
@@ -418,14 +419,14 @@ def _plastic_rows(doc):
         if plastic.rules_object(doc) is None:
             return ()
         component = components.active_component(doc)
-        name = plastic.assigned_rule_name(doc, component) or "none"
+        name = plastic.assigned_rule_name(doc, component) or tr("none", about="no plastic rule")
         return (
             (
                 "settings:plastic",
-                "Plastic Rule: %s" % name,
+                tr("Plastic Rule: {name}", name=name),
                 "pl_assign",
                 "plastic_rule",
-                "The active component's plastic rule. Click to assign one",
+                tr("The active component's plastic rule. Click to assign one"),
             ),
         )
     except Exception:
@@ -568,7 +569,7 @@ def _decal_copies(row, obj):
 
         owner = components.container_of(obj)
         name = owner.Label if owner is not None else obj.Document.Label
-        note = "The decal of %s: a change here is a change in every copy" % name
+        note = tr("The decal of {component}: a change here is a change in every copy", component=name)
         return [
             dict(row, component=copy.Name, copy_in=copy.Name, describe=note)
             for copy in decal.copies_of(obj)
@@ -703,10 +704,11 @@ def _object_row(doc, obj, origins):
             from . import design_units, flatpattern, sheetmetal_unfold
 
             # (wave 7) in the design's units: an inch design read millimetres
-            row["describe"] = "Flat %s x %s, %s" % (
-                design_units.length_text(obj.FlatLength.Value, doc),
-                design_units.length_text(obj.FlatWidth.Value, doc),
-                sheetmetal_unfold.bends_text(obj.BendCount),
+            row["describe"] = tr(
+                "Flat {length} x {width}, {bends}",
+                length=design_units.length_text(obj.FlatLength.Value, doc),
+                width=design_units.length_text(obj.FlatWidth.Value, doc),
+                bends=sheetmetal_unfold.bends_text(obj.BendCount),
             )
             wrong = flatpattern.trouble(obj)
             if wrong:
@@ -1015,7 +1017,7 @@ def _history_label(doc):
 
         return direct_core.history_menu_label(not direct.is_direct(doc))
     except Exception:
-        return "Do Not Capture Design History"
+        return tr("Do Not Capture Design History")
 
 
 def _can_remove(doc):
@@ -1073,7 +1075,7 @@ def _timeline_names(doc, rows):
             if row["name"] in names:
                 row["display"] = names[row["name"]]
     except Exception as exc:
-        _remember("info", "browser: FreeCAD's names shown: %s" % exc)
+        _remember("info", "browser: FreeCAD's names shown: %s" % exc)  # no-tr
 
 
 def _origin_of(feature):
@@ -1212,7 +1214,7 @@ def _delete_drawings(doc, names):
         page = doc.getObject(name)
         if page is not None:
             drawing_ui.close_tab(page)
-    doc.openTransaction("Delete Drawing")
+    doc.openTransaction("Delete Drawing")  # no-tr
     try:
         for name in pages:
             page = doc.getObject(name)
@@ -1246,7 +1248,7 @@ def _follow_active(doc):
 
         component_look.update(doc)
     except Exception as exc:
-        _remember("info", "component look: %s" % exc)
+        _remember("info", "component look: %s" % exc)  # no-tr
 
 
 def _can_paste(doc, new):
@@ -1377,7 +1379,8 @@ class _RowDelegate(QtWidgets.QStyledItemDelegate):
         return index.data(ROLE_NODE) if index.column() == 1 else None
 
     def eye_rect(self, rect):
-        return QtCore.QRect(rect.left() + 1, rect.top() + (rect.height() - 16) // 2, 16, 16)
+        eye = QtCore.QRect(rect.left() + 1, rect.top() + (rect.height() - 16) // 2, 16, 16)
+        return mirror.rect(self.tree, eye, rect)
 
     @staticmethod
     def has_radio(node):
@@ -1387,21 +1390,22 @@ class _RowDelegate(QtWidgets.QStyledItemDelegate):
     def radio_rect(self, rect):
         """The activate mark: a ring at the end of the row, filled for the active one
         (Autodesk's API help: "the radio button to the right of a component node")."""
-        return QtCore.QRect(
+        ring = QtCore.QRect(
             rect.right() - RADIO - 6, rect.top() + (rect.height() - RADIO) // 2, RADIO, RADIO
         )
+        return mirror.rect(self.tree, ring, rect)
 
     def mark_rect(self, rect):
         """The colour mark of a component's row: a small square before the ring."""
-        ring = self.radio_rect(rect)
-        return QtCore.QRect(
-            ring.left() - MARK - 4, rect.top() + (rect.height() - MARK) // 2, MARK, MARK
-        )
+        left = rect.right() - RADIO - 6 - MARK - 4
+        mark = QtCore.QRect(left, rect.top() + (rect.height() - MARK) // 2, MARK, MARK)
+        return mirror.rect(self.tree, mark, rect)
 
     def units_rect(self, rect):
         """Fusion's Change Active Units button, at the end of the Units row while the mouse
         is over the row (wave 7: the row showed nothing to click)."""
-        return QtCore.QRect(rect.right() - 26, rect.top() + (rect.height() - 18) // 2, 22, 18)
+        button = QtCore.QRect(rect.right() - 26, rect.top() + (rect.height() - 18) // 2, 22, 18)
+        return mirror.rect(self.tree, button, rect)
 
     def _units_button(self, painter, option):
         painter.save()
@@ -1441,7 +1445,7 @@ class _RowDelegate(QtWidgets.QStyledItemDelegate):
             for tint in self.tree._neon_row_tint(selected, option.rect.top(), option.rect.bottom() + 1):
                 painter.fillRect(rect, tint)
         except Exception as exc:
-            _neon_warn("row tint", exc)
+            _neon_warn("row tint", exc)  # no-tr
 
     def helpEvent(self, event, view, option, index):
         try:
@@ -1452,8 +1456,13 @@ class _RowDelegate(QtWidgets.QStyledItemDelegate):
                 and event.type() == QtCore.QEvent.ToolTip
                 and self.units_rect(option.rect).contains(event.pos())
             ):
-                QtWidgets.QToolTip.showText(event.globalPos(), "Change Active Units", view)
+                QtWidgets.QToolTip.showText(event.globalPos(), tr("Change Active Units"), view)
                 return True
+            words = index.data()
+            if event.type() == QtCore.QEvent.ToolTip and words and not index.data(QtCore.Qt.ToolTipRole):
+                if view.sizeHintForIndex(index).width() > view.visualRect(index).width():  # (cut off: in full)
+                    QtWidgets.QToolTip.showText(event.globalPos(), str(words), view)
+                    return True
         except Exception:
             pass
         return super().helpEvent(event, view, option, index)
@@ -1463,8 +1472,8 @@ class _RowDelegate(QtWidgets.QStyledItemDelegate):
         if node is None:
             return super().paint(painter, option, index)
         if neon_paint.on():  # Neon Lights: the row's tint under the eye too (no gap)
-            self._neon_ground(painter, option, QtCore.QRect(
-                option.rect.left(), option.rect.top(), EYE + 2, option.rect.height()))
+            self._neon_ground(painter, option, mirror.rect(self.tree, QtCore.QRect(
+                option.rect.left(), option.rect.top(), EYE + 2, option.rect.height()), option.rect))
         if node["visible"] is not None:
             icon = ui_icon("eye" if node["visible"] else "eye_off")
             mode = QtGui.QIcon.Normal if node["visible"] else QtGui.QIcon.Disabled
@@ -1486,10 +1495,10 @@ class _RowDelegate(QtWidgets.QStyledItemDelegate):
         # one): it looked like the mouse over it
         shifted.state &= ~QtWidgets.QStyle.State_HasFocus
         room = (RADIO + 10 + (MARK + 4 if mark else 0)) if radio else 0
-        shifted.rect = option.rect.adjusted(EYE + 2, 0, -room, 0)
+        shifted.rect = mirror.rect(self.tree, option.rect.adjusted(EYE + 2, 0, -room, 0), option.rect)
         if room and neon_paint.on():  # ... and under the activate mark at the end
-            self._neon_ground(painter, option, QtCore.QRect(
-                option.rect.right() - room + 1, option.rect.top(), room, option.rect.height()))
+            self._neon_ground(painter, option, mirror.rect(self.tree, QtCore.QRect(
+                option.rect.right() - room + 1, option.rect.top(), room, option.rect.height()), option.rect))
         if node["status"] == "error":
             shifted.palette.setColor(QtGui.QPalette.Text, _neon("alert", "#ff8a80"))
         elif node["status"] == "warning":
@@ -1601,7 +1610,7 @@ class _RowDelegate(QtWidgets.QStyledItemDelegate):
         return QtCore.QSize(size.width() + EYE + 2 + RADIO + 10, max(size.height(), 24))
 
     def updateEditorGeometry(self, editor, option, index):
-        editor.setGeometry(option.rect.adjusted(EYE + 22, 0, 0, 0))
+        editor.setGeometry(mirror.rect(self.tree, option.rect.adjusted(EYE + 22, 0, 0, 0), option.rect))
 
     def editorEvent(self, event, model, option, index):
         node = self._node(index)
@@ -1735,15 +1744,16 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             if self.selectionModel().isSelected(index):
                 rect = QtCore.QRectF(options.rect)
                 bar = QtCore.QRectF(0.0, rect.top() + 1.0, 3.0, rect.height() - 2.0)
+                bar = mirror.rect(self.viewport(), bar)
                 painter.save()
                 try:
                     glow = neon_paint.colour("primary", alpha=0.35)
-                    painter.fillRect(bar.adjusted(0, 0, 3.0, 0), glow)
+                    painter.fillRect(mirror.rect(self.viewport(), QtCore.QRectF(0.0, bar.top(), 6.0, bar.height())), glow)
                     painter.fillRect(bar, neon_paint.colour("primary"))
                 finally:
                     painter.restore()
         except Exception as exc:
-            _neon_warn("selection bar", exc)
+            _neon_warn("selection bar", exc)  # no-tr
 
     def drawBranches(self, painter, rect, index):
         if not neon_paint.on():
@@ -1751,7 +1761,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         try:
             self._neon_branches(painter, rect, index)
         except Exception as exc:
-            _neon_warn("tree lines", exc)
+            _neon_warn("tree lines", exc)  # no-tr
             super().drawBranches(painter, rect, index)
 
     def _neon_branches(self, painter, rect, index):
@@ -1773,6 +1783,9 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         lit = neon_paint.colour("primary")
         painter.save()
         try:
+            if mirror.on(self):  # (drawn from left to right, seen in a mirror)
+                painter.translate(2 * rect.left() + rect.width(), 0)
+                painter.scale(-1, 1)
             painter.setRenderHint(QtGui.QPainter.Antialiasing, False)
             # the row's selection or hover tint across the indent, in exactly the row's own
             # colour (Qt painted this area in another shade: brighter when selected, fainter
@@ -1949,7 +1962,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         self._doc = doc
         self._as_built = False  # (True: nobody writes into this tree after it was built)
         if doc is None:
-            return core._node("document", "(no design open)", "document", "document")
+            return core._node("document", tr("(no design open)"), "document", "document")
         sim = _simulation_tree(doc)  # SIMULATION workspace: the study tree (beta 3, sim-ui)
         if sim is not None:
             return sim
@@ -1996,7 +2009,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 return  # a big design (a robot: a read takes a second): not on every tick
             self.refresh()
         except Exception as exc:
-            _remember("info", "browser poll: %s" % exc)
+            _remember("info", "browser poll: %s" % exc)  # no-tr
 
     def refresh(self, force=False):
         if self._busy:
@@ -2024,7 +2037,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             self._read_end = time.monotonic()
             self._read_cost = self._read_end - started
         except Exception as exc:
-            _remember("info", "browser refresh skipped: %s" % exc)
+            _remember("info", "browser refresh skipped: %s" % exc)  # no-tr
 
     def _rebuild(self, tree, force=False):
         """The rows say what `tree` does. Those that say the same stay as they are, the others are filled again, and
@@ -2071,7 +2084,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 self.selectionModel().clearCurrentIndex()  # (its row went: the keys are for no other row)
             return True
         except Exception as exc:  # (an item that is gone, say)
-            _remember("info", "browser rows made again: %s" % exc)
+            _remember("info", "browser rows made again: %s" % exc)  # no-tr
             return False
 
     def _follow(self, row, node, force):
@@ -2135,15 +2148,15 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         item.setText(1, text)
         tips = [node["tip"]] if node["tip"] else []
         if node.get("locked"):
-            tips.append("Fully constrained: nothing in it can move")
+            tips.append(tr("Fully constrained: nothing in it can move"))
         if node.get("unselectable"):
-            tips.append("Unselectable: it cannot be picked in the canvas (right-click to change)")
+            tips.append(tr("Unselectable: it cannot be picked in the canvas (right-click to change)"))
         if node["visible"] is not None:
-            tips.append("Click the eye to show or hide")
+            tips.append(tr("Click the eye to show or hide"))
         if node["kind"] in ("component", "document") and not node["active"]:
-            tips.append("Click the ring at the end of the row to activate")
+            tips.append(tr("Click the ring at the end of the row to activate"))
         if tips or before:
-            item.setToolTip(1, "\n".join(tips))
+            item.setToolTip(1, tjoin("\n", tips))
 
     def _items(self):
         return core.tree_items(self)  # (no QTreeWidgetItemIterator: PySide kept every one)
@@ -2173,12 +2186,12 @@ class BrowserWidget(QtWidgets.QTreeWidget):
 
     def label_point(self, item):
         rect = self.visualRect(self.indexFromItem(item, 1))
-        return QtCore.QPoint(rect.left() + EYE + 30, rect.center().y())
+        return mirror.point(self, QtCore.QPoint(rect.left() + EYE + 30, rect.center().y()), rect)
 
     def icon_point(self, item):
         """Viewport point of a row's icon (a double-click there activates a body)."""
         rect = self.visualRect(self.indexFromItem(item, 1))
-        return QtCore.QPoint(rect.left() + EYE + 10, rect.center().y())
+        return mirror.point(self, QtCore.QPoint(rect.left() + EYE + 10, rect.center().y()), rect)
 
     def radio_point(self, item):
         """Viewport point of a component row's activate ring (for a click)."""
@@ -2289,9 +2302,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         """Whether a viewport point is on a row's name: not on its expand arrow, eye, icon or
         activate ring (a click there does what it always did)."""
         rect = self.visualRect(self.indexFromItem(item, 1))
-        if not rect.contains(pos) or pos.x() < rect.left() + EYE + 22:  # (where the field opens)
+        x = mirror.point(self, pos, rect).x()
+        if not rect.contains(pos) or x < rect.left() + EYE + 22:  # (where the field opens)
             return False
-        if self.delegate.has_radio(node) and pos.x() >= self.delegate.radio_rect(rect).left() - 2:
+        if self.delegate.has_radio(node) and x >= rect.right() - RADIO - 8:
             return False
         return True
 
@@ -2597,7 +2611,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             return None
         return self._doc.getObject(node["object"]) if self._doc and node["object"] else None
 
-    @busy.says(lambda self, node, visible, refresh=True: "Showing" if visible else "Hiding")
+    @busy.says(lambda self, node, visible, refresh=True: tr("Showing") if visible else tr("Hiding"))
     def _set_visible(self, node, visible, refresh=True):
         node = _with_children(self._tree, node)  # (vex: a row's item keeps no children)
         if any(n["kind"] == "form_body" for n in core.walk(node)):  # (the open form's bodies)
@@ -2644,7 +2658,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             pass
         return bool(node["visible"])
 
-    @busy.says(lambda self, nodes, visible: "Showing" if visible else "Hiding")
+    @busy.says(lambda self, nodes, visible: tr("Showing") if visible else tr("Hiding"))
     def _set_visible_rows(self, nodes, visible):
         """Show / Hide (or an eye) on several selected rows: each takes `visible`, the new
         state of the row clicked (Fusion). Rows already that way are left alone (a hidden
@@ -2827,7 +2841,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         components.activate_body(body)  # and its component
         self._refresh_soon()
 
-    @busy.says("Activating the component")
+    @busy.says(tr("Activating the component"))
     def activate_component(self, component):
         """Make a component (None: the root) the active one: new work goes there."""
         if not commands.finish_open_dialog():  # a command keeps the component it started in
@@ -2837,8 +2851,12 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         source = components.editable(component) if component is not None else None
         if source is not None and source is not component:
             commands.tell(
-                "%s is an instance of %s: %s is activated, and what you change shows in "
-                "every instance." % (component.Label, source.Label, source.Label)
+                tr(
+                    "{component} is an instance of {source}: {source} is activated, and what you change shows in "
+                    "every instance.",
+                    component=component.Label,
+                    source=source.Label,
+                )
             )
         components.set_active(component, self._doc)
         self._refresh_soon()
@@ -2941,8 +2959,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         if node["kind"] not in ("document", "saved_view") and not commands.finish_open_dialog():
             return  # a rename is an undo step: never inside a command's own step
         self._cancel_rename()
-        rect = self.visualRect(self.indexFromItem(item, 1)).adjusted(EYE + 22, 0, 0, 0)
+        row = self.visualRect(self.indexFromItem(item, 1))
+        rect = row.adjusted(EYE + 22, 0, 0, 0)
         rect.setWidth(max(rect.width(), 120))
+        rect = mirror.rect(self, rect, row)
         key = node["key"]
         self._renaming = InlineEditor(
             self.viewport(), rect, node["label"], lambda text: self._renamed(key, text)
@@ -3067,7 +3087,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         words = ", ".join(labels[:3])
 
         def work():
-            with ops.joined(doc, "Delete %s" % words):
+            with ops.joined(doc, "Delete %s" % words):  # no-tr
                 if steps:
                     ops.delete(doc, [s for s in steps if doc.getObject(s) is not None])
                 if body_names:
@@ -3081,7 +3101,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             return True
 
         with deleted_need.watch(doc):
-            return in_pieces_ui.operate(doc, "Deleting %s" % words, work, button="Cancel", cancelled=False)
+            return in_pieces_ui.operate(doc, tr("Deleting {names}", names=words), work, button=tr("Cancel"), cancelled=False)
 
     def _delete_plain(self, doc, names):
         """Delete mesh bodies (with the MESH steps that made only them) and canvases, one
@@ -3097,8 +3117,12 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 if mesh.kind(obj) == mesh.LINKED_COPY and obj.Source is not None:
                     from . import commands
 
-                    commands.tell("%s is in a linked copy: delete it in the original, or delete the whole copy."
-                                  % obj.Label)
+                    commands.tell(
+                        tr(
+                            "{body} is in a linked copy: delete it in the original, or delete the whole copy.",
+                            body=obj.Label,
+                        )
+                    )
                 elif mesh.is_mesh(obj):
                     mesh.delete_body(obj)
                 else:
@@ -3139,9 +3163,9 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             return None
         existing = set(saved_views(doc))
         n = 1
-        while "Named View %d" % n in existing:
+        while "Named View %d" % n in existing:  # no-tr
             n += 1
-        name = "Named View %d" % n
+        name = "Named View %d" % n  # no-tr
         meta = dict(doc.Meta)
         meta[META_VIEW + name] = Gui.ActiveDocument.ActiveView.getCamera()
         doc.Meta = meta
@@ -3372,23 +3396,23 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 continue
             text = entry
             if entry == "Show/Hide":
-                text = "Hide" if node["visible"] else "Show"
+                text = tr("Hide") if node["visible"] else tr("Show")
             if entry == "Capture Design History":
                 text = _history_label(doc)
             if entry == "Remove" and not _can_remove(doc):
                 continue  # a design without history deletes instead (Fusion)
             if entry == "Isolate" and isolated:
-                text = "Exit Isolate"
+                text = tr("Exit Isolate")
             if entry == "Ground to Parent" and node.get("grounded"):
-                text = "Unground From Parent"
+                text = tr("Unground From Parent")
             if entry == "Pin" and node.get("pinned"):
-                text = "Unpin"
+                text = tr("Unpin", about="a component: hold it where it is")
             if entry == "Lock":
                 if node.get("joint_type") == "rigid":
                     continue  # nothing to lock
-                text = "Unlock" if node.get("locked") else "Lock"
+                text = tr("Unlock") if node.get("locked") else tr("Lock")
             if entry == "Suppress":
-                text = "Unsuppress" if node.get("status") == "suppressed" else "Suppress"
+                text = tr("Unsuppress") if node.get("status") == "suppressed" else tr("Suppress")
             if entry in ("Activate Body", "Activate") and node["active"]:
                 continue
             if entry == "Properties" and PROPERTIES_COMMAND not in Gui.listCommands():
@@ -3494,7 +3518,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         targets = components.move_targets(self._doc, moving)
         if not targets:
             return False
-        sub = menu.addMenu("Move to Component")
+        sub = menu.addMenu(tr("Move to Component"))
         sub.setObjectName("Fission180MoveToMenu")
         from .shown_names import shown_name
 
@@ -3517,16 +3541,15 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             changed = selectable.toggle([obj] + [t for t in targets if t is not obj])
             if changed:
                 on = selectable.get(changed[0])
+                names = ", ".join(o.Label for o in changed)
                 commands.tell(
-                    "%s %s."
-                    % (
-                        ", ".join(o.Label for o in changed),
-                        "can be picked again" if on else "cannot be picked in the canvas now",
-                    )
+                    tr("{names} can be picked again.", names=names)
+                    if on
+                    else tr("{names} cannot be picked in the canvas now.", names=names)
                 )
         except Exception as exc:
             warn("selectable: %s" % exc)
-            commands.tell("Selectable could not be changed: %s" % exc)
+            commands.tell(tr("Selectable could not be changed: {error}", error=exc))
         self.refresh(force=True)
 
     def _opacity_menu(self, menu, node, obj, selected_nodes):
@@ -3584,7 +3607,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         components_ui.create_from_bodies(self._doc, bodies)
         self.refresh(force=True)
 
-    @busy.says("Isolating")
+    @busy.says(tr("Isolating"))
     def _isolate(self, obj, nodes=()):
         """Isolate the row's body or component, or every selected body and component when it
         is one of several selected: everything else hides (Exit Isolate shows it again)."""
@@ -3609,7 +3632,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             found = [obj]
         return found
 
-    @busy.says("Isolating")
+    @busy.says(tr("Isolating"))
     def _isolate_many(self, targets):
         """components_ui.isolate for several bodies / components at once: what none of them
         keeps (not one of them, above or inside one) hides."""
@@ -3635,7 +3658,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         components_ui.ISOLATE_TARGETS[doc.Name] = [t.Name for t in targets]
         log("%d isolated (%d hidden)" % (len(targets), len(hidden)))
 
-    @busy.says("Showing everything again")
+    @busy.says(tr("Showing everything again"))
     def _unisolate(self):
         from . import components_ui
 
@@ -3669,7 +3692,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         browser_more_ui.show_all_components(self._doc)
         self.refresh(force=True)
 
-    @busy.says(lambda self, kind, visible: "Showing" if visible else "Hiding")
+    @busy.says(lambda self, kind, visible: tr("Showing") if visible else tr("Hiding"))
     def _show_all(self, kind, visible):
         from . import components_ui
 
@@ -3701,7 +3724,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         from . import view_fit
 
         if not view_fit.fit_objects(objs):
-            commands.tell("There is nothing of %s to show yet." % objs[0].Label)
+            commands.tell(tr("There is nothing of {name} to show yet.", name=objs[0].Label))
 
     def _find_in_timeline(self, node, nodes=()):
         from . import timeline_ui
@@ -3799,7 +3822,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                     found.append(other)
             doc = self._doc
             changed = 0
-            doc.openTransaction("Remove Appearance Override")
+            doc.openTransaction("Remove Appearance Override")  # no-tr
             try:
                 for body in found:
                     data = appearance.get(body)
@@ -3916,7 +3939,7 @@ class UnitsPanel:
         self.doc = doc
         self._closed = False
         self.form = QtWidgets.QWidget()
-        self.form.setWindowTitle("Change Active Units")
+        self.form.setWindowTitle(tr("Change Active Units"))
         self.form.setWindowIcon(ui_icon("units"))
         layout = QtWidgets.QFormLayout(self.form)
         self.combo = QtWidgets.QComboBox()
@@ -3925,8 +3948,8 @@ class UnitsPanel:
         for short, long, _index in core.UNITS:
             self.combo.addItem(long, short)
         self.combo.setCurrentIndex([u[0] for u in core.UNITS].index(current))
-        layout.addRow("Unit Type", self.combo)
-        self.default = QtWidgets.QCheckBox("Set as Default")
+        layout.addRow(tr("Unit Type"), self.combo)
+        self.default = QtWidgets.QCheckBox(tr("Set as Default"))
         self.default.setObjectName("Fission180UnitDefault")
         layout.addRow(self.default)
         taskui.set_current(self)
@@ -4000,8 +4023,8 @@ _state = {"widget": None, "dock": None, "original": None, "title": None}
 # selection, and gave its 3D view the keyboard: a linked component's Open, right after the
 # right-click that selected its row, showed the new design and went back to the old one (scenario
 # exchange_get_latest on GitHub). Off while the browser stands in for that tree.
-TREE_SETTINGS = [("User parameter:BaseApp/Preferences/TreeView", "Bool", "SyncView", False)]
-TREE_BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/TreeBackup"
+TREE_SETTINGS = [("User parameter:BaseApp/Preferences/TreeView", "Bool", "SyncView", False)]  # no-tr
+TREE_BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/TreeBackup"  # no-tr
 
 
 class _NothingSelected(QtCore.QItemSelectionModel):
@@ -4057,9 +4080,9 @@ def show():
     if _state["widget"] is None:
         _state["widget"] = BrowserWidget()
     if dock is None:  # unusual layout: fall back to a dock of our own
-        dock = QtWidgets.QDockWidget("BROWSER", main)
+        dock = QtWidgets.QDockWidget(tr("BROWSER"), main)
         dock.setObjectName("Fission180BrowserDock")
-        main.addDockWidget(QtCore.Qt.LeftDockWidgetArea, dock)
+        main.addDockWidget(mirror.side(QtCore.Qt.LeftDockWidgetArea), dock)
     if dock.widget() is not _state["widget"]:
         _state["original"] = dock.widget()
         _state["title"] = dock.windowTitle()
@@ -4069,8 +4092,10 @@ def show():
     _state["dock"] = dock
     _tree_sync(False)
     _out_of_overlay(dock)
+    if mirror.docks_changed_sides() and not dock.isFloating():
+        main.addDockWidget(mirror.side(QtCore.Qt.LeftDockWidgetArea), dock)
     _watch_overlay(dock)
-    dock.setWindowTitle("BROWSER")
+    dock.setWindowTitle(tr("BROWSER"))
     _title_buttons(dock, True)
     dock.show()
     _state["widget"].show()
@@ -4096,7 +4121,7 @@ def _title_buttons(dock, own):
                 if "Close" in what:
                     button.setIcon(ui_icon("panel_close"))
                     button.setProperty("fission180Icon", "panel_close")  # (redrawn for a new look)
-                    button.setToolTip("Close the browser")
+                    button.setToolTip(tr("Close the browser"))
                     button.setVisible(True)
                 else:
                     button.setVisible(False)
@@ -4112,7 +4137,7 @@ def _title_buttons(dock, own):
 
 
 OVERLAYS = ("OverlayLeft", "OverlayRight", "OverlayTop", "OverlayBottom")
-OVERLAY_PARAMS = "User parameter:BaseApp/MainWindow/DockWindows/"
+OVERLAY_PARAMS = "User parameter:BaseApp/MainWindow/DockWindows/"  # no-tr
 
 
 def _overlay_names(grp):
@@ -4145,7 +4170,7 @@ def _out_of_overlay(dock):
     if _in_overlay(dock):
         # (FreeCAD did not rebuild its overlays: the dock back in the window's left side)
         try:
-            Gui.getMainWindow().addDockWidget(QtCore.Qt.LeftDockWidgetArea, dock)
+            Gui.getMainWindow().addDockWidget(mirror.side(QtCore.Qt.LeftDockWidgetArea), dock)
         except Exception as exc:
             warn("browser: out of the overlay: %s" % exc)
 
@@ -4269,13 +4294,14 @@ def _off_in_timeline(doc, obj, tl=None):
     if item is None:
         return ""
     if item.suppressed or ops.is_suppressed(obj):
-        return "%s is suppressed: Unsuppress Features in the timeline brings it back." % (
-            item.display
+        return tr(
+            "{step} is suppressed: Unsuppress Features in the timeline brings it back.", step=item.display
         )
     if item.state == "rolled_back":
-        return (
-            "%s is after the history marker: it does not exist there yet. Move the marker "
-            "past it to show it." % item.display
+        return tr(
+            "{step} is after the history marker: it does not exist there yet. Move the marker "
+            "past it to show it.",
+            step=item.display,
         )
     return ""
 

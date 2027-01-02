@@ -26,14 +26,15 @@ pieces, which follow the step when earlier steps change).
 import FreeCAD as App
 
 from . import bodies, split, stood
+from .i18n import tr
 
 TYPE = "PartDesign::FeaturePython"
 FISSION180_TYPE = "SilhouetteSplit"
 OPERATIONS = ("faces", "body", "shelled")
 OPERATION_LABELS = {
-    "faces": "Split Faces Only",
-    "body": "Split Solid Body",
-    "shelled": "Split Shelled Body",
+    "faces": tr("Split Faces Only"),
+    "body": tr("Split Solid Body"),
+    "shelled": tr("Split Shelled Body"),
 }
 PLANE_TYPES = ("App::Plane", "PartDesign::Plane", "Part::DatumPlane")
 LINE_TYPES = ("App::Line", "PartDesign::Line", "Part::DatumLine")
@@ -80,12 +81,12 @@ def outline(shape, direction):
     try:
         lines = shape.reflectLines(direction, shape.BoundBox.Center, up, "OutLine", True, True)
     except Exception as exc:
-        raise SilhouetteError("The outline of the body cannot be found: %s" % exc)
+        raise SilhouetteError(tr("The outline of the body cannot be found: {error}", error=str(exc)))
     edges = [e for e in lines.Edges if e.Length > 1e-6]
     if not edges:
         raise SilhouetteError(
-            "From that direction the body's outline runs only along edges it already has: "
-            "nothing to split along. Pick another direction, or use Split Face."
+            tr("From that direction the body's outline runs only along edges it already has: "
+            "nothing to split along. Pick another direction, or use Split Face.")
         )
     return edges
 
@@ -106,13 +107,13 @@ def _faces_split(shape, edges):
     try:
         result, _map = shape.generalFuse([Part.makeCompound(edges)])
     except Exception as exc:
-        raise SilhouetteError("The faces cannot be split along the outline: %s" % exc)
+        raise SilhouetteError(tr("The faces cannot be split along the outline: {error}", error=str(exc)))
     solids = [s for s in result.Solids if s.Volume > TOL]
     if len(solids) != len(shape.Solids) or not solids:
-        raise SilhouetteError("Splitting the faces broke the solid.")
+        raise SilhouetteError(tr("Splitting the faces broke the solid."))
     out = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
     if not out.isValid():
-        raise SilhouetteError("Splitting the faces gave an invalid solid.")
+        raise SilhouetteError(tr("Splitting the faces gave an invalid solid."))
     return out
 
 
@@ -135,7 +136,7 @@ def _parting_surface(edges, direction, around):
         except Exception:
             continue
     if not swept:
-        raise SilhouetteError("No parting surface can be made from the outline.")
+        raise SilhouetteError(tr("No parting surface can be made from the outline."))
     return Part.makeCompound(swept)
 
 
@@ -149,14 +150,14 @@ def compute(shape, direction, operation):
         tool = _big_plane(plane, shape)
     elif operation == "body":
         raise SilhouetteError(
-            "The outline does not lie in one plane, so the body cannot be split along it "
-            "(Fusion's rule). Use Split Faces Only, or Split Body with a plane."
+            tr("The outline does not lie in one plane, so the body cannot be split along it "
+            "(Fusion's rule). Use Split Faces Only, or Split Body with a plane.")
         )
     else:
         tool = _parting_surface(edges, App.Vector(direction).normalize(), shape)
     pieces = split.split_shape(shape, tool)
     if len(pieces) < 2:
-        raise SilhouetteError("The outline does not divide the body in two.")
+        raise SilhouetteError(tr("The outline does not divide the body in two."))
     pieces = split.order(pieces)
     return pieces[0], pieces[1:]
 
@@ -177,10 +178,12 @@ class SilhouetteSplitFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkSubGlobal", "Direction", "The view direction")
         if add("App::PropertyEnumeration", "Operation", "What is split"):
             obj.Operation = list(OPERATIONS)
             obj.Operation = "faces"
+        # no-tr: end
         if "OtherPieces" not in obj.PropertiesList:
             # The pieces that went to new bodies (design coordinates), read by split.SplitPiece.
             obj.addProperty(
@@ -199,18 +202,18 @@ class SilhouetteSplitFeature:
             body = bodies.body_of(obj)
             base = obj.BaseFeature
             if base is None or base.Shape.isNull() or not base.Shape.Solids:
-                raise SilhouetteError("There is no solid before this step to split.")
+                raise SilhouetteError(tr("There is no solid before this step to split."))
             link = obj.Direction
             if not link or link[0] is None:
                 raise SilhouetteError(
-                    "Its view direction is gone (deleted?). Edit the Silhouette Split and pick "
-                    "a direction."
+                    tr("Its view direction is gone (deleted?). Edit the Silhouette Split and pick "
+                    "a direction.")
                 )
             direction = view_direction((link[0], (list(link[1]) or [""])[0]))
             if direction is None:
                 raise SilhouetteError(
-                    "The view direction must be an axis, a straight edge, a flat face or a "
-                    "plane."
+                    tr("The view direction must be an axis, a straight edge, a flat face or a "
+                    "plane.")
                 )
             shape = bodies.global_shape(base)
             kept, others = compute(shape, direction, obj.Operation)
@@ -236,22 +239,21 @@ class SilhouetteSplitFeature:
 def check(options):
     if options["direction"] is None:
         raise NeedsPick(
-            "Select the view direction: an axis, a straight edge, a flat face or a plane."
+            tr("Select the view direction: an axis, a straight edge, a flat face or a plane.")
         )
     if options["body"] is None:
-        raise NeedsPick("Select the body to split.")
+        raise NeedsPick(tr("Select the body to split."))
     if options["operation"] not in OPERATIONS:
-        raise SilhouetteError("Pick what to split.")
+        raise SilhouetteError(tr("Pick what to split."))
     if not bodies.has_solid(options["body"]):
         from . import surfmod
 
         if surfmod.is_surface_body(options["body"]):  # Fusion: one solid body (surface-4)
             raise SilhouetteError(
-                "%s is a surface body: Silhouette Split works on a solid body. Split its faces "
-                "with Split Face, or make it a solid first (Stitch, Thicken)."
-                % options["body"].Label
+                tr("{body} is a surface body: Silhouette Split works on a solid body. Split its faces "
+                "with Split Face, or make it a solid first (Stitch, Thicken).", body=options["body"].Label)
             )
-        raise SilhouetteError("%s has no solid to split." % options["body"].Label)
+        raise SilhouetteError(tr("{body} has no solid to split.", body=options["body"].Label))
 
 
 def preview_pieces(options, feature=None):
@@ -260,7 +262,7 @@ def preview_pieces(options, feature=None):
     direction = view_direction(options["direction"])
     if direction is None:
         raise SilhouetteError(
-            "The view direction must be an axis, a straight edge, a flat face or a plane."
+            tr("The view direction must be an axis, a straight edge, a flat face or a plane.")
         )
     kept, others = compute(bodies.global_shape(base), direction, options["operation"])
     return split.in_order(feature, META, [kept] + others, body) if others else [kept]

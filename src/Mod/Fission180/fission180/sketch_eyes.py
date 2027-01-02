@@ -18,7 +18,7 @@ import FreeCAD as App
 from . import warn
 from .compat import QtCore
 
-STEP = "Sketch recompute"  # (sketch_mode.RECOMPUTE_STEP: FreeCAD's name for it)
+STEP = "Sketch recompute"  # no-tr (sketch_mode.RECOMPUTE_STEP: FreeCAD's name for it)
 
 
 class _Observer:

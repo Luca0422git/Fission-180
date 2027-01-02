@@ -24,6 +24,7 @@ from . import crossings, shapes, sized
 from .numbers_of import NEAR, add, any_of, minus, said, times, val
 from .numbers_of import flat as _flat
 from .numbers_of import same as _same
+from ..i18n import tr
 
 BESIDE = 2e-4  # mm: how far beside a curve its two sides are looked at
 LOOKS = (0.443, 0.187, 0.831)  # where that is done, of a stretch between two places where other curves meet it
@@ -322,7 +323,7 @@ class Plan:
             return out
         moves = shapes.places(shape)
         if moves is None:
-            raise SketchError("%s() of a shape is not converted yet." % kind)
+            raise SketchError(tr("{shape}() of a shape is not converted yet.", shape=kind))
         out, counted = [], sized.any_said(shape.get("count"))
         for k, (a, b, c, d, e, f) in enumerate(moves):
             for i, loop in enumerate(inner):
@@ -371,7 +372,7 @@ class Plan:
         self.grown[shape["id"]] = face
         wires = [w for f in face.Faces for w in f.Wires]
         if not wires:
-            raise SketchError("offset() by %g mm leaves nothing of the shape." % by)
+            raise SketchError(tr("offset() by {distance} mm leaves nothing of the shape.", distance="%g" % (by),))
         out = []
         for i, wire in enumerate(wires):
             curves = [{"kind": "given", "curve": curve} for curve in _curves_of(wire)]
@@ -427,11 +428,11 @@ def _grown(face, by, sharp=False):
         try:
             made = one.makeOffset2D(by, 0, False, False, False)
         except Exception as exc:
-            raise SketchError("offset() by %g mm of this outline is more than FreeCAD can do (%s)." % (by, str(exc).strip()))
+            raise SketchError(tr("offset() by {distance} mm of this outline is more than FreeCAD can do ({error}).", distance="%g" % (by,), error=str(exc).strip()))
         found = made.Faces or [Part.Face(w) for w in made.Wires]
         out += _sharpened(found, one, by) if sharp else found
     if not out:
-        raise SketchError("offset() by %g mm leaves nothing of the shape." % by)
+        raise SketchError(tr("offset() by {distance} mm leaves nothing of the shape.", distance="%g" % (by),))
     shape = merge_faces.splitter(out[0].multiFuse(out[1:])) if len(out) > 1 else out[0]
     return Part.makeCompound(shape.Faces)
 
@@ -715,7 +716,7 @@ class Drawing:
         for loop in self.plan.loops:
             self._loop(loop)
         if not self.curves:
-            raise SketchError("the sketch is empty.")
+            raise SketchError(tr("the sketch is empty."))
         return self
 
     def draw(self):
@@ -1180,9 +1181,9 @@ class Drawing:
                 break
             for i in gone:
                 sketch.delConstraint(i)
-                self.notes.append("said twice: %s %s" % rows[i - first][:2])
+                self.notes.append("said twice: %s %s" % rows[i - first][:2])  # no-tr
                 del rows[i - first]
-        raise SketchError("the shapes of this sketch do not hold together (the solver says %s)." % state)
+        raise SketchError(tr("the shapes of this sketch do not hold together (the solver says {state}).", state=state))
 
     def _formulas(self, first, rows):
         from .. import parameters, parameters_core
@@ -1241,7 +1242,7 @@ def regions(sketch, step):
             around += face.Length
     want = shapes.area(step)
     if not found or abs(size - want) > off_by(step, around, want):
-        raise SketchError("its areas come to %.4f mm2, the text's shapes to %.4f mm2." % (size, want))
+        raise SketchError(tr("its areas come to {size} mm2, the text's shapes to {wanted} mm2.", size="%.4f" % (size,), wanted="%.4f" % (want,)))
     return found
 
 

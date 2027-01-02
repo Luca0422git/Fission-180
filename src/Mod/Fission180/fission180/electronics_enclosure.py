@@ -29,6 +29,7 @@ import FreeCAD as App
 from . import components, electronics, extrude, log, parameters, shape_box, sketch_geometry, warn
 from . import electronics_board3d as board3d
 from .ecad import outline, units
+from .i18n import tjoin, tr
 
 MM = 1e6
 CASE = "ElecCase"  # on the box's component: what it was made from and which steps are its own (JSON)
@@ -41,20 +42,20 @@ NOTCH = 6.0  # mm: the walls pass over notches of the board's edge that are narr
 MANY, FINE = 40, 0.05  # an outline of more pieces than this is drawn again, this near (mm)
 
 VALUES = (  # name, comment, default (None: worked out from the board)
-    ("Wall", "Thickness of the walls", 2.0),
-    ("Clearance", "Room between the board and the walls", 1.0),
-    ("Radius", "Radius of the outer corners", 3.0),
-    ("Floor", "Thickness of the base's floor", 2.0),
-    ("Lid", "Thickness of the lid's plate", 2.0),
-    ("Board", "Thickness of the circuit board", None),
-    ("Below", "Room under the board, the height of the standoffs", None),
-    ("Above", "Room over the board", None),
-    ("Split", "Height over the board where the lid begins", None),
-    ("Lip", "How deep the lid's lip goes into the base", 1.5),
-    ("Gap", "Play between the lip and the base", 0.15),
-    ("Opening", "Room around a connector in its cut-out", 0.5),
-    ("Standoff", "Diameter of the standoffs", None),
-    ("Screw", "Diameter of the screw holes in the standoffs", None),
+    ("Wall", tr("Thickness of the walls"), 2.0),
+    ("Clearance", tr("Room between the board and the walls"), 1.0),
+    ("Radius", tr("Radius of the outer corners"), 3.0),
+    ("Floor", tr("Thickness of the base's floor"), 2.0),
+    ("Lid", tr("Thickness of the lid's plate"), 2.0),
+    ("Board", tr("Thickness of the circuit board"), None),
+    ("Below", tr("Room under the board, the height of the standoffs"), None),
+    ("Above", tr("Room over the board"), None),
+    ("Split", tr("Height over the board where the lid begins"), None),
+    ("Lip", tr("How deep the lid's lip goes into the base"), 1.5),
+    ("Gap", tr("Play between the lip and the base"), 0.15),
+    ("Opening", tr("Room around a connector in its cut-out"), 0.5),
+    ("Standoff", tr("Diameter of the standoffs"), None),
+    ("Screw", tr("Diameter of the screw holes in the standoffs"), None),
 )
 
 
@@ -115,7 +116,7 @@ def _edge_wire(design):
     loops = [one for one in outline.loops(design.board) if one.closed and one.depth == 0]
     why = outline.problem(design.board)
     if why or not loops:
-        raise EnclosureError(why or "The board has no outline yet: draw it first.")
+        raise EnclosureError(why or tr("The board has no outline yet: draw it first."))
     loop = max(loops, key=lambda one: abs(_area(one.ring)))
     return Part.Wire(Part.__sortEdges__(board3d._edges(loop, lambda p: board3d.spot(design, p[0], p[1]))))
 
@@ -136,7 +137,7 @@ def _grown(wire, by, round_corners=False):
             continue
         if wires:
             return max(wires, key=lambda one: one.BoundBox.DiagonalLength)
-    raise EnclosureError("Walls %g mm from this board's outline could not be worked out." % abs(by))
+    raise EnclosureError(tr("Walls {distance} mm from this board's outline could not be worked out.", distance="%g" % abs(by)))
 
 
 def _face(wire):
@@ -242,7 +243,7 @@ def _boxes(obj, design, solids=None):
 
 
 def _few(names):
-    return ", ".join(names[:3]) + (" and %d more" % (len(names) - 3) if len(names) > 3 else "")
+    return tr("{names} and {count} more", names=", ".join(names[:3]), count=len(names) - 3) if len(names) > 3 else ", ".join(names)
 
 
 def _touches(shape, place, box, x, y, radius):
@@ -380,15 +381,15 @@ def _plan(obj, design, value, chosen):
     edge = _edge_wire(design)
     wall, clearance = value["Wall"], value["Clearance"]
     if min(wall, value["Floor"], value["Lid"]) <= 0.05 or clearance < 0:
-        raise EnclosureError("The enclosure's walls, floor and lid need a thickness.")
+        raise EnclosureError(tr("The enclosure's walls, floor and lid need a thickness."))
     for name, words, _value in VALUES:
         if not abs(value[name]) <= units.FAR:  # (steps that far away have no shape: a box that is not there)
-            raise EnclosureError("%s: %g mm is more than an enclosure can have (%d mm)." % (words, value[name], units.FAR))
+            raise EnclosureError(tr("{what}: {size} mm is more than an enclosure can have ({most} mm).", what=words, size="%g" % value[name], most=units.FAR))
     plan = Plan()
     asked = max(0.0, value["Radius"] - wall)
     plan.inner, got = _inner(_plain(edge), clearance, asked)
     if got < asked - 1e-6:
-        plan.words.append("The corners are rounded less than %g mm: the board's own corners need the room." % value["Radius"])
+        plan.words.append(tr("The corners are rounded less than {radius} mm: the board's own corners need the room.", radius="%g" % value["Radius"]))
     square = value["Radius"] < 1e-6
     rounded = min(value["Radius"], got + wall)  # (as it is, not as it was asked: a cut-out went on through the wall opposite)
     plan.outer = _grown(plan.inner, wall, not square)
@@ -423,11 +424,11 @@ def _plan(obj, design, value, chosen):
         corners = [middle + way * a + side * b for a, b in ((start, -half), (far, -half), (far, half), (start, half))]
         plan.openings.append(Opening(fp.uid, fp.reference or fp.name, [(round(p.x, 6), round(p.y, 6)) for p in corners], round(low - gap, 6), round(high + gap, 6)))
     if under:
-        plan.words.append("A standoff touches %s: make the standoffs thinner, or move the part." % _few(under))
+        plan.words.append(tr("A standoff touches {parts}: make the standoffs thinner, or move the part.", parts=_few(under)))
     if tall:
-        plan.words.append("The box is too low for %s: raise the room above or below the board." % _few(tall))
+        plan.words.append(tr("The box is too low for {parts}: raise the room above or below the board.", parts=_few(tall)))
     if not plan.mounts:
-        plan.words.append("The board has no mounting holes, so the base has no standoffs.")
+        plan.words.append(tr("The board has no mounting holes, so the base has no standoffs."))
     return plan
 
 
@@ -469,7 +470,7 @@ def _read_values(doc, prefix):
         try:
             out[name] = float(parameters.value_of(doc, full))
         except Exception:
-            raise EnclosureError("The enclosure needs the parameter %s, which is gone: bring it back in Change Parameters." % full) from None
+            raise EnclosureError(tr("The enclosure needs the parameter {name}, which is gone: bring it back in Change Parameters.", name=full)) from None
     return out
 
 
@@ -539,6 +540,7 @@ def _extrude(body, sketch, name, operation, start, distance, value, prefix, targ
     return extrude.make(body, sketch, options, name)
 
 
+# no-tr: begin (names and formulas that are kept in the design)
 STEPS = (  # key, body, sketch's label, step's name, operation, loops, start, distance
     ("floor", "base", "Outline", "Floor", "join", ("outer",), "-Below - Floor", "Floor"),
     ("walls", "base", "Walls", "Walls", "join", ("outer", "inner"), "-Below", "Below + Board + Split"),
@@ -547,6 +549,7 @@ STEPS = (  # key, body, sketch's label, step's name, operation, loops, start, di
     ("lid_walls", "lid", "Lid Walls", "Lid Walls", "join", ("outer", "inner"), "Board + Split", "Above - Split"),
     ("lip", "lid", "Lip", "Lip", "join", ("lip", "inner"), "Board + Split - Lip + Gap", "Lip - Gap"),
 )
+# no-tr: end
 
 
 def _load(part):
@@ -561,7 +564,7 @@ def _save(part, data):
 
 def progress():
     """The window that says how far a big box is; its Cancel raises board3d.Stopped (the caller's open step has to go then)."""
-    return board3d.progress("Making the enclosure...", "The enclosure was stopped. Nothing was changed.")
+    return board3d.progress(tr("Making the enclosure..."), tr("The enclosure was stopped. Nothing was changed."))
 
 
 def make(obj, values=None, chosen=None, label=None):
@@ -578,8 +581,8 @@ def _make(obj, values, chosen, label):
         board3d.update(obj)
     design = electronics.read(obj)
     if board3d.component(obj) is None:
-        raise EnclosureError(outline.problem(design.board) or "Make the 3D board first: the enclosure is built around it.")
-    with electronics.edit(obj, "Create Enclosure", ["design"]) as design:
+        raise EnclosureError(outline.problem(design.board) or tr("Make the 3D board first: the enclosure is built around it."))
+    with electronics.edit(obj, tr("Create Enclosure"), ["design"]) as design:
         start = {name: value for name, _words, value in VALUES if value is not None}
         start.update(_started(obj, design))
         start.update(values or {})
@@ -588,7 +591,7 @@ def _make(obj, values, chosen, label):
         for name, words, _value in VALUES:
             parameters.add_user(doc, _names(prefix)[name], "mm", "%.6g mm" % start[name], words, favorite=name in ("Wall", "Clearance", "Radius", "Above", "Split"), taken=known)
         board = board3d.component_in(obj, design)
-        part = components.new_component(doc, label or "%s Enclosure" % design.name, components.container_of(board))
+        part = components.new_component(doc, label or "%s Enclosure" % design.name, components.container_of(board))  # no-tr
         part.Placement = board.Placement
         base, lid = components.new_body_in(doc, part, "Base"), components.new_body_in(doc, part, "Lid")
         data = {"of": obj.Name, "prefix": prefix, "base": base.Name, "lid": lid.Name, "steps": {}, "openings": {}, "chosen": dict(chosen or {}), "key": ""}
@@ -611,7 +614,7 @@ def _key(plan, value):
 
 def _update(obj, design, part):
     """Inside an undo step. -> sentences for the person."""
-    with board3d.progress("The enclosure follows...", "Stopped. Nothing was changed.", cancel=electronics.undoes(obj)):
+    with board3d.progress(tr("The enclosure follows..."), tr("Stopped. Nothing was changed."), cancel=electronics.undoes(obj)):
         before = _Before(part)
         try:
             return _work_out(obj, design, part)
@@ -732,7 +735,7 @@ def _work_out(obj, design, part):
     doc.recompute()
     broken = [one.Label for pair in made.values() for one in [_ours(doc, data, pair[1])] if one is not None and not one.isValid()]
     if broken:
-        plan.words.append("These steps of the enclosure could not be worked out: %s." % ", ".join(broken))
+        plan.words.append(tr("These steps of the enclosure could not be worked out: {steps}.", steps=", ".join(broken)))
     return plan.words
 
 
@@ -761,7 +764,7 @@ def _standoffs(plan, value, base, step, made, doc, data):
 
 def _open(one, bodies, step, made, doc, value, prefix):
     name = "opening " + one.uid
-    label = "%s Opening" % one.name
+    label = "%s Opening" % one.name  # no-tr
     known = name in made
     feature = step(name, bodies[0], label, label, "cut", _polygon(one.corners), one.low, one.high - one.low, bodies)
     if known and feature is not None:
@@ -773,7 +776,7 @@ def _open(one, bodies, step, made, doc, value, prefix):
             extrude.update(feature, profiles, options)
 
 
-NO_BOARD = "The enclosure's circuit board is no longer in the design."
+NO_BOARD = tr("The enclosure's circuit board is no longer in the design.")
 
 
 def update(part):
@@ -781,7 +784,7 @@ def update(part):
     obj = board_of(part)
     if obj is None:
         return [NO_BOARD]
-    with electronics.edit(obj, "Update Enclosure", []) as design:
+    with electronics.edit(obj, tr("Update Enclosure"), []) as design:
         return _update(obj, design, part)
 
 
@@ -799,7 +802,7 @@ def choose(part, chosen):
     obj = board_of(part)
     if obj is None:
         raise EnclosureError(NO_BOARD)
-    with electronics.edit(obj, "Enclosure Openings", []) as design:
+    with electronics.edit(obj, tr("Enclosure Openings"), []) as design:
         data = _load(part)
         data["chosen"] = {**(data.get("chosen") or {}), **chosen}
         _save(part, data)
@@ -821,16 +824,16 @@ def _follow_case(obj, design, part):
     except board3d.Stopped:
         raise  # (the board's change goes with it: electronics.undoes)
     except (EnclosureError, extrude.ExtrudeError) as exc:
-        words = ["The enclosure stays as it was: %s" % exc]
+        words = [tr("The enclosure stays as it was: {error}", error=str(exc))]
     except Exception as exc:
         warn("enclosure: %s" % exc)
-        words = ["The enclosure could not follow the board (%s)." % exc]
+        words = [tr("The enclosure could not follow the board ({error}).", error=str(exc))]
     finally:
         _BUSY.remove(obj)
     if words != _SAID.get((obj.Document.Name, part.Name)):
         _SAID[obj.Document.Name, part.Name] = words
         if words:
-            board3d._say(" ".join(words))
+            board3d._say(tjoin(" ", words))
 
 
 _SAID = {}  # (what was said last is not said again for every move)
@@ -895,7 +898,7 @@ def _take(doc, names):
         obj = board_of(part) if part is not None else None
         if obj is None or electronics.editing(obj):
             continue
-        with electronics.edit(obj, "Update Enclosure", []) as design:
+        with electronics.edit(obj, tr("Update Enclosure"), []) as design:
             _follow_case(obj, design, part)
 
 

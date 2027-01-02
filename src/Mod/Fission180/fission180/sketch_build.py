@@ -21,6 +21,7 @@ from . import sketch_equal_sides
 from . import sketch_solved
 from . import sketch_split
 from . import sketch_trim_core as tcore
+from .i18n import tr
 
 V = App.Vector
 NORMAL = V(0, 0, 1)
@@ -139,7 +140,7 @@ def add_edge_polygon(sketch, p1, p2, sides, side_point, construction=False):
 
     shape = core.edge_polygon(p1, p2, sides, side_point)
     if shape is None:
-        raise ValueError("the edge has no length")
+        raise ValueError(tr("the edge has no length"))
     _corners, centre, _radius = shape
     side = 1.0 if core.cross(core.sub(p2, p1), core.sub(side_point, p1)) >= 0 else -1.0
     ids = sketch_polygon.add_polygon(sketch, sides, _v(centre), _v(p1), False, construction)
@@ -169,7 +170,7 @@ def add_linear_slot(sketch, kind, first, second, width, construction=False):
 
     found = core.slot_centres(kind, first, second, width)
     if found is None:
-        raise ValueError("the slot is too short for its width")
+        raise ValueError(tr("the slot is too short for its width"))
     c1, c2, r = found
     arc1, arc2, side1, side2 = core.slot_outline(c1, c2, r)
     geometry = [
@@ -269,7 +270,7 @@ def add_conic(sketch, start, end, apex, rho, construction=False):
     sketch.exposeInternalGeometry(index)
     poles = conic_poles(sketch, index)
     if len(poles) != 3:
-        raise ValueError("the conic's control points could not be shown")
+        raise ValueError(tr("the conic's control points could not be shown"))
     apex_pole = poles[1]
     # FreeCAD ties the poles' weights with Equal / Weight constraints as it found them:
     # the apex gets its own Weight (rho), the end poles keep theirs

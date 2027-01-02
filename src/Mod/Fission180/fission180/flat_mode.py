@@ -54,6 +54,7 @@ import time
 
 from . import log, screens, warn
 from . import flat_mode_core as core
+from .i18n import tr
 
 FULL_SCREEN_TRIES = 3
 FOLLOW_MS = 400  # how often the flat screen looks which design is in front (and guards new scenes)
@@ -150,7 +151,7 @@ def _headset(which):
         try:
             return core.headset_maker(_android_prop("ro.product.manufacturer"), _android_prop("ro.product.brand"))
         except Exception as exc:
-            _warn_once("reading the device's maker", exc)
+            _warn_once("reading the device's maker", exc)  # no-tr
             return None
     return False if os.environ.get(core.TEST_PHONE_ENV) else True
 
@@ -172,7 +173,7 @@ def _probe(which):
         ok, message = xr.probe()
         return bool(ok), str(message)
     except Exception as exc:
-        return False, "probe: %s" % exc
+        return False, "probe: %s" % exc  # no-tr
 
 
 def choose():
@@ -208,28 +209,28 @@ def at_gui_init():
 
         app = QtWidgets.QApplication.instance()
         if app is None:
-            raise RuntimeError("no QApplication yet")
+            raise RuntimeError("no QApplication yet")  # no-tr
     except Exception as exc:
-        _warn_once("at window start", exc)
+        _warn_once("at window start", exc)  # no-tr
         return STATE["display"] == core.FLAT
     from . import quest_mode_core as qcore
 
     steps = [
-        ("VR kept off", _keep_vr_off),
-        ("Simulation, Generative Design and Render left on the PC", _phone_shell),
-        ("Qt's own file dialogs", lambda: QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_DontUseNativeDialogs, True)),
-        ("the phone keyboard on", lambda: app.setAutoSipEnabled(True)),
-        ("the main window", lambda: STATE.update(main=Gui.getMainWindow())),
-        ("the window hook", lambda: _install_hook(app)),
-        ("FreeCAD's hidden OpenGL widget", lambda: _hide_freecad_gl(Gui.getMainWindow())),
-        ("opening in Fission", _open_in_fission),
-        ("one OpenGL context", _one_gl_context),
-        ("the handles in front of the design", _handles_on_top),
-        ("quitting cleanly", lambda: app.aboutToQuit.connect(_quitting)),
-        ("saving when Fission leaves the front", lambda: app.applicationStateChanged.connect(_app_state)),
-        ("the screen once FreeCAD runs", lambda: QtCore.QTimer.singleShot(0, _start)),
+        ("VR kept off", _keep_vr_off),  # no-tr
+        ("Simulation, Generative Design and Render left on the PC", _phone_shell),  # no-tr
+        ("Qt's own file dialogs", lambda: QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_DontUseNativeDialogs, True)),  # no-tr
+        ("the phone keyboard on", lambda: app.setAutoSipEnabled(True)),  # no-tr
+        ("the main window", lambda: STATE.update(main=Gui.getMainWindow())),  # no-tr
+        ("the window hook", lambda: _install_hook(app)),  # no-tr
+        ("FreeCAD's hidden OpenGL widget", lambda: _hide_freecad_gl(Gui.getMainWindow())),  # no-tr
+        ("opening in Fission", _open_in_fission),  # no-tr
+        ("one OpenGL context", _one_gl_context),  # no-tr
+        ("the handles in front of the design", _handles_on_top),  # no-tr
+        ("quitting cleanly", lambda: app.aboutToQuit.connect(_quitting)),  # no-tr
+        ("saving when Fission leaves the front", lambda: app.applicationStateChanged.connect(_app_state)),  # no-tr
+        ("the screen once FreeCAD runs", lambda: QtCore.QTimer.singleShot(0, _start)),  # no-tr
     ]
-    result = qcore.run_steps(steps, lambda name, exc: _warn_once("at window start: %s" % name, exc))
+    result = qcore.run_steps(steps, lambda name, exc: _warn_once("at window start: %s" % name, exc))  # no-tr
     STATE["steps"] = result
     log("Flat mode: the window is on the screen, one OpenGL context (the flat screen's)%s"
         % ("" if not result["failed"] else " (not done: %s)" % ", ".join(result["failed"])))
@@ -250,9 +251,9 @@ def _app_state(state):
         name = qcore.app_state_name(state)
         log("Flat mode: Fission is %s now (Qt's application state)" % name)
         if qcore.save_on_state(before, state):
-            quest_mode.save_work("Fission is %s" % name, who="Flat mode")
+            quest_mode.save_work("Fission is %s" % name, who="Flat mode")  # no-tr
     except Exception as exc:
-        _warn_once("the application state", exc)
+        _warn_once("the application state", exc)  # no-tr
 
 
 def _phone_shell():
@@ -315,8 +316,8 @@ def _guard_vr(module):
         def start(view=None):
             """Flat mode: VR is never started in this run (one OpenGL context: the screen's)."""
             STATE["vr_refused"] += 1
-            text = ("VR is off on this phone or tablet: Fission runs flat here, and VR never starts "
-                    "in this run (one 3D drawing at a time)")
+            text = tr("VR is off on this phone or tablet: Fission runs flat here, and VR never starts "
+                      "in this run (one 3D drawing at a time)")
             log("Flat mode: %s" % text)
             try:
                 from . import commands
@@ -330,7 +331,7 @@ def _guard_vr(module):
         start._flat_mode = True
         module.start = start
     except Exception as exc:
-        _warn_once("keeping VR off", exc)
+        _warn_once("keeping VR off", exc)  # no-tr
 
 
 # -- the application-wide hook ----------------------------------------------------------------------
@@ -351,7 +352,7 @@ class _Hook:
                     try:
                         return _event(obj, event)
                     except Exception as exc:
-                        _warn_once("an event", exc)
+                        _warn_once("an event", exc)  # no-tr
                     return False
 
             cls.cls = FlatHook
@@ -465,7 +466,7 @@ def _gl_strings(lookup, gl4es):
 
         gl4es.f180_glGetString.restype = ctypes.c_char_p
         version = gl4es.f180_glGetString(0x1F02)
-        return "%s / %s (%s); gl4es %s" % (text(0x1F02), text(0x1F01), text(0x1F00),
+        return "%s / %s (%s); gl4es %s" % (text(0x1F02), text(0x1F01), text(0x1F00),  # no-tr
                                           version.decode("utf-8", "replace") if version else "?")
     except Exception:
         return ""
@@ -494,7 +495,7 @@ def _start_gl4es(screen):
         from . import quest_mode_core as qcore
 
         if qcore.mode() != qcore.ANDROID or STATE["gl4es"] is not None:
-            STATE["gl4es_said"] = STATE["gl4es_said"] or "not Android: Coin uses desktop OpenGL"
+            STATE["gl4es_said"] = STATE["gl4es_said"] or "not Android: Coin uses desktop OpenGL"  # no-tr
             return
         STATE["gl4es_needed"] = True
         import ctypes
@@ -539,12 +540,12 @@ def _start_gl4es(screen):
             if gl4es.f180_glGetError() == 0:
                 break
         STATE["gl4es"] = gl4es
-        STATE["gl4es_said"] = "started on the flat screen's context"
+        STATE["gl4es_said"] = "started on the flat screen's context"  # no-tr
         STATE["gl_strings"] = _gl_strings(lookup, gl4es)
         log("Flat mode: gl4es started on the flat screen's OpenGL ES context (%s)" % STATE["gl_strings"])
         _choose_render(gl4es, lookup)
     except Exception as exc:
-        STATE["gl4es_said"] = "could not start: %s" % exc
+        STATE["gl4es_said"] = "could not start: %s" % exc  # no-tr
         warn("Flat mode: gl4es could not start (%s): designs are not drawn in this run" % exc)
 
 
@@ -565,7 +566,7 @@ def _choose_render(gl4es, lookup):
             "screen's (fallback chosen by %s)" % where)
     except Exception as exc:
         STATE["render"], STATE["fbo"] = core.RENDER_DIRECT, None
-        STATE["render_said"] = "direct (the fbo fallback could not start: %s)" % exc
+        STATE["render_said"] = "direct (the fbo fallback could not start: %s)" % exc  # no-tr
         warn("Flat mode: the fbo fallback could not start (%s): drawing directly" % exc)
 
 
@@ -637,7 +638,7 @@ class _FboPath:
         for name, restype, argtypes in self.REAL:
             address = lookup(name.encode("ascii"))
             if not address:
-                raise RuntimeError("no real %s" % name)
+                raise RuntimeError("no real %s" % name)  # no-tr
             proto = ctypes.CFUNCTYPE(getattr(ctypes, restype) if restype else None,
                                      *[getattr(ctypes, a) for a in argtypes])
             setattr(self.real, name, proto(address))
@@ -670,7 +671,7 @@ class _FboPath:
         real.glGenRenderbuffers(1, ids)
         self.color = ids[0]
         if not (self.fbo and self.depth and self.color):
-            raise RuntimeError("no framebuffer names")
+            raise RuntimeError("no framebuffer names")  # no-tr
         # depth and stencil: gl4es' renderbuffer, attached through gl4es (it tracks it)
         g.f180_glBindRenderbuffer(GL_RENDERBUFFER, self.depth)
         g.f180_glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, width, height)
@@ -685,7 +686,7 @@ class _FboPath:
         real.glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, self.color)
         status = real.glCheckFramebufferStatus(GL_FRAMEBUFFER)
         if status != GL_FRAMEBUFFER_COMPLETE:
-            raise RuntimeError("its framebuffer is not complete (0x%04X)" % status)
+            raise RuntimeError("its framebuffer is not complete (0x%04X)" % status)  # no-tr
         self.size.made(width, height)
 
     def release(self):
@@ -717,7 +718,7 @@ class _FboPath:
         if not core.FboSize.usable(width, height):
             width, height = fallback_size
         if not core.FboSize.usable(width, height):
-            raise RuntimeError("the flat screen has no size")
+            raise RuntimeError("the flat screen has no size")  # no-tr
         if self.size.needs(width, height):
             self.release()
             self._make(width, height)
@@ -744,7 +745,7 @@ class _FboPath:
         if scissor:
             real.glEnable(GL_SCISSOR_TEST)
         if error:
-            raise RuntimeError("copying the picture into Qt's framebuffer: OpenGL ES error 0x%04X" % error)
+            raise RuntimeError("copying the picture into Qt's framebuffer: OpenGL ES error 0x%04X" % error)  # no-tr
         self.frames += 1
 
     def abandon(self):
@@ -762,7 +763,7 @@ def _fbo_failed(exc):
     """The fbo fallback failed: the direct path from now on (one line), a new picture asked for."""
     fbo, STATE["fbo"] = STATE["fbo"], None
     STATE["render"] = core.RENDER_DIRECT
-    STATE["render_said"] = "direct (the fbo fallback failed: %s)" % exc
+    STATE["render_said"] = "direct (the fbo fallback failed: %s)" % exc  # no-tr
     warn("Flat mode: the fbo fallback failed (%s): drawing directly from now on" % exc)
     if fbo is not None:
         fbo.abandon()
@@ -821,7 +822,7 @@ def _paint():
                 _fbo_failed(exc)
         STATE["paints"] = STATE.get("paints", 0) + 1
     except Exception as exc:
-        _warn_once("drawing the design", exc)
+        _warn_once("drawing the design", exc)  # no-tr
 
 
 # Fission's on-top layer (drag arrows, angle discs, Create Sketch's plane squares: handle_look's
@@ -840,7 +841,7 @@ def _on_top_layer():
 
         return vr_scene._on_top_flag().on()
     except Exception as exc:
-        _warn_once("the on-top layer", exc)
+        _warn_once("the on-top layer", exc)  # no-tr
         import contextlib
 
         return contextlib.nullcontext()
@@ -927,7 +928,7 @@ def _changed(_data, _sensor):
         if screen is not None and STATE["host"] is not None:
             screen.update()
     except Exception as exc:
-        _warn_once("a change of the design", exc)
+        _warn_once("a change of the design", exc)  # no-tr
 
 
 def _watch(view):
@@ -965,9 +966,9 @@ def follow():
         _watch(view)
         STATE["handovers"] += 1
         screen.update()
-        _memory("a design in front")
+        _memory("a design in front")  # no-tr
     except Exception as exc:
-        _warn_once("following the design in front", exc)
+        _warn_once("following the design in front", exc)  # no-tr
 
 
 def _touch(main):
@@ -981,7 +982,7 @@ def _touch(main):
         if not STATE["touch"]:
             log("Flat mode: touch gestures are off (this Qt has no touch support)")
     except Exception as exc:
-        _warn_once("the touch controls", exc)
+        _warn_once("the touch controls", exc)  # no-tr
 
 
 def _memory(when):
@@ -991,7 +992,7 @@ def _memory(when):
 
         memory_note.note(when)
     except Exception as exc:
-        _warn_once("writing down memory", exc)
+        _warn_once("writing down memory", exc)  # no-tr
 
 
 def _full_screen():
@@ -1016,7 +1017,7 @@ def _full_screen():
             log("Flat mode: full screen on a %s (%d x %d device-independent pixels)"
                 % (kind, geometry.width(), geometry.height()))
     except Exception as exc:
-        _warn_once("full screen", exc)
+        _warn_once("full screen", exc)  # no-tr
 
 
 def _soon_full_screen():
@@ -1025,7 +1026,7 @@ def _soon_full_screen():
 
         QtCore.QTimer.singleShot(0, _full_screen)
     except Exception as exc:
-        _warn_once("full screen", exc)
+        _warn_once("full screen", exc)  # no-tr
 
 
 def _soon_follow(*_args):
@@ -1034,7 +1035,7 @@ def _soon_follow(*_args):
 
         QtCore.QTimer.singleShot(0, follow)
     except Exception as exc:
-        _warn_once("following a design switch", exc)
+        _warn_once("following a design switch", exc)  # no-tr
 
 
 def _guard_scenes():
@@ -1050,7 +1051,7 @@ def _tick():
         if STATE["ticks"] % 3 == 1:
             _guard_scenes()  # (a design opened since: the OpenGL guard on its scene too)
     except Exception as exc:
-        _warn_once("the watch", exc)
+        _warn_once("the watch", exc)  # no-tr
 
 
 def _start():
@@ -1082,17 +1083,17 @@ def _start():
             mdi.subWindowActivated.connect(_soon_follow)
 
     steps = [
-        ("full screen", _full_screen),
-        ("the flat screen", lambda: _make_screen(main)),
-        ("the design in front", follow),
-        ("the watch", watch),
-        ("the OpenGL guard", _guard_scenes),
-        ("the touch controls", lambda: _touch(main)),
-        ("the status screen hidden", hide_status_screen),
-        ("memory written down", lambda: _memory("window up")),
-        ("the screen's size written down", _say_size),
+        ("full screen", _full_screen),  # no-tr
+        ("the flat screen", lambda: _make_screen(main)),  # no-tr
+        ("the design in front", follow),  # no-tr
+        ("the watch", watch),  # no-tr
+        ("the OpenGL guard", _guard_scenes),  # no-tr
+        ("the touch controls", lambda: _touch(main)),  # no-tr
+        ("the status screen hidden", hide_status_screen),  # no-tr
+        ("memory written down", lambda: _memory("window up")),  # no-tr
+        ("the screen's size written down", _say_size),  # no-tr
     ]
-    STATE["start_steps"] = qcore.run_steps(steps, lambda name, exc: _warn_once("starting: %s" % name, exc))
+    STATE["start_steps"] = qcore.run_steps(steps, lambda name, exc: _warn_once("starting: %s" % name, exc))  # no-tr
 
 
 def _say_size():
@@ -1207,7 +1208,7 @@ def back_pressed(now=None):
                 main.close()
         return action
     except Exception as exc:
-        _warn_once("the Back key", exc)
+        _warn_once("the Back key", exc)  # no-tr
         return None
 
 
@@ -1220,15 +1221,15 @@ def hide_status_screen():
     import ctypes
 
     folder = os.environ.get("F180_NATIVE_LIBS", "")
-    found = "no native hook %s (the app shell has none yet)" % STATUS_SCREEN_SYMBOL
+    found = "no native hook %s (the app shell has none yet)" % STATUS_SCREEN_SYMBOL  # no-tr
     try:  # (the app shell's status screen: quest_android, through the app's _f180android module)
         from . import quest_android
 
         bridge = quest_android.window_up()
         if bridge is not None:
-            found, folder = "hidden (quest_android: %s)" % bridge, ""
+            found, folder = "hidden (quest_android: %s)" % bridge, ""  # no-tr
     except Exception as exc:
-        _warn_once("hiding the status screen", exc)
+        _warn_once("hiding the status screen", exc)  # no-tr
     if folder:
         paths = []
         try:
@@ -1246,7 +1247,7 @@ def hide_status_screen():
                 continue
             function.restype, function.argtypes = None, []
             function()
-            found = "hidden (%s in %s)" % (STATUS_SCREEN_SYMBOL, os.path.basename(path))
+            found = "hidden (%s in %s)" % (STATUS_SCREEN_SYMBOL, os.path.basename(path))  # no-tr
             break
     STATE["status_screen"] = found
     log("Flat mode: the app shell's status screen: %s" % found)
@@ -1263,9 +1264,9 @@ def _write_state():
         return
     try:
         with open(os.path.join(folder, STATE_FILE), "w", encoding="utf-8") as handle:
-            handle.write("%s: window up (%s)\n" % (STATE["display"], STATE["reason"]))
+            handle.write("%s: window up (%s)\n" % (STATE["display"], STATE["reason"]))  # no-tr
     except Exception as exc:
-        _warn_once("writing %s" % STATE_FILE, exc)
+        _warn_once("writing %s" % STATE_FILE, exc)  # no-tr
 
 
 # -- quitting -----------------------------------------------------------------------------------------

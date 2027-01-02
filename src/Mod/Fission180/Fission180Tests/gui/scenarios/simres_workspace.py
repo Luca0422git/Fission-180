@@ -28,6 +28,7 @@ import FreeCADGui as Gui
 
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import simres_steps as s
+from fission180.typed_number import counted
 from Fission180Tests.gui import widget_input as w
 
 V = App.Vector
@@ -332,7 +333,7 @@ def e_solver_check():
     nodes = int(s.summary().get("mesh", {}).get("nodes", 0))
     h.check(
         "the mesh of both bodies",
-        rows.get("Mesh", {}).get("Nodes") == "{:,}".format(nodes),
+        rows.get("Mesh", {}).get("Nodes") == counted(nodes),
         rows.get("Mesh"),
     )
     dialog.close()

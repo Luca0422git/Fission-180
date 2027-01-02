@@ -35,7 +35,17 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, change_log, design_units, edge_faces, log, os_files, shape_box, shape_print, warn
+from . import (
+    bodies,
+    change_log,
+    design_units,
+    edge_faces,
+    log,
+    os_files,
+    shape_box,
+    shape_print,
+    warn,
+)
 from . import manufacture_core as core
 from . import manufacture_curves, manufacture_leads, manufacture_limits, manufacture_pocket
 from . import manufacture_post, manufacture_regions, manufacture_side
@@ -43,6 +53,7 @@ from . import manufacture_thread as thread_mill
 from . import manufacture_ocl, manufacture_surface
 from . import manufacture_vcarve
 from . import merge_faces
+from .i18n import known_text, tfmt, tjoin, tr, trn
 
 SETUP = "CamSetup"
 OP = "CamOp"
@@ -215,8 +226,15 @@ def _still_there(value, what):
     found = picks(value)
     if any(sub.split(".")[-1].startswith("?") for _obj, sub in found):
         raise CamError(
-            "What was picked for the setup's %s is gone (the design changed): edit the setup and "
-            "pick it again." % what
+            tr(
+                "What was picked for the setup's origin is gone (the design changed): edit the setup "
+                "and pick it again."
+            )
+            if what == "origin"
+            else tr(
+                "What was picked for the setup's orientation is gone (the design changed): edit the "
+                "setup and pick it again."
+            )
         )
     return found
 
@@ -261,7 +279,7 @@ def create_setup(
     (default: every solid body); `z`, `x`, `point`: (object, element) picks for the
     orientation and the origin; `stock`: the body used as stock ("From solid")."""
     if doc is None:
-        raise CamError("Open a design first.")
+        raise CamError(tr("Open a design first."))
     opts = core.setup_options(options, design_units.length_unit(doc))
     obj = doc.addObject("App::FeaturePython", "CamSetup")
     SetupProxy(obj)
@@ -373,7 +391,7 @@ def _direction(obj, sub):
             return [curve.Axis.x, curve.Axis.y, curve.Axis.z]
         a, b = element.Vertexes[0].Point, element.Vertexes[-1].Point
         return [b.x - a.x, b.y - a.y, b.z - a.z]
-    raise CamError("Pick a face or a straight edge for the direction.")
+    raise CamError(tr("Pick a face or a straight edge for the direction."))
 
 
 def _pick_point(obj, sub):
@@ -413,7 +431,7 @@ def _model_box(models, axes):
 
     box = drawing_box.seen_along(models, axes)
     if box is None:
-        raise CamError("There is no solid body to machine: model the part first.")
+        raise CamError(tr("There is no solid body to machine: model the part first."))
     return [round(v, 6) for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)]
 
 
@@ -455,7 +473,7 @@ class Frame:
         self.options = opts
         self.bodies = models(setup)
         if not self.bodies:
-            raise CamError("There is no solid body to machine: model the part first.")
+            raise CamError(tr("There is no solid body to machine: model the part first."))
         wcs = opts["wcs"]
         z = _still_there(setup.CamZ, "orientation")
         x = _still_there(setup.CamX, "orientation")
@@ -490,8 +508,10 @@ class Frame:
             before = preceding(setup)
             if before is None:
                 raise CamError(
-                    "Stock From preceding setup: this is the first setup, there is none "
-                    "before it. Pick another stock mode, or make the first setup first."
+                    tr(
+                        "Stock From preceding setup: this is the first setup, there is none "
+                        "before it. Pick another stock mode, or make the first setup first."
+                    )
                 )
             try:
                 rest, why = rest_stock(before)
@@ -503,7 +523,7 @@ class Frame:
                     self.rest_note = why
             except RecursionError:
                 raise CamError(
-                    "Stock From preceding setup: the setups take their stock in a circle."
+                    tr("Stock From preceding setup: the setups take their stock in a circle.")
                 )
             stock_box = _box_of([self.stock_solid])
         elif stock["mode"] in core.CYLINDER_MODES:
@@ -543,9 +563,10 @@ class Frame:
                 except Exception:
                     into = 0.0
                 if into > 1e-3:
-                    self.bore_note = (
-                        "The model reaches into the tube's bore (%s mm3 of it): make the "
-                        "Inner Diameter smaller." % core.fmt(into, 1)
+                    self.bore_note = tr(
+                        "The model reaches into the tube's bore ({volume} mm3 of it): make the "
+                        "Inner Diameter smaller.",
+                        volume=core.fmt(into, 1),
                     )
                 else:
                     # touching the bore (a ring as wide inside as the tube): nothing is left
@@ -555,7 +576,7 @@ class Frame:
                     except Exception:
                         gap = None
                     if gap is not None and gap < BORE_TOUCH:
-                        self.bore_note = (
+                        self.bore_note = tr(
                             "The model touches the tube's bore: nothing is left there to "
                             "machine. Make the Inner Diameter a little smaller."
                         )
@@ -563,7 +584,7 @@ class Frame:
         elif stock["mode"] == "solid":
             solid = getattr(setup, "CamStockSolid", None)
             if solid is None or not bodies.alive(solid) or not bodies.has_solid(solid):
-                raise CamError("Stock From solid: pick the body that is the stock.")
+                raise CamError(tr("Stock From solid: pick the body that is the stock."))
             self.stock_solid = _oriented(bodies.global_shape(solid), self.rotation)
             stock_box = _box_of([self.stock_solid])
         else:
@@ -577,7 +598,7 @@ class Frame:
             point = _still_there(setup.CamPoint, "origin")
             if not point:
                 raise CamError(
-                    "Origin Selected point: click a corner, an edge or a face for the origin."
+                    tr("Origin Selected point: click a corner, an edge or a face for the origin.")
                 )
             p = self.rotation.inverted().multVec(_pick_point(*point[0]))
             origin = [p.x, p.y, p.z]
@@ -593,7 +614,7 @@ class Frame:
         self.stock_box = [stock_box[i] - origin[i % 3] for i in range(6)]
         self.warnings = core.stock_warnings(self.model_box, self.stock_box)
         if self.rest_note:
-            self.warnings.append("Stock From preceding setup: " + self.rest_note)
+            self.warnings.append(tr("Stock From preceding setup: {note}", note=self.rest_note))
         if getattr(self, "bore_note", None):
             self.warnings.append(self.bore_note)
 
@@ -653,12 +674,18 @@ def rest_stock(setup):
     no operation, or a toolpath is missing or out of date."""
     chosen = postable(setup)
     if not chosen:
-        return None, "%s has no operation yet, so its whole stock is used." % setup.Label
+        return None, tr(
+            "{setup} has no operation yet, so its whole stock is used.", setup=setup.Label
+        )
     stale = [o.Label for o in chosen if state(o, setup) != "valid"]
     if stale:
         return None, (
-            "%s's toolpaths are not all up to date (%s), so its whole stock is used: "
-            "generate them to start from what they leave." % (setup.Label, ", ".join(stale))
+            tr(
+                "{setup}'s toolpaths are not all up to date ({operations}), so its whole stock is used: "
+                "generate them to start from what they leave.",
+                setup=setup.Label,
+                operations=", ".join(stale),
+            )
         )
     key = (setup.Document.Name, rest_key(setup))
     found = _REST.get(key)
@@ -672,7 +699,9 @@ def rest_stock(setup):
     play.finish()
     boxes = manufacture_sim.rest_boxes(play.stock)
     if not boxes:
-        return None, "%s cuts its whole stock away, so its whole stock is used." % setup.Label
+        return None, tr(
+            "{setup} cuts its whole stock away, so its whole stock is used.", setup=setup.Label
+        )
     solids = [
         Part.makeBox(b[3] - b[0], b[4] - b[1], b[5] - b[2], V(b[0], b[1], b[2])) for b in boxes
     ]
@@ -786,7 +815,7 @@ def available(kind):
         return False, core.NOT_BUILT[kind][2]
     info = core.OPERATIONS.get(kind)
     if info is None:
-        return False, "Unknown operation."
+        return False, tr("Unknown operation.")
     if info.get("ocl") and not engine_info().get("ocl"):
         return False, core.OCL_MISSING
     return True, ""
@@ -797,8 +826,11 @@ def add_operation(setup, kind, refs=None, options=None, label=None):
     ok, why = available(kind)
     if not ok:
         raise CamError(
-            "%s is not available. %s"
-            % (core.op_title(kind) if kind in core.OPERATIONS else kind, why)
+            tr(
+                "{operation} is not available. {reason}",
+                operation=core.op_title(kind) if kind in core.OPERATIONS else kind,
+                reason=why,
+            )
         )
     doc = setup.Document
     opts = core.op_options(kind, options, design_units.length_unit(doc))
@@ -1042,7 +1074,7 @@ def resolve(op, fr=None):
     "counts": {"faces", "edges", "holes"}, "holes": [...], "warnings": [...]}."""
     setup = setup_of(op)
     if setup is None:
-        raise CamError("The operation has no setup any more.")
+        raise CamError(tr("The operation has no setup any more."))
     fr = fr or frame(setup)
     data = op_data(op)
     kind = data["kind"]
@@ -1074,8 +1106,11 @@ def resolve(op, fr=None):
     }
     if lost:
         out["warnings"].append(
-            "%d of the picks %s gone (the design changed): pick again on the Geometry tab."
-            % (lost, "is" if lost == 1 else "are")
+            trn(
+                "{n} of the picks is gone (the design changed): pick again on the Geometry tab.",
+                "{n} of the picks are gone (the design changed): pick again on the Geometry tab.",
+                lost,
+            )
         )
     if kind in core.BOUNDARY_KINDS:
         return _bounded(kind, options, fr, chosen, curves, out)
@@ -1083,8 +1118,15 @@ def resolve(op, fr=None):
     if curves:
         if not info.get("curves"):
             raise CamError(
-                "%s does not take sketch curves: pick %s of the part."
-                % (info["title"], " or ".join(info["geometry"]) or "nothing")
+                tr(
+                    "{operation} does not take sketch curves: pick holes of the part.",
+                    operation=info["title"],
+                )
+                if "holes" in info["geometry"]
+                else tr(
+                    "{operation} does not take sketch curves: pick faces of the part.",
+                    operation=info["title"],
+                )
             )
         drawn, gone = manufacture_curves.parts_of(
             kind, curves, fr.placement, info["title"], _sideways(kind, options)
@@ -1093,8 +1135,13 @@ def resolve(op, fr=None):
         if gone:
             out["lost"] += gone
             out["warnings"].append(
-                "%d of the picked sketch curves %s gone (the sketch changed): pick again on the "
-                "Geometry tab." % (gone, "is" if gone == 1 else "are")
+                trn(
+                    "{n} of the picked sketch curves is gone (the sketch changed): pick again on the "
+                    "Geometry tab.",
+                    "{n} of the picked sketch curves are gone (the sketch changed): pick again on the "
+                    "Geometry tab.",
+                    gone,
+                )
             )
     out["counts"]["faces"] = sum(1 for _i, s, _e in chosen if s.startswith("Face"))
     out["counts"]["edges"] = sum(1 for _i, s, _e in chosen if s.startswith("Edge")) + len(drawn)
@@ -1122,9 +1169,12 @@ def resolve(op, fr=None):
                 z = _horizontal(element)
                 if z is None and kind != "pocket3d":
                     raise CamError(
-                        "%s is not a flat face at right angles to the tool: pick the pocket's "
-                        "floor "
-                        "or its top edge." % sub
+                        tr(
+                            "{face} is not a flat face at right angles to the tool: pick the pocket's "
+                            "floor "
+                            "or its top edge.",
+                            face=sub,
+                        )
                     )
                 bottom = round(z if z is not None else element.BoundBox.ZMin, 6)
             else:
@@ -1148,12 +1198,13 @@ def resolve(op, fr=None):
                 wires, left = _loops(items)
                 if left:
                     raise CamError(
-                        "%s no closed loop: click the pocket's floor, or one edge of its outline "
-                        "(the click takes the whole loop)."
-                        % (
-                            "%s is" % left[0]
-                            if len(left) == 1
-                            else "%s are" % " and ".join(left[:3])
+                        trn(
+                            "{edges} is no closed loop: click the pocket's floor, or one edge of its "
+                            "outline (the click takes the whole loop).",
+                            "{edges} are no closed loop: click the pocket's floor, or one edge of its "
+                            "outline (the click takes the whole loop).",
+                            len(left),
+                            edges=core.and_list(left[:3]),
                         )
                     )
                 for wire in wires:
@@ -1226,8 +1277,13 @@ def _bounded(kind, options, fr, chosen, curves, out):
         if gone:
             out["lost"] += gone
             out["warnings"].append(
-                "%d of the picked sketch curves %s gone (the sketch changed): pick again on the "
-                "Geometry tab." % (gone, "is" if gone == 1 else "are")
+                trn(
+                    "{n} of the picked sketch curves is gone (the sketch changed): pick again on the "
+                    "Geometry tab.",
+                    "{n} of the picked sketch curves are gone (the sketch changed): pick again on the "
+                    "Geometry tab.",
+                    gone,
+                )
             )
         if not chosen and not drawn:
             return out
@@ -1248,8 +1304,10 @@ def _bounded(kind, options, fr, chosen, curves, out):
         part["areas"] = manufacture_regions.moved_out(area, by)
         if not part["areas"]:
             raise CamError(
-                "The Machining Boundary has no room for this tool: make it bigger, or set the Tool "
-                "Containment to Tool Center On It."
+                tr(
+                    "The Machining Boundary has no room for this tool: make it bigger, or set the Tool "
+                    "Containment to Tool Center On It."
+                )
             )
     return out
 
@@ -1267,8 +1325,12 @@ def _rest_and_islands(fr, options, out):
     before, now = float(options["geometry"].get("rest_diameter") or 0.0), _diameter(options)
     if rest and before <= now:
         raise CamError(
-            "Rest Machining is for a smaller tool than the one before: that was %s mm and this "
-            "one is %s mm (Geometry tab)." % (core.fmt(before), core.fmt(now))
+            tr(
+                "Rest Machining is for a smaller tool than the one before: that was {before} mm and this "
+                "one is {now} mm (Geometry tab).",
+                before=core.fmt(before),
+                now=core.fmt(now),
+            )
         )
     parts = []
     for part in out["parts"]:
@@ -1288,13 +1350,16 @@ def _rest_and_islands(fr, options, out):
         parts.append(part)
     if rest and out["parts"] and not parts:
         raise CamError(
-            "A %s mm tool leaves nothing there that this tool could take: there is no rest to "
-            "machine." % core.fmt(before)
+            tr(
+                "A {before} mm tool leaves nothing there that this tool could take: there is no rest to "
+                "machine.",
+                before=core.fmt(before),
+            )
         )
     out["parts"] = parts
 
 
-OPEN_CARVE = (
+OPEN_CARVE = tr(
     "V-Carve needs closed outlines, and the picked curves close none: close them in the "
     "sketch, or untick V-Carve (Passes tab) to follow the lines as they are."
 )
@@ -1307,7 +1372,10 @@ def _carved(chosen):
     for _index, sub, element in chosen:
         if element.BoundBox.ZLength > 1e-4:
             raise CamError(
-                "%s is not level (at right angles to the tool): V-Carve needs a flat area." % sub
+                tr(
+                    "{pick} is not level (at right angles to the tool): V-Carve needs a flat area.",
+                    pick=sub,
+                )
             )
         z = round(element.BoundBox.ZMin, 4)
         if sub.startswith("Face"):
@@ -1362,13 +1430,19 @@ def _check_chamfer_edges(fr, chosen):
         else:
             continue
         if any(_inside_corner(shape, e) for e in edges):
-            bad.append(("the edges of %s" if sub.startswith("Face") else "%s") % sub)
+            bad.append(tr("the edges of {face}", face=sub) if sub.startswith("Face") else sub)
     if bad:
         raise CamError(
-            "2D Chamfer cannot follow %s: %s an inside corner (where a floor meets a wall), "
-            "and a chamfer mill there would cut into the wall. Pick the top edge of the pocket "
-            "or the outside edge you want chamfered."
-            % (" and ".join(bad), "that is" if len(bad) == 1 else "those are")
+            trn(
+                "2D Chamfer cannot follow {edges}: that is an inside corner (where a floor meets a "
+                "wall), and a chamfer mill there would cut into the wall. Pick the top edge of the "
+                "pocket or the outside edge you want chamfered.",
+                "2D Chamfer cannot follow {edges}: those are an inside corner (where a floor meets a "
+                "wall), and a chamfer mill there would cut into the wall. Pick the top edge of the "
+                "pocket or the outside edge you want chamfered.",
+                len(bad),
+                edges=core.and_list(bad),
+            )
         )
 
 
@@ -1477,8 +1551,11 @@ def _contour_parts(fr, chosen, diameter=6.0):
             z = _horizontal(element)
             if z is None:
                 raise CamError(
-                    "%s is not a flat face at right angles to the tool: for a contour pick a flat "
-                    "face or the edges to follow." % sub
+                    tr(
+                        "{face} is not a flat face at right angles to the tool: for a contour pick a flat "
+                        "face or the edges to follow.",
+                        face=sub,
+                    )
                 )
             half = _half_open(fr, element.OuterWire, z, diameter)
             if half is not None:
@@ -1569,9 +1646,12 @@ def _check_boss_open(fr, boss, sub):
     for dx, dy in ((r, 0.0), (-r, 0.0), (0.0, r), (0.0, -r)):
         if fr.shapes[boss["model"]].isInside(V(x + dx, y + dy, boss["top"] + 0.05), 1e-7, False):
             raise CamError(
-                "The part is wider just above the %s mm boss (%s): the tool cannot reach it from "
-                "this side. Machine it in a setup from the other side (Setup > Flip Z)."
-                % (core.fmt(boss["diameter"]), sub)
+                tr(
+                    "The part is wider just above the {diameter} mm boss ({face}): the tool cannot reach it from "
+                    "this side. Machine it in a setup from the other side (Setup > Flip Z).",
+                    diameter=core.fmt(boss["diameter"]),
+                    face=sub,
+                )
             )
 
 
@@ -1581,9 +1661,13 @@ def _check_hole_open(fr, hole, sub):
     the part to reach it)."""
     if not _hole_open(fr, hole):
         raise CamError(
-            "The %s mm hole (%s) opens on the other side of the part: from this setup's side "
-            "the tool would go through the part to reach it. Machine it in a setup from that "
-            "side (Setup > Flip Z)." % (core.fmt(hole["diameter"]), sub)
+            tr(
+                "The {diameter} mm hole ({face}) opens on the other side of the part: from this setup's side "
+                "the tool would go through the part to reach it. Machine it in a setup from that "
+                "side (Setup > Flip Z).",
+                diameter=core.fmt(hole["diameter"]),
+                face=sub,
+            )
         )
 
 
@@ -1601,9 +1685,13 @@ def _faces_up(kind, chosen):
             continue
         if up < 0:
             raise CamError(
-                "%s faces away from the tool (it is seen from below in this setup): %s cannot "
-                "reach it from this side. Pick a floor that faces up, or machine it in a setup "
-                "from the other side (Setup > Flip Z)." % (sub, core.op_title(kind))
+                tr(
+                    "{face} faces away from the tool (it is seen from below in this setup): {operation} cannot "
+                    "reach it from this side. Pick a floor that faces up, or machine it in a setup "
+                    "from the other side (Setup > Flip Z).",
+                    face=sub,
+                    operation=core.op_title(kind),
+                )
             )
 
 
@@ -1655,8 +1743,11 @@ def _resolve_holes(kind, options, fr, chosen):
     }
     if strangers:
         out["warnings"].append(
-            "%d of the picks %s no round hole along the tool axis and %s left out."
-            % (strangers, "is" if strangers == 1 else "are", "is" if strangers == 1 else "are")
+            trn(
+                "{n} of the picks is no round hole along the tool axis and is left out.",
+                "{n} of the picks are no round hole along the tool axis and are left out.",
+                strangers,
+            )
         )
     groups = {}
     for hole in picked:
@@ -1733,14 +1824,16 @@ def plan(op, fr=None):
         # (before: "Nothing is selected: click a face" when the person had picked and a design
         # change took the picks away)
         raise CamError(
-            "What was picked for this operation is gone (the design changed): pick again on "
-            "the Geometry tab."
+            tr(
+                "What was picked for this operation is gone (the design changed): pick again on "
+                "the Geometry tab."
+            )
         )
     problems = core.op_problems(kind, options, resolved["counts"])
     if problems:
-        raise CamError(" ".join(problems))
+        raise CamError(tjoin(" ", problems))
     if core.op_info(kind)["needs"] and not resolved["parts"]:
-        raise CamError(" ".join(resolved["warnings"]) or "Nothing usable is selected.")
+        raise CamError(tjoin(" ", resolved["warnings"]) or tr("Nothing usable is selected."))
     heights = core.resolve_heights(options["heights"], height_refs(fr, resolved))
     tool = options["tool"]
     warnings = list(resolved["warnings"])
@@ -1752,8 +1845,11 @@ def plan(op, fr=None):
         for part in resolved["parts"]:
             if tool["diameter"] >= part["diameter"] - 1e-6:
                 raise CamError(
-                    "The tool (%s mm) does not fit into the %s mm hole: pick a smaller tool."
-                    % (core.fmt(tool["diameter"]), core.fmt(part["diameter"]))
+                    tr(
+                        "The tool ({tool} mm) does not fit into the {hole} mm hole: pick a smaller tool.",
+                        tool=core.fmt(tool["diameter"]),
+                        hole=core.fmt(part["diameter"]),
+                    )
                 )
     notes = []
     if kind == "thread":
@@ -1771,13 +1867,13 @@ def plan(op, fr=None):
         start = core.drill_start(heights, fr.stock_box)
         if not inside and start > heights["feed"] + 1e-6:
             warnings.append(
-                "The Feed Height (%s mm) is inside the stock (its top is at %s mm): each hole "
-                "is drilled from %s mm, so the drill does not go down into material at rapid "
-                "speed. Face the stock first and lower the Feed Height to drill faster."
-                % (
-                    core.fmt(heights["feed"]),
-                    core.fmt(fr.stock_box[5]),
-                    core.fmt(start),
+                tr(
+                    "The Feed Height ({height} mm) is inside the stock (its top is at {top} mm): each hole "
+                    "is drilled from {start} mm, so the drill does not go down into material at rapid "
+                    "speed. Face the stock first and lower the Feed Height to drill faster.",
+                    height=core.fmt(heights["feed"]),
+                    top=core.fmt(fr.stock_box[5]),
+                    start=core.fmt(start),
                 )
             )
         hs = options["heights"]
@@ -1795,21 +1891,28 @@ def plan(op, fr=None):
             deepest = max(deepest, top - bottom)
         if options["passes"].get("tip_through"):
             deepest += float(options["passes"].get("break_through") or 0.0)
-        word = {"tap": "tap"}.get(tool["type"], "drill")
         if tool["type"] == "spot" and deepest > tool["flute_length"] + 1e-6:
             warnings.append(
-                "A spot drill only marks where a hole begins: pick a drill for a hole %s mm deep "
-                "(Tool tab), or raise the Bottom Height." % core.fmt(deepest)
+                tr(
+                    "A spot drill only marks where a hole begins: pick a drill for a hole {depth} mm deep "
+                    "(Tool tab), or raise the Bottom Height.",
+                    depth=core.fmt(deepest),
+                )
             )
         elif deepest > tool["flute_length"] + 1e-6:
             warnings.append(
-                "The %s goes %s mm deep into material but its flutes are %s mm long: chips "
-                "cannot get out and its shank rubs the hole. Pick a longer %s."
-                % (
-                    word,
-                    core.fmt(deepest),
-                    core.fmt(tool["flute_length"]),
-                    word,
+                tr(
+                    "The tap goes {depth} mm deep into material but its flutes are {length} mm long: "
+                    "chips cannot get out and its shank rubs the hole. Pick a longer tap.",
+                    depth=core.fmt(deepest),
+                    length=core.fmt(tool["flute_length"]),
+                )
+                if tool["type"] == "tap"
+                else tr(
+                    "The drill goes {depth} mm deep into material but its flutes are {length} mm long: "
+                    "chips cannot get out and its shank rubs the hole. Pick a longer drill.",
+                    depth=core.fmt(deepest),
+                    length=core.fmt(tool["flute_length"]),
                 )
             )
     # (Face in steps: nothing stands beside the tool above the step)
@@ -1818,13 +1921,19 @@ def plan(op, fr=None):
         depth = min(depth, core.stepdown(options))
     if kind not in ("drill", "chamfer2d", "thread") and depth > tool["flute_length"] + 1e-6:
         warnings.append(
-            "The cut is %s mm deep but the tool's flutes are %s mm long."
-            % (core.fmt(depth), core.fmt(tool["flute_length"]))
+            tr(
+                "The cut is {depth} mm deep but the tool's flutes are {length} mm long.",
+                depth=core.fmt(depth),
+                length=core.fmt(tool["flute_length"]),
+            )
         )
     if heights["bottom"] < fr.stock_box[2] - 1e-6 and kind != "drill":
         warnings.append(
-            "The Bottom Height is %s mm below the stock: the tool would cut into what the stock "
-            "lies on." % core.fmt(fr.stock_box[2] - heights["bottom"])
+            tr(
+                "The Bottom Height is {depth} mm below the stock: the tool would cut into what the stock "
+                "lies on.",
+                depth=core.fmt(fr.stock_box[2] - heights["bottom"]),
+            )
         )
     env = {
         "heights": heights,
@@ -1841,7 +1950,7 @@ def plan(op, fr=None):
     if kind == "contour2d" and entries:
         inverse = fr.placement.inverse()  # (clicked on the model: design -> setup coordinates)
         env["entry_points"] = [list(inverse.multVec(V(*p)))[:2] for p in entries]
-        _check_tab_points(fr, resolved["parts"], env["entry_points"], what="Entry position")
+        _check_tab_points(fr, resolved["parts"], env["entry_points"], entry=True)
     if options["geometry"]["center"]:
         middle = fr.placement.inverse().multVec(V(*options["geometry"]["center"][0]))
         env["center"] = [middle.x, middle.y]
@@ -1890,8 +1999,10 @@ def _beside_curves(parts):
         part["gcode"] = manufacture_side.path(dict(spec, levels=levels))
         if not part["gcode"]:
             raise CamError(
-                "The tool does not fit beside a picked curve on this side: use the other side or a "
-                "smaller tool."
+                tr(
+                    "The tool does not fit beside a picked curve on this side: use the other side or a "
+                    "smaller tool."
+                )
             )
     return parts
 
@@ -1917,19 +2028,28 @@ def _check_thread(op, setup, options, heights, parts, warnings):
         top, bottom = _thread_span(options, heights, part)
         said = thread_mill.problems(found, options["tool"], part["diameter"], top - bottom)
         if said:
-            raise CamError(" ".join(said))
+            raise CamError(tjoin(" ", said))
         starts = thread_mill.starts(options["passes"])
-        note = "%s: pitch %s mm, %s hand, %s mm deep, %s mm long." % (
-            (
-                ("%d threads side by side, %s" % (starts, found["label"] or "custom"))
-                if starts > 1
-                else found["label"] or "Custom thread"
-            ),
-            core.fmt(found["pitch"]),
-            "left" if found["left"] else "right",
-            core.fmt(found["depth"]),
-            core.fmt(top - bottom),
-        )
+        name = found["label"]
+        if starts > 1 and name:
+            name = trn("{n} thread side by side, {thread}", "{n} threads side by side, {thread}", starts, thread=name)
+        elif starts > 1:
+            name = trn("{n} thread side by side, custom", "{n} threads side by side, custom", starts)
+        sizes = {
+            "thread": name or tr("Custom thread"),
+            "pitch": core.fmt(found["pitch"]),
+            "depth": core.fmt(found["depth"]),
+            "length": core.fmt(top - bottom),
+        }
+        if found["left"]:
+            note = tr(
+                "{thread}: pitch {pitch} mm, left hand, {depth} mm deep, {length} mm long.", **sizes
+            )
+        else:
+            note = tr(
+                "{thread}: pitch {pitch} mm, right hand, {depth} mm deep, {length} mm long.",
+                **sizes,
+            )
         if note not in notes:
             notes.append(note)
     order = operations(setup)
@@ -1937,8 +2057,10 @@ def _check_thread(op, setup, options, heights, parts, warnings):
     raw = setup_options(setup)["stock"]["mode"] not in ("solid", "preceding")
     if raw and op in order and order.index(op) == 0:
         warnings.append(
-            "A thread mill cuts only the thread: make the hole (Drill, Bore), or clear round "
-            "the boss, with an operation before this one."
+            tr(
+                "A thread mill cuts only the thread: make the hole (Drill, Bore), or clear round "
+                "the boss, with an operation before this one."
+            )
         )
     return notes
 
@@ -1960,18 +2082,22 @@ def _check_contour_sides(options, heights, parts):
             bottom = float(part["bottom"]) + float(hs["bottom"]["offset"])
         if part.get("bottom") is not None and bottom > float(part["bottom"]) - 0.01:
             raise CamError(
-                "The picked edges are not a whole loop, and FreeCAD's 2D Contour follows an "
-                "open edge only down from it: set the Bottom Height lower than the edge (Heights "
-                "tab: Selected contour(s) with an offset of, say, -2 mm), or pick the whole loop "
-                "(one click on an edge takes its loop)."
+                tr(
+                    "The picked edges are not a whole loop, and FreeCAD's 2D Contour follows an "
+                    "open edge only down from it: set the Bottom Height lower than the edge (Heights "
+                    "tab: Selected contour(s) with an offset of, say, -2 mm), or pick the whole loop "
+                    "(one click on an edge takes its loop)."
+                )
             )
     if options["geometry"].get("flip_side") and any(
         p.get("closed") and not p.get("curves") for p in parts  # (a sketch's: either side is fine)
     ):
         raise CamError(
-            "Machine the Other Side puts the tool on the part's side of the picked loop: it would "
-            "cut into the part. Fission 180 already keeps the tool on the waste side (outside an "
-            "outline, inside a hole or pocket): untick Machine the Other Side."
+            tr(
+                "Machine the Other Side puts the tool on the part's side of the picked loop: it would "
+                "cut into the part. Fission 180 already keeps the tool on the waste side (outside an "
+                "outline, inside a hole or pocket): untick Machine the Other Side."
+            )
         )
 
 
@@ -1992,9 +2118,12 @@ def _check_drill_fits(tool, options, heights, parts):
             continue
         if tool["type"] != "spot":
             raise CamError(
-                "The drill (%s mm) is wider than the %s mm hole: it would make the hole %s mm "
-                "wide. Pick a drill of %s mm or less."
-                % (core.fmt(d), core.fmt(hole), core.fmt(d), core.fmt(hole))
+                tr(
+                    "The drill ({drill} mm) is wider than the {hole} mm hole: it would make the hole {drill} mm "
+                    "wide. Pick a drill of {hole} mm or less.",
+                    drill=core.fmt(d),
+                    hole=core.fmt(hole),
+                )
             )
         top, bottom = heights["top"], heights["bottom"]
         if part.get("top") is not None and hs["top"]["from"] == "hole_top":
@@ -2005,17 +2134,16 @@ def _check_drill_fits(tool, options, heights, parts):
         point = (d / 2.0) / math.tan(half)  # (the length of its point)
         if top - bottom > point + 1e-3:
             raise CamError(
-                "The spot drill (%s mm) is wider than the %s mm hole and goes %s mm into it: "
-                "past its %s mm point it cuts the hole %s mm wide. A spot drill only marks "
-                "where the hole starts: set the Bottom Height from the Hole top, about %s mm "
-                "down (Heights tab), or pick a narrower spot drill."
-                % (
-                    core.fmt(d),
-                    core.fmt(hole),
-                    core.fmt(top - bottom),
-                    core.fmt(point),
-                    core.fmt(d),
-                    core.fmt(min(point, (hole / 2.0) / math.tan(half) + 0.5), 1),
+                tr(
+                    "The spot drill ({drill} mm) is wider than the {hole} mm hole and goes {depth} mm into it: "
+                    "past its {point} mm point it cuts the hole {drill} mm wide. A spot drill only marks "
+                    "where the hole starts: set the Bottom Height from the Hole top, about {down} mm "
+                    "down (Heights tab), or pick a narrower spot drill.",
+                    drill=core.fmt(d),
+                    hole=core.fmt(hole),
+                    depth=core.fmt(top - bottom),
+                    point=core.fmt(point),
+                    down=core.fmt(min(point, (hole / 2.0) / math.tan(half) + 0.5), 1),
                 )
             )
 
@@ -2050,7 +2178,7 @@ def _reach_from_axis(shapes, model_box, axis, mid, guess):
         return 0.0
 
 
-def _check_tab_points(fr, parts, points, reach=1.0, what="Tab position"):
+def _check_tab_points(fr, parts, points, reach=1.0, entry=False):
     """Tabs "At points" (and Entry positions): every point must lie on a picked contour,
     seen from above (within `reach` mm), or CamError naming the one that does not and how
     far off it is."""
@@ -2076,9 +2204,21 @@ def _check_tab_points(fr, parts, points, reach=1.0, what="Tab position"):
         )
         if away > reach:
             raise CamError(
-                "%s %d is not on the picked contour (it is %s mm away): click on the "
-                "contour's edge, or take the positions away with the X of %ss."
-                % (what, number, core.fmt(away, 1), what.title())
+                tr(
+                    "Entry position {number} is not on the picked contour (it is {distance} mm away): "
+                    "click on the contour's edge, or take the positions away with the X of Entry "
+                    "Positions.",
+                    number=number,
+                    distance=core.fmt(away, 1),
+                )
+                if entry
+                else tr(
+                    "Tab position {number} is not on the picked contour (it is {distance} mm away): "
+                    "click on the contour's edge, or take the positions away with the X of Tab "
+                    "Positions.",
+                    number=number,
+                    distance=core.fmt(away, 1),
+                )
             )
 
 
@@ -2240,7 +2380,7 @@ def shape_mark(setup):
             before = preceding(setup)
             said.append(shape_mark(before) if before is not None else "none")
     except Exception as exc:
-        said.append("error: %s" % exc)
+        said.append("error: %s" % exc)  # no-tr (only for the digest)
     mark = core.digest(said)
     if epoch is not None:
         _MARKS[key] = (doc_epoch.value(), mark)
@@ -2517,7 +2657,7 @@ class Run:
         self.post_spec = post
         self.posted = None
         self.state = "running"
-        self.message = "Preparing"
+        self.message = tr("Preparing")
         self.errors = {}
         self.started = time.time()
         self.folder = tempfile.mkdtemp(prefix="fission180_cam_")
@@ -2605,19 +2745,21 @@ class Run:
             return self
         except Exception as exc:
             warn("manufacture: preparing the job failed: %s" % exc)
-            self._fail("The setup could not be prepared: %s" % exc)
+            self._fail(tr("The setup could not be prepared: {error}", error=exc))
             return self
         if not job["operations"] and not job["post"]:
             self._finish({"ok": True, "operations": {}})
             return self
-        self.message = "Generating"
+        self.message = tr("Generating")
         command = _freecad_cmd() if self.background else None
         if not self.background or (command is None and _app_libraries()):
             return self._run_here()
         if command is None:
             self._fail(
-                "Fission 180 could not find its command-line program (FreeCADCmd), which makes the "
-                "toolpaths. Reinstall Fission 180."
+                tr(
+                    "Fission 180 could not find its command-line program (FreeCADCmd), which makes the "
+                    "toolpaths. Reinstall Fission 180."
+                )
             )
             return self
         env = dict(os.environ)
@@ -2638,7 +2780,7 @@ class Run:
         except Exception as exc:
             if _app_libraries():
                 return self._app_cmd_failed(exc)
-            self._fail("The toolpath engine could not start: %s" % exc)
+            self._fail(tr("The toolpath engine could not start: {error}", error=exc))
         return self
 
     def _run_here(self):
@@ -2672,8 +2814,10 @@ class Run:
             if time.time() - self.started > ENGINE_TIMEOUT_S:
                 self.cancel()
                 self._fail(
-                    "The toolpath engine did not finish in %d minutes and was stopped."
-                    % (ENGINE_TIMEOUT_S / 60)
+                    tr(
+                        "The toolpath engine did not finish in {minutes} minutes and was stopped.",
+                        minutes=int(ENGINE_TIMEOUT_S / 60),
+                    )
                 )
             return self.state
         self._process = None
@@ -2687,19 +2831,21 @@ class Run:
             except Exception:
                 pass
             if _app_libraries() and not os.path.isfile(os.path.join(self.folder, "progress.txt")):
-                self._app_cmd_failed("code %s: %s" % (code, tail))  # (it never got to the first operation)
+                self._app_cmd_failed("code %s: %s" % (code, tail))  # (it never got to the first operation)  # no-tr
                 return self.state
             log("manufacture engine ended without a result (code %s): %s" % (code, tail))
             self._fail(
-                "FreeCAD's toolpath engine stopped without a result (it may have crashed on this "
-                "shape)."
+                tr(
+                    "FreeCAD's toolpath engine stopped without a result (it may have crashed on this "
+                    "shape)."
+                )
             )
             return self.state
         try:
             with open(path, "r", encoding="utf-8") as handle:
                 data = json.load(handle)
         except Exception as exc:
-            self._fail("The engine's result could not be read: %s" % exc)
+            self._fail(tr("The engine's result could not be read: {error}", error=exc))
             return self.state
         self._finish(data)
         return self.state
@@ -2726,7 +2872,7 @@ class Run:
             self._process = None
         if self.state == "running":
             self.state = "cancelled"
-            self.message = "Cancelled"
+            self.message = tr("Cancelled")
             self._cleanup()
 
     def _fail(self, text):
@@ -2747,8 +2893,10 @@ class Run:
             if not data.get("ok"):
                 log("manufacture engine: %s %s" % (data.get("error"), data.get("trace", "")))
                 self._fail(
-                    "FreeCAD's toolpath engine failed: %s"
-                    % (data.get("error") or "no reason given")
+                    tr(
+                        "FreeCAD's toolpath engine failed: {reason}",
+                        reason=known_text(data.get("error")) or tr("no reason given"),
+                    )
                 )
                 return
             if data.get("info"):
@@ -2774,7 +2922,7 @@ class Run:
                     if data_now["options"]["geometry"].get(
                         "boundary"
                     ) != "none" and "no toolpath" in (found.get("error") or ""):
-                        text = (
+                        text = tr(
                             "No room for this tool inside the Machining Boundary: make the boundary "
                             "bigger (Additional Offset), let the tool stand outside it, or take a "
                             "smaller tool."
@@ -2794,7 +2942,10 @@ class Run:
                 except (manufacture_leads.LeadError, CamError) as exc:
                     text = str(exc)
                     if isinstance(exc, manufacture_leads.LeadError):
-                        text = "The toolpath could not be made: %s." % text.rstrip(".")
+                        text = (
+                            tr("The toolpath could not be made: {reason}", reason=text.rstrip("."))
+                            + "."
+                        )
                     self.errors[name] = text
                     log("manufacture: %s has no toolpath: %s" % (op.Label, exc))
                     _store(op, self._keys[name], "", text, planned["warnings"], None)
@@ -2829,7 +2980,7 @@ class Run:
                 self.posted = data["post"]
             _forget(self.doc)
             self.state = "done"
-            self.message = "Done"
+            self.message = tr("Done")
         finally:
             if self.state != "running":
                 self._cleanup()
@@ -2884,8 +3035,10 @@ def _limited(op, setup, fr, text, spec):
             chosen = _before(op, setup)
             if not chosen:
                 raise CamError(
-                    "Rest Machining From Operations Before: there is no operation before this one. "
-                    "Pick From Tool (Geometry tab), or move it down in the browser."
+                    tr(
+                        "Rest Machining From Operations Before: there is no operation before this one. "
+                        "Pick From Tool (Geometry tab), or move it down in the browser."
+                    )
                 )
             play = playback(setup, chosen, REST_CELLS)
             play.finish()
@@ -2898,13 +3051,15 @@ def _limited(op, setup, fr, text, spec):
     text, was, cut = manufacture_limits.kept(text, spec, boundary, rest, surface)
     if not text:
         raise CamError(
-            "Nothing is left there that this tool could take: there is no rest to machine."
+            tr("Nothing is left there that this tool could take: there is no rest to machine.")
             if rest is not None and not (boundary is not None and rest.any)
             else (
-                "No cut of this operation lies inside its Machining Boundary: make it bigger, or "
-                "look at the Bottom Height."
+                tr(
+                    "No cut of this operation lies inside its Machining Boundary: make it bigger, or "
+                    "look at the Bottom Height."
+                )
                 if spec["loops"]
-                else "Nothing of the part lies below the Top Height: raise it (Heights tab)."
+                else tr("Nothing of the part lies below the Top Height: raise it (Heights tab).")
             )
         )
     if cut < was - 0.5:
@@ -2998,19 +3153,27 @@ def _with_feeds(found, planned_parts, limited=None):
 # what the engine found out about a toolpath while it made it
 ENGINE_NOTES = {
     "wide": (
-        "Some strokes are wider than this tool cuts at the Bottom Height: their sides are "
-        "carved and the middle is left standing. Clear it with a 2D Pocket, lower the Bottom "
-        "Height or take a bigger chamfer mill."
+        tr(
+            "Some strokes are wider than this tool cuts at the Bottom Height: their sides are "
+            "carved and the middle is left standing. Clear it with a 2D Pocket, lower the Bottom "
+            "Height or take a bigger chamfer mill."
+        )
     ),
 }
 
 
-def _engine_sentence(found, lead="The toolpath could not be made"):
+def _engine_sentence(found, post=None):
     reason = str(found.get("error") or "").strip()
     extra = [m for m in (found.get("messages") or []) if m and m not in reason]
-    text = "%s: %s" % (lead, reason)
+    reason = known_text(reason)
+    if post:
+        text = tr(
+            "The {post} post processor failed: {reason}", post=core.post_title(post), reason=reason
+        )
+    else:
+        text = tr("The toolpath could not be made: {reason}", reason=reason)
     if extra:
-        text += " (FreeCAD says: %s)" % "; ".join(extra[:3])
+        text = tjoin(" ", [text, tr("(FreeCAD says: {messages})", messages="; ".join(extra[:3]))])
     return text.rstrip(".") + "."
 
 
@@ -3113,12 +3276,14 @@ def _header(label, post, program, comment, tools=()):
     if post in ("heidenhain", "opensbp"):
         return ""
     mark = "; %s" if post in manufacture_post.SEMICOLON else "(%s)"
+    # no-tr: begin (a program for the machine: English)
     lines = ["Program %s" % program]
     if comment:
         lines.append(comment)
     lines.append("Setup %s - check before running" % label)
     lines += manufacture_post.tool_lines(tools)
     lines.append("Made by Fission 180 with FreeCAD's %s post" % post)
+    # no-tr: end
     return "\n".join(mark % _comment_text(line) for line in lines) + "\n"
 
 
@@ -3141,7 +3306,10 @@ def post_process(
     chosen = postable(setup, ops)
     if not chosen:
         raise CamError(
-            "There is no operation to post: add one to %s first (or unsuppress them)." % setup.Label
+            tr(
+                "There is no operation to post: add one to {setup} first (or unsuppress them).",
+                setup=setup.Label,
+            )
         )
     return post_groups(
         [(setup, chosen)],
@@ -3164,7 +3332,7 @@ def turn_stop(label, tool, speed):
     turn = "M4" if left else "M3"
     return [
         "M5",
-        "(Stop: set up the part for %s, then Cycle Start)" % _comment_text(label),
+        "(Stop: set up the part for %s, then Cycle Start)" % _comment_text(label),  # no-tr
         "M0",
         "%s S%d" % (turn, round(float(speed))),
     ]
@@ -3203,7 +3371,10 @@ def _split_files(groups, path, give):
     for key in ("problems", "notes"):
         check[key] = []
         for (number, _part), one in zip(parts, checks):
-            said = ["T%d: %s" % (number, text) if key == "problems" else text for text in one[key]]
+            said = [
+                tfmt("T{number}: {text}", number=number, text=text) if key == "problems" else text
+                for text in one[key]
+            ]
             check[key] += [text for text in said if text not in check[key]]
     check["lines"] = sum(c["lines"] for c in checks)
     check["tools"] = [t for c in checks for t in c["tools"]]
@@ -3238,7 +3409,12 @@ def post_groups(
     `split`: "tool" writes a file for each tool. Same answer as post_process."""
     post = post or core.DEFAULT_POST
     if post not in core.POSTS:
-        raise CamError("Unknown post processor %r." % (post,))
+        raise CamError(
+            tr(
+                "Unknown post processor {name}.",
+                name="%r" % (post,),
+            )
+        )
     refused = core.units_refusal(post, units)
     if refused:
         raise CamError(refused)
@@ -3247,7 +3423,7 @@ def post_groups(
         raise CamError(refused)
     groups = [(setup, list(ops)) for setup, ops in groups if ops]
     if not groups:
-        raise CamError("There is no operation to post: pick at least one.")
+        raise CamError(tr("There is no operation to post: pick at least one."))
     if split == "tool":
         return _split_files(
             groups,
@@ -3262,25 +3438,42 @@ def post_groups(
             errors = generate(todo, background=background)
             if errors:
                 first = [o for o in todo if o.Name in errors][0]
-                raise CamError("%s has no toolpath: %s" % (first.Label, errors[first.Name]))
+                raise CamError(
+                    tr(
+                        "{operation} has no toolpath: {reason}",
+                        operation=first.Label,
+                        reason=errors[first.Name],
+                    )
+                )
     chosen = [o for _setup, ops in groups for o in ops]
     clashes = core.tool_number_clashes([(op_data(o)["options"]["tool"], o.Label) for o in chosen])
     if clashes:
-        raise CamError(" ".join(clashes))
+        raise CamError(tjoin(" ", clashes))
     taps = [o.Label for o in chosen if core.has_tapping(toolpath(o))]
     refused = core.tap_refusal(post) if taps else None
     if refused:
         raise CamError(
-            "%s %s, but %s. Post it with Fanuc, Centroid or LinuxCNC (which taps with G33.1)."
-            % (", ".join(taps), "taps" if len(taps) == 1 else "tap", refused)
+            trn(
+                "{operations} taps, but {reason}. Post it with Fanuc, Centroid or LinuxCNC (which taps with G33.1).",
+                "{operations} tap, but {reason}. Post it with Fanuc, Centroid or LinuxCNC (which taps with G33.1).",
+                len(taps),
+                operations=", ".join(taps),
+                reason=refused,
+            )
         )
     comp = [o.Label for o in chosen if machine_comp(o)]
     refused = manufacture_leads.post_refusal(post) if comp else None
     if refused:
         raise CamError(
-            "%s %s cutter compensation in the control (G41 / G42), but %s. Post it with "
-            "LinuxCNC, Mach3 / Mach4 or Fanuc, or set its Compensation Type to In computer."
-            % (", ".join(comp), "uses" if len(comp) == 1 else "use", refused)
+            trn(
+                "{operations} uses cutter compensation in the control (G41 / G42), but {reason}. Post it with "
+                "LinuxCNC, Mach3 / Mach4 or Fanuc, or set its Compensation Type to In computer.",
+                "{operations} use cutter compensation in the control (G41 / G42), but {reason}. Post it with "
+                "LinuxCNC, Mach3 / Mach4 or Fanuc, or set its Compensation Type to In computer.",
+                len(comp),
+                operations=", ".join(comp),
+                reason=refused,
+            )
         )
     first_setup = groups[0][0]
     opts = setup_options(first_setup)["post"]
@@ -3317,12 +3510,10 @@ def post_groups(
     run.wait()
     if run.state != "done" or not run.posted:
         raise CamError(
-            run.message if run.state != "done" else "The post processor gave nothing back."
+            run.message if run.state != "done" else tr("The post processor gave nothing back.")
         )
     if run.posted.get("error"):
-        raise CamError(
-            _engine_sentence(run.posted, "The %s post processor failed" % core.post_title(post))
-        )
+        raise CamError(_engine_sentence(run.posted, post))
     gcode = run.posted["gcode"]
     scale = 1.0 / core.MM_PER_IN if units == "in" else 1.0
     names, lowest = {}, {}
@@ -3394,7 +3585,7 @@ def post_groups(
     if path:
         folder = os.path.dirname(os.path.abspath(path))
         if not os.path.isdir(folder):
-            raise CamError("The output folder does not exist: %s" % folder)
+            raise CamError(tr("The output folder does not exist: {folder}", folder=folder))
         from . import export
 
         # (whole or not at all: half a program would stop, or crash, a machine half-way)
@@ -3449,7 +3640,7 @@ def create_nc_program(doc, options=None, ops=None, label=None):
     """A new NC Program (Fusion: Post Process makes one). `ops`: its operations (default:
     every operation of every setup that is not suppressed)."""
     if doc is None:
-        raise CamError("Open a design first.")
+        raise CamError(tr("Open a design first."))
     if ops is None:
         ops = [o for st in setups(doc) for o in postable(st)]
     opts = core.nc_options(core.merge(options or {}, {"operations": [o.Name for o in ops]}))
@@ -3497,12 +3688,17 @@ def post_nc_program(obj, background=False):
     groups = nc_groups(obj)
     if not groups:
         raise CamError(
-            "%s has no operation to post: pick some in its Operations tab (suppressed ones are "
-            "left out)." % obj.Label
+            tr(
+                "{program} has no operation to post: pick some in its Operations tab (suppressed ones are "
+                "left out).",
+                program=obj.Label,
+            )
         )
     folder = opts["folder"]
     if not folder or not os.path.isdir(folder):
-        raise CamError("The output folder of %s does not exist: choose one." % obj.Label)
+        raise CamError(
+            tr("The output folder of {program} does not exist: choose one.", program=obj.Label)
+        )
     path = os.path.join(folder, core.nc_file_name(opts))
     return post_groups(
         groups,
@@ -3612,15 +3808,15 @@ def playback(setup, ops=None, max_cells=None, before=None):
 
     chosen = postable(setup, ops)
     if not chosen:
-        raise CamError("There is no operation to simulate in %s." % setup.Label)
+        raise CamError(tr("There is no operation to simulate in {setup}.", setup=setup.Label))
     bad = [o.Label for o in chosen if state(o, setup) != "valid"]
     if bad:
         raise CamError(
-            "%s %s no up-to-date toolpath: generate %s first."
-            % (
-                ", ".join(bad),
-                "has" if len(bad) == 1 else "have",
-                "it" if len(bad) == 1 else "them",
+            trn(
+                "{operations} has no up-to-date toolpath: generate it first.",
+                "{operations} have no up-to-date toolpath: generate them first.",
+                len(bad),
+                operations=", ".join(bad),
             )
         )
     fr = frame(setup)
@@ -3649,6 +3845,15 @@ def playback(setup, ops=None, max_cells=None, before=None):
 
 
 # -- the setup sheet ---------------------------------------------------------------------------
+SHEET_STATE = {  # (an operation's state in the table; an up-to-date one: nothing)
+    "stale": tr("Needs regenerating"),
+    "empty": tr("No toolpath yet"),
+    "error": tr("The toolpath could not be made"),
+    "suppressed": tr("suppressed"),
+    "running": tr("Generating the toolpath..."),
+}
+
+
 def setup_sheet(setup, path=None):
     """Fusion's Setup Sheet for `setup` as HTML (written to `path` when given)."""
     fr = frame(setup)
@@ -3664,10 +3869,8 @@ def setup_sheet(setup, path=None):
         row = {
             "label": op.Label,
             "strategy": core.op_title(data["kind"]),
-            "tool": core.tool_title(tool) if tool else "(no tool)",
-            "state": {"valid": "", "suppressed": "suppressed"}.get(
-                current, core.STATE_TEXT[current].split(":")[0]
-            ),
+            "tool": core.tool_title(tool) if tool else tr("(no tool)"),
+            "state": SHEET_STATE.get(current, ""),
         }
         if tool:
             f = core.feeds(options)
@@ -3694,13 +3897,17 @@ def setup_sheet(setup, path=None):
         "program": opts["post"]["program"],
         "comment": opts["post"]["comment"],
         "units": "mm",
-        "wcs": "G%d, origin: %s" % (53 + opts["post"]["wcs_offset"], origin.lower()),
+        "wcs": tr(
+            "G{number}, origin: {origin}",
+            number=int(53 + opts["post"]["wcs_offset"]),
+            origin=origin.lower(),
+        ),
         "stock": core.box_size(fr.stock_box),
         "model": core.box_size(fr.model_box),
         "tools": [
             {
                 "number": t["number"],
-                "name": t["name"],
+                "name": core.tool_name(t),
                 "type": core.TOOL_TYPES[t["type"]][0],
                 "diameter": t["diameter"],
                 "flute_length": t["flute_length"],

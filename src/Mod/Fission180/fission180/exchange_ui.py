@@ -13,19 +13,20 @@ import FreeCADGui as Gui
 from . import bodies, busy, commands, components, export, log, ui_icon_path, warn
 from . import exchange_core as core
 from .compat import QtCore, QtWidgets
+from .i18n import known_text, tfmt, tjoin, tr, trn
 
 # Tests put a function() -> path here instead of the system's Open dialog.
 OPEN_PICKER = None
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 OPEN_FILTER = (
-    "Designs, CAD and mesh files (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES "
+    tr("Designs, CAD and mesh files (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES "
     "*.IGS *.sat *.SAT *.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda "
     "*.USDA *.usdc *.USDC *.usd *.USD *.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd *.part *.asm *.part.txt *.asm.txt "
     "*.zip);;Designs (*.FCStd *.fcstd);;STEP files (*.step "
     "*.stp *.STEP *.STP);;IGES files (*.iges *.igs *.IGES *.IGS);;SAT files (*.sat *.SAT);;Mesh "
     "files (*.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc "
     "*.USDC *.usd *.USD);;KiCad and EAGLE designs (*.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd);;"
-    "Partdown designs (*.part *.asm *.part.txt *.asm.txt *.zip);;All files (*)"
+    "Partdown designs (*.part *.asm *.part.txt *.asm.txt *.zip);;All files (*)")
 )
 
 
@@ -78,7 +79,7 @@ def pick_open_file():
             except Exception:
                 start = os.path.expanduser("~")
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
-            Gui.getMainWindow(), "Open", start, OPEN_FILTER
+            Gui.getMainWindow(), tr("Open"), start, OPEN_FILTER
         )
         if path:
             prefs.SetString("LastOpenFolder", os.path.dirname(path))
@@ -88,7 +89,7 @@ def pick_open_file():
     return None
 
 
-@busy.says(lambda path: "Opening %s" % os.path.basename(str(path)))
+@busy.says(lambda path: tr("Opening {file}", file=os.path.basename(str(path))))
 def open_file(path):
     """Open a design, or a STEP / IGES file as a new design with its components, or a KiCad / EAGLE design, or an STL /
     OBJ / 3MF file as a new design holding it as a mesh body (Fusion uploads such a file and
@@ -136,8 +137,10 @@ def open_file(path):
     _refresh_browser()
     comps = [c for c in made.components]
     commands.tell(
-        "Opened %s"
-        % core.describe(len(comps), len(made.instances), len(made.bodies), os.path.basename(path))
+        tr(
+            "Opened {what}",
+            what=core.describe(len(comps), len(made.instances), len(made.bodies), os.path.basename(path)),
+        )
     )
     report_cad_import(made, path, "Opened")
     return doc
@@ -150,10 +153,10 @@ def try_open(path):
         open_file(path)
         return ""
     except core.ExchangeError as exc:
-        return "%s: %s" % (name, exc)
+        return tfmt("{file}: {error}", file=name, error=str(exc))
     except Exception as exc:
         warn("could not open %s: %s" % (path, exc))
-        return "%s could not be opened: %s" % (name, exc)
+        return tr("{file} could not be opened: {error}", file=name, error=str(exc))
 
 
 def _open_mesh(path):
@@ -164,7 +167,7 @@ def _open_mesh(path):
     from . import insert
 
     if not os.path.isfile(path):
-        raise core.ExchangeError("The file was not found: %s" % path)
+        raise core.ExchangeError(tr("The file was not found: {file}", file=path))
     try:
         mesh = insert.read_mesh(path)
     except insert.InsertError as exc:
@@ -190,8 +193,12 @@ def _open_mesh(path):
         pass
     _refresh_browser()
     commands.tell(
-        "Opened %s: a mesh body of %d triangles (%s)"
-        % (os.path.basename(path), obj.Mesh.CountFacets, unit)
+        tr(
+            "Opened {file}: a mesh body of {count} triangles ({unit})",
+            file=os.path.basename(path),
+            count=int(obj.Mesh.CountFacets),
+            unit=known_text(unit),
+        )
     )
     try:
         from . import insert_ui
@@ -230,10 +237,10 @@ class OpenCommand:
 
     def GetResources(self):
         return {
-            "MenuText": "Open",
-            "ToolTip": "Open a design, a STEP / IGES / SAT file as a new design with its components, "
+            "MenuText": tr("Open"),
+            "ToolTip": tr("Open a design, a STEP / IGES / SAT file as a new design with its components, "
             "an STL / OBJ / 3MF / PLY / FBX / USD file as a new design with a mesh body, a KiCad or EAGLE design, "
-            "or a Partdown design (.zip, .asm, .part) with its timeline",
+            "or a Partdown design (.zip, .asm, .part) with its timeline"),
             "Pixmap": ui_icon_path("qa_open"),
         }
 
@@ -251,7 +258,7 @@ class OpenCommand:
             commands.tell(str(exc))
         except Exception as exc:
             warn("Open failed: %s" % exc)
-            commands.tell("The file could not be opened: %s" % exc)
+            commands.tell(tr("The file could not be opened: {error}", error=str(exc)))
 
 
 # -- Insert STEP into the current design -------------------------------------------------------
@@ -269,11 +276,15 @@ def insert_cad_file(path):
     if not made and partdown_ui.mine(path):
         return None
     if not made:
-        raise core.ExchangeError("Nothing could be read from the file.")
+        raise core.ExchangeError(tr("Nothing could be read from the file."))
     return made[0]
 
 
-@busy.says(lambda paths, *_, **__: "Inserting %s" % (os.path.basename(paths[0]) if len(paths) == 1 else "%d files" % len(paths)))
+@busy.says(
+    lambda paths, *_, **__: tr("Inserting {file}", file=os.path.basename(paths[0]))
+    if len(paths) == 1
+    else trn("Inserting {n} file", "Inserting {n} files", len(paths))
+)
 def insert_cad_files(paths, parent=None, place=True):
     """Insert several STEP / IGES files in one go (Fission 180: Fusion inserts one design at a
     time): one undo step, one component per file named after it (a file the design already
@@ -303,18 +314,18 @@ def insert_cad_files(paths, parent=None, place=True):
     # would cut the step short); a file already in the design needs no reading
     trees = {}
     failed = []
-    with export.Steps("Inserting", core.Stopped("Stopped: nothing was inserted.")) as steps:
+    with export.Steps(tr("Inserting"), core.Stopped(tr("Stopped: nothing was inserted."))) as steps:
         for i, path in enumerate(paths):
             if path in trees or step_import.inserted_from(doc, path) is not None:
                 continue
-            steps.step("reading %s" % os.path.basename(path), i, len(paths))
+            steps.step(tr("reading {file}", file=os.path.basename(path)), i, len(paths))
             try:
                 trees[path] = step_import.read(path)
             except core.Stopped:
                 raise
             except core.ExchangeError as exc:
                 failed.append((path, str(exc)))
-        steps.step("making the parts")
+        steps.step(tr("making the parts"))
     App.setActiveDocument(doc.Name)
     doc.openTransaction("Insert STEP")
     made = []
@@ -393,23 +404,40 @@ def _inserted_text(made, failed):
     if len(made) == 1 and not failed:
         path, m = made[0]
         if getattr(m, "occurrence", False):
-            what = "%s: another occurrence (%s)" % (os.path.basename(path), m.top.Label)
+            what = tr(
+                "{file}: another occurrence ({component})", file=os.path.basename(path), component=m.top.Label
+            )
         else:
             what = core.describe(
                 len(m.components) - 1, len(m.instances), len(m.bodies), os.path.basename(path)
             )
-        return "Inserted %s. Place it with the arrows (or type the values), then OK." % what
+        return tr("Inserted {what}. Place it with the arrows (or type the values), then OK.", what=what)
     again = len([m for _p, m in made if getattr(m, "occurrence", False)])
-    text = "Inserted %d files" % len(made)
     if again:
-        text += " (%d of them again: occurrences of parts already here)" % again
-    text += ". Place them with the arrows (or type the values), then OK."
+        said = [
+            trn(
+                "Inserted {n} file ({again} of them again: occurrences of parts already here). Place them with the arrows (or type the values), then OK.",
+                "Inserted {n} files ({again} of them again: occurrences of parts already here). Place them with the arrows (or type the values), then OK.",
+                len(made), again=again,
+            )
+        ]
+    else:
+        said = [
+            trn(
+                "Inserted {n} file. Place it with the arrows (or type the values), then OK.",
+                "Inserted {n} files. Place them with the arrows (or type the values), then OK.",
+                len(made),
+            )
+        ]
     if failed:
-        text += " Not inserted: %s (%s)." % (
-            ", ".join(os.path.basename(p) for p, _w in failed),
-            failed[0][1],
+        said.append(
+            tr(
+                "Not inserted: {files} ({why}).",
+                files=", ".join(os.path.basename(p) for p, _w in failed),
+                why=failed[0][1],
+            )
         )
-    return text
+    return tjoin(" ", said)
 
 
 def lay_side_by_side(parts, gap=GAP):
@@ -481,16 +509,16 @@ def save_as_dxf(target=None, path=None):
 
     target = target or selected_flat()
     if target is None:
-        commands.tell("Select a sketch (or a flat face) first, then Save As DXF.")
+        commands.tell(tr("Select a sketch (or a flat face) first, then Save As DXF."))
         return None
     if path is None:
         start = os.path.join(export_ui._home(App.ActiveDocument), core.dxf_name(target[0].Label))
-        path = export_ui._save_dialog("Save As DXF", start, "DXF (*.dxf)")
+        path = export_ui._save_dialog(tr("Save As DXF"), start, "DXF (*.dxf)")
         if not path:
             return None
     written = exchange.export_dxf(target, path)
     export_ui._remember_folder(written)
-    commands.tell("Saved %s as %s" % (target[0].Label, os.path.basename(written)))
+    commands.tell(tr("Saved {name} as {file}", name=target[0].Label, file=os.path.basename(written)))
     try:  # what the DXF leaves out of the sketch (dimensions, constraints ...), if anything
         from . import export_report_ui
 
@@ -505,8 +533,8 @@ def save_as_dxf(target=None, path=None):
 class SaveAsDXFCommand:
     def GetResources(self):
         return {
-            "MenuText": "Save As DXF",
-            "ToolTip": "The sketch's curves as a DXF file (for laser and plasma cutting)",
+            "MenuText": tr("Save As DXF"),
+            "ToolTip": tr("The sketch's curves as a DXF file (for laser and plasma cutting)"),
             "Pixmap": ui_icon_path("export"),
         }
 
@@ -522,7 +550,7 @@ class SaveAsDXFCommand:
             commands.tell(str(exc))
         except Exception as exc:
             warn("Save As DXF failed: %s" % exc)
-            commands.tell("The DXF could not be saved: %s" % exc)
+            commands.tell(tr("The DXF could not be saved: {error}", error=str(exc)))
 
 
 def save_as_mesh(obj=None):
@@ -544,7 +572,7 @@ def save_as_mesh(obj=None):
                 obj = body
                 break
     if obj is None:
-        commands.tell("Select a body or a component first, then Save As Mesh.")
+        commands.tell(tr("Select a body or a component first, then Save As Mesh."))
         return None
     # (wave 7) Fusion's Save As Mesh dialog, with Send to 3D Print Utility
     dialog = export_ui.SaveAsMeshDialog(doc, obj)
@@ -555,8 +583,8 @@ def save_as_mesh(obj=None):
 class SaveAsMeshCommand:
     def GetResources(self):
         return {
-            "MenuText": "Save As Mesh",
-            "ToolTip": "A body or component as 3MF, STL or OBJ",
+            "MenuText": tr("Save As Mesh"),
+            "ToolTip": tr("A body or component as 3MF, STL or OBJ"),
             "Pixmap": ui_icon_path("export"),
         }
 
@@ -584,12 +612,12 @@ def break_link(component=None):
                 component = comp
                 break
     if component is None or not design_insert.is_linked(component):
-        commands.tell("Select a component inserted from another design first.")
+        commands.tell(tr("Select a component inserted from another design first."))
         return None
     if not commands.finish_open_dialog():
         return None
     doc = component.Document
-    doc.openTransaction("Break Link")
+    doc.openTransaction(tr("Break Link"))
     try:
         made = design_insert.break_link(component)
     except ValueError as exc:
@@ -604,17 +632,20 @@ def break_link(component=None):
         transactions.close(doc, abort=True)
         doc.recompute()
         warn("Break Link failed: %s" % exc)
-        commands.tell("The link could not be broken: %s" % exc)
+        commands.tell(tr("The link could not be broken: {error}", error=str(exc)))
         return None
     from . import transactions
 
     transactions.close(doc)
     _refresh_browser()
     commands.tell(
-        "%s is now part of this design: its features can be edited here." % component.Label
+        tr("{component} is now part of this design: its features can be edited here.", component=component.Label)
         if design_insert.features_came(made)
-        else "%s is now part of this design as it stands. Its own design was not found, so it has "
-        "no features: put that file back and press Ctrl+Z to link it again." % component.Label
+        else tr(
+            "{component} is now part of this design as it stands. Its own design was not found, so it has "
+            "no features: put that file back and press Ctrl+Z to link it again.",
+            component=component.Label,
+        )
     )
     return made
 
@@ -632,7 +663,7 @@ def get_latest(component=None):
                 component = comp
                 break
     if component is None or not design_insert.is_linked(component):
-        commands.tell("Select a component inserted from another design first.")
+        commands.tell(tr("Select a component inserted from another design first."))
         return None
     if not commands.finish_open_dialog():
         return None
@@ -643,15 +674,19 @@ def get_latest(component=None):
         return None
     except Exception as exc:
         warn("Get Latest failed: %s" % exc)
-        commands.tell("%s could not be brought up to date: %s" % (component.Label, exc))
+        commands.tell(
+            tr(
+                "{component} could not be brought up to date: {error}",
+                component=component.Label,
+                error=str(exc),
+            )
+        )
         return None
     _refresh_browser()
     commands.tell(
-        "%s %s"
-        % (
-            component.Label,
-            "is up to date with its design now." if changed else "was up to date already.",
-        )
+        tr("{component} is up to date with its design now.", component=component.Label)
+        if changed
+        else tr("{component} was up to date already.", component=component.Label)
     )
     return changed
 
@@ -666,10 +701,10 @@ def open_linked(component):
     path = design_insert.source_path(component)
     if not path or not os.path.isfile(path):
         commands.tell(
-            "%s is not found (%s): put it back in the project folder, or Break Link."
-            % (
-                design_insert.design_name(getattr(component, design_insert.LINKED_FILE, "")),
-                getattr(component, design_insert.LINKED_FILE, ""),
+            tr(
+                "{design} is not found ({file}): put it back in the project folder, or Break Link.",
+                design=design_insert.design_name(getattr(component, design_insert.LINKED_FILE, "")),
+                file=getattr(component, design_insert.LINKED_FILE, ""),
             )
         )
         return None
@@ -691,9 +726,9 @@ def find_design(component=None):
 class GetLatestCommand:
     def GetResources(self):
         return {
-            "MenuText": "Get Latest",
-            "ToolTip": "Bring a component inserted from another design up to date with that "
-            "design's saved file",
+            "MenuText": tr("Get Latest"),
+            "ToolTip": tr("Bring a component inserted from another design up to date with that "
+            "design's saved file"),
             "Pixmap": ui_icon_path("update_available"),
         }
 
@@ -710,8 +745,8 @@ class GetLatestCommand:
 class BreakLinkCommand:
     def GetResources(self):
         return {
-            "MenuText": "Break Link",
-            "ToolTip": "Make an inserted design independent: its features are copied in",
+            "MenuText": tr("Break Link"),
+            "ToolTip": tr("Make an inserted design independent: its features are copied in"),
             "Pixmap": ui_icon_path("insert_component"),
         }
 

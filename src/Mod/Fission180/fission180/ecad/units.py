@@ -3,6 +3,8 @@
 
 KiCad's files hold millimetres with six decimals, so nothing is lost on the way in and out."""
 
+from ..i18n import tr
+
 MM = 1_000_000
 MIL = 25_400
 INCH = 25_400_000
@@ -19,7 +21,7 @@ def typed(mm):
     """nm() of a length that somebody gives; ValueError for one that no board or sheet can have (1e12, nan)."""
     value = float(mm)
     if not abs(value) <= FAR:
-        raise ValueError("%g mm is too far: a board and its drawing end at %d mm" % (value, FAR))
+        raise ValueError(tr("{value} mm is too far: a board and its drawing end at {far} mm", value="%g" % value, far=FAR))
     return nm(value)
 
 

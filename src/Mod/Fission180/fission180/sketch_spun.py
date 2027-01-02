@@ -20,8 +20,9 @@ import FreeCAD as App
 
 from . import log, warn
 from . import sketch_spun_core as core
+from .i18n import tr
 
-TITLE = "Spun Profile"
+TITLE = "Spun Profile"  # no-tr (a name stored in designs)
 TOLERANCE = 0.01
 
 
@@ -201,7 +202,7 @@ def profile(shape, base, direction, tolerance=TOLERANCE):
     local = shape.copy()
     local.transformShape(turn.inverse().toMatrix())
     if not local.Solids:
-        raise ValueError("it has no solid to spin")
+        raise ValueError(tr("it has no solid to spin"))
     found = Slices(local)
     return core.outline(found, found.levels(), max(float(tolerance), 1e-4), found.corners())
 
@@ -220,11 +221,11 @@ def face(pieces, base, along, across):
         else:
             edges.append(Part.Arc(at(piece[1]), at(piece[2]), at(piece[3])).toShape())
     if not edges:
-        raise ValueError("nothing is swept")
+        raise ValueError(tr("nothing is swept"))
     wires = [Part.Wire(group) for group in Part.sortEdges(edges)]
     made = Part.makeFace(wires, "Part::FaceMakerBullseye")
     if made.Area < 1e-9:
-        raise ValueError("nothing is swept")
+        raise ValueError(tr("nothing is swept"))
     return made
 
 
@@ -277,7 +278,7 @@ def in_plane(axis, place, flip=False):
     base, along = axis
     normal = place.Rotation.multVec(App.Vector(0, 0, 1))
     if abs(along.dot(normal)) > 1e-6:
-        raise ValueError("the axis does not run along the sketch plane")
+        raise ValueError(tr("the axis does not run along the sketch plane"))
     base = base - normal * (base - place.Base).dot(normal)
     across = along.cross(normal)
     across.normalize()
@@ -306,8 +307,8 @@ def compute(shapes, axis, place, tolerance=TOLERANCE, flip=False):
 # -- the helper -----------------------------------------------------------------------------------
 DRAWN_AT = "Fission180DrawnAt"  # hidden: how far from its right place an older program drew the outline
 DRAWN_TEXT = (
-    "Its spun profile was made with an earlier version, which drew it away from its axis. It stays there, for what was "
-    "made on it since. To put it right, delete the profile's curves and make it again."
+    tr("Its spun profile was made with an earlier version, which drew it away from its axis. It stays there, for what was "
+    "made on it since. To put it right, delete the profile's curves and make it again.")
 )
 
 
@@ -320,6 +321,7 @@ class SpunProfile:
         _note_drawn(obj, App.Placement())
 
     def setup(self, obj):
+        # no-tr: begin
         for kind, name, doc, value in (
             ("App::PropertyLinkListGlobal", "Parts", "The parts that are spun", None),
             ("App::PropertyLinkSubGlobal", "Axis", "The axis they are spun about", None),
@@ -328,6 +330,7 @@ class SpunProfile:
             ("App::PropertyLength", "Tolerance", "How far the profile may lie from them", TOLERANCE),
             ("App::PropertyBool", "Flip", "The other side of the axis", None),
         ):
+            # no-tr: end
             if name not in obj.PropertiesList:
                 obj.addProperty(kind, name, TITLE, doc)
                 if value is not None:
@@ -370,7 +373,7 @@ class SpunProfile:
                 obj.Flip,
             )
         except ValueError as exc:
-            raise ValueError("Spun Profile: %s." % exc)
+            raise ValueError(tr("Spun Profile: {error}.", error=str(exc)))
         # (the geometry itself: FreeCAD drops the place of a shape that is set while a step is computed)
         made.transformShape(home.inverse().toMatrix(), True)
         if DRAWN_AT not in obj.PropertiesList:
@@ -437,7 +440,7 @@ def preview(sketch, parts, axis, tolerance=TOLERANCE, flip=False):
     own = OWN.get(axis[1], "") if axis[0] is sketch else ""
     way = own_axis(place, own) if own else axis_of(*axis)
     if way is None:
-        raise ValueError("the axis has to be a straight edge, a round face or an axis")
+        raise ValueError(tr("the axis has to be a straight edge, a round face or an axis"))
     return compute([solid_of(p) for p in parts], way, place, tolerance, flip)
 
 
@@ -448,24 +451,24 @@ def make(sketch, parts, axis, tolerance=TOLERANCE, flip=False):
     from . import components, sketch_external, sketch_places
 
     if not parts:
-        raise ValueError("pick the body that is spun")
+        raise ValueError(tr("pick the body that is spun"))
     if axis is None:
-        raise ValueError("pick the axis it is spun about")
+        raise ValueError(tr("pick the axis it is spun about"))
     own = OWN.get(axis[1], "") if axis[0] is sketch else ""
     for obj in list(parts) + ([] if own else [axis[0]]):
         if obj is sketch:
             raise ValueError(
-                "the axis cannot be a line of this sketch itself. Pick one of its two axes, an edge, "
-                "a round face or a line of another sketch"
+                tr("the axis cannot be a line of this sketch itself. Pick one of its two axes, an edge, "
+                "a round face or a line of another sketch")
             )
         if sketch_external.later(sketch, obj):
             raise sketch_external.NotYet(
-                "%s is made after this sketch in the timeline, so it does not exist yet where "
-                "the sketch is" % obj.Label
+                tr("{step} is made after this sketch in the timeline, so it does not exist yet where "
+                "the sketch is", step=obj.Label)
             )
     way = own_axis(sketch.getGlobalPlacement(), own) if own else axis_of(*axis)
     if way is None:
-        raise ValueError("the axis has to be a straight edge, a round face or an axis")
+        raise ValueError(tr("the axis has to be a straight edge, a round face or an axis"))
     compute([solid_of(p) for p in parts], way, sketch.getGlobalPlacement(), tolerance, flip)
     doc = sketch.Document
     body = components.body_of(sketch)
@@ -502,14 +505,14 @@ def make(sketch, parts, axis, tolerance=TOLERANCE, flip=False):
     ref.recompute()
     if "Invalid" in ref.State or ref.Shape.isNull():
         doc.removeObject(ref.Name)
-        raise ValueError("the profile could not be made")
+        raise ValueError(tr("the profile could not be made"))
     before = len(sketch.ExternalGeo)
     try:
         for n in range(1, len(ref.Shape.Faces) + 1):  # (each separate area)
             sketch.addExternal(ref.Name, "Face%d" % n, True, False)
     except Exception as exc:
         doc.removeObject(ref.Name)
-        raise ValueError("the profile cannot be projected here: %s" % exc)
+        raise ValueError(tr("the profile cannot be projected here: {error}", error=str(exc)))
     added = len(sketch.ExternalGeo) - before
     log("Spun Profile: %d curve(s) in %s" % (added, sketch.Label))
     return added

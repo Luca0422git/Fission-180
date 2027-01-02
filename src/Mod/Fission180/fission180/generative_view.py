@@ -11,6 +11,8 @@ import FreeCADGui as Gui
 from . import bodies, warn
 from . import generative as gen
 from . import generative_core as core
+from . import view_words
+from .i18n import shown as shown_text
 
 ROOT_NAME = "Fission180Generative"
 KEEP = (0.20, 0.72, 0.32)
@@ -170,6 +172,9 @@ def _label(text, place, color=(1.0, 1.0, 1.0)):
     move = coin.SoTranslation()
     move.translation.setValue(*[float(c) for c in place])
     sep.addChild(move)
+    if not view_words.plain(shown_text(text)):
+        sep.addChild(view_words.node(coin, shown_text(text).split("\n"), 15, color))
+        return sep
     font = coin.SoFont()
     font.name.setValue("sans:bold")
     font.size.setValue(15)
@@ -177,7 +182,7 @@ def _label(text, place, color=(1.0, 1.0, 1.0)):
     words = coin.SoText2()
     words.justification = coin.SoText2.CENTER
     words.spacing.setValue(-1.1)  # (the lines go up from the place, away from the part)
-    lines = text.split("\n")[::-1]
+    lines = shown_text(text).split("\n")[::-1]
     for i, line in enumerate(lines):
         words.string.set1Value(i, line)
     sep.addChild(words)

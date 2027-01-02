@@ -14,6 +14,7 @@ Pure Python: no FreeCAD, no Qt.
 
 import contextlib
 import json
+# no-tr: begin (an AI reads what follows, always in English)
 
 WIDTH = 200  # a list or object up to this long stays on one line
 ROW = 700  # and a row of a list up to this long

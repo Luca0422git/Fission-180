@@ -11,9 +11,11 @@ from . import generative_core as core
 from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
 from .simulation_dialogs import ERROR_STYLE, LengthSpin, _note, _SimPanel, _spin, design_units
+from .find_words import fits
+from .i18n import tr
 
 PREFIX = "Fission180Gen"
-SIDE_NAMES = {"+x": "+X", "-x": "-X", "+y": "+Y", "-y": "-Y", "+z": "+Z (up)", "-z": "-Z"}
+SIDE_NAMES = {"+x": "+X", "-x": "-X", "+y": "+Y", "-y": "-Y", "+z": tr("+Z (up)"), "-z": "-Z"}
 
 
 def _ui():
@@ -40,18 +42,18 @@ class SpacePanel(pickpanel.PickPanel):
     """Which bodies the part must have, which it must stay out of, and what it starts from. A click on a body puts it into the
     box that is blue, or takes it out again."""
 
-    title = "Design Space"
+    title = tr("Design Space")
     icon = "gen_keep"
     generative_dialog = True
     last = None
     FIELDS = (
-        ("keep", "Keep", "Click the bodies the part must have"),
-        ("avoid", "Avoid", "Click the bodies it must stay out of"),
-        ("start", "Starting Shape", "Optional: click a body to start from"),
+        ("keep", tr("Keep"), tr("Click the bodies the part must have")),
+        ("avoid", tr("Avoid"), tr("Click the bodies it must stay out of")),
+        ("start", tr("Starting Shape"), tr("Optional: click a body to start from")),
     )
 
     def __init__(self, study, field="keep"):
-        super().__init__(study.Document, "Design Space")
+        super().__init__(study.Document, tr("Design Space"))
         SpacePanel.last = self
         self.study = study
         self.form.setObjectName(PREFIX + "Space")
@@ -67,8 +69,8 @@ class SpacePanel(pickpanel.PickPanel):
             self.layout.addRow(title, self.fields[name].widget)
         self.layout.addRow(
             _note(
-                "Keep: what must be there, such as the bosses round its bolts (green). Avoid: other parts, tools, the room a "
-                "screwdriver needs (red). Without a starting shape the part may use a box round the kept bodies."
+                tr("Keep: what must be there, such as the bosses round its bolts (green). Avoid: other parts, tools, the room a "
+                "screwdriver needs (red). Without a starting shape the part may use a box round the kept bodies.")
             )
         )
         self.finish_layout()
@@ -134,7 +136,7 @@ class SpacePanel(pickpanel.PickPanel):
             return True
         if not self.chosen["keep"]:
             self.message.setStyleSheet(ERROR_STYLE)
-            self.say("Choose at least one body to keep: what the part must have.")
+            self.say(tr("Choose at least one body to keep: what the part must have."))
             return False
         log("%s: %d kept, %d avoided" % (self.study.Label, len(self.chosen["keep"]), len(self.chosen["avoid"])))
         done = self.finish_ok()
@@ -176,7 +178,7 @@ class _Panel(_SimPanel):
 
     def apply(self):
         if not bodies.alive(self.study):
-            return "The study is gone (undone or deleted)."
+            return tr("The study is gone (undone or deleted).")
         try:
             new = core.settings(self.now, self.changes())
             lacks = self.lacks(new)
@@ -229,7 +231,7 @@ class _Panel(_SimPanel):
 class SymmetryPanel(_Panel):
     """The part made the same on both sides of one to three planes."""
 
-    title = "Symmetry"
+    title = tr("Symmetry")
     icon = "gen_symmetry"
 
     def rows(self):
@@ -241,18 +243,18 @@ class SymmetryPanel(_Panel):
             pass
         for axis, letter in enumerate("XYZ"):
             others = "XYZ".replace(letter, "")
-            on = self.tick("Mirror" + letter, "The same on both sides across %s (%s plane)" % (letter, others), self.now["mirror"][axis])
+            on = self.tick("Mirror" + letter, tr("The same on both sides across {letter} ({others} plane)", letter=letter, others=others), self.now["mirror"][axis])
             at = self.now["planes"][axis]
             middle = 0.5 * (box[axis] + box[axis + 3]) if box and box[0] < box[3] else 0.0
-            centred = self.tick("Middle" + letter, "Through the middle of the kept bodies", at is None)
-            place = self.length("Plane" + letter, -1e6, 1e6, middle if at is None else at, tip="Where the plane is, along %s" % letter)
+            centred = self.tick("Middle" + letter, tr("Through the middle of the kept bodies"), at is None)
+            place = self.length("Plane" + letter, -1e6, 1e6, middle if at is None else at, tip=tr("Where the plane is, along {letter}", letter=letter))
             self.on.append(on)
             self.middle.append(centred)
             self.place.append(place)
             self.layout.addRow(on)
             self.layout.addRow("", centred)
-            self.layout.addRow("Plane at %s" % letter, place)
-        self.layout.addRow(_note("The loads may be different on the two sides: the part is made strong enough for both and then is the same on both."))
+            self.layout.addRow(tr("Plane at {letter}", letter=letter), place)
+        self.layout.addRow(_note(tr("The loads may be different on the two sides: the part is made strong enough for both and then is the same on both.")))
 
     def follow(self, *_args):
         for on, centred, place in zip(self.on, self.middle, self.place):
@@ -269,29 +271,29 @@ class SymmetryPanel(_Panel):
 class ObjectivePanel(_Panel):
     """What the best part is: the lightest that holds, or the stiffest. The safety factor holds for both."""
 
-    title = "Objective"
+    title = tr("Objective")
     icon = "gen_objective"
 
     def rows(self):
         light, stiff = self.now["light"], self.now["stiff"]
-        self.light = self.tick("Light", "A light part that is strong enough", light["on"])
+        self.light = self.tick("Light", tr("A light part that is strong enough"), light["on"])
         self.safety = _spin(PREFIX + "Safety", 1.0, core.MOST_SAFE, light["safety"], 2, step=0.25,
-                            tip="How many times the load it must carry before it bends for good (its yield strength over the highest stress)")
-        self.limit = self.tick("LimitMovement", "It may move at most", light["movement"] is not None)
-        self.movement = self.length("Movement", 0.0001, 1e4, light["movement"] or 0.5, 0.1, "The largest movement of any point under the loads")
-        self.layout.addRow("Safety Factor", self.safety)
+                            tip=tr("How many times the load it must carry before it bends for good (its yield strength over the highest stress)"))
+        self.limit = self.tick("LimitMovement", tr("It may move at most"), light["movement"] is not None)
+        self.movement = self.length("Movement", 0.0001, 1e4, light["movement"] or 0.5, 0.1, tr("The largest movement of any point under the loads"))
+        self.layout.addRow(tr("Safety Factor"), self.safety)
         self.layout.addRow(self.light)
         self.layout.addRow(self.limit, self.movement)
-        self.stiff = self.tick("Stiff", "The stiffest part", stiff["on"])
-        self.weigh = self.tick("TargetMass", "Target mass", stiff["mass"] is not None,
-                               "Not ticked: 30 % of the space is filled, and more where that is too weak for the safety factor")
+        self.stiff = self.tick("Stiff", tr("The stiffest part"), stiff["on"])
+        self.weigh = self.tick("TargetMass", tr("Target mass"), stiff["mass"] is not None,
+                               tr("Not ticked: 30 % of the space is filled, and more where that is too weak for the safety factor"))
         self.mass_unit = self.units.get("mass", "kg")
         self.factor = {"kg": 1.0, "lb": 0.45359237, "g": 0.001}.get(self.mass_unit, 1.0)
         self.mass = _spin(PREFIX + "Mass", 0.0001, 1e5, (stiff["mass"] or 0.5) / self.factor, 4, " " + self.mass_unit, 0.05)
         self._mass_shown = self.mass.value()
         self.layout.addRow(self.stiff)
         self.layout.addRow(self.weigh, self.mass)
-        self.layout.addRow(_note("Both ticked: outcomes of both kinds. Each outcome is checked with a Static Stress study at the end, whatever is asked here."))
+        self.layout.addRow(_note(tr("Both ticked: outcomes of both kinds. Each outcome is checked with a Static Stress study at the end, whatever is asked here.")))
 
     def follow(self, *_args):
         self.limit.setEnabled(self.light.isChecked())
@@ -314,51 +316,51 @@ class ObjectivePanel(_Panel):
 
     def lacks(self, new):
         if not (new["light"]["on"] or new["stiff"]["on"]):
-            return "Tick at least one: a light part, the stiffest part, or both."
+            return tr("Tick at least one: a light part, the stiffest part, or both.")
         return None
 
 
 class WaysPanel(_Panel):
     """How the part may be made: each way ticked gives outcomes of its own."""
 
-    title = "Ways of Making"
+    title = tr("Ways of Making")
     icon = "gen_ways"
 
     def rows(self):
         ways = self.now["ways"]
         sides = [(k, SIDE_NAMES[k]) for k in core.SIDES]
-        self.free = self.tick("Free", "Unrestricted: any shape", ways[core.FREE]["on"])
+        self.free = self.tick("Free", tr("Unrestricted: any shape"), ways[core.FREE]["on"])
         self.layout.addRow(self.free)
 
         mine = ways[core.PRINT]
-        self.print = self.tick("Print", "3D print", mine["on"], "The part grows so that it needs few or no supports")
+        self.print = self.tick("Print", tr("3D print"), mine["on"], tr("The part grows so that it needs few or no supports"))
         self.up, box = self.ticks("Up", sides, mine["up"])
         self.angle = _spin(PREFIX + "Angle", *core.ANGLES, mine["angle"], 0, " deg", 5.0,
-                           "Faces that hang over flatter than this need supports (45 for most printers)")
+                           tr("Faces that hang over flatter than this need supports (45 for most printers)"))
         self.layout.addRow(self.print)
-        self.layout.addRow("Build Direction", box)
-        self.layout.addRow("Overhang Angle", self.angle)
+        self.layout.addRow(tr("Build Direction"), box)
+        self.layout.addRow(tr("Overhang Angle"), self.angle)
         self.print_rows = [box, self.angle]
 
         mine = ways[core.MILL]
-        self.mill = self.tick("Mill", "Milling", mine["on"], "Every place can be reached by the cutter from one of the directions")
+        self.mill = self.tick("Mill", tr("Milling"), mine["on"], tr("Every place can be reached by the cutter from one of the directions"))
         self.from_, box = self.ticks("From", sides, mine["ways"])
-        self.tool = self.length("Tool", 0.1, 1000.0, mine["tool"], 1.0, "The diameter of the cutter: inside corners get at least its radius")
-        self.reach = self.tick("Reach", "The cutter reaches", mine["depth"] is not None, "Not ticked: as deep as needed")
-        self.depth = self.length("Depth", 0.1, 1e5, mine["depth"] or 50.0, 5.0, "How deep the cutter gets into the part")
+        self.tool = self.length("Tool", 0.1, 1000.0, mine["tool"], 1.0, tr("The diameter of the cutter: inside corners get at least its radius"))
+        self.reach = self.tick("Reach", tr("The cutter reaches"), mine["depth"] is not None, tr("Not ticked: as deep as needed"))
+        self.depth = self.length("Depth", 0.1, 1e5, mine["depth"] or 50.0, 5.0, tr("How deep the cutter gets into the part"))
         self.layout.addRow(self.mill)
-        self.layout.addRow("Tool Comes From", box)
-        self.layout.addRow("Tool Diameter", self.tool)
+        self.layout.addRow(tr("Tool Comes From"), box)
+        self.layout.addRow(tr("Tool Diameter"), self.tool)
         self.layout.addRow(self.reach, self.depth)
         self.mill_rows = [box, self.tool, self.reach]
 
         mine = ways[core.CUT]
-        self.cut = self.tick("Cut", "Cutting (laser, waterjet)", mine["on"], "One outline all the way through a plate")
+        self.cut = self.tick("Cut", tr("Cutting (laser, waterjet)"), mine["on"], tr("One outline all the way through a plate"))
         self.along, box = self.ticks("Along", [(a, a.upper()) for a in core.AXES], mine["along"])
         self.layout.addRow(self.cut)
-        self.layout.addRow("Cut Along", box)
+        self.layout.addRow(tr("Cut Along"), box)
         self.cut_rows = [box]
-        self.layout.addRow(_note("Each build direction and each cutting direction gives an outcome of its own; the ticked milling directions work together."))
+        self.layout.addRow(_note(tr("Each build direction and each cutting direction gives an outcome of its own; the ticked milling directions work together.")))
 
     def follow(self, *_args):
         for tick, rows in ((self.print, self.print_rows), (self.mill, self.mill_rows), (self.cut, self.cut_rows)):
@@ -392,24 +394,24 @@ class WaysPanel(_Panel):
 class MaterialsPanel(_Panel):
     """What the part may be made of: each material ticked gives outcomes of its own."""
 
-    title = "Study Materials"
+    title = tr("Study Materials")
     icon = "sim_materials"
 
     def rows(self):
         from .simulation_dialogs import _material_rows, tick_style
 
-        self.own = self.tick("OwnMaterial", "The kept bodies' own material", not self.now["materials"])
+        self.own = self.tick("OwnMaterial", tr("The kept bodies' own material"), not self.now["materials"])
         self.layout.addRow(self.own)
         self.find = QtWidgets.QLineEdit()
         self.find.setObjectName(PREFIX + "FindMaterial")
-        self.find.setPlaceholderText("Find a material")
+        self.find.setPlaceholderText(tr("Find a material"))
         self.find.setClearButtonEnabled(True)
         self.find.textChanged.connect(self._filter)
         self.layout.addRow(self.find)
         self.table = QtWidgets.QTableWidget(0, 4)
         self.table.setObjectName(PREFIX + "MaterialsTable")
         stress = self.units.get("pressure", "MPa")
-        self.table.setHorizontalHeaderLabels(["Material", "Yield\n(%s)" % stress, "Density\n(g/cm3)", "Strong for\nits Weight"])
+        self.table.setHorizontalHeaderLabels([tr("Material"), tr("Yield\n({stress})", stress=stress), tr("Density\n(g/cm3)"), tr("Strong for\nits Weight")])
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
         self.table.setSelectionMode(QtWidgets.QAbstractItemView.NoSelection)
@@ -433,7 +435,7 @@ class MaterialsPanel(_Panel):
             self.table.setItem(i, 0, name)
             strong = (m["yield_mpa"] or 0) / (m["density"] or 1e9) / best
             cells = [
-                core.fmt(m["yield_mpa"] / factor, 3) if m["yield_mpa"] else "not known",
+                core.fmt(m["yield_mpa"] / factor, 3) if m["yield_mpa"] else tr("not known"),
                 core.fmt((m["density"] or 0) / 1000.0, 3),
                 "%d %%" % round(100 * strong),
             ]
@@ -449,10 +451,8 @@ class MaterialsPanel(_Panel):
         self.layout.addRow(self.table)
 
     def _filter(self, text):
-        words = text.lower().split()
         for i in range(self.table.rowCount()):
-            name = self.table.item(i, 0).text().lower()
-            self.table.setRowHidden(i, not all(w in name for w in words))
+            self.table.setRowHidden(i, not fits(text, self.table.item(i, 0).text()))
 
     def _ticked(self, item):
         if item.column() == 0 and item.checkState() == QtCore.Qt.Checked and self.own.isChecked():
@@ -473,43 +473,43 @@ class MaterialsPanel(_Panel):
 
     def lacks(self, new):
         if not self.own.isChecked() and not self.picked():
-            return "Tick at least one material, or the kept bodies' own."
+            return tr("Tick at least one material, or the kept bodies' own.")
         return None
 
 
 class SettingsPanel(_Panel):
     """The room and the detail."""
 
-    title = "Study Settings"
+    title = tr("Study Settings")
     icon = "sim_settings"
 
     def rows(self):
         now = self.now
         self.name = QtWidgets.QLineEdit(self.study.Label)
         self.name.setObjectName(PREFIX + "Name")
-        self.layout.addRow("Name", self.name)
+        self.layout.addRow(tr("Name"), self.name)
         self.detail = QtWidgets.QComboBox()
         self.detail.setObjectName(PREFIX + "Detail")
         for key, words in (
-            ("draft", "Draft (quick)"),
-            ("standard", "Standard"),
-            ("fine", "Fine (slow)"),
+            ("draft", tr("Draft (quick)")),
+            ("standard", tr("Standard")),
+            ("fine", tr("Fine (slow)")),
         ):
             self.detail.addItem(words, key)
         self.detail.setCurrentIndex(self.detail.findData(now["detail"]))
-        self.detail.setToolTip("Draft is a quick first look; Fine finds thinner ribs and takes several times longer")
-        self.layout.addRow("Detail", self.detail)
-        self.auto = self.tick("AutoMargin", "Work out the room round the kept bodies", now["margin"] is None,
-                              "Without a starting shape the part may use a box round the kept bodies")
+        self.detail.setToolTip(tr("Draft is a quick first look; Fine finds thinner ribs and takes several times longer"))
+        self.layout.addRow(tr("Detail"), self.detail)
+        self.auto = self.tick("AutoMargin", tr("Work out the room round the kept bodies"), now["margin"] is None,
+                              tr("Without a starting shape the part may use a box round the kept bodies"))
         self.margin = self.length("Margin", 0.0, 1e5, now["margin"] if now["margin"] is not None else 20.0, 5.0)
         self.layout.addRow(self.auto)
-        self.layout.addRow("Room Round Them", self.margin)
-        self.clearance = self.length("Clearance", 0.0, 1e4, now["clearance"], 1.0, "Also free round every avoided body")
-        self.layout.addRow("Clearance", self.clearance)
-        self.holes = self.tick("Holes", "Round holes of kept bodies stay open", now["holes"],
-                               "Nothing grows in front of a hole or where a bolt's head sits, so the bolt or pin still goes in")
+        self.layout.addRow(tr("Room Round Them"), self.margin)
+        self.clearance = self.length("Clearance", 0.0, 1e4, now["clearance"], 1.0, tr("Also free round every avoided body"))
+        self.layout.addRow(tr("Clearance", about="free room round a body"), self.clearance)
+        self.holes = self.tick("Holes", tr("Round holes of kept bodies stay open"), now["holes"],
+                               tr("Nothing grows in front of a hole or where a bolt's head sits, so the bolt or pin still goes in"))
         self.layout.addRow(self.holes)
-        self.limit = self.tick("Thin", "No wall thinner than", now["thinnest"] is not None)
+        self.limit = self.tick("Thin", tr("No wall thinner than"), now["thinnest"] is not None)
         self.thinnest = self.length("Thinnest", 0.01, 1e4, now["thinnest"] or 3.0, 0.5)
         self.layout.addRow(self.limit, self.thinnest)
 
@@ -530,7 +530,7 @@ class SettingsPanel(_Panel):
     def apply(self):
         name = self.name.text().strip()
         if not name:
-            return "Give the study a name."
+            return tr("Give the study a name.")
         problem = super().apply()
         if problem is None and name != self.study.Label:
             self.study.Label = name

@@ -12,19 +12,31 @@ import json
 import math
 
 from . import drawing_fits as fits
+from .i18n import tr
 
 MM_PER_IN = 25.4
-TOLERANCES = ("None", "Symmetric", "Deviation", "Limits", "Fit")
-FIT_DISPLAYS = ("Class", "Class and tolerances", "Limits", "Fit")
-FIT_MEMBERS = ("Hole", "Shaft")
+TOLERANCES = (
+    tr("None", about="no column, rule, symmetry, tolerance or material condition"),
+    tr("Symmetric"),
+    tr("Deviation"),
+    tr("Limits"),
+    tr("Fit", about="fit of a hole and a shaft"),
+)
+FIT_DISPLAYS = (
+    tr("Class", about="tolerance class, like H7"),
+    tr("Class and tolerances"),
+    tr("Limits"),
+    tr("Fit", about="fit of a hole and a shaft"),
+)
+FIT_MEMBERS = (tr("Hole"), tr("Shaft"))
 # Fusion's precision list: 0, 0.1, 0.12, 0.123, 0.1234 (decimals); "Default" keeps the
 # drawing's own setting (up to 2 decimals in mm, 3 in inches, no trailing zeros).
 PRECISIONS = (
-    "Default", "0", "0.1", "0.12", "0.123", "0.1234", "0.12345", "0.123456", "0.1234567",
+    tr("Default"), "0", "0.1", "0.12", "0.123", "0.1234", "0.12345", "0.123456", "0.1234567",
     "0.12345678",
 )  # fmt: skip
 # What a dimension says of zeros, units and the second unit: the drawing's setting, or its own
-CHOICES = ("Default", "Show", "Hide")
+CHOICES = (tr("Default"), tr("Show"), tr("Hide"))
 # The drawing's own settings (drawing_settings.py) as far as they format a value
 DOCUMENT = {
     "linear": "Default",
@@ -39,15 +51,15 @@ DOCUMENT = {
 # An inch drawing's lengths as fractions, to the nearest of these ("": decimals)
 FRACTIONS = ("", "1/2", "1/4", "1/8", "1/16", "1/32", "1/64")
 SYMBOLS = (
-    ("⌀", "Diameter"),
-    ("R", "Radius"),
-    ("□", "Square"),
-    ("°", "Degree"),
-    ("±", "Plus / minus"),
-    ("⌓", "Arc length"),
-    ("↕", "Depth"),
-    ("⌴", "Counterbore"),
-    ("⌵", "Countersink"),
+    ("⌀", tr("Diameter")),
+    ("R", tr("Radius")),
+    ("□", tr("Square", about="the square sign of a drawing dimension")),
+    ("°", tr("Degree")),
+    ("±", tr("Plus / minus")),
+    ("⌓", tr("Arc length")),
+    ("↕", tr("Depth")),
+    ("⌴", tr("Counterbore")),
+    ("⌵", tr("Countersink")),
 )
 DIAMETER = "⌀"
 PLUS_MINUS = "±"
@@ -399,7 +411,7 @@ def validate(data, value=None, kind="Distance"):
     s = settings(data)
     if s["tolerance"] == "Fit":
         if kind == "Angle":
-            return "An angle has no ISO fit: choose another tolerance."
+            return tr("An angle has no ISO fit: choose another tolerance.")
         try:
             hole, shaft = fit_classes(s)
             if value is not None:
@@ -408,15 +420,14 @@ def validate(data, value=None, kind="Distance"):
         except fits.FitError as exc:
             return str(exc)
     if s["tolerance"] in ("Deviation", "Limits") and s["upper"] < s["lower"]:
-        return "The upper tolerance must be above the lower one."
+        return tr("The upper tolerance must be above the lower one.")
     if s["tolerance"] == "Symmetric" and abs(s["upper"]) < 1e-12:
-        return "Type the tolerance (the value after ±)."
+        return tr("Type the tolerance (the value after ±).")
     if s["tolerance"] == "Symmetric" and s["upper"] < 0:
         # (it was written as ± its size: a minus typed there said nothing it would show)
         return (
-            "A symmetric tolerance is the same size both ways (±): give it as a positive "
-            "number (%s gives ±%s), or use Deviation for a lower tolerance of its own."
-            % (number(-s["upper"]), number(-s["upper"]))
+            tr("A symmetric tolerance is the same size both ways (±): give it as a positive "
+            "number ({size} gives ±{size}), or use Deviation for a lower tolerance of its own.", size=number(-s["upper"]))
         )
     return ""
 

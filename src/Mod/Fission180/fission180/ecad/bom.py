@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 
 from . import textvars
 from .model import field_value
+from ..i18n import tr
 
 
 @dataclass
@@ -85,6 +86,8 @@ class Preset:
     options: dict = field(default_factory=dict)
 
 
+# (names in people's files and headings in the board houses' lists)
+# no-tr: begin
 # where people keep a maker's and a shop's number
 MPN = ("MPN", "Mfr. Part #", "Mfg Part #", "Manufacturer Part Number", "Manufacturer_Part_Number", "Part Number", "PartNumber")
 MAKER = ("Manufacturer", "Mfr", "Manufacturer_Name", "MANUFACTURER")
@@ -93,13 +96,13 @@ LCSC = ("LCSC", "LCSC Part #", "LCSC Part", "LCSC Part Number", "JLCPCB Part #",
 # made columns: Quantity, Number, DNP, Package (the footprint without its library), MPN, Manufacturer, LCSC
 PRESETS = {
     "standard": Preset(
-        "All facts",
+        tr("All facts"),
         [("Reference", "Reference"), ("Quantity", "Qty"), ("Value", "Value"), ("Footprint", "Footprint"),
          ("Description", "Description"), ("Manufacturer", "Manufacturer"), ("MPN", "MPN"), ("Datasheet", "Datasheet"),
          ("DNP", "DNP")],
     ),
     "kicad": Preset(
-        "As KiCad writes it",
+        tr("As KiCad writes it"),
         [("Reference", "Refs"), ("Value", "Value"), ("Footprint", "Footprint"), ("Quantity", "Qty"), ("DNP", "DNP")],
         options={"quote_all": True},
     ),
@@ -121,6 +124,7 @@ PRESETS = {
         sure=False, options={"unfitted": "leave out"},
     ),
 }  # fmt: skip
+# no-tr: end
 
 
 def natural(text):

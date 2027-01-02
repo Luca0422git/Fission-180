@@ -18,6 +18,8 @@ from . import log, shape_id
 from . import shape_study_make as beside
 from .ai import geometry_facts
 from .voxel_core import VoxelError
+from .i18n import tr
+from .saved_words import known_words
 
 FACES = (800, 1300, 2000, 3000)  # of the cages that are tried
 LEVELS = (0.5, 0.35, 0.65, 0.2)  # how full a cube must be to count
@@ -48,9 +50,9 @@ def cage_of(made, shape, keep, step, tell):
         if os.path.exists(os.path.join(folder, "make.log")):
             log("the form: %s" % "; ".join(line for line in beside._read(folder, "make.log").splitlines() if line.startswith("form of")))
         if os.path.exists(os.path.join(folder, "failed.txt")):
-            raise VoxelError(beside._read(folder, "failed.txt").strip() or "No form could be laid on this body.")
+            raise VoxelError(known_words(beside._read(folder, "failed.txt").strip()) or tr("No form could be laid on this body."))
         if not os.path.exists(os.path.join(folder, "out.json")):
-            raise VoxelError("No form could be laid on this body: the program that does it stopped.")
+            raise VoxelError(tr("No form could be laid on this body: the program that does it stopped."))
         return {"cage": beside._read(folder, "cage.txt"), "shape": beside._read(folder, "form.brep")}
     finally:
         shutil.rmtree(folder, ignore_errors=True)
@@ -119,8 +121,8 @@ def form(made, shape, keep, step, volume, pieces, tell=None):
     p, t = shape.tessellate(0.1 * step)
     space, want, tried = (np.array([tuple(q) for q in p]), np.array(t)), holes_of_mesh(made.triangles), 0
     if want is None:
-        raise VoxelError("No form could be laid on this body: its surface is not closed.")
-    say(0.0, "Laying the form on")
+        raise VoxelError(tr("No form could be laid on this body: its surface is not closed."))
+    say(0.0, tr("Laying the form on"))
     for cage in starts(made.free, space, want, step):
         tried += 1
         if tried > TRIES:
@@ -128,7 +130,7 @@ def form(made, shape, keep, step, volume, pieces, tell=None):
         share = (tried - 1) / TRIES
         faces = len(cage.faces)
         try:
-            cage = voxel_solid.laid_on(cage, made.free[0], made.free[1], tick=lambda s=share: say(s, "Laying the form on"))
+            cage = voxel_solid.laid_on(cage, made.free[0], made.free[1], tick=lambda s=share: say(s, tr("Laying the form on")))
             crossed = form_check.note(cage)
             if crossed:
                 print("form of %d faces: %s" % (faces, crossed), flush=True)
@@ -137,7 +139,7 @@ def form(made, shape, keep, step, volume, pieces, tell=None):
             if not (clay.isValid() and clay.Solids):
                 print("form of %d faces: no sound body" % faces, flush=True)
                 continue
-            say(share + 0.5 / TRIES, "Cutting the form to the part")
+            say(share + 0.5 / TRIES, tr("Cutting the form to the part"))
             part = voxel_solid.cut(clay, shape, keep, pieces)
         except (form_cage.FormError, Part.OCCError, VoxelError) as exc:
             print("form of %d faces: %s" % (faces, exc), flush=True)
@@ -145,9 +147,9 @@ def form(made, shape, keep, step, volume, pieces, tell=None):
         off, got = abs(geometry_facts.as_given(part, "Volume") / volume - 1.0), holes_of_mesh(part.tessellate(0.1 * step)[1])
         print("form of %d faces: valid %s, %d solids, volume %.2f %% off, holes %s of %s" % (faces, part.isValid(), len(part.Solids), 100 * off, got, want), flush=True)
         if part.isValid() and len(part.Solids) == pieces and off <= OFF and got in (None, want):
-            say(1.0, "Done")
+            say(1.0, tr("Done"))
             return cage, part
-    raise VoxelError("This body could not be made into a form that can be edited: it has thin or crowded places.")
+    raise VoxelError(tr("This body could not be made into a form that can be edited: it has thin or crowded places."))
 
 
 def work(folder, tell=None):
@@ -170,7 +172,7 @@ def work(folder, tell=None):
         import traceback
 
         print(traceback.format_exc(), flush=True)
-        beside._write(folder, "failed.txt", str(exc) if isinstance(exc, ValueError) else "No form could be laid on this body (%s)." % exc)
+        beside._write(folder, "failed.txt", str(exc) if isinstance(exc, ValueError) else tr("No form could be laid on this body ({error}).", error=exc))
 
 
 class _Read:

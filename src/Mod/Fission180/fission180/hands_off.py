@@ -9,6 +9,7 @@ asked for a file inside the recompute of another one, and a design that is close
 A question asked meanwhile is answered as always, and Esc still stops the recompute."""
 
 from . import warn
+from .i18n import tr
 
 _state = {"observer": None, "filter": None, "on": False}
 
@@ -47,7 +48,7 @@ def _filter():
 def _tell():
     import FreeCADGui as Gui
 
-    Gui.getMainWindow().statusBar().showMessage("The design is being computed: try that again in a moment.", 4000)
+    Gui.getMainWindow().statusBar().showMessage(tr("The design is being computed: try that again in a moment."), 4000)
 
 
 def _hold():

@@ -46,13 +46,20 @@ from . import kernel_offset
 from . import edge_faces, edge_kind
 from . import flat_faces
 from . import face_facts, inside_solid, merge_faces, near_faces, shape_checks
+from .i18n import known_text, tjoin, tr
 
 NATIVE = "PartDesign::Thickness"
 FP_TYPE = "PartDesign::FeaturePython"
 KIND = "Shell"
 META = "Fission180Shell"  # hidden JSON on the feature: what FreeCAD's Thickness cannot hold
 TOL = 1e-7
-NO_LONGER = "The face %s no longer exists (an earlier step changed the part). Pick the faces again."
+
+
+def no_longer(face):
+    return tr("The face {face} no longer exists (an earlier step changed the part). Pick the faces again.", face=face)
+
+
+NO_LONGER = no_longer("%s")  # (for modify_bodies.py, which puts the name in itself)
 # Wall tags (see _tagged): far from FreeCAD's object ids, and small enough for a C "long"
 # on Windows (32 bits there: 1 << 40 failed every Shell Both with "Python int too large
 # to convert to C long" in the Windows build, 2026-10-12).
@@ -96,14 +103,15 @@ class LeftLoose(ShellError):
     """The walls can be made, and are not one part any more: its own words, nothing else helps."""
 
 
-FALLS_APART = (
-    "With a %g mm wall the shell falls into %d pieces: a wall inside it (round a hole, or of a post) would hang on "
-    "nothing. Try a thicker wall, or leave the face on that holds it."
-)
+def falls_apart(wall, pieces):
+    return tr("With a {thickness} mm wall the shell falls into {count} pieces: a wall inside it (round a hole, or of a post) "
+              "would hang on nothing. Try a thicker wall, or leave the face on that holds it.",
+              thickness="%g" % wall, count=int(pieces))
+
 
 SHARP_UNSHELLED = (
-    "Sharp corners cannot be built here: FreeCAD's geometry kernel gives the part back "
-    "unshelled. Choose Shell Type Rounded."
+    tr("Sharp corners cannot be built here: FreeCAD's geometry kernel gives the part back "
+    "unshelled. Choose Shell Type Rounded.")
 )
 
 
@@ -121,9 +129,9 @@ def with_defaults(options):
     opts = default_options()
     opts.update({k: v for k, v in (options or {}).items() if v is not None})
     if opts["direction"] not in DIRECTIONS:
-        raise ShellError("Direction must be Inside, Outside or Both.")
+        raise ShellError(tr("Direction must be Inside, Outside or Both."))
     if opts["shell_type"] not in SHELL_TYPES:
-        raise ShellError("Shell Type must be Sharp or Rounded.")
+        raise ShellError(tr("Shell Type must be Sharp or Rounded."))
     return opts
 
 
@@ -293,10 +301,16 @@ def _join(options):
 
 
 def too_thick(what, value):
-    return (
-        "A %g mm %s wall is too thick for this part: the walls run into each other. "
-        "Try a thinner wall." % (value, what)
-    )
+    size = "%g" % value
+    if what == "inside":
+        return tr("A {thickness} mm inside wall is too thick for this part: the walls run into each other. "
+                  "Try a thinner wall.", thickness=size)
+    if what == "outside":
+        return tr("A {thickness} mm outside wall is too thick for this part: the walls run into each other. "
+                  "Try a thinner wall.", thickness=size)
+    # (the AI's shell on both sides)
+    said = "A %s mm %s wall is too thick for this part: the walls run into each other. Try a thinner wall."  # no-tr
+    return said % (size, what)
 
 
 def _unchanged(solid, result):
@@ -314,11 +328,22 @@ def as_thick_as_rounds(what, value, radius):
     "too thick" refusal (value_limits.is_limit_error is False): a thicker wall may fit, so the
     dialog does not hold the value below it, and the AI is not told a largest value."""
     step = 0.1 if value > 0.5 else 0.01
-    return (
-        "A %g mm %s wall is exactly as thick as the part's %g mm rounds: FreeCAD's geometry "
+    sizes = {
+        "thickness": "%g" % value,
+        "radius": "%g" % radius,
+        "thinner": "%g" % round(value - step, 2),
+        "thicker": "%g" % round(value + step, 2),
+    }
+    if what == "inside":
+        return tr(
+            "A {thickness} mm inside wall is exactly as thick as the part's {radius} mm rounds: FreeCAD's geometry "
+            "kernel cannot build a wall of exactly that size here (it would freeze). Use another "
+            "thickness, for example {thinner} or {thicker} mm.", **sizes
+        )
+    return tr(
+        "A {thickness} mm outside wall is exactly as thick as the part's {radius} mm rounds: FreeCAD's geometry "
         "kernel cannot build a wall of exactly that size here (it would freeze). Use another "
-        "thickness, for example %g or %g mm."
-        % (value, what, radius, round(value - step, 2), round(value + step, 2))
+        "thickness, for example {thinner} or {thicker} mm.", **sizes
     )
 
 
@@ -405,7 +430,13 @@ def _refuse_collapse(faces, offset, what):
         raise ShellError(as_thick_as_rounds(what, abs(offset), found[2]))
 
 
-GAVE_UP = "The shell cannot be made with a %g mm %s wall here. Try a thinner wall or take away other faces."
+def gave_up(offset, what):
+    size = "%g" % abs(offset)
+    if what == "inside":
+        return tr("The shell cannot be made with a {thickness} mm inside wall here. Try a thinner wall or "
+                  "take away other faces.", thickness=size)
+    return tr("The shell cannot be made with a {thickness} mm outside wall here. Try a thinner wall or "
+              "take away other faces.", thickness=size)
 
 
 def _thick(solid, faces, offset, join, what, first=False):
@@ -463,7 +494,7 @@ def _thick(solid, faces, offset, join, what, first=False):
         if rimmed is not None:
             return rimmed
     if result is None:
-        raise KernelGaveUp(GAVE_UP % (abs(offset), what))
+        raise KernelGaveUp(gave_up(offset, what))
     if _unchanged(solid, result):
         # No error and a "valid" part, but nothing shelled (plastic-1: a half pipe with
         # Join Intersection). Both used to fuse it with the other wall: the part came back
@@ -578,7 +609,7 @@ def _curved_meet(solid):
 def _kernel_offset(solid, offset, join):
     """OpenCASCADE's offset of the whole of `solid`; raises where it must not be asked."""
     if join == 2 and _meets_twice(solid):
-        raise ShellError("not offset as it is")  # (crashes FreeCAD: see above)
+        raise ShellError("not offset as it is")  # no-tr (crashes FreeCAD: see above)
     return kernel_offset.offset(solid, offset, TOL, False, False, 0, join, False)
 
 
@@ -819,7 +850,7 @@ def _split_wall(part, chosen, offset, join):
         return work()
     places = [i for i, face in enumerate(part.Faces) if any(face.isSame(f) for f in chosen)]
     size = (part.Volume, part.Area) + tuple(part.CenterOfMass)
-    key = "wall %s %s %r %s" % (["%.9g" % s for s in size], places, offset, [len(part.Faces), len(part.Edges)])
+    key = "wall %s %s %r %s" % (["%.9g" % s for s in size], places, offset, [len(part.Faces), len(part.Edges)])  # no-tr
     return tries_outside.vetted(key, ["fission180.shelling", "split_wall_made", [part], [places, offset]], work)
 
 
@@ -1314,7 +1345,7 @@ def _kernel_thick(solid, faces, offset, join, bake=True):
     up on a part whose faces carry their own placement, it is tried once more on the same
     part with those placements worked into the faces (_baked)."""
     if join == 2 and _meets_twice(solid):
-        raise ShellError("not shelled as it is")  # (its sharp offset crashes FreeCAD)
+        raise ShellError("not shelled as it is")  # no-tr (its sharp offset crashes FreeCAD)
     result = _as_it_is(solid, faces, offset, join, again=bake)
     if bake and (result is None or result.isNull() or not _sound(result, solid, offset)):
         baked = _baked(solid, faces)
@@ -1326,7 +1357,7 @@ def _kernel_thick(solid, faces, offset, join, bake=True):
             except Exception:
                 pass
     if result is None or result.isNull():
-        raise ShellError("no result")
+        raise ShellError("no result")  # no-tr
     return result
 
 
@@ -2185,7 +2216,7 @@ def _small_box(faces):
 
     box = App.BoundBox()
     for face in faces:
-        box.add(face_facts.kept(face, "small box", lambda face=face: of(face)))
+        box.add(face_facts.kept(face, "small box", lambda face=face: of(face)))  # no-tr
     return box
 
 
@@ -2223,7 +2254,7 @@ def _drawn_box(shape):
     for point in shape.copy().tessellate(DRAWN_FINE)[0]:
         box.add(point)
     if not box.isValid():
-        raise ValueError("nothing drawn")
+        raise ValueError("nothing drawn")  # no-tr
     _DRAWN.insert(0, (shape, box))
     del _DRAWN[DRAWN_KEPT:]
     return box
@@ -2283,10 +2314,10 @@ def _reach(normals):
 def solid_of(shape):
     """The one solid a shell is made from, or raises ShellError."""
     if shape is None or shape.isNull() or not shape.Solids:
-        raise ShellError("Make a solid first (Create Sketch, then Extrude).")
+        raise ShellError(tr("Make a solid first (Create Sketch, then Extrude)."))
     if len(shape.Solids) > 1:
         raise ShellError(
-            "Shell works on a body made of one solid; this one has %d." % len(shape.Solids)
+            tr("Shell works on a body made of one solid; this one has {count}.", count=len(shape.Solids))
         )
     return shape if shape.ShapeType == "Solid" else shape.Solids[0]
 
@@ -2384,7 +2415,7 @@ def build(shape, names, options, tags=None, explain=True):
         # (the reasons and the thickest wall were looked for for a minute, and the one thing that helps
         # was not said)
         if late and inside + outside > 0:
-            raise FormFolds(FORM_LATE % " and ".join("%g mm" % t for t in (inside, outside) if t > 0))
+            raise FormFolds(_form_late(inside, outside))
         refused = [key, _again(exc), None]
         if not late:
             _REFUSED.insert(0, refused)
@@ -2441,9 +2472,9 @@ _SAID = {"note": ""}  # what a person should know about the walls being made (fo
 
 def _built(shape, names, opts, inside, outside, tags):
     if opts["direction"] in ("inside", "both") and inside <= 0:
-        raise ShellError("The inside thickness must be more than 0 mm.")
+        raise ShellError(tr("The inside thickness must be more than 0 mm."))
     if opts["direction"] in ("outside", "both") and outside <= 0:
-        raise ShellError("The outside thickness must be more than 0 mm.")
+        raise ShellError(tr("The outside thickness must be more than 0 mm."))
     solid = solid_of(shape)
     join = _join(opts)
     faces = []
@@ -2452,7 +2483,7 @@ def _built(shape, names, opts, inside, outside, tags):
             # "?Face3": a reference FreeCAD lost track of; the face with the same number
             faces.append(shape.getElement(name.lstrip("?")))
         except Exception:
-            raise ShellError(NO_LONGER % name)
+            raise ShellError(no_longer(name))
     try:
         walls = _walls(solid, faces, opts, join, tags)
     except ShellError:
@@ -2497,9 +2528,9 @@ def _look_into(refusal, shape, names, opts):
 
 
 WOUND = (
-    "Walls cannot follow the thread (or another face that winds round) of this part. Shell the "
+    tr("Walls cannot follow the thread (or another face that winds round) of this part. Shell the "
     "part before the thread is made: drag this step to the left of the Thread in the timeline, "
-    "or roll back to before it and shell there."
+    "or roll back to before it and shell there.")
 )
 
 
@@ -2517,20 +2548,38 @@ def _wound(solid, removed):
 
 # The thinnest wall asked of OpenCASCADE to tell "too thick" from "cannot offset this part".
 PROBE = 0.01  # mm
-KERNEL_CANNOT = (
-    "FreeCAD's geometry kernel cannot offset the faces of this part: it gives up even for a "
-    "%g mm wall, so no wall thickness works here: the thickness is not the problem. It "
-    "happens where flat faces meet a curved face at a corner, as an Intersect or a cut across "
-    "a curved side leaves them. Shell the part before that step, or shell its pieces and "
-    "join them."
-)
-FORM_LATE = (
-    "No %s wall can be made here after the holes and roundings of this sculpted body. Make the Shell "
-    "before them: drag the timeline's marker back to just after the Form step, make it there, and drag the "
-    "marker to the end again."
-)
-FOLDS = "The form bends more tightly than this wall is thick."
-FORM_FIRST = " Of a finished form: put the Shell right after the form, before its holes and roundings."
+
+
+def _kernel_cannot(thinnest):
+    return tr(
+        "FreeCAD's geometry kernel cannot offset the faces of this part: it gives up even for a "
+        "{thickness} mm wall, so no wall thickness works here: the thickness is not the problem. It "
+        "happens where flat faces meet a curved face at a corner, as an Intersect or a cut across "
+        "a curved side leaves them. Shell the part before that step, or shell its pieces and "
+        "join them.",
+        thickness="%g" % thinnest,
+    )
+
+
+def _form_late(inside, outside):
+    if inside > 0 and outside > 0:
+        return tr(
+            "No {inside} mm and {outside} mm wall can be made here after the holes and roundings of this sculpted "
+            "body. Make the Shell before them: drag the timeline's marker back to just after the Form step, make "
+            "it there, and drag the marker to the end again.",
+            inside="%g" % inside,
+            outside="%g" % outside,
+        )
+    return tr(
+        "No {thickness} mm wall can be made here after the holes and roundings of this sculpted body. Make the "
+        "Shell before them: drag the timeline's marker back to just after the Form step, make it there, and drag "
+        "the marker to the end again.",
+        thickness="%g" % max(inside, outside),
+    )
+
+
+FOLDS = tr("The form bends more tightly than this wall is thick.")
+FORM_FIRST = tr("Of a finished form: put the Shell right after the form, before its holes and roundings.")
 _PROBED = {}  # (part, faces, join, walls) -> True when OpenCASCADE gave up at PROBE as well
 PROBED_KEPT = 16
 
@@ -2570,7 +2619,7 @@ def _no_thickness_works(shape, solid, faces, names, opts, join):
         _PROBED[key] = cannot
     if cannot:
         form = _smooth_faces(solid) >= SMOOTH_MANY
-        raise ShellError(KERNEL_CANNOT % thinnest + (FORM_FIRST if form else ""))
+        raise ShellError(tjoin(" ", [_kernel_cannot(thinnest)] + [FORM_FIRST] * form))
 
 
 def _patches(shape):
@@ -2636,7 +2685,7 @@ def _walls(solid, faces, opts, join, tags):
             made = _cut_walls(solid, faces, opts, join, tags)
             if not _stops_half_way(solid, faces, made, opts, join):
                 return made
-            refusal = KernelGaveUp(GAVE_UP % (thicknesses(opts)[0], "inside"))
+            refusal = KernelGaveUp(gave_up(thicknesses(opts)[0], "inside"))
         except ShellError as exc:
             refusal = exc
         made = _piece_by_piece(solid, faces, opts, join)
@@ -2666,7 +2715,7 @@ def _walls(solid, faces, opts, join, tags):
     try:
         made = plan.make(tags)
     except Exception as exc:
-        raise FormFolds("The walls of this form could not be made: %s" % exc)
+        raise FormFolds(tr("The walls of this form could not be made: {error}", error=str(exc)))
     _SAID["note"] = plan.uneven()
     _check(solid, made, inside, outside)
     return made
@@ -2714,7 +2763,7 @@ def _piece_by_piece(solid, faces, opts, join):
             if shell_cells.not_where_it_should_be(solid, kept, faces, made, inside) is None:
                 return made
         if loose:
-            raise LeftLoose(FALLS_APART % (inside, loose))
+            raise LeftLoose(falls_apart(inside, loose))
         return None
     except LeftLoose:
         raise
@@ -2797,7 +2846,7 @@ def _opened_pieces(solid, faces, kept, inside):
         loose = []
         made = _opened(solid, faces, normals, rooms[0], -inside, loose)
         if loose:
-            raise LeftLoose(FALLS_APART % (inside, loose[0]))
+            raise LeftLoose(falls_apart(inside, loose[0]))
         if made is not None and shell_cells.not_where_it_should_be(solid, kept, faces, made, inside) is None:
             return made
     return None
@@ -2837,7 +2886,7 @@ def _cut_walls(solid, faces, opts, join, tags, first=False):
             try:
                 result = walls[0].fuse(walls[1])
             except Exception:
-                raise ShellError("The inside and outside walls could not be joined here.")
+                raise ShellError(tr("The inside and outside walls could not be joined here."))
     else:
         inner = _offset(solid, -inside, join, "inside", first) if inside > 0 else solid
         outer = _offset(solid, outside, join, "outside", first) if outside > 0 else solid
@@ -2848,10 +2897,10 @@ def _cut_walls(solid, faces, opts, join, tags, first=False):
         try:
             result = _hollow(outer, inner) if _curved(outer) else outer.cut(inner)
         except Exception:
-            raise ShellError("The hollow part could not be made with these walls.")
+            raise ShellError(tr("The hollow part could not be made with these walls."))
         if len(result.Shells) != len(outer.Shells) + len(inner.Shells):
             # (the inside does not touch the outside: both must come back whole)
-            raise ShellError("The hollow part could not be made with these walls.")
+            raise ShellError(tr("The hollow part could not be made with these walls."))
     try:
         _check(solid, result, inside, outside, kept, faces, solid_box)
     except ShellError as exc:
@@ -2865,8 +2914,8 @@ def _sharp_gives_up(shape, names, opts, join):
     (a narrow slot open at the side): raises ShellError saying so instead of "too thick"."""
     if join == 2 and _rounded_works(shape, names, opts):
         raise ShellError(
-            "Sharp corners cannot be made with these walls here (FreeCAD's geometry kernel "
-            "gives up). Choose Shell Type Rounded, or try another thickness."
+            tr("Sharp corners cannot be made with these walls here (FreeCAD's geometry kernel "
+            "gives up). Choose Shell Type Rounded, or try another thickness.")
         )
 
 
@@ -2889,8 +2938,7 @@ def _check(solid, result, inside, outside, kept=None, removed=(), solid_box=None
         raise ShellError(too_thick(what, biggest))
     if len(result.Solids) > 1:
         raise ShellError(
-            "These walls would split the part into %d pieces. Try a thinner wall."
-            % len(result.Solids)
+            tr("These walls would split the part into {count} pieces. Try a thinner wall.", count=len(result.Solids))
         )
     # The cheap checks first: OpenCASCADE's validity check crashed FreeCAD (segfault in
     # BRepCheck_Solid) on some walls far too thick, whose result has an open shell and often
@@ -2986,10 +3034,10 @@ def reason_heard(shape, names, options, words):
         what = "inside" if inside >= outside else "outside"
         words = str(entry[1]) if entry is not None else too_thick(what, max(inside, outside))
     if entry is None:
-        entry = [key, ShellError(words), None]
+        entry = [key, ShellError(known_text(words)), None]
         _REFUSED.insert(0, entry)
         del _REFUSED[REFUSED_KEPT:]
-    entry[2] = ShellError(words)
+    entry[2] = ShellError(known_text(words))
 
 
 def asked_outside(shape, names, options):
@@ -3190,6 +3238,7 @@ class ShellFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         add(
             "App::PropertyLinkSub",
             "Faces",
@@ -3205,6 +3254,7 @@ class ShellFeature:
             obj.ShellType = ["Sharp", "Rounded"]
         if add("App::PropertyBool", "Refine", "Merge faces that end up in one plane, like Fusion"):
             obj.Refine = True
+        # no-tr: end
         if "Fission180Type" not in obj.PropertiesList:
             obj.addProperty("App::PropertyString", "Fission180Type", "Base", "", 4)  # hidden
             obj.Fission180Type = KIND
@@ -3233,11 +3283,11 @@ class ShellFeature:
 
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
-            raise ShellError("Shell needs a solid before it in the timeline.")
+            raise ShellError(tr("Shell needs a solid before it in the timeline."))
         link = obj.Faces
         gone = some_picks.lost_pick(obj, "Faces")
         if gone:
-            raise ShellError(NO_LONGER % gone)
+            raise ShellError(no_longer(gone))
         names = [s.lstrip("?") for s in (link[1] if link else []) if s]
         result = build(base.Shape, names, _fp_options(obj), tags=wall_tags(obj))
         form._note(obj, _BUILT.get("note", ""))
@@ -3312,7 +3362,7 @@ def make(body, base, names, options, name="Shell", before=None, formulas=None):
     """A new shell at the end of `body` (or just before `before`), on `base` (normally
     body.Tip). Not recomputed. Returns the feature."""
     if base is None or base.Shape.isNull() or not base.Shape.Solids:
-        raise ShellError("Make a solid first (Create Sketch, then Extrude).")
+        raise ShellError(tr("Make a solid first (Create Sketch, then Extrude)."))
     opts = with_defaults(options)
     names = list(names or [])
     if needs_own_feature(names, opts, base.Shape):
@@ -3339,7 +3389,7 @@ def apply(feature, base, names, options, formulas=None):
     direction = opts["direction"]
     if feature.TypeId == NATIVE:
         if needs_own_feature(names, opts, _shape_of(base)):
-            raise ShellError("FreeCAD's shell cannot do this; use update() to switch.")
+            raise ShellError("FreeCAD's shell cannot do this; use update() to switch.")  # no-tr
         old = feature.Base
         if not (old and old[0] is base and list(old[1]) == names):
             feature.Base = (base, names)
@@ -3437,7 +3487,7 @@ def update(feature, base, names, options, formulas=None):
 def _replace(old, base, names, options, formulas):
     body = owner_body(old)
     if body is None:
-        raise ShellError("The shell is not in a body.")
+        raise ShellError(tr("The shell is not in a body."))
     doc = old.Document
     was_tip = body.Tip is old
     label = old.Label
@@ -3621,7 +3671,7 @@ def friendly(text):
     """FreeCAD's error text for a failed Thickness, in plain words."""
     low = (text or "").lower()
     if "thick solid" in low or "command not done" in low or "failed" in low:
-        return "The shell cannot be made with these faces and this thickness. Try a thinner wall."
+        return tr("The shell cannot be made with these faces and this thickness. Try a thinner wall.")
     if "invalid face reference" in low:
-        return "A picked face no longer exists (an earlier step changed the part). Pick it again."
-    return text
+        return tr("A picked face no longer exists (an earlier step changed the part). Pick it again.")
+    return known_text(text)

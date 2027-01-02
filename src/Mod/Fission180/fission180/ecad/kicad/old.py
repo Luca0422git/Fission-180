@@ -21,6 +21,7 @@ from ..place import symbol_matrix
 from . import sch, sym
 from .mod import long_uid
 from .pieces import KiCadFileError
+from ...i18n import tr, trn
 
 MIL = 25_400
 _WORDS = re.compile(r'"((?:[^"\\]|\\.)*)"|(\S+)')
@@ -50,7 +51,7 @@ class Lines:
         self.at = 0
         self.strange = collections.Counter()
         if not self.rows or not self.rows[0].startswith(start):
-            raise KiCadFileError("%s does not start with %s: it is no such file" % (name, start))
+            raise KiCadFileError(tr("{file} does not start with {start}: it is no such file", file=name, start=start))
 
     def next(self):
         """The next line, None at the end."""
@@ -60,7 +61,7 @@ class Lines:
     def must(self):
         row = self.next()
         if row is None:
-            raise ValueError("the file ends in the middle of something")
+            raise ValueError(tr("the file ends in the middle of something"))
         return row
 
     def until(self, end):
@@ -76,12 +77,12 @@ class Lines:
         self.strange[(row.split() or [""])[0][:40]] += 1
 
     def problem(self, problem):
-        return KiCadFileError("%s, near line %d: %s" % (self.name, self.at + 1, problem))
+        return KiCadFileError(tr("{file}, near line {line}: {problem}", file=self.name, line="%d" % (self.at + 1), problem=str(problem)))
 
     def tell(self, notes):
         if self.strange:
             some = ", ".join('"%s" (%d)' % one for one in self.strange.most_common(8))
-            notes.append("Not understood in %s and left out: lines that start with %s. The file itself is not changed." % (self.name, some))
+            notes.append(tr("Not understood in {file} and left out: lines that start with {beginnings}. The file itself is not changed.", file=self.name, beginnings=some))
 
 
 def words(row):
@@ -139,7 +140,7 @@ def read(texts, root, drawings=None, project="", notes=None):
     root = sch.clean(root)
     text = texts.get(root)
     if text is None:
-        raise KiCadFileError("the schematic %s is not there" % root)
+        raise KiCadFileError(tr("the schematic {file} is not there", file=root))
     schematic = model.Schematic(root=new_name(root), project=project)
     places, wanted = {}, []  # places: {id(symbol): {path in the file: [reference, unit]}}
     waiting = [(root, text)]
@@ -151,7 +152,7 @@ def read(texts, root, drawings=None, project="", notes=None):
             if there and box.file not in schematic.sheets and there not in [one[0] for one in waiting]:
                 text = texts.get(there)
                 if text is None:
-                    notes.append('The file %s of the sheet "%s" is missing: the sheet is empty.' % (there, box.name))
+                    notes.append(tr('The file {file} of the sheet "{sheet}" is missing: the sheet is empty.', file=there, sheet=box.name))
                 else:
                     waiting.append((there, text))
     _own_numbers(schematic, notes)
@@ -166,7 +167,7 @@ def new_name(file):
 
 
 def _read_sheet(text, file, places, wanted, notes):
-    lines = Lines(text, file, "EESchema Schematic File")
+    lines = Lines(text, file, "EESchema Schematic File")  # no-tr
     sheet = model.Sheet()
     try:
         while True:
@@ -211,7 +212,7 @@ def _page(lines, row, sheet):
     paper = words(row)
     size = [one for one in paper[2:4] if _NUMBER.match(one)]
     if paper[1] == "User" and len(size) == 2:
-        sheet.paper = "User %g %g" % tuple(round(float(one) * 0.0254, 3) for one in size)
+        sheet.paper = "User %g %g" % tuple(round(float(one) * 0.0254, 3) for one in size)  # no-tr: the file's own word
     else:
         sheet.paper = paper[1] + (" portrait" if "portrait" in paper else "")
     title, others = sheet.title, {"Title": "title", "Date": "date", "Rev": "revision", "Comp": "company"}
@@ -321,7 +322,7 @@ def _bitmap(lines, sheet):
     try:
         one.text = base64.b64encode(binascii.unhexlify("".join(data))).decode("ascii")
     except binascii.Error as problem:
-        raise ValueError("a picture's data are damaged") from problem
+        raise ValueError(tr("a picture's data are damaged")) from problem
     if one.text:
         sheet.graphics.append(one)
 
@@ -392,7 +393,7 @@ def _turn(one, matrix):
             one.angle, one.mirror = angle, mirror
             if tuple(symbol_matrix(one)[:4]) == (matrix[0], matrix[2], matrix[1], matrix[3]):
                 return
-    raise ValueError("a symbol is turned in a way that does not exist: %s" % matrix)
+    raise ValueError(tr("a symbol is turned in a way that does not exist: {matrix}", matrix=matrix))
 
 
 # ----------------------------------------------------------------------------------------- numbers and references
@@ -407,7 +408,8 @@ def _own_numbers(schematic, notes):
                 twice += 1
             seen.add(one.uid)
     if twice:
-        notes.append("%d parts shared their number with another one and have a new one now: the board finds them by their name." % twice)
+        notes.append(trn("{n} part shared its number with another one and has a new one now: the board finds it by its name.",
+                         "{n} parts shared their number with another one and have a new one now: the board finds them by their name.", twice))
 
 
 def _references(schematic, places):
@@ -488,11 +490,13 @@ def _draw(schematic, drawings, wanted, project, notes):
             else:
                 sch._name_by_pin(one, drawn, renamed)
     for value, name in sorted(renamed):
-        notes.append('Power symbols "%s" are named %s now, after the net they are on (since KiCad 8 the name decides).' % (value, name))
+        notes.append(tr('Power symbols "{old}" are named {name} now, after the net they are on (since KiCad 8 the name decides).', old=value, name=name))
     if missing:
-        some = ", ".join("%s (%d)" % one for one in missing.most_common(8)) + (" and more" if len(missing) > 8 else "")
+        symbols = ", ".join("%s (%d)" % one for one in missing.most_common(8))
+        if len(missing) > 8:
+            symbols = tr("{names} and more", names=symbols)
         notes.append(
-            "These symbols are in no library of the project, so their parts have no drawing and no pins here: %s." % some
+            tr("These symbols are in no library of the project, so their parts have no drawing and no pins here: {symbols}.", symbols=symbols)
         )
 
 
@@ -508,7 +512,7 @@ _FILLS = {"F": "solid", "f": "background", "N": ""}
 def read_symbols(text, library="", descriptions=None, file="", notes=None):
     """[Symbol] of a .lib file; a second name of a symbol (ALIAS) is one that `extends` it. `descriptions`: read_descriptions()
     of the .dcm beside it."""
-    lines = Lines(text, file or "the library", "EESchema-LIBRARY")
+    lines = Lines(text, file or tr("the library"), "EESchema-LIBRARY")
     out, descriptions = [], descriptions or {}
     try:
         while True:
@@ -532,7 +536,7 @@ def _read_def(lines, row, library, descriptions):
     name = said[1]
     one = model.Symbol(name=escaped(name.lstrip("~") or name), library=library, units=max(1, int(said[7])))
     if one.units > sym.MOST:
-        raise ValueError('the symbol "%s" says it has %d units' % (name, one.units))
+        raise ValueError(tr('the symbol "{name}" says it has {units} units', name=name, units="%d" % (one.units,)))
     one.pin_name_offset = mil(said[4])
     one.pin_numbers_hidden, one.pin_names_hidden = said[5] == "N", said[6] == "N"
     one.units_locked = said[8] == "L"
@@ -630,7 +634,7 @@ def _polygon(one, row):
     numbers = [mil(part) for part in said[5 : 5 + 2 * count]]
     points = list(zip(numbers[::2], numbers[1::2], strict=True))
     if len(points) != count:
-        raise ValueError("a line has fewer points than it says")
+        raise ValueError(tr("a line has fewer points than it says"))
     one.graphics.append(_graphic("polyline", points, said[2], said[3], said[4], (said[5 + 2 * count :] or ["N"])[0]))
 
 

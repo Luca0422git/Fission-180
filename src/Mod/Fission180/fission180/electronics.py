@@ -32,6 +32,7 @@ import FreeCAD as App
 
 from . import bodies, change_log, transactions, warn
 from .ecad import model, store
+from .i18n import tr
 
 TYPE = "ElecDesign"
 PREFIX = "Elec_"  # Elec_board_tracks ...
@@ -178,7 +179,7 @@ def create(doc, name="Electronics", copper=2, design=None, texts=None):
         texts = dict(texts, **store.dump(_named(design, name), ["design"]))
     design.name = name
     _observe()
-    with _step(doc, "New Electronics Design"):
+    with _step(doc, tr("New Electronics Design")):
         obj = doc.addObject("App::FeaturePython", "Electronics")
         obj.addProperty("App::PropertyString", "Fission180Type", GROUP, "", 4).Fission180Type = TYPE
         proxy = ElecDesignProxy(obj)
@@ -199,7 +200,7 @@ def create(doc, name="Electronics", copper=2, design=None, texts=None):
     return obj
 
 
-def remove(obj, name="Delete Electronics Design"):
+def remove(obj, name=tr("Delete Electronics Design")):
     """The electronics design goes, with its 3D board: one undo step."""
     doc = obj.Document
     with _step(doc, name):
@@ -219,11 +220,9 @@ def remove(obj, name="Delete Electronics Design"):
 
 def rename(obj, name):
     """Its name in the browser and on its tabs: one undo step."""
-    with edit(obj, "Rename %s" % obj.Label, ["design"]) as design:
+    with edit(obj, tr("Rename {name}", name=obj.Label), ["design"]) as design:
         design.name = store.whole(name)
 
-
-DAMAGED = "%s is damaged in this file: %s. Nothing of it was changed: open an earlier version of this design (File > Version History), or delete it."
 
 
 def readable(doc):
@@ -262,7 +261,8 @@ def read(obj):
         try:
             design = store.load(texts, _BEFORE.pop(_key(obj), None))
         except store.Damaged as exc:
-            raise Unreadable(DAMAGED % (obj.Label, exc))
+            raise Unreadable(tr("{design} is damaged in this file: {what}. Nothing of it was changed: open an earlier version of this design (File > Version History), or delete it.",
+                                design=obj.Label, what=str(exc)))  # fmt: skip
         except ValueError as exc:
             raise Unreadable(str(exc))
         held = _CACHE[_key(obj)] = [design, texts]
@@ -291,7 +291,7 @@ def edit(obj, name, sections=None):
     """Change the Design as one undo step `name`. `sections`: the ones that can have changed (store.NAMES), to spare
     the writing of a big board's others; None: all are compared. See the module's text for steps inside steps."""
     if not there(obj):
-        raise Gone("This electronics design is not there any more: nothing was changed.")
+        raise Gone(tr("This electronics design is not there any more: nothing was changed."))
     proxy = obj.Proxy
     if getattr(proxy, "_editing", False):
         proxy._sections = None if sections is None or proxy._sections is None else set(proxy._sections) | set(sections)

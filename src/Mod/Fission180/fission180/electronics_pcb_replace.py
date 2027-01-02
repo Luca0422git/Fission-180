@@ -5,24 +5,28 @@ from .compat import QtCore, QtWidgets
 from .ecad import swap_footprint
 from .ecad.model import Fact
 from .electronics_pcb_dialogs import Window
+from .find_words import fits
+from .i18n import known_text, tfmt, tjoin, tr, trn
 
 ROLE = QtCore.Qt.UserRole
 
 
 class ReplaceWindow(Window):
     def __init__(self, editor, uids):
-        super().__init__(editor, "Fission180ElecPcbReplace", "Replace", ok="Replace")
+        super().__init__(editor, "Fission180ElecPcbReplace", tr("Replace"), ok=tr("Replace"))
         from .electronics_sch_panels import Picture
 
         self.uids = uids
         those = [editor.thing(uid) for uid in uids]
-        names = ", ".join(one.reference or one.name for one in those[:6]) + (" and %d more" % (len(those) - 6) if len(those) > 6 else "")
+        names = ", ".join(one.reference or one.name for one in those[:6])
+        if len(those) > 6:
+            names = tr("{names} and {count} more", names=names, count=len(those) - 6)
         now = sorted({one.name for one in those})
-        head = QtWidgets.QLabel("%s: %s" % (names, ", ".join(now)))
+        head = QtWidgets.QLabel(tfmt("{names}: {footprints}", names=names, footprints=", ".join(now)))
         head.setWordWrap(True)
         self.search = QtWidgets.QLineEdit()
         self.search.setObjectName("Fission180ElecPcbReplaceSearch")
-        self.search.setPlaceholderText("Search footprints with the same pins")
+        self.search.setPlaceholderText(tr("Search footprints with the same pins"))
         self.search.setClearButtonEnabled(True)
         self.list = QtWidgets.QListWidget()
         self.list.setObjectName("Fission180ElecPcbReplaceList")
@@ -41,13 +45,13 @@ class ReplaceWindow(Window):
         self.resize(420, 560)
 
     def fill(self):
-        words = self.search.text().lower().split()
+        typed = self.search.text()
         self.list.clear()
         for one in self.many:
-            if all(word in ("%s %s" % (one.id, one.description)).lower() for word in words):
+            if fits(typed, one.id, known_text(one.description)):
                 item = QtWidgets.QListWidgetItem(one.name)
                 item.setData(ROLE, one)
-                item.setToolTip(one.description or one.name)
+                item.setToolTip(known_text(one.description) or one.name)
                 self.list.addItem(item)
         if self.list.count():
             self.list.setCurrentRow(0)
@@ -61,10 +65,10 @@ class ReplaceWindow(Window):
         self.buttons.button(QtWidgets.QDialogButtonBox.Ok).setEnabled(one is not None)
         if one is None:
             self.picture.show_scene(None)
-            self.words.setText("No other footprint has the same pins." if not self.many else "Nothing found.")
+            self.words.setText(tr("No other footprint has the same pins.") if not self.many else tr("Nothing found."))
             return
         self.picture.show_scene(footprint_scene(one))
-        self.words.setText(one.description or one.name)
+        self.words.setText(known_text(one.description) or one.name)
 
     def choose(self, name):
         for row in range(self.list.count()):
@@ -76,9 +80,9 @@ class ReplaceWindow(Window):
     def take(self):
         item = self.list.currentItem()
         if item is None:
-            raise ValueError("Choose a footprint.")
+            raise ValueError(tr("Choose a footprint."))
         found, before = item.data(ROLE), self.editor.open_count
-        self.change("Replace", lambda design: swap_footprint.replace(design, self.uids, found))
+        self.change(tr("Replace"), lambda design: swap_footprint.replace(design, self.uids, found))
         more = self.editor.open_count - before
-        words = "%s is there now." % found.name
-        self.editor.say(Fact(words) if more <= 0 else words + " %d connection%s to route again: the airwires show them." % (more, "" if more == 1 else "s"))
+        words = tr("{footprint} is there now.", footprint=found.name)
+        self.editor.say(Fact(words) if more <= 0 else tjoin(" ", [words, trn("{n} connection to route again: the airwires show them.", "{n} connections to route again: the airwires show them.", more)]))

@@ -17,22 +17,24 @@ import csv
 import io
 
 from . import simulation_molding_core as molding
+from .saved_words import known_words
 from .simulation_core import fmt
+from .i18n import shown as as_shown, tfmt, tjoin, tr, trn
 
-SLOW_FILL = "a slow fill: the pressure is at least this"  # (molding.is_slow)
+SLOW_FILL = tr("a slow fill: the pressure is at least this")  # (molding.is_slow)
 
 # key: (title, family of simulation_setup_core.QUANTITIES or None, which end is the bad one)
 COLUMNS = {
-    "safety": ("Safety Factor", None, "low"),
-    "stress": ("Largest Stress", "pressure", "high"),
-    "movement": ("Largest Movement", "length", "high"),
-    "hz": ("Lowest Frequency", "frequency", "low"),
-    "factor": ("Load Factor", None, "low"),
-    "hot": ("Hottest", "temperature", "high"),
-    "cold": ("Coldest", "temperature", "low"),
-    "push": ("Injection Pressure", "pressure", "high"),
-    "clamp": ("Clamp Force to Fill", "force", "high"),
-    "filled": ("Filled (%)", None, "low"),
+    "safety": (tr("Safety Factor"), None, "low"),
+    "stress": (tr("Largest Stress"), "pressure", "high"),
+    "movement": (tr("Largest Movement"), "length", "high"),
+    "hz": (tr("Lowest Frequency"), "frequency", "low"),
+    "factor": (tr("Load Factor"), None, "low"),
+    "hot": (tr("Hottest"), "temperature", "high"),
+    "cold": (tr("Coldest"), "temperature", "low"),
+    "push": (tr("Injection Pressure"), "pressure", "high"),
+    "clamp": (tr("Clamp Force to Fill"), "force", "high"),
+    "filled": (tr("Filled (%)"), None, "low"),
 }
 KEYS = {
     "static_stress": ("safety", "stress", "movement"),
@@ -44,18 +46,24 @@ KEYS = {
 }
 # what a person asks of a type: (key, words of the field, words of the answer, default, how a
 # row that does not reach it is called)
-_STRONG = ("safety", "Safety factor at least", "a safety factor of %s", 3.0, "too weak")
+_STRONG = ("safety", tr("Safety factor at least"), tr("a safety factor of %s"), 3.0, tr("too weak"))
 WISHES = {
     "static_stress": _STRONG,
     "thermal_stress": _STRONG,
-    "modal": ("hz", "Frequency at least", "%s", None, "too low"),
-    "buckling": ("factor", "Load factor at least", "a load factor of %s", 3.0, "too weak"),
-    "thermal": ("hot", "Not hotter than", "%s", None, "too hot"),
-    "injection_molding": ("push", "Injection pressure at most", "%s", 90.0, "too hard to fill"),
+    "modal": ("hz", tr("Frequency at least"), "%s", None, tr("too low")),
+    "buckling": ("factor", tr("Load factor at least"), tr("a load factor of %s"), 3.0, tr("too weak")),
+    "thermal": ("hot", tr("Not hotter than"), "%s", None, tr("too hot")),
+    "injection_molding": ("push", tr("Injection pressure at most"), "%s", 90.0, tr("too hard to fill")),
+}
+TOO = {  # the last of WISHES as a sentence begins
+    "static_stress": tr("Too weak"),
+    "modal": tr("Too low"),
+    "thermal": tr("Too hot"),
+    "injection_molding": tr("Too hard to fill"),
 }
 AT_MOST = ("thermal", "injection_molding")  # (asked is a number to stay below)
-GOOD = {"modal": "high enough", "thermal": "cool enough", "injection_molding": "easy enough to fill"}  # (the others: strong enough)
-WORST = {"modal": "the lowest", "thermal": "the hottest", "injection_molding": "the hardest to fill"}  # (the others: the weakest)
+GOOD = {"modal": tr("high enough"), "thermal": tr("cool enough"), "injection_molding": tr("easy enough to fill")}  # (the others: strong enough)
+WORST = {"modal": tr("the lowest"), "thermal": tr("the hottest"), "injection_molding": tr("the hardest to fill")}  # (the others: the weakest)
 
 
 def keys(kind):
@@ -76,11 +84,11 @@ def checked_target(kind, value):
         return None
     value = float(value)
     if value != value or value in (float("inf"), float("-inf")):
-        raise ValueError("That is not a number.")
+        raise ValueError(tr("That is not a number."))
     if kind == "thermal":
         return value  # (a temperature: below 0 is fine)
     if value <= 0:
-        raise ValueError("%s: type a number above 0." % wish(kind)[1])
+        raise ValueError(tr("{wish}: type a number above 0.", wish=wish(kind)[1]))
     return value
 
 
@@ -116,7 +124,7 @@ def numbers(kind, summaries):
             name, times = {"push": ("pressure", 1.0), "clamp": ("clamp", 1.0), "filled": ("filled", 100.0)}[key]
             out[key] = float(fill[name]) * times if fill.get(name) is not None else None
             if fill.get("verdict") == "short":
-                note = "does not fill"
+                note = tr("does not fill")
                 if key == "clamp":
                     out[key] = None  # (what the melt that got in presses says nothing of the mold)
             elif molding.is_slow(fill):
@@ -129,9 +137,9 @@ def numbers(kind, summaries):
             real = [r for r in summaries[0][1].get("modes") or [] if not r.get("rigid")]
             out[key] = None
             if not real:
-                note = "no vibration found"
+                note = tr("no vibration found")
             elif real[0].get("buckled"):
-                out[key], note = 0.0, "buckles under its loads"
+                out[key], note = 0.0, tr("buckles under its loads")
             else:
                 out[key] = float(real[0]["hz"])
     return out, case, note
@@ -189,7 +197,22 @@ def reaches(kind, row, target):
 
 
 def _names(rows):
-    return ", ".join(r["name"] for r in rows)
+    return tjoin(", ", [r["name"] for r in rows])
+
+
+def _has_worst(by, name, number):
+    what = {"name": name, "number": number}
+    if by == "hz":
+        return tr("The lowest frequency has {name}: {number}.", **what)
+    if by == "hot":
+        return tr("The highest temperature has {name}: {number}.", **what)
+    if by == "stress":
+        return tr("The largest stress has {name}: {number}.", **what)
+    if by == "push":
+        return tr("The highest injection pressure has {name}: {number}.", **what)
+    if by == "safety":
+        return tr("The lowest safety factor has {name}: {number}.", **what)
+    return tr("The lowest load factor has {name}: {number}.", **what)
 
 
 def answer(kind, rows, target, shown):
@@ -200,42 +223,62 @@ def answer(kind, rows, target, shown):
     out = []
     if not known:
         if any(r.get("state") == "done" for r in rows):
-            return ["Every result is out of date: the design or the study changed. Solve again."]
+            return [tr("Every result is out of date: the design or the study changed. Solve again.")]
         failed = [r for r in rows if r.get("state") == "failed"]
-        return ["None could be solved."] if failed else []
+        return [tr("None could be solved.")] if failed else []
     if judged_by(kind, rows) != key:
         out.append(
-            "No safety factor: the study material has no strength to compare the stress with "
-            "(Study Materials)."
+            tr("No safety factor: the study material has no strength to compare the stress with "
+            "(Study Materials).")
         )
     elif target is not None:
         good = [r for r in known if reaches(kind, r, target)]
         weak = [r for r in known if reaches(kind, r, target) is False]
         asked = words % shown(key, target)
         if good:
-            one = "stays below" if kind in AT_MOST else "reaches"
-            many = "stay below" if kind in AT_MOST else "reach"
-            text = "%s %s %s" % (_names(good), one if len(good) == 1 else many, asked)
+            what = {"names": _names(good), "asked": asked}
             weighed = [r for r in good if r.get("mass") is not None]
             if len(weighed) == len(good) > 1:
                 light = min(weighed, key=lambda r: r["mass"])
-                text += "; the lightest of them is %s (%s)" % (light["name"], shown("mass", light["mass"]))
-            out.append(text + ".")
+                what.update(lightest=light["name"], mass=shown("mass", light["mass"]))
+                text = (
+                    trn("{names} stays below {asked}; the lightest of them is {lightest} ({mass}).",
+                        "{names} stay below {asked}; the lightest of them is {lightest} ({mass}).", len(good), **what)
+                    if kind in AT_MOST
+                    else trn("{names} reaches {asked}; the lightest of them is {lightest} ({mass}).",
+                             "{names} reach {asked}; the lightest of them is {lightest} ({mass}).", len(good), **what)
+                )
+            elif kind in AT_MOST:
+                text = trn("{names} stays below {asked}.", "{names} stay below {asked}.", len(good), **what)
+            else:
+                text = trn("{names} reaches {asked}.", "{names} reach {asked}.", len(good), **what)
+            out.append(text)
         elif weak:
             best = (max if COLUMNS[key][2] == "low" else min)(weak, key=lambda r: _value(r, key))
-            does = "stays below" if kind in AT_MOST else "reaches"
+            what = {"asked": asked, "nearest": best["name"], "number": shown(key, _value(best, key))}
             if len(weak) == 1:
-                does = "does not stay below" if kind in AT_MOST else "does not reach"
-                text = "%s %s %s: it has %s." % (best["name"], does, asked, shown(key, _value(best, key)))
+                text = (
+                    tr("{nearest} does not stay below {asked}: it has {number}.", **what)
+                    if kind in AT_MOST
+                    else tr("{nearest} does not reach {asked}: it has {number}.", **what)
+                )
+            elif len(weak) == len(rows):
+                text = (
+                    tr("None stays below {asked}: the nearest is {nearest} with {number}.", **what)
+                    if kind in AT_MOST
+                    else tr("None reaches {asked}: the nearest is {nearest} with {number}.", **what)
+                )
             else:
-                who = "None" if len(weak) == len(rows) else "None of %s" % _names(weak)
-                text = "%s %s %s: the nearest is %s with %s." % (
-                    who, does, asked, best["name"], shown(key, _value(best, key))
+                what["names"] = _names(weak)
+                text = (
+                    tr("None of {names} stays below {asked}: the nearest is {nearest} with {number}.", **what)
+                    if kind in AT_MOST
+                    else tr("None of {names} reaches {asked}: the nearest is {nearest} with {number}.", **what)
                 )
             out.append(text)
         if weak and good:
             out.append(
-                "%s: %s." % (bad.capitalize(), ", ".join(
+                tfmt("{what}: {names}.", what=TOO[kind if kind in TOO else "static_stress"], names=", ".join(
                     "%s (%s)" % (r["name"], shown(key, _value(r, key))) for r in weak))
             )
     first = worst(kind, rows)[None]
@@ -243,41 +286,39 @@ def answer(kind, rows, target, shown):
         by = judged_by(kind, rows)
         row = next(r for r in known if r["id"] == first[0])
         out.append(
-            "The %s has %s: %s."
-            % ({"hz": "lowest frequency", "hot": "highest temperature", "stress": "largest stress", "push": "highest injection pressure"}.get(
-                by, "lowest " + COLUMNS[by][0].lower()), row["name"], shown(by, _value(row, by)))
+            _has_worst(by, row["name"], shown(by, _value(row, by)))
         )
     yields = [r for r in known if key == "safety" and (_value(r, key) or 1.0) < 1.0]
     if yields:
-        out.append("Below 1 the part bends for good: %s." % _names(yields))
+        out.append(tr("Below 1 the part bends for good: {names}.", names=_names(yields)))
     folds = [r for r in known if key == "factor" and (_value(r, key) or 1.0) < 1.0]
     if folds:
-        out.append("Below 1 the part buckles under these loads: %s." % _names(folds))
+        out.append(tr("Below 1 the part buckles under these loads: {names}.", names=_names(folds)))
     doubted = [r for r in known if r.get("doubt")]
     if doubted:
-        out.append("Not to be trusted yet: %s." % _names(doubted))
+        out.append(tr("Not to be trusted yet: {names}.", names=_names(doubted)))
     inside = [r for r in known if r.get("lattice")]
     if inside:
         out.append(
-            "%s: how far %s is known, but not the stress in the lattice's own walls or struts. So nobody "
-            "says it is strong enough; the stress and the safety factor are its solid parts'."
-            % (_names(inside), "it moves" if len(inside) == 1 else "they move")
+            trn("{names}: how far it moves is known, but not the stress in the lattice's own walls or struts. So nobody "
+            "says it is strong enough; the stress and the safety factor are its solid parts'.", "{names}: how far they move is known, but not the stress in the lattice's own walls or struts. So nobody "
+            "says it is strong enough; the stress and the safety factor are its solid parts'.", len(inside), names=_names(inside))
         )
     failed = [r for r in rows if r.get("state") == "failed" and r.get("fresh") is not False]
     if failed:
-        out.append("Not solved: %s." % _names(failed))
+        out.append(tr("Not solved: {names}.", names=_names(failed)))
     old = [r for r in rows if r.get("state") and r.get("fresh") is False]
     if old:
-        out.append("Out of date: %s." % _names(old))
+        out.append(tr("Out of date: {names}.", names=_names(old)))
     if kind == molding.KIND and known:
-        out.append("These are estimates: a pressure can easily be off by 30 %.")
+        out.append(tr("These are estimates: a pressure can easily be off by 30 %."))
     return out
 
 
 # -- showing them ------------------------------------------------------------------------------
 def headers(kind, units):
     """["Configuration", "Mass (kg)", ...] of the table; units: {family: unit} of the design."""
-    out = ["Configuration", _titled("Mass", units.get("mass", "kg"))]
+    out = [tr("Configuration"), _titled(tr("Mass"), units.get("mass", "kg"))]
     for key in keys(kind):
         title, family, _bad = COLUMNS[key]
         out.append(_titled(title, "Hz" if family == "frequency" else units.get(family, "") if family else ""))
@@ -285,33 +326,33 @@ def headers(kind, units):
 
 
 def _titled(title, unit):
-    return "%s (%s)" % (title, unit) if unit else title
+    return tfmt("{title} ({unit})", title=title, unit=unit) if unit else title
 
 
 def verdict(kind, row, target, first=()):
     """"strong enough", "too weak, the weakest"...: what a row is worth ("" : nothing to say).
     first: the ids of the worst rows (worst()[None])."""
     good = reaches(kind, row, target)
-    words = [] if good is None else [GOOD.get(kind, "strong enough") if good else wish(kind)[4]]
+    words = [] if good is None else [GOOD.get(kind, tr("strong enough")) if good else wish(kind)[4]]
     if row["id"] in first and counts(row):
-        words.append(WORST.get(kind, "the weakest"))
-    return ", ".join(words)
+        words.append(WORST.get(kind, tr("the weakest")))
+    return tjoin(", ", words)
 
 
 def status(row, said=""):
     """What the last column says of a row; said: its verdict()."""
     state = row.get("state")
     if not state:
-        return "Not solved"
+        return tr("Not solved")
     if row.get("fresh") is False:
-        return "Out of date"
+        return tr("Out of date")
     if state == "failed":
-        return "Could not be solved: %s" % row.get("why", "")
+        return tr("Could not be solved: {why}", why=known_words(row.get("why", "")))
     if row.get("doubt"):
-        return "Not to be trusted: %s" % row["doubt"]
-    inside = "the lattice itself is not judged" if row.get("lattice") else ""
-    words = [w for w in (said, inside, row.get("note"), row.get("case") and "worst in %s" % row["case"]) if w]
-    return "Solved" + (": " + "; ".join(words) if words else "")
+        return tr("Not to be trusted: {why}", why=known_words(row["doubt"]))
+    inside = tr("the lattice itself is not judged") if row.get("lattice") else ""
+    words = [w for w in (said, inside, known_words(row.get("note")), row.get("case") and tr("worst in {load_case}", load_case=row["case"])) if w]
+    return tr("Solved: {more}", more=tjoin("; ", words)) if words else tr("Solved")
 
 
 def cells(kind, row, number):
@@ -331,7 +372,7 @@ def csv_text(kind, rows, units, number, columns=(), target=None):
     writer = csv.writer(file, lineterminator="\r\n")
     head = headers(kind, units)
     first = worst(kind, rows)[None]
-    writer.writerow([plain(t) for t in [head[0]] + [name for _id, name in columns] + head[1:] + ["Status"]])
+    writer.writerow([plain(t) for t in [head[0]] + [name for _id, name in columns] + head[1:] + [tr("Status")]])
     for row in rows:
         texts = cells(kind, row, number)
         own = row.get("values") or {}
@@ -344,7 +385,7 @@ def csv_text(kind, rows, units, number, columns=(), target=None):
 
 def plain(text):
     """A text a spreadsheet does not take for a formula ("=..." or "@..." typed as a name)."""
-    text = " ".join(str(text).split())
+    text = " ".join(as_shown(text).split()) if isinstance(text, str) else str(text)
     return "'" + text if text[:1] in ("=", "@", "+", "-") and not _is_number(text) else text
 
 

@@ -56,6 +56,7 @@ import FreeCAD as App
 from . import curves, extrude, loft_ends, stood, warn
 from . import merge_faces
 from .bodies import has_result, opened, set_shape
+from .i18n import tr, trn
 
 GUIDES = ("rails", "centerline")
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
@@ -104,19 +105,19 @@ def options_with_defaults(options):
     merged = dict(DEFAULTS)
     merged.update({k: v for k, v in (options or {}).items() if v is not None})
     if merged["guide"] not in GUIDES:
-        raise LoftError("unknown guide type %r" % merged["guide"])
+        raise LoftError("unknown guide type %r" % (merged["guide"],))  # no-tr
     if merged["operation"] not in OPERATIONS:
-        raise LoftError("unknown operation %r" % merged["operation"])
+        raise LoftError("unknown operation %r" % (merged["operation"],))  # no-tr
     for name in ("closed", "chain", "merge", "smooth_close", "fine_rails"):
         merged[name] = bool(merged[name])
     for end in ("start", "end"):
         if merged[end + "_condition"] not in loft_ends.core.CONDITIONS:
-            raise LoftError("unknown end condition %r" % merged[end + "_condition"])
+            raise LoftError("unknown end condition %r" % (merged[end + "_condition"],))  # no-tr
         for name in ("_weight", "_angle"):
             try:
                 merged[end + name] = float(merged[end + name])
             except (TypeError, ValueError):
-                raise LoftError("the %s %s must be a number" % (end, name[1:]))
+                raise LoftError("the %s %s must be a number" % (end, name[1:]))  # no-tr
     return merged
 
 
@@ -182,7 +183,7 @@ class Section:
         if is_point(profile):
             self.point = point_of(profile)
             if self.point is None:
-                raise LoftError("A point picked as a profile is gone. Pick it again.")
+                raise LoftError(tr("A point picked as a profile is gone. Pick it again."))
             return
         if joined is not None:
             faces = [joined]
@@ -194,12 +195,15 @@ class Section:
             raise LoftError(no_area(obj, "loft"))
         if len(faces) > 1:
             raise LoftError(
-                "%s has %d separate areas; a loft goes through one area per profile. Pick the "
-                "areas one at a time." % (obj.Label, len(faces))
+                trn(
+                    "{sketch} has {n} separate area; a loft goes through one area per profile. Pick the areas one at a time.",
+                    "{sketch} has {n} separate areas; a loft goes through one area per profile. Pick the areas one at a time.",
+                    len(faces), sketch=obj.Label,
+                )
             )
         face = faces[0]
         if face.Surface.TypeId != "Part::GeomPlane":
-            raise LoftError("Only flat faces can be lofted. Pick a flat face or a sketch.")
+            raise LoftError(tr("Only flat faces can be lofted. Pick a flat face or a sketch."))
         self.face = face
         outer = face.OuterWire
         self.wires = [outer] + [w for w in face.Wires if not w.isSame(outer)]
@@ -256,32 +260,31 @@ def _one_area(profiles):
 def sections_of(profiles):
     profiles = normalize(profiles)
     if len(profiles) < 2:
-        raise LoftError("Pick at least two profiles, in the order the loft goes through them.")
+        raise LoftError(tr("Pick at least two profiles, in the order the loft goes through them."))
     sections = _joined_areas(profiles)
     if len(sections) < 2:
-        raise LoftError("Pick at least two profiles, in the order the loft goes through them.")
+        raise LoftError(tr("Pick at least two profiles, in the order the loft goes through them."))
     for i, sec in enumerate(sections):
         if sec.point is not None and 0 < i < len(sections) - 1:
-            raise LoftError("A point can only be the first or the last profile of a loft.")
+            raise LoftError(tr("A point can only be the first or the last profile of a loft."))
     shaped = [s for s in sections if s.point is None]
     if not shaped:
-        raise LoftError("A loft needs at least one profile with an area, not only points.")
+        raise LoftError(tr("A loft needs at least one profile with an area, not only points."))
     count = len(shaped[0].wires)
     for sec in shaped[1:]:
         if len(sec.wires) != count:
             raise LoftError(
-                "Every profile needs the same number of holes (%s has %d, %s has %d)."
-                % (
-                    shaped[0].profile[0].Label,
-                    count - 1,
-                    sec.profile[0].Label,
-                    len(sec.wires) - 1,
+                tr("Every profile needs the same number of holes ({profile} has {holes}, {other} has {other_holes}).",
+                    profile=shaped[0].profile[0].Label,
+                    holes=count - 1,
+                    other=sec.profile[0].Label,
+                    other_holes=len(sec.wires) - 1,
                 )
             )
     for a, b in zip(sections, sections[1:]):
         if (a.center - b.center).Length < 1e-6 and _coplanar(a, b):
             raise LoftError(
-                "Two profiles lie on top of each other. Pick profiles in different places."
+                tr("Two profiles lie on top of each other. Pick profiles in different places.")
             )
     return sections
 
@@ -318,12 +321,9 @@ def check_folds(sections, closed):
                 pass
         if not inside:
             raise LoftError(
-                "The loft would come back through itself%s."
-                % (
-                    ": these profiles stand in one line, so it cannot be Closed"
-                    if closed and (c is sections[0] or c is sections[1] or b is sections[-1])
-                    else ". Pick the profiles in the order they stand"
-                )
+                tr("The loft would come back through itself: these profiles stand in one line, so it cannot be Closed.")
+                if closed and (c is sections[0] or c is sections[1] or b is sections[-1])
+                else tr("The loft would come back through itself. Pick the profiles in the order they stand.")
             )
 
 
@@ -333,18 +333,17 @@ def check_sound(tool, sections, centerline=False):
     apart (OpenCASCADE moves the profile to the line's end)."""
     if tool.isNull() or not tool.isValid():
         raise LoftError(
-            "The loft runs into itself. Pick the profiles in the order they stand, or move "
-            "them further apart."
+            tr("The loft runs into itself. Pick the profiles in the order they stand, or move "
+            "them further apart.")
         )
     size = tool.BoundBox.DiagonalLength
     if tool.Volume < 1e-9 * tool.Area * size:
         raise LoftError(
-            "The loft comes out flat, with nothing inside: "
-            + (
-                "the centerline must leave the profiles, not run along them."
-                if centerline
-                else "its profiles lie in one plane. Pick profiles that stand apart."
-            )
+            tr("The loft comes out flat, with nothing inside: the centerline must leave the profiles, not run "
+               "along them.")
+            if centerline
+            else tr("The loft comes out flat, with nothing inside: its profiles lie in one plane. Pick profiles that "
+                    "stand apart.")
         )
     if not centerline:
         return
@@ -355,8 +354,8 @@ def check_sound(tool, sections, centerline=False):
             points = [section.point]
         if max(tool.distToShape(_vertex(p))[0] for p in points) > max(1e-2, 1e-3 * size):
             raise LoftError(
-                "The loft along this centerline does not reach profile %d: the centerline must "
-                "run from the first profile to the last." % (i + 1)
+                tr("The loft along this centerline does not reach profile {profile}: the centerline must "
+                "run from the first profile to the last.", profile=i + 1)
             )
 
 
@@ -391,7 +390,7 @@ def _solid(shape):
             # pass every except clause.
             solid = Part.makeSolid(Part.makeShell(shape.Faces))
         except Exception:
-            raise LoftError("The loft does not close into a solid. Check the profiles.")
+            raise LoftError(tr("The loft does not close into a solid. Check the profiles."))
     if solid.Volume < 0:
         solid = solid.copy()
         solid.reverse()
@@ -406,8 +405,8 @@ def _thru(items, closed):
     except Exception as exc:
         warn("loft: %s" % (str(exc) or type(exc).__name__))
         raise LoftError(
-            "The profiles cannot be lofted. Check that they stand apart, face the same way and "
-            "do not cross each other."
+            tr("The profiles cannot be lofted. Check that they stand apart, face the same way and "
+            "do not cross each other.")
         )
     return _solid(shape)
 
@@ -424,19 +423,19 @@ def _along(centerline, items, stations=0):
         for item in items:
             mk.add(item, False, False)
         if not mk.isReady():
-            raise LoftError("The loft cannot follow this centerline.")
+            raise LoftError(tr("The loft cannot follow this centerline."))
         if stations:
             return _simulated(mk, stations)
         mk.build()
         if not mk.makeSolid():
-            raise LoftError("The loft does not close into a solid along the centerline.")
+            raise LoftError(tr("The loft does not close into a solid along the centerline."))
         return _solid(mk.shape())
     except LoftError:
         raise
     except Exception as exc:
         raise LoftError(
-            "The profiles cannot follow this centerline (%s). The centerline must run through "
-            "the profiles' order." % (str(exc) or type(exc).__name__)
+            tr("The profiles cannot follow this centerline ({error}). The centerline must run through "
+            "the profiles' order.", error=(str(exc) or type(exc).__name__))
         )
 
 
@@ -483,7 +482,7 @@ def _simulated(mk, count):
     """The sections a pipe shell passes through at `count` places (wires)."""
     found = loft_ends.simulated(mk, count)
     if len(found) < 2:
-        raise LoftError("The loft cannot follow this centerline.")
+        raise LoftError(tr("The loft cannot follow this centerline."))
     return found
 
 
@@ -491,7 +490,7 @@ def _rail_loft(sections, rails, merge=False, options=None):
     """A loft through the profiles plus extra sections that touch the rails (options with
     end conditions: those bend its ends, loft_ends.thru_rows)."""
     if any(len(s.wires) > 1 for s in sections):
-        raise LoftError("Rails work with profiles without holes. Cut the holes afterwards.")
+        raise LoftError(tr("Rails work with profiles without holes. Cut the holes afterwards."))
     normal = App.Vector(sections[0].normal)
     if _turning(sections):
         return _rail_loft_turning(sections, rails, merge, options)
@@ -501,7 +500,7 @@ def _rail_loft(sections, rails, merge=False, options=None):
     if any(abs(d) < 1e-6 for d in steps) or (
         any(d > 0 for d in steps) and any(d < 0 for d in steps)
     ):
-        raise LoftError("With rails, the profiles must follow each other in one direction.")
+        raise LoftError(tr("With rails, the profiles must follow each other in one direction."))
     contacts = []
     for j, rail in enumerate(rails):
         row = []
@@ -509,8 +508,7 @@ def _rail_loft(sections, rails, merge=False, options=None):
             hit = _plane_hit(rail, s.center, normal)
             if hit is None or s.wires[0].distToShape(_vertex(hit))[0] > 1e-3:
                 raise LoftError(
-                    "Rail %d does not touch profile %d. A rail must run through every profile."
-                    % (j + 1, i + 1)
+                    tr("Rail {rail} does not touch profile {profile}. A rail must run through every profile.", rail=j + 1, profile=i + 1)
                 )
             row.append(s.wires[0].distToShape(_vertex(hit))[1][0][0])
         contacts.append(row)
@@ -538,7 +536,7 @@ def _rail_loft(sections, rails, merge=False, options=None):
                 on_wire = wire.distToShape(_vertex(guess))[1][0][0]
                 target = _plane_hit(rail, guess, normal)
                 if target is None:
-                    raise LoftError("Rail %d stops between two profiles." % (j + 1))
+                    raise LoftError(tr("Rail {rail} stops between two profiles.", rail=j + 1))
                 pairs.append((on_wire, target))
             if len(pairs) == 1:
                 m = App.Matrix()
@@ -622,7 +620,7 @@ def tool_shape(profiles, rail_refs, centerline_refs, options):
     centerline = guide == "centerline" and bool(curves.normalize(centerline_refs))
     rails = guide == "rails" and bool(curves.normalize(rail_refs))
     if options["closed"] and len(sections) < 3:
-        raise LoftError("A closed loft needs at least three profiles.")
+        raise LoftError(tr("A closed loft needs at least three profiles."))
     if ends:
         try:
             loft_ends.check(sections, options, closed=options["closed"])
@@ -648,7 +646,7 @@ def tool_shape(profiles, rail_refs, centerline_refs, options):
             line = curves.Path(curves.refs_edges(centerline_refs), start_near=sections[0].center)
             line = loft_ends.between_profiles(line, sections[0].center, sections[-1].center)
         except curves.CurveError as exc:
-            raise LoftError("Centerline: %s" % exc)
+            raise LoftError(tr("Centerline: {error}", error=exc))
         if not ends:
             solids = [_along(line, [_ends(s, k, merge) for s in sections]) for k in range(count)]
             return _holes(solids)
@@ -686,7 +684,7 @@ def _skin_loft(profiles, sections, rails, centerline_refs, options):
 
     closed = options["closed"]
     if rails and any(len(s.wires) > 1 for s in sections):
-        raise LoftError("Rails work with profiles without holes. Cut the holes afterwards.")
+        raise LoftError(tr("Rails work with profiles without holes. Cut the holes afterwards."))
     line = None
     if centerline_refs:
         try:
@@ -694,7 +692,7 @@ def _skin_loft(profiles, sections, rails, centerline_refs, options):
             if not closed:
                 line = loft_ends.between_profiles(line, sections[0].center, sections[-1].center)
         except curves.CurveError as exc:
-            raise LoftError("Centerline: %s" % exc)
+            raise LoftError(tr("Centerline: {error}", error=exc))
     starts = starts_of(profiles, sections, options)
     count = len(next(s for s in sections if s.point is None).wires)
     try:
@@ -804,7 +802,7 @@ def _rail_groups(rail_refs, near):
         try:
             paths.append(curves.Path(group, start_near=near))
         except curves.CurveError as exc:
-            raise LoftError("Rail: %s" % exc)
+            raise LoftError(tr("Rail: {error}", error=exc))
     return paths
 
 
@@ -881,6 +879,7 @@ class LoftFeature:
                 return True
             return False
 
+        # no-tr: begin (what FreeCAD keeps with the property)
         add("App::PropertyLinkSubListGlobal", "Profiles", "The profiles, in loft order")
         add("App::PropertyLinkSubListGlobal", "Rails", "Rails the loft follows")
         add("App::PropertyLinkSubListGlobal", "Centerline", "Centerline the loft follows")
@@ -898,6 +897,7 @@ class LoftFeature:
             if add("App::PropertyFloat", end + "Weight", "Takeoff / Tangency Weight"):
                 setattr(obj, end + "Weight", 1.0)
             add("App::PropertyAngle", end + "Angle", "Takeoff Angle (Direction)")
+        # no-tr: end
         if "Fission180Type" not in obj.PropertiesList:
             obj.addProperty("App::PropertyString", "Fission180Type", "Base", "", 4)
             obj.Fission180Type = "Loft"
@@ -913,8 +913,9 @@ class LoftFeature:
         operation = obj.Operation
         if not has_base and operation != "Join":
             raise LoftError(
-                "%s needs a solid before it in the timeline."
-                % ("Cut" if operation == "Cut" else "Intersect")
+                tr("Cut needs a solid before it in the timeline.")
+                if operation == "Cut"
+                else tr("Intersect needs a solid before it in the timeline.")
             )
         options = fp_options(obj)
         renamed = curves.refind(obj, LINKS)  # a picked face / edge of the part FreeCAD lost
@@ -950,14 +951,14 @@ class LoftFeature:
                 result.reverse()
         if result.isNull() or not result.Solids or result.Volume < TOL:
             if operation == "Cut":
-                raise LoftError("This cut would remove the whole body.")
+                raise LoftError(tr("This cut would remove the whole body."))
             if operation == "Intersect":
                 raise LoftError(
-                    "The loft does not overlap the body, so Intersect would leave nothing."
+                    tr("The loft does not overlap the body, so Intersect would leave nothing.")
                 )
-            raise LoftError("The loft has no volume. Check the profiles.")
+            raise LoftError(tr("The loft has no volume. Check the profiles."))
         if operation == "Cut" and abs(result.Volume - base.Shape.Volume) < 1e-9:
-            raise LoftError("The cut does not touch the body. Move the profiles.")
+            raise LoftError(tr("The cut does not touch the body. Move the profiles."))
         set_shape(obj, result.Solids[0] if len(result.Solids) == 1 else result)
         curves.remember(obj, LINKS)
 
@@ -1093,7 +1094,7 @@ def _source_body(profiles):
         body = owner_body(obj)
         if body is not None:
             return body
-    raise LoftError("The profiles must belong to a body. Use Create Sketch first.")
+    raise LoftError(tr("The profiles must belong to a body. Use Create Sketch first."))
 
 
 def _target(feature, profiles, options, participants=None):
@@ -1182,8 +1183,8 @@ def build(profiles, rail_refs, centerline_refs, options, name="Loft", feature=No
         blocking = [] if owner_body(feature) is target else extrude.dependents(feature)
         if blocking:
             raise LoftError(
-                "%s is used by %s, so it cannot move to a new body. Use Join, or make a new "
-                "loft." % (feature.Label, ", ".join(o.Label for o in blocking))
+                tr("{step} is used by {steps}, so it cannot move to a new body. Use Join, or make a new "
+                "loft.", step=feature.Label, steps=", ".join(o.Label for o in blocking))
             )
     old_meta = load_meta(feature) if feature is not None else {}
     created = None
@@ -1232,7 +1233,7 @@ def _update(feature, profiles, rail_refs, centerline_refs, options, hide=True):
     if feature.TypeId in NATIVE:
         native = [_native_section(p, body) for p in profiles]
         if any(n is None for n in native):
-            raise LoftError("internal: these profiles need Fission 180's own loft")
+            raise LoftError("internal: these profiles need Fission 180's own loft")  # no-tr
         first = native[0]
         feature.Profile = first if first[1] != [""] else first[0]
         feature.Sections = [(o, subs) if subs != [""] else (o, "") for o, subs in native[1:]]

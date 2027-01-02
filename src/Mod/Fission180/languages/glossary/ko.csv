@@ -1,0 +1,1405 @@
+english,translation,meaning,note
+body,바디,general,"FreeCAD 몸통; people who use CAD say 바디. Not 본체; same translation as ""Bodies"": Korean does not mark the plural or capitals here"
+component,구성요소,general,"one word, no space; in ELECTRONICS an electronic component is 부품; not 요소 (element); same translation as ""Components"": Korean does not mark the plural or capitals here"
+assembly,조립품,general,"not 어셈블리 (also heard, do not mix)"
+occurrence,인스턴스,general,one placed copy of a component
+sketch,스케치,general,"same translation as ""Sketches"": Korean does not mark the plural or capitals here"
+profile,프로파일,general,FreeCAD 윤곽 is kept for contour
+feature,피처,general,FreeCAD 도형특징; people who use CAD say 피처
+timeline,타임라인,general,
+step,단계,in the timeline,
+browser,브라우저,the tree on the left,the design tree; a web browser is always 웹 브라우저
+ribbon,리본,general,
+workspace,작업공간,general,one word
+tab,탭,general,a tab of the ribbon; tapping a hole is written 탭 구멍 / 탭 가공
+face,면,general,not 평면 (plane)
+edge,모서리,general,side of a polygon: 변
+vertex,꼭짓점,general,FreeCAD 꼭지점 is a misspelling
+loop,루프,general,
+tangent chain,접선 체인,general,
+solid body,솔리드 바디,general,
+surface body,곡면 바디,general,
+mesh body,메시 바디,general,"same translation as ""Mesh Bodies"": Korean does not mark the plural or capitals here"
+construction plane,보조 평면,general,"보조, not 구성: 구성 is Configuration; same translation as ""Construction Planes"": Korean does not mark the plural or capitals here"
+construction axis,보조 축,general,"same translation as ""Construction Axes"": Korean does not mark the plural or capitals here"
+construction point,보조 점,general,"same translation as ""Construction Points"": Korean does not mark the plural or capitals here"
+origin,원점,general,"same translation as ""Origins"": Korean does not mark the plural or capitals here"
+axis,축,general,
+plane,평면,general,
+normal,법선,general,"FreeCAD 일반 means ""ordinary""; here it is the direction square to a face"
+radius,반지름,general,not 반경
+diameter,지름,general,not 직경 (FreeCAD has both)
+angle,각도,general,FreeCAD 각; 각도 is what the boxes of CAD programs say
+taper angle,테이퍼 각도,general,FreeCAD 경사각; keep apart from 구배 각도
+draft angle,구배 각도,general,"for moulds; FreeCAD 구배 각, see angle; not 테이퍼 각도"
+distance,거리,general,
+offset,오프셋,general,"FreeCAD 편차 means ""deviation"": wrong. Not 간격띄우기"
+thickness,두께,general,
+height,높이,general,
+width,너비,general,not 폭
+depth,깊이,general,
+length,길이,general,
+pitch,피치,thread,
+thread,나사산,general,not 나사 (screw) and not 스레드
+tapped hole,탭 구멍,general,
+clearance hole,여유 구멍,general,
+counterbore,카운터보어,general,FreeCAD adds the English word in brackets; not needed
+countersink,카운터싱크,general,FreeCAD 접시형 구멍; pairs with 카운터보어 and is what drilling people say
+through all,전체 관통,general,"FreeCAD 관통; ""all"" kept because the choice goes through everything"
+symmetric,대칭,general,"the choice in a list; same word as symmetry (one the adjective, one the noun), never side by side"
+one side,한쪽,general,
+two sides,양쪽,general,
+To object,객체까지,general,
+start,시작,general,
+extent,범위,general,
+direction,방향,general,
+operation,연산,general,New Body / Join / Cut / Intersect. A machining operation in MANUFACTURE is 가공 작업
+New Body,새 바디,general,FreeCAD 새 몸통; see body
+Join,합치기,general,"Boolean. FreeCAD 참가 means ""take part"": wrong. Not 결합 (Combine), 병합 (Merge), 조인트 (Joint)"
+Cut,잘라내기,general,"Boolean and clipboard. FreeCAD has 자르기 for both Cut and Trim; 자르기 is Trim, 분할 is Split"
+Intersect,교차,general,
+New Component,새 구성요소,general,
+constraint,구속조건,general,"the act (AutoConstrain, constrained): 구속; same translation as ""CONSTRAINTS"": Korean does not mark the plural or capitals here"
+dimension,치수,sketch,"same translation as ""DIMENSIONS"": Korean does not mark the plural or capitals here"
+driven dimension,참조 치수,general,
+fully constrained,완전 구속됨,general,"FreeCAD 완전히 구속됨, shortened for the status line"
+over-constrained,과잉 구속됨,general,changed from 과다 구속됨: 과잉 구속 is the term of Korean mechanics books (FreeCAD 과도한 구속)
+coincident,일치,general,not 맞추기 (Match)
+collinear,동일선상,general,
+concentric,동심,general,
+parallel,평행,general,
+perpendicular,직각,general,FreeCAD 직교 is kept for orthographic; 수직 is vertical
+tangent,접선,general,
+equal,동일,general,
+symmetry,대칭,general,same word as symmetric (noun / adjective); mirror is 대칭복사
+horizontal,수평,general,constraint; FreeCAD mostly 가로 (used only for window layout)
+vertical,수직,general,constraint; FreeCAD mostly 세로 (used only for window layout). Not 직각 (perpendicular)
+midpoint,중간점,general,
+fix / unfix,고정 / 고정 해제,general,
+curvature,곡률,G2,
+spline,스플라인,general,
+control point,제어점,general,
+fit point,맞춤점,general,
+arc,호,general,
+circle,원,general,
+ellipse,타원,general,
+slot,슬롯,general,FreeCAD 홈; Home is 홈
+polygon,다각형,general,
+construction line,보조선,general,
+centerline,중심선,general,
+trim,자르기,general,sketch and surface. Not 잘라내기 (Cut)
+extend,연장,general,"not 확장 (Grow, Expand)"
+break,끊기,general,
+project,투영,geometry into a sketch,"FreeCAD 프로젝트 is the other ""project"" (project folder)"
+parameter,매개변수,general,one word
+user parameter,사용자 매개변수,general,FreeCAD 사용자 파라미터; same word as parameter
+formula / expression,수식,general,
+unit,단위,general,
+value,값,general,
+selection,선택,general,"FreeCAD 선택항목; for ""the selected things"" write 선택한 항목; same translation as ""SELECT"": Korean does not mark the plural or capitals here"
+selection filter,선택 필터,general,"FreeCAD 여과기 is a physical filter; same translation as ""Selection Filters"": Korean does not mark the plural or capitals here"
+preview,미리보기,general,one word
+suppress,억제,general,
+unsuppress,억제 해제,general,
+rollback,롤백,general,
+roll history marker here,여기로 이력 마커 이동,general,
+recompute,재계산,general,
+joint,조인트,general,"FreeCAD 관절 is the joint of a body; not 합치기 (Join); same translation as ""Joints"": Korean does not mark the plural or capitals here"
+rigid,강체,general,
+revolute,회전형,general,joint. FreeCAD 회전; that is Revolve
+slider,슬라이더,joint,
+cylindrical,원통형,joint,joint
+pin-slot,핀-슬롯,general,
+planar,평면형,joint,joint; FreeCAD 평면 is plane
+ball,볼,joint,joint; FreeCAD 구형
+as-built joint,현재 위치 조인트,general,joint made where the parts already stand
+motion,모션,general,
+drive joints,조인트 구동,general,
+contact,접촉,general,"same translation as ""CONTACTS"": Korean does not mark the plural or capitals here"
+interference,간섭,general,
+ground,위치 고정,a component,a component held in place; 고정 alone is the sketch constraint Fix. Ground Plane: 바닥면
+gusset,거싯,general,
+rib,리브,general,
+web,웹,general,"a net of ribs; the internet is always 웹사이트, 웹 브라우저"
+boss,보스,general,
+snap fit,스냅핏,general,
+lip,립,general,not 절개 (Rip)
+groove,그루브,general,FreeCAD 회전 홈파기 is a revolved cut; Home is 홈
+rest,받침면,plastic,"flat seat on a plastic part. A joint's ""Rest"" position: 기본 위치"
+flange,플랜지,general,
+bend,굽힘,general,not 절곡
+bend radius,굽힘 반지름,general,
+bend relief,굽힘 릴리프,general,
+corner relief,코너 릴리프,general,
+hem,헴,general,
+unfold,펼치기,general,
+refold,다시 접기,general,
+flat pattern,전개도,general,so that it does not look like 패턴 (Pattern)
+rip,절개,general,립 would be the same as Lip
+sheet metal rule,판금 규칙,general,"same translation as ""Sheet Metal Rules"": Korean does not mark the plural or capitals here"
+K factor,K-팩터,general,
+patch,패치,general,
+stitch,스티치,general,surfaces joined at their edges
+unstitch,스티치 해제,general,
+thicken,두께 주기,general,
+ruled surface,룰드 곡면,general,FreeCAD 선직면 is a mathematics word
+trim,자르기,surface,sketch and surface. Not 잘라내기 (Cut)
+extrude,돌출,general,
+revolve,회전,general,FreeCAD 공전 is a planet going round the sun: wrong. Rotate is 돌리기
+sweep,스윕,general,
+loft,로프트,general,
+fillet,모깎기,general,"not 필렛; one letter from 모따기 (Chamfer), check each time"
+chamfer,모따기,general,not 모깎기 (Fillet)
+shell,쉘,general,FreeCAD 껍질; every Korean CAD program says 쉘 (this spelling)
+draft,구배,general,FreeCAD 제도 is technical drawing: wrong here
+scale,배율,general,FreeCAD 척도; 척도 only for the scale of a drawing or view (척도 1:2)
+combine,결합,general,"not 합치기 (Join), 병합 (Merge)"
+mirror,대칭복사,general,one word
+pattern,패턴,general,copies in rows. Array in ELECTRONICS is 배열
+split,분할,general,
+press pull,밀기/당기기,general,
+move/copy,이동/복사,general,
+align,정렬,general,
+emboss,엠보스,general,
+coil,코일,general,spring shape; not 나사산 (thread)
+torus,토러스,general,FreeCAD 원환체 is a mathematics word
+knurl,널링,general,
+gear,기어,general,FreeCAD 톱니바퀴 is everyday speech
+lattice,래티스,general,not 격자 (Grid)
+gyroid,자이로이드,general,
+strut,스트럿,general,
+infill,내부 채움,general,as in the slicers
+form,폼,sculpted body,sculpted body; FreeCAD 양식 is a paper form: wrong
+crease,크리즈,general,
+edge loop,모서리 루프,general,
+subdivide,세분화,general,
+appearance,외관,general,
+material,재질,general,"FreeCAD 재료; CAD programs say 재질. Raw stock is 소재; same translation as ""MATERIALS"": Korean does not mark the plural or capitals here"
+physical material,물리 재질,general,
+render,렌더링,general,
+environment,환경,general,FreeCAD 환경 정보; here the surroundings of the model
+scene,장면,general,
+ray tracing,레이 트레이싱,general,
+denoise,노이즈 제거,general,
+camera,카메라,general,
+exploded view,분해도,general,
+storyboard,스토리보드,general,
+transform,위치 변환,animation,"FreeCAD 변환하기; here moving and turning in an animation; 변환 alone is Convert, 변형 is Deformation"
+trail line,궤적선,general,
+drawing,도면,general,"FreeCAD 드로잉; the 2D technical drawing, never 스케치"
+drawing sheet,도면 시트,general,
+title block,표제란,general,
+border,도면 테두리,general,
+base view,기준 뷰,general,"a view on a drawing is 뷰, not 보기"
+projected view,투영 뷰,general,
+section view,단면 뷰,general,FreeCAD 단면 보기; a view on a drawing is 뷰
+detail view,상세 뷰,general,FreeCAD 상세 보기; a view on a drawing is 뷰
+break view,파단 뷰,general,
+hidden lines,은선,general,on drawings; Hidden Edges in the window: 숨은 모서리
+center mark,중심 표시,general,
+bill of materials,자재 명세서(BOM),BOM,FreeCAD 부품 명세서 reads like the parts list; afterwards BOM alone is fine
+balloon,품번 기호,general,FreeCAD 풍선 주석; a number in a circle that points to a part
+parts list,부품 목록,general,
+tolerance,공차,general,
+surface finish,표면 거칠기,general,
+datum,데이텀,general,FreeCAD 기준 is kept for base and criteria; 데이텀 is the KS word
+leader,지시선,general,FreeCAD 주석 is annotation
+annotation,주석,general,
+simulation,시뮬레이션,general,
+study,스터디,general,
+static stress,정적 응력,general,
+modal frequencies,고유 진동수,general,
+buckling,좌굴,general,
+thermal,열,general,
+nonlinear,비선형,general,
+event simulation,이벤트 시뮬레이션,general,
+injection molding,사출 성형,general,
+load,하중,general,"FreeCAD 불러오기 is loading a file: wrong here; same translation as ""LOADS"": Korean does not mark the plural or capitals here"
+force,힘,general,
+pressure,압력,general,
+moment,모멘트,general,
+bearing load,베어링 하중,general,
+gravity,중력,general,
+support / constraint,지지 / 구속조건,simulation,
+pinned,핀 지지,general,
+frictionless,무마찰,general,
+mesh,메시,simulation,FreeCAD 메쉬 is not the standard spelling
+element,요소,general,of a mesh; not 구성요소 (component)
+node,절점,general,of a mesh; a point of a graph or tree: 노드
+stress,응력,general,
+von Mises stress,von Mises 응력,general,
+strain,변형률,general,
+displacement,변위,general,
+safety factor,안전율,general,
+reaction force,반력,general,
+yield strength,항복 강도,general,
+tensile strength,인장 강도,general,
+Young's modulus,영률,general,
+Poisson's ratio,푸아송 비,general,
+density,밀도,general,
+shape optimization,형상 최적화,general,
+generative design,제너레이티브 디자인,general,
+preserve geometry,보존 형상,general,
+obstacle geometry,장애물 형상,general,
+manufacture,제조,general,the CAM workspace. MAKE is 제작
+setup,셋업,general,a machining setup; FreeCAD 설정 is Settings
+stock,소재,general,FreeCAD 공작물 is the workpiece; the raw piece before machining is 소재. Material is 재질
+toolpath,공구경로,general,one word
+tool library,공구 라이브러리,general,"a cutting tool is 공구, a program's tool is 도구"
+end mill,엔드밀,general,
+feed rate,이송 속도,general,
+spindle speed,주축 회전수,general,
+stepover,스텝오버,general,
+stepdown,스텝다운,general,
+roughing,황삭,general,
+finishing,정삭,general,machining; the button Finish is 완료
+facing,면삭,general,
+contour,윤곽,general,
+pocket,포켓,general,FreeCAD 오목 자리 is not used in machining
+drilling,드릴 가공,general,FreeCAD 드릴링; keeps it apart from the command Drill (드릴)
+post processor,포스트 프로세서,general,
+G-code,G코드,general,FreeCAD G-코드; always written G코드 in Korea. File names and code stay G-code
+electronics,전자회로,general,
+schematic,회로도,general,
+PCB / board,PCB / 보드,general,
+netlist / net,네트리스트 / 네트,general,
+footprint,풋프린트,general,
+symbol,심볼,schematic,schematic symbol; the SYMBOLS group of the drawing is 기호 (FreeCAD)
+pad,패드,general,FreeCAD 깔판 is a mat: wrong
+via,비아,general,
+trace / track,트랙,general,
+copper pour,동박 채우기,general,
+airwire,에어와이어,general,
+silkscreen,실크스크린,general,
+solder mask,솔더 마스크,general,
+design rule check,설계 규칙 검사(DRC),DRC,
+electrical rule check,전기 규칙 검사(ERC),ERC,
+bolt,볼트,general,
+screw,나사,general,not 나사산 (thread)
+nut,너트,general,
+washer,와셔,general,
+insert,인서트,threaded,the threaded brass part. The command and ribbon group Insert: 삽입 (FreeCAD)
+nozzle,노즐,general,
+layer height,레이어 높이,general,
+slicer,슬라이서,general,
+3D print,3D 프린트,general,printing on paper is 인쇄
+export,내보내기,general,
+import,가져오기,general,"not 삽입 (Insert), not 불러오기"
+design,디자인,a file,"the file. As the work of designing (design rules, design space): 설계"
+version,버전,general,
+save,저장,general,
+recover,복구,general,after a crash; Repair is 수리
+autosave,자동 저장,general,
+recent designs,최근 디자인,general,
+project folder,프로젝트 폴더,general,
+cloud place,클라우드 위치,general,
+preferences,환경설정,general,one word; not 설정 (Settings)
+shortcut,단축키,general,a key; a shortcut to a file on the desktop: 바로 가기
+command,명령,general,
+search,검색,general,FreeCAD 검색하기; no -하기 in command names
+tooltip,도구 설명,general,
+dialog,대화상자,general,one word; FreeCAD mostly 다이얼로그
+OK,확인,general,
+Cancel,취소,general,FreeCAD 취소하기; no -하기 in command names
+Apply,적용,general,
+Close,닫기,general,
+Delete,삭제,general,the thing is gone. Remove is 제거
+Rename,이름 바꾸기,general,
+Undo,실행 취소,general,
+Redo,다시 실행,general,
+Edit,편집,general,not 수정 (Modify)
+Show,표시,general,FreeCAD 보여주기; programs say 표시
+Hide,숨기기,general,
+isolate,단독 표시,general,"FreeCAD 입체도 / 분리; the others are hidden, nothing is separated (Separate is 분리)"
+opacity,불투명도,general,
+section analysis,단면 분석,general,
+measure,측정,general,FreeCAD 측정하기; no -하기 in command names
+center of mass,무게중심,general,one word
+zebra analysis,제브라 분석,general,
+curvature comb,곡률 콤,general,
+draft analysis,구배 분석,general,
+undercut,언더컷,general,
+view cube,뷰 큐브,general,
+orbit,궤도 회전,general,
+pan,화면 이동,general,FreeCAD 좌우회전 means turning left and right: wrong
+zoom,확대/축소,general,
+fit,화면 맞춤,general,the view (FreeCAD 맞춤); the fit of a shaft in a hole: 끼워맞춤
+grid,격자,general,
+snap,스냅,general,FreeCAD 포착; 스냅 is what people say
+laser pointer,레이저 포인터,VR,
+headset,헤드셋,general,
+controller,컨트롤러,VR,
+AI connector,AI 커넥터,general,
+chat,채팅,general,
+update,업데이트,general,
+installer,설치 프로그램,general,
+error,오류,general,"same translation as ""Errors"": Korean does not mark the plural or capitals here"
+warning,경고,general,
+could not be computed,계산하지 못함,general,label; in a sentence: 계산하지 못했습니다
+self-intersecting,자체 교차,general,
+watertight,빈틈없이 닫힘,general,
+boundary edge,경계 모서리,general,
+triangle,삼각형,general,
+Create Callout,콜아웃 만들기,menu ANNOTATION,a text with a pointer in an animation; 지시선 is the leader of a drawing
+Auto Explode: All Levels,자동 분해: 모든 레벨,ANIM_MARKING_LIST,changed from 수준 (level of quality): a level of the assembly tree is 레벨
+Manual Explode,수동 분해,ANIM_MARKING_LIST,
+New Storyboard,새 스토리보드,ANIM_MARKING_LIST,
+Look At,마주 보기,ANIM_MARKING_LIST,
+Set Orbit Center,궤도 회전 중심 설정,ANIM_MARKING_LIST,
+Reset Orbit Center,궤도 회전 중심 재설정,ANIM_MARKING_LIST,
+Repeat,반복,ANIM_MARKING_MENU,
+Transform Components,구성요소 위치 변환,ANIM_MARKING_MENU,
+Show/Hide,표시/숨기기,ANIM_MARKING_MENU,
+Auto Explode: One Level,자동 분해: 한 레벨,ANIM_MARKING_MENU,changed from 수준: see Auto Explode: All Levels
+Restore Home,원위치로 복원,ANIM_MARKING_MENU,not the page Home (홈)
+Publish Video,동영상 게시,ANIM_MARKING_MENU,
+PUBLISH,게시,ribbon group,
+VIEW,보기,ribbon group,a menu or group about looking; a view on a drawing is 뷰
+ASSEMBLE,조립,ribbon group,
+Joint Origin,조인트 원점,menu ASSEMBLE,"same translation as ""Joint Origins"": Korean does not mark the plural or capitals here"
+Rigid Group,강체 그룹,menu ASSEMBLE,
+Tangent Relationship,접선 관계,menu ASSEMBLE,
+Duplicate With Joints,조인트 포함 복제,menu ASSEMBLE,
+Motion Link,모션 링크,menu ASSEMBLE,
+Enable Contact Sets,접촉 세트 사용,menu ASSEMBLE,
+Enable All Contact,모든 접촉 사용,menu ASSEMBLE,
+Disable Contact,접촉 사용 안 함,menu ASSEMBLE,
+New Contact Set,새 접촉 세트,menu ASSEMBLE,
+Motion Study,모션 스터디,menu ASSEMBLE,
+Capture Position,위치 캡처,menu ASSEMBLE,
+Revert Position,위치 되돌리기,menu ASSEMBLE,
+2D,2D,ribbon group,
+2D Adaptive Clearing,2D 적응형 황삭,menu 2D,
+2D Pocket,2D 포켓,menu 2D,
+2D Contour,2D 윤곽,menu 2D,
+Trace,곡선 추적,CAM: tool follows a curve,CAM: the tool follows a curve. A PCB trace is 트랙
+Bore,보링,CAM: hole milled round and round,
+Circular,원형,CAM: round pocket or boss milled in circles,
+Engrave,조각,menu 2D,
+2D Chamfer,2D 모따기,menu 2D,
+3D,3D,ribbon group,
+Adaptive Clearing,적응형 황삭,menu 3D,
+Pocket Clearing,포켓 황삭,menu 3D,
+Scallop,스캘럽,CAM: passes at equal distance over the surface,
+Pencil,펜슬,CAM: passes along inner corners,
+Spiral,나선형,CAM: one pass winding outwards,
+Radial,방사형,CAM: passes from a centre outwards,
+ACTIONS,실행,ribbon group,"the group with Generate, Simulate, Post Process"
+Generate,생성,CAM: work out the toolpath,the program works it out; Create is 만들기
+Simulate,가공 시뮬레이션,menu ACTIONS,CAM. The analysis workspace is 시뮬레이션
+Post Process,포스트 처리,menu ACTIONS,
+NC Program,NC 프로그램,menu ACTIONS,
+Setup Sheet,셋업 시트,menu ACTIONS,FreeCAD 설정폼; setup in machining is 셋업
+Drill,드릴,CAM command,
+MANAGE,관리,ribbon group,
+New Setup,새 셋업,CAM_MARKING_MENU,
+CONFIGURE,구성,ribbon group,"a design with several sizes; not 구성요소 (component), not 설정 (Settings)"
+Create Configured Design,구성 디자인 만들기,menu CONFIGURE,
+Configuration Table,구성 표,menu CONFIGURE,
+Export Configurations,구성 내보내기,menu CONFIGURE,FreeCAD 설정 내보내기 is about settings
+CONSTRUCT,보조 형상,ribbon group,
+User Coordinate System,사용자 좌표계,menu CONSTRUCT,
+Offset Plane,오프셋 평면,menu CONSTRUCT,
+Plane at Angle,각도 평면,menu CONSTRUCT,
+Tangent Plane,접선 평면,menu CONSTRUCT,
+Midplane,중간 평면,menu CONSTRUCT,
+Plane Tangent to Face at Point,점에서 면에 접하는 평면,menu CONSTRUCT,
+Plane Through Two Edges,두 모서리를 지나는 평면,menu CONSTRUCT,
+Plane Through Three Points,세 점을 지나는 평면,menu CONSTRUCT,
+Plane Along Path,경로상의 평면,menu CONSTRUCT,
+Axis Through Cylinder/Cone/Torus,원통/원뿔/토러스의 축,menu CONSTRUCT,
+Axis Perpendicular to Face at Point,점에서 면에 직각인 축,menu CONSTRUCT,
+Axis Through Two Planes,두 평면이 만나는 축,menu CONSTRUCT,
+Axis Through Two Points,두 점을 지나는 축,menu CONSTRUCT,
+Axis Through Edge,모서리를 지나는 축,menu CONSTRUCT,
+Point at Vertex,꼭짓점의 점,menu CONSTRUCT,
+Point Through Two Edges,두 모서리가 만나는 점,menu CONSTRUCT,
+Point Through Three Planes,세 평면이 만나는 점,menu CONSTRUCT,
+Point at Center of Circle/Sphere/Torus,원/구/토러스의 중심점,menu CONSTRUCT,
+Point at Edge and Plane,모서리와 평면이 만나는 점,menu CONSTRUCT,
+Point Along Path,경로상의 점,menu CONSTRUCT,
+CREATE,만들기,ribbon group,Generate is 생성
+Auxiliary View,보조 투상도,menu CREATE,KS word; 보조 뷰 would look like the 보조 (construction) family
+Create Sketch,스케치 만들기,menu CREATE,
+Breakout Section View,부분 단면 뷰,menu CREATE,
+DIMENSIONS,치수,ribbon group,"same translation as ""dimension"": Korean does not mark the plural or capitals here"
+Linear Dimension,선형 치수,menu DIMENSIONS,
+Aligned Dimension,정렬 치수,menu DIMENSIONS,
+Angular Dimension,각도 치수,menu DIMENSIONS,
+Radius Dimension,반지름 치수,menu DIMENSIONS,
+Diameter Dimension,지름 치수,menu DIMENSIONS,
+Arc Length Dimension,호 길이 치수,menu DIMENSIONS,
+Ordinate Dimension,좌표 치수,menu DIMENSIONS,
+Baseline Dimension,기준선 치수,menu DIMENSIONS,
+Chain Dimension,연속 치수,menu DIMENSIONS,
+Arrange Dimensions,치수 정리,menu DIMENSIONS,
+Edit Dimension,치수 편집,menu DIMENSIONS,
+Print,인쇄,menu EXPORT,on paper; 3D Print is 3D 프린트
+Export PDF,PDF 내보내기,menu EXPORT,
+Export DXF,DXF 내보내기,menu EXPORT,FreeCAD DXF로 내보내기; all exports have one form: X 내보내기
+Export DWG,DWG 내보내기,menu EXPORT,
+Export CSV,CSV 내보내기,menu EXPORT,FreeCAD CSV로 내보내기; all exports have one form: X 내보내기
+GEOMETRY,형상,ribbon group,FreeCAD 도형 is a plane figure
+Center Mark Pattern,중심 표시 패턴,menu GEOMETRY,
+Edge Extension,모서리 연장,menu GEOMETRY,
+Move,이동,drawing or PCB: move things,
+Text,텍스트,DRAWING_MARKING_MENU,
+MODIFY,수정,ribbon group,not 편집 (Edit)
+Edit View,뷰 편집,menu MODIFY,
+Title Block Layout,표제란 레이아웃,menu MODIFY,
+Document Settings,문서 설정,menu MODIFY,
+Rotate,돌리기,menu MODIFY,FreeCAD 회전하기; 회전 is Revolve and both appear in the command search
+SYMBOLS,기호,ribbon group,drawing symbols; a schematic symbol is 심볼
+Surface Texture,표면 결,menu SYMBOLS,
+Feature Control Frame,기하공차 기입틀,menu SYMBOLS,KS word
+Datum Identifier,데이텀 기호,menu SYMBOLS,
+Welding Symbol,용접 기호,menu SYMBOLS,
+Revision Marker,리비전 표시,menu SYMBOLS,
+Revision Cloud,리비전 구름,menu SYMBOLS,
+TABLES,표,ribbon group,"FreeCAD 테이블; 표 is shorter and usual on drawings; same translation as ""Table"": Korean does not mark the plural or capitals here"
+Table,표,table on a drawing,"FreeCAD 테이블; 표 is shorter and usual on drawings; same translation as ""TABLES"": Korean does not mark the plural or capitals here"
+Bend Table,굽힘 표,menu TABLES,
+Hole Table,구멍 표,menu TABLES,
+Revision Table,리비전 표,menu TABLES,
+Renumber,번호 다시 매기기,menu TABLES,
+Align Balloons,품번 기호 정렬,menu TABLES,
+Hole and Thread Note,구멍 및 나사산 노트,menu TEXT,
+Bend Note,굽힘 노트,menu TEXT,
+PCB Hole,PCB 구멍,menu CREATE,
+Create Enclosure from Board,보드로 케이스 만들기,menu CREATE,
+Move Component,부품 이동,menu MODIFY,"electronic component: 부품, not 구성요소"
+Flip Component,부품 뒤집기,menu MODIFY,"electronic component: 부품, not 구성요소"
+PCB,PCB,ribbon group,
+New Electronics Design,새 전자회로 디자인,menu PCB,
+Import Electronics,전자회로 가져오기,menu PCB,
+Export KiCad Project,KiCad 프로젝트 내보내기,menu PCB,
+2D PCB,2D PCB,menu PCB,
+Push to 2D PCB,2D PCB로 보내기,menu PCB,
+Link to 2D PCB,2D PCB에 연결,menu PCB,
+3D PCB Settings,3D PCB 설정,menu PCB,
+Re-associate Derived Outline,파생 외형 다시 연결,menu PCB,
+CONNECT,연결,ribbon group,FreeCAD 연결하기; no -하기 in command names
+Add Part,부품 추가,menu CONNECT,
+New Variant,새 배리언트,menu CONNECT,변형 is Deformation
+Prefix,접두사,"letters before a part number (R, U, J)",
+Attribute,특성,menu CONNECT,FreeCAD 속성 is Properties
+Create New Component,새 부품 만들기,menu CREATE,"electronic component: 부품, not 구성요소"
+Create New Symbol,새 심볼 만들기,menu CREATE,
+Create New Footprint,새 풋프린트 만들기,menu CREATE,
+Create New Package,새 패키지 만들기,menu CREATE,
+Package Generator,패키지 생성기,menu CREATE,
+SMD Pad,SMD 패드,menu FOOTPRINT,
+SMD Pad Array,SMD 패드 배열,menu FOOTPRINT,
+PTH Pad,PTH 패드,menu FOOTPRINT,
+PTH Pad Array,PTH 패드 배열,menu FOOTPRINT,
+Hole,구멍,menu FOOTPRINT,
+PACKAGE,패키지,ribbon group,
+Align Package,패키지 정렬,menu PACKAGE,
+Finish,완료,done with the package editor,FreeCAD 마침; machining finish is 정삭
+Pin,핀,pin of a schematic symbol,
+Pin Array,핀 배열,menu SYMBOL,
+DOCUMENT,문서,ribbon group,
+Line,선,menu DOCUMENT,
+Rectangle,직사각형,menu DOCUMENT,FreeCAD 사각형 is any four-sided shape
+Polygon Shape,다각형 도형,menu DOCUMENT,
+LIBRARY,라이브러리,ribbon group,
+Open Library Manager,라이브러리 관리자 열기,menu LIBRARY,
+Update Design from All Libraries,모든 라이브러리에서 디자인 업데이트,menu LIBRARY,
+MANUFACTURING,제조 출력,ribbon group,the files for the board maker; the CAM workspace Manufacture is 제조
+CAM Preview,CAM 미리보기,menu MANUFACTURING,
+CAM Processor,CAM 프로세서,menu MANUFACTURING,
+"Export Gerber, NC Drill, Assembly and Drawing Outputs","Gerber, NC 드릴, 조립 및 도면 출력 내보내기",menu MANUFACTURING,
+Export ODB++,ODB++ 내보내기,menu MANUFACTURING,
+Pick-and-Place List,픽앤플레이스 목록,menu MANUFACTURING,
+Flip,뒤집기,part to the other side of the board,
+Align Left,왼쪽 정렬,menu MODIFY,
+Align Right,오른쪽 정렬,menu MODIFY,
+Align Top,위쪽 정렬,menu MODIFY,
+Align Bottom,아래쪽 정렬,menu MODIFY,
+Align in a Column,한 열로 정렬,menu MODIFY,
+Align in a Row,한 행으로 정렬,menu MODIFY,
+Distribute Across,가로로 균등 배분,menu MODIFY,
+Distribute Down,세로로 균등 배분,menu MODIFY,
+Array,배열,PCB: copies in rows or round a point,ELECTRONICS; Pattern in a design is 패턴
+Name,이름,names a net or part,
+Replace,교체,another part or footprint,"FreeCAD 바꾸기; parts and faces are exchanged, and 이름 바꾸기 is Rename"
+Miter,마이터,PCB / schematic: cuts the corner off a trace or wire,
+Optimize,최적화,menu MODIFY,
+Slice,절단,PCB: a line across traces cuts them in two; sketch: hides what is in front,"not 슬라이서 (the 3D print program), not 분할 (Split)"
+PLACE,배치,ribbon group,
+Board Shape,보드 외형,menu PLACE,
+Lock,잠금,chosen things cannot be moved,
+Lock All,모두 잠금,menu PLACE,
+Copper Pour from Outline,외형에서 동박 채우기,menu COPPER POUR,
+Copper Pour Cutout,동박 제외 영역,menu COPPER POUR,
+QUICK ROUTE,빠른 배선,ribbon group,
+QuickRoute Airwire,에어와이어 빠른 배선,menu QUICK ROUTE,
+QuickRoute Signal,신호 빠른 배선,menu QUICK ROUTE,
+QuickRoute Multiple,다중 빠른 배선,menu QUICK ROUTE,
+QuickRoute Guided,안내형 빠른 배선,menu QUICK ROUTE,
+QuickRoute Smooth,매끄러운 빠른 배선,menu QUICK ROUTE,
+Autorouter,자동 배선,menu QUICK ROUTE,
+ROUTE,배선,ribbon group,
+Route Manual,수동 배선,menu ROUTE,
+Route Differential Pair,차동 쌍 배선,menu ROUTE,
+Route Multiple,다중 배선,menu ROUTE,
+Via Stitching,비아 스티칭,menu ROUTE,
+Fanout Device,부품 팬아웃,menu ROUTE,
+Fanout Signal,신호 팬아웃,menu ROUTE,
+Meander,미앤더,menu ROUTE,
+Ratsnest,래츠네스트,menu ROUTE,
+RULES,규칙,ribbon group,
+Design Rules,설계 규칙,menu RULES,
+DRC,DRC,menu RULES,
+Errors,오류,menu RULES,"same translation as ""error"": Korean does not mark the plural or capitals here"
+Net Classes,네트 클래스,menu RULES,
+Layer Stack Manager,레이어 스택 관리자,menu RULES,
+Design Preferences,디자인 환경설정,menu RULES,
+SELECT,선택,ribbon group,command or group; same word as selection (verb / noun)
+Info,정보,menu SELECT,
+Grid Settings,격자 설정,menu SELECT,
+Display Layers,레이어 표시,menu SELECT,
+View from Below,아래에서 보기,menu SELECT,
+SWITCH,전환,ribbon group,
+Switch to Schematic Document,회로도 문서로 전환,menu SWITCH,
+Push to 3D PCB,3D PCB로 보내기,menu SWITCH,
+Push to 3D PCB with Options,옵션 지정 후 3D PCB로 보내기,menu SWITCH,
+Update from Schematic,회로도에서 업데이트,menu SWITCH,
+Reference a PCB,PCB 참조,menu SWITCH,
+UNROUTE,배선 해제,ribbon group,
+Ripup,배선 제거,menu UNROUTE,
+Ripup Connected,연결된 배선 제거,menu UNROUTE,
+Ripup Part to Part,부품 간 배선 제거,menu UNROUTE,
+Ripup All,모든 배선 제거,menu UNROUTE,
+AUTOMATE,자동화,ribbon group,
+Run ULP,ULP 실행,menu AUTOMATE,
+Run Script,스크립트 실행,menu AUTOMATE,
+Net,네트,menu CONNECT,
+Label,레이블,shows a net's name on the sheet,FreeCAD 이름표 / 표지 / 레이블; one of them
+Junction,접속점,joins two nets where they cross,not 접촉 (Contact)
+No Connect,연결 안 함,menu CONNECT,
+Net Breakout,네트 브레이크아웃,menu CONNECT,
+Bus,버스,bundle of nets,
+Bus Breakout,버스 브레이크아웃,menu CONNECT,
+Module,모듈,menu CONNECT,
+Port,포트,pin of a module,
+Pin Swap,핀 교환,menu MODIFY,
+Gate Swap,게이트 교환,menu MODIFY,
+Renumber Designators,참조 번호 다시 매기기,menu MODIFY,
+Place Component,부품 배치,menu PLACE,"electronic component: 부품, not 구성요소"
+Insert Electronic Design,전자회로 디자인 삽입,menu PLACE,
+Add Model,모델 추가,menu SIMULATE,
+Voltage Probe,전압 프로브,menu SIMULATE,
+Phase Probe,위상 프로브,menu SIMULATE,
+Source Setup,전원 설정,menu SIMULATE,what supplies the circuit; not a machining setup (셋업)
+Switch to PCB Document,PCB 문서로 전환,menu SWITCH,
+3D PCB,3D PCB,menu SWITCH,
+Reference a Schematic,회로도 참조,menu SWITCH,
+VALIDATE,검증,ribbon group,
+ERC,ERC,menu VALIDATE,
+Class,클래스,net class of a net,
+Home,홈,start page,
+New Design,새 디자인,FILE_MENU,
+New Drawing,새 도면,FILE_MENU,
+New Drawing From Animation,애니메이션에서 새 도면,FILE_MENU,
+New Drawing Template,새 도면 템플릿,FILE_MENU,
+Open,열기,FILE_MENU,
+Upload,업로드,FILE_MENU,
+Recover Documents,문서 복구,FILE_MENU,
+Save As,다른 이름으로 저장,FILE_MENU,
+Save As Latest,최신 버전으로 저장,FILE_MENU,
+Version History,버전 이력,FILE_MENU,
+Export Everything,모두 내보내기,FILE_MENU,
+Capture Image,이미지 캡처,FILE_MENU,
+Insert Mesh,메시 삽입,FILE_MENU,
+Insert STEP,STEP 삽입,FILE_MENU,
+Insert SVG,SVG 삽입,FILE_MENU,
+Insert DXF,DXF 삽입,FILE_MENU,
+Canvas,캔버스,picture laid on a plane,"same translation as ""Canvases"": Korean does not mark the plural or capitals here"
+Insert Design,디자인 삽입,FILE_MENU,
+Project and Recovery Settings,프로젝트 및 복구 설정,FILE_MENU,
+Connect a Cloud or NAS,클라우드 또는 NAS 연결,FILE_MENU,
+AI Panel,AI 패널,FILE_MENU,
+Add an AI App,AI 앱 추가,FILE_MENU,
+AI Activity,AI 활동,FILE_MENU,
+AI Chat,AI 채팅,FILE_MENU,
+FreeCAD Tools,FreeCAD 도구,FILE_MENU,
+Show Data Panel,데이터 패널 표시,FILE_VIEW_MENU,
+Show Browser,브라우저 표시,FILE_VIEW_MENU,
+Show Text Commands,텍스트 명령 표시,FILE_VIEW_MENU,
+Show Navigation Bar,탐색 막대 표시,FILE_VIEW_MENU,
+Show ViewCube,뷰 큐브 표시,FILE_VIEW_MENU,
+Show Timeline,타임라인 표시,FILE_VIEW_MENU,
+Reset to Default Layout,기본 레이아웃으로 재설정,FILE_VIEW_MENU,
+FINISH FLAT PATTERN,전개도 완료,ribbon group,
+FINISH SKETCH,스케치 완료,ribbon group,
+Finish with AutoConstrain,자동 구속 후 완료,menu FINISH SKETCH,
+Toggle Construction,보조선 전환,menu FINISH SKETCH,
+Export STEP,STEP 내보내기,menu EXPORT,
+Edit Flat Pattern,전개도 편집,menu MODIFY,
+Box,상자,solid shape,
+Cylinder,원통,menu CREATE,
+Sphere,구,menu CREATE,FreeCAD 공모양 is children's language
+Quadball,쿼드볼,menu CREATE,
+Pipe,파이프,menu CREATE,
+Wrap Mesh,메시 감싸기,menu CREATE,
+FINISH FORM,폼 완료,ribbon group,
+Cancel Form,폼 취소,menu FINISH FORM,
+Bridge,브리지,form: faces from one opening to another,
+Fill Hole,구멍 채우기,FORM_MARKING_LIST,FreeCAD 구멍을 채움; commands end in -기
+Show as Box,상자로 표시,FORM_MARKING_LIST,
+Show Control Frame,제어 프레임 표시,FORM_MARKING_LIST,
+Show Smooth,매끄럽게 표시,FORM_MARKING_LIST,
+Insert Edge,모서리 삽입,FORM_MARKING_MENU,
+Edit Form,폼 편집,FORM_MARKING_MENU,
+Sculpt,스컬프트,menu MODIFY,
+Insert Point,점 삽입,menu MODIFY,
+Merge Edge,모서리 병합,menu MODIFY,
+Erase And Fill,지우고 채우기,menu MODIFY,
+Weld Vertices,꼭짓점 용접,menu MODIFY,
+UnWeld Edges,모서리 용접 해제,menu MODIFY,
+UnCrease,크리즈 해제,menu MODIFY,
+Bevel Edge,모서리 베벨,menu MODIFY,not 모따기 (Chamfer)
+Slide Edge,모서리 슬라이드,menu MODIFY,
+Smooth,매끄럽게,form: evens out the points,
+Cylindrify,원통화,menu MODIFY,
+Pull,당기기,form: moves points to a target,FreeCAD 가져오기 is Import
+Flatten,평면화,menu MODIFY,
+Straighten,직선화,menu MODIFY,
+Match,맞추기,form: open edge follows a curve,not 일치 (Coincident)
+Interpolate,보간,menu MODIFY,
+Freeze,동결,form: faces stay as they are,
+UnFreeze,동결 해제,menu MODIFY,
+Mirror - Internal,대칭복사 - 내부,menu SYMMETRY,
+Circular - Internal,원형 - 내부,menu SYMMETRY,
+Mirror - Duplicate,대칭복사 - 복제,menu SYMMETRY,
+Circular - Duplicate,원형 - 복제,menu SYMMETRY,
+Clear Symmetry,대칭 해제,menu SYMMETRY,
+Isolate Symmetry,대칭에서 분리,menu SYMMETRY,the picked faces leave the symmetry; not Isolate (단독 표시)
+UTILITIES,유틸리티,ribbon group,"same translation as ""UTILITY"": Korean does not mark the plural or capitals here"
+Display Mode,표시 모드,menu UTILITIES,FreeCAD 디스플레이 모드; 디스플레이 is the screen itself
+Control Frame,제어 프레임,menu UTILITIES,
+Clay Analysis,클레이 분석,menu UTILITIES,
+Repair Body,바디 수리,menu UTILITIES,
+Make Uniform,균일화,menu UTILITIES,
+Convert,변환,"form: mesh or faces to form, form to body",not 위치 변환 (Transform)
+Enable Better Performance,성능 향상 사용,menu UTILITIES,
+CONDITIONS,조건,ribbon group,
+Structural Constraints,구조 구속조건,menu CONDITIONS,
+Structural Loads,구조 하중,menu CONDITIONS,
+New Load Case,새 하중 케이스,menu CONDITIONS,
+CRITERIA,기준,ribbon group,
+Objective,목표,generative: what to aim for,
+Ways of Making,제작 방법,menu CRITERIA,
+EXPLORE,탐색,ribbon group,
+Pre-check,사전 점검,menu GENERATE,
+Study Materials,스터디 재질,GEN_MARKING_LIST,
+Preview Space,공간 미리보기,GEN_MARKING_LIST,
+Keep,유지,generative: region that must stay,not 보존 (Preserve)
+Avoid,회피,generative: region that must stay empty,
+MATERIALS,재질,ribbon group,"FreeCAD 재료; see material; same translation as ""material"": Korean does not mark the plural or capitals here"
+Manage Physical Materials,물리 재질 관리,menu MATERIALS,
+DESIGN SPACE,설계 공간,ribbon group,
+Starting Shape,시작 형상,menu DESIGN SPACE,
+New Study,새 스터디,menu STUDY,
+Study Settings,스터디 설정,menu STUDY,
+Decal,데칼,menu INSERT,"same translation as ""Decals"": Korean does not mark the plural or capitals here"
+Insert Component,구성요소 삽입,menu INSERT,
+Insert Derive,파생 삽입,menu INSERT,
+Hardware...,표준 부품...,menu INSERT,"bolts, nuts, washers; 하드웨어 reads as computer hardware"
+Insert Catalogue Part...,카탈로그 부품 삽입...,menu INSERT,
+My Library...,내 라이브러리...,menu INSERT,
+INSPECT,검사,ribbon group,
+Curvature Comb Analysis,곡률 콤 분석,menu INSPECT,
+Curvature Map Analysis,곡률 맵 분석,menu INSPECT,
+Isocurve Analysis,아이소커브 분석,menu INSPECT,
+Accessibility Analysis,접근성 분석,menu INSPECT,
+Minimum Radius Analysis,최소 반지름 분석,menu INSPECT,
+Environmental Map Analysis,환경 맵 분석,menu INSPECT,
+Display Component Colors,구성요소 색상 표시,menu INSPECT,
+Component Color Swatch,구성요소 색상 견본,menu INSPECT,
+Display Mesh Face Groups,메시 면 그룹 표시,menu INSPECT,
+Properties,속성,menu INSPECT,Attribute is 특성
+Show All,모두 표시,MARKING_LIST,FreeCAD 모두 표시하기; no -하기 in command names
+Find in Browser,브라우저에서 찾기,MARKING_LIST,
+Find in Window,창에서 찾기,MARKING_LIST,
+Select Other,다른 항목 선택,MARKING_LIST,
+Convert Mesh,메시 변환,menu CONVERT,
+Tessellate,테셀레이션,menu CREATE,
+Create Mesh Section Sketch,메시 단면 스케치 만들기,menu CREATE,
+FINISH DIRECT EDITING,직접 편집 완료,ribbon group,
+Reverse Normal,법선 반전,menu MODIFY,
+PREPARE,준비,ribbon group,
+Create Face Group,면 그룹 만들기,menu PREPARE,
+Grow,확장,selection of mesh faces gets larger,not 연장 (Extend)
+Shrink,축소,selection of mesh faces gets smaller,
+Invert,반전,selection: picked and not picked swapped,
+Expand To Face Group,면 그룹까지 확장,menu SELECT,
+Expand To Connected,연결된 면까지 확장,menu SELECT,
+Clear Selection,선택 해제,menu SELECT,
+Remesh,리메시,menu MODIFY,
+Reduce,줄이기,mesh: fewer triangles,fewer triangles; 축소 is Shrink
+Plane Cut,평면 절단,menu MODIFY,
+Scale Mesh,메시 배율,menu MODIFY,
+Separate,분리,mesh: parts that do not touch become bodies,not 분할 (Split)
+Direct Edit,직접 편집,menu MODIFY,
+Delete Faces,면 삭제,menu MODIFY,
+Make Closed Mesh,닫힌 메시 만들기,menu MODIFY,
+Generate Face Groups,면 그룹 생성,menu PREPARE,
+Combine Face Groups,면 그룹 결합,menu PREPARE,
+Repair,수리,mesh repair,FreeCAD 수정 is Modify; Recover is 복구
+Constrained Orbit,제한된 궤도 회전,NAV_BAR,
+Free Orbit,자유 궤도 회전,NAV_BAR,
+Zoom Window,영역 확대,NAV_BAR,
+Display Settings,표시 설정,NAV_BAR,FreeCAD 디스플레이 설정; 디스플레이 is the screen itself
+Visual Style,비주얼 스타일,NAV_BAR,
+Shaded,음영,NAV_BAR,"FreeCAD 음영 처리, shortened"
+Shaded with Hidden Edges,음영 및 숨은 모서리,NAV_BAR,
+Shaded with Visible Edges Only,음영 및 보이는 모서리만,NAV_BAR,
+Wireframe,와이어프레임,NAV_BAR,FreeCAD 철사틀 is not used
+Wireframe with Hidden Edges,와이어프레임 및 숨은 모서리,NAV_BAR,
+Wireframe with Visible Edges Only,와이어프레임 및 보이는 모서리만,NAV_BAR,
+Theme,테마,NAV_BAR,
+Photo Booth,포토 부스,NAV_BAR,
+River Rubicon,루비콘강,NAV_BAR,
+Dark Sky,어두운 하늘,NAV_BAR,
+Infinity Pool,인피니티 풀,NAV_BAR,
+Grey Room,회색 방,NAV_BAR,
+Tranquility Blue,고요한 파랑,NAV_BAR,
+Cool Light,차가운 조명,NAV_BAR,
+Rim Highlights,림 하이라이트,NAV_BAR,
+Soft Light,부드러운 조명,NAV_BAR,
+Sharp Highlights,선명한 하이라이트,NAV_BAR,
+Warm Light,따뜻한 조명,NAV_BAR,
+Effects,효과,NAV_BAR,
+Ground Plane,바닥면,NAV_BAR,"not 평면 (plane), not 위치 고정 (ground a component)"
+Ground Shadow,바닥 그림자,NAV_BAR,
+Ground Reflection,바닥 반사,NAV_BAR,
+Object Shadow,객체 그림자,NAV_BAR,
+Ambient Occlusion,앰비언트 오클루전,NAV_BAR,
+Anti-Aliasing,안티앨리어싱,NAV_BAR,FreeCAD 앤티얼라이징 is not a used spelling
+Object Visibility,객체 가시성,NAV_BAR,
+Origins,원점,origin planes and axes in the window,"same translation as ""origin"": Korean does not mark the plural or capitals here"
+Analysis,분석,analyses shown in the window,solving a simulation is 해석
+Joints,조인트,NAV_BAR,"FreeCAD 관절들; see joint; same translation as ""joint"": Korean does not mark the plural or capitals here"
+Joint Origins,조인트 원점,NAV_BAR,"same translation as ""Joint Origin"": Korean does not mark the plural or capitals here"
+Sketches,스케치,NAV_BAR,"same translation as ""sketch"": Korean does not mark the plural or capitals here"
+Construction Planes,보조 평면,NAV_BAR,"same translation as ""construction plane"": Korean does not mark the plural or capitals here"
+Construction Axes,보조 축,NAV_BAR,"same translation as ""construction axis"": Korean does not mark the plural or capitals here"
+Construction Points,보조 점,NAV_BAR,"same translation as ""construction point"": Korean does not mark the plural or capitals here"
+Canvases,캔버스,NAV_BAR,"same translation as ""Canvas"": Korean does not mark the plural or capitals here"
+Mesh Bodies,메시 바디,NAV_BAR,"same translation as ""mesh body"": Korean does not mark the plural or capitals here"
+Orthographic,직교,NAV_BAR,camera; perpendicular is 직각
+Perspective,원근,NAV_BAR,
+Perspective with Ortho Faces,원근(면은 직교),NAV_BAR,
+Ground Plane Offset,바닥면 오프셋,NAV_BAR,
+Enter Full Screen,전체 화면으로 보기,NAV_BAR,
+Grid and Snaps,격자 및 스냅,NAV_BAR,
+Layout Grid,레이아웃 격자,NAV_BAR,
+Layout Grid Lock,레이아웃 격자 잠금,NAV_BAR,
+Snap to Grid,격자에 스냅,NAV_BAR,FreeCAD 격자에 포착; see snap
+Incremental Move,증분 이동,NAV_BAR,
+Set Increments,증분 설정,NAV_BAR,
+Viewports,뷰포트,NAV_BAR,
+Single View,단일 뷰,NAV_BAR,
+Two Views Horizontal,가로로 뷰 2개,NAV_BAR,
+Two Views Vertical,세로로 뷰 2개,NAV_BAR,
+Multiple Views,다중 뷰,NAV_BAR,
+Rectangular Pattern,직사각형 패턴,menu CREATE,
+Circular Pattern,원형 패턴,menu CREATE,
+Pattern on Path,경로 패턴,menu CREATE,
+Design Advice,설계 조언,menu INSPECT,
+Rule Fillet,규칙 모깎기,menu MODIFY,
+Offset Face,면 오프셋,menu MODIFY,
+Replace Face,면 교체,menu MODIFY,
+Split Face,면 분할,menu MODIFY,
+Split Body,바디 분할,menu MODIFY,
+Silhouette Split,실루엣 분할,menu MODIFY,
+Manage Materials,재질 관리,menu MODIFY,
+Change Parameters,매개변수 변경,menu MODIFY,
+Compute All,모두 계산,menu MODIFY,
+Assign Plastic Rule,플라스틱 규칙 지정,menu SETUP,
+Manage Plastic Rules,플라스틱 규칙 관리,menu SETUP,
+Data Panel,데이터 패널,QUICK_ACCESS,
+Menu,메뉴,QUICK_ACCESS,
+New,새로 만들기,QUICK_ACCESS,before a noun: 새 (새 디자인)
+IN-CANVAS RENDER,화면 내 렌더링,ribbon group,
+Lamps,램프,lights of a render,
+Turntable,턴테이블,RENDER_MARKING_LIST,
+Texture Map Controls,텍스처 맵 제어,RENDER_MARKING_LIST,
+Scene Settings,장면 설정,RENDER_MARKING_MENU,
+Window Selection,창 선택,menu SELECT,
+Freeform Selection,자유형 선택,menu SELECT,
+Paint Selection,페인트 선택,menu SELECT,
+Selection Filters,선택 필터,menu SELECT,"FreeCAD 선택 여과기; see selection filter; same translation as ""selection filter"": Korean does not mark the plural or capitals here"
+Select Through,관통 선택,menu SELECT,
+Bodies,바디,menu SELECT,"same translation as ""body"": Korean does not mark the plural or capitals here"
+Body Faces,바디 면,menu SELECT,
+Body Edges,바디 모서리,menu SELECT,
+Body Vertices,바디 꼭짓점,menu SELECT,
+Sketch Curves,스케치 곡선,menu SELECT,
+Sketch Points,스케치 점,menu SELECT,
+Work Geometry,작업 형상,menu SELECT,"planes, axes and points as a kind of thing to select; the group CONSTRUCT is 보조 형상"
+Components,구성요소,menu SELECT,"same translation as ""component"": Korean does not mark the plural or capitals here"
+Decals,데칼,menu SELECT,"same translation as ""Decal"": Korean does not mark the plural or capitals here"
+Selection Priority,선택 우선순위,menu SELECT,
+Select Body Priority,바디 우선 선택,menu SELECT,
+Select Face Priority,면 우선 선택,menu SELECT,
+Select Edge Priority,모서리 우선 선택,menu SELECT,
+Select Component Priority,구성요소 우선 선택,menu SELECT,
+Selection Tools,선택 도구,menu SELECT,
+Invert Selection,선택 반전,menu SELECT,
+Select By Size,크기로 선택,menu SELECT,
+Select By Boundary,경계로 선택,menu SELECT,
+Select All,모두 선택,menu SELECT,
+Component Drag,구성요소 끌기,menu SELECT,
+Lofted Flange,로프트 플랜지,menu CREATE,
+Join by Bend,굽힘으로 합치기,menu CREATE,
+Create Flat Pattern,전개도 만들기,menu CREATE,
+Derive,파생,menu CREATE,
+Corner Closure,코너 닫기,menu MODIFY,
+Convert to Sheet Metal,판금으로 변환,menu MODIFY,
+Sheet Metal Rules,판금 규칙,menu MODIFY,"same translation as ""sheet metal rule"": Korean does not mark the plural or capitals here"
+COOLING,냉각,ribbon group,
+Cooling Results,냉각 결과,menu COOLING,
+DEFORMATION,변형,ribbon group,"strain is 변형률, transform is 위치 변환"
+Undeformed,변형 전,menu DEFORMATION,
+Actual,실제,deformation drawn at its real size,FreeCAD 실제 값; here the real size of the deformation
+Adjusted x 0.5,조정됨 x 0.5,menu DEFORMATION,
+Adjusted,조정됨,deformation drawn larger,
+Adjusted x 2,조정됨 x 2,menu DEFORMATION,
+Adjusted x 5,조정됨 x 5,menu DEFORMATION,
+DISPLAY,화면 표시,ribbon group,FreeCAD 화면; 표시 alone is Show
+Show Mesh,메시 표시,menu DISPLAY,
+Undeformed Model,변형 전 모델,menu DISPLAY,
+Loads and Constraints,하중 및 구속조건,menu DISPLAY,
+FINISH RESULTS,결과 완료,ribbon group,
+Surface Probes,표면 프로브,menu INSPECT,"the outer skin of the part, so 표면, not 곡면 (surface body)"
+Show Min/Max,최소/최대 표시,menu INSPECT,
+Slice Plane,절단 평면,menu INSPECT,not 평면 절단 (Plane Cut)
+Point Probes,점 프로브,menu INSPECT,
+Iso-surface,등치면,menu INSPECT,
+Heat Curve,온도 곡선,menu INSPECT,temperature over time
+Shake Curve,진동 곡선,menu INSPECT,
+Step Curve,단계 곡선,menu INSPECT,a step of the solution; not a STEP file
+Solver Data,솔버 데이터,menu INSPECT,
+Animate,애니메이션 재생,SIMR_MARKING_MENU,
+Results Details,결과 세부 정보,SIMR_MARKING_MENU,
+Report,보고서,simulation report,
+Create Body,바디 만들기,menu SHAPE OPTIMIZATION,
+Create Mesh Body,메시 바디 만들기,menu SHAPE OPTIMIZATION,
+Shape Criteria,형상 기준,menu SHAPE OPTIMIZATION,
+RESULT TOOLS,결과 도구,ribbon group,
+Convergence Plot,수렴 그래프,menu RESULT TOOLS,
+Legend Min/Max,범례 최소/최대,menu RESULT TOOLS,
+Compare,비교,menu RESULT TOOLS,
+CONSTRAINTS,구속조건,ribbon group,"FreeCAD 구속; the thing is 구속조건, the act 구속; same translation as ""constraint"": Korean does not mark the plural or capitals here"
+Bolt Connector,볼트 커넥터,menu CONSTRAINTS,
+Rigid Body Connector,강체 커넥터,menu CONSTRAINTS,
+Rigid Bodies,강체 바디,menu CONSTRAINTS,bodies that do not bend; the joint Rigid is 강체
+Prescribed Translation,강제 이동,menu CONSTRAINTS,changed from 지정 이동: a movement forced on the part is 강제 in Korean FEA (강제 변위 = prescribed displacement)
+Prescribed Rotation,강제 회전,menu CONSTRAINTS,changed from 지정 회전: see Prescribed Translation
+CONTACTS,접촉,ribbon group,"same translation as ""contact"": Korean does not mark the plural or capitals here"
+Automatic Contacts,자동 접촉,menu CONTACTS,
+Manual Contacts,수동 접촉,menu CONTACTS,
+Contact Manager,접촉 관리자,menu CONTACTS,
+Airflow Settings,기류 설정,menu COOLING,
+DOF View,자유도 뷰,menu DISPLAY,
+LOADS,하중,ribbon group,"FreeCAD 불러오기 is loading a file: wrong here; same translation as ""load"": Korean does not mark the plural or capitals here"
+Thermal Loads,열 하중,menu LOADS,
+Injection Locations,사출 위치,menu LOADS,
+Toggle Gravity On/Off,중력 켜기/끄기,menu LOADS,
+Linear Global Load,전역 선형 하중,menu LOADS,"an acceleration of the whole model; changed from 선형 전역 하중, to match 전역 회전 하중"
+Angular Global Load,전역 회전 하중,menu LOADS,"the whole model turns; changed from 각 전역 하중, which reads as ""each global load"""
+Point Mass (Auto),점 질량(자동),menu LOADS,
+Point Mass (Manual),점 질량(수동),menu LOADS,
+Initial Linear Velocity,초기 선속도,menu LOADS,
+Initial Angular Velocity,초기 각속도,menu LOADS,
+Drop Test,낙하 시험,menu LOADS,
+Settings,설정,menu MANAGE,"not 환경설정 (Preferences), not 셋업 (Setup)"
+Local Mesh Control,국부 메시 제어,menu MANAGE,
+Load Case Attributes,하중 케이스 특성,menu MANAGE,
+Process Settings,공정 설정,menu MANAGE,
+Generate Mesh,메시 생성,SIM_MARKING_LIST,
+Solve,해석 실행,simulation: run the calculation,FreeCAD 솔버 실행; people say 해석
+Preserve Region,보존 영역,menu SHAPE OPTIMIZATION,
+SIMPLIFY,단순화,ribbon group,
+Replace with Primitives,기본 도형으로 교체,menu SIMPLIFY,
+Setup Summary,설정 요약,menu SOLVE,"of a simulation study, so not 셋업"
+Solve Configurations,구성별 해석 실행,menu SOLVE,
+Job Status,작업 상태,menu SOLVE,
+New Simulation Study,새 시뮬레이션 스터디,menu STUDY,
+Fix/Unfix,고정/고정 해제,menu CONSTRAINTS,
+Horizontal/Vertical,수평/수직,menu CONSTRAINTS,
+AutoConstrain,자동 구속,menu CONSTRAINTS,
+Midpoint Line,중간점 선,menu CREATE,
+2-Point Rectangle,2점 직사각형,menu CREATE,
+3-Point Rectangle,3점 직사각형,menu CREATE,
+Center Rectangle,중심 직사각형,menu CREATE,
+Center Diameter Circle,중심 지름 원,menu CREATE,
+2-Point Circle,2점 원,menu CREATE,
+3-Point Circle,3점 원,menu CREATE,
+2-Tangent Circle,2접선 원,menu CREATE,
+3-Tangent Circle,3접선 원,menu CREATE,
+3-Point Arc,3점 호,menu CREATE,
+Center Point Arc,중심점 호,menu CREATE,
+Tangent Arc,접선 호,menu CREATE,
+Circumscribed Polygon,외접 다각형,menu CREATE,the polygon lies outside the circle
+Inscribed Polygon,내접 다각형,menu CREATE,the polygon lies inside the circle
+Edge Polygon,변 다각형,menu CREATE,"the side of a polygon is 변, not 모서리"
+Center to Center Slot,중심 간 슬롯,menu CREATE,
+Overall Slot,전체 길이 슬롯,menu CREATE,
+Center Point Slot,중심점 슬롯,menu CREATE,
+Three Point Arc Slot,3점 호 슬롯,menu CREATE,
+Center Point Arc Slot,중심점 호 슬롯,menu CREATE,
+Fit Point Spline,맞춤점 스플라인,menu CREATE,
+Control Point Spline,제어점 스플라인,menu CREATE,
+Conic Curve,원추 곡선,menu CREATE,
+Point,점,menu CREATE,
+Project / Include,투영 / 포함,menu CREATE,
+Include 3D Geometry,3D 형상 포함,menu CREATE,
+Project to Surface,곡면에 투영,menu CREATE,
+Spun Profile,회전 프로파일,menu CREATE,
+Isoparametric Curve,등매개변수 곡선,menu CREATE,
+Intersection Curve,교차 곡선,menu CREATE,
+Fit Curves to Mesh Section,메시 단면에 곡선 맞춤,menu CREATE,
+Sketch Dimension,스케치 치수,menu CREATE,
+Sketch Scale,스케치 배율,menu MODIFY,
+Create Form,폼 만들기,menu CREATE,
+Code,코드,a part made from a short program,
+Boundary Fill,경계 채우기,menu CREATE,
+Create Base Feature,기준 피처 만들기,menu CREATE,
+Finish Base Feature,기준 피처 완료,menu CREATE,
+Create PCB,PCB 만들기,menu CREATE,
+Create Associative PCB,연관 PCB 만들기,menu CREATE,
+Create Independent PCB,독립 PCB 만들기,menu CREATE,
+Volumetric Lattice,체적 래티스,menu MODIFY,
+Remove,제거,plastic / solid: takes a thing out,taken out of the list or the group. Delete is 삭제
+Ruled,룰드,surface command,
+Untrim,자르기 해제,menu MODIFY,
+Merge,병합,surface: faces into one,"not 합치기 (Join), 결합 (Combine)"
+SOLID,솔리드,ribbon group,FreeCAD 고체 is the state of matter
+SURFACE,곡면,ribbon group,FreeCAD 표면 is the outer skin (surface finish)
+SHEET METAL,판금,ribbon group,
+PLASTIC,플라스틱,ribbon group,
+MAKE,제작,ribbon group,the Manufacture workspace is 제조
+ADD-INS,애드인,ribbon group,
+Scripts and Add-Ins,스크립트 및 애드인,menu ADD-INS,
+Add-on Manager,애드온 관리자,menu ADD-INS,
+AI,AI,ribbon group,
+Rebuild with Timeline (AI)...,타임라인으로 재구성(AI)...,menu AI,
+Compare with Reference,참조와 비교,menu AI,
+Finish Rebuild,재구성 완료,menu AI,
+Stop Rebuild...,재구성 중지...,menu AI,
+FREECAD,FREECAD,ribbon group,
+UTILITY,유틸리티,ribbon group,"same translation as ""UTILITIES"": Korean does not mark the plural or capitals here"
+Find Design,디자인 찾기,menu UTILITY,
+Fission 180 Diagnostics,Fission 180 진단,menu UTILITY,
+Report a Problem,문제 신고,menu UTILITY,
+Command Search,명령 검색,menu UTILITY,
+VR (beta),VR(베타),menu UTILITY,
+DIRECT MESH EDITING,메시 직접 편집,ribbon group,
+RESULTS,결과,ribbon group,
+MILLING,밀링,ribbon group,
+ANIMATION,애니메이션,ribbon group,
+Prescribed Displacement,강제 변위,simulation constraint,the static twin of Prescribed Translation (강제 이동)
+Break Link,링크 끊기,linked part or derive,
+Edit In Place,제자리에서 편집,edit a linked part inside the assembly,
+Get Latest,최신 버전 가져오기,linked part,
+Promote,최신 버전으로 승격,version history,an old version becomes the newest one
+Milestone,마일스톤,marked version,
+Duplicate,복제,a second one made at once,Copy is 복사; Clone Study: 스터디 복제
+Find in Timeline,타임라인에서 찾기,browser menu,
+Redefine Sketch Plane,스케치 평면 재지정,sketch menu,
+Toggle Driven,참조 치수 전환,sketch dimension,driven dimension is 참조 치수
+Named Views,명명된 뷰,browser,
+Selection Set,선택 세트,saved selection,
+Chain Selection,체인 선택,tick box,also takes the joined edges or curves
+Flip Direction,방향 반전,button,
+Target Body,대상 바디,Combine,
+Tool Bodies,도구 바디,Combine,not 공구 (a cutting tool)
+Splitting Tool,분할 도구,Split Face / Split Body,not 공구 (a cutting tool)
+To Next,다음 면까지,extent,like To object: 객체까지
+Type,유형,label of a choice,not 타입
+Override,재정의,own value in place of the rule's,
+Pull Direction,빼기 방향,"draft, moulds",as in 빼기 구배; not 당기기 (Pull)
+Parting Line,파팅 라인,moulds,not 분할선: 분할 is Split
+Twist Angle,비틀림 각도,"sweep, extrude",
+Guide Rail,가이드 레일,"sweep, loft",
+Chord Length,현 길이,fillet,현 is the chord of an arc
+Tangency Weight,접선 가중치,"fillet, loft",
+Takeoff Angle,이탈 각도,loft,Takeoff Weight: 이탈 가중치
+Continuity,연속성,G0 G1 G2,
+Helix,헬릭스,curve round an axis,FreeCAD 나선 is too near to 나선형 (Spiral)
+Stationary Entity,고정 객체,Unfold,the face that stays put; not 요소 (mesh element)
+Facet,패싯,"mesh, converted part",Faceted (Method): 패싯
+Refinement,세밀도,"mesh, export",adaptive mesh refinement: 적응형 메시 세밀화. 세분화 is Subdivide
+Wall Thickness,벽 두께,general,
+Volume,부피,property,the adjective volumetric is 체적
+Mass,질량,property,weight is 무게
+Rapid move,급속 이송,CAM,cutting feed is 이송
+Lead-In,리드인,CAM,Lead-Out: 리드아웃
+Cutter compensation,공구경 보정,CAM,G41/G42
+Ramp,경사 진입,CAM,램프 is a lamp
+Rest Machining,잔삭 가공,CAM,material the tool before left; nothing to do with the plastic Rest (받침면)
+Clearance Height,안전 높이,CAM,
+Machining Boundary,가공 경계,CAM,
+Coolant,절삭유,CAM,the word FreeCAD uses
+Mold,금형,injection molding,also mould; Mold Surface Temperature: 금형 표면 온도
+Melt Temperature,수지 온도,injection molding,temperature of the molten plastic; the word used in moulding shops
+Injection Pressure,사출 압력,injection molding,
+Friction,마찰,simulation,
+Stiffness,강성,simulation,strength is 강도
+Playhead,재생 헤드,animation,
+Play,재생,animation,
+Pivot,피벗,"move, animation",Set Pivot: 피벗 설정
+Part Number,부품 번호,general,not 품번 기호 (balloon)
+Third angle,제3각법,drawing projection,KS word. First angle: 제1각법
+Reference Designator,참조 번호,"R1, C5",as in 참조 번호 다시 매기기
+Courtyard,코트야드,room round an electronic part,
+Capacitor,커패시터,electronics,not 콘덴서 (older word)
+Supplier,공급업체,catalogue parts,
+Read-only,읽기 전용,file,
+Tick / untick,체크 / 체크 해제,a tick box,선택 해제 is Clear Selection
+Right-click,마우스 오른쪽 버튼으로 클릭,mouse,double-click: 더블클릭
+workbench,워크벤치,FreeCAD's own set of tools,
+scan,스캔,mesh,스캔한 부품
+snap point,스냅점,joints,"one word, no space"
+green,녹색,colours,not 초록색
+rim,테두리,"open edge loop of a form, a mesh or a cup",
+by itself,자동으로,general,not 저절로
+out of date,최신이 아님,"design, toolpath, result",not 오래된
+clay,클레이,FORM,not 점토 (search words may have both)
+pole,극,FORM: end of a sphere,not 극점
+prismatic,프리즘형,Convert Mesh,
+faceted,패싯,Convert Mesh,
+Parametric,파라메트릭,Convert Mesh,
+base feature,기준 피처,general,
+data sheet,데이터시트,electronics,
+board maker,보드 제조업체,electronics,
+maker,제조업체,general,
+heat sink,방열판,"electronics, simulation",
+standoff,스탠드오프,electronics,
+Inspector,인스펙터,ELECTRONICS panel,
+Counts,적용 범위,ELECTRONICS Inspector,what a change counts for
+Makes,만들 항목,ELECTRONICS,
+Findings,검사 결과,ELECTRONICS,
+Approve,승인,ELECTRONICS check,
+Disapprove,승인 취소,ELECTRONICS check,
+Filled,채움,"ELECTRONICS, drawing",
+Thermals,서멀,ELECTRONICS,
+Mark as Unused,미사용으로 표시,ELECTRONICS pin,
+Add Power Flag,전원 플래그 추가,ELECTRONICS,
+New Class,새 클래스,ELECTRONICS,
+Refine Here,여기 세밀화,FORM,
+Refine Where Far,먼 곳 세밀화,FORM,
+Soft Modification,부드러운 수정,FORM,
+Weld to Tolerance,공차 이내 용접,FORM,
+Grab,잡기,"brush, FORM",
+Inflate,부풀리기,"brush, FORM",
+Pinch,꼬집기,"brush, FORM",
+outcome,결과,GENERATIVE,
+Storyboard Type,스토리보드 유형,ANIMATION,"Clean: 새로 시작, Start from end of previous: 이전 끝에서 시작"
+Explosion Scale,분해 배율,ANIMATION,
+One-Step,한 번에,ANIMATION,
+Sequential,순차,ANIMATION,
+Set Pivot,피벗 설정,ANIMATION,
+Trail Line Visibility,궤적선 가시성,ANIMATION,
+scratch zone,스크래치 영역,ANIMATION timeline,
+Frame Rate,프레임 속도,video,
+Resolution,해상도,video,
+Representation,표현,drawing,
+parent view,상위 뷰,drawing,
+Section Depth,단면 깊이,drawing,
+Actual size,실제 크기,print,
+Output Folder,출력 폴더,MANUFACTURE,
+Program Name,프로그램 이름,MANUFACTURE,
+Program Number,프로그램 번호,MANUFACTURE,
+Optimal Load,최적 부하,MANUFACTURE,
+Maximum Stepover,최대 스텝오버,MANUFACTURE,
+Multiple Depths,다중 깊이,MANUFACTURE,
+Stock to Leave,가공 여유,MANUFACTURE,
+Cusp Height,커스프 높이,MANUFACTURE,
+Angular Step,각도 간격,MANUFACTURE,
+Inner Limit,안쪽 한계,MANUFACTURE,
+Overthickness,추가 두께,MANUFACTURE,
+work offset,공작물 오프셋,MANUFACTURE,
+face mill,페이스 밀,tool,
+bull nose,불노즈,tool,
+chamfer mill,모따기 밀,tool,
+thread mill,나사산 밀,tool,
+spot drill,스폿 드릴,tool,
+cutter,커터,tool,
+holder,홀더,tool,
+Cutting Data,절삭 데이터,tool library,
+Copy To Local,로컬로 복사,tool library,
+New Tool,새 공구,tool library,
+Uniform,균일,scale and mesh,
+Non Uniform,비균일,scale and mesh,
+Adaptive,적응형,mesh,
+Minimal,최소,mesh,
+Proportion,비율,Reduce,
+Face Count,면 수,Reduce,
+Fill Type,채우기 유형,mesh,
+Repair Type,수리 유형,mesh,
+Close Holes,구멍 닫기,mesh,
+Stitch and Remove,스티치 및 제거,mesh,
+Rebuild,재구성,"mesh, AI rebuild",
+Brush Size,브러시 크기,general,
+Smoothness,매끄러움,mesh,
+Stays in Place,고정 위치,mesh scale,
+Keep Tools,도구 유지,Combine,
+Keep Body,바디 유지,mesh,
+Mesh Shells,메시 쉘,mesh,
+Preserve Sharp Edges,날카로운 모서리 보존,mesh,
+Move to Ground,바닥으로 이동,"mesh, insert",
+Parallel Hook and Groove,평행 후크 및 그루브,Snap Fit,
+Perpendicular Hook and Groove,직각 후크 및 그루브,Snap Fit,
+Hook and Loop,후크 및 루프,Snap Fit,
+Beam Length,빔 길이,Snap Fit,
+Thickness at Root,루트 두께,Snap Fit,
+Catch Depth,걸림 깊이,Snap Fit,
+Lip And Groove,립 및 그루브,PLASTIC,
+Lip Height,립 높이,PLASTIC,
+Lip Width,립 너비,PLASTIC,
+Reveal Height,단차 높이,PLASTIC,the visible gap line round a lid
+Nominal Radius,공칭 반지름,PLASTIC,
+Set As Default,기본값으로 설정,rules,
+Set Active,활성으로 설정,rules,
+Save Rule,규칙 저장,rules,
+In This Design,이 디자인,"rules, libraries",
+fastener,체결 부품,"screw, nut, rivet",not 패스너
+Soft Box,소프트박스,RENDER lamp,
+Picture Size,이미지 크기,RENDER,
+Quality,품질,general,
+Transparent Background,투명 배경,RENDER,
+Exposure,노출,RENDER,
+Focal Length,초점 거리,RENDER,
+Brightness,밝기,RENDER,
+Height Angle,고도각,RENDER: how high a lamp stands,
+Dark Studio,어두운 스튜디오,RENDER,
+Generate Preview,미리보기 생성,general,
+Brake Form,브레이크 성형,SHEET METAL,
+Die Form,금형 성형,SHEET METAL,
+Facet Control,패싯 제어,SHEET METAL,
+Bend Position,굽힘 위치,SHEET METAL,
+bend line,굽힘 선,SHEET METAL,two words
+Rolled,롤형,hem,
+Teardrop,물방울형,hem,
+Rope,로프형,hem,
+Seam Gap,이음매 간격,SHEET METAL,
+Dominant Edge,우선 모서리,SHEET METAL,
+Submissive Edge,종속 모서리,SHEET METAL,
+Symmetric Gap,대칭 간격,SHEET METAL,
+Stationary Side,고정 쪽,SHEET METAL,
+Stationary Face,고정 면,SHEET METAL,
+Relief Shape,릴리프 모양,SHEET METAL,
+New Set,새 세트,general,
+Remote Force,원격 힘,simulation,
+Applied Temperature,지정 온도,simulation,
+Heat Source,열원,simulation,
+Convection,대류,simulation,
+Radiation,복사,simulation,
+Internal Heat,내부 발열,simulation,
+Vent,통풍구,simulation,
+Fan,팬,simulation,
+airflow,기류,simulation,
+Air Speed,공기 속도,simulation,
+Study Material,스터디 재질,simulation,
+Model Material,모델 재질,simulation,
+Ultimate Tensile Strength,극한 인장 강도,simulation,
+Structural Buckling,구조 좌굴,study,
+Thermal Stress,열응력,study,one word
+Nonlinear Static Stress,비선형 정적 응력,study,
+Electronics Cooling,전자회로 냉각,study,
+Adaptive Mesh Refinement,적응형 메시 세밀화,simulation,the value Refinement is 세밀도
+Average Element Size,평균 요소 크기,simulation,
+Force Per Entity,객체별 힘,simulation,
+Magnitude,크기,simulation,size of a force
+Preload,예압,bolt,not 예하중
+Anchor Point,앵커점,simulation connector,base point of a move or a scale: 기준점
+Multiplier Curve,배수 곡선,simulation,
+Injection Time,사출 시간,simulation,
+weld line,웰드 라인,plastic part,
+gate,게이트,plastic part,
+Bonded,접합,contact,
+Offset Bonded,오프셋 접합,contact,
+Sliding,미끄럼,contact,
+No Contact,접촉 없음,contact,
+Play Once,한 번 재생,animation of results,
+Mirror Loop,왕복 재생,animation of results,
+Clear All,모두 지우기,general,
+Chain Faces,면 체인,Extrude,
+Thin Extrude,얇은 돌출,Extrude,
+Extend Curves,곡선 연장,Rib and Web,
+Depth Options,깊이 옵션,Rib and Web,
+Flip Side,측면 반전,Rib,
+Effect,효과,Emboss,
+Deboss,디보스,Emboss,
+Path + Guide Rail,경로 + 가이드 레일,Sweep,
+Path + Guide Surface,경로 + 가이드 곡면,Sweep,
+Total Angle,총 각도,pattern,
+Scale Factor,배율 값,general,
+Hole Type,구멍 유형,Hole,
+Hole Tap Type,구멍 탭 유형,Hole,
+From Sketch (Multiple Holes),스케치에서(여러 구멍),Hole,
+Designation,호칭,thread,
+Full Length,전체 길이,thread,
+Modeled,모델링됨,thread,tick box: the real teeth are cut
+cosmetic thread,표시용 나사산,thread,
+Spur,평기어,gear,
+Rack,랙,gear,
+Pitch Diameter,피치 지름,gear,
+Diametral Pitch,지름 피치,gear,
+Backlash,백래시,gear,
+Section Size,단면 크기,"Pipe, Coil",
+Section Thickness,단면 두께,Pipe,
+Hollow,속 비움,Pipe,tick box
+Cell Shape,셀 형상,Volumetric Lattice,
+Cell Size,셀 크기,Volumetric Lattice,
+Solidity,채움 비율,Volumetric Lattice,
+Drain Holes,배출 구멍,Volumetric Lattice,
+Blend Distance,블렌드 거리,Volumetric Lattice,
+Activate,활성화,component,
+From Bodies,바디에서 만들기,New Component,
+Lock Stripes,줄무늬 고정,Zebra,
+Compute,계산,INSPECT,
+key point,키 포인트,Motion Study,
+Calibrate,보정,canvas,
+Insert Mode,삽입 모드,decal,
+Minimum Radius,최소 반지름,INSPECT,
+Tool Radius,공구 반지름,INSPECT,
+Comb Scale,콤 배율,INSPECT,
+View Direction,뷰 방향,Silhouette Split,
+Create Copy,복사본 만들기,Move,
+Point to Point,점 대 점,Move,
+Apply To,적용 대상,Appearance,
+Assign to Selection,선택 항목에 지정,Material Browser,
+New Material,새 재질,Material Browser,
+Custom,사용자 지정,general,
+Favorites,즐겨찾기,general,also favourites
+Add Series,시리즈 추가,configurations,
+Add Configurations,구성 추가,configurations,
+Check All,모두 검사,configurations,
+Sharp Offset,각진 오프셋,surface Offset,
+Rounded Offset,둥근 오프셋,surface Offset,
+Internal Edges,내부 모서리,Untrim,
+External Edges,외부 모서리,Untrim,
+Natural,자연스럽게,surface Extend,
+Fit Tolerance,맞춤 공차,Fit Curves to Mesh Section,
+Max Deviation,최대 편차,Fit Curves to Mesh Section,
+Unit Type,단위 유형,"insert, export",
+Direction Type,방향 유형,pattern,
+Pattern Type,패턴 유형,pattern,
+Run on Startup,시작할 때 실행,Scripts and Add-Ins,
+crash,비정상 종료,the program,a crash of parts is 충돌
+layer,레이어,"electronics, drawing, DXF",
+follower,팔로워,cam,not 종동절
+Fine,세밀,quality,
+light up,강조 표시,selection,강조 표시됩니다
+chart,그래프,general,not 차트
+plot,그래프,general,
+opening,개구부,a hole in a body or a surface,
+selection box,선택 상자,a window dragged round things,"also drag a box, drag a window; never 창"
+Milestones only,마일스톤만,Version History,
+Split Faces Only,면만 분할,Silhouette Split,
+On,켜짐,general,"the state: a switch, a tooltip (켜짐: ... 꺼짐: ...); the act is 켜기"
+Off,꺼짐,general,the state; the act is 끄기 (Toggle Gravity On/Off = 중력 켜기/끄기)
+Full Round Fillet,전체 라운드 모깎기,Fillet,not 완전 둥근
+pan head,팬 머리,screws,
+Phillips,십자홈,screws,not 필립스
+Discard,버리기,button,Discard Changes = 변경 내용 버리기
+retract,후퇴,CAM,Retract Height 후퇴 높이
+compensation,보정,CAM: cutter radius,In computer 컴퓨터 보정; In control 컨트롤러 보정
+shank,섕크,tool,
+Major Diameter,큰 구멍 지름,Boss: the wider part of the hole,Major = 큰 구멍 on every such label
+Inner Diameter,안지름,general,not 안쪽 지름
+Outer Diameter,바깥지름,general,
+solder,땜납,electronics,the metal; the act is 납땜
+keep-out,금지 영역,electronics,
+zone,동박 채우기,electronics: filled copper,same as copper pour
+board edge,보드 가장자리,electronics,
+mounting hole,장착 구멍,electronics,
+base,본체,enclosure: the half below the lid,not 받침
+parabolic,2차,elements of a simulation mesh,not 포물선형
+1st Principal Stress,제1주응력,simulation,one word; 3rd 제3주응력
+area,면적,the size of a surface,not 넓이; a place on a surface is 영역
+category,카테고리,general,not 범주
+frame,좌표계,Partdown,not 프레임 (a picture of a video)
+Reverse,반전,"button, tick box",not 역방향
+Mirror Plane,대칭 평면,general,not 대칭복사 평면
+Values For,값 적용 대상,bend lines; tool library,what the values below belong to
+Position,위치,general,
+Polystyrene Foam,발포 폴리스티렌,material,
+cylindrical face,원통면,general,one word
+web page,웹페이지,general,one word
+Repeats,반복 횟수,Zebra,
+Fit Curve Type,곡선 맞춤 유형,Fit Curves to Mesh Section,
+Use Rule Bend Radius,규칙의 굽힘 반지름 사용,SHEET METAL,
+Intersected,걸친 항목,Select by Boundary,
+Reduce Target,줄이기 대상,mesh,
+Flat Lines,음영 및 모서리,visual style,
+SETUP,셋업,MANUFACTURE,"context: machining, the group with New Setup"
+SETUP,설정,"SIMULATION, PLASTIC and RENDER","context: tab or group where a study, a rule or a scene is set; not a machining setup"
+CONSTRAINTS,구속조건,sketch,"context: 일치, 평행 and so on; the act is 구속"
+CONSTRAINTS,구속조건,simulation,"context: 고정, 핀 지지 and so on; Korean uses the same word as in a sketch, and the two never stand side by side"
+DISPLAY,화면 표시,ribbon group,context: group title only
+Display,표시,"the verb, a label","context: Display Settings, Display Mode; same word as Show"
+Draft,구배,"the command, a dialog title","context: noun, on buttons and titles"
+Draft,구배 적용,the verb in a sentence,"context: ""faces to draft"" = 구배를 적용할 면; ""drafted wall"" = 구배를 적용한 벽"
+INSERT,삽입,"ribbon group, menu command",context: to put something into the design; the threaded brass insert is 인서트
+Ground,접지,electronics (GND),context: circuit; a component held in place is 위치 고정
+Ground,바닥,"display, render, mesh",context: the floor under the model; Move to Ground: 바닥으로 이동
+Body,몸체,electronics: package of a chip,"context: Body Width, Body Length of a package; a CAD body is 바디"
+Lead,리드,electronics: leg of a part,"context: Lead Width, Lead Pitch"
+Lead,납,material,context: the metal
+Class,등급,"threads and fits (6H, H7)",context: a net class is 클래스
+Clearance,간격,electronics,context: distance kept between copper; not 안전 높이 (Clearance Height)
+Clearance,틈새,two parts that must not touch,context: a clearance hole is 여유 구멍
+Fit,끼워맞춤,"shaft in a hole, drawing tolerance",context: Fit of the view is 화면 맞춤
+Scale,척도,"drawing, view of a drawing",context: 척도 1:2; the command that resizes a body is 배율
+Loop,반복 재생,"animation, motion",context: plays again from the start; a loop of edges is 루프
+Action,동작,animation timeline,context: one recorded move; the group ACTIONS in MANUFACTURE is 실행
+Pinned,고정됨,"a design in Recent, a component",context: browser and Home; the simulation constraint Pinned is 핀 지지
+Post,포스트,MANUFACTURE,context: the post processor; the button Post: 포스트 출력
+Sheet,판재,SHEET METAL,context: the metal; a sheet of a drawing or schematic is 시트
+Step,간격,"series, grid",context: from one value to the next; a step in the timeline is 단계
+DESIGN,디자인,workspace name,"context: workspaces: MANUFACTURE 제조, ELECTRONICS 전자회로, SIMULATION 시뮬레이션, RENDER 렌더링, DRAWING 도면, ANIMATION 애니메이션, GENERATIVE 제너레이티브; tabs: FORM 폼, MESH 메시, SKETCH 스케치, FLAT PATTERN 전개도"
+corner,꼭짓점,"a point you click: rectangle, face, boundary, box","context: see ko.md, Corners"
+corner,꺾임점,a bend you place in a wire or a trace,"context: see ko.md, Corners"
+corner,코너,"the region that is rounded, mitred or cut off",context: never 모퉁이 or 구석
+handle,핸들,"arrow, ring or disc you drag",context: on the screen
+handle,손잡이,"grip of a cup, a knob",context: a thing in the design
+operation,가공 작업,MANUFACTURE,context: one step of machining
+picture,이미지,"file, decal, canvas, render, report",context: 이미지 파일을 선택하세요
+picture,그림,"a drawing on the sheet, the symbol shown in a panel",context: a thing that is drawn
+label,라벨,printed or raised on a part,"context: a sticker, letters on a case; in the program it is 레이블"
+note,노트,"drawing, animation",context: text with or without an arrow
+note,메모,schematic and board,context: own remarks on the sheet
+note,안내,dialog,context: a message the program shows
+Simulate,시뮬레이션,ELECTRONICS,context: button and panel of the circuit simulation; in MANUFACTURE it is 가공 시뮬레이션
+Fit,맞춤,"print, curve","context: Fit on the paper size, Fit Curve Type, Fit Tolerance; not 끼워맞춤"
+Draft,초안,quality,"context: first of Draft, Medium, High in RENDER and in the Detail of GENERATIVE"
+New,새,before a noun,"context: New Tool 새 공구, New Class 새 클래스; New alone is 새로 만들기"
+Print,프린트,3D printer,"context: 3D 프린트, 프린트할 부품; never 출력; on paper it is 인쇄"
+Detail,세밀도,field,context: how fine the grid is; the view Detail is 상세 뷰
+Coarse,거침,"quality, Detail",context: end of a slider; a coarse mesh or grid in a sentence is 성긴
+Rough,거침,contact type,context: SIMULATION; roughing in MANUFACTURE is 황삭
+Separation,분리,contact type,context: SIMULATION; the parts may come apart
+Tabs,고정 탭,MANUFACTURE,context: small bridges that hold the part; a tab of the ribbon or a dialog is 탭
+Spot,스포트라이트,RENDER,context: a lamp; spot drill is 스폿 드릴
+Local,로컬,tool library,context: own library; Local Mesh Control is 국부 메시 제어
+Push,밀어내기,ELECTRONICS routing,context: moves other traces aside; Push to 2D PCB is 2D PCB로 보내기
+frequency,주파수,"a signal, a shaking from outside",context: Hz of a source or a motor; a part's own is 진동수
+frequency,진동수,Modal Frequencies,"context: how fast the part vibrates by itself: 고유 진동수, 최저 진동수, 진동수 범위"
+power,전원,supply of a circuit,"context: power pin, power flag, power symbol"
+power,전력,watts,context: how much heat a part makes or may take
+list,목록,general,context: what a person reads
+list,리스트,Code and Partdown: [ ],context: a value in a program
+material,재료,the stuff itself,"context: removed, added, grown or cut; what a body is made of is 재질"
+outline,외형,"board, part, sketch",context: the shape's edge all round
+outline,외곽선,"letters, flat shapes in Code, a silhouette",context: the line itself
+line width,선 굵기,drawing,context: a pen on paper
+line width,선 너비,"electronics, slicer",context: a printed or plotted line
+From,시작,"Align, ranges",context: in a sentence “시작” 형상; the command Starting Shape is 시작 형상 without quotes
+To,대상,Align,"context: in a sentence “대상” 형상; the end of a range is 끝, an extent is 객체까지"

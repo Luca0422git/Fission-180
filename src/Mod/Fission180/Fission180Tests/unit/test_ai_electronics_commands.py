@@ -107,7 +107,7 @@ MENU_DOES = {
     "Pin": (PART, "pins"), "Line": (PART, "draw_symbol", "line"), "Rectangle": (PART, "draw_symbol", "rect"), "Circle": (PART, "draw_symbol", "circle"),
     "Arc": (PART, "draw_symbol", "arc"), "Polygon Shape": (PART, "draw_symbol", "poly"), "Text": (PART, "draw_symbol", "draw_footprint", "text"),
     "SMD Pad": (PART, "pads"), "PTH Pad": (PART, "pads"), "Hole": (PART, "pads"), "Edit a Copy": (PART, "copy"), "New Variant": (PART, "variant"),
-    "Delete from Library": (PART, "delete"), "Delete this": (PART, "delete"), "Place in Schematic": (SCH, "place"), "Update Placed": (PART, "update", "parts"),
+    "Delete from Library": (PART, "delete"), "Delete this Symbol": (PART, "delete"), "Delete this Footprint": (PART, "delete"), "Place in Schematic": (SCH, "place"), "Update Placed": (PART, "update", "parts"),
     "Update All from Libraries": (PART, "update"), "Import Library": (FILES, "import"), "Import Library Folder": (FILES, "import"),
     "Export as KiCad Library": (FILES, "export"), "Copy to My Library": (FILES, "keep"), "Libraries on This Computer": (FILES, "libraries"),
     "Add File": (MINE, "add"), "Add Folder": (FILES, "libraries", "path"), "Take Off the List": (FILES, "forget"), "Insert": (MINE, "insert"),
@@ -170,9 +170,11 @@ def plain(node):
         return plain(node.body) + plain(node.orelse)
     if isinstance(node, ast.BinOp):
         node = node.left
+    if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "tr" and node.args:
+        node = node.args[0]
     if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
         return []
-    text = re.split(r"\t|\.\.\.| ?\"?%s| \\\"", node.value)[0].strip()
+    text = re.split(r"\t|\.\.\.| ?\"?(?:%s|\{\w+\})| \\\"", node.value)[0].strip()
     return [text] if re.search("[A-Za-z]", text) else []
 
 
@@ -183,13 +185,16 @@ def entries(file, functions):
     for there in ast.walk(tree):
         if not (isinstance(there, ast.FunctionDef) and there.name in functions):
             continue
+        given = {node.targets[0].id: node.value for node in ast.walk(there) if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)}
         for node in ast.walk(there):
             if isinstance(node, ast.Tuple) and len(node.elts) > 1:
                 second = node.elts[1]
-                if isinstance(second, (ast.Lambda, ast.Attribute, ast.List, ast.ListComp, ast.Call, ast.Name)) or (isinstance(second, ast.Constant) and there.name == "align"):
-                    found.update(plain(node.elts[0]))
-                elif isinstance(second, ast.Constant) and there.name == "__init__" and len(node.elts) == 4:
+                if isinstance(node.elts[0], ast.Name) and isinstance(second, ast.Lambda):  # (words = tr(...), then its entry)
+                    found.update(plain(given.get(node.elts[0].id)))
+                if there.name == "__init__" and len(node.elts) == 4 and plain(second):
                     found.update(plain(second))  # (name, text, tip, run)
+                elif isinstance(second, (ast.Lambda, ast.Attribute, ast.List, ast.ListComp, ast.Call, ast.Name)) or (isinstance(second, ast.Constant) and there.name == "align"):
+                    found.update(plain(node.elts[0]))
                 elif there.name == "build_menu" and isinstance(second, ast.Constant) and str(second.value).startswith("elec_"):
                     found.update(plain(node.elts[0]))
             elif isinstance(node, ast.Call) and node.args:

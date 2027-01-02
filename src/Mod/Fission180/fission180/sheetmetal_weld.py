@@ -23,6 +23,7 @@ import FreeCAD as App
 
 from . import log, sheetmetal_bend as sb, sheetmetal_weld_core as core
 from . import merge_faces
+from .i18n import tr
 
 V = App.Vector
 RULED = False  # the tool's sides between sections: one smooth surface (6 faces a tool: the cut
@@ -85,7 +86,7 @@ def _bend_frame(solid, centre, axis, faces, normal, point):
                 radials.append(sb.unit(rel))
     starts = [r for r in radials if abs(abs(r.dot(normal)) - 1.0) < 1e-6]
     if not starts:
-        raise WeldError("the bend at the corner does not start from the sheet")
+        raise WeldError(tr("the bend at the corner does not start from the sheet"))
     rho0 = starts[0]
     best = 0.0
     for r in radials:
@@ -93,7 +94,7 @@ def _bend_frame(solid, centre, axis, faces, normal, point):
         if abs(ang) > abs(best):
             best = ang
     if abs(best) < 1e-6:
-        raise WeldError("the bend at the corner has no angle")
+        raise WeldError(tr("the bend at the corner has no angle"))
     radius = min(f.Surface.Radius for f in faces)
     seam = None
     for face in faces:
@@ -108,7 +109,7 @@ def _bend_frame(solid, centre, axis, faces, normal, point):
                 if seam is None or d < seam[2]:
                     seam = (V(other.Vertexes[0].Point), sb.unit(n), d)
     if seam is None:
-        raise WeldError("the bend's end at the corner was not found")
+        raise WeldError(tr("the bend's end at the corner was not found"))
     return rho0, (1.0 if best > 0 else -1.0), abs(best), radius, seam[0], seam[1]
 
 
@@ -130,7 +131,7 @@ def _bend_tool(centre, axis, frame, thickness, mid_point, mid_normal):
             p = centre + _turned(axis, rho0, sign, angle) * r
             t = core.plane_crossing(tuple(p), tuple(axis), tuple(plane_point), tuple(plane_normal))
             if t is None:
-                raise WeldError("the bend's end runs along the bend")
+                raise WeldError(tr("the bend's end runs along the bend"))
             ends.append(t)
         chords.append(tuple(ends))
     toward = 1.0 if plane_normal.dot(axis) > 0 else -1.0
@@ -150,7 +151,7 @@ def _bend_tool(centre, axis, frame, thickness, mid_point, mid_normal):
             base = centre + d * r
             far = core.plane_crossing(tuple(base), tuple(axis), tuple(mid_point), tuple(mid_normal))
             if far is None or toward * (far - s) <= 0:
-                raise WeldError("the seam lies beyond the middle of the gap")
+                raise WeldError(tr("the seam lies beyond the middle of the gap"))
             q.append((base + axis * s, base + axis * far))
         pts = [q[0][0], q[1][0], q[1][1], q[0][1]]
         wires.append(Part.makePolygon(pts + pts[:1]))
@@ -168,10 +169,10 @@ def corner_tools(solid, corner, thickness):
     reach = 8.0 * thickness + 20.0
     groups = _bends_near(solid, point, normal, reach)
     if len(groups) < 2:
-        raise WeldError("the two bends of the corner were not found")
+        raise WeldError(tr("the two bends of the corner were not found"))
     (ca, aa, fa), (cb, ab, fb) = groups[0], groups[1]
     if abs(aa.dot(ab)) > 1.0 - 1e-6:
-        raise WeldError("the two bends nearest the corner are parallel")
+        raise WeldError(tr("the two bends nearest the corner are parallel"))
     frame_a = _bend_frame(solid, ca, aa, fa, normal, point)
     frame_b = _bend_frame(solid, cb, ab, fb, normal, point)
     # each bend's tool stays on its own side of the gap: it ends on the plane halfway between
@@ -212,14 +213,14 @@ def weld_corners(solid, corners, thickness, k_factor=None):
     try:
         out = solid.cut(tools)
     except Exception as exc:
-        raise WeldError("the seam could not be cut (%s)" % exc)
+        raise WeldError(tr("the seam could not be cut ({error})", error=str(exc)))
     kept = [s for s in out.Solids if s.Volume > 1e-3 * thickness**3]
     if len(kept) != 1:
-        raise WeldError("the seam would split the part into %d pieces" % len(kept))
+        raise WeldError(tr("the seam would split the part into {count} pieces", count=len(kept)))
     out = kept[0]
     taken = solid.Volume - out.Volume
     if taken < 1e-9:
-        raise WeldError("the seam could not be cut (nothing was taken)")
+        raise WeldError(tr("the seam could not be cut (nothing was taken)"))
     try:
         out = merge_faces.refined(out)
     except Exception:

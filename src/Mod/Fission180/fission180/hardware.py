@@ -43,6 +43,7 @@ from . import bodies, components, hole, log, warn
 from . import hardware_core as core
 from . import hardware_place, hardware_shapes
 from .hardware_core import HardwareError
+from .i18n import tr
 
 TYPE = "PartDesign::FeaturePython"
 KIND = "Hardware"  # Fission180Type of the step
@@ -587,18 +588,18 @@ def _place_hole(place, wanted, old):
         return None
     if place.get("face_point") is None:
         raise HardwareError(
-            "There is no flat face here to make the hole in. Untick Make the hole too, or "
-            "click a flat face."
+            tr("There is no flat face here to make the hole in. Untick Make the hole too, or "
+            "click a flat face.")
         )
     base = _hole_base(body, old)
     if base is None:
-        raise HardwareError("%s has no solid to make the hole in." % body.Label)
+        raise HardwareError(tr("{body} has no solid to make the hole in.", body=body.Label))
     rotation = body.getGlobalPlacement().Rotation.inverted()
     on_face = hole.to_local(body, place["face_point"])
     center = hole.to_local(body, place["center"])
     face = hole.base_face_at(base, on_face, rotation.multVec(place["normal"]))
     if face is None:
-        raise HardwareError("No face of %s there to make the hole in." % body.Label)
+        raise HardwareError(tr("No face of {body} there to make the hole in.", body=body.Label))
     try:
         if old is None:
             made = hole.make_single(body, base, face, on_face, wanted, name="Hole")
@@ -804,7 +805,7 @@ def update(feature, pick=None, options=None, more=None):
     if pick is None:
         pick = pick_of(feature)
         if pick is None and not at_origin(feature):
-            raise HardwareError("The face it was placed on is gone. Click a new place.")
+            raise HardwareError(tr("The face it was placed on is gone. Click a new place."))
     own = occurrences(feature)
     stack, lifted = _stack(merged), _lifted(meta)
     place = spot(*pick, skip=own, stack=stack, lifted=lifted) if pick is not None else None
@@ -878,7 +879,7 @@ def remove(feature, own_step=True):
     opened = False
     if own_step and not getattr(doc, "HasPendingTransaction", False):
         part = component_of(feature)
-        ops._transaction(doc, "Delete %s" % (part.Label if part is not None else feature.Label))
+        ops._transaction(doc, tr("Delete {name}", name=part.Label if part is not None else feature.Label))
         opened = True
     try:
         meta = load_meta(feature)

@@ -11,9 +11,15 @@ import FreeCADGui as Gui
 from . import commands, form_analysis as core, form_look, log, taskui, warn
 from . import form_cage as fc
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
-NOTHING = "Nothing"
-ROWS = {core.THICKNESS: "Thinner Than", core.CURVATURE: "Radius Below", core.DISTANCE: "Further Than"}
+NOTHING = tr("Nothing")
+ROWS = {core.THICKNESS: tr("Thinner Than"), core.CURVATURE: tr("Radius Below"), core.DISTANCE: tr("Further Than")}
+ABOVE_0 = {
+    core.THICKNESS: tr("⚠ Thinner Than must be above 0."),
+    core.CURVATURE: tr("⚠ Radius Below must be above 0."),
+    core.DISTANCE: tr("⚠ Further Than must be above 0."),
+}
 _KEPT = {"kind": core.THICKNESS, "limits": {core.THICKNESS: 1.2, core.CURVATURE: 2.0, core.DISTANCE: 0.5}}
 SMALL = 300  # faces up to which the colours are worked out at once
 WAIT_MS = 120  # with more faces: once the hand rests
@@ -61,11 +67,11 @@ class Watch:
             self.text = core.words(self.kind, numbers[shown], look.points[shown], self.limit)
             view.colour_by(core.colours(self.kind, numbers, self.limit))
         except fc.FormError as exc:
-            self.text = "⚠ %s" % exc
+            self.text = "⚠ %s" % str(exc)
             view.colour_by(None)
         except Exception as exc:
             warn("Clay Analysis: %s" % exc)
-            self.text = "⚠ This could not be measured here."
+            self.text = tr("⚠ This could not be measured here.")
             view.colour_by(None)
         if self.told is not None:
             self.told(self.text)
@@ -84,7 +90,7 @@ class Watch:
         key = tuple((o.Name, o.Mesh.CountFacets, o.Mesh.BoundBox.DiagonalLength,
                      tuple(o.getGlobalPlacement().toMatrix().A)) for o in there)  # fmt: skip
         if not there:
-            raise fc.FormError("There is no mesh body here to measure from.")
+            raise fc.FormError(tr("There is no mesh body here to measure from."))
         if self.scans[0] != key:
             points, sides, many = [], [], 0
             for obj in there:
@@ -98,13 +104,13 @@ class Watch:
 
 
 class AnalysisPanel(taskui.Panel):
-    title = "Clay Analysis"
+    title = tr("Clay Analysis")
     icon = "form_analysis"
 
     def __init__(self, session):
         self.session = session
         commands.hush()
-        super().__init__(session.doc, "Clay Analysis")
+        super().__init__(session.doc, tr("Clay Analysis"))
         self.before = session.analysis
         now = session.analysis
         self.limits = dict(_KEPT["limits"])
@@ -115,7 +121,7 @@ class AnalysisPanel(taskui.Panel):
         self.kind.addItems([NOTHING, *core.KINDS])
         self.kind.setCurrentText(now.kind if now is not None else _KEPT["kind"])
         self.kind.currentIndexChanged.connect(lambda *_: self._changed())
-        self.layout.addRow("Show", self.kind)
+        self.layout.addRow(tr("Show"), self.kind)
         self.fields = {}
         for kind in core.KINDS:
             field = taskui.DistanceField(self.limits[kind], "mm", lambda _v: self._changed())
@@ -160,12 +166,12 @@ class AnalysisPanel(taskui.Panel):
                 session.analysis.stop()
             if kind == NOTHING:
                 session.analysis = None
-                self._say("The clay has its own colour.")
+                self._say(tr("The clay has its own colour."))
                 session.redraw()
                 return
             limit = self.fields[kind].value()
             if limit <= 0:
-                self._say("⚠ %s is above 0." % ROWS[kind])
+                self._say(ABOVE_0[kind])
                 return
             old, session.analysis = session.analysis, Watch(session, kind, limit)
             if old is not None:
@@ -211,7 +217,7 @@ def start(session):
     if session is None or not commands.finish_open_dialog():
         return None
     if not session.cage.faces:
-        commands.tell("The form is empty: make a body first (CREATE > Box, Cylinder...).")
+        commands.tell(tr("The form is empty: make a body first (CREATE > Box, Cylinder...)."))
         return None
     if session.view.mode == form_look.BOX:
         session.set_mode(form_look.SMOOTH)  # (it is the smooth clay that is measured)

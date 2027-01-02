@@ -170,7 +170,7 @@ def prepare():
             for name in NAMES:
                 _effect(name)
     except Exception as exc:
-        _failed(exc, "getting sounds ready")
+        _failed(exc, "getting sounds ready")  # no-tr
 
 
 def reset():
@@ -293,7 +293,7 @@ def _effect(name):
 
 def _play_qt(name, vol):
     if _state["qt"] is None:
-        raise RuntimeError("Qt Multimedia was not found by the probe")
+        raise RuntimeError("Qt Multimedia was not found by the probe")  # no-tr
     effect = _effect(name)
     effect.setVolume(vol / 100.0)
     effect.play()

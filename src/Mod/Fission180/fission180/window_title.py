@@ -18,7 +18,7 @@ Only in the Fission 180 program: a quick update running inside the official Free
 
 from . import log, warn
 
-GENERAL = "User parameter:BaseApp/Preferences/General"
+GENERAL = "User parameter:BaseApp/Preferences/General"  # no-tr
 SETTING = "ShowVersionInTitle"
 OWN_NAME = "Fission 180"
 

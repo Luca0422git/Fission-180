@@ -13,6 +13,7 @@ from . import auto_draw, auto_layout
 from . import model as m
 from . import shelf as lending
 from .script import Refused, mm, near, nm
+from ..i18n import tr, trn
 
 G = sch_ops.GRID
 PARK = 3_000_000_000  # where new symbols wait for their places
@@ -47,14 +48,14 @@ def find_net(nets, name):
         return "/" + name
     found = [one for one in nets.nets if one.rsplit("/", 1)[-1] == name or one.lower() == name.lower()]
     if len(found) > 1:
-        raise Refused("there are several nets called %s: %s" % (name, ", ".join(found)))
+        raise Refused(tr("there are several nets called {name}: {names}", name=name, names=", ".join(found)))
     return found[0] if found else None
 
 
 def need_net(nets, name):
     found = find_net(nets, name)
     if found is None:
-        raise Refused("there is no net %s%s" % (name, near(name, [shown(n) for n in nets.nets if not made_up(n)])))
+        raise Refused(tr("there is no net {name}{known}", name=name, known=near(name, [shown(n) for n in nets.nets if not made_up(n)])))
     return found
 
 
@@ -133,7 +134,7 @@ class Script:
         if len(found) == 1:
             return found.pop()
         names = [use.box.name for use in uses if use.box is not None]
-        raise Refused("there is no sheet %s%s; do: sheet makes one" % (name, near(name, names)))
+        raise Refused(tr("there is no sheet {name}{known}; do: sheet makes one", name=name, known=near(name, names)))
 
     def symbols(self, reference):
         """[(file, SheetSymbol)] of a part, one for each unit that stands."""
@@ -143,7 +144,7 @@ class Script:
                 seen.add(symbol.uid)
                 out.append((file, symbol))
         if not out:
-            raise Refused("there is no part %s%s" % (reference, near(reference, self.references())))
+            raise Refused(tr("there is no part {name}{known}", name=reference, known=near(reference, self.references())))
         return out
 
     def references(self):
@@ -175,14 +176,14 @@ class Script:
         if len(by_name) > 1:
             supply = all(kind.startswith("power") for _f, _p, kind in by_name) or auto_draw.looks_power(wanted)
             if not (many and supply):
-                raise Refused("%s has %d pins called %s: give the pin's number (%s)" % (
-                    reference, len(by_name), wanted, ", ".join(p[1] for _f, p, _k in by_name)))
+                raise Refused(trn("{reference} has {n} pin called {wanted}: give the pin's number ({numbers})", "{reference} has {n} pins called {wanted}: give the pin's number ({numbers})", len(by_name),
+                    reference=reference, wanted=wanted, numbers=", ".join(p[1] for _f, p, _k in by_name)))
         if by_name:
             return [(file, pin) for file, pin, _kind in by_name]
         if elsewhere:
-            raise Refused("%s's pin %s is on its unit %d, which is not on the sheet: place it first (ref %s, unit %d)" % (
-                reference, wanted, elsewhere, reference, elsewhere))
-        raise Refused("%s has no pin %s: its pins are %s" % (reference, wanted, ", ".join(every[:40])))
+            raise Refused(tr("{reference}'s pin {wanted} is on its unit {unit}, which is not on the sheet: place it first (ref {reference}, unit {unit})",
+                reference=reference, wanted=wanted, unit="%d" % (elsewhere,)))
+        raise Refused(tr("{reference} has no pin {wanted}: its pins are {pins}", reference=reference, wanted=wanted, pins=", ".join(every[:40])))
 
     def pins(self, texts):
         out = []
@@ -213,7 +214,7 @@ class Script:
         if reference:
             reference = str(reference).strip()
             if not annotate.is_numbered(reference):
-                raise Refused("a part's name is letters and a number, like R1, not %s" % reference)
+                raise Refused(tr("a part's name is letters and a number, like R1, not {reference}", reference=reference))
         if op.get("footprint"):
             self._footprint(op["footprint"])
         did = sch_ops.place_part(
@@ -227,7 +228,7 @@ class Script:
                     self.circuit.add((symbol.uid, each))
         if auto_draw.names_nets(drawn):
             if not at:
-                raise Refused("%s is a net's name, no part: put it on pins with connect, net %s" % (op["part"], op["part"]))
+                raise Refused(tr("{name} is a net's name, no part: put it on pins with connect, net {name}", name=op["part"]))
             self.circuit = _Circuit(self.design)
         path = sch_ops.paths_of(self.design, file)[0]
         name = netlist.reference_of(symbol, path)
@@ -258,15 +259,16 @@ class Script:
         found = [part.name for part in parts.find(name)][:6]
         if len(found) == 1:
             return self._part(found[0])
-        text = ": did you mean %s?" % ", ".join(found) if found else "; electronics_library finds or makes one"
-        raise Refused("there is no part %s%s" % (name, text))
+        if found:
+            raise Refused(tr("there is no part {name}: did you mean {names}?", name=name, names=", ".join(found)))
+        raise Refused(tr("there is no part {name}; electronics_library finds or makes one", name=name))
 
     def _footprint(self, name):
         shelves = sch_ops._shelves(self.design, self.libraries)
         found = sch_ops.find_footprint(shelves, name) or lending.lend_footprint(name)
         if found is None:
             names = [one.name for shelf in shelves for one in shelf.footprints]
-            raise Refused("there is no footprint %s%s" % (name, near(name, names)))
+            raise Refused(tr("there is no footprint {name}{known}", name=name, known=near(name, names)))
         return found
 
     # -- nets
@@ -286,8 +288,8 @@ class Script:
         if wrong:
             pin = next(p for _f, p in pins if circuit.of[p] == wrong[0])
             other = shown(circuit.name[target]) if target is not None else name or shown(names[next(iter(names))])
-            raise Refused("%s is on the net %s already, and this would join it with %s: disconnect the pin first, or give the net "
-                          "another name with name_net" % (self.text_of(pin), shown(circuit.name[wrong[0]]), other))
+            raise Refused(tr("{pin} is on the net {net} already, and this would join it with {other}: disconnect the pin first, or give the net "
+                          "another name with name_net", pin=self.text_of(pin), net=shown(circuit.name[wrong[0]]), other=other))
         if target is None and name:
             target = numbers[0]
             circuit.name[target] = name
@@ -317,7 +319,7 @@ class Script:
                 return use.prefix + name
         found = [n for n in known if n.rsplit("/", 1)[-1] == name]
         if len(found) > 1:
-            raise Refused("several sheets have a net %s of their own: give this one another name, or join them with label, kind global" % name)
+            raise Refused(tr("several sheets have a net {name} of their own: give this one another name, or join them with label, kind global", name=name))
         return found[0] if found else None
 
     def do_connect(self, op):
@@ -333,7 +335,7 @@ class Script:
                     spots.append((None, pins[0]))
         for _file, pin in spots:
             if len(self.circuit.pins(self.circuit.of[pin])) > 1 or self.circuit.name[self.circuit.of[pin]]:
-                raise Refused("%s is connected: disconnect it first, or leave the cross away" % self.text_of(pin))
+                raise Refused(tr("{pin} is connected: disconnect it first, or leave the cross away", pin=self.text_of(pin)))
             self.open.append(pin)
 
     # -- drawing what was asked for
@@ -349,13 +351,13 @@ class Script:
             if not any((one.x, one.y) == (x, y) for one in self.design.schematic.sheets[file].no_connects):
                 sch_ops.no_connect(self.design, x, y, file)
         self.parked, self.joins, self.open = {}, {}, []
-        self._same("Drawing this")
+        self._same(tr("Drawing this", about="begins the sentence: ... would join R1.1 with R2.1"))
 
     def _pin_at(self, symbol, number):
         for pin, x, y in sch_ops.pin_places(self.design, symbol):
             if number in netlist.pin_numbers(pin.number):
                 return x, y
-        raise Refused("the pin %s is not there" % number)
+        raise Refused(tr("the pin {number} is not there", number=number))
 
     def _draw(self, file, parked, joins):
         sheet = self.design.schematic.sheets[file]
@@ -367,7 +369,7 @@ class Script:
             for number, name in self.circuit.name.items():
                 pins = [pin for pin in self.circuit.pins(number) if pin[0] in here]
                 if len(pins) > 1 or (pins and name):
-                    key = shown(name).rsplit("/", 1)[-1] or "net %d" % number
+                    key = shown(name).rsplit("/", 1)[-1] or "net %d" % number  # no-tr: a key
                     while key in nets:
                         key += " "
                     nets[key] = pins
@@ -424,7 +426,7 @@ class Script:
         name = auto_layout.paper_for(x2 - x1, y2 - y1)[0]
         if PAPERS[name][0] > paper_size(sheet)[0]:
             sheet.paper = name
-            self.notes.append("The sheet is %s now." % name)
+            self.notes.append("The sheet is %s now." % name)  # no-tr (the notes are for report(), for the AI)
         wide, high = paper_size(sheet)
         step = 2 * G
         dx = int(round((wide - x1 - x2) / 2 / step)) * step
@@ -439,19 +441,22 @@ class Script:
         if wanted.sets() == now.sets():
             for number, name in wanted.name.items():
                 pins = wanted.pins(number)
-                if name and pins and shown(name).rsplit("/", 1)[-1] != shown(now.name[now.of[pins[0]]]).rsplit("/", 1)[-1]:
-                    raise Refused("%s would call the net %s %s" % (what, shown(name), shown(now.name[now.of[pins[0]]]) or "nothing"))
+                called = shown(now.name[now.of[pins[0]]]) if name and pins else ""
+                if name and pins and shown(name).rsplit("/", 1)[-1] != called.rsplit("/", 1)[-1]:
+                    if not called:
+                        raise Refused(tr("{what} would call the net {name} nothing", what=what, name=shown(name)))
+                    raise Refused(tr("{what} would call the net {name} {other}", what=what, name=shown(name), other=called))
             return
         for mine in now.sets() - wanted.sets():
             one = next(iter(mine))
             asked = set(wanted.pins(wanted.of[one])) if one in wanted.of else {one}
             extra = mine - asked
             if extra:
-                raise Refused("%s would join %s with %s, which are different nets: something lies on something there. Give other places, "
-                              "or leave at away" % (what, self.text_of(one), self.text_of(next(iter(extra)))))
+                raise Refused(tr("{what} would join {one} with {extra}, which are different nets: something lies on something there. Give other places, "
+                              "or leave at away", what=what, one=self.text_of(one), extra=self.text_of(next(iter(extra)))))
         for asked in wanted.sets() - now.sets():
             pins = sorted(self.text_of(pin) for pin in asked)
-            raise Refused("%s would part the net of %s" % (what, ", ".join(pins[:8])))
+            raise Refused(tr("{what} would part the net of {pins}", what=what, pins=", ".join(pins[:8])))
 
     # -- taking away
     def _unhang(self, pins):
@@ -498,7 +503,7 @@ class Script:
             wires = [one for k, one in things if k == "wire"]
             names = [one.uid for k, one in things if k in ("label", "no_connect")]
             if others and first:
-                raise Refused("%s stands right on another pin: move one of the two parts" % self.text_of(pin))
+                raise Refused(tr("{pin} stands right on another pin: move one of the two parts", pin=self.text_of(pin)))
             if len(wires) > 1 or others:
                 break
             gone += power + names
@@ -555,7 +560,7 @@ class Script:
             file = self.file_of(op.get("sheet"))
             found = [one for one in self._things_at(op["at"], file) if not isinstance(one, m.SheetSymbol)]
             if not found:
-                raise Refused("there is no wire, name, line or text at %s, %s (parts are deleted by refs)" % tuple(op["at"]))
+                raise Refused(tr("there is no wire, name, line or text at {x}, {y} (parts are deleted by refs)", x=op["at"][0], y=op["at"][1]))
             sch_ops.delete(self.design, [found[0].uid], file, board=False)
             self.circuit = _Circuit(self.design)
         elif "sheet" in op:
@@ -570,7 +575,7 @@ class Script:
             for box in sheet.sheets:
                 if box.file == file:
                     return above, box
-        raise Refused("the first sheet has no box: it stays")
+        raise Refused(tr("the first sheet has no box: it stays"))
 
     def _things_at(self, at, file, kinds=None):
         high = paper_size(self.design.schematic.sheets[file])[1]
@@ -579,7 +584,7 @@ class Script:
     def _wire_at(self, at, file, bus=None):
         wires = [one for one in self._things_at(at, file, ("Wire",)) if bus is None or one.bus == bus]
         if not wires:
-            raise Refused("there is no %s at %s, %s" % ("bus" if bus else "wire", *at[:2]))
+            raise Refused(tr("there is no bus at {x}, {y}", x=at[0], y=at[1]) if bus else tr("there is no wire at {x}, {y}", x=at[0], y=at[1]))
         return wires[0]
 
     def _hangs(self, file, pin):
@@ -607,14 +612,14 @@ class Script:
             file = self.file_of(op.get("sheet"))
             x, y = self.spot(op["at"], file)
             if (x, y) not in sch_ops.attached(self.design, file) and not self._on_wire(file, x, y):
-                raise Refused("there is no wire and no pin at %s, %s: a name there would name nothing" % tuple(op["at"]))
+                raise Refused(tr("there is no wire and no pin at {x}, {y}: a name there would name nothing", x=op["at"][0], y=op["at"][1]))
             sch_ops.label(self.design, name, x, y, file, kind)
             files = {file}
         if kind == "sheet":
             for file in files:
                 boxes = [box for sheet in self.design.schematic.sheets.values() for box in sheet.sheets if box.file == file]
                 if not boxes:
-                    raise Refused("kind sheet joins a sheet with the one above: there is none above this sheet")
+                    raise Refused(tr("kind sheet joins a sheet with the one above: there is none above this sheet"))
                 for box in boxes:
                     if not any(pin.text == name for pin in box.pins):
                         sch_ops.add_sheet_pin(self.design, box.uid, name)
@@ -628,7 +633,7 @@ class Script:
         nets = self.circuit.nets
         full, name = need_net(nets, op["net"]), op["name"].strip()
         if find_net(nets, name) not in (None, full):
-            raise Refused("there is a net %s already: connect a pin of one with a pin of the other to join them" % name)
+            raise Refused(tr("there is a net {name} already: connect a pin of one with a pin of the other to join them", name=name))
         for group in [g for g in nets.groups if g.net == full and not g.bus]:
             for pin in group.pins:
                 if auto_draw.names_nets(pin.drawn):
@@ -664,7 +669,7 @@ class Script:
         wanted = self.circuit
         self._move(op, by_file, True)
         try:
-            self._same("Moving %s there" % ", ".join(op["refs"]))
+            self._same(tr("Moving {parts} there", about="begins the sentence: ... would join R1.1 with R2.1", parts=", ".join(op["refs"])))
             return
         except Refused:
             pass
@@ -717,7 +722,7 @@ class Script:
                         symbol.in_simulation = value != "-"
                     value = "" if value == "-" else value
                 if name.lower() == "reference":
-                    raise Refused("a part's name is changed with name")
+                    raise Refused(tr("a part's name is changed with name"))
                 sch_ops.set_field(self.design, uid, name, value, hidden=None)
             if "fitted" in op:
                 for _file, symbol in many:
@@ -725,7 +730,7 @@ class Script:
             if "name" in op:
                 new = op["name"].strip()
                 if not annotate.is_numbered(new):
-                    raise Refused("a part's name is letters and a number, like R1, not %s" % new)
+                    raise Refused(tr("a part's name is letters and a number, like R1, not {new}", new=new))
                 sch_ops.set_reference(self.design, uid, new)
                 self.moved_names[reference] = new
 
@@ -769,7 +774,7 @@ class Script:
         self.flush()
         references, ends = {text.partition(".")[0] for text in op["pins"]}, []
         if len(op["pins"]) != 2 or len(references) != 1:
-            raise Refused("swap takes two pins of one part")
+            raise Refused(tr("swap takes two pins of one part"))
         reference = references.pop()
         many = self.symbols(reference)
         drawn = netlist.drawing(self.design.schematic, many[0][1])
@@ -778,16 +783,16 @@ class Script:
             pins = drawn.pins if drawn else ()
             pin = next((p for p in pins if wanted in netlist.pin_numbers(p.number)), None) or next((p for p in pins if p.name.lower() == wanted.lower()), None)
             if pin is None:
-                raise Refused("%s has no pin %s" % (reference, wanted))
+                raise Refused(tr("{reference} has no pin {wanted}", reference=reference, wanted=wanted))
             ends.append(pin)
         one, two = ends
         file, symbol = next(((f, s) for f, s in many if one.unit in (0, s.unit)), many[0])
         path = sch_ops.paths_of(self.design, file)[0]
         if one.unit and two.unit and one.unit != two.unit:
             if len({tuple(sorted(p.kind for p in drawn.pins if p.unit == unit)) for unit in (one.unit, two.unit)}) > 1:
-                raise Refused("units %d and %d of %s are of different kinds: only units that do the same can change places" % (one.unit, two.unit, reference))
+                raise Refused(tr("units {unit} and {unit2} of {reference} are of different kinds: only units that do the same can change places", unit="%d" % (one.unit,), unit2="%d" % (two.unit,), reference=reference))
             sch_ops.swap_unit(self.design, symbol.uid, two.unit, path)
-            self.notes.append("%s: units %d and %d changed places." % (reference, one.unit, two.unit))
+            self.notes.append("%s: units %d and %d changed places." % (reference, one.unit, two.unit))  # no-tr
         else:
             self.notes += sch_ops.swap_pins(self.design, symbol.uid, one.number, two.number, path).notes
         self.touched.update(symbol.uid for _file, symbol in many)
@@ -833,33 +838,33 @@ class Script:
             sch_ops.sharpen(self.design, slanted[0].uid)
         else:
             sch_ops.miter(self.design, *self.spot(op["at"], file), sheet=file)
-        self._same("This")
+        self._same(tr("This", about="begins the sentence: ... would join R1.1 with R2.1"))
 
     def do_split(self, op):
         self.flush()
         file = self.file_of(op.get("sheet"))
         if len(op["points"]) != 2:
-            raise Refused("split takes a point on the wire and the point it is led over")
+            raise Refused(tr("split takes a point on the wire and the point it is led over"))
         sch_ops.split(self.design, self._wire_at(op["points"][0], file).uid, *self.spot(op["points"][1], file), file)
-        self._same("This")
+        self._same(tr("This", about="begins the sentence: ... would join R1.1 with R2.1"))
 
     def do_optimize(self, op):
         self.flush()
         sch_ops.tidy(self.design, self.file_of(op.get("sheet")))
-        self._same("Tidying the wires")
+        self._same(tr("Tidying the wires", about="begins the sentence: ... would join R1.1 with R2.1"))
 
     def do_arrange(self, op):
         self.flush()
         file = self.file_of(op.get("sheet"))
         sheet = self.design.schematic.sheets[file]
         if sheet.entries or any(one.bus for one in sheet.wires) or any(box.pins for box in sheet.sheets):
-            raise Refused("arrange cannot draw a sheet with buses or with pins on its sheet boxes anew yet: use move")
+            raise Refused(tr("arrange cannot draw a sheet with buses or with pins on its sheet boxes anew yet: use move"))
         pen = auto_draw.Pen(self.design, file)
         there = [one.uid for one in sheet.symbols if not auto_draw.names_nets(pen.drawn[one.uid])]
         if not there:
-            raise Refused("there are no parts on this sheet")
+            raise Refused(tr("there are no parts on this sheet"))
         if any(one.locked for one in sheet.symbols):
-            raise Refused("some parts of this sheet are locked: use move for the others")
+            raise Refused(tr("some parts of this sheet are locked: use move for the others"))
         kinds = {}
         for label in sheet.labels:
             if label.kind != "class":
@@ -903,7 +908,7 @@ class Script:
         for reference, part in after.parts.items():
             if any(symbol.uid in uids for _use, symbol, _unit in part.placed):
                 out.setdefault("placed", {})[reference] = " ".join(
-                    t for t in (part.value, "[%s]" % part.footprint.split(":")[-1] if part.footprint else "[no footprint]") if t)
+                    t for t in (part.value, "[%s]" % part.footprint.split(":")[-1] if part.footprint else "[no footprint]") if t)  # no-tr: an answer for a program
         was = {frozenset(p[:2] for p in pins): shown(name) for name, pins in before.nets.items()}
         nets = {}
         for name, pins in after.nets.items():

@@ -18,6 +18,7 @@ from . import form_cage as fc
 from . import form_tools as ft
 from .compat import QtCore, QtWidgets
 from .number_box import WholeBox
+from .i18n import tjoin, tr, trn
 
 SESSIONS = {}  # document name -> Session
 KINDS = form_pick.KINDS
@@ -173,7 +174,10 @@ class Session:
             way = getattr(form_pick, name)
             edges = {e for one in picks["edges"] for e in way(cage, one)}
             if not edges:
-                commands.tell("Pick an edge first: %s follows it." % name.replace("_", " ").title())
+                commands.tell(
+                    tr("Pick an edge first: Loop follows it.") if name == "loop" else
+                    tr("Pick an edge first: Loop Grow follows it.") if name == "loop_grow" else
+                    tr("Pick an edge first: Ring follows it."))  # fmt: skip
                 return
             found = nothing({"edges": sorted(edges)})
         elif name in ("grow", "shrink"):
@@ -352,8 +356,8 @@ def problem():
 
     if not vr_view.running():
         return None
-    return ("Forms are made with the mouse: use the Form workspace on a computer. A finished form is an "
-            "ordinary body here.")  # fmt: skip
+    return (tr("Forms are made with the mouse: use the Form workspace on a computer. A finished form is an "
+            "ordinary body here."))  # fmt: skip
 
 
 def _in_vr():
@@ -384,7 +388,7 @@ def edit_step(step):
     sync()
 
 
-@busy.says("Finishing the form")
+@busy.says(tr("Finishing the form"))
 def finish_form():
     session = current()
     if session is None or not commands.finish_open_dialog():
@@ -409,13 +413,13 @@ def _open_words(made):
     names = [bodies.body_of(step).Label for step in made if not form.cage_of(step).is_closed()]
     if not names:
         return ""
-    few = len(names) == 1
-    text = (
-        "%s is open, so it is a surface body, not a solid." if few else
-        "%s are open, so they are surface bodies, not solids."
-    )  # fmt: skip
-    return text % ", ".join(names) + (
-        " To close: double-click the Form step, then Fill Hole, or Thicken for a sheet."
+    return trn(
+        "{bodies} is open, so it is a surface body, not a solid. To close: double-click the Form step, "
+        "then Fill Hole, or Thicken for a sheet.",
+        "{bodies} are open, so they are surface bodies, not solids. To close: double-click the Form step, "
+        "then Fill Hole, or Thicken for a sheet.",
+        len(names),
+        bodies=", ".join(names),
     )
 
 
@@ -454,7 +458,7 @@ def refuses(name):
         _REFUSED["names"] = away - set(names("form")) - general
     if name not in _REFUSED["names"]:
         return False
-    commands.tell("A form is open: Finish Form first, then the design's own tools work again.")
+    commands.tell(tr("A form is open: Finish Form first, then the design's own tools work again."))
     return True
 
 
@@ -462,7 +466,7 @@ def holds_design():
     """True (and it says why) while a form is open: the other workspaces and drawings need its body."""
     if not is_open():
         return False
-    commands.tell("A form is open: Finish Form first, then you can change to another workspace.")
+    commands.tell(tr("A form is open: Finish Form first, then you can change to another workspace."))
     return True
 
 
@@ -668,12 +672,9 @@ class ToolPanel(taskui.Panel):
             for kind in need.kinds:
                 some = self.boxes[need.name][kind]
                 if some:
-                    word = kind if len(some) != 1 else "body" if kind == "bodies" else kind[:-1]
-                    word = {"axis": "axes", "plane": "planes"}.get(word, word) if len(some) != 1 else word
-                    parts.append("%d %s" % (len(some), word))
-                    if kind not in ft.OWN_KINDS and len(some) == 1:
-                        parts[-1] = some[0].label
-            self.fields[need.name].set_text(", ".join(parts))
+                    outside = kind not in ft.OWN_KINDS and len(some) == 1
+                    parts.append(some[0].label if outside else ft.counted(kind, len(some)))
+            self.fields[need.name].set_text(tjoin(", ", parts))
         self.session.base.pick(self.picks())
         self.session.redraw()
 
@@ -688,7 +689,7 @@ class ToolPanel(taskui.Panel):
         if waiting is not None:
             # (a box that takes several keeps the clicks: the second side of a Bridge went into the first)
             other = waiting.name != self.active and any(self.picks().values())
-            self._say("Next: click the box %s, then pick for it." % waiting.label if other else "")
+            self._say(tr("Next: click the box {name}, then pick for it.", name=waiting.label) if other else "")
             self.session.show()
             self._place_arrows()
             return
@@ -700,16 +701,16 @@ class ToolPanel(taskui.Panel):
             if wrong:
                 raise fc.FormError(wrong[0])
         except fc.FormError as exc:
-            self._say("⚠ %s" % exc)
+            self._say("⚠ %s" % str(exc))
             self.session.show()
         except Exception as exc:
             from .mesh_boolean_core import Cancelled
 
             if isinstance(exc, Cancelled):
-                self._say("⚠ Stopped. Change a value to begin again.")
+                self._say(tr("⚠ Stopped. Change a value to begin again."))
             else:
                 warn("Form, %s: %s" % (self.title, exc))
-                self._say("⚠ %s did not work here (%s)." % (self.title, exc))
+                self._say(tr("⚠ {title} did not work here ({error}).", title=self.title, error=str(exc)))
             self.session.show()
         else:
             self.result = (cage, after)
@@ -820,7 +821,7 @@ class ToolPanel(taskui.Panel):
                 field.take(field.parse(text.strip().lstrip("=")))
                 return True
             except ValueError as exc:
-                self._say("⚠ %s" % exc)
+                self._say("⚠ %s" % str(exc))
                 return False
 
         arrow = handles3d.LinearHandle(origin, way, self.values[name] * self._long[name],
@@ -842,7 +843,7 @@ class ToolPanel(taskui.Panel):
             need = self.tool.waiting(self.boxes)
             if need is not None:
                 self.activate(need.name)  # (the next click fills the box the words are about)
-                self._say("⚠ %s first." % need.prompt)
+                self._say(tr("⚠ {do} first.", do=need.prompt))
             return False
         cage, after = self.result
         if self.outside is not None:  # (a body made only to show the origin's planes on)
@@ -910,16 +911,16 @@ def start_tool(key):
     """Open a tool's dialog. Returns it, or None."""
     session = current()
     if session is None:
-        commands.tell("Create Form first (SOLID > CREATE > Create Form).")
+        commands.tell(tr("Create Form first (SOLID > CREATE > Create Form)."))
         return None
     if key not in ft.TOOLS:
-        commands.tell("%s is not in Fission 180 yet." % ft.TITLES.get(key, key))
+        commands.tell(tr("{command} is not in Fission 180 yet.", command=ft.TITLES.get(key, key)))
         return None
     if not commands.finish_open_dialog():
         return None
     tool = ft.TOOLS[key]
     if tool.needs_cage and not session.cage.faces:
-        commands.tell("The form is empty: make a body first (CREATE > Box, Cylinder...).")
+        commands.tell(tr("The form is empty: make a body first (CREATE > Box, Cylinder...)."))
         return None
     panel = ToolPanel(session, key)
     Gui.Control.showDialog(panel)
@@ -977,7 +978,7 @@ def _sculpt():
 
 COMMANDS = {
     "Fission180_CreateForm": _command(
-        "Create", "Create Form", "Push and pull a body like clay: the FORM workspace",
+        "Create", tr("Create Form"), tr("Push and pull a body like clay: the FORM workspace"),
         create_form, lambda: not problem() and (App.ActiveDocument is None or not is_open())),
     "Fission180_FormBox": _tool("Box"),
     "Fission180_FormPlane": _tool("Plane"),
@@ -993,10 +994,10 @@ COMMANDS = {
     "Fission180_FormLoft": _tool("Loft"),
     "Fission180_FormWrapMesh": _tool("WrapMesh"),
     "Fission180_FormEditForm": _command(
-        "EditForm", "Edit Form", "Push, pull, turn and scale faces, edges and points",
+        "EditForm", tr("Edit Form"), tr("Push, pull, turn and scale faces, edges and points"),
         _edit_form, is_open),
     "Fission180_FormSculpt": _command(
-        "Sculpt", "Sculpt", "Brushes for the clay: grab, inflate, smooth, flatten, pinch",
+        "Sculpt", tr("Sculpt"), tr("Brushes for the clay: grab, inflate, smooth, flatten, pinch"),
         _sculpt, is_open),
     "Fission180_FormInsertEdge": _tool("InsertEdge"),
     "Fission180_FormSubdivide": _tool("Subdivide"),
@@ -1029,28 +1030,28 @@ COMMANDS = {
     "Fission180_FormClearSymmetry": _tool("ClearSymmetry"),
     "Fission180_FormIsolateSymmetry": _tool("IsolateSymmetry"),
     "Fission180_FormDisplayBox": _command(
-        "DisplayBox", "Box", "The cage itself (Alt+1)",
+        "DisplayBox", tr("Box", about="how a form is drawn"), tr("The cage itself (Alt+1)"),
         lambda: current().set_mode(form_look.BOX), is_open),
     "Fission180_FormDisplayFrame": _command(
-        "DisplayFrame", "Control Frame", "The smooth body with the cage round it (Alt+2)",
+        "DisplayFrame", tr("Control Frame"), tr("The smooth body with the cage round it (Alt+2)"),
         lambda: current().set_mode(form_look.FRAME), is_open),
     "Fission180_FormDisplaySmooth": _command(
-        "DisplaySmooth", "Smooth", "The smooth body (Alt+3)",
+        "DisplaySmooth", tr("Smooth", about="how a form is drawn"), tr("The smooth body (Alt+3)"),
         lambda: current().set_mode(form_look.SMOOTH), is_open),
     "Fission180_FormAnalysis": _command(
-        "Analysis", "Clay Analysis", "Colours for thin walls, tight bends or the distance from a mesh, while you shape",
+        "Analysis", tr("Clay Analysis"), tr("Colours for thin walls, tight bends or the distance from a mesh, while you shape"),
         _analysis, is_open),
     "Fission180_FormRepairBody": _tool("RepairBody"),
     "Fission180_FormMakeUniform": _tool("MakeUniform"),
     "Fission180_FormConvert": _tool("Convert"),
     "Fission180_FormBetterPerformance": _command(
-        "BetterPerformance", "Enable Better Performance", "Quicker, less exact drawing (on / off)",
+        "BetterPerformance", tr("Enable Better Performance"), tr("Quicker, less exact drawing (on / off)"),
         lambda: current().set_quick(not current().view.quick), is_open),
     "Fission180_FormFinish": _command(
-        "Finish", "Finish Form", "The clay becomes ordinary bodies, one step in the timeline",
+        "Finish", tr("Finish Form"), tr("The clay becomes ordinary bodies, one step in the timeline"),
         finish_form, is_open),
     "Fission180_FormCancel": _command(
-        "Cancel", "Cancel Form", "The design as it was before this form was opened",
+        "Cancel", tr("Cancel Form"), tr("The design as it was before this form was opened"),
         cancel_form, is_open),
 }  # fmt: skip
 EDITORS = {"Fission180::Form": edit_step}

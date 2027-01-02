@@ -21,6 +21,7 @@ from . import simulation_setup_core as score
 from . import simulation_steps_settings
 from . import simulation_studies_core as rules
 from .compat import QtCore, QtWidgets
+from .i18n import tjoin, tr, trn
 
 ERROR_STYLE = "color: #ff8a80;"
 HINT_STYLE = "color: #b8c4d0;"
@@ -47,7 +48,9 @@ def _glyphs():
 def _or_list(words):
     """"faces, edges or corners"."""
     words = list(words)
-    return " or ".join([", ".join(words[:-1])] * (len(words) > 1) + words[-1:])
+    if len(words) == 1:
+        return words[0]
+    return tr("{names} or {last}", names=tjoin(", ", words[:-1]), last=words[-1])
 
 
 class _Gate:
@@ -182,7 +185,7 @@ def _put(field, value, digits=None):
 # way): blue with white text, like Fusion's toggles. Written with the dark look's colours (the
 # theme's style sheet hook swaps them in the light look).
 TOGGLE_STYLE = (
-    "QPushButton:checked { background: #2f7fd1; color: white; border: 1px solid #3fa9f5; }"
+    "QPushButton:checked { background: #2f7fd1; color: white; border: 1px solid #3fa9f5; }"  # no-tr
 )
 
 
@@ -201,16 +204,16 @@ def _toggle(name, text, on, tip=""):
 LATER = {"constraint": (), "load": ()}
 
 TITLES = {
-    "constraint": "Structural Constraints",
-    "load": "Structural Loads",
-    "mesh": "Local Mesh Control",
+    "constraint": tr("Structural Constraints"),
+    "load": tr("Structural Loads"),
+    "mesh": tr("Local Mesh Control"),
 }
 ICONS = {"constraint": "sim_constraints", "load": "sim_loads", "mesh": "sim_local_mesh"}
 
 
-THERMAL_TITLE, THERMAL_ICON = "Thermal Loads", "sim_heat_flux"
+THERMAL_TITLE, THERMAL_ICON = tr("Thermal Loads"), "sim_heat_flux"
 # the item families whose kinds have this dialog to themselves: (title, icon)
-FAMILY_DIALOGS = {"thermal": (THERMAL_TITLE, THERMAL_ICON), "cooling": ("Cooling", "sim_cooling")}
+FAMILY_DIALOGS = {"thermal": (THERMAL_TITLE, THERMAL_ICON), "cooling": (tr("Cooling"), "sim_cooling")}
 
 
 def _table(category, family=None):
@@ -238,50 +241,50 @@ def _global_size(study):
 
 
 TOGGLE_TEXT = {
-    "x": ("Ux", "Hold the movement along X"),
-    "y": ("Uy", "Hold the movement along Y"),
-    "z": ("Uz", "Hold the movement along Z"),
-    "radial": ("Radial", "The hole keeps its size and place across the axis"),
-    "axial": ("Axial", "No sliding along the axis"),
-    "tangential": ("Tangential", "No turning about the axis (off: the part may turn)"),
-    "rx": ("Rx", "Hold the turning about X"),
-    "ry": ("Ry", "Hold the turning about Y"),
-    "rz": ("Rz", "Hold the turning about Z"),
+    "x": ("Ux", tr("Hold the movement along X")),
+    "y": ("Uy", tr("Hold the movement along Y")),
+    "z": ("Uz", tr("Hold the movement along Z")),
+    "radial": (tr("Radial", about="direction: away from the axis of a hole"), tr("The hole keeps its size and place across the axis")),
+    "axial": (tr("Axial"), tr("No sliding along the axis")),
+    "tangential": (tr("Tangential"), tr("No turning about the axis (off: the part may turn)")),
+    "rx": ("Rx", tr("Hold the turning about X")),
+    "ry": ("Ry", tr("Hold the turning about Y")),
+    "rz": ("Rz", tr("Hold the turning about Z")),
 }
 KIND_NOTES = {
-    "remote": "Holds the faces from a point away from them, like a stiff arm to a wall that is not "
+    "remote": tr("Holds the faces from a point away from them, like a stiff arm to a wall that is not "
     "drawn: as a whole they do not move (U) or turn (R) about that point, but they can still "
-    "change shape.",
-    "frictionless": "The faces cannot move in or out, but they may slide: like a drawer in "
-    "its rails, or the cut face of a symmetric part drawn as a half.",
-    "pin": "Round faces only. Fusion's default holds Radial and Axial and lets the part turn "
-    "(Tangential off).",
-    "fixed": "Faces, edges or corners. Untick directions to let it slide that way (a roller).",
-    "displacement": "Moves the picks by the given lengths (a direction left off is free).",
-    "force": "On several faces the force is shared by their area, unless Force Per Entity.",
-    "pressure": "Always at right angles to the faces; positive pushes into them.",
-    "moment": "Turns the picked faces about the axis (right-hand rule).",
-    "bearing": "Pushes on the round face like a shaft in a hole, only on the side it presses.",
-    "remote_force": "A force acting at a point away from the model, carried to the faces.",
-    "remote_moment": "A moment away from the model, carried to the faces. A pure moment turns the "
-    "same wherever its axis stands, so there is no point to give.",
-    "hydrostatic": "A fluid against the faces: the pressure grows with the depth below the "
+    "change shape."),
+    "frictionless": tr("The faces cannot move in or out, but they may slide: like a drawer in "
+    "its rails, or the cut face of a symmetric part drawn as a half."),
+    "pin": tr("Round faces only. Fusion's default holds Radial and Axial and lets the part turn "
+    "(Tangential off)."),
+    "fixed": tr("Faces, edges or corners. Untick directions to let it slide that way (a roller)."),
+    "displacement": tr("Moves the picks by the given lengths (a direction left off is free)."),
+    "force": tr("On several faces the force is shared by their area, unless Force Per Entity."),
+    "pressure": tr("Always at right angles to the faces; positive pushes into them."),
+    "moment": tr("Turns the picked faces about the axis (right-hand rule)."),
+    "bearing": tr("Pushes on the round face like a shaft in a hole, only on the side it presses."),
+    "remote_force": tr("A force acting at a point away from the model, carried to the faces."),
+    "remote_moment": tr("A moment away from the model, carried to the faces. A pure moment turns the "
+    "same wherever its axis stands, so there is no point to give."),
+    "hydrostatic": tr("A fluid against the faces: the pressure grows with the depth below the "
     "surface and is nothing above it. The surface point starts at the top of the picked faces; "
-    "Down is the way the fluid pulls.",
-    "applied_temperature": "Keeps the picked faces, edges, corners or bodies at this temperature, "
-    "however much heat that takes.",
-    "heat_source": "Heat going into the picks. Total: shared by them, by area or length, unless "
-    "Heat Per Entity.",
-    "convection": "The air or liquid at the picked faces (a body: its whole outside but for the faces "
+    "Down is the way the fluid pulls."),
+    "applied_temperature": tr("Keeps the picked faces, edges, corners or bodies at this temperature, "
+    "however much heat that takes."),
+    "heat_source": tr("Heat going into the picks. Total: shared by them, by area or length, unless "
+    "Heat Per Entity."),
+    "convection": tr("The air or liquid at the picked faces (a body: its whole outside but for the faces "
     "with a load of their own) takes heat away, more the hotter they are "
-    "(or warms them when it is hotter).",
-    "radiation": "The picked faces (or a body's whole outside) glow heat away to what is around the part. "
+    "(or warms them when it is hotter)."),
+    "radiation": tr("The picked faces (or a body's whole outside) glow heat away to what is around the part. "
     "It matters when they "
-    "are hot, or in a vacuum. Heat glowing from one face of the part to another is not counted.",
-    "internal_heat": "Heat made inside the bodies, evenly: a chip, a wire with a current. Several "
-    "bodies share it by their volume, unless Heat Per Entity.",
-    "local": "Smaller (or larger) elements on the picked faces, edges or bodies, blending into "
-    "the study's size. The mesh is made again by Generate Mesh or the next solve.",
+    "are hot, or in a vacuum. Heat glowing from one face of the part to another is not counted."),
+    "internal_heat": tr("Heat made inside the bodies, evenly: a chip, a wire with a current. Several "
+    "bodies share it by their volume, unless Heat Per Entity."),
+    "local": tr("Smaller (or larger) elements on the picked faces, edges or bodies, blending into "
+    "the study's size. The mesh is made again by Generate Mesh or the next solve."),
 }
 
 
@@ -297,11 +300,11 @@ class ItemPanel(pickpanel.PickPanel):
         if category == "load" and wanted in core.LOADS:
             family = core.LOADS[wanted].get("family")
             self.family = family if family in FAMILY_DIALOGS else None
-        self.title = TITLES.get(category, "Structural Loads")
+        self.title = TITLES.get(category, tr("Structural Loads"))
         self.icon = ICONS.get(category, "sim_loads")
         if self.family:
             self.title, self.icon = FAMILY_DIALOGS[self.family]
-        transaction = ("Edit %s" % item.Label) if item is not None else self.title
+        transaction = (tr("Edit {item}", item=item.Label)) if item is not None else self.title
         super().__init__(doc, transaction)
         ItemPanel.last = self
         sim = _sim()
@@ -343,7 +346,7 @@ class ItemPanel(pickpanel.PickPanel):
         rows = []
         refused = {k: self._refused(k, info) for k, info in table.items()}
         for key, info in table.items():
-            tip = "" if info.get("built") else "%s is not in Fission 180 yet." % info["title"]
+            tip = "" if info.get("built") else tr("{type} is not in Fission 180 yet.", type=info["title"])
             tip = tip or refused[key]
             rows.append((info["title"], key, not tip, tip))
         for title, key, tip in LATER.get(category, ()):
@@ -354,22 +357,22 @@ class ItemPanel(pickpanel.PickPanel):
         self.type_box.setEnabled(not self.editing)
         if self.editing:
             self.type_box.setToolTip(
-                "The type of an existing one stays; delete it and make a new one"
+                tr("The type of an existing one stays; delete it and make a new one")
             )
         self.type_box.currentIndexChanged.connect(self._type_changed)
-        self.layout.addRow("Type", self.type_box)
-        self.select = hole_common.SelectionField(self, 0, "Select")
+        self.layout.addRow(tr("Type"), self.type_box)
+        self.select = hole_common.SelectionField(self, 0, tr("Select"))
         self.select.button.setObjectName("Fission180SimItemSelect")
         self.select.clear.setObjectName("Fission180SimItemClear")
-        self.layout.addRow("Targets", self.select.widget)
+        self.layout.addRow(tr("Targets"), self.select.widget)
         self.body_mode = None
         if any("bodies" in info["targets"] for info in table.values()):
-            self.body_mode = QtWidgets.QPushButton("Body Selection")
+            self.body_mode = QtWidgets.QPushButton(tr("Body Selection"))
             self.body_mode.setObjectName("Fission180Sim_body_selection")
             self.body_mode.setCheckable(True)
             self.body_mode.setChecked(self.whole)
             self.body_mode.setStyleSheet(TOGGLE_STYLE)
-            self.body_mode.setToolTip("On: a click picks a whole body; off: faces and edges")
+            self.body_mode.setToolTip(tr("On: a click picks a whole body; off: faces and edges"))
             self.body_mode.toggled.connect(self._body_mode)
             self.layout.addRow(self.body_mode)
         self.options_box = QtWidgets.QWidget()
@@ -550,19 +553,25 @@ class ItemPanel(pickpanel.PickPanel):
         if not counts:
             self.select.set_text(None)
         else:
-            words = {"faces": "face", "edges": "edge", "vertices": "corner", "bodies": "body"}
-            self.select.set_text(
-                ", ".join(
-                    "%d %s%s" % (n, words[k], "" if n == 1 else "s") for k, n in counts.items()
-                )
-            )
+            words = {
+                "faces": lambda n: trn("{n} face", "{n} faces", n),
+                "edges": lambda n: trn("{n} edge", "{n} edges", n),
+                "vertices": lambda n: trn("{n} corner", "{n} corners", n),
+                "bodies": lambda n: trn("{n} body", "{n} bodies", n),
+            }
+            self.select.set_text(tjoin(", ", [words[k](n) for k, n in counts.items()]))
         per = self.fields.get("per_entity")
         if per is not None:
             per.setEnabled(len(self.picks) > 1)
         if "reference" in self.fields:
             picked = self.reference
-            word = None if picked is None else "edge" if picked[1].startswith("Edge") else "face"
-            self.fields["reference"].set_text(word and "1 " + word)
+            if picked is None:
+                said = None
+            elif picked[1].startswith("Edge"):
+                said = trn("{n} edge", "{n} edges", 1)
+            else:
+                said = trn("{n} face", "{n} faces", 1)
+            self.fields["reference"].set_text(said)
 
     # -- the type and its options --------------------------------------------------------------
     def _type_changed(self, *_a):
@@ -633,16 +642,16 @@ class ItemPanel(pickpanel.PickPanel):
                     form.addRow(holder)
                     self.fields[axis] = (tick, field)
             elif toggles:
-                title = {"fixed": "Directions", "remote": "Movement"}.get(kind, "Hold")
+                title = {"fixed": tr("Directions"), "remote": tr("Movement", about="moving along the axes, beside turning")}.get(kind, tr("Hold"))
                 self._toggle_row(form, title, toggles, opts)
                 if turns:
-                    self._toggle_row(form, "Turning", turns, opts)
+                    self._toggle_row(form, tr("Turning"), turns, opts)
                     for axis, value in zip("xyz", opts["point"]):
                         field = _number_field(
                             "p" + axis, value, "length", shown=self.units.get("length")
                         )
                         field.editingFinished.connect(self._value_typed)
-                        form.addRow("Point %s" % axis.upper(), field)
+                        form.addRow(tr("Point {axis}", axis=axis.upper()), field)
                         self.fields["p" + axis] = field
         elif self.category == "mesh":
             size = float(opts.get("size", 1.0))
@@ -651,20 +660,20 @@ class ItemPanel(pickpanel.PickPanel):
             slider.setObjectName("Fission180Sim_size_slider")
             slider.setRange(1, 20)
             slider.setValue(max(1, min(20, int(round(20.0 * size / self.global_size)))))
-            slider.setToolTip("Fine (left) to Coarse (right): the share of the study's size")
+            slider.setToolTip(tr("Fine (left) to Coarse (right): the share of the study's size"))
             field = _number_field(
-                "size", size, "length", "The element size on the picks", self.units.get("length")
+                "size", size, "length", tr("The element size on the picks"), self.units.get("length")
             )
             slider.valueChanged.connect(lambda v, f=field: self._slider_moved(v, f))
             field.editingFinished.connect(self._value_typed)
             holder = QtWidgets.QWidget()
             row = QtWidgets.QHBoxLayout(holder)
             row.setContentsMargins(0, 0, 0, 0)
-            row.addWidget(QtWidgets.QLabel("Fine"))
+            row.addWidget(QtWidgets.QLabel(tr("Fine", about="small mesh elements")))
             row.addWidget(slider, 1)
-            row.addWidget(QtWidgets.QLabel("Coarse"))
+            row.addWidget(QtWidgets.QLabel(tr("Coarse", about="large mesh elements")))
             form.addRow(holder)
-            form.addRow("Length", field)
+            form.addRow(tr("Length"), field)
             self.fields["size"] = field
             self.fields["size_slider"] = slider
         elif self.family == "thermal":
@@ -675,21 +684,22 @@ class ItemPanel(pickpanel.PickPanel):
                 box = QtWidgets.QComboBox()
                 box.setObjectName("Fission180Sim_direction")
                 if not bearing:
-                    box.addItem("Normal", "normal")
-                box.addItem("Angle", "angle")
-                box.addItem("Vector", "vector")
+                    box.addItem(tr("Normal"), "normal")
+                box.addItem(tr("Angle"), "angle")
+                box.addItem(tr("Vector"), "vector")
                 if bearing:
-                    box.addItem("Reference", "reference")
+                    box.addItem(tr("Reference"), "reference")
                     opts.setdefault("direction", "vector")
                 box.setItemData(
                     box.findData("angle"),
-                    "Start %s and turn about the design's X, Y and Z axes"
-                    % ("across the hole" if bearing else "square to the first picked face"),
+                    tr("Start across the hole and turn about the design's X, Y and Z axes")
+                    if bearing
+                    else tr("Start square to the first picked face and turn about the design's X, Y and Z axes"),
                     QtCore.Qt.ToolTipRole,
                 )
                 box.setCurrentIndex(max(0, box.findData(opts.get("direction"))))
                 box.currentIndexChanged.connect(self._direction_changed)
-                form.addRow("Direction Type", box)
+                form.addRow(tr("Direction Type"), box)
                 self.fields["direction"] = box
             self.rows = {}  # field key -> its row (shown or hidden with the direction type)
             if "magnitude" in opts:
@@ -698,19 +708,18 @@ class ItemPanel(pickpanel.PickPanel):
                     opts.get("magnitude", 0.0),
                     unit_family,
                     (
-                        "How heavy the fluid is: water %s"
-                        % score.format_quantity(1000.0, "density", 3, self.units.get("density"))
+                        tr("How heavy the fluid is: water {density}", density=score.format_quantity(1000.0, "density", 3, self.units.get("density")))
                         if fluid
-                        else "The size of the load"
+                        else tr("The size of the load")
                     ),
                     self.units.get(unit_family),
                 )
                 field.editingFinished.connect(self._value_typed)
-                self._row(form, "magnitude", "Fluid Density" if fluid else "Magnitude", field)
+                self._row(form, "magnitude", tr("Fluid Density") if fluid else tr("Magnitude"), field)
             if bearing:
-                side = hole_common.SelectionField(self, 1, "Select a flat face or straight edge")
+                side = hole_common.SelectionField(self, 1, tr("Select a flat face or straight edge"))
                 side.button.setObjectName("Fission180SimItemReference")
-                self._row(form, "reference", "Reference", side.widget)
+                self._row(form, "reference", tr("Reference"), side.widget)
                 self.fields["reference"] = side
             if "direction" in opts:
                 # Fusion's Angle direction type: the face's normal turned about X, then Y, Z
@@ -719,10 +728,10 @@ class ItemPanel(pickpanel.PickPanel):
                         "a" + axis,
                         value,
                         "angle",
-                        "Turn the direction about the design's %s axis" % axis.upper(),
+                        tr("Turn the direction about the design's {axis} axis", axis=axis.upper()),
                     )
                     field.editingFinished.connect(self._value_typed)
-                    self._row(form, "a" + axis, "About %s" % axis.upper(), field)
+                    self._row(form, "a" + axis, tr("About {axis}", axis=axis.upper()), field)
             if kind == "force" and "direction" in opts:
                 # Fusion's Vector direction for a force: its X, Y and Z parts (N)
                 parts = score.components_of(opts.get("magnitude", 100.0), opts.get("vector"))
@@ -731,7 +740,7 @@ class ItemPanel(pickpanel.PickPanel):
                         axis,
                         value,
                         "force",
-                        "The force along %s" % axis[1].upper(),
+                        tr("The force along {axis}", axis=axis[1].upper()),
                         self.units.get("force"),
                     )
                     field.editingFinished.connect(self._value_typed)
@@ -744,8 +753,8 @@ class ItemPanel(pickpanel.PickPanel):
                     self._row(
                         form,
                         "v" + axis,
-                        {"moment": "Axis %s", "remote_moment": "Axis %s", "hydrostatic": "Down %s"}.get(
-                            kind, "Direction %s"
+                        {"moment": tr("Axis %s"), "remote_moment": tr("Axis %s"), "hydrostatic": tr("Down %s")}.get(
+                            kind, tr("Direction %s")
                         )
                         % axis.upper(),
                         field,
@@ -760,24 +769,27 @@ class ItemPanel(pickpanel.PickPanel):
                     )
                     field.editingFinished.connect(self._value_typed)
                     form.addRow(
-                        ("Surface Point %s" if fluid else "Point %s") % axis.upper(), field
+                        (tr("Surface Point %s") if fluid else tr("Point %s")) % axis.upper(), field
                     )
                     self.fields["p" + axis] = field
             if "flip" in opts:
                 flip = _toggle(
-                    "flip", "Flip Direction", opts.get("flip"), "Turn the load the other way round"
+                    "flip", tr("Flip Direction"), opts.get("flip"), tr("Turn the load the other way round")
                 )
                 flip.toggled.connect(lambda _on: self.schedule())
                 form.addRow(flip)
                 self.fields["flip"] = flip
             if "per_entity" in opts:
-                what = "Force" if kind == "force" else self.info()["title"]
-                per = QtWidgets.QCheckBox("%s Per Entity" % what)
+                per = QtWidgets.QCheckBox(
+                    tr("Force Per Entity")
+                    if kind == "force"
+                    else tr("{load} Per Entity", load=self.info()["title"])
+                )
                 per.setObjectName("Fission180Sim_per_entity")
                 per.setChecked(bool(opts.get("per_entity")))
                 per.setToolTip(
-                    "Off: the value is shared by the picks (by face area or edge length). On: "
-                    "every pick gets the whole value (3 faces at 100 make 300)."
+                    tr("Off: the value is shared by the picks (by face area or edge length). On: "
+                    "every pick gets the whole value (3 faces at 100 make 300).")
                 )
                 per.toggled.connect(lambda _on: self.schedule())
                 form.addRow(per)
@@ -796,24 +808,24 @@ class ItemPanel(pickpanel.PickPanel):
         if "spread" in opts:
             box = QtWidgets.QComboBox()
             box.setObjectName("Fission180Sim_spread")
-            box.addItem("Total heat", "total")
-            box.addItem("Heat per area", "area")
+            box.addItem(tr("Total heat"), "total")
+            box.addItem(tr("Heat per area"), "area")
             box.setCurrentIndex(max(0, box.findData(opts["spread"])))
-            box.setToolTip("The heat as a whole (W), or as much on every square metre (W/m²)")
+            box.setToolTip(tr("The heat as a whole (W), or as much on every square metre (W/m²)"))
             box.currentIndexChanged.connect(lambda _i: (self._show_heat_rows(), self.schedule()))
-            form.addRow("Given as", box)
+            form.addRow(tr("Given as"), box)
             self.fields["spread"] = box
         for key, label, family, tip in score.THERMAL_VALUES[self.kind]:
             field = _number_field(key, opts[key], family, tip, self.units.get(family))
             field.editingFinished.connect(self._value_typed)
             self._row(form, key, label, field)
         if "per_entity" in opts:
-            per = QtWidgets.QCheckBox("Heat Per Entity")
+            per = QtWidgets.QCheckBox(tr("Heat Per Entity"))
             per.setObjectName("Fission180Sim_per_entity")
             per.setChecked(bool(opts["per_entity"]))
             per.setToolTip(
-                "Off: the heat is shared by the picks. On: every pick gets the whole heat (3 at "
-                "10 W make 30 W)."
+                tr("Off: the heat is shared by the picks. On: every pick gets the whole heat (3 at "
+                "10 W make 30 W).")
             )
             per.toggled.connect(lambda _on: self.schedule())
             form.addRow(per)
@@ -845,18 +857,18 @@ class ItemPanel(pickpanel.PickPanel):
         """Fusion's Limit Target: a tick, then the circle's radius and its middle on the face
         (for a force with a direction: Angle or Vector)."""
         on = float(opts.get("limit") or 0.0) > 0
-        tick = QtWidgets.QCheckBox("Limit Target")
+        tick = QtWidgets.QCheckBox(tr("Limit Target"))
         tick.setObjectName("Fission180Sim_limit_on")
         tick.setChecked(on)
         tick.setToolTip(
-            "Push only on a circle of the picked face (Direction Type Angle or Vector)"
+            tr("Push only on a circle of the picked face (Direction Type Angle or Vector)")
         )
         form.addRow(tick)
         self.fields["limit_on"] = tick
         length = self.units.get("length")
-        rows = [("limit", "Radius", opts.get("limit") or 5.0)]
+        rows = [("limit", tr("Radius"), opts.get("limit") or 5.0)]
         rows += [
-            ("p" + a, "Centre %s" % a.upper(), value)
+            ("p" + a, tr("Centre {axis}", axis=a.upper()), value)
             for a, value in zip("xyz", opts.get("point") or [0, 0, 0])
         ]
         for key, text, value in rows:
@@ -1061,8 +1073,8 @@ class ItemPanel(pickpanel.PickPanel):
                 base = self._angle_base()
                 if base is None:
                     raise core.SimulationError(
-                        "Angle turns the direction from the first picked face: pick a face "
-                        "(or choose Normal or Vector)."
+                        tr("Angle turns the direction from the first picked face: pick a face "
+                        "(or choose Normal or Vector).")
                     )
                 opts["vector"] = score.turned(base, self._angles())
             if opts.get("direction") == "reference":
@@ -1070,7 +1082,7 @@ class ItemPanel(pickpanel.PickPanel):
                 if not opts["vector"]:
                     opts["vector"] = self.opts.get("vector")
                     raise core.SimulationError(
-                        "Click the flat face or the straight edge that gives the direction."
+                        tr("Click the flat face or the straight edge that gives the direction.")
                     )
             limit = self.fields.get("limit_on")
             if limit is not None:
@@ -1162,23 +1174,18 @@ class ItemPanel(pickpanel.PickPanel):
             else []
         )
         if problems:
-            self.say(" ".join(problems), error=True)
+            self.say(tjoin(" ", problems), error=True)
         elif getattr(self, "gone", 0):
             self.say(
-                "%d of what it was on %s gone (the design changed): pick %s again."
-                % (
-                    self.gone,
-                    "is" if self.gone == 1 else "are",
-                    "it" if self.gone == 1 else "them",
-                ),
+                trn("{n} of what it was on is gone (the design changed): pick it again.", "{n} of what it was on are gone (the design changed): pick them again.", self.gone),
                 error=True,
             )
         elif not self.picks:
             words = _or_list(
-                {"faces": "faces", "edges": "edges", "vertices": "corners", "bodies": "bodies"}[t]
+                {"faces": tr("faces"), "edges": tr("edges"), "vertices": tr("corners"), "bodies": tr("bodies")}[t]
                 for t in self.info()["targets"]
             )
-            self.say("%s: click the %s." % (self.info()["title"], words))
+            self.say(tr("{type}: click the {targets}.", type=self.info()["title"], targets=words))
         else:
             from . import simulation_motion_ui
 
@@ -1209,7 +1216,7 @@ class ItemPanel(pickpanel.PickPanel):
         _flush_picks(self)
         try:
             if not bodies.alive(self.study):
-                self.say("The study is gone (undone or deleted).", error=True)
+                self.say(tr("The study is gone (undone or deleted)."), error=True)
                 return False
             opts, problem = self.read_options()
             curve, wrong = self._curve()
@@ -1230,11 +1237,11 @@ class ItemPanel(pickpanel.PickPanel):
             if wrong:
                 problems.append(wrong)
             if problems:
-                self.say(" ".join(problems), error=True)
+                self.say(tjoin(" ", problems), error=True)
                 return False
             if self.editing:
                 if not bodies.alive(self.item):
-                    self.say("It is gone (undone or deleted).", error=True)
+                    self.say(tr("It is gone (undone or deleted)."), error=True)
                     return False
                 sim.update_item(self.item, refs=list(self.picks), opts=opts)
                 self.made = self.item
@@ -1257,7 +1264,7 @@ class ItemPanel(pickpanel.PickPanel):
             return False
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
-            self.say("It could not be kept: %s" % exc, error=True)
+            self.say(tr("It could not be kept: {error}", error=exc), error=True)
             return False
         label = self.made.Label
         tell_next = not self.editing and self.category in ("constraint", "load")
@@ -1371,7 +1378,7 @@ def edit_item(item):
     data = sim.item_data(item)
     info = core.kind_info(data["category"], data["kind"])
     if not info.get("built"):
-        commands.tell("%s is not in Fission 180 yet: suppress or delete it." % info["title"])
+        commands.tell(tr("{type} is not in Fission 180 yet: suppress or delete it.", type=info["title"]))
         return None
     if info.get("family") == "molding":
         from . import simulation_molding_ui
@@ -1406,12 +1413,12 @@ class GravityPanel(pickpanel.PickPanel):
     face or straight edge, Flip) or by Vector, and the magnitude (standard gravity)."""
 
     simulation_dialog = True
-    title = "Edit Gravity"
+    title = tr("Edit Gravity")
     icon = "sim_gravity"
     last = None
 
     def __init__(self, doc, study):
-        super().__init__(doc, "Edit Gravity")
+        super().__init__(doc, tr("Edit Gravity"))
         GravityPanel.last = self
         self.study = study
         sim = _sim()
@@ -1420,34 +1427,34 @@ class GravityPanel(pickpanel.PickPanel):
         self.pick = None  # (obj, short) of the face or edge giving the direction
         self.study_names = {b.Name for b in sim.study_bodies(study)}
         self.form.setObjectName("Fission180SimGravity")
-        self.on = QtWidgets.QCheckBox("Gravity")
+        self.on = QtWidgets.QCheckBox(tr("Gravity"))
         self.on.setObjectName("Fission180Sim_gravity_on")
         self.on.setChecked(bool(gravity.get("on")))
         self.layout.addRow(self.on)
         self.kind = QtWidgets.QComboBox()
         self.kind.setObjectName("Fission180Sim_gravity_direction")
-        self.kind.addItem("Vector", "vector")
-        self.kind.addItem("Normal", "normal")
+        self.kind.addItem(tr("Vector"), "vector")
+        self.kind.addItem(tr("Normal"), "normal")
         self.kind.currentIndexChanged.connect(self._kind_changed)
-        self.layout.addRow("Direction Type", self.kind)
-        self.select = hole_common.SelectionField(self, 0, "Select a flat face or straight edge")
+        self.layout.addRow(tr("Direction Type"), self.kind)
+        self.select = hole_common.SelectionField(self, 0, tr("Select a flat face or straight edge"))
         self.select.button.setObjectName("Fission180SimGravitySelect")
-        self.layout.addRow("Direction", self.select.widget)
+        self.layout.addRow(tr("Direction"), self.select.widget)
         self.fields = {}
         for axis, value in zip("xyz", self.direction):
             field = _number_field("g" + axis, value, "number")
             field.editingFinished.connect(lambda: self.schedule())
             self.layout.addRow(axis.upper(), field)
             self.fields[axis] = field
-        self.flip = _toggle("gravity_flip", "Flip Direction", False)
+        self.flip = _toggle("gravity_flip", tr("Flip Direction"), False)
         self.flip.toggled.connect(lambda _on: self.schedule())
         self.layout.addRow(self.flip)
         self.magnitude = _number_field(
             "g", gravity.get("g", 9806.65), "acceleration", shown=doc_units(doc)["acceleration"]
         )
-        self.layout.addRow("Magnitude", self.magnitude)
+        self.layout.addRow(tr("Magnitude"), self.magnitude)
         note = QtWidgets.QLabel(
-            "Every body of the study weighs on the model (its material's density)."
+            tr("Every body of the study weighs on the model (its material's density).")
         )
         note.setWordWrap(True)
         note.setStyleSheet(HINT_STYLE)
@@ -1524,7 +1531,7 @@ class GravityPanel(pickpanel.PickPanel):
         try:
             if self.kind.currentData() == "normal":
                 if self.pick is None:
-                    return None, "Pick a flat face or a straight edge for the direction."
+                    return None, tr("Pick a flat face or a straight edge for the direction.")
                 obj, short = self.pick
                 element = bodies.global_shape(obj, copy=False).getElement(short)
                 if short.startswith("Face"):
@@ -1541,7 +1548,7 @@ class GravityPanel(pickpanel.PickPanel):
                 direction = [-c for c in direction]
             g = _value(self.magnitude)  # (mm/s^2; a bare number is in the unit shown)
             if g <= 0:
-                return None, "Gravity needs a magnitude above 0."
+                return None, tr("Gravity needs a magnitude above 0.")
             return {"on": bool(self.on.isChecked()), "direction": direction, "g": g}, None
         except core.SimulationError as exc:
             return None, str(exc)
@@ -1564,7 +1571,7 @@ class GravityPanel(pickpanel.PickPanel):
             self.message.setText(problem)
             return False
         if not bodies.alive(self.study):
-            self.message.setText("The study is gone (undone or deleted).")
+            self.message.setText(tr("The study is gone (undone or deleted)."))
             return False
         try:
             _sim().set_settings(self.study, {"gravity": values})
@@ -1575,7 +1582,7 @@ class GravityPanel(pickpanel.PickPanel):
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
             self.message.setStyleSheet(ERROR_STYLE)
-            self.message.setText("It could not be kept: %s" % exc)
+            self.message.setText(tr("It could not be kept: {error}", error=exc))
             return False
         self.finish_ok()
         _ui().refresh()
@@ -1603,8 +1610,8 @@ def open_local_mesh(study, item=None):
     whole bodies (one size per control), blending into the study's size."""
     if "mesh" not in getattr(core, "TABLES", {}):
         commands.tell(
-            "Local Mesh Control is not in Fission 180 yet: make the Average Element Size smaller "
-            "in Settings > Mesh."
+            tr("Local Mesh Control is not in Fission 180 yet: make the Average Element Size smaller "
+            "in Settings > Mesh.")
         )
         return None
     return open_item(study, "mesh", item=item, kind="local")

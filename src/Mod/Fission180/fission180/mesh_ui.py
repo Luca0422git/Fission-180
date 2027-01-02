@@ -19,6 +19,7 @@ from . import bodies, commands, design_units, hole_common, insert_ui, log, mesh,
 from . import mesh_progress, warn
 from . import mesh_core as core
 from .compat import QtCore, QtWidgets
+from .i18n import tjoin, tr, trn
 
 mesh_progress.install()  # a long Combine shows how far it is, with Cancel
 
@@ -83,16 +84,16 @@ class MeshPanel(insert_ui._InsertPanel):
     """A MESH dialog: the Body box, the options (build()), Fusion's Preview box when it has
     one, and the step it adds (mesh.new_step)."""
 
-    title = "Mesh"
+    title = tr("Mesh")
     icon = "insert_mesh"
     step_kind = None
     preview_box = True  # Fusion's Preview check box (off at first)
-    body_label = "Body"
-    wait_text = "Click the mesh body."
+    body_label = tr("Body")
+    wait_text = tr("Click the mesh body.")
     solid_source = False  # Tessellate: the body is a solid body
 
     def __init__(self, doc, body=None, feature=None, **options):
-        super().__init__(doc, ("Edit " if feature is not None else "") + self.title)
+        super().__init__(doc, tr("Edit {title}", title=self.title) if feature is not None else self.title)
         self.editing = feature is not None
         self.step = feature
         self.body = None
@@ -115,11 +116,11 @@ class MeshPanel(insert_ui._InsertPanel):
 
     def _start(self, body, feature):
         self.add_field(
-            "body", self.body_label, "Select a body" if self.solid_source else "Select a mesh body"
+            "body", self.body_label, tr("Select a body") if self.solid_source else tr("Select a mesh body")
         )
         self.build()
         if self.preview_box:
-            self.preview = self.check("Preview", False, self._preview_toggled)
+            self.preview = self.check(tr("Preview"), False, self._preview_toggled)
         self.finish_layout()
         self.observer = _Observer(self)
         Gui.Selection.addObserver(self.observer)
@@ -228,11 +229,11 @@ class MeshPanel(insert_ui._InsertPanel):
         if self.solid_source:
             body = bodies.body_of(obj)
             if body is None or not bodies.has_solid(body):
-                commands.tell("Click a solid body (Tessellate makes a mesh body of it).")
+                commands.tell(tr("Click a solid body (Tessellate makes a mesh body of it)."))
                 return
             obj = body
         elif not body_end(obj):
-            commands.tell("That is not a mesh body: click a mesh body (INSERT > Insert Mesh).")
+            commands.tell(tr("That is not a mesh body: click a mesh body (INSERT > Insert Mesh)."))
             return
         if obj is self.body:
             self.set_active(self.first_waiting())
@@ -365,12 +366,12 @@ class MeshPanel(insert_ui._InsertPanel):
             self.message.setText("")
         lines = []
         if self._before_text:
-            lines.append("Before: " + self._before_text)
+            lines.append(tr("Before: {result}", result=self._before_text))
         if not self._preview_on():
-            lines.append("Tick Preview to see the result here, or press OK.")
+            lines.append(tr("Tick Preview to see the result here, or press OK."))
         elif not failed and self.step.StepInfo:
-            lines.append("After: " + self.step.StepInfo + self.result_health())
-        self.say("\n".join(lines))
+            lines.append(tr("After: {result}", result=mesh.step_info(self.step) + self.result_health()))
+        self.say(tjoin("\n", lines))
 
     def result_health(self):
         """', closed' or what is wrong with the result (Repair says it itself; pieces are
@@ -389,11 +390,7 @@ class MeshPanel(insert_ui._InsertPanel):
             return ""
         if info is None:
             return mesh.BEING_CHECKED
-        problems = core.analysis_lines(info)
-        if problems:
-            text = "; " + ", ".join(problems)
-        else:
-            text = ", closed" if info.get("closed") else "; not closed"
+        text = mesh.health_words(info)
         self._health = (self.step, text)
         return text
 
@@ -407,7 +404,7 @@ class MeshPanel(insert_ui._InsertPanel):
         except Exception as exc:  # OK must never throw: say it, keep the dialog
             warn("%s: %s" % (self.title, exc))
             self.message.setText(
-                "⚠ This could not be finished (%s). Cancel leaves the body as it was." % exc
+                tr("⚠ This could not be finished ({error}). Cancel leaves the body as it was.", error=str(exc))
             )
             return False
 
@@ -502,23 +499,23 @@ class RepairPanel(MeshPanel):
     Rebuild Type, Density and, for Accurate, an Offset). The body's problems are listed
     before, and after the repair either 'closed' or what to try next."""
 
-    title = "Repair"
+    title = tr("Repair")
     icon = "mesh_repair"
     step_kind = "MeshRepair"
-    wait_text = "Click the mesh body to repair."
+    wait_text = tr("Click the mesh body to repair.")
 
     def build(self):
         start = self.options.get("repair_type", core.DEFAULT_REPAIR)
-        self.repair_type = self.combo("Repair Type", core.REPAIR_TYPES, start, self.changed)
+        self.repair_type = self.combo(tr("Repair Type"), core.REPAIR_TYPES, start, self.changed)
         self.rebuild_type = self.combo(
-            "Rebuild Type",
+            tr("Rebuild Type"),
             core.REBUILD_TYPES,
             self.options.get("rebuild_type", core.DEFAULT_REBUILD),
             self.changed,
         )
         lo, hi, default = core.REBUILD_DENSITY
-        self.density = self.spin("Density", default, lo, hi, self.changed, decimals=0, step=8)
-        self.offset = self.number("Offset", 0.0, "mm", lambda: self.changed())
+        self.density = self.spin(tr("Density", about="how fine a mesh is"), default, lo, hi, self.changed, decimals=0, step=8)
+        self.offset = self.number(tr("Offset"), 0.0, "mm", lambda: self.changed())
         self._rows_for_type()
 
     def _rows_for_type(self):
@@ -558,7 +555,7 @@ class _FaceGroupPicks:
     def add_groups_field(self):
         self.groups = []
         self.group_marks = None
-        self.groups_field = self.add_field("groups", "Face Groups", "All faces")
+        self.groups_field = self.add_field("groups", tr("Face Groups"), tr("All faces"))
 
     def after_body(self):
         has_groups = bool(self._source_groups())
@@ -595,9 +592,9 @@ class _FaceGroupPicks:
 
     def _show_groups(self):
         text = (
-            "All faces"
+            tr("All faces")
             if not self.groups
-            else "%d face group%s" % (len(self.groups), "" if len(self.groups) == 1 else "s")
+            else trn("{n} face group", "{n} face groups", len(self.groups))
         )
         self.groups_field.set_text(text)
         self._mark_groups()
@@ -646,20 +643,20 @@ class RemeshPanel(_FaceGroupPicks, MeshPanel):
     """Fusion's Remesh: Remesh Type Adaptive / Uniform, Density, Shape Preservation (Adaptive),
     Preserve Sharp Edges, Preserve Boundaries; the whole body or the face groups clicked."""
 
-    title = "Remesh"
+    title = tr("Remesh")
     icon = "mesh_remesh"
     step_kind = "MeshRemesh"
-    wait_text = "Click the mesh body to remesh."
+    wait_text = tr("Click the mesh body to remesh.")
 
     def build(self):
         self.add_groups_field()
-        self.remesh_type = self.combo("Remesh Type", core.REMESH_TYPES, "Adaptive", self.changed)
-        self.density = self.spin("Density", core.REMESH_DENSITY, 0.0, 1.0, self.changed, 2, 0.05)
+        self.remesh_type = self.combo(tr("Remesh Type"), core.REMESH_TYPES, "Adaptive", self.changed)
+        self.density = self.spin(tr("Density", about="how fine a mesh is"), core.REMESH_DENSITY, 0.0, 1.0, self.changed, 2, 0.05)
         self.shape = self.spin(
-            "Shape Preservation", core.SHAPE_PRESERVATION, 0.0, 1.0, self.changed, 2, 0.05
+            tr("Shape Preservation"), core.SHAPE_PRESERVATION, 0.0, 1.0, self.changed, 2, 0.05
         )
-        self.sharp = self.check("Preserve Sharp Edges", False, self.changed)
-        self.boundaries = self.check("Preserve Boundaries", False, self.changed)
+        self.sharp = self.check(tr("Preserve Sharp Edges"), False, self.changed)
+        self.boundaries = self.check(tr("Preserve Boundaries"), False, self.changed)
 
     def changed(self):
         self.shape.setEnabled(self.remesh_type.currentText() == "Adaptive")
@@ -693,24 +690,24 @@ class ReducePanel(_FaceGroupPicks, MeshPanel):
     Type Adaptive / Uniform (Proportion and Face Count; Tolerance is always adaptive); the
     whole body or the face groups clicked (then Proportion and Face Count count their faces)."""
 
-    title = "Reduce"
+    title = tr("Reduce")
     icon = "mesh_reduce"
     step_kind = "MeshReduce"
-    wait_text = "Click the mesh body to reduce."
+    wait_text = tr("Click the mesh body to reduce.")
 
     def build(self):
         self.add_groups_field()
         self.reduce_target = self.combo(
-            "Reduce Target", core.REDUCE_TARGETS, "Tolerance", self.changed
+            tr("Reduce Target"), core.REDUCE_TARGETS, "Tolerance", self.changed
         )
         start = design_units.start_length(core.DEFAULT_TOLERANCE, self.doc)
-        self.tolerance = self.number("Tolerance", start, "mm", lambda: self.changed())
+        self.tolerance = self.number(tr("Tolerance"), start, "mm", lambda: self.changed())
         self.proportion = self.spin(
-            "Proportion", core.DEFAULT_PROPORTION, 0.0, 100.0, self.changed, 1, 5.0
+            tr("Proportion"), core.DEFAULT_PROPORTION, 0.0, 100.0, self.changed, 1, 5.0
         )
         self.proportion.setSuffix(" %")
-        self.face_count = self.spin("Face Count", 0, 4, 100000000, self.changed, 0, 100)
-        self.reduce_type = self.combo("Reduce Type", core.REDUCE_TYPES, "Adaptive", self.changed)
+        self.face_count = self.spin(tr("Face Count"), 0, 4, 100000000, self.changed, 0, 100)
+        self.reduce_type = self.combo(tr("Reduce Type"), core.REDUCE_TYPES, "Adaptive", self.changed)
         self._rows_for_target()
 
     def _rows_for_target(self):
@@ -786,15 +783,15 @@ class SmoothPanel(_FaceGroupPicks, MeshPanel):
     """Fusion's Smooth: Smoothness 0 (barely) .. 1 (strongly), the whole body or the face
     groups clicked (when the body has face groups; their rim stays where it is)."""
 
-    title = "Smooth"
+    title = tr("Smooth")
     icon = "mesh_smooth"
     step_kind = "MeshSmooth"
-    wait_text = "Click the mesh body to smooth."
+    wait_text = tr("Click the mesh body to smooth.")
 
     def build(self):
         self.add_groups_field()
         self.smoothness = self.spin(
-            "Smoothness", core.DEFAULT_SMOOTHNESS, 0.0, 1.0, self.changed, 2, 0.05
+            tr("Smoothness"), core.DEFAULT_SMOOTHNESS, 0.0, 1.0, self.changed, 2, 0.05
         )
 
     def load(self, feature):
@@ -815,17 +812,17 @@ class ScalePanel(MeshPanel):
     """Scale Mesh: a factor for the whole body (Uniform) or one per direction, and what stays in
     place. (An STL that came in at the wrong unit: its Insert Mesh dialog has the Unit Type.)"""
 
-    title = "Scale Mesh"
+    title = tr("Scale Mesh")
     icon = "scale"
     step_kind = "MeshScale"
     preview_box = False
-    wait_text = "Click the mesh body to scale."
+    wait_text = tr("Click the mesh body to scale.")
 
     def build(self):
-        self.scale_type = self.combo("Scale Type", core.SCALE_TYPES, "Uniform", self.changed)
-        self.factor = self._factor("Scale Factor")
-        self.each = [self._factor("%s Scale" % axis) for axis in "XYZ"]
-        self.about = self.combo("Stays in Place", core.SCALE_ABOUT, core.SCALE_ABOUT[0], self.changed)
+        self.scale_type = self.combo(tr("Scale Type"), core.SCALE_TYPES, "Uniform", self.changed)
+        self.factor = self._factor(tr("Scale Factor"))
+        self.each = [self._factor(tr("{axis} Scale", axis=axis)) for axis in "XYZ"]
+        self.about = self.combo(tr("Stays in Place"), core.SCALE_ABOUT, core.SCALE_ABOUT[0], self.changed)
         self._rows_for_type()
 
     def _factor(self, label):
@@ -866,14 +863,14 @@ class ShellPanel(MeshPanel):
     """Fusion's mesh Shell: the body hollowed, the walls Thickness thick (3D prints use less
     material and time)."""
 
-    title = "Shell"
+    title = tr("Shell")
     icon = "mesh_shell"
     step_kind = "MeshShell"
-    wait_text = "Click the closed mesh body to hollow."
+    wait_text = tr("Click the closed mesh body to hollow.")
 
     def build(self):
         start = design_units.start_length(core.DEFAULT_SHELL, self.doc)
-        self.thickness = self.number("Thickness", start, "mm", lambda: self.changed())
+        self.thickness = self.number(tr("Thickness"), start, "mm", lambda: self.changed())
 
     def load(self, feature):
         self._quiet = True
@@ -891,11 +888,11 @@ class ReverseNormalPanel(_FaceGroupPicks, MeshPanel):
     """Fusion's Reverse Normal: every face of the body turned over, or only the face groups
     clicked (when the body has face groups)."""
 
-    title = "Reverse Normal"
+    title = tr("Reverse Normal")
     icon = "mesh_reverse_normal"
     step_kind = "MeshReverseNormal"
     preview_box = False
-    wait_text = "Click the mesh body whose faces point the wrong way."
+    wait_text = tr("Click the mesh body whose faces point the wrong way.")
 
     def build(self):
         self.add_groups_field()
@@ -933,19 +930,19 @@ class SeparatePanel(MeshPanel):
     """Fusion's Separate: Separate Type Mesh Shells / All Face Groups / Select Face Groups,
     Keep Body. Each piece becomes a mesh body; the Separate step is one timeline step."""
 
-    title = "Separate"
+    title = tr("Separate")
     icon = "mesh_separate"
     step_kind = "MeshSeparate"
     preview_box = False
-    wait_text = "Click the mesh body to separate."
+    wait_text = tr("Click the mesh body to separate.")
 
     def build(self):
         self.separate_type = self.combo(
-            "Separate Type", core.SEPARATE_TYPES, "Mesh Shells", self.changed
+            tr("Separate Type"), core.SEPARATE_TYPES, core.SEPARATE_TYPES[0], self.changed
         )
         self.groups = []
-        self.groups_field = self.add_field("groups", "Face Groups", "Select face groups")
-        self.keep = self.check("Keep Body", False, self.changed)
+        self.groups_field = self.add_field("groups", tr("Face Groups"), tr("Select face groups"))
+        self.keep = self.check(tr("Keep Body"), False, self.changed)
         self._rows_for_type()
 
     def _rows_for_type(self):
@@ -971,14 +968,14 @@ class SeparatePanel(MeshPanel):
             else None
         )
         if group is None:
-            commands.tell("Click a face group of the body (Generate Face Groups first).")
+            commands.tell(tr("Click a face group of the body (Generate Face Groups first)."))
             return
         if group in self.groups:
             self.groups.remove(group)
         else:
             self.groups.append(group)
         self.groups_field.set_text(
-            "%d face group%s" % (len(self.groups), "" if len(self.groups) == 1 else "s")
+            trn("{n} face group", "{n} face groups", len(self.groups))
         )
         self.changed()
 
@@ -1026,18 +1023,18 @@ class CombinePanel(MeshPanel):
     """Fusion's mesh Combine: Target Body, Tool Bodies, Operation Join / Cut / Intersect /
     Merge, Keep Tools."""
 
-    title = "Combine"
+    title = tr("Combine")
     icon = "mesh_combine"
     step_kind = "MeshCombine"
     preview_box = False
-    body_label = "Target Body"
-    wait_text = "Click the target mesh body, then the tool bodies."
+    body_label = tr("Target Body")
+    wait_text = tr("Click the target mesh body, then the tool bodies.")
 
     def build(self):
         self.tools = []
-        self.tools_field = self.add_field("tools", "Tool Bodies", "Select tool bodies")
-        self.operation = self.combo("Operation", core.COMBINE_OPERATIONS, "Join", self.changed)
-        self.keep = self.check("Keep Tools", False, self.changed)
+        self.tools_field = self.add_field("tools", tr("Tool Bodies"), tr("Select tool bodies"))
+        self.operation = self.combo(tr("Operation"), core.COMBINE_OPERATIONS, "Join", self.changed)
+        self.keep = self.check(tr("Keep Tools"), False, self.changed)
 
     def first_waiting(self):
         return "tools"
@@ -1048,7 +1045,7 @@ class CombinePanel(MeshPanel):
         if obj in self.own_objects() or obj is self.body:
             return
         if not body_end(obj):
-            commands.tell("Click a mesh body to combine with.")
+            commands.tell(tr("Click a mesh body to combine with."))
             return
         if obj in self.tools:
             self.tools.remove(obj)
@@ -1098,13 +1095,14 @@ class CombinePanel(MeshPanel):
         if self.step is not None and not self.tools and not mesh.problem(self.step):
             self.message.setText("")
             self.say(
-                "Click the tool bodies to combine with %s."
-                % (self.body.Label if self.body else "it")
+                tr("Click the tool bodies to combine with {body}.", body=self.body.Label)
+                if self.body
+                else tr("Click the tool bodies to combine with it.")
             )
 
     def _accept(self):
         if self.step is not None and not self.tools:
-            self.message.setText("⚠ Pick at least one tool body to combine with.")
+            self.message.setText(tr("⚠ Pick at least one tool body to combine with."))
             return False
         return super()._accept()
 
@@ -1114,22 +1112,22 @@ class FaceGroupsPanel(MeshPanel):
     """Fusion's Generate Face Groups: Method Fast (Angle Threshold, Minimum Face Group Size)
     or Accurate (Boundary Tolerance). Each group is shown in its own colour."""
 
-    title = "Generate Face Groups"
+    title = tr("Generate Face Groups")
     icon = "mesh_face_groups"
     step_kind = "MeshFaceGroups"
-    wait_text = "Click the mesh body to find face groups on."
+    wait_text = tr("Click the mesh body to find face groups on.")
 
     def build(self):
-        self.method = self.combo("Method", core.FACE_GROUP_METHODS, "Fast", self.changed)
+        self.method = self.combo(tr("Method"), core.FACE_GROUP_METHODS, "Fast", self.changed)
         self.angle = self.spin(
-            "Angle Threshold", core.ANGLE_THRESHOLD, 0.0, 90.0, self.changed, 1, 1
+            tr("Angle Threshold"), core.ANGLE_THRESHOLD, 0.0, 90.0, self.changed, 1, 1
         )
         self.angle.setSuffix(" deg")
         self.min_size = self.spin(
-            "Minimum Face Group Size", core.MIN_GROUP_SIZE, 0.0, 1.0, self.changed, 3, 0.005
+            tr("Minimum Face Group Size"), core.MIN_GROUP_SIZE, 0.0, 1.0, self.changed, 3, 0.005
         )
         self.tolerance = self.spin(
-            "Boundary Tolerance", core.BOUNDARY_TOLERANCE, 0.0, 0.01, self.changed, 4, 0.0005
+            tr("Boundary Tolerance"), core.BOUNDARY_TOLERANCE, 0.0, 0.01, self.changed, 4, 0.0005
         )
         self._rows_for_method()
 
@@ -1167,25 +1165,25 @@ class TessellatePanel(MeshPanel):
     Custom (Surface Deviation, Normal Deviation, Maximum Edge Length), the number of
     triangles; face groups made from the solid's faces."""
 
-    title = "Tessellate"
+    title = tr("Tessellate")
     icon = "mesh_tessellate"
     step_kind = "Tessellate"
     solid_source = True
-    wait_text = "Click the solid body to turn into a mesh body."
+    wait_text = tr("Click the solid body to turn into a mesh body.")
 
     def build(self):
         from . import export
 
         self.refinement = self.combo(
-            "Refinement", core.TESSELLATE_REFINEMENTS, "Medium", self._preset
+            tr("Refinement"), core.TESSELLATE_REFINEMENTS, "Medium", self._preset
         )
         surface, normal = export.REFINEMENT["Medium"]
-        self.surface = self.number("Surface Deviation", surface, "mm", lambda: self._custom())
-        self.normal = self.spin("Normal Deviation", normal, 0.5, 90.0, self._custom, 1, 1)
+        self.surface = self.number(tr("Surface Deviation"), surface, "mm", lambda: self._custom())
+        self.normal = self.spin(tr("Normal Deviation"), normal, 0.5, 90.0, self._custom, 1, 1)
         self.normal.setSuffix(" deg")
-        self.max_edge = self.number("Maximum Edge Length", 0.0, "mm", lambda: self._custom())
+        self.max_edge = self.number(tr("Maximum Edge Length"), 0.0, "mm", lambda: self._custom())
         self.triangles = QtWidgets.QLabel("")
-        self.layout.addRow(QtWidgets.QLabel("Number of Triangles"), self.triangles)
+        self.layout.addRow(QtWidgets.QLabel(tr("Number of Triangles")), self.triangles)
 
     def _preset(self):
         from . import export
@@ -1288,95 +1286,95 @@ class _MeshCommand:
     def run(self):
         doc = App.ActiveDocument
         if doc is None:
-            commands.tell("Open or start a design first.")
+            commands.tell(tr("Open or start a design first."))
             return
         body = self.preselected(doc)
         if body is None and not mesh.mesh_bodies(doc):
             commands.tell(
-                "There is no mesh body yet: INSERT > Insert Mesh, or MESH > Tessellate a body."
+                tr("There is no mesh body yet: INSERT > Insert Mesh, or MESH > Tessellate a body.")
             )
             return
         _open(self.panel, body, **dict(self.options))
 
 
 class RepairCommand(_MeshCommand):
-    text = "Repair"
-    tip = "Close holes, turn flipped faces round, stitch cracks, or rebuild a closed mesh"
+    text = tr("Repair")
+    tip = tr("Close holes, turn flipped faces round, stitch cracks, or rebuild a closed mesh")
     icon = "mesh_repair"
     panel = RepairPanel
 
 
 class MakeClosedCommand(_MeshCommand):
-    text = "Make Closed Mesh"
-    tip = "Rebuild a closed (watertight) mesh body from a broken one (Repair > Rebuild)"
+    text = tr("Make Closed Mesh")
+    tip = tr("Rebuild a closed (watertight) mesh body from a broken one (Repair > Rebuild)")
     icon = "mesh_repair"
     panel = RepairPanel
     options = {"repair_type": "Rebuild", "rebuild_type": "Accurate"}
 
 
 class RemeshCommand(_MeshCommand):
-    text = "Remesh"
-    tip = "New faces of an even or adaptive size"
+    text = tr("Remesh")
+    tip = tr("New faces of an even or adaptive size")
     icon = "mesh_remesh"
     panel = RemeshPanel
 
 
 class ReduceCommand(_MeshCommand):
-    text = "Reduce"
-    tip = "Fewer faces, within a tolerance or to a number of faces"
+    text = tr("Reduce")
+    tip = tr("Fewer faces, within a tolerance or to a number of faces")
     icon = "mesh_reduce"
     panel = ReducePanel
 
 
 class SmoothCommand(_MeshCommand):
-    text = "Smooth"
-    tip = "Smooth rough or creased areas of a mesh body"
+    text = tr("Smooth")
+    tip = tr("Smooth rough or creased areas of a mesh body")
     icon = "mesh_smooth"
     panel = SmoothPanel
 
 
 class ScaleCommand(_MeshCommand):
-    text = "Scale Mesh"
-    tip = "Make a mesh body bigger or smaller by a factor"
+    text = tr("Scale Mesh")
+    tip = tr("Make a mesh body bigger or smaller by a factor")
     icon = "scale"
     panel = ScalePanel
 
 
 class ShellCommand(_MeshCommand):
-    text = "Shell"
-    tip = "Hollow a closed mesh body with walls of a thickness"
+    text = tr("Shell")
+    tip = tr("Hollow a closed mesh body with walls of a thickness")
     icon = "mesh_shell"
     panel = ShellPanel
 
 
 class ReverseNormalCommand(_MeshCommand):
-    text = "Reverse Normal"
-    tip = "Turn the faces of a mesh body (or of face groups) the other way"
+    text = tr("Reverse Normal")
+    tip = tr("Turn the faces of a mesh body (or of face groups) the other way")
     icon = "mesh_reverse_normal"
     panel = ReverseNormalPanel
 
 
 class SeparateCommand(_MeshCommand):
-    text = "Separate"
-    tip = "One mesh body per shell or per face group"
+    text = tr("Separate")
+    tip = tr("One mesh body per shell or per face group")
     icon = "mesh_separate"
     panel = SeparatePanel
 
 
 class CombineCommand(_MeshCommand):
-    text = "Combine"
-    tip = "Join, cut, intersect or merge mesh bodies"
+    text = tr("Combine")
+    tip = tr("Join, cut, intersect or merge mesh bodies")
     icon = "mesh_combine"
     panel = CombinePanel
 
     def run(self):
         doc = App.ActiveDocument
         if doc is None:
-            commands.tell("Open or start a design first.")
+            commands.tell(tr("Open or start a design first."))
             return
         picked = selected_mesh_bodies(doc)
         if len(mesh.mesh_bodies(doc)) < 2 and len(picked) < 2:
-            commands.tell("Combine needs two mesh bodies: insert or tessellate another one.")
+            commands.tell(tr("Combine needs two mesh bodies: insert or tessellate another one."))
             return
         panel = _open(CombinePanel, picked[0] if picked else None)
         if panel is not None:
@@ -1385,15 +1383,15 @@ class CombineCommand(_MeshCommand):
 
 
 class FaceGroupsCommand(_MeshCommand):
-    text = "Generate Face Groups"
-    tip = "Group the faces of a mesh body by the way they face"
+    text = tr("Generate Face Groups")
+    tip = tr("Group the faces of a mesh body by the way they face")
     icon = "mesh_face_groups"
     panel = FaceGroupsPanel
 
 
 class TessellateCommand(_MeshCommand):
-    text = "Tessellate"
-    tip = "A solid body into a mesh body"
+    text = tr("Tessellate")
+    tip = tr("A solid body into a mesh body")
     icon = "mesh_tessellate"
     panel = TessellatePanel
 
@@ -1407,11 +1405,11 @@ class TessellateCommand(_MeshCommand):
     def run(self):
         doc = App.ActiveDocument
         if doc is None:
-            commands.tell("Open or start a design first.")
+            commands.tell(tr("Open or start a design first."))
             return
         body = self.preselected(doc)
         if body is None and not bodies.solid_bodies(doc):
-            commands.tell("There is no solid body to tessellate yet.")
+            commands.tell(tr("There is no solid body to tessellate yet."))
             return
         _open(TessellatePanel, body)
 

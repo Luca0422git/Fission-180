@@ -21,6 +21,7 @@ import math
 import numpy as np
 
 from . import lattice_core
+from .i18n import tr
 
 NUMBERS = ("a", "b", "c", "d", "e", "r")
 LEAST = 0.1  # (thinner walls and struts than that were not worked out: they buckle before they bend)
@@ -197,11 +198,11 @@ def moduli(shape, share, poisson):
     from .lattice_stiffness_data import TABLE
 
     if shape not in TABLE:
-        raise lattice_core.LatticeError("The stiffness of a %s lattice is not known." % shape)
+        raise lattice_core.LatticeError(tr("The stiffness of a {shape} lattice is not known.", shape=shape))
     if not LEAST - 1e-9 <= share <= 1.0:
         raise lattice_core.LatticeError(
-            "Its inside is %.1f %% solid: below %.0f %% the walls or struts are so thin that they buckle, "
-            "which is not worked out." % (100.0 * share, 100.0 * LEAST))
+            tr("Its inside is {solid} % solid: below {least} % the walls or struts are so thin that they buckle, "
+            "which is not worked out.", solid="%.1f" % (100.0 * share), least="%.0f" % (100.0 * LEAST)))
     poisson = min(max(float(poisson), 0.0), 0.49)
     at = np.log(np.array(SHARES + (1.0,)))
     found = []

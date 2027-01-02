@@ -43,7 +43,7 @@ def _without_angles(sketch, geo, change):
     finally:
         after = _direction(sketch, geo) if line else None
         for _index, c, expr in held:
-            said = c.Name or "the angle on curve %d" % geo
+            said = c.Name or "the angle on curve %d" % geo  # no-tr (for the log)
             if before is None or after is None or (after - before).Length > 1e-6:
                 log("sketch: %s went with the piece it measured" % said)
                 continue

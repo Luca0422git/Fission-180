@@ -1,6 +1,7 @@
 """Builds the Fission 180 workbench: toolbars, menus, and activation behaviour."""
 
 from . import commands, config, log, registry, warn
+from .i18n import english
 
 
 def _import_sibling_workbench_commands():
@@ -44,7 +45,9 @@ def build(wb):
     wb.appendMenu("Fission 180", main_menu)
     for group_id, found in groups.items():
         if found:
-            wb.appendMenu(["Fission 180", config.GROUPS[group_id]["title"]], found)
+            # (English: FreeCAD asks Qt for the translation itself, which i18n_qt has given it, and again after every
+            # change of language. A name with an umlaut or in Russian it then showed as "Ãndern".)
+            wb.appendMenu(["Fission 180", english(config.GROUPS[group_id]["title"])], found)
 
     # Help > Check for Updates (update_ui.py; the app menu's Help shows it too)
     if "Fission180_CheckForUpdates" in available:

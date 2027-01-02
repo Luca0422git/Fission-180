@@ -25,15 +25,15 @@ def border(frames, piece):
     if (bt, br, bb, bl) == (bt, bt, bt, bt):
         width = "%dpx" % bt
     else:
-        width = "%dpx %dpx %dpx %dpx" % (bt, br, bb, bl)
-    return "border-image: url(%s) %d %d %d %d %s %s; border-width: %s;" % (
+        width = "%dpx %dpx %dpx %dpx" % (bt, br, bb, bl)  # no-tr
+    return "border-image: url(%s) %d %d %d %d %s %s; border-width: %s;" % (  # no-tr
         frames[piece], st, sr, sb, sl, horizontal, vertical, width
     )
 
 
 def picture(frames, piece):
     """A whole picture stretched over a part (no slices: rails, handles)."""
-    return "border-image: url(%s) 0 0 0 0 stretch stretch; border-width: 0px;" % frames[piece]
+    return "border-image: url(%s) 0 0 0 0 stretch stretch; border-width: 0px;" % frames[piece]  # no-tr
 
 
 def segment_strength(p):

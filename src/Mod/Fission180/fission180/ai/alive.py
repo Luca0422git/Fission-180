@@ -56,6 +56,7 @@ import FreeCADGui as Gui
 from .. import busy, busy_look, in_pieces, log, warn
 from ..compat import QtCore, QtGui, QtWidgets
 from . import progress
+from ..i18n import tjoin, tr
 
 BAR_NAME = "Fission180AIWorking"
 STOP_NAME = "Fission180AIWorkingStop"
@@ -325,7 +326,7 @@ def _after_undo(call):
 
         try:
             if call.get("stopped") and catalog.changes_design(call.get("tool")):
-                commands.tell("Undone: the AI's step (%s) was stopped." % call.get("tool"))
+                commands.tell(tr("Undone: the AI's step ({tool}) was stopped.", tool=call.get("tool")))
                 return
             if commands.make_way_for("Std_Undo"):
                 sketch_mode._run_shortcut("Std_Undo")
@@ -434,10 +435,10 @@ class WorkingBar(QtWidgets.QFrame):
         self.label = _Words()
         self.label.setObjectName("Fission180AIWorkingText")
         row.addWidget(self.label, 1)
-        self.stop_button = QtWidgets.QPushButton("Stop")
+        self.stop_button = QtWidgets.QPushButton(tr("Stop"))
         self.stop_button.setObjectName(STOP_NAME)
         self.stop_button.setToolTip(
-            "Stop the AI's call at its next safe point; what it did is taken back"
+            tr("Stop the AI's call at its next safe point; what it did is taken back")
         )
         self.stop_button.setCursor(QtCore.Qt.PointingHandCursor)
         self.stop_button.clicked.connect(lambda *_: press_stop())
@@ -490,7 +491,7 @@ def _bar():
 def press_stop():
     """The Stop buttons: the call stops at its next safe point."""
     try:
-        if progress.request_stop("stopped by the person in Fission 180"):
+        if progress.request_stop("stopped by the person in Fission 180"):  # no-tr: (told to the AI)
             log("AI: Stop pressed")
             _show_line(progress.current())
     except Exception as exc:
@@ -500,7 +501,7 @@ def press_stop():
 def _line_text(status):
     text = progress.line(status)
     if time.monotonic() - _state["refused_at"] < REFUSED_SHOW_S:
-        text += "  (busy with the AI's call: wait, or press Stop or Undo)"
+        text = tjoin("  ", [text, tr("(busy with the AI's call: wait, or press Stop or Undo)")])
     return text
 
 

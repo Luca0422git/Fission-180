@@ -17,6 +17,7 @@ import FreeCAD as App
 from . import bodies, mass_exact
 from . import simulation_core as core
 from . import simulation_extras_core as xcore
+from .i18n import tr
 
 SimulationError = core.SimulationError
 CONNECTORS = ("rigid_connector", "bolt_connector")
@@ -50,14 +51,18 @@ def ordered_roles(refs, roles):
     sim = _sim()
     picks = sim._picks(refs)
     if len(roles or ()) != len(picks):
-        raise SimulationError("Every pick needs its role.")
+        raise SimulationError(tr("Every pick needs its role."))
     by_pick = {}
     for (obj, sub), role in zip(picks, roles):
         key = (obj.Name, sub)
         if by_pick.setdefault(key, role) != role:
+            element = sub.split(".")[-1]
             raise SimulationError(
-                "%s of %s is picked twice, for two different things: pick another one for one of "
-                "them." % (sub.split(".")[-1] or "All", obj.Label)
+                tr("{element} of {body} is picked twice, for two different things: pick another one for one of them.",
+                   element=element, body=obj.Label)
+                if element
+                else tr("All of {body} is picked twice, for two different things: pick another one for one of them.",
+                        body=obj.Label)
             )
     return [by_pick[(obj.Name, sub)] for obj, sub in sim._picks(sim._link_list(refs))]
 
@@ -93,6 +98,16 @@ def map_roles(item, model, owners, index):
     return out
 
 
+LOST = {  # by the "word" of a role (simulation_core)
+    "anchor point": tr("%s lost its anchor point: edit it and pick again."),
+    "faces, edges or corners to join": tr("%s lost its faces, edges or corners to join: edit it and pick again."),
+    "bolt head's edge": tr("%s lost its bolt head's edge: edit it and pick again."),
+    "nut's edge or face": tr("%s lost its nut's edge or face: edit it and pick again."),
+    "bodies to replace": tr("%s lost its bodies to replace: edit it and pick again."),
+    "faces that carry them": tr("%s lost its faces that carry them: edit it and pick again."),
+}
+
+
 def map_item(item, model, owners, index):
     """simulation.map_picks for every kind: the model's elements an item acts on. Raises when
     what it needs is gone; a global load needs none."""
@@ -108,7 +123,7 @@ def map_item(item, model, owners, index):
         for role, rule in info["roles"].items():
             if "bodies" not in rule["targets"] and not found.get(role):
                 raise SimulationError(
-                    "%s lost its %s: edit it and pick again." % (item.Label, rule["word"])
+                    LOST[rule["word"]] % item.Label
                 )
         return found
     return sim.map_picks(item, model, owners, index)
@@ -185,7 +200,7 @@ def reference_of(opts, picks, label="It"):
         found = picks_axis(picks)
         if found is None:
             raise SimulationError(
-                "%s lost the face or edge that gives its direction: edit it and pick again." % label
+                tr("{label} lost the face or edge that gives its direction: edit it and pick again.", label=label)
             )
         point, direction = found
     else:
@@ -262,7 +277,7 @@ def point_mass(study, item):
     return bodies_mass(study, picked, item.Label)
 
 
-def bodies_mass(study, picked, label="Point Mass (Auto)"):
+def bodies_mass(study, picked, label=tr("Point Mass (Auto)")):
     total, moment = 0.0, [0.0, 0.0, 0.0]
     for obj in picked:
         body = obj if bodies.is_body(obj) else (bodies.body_of(obj) or obj)
@@ -270,8 +285,8 @@ def bodies_mass(study, picked, label="Point Mass (Auto)"):
         density = props.get("density")
         if not density or density <= 0:
             raise SimulationError(
-                "%s: %s has no density, so %s has no mass: choose another material for it."
-                % (label, name, body.Label)
+                tr("{label}: {material} has no density, so {body} has no mass: choose another material for it.",
+                   label=label, material=name, body=body.Label)
             )
         shape = bodies.global_shape(body, copy=False)
         for solid, part in _sim().lattices.weighed(study, body, shape):
@@ -281,7 +296,7 @@ def bodies_mass(study, picked, label="Point Mass (Auto)"):
             for k, c in enumerate(found["center"]):
                 moment[k] += mass * c
     if total <= 0:
-        raise SimulationError("%s: pick the bodies it stands for." % label)
+        raise SimulationError(tr("{label}: pick the bodies it stands for.", label=label))
     return total, tuple(c / total for c in moment)
 
 
@@ -299,7 +314,7 @@ def mass_forces(study, item, case, mesh, model, subs):
     weights, _owner = _sim()._weights_on(mesh, model, [s for s in faces if s.startswith("Face")])
     nodes = sorted(weights)
     if not nodes:
-        raise SimulationError("%s found no mesh on its faces." % item.Label)
+        raise SimulationError(tr("{item} found no mesh on its faces.", item=item.Label))
     points, w = [mesh.point(n) for n in nodes], [weights[n] for n in nodes]
     moment = core.remote_moment(points, w, force, point)
     return dict(zip(nodes, core.distribute(points, w, force, moment)))
@@ -414,7 +429,7 @@ class _Cards:
             self.passed.append((node, name))
 
     def model_lines(self):
-        out = ["** Fission 180: connectors"]
+        out = ["** Fission 180: connectors"]  # no-tr
         if self.nodes:
             out += ["*NODE"] + ["%d,%.13g,%.13g,%.13g" % ((n,) + p) for n, p in self.nodes]
         for name, nodes in self.sets + [
@@ -483,7 +498,7 @@ def _rigid(out, item, subs):
         anchor = None
     nodes = [n for n in nodes if n != anchor]
     if not nodes:
-        raise SimulationError("%s found no mesh nodes on what it joins." % item.Label)
+        raise SimulationError(tr("{item} found no mesh nodes on what it joins.", item=item.Label))
     points = [mesh.point(n) for n in nodes]
     if opts["subtype"] == "interpolation":
         faces = [s for s in subs["to"] if s.startswith("Face")]
@@ -524,11 +539,10 @@ def _rigid(out, item, subs):
             out.boundary.append("%d,%d,%d" % (anchor, dof, dof))
     if len(used) < len(nodes) * len(dofs):
         out.notes.append(
-            "%s: %d of the %d nodes it joins are held by a constraint too, which wins there."
-            % (
-                item.Label,
-                len({n for n in nodes if any((n, k + 1) not in used for k in dofs)}),
-                len(nodes),
+            tr("{item}: {count} of the {total} nodes it joins are held by a constraint too, which wins there.", 
+                item=item.Label,
+                count=len({n for n in nodes if any((n, k + 1) not in used for k in dofs)}),
+                total=len(nodes),
             )
         )
 
@@ -541,32 +555,32 @@ def bolt_frame(item):
     return frame_of(opts, picks_of(item, "head"), picks_of(item, "nut"), item.Label)
 
 
-def frame_of(opts, head_picks, nut_picks, label="Bolt Connector"):
+def frame_of(opts, head_picks, nut_picks, label=tr("Bolt Connector")):
     if not head_picks or not nut_picks:
-        raise SimulationError("%s needs its head's edge and its nut's edge or face." % label)
+        raise SimulationError(tr("{label} needs its head's edge and its nut's edge or face.", label=label))
     edge = pick_element(*head_picks[0])
     try:
         centre, axis, radius = edge.Curve.Center, App.Vector(edge.Curve.Axis), edge.Curve.Radius
     except Exception:
-        raise SimulationError("%s: the bolt head sits on a round edge (a hole's rim)." % label)
+        raise SimulationError(tr("{label}: the bolt head must sit on a round edge (a hole's rim).", label=label))
     axis.normalize()
     other = pick_element(*nut_picks[0])
     if other.ShapeType == "Edge":
         try:
             nut = other.Curve.Center
         except Exception:
-            raise SimulationError("%s: the nut sits on a round edge or a flat face." % label)
+            raise SimulationError(tr("{label}: the nut must sit on a round edge or a flat face.", label=label))
     elif other.Surface.TypeId == "Part::GeomPlane":
         n = other.normalAt(*_sim()._middle_uv(other))
         if abs(n.dot(axis)) < 1.0 - 1e-4:
-            raise SimulationError("%s: the nut's face must be square to the bolt." % label)
+            raise SimulationError(tr("{label}: the nut's face must be square to the bolt.", label=label))
         nut = centre + axis * (other.CenterOfMass - centre).dot(axis)
     else:
         surface = other.Surface
         if not hasattr(surface, "Radius"):
-            raise SimulationError("%s: pick the round face of the threaded hole." % label)
+            raise SimulationError(tr("{label}: pick the round face of the threaded hole.", label=label))
         if abs(App.Vector(surface.Axis).dot(axis)) < 1.0 - 1e-4:
-            raise SimulationError("%s: the threaded hole does not run along the bolt." % label)
+            raise SimulationError(tr("{label}: the threaded hole does not run along the bolt.", label=label))
         along = [(v.Point - centre).dot(axis) for v in other.Vertexes]
         nut = surface.Center + App.Vector(surface.Axis) * (
             (centre + axis * ((min(along) + max(along)) / 2.0) - surface.Center).dot(surface.Axis)
@@ -574,16 +588,15 @@ def frame_of(opts, head_picks, nut_picks, label="Bolt Connector"):
     d = nut - centre
     length = d.dot(axis)
     if (d - axis * length).Length > max(CONCENTRIC, 0.02 * radius):
-        raise SimulationError("%s: the head and the nut are not on the same axis." % label)
+        raise SimulationError(tr("{label}: the head and the nut are not on the same axis.", label=label))
     if abs(length) < 1e-6:
-        raise SimulationError("%s: the head and the nut are at the same place." % label)
+        raise SimulationError(tr("{label}: the head and the nut are at the same place.", label=label))
     if length < 0:
         axis, length = axis * -1.0, -length
     diameter = float(opts["diameter"]) or 2.0 * radius
     if diameter > 2.0 * radius * 1.001:
         raise SimulationError(
-            "%s: a %s mm bolt does not fit the %s mm hole."
-            % (label, core.fmt(diameter), core.fmt(2.0 * radius))
+            tr("{label}: a {diameter} mm bolt does not fit the {hole} mm hole.", label=label, diameter=core.fmt(diameter), hole=core.fmt(2.0 * radius))
         )
     start = centre - axis * float(opts["washer_head"])
     washer = float(opts["washer_nut"]) if other.ShapeType == "Edge" or opts["subtype"] == "nut" else 0.0
@@ -645,7 +658,9 @@ def _bolt(out, item, subs):
         nodes = sorted(weights)
         if len(nodes) < 3:
             raise SimulationError(
-                "%s found too little mesh under its %s: make the mesh finer there." % (label, role)
+                tr("{label} found too little mesh under its head: make the mesh finer there.", label=label)
+                if role == "head"
+                else tr("{label} found too little mesh under its nut: make the mesh finer there.", label=label)
             )
         under.append(weights)
         ends.append(
@@ -818,8 +833,7 @@ def checks(study, case, touching):
                     out.append(
                         (
                             "warning",
-                            "%s weighs nothing: switch Gravity on, or add a global load."
-                            % item.Label,
+                            tr("{item} weighs nothing: switch Gravity on, or add a global load.", item=item.Label),
                         )
                     )
             elif kind == "bolt_connector":
@@ -843,17 +857,16 @@ def _preload_checks(item, touching):
         return [
             (
                 "error",
-                "%s is tightened, but the bodies it joins touch nothing: there is nothing for "
-                "the preload to press together." % item.Label,
+                tr("{item} is tightened, but the bodies it joins touch nothing: there is nothing for "
+                "the preload to press together.", item=item.Label),
             )
         ]
     if any(k in ("bonded", "offset_bonded") for k in kinds):
         return [
             (
                 "warning",
-                "%s presses bodies together that are glued (Bonded), so the joint cannot open and "
-                "the preload shows little: give them a Separation contact in the Contact Manager."
-                % item.Label,
+                tr("{item} presses bodies together that are glued (Bonded), so the joint cannot open and "
+                "the preload shows little: give them a Separation contact in the Contact Manager.", item=item.Label),
             )
         ]
     return []
@@ -875,8 +888,8 @@ def _missing_masses(study, case):
     return [
         (
             "warning",
-            "%s is left out of the model (%s of another load case stands for it) and weighs "
-            "nothing here: add its Point Mass to this load case too." % (label, item),
+            tr("{body} is left out of the model ({item} of another load case stands for it) and weighs "
+            "nothing here: add its Point Mass to this load case too.", body=label, item=item),
         )
         for name, (label, item) in elsewhere.items()
         if name not in here

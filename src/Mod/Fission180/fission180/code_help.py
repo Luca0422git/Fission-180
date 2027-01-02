@@ -11,6 +11,7 @@ import json
 import re
 
 from . import code_words as words
+from .i18n import tr
 
 MOST = 60  # rows of the list
 TOKEN = re.compile(
@@ -154,7 +155,7 @@ def own_names(text, at):
         for name in one.group(2).split(","):
             name = name.split("=")[0].strip()
             if name and name not in found:
-                found[name] = ("a value of %s" % one.group(1), False)
+                found[name] = (tr("a value of {function}", function=one.group(1)), False)
     return found
 
 
@@ -192,7 +193,7 @@ def _in_quotes(place, names):
             if "=" in names_:
                 rows.append(Row("z=10", "z=", told))
             elif "(" in names_:
-                rows += [Row("along " + axis, "along " + axis, "straight, in that direction") for axis in "xyz"]
+                rows += [Row("along " + axis, "along " + axis, tr("straight, in that direction")) for axis in "xyz"]
             else:
                 rows += [Row(one, one, told) for one in names_.split(", ")]
         return start, rows
@@ -200,7 +201,7 @@ def _in_quotes(place, names):
     if arg.kind == "axis":
         options = ("x", "y", "z")
     elif call.name in names:
-        options, told = names[call.name](), "in the design" if call.name in ("body", "sketch") else ""
+        options, told = names[call.name](), tr("in the design") if call.name in ("body", "sketch") else ""
     elif arg.name == "unit" or call.name == "units":
         options = UNITS if arg.name == "unit" else UNITS[:-1]
     elif arg.name == "size" and call.name in ("thread", "screw_hole", "nut_pocket"):
@@ -238,11 +239,11 @@ def suggest(text, at, names=None, asked=False):
         if place.owner == "number":
             return at, []
         if place.owner == "text":
-            rows = [Row(one, one + ("" if called else "("), "of a text") for one in words.TEXT_METHODS]
+            rows = [Row(one, one + ("" if called else "("), tr("of a text")) for one in words.TEXT_METHODS]
         else:
             rows = [_word_row(word, called) for word in words.METHODS]
-            rows += [Row(one, one + ("" if called else "("), "of a list") for one in words.LIST_METHODS]
-            rows += [Row(one, one + ("" if called else "("), "of a dict") for one in words.DICT_METHODS]
+            rows += [Row(one, one + ("" if called else "("), tr("of a list")) for one in words.LIST_METHODS]
+            rows += [Row(one, one + ("" if called else "("), tr("of a dict")) for one in words.DICT_METHODS]
         return place.start, _shown(rows, place.typed, asked)
     if not place.typed and not asked:
         return at, []
@@ -252,12 +253,12 @@ def suggest(text, at, names=None, asked=False):
     if word is not None and place.calls[-1] is call and place.after in ("(", ","):
         for i, arg in enumerate(word.args):
             if arg.name not in call.named and i >= call.commas:
-                rows.append(Row(arg.shown() if not arg.needed else arg.name + "=", arg.name + "=", word.help, "a value"))
+                rows.append(Row(arg.shown() if not arg.needed else arg.name + "=", arg.name + "=", word.help, tr("a value")))
     own = own_names(text, at)
     for name, (told, is_def) in own.items():
         rows.append(Row(told if is_def else name, name + ("(" if is_def and not called else ""), "", "" if is_def else told))
     rows += [_word_row(word, called) for word in words.FUNCTIONS if word.name not in own]
-    rows += [Row(one, one + ("" if called else "("), "of numbers and lists") for one in words.PLAIN if one not in own]
+    rows += [Row(one, one + ("" if called else "("), tr("of numbers and lists")) for one in words.PLAIN if one not in own]
     rows += [Row(one, one) for one in words.CONSTANTS]
     rows += [Row(one, one + ("" if one.endswith(":") else " ")) for one in KEYWORDS if len(one) > 2 or asked]
     return place.start, _shown(rows, place.typed, asked)

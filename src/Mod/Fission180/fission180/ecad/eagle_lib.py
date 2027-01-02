@@ -9,8 +9,9 @@ from collections import Counter
 
 from . import geom, items, model, poly
 from . import eagle_draw as draw
-from .eagle_xml import EagleFileError, barred, number_of, plain, some, turn_of
+from .eagle_xml import EagleFileError, barred, plain, some, turn_of
 from .units import MM, angle as tidy
+from ..i18n import tr, trn
 
 PIN_LENGTHS = {"point": 0, "short": 2_540_000, "middle": 5_080_000, "long": 7_620_000}
 PIN_KINDS = {
@@ -58,7 +59,7 @@ class Shelf:
             return library, urn
         found = self.first.get(library)
         if found is None:
-            raise EagleFileError('The library "%s" that a part is from is not in the file.' % library)
+            raise EagleFileError(tr('The library "{library}" that a part is from is not in the file.', library=library))
         return found
 
     def find(self, key, group, tag, name):
@@ -119,7 +120,7 @@ class Shelf:
                         self.counts["milling"] += 1
                     out.graphics += draw.drawn(one, frame, self.layers.name(number))
             elif one.tag != "description":
-                self.counts["<%s> in a package" % one.tag] += 1
+                self.counts[tr("<{element}> in a package", element=one.tag)] += 1
         for number, nodes in keepouts.items():
             out.graphics += self.courtyard(nodes, frame, number)
         drilled = any(pad.kind == "thru" for pad in out.pads)
@@ -275,7 +276,7 @@ class Shelf:
             parent = self.find(key[:2], "devicesets", "deviceset", deviceset)
             node = next((one for one in parent.inside("devices", "device") if one.get("name") == device), None) if parent is not None else None
             if node is None:
-                raise EagleFileError('The device "%s%s" of the library "%s" is not in the file.' % (deviceset, device, library))
+                raise EagleFileError(tr('The device "{deviceset}{device}" of the library "{library}" is not in the file.', deviceset=deviceset, device=device, library=library))
             self.symbols[key] = Device(self, key, parent, node)
         return self.symbols[key]
 
@@ -422,7 +423,7 @@ def read_library(root, stem, report):
     """The Library of a .lbr file's root."""
     node = next(iter(root.inside("drawing", "library")), None)
     if node is None:
-        raise EagleFileError("This EAGLE file holds no library.")
+        raise EagleFileError(tr("This EAGLE file holds no library."))
     if not node.get("name"):
         node.attributes["name"] = stem
     layers = draw.Layers(range(1, 17), root.inside("drawing", "layers", "layer"))
@@ -455,40 +456,61 @@ def read_library(root, stem, report):
     report.counts.update(symbols=len(out.symbols), footprints=len(out.footprints), parts=len(out.parts))
     report.notes += broken
     if any(not pad.nm("diameter", 0) for one in node.inside("packages", "package") for pad in one.all("pad")):
-        report.say("Pads without a size of their own got the ring of copper that EAGLE's usual design rules give them.")
+        report.say(tr("Pads without a size of their own got the ring of copper that EAGLE's usual design rules give them."))
     say_counts(shelf.counts, report)
     if not out.license:
-        report.say("The library says nothing of its license.")
+        report.say(tr("The library says nothing of its license."))
     return out
 
 
-_LOST = "%s could not be shown."
-_COUNTED = {
-    "dimensions": ("%s became lines and texts: they no longer measure.", "dimension"),
-    "milling": ("%s on EAGLE's layer Milling: a layer of its own here. If that is a cut-out or a slot, draw it again as part of the outline.", "line"),
+_COUNTED = {  # what is counted: what n of it are told with
+    "dimensions": lambda n: trn(
+        "{n} dimension became lines and texts: they no longer measure.",
+        "{n} dimensions became lines and texts: they no longer measure.", n),
+    "milling": lambda n: trn(
+        "{n} line on EAGLE's layer Milling: a layer of its own here. If that is a cut-out or a slot, draw it again as part of the outline.",
+        "{n} lines on EAGLE's layer Milling: a layer of its own here. If that is a cut-out or a slot, draw it again as part of the outline.", n),
     "keep-out areas": None,
-    "open keepout": ("In %s the keepout lines do not close: they are drawn on a layer of their own instead of being the courtyard.", "package"),
-    "nc pins": ('%s of the kind "not connected" though a net joins them: passive now.', "pin is", "pins are"),
-    "pours on no copper layer": (_LOST, "pour on no copper layer", "pours on no copper layer"),
-    "pours without an area": (_LOST, "pour without an area", "pours without an area"),
-    "signal lines on no copper layer": (_LOST, "signal line on no copper layer", "signal lines on no copper layer"),
-    "edges twice": ("%s of the board's edge drawn twice in the same place: kept once.", "line is", "lines are"),
-    "thin pads": ("%s thinner than the line of the pour round it: joined to it whole, without spokes.", "pad is", "pads are"),
-    "tracks without a width": (_LOST, "track without a width", "tracks without a width"),
+    "open keepout": lambda n: trn(
+        "In {n} package the keepout lines do not close: they are drawn on a layer of their own instead of being the courtyard.",
+        "In {n} packages the keepout lines do not close: they are drawn on a layer of their own instead of being the courtyard.", n),
+    "nc pins": lambda n: trn(
+        "{n} pin is of the kind \"not connected\" though a net joins them: passive now.",
+        "{n} pins are of the kind \"not connected\" though a net joins them: passive now.", n),
+    "pours on no copper layer": lambda n: trn(
+        "{n} pour on no copper layer could not be shown.",
+        "{n} pours on no copper layer could not be shown.", n),
+    "pours without an area": lambda n: trn(
+        "{n} pour without an area could not be shown.",
+        "{n} pours without an area could not be shown.", n),
+    "signal lines on no copper layer": lambda n: trn(
+        "{n} signal line on no copper layer could not be shown.",
+        "{n} signal lines on no copper layer could not be shown.", n),
+    "edges twice": lambda n: trn(
+        "{n} line of the board's edge is drawn twice in the same place: kept once.",
+        "{n} lines of the board's edge are drawn twice in the same place: kept once.", n),
+    "thin pads": lambda n: trn(
+        "{n} pad is thinner than the line of the pour round it: joined to it whole, without spokes.",
+        "{n} pads are thinner than the line of the pour round it: joined to it whole, without spokes.", n),
+    "tracks without a width": lambda n: trn(
+        "{n} track without a width could not be shown.",
+        "{n} tracks without a width could not be shown.", n),
 }  # fmt: skip
 
 
 def say_counts(counts, report):
     for what, count in counts.items():
-        words = _COUNTED.get(what, (_LOST, "thing (%s)" % what, "things (%s)" % what))
+        words = _COUNTED.get(what, lambda n, what=what: trn("{n} thing ({element}) could not be shown.", "{n} things ({element}) could not be shown.", n, element=what))
         if words and count:
-            report.say(words[0] % number_of(count, *words[1:]))
+            report.say(words(count))
 
 
 def variants_said(names, current):
-    return "The assembly variants (%s) are not kept apart: the parts are fitted as in %s." % (some(names), '"%s"' % current if current else "the default one")
+    if current:
+        return tr('The assembly variants ({names}) are not kept apart: the parts are fitted as in "{variant}".', names=some(names), variant=current)
+    return tr("The assembly variants ({names}) are not kept apart: the parts are fitted as in the default one.", names=some(names))
 
 
 def missing_footprints(names, report):
     if names:
-        report.say("Packages that the file does not have: %s." % some(sorted(names)))
+        report.say(tr("Packages that the file does not have: {packages}.", packages=some(sorted(names))))

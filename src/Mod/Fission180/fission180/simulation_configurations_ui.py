@@ -19,6 +19,7 @@ from . import simulation_core
 from .compat import QtCore, QtGui, QtWidgets
 from .number_box import NumberBox
 from .simulation_dialogs import ERROR_STYLE, NOTE_STYLE, FocusBack, tick_style
+from .i18n import tjoin, tr, trn
 
 TURN_MS = 40  # between two turns of the solve
 ROW = QtCore.Qt.UserRole
@@ -34,14 +35,14 @@ class SolveConfigurationsDialog(FocusBack, QtWidgets.QDialog):
         self.run = None  # the simulation_configurations.Run at work
         self.table_rows = []
         self.setObjectName("Fission180SimConfigurations")
-        self.setWindowTitle("Solve Configurations: %s" % study.Label)
+        self.setWindowTitle(tr("Solve Configurations: {study}", study=study.Label))
         self.setWindowIcon(ui_icon("sim_solve_configurations"))
         self.setModal(True)
         self.resize(900, 480)
         layout = QtWidgets.QVBoxLayout(self)
         head = QtWidgets.QLabel(
-            "Solves this %s study for every ticked configuration, one after the other, and "
-            "compares them. The design stays as it is." % TITLES[self.kind]
+            tr("Solves this {study_type} study for every ticked configuration, one after the other, and "
+            "compares them. The design stays as it is.", study_type=TITLES[self.kind])
         )
         head.setWordWrap(True)
         head.setStyleSheet(NOTE_STYLE)
@@ -99,7 +100,7 @@ class SolveConfigurationsDialog(FocusBack, QtWidgets.QDialog):
             now = sizes.target_shown(self.study, start)[0]
         self.box.setValue(now)
         self.box.setEnabled(self.asks.isChecked())
-        self.box.setToolTip("What each configuration is compared with")
+        self.box.setToolTip(tr("What each configuration is compared with"))
         self.asks.toggled.connect(self._target)
         self.box.editingFinished.connect(self._target)
         self.box.valueChanged.connect(self._stepped)
@@ -110,21 +111,21 @@ class SolveConfigurationsDialog(FocusBack, QtWidgets.QDialog):
 
     def _buttons(self):
         row = QtWidgets.QHBoxLayout()
-        self.export = QtWidgets.QPushButton("Export CSV...")
+        self.export = QtWidgets.QPushButton(tr("Export CSV..."))
         self.export.setObjectName("Fission180SimConfigurationsExport")
-        self.export.setToolTip("Write the table to a file that Excel opens")
+        self.export.setToolTip(tr("Write the table to a file that Excel opens"))
         self.export.clicked.connect(self.ask_export)
-        self.show_one = QtWidgets.QPushButton("Show")
+        self.show_one = QtWidgets.QPushButton(tr("Show"))
         self.show_one.setObjectName("Fission180SimConfigurationsShow")
         self.show_one.setToolTip(
-            "Make the selected configuration the active one and solve it, to see its coloured "
-            "results on the model"
+            tr("Make the selected configuration the active one and solve it, to see its coloured "
+            "results on the model")
         )
         self.show_one.clicked.connect(self._show)
-        self.go = QtWidgets.QPushButton("Solve")
+        self.go = QtWidgets.QPushButton(tr("Solve"))
         self.go.setObjectName("Fission180SimConfigurationsGo")
         self.go.clicked.connect(self.solve)
-        self.close_button = QtWidgets.QPushButton("Close")
+        self.close_button = QtWidgets.QPushButton(tr("Close"))
         self.close_button.setObjectName("Fission180SimConfigurationsClose")
         self.close_button.clicked.connect(self.reject)
         for button in (self.export, self.show_one, self.go, self.close_button):
@@ -145,7 +146,7 @@ class SolveConfigurationsDialog(FocusBack, QtWidgets.QDialog):
         units, number = sizes.unit_words(self.doc), sizes.shown(self.doc, unit=False)
         worst = core.worst(self.kind, rows)
         main = core.judged_by(self.kind, rows)
-        head = core.headers(self.kind, units) + ["Result"]
+        head = core.headers(self.kind, units) + [tr("Result")]
         self.table.blockSignals(True)
         try:
             self.table.setColumnCount(len(head))
@@ -156,7 +157,7 @@ class SolveConfigurationsDialog(FocusBack, QtWidgets.QDialog):
                 said = core.verdict(self.kind, row, asked, worst[None])
                 last = core.status(row, said)
                 if row.get("state") and row["fresh"] is None and self._checking():
-                    last = "Looking whether it is still so..."
+                    last = tr("Looking whether it is still so...")
                 for c, text in enumerate(texts + [last]):
                     item = QtWidgets.QTableWidgetItem(text)
                     if 0 < c < len(texts):
@@ -174,7 +175,7 @@ class SolveConfigurationsDialog(FocusBack, QtWidgets.QDialog):
                     font = name.font()
                     font.setBold(True)
                     name.setFont(font)
-                    name.setToolTip("The active configuration")
+                    name.setToolTip(tr("The active configuration"))
                 self._colour(r, row, asked, main)
                 if row["id"] == chosen:
                     self.table.selectRow(r)
@@ -182,7 +183,7 @@ class SolveConfigurationsDialog(FocusBack, QtWidgets.QDialog):
             self.table.blockSignals(False)
         self._widths()
         said = sizes.answer(self.study, rows, asked)
-        self.answer.setText("\n".join(said))
+        self.answer.setText(tjoin("\n", said))
         self._state()
 
     def _widths(self):
@@ -228,10 +229,10 @@ class SolveConfigurationsDialog(FocusBack, QtWidgets.QDialog):
     def _state(self):
         """What can be clicked now."""
         count, busy = len(self.ticked()), self._solving()
-        self.go.setText("Solve %d Configuration%s" % (count, "" if count == 1 else "s") if count else "Solve")
+        self.go.setText(trn("Solve {n} Configuration", "Solve {n} Configurations", count) if count else tr("Solve"))
         self.go.setEnabled(count > 0 and not busy)
-        self.go.setToolTip("" if count else "Tick a configuration first")
-        self.close_button.setText("Cancel" if busy else "Close")
+        self.go.setToolTip("" if count else tr("Tick a configuration first"))
+        self.close_button.setText(tr("Cancel") if busy else tr("Close"))
         self.show_one.setEnabled(not busy and self.selected() is not None)
         self.export.setEnabled(not busy and any(r.get("state") for r in self.table_rows))
         self.table.setEnabled(not busy)
@@ -265,7 +266,7 @@ class SolveConfigurationsDialog(FocusBack, QtWidgets.QDialog):
                 return
             self._stop()
             self.run = sizes.Run(self.study, chosen)
-            self.say("Making a copy of the design...")
+            self.say(tr("Making a copy of the design..."))
             self._state()
             self.timer.start()
         except Exception as exc:
@@ -277,7 +278,7 @@ class SolveConfigurationsDialog(FocusBack, QtWidgets.QDialog):
         """Which of the kept results are still true: found out while the window is open."""
         if sizes.unknown(self.study):
             self.run = sizes.Run(self.study, solve=False)
-            self.say("Looking which results are still true...")
+            self.say(tr("Looking which results are still true..."))
             self.fill()
             self.timer.start()
 
@@ -296,7 +297,7 @@ class SolveConfigurationsDialog(FocusBack, QtWidgets.QDialog):
                 return
             if run.solve:
                 self.bar.setValue(int(1000 * run.progress))
-                self.say("%s (%d of %d)" % (run.message, max(run.number, 1), run.count))
+                self.say(tr("{doing} ({number} of {count})", doing=run.message, number=max(run.number, 1), count=run.count))
             if run.done != before:
                 self.fill()
         except Exception as exc:
@@ -318,7 +319,7 @@ class SolveConfigurationsDialog(FocusBack, QtWidgets.QDialog):
             self.say("")
         elif state == "cancelled":
             done = len(run.solved) + len(run.failed)
-            self.say("Cancelled: %d of %d finished; what they gave is kept." % (done, run.count))
+            self.say(tr("Cancelled: {done} of {count} finished; what they gave is kept.", done=done, count=run.count))
         else:
             self.say("")
 
@@ -335,7 +336,7 @@ class SolveConfigurationsDialog(FocusBack, QtWidgets.QDialog):
         """Cancel while it solves (Esc too): what is done is kept; else the window closes."""
         try:
             if self._solving() and bodies.alive(self.study):
-                self.say("Stopping...")
+                self.say(tr("Stopping..."))
                 self.run.cancel()
                 return
             self._stop()
@@ -360,14 +361,14 @@ class SolveConfigurationsDialog(FocusBack, QtWidgets.QDialog):
                 for ch in "%s - %s.csv" % (self.doc.Label or "Design", self.study.Label)
             )
             start = os.path.join(export_ui._home(self.doc), name)
-            path = export_ui._save_dialog("Export CSV", start, "CSV (*.csv)")
+            path = export_ui._save_dialog(tr("Export CSV"), start, "CSV (*.csv)")
             if not path:
                 return
             if not path.lower().endswith(".csv"):
                 path += ".csv"
             sizes.write_csv(self.study, path, self.table_rows)
             export_ui._remember_folder(path)
-            self.say("Written: %s" % path)
+            self.say(tr("Written: {path}", path=path))
         except Exception as exc:
             self.say(str(exc), error=True)
 
@@ -410,7 +411,7 @@ def open_dialog(study):
         return None
     if simulation_solve_dialog.solving():
         simulation_solve_dialog.show_status()
-        commands.tell("A solve is running: wait for it or cancel it.")
+        commands.tell(tr("A solve is running: wait for it or cancel it."))
         return None
     dialog = SolveConfigurationsDialog(study)
     dialog.show()

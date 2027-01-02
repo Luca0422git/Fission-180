@@ -9,30 +9,31 @@ from . import commands, electronics_board3d_ui, electronics_ui, parameters, task
 from . import electronics_enclosure as case
 from .compat import QtCore, QtWidgets
 from .electronics_board3d import Stopped
+from .i18n import tjoin, tr
 
 ROWS = (
-    ("Wall", "Wall"),
-    ("Clearance", "Board to wall"),
-    ("Radius", "Corner radius"),
-    ("Floor", "Floor"),
-    ("Lid", "Lid"),
-    ("Below", "Room below"),
-    ("Above", "Room above"),
-    ("Split", "Lid begins at"),
-    ("Standoff", "Standoff diameter"),
-    ("Screw", "Screw hole"),
-    ("Opening", "Cut-out gap"),
+    ("Wall", tr("Wall")),
+    ("Clearance", tr("Board to wall")),
+    ("Radius", tr("Corner radius")),
+    ("Floor", tr("Floor", about="of an enclosure: the bottom plate")),
+    ("Lid", tr("Lid", about="of an enclosure")),
+    ("Below", tr("Room below")),
+    ("Above", tr("Room above")),
+    ("Split", tr("Lid begins at")),
+    ("Standoff", tr("Standoff diameter")),
+    ("Screw", tr("Screw hole")),
+    ("Opening", tr("Cut-out gap")),
 )
 WORDS = {name: words for name, words, _value in case.VALUES}
 
 
 class EnclosurePanel(taskui.Panel):
-    title = "Create Enclosure from Board"
+    title = tr("Create Enclosure from Board")
     icon = "elec_enclosure"
     last = None
 
     def __init__(self, doc, obj, part=None):
-        super().__init__(doc, "Edit Enclosure" if part is not None else "Create Enclosure")
+        super().__init__(doc, tr("Edit Enclosure") if part is not None else tr("Create Enclosure"))
         EnclosurePanel.last = self
         self.obj = obj
         self.new = part is None
@@ -52,12 +53,12 @@ class EnclosurePanel(taskui.Panel):
         for name, label in ROWS:
             field = taskui.DistanceField(self._value(name), "mm", lambda _value: self.schedule())
             field.widget.setObjectName("Fission180Case" + name)
-            field.widget.setToolTip("%s (the parameter %s)" % (WORDS[name], self._full(name)))
+            field.widget.setToolTip(tr("{what} (the parameter {name})", what=WORDS[name], name=self._full(name)))
             self.layout.addRow(label, field.widget)
             self.fields[name] = field
         self.holes = QtWidgets.QListWidget()
         self.holes.setObjectName("Fission180CaseOpenings")
-        self.holes.setToolTip("The parts near the board's edge. A checked one gets a cut-out in the wall, which follows it.")
+        self.holes.setToolTip(tr("The parts near the board's edge. A checked one gets a cut-out in the wall, which follows it."))
         chosen = case._load(self.part).get("chosen") or {} if self.part is not None else {}
         for uid, name, wanted in case.openings(obj) if self.part is not None else ():
             row = QtWidgets.QListWidgetItem(name, self.holes)
@@ -66,7 +67,7 @@ class EnclosurePanel(taskui.Panel):
             row.setCheckState(QtCore.Qt.Checked if chosen.get(uid, wanted) else QtCore.Qt.Unchecked)
         self.holes.setMaximumHeight(max(48, min(160, 24 * self.holes.count() + 8)))
         self.holes.itemChanged.connect(lambda _row: self.schedule())
-        self.layout.addRow("Cut-outs", self.holes)
+        self.layout.addRow(tr("Cut-outs", about="openings in the wall of an enclosure"), self.holes)
         self.finish_layout()
         self._say(self.said or self._words())
 
@@ -82,7 +83,7 @@ class EnclosurePanel(taskui.Panel):
         return case.words(self.part)
 
     def _say(self, words):
-        self.message.setText(" ".join(words))
+        self.message.setText(tjoin(" ", words))
 
     def feature(self):
         return None
@@ -111,7 +112,7 @@ class EnclosurePanel(taskui.Panel):
             commands.tell(str(exc))
             return False
         except ValueError as exc:
-            self._say(["⚠ %s" % exc])
+            self._say(["⚠ %s" % str(exc)])
             return False
         self._say(words)
         return True
@@ -136,8 +137,8 @@ def _picked_case(obj):
 
 
 class EnclosureCommand(electronics_ui.Command):
-    label = "Create Enclosure from Board"
-    tip = "A box with a lid around the board: standoffs under its mounting holes, and cut-outs that follow the connectors at its edge"
+    label = tr("Create Enclosure from Board")
+    tip = tr("A box with a lid around the board: standoffs under its mounting holes, and cut-outs that follow the connectors at its edge")
     icon = "elec_enclosure"
 
     def why(self):

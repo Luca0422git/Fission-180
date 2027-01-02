@@ -10,6 +10,7 @@ import threading
 import time
 
 from . import bridge_core, catalog, journal, leash, progress
+# no-tr: begin (an AI reads what follows, always in English)
 
 GRACE = 1.0  # seconds a stopped call has to end by itself (Python loops do) before its program is
 GRACE_READS = 5.0  # the same for a check, which changes nothing: opening big designs again takes longer

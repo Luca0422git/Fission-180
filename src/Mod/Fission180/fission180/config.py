@@ -6,6 +6,8 @@ first one that exists in the running FreeCAD wins, and slots that resolve to
 nothing are skipped and listed in Fission 180 > Diagnostics.
 """
 
+from .i18n import tr
+
 # If drop-down group buttons misbehave on your FreeCAD build, set this to
 # False and every group becomes a flat run of buttons instead.
 USE_DROPDOWNS = True
@@ -17,8 +19,8 @@ USE_RIBBON = True
 # Drop-down groups. Keys are Fission 180 command ids.
 GROUPS = {
     "Fission180_GroupCreate": {
-        "title": "Create",
-        "tip": "Add material: extrude, revolve, loft, sweep",
+        "title": tr("Create", about="title of a group of commands"),
+        "tip": tr("Add material: extrude, revolve, loft, sweep"),
         "commands": [
             "PartDesign_Pad",
             "PartDesign_Revolution",
@@ -28,8 +30,8 @@ GROUPS = {
         ],
     },
     "Fission180_GroupCut": {
-        "title": "Cut",
-        "tip": "Remove material: cut, groove, holes",
+        "title": tr("Cut"),
+        "tip": tr("Remove material: cut, groove, holes"),
         "commands": [
             "PartDesign_Pocket",
             "PartDesign_Hole",
@@ -39,8 +41,8 @@ GROUPS = {
         ],
     },
     "Fission180_GroupModify": {
-        "title": "Modify",
-        "tip": "Fillet, chamfer, draft, shell and patterns",
+        "title": tr("Modify"),
+        "tip": tr("Fillet, chamfer, draft, shell and patterns"),
         "commands": [
             "PartDesign_Fillet",
             "PartDesign_Chamfer",
@@ -53,8 +55,8 @@ GROUPS = {
         ],
     },
     "Fission180_GroupConstruct": {
-        "title": "Construct",
-        "tip": "Reference planes, axes, points and coordinate systems",
+        "title": tr("Construct"),
+        "tip": tr("Reference planes, axes, points and coordinate systems"),
         "commands": [
             "PartDesign_Plane",
             "PartDesign_Line",
@@ -64,8 +66,8 @@ GROUPS = {
         ],
     },
     "Fission180_GroupSketchDraw": {
-        "title": "Sketch Draw",
-        "tip": "Sketch geometry",
+        "title": tr("Sketch Draw"),
+        "tip": tr("Sketch geometry"),
         "commands": [
             "Sketcher_CreateLine",
             "Sketcher_CreatePolyline",
@@ -77,8 +79,8 @@ GROUPS = {
         ],
     },
     "Fission180_GroupSketchModify": {
-        "title": "Sketch Modify",
-        "tip": "Trim, extend, fillet and offset sketch geometry",
+        "title": tr("Sketch Modify"),
+        "tip": tr("Trim, extend, fillet and offset sketch geometry"),
         "commands": [
             "Sketcher_Trimming",
             "Sketcher_Extend",
@@ -95,7 +97,7 @@ GROUPS = {
 # Toolbars, in order. Items are group ids, Fission 180 command ids, or command slots.
 TOOLBARS = [
     (
-        "Fission 180 Design",
+        tr("Fission 180 Design"),
         [
             "Fission180_NewDesign",
             "Fission180_NewSketch",
@@ -107,7 +109,7 @@ TOOLBARS = [
         ],
     ),
     (
-        "Fission 180 Sketch",
+        tr("Fission 180 Sketch"),
         [
             "Fission180_GroupSketchDraw",
             "Fission180_GroupSketchModify",
@@ -117,7 +119,7 @@ TOOLBARS = [
         ],
     ),
     (
-        "Fission 180 View",
+        tr("Fission 180 View"),
         [
             "Std_ViewFitAll",
             "Std_ViewIsometric",

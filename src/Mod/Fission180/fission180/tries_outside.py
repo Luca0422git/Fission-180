@@ -32,6 +32,7 @@ import time
 
 if __package__:
     from . import log, os_files, overlap_pool
+    from .i18n import known_text
 
 LIMIT_S = [60.0]  # of the program's own work for one try: longer, and it does not fit
 RISK_S = [10.0]  # for one call OpenCASCADE may not come back from (vetted; those that do take under a second)
@@ -371,7 +372,7 @@ class Question:
             except Exception as exc:
                 log("tries: what was made there could not be read (%s); it is made here" % exc)
                 return NOT_THERE
-        return Answer(message["fits"], message.get("why", ""), self.spent + message["seconds"], shape)
+        return Answer(message["fits"], known_text(message.get("why", "")), self.spent + message["seconds"], shape)
 
     def _without(self, key):
         """The same question once more, in a new program that does not make the call this one ended on: what it is one

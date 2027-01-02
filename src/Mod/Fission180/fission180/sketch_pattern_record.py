@@ -24,6 +24,7 @@ No Qt here; every function works inside the caller's undo step.
 import json
 
 from . import warn
+from .i18n import tr
 
 PROPERTY = "Fission180SketchPatterns"
 VERSION = 1
@@ -69,7 +70,7 @@ def ref_of(sketch, geo, pos=None, ids=None):
     else:
         found = [ident for ident, index in _external_ids(sketch) if index == geo]
         if not found:
-            raise ValueError("projected curve %d not found" % geo)
+            raise ValueError(tr("projected curve {number} not found", number=geo))
         out["ext"] = found[0]
     if pos is not None:
         out["pos"] = int(pos)

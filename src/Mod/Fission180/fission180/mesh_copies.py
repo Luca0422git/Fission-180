@@ -11,6 +11,7 @@ window's watch (instances._Watch) call it."""
 import FreeCAD as App
 
 from . import bodies, components, log, warn
+from .i18n import tr
 
 COPY = "MeshInstanceCopy"
 OBJECT = "Mesh::FeaturePython"
@@ -106,12 +107,14 @@ class MeshCopy:
             if name not in obj.PropertiesList:
                 obj.addProperty(kind, name, "Instance", doc)
 
+        # no-tr: begin (written into the design)
         add("App::PropertyLinkGlobal", "Source", "The mesh body this repeats")
         add("App::PropertyLinkGlobal", "Root", "The component the body belongs to")
         add("App::PropertyLinkGlobal", "Pattern", "The pattern that places this copy")
         add("App::PropertyInteger", "Index", "Which copy of the pattern")
         add("App::PropertyIntegerList", "FaceGroups", "The face group of each triangle")
         add("App::PropertyColorList", "FaceColors", "The colour of each triangle's group")
+        # no-tr: end
         bodies.add_prop(obj, "App::PropertyString", "Fission180Role", "Base")
         obj.Fission180Role = COPY  # a helper: the timeline does not list it
         bodies.mark(obj, COPY)
@@ -245,13 +248,14 @@ def _add(part, body, source):
     return copy
 
 
-TOLD = "%s is in a linked copy: this is done on the original, %s, and every copy gets it."
-
-
 def to_original(obj):
     """The original of a pick on a linked copy's mesh body, and what to tell about it ("": it is one)."""
     first = original(obj)
     if first is obj:
         return obj, ""
     part = components.container_of(first)
-    return first, TOLD % (obj.Label, part.Label if part is not None else first.Label)
+    return first, tr(
+        "{body} is in a linked copy: this is done on the original, {original}, and every copy gets it.",
+        body=obj.Label,
+        original=part.Label if part is not None else first.Label,
+    )

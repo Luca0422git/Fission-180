@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from . import bom, connect, drc, drill, erc, geom, gerber, items, makeable, netlist, positions, pour, sync
 from . import together as together_
 from .model import field_value
+from ..i18n import known_text, tfmt, tjoin, tr, trn
 
 
 @dataclass
@@ -32,10 +33,10 @@ class House:
 
 
 HOUSES = {
-    "": House("Any board house"),
+    "": House(tr("Any board house")),
     "jlcpcb": House("JLCPCB", "jlcpcb", "jlcpcb"),
     "pcbway": House("PCBWay", "pcbway", "pcbway"),
-    "seeed": House("Seeed Fusion", "seeed", "seeed"),
+    "seeed": House("Seeed Fusion", "seeed", "seeed"),  # no-tr
 }
 
 
@@ -71,7 +72,8 @@ class Report:
     upload: list = field(default_factory=list)  # the names that go into the zip
 
     def text(self):
-        """The whole report for reading."""
+        """The whole report as one plain English text."""
+        # no-tr: begin
         out = []
         if self.problems:
             out += ["This board is not ready to be made:"] + ["  - " + one for one in self.problems] + [""]
@@ -80,7 +82,15 @@ class Report:
         out += ["The board:"] + ["  %s: %s" % one for one in self.summary]
         if self.files:
             out += ["", "Files:"] + ["  " + one for one in self.files]
+        # no-tr: end
         return "\n".join(out) + "\n"
+
+
+def _some(names, most):
+    """The first ones, and how many more there are."""
+    if len(names) <= most:
+        return ", ".join(names)
+    return tr("{names} and {count} more", names=", ".join(names[:most]), count="%d" % (len(names) - most))
 
 
 def filled(design, report, fill=True):
@@ -93,14 +103,13 @@ def filled(design, report, fill=True):
         design = design.copy()
         told = pour.fill(design)
         report.notes.append(
-            "The copper areas were filled anew for these files. Fill them in the design too, to see the same there."
+            tr("The copper areas were filled anew for these files. Fill them in the design too, to see the same there.")
         )
         report.notes += told.notes
         return design
     if empty:
         report.problems.append(
-            "%d copper area%s not filled: %s copper is missing in the files."
-            % (len(empty), " is" if len(empty) == 1 else "s are", "its" if len(empty) == 1 else "their")
+            trn("{n} copper area is not filled: its copper is missing in the files.", "{n} copper areas are not filled: their copper is missing in the files.", len(empty))
         )
     return design
 
@@ -117,20 +126,20 @@ def look_over(design, report, state=None, seconds=0, progress=None, cancel=None)
 
     size = gerber.board_size(design)
     if not size[0] or not size[1]:
-        report.problems.append("The board has no outline: draw it with PLACE > Board Shape, or take it from a sketch.")
+        report.problems.append(tr("The board has no outline: draw it with PLACE > Board Shape, or take it from a sketch."))
     else:
         polygons, wrong = items.outline(board)
-        report.problems += ["The outline: %s" % one.text for one in wrong]
+        report.problems += [tr("The outline: {problem}", problem=one.text) for one in wrong]
         report.problems += makeable.problems(design, polygons if not wrong else [])
         if len(polygons) > 1:
             report.notes.append(_pieces(polygons))
     if not board.footprints and not board.tracks:
-        report.notes.append("There are no parts and no tracks on the board.")
+        report.notes.append(tr("There are no parts and no tracks on the board."))
     wires = connect.Connections(board, state)
     count = report.open_connections = wires.open_count
     if count:
         report.problems.append(
-            "%d connection%s still open: the airwires show where." % (count, " is" if count == 1 else "s are")
+            trn("{n} connection is still open: the airwires show where.", "{n} connections are still open: the airwires show where.", count)
         )
     checked = drc.check(design, progress=progress, cancel=stop, wires=wires)
     # (a short is one, whatever a project's own settings call it)
@@ -138,16 +147,17 @@ def look_over(design, report, state=None, seconds=0, progress=None, cancel=None)
     if checked.stopped:
         report.check_stopped = True
         report.notes.append(
-            "The rule check was stopped before its end, so there may be more errors than these files tell of: run DRC first."
+            tr("The rule check was stopped before its end, so there may be more errors than these files tell of: run DRC first.")
         )
     if found:
         report.rule_errors = len(found)
-        report.problems.append("The rule check finds %s" % _errors(found))
+        report.problems.append(_errors(found, lambda n, worst: trn(
+            "The rule check finds an error: {error}", "The rule check finds {n} errors, the worst one: {error}", n, error=worst)))
     _against_schematic(design, report)
     _not_counted(design, report, checked, found)
     if any(via.kind != "through" for via in design.board.vias):
-        report.notes.append("Some vias do not go through the whole board (blind, buried or micro vias): many makers do not make them, or for much more "
-                            "money. Ask yours first.")
+        report.notes.append(tr("Some vias do not go through the whole board (blind, buried or micro vias): many makers do not make them, or for much more "
+                            "money. Ask yours first."))
 
 
 def _pieces(polygons):
@@ -156,9 +166,10 @@ def _pieces(polygons):
         xs, ys = [x for x, _y in polygon[0]], [y for _x, y in polygon[0]]
         sizes.append(((max(xs) - min(xs)) / 1e6, (max(ys) - min(ys)) / 1e6))
     sizes.sort(key=lambda one: -one[0] * one[1])
-    shown = ", ".join("%.4g x %.4g mm" % one for one in sizes[:4]) + (" and %d more" % (len(sizes) - 4) if len(sizes) > 4 else "")
-    return ("There are %d separate outlines (%s). A factory asks whether they are different boards, for which most want more money, and how to part them: "
-            "say it in the order, or delete what does not belong here." % (len(sizes), shown))
+    return (trn("There is {n} separate outline ({sizes}). A factory asks whether it is a different board, for which most want more money, and how to part them: "
+            "say it in the order, or delete what does not belong here.",
+            "There are {n} separate outlines ({sizes}). A factory asks whether they are different boards, for which most want more money, and how to part them: "
+            "say it in the order, or delete what does not belong here.", len(sizes), sizes=_some(["%.4g x %.4g mm" % one for one in sizes], 4)))
 
 
 _TOLD = {"unconnected_items", "invalid_outline"}  # said in words of their own
@@ -176,14 +187,23 @@ def _worst_first(found):
     return sorted(found, key=lambda one: (order.get(one.rule, len(order) + ("silk" in one.rule or "text" in one.rule)),))
 
 
-def _errors(found):
-    """"an error: ..." / "7 errors, the worst one: ... (3 clearance, 4 courtyards overlap)"."""
+def _rule_name(rule):
+    return erc.RULE_NAMES.get(rule) or known_text(rule.replace("_", " "))
+
+
+def _rule_names(rules, most):
+    return tjoin(", ", [_rule_name(one) for one in rules[:most]]) + ("..." if len(rules) > most else "")
+
+
+def _errors(found, words):
+    """What words(how many, the worst one's text) says, and for several how many of each kind: "Of these: 3 clearance, 4 courtyards overlap."."""
     found = _worst_first(found)
-    if len(found) == 1:
-        return "an error: %s" % found[0].text
-    kinds = Counter(one.rule.replace("_", " ") for one in found).most_common()
-    many = " Of these: %s%s." % (", ".join("%d %s" % (count, kind) for kind, count in kinds[:5]), "..." if len(kinds) > 5 else "") if len(kinds) > 1 else ""
-    return "%d errors, the worst one: %s%s" % (len(found), found[0].text, many)
+    said = words(len(found), found[0].text)
+    kinds = Counter(one.rule for one in found).most_common()
+    if len(kinds) < 2:
+        return said
+    counted = tjoin(", ", [tfmt("{count} {kind}", count=count, kind=_rule_name(rule)) for rule, count in kinds[:5]])
+    return tjoin(" ", [said, tr("Of these: {kinds}.", kinds=counted + ("..." if len(kinds) > 5 else ""))])
 
 
 def _against_schematic(design, report):
@@ -195,24 +215,26 @@ def _against_schematic(design, report):
     report.differences = len(differ)
     report.problems += differ[:3]
     if len(differ) > 3:
-        report.problems.append("%d more places where the board does not do what the schematic says." % (len(differ) - 3))
+        report.problems.append(trn("{n} more place where the board does not do what the schematic says.",
+                                   "{n} more places where the board does not do what the schematic says.", len(differ) - 3))
     unfed = _unfed(nets)
     # (one chip's own regulator may have a named net with a capacitor alone: such a name is of one sheet, "/...")
     for where, names in ((report.problems, [n for n in unfed if n[0] != "/"]), (report.notes, [n for n in unfed if n[0] == "/"])):
         if names:
-            shown = ", ".join(name.rsplit("/", 1)[-1] for name in names[:4]) + (" and %d more" % (len(names) - 4) if len(names) > 4 else "")
-            where.append("Nothing feeds %s: only chips and capacitors are there. Has the supply another name?" % shown)
+            nets_ = _some([name.rsplit("/", 1)[-1] for name in names], 4)
+            where.append(tr("Nothing feeds {nets}: only chips and capacitors are there. Has the supply another name?", nets=nets_))
     # (a net that comes in by a connector has no power output either: _unfed() tells those apart)
     checked = erc.check(design, nets)
     wrong = [one for one in checked if one.severity == "error" and one.rule != "power_pin_not_driven"]
-    report.problems += [one.text + " Without them it gets no supply." for one in checked if one.rule == "missing_power_pin"][:3]
+    report.problems += [tjoin(" ", [one.text, tr("Without them it gets no supply.")]) for one in checked if one.rule == "missing_power_pin"][:3]
     report.notes += makeable.other_packages(nets)[:3]
     names = [one for one in checked if one.rule in ("isolated_pin_label", "similar_labels", "similar_power", "similar_label_and_power")]
     if names:
-        report.notes.append("A net's name may be mistyped: %s%s" % (names[0].text, " And %d more like it." % (len(names) - 1) if len(names) > 1 else ""))
+        report.notes.append(tjoin(" ", [tr("A net's name may be mistyped: {problem}", problem=names[0].text)] + ([tr("And {count} more like it.", count="%d" % (len(names) - 1))] if len(names) > 1 else [])))
     report.schematic_errors = len(wrong) + len(unfed)
     if wrong:
-        report.notes.append("The check of the schematic (ERC) finds %s" % _errors(wrong))
+        report.notes.append(_errors(wrong, lambda n, worst: trn(
+            "The check of the schematic (ERC) finds an error: {error}", "The check of the schematic (ERC) finds {n} errors, the worst one: {error}", n, error=worst)))
 
 
 def _unfed(nets):
@@ -229,32 +251,33 @@ def _unfed(nets):
 
 def _not_counted(design, report, checked, found):
     """What the rule check knows and is not among the problems: it is said, or nobody would look."""
-    rules, words = design.rules, lambda names: ", ".join(name.replace("_", " ") for name in names)
+    rules = design.rules
     extra = [one for one in checked if one.rule in ("extra_footprint", "duplicate_footprints")]
     if extra:
-        report.notes.append("%s%s" % (extra[0].text, " And %d more of these." % (len(extra) - 1) if len(extra) > 1 else ""))
+        report.notes.append(tjoin(" ", [extra[0].text] + ([tr("And {count} more of these.", count="%d" % (len(extra) - 1))] if len(extra) > 1 else [])))
     values = [one for one in checked if one.rule == "footprint_symbol_mismatch" and ("the value is" in one.text or "fitted" in one.text)]
     if values:
         report.notes.append(
-            "%s on the board than in the schematic (the parts list goes by the schematic, the places by the board): %s"
-            % ("A part is another" if len(values) == 1 else "%d parts are others" % len(values), values[0].text)
+            trn("A part is another on the board than in the schematic (the parts list goes by the schematic, the places by the board): {difference}",
+                "{n} parts are others on the board than in the schematic (the parts list goes by the schematic, the places by the board): {difference}",
+                len(values), difference=values[0].text)
         )
     rest = [one for one in checked if one.rule not in _TOLD and one.rule not in drc.PARITY_RULES and one not in found]
     if rest:
         kinds = list(dict.fromkeys(one.rule for one in _worst_first(rest)))
         report.notes.append(
-            "The rule check also has %d warning%s (%s%s): RULES > DRC in the 2D PCB shows them."
-            % (len(rest), "" if len(rest) == 1 else "s", words(kinds[:4]), "..." if len(kinds) > 4 else "")
+            trn("The rule check also has {n} warning ({kinds}): RULES > DRC in the 2D PCB shows them.",
+                "The rule check also has {n} warnings ({kinds}): RULES > DRC in the 2D PCB shows them.", len(rest), kinds=_rule_names(kinds, 4))
         )
     taken = [one for one in checked.accepted if one.severity == "error" and one.rule not in _TOLD]
     if taken:
         report.notes.append(
-            "Not counted, because somebody accepted %s before: %s%s"
-            % ("it" if len(taken) == 1 else "them", taken[0].text, " And %d more." % (len(taken) - 1) if len(taken) > 1 else "")
+            tjoin(" ", [trn("Not counted, because somebody accepted it before: {problem}", "Not counted, because somebody accepted them before: {problem}",
+                            len(taken), problem=taken[0].text)] + ([tr("And {count} more.", count="%d" % (len(taken) - 1))] if len(taken) > 1 else []))
         )
     off = [rule for rule, level in drc.SEVERITIES.items() if level == "error" and rules.severities.get(rule) == "ignore" and rule not in _TOLD]
     if off:
-        report.notes.append("Switched off in this design's rules, so not looked for: %s." % words(off))
+        report.notes.append(tr("Switched off in this design's rules, so not looked for: {rules}.", rules=_rule_names(off, len(off))))
 
 
 def summary(design, state=None):
@@ -263,48 +286,49 @@ def summary(design, state=None):
     mm = lambda value: ("%.3f" % (value / 1e6)).rstrip("0").rstrip(".") + " mm"  # noqa: E731
     width, height = gerber.board_size(design)
     out = [
-        ("Size", "%s x %s" % (mm(width), mm(height)) if width and height else "no outline"),
-        ("Copper layers", str(len(board.copper))),
-        ("Thickness", mm(board.thickness)),
+        (tr("Size"), "%s x %s" % (mm(width), mm(height)) if width and height else tr("no outline")),
+        (tr("Copper layers"), str(len(board.copper))),
+        (tr("Thickness"), mm(board.thickness)),
     ]
     if board.finish and board.finish != "None":
-        out.append(("Surface", board.finish))
-    for title, kind in (("Solder mask", "mask"), ("Silkscreen", "silk")):
+        out.append((tr("Surface", about="what covers a board's copper"), known_text(board.finish)))
+    for title, kind in ((tr("Solder mask"), "mask"), (tr("Silkscreen"), "silk")):
         colours = []
         for one in board.stack:
             if kind in one.kind.lower() and one.color and one.color not in colours:
                 colours.append(one.color)
         if colours:
-            out.append((title, " / ".join(colours)))
+            out.append((title, tjoin(" / ", [known_text(one) for one in colours])))
     outer = [one.thickness for one in board.stack if one.kind == "copper"]
     if outer:
-        out.append(("Copper", "%s um" % " / ".join("%g" % (t / 1000) for t in sorted(set(outer)))))
+        out.append((tr("Copper"), "%s um" % " / ".join("%g" % (t / 1000) for t in sorted(set(outer)))))
     tracks = [one.width for one in board.tracks]
     if tracks:
-        out.append(("Narrowest track", mm(min(tracks))))
+        out.append((tr("Narrowest track"), mm(min(tracks))))
     gap = smallest_gap(design, state)
     if gap is not None:
-        out.append(("Smallest gap", mm(gap[0])))
+        out.append((tr("Smallest gap"), mm(gap[0])))
     found = drill.holes(board)
     if found:
-        out.append(("Smallest drill", mm(min(one.size for one in found))))
+        out.append((tr("Smallest drill"), mm(min(one.size for one in found))))
     ring = [(via.size - via.drill) // 2 for via in board.vias if via.drill]
     if ring:
-        out.append(("Narrowest ring of a via", mm(min(ring))))
+        out.append((tr("Narrowest ring of a via"), mm(min(ring))))
     plated = sum(1 for one in found if one.plated)
     slots = sum(1 for one in found if one.slot)
-    text = "%d (%d plated, %d not plated%s)" % (
-        len(found), plated, len(found) - plated, ", %d of them slots" % slots if slots else "",
-    )  # fmt: skip
-    out.append(("Holes", text))
+    if slots:
+        text = tr("{count} ({plated} plated, {bare} not plated, {slots} of them slots)", count=len(found), plated=plated, bare=len(found) - plated, slots=slots)
+    else:
+        text = tr("{count} ({plated} plated, {bare} not plated)", count=len(found), plated=plated, bare=len(found) - plated)
+    out.append((tr("Holes"), text))
     pairs = sorted({one.layers for one in found if one.layers != (1, len(board.copper))})
     if pairs:
-        out.append(("Blind and buried vias", ", ".join("L%d-L%d" % pair for pair in pairs)))
-    sides = [
-        (name, sum(1 for one in board.footprints if one.side == side and one.in_positions and one.fitted and not bom.marked_unfitted(one)))
-        for name, side in (("front", "front"), ("back", "back"))
-    ]
-    out.append(("Parts to place", ", ".join("%d on the %s" % (count, name) for name, count in sides)))
+        out.append((tr("Blind and buried vias"), ", ".join("L%d-L%d" % pair for pair in pairs)))
+    front, back = (
+        sum(1 for one in board.footprints if one.side == side and one.in_positions and one.fitted and not bom.marked_unfitted(one))
+        for side in ("front", "back")
+    )
+    out.append((tr("Parts to place"), tr("{front} on the front, {back} on the back", front=front, back=back)))
     return out
 
 
@@ -342,7 +366,7 @@ def make_all(design, options=None, progress=None, cancel=None):
     rule check's, the only part that can take long."""
     options = options or Options()
     if options.house not in HOUSES:
-        raise ValueError("no such board house: %s (there are: %s)" % (options.house, ", ".join(k for k in HOUSES if k)))
+        raise ValueError(tr("no such board house: {house} (there are: {houses})", house=options.house, houses=", ".join(k for k in HOUSES if k)))
     house = HOUSES[options.house]
     report = Report()
     design = filled(design, report, options.fill)
@@ -368,14 +392,16 @@ def make_all(design, options=None, progress=None, cancel=None):
         opts = options.bom or bom.Options(preset=house.bom)
         ending = "csv" if opts.format == "csv" else "txt"
         made["%s-bom.%s" % (gerber.safe_name(name), ending)] = bom.text(design, opts)
-        _tell_preset(report, bom.PRESETS[opts.preset], "BOM")
+        _tell_preset(report, bom.PRESETS[opts.preset], lambda house: tr(
+            "The BOM's column names for {house} are our best guess: compare them with the sample on its website.", house=house))
     if "positions" in asked:
         opts = options.positions or positions.Options(preset=house.positions)
         made.update(positions.files(design, opts, name))
-        _tell_preset(report, positions.PRESETS[opts.preset], "position file")
+        _tell_preset(report, positions.PRESETS[opts.preset], lambda house: tr(
+            "The position file's column names for {house} are our best guess: compare them with the sample on its website.", house=house))
         if options.house:
-            report.notes.append("If %s solders the parts: their page shows them on the board before you pay. Look there that pin 1 of every chip, diode "
-                                "and LED is at its mark: makers count the turn of a package differently." % house.title)
+            report.notes.append(tr("If {house} solders the parts: their page shows them on the board before you pay. Look there that pin 1 of every chip, diode "
+                                "and LED is at its mark: makers count the turn of a package differently.", house=house.title))
     if options.facts:
         report.summary = summary(design, state)
     report.upload = upload
@@ -392,16 +418,12 @@ def _tell_marked(design, report):
             names.update(own or [field_value(one, "Reference")])
     if names:
         names = sorted(names, key=bom.natural)
-        shown = ", ".join(names[:8]) + (" and %d more" % (len(names) - 8) if len(names) > 8 else "")
-        report.notes.append('Counted as not fitted, because their field "DNP" says so: %s.' % shown)
+        report.notes.append(tr('Counted as not fitted, because their field "DNP" says so: {parts}.', parts=_some(names, 8)))
 
 
-def _tell_preset(report, preset, what):
+def _tell_preset(report, preset, words):
     if not preset.sure:
-        report.notes.append(
-            "The %s's column names for %s are our best guess: compare them with the sample on its website."
-            % (what, preset.title)
-        )
+        report.notes.append(words(preset.title))
 
 
 def zipped(made, names):
@@ -450,8 +472,7 @@ def save(made, report, folder, name, together=False, upload=True):
         left = _older(folder, base, out)
         if left:
             report.notes.append(
-                "Still in the folder, from an earlier export and not of the board as it is now: %s%s."
-                % (", ".join(left[:6]), " and %d more" % (len(left) - 6) if len(left) > 6 else "")
+                tr("Still in the folder, from an earlier export and not of the board as it is now: {files}.", files=_some(left, 6))
             )
     together_.write({os.path.join(folder, one): content for one, content in out.items()})
     report.files += out

@@ -5,6 +5,9 @@ last value, what repeats, and as many points as its shape needs (never the thous
     analysis = named(deck, "dc +5V 0 12 0.1")          a supply is called by its net
     told = tell(result, curves=["V(OUT)"], points=40)   -> {"at": [first, last], "curves": {...}}"""
 
+# Only the AI's tools read these answers (ai/actions/electronics_actions.py): they stay English.
+# no-tr: begin
+
 import cmath
 import math
 
@@ -170,3 +173,4 @@ def thinned(x, y, most):
         taken.add(where)
         spans += [worst(a, where), worst(where, b)]
     return sorted(taken)
+# no-tr: end

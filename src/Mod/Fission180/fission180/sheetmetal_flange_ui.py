@@ -23,18 +23,24 @@ from . import ui_icon_path, warn
 from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
+from .i18n import known_text, tr, trn
 
 safe = curve_pick.safe("Flange")
 
 MODE_TEXT = {
-    None: "Click a closed sketch profile (base flange), an open sketch line (contour flange) "
-    "or edges of a sheet metal body (edge flange).",
-    "base": "Base flange: a plate of the rule's thickness.",
-    "contour": "Contour flange: the line's sharp corners become bends of the rule's radius.",
-    "edge": "Edge flange: a bend and a wall on each picked edge. The wall goes to the side of the "
-    "sheet you picked the edge on (Flip: the other side).",
+    None: tr("Click a closed sketch profile (base flange), an open sketch line (contour flange) "
+    "or edges of a sheet metal body (edge flange)."),
+    "base": tr("Base flange: a plate of the rule's thickness."),
+    "contour": tr("Contour flange: the line's sharp corners become bends of the rule's radius."),
+    "edge": tr("Edge flange: a bend and a wall on each picked edge. The wall goes to the side of the "
+    "sheet you picked the edge on (Flip: the other side)."),
 }
-OPERATIONS = [("New Body", "new_body"), ("New Component", "new_component"), ("Join", "join")]
+KEEPS_KIND = {
+    "base": tr("⚠ This flange is a base flange: pick closed sketch profiles."),
+    "contour": tr("⚠ This flange is a contour flange: pick an open sketch line."),
+    "edge": tr("⚠ This flange is an edge flange: pick edges of its sheet metal body."),
+}
+OPERATIONS = [(tr("New Body"), "new_body"), (tr("New Component"), "new_component"), (tr("Join"), "join")]
 MIN_DRAG = 0.1  # mm: the smallest height or distance an arrow gives
 
 
@@ -43,12 +49,12 @@ def _pairs(key):
 
 
 class FlangePanel(Panel):
-    title = "Flange"
+    title = tr("Flange")
     icon = "sm_flange"
     last = None
 
     def __init__(self, doc, feature=None):
-        super().__init__(doc, "Flange" if feature is None else "Edit Flange")
+        super().__init__(doc, tr("Flange") if feature is None else tr("Edit Flange"))
         FlangePanel.last = self
         self.escape = preview.EscapeCancels(self)
         self.undo_guard = preview.UndoCancels(self)
@@ -207,71 +213,71 @@ class FlangePanel(Panel):
         self.mode = QtWidgets.QLabel(MODE_TEXT[None])
         self.mode.setWordWrap(True)
         self._row("mode", "", self.mode)
-        self.field = SelectionField(self, "selection", "Select profile or edges")
+        self.field = SelectionField(self, "selection", tr("Select profile or edges"))
         self.field.set_active(True)
-        self._row("selection", "Selection", self.field.widget)
+        self._row("selection", tr("Selection"), self.field.widget)
         self.field.button.setObjectName("Fission180Flange_selection_button")
-        self.rule = self._combo("rule", "Rule", self._rule_pairs(), self.rule_name)
-        self.operation_box = self._combo("operation", "Operation", OPERATIONS, self.operation)
+        self.rule = self._combo("rule", tr("Rule"), self._rule_pairs(), self.rule_name)
+        self.operation_box = self._combo("operation", tr("Operation"), OPERATIONS, self.operation)
         o = self.options
         self.orientation = self._combo(
-            "orientation", "Orientation", _pairs("orientation"), o["orientation"]
+            "orientation", tr("Orientation"), _pairs("orientation"), o["orientation"]
         )
-        self._length("distance", "Distance", o["distance"])
-        self.direction = self._combo("direction", "Direction", _pairs("direction"), o["direction"])
-        self._length("distance2", "Distance 2", o["distance2"])
-        self.extent = self._combo("extent", "Height Extent", _pairs("extent"), o["extent"])
-        self._length("height", "Height", o["height"])
-        self.object_field = SelectionField(self, "object", "Select face or plane")
-        self._row("object", "Object", self.object_field.widget)
+        self._length("distance", tr("Distance"), o["distance"])
+        self.direction = self._combo("direction", tr("Direction"), _pairs("direction"), o["direction"])
+        self._length("distance2", tr("Distance 2"), o["distance2"])
+        self.extent = self._combo("extent", tr("Height Extent"), _pairs("extent"), o["extent"])
+        self._length("height", tr("Height"), o["height"])
+        self.object_field = SelectionField(self, "object", tr("Select face or plane"))
+        self._row("object", tr("Object"), self.object_field.widget)
         self.object_field.button.setObjectName("Fission180Flange_object_button")
-        self._length("target_offset", "Offset", o["target_offset"])
-        self.datum = self._combo("datum", "Height Datum", _pairs("datum"), o["datum"])
-        self.position = self._combo("position", "Bend Position", _pairs("position"), o["position"])
-        self._length("angle", "Angle", o["angle"], unit="deg")
-        self.flip = self._check("flip", "Flip", o["flip"])
-        self.width_type = self._combo("width_type", "Width", _pairs("width_type"), o["width_type"])
-        self._length("width", "Width", o["width"])
-        self._length("distance1", "Distance 1", o["distance1"])
-        self._length("width2", "Distance 2", o["width2"])
+        self._length("target_offset", tr("Offset"), o["target_offset"])
+        self.datum = self._combo("datum", tr("Height Datum"), _pairs("datum"), o["datum"])
+        self.position = self._combo("position", tr("Bend Position"), _pairs("position"), o["position"])
+        self._length("angle", tr("Angle"), o["angle"], unit="deg")
+        self.flip = self._check("flip", tr("Flip"), o["flip"])
+        self.width_type = self._combo("width_type", tr("Width"), _pairs("width_type"), o["width_type"])
+        self._length("width", tr("Width"), o["width"])
+        self._length("distance1", tr("Distance 1"), o["distance1"])
+        self._length("width2", tr("Distance 2"), o["width2"])
         self.ref_fields = []
         for i in (1, 2):
-            box = SelectionField(self, "ref%d" % i, "Select face or plane")
-            self._row("ref%d" % i, "Offset Object %d" % i, box.widget)
+            box = SelectionField(self, "ref%d" % i, tr("Select face or plane"))
+            self._row("ref%d" % i, tr("Offset Object {number}", number=i), box.widget)
             box.button.setObjectName("Fission180Flange_ref%d_button" % i)
             self.ref_fields.append(box)
         self.ov_radius = self._check(
-            "override_bend_radius", "Bend Radius", o["override_bend_radius"]
+            "override_bend_radius", tr("Bend Radius"), o["override_bend_radius"]
         )
-        self._length("bend_radius", "Radius", o["bend_radius"])
+        self._length("bend_radius", tr("Radius"), o["bend_radius"])
         self.ov_relief = self._check(
-            "override_bend_relief", "Bend Relief", o["override_bend_relief"]
+            "override_bend_relief", tr("Bend Relief"), o["override_bend_relief"]
         )
         self.relief_shape = self._combo(
-            "relief_shape", "Relief Shape", _pairs("relief_shape"), o["relief_shape"]
+            "relief_shape", tr("Relief Shape"), _pairs("relief_shape"), o["relief_shape"]
         )
-        self._length("relief_width", "Relief Width", o["relief_width"])
-        self._length("relief_depth", "Relief Depth", o["relief_depth"])
-        self._length("relief_remnant", "Relief Remnant", o["relief_remnant"])
+        self._length("relief_width", tr("Relief Width"), o["relief_width"])
+        self._length("relief_depth", tr("Relief Depth"), o["relief_depth"])
+        self._length("relief_remnant", tr("Relief Remnant"), o["relief_remnant"])
         self.ov_corner = self._check(
-            "override_corner_relief", "Corner Relief (2 bends)", o["override_corner_relief"]
+            "override_corner_relief", tr("Corner Relief (2 bends)"), o["override_corner_relief"]
         )
         self.corner_shape = self._combo(
-            "corner_shape", "Corner Shape", _pairs("corner_shape"), o["corner_shape"]
+            "corner_shape", tr("Corner Shape"), _pairs("corner_shape"), o["corner_shape"]
         )
         self.corner_placement = self._combo(
-            "corner_placement", "Placement", _pairs("corner_placement"), o["corner_placement"]
+            "corner_placement", tr("Placement"), _pairs("corner_placement"), o["corner_placement"]
         )
-        self._length("corner_size", "Relief Size", o["corner_size"])
+        self._length("corner_size", tr("Relief Size"), o["corner_size"])
         self.ov_corner3 = self._check(
-            "override_corner3_relief", "Corner Relief (3 bends)", o["override_corner3_relief"]
+            "override_corner3_relief", tr("Corner Relief (3 bends)"), o["override_corner3_relief"]
         )
         self.corner3_shape = self._combo(
-            "corner3_shape", "Corner Shape", _pairs("corner3_shape"), o["corner3_shape"]
+            "corner3_shape", tr("Corner Shape"), _pairs("corner3_shape"), o["corner3_shape"]
         )
-        self._length("corner3_radius", "Relief Radius", o["corner3_radius"])
+        self._length("corner3_radius", tr("Relief Radius"), o["corner3_radius"])
         self.f_corner_size.widget.setToolTip(
-            "Measured on the flat pattern; for Round, the relief's diameter (Fission 180's choice)"
+            tr("Measured on the flat pattern; for Round, the relief's diameter (Fission 180's choice)")
         )
         self.finish_layout()
         lines = self.message.fontMetrics().lineSpacing()
@@ -280,11 +286,12 @@ class FlangePanel(Panel):
     def _rule_pairs(self):
         pairs, names = [], set()
         for rule in sheetmetal.design_rules(self.doc):
-            pairs.append((rule["name"], rule["name"]))
+            pairs.append((core.rule_label(rule["name"]), rule["name"]))
             names.add(rule["name"])
         for rule in core.LIBRARY:
             if rule["name"] not in names:
-                pairs.append((rule["name"] + " (Library)", rule["name"]))
+                label = tr("{name} (Library)", name=core.rule_label(rule["name"]))
+                pairs.append((label, rule["name"]))
         return pairs
 
     def _show_options(self):
@@ -374,7 +381,7 @@ class FlangePanel(Panel):
         if not rule:
             return MODE_TEXT[self.kind]
         thick = design_units.length_text(rule["thickness"], self.doc)
-        return "Base flange: a plate, %s thick by the rule." % thick
+        return tr("Base flange: a plate, {thickness} thick by the rule.", thickness=thick)
 
     def _update_visibility(self):
         shown = self._shown_keys()
@@ -383,18 +390,23 @@ class FlangePanel(Panel):
             widget.setVisible(visible)
             if label is not None:
                 label.setVisible(visible)
-        self.mode.setText(
-            "Contour flange on the edge of %s: it runs along the edge (the Width you choose), "
-            "bent out of the sheet."
-            % (self._join_body().Label if self._join_body() is not None else "the body")
-            if self.kind == "contour" and self.attached is not None
-            else self._mode_text()
-        )
+        if self.kind != "contour" or self.attached is None:
+            text = self._mode_text()
+        elif self._join_body() is not None:
+            text = tr("Contour flange on the edge of {body}: it runs along the edge (the Width you choose), "
+                      "bent out of the sheet.", body=self._join_body().Label)
+        else:
+            text = tr("Contour flange on the edge of the body: it runs along the edge (the Width you choose), "
+                      "bent out of the sheet.")
+        self.mode.setText(text)
         offsets = self.options.get("width_type") == "two_offsets"
-        for key, word in (("distance1", 1), ("width2", 2)):
+        for key, offset, distance in (
+            ("distance1", tr("Offset 1"), tr("Distance 1")),
+            ("width2", tr("Offset 2"), tr("Distance 2")),
+        ):
             label = self.rows[key][0]
             if label is not None:
-                label.setText(("Offset %d" if offsets else "Distance %d") % word)
+                label.setText(offset if offsets else distance)
         join = self.operation_box.model().item(2)
         if join is not None:
             join.setEnabled(self.kind == "edge" or self._join_body() is not None)
@@ -526,9 +538,7 @@ class FlangePanel(Panel):
         if self.kind == kind:
             return True
         if self.editing and self.kind is not None:
-            self.message.setText(
-                "⚠ This flange is a %s flange: pick %s." % (self.kind, _what(self.kind))
-            )
+            self.message.setText(KEEPS_KIND[self.kind])
             return False
         self._discard()
         self.refs = []
@@ -566,7 +576,7 @@ class FlangePanel(Panel):
         names, closed = _chain(sketch, sub)
         if closed:
             self.message.setText(
-                "⚠ That line closes a profile: click inside it for a base flange (a plate)."
+                tr("⚠ That line closes a profile: click inside it for a base flange (a plate).")
             )
             return
         if not self._switch("contour"):
@@ -608,8 +618,8 @@ class FlangePanel(Panel):
         body = curves.owner_body(obj)
         if body is None or not sheetmetal.is_sheet_metal_body(body):
             self.message.setText(
-                "⚠ An edge flange goes on a sheet metal body: pick an edge of one, or a sketch "
-                "profile to start one."
+                tr("⚠ An edge flange goes on a sheet metal body: pick an edge of one, or a sketch "
+                "profile to start one.")
             )
             return
         if self._not_before(obj):
@@ -617,16 +627,16 @@ class FlangePanel(Panel):
             mapped = _same_edge(obj, short, base)
             if mapped is None:
                 self.message.setText(
-                    "⚠ That edge belongs to the flange being made: OK this one first, then "
-                    "flange its edges with a new Flange."
+                    tr("⚠ That edge belongs to the flange being made: OK this one first, then "
+                    "flange its edges with a new Flange.")
                     if obj is self.target
-                    else "⚠ That edge is made by a later step: pick an edge of the part as it "
-                    "is before this flange."
+                    else tr("⚠ That edge is made by a later step: pick an edge of the part as it "
+                    "is before this flange.")
                 )
                 return
             obj, short = base, mapped
         if self.refs and self.kind == "edge" and curves.owner_body(self.refs[0][0]) is not body:
-            self.message.setText("⚠ The edges must be on one sheet metal body.")
+            self.message.setText(tr("⚠ The edges must be on one sheet metal body."))
             return
         if not self._switch("edge"):
             return
@@ -669,7 +679,7 @@ class FlangePanel(Panel):
 
     def _object_clicked(self, obj, short):
         if short and not short.startswith("Face"):
-            self.message.setText("⚠ To Object: pick a flat face or a plane.")
+            self.message.setText(tr("⚠ To Object: pick a flat face or a plane."))
             return
         if self._not_before(obj):
             mapped = self._face_before(obj, short)
@@ -684,7 +694,7 @@ class FlangePanel(Panel):
     def _ref_clicked(self, obj, short, index):
         """A Two Offsets reference: a flat face or a plane crossing the edge."""
         if short and not short.startswith("Face"):
-            self.message.setText("⚠ Two Offsets: pick a flat face or a plane.")
+            self.message.setText(tr("⚠ Two Offsets: pick a flat face or a plane."))
             return
         if self._not_before(obj):
             mapped = self._face_before(obj, short)
@@ -723,17 +733,17 @@ class FlangePanel(Panel):
         found = _same_plane_face(obj, short, base)
         if found is None:
             self.message.setText(
-                "⚠ That face belongs to the flange being made: pick a face of the part, of "
-                "another body or a plane."
+                tr("⚠ That face belongs to the flange being made: pick a face of the part, of "
+                "another body or a plane.")
             )
             return None
         return base, found
 
     def _refresh_picks(self):
         if self.kind == "edge":
-            text = "%d edge%s" % (len(self.refs), "" if len(self.refs) == 1 else "s")
+            text = trn("{n} edge", "{n} edges", len(self.refs))
         elif self.kind == "base":
-            text = "%d profile%s" % (len(self.refs), "" if len(self.refs) == 1 else "s")
+            text = trn("{n} profile", "{n} profiles", len(self.refs))
         elif self.kind == "contour":
             text = curves.label(self.refs)
         else:
@@ -768,7 +778,7 @@ class FlangePanel(Panel):
             if not self.editing:
                 self._discard()
             self._remove_arrows()
-            self.error = "Pick a profile or edges." if self.editing else ""
+            self.error = tr("Pick a profile or edges.") if self.editing else ""
             self.message.setText(("⚠ " + self.error) if self.error else "")
             self._update_visibility()
             return
@@ -805,8 +815,8 @@ class FlangePanel(Panel):
         ):
             self.activate("ref1")  # Two Offsets: the next clicks pick the two references
             self.message.setText(
-                "Click the two faces or planes the width runs between (none: the offsets "
-                "count from the edge's ends)."
+                tr("Click the two faces or planes the width runs between (none: the offsets "
+                "count from the edge's ends).")
             )
         if (
             self.kind == "edge"
@@ -815,7 +825,7 @@ class FlangePanel(Panel):
             and self.active != "object"
         ):
             self.activate("object")  # To Object: the next click picks what it runs to
-            self.message.setText("Click the face or plane the flange runs to.")
+            self.message.setText(tr("Click the face or plane the flange runs to."))
 
     def _changed(self, new_geometry=False):
         self._collect()
@@ -837,7 +847,7 @@ class FlangePanel(Panel):
                 self._arrows_due = False
                 self._make_arrows()
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
 
     def _apply(self):
         if not self.refs or self.kind is None:
@@ -898,7 +908,7 @@ class FlangePanel(Panel):
         except (form.FormError, curves.CurveError, ValueError) as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "This flange cannot be built: %s" % exc
+            self.error = tr("This flange cannot be built: {error}", error=str(exc))
 
     def feature(self):
         return self.target
@@ -907,7 +917,7 @@ class FlangePanel(Panel):
         if self.error:
             self.message.setText("⚠ " + self.error)
             return
-        text = flange.problem_of(self.target) if self.target is not None else ""
+        text = known_text(flange.problem_of(self.target)) if self.target is not None else ""
         self.message.setText("⚠ " + text if text else "")
 
     # -- the blue arrow -----------------------------------------------------------------------
@@ -1079,7 +1089,7 @@ class FlangePanel(Panel):
             return self._accept()
         except Exception as exc:
             warn("Flange OK: %s" % exc)
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
 
     def _accept(self):
@@ -1095,10 +1105,10 @@ class FlangePanel(Panel):
             self.message.setText("⚠ " + self.error)
             return False
         if self.target is None:
-            self.message.setText("⚠ This flange cannot be built.")
+            self.message.setText(tr("⚠ This flange cannot be built."))
             return False
         preview.recompute(self.doc)
-        text = flange.problem_of(self.target)
+        text = known_text(flange.problem_of(self.target))
         if text:
             self.message.setText("⚠ " + text)
             return False
@@ -1163,14 +1173,6 @@ class FlangePanel(Panel):
         self._remove_arrows()
         self.value_boxes.discard()
         super().cleanup()
-
-
-def _what(kind):
-    return {
-        "base": "closed sketch profiles",
-        "contour": "an open sketch line",
-        "edge": "edges of its sheet metal body",
-    }.get(kind, "")
 
 
 def _chain(sketch, sub):
@@ -1319,7 +1321,7 @@ def _start():
             return
         doc = App.ActiveDocument
         if doc is None:
-            commands.tell("Open or create a design first.")
+            commands.tell(tr("Open or create a design first."))
             return
         Gui.Control.showDialog(FlangePanel(doc))
         log("Flange started")
@@ -1330,9 +1332,9 @@ def _start():
 class FlangeCommand:
     def GetResources(self):
         return {
-            "MenuText": "Flange",
-            "ToolTip": "Sheet metal from a closed profile (a plate), an open line (bent with the "
-            "rule's radius) or edges of a sheet metal body (a bend and a wall)",
+            "MenuText": tr("Flange"),
+            "ToolTip": tr("Sheet metal from a closed profile (a plate), an open line (bent with the "
+            "rule's radius) or edges of a sheet metal body (a bend and a wall)"),
             "Pixmap": ui_icon_path("sm_flange"),
         }
 
@@ -1359,9 +1361,9 @@ def _register():
     try:
         from . import parameters, timeline_core
 
-        timeline_core.KINDS.setdefault("flange", ("Flange", "sm_flange"))
+        timeline_core.KINDS.setdefault("flange", (tr("Flange"), "sm_flange"))
         parameters.FISSION180_PROPS.setdefault(
-            "Flange", [("Height", "Height"), ("Angle", "Angle"), ("Distance", "Distance")]
+            "Flange", [("Height", tr("Height")), ("Angle", tr("Angle")), ("Distance", tr("Distance"))]
         )
     except Exception as exc:
         warn("Flange registration: %s" % exc)

@@ -24,6 +24,7 @@ import math
 import numpy as np
 
 from . import form_cage as fc, form_create
+from .i18n import tr
 
 FormError = fc.FormError
 
@@ -68,7 +69,7 @@ def moves(symmetry):
                 out.append(new)
                 todo.append(new)
                 if len(out) > MOST:
-                    raise FormError("These symmetries do not fit together: clear one of them.")
+                    raise FormError(tr("These symmetries do not fit together: clear one of them."))
     return out
 
 
@@ -197,7 +198,7 @@ class Partners:
         if cluster is None:
             found = clusters(cage)
             if len(found) > 1:
-                raise ValueError("several bodies with a symmetry: name one")
+                raise ValueError("several bodies with a symmetry: name one")  # no-tr
             cluster = found[0] if found else Cluster(cage, (), set(range(len(cage.points))), set())
         self.cage, self.cluster, self.moves = cage, cluster, cluster.group
         near = near or _tolerance(cage)
@@ -596,8 +597,8 @@ def _new_faces(tool, cage, partners, picks, numbers, vectors, places, matrices):
         made = _from_one_side(one, group, middle, _tolerance(cage))
         made = made and form_create.added(made, two)[0]
     if made is None:
-        raise Uneven("This cannot be done the same way on every side. Clear the symmetry first, or "
-                     "pick something that lies on one side only.")  # fmt: skip
+        raise Uneven(tr("This cannot be done the same way on every side. Clear the symmetry first, or "
+                     "pick something that lies on one side only."))  # fmt: skip
     return made, None
 
 
@@ -730,8 +731,7 @@ def check(cage):
     """Raises when the cage is not alike on all sides of its symmetry."""
     alone = set().union(*(Partners(cage, one).alone() for one in clusters(cage)))
     if alone:
-        raise FormError("The form is not the same on every side: %d of its %d points have no partner."
-                        % (len(alone), len(cage.points)))  # fmt: skip
+        raise FormError(tr("The form is not the same on every side: {count} of its {points} points have no partner.", count=len(alone), points=len(cage.points)))  # fmt: skip
 
 
 def clear(cage, faces=()):
@@ -739,10 +739,10 @@ def clear(cage, faces=()):
     meant (none: all)."""
     out = cage.copy()
     if not cage.symmetry:
-        raise FormError("The form has no symmetry.")
+        raise FormError(tr("The form has no symmetry."))
     gone = {k for one in clusters(cage) if not faces or one.faces & set(faces) for k in one.entries}
     if not gone:
-        raise FormError("This body has no symmetry.")
+        raise FormError(tr("This body has no symmetry."))
     out.symmetry = [s for k, s in enumerate(out.symmetry) if k not in gone]
     return out
 
@@ -759,12 +759,12 @@ def isolate(cage, picks):
     """Isolate Symmetry: the picked faces, edges and points no longer follow their partners, nor
     their partners them. The rest does."""
     if not cage.symmetry:
-        raise FormError("The form has no symmetry.")
+        raise FormError(tr("The form has no symmetry."))
     points = {int(i) for i in picks.get("points", ())}
     points.update(int(i) for e in picks.get("edges", ()) for i in e)
     points.update(i for f in picks.get("faces", ()) for i in cage.faces[f])
     if not points:
-        raise FormError("Pick the faces, edges or points to leave out of the symmetry.")
+        raise FormError(tr("Pick the faces, edges or points to leave out of the symmetry."))
     out, done = cage.copy(), False
     for one in clusters(cage):
         mine = points & one.points
@@ -773,7 +773,7 @@ def isolate(cage, picks):
             mine |= {int(j) for i in mine for j in table[:, i] if j >= 0}
             _isolate(out, mine | isolated(cage, entries=one.entries), one.entries)
     if not done:
-        raise FormError("This body has no symmetry.")
+        raise FormError(tr("This body has no symmetry."))
     return out
 
 
@@ -797,7 +797,7 @@ def mirror_internal(cage, one, two, edges=None):
         if best is None or off < best[0]:
             best = (off, table, origin, normal)
     if best is None:
-        raise FormError("The form is not joined up the same way on both sides of these faces.")
+        raise FormError(tr("The form is not joined up the same way on both sides of these faces."))
     _off, table, origin, normal = best
     way, points = mirror(origin, normal), cage.points.copy()
     leads = cage.points[list(cage.faces[one])].mean(axis=0) - origin
@@ -855,7 +855,7 @@ def _with_entry(cage, table, entry):
         if not found.alone() & set(table):
             return _settle(level(out, found))
         out = level(out, found)
-    raise FormError("This symmetry does not fit the one the form has: clear that one first.")
+    raise FormError(tr("This symmetry does not fit the one the form has: clear that one first."))
 
 
 def _mirror_through(a, b):
@@ -884,7 +884,7 @@ def _isomorphisms(cage, one, two, back, edges=None):
     """Every way to lay the body on itself with face `one` on face `two`: {point: point}. back: turned
     inside out, as a mirror does."""
     if not (0 <= one < len(cage.faces) and 0 <= two < len(cage.faces)):
-        raise FormError("That face is not there.")
+        raise FormError(tr("That face is not there."))
     a, b = cage.faces[one], cage.faces[two]
     if len(a) != len(b):
         return []
@@ -946,7 +946,7 @@ def circular_internal(cage, one, two, edges=None):
     """Circular - Internal: face `two` is the next one alike after face `one` round the axis. How many
     there are, and where the axis lies, follows from the body. (Cage, how many)."""
     if one == two:
-        raise FormError("Pick two different faces that look alike.")
+        raise FormError(tr("Pick two different faces that look alike."))
     best = None
     for table in _isomorphisms(cage, one, two, False, edges):
         count, now = 1, dict(table)
@@ -983,7 +983,7 @@ def circular_internal(cage, one, two, edges=None):
             if best is None or off < best[0] * (1 - 1e-9) - 1e-12:
                 best = (off, table, count, origin, axis, step)
     if best is None:
-        raise FormError("The form is not joined up the same way round an axis at these faces.")
+        raise FormError(tr("The form is not joined up the same way round an axis at these faces."))
     _off, table, count, origin, axis, step = best
     points, done = cage.points.copy(), set()
     order = _by_distance(cage, one)
@@ -1051,12 +1051,12 @@ def _copies(cage, faces, group, entry, weld, tolerance):
             for part in clusters(whole):
                 found = Partners(whole, part)
                 if found.alone():
-                    raise FormError("They do not fit.")
+                    raise FormError("They do not fit.")  # no-tr
                 whole = level(whole, found)
             return _settle(whole), joints
         except FormError:
             continue
-    raise FormError("The copies do not come out alike.")
+    raise FormError(tr("The copies do not come out alike."))
 
 
 def _weld_copies(cage, tolerance):
@@ -1075,7 +1075,7 @@ def _weld_copies(cage, tolerance):
         return cage, 0
     out = form_create.merged(cage, same)
     if out.problems():
-        raise FormError("The copies cannot be welded: more than two faces would meet at an edge.")
+        raise FormError(tr("The copies cannot be welded: more than two faces would meet at an edge."))
     return out, len(same)
 
 
@@ -1104,7 +1104,7 @@ def circular_duplicate(cage, origin, axis, count, faces=(), weld=True, tolerance
     points welded)."""
     count = int(count)
     if not 2 <= count <= MOST:
-        raise FormError("Quantity must be from 2 to %d." % MOST)
+        raise FormError(tr("Quantity must be from 2 to {most}.", most=MOST))
     entry = {"kind": "circular", "origin": [float(x) for x in origin],
              "axis": form_create._unit(axis).tolist(), "count": count}  # fmt: skip
     group = [turn(origin, axis, 2 * math.pi * k / count) for k in range(count)]

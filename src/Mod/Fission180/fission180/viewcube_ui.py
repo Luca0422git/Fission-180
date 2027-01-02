@@ -32,9 +32,10 @@ import FreeCADGui as Gui
 
 from . import front, log, neon_shell_paint as neon, viewcube, warn
 from .compat import QtCore, QtGui, QtWidgets
+from .i18n import tr
 
 NAME = "Fission180ViewCube"
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 HOME_KEY = "Fission180Home"  # in the document's Meta: saved with the design
 
 # Layout in widget pixels. The widget fits in the 142 px FreeCAD keeps free above the
@@ -429,7 +430,7 @@ class ViewCube(QtWidgets.QWidget):
             finally:
                 painter.end()
         except Exception as exc:
-            _warn_once("ViewCube drawing: %s" % exc)
+            _warn_once("ViewCube drawing: %s" % exc)  # no-tr
 
     def _draw(self, painter):
         if self.q is None:
@@ -850,7 +851,7 @@ class ViewCube(QtWidgets.QWidget):
 
             orbit_ui.end_turn()
         except Exception as exc:
-            _warn_once("ViewCube drag: %s" % exc)
+            _warn_once("ViewCube drag: %s" % exc)  # no-tr
 
     def drag_by(self, dx, dy):
         """Orbit the model like Shift + middle-drag: in the chosen orbit mode (Constrained:
@@ -861,7 +862,7 @@ class ViewCube(QtWidgets.QWidget):
 
             orbit_ui.drag_camera(self.view, dx, dy)
         except Exception as exc:
-            _warn_once("ViewCube drag: %s" % exc)
+            _warn_once("ViewCube drag: %s" % exc)  # no-tr
             new = viewcube.orbit(orientation_of(self.view), dx, dy)
             set_orientation_now(self.view, new)
         self.set_orientation(orientation_of(self.view))
@@ -871,36 +872,42 @@ class ViewCube(QtWidgets.QWidget):
         view, doc_name = self.view, self.doc_name
         menu = QtWidgets.QMenu(self)
         menu.setObjectName("Fission180ViewCubeMenu")
-        menu.addAction("Go Home", lambda: _safely(lambda: go_home(view, _document(doc_name))))
+        menu.addAction(tr("Go Home"), lambda: _safely(lambda: go_home(view, _document(doc_name))))
         menu.addSeparator()
         # the same Camera choice as the navigation bar's Display Settings (Fusion shares it)
         kind = _camera_choice(view)
-        for label in ("Orthographic", "Perspective", "Perspective with Ortho Faces"):
+        for label in (tr("Orthographic"), tr("Perspective"), tr("Perspective with Ortho Faces")):
             action = menu.addAction(label, lambda t=label: _safely(lambda: _camera(view, t)))
             action.setCheckable(True)
             action.setChecked(kind == label)
         menu.addSeparator()
-        sub = menu.addMenu("Set Current View as Home")
+        sub = menu.addMenu(tr("Set Current View as Home"))
         sub.addAction(
-            "Fit to View", lambda: _safely(lambda: set_home(view, _document(doc_name), True))
+            tr("Fit to View"), lambda: _safely(lambda: set_home(view, _document(doc_name), True))
         )
         sub.addAction(
-            "Fixed Distance", lambda: _safely(lambda: set_home(view, _document(doc_name), False))
+            tr("Fixed Distance"), lambda: _safely(lambda: set_home(view, _document(doc_name), False))
         )
-        menu.addAction("Reset Home", lambda: _safely(lambda: reset_home(_document(doc_name))))
+        menu.addAction(tr("Reset Home"), lambda: _safely(lambda: reset_home(_document(doc_name))))
         menu.addSeparator()
 
         # Fusion: which way the cube is turned (a model drawn lying on its back)
         def turned(face):
             return lambda: _safely(lambda: set_front(view, _document(doc_name), face))
 
-        menu.addAction("Set Current View as Front", turned("front"))
-        menu.addAction("Set Current View as Top", turned("top"))
+        menu.addAction(tr("Set Current View as Front"), turned("front"))
+        menu.addAction(tr("Set Current View as Top"), turned("top"))
         seen = viewcube.nearest_face(self.q or orientation_of(view))
         if seen not in ("front", "top"):
-            menu.addAction("Set Current View as %s" % seen.capitalize(), turned(seen))
+            words = {
+                "back": tr("Set Current View as Back"),
+                "right": tr("Set Current View as Right"),
+                "left": tr("Set Current View as Left"),
+                "bottom": tr("Set Current View as Bottom"),
+            }
+            menu.addAction(words[seen], turned(seen))
         reset = menu.addAction(
-            "Reset Front", lambda: _safely(lambda: reset_front(_document(doc_name)))
+            tr("Reset Front"), lambda: _safely(lambda: reset_front(_document(doc_name)))
         )
         reset.setEnabled(frame_of(_document(doc_name)) != viewcube.STRAIGHT)
         menu.exec_(global_pos)
@@ -1000,7 +1007,7 @@ def _tick():
         if want:
             cube.sync(view)
     except Exception as exc:
-        _warn_once("ViewCube: %s" % exc)
+        _warn_once("ViewCube: %s" % exc)  # no-tr
 
 
 def is_shown():
@@ -1087,8 +1094,8 @@ def toggle():
 class ToggleViewCubeCommand:
     def GetResources(self):
         return {
-            "MenuText": "Show/Hide ViewCube",
-            "ToolTip": "Show or hide the ViewCube in the top-right corner of the view (Ctrl+Alt+V)",
+            "MenuText": tr("Show/Hide ViewCube"),
+            "ToolTip": tr("Show or hide the ViewCube in the top-right corner of the view (Ctrl+Alt+V)"),
         }
 
     def IsActive(self):

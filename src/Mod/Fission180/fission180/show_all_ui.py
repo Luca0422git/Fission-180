@@ -6,6 +6,7 @@ the origin keep their own eyes. The document side is show_all.py."""
 import FreeCAD as App
 
 from . import log, ui_icon_path, warn
+from .i18n import tr
 
 
 def run(doc=None):
@@ -37,9 +38,9 @@ def run(doc=None):
 class ShowAllCommand:
     def GetResources(self):
         return {
-            "MenuText": "Show All",
-            "ToolTip": "Show every body and component of the design again (sketches, "
-            "construction geometry and the origin keep their own eyes)",
+            "MenuText": tr("Show All"),
+            "ToolTip": tr("Show every body and component of the design again (sketches, "
+            "construction geometry and the origin keep their own eyes)"),
             "Pixmap": ui_icon_path("nav_display"),
         }
 

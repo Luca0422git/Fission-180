@@ -28,10 +28,11 @@ chords, so either face laid flat shows a straight seam.
 """
 
 import math
+from .i18n import tr
 
 WELD_SHAPES = ("linear_weld", "arc_weld", "laser_weld")
 CUT_WELDS = ("linear_weld", "laser_weld")  # cut into the bends of the closed corner
-LABELS = {"linear_weld": "Linear Weld", "arc_weld": "Arc Weld", "laser_weld": "Laser Weld"}
+LABELS = {"linear_weld": tr("Linear Weld"), "arc_weld": tr("Arc Weld"), "laser_weld": tr("Laser Weld")}
 SECTION_DEGREES = 15.0  # the cut surface is made of one ruled piece per this much bend
 
 

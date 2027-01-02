@@ -68,7 +68,7 @@ def a_check():
         mesh_volume = i.read_mesh_volume(os.path.join(folder, name))[0]
         h.check("%s: 12000" % name, i.within(mesh_volume, 12000.0, 0.005), mesh_volume)
     h.check("a picture", os.path.getsize(os.path.join(folder, "Bracket.png")) > 1000)
-    readme = open(os.path.join(folder, "README.txt")).read()
+    readme = h.read_file(os.path.join(folder, "README.txt"))
     h.check(
         "README names the files", "Bracket.step" in readme and "Bracket.3mf" in readme, readme[:200]
     )

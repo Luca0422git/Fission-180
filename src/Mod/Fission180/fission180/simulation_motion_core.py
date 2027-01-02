@@ -13,6 +13,7 @@ import math
 from . import simulation_core as core
 from . import simulation_event_core as event
 from . import simulation_nonlinear_core as nl
+from .i18n import tfmt, tr
 
 QUASI, EVENT = nl.QUASI, nl.EVENT
 MOVING = (QUASI, EVENT)
@@ -21,21 +22,21 @@ MOVES = ("displacement", "prescribed_translation", "prescribed_rotation")  # con
 START = "start"  # family of the speeds a body starts with (simulation_core.LOADS)
 MOST_STEPS = 20  # steps of a Quasi-Static curve
 
-FOR_MOVING = "%s is for the event studies: they follow parts that move and meet."
-FOR_EVENT = "%s is for Event Simulation: in the other studies nothing has a speed."
+FOR_MOVING = tr("%s is for the event studies: they follow parts that move and meet.")
+FOR_EVENT = tr("%s is for Event Simulation: in the other studies nothing has a speed.")
 ONLY_STEPS = (
-    "In a Quasi-Static study a movement is a distance or an angle: speeds are for Event Simulation."
+    tr("In a Quasi-Static study a movement is a distance or an angle: speeds are for Event Simulation.")
 )
-USE_TRANSLATION = "Event studies use Prescribed Translation in place of Prescribed Displacement."
-NOT_THERE = "%s is not in the event studies: %s."
+USE_TRANSLATION = tr("Event studies use Prescribed Translation in place of Prescribed Displacement.")
+NOT_THERE = tr("%s is not in the event studies: %s.")
 _NOT = {
-    "remote": "hold the face itself, or make the body rigid and hold that",
-    "remote_force": "put a Force on the face, or make the body rigid",
-    "remote_moment": "put a Moment on the face",
-    "rigid_connector": "make the two bodies one, or let them touch with a Bonded contact",
-    "bolt_connector": "draw the bolt as a body and let it touch",
-    "point_mass": "draw the mass as a body of its own",
-    "point_mass_auto": "keep the body in the study",
+    "remote": tr("hold the face itself, or make the body rigid and hold that"),
+    "remote_force": tr("put a Force on the face, or make the body rigid"),
+    "remote_moment": tr("put a Moment on the face"),
+    "rigid_connector": tr("make the two bodies one, or let them touch with a Bonded contact"),
+    "bolt_connector": tr("draw the bolt as a body and let it touch"),
+    "point_mass": tr("draw the mass as a body of its own"),
+    "point_mass_auto": tr("keep the body in the study"),
 }
 
 
@@ -83,7 +84,7 @@ def curve_problem(kind, points, end):
     if kind == QUASI:
         wrong = nl.curve_problem(points, MOST_STEPS)
         if not wrong and points[-1][0] > MOST_STEPS:
-            wrong = "A curve can have at most %d steps." % MOST_STEPS
+            wrong = tr("A curve can have at most {most_steps} steps.", most_steps=MOST_STEPS)
         return wrong
     return nl.curve_problem(points, end)
 
@@ -114,33 +115,34 @@ def check(kind, opts, title):
     ok, vector_ok, out = core._number_ok, core._vector_ok, []
     if kind == "prescribed_translation":
         if opts.get("by") not in ("displacement", "velocity"):
-            out.append("%s goes by displacement or by velocity." % title)
+            out.append(tr("{title} goes by displacement or by velocity.", title=title))
         values = [opts.get(axis) for axis in ("x", "y", "z")]
         if all(v is None for v in values):
-            out.append("%s needs a value in X, Y or Z (0 holds it there)." % title)
+            out.append(tr("{title} needs a value in X, Y or Z (0 holds it there).", title=title))
         elif any(v is not None and not ok(v) for v in values):
-            out.append("%s needs numbers, or nothing for a free direction." % title)
+            out.append(tr("{title} needs numbers, or nothing for a free direction.", title=title))
     if kind == "prescribed_rotation":
         if opts.get("by") not in ("angle", "velocity"):
-            out.append("%s goes by angle or by velocity." % title)
-        for key, name in (("angle", "an angle (degrees)"), ("velocity", "a velocity (rad/s)")):
-            if opts.get("by") == key and not ok(opts.get(key)):
-                out.append("%s needs %s." % (title, name))
+            out.append(tr("{title} goes by angle or by velocity.", title=title))
+        if opts.get("by") == "angle" and not ok(opts.get("angle")):
+            out.append(tr("{title} needs an angle (degrees).", title=title))
+        if opts.get("by") == "velocity" and not ok(opts.get("velocity")):
+            out.append(tr("{title} needs a velocity (rad/s).", title=title))
     if kind == "linear_velocity":
         if not vector_ok(opts.get("vector")):
-            out.append("%s needs a speed in X, Y or Z." % title)
+            out.append(tr("{title} needs a speed in X, Y or Z.", title=title))
         else:
             out.append(event.speed_problem(title, math.sqrt(sum(float(c) ** 2 for c in opts["vector"]))))
     if kind == "prescribed_translation" and opts.get("by") == "velocity":
         out += [event.speed_problem(title, opts[a]) for a in "xyz" if ok(opts.get(a))]
     if kind == "angular_velocity" and not (ok(opts.get("velocity")) and opts.get("velocity")):
-        out.append("%s needs a velocity (rad/s) other than 0." % title)
+        out.append(tr("{title} needs a velocity (rad/s) other than 0.", title=title))
     if kind in ("prescribed_rotation", "angular_velocity"):
         if not vector_ok(opts.get("axis")):
-            out.append("%s needs the direction of its axis." % title)
+            out.append(tr("{title} needs the direction of its axis.", title=title))
         point = opts.get("point")
         if point and not (len(point) == 3 and all(map(ok, point))):
-            out.append("%s: a point of the axis is three numbers (mm)." % title)
+            out.append(tr("{title}: a point of the axis is three numbers (mm).", title=title))
     return [text for text in out if text]
 
 
@@ -152,16 +154,16 @@ def summary(kind, opts, title):
         parts = [
             "%s %s %s" % (a.upper(), fmt(opts[a]), unit) for a in "xyz" if opts.get(a) is not None
         ]
-        return "%s (%s)" % (title, ", ".join(parts))
+        return tfmt("{title} ({parts})", title=title, parts=", ".join(parts))
     if kind == "prescribed_rotation":
         if opts["by"] == "velocity":
-            return "%s (%s rad/s)" % (title, fmt(opts["velocity"]))
-        return "%s (%s deg)" % (title, fmt(opts["angle"]))
+            return tfmt("{title} ({speed} rad/s)", title=title, speed=fmt(opts["velocity"]))
+        return tfmt("{title} ({angle} deg)", title=title, angle=fmt(opts["angle"]))
     if kind == "linear_velocity":
         speed = math.sqrt(sum(float(c) ** 2 for c in opts["vector"]))
-        return "%s %s mm/s" % (title, fmt(speed))
+        return tfmt("{title} {speed} mm/s", title=title, speed=fmt(speed))
     if kind == "angular_velocity":
-        return "%s %s rad/s" % (title, fmt(opts["velocity"]))
+        return tfmt("{title} {speed} rad/s", title=title, speed=fmt(opts["velocity"]))
     return title
 
 
@@ -220,7 +222,7 @@ def contact_cards(number, sides, youngs, sizes, friction, rigid, kind, targets=N
     if rigid[slave]:
         slave = 1 - slave
     stiff = STIFF[kind] * min(youngs) / sizes[slave]
-    lines = ["** contact %d" % number]
+    lines = ["** contact %d" % number]  # no-tr
     surfaces = [("SFM", sides[1 - slave]), ("SFS", sides[slave])]
     if targets:
         surfaces += [("SFMT", targets[1 - slave]), ("SFST", targets[slave])]

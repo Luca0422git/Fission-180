@@ -1,0 +1,3579 @@
+# Fission 180 in Russian (Русский): ribbon.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/command_options.py
+msgid "Change Keyboard Shortcut"
+msgstr "Изменить сочетание клавиш"
+
+#: fission180/command_options.py
+msgid "Change Keyboard Shortcut..."
+msgstr "Изменить сочетание клавиш…"
+
+#: fission180/command_options.py
+msgctxt "empty a field"
+msgid "Clear"
+msgstr "Очистить"
+
+#: fission180/command_options.py
+msgid "Current: none"
+msgstr "Сейчас: нет"
+
+#: fission180/command_options.py
+msgid "Current: {key}"
+msgstr "Сейчас: {key}"
+
+#: fission180/command_options.py
+msgid "Give the command its default key back"
+msgstr "Возвращает команде её стандартное сочетание клавиш"
+
+#: fission180/command_options.py
+msgid "No key for this command"
+msgstr "Без сочетания клавиш для этой команды"
+
+#: fission180/command_options.py
+msgid "No key: the command runs from the menus."
+msgstr "Без сочетания клавиш: команда запускается из меню."
+
+#: fission180/command_options.py
+msgid "One key please, with Shift, Ctrl or Alt if you like."
+msgstr "Нажмите одну клавишу, можно вместе с Shift, Ctrl или Alt."
+
+#: fission180/command_options.py
+msgid "Override"
+msgstr "Переназначить"
+
+#: fission180/command_options.py
+msgid "Press the new key for <b>{command}</b> (with Shift, Ctrl or Alt if you like)."
+msgstr "Нажмите новую клавишу для команды <b>{command}</b> (можно вместе с Shift, Ctrl или Alt)."
+
+#: fission180/command_options.py
+msgid "Put the toolbar back as it came: every group's own commands, nothing pinned?"
+msgstr "Вернуть панель инструментов в исходный вид: в каждой группе свои команды, ничего не закреплено?"
+
+#: fission180/command_options.py
+#: fission180/ribbon_ui.py
+msgid "Reset All Toolbar Customization"
+msgstr "Сбросить всю настройку панели инструментов"
+
+#: fission180/command_options.py
+msgid "{key} is the key of {others}. Override gives it to {command} and takes it away from {others}."
+msgstr "Сочетание {key} уже занято: {others}. Кнопка «Переназначить» передаст его команде «{command}». Останутся без сочетания: {others}."
+
+#: fission180/commands.py
+msgid "Create a sketch: click an origin plane or a flat face (creates a body if needed)"
+msgstr "Создаёт эскиз: щёлкните плоскость начала координат или плоскую грань (если нужно, создаётся тело)"
+
+#: fission180/commands.py
+#: fission180/prefs_core.py
+msgid "Diagnostics"
+msgstr "Диагностика"
+
+#: fission180/commands.py
+msgid "Find and run any command by name"
+msgstr "Находит и запускает любую команду по названию"
+
+#: fission180/commands.py
+msgid "Finish the open command first (OK or Cancel in the panel on the right)."
+msgstr "Сначала завершите открытую команду («ОК» или «Отмена» на панели справа)."
+
+#: fission180/commands.py
+#: fission180/derive_ui.py
+#: fission180/home_ui.py
+#: fission180/ribbon_config.py
+msgid "New Design"
+msgstr "Новый проект"
+
+#: fission180/commands.py
+msgid "Nothing to redo while a command is open: finish or cancel it first."
+msgstr "Пока открыта команда, возвращать нечего: сначала завершите или отмените её."
+
+#: fission180/commands.py
+msgid "Nothing to redo."
+msgstr "Возвращать нечего."
+
+#: fission180/commands.py
+msgid "Nothing to undo."
+msgstr "Отменять нечего."
+
+#: fission180/commands.py
+msgid "Restore Original Shortcuts"
+msgstr "Восстановить исходные сочетания клавиш"
+
+#: fission180/commands.py
+msgid "Search Commands"
+msgstr "Поиск команд"
+
+#: fission180/commands.py
+msgid "Show or hide the feature timeline"
+msgstr "Показывает или скрывает историю построения"
+
+#: fission180/commands.py
+msgid "Show versions and any commands Fission 180 could not find"
+msgstr "Показывает версии и команды, которые Fission 180 не удалось найти"
+
+#: fission180/commands.py
+msgid "Start a design: creates a document and a body if needed"
+msgstr "Создаёт проект: документ и, если нужно, тело"
+
+#: fission180/commands.py
+msgid "The body here is a lattice, which is a mesh and no solid. Do this before the lattice: drag the marker in the timeline to just before the Volumetric Lattice step."
+msgstr "Тело здесь — решётка, то есть сетка, а не твёрдое тело. Сделайте это до решётки: перетащите маркер истории так, чтобы он стоял перед шагом «Объёмная решётка»."
+
+#: fission180/commands.py
+msgid "The body here is a mesh and no solid. Use the tools of the MESH tab, or make a solid of it with MESH > Convert Mesh."
+msgstr "Тело здесь — сетка, а не твёрдое тело. Используйте инструменты вкладки «СЕТКА» или сделайте из него твёрдое тело: «СЕТКА > Конвертировать сетку»."
+
+#: fission180/commands.py
+msgid "Toggle Timeline"
+msgstr "История построения вкл/выкл"
+
+#: fission180/commands.py
+msgid "Undo the Fusion-style shortcut map"
+msgstr "Отменяет раскладку сочетаний клавиш в стиле Fusion"
+
+#: fission180/commands.py
+msgid "{command} cannot start now. {why}"
+msgstr "Команду «{command}» сейчас нельзя запустить. {why}"
+
+#: fission180/commands.py
+msgid "{command} is a FreeCAD command that cannot run in Fission 180."
+msgstr "«{command}» — команда FreeCAD, которая не работает в Fission 180."
+
+#: fission180/commands.py
+msgid "{command} is not part of this copy of Fission 180."
+msgstr "Команды «{command}» нет в этой копии Fission 180."
+
+#: fission180/commands.py
+msgid "{command} works in a design: open one, or click New design."
+msgstr "Команда «{command}» работает в проекте: откройте проект или нажмите «Новый проект»."
+
+#: fission180/commands.py
+#: fission180/sketch_move_ui.py
+#: fission180/sketch_pick_ui.py
+#: fission180/sketch_tools_ui.py
+msgid "{command} works inside a sketch: click Create Sketch (or edit a sketch) first."
+msgstr "Команда «{command}» работает в эскизе: сначала нажмите «Создать эскиз» (или откройте эскиз для редактирования)."
+
+#: fission180/freecad_tools_ui.py
+msgid "All of FreeCAD's tools: switch to one of its workbenches (Part Design, Part, TechDraw, FEM...). Your designs stay open; Back to Fission 180 returns."
+msgstr "Все инструменты FreeCAD: перейдите к одному из его верстаков (Part Design, Part, TechDraw, FEM…). Ваши проекты остаются открытыми; кнопка «Назад в Fission 180» возвращает обратно."
+
+#: fission180/freecad_tools_ui.py
+msgid "Back to Fission 180"
+msgstr "Назад в Fission 180"
+
+#: fission180/freecad_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "FreeCAD Tools"
+msgstr "Инструменты FreeCAD"
+
+#: fission180/freecad_tools_ui.py
+msgid "FreeCAD's {workbench} could not be opened: {error}"
+msgstr "Не удалось открыть верстак FreeCAD «{workbench}»: {error}"
+
+#: fission180/freecad_tools_ui.py
+msgid "FreeCAD's {workbench} with its own menus and toolbars"
+msgstr "Верстак FreeCAD «{workbench}» со своими меню и панелями инструментов"
+
+#: fission180/freecad_tools_ui.py
+msgid "Leave FreeCAD's interface: Fission 180's ribbon, browser and timeline"
+msgstr "Закрывает интерфейс FreeCAD: снова видны лента, дерево модели и история построения Fission 180"
+
+#: fission180/freecad_tools_ui.py
+msgid "Switch to FreeCAD's interface:"
+msgstr "Перейти к интерфейсу FreeCAD:"
+
+#: fission180/freecad_tools_ui.py
+msgid "This is FreeCAD's own interface: all of its menus and tools. Your designs stay open. Back to Fission 180: the button at the top left."
+msgstr "Это собственный интерфейс FreeCAD со всеми его меню и инструментами. Ваши проекты остаются открытыми. Вернуться можно кнопкой «Назад в Fission 180» слева вверху."
+
+#: fission180/marking_menu.py
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+msgid "Repeat"
+msgstr "Повторить"
+
+#: fission180/marking_menu.py
+msgid "Repeat {command}"
+msgstr "Повторить «{command}»"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "2-Point Circle"
+msgstr "Окружность по 2 точкам"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+msgid "2-Point Rectangle"
+msgstr "Прямоугольник по 2 точкам"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "2-Tangent Circle"
+msgstr "Окружность по 2 касательным"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_ui.py
+msgid "3-Point Arc"
+msgstr "Дуга по 3 точкам"
+
+#: fission180/ribbon_config.py
+msgid "3-Point Circle"
+msgstr "Окружность по 3 точкам"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "3-Point Rectangle"
+msgstr "Прямоугольник по 3 точкам"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "3-Tangent Circle"
+msgstr "Окружность по 3 касательным"
+
+#: fission180/ribbon_config.py
+msgid "A ball of clay made of four-cornered faces only."
+msgstr "Создаёт форму-сферу только из четырёхугольных граней."
+
+#: fission180/ribbon_config.py
+msgid "A ball of clay with two poles."
+msgstr "Создаёт форму-сферу с двумя полюсами."
+
+#: fission180/ribbon_config.py
+msgid "A box also takes what is hidden behind other faces"
+msgstr "Рамка выбирает и то, что скрыто за другими гранями"
+
+#: fission180/ribbon_config.py
+msgid "A box and a lid whose cut-outs follow the board (Fission 180's own)"
+msgstr "Корпус прибора с крышкой, вырезы в которых следуют за платой (своё в Fission 180)"
+
+#: fission180/ribbon_config.py
+msgid "A box of clay: a rectangle on a plane, its height, faces along each side."
+msgstr "Создаёт форму-параллелепипед: прямоугольник на плоскости, высота, число граней вдоль сторон."
+
+#: fission180/ribbon_config.py
+msgid "A box: left to right takes what is fully inside, right to left what it touches"
+msgstr "Рамка: слева направо выбирает то, что целиком внутри, справа налево — всё, чего касается"
+
+#: fission180/ribbon_config.py
+msgid "A cylinder of clay, without its ends."
+msgstr "Создаёт форму-цилиндр без торцов."
+
+#: fission180/ribbon_config.py
+msgid "A design holds its board itself. Import Electronics brings one in from a file."
+msgstr "Проект содержит свою плату сам. «Импортировать электронику» загружает плату из файла."
+
+#: fission180/ribbon_config.py
+msgid "A design holds its schematic itself. Import Electronics brings one in from a file."
+msgstr "Проект содержит свою схему сам. «Импортировать электронику» загружает схему из файла."
+
+#: fission180/ribbon_config.py
+msgid "A drawing's sheets"
+msgstr "Листы чертежа"
+
+#: fission180/ribbon_config.py
+msgid "A flat sheet of clay on a plane."
+msgstr "Создаёт плоский лист формы на плоскости."
+
+#: fission180/ribbon_config.py
+msgid "A free shape drawn around things; the direction works like the box"
+msgstr "Произвольная область, нарисованная вокруг объектов; направление действует как у рамки"
+
+#: fission180/ribbon_config.py
+msgid "A KiCad or EAGLE design or library into this design"
+msgstr "Добавляет в этот проект библиотеку или проект KiCad либо EAGLE"
+
+#: fission180/ribbon_config.py
+msgid "A mesh body bigger or smaller by a factor, the same all round or per direction."
+msgstr "Увеличивает или уменьшает сеточное тело на коэффициент, одинаково во все стороны или по направлениям."
+
+#: fission180/ribbon_config.py
+msgid "A mesh body into a solid body: faceted, or prismatic (flat faces merged)."
+msgstr "Сеточное тело превращается в твёрдое: фасетное или призматическое (плоские грани слиты)."
+
+#: fission180/ribbon_config.py
+msgid "A mirrored copy that moves alike."
+msgstr "Создаёт зеркальную копию, которая движется так же."
+
+#: fission180/ribbon_config.py
+msgid "A new edge beside the picked ones."
+msgstr "Добавляет новое ребро рядом с выбранными."
+
+#: fission180/ribbon_config.py
+msgid "A part has one symbol here. One with several units can be taken in from a KiCad library."
+msgstr "Здесь у компонента один символ. Компонент из нескольких секций можно взять из библиотеки KiCad."
+
+#: fission180/ribbon_config.py
+msgid "A part written as a short program: its numbers can be changed, later steps go on from it."
+msgstr "Деталь в виде короткой программы: числа в ней можно менять, следующие шаги строятся на ней."
+
+#: fission180/ribbon_config.py
+msgid "A parts list of the components a view shows, with balloons."
+msgstr "Добавляет перечень деталей из компонентов, видимых на виде, с позиционными выносками."
+
+#: fission180/ribbon_config.py
+msgid "A picture on a face, flat or curved."
+msgstr "Помещает картинку на грань, плоскую или изогнутую."
+
+#: fission180/ribbon_config.py
+msgid "A reference image on a plane."
+msgstr "Помещает изображение-образец на плоскость."
+
+#: fission180/ribbon_config.py
+msgid "a result or a reaction force over the steps of a nonlinear study"
+msgstr "результат или сила реакции по шагам нелинейного исследования"
+
+#: fission180/ribbon_config.py
+msgid "A ring of clay."
+msgstr "Создаёт форму-кольцо."
+
+#: fission180/ribbon_config.py
+msgid "A row for each configuration, with the columns you pick (a tabulated drawing)."
+msgstr "Добавляет таблицу: строка на каждую конфигурацию, столбцы на ваш выбор (табличный чертёж)."
+
+#: fission180/ribbon_config.py
+msgid "A sheet of clay given a thickness."
+msgstr "Лист формы получает толщину."
+
+#: fission180/ribbon_config.py
+msgid "A sketch of where a plane cuts a mesh body."
+msgstr "Создаёт эскиз линии, по которой плоскость рассекает сеточное тело."
+
+#: fission180/ribbon_config.py
+msgid "A solid body into a mesh body, at a refinement; its faces become face groups."
+msgstr "Твёрдое тело превращается в сеточное с выбранной точностью; его грани становятся группами граней."
+
+#: fission180/ribbon_config.py
+msgid "A standard part (screws, O-rings, bearings ... metric or inch) and its hole."
+msgstr "Вставляет стандартную деталь (винты, уплотнительные кольца, подшипники… метрические или дюймовые) и отверстие под неё."
+
+#: fission180/ribbon_config.py
+msgid "A STEP or IGES file as a component: its parts, copies, names, colours."
+msgstr "Вставляет файл STEP или IGES как компонент: детали, копии, имена, цвета."
+
+#: fission180/ribbon_config.py
+msgid "A supplier's website in your browser; the STEP you download comes in."
+msgstr "Открывает сайт поставщика в вашем браузере; скачанный STEP попадает в проект."
+
+#: fission180/ribbon_config.py
+msgid "A title block of your own, offered to every new drawing"
+msgstr "Собственная основная надпись, доступная в каждом новом чертеже"
+
+#: fission180/ribbon_config.py
+msgid "A view of an animation storyboard's end: the design taken apart."
+msgstr "Создаёт вид конечного состояния раскадровки анимации: проект в разнесённом виде."
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Accessibility Analysis"
+msgstr "Анализ доступности"
+
+#: fission180/ribbon_config.py
+msgid "ACTIONS"
+msgstr "ДЕЙСТВИЯ"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Actual"
+msgstr "Истинный масштаб"
+
+#: fission180/ribbon_config.py
+msgid "Add Part"
+msgstr "Добавить секцию"
+
+#: fission180/ribbon_config.py
+msgid "ADD-INS"
+msgstr "ДОПОЛНЕНИЯ"
+
+#: fission180/ribbon_config.py
+#: fission180/scripts_ui.py
+msgid "Add-on Manager"
+msgstr "Менеджер дополнений"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Adjusted"
+msgstr "Автомасштаб"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Adjusted x 0.5"
+msgstr "Автомасштаб × 0,5"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Adjusted x 2"
+msgstr "Автомасштаб × 2"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Adjusted x 5"
+msgstr "Автомасштаб × 5"
+
+#: fission180/ribbon_config.py
+msgid "AI Panel"
+msgstr "Панель ИИ"
+
+#: fission180/ribbon_config.py
+msgid "All FreeCAD menus"
+msgstr "Все меню FreeCAD"
+
+#: fission180/ribbon_config.py
+msgid "An AI rebuilds the selected body (an imported STEP, a mesh) as timeline steps, checked against the original"
+msgstr "ИИ перестраивает выбранное тело (импортированный STEP, сетку) шагами истории построения и сверяет с оригиналом"
+
+#: fission180/ribbon_config.py
+msgid "An edge moved along the faces beside it."
+msgstr "Ребро сдвигается по соседним граням."
+
+#: fission180/ribbon_config.py
+msgid "An edge replaced by two, with faces between them."
+msgstr "Заменяет ребро двумя рёбрами с гранями между ними."
+
+#: fission180/ribbon_config.py
+msgid "An exploded drawing of one of the design's animation storyboards"
+msgstr "Чертёж разнесённого вида по одной из раскадровок анимации проекта"
+
+#: fission180/ribbon_config.py
+msgid "An older version, opened from Version History, becomes the newest"
+msgstr "Старая версия, открытая из истории версий, становится самой новой"
+
+#: fission180/ribbon_config.py
+msgid "An open rim closed with faces."
+msgstr "Открытый край закрывается гранями."
+
+#: fission180/ribbon_config.py
+msgid "An open rim onto a sketch curve or an edge."
+msgstr "Открытый край ложится на кривую эскиза или ребро."
+
+#: fission180/ribbon_config.py
+msgid "An STL, OBJ, 3MF or PLY file as a mesh body."
+msgstr "Вставляет файл STL, OBJ, 3MF или PLY как сеточное тело."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Angular Global Load"
+msgstr "Угловая глобальная нагрузка"
+
+#: fission180/ribbon_config.py
+msgid "ANIMATION"
+msgstr "АНИМАЦИЯ"
+
+#: fission180/ribbon_config.py
+msgid "ANNOTATION"
+msgstr "АННОТАЦИИ"
+
+#: fission180/ribbon_config.py
+msgid "Another design as a component linked to its file (Break Link: a copy)"
+msgstr "Другой проект как компонент, связанный со своим файлом («Разорвать связь» делает копию)"
+
+#: fission180/ribbon_config.py
+msgid "ASSEMBLE"
+msgstr "СБОРКА"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_autoconstrain_ui.py
+msgid "AutoConstrain"
+msgstr "Автоограничения"
+
+#: fission180/ribbon_config.py
+msgid "AUTOMATE"
+msgstr "АВТОМАТИЗАЦИЯ"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Automatic Contacts"
+msgstr "Автоматические контакты"
+
+#: fission180/ribbon_config.py
+msgid "Back to the folded part."
+msgstr "Возвращает к согнутой детали."
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_bend_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Bend"
+msgstr "Сгиб"
+
+#: fission180/ribbon_config.py
+msgid "Bodies, sketches, planes and parameters into another design, linked."
+msgstr "Переносит тела, эскизы, плоскости и параметры в другой проект, со связью."
+
+#: fission180/ribbon_config.py
+msgid "Bodies, sketches, planes and parameters of a saved design, linked."
+msgstr "Вставляет тела, эскизы, плоскости и параметры сохранённого проекта, сохраняя связь с ним."
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Body Edges"
+msgstr "Рёбра тел"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Body Faces"
+msgstr "Грани тел"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Body Vertices"
+msgstr "Вершины тел"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_extras.py
+#: fission180/simulation_ui.py
+msgid "Bolt Connector"
+msgstr "Болтовое соединение"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Boundary Fill"
+msgstr "Заполнение по границам"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_modify_tools.py
+msgid "Break"
+msgstr "Разбить"
+
+#: fission180/ribbon_config.py
+msgid "Brushes for the clay: grab, inflate, smooth, flatten, pinch."
+msgstr "Лепит форму кистями: захват, раздувание, сглаживание, уплощение, заострение."
+
+#: fission180/ribbon_config.py
+msgid "CAM Processor"
+msgstr "CAM-процессор"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+msgid "Center Diameter Circle"
+msgstr "Окружность по центру и диаметру"
+
+#: fission180/ribbon_config.py
+msgid "Center Point Arc"
+msgstr "Дуга от центра"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_mode.py
+msgid "Center Point Arc Slot"
+msgstr "Дуговой паз от центра"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Center Point Slot"
+msgstr "Паз от центра"
+
+#: fission180/ribbon_config.py
+msgid "Center Rectangle"
+msgstr "Прямоугольник от центра"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Center to Center Slot"
+msgstr "Паз по центрам дуг"
+
+#: fission180/ribbon_config.py
+msgid "Chat with an AI that builds here"
+msgstr "Чат с ИИ, который строит прямо здесь"
+
+#: fission180/ribbon_config.py
+msgid "Chat, your AIs, AI control on / off"
+msgstr "Чат, ваши ИИ, управление со стороны ИИ вкл/выкл"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_tools_ui.py
+msgid "Circumscribed Polygon"
+msgstr "Описанный многоугольник"
+
+#: fission180/ribbon_config.py
+msgid "Claude Desktop, Gemini CLI, others"
+msgstr "Claude Desktop, Gemini CLI и другие"
+
+#: fission180/ribbon_config.py
+msgid "Clay along sketch lines, joined where they meet."
+msgstr "Создаёт форму вдоль линий эскиза, соединённую в местах их встречи."
+
+#: fission180/ribbon_config.py
+msgid "Clay from a sketch curve along a path."
+msgstr "Создаёт форму из кривой эскиза, проведённой по траектории."
+
+#: fission180/ribbon_config.py
+msgid "Clay from a sketch curve turned about an axis."
+msgstr "Создаёт форму из кривой эскиза, повёрнутой вокруг оси."
+
+#: fission180/ribbon_config.py
+msgid "Clay from a sketch curve, straight along a distance."
+msgstr "Создаёт форму из кривой эскиза, вытянутой по прямой на заданное расстояние."
+
+#: fission180/ribbon_config.py
+msgid "Clay laid around a scan and pulled onto it."
+msgstr "Укладывает форму вокруг скана и притягивает к нему."
+
+#: fission180/ribbon_config.py
+msgid "Clay through two or more sketch curves."
+msgstr "Создаёт форму через две или несколько кривых эскиза."
+
+#: fission180/ribbon_config.py
+msgid "Click a component on a view, then where the balloon goes."
+msgstr "Щёлкните компонент на виде, затем место для позиционной выноски."
+
+#: fission180/ribbon_config.py
+msgid "Click a dimension, then more points: each one from the point before."
+msgstr "Щёлкните размер, затем другие точки: каждая от предыдущей точки."
+
+#: fission180/ribbon_config.py
+msgid "Click a dimension, then more points: each one from the same start."
+msgstr "Щёлкните размер, затем другие точки: каждая от одного и того же начала."
+
+#: fission180/ribbon_config.py
+msgid "Click a face or plane and type; Finish Sketch, then Extrude or Emboss it."
+msgstr "Щёлкните грань или плоскость и введите текст; завершите эскиз, затем примените «Выдавливание» или «Рельеф»."
+
+#: fission180/ribbon_config.py
+msgid "Click a hole's edge, then where the note goes: size, depth, thread, count."
+msgstr "Щёлкните край отверстия, затем место для обозначения: размер, глубина, резьба, количество."
+
+#: fission180/ribbon_config.py
+msgid "Click a long view, then the two ends of the part to leave out."
+msgstr "Щёлкните длинный вид, затем оба конца пропускаемого участка."
+
+#: fission180/ribbon_config.py
+msgid "Click a slanted edge of a view, then place a view square to it."
+msgstr "Щёлкните наклонное ребро на виде, затем разместите вид перпендикулярно ему."
+
+#: fission180/ribbon_config.py
+msgid "Click a snap point on each component; component 1 moves onto component 2."
+msgstr "Щёлкните точку привязки на каждом компоненте; компонент 1 переместится к компоненту 2."
+
+#: fission180/ribbon_config.py
+msgid "Click a view, draw the cut line with two clicks, then place the section."
+msgstr "Щёлкните вид, начертите линию разреза двумя щелчками, затем разместите разрез."
+
+#: fission180/ribbon_config.py
+msgid "Click a view, the origin, then the place: every hole with a tag, X, Y, size."
+msgstr "Щёлкните вид, начало отсчёта, затем место: у каждого отверстия метка, X, Y, размер."
+
+#: fission180/ribbon_config.py
+msgid "Click a view, then a closed boundary around what should show inside."
+msgstr "Щёлкните вид, затем замкнутую границу вокруг того, что должно быть видно внутри."
+
+#: fission180/ribbon_config.py
+msgid "Click an edge, then where the text goes; type the text."
+msgstr "Щёлкните ребро, затем место для текста; введите текст."
+
+#: fission180/ribbon_config.py
+msgid "Click balloons, Enter, click where their line goes."
+msgstr "Щёлкните позиционные выноски, нажмите Enter, щёлкните место для их линии."
+
+#: fission180/ribbon_config.py
+msgid "Click bend centre lines of a flat pattern view: direction, angle and radius."
+msgstr "Щёлкните осевые линии сгибов на виде развёртки: направление, угол и радиус."
+
+#: fission180/ribbon_config.py
+msgid "Click next to what changed: a triangle with the revision's letter."
+msgstr "Щёлкните рядом с изменённым местом: треугольник с буквой изменения."
+
+#: fission180/ribbon_config.py
+msgid "Click the centre and the size of a circle on a view, then place it larger."
+msgstr "Щёлкните на виде центр и размер окружности, затем разместите увеличенный вид."
+
+#: fission180/ribbon_config.py
+msgid "Click the dimension that stays, then the ones to space evenly from it."
+msgstr "Щёлкните размер, который остаётся на месте, затем те, что нужно равномерно расставить от него."
+
+#: fission180/ribbon_config.py
+msgid "Click the holes of a pattern, Enter: marks and the line or circle through them."
+msgstr "Щёлкните отверстия массива и нажмите Enter: обозначения и линия или окружность через них."
+
+#: fission180/ribbon_config.py
+msgid "Click the joint's edge, then the line's start: type, side, size, length."
+msgstr "Щёлкните кромку соединения, затем начало линии: тип, сторона, размер, длина."
+
+#: fission180/ribbon_config.py
+msgid "Click the origin, then each point and where its value goes."
+msgstr "Щёлкните начало отсчёта, затем каждую точку и место для её значения."
+
+#: fission180/ribbon_config.py
+msgid "Click to select; drag a box (left to right: fully inside, right to left: touched); hold the button on the model for Select Other"
+msgstr "Щёлкните, чтобы выбрать; тяните рамку (слева направо: что целиком внутри, справа налево: чего она касается); удерживайте кнопку мыши на модели для команды «Выбрать другое»"
+
+#: fission180/ribbon_config.py
+msgid "Click two corners round what changed: a cloud with the revision's letter."
+msgstr "Щёлкните два угла вокруг изменённого места: облако с буквой изменения."
+
+#: fission180/ribbon_config.py
+msgid "Click two corners, then type."
+msgstr "Щёлкните два угла, затем введите текст."
+
+#: fission180/ribbon_config.py
+msgid "Click two edges: they reach to where they would meet (a rounded corner)."
+msgstr "Щёлкните два ребра: они продолжатся до точки встречи (скруглённый угол)."
+
+#: fission180/ribbon_config.py
+msgid "Close holes, turn flipped faces round, stitch cracks, or rebuild it closed."
+msgstr "Закрывает отверстия, разворачивает перевёрнутые грани, сшивает трещины или перестраивает тело замкнутым."
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Coincident"
+msgstr "Совпадение"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Collinear"
+msgstr "Коллинеарность"
+
+#: fission180/ribbon_config.py
+msgid "Command Search"
+msgstr "Поиск команд"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+#: fission180/versions_ui.py
+msgid "Compare"
+msgstr "Сравнить"
+
+#: fission180/ribbon_config.py
+msgid "CONDITIONS"
+msgstr "УСЛОВИЯ"
+
+#: fission180/ribbon_config.py
+msgid "CONFIGURE"
+msgstr "КОНФИГУРАЦИИ"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+#: fission180/sketch_explain_core.py
+msgid "Conic Curve"
+msgstr "Коническая кривая"
+
+#: fission180/ribbon_config.py
+msgid "CONNECT"
+msgstr "СОЕДИНЕНИЕ"
+
+#: fission180/ribbon_config.py
+msgid "CONSTRAINTS"
+msgstr "ОГРАНИЧЕНИЯ"
+
+#: fission180/ribbon_config.py
+msgctxt "simulation: what holds the part"
+msgid "CONSTRAINTS"
+msgstr "ЗАКРЕПЛЕНИЯ"
+
+#: fission180/ribbon_config.py
+msgid "CONSTRUCT"
+msgstr "ПОСТРОЕНИЕ"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_motion_ui.py
+#: fission180/simulation_setup_core.py
+msgid "Contact Manager"
+msgstr "Менеджер контактов"
+
+#: fission180/ribbon_config.py
+msgid "CONTACTS"
+msgstr "КОНТАКТЫ"
+
+#: fission180/ribbon_config.py
+msgid "Control Point Spline"
+msgstr "Сплайн по управляющим точкам"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Convergence Plot"
+msgstr "График сходимости"
+
+#: fission180/ribbon_config.py
+msgid "CONVERT"
+msgstr "КОНВЕРТАЦИЯ"
+
+#: fission180/ribbon_config.py
+#: fission180/sm_convert_ui.py
+#: fission180/unfold_ui.py
+msgid "Convert to Sheet Metal"
+msgstr "Конвертировать в листовой металл"
+
+#: fission180/ribbon_config.py
+msgid "COOLING"
+msgstr "ОХЛАЖДЕНИЕ"
+
+#: fission180/ribbon_config.py
+msgid "Copies about an axis that move alike."
+msgstr "Создаёт копии вокруг оси, которые движутся так же."
+
+#: fission180/ribbon_config.py
+msgid "COPPER POUR"
+msgstr "МЕДНЫЙ ПОЛИГОН"
+
+#: fission180/ribbon_config.py
+msgid "Copy a jointed component (a screw and its nut) to new places, joined there."
+msgstr "Копирует компонент с сопряжениями (винт с гайкой) на новые места, сразу с сопряжениями."
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_corner_ui.py
+msgid "Corner Closure"
+msgstr "Замыкание угла"
+
+#: fission180/ribbon_config.py
+msgid "CREATE"
+msgstr "СОЗДАНИЕ"
+
+#: fission180/ribbon_config.py
+#: fission180/shape_study_ui.py
+msgid "Create Mesh Body"
+msgstr "Создать сеточное тело"
+
+#: fission180/ribbon_config.py
+msgid "CRITERIA"
+msgstr "КРИТЕРИИ"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Curvature Comb Analysis"
+msgstr "Анализ гребёнкой кривизны"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Curvature Map Analysis"
+msgstr "Анализ карты кривизны"
+
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Data Panel"
+msgstr "Панель данных"
+
+#: fission180/ribbon_config.py
+msgid "DEFORMATION"
+msgstr "ДЕФОРМАЦИЯ"
+
+#: fission180/ribbon_config.py
+msgid "Design Preferences"
+msgstr "Настройки проекта"
+
+#: fission180/ribbon_config.py
+msgid "DESIGN SPACE"
+msgstr "ОБЛАСТЬ ПРОЕКТИРОВАНИЯ"
+
+#: fission180/ribbon_config.py
+msgid "DIMENSIONS"
+msgstr "РАЗМЕРЫ"
+
+#: fission180/ribbon_config.py
+msgid "Direct edits kept as one base feature per body, not as single steps."
+msgstr "Прямые правки хранятся как один базовый элемент на тело, а не отдельными шагами."
+
+#: fission180/ribbon_config.py
+msgid "DIRECT MESH EDITING"
+msgstr "ПРЯМОЕ РЕДАКТИРОВАНИЕ СЕТКИ"
+
+#: fission180/ribbon_config.py
+msgid "DISPLAY"
+msgstr "ОТОБРАЖЕНИЕ"
+
+#: fission180/ribbon_config.py
+msgid "Display Settings"
+msgstr "Настройки отображения"
+
+#: fission180/ribbon_config.py
+msgid "DOCUMENT"
+msgstr "ДОКУМЕНТ"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_ui.py
+msgid "DOF View"
+msgstr "Степени свободы"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Draft Analysis"
+msgstr "Анализ уклонов"
+
+#: fission180/ribbon_config.py
+msgid "Drag over things: everything the pointer passes is selected"
+msgstr "Ведите указатель по объектам: выбирается всё, над чем он проходит."
+
+#: fission180/ribbon_config.py
+msgid "Drag to move the view (or the middle button)"
+msgstr "Перетащите, чтобы сдвинуть вид (или средней кнопкой мыши)"
+
+#: fission180/ribbon_config.py
+msgid "Drag up or down (or the wheel)"
+msgstr "Перетащите вверх или вниз (или вращайте колесо мыши)"
+
+#: fission180/ribbon_config.py
+msgid "Dragging a component moves it along its joints (untick: a drag draws a box)"
+msgstr "Перетаскивание сдвигает компонент по его сопряжениям (снимите флажок: тогда рисуется рамка)"
+
+#: fission180/ribbon_config.py
+msgid "DRAWING"
+msgstr "ЧЕРТЁЖ"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_event.py
+#: fission180/simulation_event_ui.py
+#: fission180/simulation_studies_core.py
+msgid "Drop Test"
+msgstr "Испытание на падение"
+
+#: fission180/ribbon_config.py
+msgid "DXF curves into a sketch."
+msgstr "Вставляет кривые DXF в эскиз."
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Edge Polygon"
+msgstr "Многоугольник по стороне"
+
+#: fission180/ribbon_config.py
+msgid "Effects"
+msgstr "Эффекты"
+
+#: fission180/ribbon_config.py
+msgid "Electronics Cooling: every part against its limit, fans, vents, the air on a cut"
+msgstr "Охлаждение электроники: каждый компонент относительно своего предела, вентиляторы, вентиляционные отверстия, воздух в сечении"
+
+#: fission180/ribbon_config.py
+msgid "Electronics Cooling: heat sources, fans, vents, circuit boards"
+msgstr "Охлаждение электроники: источники тепла, вентиляторы, вентиляционные отверстия, платы"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Environmental Map Analysis"
+msgstr "Анализ отражения окружения"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Equal"
+msgstr "Равенство"
+
+#: fission180/ribbon_config.py
+msgid "Equal parts about an axis move alike."
+msgstr "Равные части вокруг оси движутся одинаково."
+
+#: fission180/ribbon_config.py
+msgid "Every face the same share of the surface."
+msgstr "Каждая грань получает равную долю поверхности."
+
+#: fission180/ribbon_config.py
+msgid "Every parameter and step computed again; the steps that fail are listed."
+msgstr "Заново рассчитывает все параметры и шаги; шаги с ошибками выводятся списком."
+
+#: fission180/ribbon_config.py
+msgid "Every save is a version: v1, v2, ... with a description"
+msgstr "Каждое сохранение — версия: v1, v2… с описанием"
+
+#: fission180/ribbon_config.py
+msgid "Every step is in the design at once: there is nothing to finish."
+msgstr "Каждый шаг сразу попадает в проект: завершать нечего."
+
+#: fission180/ribbon_config.py
+msgid "Everything of the same kind that is not selected, instead of what is"
+msgstr "Выбирает вместо выбранного все остальные объекты того же вида"
+
+#: fission180/ribbon_config.py
+msgid "Everything under the pointer, front to back (or hold the left button there)"
+msgstr "Всё под указателем, от ближнего к дальнему (или удерживайте там левую кнопку мыши)"
+
+#: fission180/ribbon_config.py
+msgid "EXPLORE"
+msgstr "ВАРИАНТЫ"
+
+#: fission180/ribbon_config.py
+msgid "EXPORT"
+msgstr "ЭКСПОРТ"
+
+#: fission180/ribbon_config.py
+msgid "Export ODB++"
+msgstr "Экспортировать ODB++"
+
+#: fission180/ribbon_config.py
+msgid "Face groups that touch become one."
+msgstr "Соприкасающиеся группы граней становятся одной."
+
+#: fission180/ribbon_config.py
+msgid "Faces from one opening to another, or through a body."
+msgstr "Строит грани от одного отверстия к другому или сквозь тело."
+
+#: fission180/ribbon_config.py
+msgid "Faces or edges taken out and the gap closed."
+msgstr "Грани или рёбра удаляются, разрыв закрывается."
+
+#: fission180/ribbon_config.py
+msgid "Faces or meshes into clay, clay into a body."
+msgstr "Конвертирует грани или сетки в форму, а форму — в тело."
+
+#: fission180/ribbon_config.py
+msgid "Faces you paint over become one face group."
+msgstr "Грани, которые вы закрашиваете, становятся одной группой граней."
+
+#: fission180/ribbon_config.py
+msgid "Faces: push/pull. Edges: fillet. A fillet face: change its radius."
+msgstr "Грани: нажать/вытянуть. Рёбра: скругление. Грань скругления: изменить радиус."
+
+#: fission180/ribbon_config.py
+msgid "Fills a body with a lattice inside a solid skin: a mesh body, for 3D printing."
+msgstr "Заполняет тело решёткой внутри сплошной оболочки: сеточное тело для 3D-печати."
+
+#: fission180/ribbon_config.py
+msgid "FINISH DIRECT EDITING"
+msgstr "ЗАВЕРШИТЬ ПРАВКУ СЕТКИ"
+
+#: fission180/ribbon_config.py
+msgid "FINISH FLAT PATTERN"
+msgstr "ЗАВЕРШИТЬ РАЗВЁРТКУ"
+
+#: fission180/ribbon_config.py
+msgid "FINISH FORM"
+msgstr "ЗАВЕРШИТЬ ФОРМУ"
+
+#: fission180/ribbon_config.py
+msgid "FINISH RESULTS"
+msgstr "ЗАКРЫТЬ РЕЗУЛЬТАТЫ"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Finish Results"
+msgstr "Закрыть результаты"
+
+#: fission180/ribbon_config.py
+msgid "FINISH SKETCH"
+msgstr "ЗАВЕРШИТЬ ЭСКИЗ"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+#: fission180/sketch_palette.py
+#: fission180/sketch_tools_ui.py
+msgid "Finish Sketch"
+msgstr "Завершить эскиз"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Finish with AutoConstrain"
+msgstr "Завершить с автоограничениями"
+
+#: fission180/ribbon_config.py
+msgid "Finished traces are not laid anew yet. Ripup Connected and then QuickRoute Signal finds a fresh way."
+msgstr "Готовые дорожки пока не прокладываются заново. «Снять трассировку цепи», а затем «Быстро развести сигнал» находит новый путь."
+
+#: fission180/ribbon_config.py
+msgid "Fission 180's own: Fusion's Thermal study has no time"
+msgstr "Своё в Fission 180: в тепловом исследовании Fusion нет времени"
+
+#: fission180/ribbon_config.py
+msgid "Fission 180's own: how far points swing at every frequency"
+msgstr "Своё в Fission 180: амплитуда колебаний точек на каждой частоте"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_fit_section_tool.py
+#: fission180/sketch_fit_section_ui.py
+msgid "Fit Curves to Mesh Section"
+msgstr "Вписать кривые в сечение сетки"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_ui.py
+msgid "Fit Point Spline"
+msgstr "Сплайн по определяющим точкам"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_marking.py
+msgid "Fix/Unfix"
+msgstr "Зафиксировать/Освободить"
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_flange_ui.py
+msgid "Flange"
+msgstr "Фланец"
+
+#: fission180/ribbon_config.py
+msgid "FLAT PATTERN"
+msgstr "РАЗВЁРТКА"
+
+#: fission180/ribbon_config.py
+msgid "Flip Component"
+msgstr "Перевернуть компонент"
+
+#: fission180/ribbon_config.py
+msgid "Fold the unfolded bends back."
+msgstr "Снова сгибает разогнутые сгибы."
+
+#: fission180/ribbon_config.py
+msgid "FOOTPRINT"
+msgstr "ПОСАДОЧНОЕ МЕСТО"
+
+#: fission180/ribbon_config.py
+msgid "FORM"
+msgstr "ФОРМА"
+
+#: fission180/ribbon_config.py
+msgid "FreeCAD's own workbenches; your designs stay open."
+msgstr "Открывает собственные верстаки FreeCAD; ваши проекты остаются открытыми."
+
+#: fission180/ribbon_config.py
+msgid "FreeCAD's workbenches"
+msgstr "Верстаки FreeCAD"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Freeform Selection"
+msgstr "Выбор произвольной областью"
+
+#: fission180/ribbon_config.py
+msgid "From Design: views of this design on a sheet"
+msgstr "Из проекта: виды этого проекта на листе"
+
+#: fission180/ribbon_config.py
+msgid "GD&T: characteristic, tolerance and datums; click an edge, then the place."
+msgstr "Допуски формы и расположения: характеристика, допуск и базы; щёлкните ребро, затем место."
+
+#: fission180/ribbon_config.py
+msgid "GENERATE"
+msgstr "ГЕНЕРАЦИЯ"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Generate Mesh"
+msgstr "Сгенерировать сетку"
+
+#: fission180/ribbon_config.py
+msgid "GENERATIVE DESIGN"
+msgstr "ГЕНЕРАТИВНОЕ ПРОЕКТИРОВАНИЕ"
+
+#: fission180/ribbon_config.py
+msgid "GEOMETRY"
+msgstr "ГЕОМЕТРИЯ"
+
+#: fission180/ribbon_config.py
+msgid "Give the rebuild up: the original is shown again"
+msgstr "Отменяет перестроение: снова показывается оригинал"
+
+#: fission180/ribbon_config.py
+msgid "Grid and Snaps"
+msgstr "Координатная сетка и привязки"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/simulation_time_ui.py
+msgid "Heat Curve"
+msgstr "График нагрева"
+
+#: fission180/ribbon_config.py
+msgid "Held edges and faces free again."
+msgstr "Замороженные рёбра и грани снова свободны."
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_hem_ui.py
+msgid "Hem"
+msgstr "Подгиб кромки"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_explain_core.py
+msgid "Horizontal/Vertical"
+msgstr "Горизонтальность/Вертикальность"
+
+#: fission180/ribbon_config.py
+msgid "How a textured look's pattern lies on a body: projection, turn, size."
+msgstr "Задаёт, как узор внешнего вида ложится на тело: проекцию, поворот, размер."
+
+#: fission180/ribbon_config.py
+msgid "How far the rebuild is: missing material red, extra green"
+msgstr "Как далеко продвинулось перестроение: недостающий материал красным, лишний зелёным"
+
+#: fission180/ribbon_config.py
+msgid "IN-CANVAS RENDER"
+msgstr "ВИЗУАЛИЗАЦИЯ В ОКНЕ"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_include3d.py
+#: fission180/sketch_tools_ui.py
+msgid "Include 3D Geometry"
+msgstr "Включить 3D-геометрию"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Initial Angular Velocity"
+msgstr "Начальная угловая скорость"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Initial Linear Velocity"
+msgstr "Начальная линейная скорость"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_molding_ui.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Injection Locations"
+msgstr "Точки впрыска"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_tools_ui.py
+msgid "Inscribed Polygon"
+msgstr "Вписанный многоугольник"
+
+#: fission180/ribbon_config.py
+msgid "INSERT"
+msgstr "ВСТАВКА"
+
+#: fission180/ribbon_config.py
+msgid "Insert Component"
+msgstr "Вставить компонент"
+
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Insert Design"
+msgstr "Вставить проект"
+
+#: fission180/ribbon_config.py
+msgid "Insert Electronic Design"
+msgstr "Вставить проект электроники"
+
+#: fission180/ribbon_config.py
+msgid "Inserted or derived designs whose file is not where it was"
+msgstr "Вставленные или производные проекты, файла которых нет на прежнем месте"
+
+#: fission180/ribbon_config.py
+msgid "INSPECT"
+msgstr "АНАЛИЗ"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_mode.py
+#: fission180/sketch_tools_ui.py
+msgctxt "sketch: the curves where the sketch plane cuts the part"
+msgid "Intersect"
+msgstr "Пересечение"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_intersection_ui.py
+msgid "Intersection Curve"
+msgstr "Кривая пересечения"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Iso-surface"
+msgstr "Изоповерхность"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Isocurve Analysis"
+msgstr "Анализ изокривых"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_iso_ui.py
+msgid "Isoparametric Curve"
+msgstr "Изопараметрическая кривая"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_solve_dialog.py
+#: fission180/simulation_ui.py
+msgid "Job Status"
+msgstr "Состояние расчётов"
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_bend_join.py
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Join by Bend"
+msgstr "Соединить сгибом"
+
+#: fission180/ribbon_config.py
+msgid "Join, cut or new body in one dialog; drag into the part to cut."
+msgstr "Объединение, вычитание или новое тело в одном окне; чтобы вычесть, тяните внутрь детали."
+
+#: fission180/ribbon_config.py
+msgid "Joint values at steps 0 to 100, played back."
+msgstr "Задаёт значения сопряжений на шагах от 0 до 100 и воспроизводит их."
+
+#: fission180/ribbon_config.py
+msgid "Keep a face of one component touching a face of another (a cam's follower)."
+msgstr "Удерживает грань одного компонента в касании с гранью другого (толкатель кулачка)."
+
+#: fission180/ribbon_config.py
+msgid "Keep the edits as one step in the timeline."
+msgstr "Сохраняет правки одним шагом истории построения."
+
+#: fission180/ribbon_config.py
+msgid "Lay bends flat to cut across them."
+msgstr "Разгибает сгибы, чтобы сделать вырез поперёк них."
+
+#: fission180/ribbon_config.py
+msgid "Lay it from another top or bottom face of the part."
+msgstr "Разворачивает от другой верхней или нижней грани детали."
+
+#: fission180/ribbon_config.py
+msgid "Lay the sheet metal part flat from a top or bottom face (FLAT PATTERN tab)."
+msgstr "Разворачивает деталь из листового металла от верхней или нижней грани (вкладка «РАЗВЁРТКА»)."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Legend Min/Max"
+msgstr "Мин./макс. легенды"
+
+#: fission180/ribbon_config.py
+msgid "LIBRARY"
+msgstr "БИБЛИОТЕКА"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Linear Global Load"
+msgstr "Линейная глобальная нагрузка"
+
+#: fission180/ribbon_config.py
+msgid "Lines, rectangles, circles and texts of your own on the sheet or on a view."
+msgstr "Добавляет ваши линии, прямоугольники, окружности и тексты на лист или на вид."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Load Case Attributes"
+msgstr "Атрибуты варианта нагружения"
+
+#: fission180/ribbon_config.py
+msgid "LOADS"
+msgstr "НАГРУЗКИ"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Loads and Constraints"
+msgstr "Нагрузки и закрепления"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_panels.py
+#: fission180/simulation_setup_core.py
+msgid "Local Mesh Control"
+msgstr "Локальная настройка сетки"
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Lofted Flange"
+msgstr "Фланец по сечениям"
+
+#: fission180/ribbon_config.py
+msgid "MAKE"
+msgstr "ПЕЧАТЬ И ЭКСПОРТ"
+
+#: fission180/ribbon_config.py
+msgid "Make a solid of even thickness sheet metal."
+msgstr "Превращает твёрдое тело равномерной толщины в листовой металл."
+
+#: fission180/ribbon_config.py
+msgid "MANAGE"
+msgstr "УПРАВЛЕНИЕ"
+
+#: fission180/ribbon_config.py
+msgid "Manage Physical Materials"
+msgstr "Управление физическими материалами"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_contact_ui.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Manual Contacts"
+msgstr "Контакты вручную"
+
+#: fission180/ribbon_config.py
+msgid "MANUFACTURING"
+msgstr "ИЗГОТОВЛЕНИЕ"
+
+#: fission180/ribbon_config.py
+msgid "Mass, volume, area, centre of mass and size of what is selected."
+msgstr "Показывает массу, объём, площадь, центр масс и размеры выбранного."
+
+#: fission180/ribbon_config.py
+msgid "MATERIALS"
+msgstr "МАТЕРИАЛЫ"
+
+#: fission180/ribbon_config.py
+msgid "Meander"
+msgstr "Меандр"
+
+#: fission180/ribbon_config.py
+msgid "Menu"
+msgstr "Меню"
+
+#: fission180/ribbon_config.py
+msgid "MESH"
+msgstr "СЕТКА"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Midpoint"
+msgstr "Середина"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Midpoint Line"
+msgstr "Линия от середины"
+
+#: fission180/ribbon_config.py
+msgid "MILLING"
+msgstr "ФРЕЗЕРОВАНИЕ"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Minimum Radius Analysis"
+msgstr "Анализ минимального радиуса"
+
+#: fission180/ribbon_config.py
+msgid "MODIFY"
+msgstr "ИЗМЕНЕНИЕ"
+
+#: fission180/ribbon_config.py
+msgid "Move Component"
+msgstr "Переместить компонент"
+
+#: fission180/ribbon_config.py
+msgid "Move or turn the picked faces with arrows and turn handles."
+msgstr "Перемещает или поворачивает выбранные грани стрелками и ручками поворота."
+
+#: fission180/ribbon_config.py
+msgid "Move round the base view and click: top, side and isometric views."
+msgstr "Двигайте указатель вокруг базового вида и щёлкайте: виды сверху, сбоку и изометрия."
+
+#: fission180/ribbon_config.py
+#: fission180/viewports_ui.py
+msgid "Multiple Views"
+msgstr "Несколько видов"
+
+#: fission180/ribbon_config.py
+msgid "Navigation, units of new designs, design history, materials, graphics."
+msgstr "Задаёт навигацию, единицы новых проектов, историю построения, материалы, графику."
+
+#: fission180/ribbon_config.py
+msgid "Needs a DWG converter program on this computer; a DXF otherwise."
+msgstr "Нужна программа-конвертер DWG на этом компьютере; иначе DXF."
+
+#: fission180/ribbon_config.py
+#: fission180/vr_menus_core.py
+msgid "New"
+msgstr "Создать"
+
+#: fission180/ribbon_config.py
+msgid "New points on edges, joined across the faces."
+msgstr "Добавляет новые точки на рёбрах и соединяет их через грани."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_ui.py
+msgid "New Simulation Study"
+msgstr "Новое исследование симуляции"
+
+#: fission180/ribbon_config.py
+msgid "Object Visibility"
+msgstr "Видимость объектов"
+
+#: fission180/ribbon_config.py
+msgid "On: orbiting, panning and zooming with the playhead past the scratch zone is recorded as a View action. Off: the view is yours."
+msgstr "Включено: орбита, панорамирование и масштаб вида записываются как действие «Вид», когда бегунок времени стоит за пределами подготовительной зоны. Отключено: вид можно менять свободно."
+
+#: fission180/ribbon_config.py
+msgid "One design in several variants, kept in a table."
+msgstr "Создаёт несколько вариантов одного проекта, заданных таблицей."
+
+#: fission180/ribbon_config.py
+msgid "One electronics design cannot stand inside another yet. Copy and Paste takes parts and wires over."
+msgstr "Вложить один проект электроники в другой пока нельзя. Компоненты и проводники можно перенести копированием и вставкой."
+
+#: fission180/ribbon_config.py
+msgid "One face, corner by corner."
+msgstr "Создаёт одну грань, вершина за вершиной."
+
+#: fission180/ribbon_config.py
+msgid "Only edges of bodies"
+msgstr "Только рёбра тел"
+
+#: fission180/ribbon_config.py
+msgid "Only faces of bodies"
+msgstr "Только грани тел"
+
+#: fission180/ribbon_config.py
+msgid "Only for a study solved with adaptive mesh refinement (Settings)"
+msgstr "Только для исследования, рассчитанного с адаптивным измельчением сетки («Настройки»)"
+
+#: fission180/ribbon_config.py
+msgid "Only whole bodies; the active priority clicked again clears the filter"
+msgstr "Только тела целиком; повторный щелчок по активному приоритету снимает фильтр"
+
+#: fission180/ribbon_config.py
+msgid "Only whole components: a click on a body selects its component"
+msgstr "Только компоненты целиком: щелчок по телу выбирает его компонент"
+
+#: fission180/ribbon_config.py
+msgid "Open a closed sheet: a face, an edge or a line."
+msgstr "Раскрывает замкнутый лист: грань, ребро или линия."
+
+#: fission180/ribbon_config.py
+msgid "Or double-click a dimension: text, tolerance, fits, basic, reference."
+msgstr "Или дважды щёлкните размер: текст, допуск, посадки, теоретически точный, справочный."
+
+#: fission180/ribbon_config.py
+msgid "Or double-click a view"
+msgstr "Или дважды щёлкните вид"
+
+#: fission180/ribbon_config.py
+msgid "Or double-click the title block"
+msgstr "Или дважды щёлкните основную надпись"
+
+#: fission180/ribbon_config.py
+msgid "Or right-click a sheet's tab, or the drawing in the browser"
+msgstr "Или щёлкните правой кнопкой мыши вкладку листа или чертёж в дереве модели"
+
+#: fission180/ribbon_config.py
+msgid "Orbit"
+msgstr "Орбита"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Overall Slot"
+msgstr "Паз по габариту"
+
+#: fission180/ribbon_config.py
+msgid "PACKAGE"
+msgstr "КОРПУС"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Paint Selection"
+msgstr "Выбор кистью"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Parallel"
+msgstr "Параллельность"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Patch"
+msgstr "Заплатка"
+
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Pattern"
+msgstr "Массив"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Perpendicular"
+msgstr "Перпендикулярность"
+
+#: fission180/ribbon_config.py
+msgid "Pick an edge, a circle or two things; the right kind of dimension follows."
+msgstr "Выберите ребро, окружность или два объекта; подходящий вид размера определится сам."
+
+#: fission180/ribbon_config.py
+msgid "Pick single faces of a mesh body: delete, fill, group, turn, move, smooth."
+msgstr "Выбирайте отдельные грани сеточного тела: удалить, заполнить, сгруппировать, повернуть, переместить, сгладить."
+
+#: fission180/ribbon_config.py
+msgid "Pick views, tables, text or balloons, then two points (or drag a view)."
+msgstr "Выберите виды, таблицы, текст или позиционные выноски, затем две точки (или перетащите вид)."
+
+#: fission180/ribbon_config.py
+msgid "Pick views, then type the angle."
+msgstr "Выберите виды, затем введите угол."
+
+#: fission180/ribbon_config.py
+msgid "PLACE"
+msgstr "РАЗМЕЩЕНИЕ"
+
+#: fission180/ribbon_config.py
+msgid "PLASTIC"
+msgstr "ПЛАСТИК"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_extras.py
+#: fission180/simulation_ui.py
+msgid "Point Mass (Auto)"
+msgstr "Точечная масса (авто)"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Point Mass (Manual)"
+msgstr "Точечная масса (вручную)"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Point Probes"
+msgstr "Точечные пробники"
+
+#: fission180/ribbon_config.py
+msgid "PREPARE"
+msgstr "ПОДГОТОВКА"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Prescribed Rotation"
+msgstr "Заданный поворот"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Prescribed Translation"
+msgstr "Заданное перемещение"
+
+#: fission180/ribbon_config.py
+#: fission180/shape_study_ui.py
+#: fission180/simulation_core.py
+#: fission180/simulation_setup_core.py
+msgid "Preserve Region"
+msgstr "Сохраняемая область"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_molding_ui.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Process Settings"
+msgstr "Настройки процесса"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+#: fission180/sketch_mode.py
+#: fission180/sketch_tools_ui.py
+msgctxt "sketch: project geometry"
+msgid "Project"
+msgstr "Спроецировать"
+
+#: fission180/ribbon_config.py
+msgid "Project / Include"
+msgstr "Спроецировать / Включить"
+
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Project and Recovery Settings"
+msgstr "Настройки рабочей папки и восстановления"
+
+#: fission180/ribbon_config.py
+msgid "Project folder, recovery copies, version descriptions, git"
+msgstr "Рабочая папка, копии для восстановления, описания версий, git"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface"
+msgstr "Спроецировать на поверхность"
+
+#: fission180/ribbon_config.py
+msgid "PUBLISH"
+msgstr "ПУБЛИКАЦИЯ"
+
+#: fission180/ribbon_config.py
+msgid "Push and pull a body like clay, then turn it into an ordinary body."
+msgstr "Вытягивайте и вдавливайте тело, как глину, затем превратите его в обычное тело."
+
+#: fission180/ribbon_config.py
+msgid "Push to 3D PCB"
+msgstr "Передать в 3D-плату"
+
+#: fission180/ribbon_config.py
+msgid "Push, pull, turn and scale faces, edges and points."
+msgstr "Вдавливает, вытягивает, поворачивает и масштабирует грани, рёбра и точки."
+
+#: fission180/ribbon_config.py
+msgid "QUICK ROUTE"
+msgstr "БЫСТРАЯ ТРАССИРОВКА"
+
+#: fission180/ribbon_config.py
+msgid "Quicker, less exact drawing."
+msgstr "Включает быстрое, менее точное отображение."
+
+#: fission180/ribbon_config.py
+msgid "QuickRoute Guided"
+msgstr "Быстро развести по направляющей"
+
+#: fission180/ribbon_config.py
+msgid "QuickRoute Smooth"
+msgstr "Быстро развести плавно"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Reaction Force"
+msgstr "Сила реакции"
+
+#: fission180/ribbon_config.py
+msgid "Rebuild a closed (watertight) body from a broken mesh (Repair > Rebuild)."
+msgstr "Перестраивает замкнутое (герметичное) тело из повреждённой сетки («Исправить > Перестроить»)."
+
+#: fission180/ribbon_config.py
+msgid "Recent designs, New design, Open"
+msgstr "Недавние проекты, новый проект, открытие файлов"
+
+#: fission180/ribbon_config.py
+msgid "Recent designs, New design, Open (Fusion's Home icon, at the far left)"
+msgstr "Недавние проекты, новый проект, открытие файлов (значок «Главная», как в Fusion, у левого края)"
+
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Recover Documents"
+msgstr "Восстановить документы"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+#: fission180/vr_menus_core.py
+msgid "Redo"
+msgstr "Вернуть"
+
+#: fission180/ribbon_config.py
+msgid "Reference a PCB"
+msgstr "Указать связанную плату"
+
+#: fission180/ribbon_config.py
+msgid "Reference a Schematic"
+msgstr "Указать связанную схему"
+
+#: fission180/ribbon_config.py
+#: fission180/unfold_ui.py
+msgid "Refold"
+msgstr "Согнуть"
+
+#: fission180/ribbon_config.py
+msgid "RENDER"
+msgstr "ВИЗУАЛИЗАЦИЯ"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_primitives_ui.py
+#: fission180/simulation_ui.py
+msgid "Replace with Primitives"
+msgstr "Заменить примитивами"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Report"
+msgstr "Отчёт"
+
+#: fission180/ribbon_config.py
+msgid "RESULT TOOLS"
+msgstr "РАБОТА С РЕЗУЛЬТАТАМИ"
+
+#: fission180/ribbon_config.py
+msgid "RESULTS"
+msgstr "РЕЗУЛЬТАТЫ"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Results Details"
+msgstr "Подробности результатов"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_motion.py
+#: fission180/simulation_motion_ui.py
+#: fission180/simulation_setup_core.py
+msgid "Rigid Bodies"
+msgstr "Жёсткие тела"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Rigid Body Connector"
+msgstr "Жёсткая связь"
+
+#: fission180/ribbon_config.py
+#: fission180/rip_ui.py
+#: fission180/unfold_ui.py
+msgid "Rip"
+msgstr "Разрыв"
+
+#: fission180/ribbon_config.py
+msgid "ROUTE"
+msgstr "ТРАССИРОВКА"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Ruled"
+msgstr "Линейчатая"
+
+#: fission180/ribbon_config.py
+msgid "RULES"
+msgstr "ПРАВИЛА"
+
+#: fission180/ribbon_config.py
+msgid "Run ULP"
+msgstr "Запустить ULP"
+
+#: fission180/ribbon_config.py
+msgid "Run, create and edit scripts and add-ins; Run on Startup."
+msgstr "Запускает, создаёт и редактирует скрипты и дополнения, при желании запускает их при старте."
+
+#: fission180/ribbon_config.py
+#: fission180/save_copy_ui.py
+#: fission180/versions_ui.py
+msgid "Save As Latest"
+msgstr "Сохранить как последнюю версию"
+
+#: fission180/ribbon_config.py
+msgid "SCHEMATIC"
+msgstr "СХЕМА"
+
+#: fission180/ribbon_config.py
+#: fission180/section_ui.py
+msgid "Section Analysis"
+msgstr "Анализ сечения"
+
+#: fission180/ribbon_config.py
+msgid "SELECT"
+msgstr "ВЫБОР"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Select Body Priority"
+msgstr "Приоритет: тела"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_tools_ui.py
+msgid "Select By Boundary"
+msgstr "Выбрать по границе"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_tools_ui.py
+msgid "Select By Size"
+msgstr "Выбрать по размеру"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Select Component Priority"
+msgstr "Приоритет: компоненты"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Select Edge Priority"
+msgstr "Приоритет: рёбра"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Select Face Priority"
+msgstr "Приоритет: грани"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_ui.py
+msgid "Select Other"
+msgstr "Выбрать другое"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_ui.py
+msgid "Select Through"
+msgstr "Выбирать насквозь"
+
+#: fission180/ribbon_config.py
+msgid "Selection Filters"
+msgstr "Фильтры выбора"
+
+#: fission180/ribbon_config.py
+msgid "Selection Priority"
+msgstr "Приоритет выбора"
+
+#: fission180/ribbon_config.py
+msgid "Selection Tools"
+msgstr "Инструменты выбора"
+
+#: fission180/ribbon_config.py
+msgid "Send the bodies straight to your slicer (or save a 3MF / STL file)."
+msgstr "Отправляет тела прямо в слайсер (или сохраняет файл 3MF / STL)."
+
+#: fission180/ribbon_config.py
+msgid "SETUP"
+msgstr "НАСТРОЙКА"
+
+#: fission180/ribbon_config.py
+msgctxt "group with rules, looks and scene"
+msgid "SETUP"
+msgstr "НАСТРОЙКА"
+
+#: fission180/ribbon_config.py
+msgctxt "machining: how the part lies on the machine"
+msgid "SETUP"
+msgstr "УСТАНОВ"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_molding_ui.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Setup Summary"
+msgstr "Сводка исследования"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/simulation_shake_ui.py
+msgid "Shake Curve"
+msgstr "График вибрации"
+
+#: fission180/ribbon_config.py
+#: fission180/shape_study_ui.py
+#: fission180/simulation_setup_core.py
+msgid "Shape Criteria"
+msgstr "Критерии формы"
+
+#: fission180/ribbon_config.py
+msgid "SHAPE OPTIMIZATION"
+msgstr "ОПТИМИЗАЦИЯ ФОРМЫ"
+
+#: fission180/ribbon_config.py
+msgid "SHEET METAL"
+msgstr "ЛИСТОВОЙ МЕТАЛЛ"
+
+#: fission180/ribbon_config.py
+msgid "Shift + middle mouse button"
+msgstr "Shift + средняя кнопка мыши"
+
+#: fission180/ribbon_config.py
+msgid "Show as Box"
+msgstr "Показать без сглаживания"
+
+#: fission180/ribbon_config.py
+msgid "Show Browser"
+msgstr "Показать дерево модели"
+
+#: fission180/ribbon_config.py
+msgid "Show Control Frame"
+msgstr "Показать управляющий каркас"
+
+#: fission180/ribbon_config.py
+msgid "Show Data Panel"
+msgstr "Показать панель данных"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/simulation_ui.py
+msgid "Show Mesh"
+msgstr "Показать сетку"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Show Min/Max"
+msgstr "Показать мин./макс."
+
+#: fission180/ribbon_config.py
+msgid "Show Navigation Bar"
+msgstr "Показать панель навигации"
+
+#: fission180/ribbon_config.py
+msgid "Show Smooth"
+msgstr "Показать сглаженной"
+
+#: fission180/ribbon_config.py
+msgid "Show Text Commands"
+msgstr "Показать текстовые команды"
+
+#: fission180/ribbon_config.py
+msgid "Show Timeline"
+msgstr "Показать историю построения"
+
+#: fission180/ribbon_config.py
+msgid "Show ViewCube"
+msgstr "Показать видовой куб"
+
+#: fission180/ribbon_config.py
+#: fission180/silhouette_ui.py
+#: fission180/timeline_core.py
+msgid "Silhouette Split"
+msgstr "Разделить по силуэту"
+
+#: fission180/ribbon_config.py
+msgid "SIMPLIFY"
+msgstr "УПРОЩЕНИЕ"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_results.py
+#: fission180/simulation_simplify_ui.py
+msgid "Simplify"
+msgstr "Упростить"
+
+#: fission180/ribbon_config.py
+msgid "SIMULATE"
+msgstr "СИМУЛЯЦИЯ"
+
+#: fission180/ribbon_config.py
+#: fission180/viewports_ui.py
+msgid "Single View"
+msgstr "Один вид"
+
+#: fission180/ribbon_config.py
+msgid "SKETCH"
+msgstr "ЭСКИЗ"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+#: fission180/sketch_intersection_ui.py
+msgid "Sketch Curves"
+msgstr "Кривые эскиза"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_dimension_tool.py
+#: fission180/sketch_marking.py
+msgid "Sketch Dimension"
+msgstr "Размер эскиза"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_scale_tool.py
+#: fission180/sketch_scale_ui.py
+msgid "Sketch Scale"
+msgstr "Масштабировать эскиз"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Slice Plane"
+msgstr "Секущая плоскость"
+
+#: fission180/ribbon_config.py
+msgid "SOLID"
+msgstr "ТВЁРДОЕ ТЕЛО"
+
+#: fission180/ribbon_config.py
+msgid "SOLVE"
+msgstr "РАСЧЁТ"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_configurations_ui.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_molding_ui.py
+msgid "Solve"
+msgstr "Рассчитать"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_ui.py
+msgid "Solve Configurations"
+msgstr "Рассчитать конфигурации"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Solver Data"
+msgstr "Данные решателя"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_explain_core.py
+msgid "Spline"
+msgstr "Сплайн"
+
+#: fission180/ribbon_config.py
+#: fission180/split_face_ui.py
+#: fission180/timeline_core.py
+msgid "Split Face"
+msgstr "Разделить грань"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_spun_ui.py
+msgid "Spun Profile"
+msgstr "Профиль вращения"
+
+#: fission180/ribbon_config.py
+msgid "Star points, T points and crossings found and put right."
+msgstr "Находит и исправляет звёздчатые точки, T-точки и самопересечения."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/simulation_steps_ui.py
+msgid "Step Curve"
+msgstr "График по шагам"
+
+#: fission180/ribbon_config.py
+msgid "STEP with components, IGES, STL, 3MF, OBJ; a sketch as DXF."
+msgstr "STEP с компонентами, IGES, STL, 3MF, OBJ; эскиз в DXF."
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Stitch"
+msgstr "Сшить"
+
+#: fission180/ribbon_config.py
+msgid "STORYBOARD"
+msgstr "РАСКАДРОВКА"
+
+#: fission180/ribbon_config.py
+msgid "STUDY"
+msgstr "ИССЛЕДОВАНИЕ"
+
+#: fission180/ribbon_config.py
+msgid "SURFACE"
+msgstr "ПОВЕРХНОСТЬ"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Surface Probes"
+msgstr "Пробники на поверхности"
+
+#: fission180/ribbon_config.py
+msgid "SVG curves into a sketch."
+msgstr "Вставляет кривые SVG в эскиз."
+
+#: fission180/ribbon_config.py
+msgid "SWITCH"
+msgstr "ПЕРЕКЛЮЧЕНИЕ"
+
+#: fission180/ribbon_config.py
+msgid "SYMBOL"
+msgstr "СИМВОЛ"
+
+#: fission180/ribbon_config.py
+msgid "SYMBOLS"
+msgstr "ОБОЗНАЧЕНИЯ"
+
+#: fission180/ribbon_config.py
+msgid "SYMMETRY"
+msgstr "СИММЕТРИЯ"
+
+#: fission180/ribbon_config.py
+msgid "TABLES"
+msgstr "ТАБЛИЦЫ"
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+msgid "Tangent"
+msgstr "Касание"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Tangent Arc"
+msgstr "Касательная дуга"
+
+#: fission180/ribbon_config.py
+#: fission180/tangent.py
+#: fission180/tangent_ui.py
+#: fission180/timeline_core.py
+msgid "Tangent Relationship"
+msgstr "Связь по касанию"
+
+#: fission180/ribbon_config.py
+msgid "Tell us what went wrong; you see the whole report before anything is sent"
+msgstr "Отправляет сообщение о том, что пошло не так; перед отправкой вы увидите весь отчёт"
+
+#: fission180/ribbon_config.py
+#: fission180/text_ui.py
+msgid "TEXT"
+msgstr "ТЕКСТ"
+
+#: fission180/ribbon_config.py
+msgid "The 2D board has followed already: this shows it"
+msgstr "2D-плата уже обновлена: эта команда показывает её"
+
+#: fission180/ribbon_config.py
+msgid "The 3D board follows by itself: this shows it"
+msgstr "3D-плата обновляется сама: эта команда показывает её"
+
+#: fission180/ribbon_config.py
+msgid "The bends of a flat pattern view, with their identifiers."
+msgstr "Составляет таблицу сгибов вида развёртки с их обозначениями."
+
+#: fission180/ribbon_config.py
+msgid "The board with its parts, in the design's 3D view"
+msgstr "Плата с компонентами в 3D-виде проекта"
+
+#: fission180/ribbon_config.py
+msgid "The bodies between a smallest and a largest size"
+msgstr "Выбирает тела размером от наименьшего до наибольшего"
+
+#: fission180/ribbon_config.py
+msgid "The bodies inside or outside a box, a cylinder or a sphere"
+msgstr "Выбирает тела внутри или снаружи параллелепипеда, цилиндра или сферы"
+
+#: fission180/ribbon_config.py
+msgid "The cage itself."
+msgstr "Сам управляющий каркас."
+
+#: fission180/ribbon_config.py
+msgid "The clay becomes ordinary bodies, one step in the timeline."
+msgstr "Форма становится обычными телами, один шаг истории построения."
+
+#: fission180/ribbon_config.py
+msgid "The components a view shows, numbered, with a balloon on each."
+msgstr "Нумерует компоненты, видимые на виде, и ставит на каждый позиционную выноску."
+
+#: fission180/ribbon_config.py
+msgid "The design as it was before this form was opened."
+msgstr "Возвращает проект к состоянию до открытия этой формы."
+
+#: fission180/ribbon_config.py
+msgid "The design in your VR headset at true size; again to end VR. A beta: tested with a Meta Quest 3 through Virtual Desktop on Windows"
+msgstr "Проект в VR-шлеме в натуральную величину; ещё раз, чтобы завершить VR. Бета-версия: проверено с Meta Quest 3 через Virtual Desktop в Windows"
+
+#: fission180/ribbon_config.py
+msgid "The electronics design for KiCad 9 or 10"
+msgstr "Проект электроники для KiCad 9 или 10"
+
+#: fission180/ribbon_config.py
+msgid "The face groups of mesh bodies in colours of their own, or not."
+msgstr "Включает или отключает показ групп граней сеточных тел разными цветами."
+
+#: fission180/ribbon_config.py
+msgid "The faces on both sides of an edge taken apart."
+msgstr "Грани по обе стороны ребра разъединяются."
+
+#: fission180/ribbon_config.py
+msgid "The first view of the design: orientation, style and scale; click to place it."
+msgstr "Размещает первый вид проекта: ориентация, стиль и масштаб; щёлкните, чтобы разместить."
+
+#: fission180/ribbon_config.py
+msgid "The flat pattern as a STEP solid at full size, for CAM or another CAD."
+msgstr "Сохраняет развёртку как твёрдое тело STEP в натуральную величину для CAM или другой САПР."
+
+#: fission180/ribbon_config.py
+msgid "The flat pattern as DXF for a laser or water-jet cutter, bend lines on layers."
+msgstr "Сохраняет развёртку в DXF для лазерной или гидроабразивной резки, линии сгиба на отдельных слоях."
+
+#: fission180/ribbon_config.py
+msgid "The force each constraint takes (when the solve worked them out)"
+msgstr "Сила, которую воспринимает каждое закрепление (если она рассчитана)"
+
+#: fission180/ribbon_config.py
+msgid "The loads and constraints drawn on the results (with the SETUP tab's glyphs)"
+msgstr "Нагрузки и закрепления поверх результатов (со значками вкладки «НАСТРОЙКА»)"
+
+#: fission180/ribbon_config.py
+msgid "The material libraries: Physical and Appearance, favourites, your own."
+msgstr "Открывает библиотеки материалов: физические, внешний вид, избранное, ваши собственные."
+
+#: fission180/ribbon_config.py
+msgid "The parts list (or a bend table) as a file for a spreadsheet."
+msgstr "Сохраняет перечень деталей (или таблицу сгибов) в файл для электронной таблицы."
+
+#: fission180/ribbon_config.py
+msgid "The picked edges and faces held where they are."
+msgstr "Выбранные рёбра и грани остаются на месте."
+
+#: fission180/ribbon_config.py
+msgid "The picked edges made sharp."
+msgstr "Выбранные рёбра становятся острыми."
+
+#: fission180/ribbon_config.py
+msgid "The picked edges made smooth again."
+msgstr "Выбранные рёбра снова становятся гладкими."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces become one face group."
+msgstr "Выбранные грани становятся одной группой граней."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces cut into smaller ones."
+msgstr "Выбранные грани делятся на меньшие."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces go and the gap is closed."
+msgstr "Выбранные грани удаляются, разрыв закрывается."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces go, the hole stays open."
+msgstr "Выбранные грани удаляются, отверстие остаётся открытым."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces leave the symmetry."
+msgstr "Выбранные грани выходят из симметрии."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces made round about an axis."
+msgstr "Выбранные грани становятся круглыми вокруг оси."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces smoothed; their rim stays."
+msgstr "Выбранные грани сглаживаются, их край остаётся на месте."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces turned over."
+msgstr "Выбранные грани переворачиваются."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces, edges or points taken out (Del)."
+msgstr "Выбранные грани, рёбра или точки удаляются (Del)."
+
+#: fission180/ribbon_config.py
+msgid "The picked points evened out."
+msgstr "Выбранные точки выравниваются плавно."
+
+#: fission180/ribbon_config.py
+msgid "The picked points into one line."
+msgstr "Выбранные точки ложатся на одну прямую."
+
+#: fission180/ribbon_config.py
+msgid "The picked points into one plane."
+msgstr "Выбранные точки ложатся в одну плоскость."
+
+#: fission180/ribbon_config.py
+msgid "The picked points onto another body's surface."
+msgstr "Выбранные точки ложатся на поверхность другого тела."
+
+#: fission180/ribbon_config.py
+msgid "The project folder's designs with thumbnails (Fusion's Data Panel)"
+msgstr "Проекты рабочей папки с миниатюрами (панель данных, как в Fusion)"
+
+#: fission180/ribbon_config.py
+msgid "The rebuild takes the original's name and place"
+msgstr "Перестроенное тело получает имя и место оригинала"
+
+#: fission180/ribbon_config.py
+msgid "The router cannot follow a sketched path yet. Route Manual goes where you click and round what is in its way."
+msgstr "Трассировщик пока не может следовать нарисованной траектории. «Ручная трассировка» идёт туда, куда вы щёлкаете, и обходит препятствия."
+
+#: fission180/ribbon_config.py
+msgid "The sheet's revisions in its top right corner: type what changed, when, by whom."
+msgstr "Изменения листа в его правом верхнем углу: введите, что изменено, когда и кем."
+
+#: fission180/ribbon_config.py
+msgid "The smooth body with the cage round it."
+msgstr "Гладкое тело с управляющим каркасом вокруг него."
+
+#: fission180/ribbon_config.py
+msgid "The smooth body with the cage's lines on it."
+msgstr "Гладкое тело с линиями управляющего каркаса на нём."
+
+#: fission180/ribbon_config.py
+msgid "The surface through the points, or the points on it."
+msgstr "Поверхность проходит через точки или точки ложатся на неё."
+
+#: fission180/ribbon_config.py
+msgid "The title block's fields: where they are, how big; save it as a template."
+msgstr "Задаёт место и размер полей основной надписи; её можно сохранить как шаблон."
+
+#: fission180/ribbon_config.py
+msgid "The values the legend's colours run between (not for the safety factor)"
+msgstr "Значения, между которыми меняются цвета легенды (кроме коэффициента запаса)"
+
+#: fission180/ribbon_config.py
+msgid "The whole design as STEP + STL + 3MF + a picture, in a folder beside it."
+msgstr "Сохраняет весь проект как STEP + STL + 3MF + картинка в папке рядом с ним."
+
+#: fission180/ribbon_config.py
+msgid "The window with all files for the board maker"
+msgstr "Окно со всеми файлами для изготовителя плат"
+
+#: fission180/ribbon_config.py
+msgid "There is no window of that name: see Grid Settings, Display Layers and Design Rules."
+msgstr "Окна с таким именем нет: см. «Настройки координатной сетки», «Отображаемые слои» и «Правила проектирования»."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_panels.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Thermal Loads"
+msgstr "Тепловые нагрузки"
+
+#: fission180/ribbon_config.py
+msgid "Thin walls, tight bends or the distance from a mesh in colours, while you shape."
+msgstr "Показывает цветом тонкие стенки, крутые изгибы или расстояние от сетки прямо во время лепки."
+
+#: fission180/ribbon_config.py
+msgid "This format is not written yet. Board makers take the Gerber and drill files as well."
+msgstr "Этот формат пока не записывается. Изготовители плат принимают также файлы Gerber и файлы сверловки."
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Three Point Arc Slot"
+msgstr "Дуговой паз по 3 точкам"
+
+#: fission180/ribbon_config.py
+msgid "Tie two joints: when one moves, the other follows by a ratio (gear and rack)."
+msgstr "Связывает два сопряжения: движется одно, другое следует с заданным отношением (шестерня и рейка)."
+
+#: fission180/ribbon_config.py
+msgid "Toggle Construction"
+msgstr "Вспомогательная геометрия вкл/выкл"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_ui.py
+msgid "Toggle Gravity On/Off"
+msgstr "Сила тяжести вкл/выкл"
+
+#: fission180/ribbon_config.py
+msgid "Traces are not lengthened by themselves yet. Route Differential Pair shows the lengths; draw the bends with Route Manual."
+msgstr "Дорожки пока не удлиняются сами. «Трассировка дифференциальной пары» показывает длины; изгибы начертите командой «Ручная трассировка»."
+
+#: fission180/ribbon_config.py
+msgid "TRANSFORM"
+msgstr "ПРЕОБРАЗОВАНИЕ"
+
+#: fission180/ribbon_config.py
+msgid "Trim or split a mesh body with a plane, the cut closed."
+msgstr "Обрезает или разделяет сеточное тело плоскостью, срез закрывается."
+
+#: fission180/ribbon_config.py
+msgid "Tumbles in any direction, rolling included"
+msgstr "Вращает вид в любом направлении, в том числе с завалом набок"
+
+#: fission180/ribbon_config.py
+msgid "Turns about the up axis and tilts; never rolls"
+msgstr "Вращает вокруг вертикальной оси и наклоняет вид, но никогда не заваливает его набок"
+
+#: fission180/ribbon_config.py
+msgid "Two open rims joined into one edge."
+msgstr "Два открытых края сливаются в одно ребро."
+
+#: fission180/ribbon_config.py
+msgid "Two or more points made one."
+msgstr "Две точки или больше становятся одной."
+
+#: fission180/ribbon_config.py
+msgid "Two sides of one body move alike."
+msgstr "Две стороны одного тела движутся одинаково."
+
+#: fission180/ribbon_config.py
+msgid "Two to four studies in split views on one colour scale"
+msgstr "От двух до четырёх исследований в разделённом окне с одной цветовой шкалой"
+
+#: fission180/ribbon_config.py
+#: fission180/viewports_ui.py
+msgid "Two Views Horizontal"
+msgstr "Два вида по горизонтали"
+
+#: fission180/ribbon_config.py
+#: fission180/viewports_ui.py
+msgid "Two Views Vertical"
+msgstr "Два вида по вертикали"
+
+#: fission180/ribbon_config.py
+msgid "Type the number, click the balloon that gets it; the parts list sorts."
+msgstr "Введите номер, щёлкните позиционную выноску, которая его получит; перечень деталей сортируется."
+
+#: fission180/ribbon_config.py
+msgid "ULP is EAGLE's own script language. Run Script runs Python here."
+msgstr "ULP — собственный язык скриптов EAGLE. «Запустить скрипт» выполняет здесь Python."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Undeformed"
+msgstr "Без деформации"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Undeformed Model"
+msgstr "Недеформированная модель"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+#: fission180/vr_menus_core.py
+msgid "Undo"
+msgstr "Отменить"
+
+#: fission180/ribbon_config.py
+#: fission180/unfold_ui.py
+msgid "Unfold"
+msgstr "Разогнуть"
+
+#: fission180/ribbon_config.py
+msgid "UNROUTE"
+msgstr "СНЯТИЕ ТРАССИРОВКИ"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Unstitch"
+msgstr "Расшить"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Untrim"
+msgstr "Снять обрезку"
+
+#: fission180/ribbon_config.py
+msgid "UTILITIES"
+msgstr "УТИЛИТЫ"
+
+#: fission180/ribbon_config.py
+msgid "UTILITY"
+msgstr "СЕРВИС"
+
+#: fission180/ribbon_config.py
+msgid "VALIDATE"
+msgstr "ПРОВЕРКА"
+
+#: fission180/ribbon_config.py
+msgid "VIEW"
+msgstr "ВИД"
+
+#: fission180/ribbon_config.py
+msgid "View"
+msgstr "Вид"
+
+#: fission180/ribbon_config.py
+msgid "Viewports"
+msgstr "Видовые экраны"
+
+#: fission180/ribbon_config.py
+msgid "Visual Style"
+msgstr "Визуальный стиль"
+
+#: fission180/ribbon_config.py
+#: fission180/vr_beta.py
+msgid "VR (beta)"
+msgstr "VR (бета)"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Window Selection"
+msgstr "Выбор рамкой"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Work Geometry"
+msgstr "Вспомогательная геометрия"
+
+#: fission180/ribbon_config.py
+msgid "Your own parts, for every design: found by name, size or part number."
+msgstr "Открывает ваши собственные детали для любого проекта: поиск по имени, размеру или артикулу."
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Zebra Analysis"
+msgstr "Анализ «зебра»"
+
+#: fission180/ribbon_pins.py
+msgid "Pin to Toolbar"
+msgstr "Закрепить на панели инструментов"
+
+#: fission180/ribbon_pins.py
+msgid "Unpin from Toolbar"
+msgstr "Открепить от панели инструментов"
+
+#: fission180/ribbon_ui.py
+msgid "ANIMATION ▾"
+msgstr "АНИМАЦИЯ ▾"
+
+#: fission180/ribbon_ui.py
+msgid "DESIGN ▾"
+msgstr "ПРОЕКТИРОВАНИЕ ▾"
+
+#: fission180/ribbon_ui.py
+msgid "DRAWING ▾"
+msgstr "ЧЕРТЁЖ ▾"
+
+#: fission180/ribbon_ui.py
+msgid "Electronics"
+msgstr "Электроника"
+
+#: fission180/ribbon_ui.py
+msgid "ELECTRONICS ▾"
+msgstr "ЭЛЕКТРОНИКА ▾"
+
+#: fission180/ribbon_ui.py
+msgid "Generative"
+msgstr "Генеративное проектирование"
+
+#: fission180/ribbon_ui.py
+#: fission180/timeline_core.py
+msgid "Generative Design"
+msgstr "Генеративное проектирование"
+
+#: fission180/ribbon_ui.py
+msgid "GENERATIVE ▾"
+msgstr "ГЕНЕРАТИВНОЕ ▾"
+
+#: fission180/ribbon_ui.py
+msgid "It could not be loaded."
+msgstr "Не удалось загрузить."
+
+#: fission180/ribbon_ui.py
+msgid "Manufacture"
+msgstr "Производство"
+
+#: fission180/ribbon_ui.py
+msgid "MANUFACTURE ▾"
+msgstr "ПРОИЗВОДСТВО ▾"
+
+#: fission180/ribbon_ui.py
+msgid "New Design  (Ctrl+N)"
+msgstr "Новый проект  (Ctrl+N)"
+
+#: fission180/ribbon_ui.py
+#: fission180/tips_ui.py
+msgid "Not available in Fission 180 yet"
+msgstr "В Fission 180 пока недоступно"
+
+#: fission180/ribbon_ui.py
+msgid "Opening {workspace}"
+msgstr "Открывается: {workspace}"
+
+#: fission180/ribbon_ui.py
+msgid "Options: Pin to Toolbar, Change Keyboard Shortcut"
+msgstr "Параметры: «Закрепить на панели инструментов», «Изменить сочетание клавиш»"
+
+#: fission180/ribbon_ui.py
+msgid "Out of date: a newer version exists. Click for Get Latest"
+msgstr "Устарело: есть более новая версия. Щёлкните, чтобы обновить до последней версии"
+
+#: fission180/ribbon_ui.py
+msgid "Out of date: {changes}. Click for Get Latest."
+msgstr "Устарело: {changes}. Щёлкните, чтобы обновить до последней версии."
+
+#: fission180/ribbon_ui.py
+msgid "Parts worked out from what they must hold and carry"
+msgstr "Детали, рассчитанные по тому, что они должны удерживать и нести"
+
+#: fission180/ribbon_ui.py
+msgctxt "the workspace"
+msgid "Render"
+msgstr "Визуализация"
+
+#: fission180/ribbon_ui.py
+msgid "RENDER ▾"
+msgstr "ВИЗУАЛИЗАЦИЯ ▾"
+
+#: fission180/ribbon_ui.py
+msgid "Search commands  (S)"
+msgstr "Поиск команд  (S)"
+
+#: fission180/ribbon_ui.py
+msgid "SIMULATION ▾"
+msgstr "СИМУЛЯЦИЯ ▾"
+
+#: fission180/ribbon_ui.py
+msgctxt "the workspace"
+msgid "View"
+msgstr "Вид"
+
+#: fission180/ribbon_ui.py
+msgid "{version} is available"
+msgstr "Доступно обновление: {version}"
+
+#: fission180/ribbon_ui.py
+msgid "{version} is available. Click to update."
+msgstr "Доступно обновление: {version}. Щёлкните, чтобы обновить."
+
+#: fission180/search_core.py
+msgid "A form is open already: FINISH FORM first, or Cancel Form."
+msgstr "Уже открыта форма: сначала «ЗАВЕРШИТЬ ФОРМУ» или «Отменить форму»."
+
+#: fission180/search_core.py
+msgid "Make a body first (Create Sketch, then Extrude)."
+msgstr "Сначала создайте тело («Создать эскиз», затем «Выдавливание»)."
+
+#: fission180/search_core.py
+msgid "Make a surface first (SURFACE > Create)."
+msgstr "Сначала создайте поверхность («ПОВЕРХНОСТЬ > СОЗДАНИЕ»)."
+
+#: fission180/search_core.py
+msgid "Make two bodies first (Create Sketch, then Extrude)."
+msgstr "Сначала создайте два тела («Создать эскиз», затем «Выдавливание»)."
+
+#: fission180/search_core.py
+msgid "Needs a body or component in the design to put it on."
+msgstr "В проекте нужно тело или компонент, куда это поместить."
+
+#: fission180/search_core.py
+msgid "Needs a configured design: start one with CONFIGURE > Create Configured Design."
+msgstr "Нужен проект с конфигурациями: начните с команды «КОНФИГУРАЦИИ > Создать проект с конфигурациями»."
+
+#: fission180/search_core.py
+msgid "Needs a joint that moves (not Rigid): add one with ASSEMBLE > Joint."
+msgstr "Нужно подвижное сопряжение (не жёсткое): добавьте его командой «СБОРКА > Сопряжение»."
+
+#: fission180/search_core.py
+msgid "Needs two bodies or components in the design."
+msgstr "В проекте нужны два тела или компонента."
+
+#: fission180/search_core.py
+msgid "Needs two joints that move (not Rigid): add them with ASSEMBLE > Joint."
+msgstr "Нужны два подвижных сопряжения (не жёстких): добавьте их командой «СБОРКА > Сопряжение»."
+
+#: fission180/search_core.py
+msgid "Not available here now: it needs something selected first, or another kind of design."
+msgstr "Сейчас здесь недоступно: сначала нужно что-то выбрать или нужен проект другого вида."
+
+#: fission180/search_core.py
+msgid "Nothing has moved since the last position (or there are no joints yet)."
+msgstr "С последнего положения ничего не сдвинулось (или сопряжений пока нет)."
+
+#: fission180/search_core.py
+msgid "Only while a base feature is open (Create Base Feature)."
+msgstr "Только пока открыт базовый элемент («Создать базовый элемент»)."
+
+#: fission180/search_core.py
+msgid "Only while a design is being rebuilt (UTILITIES > AI > Rebuild with Timeline (AI)...)."
+msgstr "Только во время перестроения проекта («УТИЛИТЫ > ИИ > Перестроить с историей (ИИ)…»)."
+
+#: fission180/search_core.py
+msgid "Open a design or start a new one first."
+msgstr "Сначала откройте проект или создайте новый."
+
+#: fission180/search_core.py
+msgid "This copy of Fission 180 was built without VR."
+msgstr "Эта копия Fission 180 собрана без VR."
+
+#: fission180/search_core.py
+msgid "Works in a drawing: open one, or make one with File > New Drawing."
+msgstr "Работает в чертеже: откройте чертёж или создайте его командой «Файл > Новый чертёж»."
+
+#: fission180/search_core.py
+msgid "Works in SIMULATION: choose it in the workspace list, left of the toolbar."
+msgstr "Работает в рабочем пространстве «СИМУЛЯЦИЯ»: выберите его в списке рабочих пространств слева от панели инструментов."
+
+#: fission180/search_core.py
+msgid "Works inside a sketch: open a sketch, or start one with Create Sketch."
+msgstr "Работает в эскизе: откройте эскиз или начните его командой «Создать эскиз»."
+
+#: fission180/search_core.py
+msgid "Works on a form: SOLID > CREATE > Create Form first (or double-click a form in the timeline)."
+msgstr "Работает с формой: сначала «ТВЁРДОЕ ТЕЛО > СОЗДАНИЕ > Создать форму» (или дважды щёлкните форму в истории построения)."
+
+#: fission180/search_core.py
+msgid "Works on a solved study: Solve it first (SOLVE > Solve), then its results show."
+msgstr "Работает с рассчитанным исследованием: сначала рассчитайте его («РАСЧЁТ > Рассчитать»), затем появятся результаты."
+
+#: fission180/search_core.py
+msgid "Works on the study's setup: click Finish Results first."
+msgstr "Работает с настройкой исследования: сначала нажмите «Закрыть результаты»."
+
+#: fission180/search_core.py
+msgid "Works while a mesh is edited: MESH > Direct Edit first."
+msgstr "Работает при правке сетки: сначала «СЕТКА > Прямое редактирование»."
+
+#: fission180/search_ui.py
+msgid "Add-Ins"
+msgstr "Дополнения"
+
+#: fission180/search_ui.py
+#: fission180/viewcube_ui.py
+msgid "Fit to View"
+msgstr "Вписать в окно"
+
+#: fission180/search_ui.py
+#: fission180/sketch_move_ui.py
+msgid "Rotate (Move/Copy)"
+msgstr "Повернуть («Переместить/копировать»)"
+
+#: fission180/search_ui.py
+msgid "Search commands..."
+msgstr "Поиск команд…"
+
+#: fission180/search_ui.py
+msgid "Spur Gear"
+msgstr "Прямозубая шестерня"
+
+#: fission180/search_ui.py
+msgid "{command} cannot run now. {reason}"
+msgstr "Команду «{command}» сейчас нельзя запустить. {reason}"
+
+#: fission180/search_words.py
+msgid "along a path, follow a curve, tube"
+msgstr "вдоль пути, по кривой, вдоль траектории, труба"
+
+#: fission180/search_words.py
+msgid "animate, move over time, motor"
+msgstr "оживить, движение во времени, мотор"
+
+#: fission180/search_words.py
+msgid "animation, movie, exploded view"
+msgstr "анимация, фильм, разнесённый вид"
+
+#: fission180/search_words.py
+msgid "array, repeat, copies along a curve, duplicate"
+msgstr "повторить, копии вдоль кривой, размножить"
+
+#: fission180/search_words.py
+msgid "array, repeat, copies, around, polar, radial, duplicate"
+msgstr "повторить, копии, вокруг, полярный, радиальный, по кругу, размножить"
+
+#: fission180/search_words.py
+msgid "array, repeat, copies, rows, columns, grid of, duplicate, linear pattern"
+msgstr "повторить, копии, ряды, строки, столбцы, сетка из, размножить, линейный массив"
+
+#: fission180/search_words.py
+msgid "background lines"
+msgstr "линии фона, сетка"
+
+#: fission180/search_words.py
+msgid "backup, zip, whole project"
+msgstr "резервная копия, zip, весь проект"
+
+#: fission180/search_words.py
+msgid "ball, globe"
+msgstr "шар, шарик, глобус"
+
+#: fission180/search_words.py
+msgid "bend up an edge, sheet metal wall, tab"
+msgstr "отогнуть край, стенка из листа, отбортовка, язычок"
+
+#: fission180/search_words.py
+msgid "bevel, cut a corner"
+msgstr "скос, срезать угол"
+
+#: fission180/search_words.py
+msgid "bevel, slanted edge, cut a corner, angled edge"
+msgstr "скос, скошенный край, срезать угол, наклонный край"
+
+#: fission180/search_words.py
+msgid "blend between shapes, transition, morph"
+msgstr "переход между формами, плавный переход, морфинг, лофт"
+
+#: fission180/search_words.py
+msgid "box selection, rectangle selection"
+msgstr "выделение рамкой, прямоугольное выделение"
+
+#: fission180/search_words.py
+msgid "bug, feedback, help, crash"
+msgstr "ошибка, баг, отзыв, помощь, сбой"
+
+#: fission180/search_words.py
+msgid "cam, roll, touch, follow"
+msgstr "кулачок, катиться, касаться, следовать"
+
+#: fission180/search_words.py
+msgid "centre line, center line, centreline"
+msgstr "осевая линия, центральная линия, центр"
+
+#: fission180/search_words.py
+msgid "centre of gravity, center of gravity, balance, weight"
+msgstr "центр тяжести, баланс, равновесие, вес"
+
+#: fission180/search_words.py
+msgid "chat, assistant, claude, chatgpt, help"
+msgstr "чат, помощник, ассистент, claude, chatgpt, помощь"
+
+#: fission180/search_words.py
+msgid "clay, sculpt, sculpting, organic shape, freeform, free form, smooth shape, t-spline, subdivision, push and pull, mold like clay, ergonomic, mouse shape"
+msgstr "глина, лепка, лепить, скульптура, органическая форма, свободная форма, плавная форма, t-сплайн, t-spline, подразделение, тянуть и вдавливать, эргономичный, форма мыши"
+
+#: fission180/search_words.py
+msgid "clip, latch, hook, click together"
+msgstr "клипса, фиксатор, крючок, защёлкнуть"
+
+#: fission180/search_words.py
+msgid "close, cap"
+msgstr "закрыть, крышка"
+
+#: fission180/search_words.py
+msgid "cnc, milling, machining, toolpath, stock"
+msgstr "чпу, cnc, фрезерование, обработка, траектория, заготовка"
+
+#: fission180/search_words.py
+msgid "cog, teeth, sprocket"
+msgstr "зубчатое колесо, зубья, звёздочка, шестерёнка"
+
+#: fission180/search_words.py
+msgid "collision, clash, overlap, do parts touch"
+msgstr "столкновение, наложение, пересекаются ли детали, касаются ли детали"
+
+#: fission180/search_words.py
+msgid "collision, touch, stop against"
+msgstr "столкновение, касание, упор"
+
+#: fission180/search_words.py
+msgid "colour, color, paint, texture, look, finish"
+msgstr "цвет, краска, покрасить, текстура, вид, отделка"
+
+#: fission180/search_words.py
+msgid "connect, join, handle, hole through"
+msgstr "связать, соединить, ручка, отверстие насквозь"
+
+#: fission180/search_words.py
+msgid "copy an edge, reference geometry, use edges, convert entities"
+msgstr "скопировать ребро, проекция, опорная геометрия, использовать рёбра, преобразовать объекты"
+
+#: fission180/search_words.py
+msgid "copy of the design, another name, duplicate"
+msgstr "копия проекта, другое имя, дубликат"
+
+#: fission180/search_words.py
+msgid "crash, lost work, unsaved"
+msgstr "сбой, потерянная работа, не сохранено"
+
+#: fission180/search_words.py
+msgid "cross section, cut view, look inside, clipping, cutaway, cut away"
+msgstr "поперечное сечение, разрез, заглянуть внутрь, отсечение, вид в разрезе"
+
+#: fission180/search_words.py
+msgid "cube, block, cuboid"
+msgstr "куб, блок, коробка, брусок, прямоугольный параллелепипед"
+
+#: fission180/search_words.py
+msgid "curve, freehand, smooth line"
+msgstr "кривая, от руки, плавная линия"
+
+#: fission180/search_words.py
+msgid "cut in two, divide, slice, halve, saw"
+msgstr "разрезать пополам, поделить, распилить, половина"
+
+#: fission180/search_words.py
+msgid "cut off, scissors, clean up, erase part"
+msgstr "отрезать, ножницы, подчистить, стереть часть"
+
+#: fission180/search_words.py
+msgid "delete, erase, take away"
+msgstr "удалить, стереть, убрать"
+
+#: fission180/search_words.py
+msgid "distance, length, angle, ruler, how far, how long, area, volume, dimension"
+msgstr "расстояние, длина, угол, линейка, как далеко, какая длина, площадь, объём, размер"
+
+#: fission180/search_words.py
+msgid "divide a face, imprint"
+msgstr "поделить грань, отпечаток, линия на грани"
+
+#: fission180/search_words.py
+msgid "done, solid, make a body, exit, leave, close"
+msgstr "готово, твёрдое тело, сделать тело, выйти, покинуть, закрыть"
+
+#: fission180/search_words.py
+msgid "donut, doughnut, ring, tyre"
+msgstr "бублик, пончик, кольцо, шина, баранка"
+
+#: fission180/search_words.py
+msgid "draw, drawing, profile"
+msgstr "рисовать, чертить, набросок, профиль"
+
+#: fission180/search_words.py
+msgid "drill, bore, screw, bolt, counterbore, countersink, tapped"
+msgstr "сверлить, просверлить, расточить, винт, болт, цековка, зенковка, резьбовое"
+
+#: fission180/search_words.py
+msgid "electronics, chip, fan, vent, grille, airflow, heat sink, overheating, pcb, circuit board, enclosure"
+msgstr "электроника, чип, микросхема, вентилятор, вентиляция, решётка, поток воздуха, радиатор, перегрев, pcb, печатная плата, корпус"
+
+#: fission180/search_words.py
+msgid "engrave, letters, raised text, logo, wrap, deboss"
+msgstr "гравировка, буквы, выпуклый текст, логотип, обернуть, вдавленный текст, тиснение"
+
+#: fission180/search_words.py
+msgid "even triangles"
+msgstr "равномерные треугольники"
+
+#: fission180/search_words.py
+msgid "explode, take surfaces apart"
+msgstr "разобрать, разделить поверхности"
+
+#: fission180/search_words.py
+msgid "exploded view, take apart"
+msgstr "разнесённый вид, разобрать"
+
+#: fission180/search_words.py
+msgid "export all sizes, all variants, every size as a file"
+msgstr "экспорт всех размеров, все варианты, каждый размер в файл"
+
+#: fission180/search_words.py
+msgid "face the sketch, straight on, view normal to"
+msgstr "лицом к эскизу, прямо, вид перпендикулярно эскизу, смотреть на"
+
+#: fission180/search_words.py
+msgid "file, empty, start"
+msgstr "файл, пустой, начать"
+
+#: fission180/search_words.py
+msgid "fill a hole, cap, close a surface"
+msgstr "закрыть отверстие, крышка, закрыть поверхность"
+
+#: fission180/search_words.py
+msgid "fill, enclose, volume between"
+msgstr "заполнить, замкнуть, объём между"
+
+#: fission180/search_words.py
+msgid "first view, front view, sheet"
+msgstr "первый вид, вид спереди, лист"
+
+#: fission180/search_words.py
+msgid "fix, heal, close holes"
+msgstr "починить, вылечить, закрыть дыры"
+
+#: fission180/search_words.py
+msgid "fixed, held, support"
+msgstr "закреплено, удерживается, опора"
+
+#: fission180/search_words.py
+msgid "flatten, unroll"
+msgstr "распрямить, развернуть"
+
+#: fission180/search_words.py
+msgid "flip, reflect, symmetric copy, other side"
+msgstr "отразить, перевернуть, симметричная копия, другая сторона, зеркало"
+
+#: fission180/search_words.py
+msgid "fold back"
+msgstr "согнуть обратно"
+
+#: fission180/search_words.py
+msgid "folder, backup, recovery, git"
+msgstr "папка, резервная копия, восстановление, git"
+
+#: fission180/search_words.py
+msgid "force, pressure, weight, push"
+msgstr "сила, давление, вес, толкать"
+
+#: fission180/search_words.py
+msgid "g-code, gcode, nc file, cnc"
+msgstr "g-код, g-code, gcode, файл чпу, чпу"
+
+#: fission180/search_words.py
+msgid "gate, sprue, plastic, melt, mold, mould, injection molding"
+msgstr "литник, впускной литник, пластик, пластмасса, расплав, пресс-форма, литьё под давлением"
+
+#: fission180/search_words.py
+msgid "gear ratio, couple, linked joints"
+msgstr "передаточное отношение, связать движения, связанные сопряжения"
+
+#: fission180/search_words.py
+msgid "groove, box lid, edge of a lid"
+msgstr "канавка, крышка коробки, край крышки"
+
+#: fission180/search_words.py
+msgid "gyroid, infill, honeycomb, lightweight, lighter, foam, sponge, truss, octet, tpms, implicit, sparse, hollow, fill a body, 3d print, drain hole, blend"
+msgstr "гироид, заполнение, соты, облегчить, лёгкий, легче, пена, губка, ферма, октет, tpms, неявная поверхность, разреженный, полый, заполнить тело, 3d-печать, сливное отверстие, плавный переход"
+
+#: fission180/search_words.py
+msgid "heat, temperature, hot, cold, cooling, convection, radiation, watt"
+msgstr "тепло, температура, горячий, холодный, охлаждение, конвекция, излучение, ватт"
+
+#: fission180/search_words.py
+msgid "helper line, dashed, guide line"
+msgstr "линия построения, штриховая, направляющая линия"
+
+#: fission180/search_words.py
+msgid "hexagon, pentagon, octagon, triangle"
+msgstr "шестиугольник, пятиугольник, восьмиугольник, треугольник"
+
+#: fission180/search_words.py
+msgid "hollow, wall thickness, empty inside, make a box thin"
+msgstr "полый, толщина стенки, пустой внутри, тонкостенная коробка, выдолбить"
+
+#: fission180/search_words.py
+msgid "import, add a part, insert a file, link"
+msgstr "импорт, добавить деталь, вставить файл, ссылка"
+
+#: fission180/search_words.py
+msgid "import, autocad, laser, dwg"
+msgstr "импорт, autocad, автокад, лазер, dwg"
+
+#: fission180/search_words.py
+msgid "import, stl, obj, 3mf, scan"
+msgstr "импорт, stl, obj, 3mf, скан"
+
+#: fission180/search_words.py
+msgid "import, stp"
+msgstr "импорт, stp"
+
+#: fission180/search_words.py
+msgid "import, vector, logo, inkscape, illustrator"
+msgstr "импорт, вектор, логотип, inkscape, illustrator"
+
+#: fission180/search_words.py
+msgid "injection molding, checklist, missing"
+msgstr "литьё под давлением, список проверки, чего не хватает"
+
+#: fission180/search_words.py
+msgid "invisible, switch off, eye"
+msgstr "невидимый, выключить, глаз"
+
+#: fission180/search_words.py
+msgid "join points, attach, connect"
+msgstr "соединить точки, прикрепить, связать"
+
+#: fission180/search_words.py
+msgid "join, combine faces"
+msgstr "соединить, объединить грани"
+
+#: fission180/search_words.py
+msgid "join, union, merge bodies, add, subtract, cut, difference, intersect, boolean, weld, glue"
+msgstr "объединить, соединить, слить тела, сложить, вычесть, вырезать, разность, пересечение, логическая операция, сварить, склеить"
+
+#: fission180/search_words.py
+msgid "join, union, merge, subtract, boolean"
+msgstr "объединить, соединить, слить, вычесть, логическая операция"
+
+#: fission180/search_words.py
+msgid "keep, topology optimization, shape optimization"
+msgstr "сохранить область, топологическая оптимизация, оптимизация формы"
+
+#: fission180/search_words.py
+msgid "letters, words, font, write"
+msgstr "буквы, слова, шрифт, надпись"
+
+#: fission180/search_words.py
+msgid "letters, words, font, write, label, engrave"
+msgstr "буквы, слова, шрифт, надпись, написать, гравировка"
+
+#: fission180/search_words.py
+msgid "light, lighting, shadow, background, environment, camera, sun, studio, ground"
+msgstr "свет, освещение, тень, фон, окружение, камера, солнце, студия, пол"
+
+#: fission180/search_words.py
+msgid "line up, snap to, position, place on, centre, center"
+msgstr "состыковать, приставить, положение, поставить на, по центру, совместить"
+
+#: fission180/search_words.py
+msgid "load, file, step, import"
+msgstr "загрузить, файл, step, импорт"
+
+#: fission180/search_words.py
+msgid "lock together, group, fix together, weld"
+msgstr "скрепить вместе, сгруппировать, группа, связать жёстко, сварить"
+
+#: fission180/search_words.py
+msgid "lock, unlock, anchor, ground, pin"
+msgstr "заблокировать, разблокировать, якорь, закрепить"
+
+#: fission180/search_words.py
+msgid "loop cut, add edge, more detail, more faces"
+msgstr "разрезать петлёй, добавить ребро, больше деталей, больше граней"
+
+#: fission180/search_words.py
+msgid "make a mesh, stl, triangles"
+msgstr "сделать сетку, stl, треугольники"
+
+#: fission180/search_words.py
+msgid "make bendable, solid to sheet"
+msgstr "сделать гибким, твёрдое тело в лист"
+
+#: fission180/search_words.py
+msgid "mate point, connection point"
+msgstr "точка соединения, точка стыковки"
+
+#: fission180/search_words.py
+msgid "mate, connect in place, hinge, slider"
+msgstr "соединить на месте, шарнир, петля, ползун"
+
+#: fission180/search_words.py
+msgid "mate, connect, hinge, slider, attach, constrain parts, motion, ball"
+msgstr "соединить, стыковка, петля, шарнир, ползун, прикрепить, связать детали, движение, шаровой"
+
+#: fission180/search_words.py
+msgid "maximize, bigger window"
+msgstr "развернуть, увеличить окно"
+
+#: fission180/search_words.py
+msgid "melt temperature, mold temperature, injection time, pressure, machine"
+msgstr "температура расплава, температура пресс-формы, время впрыска, давление, термопластавтомат"
+
+#: fission180/search_words.py
+msgid "middle, centre plane, center plane, halfway"
+msgstr "середина, центральная плоскость, посередине"
+
+#: fission180/search_words.py
+msgid "mirror, shape optimization, topology optimization"
+msgstr "зеркало, оптимизация формы, топологическая оптимизация"
+
+#: fission180/search_words.py
+msgid "more detail, more faces, split"
+msgstr "больше деталей, больше граней, разделить"
+
+#: fission180/search_words.py
+msgid "move a texture, turn a texture"
+msgstr "сдвинуть текстуру, повернуть текстуру"
+
+#: fission180/search_words.py
+msgid "move, turn a joint, animate a joint, motor"
+msgstr "двигать, повернуть сопряжение, оживить сопряжение, мотор"
+
+#: fission180/search_words.py
+msgid "movie, mp4, record"
+msgstr "видео, фильм, mp4, записать"
+
+#: fission180/search_words.py
+msgid "old versions, go back, restore, backup, milestones"
+msgstr "старые версии, вернуться назад, восстановить, резервная копия, контрольные точки"
+
+#: fission180/search_words.py
+msgid "own parts, favourites, collection, mcmaster, supplier, step, reuse, component library"
+msgstr "свои детали, избранное, коллекция, mcmaster, поставщик, step, использовать повторно, библиотека компонентов"
+
+#: fission180/search_words.py
+msgid "parallel copy, outline, border"
+msgstr "параллельная копия, контур, рамка, эквидистанта"
+
+#: fission180/search_words.py
+msgid "parallel plane, plane at a distance, workplane, work plane"
+msgstr "параллельная плоскость, плоскость на расстоянии, рабочая плоскость"
+
+#: fission180/search_words.py
+msgid "part, subassembly"
+msgstr "деталь, подсборка"
+
+#: fission180/search_words.py
+msgid "parting line, mould, mold, divide"
+msgstr "линия разъёма, пресс-форма, литейная форма, поделить"
+
+#: fission180/search_words.py
+msgid "photo, picture, realistic, photo-like, product picture, light, shadow, background, environment, cycles, ray tracing"
+msgstr "фото, картинка, реалистично, как на фото, рендер, снимок изделия, свет, тень, фон, окружение, cycles, трассировка лучей"
+
+#: fission180/search_words.py
+msgid "photo, realistic, save a picture, image, ray tracing, cycles"
+msgstr "фото, реалистично, сохранить картинку, изображение, рендер, трассировка лучей, cycles"
+
+#: fission180/search_words.py
+msgid "picture, photo, image, trace, blueprint, reference image, background image"
+msgstr "картинка, фото, изображение, обвести, чертёж-подложка, образец, фоновое изображение"
+
+#: fission180/search_words.py
+msgid "platform, support"
+msgstr "площадка, опора"
+
+#: fission180/search_words.py
+msgid "preview the toolpath, cnc"
+msgstr "посмотреть траекторию, чпу, cnc"
+
+#: fission180/search_words.py
+msgid "print, paper"
+msgstr "распечатать, бумага, принтер"
+
+#: fission180/search_words.py
+msgid "program, script, python, openscad, cadquery, parametric, write a part, formula"
+msgstr "программа, скрипт, python, openscad, cadquery, параметрический, написать деталь, формула"
+
+#: fission180/search_words.py
+msgid "pull up, height, solid, thicken a sketch, cut, pocket, pad, boss, raise"
+msgstr "вытянуть, поднять, высота, твёрдое тело, толщина эскиза, вырезать, карман, выступ, бобышка"
+
+#: fission180/search_words.py
+msgid "push pull, move a face, resize a face"
+msgstr "тянуть, вдавить, сдвинуть грань, изменить размер грани"
+
+#: fission180/search_words.py
+msgid "push pull, pushpull, resize a face, move a face, drag a face"
+msgstr "тянуть, вдавить, изменить размер грани, сдвинуть грань, перетащить грань"
+
+#: fission180/search_words.py
+msgid "push, pull, move, drag, sculpt, shape, stretch"
+msgstr "толкать, тянуть, двигать, перетаскивать, лепить, форма, растянуть"
+
+#: fission180/search_words.py
+msgid "python, macro, plugin, plug-in, extension"
+msgstr "python, макрос, плагин, расширение"
+
+#: fission180/search_words.py
+msgid "rebuild, recalculate, update, regenerate, refresh"
+msgstr "перестроить, перерасчёт, обновить, пересчёт"
+
+#: fission180/search_words.py
+msgid "remove, erase, take away"
+msgstr "удалить, стереть, убрать прочь"
+
+#: fission180/search_words.py
+msgid "resize, bigger, smaller, enlarge, shrink, size, inches to millimetres"
+msgstr "изменить размер, больше, меньше, увеличить, уменьшить, размер, дюймы в миллиметры"
+
+#: fission180/search_words.py
+msgid "reuse, copy from another design, linked"
+msgstr "использовать повторно, скопировать из другого проекта, связанный"
+
+#: fission180/search_words.py
+msgid "right angle, 90 degrees, square to"
+msgstr "прямой угол, 90 градусов, под прямым углом"
+
+#: fission180/search_words.py
+msgid "rod, disc, disk, round bar"
+msgstr "стержень, диск, круглый пруток, вал"
+
+#: fission180/search_words.py
+msgid "room temperature, natural convection, gravity, altitude, radiation"
+msgstr "комнатная температура, естественная конвекция, сила тяжести, высота над уровнем моря, излучение"
+
+#: fission180/search_words.py
+msgid "rotate the view, turn the view, spin"
+msgstr "вращать вид, повернуть вид, крутить"
+
+#: fission180/search_words.py
+msgid "round a corner, radius"
+msgstr "закруглить угол, радиус"
+
+#: fission180/search_words.py
+msgid "round, disc"
+msgstr "круг, круглый, диск"
+
+#: fission180/search_words.py
+msgid "round, round edge, radius, smooth an edge, soften, blend"
+msgstr "скруглить, закруглить, округлить край, радиус, сгладить ребро, смягчить, галтель"
+
+#: fission180/search_words.py
+msgid "run, calculate, start"
+msgstr "запустить, посчитать, расчёт, начать"
+
+#: fission180/search_words.py
+msgid "same centre, same center"
+msgstr "общий центр, один центр, соосность"
+
+#: fission180/search_words.py
+msgid "same size, same length"
+msgstr "одинаковый размер, одинаковая длина"
+
+#: fission180/search_words.py
+msgid "screw post, standoff, stand-off"
+msgstr "стойка под винт, стойка, опора платы"
+
+#: fission180/search_words.py
+msgid "screw, bolt, nut, washer, bearing, fastener"
+msgstr "винт, болт, гайка, шайба, подшипник, крепёж"
+
+#: fission180/search_words.py
+msgid "screw, bolt, nut, washer, bearing, fastener, mcmaster"
+msgstr "винт, болт, гайка, шайба, подшипник, крепёж, mcmaster"
+
+#: fission180/search_words.py
+msgid "screw, bolt, tap, helix"
+msgstr "винт, болт, метчик, нарезать резьбу, спираль"
+
+#: fission180/search_words.py
+msgid "see through, x-ray"
+msgstr "видеть насквозь, рентген, прозрачность"
+
+#: fission180/search_words.py
+msgid "segment, straight"
+msgstr "отрезок, прямая"
+
+#: fission180/search_words.py
+msgid "settings, options, units, inch, millimetre, language, theme, dark, light, mouse, keyboard shortcuts"
+msgstr "настройки, параметры, единицы, дюйм, миллиметр, язык, тема, тёмная, светлая, мышь, сочетания клавиш"
+
+#: fission180/search_words.py
+msgid "sew, join surfaces, close, make solid"
+msgstr "сшивка, соединить поверхности, замкнуть, сделать твёрдым"
+
+#: fission180/search_words.py
+msgid "sharp edge, hard edge, corner"
+msgstr "острый край, жёсткий край, угол"
+
+#: fission180/search_words.py
+msgid "simplify, fewer triangles, decimate, smaller file"
+msgstr "упростить, меньше треугольников, прореживание, уменьшить файл"
+
+#: fission180/search_words.py
+msgid "simulate, stress, strength, load, force, fea, fem, will it break, analysis, vibration, frequency, resonance, buckling, heat, temperature, hot, cooling"
+msgstr "симуляция, моделирование, напряжение, прочность, нагрузка, сила, мкэ, fea, fem, сломается ли, анализ, вибрация, частота, резонанс, потеря устойчивости, тепло, температура, горячий, охлаждение"
+
+#: fission180/search_words.py
+msgid "size, length, distance, angle, radius, measure"
+msgstr "размер, длина, расстояние, угол, радиус, измерить"
+
+#: fission180/search_words.py
+msgid "slice, split a mesh, saw"
+msgstr "разрезать, разделить сетку, распилить"
+
+#: fission180/search_words.py
+msgid "slicer, stl, 3mf, cura, prusa, bambu, printer"
+msgstr "слайсер, stl, 3mf, cura, prusa, bambu, принтер"
+
+#: fission180/search_words.py
+msgid "soften, relax"
+msgstr "смягчить, расслабить"
+
+#: fission180/search_words.py
+msgid "soften, round, smooth edge"
+msgstr "смягчить, скруглить, гладкий край"
+
+#: fission180/search_words.py
+msgid "split a line, divide"
+msgstr "разделить линию, поделить"
+
+#: fission180/search_words.py
+msgid "spring, helix, spiral"
+msgstr "спираль, винтовая линия, виток, змеевик"
+
+#: fission180/search_words.py
+msgid "square, box"
+msgstr "квадрат, прямоугольник, рамка"
+
+#: fission180/search_words.py
+msgid "start page, recent files"
+msgstr "начальная страница, последние файлы, домой"
+
+#: fission180/search_words.py
+msgid "stationary face, flip the flat, other side up, turn over"
+msgstr "неподвижная грань, перевернуть развёртку, другой стороной вверх"
+
+#: fission180/search_words.py
+msgid "steel, aluminium, aluminum, plastic, wood, weight, mass, density"
+msgstr "сталь, алюминий, пластик, пластмасса, дерево, вес, масса, плотность"
+
+#: fission180/search_words.py
+msgid "sticker, picture on a face, image, logo"
+msgstr "наклейка, картинка на грани, изображение, логотип"
+
+#: fission180/search_words.py
+msgid "stiffener, brace, support, strengthen"
+msgstr "усиление, подкос, опора, укрепить, рёбра"
+
+#: fission180/search_words.py
+msgid "stl to solid, mesh to brep, make solid, reverse engineer"
+msgstr "stl в твёрдое тело, сетка в brep, сделать твёрдым, обратное проектирование"
+
+#: fission180/search_words.py
+msgid "stl, step, stp, 3mf, obj, dxf, save as another type, convert, share"
+msgstr "stl, step, stp, 3mf, obj, dxf, сохранить в другом формате, преобразовать, поделиться"
+
+#: fission180/search_words.py
+msgid "stop, done, exit, leave, close the sketch"
+msgstr "закончить, готово, выйти, покинуть, закрыть эскиз"
+
+#: fission180/search_words.py
+msgid "store, version"
+msgstr "записать, версия"
+
+#: fission180/search_words.py
+msgid "straight, level, upright"
+msgstr "прямо, ровно, вертикально, горизонтально"
+
+#: fission180/search_words.py
+msgid "stress, strength, load, force, fea, fem, will it break, analysis, vibration, frequency, resonance, buckling, heat, temperature"
+msgstr "напряжение, прочность, нагрузка, сила, мкэ, fea, fem, сломается ли, анализ, вибрация, частота, резонанс, потеря устойчивости, тепло, температура"
+
+#: fission180/search_words.py
+msgid "stripes, smoothness"
+msgstr "полосы, гладкость"
+
+#: fission180/search_words.py
+msgid "swap a face, extend to a surface"
+msgstr "поменять грань, продлить до поверхности"
+
+#: fission180/search_words.py
+msgid "symmetric, mirror constraint"
+msgstr "симметрично, зеркальное ограничение"
+
+#: fission180/search_words.py
+msgid "symmetry, symmetric, around, radial"
+msgstr "симметрия, симметрично, вокруг, радиально"
+
+#: fission180/search_words.py
+msgid "symmetry, symmetric, both sides, left and right"
+msgstr "симметрия, симметрично, с обеих сторон, слева и справа"
+
+#: fission180/search_words.py
+msgid "taper, mould, mold, undercut"
+msgstr "конусность, пресс-форма, литьё, поднутрение"
+
+#: fission180/search_words.py
+msgid "taper, slant faces, mould, mold, angle a face"
+msgstr "конусность, наклонить грани, литейный уклон, пресс-форма, угол грани"
+
+#: fission180/search_words.py
+msgid "tear, open a corner"
+msgstr "разорвать, раскрыть угол"
+
+#: fission180/search_words.py
+msgid "thickness, give a surface thickness, wall"
+msgstr "толщина, придать поверхности толщину, стенка"
+
+#: fission180/search_words.py
+msgid "thickness, k factor, bend radius, gauge"
+msgstr "толщина, k-фактор, радиус сгиба, калибр листа"
+
+#: fission180/search_words.py
+msgid "tilted plane, slanted plane, workplane, work plane"
+msgstr "наклонная плоскость, рабочая плоскость"
+
+#: fission180/search_words.py
+msgid "topology optimization, lighter, light weight, generative, target mass, remove material"
+msgstr "топологическая оптимизация, легче, облегчить, генеративный, целевая масса, убрать материал"
+
+#: fission180/search_words.py
+msgid "topology optimization, promote mesh, shape optimization, result to body"
+msgstr "топологическая оптимизация, сетка в тело, оптимизация формы, результат в тело"
+
+#: fission180/search_words.py
+msgid "translate, rotate, copy, duplicate, shift"
+msgstr "сдвинуть, повернуть, копия, дублировать, перенести"
+
+#: fission180/search_words.py
+msgid "translate, rotate, turn, copy, duplicate, shift, position, place"
+msgstr "сдвинуть, повернуть, вращать, копия, дублировать, перенести, положение, поставить"
+
+#: fission180/search_words.py
+msgid "tube, hose, hollow"
+msgstr "трубка, шланг, полый"
+
+#: fission180/search_words.py
+msgid "turn, spin, lathe, round part, ring, rotate a sketch"
+msgstr "повернуть, крутить, токарный, тело вращения, круглая деталь, кольцо, вращать эскиз"
+
+#: fission180/search_words.py
+msgid "unfold, flatten, unroll, laser, dxf, cut out"
+msgstr "развернуть, распрямить, раскатать, лазер, dxf, вырезать"
+
+#: fission180/search_words.py
+msgid "unhide, bring back, invisible, hidden"
+msgstr "снова показать, вернуть, невидимый, скрытый"
+
+#: fission180/search_words.py
+msgid "variables, equations, formula, fx, values, user parameter, expressions"
+msgstr "переменные, уравнения, формула, fx, значения, пользовательский параметр, выражения"
+
+#: fission180/search_words.py
+msgid "variants, sizes, versions of a part"
+msgstr "варианты, размеры, версии детали, исполнения"
+
+#: fission180/search_words.py
+msgid "wall, thickness, hollow"
+msgstr "стенка, толщина, полый"
+
+#: fission180/search_words.py
+msgid "weight, mass, volume, area, density"
+msgstr "вес, масса, объём, площадь, плотность"
+
+#: fission180/search_words.py
+msgid "which size is strong enough, compare variants, lightest, strength of every size"
+msgstr "какой размер достаточно прочный, сравнить варианты, самый лёгкий, прочность каждого размера"
+
+#: fission180/search_words.py
+msgid "zoom to all, see everything, centre the view, reset the view"
+msgstr "показать всё, увидеть всё, центрировать вид, сбросить вид"
+
+#: fission180/shortcut_pins.py
+msgid "Pin to Shortcuts"
+msgstr "Закрепить в быстром доступе"
+
+#: fission180/shortcut_pins.py
+msgid "Unpin from Shortcuts"
+msgstr "Открепить от быстрого доступа"
+
+#: fission180/shortcuts_core.py
+msgid "One key, with Shift, Ctrl or Alt if you like (not {key})"
+msgstr "Одна клавиша, можно вместе с Shift, Ctrl или Alt (но не {key})"
+
+#: fission180/shortcuts_core.py
+msgid "{key} is already the key of {commands}"
+msgstr "Сочетание {key} уже занято: {commands}"
+
+#: fission180/workspace_switch.py
+msgid "Nothing more of the drawing to undo. The next step back is the design's (\"{step}\"): go to the design's tab to undo it."
+msgstr "В чертеже больше нечего отменять. Предыдущий шаг относится к проекту («{step}»): чтобы отменить его, перейдите на вкладку проекта."
+
+#: fission180/workspace_switch.py
+msgid "Nothing more of this workspace to undo. The next step back is the design's (\"{step}\"): go to the Design workspace to undo it."
+msgstr "В этом рабочем пространстве больше нечего отменять. Предыдущий шаг относится к проекту («{step}»): чтобы отменить его, перейдите в рабочее пространство «Проектирование»."

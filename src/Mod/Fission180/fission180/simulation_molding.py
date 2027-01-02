@@ -17,6 +17,7 @@ from . import simulation_molding_core as molding
 from . import simulation_studies as studies
 from . import simulation_studies_core as rules
 from . import simulation_time_core as time_core
+from .i18n import tfmt, tjoin, tr
 
 SimulationError = core.SimulationError
 MOMENTS = 20
@@ -71,7 +72,7 @@ def material_text(doc, body, key):
     key = key or material.key_of(body) or material.default_key()
     say = results_data.mold_units(doc)[0]
     entry = material.entry(key) or {}
-    return "\n".join(molding.material_lines(key, entry.get("label", str(key)), say))
+    return tjoin("\n", molding.material_lines(key, entry.get("label", str(key)), say))
 
 
 def density(study, body):
@@ -114,7 +115,7 @@ def checks(study, case):
         name = sim.material_label(sim.study_material(study, body)[0])
         plastic = plastic_of(study, body)[1]
         if plastic is None:
-            out.append(("error", "%s: %s" % (body.Label, molding.no_data(name))))
+            out.append(("error", tfmt("{body}: {problem}", body=body.Label, problem=molding.no_data(name))))
     if found:
         out += molding.checks(
             sim.settings(study)["molding"], plastic, len(locations(study, case)), len(found)
@@ -129,7 +130,7 @@ def missing(study):
     for body in sim.study_bodies(study):
         if plastic_of(study, body)[1] is None:
             name = sim.material_label(sim.study_material(study, body)[0])
-            out["no_flow"] = (body.Label, "%s: %s" % (body.Label, molding.no_data(name)))
+            out["no_flow"] = (body.Label, tfmt("{body}: {problem}", body=body.Label, problem=molding.no_data(name)))
             break
     if not locations(study, sim.active_case(study)):
         out["no_location"] = molding.NO_LOCATION
@@ -249,7 +250,7 @@ class Molding(studies.Side):
         """(turns on the caller's thread) what the estimate needs of the design, then its start."""
         job, sim = self.job, _sim()
         study = job.study
-        job.slice_step = "input: molding"
+        job.slice_step = "input: molding"  # no-tr
         case = job._cases[job._case_index]
         body = job._owners[0]
         key, plastic = plastic_of(study, body)
@@ -260,7 +261,7 @@ class Molding(studies.Side):
             place = place_of(item)
             if place is None:
                 raise SimulationError(
-                    "%s lost what it was on: edit it and pick again." % item.Label
+                    tr("{item} lost what it was on: edit it and pick again.", item=item.Label)
                 )
             places.append([place.x, place.y, place.z])
         if not places:
@@ -269,15 +270,15 @@ class Molding(studies.Side):
         solid = density(study, body)
         volume = float(mass_exact.volume(job._model_shape))
         yield
-        job.message = "Estimating how it fills"
+        job.message = tr("Estimating how it fills")
         job._background_call(
             lambda: self._estimate(places, key, opts, solid, volume),
             "solve",
-            "The fill could not be estimated",
+            tr("The fill could not be estimated"),
         )
 
     def _told(self, _share, words):
-        self.job.message = "Estimate: %s" % words
+        self.job.message = tr("Estimate: {progress}", progress=words)
 
     def _estimate(self, places, key, opts, solid, volume):
         """(background) the whole estimate, and its values at every node of the mesh."""
@@ -332,8 +333,8 @@ class Molding(studies.Side):
         """The background work is done: the results next (no result file to read)."""
         self.ready = self.found is not None
         if not self.ready:
-            raise SimulationError("The fill could not be estimated.")
-        self.job.stage, self.job.message = "results", "Making the results"
+            raise SimulationError(tr("The fill could not be estimated."))
+        self.job.stage, self.job.message = "results", tr("Making the results")
         return True
 
     def _columns_at(self, k):
@@ -402,5 +403,5 @@ class Molding(studies.Side):
                 "words": words,
             },
             "judged": None,
-            "said": " ".join(words),
+            "said": tjoin(" ", words),
         }

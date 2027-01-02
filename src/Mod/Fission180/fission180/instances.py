@@ -41,6 +41,7 @@ import FreeCAD as App
 
 from . import bodies, components, log, made_bodies, warn
 from . import components_core as core
+from .i18n import tr, trn
 
 INSTANCE_OF = "Fission180InstanceOf"  # on an instance part: the component it repeats
 PATTERN = "Fission180Pattern"  # on a pattern's instance part: the pattern step
@@ -684,8 +685,11 @@ def tell_original(obj):
 
     copy = timeline_ops.body_of(obj)
     commands.tell(
-        "%s is a linked copy: this is done on the original, %s, and every copy gets it."
-        % (components.component_of(copy).Label, components.component_of(source_body(copy)).Label)
+        tr(
+            "{copy} is a linked copy: this is done on the original, {original}, and every copy gets it.",
+            copy=components.component_of(copy).Label,
+            original=components.component_of(source_body(copy)).Label,
+        )
     )
 
 
@@ -752,8 +756,13 @@ def without_words(part):
     if not found:
         return ""
     names = ", ".join(m.Label for m in found)
-    return "%s is without the mesh %s %s of its original: Paste New copies %s." % (
-        part.Label, "body" if len(found) == 1 else "bodies", names, "it" if len(found) == 1 else "them")
+    return trn(
+        "{part} is without the mesh body {names} of its original: Paste New copies it.",
+        "{part} is without the mesh bodies {names} of its original: Paste New copies them.",
+        len(found),
+        part=part.Label,
+        names=names,
+    )
 
 
 def _nested_copy(body, source):
@@ -786,11 +795,11 @@ class InstanceCopy:
             if name not in obj.PropertiesList:
                 obj.addProperty(kind, name, "Instance", doc)
 
-        add("App::PropertyLinkGlobal", "Source", "The body this repeats")
+        add("App::PropertyLinkGlobal", "Source", "The body this repeats")  # no-tr
         # The source component: its Placement changes recompute the copy.
-        add("App::PropertyLinkGlobal", "Root", "The component the body belongs to")
-        add("App::PropertyLinkGlobal", "Pattern", "The pattern that places this copy")
-        add("App::PropertyInteger", "Index", "Which copy of the pattern")
+        add("App::PropertyLinkGlobal", "Root", "The component the body belongs to")  # no-tr
+        add("App::PropertyLinkGlobal", "Pattern", "The pattern that places this copy")  # no-tr
+        add("App::PropertyInteger", "Index", "Which copy of the pattern")  # no-tr
         bodies.mark(obj, COPY_TYPE)
         bodies.hide_from_timeline(obj)
 
@@ -946,7 +955,7 @@ def make_instance(source, parent=components.KEEP, placement=None, pattern=None, 
         placement = global_placement(source)
     source = repeated(source)
     if source is None:
-        raise ValueError("That component's original was deleted: it cannot be copied.")
+        raise ValueError(tr("That component's original was deleted: it cannot be copied."))
     doc = source.Document
     from . import design_insert
 
@@ -957,7 +966,7 @@ def make_instance(source, parent=components.KEEP, placement=None, pattern=None, 
     if where is not None and components.is_inside(where, source):
         where = components.container_of(source)  # never an instance inside itself
     if components.made_from(source, where):
-        raise ValueError(components.MADE_FROM % (source.Label, where.Label))
+        raise ValueError(components.made_from_text(source, where))
     with several(doc):
         n = core.next_instance_number(_labels_in_use(source))
         part = components.new_component(doc, core.instance_label(source.Label, n), where)
@@ -1236,7 +1245,7 @@ def paste_new(source, parent=components.KEEP, placement=None):
     occurrence that was copied). Returns the new part."""
     source = repeated(source)
     if source is None:
-        raise ValueError("That component's original was deleted: Paste New cannot copy it.")
+        raise ValueError(tr("That component's original was deleted: Paste New cannot copy it."))
     doc = source.Document
     labels = [o.Label for o in components.list_components(doc)]
     before = {o.Name for o in doc.Objects}
@@ -1255,7 +1264,7 @@ def paste_new(source, parent=components.KEEP, placement=None):
     if where is not None and components.is_inside(where, source):
         where = components.container_of(source)
     if components.made_from(source, where):
-        raise ValueError(components.MADE_FROM % (source.Label, where.Label))
+        raise ValueError(components.made_from_text(source, where))
     current = components.container_of(copy)
     wanted = placement if placement is not None else global_placement(source)
     if current is not where:

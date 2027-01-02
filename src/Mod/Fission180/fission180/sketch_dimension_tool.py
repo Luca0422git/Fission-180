@@ -45,26 +45,40 @@ from . import sketch_explain as explain
 from . import sketch_explain_core as explain_core
 from . import sketch_geometry
 from . import sketch_infer_core as icore
+from . import typed_number
+from .i18n import tfmt, tjoin, tr
 
 LINE = "Part::GeomLineSegment"
 CIRCLE = "Part::GeomCircle"
 ARC = "Part::GeomArcOfCircle"
 PICKABLE_CURVES = (LINE, CIRCLE, ARC)
-TITLE = "Sketch Dimension"
-CENTERLINE = "Centerline diameter"  # a Spec's kind: the diameter about a centerline
+TITLE = tr("Sketch Dimension")
+CENTERLINE = "Centerline diameter"  # no-tr: a Spec's kind: the diameter about a centerline
 # Fusion's right-click menu while a length follows the pointer (Autodesk blog "Mastering
 # Sketch Dimensions: 5 Essential Right-Click Tricks": "right-click before placing it and
 # select horizontal, vertical or aligned": the dimension keeps that orientation wherever
 # the pointer goes)
 ORIENTATIONS = {
-    "Aligned": core.ALIGNED,
-    "Horizontal": core.HORIZONTAL,
-    "Vertical": core.VERTICAL,
+    tr("Aligned"): core.ALIGNED,
+    tr("Horizontal"): core.HORIZONTAL,
+    tr("Vertical"): core.VERTICAL,
+}
+# what a click on a curve that takes no dimension says
+NO_DIMENSION = {
+    "Part::GeomEllipse": tr("an ellipse has no dimension of its own here"),
+    "Part::GeomArcOfEllipse": tr("an elliptical arc has no dimension of its own here"),
+    "Part::GeomBSplineCurve": tr("a spline has no dimension of its own here"),
+    "Part::GeomArcOfHyperbola": tr("a conic curve has no dimension of its own here"),
+    "Part::GeomArcOfParabola": tr("a conic curve has no dimension of its own here"),
 }
 ZERO_HELP = (
-    "a dimension cannot be 0 (Fusion refuses it too). To make them meet use Coincident; to "
-    "line them up Horizontal/Vertical or Collinear."
+    tr("a dimension cannot be 0 (Fusion refuses it too). To make them meet use Coincident; to "
+    "line them up Horizontal/Vertical or Collinear.")
 )
+
+
+def _zero(why):
+    return tfmt("{reason}: {help}", reason=why, help=ZERO_HELP)
 
 
 def _con(*args):
@@ -91,18 +105,28 @@ class Spec:
         self.build = build
         self.lines = list(lines)
         self.label = label
-        self.what = what
+        self.what = what  # "", "horizontal", "vertical", "between circles": see text()
         # run once inside the dimension's undo step before build() (a centerline diameter's
         # hidden mirror point)
         self.prepare = prepare
 
     def text(self):
         if self.kind == "Angle":
-            return "%.1f deg" % math.degrees(abs(self.value))
-        prefix = {"Diameter": "diameter ", "Radius": "radius ", CENTERLINE: "diameter "}.get(
-            self.kind, ""
-        )
-        return "%s%s%s" % (prefix, _fmt(abs(self.value)), self.what)
+            return tr("{value} deg", value="%.1f" % math.degrees(abs(self.value)))
+        size = _fmt(abs(self.value))
+        if self.kind == "Diameter":
+            return tr("diameter {size}", size=size)
+        if self.kind == "Radius":
+            return tr("radius {size}", size=size)
+        if self.kind == CENTERLINE:
+            return tr("diameter {size} (to the centerline)", size=size)
+        if self.what == "horizontal":
+            return tr("{size} (horizontal)", size=size)
+        if self.what == "vertical":
+            return tr("{size} (vertical)", size=size)
+        if self.what == "between circles":
+            return tr("{size} (between the circles)", size=size)
+        return size
 
 
 def add_driven(sketch, constraint):
@@ -118,7 +142,7 @@ def add_driven(sketch, constraint):
         if sketch_geometry.moved(sketch, geometry):
             sketch_geometry.restore(sketch, geometry)
         if sketch_solved.solve(sketch) != 0:
-            raise ValueError("the sketch does not solve with it")
+            raise ValueError(tr("the sketch does not solve with it"))
     return index
 
 
@@ -142,22 +166,24 @@ class Dimension(draw.DrawTool):
 
     def prompt(self):
         if not self.picks:
-            return "click a line, circle, arc or point to dimension."
+            return tr("click a line, circle, arc or point to dimension.")
         spec = self._spec(self.cursor) if self.cursor is not None else None
         if isinstance(spec, Spec):
-            more = "" if len(self.picks) >= 2 else ", or click a second thing"
-            turn = ""
+            if len(self.picks) >= 2:
+                said = tr("{size}: click to place it.", size=spec.text())
+            else:
+                said = tr("{size}: click to place it, or click a second thing.", size=spec.text())
             if self.can_force():
-                turn = " Right-click: Aligned, Horizontal or Vertical."
-            return "%s: click to place it%s.%s" % (spec.text(), more, turn)
+                said = tjoin(" ", [said, tr("Right-click: Aligned, Horizontal or Vertical.")])
+            return said
         if len(self.picks) == 1:
-            return "click the second point or line (or an empty spot: from the origin)."
-        return "click to place the dimension."
+            return tr("click the second point or line (or an empty spot: from the origin).")
+        return tr("click to place the dimension.")
 
     def extra_key(self, event):
         """A size typed before anything is placed went nowhere without a word (the click beside
         it had missed): it is said what to click first."""
-        if event.text().isdigit() and not self.boxes.fields:
+        if typed_number.begins_value(event.text(), "") and not self.boxes.fields:
             self.say(self.prompt())
             return True
         return False
@@ -280,7 +306,7 @@ class Dimension(draw.DrawTool):
             return self._spec_two(picks[0], picks[1], cursor)
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
-            return "that cannot be dimensioned."
+            return tr("that cannot be dimensioned.")
 
     def _spec_one(self, item, cursor):
         sketch = self.sketch
@@ -310,11 +336,11 @@ class Dimension(draw.DrawTool):
         if kind == core.POINT:
             # a point alone: from the origin (what FreeCAD's tool made, always with the box)
             if item == (-1, 1):
-                return "click the point or line to measure to."
+                return tr("click the point or line to measure to.")
             return self._spec_two((-1, 1), item, cursor)
         if kind == core.AXIS:
-            return "click the point or line to measure from the axis."
-        return "that cannot be dimensioned."
+            return tr("click the point or line to measure from the axis.")
+        return tr("that cannot be dimensioned.")
 
     # -- the orientation chosen with a right click ------------------------------------------
     def can_force(self):
@@ -354,16 +380,43 @@ class Dimension(draw.DrawTool):
         pointer. Returns False (and says why) when nothing can be turned."""
         kind = ORIENTATIONS.get(name)
         if kind is None or not self.can_force():
-            self.say(
-                "%s: pick a line or two points first; the dimension that follows the pointer "
-                "can then be made %s." % (name, name.lower())
-            )
+            if kind == core.ALIGNED:
+                said = tr(
+                    "Aligned: pick a line or two points first; the dimension that follows the pointer can then "
+                    "be made aligned."
+                )
+            elif kind == core.HORIZONTAL:
+                said = tr(
+                    "Horizontal: pick a line or two points first; the dimension that follows the pointer can "
+                    "then be made horizontal."
+                )
+            elif kind == core.VERTICAL:
+                said = tr(
+                    "Vertical: pick a line or two points first; the dimension that follows the pointer can "
+                    "then be made vertical."
+                )
+            else:  # (Along X, Y, Z: what the 3D curves' tool takes)
+                said = tr(
+                    "{direction}: pick a line or two points first; the dimension that follows the pointer can "
+                    "then be made {direction_word}.",
+                    direction=name,
+                    direction_word=name.lower(),
+                )
+            self.say(said)
             return False
         a, b = self._ends()
         if core.measure(kind, a, b) <= core.ZERO:
             self.say(
-                "%s: the two points are lined up that way already (it would be 0). %s"
-                % (name, ZERO_HELP)
+                tjoin(
+                    " ",
+                    [
+                        tr(
+                            "{direction}: the two points are lined up that way already (it would be 0).",
+                            direction=name,
+                        ),
+                        ZERO_HELP,
+                    ],
+                )
             )
             return False
         self.forced = kind
@@ -379,8 +432,8 @@ class Dimension(draw.DrawTool):
         value = core.measure(kind, a, b)
         if value <= core.ZERO:
             if core.measure(core.ALIGNED, a, b) <= core.ZERO:
-                return "these two are at the same place: " + ZERO_HELP
-            return "they are lined up that way already: " + ZERO_HELP
+                return _zero(tr("these two are at the same place"))
+            return _zero(tr("they are lined up that way already"))
         if not core.ordered(kind, a, b):
             ia, ib, a, b = ib, ia, b, a
 
@@ -392,7 +445,7 @@ class Dimension(draw.DrawTool):
         def label(c):
             return core.linear_label(kind, a, b, c)
 
-        what = {core.HORIZONTAL: " (horizontal)", core.VERTICAL: " (vertical)"}.get(kind, "")
+        what = {core.HORIZONTAL: "horizontal", core.VERTICAL: "vertical"}.get(kind, "")
         return Spec(kind, value, make, core.linear_preview(kind, a, b, cursor), label, what)
 
     def _line_frame(self, geo):
@@ -405,7 +458,7 @@ class Dimension(draw.DrawTool):
         origin, direction = self._line_frame(line)
         value = core.point_line_distance(p, origin, direction)
         if value <= core.ZERO:
-            return "that point is on the line: " + ZERO_HELP
+            return _zero(tr("that point is on the line"))
         f = core.foot(p, origin, direction)
         if line >= 0 and line in self._centerlines():
             return self._centerline_diameter(point_item, line, p, f, value, cursor)
@@ -460,7 +513,7 @@ class Dimension(draw.DrawTool):
                 sketch, point_item[0], point_item[1], line
             )
             if made["helper"] is None:
-                raise ValueError("the point is on the centerline")
+                raise ValueError(tr("the point is on the centerline"))
 
         def build_it():
             return _con("Distance", point_item[0], point_item[1], made["helper"], 1, 2.0 * value)
@@ -471,7 +524,7 @@ class Dimension(draw.DrawTool):
             build_it,
             core.linear_preview(core.ALIGNED, p, image, cursor),
             lambda c: core.linear_label(core.ALIGNED, p, image, c),
-            " (to the centerline)",
+            "",
             prepare,
         )
 
@@ -495,7 +548,7 @@ class Dimension(draw.DrawTool):
                 r2 = float(build.geometry(sketch, second[0]).Radius)
                 gap = abs(r1 - r2)
                 if gap <= core.ZERO:
-                    return "the two circles are the same size: " + ZERO_HELP
+                    return _zero(tr("the two circles are the same size"))
                 u = (cursor[0] - a[0], cursor[1] - a[1])
                 n = math.hypot(*u) or 1.0
                 u = (u[0] / n, u[1] / n)
@@ -509,10 +562,10 @@ class Dimension(draw.DrawTool):
                     lambda: _con("Distance", first[0], 0, second[0], 0, gap),
                     [ends],
                     None,
-                    " (between the circles)",
+                    "between circles",  # no-tr
                 )
             return self._linear(self._as_point(first), self._as_point(second), a, b, cursor)
-        return "these two cannot be dimensioned to each other."
+        return tr("these two cannot be dimensioned to each other.")
 
     def _two_lines(self, g1, g2, cursor):
         o1, d1 = self._line_frame(g1)
@@ -523,17 +576,17 @@ class Dimension(draw.DrawTool):
             if line in (-1, -2):  # (a projected line to an axis: measured from the line's end)
                 line, other = other, line
             if line in (-1, -2):
-                return "both lines are axes: pick a sketch line or a projected edge."
+                return tr("both lines are axes: pick a sketch line or a projected edge.")
             centerlines = self._centerlines()
             if line in centerlines and other >= 0 and other not in centerlines:
                 line, other = other, line  # (the diameter: measured from the other line)
             return self._point_line((line, 1), other, cursor)
         sector = core.angle_sector(o1, d1, o2, d2, cursor)
         if sector is None:
-            return "these lines cannot be dimensioned to each other."
+            return tr("these lines cannot be dimensioned to each other.")
         s1, s2, angle, corner = sector
         if angle <= 1e-9:
-            return "the lines run the same way: " + ZERO_HELP
+            return _zero(tr("the lines run the same way"))
         r1 = (s1 * d1[0], s1 * d1[1])
         r2 = (s2 * d2[0], s2 * d2[1])
         first, second, ra, rb = g1, g2, r1, r2
@@ -606,18 +659,20 @@ class Dimension(draw.DrawTool):
             if not over and getattr(self, "_closed_box", False):
                 return  # the click only closed the value box
             if over:
-                self.say(
-                    "a %s has no dimension of its own here: %s"
-                    % (self._word(over[0]), self.prompt())
-                )
+                why = self._no_dimension(over[0])
+                self.say(tfmt("{reason}: {prompt}", reason=why, prompt=self.prompt()))
             else:
                 self.say(self.prompt())
             return
         self.place(press_snap.raw)
 
-    def _word(self, item):
+    def _no_dimension(self, item):
         kind = draw._type_of(self.sketch, item[0])
-        return explain_core.KIND_NAMES.get(kind, "curve").lower()
+        found = NO_DIMENSION.get(kind)
+        if found is None:
+            word = explain_core.KIND_NAMES.get(kind, tr("curve")).lower()
+            found = tr("a {curve} has no dimension of its own here", curve=word)
+        return found
 
     # -- an edge of the part, projected on the spot ---------------------------------------
     def _project_under_pointer(self, snap):
@@ -649,8 +704,8 @@ class Dimension(draw.DrawTool):
                     return item
             if added:
                 self.say(
-                    "%s of the part was projected into the sketch (purple): click it to "
-                    "dimension to it." % sub
+                    tr("{edge} of the part was projected into the sketch (purple): click it to "
+                    "dimension to it.", edge=sub)
                 )
         except Exception as exc:
             warn("%s: could not project the edge under the pointer: %s" % (self.title, exc))
@@ -691,7 +746,7 @@ class Dimension(draw.DrawTool):
             ctools.end_step(doc, abort=True)
             warn("%s: could not add the dimension: %s" % (self.title, exc))
             self._reset()
-            self.say("not added: %s. The sketch is as it was." % exc)
+            self.say(tr("not added: {reason}. The sketch is as it was.", reason=str(exc)))
             return
         ctools.end_step(doc)
         self.last_index = index
@@ -771,7 +826,7 @@ def toggle_driven(sketch, indices):
     doc = sketch.Document
     said = []
     changed = 0
-    doc.openTransaction("Toggle Driven")
+    doc.openTransaction(tr("Toggle Driven"))
     try:
         from . import preview
 
@@ -785,7 +840,7 @@ def toggle_driven(sketch, indices):
             held = ctools._all_fixed(sketch, [c])
             if held:
                 text, _count = explain.words(sketch, held)
-                said.append("It stays driven: that size is already set by %s." % text)
+                said.append(tr("It stays driven: that size is already set by {constraints}.", constraints=text))
                 continue
             with preview.quiet():
                 before = ctools.read_state(sketch)
@@ -808,17 +863,19 @@ def toggle_driven(sketch, indices):
                     sketch.setDriving(index, False)
                     sketch_solved.solve(sketch)
                     said.append(
-                        "It stays driven: that size is already set by %s."
-                        % (text or "other dimensions and constraints")
+                        tr(
+                            "It stays driven: that size is already set by {constraints}.",
+                            constraints=text or tr("other dimensions and constraints"),
+                        )
                     )
                     continue
             changed += 1
     except Exception as exc:
         ctools.end_step(doc, abort=True)
         warn("Toggle Driven: %s" % exc)
-        return "Toggle Driven: could not be changed (%s)." % exc
+        return tr("Toggle Driven: could not be changed ({reason}).", reason=str(exc))
     ctools.end_step(doc, abort=not changed)
-    return " ".join(said)
+    return tjoin(" ", said)
 
 
 _AT_HAND = {"sketch": None, "indices": []}  # "sketch": its sketch_at_hand.mark

@@ -1,0 +1,4828 @@
+# Fission 180 in Japanese (日本語): files.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/clipboard_ui.py
+msgid "A mesh body is not pasted into another design: export it there, then Insert Mesh here."
+msgstr "メッシュボディは別のデザインに貼り付けられません。元のデザインでエクスポートし、ここで「メッシュを挿入」を使ってください。"
+
+#: fission180/clipboard_ui.py
+msgid "Copy the selected component or body (Ctrl+C); paste it with Ctrl+V"
+msgstr "選択したコンポーネントまたはボディをコピーします（Ctrl+C）。Ctrl+Vで貼り付けます"
+
+#: fission180/clipboard_ui.py
+msgid "Could not paste: {error}"
+msgstr "貼り付けできませんでした：{error}"
+
+#: fission180/clipboard_ui.py
+msgid "Cut moves solid bodies and components, not mesh bodies."
+msgstr "切り取りで移動できるのはソリッドボディとコンポーネントです。メッシュボディは移動できません。"
+
+#: fission180/clipboard_ui.py
+msgid "Cut moves things inside one design. To bring {names} here, press Ctrl+C in {design}, then paste."
+msgstr "切り取りは1つのデザイン内での移動に使います。{names}をここに取り込むには、「{design}」でCtrl+Cを押してから貼り付けてください。"
+
+#: fission180/clipboard_ui.py
+msgid "Cut the selected component or body (Ctrl+X); Paste then moves it into another component"
+msgstr "選択したコンポーネントまたはボディを切り取ります（Ctrl+X）。「貼り付け」で別のコンポーネントに移動します"
+
+#: fission180/clipboard_ui.py
+msgid "Cut: {names}. Right-click the component it goes into, then Paste."
+msgstr "切り取りました：{names}。移動先のコンポーネントを右クリックし、「貼り付け」を選択してください。"
+
+#: fission180/clipboard_ui.py
+msgid "Nothing to paste: select a component or a body and press Ctrl+C first."
+msgstr "貼り付けるものがありません。先にコンポーネントまたはボディを選択し、Ctrl+Cを押してください。"
+
+#: fission180/clipboard_ui.py
+msgid "Nothing to paste: the design it was copied in is closed. Open it, copy again, then paste here."
+msgstr "貼り付けるものがありません。コピー元のデザインが閉じられています。そのデザインを開いてもう一度コピーし、ここに貼り付けてください。"
+
+#: fission180/clipboard_ui.py
+msgid "Paste the copied component as a linked instance (editing one changes both), or a copy of the copied body (Ctrl+V). Copied in another open design: an independent copy with its features"
+msgstr "コピーしたコンポーネントはリンクされたインスタンスとして（一方を編集すると両方が変わります）、コピーしたボディはコピーとして貼り付けます（Ctrl+V）。開いている別のデザインでコピーした場合は、フィーチャー付きの独立したコピーになります"
+
+#: fission180/clipboard_ui.py
+msgid "Paste the copied component as an independent copy with its own features"
+msgstr "コピーしたコンポーネントを、独自のフィーチャーを持つ独立したコピーとして貼り付けます"
+
+#: fission180/clipboard_ui.py
+msgid "Pasted from {design}: {names}, an independent copy with its own features."
+msgstr "「{design}」から貼り付けました：{names}（独自のフィーチャーを持つ独立したコピー）。"
+
+#: fission180/clipboard_ui.py
+msgid "Pasting"
+msgstr "貼り付け中"
+
+#: fission180/clipboard_ui.py
+msgid "Select a component or a body to copy (click it, or its browser row)."
+msgstr "コピーするコンポーネントまたはボディを選択してください（クリックするか、ブラウザーの行をクリックします）。"
+
+#: fission180/clipboard_ui.py
+msgid "Select a component or a body to cut (click it, or its browser row)."
+msgstr "切り取るコンポーネントまたはボディを選択してください（クリックするか、ブラウザーの行をクリックします）。"
+
+#: fission180/clipboard_ui.py
+msgid "Switched off, because both sides are in one component now: {joints}."
+msgstr "両側が同じコンポーネントに入ったため、オフにしました：{joints}。"
+
+#: fission180/clipboard_ui.py
+msgid "That mesh body has changed since it was copied: copy it again."
+msgstr "このメッシュボディはコピー後に変更されています。もう一度コピーしてください。"
+
+#: fission180/clipboard_ui.py
+msgid "{copy} is not the same as {part}: look at {names} and {count} more before you go on. Undo takes the copy away again."
+msgstr "「{copy}」は「{part}」と同じになっていません。作業を続ける前に、{names}と他{count}個を確認してください。「元に戻す」でコピーを取り消せます。"
+
+#: fission180/clipboard_ui.py
+msgid "{copy} is not the same as {part}: look at {names} before you go on. Undo takes the copy away again."
+msgstr "「{copy}」は「{part}」と同じになっていません。作業を続ける前に、{names}を確認してください。「元に戻す」でコピーを取り消せます。"
+
+#: fission180/clipboard_ui.py
+msgid "{names} is in the design's top level already."
+msgstr "{names}はすでにデザインの最上位にあります。"
+
+#: fission180/clipboard_ui.py
+msgid "{names} is in {component} already."
+msgstr "{names}はすでに「{component}」にあります。"
+
+#: fission180/clipboard_ui.py
+msgid "{names} moved to the design's top level."
+msgstr "{names}をデザインの最上位に移動しました。"
+
+#: fission180/clipboard_ui.py
+msgid "{names} moved to {component}."
+msgstr "{names}を「{component}」に移動しました。"
+
+#: fission180/data_panel_core.py
+#: fission180/data_panel_ui.py
+msgid "(conflict)"
+msgstr "（競合）"
+
+#: fission180/data_panel_core.py
+#: fission180/versions.py
+msgid "A folder called {name} is already in {folder}."
+msgstr "「{folder}」には、すでにフォルダー「{name}」があります。"
+
+#: fission180/data_panel_core.py
+msgid "A name cannot hold < > : \" / \\ | ? * or end with a dot."
+msgstr "名前に < > : \" / \\ | ? * は使えません。末尾をドットにすることもできません。"
+
+#: fission180/data_panel_core.py
+msgid "in the top folder"
+msgstr "最上位のフォルダー内"
+
+#: fission180/data_panel_core.py
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+msgid "in {folder}"
+msgstr "{folder}内"
+
+#: fission180/data_panel_core.py
+#: fission180/hardware_catalog.py
+#: fission180/home_core.py
+msgid "just now"
+msgstr "たった今"
+
+#: fission180/data_panel_core.py
+#: fission180/versions.py
+msgid "Last saved"
+msgstr "最終保存"
+
+#: fission180/data_panel_core.py
+msgid "Nothing called \"{query}\" in this place."
+msgstr "この場所に「{query}」という名前のものはありません。"
+
+#: fission180/data_panel_core.py
+#: fission180/qt_words.py
+#: fission180/versions_ui.py
+msgctxt "of a file, in bytes"
+msgid "Size"
+msgstr "サイズ"
+
+#: fission180/data_panel_core.py
+msgid "STEP / IGES file"
+msgstr "STEP / IGESファイル"
+
+#: fission180/data_panel_core.py
+msgid "Type a name."
+msgstr "名前を入力してください。"
+
+#: fission180/data_panel_core.py
+msgid "Windows keeps the name {name} for itself. Choose another name."
+msgstr "{name}はWindowsが予約している名前です。別の名前を選択してください。"
+
+#: fission180/data_panel_core.py
+#: fission180/home_core.py
+msgid "yesterday"
+msgstr "昨日"
+
+#: fission180/data_panel_core.py
+msgid "{count} found for \"{query}\""
+msgstr "「{query}」の検索結果：{count}件"
+
+#: fission180/data_panel_core.py
+msgid "{count} found for \"{query}\" (the first ones)"
+msgstr "「{query}」の検索結果：{count}件（最初の一部）"
+
+#: fission180/data_panel_core.py
+#: fission180/home_core.py
+msgid "{hours} h ago"
+msgstr "{hours}時間前"
+
+#: fission180/data_panel_core.py
+#: fission180/home_core.py
+msgid "{minutes} min ago"
+msgstr "{minutes}分前"
+
+#: fission180/data_panel_core.py
+msgid "{name} cannot go into itself."
+msgstr "「{name}」をそれ自身の中に移動することはできません。"
+
+#: fission180/data_panel_core.py
+msgid "{name} is in that folder already."
+msgstr "「{name}」は、すでにそのフォルダーにあります。"
+
+#: fission180/data_panel_core.py
+msgid "{name} is there already. Choose another name."
+msgstr "「{name}」はすでにあります。別の名前を選択してください。"
+
+#: fission180/data_panel_core.py
+#: fission180/hardware_catalog.py
+#: fission180/home_core.py
+msgid "{n} day ago"
+msgid_plural "{n} days ago"
+msgstr[0] "{n}日前"
+
+#: fission180/data_panel_core.py
+msgid "{n} design"
+msgid_plural "{n} designs"
+msgstr[0] "デザイン{n}個"
+
+#: fission180/data_panel_core.py
+msgid "{n} folder"
+msgid_plural "{n} folders"
+msgstr[0] "フォルダー{n}個"
+
+#: fission180/data_panel_core.py
+msgid "{size}, last saved {time}"
+msgstr "{size}、最終保存：{time}"
+
+#: fission180/data_panel_core.py
+msgid "{size}, last saved {time}, {n} version"
+msgid_plural "{size}, last saved {time}, {n} versions"
+msgstr[0] "{size}、最終保存：{time}、バージョン{n}個"
+
+#: fission180/data_panel_ui.py
+msgid "(offline)"
+msgstr "（オフライン）"
+
+#: fission180/data_panel_ui.py
+msgid "A design called {name} is there already. Choose another name."
+msgstr "デザイン「{name}」はすでにあります。別の名前を選択してください。"
+
+#: fission180/data_panel_ui.py
+msgid "An uploaded STEP, IGES or Partdown file keeps its name here."
+msgstr "アップロードしたSTEP、IGES、Partdownファイルの名前は、ここでは変更できません。"
+
+#: fission180/data_panel_ui.py
+msgid "Choose the project folder (your NAS folder)"
+msgstr "プロジェクトフォルダー（NASのフォルダー）を選択します"
+
+#: fission180/data_panel_ui.py
+msgid "Close the design before renaming it."
+msgstr "名前を変更する前にデザインを閉じてください。"
+
+#: fission180/data_panel_ui.py
+msgid "Close the details"
+msgstr "詳細を閉じる"
+
+#: fission180/data_panel_ui.py
+msgid "Close {designs} first: it uses {name}."
+msgstr "先に{designs}を閉じてください。「{name}」を使っています。"
+
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+msgid "Compare with {name}"
+msgstr "「{name}」と比較"
+
+#: fission180/data_panel_ui.py
+msgid "Copy a design or a STEP / IGES file into this folder (or drop files on the panel)"
+msgstr "デザインまたはSTEP / IGESファイルをこのフォルダーにコピーします（パネルにファイルをドロップすることもできます）"
+
+#: fission180/data_panel_ui.py
+msgid "Copy..."
+msgstr "コピー..."
+
+#: fission180/data_panel_ui.py
+#: fission180/versions_ui.py
+msgid "Could not move: {error}"
+msgstr "移動できませんでした。{error}"
+
+#: fission180/data_panel_ui.py
+msgid "Could not rename: {error}"
+msgstr "名前を変更できませんでした：{error}"
+
+#: fission180/data_panel_ui.py
+msgid "Designs and STEP / IGES files (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS);;Partdown designs (*.zip *.asm *.part *.asm.txt *.part.txt)"
+msgstr "デザインとSTEP / IGESファイル (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS);;Partdownデザイン (*.zip *.asm *.part *.asm.txt *.part.txt)"
+
+#: fission180/data_panel_ui.py
+msgid "Find designs and folders by name, in every folder of this place"
+msgstr "この場所のすべてのフォルダーから、デザインとフォルダーを名前で検索します"
+
+#: fission180/data_panel_ui.py
+#: fission180/electronics_fab_ui.py
+#: fission180/locations_core.py
+#: fission180/locations_ui.py
+msgid "Folder"
+msgstr "フォルダー"
+
+#: fission180/data_panel_ui.py
+msgid "Folder, in {folder}"
+msgstr "フォルダー（{folder}内）"
+
+#: fission180/data_panel_ui.py
+msgctxt "how files are shown"
+msgid "Grid"
+msgstr "グリッド"
+
+#: fission180/data_panel_ui.py
+#: fission180/my_library_ui.py
+msgid "Insert"
+msgstr "挿入"
+
+#: fission180/data_panel_ui.py
+msgid "Insert a Copy into Current Design"
+msgstr "現在のデザインにコピーを挿入"
+
+#: fission180/data_panel_ui.py
+msgid "Insert into Current Design"
+msgstr "現在のデザインに挿入"
+
+#: fission180/data_panel_ui.py
+msgid "Insert into Current Design (linked)"
+msgstr "現在のデザインに挿入（リンク付き）"
+
+#: fission180/data_panel_ui.py
+msgid "Insert into the open design (or drag the card into its 3D view: a copy goes in)"
+msgstr "開いているデザインに挿入します（カードを3Dビューにドラッグするとコピーが挿入されます）"
+
+#: fission180/data_panel_ui.py
+msgid "It inserts no other design"
+msgstr "他のデザインを挿入していません"
+
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+msgid "Keep This One"
+msgstr "こちらを保持"
+
+#: fission180/data_panel_ui.py
+msgctxt "how files are shown"
+msgid "List"
+msgstr "一覧"
+
+#: fission180/data_panel_ui.py
+msgid "List view / grid view"
+msgstr "一覧表示/グリッド表示"
+
+#: fission180/data_panel_ui.py
+msgid "Looking for {folder}..."
+msgstr "{folder}を検索中..."
+
+#: fission180/data_panel_ui.py
+msgid "Milestones"
+msgstr "マイルストーン"
+
+#: fission180/data_panel_ui.py
+msgid "Move it to the trash folder (after a question)"
+msgstr "ゴミ箱フォルダーに移動します（確認メッセージが表示されます）"
+
+#: fission180/data_panel_ui.py
+msgid "Move..."
+msgstr "移動..."
+
+#: fission180/data_panel_ui.py
+#: fission180/electronics_sch_panels.py
+#: fission180/my_library_core.py
+#: fission180/my_library_ui.py
+msgid "My Library"
+msgstr "マイライブラリ"
+
+#: fission180/data_panel_ui.py
+#: fission180/qt_words.py
+#: fission180/versions_ui.py
+msgid "New Folder"
+msgstr "新規フォルダー"
+
+#: fission180/data_panel_ui.py
+msgid "New Folder in the folder shown; type its name"
+msgstr "表示中のフォルダーに新規フォルダーを作成します。名前を入力します"
+
+#: fission180/data_panel_ui.py
+msgid "New Project"
+msgstr "新規プロジェクト"
+
+#: fission180/data_panel_ui.py
+msgid "New Project: a new project (a folder at the top of this place); type its name"
+msgstr "新規プロジェクト：新しいプロジェクト（この場所の最上位のフォルダー）を作成します。名前を入力します"
+
+#: fission180/data_panel_ui.py
+msgid "No design of this place inserts it"
+msgstr "この場所に、これを挿入しているデザインはありません"
+
+#: fission180/data_panel_ui.py
+msgid "No versions saved yet"
+msgstr "保存されたバージョンはまだありません"
+
+#: fission180/data_panel_ui.py
+#: fission180/versions.py
+#: fission180/versions_ui.py
+msgid "Project"
+msgstr "プロジェクト"
+
+#: fission180/data_panel_ui.py
+msgid "Project folder (where your designs live)"
+msgstr "プロジェクトフォルダー（デザインの保存場所）"
+
+#: fission180/data_panel_ui.py
+msgid "Project, in {folder}"
+msgstr "プロジェクト（{folder}内）"
+
+#: fission180/data_panel_ui.py
+#: fission180/versions_ui.py
+msgid "Promote"
+msgstr "最新版に昇格"
+
+#: fission180/data_panel_ui.py
+msgid "Refresh"
+msgstr "最新の情報に更新"
+
+#: fission180/data_panel_ui.py
+msgid "Search this place"
+msgstr "この場所を検索"
+
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+#: fission180/render_panels.py
+msgid "Show in Folder"
+msgstr "フォルダーで表示"
+
+#: fission180/data_panel_ui.py
+msgid "Sort the designs (folders stay first)"
+msgstr "デザインを並べ替えます（フォルダーは常に先頭です）"
+
+#: fission180/data_panel_ui.py
+#: fission180/versions_ui.py
+msgid "The design could not be inserted: {error}"
+msgstr "デザインを挿入できませんでした。{error}"
+
+#: fission180/data_panel_ui.py
+msgid "The file could not be uploaded: {error}"
+msgstr "ファイルをアップロードできませんでした：{error}"
+
+#: fission180/data_panel_ui.py
+msgid "The files could not be inserted: {error}"
+msgstr "ファイルを挿入できませんでした：{error}"
+
+#: fission180/data_panel_ui.py
+#: fission180/versions_ui.py
+msgid "The folder could not be made: {error}"
+msgstr "フォルダーを作成できませんでした。{error}"
+
+#: fission180/data_panel_ui.py
+msgid "The folder could not be read: {error}"
+msgstr "フォルダーを読み取れませんでした：{error}"
+
+#: fission180/data_panel_ui.py
+msgid "The project could not be made: {error}"
+msgstr "プロジェクトを作成できませんでした：{error}"
+
+#: fission180/data_panel_ui.py
+msgid "The project folder {folder} is not there. Choose one with the ... button."
+msgstr "プロジェクトフォルダー{folder}がありません。「...」ボタンで選択してください。"
+
+#: fission180/data_panel_ui.py
+msgid "This place is offline: {folder} is not reachable now (is the cloud app running, the NAS on?)."
+msgstr "この場所はオフラインです。現在{folder}に接続できません（クラウドアプリは動作していますか? NASの電源は入っていますか?）。"
+
+#: fission180/data_panel_ui.py
+#: fission180/surface_ui.py
+msgid "Up"
+msgstr "上へ"
+
+#: fission180/data_panel_ui.py
+msgid "Up one folder (Backspace)"
+msgstr "1つ上のフォルダーへ（Backspace）"
+
+#: fission180/data_panel_ui.py
+#: fission180/layout_ui.py
+#: fission180/ribbon_config.py
+msgid "Upload"
+msgstr "アップロード"
+
+#: fission180/data_panel_ui.py
+msgid "Upload takes designs (.FCStd), STEP (.step, .stp) or IGES (.iges, .igs) files and Partdown designs (a folder, .zip, .asm or .part)."
+msgstr "アップロードできるのは、デザイン（.FCStd）、STEP（.step、.stp）、IGES（.iges、.igs）の各ファイルと、Partdownデザイン（フォルダー、.zip、.asm、.part）です。"
+
+#: fission180/data_panel_ui.py
+msgid "Upload..."
+msgstr "アップロード..."
+
+#: fission180/data_panel_ui.py
+msgid "Used In"
+msgstr "使用先"
+
+#: fission180/data_panel_ui.py
+msgid "Uses"
+msgstr "使用"
+
+#: fission180/data_panel_ui.py
+msgid "Uses ({count})"
+msgstr "使用（{count}）"
+
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Version History"
+msgstr "バージョン履歴"
+
+#: fission180/data_panel_ui.py
+msgid "Versions"
+msgstr "バージョン"
+
+#: fission180/data_panel_ui.py
+msgid "Which place to show: this computer, a cloud or a NAS"
+msgstr "表示する場所：このコンピューター、クラウド、またはNAS"
+
+#: fission180/data_panel_ui.py
+msgid "{file} is in the project: double-click it to open it."
+msgstr "{file}をプロジェクトに追加しました。ダブルクリックすると開きます。"
+
+#: fission180/design_insert.py
+msgid "A body"
+msgstr "ボディ"
+
+#: fission180/design_insert.py
+#: fission180/versions_ui.py
+msgid "A design cannot be inserted into itself."
+msgstr "デザインをそのデザイン自身に挿入することはできません。"
+
+#: fission180/design_insert.py
+msgid "Brought up to date with the saved design: {names} (changed since this design was saved)."
+msgid_plural "Brought up to date with the saved designs: {names} (changed since this design was saved)."
+msgstr[0] "保存済みの最新の内容に更新しました：{names}（このデザインの保存後に変更されていました）。"
+
+#: fission180/design_insert.py
+msgid "Found in another folder and connected again: {names}."
+msgstr "別のフォルダーで見つかり、再接続しました：{names}。"
+
+#: fission180/design_insert.py
+msgid "Shown as last saved in its own design: {names} (this design still held another shape of it)."
+msgid_plural "Shown as last saved in their own designs: {names} (this design still held another shape of them)."
+msgstr[0] "元のデザインで最後に保存された状態で表示しています：{names}（このデザインには異なる形状が残っていました）。"
+
+#: fission180/design_insert.py
+msgid "Some bodies of {component} are not found in its design {file}: Get Latest first."
+msgstr "「{component}」の一部のボディが元のデザイン「{file}」に見つかりません。先に「最新版を取得」を実行してください。"
+
+#: fission180/design_insert.py
+msgid "That configuration of {design} has no bodies to insert."
+msgstr "「{design}」のその構成には、挿入できるボディがありません。"
+
+#: fission180/design_insert.py
+msgid "The design {design} is only partly open: open it, then Break Link."
+msgstr "デザイン「{design}」は一部しか開かれていません。デザインを開いてから「リンクを解除」を実行してください。"
+
+#: fission180/design_insert.py
+msgid "{body} could not be copied from {design}."
+msgstr "「{design}」から「{body}」をコピーできませんでした。"
+
+#: fission180/design_insert.py
+msgid "{body} of {design} is not found: Get Latest first."
+msgstr "「{design}」の「{body}」が見つかりません。先に「最新版を取得」を実行してください。"
+
+#: fission180/design_insert.py
+msgid "{component} has no body left, so there is nothing to save. Press Ctrl+Z to bring one back, or choose Discard Changes."
+msgstr "「{component}」にボディが残っていないため、保存するものがありません。Ctrl+Zを押してボディを元に戻すか、「変更を破棄」を選択してください。"
+
+#: fission180/design_insert.py
+msgid "{component} is being edited in place: Finish Edit In Place first."
+msgstr "「{component}」をその場で編集中です。先に「その場での編集を終了」を実行してください。"
+
+#: fission180/design_insert.py
+msgid "{component} is edited in place: Finish Edit In Place first."
+msgstr "「{component}」をその場で編集中です。先に「その場での編集を終了」を実行してください。"
+
+#: fission180/design_insert.py
+msgid "{component} is linked to the design {file}: right-click {component} > Edit In Place (or open that design) to change it, or Break Link to make it part of this design."
+msgstr "「{component}」はデザイン「{file}」にリンクされています。変更するには「{component}」を右クリックして「その場で編集」を選択するか、元のデザインを開いてください。このデザインの一部にするには「リンクを解除」を使ってください。"
+
+#: fission180/design_insert.py
+msgid "{component} is not edited in place."
+msgstr "「{component}」はその場で編集中ではありません。"
+
+#: fission180/design_insert.py
+msgid "{component} is not linked to another design."
+msgstr "「{component}」は別のデザインにリンクされていません。"
+
+#: fission180/design_insert.py
+msgid "{design} could not be written whole: it was left as it was."
+msgstr "「{design}」を最後まで書き込めませんでした。元のファイルは変更されていません。"
+
+#: fission180/design_insert.py
+msgid "{design} has no bodies to insert."
+msgstr "「{design}」には挿入できるボディがありません。"
+
+#: fission180/design_insert.py
+msgid "{design} has no such configuration any more: right-click its component > Switch Configuration and pick another one."
+msgstr "「{design}」にその構成はもうありません。コンポーネントを右クリックし、「構成を切り替え」で別の構成を選択してください。"
+
+#: fission180/design_insert.py
+msgid "{design} is built with this design (it, or a design inserted in it, uses {this_design}), so it cannot be inserted here."
+msgstr "「{design}」はこのデザインを使って作成されているため（直接、または挿入されたデザインが「{this_design}」を使用）、ここには挿入できません。"
+
+#: fission180/design_insert.py
+msgid "{design} is not found ({file}): put it back in the project folder, or Break Link (the part stays as it is, without its features)."
+msgstr "「{design}」が見つかりません（{file}）。プロジェクトフォルダーに戻すか、「リンクを解除」を使ってください（部品はフィーチャーのない現在の形状のまま残ります）。"
+
+#: fission180/design_insert.py
+msgid "{design} is not found: put it back in the project folder first."
+msgstr "「{design}」が見つかりません。先にプロジェクトフォルダーに戻してください。"
+
+#: fission180/design_insert.py
+msgid "{design} is open with changes not saved: save it first (Get Latest takes the saved design)."
+msgstr "「{design}」に未保存の変更があります。先に保存してください（「最新版を取得」では保存済みのデザインが使われます）。"
+
+#: fission180/design_insert.py
+msgid "{design} is open with changes not saved: save it first (its saved configurations are inserted)."
+msgstr "「{design}」に未保存の変更があります。先に保存してください（挿入されるのは保存済みの構成です）。"
+
+#: fission180/design_insert.py
+msgid "{design} is open with changes not saved: save it first."
+msgstr "「{design}」に未保存の変更があります。先に保存してください。"
+
+#: fission180/design_insert.py
+msgid "{design} was not saved whole: it was put back as it was."
+msgstr "「{design}」を最後まで保存できなかったため、元の状態に戻しました。"
+
+#: fission180/design_insert.py
+msgid "{file} is read-only, so changes could not be saved to it."
+msgstr "{file}は読み取り専用のため、変更を保存できません。"
+
+#: fission180/design_paste.py
+msgid "That is in this design already."
+msgstr "それはすでにこのデザインにあります。"
+
+#: fission180/design_paste.py
+msgid "The mirror plane of {part} is gone: it cannot be copied."
+msgstr "「{part}」のミラー平面がないため、コピーできません。"
+
+#: fission180/design_paste.py
+msgid "The original of {name} was deleted: it cannot be copied."
+msgstr "「{name}」の元のものが削除されているため、コピーできません。"
+
+#: fission180/design_paste.py
+msgid "The parameter {name} could not be copied."
+msgstr "パラメーター「{name}」をコピーできませんでした。"
+
+#: fission180/design_save.py
+msgid "a part of it cannot be read"
+msgstr "一部を読み取れません"
+
+#: fission180/design_save.py
+msgid "a part of it is missing: it was cut off, or it is no design"
+msgstr "一部が欠けています。途中で切れているか、デザインではありません"
+
+#: fission180/design_save.py
+msgid "another save is still running"
+msgstr "別の保存がまだ実行中です"
+
+#: fission180/design_save.py
+msgid "Fission 180 may not write there, or another program holds the file"
+msgstr "Fission 180 に書き込みの権限がないか、別のプログラムがファイルを使用中です"
+
+#: fission180/design_save.py
+msgid "it could not be read ({error})"
+msgstr "読み取れませんでした（{error}）"
+
+#: fission180/design_save.py
+msgid "it could not be written whole: the disk is full, or the drive went away"
+msgstr "最後まで書き込めませんでした。ディスクがいっぱいになったか、ドライブの接続が切れました"
+
+#: fission180/design_save.py
+msgid "it is empty (0 bytes)"
+msgstr "中身が空です（0バイト）"
+
+#: fission180/design_save.py
+msgid "it is not there any more"
+msgstr "ファイルがもうありません"
+
+#: fission180/design_save.py
+msgid "it was stopped"
+msgstr "中止されました"
+
+#: fission180/design_save.py
+msgid "only a part of this design was read (for another design that uses it): open it from its file first"
+msgstr "このデザインは（これを使う別のデザインのために）一部しか読み込まれていません。先にファイルから開いてください"
+
+#: fission180/design_save.py
+msgid "that place can only be read, not written to"
+msgstr "その場所は読み取り専用で、書き込めません"
+
+#: fission180/design_save.py
+msgid "the design has no file yet"
+msgstr "デザインにまだファイルがありません"
+
+#: fission180/design_save.py
+msgid "the disk is full"
+msgstr "ディスクがいっぱいです"
+
+#: fission180/design_save.py
+msgid "the drive stopped answering (is the NAS or network still there?)"
+msgstr "ドライブが応答しなくなりました（NASやネットワークは接続されていますか?）"
+
+#: fission180/design_save.py
+msgid "the file is marked as read-only"
+msgstr "ファイルが読み取り専用に設定されています"
+
+#: fission180/design_save.py
+msgid "the folder is not there"
+msgstr "フォルダーがありません"
+
+#: fission180/design_save.py
+msgid "the folder is not there ({folder})"
+msgstr "フォルダーがありません（{folder}）"
+
+#: fission180/design_save.py
+msgid "the name is too long"
+msgstr "名前が長すぎます"
+
+#: fission180/design_save.py
+msgid "{count} of its shapes are missing"
+msgstr "形状が{count}個欠けています"
+
+#: fission180/design_sync.py
+msgid "its steps could not all be copied"
+msgstr "一部のステップをコピーできませんでした"
+
+#: fission180/design_sync.py
+msgid "{bodies} did not come out the same there"
+msgstr "コピー先で{bodies}が同じ形状になりませんでした"
+
+#: fission180/design_units.py
+msgid "Type a number, a parameter or a formula"
+msgstr "数値、パラメーター、または数式を入力してください"
+
+#: fission180/design_units.py
+msgid "Type a value (deg), a parameter or a formula"
+msgstr "値（deg）、パラメーター、または数式を入力してください"
+
+#: fission180/design_units.py
+msgid "Type a value ({unit}), a parameter or a formula"
+msgstr "値（{unit}）、パラメーター、または数式を入力してください"
+
+#: fission180/exchange.py
+msgid "Drawing the sheets, which follow the design, for the file..."
+msgstr "デザインに追従する図面のシートを、ファイル用に描画しています..."
+
+#: fission180/exchange.py
+#: fission180/export.py
+msgid "Exporting {file}"
+msgstr "{file}をエクスポート中"
+
+#: fission180/exchange.py
+msgid "Not a CAD type: {kind}"
+msgstr "CADファイルの種類ではありません：{kind}"
+
+#: fission180/exchange.py
+#: fission180/export_ui.py
+msgid "Pick the component to export."
+msgstr "エクスポートするコンポーネントを選択してください。"
+
+#: fission180/exchange.py
+msgid "Stopped: its drawings were not drawn to the end, so nothing was written."
+msgstr "中止しました。図面の描画が終わらなかったため、何も書き込まれていません。"
+
+#: fission180/exchange.py
+msgid "The design could not be exported: {error}."
+msgstr "デザインをエクスポートできませんでした：{error}。"
+
+#: fission180/exchange.py
+msgid "The file could not be written: {file}"
+msgstr "ファイルに書き込めませんでした：{file}"
+
+#: fission180/exchange.py
+msgid "the names of the bodies"
+msgstr "ボディの名前"
+
+#: fission180/exchange.py
+msgid "There is no solid body to export (hidden bodies are left out)."
+msgstr "エクスポートするソリッドボディがありません（非表示のボディは対象外です）。"
+
+#: fission180/exchange.py
+#: fission180/export.py
+msgid "writing the file"
+msgstr "ファイルを書き込み中"
+
+#: fission180/exchange.py
+msgid "{sketch} has no curves to save (construction lines are left out)."
+msgstr "スケッチ「{sketch}」には保存する曲線がありません（構築線は対象外です）。"
+
+#: fission180/exchange_core.py
+msgid "DWG is a drawing: use INSERT > Insert DXF, which takes DWG files too, in a new design."
+msgstr "DWGは図面です。新規デザインで「挿入 > DXFを挿入」を使ってください。DWGファイルも読み込めます。"
+
+#: fission180/exchange_core.py
+msgid "DWG is AutoCAD's own format: a free program has to write it, and none is installed (the ODA File Converter, LibreDWG or QCAD). Get a DWG Converter helps you to one, or export DXF: AutoCAD and every other CAD program open DXF too."
+msgstr "DWGはAutoCADの独自形式です。書き出すには無償の変換プログラムが必要ですが、インストールされていません（ODA File Converter、LibreDWG、QCADのいずれか）。「DWG変換プログラムを入手」で入手方法を確認するか、DXFでエクスポートしてください。DXFはAutoCADでも他のCADプログラムでも開けます。"
+
+#: fission180/exchange_core.py
+msgid "F3D is Fusion's own archive; export the design from Fusion as STEP."
+msgstr "F3DはFusionの独自のアーカイブです。FusionからデザインをSTEPとしてエクスポートしてください。"
+
+#: fission180/exchange_core.py
+msgid "Fission 180 opens designs (.FCStd), STEP (.step, .stp), IGES (.iges, .igs), SAT (.sat) and mesh (.stl, .obj, .3mf, .ply, .fbx, .usdz, .usda) files and KiCad projects (.kicad_pro), not {ending}."
+msgstr "Fission 180 で開けるのは、デザイン（.FCStd）、STEP（.step、.stp）、IGES（.iges、.igs）、SAT（.sat）、メッシュ（.stl、.obj、.3mf、.ply、.fbx、.usdz、.usda）のファイルと、KiCadプロジェクト（.kicad_pro）です。{ending}は開けません。"
+
+#: fission180/exchange_core.py
+msgid "Fission 180 opens designs (.FCStd), STEP (.step, .stp), IGES (.iges, .igs), SAT (.sat) and mesh (.stl, .obj, .3mf, .ply, .fbx, .usdz, .usda) files and KiCad projects (.kicad_pro)."
+msgstr "Fission 180 で開けるのは、デザイン（.FCStd）、STEP（.step、.stp）、IGES（.iges、.igs）、SAT（.sat）、メッシュ（.stl、.obj、.3mf、.ply、.fbx、.usdz、.usda）のファイルと、KiCadプロジェクト（.kicad_pro）です。"
+
+#: fission180/exchange_core.py
+msgid "SAB is the binary form of SAT (ACIS), which is not published. Save the part as STEP in the other program."
+msgstr "SABはSAT（ACIS）のバイナリ形式で、仕様が公開されていません。元のプログラムで部品をSTEPとして保存してください。"
+
+#: fission180/exchange_core.py
+msgid "SMT is Autodesk's own format; save the part as STEP in the other program."
+msgstr "SMTはAutodeskの独自形式です。元のプログラムで部品をSTEPとして保存してください。"
+
+#: fission180/exchange_core.py
+msgid "Unknown type: {type}"
+msgstr "不明な種類：{type}"
+
+#: fission180/exchange_core.py
+msgid "{n} copy"
+msgid_plural "{n} copies"
+msgstr[0] "コピー{n}個"
+
+#: fission180/exchange_ui.py
+msgid "A body or component as 3MF, STL or OBJ"
+msgstr "ボディまたはコンポーネントを3MF、STL、OBJとして保存します"
+
+#: fission180/exchange_ui.py
+msgid "Bring a component inserted from another design up to date with that design's saved file"
+msgstr "別のデザインから挿入したコンポーネントを、そのデザインの保存済みファイルの内容に更新します"
+
+#: fission180/exchange_ui.py
+msgid "Designs, CAD and mesh files (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat *.SAT *.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc *.USDC *.usd *.USD *.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd *.part *.asm *.part.txt *.asm.txt *.zip);;Designs (*.FCStd *.fcstd);;STEP files (*.step *.stp *.STEP *.STP);;IGES files (*.iges *.igs *.IGES *.IGS);;SAT files (*.sat *.SAT);;Mesh files (*.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc *.USDC *.usd *.USD);;KiCad and EAGLE designs (*.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd);;Partdown designs (*.part *.asm *.part.txt *.asm.txt *.zip);;All files (*)"
+msgstr "デザイン、CAD、メッシュファイル (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat *.SAT *.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc *.USDC *.usd *.USD *.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd *.part *.asm *.part.txt *.asm.txt *.zip);;デザイン (*.FCStd *.fcstd);;STEPファイル (*.step *.stp *.STEP *.STP);;IGESファイル (*.iges *.igs *.IGES *.IGS);;SATファイル (*.sat *.SAT);;メッシュファイル (*.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc *.USDC *.usd *.USD);;KiCadとEAGLEのデザイン (*.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd);;Partdownデザイン (*.part *.asm *.part.txt *.asm.txt *.zip);;すべてのファイル (*)"
+
+#: fission180/exchange_ui.py
+msgid "Inserted {n} file ({again} of them again: occurrences of parts already here). Place them with the arrows (or type the values), then OK."
+msgid_plural "Inserted {n} files ({again} of them again: occurrences of parts already here). Place them with the arrows (or type the values), then OK."
+msgstr[0] "{n}個のファイルを挿入しました（うち{again}個は再挿入で、すでにある部品のオカレンスになりました）。矢印で配置するか値を入力し、「OK」をクリックしてください。"
+
+#: fission180/exchange_ui.py
+msgid "Inserted {n} file. Place it with the arrows (or type the values), then OK."
+msgid_plural "Inserted {n} files. Place them with the arrows (or type the values), then OK."
+msgstr[0] "{n}個のファイルを挿入しました。矢印で配置するか値を入力し、「OK」をクリックしてください。"
+
+#: fission180/exchange_ui.py
+msgid "Inserted {what}. Place it with the arrows (or type the values), then OK."
+msgstr "{what}を挿入しました。矢印で配置するか値を入力し、「OK」をクリックしてください。"
+
+#: fission180/exchange_ui.py
+msgid "Inserting"
+msgstr "挿入中"
+
+#: fission180/exchange_ui.py
+msgid "Inserting {file}"
+msgstr "{file}を挿入中"
+
+#: fission180/exchange_ui.py
+msgid "Inserting {n} file"
+msgid_plural "Inserting {n} files"
+msgstr[0] "{n}個のファイルを挿入中"
+
+#: fission180/exchange_ui.py
+msgid "Make an inserted design independent: its features are copied in"
+msgstr "挿入したデザインを独立させます。フィーチャーはこのデザインにコピーされます"
+
+#: fission180/exchange_ui.py
+msgid "making the parts"
+msgstr "部品を作成中"
+
+#: fission180/exchange_ui.py
+msgid "Not inserted: {files} ({why})."
+msgstr "挿入されなかったファイル：{files}（{why}）。"
+
+#: fission180/exchange_ui.py
+#: fission180/step_import.py
+msgid "Nothing could be read from the file."
+msgstr "ファイルから何も読み取れませんでした。"
+
+#: fission180/exchange_ui.py
+msgid "Open a design, a STEP / IGES / SAT file as a new design with its components, an STL / OBJ / 3MF / PLY / FBX / USD file as a new design with a mesh body, a KiCad or EAGLE design, or a Partdown design (.zip, .asm, .part) with its timeline"
+msgstr "デザインのほか、STEP/IGES/SATファイルをコンポーネント付きの新規デザインとして、STL/OBJ/3MF/PLY/FBX/USDファイルをメッシュボディ付きの新規デザインとして開きます。KiCadやEAGLEのデザイン、タイムライン付きのPartdownデザイン（.zip、.asm、.part）も開けます"
+
+#: fission180/exchange_ui.py
+msgid "Opened {file}: a mesh body of {count} triangles ({unit})"
+msgstr "{file}を開きました：三角形{count}個のメッシュボディ（{unit}）"
+
+#: fission180/exchange_ui.py
+msgid "Opened {what}"
+msgstr "{what}を開きました"
+
+#: fission180/exchange_ui.py
+msgid "reading {file}"
+msgstr "{file}を読み込み中"
+
+#: fission180/exchange_ui.py
+msgid "Saved {name} as {file}"
+msgstr "「{name}」を{file}として保存しました"
+
+#: fission180/exchange_ui.py
+msgid "Select a body or a component first, then Save As Mesh."
+msgstr "先にボディまたはコンポーネントを選択してから、「メッシュとして保存」を使ってください。"
+
+#: fission180/exchange_ui.py
+msgid "Select a component inserted from another design first."
+msgstr "先に、別のデザインから挿入したコンポーネントを選択してください。"
+
+#: fission180/exchange_ui.py
+msgid "Select a sketch (or a flat face) first, then Save As DXF."
+msgstr "先にスケッチ（または平らな面）を選択してから、「DXFとして保存」を使ってください。"
+
+#: fission180/exchange_ui.py
+msgid "Stopped: nothing was inserted."
+msgstr "中止しました。何も挿入されていません。"
+
+#: fission180/exchange_ui.py
+msgid "The DXF could not be saved: {error}"
+msgstr "DXFを保存できませんでした：{error}"
+
+#: fission180/exchange_ui.py
+#: fission180/versions_ui.py
+msgid "The file could not be opened: {error}"
+msgstr "ファイルを開けませんでした。{error}"
+
+#: fission180/exchange_ui.py
+#: fission180/insert.py
+#: fission180/step_import.py
+msgid "The file was not found: {file}"
+msgstr "ファイルが見つかりませんでした：{file}"
+
+#: fission180/exchange_ui.py
+msgid "The link could not be broken: {error}"
+msgstr "リンクを解除できませんでした：{error}"
+
+#: fission180/exchange_ui.py
+msgid "The sketch's curves as a DXF file (for laser and plasma cutting)"
+msgstr "スケッチの曲線をDXFファイルとして保存します（レーザー切断やプラズマ切断用）"
+
+#: fission180/exchange_ui.py
+msgid "{component} could not be brought up to date: {error}"
+msgstr "「{component}」を更新できませんでした：{error}"
+
+#: fission180/exchange_ui.py
+msgid "{component} is now part of this design as it stands. Its own design was not found, so it has no features: put that file back and press Ctrl+Z to link it again."
+msgstr "「{component}」は現在の形状のまま、このデザインの一部になりました。元のデザインが見つからなかったため、フィーチャーはありません。再びリンクするには、そのファイルを元の場所に戻し、Ctrl+Zを押してください。"
+
+#: fission180/exchange_ui.py
+msgid "{component} is now part of this design: its features can be edited here."
+msgstr "「{component}」はこのデザインの一部になりました。フィーチャーをここで編集できます。"
+
+#: fission180/exchange_ui.py
+msgid "{component} is up to date with its design now."
+msgstr "「{component}」を元のデザインの最新の内容に更新しました。"
+
+#: fission180/exchange_ui.py
+msgid "{component} was up to date already."
+msgstr "「{component}」はすでに最新です。"
+
+#: fission180/exchange_ui.py
+msgid "{design} is not found ({file}): put it back in the project folder, or Break Link."
+msgstr "「{design}」が見つかりません（{file}）。プロジェクトフォルダーに戻すか、「リンクを解除」を使ってください。"
+
+#: fission180/exchange_ui.py
+msgid "{file} could not be opened: {error}"
+msgstr "{file}を開けませんでした：{error}"
+
+#: fission180/exchange_ui.py
+msgid "{file}: another occurrence ({component})"
+msgstr "{file}：オカレンスを追加（{component}）"
+
+#: fission180/export.py
+msgid "a picture of the design as it was on screen"
+msgstr "画面に表示されていたデザインの画像"
+
+#: fission180/export.py
+msgid "all bodies as one triangle mesh (3MF, with the bodies' names); for slicers"
+msgstr "すべてのボディを1つの三角形メッシュにしたもの（3MF、ボディ名付き）。スライサー用"
+
+#: fission180/export.py
+msgid "all bodies as one triangle mesh (OBJ, named groups); for mesh and 3D tools"
+msgstr "すべてのボディを1つの三角形メッシュにしたもの（OBJ、名前付きグループ）。メッシュツールと3Dツール用"
+
+#: fission180/export.py
+msgid "all bodies as one triangle mesh (STL); for slicers and mesh tools"
+msgstr "すべてのボディを1つの三角形メッシュにしたもの（STL）。スライサーとメッシュツール用"
+
+#: fission180/export.py
+msgid "Bodies: (none)"
+msgstr "ボディ：（なし）"
+
+#: fission180/export.py
+msgid "Bodies: {bodies}"
+msgstr "ボディ：{bodies}"
+
+#: fission180/export.py
+msgid "Choose the slicer program first (its .exe or app)."
+msgstr "先にスライサーのプログラム（.exeまたはアプリ）を選択してください。"
+
+#: fission180/export.py
+#: fission180/mesh_core.py
+msgctxt "how fine a mesh is: own numbers"
+msgid "Custom"
+msgstr "カスタム"
+
+#: fission180/export.py
+msgid "Custom refinement needs a surface and a normal deviation."
+msgstr "細かさを「カスタム」にする場合は、サーフェス偏差と法線偏差が必要です。"
+
+#: fission180/export.py
+msgid "Every file here is an open format you can use in any other program:"
+msgstr "ここにあるファイルはすべて、他のプログラムでも使えるオープンな形式です："
+
+#: fission180/export.py
+msgid "Export of {design} (Fission 180)"
+msgstr "「{design}」のエクスポート（Fission 180）"
+
+#: fission180/export.py
+#: fission180/export_ui.py
+msgid "Exporting everything"
+msgstr "すべてをエクスポート中"
+
+#: fission180/export.py
+#: fission180/lattice.py
+#: fission180/mesh_core.py
+#: fission180/simulation_dialogs.py
+msgid "High"
+msgstr "高"
+
+#: fission180/export.py
+msgid "in its middle"
+msgstr "中央付近"
+
+#: fission180/export.py
+#: fission180/lattice.py
+#: fission180/mesh_core.py
+#: fission180/simulation_dialogs.py
+msgid "Low"
+msgstr "低"
+
+#: fission180/export.py
+#: fission180/lattice.py
+#: fission180/mesh_core.py
+#: fission180/shape_study_core.py
+msgid "Medium"
+msgstr "中"
+
+#: fission180/export.py
+msgid "Meshes use the Medium refinement ({deviation} mm surface deviation, {angle} degrees)."
+msgstr "メッシュの細かさは「中」です（サーフェス偏差 {deviation} mm、法線偏差 {angle}度）。"
+
+#: fission180/export.py
+msgid "near its back"
+msgstr "背面付近"
+
+#: fission180/export.py
+msgid "near its bottom"
+msgstr "下面付近"
+
+#: fission180/export.py
+msgid "near its front"
+msgstr "正面付近"
+
+#: fission180/export.py
+msgid "near its left side"
+msgstr "左側付近"
+
+#: fission180/export.py
+msgid "near its right side"
+msgstr "右側付近"
+
+#: fission180/export.py
+msgid "near its top"
+msgstr "上面付近"
+
+#: fission180/export.py
+msgid "Nothing solid to export: the body is empty."
+msgstr "エクスポートするソリッドがありません。ボディが空です。"
+
+#: fission180/export.py
+msgid "One File"
+msgstr "1つのファイル"
+
+#: fission180/export.py
+msgid "One File Per Body"
+msgstr "ボディごとに1ファイル"
+
+#: fission180/export.py
+msgid "Pick at least one body to export."
+msgstr "エクスポートするボディを1つ以上選択してください。"
+
+#: fission180/export.py
+msgid "Surface and normal deviation must be more than 0."
+msgstr "「サーフェス偏差」と「法線偏差」は0より大きくしてください。"
+
+#: fission180/export.py
+msgid "That folder cannot be written to: choose another place."
+msgstr "そのフォルダーには書き込めません。別の場所を選択してください。"
+
+#: fission180/export.py
+msgid "That is a very big mesh; a lower refinement prints just as well."
+msgstr "非常に大きなメッシュです。細かさを下げても、同じようにきれいにプリントできます。"
+
+#: fission180/export.py
+msgid "The disk is full: free some space, or export to another place, and try again. Nothing was saved."
+msgstr "ディスクに空きがありません。空き容量を増やすか、別の場所にエクスポートして、もう一度試してください。何も保存されていません。"
+
+#: fission180/export.py
+msgid "the exact solids (STEP)"
+msgstr "正確なソリッド（STEP）"
+
+#: fission180/export.py
+msgid "the exact solids with names and colours (STEP); for other CAD programs"
+msgstr "名前と色の付いた正確なソリッド（STEP）。他のCADプログラム用"
+
+#: fission180/export.py
+msgid "The export was stopped."
+msgstr "エクスポートを中止しました。"
+
+#: fission180/export.py
+msgid "The file could not be written ({error}). Nothing was saved."
+msgstr "ファイルに書き込めませんでした（{error}）。何も保存されていません。"
+
+#: fission180/export.py
+msgid "The file could not be written: nothing came out. Nothing was saved."
+msgstr "ファイルに書き込めませんでした。何も出力されませんでした。何も保存されていません。"
+
+#: fission180/export.py
+#: fission180/export_ui.py
+msgid "There is no solid body or mesh body to export yet."
+msgstr "エクスポートするソリッドボディまたはメッシュボディがまだありません。"
+
+#: fission180/export.py
+#: fission180/sat_core.py
+msgid "There is nothing to export."
+msgstr "エクスポートするものがありません。"
+
+#: fission180/export.py
+msgid "triangles of {body}"
+msgstr "ボディ「{body}」の三角形"
+
+#: fission180/export.py
+msgid "Unknown format: {format}"
+msgstr "不明な形式：{format}"
+
+#: fission180/export.py
+#: fission180/insert.py
+msgid "Unknown unit type: {unit}"
+msgstr "不明な単位タイプ：{unit}"
+
+#: fission180/export.py
+msgid "Writing {n} triangle to the file..."
+msgid_plural "Writing {n} triangles to the file..."
+msgstr[0] "{n}個の三角形をファイルに書き込んでいます..."
+
+#: fission180/export.py
+msgid "{format} holds solid bodies only (IGES too), and {bodies} is filled with a lattice (triangles): export it as 3MF, STL or OBJ, or suppress the lattice step to export the solid part it was made of."
+msgstr "{format}にはソリッドボディしか保存できませんが（IGESも同様です）、{bodies}の中身はラティス（三角形）です。3MF、STL、OBJとしてエクスポートするか、ラティスのステップを抑制して元のソリッド部品をエクスポートしてください。"
+
+#: fission180/export.py
+msgid "{format} holds solid bodies only (IGES too): convert the mesh bodies first (MESH > Convert Mesh), or export them as STL, 3MF or OBJ."
+msgstr "{format}にはソリッドボディしか保存できません（IGESも同様です）。先にメッシュボディを変換するか（「メッシュ > メッシュを変換」）、STL、3MF、OBJとしてエクスポートしてください。"
+
+#: fission180/export.py
+msgid "{format} holds solid bodies only, and {bodies} is filled with a lattice (triangles): export it as 3MF, STL or OBJ, or suppress the lattice step to export the solid part it was made of."
+msgstr "{format}にはソリッドボディしか保存できませんが、{bodies}の中身はラティス（三角形）です。3MF、STL、OBJとしてエクスポートするか、ラティスのステップを抑制して元のソリッド部品をエクスポートしてください。"
+
+#: fission180/export.py
+msgid "{format} holds solid bodies only: convert the mesh bodies first (MESH > Convert Mesh), or export them as STL, 3MF or OBJ."
+msgstr "{format}にはソリッドボディしか保存できません。先にメッシュボディを変換するか（「メッシュ > メッシュを変換」）、STL、3MF、OBJとしてエクスポートしてください。"
+
+#: fission180/export_report_core.py
+msgid "... and {count} more (see the Report view)"
+msgstr "... 他{count}件（レポートビューを参照）"
+
+#: fission180/export_report_core.py
+msgid "A slicer may complain; a finer refinement may close it"
+msgid_plural "A slicer may complain; a finer refinement may close them"
+msgstr[0] "スライサーで警告が出ることがありますが、メッシュをより細かくすると閉じる場合があります"
+
+#: fission180/export_report_core.py
+msgid "centimetres"
+msgstr "センチメートル"
+
+#: fission180/export_report_core.py
+msgid "exact curves: {n} curved face becomes small flat triangles"
+msgid_plural "exact curves: {n} curved faces become small flat triangles"
+msgstr[0] "正確な曲線：{n}個の曲面が小さな平らな三角形になります"
+
+#: fission180/export_report_core.py
+msgid "exact curves: {n} curved face becomes small flat triangles (within {deviation} mm)"
+msgid_plural "exact curves: {n} curved faces become small flat triangles (within {deviation} mm)"
+msgstr[0] "正確な曲線：{n}個の曲面が小さな平らな三角形になります（誤差 {deviation} mm 以内）"
+
+#: fission180/export_report_core.py
+msgid "feet"
+msgstr "フィート"
+
+#: fission180/export_report_core.py
+msgid "inches"
+msgstr "インチ"
+
+#: fission180/export_report_core.py
+msgid "metres"
+msgstr "メートル"
+
+#: fission180/export_report_core.py
+msgid "micrometres"
+msgstr "マイクロメートル"
+
+#: fission180/export_report_core.py
+msgid "millimetres"
+msgstr "ミリメートル"
+
+#: fission180/export_report_core.py
+msgid "see-through looks on {n} body (written as solid colours)"
+msgid_plural "see-through looks on {n} bodies (written as solid colours)"
+msgstr[0] "ボディ{n}個の半透明の外観（不透明な色で書き出されます）"
+
+#: fission180/export_report_core.py
+msgid "the closed surface of {body}: a small gap in its triangles {where}."
+msgstr "ボディ「{body}」の閉じた表面：三角形の間に小さなすき間があります（{where}）。"
+
+#: fission180/export_report_core.py
+msgid "the closed surface of {body}: a small gap in its triangles."
+msgstr "ボディ「{body}」の閉じた表面：三角形の間に小さなすき間があります。"
+
+#: fission180/export_report_core.py
+msgid "the closed surface of {count} bodies: small gaps in their triangles ({bodies})."
+msgstr "{count}個のボディの閉じた表面：三角形の間に小さなすき間があります（{bodies}）。"
+
+#: fission180/export_report_core.py
+msgid "the colours of {n} body (FreeCAD writes STEP colours only with the window open)"
+msgid_plural "the colours of {n} bodies (FreeCAD writes STEP colours only with the window open)"
+msgstr[0] "ボディ{n}個の色（FreeCADがSTEPに色を書き込むのは、ウィンドウが開いているときだけです）"
+
+#: fission180/export_report_core.py
+msgid "the colours of {n} body (the file is written without colours)"
+msgid_plural "the colours of {n} bodies (the file is written without colours)"
+msgstr[0] "ボディ{n}個の色（ファイルは色なしで書き出されます）"
+
+#: fission180/export_report_core.py
+msgid "the components ({count}): every body is written on its own, flat"
+msgstr "コンポーネント（{count}個）：各ボディは階層なしで個別に書き出されます"
+
+#: fission180/export_report_core.py
+msgid "the file says its numbers are in {file_unit}; it came in as {unit}: change Unit Type if the size is wrong"
+msgstr "ファイルの数値の単位は{file_unit}ですが、{unit}として取り込みました。サイズが違う場合は「単位タイプ」を変更してください"
+
+#: fission180/export_report_core.py
+msgid "the file says its numbers are in {file_unit}; it came in as {unit}: scale it by {factor} if the size is wrong (Unit Type has no {file_unit})"
+msgstr "ファイルの数値の単位は{file_unit}ですが、{unit}として取り込みました。サイズが違う場合は、{factor}倍に尺度変更してください（「単位タイプ」に{file_unit}はありません）"
+
+#: fission180/export_report_core.py
+msgid "the file's colours (Insert Mesh takes the shape only)"
+msgstr "ファイルの色（「メッシュを挿入」で取り込むのは形状だけです）"
+
+#: fission180/export_report_core.py
+msgid "the file's {n} object came in as one mesh body (its name is not kept)"
+msgid_plural "the file's {n} objects came in as one mesh body (their names are not kept)"
+msgstr[0] "ファイル内の{n}個のオブジェクトは1つのメッシュボディになりました（名前は保持されません）"
+
+#: fission180/export_report_core.py
+msgid "the font of the text (the DXF names none: other programs use their own)"
+msgstr "テキストのフォント（DXFにはフォント名がなく、他のプログラムはそれぞれのフォントを使います）"
+
+#: fission180/export_report_core.py
+msgid "the hatching of {n} section view as separate lines (no hatch area)"
+msgid_plural "the hatching of {n} section views as separate lines (no hatch area)"
+msgstr[0] "断面ビュー{n}個のハッチングは個別の線になります（ハッチング領域なし）"
+
+#: fission180/export_report_core.py
+msgid "the letters of \"{text}\": this computer has no font for them, so they are boxes in the PDF. Install a font for that language (Linux: the package {package}), then export again"
+msgstr "「{text}」の文字：このコンピューターに対応するフォントがないため、PDFでは四角になります。その言語のフォント（Linuxではパッケージ{package}）をインストールして、もう一度エクスポートしてください"
+
+#: fission180/export_report_core.py
+msgid "the logo in the title block (the PDF has it)"
+msgstr "表題欄のロゴ（PDFには含まれます）"
+
+#: fission180/export_report_core.py
+msgid "the mesh is not closed: {n} open edge (holes); it is not a watertight solid"
+msgid_plural "the mesh is not closed: {n} open edges (holes); it is not a watertight solid"
+msgstr[0] "メッシュが閉じていません：開いたエッジ{n}本（穴）。水密なソリッドではありません"
+
+#: fission180/export_report_core.py
+msgid "the mesh is {n} separate piece in one body"
+msgid_plural "the mesh is {n} separate pieces in one body"
+msgstr[0] "メッシュは1つのボディの中で{n}個に分かれています"
+
+#: fission180/export_report_core.py
+msgid "the names of {n} body (they come back as Body1, Body2 ...)"
+msgid_plural "the names of {n} bodies (they come back as Body1, Body2 ...)"
+msgstr[0] "ボディ{n}個の名前（Body1、Body2...として読み込まれます）"
+
+#: fission180/export_report_core.py
+msgid "the names of {n} body ({format} holds unnamed shapes)"
+msgid_plural "the names of {n} bodies ({format} holds unnamed shapes)"
+msgstr[0] "ボディ{n}個の名前（{format}の形状には名前がありません）"
+
+#: fission180/export_report_core.py
+msgid "the names of {n} body when Fission 180 opens the file (they come back as Body1, Body2 ...; other programs read the names IGES keeps)"
+msgid_plural "the names of {n} bodies when Fission 180 opens the file (they come back as Body1, Body2 ...; other programs read the names IGES keeps)"
+msgstr[0] "Fission 180 でファイルを開くときの、ボディ{n}個の名前（Body1、Body2...として読み込まれます。IGESに残る名前は他のプログラムで読み取れます）"
+
+#: fission180/export_report_core.py
+msgid "the physical material of {n} body (mass and density)"
+msgid_plural "the physical material of {n} bodies (mass and density)"
+msgstr[0] "ボディ{n}個の物理材料（質量と密度）"
+
+#: fission180/export_report_core.py
+msgid "the timeline ({n} step): the file holds the finished shapes only"
+msgid_plural "the timeline ({n} steps): the file holds the finished shapes only"
+msgstr[0] "タイムライン（{n}ステップ）：ファイルには完成した形状だけが含まれます"
+
+#: fission180/export_report_core.py
+msgid "the unit: the numbers are in {unit}, but the file cannot say so (most programs read millimetres)"
+msgstr "単位：数値の単位は{unit}ですが、ファイルには記録できません（ほとんどのプログラムはミリメートルとして読み取ります）"
+
+#: fission180/export_report_core.py
+msgid "Unknown export type: {type}"
+msgstr "不明なエクスポートの種類：{type}"
+
+#: fission180/export_report_core.py
+msgid "what is printed on {n} circuit board (traces, pads, names): a picture, which only USDZ takes along"
+msgid_plural "what is printed on {n} circuit boards (traces, pads, names): a picture, which only USDZ takes along"
+msgstr[0] "回路基板{n}枚の印刷内容（配線、パッド、名前）：画像のため、含められるのはUSDZだけです"
+
+#: fission180/export_report_core.py
+msgid "where the sketch sits in 3D (the file is flat, in the sketch's own X and Y)"
+msgstr "3D空間でのスケッチの位置（ファイルは平面で、スケッチ自体のXとYを使います）"
+
+#: fission180/export_report_core.py
+msgid "{n} 3D body"
+msgid_plural "{n} 3D bodies"
+msgstr[0] "3Dボディ{n}個"
+
+#: fission180/export_report_core.py
+msgid "{n} 3D face"
+msgid_plural "{n} 3D faces"
+msgstr[0] "3D面{n}個"
+
+#: fission180/export_report_core.py
+msgid "{n} 3D solid"
+msgid_plural "{n} 3D solids"
+msgstr[0] "3Dソリッド{n}個"
+
+#: fission180/export_report_core.py
+msgid "{n} body becomes one mesh: no names, no separate parts"
+msgid_plural "{n} bodies become one mesh: no names, no separate parts"
+msgstr[0] "{n}個のボディが1つのメッシュになります。名前はなくなり、部品も分かれません"
+
+#: fission180/export_report_core.py
+msgid "{n} body hidden (only shown bodies are exported)"
+msgid_plural "{n} bodies hidden (only shown bodies are exported)"
+msgstr[0] "非表示のボディ{n}個（エクスポートされるのは表示中のボディだけです）"
+
+#: fission180/export_report_core.py
+msgid "{n} body with geometry errors from the file: later steps on them may fail"
+msgid_plural "{n} bodies with geometry errors from the file: later steps on them may fail"
+msgstr[0] "ファイルの時点でジオメトリエラーのあるボディ{n}個：後のステップが失敗することがあります"
+
+#: fission180/export_report_core.py
+msgid "{n} component hidden, with its bodies"
+msgid_plural "{n} components hidden, with their bodies"
+msgstr[0] "非表示のコンポーネント{n}個とそのボディ"
+
+#: fission180/export_report_core.py
+#: fission180/sketch_autoconstrain_core.py
+msgid "{n} constraint"
+msgid_plural "{n} constraints"
+msgstr[0] "{n}個の拘束"
+
+#: fission180/export_report_core.py
+msgid "{n} construction curve (construction)"
+msgid_plural "{n} construction curves (construction)"
+msgstr[0] "構築線{n}本（構築）"
+
+#: fission180/export_report_core.py
+msgid "{n} construction feature (planes, axes, points)"
+msgid_plural "{n} construction features (planes, axes, points)"
+msgstr[0] "構築フィーチャー{n}個（平面、軸、点）"
+
+#: fission180/export_report_core.py
+msgid "{n} cosmetic thread (only Modeled threads are real shape)"
+msgid_plural "{n} cosmetic threads (only Modeled threads are real shape)"
+msgstr[0] "簡略表示のねじ山{n}個（実際の形状になるのは「モデル化」したねじ山だけです）"
+
+#: fission180/export_report_core.py
+msgid "{n} curve a sketch cannot hold"
+msgid_plural "{n} curves a sketch cannot hold"
+msgstr[0] "スケッチで扱えない曲線{n}本"
+
+#: fission180/export_report_core.py
+msgid "{n} curve not flat in the file, laid flat on the sketch"
+msgid_plural "{n} curves not flat in the file, laid flat on the sketch"
+msgstr[0] "ファイル内で平面上になかった曲線{n}本（スケッチ上に平らに投影しました）"
+
+#: fission180/export_report_core.py
+msgid "{n} curve or point (only solids and surfaces are brought in)"
+msgid_plural "{n} curves and points (only solids and surfaces are brought in)"
+msgstr[0] "曲線と点{n}個（取り込むのはソリッドとサーフェスだけです）"
+
+#: fission180/export_report_core.py
+msgid "{n} curved edge that is not a circle or an arc, as short straight lines"
+msgid_plural "{n} curved edges that are not circles or arcs, as short straight lines"
+msgstr[0] "円でも円弧でもない曲線エッジ{n}本は短い直線に分割されます"
+
+#: fission180/export_report_core.py
+msgid "{n} decal or canvas"
+msgid_plural "{n} decals and canvases"
+msgstr[0] "デカールとキャンバス{n}個"
+
+#: fission180/export_report_core.py
+#: fission180/sketch_autoconstrain_core.py
+msgid "{n} dimension"
+msgid_plural "{n} dimensions"
+msgstr[0] "{n}個の寸法"
+
+#: fission180/export_report_core.py
+msgid "{n} dimension as plain lines and text: it no longer measures the view"
+msgid_plural "{n} dimensions as plain lines and text: they no longer measure the views"
+msgstr[0] "寸法{n}個（単なる線とテキストになり、ビューを測らなくなります）"
+
+#: fission180/export_report_core.py
+msgid "{n} edge shared by more than two triangles"
+msgid_plural "{n} edges shared by more than two triangles"
+msgstr[0] "3個以上の三角形が共有するエッジ{n}本"
+
+#: fission180/export_report_core.py
+msgid "{n} filled area"
+msgid_plural "{n} filled areas"
+msgstr[0] "塗りつぶし領域{n}個"
+
+#: fission180/export_report_core.py
+msgid "{n} hatch"
+msgid_plural "{n} hatches"
+msgstr[0] "ハッチング{n}個"
+
+#: fission180/export_report_core.py
+msgid "{n} hidden view"
+msgid_plural "{n} hidden views"
+msgstr[0] "非表示のビュー{n}個"
+
+#: fission180/export_report_core.py
+msgid "{n} joint (the parts stay where they are now)"
+msgid_plural "{n} joints (the parts stay where they are now)"
+msgstr[0] "ジョイント{n}個（部品は現在の位置のままです）"
+
+#: fission180/export_report_core.py
+msgid "{n} loose face that is not part of a solid (only the solids of those parts came in)"
+msgid_plural "{n} loose faces that are not part of a solid (only the solids of those parts came in)"
+msgstr[0] "ソリッドに属さないばらばらの面{n}個（これらの部品から取り込んだのはソリッドだけです）"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh"
+msgid_plural "{n} meshes"
+msgstr[0] "メッシュ{n}個"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh body ({format} holds exact solids only: export it as STL, 3MF or OBJ)"
+msgid_plural "{n} mesh bodies ({format} holds exact solids only: export them as STL, 3MF or OBJ)"
+msgstr[0] "メッシュボディ{n}個（{format}に保存できるのは正確なソリッドだけです。STL、3MF、OBJとしてエクスポートしてください）"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh body not closed (holes): a slicer may complain"
+msgid_plural "{n} mesh bodies not closed (holes): a slicer may complain"
+msgstr[0] "閉じていないメッシュボディ{n}個（穴）：スライサーで警告が出ることがあります"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh body not in the {formats} (exact solids only): it is in the {others}"
+msgid_plural "{n} mesh bodies not in the {formats} (exact solids only): they are in the {others}"
+msgstr[0] "{formats}に含まれないメッシュボディ{n}個（正確なソリッドのみの形式です）：{others}に含まれています"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh body of the originals that linked copies of components lack (Paste New copies them)"
+msgid_plural "{n} mesh bodies of the originals that linked copies of components lack (Paste New copies them)"
+msgstr[0] "コンポーネントのリンクされたコピーに含まれていない、元のコンポーネントのメッシュボディ{n}個（「新規貼り付け」ではコピーされます）"
+
+#: fission180/export_report_core.py
+msgid "{n} other sheet (only the current sheet was exported)"
+msgid_plural "{n} other sheets (only the current sheet was exported)"
+msgstr[0] "他のシート{n}枚（エクスポートしたのは現在のシートだけです）"
+
+#: fission180/export_report_core.py
+msgid "{n} parameter (its value is built in)"
+msgid_plural "{n} parameters (their values are built in)"
+msgstr[0] "パラメーター{n}個（値は形状に反映されています）"
+
+#: fission180/export_report_core.py
+msgid "{n} parts list as plain lines and text"
+msgid_plural "{n} parts lists as plain lines and text"
+msgstr[0] "パーツリスト{n}個は単なる線とテキストになります"
+
+#: fission180/export_report_core.py
+msgid "{n} picture"
+msgid_plural "{n} pictures"
+msgstr[0] "画像{n}個"
+
+#: fission180/export_report_core.py
+msgid "{n} point (only curves go into the sketch)"
+msgid_plural "{n} points (only curves go into the sketch)"
+msgstr[0] "点{n}個（スケッチに入るのは曲線だけです）"
+
+#: fission180/export_report_core.py
+msgid "{n} projected curve"
+msgid_plural "{n} projected curves"
+msgstr[0] "投影した曲線{n}本"
+
+#: fission180/export_report_core.py
+msgid "{n} region"
+msgid_plural "{n} regions"
+msgstr[0] "リージョン{n}個"
+
+#: fission180/export_report_core.py
+msgid "{n} set of loose faces became surface bodies (they do not close into a solid)"
+msgid_plural "{n} sets of loose faces became surface bodies (they do not close into a solid)"
+msgstr[0] "ばらばらの面{n}組がサーフェスボディになりました（閉じたソリッドになりません）"
+
+#: fission180/export_report_core.py
+msgid "{n} sketch point"
+msgid_plural "{n} sketch points"
+msgstr[0] "スケッチ点{n}個"
+
+#: fission180/export_report_core.py
+msgid "{n} step that could not be done, so the body is written without it: {steps}"
+msgid_plural "{n} steps that could not be done, so the body is written without them: {steps}"
+msgstr[0] "実行できなかったステップ{n}個（ボディはこれらを除いて書き出されます）：{steps}"
+
+#: fission180/export_report_core.py
+msgid "{n} surface body (only solid bodies are exported)"
+msgid_plural "{n} surface bodies (only solid bodies are exported)"
+msgstr[0] "サーフェスボディ{n}個（エクスポートされるのはソリッドボディだけです）"
+
+#: fission180/export_report_core.py
+msgid "{n} symbol (GD&T, datums, surface finish, notes) as plain lines and text"
+msgid_plural "{n} symbols (GD&T, datums, surface finish, notes) as plain lines and text"
+msgstr[0] "記号{n}個（幾何公差、データム、表面仕上げ、注記）は単なる線とテキストになります"
+
+#: fission180/export_report_core.py
+msgid "{n} text (only curves go into the sketch)"
+msgid_plural "{n} texts (only curves go into the sketch)"
+msgstr[0] "テキスト{n}個（スケッチに入るのは曲線だけです）"
+
+#: fission180/export_report_core.py
+msgid "{n} text or dimension (only curves go into the sketch)"
+msgid_plural "{n} texts and dimensions (only curves go into the sketch)"
+msgstr[0] "テキストと寸法{n}個（スケッチに入るのは曲線だけです）"
+
+#: fission180/export_report_core.py
+msgid "{n} triangle facing the wrong way"
+msgid_plural "{n} triangles facing the wrong way"
+msgstr[0] "裏返った三角形{n}個"
+
+#: fission180/export_report_core.py
+msgid "{n} wipeout"
+msgid_plural "{n} wipeouts"
+msgstr[0] "ワイプアウト{n}個"
+
+#: fission180/export_report_core.py
+msgid "{n} {entity} entity"
+msgid_plural "{n} {entity} entities"
+msgstr[0] "{entity}要素{n}個"
+
+#: fission180/export_report_core.py
+msgid "{what} (FreeCAD cannot read it)"
+msgid_plural "{what} (FreeCAD cannot read them)"
+msgstr[0] "{what}（FreeCADでは読み取れません）"
+
+#: fission180/export_report_ui.py
+msgid "Inserted {file}"
+msgstr "{file}を挿入しました"
+
+#: fission180/export_report_ui.py
+msgid "Not brought in, or changed:"
+msgstr "取り込まれなかったもの、または変更されたもの："
+
+#: fission180/export_report_ui.py
+msgid "Not kept in these files:"
+msgstr "これらのファイルに保存されないもの："
+
+#: fission180/export_report_ui.py
+msgid "Not kept in this file:"
+msgstr "このファイルに保存されないもの："
+
+#: fission180/export_report_ui.py
+msgid "Opened {file}"
+msgstr "{file}を開きました"
+
+#: fission180/export_report_ui.py
+#: fission180/export_ui.py
+msgid "Saved {file}"
+msgstr "{file}を保存しました"
+
+#: fission180/export_report_ui.py
+msgid "Sent {file}"
+msgstr "{file}を送信しました"
+
+#: fission180/export_ui.py
+msgid "(pick a sketch or a flat face, then Use Selection)"
+msgstr "（スケッチまたは平らな面を選択し、「選択したものを使用」をクリック）"
+
+#: fission180/export_ui.py
+#: fission180/prefs_core.py
+#: fission180/ribbon_config.py
+msgid "3D Print"
+msgstr "3Dプリント"
+
+#: fission180/export_ui.py
+msgid "A component"
+msgstr "コンポーネント"
+
+#: fission180/export_ui.py
+msgid "A slicer always gets millimetres."
+msgstr "スライサーには常にミリメートルで渡されます。"
+
+#: fission180/export_ui.py
+msgid "All files (*)"
+msgstr "すべてのファイル (*)"
+
+#: fission180/export_ui.py
+#: fission180/prefs_core.py
+msgid "Also save a copy next to the design"
+msgstr "デザインと同じ場所にもコピーを保存"
+
+#: fission180/export_ui.py
+#: fission180/measure_ui.py
+#: fission180/plastic_rules_ui.py
+#: fission180/timeline_core.py
+msgid "Component"
+msgstr "コンポーネント"
+
+#: fission180/export_ui.py
+msgid "DXF and DWG take a sketch or a flat face: pick one, then Use Selection."
+msgstr "DXFとDWGでは、スケッチまたは平らな面が必要です。どちらかを選択し、「選択したものを使用」をクリックしてください。"
+
+#: fission180/export_ui.py
+msgid "DXF writes the picked sketch's curves (or a flat face's edges) in 2D, in the design's units."
+msgstr "DXFには、選択したスケッチの曲線（または平らな面のエッジ）を、デザインの単位の2Dで書き出します。"
+
+#: fission180/export_ui.py
+#: fission180/ribbon_config.py
+msgid "Export Everything"
+msgstr "すべてエクスポート"
+
+#: fission180/export_ui.py
+msgid "Export everything to"
+msgstr "すべてのエクスポート先"
+
+#: fission180/export_ui.py
+msgid "Export to"
+msgstr "エクスポート先"
+
+#: fission180/export_ui.py
+msgid "Exported {n} file to {folder}"
+msgid_plural "Exported {n} files to {folder}"
+msgstr[0] "{n}個のファイルを{folder}にエクスポートしました"
+
+#: fission180/export_ui.py
+msgid "Exporting {path}"
+msgstr "{path}をエクスポート中"
+
+#: fission180/export_ui.py
+msgid "FBX (Blender, Unity, 3ds Max...): the bodies as meshes with their names and colours. The file says its unit and that Z is up."
+msgstr "FBX（Blender、Unity、3ds Maxなど）：ボディを、名前と色の付いたメッシュとして保存します。ファイルには単位と、Zが上であることが記録されます。"
+
+#: fission180/export_ui.py
+#: fission180/prefs_core.py
+msgid "Format"
+msgstr "形式"
+
+#: fission180/export_ui.py
+msgid "Found on this computer: {names}."
+msgstr "このコンピューターで見つかったもの：{names}。"
+
+#: fission180/export_ui.py
+msgid "Get a DWG Converter..."
+msgstr "DWG変換プログラムを入手..."
+
+#: fission180/export_ui.py
+msgid "Hand the mesh to your slicer instead of saving a file (what 3D Print does)"
+msgstr "ファイルを保存する代わりに、メッシュをスライサーに渡します（「3Dプリント」と同じ動作）"
+
+#: fission180/export_ui.py
+msgid "IGES keeps the solids, not the components."
+msgstr "IGESではソリッドは保持されますが、コンポーネントは保持されません。"
+
+#: fission180/export_ui.py
+#: fission180/mesh_ui.py
+msgid "Normal Deviation"
+msgstr "法線偏差"
+
+#: fission180/export_ui.py
+#: fission180/mesh_ui.py
+msgid "Number of Triangles"
+msgstr "三角形の数"
+
+#: fission180/export_ui.py
+msgid "Open the folder after saving"
+msgstr "保存後にフォルダーを開く"
+
+#: fission180/export_ui.py
+msgid "Open the folder afterwards"
+msgstr "完了後にフォルダーを開く"
+
+#: fission180/export_ui.py
+msgid "Pick a sketch (browser or window) or a flat face, then click"
+msgstr "スケッチ（ブラウザーまたはウィンドウ）または平らな面を選択してからクリックしてください"
+
+#: fission180/export_ui.py
+msgid "Pick a sketch (in the browser or the window) or a flat face first."
+msgstr "先にスケッチ（ブラウザーまたはウィンドウ）または平らな面を選択してください。"
+
+#: fission180/export_ui.py
+msgid "Pick your slicer's program"
+msgstr "スライサーのプログラムを選択"
+
+#: fission180/export_ui.py
+msgid "Print Utility"
+msgstr "プリントユーティリティ"
+
+#: fission180/export_ui.py
+#: fission180/manufacture_core.py
+msgid "Program"
+msgstr "プログラム"
+
+#: fission180/export_ui.py
+msgid "Programs (*.exe *.lnk *.bat *.cmd);;All files (*)"
+msgstr "プログラム (*.exe *.lnk *.bat *.cmd);;すべてのファイル (*)"
+
+#: fission180/export_ui.py
+msgid "SAT keeps the solids, not the components, and takes bodies with flat faces only (how curved ones are written is not published): for those export STEP."
+msgstr "SATではソリッドは保持されますが、コンポーネントは保持されません。また、保存できるのは平らな面だけのボディです（曲面の書き込み方法は公開されていません）。曲面がある場合はSTEPでエクスポートしてください。"
+
+#: fission180/export_ui.py
+msgid "Save for 3D printing"
+msgstr "3Dプリント用に保存"
+
+#: fission180/export_ui.py
+msgid "Selected bodies"
+msgstr "選択したボディ"
+
+#: fission180/export_ui.py
+msgid "Send the bodies to your slicer (PrusaSlicer, Bambu Studio, OrcaSlicer, Cura...)"
+msgstr "ボディをスライサーに送ります（PrusaSlicer、Bambu Studio、OrcaSlicer、Curaなど）"
+
+#: fission180/export_ui.py
+#: fission180/prefs_core.py
+msgid "Send to"
+msgstr "送信先"
+
+#: fission180/export_ui.py
+msgid "Send to 3D Print Utility"
+msgstr "3Dプリントユーティリティに送信"
+
+#: fission180/export_ui.py
+msgid "Sent to {program}: {file}"
+msgstr "{program}に送信しました：{file}"
+
+#: fission180/export_ui.py
+msgid "Sketch or face"
+msgstr "スケッチまたは面"
+
+#: fission180/export_ui.py
+msgid "STEP (with its components), IGES, STL, 3MF, OBJ, or a sketch as DXF"
+msgstr "STEP（コンポーネント付き）、IGES、STL、3MF、OBJ、またはスケッチのDXF"
+
+#: fission180/export_ui.py
+msgid "STEP keeps the components, their names and colours."
+msgstr "STEPでは、コンポーネントとその名前、色が保持されます。"
+
+#: fission180/export_ui.py
+msgid "Structure"
+msgstr "構造"
+
+#: fission180/export_ui.py
+#: fission180/mesh_ui.py
+msgid "Surface Deviation"
+msgstr "サーフェス偏差"
+
+#: fission180/export_ui.py
+msgid "The design has no components."
+msgstr "デザインにコンポーネントがありません。"
+
+#: fission180/export_ui.py
+msgid "The export failed: {error}"
+msgstr "エクスポートに失敗しました：{error}"
+
+#: fission180/export_ui.py
+msgid "The slicer could not be started: {program}"
+msgstr "スライサーを起動できませんでした：{program}"
+
+#: fission180/export_ui.py
+msgid "The slicer could not be started: {program} ({error})"
+msgstr "スライサーを起動できませんでした：{program}（{error}）"
+
+#: fission180/export_ui.py
+msgid "The unit the file counts in."
+msgstr "ファイルの数値に使う単位です。"
+
+#: fission180/export_ui.py
+msgid "The whole design as STEP + STL + 3MF + OBJ + a picture, in a folder beside it"
+msgstr "デザイン全体をSTEP + STL + 3MF + OBJ + 画像として、デザインと同じ場所のフォルダーに保存します"
+
+#: fission180/export_ui.py
+msgid "The whole design with its timeline, sketches, parameters and hidden bodies, as a file Fission 180 opens (like Fusion's archive)."
+msgstr "タイムライン、スケッチ、パラメーター、非表示のボディを含むデザイン全体を、Fission 180 で開けるファイルとして保存します（Fusionのアーカイブに相当）。"
+
+#: fission180/export_ui.py
+msgid "There is no body to print yet."
+msgstr "プリントするボディがまだありません。"
+
+#: fission180/export_ui.py
+msgid "There is no body with a solid to export yet."
+msgstr "エクスポートするソリッドのあるボディがまだありません。"
+
+#: fission180/export_ui.py
+msgid "Tick at least one body (or switch to Whole design)."
+msgstr "ボディに1つ以上チェックを入れてください（または「デザイン全体」に切り替えてください）。"
+
+#: fission180/export_ui.py
+msgid "Tick at least one body to print."
+msgstr "プリントするボディに1つ以上チェックを入れてください。"
+
+#: fission180/export_ui.py
+msgid "USDA is USD as text (Blender, Omniverse...): the bodies as meshes with their names and colours, in metres with Y up whatever the Unit Type."
+msgstr "USDAはテキスト形式のUSDです（Blender、Omniverseなど）。ボディを、名前と色の付いたメッシュとして保存します。「単位タイプ」に関係なく、単位はメートル、Yが上になります。"
+
+#: fission180/export_ui.py
+msgid "USDZ is for AR viewers (a phone's AR view): the bodies as meshes with their colours, in metres with Y up whatever the Unit Type."
+msgstr "USDZはARビューアー用です（スマートフォンのAR表示など）。ボディを色付きのメッシュとして保存します。「単位タイプ」に関係なく、単位はメートル、Yが上になります。"
+
+#: fission180/export_ui.py
+msgid "Use Selection"
+msgstr "選択したものを使用"
+
+#: fission180/export_ui.py
+msgid "Whole design"
+msgstr "デザイン全体"
+
+#: fission180/export_ui.py
+msgid "Your slicer program"
+msgstr "使用するスライサーのプログラム"
+
+#: fission180/export_ui.py
+msgid "Your slicer's program (.exe, shortcut or AppImage)"
+msgstr "スライサーのプログラム（.exe、ショートカット、またはAppImage）"
+
+#: fission180/export_ui.py
+msgid "{body} has no solid to save as a mesh yet."
+msgstr "ボディ「{body}」には、メッシュとして保存するソリッドがまだありません。"
+
+#: fission180/export_ui.py
+msgid "{command} could not be done: {error}"
+msgstr "「{command}」を実行できませんでした：{error}"
+
+#: fission180/export_ui.py
+msgid "{count} and counting"
+msgstr "{count}以上（集計中）"
+
+#: fission180/export_ui.py
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] "{n}個のファイル"
+
+#: fission180/export_ui.py
+msgid "{n} file written to {folder}"
+msgid_plural "{n} files written to {folder}"
+msgstr[0] "{n}個のファイルを{folder}に書き出しました"
+
+#: fission180/export_usd.py
+msgid "A USDZ file needs its USD layer."
+msgstr "USDZファイルにはUSDレイヤーが必要です。"
+
+#: fission180/export_usd.py
+msgid "The first file of a USDZ must be its USD layer, not {file}."
+msgstr "USDZの最初のファイルはUSDレイヤーである必要がありますが、{file}になっています。"
+
+#: fission180/export_usd.py
+#: fission180/fbx_core.py
+msgid "There is nothing to export: no body has a surface yet."
+msgstr "エクスポートするものがありません。表面を持つボディがまだありません。"
+
+#: fission180/export_usd.py
+#: fission180/fbx_core.py
+msgid "{body}: a triangle names a point that is not there."
+msgstr "{body}：三角形が存在しない点を参照しています。"
+
+#: fission180/export_usd.py
+msgid "{file} is not a USDZ file (no zip archive)."
+msgstr "{file}はUSDZファイルではありません（zipアーカイブではありません）。"
+
+#: fission180/file_drop.py
+msgid "... and {count} more."
+msgstr "... 他{count}件。"
+
+#: fission180/file_drop.py
+msgid "INSERT > Canvas"
+msgstr "挿入 > キャンバス"
+
+#: fission180/file_drop.py
+msgid "INSERT > Insert DXF"
+msgstr "挿入 > DXFを挿入"
+
+#: fission180/file_drop.py
+msgid "INSERT > Insert SVG"
+msgstr "挿入 > SVGを挿入"
+
+#: fission180/file_drop.py
+msgid "The files could not be opened: {error}"
+msgstr "ファイルを開けませんでした：{error}"
+
+#: fission180/file_drop.py
+msgid "{file} goes into a design: open one, then {command}."
+msgstr "{file}はデザインに挿入するファイルです。デザインを開いてから「{command}」を使ってください。"
+
+#: fission180/file_drop.py
+msgid "{name} is a folder: drop the files in it."
+msgstr "「{name}」はフォルダーです。中のファイルをドロップしてください。"
+
+#: fission180/home_core.py
+msgid "edited {when}"
+msgstr "編集：{when}"
+
+#: fission180/home_core.py
+msgid "Not found"
+msgstr "見つかりません"
+
+#: fission180/home_core.py
+msgid "Online only"
+msgstr "オンラインのみ"
+
+#: fission180/home_core.py
+msgid "{place}, online only"
+msgstr "{place}、オンラインのみ"
+
+#: fission180/home_notices_ui.py
+msgid "Cheat sheet"
+msgstr "チートシート"
+
+#: fission180/home_notices_ui.py
+#: fission180/home_update_ui.py
+msgid "Dismiss"
+msgstr "閉じる"
+
+#: fission180/home_notices_ui.py
+msgid "Fission 180 cheat sheet"
+msgstr "Fission 180 チートシート"
+
+#: fission180/home_notices_ui.py
+#: fission180/language_ui.py
+msgid "Hide this for good"
+msgstr "今後表示しない"
+
+#: fission180/home_notices_ui.py
+msgid "Open an example"
+msgstr "サンプルを開く"
+
+#: fission180/home_notices_ui.py
+msgid "Report a problem"
+msgstr "問題を報告"
+
+#: fission180/home_notices_ui.py
+msgid "Report it"
+msgstr "報告する"
+
+#: fission180/home_ui.py
+msgid "+ Connect a cloud or NAS"
+msgstr "+ クラウドまたはNASを接続"
+
+#: fission180/home_ui.py
+msgid "A new design could not be started: {error}"
+msgstr "新規デザインを開始できませんでした：{error}"
+
+#: fission180/home_ui.py
+#: fission180/my_library_ui.py
+msgid "Change Folder..."
+msgstr "フォルダーを変更..."
+
+#: fission180/home_ui.py
+msgid "Chat, your AIs, what they did (also UTILITIES > AI)"
+msgstr "チャット、使用するAI、AIの操作履歴（「ユーティリティ > AI」からも開けます）"
+
+#: fission180/home_ui.py
+msgid "Clear List"
+msgstr "リストをクリア"
+
+#: fission180/home_ui.py
+msgid "Conflict copy"
+msgstr "競合コピー"
+
+#: fission180/home_ui.py
+msgid "Conflict copy, {who}"
+msgstr "競合コピー、{who}"
+
+#: fission180/home_ui.py
+msgid "Disconnect"
+msgstr "接続を解除"
+
+#: fission180/home_ui.py
+msgid "Elsewhere on this computer"
+msgstr "このコンピューターの他の場所"
+
+#: fission180/home_ui.py
+msgid "Elsewhere on this device"
+msgstr "このデバイスの他の場所"
+
+#: fission180/home_ui.py
+msgid "Elsewhere on this headset"
+msgstr "このヘッドセットの他の場所"
+
+#: fission180/home_ui.py
+msgid "Fission 180 {version}"
+msgstr "Fission 180 {version}"
+
+#: fission180/home_ui.py
+msgid "Fission 180's Preferences: the look (dark or light), navigation, units, AI..."
+msgstr "Fission 180 の環境設定：外観（ダークまたはライト）、ナビゲーション、単位、AIなど"
+
+#: fission180/home_ui.py
+#: fission180/ribbon_config.py
+#: fission180/vr_menus_core.py
+msgid "Home"
+msgstr "ホーム"
+
+#: fission180/home_ui.py
+msgid "Home: your recent designs, New design, Open"
+msgstr "ホーム：最近使ったデザイン、新規デザイン、開く"
+
+#: fission180/home_ui.py
+#: fission180/locations_ui.py
+#: fission180/ribbon_config.py
+msgid "Keep designs in your Dropbox, OneDrive, Google Drive or NAS folder"
+msgstr "Dropbox、OneDrive、Google Drive、NASのフォルダーにデザインを保存します"
+
+#: fission180/home_ui.py
+msgid "Let Claude Desktop, Gemini CLI or another AI app build here"
+msgstr "Claude Desktop、Gemini CLI、またはその他のAIアプリがここでモデルを作成できるようにします"
+
+#: fission180/home_ui.py
+msgid "Locate"
+msgstr "場所を指定"
+
+#: fission180/home_ui.py
+msgid "Locate..."
+msgstr "場所を指定..."
+
+#: fission180/home_ui.py
+msgid "looking for it..."
+msgstr "検索しています..."
+
+#: fission180/home_ui.py
+msgid "Looking for the network drive of {design} ({folder}). Try again in a moment."
+msgstr "「{design}」のネットワークドライブ（{folder}）を検索しています。しばらくしてからもう一度試してください。"
+
+#: fission180/home_ui.py
+msgid "Looking for {place} ({folder})..."
+msgstr "{place}（{folder}）を検索しています..."
+
+#: fission180/home_ui.py
+msgid "New design"
+msgstr "新規デザイン"
+
+#: fission180/home_ui.py
+msgid "New Design: start a new design"
+msgstr "新規デザイン：新規デザインを開始します"
+
+#: fission180/home_ui.py
+msgid "No AI added yet"
+msgstr "AIはまだ追加されていません"
+
+#: fission180/home_ui.py
+msgid "No designs here yet."
+msgstr "ここにはまだデザインがありません。"
+
+#: fission180/home_ui.py
+msgid "No recent designs yet. Click New design to start one, or Open... to open a design. The designs you open and save show here."
+msgstr "最近使ったデザインはまだありません。「新規デザイン」をクリックして始めるか、「開く...」でデザインを開いてください。開いたデザインや保存したデザインがここに表示されます。"
+
+#: fission180/home_ui.py
+msgid ""
+"Not found: {file}\n"
+"Right-click it to Locate it or Remove it from the list."
+msgstr ""
+"見つかりません：{file}\n"
+"右クリックして「場所を指定」を選択するか、リストから削除してください。"
+
+#: fission180/home_ui.py
+msgid "Nothing here matches “{query}”."
+msgstr "「{query}」に一致するものはありません。"
+
+#: fission180/home_ui.py
+msgid "offline"
+msgstr "オフライン"
+
+#: fission180/home_ui.py
+msgid "Offline"
+msgstr "オフライン"
+
+#: fission180/home_ui.py
+msgid "Open a design, a STEP / IGES file or an STL / OBJ / 3MF / PLY mesh (Ctrl+O)"
+msgstr "デザイン、STEP/IGESファイル、またはSTL/OBJ/3MF/PLYメッシュを開きます（Ctrl+O）"
+
+#: fission180/home_ui.py
+msgid "Open AI panel"
+msgstr "AIパネルを開く"
+
+#: fission180/home_ui.py
+msgid "Open..."
+msgstr "開く..."
+
+#: fission180/home_ui.py
+msgctxt "a design in a list"
+msgid "Pin"
+msgstr "ピン留め"
+
+#: fission180/home_ui.py
+#: fission180/language_ui.py
+#: fission180/preferences_ui.py
+#: fission180/ribbon_config.py
+msgid "Preferences"
+msgstr "環境設定"
+
+#: fission180/home_ui.py
+msgid "Recent"
+msgstr "最近使ったデザイン"
+
+#: fission180/home_ui.py
+msgid "Recover..."
+msgstr "復元..."
+
+#: fission180/home_ui.py
+msgid "Remove every design that is not pinned from Recent"
+msgstr "ピン留めしていないデザインをすべて「最近使ったデザイン」から削除します"
+
+#: fission180/home_ui.py
+msgid "Remove from List"
+msgstr "リストから削除"
+
+#: fission180/home_ui.py
+msgid ""
+"Saved outside This computer's folder, in:\n"
+"{file}"
+msgstr ""
+"「このコンピューター」のフォルダーの外に保存されています：\n"
+"{file}"
+
+#: fission180/home_ui.py
+msgid ""
+"Saved outside This device's folder, in:\n"
+"{file}"
+msgstr ""
+"「このデバイス」のフォルダーの外に保存されています：\n"
+"{file}"
+
+#: fission180/home_ui.py
+msgid ""
+"Saved outside This headset's folder, in:\n"
+"{file}"
+msgstr ""
+"「このヘッドセット」のフォルダーの外に保存されています：\n"
+"{file}"
+
+#: fission180/home_ui.py
+msgid "Search designs"
+msgstr "デザインを検索"
+
+#: fission180/home_ui.py
+msgid "Show in Folder, and more"
+msgstr "フォルダーで表示など"
+
+#: fission180/home_ui.py
+msgid "Start a new design (Ctrl+N)"
+msgstr "新規デザインを開始します（Ctrl+N）"
+
+#: fission180/home_ui.py
+msgid "The AIs you added. Double-click one to use it."
+msgstr "追加したAIです。使うには、AIをダブルクリックします。"
+
+#: fission180/home_ui.py
+msgid "The folder of {place} ({folder}) is not there. Choose another one in the ... menu (Change Folder...)."
+msgstr "{place}のフォルダー（{folder}）がありません。「...」メニューの「フォルダーを変更...」で別のフォルダーを選択してください。"
+
+#: fission180/home_ui.py
+#: fission180/locations_core.py
+msgid "This computer"
+msgstr "このコンピューター"
+
+#: fission180/home_ui.py
+msgid "This device"
+msgstr "このデバイス"
+
+#: fission180/home_ui.py
+msgid "This headset"
+msgstr "このヘッドセット"
+
+#: fission180/home_ui.py
+msgctxt "a design in a list"
+msgid "Unpin"
+msgstr "ピン留めを解除"
+
+#: fission180/home_ui.py
+msgid "{design} is not at {file} any more. Right-click it to Locate it, or to Remove it from the list."
+msgstr "「{design}」は{file}にもうありません。右クリックして「場所を指定」を選択するか、リストから削除してください。"
+
+#: fission180/home_ui.py
+msgid "{design} is not there any more: right-click > Remove from List takes it off."
+msgstr "「{design}」はもうありません。リストから外すには、右クリック > 「リストから削除」を選択してください。"
+
+#: fission180/home_ui.py
+msgid "{design} is on a network drive that is not reachable now ({folder}). Is the NAS on, this computer on its network?"
+msgstr "「{design}」は、現在接続できないネットワークドライブ（{folder}）上にあります。NASの電源が入っているか、このコンピューターが同じネットワークに接続されているか確認してください。"
+
+#: fission180/home_ui.py
+msgid ""
+"{file}\n"
+"Kept online only by your cloud app: it downloads when you open it."
+msgstr ""
+"{file}\n"
+"クラウドアプリによってオンラインのみに保存されています。開くとダウンロードされます。"
+
+#: fission180/home_ui.py
+msgid ""
+"{file}\n"
+"On a network drive that is being looked for."
+msgstr ""
+"{file}\n"
+"検索中のネットワークドライブ上にあります。"
+
+#: fission180/home_ui.py
+msgid ""
+"{file}\n"
+"On a network drive that is not reachable now."
+msgstr ""
+"{file}\n"
+"現在接続できないネットワークドライブ上にあります。"
+
+#: fission180/home_ui.py
+msgid ""
+"{file}\n"
+"Your cloud app made this copy: {original} was changed on two computers. Right-click: Compare, Keep This One."
+msgstr ""
+"{file}\n"
+"クラウドアプリが作成したコピーです。{original}が2台のコンピューターで変更されました。右クリックして「比較」または「こちらを保持」を選択してください。"
+
+#: fission180/home_ui.py
+msgid "{place} is offline: {folder} is not reachable now. Is the cloud app running, the NAS on? Its designs come back when it is."
+msgstr "{place}はオフラインです。現在{folder}に接続できません。クラウドアプリが実行中か、NASの電源が入っているか確認してください。接続が戻ると、デザインも再び表示されます。"
+
+#: fission180/home_ui.py
+msgid "{place}, offline"
+msgstr "{place}、オフライン"
+
+#: fission180/home_update_ui.py
+msgid "Updated to {version}."
+msgstr "{version}に更新しました。"
+
+#: fission180/home_update_ui.py
+#: fission180/ribbon_ui.py
+#: fission180/update_ui.py
+msgid "What's new"
+msgstr "新機能"
+
+#: fission180/home_update_ui.py
+msgid "{version} is available."
+msgstr "{version}を利用できます。"
+
+#: fission180/insert.py
+#: fission180/timeline_core.py
+msgid "Base Feature"
+msgstr "ベースフィーチャー"
+
+#: fission180/insert.py
+msgid "Choose a PNG, JPEG, BMP, GIF or TIFF image."
+msgstr "PNG、JPEG、BMP、GIF、TIFFのいずれかの画像を選択してください。"
+
+#: fission180/insert.py
+msgid "Choose an STL, OBJ, 3MF, PLY, FBX or USD file ({ending} is not one)."
+msgstr "STL、OBJ、3MF、PLY、FBX、USDのいずれかのファイルを選択してください（{ending}は対象外です）。"
+
+#: fission180/insert.py
+msgid "Choose an SVG, DXF or DWG file."
+msgstr "SVG、DXF、DWGのいずれかのファイルを選択してください。"
+
+#: fission180/insert.py
+msgid "Click two different points on the image."
+msgstr "画像上の異なる2点をクリックしてください。"
+
+#: fission180/insert.py
+msgid "Faceted"
+msgstr "ファセット"
+
+#: fission180/insert.py
+msgid "Its faces could not be fitted."
+msgstr "面を当てはめられませんでした。"
+
+#: fission180/insert.py
+msgid "Its mesh body is gone (deleted?). Edit the step and pick one."
+msgstr "メッシュボディがなくなりました（削除された可能性があります）。ステップを編集して選択し直してください。"
+
+#: fission180/insert.py
+msgid "Its small rounded edges (radius about {radius} mm, {length} mm of them in all) were left sharp: put them back with Fillet."
+msgstr "小さな丸みの付いたエッジ（半径約 {radius} mm、合計 {length} mm）は、角のままにしました。「フィレット」で付け直してください。"
+
+#: fission180/insert.py
+msgid "Left out, because they are no meshes: {parts}."
+msgstr "メッシュではないため除外したもの：{parts}。"
+
+#: fission180/insert.py
+msgid "no ending"
+msgstr "拡張子なし"
+
+#: fission180/insert.py
+msgid "Organic"
+msgstr "オーガニック"
+
+#: fission180/insert.py
+msgid "Parametric"
+msgstr "パラメトリック"
+
+#: fission180/insert.py
+msgid "Parts of it are in other files that were not found: {files}."
+msgstr "一部のデータが、見つからない別のファイルにあります：{files}。"
+
+#: fission180/insert.py
+msgid "Prismatic"
+msgstr "プリズム状"
+
+#: fission180/insert.py
+msgid "Reading {file} ({size} MB)..."
+msgstr "{file}を読み込んでいます（{size} MB）..."
+
+#: fission180/insert.py
+msgid "Stopped: nothing was converted. Method Faceted is the quickest, or make the mesh smaller first (MESH > MODIFY > Reduce)."
+msgstr "中止しました。何も変換されていません。最も速い方法は「ファセット」です。または、先にメッシュを小さくしてください（「メッシュ > 修正 > 削減」）。"
+
+#: fission180/insert.py
+msgid "That is very big: if it should be smaller, choose another Unit Type."
+msgstr "非常に大きいサイズです。もっと小さいはずの場合は、別の「単位タイプ」を選択してください。"
+
+#: fission180/insert.py
+msgid "That is very small: if it should be bigger, choose another Unit Type."
+msgstr "非常に小さいサイズです。もっと大きいはずの場合は、別の「単位タイプ」を選択してください。"
+
+#: fission180/insert.py
+#: fission180/sheetmetal_corner_round_ui.py
+#: fission180/sheetmetal_form.py
+#: fission180/sketch_chamfer_core.py
+msgid "The distance must be more than 0."
+msgstr "距離は0より大きくしてください。"
+
+#: fission180/insert.py
+msgid "The file could not be read as a mesh: {error}"
+msgstr "ファイルをメッシュとして読み取れませんでした：{error}"
+
+#: fission180/insert.py
+msgid "The file could not be read: it is damaged, cut off or no {ext} file."
+msgstr "ファイルを読み取れませんでした。破損しているか、途中で切れているか、{ext}ファイルではありません。"
+
+#: fission180/insert.py
+msgid "The file could not be read: {error}."
+msgstr "ファイルを読み取れませんでした：{error}。"
+
+#: fission180/insert.py
+msgid "The file holds no meshes. {why}"
+msgstr "ファイルにメッシュがありません。{why}"
+
+#: fission180/insert.py
+msgid "The file holds no triangles."
+msgstr "ファイルに三角形がありません。"
+
+#: fission180/insert.py
+msgid "The file holds no usable triangles: their corners are not numbers."
+msgstr "ファイルに使用できる三角形がありません。角の座標が数値ではありません。"
+
+#: fission180/insert.py
+msgid "The file holds only triangles with no area (all their corners on one line or in one point), so there is no shape to insert."
+msgstr "ファイルには面積のない三角形（すべての角が1本の直線上または1点にあるもの）しかないため、挿入する形状がありません。"
+
+#: fission180/insert.py
+msgid "The file is cut short: it should hold {promised} triangles and holds {count} (a download that broke off?). Those were read; MESH > Repair can close the rest."
+msgstr "ファイルが途中で切れています。三角形が{promised}個あるはずですが、{count}個しかありません（ダウンロードが中断した可能性があります）。ある分は読み込みました。残りは「メッシュ > 修復」で閉じられます。"
+
+#: fission180/insert.py
+msgid "The mesh body has no triangles."
+msgstr "メッシュボディに三角形がありません。"
+
+#: fission180/insert.py
+msgid "The mesh does not close into a solid."
+msgstr "メッシュが閉じたソリッドになりません。"
+
+#: fission180/insert.py
+msgid "The mesh does not make a valid solid (its faces cross or fold). Repair it first (MESH tab > Repair, Rebuild)."
+msgstr "メッシュから有効なソリッドを作成できません（面が交差しているか、折り重なっています）。先に修復してください（「メッシュ」タブ > 「修復」の「再構築」）。"
+
+#: fission180/insert.py
+msgid "The mesh encloses no space (it is a flat sheet), so it is no solid."
+msgstr "メッシュが空間を囲んでいないため（平らなシートです）、ソリッドになりません。"
+
+#: fission180/insert.py
+msgid "The mesh has %s triangles, too many to convert. Give it fewer first (MESH tab > Reduce or Remesh), then convert it."
+msgstr "メッシュに三角形が%s個あり、多すぎて変換できません。先に数を減らしてから（「メッシュ」タブ > 「削減」または「リメッシュ」）変換してください。"
+
+#: fission180/insert.py
+msgid "The mesh is not watertight (it has holes or loose triangles), so it cannot become a solid. Repair the mesh first (MESH tab > Repair)."
+msgstr "メッシュが水密ではないため（穴またはばらばらの三角形があります）、ソリッドにできません。先にメッシュを修復してください（「メッシュ」タブ > 「修復」）。"
+
+#: fission180/insert.py
+msgid "The PLY file could not be read: {error}."
+msgstr "PLYファイルを読み取れませんでした：{error}。"
+
+#: fission180/insert.py
+msgid "The scan's noise (about {size} mm) was cleaned off."
+msgstr "スキャンデータのノイズ（約 {size} mm）を取り除きました。"
+
+#: fission180/insert.py
+msgid "The solid would have %s flat faces, too many to work with. Give the mesh fewer faces first (MESH tab > Reduce or Remesh), then convert it."
+msgstr "ソリッドの平らな面が%s個になり、多すぎて扱えません。先にメッシュの面を減らしてから（「メッシュ」タブ > 「削減」または「リメッシュ」）変換してください。"
+
+#: fission180/insert.py
+msgid "The triangles could not be sewn into faces."
+msgstr "三角形を面につなぎ合わせることができませんでした。"
+
+#: fission180/insert.py
+msgid "This is mostly a free-form body: where nothing flat or round fits, Prismatic makes one flat face per triangle. Method Organic makes smooth faces."
+msgstr "このボディは大部分が自由形状です。平らな面や丸い面が当てはまらない部分では、「プリズム状」は三角形ごとに平らな面を1つ作成します。「方法」を「オーガニック」にすると、滑らかな面になります。"
+
+#: fission180/insert.py
+msgid "This noisy scan is not made of flat and round faces alone, so the solid has one flat face per triangle. Method Organic makes smooth faces."
+msgstr "このノイズの多いスキャンデータは平らな面と丸い面だけでは表せないため、ソリッドは三角形ごとに平らな面を1つ持ちます。「方法」を「オーガニック」にすると、滑らかな面になります。"
+
+#: fission180/insert.py
+msgid "{n} triangle with corners that are not numbers was left out."
+msgid_plural "{n} triangles with corners that are not numbers were left out."
+msgstr[0] "角の座標が数値ではない三角形{n}個を除外しました。"
+
+#: fission180/insert_ui.py
+msgid "(mesh body)"
+msgstr "（メッシュボディ）"
+
+#: fission180/insert_ui.py
+msgid "A mesh body into a solid body (faceted or prismatic)"
+msgstr "メッシュボディをソリッドボディに変換します（ファセットまたはプリズム状）"
+
+#: fission180/insert_ui.py
+msgid "A reference picture on a plane or a flat face"
+msgstr "平面または平らな面に参照画像を配置します"
+
+#: fission180/insert_ui.py
+msgid "An STL, OBJ, 3MF or PLY file as a mesh body"
+msgstr "STL、OBJ、3MF、PLYファイルをメッシュボディとして挿入します"
+
+#: fission180/insert_ui.py
+msgid "As in the file"
+msgstr "ファイルのとおり"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+msgid "Canvas"
+msgstr "キャンバス"
+
+#: fission180/insert_ui.py
+msgid "Canvas Opacity"
+msgstr "キャンバスの不透明度"
+
+#: fission180/insert_ui.py
+#: fission180/mesh_move_ui.py
+msgctxt "verb: put in the middle"
+msgid "Center"
+msgstr "中央に配置"
+
+#: fission180/insert_ui.py
+msgid "Click a flat face or one of the origin planes."
+msgstr "平らな面または原点平面をクリックしてください。"
+
+#: fission180/insert_ui.py
+msgid "Click a plane or a flat face"
+msgstr "平面または平らな面をクリックしてください"
+
+#: fission180/insert_ui.py
+msgid "Click a second, different point."
+msgstr "1点目とは異なる2点目をクリックしてください。"
+
+#: fission180/insert_ui.py
+msgid "Click on the image."
+msgstr "画像をクリックしてください。"
+
+#: fission180/insert_ui.py
+msgid "Click the first point on the image."
+msgstr "画像上の1点目をクリックしてください。"
+
+#: fission180/insert_ui.py
+msgid "Click the mesh body to convert."
+msgstr "変換するメッシュボディをクリックしてください。"
+
+#: fission180/insert_ui.py
+msgid "Click the second point on the image."
+msgstr "画像上の2点目をクリックしてください。"
+
+#: fission180/insert_ui.py
+msgid "Display Through"
+msgstr "透過表示"
+
+#: fission180/insert_ui.py
+msgid "DXF and DWG files (*.dxf *.DXF *.dwg *.DWG);;All files (*)"
+msgstr "DXFとDWGファイル (*.dxf *.DXF *.dwg *.DWG);;すべてのファイル (*)"
+
+#: fission180/insert_ui.py
+msgid "DXF Layers"
+msgstr "DXFレイヤー"
+
+#: fission180/insert_ui.py
+msgid "Edit Convert Mesh"
+msgstr "メッシュの変換を編集"
+
+#: fission180/insert_ui.py
+msgid "Edit Insert Mesh"
+msgstr "メッシュの挿入を編集"
+
+#: fission180/insert_ui.py
+msgid "Flip Up Direction"
+msgstr "上方向を反転"
+
+#: fission180/insert_ui.py
+msgid "Images (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff);;All files (*)"
+msgstr "画像 (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff);;すべてのファイル (*)"
+
+#: fission180/insert_ui.py
+msgid "Insert Canvas"
+msgstr "キャンバスを挿入"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+msgid "Insert DXF"
+msgstr "DXFを挿入"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Insert Mesh"
+msgstr "メッシュを挿入"
+
+#: fission180/insert_ui.py
+msgid "Insert Mode"
+msgstr "挿入モード"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Insert STEP"
+msgstr "STEPを挿入"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+msgid "Insert SVG"
+msgstr "SVGを挿入"
+
+#: fission180/insert_ui.py
+msgid "Mesh files (*.stl *.obj *.3mf *.ply *.fbx *.usdz *.usda *.usdc *.usd *.STL *.OBJ *.3MF *.PLY *.FBX *.USDZ *.USDA *.USDC *.USD);;All files (*)"
+msgstr "メッシュファイル (*.stl *.obj *.3mf *.ply *.fbx *.usdz *.usda *.usdc *.usd *.STL *.OBJ *.3MF *.PLY *.FBX *.USDZ *.USDA *.USDC *.USD);;すべてのファイル (*)"
+
+#: fission180/insert_ui.py
+#: fission180/mesh_ui.py
+msgid "Method"
+msgstr "方法"
+
+#: fission180/insert_ui.py
+#: fission180/mesh_move_ui.py
+msgid "Move to Ground"
+msgstr "地面に移動"
+
+#: fission180/insert_ui.py
+msgid "not watertight: repair the mesh first (MESH tab > Repair)"
+msgstr "水密ではありません。先にメッシュを修復してください（「メッシュ」タブ > 「修復」）"
+
+#: fission180/insert_ui.py
+msgid "One Sketch per Layer"
+msgstr "レイヤーごとに1スケッチ"
+
+#: fission180/insert_ui.py
+msgid "Opacity, Display Through, position and scale of a canvas"
+msgstr "キャンバスの不透明度、透過表示、位置、尺度"
+
+#: fission180/insert_ui.py
+msgid "Pick a canvas to calibrate (right-click it in the browser)."
+msgstr "キャリブレーションするキャンバスを選択してください（ブラウザーで右クリック）。"
+
+#: fission180/insert_ui.py
+msgid "Pick the canvas first (right-click it in the browser > Calibrate)."
+msgstr "先にキャンバスを選択してください（ブラウザーで右クリック > 「キャリブレーション」）。"
+
+#: fission180/insert_ui.py
+msgid "Pick the canvas first (right-click it in the browser > Edit Canvas)."
+msgstr "先にキャンバスを選択してください（ブラウザーで右クリック > 「キャンバスを編集」）。"
+
+#: fission180/insert_ui.py
+msgid "Selectable"
+msgstr "選択可能"
+
+#: fission180/insert_ui.py
+msgid "Single Sketch"
+msgstr "単一スケッチ"
+
+#: fission180/insert_ui.py
+msgid "Sketch: {name}"
+msgstr "スケッチ：{name}"
+
+#: fission180/insert_ui.py
+msgid "STEP or IGES files as components: their parts, copies, names and colours (pick several at once; a part inserted again is another occurrence of it). Also Partdown designs, with their timeline"
+msgstr "STEPまたはIGESファイルをコンポーネントとして挿入します。部品、コピー、名前、色も取り込みます（一度に複数選択できます。同じ部品をもう一度挿入すると、そのオカレンスになります）。タイムライン付きのPartdownデザインも挿入できます"
+
+#: fission180/insert_ui.py
+msgid "STEP, IGES and SAT files (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat *.SAT);;Partdown designs (*.zip *.asm *.part *.asm.txt *.part.txt);;All files (*)"
+msgstr "STEP、IGES、SATファイル (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat *.SAT);;Partdownデザイン (*.zip *.asm *.part *.asm.txt *.part.txt);;すべてのファイル (*)"
+
+#: fission180/insert_ui.py
+msgid "SVG files (*.svg *.SVG);;All files (*)"
+msgstr "SVGファイル (*.svg *.SVG);;すべてのファイル (*)"
+
+#: fission180/insert_ui.py
+#: fission180/mesh_ui.py
+msgid "That is not a mesh body: click a mesh body (INSERT > Insert Mesh)."
+msgstr "メッシュボディではありません。メッシュボディをクリックしてください（「挿入 > メッシュを挿入」）。"
+
+#: fission180/insert_ui.py
+msgid "The curves of a DXF or DWG file into a sketch (layers kept apart if you like)"
+msgstr "DXFまたはDWGファイルの曲線をスケッチに取り込みます（レイヤーを分けることもできます）"
+
+#: fission180/insert_ui.py
+msgid "The curves of an SVG file into a sketch"
+msgstr "SVGファイルの曲線をスケッチに取り込みます"
+
+#: fission180/insert_ui.py
+msgid "The file holds no curves that can go into a sketch."
+msgstr "ファイルに、スケッチに取り込める曲線がありません。"
+
+#: fission180/insert_ui.py
+msgid "the mesh is not watertight (open edges)"
+msgstr "メッシュが水密ではありません（開いたエッジがあります）"
+
+#: fission180/insert_ui.py
+msgid "The scale is a number, like 2 or 0.5."
+msgstr "尺度は2や0.5などの数値で入力してください。"
+
+#: fission180/insert_ui.py
+msgid "There is no mesh body to convert yet (INSERT > Insert Mesh first)."
+msgstr "変換するメッシュボディがまだありません（先に「挿入 > メッシュを挿入」を使ってください）。"
+
+#: fission180/insert_ui.py
+msgid "Two points on the canvas and their real distance size the picture"
+msgstr "キャンバス上の2点とその実際の距離から、画像の大きさを合わせます"
+
+#: fission180/insert_ui.py
+msgid "Type the real distance between the two points and press Enter."
+msgstr "2点間の実際の距離を入力し、Enterキーを押してください。"
+
+#: fission180/insert_ui.py
+msgid "{count} curves in {n} layer"
+msgid_plural "{count} curves in {n} layers"
+msgstr[0] "{n}個のレイヤーに曲線{count}本"
+
+#: fission180/insert_ui.py
+msgid "{layer} ({n} curve)"
+msgid_plural "{layer} ({n} curves)"
+msgstr[0] "{layer}（曲線{n}本）"
+
+#: fission180/insert_ui.py
+msgid "{n} triangle"
+msgid_plural "{n} triangles"
+msgstr[0] "三角形{n}個"
+
+#: fission180/insert_ui.py
+msgid "{n} triangle, {size}"
+msgid_plural "{n} triangles, {size}"
+msgstr[0] "三角形{n}個、{size}"
+
+#: fission180/insert_ui.py
+msgid "{n} triangle: a big mesh, the conversion can take a while"
+msgid_plural "{n} triangles: a big mesh, the conversion can take a while"
+msgstr[0] "三角形{n}個：大きなメッシュのため、変換に時間がかかることがあります"
+
+#: fission180/insert_ui.py
+msgid "{width} x {height} pixels, {size}. Drag the arrows to move it, the curved handle to turn it, the right arrow to scale it."
+msgstr "{width} x {height} ピクセル、{size}。矢印をドラッグすると移動、曲がったハンドルで回転、右の矢印で尺度変更ができます。"
+
+#: fission180/insert_ui.py
+msgid "{width} x {height} pixels, {size}. Drag the arrows to move it, the curved handle to turn it, the right arrow to scale it. To size it exactly: right-click the canvas in the browser > Calibrate."
+msgstr "{width} x {height} ピクセル、{size}。矢印をドラッグすると移動、曲がったハンドルで回転、右の矢印で尺度変更ができます。正確な大きさにするには、ブラウザーでキャンバスを右クリック > 「キャリブレーション」を選択してください。"
+
+#: fission180/insert_ui.py
+msgid "⚠ Click a plane or a flat face first."
+msgstr "⚠ 先に平面または平らな面をクリックしてください。"
+
+#: fission180/insert_ui.py
+msgid "⚠ Click the mesh body to convert."
+msgstr "⚠ 変換するメッシュボディをクリックしてください。"
+
+#: fission180/insert_ui.py
+msgid "⚠ Click two points on the image first."
+msgstr "⚠ 先に画像上の2点をクリックしてください。"
+
+#: fission180/insert_ui.py
+msgid "⚠ Nothing to insert: tick at least one layer."
+msgstr "⚠ 挿入するものがありません。レイヤーに1つ以上チェックを入れてください。"
+
+#: fission180/insert_ui.py
+msgid "⚠ The scale must be more than 0."
+msgstr "⚠ 尺度は0より大きくしてください。"
+
+#: fission180/locations_core.py
+msgid "Dropbox (work)"
+msgstr "Dropbox（職場）"
+
+#: fission180/locations_core.py
+#: fission180/locations_ui.py
+msgid "OneDrive (work)"
+msgstr "OneDrive（職場）"
+
+#: fission180/locations_core.py
+msgid "The place {place} ({place_folder}) is inside {folder}."
+msgstr "保存先「{place}」（{place_folder}）は、「{folder}」の中にあります。"
+
+#: fission180/locations_core.py
+msgid "Unknown kind of place: {kind}"
+msgstr "不明な種類の保存先です：{kind}"
+
+#: fission180/locations_core.py
+msgid "{folder} is already the place {place}."
+msgstr "「{folder}」は、すでに保存先「{place}」として登録されています。"
+
+#: fission180/locations_core.py
+msgid "{folder} is inside the place {place} ({place_folder})."
+msgstr "「{folder}」は、保存先「{place}」（{place_folder}）の中にあります。"
+
+#: fission180/locations_core.py
+msgctxt "whose copy of a design it is"
+msgid "{name}'s"
+msgstr "{name}のコピー"
+
+#: fission180/locations_ui.py
+msgid "Another folder"
+msgstr "別のフォルダー"
+
+#: fission180/locations_ui.py
+msgid "Changed since you opened it"
+msgstr "開いた後に変更されています"
+
+#: fission180/locations_ui.py
+msgid "Choose any folder for your designs."
+msgstr "デザインを保存するフォルダーを選択してください。"
+
+#: fission180/locations_ui.py
+msgid "Choose the folder: a mapped drive or a network path such as \\\\nas\\share\\Fission180. An offline NAS shows greyed, never an error."
+msgstr "フォルダーを選択してください。割り当てたドライブか、\\\\nas\\share\\Fission180 のようなネットワークパスを使えます。NASがオフラインのときは、エラーにはならず、グレーで表示されます。"
+
+#: fission180/locations_ui.py
+msgid "Connect a cloud or NAS"
+msgstr "クラウドまたはNASを接続"
+
+#: fission180/locations_ui.py
+#: fission180/ribbon_config.py
+msgid "Connect a Cloud or NAS"
+msgstr "クラウドまたはNASを接続"
+
+#: fission180/locations_ui.py
+msgid "Found {cloud} at {folder}. Fission 180 keeps your designs in a {subfolder} folder there; the {cloud} app keeps them in sync with your other computers."
+msgstr "{folder} に{cloud}が見つかりました。Fission 180 は、その中の「{subfolder}」フォルダーにデザインを保存します。他のコンピューターとの同期は{cloud}アプリが行います。"
+
+#: fission180/locations_ui.py
+msgid ""
+"If you change it here too, one of the two windows' work is overwritten (Fission 180 asks before saving).\n"
+"\n"
+"Open read-only to look at it, or Open anyway to work on it here."
+msgstr ""
+"ここでも変更すると、2つのウィンドウのどちらかの作業が上書きされます（Fission 180 は保存前に確認します）。\n"
+"\n"
+"見るだけの場合は「読み取り専用で開く」、ここで作業する場合は「それでも開く」をクリックしてください。"
+
+#: fission180/locations_ui.py
+msgid "Keep both"
+msgstr "両方を残す"
+
+#: fission180/locations_ui.py
+msgid "Keep versions with git (only if no cloud app syncs it)"
+msgstr "gitでバージョンを管理（クラウドアプリが同期していない場合のみ）"
+
+#: fission180/locations_ui.py
+msgid "NAS or network folder"
+msgstr "NASまたはネットワークフォルダー"
+
+#: fission180/locations_ui.py
+msgid "Open anyway"
+msgstr "それでも開く"
+
+#: fission180/locations_ui.py
+msgctxt "the design is open there"
+msgid "Open in another Fission 180 window"
+msgstr "別のFission 180 ウィンドウで開いています"
+
+#: fission180/locations_ui.py
+msgctxt "the design is open there"
+msgid "Open on another computer"
+msgstr "別のコンピューターで開いています"
+
+#: fission180/locations_ui.py
+msgid "Open read-only"
+msgstr "読み取り専用で開く"
+
+#: fission180/locations_ui.py
+msgid "Open theirs"
+msgstr "相手のデザインを開く"
+
+#: fission180/locations_ui.py
+msgid "Replace theirs"
+msgstr "相手の変更を置き換える"
+
+#: fission180/locations_ui.py
+msgid "Saved yours as {file}. Theirs stays as {other}."
+msgstr "自分のデザインを「{file}」として保存しました。相手のデザインは「{other}」のまま残っています。"
+
+#: fission180/locations_ui.py
+#: fission180/manufacture_templates_ui.py
+msgid "That did not work: {error}"
+msgstr "実行できませんでした。{error}"
+
+#: fission180/locations_ui.py
+msgid "The folder {folder} cannot be made: {error}"
+msgstr "フォルダー「{folder}」を作成できません。{error}"
+
+#: fission180/locations_ui.py
+msgid "The place could not be connected: {error}"
+msgstr "保存先を接続できませんでした。{error}"
+
+#: fission180/locations_ui.py
+msgid "Where"
+msgstr "保存先"
+
+#: fission180/locations_ui.py
+msgid "{cloud} was not found on this computer. Is its app installed and signed in? You can also choose its folder with Browse..."
+msgstr "このコンピューターに{cloud}が見つかりませんでした。アプリがインストールされ、サインインしているか確認してください。「参照...」でフォルダーを選択することもできます。"
+
+#: fission180/locations_ui.py
+msgid "{design} is open in another Fission 180 window on this computer since {time}."
+msgstr "デザイン「{design}」は、{time} からこのコンピューターの別のFission 180 ウィンドウで開かれています。"
+
+#: fission180/locations_ui.py
+msgid "{design} is open on {computer} ({user}) since {time}."
+msgstr "デザイン「{design}」は、{time} から{computer}（{user}）で開かれています。"
+
+#: fission180/locations_ui.py
+msgid "{design} is open on {computer} since {time}."
+msgstr "デザイン「{design}」は、{time} から{computer}で開かれています。"
+
+#: fission180/locations_ui.py
+msgid ""
+"{design} was changed at {time}, after you opened it here (on another computer, in another Fission 180 window or by another program). Saving now would overwrite that work.\n"
+"\n"
+"Keep both: your design is saved beside it as a copy. Replace theirs: your design overwrites it. Open theirs: their design opens read-only next to yours."
+msgstr ""
+"デザイン「{design}」は、ここで開いた後の {time} に変更されました（別のコンピューター、別のFission 180 ウィンドウ、または別のプログラムによる変更です）。このまま保存すると、その変更は上書きされます。\n"
+"\n"
+"「両方を残す」：自分のデザインを、元のファイルの隣にコピーとして保存します。「相手の変更を置き換える」：自分のデザインで上書きします。「相手のデザインを開く」：相手のデザインを、自分のデザインの隣に読み取り専用で開きます。"
+
+#: fission180/locations_ui.py
+msgid "{design} was opened read-only: it is open on another computer. Use Save As to keep your changes as a new design."
+msgstr "デザイン「{design}」は別のコンピューターで開かれているため、読み取り専用で開きました。変更を残すには、「名前を付けて保存」で新規デザインとして保存してください。"
+
+#: fission180/preferences_ui.py
+msgid "(Not available in Fission 180 yet.)"
+msgstr "（Fission 180 ではまだ利用できません。）"
+
+#: fission180/preferences_ui.py
+msgid "Change..."
+msgstr "変更..."
+
+#: fission180/preferences_ui.py
+msgid "Command"
+msgstr "コマンド"
+
+#: fission180/preferences_ui.py
+msgid "Defaults shown: OK or Apply keeps them."
+msgstr "既定値を表示しています。「OK」または「適用」で確定します。"
+
+#: fission180/preferences_ui.py
+msgid "Fission 180 sends nothing by itself except the update check: one request to GitHub that asks for the newest release (General > Updates switches it off). There is no account and no data collection. Besides that, only the Add-on Manager goes online, with these settings."
+msgstr "Fission 180 が自動で行う通信は、更新の確認だけです。最新のリリースを問い合わせる要求を1回、GitHubに送ります（「一般 > 更新」でオフにできます）。アカウントは不要で、データの収集もありません。それ以外にインターネットに接続するのは「アドオンマネージャー」だけで、ここの設定を使います。"
+
+#: fission180/preferences_ui.py
+msgid "Fission 180's preferences: navigation, units of new designs, design history, materials, graphics, network (Fusion's Preferences window)"
+msgstr "Fission 180 の環境設定です。ナビゲーション、新規デザインの単位、デザイン履歴、材料、グラフィックス、ネットワークを設定します（Fusionの環境設定ウィンドウに相当）"
+
+#: fission180/preferences_ui.py
+msgid "Found on this computer: {programs}"
+msgstr "このコンピューターで見つかったもの：{programs}"
+
+#: fission180/preferences_ui.py
+msgid "Give every command its default key back?"
+msgstr "すべてのコマンドのキーを既定値に戻しますか?"
+
+#: fission180/preferences_ui.py
+msgid "Key"
+msgstr "キー"
+
+#: fission180/preferences_ui.py
+msgid "Preferences could not open: {error}"
+msgstr "「環境設定」を開けませんでした。{error}"
+
+#: fission180/preferences_ui.py
+msgid "Reset All Shortcuts"
+msgstr "すべてのショートカットをリセット"
+
+#: fission180/preferences_ui.py
+msgid "Restart Fission 180 to see the new {options}."
+msgstr "新しい{options}を表示するには、Fission 180 を再起動してください。"
+
+#: fission180/preferences_ui.py
+#: fission180/qt_words.py
+msgid "Restore Defaults"
+msgstr "既定値に戻す"
+
+#: fission180/preferences_ui.py
+msgid "Search commands or keys"
+msgstr "コマンドまたはキーを検索"
+
+#: fission180/prefs_core.py
+msgid "3MF keeps every body as its own named object, in millimetres; STL is one mesh."
+msgstr "3MFでは、ボディがそれぞれ名前付きのオブジェクトとして、ミリメートル単位で保存されます。STLでは1つのメッシュになります。"
+
+#: fission180/prefs_core.py
+msgid "A body shows its material's look; a default look of its own is not built yet."
+msgstr "ボディは材料の外観で表示されます。独自の既定の外観は、まだ設定できません。"
+
+#: fission180/prefs_core.py
+msgid "A design's own units: Document Settings > Units in its browser."
+msgstr "デザインごとの単位は、ブラウザーの「ドキュメント設定 > 単位」で設定します。"
+
+#: fission180/prefs_core.py
+msgid "A new sketch on a flat face of the part gets the face's edges as projected (purple) curves, so the shapes you draw against them make profiles. Delete them in the sketch if you do not want them: they stay deleted."
+msgstr "部品の平らな面に新規スケッチを作成すると、その面のエッジが投影された曲線（紫）として入ります。そのエッジに合わせて描いた形状は、プロファイルになります。不要な場合はスケッチ内で削除してください。削除した曲線が再び投影されることはありません。"
+
+#: fission180/prefs_core.py
+msgid "A program (VS Code, Notepad++...) that Edit opens scripts with; empty: FreeCAD's own editor."
+msgstr "「編集」でスクリプトを開くプログラムです（VS Code、Notepad++など）。空の場合はFreeCADのエディターを使います。"
+
+#: fission180/prefs_core.py
+msgid "Active component visibility"
+msgstr "アクティブコンポーネントの見え方"
+
+#: fission180/prefs_core.py
+msgid "Add a constraint when a point is placed on a guide"
+msgstr "ガイド上に点を配置したときに拘束を追加"
+
+#: fission180/prefs_core.py
+msgid "Add-ins folder"
+msgstr "アドインフォルダー"
+
+#: fission180/prefs_core.py
+msgid "AI apps"
+msgstr "AIアプリ"
+
+#: fission180/prefs_core.py
+msgid "Alias's Shift + Alt + mouse buttons are not built yet."
+msgstr "AliasのShift+Alt+マウスボタンの操作は、まだ使えません。"
+
+#: fission180/prefs_core.py
+msgid "Angles are shown with the general precision."
+msgstr "角度は一般の精度で表示します。"
+
+#: fission180/prefs_core.py
+msgid "Anti-aliasing"
+msgstr "アンチエイリアス"
+
+#: fission180/prefs_core.py
+msgid "Ask for a version description on every save"
+msgstr "保存のたびにバージョンの説明を入力"
+
+#: fission180/prefs_core.py
+msgid "Auto project edges on reference"
+msgstr "参照時にエッジを自動投影"
+
+#: fission180/prefs_core.py
+msgid "Auto project geometry on active sketch plane"
+msgstr "アクティブなスケッチ平面のジオメトリを自動投影"
+
+#: fission180/prefs_core.py
+msgid "Auto: on a laptop's touchpad, two fingers dragged pan the view (with Shift held they orbit it) and a pinch zooms about the pointer; a mouse wheel still zooms. Off: scrolling zooms, as with a mouse wheel (pick it if your mouse's wheel ever pans). On: scrolling always pans and a pinch or Ctrl + scroll zooms (for a touchpad Auto does not recognise; a mouse wheel then pans too)."
+msgstr "「自動」：ノートPCのタッチパッドでは、2本指のドラッグでビューをパンし（Shiftキーを押している間はオービット）、ピンチでポインターを中心にズームします。マウスホイールは通常どおりズームします。「オフ」：マウスホイールと同じように、スクロールでズームします（マウスのホイールでパンしてしまう場合に選択してください）。「オン」：スクロールは常にパン、ピンチまたはCtrl+スクロールはズームになります（「自動」で認識されないタッチパッド向けです。マウスホイールでもパンになります）。"
+
+#: fission180/prefs_core.py
+#: fission180/versions.py
+msgid "Automatic version on close"
+msgstr "閉じるときに自動でバージョンを保存"
+
+#: fission180/prefs_core.py
+msgid "Betas too"
+msgstr "ベータ版も含む"
+
+#: fission180/prefs_core.py
+msgid "Better display"
+msgstr "表示品質優先"
+
+#: fission180/prefs_core.py
+msgid "Better performance"
+msgstr "パフォーマンス優先"
+
+#: fission180/prefs_core.py
+msgid "Capture design history"
+msgstr "デザイン履歴をキャプチャ"
+
+#: fission180/prefs_core.py
+msgid "Check for updates when Fission 180 starts"
+msgstr "Fission 180 の起動時に更新を確認"
+
+#: fission180/prefs_core.py
+msgid "Constrained turns about the up axis and never rolls; Free tumbles."
+msgstr "「制限付き」は上方向の軸を中心に回り、傾きません。「フリー」は自由に回ります。"
+
+#: fission180/prefs_core.py
+msgid "Dark (Fission 180's own)"
+msgstr "ダーク（Fission 180 独自）"
+
+#: fission180/prefs_core.py
+msgid "Dashed guides from the points you hover, level / upright / perpendicular snaps."
+msgstr "ポインターを合わせた点から破線のガイドを表示し、水平、垂直、直交の位置にスナップします。"
+
+#: fission180/prefs_core.py
+msgid "Decimal places shown in value boxes and measurements."
+msgstr "値の入力欄と計測結果に表示する小数点以下の桁数です。"
+
+#: fission180/prefs_core.py
+msgid "decimals"
+msgstr "桁"
+
+#: fission180/prefs_core.py
+msgid "Default appearance"
+msgstr "既定の外観"
+
+#: fission180/prefs_core.py
+msgid "Default modeling orientation"
+msgstr "既定のモデリングの向き"
+
+#: fission180/prefs_core.py
+msgid "Default Orbit type"
+msgstr "既定のオービットタイプ"
+
+#: fission180/prefs_core.py
+msgid "Default physical material"
+msgstr "既定の物理材料"
+
+#: fission180/prefs_core.py
+msgid "Default Units"
+msgstr "既定の単位"
+
+#: fission180/prefs_core.py
+msgid "Default units for new designs"
+msgstr "新規デザインの既定の単位"
+
+#: fission180/prefs_core.py
+#: fission180/ribbon_ui.py
+msgctxt "the workspace"
+msgid "Design"
+msgstr "デザイン"
+
+#: fission180/prefs_core.py
+msgid "Design History"
+msgstr "デザイン履歴"
+
+#: fission180/prefs_core.py
+msgctxt "a group of settings: how the screen is drawn"
+msgid "Display"
+msgstr "表示"
+
+#: fission180/prefs_core.py
+msgid "Editor for Edit"
+msgstr "「編集」で使うエディター"
+
+#: fission180/prefs_core.py
+msgid "Expanded tooltip delay"
+msgstr "拡張ツールチップの表示までの時間"
+
+#: fission180/prefs_core.py
+msgid "First component Ground to Parent"
+msgstr "最初のコンポーネントを親に位置固定"
+
+#: fission180/prefs_core.py
+msgid "Fission 180 always draws with OpenGL."
+msgstr "Fission 180 は常にOpenGLで描画します。"
+
+#: fission180/prefs_core.py
+msgid "Fission 180's colours. Dark: Fission 180's own look. Light: the white look of Fusion's default. Neon Lights: a cyberpunk look with glowing colours you choose (its own page in Preferences). The window changes at once; a few icons of FreeCAD's own menus change at the next start."
+msgstr "Fission 180 の配色です。「ダーク」：Fission 180 独自の見た目です。「ライト」：Fusionの既定と同じ白い見た目です。「ネオンライト」：光る色を自由に選べるサイバーパンク風の見た目です（環境設定に専用のページがあります）。ウィンドウはすぐに変わります。FreeCADのメニューのアイコンの一部は、次回の起動時に変わります。"
+
+#: fission180/prefs_core.py
+msgid "Fission 180's views, ViewCube and sketches are made for Z up."
+msgstr "Fission 180 のビュー、ViewCube、スケッチは、Zが上の向きを前提としています。"
+
+#: fission180/prefs_core.py
+msgid "Fission 180's: no title bar from the system (more room for the design); minimize, maximize and close sit at the right end of Fission 180's top row, drag an empty part of that row to move the window, double-click it to maximize, drag the window's edges to resize it. The system's: the usual title bar above Fission 180."
+msgstr "「Fission 180」：システムのタイトルバーを表示しません（デザインの表示領域が広くなります）。最小化、最大化、閉じるボタンは、Fission 180 の最上段の右端に並びます。この段の空いている部分をドラッグするとウィンドウを移動でき、ダブルクリックすると最大化します。ウィンドウの端をドラッグするとサイズを変更できます。「システム」：Fission 180 の上に通常のタイトルバーを表示します。"
+
+#: fission180/prefs_core.py
+msgid "Fission 180: the normal versions. A test line: builds of something still being tried, less tested than the normal ones. Switching offers the other one's newest version (the full installer); switch back the same way."
+msgstr "「Fission 180」：通常のバージョンです。テスト版の系列：試験中の機能を含むビルドで、通常のバージョンほどテストされていません。切り替えると、もう一方の最新バージョン（完全なインストーラー）が提示されます。同じ方法で元に戻せます。"
+
+#: fission180/prefs_core.py
+msgid "For the Add-on Manager (Scripts and Add-Ins > Get Add-Ons). The check for updates goes through the system's own settings."
+msgstr "「アドオンマネージャー」（「スクリプトとアドイン > アドオンを入手」）用の設定です。更新の確認にはシステムの設定を使います。"
+
+#: fission180/prefs_core.py
+msgid "Fusion always asks; Enter saves without a description."
+msgstr "Fusionは毎回確認します。Enterキーを押すと、説明なしで保存します。"
+
+#: fission180/prefs_core.py
+msgid "Fusion: middle button pans, Shift + middle orbits, the wheel zooms. SolidWorks: middle button orbits, Ctrl + middle pans."
+msgstr "Fusion：中ボタンでパン、Shift+中ボタンでオービット、ホイールでズームします。SolidWorks：中ボタンでオービット、Ctrl+中ボタンでパンします。"
+
+#: fission180/prefs_core.py
+msgid "General precision"
+msgstr "一般の精度"
+
+#: fission180/prefs_core.py
+msgid "Graphics"
+msgstr "グラフィックス"
+
+#: fission180/prefs_core.py
+msgid "Graphics driver"
+msgstr "グラフィックスドライバー"
+
+#: fission180/prefs_core.py
+msgid "How long the pointer stays still on a command before its expanded tooltip shows (1000 ms is one second)."
+msgstr "コマンドの上でポインターを止めてから、拡張ツールチップが表示されるまでの時間です（1000 msは1秒）。"
+
+#: fission180/prefs_core.py
+msgid "How often a recovery copy of every changed design is written."
+msgstr "変更のあるすべてのデザインの復元用コピーを書き込む間隔です。"
+
+#: fission180/prefs_core.py
+msgid "Interface size"
+msgstr "画面の表示サイズ"
+
+#: fission180/prefs_core.py
+msgid "Inventor's F2 / F3 / F4 with the left button are not built in Fission 180 yet."
+msgstr "Inventorの左ボタンとF2/F3/F4の組み合わせは、Fission 180 ではまだ使えません。"
+
+#: fission180/prefs_core.py
+msgid "Keep versions with git in the project folder"
+msgstr "プロジェクトフォルダーのバージョンをgitで管理"
+
+#: fission180/prefs_core.py
+msgid "Keyboard Shortcuts"
+msgstr "ショートカットキー"
+
+#: fission180/prefs_core.py
+msgid "Language"
+msgstr "言語"
+
+#: fission180/prefs_core.py
+msgid "Light (white, like Fusion's default)"
+msgstr "ライト（白、Fusionの既定と同様）"
+
+#: fission180/prefs_core.py
+msgid "Modeling"
+msgstr "モデリング"
+
+#: fission180/prefs_core.py
+msgid "Navigation"
+msgstr "ナビゲーション"
+
+#: fission180/prefs_core.py
+msgid "Neon Lights (cyberpunk, your colours)"
+msgstr "ネオンライト（サイバーパンク、自由な配色）"
+
+#: fission180/prefs_core.py
+msgid "Network"
+msgstr "ネットワーク"
+
+#: fission180/prefs_core.py
+msgid "New designs record a timeline (parametric). Off: new designs start without history (direct modeling); a design's own setting is in its browser menu."
+msgstr "新規デザインにタイムラインを記録します（パラメトリック）。オフ：新規デザインは履歴なしで始まります（ダイレクトモデリング）。デザインごとの設定は、ブラウザーのメニューにあります。"
+
+#: fission180/prefs_core.py
+msgid "No proxy"
+msgstr "プロキシなし"
+
+#: fission180/prefs_core.py
+msgid "Off: rolling the wheel away from you zooms in. On: it zooms out."
+msgstr "オフ：ホイールを奥に回すと拡大します。オン：縮小します。"
+
+#: fission180/prefs_core.py
+msgid "On (Fusion's default): closing a saved design with changes saves them as a new version. Off: closing it asks whether to save a version first."
+msgstr "オン（Fusionの既定）：変更のある保存済みデザインを閉じると、変更を新しいバージョンとして保存します。オフ：閉じるときに、先にバージョンを保存するかどうかを確認します。"
+
+#: fission180/prefs_core.py
+msgid "On: an AI app set up with File > Add an AI App can build, change and save designs; Fission 180 asks you the first time in each session, and every step is one Undo. Off: nothing reaches Fission 180."
+msgstr "オン：「ファイル > AIアプリを追加」で設定したAIアプリが、デザインを作成、変更、保存できます。Fission 180 はセッションごとに最初の1回だけ確認します。各ステップは1回の「元に戻す」で戻せます。オフ：外部からFission 180 には接続できません。"
+
+#: fission180/prefs_core.py
+msgid "On: Fission 180 opens on its Home tab (your recent designs, New design, Open), and closing the last design comes back to it. Off: an empty window, as before."
+msgstr "オン：Fission 180 の起動時に「ホーム」タブ（最近使ったデザイン、新規デザイン、開く）を表示し、最後のデザインを閉じるとここに戻ります。オフ：これまでどおり、空のウィンドウを表示します。"
+
+#: fission180/prefs_core.py
+msgid "On: in the 3D view one finger dragged turns the view (while a command or a sketch is open it works like the mouse), two fingers pan, a pinch zooms, a tap clicks, and holding a finger still or tapping with two fingers right-clicks. Off: a finger works like the mouse everywhere."
+msgstr "オン：3Dビューでは、1本指のドラッグでビューを回し（コマンドの実行中やスケッチの編集中はマウスと同じ動作）、2本指でパン、ピンチでズーム、タップでクリックします。指を長押しするか、2本指でタップすると右クリックになります。オフ：指はどこでもマウスと同じ動作をします。"
+
+#: fission180/prefs_core.py
+msgid "On: keep the pointer still on a ribbon command and its tooltip grows into a picture, what it does and the steps to use it. Off: only its name, one line and its key."
+msgstr "オン：リボンのコマンドの上でポインターを止めると、ツールチップが広がり、画像、機能の説明、使い方の手順が表示されます。オフ：名前、1行の説明、キーだけを表示します。"
+
+#: fission180/prefs_core.py
+msgid "On: once a day Fission 180 asks GitHub whether a newer version exists (one request, nothing about you is sent) and says so on the Home tab. Off: only Help > Check for Updates asks. Nothing is ever installed without your click on Update now."
+msgstr "オン：1日に1回、新しいバージョンがあるかをGitHubに問い合わせ（要求は1回だけで、個人に関する情報は送りません）、「ホーム」タブに表示します。オフ：「ヘルプ > 更新を確認」を実行したときだけ問い合わせます。「今すぐ更新」をクリックしない限り、何もインストールされません。"
+
+#: fission180/prefs_core.py
+msgid "On: the program opens straight in Fission 180, without FreeCAD's Start page, from the next start. Off: FreeCAD's own start workbench and Start page as before."
+msgstr "オン：次回の起動から、FreeCADのスタートページを表示せず、直接 Fission 180 で開きます。オフ：これまでどおり、FreeCADの起動時のワークベンチとスタートページを使います。"
+
+#: fission180/prefs_core.py
+msgid "On: whenever something takes longer than about a second, a line over the 3D view says what it is and for how long (\"Opening Drone (12 s)\"), with a ring that turns, also while the window itself cannot answer. Off: no such line. (The windows with a Cancel button and the AI's line with Stop are always shown.)"
+msgstr "オン：処理に約1秒以上かかると、その内容と経過時間（例：「Droneを開いています（12秒）」）が、回転するリングとともに3Dビューの上に表示されます。ウィンドウが応答できない間も表示されます。オフ：この表示を出しません。（「キャンセル」ボタンのあるウィンドウと、「停止」の付いたAIの表示は常に出ます。）"
+
+#: fission180/prefs_core.py
+msgid "Other (the program below)"
+msgstr "その他（下のプログラム）"
+
+#: fission180/prefs_core.py
+msgid "Pan, Zoom, Orbit Shortcuts"
+msgstr "パン、ズーム、オービットの操作"
+
+#: fission180/prefs_core.py
+msgid "PowerMill's orbit is not built yet."
+msgstr "PowerMillのオービットは、まだ使えません。"
+
+#: fission180/prefs_core.py
+msgid "Program (Other)"
+msgstr "プログラム（その他）"
+
+#: fission180/prefs_core.py
+#: fission180/versions_ui.py
+msgid "Project folder"
+msgstr "プロジェクトフォルダー"
+
+#: fission180/prefs_core.py
+msgid "Proxy"
+msgstr "プロキシ"
+
+#: fission180/prefs_core.py
+msgid "Proxy host"
+msgstr "プロキシのホスト"
+
+#: fission180/prefs_core.py
+msgid "Proxy port"
+msgstr "プロキシのポート"
+
+#: fission180/prefs_core.py
+msgid "Proxy settings"
+msgstr "プロキシ設定"
+
+#: fission180/prefs_core.py
+msgid "Recovery save time interval"
+msgstr "復元用コピーの保存間隔"
+
+#: fission180/prefs_core.py
+msgid "Reverse zoom direction"
+msgstr "ズーム方向を反転"
+
+#: fission180/prefs_core.py
+msgid "Same as the computer ({language})"
+msgstr "コンピューターと同じ（{language}）"
+
+#: fission180/prefs_core.py
+msgid "Saving and Recovery"
+msgstr "保存と復元"
+
+#: fission180/prefs_core.py
+msgid "Scale entire sketch at first dimension"
+msgstr "最初の寸法でスケッチ全体の尺度を変更"
+
+#: fission180/prefs_core.py
+#: fission180/ribbon_config.py
+#: fission180/scripts_ui.py
+msgid "Scripts and Add-Ins"
+msgstr "スクリプトとアドイン"
+
+#: fission180/prefs_core.py
+msgid "Scripts folder"
+msgstr "スクリプトフォルダー"
+
+#: fission180/prefs_core.py
+msgid "Show expanded tooltips"
+msgstr "拡張ツールチップを表示"
+
+#: fission180/prefs_core.py
+msgid "Show frame rate"
+msgstr "フレームレートを表示"
+
+#: fission180/prefs_core.py
+msgid "Show Home at start"
+msgstr "起動時にホームを表示"
+
+#: fission180/prefs_core.py
+msgid "Show inference guides while sketching"
+msgstr "スケッチ中に推定ガイドを表示"
+
+#: fission180/prefs_core.py
+msgid "Show when Fission 180 is working"
+msgstr "Fission 180 の処理中に表示"
+
+#: fission180/prefs_core.py
+msgid "Slicer"
+msgstr "スライサー"
+
+#: fission180/prefs_core.py
+msgid "Smoother edges (the same as Display Settings > Effects > Anti-Aliasing). On a slow graphics card they rest while the view turns."
+msgstr "エッジを滑らかに表示します（「表示設定 > エフェクト > アンチエイリアス」と同じ）。グラフィックスカードが遅い場合、ビューを回している間は適用されません。"
+
+#: fission180/prefs_core.py
+msgid "Stable only"
+msgstr "安定版のみ"
+
+#: fission180/prefs_core.py
+msgid "Stable only: finished versions. Betas too: also the test versions that come before them. A beta starts with Betas too."
+msgstr "「安定版のみ」：完成したバージョンだけです。「ベータ版も含む」：その前に出るテスト用のバージョンも対象にします。ベータ版は最初から「ベータ版も含む」になっています。"
+
+#: fission180/prefs_core.py
+msgid "Start in Fission 180"
+msgstr "Fission 180 で起動"
+
+#: fission180/prefs_core.py
+msgid "Startup"
+msgstr "起動"
+
+#: fission180/prefs_core.py
+msgid "The first component made at each level of a design is grounded: it stays put while the parts joined to it move. Right-click it > Unground From Parent to free it."
+msgstr "デザインの各階層で最初に作成したコンポーネントを位置固定します。ジョイントでつないだ部品が動いても、そのコンポーネントは動きません。固定を外すには、右クリックして「親への位置固定を解除」を選択します。"
+
+#: fission180/prefs_core.py
+msgid "The first slicer found"
+msgstr "最初に見つかったスライサー"
+
+#: fission180/prefs_core.py
+msgid "The folder the Data Panel shows (Fusion's project; your NAS folder)."
+msgstr "「データパネル」に表示するフォルダーです（Fusionのプロジェクトに相当。NASのフォルダーも使えます）。"
+
+#: fission180/prefs_core.py
+msgid "The language of Fission 180's windows, from the next start on. FreeCAD's own windows, under UTILITIES > FreeCAD Tools, get the same one, except Hindi, which FreeCAD does not have: they are in English then."
+msgstr "Fission 180 のウィンドウの言語です。次回の起動から適用されます。「ユーティリティ > FreeCADツール」にあるFreeCAD独自のウィンドウも同じ言語になります。ただし、FreeCADが対応していないヒンディー語の場合は、英語で表示されます。"
+
+#: fission180/prefs_core.py
+msgid "The toolbar, panels, text and icons smaller (more room for the 3D view) or bigger, on top of the system's own display scaling. Shows when Fission 180 starts again."
+msgstr "ツールバー、パネル、文字、アイコンを小さく（3Dビューが広くなります）、または大きくします。システムの表示倍率に加えて適用されます。Fission 180 の次回起動時に反映されます。"
+
+#: fission180/prefs_core.py
+msgid "The value typed into the first dimension you place in a sketch scales everything drawn in it by the same factor, so a shape drawn by eye keeps its proportions. Not when something in the sketch is fixed or projected."
+msgstr "スケッチに最初に配置した寸法の値を入力すると、描いたものすべての尺度が同じ係数で変わります。目分量で描いた形状の比率がそのまま保たれます。スケッチに固定または投影したものがある場合は適用されません。"
+
+#: fission180/prefs_core.py
+msgid "Tinkercad orbits with the right button, which opens Fission 180's marking menu."
+msgstr "Tinkercadでは右ボタンでオービットしますが、Fission 180 では右ボタンでマーキングメニューが開きます。"
+
+#: fission180/prefs_core.py
+msgid "Title bar"
+msgstr "タイトルバー"
+
+#: fission180/prefs_core.py
+msgid "Tooltips"
+msgstr "ツールチップ"
+
+#: fission180/prefs_core.py
+msgid "Touchpad"
+msgstr "タッチパッド"
+
+#: fission180/prefs_core.py
+msgid "Touchpad orbit"
+msgstr "タッチパッドのオービット"
+
+#: fission180/prefs_core.py
+msgid "Touchscreen"
+msgstr "タッチスクリーン"
+
+#: fission180/prefs_core.py
+msgid "Transparency effects"
+msgstr "透明効果"
+
+#: fission180/prefs_core.py
+msgid "Unit and Value Display"
+msgstr "単位と値の表示"
+
+#: fission180/prefs_core.py
+msgid "Updates"
+msgstr "更新"
+
+#: fission180/prefs_core.py
+msgid "Updates from"
+msgstr "更新の種類"
+
+#: fission180/prefs_core.py
+msgid "Use the system's proxy settings"
+msgstr "システムのプロキシ設定を使用"
+
+#: fission180/prefs_core.py
+msgid "Use this proxy"
+msgstr "このプロキシを使用"
+
+#: fission180/prefs_core.py
+msgid "User Language"
+msgstr "ユーザー言語"
+
+#: fission180/prefs_core.py
+msgid "What a body counts as (its mass) until it is given a Physical Material."
+msgstr "物理材料を設定するまで、ボディの質量計算に使う材料です。"
+
+#: fission180/prefs_core.py
+msgid "When sending to a slicer, a copy of the file goes beside the design file too."
+msgstr "スライサーに送るときに、ファイルのコピーをデザインファイルと同じ場所にも保存します。"
+
+#: fission180/prefs_core.py
+msgid "Where 3D Print sends the design: a slicer Fission 180 found on this computer, the program below, or only a saved file. The 3D Print dialog changes it too."
+msgstr "「3Dプリント」がデザインを送る先です。このコンピューターで見つかったスライサー、下で指定するプログラム、またはファイルの保存のみを選択できます。「3Dプリント」ダイアログでも変更できます。"
+
+#: fission180/prefs_core.py
+msgid "Where Scripts and Add-Ins finds and creates add-ins (one folder each)."
+msgstr "「スクリプトとアドイン」が、アドインを探して作成するフォルダーです（アドインごとに1つのフォルダー）。"
+
+#: fission180/prefs_core.py
+msgid "Where Scripts and Add-Ins finds and creates your scripts (FreeCAD's macros)."
+msgstr "「スクリプトとアドイン」が、スクリプト（FreeCADのマクロ）を探して作成するフォルダーです。"
+
+#: fission180/prefs_core.py
+msgid "Which way the view turns when you hold Shift and drag two fingers on a touchpad. Pick Reversed if it turns the opposite way to what you expect."
+msgstr "タッチパッドでShiftキーを押しながら2本指でドラッグしたときに、ビューが回る向きです。思った向きと逆に回る場合は「逆方向」を選択してください。"
+
+#: fission180/prefs_core.py
+msgid "While a component is active, everything outside it is drawn see-through (it can still be picked). Off: everything stays as it is."
+msgstr "コンポーネントがアクティブな間、その外側にあるものをすべて半透明で表示します（選択は可能です）。オフ：すべてそのまま表示します。"
+
+#: fission180/prefs_core.py
+msgid "While you draw, constrain or dimension in a sketch, a click on an edge or corner of the model (also of another body or component) projects it into the sketch as a purple curve and snaps to it. Off: only what you project with Project (P) can be snapped to."
+msgstr "スケッチで描画、拘束、寸法記入をしているときに、モデル（別のボディやコンポーネントも含む）のエッジや角をクリックすると、紫の曲線としてスケッチに投影し、そこにスナップします。オフ：「投影」（P）で投影したものにだけスナップできます。"
+
+#: fission180/prefs_core.py
+#: fission180/shape_study_ui.py
+msgid "Y up"
+msgstr "Yが上"
+
+#: fission180/prefs_core.py
+msgid "Your slicer's program (its .exe, a shortcut to it, or an AppImage), for a slicer Fission 180 does not find by itself."
+msgstr "Fission 180 が自動で見つけられないスライサーのプログラムです（.exe、そのショートカット、またはAppImage）。"
+
+#: fission180/prefs_core.py
+#: fission180/shape_study_ui.py
+msgid "Z up"
+msgstr "Zが上"
+
+#: fission180/prefs_core.py
+msgid "{choice} is not available."
+msgstr "「{choice}」は利用できません。"
+
+#: fission180/prefs_core.py
+msgid "{option} needs a whole number."
+msgstr "「{option}」には整数を指定してください。"
+
+#: fission180/prefs_core.py
+msgid "{option}: {value} is not one of its choices."
+msgstr "「{option}」：{value} は選択肢にありません。"
+
+#: fission180/report_ui.py
+msgid "Copied. Paste it into an email or an issue."
+msgstr "コピーしました。メールまたはIssueに貼り付けてください。"
+
+#: fission180/report_ui.py
+#: fission180/versions_ui.py
+msgid "Could not copy: {error}"
+msgstr "コピーできませんでした。{error}"
+
+#: fission180/report_ui.py
+msgid "Could not open GitHub: {error}"
+msgstr "GitHubを開けませんでした。{error}"
+
+#: fission180/report_ui.py
+msgid "Could not save the report: {error}"
+msgstr "レポートを保存できませんでした。{error}"
+
+#: fission180/report_ui.py
+msgid "For example: I pressed Q on a face and Fission 180 closed."
+msgstr "例：面の上でQキーを押したら、Fission 180 が終了した。"
+
+#: fission180/report_ui.py
+msgid "GitHub is opening in your browser with the form filled in. The whole report is on your clipboard too."
+msgstr "WebブラウザーでGitHubを開いています。フォームは入力済みです。レポート全体はクリップボードにもコピーしました。"
+
+#: fission180/report_ui.py
+msgid "GitHub is opening in your browser. The log was too long for the address, so the whole report is on your clipboard: paste it (Ctrl+V) into the issue's Diagnostics box."
+msgstr "WebブラウザーでGitHubを開いています。ログが長くアドレスに収まらないため、レポート全体をクリップボードにコピーしました。Issueの「Diagnostics」欄に貼り付けてください（Ctrl+V）。"
+
+#: fission180/report_ui.py
+msgid "Include the last crash log"
+msgstr "直近のクラッシュログを含める"
+
+#: fission180/report_ui.py
+msgid "Include the last crash log (there is none)"
+msgstr "直近のクラッシュログを含める（ログはありません）"
+
+#: fission180/report_ui.py
+msgid "Open on GitHub"
+msgstr "GitHubで開く"
+
+#: fission180/report_ui.py
+#: fission180/ribbon_config.py
+msgid "Report a Problem"
+msgstr "問題を報告"
+
+#: fission180/report_ui.py
+msgid "Report a Problem..."
+msgstr "問題を報告..."
+
+#: fission180/report_ui.py
+msgid "Save report"
+msgstr "レポートを保存"
+
+#: fission180/report_ui.py
+msgid "Save report..."
+msgstr "レポートを保存..."
+
+#: fission180/report_ui.py
+msgid "Say what happened first."
+msgstr "先に、何が起きたかを入力してください。"
+
+#: fission180/report_ui.py
+msgid "Tell us what went wrong. Below is everything a report holds, so you can see it first. Fission 180 sends nothing by itself: Open on GitHub opens your browser (you need a free GitHub account for that); Save or Copy work without one."
+msgstr "何が起きたかを教えてください。下にレポートの全内容が表示されるので、先に確認できます。Fission 180 が自動で送信することはありません。「GitHubで開く」はWebブラウザーを開きます（無料のGitHubアカウントが必要です）。「保存」と「コピー」はアカウントがなくても使えます。"
+
+#: fission180/report_ui.py
+msgid "Tell us what went wrong: a report you see before anything is sent"
+msgstr "何が起きたかを報告します。送信前にレポートの内容を確認できます"
+
+#: fission180/report_ui.py
+msgid "Text files (*.txt)"
+msgstr "テキストファイル (*.txt)"
+
+#: fission180/report_ui.py
+msgid "The browser could not be opened. The report is on your clipboard: paste it into a new issue at {address}"
+msgstr "Webブラウザーを開けませんでした。レポートはクリップボードにあります。{address} で新しいIssueを作成し、貼り付けてください"
+
+#: fission180/report_ui.py
+msgid "The Report a Problem window could not be opened: {error}"
+msgstr "「問題を報告」ウィンドウを開けませんでした。{error}"
+
+#: fission180/report_ui.py
+msgid "What did you expect? (optional)"
+msgstr "どうなると思っていましたか?（任意）"
+
+#: fission180/report_ui.py
+msgid "What happened?"
+msgstr "何が起きましたか?"
+
+#: fission180/report_ui.py
+msgid "What will be included:"
+msgstr "レポートに含まれる内容："
+
+#: fission180/report_ui.py
+msgid "Write what happened above, then Open on GitHub, Save report and Copy are ready."
+msgstr "上の欄に何が起きたかを入力すると、「GitHubで開く」、「レポートを保存」、「コピー」が使えるようになります。"
+
+#: fission180/sat_core.py
+msgid "A face or edge has no size."
+msgstr "サイズがゼロの面またはエッジがあります。"
+
+#: fission180/sat_core.py
+msgid "curved edges"
+msgstr "曲線エッジ"
+
+#: fission180/sat_core.py
+msgid "cylinders or cones"
+msgstr "円柱または円錐"
+
+#: fission180/sat_core.py
+msgid "free forms"
+msgstr "自由曲面"
+
+#: fission180/sat_core.py
+msgid "It has curved faces ({what}). Only SAT bodies with flat faces can be read: how the others are written is not published. Save the part as STEP in the other program."
+msgstr "曲面（{what}）があります。読み込めるのは、平らな面だけで構成されたSATボディです。それ以外の形式は公開されていません。元のプログラムで部品をSTEPとして保存してください。"
+
+#: fission180/sat_core.py
+msgid "it holds no body with faces"
+msgstr "面を持つボディがありません"
+
+#: fission180/sat_core.py
+#: fission180/usd_crate_core.py
+msgid "it is too big to be read"
+msgstr "大きすぎて読み込めません"
+
+#: fission180/sat_core.py
+msgid "its faces are grouped in a way that is not published (subshells)"
+msgstr "面が、公開されていない方法（サブシェル）でグループ化されています"
+
+#: fission180/sat_core.py
+msgid "spheres"
+msgstr "球"
+
+#: fission180/sat_core.py
+msgid "The body is not closed, or faces meet along one edge more than twice."
+msgstr "ボディが閉じていないか、1本のエッジに3つ以上の面が接しています。"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (a body's place)"
+msgstr "ファイルが破損しています（ボディの位置）"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (a face's edges)"
+msgstr "ファイルが破損しています（面のエッジ）"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (a point)"
+msgstr "ファイルが破損しています（点）"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (an empty record)"
+msgstr "ファイルが破損しています（空のレコード）"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (its {records})"
+msgstr "ファイルが破損しています（{records}）"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (record {number} names one that is not there)"
+msgstr "ファイルが破損しています（レコード{number}が存在しないレコードを参照しています）"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (record {number})"
+msgstr "ファイルが破損しています（レコード{number}）"
+
+#: fission180/sat_core.py
+msgid "this is not a SAT file"
+msgstr "SATファイルではありません"
+
+#: fission180/sat_core.py
+msgid "tori"
+msgstr "トーラス"
+
+#: fission180/sat_core.py
+msgid "{body} has curved faces or edges. SAT can only be written for bodies with flat faces: how the others are written is not published. Export STEP instead: it keeps the curves exact."
+msgstr "ボディ「{body}」に曲面または曲線エッジがあります。SATに書き出せるのは、平らな面だけのボディです。それ以外の形式は公開されていません。代わりにSTEPをエクスポートしてください。曲線が正確に保たれます。"
+
+#: fission180/sat_shapes.py
+msgid "A face has an edge that goes round."
+msgstr "1周して閉じるエッジを持つ面があります。"
+
+#: fission180/sat_shapes.py
+msgid "a face of it is not flat ({error})"
+msgstr "平らでない面があります（{error}）"
+
+#: fission180/sat_shapes.py
+msgid "it is a binary ACIS file (SAB), whose form is not published"
+msgstr "バイナリ形式のACISファイル（SAB）です。この形式は公開されていません"
+
+#: fission180/sat_shapes.py
+msgid "its faces do not make a solid"
+msgstr "面からソリッドを作成できません"
+
+#: fission180/save_copy_ui.py
+msgid "It uses {names}: that came along, hidden."
+msgstr "{names}を使っているため、非表示の状態で一緒に保存しました。"
+
+#: fission180/save_copy_ui.py
+msgid "Left out, as they go to something outside it: {names}."
+msgstr "外部のものを参照しているため、次のものは除きました：{names}。"
+
+#: fission180/save_copy_ui.py
+msgid "Make the older version that is open the newest one; the later versions stay in the history"
+msgstr "開いている古いバージョンを最新版にします。それより後のバージョンは履歴に残ります"
+
+#: fission180/save_copy_ui.py
+msgid "Save the selected component as a new design of its own"
+msgstr "選択したコンポーネントを、独立した新規デザインとして保存します"
+
+#: fission180/save_copy_ui.py
+msgid "Saved as a copy of {component}"
+msgstr "コンポーネント「{component}」のコピーとして保存しました"
+
+#: fission180/save_copy_ui.py
+msgid "Select a component first."
+msgstr "先にコンポーネントを選択してください。"
+
+#: fission180/save_copy_ui.py
+msgid "Select a component first: {command} saves it as a design of its own."
+msgstr "先にコンポーネントを選択してください。「{command}」は、それを独立したデザインとして保存します。"
+
+#: fission180/save_copy_ui.py
+msgid "The component was deleted before it could be saved."
+msgstr "コンポーネントは、保存する前に削除されました。"
+
+#: fission180/save_copy_ui.py
+msgid "The copy was not saved: {error}"
+msgstr "コピーは保存されませんでした。{error}"
+
+#: fission180/save_copy_ui.py
+msgid "This is the newest version already. To go back to an older one: File > Version History, Open it, then Save As Latest."
+msgstr "これはすでに最新版です。古いバージョンに戻すには、「ファイル > バージョン履歴」でそのバージョンを開き、「最新版として保存」をクリックしてください。"
+
+#: fission180/save_copy_ui.py
+msgid "{component} is empty: there is nothing to save."
+msgstr "コンポーネント「{component}」は空です。保存するものがありません。"
+
+#: fission180/save_copy_ui.py
+msgid "{component} is saved as a design of its own."
+msgstr "コンポーネント「{component}」を独立したデザインとして保存しました。"
+
+#: fission180/save_progress.py
+msgid "it was stopped (the drive did not answer)"
+msgstr "中止しました（ドライブが応答しませんでした）"
+
+#: fission180/save_progress.py
+msgid "{done} of {total} MB"
+msgstr "{done}/{total} MB"
+
+#: fission180/update_core.py
+msgid "Could not reach GitHub ({error})."
+msgstr "GitHubに接続できませんでした（{error}）。"
+
+#: fission180/update_core.py
+msgid "Download the new version from the release page."
+msgstr "新しいバージョンはリリースページからダウンロードしてください。"
+
+#: fission180/update_core.py
+msgid "Fission 180 cannot change its folder (no permission there). Move the AppImage into a folder of your own, such as ~/Applications, and Update now works from then on."
+msgstr "Fission 180 は自身のフォルダーを変更できません（権限がありません）。AppImageを ~/Applications などの自分のフォルダーに移動してください。以後は「今すぐ更新」が使えます。"
+
+#: fission180/update_core.py
+msgid "Fission 180 cannot change {folder} (no permission there). Move the AppImage into a folder of your own, such as ~/Applications, and Update now works from then on."
+msgstr "Fission 180 は「{folder}」を変更できません（権限がありません）。AppImageを ~/Applications などの自分のフォルダーに移動してください。以後は「今すぐ更新」が使えます。"
+
+#: fission180/update_core.py
+msgid ""
+"Fission 180 could not be updated. Your old version was put back.\n"
+"\n"
+"{message}\n"
+"\n"
+"Details: {log}"
+msgstr ""
+"Fission 180 を更新できませんでした。以前のバージョンに戻しました。\n"
+"\n"
+"{message}\n"
+"\n"
+"詳細：{log}"
+
+#: fission180/update_core.py
+msgid "GitHub answered HTTP {code}."
+msgstr "GitHubがHTTP {code} を返しました。"
+
+#: fission180/update_core.py
+msgid "GitHub is limiting requests right now (HTTP {code})."
+msgstr "現在、GitHubが要求を制限しています（HTTP {code}）。"
+
+#: fission180/update_core.py
+msgid "Not a web address."
+msgstr "Webアドレスではありません。"
+
+#: fission180/update_core.py
+msgid "Not a web address: {url}"
+msgstr "Webアドレスではありません：{url}"
+
+#: fission180/update_core.py
+msgid "Only Fission 180's own files changed: a small update."
+msgstr "Fission 180 自身のファイルだけが変更されました。小さな更新です。"
+
+#: fission180/update_core.py
+msgid "The answer from GitHub is too big."
+msgstr "GitHubからの応答が大きすぎます。"
+
+#: fission180/update_core.py
+msgid "The download ended early ({done} of {total} bytes)."
+msgstr "ダウンロードが途中で終了しました（{done}/{total}バイト）。"
+
+#: fission180/update_core.py
+msgid "The file's checksum does not match."
+msgstr "ファイルのチェックサムが一致しません。"
+
+#: fission180/update_core.py
+msgid "The new AppImage is put in place of this one, then Fission 180 starts again."
+msgstr "新しいAppImageを現在のものと置き換え、Fission 180 を再起動します。"
+
+#: fission180/update_core.py
+msgid "The program itself changed: the full installer."
+msgstr "プログラム本体が変更されました。完全なインストーラーを使います。"
+
+#: fission180/update_core.py
+msgid "The update file is not what Fission 180 expected ({file})."
+msgstr "更新ファイルがFission 180 の想定と異なります（{file}）。"
+
+#: fission180/update_core.py
+msgid "This release has no AppImage, so it is not installed from here."
+msgstr "このリリースにはAppImageがないため、ここからはインストールできません。"
+
+#: fission180/update_core.py
+msgid "This release has no checksum file, so it is not installed from here."
+msgstr "このリリースにはチェックサムファイルがないため、ここからはインストールできません。"
+
+#: fission180/update_core.py
+msgid "This release has no installer for Windows, so it is not installed from here."
+msgstr "このリリースにはWindows用のインストーラーがないため、ここからはインストールできません。"
+
+#: fission180/update_core.py
+msgid "This release has no small update: the full installer."
+msgstr "このリリースには小さな更新がありません。完全なインストーラーを使います。"
+
+#: fission180/update_core.py
+#: fission180/update_ui.py
+msgid "{n} byte"
+msgid_plural "{n} bytes"
+msgstr[0] "{n}バイト"
+
+#: fission180/update_ui.py
+msgid "A command is open. Finish or cancel it, then click Update now again."
+msgstr "コマンドが開いています。終了するかキャンセルしてから、もう一度「今すぐ更新」をクリックしてください。"
+
+#: fission180/update_ui.py
+msgid "A command is still open. Finish it or cancel it, then click Update now again."
+msgstr "コマンドがまだ開いています。終了するかキャンセルしてから、もう一度「今すぐ更新」をクリックしてください。"
+
+#: fission180/update_ui.py
+msgid "Ask GitHub whether a newer Fission 180 is available"
+msgstr "新しいFission 180 があるかをGitHubに問い合わせます"
+
+#: fission180/update_ui.py
+msgid "Cancelling..."
+msgstr "キャンセルしています..."
+
+#: fission180/update_ui.py
+msgid "Check for Updates..."
+msgstr "更新を確認..."
+
+#: fission180/update_ui.py
+msgid "Could not reach GitHub. Check your internet connection and try again."
+msgstr "GitHubに接続できませんでした。インターネット接続を確認して、もう一度試してください。"
+
+#: fission180/update_ui.py
+msgid "Downloading Fission 180 {version}"
+msgstr "Fission 180 {version} をダウンロード中"
+
+#: fission180/update_ui.py
+msgid "Downloading Fission 180 {version} ({size})"
+msgstr "Fission 180 {version} をダウンロード中（{size}）"
+
+#: fission180/update_ui.py
+msgid "Fission 180 could not start the update ({error}). Nothing was changed."
+msgstr "更新を開始できませんでした（{error}）。何も変更されていません。"
+
+#: fission180/update_ui.py
+msgid "Fission 180 {version} is available (you have {installed})."
+msgstr "Fission 180 {version} を利用できます（現在は {installed}）。"
+
+#: fission180/update_ui.py
+msgid "Fission 180 {version}: the release page has the files."
+msgstr "Fission 180 {version}：ファイルはリリースページにあります。"
+
+#: fission180/update_ui.py
+msgid "GitHub is limiting requests from this computer right now, so Fission 180 could not look for updates. Try again in about an hour."
+msgstr "現在、GitHubがこのコンピューターからの要求を制限しているため、更新を確認できませんでした。1時間ほど後にもう一度試してください。"
+
+#: fission180/update_ui.py
+msgid "No {line} version is published yet."
+msgstr "{line}のバージョンはまだ公開されていません。"
+
+#: fission180/update_ui.py
+msgid "Open the release page"
+msgstr "リリースページを開く"
+
+#: fission180/update_ui.py
+msgid "Something went wrong before the download started. Nothing was changed."
+msgstr "ダウンロードを始める前に問題が起きました。何も変更されていません。"
+
+#: fission180/update_ui.py
+msgid "Starting..."
+msgstr "開始しています..."
+
+#: fission180/update_ui.py
+msgid ""
+"The download did not finish: {reason}\n"
+"\n"
+"Nothing was changed."
+msgstr ""
+"ダウンロードが完了しませんでした。{reason}\n"
+"\n"
+"何も変更されていません。"
+
+#: fission180/update_ui.py
+msgid "The download is checked against its checksum, then Fission 180 closes (it asks about unsaved designs), puts the new AppImage in place of this one and starts again. Your menu entry and shortcuts keep working."
+msgstr "ダウンロードしたファイルをチェックサムで確認した後、Fission 180 を閉じ（保存していないデザインがあれば確認します）、新しいAppImageを現在のものと置き換えて再起動します。メニューの項目とショートカットは、そのまま使えます。"
+
+#: fission180/update_ui.py
+msgid "The download is checked against its checksum, then Fission 180 closes (it asks about unsaved designs), updates and starts again. Windows may ask for permission to change files."
+msgstr "ダウンロードしたファイルをチェックサムで確認した後、Fission 180 を閉じ（保存していないデザインがあれば確認します）、更新して再起動します。ファイルの変更を許可するか、Windowsが確認することがあります。"
+
+#: fission180/update_ui.py
+msgid "The downloaded file did not match its checksum, so Fission 180 deleted it and installed nothing. Try again; if it happens again, please report it (Help > Report a Problem)."
+msgstr "ダウンロードしたファイルのチェックサムが一致しなかったため、ファイルを削除し、何もインストールしませんでした。もう一度試してください。繰り返し起きる場合は報告してください（「ヘルプ > 問題を報告」）。"
+
+#: fission180/update_ui.py
+msgid "the new AppImage is not beside the running one"
+msgstr "新しいAppImageが、実行中のAppImageと同じ場所にありません"
+
+#: fission180/update_ui.py
+msgid "the update file is not what Fission 180 expected"
+msgstr "更新ファイルがFission 180 の想定と異なります"
+
+#: fission180/update_ui.py
+msgid "The update was stopped, Fission 180 stays open. Nothing was changed."
+msgstr "更新を中止しました。Fission 180 は開いたままです。何も変更されていません。"
+
+#: fission180/update_ui.py
+msgid "There is not enough free space beside the AppImage for the new one ({need} needed, {free} free). Make some room, then click Update now again. Nothing was changed."
+msgstr "新しいAppImageを保存する空き容量が、現在のAppImageのある場所に足りません（必要 {need}、空き {free}）。空き容量を増やしてから、もう一度「今すぐ更新」をクリックしてください。何も変更されていません。"
+
+#: fission180/update_ui.py
+msgid "Unexpected: {error}"
+msgstr "予期しないエラー：{error}"
+
+#: fission180/update_ui.py
+msgid "Updating Fission 180"
+msgstr "Fission 180 を更新中"
+
+#: fission180/update_ui.py
+msgid "When the installer opens, Windows may say \"Windows protected your PC\" (Fission 180 is not signed with a paid certificate). Click More info, then Run anyway. The download is checked against its checksum first."
+msgstr "インストーラーを開くと、「WindowsによってPCが保護されました」と表示されることがあります（Fission 180 には有料の証明書による署名がありません）。「詳細情報」をクリックし、「実行」をクリックしてください。ダウンロードしたファイルは、先にチェックサムで確認します。"
+
+#: fission180/update_ui.py
+msgid "{program} is up to date."
+msgstr "{program} は最新版です。"
+
+#: fission180/update_ui.py
+msgid "{version} is available (you have {installed})."
+msgstr "{version} を利用できます（現在は {installed}）。"
+
+#: fission180/update_ui.py
+msgid "{version} is available (you have {installed}). Update now installs it in place of this one."
+msgstr "{version} を利用できます（現在は {installed}）。「今すぐ更新」をクリックすると、現在のバージョンと置き換えます。"
+
+#: fission180/versions.py
+msgid "A design called {design} is already in {folder}."
+msgstr "「{folder}」には、すでにデザイン「{design}」があります。"
+
+#: fission180/versions.py
+msgid "A design called {name} is already in this folder."
+msgstr "このフォルダーには、すでにデザイン「{name}」があります。"
+
+#: fission180/versions.py
+msgid "A name cannot hold < > : \" / \\ | ? *. Leave them out."
+msgstr "名前に < > : \" / \\ | ? * は使えません。取り除いてください。"
+
+#: fission180/versions.py
+msgid "File size"
+msgstr "ファイルサイズ"
+
+#: fission180/versions.py
+msgid "git could not run: {error}"
+msgstr "gitを実行できませんでした。{error}"
+
+#: fission180/versions.py
+msgid "git recorded nothing for {file}"
+msgstr "gitは「{file}」について何も記録しませんでした"
+
+#: fission180/versions.py
+msgid "git {command} failed: {error}"
+msgstr "git {command} に失敗しました。{error}"
+
+#: fission180/versions.py
+#: fission180/versions_ui.py
+msgid "Give the design a name."
+msgstr "デザインの名前を入力してください。"
+
+#: fission180/versions.py
+msgid "it is read-only"
+msgstr "読み取り専用です"
+
+#: fission180/versions.py
+msgid "Objects in the file"
+msgstr "ファイル内のオブジェクト"
+
+#: fission180/versions.py
+#: fission180/versions_ui.py
+msgid "Promoted {version}"
+msgstr "{version} から昇格"
+
+#: fission180/versions.py
+msgid "The copy of {version} is missing ({file})."
+msgstr "{version} のコピーがありません（{file}）。"
+
+#: fission180/versions.py
+msgid "The design file {file} is not there to be versioned."
+msgstr "デザインファイル「{file}」がないため、バージョンを作成できません。"
+
+#: fission180/versions.py
+msgid "The design {file} is not there."
+msgstr "デザインファイル「{file}」がありません。"
+
+#: fission180/versions.py
+msgid "The file as it was found"
+msgstr "見つかったときの状態のファイル"
+
+#: fission180/versions.py
+msgid "The git program is not installed."
+msgstr "gitがインストールされていません。"
+
+#: fission180/versions.py
+msgid "The links of {design} to other designs could not be kept ({reason})."
+msgstr "デザイン「{design}」から他のデザインへのリンクを維持できませんでした（{reason}）。"
+
+#: fission180/versions.py
+msgid "Total volume ({unit}^3)"
+msgstr "総体積（{unit}^3）"
+
+#: fission180/versions.py
+msgid "{design} is in that folder already."
+msgstr "デザイン「{design}」は、すでにそのフォルダーにあります。"
+
+#: fission180/versions.py
+msgid "{design} uses a design of {folder} and cannot be changed to find it again (it is read-only)."
+msgstr "デザイン「{design}」は「{folder}」のデザインを使っていますが、読み取り専用のため、リンク先を更新できません。"
+
+#: fission180/versions.py
+msgid "{design} uses it and could not be changed to find it again ({reason})."
+msgstr "デザイン「{design}」がこれを使っていますが、リンク先を更新できませんでした（{reason}）。"
+
+#: fission180/versions.py
+msgid "{design} uses other designs and cannot be changed to find them again (it is read-only)."
+msgstr "デザイン「{design}」は他のデザインを使っていますが、読み取り専用のため、リンク先を更新できません。"
+
+#: fission180/versions.py
+msgid "{design} uses other designs and could not be changed to find them again ({reason}). Nothing was moved."
+msgstr "デザイン「{design}」は他のデザインを使っていますが、リンク先を更新できませんでした（{reason}）。何も移動されていません。"
+
+#: fission180/versions.py
+msgid "{error} Nothing was moved."
+msgstr "{error}何も移動されていません。"
+
+#: fission180/versions.py
+msgid "{error} Nothing was renamed."
+msgstr "{error}名前は変更されていません。"
+
+#: fission180/versions.py
+msgid "{file} is not inside the repository {folder}"
+msgstr "「{file}」はリポジトリ「{folder}」の中にありません"
+
+#: fission180/versions.py
+msgid "{version} was not found in the version list."
+msgstr "バージョン一覧に {version} が見つかりませんでした。"
+
+#: fission180/versions_ui.py
+msgid "a design cannot be inserted into itself"
+msgstr "デザインをそのデザイン自身に挿入することはできません"
+
+#: fission180/versions_ui.py
+msgid "Ask for a version description on every save (Fusion)"
+msgstr "保存のたびにバージョンの説明を入力（Fusionと同様）"
+
+#: fission180/versions_ui.py
+msgid "Choose a folder to save in."
+msgstr "保存するフォルダーを選択してください。"
+
+#: fission180/versions_ui.py
+msgid "Choose another folder"
+msgstr "別のフォルダーを選択"
+
+#: fission180/versions_ui.py
+msgid "Close every open design; changes are kept as versions, or you are asked"
+msgstr "開いているデザインをすべて閉じます。変更はバージョンとして保存されるか、保存するかどうかを確認します"
+
+#: fission180/versions_ui.py
+msgid "Close the Data Panel  (Ctrl+Alt+P)"
+msgstr "データパネルを閉じます（Ctrl+Alt+P）"
+
+#: fission180/versions_ui.py
+msgid "Close {design}"
+msgstr "「{design}」を閉じる"
+
+#: fission180/versions_ui.py
+msgid "Close {design} first."
+msgstr "先に「{design}」を閉じてください。"
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it is in {folder}."
+msgid_plural "Close {names} first: they are in {folder}."
+msgstr[0] "先に{names}を閉じてください（「{folder}」の中にあります）。"
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it uses designs of {folder}, and deleting needs them where they are."
+msgid_plural "Close {names} first: they use designs of {folder}, and deleting needs them where they are."
+msgstr[0] "先に{names}を閉じてください。「{folder}」のデザインを使っているため、削除するにはそれらが元の場所にある必要があります。"
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it uses designs of {folder}, and moving needs them where they are."
+msgid_plural "Close {names} first: they use designs of {folder}, and moving needs them where they are."
+msgstr[0] "先に{names}を閉じてください。「{folder}」のデザインを使っているため、移動するにはそれらが元の場所にある必要があります。"
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it uses designs of {folder}, and renaming needs them where they are."
+msgid_plural "Close {names} first: they use designs of {folder}, and renaming needs them where they are."
+msgstr[0] "先に{names}を閉じてください。「{folder}」のデザインを使っているため、名前を変更するにはそれらが元の場所にある必要があります。"
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it uses {design}, and it is pointed at its new place."
+msgid_plural "Close {names} first: they use {design}, and they are pointed at its new place."
+msgstr[0] "先に{names}を閉じてください。「{design}」を使っているため、リンク先を新しい場所に変更します。"
+
+#: fission180/versions_ui.py
+msgid "Close {name} before moving it."
+msgstr "移動する前に「{name}」を閉じてください。"
+
+#: fission180/versions_ui.py
+msgid "Compare {first} and {second}"
+msgstr "{first} と {second} を比較"
+
+#: fission180/versions_ui.py
+msgid "Copy of {design}"
+msgstr "「{design}」のコピー"
+
+#: fission180/versions_ui.py
+msgid "Copy of {design} v{number}"
+msgstr "「{design}」v{number}のコピー"
+
+#: fission180/versions_ui.py
+msgid "Copy the folder {name} to (its designs become separate designs, v1):"
+msgstr "フォルダー「{name}」のコピー先（中のデザインは独立したデザインになり、v1から始まります）："
+
+#: fission180/versions_ui.py
+msgid "Copy {name}"
+msgstr "「{name}」をコピー"
+
+#: fission180/versions_ui.py
+msgid "Copy {name} to (the copy is a separate design, v1):"
+msgstr "「{name}」のコピー先（コピーは独立したデザインになり、v1から始まります）："
+
+#: fission180/versions_ui.py
+msgid "Could not compare"
+msgstr "比較できませんでした"
+
+#: fission180/versions_ui.py
+msgid "Could not delete: {error}"
+msgstr "削除できませんでした。{error}"
+
+#: fission180/versions_ui.py
+msgid "Could not keep this one: {error}"
+msgstr "このデザインを残せませんでした。{error}"
+
+#: fission180/versions_ui.py
+msgid "Damaged design"
+msgstr "破損したデザイン"
+
+#: fission180/versions_ui.py
+msgid "damaged, only a part can be read"
+msgstr "破損しています。一部だけ読み込めます"
+
+#: fission180/versions_ui.py
+msgid "DATA PANEL"
+msgstr "データパネル"
+
+#: fission180/versions_ui.py
+msgid "Designs (*.FCStd)"
+msgstr "デザイン (*.FCStd)"
+
+#: fission180/versions_ui.py
+msgid "Designs this one uses that are not where they were: say where they are now"
+msgstr "このデザインが使うデザインのうち、元の場所にないものについて、現在の場所を指定します"
+
+#: fission180/versions_ui.py
+msgid "Don't Save"
+msgstr "保存しない"
+
+#: fission180/versions_ui.py
+msgid "Finish the open command first, then the recovery copies are written."
+msgstr "先に開いているコマンドを終了してください。その後、復元用コピーが書き込まれます。"
+
+#: fission180/versions_ui.py
+msgid "Fission 180 did not close properly last time. These designs had unsaved changes; a recovery copy of each was kept. Tick the ones to open."
+msgstr "前回、Fission 180 は正常に終了しませんでした。次のデザインには保存していない変更があり、それぞれ復元用コピーが残っています。開くものにチェックを入れてください。"
+
+#: fission180/versions_ui.py
+msgid "Get All Latest"
+msgstr "すべて最新版を取得"
+
+#: fission180/versions_ui.py
+msgid "Get Latest: {design}"
+msgstr "最新版を取得：{design}"
+
+#: fission180/versions_ui.py
+msgid "Got the latest of {n} design."
+msgid_plural "Got the latest of {n} designs."
+msgstr[0] "{n}個のデザインの最新版を取得しました。"
+
+#: fission180/versions_ui.py
+msgid "Insert another design's bodies, linked to its file by a relative path"
+msgstr "別のデザインのボディを、相対パスでファイルにリンクして挿入します"
+
+#: fission180/versions_ui.py
+msgid "Insert Copy"
+msgstr "コピーを挿入"
+
+#: fission180/versions_ui.py
+msgid "Insert Designs"
+msgstr "デザインを挿入"
+
+#: fission180/versions_ui.py
+msgid "Inserted a copy of {design} (not linked to its file): place it, then OK."
+msgstr "「{design}」のコピーを挿入しました（ファイルにはリンクしていません）。配置して「OK」をクリックしてください。"
+
+#: fission180/versions_ui.py
+msgid "Inserted {design} as a component linked to its file: place it, then OK."
+msgstr "「{design}」を、ファイルにリンクしたコンポーネントとして挿入しました。配置して「OK」をクリックしてください。"
+
+#: fission180/versions_ui.py
+msgid "Inserted {n} design, linked to its file: place it, then OK."
+msgid_plural "Inserted {n} designs, each linked to its file: place them, then OK."
+msgstr[0] "{n}個のデザインを、それぞれファイルにリンクして挿入しました。配置して「OK」をクリックしてください。"
+
+#: fission180/versions_ui.py
+msgid "It could not be opened. The file is left as it is."
+msgstr "開けませんでした。ファイルはそのまま残ります。"
+
+#: fission180/versions_ui.py
+msgid "It goes to {trash}, where you can take it back with the file manager."
+msgstr "「{trash}」に移動します。ファイルマネージャーで元に戻せます。"
+
+#: fission180/versions_ui.py
+msgid "It is open: its tab will be closed and its unsaved changes are lost."
+msgstr "開いています。タブを閉じ、保存していない変更は失われます。"
+
+#: fission180/versions_ui.py
+msgid "It is open: its tab will be closed."
+msgstr "開いています。タブを閉じます。"
+
+#: fission180/versions_ui.py
+msgid "it was opened from a damaged file"
+msgstr "破損したファイルから開かれました"
+
+#: fission180/versions_ui.py
+msgid "it was opened read-only"
+msgstr "読み取り専用で開かれました"
+
+#: fission180/versions_ui.py
+msgid "its file was not found"
+msgstr "ファイルが見つかりませんでした"
+
+#: fission180/versions_ui.py
+msgid "its file was saved by somebody else since it was opened"
+msgstr "開いた後に、別の人がファイルを保存しました"
+
+#: fission180/versions_ui.py
+msgid "Keep the copies; File menu > Recover Documents shows them again"
+msgstr "コピーを残します。「ファイル > ドキュメントを復元」でもう一度表示できます"
+
+#: fission180/versions_ui.py
+msgid "Keep versions with git in the project folder (git found)"
+msgstr "プロジェクトフォルダーのバージョンをgitで管理（gitを検出済み）"
+
+#: fission180/versions_ui.py
+msgid "Keep versions with git in the project folder (git is not installed: copies are used)"
+msgstr "プロジェクトフォルダーのバージョンをgitで管理（gitがないため、コピーを使用）"
+
+#: fission180/versions_ui.py
+msgid "Keeping this version of {design}"
+msgstr "「{design}」のこのバージョンを保管中"
+
+#: fission180/versions_ui.py
+msgid "List only the versions marked as milestones"
+msgstr "マイルストーンとしてマークしたバージョンだけを一覧に表示します"
+
+#: fission180/versions_ui.py
+msgid "Make a new folder inside the location and save there"
+msgstr "保存先の中に新規フォルダーを作成し、そこに保存します"
+
+#: fission180/versions_ui.py
+msgid "Make this version the newest (Save As Latest)"
+msgstr "このバージョンを最新版にします（「最新版として保存」）"
+
+#: fission180/versions_ui.py
+msgid "Mark as Milestone"
+msgstr "マイルストーンとしてマーク"
+
+#: fission180/versions_ui.py
+msgid "Mark this version as a milestone, or take the mark off"
+msgstr "このバージョンをマイルストーンとしてマークするか、マークを外します"
+
+#: fission180/versions_ui.py
+msgid "Mark this version as a milestone: Version History can list only those"
+msgstr "このバージョンをマイルストーンとしてマークします。「バージョン履歴」では、マイルストーンだけを表示できます"
+
+#: fission180/versions_ui.py
+msgid "Milestone"
+msgstr "マイルストーン"
+
+#: fission180/versions_ui.py
+msgid "Milestones only"
+msgstr "マイルストーンのみ"
+
+#: fission180/versions_ui.py
+msgctxt "after a number: every 5 minutes"
+msgid "minutes"
+msgstr "分"
+
+#: fission180/versions_ui.py
+msgid "Move the folder {name} and everything in it to:"
+msgstr "フォルダー「{name}」とその中身をすべて移動する先："
+
+#: fission180/versions_ui.py
+msgid "Move the folder {name} to the trash?"
+msgstr "フォルダー「{name}」をゴミ箱に移動しますか?"
+
+#: fission180/versions_ui.py
+msgid "Move to Trash"
+msgstr "ゴミ箱に移動"
+
+#: fission180/versions_ui.py
+msgid "Move {name}"
+msgstr "「{name}」を移動"
+
+#: fission180/versions_ui.py
+msgid "Move {name} and its versions to:"
+msgstr "「{name}」とそのバージョンの移動先："
+
+#: fission180/versions_ui.py
+msgid "Move {name} to the trash folder?"
+msgstr "「{name}」をゴミ箱フォルダーに移動しますか?"
+
+#: fission180/versions_ui.py
+msgid "Name of the design"
+msgstr "デザインの名前"
+
+#: fission180/versions_ui.py
+msgid "never saved"
+msgstr "未保存"
+
+#: fission180/versions_ui.py
+msgid "No milestones yet: select a version and Mark as Milestone (or tick Milestone when saving)."
+msgstr "マイルストーンはまだありません。バージョンを選択して「マイルストーンとしてマーク」をクリックしてください（または保存時に「マイルストーン」にチェックを入れてください）。"
+
+#: fission180/versions_ui.py
+msgid "No other design is open."
+msgstr "他に開いているデザインはありません。"
+
+#: fission180/versions_ui.py
+msgid "No recovery copy of {design} could be kept ({reason}): save it yourself (Ctrl+S)."
+msgstr "「{design}」の復元用コピーを残せませんでした（{reason}）。手動で保存してください（Ctrl+S）。"
+
+#: fission180/versions_ui.py
+msgid "No unsaved work to recover: every design was saved or closed properly."
+msgstr "復元する作業はありません。すべてのデザインは保存されているか、正常に閉じられています。"
+
+#: fission180/versions_ui.py
+msgid "No versions yet: the first save makes v1."
+msgstr "バージョンはまだありません。最初の保存でv1が作成されます。"
+
+#: fission180/versions_ui.py
+msgid "Not inserted: {reason}."
+msgstr "挿入されませんでした：{reason}。"
+
+#: fission180/versions_ui.py
+msgid "Not saved"
+msgstr "保存されていません"
+
+#: fission180/versions_ui.py
+msgid "Nothing is lost: your work is still open here, and Fission 180 kept a recovery copy of it on this computer. What was saved there before is unchanged. Make room or check the place and try again, or save somewhere else."
+msgstr "何も失われていません。作業内容はここで開いたままで、復元用コピーもこのコンピューターに保存されています。保存先にある以前のファイルは変わっていません。空き容量を増やすか保存先を確認してもう一度試すか、別の場所に保存してください。"
+
+#: fission180/versions_ui.py
+msgid "Nothing is lost: your work is still open here. What was saved there before is unchanged. Make room or check the place and try again, or save somewhere else."
+msgstr "何も失われていません。作業内容はここで開いたままです。保存先にある以前のファイルは変わっていません。空き容量を増やすか保存先を確認してもう一度試すか、別の場所に保存してください。"
+
+#: fission180/versions_ui.py
+msgid "Nothing to compare."
+msgstr "比較するものがありません。"
+
+#: fission180/versions_ui.py
+msgid "Nothing to save: no design is open."
+msgstr "保存するものがありません。デザインが開かれていません。"
+
+#: fission180/versions_ui.py
+msgid "Only designs (.FCStd) can be dragged into a design."
+msgstr "デザインにドラッグできるのは、デザインファイル（.FCStd）だけです。"
+
+#: fission180/versions_ui.py
+msgid "open in another Fission 180 window now"
+msgstr "現在、別のFission 180 ウィンドウで開いています"
+
+#: fission180/versions_ui.py
+msgid "Open the Newest Version"
+msgstr "最新バージョンを開く"
+
+#: fission180/versions_ui.py
+msgid "Open the recovery copies kept from a session that did not close properly"
+msgstr "正常に終了しなかったセッションから残った復元用コピーを開きます"
+
+#: fission180/versions_ui.py
+msgid "Open this version read-only, in its own tab"
+msgstr "このバージョンを、別のタブで読み取り専用で開きます"
+
+#: fission180/versions_ui.py
+msgid "Outside the project folder, versions are kept as copies in a <Design>.versions folder beside the design. Recovery copies go to {folder}."
+msgstr "プロジェクトフォルダーの外では、デザインの隣の <Design>.versions フォルダーに、バージョンをコピーとして保存します。復元用コピーは「{folder}」に保存します。"
+
+#: fission180/versions_ui.py
+msgctxt "noun: where files are kept, this computer or a cloud"
+msgid "Place"
+msgstr "保存場所"
+
+#: fission180/versions_ui.py
+msgid "Place: {path}"
+msgstr "場所：{path}"
+
+#: fission180/versions_ui.py
+msgid "Recover"
+msgstr "復元"
+
+#: fission180/versions_ui.py
+msgid "Recover unsaved work?"
+msgstr "保存していない作業を復元しますか?"
+
+#: fission180/versions_ui.py
+msgid "Recovered after a crash"
+msgstr "クラッシュ後に復元"
+
+#: fission180/versions_ui.py
+msgid "Recovery copies are only written while Fission 180 is on."
+msgstr "復元用コピーは、Fission 180 がオンの間だけ書き込まれます。"
+
+#: fission180/versions_ui.py
+msgid "Recovery copy every"
+msgstr "復元用コピーの間隔"
+
+#: fission180/versions_ui.py
+msgid "Recovery copy written ({n})."
+msgid_plural "Recovery copies written ({n})."
+msgstr[0] "復元用コピーを{n}個書き込みました。"
+
+#: fission180/versions_ui.py
+msgid "Remove Milestone"
+msgstr "マイルストーンを解除"
+
+#: fission180/versions_ui.py
+msgid "Save As New Design"
+msgstr "新規デザインとして保存"
+
+#: fission180/versions_ui.py
+msgid "Save or close {design} first."
+msgstr "先に「{design}」を保存するか閉じてください。"
+
+#: fission180/versions_ui.py
+msgid "Save Somewhere Else..."
+msgstr "別の場所に保存..."
+
+#: fission180/versions_ui.py
+msgid "Save the design as a new design in another place (v1 there)"
+msgstr "デザインを別の場所に新規デザインとして保存します（そこではv1になります）"
+
+#: fission180/versions_ui.py
+msgid "Save the design as the next version (Ctrl+S)"
+msgstr "デザインを次のバージョンとして保存します（Ctrl+S）"
+
+#: fission180/versions_ui.py
+msgid "Save the design first: a linked design is stored relative to this file."
+msgstr "先にデザインを保存してください。リンクするデザインは、このファイルからの相対パスで保存されます。"
+
+#: fission180/versions_ui.py
+msgid "Save the design first: its version history starts with the first save."
+msgstr "先にデザインを保存してください。バージョン履歴は最初の保存から始まります。"
+
+#: fission180/versions_ui.py
+msgid "Saved as a new design from {design}"
+msgstr "「{design}」から新規デザインとして保存"
+
+#: fission180/versions_ui.py
+msgid "Saved {design} ({version})"
+msgstr "「{design}」を保存しました（{version}）"
+
+#: fission180/versions_ui.py
+msgid "Saved {design} ({version}, milestone)"
+msgstr "「{design}」を保存しました（{version}、マイルストーン）"
+
+#: fission180/versions_ui.py
+msgid "Saved, but the version could not be recorded: {error}"
+msgstr "保存しましたが、バージョンを記録できませんでした。{error}"
+
+#: fission180/versions_ui.py
+msgid "Saving a version of {design}…"
+msgstr "「{design}」のバージョンを保存中…"
+
+#: fission180/versions_ui.py
+msgid "Saving {design} to {folder}"
+msgstr "「{design}」を「{folder}」に保存中"
+
+#: fission180/versions_ui.py
+msgid "Saving {design}…"
+msgstr "「{design}」を保存中…"
+
+#: fission180/versions_ui.py
+msgid "Show or hide the project folder's designs (Ctrl+Alt+P)"
+msgstr "プロジェクトフォルダーのデザインを表示または非表示にします（Ctrl+Alt+P）"
+
+#: fission180/versions_ui.py
+msgid "That version was not found."
+msgstr "そのバージョンは見つかりませんでした。"
+
+#: fission180/versions_ui.py
+msgid "The design could not be opened: {error}"
+msgstr "デザインを開けませんでした。{error}"
+
+#: fission180/versions_ui.py
+msgid "The design is not there any more."
+msgstr "デザインはもうありません。"
+
+#: fission180/versions_ui.py
+msgid "The design was closed before it could be saved."
+msgstr "デザインは、保存する前に閉じられました。"
+
+#: fission180/versions_ui.py
+msgid "the design was saved again after this copy, on {date}"
+msgstr "このコピーの後、{date} にデザインが再び保存されました"
+
+#: fission180/versions_ui.py
+msgid "The design {path} was not found."
+msgstr "デザイン「{path}」が見つかりませんでした。"
+
+#: fission180/versions_ui.py
+msgid "The designs could not be inserted: {error}"
+msgstr "デザインを挿入できませんでした。{error}"
+
+#: fission180/versions_ui.py
+msgid "The file could not be inserted: {error}"
+msgstr "ファイルを挿入できませんでした。{error}"
+
+#: fission180/versions_ui.py
+msgid "the file was cut off (is the disk full?)"
+msgstr "ファイルが途中で切れています（ディスクがいっぱいではありませんか?）"
+
+#: fission180/versions_ui.py
+msgid "The folder could not be renamed: {error}"
+msgstr "フォルダー名を変更できませんでした。{error}"
+
+#: fission180/versions_ui.py
+msgid "The folder is not there any more."
+msgstr "フォルダーはもうありません。"
+
+#: fission180/versions_ui.py
+msgid "The folder {folder} cannot be written. Choose another one."
+msgstr "フォルダー「{folder}」に書き込めません。別のフォルダーを選択してください。"
+
+#: fission180/versions_ui.py
+msgid "The milestone could not be set: {error}"
+msgstr "マイルストーンを設定できませんでした。{error}"
+
+#: fission180/versions_ui.py
+msgid "The project folder, how often recovery copies are written, the description prompt"
+msgstr "プロジェクトフォルダー、復元用コピーを書き込む間隔、説明の入力を設定します"
+
+#: fission180/versions_ui.py
+msgid "The projects and folders of this place: click where to save"
+msgstr "この保存先のプロジェクトとフォルダーです。保存する場所をクリックします"
+
+#: fission180/versions_ui.py
+msgid "The recovery copy could not be opened: {error}"
+msgstr "復元用コピーを開けませんでした。{error}"
+
+#: fission180/versions_ui.py
+msgid "The saved versions of this design: open one read-only, promote, compare"
+msgstr "このデザインの保存済みバージョンを表示し、読み取り専用で開く、最新版に昇格する、比較することができます"
+
+#: fission180/versions_ui.py
+msgid "The version could not be opened: {error}"
+msgstr "バージョンを開けませんでした。{error}"
+
+#: fission180/versions_ui.py
+msgid "The version could not be promoted: {error}"
+msgstr "バージョンを最新版に昇格できませんでした。{error}"
+
+#: fission180/versions_ui.py
+msgid "The versions could not be read: {error}"
+msgstr "バージョンを読み込めませんでした。{error}"
+
+#: fission180/versions_ui.py
+msgid "There is already a design called {name} in this folder. Choose another name."
+msgstr "このフォルダーには、すでにデザイン「{name}」があります。別の名前にしてください。"
+
+#: fission180/versions_ui.py
+msgid "This is v{number} of {design}, opened read-only, and it was changed. The changes are lost when it closes; to keep them, Cancel and press Save (Save As Latest or Save As New Design)."
+msgstr "これは読み取り専用で開いた「{design}」のv{number}で、変更されています。閉じると変更は失われます。残すには、「キャンセル」をクリックして保存してください（「最新版として保存」または「新規デザインとして保存」）。"
+
+#: fission180/versions_ui.py
+msgid ""
+"This is v{number} of {design}, opened read-only. A newer version exists.\n"
+"\n"
+"Make this version the newest (Save As Latest), or save it as a new design."
+msgstr ""
+"これは読み取り専用で開いた「{design}」のv{number}です。新しいバージョンがあります。\n"
+"\n"
+"このバージョンを最新版にする（「最新版として保存」）か、新規デザインとして保存してください。"
+
+#: fission180/versions_ui.py
+msgid "This is v{number} of {design}; a newer version exists"
+msgstr "これは「{design}」のv{number}です。新しいバージョンがあります"
+
+#: fission180/versions_ui.py
+msgid "Throw the ticked recovery copies away"
+msgstr "チェックを入れた復元用コピーを破棄します"
+
+#: fission180/versions_ui.py
+msgid "Version Description"
+msgstr "バージョンの説明"
+
+#: fission180/versions_ui.py
+msgid "Version History has {n} saved version of it."
+msgid_plural "Version History has {n} saved versions of it."
+msgstr[0] "「バージョン履歴」に、保存済みバージョンが{n}個あります。"
+
+#: fission180/versions_ui.py
+msgid "Version History: {design}"
+msgstr "バージョン履歴：{design}"
+
+#: fission180/versions_ui.py
+msgid "Versions are copies in {folder}."
+msgstr "バージョンは、「{folder}」にコピーとして保存されます。"
+
+#: fission180/versions_ui.py
+msgid "Versions are git commits in the project folder."
+msgstr "バージョンは、プロジェクトフォルダーのgitコミットとして保存されます。"
+
+#: fission180/versions_ui.py
+msgid "What changed in this version (optional). Enter saves."
+msgstr "このバージョンで変更した内容（任意）。Enterキーで保存します。"
+
+#: fission180/versions_ui.py
+msgid "What could be read is open, but parts of the design may be missing or empty. The file is left as it is: saving asks for a new name."
+msgstr "読み込めた部分を開きましたが、デザインの一部が失われているか、空になっている可能性があります。元のファイルはそのまま残ります。保存するときに新しい名前を確認します。"
+
+#: fission180/versions_ui.py
+msgid "What differs between this version and the newest"
+msgstr "このバージョンと最新版の違いを表示します"
+
+#: fission180/versions_ui.py
+msgid "Write a recovery copy of every open design now (Ctrl+Shift+S); no version is made"
+msgstr "開いているすべてのデザインの復元用コピーを今すぐ書き込みます（Ctrl+Shift+S）。バージョンは作成されません"
+
+#: fission180/versions_ui.py
+msgid "Write Recovery Copies Now"
+msgstr "復元用コピーを今すぐ書き込み"
+
+#: fission180/versions_ui.py
+msgid "You are saving {version} of {design} as the latest version. The later versions stay in the history."
+msgstr "「{design}」の {version} を最新バージョンとして保存します。それより後のバージョンは履歴に残ります。"
+
+#: fission180/versions_ui.py
+msgid "You can take it back from the trash of your computer."
+msgstr "コンピューターのゴミ箱から元に戻せます。"
+
+#: fission180/versions_ui.py
+msgid "{changed} of {count} rows differ."
+msgstr "{count}行のうち{changed}行が異なります。"
+
+#: fission180/versions_ui.py
+msgid "{count} linked design(s) were not found ({names}). Right-click it in the browser > Find Design to say where it is now."
+msgstr "リンクしたデザイン{count}個が見つかりませんでした（{names}）。ブラウザーで右クリックして「デザインを検索」を選択し、現在の場所を指定してください。"
+
+#: fission180/versions_ui.py
+msgid "{count} more, that git could not take, are copies in {folder}."
+msgstr "gitに入れられなかった他の{count}個は、「{folder}」にコピーとしてあります。"
+
+#: fission180/versions_ui.py
+msgid "{count} version(s), {marked} milestone(s)."
+msgstr "バージョン{count}個、マイルストーン{marked}個。"
+
+#: fission180/versions_ui.py
+msgid "{derive}: {design} was saved again"
+msgstr "{derive}：「{design}」が再び保存されました"
+
+#: fission180/versions_ui.py
+msgid "{design} copied to {folder} as {copy} ({version})."
+msgstr "「{design}」を「{copy}」として「{folder}」にコピーしました（{version}）。"
+
+#: fission180/versions_ui.py
+msgid "{design} copied to {folder} as {copy}."
+msgstr "「{design}」を「{copy}」として「{folder}」にコピーしました。"
+
+#: fission180/versions_ui.py
+msgid "{design} could not be saved: {error}"
+msgstr "デザイン「{design}」を保存できませんでした。{error}"
+
+#: fission180/versions_ui.py
+msgid "{design} has changes that are not saved, and its file was saved by somebody else (or another window) since you opened it. Save yours before it closes? You are asked how."
+msgstr "「{design}」に保存していない変更があります。また、開いた後に別の人（または別のウィンドウ）がファイルを保存しました。閉じる前に自分の変更を保存しますか? 保存方法は次に確認します。"
+
+#: fission180/versions_ui.py
+msgid "{design} has changes that are not saved. Save them as a new version before it closes?"
+msgstr "「{design}」に保存していない変更があります。閉じる前に、新しいバージョンとして保存しますか?"
+
+#: fission180/versions_ui.py
+msgid "{design} has never been saved. Save it before it closes?"
+msgstr "「{design}」はまだ一度も保存されていません。閉じる前に保存しますか?"
+
+#: fission180/versions_ui.py
+msgid "{design} has unsaved changes. Save them first (Ctrl+S, they become a version), or close it without saving, then promote."
+msgstr "デザイン「{design}」に保存していない変更があります。先に保存する（Ctrl+S、バージョンになります）か、保存せずに閉じてから、最新版に昇格してください。"
+
+#: fission180/versions_ui.py
+msgid "{design} has unsaved changes: only its saved file is copied."
+msgstr "「{design}」に保存していない変更があります。コピーされるのは保存済みのファイルだけです。"
+
+#: fission180/versions_ui.py
+msgid "{design} is damaged: {what}."
+msgstr "デザイン「{design}」は破損しています：{what}。"
+
+#: fission180/versions_ui.py
+msgid "{design} is open with unsaved changes: the copy is of what is open now."
+msgstr "デザイン「{design}」には保存していない変更があります。コピーされるのは、現在開いている内容です。"
+
+#: fission180/versions_ui.py
+msgid "{design} is the design now; the other one is in the {folder} folder."
+msgstr "「{design}」が現在のデザインになりました。もう一方は「{folder}」フォルダーにあります。"
+
+#: fission180/versions_ui.py
+msgid "{design} moved to {folder} with its versions ({names} now points there)."
+msgid_plural "{design} moved to {folder} with its versions ({names} now point there)."
+msgstr[0] "「{design}」をバージョンと一緒に「{folder}」に移動しました（{names}のリンク先も更新しました）。"
+
+#: fission180/versions_ui.py
+msgid "{design} moved to {folder} with its versions."
+msgstr "「{design}」をバージョンと一緒に「{folder}」に移動しました。"
+
+#: fission180/versions_ui.py
+msgid "{design} recovered. Press Ctrl+S to save it back into its file."
+msgstr "デザイン「{design}」を復元しました。元のファイルに保存するには、Ctrl+Sを押してください。"
+
+#: fission180/versions_ui.py
+msgid "{design} recovered. Press Ctrl+S to save it."
+msgstr "デザイン「{design}」を復元しました。保存するには、Ctrl+Sを押してください。"
+
+#: fission180/versions_ui.py
+msgid "{design} was changed here, but it was opened from a damaged file. Save your changes as a new design before it closes?"
+msgstr "「{design}」はここで変更されましたが、破損したファイルから開いたものです。閉じる前に、変更を新規デザインとして保存しますか?"
+
+#: fission180/versions_ui.py
+msgid "{design} was changed here, but it was opened read-only. Save your changes as a new design before it closes?"
+msgstr "「{design}」はここで変更されましたが、読み取り専用で開いたものです。閉じる前に、変更を新規デザインとして保存しますか?"
+
+#: fission180/versions_ui.py
+msgid "{design} was NOT saved: {reason}."
+msgstr "デザイン「{design}」は保存されませんでした：{reason}。"
+
+#: fission180/versions_ui.py
+msgid "{design} was opened from a damaged file: it is saved as a new design."
+msgstr "デザイン「{design}」は破損したファイルから開いたため、新規デザインとして保存します。"
+
+#: fission180/versions_ui.py
+msgid "{design} was saved again"
+msgstr "「{design}」が再び保存されました"
+
+#: fission180/versions_ui.py
+msgid "{file} is not there any more."
+msgstr "「{file}」はもうありません。"
+
+#: fission180/versions_ui.py
+msgid "{folder}  (here now)"
+msgstr "{folder}（現在の場所）"
+
+#: fission180/versions_ui.py
+msgid "{folder}: {n} other design now points to it."
+msgid_plural "{folder}: {n} other designs now point to it."
+msgstr[0] "{folder}：他の{n}個のデザインのリンク先を、こちらに変更しました。"
+
+#: fission180/versions_ui.py
+msgid "{names} uses designs of it: its links to them will be broken."
+msgid_plural "{names} use designs of it: their links to them will be broken."
+msgstr[0] "{names}がこの中のデザインを使っています。それらへのリンクは切れます。"
+
+#: fission180/versions_ui.py
+msgid "{names} uses it: its link to it will be broken."
+msgid_plural "{names} use it: their link to it will be broken."
+msgstr[0] "{names}がこれを使っています。このデザインへのリンクは切れます。"
+
+#: fission180/versions_ui.py
+msgid "{name} copied to {folder} as {copy} ({n} design, each a separate design)."
+msgid_plural "{name} copied to {folder} as {copy} ({n} designs, each a separate design)."
+msgstr[0] "「{name}」を「{copy}」として「{folder}」にコピーしました（デザイン{n}個、それぞれ独立したデザイン）。"
+
+#: fission180/versions_ui.py
+msgid "{name} is in the trash folder ({trash})."
+msgstr "「{name}」をゴミ箱フォルダー（{trash}）に移動しました。"
+
+#: fission180/versions_ui.py
+msgid "{name} is in the trash of your computer."
+msgstr "「{name}」をコンピューターのゴミ箱に移動しました。"
+
+#: fission180/versions_ui.py
+msgid "{name} moved to {folder} with {n} design ({others} other designs now point there)."
+msgid_plural "{name} moved to {folder} with {n} designs ({others} other designs now point there)."
+msgstr[0] "「{name}」を{n}個のデザインと一緒に「{folder}」に移動しました（他の{others}個のデザインのリンク先も更新しました）。"
+
+#: fission180/versions_ui.py
+msgid "{name} moved to {folder} with {n} design."
+msgid_plural "{name} moved to {folder} with {n} designs."
+msgstr[0] "「{name}」を{n}個のデザインと一緒に「{folder}」に移動しました。"
+
+#: fission180/versions_ui.py
+msgid "{n} design in it goes with it."
+msgid_plural "{n} designs in it go with it."
+msgstr[0] "その中の{n}個のデザインも一緒に移動します。"
+
+#: fission180/versions_ui.py
+msgid "{place} (offline)"
+msgstr "{place}（オフライン）"
+
+#: fission180/versions_ui.py
+msgid "{root} is not reachable now (is the NAS on, this computer on its network?)."
+msgstr "現在「{root}」に接続できません（NASの電源は入っていますか? このコンピューターは同じネットワークに接続していますか?）。"
+
+#: fission180/versions_ui.py
+msgid "{version}  (current)"
+msgstr "{version}（現在）"
+
+#: fission180/versions_ui.py
+msgid "{version} is now the newest version ({new})."
+msgstr "{version} が最新版になりました（{new}）。"
+
+#: fission180/versions_ui.py
+msgid "{version} of {design} is already open (read-only)."
+msgstr "「{design}」の {version} は、すでに読み取り専用で開いています。"
+
+#: fission180/versions_ui.py
+msgid "{version} of {design} is no longer a milestone."
+msgstr "「{design}」の {version} のマイルストーンを解除しました。"
+
+#: fission180/versions_ui.py
+msgid "{version} of {design} marked as a milestone."
+msgstr "「{design}」の {version} をマイルストーンとしてマークしました。"
+
+#: fission180/versions_ui.py
+msgid "{version} opened read-only. Save is blocked here: use Promote to make it the newest version, or Save As for a new design."
+msgstr "{version} を読み取り専用で開きました。ここでは保存できません。最新版にするには「最新版に昇格」、新規デザインにするには「名前を付けて保存」を使ってください。"

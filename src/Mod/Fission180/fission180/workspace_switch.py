@@ -21,6 +21,7 @@ No Qt widgets of its own; needs the program's window only for the shortcuts."""
 import functools
 
 from . import warn
+from .i18n import known_text, tr
 
 # (and Fission 180's own VIEW workspace, view_ui: nothing but the visible bodies on black)
 WORKSPACES = ("animation", "simulation", "manufacture", "view", "render", "generative", "electronics")
@@ -202,7 +203,7 @@ def _in_front(doc):
 
 
 _ENTERED = {}  # document name -> (workspace, the undo steps there were when it was entered)
-_MADE = {"New Drawing", "Push to 2D PCB"}  # names of the undo steps made in a workspace in this session
+_MADE = {"New Drawing", "Push to 2D PCB"}  # names of the undo steps made in a workspace in this session  # no-tr
 
 
 def _follow_steps(workspace, on):
@@ -283,13 +284,18 @@ def undo_is_the_designs():
             return False
         from . import commands
 
+        step = known_text(steps[0])
         commands.tell(
-            'Nothing more %s to undo. The next step back is the design\'s ("%s"): go to %s to '
-            "undo it."
-            % (
-                ("of the drawing", steps[0], "the design's tab")
-                if where == "drawing"
-                else ("of this workspace", steps[0], "the Design workspace")
+            tr(
+                "Nothing more of the drawing to undo. The next step back is the design's (\"{step}\"): go to "
+                "the design's tab to undo it.",
+                step=step,
+            )
+            if where == "drawing"
+            else tr(
+                "Nothing more of this workspace to undo. The next step back is the design's (\"{step}\"): go to "
+                "the Design workspace to undo it.",
+                step=step,
             )
         )
         return True

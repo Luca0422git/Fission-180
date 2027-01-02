@@ -49,6 +49,7 @@ from . import taskui
 from .taskui import ArrowDragger, Panel, ValueBoxes, _end_transaction, handle_size_at
 from . import pointer
 from . import typed_number
+from .i18n import shown, tfmt, tjoin, tr, trn
 
 GHOST = 75  # transparency (%) of the part before the blend while the preview is shown
 MIN_DRAG = 0.1  # mm: dragging an arrow back through its edge stops here (and it shows "mm")
@@ -60,32 +61,32 @@ PROPS = {
     "angle": "Angle",
 }
 NAMES = {
-    "radius": "Radius",
-    "chord": "Chord Length",
-    "start": "Start Radius",
-    "end": "End Radius",
-    "distance": "Distance",
-    "distance2": "Distance 2",
-    "angle": "Angle",
+    "radius": tr("Radius"),
+    "chord": tr("Chord Length"),
+    "start": tr("Start Radius"),
+    "end": tr("End Radius"),
+    "distance": tr("Distance"),
+    "distance2": tr("Distance 2"),
+    "angle": tr("Angle"),
 }
 GREEDY = 1  # FreeCAD selection style where a click toggles a pick, like in Fusion's commands
 NORMAL = 0
 PICK_HELP = (
-    "Click edges or faces of the part (or a feature in the timeline).\n"
-    "Click a pick again to drop it."
+    tr("Click edges or faces of the part (or a feature in the timeline).\n"
+    "Click a pick again to drop it.")
 )
 RULE_HELP = (
-    "Click faces of the part or a feature in the timeline: every edge of them is rounded, "
-    "also edges a later change adds (Rule)."
+    tr("Click faces of the part or a feature in the timeline: every edge of them is rounded, "
+    "also edges a later change adds (Rule).")
 )
 ROUND_HELP = (
-    "Click the face to round: the top of a rib or a wall, also a curved or tapered one, or a "
-    "rim. Its two side faces are found by themselves (Side Faces picks other ones)."
+    tr("Click the face to round: the top of a rib or a wall, also a curved or tapered one, or a "
+    "rim. Its two side faces are found by themselves (Side Faces picks other ones).")
 )
-SIDES_HELP = "Click the two side faces the round should touch, one on each side of the center face."
+SIDES_HELP = tr("Click the two side faces the round should touch, one on each side of the center face.")
 VARIABLE_HELP = (
-    "Click on a picked edge to add a radius point there (or Add Point); click another edge "
-    "to add it to the set. ✕ drops the set's edges."
+    tr("Click on a picked edge to add a radius point there (or Add Point); click another edge "
+    "to add it to the set. ✕ drops the set's edges.")
 )
 CLICK_SECONDS = 2.0  # a press on a Variable edge counts as "add a point" for this long
 
@@ -163,7 +164,7 @@ def _combo(items, current=0):
         box.addItem(label, value)
         index = box.count() - 1
         if tip:
-            box.setItemData(index, tip, QtCore.Qt.ToolTipRole)
+            box.setItemData(index, shown(tip), QtCore.Qt.ToolTipRole)
         if not enabled:
             item = box.model().item(index)
             if item is not None:
@@ -447,7 +448,7 @@ class BlendPanel(Panel):
     """Shared dialog of Fillet and Chamfer. Subclasses add their fields (_fields)."""
 
     kind = "fillet"
-    title = "Fillet"
+    title = tr("Fillet")
     icon = "fillet"
     last = None  # the most recent panel (tests and diagnostics)
 
@@ -455,7 +456,7 @@ class BlendPanel(Panel):
         """info: (base feature, blend.ShapeInfo of its shape) start() already made: kept when
         this dialog builds on that same feature and shape (the edge map of a big part took
         0.3 s to make again)."""
-        super().__init__(doc, self.title if feature is None else "Edit " + self.title)
+        super().__init__(doc, self.title if feature is None else tr("Edit {title}", title=self.title))
         type(self).last = BlendPanel.last = self
         self.target = feature
         self.created = feature is None
@@ -588,7 +589,7 @@ class BlendPanel(Panel):
         try:
             self._start(refs)
         except Exception as exc:  # never leave a half-open dialog without a reason
-            self._say("⚠ %s" % exc)
+            self._say("⚠ " + str(exc))
             warn("%s could not start picking: %s" % (self.title, exc))
 
     def _read(self, feature):
@@ -700,17 +701,17 @@ class BlendPanel(Panel):
         line.setSpacing(4)
         self.rows = QtWidgets.QListWidget()
         self.rows.setObjectName("Fission180BlendRows")
-        self.rows.setToolTip("The selection sets of this step: each has its own size")
+        self.rows.setToolTip(tr("The selection sets of this step: each has its own size"))
         self.rows.currentRowChanged.connect(self._row_clicked)
         buttons = QtWidgets.QVBoxLayout()
         buttons.setSpacing(2)
         self.add_row_button = QtWidgets.QToolButton()
         self.add_row_button.setText("+")
-        self.add_row_button.setToolTip("Add a selection set with its own size")
+        self.add_row_button.setToolTip(tr("Add a selection set with its own size"))
         self.add_row_button.clicked.connect(self._add_row)
         self.remove_row_button = QtWidgets.QToolButton()
         self.remove_row_button.setText("−")
-        self.remove_row_button.setToolTip("Remove the selected set")
+        self.remove_row_button.setToolTip(tr("Remove the selected set"))
         self.remove_row_button.clicked.connect(self._remove_row)
         buttons.addWidget(self.add_row_button)
         buttons.addWidget(self.remove_row_button)
@@ -718,13 +719,13 @@ class BlendPanel(Panel):
         line.addWidget(self.rows, 1)
         layout_items.add_layout(line, buttons)
         self.rows_widget = rows
-        self.layout.addRow("Sets", rows)
+        self.layout.addRow(tr("Sets"), rows)
         self.rule_rows()
         self.select_button, self.clear_button, row = self._select_row(0)
         self.select_label = QtWidgets.QLabel("Edges/Faces/Features")
         self.layout.addRow(self.select_label, row)
         self.select2_button, self.clear2_button, row2 = self._select_row(1)
-        self.select2_label = QtWidgets.QLabel("Faces/Features 2")
+        self.select2_label = QtWidgets.QLabel(tr("Faces/Features 2"))
         self.layout.addRow(self.select2_label, row2)
         self.select2_row = row2
         self.help = QtWidgets.QLabel(PICK_HELP)
@@ -734,11 +735,11 @@ class BlendPanel(Panel):
         self.chain = QtWidgets.QCheckBox()
         self.chain.setChecked(True)
         self.chain.setToolTip(
-            "On: edges tangent to a picked edge are rounded with it. Off: only the picked "
-            "edges (the round stops where a tangent edge begins)."
+            tr("On: edges tangent to a picked edge are rounded with it. Off: only the picked "
+            "edges (the round stops where a tangent edge begins).")
         )
         self.chain.toggled.connect(self._chain_toggled)
-        self.chain_label = QtWidgets.QLabel("Tangent Chain")
+        self.chain_label = QtWidgets.QLabel(tr("Tangent Chain"))
         self.layout.addRow(self.chain_label, self.chain)
         self._fields()
         self.formulas = QtWidgets.QLabel("")  # values that follow a parameter / formula
@@ -760,7 +761,7 @@ class BlendPanel(Panel):
         line = QtWidgets.QHBoxLayout(row)
         line.setContentsMargins(0, 0, 0, 0)
         line.setSpacing(4)
-        button = QtWidgets.QPushButton("Select")
+        button = QtWidgets.QPushButton(tr("Select"))
         button.setIcon(ui_icon("select"))
         button.setCheckable(True)
         button.setChecked(box == 0)
@@ -771,7 +772,7 @@ class BlendPanel(Panel):
         button.clicked.connect(lambda *_a, b=box: self._choose_box(b))
         clear = QtWidgets.QToolButton()
         clear.setText("✕")
-        clear.setToolTip("Drop every pick of this set")
+        clear.setToolTip(tr("Drop every pick of this set"))
         clear.clicked.connect(lambda *_a, b=box: self._clear_picks(b))
         line.addWidget(button, 1)
         line.addWidget(clear)
@@ -805,9 +806,9 @@ class BlendPanel(Panel):
         self._show_row(self.rows_widget, not rule)
         self._show_row(self.select2_row, rule and self.spec.get("rule") == "between")
         self.select_label.setText(
-            "Faces/Features"
+            tr("Faces/Features")
             if rule
-            else "Center Face" if self.mode == "full_round" else ("Edges/Faces/Features")
+            else tr("Center Face") if self.mode == "full_round" else tr("Edges/Faces/Features")
         )
         self._show_row(self.chain, self.kind == "fillet" and self.mode == "fillet")
 
@@ -816,12 +817,14 @@ class BlendPanel(Panel):
         count = len(self.groups[i]) if i < len(self.groups) else 0
         if self.mode == "full_round":
             if count != 3:
-                return "%d: click a face" % (i + 1)
+                return tr("{set}: click a face", set=i + 1)
             size = self._round_radius(i)
             if size == 0.0:
-                return "%d: full round, r changes along it" % (i + 1)
-            return "%d: full round" % (i + 1) + (", r %s" % self._in_units(size) if size else "")
-        picks = "%d pick%s" % (count, "" if count == 1 else "s")
+                return tr("{set}: full round, r changes along it", set=i + 1)
+            if size:
+                return tr("{set}: full round, r {radius}", set=i + 1, radius=self._in_units(size))
+            return tr("{set}: full round", set=i + 1)
+        picks = trn("{n} pick", "{n} picks", count)
         if self.kind == "chamfer":
             ctype = row.get("chamfer_type", "equal")
             if ctype == "two":
@@ -833,22 +836,23 @@ class BlendPanel(Panel):
                 )
             else:
                 size = self._in_units(row.get("distance", 1.0))
-            return "%d: %s · %s" % (i + 1, picks, size)
+            return tfmt("{set}: {picks} · {size}", set=i + 1, picks=picks, size=size)
         rtype = row.get("radius_type", "constant")
         if rtype == "chord":
-            size = "chord %s" % self._in_units(row.get("chord", 1.0))
+            size = tr("chord {size}", size=self._in_units(row.get("chord", 1.0)))
         elif rtype == "variable":
-            size = "variable %s" % self._in_units(
-                row.get("start", 1.0), row.get("end", 1.0), joiner=" → "
-            )
+            sizes = self._in_units(row.get("start", 1.0), row.get("end", 1.0), joiner=" → ")
+            size = tr("variable {sizes}", sizes=sizes)
         elif rtype == "asymmetric":
-            size = "asymmetric %s%s" % (
-                self._in_units(row.get("distance", 1.0), row.get("distance2", 1.0)),
-                ", flipped" if row.get("flip") else "",
+            sizes = self._in_units(row.get("distance", 1.0), row.get("distance2", 1.0))
+            size = (
+                tr("asymmetric {sizes}, flipped", sizes=sizes)
+                if row.get("flip")
+                else tr("asymmetric {sizes}", sizes=sizes)
             )
         else:
             size = self._in_units(row.get("radius", 1.0))
-        return "%d: %s · %s" % (i + 1, picks, size)
+        return tfmt("{set}: {picks} · {size}", set=i + 1, picks=picks, size=size)
 
     def _in_units(self, *values, joiner=" / "):
         """Lengths (mm) as the dialog writes them: in the design's units ("0.02 in" in an
@@ -934,7 +938,7 @@ class BlendPanel(Panel):
                 if row == self.active:
                     self.row_formulas[(len(self.groups) - 1, key)] = formula
             self._activate(len(self.groups) - 1)
-            self.help.setText("Set %d: click the edges for this size." % len(self.groups))
+            self.help.setText(tr("Set {set}: click the edges for this size.", set=len(self.groups)))
         except Exception as exc:
             warn("%s +: %s" % (self.title, exc))
 
@@ -987,7 +991,7 @@ class BlendPanel(Panel):
     # -- starting -----------------------------------------------------------------------
     def _start(self, refs):
         if self.base is None or self.info is None:
-            self._say("⚠ Make a solid first (Create Sketch, then Extrude).")
+            self._say(tr("⚠ Make a solid first (Create Sketch, then Extrude)."))
             return
         if self.target is not None:
             missing = 0
@@ -1002,8 +1006,8 @@ class BlendPanel(Panel):
             self.refs2 = kept2
             if missing:
                 self._say(
-                    "⚠ %d picked edge(s) no longer exist after an earlier change. "
-                    "Pick them again." % missing
+                    tr("⚠ {missing} picked edge(s) no longer exist after an earlier change. "
+                    "Pick them again.", missing=missing)
                 )
         elif refs:
             self.groups[0] = [r for r in refs if self.info.pickable(r)]
@@ -1374,16 +1378,14 @@ class BlendPanel(Panel):
         try:
             from . import components
 
-            word = self.title.lower()
+            here = components.home_text(self.body, self.doc)
+            there = components.home_text(body, self.doc)
             self.help.setText(
-                "One %s step works on one body: this one on %s. Press OK, then start %s "
-                "again for %s."
-                % (
-                    word,
-                    components.home_text(self.body, self.doc),
-                    self.title,
-                    components.home_text(body, self.doc),
-                )
+                tr("One chamfer step works on one body: this one on {body}. Press OK, then start Chamfer "
+                "again for {other_body}.", body=here, other_body=there)
+                if self.kind == "chamfer"
+                else tr("One fillet step works on one body: this one on {body}. Press OK, then start Fillet "
+                "again for {other_body}.", body=here, other_body=there)
             )
         except Exception:
             pass
@@ -1514,9 +1516,9 @@ class BlendPanel(Panel):
         button.setChecked(self._hand is not None)
         button.blockSignals(False)
         if self._hand is not None:
-            button.setText("%d of 2 picked" % len(self._hand["sides"]))
+            button.setText(tr("{count} of 2 picked", count=len(self._hand["sides"])))
         else:
-            button.setText("2 selected" if ready else "Automatic")
+            button.setText(tr("2 selected") if ready else tr("Automatic"))
 
     def _drop(self, name):
         if self._hand is not None:
@@ -1564,16 +1566,16 @@ class BlendPanel(Panel):
             if any(o.Name == obj.Name for o in box):
                 return False
             box.append(obj)
-            self.help.setText("%s added: the rule rounds its edges." % obj.Label)
+            self.help.setText(tr("{step} added: the rule rounds its edges.", step=obj.Label))
             return True
         edges = blend.feature_edges(obj, self.info)
         added = [e for e in edges if e not in self.refs]
         if not added:
-            self.help.setText("%s has no sharp edges left to round here." % obj.Label)
+            self.help.setText(tr("{step} has no sharp edges left to round here.", step=obj.Label))
             return False
         for name in added:
             self._add(name)
-        self.help.setText("%d edge(s) of %s added." % (len(added), obj.Label))
+        self.help.setText(tr("{count} edge(s) of {step} added.", count=len(added), step=obj.Label))
         return True
 
     def _clear_picks(self, box=0):
@@ -1599,8 +1601,8 @@ class BlendPanel(Panel):
         if self.mode == "rule":
             count += len(self.features)
             count2 = len(self.refs2) + len(self.features2)
-            self.select2_button.setText("%d selected" % count2 if count2 else "Select")
-        self.select_button.setText("%d selected" % count if count else "Select")
+            self.select2_button.setText(tr("{count} selected", count=count2) if count2 else tr("Select"))
+        self.select_button.setText(tr("{count} selected", count=count) if count else tr("Select"))
         if hasattr(self, "_remap_points"):
             self._remap_points()
         if hasattr(self, "_rebuild_points"):
@@ -1654,7 +1656,7 @@ class BlendPanel(Panel):
         widest gap of any run (in mm)."""
         row = self._variable_row()
         if row is None:
-            self.help.setText("Pick the edge first, then add radius points on it.")
+            self.help.setText(tr("Pick the edge first, then add radius points on it."))
             return False
         points = [list(p) for p in row.get("points", [])]
         chained = self._chained()
@@ -1670,7 +1672,7 @@ class BlendPanel(Panel):
             run, position = best[1], round(best[2], 3)
         marks = [0.0, 1.0] + [p[0] for p in points if core.point_run(p) == run]
         if any(abs(position - m) < 0.02 for m in marks):
-            self.help.setText("There is already a radius point there.")
+            self.help.setText(tr("There is already a radius point there."))
             return False
         try:
             _layout, laws = fillet_sets.variable_laws(self.info, row, self.refs, chained)
@@ -1683,7 +1685,7 @@ class BlendPanel(Panel):
         came = [k if k < len(points) - 1 else None for k in order]
         self.row_formulas = core.moved_formulas(self.row_formulas, self._row_key(), came)
         self.help.setText(
-            "Radius point added at %g (radius %s)." % (position, self._in_units(radius))
+            tr("Radius point added at {position} (radius {radius}).", position="%g" % position, radius=self._in_units(radius))
         )
         return True
 
@@ -2141,15 +2143,15 @@ class BlendPanel(Panel):
         when the step has several ("Set 2 Radius")."""
         name = NAMES.get(what, what)
         if what.startswith("pt"):
-            name = "Radius point %d" % (int(what[2:]) + 1)
+            name = tr("Radius point {number}", number=int(what[2:]) + 1)
         elif row is not None and row < len(self.spec["sets"]):
             data = self.spec["sets"][row]
             if self.kind == "chamfer" and data.get("chamfer_type") == "two":
-                name = "Distance 2" if what == "distance2" else "Distance 1"
+                name = tr("Distance 2") if what == "distance2" else tr("Distance 1")
             elif self.kind == "fillet" and data.get("radius_type") == "asymmetric":
-                name = "Distance 2" if what == "distance2" else "Distance 1"
+                name = tr("Distance 2") if what == "distance2" else tr("Distance 1")
         if row is not None and len(self.spec["sets"]) > 1:
-            name = "Set %d %s" % (row + 1, name)
+            name = tr("Set {set} {name}", set=row + 1, name=name)
         return name
 
     def _held_note(self):
@@ -2317,17 +2319,19 @@ class BlendPanel(Panel):
         """Fusion shows a formula in its box; FreeCAD's box can only show the number, so the
         values that follow a parameter are listed under the boxes."""
         rows = [
-            "%s = %s" % (NAMES.get(key, key), field.formula)
+            tfmt("{name} = {formula}", name=NAMES.get(key, key), formula=field.formula)
             for key, field in self.fields.items()
             if field.formula and field.widget.isVisibleTo(self.form)
         ]
         here = self._row_key()
         for k in range(len(getattr(self, "point_rows", []))):
-            for option, words in (("at", "Position"), ("pt", "Radius")):
-                formula = self.row_formulas.get((here, "%s%d" % (option, k)), "")
-                if formula:
-                    rows.append("Point %d %s = %s" % (k + 1, words, formula))
-        self.formulas.setText("\n".join(rows))
+            formula = self.row_formulas.get((here, "at%d" % k), "")
+            if formula:
+                rows.append(tr("Point {number} Position = {formula}", number=k + 1, formula=formula))
+            formula = self.row_formulas.get((here, "pt%d" % k), "")
+            if formula:
+                rows.append(tr("Point {number} Radius = {formula}", number=k + 1, formula=formula))
+        self.formulas.setText(tjoin("\n", rows))
         self.formulas.setVisible(bool(rows))
 
     def _formula_changed(self, what):
@@ -2912,7 +2916,7 @@ class BlendPanel(Panel):
         text = preview.failure(self.target)
         if text:
             return blend.friendly(text)
-        return "The result is not a valid solid. Try a smaller size."
+        return tr("The result is not a valid solid. Try a smaller size.")
 
     def _optimistic(self):
         """The last preview worked and FreeCAD's own step holds it: change it directly."""
@@ -3115,7 +3119,9 @@ class BlendPanel(Panel):
             if limit is not None and self.error and self._error_for == self._sizes_key():
                 hint = value_limits.hint(limit, "hi", self._unit(what))
                 which = self._size_name(row, what)
-                self._say("⚠ %s\n%s" % (self.error, "%s: %s" % (which, hint) if which else hint))
+                if which:
+                    hint = tfmt("{name}: {hint}", name=which, hint=hint)
+                self._say(tfmt("⚠ {error}\n{hint}", error=self.error, hint=hint))
                 self._ok_state()  # (a greyed OK's tooltip says it too)
             elif (
                 limit is None
@@ -3139,10 +3145,10 @@ class BlendPanel(Panel):
         rtype = self.spec["sets"][row].get("radius_type", "constant")
         if rtype == "variable":
             if what.startswith("pt"):
-                return "Radius point %d" % (int(what[2:]) + 1)
+                return tr("Radius point {number}", number=int(what[2:]) + 1)
             return NAMES.get(what, what)
         if rtype == "asymmetric":
-            return "Distance 2" if what == "distance2" else "Distance 1"
+            return tr("Distance 2") if what == "distance2" else tr("Distance 1")
         return ""
 
     def show_status(self):
@@ -3184,7 +3190,7 @@ class BlendPanel(Panel):
             if failed:
                 self._say("⚠ " + blend.friendly(failed_steps.why(obj)))
             else:
-                self._say("⚠ The result is not a valid solid. Try a smaller size.")
+                self._say(tr("⚠ The result is not a valid solid. Try a smaller size."))
             return
         broken = [
             o.Label
@@ -3192,7 +3198,7 @@ class BlendPanel(Panel):
             if o is not obj and "Invalid" in list(getattr(o, "State", []))
         ]
         if broken:
-            self._say("⚠ Later steps no longer work: %s" % ", ".join(broken))
+            self._say(tr("⚠ Later steps no longer work: {steps}", steps=", ".join(broken)))
             return
         self._say("")
 
@@ -3470,9 +3476,11 @@ class BlendPanel(Panel):
             self._timer.stop()
             if not self._has_picks() or self.info is None:
                 self._say(
-                    "⚠ Select the edges or faces to %s first." % self.title.lower()
-                    if self.info is not None
-                    else "⚠ Make a solid first (Create Sketch, then Extrude)."
+                    tr("⚠ Make a solid first (Create Sketch, then Extrude).")
+                    if self.info is None
+                    else tr("⚠ Select the edges or faces to chamfer first.")
+                    if self.kind == "chamfer"
+                    else tr("⚠ Select the edges or faces to fillet first.")
                 )
                 return self._ok_refused()
             if self.formula_error:  # a box holds text that is no value: fix it first
@@ -3530,7 +3538,7 @@ class BlendPanel(Panel):
             if self._closed and not closing:
                 return False  # (as above)
             self._accepted = False
-            self._say("⚠ %s" % exc)
+            self._say("⚠ " + str(exc))
             return self._ok_refused()
 
     def _show_sizes(self):
@@ -3563,10 +3571,20 @@ class BlendPanel(Panel):
             text = self.message.text().strip()
             if not text:
                 note = getattr(getattr(self, "limits", None), "note", "") or ""
-                text = "⚠ The %s cannot be made with these picks and this size%s" % (
-                    self.title.lower(),
-                    ": " + note if note else ". Try a smaller size or fewer picks.",
-                )
+                if self.kind == "chamfer":
+                    text = (
+                        tr("⚠ The chamfer cannot be made with these picks and this size: {reason}", reason=note)
+                        if note
+                        else tr("⚠ The chamfer cannot be made with these picks and this size. "
+                        "Try a smaller size or fewer picks.")
+                    )
+                else:
+                    text = (
+                        tr("⚠ The fillet cannot be made with these picks and this size: {reason}", reason=note)
+                        if note
+                        else tr("⚠ The fillet cannot be made with these picks and this size. "
+                        "Try a smaller size or fewer picks.")
+                    )
                 self._say(text)
             if not getattr(self, "_finishing", False):
                 commands.tell(text.lstrip("⚠").strip())
@@ -3662,96 +3680,96 @@ class BlendPanel(Panel):
 
 class FilletPanel(BlendPanel):
     kind = "fillet"
-    title = "Fillet"
+    title = tr("Fillet")
     icon = "fillet"
 
     def _type_row(self):
         self.type = _combo(
             [
-                ("Fillet", "fillet", True, "Round the picked edges"),
+                (tr("Fillet"), "fillet", True, tr("Round the picked edges")),
                 (
-                    "Rule Fillet",
+                    tr("Rule Fillet"),
                     "rule",
                     True,
-                    "Round every edge of the picked faces or features (also edges a later "
-                    "change adds)",
+                    tr("Round every edge of the picked faces or features (also edges a later "
+                    "change adds)"),
                 ),
                 (
-                    "Full Round Fillet",
+                    tr("Full Round Fillet"),
                     "full_round",
                     True,
-                    "Replace the top face of a rib or wall by a half round",
+                    tr("Replace the top face of a rib or wall by a half round"),
                 ),
             ]
         )
         _select(self.type, self.mode)
         self.type.currentIndexChanged.connect(self._mode_changed)
-        self.layout.addRow("Type", self.type)
+        self.layout.addRow(tr("Type"), self.type)
 
     def rule_rows(self):
         self.rule = _combo(
             [
-                ("All Edges", "all", True, "Every edge of the faces / features picked"),
+                (tr("All Edges"), "all", True, tr("Every edge of the faces / features picked")),
                 (
-                    "Between Faces/Features",
+                    tr("Between Faces/Features"),
                     "between",
                     True,
-                    "Only the edges where the first faces / features meet the second ones",
+                    tr("Only the edges where the first faces / features meet the second ones"),
                 ),
             ]
         )
         _select(self.rule, self.spec.get("rule", "all"))
         self.rule.currentIndexChanged.connect(self._rule_changed)
-        self.layout.addRow("Rule", self.rule)
+        self.layout.addRow(tr("Rule"), self.rule)
 
     def _fields(self):
         self.radius_type = _combo(
             [
-                ("Constant", "constant", True, "The same radius along the whole edge"),
+                (tr("Constant"), "constant", True, tr("The same radius along the whole edge")),
                 (
-                    "Chord Length",
+                    tr("Chord Length"),
                     "chord",
                     True,
-                    "The width of the round (from where it starts on one face to the other)",
+                    tr("The width of the round (from where it starts on one face to the other)"),
                 ),
-                ("Variable", "variable", True, "Radius points along the edge"),
+                (tr("Variable"), "variable", True, tr("Radius points along the edge")),
                 (
-                    "Asymmetric",
+                    tr("Asymmetric"),
                     "asymmetric",
                     True,
-                    "A distance of its own on each of the edge's two faces (on a box edge "
-                    "the round is a quarter of an ellipse)",
+                    tr("A distance of its own on each of the edge's two faces (on a box edge "
+                    "the round is a quarter of an ellipse)"),
                 ),
             ]
         )
         self.radius_type.currentIndexChanged.connect(self._radius_type_changed)
-        self.layout.addRow("Radius Type", self.radius_type)
-        self.radius, self.radius_label = self._size_field("Radius", "radius")
-        self.chord_field, self.chord_label = self._size_field("Chord Length", "chord")
-        self.start_field, self.start_label = self._size_field("Start Radius", "start")
-        self.end_field, self.end_label = self._size_field("End Radius", "end")
-        self.distance1_field, self.distance1_label = self._size_field("Distance 1", "distance")
-        self.distance2_field, self.distance2_label = self._size_field("Distance 2", "distance2")
+        self.layout.addRow(tr("Radius Type"), self.radius_type)
+        self.radius, self.radius_label = self._size_field(tr("Radius"), "radius")
+        self.chord_field, self.chord_label = self._size_field(tr("Chord Length"), "chord")
+        self.start_field, self.start_label = self._size_field(tr("Start Radius"), "start")
+        self.end_field, self.end_label = self._size_field(tr("End Radius"), "end")
+        self.distance1_field, self.distance1_label = self._size_field(tr("Distance 1"), "distance")
+        self.distance2_field, self.distance2_label = self._size_field(tr("Distance 2"), "distance2")
         self.flip = QtWidgets.QToolButton()
-        self.flip.setText("⇄ Flip")
+        self.flip.setText(tr("⇄ Flip"))
         self.flip.setCheckable(True)
         self.flip.setObjectName("Fission180FilletFlip")
-        self.flip.setToolTip("Swap the faces Distance 1 and Distance 2 are measured on")
+        self.flip.setToolTip(tr("Swap the faces Distance 1 and Distance 2 are measured on"))
         self.flip.toggled.connect(self._flip_toggled)
-        self.flip_label = QtWidgets.QLabel("Flip")
+        self.flip_label = QtWidgets.QLabel(tr("Flip"))
         self.layout.addRow(self.flip_label, self.flip)
         self.points_box = QtWidgets.QWidget()
         self.points_layout = QtWidgets.QVBoxLayout(self.points_box)
         self.points_layout.setContentsMargins(0, 0, 0, 0)
         self.points_layout.setSpacing(2)
-        self.add_point_button = QtWidgets.QPushButton("Add Point")
-        self.add_point_button.setToolTip("A radius point in the middle of the widest gap")
+        self.add_point_button = QtWidgets.QPushButton(tr("Add Point"))
+        self.add_point_button.setToolTip(tr("A radius point in the middle of the widest gap"))
         self.add_point_button.clicked.connect(self._add_point_clicked)
         self.points_layout.addWidget(self.add_point_button)
-        self.layout.addRow("Radius Points", self.points_box)
-        self.rounds = QtWidgets.QCheckBox("Rounds (outside edges)")
+        self.layout.addRow(tr("Radius Points"), self.points_box)
+        self.rounds = QtWidgets.QCheckBox(tr("Rounds (outside edges)"))
         self.rounds.setChecked(bool(self.spec.get("rounds", True)))
-        self.fillets = QtWidgets.QCheckBox("Fillets (inside edges)")
+        self.fillets = QtWidgets.QCheckBox(tr("Fillets (inside edges)"))
         self.fillets.setChecked(bool(self.spec.get("fillets", True)))
         self.rounds.toggled.connect(self._rule_toggled)
         self.fillets.toggled.connect(self._rule_toggled)
@@ -3764,39 +3782,39 @@ class FilletPanel(BlendPanel):
         self.layout.addRow("Rounds/Fillets", both)
         self.round_info = QtWidgets.QLabel("")
         self.round_info.setWordWrap(True)
-        self.layout.addRow("Radius", self.round_info)
-        self.sides_button = QtWidgets.QPushButton("Automatic")
+        self.layout.addRow(tr("Radius"), self.round_info)
+        self.sides_button = QtWidgets.QPushButton(tr("Automatic"))
         self.sides_button.setCheckable(True)
         self.sides_button.setToolTip(
-            "The two faces beside the center face that the round touches: found by themselves; "
-            "click here, then the two faces, to choose other ones"
+            tr("The two faces beside the center face that the round touches: found by themselves; "
+            "click here, then the two faces, to choose other ones")
         )
         self.sides_button.toggled.connect(self._sides_toggled)
-        self.layout.addRow("Side Faces", self.sides_button)
+        self.layout.addRow(tr("Side Faces"), self.sides_button)
         self.continuity = _combo(
             [
-                ("Tangent (G1)", "g1", True, "The round meets the faces smoothly (tangent)"),
+                (tr("Tangent (G1)"), "g1", True, tr("The round meets the faces smoothly (tangent)")),
                 (
-                    "Curvature (G2)",
+                    tr("Curvature (G2)"),
                     "g2",
                     False,
-                    "Not available: OpenCASCADE builds circular (G1) rounds only",
+                    tr("Not available: OpenCASCADE builds circular (G1) rounds only"),
                 ),
             ]
         )
-        self.layout.addRow("Continuity", self.continuity)
+        self.layout.addRow(tr("Continuity"), self.continuity)
         self.corner = _combo(
             [
-                ("Rolling Ball", "rolling_ball", True, "Corners where rounds meet are blended"),
+                (tr("Rolling Ball"), "rolling_ball", True, tr("Corners where rounds meet are blended")),
                 (
-                    "Setback",
+                    tr("Setback"),
                     "setback",
                     False,
-                    "Not available: OpenCASCADE's fillet builder has no setback corners",
+                    tr("Not available: OpenCASCADE's fillet builder has no setback corners"),
                 ),
             ]
         )
-        self.layout.addRow("Corner Type", self.corner)
+        self.layout.addRow(tr("Corner Type"), self.corner)
 
     def _update_visible(self):
         super()._update_visible()
@@ -3822,7 +3840,7 @@ class FilletPanel(BlendPanel):
         self._show_row(self.continuity, mode != "full_round")
         self._show_row(self.corner, mode != "full_round")
         self.add_row_button.setToolTip(
-            "Add another full round" if mode == "full_round" else "Add a selection set"
+            tr("Add another full round") if mode == "full_round" else tr("Add a selection set")
         )
         if hasattr(self, "formulas"):
             self.show_formulas()
@@ -3855,12 +3873,11 @@ class FilletPanel(BlendPanel):
             changes = 0.0 in sizes
             sizes = [s for s in sizes if s]
             self.round_info.setText(
-                "Touches the face and both side faces: the radius changes along the face."
+                tr("Touches the face and both side faces: the radius changes along the face.")
                 if changes
-                else "Touches the face and its side faces: %s"
-                % ", ".join(self._in_units(s) for s in sizes)
+                else tr("Touches the face and its side faces: {radii}", radii=", ".join(self._in_units(s) for s in sizes))
                 if sizes
-                else "Touches the face and its side faces (pick a face)."
+                else tr("Touches the face and its side faces (pick a face).")
             )
 
     # -- Fusion's Type and Rule ------------------------------------------------------------------
@@ -3977,14 +3994,14 @@ class FilletPanel(BlendPanel):
             spin.setRange(0.001, 0.999)
             spin.setSingleStep(0.05)
             spin.setValue(float(position))
-            spin.setToolTip("Where the point is: 0 = start of the edge, 1 = its end")
+            spin.setToolTip(tr("Where the point is: 0 = start of the edge, 1 = its end"))
             spin.valueChanged.connect(lambda value, k=k: self._point_moved(k, value))
             field = ValueField(_PointPanel(self), "pt%d" % k, float(radius), minimum=0.0)
             field.set_formula(self.row_formulas.get((self._row_key(), "pt%d" % k), ""))
             self._ok_follows(field)
             button = QtWidgets.QToolButton()
             button.setText("✕")
-            button.setToolTip("Remove this radius point")
+            button.setToolTip(tr("Remove this radius point"))
             button.clicked.connect(lambda *_a, k=k: self._remove_point(k))
             line.addWidget(spin)
             line.addWidget(field.widget, 1)
@@ -4051,8 +4068,8 @@ class FilletPanel(BlendPanel):
         run = core.point_run(point)
         label.setText("%d:" % (run + 1) if runs > 1 else "")
         label.setToolTip(
-            "On the edges of group %d of this set (its connected edges: position 0 is where "
-            "they start, 1 where they end)" % (run + 1)
+            tr("On the edges of group {group} of this set (its connected edges: position 0 is where "
+            "they start, 1 where they end)", group=run + 1)
         )
         label.setVisible(runs > 1)
 
@@ -4110,7 +4127,7 @@ class FilletPanel(BlendPanel):
 
 class ChamferPanel(BlendPanel):
     kind = "chamfer"
-    title = "Chamfer"
+    title = tr("Chamfer")
     icon = "chamfer"
 
     def _fields(self):
@@ -4119,35 +4136,35 @@ class ChamferPanel(BlendPanel):
             self.options.get("chamfer_type", "equal")
         )
         self.ctype = _combo(types, current)
-        self.layout.addRow("Chamfer Type", self.ctype)
-        self.distance, self.distance_label = self._size_field("Distance", "distance")
-        self.distance2, self.distance2_label = self._size_field("Distance 2", "distance2")
-        self.angle, self.angle_label = self._size_field("Angle", "angle", unit="deg")
+        self.layout.addRow(tr("Chamfer Type"), self.ctype)
+        self.distance, self.distance_label = self._size_field(tr("Distance"), "distance")
+        self.distance2, self.distance2_label = self._size_field(tr("Distance 2"), "distance2")
+        self.angle, self.angle_label = self._size_field(tr("Angle"), "angle", unit="deg")
         self.flip = QtWidgets.QToolButton()
-        self.flip.setText("⇄ Flip")
+        self.flip.setText(tr("⇄ Flip"))
         self.flip.setCheckable(True)
         self.flip.setChecked(bool(self.options.get("flip")))
-        self.flip.setToolTip("Swap the faces the two sizes are measured on")
-        self.flip_label = QtWidgets.QLabel("Flip")
+        self.flip.setToolTip(tr("Swap the faces the two sizes are measured on"))
+        self.flip_label = QtWidgets.QLabel(tr("Flip"))
         self.layout.addRow(self.flip_label, self.flip)
         self.corner = _combo(
             [
-                ("Chamfer", "chamfer", True, "Corners where chamfers meet get a flat face"),
+                (tr("Chamfer"), "chamfer", True, tr("Corners where chamfers meet get a flat face")),
                 (
-                    "Miter",
+                    tr("Miter", about="a corner where two chamfers meet in a sharp edge"),
                     "miter",
                     False,
-                    "Not available: OpenCASCADE's chamfer builder makes flat corners only",
+                    tr("Not available: OpenCASCADE's chamfer builder makes flat corners only"),
                 ),
                 (
-                    "Blend",
+                    tr("Blend"),
                     "blend",
                     False,
-                    "Not available: OpenCASCADE's chamfer builder makes flat corners only",
+                    tr("Not available: OpenCASCADE's chamfer builder makes flat corners only"),
                 ),
             ]
         )
-        self.layout.addRow("Corner Type", self.corner)
+        self.layout.addRow(tr("Corner Type"), self.corner)
         self.ctype.currentIndexChanged.connect(self._type_changed)
         self.flip.toggled.connect(self._flip_toggled)
         self._update_rows()
@@ -4155,7 +4172,7 @@ class ChamferPanel(BlendPanel):
     def _update_rows(self):
         ctype = self.ctype.currentData()
         two, angle = ctype == "two", ctype == "angle"
-        self.distance_label.setText("Distance 1" if two else "Distance")
+        self.distance_label.setText(tr("Distance 1") if two else tr("Distance"))
         for widget in (self.distance2.widget, self.distance2_label):
             widget.setVisible(two)
         for widget in (self.angle.widget, self.angle_label):
@@ -4196,7 +4213,7 @@ class ChamferPanel(BlendPanel):
 # -- commands ------------------------------------------------------------------------------
 class _BlendCommand:
     panel = FilletPanel
-    menu = "Fillet"
+    menu = tr("Fillet")
     tip = ""
 
     def GetResources(self):
@@ -4268,8 +4285,7 @@ def start(panel_class):
         base = solid_base(body)
     if base is None:
         commands.tell(
-            "%s needs a solid to round: make one first (Create Sketch, then Extrude)."
-            % panel_class.title
+            tr("{command} needs a solid to round: make one first (Create Sketch, then Extrude).", command=panel_class.title)
         )
         return None
     info = blend.ShapeInfo(base.Shape)
@@ -4351,17 +4367,17 @@ def _reselect(selection):
 
 class FilletCommand(_BlendCommand):
     panel = FilletPanel
-    menu = "Fillet"
+    menu = tr("Fillet")
     tip = (
-        "Round edges: click edges or faces, drag the arrow or type a radius, "
-        "with a live preview (F)"
+        tr("Round edges: click edges or faces, drag the arrow or type a radius, "
+        "with a live preview (F)")
     )
 
 
 class ChamferCommand(_BlendCommand):
     panel = ChamferPanel
-    menu = "Chamfer"
-    tip = "Bevel edges: equal distance, two distances or distance and angle, " "with a live preview"
+    menu = tr("Chamfer")
+    tip = tr("Bevel edges: equal distance, two distances or distance and angle, " "with a live preview")
 
 
 def edit_fillet(obj):

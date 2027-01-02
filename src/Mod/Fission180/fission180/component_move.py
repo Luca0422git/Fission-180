@@ -27,6 +27,7 @@ import FreeCAD as App
 
 from . import bodies, components, log, move, stood, warn
 from . import components_core as core
+from .i18n import tr
 
 FISSION180_TYPE = "ComponentMove"
 META = "Fission180Move"
@@ -73,7 +74,7 @@ def _component(step):
 def refusal(part):
     """Why `part` cannot be moved ('' when it can)."""
     if not components.is_component(part):
-        return "Pick a component."
+        return tr("Pick a component.")
     try:
         from . import joints
 
@@ -86,9 +87,11 @@ def refusal(part):
 
         linked = design_insert.linked_around(part)
         if linked is not None and linked is not part:
-            return (
-                "%s is part of %s, which is linked to another design: move %s as a whole, or "
-                "open that design to move it there." % (part.Label, linked.Label, linked.Label)
+            return tr(
+                "{part} is part of {linked}, which is linked to another design: move {linked} as a whole, or "
+                "open that design to move it there.",
+                part=part.Label,
+                linked=linked.Label,
             )
     except Exception:
         pass
@@ -101,16 +104,25 @@ def refusal(part):
             # subassembly stands where the original's part stands. A part inside a pasted
             # copy moves on its own (0.1.0-beta.4.5.1: Fusion's subassemblies are flexible)
             original = instances.nested_source(part)
-            return (
-                "%s is part of %s, which a pattern places: move %s in the original (every "
-                "copy follows)."
-                % (part.Label, around.Label, original.Label if original is not None else "it")
+            if original is None:
+                return tr(
+                    "{part} is part of {copy}, which a pattern places: move it in the original (every "
+                    "copy follows).",
+                    part=part.Label,
+                    copy=around.Label,
+                )
+            return tr(
+                "{part} is part of {copy}, which a pattern places: move {original} in the original (every "
+                "copy follows).",
+                part=part.Label,
+                copy=around.Label,
+                original=original.Label,
             )
         pattern = instances.pattern_of(part)
         if pattern is not None:
             return (
-                "%s is a copy placed by %s: edit the pattern to move it, or move the "
-                "original." % (part.Label, pattern.Label)
+                tr("{part} is a copy placed by {pattern}: edit the pattern to move it, or move the "
+                "original.", part=part.Label, pattern=pattern.Label)
             )
     except Exception:
         pass
@@ -176,10 +188,10 @@ class ComponentMoveFeature:
             if name not in obj.PropertiesList:
                 obj.addProperty(kind, name, "Move", doc)
 
-        add("App::PropertyLinkGlobal", "Component", "The component moved")
-        add("App::PropertyPlacement", "Movement", "The movement, in design coordinates")
-        add("App::PropertyPlacement", "Before", "The component's placement before the move")
-        add("App::PropertyString", "MoveId", "Steps made by one Move share this")
+        add("App::PropertyLinkGlobal", "Component", "The component moved")  # no-tr
+        add("App::PropertyPlacement", "Movement", "The movement, in design coordinates")  # no-tr
+        add("App::PropertyPlacement", "Before", "The component's placement before the move")  # no-tr
+        add("App::PropertyString", "MoveId", "Steps made by one Move share this")  # no-tr
         bodies.mark(obj, FISSION180_TYPE)
 
     def onDocumentRestored(self, obj):
@@ -224,7 +236,7 @@ def record(options, befores, existing=None, move_id=None, name="Move"):
     movement = move.transform(options)
     wanted = list(options.get("components") or [])
     if not wanted:
-        raise ComponentMoveError("Select the components to move.")
+        raise ComponentMoveError(tr("Select the components to move."))
     # (a part of a circuit board stands where the electronics design has it: electronics_board3d takes the move over)
     wanted = [part for part in wanted if not getattr(part, "ElecPart", "")]
     existing = [s for s in (existing or []) if bodies.alive(s)]

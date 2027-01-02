@@ -20,6 +20,7 @@ import FreeCAD as App
 from . import electronics, shape_box, warn
 from .ecad import lib_ops, parts, together
 from .ecad.lib_ops import NotPossible
+from .i18n import known_text, tjoin, tr
 
 SCHEME = "design:"
 SHAPE, INFO = "ElecModel_", "ElecModelInfo_"
@@ -76,7 +77,7 @@ def keep_shape(obj, shape, colours, name, origin):
     from .electronics_board3d import _runs
 
     if shape is None or shape.isNull() or not shape.Faces:
-        raise NotPossible("There is no solid or surface in it.")
+        raise NotPossible(tr("There is no solid or surface in it."))
     if len(colours) != len(shape.Faces):
         colours = (colours[:1] or [("#8c8c94", 1.0)]) * len(shape.Faces)
     info = {"name": name, "from": origin, "colours": json.loads(_runs(colours))}
@@ -133,7 +134,7 @@ def read_lent(footprints):
                 try:
                     _LENT[model.path] = read_step(model.path) + held[2:]
                 except NotPossible as exc:
-                    notes.append("%s: no 3D model. %s" % (one.name, exc))
+                    notes.append(tr("{footprint}: no 3D model. {error}", footprint=one.name, error=str(exc)))
     return notes
 
 
@@ -207,16 +208,16 @@ def read_step(path):
     from . import electronics_board3d
 
     if os.path.splitext(path)[1].lower() not in (".step", ".stp"):
-        raise NotPossible("%s is no STEP file." % os.path.basename(path))
+        raise NotPossible(tr("{file} is no STEP file.", file=os.path.basename(path)))
     if not os.path.isfile(path):
-        raise NotPossible("%s is not there." % path)
+        raise NotPossible(tr("{file} is not there.", file=path))
     try:
         shape, colours = electronics_board3d._read_file(path)
     except Exception as exc:
         warn("electronics library, %s: %s" % (path, exc))
-        raise NotPossible("%s could not be read: %s" % (os.path.basename(path), exc)) from None
+        raise NotPossible(tr("{file} could not be read: {error}", file=os.path.basename(path), error=str(exc))) from None
     if not shape.Faces:
-        raise NotPossible("There is no solid in %s." % os.path.basename(path))
+        raise NotPossible(tr("There is no solid in {file}.", file=os.path.basename(path)))
     return shape, colours
 
 
@@ -277,16 +278,16 @@ def model_words(obj, one):
     """What a Model3D is, in words."""
     if one.path.startswith(SCHEME):
         info = info_of(obj, one.path)
-        return "%s (%s, kept in this design)" % (info.get("name", "3D model"), info.get("from", ""))
+        return tr("{name} ({origin}, kept in this design)", name=info.get("name", tr("3D model")), origin=known_text(info.get("from", "")))
     if one.path.startswith("fission:"):
         from .ecad.parts import packages
 
         name = one.path[len("fission:"):].split("?")[0]
         family = packages.FAMILIES.get(name)
-        return "Fission 180's own shape: %s" % (family.title if family else name)
+        return tr("Fission 180's own shape: {name}", name=family.title if family else name)
     from .electronics_board3d import resolve
 
-    return one.path + ("" if resolve(one.path, obj.Document) else " (this file is not on this computer)")
+    return one.path if resolve(one.path, obj.Document) else tr("{file} (this file is not on this computer)", file=one.path)
 
 
 # ------------------------------------------------------------------------------------------------- KiCad's files
@@ -305,7 +306,7 @@ def open_files(path):
         if path.lower().endswith(".kicad_sym") and os.path.isdir(beside):  # (KiCad's own way: symbols here, their footprints there)
             more, report = project.open_library(beside)
             library.footprints += more.footprints
-            notes += list(report.notes) + ["Its footprints were beside it, in %s." % os.path.basename(beside)]
+            notes += list(report.notes) + [tr("Its footprints were beside it, in {folder}.", folder=os.path.basename(beside))]
     except (ValueError, OSError) as exc:
         raise NotPossible(str(exc)) from None
     _lend_models(library, path)
@@ -322,7 +323,7 @@ def _lend_models(library, path):
             file = "" if model.path.startswith(("$", SCHEME, "fission:")) else place.model_file(footprint.library or library.name, model.path)
             if file:
                 model.path = file
-                lend_file(file, "from %s" % os.path.basename(path.rstrip("/\\")))
+                lend_file(file, tr("from {file}", file=os.path.basename(path.rstrip("/\\"))))
 
 
 MOST_READ = 40  # STEP files that an import reads by itself (some tenths of a second each)
@@ -336,7 +337,7 @@ def read_chosen(library, ids=None):
         return read_lent(chosen)
     for path in waiting:  # (they stay files; the board finds them there)
         del _LENT[path]
-    return ["%d 3D models are not kept in the design, because there are so many: they stay files on this computer. Take in fewer footprints to keep theirs." % len(waiting)]
+    return [tr("{count} 3D models are not kept in the design, because there are so many: they stay files on this computer. Take in fewer footprints to keep theirs.", count=len(waiting))]
 
 
 def _open_zip(path):
@@ -354,15 +355,15 @@ def _open_zip(path):
                     if model.path not in shapes:
                         shapes[model.path] = read_step(model.path)
                 except NotPossible as exc:
-                    notes.append("%s: no 3D model. %s" % (footprint.name, exc))
+                    notes.append(tr("{footprint}: no 3D model. {error}", footprint=footprint.name, error=str(exc)))
                     footprint.models.remove(model)
                     continue
                 shape, colours = shapes[model.path]
                 if footprint.id in opened.loose:
                     box = shape_box.exact(shape)
                     model.offset = lib_ops.first_offset((box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax), footprint)
-                    notes.append("%s: the files do not say where its 3D model stands: it is over the middle of the pads, look at it once." % footprint.name)
-                model.path = lend(model.path, shape, colours, os.path.basename(model.path), "from %s" % name)
+                    notes.append(tr("{footprint}: the files do not say where its 3D model stands: it is over the middle of the pads, look at it once.", footprint=footprint.name))
+                model.path = lend(model.path, shape, colours, os.path.basename(model.path), tr("from {file}", file=name))
     return opened.library, notes
 
 
@@ -421,7 +422,7 @@ def write_library(library, folder, nickname, doc=None, stands=None):
                 os.makedirs(os.path.join(folder, shapes), exist_ok=True)
                 words = _write_model(one, model, os.path.join(folder, shapes, file), doc)
                 if words:
-                    notes.append("%s: its 3D model was left out (%s)." % (one.name, words))
+                    notes.append(tr("{footprint}: its 3D model was left out ({reason}).", footprint=one.name, reason=words))
                     model.hidden = True
                     continue
                 written = True
@@ -431,7 +432,10 @@ def write_library(library, folder, nickname, doc=None, stands=None):
             notes += said
             put(os.path.join(prints, name + ".kicad_mod"), text)
         if written:
-            notes.append("The 3D models are STEP files in %s%s; the footprints name them with their full path." % (shapes, "" if App.GuiUp else " (without colours)"))
+            if App.GuiUp:
+                notes.append(tr("The 3D models are STEP files in {folder}; the footprints name them with their full path.", folder=shapes))
+            else:
+                notes.append(tr("The 3D models are STEP files in {folder} (without colours); the footprints name them with their full path.", folder=shapes))
     return files, notes
 
 
@@ -451,7 +455,7 @@ def _write_model(footprint, model, place, doc):
     alone.models = [lonely]
     shape, colours, words = package_shape(alone, {model.path: resolve(model.path, doc)})
     if words or shape is None:
-        return "; ".join(words) or "empty"
+        return tjoin("; ", words) or tr("empty", about="a 3D model without a shape")
     _write_step(shape, colours, place)
     return ""
 

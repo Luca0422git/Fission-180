@@ -59,13 +59,13 @@ class Picture:
             normal = core.unit(_tuple(normal))
             denom = core.dot(normal, self.pull)
             if abs(denom) < 1e-9:
-                raise ValueError("the hinge plane runs along the pull direction")
+                raise ValueError("the hinge plane runs along the pull direction")  # no-tr
             self._plane = (_tuple(origin), normal, denom)
         elif spec.get("curves") is not None:
             self._curves = spec["curves"]
             self._vertex = Part.Vertex
         else:
-            raise ValueError("no hinge")
+            raise ValueError("no hinge")  # no-tr
         faces = []
         for name in names:
             faces.append(shape.getElement(name))
@@ -479,7 +479,7 @@ class Picture:
             return None
         faces, lines = self._moved(angle, angle2)
         if len(lines) and self._outline.turned(lines):
-            return "an edge turns back on itself"
+            return "an edge turns back on itself"  # no-tr
         for anchors, normal, others in self._walls or ():
             a, b, c = faces[anchors]
             n = _np.cross(b - a, c - a)
@@ -488,7 +488,7 @@ class Picture:
                 continue
             n = n / size if float(n @ normal) > 0.0 else -n / size
             if (((faces[others] - a) @ n) > self.tol * 10.0).any():
-                return "two walls pass through each other"
+                return "two walls pass through each other"  # no-tr
         if self.box is not None:
             # (a flat wall's points that move into the part: the material taken away lies
             # in the part; past the face across, they come out on the other side)
@@ -497,7 +497,7 @@ class Picture:
                     continue
                 into = ((faces[a0:a1] - self._arrays[0]["p"][a0:a1]) @ _np.array(normal)) < 0.0
                 if into.any() and live_stop.outside_box(faces[a0:a1][into], self.box, self.margin):
-                    return "a wall leaves the part"
+                    return "a wall leaves the part"  # no-tr
         return None
 
     def points_at(self, angle, angle2=None):

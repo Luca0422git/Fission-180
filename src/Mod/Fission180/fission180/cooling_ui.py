@@ -8,11 +8,12 @@ The rules are cooling_core.py's, the document side cooling.py's, the pictures co
 
 import FreeCADGui as Gui
 
-from . import bodies, commands, cooling, log, warn
+from . import bodies, commands, cooling, log, mirror, warn
 from . import cooling_core as core
 from . import simulation_core, simulation_panels
 from .compat import QtCore, QtGui, QtWidgets
 from .simulation_panels import HINT_STYLE, _number_field, _toggle, _value
+from .i18n import tjoin, tr, trn
 
 OPEN = {"window": None}  # the Cooling Results window
 
@@ -47,19 +48,19 @@ class CoolingPanel(simulation_panels.ItemPanel):
         if kind == "fan":
             box = QtWidgets.QComboBox()
             box.setObjectName("Fission180Sim_given")
-            box.addItem("Always this much air", "flow")
-            box.addItem("From the data sheet", "curve")
+            box.addItem(tr("Always this much air"), "flow")
+            box.addItem(tr("From the data sheet"), "curve")
             box.setCurrentIndex(max(0, box.findData(opts["given"])))
-            box.setToolTip("A data sheet names the free airflow and the highest static pressure")
+            box.setToolTip(tr("A data sheet names the free airflow and the highest static pressure"))
             box.currentIndexChanged.connect(lambda _i: self._show_rows())
-            form.addRow("Airflow is", box)
+            form.addRow(tr("Airflow is"), box)
             self.fields["given"] = box
         for key, label, family, tip in core.VALUES[kind]:
             if key == "limit" and kind == "part_heat":
-                tick = QtWidgets.QCheckBox("Has a highest temperature")
+                tick = QtWidgets.QCheckBox(tr("Has a highest temperature"))
                 tick.setObjectName("Fission180Sim_limited")
                 tick.setChecked(bool(opts["limited"]))
-                tick.setToolTip("The results then say whether the part stays cool enough")
+                tick.setToolTip(tr("The results then say whether the part stays cool enough"))
                 tick.toggled.connect(lambda _on: self._show_rows())
                 form.addRow(tick)
                 self.fields["limited"] = tick
@@ -67,7 +68,7 @@ class CoolingPanel(simulation_panels.ItemPanel):
             field.editingFinished.connect(self._value_typed)
             self._row(form, key, label, field, 110)
         if kind == "fan":
-            flip = _toggle("flip", "Flip Direction", opts["flip"], "Blow the other way")
+            flip = _toggle("flip", tr("Flip Direction"), opts["flip"], tr("Blow the other way"))
             flip.toggled.connect(lambda _on: self.schedule())
             form.addRow(flip)
             self.fields["flip"] = flip
@@ -155,23 +156,27 @@ class CoolingPanel(simulation_panels.ItemPanel):
             except simulation_core.SimulationError as exc:
                 return str(exc)
             area = core.area_words(sum(o.area for o in found), self.units)
-            many = "" if len(found) == 1 else "%d openings, " % len(found)
+            if len(found) > 1:
+                area = trn("{n} opening, {area}", "{n} openings, {area}", len(found), area=area)
             holes = [o for o in found if getattr(o, "holes", 0.0)]
             if self.kind == "vent" and holes and opts["free"] is None:
-                wide = "" if opts["hole"] else ", for the air like round holes of %s" % core.width_words(min(o.hole for o in holes), self.units)
-                return "%s%s around the holes, %s of them holes%s." % (
-                    many, area, core.area_words(sum(o.holes for o in holes), self.units), wide)
+                open_area = core.area_words(sum(o.holes for o in holes), self.units)
+                if opts["hole"]:
+                    return tr("{area} around the holes, {open_area} of them holes.", area=area, open_area=open_area)
+                return tr("{area} around the holes, {open_area} of them holes, for the air like round holes of {width}.",
+                          area=area, open_area=open_area, width=core.width_words(min(o.hole for o in holes), self.units))
             if self.kind == "vent":
-                return "%s%s, of which %s %% is open." % (many, area, simulation_core.fmt(opts["free"], 3))
-            way = "outwards" if opts["flip"] else "inwards"
-            return "%s%s. It blows %s, as the arrow shows." % (many, area, way)
+                return tr("{area}, of which {share} % is open.", area=area, share=simulation_core.fmt(opts["free"], 3))
+            if opts["flip"]:
+                return tr("{area}. It blows outwards, as the arrow shows.", area=area)
+            return tr("{area}. It blows inwards, as the arrow shows.", area=area)
         if self.kind == "circuit_board":
             shape = bodies.global_shape(self.picks[0][0], copy=False)
             thin = min(cooling.sizes_of(shape))
             along, through = core.board_conductivity(opts, thin)
-            return "Carries %s W/(m K) along the board, %s through it." % (
-                simulation_core.fmt(along, 3),
-                simulation_core.fmt(through, 2),
+            return tr("Carries {along} W/(m K) along the board, {through} through it.", 
+                along=simulation_core.fmt(along, 3),
+                through=simulation_core.fmt(through, 2),
             )
         return ""
 
@@ -203,8 +208,8 @@ WAYS = (
     ("+X", [1.0, 0.0, 0.0]),
 )
 AIR_NOTE = (
-    "The inside of the case is found from the design: no air has to be drawn. Air comes and goes through the holes, "
-    "vents and fans. The room around the case is still air at the room temperature."
+    tr("The inside of the case is found from the design: no air has to be drawn. Air comes and goes through the holes, "
+    "vents and fans. The room around the case is still air at the room temperature.")
 )
 
 
@@ -217,21 +222,21 @@ def _dialogs():
 class AirPanel(_dialogs()._SimPanel):
     """Airflow Settings: the room, natural airflow, radiation and how fine the grid is."""
 
-    title = "Airflow Settings"
+    title = tr("Airflow Settings")
     icon = "sim_airflow"
     last = None
 
     def __init__(self, doc, study):
-        super().__init__(doc, "Airflow Settings")
+        super().__init__(doc, tr("Airflow Settings"))
         AirPanel.last = self
         self.study = study
         now = cooling.settings(study)
         units = cooling.units(doc)
         self.form.setObjectName("Fission180SimAirflow")
         self.fields = {}
-        self._number("room", "Room Temperature", now["room"], "temperature", units, "The air around the case")
-        self.natural = self._tick("natural", "Natural airflow (warm air rises)", now["natural"],
-                                  "Off: only fans move the air (gravity left out)")
+        self._number("room", tr("Room Temperature"), now["room"], "temperature", units, tr("The air around the case"))
+        self.natural = self._tick("natural", tr("Natural airflow (warm air rises)"), now["natural"],
+                                  tr("Off: only fans move the air (gravity left out)"))
         self.down = QtWidgets.QComboBox()
         self.down.setObjectName("Fission180Sim_air_down")
         for name, way in WAYS:
@@ -244,15 +249,15 @@ class AirPanel(_dialogs()._SimPanel):
             self.other = list(now["down"])
             self.down.addItem("(%s)" % ", ".join("%.3g" % c for c in self.other), "other")
             self.down.setCurrentIndex(len(WAYS))
-        self.down.setToolTip("How the case really stands: warm air rises the other way")
-        self.layout.addRow("Down is", self.down)
-        self.stands = self._choice("stands", "The Case Stands", core.STANDS, now["stands"],
-                                   "On a table no air reaches its underside")
-        self.radiation = self._tick("radiation", "Heat radiation", now["radiation"],
-                                    "Surfaces glow heat away too: without a fan often half of it")
-        self._number("altitude", "Above the Sea", now["altitude"], "altitude", units, "Thin mountain air cools less")
-        self.grid = self._choice("grid", "Grid", [(k, w) for k, w, _n in core.GRIDS], now["grid"],
-                                 "Finer: narrow gaps are seen better, and the solve takes longer")
+        self.down.setToolTip(tr("How the case really stands: warm air rises the other way"))
+        self.layout.addRow(tr("Down is"), self.down)
+        self.stands = self._choice("stands", tr("The Case Stands"), core.STANDS, now["stands"],
+                                   tr("On a table no air reaches its underside"))
+        self.radiation = self._tick("radiation", tr("Heat radiation"), now["radiation"],
+                                    tr("Surfaces glow heat away too: without a fan often half of it"))
+        self._number("altitude", tr("Above the Sea"), now["altitude"], "altitude", units, tr("Thin mountain air cools less"))
+        self.grid = self._choice("grid", tr("Grid", about="the cells a calculation works with"), [(k, w) for k, w, _n in core.GRIDS], now["grid"],
+                                 tr("Finer: narrow gaps are seen better, and the solve takes longer"))
         self.cells = _hint()
         self.layout.addRow(self.cells)
         self.layout.addRow(_hint(AIR_NOTE))
@@ -291,7 +296,11 @@ class AirPanel(_dialogs()._SimPanel):
 
     def _changed(self):
         try:
-            self.cells.setText("About {:,} cells.".format(core.cells_of(self.grid.currentData())).replace(",", " "))
+            self.cells.setText(trn(
+                "About {n} cell.",
+                "About {n} cells.",
+                core.cells_of(self.grid.currentData()), n="{:,}".format(core.cells_of(self.grid.currentData())).replace(",", " "),
+            ))
             from . import cooling_view
 
             natural = self.natural.isChecked()
@@ -313,7 +322,7 @@ class AirPanel(_dialogs()._SimPanel):
 
     def apply(self):
         if not bodies.alive(self.study):
-            return "The study is gone (undone or deleted)."
+            return tr("The study is gone (undone or deleted).")
         cooling.set_settings(self.study, self.values())
         log("airflow settings of %s changed" % self.study.Label)
         return None
@@ -358,6 +367,7 @@ class AirBar(QtWidgets.QWidget):
 
     def __init__(self):
         super().__init__()
+        mirror.keep(self)  # (numbers run from left to right in every language)
         self.setObjectName("Fission180SimAirBar")
         self.setFixedHeight(34)
         self.ends = ("", "")
@@ -406,7 +416,7 @@ class CoolingWindow(QtWidgets.QDialog):
         super().__init__(_main())
         self.session = session
         self.setObjectName("Fission180SimCoolingResults")
-        self.setWindowTitle("Cooling Results")
+        self.setWindowTitle(tr("Cooling Results"))
         self.setModal(False)
         self.setStyleSheet(PANEL_STYLE)
         self.setMinimumWidth(470)
@@ -423,14 +433,14 @@ class CoolingWindow(QtWidgets.QDialog):
         box.addWidget(self.parts, 1)
         self.moving = self._table("Fission180SimCoolingOpenings")
         box.addWidget(self.moving)
-        self.air_box = QtWidgets.QGroupBox("The air")
+        self.air_box = QtWidgets.QGroupBox(tr("The air"))
         box.addWidget(self.air_box)
         air = QtWidgets.QFormLayout(self.air_box)
         self.what = QtWidgets.QComboBox()
         self.what.setObjectName("Fission180SimAirWhat")
-        for key, name in (("nothing", "Not shown"), ("speed", "Air Speed"), ("temperature", "Air Temperature")):
+        for key, name in (("nothing", tr("Not shown")), ("speed", tr("Air Speed")), ("temperature", tr("Air Temperature"))):
             self.what.addItem(name, key)
-        air.addRow("On a Cut", self.what)
+        air.addRow(tr("On a Cut"), self.what)
         self.axis = QtWidgets.QComboBox()
         self.axis.setObjectName("Fission180SimAirAxis")
         self.at = QtWidgets.QSlider(QtCore.Qt.Horizontal)
@@ -445,10 +455,10 @@ class CoolingWindow(QtWidgets.QDialog):
         holder = QtWidgets.QWidget()
         holder.setLayout(row)
         row.setContentsMargins(0, 0, 0, 0)
-        air.addRow("Cut Across", holder)
-        self.arrows = QtWidgets.QCheckBox("Arrows on the cut")
+        air.addRow(tr("Cut Across"), holder)
+        self.arrows = QtWidgets.QCheckBox(tr("Arrows on the cut"))
         self.arrows.setObjectName("Fission180SimAirArrows")
-        self.lines = QtWidgets.QCheckBox("Airflow lines")
+        self.lines = QtWidgets.QCheckBox(tr("Airflow lines"))
         self.lines.setObjectName("Fission180SimAirLines")
         ticks = QtWidgets.QHBoxLayout()
         ticks.addWidget(self.arrows)
@@ -521,10 +531,10 @@ class CoolingWindow(QtWidgets.QDialog):
             self.headline.setStyleSheet(
                 "font-size: 14px; font-weight: bold; color: %s;" % LOOK.get(core.state_of(done), LOOK["none"])
             )
-            self.words.setText(" ".join(core.middle_words(done, units)))
+            self.words.setText(tjoin(" ", core.middle_words(done, units)))
             self._fill(self.parts, core.PART_HEADERS, [(LOOK[state], cells) for state, cells in rows["parts"]])
             self._fill(self.moving, core.OPENING_HEADERS, [(None, cells) for cells in rows["openings"]], 5)
-            self.sure.setText(" ".join(core.sure_words(done, units)))
+            self.sure.setText(tjoin(" ", core.sure_words(done, units)))
             self._fill_air(units)
         finally:
             self._filling = False
@@ -536,10 +546,10 @@ class CoolingWindow(QtWidgets.QDialog):
         self.layer = cooling_view.layer(self.session)
         self.air_box.setEnabled(self.layer is not None)
         if self.layer is None:
-            self.air_box.setTitle("The air: solve again to see it (it was not kept in the design file)")
+            self.air_box.setTitle(tr("The air: solve again to see it (it was not kept in the design file)"))
             return
         names = "XYZ" if [list(r) for r in self.layer.air.turn] == [list(r) for r in cooling.IDENTITY] else (
-            "its X side", "its Y side", "its Z side")
+            tr("its X side"), tr("its Y side"), tr("its Z side"))
         self.axis.clear()
         for n, name in enumerate(names):
             self.axis.addItem(str(name), n)
@@ -562,7 +572,7 @@ class CoolingWindow(QtWidgets.QDialog):
         self.at.blockSignals(False)
         self.where.setText(score.format_quantity(at, "length", 3, units.get("length")))
         what = layer.what if layer.what != "nothing" else "speed"
-        family = "temperature" if what == "temperature" else "air speed"
+        family = "temperature" if what == "temperature" else "air speed"  # no-tr
         self.bar.show_ends(*[score.format_quantity(v, family, 3, units.get(family)) for v in layer.scale(what)])
         if self.bar.isHidden() == layer.shows():  # (its line needs room: the window grows by it)
             self.bar.setVisible(layer.shows())
@@ -634,7 +644,8 @@ def _beside(window, session):
     """At the right edge of the 3D view: the model and the legend stay in sight."""
     try:
         gl = session.gl
-        corner = gl.mapToGlobal(QtCore.QPoint(gl.width() - window.width() - 16, 16))
+        x = mirror.across(gl.width(), gl.width() - window.width() - 16, window.width())
+        corner = gl.mapToGlobal(QtCore.QPoint(x, 16))
         window.move(corner)
     except Exception as exc:
         log("Cooling Results: %s" % exc)

@@ -32,7 +32,9 @@ from . import data_panel_core as dp
 from . import versions as core
 from . import versions_ui as vui
 from .compat import QtCore, QtGui, QtWidgets
-from . import layout_items
+from . import layout_items, mirror
+from .i18n import shown as on_screen
+from .i18n import tfmt, tjoin, tr
 
 THUMB = 96  # a card's picture (px)
 SMALL = 32  # a row's picture in the list view
@@ -112,18 +114,18 @@ class _CardDelegate(QtWidgets.QStyledItemDelegate):
                 painter.drawRoundedRect(QtCore.QRectF(rect).adjusted(1.5, 1.5, -1.5, -1.5), 4, 4)
             if self._as_list():
                 pic = QtCore.QRect(rect.left() + 6, rect.top() + 6, SMALL, SMALL)
-                icon.paint(painter, pic, QtCore.Qt.AlignCenter)
+                icon.paint(painter, mirror.rect(None, pic, rect), QtCore.Qt.AlignCenter)
                 left = pic.right() + 10
                 right = rect.right() - 8
                 if badge:
-                    right = self._badge(painter, badge, right, rect.top() + 6, from_right=True) - 6
+                    right = self._badge(painter, badge, right, rect, 6) - 6
                 font = QtGui.QFont(opt.font)
                 painter.setFont(font)
                 painter.setPen(text)
                 metrics = QtGui.QFontMetrics(font)
                 line = QtCore.QRect(left, rect.top() + 5, right - left, metrics.height())
                 painter.drawText(
-                    line,
+                    mirror.rect(None, line, rect),
                     QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter,
                     metrics.elidedText(name, QtCore.Qt.ElideRight, line.width()),
                 )
@@ -136,7 +138,7 @@ class _CardDelegate(QtWidgets.QStyledItemDelegate):
                     m2 = QtGui.QFontMetrics(small)
                     line2 = QtCore.QRect(left, line.bottom() + 2, right - left, m2.height())
                     painter.drawText(
-                        line2,
+                        mirror.rect(None, line2, rect),
                         QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter,
                         m2.elidedText(sub, QtCore.Qt.ElideRight, line2.width()),
                     )
@@ -146,7 +148,7 @@ class _CardDelegate(QtWidgets.QStyledItemDelegate):
             )
             icon.paint(painter, pic, QtCore.Qt.AlignCenter)
             if badge:
-                self._badge(painter, badge, pic.right() - 2, pic.top() + 2, from_right=True)
+                self._badge(painter, badge, pic.right() - 2, rect, 8)
             font = QtGui.QFont(opt.font)
             painter.setFont(font)
             painter.setPen(text)
@@ -176,16 +178,17 @@ class _CardDelegate(QtWidgets.QStyledItemDelegate):
             painter.restore()
 
     @staticmethod
-    def _badge(painter, text, x, y, from_right=False):
-        """The version badge (V3): white on the accent colour. Returns its left edge."""
+    def _badge(painter, text, right, card, down):
+        """The version badge (V3): white on the accent colour, its right edge at `right` in the card.
+        Returns its left edge."""
         font = QtGui.QFont(painter.font())
         font.setBold(True)
         font.setPointSizeF(max(6.5, font.pointSizeF() * 0.8))
         metrics = QtGui.QFontMetrics(font)
         width = metrics.horizontalAdvance(text) + 8
         height = metrics.height() + 2
-        left = x - width if from_right else x
-        box = QtCore.QRectF(left, y, width, height)
+        left = right - width
+        box = mirror.rect(None, QtCore.QRectF(left, card.top() + down, width, height), card)
         painter.setPen(QtCore.Qt.NoPen)
         painter.setBrush(_color("ACCENT", "#3fa9f5"))
         painter.drawRoundedRect(box, 3, 3)
@@ -408,7 +411,8 @@ class NameField(QtWidgets.QLineEdit):
         height = self.fontMetrics().height() + 6
         if self.panel.as_list:
             left = rect.left() + 6 + SMALL + 6
-            self.setGeometry(left, rect.top() + 3, max(80, rect.right() - 8 - left), height)
+            field = QtCore.QRect(left, rect.top() + 3, max(80, rect.right() - 8 - left), height)
+            self.setGeometry(mirror.rect(None, field, rect))
         else:
             self.setGeometry(rect.left() + 1, rect.top() + 6 + THUMB + 2, rect.width() - 2, height)
         return True
@@ -712,7 +716,7 @@ def drop_designs(kind, doc_name, component_name, paths):
         return made
     except Exception as exc:
         warn("data panel drop: %s" % exc)
-        commands.tell("The design could not be inserted: %s" % exc)
+        commands.tell(tr("The design could not be inserted: {error}", error=str(exc)))
         return []
 
 
@@ -752,7 +756,7 @@ class DetailsPane(QtWidgets.QFrame):
         self.close_button = QtWidgets.QToolButton()
         self.close_button.setObjectName("Fission180DataPanelDetailsClose")
         self.close_button.setIcon(ui_icon("panel_close"))
-        self.close_button.setToolTip("Close the details")
+        self.close_button.setToolTip(tr("Close the details"))
         self.close_button.setAutoRaise(True)
         self.close_button.clicked.connect(self._close)
         head.addWidget(self.close_button, 0, QtCore.Qt.AlignTop)
@@ -763,23 +767,23 @@ class DetailsPane(QtWidgets.QFrame):
         self.restyle()
         right.addWidget(self.info)
         buttons = QtWidgets.QHBoxLayout()
-        self.open_button = QtWidgets.QPushButton("Open")
+        self.open_button = QtWidgets.QPushButton(tr("Open"))
         self.open_button.setObjectName("Fission180DataPanelDetailsOpen")
         self.open_button.clicked.connect(lambda *_: self._open())
         buttons.addWidget(self.open_button)
-        self.insert_button = QtWidgets.QPushButton("Insert")
+        self.insert_button = QtWidgets.QPushButton(tr("Insert"))
         self.insert_button.setObjectName("Fission180DataPanelDetailsInsert")
         self.insert_button.setToolTip(
-            "Insert into the open design (or drag the card into its 3D view: a copy goes in)"
+            tr("Insert into the open design (or drag the card into its 3D view: a copy goes in)")
         )
         self.insert_menu = QtWidgets.QMenu(self.insert_button)
         self.insert_menu.setObjectName("Fission180DataPanelInsertMenu")
         self.insert_button.setMenu(self.insert_menu)
         buttons.addWidget(self.insert_button)
         buttons.addStretch(1)
-        self.delete_button = QtWidgets.QPushButton(ui_icon("delete"), "Delete")
+        self.delete_button = QtWidgets.QPushButton(ui_icon("delete"), tr("Delete"))
         self.delete_button.setObjectName("Fission180DataPanelDetailsDelete")
-        self.delete_button.setToolTip("Move it to the trash folder (after a question)")
+        self.delete_button.setToolTip(tr("Move it to the trash folder (after a question)"))
         self.delete_button.clicked.connect(lambda *_: self._delete())
         buttons.addWidget(self.delete_button)
         layout_items.add_layout(right, buttons)
@@ -793,9 +797,9 @@ class DetailsPane(QtWidgets.QFrame):
         self.versions.customContextMenuRequested.connect(self._version_menu)
         self.uses = self._list("Fission180DataPanelUses", self._open_other)
         self.used_in = self._list("Fission180DataPanelUsedIn", self._open_other)
-        self.tabs.addTab(self.versions, "Versions")
-        self.tabs.addTab(self.uses, "Uses")
-        self.tabs.addTab(self.used_in, "Used In")
+        self.tabs.addTab(self.versions, tr("Versions"))
+        self.tabs.addTab(self.uses, tr("Uses"))
+        self.tabs.addTab(self.used_in, tr("Used In"))
         self.tabs.currentChanged.connect(lambda *_: self._tab_shown())
         for widget in (self.versions, self.uses, self.used_in):
             widget.setMinimumHeight(54)
@@ -838,7 +842,7 @@ class DetailsPane(QtWidgets.QFrame):
         where = "" if where in (".", "") else where.replace(os.sep, " / ")
         parts = [dp.badge(count)] if count else []
         parts.append(dp.subtitle(design, where=where if self.panel.searching() else None))
-        self.info.setText(" · ".join(p for p in parts if p))
+        self.info.setText(tjoin(" · ", [p for p in parts if p]))
         self.info.setToolTip(dp.tooltip(design, count))
         self._fill_insert(cad)
         self.tabs.setVisible(not cad)
@@ -854,14 +858,14 @@ class DetailsPane(QtWidgets.QFrame):
         path = self.path
         if cad:
             self.insert_menu.addAction(
-                "Insert into Current Design", lambda: vui._insert_cad(path)
+                tr("Insert into Current Design"), lambda: vui._insert_cad(path)
             ).setEnabled(has_doc)
             return
         self.insert_menu.addAction(
-            "Insert a Copy into Current Design", lambda: vui.insert_copy(path)
+            tr("Insert a Copy into Current Design"), lambda: vui.insert_copy(path)
         ).setEnabled(has_doc)
         self.insert_menu.addAction(
-            "Insert into Current Design (linked)", lambda: vui.insert_design(path)
+            tr("Insert into Current Design (linked)"), lambda: vui.insert_design(path)
         ).setEnabled(has_doc)
 
     def _fill_versions(self):
@@ -880,7 +884,7 @@ class DetailsPane(QtWidgets.QFrame):
                 item.setFont(font)
             self.versions.addItem(item)
         if not listed:
-            self.versions.addItem(QtWidgets.QListWidgetItem("No versions saved yet"))
+            self.versions.addItem(QtWidgets.QListWidgetItem(tr("No versions saved yet")))
 
     def _fill_uses(self):
         self.uses.clear()
@@ -889,13 +893,13 @@ class DetailsPane(QtWidgets.QFrame):
         except Exception:
             found = []
         for name, target, there in found:
-            item = QtWidgets.QListWidgetItem(name + ("" if there else "  (not found)"))
+            item = QtWidgets.QListWidgetItem(name + ("" if there else "  " + tr("(not found)")))
             item.setData(ROLE, target)
             item.setToolTip(target)
             self.uses.addItem(item)
         if not found:
-            self.uses.addItem(QtWidgets.QListWidgetItem("It inserts no other design"))
-        self.tabs.setTabText(1, "Uses (%d)" % len(found) if found else "Uses")
+            self.uses.addItem(QtWidgets.QListWidgetItem(tr("It inserts no other design")))
+        self.tabs.setTabText(1, tr("Uses ({count})", count=len(found)) if found else tr("Uses"))
 
     def _tab_shown(self):
         """Used In reads every design of the place: only when its tab is shown."""
@@ -916,7 +920,7 @@ class DetailsPane(QtWidgets.QFrame):
             item.setToolTip(target)
             self.used_in.addItem(item)
         if not found:
-            self.used_in.addItem(QtWidgets.QListWidgetItem("No design of this place inserts it"))
+            self.used_in.addItem(QtWidgets.QListWidgetItem(tr("No design of this place inserts it")))
 
     # -- actions
     def restyle(self):
@@ -966,10 +970,10 @@ class DetailsPane(QtWidgets.QFrame):
                 return
             path = self.path
             menu = QtWidgets.QMenu(self)
-            menu.addAction("Open", lambda: self._open_version(item))
-            menu.addAction("Promote", lambda: vui.promote(path, info))
+            menu.addAction(tr("Open"), lambda: self._open_version(item))
+            menu.addAction(tr("Promote"), lambda: vui.promote(path, info))
             menu.addSeparator()
-            menu.addAction("Version History", lambda: vui.show_history(path))
+            menu.addAction(tr("Version History"), lambda: vui.show_history(path))
             menu.exec_(self.versions.viewport().mapToGlobal(pos))
         except Exception as exc:
             warn("data panel version menu: %s" % exc)
@@ -1016,12 +1020,12 @@ class DataPanel(QtWidgets.QWidget):
         # FISSION180 places (M2): This computer, the clouds and NAS connected
         self.places = QtWidgets.QComboBox()
         self.places.setObjectName("Fission180DataPanelPlace")
-        self.places.setToolTip("Which place to show: this computer, a cloud or a NAS")
+        self.places.setToolTip(tr("Which place to show: this computer, a cloud or a NAS"))
         self.places.activated.connect(self._place_chosen)
         outer.addWidget(self.places)
         bar = QtWidgets.QHBoxLayout()
         bar.setSpacing(2)
-        self.up = self._tool("Up", "Up one folder (Backspace)", self.go_up, "Fission180DataPanelUp")
+        self.up = self._tool(tr("Up"), tr("Up one folder (Backspace)"), self.go_up, "Fission180DataPanelUp")
         bar.addWidget(self.up)
         self.crumbs = QtWidgets.QLabel("")
         self.crumbs.setTextFormat(QtCore.Qt.RichText)
@@ -1032,11 +1036,11 @@ class DataPanel(QtWidgets.QWidget):
         self.crumbs.setMinimumWidth(40)
         self._crumbs = []
         bar.addWidget(self.crumbs, 1)
-        self.reload = self._tool("Refresh", "Refresh", self.refresh, "Fission180DataPanelRefresh")
+        self.reload = self._tool(tr("Refresh"), tr("Refresh"), self.refresh, "Fission180DataPanelRefresh")
         bar.addWidget(self.reload)
         self.choose = self._tool(
             "...",
-            "Choose the project folder (your NAS folder)",
+            tr("Choose the project folder (your NAS folder)"),
             self.choose_project_folder,
             "Fission180DataPanelFolder",
         )
@@ -1044,18 +1048,18 @@ class DataPanel(QtWidgets.QWidget):
         layout_items.add_layout(outer, bar)
         actions = QtWidgets.QHBoxLayout()
         actions.setSpacing(4)
-        self.upload = QtWidgets.QPushButton("Upload")
+        self.upload = QtWidgets.QPushButton(tr("Upload"))
         self.upload.setObjectName("Fission180DataPanelUpload")
         self.upload.setToolTip(
-            "Copy a design or a STEP / IGES file into this folder (or drop files on the panel)"
+            tr("Copy a design or a STEP / IGES file into this folder (or drop files on the panel)")
         )
         self.upload.clicked.connect(lambda *_: self.upload_file())
         self._style_upload()
         actions.addWidget(self.upload)
         # Fusion's New Project: a project is a folder directly in the project folder (wave 7)
         self.new_project = self._tool(
-            "New Project",
-            "New Project: a new project (a folder at the top of this place); type its name",
+            tr("New Project"),
+            tr("New Project: a new project (a folder at the top of this place); type its name"),
             lambda *_: self.make_project(),
             "Fission180DataPanelNewProject",
         )
@@ -1063,8 +1067,8 @@ class DataPanel(QtWidgets.QWidget):
         self.new_project.setToolButtonStyle(QtCore.Qt.ToolButtonTextBesideIcon)
         actions.addWidget(self.new_project)
         self.new_folder = self._tool(
-            "New Folder",
-            "New Folder in the folder shown; type its name",
+            tr("New Folder"),
+            tr("New Folder in the folder shown; type its name"),
             lambda *_: self.make_folder(),
             "Fission180DataPanelNewFolder",
         )
@@ -1077,15 +1081,15 @@ class DataPanel(QtWidgets.QWidget):
         find.setSpacing(4)
         self.search = QtWidgets.QLineEdit()
         self.search.setObjectName("Fission180DataPanelSearch")
-        self.search.setPlaceholderText("Search this place")
+        self.search.setPlaceholderText(tr("Search this place"))
         self.search.setClearButtonEnabled(True)
-        self.search.setToolTip("Find designs and folders by name, in every folder of this place")
+        self.search.setToolTip(tr("Find designs and folders by name, in every folder of this place"))
         self.search.textChanged.connect(lambda *_: self._search_soon.start())
         self.search.installEventFilter(self)
         find.addWidget(self.search, 1)
         self.sort_box = QtWidgets.QComboBox()
         self.sort_box.setObjectName("Fission180DataPanelSort")
-        self.sort_box.setToolTip("Sort the designs (folders stay first)")
+        self.sort_box.setToolTip(tr("Sort the designs (folders stay first)"))
         for key, label in dp.SORTS:
             self.sort_box.addItem(label, key)
         self.sort_box.setCurrentIndex([k for k, _l in dp.SORTS].index(self.sort))
@@ -1093,8 +1097,8 @@ class DataPanel(QtWidgets.QWidget):
         find.addWidget(self.sort_box)
         self.as_list = False
         self.view_toggle = self._tool(
-            "List",
-            "List view / grid view",
+            tr("List", about="how files are shown"),
+            tr("List view / grid view"),
             lambda *_: self._view_mode(not self.as_list),
             "Fission180DataPanelView",
         )
@@ -1169,7 +1173,9 @@ class DataPanel(QtWidgets.QWidget):
             _prefs().SetBool("DataPanelList", self.as_list)
         except Exception:
             pass
-        self.view_toggle.setText("Grid" if as_list else "List")
+        self.view_toggle.setText(
+            tr("Grid", about="how files are shown") if as_list else tr("List", about="how files are shown")
+        )
         if as_list:
             self.list.setViewMode(QtWidgets.QListView.ListMode)
             self.list.setIconSize(QtCore.QSize(SMALL, SMALL))
@@ -1223,13 +1229,13 @@ class DataPanel(QtWidgets.QWidget):
                     locations_ui.status(place) == locations_core.OFFLINE
                 )
                 self.places.addItem(
-                    place["name"] + (" (offline)" if offline else ""), place["root"]
+                    place["name"] + (" " + tr("(offline)") if offline else ""), place["root"]
                 )
                 if self.root and core.same_path(place["root"], self.root):
                     current = i
             library = self._library_root()
             if library:
-                self.places.addItem("My Library", library)
+                self.places.addItem(tr("My Library"), library)
                 if self.root and core.same_path(library, self.root):
                     current = self.places.count() - 1
             self.places.setCurrentIndex(current)
@@ -1322,10 +1328,14 @@ class DataPanel(QtWidgets.QWidget):
                 else:
                     label, path = crumbs[index]
                 parts.append(
-                    '<a href="%s" style="color:%s;text-decoration:none">%s</a>'
-                    % (path, link, label.replace("&", "&amp;").replace("<", "&lt;"))
+                    tfmt(
+                        '<a href="{path}" style="color:{color};text-decoration:none">{label}</a>',
+                        path=path,
+                        color=link,
+                        label=label.replace("&", "&amp;").replace("<", "&lt;"),
+                    )
                 )
-            self.crumbs.setText(" / ".join(parts))
+            self.crumbs.setText(tjoin(" / ", parts))
         except Exception as exc:
             warn("data panel: path: %s" % exc)
 
@@ -1333,8 +1343,10 @@ class DataPanel(QtWidgets.QWidget):
         accent = theme.ACCENT or "#3fa9f5"
         neon_qss_panels.style(
             self.upload,
+            # no-tr: begin
             "QPushButton#Fission180DataPanelUpload { background: %s; color: #ffffff; "
             "border: none; border-radius: 3px; padding: 4px 12px; }" % accent,
+            # no-tr: end
             "data_upload",
         )
 
@@ -1394,20 +1406,25 @@ class DataPanel(QtWidgets.QWidget):
             if reach != locations_core.OK:
                 self.crumbs.setText("")
                 self.status.setText(
-                    "Looking for %s..." % project
+                    tr("Looking for {folder}...", folder=project)
                     if reach == locations_core.CHECKING
-                    else "The project folder %s is not there. Choose one with the ... button."
-                    % project
+                    else tr(
+                        "The project folder {folder} is not there. Choose one with the ... button.",
+                        folder=project,
+                    )
                     if self.root is None
-                    else "This place is offline: %s is not reachable now (is the cloud app "
-                    "running, the NAS on?)." % project
+                    else tr(
+                        "This place is offline: {folder} is not reachable now (is the cloud app "
+                        "running, the NAS on?).",
+                        folder=project,
+                    )
                 )
                 self.up.setEnabled(False)
                 self.details.show_for(None, None)
                 return
             crumbs = core.breadcrumbs(project, self.folder)
             if self.root and core.same_path(self.root, self._library_root()):
-                crumbs[0] = ("My Library", crumbs[0][1])
+                crumbs[0] = (tr("My Library"), crumbs[0][1])
             self._crumbs = crumbs
             self._show_crumbs()
             self.crumbs.setToolTip(self.folder)
@@ -1436,9 +1453,16 @@ class DataPanel(QtWidgets.QWidget):
                 item.setData(ROLE, ("folder", folder["path"]))
                 item.setData(ROLE_NAME, folder["name"])
                 where = folder.get("where")
-                kind_word = "Project" if project_card else "Folder"
-                item.setData(ROLE_SUB, (kind_word + ", in " + where) if where else kind_word)
-                item.setData(ROLE_SHORT, ("in " + where) if where else "")
+                if where:
+                    sub = (
+                        tr("Project, in {folder}", folder=where)
+                        if project_card
+                        else tr("Folder, in {folder}", folder=where)
+                    )
+                else:
+                    sub = tr("Project") if project_card else tr("Folder")
+                item.setData(ROLE_SUB, on_screen(sub))
+                item.setData(ROLE_SHORT, on_screen(tr("in {folder}", folder=where)) if where else "")
                 item.setToolTip(folder["path"])
                 self.list.addItem(item)
             for design in designs:
@@ -1454,13 +1478,15 @@ class DataPanel(QtWidgets.QWidget):
                     dp.card_text(design["name"], n, bool(original)),
                 )
                 item.setData(ROLE, ("design", design["path"]))
-                item.setData(ROLE_NAME, design["name"] + ("  (conflict)" if original else ""))
+                item.setData(
+                    ROLE_NAME, on_screen(design["name"] + ("  " + tr("(conflict)") if original else ""))
+                )
                 item.setData(ROLE_BADGE, dp.badge(n))
-                item.setData(ROLE_SUB, dp.subtitle(design, now, design.get("where")))
+                item.setData(ROLE_SUB, on_screen(dp.subtitle(design, now, design.get("where"))))
                 short = dp.age(design.get("modified"), now)
                 if design.get("where") is not None and query:
-                    short = ("in " + design["where"]) if design["where"] else short
-                item.setData(ROLE_SHORT, short)
+                    short = tr("in {folder}", folder=design["where"]) if design["where"] else short
+                item.setData(ROLE_SHORT, on_screen(short))
                 item.setToolTip(dp.tooltip(design, n))
                 self.list.addItem(item)
             # (pictures of designs no longer listed: never fewer than this listing's own, so a
@@ -1476,7 +1502,7 @@ class DataPanel(QtWidgets.QWidget):
                 self.status.setText(self._status_text)
         except Exception as exc:
             warn("data panel: %s" % exc)
-            self.status.setText("The folder could not be read: %s" % exc)
+            self.status.setText(tr("The folder could not be read: {error}", error=str(exc)))
         finally:
             self.list.blockSignals(False)
         if editing is not None:
@@ -1633,7 +1659,7 @@ class DataPanel(QtWidgets.QWidget):
             commands.tell(str(exc))
         except Exception as exc:
             warn("insert: %s" % exc)
-            commands.tell("The files could not be inserted: %s" % exc)
+            commands.tell(tr("The files could not be inserted: {error}", error=str(exc)))
         return []
 
     def select(self, path):
@@ -1718,11 +1744,11 @@ class DataPanel(QtWidgets.QWidget):
             if paths is None:
                 paths, _filter = QtWidgets.QFileDialog.getOpenFileNames(
                     self,
-                    "Upload",
+                    tr("Upload"),
                     os.path.expanduser("~"),
-                    "Designs and STEP / IGES files (*.FCStd *.fcstd *.step *.stp *.STEP "
+                    tr("Designs and STEP / IGES files (*.FCStd *.fcstd *.step *.stp *.STEP "
                     "*.STP *.iges *.igs *.IGES *.IGS);;Partdown designs (*.zip *.asm *.part *.asm.txt "
-                    "*.part.txt)",
+                    "*.part.txt)"),
                 )
             if not paths:
                 return None
@@ -1730,7 +1756,7 @@ class DataPanel(QtWidgets.QWidget):
             return made[0] if made else None
         except Exception as exc:
             warn("upload: %s" % exc)
-            commands.tell("The file could not be uploaded: %s" % exc)
+            commands.tell(tr("The file could not be uploaded: {error}", error=str(exc)))
             return None
 
     def upload_files(self, paths, folder=None):
@@ -1744,8 +1770,8 @@ class DataPanel(QtWidgets.QWidget):
                 kind = dp.upload_kind(path)
                 if kind is None:
                     commands.tell(
-                        "Upload takes designs (.FCStd), STEP (.step, .stp) or IGES (.iges, .igs) "
-                        "files and Partdown designs (a folder, .zip, .asm or .part)."
+                        tr("Upload takes designs (.FCStd), STEP (.step, .stp) or IGES (.iges, .igs) "
+                        "files and Partdown designs (a folder, .zip, .asm or .part).")
                     )
                     continue
                 if kind == "design":
@@ -1756,8 +1782,10 @@ class DataPanel(QtWidgets.QWidget):
                     target = intake.pack(path, folder)
                     log("uploaded %s to %s" % (path, target))
                     commands.tell(
-                        "%s is in the project: double-click it to open it."
-                        % os.path.basename(target)
+                        tr(
+                            "{file} is in the project: double-click it to open it.",
+                            file=os.path.basename(target),
+                        )
                     )
                 else:
                     target = dp.upload_target(folder, path)
@@ -1765,14 +1793,16 @@ class DataPanel(QtWidgets.QWidget):
                     shutil.copystat(path, target)
                     log("uploaded %s to %s" % (path, target))
                     commands.tell(
-                        "%s is in the project: double-click it to open it."
-                        % os.path.basename(target)
+                        tr(
+                            "{file} is in the project: double-click it to open it.",
+                            file=os.path.basename(target),
+                        )
                     )
                 if target:
                     made.append(target)
             except Exception as exc:
                 warn("upload: %s" % exc)
-                commands.tell("The file could not be uploaded: %s" % exc)
+                commands.tell(tr("The file could not be uploaded: {error}", error=str(exc)))
         self.refresh()
         if made:
             self.select(made[-1])
@@ -1794,7 +1824,7 @@ class DataPanel(QtWidgets.QWidget):
             return path
         except Exception as exc:
             warn("new folder: %s" % exc)
-            commands.tell("The folder could not be made: %s" % exc)
+            commands.tell(tr("The folder could not be made: {error}", error=str(exc)))
             return None
 
     def make_project(self, name=True):
@@ -1813,7 +1843,7 @@ class DataPanel(QtWidgets.QWidget):
             return path
         except Exception as exc:
             warn("new project: %s" % exc)
-            commands.tell("The project could not be made: %s" % exc)
+            commands.tell(tr("The project could not be made: {error}", error=str(exc)))
             return None
 
     # -- a name typed in place (New Folder, New Project, Rename, F2)
@@ -1837,7 +1867,7 @@ class DataPanel(QtWidgets.QWidget):
                 return None
             kind = item.data(ROLE)[0]
             if kind == "design" and core.is_cad_file(path):
-                commands.tell("An uploaded STEP, IGES or Partdown file keeps its name here.")
+                commands.tell(tr("An uploaded STEP, IGES or Partdown file keeps its name here."))
                 return None
             self.name_field = NameField(self, kind, path)
             return self.name_field
@@ -1861,7 +1891,7 @@ class DataPanel(QtWidgets.QWidget):
             there = core.design_path(parent, new)
             # (Windows: "bracket" is there already when "Bracket" is renamed so: the same file)
             if not refusal and os.path.exists(there) and not core.same_path(there, path):
-                refusal = "A design called %s is there already. Choose another name." % new
+                refusal = tr("A design called {name} is there already. Choose another name.", name=new)
         if refusal:
             self.status.setText(refusal)
             QtWidgets.QToolTip.showText(
@@ -1880,15 +1910,17 @@ class DataPanel(QtWidgets.QWidget):
             else:
                 open_doc = vui.doc_for_file(path)
                 if open_doc is not None and vui._has_views(open_doc):
-                    raise core.StoreError("Close the design before renaming it.")
+                    raise core.StoreError(tr("Close the design before renaming it."))
                 users = vui._open_referrers(path)
                 if users:
-                    raise core.StoreError("Close %s first: it uses %s." % (", ".join(users), old))
+                    raise core.StoreError(
+                        tr("Close {designs} first: it uses {name}.", designs=", ".join(users), name=old)
+                    )
                 target = vui.rename_design(path, new)
                 log("renamed the design %s to %s" % (path, target))
         except Exception as exc:
-            self.status.setText("Could not rename: %s" % exc)
-            commands.tell("Could not rename: %s" % exc)
+            self.status.setText(tr("Could not rename: {error}", error=str(exc)))
+            commands.tell(tr("Could not rename: {error}", error=str(exc)))
             return False
         field.done = True  # (the cards are listed again without it)
         field.hide()
@@ -1903,7 +1935,7 @@ class DataPanel(QtWidgets.QWidget):
     def choose_project_folder(self):
         try:
             path = QtWidgets.QFileDialog.getExistingDirectory(
-                self, "Project folder (where your designs live)", vui.project_folder()
+                self, tr("Project folder (where your designs live)"), vui.project_folder()
             )
             if path:
                 vui.set_project_folder(path)
@@ -1933,7 +1965,7 @@ class DataPanel(QtWidgets.QWidget):
                         moved.append(new)
             except Exception as exc:
                 warn("move: %s" % exc)
-                commands.tell("Could not move: %s" % exc)
+                commands.tell(tr("Could not move: {error}", error=str(exc)))
         self.refresh()
         return moved
 
@@ -1953,56 +1985,56 @@ class DataPanel(QtWidgets.QWidget):
             menu.setObjectName("Fission180DataPanelMenu")
             later = QtCore.QTimer.singleShot  # (a name field opens once the menu has closed)
             if item is None:
-                menu.addAction("New Project", lambda: later(0, self.make_project))
-                menu.addAction("New Folder", lambda: later(0, self.make_folder))
-                menu.addAction("Upload...", lambda: self.upload_file())
-                menu.addAction("Refresh", self.refresh)
+                menu.addAction(tr("New Project"), lambda: later(0, self.make_project))
+                menu.addAction(tr("New Folder"), lambda: later(0, self.make_folder))
+                menu.addAction(tr("Upload..."), lambda: self.upload_file())
+                menu.addAction(tr("Refresh"), self.refresh)
             else:
                 if not item.isSelected():
                     self.select(item.data(ROLE)[1])
                 kind, path = item.data(ROLE)
                 has_doc = App.ActiveDocument is not None
                 if kind == "folder":
-                    menu.addAction("Open", lambda: self.set_folder(path))
+                    menu.addAction(tr("Open"), lambda: self.set_folder(path))
                     menu.addSeparator()
-                    menu.addAction("Rename", lambda: later(0, lambda: self._rename(path, True)))
-                    menu.addAction("Move...", lambda: self.move_or_copy(path, "move"))
-                    menu.addAction("Copy...", lambda: self.move_or_copy(path, "copy"))
-                    menu.addAction("Delete", lambda: later(0, lambda: self._trash_folder(path)))
+                    menu.addAction(tr("Rename"), lambda: later(0, lambda: self._rename(path, True)))
+                    menu.addAction(tr("Move..."), lambda: self.move_or_copy(path, "move"))
+                    menu.addAction(tr("Copy..."), lambda: self.move_or_copy(path, "copy"))
+                    menu.addAction(tr("Delete"), lambda: later(0, lambda: self._trash_folder(path)))
                 elif core.is_cad_file(path):  # an uploaded STEP / IGES file
-                    menu.addAction("Open", lambda: vui.open_design(path))
+                    menu.addAction(tr("Open"), lambda: vui.open_design(path))
                     menu.addAction(
-                        "Insert into Current Design", lambda: self.insert_cad(path)
+                        tr("Insert into Current Design"), lambda: self.insert_cad(path)
                     ).setEnabled(has_doc)
                     menu.addSeparator()
-                    menu.addAction("Delete", lambda: self._trash(path))
+                    menu.addAction(tr("Delete"), lambda: self._trash(path))
                 else:
-                    menu.addAction("Open", lambda: vui.open_design(path))
+                    menu.addAction(tr("Open"), lambda: vui.open_design(path))
                     original = self.conflicts.get(os.path.basename(path))
                     if original:
                         twin = os.path.join(os.path.dirname(path), original)
                         menu.addAction(
-                            "Compare with %s" % core.design_name(original).replace("&", "&&"),
+                            tr("Compare with {name}", name=core.design_name(original).replace("&", "&&")),
                             lambda: vui.compare_files(path, twin),
                         )
-                        menu.addAction("Keep This One", lambda: self.keep_copy(path, twin))
+                        menu.addAction(tr("Keep This One"), lambda: self.keep_copy(path, twin))
                         menu.addSeparator()
-                    menu.addAction("Version History", lambda: vui.show_history(path))
-                    menu.addAction("Milestones", lambda: vui.show_history(path, True))
+                    menu.addAction(tr("Version History"), lambda: vui.show_history(path))
+                    menu.addAction(tr("Milestones"), lambda: vui.show_history(path, True))
                     menu.addAction(
-                        "Insert into Current Design",
+                        tr("Insert into Current Design"),
                         lambda: vui.insert_designs([path] + self.selected_designs()),
                     ).setEnabled(has_doc)
                     menu.addAction(
-                        "Insert a Copy into Current Design", lambda: vui.insert_copy(path)
+                        tr("Insert a Copy into Current Design"), lambda: vui.insert_copy(path)
                     ).setEnabled(has_doc)
                     menu.addSeparator()
-                    menu.addAction("Rename", lambda: later(0, lambda: self._rename(path, False)))
-                    menu.addAction("Move...", lambda: self.move_or_copy(path, "move"))
-                    menu.addAction("Copy...", lambda: self.move_or_copy(path, "copy"))
-                    menu.addAction("Delete", lambda: self._trash(path))
+                    menu.addAction(tr("Rename"), lambda: later(0, lambda: self._rename(path, False)))
+                    menu.addAction(tr("Move..."), lambda: self.move_or_copy(path, "move"))
+                    menu.addAction(tr("Copy..."), lambda: self.move_or_copy(path, "copy"))
+                    menu.addAction(tr("Delete"), lambda: self._trash(path))
                 menu.addSeparator()
-                menu.addAction("Show in Folder", lambda: vui._show_in_folder(path))
+                menu.addAction(tr("Show in Folder"), lambda: vui._show_in_folder(path))
             menu.exec_(at if at is not None else self.list.viewport().mapToGlobal(pos))
         except Exception as exc:
             warn("data panel menu: %s" % exc)

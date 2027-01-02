@@ -28,23 +28,24 @@ from . import drawing_dims_core as dc
 from . import drawing_settings
 from . import drawing_sketch_core as sketch
 from . import log, warn
+from .i18n import tfmt, tr
 
 V = App.Vector
 ANNOT_TYPE = "DrawingAnnotation"
 DIM_SETTINGS = "Fission180DimSettings"
 KIND_LABELS = {
-    "leader": "Leader",
-    "fcf": "Feature Control Frame",
-    "datum": "Datum",
-    "texture": "Surface Texture",
-    "ordinate": "Ordinate Dimension",
-    "arc": "Arc Length",
-    "holenote": "Hole and Thread Note",
-    "weld": "Welding Symbol",
-    "holetags": "Hole Tags",
-    "revmark": "Revision Marker",
-    "revcloud": "Revision Cloud",
-    "sketch": "Sketch",
+    "leader": tr("Leader"),
+    "fcf": tr("Feature Control Frame"),
+    "datum": tr("Datum"),
+    "texture": tr("Surface Texture"),
+    "ordinate": tr("Ordinate Dimension"),
+    "arc": tr("Arc Length"),
+    "holenote": tr("Hole and Thread Note"),
+    "weld": tr("Welding Symbol"),
+    "holetags": tr("Hole Tags"),
+    "revmark": tr("Revision Marker"),
+    "revcloud": tr("Revision Cloud"),
+    "sketch": tr("Sketch"),
 }
 DXF_LAYERS = {
     "leader": "TEXT",
@@ -606,9 +607,11 @@ def note_runs(data):
 
 
 def label_for(data):
+    """The annotation's name in the design (English in every language, as every name in it)."""
+    # no-tr: begin
     kind = data.get("kind", "")
     if kind in ("revmark", "revcloud"):
-        return "%s %s" % (KIND_LABELS[kind], data.get("rev") or "")
+        return tfmt("{kind} {revision}", kind=KIND_LABELS[kind], revision=data.get("rev") or "")
     if kind == "weld":
         names = dict(ac.WELD_TYPES)
         return "Weld: %s" % names.get((data.get("weld") or {}).get("type") or "fillet", "")
@@ -621,6 +624,7 @@ def label_for(data):
         first = (data.get("lines") or [""])[0]
         return ("Leader: %s" % first) if first else "Leader"
     return KIND_LABELS.get(kind, "Annotation")
+    # no-tr: end
 
 
 def update_annotation(obj, data):
@@ -794,9 +798,9 @@ def describe(obj):
     if kind == "weld":
         return ac.weld_text(data.get("weld") or {})
     if kind in ("revmark", "revcloud"):
-        return "%s %s" % (KIND_LABELS[kind], data.get("rev") or "")
+        return tfmt("{kind} {revision}", kind=KIND_LABELS[kind], revision=data.get("rev") or "")
     if kind == "sketch":
-        return "Sketch: %s" % sketch.said(data.get("shapes") or [])
+        return "Sketch: %s" % sketch.said(data.get("shapes") or [])  # no-tr
     return " ".join(ac.texts_of(prims_of(obj, data)))
 
 

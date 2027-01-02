@@ -20,6 +20,7 @@ import os
 import re
 import shutil
 import time
+from .i18n import tr
 
 WINDOWS = os.name == "nt"  # (tests set it)
 WAITS = (0.05, 0.1, 0.2, 0.4)  # seconds between the tries for a file held for a moment
@@ -167,16 +168,16 @@ def rename_folder(src, dst):
         if not WINDOWS:
             raise
         raise OSError(
-            "Windows does not allow it now: something in %s is open in a program or shown in a "
-            "File Explorer window. Close it and try again." % os.path.basename(src)
+            tr("Windows does not allow it now: something in {folder} is open in a program or shown in a "
+            "File Explorer window. Close it and try again.", folder=os.path.basename(src))
         ) from exc
 
 
 def held_text(path):
     """What to tell a person when `path` is there and cannot be written over."""
     return (
-        "%s could not be replaced: it is open in another program. Close it there, or choose "
-        "another name. The old file was not changed." % os.path.basename(path)
+        tr("{file} could not be replaced: it is open in another program. Close it there, or choose "
+        "another name. The old file was not changed.", file=os.path.basename(path))
     )
 
 
@@ -223,8 +224,8 @@ def too_long(folder, name, suffix=""):
     if length <= left:
         return ""
     if left < 8:
-        return "This folder's path is too long for Windows. Choose a folder nearer the drive."
-    return "This name is too long: use at most %d characters here." % left
+        return tr("This folder's path is too long for Windows. Choose a folder nearer the drive.")
+    return tr("This name is too long: use at most {count} characters here.", count=left)
 
 
 # -- other programs --------------------------------------------------------------------------

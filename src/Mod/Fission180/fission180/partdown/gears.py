@@ -8,21 +8,22 @@ import math
 
 from .text import Trouble
 from .values import number
+from ..i18n import tr
 
 FLATS, ARCS = 4, 3
 TIP, ROOT = 1.0, 1.25  # modules: how far a tooth reaches out of the pitch circle, and the gap into it (ISO 53)
 TOLD = (
-    "How high the teeth of a gear() are is not written down; they are made by the usual rule (ISO 53): 1 module above"
-    " the pitch circle and 1.25 modules below it, without an undercut."
+    tr("How high the teeth of a gear() are is not written down; they are made by the usual rule (ISO 53): 1 module above"
+    " the pitch circle and 1.25 modules below it, without an undercut.")
 )
 
 
 def refuse(shape):
     """Why this gear cannot be made; None when it can."""
     if shape.get("cone") is not None:
-        return "How the slice of a bevel gear (cone:) is worked out is not written down, so it cannot be converted."
+        return tr("How the slice of a bevel gear (cone:) is worked out is not written down, so it cannot be converted.")
     if shape.get("inside") and number(shape.get("shift") or 0):
-        return "Which way shift: moves the teeth of a ring (inside: true) is not written down, so it cannot be converted."
+        return tr("Which way shift: moves the teeth of a ring (inside: true) is not written down, so it cannot be converted.")
     return None
 
 
@@ -43,7 +44,7 @@ def flank(shape):
     each two of them a middle; the point on the root circle below a foot that begins further out, or None)"""
     z, alpha, (root, base, pitch, tip) = number(shape["count"]), _pressure(shape), radii(shape)
     if root <= 0:
-        raise Trouble("A gear with so few teeth has no body left between them.")
+        raise Trouble(tr("A gear with so few teeth has no body left between them."))
     # half the angle of a tooth at the pitch circle, and from it what the flank would have on the base circle
     wide = (math.pi / 2 + 2 * number(shape.get("shift") or 0) * math.tan(alpha)) / z
     play = number(shape.get("backlash") or 0) / (2.0 * pitch)
@@ -57,14 +58,14 @@ def flank(shape):
     low, high = (math.sqrt(max((r / base) ** 2 - 1.0, 0.0)) for r in (root, tip))
     points = [at(low + (high - low) * k / many) for k in range(many + 1)]
     if points[-1][1] <= 1e-4 * tip:
-        raise Trouble("The teeth of this gear come to a point before they have their full height.")
+        raise Trouble(tr("The teeth of this gear come to a point before they have their full height."))
     foot = None
     if root < base - 1e-9:
         size = math.hypot(*points[0])
         foot = points[0][0] * root / size, points[0][1] * root / size
     low = foot or points[0]
     if math.pi / z - math.atan2(low[1], low[0]) <= 1e-4:
-        raise Trouble("The teeth of this gear leave no gap at their root.")
+        raise Trouble(tr("The teeth of this gear leave no gap at their root."))
     return points, foot
 
 
@@ -114,5 +115,5 @@ def _through(a, m, b):
 
     found = circle_through(a, m, b)
     if found is None:
-        raise Trouble("A flank of this gear is too short to be drawn.")
+        raise Trouble(tr("A flank of this gear is too short to be drawn."))
     return arc_between(found[0], a, b, found[1])

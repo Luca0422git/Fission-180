@@ -186,8 +186,7 @@ def d_report():
     from fission180 import simulation_results_panels as panels
 
     panels.write(s.session(), PATH)
-    with open(PATH, encoding="utf-8") as handle:
-        text = handle.read()
+    text = h.read_file(PATH)
     for what in ("Shaking at 400 Hz, Displacement", "over the frequency", "<th>Frequency</th>"):
         h.check("the report has %s" % what, what in text)
 

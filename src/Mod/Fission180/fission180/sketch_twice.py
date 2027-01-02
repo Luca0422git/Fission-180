@@ -7,8 +7,9 @@ left the sketch unsolvable). The drawing tools add nothing then and say so. Line
 give up only what they share (sketch_used_up.merge); pasting and the patterns may repeat."""
 
 import math
+from .i18n import tr
 
-SAID = "that shape is already there, on the very same place. Nothing was added."
+SAID = tr("that shape is already there, on the very same place. Nothing was added.")
 LINE = "Part::GeomLineSegment"
 CIRCLE = "Part::GeomCircle"
 ELLIPSE = "Part::GeomEllipse"

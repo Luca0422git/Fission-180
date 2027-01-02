@@ -8,6 +8,7 @@ from .shapes import TURN, Arc, Cubic, Line, arc_between
 from .sketching import circle_through
 from .strokes import turned, way
 from .text import Trouble
+from ..i18n import tr
 
 JOIN = 1e-3  # mm: ends this close are one point
 FIT = 1e-6  # mm: how far a cubic piece may lie beside a curve that is none
@@ -97,7 +98,7 @@ def _fitted(at, a, b, deep=0):
     if all(math.dist(made.at(k / 8.0), at(a + (b - a) * k / 8.0)[0]) < FIT for k in range(1, 8)):
         return [made]
     if deep > 14:
-        raise Trouble("a spline in it is too wild to be drawn")
+        raise Trouble(tr("a spline in it is too wild to be drawn"))
     middle = (a + b) / 2.0
     return _fitted(at, a, middle, deep + 1) + _fitted(at, middle, b, deep + 1)
 
@@ -287,7 +288,14 @@ def joined(rows, tolerance=JOIN):
                         loose.append(n)
     for n, here in at.items():
         if len(here) % 2:
-            raise Trouble("%d of its lines meet at %.6g, %.6g: which of them go on together is not clear" % (len(here), *ends.spots[n]))
+            raise Trouble(
+                tr(
+                    "{count} of its lines meet at {x}, {y}: which of them go on together is not clear",
+                    count=len(here),
+                    x="%.6g" % ends.spots[n][0],
+                    y="%.6g" % ends.spots[n][1],
+                )
+            )
     found, open_ = [], len(lines) - len(left)
     for first in range(len(lines)):
         if first not in left:
@@ -352,7 +360,7 @@ def around(lines):
             if not path:
                 break
             if not here:
-                raise Trouble("the outline of its shapes could not be closed")
+                raise Trouble(tr("the outline of its shapes could not be closed"))
             i = here[0] if len(here) == 1 else min(here, key=lambda k: _turn(path[-1][-1], lines[k][2][0]))
     return out
 

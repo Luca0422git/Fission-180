@@ -26,10 +26,11 @@ import FreeCAD as App
 
 from . import bodies, labels, log, plastic, shape_read
 from . import plastic_advice_core as core
+from .i18n import tr, trn
 
 V = App.Vector
 KIND = "DesignAdviceAnalysis"
-LABEL = "Design Advice"
+LABEL = "Design Advice"  # no-tr (stored: Design Advice1)
 DISPLAYS = ("Issues", "Thickness")
 CHECK_PROPS = {
     "thickness": "CheckThickness",
@@ -80,6 +81,7 @@ class DesignAdvice:
         if "Fission180Type" not in obj.PropertiesList:
             obj.addProperty("App::PropertyString", "Fission180Type", "Fission180", "Kind")
             obj.Fission180Type = KIND
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkSubListGlobal", "Targets", "The bodies checked")
         add("App::PropertyLinkSubGlobal", "PullDirection", "Plane, flat face, edge or axis")
         add("App::PropertyBool", "Flip", "Reverse the pull direction", False)
@@ -93,6 +95,7 @@ class DesignAdvice:
         add("App::PropertyString", "Summary", "What was found", "")
         add("App::PropertyBool", "Stale", "Not checked again while hidden", False)
         add("App::PropertyString", "CheckedShapes", "The bodies as last checked", "")
+        # no-tr: end
         try:
             obj.setEditorMode("Fission180Type", 2)
             for name in ("Problem", "Results", "Summary", "Stale", "CheckedShapes"):
@@ -125,7 +128,7 @@ class DesignAdvice:
         except AdviceError as exc:
             problem = str(exc)
         except Exception as exc:
-            problem = str(exc) or "Design Advice could not check this design."
+            problem = str(exc) or tr("Design Advice could not check this design.")
         text = json.dumps(results, sort_keys=True)
         if obj.Results != text:
             obj.Results = text
@@ -292,7 +295,7 @@ def checks_of(obj):
 def measure(obj):
     owners = targets(obj)
     if not owners:
-        raise AdviceError("Pick the bodies to check (bodies of components with a plastic rule).")
+        raise AdviceError(tr("Pick the bodies to check (bodies of components with a plastic rule)."))
     pull = pull_of(obj)
     checks = checks_of(obj)
     out = {"bodies": []}
@@ -331,11 +334,11 @@ def _outside(asked, checks):
     from . import kernel_limit
 
     # (it shows after a moment: to see which bodies changed takes seconds too on a big design)
-    window = kernel_limit.window("Looking which bodies have changed.")
+    window = kernel_limit.window(tr("Looking which bodies have changed."))
     try:
         return _given_out(asked, checks, window)
     except kernel_limit.Cancelled:
-        raise AdviceError("Cancelled: the bodies were not checked. Change a setting to check them.")
+        raise AdviceError(tr("Cancelled: the bodies were not checked. Change a setting to check them."))
     finally:
         if window is not None:
             window.close()
@@ -366,7 +369,9 @@ def _given_out(asked, checks, window):
     shares = [[] for _ in range(most)]
     for job in sorted(jobs, key=lambda job: -job[2]):  # (each to the one with the fewest faces so far)
         min(shares, key=lambda share: sum(j[2] for j in share)).append(job)
-    words = "Checking %d %s against the plastic rules." % (len(jobs), "body" if len(jobs) == 1 else "bodies")
+    words = trn(
+        "Checking {n} body against the plastic rules.", "Checking {n} bodies against the plastic rules.", len(jobs)
+    )
     try:
         found = kernel_limit.run_all(
             "design_advice",
@@ -569,7 +574,7 @@ def projector(face):
             u0, u1, v0, v1 = face.ParameterRange
             n = face.normalAt(0.5 * (u0 + u1), 0.5 * (v0 + v1))
             if n.Length < 1e-12:
-                raise ValueError("no normal")
+                raise ValueError("no normal")  # no-tr
             n = V(n.x, n.y, n.z)
             n.normalize()
             origin = V(surface.Position)

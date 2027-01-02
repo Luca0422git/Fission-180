@@ -9,7 +9,7 @@ import math
 
 from PySide import QtCore, QtGui, QtWidgets
 
-from . import layout_items, log, simulation, warn
+from . import layout_items, log, mirror, simulation, warn
 from . import simulation_core as sim
 from . import simulation_nonlinear_core as nl
 from . import simulation_results as results_data
@@ -19,6 +19,7 @@ from . import simulation_results_view as view_mod
 from . import simulation_studies_core as rules
 from . import simulation_time_core as time_core
 from .number_box import NumberBox
+from .i18n import tfmt, tjoin, tr
 
 PLAY_MS = 220  # one moment of the time to the next while it plays
 
@@ -62,20 +63,23 @@ class TimeBar(QtWidgets.QFrame):
         stepped = nl.stepped(session.kind)
         load = session.kind == nl.NONLINEAR
         quasi = session.kind == nl.QUASI
-        row.addWidget(QtWidgets.QLabel("Load" if load else "Step" if quasi else "Time"))
+        row.addWidget(QtWidgets.QLabel(tr("Load", about="noun: a force on the part") if load else tr("Step", about="one step of a solution, in which the load changes") if quasi else tr("Time")))
         self.play_button = QtWidgets.QToolButton()
         self.play_button.setObjectName("Fission180SimTimePlay")
         self.play_button.clicked.connect(self.toggle)
         row.addWidget(self.play_button)
-        self.slider = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+        self.slider = mirror.keep(QtWidgets.QSlider(QtCore.Qt.Horizontal))
         self.slider.setObjectName("Fission180SimTimeSlider")
         self.slider.setMinimumWidth(220)
         self.slider.setPageStep(1)
         self.slider.setToolTip(
-            "Drag to see the parts at another %s"
-            % ("step of the load" if load else "step" if quasi else "time")
+            tr("Drag to see the parts at another step of the load")
+            if load
+            else tr("Drag to see the parts at another step")
+            if quasi
+            else tr("Drag to see the parts at another time")
             if stepped
-            else "Drag to see the temperatures at another time"
+            else tr("Drag to see the temperatures at another time")
         )
         self.slider.valueChanged.connect(self._moved)
         self.slider.sliderReleased.connect(self.keep)
@@ -85,16 +89,17 @@ class TimeBar(QtWidgets.QFrame):
         row.addWidget(self.said)
         self.curve_button = QtWidgets.QToolButton()
         self.curve_button.setObjectName("Fission180SimTimeCurve")
-        self.curve_button.setText("Step Curve..." if stepped else "Heat Curve...")
+        self.curve_button.setText(tr("Step Curve...") if stepped else tr("Heat Curve..."))
         self.curve_button.setToolTip(
-            "The result shown at points you click, or what holds a constraint, drawn over %s"
-            % ("the time" if session.kind == nl.EVENT else "the steps")
+            tr("The result shown at points you click, or what holds a constraint, drawn over the time")
+            if session.kind == nl.EVENT
+            else tr("The result shown at points you click, or what holds a constraint, drawn over the steps")
             if stepped
-            else "The temperature of points you click, drawn over the time"
+            else tr("The temperature of points you click, drawn over the time")
         )
         self.curve_button.clicked.connect(lambda: open_curve(self.session))
         if session.kind == rules.MOLDING:
-            self.slider.setToolTip("Drag to see how far the plastic has got")
+            self.slider.setToolTip(tr("Drag to see how far the plastic has got"))
             self.curve_button.hide()
         row.addWidget(self.curve_button)
         self.timer = QtCore.QTimer(self)
@@ -119,7 +124,7 @@ class TimeBar(QtWidgets.QFrame):
             texts = [label_of(self.session.kind, r) for r in rows] or [""]
             self.said.setMinimumWidth(max(metrics.horizontalAdvance(t) for t in texts) + 8)
             self.said.setText(texts[min(number, len(texts) - 1)])
-            self.play_button.setText("Stop" if self.playing() else "Play")
+            self.play_button.setText(tr("Stop") if self.playing() else tr("Play"))
         finally:
             self._filling = False
 
@@ -186,7 +191,7 @@ class TimeBar(QtWidgets.QFrame):
                 return
             self.adjustSize()
             top = max(0, self.gl.height() - self.height() - 64)
-            self.move(view_mod.in_parent(self.gl, 12, top))
+            self.move(view_mod.in_parent(self.gl, mirror.across(self.gl.width(), 12, self.width()), top))
             self.raise_()
         except Exception as exc:
             warn("results over time: %s" % exc)
@@ -251,6 +256,7 @@ class CurveChart(QtWidgets.QWidget):
 
     def __init__(self, data, parent=None, paper=False):
         super().__init__(parent)
+        mirror.keep(self)  # (numbers run from left to right in every language)
         self.setObjectName("Fission180SimCurveChart")
         self.data, self.paper, self.hover = data, paper, None
         self.setMinimumSize(260, 230)
@@ -331,7 +337,7 @@ class CurveChart(QtWidgets.QWidget):
         painter.fillRect(self.rect(), base)
         if not ticks or len(data["x"]) < 2:
             painter.setPen(text)
-            painter.drawText(self.rect(), QtCore.Qt.AlignCenter, "Nothing to draw.")
+            painter.drawText(self.rect(), QtCore.Qt.AlignCenter, tr("Nothing to draw."))
             return
         high = painter.fontMetrics().height()
         put = lambda x, y: self.place(x, y, ticks)  # noqa: E731
@@ -423,7 +429,7 @@ class CurveChart(QtWidgets.QWidget):
             low, high = data["band"][0][k], data["band"][1][k]
             said = core.with_unit(high, data["unit"])
             if not data.get("log"):
-                said = "%s to %s" % (core.fmt(low), said)
+                said = tr("{lowest} to {highest}", lowest=core.fmt(low), highest=said)
             rows.append((None, said, data["band"][2]))
         return rows
 
@@ -436,7 +442,7 @@ class CurveChart(QtWidgets.QWidget):
         rows = self.readout_rows(k)
         metrics = painter.fontMetrics()
         high = metrics.height()
-        lines = [data["x_text"](data["x"][k])] + ["%s  %s" % (v, n) for _c, v, n in rows]
+        lines = [data["x_text"](data["x"][k])] + [tfmt("{value}  {name}", value=v, name=n) for _c, v, n in rows]
         wide = max(metrics.horizontalAdvance(t) for t in lines) + 28
         left = x + 10 if x + 10 + wide < self.width() else x - 10 - wide
         box = QtCore.QRectF(max(left, 2), area.top() + 2, wide, high * len(lines) + 10)
@@ -506,13 +512,13 @@ def curves(session, asked=None, paper=False):
     return (
         {
             "x": list(times),
-            "x_text": lambda t: time_core.time_text(t) if t else "Start",
+            "x_text": lambda t: time_core.time_text(t) if t else tr("Start"),
             "x_unit": axis,
             "unit": unit,
             "band": (
                 shown(fields.min(axis=1).tolist()),
                 shown(fields.max(axis=1).tolist()),
-                "whole part",
+                tr("whole part"),
             ),
             "series": series,
             "line": (
@@ -557,7 +563,7 @@ class CurvePanel(panels.ProbePanel):
     """Heat Curve: click points of the part, their temperatures are drawn over the time; type a
     temperature to read when each point, and the whole part, reaches it."""
 
-    title = "Heat Curve"
+    title = tr("Heat Curve")
 
     def __init__(self, session):
         self.chart = None
@@ -567,8 +573,8 @@ class CurvePanel(panels.ProbePanel):
         box = self.form.layout()
         hint = self.form.findChildren(QtWidgets.QLabel)[0]
         hint.setText(
-            "Click on the part: the temperature of each point is drawn over the time. The grey "
-            "area is the whole part, from its coldest to its hottest place."
+            tr("Click on the part: the temperature of each point is drawn over the time. The grey "
+            "area is the whole part, from its coldest to its hottest place.")
         )
         self.listing.setMaximumHeight(84)
         self.unit = session.unit("temperature")
@@ -577,7 +583,7 @@ class CurvePanel(panels.ProbePanel):
         self.chart = CurveChart(curves(session)[0], self.form)
         box.addWidget(self.chart, 1)
         row = QtWidgets.QHBoxLayout()
-        row.addWidget(QtWidgets.QLabel("When does it reach"))
+        row.addWidget(QtWidgets.QLabel(tr("When does it reach", about="stands before a field for a temperature")))
         self.asked = NumberBox()
         self.asked.setObjectName("Fission180SimCurveAsked")
         self.asked.setRange(core.convert(sim.ABSOLUTE_ZERO, self.unit), 1e5)
@@ -618,7 +624,7 @@ class CurvePanel(panels.ProbePanel):
         asked = session.curve_asked = core.to_base(self.asked.value(), unit)
         data, said = curves(session, asked)
         self.chart.set_data(data)
-        self.answer.setText("\n".join(said))
+        self.answer.setText(tjoin("\n", said))
         number = rules.set_parts(session.data.case or simulation.shown_case(session.study))[2]
         texts = []
         for name, where in places_of(session):
@@ -692,7 +698,7 @@ def curve_picture(session, study, folder, size):
                 "x_text": time_core.time_text,
                 "x_unit": axis,
                 "unit": unit,
-                "band": (lows, highs, "whole part"),
+                "band": (lows, highs, tr("whole part")),
                 "series": [],
             }
         data["now"] = None
@@ -701,7 +707,7 @@ def curve_picture(session, study, folder, size):
         path = os.path.join(folder, "heat_curve.png")
         chart.grab().save(path)
         chart.deleteLater()
-        return [("Temperature over the time (grey: the whole part)", path)]
+        return [(tr("Temperature over the time (grey: the whole part)"), path)]
     except Exception as exc:
         warn("report: the heat curve left out: %s" % exc)
         return []

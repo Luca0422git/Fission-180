@@ -1,0 +1,1002 @@
+# Fission 180 in Russian (Русский): vr.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/android_update.py
+#: fission180/command_options.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_dialogs.py
+msgid "OK"
+msgstr "ОК"
+
+#: fission180/android_update_core.py
+msgid "Could not reach GitHub, so Fission 180 could not look for updates. Check the internet connection."
+msgstr "Не удалось связаться с GitHub, поэтому Fission 180 не может проверить обновления. Проверьте подключение к интернету."
+
+#: fission180/android_update_core.py
+#: fission180/update_ui.py
+msgid "Could not read GitHub's answer, so Fission 180 could not look for updates. Try again later."
+msgstr "Не удалось прочитать ответ GitHub, поэтому Fission 180 не может проверить обновления. Повторите попытку позже."
+
+#: fission180/android_update_core.py
+#: fission180/update_ui.py
+msgid "Fission 180 is already checking. Wait a moment."
+msgstr "Fission 180 уже проверяет обновления. Подождите немного."
+
+#: fission180/android_update_core.py
+#: fission180/update_core.py
+msgid "Fission 180 update"
+msgstr "Обновление Fission 180"
+
+#: fission180/android_update_core.py
+msgid "Fission 180 {installed} is up to date."
+msgstr "Установлена последняя версия Fission 180: {installed}."
+
+#: fission180/android_update_core.py
+msgid "Fission 180 {version} is out."
+msgstr "Вышла версия Fission 180 {version}."
+
+#: fission180/android_update_core.py
+msgid "GitHub is limiting requests right now, so Fission 180 could not look for updates. Try again in an hour."
+msgstr "GitHub сейчас ограничивает число запросов, поэтому Fission 180 не может проверить обновления. Повторите попытку через час."
+
+#: fission180/android_update_core.py
+#: fission180/update_core.py
+msgid "GitHub's answer could not be read."
+msgstr "Не удалось прочитать ответ GitHub."
+
+#: fission180/android_update_core.py
+#: fission180/update_core.py
+msgid "GitHub's answer was not a list of releases."
+msgstr "Ответ GitHub не содержит списка версий."
+
+#: fission180/android_update_core.py
+#: fission180/home_update_ui.py
+#: fission180/update_ui.py
+#: fission180/versions_ui.py
+msgid "Later"
+msgstr "Позже"
+
+#: fission180/android_update_core.py
+msgid "The browser is downloading Fission 180 {version}: open the download to install it over this app. Your designs and settings stay."
+msgstr "Браузер загружает Fission 180 {version}: откройте загруженный файл, чтобы установить его поверх этого приложения. Проекты и настройки сохранятся."
+
+#: fission180/android_update_core.py
+#: fission180/home_update_ui.py
+#: fission180/ribbon_ui.py
+#: fission180/update_ui.py
+msgid "Update now"
+msgstr "Обновить сейчас"
+
+#: fission180/android_update_core.py
+msgid "You have {installed}."
+msgstr "Установлена версия {installed}."
+
+#: fission180/neon_boot.py
+msgid "ARMED"
+msgstr "ВЗВЕДЁН"
+
+#: fission180/neon_boot.py
+msgid "CHARGED"
+msgstr "ЗАРЯЖЕНА"
+
+#: fission180/neon_boot.py
+msgid "CLICK OR PRESS ANY KEY TO SKIP"
+msgstr "ЩЁЛКНИТЕ ИЛИ НАЖМИТЕ ЛЮБУЮ КЛАВИШУ, ЧТОБЫ ПРОПУСТИТЬ"
+
+#: fission180/neon_boot.py
+msgid "CONSTRAINT SOLVER"
+msgstr "РЕШАТЕЛЬ ОГРАНИЧЕНИЙ"
+
+#: fission180/neon_boot.py
+msgid "FISSION//180 CORE"
+msgstr "ЯДРО FISSION//180"
+
+#: fission180/neon_boot.py
+msgid "GEOMETRY KERNEL"
+msgstr "ГЕОМЕТРИЧЕСКОЕ ЯДРО"
+
+#: fission180/neon_boot.py
+msgid "INITIALISING WORKSPACE"
+msgstr "ЗАПУСК РАБОЧЕГО ПРОСТРАНСТВА"
+
+#: fission180/neon_boot.py
+msgid "LINKED"
+msgstr "ПОДКЛЮЧЕНО"
+
+#: fission180/neon_boot.py
+msgid "NEON LATTICE"
+msgstr "НЕОНОВАЯ РЕШЁТКА"
+
+#: fission180/neon_boot.py
+msgid "ONLINE"
+msgstr "АКТИВНО"
+
+#: fission180/neon_boot.py
+msgid "READY"
+msgstr "ГОТОВО"
+
+#: fission180/neon_boot.py
+#: fission180/vr_menus_core.py
+msgid "WORKSPACE"
+msgstr "РАБОЧЕЕ ПРОСТРАНСТВО"
+
+#: fission180/neon_palette.py
+msgid "amber, after old amber terminals"
+msgstr "янтарный, как на старых янтарных терминалах"
+
+#: fission180/neon_palette.py
+msgid "aqua and violet, after Ghost in the Shell"
+msgstr "аквамариновый и фиолетовый, по мотивам фильма «Призрак в доспехах»"
+
+#: fission180/neon_palette.py
+msgid "blood red and steel, after Cyberpunk 2077's corporation"
+msgstr "кроваво-красный и стальной, по мотивам корпорации из Cyberpunk 2077"
+
+#: fission180/neon_palette.py
+msgid "cyan and orange, after Tron: Legacy"
+msgstr "голубой и оранжевый, по мотивам фильма «Трон: Наследие»"
+
+#: fission180/neon_palette.py
+msgid "falling-code green, after The Matrix"
+msgstr "зелёный цвет падающего кода, по мотивам фильма «Матрица»"
+
+#: fission180/neon_palette.py
+msgid "gold and orange, after Deus Ex"
+msgstr "золотой и оранжевый, по мотивам Deus Ex"
+
+#: fission180/neon_palette.py
+msgid "hot pink and cyan, the classic cyberpunk pair"
+msgstr "ярко-розовый и голубой, классическая пара киберпанка"
+
+#: fission180/neon_palette.py
+msgid "magenta and sunset orange, synthwave"
+msgstr "пурпурный и закатный оранжевый, синтвейв"
+
+#: fission180/neon_palette.py
+msgid "magenta and teal, after Judy of Cyberpunk 2077"
+msgstr "пурпурный и бирюзовый, по мотивам Джуди из Cyberpunk 2077"
+
+#: fission180/neon_palette.py
+msgid "neon red and cyan-blue, after V of Cyberpunk 2077"
+msgstr "неоново-красный и голубой, по мотивам Ви из Cyberpunk 2077"
+
+#: fission180/neon_palette.py
+msgid "Night City"
+msgstr "Найт-Сити"
+
+#: fission180/neon_palette.py
+msgid "orange haze and teal, after Blade Runner 2049"
+msgstr "оранжевая дымка и бирюзовый, по мотивам фильма «Бегущий по лезвию 2049»"
+
+#: fission180/neon_palette.py
+msgid "phosphor green, after Fallout"
+msgstr "фосфорный зелёный, по мотивам Fallout"
+
+#: fission180/neon_palette.py
+msgid "pink and aqua, after Hotline Miami"
+msgstr "розовый и аквамариновый, по мотивам Hotline Miami"
+
+#: fission180/neon_palette.py
+msgid "pink and cyan, vaporwave"
+msgstr "розовый и голубой, вейпорвейв"
+
+#: fission180/neon_palette.py
+msgid "red and blue, after Stranger Things"
+msgstr "красный и синий, по мотивам сериала «Очень странные дела»"
+
+#: fission180/neon_palette.py
+msgid "red and sky blue, after Akira"
+msgstr "красный и небесно-голубой, по мотивам фильма «Акира»"
+
+#: fission180/neon_palette.py
+msgid "Red Pill"
+msgstr "Красная таблетка"
+
+#: fission180/neon_palette.py
+msgid "The Grid"
+msgstr "Сеть"
+
+#: fission180/neon_palette.py
+msgid "Upside Down"
+msgstr "Изнанка"
+
+#: fission180/neon_palette.py
+msgid "yellow and electric blue, after Johnny of Cyberpunk 2077"
+msgstr "жёлтый и ярко-синий, по мотивам Джонни из Cyberpunk 2077"
+
+#: fission180/neon_prefs_core.py
+msgid "A colour set called {name} exists already."
+msgstr "Набор цветов с именем «{name}» уже есть."
+
+#: fission180/neon_prefs_core.py
+msgid "A faint curved-screen shade at the window's edges."
+msgstr "Лёгкое затемнение по краям окна, как на выпуклом экране."
+
+#: fission180/neon_prefs_core.py
+msgid "A soft halo around frames, lines and the active controls."
+msgstr "Мягкий ореол вокруг рамок, линий и активных элементов управления."
+
+#: fission180/neon_prefs_core.py
+msgid "Alert"
+msgstr "Тревога"
+
+#: fission180/neon_prefs_core.py
+msgid "Choose the colour set to rename."
+msgstr "Выберите набор цветов, который нужно переименовать."
+
+#: fission180/neon_prefs_core.py
+msgid "Custom (based on {name})"
+msgstr "Свой (на основе «{name}»)"
+
+#: fission180/neon_prefs_core.py
+msgctxt "the window's look"
+msgid "Dark"
+msgstr "Тёмная"
+
+#: fission180/neon_prefs_core.py
+msgid "Fine horizontal lines, like an old monitor."
+msgstr "Тонкие горизонтальные линии, как на старом мониторе."
+
+#: fission180/neon_prefs_core.py
+msgid "Glitch"
+msgstr "Глитч"
+
+#: fission180/neon_prefs_core.py
+msgctxt "a soft halo round lines on the screen"
+msgid "Glow"
+msgstr "Свечение"
+
+#: fission180/neon_prefs_core.py
+msgctxt "the window's look"
+msgid "Light"
+msgstr "Светлая"
+
+#: fission180/neon_prefs_core.py
+msgid "Now and then a short flicker; never while you drag, pick or type."
+msgstr "Изредка короткое мерцание; никогда — во время перетаскивания, выбора или ввода."
+
+#: fission180/neon_prefs_core.py
+msgctxt "the lines along the edges of a body in the 3D view"
+msgid "Outline"
+msgstr "Контур"
+
+#: fission180/neon_prefs_core.py
+msgid "Primary"
+msgstr "Основной"
+
+#: fission180/neon_prefs_core.py
+msgid "Scan lines"
+msgstr "Строки развёртки"
+
+#: fission180/neon_prefs_core.py
+msgid "Secondary"
+msgstr "Дополнительный"
+
+#: fission180/neon_prefs_core.py
+msgid "The edges of bodies in the 3D view (the same as Primary until you set it)."
+msgstr "Рёбра тел в 3D-виде (пока вы не зададите свой цвет — как «Основной»)."
+
+#: fission180/neon_prefs_core.py
+msgid "The main glow: frames, the active tab, the focused field, selected rows."
+msgstr "Главное свечение: рамки, активная вкладка, поле ввода в фокусе, выбранные строки."
+
+#: fission180/neon_prefs_core.py
+msgid "The near-black ground of the panels and the 3D view."
+msgstr "Почти чёрный фон панелей и 3D-вида."
+
+#: fission180/neon_prefs_core.py
+msgid "The second accent: hover, icon accents, timeline markers, progress."
+msgstr "Второй акцент: элементы под указателем, акценты значков, маркеры истории построения, ход выполнения."
+
+#: fission180/neon_prefs_core.py
+msgid "The words. Kept readable on the background whatever you pick."
+msgstr "Цвет текста. Остаётся читаемым на фоне, какой бы цвет вы ни выбрали."
+
+#: fission180/neon_prefs_core.py
+msgid "Type a colour like {example}."
+msgstr "Введите цвет, например {example}."
+
+#: fission180/neon_prefs_core.py
+msgid "Type the new name first."
+msgstr "Сначала введите новое имя."
+
+#: fission180/neon_prefs_core.py
+msgid "Warnings and errors: hazard stripes, error boxes."
+msgstr "Предупреждения и ошибки: полосы опасности, окна ошибок."
+
+#: fission180/neon_prefs_core.py
+msgid "{typed} is not a colour: type # and six of 0-9 / a-f, like {example}."
+msgstr "«{typed}» — не цвет: введите # и шесть знаков 0-9 / a-f, например {example}."
+
+#: fission180/neon_prefs_ui.py
+msgid "// colours: {name}"
+msgstr "// цвета: {name}"
+
+#: fission180/neon_prefs_ui.py
+msgid "3D view"
+msgstr "3D-вид"
+
+#: fission180/neon_prefs_ui.py
+msgid "A colour set called {name} exists already. Replace its colours with the ones in use?"
+msgstr "Набор цветов с именем «{name}» уже есть. Заменить его цвета текущими?"
+
+#: fission180/neon_prefs_ui.py
+msgid "A faint bright band that runs down the screen now and then."
+msgstr "Слабая светлая полоса, которая время от времени пробегает по экрану сверху вниз."
+
+#: fission180/neon_prefs_ui.py
+msgid "A name for your colours"
+msgstr "Имя для ваших цветов"
+
+#: fission180/neon_prefs_ui.py
+msgid "A short start-up animation when Fission 180 opens in Neon Lights (any key or click skips it)."
+msgstr "Короткая анимация при запуске Fission 180 в оформлении «Неоновые огни» (пропускается любой клавишей или щелчком)."
+
+#: fission180/neon_prefs_ui.py
+msgid "All the effects below on or off at once."
+msgstr "Включает или отключает сразу все эффекты ниже."
+
+#: fission180/neon_prefs_ui.py
+msgid "Animated Home"
+msgstr "Анимация на вкладке «Главная»"
+
+#: fission180/neon_prefs_ui.py
+msgid "Based on {preset}"
+msgstr "На основе «{preset}»"
+
+#: fission180/neon_prefs_ui.py
+msgid "Based on {preset} with your own colours"
+msgstr "На основе «{preset}» с вашими цветами"
+
+#: fission180/neon_prefs_ui.py
+msgid "Bodies as see-through glowing wireframes, like a hologram (display only: nothing in the design changes)."
+msgstr "Показывает тела полупрозрачными светящимися каркасами, как голограмму (только отображение: в проекте ничего не меняется)."
+
+#: fission180/neon_prefs_ui.py
+msgid "Boot-up sequence"
+msgstr "Заставка при запуске"
+
+#: fission180/neon_prefs_ui.py
+msgid "Choose the colour set to delete."
+msgstr "Выберите набор цветов, который нужно удалить."
+
+#: fission180/neon_prefs_ui.py
+msgid "Colours"
+msgstr "Цвета"
+
+#: fission180/neon_prefs_ui.py
+msgid "Delete the colour set {name}? This cannot be undone."
+msgstr "Удалить набор цветов «{name}»? Отменить это нельзя."
+
+#: fission180/neon_prefs_ui.py
+msgid "Effects over the 3D view"
+msgstr "Эффекты поверх 3D-вида"
+
+#: fission180/neon_prefs_ui.py
+msgid "Extras"
+msgstr "Дополнительно"
+
+#: fission180/neon_prefs_ui.py
+msgid "Hologram bodies"
+msgstr "Тела-голограммы"
+
+#: fission180/neon_prefs_ui.py
+msgid "Home's background moves gently (the grid and scan lines)."
+msgstr "Фон вкладки «Главная» плавно движется (сетка и строки развёртки)."
+
+#: fission180/neon_prefs_ui.py
+msgid "How strong the effects are over the 3D view, where you model (kept lower so fine edges stay clear)."
+msgstr "Задаёт силу эффектов поверх 3D-вида, где вы моделируете (она меньше, чтобы тонкие рёбра оставались чёткими)."
+
+#: fission180/neon_prefs_ui.py
+msgid "In use: {title}. Hover a preset to see what it is named after."
+msgstr "Используется: {title}. Наведите указатель на набор, чтобы узнать, в честь чего он назван."
+
+#: fission180/neon_prefs_ui.py
+msgid "Keep it"
+msgstr "Оставить"
+
+#: fission180/neon_prefs_ui.py
+msgid "Keep the colours in use under your own name, and come back to them with a click."
+msgstr "Сохраняет текущие цвета под вашим именем, чтобы вернуться к ним одним щелчком."
+
+#: fission180/neon_prefs_ui.py
+msgid "Moving scan band"
+msgstr "Бегущая полоса развёртки"
+
+#: fission180/neon_prefs_ui.py
+#: fission180/prefs_core.py
+msgid "Neon Lights"
+msgstr "Неоновые огни"
+
+#: fission180/neon_prefs_ui.py
+msgid "Over the 3D view"
+msgstr "Поверх 3D-вида"
+
+#: fission180/neon_prefs_ui.py
+msgid "Pick a colour"
+msgstr "Выберите цвет"
+
+#: fission180/neon_prefs_ui.py
+msgid "Pick the {name} colour. {tip}"
+msgstr "Позволяет выбрать цвет «{name}». {tip}"
+
+#: fission180/neon_prefs_ui.py
+msgid "Presets"
+msgstr "Готовые наборы"
+
+#: fission180/neon_prefs_ui.py
+msgid "Reset to preset"
+msgstr "Сбросить к набору"
+
+#: fission180/neon_prefs_ui.py
+#: fission180/qt_words.py
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Save"
+msgstr "Сохранить"
+
+#: fission180/neon_prefs_ui.py
+msgid "Screen effects"
+msgstr "Экранные эффекты"
+
+#: fission180/neon_prefs_ui.py
+msgid "Short soft sounds for clicks, opening panels and finishing commands."
+msgstr "Короткие мягкие звуки при щелчках, открытии панелей и завершении команд."
+
+#: fission180/neon_prefs_ui.py
+msgid "Switch to Neon Lights"
+msgstr "Перейти на «Неоновые огни»"
+
+#: fission180/neon_prefs_ui.py
+msgid "The chosen set gets the name typed on the left."
+msgstr "Даёт выбранному набору имя, введённое слева."
+
+#: fission180/neon_prefs_ui.py
+msgid "The {name} colour as #rrggbb (Enter to use it)."
+msgstr "Цвет «{name}» в виде #rrggbb (Enter — применить)."
+
+#: fission180/neon_prefs_ui.py
+msgid "These settings are for the Neon Lights look (a cyberpunk window in colours you choose). The look in use now is {look}."
+msgstr "Эти настройки относятся к оформлению «Неоновые огни» (окно в стиле киберпанк в выбранных вами цветах). Сейчас используется оформление: {look}."
+
+#: fission180/neon_prefs_ui.py
+msgid "Type a name for your colours first."
+msgstr "Сначала введите имя для ваших цветов."
+
+#: fission180/neon_prefs_ui.py
+msgid "UI sounds"
+msgstr "Звуки интерфейса"
+
+#: fission180/neon_prefs_ui.py
+msgctxt "loudness"
+msgid "Volume"
+msgstr "Громкость"
+
+#: fission180/neon_prefs_ui.py
+#: fission180/properties_ui.py
+#: fission180/simulation_results.py
+#: fission180/simulation_studies_core.py
+msgid "Yes"
+msgstr "Да"
+
+#: fission180/neon_prefs_ui.py
+msgid "Your colour sets"
+msgstr "Ваши наборы цветов"
+
+#: fission180/neon_prefs_ui.py
+msgid "Your own colours go; the preset's come back."
+msgstr "Убирает ваши цвета и возвращает цвета готового набора."
+
+#: fission180/neon_prefs_ui.py
+msgid "Your Text colour is too faint on this Background: the look shows it a little brighter so words stay readable."
+msgstr "Цвет текста слишком бледный для этого фона: он показан немного ярче, чтобы текст оставался читаемым."
+
+#: fission180/neon_prefs_ui.py
+msgid "{effect} strength"
+msgstr "Сила эффекта «{effect}»"
+
+#: fission180/neon_prefs_ui.py
+msgid "{name} colour"
+msgstr "Цвет «{name}»"
+
+#: fission180/neon_prefs_ui.py
+msgid "▸ More"
+msgstr "▸ Ещё"
+
+#: fission180/neon_prefs_ui.py
+msgid "▾ More"
+msgstr "▾ Ещё"
+
+#: fission180/quest_android_core.py
+msgid "(VR said: {detail})"
+msgstr "(ответ VR: {detail})"
+
+#: fission180/quest_android_core.py
+msgid "Designs are saved in Fission's own folder on this device, not in {folder} ({reason}). Android deletes that folder when Fission 180 is uninstalled. To keep designs in the shared Documents folder, turn on {setting}, then start Fission 180 again."
+msgstr "Проекты сохраняются в собственной папке Fission на этом устройстве, а не в {folder} ({reason}). Android удаляет эту папку при удалении Fission 180. Чтобы хранить проекты в общей папке «Documents», включите «{setting}» и снова запустите Fission 180."
+
+#: fission180/quest_android_core.py
+msgid "Designs: {folder}"
+msgstr "Проекты: {folder}"
+
+#: fission180/quest_android_core.py
+msgid "Fission 180 has no all-files access"
+msgstr "у Fission 180 нет доступа ко всем файлам"
+
+#: fission180/quest_android_core.py
+msgid "Fission 180 {version} is starting."
+msgstr "Запуск Fission 180 {version}…"
+
+#: fission180/quest_android_core.py
+msgid "Fission 180 {version} started."
+msgstr "Программа Fission 180 {version} запущена."
+
+#: fission180/quest_android_core.py
+msgid "On a phone or tablet Fission 180 opens its own window next (flat mode); on a headset it shows itself only in VR."
+msgstr "На телефоне или планшете Fission 180 затем открывает собственное окно (плоский режим); на шлеме программа видна только в VR."
+
+#: fission180/quest_android_core.py
+msgid "Settings > Apps > Fission 180 > All files access"
+msgstr "Настройки > Приложения > Fission 180 > Доступ ко всем файлам"
+
+#: fission180/quest_android_core.py
+msgid "Start steps:"
+msgstr "Шаги запуска:"
+
+#: fission180/quest_android_core.py
+msgid "the shared Documents folder cannot be written"
+msgstr "в общую папку «Documents» нельзя записывать"
+
+#: fission180/quest_android_core.py
+msgid "the shared Documents folder cannot be written ({error})"
+msgstr "в общую папку «Documents» нельзя записывать ({error})"
+
+#: fission180/quest_android_core.py
+msgid "this build of Fission 180 has no VR module"
+msgstr "в этой сборке Fission 180 нет модуля VR"
+
+#: fission180/quest_android_core.py
+msgid "this device has no VR runtime"
+msgstr "на этом устройстве нет среды VR"
+
+#: fission180/quest_android_core.py
+msgid "this device has no VR runtime (it is not a VR headset)"
+msgstr "на этом устройстве нет среды VR (это не VR-шлем)"
+
+#: fission180/quest_android_core.py
+msgid "This device is not a VR headset: Fission 180 opens its own window when the start is done (flat mode)."
+msgstr "Это устройство — не VR-шлем: после запуска Fission 180 откроет собственное окно (плоский режим)."
+
+#: fission180/quest_android_core.py
+msgid "VR could not start on this device: {problem}."
+msgstr "Не удалось запустить VR на этом устройстве: {problem}."
+
+#: fission180/quest_android_core.py
+msgid "VR did not say why"
+msgstr "VR не сообщил причину"
+
+#: fission180/quest_android_core.py
+msgid "{n} design saved earlier is still in Fission's own folder ({folder}), which Android deletes when Fission 180 is uninstalled: open it and save it into the shared Documents folder to keep it."
+msgid_plural "{n} designs saved earlier are still in Fission's own folder ({folder}), which Android deletes when Fission 180 is uninstalled: open each and save it into the shared Documents folder to keep it."
+msgstr[0] "{n} сохранённый ранее проект всё ещё находится в собственной папке Fission ({folder}), которую Android удаляет при удалении Fission 180. Чтобы не потерять его, откройте его и сохраните в общей папке «Documents»."
+msgstr[1] "{n} сохранённых ранее проекта всё ещё находятся в собственной папке Fission ({folder}), которую Android удаляет при удалении Fission 180. Чтобы не потерять их, откройте каждый и сохраните в общей папке «Documents»."
+msgstr[2] "{n} сохранённых ранее проектов всё ещё находятся в собственной папке Fission ({folder}), которую Android удаляет при удалении Fission 180. Чтобы не потерять их, откройте каждый и сохраните в общей папке «Documents»."
+
+#: fission180/quest_mode_core.py
+msgid "Capture Image is not available on the Quest: {reason}, so the 3D view takes no pictures"
+msgstr "Команда «Сохранить снимок вида» недоступна на Quest: {reason}, поэтому 3D-вид не делает снимков"
+
+#: fission180/quest_mode_core.py
+msgid "Esc in the View workspace"
+msgstr "Esc в рабочем пространстве «Вид»"
+
+#: fission180/quest_mode_core.py
+msgid "Export Everything writes no picture on the Quest ({reason}); the other files are written"
+msgstr "«Экспортировать всё» не записывает изображение на Quest ({reason}); остальные файлы записываются"
+
+#: fission180/quest_mode_core.py
+msgid "on the Quest only VR may draw the design (one OpenGL context: VR's)"
+msgstr "на Quest проект может отображать только VR (контекст OpenGL один, и он занят VR)"
+
+#: fission180/quest_mode_core.py
+msgid "Publishing a video is not available on the Quest: {reason}, so the 3D view renders no frames"
+msgstr "Публикация видео недоступна на Quest: {reason}, поэтому 3D-вид не создаёт кадров"
+
+#: fission180/quest_mode_core.py
+msgid "Quest: {what} does not end VR here (VR is the only screen on the Quest; ≡ > {command} ends Fission)"
+msgstr "Quest: {what} здесь не завершает VR (на Quest нет другого экрана, кроме VR; чтобы закрыть Fission: ≡ > {command})"
+
+#: fission180/quest_mode_core.py
+msgid "Quit Fission 180"
+msgstr "Выйти из Fission 180"
+
+#: fission180/quest_mode_core.py
+msgid "Saving a simulation animation is not available on the Quest: {reason}, so the 3D view renders no frames"
+msgstr "Сохранение анимации симуляции недоступно на Quest: {reason}, поэтому 3D-вид не создаёт кадров"
+
+#: fission180/quest_mode_core.py
+msgid "The simulation report has no pictures of the 3D view on the Quest ({reason})"
+msgstr "В отчёте о симуляции на Quest нет изображений 3D-вида ({reason})"
+
+#: fission180/quest_mode_core.py
+msgid "the VR command or View's VR button"
+msgstr "команда VR или кнопка «VR» в рабочем пространстве «Вид»"
+
+#: fission180/quest_mode_core.py
+msgid "{what}: not on the Quest ({reason})"
+msgstr "{what}: недоступно на Quest ({reason})"
+
+#: fission180/quest_shell_core.py
+#: fission180/update_ui.py
+msgid "Check for Updates"
+msgstr "Проверить обновления"
+
+#: fission180/quest_shell_core.py
+msgid "Fission 180 is updated with its new .apk: in the browser open {address}, download the newest .apk and open it to install it over this app. Your designs and settings stay."
+msgstr "Fission 180 обновляется новым файлом .apk: в браузере откройте {address}, загрузите самый новый .apk и откройте его, чтобы установить поверх этого приложения. Проекты и настройки сохранятся."
+
+#: fission180/quest_shell_core.py
+msgid "On the Quest no folder window opens: it is in {folder}"
+msgstr "На Quest окно папки не открывается: файл находится в {folder}"
+
+#: fission180/quest_shell_core.py
+msgid "On the Quest, Fission 180 is updated with its new .apk: in the headset's browser open {address}, download the newest .apk and open it to install it over this one. Your designs and settings stay."
+msgstr "На Quest Fission 180 обновляется новым файлом .apk: в браузере шлема откройте {address}, загрузите самый новый .apk и откройте его, чтобы установить поверх этой версии. Проекты и настройки сохранятся."
+
+#: fission180/quest_shell_core.py
+msgid "Simulation, Generative Design and Render are on the PC"
+msgstr "Симуляция, генеративное проектирование и визуализация — на ПК"
+
+#: fission180/quest_shell_core.py
+msgid "Simulation, Generative Design and Render are on the PC: open this design there to use them (its studies and scene settings are kept)"
+msgstr "Симуляция, генеративное проектирование и визуализация — на ПК: чтобы работать с ними, откройте этот проект там (его исследования и настройки сцены сохраняются)"
+
+#: fission180/quest_shell_core.py
+msgid "≡  ›  Home, New or Open"
+msgstr "≡  ›  Главная, Создать или Открыть"
+
+#: fission180/quest_shell_core.py
+msgid "≡ is the menu button on your left controller"
+msgstr "≡ — кнопка меню на левом контроллере"
+
+#: fission180/touchpad_core.py
+msgid "Reversed"
+msgstr "Обратная"
+
+#: fission180/vr_ai_core.py
+#: fission180/vr_home.py
+msgid "Type it on the keyboard"
+msgstr "Введите текст с клавиатуры"
+
+#: fission180/vr_app_core.py
+msgid "your headset's program did not answer ({code}). Start Virtual Desktop's streamer, SteamVR or Meta's PC app, put the headset on, and try again."
+msgstr "программа вашего шлема не ответила ({code}). Запустите Virtual Desktop Streamer, SteamVR или приложение Meta для ПК, наденьте шлем и повторите попытку."
+
+#: fission180/vr_app_core.py
+msgid "your headset's program did not answer. Start Virtual Desktop's streamer, SteamVR or Meta's PC app, put the headset on, and try again."
+msgstr "программа вашего шлема не ответила. Запустите Virtual Desktop Streamer, SteamVR или приложение Meta для ПК, наденьте шлем и повторите попытку."
+
+#: fission180/vr_beta.py
+msgid "Start VR"
+msgstr "Запустить VR"
+
+#: fission180/vr_beta.py
+msgid ""
+"VR shows your design in a VR headset at true size, with Fission 180's tools in your hands. It is a beta: it works, but it is not finished, and it has been tested on one setup only.\n"
+"\n"
+"Tested: a Meta Quest 3 through Virtual Desktop on Windows (Virtual Desktop's own OpenXR runtime, VDXR).\n"
+"Not tested yet: SteamVR, Quest Link and Windows Mixed Reality headsets. They may work; if yours does not, please tell us (Help > Report a Problem).\n"
+"Linux: only an X11 desktop works, not Wayland.\n"
+"\n"
+"Before you start: open your headset's PC app (for the Quest 3, the Virtual Desktop Streamer), put the headset on and connect it to this computer, then press Start VR."
+msgstr ""
+"VR показывает проект в VR-шлеме в натуральную величину, а инструменты Fission 180 у вас в руках. Это бета-версия: она работает, но не завершена и проверена только на одной конфигурации.\n"
+"\n"
+"Проверено: Meta Quest 3 через Virtual Desktop в Windows (собственная среда OpenXR Virtual Desktop, VDXR).\n"
+"Ещё не проверено: SteamVR, Quest Link и шлемы Windows Mixed Reality. Они могут работать; если ваш не работает, сообщите нам («Справка > Сообщить о проблеме»).\n"
+"Linux: работает только рабочий стол X11, не Wayland.\n"
+"\n"
+"Перед началом: откройте на ПК приложение вашего шлема (для Quest 3 — Virtual Desktop Streamer), наденьте шлем и подключите его к этому компьютеру, затем нажмите «Запустить VR»."
+
+#: fission180/vr_beta.py
+msgid "Your design in a VR headset, at true size; again to end VR. A beta: tested with a Meta Quest 3 through Virtual Desktop on Windows (start the Virtual Desktop Streamer first)."
+msgstr "Показывает проект в VR-шлеме в натуральную величину; повторное нажатие завершает VR. Бета-версия: проверено с Meta Quest 3 через Virtual Desktop в Windows (сначала запустите Virtual Desktop Streamer)."
+
+#: fission180/vr_keyboard_core.py
+#: fission180/vr_keypad_core.py
+msgctxt "a key"
+msgid "Enter"
+msgstr "Enter"
+
+#: fission180/vr_keyboard_core.py
+msgctxt "a key"
+msgid "Esc"
+msgstr "Esc"
+
+#: fission180/vr_keyboard_core.py
+msgctxt "a key"
+msgid "Hide"
+msgstr "Скрыть"
+
+#: fission180/vr_keyboard_core.py
+#: fission180/vr_keypad_core.py
+msgctxt "a key"
+msgid "Next"
+msgstr "Далее"
+
+#: fission180/vr_keypad_core.py
+msgctxt "a key"
+msgid "unit"
+msgstr "ед."
+
+#: fission180/vr_menus.py
+msgid "Fission 180 is still working: wait for it, or press Cancel."
+msgstr "Fission 180 ещё работает: подождите или нажмите «Отмена»."
+
+#: fission180/vr_menus_core.py
+msgid "AI panel"
+msgstr "Панель ИИ"
+
+#: fission180/vr_menus_core.py
+msgid "As is"
+msgstr "Как есть"
+
+#: fission180/vr_menus_core.py
+msgctxt "move backwards"
+msgid "Back"
+msgstr "Назад"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgid "Black"
+msgstr "Чёрный"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgid "Blue"
+msgstr "Синий"
+
+#: fission180/vr_menus_core.py
+msgid "City"
+msgstr "Город"
+
+#: fission180/vr_menus_core.py
+msgid "Close VR"
+msgstr "Закрыть VR"
+
+#: fission180/vr_menus_core.py
+msgid "CONTROLLER POSITION"
+msgstr "ПОЛОЖЕНИЕ КОНТРОЛЛЕРОВ"
+
+#: fission180/vr_menus_core.py
+msgid "CONTROLLER SIZE"
+msgstr "РАЗМЕР КОНТРОЛЛЕРОВ"
+
+#: fission180/vr_menus_core.py
+msgid "Display & grid"
+msgstr "Отображение и координатная сетка"
+
+#: fission180/vr_menus_core.py
+msgid "DISPLAY & GRID"
+msgstr "ОТОБРАЖЕНИЕ И КООРДИНАТНАЯ СЕТКА"
+
+#: fission180/vr_menus_core.py
+msgid "DRAW STYLE"
+msgstr "СТИЛЬ ОТОБРАЖЕНИЯ"
+
+#: fission180/vr_menus_core.py
+msgid "FILE"
+msgstr "ФАЙЛ"
+
+#: fission180/vr_menus_core.py
+msgid "Flat lines"
+msgstr "Грани и рёбра"
+
+#: fission180/vr_menus_core.py
+msgctxt "move forwards"
+msgid "Forward"
+msgstr "Вперёд"
+
+#: fission180/vr_menus_core.py
+msgid "Fwd {distance} cm"
+msgstr "Вперёд {distance} см"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgid "Gradient"
+msgstr "Градиент"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgid "Green"
+msgstr "Зелёный"
+
+#: fission180/vr_menus_core.py
+msgid "GREEN SCREEN"
+msgstr "ЗЕЛЁНЫЙ ЭКРАН"
+
+#: fission180/vr_menus_core.py
+msgid "Hidden line"
+msgstr "Невидимые линии"
+
+#: fission180/vr_menus_core.py
+msgctxt "move up"
+msgid "Higher"
+msgstr "Выше"
+
+#: fission180/vr_menus_core.py
+msgid "Hologram"
+msgstr "Голограмма"
+
+#: fission180/vr_menus_core.py
+msgid "Keep the picture moving while Fission computes"
+msgstr "Не останавливать изображение во время расчётов Fission"
+
+#: fission180/vr_menus_core.py
+msgctxt "green screen: the headset makes the chosen colour see-through"
+msgid "Keying"
+msgstr "Хромакей"
+
+#: fission180/vr_menus_core.py
+msgid "Keying off: a plain dark void"
+msgstr "Хромакей отключён: ровная тёмная пустота"
+
+#: fission180/vr_menus_core.py
+msgid "Keying off: passthrough shows your room"
+msgstr "Хромакей отключён: сквозной обзор показывает вашу комнату"
+
+#: fission180/vr_menus_core.py
+msgctxt "move down"
+msgid "Lower"
+msgstr "Ниже"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgid "Magenta"
+msgstr "Пурпурный"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgctxt "strength"
+msgid "Normal"
+msgstr "Обычное"
+
+#: fission180/vr_menus_core.py
+msgid "Nothing yet: refusals, tool prompts and problems are listed here."
+msgstr "Пока пусто: здесь перечисляются отказы, подсказки инструментов и проблемы."
+
+#: fission180/vr_menus_core.py
+msgid "Passthrough"
+msgstr "Сквозной обзор"
+
+#: fission180/vr_menus_core.py
+msgid "Passthrough: see your room"
+msgstr "Сквозной обзор: видна ваша комната"
+
+#: fission180/vr_menus_core.py
+msgid "PICTURE"
+msgstr "ИЗОБРАЖЕНИЕ"
+
+#: fission180/vr_menus_core.py
+msgid "Reset to true size"
+msgstr "Вернуть натуральную величину"
+
+#: fission180/vr_menus_core.py
+msgid "Set Virtual Desktop's green screen to these numbers"
+msgstr "Задайте эти числа для зелёного экрана в Virtual Desktop"
+
+#: fission180/vr_menus_core.py
+msgid "SKYBOX"
+msgstr "НЕБО"
+
+#: fission180/vr_menus_core.py
+msgctxt "against the hand's shaking"
+msgid "SMOOTHING"
+msgstr "СГЛАЖИВАНИЕ"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgctxt "strength"
+msgid "Strong"
+msgstr "Сильное"
+
+#: fission180/vr_menus_core.py
+msgid "TOOLBAR"
+msgstr "ПАНЕЛЬ ИНСТРУМЕНТОВ"
+
+#: fission180/vr_menus_core.py
+msgid "Up {distance} cm"
+msgstr "Вверх {distance} см"
+
+#: fission180/vr_menus_core.py
+msgid "VR settings"
+msgstr "Настройки VR"
+
+#: fission180/vr_menus_core.py
+msgid "YOUR ROOM"
+msgstr "ВАША КОМНАТА"
+
+#: fission180/vr_menus_core.py
+msgid "‹ Back"
+msgstr "‹ Назад"
+
+#: fission180/vr_menus_core.py
+msgid "⚠ Near the key in this look: {colours}"
+msgstr "⚠ Близко к цвету хромакея в этом оформлении: {colours}"
+
+#: fission180/vr_messages_core.py
+msgid "A step"
+msgstr "Шаг"
+
+#: fission180/vr_messages_core.py
+msgid "{n} more step failed too."
+msgid_plural "{n} more steps failed too."
+msgstr[0] "Не выполнен ещё {n} шаг."
+msgstr[1] "Не выполнены ещё {n} шага."
+msgstr[2] "Не выполнено ещё {n} шагов."
+
+#: fission180/vr_messages_core.py
+msgid "{step} failed."
+msgstr "{step}: ошибка."
+
+#: fission180/vr_messages_core.py
+msgid "{step} failed: {reason}."
+msgstr "{step}: ошибка. Причина: {reason}."
+
+#: fission180/vr_settings_core.py
+msgid "Fission closed last time while it kept the picture moving. That is off now, until the next version or until you switch it on again on the VR page"
+msgstr "В прошлый раз работа Fission завершилась, когда поддерживалось движение изображения. Теперь эта функция отключена — до следующей версии или пока вы снова не включите её на странице VR"
+
+#: fission180/vr_settings_core.py
+msgid "Geometric city"
+msgstr "Геометрический город"
+
+#: fission180/vr_settings_core.py
+msgid "Passthrough stopped: the headset cannot show your room right now"
+msgstr "Сквозной обзор остановлен: шлем сейчас не может показать вашу комнату"
+
+#: fission180/vr_settings_core.py
+msgid "The picture is kept moving from the next start of VR"
+msgstr "Изображение не будет останавливаться со следующего запуска VR"
+
+#: fission180/vr_settings_core.py
+msgid "White"
+msgstr "Белый"
+
+#: fission180/vr_view.py
+msgid "Open a design first: VR shows the design in front."
+msgstr "Сначала откройте проект: VR показывает активный проект."
+
+#: fission180/vr_view.py
+msgid "This build of Fission 180 has no VR support."
+msgstr "В этой сборке Fission 180 нет поддержки VR."
+
+#: fission180/vr_view.py
+msgid "VR could not get OpenGL: {error}"
+msgstr "Не удалось получить OpenGL для VR: {error}"
+
+#: fission180/vr_view.py
+msgid "VR did not start: {reason}"
+msgstr "Не удалось запустить VR: {reason}"
+
+#: fission180/vr_windows.py
+msgid ""
+"Open a design to see\n"
+"its browser and timeline"
+msgstr ""
+"Откройте проект, чтобы увидеть\n"
+"его дерево модели и историю построения"
+
+#: fission180/vr_windows.py
+msgid "Type the name on the keyboard"
+msgstr "Введите имя с клавиатуры"

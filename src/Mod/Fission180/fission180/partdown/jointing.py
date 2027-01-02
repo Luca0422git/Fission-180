@@ -11,6 +11,7 @@ import FreeCAD as App
 
 from .. import log
 from . import build, placing, values
+from ..i18n import tr
 
 KINDS = {"fixed": "rigid", "revolute": "revolute", "prismatic": "slider", "cylindrical": "cylindrical", "ball": "ball",
          "planar": "planar", "pin_slot": "pinslot"}  # fmt: skip
@@ -37,7 +38,7 @@ class Joints:
         going = [j for j in every if only is None or j["id"] in only]
         closing = [j for j in going if j.get("close")]
         for joint in [j for j in going if not j.get("close")] + closing:
-            self._say("Joint: %s" % joint["title"])
+            self._say(tr("Joint: {name}", name=joint["title"]))
             self._tried(joint, lambda: self._joint(joint, ends, path, assembly))
         if closing:
             self._tried(closing[-1], lambda: self._close(every, path))
@@ -52,7 +53,7 @@ class Joints:
         except Exception as exc:
             if joint not in self.unjoined:
                 self.unjoined.append(joint)
-            self.finding(joint, "the joint was not made: %s" % exc)
+            self.finding(joint, tr("the joint was not made: {error}", error=str(exc)))
 
     def _joint_there(self, joint, path):
         """The joint of a line, made now or before (an update), or None."""
@@ -76,7 +77,7 @@ class Joints:
 
         kind = KINDS.get(joint["kind"])
         if kind is None:
-            raise build.Cannot("Fission has no joint that keeps two axes %s and lets a part slide every way." % joint["kind"])
+            raise build.Cannot(tr("Fission has no joint that keeps two axes parallel and lets a part slide every way."))
         if joint["kind"] == "fixed" and self._just_grounded(joint, ends, path):
             return
         sides = {word: self._side(joint, word, ends, path, assembly) for word in ("a", "b")}
@@ -123,20 +124,20 @@ class Joints:
         end, off = joint[word], "offset_" + word
         frame = self._own_frame(end, ends, path)
         if frame is None:
-            raise build.Cannot("its place follows from a face.")
+            raise build.Cannot(tr("its place follows from a face."))
         if "use" not in end:
             return {"part": self._standing_frame(end, frame, path, assembly), "frame": self._with_offset(joint, word, frame),
                     "nums": None, "pick": None, "moves": False}  # fmt: skip
         part = self._part_of(end, path)
         if part is None:
-            raise build.Cannot("one of its parts is not there.")
+            raise build.Cannot(tr("one of its parts is not there."))
         nums, pick = self._origin_nums(end, path), None
         away = self._beside(joint, word)
         if nums is None and self._follows_shape(end, path):
             pick = None if away is None else self._on_the_rim(part, frame)
             if pick is None:
-                self.finding(joint, "The place of %s in %s follows from a face. When a parameter moves that face, this joint"
-                                    " does not go along." % (end["frame"], part.Label), "note")  # fmt: skip
+                self.finding(joint, tr("The place of {name} in {part} follows from a face. When a parameter moves that face, this joint"
+                                    " does not go along.", name=end["frame"], part=part.Label), "note")  # fmt: skip
         if off in joint and nums is not None:
             away = placement(frame).Rotation.multVec(placement(placing.offset(joint, word)).Base)
             nums = [(value + far, "%s + %s mm" % (text, values.digits(far)) if text and abs(far) > 1e-9 else text)
@@ -159,7 +160,7 @@ class Joints:
     def _with_offset(joint, word, frame):
         found = placing.offset(joint, word)
         if found is None:
-            raise build.Cannot("the file does not say which way the x of its offset_%s points." % word)
+            raise build.Cannot(tr("the file does not say which way the x of its offset_{side} points.", side=word))
         return placing.joined(frame, found)
 
     def _picked(self, side, joint, word):
@@ -252,7 +253,7 @@ class Joints:
         if found is not None:
             return found
         holder = self.homes.get(assembly["id"]) if path else self._holder(assembly)
-        title = "World" if end.get("world") else next(
+        title = "World" if end.get("world") else next(  # no-tr
             (f["title"] for f in assembly["frames"] if f["id"] == end["frame"]), end["frame"])  # fmt: skip
         part = components.new_component(self.doc, title, holder)
         build.mark(part, key)
@@ -385,12 +386,12 @@ class Joints:
             joints.solve(self.doc, hold=[one for _j, one, _v in drivers])
         open_ = [j["title"] for j, one in made if one is not None and joints.is_joint(one) and not joints.satisfied(one, 1e-3)]
         if open_:
-            raise build.Cannot("the ring does not close where the file puts its parts (%s)." % ", ".join(open_))
+            raise build.Cannot(tr("the ring does not close where the file puts its parts ({joints}).", joints=", ".join(open_)))
         for j, one, (angle, slide) in drivers:
             now = joints.value(one)
             if joints.has_angle(one) and abs(math.remainder(now[0] - angle, 360.0)) > 0.01 or (
                     joints.has_slide(one) and abs(now[1] - slide) > 0.01):  # fmt: skip
-                raise build.Cannot("the ring closes only when %s moves away from its value." % j["title"])
+                raise build.Cannot(tr("the ring closes only when {joint} moves away from its value.", joint=j["title"]))
 
     # -- joints that move with others
 
@@ -415,16 +416,16 @@ class Joints:
         leader = next((j for j in assembly["joints"] if j["id"] == name), None)
         other = self._joint_there(leader, path) if leader is not None else None
         if other is None or not joints.is_joint(other):
-            raise build.Cannot("the joint %s that it follows is not there." % joint["follows"])
+            raise build.Cannot(tr("the joint {joint} that it follows is not there.", joint=joint["follows"]))
         mine = "slide" if joint["kind"] == "prismatic" else "angle"
         lead = "slide" if motion in ("x", "z") or leader["kind"] == "prismatic" else "angle"
         if joint.get("per_turn") is not None:
             if mine == lead:
-                raise build.Cannot("per_turn: joins a turn with a slide, and here both are the same.")
+                raise build.Cannot(tr("per_turn: joins a turn with a slide, and here both are the same."))
             far = values.number(joint["per_turn"])
             first, second = (360.0, far) if lead == "angle" else (far, 360.0)
         elif mine != lead:
-            raise build.Cannot("a turn that follows a slide needs per_turn:.")
+            raise build.Cannot(tr("a turn that follows a slide needs per_turn:."))
         else:
             first, second = 1.0, values.number(joint["ratio"]) if joint.get("ratio") is not None else 1.0
         link = joints.create_motion_link(self.doc, other, made, first, second, motion1=lead, motion2=mine)

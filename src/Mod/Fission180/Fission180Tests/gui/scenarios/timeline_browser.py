@@ -263,7 +263,7 @@ def check_rolled():
 def drag_marker_to_end():
     marker = tl().marker()
     last = tl()._buttons[-1]
-    end = last.mapToGlobal(last.rect().center()) + QtCore.QPoint(30, 0)
+    end = last.mapToGlobal(last.rect().center()) + QtCore.QPoint(-30 if last.isRightToLeft() else 30, 0)
     w.drag(marker, QtCore.QPoint(4, 4), end)
 
 
@@ -289,10 +289,16 @@ def check_end():
 
 
 # -- reorder by dragging --------------------------------------------------------------------
+def before(button):
+    """The edge of a step's button that comes first (the right one in a language read from the right)."""
+    x = button.width() - 3 if button.isRightToLeft() else 2
+    return button.mapToGlobal(QtCore.QPoint(x, button.height() // 2))
+
+
 def drag_extrude_before_its_sketch():
     b = step_button("Extrude 2")
     target = step_button("Sketch 2")
-    end = target.mapToGlobal(QtCore.QPoint(2, target.height() // 2))
+    end = before(target)
     s["order"] = tl().titles()
     w.drag(b, w.center(b), end)
 
@@ -311,7 +317,7 @@ def check_refused():
 def drag_sketch_before_box():
     b = step_button("Sketch 2")
     target = step_button("Extrude 1")
-    w.drag(b, w.center(b), target.mapToGlobal(QtCore.QPoint(2, target.height() // 2)))
+    w.drag(b, w.center(b), before(target))
 
 
 def check_refused_2():

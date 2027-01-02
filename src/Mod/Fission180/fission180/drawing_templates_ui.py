@@ -13,20 +13,29 @@ from . import drawing_core as core
 from .compat import QtWidgets
 from .drawing_ui import DrawingPanel
 from .number_box import NumberBox
+from .i18n import tr
 
-COLUMNS = ("Field", "Caption", "X", "Y", "Width", "Height", "Text")
+COLUMNS = (
+    tr("Field", about="of a title block"),
+    tr("Caption"),
+    "X",
+    "Y",
+    tr("Width"),
+    tr("Height"),
+    tr("Text", about="how high a field's letters are"),
+)
 
 
 class TitleBlockLayoutPanel(DrawingPanel):
-    title = "Title Block Layout"
+    title = tr("Title Block Layout")
     icon = "dw_title_block"
 
     def __init__(self, page):
         super().__init__(page, self.title)
         if not drawing._get(page, "Fission180TitleBlock", True):
             raise drawing.DrawingError(
-                "This sheet has no title block (a blank sheet): make the drawing with a "
-                "title block to lay one out."
+                tr("This sheet has no title block (a blank sheet): make the drawing with a "
+                "title block to lay one out.")
             )
         layout = drawing.layout_of(page) or core.default_layout()
         self.logo = layout.get("logo")  # (chosen in the Title Block dialog)
@@ -39,18 +48,18 @@ class TitleBlockLayoutPanel(DrawingPanel):
             box.setDecimals(1)
             box.setSuffix(" mm")
             box.setValue(float(value))
-            self.layout.addRow("Width" if box is self.width else "Height", box)
+            self.layout.addRow(tr("Width") if box is self.width else tr("Height"), box)
         self.grid = QtWidgets.QTableWidget(0, len(COLUMNS))
         self.grid.setObjectName("Fission180TitleFields")
         self.grid.setHorizontalHeaderLabels(list(COLUMNS))
         self.grid.setMinimumHeight(220)
         self.layout.addRow(self.grid)
         row = QtWidgets.QHBoxLayout()
-        self.add_button = QtWidgets.QPushButton("Add Field")
+        self.add_button = QtWidgets.QPushButton(tr("Add Field"))
         self.add_button.setObjectName("Fission180AddTitleField")
-        self.delete_button = QtWidgets.QPushButton("Delete Field")
+        self.delete_button = QtWidgets.QPushButton(tr("Delete Field"))
         self.delete_button.setObjectName("Fission180DeleteTitleField")
-        self.reset_button = QtWidgets.QPushButton("Fission 180's")
+        self.reset_button = QtWidgets.QPushButton(tr("Fission 180's"))
         self.reset_button.setObjectName("Fission180DefaultTitleBlock")
         for button in (self.add_button, self.delete_button, self.reset_button):
             row.addWidget(button)
@@ -59,8 +68,8 @@ class TitleBlockLayoutPanel(DrawingPanel):
         self.layout.addRow(holder)
         self.name = QtWidgets.QLineEdit()
         self.name.setObjectName("Fission180TemplateName")
-        self.name.setPlaceholderText("A name for this template")
-        self.save_button = QtWidgets.QPushButton("Save as Template")
+        self.name.setPlaceholderText(tr("A name for this template"))
+        self.save_button = QtWidgets.QPushButton(tr("Save as Template"))
         self.save_button.setObjectName("Fission180SaveTemplate")
         save_row = QtWidgets.QHBoxLayout()
         save_row.addWidget(self.name)
@@ -77,7 +86,7 @@ class TitleBlockLayoutPanel(DrawingPanel):
         self.reset_button.clicked.connect(self.reset)
         self.save_button.clicked.connect(self.save_template)
         self.finish_layout()
-        self.say("Type into the fields: the title block follows. OK keeps it.")
+        self.say(tr("Type into the fields: the title block follows. OK keeps it."))
 
     # -- the list ---------------------------------------------------------------------------
     def _fill(self, layout):
@@ -146,7 +155,7 @@ class TitleBlockLayoutPanel(DrawingPanel):
     def delete_field(self):
         row = self.grid.currentRow()
         if row < 0:
-            self.message.setText("Click a field first.")
+            self.message.setText(tr("Click a field first."))
             return
         self.grid.removeRow(row)
         self.changed()
@@ -160,7 +169,7 @@ class TitleBlockLayoutPanel(DrawingPanel):
             layout = core.clean_layout(self.layout_now())
             path = drawing_templates.save(self.name.text(), layout)
             self.message.setText("")
-            self.say("Saved: Create Drawing's Template list offers %s." % self.name.text().strip())
+            self.say(tr("Saved: Create Drawing's Template list offers {name}.", name=self.name.text().strip()))
             return path
         except (ValueError, drawing.DrawingError) as exc:
             self.message.setText(str(exc))
@@ -175,8 +184,8 @@ class TitleBlockLayoutPanel(DrawingPanel):
 
 
 class TitleBlockLayoutCommand(drawing_ui._Base):
-    title = "Title Block Layout"
-    tip = "Lay out the title block's fields; save it as a template for new drawings"
+    title = tr("Title Block Layout")
+    tip = tr("Lay out the title block's fields; save it as a template for new drawings")
     icon = "dw_title_block"
 
     def run(self):
@@ -189,8 +198,8 @@ class NewDrawingTemplateCommand(drawing_ui._Base):
     """File > New Drawing Template: an empty sheet of its own with Title Block Layout open on
     it. The template is what Save as Template keeps; the sheet need not be saved."""
 
-    title = "New Drawing Template"
-    tip = "Lay out a title block of your own and save it as a template for new drawings"
+    title = tr("New Drawing Template")
+    tip = tr("Lay out a title block of your own and save it as a template for new drawings")
     icon = "dw_title_block"
 
     def IsActive(self):
@@ -202,8 +211,8 @@ class NewDrawingTemplateCommand(drawing_ui._Base):
         drawing_ui.load_techdraw()
         doc = App.newDocument("DrawingTemplate")
         doc.Label = "Drawing Template"
-        doc.openTransaction("New Drawing Template")
-        page = drawing.create_drawing(doc, [], label="Template", empty=True)
+        doc.openTransaction(tr("New Drawing Template"))
+        page = drawing.create_drawing(doc, [], label="Template", empty=True)  # no-tr
         doc.recompute()
         transactions.close(doc)
         drawing_ui.open_drawing(page)
@@ -211,7 +220,7 @@ class NewDrawingTemplateCommand(drawing_ui._Base):
 
 
 def _lay_out(page):
-    drawing_ui._open_panel(lambda: TitleBlockLayoutPanel(page), "New Drawing Template")
+    drawing_ui._open_panel(lambda: TitleBlockLayoutPanel(page), "New Drawing Template")  # no-tr
 
 
 COMMANDS = {

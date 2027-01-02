@@ -1,0 +1,3392 @@
+# Fission 180 in Portuguese (Brazil) (Português (Brasil)): drawing.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: pt-BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/drawing.py
+msgid "A detail view cannot be broken: break its parent instead."
+msgstr "Não é possível interromper uma vista de detalhe: interrompa a vista principal dela."
+
+#: fission180/drawing.py
+msgid "A radius or a diameter is measured on a circle or an arc."
+msgstr "Um raio ou um diâmetro é medido em um círculo ou em um arco."
+
+#: fission180/drawing.py
+#: fission180/drawing_core.py
+msgctxt "view"
+msgid "Bottom"
+msgstr "Inferior"
+
+#: fission180/drawing.py
+#: fission180/drawing_sheets.py
+msgid "Choose ASME or ISO."
+msgstr "Escolha ASME ou ISO."
+
+#: fission180/drawing.py
+msgid "Choose Full, Slice or Distance."
+msgstr "Escolha Completa, Fatia ou Distância."
+
+#: fission180/drawing.py
+msgid "Choose mm or in."
+msgstr "Escolha mm ou in."
+
+#: fission180/drawing.py
+msgid "Click a circle or an arc for a centre mark."
+msgstr "Clique em um círculo ou em um arco para a marca de centro."
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "Click at least two points for the cut line."
+msgstr "Clique em pelo menos dois pontos para a linha de corte."
+
+#: fission180/drawing.py
+msgid "Click both points on the part: the break takes out what lies between them, and both ends of the part stay."
+msgstr "Clique nos dois pontos sobre a peça: a interrupção retira o que está entre eles, e as duas extremidades da peça ficam."
+
+#: fission180/drawing.py
+msgid "Click two different edges or points: that was the same one twice."
+msgstr "Clique em duas arestas ou dois pontos diferentes: você clicou duas vezes no mesmo."
+
+#: fission180/drawing.py
+msgid "Click two different edges: that was the same edge twice."
+msgstr "Clique em duas arestas diferentes: você clicou duas vezes na mesma aresta."
+
+#: fission180/drawing.py
+msgid "Click two different points along the view to break it."
+msgstr "Clique em dois pontos diferentes ao longo da vista para interrompê-la."
+
+#: fission180/drawing.py
+msgid "Click two straight edges that run side by side."
+msgstr "Clique em duas arestas retas que correm lado a lado."
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "Click two straight edges."
+msgstr "Clique em duas arestas retas."
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Full"
+msgstr "Completa"
+
+#: fission180/drawing.py
+msgid "Isometric (bottom left)"
+msgstr "Isométrica (inferior esquerda)"
+
+#: fission180/drawing.py
+msgid "Isometric (bottom right)"
+msgstr "Isométrica (inferior direita)"
+
+#: fission180/drawing.py
+msgid "Isometric (top left)"
+msgstr "Isométrica (superior esquerda)"
+
+#: fission180/drawing.py
+msgid "Isometric (top right)"
+msgstr "Isométrica (superior direita)"
+
+#: fission180/drawing.py
+#: fission180/drawing_core.py
+msgctxt "view"
+msgid "Left"
+msgstr "Esquerda"
+
+#: fission180/drawing.py
+msgid "Make the circle bigger: drag away from its centre."
+msgstr "Aumente o círculo: arraste para longe do centro."
+
+#: fission180/drawing.py
+msgid "Move off the edge to the side the view should stand on, then click."
+msgstr "Afaste-se da aresta para o lado em que a vista deve ficar e clique."
+
+#: fission180/drawing.py
+msgid "Nothing is shown: show a body, or choose Full Assembly."
+msgstr "Nada está sendo mostrado: mostre um corpo ou escolha Montagem completa."
+
+#: fission180/drawing.py
+msgid "Pick a straight edge of the view (the line has no length)."
+msgstr "Selecione uma aresta reta da vista (a linha não tem comprimento)."
+
+#: fission180/drawing.py
+msgid "Pick an edge of a base, projected or auxiliary view seen square (not an isometric, section or detail view)."
+msgstr "Selecione uma aresta de uma vista plana, seja base, projetada ou auxiliar (não de uma vista isométrica, de seção ou de detalhe)."
+
+#: fission180/drawing.py
+msgid "Pick the bodies or components to draw (tick them in the list)."
+msgstr "Selecione os corpos ou componentes a desenhar (marque-os na lista)."
+
+#: fission180/drawing.py
+msgctxt "section view"
+msgid "Slice"
+msgstr "Fatia"
+
+#: fission180/drawing.py
+msgid "That edge or point is not on the view any more: click it again."
+msgstr "Essa aresta ou esse ponto não está mais na vista: clique de novo."
+
+#: fission180/drawing.py
+msgid "The circle shows nothing of the part: put it over the part's lines."
+msgstr "O círculo não mostra nada da peça: coloque-o sobre as linhas da peça."
+
+#: fission180/drawing.py
+msgid "The cut line does not cross the part: draw it across the part (a section view shows what the line cuts)."
+msgstr "A linha de corte não atravessa a peça: desenhe-a através da peça (uma vista de seção mostra o que a linha corta)."
+
+#: fission180/drawing.py
+#: fission180/drawing_pdf_export.py
+msgid "The PDF could not be written to {path}."
+msgstr "Não foi possível gravar o PDF em {path}."
+
+#: fission180/drawing.py
+msgid "The scale of a view must be more than 0."
+msgstr "A escala de uma vista deve ser maior que 0."
+
+#: fission180/drawing.py
+msgid "The section line has no length: click two different points."
+msgstr "A linha de seção não tem comprimento: clique em dois pontos diferentes."
+
+#: fission180/drawing.py
+msgid "The text size must be more than 0."
+msgstr "O tamanho do texto deve ser maior que 0."
+
+#: fission180/drawing.py
+msgid "The view is still being drawn: try again in a moment."
+msgstr "A vista ainda está sendo desenhada: tente de novo em instantes."
+
+#: fission180/drawing.py
+msgid "The view shows no components."
+msgstr "A vista não mostra componentes."
+
+#: fission180/drawing.py
+msgid "There is already a {side} view of that view."
+msgstr "Já existe uma vista “{side}” dessa vista."
+
+#: fission180/drawing.py
+msgid "There is nothing to draw yet: the design has no solid bodies. Make a body first, then make the drawing."
+msgstr "Ainda não há nada para desenhar: o projeto não tem corpos sólidos. Crie primeiro um corpo e depois o desenho."
+
+#: fission180/drawing.py
+msgid "There is nothing to draw: pick at least one body."
+msgstr "Não há nada para desenhar: selecione pelo menos um corpo."
+
+#: fission180/drawing.py
+msgid "These edges are not parallel: a centreline goes between two edges that run side by side."
+msgstr "Estas arestas não são paralelas: uma linha de centro vai entre duas arestas que correm lado a lado."
+
+#: fission180/drawing.py
+msgid "These edges are parallel: they never meet. Click two edges at an angle."
+msgstr "Estas arestas são paralelas: nunca se encontram. Clique em duas arestas em ângulo."
+
+#: fission180/drawing.py
+msgid "These two edges lie on the same line, so there is no middle between them: click two edges that run side by side."
+msgstr "Estas duas arestas estão na mesma linha, por isso não há meio entre elas: clique em duas arestas que correm lado a lado."
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "This drawing already has a parts list."
+msgstr "Este desenho já tem uma lista de peças."
+
+#: fission180/drawing.py
+msgid "This view is already broken: remove its break first (Delete)."
+msgstr "Esta vista já tem uma interrupção: remova-a primeiro (Excluir)."
+
+#: fission180/drawing.py
+msgid "Two points of the cut line are the same: click different points."
+msgstr "Dois pontos da linha de corte são iguais: clique em pontos diferentes."
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "Type how far behind the cut the section shows (more than 0)."
+msgstr "Digite até que distância atrás do corte a seção mostra (maior que 0)."
+
+#: fission180/drawing.py
+msgid "Type some text: a text note cannot be empty."
+msgstr "Digite um texto: uma nota de texto não pode ficar vazia."
+
+#: fission180/drawing.py
+msgid "{n} dimension measured straight across the view cannot be shown at this angle: hidden until the view is turned by a multiple of 90 degrees again."
+msgid_plural "{n} dimensions measured straight across the view cannot be shown at this angle: hidden until the view is turned by a multiple of 90 degrees again."
+msgstr[0] "{n} cota medida na horizontal ou na vertical não pode ser mostrada neste ângulo: fica oculta até que a vista seja girada de novo para um múltiplo de 90 graus."
+msgstr[1] "{n} cotas medidas na horizontal ou na vertical não podem ser mostradas neste ângulo: ficam ocultas até que a vista seja girada de novo para um múltiplo de 90 graus."
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "{view} already has the letter {letter}: choose another."
+msgstr "A vista {view} já tem a letra {letter}: escolha outra."
+
+#: fission180/drawing_annot.py
+msgid "Arc Length"
+msgstr "Comprimento de arco"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Datum"
+msgstr "Datum"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Feature Control Frame"
+msgstr "Quadro de tolerância geométrica"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Hole and Thread Note"
+msgstr "Nota de furo e rosca"
+
+#: fission180/drawing_annot.py
+msgid "Hole Tags"
+msgstr "Etiquetas de furos"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Leader"
+msgstr "Linha de chamada"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Ordinate Dimension"
+msgstr "Cota por coordenadas"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Revision Cloud"
+msgstr "Nuvem de revisão"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Revision Marker"
+msgstr "Marcador de revisão"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_pcb_ui.py
+#: fission180/prefs_core.py
+msgid "Sketch"
+msgstr "Esboço"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Surface Texture"
+msgstr "Rugosidade superficial"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Welding Symbol"
+msgstr "Símbolo de solda"
+
+#: fission180/drawing_annot_core.py
+msgid "Angularity"
+msgstr "Angularidade"
+
+#: fission180/drawing_annot_core.py
+msgid "Arrow side"
+msgstr "Lado da seta"
+
+#: fission180/drawing_annot_core.py
+msgctxt "surface texture symbol"
+msgid "Basic"
+msgstr "Básico"
+
+#: fission180/drawing_annot_core.py
+msgid "Bevel groove"
+msgstr "Chanfro em meio V"
+
+#: fission180/drawing_annot_core.py
+msgid "Both sides"
+msgstr "Ambos os lados"
+
+#: fission180/drawing_annot_core.py
+msgid "Circular Runout"
+msgstr "Batimento circular"
+
+#: fission180/drawing_annot_core.py
+msgid "Circularity"
+msgstr "Circularidade"
+
+#: fission180/drawing_annot_core.py
+msgid "Concentricity"
+msgstr "Concentricidade"
+
+#: fission180/drawing_annot_core.py
+msgid "Cylindricity"
+msgstr "Cilindricidade"
+
+#: fission180/drawing_annot_core.py
+msgctxt "kind of weld"
+msgid "Fillet"
+msgstr "Filete"
+
+#: fission180/drawing_annot_core.py
+msgid "Flatness"
+msgstr "Planeza"
+
+#: fission180/drawing_annot_core.py
+msgid "Least material (L)"
+msgstr "Mínimo material (L)"
+
+#: fission180/drawing_annot_core.py
+msgid "Material removal prohibited"
+msgstr "Remoção de material proibida"
+
+#: fission180/drawing_annot_core.py
+msgid "Material removal required"
+msgstr "Remoção de material exigida"
+
+#: fission180/drawing_annot_core.py
+msgid "Maximum material (M)"
+msgstr "Máximo material (M)"
+
+#: fission180/drawing_annot_core.py
+msgid "Other side"
+msgstr "Outro lado"
+
+#: fission180/drawing_annot_core.py
+msgid "Parallelism"
+msgstr "Paralelismo"
+
+#: fission180/drawing_annot_core.py
+msgid "Perpendicularity"
+msgstr "Perpendicularidade"
+
+#: fission180/drawing_annot_core.py
+msgid "Plug / slot"
+msgstr "Tampão / ranhura"
+
+#: fission180/drawing_annot_core.py
+msgctxt "geometric tolerance"
+msgid "Position"
+msgstr "Posição"
+
+#: fission180/drawing_annot_core.py
+msgid "Profile of a Line"
+msgstr "Perfil de uma linha"
+
+#: fission180/drawing_annot_core.py
+msgid "Profile of a Surface"
+msgstr "Perfil de uma superfície"
+
+#: fission180/drawing_annot_core.py
+msgctxt "kind of weld"
+msgid "Spot"
+msgstr "Ponto"
+
+#: fission180/drawing_annot_core.py
+msgid "Square groove"
+msgstr "Chanfro reto"
+
+#: fission180/drawing_annot_core.py
+msgid "Straightness"
+msgstr "Retitude"
+
+#: fission180/drawing_annot_core.py
+#: fission180/form_entries.py
+#: fission180/generative_panels.py
+#: fission180/generative_ui.py
+msgid "Symmetry"
+msgstr "Simetria"
+
+#: fission180/drawing_annot_core.py
+msgid "Total Runout"
+msgstr "Batimento total"
+
+#: fission180/drawing_annot_core.py
+msgid "U groove"
+msgstr "Chanfro em U"
+
+#: fission180/drawing_annot_core.py
+msgid "V groove"
+msgstr "Chanfro em V"
+
+#: fission180/drawing_annot_ui.py
+msgid "(the measured value)"
+msgstr "(o valor medido)"
+
+#: fission180/drawing_annot_ui.py
+msgid "A cloud round what changed, with its revision's letter"
+msgstr "Uma nuvem em volta do que mudou, com a letra da sua revisão"
+
+#: fission180/drawing_annot_ui.py
+msgid "A datum is named with letters (A, B, C...)."
+msgstr "Um datum é identificado com letras (A, B, C...)."
+
+#: fission180/drawing_annot_ui.py
+msgid "A datum letter on a feature's edge"
+msgstr "Uma letra de datum na aresta de um elemento"
+
+#: fission180/drawing_annot_ui.py
+msgid "A geometric tolerance (GD&T) with its datums"
+msgstr "Uma tolerância geométrica (GD&T) com seus datums"
+
+#: fission180/drawing_annot_ui.py
+msgid "A surface finish symbol (roughness, lay)"
+msgstr "Um símbolo de acabamento superficial (rugosidade, estrias)"
+
+#: fission180/drawing_annot_ui.py
+msgid "A triangle with a revision letter next to what changed"
+msgstr "Um triângulo com uma letra de revisão ao lado do que mudou"
+
+#: fission180/drawing_annot_ui.py
+msgid "A weld's type, side, size and length on its joint"
+msgstr "O tipo, o lado, o tamanho e o comprimento de uma solda na sua junta"
+
+#: fission180/drawing_annot_ui.py
+msgid "All around"
+msgstr "Em todo o contorno"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_settings_ui.py
+msgid "Alternate precision"
+msgstr "Precisão alternativa"
+
+#: fission180/drawing_annot_ui.py
+msgid "Alternate units ({other})"
+msgstr "Unidades alternativas ({other})"
+
+#: fission180/drawing_annot_ui.py
+msgid "An arrow on an edge and a note"
+msgstr "Uma seta em uma aresta e uma nota"
+
+#: fission180/drawing_annot_ui.py
+msgid "An isometric view cannot be dimensioned."
+msgstr "Uma vista isométrica não pode ser cotada."
+
+#: fission180/drawing_annot_ui.py
+msgid "An isometric view cannot be dimensioned: pick a front, top or side view."
+msgstr "Uma vista isométrica não pode ser cotada: selecione uma vista frontal, superior ou lateral."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_menu_ui.py
+msgid "Annotation"
+msgstr "Anotação"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Arc Length Dimension"
+msgstr "Cota de comprimento de arco"
+
+#: fission180/drawing_annot_ui.py
+msgid "As the drawing (hidden)"
+msgstr "Como no desenho (oculto)"
+
+#: fission180/drawing_annot_ui.py
+msgid "As the drawing (shown)"
+msgstr "Como no desenho (mostrado)"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Baseline Dimension"
+msgstr "Cota em paralelo"
+
+#: fission180/drawing_annot_ui.py
+msgid "Basic (in a box, no tolerance)"
+msgstr "Básica (em uma caixa, sem tolerância)"
+
+#: fission180/drawing_annot_ui.py
+msgid "Basis"
+msgstr "Base"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Chain Dimension"
+msgstr "Cota em cadeia"
+
+#: fission180/drawing_annot_ui.py
+msgid "Change the dimension's text and tolerance; it shows on the sheet. OK keeps it."
+msgstr "Altere o texto e a tolerância da cota; eles aparecem na folha. OK mantém as alterações."
+
+#: fission180/drawing_annot_ui.py
+msgid "Change the fields, then OK."
+msgstr "Altere os campos e clique em OK."
+
+#: fission180/drawing_annot_ui.py
+msgid "Change the fields, then OK. Drag it on the sheet to move it."
+msgstr "Altere os campos e clique em OK. Arraste na folha para mover."
+
+#: fission180/drawing_annot_ui.py
+msgid "Characteristic"
+msgstr "Característica"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Choose the revision, then OK."
+msgstr "Escolha a revisão e clique em OK."
+
+#: fission180/drawing_annot_ui.py
+msgid "clearance fit"
+msgstr "ajuste com folga"
+
+#: fission180/drawing_annot_ui.py
+msgid "clearance {least} to {most}"
+msgstr "folga de {least} a {most}"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner or a circle (its centre is used)."
+msgstr "Clique em um canto ou em um círculo (é usado o centro dele)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner, an edge or a circle of a view."
+msgstr "Clique em um canto, em uma aresta ou em um círculo de uma vista."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner, an edge or a circle of the same view."
+msgstr "Clique em um canto, em uma aresta ou em um círculo da mesma vista."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner, an edge's end or a circle of the same view."
+msgstr "Clique em um canto, na extremidade de uma aresta ou em um círculo da mesma vista."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a horizontal or vertical dimension (make one with Dimension first)."
+msgstr "Clique em uma cota horizontal ou vertical (crie antes uma com Cota)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a point other than the one the dimension starts from."
+msgstr "Clique em um ponto diferente daquele de onde a cota parte."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a point to dimension from the origin."
+msgstr "Clique em um ponto a cotar a partir da origem."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_ui.py
+msgid "Click a straight edge."
+msgstr "Clique em uma aresta reta."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an arc (part of a circle): a whole circle takes a diameter."
+msgstr "Clique em um arco (parte de um círculo): um círculo inteiro recebe um diâmetro."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an arc of a view."
+msgstr "Clique em um arco de uma vista."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an edge of a view for the leader (or empty paper for a frame alone)."
+msgstr "Clique em uma aresta de uma vista para a linha de chamada (ou em uma área vazia do papel para ter só o quadro)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an edge of a view."
+msgstr "Clique em uma aresta de uma vista."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an edge, then where it goes, first."
+msgstr "Clique primeiro em uma aresta e depois no local desejado."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an existing linear dimension, near the end to start from."
+msgstr "Clique em uma cota linear existente, perto da extremidade de onde partir."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click on an edge of a view (the {title} attaches to it)."
+msgstr "Clique em uma aresta de uma vista (a anotação “{title}” fica presa a ela)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click one corner of the area that changed."
+msgstr "Clique em um canto da área que mudou."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the edge of a hole (a circle) on a view."
+msgstr "Clique na borda de um furo (um círculo) em uma vista."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the edge of the joint (the arrow points at it)."
+msgstr "Clique na aresta da junta (a seta aponta para ela)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the first of two straight edges."
+msgstr "Clique na primeira de duas arestas retas."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the next point to dimension; Enter or Esc when done."
+msgstr "Clique no próximo ponto a cotar; Enter ou Esc quando terminar."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_sketch_core.py
+msgid "Click the opposite corner a little further away."
+msgstr "Clique no canto oposto um pouco mais longe."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the opposite corner."
+msgstr "Clique no canto oposto."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the origin: a corner, an edge's end or a circle's centre of a view."
+msgstr "Clique na origem: um canto, a extremidade de uma aresta ou o centro de um círculo de uma vista."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+#: fission180/tips/solid.py
+msgid "Click the second edge."
+msgstr "Clique na segunda aresta."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_sketch_ui.py
+#: fission180/tips/electronics.py
+msgid "Click where it goes."
+msgstr "Clique no local desejado."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the datum's box goes."
+msgstr "Clique onde vai a caixa do datum."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the frame goes."
+msgstr "Clique onde vai o quadro."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the marker goes (next to what changed)."
+msgstr "Clique onde vai o marcador (ao lado do que mudou)."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click where the note goes."
+msgstr "Clique onde vai a nota."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click where the reference line starts."
+msgstr "Clique onde começa a linha de referência."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the symbol goes (on the edge, or away from it for a leader)."
+msgstr "Clique onde vai o símbolo (na aresta ou afastado dela, com uma linha de chamada)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the text goes, then type it."
+msgstr "Clique onde vai o texto e depois digite-o."
+
+#: fission180/drawing_annot_ui.py
+msgid "Composite (a second row)"
+msgstr "Composta (uma segunda linha)"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Datum Identifier"
+msgstr "Identificador de datum"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_ui.py
+#: fission180/electronics_pcb_dimension.py
+#: fission180/electronics_pcb_ui.py
+msgid "Dimension"
+msgstr "Cota"
+
+#: fission180/drawing_annot_ui.py
+msgid "Dimensions from one end of an existing dimension, stacked"
+msgstr "Cotas a partir de uma extremidade de uma cota existente, empilhadas"
+
+#: fission180/drawing_annot_ui.py
+msgid "Dimensions one after the other, on the line of an existing dimension"
+msgstr "Cotas uma após a outra, na linha de uma cota existente"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/plastic_advice_ui.py
+msgid "Display"
+msgstr "Exibição"
+
+#: fission180/drawing_annot_ui.py
+msgid "Distances from one origin, each value at the end of a leader"
+msgstr "Distâncias a partir de uma origem, cada valor na ponta de uma linha de chamada"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Edge Extension"
+msgstr "Extensão de arestas"
+
+#: fission180/drawing_annot_ui.py
+msgid "Edges extended. Click two more edges, or Enter / Esc."
+msgstr "Arestas estendidas. Clique em mais duas arestas, ou Enter / Esc."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_menu_ui.py
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_marks.py
+msgid "Edit Dimension"
+msgstr "Editar cota"
+
+#: fission180/drawing_annot_ui.py
+msgid "Extend two edges to where they meet (a rounded corner's sharp corner)"
+msgstr "Estende duas arestas até onde se encontram (o canto vivo de um canto arredondado)"
+
+#: fission180/drawing_annot_ui.py
+msgid "Field weld"
+msgstr "Solda de campo"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_dims_core.py
+#: fission180/hardware_ui.py
+#: fission180/hole_ui.py
+msgctxt "fit of a hole and a shaft"
+msgid "Fit"
+msgstr "Ajuste"
+
+#: fission180/drawing_annot_ui.py
+msgid "Fit type"
+msgstr "Tipo de ajuste"
+
+#: fission180/drawing_annot_ui.py
+msgid "Hole class"
+msgstr "Classe do furo"
+
+#: fission180/drawing_annot_ui.py
+msgid "Insert the {name} sign"
+msgstr "Insere o sinal {name}"
+
+#: fission180/drawing_annot_ui.py
+msgid "interference fit"
+msgstr "ajuste com interferência"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "surface texture: the direction of the tool marks"
+msgid "Lay"
+msgstr "Estrias"
+
+#: fission180/drawing_annot_ui.py
+msgid "Leading zeros"
+msgstr "Zeros à esquerda"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_pcb_editor.py
+#: fission180/electronics_pcb_tools.py
+msgid "Length"
+msgstr "Comprimento"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "tolerance"
+msgid "Lower"
+msgstr "Inferior"
+
+#: fission180/drawing_annot_ui.py
+msgid "Material condition"
+msgstr "Condição de material"
+
+#: fission180/drawing_annot_ui.py
+msgid "Measured"
+msgstr "Medido"
+
+#: fission180/drawing_annot_ui.py
+msgid "Move out and click where the dimension goes."
+msgstr "Afaste o mouse e clique onde vai a cota."
+
+#: fission180/drawing_annot_ui.py
+msgid "Move up or down (x) or sideways (y) and click where the value goes."
+msgstr "Mova para cima ou para baixo (x) ou para o lado (y) e clique onde vai o valor."
+
+#: fission180/drawing_annot_ui.py
+msgid "Note"
+msgstr "Nota"
+
+#: fission180/drawing_annot_ui.py
+msgid "Override value"
+msgstr "Valor substituto"
+
+#: fission180/drawing_annot_ui.py
+msgid "Pick from the same view as the origin."
+msgstr "Selecione na mesma vista da origem."
+
+#: fission180/drawing_annot_ui.py
+msgid "Placed. Click another arc, or Enter / Esc."
+msgstr "Posicionada. Clique em outro arco, ou Enter / Esc."
+
+#: fission180/drawing_annot_ui.py
+msgid "Placed. Click the next point; Enter or Esc when done."
+msgstr "Posicionada. Clique no próximo ponto; Enter ou Esc quando terminar."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/measure_ui.py
+#: fission180/prefs_core.py
+msgid "Precision"
+msgstr "Precisão"
+
+#: fission180/drawing_annot_ui.py
+msgid "Primary datum"
+msgstr "Datum primário"
+
+#: fission180/drawing_annot_ui.py
+msgid "Reference (in parentheses)"
+msgstr "Referência (entre parênteses)"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_core.py
+#: fission180/electronics_sch_panels.py
+#: fission180/simulation_results_core.py
+msgid "Revision"
+msgstr "Revisão"
+
+#: fission180/drawing_annot_ui.py
+msgid "Roughness"
+msgstr "Rugosidade"
+
+#: fission180/drawing_annot_ui.py
+msgid "Secondary datum"
+msgstr "Datum secundário"
+
+#: fission180/drawing_annot_ui.py
+msgid "Select one dimension on the sheet (or double-click it)."
+msgstr "Selecione uma cota na folha (ou clique duas vezes nela)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Shaft class"
+msgstr "Classe do eixo"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+msgid "Side"
+msgstr "Lado"
+
+#: fission180/drawing_annot_ui.py
+msgid "Symbol"
+msgstr "Símbolo"
+
+#: fission180/drawing_annot_ui.py
+msgid "Symbols"
+msgstr "Símbolos"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "welding symbol: the note at its end"
+msgid "Tail"
+msgstr "Cauda"
+
+#: fission180/drawing_annot_ui.py
+msgid "Tertiary datum"
+msgstr "Datum terciário"
+
+#: fission180/drawing_annot_ui.py
+msgid "Text after"
+msgstr "Texto depois"
+
+#: fission180/drawing_annot_ui.py
+msgid "Text before"
+msgstr "Texto antes"
+
+#: fission180/drawing_annot_ui.py
+msgid "That dimension's end is not a point Fission 180 can measure from."
+msgstr "A extremidade dessa cota não é um ponto a partir do qual o Fission 180 consiga medir."
+
+#: fission180/drawing_annot_ui.py
+msgid "The Dimension dialog of the selected dimension (or double-click it)"
+msgstr "Abre a caixa de diálogo Cota para a cota selecionada (ou clique duas vezes nela)"
+
+#: fission180/drawing_annot_ui.py
+msgid "The length along an arc"
+msgstr "O comprimento ao longo de um arco"
+
+#: fission180/drawing_annot_ui.py
+msgid "The note is placed. Click the next hole, or Enter / Esc to finish."
+msgstr "A nota foi posicionada. Clique no próximo furo, ou Enter / Esc para terminar."
+
+#: fission180/drawing_annot_ui.py
+msgid "This dimension follows its points by itself: drag it to move its value, Delete to remove it."
+msgstr "Esta cota acompanha seus pontos sozinha: arraste-a para mover o valor, use Excluir para removê-la."
+
+#: fission180/drawing_annot_ui.py
+msgid "This dimension is the"
+msgstr "Esta cota é de"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/flatpattern_ui.py
+#: fission180/form_entries.py
+#: fission180/form_modify.py
+msgid "Tolerance"
+msgstr "Tolerância"
+
+#: fission180/drawing_annot_ui.py
+msgid "Tolerance precision"
+msgstr "Precisão da tolerância"
+
+#: fission180/drawing_annot_ui.py
+msgid "Trailing zeros"
+msgstr "Zeros à direita"
+
+#: fission180/drawing_annot_ui.py
+msgid "transition fit"
+msgstr "ajuste incerto"
+
+#: fission180/drawing_annot_ui.py
+msgid "Type a number for the lower tolerance (like 0.1 or -0.05)."
+msgstr "Digite um número para a tolerância inferior (como 0,1 ou -0,05)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Type a number for the upper tolerance (like 0.1 or -0.05)."
+msgstr "Digite um número para a tolerância superior (como 0,1 ou -0,05)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the datum's letter."
+msgstr "Digite a letra do datum."
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the leader's text (or Cancel)."
+msgstr "Digite o texto da linha de chamada (ou clique em Cancelar)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the tolerance as a number (like 0.1) in row 2."
+msgstr "Digite a tolerância como número (como 0,1) na linha 2."
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the tolerance as a number (like 0.1)."
+msgstr "Digite a tolerância como número (como 0,1)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Units ({unit})"
+msgstr "Unidades ({unit})"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "tolerance"
+msgid "Upper"
+msgstr "Superior"
+
+#: fission180/drawing_annot_ui.py
+msgid "Weld"
+msgstr "Solda"
+
+#: fission180/drawing_annot_ui.py
+msgid "What a hole or thread is (size, depth, thread, count), on its edge"
+msgstr "O que é um furo ou uma rosca (tamanho, profundidade, rosca, quantidade), na sua aresta"
+
+#: fission180/drawing_annot_ui.py
+msgid "{dimension} placed. Click the next point, or Enter / Esc."
+msgstr "A cota {dimension} foi posicionada. Clique no próximo ponto, ou Enter / Esc."
+
+#: fission180/drawing_annot_ui.py
+msgid "{field} (row 2)"
+msgstr "{field} (linha 2)"
+
+#: fission180/drawing_annot_ui.py
+msgid "{hole}/{shaft} at {size}: hole {hole_min} to {hole_max}, shaft {shaft_min} to {shaft_max}"
+msgstr "{hole}/{shaft} em {size}: furo de {hole_min} a {hole_max}, eixo de {shaft_min} a {shaft_max}"
+
+#: fission180/drawing_annot_ui.py
+msgid "⌀ (a round zone)"
+msgstr "⌀ (uma zona redonda)"
+
+#: fission180/drawing_arrange.py
+msgid "Choose Stack or Align."
+msgstr "Escolha Empilhar ou Alinhar."
+
+#: fission180/drawing_arrange.py
+msgid "Closer than {least} mm the values would touch the lines: type more."
+msgstr "A menos de {least} mm, os valores tocariam as linhas: digite mais."
+
+#: fission180/drawing_arrange.py
+msgid "it has no dimension line to move"
+msgstr "não tem linha de cota para mover"
+
+#: fission180/drawing_arrange.py
+msgid "The base must be a length or an angle (not a radius or diameter)."
+msgstr "A base deve ser um comprimento ou um ângulo (não um raio nem um diâmetro)."
+
+#: fission180/drawing_arrange_core.py
+msgid "an angle and a length cannot be arranged together"
+msgstr "um ângulo e um comprimento não podem ser organizados juntos"
+
+#: fission180/drawing_arrange_core.py
+msgid "it is not about the same corner as the base dimension"
+msgstr "não é do mesmo canto que a cota base"
+
+#: fission180/drawing_arrange_core.py
+msgid "it is not parallel to the base dimension"
+msgstr "não é paralela à cota base"
+
+#: fission180/drawing_arrange_core.py
+msgid "These dimensions overlap along the line, so they cannot stand on one line: choose Stack, or leave out the ones that overlap."
+msgstr "Estas cotas se sobrepõem ao longo da linha, por isso não cabem em uma só linha: escolha Empilhar ou deixe de fora as que se sobrepõem."
+
+#: fission180/drawing_arrange_ui.py
+#: fission180/ribbon_config.py
+msgid "Arrange Dimensions"
+msgstr "Organizar cotas"
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click a base dimension, then the ones to arrange with it."
+msgstr "Clique em uma cota base e depois nas que serão organizadas com ela."
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click a length or an angle dimension."
+msgstr "Clique em uma cota de comprimento ou de ângulo."
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click the base dimension: the one that stays where it is."
+msgstr "Clique na cota base: a que fica onde está."
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click the dimensions to arrange with it."
+msgstr "Clique nas cotas a organizar com ela."
+
+#: fission180/drawing_arrange_ui.py
+msgid "Space dimensions evenly from a base dimension, or put them on one line"
+msgstr "Espaça cotas igualmente a partir de uma cota base ou as coloca em uma só linha"
+
+#: fission180/drawing_arrange_ui.py
+#: fission180/form_entries.py
+#: fission180/parameters.py
+#: fission180/pattern_sizes.py
+msgid "Spacing"
+msgstr "Espaçamento"
+
+#: fission180/drawing_arrange_ui.py
+msgid "Stack"
+msgstr "Empilhar"
+
+#: fission180/drawing_arrange_ui.py
+msgid "{count} arranged. Click more, or one again to let it go."
+msgstr "Cotas organizadas: {count}. Clique em mais, ou de novo em uma para soltá-la."
+
+#: fission180/drawing_breakout.py
+msgid "A breakout goes on a base or projected view (not on a section, detail or broken view)."
+msgstr "Um corte parcial vai em uma vista base ou projetada (não em uma vista de seção, de detalhe ou interrompida)."
+
+#: fission180/drawing_breakout.py
+msgid "A breakout needs a view seen square on (front, top, side), not an isometric one."
+msgstr "Um corte parcial precisa de uma vista plana (frontal, superior, lateral), não de uma isométrica."
+
+#: fission180/drawing_breakout.py
+msgid "An exploded view takes no breakout: make the breakout on a view of the design as it is (Representation: Model)."
+msgstr "Uma vista explodida não aceita corte parcial: crie o corte parcial em uma vista do projeto como ele é (Representação: Modelo)."
+
+#: fission180/drawing_breakout.py
+msgid "Click at least three points around the area to break out."
+msgstr "Clique em pelo menos três pontos em volta da área do corte parcial."
+
+#: fission180/drawing_breakout.py
+#: fission180/drawing_exploded.py
+msgid "The view shows no parts."
+msgstr "A vista não mostra peças."
+
+#: fission180/drawing_breakout.py
+msgid "This view has a breakout already: double-click it to change or remove it."
+msgstr "Esta vista já tem um corte parcial: clique duas vezes nele para alterá-lo ou removê-lo."
+
+#: fission180/drawing_breakout.py
+#: fission180/drawing_breakout_ui.py
+msgid "Type how deep the breakout goes (more than 0)."
+msgstr "Digite a profundidade do corte parcial (maior que 0)."
+
+#: fission180/drawing_breakout_ui.py
+msgid "A breakout needs a front, top or side view."
+msgstr "Um corte parcial precisa de uma vista frontal, superior ou lateral."
+
+#: fission180/drawing_breakout_ui.py
+#: fission180/ribbon_config.py
+msgid "Breakout Section View"
+msgstr "Vista de corte parcial"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Change the depth, then OK."
+msgstr "Altere a profundidade e clique em OK."
+
+#: fission180/drawing_breakout_ui.py
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+msgid "Click a base or projected view."
+msgstr "Clique em uma vista base ou projetada."
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click at least three points around the area."
+msgstr "Clique em pelo menos três pontos em volta da área."
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click more points, or the first point again (or Enter) to close it."
+msgstr "Clique em mais pontos, ou de novo no primeiro (ou Enter) para fechá-lo."
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click the points of a boundary around what should show inside."
+msgstr "Clique nos pontos de um contorno em volta do que deve aparecer no interior."
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click the view and a closed boundary first."
+msgstr "Clique primeiro na vista e em um contorno fechado."
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click the view to break out."
+msgstr "Clique na vista que recebe o corte parcial."
+
+#: fission180/drawing_breakout_ui.py
+#: fission180/drawing_dims_core.py
+msgid "Default"
+msgstr "Padrão"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Depth ({unit})"
+msgstr "Profundidade ({unit})"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Edit Breakout"
+msgstr "Editar corte parcial"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Half the depth of the parts the view shows"
+msgstr "Metade da profundidade das peças que a vista mostra"
+
+#: fission180/drawing_breakout_ui.py
+msgid "How deep the cut goes from the front of the parts"
+msgstr "Até que profundidade o corte vai a partir da frente das peças"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Remove Breakout"
+msgstr "Remover corte parcial"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Take material away inside a boundary on a view, to show what lies inside"
+msgstr "Retira material dentro de um contorno em uma vista, para mostrar o que há dentro"
+
+#: fission180/drawing_breakout_ui.py
+msgid "This view has a breakout already: double-click it to change it."
+msgstr "Esta vista já tem um corte parcial: clique duas vezes nele para alterá-lo."
+
+#: fission180/drawing_configtable.py
+msgid "The design has no configured column {columns}."
+msgstr "A tabela de variantes do projeto não tem a coluna {columns}."
+
+#: fission180/drawing_configtable.py
+msgid "This design has no configurations: CONFIGURE > Create Configured Design makes them."
+msgstr "Este projeto não tem variantes: VARIANTES > Criar projeto com variantes as cria."
+
+#: fission180/drawing_configtable_ui.py
+msgid "A row for each configuration of the design, with the columns you pick"
+msgstr "Uma linha para cada variante do projeto, com as colunas que você escolher"
+
+#: fission180/drawing_configtable_ui.py
+msgid "Change the columns, then OK."
+msgstr "Altere as colunas e clique em OK."
+
+#: fission180/drawing_configtable_ui.py
+#: fission180/drawing_ui.py
+msgid "Click where the table goes first."
+msgstr "Clique primeiro onde vai a tabela."
+
+#: fission180/drawing_configtable_ui.py
+#: fission180/drawing_holetable_ui.py
+msgid "Click where the table's top left corner goes."
+msgstr "Clique onde vai o canto superior esquerdo da tabela."
+
+#: fission180/drawing_configtable_ui.py
+msgid "Tick what the table shows; drag a line to change the order"
+msgstr "Marque o que a tabela mostra; arraste uma linha para mudar a ordem"
+
+#: fission180/drawing_configuration.py
+msgid "Choose the configuration on the base view."
+msgstr "Escolha a variante na vista base."
+
+#: fission180/drawing_configuration.py
+msgid "This view has a breakout: remove it first (double-click inside it), then choose the configuration."
+msgstr "Esta vista tem um corte parcial: remova-o primeiro (clique duas vezes dentro dele) e depois escolha a variante."
+
+#: fission180/drawing_core.py
+msgid "A field needs a name, a caption, X, Y, width, height and text size."
+msgstr "Um campo precisa de nome, rótulo, X, Y, largura, altura e tamanho do texto."
+
+#: fission180/drawing_core.py
+msgid "A field's name has letters, digits and _ only: \"{key}\"."
+msgstr "O nome de um campo tem só letras, números e _: “{key}”."
+
+#: fission180/drawing_core.py
+msgid "A logo is a PNG or JPEG picture."
+msgstr "Um logotipo é uma imagem PNG ou JPEG."
+
+#: fission180/drawing_core.py
+msgctxt "title block: who approved the drawing"
+msgid "Approved"
+msgstr "Aprovado por"
+
+#: fission180/drawing_core.py
+msgctxt "view"
+msgid "Back"
+msgstr "Posterior"
+
+#: fission180/drawing_core.py
+msgid "Both picks are at the same point: pick two different places."
+msgstr "As duas seleções estão no mesmo ponto: selecione dois lugares diferentes."
+
+#: fission180/drawing_core.py
+msgctxt "title block: who checked the drawing"
+msgid "Checked"
+msgstr "Verificado por"
+
+#: fission180/drawing_core.py
+#: fission180/electronics_sch_panels.py
+#: fission180/versions_ui.py
+msgid "Date"
+msgstr "Data"
+
+#: fission180/drawing_core.py
+msgid "Drawn By"
+msgstr "Desenhado por"
+
+#: fission180/drawing_core.py
+msgid "Every field needs a name."
+msgstr "Todo campo precisa de um nome."
+
+#: fission180/drawing_core.py
+#: fission180/thread_ui.py
+msgid "Full Length"
+msgstr "Comprimento total"
+
+#: fission180/drawing_core.py
+#: fission180/electronics_pcb_dialogs.py
+#: fission180/generative_explore.py
+#: fission180/generative_panels.py
+msgid "Material"
+msgstr "Material"
+
+#: fission180/drawing_core.py
+msgctxt "tangent edges: not drawn"
+msgid "Off"
+msgstr "Desativadas"
+
+#: fission180/drawing_core.py
+msgid "One of the lines has no length."
+msgstr "Uma das linhas não tem comprimento."
+
+#: fission180/drawing_core.py
+msgid "Pick one or two things for a dimension."
+msgstr "Selecione um ou dois elementos para uma cota."
+
+#: fission180/drawing_core.py
+#: fission180/drawing_ui.py
+msgctxt "of a drawing, like 1:2"
+msgid "Scale"
+msgstr "Escala"
+
+#: fission180/drawing_core.py
+msgctxt "of a drawing"
+msgid "Sheet"
+msgstr "Folha"
+
+#: fission180/drawing_core.py
+msgid "That picture is too big for a title block: use one under 1.5 MB."
+msgstr "Essa imagem é grande demais para um bloco de título: use uma com menos de 1,5 MB."
+
+#: fission180/drawing_core.py
+msgid "The field \"{key}\" needs numbers for X, Y, width, height, size."
+msgstr "O campo “{key}” precisa de números para X, Y, largura, altura e tamanho."
+
+#: fission180/drawing_core.py
+msgid "The field \"{key}\" reaches outside the title block ({width} x {height} mm)."
+msgstr "O campo “{key}” ultrapassa o bloco de título ({width} x {height} mm)."
+
+#: fission180/drawing_core.py
+msgid "The logo is not a PNG or JPEG picture."
+msgstr "O logotipo não é uma imagem PNG nem JPEG."
+
+#: fission180/drawing_core.py
+msgid "The title block's width and height are numbers of millimetres."
+msgstr "A largura e a altura do bloco de título são números em milímetros."
+
+#: fission180/drawing_core.py
+msgid "This curve has no simple size: pick its end points instead."
+msgstr "Esta curva não tem uma medida simples: selecione as extremidades dela."
+
+#: fission180/drawing_core.py
+#: fission180/electronics_sch_panels.py
+#: fission180/simulation_results_panels.py
+msgid "Title"
+msgstr "Título"
+
+#: fission180/drawing_core.py
+msgid "Two fields are named \"{key}\": give each its own name."
+msgstr "Dois campos têm o nome “{key}”: dê a cada um o seu próprio nome."
+
+#: fission180/drawing_core.py
+#: fission180/drawing_ui.py
+#: fission180/hardware_ui.py
+#: fission180/insert_ui.py
+msgid "Units"
+msgstr "Unidades"
+
+#: fission180/drawing_core.py
+msgid "Visible and Hidden Edges"
+msgstr "Arestas visíveis e ocultas"
+
+#: fission180/drawing_core.py
+msgid "Visible Edges"
+msgstr "Arestas visíveis"
+
+#: fission180/drawing_cut.py
+msgid "Leave at least one part ticked: the section cuts it."
+msgstr "Deixe pelo menos uma peça marcada: a seção a corta."
+
+#: fission180/drawing_dims_core.py
+msgid "A symmetric tolerance is the same size both ways (±): give it as a positive number ({size} gives ±{size}), or use Deviation for a lower tolerance of its own."
+msgstr "Uma tolerância simétrica é igual para os dois lados (±): digite-a como número positivo ({size} dá ±{size}) ou use Desvio para uma tolerância inferior própria."
+
+#: fission180/drawing_dims_core.py
+msgid "An angle has no ISO fit: choose another tolerance."
+msgstr "Um ângulo não tem ajuste ISO: escolha outra tolerância."
+
+#: fission180/drawing_dims_core.py
+msgid "Arc length"
+msgstr "Comprimento de arco"
+
+#: fission180/drawing_dims_core.py
+#: fission180/hole_ui.py
+#: fission180/thread_ui.py
+msgctxt "tolerance class, like H7"
+msgid "Class"
+msgstr "Classe"
+
+#: fission180/drawing_dims_core.py
+msgid "Class and tolerances"
+msgstr "Classe e tolerâncias"
+
+#: fission180/drawing_dims_core.py
+#: fission180/hole_ui.py
+#: fission180/plastic_boss_ui.py
+msgid "Counterbore"
+msgstr "Rebaixo"
+
+#: fission180/drawing_dims_core.py
+#: fission180/hole_ui.py
+#: fission180/plastic_boss_ui.py
+msgid "Countersink"
+msgstr "Escareado"
+
+#: fission180/drawing_dims_core.py
+msgid "Degree"
+msgstr "Grau"
+
+#: fission180/drawing_dims_core.py
+#: fission180/emboss_ui.py
+#: fission180/hole_ui.py
+#: fission180/parameters.py
+msgid "Depth"
+msgstr "Profundidade"
+
+#: fission180/drawing_dims_core.py
+msgid "Deviation"
+msgstr "Desvio"
+
+#: fission180/drawing_dims_core.py
+#: fission180/drawing_fits.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_library_ui.py
+msgid "Hole"
+msgstr "Furo"
+
+#: fission180/drawing_dims_core.py
+msgid "Limits"
+msgstr "Limites"
+
+#: fission180/drawing_dims_core.py
+msgid "Plus / minus"
+msgstr "Mais / menos"
+
+#: fission180/drawing_dims_core.py
+#: fission180/fillet_ui.py
+#: fission180/measure.py
+#: fission180/parameters.py
+msgid "Radius"
+msgstr "Raio"
+
+#: fission180/drawing_dims_core.py
+#: fission180/drawing_fits.py
+msgid "Shaft"
+msgstr "Eixo"
+
+#: fission180/drawing_dims_core.py
+msgctxt "the square sign of a drawing dimension"
+msgid "Square"
+msgstr "Quadrado"
+
+#: fission180/drawing_dims_core.py
+msgid "The upper tolerance must be above the lower one."
+msgstr "A tolerância superior deve estar acima da inferior."
+
+#: fission180/drawing_dims_core.py
+msgid "Type the tolerance (the value after ±)."
+msgstr "Digite a tolerância (o valor depois de ±)."
+
+#: fission180/drawing_exploded.py
+msgid "An exploded view is a base view (not a section or a detail)."
+msgstr "Uma vista explodida é uma vista base (não uma seção nem um detalhe)."
+
+#: fission180/drawing_exploded.py
+msgid "An exploded view is drawn from a storyboard of the Animation workspace, and this version of Fission 180 has no Animation workspace yet."
+msgstr "Uma vista explodida é desenhada a partir de um storyboard do espaço de trabalho Animação, e esta versão do Fission 180 ainda não tem o espaço de trabalho Animação."
+
+#: fission180/drawing_exploded.py
+msgid "deleted configuration"
+msgstr "variante excluída"
+
+#: fission180/drawing_exploded.py
+msgctxt "the design as it is, in a list of storyboards"
+msgid "Model"
+msgstr "Modelo"
+
+#: fission180/drawing_exploded.py
+msgid "This design has no storyboard named \"{name}\" (any more). Choose another one, or Model, in the view's dialog."
+msgstr "Este projeto não tem (ou não tem mais) um storyboard com o nome “{name}”. Escolha outro, ou Modelo, na caixa de diálogo da vista."
+
+#: fission180/drawing_exploded.py
+msgid "This design has no storyboard yet. Open the Animation workspace (the workspace button > Animation), move the components apart there (Auto Explode), then come back and choose Exploded View."
+msgstr "Este projeto ainda não tem storyboard. Abra o espaço de trabalho Animação (botão do espaço de trabalho > Animação), separe os componentes lá (Explosão automática), volte e escolha Vista explodida."
+
+#: fission180/drawing_exploded.py
+msgid "This design has no storyboard yet. Open the Animation workspace (the workspace button > Animation), move the components apart there (Auto Explode), then come back and make the drawing."
+msgstr "Este projeto ainda não tem storyboard. Abra o espaço de trabalho Animação (botão do espaço de trabalho > Animação), separe os componentes lá (Explosão automática), volte e crie o desenho."
+
+#: fission180/drawing_exploded.py
+msgid "This view has a breakout: remove it first (double-click inside it), then choose the storyboard."
+msgstr "Esta vista tem um corte parcial: remova-o primeiro (clique duas vezes dentro dele) e depois escolha o storyboard."
+
+#: fission180/drawing_exploded.py
+msgid "{name} hides every part this view shows, so there is nothing to draw. Show the components again (the eye in the Browser), or choose another storyboard."
+msgstr "O storyboard {name} oculta todas as peças que esta vista mostra, por isso não há nada para desenhar. Mostre os componentes de novo (o olho no navegador) ou escolha outro storyboard."
+
+#: fission180/drawing_export.py
+msgid "A DWG file can only be written by a converter program, and none is installed on this computer: LibreDWG (dxf2dwg), the ODA File Converter or QCAD. Fission 180 writes a DXF instead: AutoCAD and every other DWG program open it. To get DWG files, install one of the three (FreeCAD's Preferences > Import-Export > DWG names its place) and export again."
+msgstr "Um arquivo DWG só pode ser gravado por um programa conversor, e nenhum está instalado neste computador: LibreDWG (dxf2dwg), ODA File Converter ou QCAD. O Fission 180 grava um DXF em vez disso: o AutoCAD e todos os outros programas que leem DWG o abrem. Para obter arquivos DWG, instale um dos três (o local dele é indicado nas Preferências do FreeCAD, em Importar-Exportar > DWG) e exporte de novo."
+
+#: fission180/drawing_export.py
+msgid "Export DXF instead."
+msgstr "Exporte em DXF em vez disso."
+
+#: fission180/drawing_export.py
+msgid "That is not a table of this drawing."
+msgstr "Essa não é uma tabela deste desenho."
+
+#: fission180/drawing_export_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_configurations_ui.py
+msgid "Export CSV"
+msgstr "Exportar CSV"
+
+#: fission180/drawing_export_ui.py
+#: fission180/ribbon_config.py
+msgid "Export DWG"
+msgstr "Exportar DWG"
+
+#: fission180/drawing_export_ui.py
+msgid "Export DXF instead"
+msgstr "Exportar em DXF"
+
+#: fission180/drawing_export_ui.py
+#: fission180/drawing_ui.py
+#: fission180/generative_explore.py
+#: fission180/ribbon_config.py
+msgid "Table"
+msgstr "Tabela"
+
+#: fission180/drawing_export_ui.py
+msgid "That table is no longer on the drawing."
+msgstr "Essa tabela não está mais no desenho."
+
+#: fission180/drawing_export_ui.py
+msgid "The parts list (or a bend table) as a CSV file for a spreadsheet"
+msgstr "A lista de peças (ou uma tabela de dobras) como arquivo CSV para uma planilha"
+
+#: fission180/drawing_export_ui.py
+msgid "The sheet as a DWG file (needs a DWG converter program; a DXF otherwise)"
+msgstr "A folha como arquivo DWG (precisa de um programa conversor de DWG; sem ele, um DXF)"
+
+#: fission180/drawing_export_ui.py
+msgid "This drawing has no table to export: make the parts list first (TABLES > Parts List), then Export CSV."
+msgstr "Este desenho não tem tabela para exportar: crie primeiro a lista de peças (TABELAS > Lista de peças) e depois use Exportar CSV."
+
+#: fission180/drawing_fits.py
+msgid "A fit ends with the shaft's class (small letter), like H7/g6."
+msgstr "Um ajuste termina com a classe do eixo (letra minúscula), como H7/g6."
+
+#: fission180/drawing_fits.py
+msgid "A fit starts with the hole's class (capital letter), like H7/g6."
+msgstr "Um ajuste começa com a classe do furo (letra maiúscula), como H7/g6."
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Clearance"
+msgstr "Com folga"
+
+#: fission180/drawing_fits.py
+msgid "Close running"
+msgstr "Rotativo justo"
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Force"
+msgstr "Forçado"
+
+#: fission180/drawing_fits.py
+msgid "Free running"
+msgstr "Rotativo livre"
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Interference"
+msgstr "Com interferência"
+
+#: fission180/drawing_fits.py
+msgid "ISO fits are tabled for sizes from 0 to {max_size} mm: this size is {size}."
+msgstr "Os ajustes ISO são tabelados para medidas de 0 a {max_size} mm: esta medida é {size}."
+
+#: fission180/drawing_fits.py
+msgid "IT{grade} is not a grade Fission 180 knows (1 to 16)."
+msgstr "IT{grade} não é um grau que o Fission 180 conheça (1 a 16)."
+
+#: fission180/drawing_fits.py
+msgid "IT{grade} is not a grade Fission 180 knows (IT1 to IT16)."
+msgstr "IT{grade} não é um grau que o Fission 180 conheça (IT1 a IT16)."
+
+#: fission180/drawing_fits.py
+msgid "Locational clearance"
+msgstr "De localização, com folga"
+
+#: fission180/drawing_fits.py
+msgid "Locational interference"
+msgstr "De localização, com interferência"
+
+#: fission180/drawing_fits.py
+msgid "Locational transition"
+msgstr "De localização, incerto"
+
+#: fission180/drawing_fits.py
+msgid "Locational transition (tighter)"
+msgstr "De localização, incerto (mais justo)"
+
+#: fission180/drawing_fits.py
+msgid "Loose running"
+msgstr "Rotativo folgado"
+
+#: fission180/drawing_fits.py
+msgid "Medium drive"
+msgstr "Forçado médio"
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Sliding"
+msgstr "Deslizante"
+
+#: fission180/drawing_fits.py
+msgid "The {letter} deviation starts above 24 mm (ISO 286): this size is {size}."
+msgstr "O desvio {letter} começa acima de 24 mm (ISO 286): esta medida é {size}."
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Transition"
+msgstr "Incerto"
+
+#: fission180/drawing_fits.py
+msgid "Type a fit like H7/g6 (hole class / shaft class)."
+msgstr "Digite um ajuste como H7/g6 (classe do furo / classe do eixo)."
+
+#: fission180/drawing_fits.py
+msgid "Type a tolerance class like H7 (hole) or g6 (shaft)."
+msgstr "Digite uma classe de tolerância como H7 (furo) ou g6 (eixo)."
+
+#: fission180/drawing_fits.py
+msgid "unknown"
+msgstr "desconhecido"
+
+#: fission180/drawing_fits.py
+msgid "{letter} is not a shaft letter Fission 180 knows."
+msgstr "{letter} não é uma letra de eixo que o Fission 180 conheça."
+
+#: fission180/drawing_fits.py
+msgid "{letter} is not a tolerance letter Fission 180 knows (holes {holes}, shafts {shafts})."
+msgstr "{letter} não é uma letra de tolerância que o Fission 180 conheça (furos {holes}, eixos {shafts})."
+
+#: fission180/drawing_holenote.py
+msgid "That circle is no hole or thread: click the edge of a hole (a circle) on a view, where you look straight into the hole."
+msgstr "Esse círculo não é um furo nem uma rosca: clique na borda de um furo (um círculo) em uma vista que olhe direto para dentro dele."
+
+#: fission180/drawing_holetable.py
+msgid "This view shows no hole end on: use a view that looks straight into the holes (the Top view of a plate)."
+msgstr "Esta vista não mostra nenhum furo de frente: use uma vista que olhe direto para dentro dos furos (a vista superior de uma placa)."
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click a corner (or any point) of the same view."
+msgstr "Clique em um canto (ou em qualquer ponto) da mesma vista."
+
+#: fission180/drawing_holetable_ui.py
+#: fission180/drawing_ui.py
+msgid "Click on a view."
+msgstr "Clique em uma vista."
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click the origin: the corner X and Y are measured from."
+msgstr "Clique na origem: o canto a partir do qual X e Y são medidos."
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click the view whose holes the table lists (it looks straight into them)."
+msgstr "Clique na vista cujos furos a tabela lista (ela olha direto para dentro deles)."
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click the view, the origin and where the table goes first."
+msgstr "Clique primeiro na vista, na origem e onde vai a tabela."
+
+#: fission180/drawing_holetable_ui.py
+#: fission180/ribbon_config.py
+msgid "Hole Table"
+msgstr "Tabela de furos"
+
+#: fission180/drawing_holetable_ui.py
+msgid "Hole table with {n} hole. OK to finish."
+msgid_plural "Hole table with {n} holes. OK to finish."
+msgstr[0] "Tabela de furos com {n} furo. OK para terminar."
+msgstr[1] "Tabela de furos com {n} furos. OK para terminar."
+
+#: fission180/drawing_holetable_ui.py
+msgid "Place a view first: the hole table lists its holes."
+msgstr "Posicione primeiro uma vista: a tabela de furos lista os furos dela."
+
+#: fission180/drawing_holetable_ui.py
+msgid "The holes of a view: tags, X and Y from an origin, size and thread"
+msgstr "Os furos de uma vista: etiquetas, X e Y a partir de uma origem, tamanho e rosca"
+
+#: fission180/drawing_holetable_ui.py
+msgid "This view shows no hole end on: click a view that looks straight into the holes."
+msgstr "Esta vista não mostra nenhum furo de frente: clique em uma vista que olhe direto para dentro dos furos."
+
+#: fission180/drawing_late.py
+msgid "Drawing {page}, which follows the design..."
+msgstr "Desenhando a folha {page}, que acompanha o projeto..."
+
+#: fission180/drawing_late.py
+msgid "Stopped: {page} was not drawn to the end, so nothing was written."
+msgstr "Interrompido: a folha {page} não foi desenhada até o fim, por isso nada foi gravado."
+
+#: fission180/drawing_menu_ui.py
+#: fission180/drawing_ui.py
+msgid "Edit Title Block"
+msgstr "Editar bloco de título"
+
+#: fission180/drawing_menu_ui.py
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Edit View"
+msgstr "Editar vista"
+
+#: fission180/drawing_menu_ui.py
+msgid "Edit {kind}"
+msgstr "Editar {kind}"
+
+#: fission180/drawing_menu_ui.py
+msgid "Open the dialog of what was right-clicked on the sheet"
+msgstr "Abre a caixa de diálogo do item da folha em que você clicou com o botão direito"
+
+#: fission180/drawing_pdf.py
+msgid "No PDF to merge."
+msgstr "Nenhum PDF para mesclar."
+
+#: fission180/drawing_pdf.py
+msgid "Object {number} has no end."
+msgstr "O objeto {number} não tem fim."
+
+#: fission180/drawing_pdf.py
+msgid "Object {number} is not where the PDF's table says."
+msgstr "O objeto {number} não está onde a tabela do PDF diz."
+
+#: fission180/drawing_pdf.py
+msgid "PDF {number} has no page tree."
+msgstr "O PDF {number} não tem árvore de páginas."
+
+#: fission180/drawing_pdf.py
+msgid "This PDF has no cross-reference table (startxref missing)."
+msgstr "Este PDF não tem tabela de referências cruzadas (falta startxref)."
+
+#: fission180/drawing_pdf.py
+msgid "This PDF uses a cross-reference stream: it cannot be merged here."
+msgstr "Este PDF usa um fluxo de referências cruzadas: não é possível mesclá-lo aqui."
+
+#: fission180/drawing_pdf.py
+msgid "This PDF's cross-reference table could not be read."
+msgstr "Não foi possível ler a tabela de referências cruzadas deste PDF."
+
+#: fission180/drawing_pdf_export.py
+msgid "cut off"
+msgstr "incompleto"
+
+#: fission180/drawing_pdf_export.py
+msgid "Stopped: no PDF was written."
+msgstr "Interrompido: nenhum PDF foi gravado."
+
+#: fission180/drawing_pdf_export.py
+msgid "There is no sheet to export."
+msgstr "Não há folha para exportar."
+
+#: fission180/drawing_pdf_export.py
+msgid "Writing the PDF..."
+msgstr "Gravando o PDF..."
+
+#: fission180/drawing_print_ui.py
+msgctxt "make the sheet smaller, to the paper"
+msgid "Fit"
+msgstr "Ajustar à página"
+
+#: fission180/drawing_print_ui.py
+msgid "Fit makes the sheet smaller: nothing can be measured on the paper at its scale then. 1:1 keeps the size and leaves out what does not fit."
+msgstr "Ajustar à página reduz a folha: não é possível medir nada no papel na escala do desenho. 1:1 mantém o tamanho e deixa de fora o que não couber."
+
+#: fission180/drawing_print_ui.py
+#: fission180/ribbon_config.py
+msgid "Print"
+msgstr "Imprimir"
+
+#: fission180/drawing_print_ui.py
+msgid "Print the drawing's sheets at their real size (Ctrl+P)"
+msgstr "Imprime as folhas do desenho em tamanho real (Ctrl+P)"
+
+#: fission180/drawing_print_ui.py
+msgid "Sent {n} sheet to the printer, made smaller to fit ({percent} %)."
+msgid_plural "Sent {n} sheets to the printer, made smaller to fit ({percent} %)."
+msgstr[0] "{n} folha foi enviada para a impressora, reduzida para caber ({percent}%)."
+msgstr[1] "{n} folhas foram enviadas para a impressora, reduzidas para caber ({percent}%)."
+
+#: fission180/drawing_print_ui.py
+msgid "Sent {n} sheet to the printer."
+msgid_plural "Sent {n} sheets to the printer."
+msgstr[0] "{n} folha foi enviada para a impressora."
+msgstr[1] "{n} folhas foram enviadas para a impressora."
+
+#: fission180/drawing_print_ui.py
+msgid "The drawing could not be printed: {error}"
+msgstr "Não foi possível imprimir o desenho: {error}"
+
+#: fission180/drawing_print_ui.py
+msgid "The drawing opens in your PDF viewer: press Ctrl+P there and choose Actual size (100 %) to print it 1:1."
+msgstr "O desenho se abre no seu visualizador de PDF: pressione Ctrl+P ali e escolha Tamanho real (100%) para imprimi-lo em 1:1."
+
+#: fission180/drawing_print_ui.py
+msgid "The printer cannot be used now: look whether it is on and connected, or choose another."
+msgstr "Não é possível usar a impressora agora: veja se ela está ligada e conectada ou escolha outra."
+
+#: fission180/drawing_print_ui.py
+msgid "The printer stopped after {n} sheet."
+msgid_plural "The printer stopped after {n} sheets."
+msgstr[0] "A impressora parou depois de {n} folha."
+msgstr[1] "A impressora parou depois de {n} folhas."
+
+#: fission180/drawing_print_ui.py
+msgid "The sheet is {width} x {height} mm, the paper {paper_width} x {paper_height} mm."
+msgstr "A folha tem {width} x {height} mm, o papel, {paper_width} x {paper_height} mm."
+
+#: fission180/drawing_print_ui.py
+msgid "There is no such sheet to print: look at the page range."
+msgstr "Não há essa folha para imprimir: confira o intervalo de páginas."
+
+#: fission180/drawing_print_ui.py
+msgid "{sheet} cannot be drawn: open it once."
+msgstr "Não é possível desenhar a folha {sheet}: abra-a uma vez."
+
+#: fission180/drawing_revisions.py
+msgid "This sheet already has a revision table: double-click it to edit."
+msgstr "Esta folha já tem uma tabela de revisões: clique duas vezes nela para editar."
+
+#: fission180/drawing_revisions_ui.py
+msgid "Add Revision"
+msgstr "Adicionar revisão"
+
+#: fission180/drawing_revisions_ui.py
+msgctxt "who made the revision, a table's heading"
+msgid "BY"
+msgstr "POR"
+
+#: fission180/drawing_revisions_ui.py
+msgid "Click a row first."
+msgstr "Clique primeiro em uma linha."
+
+#: fission180/drawing_revisions_ui.py
+msgid "DATE"
+msgstr "DATA"
+
+#: fission180/drawing_revisions_ui.py
+msgid "Delete Row"
+msgstr "Excluir linha"
+
+#: fission180/drawing_revisions_ui.py
+msgid "DESCRIPTION"
+msgstr "DESCRIÇÃO"
+
+#: fission180/drawing_revisions_ui.py
+msgctxt "revision, a table's heading"
+msgid "REV"
+msgstr "REV"
+
+#: fission180/drawing_revisions_ui.py
+#: fission180/ribbon_config.py
+msgid "Revision Table"
+msgstr "Tabela de revisões"
+
+#: fission180/drawing_revisions_ui.py
+msgid "The sheet's revisions: what changed, when and by whom"
+msgstr "As revisões da folha: o que mudou, quando e por quem"
+
+#: fission180/drawing_revisions_ui.py
+msgid "Type into the rows; Add Revision for a new one. OK keeps the table."
+msgstr "Digite nas linhas; use Adicionar revisão para criar uma nova. OK mantém a tabela."
+
+#: fission180/drawing_settings.py
+msgid "Choose a line width between {low} and {high} mm (it is measured on the paper)."
+msgstr "Escolha uma espessura de linha entre {low} e {high} mm (medida no papel)."
+
+#: fission180/drawing_settings.py
+msgid "Choose a text height between {low} and {high} mm (it is measured on the paper)."
+msgstr "Escolha uma altura de texto entre {low} e {high} mm (medida no papel)."
+
+#: fission180/drawing_settings.py
+msgid "Choose first angle or third angle."
+msgstr "Escolha primeiro diedro ou terceiro diedro."
+
+#: fission180/drawing_settings.py
+msgid "First angle"
+msgstr "Primeiro diedro"
+
+#: fission180/drawing_settings.py
+msgid "Lay dimensions out by the standard, Aligned or Level."
+msgstr "Escolha a disposição das cotas: conforme a norma, Alinhado ou Horizontal."
+
+#: fission180/drawing_settings.py
+msgid "The line width is a number of millimetres."
+msgstr "A espessura de linha é um número em milímetros."
+
+#: fission180/drawing_settings.py
+msgid "The text height is a number of millimetres."
+msgstr "A altura do texto é um número em milímetros."
+
+#: fission180/drawing_settings.py
+msgid "Third angle"
+msgstr "Terceiro diedro"
+
+#: fission180/drawing_settings.py
+msgid "{given} is no fraction of an inch: choose one of {fractions}."
+msgstr "{given} não é uma fração de polegada: escolha uma destas: {fractions}."
+
+#: fission180/drawing_settings.py
+msgid "{given} is no precision: choose one of {precisions}."
+msgstr "{given} não é uma precisão: escolha uma destas: {precisions}."
+
+#: fission180/drawing_settings_ui.py
+msgid "1 3/8 instead of 1.375. A dimension's own precision goes first."
+msgstr "1 3/8 em vez de 1,375. A precisão própria de uma cota tem prioridade."
+
+#: fission180/drawing_settings_ui.py
+msgid "Aligned with the line (ISO)"
+msgstr "Alinhado com a linha (ISO)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Alternate units in brackets ({other})"
+msgstr "Unidades alternativas entre colchetes ({other})"
+
+#: fission180/drawing_settings_ui.py
+#: fission180/prefs_core.py
+msgid "Angular precision"
+msgstr "Precisão angular"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (aligned)"
+msgstr "Conforme a norma (alinhado)"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (first angle)"
+msgstr "Conforme a norma (primeiro diedro)"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (level)"
+msgstr "Conforme a norma (horizontal)"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (third angle)"
+msgstr "Conforme a norma (terceiro diedro)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Chosen when the drawing was made. A sheet's standard and size: right-click the sheet's tab > Sheet Settings."
+msgstr "Escolhido quando o desenho foi criado. Norma e tamanho de uma folha: clique com o botão direito na guia da folha > Configurações da folha."
+
+#: fission180/drawing_settings_ui.py
+msgid "Decimal"
+msgstr "Decimal"
+
+#: fission180/drawing_settings_ui.py
+msgid "Default (up to {count} decimals)"
+msgstr "Padrão (até {count} casas decimais)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Dimension text"
+msgstr "Texto das cotas"
+
+#: fission180/drawing_settings_ui.py
+msgid "For every sheet of this drawing. A dimension's own settings go first."
+msgstr "Para todas as folhas deste desenho. As configurações próprias de uma cota têm prioridade."
+
+#: fission180/drawing_settings_ui.py
+msgid "Fractions to {fraction}"
+msgstr "Frações até {fraction}"
+
+#: fission180/drawing_settings_ui.py
+#: fission180/electronics_fab_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Inches"
+msgstr "Polegadas"
+
+#: fission180/drawing_settings_ui.py
+msgid "Large (5 mm)"
+msgstr "Grande (5 mm)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Leading zeros (0.5)"
+msgstr "Zeros à esquerda (0,5)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Level, in the line (ASME)"
+msgstr "Horizontal, na linha (ASME)"
+
+#: fission180/drawing_settings_ui.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+msgid "Line width"
+msgstr "Espessura de linha"
+
+#: fission180/drawing_settings_ui.py
+msgid "Linear precision"
+msgstr "Precisão linear"
+
+#: fission180/drawing_settings_ui.py
+msgid "Medium (3.5 mm)"
+msgstr "Média (3,5 mm)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Of visible edges; hidden and other thin lines are half as wide."
+msgstr "Das arestas visíveis; as ocultas e as outras linhas finas têm metade da espessura."
+
+#: fission180/drawing_settings_ui.py
+msgid "Small (2.5 mm)"
+msgstr "Pequena (2,5 mm)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Standard, units"
+msgstr "Norma, unidades"
+
+#: fission180/drawing_settings_ui.py
+msgid "Text height"
+msgstr "Altura do texto"
+
+#: fission180/drawing_settings_ui.py
+msgid "Text height, decimals, units and line widths of the whole drawing"
+msgstr "Altura do texto, casas decimais, unidades e espessuras de linha do desenho inteiro"
+
+#: fission180/drawing_settings_ui.py
+msgid "Trailing zeros (2.50)"
+msgstr "Zeros à direita (2,50)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Units after the value (12 {units})"
+msgstr "Unidades depois do valor (12 {units})"
+
+#: fission180/drawing_settings_ui.py
+msgid "Use these for new drawings too"
+msgstr "Usar também em novos desenhos"
+
+#: fission180/drawing_sheets.py
+#: fission180/drawing_sheets_ui.py
+msgid "A drawing keeps at least one sheet: delete the whole drawing in the browser (Drawings folder) instead."
+msgstr "Um desenho mantém pelo menos uma folha: exclua então o desenho inteiro no navegador (pasta Desenhos)."
+
+#: fission180/drawing_sheets.py
+msgid "Another sheet of this drawing is called {name}."
+msgstr "Outra folha deste desenho tem o nome {name}."
+
+#: fission180/drawing_sheets.py
+msgid "Give the sheet a name."
+msgstr "Dê um nome à folha."
+
+#: fission180/drawing_sheets.py
+msgid "That file is not a picture that can be read: {reason}"
+msgstr "Esse arquivo não é uma imagem que possa ser lida: {reason}"
+
+#: fission180/drawing_sheets.py
+msgid "{standard} has no {sheet} sheet: choose one of {sizes}."
+msgstr "A norma {standard} não tem folha {sheet}: escolha uma destas: {sizes}."
+
+#: fission180/drawing_sheets_ui.py
+msgid "A new empty sheet in this drawing (also the + of the sheet bar)"
+msgstr "Uma nova folha vazia neste desenho (também o + da barra de folhas)"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+#: fission180/electronics_sch_ui.py
+msgid "Delete Sheet"
+msgstr "Excluir folha"
+
+#: fission180/drawing_sheets_ui.py
+msgid "Delete the active sheet and everything on it"
+msgstr "Exclui a folha ativa e tudo o que há nela"
+
+#: fission180/drawing_sheets_ui.py
+msgid "Document Settings..."
+msgstr "Configurações do documento..."
+
+#: fission180/drawing_sheets_ui.py
+msgid "Move Sheet"
+msgstr "Mover folha"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+#: fission180/electronics_sch_ui.py
+msgid "New Sheet"
+msgstr "Nova folha"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+#: fission180/electronics_sch_ui.py
+msgid "Rename Sheet"
+msgstr "Renomear folha"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+msgid "Sheet Settings"
+msgstr "Configurações da folha"
+
+#: fission180/drawing_sheets_ui.py
+msgid "Sheet Settings..."
+msgstr "Configurações da folha..."
+
+#: fission180/drawing_sheets_ui.py
+msgid "Sheet {number}: right-click for more"
+msgstr "Folha {number}: clique com o botão direito para mais opções"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/drawing_ui.py
+#: fission180/electronics_sch_ui.py
+msgid "Sheets"
+msgstr "Folhas"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/drawing_ui.py
+#: fission180/gear_ui.py
+#: fission180/hardware_ui.py
+msgctxt "a norm, like ISO or ASME"
+msgid "Standard"
+msgstr "Norma"
+
+#: fission180/drawing_sheets_ui.py
+msgid "The sheet is smaller now: move {objects} onto it (MODIFY > Move)."
+msgstr "A folha agora é menor: mova para dentro dela {objects} (MODIFICAR > Mover)."
+
+#: fission180/drawing_sheets_ui.py
+msgid "{name} ({w} x {h} mm)"
+msgstr "{name} ({w} x {h} mm)"
+
+#: fission180/drawing_sketch_core.py
+msgid "The circle's radius must be more than 0."
+msgstr "O raio do círculo deve ser maior que 0."
+
+#: fission180/drawing_sketch_core.py
+msgid "The line's two ends are the same point."
+msgstr "As duas extremidades da linha são o mesmo ponto."
+
+#: fission180/drawing_sketch_core.py
+msgid "The text height is between 0.5 and 100 mm."
+msgstr "A altura do texto fica entre 0,5 e 100 mm."
+
+#: fission180/drawing_sketch_core.py
+msgid "Type the text first."
+msgstr "Digite primeiro o texto."
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+#: fission180/electronics_pcb_ui.py
+msgid "Circle"
+msgstr "Círculo"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click a point of the circle or type its diameter."
+msgstr "Clique em um ponto do círculo ou digite o diâmetro."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click a shape to take it away"
+msgstr "Clique em uma forma para retirá-la"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click a shape, then where that point of it goes"
+msgstr "Clique em uma forma e depois onde vai o ponto clicado"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click its next point or type its length. Enter or Esc ends the line."
+msgstr "Clique no próximo ponto ou digite o comprimento. Enter ou Esc encerra a linha."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click on a shape of this sketch."
+msgstr "Clique em uma forma deste esboço."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click one corner of the rectangle."
+msgstr "Clique em um canto do retângulo."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the centre of the circle."
+msgstr "Clique no centro do círculo."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the centre, then a point of the circle"
+msgstr "Clique no centro e depois em um ponto do círculo"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the opposite corner, or type the width, Tab, the height."
+msgstr "Clique no canto oposto ou digite a largura, Tab, a altura."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the points of a line one after the other; Enter or Esc ends it"
+msgstr "Clique nos pontos de uma linha um após o outro; Enter ou Esc a encerra"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the shape to move."
+msgstr "Clique na forma a mover."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the shape to take away."
+msgstr "Clique na forma a retirar."
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the view to draw on, or an empty place of the sheet."
+msgstr "Clique na vista em que quer desenhar ou em um lugar vazio da folha."
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_sch_tools.py
+msgid "Click two opposite corners"
+msgstr "Clique em dois cantos opostos"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click where the line starts."
+msgstr "Clique onde a linha começa."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Draw lines, rectangles, circles and texts on the sheet or on a view"
+msgstr "Desenha linhas, retângulos, círculos e textos na folha ou em uma vista"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Nothing is drawn yet: draw something, or Cancel."
+msgstr "Nada foi desenhado ainda: desenhe algo ou clique em Cancelar."
+
+#: fission180/drawing_sketch_ui.py
+msgid "OK keeps the sketch, Cancel throws the changes away."
+msgstr "OK mantém o esboço, Cancelar descarta as alterações."
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+msgid "Rectangle"
+msgstr "Retângulo"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Type the text below, then click where it starts"
+msgstr "Digite o texto abaixo e depois clique onde ele começa"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Type the text, then click where it starts."
+msgstr "Digite o texto e depois clique onde ele começa."
+
+#: fission180/drawing_templates.py
+msgid "A template's name cannot have {signs} in it."
+msgstr "O nome de um modelo não pode conter {signs}."
+
+#: fission180/drawing_templates.py
+msgid "Blank sheet (frame only)"
+msgstr "Folha em branco (só a moldura)"
+
+#: fission180/drawing_templates.py
+msgid "Fission 180 title block"
+msgstr "Bloco de título do Fission 180"
+
+#: fission180/drawing_templates.py
+msgid "Give the template a name of its own."
+msgstr "Dê ao modelo um nome próprio."
+
+#: fission180/drawing_templates.py
+msgid "The template {name} cannot be read: {error}"
+msgstr "Não é possível ler o modelo {name}: {error}"
+
+#: fission180/drawing_templates_ui.py
+msgid "A name for this template"
+msgstr "Um nome para este modelo"
+
+#: fission180/drawing_templates_ui.py
+msgid "Add Field"
+msgstr "Adicionar campo"
+
+#: fission180/drawing_templates_ui.py
+msgid "Caption"
+msgstr "Rótulo"
+
+#: fission180/drawing_templates_ui.py
+msgid "Click a field first."
+msgstr "Clique primeiro em um campo."
+
+#: fission180/drawing_templates_ui.py
+msgid "Delete Field"
+msgstr "Excluir campo"
+
+#: fission180/drawing_templates_ui.py
+msgctxt "of a title block"
+msgid "Field"
+msgstr "Campo"
+
+#: fission180/drawing_templates_ui.py
+msgid "Fission 180's"
+msgstr "Do Fission 180"
+
+#: fission180/drawing_templates_ui.py
+msgid "Lay out a title block of your own and save it as a template for new drawings"
+msgstr "Organiza um bloco de título seu e o salva como modelo para novos desenhos"
+
+#: fission180/drawing_templates_ui.py
+msgid "Lay out the title block's fields; save it as a template for new drawings"
+msgstr "Organiza os campos do bloco de título; salve-o como modelo para novos desenhos"
+
+#: fission180/drawing_templates_ui.py
+#: fission180/ribbon_config.py
+msgid "New Drawing Template"
+msgstr "Novo modelo de desenho"
+
+#: fission180/drawing_templates_ui.py
+#: fission180/manufacture_templates_ui.py
+msgid "Save as Template"
+msgstr "Salvar como modelo"
+
+#: fission180/drawing_templates_ui.py
+msgid "Saved: Create Drawing's Template list offers {name}."
+msgstr "Salvo: a lista Modelo de Criar desenho oferece {name}."
+
+#: fission180/drawing_templates_ui.py
+msgctxt "how high a field's letters are"
+msgid "Text"
+msgstr "Texto"
+
+#: fission180/drawing_templates_ui.py
+msgid "This sheet has no title block (a blank sheet): make the drawing with a title block to lay one out."
+msgstr "Esta folha não tem bloco de título (é uma folha em branco): crie o desenho com um bloco de título para organizá-lo."
+
+#: fission180/drawing_templates_ui.py
+#: fission180/ribbon_config.py
+msgid "Title Block Layout"
+msgstr "Layout do bloco de título"
+
+#: fission180/drawing_templates_ui.py
+msgid "Type into the fields: the title block follows. OK keeps it."
+msgstr "Digite nos campos: o bloco de título acompanha. OK mantém as alterações."
+
+#: fission180/drawing_tools.py
+msgid "A centre mark pattern takes circles: click round edges."
+msgstr "Um padrão de marcas de centro usa círculos: clique em arestas circulares."
+
+#: fission180/drawing_tools.py
+msgid "Balloon {old} has no row in the parts list."
+msgstr "O balão {old} não tem linha na lista de peças."
+
+#: fission180/drawing_tools.py
+msgid "Click at least two holes of the pattern."
+msgstr "Clique em pelo menos dois furos do padrão."
+
+#: fission180/drawing_tools.py
+msgid "Item numbers start at 1."
+msgstr "Os números de item começam em 1."
+
+#: fission180/drawing_tools.py
+msgid "That balloon numbers no parts-list row."
+msgstr "Esse balão não numera nenhuma linha da lista de peças."
+
+#: fission180/drawing_tools.py
+msgid "There is no parts list to renumber."
+msgstr "Não há lista de peças para renumerar."
+
+#: fission180/drawing_tools.py
+msgid "These holes lie neither on one line nor on one circle: click the holes of one pattern (three or more for a circle)."
+msgstr "Estes furos não estão em uma linha nem em um círculo: clique nos furos de um só padrão (três ou mais para um círculo)."
+
+#: fission180/drawing_tools_ui.py
+msgid "A pattern is in one view: click holes of the same view."
+msgstr "Um padrão fica em uma só vista: clique em furos da mesma vista."
+
+#: fission180/drawing_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "Align Balloons"
+msgstr "Alinhar balões"
+
+#: fission180/drawing_tools_ui.py
+msgid "Balloon {old} is {new} now. Click the balloon that gets number {number}; Enter or Esc when done."
+msgstr "O balão {old} agora é {new}. Clique no balão que recebe o número {number}; Enter ou Esc quando terminar."
+
+#: fission180/drawing_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "Center Mark Pattern"
+msgstr "Padrão de marcas de centro"
+
+#: fission180/drawing_tools_ui.py
+msgid "Centre marks on the holes of a pattern and the line or circle through them"
+msgstr "Marcas de centro nos furos de um padrão e a linha ou o círculo que passa por eles"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click a view to turn first."
+msgstr "Clique primeiro em uma vista a girar."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click a view, a table, a text note or a balloon."
+msgstr "Clique em uma vista, uma tabela, uma nota de texto ou um balão."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click at least two balloons first."
+msgstr "Clique primeiro em pelo menos dois balões."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click at least two holes of the pattern first."
+msgstr "Clique primeiro em pelo menos dois furos do padrão."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click on a balloon."
+msgstr "Clique em um balão."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click on a round edge (a hole)."
+msgstr "Clique em uma aresta circular (um furo)."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the balloon that gets number {number}; Enter or Esc when done."
+msgstr "Clique no balão que recebe o número {number}; Enter ou Esc quando terminar."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the balloons to line up, then press Enter."
+msgstr "Clique nos balões a alinhar e depois pressione Enter."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the holes of one pattern (round edges), then Enter."
+msgstr "Clique nos furos de um padrão (arestas circulares) e depois pressione Enter."
+
+#: fission180/drawing_tools_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the point to move from."
+msgstr "Clique no ponto de onde mover."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the views to turn, then type the angle (counter-clockwise)."
+msgstr "Clique nas vistas a girar e depois digite o ângulo (anti-horário)."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click what to move first."
+msgstr "Clique primeiro no que deseja mover."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click what to move: views, the parts list, text or balloons."
+msgstr "Clique no que deseja mover: vistas, a lista de peças, textos ou balões."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click where that point goes."
+msgstr "Clique onde vai esse ponto."
+
+#: fission180/drawing_tools_ui.py
+msgid "Give balloons other item numbers; the parts list sorts to them"
+msgstr "Dá outros números de item aos balões; a lista de peças é reordenada de acordo"
+
+#: fission180/drawing_tools_ui.py
+msgid "Line balloons up on one level or upright line"
+msgstr "Alinha balões em uma linha horizontal ou vertical"
+
+#: fission180/drawing_tools_ui.py
+msgid "Lined up (horizontal). OK keeps it."
+msgstr "Alinhados (na horizontal). OK mantém a posição."
+
+#: fission180/drawing_tools_ui.py
+msgid "Lined up (vertical). OK keeps it."
+msgstr "Alinhados (na vertical). OK mantém a posição."
+
+#: fission180/drawing_tools_ui.py
+msgid "Move to where their line goes and click."
+msgstr "Mova até onde vai a linha deles e clique."
+
+#: fission180/drawing_tools_ui.py
+msgid "Move views, the parts list, text or balloons by two clicks or typed distances"
+msgstr "Move vistas, a lista de peças, textos ou balões com dois cliques ou distâncias digitadas"
+
+#: fission180/drawing_tools_ui.py
+msgid "Moved. OK keeps it; type other distances to change it."
+msgstr "Movido. OK mantém a posição; digite outras distâncias para alterá-la."
+
+#: fission180/drawing_tools_ui.py
+msgid "Nothing is lined up yet: click two or more balloons, press Enter, then click where their line goes."
+msgstr "Nada está alinhado ainda: clique em dois ou mais balões, pressione Enter e clique onde vai a linha deles."
+
+#: fission180/drawing_tools_ui.py
+msgid "Nothing was moved yet: press Enter and click two points, or type the distances."
+msgstr "Nada foi movido ainda: pressione Enter e clique em dois pontos ou digite as distâncias."
+
+#: fission180/drawing_tools_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "Number"
+msgstr "Número"
+
+#: fission180/drawing_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "Renumber"
+msgstr "Renumerar"
+
+#: fission180/drawing_tools_ui.py
+msgid "Renumber changes the parts list's item numbers: make the parts list first (TABLES > Parts List)."
+msgstr "Renumerar altera os números de item da lista de peças: crie primeiro a lista de peças (TABELAS > Lista de peças)."
+
+#: fission180/drawing_tools_ui.py
+msgid "Rotate turns views: click a view."
+msgstr "Rotacionar gira vistas: clique em uma vista."
+
+#: fission180/drawing_tools_ui.py
+msgid "There are no balloons on this sheet yet (TABLES > Parts List adds them)."
+msgstr "Ainda não há balões nesta folha (TABELAS > Lista de peças os adiciona)."
+
+#: fission180/drawing_tools_ui.py
+msgid "Turn views on the sheet by an angle"
+msgstr "Gira vistas na folha em um ângulo"
+
+#: fission180/drawing_tools_ui.py
+msgid "{count} picked. Click more holes, then Enter."
+msgstr "Furos selecionados: {count}. Clique em mais furos e depois pressione Enter."
+
+#: fission180/drawing_tools_ui.py
+msgid "{count} picked. Click more, or press Enter and click the point to move from (or type the distances)."
+msgstr "Itens selecionados: {count}. Clique em mais, ou pressione Enter e clique no ponto de onde mover (ou digite as distâncias)."
+
+#: fission180/drawing_tools_ui.py
+msgid "{count} picked. Click more, then press Enter."
+msgstr "Balões selecionados: {count}. Clique em mais e depois pressione Enter."
+
+#: fission180/drawing_track.py
+msgid "A dimension on {sheets} is hidden: what it measured is gone from the part. Undo brings it back."
+msgid_plural "{n} dimensions on {sheets} are hidden: what they measured is gone from the part. Undo brings them back."
+msgstr[0] "Uma cota em {sheets} está oculta: o que ela media não existe mais na peça. Desfazer a traz de volta."
+msgstr[1] "{n} cotas em {sheets} estão ocultas: o que elas mediam não existe mais na peça. Desfazer as traz de volta."
+
+#: fission180/drawing_track.py
+msgid "A view on {sheets} is hidden: the part it showed was deleted. Undo brings it back."
+msgid_plural "{n} views on {sheets} are hidden: the part they showed was deleted. Undo brings them back."
+msgstr[0] "Uma vista em {sheets} está oculta: a peça que ela mostrava foi excluída. Desfazer a traz de volta."
+msgstr[1] "{n} vistas em {sheets} estão ocultas: a peça que elas mostravam foi excluída. Desfazer as traz de volta."
+
+#: fission180/drawing_ui.py
+msgid "A centre line midway between two parallel edges"
+msgstr "Uma linha de centro a meio caminho entre duas arestas paralelas"
+
+#: fission180/drawing_ui.py
+msgid "A circle of a view, drawn larger"
+msgstr "Um círculo de uma vista, desenhado ampliado"
+
+#: fission180/drawing_ui.py
+msgid "A dimension measures within one view: pick from the same view."
+msgstr "Uma cota mede dentro de uma só vista: selecione na mesma vista."
+
+#: fission180/drawing_ui.py
+msgid "A distance along the picked edge or points"
+msgstr "Uma distância ao longo da aresta ou dos pontos selecionados"
+
+#: fission180/drawing_ui.py
+msgid "A drawing of this design: views, dimensions and a title block on a sheet"
+msgstr "Um desenho deste projeto: vistas, cotas e um bloco de título em uma folha"
+
+#: fission180/drawing_ui.py
+msgid "A horizontal or vertical distance"
+msgstr "Uma distância horizontal ou vertical"
+
+#: fission180/drawing_ui.py
+msgid "A note on the sheet: click two corners, then type"
+msgstr "Uma nota na folha: clique em dois cantos e depois digite"
+
+#: fission180/drawing_ui.py
+msgid "A numbered balloon pointing at a component (needs the parts list)"
+msgstr "Um balão numerado que aponta para um componente (precisa da lista de peças)"
+
+#: fission180/drawing_ui.py
+msgid "A parts list of the components a view shows, with balloons"
+msgstr "Uma lista de peças dos componentes que uma vista mostra, com balões"
+
+#: fission180/drawing_ui.py
+msgid "A picture of your own in the title block (PNG, JPEG...)"
+msgstr "Uma imagem sua no bloco de título (PNG, JPEG...)"
+
+#: fission180/drawing_ui.py
+msgid "A view of the design taken apart: an animation storyboard's end"
+msgstr "Uma vista do projeto desmontado: o final de um storyboard de animação"
+
+#: fission180/drawing_ui.py
+msgid "A view square to a slanted edge: its face's true shape"
+msgstr "Uma vista perpendicular a uma aresta inclinada: a forma real da face"
+
+#: fission180/drawing_ui.py
+msgid "Active (follows the design)"
+msgstr "Ativa (acompanha o projeto)"
+
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Aligned"
+msgstr "Alinhada"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+#: fission180/sketch_tools_ui.py
+msgid "Aligned Dimension"
+msgstr "Cota alinhada"
+
+#: fission180/drawing_ui.py
+msgid "All Sheets"
+msgstr "Todas as folhas"
+
+#: fission180/drawing_ui.py
+msgid "An exploded drawing: the design as a storyboard of the Animation workspace ends"
+msgstr "Um desenho explodido: o projeto como fica no fim de um storyboard do espaço de trabalho Animação"
+
+#: fission180/drawing_ui.py
+msgid "An isometric view cannot be dimensioned: its lengths are drawn shorter than they are. Dimension a front, top or side view."
+msgstr "Uma vista isométrica não pode ser cotada: os comprimentos nela são desenhados mais curtos do que são. Cote uma vista frontal, superior ou lateral."
+
+#: fission180/drawing_ui.py
+#: fission180/parameters.py
+#: fission180/ribbon_config.py
+msgid "Angular Dimension"
+msgstr "Cota angular"
+
+#: fission180/drawing_ui.py
+msgid "Automatic (base, projected, iso)"
+msgstr "Automático (base, projetadas, isométrica)"
+
+#: fission180/drawing_ui.py
+msgid "Automatic Views"
+msgstr "Vistas automáticas"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Auxiliary View"
+msgstr "Vista auxiliar"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Balloon"
+msgstr "Balão"
+
+#: fission180/drawing_ui.py
+msgid "Balloon {item} placed. Click the next component, or Enter / Esc."
+msgstr "O balão {item} foi posicionado. Clique no próximo componente, ou Enter / Esc."
+
+#: fission180/drawing_ui.py
+msgid "Balloons number the parts list's rows: make the parts list first (TABLES > Parts List)."
+msgstr "Os balões numeram as linhas da lista de peças: crie primeiro a lista de peças (TABELAS > Lista de peças)."
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Base View"
+msgstr "Vista base"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Break View"
+msgstr "Vista interrompida"
+
+#: fission180/drawing_ui.py
+msgid "By the standard"
+msgstr "Conforme a norma"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Center Mark"
+msgstr "Marca de centro"
+
+#: fission180/drawing_ui.py
+msgid "Center marks"
+msgstr "Marcas de centro"
+
+#: fission180/drawing_ui.py
+#: fission180/loft_ui.py
+#: fission180/ribbon_config.py
+#: fission180/surface_ui.py
+msgid "Centerline"
+msgstr "Linha de centro"
+
+#: fission180/drawing_ui.py
+msgid "Centreline added. Click two more edges, or Enter / Esc."
+msgstr "Linha de centro adicionada. Clique em mais duas arestas, ou Enter / Esc."
+
+#: fission180/drawing_ui.py
+msgid "Change the gap, then OK."
+msgstr "Altere o espaço e clique em OK."
+
+#: fission180/drawing_ui.py
+msgid "Change the options, then OK."
+msgstr "Altere as opções e clique em OK."
+
+#: fission180/drawing_ui.py
+msgid "Change the selected view (or double-click a view)"
+msgstr "Altera a vista selecionada (ou clique duas vezes em uma vista)"
+
+#: fission180/drawing_ui.py
+msgid "Change the text, then OK."
+msgstr "Altere o texto e clique em OK."
+
+#: fission180/drawing_ui.py
+msgid "Choose where the file goes."
+msgstr "Escolha onde salvar o arquivo."
+
+#: fission180/drawing_ui.py
+#: fission180/electronics_board3d_ui.py
+#: fission180/render_panels.py
+msgid "Choose..."
+msgstr "Escolher..."
+
+#: fission180/drawing_ui.py
+msgid "Click a circle or an arc."
+msgstr "Clique em um círculo ou em um arco."
+
+#: fission180/drawing_ui.py
+msgid "Click a second point away from the first one."
+msgstr "Clique em um segundo ponto afastado do primeiro."
+
+#: fission180/drawing_ui.py
+msgid "Click a straight edge of a view."
+msgstr "Clique em uma aresta reta de uma vista."
+
+#: fission180/drawing_ui.py
+msgid "Click a straight edge of a view: the new view looks square to it."
+msgstr "Clique em uma aresta reta de uma vista: a nova vista olha perpendicularmente a ela."
+
+#: fission180/drawing_ui.py
+msgid "Click a straight edge, then click where the view goes."
+msgstr "Clique em uma aresta reta e depois onde vai a vista."
+
+#: fission180/drawing_ui.py
+msgid "Click an arc or a circle."
+msgstr "Clique em um arco ou em um círculo."
+
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+msgid "Click an edge of a component on a view."
+msgstr "Clique em uma aresta de um componente em uma vista."
+
+#: fission180/drawing_ui.py
+msgid "Click an edge, a circle, or a point; Esc when done."
+msgstr "Clique em uma aresta, em um círculo ou em um ponto; Esc quando terminar."
+
+#: fission180/drawing_ui.py
+msgid "Click circles or arcs on the views; Enter or Esc when done."
+msgstr "Clique em círculos ou arcos nas vistas; Enter ou Esc quando terminar."
+
+#: fission180/drawing_ui.py
+msgid "Click more points to bend the line, or Enter (or move away from the view) and click to place the section view."
+msgstr "Clique em mais pontos para mudar a direção da linha, ou Enter (ou afaste-se da vista) e clique para posicionar a vista de seção."
+
+#: fission180/drawing_ui.py
+msgid "Click on a circle or an arc."
+msgstr "Clique em um círculo ou em um arco."
+
+#: fission180/drawing_ui.py
+msgid "Click on an edge of a component."
+msgstr "Clique em uma aresta de um componente."
+
+#: fission180/drawing_ui.py
+msgid "Click on an edge, a circle or a point of a view."
+msgstr "Clique em uma aresta, um círculo ou um ponto de uma vista."
+
+#: fission180/drawing_ui.py
+msgid "Click the centre of the detail circle."
+msgstr "Clique no centro do círculo de detalhe."
+
+#: fission180/drawing_ui.py
+msgid "Click the circle's centre and size, then place the detail."
+msgstr "Clique no centro e no tamanho do círculo e depois posicione o detalhe."
+
+#: fission180/drawing_ui.py
+msgid "Click the first corner of the text box."
+msgstr "Clique no primeiro canto da caixa de texto."
+
+#: fission180/drawing_ui.py
+msgid "Click the first of two edges that run side by side."
+msgstr "Clique na primeira de duas arestas que correm lado a lado."
+
+#: fission180/drawing_ui.py
+msgid "Click the opposite corner (or drag to it)."
+msgstr "Clique no canto oposto (ou arraste até ele)."
+
+#: fission180/drawing_ui.py
+msgid "Click the second point or edge."
+msgstr "Clique no segundo ponto ou na segunda aresta."
+
+#: fission180/drawing_ui.py
+msgid "Click the view and the two ends of the break first."
+msgstr "Clique primeiro na vista e nas duas extremidades da interrupção."
+
+#: fission180/drawing_ui.py
+msgid "Click the view to break."
+msgstr "Clique na vista a interromper."
+
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the view to cut."
+msgstr "Clique na vista a cortar."
+
+#: fission180/drawing_ui.py
+msgid "Click the view to project from."
+msgstr "Clique na vista a partir da qual projetar."
+
+#: fission180/drawing_ui.py
+msgid "Click the view to take the detail from."
+msgstr "Clique na vista da qual tirar o detalhe."
+
+#: fission180/drawing_ui.py
+msgid "Click the view whose components the table lists."
+msgstr "Clique na vista cujos componentes a tabela lista."
+
+#: fission180/drawing_ui.py
+msgid "Click two corners of the text box first."
+msgstr "Clique primeiro em dois cantos da caixa de texto."
+
+#: fission180/drawing_ui.py
+msgid "Click where balloon {item} goes."
+msgstr "Clique onde vai o balão {item}."
+
+#: fission180/drawing_ui.py
+msgid "Click where the break ends."
+msgstr "Clique onde a interrupção termina."
+
+#: fission180/drawing_ui.py
+msgid "Click where the break starts."
+msgstr "Clique onde a interrupção começa."
+
+#: fission180/drawing_ui.py
+msgid "Click where the cut line ends."
+msgstr "Clique onde a linha de corte termina."
+
+#: fission180/drawing_ui.py
+msgid "Click where the cut line starts (it snaps to points, centres and middles)."
+msgstr "Clique onde a linha de corte começa (ela é atraída para pontos, centros e meios)."
+
+#: fission180/drawing_ui.py
+msgid "Contents"
+msgstr "Conteúdo"
+
+#: fission180/drawing_ui.py
+msgid "Could not export: {error}"
+msgstr "Não foi possível exportar: {error}"
+
+#: fission180/drawing_ui.py
+msgid "Could not find that circle's centre point: pick its edge instead."
+msgstr "Não foi possível encontrar o centro desse círculo: selecione a aresta dele."
+
+#: fission180/drawing_ui.py
+msgid "Cross lines at the centre of circles and arcs"
+msgstr "Linhas cruzadas no centro de círculos e arcos"
+
+#: fission180/drawing_ui.py
+msgid "Current Sheet"
+msgstr "Folha atual"
+
+#: fission180/drawing_ui.py
+msgid "Cut a view along a line and show the cut"
+msgstr "Corta uma vista ao longo de uma linha e mostra o corte"
+
+#: fission180/drawing_ui.py
+msgid "Delete what is selected on the sheet (a view takes its dimensions along) (Del)"
+msgstr "Exclui o que está selecionado na folha (uma vista leva junto suas cotas) (Del)"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Detail View"
+msgstr "Vista de detalhe"
+
+#: fission180/drawing_ui.py
+#: fission180/parameters.py
+#: fission180/ribbon_config.py
+msgid "Diameter Dimension"
+msgstr "Cota de diâmetro"
+
+#: fission180/drawing_ui.py
+msgid "Distance ({unit})"
+msgstr "Distância ({unit})"
+
+#: fission180/drawing_ui.py
+msgid "Draw the cut line and place the section view first."
+msgstr "Desenhe primeiro a linha de corte e posicione a vista de seção."
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_ui.py
+msgid "Drawing"
+msgstr "Desenho"
+
+#: fission180/drawing_ui.py
+#: fission180/text_ui.py
+msgid "Edit Text"
+msgstr "Editar texto"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Exploded View"
+msgstr "Vista explodida"
+
+#: fission180/drawing_ui.py
+#: fission180/export_ui.py
+#: fission180/parameters_ui.py
+#: fission180/ribbon_config.py
+msgid "Export"
+msgstr "Exportar"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Export PDF"
+msgstr "Exportar PDF"
+
+#: fission180/drawing_ui.py
+msgid "Export {format}"
+msgstr "Exportar {format}"
+
+#: fission180/drawing_ui.py
+#: fission180/export_report_ui.py
+msgid "Exported {file}"
+msgstr "O arquivo {file} foi exportado"
+
+#: fission180/drawing_ui.py
+msgid "Fill in the title block (or double-click it)"
+msgstr "Preenche o bloco de título (ou clique duas vezes nele)"
+
+#: fission180/drawing_ui.py
+msgid "Flat Pattern / {body}"
+msgstr "Planificação / {body}"
+
+#: fission180/drawing_ui.py
+msgid "From Animation..."
+msgstr "A partir da animação..."
+
+#: fission180/drawing_ui.py
+msgid "From Design..."
+msgstr "A partir do projeto..."
+
+#: fission180/drawing_ui.py
+msgid "Full Assembly"
+msgstr "Montagem completa"
+
+#: fission180/drawing_ui.py
+msgctxt "between the two halves of a broken view"
+msgid "Gap"
+msgstr "Espaço"
+
+#: fission180/drawing_ui.py
+msgid "Give the file a name."
+msgstr "Dê um nome ao arquivo."
+
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Half"
+msgstr "Meia"
+
+#: fission180/drawing_ui.py
+msgid "Hatch the cut faces"
+msgstr "Hachurar as faces cortadas"
+
+#: fission180/drawing_ui.py
+#: fission180/ecad/fab.py
+#: fission180/ecad/fab_view.py
+#: fission180/electronics_pcb_dialogs.py
+msgid "Holes"
+msgstr "Furos"
+
+#: fission180/drawing_ui.py
+msgctxt "the text at a view"
+msgid "Label"
+msgstr "Rótulo"
+
+#: fission180/drawing_ui.py
+msgid "Leave out the middle of a long view"
+msgstr "Omite o meio de uma vista longa"
+
+#: fission180/drawing_ui.py
+msgid "Lengths, distances, angles, radii and diameters: the kind follows what you pick (D)"
+msgstr "Comprimentos, distâncias, ângulos, raios e diâmetros: o tipo depende do que você seleciona (D)"
+
+#: fission180/drawing_ui.py
+#: fission180/parameters.py
+#: fission180/ribbon_config.py
+msgid "Linear Dimension"
+msgstr "Cota linear"
+
+#: fission180/drawing_ui.py
+#: fission180/simulation_results_panels.py
+msgid "Logo"
+msgstr "Logotipo"
+
+#: fission180/drawing_ui.py
+msgid "Manual (place the base view)"
+msgstr "Manual (posicionar a vista base)"
+
+#: fission180/drawing_ui.py
+msgid "Move away from the centre to give the circle a size."
+msgstr "Afaste-se do centro para dar um tamanho ao círculo."
+
+#: fission180/drawing_ui.py
+msgid "Move away from the edge to the side to look from, then click."
+msgstr "Afaste-se da aresta para o lado de onde olhar e clique."
+
+#: fission180/drawing_ui.py
+msgid "Move away from the edge, then click to place the dimension."
+msgstr "Afaste-se da aresta e clique para posicionar a cota."
+
+#: fission180/drawing_ui.py
+msgid "Move off the edge to the side to look from, then click."
+msgstr "Afaste-se da aresta para o lado de onde olhar e clique."
+
+#: fission180/drawing_ui.py
+msgid "Move off the view to the side (or the corner) the new view should stand on, then click."
+msgstr "Afaste-se da vista para o lado (ou o canto) em que a nova vista deve ficar e clique."
+
+#: fission180/drawing_ui.py
+msgid "Move out and click to set the size of the circle."
+msgstr "Afaste o mouse e clique para definir o tamanho do círculo."
+
+#: fission180/drawing_ui.py
+msgid "Move round the view and click to place a projected view; Enter or Esc when done."
+msgstr "Mova o mouse em volta da vista e clique para posicionar uma vista projetada; Enter ou Esc quando terminar."
+
+#: fission180/drawing_ui.py
+msgid "Move the detail view where you want it and click to place it."
+msgstr "Mova a vista de detalhe para onde quiser e clique para posicioná-la."
+
+#: fission180/drawing_ui.py
+msgid "Move the dimension where you want it and click to place it (or click a second edge)."
+msgstr "Mova a cota para onde quiser e clique para posicioná-la (ou clique em uma segunda aresta)."
+
+#: fission180/drawing_ui.py
+msgid "Move the table where you want it and click to place its top left corner."
+msgstr "Mova a tabela para onde quiser e clique para posicionar o canto superior esquerdo dela."
+
+#: fission180/drawing_ui.py
+msgid "Move the view where you want it and click to place it."
+msgstr "Mova a vista para onde quiser e clique para posicioná-la."
+
+#: fission180/drawing_ui.py
+msgid "Move to the side the section view goes and click to place it."
+msgstr "Mova para o lado em que a vista de seção vai ficar e clique para posicioná-la."
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "New Drawing"
+msgstr "Novo desenho"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "New Drawing From Animation"
+msgstr "Novo desenho a partir da animação"
+
+#: fission180/drawing_ui.py
+msgid "No balloon for {parts}: this view does not show it (hidden behind other parts). Use TABLES > Balloon on a view that does."
+msgid_plural "No balloon for {parts}: this view does not show them (hidden behind other parts). Use TABLES > Balloon on a view that does."
+msgstr[0] "Sem balão para {parts}: esta vista não mostra essa peça (oculta atrás de outras). Use TABELAS > Balão em uma vista que a mostre."
+msgstr[1] "Sem balão para {parts}: esta vista não mostra essas peças (ocultas atrás de outras). Use TABELAS > Balão em uma vista que as mostre."
+
+#: fission180/drawing_ui.py
+msgid "Objects to Cut"
+msgstr "Objetos a cortar"
+
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Offset"
+msgstr "Em desvio"
+
+#: fission180/drawing_ui.py
+msgid "Open a drawing first: File > New Drawing, or double-click one in the browser."
+msgstr "Abra primeiro um desenho: Arquivo > Novo desenho, ou clique duas vezes em um no navegador."
+
+#: fission180/drawing_ui.py
+msgid "Open or make a design first."
+msgstr "Abra ou crie primeiro um projeto."
+
+#: fission180/drawing_ui.py
+msgid "Open the {format} afterwards"
+msgstr "Abrir o {format} depois"
+
+#: fission180/drawing_ui.py
+#: fission180/form_entries.py
+#: fission180/manufacture_setup_ui.py
+#: fission180/pattern_ui.py
+msgid "Orientation"
+msgstr "Orientação"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+#: fission180/search_ui.py
+msgid "Parts List"
+msgstr "Lista de peças"
+
+#: fission180/drawing_ui.py
+msgid "Parts list with {n} row and {balloons}. OK to finish."
+msgid_plural "Parts list with {n} rows and {balloons}. OK to finish."
+msgstr[0] "Lista de peças com {n} linha e {balloons}. OK para terminar."
+msgstr[1] "Lista de peças com {n} linhas e {balloons}. OK para terminar."
+
+#: fission180/drawing_ui.py
+msgid "Parts without a tick are drawn whole (screws, pins, shafts)"
+msgstr "Peças não marcadas são desenhadas inteiras (parafusos, pinos, eixos)"
+
+#: fission180/drawing_ui.py
+msgid "Pick a base, projected or section view (not a detail view)."
+msgstr "Selecione uma vista base, projetada ou de seção (não uma vista de detalhe)."
+
+#: fission180/drawing_ui.py
+msgid "Pick a base, projected or section view."
+msgstr "Selecione uma vista base, projetada ou de seção."
+
+#: fission180/drawing_ui.py
+msgid "Pick an edge of a view seen square (an isometric view's edges are foreshortened)."
+msgstr "Selecione uma aresta de uma vista plana (as arestas de uma vista isométrica aparecem encurtadas)."
+
+#: fission180/drawing_ui.py
+msgid "Pictures (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.svg *.webp)"
+msgstr "Imagens (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.svg *.webp)"
+
+#: fission180/drawing_ui.py
+msgid "Place a base view first (CREATE > Base View)."
+msgstr "Posicione primeiro uma vista base (CRIAR > Vista base)."
+
+#: fission180/drawing_ui.py
+msgid "Place a base view first: the parts list lists what it shows."
+msgstr "Posicione primeiro uma vista base: a lista de peças lista o que ela mostra."
+
+#: fission180/drawing_ui.py
+msgid "Placed."
+msgstr "Posicionada."
+
+#: fission180/drawing_ui.py
+msgid "Placed. Change Style or Scale later by double-clicking the view; OK."
+msgstr "Posicionada. Para alterar Estilo ou Escala mais tarde, clique duas vezes na vista; OK."
+
+#: fission180/drawing_ui.py
+msgid "Placed. Click to place another one; Enter or Esc when done."
+msgstr "Posicionada. Clique para posicionar outra; Enter ou Esc quando terminar."
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Projected View"
+msgstr "Vista projetada"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Radius Dimension"
+msgstr "Cota de raio"
+
+#: fission180/drawing_ui.py
+msgid "Representation"
+msgstr "Representação"
+
+#: fission180/drawing_ui.py
+msgid "Round Cuts"
+msgstr "Cortes redondos"
+
+#: fission180/drawing_ui.py
+msgid "Round Extrudes"
+msgstr "Extrusões redondas"
+
+#: fission180/drawing_ui.py
+msgid "Scope"
+msgstr "Escopo"
+
+#: fission180/drawing_ui.py
+msgid "Section Depth"
+msgstr "Profundidade da seção"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Section View"
+msgstr "Vista de seção"
+
+#: fission180/drawing_ui.py
+msgid "Select one view on the sheet (or double-click it)."
+msgstr "Selecione uma vista na folha (ou clique duas vezes nela)."
+
+#: fission180/drawing_ui.py
+msgid "Select views, dimensions, text or balloons on the sheet, then Delete."
+msgstr "Selecione vistas, cotas, textos ou balões na folha e depois clique em Excluir."
+
+#: fission180/drawing_ui.py
+msgid "Sheet Size"
+msgstr "Tamanho da folha"
+
+#: fission180/drawing_ui.py
+msgid "Show the view label"
+msgstr "Mostrar o rótulo da vista"
+
+#: fission180/drawing_ui.py
+#: fission180/simulation_results_panels.py
+msgid "Style"
+msgstr "Estilo"
+
+#: fission180/drawing_ui.py
+msgid "Tangent Edges"
+msgstr "Arestas tangentes"
+
+#: fission180/drawing_ui.py
+msgid "Template"
+msgstr "Modelo"
+
+#: fission180/drawing_ui.py
+msgid "That circle already has a centre mark."
+msgstr "Esse círculo já tem uma marca de centro."
+
+#: fission180/drawing_ui.py
+msgid "That is not one of the parts list's components."
+msgstr "Esse não é um dos componentes da lista de peças."
+
+#: fission180/drawing_ui.py
+msgid "That is not something a diameter dimension measures."
+msgstr "Isso não é algo que uma cota de diâmetro meça."
+
+#: fission180/drawing_ui.py
+msgid "That is not something a linear dimension measures."
+msgstr "Isso não é algo que uma cota linear meça."
+
+#: fission180/drawing_ui.py
+msgid "That is not something a radius dimension measures."
+msgstr "Isso não é algo que uma cota de raio meça."
+
+#: fission180/drawing_ui.py
+msgid "That is not something an aligned dimension measures."
+msgstr "Isso não é algo que uma cota alinhada meça."
+
+#: fission180/drawing_ui.py
+msgid "That is not something an angular dimension measures."
+msgstr "Isso não é algo que uma cota angular meça."
+
+#: fission180/drawing_ui.py
+msgid "The angle between two edges"
+msgstr "O ângulo entre duas arestas"
+
+#: fission180/drawing_ui.py
+msgid "The automatic views could not be made ({error}). Place them yourself: CREATE > Base View, then Projected View."
+msgstr "Não foi possível criar as vistas automáticas ({error}). Posicione-as você mesmo: CRIAR > Vista base e depois Vista projetada."
+
+#: fission180/drawing_ui.py
+msgid "The circle shows nothing of the part: click its centre again, over the part's lines."
+msgstr "O círculo não mostra nada da peça: clique de novo no centro dele, sobre as linhas da peça."
+
+#: fission180/drawing_ui.py
+msgid "The components a view shows, listed with item numbers, and a balloon on each"
+msgstr "Os componentes que uma vista mostra, listados com números de item, e um balão em cada um"
+
+#: fission180/drawing_ui.py
+msgid "The configuration could not be shown: {error}"
+msgstr "Não foi possível mostrar a variante: {error}"
+
+#: fission180/drawing_ui.py
+msgid "The design has no solid bodies to draw."
+msgstr "O projeto não tem corpos sólidos para desenhar."
+
+#: fission180/drawing_ui.py
+msgid "The design has no storyboard named \"{storyboard}\": the view shows the design as it is."
+msgstr "O projeto não tem um storyboard com o nome “{storyboard}”: a vista mostra o projeto como ele é."
+
+#: fission180/drawing_ui.py
+msgid "The design is too big for this sheet even at the smallest scale: the views overlap. Choose a bigger sheet, or scale the base view down (double-click it)."
+msgstr "O projeto é grande demais para esta folha, mesmo na menor escala: as vistas se sobrepõem. Escolha uma folha maior ou reduza a escala da vista base (clique duas vezes nela)."
+
+#: fission180/drawing_ui.py
+msgid "The diameter of a circle or arc"
+msgstr "O diâmetro de um círculo ou arco"
+
+#: fission180/drawing_ui.py
+msgid "The first view of the design on the sheet"
+msgstr "A primeira vista do projeto na folha"
+
+#: fission180/drawing_ui.py
+msgid "The logo could not be used: {error}"
+msgstr "Não foi possível usar o logotipo: {error}"
+
+#: fission180/drawing_ui.py
+msgid "The radius of an arc or circle"
+msgstr "O raio de um arco ou círculo"
+
+#: fission180/drawing_ui.py
+msgid "The sheet as a DXF file (for CAD and laser cutters)"
+msgstr "A folha como arquivo DXF (para CAD e cortadoras a laser)"
+
+#: fission180/drawing_ui.py
+msgid "The sheet as a PDF file"
+msgstr "A folha como arquivo PDF"
+
+#: fission180/drawing_ui.py
+msgid "The storyboard could not be shown: {error}"
+msgstr "Não foi possível mostrar o storyboard: {error}"
+
+#: fission180/drawing_ui.py
+msgid "There is no folder {folder}: choose one that exists (Browse...)."
+msgstr "Não há pasta {folder}: escolha uma que exista (Procurar...)."
+
+#: fission180/drawing_ui.py
+msgid "There is nothing to draw yet: the design has no solid bodies. Make a body first, then File > New Drawing."
+msgstr "Ainda não há nada para desenhar: o projeto não tem corpos sólidos. Crie primeiro um corpo e depois use Arquivo > Novo desenho."
+
+#: fission180/drawing_ui.py
+msgid "This sheet has no title block."
+msgstr "Esta folha não tem bloco de título."
+
+#: fission180/drawing_ui.py
+msgid "This view already has a {side} view. Move to another side or to a corner (an isometric view)."
+msgstr "Esta vista já tem uma vista “{side}”. Mova para outro lado ou para um canto (uma vista isométrica)."
+
+#: fission180/drawing_ui.py
+msgid "Thread Edges"
+msgstr "Arestas de rosca"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Title Block"
+msgstr "Bloco de título"
+
+#: fission180/drawing_ui.py
+msgid "Two points of the cut line are the same: click again."
+msgstr "Dois pontos da linha de corte são iguais: clique de novo."
+
+#: fission180/drawing_ui.py
+msgid "Type a scale like 1:2 or 2:1."
+msgstr "Digite uma escala como 1:2 ou 2:1."
+
+#: fission180/drawing_ui.py
+msgid "Type into the fields; OK keeps them."
+msgstr "Digite nos campos; OK mantém as alterações."
+
+#: fission180/drawing_ui.py
+msgid "Type some text (or Cancel)."
+msgstr "Digite um texto (ou clique em Cancelar)."
+
+#: fission180/drawing_ui.py
+msgid "Type the text, then OK."
+msgstr "Digite o texto e clique em OK."
+
+#: fission180/drawing_ui.py
+msgid "View label"
+msgstr "Rótulo da vista"
+
+#: fission180/drawing_ui.py
+msgid "View Set"
+msgstr "Conjunto de vistas"
+
+#: fission180/drawing_ui.py
+msgid "Views"
+msgstr "Vistas"
+
+#: fission180/drawing_ui.py
+msgid "Views made from the base view: move round it and click"
+msgstr "Vistas criadas a partir da vista base: mova o mouse em volta dela e clique"
+
+#: fission180/drawing_ui.py
+msgid "Visible Only"
+msgstr "Só o visível"
+
+#: fission180/drawing_ui.py
+msgid "{component} has no solid body to draw yet. Make a body in it first, or choose File > New Drawing for the whole design."
+msgstr "O componente {component} ainda não tem corpo sólido para desenhar. Crie primeiro um corpo nele ou escolha Arquivo > Novo desenho para o projeto inteiro."
+
+#: fission180/drawing_ui.py
+msgid "{n} balloon"
+msgid_plural "{n} balloons"
+msgstr[0] "{n} balão"
+msgstr[1] "{n} balões"
+
+#: fission180/drawing_ui.py
+msgid "{n} centre mark. Click more, or Enter / Esc."
+msgid_plural "{n} centre marks. Click more, or Enter / Esc."
+msgstr[0] "{n} marca de centro. Clique em mais, ou Enter / Esc."
+msgstr[1] "{n} marcas de centro. Clique em mais, ou Enter / Esc."
+
+#: fission180/drawing_wait.py
+msgid "What takes long: the modeled thread of a part. With Modeled off (double-click the Thread step) a thread is drawn at once, as thin lines."
+msgid_plural "What takes long: the modeled threads of {n} parts. With Modeled off (double-click the Thread step) a thread is drawn at once, as thin lines."
+msgstr[0] "O que demora: a rosca modelada de uma peça. Com Modelada desativada (clique duas vezes na etapa Rosca), a rosca é desenhada na hora, com linhas finas."
+msgstr[1] "O que demora: as roscas modeladas de {n} peças. Com Modelada desativada (clique duas vezes na etapa Rosca), a rosca é desenhada na hora, com linhas finas."
+
+#: fission180/drawing_wait.py
+msgid "Working out the lines of this drawing, {seconds} s so far. You can go on meanwhile."
+msgstr "Calculando as linhas deste desenho, {seconds} s até agora. Você pode continuar trabalhando enquanto isso."
+
+#: fission180/sheet_files.py
+msgid "it is a formula whose result is not in the file: open the file in the spreadsheet program and save it once"
+msgstr "é uma fórmula cujo resultado não está no arquivo: abra o arquivo no programa de planilhas e salve-o uma vez"
+
+#: fission180/sheet_files.py
+msgid "it is merged with {cell} ({content}): split the cells and fill each one"
+msgstr "está mesclada com {cell} ({content}): separe as células e preencha cada uma"
+
+#: fission180/sheet_files.py
+msgid "The file could not be read: {error} (is it open in the spreadsheet program? Close it there first)"
+msgstr "Não foi possível ler o arquivo: {error} (ele está aberto no programa de planilhas? Feche-o lá primeiro)"
+
+#: fission180/sheet_files.py
+msgid "The file could not be written: {error} (is it open in the spreadsheet program?)"
+msgstr "Não foi possível gravar o arquivo: {error} (ele está aberto no programa de planilhas?)"
+
+#: fission180/sheet_files.py
+msgid "The file has no sheet."
+msgstr "O arquivo não tem nenhuma planilha."
+
+#: fission180/sheet_files.py
+msgid "the file is damaged there"
+msgstr "o arquivo está danificado ali"
+
+#: fission180/sheet_files.py
+msgid "The file is damaged, or no XLSX file."
+msgstr "O arquivo está danificado ou não é XLSX."
+
+#: fission180/sheet_files.py
+msgid "The file is damaged, or no XLSX file: {error}"
+msgstr "O arquivo está danificado ou não é XLSX: {error}"
+
+#: fission180/sheet_files.py
+msgid "The file is damaged: {error}"
+msgstr "O arquivo está danificado: {error}"
+
+#: fission180/sheet_files.py
+msgid "The file is not a plain XLSX file."
+msgstr "O arquivo não é um XLSX simples."
+
+#: fission180/sheet_files.py
+msgid "The file is too big to be a configuration table."
+msgstr "O arquivo é grande demais para ser uma tabela de variantes."
+
+#: fission180/sheet_files.py
+msgid "The sheet '{name}' is read, not {others}, which has a table too."
+msgstr "A planilha “{name}” foi lida, não {others}, que também tem uma tabela."
+
+#: fission180/sheet_files.py
+msgid "the spreadsheet made a date of it: format the cell as Text and type it again"
+msgstr "a planilha transformou o valor em data: formate a célula como Texto e digite de novo"
+
+#: fission180/sheet_files.py
+msgid "the spreadsheet says {error} there"
+msgstr "a planilha mostra {error} ali"
+
+#: fission180/sheet_files.py
+msgid "The table in the file is too big (over {max_lines} lines or {max_columns} columns)."
+msgstr "A tabela do arquivo é grande demais (mais de {max_lines} linhas ou {max_columns} colunas)."
+
+#: fission180/sheet_files.py
+msgid "This is an old Excel file (.xls) or one with a password: save it as XLSX without one."
+msgstr "Este é um arquivo antigo do Excel (.xls) ou um arquivo com senha: salve-o como XLSX sem senha."
+
+#: fission180/sheet_files.py
+msgid "This is no CSV file: save the table as CSV or as XLSX first."
+msgstr "Este não é um arquivo CSV: salve antes a tabela como CSV ou XLSX."
+
+#: fission180/sheet_files.py
+msgid "This is no XLSX file: save the table as XLSX or as CSV first."
+msgstr "Este arquivo não é XLSX: primeiro salve a tabela como XLSX ou CSV."

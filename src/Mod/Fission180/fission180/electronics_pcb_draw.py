@@ -15,16 +15,17 @@ import math
 from . import electronics_draw as draw
 from .compat import QtCore, QtGui
 from .ecad import board_ops, drawings, items, place
+from .i18n import tfmt, tr
 
 MM = 1_000_000
 SHOWN = ("F.SilkS", "B.SilkS", "Edge.Cuts", "Dwgs.User", "Cmts.User", "Eco1.User", "Eco2.User", "Margin")
 # what a person calls a layer (KiCad's names stay in the files)
 TITLES = {
-    "F.Cu": "Top", "B.Cu": "Bottom", "F.SilkS": "Silkscreen Top", "B.SilkS": "Silkscreen Bottom", "F.Mask": "Solder Mask Top",
-    "B.Mask": "Solder Mask Bottom", "F.Paste": "Stencil Top", "B.Paste": "Stencil Bottom", "F.Fab": "Document Top",
-    "B.Fab": "Document Bottom", "F.CrtYd": "Courtyard Top", "B.CrtYd": "Courtyard Bottom", "F.Adhes": "Glue Top",
-    "B.Adhes": "Glue Bottom", "Edge.Cuts": "Board Outline", "Dwgs.User": "Drawings", "Cmts.User": "Comments",
-    "Eco1.User": "User 1", "Eco2.User": "User 2", "Margin": "Margin",
+    "F.Cu": tr("Top", about="side of a circuit board"), "B.Cu": tr("Bottom", about="side of a circuit board"), "F.SilkS": tr("Silkscreen Top"), "B.SilkS": tr("Silkscreen Bottom"), "F.Mask": tr("Solder Mask Top"),
+    "B.Mask": tr("Solder Mask Bottom"), "F.Paste": tr("Stencil Top"), "B.Paste": tr("Stencil Bottom"), "F.Fab": tr("Document Top"),
+    "B.Fab": tr("Document Bottom"), "F.CrtYd": tr("Courtyard Top"), "B.CrtYd": tr("Courtyard Bottom"), "F.Adhes": tr("Glue Top"),
+    "B.Adhes": tr("Glue Bottom"), "Edge.Cuts": tr("Board Outline"), "Dwgs.User": tr("Drawings", about="layer of a circuit board"), "Cmts.User": tr("Comments"),
+    "Eco1.User": tr("User 1", about="layer of a circuit board"), "Eco2.User": tr("User 2", about="layer of a circuit board"), "Margin": tr("Margin"),
 }
 # the names KiCad itself writes for them where the person gave none
 PLAIN = {
@@ -43,7 +44,7 @@ def title(board, name):
     if name in TITLES:
         return TITLES[name]
     if name.startswith("In") and name.endswith(".Cu"):
-        return "Inner %s" % name[2:-3]
+        return tr("Inner {number}", about="copper layer of a circuit board", number=name[2:-3])
     return name
 
 
@@ -165,12 +166,12 @@ class Picture:
         if kind == "footprint":
             return self._footprint(one)
         if kind == "track":
-            words = "%s, %s" % (one.net or "no net", title(self.board, one.layer))
+            words = tfmt("{net}, {layer}", net=one.net or tr("no net"), layer=title(self.board, one.layer))
             return [item(one.uid, made.layer, _shape_prims(made.shape), 1, tip=words) for made in self._made(one, lambda: items.of_track(one))]
         if kind == "via":
             out = []
             x, y, r = one.x, one.y, one.size / 2
-            words = "Via, %s" % (one.net or "no net")
+            words = tr("Via, {net}", net=one.net or tr("no net"))
             out.append(item(one.uid, "vias", [("disc", x, y, r, None)], 3, tip=words))
             span = place.via_layers(one, copper)
             if len(span) < len(copper):  # not through: the colours of its two ends
@@ -192,7 +193,8 @@ class Picture:
                 through = pad.drill > 0 and made.layer.endswith(".Cu")
                 if through and made.layer != seen.setdefault(id(pad), made.layer):
                     continue  # (one ring for all layers)
-                words = "%s pad %s%s" % (one.reference, pad.number, ", " + pad.net if pad.net else "")
+                words = tr("{part} pad {number}", part=one.reference, number=pad.number)
+                words = tfmt("{pad}, {net}", pad=words, net=pad.net) if pad.net else words
                 out.append(item(one.uid, "pads" if through else made.layer, _shape_prims(made.shape), 2 if made.layer.endswith(".Cu") else 0,
                                 tip=words))
             elif made.kind in ("hole", "npth"):
@@ -223,7 +225,7 @@ class Picture:
         out += [item(one.uid, layer, prims, 0) for layer, prims in lines.items()]
         if zone:
             out.append(item(one.uid, "parts", _padlock(zone) if one.locked else [], 0, zone=zone,
-                            tip="%s  %s%s" % (one.reference, one.value, ", locked" if one.locked else "")))
+                            tip=tr("{part}  {part_value}, locked", part=one.reference, part_value=one.value) if one.locked else "%s  %s" % (one.reference, one.value)))
         out += self._fields(one, matrix)
         return out
 
@@ -278,7 +280,7 @@ class Picture:
                     if one.keepout:
                         prims += [("line", two, 0, None) for two in _hatched(ring, MM)]
             if prims:
-                words = "Keep-out" if one.keepout else "Pour, %s, %s" % (one.net or "no net", title(self.board, layer))
+                words = tr("Keep-out") if one.keepout else tr("Pour, {net}, {layer}", net=one.net or tr("no net"), layer=title(self.board, layer))
                 out.append(item(key, layer, prims, 1, tip=words))
             prims = []
             for polygon in one.filled.get(layer, ()) if not one.keepout else ():
@@ -305,7 +307,7 @@ class Picture:
         if one.layer == "Edge.Cuts":
             shapes = items.graphic_shapes(one, thick=100_000) if not one.fill else [m.shape for m in items.of_graphic(one, self.copper)]
             prims = [prim for shape in shapes for prim in _shape_prims(shape)]
-            return [item(one.uid, "Edge.Cuts", prims, 1, tip="Board outline")]
+            return [item(one.uid, "Edge.Cuts", prims, 1, tip=tr("Board outline"))]
         prims = {}
         for made in items.of_graphic(one, self.copper, board=self.board):
             prims.setdefault(made.layer, []).extend(_shape_prims(made.shape))

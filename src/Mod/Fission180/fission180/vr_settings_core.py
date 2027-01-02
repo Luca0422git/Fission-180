@@ -34,14 +34,15 @@ No Qt, no FreeCAD: unit tested in Fission180Tests/unit/test_vr_settings_core.py.
 """
 
 import math
+from .i18n import tr
 
 # Presets of the green-screen colour: (key, label people see, colour 0..255), in menu order
 BACKGROUNDS = (
-    ("black", "Black", (0, 0, 0)),
-    ("green", "Green", (0, 255, 0)),
-    ("blue", "Blue", (0, 0, 255)),
-    ("magenta", "Magenta", (255, 0, 255)),
-    ("white", "White", (255, 255, 255)),
+    ("black", tr("Black"), (0, 0, 0)),
+    ("green", tr("Green"), (0, 255, 0)),
+    ("blue", tr("Blue"), (0, 0, 255)),
+    ("magenta", tr("Magenta"), (255, 0, 255)),
+    ("white", tr("White"), (255, 255, 255)),
 )
 _BY_KEY = {key: colour for key, _label, colour in BACKGROUNDS}
 
@@ -51,24 +52,24 @@ DEFAULT_KEYING = False
 # why Fission runs on the Quest itself).
 DEFAULT_PASSTHROUGH = True
 # VR's message line when the headset stops showing the room while passthrough was on
-PASSTHROUGH_LOST = "Passthrough stopped: the headset cannot show your room right now"
+PASSTHROUGH_LOST = tr("Passthrough stopped: the headset cannot show your room right now")
 # Keying off: a plain dark void. Not black: black is what Virtual Desktop keys out unless told
 # otherwise, and nothing in it is meant to be keyed out.
 VOID_RGB = (10, 12, 16)
 
 # (key, label people see), in menu order
 SKYBOXES = (
-    ("off", "Off"),
-    ("gradient", "Gradient"),
+    ("off", tr("Off")),
+    ("gradient", tr("Gradient")),
     ("vaporwave", "Vaporwave"),
     ("matrix", "Matrix"),
-    ("city", "Geometric city"),
+    ("city", tr("Geometric city")),
 )
 DEFAULT_SKYBOX = "off"
 SMOOTHING_LEVELS = (
-    ("off", "Off"),
-    ("normal", "Normal"),
-    ("strong", "Strong"),
+    ("off", tr("Off")),
+    ("normal", tr("Normal", about="strength")),
+    ("strong", tr("Strong", about="strength")),
 )
 DEFAULT_SMOOTHING = "strong"
 # A level's weights in seconds, (the world, the laser): the time a weighted thing takes to close
@@ -94,9 +95,9 @@ SMOOTHING_WEIGHTS = {
 DEFAULT_RESOLUTION_SCALE = 1.0
 # Keeping the picture moving while Fission computes (Fission180XR's second thread; vr_settings.
 # keep_moving). What VR says once when the last VR ended while that was tried for the first time.
-KEEP_MOVING_CRASHED = ("Fission closed last time while it kept the picture moving. That is off now, until the next "
-                       "version or until you switch it on again on the VR page")
-KEEP_MOVING_NEXT = "The picture is kept moving from the next start of VR"
+KEEP_MOVING_CRASHED = (tr("Fission closed last time while it kept the picture moving. That is off now, until the next "
+                       "version or until you switch it on again on the VR page"))
+KEEP_MOVING_NEXT = tr("The picture is kept moving from the next start of VR")
 RESOLUTION_LIMITS = (0.5, 1.0)
 
 

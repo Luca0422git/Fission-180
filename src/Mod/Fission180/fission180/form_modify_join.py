@@ -9,6 +9,7 @@ import math
 import numpy as np
 
 from . import form_cage as fc, form_modify_base as fb
+from .i18n import tr, trn
 
 FILLS = ("reduced", "star", "collapse")
 WELDS = ("vertex", "midpoint", "tolerance")
@@ -59,11 +60,14 @@ def _match(fine, coarse, closed, shift=0, against=True):
     return float(costs[best]), (best + shift) % steps_f, order
 
 
-def _multiple(one, two, closed, what):
+def _multiple(one, two, closed, groups):
     a, b = (len(x) if closed else len(x) - 1 for x in (one, two))
     if max(a, b) % min(a, b):
-        raise fc.FormError("%s have %d and %d edges: that must be the same number, or a multiple of "
-                           "it. Insert edges to make them fit." % (what, a, b))  # fmt: skip
+        raise fc.FormError(
+            tr("The two groups have {first} and {second} edges: that must be the same number, or a multiple of "
+               "it. Insert edges to make them fit.", first=a, second=b) if groups else
+            tr("The two sides have {first} and {second} edges: that must be the same number, or a multiple of "
+               "it. Insert edges to make them fit.", first=a, second=b))  # fmt: skip
 
 
 # -------------------------------------------------------------------- Merge Edge
@@ -73,12 +77,12 @@ def merge_edge(cage, first, second, keep_creases=False):
     that is inside out against the other is turned. -> (Cage, the joined edges)."""
     first, second = fb.pick_edges(cage, first), fb.pick_edges(cage, second)
     if set(first) & set(second):
-        raise fc.FormError("The two groups share an edge. Pick each edge once.")
+        raise fc.FormError(tr("The two groups share an edge. Pick each edge once."))
     cage = fb.without_tees(cage, fb.touching(cage, {p for e in (*first, *second) for p in e}))
     (one, closed), (two, closed_2) = fb.rim_line(cage, first), fb.rim_line(cage, second)
     if closed != closed_2:
-        raise fc.FormError("One group runs all the way round and the other does not.")
-    _multiple(one, two, closed, "The two groups")
+        raise fc.FormError(tr("One group runs all the way round and the other does not."))
+    _multiple(one, two, closed, True)
     shells, edges = _shells(cage), cage.edges()
     shell = shells[edges[first[0]][0]]
     fine, coarse = (one, two) if len(one) >= len(two) else (two, one)
@@ -109,7 +113,7 @@ def merge_edge(cage, first, second, keep_creases=False):
             chain = [a, *between, b]
             line += [fc.edge(p, q) for p, q in zip(chain, chain[1:])]
     if any(p in new for p in new.values()) or any(p in new for p in tees):
-        raise fc.FormError("The two groups touch each other so that they cannot be joined.")
+        raise fc.FormError(tr("The two groups touch each other so that they cannot be joined."))
 
     def to(p):
         return new.get(p, p)
@@ -122,7 +126,7 @@ def merge_edge(cage, first, second, keep_creases=False):
                              {to(p) for p in cage.frozen},
                              {fc.edge(to(a), to(b)): k for (a, b), k in cage.knots.items()
                               if to(a) != to(b)})  # fmt: skip
-    fb.done(out, "The two groups cannot be joined: the form would fold onto itself there.")
+    fb.done(out, tr("The two groups cannot be joined: the form would fold onto itself there."))
     return out, fb.picked(edges=[fc.edge(number[a], number[b]) for a, b in line
                                  if fc.edge(number[a], number[b]) in out.edges()])  # fmt: skip
 
@@ -135,17 +139,17 @@ def _border(cage, faces):
     for a, b in ways:
         if (b, a) not in there:
             if b in after:
-                raise fc.FormError("The picked faces touch in one point only. Pick faces that hang "
-                                   "together over their edges.")  # fmt: skip
+                raise fc.FormError(tr("The picked faces touch in one point only. Pick faces that hang "
+                                   "together over their edges."))  # fmt: skip
             after[b] = a
     if not after:
-        raise fc.FormError("The picked faces are a whole closed body. Pick some of its faces.")
+        raise fc.FormError(tr("The picked faces are a whole closed body. Pick some of its faces."))
     p = min(after)
     loop = [p]
     while after[loop[-1]] != p:
         loop.append(after[loop[-1]])
     if len(loop) != len(after):
-        raise fc.FormError("The picked faces of one side must hang together, without a hole in them.")
+        raise fc.FormError(tr("The picked faces of one side must hang together, without a hole in them."))
     return loop
 
 
@@ -156,12 +160,12 @@ def _path(curve, count):
     try:
         curve = np.array(curve, dtype=float).reshape(-1, 3)
     except (TypeError, ValueError):
-        raise fc.FormError("The curve to follow cannot be read.") from None
+        raise fc.FormError(tr("The curve to follow cannot be read.")) from None
     if len(curve) < 2 or not np.isfinite(curve).all():
-        raise fc.FormError("The curve to follow cannot be read.")
+        raise fc.FormError(tr("The curve to follow cannot be read."))
     along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(curve, axis=0), axis=1))])
     if along[-1] < 1e-9:
-        raise fc.FormError("The curve to follow has no length.")
+        raise fc.FormError(tr("The curve to follow has no length."))
     fine = np.linspace(0, along[-1], max(200, 10 * count) // count * count + 1)
     places = np.stack([np.interp(fine, along, curve[:, d]) for d in range(3)], axis=1)
     tangent = np.gradient(places, axis=0)
@@ -197,17 +201,17 @@ def bridge(cage, first, second, faces=1, twists=0, curve=None, shift=0, keep_cre
     look the same way (the ends of two spouts) have nothing between them a straight bridge could be: it
     bends out from the one and back into the other, as a cup's handle does.
     -> (Cage, the new faces)."""
-    count = fb.whole(faces, "The number of faces", 1, 200)
-    twists = fb.whole(twists, "The number of twists", -20, 20)
-    shift = fb.whole(shift, "The shift", -10000, 10000)
+    count = fb.whole(faces, "The number of faces", 1, 200)  # no-tr
+    twists = fb.whole(twists, "The number of twists", -20, 20)  # no-tr
+    shift = fb.whole(shift, "The shift", -10000, 10000)  # no-tr
     sides, gone, near = [], set(), set()
     for side in (first, second):
         if not isinstance(side, dict) or bool(side.get("faces")) == bool(side.get("edges")):
-            raise fc.FormError("Pick faces or edges for each side of the bridge.")
+            raise fc.FormError(tr("Pick faces or edges for each side of the bridge."))
         if side.get("faces"):
             chosen = fb.pick_faces(cage, side["faces"])
             if gone & set(chosen):
-                raise fc.FormError("The two sides share a face. Pick each face once.")
+                raise fc.FormError(tr("The two sides share a face. Pick each face once."))
             gone.update(chosen)
             near.update(p for n in chosen for p in cage.faces[n])
             sides.append(("faces", chosen))
@@ -219,12 +223,12 @@ def bridge(cage, first, second, faces=1, twists=0, curve=None, shift=0, keep_cre
     lines = [(_border(cage, chosen), True) if kind == "faces" else fb.rim_line(cage, chosen)
              for kind, chosen in sides]  # fmt: skip
     if lines[0][1] != lines[1][1]:
-        raise fc.FormError("One side runs all the way round and the other does not.")
+        raise fc.FormError(tr("One side runs all the way round and the other does not."))
     closed = lines[0][1]
     one, two = lines[0][0], lines[1][0]
     if set(one) & set(two):
-        raise fc.FormError("The two sides touch each other. A bridge needs room between them.")
-    _multiple(one, two, closed, "The two sides")
+        raise fc.FormError(tr("The two sides touch each other. A bridge needs room between them."))
+    _multiple(one, two, closed, False)
     bend = None
     if curve is None and all(kind == "faces" for kind, _chosen in sides):
         bend = _bend(cage, [chosen for _kind, chosen in sides], (one, two))
@@ -279,10 +283,14 @@ def bridge(cage, first, second, faces=1, twists=0, curve=None, shift=0, keep_cre
         for line in (one, two):
             creases -= {fc.edge(a, b) for a, b in zip(line, line[1:] + line[:1])}
     out, _number = fb.rebuild(cage, kept + new, np.array(points), creases, tees)
-    fb.done(out, "The bridge would run into the form's own faces. Pick other sides, or fewer edges.")
+    fb.done(out, tr("The bridge would run into the form's own faces. Pick other sides, or fewer edges."))
     after = fb.picked(faces=range(len(kept), len(kept) + len(new)))
     if bend is not None and count < BENDS:
-        after["note"] = "The bridge is flat. Give it %d faces or more: it bends round like a handle." % BENDS
+        after["note"] = trn(
+            "The bridge is flat. Give it {n} face or more: it bends round like a handle.",
+            "The bridge is flat. Give it {n} faces or more: it bends round like a handle.",
+            BENDS,
+        )
     return out, after
 
 
@@ -348,7 +356,7 @@ def fill_hole(cage, edge, mode="reduced", keep_creases=False, weld=True):
     "collapse": faces from the rim to one place in the middle, joined there (weld) or not.
     -> (Cage, the new faces)."""
     edge = fb.pick_edges(cage, [edge] if edge is not None else [])[0]
-    fb.choice(mode, "The way to fill", FILLS)
+    fb.choice(mode, "The way to fill", FILLS)  # no-tr
     loop = fb.rim_loop(cage, edge)
     cage = fb.without_tees(cage, fb.touching(cage, loop))
     loop = fb.rim_loop(cage, edge if edge in cage.edges() else _part(cage, edge))
@@ -360,25 +368,25 @@ def _part(cage, edge):
     for a, others in fb.rim_ways(cage).items():
         if a in edge:
             return fc.edge(a, others[0])
-    raise fc.FormError("Pick an edge at the rim of a hole.")
+    raise fc.FormError(tr("Pick an edge at the rim of a hole."))
 
 
 def erase_and_fill(cage, faces, mode="reduced", keep_creases=False, weld=True):
     """Erase and Fill: the faces go and the hole they leave is filled as Fill Hole does.
     -> (Cage, the new faces)."""
     chosen = fb.pick_faces(cage, faces)
-    fb.choice(mode, "The way to fill", FILLS)
+    fb.choice(mode, "The way to fill", FILLS)  # no-tr
     cage = fb.without_tees(cage, fb.touching(cage, {p for n in chosen for p in cage.faces[n]}))
     gone = set(chosen)
     kept = [f for n, f in enumerate(cage.faces) if n not in gone]
     if not kept:
-        raise fc.FormError("Nothing would be left of the form.")
+        raise fc.FormError(tr("Nothing would be left of the form."))
     inside = {(a, f[(i + 1) % len(f)]) for n in gone for f in [cage.faces[n]] for i, a in enumerate(f)}
     outside = {(a, f[(i + 1) % len(f)]) for f in kept for i, a in enumerate(f)}
     border = {(b, a) for a, b in inside if (b, a) not in inside}
     if not border <= outside:
-        raise fc.FormError("The picked faces reach the rim of the form, so there is no hole to fill. "
-                           "Use Delete instead.")  # fmt: skip
+        raise fc.FormError(tr("The picked faces reach the rim of the form, so there is no hole to fill. "
+                           "Use Delete instead."))  # fmt: skip
     ways, loops, left = {}, [], set(border)
     for a, b in border:
         ways.setdefault(a, []).append(b)
@@ -408,7 +416,7 @@ def _fill(cage, faces, loops, mode, keep_creases, weld):
     for loop in loops:
         ring = loop[::-1]  # (the new faces run the other way along the rim)
         if frozenset(ring) in sets:
-            raise fc.FormError("There is nothing to fill: this is the outline of a single face.")
+            raise fc.FormError(tr("There is nothing to fill: this is the outline of a single face."))
         places = np.array([points[p] for p in ring])
         if mode == "star" or len(ring) == 3 and mode == "reduced":
             faces.append(tuple(ring))
@@ -425,8 +433,8 @@ def _fill(cage, faces, loops, mode, keep_creases, weld):
             creases -= {fc.edge(a, b) for a, b in zip(ring, ring[1:] + ring[:1])}
             corners -= set(ring)
     out, _number = fb.rebuild(cage, faces, np.array(points), creases, None, corners)
-    fb.done(out, "This hole cannot be filled that way: the form would touch itself. Try another way "
-            "to fill it.")  # fmt: skip
+    fb.done(out, tr("This hole cannot be filled that way: the form would touch itself. Try another way "
+            "to fill it."))  # fmt: skip
     return out, fb.picked(faces=range(first, len(faces)))
 
 
@@ -465,7 +473,7 @@ def _reduced(ring, points, joined, edges):
                     continue  # (an edge is there already)
                 best = (rank, cut, [ring[rest[(o + k) % count]] for k in range(count)], p, q)
     if best is None:
-        raise fc.FormError("This hole cannot be filled that way. Try Fill Star or Collapse.")
+        raise fc.FormError(tr("This hole cannot be filled that way. Try Fill Star or Collapse."))
     _rank, cut, loop, p, q = best
     out = [] if cut is None else [(ring[cut - 1], ring[cut], ring[(cut + 1) % n])]
     low, right = loop[: p + 1], loop[p : p + q + 1]
@@ -497,10 +505,10 @@ def weld_vertices(cage, points, mode="vertex", tolerance=0.1):
     """Weld Vertices: "vertex": the first point goes to the second. "midpoint": both to the middle.
     "tolerance": the picked points within `tolerance` mm of each other meet at their mean.
     -> (Cage, the points they became)."""
-    fb.choice(mode, "The mode", WELDS)
+    fb.choice(mode, "The mode", WELDS)  # no-tr
     points = fb.pick_points(cage, points, 2)
     if mode == "tolerance":
-        tolerance = fb.number(tolerance, "The tolerance", 0)
+        tolerance = fb.number(tolerance, "The tolerance", 0)  # no-tr
         groups, left = [], set(points)
         while left:
             group, todo = [], [min(left)]
@@ -514,21 +522,21 @@ def weld_vertices(cage, points, mode="vertex", tolerance=0.1):
             if len(group) > 1:
                 groups.append(sorted(group))
         if not groups:
-            raise fc.FormError("No two of the picked points are within %g mm of each other. Choose a "
-                               "larger tolerance." % tolerance)  # fmt: skip
+            raise fc.FormError(tr("No two of the picked points are within {tolerance} mm of each other. Choose a "
+                               "larger tolerance.", tolerance="%g" % (tolerance),))  # fmt: skip
     else:
         if len(points) != 2:
-            raise fc.FormError("Pick two points: the first and the one it is joined with.")
+            raise fc.FormError(tr("Pick two points: the first and the one it is joined with."))
         groups = [points]
     cage = fb.without_tees(cage, fb.touching(cage, points))
     places, new = cage.points.copy(), {}
     for group in groups:
         held = [p for p in group if p in cage.frozen]
         if len(held) > 1 and np.ptp(places[held], axis=0).max() > 1e-9:
-            raise fc.FormError("These points are frozen in different places. UnFreeze them first.")
+            raise fc.FormError(tr("These points are frozen in different places. UnFreeze them first."))
         if mode == "vertex":
             if group[0] in cage.frozen and np.linalg.norm(places[group[0]] - places[group[1]]) > 1e-9:
-                raise fc.FormError("The first point is frozen, so it cannot move. UnFreeze it first.")
+                raise fc.FormError(tr("The first point is frozen, so it cannot move. UnFreeze it first."))
             place = places[group[1]]
         else:
             place = places[held[0]] if held else places[group].mean(axis=0)
@@ -554,8 +562,8 @@ def _welded(cage, places, new):
         face = [new.get(p, p) for p in face]
         face = [p for i, p in enumerate(face) if p != face[i - 1]]
         if len(face) != len(set(face)):
-            raise fc.FormError("These points lie across a face from each other: the face would fold. "
-                               "Pick points at the ends of an edge, or at two rims.")  # fmt: skip
+            raise fc.FormError(tr("These points lie across a face from each other: the face would fold. "
+                               "Pick points at the ends of an edge, or at two rims."))  # fmt: skip
         if len(face) > 2:
             faces.append(face)
     creases = {fc.edge(new.get(a, a), new.get(b, b)) for a, b in cage.creases}
@@ -566,7 +574,7 @@ def _welded(cage, places, new):
                              {new.get(p, p) for p in cage.frozen},
                              {fc.edge(new.get(a, a), new.get(b, b)): k for (a, b), k
                               in cage.knots.items() if new.get(a, a) != new.get(b, b)})  # fmt: skip
-    fb.done(out, "Joining these points would fold the form onto itself.")
+    fb.done(out, tr("Joining these points would fold the form onto itself."))
     return out, fb.picked([number[p] for p in set(new.values()) if p in number])
 
 
@@ -579,7 +587,7 @@ def unweld_edges(cage, edges):
     there = cage.edges()
     cut = {e for e in edges if e in there and len(there[e]) == 2}
     if not cut:
-        raise fc.FormError("These edges are at a rim already: there is nothing to open.")
+        raise fc.FormError(tr("These edges are at a rim already: there is nothing to open."))
     around, points = cage.around(), [p for p in cage.points]
     faces = [list(f) for f in cage.faces]
     copies = {}
@@ -627,8 +635,8 @@ def unweld_edges(cage, edges):
     out.creases = {e for e in out.creases if e in out.edges()}
     out.knots = {e: k for e, k in out.knots.items() if e in out.edges()}
     if len(new) <= len(cut):
-        raise fc.FormError("One edge inside the form cannot open by itself. Pick two or more in a "
-                           "row, or edges that reach a rim.")  # fmt: skip
+        raise fc.FormError(tr("One edge inside the form cannot open by itself. Pick two or more in a "
+                           "row, or edges that reach a rim."))  # fmt: skip
     return fb.done(out), fb.picked(edges=new)
 
 
@@ -641,7 +649,7 @@ def delete(cage, faces=(), edges=(), points=()):
     edges = fb.pick_edges(cage, edges, 0)
     points = fb.pick_points(cage, points, 0)
     if not faces and not edges and not points:
-        raise fc.FormError("Pick faces, edges or points to delete.")
+        raise fc.FormError(tr("Pick faces, edges or points to delete."))
     if not edges and not points:  # (T points round the hole stay corners of what is left)
         near = fb.touching(cage, {p for n in faces for p in cage.faces[n]})
         cage = fb.without_tees(cage, near)
@@ -685,18 +693,18 @@ def delete(cage, faces=(), edges=(), points=()):
         for a, b in ways:
             if (b, a) not in ways:
                 if a in after:
-                    raise fc.FormError("The faces there cannot become one face. Delete fewer edges.")
+                    raise fc.FormError(tr("The faces there cannot become one face. Delete fewer edges."))
                 after[a] = b
         loop = [min(after)] if after else []
         while loop and after[loop[-1]] != loop[0]:
             loop.append(after[loop[-1]])
         if not loop or len(loop) != len(after):
-            raise fc.FormError("The faces there cannot become one face. Delete fewer edges.")
+            raise fc.FormError(tr("The faces there cannot become one face. Delete fewer edges."))
         merged.append(len(out))
         out.append(loop)
     ends = {p for e in gone for p in e}
     if not out:
-        raise fc.FormError("Nothing would be left of the form.")
+        raise fc.FormError(tr("Nothing would be left of the form."))
     joined, meets = {}, {}
     for n, f in enumerate(out):
         for i, a in enumerate(f):
@@ -747,7 +755,7 @@ def delete(cage, faces=(), edges=(), points=()):
                 creases.add(e)
         out[n] = stay
     made, _number = fb.rebuild(cage, out, creases=creases, tees=tees)
-    return fb.done(made, "That cannot be deleted by itself: the form would fold onto itself."), (
+    return fb.done(made, tr("That cannot be deleted by itself: the form would fold onto itself.")), (
         fb.picked())  # fmt: skip
 
 

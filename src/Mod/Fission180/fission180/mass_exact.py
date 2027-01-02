@@ -156,7 +156,7 @@ def _slabs(shape, measure, plain):
             raise _Uncut  # (a plane right through a stretched round wall's seam)
         total = measure(pieces)
         if abs(total - plain) > SANE * max(1.0, abs(plain)):
-            raise ValueError("a cut that lost or doubled material")
+            raise ValueError("a cut that lost or doubled material")  # no-tr
         return total, pieces
 
     def apart(a, b):

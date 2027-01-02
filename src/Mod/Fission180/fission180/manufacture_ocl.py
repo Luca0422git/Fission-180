@@ -11,6 +11,7 @@ compared with the library itself in headless/manufacture_ocl_check.py)."""
 import math
 import sys
 
+from .i18n import tr
 from .manufacture_drop import NONE, Drop, Part, np  # noqa: F401 (np: None without numpy)
 
 
@@ -145,7 +146,7 @@ def BullCutter(diameter, corner, length=0.0):
 
 
 def ConeCutter(_diameter, _half_angle, _length=0.0):
-    raise ValueError("3D Parallel and 3D Contour cut with a flat, bull nose or ball end mill")
+    raise ValueError(tr("3D Parallel and 3D Contour cut with a flat, bull nose or ball end mill"))
 
 
 class BatchDropCutter:

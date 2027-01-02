@@ -23,6 +23,7 @@ from . import log, sketch_at_hand, ui_icon_path, warn
 from . import sketch_curvature as model
 from .compat import QtCore, QtWidgets
 from .number_box import NumberBox, WholeBox
+from .i18n import tr
 
 BSPLINE = "Part::GeomBSplineCurve"
 _AT_HAND = {"sketch": None, "found": None}  # "sketch": its sketch_at_hand.mark
@@ -104,7 +105,7 @@ def marking_entries(center=None):
             return []
         from .ribbon_config import item
 
-        return [item("Toggle Curvature Display", "Fission180_SketchCurvatureDisplay", "curvature")]
+        return [item(tr("Toggle Curvature Display"), "Fission180_SketchCurvatureDisplay", "curvature")]
     except Exception as exc:
         warn("Curvature Display: %s" % exc)
         return []
@@ -346,7 +347,7 @@ def open_setup(combs):
     try:
         dialog = QtWidgets.QDialog(Gui.getMainWindow())
         dialog.setObjectName("Fission180CurvatureSetup")
-        dialog.setWindowTitle("CURVATURE DISPLAY")
+        dialog.setWindowTitle(tr("CURVATURE DISPLAY"))
         dialog.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
         form = QtWidgets.QFormLayout(dialog)
         density = WholeBox(dialog)
@@ -359,9 +360,9 @@ def open_setup(combs):
         scale.setSingleStep(0.1)
         scale.setDecimals(2)
         scale.setValue(combs.scale)
-        form.addRow("Density", density)
-        form.addRow("Scale", scale)
-        ok = QtWidgets.QPushButton("OK", dialog)
+        form.addRow(tr("Density", about="how close the lines of a comb stand"), density)
+        form.addRow(tr("Scale", about="how long the lines or how strong the colours are"), scale)
+        ok = QtWidgets.QPushButton(tr("OK"), dialog)
         ok.setObjectName("Fission180CurvatureOK")
         form.addRow(ok)
 
@@ -386,9 +387,9 @@ def open_setup(combs):
 class SketchCurvatureDisplay:
     def GetResources(self):
         return {
-            "MenuText": "Toggle Curvature Display",
-            "ToolTip": "Show or hide the curvature comb of the spline (right-click it in the "
-            "sketch)",
+            "MenuText": tr("Toggle Curvature Display"),
+            "ToolTip": tr("Show or hide the curvature comb of the spline (right-click it in the "
+            "sketch)"),
             "Pixmap": ui_icon_path("curvature"),
         }
 
@@ -408,7 +409,7 @@ class SketchCurvatureDisplay:
             if geo is None:
                 from . import commands
 
-                commands.tell("Toggle Curvature Display: right-click a spline in the sketch.")
+                commands.tell(tr("Toggle Curvature Display: right-click a spline in the sketch."))
                 return
             combs = combs_of(session)
             if combs.toggle(geo):

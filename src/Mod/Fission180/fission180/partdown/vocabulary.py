@@ -2,6 +2,9 @@
 """Partdown's vocabulary: which shapes, features, options and names of faces there are, and what
 stands in each option. Pure data; evaluate.py reads the values, plan.py makes the steps."""
 
+from ..i18n import tr
+
+# no-tr: begin
 # ---- options: how each is read (evaluate.Reader.read_<kind>)
 OPTION_KINDS = {
     "above": "plane",
@@ -140,7 +143,9 @@ FEATURES = {
     "delete": ("faces:faces", "", {}),
 }
 # These make a triangle mesh in the language too: nothing with faces can come of them.
-MESH_FEATURES = {"sculpt": "It makes a free shape as a triangle mesh"}
+# no-tr: end
+MESH_FEATURES = {"sculpt": tr("It makes a free shape as a triangle mesh.")}
+# no-tr: begin
 # Words that a line cannot use as a feature, but that people write.
 OTHER_WORDS = {"pattern": "repeat", "round": "fillet", "bevel": "chamfer", "pocket": "cut", "pad": "extrude"}
 OTHER_WORDS.update({"drill": "hole", "bore": "hole", "union": "extrude", "subtract": "cut"})
@@ -253,3 +258,4 @@ MADE_BY = (
     " form forge thermoform mold injection_mold cast layup weld braze solder glue sew papercraft heat_treat"
     " drill thread grind engrave coat"
 ).split()
+# no-tr: end

@@ -1,0 +1,1517 @@
+english,translation,meaning,note
+body,bodi,general,"the shape itself; names such as Body1 stay as they are; same term as ""Bodies"": Indonesian has no plural ending or this is only the capitals form"
+component,komponen,general,"same term as ""Components"": Indonesian has no plural ending or this is only the capitals form"
+assembly,rakitan,general,
+occurrence,instans,general,one placed copy of a component
+sketch,sketsa,general,"not gambar teknik (drawing); same term as ""Sketches"": Indonesian has no plural ending or this is only the capitals form"
+profile,profil,general,
+feature,fitur,general,
+timeline,linimasa,general,"KBBI word, shorter than garis waktu"
+step,langkah,in the timeline,
+browser,penjelajah,the tree on the left,not peramban (web browser)
+ribbon,pita,general,
+workspace,ruang kerja,general,
+tab,tab,general,
+face,muka,general,"FreeCAD's Menghadapi is the verb ""to face""; sisi is kept for ""side"""
+edge,tepi,general,"rusuk is kept for ""rib"""
+vertex,verteks,general,"titik sudut reads as ""point angle"" in Point at Vertex"
+loop,loop,general,closed ring of edges
+tangent chain,rantai singgung,general,
+solid body,bodi solid,general,
+surface body,bodi permukaan,general,
+mesh body,bodi mesh,general,"same term as ""Mesh Bodies"": Indonesian has no plural ending or this is only the capitals form"
+construction plane,bidang konstruksi,general,"same term as ""Construction Planes"": Indonesian has no plural ending or this is only the capitals form"
+construction axis,sumbu konstruksi,general,"same term as ""Construction Axes"": Indonesian has no plural ending or this is only the capitals form"
+construction point,titik konstruksi,general,"same term as ""Construction Points"": Indonesian has no plural ending or this is only the capitals form"
+origin,titik asal,general,"FreeCAD's Asal alone is unclear; same term as ""Origins"": Indonesian has no plural ending or this is only the capitals form"
+axis,sumbu,general,FreeCAD leaves Axis untranslated; sumbu is the standard term
+plane,bidang,general,FreeCAD's Pesawat means aeroplane
+normal,normal,general,direction perpendicular to a face
+radius,jari-jari,general,
+diameter,diameter,general,
+angle,sudut,general,
+taper angle,sudut tirus,general,not sudut draft
+draft angle,sudut draft,general,FreeCAD's Draf sudut has the wrong word order
+distance,jarak,general,
+offset,offset,general,"FreeCAD's Mengimbangi means ""to compensate"""
+thickness,ketebalan,general,
+height,tinggi,general,
+width,lebar,general,
+depth,kedalaman,general,
+length,panjang,general,"FreeCAD's Panjangnya means ""its length"""
+pitch,kisar,thread,distance between thread turns; in patterns use jarak
+thread,ulir,general,not koil (coil)
+tapped hole,lubang ulir,general,
+clearance hole,lubang longgar,general,
+counterbore,counterbore,general,
+countersink,countersink,general,
+through all,tembus semua,general,FreeCAD's Melalui semua is not used in workshops
+symmetric,simetris,general,
+one side,satu sisi,general,
+two sides,dua sisi,general,
+To object,Ke objek,general,
+start,awal,general,"checked: was mulai (the verb); the place is a noun: ""Awal: bidang profil""; the button Start is Mulai"
+extent,jangkauan,general,how far a feature goes; not batas (boundary)
+direction,arah,general,
+operation,operasi,general,
+New Body,Bodi Baru,general,
+Join,Gabungkan,general,"checked: was Gabung, which reads as ""join in""; with an object the command needs -kan, like Kombinasikan and Satukan; adds to an existing body; not Kombinasikan (Combine), Satukan (Merge), Jahit (Stitch), Sambungan (Joint)"
+Cut,Potong,general,"FreeCAD's Memotong is not the command form; not Pangkas (Trim), Belah (Split)"
+Intersect,Irisan,general,mathematical term: keep only what both have; not Sayat (Slice)
+New Component,Komponen Baru,general,
+constraint,batasan,general,"FreeCAD mixes kendala and batasan; kendala also means ""problem""; same term as ""CONSTRAINTS"": Indonesian has no plural ending or this is only the capitals form"
+dimension,dimensi,sketch,"same term as ""DIMENSIONS"": Indonesian has no plural ending or this is only the capitals form"
+driven dimension,dimensi referensi,general,only shows a value
+fully constrained,terbatasi penuh,general,"checked: was batasan lengkap, a noun that cannot follow tidak/belum: ""sketsa belum terbatasi penuh"""
+over-constrained,batasan berlebih,general,
+coincident,berimpit,general,
+collinear,segaris,general,
+concentric,konsentris,general,
+parallel,sejajar,general,FreeCAD: Paralel; sejajar is the geometry term
+perpendicular,tegak lurus,general,
+tangent,singgung,general,"FreeCAD's Garis singgung is the tangent line; in a sentence: ""bersinggungan dengan"""
+equal,sama,general,
+symmetry,simetri,general,
+horizontal,horizontal,general,
+vertical,vertikal,general,
+midpoint,titik tengah,general,
+fix / unfix,fiksasi / lepas fiksasi,general,"not Kunci (Lock), Perbaiki (Repair), Jangkarkan (Ground)"
+curvature,kelengkungan,G2,
+spline,spline,general,
+control point,titik kontrol,general,
+fit point,titik interpolasi,general,the spline passes through it
+arc,busur,general,
+circle,lingkaran,general,
+ellipse,elips,general,
+slot,slot,general,not alur (groove)
+polygon,poligon,general,
+construction line,garis konstruksi,general,
+centerline,garis sumbu,general,technical drawing term
+trim,pangkas,general,"FreeCAD's Memangkas is not the command form; not Potong (Cut), Belah (Split)"
+extend,perpanjang,general,
+break,putuskan,general,cuts a curve where it crosses others
+project,proyeksikan,geometry into a sketch,FreeCAD's Proyek is the noun (a job); project folder = folder proyek
+parameter,parameter,general,
+user parameter,parameter pengguna,general,
+formula / expression,rumus / ekspresi,general,
+unit,satuan,general,
+value,nilai,general,
+selection,pilihan,general,"what is picked; ""option"" is opsi"
+selection filter,filter pilihan,general,"same term as ""Selection Filters"": Indonesian has no plural ending or this is only the capitals form"
+preview,pratinjau,general,
+suppress,nonaktifkan,general,the feature stays in the timeline but is skipped
+unsuppress,aktifkan kembali,general,
+rollback,mundurkan,general,
+roll history marker here,pindahkan penanda linimasa ke sini,general,
+recompute,hitung ulang,general,
+joint,sambungan,general,"not Gabungkan (Join); sendi is kept for ""pinned""; same term as ""Joints"": Indonesian has no plural ending or this is only the capitals form"
+rigid,kaku,general,
+revolute,engsel,general,"kept apart from Putar (Rotate); in a sentence: ""sambungan engsel"""
+slider,luncur,joint,joint type; Geser is Pan
+cylindrical,silindris,joint,
+pin-slot,pin-slot,general,
+planar,planar,joint,
+ball,bola,joint,"joint type: ""sambungan bola""; same word as Sphere, never side by side"
+as-built joint,sambungan di tempat,general,joins components where they already stand
+motion,gerakan,general,
+drive joints,gerakkan sambungan,general,
+contact,kontak,general,"same term as ""CONTACTS"": Indonesian has no plural ending or this is only the capitals form"
+interference,interferensi,general,
+ground,jangkarkan,a component,fixes a component in space; not Fiksasi (Fix) or Kunci (Lock)
+gusset,gusset,general,
+rib,rusuk,general,
+web,rusuk silang,general,network of ribs; web would read as the internet
+boss,boss,general,not Emboss
+snap fit,snap fit,general,
+lip,bibir,general,
+groove,alur,general,
+rest,dudukan,plastic,
+flange,flensa,general,
+bend,tekukan,general,"verb: tekuk; ""buckling"" stays English"
+bend radius,jari-jari tekukan,general,
+bend relief,relief tekukan,general,
+corner relief,relief sudut,general,
+hem,lipatan tepi,general,
+unfold,bentangkan,general,
+refold,lipat kembali,general,
+flat pattern,bentangan,general,sheet metal trade term; not pola (pattern)
+rip,robek,general,
+sheet metal rule,aturan pelat logam,general,"same term as ""Sheet Metal Rules"": Indonesian has no plural ending or this is only the capitals form"
+K factor,faktor K,general,
+patch,tambal,general,
+stitch,jahit,general,"joins surfaces edge to edge; not Gabungkan, Satukan, Kombinasikan"
+unstitch,lepas jahitan,general,
+thicken,tebalkan,general,
+ruled surface,permukaan bergaris,general,"FreeCAD's Diperintah means ""ordered"""
+trim,pangkas,surface,FreeCAD's Memangkas is not the command form; same word as the sketch command
+extrude,extrude,general,"FreeCAD's Mengusir means ""to expel""; the trade uses the English word; noun: hasil extrude"
+revolve,revolve,general,"FreeCAD's Berputar means ""to spin""; the trade uses the English word; not Putar (Rotate)"
+sweep,sweep,general,FreeCAD's Menyapu is sweeping a floor; the trade uses the English word
+loft,loft,general,FreeCAD's Loteng means attic; the trade uses the English word
+fillet,fillet,general,
+chamfer,chamfer,general,FreeCAD's Talang means gutter; the trade uses the English word
+shell,shell,general,FreeCAD's Kulit is skin; the trade uses the English word
+draft,draft,general,a taper for moulding; FreeCAD's Konsep is a draft text; not tirus (taper); the quality level Draft is Cepat
+scale,skala,general,
+combine,kombinasikan,general,not Gabungkan (Join) or Satukan (Merge)
+mirror,cerminkan,general,
+pattern,pola,general,"not Larik (Array, electronics) or Bentangan (flat pattern)"
+split,belah,general,"not Potong (Cut), Sayat (Slice), Pisahkan (Separate)"
+press pull,tekan tarik,general,
+move/copy,pindahkan/salin,general,
+align,selaraskan,general,not sejajar (parallel) or Luruskan (Straighten)
+emboss,emboss,general,
+coil,koil,general,not ulir (thread)
+torus,torus,general,
+knurl,kartel,general,machining term
+gear,roda gigi,general,
+lattice,lattice,general,kisi is the grid
+gyroid,giroid,general,
+strut,batang,general,
+infill,infill,general,3D printing word
+form,bentuk bebas,sculpted body,"FreeCAD's Bentuk alone is kept for ""shape"""
+crease,lipatan tajam,general,not lipatan tepi (hem)
+edge loop,loop tepi,general,
+subdivide,subdivisi,general,
+appearance,penampilan,general,not tampilan (view)
+material,material,general,"FreeCAD: Bahan; engineers say material, and bahan baku is the stock; same term as ""MATERIALS"": Indonesian has no plural ending or this is only the capitals form"
+physical material,material fisik,general,
+render,render,general,
+environment,lingkungan,general,FreeCAD's Lingkungan Hidup is the natural environment
+scene,adegan,general,
+ray tracing,ray tracing,general,
+denoise,kurangi noise,general,
+camera,kamera,general,
+exploded view,tampilan terurai,general,
+storyboard,storyboard,general,
+transform,transformasi,animation,"FreeCAD's Mengubah is ""to change"""
+trail line,garis jejak,general,
+drawing,gambar teknik,general,always both words; not sketsa (sketch); gambar alone is a picture
+drawing sheet,lembar gambar,general,
+title block,etiket,general,technical drawing term
+border,bingkai,general,"garis tepi would read as ""edge line"""
+base view,pandangan dasar,general,view on a drawing = pandangan; view on the screen = tampilan
+projected view,pandangan proyeksi,general,
+section view,pandangan potongan,general,
+detail view,pandangan detail,general,
+break view,pandangan putus,general,
+hidden lines,garis tersembunyi,general,
+center mark,tanda pusat,general,
+bill of materials,daftar material (BOM),BOM,
+balloon,balon,general,
+parts list,daftar part,general,
+tolerance,toleransi,general,
+surface finish,kekasaran permukaan,general,not Tekstur Permukaan (Surface Texture)
+datum,datum,general,
+leader,garis penunjuk,general,
+annotation,anotasi,general,
+simulation,simulasi,general,
+study,studi,general,
+static stress,tegangan statis,general,
+modal frequencies,frekuensi alami,general,"modal alone reads as ""capital"""
+buckling,buckling,general,tekuk is bend
+thermal,termal,general,
+nonlinear,nonlinear,general,
+event simulation,simulasi kejadian,general,
+injection molding,cetak injeksi,general,
+load,beban,general,"FreeCAD's Muat is ""to load a file""; same term as ""LOADS"": Indonesian has no plural ending or this is only the capitals form"
+force,gaya,general,"FreeCAD's Memaksa means ""to compel"""
+pressure,tekanan,general,
+moment,momen,general,
+bearing load,beban bantalan,general,
+gravity,gravitasi,general,
+support / constraint,tumpuan,simulation,checked: one word in simulation; batasan is the sketch constraint
+pinned,tumpuan sendi,general,
+frictionless,tanpa gesekan,general,
+mesh,mesh,simulation,
+element,elemen,general,
+node,node,general,
+stress,tegangan,general,the same word means voltage: there say tegangan listrik
+von Mises stress,tegangan von Mises,general,
+strain,regangan,general,not tegangan (stress)
+displacement,perpindahan,general,FreeCAD's Pemindahan is the act of moving something
+safety factor,faktor keamanan,general,
+reaction force,gaya reaksi,general,
+yield strength,kekuatan luluh,general,
+tensile strength,kekuatan tarik,general,
+Young's modulus,modulus Young,general,
+Poisson's ratio,rasio Poisson,general,
+density,massa jenis,general,
+shape optimization,optimasi bentuk,general,
+generative design,desain generatif,general,
+preserve geometry,geometri yang dipertahankan,general,
+obstacle geometry,geometri penghalang,general,
+manufacture,manufaktur,general,
+setup,setup,general,"machining only, not setelan (settings); other SETUP places are PERSIAPAN, see the context rows"
+stock,bahan baku,general,the block that is milled; not material
+toolpath,lintasan pahat,general,not jalur (PCB trace)
+tool library,pustaka pahat,general,
+end mill,end mill,general,
+feed rate,laju pemakanan,general,
+spindle speed,putaran spindel,general,
+stepover,stepover,general,
+stepdown,stepdown,general,
+roughing,pengerjaan kasar,general,
+finishing,pengerjaan akhir,general,"not Selesai (Finish, a button)"
+facing,frais muka,general,
+contour,kontur,general,
+pocket,kantong,general,FreeCAD's Saku is a clothes pocket only
+drilling,pengeboran,general,
+post processor,post processor,general,
+G-code,G-code,general,
+electronics,elektronika,general,
+schematic,skematik,general,
+PCB / board,PCB / papan,general,
+netlist / net,netlist / net,general,
+footprint,footprint,general,
+symbol,simbol,schematic,"same term as ""SYMBOLS"": Indonesian has no plural ending or this is only the capitals form"
+pad,pad,general,FreeCAD's Bantalan is a cushion or a bearing
+via,via,general,
+trace / track,jalur,general,"not lintasan (path, toolpath)"
+copper pour,area tembaga,general,
+airwire,airwire,general,
+silkscreen,silkscreen,general,
+solder mask,solder mask,general,
+design rule check,pemeriksaan aturan desain,DRC,
+electrical rule check,pemeriksaan aturan kelistrikan,ERC,
+bolt,baut,general,
+screw,sekrup,general,
+nut,mur,general,
+washer,ring,general,
+insert,insert ulir,threaded,the command verb Insert is Sisipkan
+nozzle,nozzle,general,
+layer height,tinggi lapisan,general,
+slicer,slicer,general,
+3D print,cetak 3D,general,
+export,ekspor,general,
+import,impor,general,
+design,desain,a file,
+version,versi,general,
+save,simpan,general,
+recover,pulihkan,general,
+autosave,simpan otomatis,general,
+recent designs,desain terkini,general,
+project folder,folder proyek,general,
+cloud place,lokasi cloud,general,
+preferences,preferensi,general,not setelan (settings)
+shortcut,pintasan,general,
+command,perintah,general,
+search,pencarian,general,as a button verb: Cari
+tooltip,tooltip,general,FreeCAD's Keterangan alat is not in use
+dialog,dialog,general,
+OK,OK,general,"FreeCAD mixes Baik, Oke and OK"
+Cancel,Batal,general,
+Apply,Terapkan,general,
+Close,Tutup,general,"FreeCAD's Dekat means ""near"""
+Delete,Hapus,general,not Buang (Remove)
+Rename,Ganti nama,general,
+Undo,Urungkan,general,"FreeCAD's Membuka means ""to open"""
+Redo,Ulangi,general,FreeCAD's Mengulangi is not the command form; not Jalankan Lagi (Repeat)
+Edit,Edit,general,
+Show,Tampilkan,general,
+Hide,Sembunyikan,general,
+isolate,isolasi,general,"FreeCAD's Terisolasi is the state, not the command"
+opacity,opasitas,general,
+section analysis,analisis penampang,general,
+measure,ukur,general,"FreeCAD's Ukuran is the noun ""size"""
+center of mass,pusat massa,general,
+zebra analysis,analisis zebra,general,
+curvature comb,sisir kelengkungan,general,
+draft analysis,analisis draft,general,
+undercut,undercut,general,
+view cube,kubus pandang,general,
+orbit,orbit,general,
+pan,geser,general,not luncur (slider)
+zoom,zoom,general,
+fit,paskan,general,
+grid,kisi,general,
+snap,snap,general,
+laser pointer,penunjuk laser,VR,
+headset,headset,general,
+controller,kontroler,VR,
+AI connector,konektor AI,general,
+chat,obrolan,general,
+update,perbarui,general,noun: pembaruan
+installer,penginstal,general,
+error,kesalahan,general,"FreeCAD also has Galat; same term as ""Errors"": Indonesian has no plural ending or this is only the capitals form"
+warning,peringatan,general,
+could not be computed,tidak dapat dihitung,general,
+self-intersecting,memotong diri sendiri,general,
+watertight,kedap air,general,closed mesh without gaps
+boundary edge,tepi batas,general,
+triangle,segitiga,general,written as one word (KBBI)
+Create Callout,Buat Keterangan,menu ANNOTATION,
+Auto Explode: All Levels,Urai Otomatis: Semua Level,ANIM_MARKING_LIST,
+Manual Explode,Urai Manual,ANIM_MARKING_LIST,
+New Storyboard,Storyboard Baru,ANIM_MARKING_LIST,
+Look At,Hadapkan Tampilan,turn the view square to a face,turns the view square to a face; FreeCAD's Lihat di does not say so
+Set Orbit Center,Atur Pusat Orbit,ANIM_MARKING_LIST,
+Reset Orbit Center,Reset Pusat Orbit,ANIM_MARKING_LIST,
+Repeat,Jalankan Lagi,run the last command again,runs the last command again; not Ulangi (Redo)
+Transform Components,Transformasi Komponen,ANIM_MARKING_MENU,
+Show/Hide,Tampilkan/Sembunyikan,ANIM_MARKING_MENU,
+Auto Explode: One Level,Urai Otomatis: Satu Level,ANIM_MARKING_MENU,
+Restore Home,Pulihkan Posisi Awal,ANIM_MARKING_MENU,
+Publish Video,Terbitkan Video,ANIM_MARKING_MENU,
+PUBLISH,TERBITKAN,ribbon group,
+VIEW,TAMPILAN,ribbon group,on the screen; a view on a drawing is pandangan
+ASSEMBLE,RAKIT,ribbon group,
+Joint Origin,Titik Asal Sambungan,menu ASSEMBLE,"same term as ""Joint Origins"": Indonesian has no plural ending or this is only the capitals form"
+Rigid Group,Grup Kaku,menu ASSEMBLE,
+Tangent Relationship,Hubungan Singgung,menu ASSEMBLE,
+Duplicate With Joints,Duplikat dengan Sambungan,menu ASSEMBLE,
+Motion Link,Kaitan Gerakan,menu ASSEMBLE,
+Enable Contact Sets,Aktifkan Set Kontak,menu ASSEMBLE,
+Enable All Contact,Aktifkan Semua Kontak,menu ASSEMBLE,
+Disable Contact,Nonaktifkan Kontak,menu ASSEMBLE,
+New Contact Set,Set Kontak Baru,menu ASSEMBLE,
+Motion Study,Studi Gerakan,menu ASSEMBLE,
+Capture Position,Rekam Posisi,record where the components stand now,
+Revert Position,Kembalikan Posisi,menu ASSEMBLE,
+2D,2D,ribbon group,
+2D Adaptive Clearing,Frais Adaptif 2D,menu 2D,"checked: was Pembersihan (cleaning); the workshop says frais, as in frais muka"
+2D Pocket,Kantong 2D,menu 2D,
+2D Contour,Kontur 2D,menu 2D,
+Trace,Telusur,2D toolpath: the tool follows edges,toolpath that follows edges; a PCB trace is jalur
+Bore,Boring,2D toolpath: finish a round hole with a helix,mills a hole to size with a helix; not Bor (Drill)
+Circular,Melingkar,2D toolpath: round pocket or hole,
+Engrave,Gravir,menu 2D,not Ukir (Sculpt)
+2D Chamfer,Chamfer 2D,menu 2D,
+3D,3D,ribbon group,
+Adaptive Clearing,Frais Adaptif,menu 3D,"checked: was Pembersihan (cleaning); the workshop says frais, as in frais muka"
+Pocket Clearing,Frais Kantong,menu 3D,checked: was Pembersihan (cleaning); 2D Pocket stays Kantong 2D
+Scallop,Scallop,3D toolpath: evenly spaced finishing passes,
+Pencil,Pensil,3D toolpath along inside corners,
+Spiral,Spiral,menu 3D,
+Radial,Radial,menu 3D,
+ACTIONS,TINDAKAN,ribbon group,
+Generate,Hasilkan,menu ACTIONS,not Buat (Create)
+Simulate,Simulasikan,menu ACTIONS,
+Post Process,Post-Process,menu ACTIONS,
+NC Program,Program NC,menu ACTIONS,
+Setup Sheet,Lembar Setup,menu ACTIONS,
+Drill,Bor,menu DRILLING,not Boring (Bore)
+MANAGE,KELOLA,ribbon group,
+New Setup,Setup Baru,CAM_MARKING_MENU,
+CONFIGURE,KONFIGURASI,ribbon group,
+Create Configured Design,Buat Desain Terkonfigurasi,menu CONFIGURE,
+Configuration Table,Tabel Konfigurasi,menu CONFIGURE,
+Export Configurations,Ekspor Konfigurasi,menu CONFIGURE,
+CONSTRUCT,KONSTRUKSI,ribbon group,
+User Coordinate System,Sistem Koordinat Pengguna,menu CONSTRUCT,
+Offset Plane,Bidang Offset,menu CONSTRUCT,
+Plane at Angle,Bidang Bersudut,menu CONSTRUCT,
+Tangent Plane,Bidang Singgung,menu CONSTRUCT,
+Midplane,Bidang Tengah,menu CONSTRUCT,
+Plane Tangent to Face at Point,Bidang Singgung Muka di Titik,menu CONSTRUCT,
+Plane Through Two Edges,Bidang melalui Dua Tepi,menu CONSTRUCT,
+Plane Through Three Points,Bidang melalui Tiga Titik,menu CONSTRUCT,
+Plane Along Path,Bidang Sepanjang Lintasan,menu CONSTRUCT,
+Axis Through Cylinder/Cone/Torus,Sumbu melalui Silinder/Kerucut/Torus,menu CONSTRUCT,
+Axis Perpendicular to Face at Point,Sumbu Tegak Lurus Muka di Titik,menu CONSTRUCT,
+Axis Through Two Planes,Sumbu melalui Dua Bidang,menu CONSTRUCT,
+Axis Through Two Points,Sumbu melalui Dua Titik,menu CONSTRUCT,
+Axis Through Edge,Sumbu melalui Tepi,menu CONSTRUCT,
+Point at Vertex,Titik di Verteks,menu CONSTRUCT,
+Point Through Two Edges,Titik melalui Dua Tepi,menu CONSTRUCT,
+Point Through Three Planes,Titik melalui Tiga Bidang,menu CONSTRUCT,
+Point at Center of Circle/Sphere/Torus,Titik di Pusat Lingkaran/Bola/Torus,menu CONSTRUCT,
+Point at Edge and Plane,Titik di Tepi dan Bidang,menu CONSTRUCT,
+Point Along Path,Titik Sepanjang Lintasan,menu CONSTRUCT,
+CREATE,BUAT,ribbon group,FreeCAD's Membuat is not the command form
+Auxiliary View,Pandangan Bantu,menu CREATE,
+Create Sketch,Buat Sketsa,menu CREATE,
+Breakout Section View,Pandangan Potongan Setempat,menu CREATE,technical drawing term
+DIMENSIONS,DIMENSI,ribbon group,"FreeCAD: Ukuran, but Dimensi elsewhere; same term as ""dimension"": Indonesian has no plural ending or this is only the capitals form"
+Linear Dimension,Dimensi Linear,menu DIMENSIONS,
+Aligned Dimension,Dimensi Sejajar,menu DIMENSIONS,
+Angular Dimension,Dimensi Sudut,menu DIMENSIONS,
+Radius Dimension,Dimensi Jari-jari,menu DIMENSIONS,
+Diameter Dimension,Dimensi Diameter,menu DIMENSIONS,
+Arc Length Dimension,Dimensi Panjang Busur,menu DIMENSIONS,
+Ordinate Dimension,Dimensi Ordinat,menu DIMENSIONS,
+Baseline Dimension,Dimensi Garis Dasar,menu DIMENSIONS,
+Chain Dimension,Dimensi Berantai,menu DIMENSIONS,
+Arrange Dimensions,Tata Dimensi,menu DIMENSIONS,
+Edit Dimension,Edit Dimensi,menu DIMENSIONS,
+Print,Cetak,menu EXPORT,FreeCAD's Mencetak is not the command form
+Export PDF,Ekspor PDF,menu EXPORT,
+Export DXF,Ekspor DXF,menu EXPORT,
+Export DWG,Ekspor DWG,menu EXPORT,
+Export CSV,Ekspor CSV,menu EXPORT,
+GEOMETRY,GEOMETRI,ribbon group,
+Center Mark Pattern,Pola Tanda Pusat,menu GEOMETRY,
+Edge Extension,Perpanjangan Tepi,menu GEOMETRY,
+Move,Pindahkan,DRAWING_MARKING_LIST,FreeCAD's Pindah is intransitive
+Text,Teks,DRAWING_MARKING_MENU,
+MODIFY,MODIFIKASI,ribbon group,
+Edit View,Edit Pandangan,menu MODIFY,a view on a drawing
+Title Block Layout,Tata Letak Etiket,menu MODIFY,
+Document Settings,Setelan Dokumen,menu MODIFY,
+Rotate,Putar,menu MODIFY,not Revolve
+SYMBOLS,SIMBOL,ribbon group,"same term as ""symbol"": Indonesian has no plural ending or this is only the capitals form"
+Surface Texture,Tekstur Permukaan,menu SYMBOLS,not kekasaran permukaan (surface finish)
+Feature Control Frame,Bingkai Kontrol Fitur,menu SYMBOLS,
+Datum Identifier,Penanda Datum,menu SYMBOLS,
+Welding Symbol,Simbol Las,menu SYMBOLS,
+Revision Marker,Tanda Revisi,menu SYMBOLS,
+Revision Cloud,Awan Revisi,menu SYMBOLS,
+TABLES,TABEL,ribbon group,"same term as ""Table"": Indonesian has no plural ending or this is only the capitals form"
+Table,Tabel,menu TABLES,"same term as ""TABLES"": Indonesian has no plural ending or this is only the capitals form"
+Bend Table,Tabel Tekukan,menu TABLES,
+Hole Table,Tabel Lubang,menu TABLES,
+Revision Table,Tabel Revisi,menu TABLES,
+Renumber,Nomori Ulang,menu TABLES,
+Align Balloons,Selaraskan Balon,menu TABLES,
+Hole and Thread Note,Catatan Lubang dan Ulir,menu TEXT,
+Bend Note,Catatan Tekukan,menu TEXT,
+PCB Hole,Lubang PCB,menu CREATE,
+Create Enclosure from Board,Buat Casing dari Papan,menu CREATE,
+Move Component,Pindahkan Komponen,menu MODIFY,
+Flip Component,Balik Komponen,menu MODIFY,
+PCB,PCB,ribbon group,
+New Electronics Design,Desain Elektronika Baru,menu PCB,
+Import Electronics,Impor Elektronika,menu PCB,
+Export KiCad Project,Ekspor Proyek KiCad,menu PCB,
+2D PCB,PCB 2D,menu PCB,
+Push to 2D PCB,Kirim ke PCB 2D,menu PCB,
+Link to 2D PCB,Tautkan ke PCB 2D,menu PCB,
+3D PCB Settings,Setelan PCB 3D,menu PCB,
+Re-associate Derived Outline,Kaitkan Ulang Garis Luar Derivasi,menu PCB,
+CONNECT,HUBUNGKAN,ribbon group,FreeCAD's Menghubungkan is not the command form
+Add Part,Tambah Part,menu CONNECT,
+New Variant,Varian Baru,menu CONNECT,
+Prefix,Prefiks,menu CONNECT,
+Attribute,Atribut,menu CONNECT,
+Create New Component,Buat Komponen Baru,menu CREATE,
+Create New Symbol,Buat Simbol Baru,menu CREATE,
+Create New Footprint,Buat Footprint Baru,menu CREATE,
+Create New Package,Buat Kemasan Baru,menu CREATE,
+Package Generator,Generator Kemasan,menu CREATE,
+SMD Pad,Pad SMD,menu FOOTPRINT,
+SMD Pad Array,Larik Pad SMD,menu FOOTPRINT,
+PTH Pad,Pad PTH,menu FOOTPRINT,
+PTH Pad Array,Larik Pad PTH,menu FOOTPRINT,
+Hole,Lubang,menu FOOTPRINT,FreeCAD leaves it in English
+PACKAGE,KEMASAN,ribbon group: housing of an electronic part,housing of an electronic part
+Align Package,Selaraskan Kemasan,menu PACKAGE,
+Finish,Selesai,close the package editor,closes a mode; pengerjaan akhir is finishing (machining)
+Pin,Pin,menu SYMBOL,
+Pin Array,Larik Pin,menu SYMBOL,
+DOCUMENT,DOKUMEN,ribbon group,
+Line,Garis,menu DOCUMENT,
+Rectangle,Persegi Panjang,menu DOCUMENT,FreeCAD's Empat persegi panjang is dated
+Polygon Shape,Bentuk Poligon,menu DOCUMENT,
+LIBRARY,PUSTAKA,ribbon group,
+Open Library Manager,Buka Manajer Pustaka,menu LIBRARY,
+Update Design from All Libraries,Perbarui Desain dari Semua Pustaka,menu LIBRARY,
+MANUFACTURING,PRODUKSI,ribbon group: output files for the board maker,"files for the board maker; manufaktur is the workspace, FABRIKASI is MAKE"
+CAM Preview,Pratinjau CAM,menu MANUFACTURING,
+CAM Processor,Prosesor CAM,menu MANUFACTURING,
+"Export Gerber, NC Drill, Assembly and Drawing Outputs","Ekspor Gerber, NC Drill, Perakitan, dan Gambar Teknik",menu MANUFACTURING,
+Export ODB++,Ekspor ODB++,menu MANUFACTURING,
+Pick-and-Place List,Daftar Pick-and-Place,menu MANUFACTURING,
+Flip,Balik,to the other side of the board,puts it on the other side; not Inversi (Invert)
+Align Left,Rata Kiri,menu MODIFY,established wording; elsewhere align is selaraskan
+Align Right,Rata Kanan,menu MODIFY,"established wording, see Align Left"
+Align Top,Rata Atas,menu MODIFY,"established wording, see Align Left"
+Align Bottom,Rata Bawah,menu MODIFY,"established wording, see Align Left"
+Align in a Column,Rata dalam Kolom,menu MODIFY,
+Align in a Row,Rata dalam Baris,menu MODIFY,
+Distribute Across,Sebar Mendatar,menu MODIFY,
+Distribute Down,Sebar Menurun,menu MODIFY,
+Array,Larik,PCB: copies in rows and columns or round a point,electronics; not Pola (Pattern)
+Name,Nama,menu MODIFY,
+Replace,Ganti,menu MODIFY,FreeCAD's Menggantikan is not the command form
+Miter,Miter,cut off the corner of a wire,cuts off the corner of a wire; not Chamfer
+Optimize,Optimalkan,menu MODIFY,FreeCAD's Mengoptimalkan is not the command form
+Slice,Sayat,cut PCB traces along a line,"not Potong (Cut), Belah (Split), Irisan (Intersect)"
+PLACE,TEMPATKAN,ribbon group,
+Board Shape,Bentuk Papan,menu PLACE,
+Lock,Kunci,menu PLACE,not Fiksasi (Fix)
+Lock All,Kunci Semua,menu PLACE,
+Copper Pour from Outline,Area Tembaga dari Garis Luar,menu COPPER POUR,
+Copper Pour Cutout,Lubang Area Tembaga,menu COPPER POUR,
+QUICK ROUTE,RUTE CEPAT,ribbon group,
+QuickRoute Airwire,Rute Cepat Airwire,menu QUICK ROUTE,
+QuickRoute Signal,Rute Cepat Sinyal,menu QUICK ROUTE,
+QuickRoute Multiple,Rute Cepat Beberapa,menu QUICK ROUTE,
+QuickRoute Guided,Rute Cepat Terpandu,menu QUICK ROUTE,
+QuickRoute Smooth,Rute Cepat Halus,menu QUICK ROUTE,
+Autorouter,Autorouter,menu QUICK ROUTE,
+ROUTE,RUTE,ribbon group,drawing traces; the trace itself is jalur
+Route Manual,Rute Manual,menu ROUTE,
+Route Differential Pair,Rute Pasangan Diferensial,menu ROUTE,
+Route Multiple,Rute Beberapa,menu ROUTE,
+Via Stitching,Jahitan Via,menu ROUTE,
+Fanout Device,Fanout Perangkat,menu ROUTE,
+Fanout Signal,Fanout Sinyal,menu ROUTE,
+Meander,Meander,menu ROUTE,
+Ratsnest,Ratsnest,menu ROUTE,
+RULES,ATURAN,ribbon group,
+Design Rules,Aturan Desain,menu RULES,
+DRC,DRC,menu RULES,
+Errors,Kesalahan,menu RULES,"FreeCAD: Galat; same word as ""error"" elsewhere; same term as ""error"": Indonesian has no plural ending or this is only the capitals form"
+Net Classes,Kelas Net,menu RULES,
+Layer Stack Manager,Manajer Susunan Lapisan,menu RULES,
+Design Preferences,Preferensi Desain,menu RULES,
+SELECT,PILIH,ribbon group,FreeCAD's Memilih is not the command form
+Info,Info,menu SELECT,
+Grid Settings,Setelan Kisi,menu SELECT,
+Display Layers,Tampilkan Lapisan,menu SELECT,checked: was Lapisan Tampilan; the command chooses which layers show
+View from Below,Lihat dari Bawah,menu SELECT,
+SWITCH,BERALIH,ribbon group,
+Switch to Schematic Document,Beralih ke Dokumen Skematik,menu SWITCH,
+Push to 3D PCB,Kirim ke PCB 3D,menu SWITCH,
+Push to 3D PCB with Options,Kirim ke PCB 3D dengan Opsi,menu SWITCH,
+Update from Schematic,Perbarui dari Skematik,menu SWITCH,
+Reference a PCB,Rujuk PCB,menu SWITCH,
+UNROUTE,HAPUS RUTE,ribbon group,
+Ripup,Bongkar Jalur,menu UNROUTE,"not Robek (Rip, sheet metal)"
+Ripup Connected,Bongkar Jalur Terhubung,menu UNROUTE,
+Ripup Part to Part,Bongkar Jalur Antar-Part,menu UNROUTE,
+Ripup All,Bongkar Semua Jalur,menu UNROUTE,
+AUTOMATE,OTOMATISASI,ribbon group,
+Run ULP,Jalankan ULP,menu AUTOMATE,
+Run Script,Jalankan Skrip,menu AUTOMATE,
+Net,Net,menu CONNECT,
+Label,Label,menu CONNECT,
+Junction,Titik Hubung,menu CONNECT,not Sambungan (Joint)
+No Connect,Tidak Terhubung,menu CONNECT,
+Net Breakout,Cabang Net,menu CONNECT,
+Bus,Bus,menu CONNECT,
+Bus Breakout,Cabang Bus,menu CONNECT,
+Module,Modul,menu CONNECT,
+Port,Port,menu CONNECT,
+Pin Swap,Tukar Pin,menu MODIFY,
+Gate Swap,Tukar Gerbang,menu MODIFY,
+Renumber Designators,Nomori Ulang Designator,menu MODIFY,
+Place Component,Tempatkan Komponen,menu PLACE,
+Insert Electronic Design,Sisipkan Desain Elektronika,menu PLACE,checked: elektronika as in New Electronics Design
+Add Model,Tambah Model,menu SIMULATE,
+Voltage Probe,Probe Tegangan Listrik,menu SIMULATE,"tegangan alone is also ""stress"""
+Phase Probe,Probe Fase,menu SIMULATE,
+Source Setup,Pengaturan Sumber,circuit simulation: the supply,the supply of a circuit; not setup (machining)
+Switch to PCB Document,Beralih ke Dokumen PCB,menu SWITCH,
+3D PCB,PCB 3D,menu SWITCH,
+Reference a Schematic,Rujuk Skematik,menu SWITCH,
+VALIDATE,VALIDASI,ribbon group,
+ERC,ERC,menu VALIDATE,
+Class,Kelas,put a net in a net class,
+Home,Beranda,FILE_MENU,
+New Design,Desain Baru,FILE_MENU,
+New Drawing,Gambar Teknik Baru,FILE_MENU,
+New Drawing From Animation,Gambar Teknik Baru dari Animasi,FILE_MENU,
+New Drawing Template,Templat Gambar Teknik Baru,FILE_MENU,
+Open,Buka,FILE_MENU,
+Upload,Unggah,FILE_MENU,FreeCAD's Mengunggah is not the command form
+Recover Documents,Pulihkan Dokumen,FILE_MENU,
+Save As,Simpan Sebagai,FILE_MENU,
+Save As Latest,Simpan sebagai Versi Terbaru,FILE_MENU,
+Version History,Riwayat Versi,FILE_MENU,
+Export Everything,Ekspor Semua,FILE_MENU,
+Capture Image,Ambil Gambar,FILE_MENU,"checked: was Ambil Citra; citra is satellite or medical imaging, nobody calls a screen picture that"
+Insert Mesh,Sisipkan Mesh,FILE_MENU,
+Insert STEP,Sisipkan STEP,FILE_MENU,
+Insert SVG,Sisipkan SVG,FILE_MENU,
+Insert DXF,Sisipkan DXF,FILE_MENU,
+Canvas,Kanvas,a picture laid in the design,"a picture laid in the design to trace over; same term as ""Canvases"": Indonesian has no plural ending or this is only the capitals form"
+Insert Design,Sisipkan Desain,FILE_MENU,
+Project and Recovery Settings,Setelan Proyek dan Pemulihan,FILE_MENU,
+Connect a Cloud or NAS,Hubungkan Cloud atau NAS,FILE_MENU,
+AI Panel,Panel AI,FILE_MENU,
+Add an AI App,Tambah Aplikasi AI,FILE_MENU,
+AI Activity,Aktivitas AI,FILE_MENU,
+AI Chat,Obrolan AI,FILE_MENU,
+FreeCAD Tools,Alat FreeCAD,FILE_MENU,
+Show Data Panel,Tampilkan Panel Data,FILE_VIEW_MENU,
+Show Browser,Tampilkan Penjelajah,FILE_VIEW_MENU,
+Show Text Commands,Tampilkan Perintah Teks,FILE_VIEW_MENU,
+Show Navigation Bar,Tampilkan Bilah Navigasi,FILE_VIEW_MENU,
+Show ViewCube,Tampilkan Kubus Pandang,FILE_VIEW_MENU,
+Show Timeline,Tampilkan Linimasa,FILE_VIEW_MENU,
+Reset to Default Layout,Reset ke Tata Letak Bawaan,FILE_VIEW_MENU,
+FINISH FLAT PATTERN,SELESAIKAN BENTANGAN,ribbon group,"checked: selesaikan, see FINISH SKETCH"
+FINISH SKETCH,SELESAIKAN SKETSA,ribbon group,checked: was SELESAI SKETSA; with an object the verb is selesaikan; Selesai alone is the button Finish
+Finish with AutoConstrain,Selesai dengan Batasan Otomatis,menu FINISH SKETCH,
+Toggle Construction,Alihkan Konstruksi,menu FINISH SKETCH,
+Export STEP,Ekspor STEP,menu EXPORT,
+Edit Flat Pattern,Edit Bentangan,menu MODIFY,
+Box,Kotak,menu CREATE,
+Cylinder,Silinder,menu CREATE,
+Sphere,Bola,menu CREATE,"FreeCAD's Lingkup means ""scope""; same word as the ball joint type"
+Quadball,Quadball,menu CREATE,
+Pipe,Pipa,menu CREATE,
+Wrap Mesh,Bungkus Mesh,menu CREATE,
+FINISH FORM,SELESAIKAN BENTUK BEBAS,ribbon group,"checked: selesaikan, see FINISH SKETCH"
+Cancel Form,Batalkan Bentuk Bebas,menu FINISH FORM,
+Bridge,Jembatani,FORM_MARKING_LIST,
+Fill Hole,Isi Lubang,FORM_MARKING_LIST,
+Show as Box,Tampilkan sebagai Kotak,FORM_MARKING_LIST,
+Show Control Frame,Tampilkan Kerangka Kontrol,FORM_MARKING_LIST,
+Show Smooth,Tampilkan Halus,FORM_MARKING_LIST,
+Insert Edge,Sisipkan Tepi,FORM_MARKING_MENU,
+Edit Form,Edit Bentuk Bebas,FORM_MARKING_MENU,
+Sculpt,Ukir,menu MODIFY,not Gravir (Engrave)
+Insert Point,Sisipkan Titik,menu MODIFY,
+Merge Edge,Satukan Tepi,menu MODIFY,
+Erase And Fill,Hapus dan Isi,menu MODIFY,
+Weld Vertices,Rekatkan Verteks,menu MODIFY,las is only for real welding
+UnWeld Edges,Lepas Rekatan Tepi,menu MODIFY,
+UnCrease,Hapus Lipatan Tajam,menu MODIFY,
+Bevel Edge,Bevel Tepi,menu MODIFY,
+Slide Edge,Geser Tepi,menu MODIFY,
+Smooth,Haluskan,menu MODIFY,the verb; FreeCAD's Halus is the adjective
+Cylindrify,Jadikan Silinder,menu MODIFY,
+Pull,Tarik,form: move points onto another surface,
+Flatten,Datarkan,menu MODIFY,not Bentangkan (Unfold)
+Straighten,Luruskan,menu MODIFY,
+Match,Cocokkan,form: fit an open rim to a curve,
+Interpolate,Interpolasi,menu MODIFY,
+Freeze,Bekukan,menu MODIFY,
+UnFreeze,Cairkan,menu MODIFY,
+Mirror - Internal,Cerminkan - Internal,menu SYMMETRY,
+Circular - Internal,Melingkar - Internal,menu SYMMETRY,
+Mirror - Duplicate,Cerminkan - Duplikat,menu SYMMETRY,
+Circular - Duplicate,Melingkar - Duplikat,menu SYMMETRY,
+Clear Symmetry,Hapus Simetri,menu SYMMETRY,
+Isolate Symmetry,Isolasi Simetri,menu SYMMETRY,
+UTILITIES,UTILITAS,ribbon group,"same term as ""UTILITY"": Indonesian has no plural ending or this is only the capitals form"
+Display Mode,Mode Tampilan,menu UTILITIES,
+Control Frame,Kerangka Kontrol,menu UTILITIES,
+Clay Analysis,Analisis Tanah Liat,menu UTILITIES,
+Repair Body,Perbaiki Bodi,menu UTILITIES,
+Make Uniform,Seragamkan,menu UTILITIES,
+Convert,Konversi,menu UTILITIES,
+Enable Better Performance,Aktifkan Performa Lebih Baik,menu UTILITIES,
+CONDITIONS,KONDISI,ribbon group,
+Structural Constraints,Tumpuan Struktural,menu CONDITIONS,checked: constraints of a simulation are tumpuan
+Structural Loads,Beban Struktural,menu CONDITIONS,
+New Load Case,Kasus Beban Baru,menu CONDITIONS,
+CRITERIA,KRITERIA,ribbon group,
+Objective,Tujuan,menu CRITERIA,
+Ways of Making,Cara Pembuatan,manufacturing methods of a generative study,
+EXPLORE,JELAJAHI,ribbon group,
+Pre-check,Pemeriksaan Awal,menu GENERATE,
+Study Materials,Material Studi,GEN_MARKING_LIST,
+Preview Space,Pratinjau Ruang,GEN_MARKING_LIST,
+Keep,Pertahankan,generative design: geometry to preserve,
+Avoid,Hindari,generative design: obstacle geometry,
+MATERIALS,MATERIAL,ribbon group,"FreeCAD: Bahan; see ""material""; same term as ""material"": Indonesian has no plural ending or this is only the capitals form"
+Manage Physical Materials,Kelola Material Fisik,menu MATERIALS,
+DESIGN SPACE,RUANG DESAIN,ribbon group,
+Starting Shape,Bentuk Awal,menu DESIGN SPACE,
+New Study,Studi Baru,menu STUDY,
+Study Settings,Setelan Studi,menu STUDY,
+Decal,Stiker,menu INSERT,"same term as ""Decals"": Indonesian has no plural ending or this is only the capitals form"
+Insert Component,Sisipkan Komponen,menu INSERT,
+Insert Derive,Sisipkan Derivasi,menu INSERT,
+Hardware...,Komponen Standar...,"insert standard parts: screws, nuts, bearings","screws, nuts, bearings; not computer hardware"
+Insert Catalogue Part...,Sisipkan Part Katalog...,menu INSERT,
+My Library...,Pustaka Saya...,menu INSERT,
+INSPECT,PERIKSA,ribbon group,
+Curvature Comb Analysis,Analisis Sisir Kelengkungan,menu INSPECT,
+Curvature Map Analysis,Analisis Peta Kelengkungan,menu INSPECT,
+Isocurve Analysis,Analisis Isokurva,menu INSPECT,
+Accessibility Analysis,Analisis Keterjangkauan,menu INSPECT,where the tool can reach
+Minimum Radius Analysis,Analisis Jari-jari Minimum,menu INSPECT,
+Environmental Map Analysis,Analisis Peta Lingkungan,menu INSPECT,
+Display Component Colors,Tampilkan Warna Komponen,menu INSPECT,
+Component Color Swatch,Contoh Warna Komponen,menu INSPECT,
+Display Mesh Face Groups,Tampilkan Grup Muka Mesh,menu INSPECT,
+Properties,Properti,menu INSPECT,
+Show All,Tampilkan Semua,MARKING_LIST,FreeCAD's Tunjukkan does not match Tampilkan (Show)
+Find in Browser,Temukan di Penjelajah,MARKING_LIST,
+Find in Window,Temukan di Jendela,MARKING_LIST,
+Select Other,Pilih yang Lain,MARKING_LIST,
+Convert Mesh,Konversi Mesh,menu CONVERT,
+Tessellate,Teselasi,menu CREATE,
+Create Mesh Section Sketch,Buat Sketsa Penampang Mesh,menu CREATE,
+FINISH DIRECT EDITING,SELESAI EDIT LANGSUNG,ribbon group,
+Reverse Normal,Balik Arah Normal,menu MODIFY,
+PREPARE,SIAPKAN,ribbon group,
+Create Face Group,Buat Grup Muka,menu PREPARE,
+Grow,Lebarkan,menu SELECT,
+Shrink,Ciutkan,menu SELECT,
+Invert,Inversi,menu SELECT,FreeCAD's Membalikkan is too close to Balik (Flip)
+Expand To Face Group,Perluas ke Grup Muka,menu SELECT,
+Expand To Connected,Perluas ke yang Terhubung,menu SELECT,
+Clear Selection,Kosongkan Pilihan,menu SELECT,
+Remesh,Mesh Ulang,menu MODIFY,
+Reduce,Kurangi,menu MODIFY,
+Plane Cut,Potong dengan Bidang,menu MODIFY,
+Scale Mesh,Skala Mesh,menu MODIFY,
+Separate,Pisahkan,menu MODIFY,not Belah (Split)
+Direct Edit,Edit Langsung,menu MODIFY,
+Delete Faces,Hapus Muka,menu MODIFY,
+Make Closed Mesh,Buat Mesh Tertutup,menu MODIFY,
+Generate Face Groups,Hasilkan Grup Muka,menu PREPARE,
+Combine Face Groups,Kombinasikan Grup Muka,menu PREPARE,
+Repair,Perbaiki,menu PREPARE,FreeCAD's Perbaikan is the noun
+Constrained Orbit,Orbit Terbatas,NAV_BAR,
+Free Orbit,Orbit Bebas,NAV_BAR,
+Zoom Window,Zoom Jendela,NAV_BAR,
+Display Settings,Setelan Tampilan,NAV_BAR,
+Visual Style,Gaya Visual,NAV_BAR,
+Shaded,Berbayang,NAV_BAR,a real shadow is bayangan
+Shaded with Hidden Edges,Berbayang dengan Tepi Tersembunyi,NAV_BAR,
+Shaded with Visible Edges Only,Berbayang dengan Tepi Terlihat Saja,NAV_BAR,
+Wireframe,Rangka Kawat,NAV_BAR,"bingkai is kept for ""border"""
+Wireframe with Hidden Edges,Rangka Kawat dengan Tepi Tersembunyi,NAV_BAR,
+Wireframe with Visible Edges Only,Rangka Kawat dengan Tepi Terlihat Saja,NAV_BAR,
+Theme,Tema,NAV_BAR,
+Photo Booth,Bilik Foto,NAV_BAR,
+River Rubicon,Sungai Rubicon,NAV_BAR,
+Dark Sky,Langit Gelap,NAV_BAR,
+Infinity Pool,Kolam Tanpa Batas,NAV_BAR,
+Grey Room,Ruang Abu-abu,NAV_BAR,
+Tranquility Blue,Biru Tenang,NAV_BAR,
+Cool Light,Cahaya Dingin,NAV_BAR,
+Rim Highlights,Sorotan Tepi,NAV_BAR,
+Soft Light,Cahaya Lembut,NAV_BAR,
+Sharp Highlights,Sorotan Tajam,NAV_BAR,
+Warm Light,Cahaya Hangat,NAV_BAR,
+Effects,Efek,NAV_BAR,
+Ground Plane,Bidang Lantai,NAV_BAR,
+Ground Shadow,Bayangan Lantai,NAV_BAR,
+Ground Reflection,Pantulan Lantai,NAV_BAR,
+Object Shadow,Bayangan Objek,NAV_BAR,
+Ambient Occlusion,Oklusi Ambien,NAV_BAR,
+Anti-Aliasing,Anti-Aliasing,NAV_BAR,
+Object Visibility,Visibilitas Objek,NAV_BAR,
+Origins,Titik Asal,NAV_BAR,"see ""origin""; same term as ""origin"": Indonesian has no plural ending or this is only the capitals form"
+Analysis,Analisis,NAV_BAR,
+Joints,Sambungan,NAV_BAR,"same term as ""joint"": Indonesian has no plural ending or this is only the capitals form"
+Joint Origins,Titik Asal Sambungan,NAV_BAR,"same term as ""Joint Origin"": Indonesian has no plural ending or this is only the capitals form"
+Sketches,Sketsa,NAV_BAR,"same term as ""sketch"": Indonesian has no plural ending or this is only the capitals form"
+Construction Planes,Bidang Konstruksi,NAV_BAR,"same term as ""construction plane"": Indonesian has no plural ending or this is only the capitals form"
+Construction Axes,Sumbu Konstruksi,NAV_BAR,"same term as ""construction axis"": Indonesian has no plural ending or this is only the capitals form"
+Construction Points,Titik Konstruksi,NAV_BAR,"same term as ""construction point"": Indonesian has no plural ending or this is only the capitals form"
+Canvases,Kanvas,NAV_BAR,"same term as ""Canvas"": Indonesian has no plural ending or this is only the capitals form"
+Mesh Bodies,Bodi Mesh,NAV_BAR,"same term as ""mesh body"": Indonesian has no plural ending or this is only the capitals form"
+Orthographic,Ortografis,NAV_BAR,
+Perspective,Perspektif,NAV_BAR,
+Perspective with Ortho Faces,Perspektif dengan Muka Ortografis,NAV_BAR,
+Ground Plane Offset,Offset Bidang Lantai,NAV_BAR,
+Enter Full Screen,Masuk Layar Penuh,NAV_BAR,
+Grid and Snaps,Kisi dan Snap,NAV_BAR,
+Layout Grid,Kisi Tata Letak,NAV_BAR,
+Layout Grid Lock,Kunci Kisi Tata Letak,NAV_BAR,
+Snap to Grid,Snap ke Kisi,NAV_BAR,
+Incremental Move,Gerak Bertahap,NAV_BAR,
+Set Increments,Atur Tahapan,step sizes of Incremental Move,
+Viewports,Viewport,NAV_BAR,
+Single View,Satu Tampilan,NAV_BAR,
+Two Views Horizontal,Dua Tampilan Horizontal,NAV_BAR,
+Two Views Vertical,Dua Tampilan Vertikal,NAV_BAR,
+Multiple Views,Beberapa Tampilan,NAV_BAR,
+Rectangular Pattern,Pola Persegi,menu CREATE,
+Circular Pattern,Pola Melingkar,menu CREATE,
+Pattern on Path,Pola pada Lintasan,menu CREATE,
+Design Advice,Saran Desain,menu INSPECT,
+Rule Fillet,Fillet Berbasis Aturan,menu MODIFY,"checked: was Fillet Aturan, unclear; a rule finds the edges"
+Offset Face,Offset Muka,menu MODIFY,
+Replace Face,Ganti Muka,menu MODIFY,
+Split Face,Belah Muka,menu MODIFY,
+Split Body,Belah Bodi,menu MODIFY,
+Silhouette Split,Belah Siluet,menu MODIFY,
+Manage Materials,Kelola Material,menu MODIFY,
+Change Parameters,Ubah Parameter,menu MODIFY,
+Compute All,Hitung Semua,menu MODIFY,
+Assign Plastic Rule,Tetapkan Aturan Plastik,menu SETUP,
+Manage Plastic Rules,Kelola Aturan Plastik,menu SETUP,
+Data Panel,Panel Data,QUICK_ACCESS,
+Menu,Menu,QUICK_ACCESS,
+New,Baru,QUICK_ACCESS,
+IN-CANVAS RENDER,RENDER DI LAYAR,ribbon group,kanvas is kept for the inserted picture
+Lamps,Lampu,RENDER_MARKING_LIST,
+Turntable,Meja Putar,RENDER_MARKING_LIST,FreeCAD leaves it in English
+Texture Map Controls,Kontrol Peta Tekstur,RENDER_MARKING_LIST,
+Scene Settings,Setelan Adegan,RENDER_MARKING_MENU,
+Window Selection,Pilih dengan Jendela,menu SELECT,
+Freeform Selection,Pilih dengan Laso,menu SELECT,bentuk bebas is the Form body
+Paint Selection,Pilih dengan Kuas,menu SELECT,
+Selection Filters,Filter Pilihan,menu SELECT,"same term as ""selection filter"": Indonesian has no plural ending or this is only the capitals form"
+Select Through,Pilih Tembus,menu SELECT,
+Bodies,Bodi,menu SELECT,"same term as ""body"": Indonesian has no plural ending or this is only the capitals form"
+Body Faces,Muka Bodi,menu SELECT,
+Body Edges,Tepi Bodi,menu SELECT,
+Body Vertices,Verteks Bodi,menu SELECT,
+Sketch Curves,Kurva Sketsa,menu SELECT,
+Sketch Points,Titik Sketsa,menu SELECT,
+Work Geometry,Geometri Kerja,menu SELECT,
+Components,Komponen,menu SELECT,"same term as ""component"": Indonesian has no plural ending or this is only the capitals form"
+Decals,Stiker,menu SELECT,"same term as ""Decal"": Indonesian has no plural ending or this is only the capitals form"
+Selection Priority,Prioritas Pilihan,menu SELECT,
+Select Body Priority,Prioritaskan Bodi,menu SELECT,
+Select Face Priority,Prioritaskan Muka,menu SELECT,
+Select Edge Priority,Prioritaskan Tepi,menu SELECT,
+Select Component Priority,Prioritaskan Komponen,menu SELECT,
+Selection Tools,Alat Pilihan,menu SELECT,
+Invert Selection,Inversi Pilihan,menu SELECT,
+Select By Size,Pilih Menurut Ukuran,menu SELECT,
+Select By Boundary,Pilih Menurut Batas,menu SELECT,
+Select All,Pilih Semua,menu SELECT,
+Component Drag,Seret Komponen,menu SELECT,
+Lofted Flange,Flensa Loft,menu CREATE,
+Join by Bend,Gabungkan dengan Tekukan,menu CREATE,checked: follows Join
+Create Flat Pattern,Buat Bentangan,menu CREATE,
+Derive,Derivasi,menu CREATE,"turunkan would read as ""lower"""
+Corner Closure,Penutupan Sudut,menu MODIFY,
+Convert to Sheet Metal,Konversi ke Pelat Logam,menu MODIFY,
+Sheet Metal Rules,Aturan Pelat Logam,menu MODIFY,"same term as ""sheet metal rule"": Indonesian has no plural ending or this is only the capitals form"
+COOLING,PENDINGINAN,ribbon group,
+Cooling Results,Hasil Pendinginan,menu COOLING,
+DEFORMATION,DEFORMASI,ribbon group,
+Undeformed,Tanpa Deformasi,menu DEFORMATION,
+Actual,Aktual,menu DEFORMATION,
+Adjusted x 0.5,"Disesuaikan x 0,5",menu DEFORMATION,decimal comma
+Adjusted,Disesuaikan,menu DEFORMATION,
+Adjusted x 2,Disesuaikan x 2,menu DEFORMATION,
+Adjusted x 5,Disesuaikan x 5,menu DEFORMATION,
+DISPLAY,VISUALISASI,ribbon group,FreeCAD's Tampilan is used for VIEW; as a verb: tampilkan
+Show Mesh,Tampilkan Mesh,menu DISPLAY,
+Undeformed Model,Model Tanpa Deformasi,menu DISPLAY,
+Loads and Constraints,Beban dan Tumpuan,menu DISPLAY,checked: constraints of a simulation are tumpuan
+FINISH RESULTS,TUTUP HASIL,ribbon group,"checked: was SELESAI HASIL, which says nothing; the command closes the results tab"
+Surface Probes,Probe Permukaan,menu INSPECT,
+Show Min/Max,Tampilkan Min/Maks,menu INSPECT,
+Slice Plane,Bidang Sayat,menu INSPECT,
+Point Probes,Probe Titik,menu INSPECT,
+Iso-surface,Isopermukaan,menu INSPECT,
+Heat Curve,Kurva Panas,simulation result over time while heating,
+Shake Curve,Kurva Getaran,simulation result against vibration frequency,
+Step Curve,Kurva Langkah,simulation result over the solver steps,
+Solver Data,Data Solver,menu INSPECT,
+Animate,Animasikan,SIMR_MARKING_MENU,
+Results Details,Detail Hasil,SIMR_MARKING_MENU,
+Report,Laporan,SIMR_MARKING_MENU,
+Create Body,Buat Bodi,menu SHAPE OPTIMIZATION,FreeCAD's Menciptakan tubuh is a human body
+Create Mesh Body,Buat Bodi Mesh,menu SHAPE OPTIMIZATION,
+Shape Criteria,Kriteria Bentuk,menu SHAPE OPTIMIZATION,
+RESULT TOOLS,ALAT HASIL,ribbon group,
+Convergence Plot,Plot Konvergensi,menu RESULT TOOLS,
+Legend Min/Max,Legenda Min/Maks,menu RESULT TOOLS,
+Compare,Bandingkan,menu RESULT TOOLS,
+CONSTRAINTS,BATASAN,ribbon group,"of a sketch; same term as ""constraint""; the simulation group is TUMPUAN, see the context rows at the end"
+Bolt Connector,Konektor Baut,menu CONSTRAINTS,
+Rigid Body Connector,Konektor Bodi Kaku,menu CONSTRAINTS,
+Rigid Bodies,Bodi Kaku,menu CONSTRAINTS,
+Prescribed Translation,Translasi Ditentukan,menu CONSTRAINTS,
+Prescribed Rotation,Rotasi Ditentukan,menu CONSTRAINTS,
+CONTACTS,KONTAK,ribbon group,"same term as ""contact"": Indonesian has no plural ending or this is only the capitals form"
+Automatic Contacts,Kontak Otomatis,menu CONTACTS,
+Manual Contacts,Kontak Manual,menu CONTACTS,
+Contact Manager,Manajer Kontak,menu CONTACTS,
+Airflow Settings,Setelan Aliran Udara,menu COOLING,
+DOF View,Tampilan DOF,menu DISPLAY,
+LOADS,BEBAN,ribbon group,"FreeCAD's Muat is ""to load a file""; same term as ""load"": Indonesian has no plural ending or this is only the capitals form"
+Thermal Loads,Beban Termal,menu LOADS,
+Injection Locations,Lokasi Injeksi,menu LOADS,
+Toggle Gravity On/Off,Aktifkan/Nonaktifkan Gravitasi,menu LOADS,
+Linear Global Load,Beban Global Linear,menu LOADS,
+Angular Global Load,Beban Global Angular,menu LOADS,
+Point Mass (Auto),Massa Titik (Otomatis),menu LOADS,
+Point Mass (Manual),Massa Titik (Manual),menu LOADS,
+Initial Linear Velocity,Kecepatan Linear Awal,menu LOADS,
+Initial Angular Velocity,Kecepatan Sudut Awal,menu LOADS,
+Drop Test,Uji Jatuh,menu LOADS,
+Settings,Setelan,menu MANAGE,not setup (machining) or preferensi (preferences)
+Local Mesh Control,Kontrol Mesh Lokal,menu MANAGE,
+Load Case Attributes,Atribut Kasus Beban,menu MANAGE,
+Process Settings,Setelan Proses,menu MANAGE,
+Generate Mesh,Hasilkan Mesh,SIM_MARKING_LIST,
+Solve,Jalankan Solver,SIM_MARKING_MENU,"FreeCAD's Memecahkan reads as ""to break""; selesaikan is too close to Selesai (Finish)"
+Preserve Region,Pertahankan Daerah,menu SHAPE OPTIMIZATION,
+SIMPLIFY,SEDERHANAKAN,ribbon group,
+Replace with Primitives,Ganti dengan Primitif,menu SIMPLIFY,
+Setup Summary,Ringkasan Persiapan,simulation: overview before solving,of a simulation; setup is kept for machining
+Solve Configurations,Jalankan Solver untuk Konfigurasi,menu SOLVE,
+Job Status,Status Pekerjaan,menu SOLVE,
+New Simulation Study,Studi Simulasi Baru,menu STUDY,
+Fix/Unfix,Fiksasi/Lepas Fiksasi,menu CONSTRAINTS,
+Horizontal/Vertical,Horizontal/Vertikal,menu CONSTRAINTS,
+AutoConstrain,Batasan Otomatis,menu CONSTRAINTS,
+Midpoint Line,Garis Titik Tengah,menu CREATE,
+2-Point Rectangle,Persegi Panjang 2 Titik,menu CREATE,
+3-Point Rectangle,Persegi Panjang 3 Titik,menu CREATE,
+Center Rectangle,Persegi Panjang dari Pusat,menu CREATE,"checked: was Persegi Panjang Pusat (""central rectangle""); it is drawn from its center"
+Center Diameter Circle,Lingkaran Pusat-Diameter,menu CREATE,
+2-Point Circle,Lingkaran 2 Titik,menu CREATE,
+3-Point Circle,Lingkaran 3 Titik,menu CREATE,
+2-Tangent Circle,Lingkaran Singgung 2 Garis,menu CREATE,"checked: was Lingkaran 2 Singgung, not a readable phrase"
+3-Tangent Circle,Lingkaran Singgung 3 Garis,menu CREATE,"checked: was Lingkaran 3 Singgung, not a readable phrase"
+3-Point Arc,Busur 3 Titik,menu CREATE,
+Center Point Arc,Busur Titik Pusat,menu CREATE,
+Tangent Arc,Busur Singgung,menu CREATE,
+Circumscribed Polygon,Poligon Luar Lingkaran,menu CREATE,the polygon lies outside the circle
+Inscribed Polygon,Poligon Dalam Lingkaran,menu CREATE,the polygon lies inside the circle
+Edge Polygon,Poligon dari Tepi,menu CREATE,
+Center to Center Slot,Slot Pusat ke Pusat,menu CREATE,
+Overall Slot,Slot Keseluruhan,menu CREATE,
+Center Point Slot,Slot Titik Pusat,menu CREATE,
+Three Point Arc Slot,Slot Busur Tiga Titik,menu CREATE,
+Center Point Arc Slot,Slot Busur Titik Pusat,menu CREATE,
+Fit Point Spline,Spline Titik Interpolasi,menu CREATE,
+Control Point Spline,Spline Titik Kontrol,menu CREATE,
+Conic Curve,Kurva Konik,menu CREATE,
+Point,Titik,menu CREATE,
+Project / Include,Proyeksikan / Sertakan,menu CREATE,
+Include 3D Geometry,Sertakan Geometri 3D,menu CREATE,
+Project to Surface,Proyeksikan ke Permukaan,menu CREATE,
+Spun Profile,Profil Putar,sketch: outline a body sweeps when it turns,
+Isoparametric Curve,Kurva Isoparametrik,menu CREATE,
+Intersection Curve,Kurva Perpotongan,menu CREATE,
+Fit Curves to Mesh Section,Paskan Kurva ke Penampang Mesh,menu CREATE,
+Sketch Dimension,Dimensi Sketsa,menu CREATE,
+Sketch Scale,Skala Sketsa,menu MODIFY,
+Create Form,Buat Bentuk Bebas,menu CREATE,
+Code,Kode,make a part from code,
+Boundary Fill,Isi Batas,menu CREATE,
+Create Base Feature,Buat Fitur Dasar,menu CREATE,
+Finish Base Feature,Selesaikan Fitur Dasar,menu CREATE,"checked: selesaikan, see FINISH SKETCH"
+Create PCB,Buat PCB,menu CREATE,
+Create Associative PCB,Buat PCB Asosiatif,menu CREATE,
+Create Independent PCB,Buat PCB Mandiri,menu CREATE,
+Volumetric Lattice,Lattice Volumetrik,menu MODIFY,
+Remove,Buang,"take a body or component out, as a timeline step",FreeCAD's Menghapus is Delete; not Hapus (Delete)
+Ruled,Bergaris,surface command: ruled surface,short button label of permukaan bergaris
+Untrim,Batalkan Pangkasan,menu MODIFY,
+Merge,Satukan,menu MODIFY,"not Gabungkan (Join), Kombinasikan (Combine), Jahit (Stitch)"
+SOLID,SOLID,ribbon group,"FreeCAD's Padat means ""dense"""
+SURFACE,PERMUKAAN,ribbon group,
+SHEET METAL,PELAT LOGAM,ribbon group,
+PLASTIC,PLASTIK,ribbon group,
+MAKE,FABRIKASI,ribbon group: 3D print and export,BUAT is CREATE
+ADD-INS,ADD-IN,ribbon group,scripts inside Fission 180; not Pengaya (Add-on)
+Scripts and Add-Ins,Skrip dan Add-In,menu ADD-INS,
+Add-on Manager,Manajer Pengaya,menu ADD-INS,
+AI,AI,ribbon group,
+Rebuild with Timeline (AI)...,Bangun Ulang dengan Linimasa (AI)...,menu AI,
+Compare with Reference,Bandingkan dengan Referensi,menu AI,
+Finish Rebuild,Selesai Bangun Ulang,menu AI,
+Stop Rebuild...,Hentikan Bangun Ulang...,menu AI,
+FREECAD,FREECAD,ribbon group,
+UTILITY,UTILITAS,ribbon group,"same term as ""UTILITIES"": Indonesian has no plural ending or this is only the capitals form"
+Find Design,Temukan Desain,menu UTILITY,
+Fission 180 Diagnostics,Diagnostik Fission 180,menu UTILITY,
+Report a Problem,Laporkan Masalah,menu UTILITY,
+Command Search,Pencarian Perintah,menu UTILITY,
+VR (beta),VR (beta),menu UTILITY,
+DIRECT MESH EDITING,EDIT MESH LANGSUNG,ribbon group,
+RESULTS,HASIL,ribbon group,
+MILLING,FRAIS,ribbon group,
+ANIMATION,ANIMASI,ribbon group,
+file,berkas,general,"not file, not arsip"
+right-click,klik kanan,general,
+double-click,klik ganda,general,
+drag,seret,general,
+tick / untick,centang / hapus centang,a check box,
+button,tombol,general,
+window,jendela,general,
+copy,salin,general,noun: salinan
+paste,tempel,general,
+default,bawaan,general,"goes after the noun: ""nilai bawaan"""
+read-only,hanya baca,general,
+damaged,rusak,a file or a shape,
+link,tautan,general,verb: tautkan; break a link: putuskan tautan
+download,unduh,general,
+API key,kunci API,AI settings,
+favorites,favorit,general,
+preset,prasetel,general,
+wall thickness,tebal dinding,general,
+gap,celah,general,
+clearance,kelonggaran,free space between parts,the space a tool needs is jarak aman
+overlap,tumpang tindih,general,
+blind hole,lubang buntu,general,not through
+pull direction,arah tarik,"draft, plastic",the way a part leaves its mold
+parting line,garis pisah,mold,where the two halves of the mold meet; not Belah (Split)
+mold,cetakan,general,
+target body,bodi target,general,the body that is changed
+tool body,bodi alat,general,the body that changes the target; not pahat (cutting tool)
+splitting tool,alat pembelah,split,"a plane, face or body that splits"
+guide rail,rel pemandu,"sweep, loft",
+stationary face,muka diam,sheet metal,stays where it is while the rest unfolds
+fastener,pengencang,general,"bolts, screws, nuts"
+helix,heliks,general,
+flat,datar,a face,not planar (joint type)
+curved,lengkung,a face,curvature is kelengkungan
+load case,kasus beban,simulation,
+mesh refinement,penghalusan mesh,simulation,
+coarse / fine,kasar / halus,"mesh, detail",
+fixed (support),jepit,simulation,"""tumpuan jepit"", beside tumpuan sendi (pinned); not Fiksasi (sketch)"
+outcome,alternatif,generative design,one worked-out shape; hasil is results
+playhead,penanda waktu,animation,not penanda linimasa (history marker)
+clearance height,ketinggian aman,machining,
+lead-in / lead-out,gerak masuk / gerak keluar,machining,
+pass,pass,machining,one trip of the tool; the whole path is lintasan pahat
+tapping,pengetapan,machining,the tool: tap
+coolant,cairan pendingin,machining,COOLING of electronics is pendinginan
+wire,wire,schematic,"trade word like net and pad; kabel is a cable, jalur a PCB trace"
+supply,catu daya,electronics,
+board outline,garis luar papan,electronics,
+data sheet,lembar data,electronics,
+part number,nomor part,general,
+handle,gagang,what you drag in the 3D view,also in VR and FORM; a grip as a product is pegangan
+turn handle,gagang putar,the round handle that turns something,"also rotation handle, round handle"
+board maker,produsen papan,electronics: the company that makes the board,"maker, manufacturer = produsen; assembler = perakit"
+manufacturer,produsen,general,
+supplier,pemasok,general,
+workbench,workbench,FreeCAD's word,with a space or hyphen before an ending: workbench-nya
+milestone,tonggak,a marked version,Mark as Milestone = Tandai sebagai Tonggak
+Mark as Milestone,Tandai sebagai Tonggak,versions,
+Promote,Promosikan,an old version becomes the newest,
+Get Latest,Ambil Versi Terbaru,a linked design,
+out of date,kedaluwarsa,"results, toolpaths, links","not usang, not kadaluarsa"
+layer,lapisan,"board, 3D print, drawing, composite",
+stack,susunan,noun: layers on top of each other,the option Stack for dimensions is Tumpuk
+scan,hasil pindaian,noun: the scanned mesh,verb pindai; not hasil pindai
+rack,rack,straight gear,
+round face,muka bundar,cylinder's side,also tepi bundar (round edge); a round hole or shaft is bulat
+circular edge,tepi melingkar,general,
+origin plane,bidang titik asal,"XY, XZ, YZ",not bidang asal; sumbu titik asal = origin axis
+origin axis,sumbu titik asal,"X, Y, Z",
+corner (to pick),titik sudut,a point of a body you click,"the word vertex is verteks; sudut alone is a corner of a sheet or rectangle, or one that is rounded"
+field (to type in),isian,a box in a dialog or title block,"not kolom; column = kolom, row = baris"
+column,kolom,of a table,
+row,baris,of a table or a list,
+web browser,peramban,"Chrome, Edge ...","browser alone, the tree on the left, is penjelajah"
+slider (control),penggeser,a control in a dialog,the joint is Luncur
+toolbar,bilah alat,general,
+clipboard,papan klip,general,
+see-through,tembus pandang,general,
+clay,tanah liat,FORM,
+cell,sel,"lattice, table, cooling grid",
+skin,kulit,lattice: the solid outside,
+rim,pinggiran,"of a shell, lip or opening",the edge of an opening to click is tepi bukaan
+real size,ukuran sebenarnya,general,also true size
+hook,kait,snap fit,
+trimming tool,alat pemangkas,"Trim, surfaces",
+colour scale,skala warna,simulation results,
+airflow line,garis aliran udara,electronics cooling,
+preload,prabeban,bolt,
+by default,secara bawaan,general,default value = nilai bawaan
+recovery copy,salinan pemulihan,after a crash,
+crash,crash,the program ended by itself,terjadi crash
+list (verb),mencantumkan,Lists the ...,or menampilkan daftar; never mendaftar
+enter (type),ketik,type a value,"always ketik, also for enter"
+restart,mulai ulang,general,
+Space (key),Spasi,key,"Ctrl, Shift, Alt, Enter, Esc, Tab, Backspace, Del stay as printed"
+arrow keys,tombol panah,keys,
+Flip Direction,Balik Arah,option,Flip = Balik
+Flip Side,Balik Sisi,option,
+Chain Selection,Pilihan Berantai,option,
+Chain Faces,Muka Berantai,option,
+Direction Type,Jenis Arah,option,
+View Direction,Arah Pandang,option,
+Orientation,Orientasi,option,
+Position,Posisi,option,
+Style,Gaya,option,
+Method,Metode,option,
+Mode,Mode,option,
+Size,Ukuran,option,
+Shape,Bentuk,option,
+Description,Deskripsi,option,
+Unit Type,Jenis Satuan,option,
+Expression,Ekspresi,option,
+Quantity,Jumlah,patterns,also Count
+Distance 1,Jarak 1,option,"Distance 2 = Jarak 2, Distance One = Jarak Satu"
+X Distance,Jarak X,option,"also Y, Z"
+X Angle,Sudut X,option,"also Y, Z"
+X Axis,Sumbu X,option,"also Y, Z"
+Spacing,Jarak Antar,"patterns, dimensions",the gap between copies
+Extent Type,Jenis Jangkauan,option,
+Total Angle,Sudut Total,option,
+Rotation Angle,Sudut Putar,option,
+Rotation,Rotasi,option,turn (verb) = putar
+Twist Angle,Sudut Puntir,option,
+Taper Angle Two,Sudut Tirus Dua,option,
+Start Point,Titik Awal,option,
+Center Point,Titik Pusat,option,
+Anchor Point,Titik Jangkar,simulation,
+To Next,Ke Berikutnya,extent,
+All,Semua,option,
+None,Tidak Ada,option,in a sentence tidak ada
+Full,Penuh,"revolve, circular pattern",a whole turn; a full screen is penuh too
+Partial,Sebagian,revolve,
+Automatic,Otomatis,option,Auto = Otomatis
+Manual,Manual,option,
+Custom,Kustom,option,not Khusus (Special)
+Standard,Standar,option,
+Uniform,Seragam,option,
+Non Uniform,Tidak Seragam,scale,
+Adaptive,Adaptif,option,
+Minimal,Minimal,option,
+Constant,Konstan,fillet,
+Variable,Variabel,fillet,
+Low,Rendah,quality,
+Medium,Sedang,quality,
+High,Tinggi,quality,
+Coarse,Kasar,quality,
+Fine,Halus,quality,
+Fast,Cepat,quality,
+Accurate,Akurat,quality,
+Quality,Kualitas,option,
+Advanced,Lanjutan,group in a dialog,
+General,Umum,tab,
+Options,Opsi,group in a dialog,
+Reference,Referensi,option,
+Straight,Lurus,"corner of a trace, slot",
+Rounded,Bulat,corner of a trace,
+Closed,Tertutup,state,
+Connected,Terhubung,continuity G0,
+Tangent (G1),Singgung (G1),continuity,
+Curvature (G2),Kelengkungan (G2),continuity,
+Continuity,Kontinuitas,option,
+Side 1,Sisi 1,option,Side One = Sisi Satu
+Both,Keduanya,option,
+Inside,Di Dalam,"option: shell, selection sets, coil, pipe, hem, flange",one word for all of these lists; how a shape is filled: Bagian dalam
+Outside,Di Luar,"option: shell, selection sets, coil, pipe, hem, flange",one word for all of these lists
+Create Copy,Buat Salinan,option,
+Keep Tools,Pertahankan Alat,combine,
+Remove Tools,Buang Alat,"combine, boundary fill",
+Break Link,Putuskan Tautan,linked design,
+Update Derive,Perbarui Derivasi,linked design,
+Activate,Aktifkan,button,
+Clear All,Kosongkan Semua,button,
+Move Up,Pindahkan ke Atas,button,Move Down = Pindahkan ke Bawah
+Browse...,Telusuri...,button: choose a file,
+Send,Kirim,button,
+Send to,Kirim ke,option,
+Format,Format,option,
+Play,Putar,button: motion,
+Pause,Jeda,button,
+Stop,Hentikan,button,
+Loop (play),Berulang,play mode,a loop of edges is loop
+Install,Instal,button,
+Reset,Reset,button,
+Add File,Tambah Berkas,button,
+New Folder,Folder Baru,button,
+Pin to Toolbar,Sematkan ke Bilah Alat,menu,Unpin = Lepas
+Run on Startup,Jalankan saat Mulai,scripts,
+Object Snap,Snap Objek,option,
+Hole Type,Jenis Lubang,hole,
+Hole Tap Type,Jenis Ulir Lubang,hole,
+Hole Diameter,Diameter Lubang,hole,
+Hole Depth,Kedalaman Lubang,hole,
+Tap Depth,Kedalaman Tap,hole,
+Tip Angle,Sudut Ujung,hole,
+Counterbore Diameter,Diameter Counterbore,hole,Depth = Kedalaman Counterbore
+Countersink Angle,Sudut Countersink,hole,Diameter = Diameter Countersink
+Fastener Type,Jenis Pengencang,hole,
+Multiple Holes,Beberapa Lubang,hole,
+From Sketch,Dari Sketsa,hole,
+Full Length,Panjang Penuh,thread,
+Thread Length,Panjang Ulir,thread,
+Thread Type,Jenis Ulir,thread,
+Thread Diameter,Diameter Ulir,thread,
+Designation,Penandaan,thread,
+Modeled,Dimodelkan,thread,
+Equal Distance,Jarak Sama,chamfer,
+Two Distances,Dua Jarak,chamfer,
+Distance and Angle,Jarak dan Sudut,chamfer,
+Chamfer Type,Jenis Chamfer,chamfer,
+Corner Type,Jenis Sudut,"fillet, chamfer",
+Full Round Fillet,Fillet Bulat Penuh,fillet,
+Chord Length,Panjang Tali Busur,fillet,
+Tangency Weight,Bobot Singgung,"fillet, loft",
+Takeoff Weight,Bobot Awal,loft,
+Takeoff Angle,Sudut Awal,loft,
+Sharp Offset,Offset Tajam,"thicken, offset",
+Rounded Offset,Offset Membulat,"thicken, offset",
+Deboss,Deboss,emboss into the face,
+Reveal Height,Tinggi Celah Tampak,plastic: lip,
+Inside Thickness,Ketebalan Dalam,shell,Outside Thickness = Ketebalan Luar
+Shell Type,Jenis Shell,shell,
+Thicken Type,Jenis Penebalan,thicken,
+Section Size,Ukuran Penampang,pipe,
+Section Thickness,Ketebalan Penampang,pipe,
+Hollow,Berongga,pipe,
+Revolutions,Jumlah Putaran,coil,
+Torus Diameter,Diameter Torus,torus,
+Inner Diameter,Diameter Dalam,"torus, ring",
+Pitch Diameter,Diameter Pitch,"gear, thread",
+Number of Teeth,Jumlah Gigi,gear,
+Pressure Angle,Sudut Tekan,gear,
+Backlash,Backlash,gear,
+Root Fillet Radius,Jari-jari Fillet Kaki,gear,
+Pattern Type,Jenis Pola,patterns,
+Features,Fitur,pattern type,
+Scale Factor,Faktor Skala,scale,
+Move Type,Jenis Pemindahan,move,
+Free Move,Pindah Bebas,move,
+Point to Point,Titik ke Titik,move,
+Translate,Geser,move without turning,
+Set Pivot,Atur Poros,"move, animation",Pivot = Poros
+Move to Ground,Pindahkan ke Lantai,"scene, mesh",
+Target,Target,"combine, replace face",
+Source Faces,Muka Sumber,replace face,
+Split Faces Only,Belah Muka Saja,silhouette split,
+Split Solid Body,Belah Bodi Solid,silhouette split,
+Extend Splitting Tool,Perpanjang Alat Pembelah,split,
+Extend Type,Jenis Perpanjangan,surface,
+Guide Type,Jenis Pemandu,sweep,
+Rails,Rel,loft,
+Profile Scaling,Penskalaan Profil,sweep,
+Mirror Plane,Bidang Cermin,mirror,
+Cell Shape,Bentuk Sel,lattice,
+Cell Size,Ukuran Sel,lattice,
+Solidity,Kepadatan,lattice,
+Blend Distance,Jarak Peralihan,lattice,
+Drain Holes,Lubang Pengurasan,lattice,
+Skin Thickness,Ketebalan Kulit,lattice,
+Minimum Radius,Jari-jari Minimum,analysis,
+Comb Scale,Skala Sisir,curvature comb,
+Repeats,Pengulangan,zebra,
+Lock Stripes,Kunci Garis,zebra,
+Reflection Strength,Kekuatan Pantulan,environment map,
+Canvas Opacity,Opasitas Kanvas,canvas,
+Calibrate,Kalibrasi,canvas,
+Insert Mode,Mode Sisipan,insert,
+Copy to Clipboard,Salin ke Papan Klip,menu,
+Assign to Selection,Tetapkan ke Pilihan,material,
+New Material,Material Baru,material,
+Parent,Induk,new component,
+Close Holes,Tutup Lubang,mesh repair,
+Stitch and Remove,Jahit dan Buang,mesh repair,
+Wrap,Bungkus,mesh repair,
+Rebuild,Bangun Ulang,mesh repair,
+Fill Type,Jenis Pengisian,mesh plane cut,
+Mesh Base Feature,Fitur Dasar Mesh,mesh,
+Refinement,Penghalusan,mesh,
+Face Count,Jumlah Muka,mesh,
+Proportion,Proporsi,mesh,
+Smoothness,Kehalusan,mesh,
+Faceted,Berfaset,convert mesh,
+Prismatic,Prismatik,convert mesh,
+Parametric,Parametrik,convert mesh,
+Brush Size,Ukuran Kuas,"form, mesh",
+Mirror Line,Garis Cermin,sketch,
+Text On Path,Teks pada Lintasan,sketch text,
+Typeface,Gaya Huruf,sketch text,Font = Font
+Included Curves,Kurva yang Disertakan,sketch,
+Fit Tolerance,Toleransi Kecocokan,spline,
+Linetype,Jenis Garis,sketch,
+SKETCH PALETTE,PALET SKETSA,panel,
+Aligned,Sejajar,"dimension, orientation",
+Representation,Representasi,drawing,
+Section Depth,Kedalaman Potongan,drawing,
+Hatch,Arsiran,drawing,
+Create Drawing,Buat Gambar Teknik,drawing,
+Template,Templat,drawing,
+Save as Template,Simpan sebagai Templat,drawing,
+Add Field,Tambah Isian,drawing: title block,
+Add Revision,Tambah Revisi,drawing,
+Roughness,Kekasaran,drawing,
+Program Name/Number,Nama/Nomor Program,machining,
+Output Folder,Folder Keluaran,machining,
+Optimal Load,Beban Optimal,machining,
+Stock to Leave,Sisa Bahan,machining,
+Maximum Stepover,Stepover Maksimum,machining,
+Multiple Depths,Kedalaman Bertahap,machining,
+Cusp Height,Tinggi Cusp,machining,
+Overthickness,Ketebalan Ekstra,machining,
+Angular Step,Langkah Sudut,machining,
+Inner Limit,Batas Dalam,machining,
+Heights tab,Tab Ketinggian,machining dialog,"also Tab Pahat, Tab Geometri, Tab Pass"
+Passes tab,Tab Pass,machining dialog,
+Tool tab,Tab Pahat,machining dialog,
+Cutter,Pemotong,machining,
+Cutting Data,Data Pemotongan,machining,
+New Tool,Pahat Baru,tool library,
+Holder,Pemegang,machining: holds the cutter,
+Select Same Diameter,Pilih Diameter Sama,drilling,
+Brake Form,Bentuk Press Brake,sheet metal,
+Die Form,Bentuk Die,sheet metal,
+Forming Type,Jenis Pembentukan,sheet metal,
+Miter/Rip/Seam Gap,Celah Miter/Robekan/Kampuh,sheet metal,
+Symmetric Gap,Celah Simetris,sheet metal,
+Stationary Side,Sisi Diam,sheet metal,
+Stationary Entity,Entitas Diam,sheet metal,
+Bend Position,Posisi Tekukan,sheet metal,
+Bend Line,Garis Tekukan,sheet metal,
+Relief Shape,Bentuk Relief,sheet metal,Relief Width/Depth = Lebar/Kedalaman Relief
+Template Rule,Aturan Templat,sheet metal,
+Along Edge,Sepanjang Tepi,rip,
+Between Points,Antara Titik,rip,
+In This Design,Dalam Desain Ini,"list of rules, looks",
+Beam Length,Panjang Lengan,snap fit,Beam Width = Lebar Lengan
+Thickness at Root,Tebal di Pangkal,snap fit,
+Catch Depth,Kedalaman Kait,snap fit,
+Lip Height,Tinggi Bibir,plastic,Lip Width = Lebar Bibir
+Nominal Radius,Jari-jari Nominal,plastic rule,
+Picture Size,Ukuran Gambar,render,
+Background,Latar Belakang,render,
+Reflections,Pantulan,render,
+Focal Length,Panjang Fokus,render,
+Brightness,Kecerahan,render,
+Save Picture,Simpan Gambar,render,
+Video Resolution,Resolusi Video,animation,
+Frame Rate,Laju Frame,animation,
+Video Scope,Cakupan Video,animation,
+Storyboard Type,Jenis Storyboard,animation,
+Edit Action,Edit Tindakan,animation,
+Auto Explode,Urai Otomatis,animation,
+Fixed,Jepit,simulation: constraint,a fixed thing elsewhere is tetap
+Prescribed Displacement,Perpindahan Ditentukan,simulation,
+Magnitude,Besar,load,
+Heat Source,Sumber Panas,simulation,
+Applied Temperature,Suhu Diterapkan,simulation,
+Convection,Konveksi,simulation,
+Radiation,Radiasi,simulation,
+Internal Heat,Panas Internal,simulation,
+Remote Force,Gaya Jarak Jauh,simulation,
+Contact Type,Jenis Kontak,simulation,
+Bonded,Terikat,contact,
+Separation,Pemisahan,contact,
+Sliding,Bergeser,contact,
+Rough,Kasar,contact,
+Offset Bonded,Terikat dengan Offset,contact,
+Adaptive Mesh Refinement,Penghalusan Mesh Adaptif,simulation,
+Average Element Size,Ukuran Elemen Rata-rata,simulation,
+Study Material,Material Studi,simulation,Model Material = Material Model
+Thermal Stress,Tegangan Termal,study,
+Nonlinear Static Stress,Tegangan Statis Nonlinear,study,
+Structural Buckling,Buckling Struktural,study,
+Electronics Cooling,Pendinginan Elektronika,study,
+Air Temperature,Suhu Udara,cooling,Air Speed = Kecepatan Udara
+Multiplier Curve,Kurva Pengali,event simulation,
+Injection Time,Waktu Injeksi,injection molding,
+Ultimate Tensile Strength,Kekuatan Tarik Ultimat,material,
+Clone Study,Gandakan Studi,simulation,
+In Study,Dalam Studi,simulation,
+Inspector,Inspektor,panel,
+Net Class,Kelas Net,electronics,
+New Class,Kelas Baru,electronics,
+Approve,Setujui,"ERC, DRC",Disapprove = Batalkan Persetujuan
+Make Footprint,Buat Footprint,electronics,
+Add Power Flag,Tambah Penanda Daya,electronics,
+Location,Lokasi,option,
+Fan,Kipas,simulation: cooling,Vent = Ventilasi
+Next,Berikutnya,button,
+DESIGN,DESAIN,workspace,in a sentence: ruang kerja Desain
+GENERATIVE DESIGN,DESAIN GENERATIF,workspace,
+SIMULATION,SIMULASI,workspace,
+MANUFACTURE,MANUFAKTUR,workspace,
+DRAWING,GAMBAR TEKNIK,workspace,
+ELECTRONICS,ELEKTRONIKA,workspace,
+SCHEMATIC,SKEMATIK,tab,
+FORM,BENTUK BEBAS,tab,
+SKETCH,SKETSA,tab,
+SURFACE,PERMUKAAN,tab,
+FLAT PATTERN,BENTANGAN,tab,
+SHEET METAL,PELAT LOGAM,tab,
+PLASTIC,PLASTIK,tab,
+Set Screw,Sekrup Tanam,fastener,Cup/Flat/Cone Point = Ujung Cekung/Datar/Kerucut
+Shoulder Screw,Sekrup Bahu,fastener,
+Lock Nut,Mur Pengunci,fastener,Hex Nut = Mur Segi Enam
+Lock Washer,Ring Pegas,fastener,Split Lock Washer
+Retaining Ring,Ring Penahan,fastener,External/Internal = Luar/Dalam
+Dowel Pin,Pin Penepat,fastener,
+Ball Bearing,Bantalan Bola,hardware,bearing = bantalan
+O-Ring,O-Ring,hardware,
+Magnet,Magnet,hardware,
+Steel,Baja,material,Stainless Steel = Baja Tahan Karat
+Aluminium,Aluminium,material,also for Aluminum; anodized = anodisasi
+Brass,Kuningan,material,"Bronze = Perunggu, Copper = Tembaga"
+Cast Iron,Besi Cor,material,
+Wood,Kayu,material,"Oak, Mahogany, Pine, Walnut = Ek, Mahoni, Pinus, Walnut"
+Carbon Fibre,Serat Karbon,material,Fibreglass = Serat Kaca
+Glass,Kaca,material,"Rubber = Karet, Concrete = Beton"
+Resistor,Resistor,electronics,"Capacitor = Kapasitor, Inductor = Induktor, Diode = Dioda, Transistor = Transistor"
+Connector,Konektor,electronics,"Crystal = Kristal, Switch = Sakelar"
+Amplifier,Penguat,electronics,"Regulator = Regulator, Driver = Driver, Timer = Pewaktu"
+Body Height,Tinggi Bodi,package of a chip,Body Length/Width/Diameter = Panjang/Lebar/Diameter Bodi
+Lead Pitch,Jarak Antarkaki,package of a chip,Pin Pitch = Jarak Antarpin
+Lead Width,Lebar Kaki,package of a chip,
+Number of Pins,Jumlah Pin,package of a chip,
+Layers,Lapisan,electronics,copper layer = lapisan tembaga
+Keep-out,Area Larangan,electronics,
+Friction,Gesekan,"joint, contact",
+Damping,Redaman,"joint, simulation",
+Velocity,Kecepatan,simulation,Acceleration = Percepatan
+Frequency,Frekuensi,simulation,
+Torque,Torsi,simulation,
+Status,Status,table,"Running = Berjalan, Stopped = Dihentikan, Cancelled = Dibatalkan, Solved = Selesai Dihitung"
+Duplicate,Gandakan,button,"Clone too (Clone Load Case = Gandakan Kasus Beban); Duplikat in the FORM and joint commands; Copy = Salin"
+Ungroup,Pisahkan Grup,button,"Group = Kelompokkan (verb), Grup (noun)"
+Unlock,Buka Kunci,button,Lock = Kunci
+Refresh,Segarkan,button,not Perbarui (Update)
+Dismiss,Tutup,button,
+Done,Selesai,button,
+Try Again,Coba Lagi,button,
+Reset to Default,Reset ke Bawaan,button,
+Add to Favorites,Tambahkan ke Favorit,button,Remove from Favorites = Buang dari Favorit
+{n} selected,{n} dipilih,counter,{n} faces = {n} muka
+{names} and {n} more,{names} dan {n} lainnya,list,
+Could not ...: {error},Tidak dapat ...: {error},message,not Gagal; see the set phrases
+{name} is not known.,{name} tidak dikenal.,message,
+CONSTRAINTS,BATASAN,ribbon group in a sketch,context: sketch
+CONSTRAINTS,TUMPUAN,ribbon group in SIMULATION,context: simulation; also constraint in every simulation message
+SETUP,SETUP,ribbon group in MANUFACTURE,context: a machining setup
+SETUP,PERSIAPAN,"tab in SIMULATION, ribbon groups in PLASTIC and RENDER","context: preparing, not machining"
+DISPLAY,VISUALISASI,ribbon group in SIMULATION,context: ribbon group
+Display,Tampilkan,verb: show something,"context: verb, as in Display Component Colors"
+Draft,Draft,taper of a moulded part,context: the MODIFY command and draft angles
+Draft,Cepat,"quality level: quick and rough, beside Fine",context: quality of a render or of the detail
+Support,Penyangga,material printed under an overhang,context: 3D printing; tumpuan is simulation
+Fit,Suaian,"hole and shaft, such as H7/g6",context: tolerances; Paskan is the view command
+Start,Mulai,button: begin something,context: button; the place where a feature starts is awal
+Tool,Pahat,what cuts the material,context: machining; a tool of the program is alat
+Lead,Kaki,metal leg of an electronic part,context: electronics; kaki komponen in a sentence
+Current,Arus,electric,"context: electronics; ""the current sheet"" is lembar saat ini"
+Ground,Ground,"0 V net, GND",context: electronics; Jangkarkan fixes a component
+Open,Terbuka,not closed: an open profile,context: state; the File command is Buka
+Clear,Kosongkan,empty a selection or a box,context: buttons; Clear Symmetry is Hapus Simetri
+Exploded View,Pandangan Terurai,DRAWING command,context: a view on a drawing; on the screen or in a storyboard it is tampilan terurai
+Reverse,Terbalik,tick box: the other way round,context: tick box; the command that turns a storyboard or face round is Balik
+Current,Saat Ini,"list of storyboards, sheets: the active one",context: the one in use; electric current is Arus
+Pin,Sendi,SIMULATION constraint,context: simulation
+Pin to,Sematkan ke,"menu: Toolbar, Shortcuts, panel",context: verb; Unpin is Lepas
+Pitch,Jarak Antarpin,"pads, pins, leads","context: electronics; a thread's pitch is kisar, a gear's Pitch"
+Clearance,Longgar,hole for a screw,context: hole type; free space between things is kelonggaran
+Density,Kerapatan,"mesh, comb, lattice",context: how close things are; a material's density is massa jenis
+Center,Pusatkan,"button in the canvas, decal or text dialog",context: verb; the noun is Pusat
+Scan,Pindai,verb,context: verb; the noun is hasil pindaian
+Type,Jenis,label of a list: which kind,"context: noun, also File Type; the verb is ketik"
+Corner,Titik Sudut,a point you can pick,"context: point of a body; corner of a sheet, trace or rectangle is sudut"
+Stack,Tumpuk,DRAWING: dimensions one above the other,context: verb; the noun is susunan
+Spreadsheet,Lembar Sebar,button; also in sentences: lembar sebar,
+scratch zone,zona awal,start of the animation timeline,
+Flat Lines,Flat Lines,display: faces with their edges,stays English
+bend centre line,garis sumbu tekukan,sheet metal,
+bend extent line,garis jangkauan tekukan,sheet metal,
+groove,Kampuh,weld,context: welding symbol; a groove in a part is alur
+break,pemutusan,noun: the gap in a broken view,context: drawing; the command is Putuskan
+broken view,pandangan putus,drawing,
+frame,frame,Partdown,"context: coordinate frame in a Partdown file; a picture frame is bingkai, a control frame kerangka"
+movement,gerakan,simulation results,
+settled,stabil,results of a calculation,Converged = Konvergen
+close to the limit,dekat dengan batas,"generative design, results",not mendekati batas
+clamp force,gaya cekam,injection molding,
+Rounded,Membulat,"Shell Type, Offset Type",context: shell and surface offset; a corner of a trace is Bulat
+solid skin,kulit solid,lattice,not pejal
+open rim,pinggiran terbuka,form,tepi terbuka = open edge
+Paste New,Tempel Baru,menu,
+Edit Joint,Edit Sambungan,menu,
+Unpin,Lepas Sematan,menu of a component or a design,context: a component or a design in a list; from a toolbar it is Lepas
+Pin,Sematkan,"a component, a design in a list","context: hold in place, keep at the top; a part's pin is Pin"
+Along Vector,Sepanjang Vektor,projection type,
+Closest Point,Titik Terdekat,projection type,
+Block,Blokir,sketch constraint,a block of material is balok or blok
+Compute Option,Opsi Hitung,pattern,
+Identical,Identik,pattern: compute option,
+crest,puncak,thread,
+root,dasar,thread,context: thread; the root of a gear tooth is kaki
+flank,sisi,"thread, gear tooth",
+cutter compensation,kompensasi pahat,machining,
+reference image,gambar acuan,canvas,reference geometry = geometri acuan; the field Reference = Referensi
+keep-out area,area larangan,circuit board,
+coil,kumparan,electric,"context: wire winding of a relay, a motor; the command Coil is Koil"
+sketch area,area sketsa,closed area of a sketch,not daerah
+home position,posisi awal,"view, components",the tab Home is Beranda
+Diametral Pitch,Diametral Pitch,gear,stays English
+Next Move,Gerakan Berikutnya,machining simulation,
+Lightest part that is strong enough,Part paling ringan yang cukup kuat,shape optimization,generative design: Part ringan yang cukup kuat
+fit,suaian,"between a hole and a shaft, between parts",context: how tight two parts sit
+Slice,Sayatan,"section view, sketch palette",context: what a plane cuts through; the electronics command on traces is Sayat

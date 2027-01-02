@@ -67,7 +67,7 @@ def busy(text, slow_key=None):
             if STATE["busy"] == 0 and (slow_key is None or STATE["slow"].due(slow_key)):
                 shown = layer.working(text)
         except Exception as exc:
-            _once("the working note", exc)
+            _once("the working note", exc)  # no-tr
     STATE["busy"] += 1
     try:
         yield shown
@@ -80,7 +80,7 @@ def busy(text, slow_key=None):
                 if shown:
                     layer.done_working()
             except Exception as exc:
-                _once("the working note", exc)
+                _once("the working note", exc)  # no-tr
 
 
 # -- drawing ------------------------------------------------------------------------------------------
@@ -271,7 +271,7 @@ class Layer:
         try:
             self._box(ctx)
         except Exception as exc:
-            _once("the selection box", exc)
+            _once("the selection box", exc)  # no-tr
             self.box.show(False)
 
     def _pointer(self, ctx):
@@ -349,7 +349,7 @@ class Layer:
             try:
                 fn(text, shown)
             except Exception as exc:
-                _once("a test's working-note hook", exc)
+                _once("a test's working-note hook", exc)  # no-tr
         return shown
 
     def done_working(self):

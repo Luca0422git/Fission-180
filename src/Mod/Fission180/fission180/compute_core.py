@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Compute All's summary without FreeCAD or Qt (unit tested); compute_ui.py runs it."""
 
+from .i18n import tfmt, tjoin, trn
+
 
 def counts(found):
     """(errors, warnings) of [(name, label, "error" | "warning", reason)]."""
@@ -13,15 +15,21 @@ def summary_words(count, seconds, found):
     """ "Compute All: 12 steps in 0.3 s, all computed." or "...: 1 could not be computed, 2
     with warnings." (the words of the timeline's red and yellow steps)."""
     errors, warnings = counts(found)
-    head = "Compute All: %d step%s in %.1f s" % (count, "" if count == 1 else "s", seconds)
+    seconds = "%.1f" % seconds
     if not errors and not warnings:
-        return head + ", all computed."
+        return trn(
+            "Compute All: {n} step in {seconds} s, all computed.",
+            "Compute All: {n} steps in {seconds} s, all computed.",
+            count,
+            seconds=seconds,
+        )
+    head = trn("Compute All: {n} step in {seconds} s", "Compute All: {n} steps in {seconds} s", count, seconds=seconds)
     parts = []
     if errors:
-        parts.append("%d could not be computed" % errors)
+        parts.append(trn("{n} could not be computed", "{n} could not be computed", errors))
     if warnings:
-        parts.append("%d with %s" % (warnings, "a warning" if warnings == 1 else "warnings"))
-    return head + ": " + ", ".join(parts) + "."
+        parts.append(trn("{n} with a warning", "{n} with warnings", warnings))
+    return tfmt("{done}: {problems}.", done=head, problems=tjoin(", ", parts))
 
 
 def ordered(found):

@@ -13,11 +13,12 @@ import numpy as np
 from . import form_cage as fc
 from . import form_modify_shape as shape
 from . import form_tools as ft
+from .i18n import tr
 
-WORLD, VIEW = WAYS = ("World Space", "View Space")
+WORLD, VIEW = WAYS = (tr("World Space"), tr("View Space"))
 ROWS = [
-    ft.check("object_snap", "Object Snap", tip="The new points go onto the nearest body in sight"),
-    ft.number("snap_offset", "Offset", 0.0, tip="How far out of the body they stay: a little keeps the form in sight",
+    ft.check("object_snap", tr("Object Snap"), tip=tr("The new points go onto the nearest body in sight")),
+    ft.number("snap_offset", tr("Offset"), 0.0, tip=tr("How far out of the body they stay: a little keeps the form in sight"),
               shown=lambda v: v["object_snap"]),
 ]  # fmt: skip
 
@@ -86,7 +87,7 @@ def snap(cage, points, targets, kind="surface", offset=0.0, way=None):
     """(the cage with these points on the targets, how many went). kind: "surface": the surface is there
     at the points, "control": the points of the cage themselves. The other sides of a symmetry follow."""
     if not targets:
-        raise fc.FormError("There is no other body in sight to snap to.")
+        raise fc.FormError(tr("There is no other body in sight to snap to."))
     points = [p for p in points if p not in cage.frozen]
     now = shape._kind(cage, kind)[points]
     going = {p: spot for p, spot in zip(points, goals(now, targets, offset, way)) if spot is not None}

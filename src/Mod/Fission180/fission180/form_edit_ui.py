@@ -17,27 +17,32 @@ from . import commands, form_edit as core, form_pick, form_snap, hole_common, lo
 from . import form_cage as fc
 from .compat import QtCore, QtWidgets
 from .number_box import WholeBox
+from .i18n import tfmt, tjoin, tr, trn
 
 V = App.Vector
-MODES = ("All", "Translation", "Rotation", "Scale")
-FILTERS = {"All": ("points", "edges", "faces"), "Vertex": ("points",), "Edge": ("edges",),
-           "Face": ("faces",), "Body": ("bodies",)}  # fmt: skip
-WORDS = {"points": ("vertex", "vertices"), "edges": ("edge", "edges"), "faces": ("face", "faces"),
-         "bodies": ("body", "bodies")}  # fmt: skip
-SPREADS = (("Grow", "grow", "Shift+Up"), ("Shrink", "shrink", "Shift+Down"), ("Loop", "loop", "Alt+P"),
-           ("Loop Grow", "loop_grow", "Alt+O"), ("Ring", "ring", "Alt+L"), ("Select Next", "next", "Alt+Right"),
-           ("Select Previous", "previous", "Alt+Left"), ("Invert Selection", "invert", "Alt+N"))  # fmt: skip
+MODES = (tr("All"), tr("Translation"), tr("Rotation"), tr("Scale", about="noun: making larger or smaller"))
+FILTERS = {tr("All"): ("points", "edges", "faces"), tr("Vertex"): ("points",), tr("Edge"): ("edges",),
+           tr("Face"): ("faces",), tr("Body"): ("bodies",)}  # fmt: skip
+WORDS = {
+    "points": lambda n: trn("{n} vertex", "{n} vertices", n),
+    "edges": lambda n: trn("{n} edge", "{n} edges", n),
+    "faces": lambda n: trn("{n} face", "{n} faces", n),
+    "bodies": lambda n: trn("{n} body", "{n} bodies", n),
+}  # fmt: skip
+SPREADS = ((tr("Grow"), "grow", "Shift+Up"), (tr("Shrink"), "shrink", "Shift+Down"), (tr("Loop"), "loop", "Alt+P"),
+           (tr("Loop Grow"), "loop_grow", "Alt+O"), (tr("Ring"), "ring", "Alt+L"), (tr("Select Next"), "next", "Alt+Right"),
+           (tr("Select Previous"), "previous", "Alt+Left"), (tr("Invert Selection"), "invert", "Alt+N"))  # fmt: skip
 _KEPT = {"mode": "All", "space": core.WORLD, "filter": "All"}  # as the person left them
 
 
 class EditFormPanel(taskui.Panel):
-    title = "Edit Form"
+    title = tr("Edit Form")
     icon = "form_edit_form"
 
     def __init__(self, session):
         self.session = session
         commands.hush()  # (an older hint would hang over the dialog)
-        super().__init__(session.doc, "Edit Form")
+        super().__init__(session.doc, tr("Edit Form"))
         self.held = {k: list(v) for k, v in session.picks.items()}
         self.triad, self.mover, self.frame = None, None, None
         self.values, self.drag = dict(core.NONE), None
@@ -53,48 +58,52 @@ class EditFormPanel(taskui.Panel):
 
     # -- the dialog ----------------------------------------------------------------------------------
     def _build(self):
-        self.field = hole_common.SelectionField(self, "picks", "Select")
+        self.field = hole_common.SelectionField(self, "picks", tr("Select"))
         self.field.button.setObjectName("Fission180EditForm_picks")
-        self.layout.addRow("Faces, Edges, Points", self.field.widget)
+        self.layout.addRow(tr("Faces, Edges, Points"), self.field.widget)
         self.field.set_active(True)
-        self.mode = self._combo("mode", "Transform Mode", MODES, _KEPT["mode"], self._mode_changed)
-        self.space = self._combo("space", "Coordinate Space", core.SPACES, _KEPT["space"], self._space_changed)
-        self.filter = self._combo("filter", "Selection Filter", FILTERS, _KEPT["filter"], self._filter_changed)
-        options = QtWidgets.QGroupBox("Selection Options")
+        self.mode = self._combo("mode", tr("Transform Mode"), MODES, _KEPT["mode"], self._mode_changed)
+        self.space = self._combo("space", tr("Coordinate Space"), core.SPACES, _KEPT["space"], self._space_changed)
+        self.filter = self._combo("filter", tr("Selection Filter"), FILTERS, _KEPT["filter"], self._filter_changed)
+        options = QtWidgets.QGroupBox(tr("Selection Options"))
         grid = QtWidgets.QGridLayout(options)
         for n, (text, name, key) in enumerate(SPREADS):
             button = QtWidgets.QPushButton(text)
             button.setObjectName("Fission180EditForm_" + name)
-            button.setToolTip("%s (%s)" % (text, key))
+            button.setToolTip(tfmt("{name} ({key})", name=text, key=key))
             button.clicked.connect(lambda _=False, w=name: self._safely(self.session.spread, w))
             grid.addWidget(button, n // 2, n % 2)
         self.layout.addRow(options)
-        self.soft = self._check("soft", "Soft Modification", self._soft_changed)
-        self.extent = self._combo("extent", "Extent Type", core.EXTENTS, core.EXTENTS[0], self._soft_changed)
+        self.soft = self._check("soft", tr("Soft Modification"), self._soft_changed)
+        self.extent = self._combo("extent", tr("Extent Type"), core.EXTENTS, core.EXTENTS[0], self._soft_changed)
         self.reach = taskui.DistanceField(self._first_reach(), "mm", lambda _v: self._safely(self._soft_changed))
         self.reach.widget.setObjectName("Fission180EditForm_reach")
-        self.layout.addRow("Distance", self.reach.widget)
+        self.layout.addRow(tr("Distance"), self.reach.widget)
         self.count = WholeBox()
         self.count.setObjectName("Fission180EditForm_count")
         self.count.setRange(0, 1000)
         self.count.setValue(2)
         self.count.valueChanged.connect(lambda *_: self._safely(self._soft_changed))
-        self.layout.addRow("Face Count", self.count)
-        self.transition = self._combo("transition", "Transition", core.TRANSITIONS, "Smooth", self._soft_changed)
-        self.snap = self._check("snap", "Object Snap", self._show_rows)
-        self.snap.setToolTip("After each move the picked points go onto the other bodies in sight")
-        self.snap_way = self._combo("snap_way", "Snap Direction", form_snap.WAYS, form_snap.WORLD, self._show_rows)
+        self.layout.addRow(tr("Face Count"), self.count)
+        self.transition = self._combo("transition", tr("Transition", about="how the effect of a move fades out over the faces around"), core.TRANSITIONS, "Smooth", self._soft_changed)
+        self.snap = self._check("snap", tr("Object Snap"), self._show_rows)
+        self.snap.setToolTip(tr("After each move the picked points go onto the other bodies in sight"))
+        self.snap_way = self._combo("snap_way", tr("Snap Direction"), form_snap.WAYS, form_snap.WORLD, self._show_rows)
         self.snap_off = taskui.DistanceField(0.0, "mm", lambda _v: None)
         self.snap_off.widget.setObjectName("Fission180EditForm_snap_off")
-        self.layout.addRow("Offset", self.snap_off.widget)
+        self.layout.addRow(tr("Offset"), self.snap_off.widget)
         self.targets = None  # (the bodies in sight, read when the first move snaps)
-        self.numbers = self._check("numbers", "Numerical Inputs", self._show_rows)
+        self.numbers = self._check("numbers", tr("Numerical Inputs"), self._show_rows)
         self.boxes = {}
-        for kind, what, unit in (("move", "Distance", "mm"), ("turn", "Angle", "deg"), ("scale", "Scale", "")):
+        for kind, what, label, unit in (
+            ("move", "distance", lambda a: tr("{axis} Distance", axis=a), "mm"),
+            ("turn", "angle", lambda a: tr("{axis} Angle", axis=a), "deg"),
+            ("scale", "scale", lambda a: tr("{axis} Scale", axis=a), ""),
+        ):
             for i, axis in enumerate("XYZ"):
                 box = taskui.DistanceField(core.NONE[kind, i], unit, lambda _v: self._safely(self._typed))
-                box.widget.setObjectName("Fission180EditForm_%s_%s" % (axis.lower(), what.lower()))
-                self.layout.addRow("%s %s" % (axis, what), box.widget)
+                box.widget.setObjectName("Fission180EditForm_%s_%s" % (axis.lower(), what))
+                self.layout.addRow(label(axis), box.widget)
                 self.boxes[kind, i] = box
         self._show_rows()
 
@@ -120,7 +129,7 @@ class EditFormPanel(taskui.Panel):
         try:
             act(*args)
         except fc.FormError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
         except Exception as exc:
             warn("Edit Form: %s" % exc)
 
@@ -176,9 +185,8 @@ class EditFormPanel(taskui.Panel):
         self.start = session.visit.cage
         self._prepare()
         self._write()
-        parts = ["%d %s" % (len(some), WORDS[kind][len(some) != 1])
-                 for kind, some in self.held.items() if some and kind in WORDS]  # fmt: skip
-        self.field.set_text(", ".join(parts))
+        parts = [WORDS[kind](len(some)) for kind, some in self.held.items() if some and kind in WORDS]
+        self.field.set_text(tjoin(", ", parts))
         session.base.pick(self.held)
         self._place_triad()
         session.redraw()
@@ -249,7 +257,7 @@ class EditFormPanel(taskui.Panel):
             box.take(box.parse(text.strip().lstrip("=")))
             return True
         except ValueError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
 
     def _dragged(self, kind, index, value):
@@ -271,7 +279,7 @@ class EditFormPanel(taskui.Panel):
             self._apply()
             self._write()
         except fc.FormError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
         except Exception as exc:
             warn("Edit Form, drag: %s" % exc)
 
@@ -283,7 +291,7 @@ class EditFormPanel(taskui.Panel):
             try:
                 cage, after = core.pull_out(self.mover.cage(self.values), self.held, keep)
             except fc.FormError as exc:
-                self.message.setText("⚠ %s" % exc)
+                self.message.setText("⚠ %s" % str(exc))
             else:
                 from .form_ui import nothing
 
@@ -327,9 +335,9 @@ class EditFormPanel(taskui.Panel):
         if self.snap.isChecked() and any(self.values[k] != core.NONE[k] for k in self.values):
             try:
                 cage, snapped = self._snapped(cage)
-                said = "" if snapped else "Nothing to snap to in this direction: the points stay."
+                said = "" if snapped else tr("Nothing to snap to in this direction: the points stay.")
             except fc.FormError as exc:
-                said = "⚠ %s" % exc
+                said = "⚠ %s" % str(exc)
         self._remember(self.before)
         self.before = None
         self._take(cage)
@@ -479,7 +487,7 @@ def start(session):
     if session is None or not commands.finish_open_dialog():
         return None
     if not session.cage.faces:
-        commands.tell("The form is empty: make a body first (CREATE > Box, Cylinder...).")
+        commands.tell(tr("The form is empty: make a body first (CREATE > Box, Cylinder...)."))
         return None
     panel = EditFormPanel(session)
     Gui.Control.showDialog(panel)

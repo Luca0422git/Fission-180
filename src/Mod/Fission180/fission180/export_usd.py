@@ -28,6 +28,7 @@ import struct
 import zlib
 
 from . import os_files
+from .i18n import tr
 
 ALIGN = 64
 MM_TO_M = 0.001
@@ -90,6 +91,7 @@ def pictures_in(parts):
     return found
 
 
+# no-tr: begin (what stands in the file)
 def _picture_look(path, look, file):
     """The material of a picture: its colours, and clear where it is clear."""
     return [
@@ -130,12 +132,14 @@ def _picture_look(path, look, file):
     ]
 
 
+# no-tr: end
 def usda_text(parts, name="Design"):
     """The USD layer (text) of the parts. Raises UsdError when there is nothing to write."""
     parts = [p for p in parts if p.get("points") and p.get("triangles")]
     pictures = pictures_in(parts)
     if not parts:
-        raise UsdError("There is nothing to export: no body has a surface yet.")
+        raise UsdError(tr("There is nothing to export: no body has a surface yet."))
+    # no-tr: begin (what stands in the file)
     root = prim_name(name, fallback="Design")
     used = {"Looks"}
     looks = {}  # colour key -> material name
@@ -153,6 +157,7 @@ def usda_text(parts, name="Design"):
         ")",
         "{",
     ]
+    # no-tr: end
     for part in parts:
         key = part.get("picture") or _color_key(part)
         if key not in looks:
@@ -161,10 +166,11 @@ def usda_text(parts, name="Design"):
         count = len(points)
         for tri in part["triangles"]:
             if len(tri) != 3 or min(tri) < 0 or max(tri) >= count:
-                raise UsdError("%s: a triangle names a point that is not there." % part["name"])
+                raise UsdError(tr("{body}: a triangle names a point that is not there.", body=part["name"]))
         lo = [min(p[i] for p in points) for i in range(3)]
         hi = [max(p[i] for p in points) for i in range(3)]
         prim = prim_name(part.get("name"), used)
+        # no-tr: begin
         lines += [
             '    def Mesh "%s" (' % prim,
             '        prepend apiSchemas = ["MaterialBindingAPI"]',
@@ -220,6 +226,7 @@ def usda_text(parts, name="Design"):
             "",
         ]
     lines += ["    }", "}", ""]
+    # no-tr: end
     return "\n".join(lines)
 
 
@@ -227,7 +234,7 @@ def pack_usdz(files):
     """The bytes of a USDZ archive holding `files` ([(name, bytes)], the USD layer first):
     stored without compression, each file's data starting at a multiple of 64 bytes."""
     if not files:
-        raise UsdError("A USDZ file needs its USD layer.")
+        raise UsdError(tr("A USDZ file needs its USD layer."))
     out = bytearray()
     central = []
     for name, data in files:
@@ -349,10 +356,10 @@ def read_usdz(path):
         data = handle.read()
     entries = _entries(data)
     if not entries:
-        raise UsdError("%s is not a USDZ file (no zip archive)." % os.path.basename(path))
+        raise UsdError(tr("{file} is not a USDZ file (no zip archive).", file=os.path.basename(path)))
     first = entries[0]
     if not first[0].lower().endswith((".usda", ".usdc", ".usd")):
-        raise UsdError("The first file of a USDZ must be its USD layer, not %s." % first[0])
+        raise UsdError(tr("The first file of a USDZ must be its USD layer, not {file}.", file=first[0]))
     text = data[first[2] : first[2] + first[3]].decode("utf-8", "replace")
     result = {
         "files": [e[0] for e in entries],

@@ -16,126 +16,127 @@ import FreeCAD as App
 
 from . import parameters_core as core, parameters_text
 from . import params_recompute, primitive_sizes, saved_formulas, transactions, typed_number
+from .i18n import Text, known_text, language, shown, tfmt, tjoin, tr
 
 GROUP = "Parameters"
 DERIVED_GROUP = "Derived"  # parameters a Derive brought in (derive.py): read-only, linked
 
 # Feature type -> [(property, label)] shown as model parameters.
 FEATURE_PROPS = {
-    "PartDesign::Pad": [("Length", "Distance"), ("Length2", "Distance 2"), ("TaperAngle", "Taper")],
+    "PartDesign::Pad": [("Length", tr("Distance")), ("Length2", tr("Distance 2")), ("TaperAngle", tr("Taper"))],
     "PartDesign::Pocket": [
-        ("Length", "Distance"),
-        ("Length2", "Distance 2"),
-        ("TaperAngle", "Taper"),
+        ("Length", tr("Distance")),
+        ("Length2", tr("Distance 2")),
+        ("TaperAngle", tr("Taper")),
     ],
-    "PartDesign::Revolution": [("Angle", "Angle")],
-    "PartDesign::Groove": [("Angle", "Angle")],
-    "PartDesign::Fillet": [("Radius", "Radius")],
-    "PartDesign::Chamfer": [("Size", "Distance"), ("Size2", "Distance 2"), ("Angle", "Angle")],
-    "PartDesign::Thickness": [("Value", "Thickness")],
+    "PartDesign::Revolution": [("Angle", tr("Angle"))],
+    "PartDesign::Groove": [("Angle", tr("Angle"))],
+    "PartDesign::Fillet": [("Radius", tr("Radius"))],
+    "PartDesign::Chamfer": [("Size", tr("Distance")), ("Size2", tr("Distance 2")), ("Angle", tr("Angle"))],
+    "PartDesign::Thickness": [("Value", tr("Thickness"))],
     "PartDesign::Hole": [
-        ("Diameter", "Diameter"),
-        ("Depth", "Depth"),
-        ("HoleCutDiameter", "Counterbore Diameter"),
-        ("HoleCutDepth", "Counterbore Depth"),
-        ("HoleCutCountersinkAngle", "Countersink Angle"),
-        ("DrillPointAngle", "Tip Angle"),
+        ("Diameter", tr("Diameter")),
+        ("Depth", tr("Depth")),
+        ("HoleCutDiameter", tr("Counterbore Diameter")),
+        ("HoleCutDepth", tr("Counterbore Depth")),
+        ("HoleCutCountersinkAngle", tr("Countersink Angle")),
+        ("DrillPointAngle", tr("Tip Angle")),
     ],
-    "PartDesign::LinearPattern": [("Occurrences", "Quantity"), ("Offset", "Spacing")],
-    "PartDesign::PolarPattern": [("Occurrences", "Quantity"), ("Angle", "Angle")],
-    "PartDesign::Draft": [("Angle", "Angle")],
+    "PartDesign::LinearPattern": [("Occurrences", tr("Quantity")), ("Offset", tr("Spacing"))],
+    "PartDesign::PolarPattern": [("Occurrences", tr("Quantity")), ("Angle", tr("Angle"))],
+    "PartDesign::Draft": [("Angle", tr("Angle"))],
 }
 # Fission 180's own features (their Fission180Type) -> [(property, label)], shown the same way.
 FISSION180_PROPS = {
-    "PressPull": [("Distance", "Distance")],
-    "OffsetFace": [("Distance", "Distance")],
-    "Shell": [("InsideThickness", "Inside Thickness"), ("OutsideThickness", "Outside Thickness")],
+    "PressPull": [("Distance", tr("Distance"))],
+    "OffsetFace": [("Distance", tr("Distance"))],
+    "Shell": [("InsideThickness", tr("Inside Thickness")), ("OutsideThickness", tr("Outside Thickness"))],
     "Scale": [
-        ("Factor", "Scale Factor"),
-        ("FactorX", "X Scale"),
-        ("FactorY", "Y Scale"),
-        ("FactorZ", "Z Scale"),
+        ("Factor", tr("Scale Factor")),
+        ("FactorX", tr("X Scale")),
+        ("FactorY", tr("Y Scale")),
+        ("FactorZ", tr("Z Scale")),
     ],
-    "SketchText": [("TextHeight", "Text Height"), ("CharacterSpacing", "Character Spacing")],
+    "SketchText": [("TextHeight", tr("Text Height")), ("CharacterSpacing", tr("Character Spacing"))],
     "Emboss": [
-        ("Depth", "Depth"),
-        ("HorizontalDistance", "Horizontal Distance"),
-        ("VerticalDistance", "Vertical Distance"),
-        ("RotationAngle", "Rotation Angle"),
+        ("Depth", tr("Depth")),
+        ("HorizontalDistance", tr("Horizontal Distance")),
+        ("VerticalDistance", tr("Vertical Distance")),
+        ("RotationAngle", tr("Rotation Angle")),
     ],
 }
 # Fission 180's own Fillet / Chamfer step (fillet_sets.py): one size per selection set (row)
-FISSION180_PROPS["FilletSets"] = [("Size%d" % i, "Set %d Size" % i) for i in range(1, 13)]
+FISSION180_PROPS["FilletSets"] = [("Size%d" % i, tr("Set {number} Size", number=i)) for i in range(1, 13)]
 for _i in range(1, 13):  # a Variable set's own sizes
     FISSION180_PROPS["FilletSets"] += [
-        ("StartRadius%d" % _i, "Set %d Start Radius" % _i),
-        ("EndRadius%d" % _i, "Set %d End Radius" % _i),
+        ("StartRadius%d" % _i, tr("Set {number} Start Radius", number=_i)),
+        ("EndRadius%d" % _i, tr("Set {number} End Radius", number=_i)),
     ]
     for _k in range(1, 13):
         FISSION180_PROPS["FilletSets"] += [
-            ("PointRadius%d_%d" % (_i, _k), "Set %d Point %d Radius" % (_i, _k)),
-            ("PointPosition%d_%d" % (_i, _k), "Set %d Point %d Position" % (_i, _k)),
+            ("PointRadius%d_%d" % (_i, _k), tr("Set {number} Point {point} Radius", number=_i, point=_k)),
+            ("PointPosition%d_%d" % (_i, _k), tr("Set {number} Point {point} Position", number=_i, point=_k)),
         ]
 FISSION180_PROPS["ChamferSets"] = [
     item
     for i in range(1, 13)
     for item in (
-        ("Size%d" % i, "Set %d Distance" % i),
-        ("SizeB%d" % i, "Set %d Distance 2" % i),
-        ("Angle%d" % i, "Set %d Angle" % i),
+        ("Size%d" % i, tr("Set {number} Distance", number=i)),
+        ("SizeB%d" % i, tr("Set {number} Distance 2", number=i)),
+        ("Angle%d" % i, tr("Set {number} Angle", number=i)),
     )
 ]
 FISSION180_PROPS["Thread"] = [
-    ("Length", "Length"),
-    ("Offset", "Offset"),
-    ("FaceOffset", "Face Offset"),  # (its faces moved: Offset Face on the thread, its clearance)
+    ("Length", tr("Length")),
+    ("Offset", tr("Offset")),
+    ("FaceOffset", tr("Face Offset")),  # (its faces moved: Offset Face on the thread, its clearance)
 ]
 # Move/Copy (move.py): the values its move type uses, by the dialog's names (the properties
 # are there only for the values its type uses)
 FISSION180_PROPS["MoveCopy"] = [
-    ("FormulaDx", "X Distance"),
-    ("FormulaDy", "Y Distance"),
-    ("FormulaDz", "Z Distance"),
-    ("FormulaDistance", "Distance"),
-    ("FormulaRx", "X Angle"),
-    ("FormulaRy", "Y Angle"),
-    ("FormulaRz", "Z Angle"),
-    ("FormulaAngle", "Angle"),
-    ("FormulaPx", "X Position"),
-    ("FormulaPy", "Y Position"),
-    ("FormulaPz", "Z Position"),
+    ("FormulaDx", tr("X Distance")),
+    ("FormulaDy", tr("Y Distance")),
+    ("FormulaDz", tr("Z Distance")),
+    ("FormulaDistance", tr("Distance")),
+    ("FormulaRx", tr("X Angle")),
+    ("FormulaRy", tr("Y Angle")),
+    ("FormulaRz", tr("Z Angle")),
+    ("FormulaAngle", tr("Angle")),
+    ("FormulaPx", tr("X Position")),
+    ("FormulaPy", tr("Y Position")),
+    ("FormulaPz", tr("Z Position")),
 ]
 # Volumetric Lattice (lattice.py): the numbers its rows show now (lattice.uses)
 FISSION180_PROPS["Lattice"] = [
-    ("CellSize", "Cell Size"),
-    ("CellSizeX", "Cell Size X"),
-    ("CellSizeY", "Cell Size Y"),
-    ("CellSizeZ", "Cell Size Z"),
-    ("Solidity", "Solidity"),
-    ("Thickness", "Thickness"),
-    ("EndSolidity", "Solidity at the End"),
-    ("EndThickness", "Thickness at the End"),
-    ("GradeLength", "Change Within"),
-    ("Skin", "Skin Thickness"),
-    ("Blend", "Blend Distance"),
-    ("DrainDiameter", "Hole Diameter"),
-    ("MoveX", "Move X"),
-    ("MoveY", "Move Y"),
-    ("MoveZ", "Move Z"),
-    ("TurnX", "Turn about X"),
-    ("TurnY", "Turn about Y"),
-    ("TurnZ", "Turn about Z"),
+    ("CellSize", tr("Cell Size")),
+    ("CellSizeX", tr("Cell Size X")),
+    ("CellSizeY", tr("Cell Size Y")),
+    ("CellSizeZ", tr("Cell Size Z")),
+    ("Solidity", tr("Solidity")),
+    ("Thickness", tr("Thickness")),
+    ("EndSolidity", tr("Solidity at the End")),
+    ("EndThickness", tr("Thickness at the End")),
+    ("GradeLength", tr("Change Within")),
+    ("Skin", tr("Skin Thickness")),
+    ("Blend", tr("Blend Distance")),
+    ("DrainDiameter", tr("Hole Diameter")),
+    ("MoveX", tr("Move X")),
+    ("MoveY", tr("Move Y")),
+    ("MoveZ", tr("Move Z")),
+    ("TurnX", tr("Turn about X")),
+    ("TurnY", tr("Turn about Y")),
+    ("TurnZ", tr("Turn about Z")),
 ]
 DIMENSION_TYPES = {"Distance", "DistanceX", "DistanceY", "Radius", "Diameter", "Angle"}
 # A coil's sizes as its dialog shows them (coil.py keeps each in more than one property and
 # works some out from the others: they are read and written through coil.read / coil.update)
 COIL_FIELDS = (
-    ("diameter", "Diameter", "length"),
-    ("revolutions", "Revolutions", "number"),
-    ("height", "Height", "length"),
-    ("pitch", "Pitch", "length"),
-    ("angle", "Angle", "angle"),
-    ("section_size", "Section Size", "length"),
+    ("diameter", tr("Diameter"), "length"),
+    ("revolutions", tr("Revolutions"), "number"),
+    ("height", tr("Height"), "length"),
+    ("pitch", tr("Pitch"), "length"),
+    ("angle", tr("Angle"), "angle"),
+    ("section_size", tr("Section Size"), "length"),
 )
 COIL_PATH = "coil:"
 
@@ -315,7 +316,7 @@ def _reaching(change):
 def set_comment(doc, name, text):
     """Change a user parameter's comment (part of the undo step it is done in)."""
     if name not in own_names(doc):
-        raise core.ParameterError("There is no parameter named '%s'." % name)
+        raise core.ParameterError(tr("There is no parameter named '{name}'.", name=name))
     obj = container(doc)
     comments = dict(getattr(obj, COMMENTS_PROP)) if COMMENTS_PROP in obj.PropertiesList else {}
     comments[name] = text or ""
@@ -552,7 +553,7 @@ def add_user(doc, name, unit="mm", text="1", comment="", favorite=True, taken=No
     core.check_name(name, existing=set(user_names(doc)))
     _not_a_model_name(doc, name, taken)
     if not str("" if text is None else text).strip():
-        raise core.ParameterError("Type a value or a formula for '%s'." % name)
+        raise core.ParameterError(tr("Type a value or a formula for '{name}'.", name=name))
     texts = unit == parameters_text.UNIT
     kind = parameters_text.PROPERTY if texts else core.property_type(unit)
     obj = container(doc, create=True)
@@ -576,7 +577,7 @@ def _not_a_model_name(doc, name, entries=None):
     """Raise ParameterError when a model parameter has the name `name` (d7, or the name one
     was given): a formula could not tell them apart. A name like d7 is looked for only."""
     if name in parameters_text.names(doc):
-        raise core.ParameterError("A parameter named '%s' already exists." % name)
+        raise core.ParameterError(tr("A parameter named '{name}' already exists.", name=name))
     try:
         if not name or name in user_names(doc):
             return
@@ -586,8 +587,8 @@ def _not_a_model_name(doc, name, entries=None):
     for entry in entries:
         if entry["name"] == name:
             raise core.ParameterError(
-                "'%s' is the name of a model parameter (%s); pick another name."
-                % (name, entry["where"][0])
+                tr("'{name}' is the name of a model parameter ({step}); pick another name.",
+                   name=name, step=entry["where"][0])
             )
 
 
@@ -621,7 +622,7 @@ def _forget(doc, name, new=None):
 def remove_user(doc, name):
     if name in derived_names(doc):
         raise core.ParameterError(
-            "'%s' comes from another design (Derive): untick it in the Derive to remove it." % name
+            tr("'{name}' comes from another design (Derive): untick it in the Derive to remove it.", name=name)
         )
     users = _users_of(doc, name)
     try:
@@ -632,7 +633,7 @@ def remove_user(doc, name):
         App.Console.PrintWarning("[Fission 180] parameters: configurations: %s\n" % exc)
     if users:
         raise core.ParameterError(
-            "'%s' is used by: %s. Change those first." % (name, ", ".join(users))
+            tr("'{name}' is used by: {users}. Change those first.", name=name, users=tjoin(", ", users))
         )
     _forget(doc, name)
     from . import configurations
@@ -647,10 +648,10 @@ def rename_user(doc, name, new):
         return
     if name in derived_names(doc):
         raise core.ParameterError(
-            "'%s' comes from another design (Derive): rename it there." % name
+            tr("'{name}' comes from another design (Derive): rename it there.", name=name)
         )
     if name not in own_names(doc):
-        raise core.ParameterError("There is no parameter named '%s'." % name)
+        raise core.ParameterError(tr("There is no parameter named '{name}'.", name=name))
     core.check_name(new, existing=set(user_names(doc)))
     _not_a_model_name(doc, new)
     obj = container(doc)
@@ -708,10 +709,10 @@ def set_unit(doc, name, unit):
     Another kind (a length made an angle or a number): its number stays ("10 mm" becomes
     "10 deg"), and a formula must still give the new kind."""
     if name not in own_names(doc):
-        raise core.ParameterError("There is no parameter named '%s'." % name)
+        raise core.ParameterError(tr("There is no parameter named '{name}'.", name=name))
     if unit not in core.PARAMETER_UNITS and unit != parameters_text.UNIT:
         raise core.ParameterError(
-            "Unit must be one of: mm, cm, m, in, ft, deg, rad, No Units, Text."
+            tr("Unit must be one of: mm, cm, m, in, ft, deg, rad, No Units, Text.")
         )
     if parameters_text.UNIT in (unit, unit_of_parameter(doc, name)):
         _to_or_from_text(doc, name, unit)
@@ -730,11 +731,15 @@ def set_unit(doc, name, unit):
     if users:
         # (2026-12-18) A length used by an Extrude made an angle: the dialog took it, the
         # Extrude broke without a word (red in the timeline, its depth left as it was)
-        raise core.ParameterError(
-            "'%s' is used by: %s. It cannot become %s while they use it as %s: change "
-            "those first."
-            % (name, ", ".join(users), core.KIND_WORDS[new_kind], core.KIND_WORDS[old_kind])
-        )
+        told, old_words = tr("'{name}' is used by: {users}.", name=name, users=tjoin(", ", users)), core.KIND_WORDS[old_kind]
+        if new_kind == "length":
+            why = tr("It cannot become a length while they use it as {kind}: change those first.", kind=old_words)
+        elif new_kind == "angle":
+            why = tr("It cannot become an angle while they use it as {kind}: change those first.", kind=old_words)
+        else:
+            why = tr("It cannot become a number without a unit while they use it as {kind}: change those first.",
+                     kind=old_words)
+        raise core.ParameterError(told + " " + why)
     row = [r for r in user_rows(doc) if r["name"] == name][0]
     order = own_names(doc)
     favorite = row["favorite"]
@@ -753,7 +758,11 @@ def set_unit(doc, name, unit):
         units[name] = old_unit
         _remember(doc, UNITS_PROP, "App::PropertyMap", units)
         set_user(doc, name, row["expression"] or value_text(row["value"], old_unit))
-        raise core.ParameterError("%s cannot be %s: %s" % (name, core.KIND_WORDS[new_kind], exc))
+        said = {"name": name, "error": str(exc)}
+        raise core.ParameterError(
+            tr("{name} cannot be a length: {error}", **said) if new_kind == "length" else
+            tr("{name} cannot be an angle: {error}", **said) if new_kind == "angle" else
+            tr("{name} cannot be a number without a unit: {error}", **said))
     finally:
         _remember(doc, ORDER_PROP, "App::PropertyStringList", order)
         set_favorite(doc, name, favorite)
@@ -767,8 +776,8 @@ def _to_or_from_text(doc, name, unit):
     users = _users_of(doc, name)
     if users:
         raise core.ParameterError(
-            "'%s' is used by: %s. It cannot change between a text and a number while they use it: "
-            "change those first." % (name, ", ".join(users))
+            tr("'{name}' is used by: {users}. It cannot change between a text and a number while they use it: "
+               "change those first.", name=name, users=tjoin(", ", users))
         )
     row = [r for r in user_rows(doc) if r["name"] == name][0]
     text = row["display"] if parameters_text.UNIT in (old, unit) else row["shown"]
@@ -776,7 +785,7 @@ def _to_or_from_text(doc, name, unit):
         try:
             read(doc, text, core.PARAMETER_UNITS[unit], unit=unit or None, skip=name)
         except core.ParameterError as exc:
-            raise core.ParameterError("%s cannot be a number: %s" % (name, exc))
+            raise core.ParameterError(tr("{name} cannot be a number: {error}", name=name, error=str(exc)))
     order = own_names(doc)
     _forget(doc, name)
     add_user(doc, name, unit, text, row["comment"], row["favorite"])
@@ -823,7 +832,7 @@ def _users_of(doc, name):
     for obj in doc.Objects:
         for path, expr in obj.ExpressionEngine:
             if obj is holder and path != prop and (bare.search(expr) or whole.search(expr)):
-                found.append("the parameter %s" % core.display_name(path))
+                found.append(tr("the parameter {name}", name=core.display_name(path)))
                 continue
             if obj is not holder and needle in expr and whole.search(expr):
                 # a construction's formula lives on its hidden helper ("Plane1 frame"): the
@@ -897,12 +906,12 @@ def set_user(doc, name, text):
     """A number ('25', '25 mm') or an expression ('width / 2')."""
     if name in derived_names(doc):
         raise core.ParameterError(
-            "'%s' comes from another design (Derive): change it there and update the Derive." % name
+            tr("'{name}' comes from another design (Derive): change it there and update the Derive.", name=name)
         )
     obj = container(doc)
     prop = core.prop_name(name)
     if obj is None or prop not in obj.PropertiesList:
-        raise core.ParameterError("There is no parameter named '%s'." % name)
+        raise core.ParameterError(tr("There is no parameter named '{name}'.", name=name))
     if parameters_text.is_text(doc, name):
         parameters_text.put(doc, name, text)
         return
@@ -911,11 +920,12 @@ def set_user(doc, name, text):
         _set(obj, prop, text, user_names(doc), unit=unit_of_parameter(doc, name))
     except core.ParameterError as exc:
         way = _way_round(doc, name, text) if str(exc).endswith(ROUND) else ""
-        raise core.ParameterError("'%s' cannot be worked out from itself: %s." % (name, way)) if way else exc
+        raise core.ParameterError(
+            tr("'{name}' cannot be worked out from itself: {way}.", name=name, way=way)) if way else exc
     _refuse_endless(doc, obj, name, prop, before)
 
 
-ROUND = "cannot be worked out from itself, not even through another value."
+ROUND = "cannot be worked out from itself, not even through another value."  # no-tr (_bind says it)
 
 
 def _way_round(doc, name, text):
@@ -927,7 +937,7 @@ def _way_round(doc, name, text):
     while ways:
         way = ways.pop(0)
         if way[-1] == name:
-            return ", ".join("%s uses %s" % pair for pair in zip(way, way[1:]))
+            return tjoin(", ", [tr("{name} uses {other}", name=a, other=b) for a, b in zip(way, way[1:])])
         if way[-1] not in seen:
             seen.add(way[-1])
             ways += [way + [n] for n in uses if n in uses.get(way[-1], ())]
@@ -961,8 +971,8 @@ def _refuse_endless(doc, obj, name, prop, before):
     except Exception:
         pass
     raise core.ParameterError(
-        "With that value %s would have no finite value (a division by 0?): %s keeps its "
-        "value." % (", ".join(bad), name)
+        tr("With that value {names} would have no finite value (a division by 0?): {name} keeps its "
+           "value.", names=", ".join(bad), name=name)
     )
 
 
@@ -1056,7 +1066,8 @@ def _bind(obj, path, expr):
 
             name = sketch_dimension_names.name_of(obj, int(path[len("Constraints[") : -1]))
         raise core.ParameterError(
-            "%s %s" % (name or "This value", ROUND)
+            tr("{name} cannot be worked out from itself, not even through another value.", name=name) if name
+            else tr("This value cannot be worked out from itself, not even through another value.")
         )
 
 
@@ -1348,8 +1359,8 @@ def check_new(doc, name):
     """Raise ParameterError unless `Name = value` typed in a value box can make `name`."""
     if name in user_names(doc) or name in parameters_text.names(doc):
         raise core.ParameterError(
-            "A parameter named '%s' already exists: type %s to use it, or change its "
-            "value in MODIFY > Change Parameters." % (name, name)
+            tr("A parameter named '{name}' already exists: type {name} to use it, or change its "
+               "value in MODIFY > Change Parameters.", name=name)
         )
     core.check_name(name)
 
@@ -1371,7 +1382,7 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
     if name is not None:
         if not create:
             raise core.ParameterError(
-                "'%s' cannot be made here: add it in MODIFY > Change Parameters." % name
+                tr("'{name}' cannot be made here: add it in MODIFY > Change Parameters.", name=name)
             )
         check_new(doc, name)
         first = read(doc, rest, expect, unit=unit)
@@ -1402,7 +1413,7 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
     except core.ParameterError as mine:
         # (only when that is what is wrong: "w +" typed for w ends too early)
         if skip is not None and skip in every and getattr(mine, "name", None) == skip:
-            raise core.ParameterError("'%s' cannot be worked out from itself." % skip)
+            raise core.ParameterError(tr("'{name}' cannot be worked out from itself.", name=skip))
         # something FreeCAD's formulas can do that Fission 180's reader does not know. (Not a
         # bare word: FreeCAD would take it for a property of whatever object works the formula
         # out: "Visibility" was 1 mm, "Label" a raw error, 2026-12-21 hunt.)
@@ -1418,13 +1429,13 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         except Exception:
             if isinstance(mine, core.UnknownName) and mine.name in parameters_text.names(doc):
                 raise core.ParameterError(
-                    "'%s' is a text, and a size needs a number. A text goes in a sketch's Text "
-                    "or in another text." % mine.name
+                    tr("'{name}' is a text, and a size needs a number. A text goes in a sketch's Text "
+                       "or in another text.", name=mine.name)
                 )
             if isinstance(mine, core.UnknownName) and not every:
                 raise core.ParameterError(
-                    "%s This design has no user parameters yet (MODIFY > Change Parameters, "
-                    "or type %s = a value)." % (mine, mine.name)
+                    str(mine) + " " + tr("This design has no user parameters yet (MODIFY > Change Parameters, "
+                                         "or type {name} = a value).", name=mine.name)
                 )
             raise mine
         out = core.Read()
@@ -1446,7 +1457,7 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         dotted = _dotted_dimension(doc, typed)
         if dotted:
             raise core.ParameterError(dotted)
-        raise core.ParameterError("'%s' is not a value here: %s" % (typed, _reason(exc)))
+        raise core.ParameterError(tr("'{typed}' is not a value here: {error}", typed=typed, error=_reason(exc)))
     found = _kind_of_value(value)
     if expect is not None and found != expect:
         if found == "number" and out.kind is None and expect in ("length", "angle"):
@@ -1459,24 +1470,16 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
             try:
                 value = compute(doc, out.freecad)
             except Exception:  # (a text, a list, a shape: "None", "str(5)")
-                raise core.ParameterError("'%s' is not a number." % typed)
+                raise core.ParameterError(tr("'{typed}' is not a number.", typed=typed))
             found = expect  # (it is one now: 1e300 was no length, and passed a length's limit)
         else:
-            raise core.ParameterError(
-                "'%s' is %s, not %s. Type %s, for example %s."
-                % (
-                    typed,
-                    core.KIND_WORDS.get(found, "a value in %s" % found),
-                    core.KIND_WORDS[expect],
-                    core.KIND_WORDS[expect],
-                    core.KIND_EXAMPLES[expect],
-                )
-            )
+            raise core.ParameterError(core.other_kind(
+                typed, core.KIND_WORDS.get(found) or tr("a value in {unit}", unit=found), expect))
     out.kind = found if found in ("length", "angle", "number") else out.kind
     try:
         out.value = float(getattr(value, "Value", value))
     except Exception:
-        raise core.ParameterError("'%s' is not a number." % typed)
+        raise core.ParameterError(tr("'{typed}' is not a number.", typed=typed))
     core.refuse_endless(typed, out.value, out.kind)
     return out
 
@@ -1583,7 +1586,7 @@ def read_typed(doc, text, expect=None, check=None):
         if check is not None:
             check(got)
         return got
-    doc.openTransaction("Add Parameter")
+    doc.openTransaction("Add Parameter")  # no-tr
     try:
         got = read(doc, text, expect, create=True)
         if check is not None:
@@ -1657,10 +1660,10 @@ def _dotted_dimension(doc, text):
             for name in names:
                 if name in held:
                     return (
-                        "'%s' is a dimension of %s, and a formula cannot use a name with a dot "
-                        "in it. Make a parameter for that size (MODIFY > Change Parameters), give "
-                        "'%s' the parameter as its value, and use the parameter here."
-                        % (name, sketch.Label, name)
+                        tr("'{name}' is a dimension of {sketch}, and a formula cannot use a name with a dot "
+                           "in it. Make a parameter for that size (MODIFY > Change Parameters), give "
+                           "'{name}' the parameter as its value, and use the parameter here.",
+                           name=name, sketch=sketch.Label)
                     )
     except Exception:
         pass
@@ -1672,21 +1675,21 @@ def _reason(exc):
     text = str(exc).strip().splitlines()[0] if str(exc).strip() else exc.__class__.__name__
     low = text.lower()
     if "unit mismatch" in low or "same unit" in low or "not matching unit" in low:
-        return "its values do not have the same kind of unit (a length with an angle or a number)."
+        return tr("its values do not have the same kind of unit (a length with an angle or a number).")
     if "failed to parse" in low or "syntax error" in low:
-        return "it is not a formula Fission 180 can read."
+        return tr("it is not a formula Fission 180 can read.")
     missing = re.search(r"property '([^']*)' not found in '([^']*)'", text, re.I)
     if missing:
-        return "there is no parameter, dimension or step called '%s'." % missing.group(2)
+        return tr("there is no parameter, dimension or step called '{name}'.", name=missing.group(2))
     if "divisible by root" in low:
         return (
-            "a root needs a number or an area in it, not a length (sqrt(A * B), or "
-            "sqrt(A / 1 mm) * 1 mm)."
+            tr("a root needs a number or an area in it, not a length (sqrt(A * B), or "
+            "sqrt(A / 1 mm) * 1 mm).")
         )
     if "out of bound" in low:
-        return "there is no constraint with that number (get_sketch lists them)."
+        return tr("there is no constraint with that number (get_sketch lists them).")
     if "division by zero" in low or "divide by zero" in low or "modulo" in low:
-        return "it divides by zero."
+        return tr("it divides by zero.")
     return text
 
 
@@ -1907,9 +1910,9 @@ def _dimension_refs(doc, sketch, indices):
                 if labels is None:
                     labels = _step_names(doc)
                 if obj is holder:
-                    who = "the parameter %s" % core.display_name(path.lstrip("."))
+                    who = tr("the parameter {name}", name=core.display_name(path.lstrip(".")))
                 elif obj is sketch:
-                    who = "another dimension of %s" % (labels.get(sketch.Name) or sketch.Label)
+                    who = tr("another dimension of {sketch}", sketch=labels.get(sketch.Name) or sketch.Label)
                 else:
                     who = labels.get(_construction_of(obj).Name) or _construction_of(obj).Label
                 out.append((index, obj, path, who))
@@ -1930,8 +1933,10 @@ def dimension_users(doc, sketch, indices):
 
 def _used_sentence(parts):
     """[(name, [who])] -> "d6 is used by: Extrude 1, the parameter A. Change those first." """
-    return "%s. Change those first." % "; ".join(
-        "%s is used by: %s" % (name, ", ".join(who)) for name, who in parts
+    return tfmt(
+        "{uses}. {advice}",
+        uses=tjoin("; ", [tr("{name} is used by: {users}", name=name, users=tjoin(", ", who)) for name, who in parts]),
+        advice=tr("Change those first."),
     )
 
 
@@ -2118,7 +2123,7 @@ def _model_parameters(doc, entries):
                     expr = expressions.get(".Constraints.%s" % constraint.Name, "")
                 row = _row(obj, path, label, quantity, expr)
                 row["name"] = label
-                row["parameter"] = DIMENSION_WORDS.get(constraint.Type, "Dimension")
+                row["parameter"] = DIMENSION_WORDS.get(constraint.Type) or tr("Dimension")
                 # (_leftward's answer, without the list of all dimensions made again for each)
                 row["leftward"] = constraint.Type in SIGNED + ("Angle",) and quantity.Value < 0
                 found.append(row)
@@ -2152,12 +2157,12 @@ def _model_parameters(doc, entries):
 
 # What a sketch dimension is, in Change Parameters' Parameter column (**Guess**: Fusion's words)
 DIMENSION_WORDS = {
-    "Distance": "Linear Dimension",
-    "DistanceX": "Horizontal Dimension",
-    "DistanceY": "Vertical Dimension",
-    "Radius": "Radial Dimension",
-    "Diameter": "Diameter Dimension",
-    "Angle": "Angular Dimension",
+    "Distance": tr("Linear Dimension"),
+    "DistanceX": tr("Horizontal Dimension"),
+    "DistanceY": tr("Vertical Dimension"),
+    "Radius": tr("Radial Dimension"),
+    "Diameter": tr("Diameter Dimension"),
+    "Angle": tr("Angular Dimension"),
 }
 
 
@@ -2304,7 +2309,7 @@ _NUMBER_TYPES = (
     "App::PropertyFloat",
     "App::PropertyFloatConstraint",
 )
-_QUIET_GROUPS = {"Base", "Fission180", "Attachment", "Part Design", "Refine"}
+_QUIET_GROUPS = {"Base", "Fission180", "Attachment", "Part Design", "Refine"}  # no-tr
 
 
 def _words(prop):
@@ -2315,6 +2320,12 @@ def _words(prop):
     if moved:
         return "%s %s" % (moved.group(2).upper(), {"D": "Distance", "R": "Angle"}[moved.group(1)])
     return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", prop)
+
+
+def _label(prop):
+    """_words, with the translation of them that there is (looked for only when it is shown: this runs for every step)."""
+    said = _words(prop)
+    return said if language() == "en" else Text(said, lambda: shown(known_text(said)))
 
 
 def _joint_props(joint):
@@ -2329,10 +2340,10 @@ def _joint_props(joint):
     return [
         (prop, label)
         for (kind, key), label in (
-            (("angle", "min"), "Minimum Angle"),
-            (("angle", "max"), "Maximum Angle"),
-            (("slide", "min"), "Minimum Distance"),
-            (("slide", "max"), "Maximum Distance"),
+            (("angle", "min"), tr("Minimum Angle")),
+            (("angle", "max"), tr("Maximum Angle")),
+            (("slide", "min"), tr("Minimum Distance")),
+            (("slide", "max"), tr("Maximum Distance")),
         )
         for prop in (joints.LIMIT_PROPS[(kind, key)],)
         if kind in joints.motions_of(joint) and on[kind][key] is not None
@@ -2380,7 +2391,7 @@ def _props_of(obj):
                 continue
         except Exception:
             continue
-        out.append((prop, _words(prop)))
+        out.append((prop, _label(prop)))
     return out
 
 
@@ -2434,13 +2445,13 @@ def _construction_rows(datum, raw=False):
             return []
         expr = dict(datum.ExpressionEngine).get(OFFSET_PATH, "")
         value = App.Units.Quantity("%r mm" % float(datum.AttachmentOffset.Base.z))
-        return [_row(datum, OFFSET_PATH, "Distance", value, expr, raw)]
+        return [_row(datum, OFFSET_PATH, tr("Distance"), value, expr, raw)]
     if which == "angle":
-        prop, label = "Angle", "Angle"
+        prop, label = "Angle", tr("Angle")
     elif which == "path" and getattr(helper, "DistanceType", "") != "physical":
-        prop, label = "Fraction", "Distance (0 to 1)"
+        prop, label = "Fraction", tr("Distance (0 to 1)")
     else:
-        prop, label = "Distance", "Distance"
+        prop, label = "Distance", tr("Distance")
     expr = dict(helper.ExpressionEngine).get(prop, "")
     return [_row(helper, prop, label, getattr(helper, prop), expr, raw)]
 
@@ -2453,9 +2464,9 @@ def _pipe_rows(feature, raw=False):
     out = []
     for helper in pipe.size_holders(feature):
         for prop, label in (
-            ("SectionSize", "Section Size"),
-            ("Thickness", "Section Thickness"),
-            ("Distance", "Distance (0 to 1)"),
+            ("SectionSize", tr("Section Size")),
+            ("Thickness", tr("Section Thickness")),
+            ("Distance", tr("Distance (0 to 1)")),
         ):
             if prop not in helper.PropertiesList:
                 continue
@@ -2737,12 +2748,11 @@ def _set_whole(obj, path, text, value):
         if getattr(obj, path) == whole:
             return
         setattr(obj, path, before)
-        reason = "is out of range: type a whole number this step can take, for example %s." % (
-            before
-        )
-    else:
-        reason = "is not a whole number: type one, for example %d." % whole
-    raise core.ParameterError("'%s' %s" % (text, reason))
+        raise core.ParameterError(tr(
+            "'{typed}' is out of range: type a whole number this step can take, for example {example}.",
+            typed=text, example=before))
+    raise core.ParameterError(
+        tr("'{typed}' is not a whole number: type one, for example {example}.", typed=text, example=whole))
 
 
 # -- Change Parameters checked on a trial ------------------------------------------------------
@@ -2849,9 +2859,10 @@ def _problems(obj, signs=None, typed=None, empty=None):
             try:
                 obj.evalExpression(expr)
             except Exception:
-                reason = "the formula %s of %s cannot be computed (a name in it is unknown)" % (
-                    core.from_freecad(expr),
-                    prop.lstrip("."),
+                reason = tr(
+                    "the formula {formula} of {name} cannot be computed (a name in it is unknown)",
+                    formula=core.from_freecad(expr),
+                    name=prop.lstrip("."),
                 )
                 out.append((("formula", prop), reason))
         return out
@@ -2882,13 +2893,15 @@ def _problems(obj, signs=None, typed=None, empty=None):
         conflicting = [i - 1 for i in obj.ConflictingConstraints]
         if conflicting:
             text, _count = sketch_explain.words(obj, conflicting)
-            reason = "its constraints would conflict%s" % ((": " + text) if text else "")
+            reason = (tr("its constraints would conflict: {constraints}", constraints=text) if text
+                      else tr("its constraints would conflict"))
             out.append((("conflict",), reason))
         if obj.MalformedConstraints:
-            out.append((("malformed",), "its constraints would break"))
+            out.append((("malformed",), tr("its constraints would break")))
         for i, g in enumerate(obj.Geometry):
             if sketch_explain.collapsed(g):
-                reason = "its %s would shrink to nothing" % curve_names.get(i, "curve")
+                reason = (tr("its {curve} would shrink to nothing", curve=curve_names[i]) if i in curve_names
+                          else tr("its curve would shrink to nothing"))
                 out.append((("collapsed", i), reason))
         if out:
             return out
@@ -2906,11 +2919,11 @@ def _problems(obj, signs=None, typed=None, empty=None):
         from . import timeline_ops
 
         _kind, reason = timeline_ops.problem(obj)
-        return [(("state",), reason or "it could not be computed")]
+        return [(("state",), reason or tr("it could not be computed"))]
     if obj.TypeId.startswith("PartDesign::") and obj.TypeId not in NOT_SOLID_STEPS:
         shape = getattr(obj, "Shape", None)
         if empty(obj, shape) if empty is not None else _solid_empty(shape):
-            return [(("empty",), "its solid would be empty")]
+            return [(("empty",), tr("its solid would be empty"))]
     if obj.TypeId.startswith("Mesh::"):
         # (a step of the MESH tab, or a lattice, that cannot be done shows the body as it was
         # before it and is up to date for FreeCAD: a lattice with too thick a skin is a solid
@@ -3065,8 +3078,9 @@ def _fixed_moved(doc, shots):
             was, now = sketch_geometry.curves(shot), sketch.Geometry
             moved = [i for i in fixed if not sketch_geometry.same_curve(was[i], now[i], 1e-5)]
             if moved:
-                label = sketch_explain.names(sketch)[0].get(moved[0], "a curve")
-                out.append((name, "%s has a Fix and would move" % label))
+                curve = sketch_explain.names(sketch)[0].get(moved[0])
+                out.append((name, tr("{curve} has a Fix and would move", curve=curve) if curve
+                            else tr("a curve has a Fix and would move")))
         except Exception:
             continue
     return out
@@ -3082,9 +3096,9 @@ def keep_sketches(doc, shots, signs=None):
         turned = [why for key, why in _problems(obj, signs) if key[0] == "size"] if obj else []
         turned = [why for why in turned if why not in [w for k, w in _problems(obj) if k[0] == "size"]]
         if turned:
-            return "%s: %s." % (_step_names(doc).get(name) or obj.Label, turned[0])
+            return tfmt("{step}: {reason}.", step=_step_names(doc).get(name) or obj.Label, reason=turned[0])
     held = _fixed_moved(doc, shots)
-    return "%s: %s." % (doc.getObject(held[0][0]).Label, held[0][1]) if held else ""
+    return tfmt("{step}: {reason}.", step=doc.getObject(held[0][0]).Label, reason=held[0][1]) if held else ""
 
 
 def _put_back_sketches(doc, shots):
@@ -3133,11 +3147,12 @@ def _put_back(obj, path, snapshot):
 
 
 # a sketch whose solver finds no solution with the new value (no conflict list to name)
-NO_FIT = "that value does not fit its other dimensions and constraints"
+NO_FIT = tr("that value does not fit its other dimensions and constraints")
 
 # FreeCAD's setDatum words for a value its solver cannot take (SketchObjectPyImp.cpp): -1 no
 # solution ("Invalid constraint index", the index itself is valid here), -2 redundant, -3
 # conflicting, -4 over-constrained or negative ("Negative datum"), -5 zero
+# no-tr: begin (FreeCAD's words)
 SOLVER_WORDS = (
     "invalid constraint index",
     "is invalid",
@@ -3145,6 +3160,7 @@ SOLVER_WORDS = (
     "negative datum",
     "zero is not a valid datum",
 )
+# no-tr: end
 
 
 def _solver_refusal(obj, path, exc, what):
@@ -3173,7 +3189,7 @@ def _solver_refusal(obj, path, exc, what):
     except Exception:
         text = ""
     if text:
-        return "that value conflicts with %s" % text
+        return tr("that value conflicts with {constraints}", constraints=text)
     return NO_FIT
 
 

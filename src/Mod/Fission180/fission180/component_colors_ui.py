@@ -19,6 +19,7 @@ from . import transactions
 from . import surface_analysis as sa
 from . import ui_icon_path
 from .compat import QtCore
+from .i18n import tr
 
 # One colour per component (the root component first), in turn.
 PALETTE = [
@@ -349,7 +350,7 @@ def toggle(doc=None):
     if doc is None:
         from . import commands
 
-        commands.tell("Open or start a design first.")
+        commands.tell(tr("Open or start a design first."))
         return False
     if _STATE["observer"] is None:
         _STATE["observer"] = _Watch()
@@ -369,8 +370,8 @@ def toggle(doc=None):
 class ComponentColorsCommand:
     def GetResources(self):
         return {
-            "MenuText": "Display Component Colors",
-            "ToolTip": "Draw every component in a colour of its own (again: back to normal)",
+            "MenuText": tr("Display Component Colors"),
+            "ToolTip": tr("Draw every component in a colour of its own (again: back to normal)"),
             "Pixmap": ui_icon_path("component_colors"),
         }
 
@@ -394,7 +395,7 @@ class ComponentColorsCommand:
 # browser_ui and timeline_ui draw the marks: each asks the functions registered here
 # (browser_ui.ROW_COLORS, timeline_ui.STEP_COLORS) for a row's or a step's colours. The
 # setting is remembered between sessions.
-SWATCH_PREF = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"
+SWATCH_PREF = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"  # no-tr
 SWATCH_KEY = "ComponentColorSwatch"
 CYCLE_COMMAND = "Fission180_CycleComponentColor"
 _SWATCH = {"hooked": False}
@@ -580,9 +581,9 @@ def toggle_swatch():
         from . import commands
 
         commands.tell(
-            "Component Color Swatch is on. This design has no components yet: the colour "
+            tr("Component Color Swatch is on. This design has no components yet: the colour "
             "marks show in the browser and the timeline once it has one (ASSEMBLE > New "
-            "Component)."
+            "Component).")
         )
     log("component colour swatch %s" % ("on" if on else "off"))
     return on
@@ -591,9 +592,9 @@ def toggle_swatch():
 class ComponentColorSwatchCommand:
     def GetResources(self):
         return {
-            "MenuText": "Component Color Swatch",
-            "ToolTip": "Mark each component's colour on its browser row and its timeline "
-            "steps (again: hide the marks)",
+            "MenuText": tr("Component Color Swatch"),
+            "ToolTip": tr("Mark each component's colour on its browser row and its timeline "
+            "steps (again: hide the marks)"),
             "Pixmap": ui_icon_path("component_colors"),
         }
 
@@ -619,7 +620,7 @@ def cycle(component):
     """Give a component the next colour of the palette (stored in the design, one undo
     step). Returns its new colour."""
     doc = component.Document
-    doc.openTransaction("Cycle Component Color")
+    doc.openTransaction(tr("Cycle Component Color"))
     try:
         next_color(component)
         transactions.close(doc)
@@ -675,8 +676,8 @@ def _selected_components(doc):
 class CycleComponentColorCommand:
     def GetResources(self):
         return {
-            "MenuText": "Cycle Component Color",
-            "ToolTip": "Give the selected component the next colour",
+            "MenuText": tr("Cycle Component Color"),
+            "ToolTip": tr("Give the selected component the next colour"),
             "Pixmap": ui_icon_path("component_colors"),
         }
 
@@ -692,18 +693,18 @@ class CycleComponentColorCommand:
         try:
             doc = App.ActiveDocument
             if doc is None:
-                commands.tell("Open or start a design first.")
+                commands.tell(tr("Open or start a design first."))
                 return
             if not can_cycle(doc):
                 commands.tell(
-                    "Component colours are off. Turn on INSPECT > Display Component Colors "
-                    "(Shift+N) or Component Color Swatch first."
+                    tr("Component colours are off. Turn on INSPECT > Display Component Colors "
+                    "(Shift+N) or Component Color Swatch first.")
                 )
                 return
             parts = _selected_components(doc)
             if not parts:
                 commands.tell(
-                    "Right-click a component in the browser and choose Cycle Component Color."
+                    tr("Right-click a component in the browser and choose Cycle Component Color.")
                 )
                 return
             for part in parts:

@@ -16,20 +16,22 @@ Bodies, Sketches, Construction. Modeling features (extrudes, fillets...) are not
 listed. A folder appears once it has something in it, like in Fusion.
 """
 
+from .i18n import tr
+
 NAMED_VIEWS = [
-    ("Top", "Std_ViewTop"),
-    ("Front", "Std_ViewFront"),
-    ("Right", "Std_ViewRight"),
-    ("Home", "Std_ViewHome"),
+    (tr("Top", about="view"), "Std_ViewTop"),
+    (tr("Front", about="view"), "Std_ViewFront"),
+    (tr("Right", about="view"), "Std_ViewRight"),
+    (tr("Home", about="view"), "Std_ViewHome"),
 ]
 
 # Fusion's unit choices -> FreeCAD unit schema (index in App.Units / Document.UnitSystem)
 UNITS = [
-    ("mm", "Millimeter", 0),  # Standard (mm, kg, s, deg)
-    ("cm", "Centimeter", 4),  # Building Euro (cm, m2, m3)
-    ("m", "Meter", 9),  # Meter decimal (m, m2, m3)
-    ("in", "Inch", 3),  # Imperial decimal (in, lb)
-    ("ft", "Foot", 7),  # Imperial for Civil Eng (ft, lb, mph)
+    ("mm", tr("Millimeter"), 0),  # Standard (mm, kg, s, deg)
+    ("cm", tr("Centimeter"), 4),  # Building Euro (cm, m2, m3)
+    ("m", tr("Meter"), 9),  # Meter decimal (m, m2, m3)
+    ("in", tr("Inch"), 3),  # Imperial decimal (in, lb)
+    ("ft", tr("Foot"), 7),  # Imperial for Civil Eng (ft, lb, mph)
 ]
 
 CONSTRUCTION_TYPES = {
@@ -169,7 +171,7 @@ def _folder(key, label, items):
 
 def _status(obj):
     if obj.get("suppressed"):
-        return "suppressed", "Suppressed in the timeline"
+        return "suppressed", tr("Suppressed in the timeline")
     if obj.get("error"):
         return "error", obj["error"]
     if obj.get("warning"):
@@ -284,15 +286,17 @@ def _folders(objects, active_body, component):
                 unselectable=obj.get("selectable") is False,
             )
             if node["active"]:
-                node["tip"] = node["tip"] or "Active body: new features go here"
+                node["tip"] = node["tip"] or tr("Active body: new features go here")
             if obj.get("sheet_metal"):
                 node["tip"] = (node["tip"] + "; " if node["tip"] else "") + (
-                    "Sheet metal, rule: %s" % obj["sheet_metal"]
+                    tr("Sheet metal, rule: {rule}", rule=obj["sheet_metal"])
                 )
             if grounded or obj.get("pinned"):
                 node["tip"] = (
                     node["tip"] + "; " if node["tip"] else ""
-                ) + "%s: it cannot move" % ("Pinned" if obj.get("pinned") else "Grounded")
+                ) + (
+                    tr("Pinned: it cannot move") if obj.get("pinned") else tr("Grounded: it cannot move")
+                )
             bodies.append(node)
             for one in obj.get("features") or []:
                 row = _node(
@@ -304,7 +308,7 @@ def _folders(objects, active_body, component):
                     feature=one["id"],
                     editable=one["editable"],
                 )
-                row["tip"] = "In %s. A click picks its faces" % node["label"]
+                row["tip"] = tr("In {body}. A click picks its faces", body=node["label"])
                 features.append(row)
         elif type_id in MESH_TYPES:
             if obj.get("empty"):
@@ -418,35 +422,35 @@ def _folders(objects, active_body, component):
     origin.sort(key=lambda n: ORIGIN_ROLES.index(n["role"]))
     folders = []
     if selection_sets and component is None:
-        folders.append(_folder("selection_sets", "Selection Sets", selection_sets))
+        folders.append(_folder("selection_sets", tr("Selection Sets"), selection_sets))
     if studies and component is None:  # Fusion: at the top of the browser
-        folders.append(_folder("motion_studies", "Motion Studies", studies))
+        folders.append(_folder("motion_studies", tr("Motion Studies"), studies))
     if analysis and component is None:
-        folders.append(_folder("analysis", "Analysis", analysis))
+        folders.append(_folder("analysis", tr("Analysis"), analysis))
     suffix = "" if component is None else ":" + component
     if origin:
-        folders.append(_folder("origin" + suffix, "Origin", origin))
+        folders.append(_folder("origin" + suffix, tr("Origin"), origin))
     if bodies:
-        folders.append(_folder("bodies" + suffix, "Bodies", bodies))
+        folders.append(_folder("bodies" + suffix, tr("Bodies"), bodies))
     if features:
-        folders.append(_folder("features" + suffix, "Features", features))
+        folders.append(_folder("features" + suffix, tr("Features"), features))
     if joints:
-        folders.append(_folder("joints" + suffix, "Joints", joints))
+        folders.append(_folder("joints" + suffix, tr("Joints"), joints))
     if joint_origins:
-        folders.append(_folder("joint_origins" + suffix, "Joint Origins", joint_origins))
+        folders.append(_folder("joint_origins" + suffix, tr("Joint Origins"), joint_origins))
     if contacts:
-        folders.append(_folder("contacts" + suffix, "Contacts", contacts))
+        folders.append(_folder("contacts" + suffix, tr("Contacts"), contacts))
     if sketches:
-        folders.append(_folder("sketches" + suffix, "Sketches", sketches))
+        folders.append(_folder("sketches" + suffix, tr("Sketches"), sketches))
     if construction:
-        folders.append(_folder("construction" + suffix, "Construction", construction))
+        folders.append(_folder("construction" + suffix, tr("Construction"), construction))
     if canvases:
-        folders.append(_folder("canvases" + suffix, "Canvases", canvases))
+        folders.append(_folder("canvases" + suffix, tr("Canvases"), canvases))
     if decals:
-        folders.append(_folder("decals" + suffix, "Decals", decals))
+        folders.append(_folder("decals" + suffix, tr("Decals"), decals))
     folders.extend(flat_patterns)
     if drawings:
-        folders.append(_folder("drawings", "Drawings", drawings))
+        folders.append(_folder("drawings", tr("Drawings"), drawings))
     return folders
 
 
@@ -480,15 +484,21 @@ def _component_nodes(by_component, parent, active_body, active_component, seen):
             unselectable=obj.get("selectable") is False,
         )
         if node["active"]:
-            node["tip"] = node["tip"] or "Active component: new sketches and bodies go here"
+            node["tip"] = node["tip"] or tr("Active component: new sketches and bodies go here")
         if obj.get("pinned"):
-            node["tip"] = (node["tip"] + "; " if node["tip"] else "") + "Pinned: it cannot move"
+            node["tip"] = (node["tip"] + "; " if node["tip"] else "") + tr("Pinned: it cannot move")
         if obj.get("linked"):
-            note = "Linked to %s" % obj["linked"]
             if obj.get("in_place"):
-                note += ": edited in place (Finish Edit In Place over the view saves it there)"
+                note = tr(
+                    "Linked to {design}: edited in place (Finish Edit In Place over the view saves it there)",
+                    design=obj["linked"],
+                )
             elif obj.get("out_of_date"):
-                note += ": out of date (right-click > Get Latest)"
+                note = tr(
+                    "Linked to {design}: out of date (right-click > Get Latest)", design=obj["linked"]
+                )
+            else:
+                note = tr("Linked to {design}", design=obj["linked"])
             node["tip"] = (node["tip"] + "; " if node["tip"] else "") + note
         nodes.append(node)
     return nodes
@@ -515,16 +525,16 @@ def build(
     components = _component_nodes(by_component, None, active_body, active_component, set())
     settings = _node(
         "settings",
-        "Document Settings",
+        tr("Document Settings"),
         "tl_settings",
         "settings",
         children=[
             _node(
                 "settings:units",
-                "Units: %s" % units,
+                tr("Units: {units}", units=units),
                 "units",
                 "units",
-                tip="Click to change the units of this design",
+                tip=tr("Click to change the units of this design"),
             ),
         ]
         + [_node(k, label, icon, kind, tip=tip) for k, label, icon, kind, tip in settings_extra],
@@ -534,7 +544,7 @@ def build(
         for label, command in NAMED_VIEWS
     ]
     named += [_node("saved_view:" + name, name, "nav_lookat", "saved_view", name) for name in views]
-    children = [settings, _node("views", "Named Views", "folder", "views", children=named)]
+    children = [settings, _node("views", tr("Named Views"), "folder", "views", children=named)]
     children += folders
     children += components  # Fusion lists the components after the root's own folders
     # (wave 7) a design that holds components is an assembly: Fusion's stacked icon
@@ -547,7 +557,7 @@ def build(
     )
     root["active"] = active_component is None  # the root component's activate mark
     if root["active"] and components:
-        root["tip"] = "Active component (root): new sketches and bodies go here"
+        root["tip"] = tr("Active component (root): new sketches and bodies go here")
     return root
 
 
@@ -700,6 +710,7 @@ def path_to(tree, key, _path=None):
 # leaves out entries that do not apply (e.g. no Delete for an origin plane).
 # What a row's menu keeps while a command's dialog is open: only what changes what is seen
 # or what can be picked, never the design, the selection or the command (wave 7).
+# no-tr: begin
 WHILE_COMMAND = (
     "Show/Hide",
     "Selectable/Unselectable",
@@ -712,6 +723,7 @@ WHILE_COMMAND = (
     "Show Profile",
     "Show Dimensions",
 )
+# no-tr: end
 
 
 def while_command(entries):
@@ -730,275 +742,275 @@ def while_command(entries):
 
 
 MENUS = {
-    "form_body": ["Rename", "Delete", "-", "Show/Hide", "Find in Window"],  # form_browser_ui
-    "selection_set": ["Update Selection Set", "-", "Rename", "Delete"],
+    "form_body": [tr("Rename"), tr("Delete"), "-", "Show/Hide", tr("Find in Window")],  # form_browser_ui
+    "selection_set": [tr("Update Selection Set"), "-", tr("Rename"), tr("Delete")],
     "document": [
-        "Activate",
-        "New Component",
-        "Paste",
-        "Paste New",
+        tr("Activate"),
+        tr("New Component"),
+        tr("Paste"),
+        tr("Paste New"),
         "-",
-        "Show All Components",
-        "Show All Bodies",
-        "Show All Sketches",
-        "Hide All Sketches",
+        tr("Show All Components"),
+        tr("Show All Bodies"),
+        tr("Show All Sketches"),
+        tr("Hide All Sketches"),
         "-",
         # (replay-g) Fusion: "Select any component in the browser, right-click it, and select
         # Create Drawing"; the design's own row is its top component: the whole assembly.
-        "Create Drawing",
+        tr("Create Drawing"),
         "-",
         # (on every body of the design; Properties: of the whole design)
-        "Physical Material",
-        "Appearance",
-        "Properties",
+        tr("Physical Material"),
+        tr("Appearance"),
+        tr("Properties"),
         "-",
-        "Update from Partdown...",  # (a design that came from Partdown files: partdown_ui)
-        "Rename",
+        tr("Update from Partdown..."),  # (a design that came from Partdown files: partdown_ui)
+        tr("Rename"),
         "-",
         # Fusion's switch between a parametric and a direct design; the browser shows the
         # entry that switches ("Do Not Capture Design History" while history is captured).
-        "Capture Design History",
+        "Capture Design History",  # no-tr
     ],
-    "units": ["Change Active Units"],
-    "sheet_metal_rule": ["Sheet Metal Rules"],
-    "plastic_rule": ["Assign Plastic Rule", "Manage Plastic Rules"],
-    "settings": ["Change Active Units"],
-    "views": ["New Named View"],
-    "view": ["Go to View"],
-    "saved_view": ["Go to View", "-", "Rename", "Delete"],
+    "units": [tr("Change Active Units")],
+    "sheet_metal_rule": [tr("Sheet Metal Rules")],
+    "plastic_rule": [tr("Assign Plastic Rule"), tr("Manage Plastic Rules")],
+    "settings": [tr("Change Active Units")],
+    "views": [tr("New Named View")],
+    "view": [tr("Go to View")],
+    "saved_view": [tr("Go to View"), "-", tr("Rename"), tr("Delete")],
     "folder": ["Show/Hide"],
     # a design without history: fillets, chamfers and holes can be edited (direct_features.py)
-    "direct_feature": ["Edit Feature", "-", "Rename", "Dissolve", "Delete"],
-    "origin": ["Show/Hide", "-", "Create Sketch"],
+    "direct_feature": [tr("Edit Feature"), "-", tr("Rename"), tr("Dissolve"), tr("Delete")],
+    "origin": ["Show/Hide", "-", tr("Create Sketch")],
     "component": [
-        "Activate",
-        "New Component",
+        tr("Activate"),
+        tr("New Component"),
         "-",
-        "Ground to Parent",  # (Fusion's name since 2024; "Unground From Parent" when it is)
-        "Pin",  # (the old Ground: fixed in the design itself; "Unpin" when it is)
-        "Rigid Group",  # (starts with the selected components)
+        tr("Ground to Parent"),  # (Fusion's name since 2024; "Unground From Parent" when it is)
+        tr("Pin", about="a component: hold it where it is"),  # (the old Ground: fixed in the design itself; "Unpin" when it is)
+        tr("Rigid Group"),  # (starts with the selected components)
         "-",
-        "Move/Copy",  # (wave 7: Fusion's component menu has it; Move opens on the component)
-        "Copy",
-        "Cut",  # (Paste then moves it into the component pasted into)
-        "Paste",
-        "Paste New",
+        tr("Move/Copy"),  # (wave 7: Fusion's component menu has it; Move opens on the component)
+        tr("Copy"),
+        tr("Cut", about="clipboard: cut and paste"),  # (Paste then moves it into the component pasted into)
+        tr("Paste"),
+        tr("Paste New"),
         "-",
-        "Create Drawing",  # (wave 7: the DRAWING workspace's Create Drawing)
-        "Properties",  # (wave 7: shown when the Properties command exists)
-        "Cycle Component Color",  # (wave 7, library-2: while component colours show)
+        tr("Create Drawing"),  # (wave 7: the DRAWING workspace's Create Drawing)
+        tr("Properties"),  # (wave 7: shown when the Properties command exists)
+        tr("Cycle Component Color"),  # (wave 7, library-2: while component colours show)
         "-",
         "Show/Hide",
-        "Selectable/Unselectable",
-        "Opacity Control",
-        "Display Detail Control",
-        "Isolate",
-        "Find in Window",
-        "Find in Timeline",
-        "Create Selection Set",  # (Fusion: of the selected rows; selection_sets_ui)
+        tr("Selectable/Unselectable"),
+        tr("Opacity Control"),
+        tr("Display Detail Control"),
+        tr("Isolate"),
+        tr("Find in Window"),
+        tr("Find in Timeline"),
+        tr("Create Selection Set"),  # (Fusion: of the selected rows; selection_sets_ui)
         "-",
         # (on every body of the component, as Fusion's component menu)
-        "Physical Material",
-        "Appearance",
-        "Remove Appearance Override",
-        "Texture Map Controls",  # (on its first body with a pattern)
-        "Save As Mesh",
-        "Save Copy As",  # (the component as a design of its own: save_copy_ui)
-        "Add to My Library",  # (a copy for other designs: my_library_ui)
-        "Edit In Place",
-        "Finish Edit In Place",
-        "Open",
-        "Find Design",  # (only while its design is not found)
-        "Get Latest",
-        "Update from Partdown...",  # (a component that came from Partdown files)
-        "Switch Configuration",  # (a configuration of a configured design)
-        "Break Link",
+        tr("Physical Material"),
+        tr("Appearance"),
+        tr("Remove Appearance Override"),
+        tr("Texture Map Controls"),  # (on its first body with a pattern)
+        tr("Save As Mesh"),
+        tr("Save Copy As"),  # (the component as a design of its own: save_copy_ui)
+        tr("Add to My Library"),  # (a copy for other designs: my_library_ui)
+        tr("Edit In Place"),
+        tr("Finish Edit In Place"),
+        tr("Open"),
+        tr("Find Design"),  # (only while its design is not found)
+        tr("Get Latest"),
+        tr("Update from Partdown..."),  # (a component that came from Partdown files)
+        tr("Switch Configuration"),  # (a configuration of a configured design)
+        tr("Break Link"),
         "-",
-        "Configure",  # (a configured design: configurations_ui)
-        "Move to Component",
-        "Rename",
-        "Remove",
-        "Delete",
+        tr("Configure"),  # (a configured design: configurations_ui)
+        tr("Move to Component"),
+        tr("Rename"),
+        tr("Remove", about="takes a body out of the design from this step on"),
+        tr("Delete"),
     ],
     "body": [
-        "Activate Body",
-        "Create Components from Bodies",
-        "Rebuild with Timeline (AI)...",  # (beta 3, at-tools: rebuild_ui)
+        tr("Activate Body"),
+        tr("Create Components from Bodies"),
+        tr("Rebuild with Timeline (AI)..."),  # (beta 3, at-tools: rebuild_ui)
         "-",
-        "Ground to Parent",  # (Fusion's name since 2024; "Unground From Parent" when it is)
-        "Pin",
+        tr("Ground to Parent"),  # (Fusion's name since 2024; "Unground From Parent" when it is)
+        tr("Pin", about="a component: hold it where it is"),
         "-",
-        "Move/Copy",  # (as on a component's row: Move opens on the body)
-        "Copy",
-        "Cut",  # (Paste then moves it into the component pasted into)
-        "Paste",
+        tr("Move/Copy"),  # (as on a component's row: Move opens on the body)
+        tr("Copy"),
+        tr("Cut", about="clipboard: cut and paste"),  # (Paste then moves it into the component pasted into)
+        tr("Paste"),
         "-",
         "Show/Hide",
-        "Selectable/Unselectable",
-        "Opacity Control",
-        "Display Detail Control",
-        "Isolate",
-        "Find in Window",
-        "Find in Timeline",
-        "Create Selection Set",
+        tr("Selectable/Unselectable"),
+        tr("Opacity Control"),
+        tr("Display Detail Control"),
+        tr("Isolate"),
+        tr("Find in Window"),
+        tr("Find in Timeline"),
+        tr("Create Selection Set"),
         "-",
         # (the Physical Material and Appearance commands, on the selected bodies)
-        "Physical Material",
-        "Appearance",
-        "Remove Appearance Override",  # (its Appearance and face looks: the material's shows)
-        "Texture Map Controls",  # (how its pattern lies on it)
-        "Save As Mesh",
-        "Add to My Library",
-        "Properties",  # (wave 7, looks: Fission180_Properties on this body)
+        tr("Physical Material"),
+        tr("Appearance"),
+        tr("Remove Appearance Override"),  # (its Appearance and face looks: the material's shows)
+        tr("Texture Map Controls"),  # (how its pattern lies on it)
+        tr("Save As Mesh"),
+        tr("Add to My Library"),
+        tr("Properties"),  # (wave 7, looks: Fission180_Properties on this body)
         "-",
-        "Configure",  # (a configured design: configurations_ui)
-        "Move to Component",
-        "Rename",
-        "Remove",
-        "Delete",
+        tr("Configure"),  # (a configured design: configurations_ui)
+        tr("Move to Component"),
+        tr("Rename"),
+        tr("Remove", about="takes a body out of the design from this step on"),
+        tr("Delete"),
     ],
     "joint": [
-        "Edit Joint",
-        "Edit Joint Limits",
-        "Drive Joints",
-        "Lock",  # (Unlock while it is locked)
-        "Animate Joint",
-        "Animate Joint Relationships",
+        tr("Edit Joint"),
+        tr("Edit Joint Limits"),
+        tr("Drive Joints"),
+        tr("Lock"),  # (Unlock while it is locked)
+        tr("Animate Joint"),
+        tr("Animate Joint Relationships"),
         "-",
         "Show/Hide",
-        "Suppress",
-        "Find in Timeline",
+        tr("Suppress"),
+        tr("Find in Timeline"),
         "-",
-        "Rename",
-        "Delete",
+        tr("Rename"),
+        tr("Delete"),
     ],
     "rigid_group": [
-        "Edit Rigid Group",
+        tr("Edit Rigid Group"),
         "-",
-        "Suppress",
-        "Find in Timeline",
+        tr("Suppress"),
+        tr("Find in Timeline"),
         "-",
-        "Rename",
-        "Delete",
+        tr("Rename"),
+        tr("Delete"),
     ],
     "tangent": [
-        "Edit Tangent Relationship",
+        tr("Edit Tangent Relationship"),
         "-",
-        "Suppress",
-        "Find in Timeline",
+        tr("Suppress"),
+        tr("Find in Timeline"),
         "-",
-        "Rename",
-        "Delete",
+        tr("Rename"),
+        tr("Delete"),
     ],
     "motion_link": [
-        "Edit Motion Link",
+        tr("Edit Motion Link"),
         "-",
-        "Suppress",
-        "Find in Timeline",
+        tr("Suppress"),
+        tr("Find in Timeline"),
         "-",
-        "Rename",
-        "Delete",
+        tr("Rename"),
+        tr("Delete"),
     ],
     "contact_set": [
-        "Edit Contact Set",
+        tr("Edit Contact Set"),
         "-",
-        "Suppress",
+        tr("Suppress"),
         "-",
-        "Rename",
-        "Delete",
+        tr("Rename"),
+        tr("Delete"),
     ],
     "motion_study": [
-        "Edit Motion Study",
+        tr("Edit Motion Study"),
         "-",
-        "Rename",
-        "Delete",
+        tr("Rename"),
+        tr("Delete"),
     ],
     "joint_origin": [
-        "Edit Joint Origin",
+        tr("Edit Joint Origin"),
         "-",
         "Show/Hide",
-        "Find in Timeline",
+        tr("Find in Timeline"),
         "-",
-        "Rename",
-        "Delete",
+        tr("Rename"),
+        tr("Delete"),
     ],
     "sketch": [
-        "Edit Sketch",
-        "Redefine Sketch Plane",
+        tr("Edit Sketch"),
+        tr("Redefine Sketch Plane"),
         "-",
-        "Save As DXF",
+        tr("Save As DXF"),
         "-",
-        "Show Profile",  # (ticked while on: sketch_show)
-        "Show Dimensions",
+        tr("Show Profile"),  # (ticked while on: sketch_show)
+        tr("Show Dimensions"),
         "Show/Hide",
-        "Look At",
-        "Find in Window",
-        "Find in Timeline",
+        tr("Look At"),
+        tr("Find in Window"),
+        tr("Find in Timeline"),
         "-",
-        "Rename",
-        "Delete",
+        tr("Rename"),
+        tr("Delete"),
     ],
-    "sketch_curves": ["Edit Feature", "-", "Show/Hide", "Find in Window", "-", "Delete"],
+    "sketch_curves": [tr("Edit Feature"), "-", "Show/Hide", tr("Find in Window"), "-", tr("Delete")],
     "construction": [
-        "Edit Feature",
+        tr("Edit Feature"),
         "-",
         "Show/Hide",
-        "Find in Window",
-        "Find in Timeline",
+        tr("Find in Window"),
+        tr("Find in Timeline"),
         "-",
-        "Rename",
-        "Delete",
+        tr("Rename"),
+        tr("Delete"),
     ],
     "mesh_body": [
-        "Convert Mesh",
-        "Repair",
-        "Rebuild with Timeline (AI)...",  # (beta 3, at-tools: rebuild_ui)
-        "Edit Feature",
+        tr("Convert Mesh"),
+        tr("Repair"),
+        tr("Rebuild with Timeline (AI)..."),  # (beta 3, at-tools: rebuild_ui)
+        tr("Edit Feature"),
         "-",
         "Show/Hide",
-        "Selectable/Unselectable",
-        "Opacity Control",
-        "Find in Window",
-        "Find in Timeline",
+        tr("Selectable/Unselectable"),
+        tr("Opacity Control"),
+        tr("Find in Window"),
+        tr("Find in Timeline"),
         "-",
-        "Physical Material",
-        "Properties",
+        tr("Physical Material"),
+        tr("Properties"),
         "-",
-        "Rename",
-        "Delete",
+        tr("Rename"),
+        tr("Delete"),
     ],
     "canvas": [
-        "Edit Canvas",
-        "Calibrate",
+        tr("Edit Canvas"),
+        tr("Calibrate"),
         "-",
         "Show/Hide",
-        "Find in Window",
+        tr("Find in Window"),
         "-",
-        "Rename",
-        "Delete",
+        tr("Rename"),
+        tr("Delete"),
     ],
-    "analysis": ["Edit Feature", "-", "Show/Hide", "-", "Rename", "Delete"],
+    "analysis": [tr("Edit Feature"), "-", "Show/Hide", "-", tr("Rename"), tr("Delete")],
     "decal": [
-        "Edit Decal",
+        tr("Edit Decal"),
         "-",
         "Show/Hide",
-        "Find in Window",
-        "Find in Timeline",
+        tr("Find in Window"),
+        tr("Find in Timeline"),
         "-",
-        "Rename",
-        "Delete",
+        tr("Rename"),
+        tr("Delete"),
     ],
-    "drawing": ["Open Drawing", "Document Settings", "-", "Rename", "Delete"],
+    "drawing": [tr("Open Drawing"), tr("Document Settings"), "-", tr("Rename"), tr("Delete")],
     "flat_pattern": [
-        "Open Flat Pattern",
-        "Edit Flat Pattern",
-        "Export DXF",
+        tr("Open Flat Pattern"),
+        tr("Edit Flat Pattern"),
+        tr("Export DXF"),
         "-",
-        "Show/Hide Bend Lines",
-        "Show/Hide Bend Extents",
+        tr("Show/Hide Bend Lines"),
+        tr("Show/Hide Bend Extents"),
         "-",
-        "Rename",
-        "Delete",
+        tr("Rename"),
+        tr("Delete"),
     ],
 }
 

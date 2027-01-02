@@ -9,6 +9,7 @@ a mesh body. No FreeCAD, no Coin: it can run in a background thread.
 
 import os
 from concurrent.futures import ThreadPoolExecutor
+from .i18n import tjoin, tr, trn
 
 LEAF = 4096  # triangles in one piece at most: what a pick looks at, what is skipped off screen
 SMALL = 256  # and at least
@@ -526,19 +527,19 @@ def note(found):
         if not found["inside_out"]:
             return None
         if found["inside_out"] == found["parts"]:
-            return "Inside out (all the faces point inward): MESH > Reverse Normal, or Repair."
+            return tr("Inside out (all the faces point inward): MESH > Reverse Normal, or Repair.")
         turned = found["inside_out"]
         return (
-            "%d of its separate parts %s inside out (the faces point inward): MESH > Repair."
-            % (turned, "is" if turned == 1 else "are")
+            trn("{n} of its separate parts is inside out (the faces point inward): MESH > Repair.", "{n} of its separate parts are inside out (the faces point inward): MESH > Repair.", turned)
         )
     parts = []
     if found["holes"]:
-        parts.append("%d hole%s" % (found["holes"], "" if found["holes"] == 1 else "s"))
+        parts.append(trn("{n} hole", "{n} holes", found["holes"]))
     if found["flipped"]:
-        parts.append("flipped faces")
+        parts.append(tr("flipped faces"))
     if found["crowded"]:
-        parts.append("edges with more than two faces")
-    return "Not closed (%s): right-click > Repair, or MESH > Repair." % (
-        ", ".join(parts) or "open edges"
+        parts.append(tr("edges with more than two faces"))
+    return tr(
+        "Not closed ({problems}): right-click > Repair, or MESH > Repair.",
+        problems=tjoin(", ", parts or [tr("open edges")]),
     )

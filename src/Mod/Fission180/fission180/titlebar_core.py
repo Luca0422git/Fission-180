@@ -10,9 +10,11 @@ bar from the system; the minimize, maximize and close buttons at the right end o
 Preferences > General > Appearance > Title bar: Fission 180's (the default) or the system's.
 """
 
+from .i18n import tr
+
 OWN, SYSTEM = "own", "system"
 DEFAULT_MODE = OWN
-CHOICES = [(OWN, "Fission 180's (more room)"), (SYSTEM, "The system's")]
+CHOICES = [(OWN, tr("Fission 180's (more room)")), (SYSTEM, tr("The system's"))]
 
 GRIP = 5  # px: the band along each edge that resizes the window (it has no frame then)
 CORNER = 10  # px: the square at each corner that resizes two edges at once

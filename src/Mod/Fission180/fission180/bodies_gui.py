@@ -19,6 +19,7 @@ import FreeCADGui as Gui
 from . import bodies, log, ui_icon_path, warn
 from . import transactions, turns
 from .compat import QtCore
+from .i18n import trn
 
 ICONS = {
     "Form": "form_create",
@@ -381,7 +382,7 @@ def remove_orphans(doc):
 
     if not delete_core.orphans(doc):
         return False
-    doc.openTransaction("Delete bodies of a deleted step")
+    doc.openTransaction("Delete bodies of a deleted step")  # no-tr
     try:
         delete_core.remove_orphans(doc)
     except Exception:
@@ -461,7 +462,7 @@ def body_text(found):
         return bodies.shown_name(found[0])
     if len(found) <= 3:
         return ", ".join(bodies.shown_name(b) for b in found)
-    return "%d bodies" % len(found)
+    return trn("{n} body", "{n} bodies", len(found))
 
 
 def selection_entries():

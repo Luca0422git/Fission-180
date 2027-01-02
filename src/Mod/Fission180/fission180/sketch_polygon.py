@@ -15,6 +15,7 @@ leaving exactly 4 degrees of freedom (centre x/y, size, rotation), like Fusion.
 import math
 
 import FreeCAD as App
+from .i18n import tr
 
 DEFAULT_SIDES = 6
 
@@ -25,11 +26,11 @@ def corners(center, point, sides, circumscribed):
     `point` is a corner (inscribed) or the middle of an edge (circumscribed)."""
     sides = int(sides)
     if sides < 3:
-        raise ValueError("a polygon needs at least 3 sides")
+        raise ValueError(tr("a polygon needs at least 3 sides"))
     dx, dy = point.x - center.x, point.y - center.y
     radius = math.hypot(dx, dy)
     if radius < 1e-9:
-        raise ValueError("the polygon has no size")
+        raise ValueError(tr("the polygon has no size"))
     start = math.atan2(dy, dx)
     if circumscribed:
         radius /= math.cos(math.pi / sides)

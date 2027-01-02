@@ -451,6 +451,8 @@ class Layer:
                          metrics.elidedText(after, QtCore.Qt.ElideRight, rest))
         painter.setPen(QtGui.QPen(_colour("caret"), 2))
         painter.drawLine(QtCore.QPointF(caret_x, dy + dh * 0.2), QtCore.QPointF(caret_x, dy + dh * 0.8))
+        from . import vr_keypad  # (as above: loaded when it is used)
+
         for label, (x, y, kw, kh) in keys:
             rect = _key_box((x, y, kw, kh))
             if not wanted(rect.adjusted(-2, -2, 2, 2)):
@@ -480,7 +482,7 @@ class Layer:
             key_font = painter.font()
             key_font.setPixelSize(int(kh * s * (0.34 if len(shown) > 1 else 0.5)))
             key_font.setBold(label in (core.ENTER, core.NEXT))
-            painter.setFont(key_font)
+            painter.setFont(vr_keypad.fitting(key_font, shown, rect.width() - 4))
             painter.setPen(_colour("text"))
             painter.drawText(rect, QtCore.Qt.AlignCenter, shown)
 
@@ -494,7 +496,7 @@ class Layer:
             if self.panel is not None:
                 self._paint()
         except Exception as exc:
-            vp._warn_once("keyboard hover", exc)
+            vp._warn_once("keyboard hover", exc)  # no-tr
 
     def _leave(self):
         self.lit = None
@@ -510,7 +512,7 @@ class Layer:
             self.press_key(label)
             self._paint()
         except Exception as exc:
-            vp._warn_once("keyboard key", exc)
+            vp._warn_once("keyboard key", exc)  # no-tr
 
     def _release(self, button, x, y):
         self.down = None
@@ -568,7 +570,7 @@ class Layer:
             if self.panel is not None:
                 self.panel.destroy()
         except Exception as exc:
-            vp._warn_once("closing the keyboard", exc)
+            vp._warn_once("closing the keyboard", exc)  # no-tr
         self.panel = None
         self.field = self.held = self.target = self.handed = None
 

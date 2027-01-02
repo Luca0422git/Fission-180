@@ -10,6 +10,7 @@ from ..units import mm_text
 from . import pieces, sexpr
 from .pieces import keep, kept, kept_one, on, q
 from .sexpr import nm, word
+from ...i18n import tr
 
 EMPTY = 20250318  # in files older than this "~" is the name of a pin that has none, since then it is a name
 OFFSET = 508_000  # KiCad's own distance of a pin's name
@@ -20,7 +21,7 @@ def read(text, name=""):
     """The Library in the text of a .kicad_sym file. Raises KiCadFileError."""
     tree = sexpr.parse(text)
     if sexpr.name(tree) != "kicad_symbol_lib":
-        raise pieces.KiCadFileError("this is no symbol library of KiCad 6 or newer: it starts with (%s" % sexpr.name(tree))
+        raise pieces.KiCadFileError(tr("this is no symbol library of KiCad 6 or newer: it starts with ({word}", word=sexpr.name(tree)))
     library = model.Library(name=name)
     for node in tree[1:]:
         with pieces.reading(node):
@@ -50,7 +51,7 @@ def write(library, version=0, notes=None):
         tree.append(["generator_version", q("10.0" if how.ten else "9.0")])
         return tree + [symbol_node(one, one.name, how) for one in library.symbols] + kept(library.extra)
 
-    return pieces.written(build, version or library.version, library.name or "The library", notes)
+    return pieces.written(build, version or library.version, library.name or tr("The library"), notes)
 
 
 # ------------------------------------------------------------------------------------------------------- reading
@@ -64,12 +65,12 @@ def read_symbol(node, library=None):
     for part in sexpr.children(node):
         tag = part[0]
         if tag == "symbol":
-            with pieces.reading(part, 'the symbol "%s"' % full):
+            with pieces.reading(part, tr('the symbol "{symbol}"', symbol=full)):
                 unit, body = _read_unit(part, one)
                 units.append(unit)
                 bodies.append(body)
         elif tag == "property":
-            with pieces.reading(part, 'the symbol "%s"' % full):
+            with pieces.reading(part, tr('the symbol "{symbol}"', symbol=full)):
                 one.fields.append(_old_name(pieces.read_field(part)))
         elif tag == "extends":
             one.extends = word(part)
@@ -101,7 +102,7 @@ def read_symbol(node, library=None):
         items.sort(key=lambda item: (item.unit, item.body))
     one.units, one.bodies = max(units), max(bodies)
     if one.units > MOST or one.bodies > MOST:
-        raise pieces.KiCadFileError('the symbol "%s" says it has %d units' % (full, max(one.units, one.bodies)))
+        raise pieces.KiCadFileError(tr('the symbol "{symbol}" says it has {units} units', symbol=full, units=max(one.units, one.bodies)))
     one.units_locked = model.find_field(one, "ki_locked") is not None
     return one
 
@@ -126,7 +127,7 @@ def _read_unit(node, one):
     words = word(node).rsplit("_", 2)
     unit, body = int(words[1]), int(words[2])
     if unit < 0 or body < 0 or len(words) != 3:
-        raise ValueError('"%s" does not end in a unit and a body style' % node[1])
+        raise ValueError(tr('"{name}" does not end in a unit and a body style', name=node[1]))
     count, others = 0, []
     for part in sexpr.children(node):
         tag = part[0]
@@ -199,7 +200,7 @@ def symbol_node(one, name, how):
     if one.power:
         out.append(["power", one.power] if how.ten else ["power"])
         if one.power == "local":
-            how.needs_10("power symbols that count for one sheet only")
+            how.needs_10(tr("power symbols that count for one sheet only"))
     if how.ten:
         out += kept_one(one.extra, "body_styles") or ([["body_styles", "demorgan"]] if one.bodies > 1 else [])
     names = [["offset", mm_text(one.pin_name_offset)]] if one.pin_name_offset != OFFSET else []
@@ -276,10 +277,10 @@ def resolved(symbols, one):
         parent = next((two for two in symbols if two.name == chain[-1].extends and two is not chain[-1]), None)
         if parent is None:
             raise pieces.KiCadFileError(
-                'the symbol "%s" is drawn as "%s", which is not in the library' % (chain[-1].name, chain[-1].extends)
+                tr('the symbol "{symbol}" is drawn as "{extends}", which is not in the library', symbol=chain[-1].name, extends=chain[-1].extends)
             )
         if parent in chain or len(chain) > 50:
-            raise pieces.KiCadFileError('the symbol "%s" is drawn as itself' % one.name)
+            raise pieces.KiCadFileError(tr('the symbol "{symbol}" is drawn as itself', symbol=one.name))
         chain.append(parent)
     if len(chain) == 1:
         return one

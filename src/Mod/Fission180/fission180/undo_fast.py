@@ -340,7 +340,7 @@ class Ledger:
         self._end_applying(True)
         restored, self.restored, self.began = self.restored, set(), None
         if not self.undo or len(self.undo) - 1 != count:
-            why = "the ledger is out of step with FreeCAD's undo stack (%d, %s)" % (len(self.undo), count)
+            why = "the ledger is out of step with FreeCAD's undo stack (%d, %s)" % (len(self.undo), count)  # no-tr
             self.forget()
             self.decision = {"ok": False, "seq": self.seq, "restored": restored, "why": why}
             return self.decision
@@ -359,9 +359,9 @@ class Ledger:
         # they and what is built on them are computed; the rest is as it was built)
         again = set() if entry.get("clean_start", False) else set(entry.get("dirty") or ())
         if not entry.get("clean_start", False) and not again:
-            why = "the design was not up to date when the transaction started"
+            why = "the design was not up to date when the transaction started"  # no-tr
         elif entry.get("start") != seq:
-            why = "%d changes outside a transaction since it started" % (seq - entry["start"])
+            why = "%d changes outside a transaction since it started" % (seq - entry["start"])  # no-tr
         else:
             why = ""
         errors = entry.get("failed_start", set()), set(failed)
@@ -396,7 +396,7 @@ class Ledger:
         restored, self.restored = self.restored, set()
         began, self.began = self.began, None
         if not self.redo or len(self.undo) + 1 != count:
-            why = "the ledger is out of step with FreeCAD's redo stack (%d, %s)" % (len(self.undo), count)
+            why = "the ledger is out of step with FreeCAD's redo stack (%d, %s)" % (len(self.undo), count)  # no-tr
             self.forget()
             self.decision = {"ok": False, "seq": self.seq, "restored": restored, "why": why}
             return self.decision
@@ -404,9 +404,9 @@ class Ledger:
         self.undo.append(entry)  # (redone, it can be undone again)
         again = set() if entry.get("clean_end", False) else set(entry.get("dirty_end") or ())
         if not entry.get("clean_end", False) and not again:
-            why = "the design was not up to date when the transaction ended"
+            why = "the design was not up to date when the transaction ended"  # no-tr
         elif entry.get("undone_at") != self.seq:
-            why = "%d changes outside a transaction since the undo" % (self.seq - entry["undone_at"])
+            why = "%d changes outside a transaction since the undo" % (self.seq - entry["undone_at"])  # no-tr
         else:
             why = ""
         if began and began["clean"]:  # (what its Undo puts back is what was there a moment ago)
@@ -450,24 +450,24 @@ class Ledger:
         if not d:
             if self.settled_at == self.seq and all(broken for _name, _shape, broken in touched):
                 return ""  # (settled already: only steps in error, as before)
-            return "no Undo / Redo seen"
+            return "no Undo / Redo seen"  # no-tr
         if not d["ok"]:
-            return d.get("why") or "cannot vouch for the shapes"
+            return d.get("why") or "cannot vouch for the shapes"  # no-tr
         if d["seq"] != self.seq:
-            return "changed outside a transaction since the Undo / Redo"
+            return "changed outside a transaction since the Undo / Redo"  # no-tr
         for name, has_shape, broken in touched:
             if name in d["errors"]:
                 continue  # (computed by itself: _errors_right)
             if broken:
-                return "%s is in error" % name
+                return "%s is in error" % name  # no-tr
             if name in d.get("again", ()):
                 continue  # (computed again: settle_without_rebuild)
             if name in d.get("noted", ()):
                 continue  # (marked for a note about it, a name or that it is hidden: nothing to build)
             if not has_shape:
-                return "%s has no shape to put back" % name
+                return "%s has no shape to put back" % name  # no-tr
             if name not in d["restored"] and name in d["shaped"] and name not in by_itself and not d.get("cancel"):
-                return "the shape of %s was not put back" % name
+                return "the shape of %s was not put back" % name  # no-tr
             # (a cancelled dialog: nothing was put back because nothing changed it, as with a step after the
             # marker, which only waits. It is right as it was at the start; what was not is in `again`)
         return ""
@@ -1072,7 +1072,7 @@ def install():
                 # here was never called: FreeCAD has no such Python slot)
                 doc_opened.on_opened(_opened)
     except Exception as exc:
-        _info("undo ledger: %s" % exc)
+        _info("undo ledger: %s" % exc)  # no-tr
 
 
 def _holds_shape(obj):
@@ -1329,7 +1329,7 @@ def rebuilding(doc):
         if was and not doc.HasPendingTransaction and _ledgers.get(doc.Name) is led and _dirty(doc) == []:
             led.built_again(*was)
     except Exception as exc:
-        _info("after Undo / Redo, %s built: %s" % (doc.Label, exc))
+        _info("after Undo / Redo, %s built: %s" % (doc.Label, exc))  # no-tr
 
 
 def after_cancel(doc):
@@ -1393,7 +1393,7 @@ def settle_without_rebuild(doc, sketch=None):
         # (a body has the shape of its last step: lost, it is computed again after that)
         bodies = {name for name, obj in kinds.items() if obj.TypeId == "PartDesign::Body"}
         taken = _by_their_areas(doc, led, stale) if led is not None else {}
-        why = "no ledger" if led is None else led.why_not(stale, drawn | bodies | set(taken))
+        why = "no ledger" if led is None else led.why_not(stale, drawn | bodies | set(taken))  # no-tr
         if not why and led.decision is None:
             let_eyes_rest(doc)
             return True  # (settled a moment ago)
@@ -1401,7 +1401,7 @@ def settle_without_rebuild(doc, sketch=None):
             if led is not None:
                 led.decision = None
             stats["rebuilt"] += 1
-            _info("after Undo / Redo, %s rebuilt: %s" % (doc.Label, why))
+            _info("after Undo / Redo, %s rebuilt: %s" % (doc.Label, why))  # no-tr
             return False
         restored = set(led.decision.get("restored") or ())
         again = set(led.decision.get("again") or ())
@@ -1448,9 +1448,9 @@ def settle_without_rebuild(doc, sketch=None):
             if dependents:
                 _compute_again(doc, dependents, again, still)
                 if _DEBUG:
-                    _info("after Undo / Redo, recomputed %s" % ", ".join(o.Name for o in dependents))
+                    _info("after Undo / Redo, recomputed %s" % ", ".join(o.Name for o in dependents))  # no-tr
         except Exception as exc:
-            _info("after Undo / Redo, refreshing what depends on %s: %s" % (doc.Label, exc))
+            _info("after Undo / Redo, refreshing what depends on %s: %s" % (doc.Label, exc))  # no-tr
             for name, _has_shape, _broken in stale:
                 obj = doc.getObject(name)
                 if obj is not None:

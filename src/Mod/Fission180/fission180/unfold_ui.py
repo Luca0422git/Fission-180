@@ -20,6 +20,7 @@ from . import bodies, commands, failed_steps, log, sheetmetal, sheetmetal_flat, 
 from . import sheetmetal_unfold as unfolder
 from .compat import QtWidgets
 from .unfold_panel import SheetPanel, bend_face, planar_face
+from .i18n import known_text, tr, trn
 
 ICONS = {
     "Unfold": "sm_unfold",
@@ -35,13 +36,13 @@ def _register_timeline():
 
         timeline_core.KINDS.update(
             {
-                "unfold": ("Unfold", "sm_unfold"),
-                "refold": ("Refold", "sm_refold"),
-                "rip": ("Rip", "sm_rip"),
-                "convert_to_sheet_metal": ("Convert to Sheet Metal", "sm_convert"),
+                "unfold": (tr("Unfold"), "sm_unfold"),
+                "refold": (tr("Refold"), "sm_refold"),
+                "rip": (tr("Rip"), "sm_rip"),
+                "convert_to_sheet_metal": (tr("Convert to Sheet Metal"), "sm_convert"),
             }
         )
-        parameters.FISSION180_PROPS.setdefault("Rip", [("Gap", "Gap")])
+        parameters.FISSION180_PROPS.setdefault("Rip", [("Gap", tr("Gap"))])
     except Exception as exc:
         warn("sheet metal timeline kinds: %s" % exc)
 
@@ -103,23 +104,23 @@ def _edit_later(obj):
 
 # -- Unfold --------------------------------------------------------------------------------------
 class UnfoldPanel(SheetPanel):
-    title = "Unfold"
+    title = tr("Unfold")
     icon = "sm_unfold"
     SLOTS = (
-        ("face", "Stationary Entity", planar_face, False),
-        ("bends", "Bends", bend_face, True),
+        ("face", tr("Stationary Entity"), planar_face, False),
+        ("bends", tr("Bends"), bend_face, True),
     )
 
     def __init__(self, doc, feature=None):
-        super().__init__(doc, "Unfold" if feature is None else "Edit Unfold", feature)
+        super().__init__(doc, tr("Unfold") if feature is None else tr("Edit Unfold"), feature)
 
     def build_fields(self):
         self.add_slot_rows()
-        self.all_bends = QtWidgets.QCheckBox("Unfold All Bends")
+        self.all_bends = QtWidgets.QCheckBox(tr("Unfold All Bends"))
         self.all_bends.setObjectName("Fission180UnfoldAll")
         self.all_bends.toggled.connect(lambda _on: self.update())
         self.layout.addRow(self.all_bends)
-        self.info = QtWidgets.QLabel("Pick a flat face that stays put, then the bends to lay flat.")
+        self.info = QtWidgets.QLabel(tr("Pick a flat face that stays put, then the bends to lay flat."))
         self.info.setWordWrap(True)
         self.layout.addRow(self.info)
 
@@ -146,7 +147,7 @@ class UnfoldPanel(SheetPanel):
         try:
             self._update()
         except Exception as exc:
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
 
     def _update(self):
         if self._closed or self.base is None:
@@ -154,10 +155,10 @@ class UnfoldPanel(SheetPanel):
         face = self.pick("face")
         bends = [] if self.all_bends.isChecked() else list(self.picks["bends"])
         if not face:
-            self.say("Pick the Stationary Entity: a flat top or bottom face of a wall.")
+            self.say(tr("Pick the Stationary Entity: a flat top or bottom face of a wall."))
             return
         if not bends and not self.all_bends.isChecked():
-            self.say("Pick the bends to unfold, or tick Unfold All Bends.")
+            self.say(tr("Pick the bends to unfold, or tick Unfold All Bends."))
             return
         if self.target is None:
             self.target = sheetmetal_flat.make_unfold(
@@ -171,21 +172,26 @@ class UnfoldPanel(SheetPanel):
         self.show_preview(True)
         state = list(self.target.State)
         if "Invalid" in state or "Error" in state:
-            self.say("⚠ " + failed_steps.why(self.target))
+            self.say("⚠ " + known_text(failed_steps.why(self.target)))
         else:
             self.say("")
-            self.info.setText(unfolder.bends_text(self.target.BendCount) + " laid flat.")
+            count = self.target.BendCount
+            self.info.setText(
+                trn("{n} bend laid flat.", "{n} bends laid flat.", count)
+                if count
+                else tr("no bends laid flat.")
+            )
 
     def ready(self):
         face = self.pick("face")
         unfold_all = self.all_bends.isChecked()
         bends = [] if unfold_all else list(self.picks["bends"])
         if not face:
-            return "Pick the Stationary Entity: a flat top or bottom face of a wall."
+            return tr("Pick the Stationary Entity: a flat top or bottom face of a wall.")
         if not bends and not unfold_all:
-            return "Pick the bends to unfold, or tick Unfold All Bends."
+            return tr("Pick the bends to unfold, or tick Unfold All Bends.")
         if self.target is None:
-            return "Pick the stationary face and the bends (or Unfold All Bends) first."
+            return tr("Pick the stationary face and the bends (or Unfold All Bends) first.")
         # OK keeps what the dialog shows now (QA: a bend cleared or Unfold All Bends unticked
         # after the preview left the step with the old picks, and OK kept those)
         sheetmetal_flat.update_unfold(self.target, self.base, face, bends, unfold_all)
@@ -193,18 +199,18 @@ class UnfoldPanel(SheetPanel):
         state = list(self.target.State)
         if "Invalid" not in state and "Error" not in state and self.target.BendCount == 0:
             # (QA: OK made an Unfold that changed nothing, and Refold then had nothing to do)
-            return "There is no bend to unfold: the body is flat already."
+            return tr("There is no bend to unfold: the body is flat already.")
         return None
 
 
 # -- Refold --------------------------------------------------------------------------------------
 class RefoldPanel(taskui.Panel):
-    title = "Refold"
+    title = tr("Refold")
     icon = "sm_refold"
     last = None
 
     def __init__(self, doc, body=None, feature=None):
-        super().__init__(doc, "Refold" if feature is None else "Edit Refold")
+        super().__init__(doc, tr("Refold") if feature is None else tr("Edit Refold"))
         RefoldPanel.last = self
         self.target = feature
         self.body = bodies.body_of(feature) if feature is not None else body
@@ -218,22 +224,21 @@ class RefoldPanel(taskui.Panel):
                 doc.recompute()
             unfold = self.target.Unfold
             label.setText(
-                "Folds the bends of %s back (%s); cuts made while they were flat follow them."
-                % (
-                    unfold.Label if unfold else "?",
-                    unfolder.bends_text(getattr(unfold, "BendCount", 0)),
+                tr("Folds the bends of {step} back ({bends}); cuts made while they were flat follow them.",
+                    step=unfold.Label if unfold else "?",
+                    bends=unfolder.bends_text(getattr(unfold, "BendCount", 0)),
                 )
             )
             self.show_status()
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
 
     def feature(self):
         return self.target
 
     def accept(self):
         if self.target is None:
-            self.message.setText("⚠ There is nothing to refold.")
+            self.message.setText(tr("⚠ There is nothing to refold."))
             return False
         return super().accept()
 
@@ -263,12 +268,12 @@ def _start_unfold():
             return
         if not sheetmetal.sheet_metal_bodies(doc):
             commands.tell(
-                "Unfold works on sheet metal: make a Flange or use Convert to Sheet Metal first."
+                tr("Unfold works on sheet metal: make a Flange or use Convert to Sheet Metal first.")
             )
             return
         body = open_body(doc)
         if body is not None:
-            commands.tell("%s is already unfolded: Refold it first." % body.Label)
+            commands.tell(tr("{body} is already unfolded: Refold it first.", body=body.Label))
             return
         Gui.Control.showDialog(UnfoldPanel(doc))
         log("unfold started")
@@ -285,7 +290,7 @@ def _start_refold():
             return
         body = open_body(doc)
         if body is None:
-            commands.tell("There is nothing to refold: Unfold some bends first.")
+            commands.tell(tr("There is nothing to refold: Unfold some bends first."))
             return
         Gui.Control.showDialog(RefoldPanel(doc, body))
         log("refold started")
@@ -309,16 +314,16 @@ def edit_refold(feature):
 
 def edit_convert(feature):
     commands.tell(
-        "Convert to Sheet Metal is one way (as in Fusion): change the rule in Sheet Metal "
-        "Rules, or delete the step."
+        tr("Convert to Sheet Metal is one way (as in Fusion): change the rule in Sheet Metal "
+        "Rules, or delete the step.")
     )
 
 
 class UnfoldCommand:
     def GetResources(self):
         return {
-            "MenuText": "Unfold",
-            "ToolTip": "Lay some or all bends of a sheet metal body flat, to cut across them",
+            "MenuText": tr("Unfold"),
+            "ToolTip": tr("Lay some or all bends of a sheet metal body flat, to cut across them"),
             "Pixmap": ui_icon_path("sm_unfold"),
         }
 
@@ -332,8 +337,8 @@ class UnfoldCommand:
 class RefoldCommand:
     def GetResources(self):
         return {
-            "MenuText": "Refold",
-            "ToolTip": "Fold the bends of the open Unfold back, with the cuts made meanwhile",
+            "MenuText": tr("Refold"),
+            "ToolTip": tr("Fold the bends of the open Unfold back, with the cuts made meanwhile"),
             "Pixmap": ui_icon_path("sm_refold"),
         }
 

@@ -14,6 +14,7 @@ from . import sketch_modify_tools as modify
 from . import sketch_project_tool as project
 from . import sketch_spun_ui as spun
 from . import ui_icon_path, warn
+from .i18n import tr
 
 
 class _ToolCommand:
@@ -52,105 +53,105 @@ COMMANDS = {
     "Fission180_SketchMidpointLine": _command(
         tools.MidpointLine,
         "sk_line_mid",
-        "A line drawn out both ways from its middle: click the middle, then an end "
-        "(or type the length and angle)",
+        tr("A line drawn out both ways from its middle: click the middle, then an end "
+        "(or type the length and angle)"),
     ),
     "Fission180_SketchRectangle3Point": _command(
         tools.ThreePointRectangle,
         "sk_rect_3pt",
-        "A rectangle at any angle: click two corners (one side), then the width (or type "
-        "the length, angle and width)",
+        tr("A rectangle at any angle: click two corners (one side), then the width (or type "
+        "the length, angle and width)"),
     ),
     "Fission180_SketchCircle2Point": _command(
         tools.TwoPointCircle,
         "sk_circle_2pt",
-        "A circle across two points: click both ends of the diameter",
+        tr("A circle across two points: click both ends of the diameter"),
     ),
     "Fission180_SketchCircle2Tangent": _command(
         tools.TwoTangentCircle,
         "sk_circle_2tan",
-        "A circle touching two lines: click the lines, then the side (or type the radius)",
+        tr("A circle touching two lines: click the lines, then the side (or type the radius)"),
     ),
     "Fission180_SketchCircle3Tangent": _command(
         tools.ThreeTangentCircle,
         "sk_circle_3tan",
-        "A circle touching three lines: click them, then click near the circle you want",
+        tr("A circle touching three lines: click them, then click near the circle you want"),
     ),
     "Fission180_SketchTangentArc": _command(
         tools.TangentArc,
         "sk_arc_tangent",
-        "An arc that continues a line or arc smoothly: click its end, then the arc's end",
+        tr("An arc that continues a line or arc smoothly: click its end, then the arc's end"),
     ),
     "Fission180_SketchPolygonEdge": _command(
         tools.EdgePolygon,
         "sk_poly_edge",
-        "A polygon from one edge: click the edge's two ends, then the side it goes to",
+        tr("A polygon from one edge: click the edge's two ends, then the side it goes to"),
     ),
     "Fission180_SketchSlotCenter": _command(
         tools.CenterToCenterSlot,
         "sk_slot_cc",
-        "A slot from the centres of its ends: click both centres, then the width",
+        tr("A slot from the centres of its ends: click both centres, then the width"),
     ),
     "Fission180_SketchSlotOverall": _command(
         tools.OverallSlot,
         "sk_slot_overall",
-        "A slot from its overall length: click both ends, then the width",
+        tr("A slot from its overall length: click both ends, then the width"),
     ),
     "Fission180_SketchSlotCenterPoint": _command(
         tools.CenterPointSlot,
         "sk_slot_cp",
-        "A slot around its middle: click the middle, then one end's centre, then the width",
+        tr("A slot around its middle: click the middle, then one end's centre, then the width"),
     ),
     "Fission180_SketchSlotArc3Point": _command(
         tools.ThreePointArcSlot,
         "sk_slot_arc3",
-        "A curved slot: click both end centres, a point on its centre arc, then the width",
+        tr("A curved slot: click both end centres, a point on its centre arc, then the width"),
     ),
     "Fission180_SketchConic": _command(
         tools.ConicCurve,
         "sk_conic",
-        "A conic curve: click the start, the end and the apex, then shape it with rho",
+        tr("A conic curve: click the start, the end and the apex, then shape it with rho"),
     ),
     "Fission180_SketchProjectToSurface": _command(
         project.ProjectToSurface,
         "sk_project",
-        "Project sketch curves or edges onto faces of the part (as 3D curves)",
+        tr("Project sketch curves or edges onto faces of the part (as 3D curves)"),
     ),
     "Fission180_SketchSpunProfile": _command(
         spun.SpunProfile,
         "sk_spun",
-        "The outline a body sweeps when it is spun about an axis, as curves of the sketch",
+        tr("The outline a body sweeps when it is spun about an axis, as curves of the sketch"),
     ),
     "Fission180_SketchTrim": _command(
         modify.Trim,
         "sk_trim",
-        "Remove the piece of a curve between the curves crossing it: click it, or press "
-        "and drag across several (T)",
+        tr("Remove the piece of a curve between the curves crossing it: click it, or press "
+        "and drag across several (T)"),
     ),
     "Fission180_SketchExtend": _command(
         modify.Extend,
         "sk_extend",
-        "Extend a line or arc to the next curve it meets: click near its end",
+        tr("Extend a line or arc to the next curve it meets: click near its end"),
     ),
     "Fission180_SketchBreak": _command(
-        modify.Break, "sk_break", "Break a curve where other curves cross it: click it"
+        modify.Break, "sk_break", tr("Break a curve where other curves cross it: click it")
     ),
     "Fission180_SketchCollinear": _command(
-        constrain.Collinear, "c_collinear", "Put two lines on one line: click them"
+        constrain.Collinear, "c_collinear", tr("Put two lines on one line: click them")
     ),
     "Fission180_SketchConcentric": _command(
         constrain.Concentric,
         "c_concentric",
-        "Give two circles, arcs or ellipses the same centre: click them",
+        tr("Give two circles, arcs or ellipses the same centre: click them"),
     ),
     "Fission180_SketchMidpoint": _command(
         constrain.Midpoint,
         "c_midpoint",
-        "Put a point at the middle of a line or arc: click the point, then the line",
+        tr("Put a point at the middle of a line or arc: click the point, then the line"),
     ),
     "Fission180_SketchCurvature": _command(
         constrain.Curvature,
         "c_smooth",
-        "Join a spline smoothly to a curve (curvature): click the spline, then the curve",
+        tr("Join a spline smoothly to a curve (curvature): click the spline, then the curve"),
     ),
 }

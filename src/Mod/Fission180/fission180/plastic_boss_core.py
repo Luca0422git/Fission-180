@@ -4,6 +4,7 @@ sides, Fission 180's default sizes for a screw and a plastic rule, the rule link
 that refuse what cannot be built, the rib angles. plastic_boss.py builds the geometry."""
 
 import copy
+from .i18n import pair, shown, tr
 
 TOL = 1e-6
 
@@ -56,6 +57,50 @@ SIDE_CHOICES = {
     "rib_profile": RIB_PROFILES,
     "rib_extent": RIB_EXTENTS,
 }
+
+# (the option, its name in the dialog, its unit)
+SIDE_FIELDS = [
+    ("diameter", tr("Outer Diameter"), "mm"),
+    ("wall", tr("Wall Thickness"), "mm"),
+    ("draft", tr("Draft Angle"), "deg"),
+    ("hole_diameter", tr("Hole Diameter"), "mm"),
+    ("hole_draft", tr("Hole Draft Angle"), "deg"),
+    ("hole_depth", tr("Hole Depth"), "mm"),
+    ("major_diameter", tr("Major Diameter"), "mm"),
+    ("major_depth", tr("Major Depth"), "mm"),
+    ("major_draft", tr("Major Draft Angle"), "deg"),
+    ("countersink_angle", tr("Countersink Angle"), "deg"),
+    ("step_diameter", tr("Alignment Diameter"), "mm"),
+    ("step_depth", tr("Alignment Depth"), "mm"),
+    ("step_draft", tr("Alignment Draft Angle"), "deg"),
+    ("clearance", tr("Offset Clearance"), "mm"),
+    ("root_radius", tr("Root Radius"), "mm"),
+    ("tip_radius", tr("Tip Radius"), "mm"),
+    ("hole_start_radius", tr("Hole Start Radius"), "mm"),
+    ("hole_end_radius", tr("Hole End Radius"), "mm"),
+    ("step_tip_radius", tr("Alignment Tip Radius"), "mm"),
+    ("step_root_radius", tr("Alignment Root Radius"), "mm"),
+    ("major_tip_radius", tr("Major Tip Radius"), "mm"),
+    ("major_root_radius", tr("Major Root Radius"), "mm"),
+]
+RIB_FIELDS = [
+    ("rib_total_angle", tr("Total Angle"), "deg"),
+    ("rib_rotation", tr("Rotation Angle"), "deg"),
+    ("rib_thickness", tr("Thickness"), "mm"),
+    ("rib_draft", tr("Draft Angle"), "deg"),
+    ("rib_length", tr("Rib Length"), "mm"),
+    ("rib_offset", tr("Step Offset"), "mm"),
+    ("rib_cut", tr("Cut Size"), "mm"),
+    ("rib_chamfer_angle", tr("Chamfer Angle"), "deg"),
+    ("rib_outer_draft", tr("Outer Draft Angle"), "deg"),
+]
+_TITLES = {key: title for key, title, _unit in SIDE_FIELDS + RIB_FIELDS}
+
+
+def _named(key):
+    """An option in a message: "hole depth", in another language as the dialog calls it."""
+    return pair(key.replace("_", " "), shown(_TITLES.get(key, key.replace("_", " "))))
+
 
 # Fields that follow the plastic rule while nobody typed over them: side field -> (rule
 # field, factor). A typed value drops the link of that field (dialog).
@@ -204,15 +249,15 @@ def check_options(options):
     fastener = dict(FASTENER_DEFAULTS)
     fastener.update(options.get("fastener") or {})
     if fastener["head"] not in FASTENER_HEADS:
-        raise BossError("Fastener: unknown head type %r" % fastener["head"])
+        raise BossError("Fastener: unknown head type %r" % (fastener["head"],))  # no-tr
     try:
         fastener["length"] = float(fastener["length"])
     except (TypeError, ValueError):
-        raise BossError("Fastener: the length must be a number (0 = auto).")
+        raise BossError(tr("Fastener: the length must be a number (0 = auto)."))
     if fastener["length"] < 0:
-        raise BossError("Fastener: the length cannot be negative (0 = auto).")
+        raise BossError(tr("Fastener: the length cannot be negative (0 = auto)."))
     if fastener["create"] and options["side1"]["shape"] == "blank":
-        raise BossError("Fastener: Side 1 is blank (no hole), there is no screw to place.")
+        raise BossError(tr("Fastener: Side 1 is blank (no hole), there is no screw to place."))
     if (
         fastener["create"]
         and fastener["head"] == "flat"
@@ -221,15 +266,15 @@ def check_options(options):
         # (QA: a countersunk head on a counterbore's floor or the outside face sank its cone
         # into the part: the screw collided with it)
         raise BossError(
-            "Fastener: a Flat (countersunk) head needs a countersink: set Side 1's Hole Type "
-            "to Countersink, or pick another head type."
+            tr("Fastener: a Flat (countersunk) head needs a countersink: set Side 1's Hole Type "
+            "to Countersink, or pick another head type.")
         )
     options["fastener"] = fastener
     for side in (1, 2):
         s = options["side%d" % side]
         for key, allowed in SIDE_CHOICES.items():
             if s.get(key) not in allowed:
-                raise BossError("Side %d: unknown %s %r" % (side, key, s.get(key)))
+                raise BossError("Side %d: unknown %s %r" % (side, key, s.get(key)))  # no-tr
         for key in (
             "hole_start_radius",
             "hole_end_radius",
@@ -244,47 +289,54 @@ def check_options(options):
             try:
                 s[key] = float(s[key])
             except (TypeError, ValueError, KeyError):
-                raise BossError("Side %d: %s must be a number" % (side, key.replace("_", " ")))
+                raise BossError(tr("Side {side}: {option} must be a number", side=side, option=_named(key)))
         s["rib_count"] = int(s.get("rib_count", 4))
         each = s.get("rib_extents") or []
         if not isinstance(each, list) or any(e not in RIB_EACH for e in each):
-            raise BossError(
-                "Side %d: each rib is By Length, To Next or Suppressed (%r)" % (side, each)
-            )
+            raise BossError("Side %d: each rib is By Length, To Next or Suppressed (%r)" % (side, each))  # no-tr
         s["rib_extents"] = list(each)
         if not s.get("enabled", True):
             continue
-        name = "Side %d" % side
+        name = tr("Side {side}", side=side)
         hole = s["shape"] != "blank"
         od = outer_diameter(s)
         if od <= TOL:
-            raise BossError("%s: the outer diameter must be more than 0." % name)
+            raise BossError(tr("{name}: the outer diameter must be more than 0.", name=name))
         if hole and s["hole_diameter"] <= TOL:
-            raise BossError("%s: the hole diameter must be more than 0." % name)
+            raise BossError(tr("{name}: the hole diameter must be more than 0.", name=name))
         if hole and s["hole_diameter"] >= od - TOL:
             raise BossError(
-                "%s: the hole (%.2f mm) must be smaller than the outer diameter (%.2f mm)."
-                % (name, s["hole_diameter"], od)
+                tr(
+                    "{name}: the hole ({hole} mm) must be smaller than the outer diameter ({diameter} mm).",
+                    name=name,
+                    hole="%.2f" % s["hole_diameter"],
+                    diameter="%.2f" % od,
+                )
             )
         if hole and s["hole"] != "simple" and s["major_diameter"] <= s["hole_diameter"] + TOL:
             raise BossError(
-                "%s: the %s diameter must be larger than the hole diameter."
-                % (name, "counterbore" if s["hole"] == "counterbore" else "countersink")
+                tr("{name}: the counterbore diameter must be larger than the hole diameter.", name=name)
+                if s["hole"] == "counterbore"
+                else tr("{name}: the countersink diameter must be larger than the hole diameter.", name=name)
             )
         if hole and s["hole"] == "countersink" and not 10.0 <= s["countersink_angle"] <= 170.0:
-            raise BossError("%s: the countersink angle must be 10-170 degrees." % name)
+            raise BossError(tr("{name}: the countersink angle must be 10-170 degrees.", name=name))
         if s["step"] != "none" and (s["step_diameter"] <= TOL or s["step_depth"] <= TOL):
-            raise BossError("%s: the alignment step needs a diameter and a depth." % name)
+            raise BossError(tr("{name}: the alignment step needs a diameter and a depth.", name=name))
         if s["step"] == "in" and s["step_diameter"] >= od - TOL:
             raise BossError(
-                "%s: the alignment recess must be narrower than the boss (%.2f mm across, the "
-                "boss %.2f mm): make the Alignment Diameter smaller or set the Step Type to None."
-                % (name, s["step_diameter"], od)
+                tr(
+                    "{name}: the alignment recess must be narrower than the boss ({recess} mm across, the "
+                    "boss {boss} mm): make the Alignment Diameter smaller or set the Step Type to None.",
+                    name=name,
+                    recess="%.2f" % s["step_diameter"],
+                    boss="%.2f" % od,
+                )
             )
         if s["step"] == "in" and hole and s["step_diameter"] <= s["hole_diameter"] + TOL:
-            raise BossError("%s: the alignment recess must be wider than the hole." % name)
+            raise BossError(tr("{name}: the alignment recess must be wider than the hole.", name=name))
         if s["step"] == "out" and hole and s["step_diameter"] <= s["hole_diameter"] + TOL:
-            raise BossError("%s: the alignment spigot must be wider than the hole." % name)
+            raise BossError(tr("{name}: the alignment spigot must be wider than the hole.", name=name))
         for key in (
             "draft",
             "hole_draft",
@@ -294,7 +346,7 @@ def check_options(options):
             "step_draft",
         ):
             if not 0.0 <= s[key] < 30.0:
-                raise BossError("%s: draft angles must be 0-30 degrees." % name)
+                raise BossError(tr("{name}: draft angles must be 0-30 degrees.", name=name))
         for key in (
             "clearance",
             "root_radius",
@@ -309,24 +361,24 @@ def check_options(options):
             "major_root_radius",
         ):
             if s[key] < 0:
-                raise BossError("%s: %s cannot be negative." % (name, key.replace("_", " ")))
+                raise BossError(tr("{name}: {option} cannot be negative.", name=name, option=_named(key)))
         if s.get("ribs"):
             if s["rib_count"] < 1:
-                raise BossError("%s: the ribs need a quantity of 1 or more." % name)
+                raise BossError(tr("{name}: the ribs need a quantity of 1 or more.", name=name))
             if not 0.0 < s["rib_total_angle"] <= 360.0:
-                raise BossError("%s: the ribs' total angle must be 0-360 degrees." % name)
+                raise BossError(tr("{name}: the ribs' total angle must be 0-360 degrees.", name=name))
             if s["rib_thickness"] <= TOL:
-                raise BossError("%s: the rib thickness must be more than 0." % name)
+                raise BossError(tr("{name}: the rib thickness must be more than 0.", name=name))
             extents = rib_extents(s)
             if all(e == "suppressed" for e in extents):
-                raise BossError("%s: every rib is suppressed: switch the ribs off." % name)
+                raise BossError(tr("{name}: every rib is suppressed: switch the ribs off.", name=name))
             if "length" in extents and s["rib_length"] <= od / 2.0 + TOL:
                 raise BossError(
-                    "%s: the rib length (from the boss axis) must reach past the boss "
-                    "(more than %.2f mm)." % (name, od / 2.0)
+                    tr("{name}: the rib length (from the boss axis) must reach past the boss "
+                    "(more than {radius} mm).", name=name, radius="%.2f" % (od / 2.0,))
                 )
             if s["rib_offset"] < 0 or s["rib_cut"] < 0:
-                raise BossError("%s: rib sizes cannot be negative." % name)
+                raise BossError(tr("{name}: rib sizes cannot be negative.", name=name))
     return options
 
 
@@ -364,6 +416,6 @@ def summary(options):
         s = options["side%d" % side]
         if not s.get("enabled", True):
             continue
-        hole = "no hole" if s["shape"] == "blank" else s["hole"]
-        parts.append("side %d: dia %.2f, %s" % (side, outer_diameter(s), hole))
+        hole = "no hole" if s["shape"] == "blank" else s["hole"]  # no-tr
+        parts.append("side %d: dia %.2f, %s" % (side, outer_diameter(s), hole))  # no-tr (the log)
     return "; ".join(parts)

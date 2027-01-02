@@ -30,6 +30,7 @@ from . import bodies
 from . import failed_steps
 from . import merge_faces
 from . import parameters
+from .i18n import known_text, tjoin, tr
 
 TYPE = "PartDesign::FeaturePython"
 FISSION180_TYPE = "DeleteFace"
@@ -57,7 +58,7 @@ def plan(entries):
                 found["components"].append(obj)
             continue
         if obj.TypeId in STEP_TYPES_NOT_DELETABLE or getattr(obj, "Role", None):
-            found["refused"] = "The origin and its planes and axes cannot be deleted."
+            found["refused"] = tr("The origin and its planes and axes cannot be deleted.")
             continue
         if bodies.is_body(obj) and not short:
             if obj not in found["bodies"]:
@@ -72,11 +73,11 @@ def plan(entries):
         if obj.TypeId == "Sketcher::SketchObject" and short.startswith("InternalFace"):
             # a closed area clicked after Finish Sketch: it is made by the curves around it
             found["refused"] = (
-                "A sketch area goes with the curves around it: edit the sketch to change it."
+                tr("A sketch area goes with the curves around it: edit the sketch to change it.")
             )
             continue
         if obj.TypeId == "Sketcher::SketchObject" and short:
-            found["refused"] = "Points of a sketch are deleted with the sketch's curves."
+            found["refused"] = tr("Points of a sketch are deleted with the sketch's curves.")
             continue
         if short.startswith("Face") and _plain_solid(obj):
             # A solid without history (a STEP file opened by FreeCAD, a converted mesh): it
@@ -90,7 +91,7 @@ def plan(entries):
             feature = body.Tip
             name = short if obj in (body, feature) else _same_face(obj, short, feature)
             if feature is None or not name:
-                found["refused"] = "That face is not on the body as it is now."
+                found["refused"] = tr("That face is not on the body as it is now.")
                 continue
             found["faces"].setdefault(feature, [])
             if name not in found["faces"][feature]:
@@ -98,8 +99,8 @@ def plan(entries):
             continue
         if short.startswith(("Edge", "Vertex")):
             found["refused"] = (
-                "Edges and corners of a solid cannot be deleted. Select a face, a body, a "
-                "sketch or a step."
+                tr("Edges and corners of a solid cannot be deleted. Select a face, a body, a "
+                "sketch or a step.")
             )
             continue
         if not short and obj not in found["steps"]:
@@ -190,7 +191,7 @@ def _keep_attached(doc, gone):
         mode = getattr(obj, "MapMode", None)
         if mode and mode != "Deactivated":
             obj.MapMode = "Deactivated"  # keeps its current placement
-        _warn_step(obj, "Lost the face or plane it was on (deleted); it stays where it was.")
+        _warn_step(obj, tr("Lost the face or plane it was on (deleted); it stays where it was."))
 
 
 def _show_profiles(doc, gone):
@@ -506,7 +507,7 @@ def _run(doc, found, title, heal):
     from . import timeline_ops
 
     if is_empty(found):
-        raise DeleteError(found.get("refused") or "Select what to delete.")
+        raise DeleteError(found.get("refused") or tr("Select what to delete."))
     if not doc.UndoMode:
         doc.UndoMode = 1
     from . import pattern
@@ -640,10 +641,10 @@ class DeleteFaceFeature:
     def _build(self, obj):
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
-            raise DeleteError("There is no solid before this step.")
+            raise DeleteError(tr("There is no solid before this step."))
         link = obj.Faces
         if not link or not link[1]:
-            raise DeleteError("No faces to delete.")
+            raise DeleteError(tr("No faces to delete."))
         source, names = link[0], list(link[1])
         faces = []
         for name in names:
@@ -651,7 +652,7 @@ class DeleteFaceFeature:
                 faces.append(source.Shape.getElement(name))
             except Exception:
                 raise DeleteError(
-                    "The face %s no longer exists (an earlier step changed the model)." % name
+                    tr("The face {name} no longer exists (an earlier step changed the model).", name=name)
                 )
         obj.Shape = _heal_for_step(base.Shape, faces, refine=bool(obj.Refine))
 
@@ -818,26 +819,32 @@ def _heal(shape, faces, refine=True):
             "delete_faces",
             [shape] + faces,
             {"refine": bool(refine)},
-            "Closing the gap. This shape takes the geometry kernel a while.",
+            tr("Closing the gap. This shape takes the geometry kernel a while."),
         )
     except kernel_limit.Cancelled:
-        raise DeleteError("Cancelled: nothing was deleted.")
+        raise DeleteError(tr("Cancelled: nothing was deleted."))
     except kernel_limit.TooLong:
-        raise DeleteError(_TOO_LONG % kernel_limit.LIMIT_S[0])
+        raise DeleteError(_too_long(kernel_limit.LIMIT_S[0]))
     except kernel_limit.Refused as exc:
-        raise DeleteError(str(exc) or _GAVE_UP)
+        raise DeleteError(known_text(str(exc)) or _GAVE_UP)
     return _heal_here(shape, faces, refine) if got is None else got[1][0]
 
 
 _WHAT_TO_DO = (
-    " Pick all the faces of the feature together (a boss's sides and top, a pocket's walls and "
-    "floor), delete the step that made them in the timeline, or use Replace Face."
+    tr("Pick all the faces of the feature together (a boss's sides and top, a pocket's walls and "
+    "floor), delete the step that made them in the timeline, or use Replace Face.")
 )
-_TOO_LONG = (
-    "The faces around this one could not be made to meet within %.0f seconds, so nothing was "
-    "deleted." + _WHAT_TO_DO
+_GAVE_UP = tjoin(
+    " ", [tr("The faces around this one could not be made to meet, so nothing was deleted."), _WHAT_TO_DO]
 )
-_GAVE_UP = "The faces around this one could not be made to meet, so nothing was deleted." + _WHAT_TO_DO
+
+
+def _too_long(seconds):
+    said = tr(
+        "The faces around this one could not be made to meet within {seconds} seconds, so nothing was deleted.",
+        seconds="%.0f" % seconds,
+    )
+    return tjoin(" ", [said, _WHAT_TO_DO])
 
 
 def _heal_here(shape, faces, refine=True):
@@ -928,4 +935,4 @@ def _face_failure(step):
         text = failed_steps.why(step)
     except Exception:
         text = ""
-    return text or "These faces cannot be deleted."
+    return text or tr("These faces cannot be deleted.")

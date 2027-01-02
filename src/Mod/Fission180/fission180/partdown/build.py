@@ -33,6 +33,7 @@ from . import (
 from .making import BETWEEN, Cannot, mark
 from .now import KEY, QUIET, ROLE
 from .text import Trouble
+from ..i18n import tfmt, tjoin, tr
 
 
 def comment(param):
@@ -40,7 +41,7 @@ def comment(param):
     words = [param.get("label") or param.get("note") or ""]
     low, high = param.get("min"), param.get("max")
     if low is not None or high is not None:
-        words.append("%s to %s" % tuple("..." if v is None else values.digits(values.number(v)) for v in (low, high)))
+        words.append("%s to %s" % tuple("..." if v is None else values.digits(values.number(v)) for v in (low, high)))  # no-tr
     return " | ".join(w for w in words if w)
 
 
@@ -110,7 +111,7 @@ CONVERTED = ("sketch", "extrude", "cut", "import", "fillet",
 WHY_NOT = {
     "skin": BETWEEN,
     "sew": BETWEEN,
-    "fill": "the file does not say how high the new face stands or how it runs, and Fission's Patch could make another one.",
+    "fill": tr("the file does not say how high the new face stands or how it runs, and Fission's Patch could make another one."),
 }
 
 
@@ -136,7 +137,7 @@ class Part_(build_import.Imports):
     def run(self):
         for i, step in enumerate(self.plan["steps"]):
             if self.plan.get("stop_at") is not None and i >= self.plan["stop_at"]:
-                self.failed = (step, step.get("cannot") or "the file could not be read from here.")
+                self.failed = (step, step.get("cannot") or tr("the file could not be read from here."))
                 break
             if step.get("off"):
                 continue
@@ -152,8 +153,12 @@ class Part_(build_import.Imports):
                     log("partdown %s line %s: %s" % (step["file"], step["line"], traceback.format_exc()))
                 reason = str(exc) or type(exc).__name__
                 if self.loose is not None:  # (OpenCASCADE often cannot join anything to such a pair)
-                    reason += " Line %s before it is a likely cause: %s only touches the solid there." % (
-                        self.loose["line"], self.loose["id"])  # fmt: skip
+                    cause = tr(
+                        "Line {line} before it is a likely cause: {step} only touches the solid there.",
+                        line=self.loose["line"],
+                        step=self.loose["id"],
+                    )
+                    reason = tjoin(" ", [reason, cause])
                 self.failed = (step, reason)
                 self._take_back(step)
                 break
@@ -208,7 +213,11 @@ class Part_(build_import.Imports):
             return
         make = getattr(self, "_" + op) if op in CONVERTED else None
         if make is None:
-            raise Cannot("%s: %s" % (op, WHY_NOT[op]) if op in WHY_NOT else "%s is not converted yet." % op)
+            raise Cannot(
+                tfmt("{feature}: {reason}", feature=op, reason=WHY_NOT[op])
+                if op in WHY_NOT
+                else tr("{feature} is not converted yet.", feature=op)
+            )
         before = self.shape()
         known = {o.Name for o in self.doc.Objects}
         try:
@@ -252,7 +261,7 @@ class Part_(build_import.Imports):
     def _tip(self):
         tip = self.body.Tip
         if tip is None or tip.Shape.isNull() or not tip.Shape.Solids:
-            raise Cannot("there is no solid yet.")
+            raise Cannot(tr("there is no solid yet."))
         return tip
 
     def _compute(self, obj):
@@ -260,7 +269,9 @@ class Part_(build_import.Imports):
         state = list(obj.State)
         if "Invalid" in state or "Error" in state or obj.Shape.isNull() or not obj.Shape.Solids:
             why = failed_steps.why(obj).strip()
-            raise Cannot("the step does not build%s" % (": " + why if why not in ("", "Valid", "Touched") else "."))
+            if why in ("", "Valid", "Touched"):
+                raise Cannot(tr("the step does not build."))
+            raise Cannot(tr("the step does not build: {reason}", reason=why))
 
     def formula(self, num, unit="mm"):
         return self.names.text(num, unit)
@@ -294,7 +305,7 @@ class Part_(build_import.Imports):
         sketch.MakeInternals = True
         sketch.recompute()
         if "Invalid" in list(sketch.State):
-            raise Cannot("the sketch cannot be solved.")
+            raise Cannot(tr("the sketch cannot be solved."))
         self.regions[step["id"]] = sketches.regions(sketch, step)
         follow.attach(sketch, step, drawing, self.names)
         now.remember(sketch, drawing)
@@ -345,7 +356,7 @@ class Part_(build_import.Imports):
         name = step["sketch"]
         sketch = self.made.get(name)
         if sketch is None:
-            raise Cannot("its sketch %s was not built." % name)
+            raise Cannot(tr("its sketch {name} was not built.", name=name))
         return sketch, [(sketch, sub) for sub, _point in self.regions[name]]
 
     def _side(self, sketch):
@@ -367,7 +378,7 @@ class Part_(build_import.Imports):
         if step.get("along") or step.get("loft"):
             return self._cut_along(step)
         if not step.get("sketch"):
-            raise Cannot("cut with a surface: " + BETWEEN)
+            raise Cannot(tr("cut with a surface: {reason}", reason=BETWEEN))
         self._tip()
         return self._pushed(step, "intersect" if step.get("outside") else "cut", -1.0)
 
@@ -377,7 +388,7 @@ class Part_(build_import.Imports):
         if step.get("wrap"):
             return self._wrapped(step)
         if step.get("upright"):
-            raise Cannot("upright: is not converted yet.")
+            raise Cannot(tr("upright: is not converted yet."))
         sketch, profile = self._profile(step)
         side = self._side(sketch) * way * (-1.0 if step.get("down") else 1.0)
         options, formulas = {"operation": operation, "bodies": None, "apart": True}, {}
@@ -417,8 +428,8 @@ class Part_(build_import.Imports):
             except Cannot:
                 if size is not None or step.get("to"):
                     raise
-                raise Cannot("right through, Fission's cut runs far past the part, and with this draft its sides meet "
-                             "on the way. With depth: it can be made.")  # fmt: skip
+                raise Cannot(tr("right through, Fission's cut runs far past the part, and with this draft its sides meet "
+                             "on the way. With depth: it can be made."))  # fmt: skip
         self.traces[step["id"]] = self._pushed_faces(step, feature)
         return feature
 
@@ -501,11 +512,11 @@ class Part_(build_import.Imports):
         shape = self._tip().Shape
         if step.get("axis"):
             if not step.get("at"):
-                raise Cannot("axis() needs at: the face that the frame lies on.")
+                raise Cannot(tr("axis() needs at: the face that the frame lies on."))
             axis, on = self._axis_of(step, shape)
             _name, face, way = faces.one_flat(step["at"], self.traces, shape)
             if abs(axis.dot(way)) < 1e-9:
-                raise Cannot("the axis does not cross the face it is counted from.")
+                raise Cannot(tr("the axis does not cross the face it is counted from."))
             at = on + axis * ((face.CenterOfMass - on).dot(way) / axis.dot(way))
             z = axis if axis.dot(way) > 0 else axis * -1.0
         elif step.get("face"):
@@ -517,7 +528,7 @@ class Part_(build_import.Imports):
                 at = App.Vector(*told)
                 at = at + z * (face.CenterOfMass - at).dot(z)
         else:
-            raise Cannot("this frame is not converted yet.")
+            raise Cannot(tr("this frame is not converted yet."))
         return App.Placement(at, App.Rotation(App.Vector(0, 0, 1), z))
 
     # -- copies of steps
@@ -569,7 +580,7 @@ class Part_(build_import.Imports):
             name = step["within"]
             sketch, plan = self.made.get(name), self.steps[name]
             if sketch is None:
-                raise Cannot("its sketch %s was not built." % name)
+                raise Cannot(tr("its sketch {name} was not built.", name=name))
             both = step.get("both") or plan["plane"]["on"] == "face"
             side = 0 if both else (-1 if step.get("down") else 1)
             presspull.stay_within(feature, sketch, [sub for sub, _point in self.regions[name]], side)

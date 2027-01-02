@@ -21,12 +21,13 @@ Saved with the design; every change is one undo step (the caller's).
 import json
 
 from . import bodies, log
+from .i18n import tjoin, tr, trn
 
 TYPE = "SelectionSet"
 OBJECTS = "Objects"
 ELEMENTS = "Elements"
 SIGNATURES = "Fission180Signatures"
-FOLDER = "Selection Sets"
+FOLDER = tr("Selection Sets")
 
 
 class SetError(ValueError):
@@ -84,9 +85,9 @@ def next_label(doc):
     """ "Selection Set1", "Selection Set2"... (Fusion's names), the first one not taken."""
     taken = {o.Label for o in doc.Objects}
     n = 1
-    while "Selection Set%d" % n in taken:
+    while "Selection Set%d" % n in taken:  # no-tr
         n += 1
-    return "Selection Set%d" % n
+    return "Selection Set%d" % n  # no-tr (a name in the design)
 
 
 # -- what a pick is ----------------------------------------------------------------------------
@@ -142,7 +143,7 @@ def _entries(picks):
 def _store(obj, picks):
     entries = _entries(picks)
     if not entries:
-        raise SetError("Select something first (bodies, faces, edges, sketches...).")
+        raise SetError(tr("Select something first (bodies, faces, edges, sketches...)."))
     whole = [o for o, e in entries if not e]
     grouped = {}
     order = []
@@ -171,7 +172,7 @@ def create(doc, picks, label=None):
     step. Returns it."""
     entries = _entries(picks)
     if not entries:
-        raise SetError("Select something first (bodies, faces, edges, sketches...).")
+        raise SetError(tr("Select something first (bodies, faces, edges, sketches...)."))
     obj = doc.addObject("App::FeaturePython", TYPE)
     SelectionSetFeature(obj)
     obj.Label = label or next_label(doc)
@@ -272,11 +273,25 @@ def describe(obj):
     for o, e in members(obj):
         kind = e.rstrip("0123456789").lower() if e else _kind_word(o)
         counts[kind] = counts.get(kind, 0) + 1
-    parts = []
-    for kind, n in sorted(counts.items()):
-        word = kind if n == 1 else (kind[:-1] + "ices" if kind == "vertex" else kind + "s")
-        parts.append("%d %s" % (n, word))
-    return ", ".join(parts) or "nothing (what it held is gone)"
+    parts = [_counted(kind, n) for kind, n in sorted(counts.items())]
+    return tjoin(", ", parts) or tr("nothing (what it held is gone)")
+
+
+_COUNTED = {
+    "body": lambda n: trn("{n} body", "{n} bodies", n),
+    "component": lambda n: trn("{n} component", "{n} components", n),
+    "edge": lambda n: trn("{n} edge", "{n} edges", n),
+    "face": lambda n: trn("{n} face", "{n} faces", n),
+    "object": lambda n: trn("{n} object", "{n} objects", n),
+    "sketch": lambda n: trn("{n} sketch", "{n} sketches", n),
+    "vertex": lambda n: trn("{n} vertex", "{n} vertices", n),
+}
+
+
+def _counted(kind, n):
+    if kind in _COUNTED:
+        return _COUNTED[kind](n)
+    return "%d %s" % (n, kind if n == 1 else kind + "s")  # no-tr
 
 
 def _kind_word(obj):

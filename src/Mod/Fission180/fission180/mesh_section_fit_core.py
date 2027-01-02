@@ -20,6 +20,7 @@ point where they meet."""
 import math
 
 import numpy as np
+from .i18n import tr
 
 LINE, ARC, CIRCLE, ELLIPSE, SPLINE = "line", "arc", "circle", "ellipse", "spline"
 
@@ -202,7 +203,7 @@ def usual_tolerance(section):
 def _array(points):
     pts = np.asarray(points, dtype=float)
     if len(pts) < 2:
-        raise FitError("That piece of the section is too short.")
+        raise FitError(tr("That piece of the section is too short."))
     return pts
 
 
@@ -252,7 +253,7 @@ def fit_line(points):
     mid, d = _line_through(pts, _weights(pts))
     a, b = mid + d * (d @ (pts[0] - mid)), mid + d * (d @ (pts[-1] - mid))
     if math.dist(a, b) < 1e-9:
-        raise FitError("That piece of the section is too short for a line.")
+        raise FitError(tr("That piece of the section is too short for a line."))
     return {"kind": LINE, "a": tuple(a), "b": tuple(b)}
 
 
@@ -265,7 +266,7 @@ def _circle_through(pts, w):
     right = (q * q).sum(axis=1) * root
     found, _res, rank, _sv = np.linalg.lstsq(system, right, rcond=1e-12)
     if rank < 3:
-        raise FitError("That piece of the section is straight: no circle fits it.")
+        raise FitError(tr("That piece of the section is straight: no circle fits it."))
     c = found[:2] / 2.0
     r = math.sqrt(max(found[2] + c @ c, 1e-18))
     for _ in range(12):  # (the start is pulled inwards on short noisy arcs)
@@ -277,14 +278,14 @@ def _circle_through(pts, w):
         if np.abs(step).max() < 1e-10 * max(r, 1.0):
             break
     if not (math.isfinite(r) and r > 0):
-        raise FitError("No circle fits that piece of the section.")
+        raise FitError(tr("No circle fits that piece of the section."))
     return mid + c, float(r)
 
 
 def fit_circle(points):
     pts = _array(points)
     if len(pts) < 3:
-        raise FitError("A circle needs more than a straight piece.")
+        raise FitError(tr("A circle needs more than a straight piece."))
     c, r = _circle_through(pts, _weights(pts, closed=True))
     return {"kind": CIRCLE, "center": tuple(c), "radius": r}
 
@@ -319,10 +320,10 @@ def fit_arc(points):
     """The arc nearest to the points, from beside the first to beside the last."""
     pts = _array(points)
     if len(pts) < 3:
-        raise FitError("That piece of the section is straight: pick Line for it.")
+        raise FitError(tr("That piece of the section is straight: pick Line for it."))
     c, r = _circle_through(pts, _weights(pts))
     if r > 1e3 * max(np.ptp(pts, axis=0).max(), 1e-9):
-        raise FitError("That piece of the section is straight: pick Line for it.")
+        raise FitError(tr("That piece of the section is straight: pick Line for it."))
     middle = even(pts, 3)[1]
     return arc_over(_on_circle(c, r, pts[0]), _on_circle(c, r, middle), _on_circle(c, r, pts[-1]))
 
@@ -330,7 +331,7 @@ def fit_arc(points):
 def fit_ellipse(points):
     pts = _array(points)
     if len(pts) < 5:
-        raise FitError("An ellipse needs a rounder section.")
+        raise FitError(tr("An ellipse needs a rounder section."))
     mid = pts.mean(axis=0)
     scale = max(np.abs(pts - mid).max(), 1e-12)
     x, y = ((pts - mid) / scale).T
@@ -340,12 +341,12 @@ def fit_ellipse(points):
     a, b, c, d, e = np.linalg.lstsq(system, w, rcond=None)[0]
     det = 4.0 * a * c - b * b
     if det <= 1e-9:
-        raise FitError("No ellipse fits that section.")
+        raise FitError(tr("No ellipse fits that section."))
     cx, cy = (b * e - 2.0 * c * d) / det, (b * d - 2.0 * a * e) / det
     level = 1.0 + a * cx * cx + b * cx * cy + c * cy * cy
     values, vectors = np.linalg.eigh(np.array([[a, b / 2.0], [b / 2.0, c]]))
     if values[0] <= 0 or level <= 0:
-        raise FitError("No ellipse fits that section.")
+        raise FitError(tr("No ellipse fits that section."))
     major, minor = math.sqrt(level / values[0]) * scale, math.sqrt(level / values[1]) * scale
     axis = vectors[:, 0]
     return {
@@ -402,7 +403,7 @@ def fit_spline(points, closed, tolerance):
     line (the best one of MOST_POLES when none does). An open one starts and ends on it."""
     pts = _array(points)
     if closed and len(pts) < 3:
-        raise FitError("A closed spline needs a closed section.")
+        raise FitError(tr("A closed spline needs a closed section."))
     best = None
     for count in (4, 5, 6, 8, 10, 12, 16, 20, 26, 34, 44, 56, 72, MOST_POLES):
         if closed and count < 6:
@@ -758,7 +759,7 @@ def _outline(section, tolerance, piece_tolerance):
     pts = np.asarray(section["points"], dtype=float)
     closed = section["closed"]
     if tolerance <= 0:
-        raise FitError("The tolerance must be more than 0.")
+        raise FitError(tr("The tolerance must be more than 0."))
     if closed and len(pts) >= 8:
         try:
             whole = fit_circle(pts)

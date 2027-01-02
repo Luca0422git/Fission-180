@@ -10,18 +10,19 @@ from collections import Counter
 from . import board_ops, geom, items, model, place, poly
 from . import eagle_draw as draw
 from .eagle_lib import Shelf, clean, hole, say_counts, variants_said
-from .eagle_xml import EagleFileError, Turn, barred, number_of, plain, some, turn_of
+from .eagle_xml import EagleFileError, Turn, barred, plain, some, turn_of
 from .units import MM, angle as tidy
+from ..i18n import tr, trn
 
 DEFAULT_RANK = 1
-NOT_POURED = "An EAGLE file holds only the outlines of its pours: pour them (Rebuild) before you check or make the board."
+NOT_POURED = tr("An EAGLE file holds only the outlines of its pours: pour them (Ratsnest) before you check or make the board.")
 
 
 def read_board(root, stem, report):
     """(Board, Rules, Source) of a .brd file's root."""
     node = next(iter(root.inside("drawing", "board")), None)
     if node is None:
-        raise EagleFileError("This EAGLE file holds no board.")
+        raise EagleFileError(tr("This EAGLE file holds no board."))
     return Source(node, root, stem, report).read()
 
 
@@ -54,7 +55,7 @@ class Source:
         self._origin()
         out.origin = [self.frame.dx, self.frame.dy]
         out.grid_origin = list(out.origin)
-        out.title = model.TitleBlock(title=self.attributes.get("TITLE") or self.stem)
+        out.title = model.TitleBlock(title=self.attributes.get("TITLE") or self.stem)  # no-tr
         out.fields = dict(self.attributes)
         out.mask_margin = self.rules.length("mlMaxStopFrame")
         for signal in node.inside("signals", "signal"):
@@ -117,7 +118,7 @@ class Source:
             elif one.tag == "polygon":
                 self._pour(one, name)
             else:
-                self.counts["<%s> in a signal" % one.tag] += 1
+                self.counts[tr("<{element}> in a signal", element=one.tag)] += 1
 
     def _track(self, node, net, layer):
         points = [self.frame(p) for p in draw.wire_points(node)]
@@ -367,7 +368,7 @@ class Source:
                     self.shelf.counts["milling"] += 1
                 out.graphics += [self._new(one) for one in draw.drawn(node, self.frame, self.layers.name(number))]
         else:
-            self.counts["<%s> on the board" % tag] += 1
+            self.counts[tr("<{element}> on the board", element=tag)] += 1
 
     @staticmethod
     def _new(one):
@@ -455,7 +456,7 @@ class Source:
         found = []
         for node in nodes or ():
             number = int(node.number("number"))
-            name = "Default" if number == 0 else node.get("name") or "class %d" % number
+            name = "Default" if number == 0 else node.get("name") or "class %d" % number  # no-tr
             while number and (name in names.values() or name == "Default"):
                 name += "_%d" % number
             names[number] = name
@@ -473,7 +474,7 @@ class Source:
             if a != b and value and a in ours and b in ours:
                 value = max(value, least)
                 if value != max(ours[a].clearance, ours[b].clearance):
-                    custom.append(_rule("EAGLE: %s to %s" % (ours[a].name, ours[b].name), "A.NetClass == '%s' && B.NetClass == '%s'" % (
+                    custom.append(_rule("EAGLE: %s to %s" % (ours[a].name, ours[b].name), "A.NetClass == '%s' && B.NetClass == '%s'" % (  # no-tr
                         _quoted(ours[a].name), _quoted(ours[b].name)), value))
         for node in self.node.inside("signals", "signal"):
             number = int(node.number("class"))
@@ -486,8 +487,8 @@ class Source:
         for name, value in pairs.items():
             if value > least:
                 one, two = (kinds[name[:4]], kinds[name[4:]]) if name.startswith("Wire") else (kinds[name[:3]], kinds[name[3:]])
-                condition = "A.Type == '%s' && B.Type == '%s' && A.NetClass == 'Default' && B.NetClass == 'Default'" % (one, two)
-                custom.append(_rule("EAGLE: %s to %s" % (one.lower(), two.lower()), condition, value))
+                condition = "A.Type == '%s' && B.Type == '%s' && A.NetClass == 'Default' && B.NetClass == 'Default'" % (one, two)  # no-tr
+                custom.append(_rule("EAGLE: %s to %s" % (one.lower(), two.lower()), condition, value))  # no-tr: a name in the board's file
 
     # ---------------------------------------------------------------------------------------- what to say
     def _tell(self):
@@ -497,41 +498,47 @@ class Source:
             "pours": len([one for one in out.zones if not one.keepout]), "copper layers": len(self.layers.copper), "not routed": counts.pop("airwires", 0),
         })  # fmt: skip
         if self.lost:
-            report.say("Parts are missing on the board, because the file does not have their packages: %s." % some(self.lost))
+            report.say(tr("Parts are missing on the board, because the file does not have their packages: {parts}.", parts=some(self.lost)))
         if self.holes:
-            report.say("%s of the board itself became small parts without a name on the parts list." % number_of(self.holes, "hole"))
+            report.say(trn("{n} hole of the board itself became small parts without a name on the parts list.",
+                           "{n} holes of the board itself became small parts without a name on the parts list.", self.holes))
         if counts["vias"]:
-            report.say("%s drawn square or octagonal in EAGLE: ours are round, of the same width." % number_of(counts.pop("vias"), "via is", "vias are"))
+            report.say(trn("{n} via is drawn square or octagonal in EAGLE: ours are round, of the same width.",
+                           "{n} vias are drawn square or octagonal in EAGLE: ours are round, of the same width.", counts.pop("vias")))
         if counts["packages whose copper joins two nets"]:
-            report.say("%s copper that touches pads of two nets (a jumper that is closed on the board, an antenna): they are kept as net ties."
-                       % number_of(counts.pop("packages whose copper joins two nets"), "part has", "parts have"))
+            report.say(trn("{n} part has copper that touches pads of two nets (a jumper that is closed on the board, an antenna): they are kept as net ties.",
+                           "{n} parts have copper that touches pads of two nets (a jumper that is closed on the board, an antenna): they are kept as net ties.",
+                           counts.pop("packages whose copper joins two nets")))
         if self.variants:  # (the same words as for the schematic: said once)
             report.say(variants_said(self.variants, self.variant))
         say_counts(self.shelf.counts, report)
         say_counts(+counts, report)
         for number, count in sorted(self.layers.missing.items()):
-            report.say("%s on EAGLE's copper layer %d, which this board does not have: on a layer of their own now." % (number_of(count, "thing"), number))
+            report.say(trn("{n} thing on EAGLE's copper layer {layer}, which this board does not have: on a layer of their own now.",
+                           "{n} things on EAGLE's copper layer {layer}, which this board does not have: on a layer of their own now.", count, layer="%d" % number))
         extra = [self.layers.titles.get(n) or str(n) for n in self.layers.user]
         if extra:
-            report.say("EAGLE's layers without a counterpart here keep their names as user layers: %s." % some(extra, 10))
+            report.say(tr("EAGLE's layers without a counterpart here keep their names as user layers: {layers}.", layers=some(extra, 10)))
         if any(one for one in out.zones if not one.keepout):
             report.say(NOT_POURED)
         same = [name for name in ("mdSmdPad", "mdSmdSmd", "mdSmdVia") if self.rules.length(name)]
         if same and self.rules.given:
-            report.say("EAGLE's distances inside one net (SMD to SMD, pad and via) are not checked here.")
+            report.say(tr("EAGLE's distances inside one net (SMD to SMD, pad and via) are not checked here."))
         if self.node.inside("autorouter", "pass"):
-            report.say("The settings of EAGLE's autorouter are kept in the design, but ours does not use them.")
+            report.say(tr("The settings of EAGLE's autorouter are kept in the design, but ours does not use them."))
         approved = len(self.node.inside("errors", "approved"))
         if approved:
-            report.say("%s on the board that had been approved in EAGLE will show again if our check finds the same." % number_of(approved, "finding"))
+            report.say(trn("{n} finding on the board that had been approved in EAGLE will show again if our check finds the same.",
+                           "{n} findings on the board that had been approved in EAGLE will show again if our check finds the same.", approved))
         if self.node.inside("fusionsync") or self.node.inside("fusionteam"):
-            report.say("The link to a Fusion design in the cloud is not kept.")
+            report.say(tr("The link to a Fusion design in the cloud is not kept."))
 
     holes = 0
 
 
 def _rule(name, condition, value):
-    return '(rule "%s" (condition "%s") (constraint clearance (min %smm)))' % (name.replace('"', "'"), condition, ("%.6f" % (value / MM)).rstrip("0").rstrip("."))
+    return '(rule "%s" (condition "%s") (constraint clearance (min %smm)))' % (  # no-tr
+        name.replace('"', "'"), condition, ("%.6f" % (value / MM)).rstrip("0").rstrip("."))
 
 
 def _quoted(name):

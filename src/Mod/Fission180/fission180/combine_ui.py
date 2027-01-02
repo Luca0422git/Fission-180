@@ -17,14 +17,15 @@ from . import bodies, bodies_gui, combine, commands, in_pieces, opacity, piecewi
 from . import warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
 from .proposed_operation import STOPPED, PreviewInTurns
+from .i18n import tfmt, tr, trn
 
-OPERATIONS = [("Join", "join"), ("Cut", "cut"), ("Intersect", "intersect")]
+OPERATIONS = [(tr("Join"), "join"), (tr("Cut"), "cut"), (tr("Intersect"), "intersect")]
 SEE_THROUGH = 70  # transparency (%) of the tool bodies while the dialog is open
 AT_ONCE = 0.1  # seconds: what takes no longer is done in one turn
 
 
 class CombinePanel(PreviewInTurns, BodyPanel):
-    title = "Combine"
+    title = tr("Combine")
     icon = "combine"
     needs_pick = (combine.NeedsPick,)
     body_boxes = ("target", "tools")  # the body under the pointer lights up whole (body_hover)
@@ -40,7 +41,7 @@ class CombinePanel(PreviewInTurns, BodyPanel):
             except Exception as exc:
                 warn("could not read %s: %s" % (feature.Label, exc))
         self._looks = {}  # body name -> transparency before it was made see-through
-        super().__init__(doc, "Combine" if feature is None else "Edit Combine", feature is not None)
+        super().__init__(doc, tr("Combine") if feature is None else tr("Edit Combine"), feature is not None)
         self.target = feature
         if feature is not None:
             self._show_picks()
@@ -62,32 +63,32 @@ class CombinePanel(PreviewInTurns, BodyPanel):
 
     # -- form ----------------------------------------------------------------------------------
     def build_form(self):
-        self.selection_box("target", "Target Body")
-        self.selection_box("tools", "Tool Bodies")
+        self.selection_box("target", tr("Target Body"))
+        self.selection_box("tools", tr("Tool Bodies"))
         self.operation, _ = self.combo(
-            "Operation", OPERATIONS, self.options["operation"], self._typed
+            tr("Operation"), OPERATIONS, self.options["operation"], self._typed
         )
         # The New Body box shows the user's own choice; New Component (Fusion's) makes the
         # new body by itself and greys the box (unticking it again joins the target)
         self.new_body, _ = self.check_box(
-            "New Body",
+            tr("New Body"),
             self.options["new_body"] and not self.options.get("new_component"),
             self._typed,
-            "Put the result in a new body (the target body is used up like the tools)",
+            tr("Put the result in a new body (the target body is used up like the tools)"),
         )
         self.new_component, _ = self.check_box(
-            "New Component",
+            tr("New Component"),
             self.options.get("new_component", False),
             self._typed,
-            "Put the result in a new component (a new body inside it; the target body is used "
-            "up like the tools)",
+            tr("Put the result in a new component (a new body inside it; the target body is used "
+            "up like the tools)"),
         )
         self.new_body.setEnabled(not self.options.get("new_component"))
         self.keep_tools, _ = self.check_box(
-            "Keep Tools",
+            tr("Keep Tools"),
             self.options["keep_tools"],
             self._typed,
-            "Keep the tool bodies in the design after combining",
+            tr("Keep the tool bodies in the design after combining"),
         )
 
     def _typed(self):
@@ -105,7 +106,7 @@ class CombinePanel(PreviewInTurns, BodyPanel):
             # (extrude-2) with its component when several bodies have this name
             text = bodies.shown_name(target)
         elif self.options.get("frozen_target") and self.options["new_body"]:
-            text = "Deleted body (kept as it was)"
+            text = tr("Deleted body (kept as it was)")
         else:
             text = ""
         self.fields["target"].set_text(text)
@@ -114,8 +115,8 @@ class CombinePanel(PreviewInTurns, BodyPanel):
         kept = self.options.get("frozen") or 0
         if kept:
             # tool bodies deleted since: the Combine keeps them as they were
-            more = "%d deleted body%s" % (kept, "" if kept == 1 else "s")
-            text = "%s + %s" % (text, more) if text else more
+            more = trn("{n} deleted body", "{n} deleted bodies", kept)
+            text = tfmt("{bodies} + {more}", bodies=text, more=more) if text else more
         self.fields["tools"].set_text(text)
 
     def cleared(self, name):
@@ -140,7 +141,7 @@ class CombinePanel(PreviewInTurns, BodyPanel):
             self.activate("tools")
         else:
             if body is self.options["target"]:
-                self.message.setText("That is the target body. Click another body as a tool.")
+                self.message.setText(tr("That is the target body. Click another body as a tool."))
                 return
             if body in self.options["tools"]:
                 self.options["tools"].remove(body)
@@ -305,7 +306,7 @@ class CombinePanel(PreviewInTurns, BodyPanel):
         """False: the person stopped it."""
         if not in_pieces.many(self.doc):  # (all in one go: the step finds its bodies combined as far as they are)
             piecewise.finish(self._bodies)
-        return self._built_at_ok("Combining the bodies", self._before_the_steps())
+        return self._built_at_ok(tr("Combining the bodies"), self._before_the_steps())
 
     def _before_the_steps(self):
         yield from self._bodies
@@ -347,7 +348,7 @@ class CombinePanel(PreviewInTurns, BodyPanel):
                 combine.check(self.options)
             except combine.CombineError as exc:
                 return str(exc)
-            return "Pick the target body and the tool bodies."
+            return tr("Pick the target body and the tool bodies.")
         return ""
 
     # -- see-through tools -----------------------------------------------------------------------
@@ -425,9 +426,9 @@ def _touches(obj, point, tol=1e-3):
 class CombineCommand:
     def GetResources(self):
         return {
-            "MenuText": "Combine",
-            "ToolTip": "Join, cut or intersect bodies: pick the target body, then the tool "
-            "bodies (Keep Tools, New Body), with a live preview",
+            "MenuText": tr("Combine"),
+            "ToolTip": tr("Join, cut or intersect bodies: pick the target body, then the tool "
+            "bodies (Keep Tools, New Body), with a live preview"),
             "Pixmap": ui_icon_path("combine"),
         }
 

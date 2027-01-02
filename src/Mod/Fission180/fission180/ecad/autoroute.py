@@ -28,6 +28,7 @@ from .connect import Connections
 from .geom import Shape
 from .route import World
 from .route_field import SPARE, Field, grown, length, octagons, tidy
+from ..i18n import tjoin, tr, trn
 
 MANY = 900_000  # places of the grid over all layers, at most
 STEPS = ((1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1))
@@ -92,26 +93,31 @@ class Made:
         return uids
 
     def words(self):
-        text = "%d of %d connection%s routed, %d via%s, %.0f mm of traces." % (
-            self.joined, self.asked, "" if self.asked == 1 else "s", self.via_count, "" if self.via_count == 1 else "s", self.length / 1e6)
+        said = [tr("{connections}, {vias}, {length} mm of traces.",
+                   connections=trn("{joined} of {n} connection routed", "{joined} of {n} connections routed", self.asked, joined=self.joined),
+                   vias=trn("{n} via", "{n} vias", self.via_count), length="%.0f" % (self.length / 1e6))]
         if self.left:
             nets = list(dict.fromkeys(net for net, _a, _b in self.left))
-            text += " Still open: %s%s." % (", ".join(nets[:8]), " and %d more nets" % (len(nets) - 8) if len(nets) > 8 else "")
+            if len(nets) > 8:
+                said.append(trn("Still open: {nets} and {n} more net.", "Still open: {nets} and {n} more nets.", len(nets) - 8, nets=", ".join(nets[:8])))
+            else:
+                said.append(tr("Still open: {nets}.", nets=", ".join(nets)))
         if self.narrower:
-            text += " Thinner than their net class, to fit between the pads: %s." % ", ".join(self.narrower[:8])
+            said.append(tr("Thinner than their net class, to fit between the pads: {nets}.", nets=", ".join(self.narrower[:8])))
         if self.spare.vias:
             count = len(self.spare.vias)
-            text += " %s of a fanout led nowhere now and went away." % ("1 via" if count == 1 else "%d vias" % count)
+            said.append(trn("{n} via of a fanout led nowhere now and went away.", "{n} vias of a fanout led nowhere now and went away.", count))
         if self.starved:
-            text += " " + self.cut()
+            said.append(self.cut())
         if self.stopped:
-            text += " Stopped after %.0f seconds." % self.seconds
+            said.append(tr("Stopped after {seconds} seconds.", seconds="%.0f" % self.seconds))
+        text = tjoin(" ", said)
         return text if self.left or self.narrower or self.stopped else model.Fact(text)
 
     def cut(self):
         """That new traces cut the spokes off by which a pour holds a pad."""
-        more = " And %d more of these." % (len(self.starved) - 1) if len(self.starved) > 1 else ""
-        return "New traces cut into a copper pour: %s%s" % (self.starved[0], more)
+        more = [tr("And {count} more of these.", count="%d" % (len(self.starved) - 1))] if len(self.starved) > 1 else []
+        return tjoin(" ", [tr("New traces cut into a copper pour: {problem}", problem=self.starved[0])] + more)
 
 
 @dataclass
@@ -779,7 +785,7 @@ def _once(design, nets, layers, ends, width_of, rounds, until, stopped, progress
         if progress:
             progress(part, words)
 
-    tell(0.02, "Looking at the board")
+    tell(0.02, tr("Looking at the board"))
     todo = [_Net(board, net, connections, ends) for net in wanted]
     by_name = {one.net: one for one in todo}
 
@@ -798,7 +804,7 @@ def _once(design, nets, layers, ends, width_of, rounds, until, stopped, progress
             board.lift(net)
             ways[net] = _route_net(board, search, by_name[net], price if number else 0.3, False, stop)
             board.paint(net, ways[net])
-            tell(0.05 + 0.75 * (number + (done + 1) / len(again)) / (number + 4), "Round %d: %s" % (number + 1, net))
+            tell(0.05 + 0.75 * (number + (done + 1) / len(again)) / (number + 4), tr("Round {number}: {net}", number="%d" % (number + 1), net=net))
         clashes = {net: _shared(board, net, ways[net]) for net in order if net in ways}
         clashes = {net: nodes for net, nodes in clashes.items() if nodes}
         if best is None or len(clashes) <= best:
@@ -814,7 +820,7 @@ def _once(design, nets, layers, ends, width_of, rounds, until, stopped, progress
         price *= 1.6
 
     # exact: the ways without a clash first; what does not fit looks once more round what is there
-    tell(0.85, "Checking the ways")
+    tell(0.85, tr("Checking the ways"))
     clash = {net: len(_shared(board, net, ways[net])) for net in ways}
     failed = {}
     for net in sorted(ways, key=lambda net: (clash[net], order.index(net))):
@@ -836,7 +842,7 @@ def _once(design, nets, layers, ends, width_of, rounds, until, stopped, progress
     for one in todo:
         if len(ways.get(one.net, ())) < sum(one.real) - 1 and not ended():
             out.closed += [name for group, pads, real in zip(one.groups, one.pads, one.real) if real and _shut_in(board, one.net, group) for name in pads]
-    tell(0.93, "Drawing the ways tight")
+    tell(0.93, tr("Drawing the ways tight"))
     _tighten(board, out, ended)
     return out
 
@@ -848,7 +854,9 @@ def propose(design, nets=None, ends=None, layers=None, width=None, rounds=30, se
     begun = time.monotonic()
     polygons, problems = items.outline(design.board)
     if not polygons:
-        raise NoWay("The board has no closed outline yet: draw it first (%s)." % (problems[0].text.rstrip(".") if problems else "none is there"))
+        if problems:
+            raise NoWay(tr("The board has no closed outline yet: draw it first ({problem}).", problem=problems[0].text.rstrip(".")))
+        raise NoWay(tr("The board has no closed outline yet: draw it first (none is there)."))
     for layer in layers or ():
         board_ops.need_layer(design.board, layer, copper=True)
     out = Made()
@@ -942,11 +950,11 @@ def route(design, nets=None, ends=None, layer=None, width=None, seconds=60, prog
     if out.uids:
         _fill(design, None)
     if made.narrower:
-        out.notes.append("Thinner than their net class, to fit between the pads: %s." % ", ".join(net.rsplit("/", 1)[-1] for net in made.narrower[:8]))
+        out.notes.append(tr("Thinner than their net class, to fit between the pads: {nets}.", nets=", ".join(net.rsplit("/", 1)[-1] for net in made.narrower[:8])))
     if made.starved:
         out.notes.append(made.cut())
     if made.stopped:
-        out.notes.append("Stopped after %.0f seconds." % made.seconds)
+        out.notes.append(tr("Stopped after {seconds} seconds.", seconds="%.0f" % (made.seconds),))
     return out
 
 
@@ -956,20 +964,24 @@ def _tips(design, made, layers):
         return []
     copper, tips, closed = design.board.copper, [], made.closed
     if made.stopped:
-        tips.append("It ended before it was through: run it again, and it goes on from here.")
+        tips.append(tr("It ended before it was through: run it again, and it goes on from here."))
     if closed:
-        tips.append("No trace gets out of %s%s: a thinner trace or a smaller clearance in the net class gives %s a way, or Fanout before the rest is routed." % (
-            ", ".join(closed[:6]), " and %d more" % (len(closed) - 6) if len(closed) > 6 else "", "it" if len(closed) == 1 else "them"))
+        pads = tjoin(", ", closed[:6])
+        if len(closed) > 6:
+            pads = tr("{names} and {count} more", names=pads, count="%d" % (len(closed) - 6))
+        tips.append(trn("No trace gets out of {pads}: a thinner trace or a smaller clearance in the net class gives it a way, or Fanout before the rest is routed.",
+                        "No trace gets out of {pads}: a thinner trace or a smaller clearance in the net class gives them a way, or Fanout before the rest is routed.",
+                        len(closed), pads=pads))
     poured = {zone.net for zone in design.board.zones if zone.keepout is None}
     apart = list(dict.fromkeys(net for net, one, two in made.left if net in poured and one.startswith("copper") and two.startswith("copper")))
     if apart:
-        tips.append("The pour of %s is in pieces: a via of that signal, or Via Stitching, joins them over another layer." % ", ".join(apart[:4]))
+        tips.append(tr("The pour of {nets} is in pieces: a via of that signal, or Via Stitching, joins them over another layer.", nets=", ".join(apart[:4])))
     if len(closed) + len(apart) < len(made.left) and not made.stopped:
         if layers and len(layers) < len(copper):
-            tips.append("Let it use every layer.")
-        tips.append("Something is in between: turn or move the parts that these join, or take the traces between them back with Ripup and route these first.")
+            tips.append(tr("Let it use every layer."))
+        tips.append(tr("Something is in between: turn or move the parts that these join, or take the traces between them back with Ripup and route these first."))
         if len(copper) < 4 and len(made.left) > 3:
-            tips.append("Four copper layers (Layer Stack Manager) give much more room.")
+            tips.append(tr("Four copper layers (Layer Stack Manager) give much more room."))
     return tips
 
 
@@ -989,12 +1001,12 @@ def _starved(design):
 def _name(piece, spot):
     if piece.kind == "pad" and piece.owner is not None:
         return "%s.%s" % (piece.owner.reference, piece.thing.number)
-    return "copper at %.4g, %.4g" % (spot[0] / 1e6, -spot[1] / 1e6)
+    return tr("copper at {x}, {y}", x="%.4g" % (spot[0] / 1e6), y="%.4g" % (-spot[1] / 1e6))
 
 
 def _spot_name(there, uid, spot):
     same = [piece for piece in there.pieces.values() if piece.uid == uid and spot in piece.anchors()]
-    return _name(same[0], spot) if same else "copper at %.4g, %.4g" % (spot[0] / 1e6, -spot[1] / 1e6)
+    return _name(same[0], spot) if same else tr("copper at {x}, {y}", x="%.4g" % (spot[0] / 1e6), y="%.4g" % (-spot[1] / 1e6))
 
 
 def _copy_with(design, runs):

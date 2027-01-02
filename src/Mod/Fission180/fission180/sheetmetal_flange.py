@@ -26,6 +26,7 @@ from . import sheetmetal_since
 from . import sheetmetal_core as core
 from . import sheetmetal_form as form
 from .sheetmetal_form import FormError
+from .i18n import tr
 
 TYPE = "PartDesign::FeaturePython"
 FISSION180_TYPE = "Flange"
@@ -40,38 +41,42 @@ FRONT = "Fission180FrontSide"
 # option value <-> the enumeration text the property shows (Fusion's words)
 LABELS = {
     "kind": {"base": "Base", "contour": "Contour", "edge": "Edge"},
-    "orientation": {"side1": "Side 1", "side2": "Side 2", "centered": "Centered"},
-    "direction": {"one_side": "One Side", "symmetric": "Symmetric", "two_sides": "Two Sides"},
-    "extent": {"distance": "Distance", "to_object": "To Object"},
-    "datum": {"inner": "Inner Faces", "outer": "Outer Faces", "tangent": "Tangent To Bend"},
+    "orientation": {"side1": tr("Side 1"), "side2": tr("Side 2"), "centered": tr("Centered")},
+    "direction": {"one_side": tr("One Side"), "symmetric": tr("Symmetric"), "two_sides": tr("Two Sides")},
+    "extent": {"distance": tr("Distance"), "to_object": tr("To Object")},
+    "datum": {"inner": tr("Inner Faces"), "outer": tr("Outer Faces"), "tangent": tr("Tangent To Bend")},
     "position": {
-        "inside": "Inside",
-        "outside": "Outside",
-        "adjacent": "Adjacent",
-        "tangent": "Tangent",
+        "inside": tr("Inside"),
+        "outside": tr("Outside"),
+        "adjacent": tr("Adjacent"),
+        "tangent": tr("Tangent"),
     },
     "width_type": {
-        "full": "Full Edge",
-        "symmetric": "Symmetric",
-        "two_sides": "Two Sides",
-        "two_offsets": "Two Offsets",
+        "full": tr("Full Edge"),
+        "symmetric": tr("Symmetric"),
+        "two_sides": tr("Two Sides"),
+        "two_offsets": tr("Two Offsets"),
     },
-    "relief_shape": {"straight": "Straight", "tear": "Tear", "round": "Round"},
+    "relief_shape": {
+        "straight": tr("Straight", about="shape of a cut-out at a bend"),
+        "tear": tr("Tear", about="relief shape: no cut, the sheet tears"),
+        "round": tr("Round", about="shape of a cut-out at a bend"),
+    },
     "corner_shape": {
-        "round": "Round",
-        "square": "Square",
-        "tear": "Tear",
-        "trim_to_bend": "Trim To Bend",
-        "linear_weld": "Linear Weld",
-        "arc_weld": "Arc Weld",
-        "laser_weld": "Laser Weld",
+        "round": tr("Round", about="shape of a cut-out at a bend"),
+        "square": tr("Square", about="shape of a cut-out at a bend"),
+        "tear": tr("Tear", about="relief shape: no cut, the sheet tears"),
+        "trim_to_bend": tr("Trim To Bend"),
+        "linear_weld": tr("Linear Weld"),
+        "arc_weld": tr("Arc Weld"),
+        "laser_weld": tr("Laser Weld"),
     },
-    "corner_placement": {"intersection": "Intersection", "tangent": "Tangent"},
+    "corner_placement": {"intersection": tr("Intersection"), "tangent": tr("Tangent")},
     "corner3_shape": {
-        "no_replacement": "No Replacement",
-        "intersection": "Intersection",
-        "full_round": "Full Round",
-        "round_with_radius": "Round With Radius",
+        "no_replacement": tr("No Replacement"),
+        "intersection": tr("Intersection"),
+        "full_round": tr("Full Round"),
+        "round_with_radius": tr("Round With Radius"),
     },
 }
 # option -> (property, property type, group, tooltip)
@@ -166,7 +171,7 @@ def check_options(options):
     """Raise FormError for a choice that is not one of Fusion's."""
     for key, labels in LABELS.items():
         if key in options and options[key] not in labels:
-            raise FormError("%s must be one of %s" % (key, ", ".join(labels)))
+            raise FormError("%s must be one of %s" % (key, ", ".join(labels)))  # no-tr
 
 
 def is_flange(obj):
@@ -190,6 +195,7 @@ class FlangeFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkSubListGlobal", "Profiles", "Flange", "Sketch profiles or curves")
         add("App::PropertyLinkSubList", "Edges", "Flange", "Edges of the sheet metal body")
         add(
@@ -216,6 +222,7 @@ class FlangeFeature:
             add("App::PropertyBool", prop, group, key)
         if add("App::PropertyBool", "Refine", "Base", "Merge coplanar faces, like Fusion"):
             obj.Refine = True
+        # no-tr: end
         bodies.mark(obj, FISSION180_TYPE)
 
     def onDocumentRestored(self, obj):
@@ -415,7 +422,7 @@ def _follow_front(step, kind, refs):
     if back == bool(getattr(step, FRONT, False)):
         return
     if FRONT not in step.PropertiesList:
-        text = "Its sketch is on the Front plane, and it goes away from the front, as in Fusion"
+        text = "Its sketch is on the Front plane, and it goes away from the front, as in Fusion"  # no-tr
         step.addProperty("App::PropertyBool", FRONT, "Flange", text, 4)
     setattr(step, FRONT, back)
 
@@ -427,7 +434,7 @@ def _profile_faces(refs):
     for sketch, sub in refs:
         found = dict(extrude.regions(sketch))
         if sub not in found:
-            raise FormError("A profile of %s is gone: pick the profile again." % sketch.Label)
+            raise FormError(tr("A profile of {sketch} is gone: pick the profile again.", sketch=sketch.Label))
         faces.append(found[sub])
         if normal is None:
             normal = _sketch_plane(sketch).n
@@ -460,7 +467,7 @@ def _plane_of(target):
         face = curves.to_global(face, linked)
         face = bodies.baked(face)
         if face.ShapeType != "Face":
-            raise FormError("Pick a flat face or a plane.")
+            raise FormError(tr("Pick a flat face or a plane."))
         u0, u1, v0, v1 = face.ParameterRange
         u, v = (u0 + u1) / 2.0, (v0 + v1) / 2.0
         return face.valueAt(u, v), face.normalAt(u, v)
@@ -506,8 +513,7 @@ def _corner_reliefs(obj, body, result, base, names, rule, opts, options):
             return weld.weld_corners(result, todo, T, rule["k_factor"])
         except weld.WeldError as exc:
             raise FormError(
-                "%s corner relief: %s. Try Arc Weld, or another corner relief."
-                % (weld_core.LABELS[shape], exc)
+                tr("{shape} corner relief: {error}. Try Arc Weld, or another corner relief.", shape=weld_core.LABELS[shape], error=str(exc))
             )
     size = float(options["corner_size"] if override else rule["corner_relief_2bend_size"])
     placement = (
@@ -529,8 +535,8 @@ def _corner_reliefs(obj, body, result, base, names, rule, opts, options):
         return relief.cut_corners(result, todo, T, rule["k_factor"])
     except relief.ReliefError as exc:
         raise FormError(
-            "%s corner relief: %s. Try a smaller size, another placement or another corner "
-            "relief." % (LABELS["corner_shape"].get(shape, shape), exc)
+            tr("{shape} corner relief: {error}. Try a smaller size, another placement or another corner "
+            "relief.", shape=LABELS["corner_shape"].get(shape, shape), error=str(exc))
         )
 
 
@@ -566,7 +572,7 @@ def compute(obj, corner_reliefs=True):
     from)."""
     body = owner_body(obj)
     if body is None:
-        raise FormError("A flange must be in a body.")
+        raise FormError(tr("A flange must be in a body."))
     rule = sheetmetal_since.rule_for(obj, sheetmetal.rule_for_body(body))
     options = options_of(obj)
     base_feature = obj.BaseFeature
@@ -579,21 +585,21 @@ def compute(obj, corner_reliefs=True):
         # New Body: the flange starts from another body's edge and is a body of its own;
         # that body is left as it is (what the flange adds, nothing it would take away)
         if source.Shape.isNull() or not source.Shape.Solids:
-            raise FormError("The body the flange starts from has no solid any more.")
+            raise FormError(tr("The body the flange starts from has no solid any more."))
         base = bodies.baked(curves.to_global(source.Shape, source))
     if kind == "edge":
         names = [sub for _o, sub in _links(obj.SourceEdges if source is not None else obj.Edges)]
         if source is not None and len(names) != 1:
-            raise FormError("New Body takes one edge: pick a single edge, or use Join for several.")
+            raise FormError(tr("New Body takes one edge: pick a single edge, or use Join for several."))
         if base is None:
-            raise FormError("An edge flange needs a sheet metal body: make a base flange first.")
+            raise FormError(tr("An edge flange needs a sheet metal body: make a base flange first."))
         opts = form_options(options)
         if options["extent"] == "to_object":
             opts["target"] = _target_plane(obj)
         if options["width_type"] == "two_offsets":
             planes = [_plane_of(obj.OffsetRef1), _plane_of(obj.OffsetRef2)]
             if any(planes) and not all(planes):
-                raise FormError("Two Offsets: pick the second face or plane.")
+                raise FormError(tr("Two Offsets: pick the second face or plane."))
             if all(planes):
                 opts["offset_planes"] = planes
         result = form.edge_flange(base, names, rule, opts)
@@ -603,12 +609,12 @@ def compute(obj, corner_reliefs=True):
             piece = form._clean(result.cut(base))
             solids = [x for x in piece.Solids if x.Volume > 1e-6]
             if len(solids) != 1:
-                raise FormError("The flange cannot be made a body of its own here: use Join.")
+                raise FormError(tr("The flange cannot be made a body of its own here: use Join."))
             return bodies.to_local(solids[0], body)
     else:
         refs = _links(obj.Profiles)
         if not refs:
-            raise FormError("Pick a sketch profile for the flange.")
+            raise FormError(tr("Pick a sketch profile for the flange."))
         if kind == "base":
             faces, normal = _profile_faces(refs)
             normal = normal * front_side(obj, refs[0][0])
@@ -671,41 +677,41 @@ def compute(obj, corner_reliefs=True):
                         break
             if stacked:
                 raise FormError(
-                    "The new sheet lies on the body's sheet (that would double its thickness): "
-                    "draw the profile beside it, against one of its edges."
+                    tr("The new sheet lies on the body's sheet (that would double its thickness): "
+                    "draw the profile beside it, against one of its edges.")
                 )
             # standing on the sheet or across its edge: a sharp corner between two sheets,
             # which no flat pattern can unfold (a corner needs a bend) (QA)
             if kind == "base" and not _in_sheet_plane(base, result, normal):
                 raise FormError(
-                    "The new sheet does not lie in the plane of the body's sheet: a corner "
+                    tr("The new sheet does not lie in the plane of the body's sheet: a corner "
                     "between two sheets needs a bend. Draw the profile in the sheet's plane, "
-                    "against one of its edges, or use an edge or contour flange."
+                    "against one of its edges, or use an edge or contour flange.")
                 )
             if kind == "contour" and not any(
                 _in_sheet_plane(base, result, d) for d in _wall_normals(result, plane.n)
             ):
                 raise FormError(
-                    "The contour flange does not carry on a sheet of the body in its own "
+                    tr("The contour flange does not carry on a sheet of the body in its own "
                     "plane: a corner between two sheets needs a bend. Draw the line from the "
                     "end of a sheet edge (or in the sheet's plane against its edge), or make it "
-                    "a New Body."
+                    "a New Body.")
                 )
             joined = form._clean(base.fuse(result))
             if len(joined.Solids) > len(base.Solids):
                 raise FormError(
-                    "The new sheet does not touch the sheet metal body: draw it against an "
-                    "edge of the body, or make it a New Body."
+                    tr("The new sheet does not touch the sheet metal body: draw it against an "
+                    "edge of the body, or make it a New Body.")
                 )
             result = joined
     if result.isNull() or not result.Solids:
-        raise FormError("The flange made no solid.")
+        raise FormError(tr("The flange made no solid."))
     if base is None and len(result.Solids) > 1:
         # a body holds one solid (Fission 180's Extrude says the same; the flat pattern
         # unfolds one sheet): separate plates are refused, not kept as one body (QA)
         raise FormError(
-            "These profiles make separate plates, and a body holds one solid: pick profiles "
-            "that touch each other, or make the plates one at a time."
+            tr("These profiles make separate plates, and a body holds one solid: pick profiles "
+            "that touch each other, or make the plates one at a time.")
         )
     return bodies.to_local(result, body)
 
@@ -891,7 +897,7 @@ def make(
     is). front: a sketch on the Front plane goes to +Y, as the dialog makes it (FRONT). Returns
     the step; raises FormError with the reason (nothing is left behind)."""
     if kind not in KINDS:
-        raise FormError("kind must be base, contour or edge")
+        raise FormError("kind must be base, contour or edge")  # no-tr
     opts = dict(DEFAULTS)
     opts.update(options or {})
     opts["kind"] = kind
@@ -902,23 +908,23 @@ def make(
         body = owner_body(refs[0][0]) if refs else body
         if body is None or not sheetmetal.is_sheet_metal_body(body):
             raise FormError(
-                "An edge flange goes on a sheet metal body: pick an edge of one (make it with a "
-                "base flange first)."
+                tr("An edge flange goes on a sheet metal body: pick an edge of one (make it with a "
+                "base flange first).")
             )
         if edge_operation == "new_body":
             if len(refs) != 1:
                 raise FormError(
-                    "New Body takes one edge: pick a single edge, or use Join for several."
+                    tr("New Body takes one edge: pick a single edge, or use Join for several.")
                 )
             made_body = new_sheet_body(doc, sheetmetal.body_rule_name(body), "new_body")
             body = made_body
     elif operation == "join":
         if body is None or not sheetmetal.is_sheet_metal_body(body):
-            raise FormError("Join adds the flange to a sheet metal body: pick or make one first.")
+            raise FormError(tr("Join adds the flange to a sheet metal body: pick or make one first."))
     else:
         rule_name = rule_name or default_rule_name(doc)
         if sheetmetal.find_rule(doc, rule_name) is None and core.library_rule(rule_name) is None:
-            raise FormError("There is no sheet metal rule named '%s'." % rule_name)
+            raise FormError(tr("There is no sheet metal rule named '{name}'.", name=core.rule_label(rule_name)))
         host = owner_body(refs[0][0]) if refs else None
         if operation == "new_body" and host is not None and _empty(host):
             # the sketch's own body has no solid yet (Create Sketch made it): it becomes the
@@ -1013,7 +1019,7 @@ def problem_of(step):
             compute(step)
         except Exception as exc:
             return str(exc)
-        return "The flange could not be computed."
+        return tr("The flange could not be computed.")
     return ""
 
 

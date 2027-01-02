@@ -47,12 +47,13 @@ import FreeCADGui as Gui
 from . import busy, edge_kind, log, selection_core as core, warn
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
+from .i18n import tr, trn
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 KEY_MODE = "SelectionMode"
 KEY_OFF = "SelectionFiltersOff"
 KEY_THROUGH = "SelectThrough"
-VIEW_PARAMS = "User parameter:BaseApp/Preferences/View"
+VIEW_PARAMS = "User parameter:BaseApp/Preferences/View"  # no-tr
 BAND_NAME = "Fission180SelectionBand"
 MENU_NAME = "Fission180SelectOther"
 LEFT = QtCore.Qt.LeftButton
@@ -1472,7 +1473,7 @@ def _mesh_elements(doc, view, to_screen, poly, crossing):
     from . import mesh_fast_core as fast
 
     found = []
-    if not display_ui.kind_shown("Mesh Bodies"):
+    if not display_ui.kind_shown("Mesh Bodies"):  # no-tr
         return found  # (the Display menu hides them all)
     camera = None
     for obj in mesh.mesh_bodies(doc, include_hidden=False):
@@ -1897,8 +1898,11 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_, in_dialog=False):
         taken += _whole_part(*part, {"bodies"} if as_bodies else kinds)
     if as_bodies:
         _tell(
-            "%d parts selected as whole bodies: they have too many faces and edges to select one "
-            "by one. For those, switch off Bodies in the Selection Filter." % len(wholes)
+            trn(
+                "{n} part selected as whole body: it has too many faces and edges to select one by one. For it, switch off Bodies in the Selection Filter.",
+                "{n} parts selected as whole bodies: they have too many faces and edges to select one by one. For those, switch off Bodies in the Selection Filter.",
+                len(wholes),
+            )
         )
     taken += others
     if filters_.allows("bodies"):
@@ -2177,7 +2181,7 @@ def _rows_under(view, gl, pos):
         owner_label = owner.Label if owner is not None else obj.Label
         label = core.row_label(short, owner_label)
         if short.startswith("InternalFace"):
-            label = "Profile  ·  %s" % obj.Label
+            label = tr("Profile  ·  {sketch}", sketch=obj.Label)
         row = _Row(doc_name, obj_name, sub, obj, short, kind, label, ROW_ICONS.get(kind, "select"))
         items.append(((obj.Name, short), (row, (info["x"], info["y"], info["z"]))))
     items = core.dedupe(items)
@@ -2792,7 +2796,7 @@ class _ViewFilter(QtCore.QObject):
             el = find(info) if info else None
             if el is None:
                 if info and components_only and _body_of_info(info) is not None:
-                    _tell("This body is in no component (Select Component Priority is on).")
+                    _tell(tr("This body is in no component (Select Component Priority is on)."))
                     return True
                 if info and _refused_whole(info):
                     return True
@@ -3551,10 +3555,10 @@ class _Command:
 
 
 class SelectCommand(_Command):
-    title = "Select"
+    title = tr("Select")
     tip = (
-        "Click to select; drag a box from left to right for what is fully inside, from "
-        "right to left for what it touches; hold the button on the model for Select Other"
+        tr("Click to select; drag a box from left to right for what is fully inside, from "
+        "right to left for what it touches; hold the button on the model for Select Other")
     )
     icon = "select"
 
@@ -3594,29 +3598,29 @@ class _ModeCommand(_Command):
 
 
 class SelectWindowCommand(_ModeCommand):
-    title = "Window Selection"
-    tip = "Drag a box: left to right takes what is fully inside, right to left what it touches (1)"
+    title = tr("Window Selection")
+    tip = tr("Drag a box: left to right takes what is fully inside, right to left what it touches (1)")
     icon = "select_window"
     mode = "window"
 
 
 class SelectFreeformCommand(_ModeCommand):
-    title = "Freeform Selection"
-    tip = "Draw a free shape around things; the drag direction works like the box (2)"
+    title = tr("Freeform Selection")
+    tip = tr("Draw a free shape around things; the drag direction works like the box (2)")
     icon = "select_freeform"
     mode = "freeform"
 
 
 class SelectPaintCommand(_ModeCommand):
-    title = "Paint Selection"
-    tip = "Drag over things to select everything the pointer passes (3)"
+    title = tr("Paint Selection")
+    tip = tr("Drag over things to select everything the pointer passes (3)")
     icon = "select_paint"
     mode = "paint"
 
 
 class SelectThroughCommand(_Command):
-    title = "Select Through"
-    tip = "A box also takes what is hidden behind other faces (off: only what the view shows)"
+    title = tr("Select Through")
+    tip = tr("A box also takes what is hidden behind other faces (off: only what the view shows)")
     icon = "select_through"
 
     def run(self):
@@ -3631,78 +3635,78 @@ class _FilterCommand(_Command):
 
 
 class FilterBodiesCommand(_FilterCommand):
-    title = "Bodies"
-    tip = "Whole bodies can be selected"
+    title = tr("Bodies")
+    tip = tr("Whole bodies can be selected")
     icon = "select_body"
     kind = "bodies"
 
 
 class FilterFacesCommand(_FilterCommand):
-    title = "Body Faces"
-    tip = "Faces of bodies can be selected"
+    title = tr("Body Faces")
+    tip = tr("Faces of bodies can be selected")
     icon = "select_face"
     kind = "faces"
 
 
 class FilterEdgesCommand(_FilterCommand):
-    title = "Body Edges"
-    tip = "Edges of bodies can be selected"
+    title = tr("Body Edges")
+    tip = tr("Edges of bodies can be selected")
     icon = "select_edge"
     kind = "edges"
 
 
 class FilterVerticesCommand(_FilterCommand):
-    title = "Body Vertices"
-    tip = "Corner points of bodies can be selected"
+    title = tr("Body Vertices")
+    tip = tr("Corner points of bodies can be selected")
     icon = "select_vertex"
     kind = "vertices"
 
 
 class FilterSketchCurvesCommand(_FilterCommand):
-    title = "Sketch Curves"
-    tip = "Lines and curves of sketches can be selected"
+    title = tr("Sketch Curves")
+    tip = tr("Lines and curves of sketches can be selected")
     icon = "select_sketch"
     kind = "sketch_curves"
 
 
 class FilterSketchPointsCommand(_FilterCommand):
-    title = "Sketch Points"
-    tip = "Points of sketches can be selected"
+    title = tr("Sketch Points")
+    tip = tr("Points of sketches can be selected")
     icon = "select_sketch"
     kind = "sketch_points"
 
 
 class FilterWorkGeometryCommand(_FilterCommand):
-    title = "Work Geometry"
-    tip = "Construction planes, axes and points can be selected"
+    title = tr("Work Geometry")
+    tip = tr("Construction planes, axes and points can be selected")
     icon = "select_work"
     kind = "work_geometry"
 
 
 class FilterComponentsCommand(_FilterCommand):
-    title = "Components"
-    tip = "Whole components can be selected in the 3D view (Select Component Priority)"
+    title = tr("Components")
+    tip = tr("Whole components can be selected in the 3D view (Select Component Priority)")
     icon = "new_component"
     kind = "components"
 
 
 class FilterJointOriginsCommand(_FilterCommand):
-    title = "Joint Origins"
-    tip = "Joint origins can be selected"
+    title = tr("Joint Origins")
+    tip = tr("Joint origins can be selected")
     icon = "joint_origin"
     kind = "joint_origins"
 
 
 class FilterCanvasesCommand(_FilterCommand):
-    title = "Canvases"
-    tip = "Canvases (pictures to draw over) can be selected"
+    title = tr("Canvases")
+    tip = tr("Canvases (pictures to draw over) can be selected")
     icon = "canvas"
     kind = "canvases"
 
 
 class FilterDecalsCommand(_FilterCommand):
-    title = "Decals"
-    tip = "Decals (pictures on a face) can be selected"
+    title = tr("Decals")
+    tip = tr("Decals (pictures on a face) can be selected")
     icon = "decal"
     kind = "decals"
 
@@ -3715,36 +3719,36 @@ class _PriorityCommand(_Command):
 
 
 class PriorityBodyCommand(_PriorityCommand):
-    title = "Select Body Priority"
-    tip = "Only whole bodies: a click on a face selects its body (again: every filter on)"
+    title = tr("Select Body Priority")
+    tip = tr("Only whole bodies: a click on a face selects its body (again: every filter on)")
     icon = "select_body"
     name = "body"
 
 
 class PriorityFaceCommand(_PriorityCommand):
-    title = "Select Face Priority"
-    tip = "Only faces of bodies (again: every filter on)"
+    title = tr("Select Face Priority")
+    tip = tr("Only faces of bodies (again: every filter on)")
     icon = "select_face"
     name = "face"
 
 
 class PriorityEdgeCommand(_PriorityCommand):
-    title = "Select Edge Priority"
-    tip = "Only edges of bodies (again: every filter on)"
+    title = tr("Select Edge Priority")
+    tip = tr("Only edges of bodies (again: every filter on)")
     icon = "select_edge"
     name = "edge"
 
 
 class PriorityComponentCommand(_PriorityCommand):
-    title = "Select Component Priority"
-    tip = "Only whole components: a click on a body selects its component (again: every filter on)"
+    title = tr("Select Component Priority")
+    tip = tr("Only whole components: a click on a body selects its component (again: every filter on)")
     icon = "new_component"
     name = "component"
 
 
 class SelectOtherCommand(_Command):
-    title = "Select Other"
-    tip = "A list of everything under the pointer, front to back (or hold the left button)"
+    title = tr("Select Other")
+    tip = tr("A list of everything under the pointer, front to back (or hold the left button)")
     icon = "select_other"
 
     def IsActive(self):
@@ -3774,7 +3778,7 @@ class SelectOtherCommand(_Command):
             "add" if _in_dialog() else "replace",
             marking_menu.asked_spot(),
         ):
-            _tell("Nothing under the pointer to choose from.")
+            _tell(tr("Nothing under the pointer to choose from."))
 
 
 COMMANDS = {

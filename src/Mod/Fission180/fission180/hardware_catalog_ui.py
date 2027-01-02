@@ -30,8 +30,9 @@ from . import hardware_catalog as core
 from . import my_library_core as library_core
 from .compat import QtCore, QtGui, QtWidgets
 from .taskui import Panel
+from .i18n import tjoin, tr
 
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Hardware"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Hardware"  # no-tr
 OPENED = []  # every address handed to the web browser this session (the tests read it)
 POLL_MS = 2000
 
@@ -74,7 +75,7 @@ def _safe(method):
         except Exception as exc:
             warn("Insert Catalogue Part: %s" % exc)
             try:
-                self.message.setText("⚠ %s" % exc)
+                self.message.setText("⚠ %s" % str(exc))
             except Exception:
                 pass
         return None
@@ -84,12 +85,12 @@ def _safe(method):
 
 
 class CataloguePanel(Panel):
-    title = "Insert Catalogue Part"
+    title = tr("Insert Catalogue Part")
     icon = "catalogue_part"
     last = None
 
     def __init__(self, doc):
-        super().__init__(doc, "Insert Catalogue Part")
+        super().__init__(doc, tr("Insert Catalogue Part"))
         CataloguePanel.last = self
         self.escape = preview.EscapeCancels(self)
         self.rows = suppliers()
@@ -118,12 +119,12 @@ class CataloguePanel(Panel):
         self.add_button.setText("+")
         self.add_button.setObjectName("Fission180Catalogue_add")
         self.add_button.setToolTip(
-            "Add a supplier of your own: type its name and web address below"
+            tr("Add a supplier of your own: type its name and web address below")
         )
         self.remove_button = QtWidgets.QToolButton()
         self.remove_button.setText("−")
         self.remove_button.setObjectName("Fission180Catalogue_remove")
-        self.remove_button.setToolTip("Take this supplier off the list")
+        self.remove_button.setToolTip(tr("Take this supplier off the list"))
         line = QtWidgets.QHBoxLayout()
         line.setContentsMargins(0, 0, 0, 0)
         line.addWidget(self.supplier, 1)
@@ -131,29 +132,29 @@ class CataloguePanel(Panel):
         line.addWidget(self.remove_button)
         holder = QtWidgets.QWidget()
         holder.setLayout(line)
-        form.addRow("Supplier", holder)
+        form.addRow(tr("Supplier"), holder)
         self.name = QtWidgets.QLineEdit()
         self.name.setObjectName("Fission180Catalogue_name")
-        self.name.setPlaceholderText("The supplier's name")
-        self.name_label = QtWidgets.QLabel("Name")
+        self.name.setPlaceholderText(tr("The supplier's name"))
+        self.name_label = QtWidgets.QLabel(tr("Name"))
         form.addRow(self.name_label, self.name)
         self.address = QtWidgets.QLineEdit()
         self.address.setObjectName("Fission180Catalogue_address")
         self.address.setToolTip(
-            "The supplier's web address. Put {} where a part number or search words go"
+            tr("The supplier's web address. Put {} where a part number or search words go")
         )
-        form.addRow("Address", self.address)
+        form.addRow(tr("Address"), self.address)
         self.words = QtWidgets.QLineEdit()
         self.words.setObjectName("Fission180Catalogue_words")
-        self.words.setPlaceholderText("A part number or what you look for (optional)")
-        form.addRow("Part", self.words)
-        self.open_button = QtWidgets.QPushButton("Open in my web browser")
+        self.words.setPlaceholderText(tr("A part number or what you look for (optional)"))
+        form.addRow(tr("Part", about="a mechanical part: a screw, a piece of a design"), self.words)
+        self.open_button = QtWidgets.QPushButton(tr("Open in my web browser"))
         self.open_button.setObjectName("Fission180Catalogue_open")
         form.addRow("", self.open_button)
         self.file = QtWidgets.QComboBox()
         self.file.setObjectName("Fission180Catalogue_file")
         self.browse_button = QtWidgets.QToolButton()
-        self.browse_button.setText("Browse...")
+        self.browse_button.setText(tr("Browse..."))
         self.browse_button.setObjectName("Fission180Catalogue_browse")
         line = QtWidgets.QHBoxLayout()
         line.setContentsMargins(0, 0, 0, 0)
@@ -161,25 +162,25 @@ class CataloguePanel(Panel):
         line.addWidget(self.browse_button)
         holder = QtWidgets.QWidget()
         holder.setLayout(line)
-        form.addRow("Downloaded file", holder)
+        form.addRow(tr("Downloaded file"), holder)
         self.folder = QtWidgets.QLabel("")
         self.folder.setObjectName("Fission180Catalogue_folder")
         self.folder.setWordWrap(True)
         self.folder.setStyleSheet("color: #9aa4b2;")
         form.addRow("", self.folder)
-        self.keep = QtWidgets.QCheckBox("Keep in My Library")
+        self.keep = QtWidgets.QCheckBox(tr("Keep in My Library"))
         self.keep.setObjectName("Fission180Catalogue_keep")
-        self.keep.setToolTip("The part is there for your other designs too: INSERT > My Library")
+        self.keep.setToolTip(tr("The part is there for your other designs too: INSERT > My Library"))
         self.keep.setChecked(_prefs().GetBool("KeepInMyLibrary", True))
         form.addRow("", self.keep)
         self.category = QtWidgets.QComboBox()
         self.category.setObjectName("Fission180Catalogue_category")
         self.category.setEditable(True)
-        self.category.setToolTip("Where in My Library: choose one or type a new one")
-        self.category_label = QtWidgets.QLabel("Category")
+        self.category.setToolTip(tr("Where in My Library: choose one or type a new one"))
+        self.category_label = QtWidgets.QLabel(tr("Category"))
         self._fill_categories()
         form.addRow(self.category_label, self.category)
-        self.insert_button = QtWidgets.QPushButton("Insert the file I downloaded")
+        self.insert_button = QtWidgets.QPushButton(tr("Insert the file I downloaded"))
         self.insert_button.setObjectName("Fission180Catalogue_insert")
         form.addRow("", self.insert_button)
         self.finish_layout()
@@ -253,7 +254,7 @@ class CataloguePanel(Panel):
         try:
             address = core.clean_address(self.address.text())
         except core.CatalogueError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return
         if address != self.rows[index][1]:
             self.rows[index] = (self.rows[index][0], address)
@@ -268,19 +269,19 @@ class CataloguePanel(Panel):
             self.name.clear()
             self.address.clear()
             self.name.setFocus()
-            self.message.setText("Type the new supplier's name and web address, then + again.")
+            self.message.setText(tr("Type the new supplier's name and web address, then + again."))
             return
         name = self.name.text().strip()
         if not name:
-            self.message.setText("⚠ Give the new supplier a name.")
+            self.message.setText(tr("⚠ Give the new supplier a name."))
             return
         if name.lower() in {n.lower() for n, _a in self.rows}:
-            self.message.setText("⚠ There is already a supplier called %s." % name)
+            self.message.setText(tr("⚠ There is already a supplier called {name}.", name=name))
             return
         try:
             address = core.clean_address(self.address.text())
         except core.CatalogueError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return
         self.rows.append((name, address))
         save_suppliers(self.rows)
@@ -299,7 +300,7 @@ class CataloguePanel(Panel):
             return
         index = self.supplier.currentIndex()
         if len(self.rows) <= 1:
-            self.message.setText("⚠ The last supplier stays: change its address instead.")
+            self.message.setText(tr("⚠ The last supplier stays: change its address instead."))
             return
         if 0 <= index < len(self.rows):
             del self.rows[index]
@@ -314,18 +315,17 @@ class CataloguePanel(Panel):
         try:
             address = self.address_now()
         except core.CatalogueError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return
         if open_address(address):
             self.opened = True
             self.message.setText("")
             self.folder.setText(
-                "Opened %s in your web browser. Download the part as STEP; it shows up here."
-                % address
+                tr("Opened {address} in your web browser. Download the part as STEP; it shows up here.", address=address)
             )
         else:
             self.message.setText(
-                "⚠ The web browser could not be started. Open %s yourself." % address
+                tr("⚠ The web browser could not be started. Open {address} yourself.", address=address)
             )
 
     # -- the downloaded file --------------------------------------------------------------------
@@ -365,9 +365,9 @@ class CataloguePanel(Panel):
             finally:
                 self._quiet = False
             if not found:
-                self.folder.setText("No STEP or IGES file in %s yet." % folder)
+                self.folder.setText(tr("No STEP or IGES file in {folder} yet.", folder=folder))
             elif not self.folder.text().startswith("Opened"):
-                self.folder.setText("Looking in %s" % folder)
+                self.folder.setText(tr("Looking in {folder}", folder=folder))
         except Exception as exc:
             warn("Insert Catalogue Part: %s" % exc)
 
@@ -379,7 +379,7 @@ class CataloguePanel(Panel):
         if not path:
             return
         if not path.lower().endswith(core.EXTENSIONS):
-            self.message.setText("⚠ Pick a STEP or IGES file (.step, .stp, .iges, .igs).")
+            self.message.setText(tr("⚠ Pick a STEP or IGES file (.step, .stp, .iges, .igs)."))
             return
         self.browsed = path
         self.files = None  # (list again)
@@ -400,8 +400,8 @@ class CataloguePanel(Panel):
         path = self.chosen()
         if not path or not os.path.isfile(path):
             self.message.setText(
-                "⚠ No downloaded file yet. In the supplier's page download the part's 3D "
-                "model as STEP, then pick it here (or Browse)."
+                tr("⚠ No downloaded file yet. In the supplier's page download the part's 3D "
+                "model as STEP, then pick it here (or Browse).")
             )
             return False
         keep = self.keep.isChecked()
@@ -459,11 +459,11 @@ def keep_and_insert(path, doc_name, category, facts):
         warn("My Library: %s was not kept: %s" % (os.path.basename(path), exc))
         made = insert_file(path, doc_name)
         if made:
-            commands.tell("Inserted, but not kept in My Library: %s" % exc)
+            commands.tell(tr("Inserted, but not kept in My Library: {error}", error=str(exc)))
         return made
     made = my_library_ui.insert(entry)
     if made is not None and notes:  # (what did not come in, or that it was there already)
-        commands.tell("Inserted %s. %s" % (entry.name, " ".join(notes)))
+        commands.tell(tjoin(" ", [tr("Inserted {part}.", part=entry.name), *notes]))
     return made
 
 
@@ -479,20 +479,20 @@ def insert_file(path, doc_name=None):
         log("catalogue part %s inserted" % os.path.basename(path))
         return made
     except insert.InsertError as exc:
-        commands.tell("%s could not be inserted: %s" % (os.path.basename(path), exc))
+        commands.tell(tr("{file} could not be inserted: {error}", file=os.path.basename(path), error=str(exc)))
     except Exception as exc:
         warn("Insert Catalogue Part: %s" % exc)
-        commands.tell("%s could not be inserted: %s" % (os.path.basename(path), exc))
+        commands.tell(tr("{file} could not be inserted: {error}", file=os.path.basename(path), error=str(exc)))
     return None
 
 
 class CatalogueCommand:
     def GetResources(self):
         return {
-            "MenuText": "Insert Catalogue Part...",
-            "ToolTip": "A part from a supplier's online catalogue (McMaster-Carr and "
+            "MenuText": tr("Insert Catalogue Part..."),
+            "ToolTip": tr("A part from a supplier's online catalogue (McMaster-Carr and "
             "others): open the supplier's website in your web browser, download the part "
-            "as STEP, and insert the downloaded file as a component",
+            "as STEP, and insert the downloaded file as a component"),
             "Pixmap": ui_icon_path("catalogue_part"),
         }
 

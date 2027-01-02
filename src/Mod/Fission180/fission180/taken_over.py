@@ -58,7 +58,7 @@ def put(holder, shape, made):
     """`shape` as the shape of `holder`, its elements called after `made` (origins)."""
     made = list(made or ())
     bodies.add_prop(
-        holder, "App::PropertyStringList", MADE_BY, "Linked", "What made its faces", True
+        holder, "App::PropertyStringList", MADE_BY, "Linked", "What made its faces", True  # no-tr
     )
     shape = _nameless(shape)
     try:

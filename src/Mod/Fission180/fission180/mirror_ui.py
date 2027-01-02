@@ -9,6 +9,7 @@ import FreeCAD as App
 
 from . import pattern, ui_icon_path, warn
 from .pattern_ui import PatternPanel, edit, start
+from .i18n import tr
 
 
 class MirrorPanel(PatternPanel):
@@ -21,9 +22,9 @@ class MirrorPanel(PatternPanel):
 class MirrorCommand:
     def GetResources(self):
         return {
-            "MenuText": "Mirror",
-            "ToolTip": "Mirror features, faces or a body across a plane or a flat face, "
-            "with a live preview",
+            "MenuText": tr("Mirror"),
+            "ToolTip": tr("Mirror features, faces or a body across a plane or a flat face, "
+            "with a live preview"),
             "Pixmap": ui_icon_path("mirror"),
         }
 
@@ -47,8 +48,8 @@ def about_mirrored_part(feature):
     from . import commands
 
     commands.tell(
-        "%s turns this part into its other hand. Edit the steps before it to change the part, or "
-        "delete it for the part as it was drawn." % feature.Label
+        tr("{step} turns this part into its other hand. Edit the steps before it to change the part, or "
+        "delete it for the part as it was drawn.", step=feature.Label)
     )
 
 

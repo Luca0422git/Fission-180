@@ -24,6 +24,7 @@ import Part
 
 from .. import log, warn
 from . import merge, rims, sketches, sketching, values
+from ..i18n import tr
 
 DATA = "Fission180PartdownSketch"
 WAITS = "Fission180PartdownFollows"  # its expression names the parameters: the sketch is computed when one changes
@@ -162,7 +163,7 @@ def _places(sketch, data):
     return out
 
 
-WAYS = "%s goes on"  # beside the points of a spline: the directions `smooth:` gives its ends
+WAYS = "%s goes on"  # no-tr (beside the points of a spline: the directions `smooth:` gives its ends)
 
 
 def _ways(sketch, where, points, beside, new):
@@ -302,16 +303,16 @@ def _changes(sketch, data, now, anew):
     other = len(before) != len(after) or [type(old.curves[k][0]) for k in before] != [
         type(new.curves[k][0]) for k in after]  # fmt: skip
     if other and len(old.curves) - len(before) != len(new.curves) - len(after):
-        raise ValueError("it gets another number of curves that have dimensions")
+        raise ValueError(tr("it gets another number of curves that have dimensions"))
     for (k, gid), a in zip(data["fixed"], before):
         if gid not in where or k != a:
             if other:
-                raise ValueError("there are more or fewer curves now, and one of them was taken away by hand")
+                raise ValueError(tr("there are more or fewer curves now, and one of them was taken away by hand"))
             continue
         here, was = sketch.Geometry[where[gid]], old.curves[a][0]
         if not _same(here, was):
             if other:
-                raise ValueError("there are more or fewer curves now, and one of them was changed by hand")
+                raise ValueError(tr("there are more or fewer curves now, and one of them was changed by hand"))
             log("%s: a curve changed by hand stays as it is" % sketch.Label)
         elif not other and not _same(was, new.curves[after[before.index(a)]][0]):
             out[where[gid]] = new.curves[after[before.index(a)]][0]
@@ -365,7 +366,7 @@ def _exchange(sketch, data, step):
     gone = {gid for _k, gid in data["fixed"]}
     stay = [gid for gid in _marks().drawn_ids(sketch) if gid not in gone]
     if len(stay) != len(drawing.curves) - len(fixed):  # (nothing is taken out before that is sure)
-        raise ValueError("which of its curves are which is not known any more")
+        raise ValueError(tr("which of its curves are which is not known any more"))
     sketch.delGeometries(sorted(i for gid, i in _where(sketch).items() if gid in gone))
     where, rest = _where(sketch), iter(stay)
     drawing.where = [None if k in fixed else where.get(next(rest)) for k in range(len(drawing.curves))]

@@ -14,8 +14,9 @@ import FreeCADGui as Gui
 
 from . import stood, warn
 from .compat import QtWidgets
+from .i18n import tr
 
-ACTIVE_STYLE = "QPushButton { background: #1f6fbf; color: white; border: 1px solid #5aa0e6; }"
+ACTIVE_STYLE = "QPushButton { background: #1f6fbf; color: white; border: 1px solid #5aa0e6; }"  # no-tr
 
 
 def combo(pairs, current=None):
@@ -67,7 +68,7 @@ class SelectionField:
         self.button.clicked.connect(self._clicked)
         self.clear = QtWidgets.QToolButton()
         self.clear.setText("✕")
-        self.clear.setToolTip("Clear")
+        self.clear.setToolTip(tr("Clear", about="empty a selection box"))
         self.clear.clicked.connect(self._cleared)
         row.addWidget(self.button, 1)
         row.addWidget(self.clear)

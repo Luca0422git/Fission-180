@@ -352,7 +352,7 @@ class RightAngleMarks:
         try:
             import FreeCAD as App
 
-            value = App.ParamGet("User parameter:BaseApp/Preferences/View").GetUnsigned(
+            value = App.ParamGet("User parameter:BaseApp/Preferences/View").GetUnsigned(  # no-tr
                 "ConstrainedIcoColor", 0xA0E0A0FF
             )
             return ((value >> 24) & 0xFF) / 255.0, ((value >> 16) & 0xFF) / 255.0, ((value >> 8) & 0xFF) / 255.0
@@ -487,7 +487,7 @@ class RightAngleMarks:
         try:
             import FreeCAD as App
 
-            value = App.ParamGet("User parameter:BaseApp/Preferences/View").GetUnsigned(
+            value = App.ParamGet("User parameter:BaseApp/Preferences/View").GetUnsigned(  # no-tr
                 "SelectionColor", 0x1CAD1CFF
             )
             return (

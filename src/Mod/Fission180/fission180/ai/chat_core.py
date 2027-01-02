@@ -32,6 +32,7 @@ import time
 
 from . import approach_core, catalog, tools_core
 from .providers import _common, _stream
+from ..i18n import known_text, tjoin, tr, trn
 
 MAX_STEPS = 25
 # while a part is rebuilt with a timeline (Auto Timeline) one Send carries the whole plan:
@@ -40,6 +41,7 @@ REBUILD_STEPS = 80
 RETRIES = 2  # for "the provider had a problem" (5xx / overloaded) answers
 RETRY_DELAYS = (2, 6)
 
+# no-tr: begin (what the model is told)
 SYSTEM_PROMPT = (
     "You are the design assistant inside Fission 180, a parametric CAD program that works "
     "like Autodesk Fusion. You build and change the design open in Fission 180 with the tools "
@@ -77,6 +79,7 @@ SYSTEM_PROMPT = (
     "you need with docs_read; examples_search finds tested recipes and examples. Long "
     "documents are read with these tools, never all at once."
 )
+# no-tr: end
 
 
 def _docs_index():
@@ -95,17 +98,20 @@ if DOCS_INDEX:
     SYSTEM_PROMPT = SYSTEM_PROMPT + "\n\n" + DOCS_INDEX
 
 COST_NOTE = (
-    "Using an AI through its API is billed by that provider for each use, separately from "
+    tr("Using an AI through its API is billed by that provider for each use, separately from "
     "any chat subscription (such as Claude Pro or ChatGPT Plus). The design's data and the "
     "screenshots the AI takes are sent to that provider. The local option (Ollama or LM "
-    "Studio on this computer) is free and private: nothing leaves your computer."
+    "Studio on this computer) is free and private: nothing leaves your computer.")
 )
 
 STOPPED_TEXT = (
-    "Stopped. The steps already made stay in the design's timeline; Undo takes them back."
+    tr("Stopped. The steps already made stay in the design's timeline; Undo takes them back.")
 )
 
 EVENTS = ("text_delta", "text", "progress", "tool_call", "tool_result", "error", "done")
+
+
+ENDED_EARLY = "it ended early"  # no-tr: (compared in describe_error)
 
 
 def post_json(url, headers, body, timeout=_common.DEFAULT_TIMEOUT):
@@ -115,48 +121,56 @@ def post_json(url, headers, body, timeout=_common.DEFAULT_TIMEOUT):
 
 def describe_error(status, data, problem, provider_name, base_url="", model="", adapter=None):
     """A plain sentence for a failed request (keys are hidden by the caller)."""
-    who = provider_name or "The AI provider"
+    who = provider_name or tr("The AI provider")
     if status == 0:
         if str(problem or "").startswith("cut"):
             detail = str(problem)[len("cut") :].lstrip(": ").replace("network: ", "")
             if detail == "timeout":
-                detail = "nothing more arrived for minutes"
+                detail = tr("nothing more arrived for minutes")
+            elif detail in ("", ENDED_EARLY):
+                detail = tr("it ended early")
             return (
-                "The connection to %s was lost before the answer was complete (%s). Try "
-                "again." % (who, detail or "it ended early")
+                tr("The connection to {who} was lost before the answer was complete ({reason}). Try "
+                "again.", who=who, reason=detail)
             )
         if problem == "refused":
             if _common.is_local(base_url):
                 return (
-                    "Nothing answered at %s. Is Ollama / LM Studio running (and is its server "
-                    "switched on)?" % base_url
+                    tr("Nothing answered at {address}. Is Ollama / LM Studio running (and is its server "
+                    "switched on)?", address=base_url)
                 )
-            return "Could not reach %s: the connection was refused." % who
+            return tr("Could not reach {who}: the connection was refused.", who=who)
         if problem == "timeout":
-            return "%s did not answer in time. Try again in a moment." % who
+            return tr("{who} did not answer in time. Try again in a moment.", who=who)
         detail = str(problem or "").replace("network: ", "")
-        return "Could not reach %s. Check the internet connection (%s)." % (who, detail)
+        return tr("Could not reach {who}. Check the internet connection ({reason}).", who=who, reason=detail)
     refused = adapter.key_refused(status, data) if adapter is not None else status in (401, 403)
     if refused:
         return (
-            "The key was refused by %s. Check it in the AI settings: it may be mistyped, "
-            "revoked, or for another account." % who
+            tr("The key was refused by {who}. Check it in the AI settings: it may be mistyped, "
+            "revoked, or for another account.", who=who)
         )
     if status in (402, 429):
         return (
-            "%s says there were too many requests or no credit is left. Wait a minute and "
-            "try again, or check your plan and billing on the provider's website." % who
+            tr("{who} says there were too many requests or no credit is left. Wait a minute and "
+            "try again, or check your plan and billing on the provider's website.", who=who)
         )
     if status >= 500:
-        return "%s had a problem (error %d). Try again in a moment." % (who, status)
+        return tr("{who} had a problem (error {number}). Try again in a moment.", who=who, number=status)
     message = _error_message(data)
     if status == 404:
-        return "%s does not offer the model %r (%s). Pick another model." % (
-            who,
-            model,
-            message or "not found",
+        return tr(
+            "{who} does not offer the model {model} ({reason}). Pick another model.",
+            who=who,
+            model=repr(model),
+            reason=message or tr("not found"),
         )
-    return "%s did not accept the request (error %d): %s" % (who, status, message or "no detail")
+    return tr(
+        "{who} did not accept the request (error {number}): {reason}",
+        who=who,
+        number=status,
+        reason=message or tr("no detail"),
+    )
 
 
 def _error_message(data):
@@ -170,7 +184,7 @@ def _error_message(data):
     else:
         text = data.get("message") or data.get("text") or ""
     text = " ".join(str(text).split())
-    return text[:300]
+    return known_text(text[:300])  # (one of them is our own: providers/openai.py)
 
 
 def _anything(shown):
@@ -241,7 +255,7 @@ class Chat:
     # -- small helpers ----------------------------------------------------------------
     @property
     def provider_name(self):
-        return getattr(self.adapter, "display_name", "The AI provider")
+        return getattr(self.adapter, "display_name", tr("The AI provider"))
 
     def busy(self):
         """True while send() works (from the moment Stop can take effect)."""
@@ -298,7 +312,7 @@ class Chat:
         "error", "busy"), "text" (the final answer or the problem in a sentence), "steps",
         "usage"}; the same dict is sent as the "done" event."""
         if not self._busy.acquire(blocking=False):
-            done = {"ok": False, "reason": "busy", "text": "The AI is still working.", "steps": 0}
+            done = {"ok": False, "reason": "busy", "text": tr("The AI is still working."), "steps": 0}
             done["usage"] = dict(self.usage)
             self._emit(on_event, "error", done["text"])
             return done
@@ -309,7 +323,7 @@ class Chat:
                 done = self._send(user_text, on_event)
             except Exception as exc:  # never let a bug escape into the chat panel
                 self.log("unexpected problem: %s" % exc)
-                done = self._finish(False, "error", "Something went wrong in the chat: %s" % exc, 0)
+                done = self._finish(False, "error", tr("Something went wrong in the chat: {error}", error=str(exc)), 0)
                 self._emit(on_event, "error", done["text"])
             done["text"] = self._hide(done["text"])
         finally:
@@ -324,13 +338,13 @@ class Chat:
     def _send(self, user_text, on_event):
         text = (user_text or "").strip()
         if not text:
-            return self._finish(False, "error", "There is no message to send.", 0)
+            return self._finish(False, "error", tr("There is no message to send."), 0)
         if getattr(self.adapter, "needs_key", False) and not self._key:
-            message = "Add a key for %s first (AI settings)." % self.provider_name
+            message = tr("Add a key for {provider} first (AI settings).", provider=self.provider_name)
             self._emit(on_event, "error", message)
             return self._finish(False, "error", message, 0)
         if not self.model:
-            message = "Pick a model first."
+            message = tr("Pick a model first.")
             self._emit(on_event, "error", message)
             return self._finish(False, "error", message, 0)
         self.history.append({"role": "user", "text": text})
@@ -369,23 +383,26 @@ class Chat:
                     self._emit(on_event, "text", turn["text"])
             calls = turn["tool_calls"]
             if turn["stop"] == "refusal":
-                self._close(calls, "Not run: the answer was declined.")
-                message = last_text or "%s declined this request." % self.provider_name
+                self._close(calls, "Not run: the answer was declined.")  # no-tr
+                message = last_text or tr("{provider} declined this request.", provider=self.provider_name)
                 return self._finish(False, "refusal", message, steps)
             if turn["stop"] == "max_tokens":
-                self._close(calls, "Not run: the answer was cut off before it was complete.")
-                message = (last_text + "\n\n" if last_text else "") + (
-                    "(The answer was cut off because it got too long.)"
-                )
+                self._close(calls, "Not run: the answer was cut off before it was complete.")  # no-tr
+                message = tr("(The answer was cut off because it got too long.)")
+                if last_text:
+                    message = tjoin("\n\n", [last_text, message])
                 return self._finish(False, "max_tokens", message, steps)
             if not calls:
                 if turn["stop"] == "pause":
                     continue  # the provider paused a long turn: ask it to go on
-                return self._finish(True, "end", last_text or "(The AI gave no answer.)", steps)
+                return self._finish(True, "end", last_text or tr("(The AI gave no answer.)"), steps)
             self._run_calls(calls, on_event)
         message = (
-            'Stopped after %d steps without a final answer. Say "go on" to let the AI '
-            "continue, or ask in smaller steps." % self.max_steps
+            trn(
+                'Stopped after {n} step without a final answer. Say "go on" to let the AI continue, or ask in smaller steps.',
+                'Stopped after {n} steps without a final answer. Say "go on" to let the AI continue, or ask in smaller steps.',
+                self.max_steps,
+            )
         )
         self._emit(on_event, "error", message)
         return self._finish(False, "max_steps", message, steps)
@@ -440,7 +457,7 @@ class Chat:
                 break
             self._sleep(RETRY_DELAYS[min(attempt, len(RETRY_DELAYS) - 1)])
         if status == 200:
-            message = "%s sent an answer Fission 180 could not read." % self.provider_name
+            message = tr("{provider} sent an answer Fission 180 could not read.", provider=self.provider_name)
         else:
             message = describe_error(
                 status, data, problem, self.provider_name, self.base_url, self.model, self.adapter
@@ -453,7 +470,7 @@ class Chat:
         try:
             return self.http(url, headers, body)
         except Exception as exc:
-            return 0, None, "network: %s" % exc
+            return 0, None, "network: %s" % exc  # no-tr: (describe_error reads it)
 
     def _ask_streamed(self, url, headers, body, on_event):
         """One request answered word by word -> (status, data, problem, shown): data is the
@@ -479,7 +496,7 @@ class Chat:
                 s_url, s_headers, s_body, on_sse, self.stopped, self._set_abort
             )
         except Exception as exc:
-            status, data, problem, streamed = 0, None, "network: %s" % exc, False
+            status, data, problem, streamed = 0, None, "network: %s" % exc, False  # no-tr
         finally:
             self._abort = None
         if not streamed:  # one piece after all: an error, or a server that does not stream
@@ -496,14 +513,14 @@ class Chat:
         if problem == "stopped" or self.stopped():
             return 0, None, "stopped", shown
         if not (problem or "").startswith("cut"):
-            problem = "cut: it ended early"
+            problem = "cut: " + ENDED_EARLY
         return 0, None, problem, shown
 
     def _run_calls(self, calls, on_event):
         results = []
         for call in calls:
             if self.stopped():
-                result = _result("Not run: the person pressed Stop.", is_error=True)
+                result = _result("Not run: the person pressed Stop.", is_error=True)  # no-tr
             else:
                 self._emit(on_event, "tool_call", dict(call))
                 result = self._run_tool(call)
@@ -527,6 +544,7 @@ class Chat:
             results = [{"call": c, "result": _result(sentence, is_error=True)} for c in calls]
             self.history.append({"role": "user", "tool_results": results})
 
+    # no-tr: begin (what the model is answered)
     def _run_tool(self, call):
         name = call.get("name")
         if call.get("bad_args"):
@@ -555,6 +573,7 @@ class Chat:
             text += self.watch.note(name, args, True, not answer.get("is_error", False))
         return _result(text, answer.get("image_png_base64"), answer.get("is_error", False))
 
+    # no-tr: end
     def reset(self):
         """Forget the conversation (not while send() runs)."""
         if not self._busy.locked():

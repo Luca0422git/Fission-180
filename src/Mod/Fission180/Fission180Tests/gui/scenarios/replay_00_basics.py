@@ -26,8 +26,8 @@ open fails it.
   G  The mouse: the wheel zooms, a middle drag pans, Shift + middle drag orbits.
   H  The ViewCube: TOP, the edge between TOP and FRONT, a drag on the cube, then Home: the
      isometric view again.
-  I  The profile button at the top right > Preferences: General has User Language (English)
-     and Default modeling orientation (Z up); General > Design has Auto project edges on
+  I  The profile button at the top right > Preferences: General has User Language (the
+     computer's, then 13 languages) and Default modeling orientation (Z up); General > Design has Auto project edges on
      reference and Scale entire sketch at first dimension, both ticked. Cancel.
   J  A first sketch (Create Sketch, the Top plane's square, C, two clicks, Finish Sketch),
      then a double-click on it in the timeline: the sketch opens for editing and the view
@@ -210,7 +210,7 @@ b_project.done_what = "the project to be made"
 def b_open_project():
     item = card(r.BOOK)
     sub = item.data(QtCore.Qt.UserRole + 3) if item is not None else ""
-    h.check("B the project's card", sub == "Project", (names(), sub))
+    h.check("B the project's card", h.english(sub) == "Project", (names(), sub))
     w.double_click(data_panel().list.viewport(), card_pos(r.BOOK))
 
 
@@ -708,7 +708,7 @@ def i_general():
     )
     language = d.widgets.get("language")
     listed = [language.itemText(k) for k in range(language.count())]
-    h.check("I User Language: English", listed == ["English"], listed)
+    h.check("I User Language: the computer's first, then 13", len(listed) == 14 and listed[1] == "English", listed)
     item = [
         general.child(k)
         for k in range(general.childCount())

@@ -12,10 +12,11 @@ from . import simulation_io as sio
 from . import simulation_meeting_core as rules
 from . import simulation_motion_core as motion
 from . import simulation_studies as studies
+from .i18n import tjoin, tr
 
 WENT_PAST = (
-    "%s and %s bent farther than Fission 180 looked for faces that could meet: look whether they pass through "
-    "each other in the results."
+    tr("%s and %s bent farther than Fission 180 looked for faces that could meet: look whether they pass through "
+    "each other in the results.")
 )
 ROOM = 0.1  # of the other body's size: how far past its way faces are still looked at
 
@@ -480,7 +481,7 @@ class Meeting:
 
         for one, other, room in self.looked:
             if past(*one) + past(*other) > room:
-                both = [" with ".join(labels[n] for n in parts(name)) for name in (one[0], other[0])]
+                both = [tjoin(tr(" with ", about="between the names of two bodies that touch"), [labels[n] for n in parts(name)]) for name in (one[0], other[0])]
                 self.note(WENT_PAST % tuple(both))
 
     def _leave_out_inside(self):

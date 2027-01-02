@@ -13,6 +13,7 @@ from . import simulation_core as core
 from . import simulation_print as printing
 from . import simulation_print_core as print_core
 from . import simulation_setup_core as core_setup
+from .i18n import tr
 
 AXES = (("X", [1.0, 0.0, 0.0]), ("Y", [0.0, 1.0, 0.0]), ("Z", [0.0, 0.0, 1.0]))
 LAYERS = (0.62, 0.36, 0.12)  # the layers' outlines: brown
@@ -33,41 +34,41 @@ class PrintRows:
         self.all = {b.Name: printing.options(study, b) for b in all_bodies}
         self._last = {}  # what a body had before 3D-printed was unticked
         self.name, self._changed, self._filling = None, changed, False
-        self.on = QtWidgets.QCheckBox("3D-printed (an estimate)")
+        self.on = QtWidgets.QCheckBox(tr("3D-printed (an estimate)"))
         self.on.setObjectName("Fission180SimPrinted")
         self.on.setToolTip(
-            "The body is printed in layers with infill, not solid plastic: softer, lighter, and weaker "
-            "between its layers. Worked out from published tests of other prints: an estimate"
+            tr("The body is printed in layers with infill, not solid plastic: softer, lighter, and weaker "
+            "between its layers. Worked out from published tests of other prints: an estimate")
         )
         form.addRow(self.on)
         self.infill = _spin(
             "Fission180SimPrintInfill", 0.0, 100.0, 20.0, 0, " %", 5.0,
-            "The infill set in the slicer; 100 %: no hollow inside",
+            tr("The infill set in the slicer; 100 %: no hollow inside"),
         )  # fmt: skip
-        form.addRow("Infill", self.infill)
+        form.addRow(tr("Infill"), self.infill)
         self.walls = _spin(
-            "Fission180SimPrintWalls", 0, 100, 3, 0, " walls", 1.0, "Walls (perimeters) round each layer"
+            "Fission180SimPrintWalls", 0, 100, 3, 0, tr(" walls", about="after a number in its field"), 1.0, tr("Walls (perimeters) round each layer")
         )
         self.width = LengthSpin(
             "Fission180SimPrintWidth", 0.05, 5.0, 0.45, unit, 0.05,
-            "How wide one wall is (line width in the slicer; about %s from the usual nozzle)" % text(0.45),
+            tr("How wide one wall is (line width in the slicer; about {width} from the usual nozzle)", width=text(0.45)),
         )  # fmt: skip
-        self._pair(form, "Walls", self.walls, self.width)
+        self._pair(form, tr("Walls"), self.walls, self.width)
         self.layers = _spin(
-            "Fission180SimPrintLayers", 0, 1000, 5, 0, " layers", 1.0,
-            "Solid layers on top, and as many below",
+            "Fission180SimPrintLayers", 0, 1000, 5, 0, tr(" layers", about="after a number in its field"), 1.0,
+            tr("Solid layers on top, and as many below"),
         )  # fmt: skip
         self.height = LengthSpin(
-            "Fission180SimPrintHeight", 0.01, 5.0, 0.2, unit, 0.05, "Layer height in the slicer"
+            "Fission180SimPrintHeight", 0.01, 5.0, 0.2, unit, 0.05, tr("Layer height in the slicer")
         )
-        self._pair(form, "Top and Bottom", self.layers, self.height)
+        self._pair(form, tr("Top and Bottom"), self.layers, self.height)
         self.along = QtWidgets.QComboBox()
         self.along.setObjectName("Fission180SimPrintAlong")
         self.along.setToolTip(
-            "Which way of the design was up on the printer. The brown outlines on the body show the "
-            "layers: pulled apart across them, a print breaks first"
+            tr("Which way of the design was up on the printer. The brown outlines on the body show the "
+            "layers: pulled apart across them, a print breaks first")
         )
-        form.addRow("Up on the Printer", self.along)
+        form.addRow(tr("Up on the Printer"), self.along)
         self._rows = (form, range(first, form.rowCount()))
         self.fields = (self.infill, self.walls, self.width, self.layers, self.height)
         self.on.toggled.connect(self._edited)
@@ -178,10 +179,10 @@ def words(props):
     if not printed:
         return []
     return [
-        "An estimate: about %d %% of the body is solid walls and layers, the rest infill. The values "
-        "above are its average along the layers; across them it has %s times the stiffness and %s times "
-        "the strength." % (round(100 * printed["share"]), print_core.ACROSS_STIFF, printed["across"]),
-        "Sources: %s." % print_core.SOURCES,
+        tr("An estimate: about {percent} % of the body is solid walls and layers, the rest infill. The values "
+        "above are its average along the layers; across them it has {across_stiff} times the stiffness and {across_strong} times "
+        "the strength.", percent=round(100 * printed["share"]), across_stiff=print_core.ACROSS_STIFF, across_strong=printed["across"]),
+        tr("Sources: {sources}.", sources=print_core.SOURCES),
     ]
 
 

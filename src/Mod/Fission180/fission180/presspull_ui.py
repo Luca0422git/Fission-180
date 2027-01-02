@@ -29,6 +29,7 @@ from . import presspull_blends, presspull_core as core, presspull_local, protrac
 from . import thread_core, thread_pull, ui_icon_path, value_limits, warn
 from .compat import QtCore, QtWidgets
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
+from .i18n import shown, tfmt, tr
 
 
 class ViewProviderPressPull:
@@ -142,21 +143,21 @@ def _local(obj, point):
 
 
 class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
-    title = "Press Pull"
+    title = tr("Press Pull")
     icon = "press_pull"
     last = None  # the most recent panel (for tests and diagnostics)
     faces_only = False  # Offset Face: faces only (no fillets, no sketch areas)
     step_type = "PressPull"  # Fission180Type of the step made
-    hint = "Click faces to push or pull, edges to fillet,\nor a fillet face to change its radius."
+    hint = tr("Click faces to push or pull, edges to fillet,\nor a fillet face to change its radius.")
     # While the arrow is dragged the moved faces follow it as a picture (live_shapes) and the
     # exact solid is built once the mouse rests or is let go (taskui.Panel.schedule(settle))
-    LIVE_NAME = "Press Pull live picture"
+    LIVE_NAME = "Press Pull live picture"  # no-tr
     # a fillet / chamfer size held at the largest that fits that its step then refuses is held
     # a step below instead, never refused (value_limits.LimitedValues.limit_step_down)
     LIMIT_STEPS_DOWN = True
 
     def __init__(self, doc, feature=None):
-        super().__init__(doc, self.title if feature is None else "Edit %s" % self.title)
+        super().__init__(doc, self.title if feature is None else tr("Edit {title}", title=self.title))
         PressPullPanel.last = self
         self.escape = preview.EscapeCancels(self)
         self.undo_guard = preview.UndoCancels(self)
@@ -181,24 +182,24 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         self.what = QtWidgets.QLabel(self.hint)
         self.what.setWordWrap(True)
         self.layout.addRow(self.what)
-        self.selection_field = SelectionField(self, "faces", "Select faces")
+        self.selection_field = SelectionField(self, "faces", tr("Select faces"))
         self.selection_field.set_active(True)
-        self.layout.addRow("Selection", self.selection_field.widget)
-        self.tangent = QtWidgets.QCheckBox("Tangent Chain")
+        self.layout.addRow(tr("Selection"), self.selection_field.widget)
+        self.tangent = QtWidgets.QCheckBox(tr("Tangent Chain"))
         self.tangent.setChecked(False)
-        self.tangent.setToolTip("Also pick the faces that continue a picked face smoothly")
+        self.tangent.setToolTip(tr("Also pick the faces that continue a picked face smoothly"))
         self.layout.addRow(self.tangent)
         # Fusion's Offset Type (faces): Automatic, Modify Existing Feature, New Offset
         self.offset_type = QtWidgets.QComboBox()
         for key in offset_type.TYPES:
             self.offset_type.addItem(offset_type.LABELS[key], key)
             self.offset_type.setItemData(
-                self.offset_type.count() - 1, offset_type.TIPS[key], QtCore.Qt.ToolTipRole
+                self.offset_type.count() - 1, shown(offset_type.TIPS[key]), QtCore.Qt.ToolTipRole
             )
         self.snap = None  # drag_snap.DragSnap of the arrow
         self._arrow_moved = False  # dragged once: a click snaps the face (_snap_click)
         self._moved = ""  # the new step that had a distance (_not_moved_yet)
-        self.offset_type_label = QtWidgets.QLabel("Offset Type")
+        self.offset_type_label = QtWidgets.QLabel(tr("Offset Type"))
         self.layout.addRow(self.offset_type_label, self.offset_type)
         self._modify = None  # (feature, property, sign, value before) for Modify Existing
         if self.faces_only or feature is not None:
@@ -212,13 +213,13 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         self.thread_faces = QtWidgets.QComboBox()
         for sides in thread_pull.CHOICES:
             self.thread_faces.addItem(thread_pull.title(sides), ",".join(sides))
-        self.thread_faces.setToolTip("Which faces of the thread move by the distance")
-        self.thread_faces_label = QtWidgets.QLabel("Thread Faces")
+        self.thread_faces.setToolTip(tr("Which faces of the thread move by the distance"))
+        self.thread_faces_label = QtWidgets.QLabel(tr("Thread Faces"))
         self.layout.addRow(self.thread_faces_label, self.thread_faces)
         self.thread_faces.setVisible(False)
         self.thread_faces_label.setVisible(False)
         self.thread_faces.currentIndexChanged.connect(self._thread_faces_changed)
-        self.field_label = QtWidgets.QLabel("Distance")
+        self.field_label = QtWidgets.QLabel(tr("Distance"))
         self.field = DistanceField(0.0, on_change=self._typed)
         self.layout.addRow(self.field_label, self.field.widget)
         self.formula = ""  # the value as a formula of parameters ("wall * 2"), or ""
@@ -263,19 +264,19 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
             return
         if self.picker is not None and self.picker.regions:
             self.message.setText("")
-            self.what.setText("Click a sketch area (shaded blue) to extrude it.")
+            self.what.setText(tr("Click a sketch area (shaded blue) to extrude it."))
         elif self._surface_shown():
             # a surface body is shown: its faces and edges are what Press Pull takes here
             # (the first click hands over to the surface Press Pull; surface-4)
             self.message.setText("")
             self.what.setText(
-                "Click a face of a surface body to push or pull it, or an edge to round it."
+                tr("Click a face of a surface body to push or pull it, or an edge to round it.")
             )
         else:
             from . import sketch_open_ends
 
             why = sketch_open_ends.why_nothing(self._open_sketches())
-            self.message.setText(commands.solid_words(why or "Make a solid first (Create Sketch, then Extrude)."))
+            self.message.setText(commands.solid_words(why or tr("Make a solid first (Create Sketch, then Extrude).")))
 
     def _surface_shown(self):
         try:
@@ -481,14 +482,13 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         if self.mode == "edit_blend":
             if self.prop == "FaceOffset":
                 self.message.setText(
-                    "The faces of %s move together: choose which of them under Thread Faces."
-                    % self.target.Label
+                    tr("The faces of {step} move together: choose which of them under Thread Faces.", step=self.target.Label)
                 )
             return
         self._follow_body(obj)
         if self.mode == "fillet":
             self.message.setText(
-                "This Press Pull rounds edges; click edges, or OK and start again."
+                tr("This Press Pull rounds edges; click edges, or OK and start again.")
             )
             return
         base = self.base or self.tip
@@ -517,14 +517,14 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
                 self._start_thread_edit(found.step)
             else:
                 self.message.setText(
-                    "That face is the thread of %s. The faces of a thread are moved on their "
-                    "own: press OK, then use %s on them." % (found.step.Label, self.title)
+                    tr("That face is the thread of {step}. The faces of a thread are moved on their "
+                    "own: press OK, then use {command} on them.", step=found.step.Label, command=self.title)
                 )
             return
         distance = self.field.value() if self.mode == "faces" else 0.0
         name = core.match_pick(base.Shape, face, _local(obj, point), self.names, distance)
         if name is None:
-            self.message.setText("That face is not on the part before this Press Pull.")
+            self.message.setText(tr("That face is not on the part before this Press Pull."))
             return
         chain = [name]
         if self.tangent.isChecked():
@@ -539,11 +539,11 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
 
     def _edge_picked(self, obj, short):
         if self.faces_only:
-            self.message.setText("%s moves faces: click faces of the body." % self.title)
+            self.message.setText(tr("{command} moves faces: click faces of the body.", command=self.title))
             return
         if self.mode in ("faces", "edit_blend"):
             if self.mode == "faces":
-                self.message.setText("This Press Pull moves faces; click faces to add or drop.")
+                self.message.setText(tr("This Press Pull moves faces; click faces to add or drop."))
             return
         self._follow_body(obj)
         base = self.base or self.tip
@@ -555,7 +555,7 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
             return
         names = _edge_names(base.Shape, [edge])
         if not names:
-            self.message.setText("That edge is not on the part before this fillet.")
+            self.message.setText(tr("That edge is not on the part before this fillet."))
             return
         name = names[0]
         if name in self.names:
@@ -572,12 +572,15 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         self.limits.note = ""  # a limit found for the old picks no longer applies
         value_limits.show_note(self.limit_label, "")
         count = len(self.names)
-        self.selection_field.set_text(
-            ("%d face(s)" if self.mode == "faces" else "%d edge(s)") % count if count else ""
-        )
+        chosen = ""
+        if count and self.mode == "faces":
+            chosen = tr("{count} face(s)", count=count)
+        elif count:
+            chosen = tr("{count} edge(s)", count=count)
+        self.selection_field.set_text(chosen)
         if not self.names:
             if self.editing:
-                self.message.setText("⚠ Pick at least one face.")
+                self.message.setText(tr("⚠ Pick at least one face."))
                 return
             self._remove_target()
             self.mode = None
@@ -607,11 +610,11 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
                 fillet.Refine = True
                 self.body.Tip = fillet
                 self.target = fillet
-                self.field_label.setText("Fillet radius")
+                self.field_label.setText(tr("Fillet radius"))
                 self.field.set_value(start)
                 self._show_formula("")
             self.target.Base = (self.base, list(self.names))
-            self.what.setText("%d edge(s): fillet" % len(self.names))
+            self.what.setText(tr("{count} edge(s): fillet", count=len(self.names)))
         self.schedule()
 
     def _remove_target(self):
@@ -634,7 +637,7 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
             extrude.show_tip(body)  # the part before it was hidden by the new feature
         except Exception as exc:
             warn("press pull: could not remove the preview: %s" % exc)
-        self.field_label.setText("Distance")
+        self.field_label.setText(tr("Distance"))
         self.schedule()
 
     def _take_thread(self, picks):
@@ -676,7 +679,7 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         self.thread_faces.blockSignals(False)
         self.thread_faces.setVisible(True)
         self.thread_faces_label.setVisible(True)
-        self.field_label.setText("Distance")
+        self.field_label.setText(tr("Distance"))
         self._thread_from = thread_pull.aim(step, sides)
         self.field.set_value(self._thread_from)
         self._show_formula(preview.formula_of(step, "FaceOffset"))
@@ -684,13 +687,21 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         self.selection_field.set_text(step.Label)
 
     def _describe_thread(self, sides):
-        which = "all of the thread's faces"
-        if sides != thread_core.SIDES:
-            which = thread_pull.words(sides)
-        self.what.setText(
-            "Moving the faces of %s: %s move together, and it stays one step in the "
-            "timeline. A negative distance makes the thread looser." % (self.target.Label, which)
-        )
+        step = self.target.Label
+        if sides == thread_core.SIDES:
+            said = tr(
+                "Moving the faces of {step}: all of the thread's faces move together, and it stays one step in "
+                "the timeline. A negative distance makes the thread looser.",
+                step=step,
+            )
+        else:
+            said = tr(
+                "Moving the faces of {step}: {faces} move together, and it stays one step in the "
+                "timeline. A negative distance makes the thread looser.",
+                step=step,
+                faces=thread_pull.words(sides),
+            )
+        self.what.setText(said)
 
     def _thread_faces_changed(self, *_):
         """Another choice of the thread's faces: those before go back, the new ones move by
@@ -729,20 +740,20 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         self.mode = "edit_blend"
         self.prop = prop
         if label is None:
-            label = "Fillet radius" if prop == "Radius" else "Chamfer distance"
+            label = tr("Fillet radius") if prop == "Radius" else tr("Chamfer distance")
         self.field_label.setText(label)
         self.field.set_value(getattr(blend, prop).Value)
         self._show_formula(preview.formula_of(blend, prop))
-        self.what.setText("Editing %s (it stays one step in the timeline)" % blend.Label)
+        self.what.setText(tr("Editing {step} (it stays one step in the timeline)", step=blend.Label))
         self.selection_field.set_text(blend.Label)
         return True
 
     def _describe(self):
         count = len(self.names)
-        self.selection_field.set_text("%d face(s)" % count if count else "")
+        self.selection_field.set_text(tr("{count} face(s)", count=count) if count else "")
         self.what.setText(
-            "%d face(s): drag the arrow or type a distance\n"
-            "(+ adds material, − removes it). Click faces to add or drop them." % count
+            tr("{count} face(s): drag the arrow or type a distance\n"
+            "(+ adds material, − removes it). Click faces to add or drop them.", count=count)
         )
 
     def _remove_dragger(self):
@@ -799,7 +810,7 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         if found is None:
             return False
         if abs(found[0]) < 1e-6:
-            self.message.setText("That is where the face already was. Click another one.")
+            self.message.setText(tr("That is where the face already was. Click another one."))
             return True
         self._dragged(found[0], exact=found)
         log("press pull: %s" % found[1])
@@ -1143,7 +1154,7 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
     def _show_formula(self, text):
         self.formula = text or ""
         name = self.field_label.text()
-        self.formula_label.setText("%s = %s" % (name, self.formula) if self.formula else "")
+        self.formula_label.setText(tfmt("{name} = {value}", name=name, value=self.formula) if self.formula else "")
 
     def _value_property(self):
         if self.mode == "faces":
@@ -1161,7 +1172,7 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         try:
             preview.set_formula(self.target, prop, self.formula)
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
 
     def _recompute(self):
         if self._closed:
@@ -1223,7 +1234,7 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
                 self.limit_good()
             self.show_status()
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
         self._update_cut_preview()
 
     # -- the red preview of material taken away ----------------------------------------------
@@ -1317,18 +1328,18 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
             if self.error:
                 self.message.setText("⚠ " + self.error)
                 return False
-            self.message.setText("⚠ Nothing selected yet: click faces or edges of the part.")
+            self.message.setText(tr("⚠ Nothing selected yet: click faces or edges of the part."))
             return False
         if self.formula_error:  # Enter right after a typo: Fusion keeps the dialog open
             self.message.setText("⚠ " + self.formula_error)
             return False
         if self.mode in ("faces", "fillet") and not self.names:
-            self.message.setText("⚠ Pick at least one face or edge.")
+            self.message.setText(tr("⚠ Pick at least one face or edge."))
             return False
         if self.mode == "faces" and abs(self.field.value()) < 1e-6:
             # A push of 0 changes nothing: Fusion makes no step of it. Stay open and say why.
             self.message.setText(
-                "⚠ The distance must not be zero: drag the arrow or type a distance."
+                tr("⚠ The distance must not be zero: drag the arrow or type a distance.")
             )
             return False
         self._timer.stop()
@@ -1412,7 +1423,7 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
             if self._modify is not None:
                 self._end_modify()
             self.error = str(exc)
-            self.what.setText("Modify Existing Feature")
+            self.what.setText(tr("Modify Existing Feature"))
             self.show_status()
             return
         if self._modify is None or self._modify[0] is not feature:
@@ -1429,8 +1440,7 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         except Exception:
             title = None
         self.what.setText(
-            "%d face(s): %s changes, no new step. Drag the arrow or type a distance."
-            % (len(self.names), title or feature.Label)
+            tr("{count} face(s): {step} changes, no new step. Drag the arrow or type a distance.", count=len(self.names), step=title or feature.Label)
         )
         self._make_dragger()
         self._apply_modify(self.field.value())
@@ -1493,9 +1503,9 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
 class PressPullCommand:
     def GetResources(self):
         return {
-            "MenuText": "Press Pull",
-            "ToolTip": "Push or pull faces (their neighbours follow), fillet edges, or change "
-            "a fillet's radius, with a live preview (Q).",
+            "MenuText": tr("Press Pull"),
+            "ToolTip": tr("Push or pull faces (their neighbours follow), fillet edges, or change "
+            "a fillet's radius, with a live preview (Q)."),
             "Pixmap": ui_icon_path("press_pull"),
         }
 
@@ -1564,19 +1574,19 @@ class OffsetFacePanel(PressPullPanel):
     step in the timeline (Press Pull's faces mode without its fillet and sketch-area modes).
     Works on bodies without history too (their base feature holds the solid)."""
 
-    title = "Offset Face"
+    title = tr("Offset Face")
     icon = "offset_face"
     faces_only = True
     step_type = "OffsetFace"
-    hint = "Click faces to offset (+ adds material, − removes it)."
+    hint = tr("Click faces to offset (+ adds material, − removes it).")
 
 
 class OffsetFaceCommand:
     def GetResources(self):
         return {
-            "MenuText": "Offset Face",
-            "ToolTip": "Move faces along their normals by a distance; the faces around them "
-            "follow (an Offset Face step in the timeline)",
+            "MenuText": tr("Offset Face"),
+            "ToolTip": tr("Move faces along their normals by a distance; the faces around them "
+            "follow (an Offset Face step in the timeline)"),
             "Pixmap": ui_icon_path("offset_face"),
         }
 

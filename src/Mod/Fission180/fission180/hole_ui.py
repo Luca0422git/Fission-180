@@ -30,35 +30,41 @@ from . import hole_tables, piecewise, proposed_operation, rest_in_turns, turns
 from . import thread_tables as tables
 from .compat import QtCore, QtWidgets
 from .taskui import ArrowDragger, BoxCarrier, DistanceField, Panel, ValueBoxes, on_top_root
+from .modify_common import part_text
 from .neon_scene_core import Live
+from .i18n import known_text, tfmt, tjoin, tr, trn
 
-PLACEMENT_LABELS = [("Single Hole", "single"), ("From Sketch (Multiple Holes)", "sketch")]
-EXTENT_LABELS = [("Distance", "distance"), ("To", "to"), ("All", "all")]
+PLACEMENT_LABELS = [(tr("Single Hole"), "single"), (tr("From Sketch (Multiple Holes)"), "sketch")]
+EXTENT_LABELS = [(tr("Distance"), "distance"), (tr("To", about="extent type: up to an object"), "to"),
+                 (tr("All", about="how far: through everything"), "all")]
 HOLE_TYPE_LABELS = [
-    ("Simple", "simple"),
-    ("Counterbore", "counterbore"),
-    ("Countersink", "countersink"),
+    (tr("Simple", about="kind of hole: plain, no counterbore, no thread"), "simple"),
+    (tr("Counterbore"), "counterbore"),
+    (tr("Countersink"), "countersink"),
 ]
 TAP_TYPE_LABELS = [
-    ("Simple", "simple"),
-    ("Clearance", "clearance"),
-    ("Tapped", "tapped"),
-    ("Taper Tapped", "taper"),
+    (tr("Simple", about="kind of hole: plain, no counterbore, no thread"), "simple"),
+    (tr("Clearance", about="a hole that a screw goes through"), "clearance"),
+    (tr("Tapped"), "tapped"),
+    (tr("Taper Tapped"), "taper"),
 ]
-DRILL_LABELS = [("Flat", "flat"), ("Angle", "angle")]
-FIT_LABELS = [("Close", "close"), ("Normal", "normal"), ("Loose", "loose")]
-DIRECTION_LABELS = [("Right hand", "right"), ("Left hand", "left")]
+DRILL_LABELS = [(tr("Flat"), "flat"), (tr("Angle"), "angle")]
+FIT_LABELS = [
+    (tr("Close", about="how tight a screw sits in its hole"), "close"),
+    (tr("Normal", about="how tight a screw sits in its hole"), "normal"),
+    (tr("Loose", about="how tight a screw sits in its hole"), "loose"),
+]
+DIRECTION_LABELS = [(tr("Right hand"), "right"), (tr("Left hand"), "left")]
 BLUE = Live((0.30, 0.62, 0.95), "arrow")
 BLUE_ACTIVE = Live((0.55, 0.80, 1.0), "arrow_hot")  # the disc while dragged
 LINE_TYPES = ("Part::GeomLine", "Part::GeomLineSegment")
 ROUND_TYPES = ("Part::GeomCircle",)
 MIN_DIAMETER = 0.1  # mm: the diameter arrow stops here
-TO_WAITING = "Click the face or plane the hole goes to (in the 3D view or the browser)."
-MISSES = "The hole misses the part. Drag it (or type X / Y) back onto a face of the part."
+TO_WAITING = tr("Click the face or plane the hole goes to (in the 3D view or the browser).")
+MISSES = tr("The hole misses the part. Drag it (or type X / Y) back onto a face of the part.")
 # More modeled threads than this in one Hole step: the dialog's preview shows the drilled
 # holes, and the threads are cut once, by OK.
 LIGHT_THREADS = 1
-THREADS_LATER = "The %d threads are modeled when you press OK (the preview shows the holes)."
 
 
 class PointDragger(BoxCarrier):
@@ -204,32 +210,50 @@ def _face_centre(face):
 # FreeCAD's failure texts, said the way a Fusion user needs them.
 PLAIN = (
     (
-        "Hole cut depth must be less than hole depth",
-        "The counterbore is as deep as the hole or deeper. Make the hole deeper or the "
-        "counterbore shallower.",
+        "Hole cut depth must be less than hole depth",  # no-tr
+        tr("The counterbore is as deep as the hole or deeper. Make the hole deeper or the "
+        "counterbore shallower."),
     ),
     (
-        "Hole cut diameter too small",
-        "The counterbore or countersink must be wider than the hole.",
+        "Hole cut diameter too small",  # no-tr
+        tr("The counterbore or countersink must be wider than the hole."),
     ),
     (
-        "Invalid countersink",
-        "This countersink does not fit the hole: make it wider or the hole deeper.",
+        "Invalid countersink",  # no-tr
+        tr("This countersink does not fit the hole: make it wider or the hole deeper."),
     ),
-    ("Diameter too small", "The diameter is too small."),
     (
-        "Could not revolve sketch",
-        "The hole narrows to nothing before its end. Make it shallower or pick a bigger size.",
+        "Diameter too small",  # no-tr
+        tr("The diameter is too small."),
     ),
-    ("Invalid hole depth", "The depth must be more than 0."),
-    ("Invalid drill point", "The drill point does not fit this hole."),
     (
-        "multiple solids",
-        "This hole would cut the part into separate pieces. Make it shallower or move it.",
+        "Could not revolve sketch",  # no-tr
+        tr("The hole narrows to nothing before its end. Make it shallower or pick a bigger size."),
     ),
-    ("not a solid", "Nothing is left of the part here."),
-    ("Thread could not be built", "This thread cannot be modeled here. Untick Modeled."),
-    ("Boolean operation failed", "The hole cannot be cut here. Move it or make it smaller."),
+    (
+        "Invalid hole depth",  # no-tr
+        tr("The depth must be more than 0."),
+    ),
+    (
+        "Invalid drill point",  # no-tr
+        tr("The drill point does not fit this hole."),
+    ),
+    (
+        "multiple solids",  # no-tr
+        tr("This hole would cut the part into separate pieces. Make it shallower or move it."),
+    ),
+    (
+        "not a solid",  # no-tr
+        tr("Nothing is left of the part here."),
+    ),
+    (
+        "Thread could not be built",  # no-tr
+        tr("This thread cannot be modeled here. Untick Modeled."),
+    ),
+    (
+        "Boolean operation failed",  # no-tr
+        tr("The hole cannot be cut here. Move it or make it smaller."),
+    ),
 )
 
 
@@ -237,7 +261,7 @@ def plain(text):
     for needle, said in PLAIN:
         if needle.lower() in (text or "").lower():
             return said
-    return text
+    return known_text(text)
 
 
 def _is_solid_feature(obj):
@@ -299,13 +323,13 @@ MANY_BODIES = 20  # in a design with more the dialog does not wait for the other
 
 
 class HolePanel(proposed_operation.PreviewInTurns, Panel):
-    title = "Hole"
+    title = tr("Hole")
     icon = "hole"
     last = None
     remembered = {}  # Fusion starts a hole with the settings of the last one
 
     def __init__(self, doc, feature=None, selection=None):
-        super().__init__(doc, "Hole" if feature is None else "Edit Hole")
+        super().__init__(doc, tr("Hole") if feature is None else tr("Edit Hole"))
         HolePanel.last = self
         self.escape = preview.EscapeCancels(self)
         # Ctrl+Z cancels the hole being made, Ctrl+S/N/O finish it first, closing the design
@@ -411,122 +435,122 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         self.what.setWordWrap(True)
         form.addRow(self.what)
         self.placement = common.combo(PLACEMENT_LABELS, self.options["placement"])
-        form.addRow("Placement", self.placement)
+        form.addRow(tr("Placement"), self.placement)
         self.fields = {
-            "face": common.SelectionField(self, "face", "Select a face"),
-            "points": common.SelectionField(self, "points", "Select sketch points"),
-            "reference": common.SelectionField(self, "reference", "Select edges (optional)"),
-            "to": common.SelectionField(self, "to", "Select a face or plane"),
-            "bodies": common.SelectionField(self, "bodies", "Select bodies"),
+            "face": common.SelectionField(self, "face", tr("Select a face")),
+            "points": common.SelectionField(self, "points", tr("Select sketch points")),
+            "reference": common.SelectionField(self, "reference", tr("Select edges (optional)")),
+            "to": common.SelectionField(self, "to", tr("Select a face or plane")),
+            "bodies": common.SelectionField(self, "bodies", tr("Select bodies")),
         }
-        self.face_label = QtWidgets.QLabel("Face / Point")
+        self.face_label = QtWidgets.QLabel(tr("Face / Point"))
         form.addRow(self.face_label, self.fields["face"].widget)
-        self.points_label = QtWidgets.QLabel("Sketch Points")
+        self.points_label = QtWidgets.QLabel(tr("Sketch Points"))
         form.addRow(self.points_label, self.fields["points"].widget)
-        self.reference_label = QtWidgets.QLabel("Reference")
+        self.reference_label = QtWidgets.QLabel(tr("Reference"))
         form.addRow(self.reference_label, self.fields["reference"].widget)
         self.ref_fields = []
         self.ref_labels = []
         for i in range(2):
             field = DistanceField(0.0, on_change=lambda v, i=i: self._ref_typed(i, v))
-            label = QtWidgets.QLabel("Distance %d" % (i + 1))
+            label = QtWidgets.QLabel(tr("Distance 1") if i == 0 else tr("Distance 2"))
             form.addRow(label, field.widget)
             self.ref_fields.append(field)
             self.ref_labels.append(label)
         self.pos_x = DistanceField(0.0, on_change=lambda v: self._position_typed())
         self.pos_x_label = QtWidgets.QLabel("X")
-        self.pos_x.widget.setToolTip("Where the hole is on the face, from the body's origin")
+        self.pos_x.widget.setToolTip(tr("Where the hole is on the face, from the body's origin"))
         form.addRow(self.pos_x_label, self.pos_x.widget)
         self.pos_y = DistanceField(0.0, on_change=lambda v: self._position_typed())
         self.pos_y_label = QtWidgets.QLabel("Y")
-        self.pos_y.widget.setToolTip("Where the hole is on the face, from the body's origin")
+        self.pos_y.widget.setToolTip(tr("Where the hole is on the face, from the body's origin"))
         form.addRow(self.pos_y_label, self.pos_y.widget)
         self.extent = common.combo(EXTENT_LABELS, self.options["extent"])
-        form.addRow("Extents", self.extent)
-        self.to_label = QtWidgets.QLabel("To Object")
+        form.addRow(tr("Extents"), self.extent)
+        self.to_label = QtWidgets.QLabel(tr("To Object"))
         form.addRow(self.to_label, self.fields["to"].widget)
-        self.flip = QtWidgets.QCheckBox("Flip")
-        self.flip.setToolTip("Drill the other way")
-        self.flip_label = QtWidgets.QLabel("Direction")
+        self.flip = QtWidgets.QCheckBox(tr("Flip"))
+        self.flip.setToolTip(tr("Drill the other way"))
+        self.flip_label = QtWidgets.QLabel(tr("Direction"))
         form.addRow(self.flip_label, self.flip)
         self.bodies_row = hole_bodies.make_row(self, form, self.fields["bodies"])
         if self.editing:
             self.bodies_row.read(extrude_bodies.stored_bodies(self.target), self.target)
         self.bodies_row.look()  # (none met yet: not shown)
         self.hole_type = common.combo(HOLE_TYPE_LABELS, self.options["hole_type"])
-        form.addRow("Hole Type", self.hole_type)
+        form.addRow(tr("Hole Type"), self.hole_type)
         self.tap_type = common.combo(TAP_TYPE_LABELS, self.options["tap_type"])
-        form.addRow("Hole Tap Type", self.tap_type)
+        form.addRow(tr("Hole Tap Type"), self.tap_type)
         self.drill_point = common.combo(DRILL_LABELS, self.options["drill_point"])
-        form.addRow("Drill Point", self.drill_point)
+        form.addRow(tr("Drill Point"), self.drill_point)
         self.standard = common.combo([(label, key) for key, label in tables.STANDARDS])
-        self.standard_label = QtWidgets.QLabel("Thread Type")
+        self.standard_label = QtWidgets.QLabel(tr("Thread Type"))
         form.addRow(self.standard_label, self.standard)
         # Clearance: the fastener the hole is for (its head sizes a counterbore/countersink)
         self.fastener = QtWidgets.QComboBox()
         self.fastener.setToolTip(
-            "The screw or bolt this hole is for: a counterbore or countersink takes its "
-            "head's size"
+            tr("The screw or bolt this hole is for: a counterbore or countersink takes its "
+            "head's size")
         )
-        self.fastener_label = QtWidgets.QLabel("Fastener Type")
+        self.fastener_label = QtWidgets.QLabel(tr("Fastener Type"))
         form.addRow(self.fastener_label, self.fastener)
         # Taper Tapped: a pipe thread (NPT / BSPT) and its size
         self.taper_kind = common.combo(
             [(label, key) for key, label in hole_tables.TAPER_KINDS], self.options["taper_kind"]
         )
-        self.taper_kind_label = QtWidgets.QLabel("Thread Type")
+        self.taper_kind_label = QtWidgets.QLabel(tr("Thread Type"))
         form.addRow(self.taper_kind_label, self.taper_kind)
         self.taper_size = QtWidgets.QComboBox()
-        self.taper_size_label = QtWidgets.QLabel("Size")
+        self.taper_size_label = QtWidgets.QLabel(tr("Size", about="of a standard part or a thread: M3, M4"))
         form.addRow(self.taper_size_label, self.taper_size)
         self.size = QtWidgets.QComboBox()
-        self.size_label = QtWidgets.QLabel("Size")
+        self.size_label = QtWidgets.QLabel(tr("Size", about="of a standard part or a thread: M3, M4"))
         form.addRow(self.size_label, self.size)
         self.designation = QtWidgets.QComboBox()
-        self.designation_label = QtWidgets.QLabel("Designation")
+        self.designation_label = QtWidgets.QLabel(tr("Designation"))
         form.addRow(self.designation_label, self.designation)
         self.fit = common.combo(FIT_LABELS, self.options["fit"])
-        self.fit_label = QtWidgets.QLabel("Fit")
+        self.fit_label = QtWidgets.QLabel(tr("Fit", about="fit of a hole and a shaft"))
         form.addRow(self.fit_label, self.fit)
         self.thread_class = QtWidgets.QComboBox()
-        self.class_label = QtWidgets.QLabel("Class")
+        self.class_label = QtWidgets.QLabel(tr("Class", about="tolerance class, like H7"))
         form.addRow(self.class_label, self.thread_class)
         self.direction = common.combo(DIRECTION_LABELS, self.options["direction"])
-        self.direction_label = QtWidgets.QLabel("Direction")
+        self.direction_label = QtWidgets.QLabel(tr("Direction"))
         form.addRow(self.direction_label, self.direction)
-        self.modeled = QtWidgets.QCheckBox("Modeled")
-        self.modeled.setToolTip("Cut the real thread (slower); off: the thread is recorded only")
+        self.modeled = QtWidgets.QCheckBox(tr("Modeled"))
+        self.modeled.setToolTip(tr("Cut the real thread (slower); off: the thread is recorded only"))
         form.addRow("", self.modeled)
-        self.full_tap = QtWidgets.QCheckBox("Full Tap Depth")
+        self.full_tap = QtWidgets.QCheckBox(tr("Full Tap Depth"))
         form.addRow("", self.full_tap)
         self.tap_depth = DistanceField(self.options["tap_depth"], on_change=self._typed)
-        self.tap_depth_label = QtWidgets.QLabel("Tap Depth")
+        self.tap_depth_label = QtWidgets.QLabel(tr("Tap Depth"))
         form.addRow(self.tap_depth_label, self.tap_depth.widget)
-        self.sizes_label = QtWidgets.QLabel("<b>Hole</b>")
+        self.sizes_label = QtWidgets.QLabel(tr("<b>Hole</b>"))
         form.addRow(self.sizes_label)
         self.diameter = DistanceField(self.options["diameter"], on_change=self._diameter_typed)
-        form.addRow("Diameter", self.diameter.widget)
+        form.addRow(tr("Diameter"), self.diameter.widget)
         self.depth = DistanceField(self.options["depth"], on_change=self._depth_typed)
-        self.depth_label = QtWidgets.QLabel("Depth")
+        self.depth_label = QtWidgets.QLabel(tr("Depth"))
         form.addRow(self.depth_label, self.depth.widget)
         self.cbore_diameter = DistanceField(self.options["cbore_diameter"], on_change=self._typed)
-        self.cbore_diameter_label = QtWidgets.QLabel("Counterbore Diameter")
+        self.cbore_diameter_label = QtWidgets.QLabel(tr("Counterbore Diameter"))
         form.addRow(self.cbore_diameter_label, self.cbore_diameter.widget)
         self.cbore_depth = DistanceField(self.options["cbore_depth"], on_change=self._typed)
-        self.cbore_depth_label = QtWidgets.QLabel("Counterbore Depth")
+        self.cbore_depth_label = QtWidgets.QLabel(tr("Counterbore Depth"))
         form.addRow(self.cbore_depth_label, self.cbore_depth.widget)
         self.csink_diameter = DistanceField(self.options["csink_diameter"], on_change=self._typed)
-        self.csink_diameter_label = QtWidgets.QLabel("Countersink Diameter")
+        self.csink_diameter_label = QtWidgets.QLabel(tr("Countersink Diameter"))
         form.addRow(self.csink_diameter_label, self.csink_diameter.widget)
         self.csink_angle = DistanceField(
             self.options["csink_angle"], unit="deg", on_change=self._typed
         )
-        self.csink_angle_label = QtWidgets.QLabel("Countersink Angle")
+        self.csink_angle_label = QtWidgets.QLabel(tr("Countersink Angle"))
         form.addRow(self.csink_angle_label, self.csink_angle.widget)
         self.drill_angle = DistanceField(
             self.options["drill_angle"], unit="deg", on_change=self._typed
         )
-        self.drill_angle_label = QtWidgets.QLabel("Tip Angle")
+        self.drill_angle_label = QtWidgets.QLabel(tr("Tip Angle"))
         form.addRow(self.drill_angle_label, self.drill_angle.widget)
         self.formulas = QtWidgets.QLabel("")  # values that follow a parameter
         self.formulas.setWordWrap(True)
@@ -717,23 +741,25 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             (self.drill_angle_label, angled),
         ):
             widget.setVisible(show)
-        self.standard_label.setText("Standard" if tap == "clearance" else "Thread Type")
+        self.standard_label.setText(tr("Standard", about="a norm, like ISO or ASME") if tap == "clearance" else tr("Thread Type"))
         for i in range(2):
             self.ref_fields[i].widget.setVisible(i < len(refs))
             self.ref_labels[i].setVisible(i < len(refs))
         # Clearance and tapped holes take their diameter from the standard.
         self.diameter.widget.setEnabled(tap == "simple")
         self.diameter.widget.setToolTip(
-            "" if tap == "simple" else "Set by the thread size (%s)" % self._tap_name(tap)
+            "" if tap == "simple" else self._set_by_thread(tap)
         )
         # "To" measures the depth itself.
         self.depth.widget.setEnabled(extent == "distance")
 
     @staticmethod
-    def _tap_name(tap):
+    def _set_by_thread(tap):
         if tap == "taper":
-            return "pipe thread's minor diameter at the opening"
-        return "clearance hole" if tap == "clearance" else "tap drill"
+            return tr("Set by the thread size (pipe thread's minor diameter at the opening)")
+        if tap == "clearance":
+            return tr("Set by the thread size (clearance hole)")
+        return tr("Set by the thread size (tap drill)")
 
     def _collect(self):
         o = self.options
@@ -825,7 +851,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             if self.target is not None and not self.editing:
                 self._drop_target()
             elif self.target is not None:
-                self.message.setText("Pick at least one point or circle.")
+                self.message.setText(tr("Pick at least one point or circle."))
             self._refresh_fields()
         elif name == "face":
             if self.target is not None and not self.editing:
@@ -842,7 +868,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             refs = hole.references(target) if target is not None else []
             round_edge = hole.concentric(target) if target is not None else None
             self.fields["reference"].set_text(
-                "Concentric" if round_edge else "%d edge(s)" % len(refs) if refs else ""
+                tr("Concentric") if round_edge else tr("{count} edge(s)", count=len(refs)) if refs else ""
             )
             xy = hole.hole_xy(target) if target is not None else None
             self._quiet = True
@@ -859,18 +885,18 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
                 self._quiet = False
         else:
             count = len(hole.centres(target)) if target is not None else 0
-            self.fields["points"].set_text("%d point(s)" % count if count else "")
+            self.fields["points"].set_text(tr("{count} point(s)", count=count) if count else "")
         if single:
             text = (
-                "Click a face to place the hole (click again to move it, or drag the blue "
-                "dot). Click straight edges to measure from, or a round edge to centre it there."
+                tr("Click a face to place the hole (click again to move it, or drag the blue "
+                "dot). Click straight edges to measure from, or a round edge to centre it there.")
             )
         else:
             text = (
-                "Click points and circles of a sketch: a hole at each. Click one again to drop it."
+                tr("Click points and circles of a sketch: a hole at each. Click one again to drop it.")
             )
         if self.target is None and self.base is None and not common.has_solid(self.doc):
-            text = commands.solid_words("Make a solid first (Create Sketch, then Extrude).")
+            text = commands.solid_words(tr("Make a solid first (Create Sketch, then Extrude)."))
         elif self.extent.currentData() == "to" and not self.options.get("to"):
             text = TO_WAITING  # what the dialog waits for, not a problem
         elif single and hole.on_freeform_face(target):
@@ -908,7 +934,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         if self.base is None:
             self._refresh_fields()
             if not common.has_solid(self.doc):
-                self.message.setText(commands.solid_words("⚠ Make a solid first: Create Sketch, then Extrude."))
+                self.message.setText(commands.solid_words(tr("⚠ Make a solid first: Create Sketch, then Extrude.")))
             # else: the active body is empty, a face of another body can still be clicked
             return
         if sketch_picks:
@@ -961,7 +987,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
 
     def _piece_soon(self):
         # (before what follows a change of the design: that is not whole yet)
-        turns.soon(self._next_piece, key=(self, "other bodies"), first=True, shows=True, doc=self.doc.Name)
+        turns.soon(self._next_piece, key=(self, "other bodies"), first=True, shows=True, doc=self.doc.Name)  # no-tr
 
     def _use_body(self, body):
         """Holes go into the body whose face was clicked (made the active one)."""
@@ -1025,7 +1051,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             if self.placement.currentData() != "sketch":
                 if self.editing:
                     self.message.setText(
-                        "This hole is a single hole; make a new hole to drill at sketch points."
+                        tr("This hole is a single hole; make a new hole to drill at sketch points.")
                     )
                     return
                 # A sketch point picked: Fusion's From Sketch placement.
@@ -1045,10 +1071,10 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             return
         if short.startswith("Face"):
             if self.placement.currentData() != "single":
-                self.message.setText("From Sketch: click points or circles of a sketch.")
+                self.message.setText(tr("From Sketch: click points or circles of a sketch."))
             elif self.active == "reference":
                 self.message.setText(
-                    "Reference is active: click an edge. Click Face / Point to move the hole."
+                    tr("Reference is active: click an edge. Click Face / Point to move the hole.")
                 )
             else:
                 self._face_clicked(obj, short, point)
@@ -1059,20 +1085,21 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             return
         owner = hole.owner_body(obj)
         if owner is None:
-            self.message.setText("Click a face of a body.")
+            self.message.setText(tr("Click a face of a body."))
             return
         if owner is not self.body:
             if self.editing:
                 self.message.setText(
-                    "Click a face of %s, the body this hole is in."
-                    % (self.body.Label if self.body is not None else "its body")
+                    tr("Click a face of {body}, the body this hole is in.", body=self.body.Label)
+                    if self.body is not None
+                    else tr("Click a face of its body, the body this hole is in.")
                 )
                 return
             if self.target is not None:
                 self._drop_target()
             self._use_body(owner)
             if self.base is None:
-                self.message.setText("⚠ That body has no solid yet.")
+                self.message.setText(tr("⚠ That body has no solid yet."))
                 return
         if point is None:
             point = _face_centre(face)
@@ -1084,7 +1111,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         else:  # clicked on the preview: the same face of the part before the hole
             name = hole.base_face_at(self.base, local, rotation.multVec(normal))
         if name is None:
-            self.message.setText("That face is made by this hole. Click a face of the part.")
+            self.message.setText(tr("That face is made by this hole. Click a face of the part."))
             return
         self.message.setText("")
         try:
@@ -1101,21 +1128,21 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         except hole.HoleError as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "The hole cannot be placed there: %s" % exc
+            self.error = tr("The hole cannot be placed there: {error}", error=exc)
         self.activate("face")
         self._placed = True
         self._geometry_changed()
 
     def _edge_clicked(self, obj, short):
         if self.placement.currentData() != "single":
-            self.message.setText("From Sketch: click points or circles of a sketch.")
+            self.message.setText(tr("From Sketch: click points or circles of a sketch."))
             return
         if self.target is None:
             # An edge is no use before the hole has a face: a click beside one is a click on the face under the
             # pointer (a pin's end a few millimetres wide is nearly all edge; random parts, 2026-12-31).
             found = common.face_at_pointer(self.pointer)
             if found is None or not _is_solid_feature(found[0]):
-                self.message.setText("Place the hole first: click a face.")
+                self.message.setText(tr("Place the hole first: click a face."))
             else:
                 self._face_clicked(*found)
             return
@@ -1125,11 +1152,11 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             return
         owner = hole.owner_body(obj)
         if owner is not None and owner is not self.body:
-            self.message.setText("Pick an edge of this body.")
+            self.message.setText(tr("Pick an edge of this body."))
             return
         name = hole.base_edge_like(self.base, edge)
         if name is None:
-            self.message.setText("That edge is made by this hole. Pick an edge of the part.")
+            self.message.setText(tr("That edge is made by this hole. Pick an edge of the part."))
             return
         ref = hole.earliest_edge(self.base, name)  # the step that made the edge
         sketch = hole.helper_sketch(self.target)
@@ -1169,7 +1196,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             hole.set_position(self.target, spot[0], spot[1], point, centre=ref)
             self.message.setText("")
         except hole.HoleError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
         self._refresh_fields()
         self.activate("reference")
         self._geometry_changed()
@@ -1191,11 +1218,11 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             )
             got = len(hole.references(self.target))
             if got < len(refs):
-                self.message.setText("Pick an edge that is not parallel to the first one.")
+                self.message.setText(tr("Pick an edge that is not parallel to the first one."))
             else:
                 self.message.setText("")
         except hole.HoleError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
         self._refresh_fields()
         self._geometry_changed()
 
@@ -1206,22 +1233,22 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             sub = hole.pick_target(sketch, short)
             if sub is None:
                 self.message.setText(
-                    "Click a point or a circle of the sketch (lines do not count)."
+                    tr("Click a point or a circle of the sketch (lines do not count).")
                 )
                 return
         if self.editing and self.sketch is not None and sketch is not self.sketch:
-            self.message.setText("This hole drills at points of %s." % self.sketch.Label)
+            self.message.setText(tr("This hole drills at points of {sketch}.", sketch=self.sketch.Label))
             return
         if hole.owner_body(sketch) is not self.body:
             owner = hole.owner_body(sketch)
             if self.editing or owner is None:
-                self.message.setText("Pick points of a sketch in this body.")
+                self.message.setText(tr("Pick points of a sketch in this body."))
                 return
             if self.target is not None:
                 self._drop_target()
             self._use_body(owner)
             if self.base is None:
-                self.message.setText("⚠ That body has no solid yet.")
+                self.message.setText(tr("⚠ That body has no solid yet."))
                 return
         if self.sketch is not sketch:
             self.sketch, self.subs = sketch, []
@@ -1232,7 +1259,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             if not self.subs:
                 if self.editing:
                     self.subs = [sub]
-                    self.message.setText("A hole needs at least one point.")
+                    self.message.setText(tr("A hole needs at least one point."))
                     return
                 self._drop_target()
                 self._refresh_fields()
@@ -1255,7 +1282,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         except hole.HoleError as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "The holes cannot be made: %s" % exc
+            self.error = tr("The holes cannot be made: {error}", error=exc)
         self.activate("points")
         self._geometry_changed()
 
@@ -1273,13 +1300,13 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
                 local = hole.to_local(self.body, point)
                 name = hole.base_face_at(self.base, local)
                 if name is None:
-                    self.message.setText("That face is made by this hole. Pick a face of the part.")
+                    self.message.setText(tr("That face is made by this hole. Pick a face of the part."))
                     return
                 ref = hole.earliest_face(self.base, name, local)  # the step that made it
             else:
                 ref = (obj, short)
         else:
-            self.message.setText("Pick a face or a plane for the hole to go to.")
+            self.message.setText(tr("Pick a face or a plane for the hole to go to."))
             return
         self.options["to"] = ref
         self.fields["to"].set_text(_ref_text(ref))
@@ -1312,8 +1339,9 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
                 common.set_combo(self.placement, hole.placement_of(self.target))
                 self._quiet = False
                 self.message.setText(
-                    "This hole stays %s; delete it and make a new one to change that."
-                    % ("a single hole" if wanted == "sketch" else "a sketch hole")
+                    tr("This hole stays a single hole; delete it and make a new one to change that.")
+                    if wanted == "sketch"
+                    else tr("This hole stays a sketch hole; delete it and make a new one to change that.")
                 )
                 return
             self._drop_target()
@@ -1479,7 +1507,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             hole.set_reference_distance(self.target, index, value)
             self.message.setText("")
         except hole.HoleError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return
         self._geometry_changed()
 
@@ -1489,7 +1517,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         try:
             hole.move_to(self.target, (self.pos_x.value(), self.pos_y.value()))
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return
         self._geometry_changed()
 
@@ -1544,21 +1572,21 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
 
     def show_formulas(self):
         names = {
-            "depth": "Depth",
-            "diameter": "Diameter",
-            "cbore_diameter": "Counterbore Diameter",
-            "cbore_depth": "Counterbore Depth",
-            "csink_diameter": "Countersink Diameter",
-            "csink_angle": "Countersink Angle",
-            "drill_angle": "Tip Angle",
-            "tap_depth": "Tap Depth",
-            "ref0": "Distance 1",
-            "ref1": "Distance 2",
+            "depth": tr("Depth"),
+            "diameter": tr("Diameter"),
+            "cbore_diameter": tr("Counterbore Diameter"),
+            "cbore_depth": tr("Counterbore Depth"),
+            "csink_diameter": tr("Countersink Diameter"),
+            "csink_angle": tr("Countersink Angle"),
+            "drill_angle": tr("Tip Angle"),
+            "tap_depth": tr("Tap Depth"),
+            "ref0": tr("Distance 1"),
+            "ref1": tr("Distance 2"),
             "pos_x": "X",
             "pos_y": "Y",
         }
         rows = [
-            "%s = %s" % (names.get(key, key), text)
+            tfmt("{name} = {formula}", name=names.get(key, key), formula=text)
             for key, text in sorted(
                 list((self.options.get("expressions") or {}).items())
                 + list(self.place_formulas.items())
@@ -1566,7 +1594,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             if text
         ]
         try:
-            self.formulas.setText("\n".join(rows))
+            self.formulas.setText(tjoin("\n", rows))
             self.formulas.setVisible(bool(rows))
         except RuntimeError:
             pass  # the dialog is gone
@@ -1602,7 +1630,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             hole.set_position_formulas(self.target, self.place_formulas)
         except hole.HoleError as exc:
             self.formula_error = str(exc)
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             self.place_formulas = hole.position_formulas(self.target)
             self.show_formulas()
 
@@ -1659,7 +1687,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         except Exception as exc:
             if not self._closed:
                 try:
-                    self.message.setText("⚠ %s" % exc)
+                    self.message.setText("⚠ " + str(exc))
                 except RuntimeError:
                     pass  # the dialog's widgets are gone
         finally:
@@ -1779,7 +1807,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         except hole.HoleError as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "This hole cannot be built: %s" % exc
+            self.error = tr("This hole cannot be built: {error}", error=exc)
 
     def _show_computed(self):
         """Values FreeCAD worked out: a clearance / tap drill diameter, a To depth."""
@@ -1817,7 +1845,13 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
     def show_status(self):
         text = self.problem()
         if not text and getattr(self, "threads_later", False):
-            self.message.setText(THREADS_LATER % len(hole.centres(self.target)))
+            self.message.setText(
+                trn(
+                    "The {n} thread is modeled when you press OK (the preview shows the hole).",
+                    "The {n} threads are modeled when you press OK (the preview shows the holes).",
+                    len(hole.centres(self.target)),
+                )
+            )
             return
         self.message.setText("⚠ " + text if text else "")
 
@@ -1944,7 +1978,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             else:
                 self._centre_on_curved_face()
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return
         self.dirty = True
         self.schedule()
@@ -2027,13 +2061,13 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         if self._closed:
             return True
         if self._busy():
-            self.message.setText("⚠ Still working out the preview; press OK again in a moment.")
+            self.message.setText(tr("⚠ Still working out the preview; press OK again in a moment."))
             return False
         if self.target is None:
             if self.placement.currentData() == "single":
-                self.message.setText("⚠ Click a face to place the hole first.")
+                self.message.setText(tr("⚠ Click a face to place the hole first."))
             else:
-                self.message.setText("⚠ Click points or circles of a sketch first.")
+                self.message.setText(tr("⚠ Click points or circles of a sketch first."))
             return False
         if self.formula_error:  # Enter right after a typo: Fusion keeps the dialog open
             self.message.setText("⚠ " + self.formula_error)
@@ -2054,7 +2088,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
         try:
             if anew:
-                if not self._built_at_ok("Computing the hole", self._before_the_steps()):
+                if not self._built_at_ok(tr("Computing the hole"), self._before_the_steps()):
                     self.message.setText("⚠ " + proposed_operation.STOPPED)
                     return False
             else:
@@ -2139,16 +2173,16 @@ def _ref_text(ref):
     except Exception:
         return ""  # the object went with an undo
     if sub:
-        return "%s of %s" % (sub.rstrip("0123456789") or sub, name)
+        return part_text(sub, name)
     return name
 
 
 class HoleCommand:
     def GetResources(self):
         return {
-            "MenuText": "Hole",
-            "ToolTip": "Drill a hole where you click on a face, or at sketch points: simple, "
-            "counterbore or countersink, clearance or tapped, with a live preview (H)",
+            "MenuText": tr("Hole"),
+            "ToolTip": tr("Drill a hole where you click on a face, or at sketch points: simple, "
+            "counterbore or countersink, clearance or tapped, with a live preview (H)"),
             "Pixmap": ui_icon_path("hole"),
         }
 
@@ -2183,7 +2217,7 @@ def edit_helper(sketch):
     hole's own dialog, where the point is moved."""
     target = hole.hole_of(sketch)
     if target is None:
-        commands.tell("The hole this sketch placed was deleted.")
+        commands.tell(tr("The hole this sketch placed was deleted."))
         return
     edit(target)
 

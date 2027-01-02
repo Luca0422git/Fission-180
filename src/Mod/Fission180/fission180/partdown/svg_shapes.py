@@ -13,6 +13,7 @@ from ..svg_tidy import _COUNTS, _NUMBER, _box, _local, fit, length
 from . import drawn, svg_colors
 from .shapes import Cubic, Line
 from .text import Trouble
+from ..i18n import tr
 
 PIXEL = 25.4 / 96.0  # mm
 FAINT = 0.5  # a shape of which less than this shows is faint
@@ -56,9 +57,9 @@ def read(data):
     except svg_tidy.TooMuch as exc:
         raise Trouble(str(exc))
     except (ET.ParseError, ValueError, LookupError, RecursionError) as exc:
-        raise Trouble("it is no SVG that can be read (%s)" % str(exc)[:80])
+        raise Trouble(tr("it is no SVG that can be read ({error})", error=str(exc)[:80]))
     if tree is None:
-        raise Trouble("it is no SVG file")
+        raise Trouble(tr("it is no SVG file"))
     page = Page()
     page.left.update(left)
     _Reader(page, root).all(tree)
@@ -70,10 +71,10 @@ def _no_tricks(data):
     much = 0
     for _parameter, name, said in _ENTITY.findall(data):
         if said[:1] not in (b'"', b"'") or b"&" in said or b"%" in said:
-            raise Trouble("it takes parts of itself from other places, which is not read")
+            raise Trouble(tr("it takes parts of itself from other places, which is not read"))
         much += len(said) * data.count(b"&" + name + b";")
     if much > 4 * len(data) + 1000:
-        raise Trouble("it repeats parts of itself without end")
+        raise Trouble(tr("it repeats parts of itself without end"))
 
 
 # ---- its style sheets
@@ -186,7 +187,7 @@ def _moves(text):
     """The matrix of a transform; Trouble when it is none."""
     out, rest = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0), _MOVE.sub("", text).strip(" ,\t\r\n")
     if rest and rest != "none":
-        raise Trouble('it places a shape in a way that is not read: "%s"' % text[:60])
+        raise Trouble(tr('it places a shape in a way that is not read: "{text}"', text=text[:60]))
     for name, said in _MOVE.findall(text):
         values = [float(v) for v in _NUMBER.findall(said)]
         units = set(re.findall(r"[a-z%]+", _NUMBER.sub("", said.lower())))
@@ -206,7 +207,7 @@ def _moves(text):
             k = math.tan(math.radians(values[0]))
             made = (1.0, 0.0, k, 1.0, 0.0, 0.0) if name == "skewX" else (1.0, k, 0.0, 1.0, 0.0, 0.0)
         if made is None:
-            raise Trouble('it places a shape in a way that is not read: "%s(%s)"' % (name, said[:40]))
+            raise Trouble(tr('it places a shape in a way that is not read: "{text}"', text="%s(%s)" % (name, said[:40])))
         out = _times(out, made)
     return out
 
@@ -264,7 +265,7 @@ class _Reader:
             if said.get(key, "none") != "none":
                 self.page.leave("clipping")
         if said.get("transform-origin") and said.get("transform"):
-            raise Trouble("it turns a shape about a point given by transform-origin, which is not read")
+            raise Trouble(tr("it turns a shape about a point given by transform-origin, which is not read"))
         if said.get("transform"):
             matrix = _times(matrix, _moves(said["transform"]))
         label = next((v for k, v in item.attrib.items() if k.endswith("}label") or k == "inkscape:label"), None)
@@ -292,7 +293,7 @@ class _Reader:
             return
         self.many += sum(len(row) for row, _closed in rows)
         if self.many > MOST:
-            raise Trouble("it has more than %d lines and curves" % MOST)
+            raise Trouble(tr("it has more than {most} lines and curves", most=MOST))
         shape = Shape()
         shape.rows, shape.names, shape.said = [row for row in rows if row[0]], names, label or item.get("id")
         shape.rule = "evenodd" if looks["fill-rule"] == "evenodd" else "nonzero"

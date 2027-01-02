@@ -26,6 +26,7 @@ import FreeCADGui as Gui
 from . import log, warn
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
+from .i18n import tr
 
 COMMAND = "Sketcher_CreateLine"
 TOLERANCE = 1e-6
@@ -165,7 +166,7 @@ class LineChain:
                 # said, not silent: the rubber band is gone and the next click starts
                 # a line somewhere else (the book parity report took it for a failure)
                 commands.tell(
-                    "Line: this chain ends on the geometry it met. Click to start the next line."
+                    tr("Line: this chain ends on the geometry it met. Click to start the next line.")
                 )
                 return
             # (the real mouse: seen is None and nothing changes)
@@ -182,7 +183,7 @@ class LineChain:
                 self.current = None
                 from . import commands
 
-                commands.tell("Line: click the end of the last line to go on from it.")
+                commands.tell(tr("Line: click the end of the last line to go on from it."))
         except Exception as exc:
             warn("line: %s" % exc)
 

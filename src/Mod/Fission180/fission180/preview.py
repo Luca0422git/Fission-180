@@ -13,12 +13,11 @@ editing earlier steps from the timeline) reports as usual.
 """
 
 import contextlib
-import math
-import time
 
 import FreeCAD as App
 from . import failed_steps
 from . import pointer
+from .i18n import known_text, tr
 
 _TYPES = ("Err", "Wrn")
 
@@ -163,7 +162,7 @@ def recompute(doc):
         return  # (a dialog was cancelled, and what FreeCAD put back is right as it is)
     if edit_rollback.built(doc, _waiting(doc)):
         return  # (the dialog of an edit, with nothing changed in it)
-    with vr_feedback.busy("Working on %s…" % doc.Label, slow_key=doc.Name), quiet(), keys_wait(doc):
+    with vr_feedback.busy(tr("Working on {doc}…", doc=doc.Label), slow_key=doc.Name), quiet(), keys_wait(doc):
         names = _waiting(doc)
         if names:
             doc.recompute([o for o in doc.Objects if o.Name not in names])
@@ -642,13 +641,66 @@ def formula_of(obj, prop):
     return parameters_core.from_freecad(expr) if expr else ""
 
 
-_ENTER = {"ran": -math.inf}  # when an Enter elsewhere last started a command
+_ENTER = {"to_come": None, "class": None}  # what waits for the letting go of an Enter that started a command
+
+
+def _letting_go():
+    """The class that waits for it, made once (QtCore is there only in a window)."""
+    from .compat import QtCore
+
+    class LettingGo(QtCore.QObject):
+        let_go = None  # when it came, by the events' own clock in ms
+
+        def eventFilter(self, _obj, event):
+            try:
+                if event.type() in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease, QtCore.QEvent.ShortcutOverride):
+                    if event.key() in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
+                        return self.enter(event)
+            except Exception:
+                pass  # (the program ends)
+            return False
+
+        def enter(self, event):
+            """Held down it repeats, and each of those would press the new dialog's OK: none gets through. On Linux a
+            repeat is a letting go and a press of the same moment, and Qt takes the first for a real one when the press
+            is not read yet: so the end is when none has followed."""
+            if event.isAutoRepeat():
+                return True
+            if event.type() == QtCore.QEvent.KeyRelease:
+                when = self.let_go = event.timestamp()
+                QtCore.QTimer.singleShot(50, self, lambda: self.let_go == when and _no_longer(self))
+            elif self.let_go is not None:
+                if event.timestamp() - self.let_go <= 2:
+                    if event.type() == QtCore.QEvent.KeyPress:
+                        self.let_go = None
+                    return True
+                _no_longer(self)  # (pressed again)
+            return False
+
+    return LettingGo
+
+
+def _no_longer(watcher):
+    if _ENTER["to_come"] is watcher:
+        _ENTER["to_come"] = None
+        watcher.parent().removeEventFilter(watcher)
+        watcher.deleteLater()
 
 
 def enter_started_a_command():
     """An Enter in the command search starts a command: its letting go comes to the 3D view when the
-    dialog is already open there, and is no OK (Code made its first program and was gone)."""
-    _ENTER["ran"] = time.monotonic()
+    dialog is already open there, and is no OK (Code made its first program and was gone). It is waited for, not
+    for a time: on a busy computer the dialog came 3 s after the Enter, and was gone again (2027-01-01)."""
+    from .compat import QtCore, QtWidgets
+
+    if _ENTER["to_come"] is not None:
+        return
+    if _ENTER["class"] is None:
+        _ENTER["class"] = _letting_go()
+    app = QtWidgets.QApplication.instance()
+    watcher = _ENTER["to_come"] = _ENTER["class"](app)
+    app.installEventFilter(watcher)
+    QtCore.QTimer.singleShot(10000, lambda: _no_longer(watcher))  # (FreeCAD's progress bar may have dropped it)
 
 
 class EnterKey:
@@ -664,7 +716,7 @@ class EnterKey:
         self.act = act
         self.down = False  # pressed, not yet acted on
         self.late = False  # acted on without the letting go: when it comes after all, nothing
-        self.stray = time.monotonic() - _ENTER["ran"] < 2.0  # the letting go of that Enter is to come
+        self.stray = _ENTER["to_come"] is not None  # the letting go of the Enter that opened the dialog is to come
         self.acting = False  # OK may look for the largest size that fits meanwhile: never twice
 
     def seen(self, info):
@@ -672,6 +724,8 @@ class EnterKey:
 
         if info.get("Key") not in ("RETURN", "PAD_ENTER", "ENTER"):
             return False
+        if _ENTER["to_come"] is not None:
+            return True  # (it is held down still, and repeats)
         if info.get("State") == "DOWN":
             self.stray = False
             if not self.down and not self.late:  # (a held key repeats)
@@ -1089,11 +1143,11 @@ def failure(obj):
             text = failed_steps.why(obj)
         except Exception:
             text = ""
-        return text or "This step cannot be built with these values."
+        return known_text(text) or tr("This step cannot be built with these values.")
     return NOTHING_LEFT if _nothing_left(obj) else ""
 
 
-NOTHING_LEFT = "This cut would remove the whole body. Make it smaller, or delete the body instead."
+NOTHING_LEFT = tr("This cut would remove the whole body. Make it smaller, or delete the body instead.")
 
 
 def _nothing_left(obj):

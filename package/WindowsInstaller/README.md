@@ -7,8 +7,12 @@ The scripts take the program's name from the program itself (`Settings.nsh` runs
 the `Fission180.Document` class and the settings folder (`%APPDATA%\Fission180`) are Fission 180's own:
 a FreeCAD installed on the same machine is not touched. Differences from FreeCAD's installer:
 the .FCStd file association is off by default, the Explorer thumbnail DLL is not shipped (it
-registers system-wide), the installer is English only, and the icon and pictures are Fission 180's
+registers system-wide), and the icon and pictures are Fission 180's
 (`icons/Fission180.ico`, `graphics/fission180-*.bmp`, made by `tools/fission180/make_app_icons.py`).
+The installer speaks the program's 13 languages (`lang/TranslatedLanguages.nsh`; the other files in `lang` are FreeCAD's and
+not used) and takes the one Windows is in, else English. A new text: `${LangFileString}` in **every** language's file, then
+`$(ItsName)` in the scripts; `Fission180Tests/unit/test_installer_languages.py` says what is missing, and where `makensis` is
+installed (`apt install nsis`) it compiles the installer around an empty program.
 CI builds it in `.github/workflows/fission180-build.yml` through
 `package/rattler-build/windows/create_bundle.sh`. The instructions below are FreeCAD's.
 

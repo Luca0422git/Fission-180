@@ -182,7 +182,7 @@ def write(p, folder):
 
 def _border(path, piece):
     s, b = SIZES[piece][2], SIZES[piece][3]
-    return "border-image: url(%s) %d %d %d %d stretch stretch; border-width: %dpx;" % (path, s, s, s, s, b)
+    return "border-image: url(%s) %d %d %d %d stretch stretch; border-width: %dpx;" % (path, s, s, s, s, b)  # no-tr
 
 
 def values(p, frames, fonts, mine):
@@ -436,11 +436,11 @@ QPushButton#Fission180DataPanelUpload:pressed {{ {ok_pressed_frame} }}
 
 
 def _dim_label(v, widget):
-    return "QLabel {{ color: {text_dim}; letter-spacing: 0.5px; }}".format(**v)
+    return "QLabel {{ color: {text_dim}; letter-spacing: 0.5px; }}".format(**v)  # no-tr
 
 
 def _caption(v, widget):
-    return "QLabel {{ color: {secondary}; text-transform: uppercase; letter-spacing: 1.5px; }}".format(**v)
+    return "QLabel {{ color: {secondary}; text-transform: uppercase; letter-spacing: 1.5px; }}".format(**v)  # no-tr
 
 
 def _role_colour(v, widget):

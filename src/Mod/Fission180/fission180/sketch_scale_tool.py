@@ -39,12 +39,13 @@ from .sketch_move_tool import (
     internal_types,
     records,
 )
+from .i18n import tr
 
 
 class SketchScale(ObjectsTool):
-    title = "Sketch Scale"
+    title = tr("Sketch Scale")
     command = "Fission180_SketchScale"
-    noun = "scale"
+    click_one = tr("click a curve or a point of the sketch to scale it.")
 
     def __init__(self, session):
         super().__init__(session)
@@ -64,10 +65,10 @@ class SketchScale(ObjectsTool):
 
     def prompt(self):
         if not self.objects:
-            return "click the curves and points to scale, or drag a box round them."
+            return tr("click the curves and points to scale, or drag a box round them.")
         if self.field == POINT:
-            return "click the point that stays (the base point)."
-        return "drag the arrow or type the Scale Factor; OK or Enter scales them."
+            return tr("click the point that stays (the base point).")
+        return tr("drag the arrow or type the Scale Factor; OK or Enter scales them.")
 
     def after_preselection(self):
         self.field = POINT  # Fusion: the next selection is active
@@ -85,14 +86,14 @@ class SketchScale(ObjectsTool):
         for poly in polys:
             for p in poly:
                 if math.hypot(p[0], p[1]) <= tol:
-                    return (0.0, 0.0), "the sketch's origin"
+                    return (0.0, 0.0), tr("the sketch's origin")
         for geo in self.objects:
             for pos in (core.START, core.END, core.MID):
                 p = self._vertex(geo, pos)
                 if p is not None and math.hypot(p[0], p[1]) <= tol:
-                    return (0.0, 0.0), "the sketch's origin"
+                    return (0.0, 0.0), tr("the sketch's origin")
         c = core.centre(polys)
-        return (c if c is not None else (0.0, 0.0)), "the middle of the objects"
+        return (c if c is not None else (0.0, 0.0)), tr("the middle of the objects")
 
     def _vertex(self, geo, pos):
         from .sketch_move_tool import point_of
@@ -109,13 +110,13 @@ class SketchScale(ObjectsTool):
 
     def base_text(self):
         if self.picked_base is not None:
-            return "the point picked"
+            return tr("the point picked")
         return self.default_base()[1]
 
     def pick_point(self, field, snap):
         p = self.point_from(snap)
         if p is None:
-            self.say("click a point of the sketch (an end, a middle, a centre, a point).")
+            self.say(tr("click a point of the sketch (an end, a middle, a centre, a point)."))
             return
         self.picked_base = p
         self._ref = None
@@ -132,7 +133,7 @@ class SketchScale(ObjectsTool):
     def set_factor(self, k):
         k = float(k)
         if not math.isfinite(k) or k <= 0:
-            self.note = "The scale factor must be more than 0."
+            self.note = tr("The scale factor must be more than 0.")
             self._changed()
             return
         self.factor = max(k, core.MIN_FACTOR)
@@ -206,7 +207,7 @@ class SketchScale(ObjectsTool):
     # -- making it -----------------------------------------------------------------------------
     def accept(self):
         if not self.objects:
-            self.say("click the curves and points to scale first.")
+            self.say(tr("click the curves and points to scale first."))
             return
         if self.panel is not None and not self.panel.take_typed():
             return  # a value that is not a factor: the panel says why
@@ -247,7 +248,7 @@ class SketchScale(ObjectsTool):
                 pass
             self._geometry = None
             self._polys = {}
-            self.note = "Could not scale them: %s" % exc
+            self.note = tr("Could not scale them: {error}", error=str(exc))
             warn("Sketch Scale: %s" % exc)
             self._changed()
             return False
@@ -277,22 +278,22 @@ class ScalePanel(ToolPanel):
     """Fusion's SKETCH SCALE panel: Objects, Point (the base point: the default said under
     it until one is picked), Scale Factor and the same as a percentage, OK, Cancel."""
 
-    TITLE = "SKETCH SCALE"
+    TITLE = tr("SKETCH SCALE")
     NAME = "Fission180SketchScalePanel"
 
     def build(self):
         tool = self.tool
         self.objects, self.clear_objects, _row = self.selector(
-            "Objects",
+            tr("Objects"),
             "Fission180SketchScaleObjects",
-            "Click the curves and points to scale, or drag a box; a click on a picked one drops it",
+            tr("Click the curves and points to scale, or drag a box; a click on a picked one drops it"),
             lambda: tool.set_field(OBJECTS),
             tool.clear_objects,
         )
         self.point, self.clear_point, _row = self.selector(
-            "Point",
+            tr("Point"),
             "Fission180SketchScalePoint",
-            "Click here, then the point that stays where it is (the base point)",
+            tr("Click here, then the point that stays where it is (the base point)"),
             lambda: tool.set_field(POINT),
             tool.clear_point,
         )
@@ -303,15 +304,15 @@ class ScalePanel(ToolPanel):
         self.factor = QtWidgets.QLineEdit("1")
         self.factor.setObjectName("Fission180SketchScaleFactor")
         self.factor.setToolTip(
-            "2 doubles the size, 0.5 halves it (50% or x2 can be typed too), or drag the arrow"
+            tr("2 doubles the size, 0.5 halves it (50% or x2 can be typed too), or drag the arrow")
         )
         self.factor.textEdited.connect(lambda text: self._edited(text, percent=False))
-        self.form.addRow("Scale Factor", self.factor)
+        self.form.addRow(tr("Scale Factor"), self.factor)
         self.percent = QtWidgets.QLineEdit("100 %")
         self.percent.setObjectName("Fission180SketchScalePercent")
-        self.percent.setToolTip("The same as a percentage: 150 is half as big again, 50 half")
+        self.percent.setToolTip(tr("The same as a percentage: 150 is half as big again, 50 half"))
         self.percent.textEdited.connect(lambda text: self._edited(text, percent=True))
-        self.form.addRow("Percent", self.percent)
+        self.form.addRow(tr("Percent"), self.percent)
         self._bad = False
 
     def _edited(self, text, percent):
@@ -349,16 +350,16 @@ class ScalePanel(ToolPanel):
         try:
             tool = self.tool
             count = len(tool.objects)
-            self.objects.setText("%d selected" % count if count else "Select")
+            self.objects.setText(tr("{count} selected", count=count) if count else tr("Select"))
             self.clear_objects.setVisible(bool(count))
             self.objects.setStyleSheet(_ACTIVE if tool.field == OBJECTS else "")
-            self.point.setText("1 selected" if tool.picked_base is not None else "Select")
+            self.point.setText(tr("1 selected") if tool.picked_base is not None else tr("Select"))
             self.clear_point.setVisible(tool.picked_base is not None)
             self.point.setStyleSheet(_ACTIVE if tool.field == POINT else "")
             self.point_note.setText(
-                "Base point: %s" % tool.base_text()
+                tr("Base point: {point}", point=tool.base_text())
                 if count
-                else "Base point: pick the objects first"
+                else tr("Base point: pick the objects first")
             )
             if not self.factor.hasFocus():
                 self.factor.setText(core.factor_text(tool.factor))

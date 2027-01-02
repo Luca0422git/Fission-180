@@ -41,6 +41,7 @@ from .sketch3d_core import (
     parse_spline,
     sub,
 )
+from .i18n import tr
 
 ZERO = (0.0, 0.0, 0.0)
 TOL = 1e-9  # mm (for a sketch of 1 mm; it grows with the sketch)
@@ -69,22 +70,22 @@ GEOMETRIC = (
     CURVATURE,
 )
 TITLES = {
-    LENGTH: "Length",
-    DISTANCE: "Distance",
-    ANGLE: "Angle",
-    RADIUS: "Radius",
-    DIAMETER: "Diameter",
-    COINCIDENT: "Coincident",
-    MIDPOINT: "Midpoint",
-    FIX: "Fix",
-    PARALLEL: "Parallel",
-    PERPENDICULAR: "Perpendicular",
-    COLLINEAR: "Collinear",
-    TANGENT: "Tangent",
-    EQUAL: "Equal",
-    CONCENTRIC: "Concentric",
-    SYMMETRIC: "Symmetry",
-    CURVATURE: "Curvature",
+    LENGTH: tr("Length"),
+    DISTANCE: tr("Distance"),
+    ANGLE: tr("Angle"),
+    RADIUS: tr("Radius"),
+    DIAMETER: tr("Diameter"),
+    COINCIDENT: tr("Coincident"),
+    MIDPOINT: tr("Midpoint"),
+    FIX: tr("Fix", about="constraint"),
+    PARALLEL: tr("Parallel"),
+    PERPENDICULAR: tr("Perpendicular"),
+    COLLINEAR: tr("Collinear"),
+    TANGENT: tr("Tangent"),
+    EQUAL: tr("Equal"),
+    CONCENTRIC: tr("Concentric"),
+    SYMMETRIC: tr("Symmetry"),
+    CURVATURE: tr("Curvature"),
 }
 
 
@@ -389,7 +390,7 @@ class Model:
         try:
             return float(self.values[c.name])
         except KeyError:
-            raise SolveError("the value of a %s is gone" % TITLES[c.kind].lower())
+            raise SolveError(tr("the value of a {dimension} is gone", dimension=TITLES[c.kind].lower()))
 
 
 def unit(a):
@@ -427,7 +428,7 @@ def _joined(*parts):
 
 
 def _no(c):
-    return SolveError("%s does not fit what it is on" % TITLES[c.kind])
+    return SolveError(tr("{constraint} does not fit what it is on", constraint=TITLES[c.kind]))
 
 
 def _perpendicular_parts(d, u):
@@ -1113,12 +1114,12 @@ def _solve_once(model, points, quick=False):
     scale = model.size()
     points = list(points)
     for eq in _off([e for e in eqs if all(i in held for i in e.ids)], points, scale):
-        raise SolveError("held points are in the way", [eq.owner])
+        raise SolveError(tr("held points are in the way"), [eq.owner])
     for group, own in _with_own(_groups(model, eqs, held), eqs):
         got = _solve_group(model, own, group, points, scale, quick)
         if got is None:
             raise SolveError(
-                "the constraints cannot all be met", sorted({eq.owner for eq in own} - {-1})
+                tr("the constraints cannot all be met"), sorted({eq.owner for eq in own} - {-1})
             )
         points = got
     return points
@@ -1472,17 +1473,17 @@ def fillet(corner, a, b, radius):
     da, db = sub(a, corner), sub(b, corner)
     la, lb = length(da), length(db)
     if la <= SMALL or lb <= SMALL:
-        raise ValueError("one of the lines has no length.")
+        raise ValueError(tr("one of the lines has no length."))
     ua, ub = unit(da), unit(db)
     angle = angle_between(ua, ub)
     if angle < 1e-6 or math.pi - angle < 1e-6:
-        raise ValueError("the two lines run in one line: there is no corner to round.")
+        raise ValueError(tr("the two lines run in one line: there is no corner to round."))
     if radius <= 0:
-        raise ValueError("the radius must be more than 0.")
+        raise ValueError(tr("the radius must be more than 0."))
     back = radius / math.tan(angle / 2)
     most = min(la, lb) * math.tan(angle / 2)
     if back >= min(la, lb) - SMALL:
-        raise ValueError("the radius must be less than %.4g mm here." % most)
+        raise ValueError(tr("the radius must be less than {most} mm here.", most="%.4g" % most))
     half = unit(add(ua, ub))
     centre = add(corner, mul(half, radius / math.sin(angle / 2)))
     middle = add(centre, mul(half, -radius))

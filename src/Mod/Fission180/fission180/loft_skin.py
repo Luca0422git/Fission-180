@@ -26,6 +26,7 @@ import FreeCAD as App
 from . import curves
 from . import loft_skin_core as core
 from .loft_skin_core import SkinError
+from .i18n import tr
 
 STEP = math.radians(6.0)  # a curve gets a knot at least every 6 degrees of its turn
 LONG_STEP = math.radians(5.0)  # and the loft a section every 5 degrees of a rail's turn
@@ -348,11 +349,11 @@ class Rail:
 
     def __init__(self, path, profiles, number, closed_loft):
         self.path = path
-        self.name = "Rail %d" % number
+        self.name = tr("Rail {number}", number=number)
         if closed_loft and not path.closed:
             raise SkinError(
-                "%s is open. The rails of a closed loft go all the way round: each one must be "
-                "a closed curve through every profile (or clear Closed)." % self.name
+                tr("{rail} is open. The rails of a closed loft go all the way round: each one must be "
+                "a closed curve through every profile (or clear Closed).", rail=self.name)
             )
         self._touch(profiles)
         if not self._in_order(closed_loft):
@@ -360,8 +361,8 @@ class Rail:
             self._touch(profiles)
             if not self._in_order(closed_loft):
                 raise SkinError(
-                    "%s must go through the profiles in their order, from the first to the "
-                    "last." % self.name
+                    tr("{rail} must go through the profiles in their order, from the first to the "
+                    "last.", rail=self.name)
                 )
 
     def _touch(self, profiles):
@@ -372,8 +373,8 @@ class Rail:
                 s = self.path.length_at(p.point)
                 if (self.path.point_at(s) - p.point).Length > TOUCH * max(1.0, self.path.length):
                     raise SkinError(
-                        "%s does not reach the point of the loft. A rail must run through every "
-                        "profile." % self.name
+                        tr("{rail} does not reach the point of the loft. A rail must run through every "
+                        "profile.", rail=self.name)
                     )
                 self.points.append(p.point)
                 self.lengths.append(s)
@@ -384,8 +385,7 @@ class Rail:
                 gap, pairs = float("inf"), []
             if not pairs or gap > TOUCH * max(1.0, p.size):
                 raise SkinError(
-                    "%s does not touch profile %d. A rail must run through every profile."
-                    % (self.name, i + 1)
+                    tr("{rail} does not touch profile {profile}. A rail must run through every profile.", rail=self.name, profile=i + 1)
                 )
             share, _off = p.share_of(pairs[0][1])
             for b in p.breaks():
@@ -502,7 +502,7 @@ class Skin:
                 x = piece.rails[rail]
                 edge = (x < core.SAME or x > 1.0 - core.SAME) and not piece.ring
                 return lo + (hi - lo) * x, edge
-        raise SkinError("internal: a rail beside the profile")
+        raise SkinError("internal: a rail beside the profile")  # no-tr
 
     def leftover_row(self, leftover):
         row = []
@@ -724,8 +724,8 @@ def line_places(profiles, line, closed):
     again at the end), then the line, turned round when it ran against the profiles."""
     if closed and not line.closed:
         raise SkinError(
-            "The centerline is open. A closed loft goes all the way round: its centerline must "
-            "be a closed curve through the profiles (or clear Closed)."
+            tr("The centerline is open. A closed loft goes all the way round: its centerline must "
+            "be a closed curve through the profiles (or clear Closed).")
         )
     for way in (line, line.reversed()):
         lengths = []
@@ -749,7 +749,7 @@ def line_places(profiles, line, closed):
                 lengths = [first + x for x in lengths]
             return lengths + [way]
     raise SkinError(
-        "The centerline must go through the profiles in their order, from the first to the last."
+        tr("The centerline must go through the profiles in their order, from the first to the last.")
     )
 
 
@@ -897,7 +897,7 @@ def build(profiles, sections, skin, closed, ends=None, solid=True):
                 try:
                     faces.append(Part.Face(Part.Wire(edges)))
                 except Exception:
-                    raise SkinError("The end profiles of a solid loft must be flat.")
+                    raise SkinError(tr("The end profiles of a solid loft must be flat."))
     return _solid(faces)
 
 
@@ -922,14 +922,14 @@ def _solid(faces):
         if len(faces) == 1 and len(made.Faces) == 1:
             shell = Part.makeShell(made.Faces)
         else:
-            raise SkinError("The loft does not close into a solid. Check the profiles.")
+            raise SkinError(tr("The loft does not close into a solid. Check the profiles."))
     else:
         shell = made.Shells[0]
     solid = shell_solid.solid_of(shell)
     if solid is None or solid.isNull() or not solid.isValid():
         raise SkinError(
-            "The loft runs into itself. Check that the rails do not cross, and that the profiles "
-            "stand in their order."
+            tr("The loft runs into itself. Check that the rails do not cross, and that the profiles "
+            "stand in their order.")
         )
     return solid
 
@@ -941,9 +941,9 @@ def loft(profiles, rails=None, centerline=None, starts=None, closed=False, ends=
     rails = list(rails or [])
     shaped = [p for p in profiles if p.path is not None]
     if len({p.closed for p in shaped}) > 1:
-        raise SkinError("Loft open curves with open curves, closed with closed.")
+        raise SkinError(tr("Loft open curves with open curves, closed with closed."))
     if closed and len(shaped) != len(profiles):
-        raise SkinError("A closed loft goes round through profiles with an area, not a point.")
+        raise SkinError(tr("A closed loft goes round through profiles with an area, not a point."))
     if centerline is None and not rails:
         ways = _chords(profiles, closed)
     elif centerline is not None:
@@ -968,7 +968,7 @@ def loft(profiles, rails=None, centerline=None, starts=None, closed=False, ends=
     if rails:
         touched = [Rail(r, profiles, k + 1, closed) for k, r in enumerate(rails)]
         anchors = [list(r.shares) for r in touched]
-        names = ["The rails"] * len(anchors)
+        names = ["rails"] * len(anchors)
     if shaped[0].closed and (any(s is not None for s in spots) or not anchors):
         natural = natural_starts(profiles)
         wanted = [
@@ -979,7 +979,7 @@ def loft(profiles, rails=None, centerline=None, starts=None, closed=False, ends=
         if any(s is not None for s in spots) or not anchors:
             if not _repeats(anchors, wanted):
                 anchors.append(wanted)
-                names.append("The start points")
+                names.append("starts")
     skin = Skin(profiles, anchors, names, bending=len(rails) > 2)
     if rails:
         sections = rail_sections(profiles, skin, touched, closed)

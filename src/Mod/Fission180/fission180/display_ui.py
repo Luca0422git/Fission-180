@@ -29,13 +29,14 @@ import contextlib
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, doc_epoch, log, nav_core, warn
+from . import bodies, doc_epoch, log, mirror, nav_core, warn
 from . import surface_analysis as sa
 from . import ui_icon_path
 from .compat import QtCore, QtWidgets
 from .neon_scene_core import Live
+from .i18n import tr
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Display"
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Display"  # no-tr
 DEFAULTS = {
     "VisualStyle": nav_core.DEFAULT_STYLE,
     "Environment": nav_core.DEFAULT_ENVIRONMENT,
@@ -53,16 +54,16 @@ HIDDEN_EDGE_COLOR = Live((0.55, 0.58, 0.62), "hidden_edge")
 HIDDEN_EDGE_MATERIAL = "Fission180HiddenEdgeColour"
 # Object Visibility: the kinds in Fusion's order
 KINDS = [
-    "Origins",
-    "Analysis",
-    "Joints",
-    "Joint Origins",
-    "Sketches",
-    "Construction Planes",
-    "Construction Axes",
-    "Construction Points",
-    "Canvases",
-    "Mesh Bodies",
+    tr("Origins"),
+    tr("Analysis"),
+    tr("Joints"),
+    tr("Joint Origins"),
+    tr("Sketches"),
+    tr("Construction Planes"),
+    tr("Construction Axes"),
+    tr("Construction Points"),
+    tr("Canvases"),
+    tr("Mesh Bodies"),
 ]
 _STATE = {
     "on": False,
@@ -142,7 +143,7 @@ def reset():
 
 # Anti-Aliasing is FreeCAD's own setting (also Preferences > Graphics): its number is a kind,
 # not a count. A view takes it when it is made; view_effects makes the switch work at once.
-VIEW_PARAMS = "User parameter:BaseApp/Preferences/View"
+VIEW_PARAMS = "User parameter:BaseApp/Preferences/View"  # no-tr
 SAMPLES = {2: 2, 3: 4, 5: 6, 4: 8}  # FreeCAD's number -> samples per pixel
 SMOOTH = 3  # what the switch turns on: 4 samples
 
@@ -694,7 +695,7 @@ def kind_of(obj):
     if sf in ("Joint", "AsBuiltJoint", "RigidGroup"):
         return "Joints"
     if sf == "JointOrigin":
-        return "Joint Origins"
+        return tr("Joint Origins")
     if type_id in ("App::Origin", "App::Plane", "App::Line", "App::Point") or getattr(
         obj, "Role", None
     ) in ("Origin", "X_Axis", "Y_Axis", "Z_Axis", "XY_Plane", "XZ_Plane", "YZ_Plane"):
@@ -702,15 +703,15 @@ def kind_of(obj):
     if type_id == "Sketcher::SketchObject":
         return "Sketches"
     if type_id in ("PartDesign::Plane", "Part::DatumPlane"):
-        return "Construction Planes"
+        return tr("Construction Planes")
     if type_id in ("PartDesign::Line", "Part::DatumLine"):
-        return "Construction Axes"
+        return tr("Construction Axes")
     if type_id in ("PartDesign::Point", "Part::DatumPoint"):
-        return "Construction Points"
+        return tr("Construction Points")
     if type_id == "Image::ImagePlane":
         return "Canvases"
     if type_id in ("Mesh::Feature", "Mesh::FeaturePython"):  # (the second: a mesh step's body)
-        return "Mesh Bodies"
+        return tr("Mesh Bodies")
     return ""
 
 
@@ -939,7 +940,7 @@ def disable():
         warn("display settings: %s" % exc)
     for view in views():
         try:
-            view.getViewer().setOverrideMode("As Is")
+            view.getViewer().setOverrideMode("As Is")  # no-tr
         except Exception:
             continue
 
@@ -954,13 +955,13 @@ class OffsetPopup(QtWidgets.QFrame):
         self.setObjectName("Fission180GroundOffset")
         row = QtWidgets.QHBoxLayout(self)
         row.setContentsMargins(8, 6, 8, 6)
-        row.addWidget(QtWidgets.QLabel("Ground Plane Offset"))
+        row.addWidget(QtWidgets.QLabel(tr("Ground Plane Offset")))
         self.slider = QtWidgets.QSlider(QtCore.Qt.Horizontal)
         self.slider.setObjectName("Fission180GroundOffset_slider")
         self.slider.setRange(0, 100)
         self.slider.setValue(int(get("GroundOffset")))
         self.slider.setMinimumWidth(160)
-        self.value = QtWidgets.QLabel("%d %%" % int(get("GroundOffset")))
+        self.value = QtWidgets.QLabel("%d %%" % int(get("GroundOffset")))  # no-tr
         self.slider.valueChanged.connect(self._moved)
         row.addWidget(self.slider)
         row.addWidget(self.value)
@@ -988,7 +989,8 @@ def show_offset():
         if bar is not None:
             pos = bar.mapToGlobal(QtCore.QPoint(0, 0))
             popup.adjustSize()
-            popup.move(pos.x() + bar.width() - popup.width(), pos.y() - popup.height() - 6)
+            x = mirror.across(bar.width(), bar.width() - popup.width(), popup.width())
+            popup.move(pos.x() + x, pos.y() - popup.height() - 6)
     except Exception:
         pass
     popup.show()
@@ -1012,6 +1014,7 @@ def _kind_checked(kind):
     return lambda: kind_shown(kind)
 
 
+# no-tr: begin
 is_shaded = _style_checked("Shaded")
 is_shaded_hidden = _style_checked("Shaded with Hidden Edges")
 is_shaded_visible = _style_checked("Shaded with Visible Edges Only")
@@ -1043,6 +1046,7 @@ shows_axes = _kind_checked("Construction Axes")
 shows_points = _kind_checked("Construction Points")
 shows_canvases = _kind_checked("Canvases")
 shows_meshes = _kind_checked("Mesh Bodies")
+# no-tr: end
 
 
 def ground_shadow_on():
@@ -1094,7 +1098,7 @@ def set_effect(effect, on):
 
     why = view_effects.refused() if on else None
     if why:
-        commands.tell("%s is not drawn here: %s." % (effects_core.NAMES[effect], why))
+        commands.tell(tr("{effect} is not drawn here: {why}.", effect=effects_core.NAMES[effect], why=why))
         return False
     if on:
         view_effects.try_again(effect)
@@ -1139,7 +1143,7 @@ def _set_style(name):
         log("visual style: %s" % name)
         apply_all()
 
-    return _command(name, "Visual style: %s" % name, "nav_display", run)
+    return _command(name, tr("Visual style: {style}", style=name), "nav_display", run)
 
 
 def _set_env(name):
@@ -1148,17 +1152,17 @@ def _set_env(name):
         log("environment: %s" % name)
         apply_all()
 
-    return _command(name, "Environment: %s (the 3D view's background and lights)" % name, "nav_display", run)
+    return _command(name, tr("Environment: {environment} (the 3D view's background and lights)", environment=name), "nav_display", run)
 
 
 def _set_cam(name):
-    return _command(name, "Camera: %s" % name, "nav_display", lambda: set_camera(name))
+    return _command(name, tr("Camera: {projection}", projection=name), "nav_display", lambda: set_camera(name))
 
 
-def _toggle_kind(kind):
+def _toggle_kind(kind, tip):
     return _command(
         kind,
-        "Show or hide every %s in the 3D view" % kind.lower(),
+        tip,
         "nav_display",
         lambda: set_kind(kind, not kind_shown(kind)),
     )
@@ -1174,56 +1178,76 @@ def _toggle_pref(name, text):
 
 
 COMMANDS = {
-    "Fission180_StyleShaded": _set_style("Shaded"),
-    "Fission180_StyleShadedHidden": _set_style("Shaded with Hidden Edges"),
-    "Fission180_StyleShadedVisible": _set_style("Shaded with Visible Edges Only"),
-    "Fission180_StyleWireframe": _set_style("Wireframe"),
-    "Fission180_StyleWireframeHidden": _set_style("Wireframe with Hidden Edges"),
-    "Fission180_StyleWireframeVisible": _set_style("Wireframe with Visible Edges Only"),
-    "Fission180_EnvTheme": _set_env("Theme"),
-    "Fission180_EnvPhotoBooth": _set_env("Photo Booth"),
-    "Fission180_EnvRiverRubicon": _set_env("River Rubicon"),
-    "Fission180_EnvCoolLight": _set_env("Cool Light"),
-    "Fission180_EnvRimHighlights": _set_env("Rim Highlights"),
-    "Fission180_EnvSoftLight": _set_env("Soft Light"),
-    "Fission180_EnvSharpHighlights": _set_env("Sharp Highlights"),
-    "Fission180_EnvGreyRoom": _set_env("Grey Room"),
-    "Fission180_EnvDarkSky": _set_env("Dark Sky"),
-    "Fission180_EnvInfinityPool": _set_env("Infinity Pool"),
-    "Fission180_EnvTranquilityBlue": _set_env("Tranquility Blue"),
-    "Fission180_EnvWarmLight": _set_env("Warm Light"),
-    "Fission180_GroundShadow": _toggle_pref("GroundShadow", "Ground Shadow"),
-    "Fission180_GroundPlane": _toggle_pref("GroundPlane", "Ground Plane"),
+    "Fission180_StyleShaded": _set_style(tr("Shaded")),
+    "Fission180_StyleShadedHidden": _set_style(tr("Shaded with Hidden Edges")),
+    "Fission180_StyleShadedVisible": _set_style(tr("Shaded with Visible Edges Only")),
+    "Fission180_StyleWireframe": _set_style(tr("Wireframe")),
+    "Fission180_StyleWireframeHidden": _set_style(tr("Wireframe with Hidden Edges")),
+    "Fission180_StyleWireframeVisible": _set_style(tr("Wireframe with Visible Edges Only")),
+    "Fission180_EnvTheme": _set_env(tr("Theme")),
+    "Fission180_EnvPhotoBooth": _set_env(tr("Photo Booth")),
+    "Fission180_EnvRiverRubicon": _set_env(tr("River Rubicon")),
+    "Fission180_EnvCoolLight": _set_env(tr("Cool Light")),
+    "Fission180_EnvRimHighlights": _set_env(tr("Rim Highlights")),
+    "Fission180_EnvSoftLight": _set_env(tr("Soft Light")),
+    "Fission180_EnvSharpHighlights": _set_env(tr("Sharp Highlights")),
+    "Fission180_EnvGreyRoom": _set_env(tr("Grey Room")),
+    "Fission180_EnvDarkSky": _set_env(tr("Dark Sky")),
+    "Fission180_EnvInfinityPool": _set_env(tr("Infinity Pool")),
+    "Fission180_EnvTranquilityBlue": _set_env(tr("Tranquility Blue")),
+    "Fission180_EnvWarmLight": _set_env(tr("Warm Light")),
+    "Fission180_GroundShadow": _toggle_pref("GroundShadow", tr("Ground Shadow")),
+    "Fission180_GroundPlane": _toggle_pref("GroundPlane", tr("Ground Plane")),
     "Fission180_GroundReflection": _toggle_effect(
-        "mirror", "Mirror the bodies in the ground plane"
+        "mirror", tr("Mirror the bodies in the ground plane")
     ),
-    "Fission180_ObjectShadow": _toggle_effect("shadow", "Bodies cast shadows on each other"),
+    "Fission180_ObjectShadow": _toggle_effect("shadow", tr("Bodies cast shadows on each other")),
     "Fission180_AmbientOcclusion": _toggle_effect(
-        "occlusion", "Corners and narrow gaps are drawn darker"
+        "occlusion", tr("Corners and narrow gaps are drawn darker")
     ),
     "Fission180_AntiAliasing": _toggle_effect(
-        "samples", "Draw edges and curves smoothly, without steps"
+        "samples", tr("Draw edges and curves smoothly, without steps")
     ),
     "Fission180_GroundPlaneOffset": _command(
-        "Ground Plane Offset",
-        "How far below the model the ground lies",
+        tr("Ground Plane Offset"),
+        tr("How far below the model the ground lies"),
         "nav_display",
         show_offset,
     ),
     "Fission180_ShowAllObjects": _command(
-        "Show All", "Show or hide every kind of object", "nav_display", toggle_all
+        tr("Show All"), tr("Show or hide every kind of object"), "nav_display", toggle_all
     ),
-    "Fission180_ShowOrigins": _toggle_kind("Origins"),
-    "Fission180_ShowAnalysis": _toggle_kind("Analysis"),
-    "Fission180_ShowJoints": _toggle_kind("Joints"),
-    "Fission180_ShowJointOrigins": _toggle_kind("Joint Origins"),
-    "Fission180_ShowSketches": _toggle_kind("Sketches"),
-    "Fission180_ShowConstructionPlanes": _toggle_kind("Construction Planes"),
-    "Fission180_ShowConstructionAxes": _toggle_kind("Construction Axes"),
-    "Fission180_ShowConstructionPoints": _toggle_kind("Construction Points"),
-    "Fission180_ShowCanvases": _toggle_kind("Canvases"),
-    "Fission180_ShowMeshBodies": _toggle_kind("Mesh Bodies"),
-    "Fission180_CameraOrthographic": _set_cam("Orthographic"),
-    "Fission180_CameraPerspective": _set_cam("Perspective"),
-    "Fission180_CameraOrthoFaces": _set_cam("Perspective with Ortho Faces"),
+    "Fission180_ShowOrigins": _toggle_kind(
+        tr("Origins"), tr("Show or hide every origins in the 3D view")
+    ),
+    "Fission180_ShowAnalysis": _toggle_kind(
+        tr("Analysis"), tr("Show or hide every analysis in the 3D view")
+    ),
+    "Fission180_ShowJoints": _toggle_kind(
+        tr("Joints"), tr("Show or hide every joints in the 3D view")
+    ),
+    "Fission180_ShowJointOrigins": _toggle_kind(
+        tr("Joint Origins"), tr("Show or hide every joint origins in the 3D view")
+    ),
+    "Fission180_ShowSketches": _toggle_kind(
+        tr("Sketches"), tr("Show or hide every sketches in the 3D view")
+    ),
+    "Fission180_ShowConstructionPlanes": _toggle_kind(
+        tr("Construction Planes"), tr("Show or hide every construction planes in the 3D view")
+    ),
+    "Fission180_ShowConstructionAxes": _toggle_kind(
+        tr("Construction Axes"), tr("Show or hide every construction axes in the 3D view")
+    ),
+    "Fission180_ShowConstructionPoints": _toggle_kind(
+        tr("Construction Points"), tr("Show or hide every construction points in the 3D view")
+    ),
+    "Fission180_ShowCanvases": _toggle_kind(
+        tr("Canvases"), tr("Show or hide every canvases in the 3D view")
+    ),
+    "Fission180_ShowMeshBodies": _toggle_kind(
+        tr("Mesh Bodies"), tr("Show or hide every mesh bodies in the 3D view")
+    ),
+    "Fission180_CameraOrthographic": _set_cam(tr("Orthographic")),
+    "Fission180_CameraPerspective": _set_cam(tr("Perspective")),
+    "Fission180_CameraOrthoFaces": _set_cam(tr("Perspective with Ortho Faces")),
 }

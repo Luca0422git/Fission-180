@@ -22,10 +22,11 @@ import json
 
 from . import drawing, drawing_settings, log
 from . import drawing_core as core
+from .i18n import tr
 
 TYPE = "RevisionTable"
 COLUMNS = core.REVISION_COLUMNS
-FIRST_DESCRIPTION = "First release"
+FIRST_DESCRIPTION = "First release"  # no-tr
 next_revision = core.next_revision
 
 
@@ -104,7 +105,7 @@ def add_revision_table(page, corner=None, first=True):
     frame's top right corner), with a first row (A, "First release", today, the user) unless
     `first` is False. One per sheet."""
     if revision_table_of(page) is not None:
-        raise RevisionError("This sheet already has a revision table: double-click it to edit.")
+        raise RevisionError(tr("This sheet already has a revision table: double-click it to edit."))
     doc = page.Document
     table = doc.addObject(drawing.SYMBOL, "RevisionTable")
     drawing._mark(table, TYPE)

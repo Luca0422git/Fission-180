@@ -32,6 +32,7 @@ from . import drawing, drawing_added, drawing_bent
 from . import drawing_core as core
 from . import drawing_depth as depth
 from . import log, shape_id
+from .i18n import tr
 
 V = App.Vector
 UNCUT, HATCHED = "Fission180Uncut", "Fission180Hatched"
@@ -69,7 +70,7 @@ def _sources(view):
 def _part_of(source):
     try:
         entry = drawing.components_of([source])[0]
-        return "%s|%s" % (entry["name"], entry["material"]), entry["name"]
+        return "%s|%s" % (entry["name"], entry["material"]), entry["name"]  # stays-english (a key)
     except Exception:
         return source.Name, source.Label
 
@@ -102,7 +103,7 @@ def set_uncut(section, names):
     known = [s.Name for s in _sources(section)]
     names = [n for n in known if n in set(names)]
     if len(names) == len(known) and known:
-        raise drawing.DrawingError("Leave at least one part ticked: the section cuts it.")
+        raise drawing.DrawingError(tr("Leave at least one part ticked: the section cuts it."))
     drawing._add(section, "App::PropertyStringList", UNCUT, names)
     depth.refresh(section, force=True)
     refresh(section)

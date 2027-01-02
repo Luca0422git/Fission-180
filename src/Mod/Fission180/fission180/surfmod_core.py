@@ -18,6 +18,7 @@ cannot do on a surface (docs/fission180/parity/surface-modify.md):
 """
 
 import math
+from .i18n import tr, trn
 
 # kind -> Fission180Type of its step
 TYPES = {
@@ -31,11 +32,11 @@ KIND_BY_TYPE = {v: k for k, v in TYPES.items()}
 
 # kind -> (its title, its own icon in icons/ui: the browser / tree icon of the step)
 TIMELINE_KINDS = {
-    "surface_fillet": ("Fillet", "surfmod_fillet"),
-    "surface_chamfer": ("Chamfer", "surfmod_chamfer"),
-    "surface_delete_face": ("Delete Face", "surfmod_delete"),
-    "surface_merge": ("Merge", "surfmod_merge"),
-    "surface_press_pull": ("Press Pull", "surfmod_press_pull"),
+    "surface_fillet": (tr("Fillet"), "surfmod_fillet"),
+    "surface_chamfer": (tr("Chamfer"), "surfmod_chamfer"),
+    "surface_delete_face": (tr("Delete Face"), "surfmod_delete"),
+    "surface_merge": (tr("Merge"), "surfmod_merge"),
+    "surface_press_pull": (tr("Press Pull"), "surfmod_press_pull"),
 }
 # In Fusion a fillet on a surface body is the same Fillet feature as on a solid (one row of
 # numbers and one icon in the timeline): these steps show as the SOLID kinds there
@@ -61,12 +62,12 @@ DIALOG_ICONS = {
 # of the round across its two edges; OpenCASCADE has no chord-length fillet, so the radius
 # is worked out from the angle between the faces at the edge (chord_radius).
 RADIUS_TYPES = ("constant", "chord", "variable")
-RADIUS_LABELS = {"constant": "Constant", "variable": "Variable", "chord": "Chord Length"}
+RADIUS_LABELS = {"constant": tr("Constant"), "variable": tr("Variable"), "chord": tr("Chord Length")}
 CHAMFER_TYPES = ("equal", "two", "angle")
 CHAMFER_LABELS = {
-    "equal": "Equal Distance",
-    "two": "Two Distances",
-    "angle": "Distance and Angle",
+    "equal": tr("Equal Distance"),
+    "two": tr("Two Distances"),
+    "angle": tr("Distance and Angle"),
 }
 
 DEFAULTS = {
@@ -95,11 +96,11 @@ DEFAULTS = {
 STITCH_TOLERANCE = 1.0
 
 TITLES = {
-    "surface_fillet": "Fillet",
-    "surface_chamfer": "Chamfer",
-    "surface_delete_face": "Delete Face",
-    "surface_merge": "Merge",
-    "surface_press_pull": "Press Pull",
+    "surface_fillet": tr("Fillet"),
+    "surface_chamfer": tr("Chamfer"),
+    "surface_delete_face": tr("Delete Face"),
+    "surface_merge": tr("Merge"),
+    "surface_press_pull": tr("Press Pull"),
 }
 
 
@@ -121,7 +122,7 @@ def chord_radius(chord, angle):
     turns through that angle): chord = 2 r sin(angle / 2)."""
     if angle < 1e-3:
         raise SurfaceModifyError(
-            "The faces meet smoothly at that edge: there is no corner to round."
+            tr("The faces meet smoothly at that edge: there is no corner to round.")
         )
     return float(chord) / (2.0 * math.sin(angle / 2.0))
 
@@ -137,23 +138,23 @@ def check_values(kind, options):
     o = options
     if kind == "surface_fillet":
         if float(o["radius"]) <= 1e-7:
-            raise NeedsPick("Type a radius bigger than 0, or drag the arrow.")
+            raise NeedsPick(tr("Type a radius bigger than 0, or drag the arrow."))
         if o.get("radius_type", "constant") not in RADIUS_TYPES:
-            raise SurfaceModifyError("Pick a radius type: Constant, Chord Length or Variable.")
+            raise SurfaceModifyError(tr("Pick a radius type: Constant, Chord Length or Variable."))
         if o.get("radius_type") == "variable" and float(o.get("radius2", 0.0)) <= 1e-7:
-            raise NeedsPick("Type the End Radius (bigger than 0).")
+            raise NeedsPick(tr("Type the End Radius (bigger than 0)."))
     elif kind == "surface_chamfer":
         if o["chamfer_type"] not in CHAMFER_TYPES:
-            raise SurfaceModifyError("Pick a chamfer type.")
+            raise SurfaceModifyError(tr("Pick a chamfer type."))
         if float(o["distance"]) <= 1e-7:
-            raise NeedsPick("Type a distance bigger than 0, or drag the arrow.")
+            raise NeedsPick(tr("Type a distance bigger than 0, or drag the arrow."))
         if o["chamfer_type"] == "two" and float(o["distance2"]) <= 1e-7:
-            raise NeedsPick("Type the second distance (bigger than 0).")
+            raise NeedsPick(tr("Type the second distance (bigger than 0)."))
         if o["chamfer_type"] == "angle" and not 0.0 < float(o["angle"]) < 90.0:
-            raise SurfaceModifyError("The angle must be between 0 and 90 degrees.")
+            raise SurfaceModifyError(tr("The angle must be between 0 and 90 degrees."))
     elif kind == "surface_press_pull":
         if abs(float(o["distance"])) <= 1e-7:
-            raise NeedsPick("Drag the arrow or type a distance (+ pulls, - pushes).")
+            raise NeedsPick(tr("Drag the arrow or type a distance (+ pulls, - pushes)."))
 
 
 def chamfer_distances(options):
@@ -192,7 +193,7 @@ def press_pull_action(direction_dot, distance):
     normal), - when it runs the other way."""
     if abs(direction_dot) < 1e-9:
         raise SurfaceModifyError(
-            "A face next to it lies along it, not across: it cannot follow the move."
+            tr("A face next to it lies along it, not across: it cannot follow the move.")
         )
     if direction_dot * distance < 0:
         return "extend"
@@ -210,18 +211,22 @@ def merge_outcome(picked, after, smooth=False):
     """The Merge dialog's verdict on picked faces (count) that became `after` faces. smooth:
     the faces that did not merge meet smoothly (tangent), so they can be refitted."""
     if picked < 2:
-        raise NeedsPick("Select two or more faces next to each other on one surface body.")
+        raise NeedsPick(tr("Select two or more faces next to each other on one surface body."))
     if after >= picked and not smooth:
         raise SurfaceModifyError(
-            "These faces lie on different surfaces and meet at a sharp edge, so they cannot "
+            tr("These faces lie on different surfaces and meet at a sharp edge, so they cannot "
             "become one face. Merge joins faces that lie on one surface (pieces left by Split "
-            "Face, Trim or a patch) or meet smoothly (tangent)."
+            "Face, Trim or a patch) or meet smoothly (tangent).")
         )
     if after >= picked:  # smooth: refitted as one surface (merge_refit_message says more)
-        return "The %d faces become one face (refitted)." % picked
+        return trn("The {n} face becomes one face (refitted).", "The {n} faces become one face (refitted).", picked)
     if after == 1:
-        return "The %d faces become one face." % picked
-    return "The %d faces become %d faces (only faces on one surface merge)." % (picked, after)
+        return trn("The {n} face becomes one face.", "The {n} faces become one face.", picked)
+    return trn(
+        "The {n} face becomes {left} faces (only faces on one surface merge).",
+        "The {n} faces become {left} faces (only faces on one surface merge).",
+        picked, left=after,
+    )
 
 
 def merge_refit_message(picked, deviation, size):
@@ -230,10 +235,11 @@ def merge_refit_message(picked, deviation, size):
     limit = max(MERGE_DEVIATION, MERGE_DEVIATION_SHARE * size)
     if deviation > limit:
         raise SurfaceModifyError(
-            "One surface through these faces would move them by %.2f mm, more than %.2f mm: "
-            "they are not smooth enough to merge. Merge fewer faces at a time." % (deviation, limit)
+            tr("One surface through these faces would move them by {deviation} mm, more than {limit} mm: "
+            "they are not smooth enough to merge. Merge fewer faces at a time.", deviation="%.2f" % deviation, limit="%.2f" % limit)
         )
-    return "The %d faces become one face (refitted: the surface moves by %.3f mm at most)." % (
-        picked,
-        deviation,
+    return trn(
+        "The {n} face becomes one face (refitted: the surface moves by {deviation} mm at most).",
+        "The {n} faces become one face (refitted: the surface moves by {deviation} mm at most).",
+        picked, deviation="%.3f" % deviation,
     )

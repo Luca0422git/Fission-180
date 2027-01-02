@@ -6,6 +6,7 @@ import FreeCADGui as Gui
 
 from . import commands, drawing, drawing_export, drawing_ui, log
 from .compat import QtWidgets
+from .i18n import tr
 
 
 class CsvExportDialog(drawing_ui.ExportDialog):
@@ -25,7 +26,7 @@ class CsvExportDialog(drawing_ui.ExportDialog):
         self.table = drawing_ui._combo([caption for _table, caption in tables])
         self.table.setObjectName("Fission180DrawingExportTable")
         self.table.setCurrentIndex(max(0, min(chosen, len(tables) - 1)))
-        layout.insertRow(1, "Table", self.table)
+        layout.insertRow(1, tr("Table"), self.table)
         self.table.currentIndexChanged.connect(self._name_follows)
         self._auto_name = None
         self._name_follows()
@@ -49,7 +50,7 @@ class CsvExportDialog(drawing_ui.ExportDialog):
     def _write(self, path, which):
         table = self.tables[self.table.currentIndex()][0]
         if not drawing.alive(table):
-            raise drawing.DrawingError("That table is no longer on the drawing.")
+            raise drawing.DrawingError(tr("That table is no longer on the drawing."))
         return [drawing_export.export_csv(table, path)]
 
 
@@ -61,14 +62,14 @@ class DwgExportDialog(drawing_ui.ExportDialog):
         self.converter = drawing_export.dwg_converter()
         super().__init__(page, "dwg" if self.converter else "dxf")
         self.report_kind = "dxf"
-        self.setWindowTitle("Export DWG")
+        self.setWindowTitle(tr("Export DWG"))
         if self.converter is None:
             self.notice = QtWidgets.QLabel(drawing_export.NO_CONVERTER)
             self.notice.setWordWrap(True)
             self.notice.setObjectName("Fission180DrawingExportNotice")
             self.notice.setMinimumWidth(420)
             self.layout().insertRow(0, self.notice)
-            self.export_button.setText("Export DXF instead")
+            self.export_button.setText(tr("Export DXF instead"))
             log("Export DWG: no converter found, offering DXF")
         else:
             self.notice = None
@@ -99,8 +100,8 @@ def export_csv():
     tables = drawing_export.tables(page)
     if not tables:
         commands.tell(
-            "This drawing has no table to export: make the parts list first "
-            "(TABLES > Parts List), then Export CSV."
+            tr("This drawing has no table to export: make the parts list first "
+            "(TABLES > Parts List), then Export CSV.")
         )
         return None
     dialog = CsvExportDialog(page, tables, _selected_table(page, tables))
@@ -118,8 +119,8 @@ def export_dwg():
 
 
 class ExportCsvCommand(drawing_ui._Base):
-    title = "Export CSV"
-    tip = "The parts list (or a bend table) as a CSV file for a spreadsheet"
+    title = tr("Export CSV")
+    tip = tr("The parts list (or a bend table) as a CSV file for a spreadsheet")
     icon = "export"
 
     def run(self):
@@ -127,8 +128,8 @@ class ExportCsvCommand(drawing_ui._Base):
 
 
 class ExportDwgCommand(drawing_ui._Base):
-    title = "Export DWG"
-    tip = "The sheet as a DWG file (needs a DWG converter program; a DXF otherwise)"
+    title = tr("Export DWG")
+    tip = tr("The sheet as a DWG file (needs a DWG converter program; a DXF otherwise)")
     icon = "export"
 
     def run(self):

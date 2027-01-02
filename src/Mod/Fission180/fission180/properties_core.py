@@ -16,6 +16,7 @@ Lengths are shown in the design's units (mm, cm, m, in, ft), masses in grams and
 """
 
 import math
+from .i18n import tfmt, tjoin, tr
 
 MM_PER_UNIT = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
 KG_PER_LB = 0.45359237
@@ -155,7 +156,7 @@ def density_text(kg_per_mm3, unit="mm", digits=4):
     if kg_per_mm3 is None:
         return "-"
     if unit in ("in", "ft"):
-        return "%s lb/in^3" % number(kg_per_mm3 / KG_PER_LB * 25.4**3, digits)
+        return "%s lb/in^3" % number(kg_per_mm3 / KG_PER_LB * 25.4**3, digits)  # no-tr
     return "%s g/cm^3" % number(kg_per_mm3 * 1e6, digits)
 
 
@@ -169,7 +170,7 @@ def point_text(point, unit="mm", digits=4):
 def inertia_unit(unit="mm", with_mass=True):
     if not with_mass:
         return "%s^5" % unit
-    return "lb in^2" if unit in ("in", "ft") else "g mm^2" if unit == "mm" else "kg %s^2" % unit
+    return "lb in^2" if unit in ("in", "ft") else "g mm^2" if unit == "mm" else "kg %s^2" % unit  # no-tr
 
 
 def inertia_rows(inertia, unit="mm", with_mass=True, digits=4):
@@ -201,29 +202,29 @@ def rows(result, unit="mm", material="", appearance=""):
     """[(section, [(name, text)])]: what the Properties dialog lists for combine()'s result."""
     size = result.get("size")
     physical = [
-        ("Area", area_text(result["area"], unit)),
-        ("Density", density_text(result["density"], unit)),
-        ("Mass", mass_text(result["mass"], unit)),
-        ("Volume", volume_text(result["volume"], unit)),
-        ("Physical Material", material or "-"),
-        ("Appearance", appearance or "-"),
+        (tr("Area"), area_text(result["area"], unit)),
+        (tr("Density"), density_text(result["density"], unit)),
+        (tr("Mass"), mass_text(result["mass"], unit)),
+        (tr("Volume"), volume_text(result["volume"], unit)),
+        (tr("Physical Material"), material or "-"),
+        (tr("Appearance"), appearance or "-"),
     ]
     box = [
-        ("Length", length_text(size[0], unit) if size else "-"),
-        ("Width", length_text(size[1], unit) if size else "-"),
-        ("Height", length_text(size[2], unit) if size else "-"),
+        (tr("Length"), length_text(size[0], unit) if size else "-"),
+        (tr("Width"), length_text(size[1], unit) if size else "-"),
+        (tr("Height"), length_text(size[2], unit) if size else "-"),
     ]
     centre = [("X, Y, Z", point_text(result.get("center"), unit))]
     known = result.get("mass") is not None
-    out = [("Physical", physical), ("Bounding Box", box), ("Center of Mass", centre)]
+    out = [(tr("Physical"), physical), (tr("Bounding Box"), box), (tr("Center of Mass"), centre)]
     at_centre = inertia_rows(result.get("inertia_center"), unit, known)
     if at_centre:
         out.append(
-            ("Moment of Inertia at Center of Mass (%s)" % inertia_unit(unit, known), at_centre)
+            (tr("Moment of Inertia at Center of Mass ({unit})", unit=inertia_unit(unit, known)), at_centre)
         )
     at_origin = inertia_rows(result.get("inertia_origin"), unit, known)
     if at_origin:
-        out.append(("Moment of Inertia at Origin (%s)" % inertia_unit(unit, known), at_origin))
+        out.append((tr("Moment of Inertia at Origin ({unit})", unit=inertia_unit(unit, known)), at_origin))
     return out
 
 
@@ -239,8 +240,8 @@ def as_text(title, sections):
         lines.append("")
         lines.append(name)
         for label, text in entries:
-            lines.append("    %s\t%s" % (label, text))
-    return "\n".join(lines)
+            lines.append(tfmt("    {name}\t{value}", name=label, value=text))
+    return tjoin("\n", lines)
 
 
 # -- the selection read-out ------------------------------------------------------------------------
@@ -269,35 +270,35 @@ def readout(items, unit="mm", distance=None, angle=None):
         item = items[0]
         kind = item.get("kind")
         if kind == "face":
-            out = [("Area", area_text(item["area"], unit, 6))]
+            out = [(tr("Area"), area_text(item["area"], unit, 6))]
             if item.get("loop"):
-                out.append(("Loop Length", length_text(item["loop"], unit, 6)))
+                out.append((tr("Loop Length"), length_text(item["loop"], unit, 6)))
             return out
         if kind == "edge":
-            out = [("Length", length_text(item["length"], unit, 6))]
+            out = [(tr("Length"), length_text(item["length"], unit, 6))]
             if item.get("radius"):
-                out.append(("Radius", length_text(item["radius"], unit, 6)))
+                out.append((tr("Radius"), length_text(item["radius"], unit, 6)))
             return out
         if kind == "vertex":
-            return [("Position", point_text(item["point"], unit, 6))]
+            return [(tr("Position"), point_text(item["point"], unit, 6))]
         if kind == "body":
             return [
-                ("Volume", volume_text(item["volume"], unit, 6)),
-                ("Area", area_text(item["area"], unit, 6)),
+                (tr("Volume"), volume_text(item["volume"], unit, 6)),
+                (tr("Area"), area_text(item["area"], unit, 6)),
             ]
         return []
     if len(items) == 2:
         out = []
         if distance is not None:
-            out.append(("Distance", length_text(distance, unit, 6)))
+            out.append((tr("Distance"), length_text(distance, unit, 6)))
         if angle is not None:
-            out.append(("Angle", "%s deg" % number(angle, 5)))
+            out.append((tr("Angle"), "%s deg" % number(angle, 5)))  # no-tr
         if out:
             return out
     kinds = {item.get("kind") for item in items}
-    out = [("Selected", "%d" % len(items))]
+    out = [(tr("Selected"), "%d" % len(items))]
     if kinds == {"face"}:
-        out.append(("Area", area_text(sum(i["area"] for i in items), unit, 6)))
+        out.append((tr("Area"), area_text(sum(i["area"] for i in items), unit, 6)))
     elif kinds == {"edge"}:
-        out.append(("Length", length_text(sum(i["length"] for i in items), unit, 6)))
+        out.append((tr("Length"), length_text(sum(i["length"] for i in items), unit, 6)))
     return out

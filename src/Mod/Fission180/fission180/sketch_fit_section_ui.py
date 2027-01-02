@@ -3,13 +3,14 @@
 registered by commands.py like every *_ui.py module."""
 
 from . import commands, sketch_mode, sketch_move_ui, warn
+from .i18n import tr
 
 
 class FitSectionCommand(sketch_move_ui.SketchMoveCommand):
-    title = "Fit Curves to Mesh Section"
+    title = tr("Fit Curves to Mesh Section")
     tip = (
-        "Real lines, arcs, circles and splines on the line where a plane cuts a mesh: click the "
-        "section line; OK"
+        tr("Real lines, arcs, circles and splines on the line where a plane cuts a mesh: click the "
+        "section line; OK")
     )
     icon = "mesh_section"
 
@@ -25,8 +26,8 @@ class FitSectionCommand(sketch_move_ui.SketchMoveCommand):
             sketch = sketch_mode.editing_sketch()
             if sketch is not None and not mesh_section_fit.sections_of(sketch):
                 commands.tell(
-                    "Fit Curves to Mesh Section: this sketch holds no mesh section. Make one "
-                    "with MESH > CREATE > Create Mesh Section Sketch and edit that sketch."
+                    tr("Fit Curves to Mesh Section: this sketch holds no mesh section. Make one "
+                    "with MESH > CREATE > Create Mesh Section Sketch and edit that sketch.")
                 )
                 return
         except Exception as exc:

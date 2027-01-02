@@ -4,6 +4,18 @@
 <mime-info xmlns='http://www.freedesktop.org/standards/shared-mime-info'>
   <mime-type type="application/x-extension-fcstd">
     <comment>Fission 180 / FreeCAD document</comment>
+    <comment xml:lang="es">Documento de Fission 180 o FreeCAD</comment>
+    <comment xml:lang="pt_BR">Documento do Fission 180 ou do FreeCAD</comment>
+    <comment xml:lang="fr">Document Fission 180 ou FreeCAD</comment>
+    <comment xml:lang="de">Dokument von Fission 180 oder FreeCAD</comment>
+    <comment xml:lang="it">Documento di Fission 180 o FreeCAD</comment>
+    <comment xml:lang="zh_CN">Fission 180 / FreeCAD 文档</comment>
+    <comment xml:lang="ja">Fission 180 / FreeCAD ドキュメント</comment>
+    <comment xml:lang="ko">Fission 180 / FreeCAD 문서</comment>
+    <comment xml:lang="ru">Документ Fission 180 или FreeCAD</comment>
+    <comment xml:lang="hi">Fission 180 / FreeCAD डॉक्यूमेंट</comment>
+    <comment xml:lang="id">Dokumen Fission 180 atau FreeCAD</comment>
+    <comment xml:lang="ar">مستند Fission 180 أو FreeCAD</comment>
     <glob pattern="*.fcstd"/>
     <generic-icon name="application-x-extension-fcstd"/>
   </mime-type>

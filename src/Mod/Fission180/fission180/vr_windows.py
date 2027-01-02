@@ -36,6 +36,7 @@ from . import vr_math as m
 from . import vr_panels as vp
 from . import vr_panels_core as core
 from .compat import QtCore, QtGui, QtWidgets
+from .i18n import tr
 
 DIALOG_PX_PER_M = 1800.0  # a 450 px dialog is 25 cm wide
 SCAN_EVERY = 0.1  # seconds between looks for new windows
@@ -48,7 +49,7 @@ OFF_SCREEN_SHOWN = False
 # the timeline are seen only in the X panel, so while it is closed they rest (no read of the
 # design for rows nobody sees: efficiency/qt-ui.md E8-03) and read it once when it opens.
 REST_WHILE_X_CLOSED = False
-NOTE_TEXT = "Type the name on the keyboard"
+NOTE_TEXT = tr("Type the name on the keyboard")
 NOTE_SIZE = (0.26, 0.032)
 
 
@@ -319,7 +320,7 @@ def _rest_panels(on):
         try:
             importlib.import_module("." + name, __package__).rest(on)
         except Exception as exc:
-            vp._warn_once("the X panel's %s resting" % name.split("_")[0], exc)
+            vp._warn_once("the X panel's %s resting" % name.split("_")[0], exc)  # no-tr
 
 
 def _empty_note(painter, w, h):
@@ -330,7 +331,7 @@ def _empty_note(painter, w, h):
     font.setPixelSize(int(h * 0.3))
     painter.setFont(font)
     painter.setPen(_look("panel_text", 255, (230, 230, 230)))
-    painter.drawText(QtCore.QRectF(0, 0, w, h), QtCore.Qt.AlignCenter, "Open a design to see\nits browser and timeline")
+    painter.drawText(QtCore.QRectF(0, 0, w, h), QtCore.Qt.AlignCenter, tr("Open a design to see\nits browser and timeline"))
 
 
 # -- pop-ups, dialogs and the command's task panel -----------------------------------------------
@@ -477,7 +478,7 @@ def layer_anchors(ctx):
         try:
             found.extend(p for p in fn() if p is not None and not p.destroyed)
         except Exception as exc:
-            vp._warn_once("the panels of the %s layer" % getattr(layer, "name", "?"), exc)
+            vp._warn_once("the panels of the %s layer" % getattr(layer, "name", "?"), exc)  # no-tr
     return found
 
 
@@ -617,11 +618,11 @@ class Windows:
         try:
             self.x.update(ctx)
         except Exception as exc:
-            vp._warn_once("the X panel", exc)
+            vp._warn_once("the X panel", exc)  # no-tr
         try:
             self.screens.update(ctx, now)
         except Exception as exc:
-            vp._warn_once("the screens", exc)
+            vp._warn_once("the screens", exc)  # no-tr
         try:
             anchors = self.x.panels() + self.screens.panels() + layer_anchors(ctx) + self.popups.panels()
             self.popups.update(ctx, now, anchors=anchors, skip=self.screens.widgets())

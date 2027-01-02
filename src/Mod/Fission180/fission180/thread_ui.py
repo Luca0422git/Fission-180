@@ -25,13 +25,20 @@ from . import thread_core as core
 from . import thread_tables as tables
 from .compat import QtCore, QtWidgets
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes, connect_box
+from .i18n import known_text, tfmt, tjoin, tr
 
-DIRECTION_LABELS = [("Right hand", "right"), ("Left hand", "left")]
+DIRECTION_LABELS = [(tr("Right hand"), "right"), (tr("Left hand"), "left")]
 MIN_LENGTH = 0.1  # mm: the length arrow stops here
 
 PLAIN = (
-    ("multiple solids", "This thread would cut the part into pieces. Make it shorter."),
-    ("could not be built", "This thread cannot be modeled here. Untick Modeled."),
+    (
+        "multiple solids",  # no-tr
+        tr("This thread would cut the part into pieces. Make it shorter."),
+    ),
+    (
+        "could not be built",  # no-tr
+        tr("This thread cannot be modeled here. Untick Modeled."),
+    ),
 )
 
 
@@ -104,10 +111,10 @@ def _base_face(base, body, point, picked=()):
 
 
 CUSTOM_FIELDS = {
-    "pitch": ("Pitch", "mm", "How far one turn climbs"),
-    "groove_depth": ("Groove Depth", "mm", "How deep the thread is cut; 0: as a metric thread of this pitch"),
-    "groove_angle": ("Groove Angle", "deg", "The angle between the two flanks; 0: 60 degrees, as metric threads have"),
-    "groove_root": ("Groove Root", "mm", "How wide the flat bottom of the groove is; 0: as a metric thread"),
+    "pitch": (tr("Pitch"), "mm", tr("How far one turn climbs")),
+    "groove_depth": (tr("Groove Depth"), "mm", tr("How deep the thread is cut; 0: as a metric thread of this pitch")),
+    "groove_angle": (tr("Groove Angle"), "deg", tr("The angle between the two flanks; 0: 60 degrees, as metric threads have")),
+    "groove_root": (tr("Groove Root"), "mm", tr("How wide the flat bottom of the groove is; 0: as a metric thread")),
 }
 
 
@@ -121,7 +128,7 @@ def design_standard(doc):
 
 
 class ThreadPanel(Panel):
-    title = "Thread"
+    title = tr("Thread")
     icon = "thread"
     last = None
     # Fusion starts with the settings of the last thread. The thread type is remembered
@@ -132,7 +139,7 @@ class ThreadPanel(Panel):
     remembered_standard = {}
 
     def __init__(self, doc, feature=None, selection=None):
-        super().__init__(doc, "Thread" if feature is None else "Edit Thread")
+        super().__init__(doc, tr("Thread") if feature is None else tr("Edit Thread"))
         ThreadPanel.last = self
         self.escape = preview.EscapeCancels(self)
         # Ctrl+Z cancels the thread being made, Ctrl+S/N/O finish it first, closing the design
@@ -193,34 +200,34 @@ class ThreadPanel(Panel):
     def _build_form(self):
         form = self.layout
         self.what = QtWidgets.QLabel(
-            "Click the side of a shaft or the wall of a hole. Click it again to drop it."
+            tr("Click the side of a shaft or the wall of a hole. Click it again to drop it.")
         )
         self.what.setWordWrap(True)
         form.addRow(self.what)
-        self.fields = {"faces": common.SelectionField(self, "faces", "Select a cylindrical face")}
-        form.addRow("Faces", self.fields["faces"].widget)
+        self.fields = {"faces": common.SelectionField(self, "faces", tr("Select a cylindrical face"))}
+        form.addRow(tr("Faces"), self.fields["faces"].widget)
         self.info = QtWidgets.QLabel("")
         form.addRow(self.info)
-        self.modeled = QtWidgets.QCheckBox("Modeled")
-        self.modeled.setToolTip("Cut the real thread; off: the thread is recorded and drawn only")
+        self.modeled = QtWidgets.QCheckBox(tr("Modeled"))
+        self.modeled.setToolTip(tr("Cut the real thread; off: the thread is recorded and drawn only"))
         form.addRow("", self.modeled)
-        self.full_length = QtWidgets.QCheckBox("Full Length")
+        self.full_length = QtWidgets.QCheckBox(tr("Full Length"))
         form.addRow("", self.full_length)
         self.length = DistanceField(self.options["length"], on_change=self._length_typed)
-        self.length_label = QtWidgets.QLabel("Thread Length")
+        self.length_label = QtWidgets.QLabel(tr("Thread Length"))
         form.addRow(self.length_label, self.length.widget)
         self.offset = DistanceField(self.options["offset"], on_change=self._typed)
-        self.offset_label = QtWidgets.QLabel("Offset")
+        self.offset_label = QtWidgets.QLabel(tr("Offset"))
         form.addRow(self.offset_label, self.offset.widget)
         kinds = tables.THREAD_STANDARDS + (tables.CUSTOM_STANDARD,)
         self.standard = common.combo([(label, key) for key, label in kinds])
-        form.addRow("Thread Type", self.standard)
+        form.addRow(tr("Thread Type"), self.standard)
         self.size = QtWidgets.QComboBox()
-        form.addRow("Size", self.size)
+        form.addRow(tr("Size", about="of a standard part or a thread: M3, M4"), self.size)
         self.designation = QtWidgets.QComboBox()
-        form.addRow("Designation", self.designation)
+        form.addRow(tr("Designation"), self.designation)
         self.thread_class = QtWidgets.QComboBox()
-        form.addRow("Class", self.thread_class)
+        form.addRow(tr("Class", about="tolerance class, like H7"), self.thread_class)
         # a thread of no standard: its pitch, and a groove that is not the metric one (0: the metric one)
         self.custom, self.custom_labels = {}, {}
         for key, (label, unit, tip) in CUSTOM_FIELDS.items():
@@ -229,7 +236,7 @@ class ThreadPanel(Panel):
             self.custom_labels[key] = QtWidgets.QLabel(label)
             form.addRow(self.custom_labels[key], field.widget)
         self.direction = common.combo(DIRECTION_LABELS, self.options["direction"])
-        form.addRow("Direction", self.direction)
+        form.addRow(tr("Direction"), self.direction)
         self.formulas = QtWidgets.QLabel("")  # values that follow a parameter
         self.formulas.setWordWrap(True)
         self.formulas.setStyleSheet("color: #b8c7d9;")
@@ -386,7 +393,7 @@ class ThreadPanel(Panel):
                 self._use_body(owner)
         if self.base is None:
             if not common.has_solid(self.doc):
-                self.message.setText(commands.solid_words("⚠ Make a solid first: Create Sketch, then Extrude."))
+                self.message.setText(commands.solid_words(tr("⚠ Make a solid first: Create Sketch, then Extrude.")))
             # else: the active body is empty, a face of another body can still be clicked
             self._refresh()
             return
@@ -444,7 +451,7 @@ class ThreadPanel(Panel):
         face = common.global_shape(obj, short)
         on_preview = obj is self.target and obj is not self.source and bool(self.faces)
         if face is None or not (thread.is_cylinder(face) or on_preview):
-            self.message.setText("Pick a cylindrical face: the side of a shaft or a hole's wall.")
+            self.message.setText(tr("Pick a cylindrical face: the side of a shaft or a hole's wall."))
             return
         owner = thread.owner_body(obj)
         if owner is None:
@@ -452,8 +459,9 @@ class ThreadPanel(Panel):
         if owner is not self.body:
             if self.editing:
                 self.message.setText(
-                    "Pick a face of %s, the body this thread is on."
-                    % (self.body.Label if self.body is not None else "its body")
+                    tr("Pick a face of {body}, the body this thread is on.", body=self.body.Label)
+                    if self.body is not None
+                    else tr("Pick a face of its body, the body this thread is on.")
                 )
                 return
             if self.target is not None:
@@ -482,7 +490,7 @@ class ThreadPanel(Panel):
             short if obj is self.source else _base_face(self.source, self.body, point, self.faces)
         )
         if name is None:
-            self.message.setText("That face is made by this thread. Pick a face of the part.")
+            self.message.setText(tr("That face is made by this thread. Pick a face of the part."))
             return
         if name in self.faces:
             self.faces = [f for f in self.faces if f != name]
@@ -501,7 +509,7 @@ class ThreadPanel(Panel):
         try:
             c = thread.cylinder_of(self.source.Shape, name)
         except thread.ThreadError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return
         local = hole.to_local(self.body, point)
         z = (local - c.base).dot(c.axis)
@@ -528,7 +536,7 @@ class ThreadPanel(Panel):
                 self._drop_target()
             self._refresh()
             if self.editing:
-                self.error = "Pick at least one cylindrical face."
+                self.error = tr("Pick at least one cylindrical face.")
                 self.message.setText("⚠ " + self.error)
             return
         self.message.setText("")
@@ -538,7 +546,7 @@ class ThreadPanel(Panel):
             thread.check_faces(cylinders)
         except thread.ThreadError as exc:
             self.faces = self.faces[:-1]
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             self._refresh()
             return
         self._refresh()
@@ -557,7 +565,7 @@ class ThreadPanel(Panel):
 
     def _refresh(self):
         count = len(self.faces)
-        self.fields["faces"].set_text("%d selected" % count if count else "")
+        self.fields["faces"].set_text(tr("{count} selected", count=count) if count else "")
         c = self._first_cylinder()
         if c is None:
             self.info.setText("")
@@ -566,17 +574,15 @@ class ThreadPanel(Panel):
 
             # in the design's units, like every value Fusion shows (it read "25.4 mm" in
             # the book's inch designs)
+            diameter = design_units.length_text(c.diameter, self.doc)
+            length = design_units.length_text(c.length, self.doc)
             self.info.setText(
-                "%s thread, %s %s, %s long"
-                % (
-                    "Inside" if c.internal else "Outside",
-                    "⌀",
-                    design_units.length_text(c.diameter, self.doc),
-                    design_units.length_text(c.length, self.doc),
-                )
+                tr("Inside thread, ⌀ {diameter}, {length} long", diameter=diameter, length=length)
+                if c.internal
+                else tr("Outside thread, ⌀ {diameter}, {length} long", diameter=diameter, length=length)
             )
         if self.base is None and self.target is None and not common.has_solid(self.doc):
-            self.what.setText("Make a solid first (Create Sketch, then Extrude).")
+            self.what.setText(tr("Make a solid first (Create Sketch, then Extrude)."))
         self._update_visibility()
 
     # -- changes ----------------------------------------------------------------------------
@@ -684,15 +690,15 @@ class ThreadPanel(Panel):
             warn("thread value: %s" % exc)
 
     def show_formulas(self):
-        names = {"length": "Thread Length", "offset": "Offset"}
+        names = {"length": tr("Thread Length"), "offset": tr("Offset")}
         names.update({key: row[0] for key, row in CUSTOM_FIELDS.items()})
         rows = [
-            "%s = %s" % (names.get(key, key), text)
+            tfmt("{field} = {formula}", field=names.get(key, key), formula=text)
             for key, text in sorted((self.options.get("expressions") or {}).items())
             if text
         ]
         try:
-            self.formulas.setText("\n".join(rows))
+            self.formulas.setText(tjoin("\n", rows))
             self.formulas.setVisible(bool(rows))
         except RuntimeError:
             pass
@@ -716,7 +722,7 @@ class ThreadPanel(Panel):
         except Exception as exc:
             if not self._closed:
                 try:
-                    self.message.setText("⚠ %s" % exc)
+                    self.message.setText("⚠ " + str(exc))
                 except RuntimeError:
                     pass  # the dialog's widgets are gone
 
@@ -742,7 +748,7 @@ class ThreadPanel(Panel):
         except thread.ThreadError as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "This thread cannot be built: %s" % exc
+            self.error = tr("This thread cannot be built: {error}", error=str(exc))
 
     def feature(self):
         return self.target
@@ -755,7 +761,7 @@ class ThreadPanel(Panel):
         return plain(preview.failure(self.target))
 
     def show_status(self):
-        text = self.problem() or getattr(self.target, "Fission180Warning", "")
+        text = self.problem() or known_text(getattr(self.target, "Fission180Warning", ""))
         self.message.setText("⚠ " + text if text else "")
 
     # -- the length arrow -------------------------------------------------------------------
@@ -863,10 +869,10 @@ class ThreadPanel(Panel):
         if self._closed:
             return True
         if self._busy():
-            self.message.setText("⚠ Still working out the preview; press OK again in a moment.")
+            self.message.setText(tr("⚠ Still working out the preview; press OK again in a moment."))
             return False
         if self.target is None:
-            self.message.setText("⚠ Click a cylindrical face to thread first.")
+            self.message.setText(tr("⚠ Click a cylindrical face to thread first."))
             return False
         if self.formula_error:  # Enter right after a typo: Fusion keeps the dialog open
             self.message.setText("⚠ " + self.formula_error)
@@ -925,9 +931,9 @@ class ThreadPanel(Panel):
 class ThreadCommand:
     def GetResources(self):
         return {
-            "MenuText": "Thread",
-            "ToolTip": "Thread a shaft or a hole: pick its cylindrical face; ISO metric or "
-            "Unified sizes, cosmetic or modeled",
+            "MenuText": tr("Thread"),
+            "ToolTip": tr("Thread a shaft or a hole: pick its cylindrical face; ISO metric or "
+            "Unified sizes, cosmetic or modeled"),
             "Pixmap": ui_icon_path("thread"),
         }
 

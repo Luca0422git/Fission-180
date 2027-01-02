@@ -25,6 +25,7 @@ import Part
 
 from . import sheetmetal_core as core
 from . import merge_faces
+from .i18n import tr
 
 V = App.Vector
 TOL = 1e-6
@@ -68,7 +69,7 @@ def _len(a):
 def _unit(a):
     n = _len(a)
     if n < TOL:
-        raise FormError("a curve of the profile has no length")
+        raise FormError(tr("a curve of the profile has no length"))
     return (a[0] / n, a[1] / n)
 
 
@@ -130,7 +131,7 @@ def offset_seg(seg, s):
     r = seg["r"] - s if seg["sweep"] > 0 else seg["r"] + s
     if r < -LINEAR_TOL:
         raise FormError(
-            "an arc of radius %.3f mm is tighter than the sheet: draw it larger" % seg["r"]
+            tr("an arc of radius {radius} mm is tighter than the sheet: draw it larger", radius="%.3f" % seg["r"])
         )
     return arc(seg["c"], max(r, 0.0), seg["a0"], seg["sweep"])
 
@@ -168,14 +169,14 @@ def section_face(segs, s0, s1, plane):
         wire = Part.Wire(Part.__sortEdges__(edges))
         face = Part.Face(wire)
     except Exception as exc:
-        raise FormError("the sheet's cross-section could not be made (%s)" % exc)
+        raise FormError(tr("the sheet's cross-section could not be made ({error})", error=str(exc)))
     if not wire.isClosed() or face.Area < TOL:
-        raise FormError("the sheet's cross-section does not close")
+        raise FormError(tr("the sheet's cross-section does not close"))
     if not face.isValid():
         # (the band's outline crosses itself: the solid made of it is broken, yet has a volume)
         raise FormError(
-            "The sheet would run into itself: draw a profile that does not cross itself, with "
-            "room for the sheet's thickness between its walls."
+            tr("The sheet would run into itself: draw a profile that does not cross itself, with "
+            "room for the sheet's thickness between its walls.")
         )
     return face
 
@@ -186,9 +187,9 @@ def base_flange(faces, normal, thickness, orientation="side1"):
     `thickness` along `normal` (the sketch's normal): Side 1 on the normal's side, Side 2 on
     the other, Centered half each. Touching plates fuse into one solid."""
     if not faces:
-        raise FormError("Pick a closed profile of a sketch for the plate.")
+        raise FormError(tr("Pick a closed profile of a sketch for the plate."))
     if thickness <= 0:
-        raise FormError("The rule's thickness must be more than 0.")
+        raise FormError(tr("The rule's thickness must be more than 0."))
     n = V(normal).normalize()
     s0, s1 = core.thickness_offsets(orientation, thickness)
     plates = []
@@ -198,7 +199,7 @@ def base_flange(faces, normal, thickness, orientation="side1"):
             moved.translate(n * s0)
             plates.append(moved.extrude(n * (s1 - s0)))
         except Exception as exc:
-            raise FormError("a profile could not be thickened (%s)" % exc)
+            raise FormError(tr("a profile could not be thickened ({error})", error=str(exc)))
     result = plates[0]
     if len(plates) > 1:
         result = plates[0].fuse(plates[1:])
@@ -213,7 +214,7 @@ def _edge_seg(edge, plane):
         return line(plane.q(edge.valueAt(u0)), plane.q(edge.valueAt(u1)))
     if isinstance(curve, Part.Circle):
         if abs(abs(curve.Axis.dot(plane.n)) - 1.0) > 1e-6:
-            raise FormError("an arc of the profile is not in the sketch's plane")
+            raise FormError(tr("an arc of the profile is not in the sketch's plane"))
         c = plane.q(curve.Center)
         start = plane.q(edge.valueAt(u0))
         a0 = math.atan2(start[1] - c[1], start[0] - c[0])
@@ -224,8 +225,7 @@ def _edge_seg(edge, plane):
             return arc(c, curve.Radius, a0, -sign * (u1 - u0))
         return arc(c, curve.Radius, a0, sign * (u1 - u0))
     raise FormError(
-        "a contour flange takes lines and arcs: a %s cannot be bent to the rule's radius"
-        % type(curve).__name__
+        tr("a contour flange takes lines and arcs: a {curve} cannot be bent to the rule's radius", curve=type(curve).__name__)
     )
 
 
@@ -238,16 +238,16 @@ def chain_segments(edges, plane):
     FormError for a closed loop, a branch or pieces that do not join."""
     segs = [_edge_seg(e, plane) for e in edges]
     if not segs:
-        raise FormError("Pick an open sketch line (or a chain of lines and arcs).")
+        raise FormError(tr("Pick an open sketch line (or a chain of lines and arcs)."))
     ends = []
     for s in segs:
         ends += [seg_start(s), seg_end(s)]
     free = [p for p in ends if sum(1 for q in ends if _close(p, q)) == 1]
     if not free:
-        raise FormError("The profile is closed: a closed profile makes a base flange (a plate).")
+        raise FormError(tr("The profile is closed: a closed profile makes a base flange (a plate)."))
     if len(free) > 2:
         raise FormError(
-            "Pick one connected chain of lines and arcs (this one has a branch or gap)."
+            tr("Pick one connected chain of lines and arcs (this one has a branch or gap).")
         )
     start = free[0]
     ordered, left = [], list(segs)
@@ -261,7 +261,7 @@ def chain_segments(edges, plane):
                 ordered.append(reversed_seg(s))
                 break
         else:
-            raise FormError("Pick one connected chain of lines and arcs.")
+            raise FormError(tr("Pick one connected chain of lines and arcs."))
         left.pop(i)
         point = seg_end(ordered[-1])
     return ordered
@@ -285,11 +285,11 @@ def bend_corners(segs, s0, s1, radius):
             continue  # tangent: already smooth
         if a["kind"] != "line" or b["kind"] != "line":
             raise FormError(
-                "A corner next to an arc must be tangent: draw the arc tangent or use lines."
+                tr("A corner next to an arc must be tangent: draw the arc tangent or use lines.")
             )
         if theta > math.pi - 1e-6:
             raise FormError(
-                "A line folds straight back on itself: use a Hem for a 180 degree fold."
+                tr("A line folds straight back on itself: use a Hem for a 180 degree fold.")
             )
         left = turn > 0
         rp = core.path_radius(left, s0, s1, radius)
@@ -309,8 +309,8 @@ def bend_corners(segs, s0, s1, radius):
             t_start, t_end = trims[i]
             if t_start + t_end > length + LINEAR_TOL:
                 raise FormError(
-                    "A line of %.2f mm is too short for its bends (they need %.2f mm): "
-                    "draw it longer or use a smaller bend radius." % (length, t_start + t_end)
+                    tr("A line of {length} mm is too short for its bends (they need {needed} mm): "
+                    "draw it longer or use a smaller bend radius.", length="%.2f" % length, needed="%.2f" % (t_start + t_end))
                 )
             s = line(_add(s["a"], d, t_start), _add(s["b"], d, -t_end))
         if s["kind"] == "line" and _len(_sub(s["b"], s["a"])) < LINEAR_TOL:
@@ -325,7 +325,7 @@ def bend_corners(segs, s0, s1, radius):
 def contour_section(edges, plane, thickness, radius, orientation="side1"):
     """The cross-section face of a contour flange (in the sketch's plane) and its chain."""
     if thickness <= 0:
-        raise FormError("The rule's thickness must be more than 0.")
+        raise FormError(tr("The rule's thickness must be more than 0."))
     s0, s1 = core.thickness_offsets(orientation, thickness)
     segs = bend_corners(chain_segments(edges, plane), s0, s1, radius)
     return section_face(segs, s0, s1, plane), segs
@@ -348,7 +348,7 @@ def contour_flange(
     (direction one_side, flipped to the other side by `flip`; symmetric: distance in total
     centred; two_sides: distance one way, distance2 the other)."""
     if distance <= 0 or (direction == "two_sides" and distance2 < 0):
-        raise FormError("The distance must be more than 0.")
+        raise FormError(tr("The distance must be more than 0."))
     face, _segs = contour_section(edges, plane, thickness, radius, orientation)
     n = plane.n * (-1.0 if flip else 1.0)
     if direction == "symmetric":
@@ -418,15 +418,15 @@ def contour_on_edge(
     cut_back = _len(_sub(p0, lead_end))
     bent = bent[1:]
     if not bent:
-        raise FormError("The contour runs back along the sheet: draw it out from the edge.")
+        raise FormError(tr("The contour runs back along the sheet: draw it out from the edge."))
     face = section_face(bent, s0, s1, plane)
     wtype, wsize, d1, d2 = width or ("full", 0.0, 0.0, 0.0)
     try:
         t0, t1 = core.width_range(wtype, frame.length, wsize, d1, d2)
     except ValueError as exc:
-        raise FormError("Width: %s." % exc)
+        raise FormError(tr("Width: {error}.", error=str(exc)))
     if t0 < -TOL or t1 > frame.length + TOL:
-        raise FormError("Width: the flange runs past the ends of the edge; make it narrower.")
+        raise FormError(tr("Width: the flange runs past the ends of the edge; make it narrower."))
     t_start = (start - frame.origin).dot(frame.axis)  # 0 or the edge's length
     face.translate(frame.axis * (t0 - t_start))
     solid = _clean(face.extrude(frame.axis * (t1 - t0)))
@@ -451,12 +451,12 @@ def contour_on_edge(
         base = shape.cut(cuts)
     if solid.common(base).Volume > 1e-3:
         raise FormError(
-            "The contour flange would run into the part: draw it away from the sheet, or flip "
-            "the line's direction."
+            tr("The contour flange would run into the part: draw it away from the sheet, or flip "
+            "the line's direction.")
         )
     result = _clean(base.fuse(solid))
     if len(result.Solids) != len(shape.Solids):
-        raise FormError("The contour flange does not join the sheet at its edge.")
+        raise FormError(tr("The contour flange does not join the sheet at its edge."))
     return result
 
 
@@ -549,17 +549,17 @@ def edge_frame(shape, edge_name, thickness, flip=False):
     try:
         edge = shape.getElement(edge_name)
     except Exception:
-        raise FormError("%s is gone: pick the edge again." % edge_name)
+        raise FormError(tr("{edge} is gone: pick the edge again.", edge=edge_name))
     if not isinstance(edge.Curve, (Part.Line, Part.LineSegment)):
         raise FormError(
-            "%s is curved: a flange is bent along a straight edge "
-            "(use a contour flange with arcs for a rounded shape)." % edge_name
+            tr("{edge} is curved: a flange is bent along a straight edge "
+            "(use a contour flange with arcs for a rounded shape).", edge=edge_name)
         )
     faces = shape.ancestorsOfType(edge, Part.Face)
     if len(faces) != 2 or not all(_planar(f) for f in faces):
         raise FormError(
-            "%s is not a sheet edge: pick an edge where the flat top or bottom face meets a "
-            "side face." % edge_name
+            tr("{edge} is not a sheet edge: pick an edge where the flat top or bottom face meets a "
+            "side face.", edge=edge_name)
         )
     p0, p1 = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
     mid = (p0 + p1) * 0.5
@@ -579,15 +579,15 @@ def edge_frame(shape, edge_name, thickness, flip=False):
                 candidates.append((face.Area, i, n))
     if not candidates:
         raise FormError(
-            "%s is not on the sheet's %.3g mm thickness: pick a long edge of the top or bottom "
-            "face, not an edge across the thickness." % (edge_name, thickness)
+            tr("{edge} is not on the sheet's {thickness} mm thickness: pick a long edge of the top or bottom "
+            "face, not an edge across the thickness.", edge=edge_name, thickness="%.3g" % thickness)
         )
     candidates.sort(key=lambda c: -c[0])
     _area, index, n_face = candidates[0]
     side = faces[1 - index]
     out = _normal_at(side, mid)
     if abs(out.dot(n_face)) > 1e-6:
-        raise FormError("%s: the side face must be square to the sheet." % edge_name)
+        raise FormError(tr("{edge}: the side face must be square to the sheet.", edge=edge_name))
     up = n_face * (-1.0 if flip else 1.0)
     origin = p0 - up * thickness if not flip else V(p0)
     frame = EdgeFrame(origin, p1 - p0, out, up, (p1 - p0).Length, thickness, edge_name)
@@ -612,19 +612,19 @@ def bend_wall(frame, t0, t1, thickness, radius, angle, length, position="inside"
     covers the edge from t0 to t1 (mm along frame.axis). The caller cuts `trim` from the
     plate and fuses `solid` to it."""
     if not 0.0 < angle <= 180.0 + 1e-9:
-        raise FormError("The angle must be more than 0 and at most 180 degrees.")
+        raise FormError(tr("The angle must be more than 0 and at most 180 degrees."))
     if radius < 0:
-        raise FormError("The bend radius cannot be negative.")
+        raise FormError(tr("The bend radius cannot be negative."))
     if length <= TOL:
-        raise FormError("The flange's wall must be longer than 0.")
+        raise FormError(tr("The flange's wall must be longer than 0."))
     if t1 - t0 <= TOL:
-        raise FormError("The flange width must be more than 0.")
+        raise FormError(tr("The flange width must be more than 0."))
     T, R = thickness, radius
     a = math.radians(angle)
     try:
         xc = core.bend_start_x(position, angle, R, T)
     except ValueError as exc:
-        raise FormError("Bend Position: %s." % exc)
+        raise FormError(tr("Bend Position: {error}.", error=str(exc)))
     center = (xc, T + R)
     outer = arc(center, R + T, -math.pi / 2.0, a)
     end = seg_end(outer)
@@ -757,27 +757,27 @@ def _wall_length(frame, opts, rule, angle):
     if opts["extent"] == "to_object":
         target = opts.get("target")
         if not target:
-            raise FormError("To Object: pick the face or plane the flange runs to.")
+            raise FormError(tr("To Object: pick the face or plane the flange runs to."))
         point, normal = V(target[0]), V(target[1]).normalize()
         try:
             xc = core.bend_start_x(opts["position"], angle, R, T)
         except ValueError as exc:
-            raise FormError("Bend Position: %s." % exc)
+            raise FormError(tr("Bend Position: {error}.", error=str(exc)))
         a = math.radians(angle)
         start2d = (xc + (R + T / 2.0) * math.sin(a), T + R - (R + T / 2.0) * math.cos(a))
         start = frame.point(start2d[0], start2d[1], frame.length / 2.0)
         direction = frame.out * math.cos(a) + frame.up * math.sin(a)
         along = direction.dot(normal)
         if abs(along) < 1e-6:
-            raise FormError("The flange runs parallel to that face and never reaches it.")
+            raise FormError(tr("The flange runs parallel to that face and never reaches it."))
         length = (point - start).dot(normal) / along + opts.get("target_offset", 0.0)
         if length <= TOL:
-            raise FormError("That face is behind the bend: pick a face the flange runs towards.")
+            raise FormError(tr("That face is behind the bend: pick a face the flange runs towards."))
         return length
     try:
         return core.wall_length(opts["height"], opts["datum"], angle, R, T)
     except ValueError as exc:
-        raise FormError("Height: %s." % exc)
+        raise FormError(tr("Height: {error}.", error=str(exc)))
 
 
 def _crossing(frame, plane):
@@ -786,7 +786,7 @@ def _crossing(frame, plane):
     point, normal = V(plane[0]), V(plane[1]).normalize()
     along = frame.axis.dot(normal)
     if abs(along) < 1e-6:
-        raise ValueError("a reference runs along the edge and never crosses it")
+        raise ValueError(tr("a reference runs along the edge and never crosses it"))
     return (point - frame.point(0.0, getattr(frame, "edge_z", 0.0))).dot(normal) / along
 
 
@@ -846,16 +846,16 @@ def edge_flange(shape, edge_names, rule, options=None):
     (sheetmetal_core.evaluated: lengths in mm). Returns the new solid."""
     opts = flange_options(options)
     if not edge_names:
-        raise FormError("Pick one or more edges of a sheet metal body.")
+        raise FormError(tr("Pick one or more edges of a sheet metal body."))
     if opts["extent"] == "to_object" and len(edge_names) > 1:
-        raise FormError("To Object works with one edge: pick a single edge.")
+        raise FormError(tr("To Object works with one edge: pick a single edge."))
     if shape is None or shape.isNull() or not shape.Solids:
-        raise FormError("The edges must be on a sheet metal body with a solid.")
+        raise FormError(tr("The edges must be on a sheet metal body with a solid."))
     eff = effective_rule(rule, opts)
     T = rule["thickness"]
     angle = float(opts["angle"])
     if not 0.0 < angle <= 180.0 + 1e-9:
-        raise FormError("The angle must be more than 0 and at most 180 degrees.")
+        raise FormError(tr("The angle must be more than 0 and at most 180 degrees."))
     frames = [edge_frame(shape, name, T, bool(opts["flip"])) for name in edge_names]
     length = _wall_length(frames[0], opts, eff, angle)
     pieces, cuts, ranges = [], [], []
@@ -874,7 +874,7 @@ def edge_flange(shape, edge_names, rule, options=None):
                     opts["distance2"],
                 )
         except ValueError as exc:
-            raise FormError("Width: %s." % exc)
+            raise FormError(tr("Width: {error}.", error=str(exc)))
         ranges.append((t0, t1))
     corners = _mitre_corners(frames, ranges)
     # a mitred corner closes up to the gap: where the flanges stand out past the plate's
@@ -883,7 +883,7 @@ def edge_flange(shape, edge_names, rule, options=None):
     try:
         reach = _reach(T, eff["bend_radius"], angle, length, opts["position"])
     except ValueError as exc:
-        raise FormError("Bend Position: %s." % exc)
+        raise FormError(tr("Bend Position: {error}.", error=str(exc)))
     extend = [[0.0, 0.0] for _frame in frames]
     if reach > TOL:
         for i, j, _point, ta, tb, _m in corners:
@@ -929,20 +929,20 @@ def edge_flange(shape, edge_names, rule, options=None):
     for i, solid in enumerate(solids):
         if solid.common(base).Volume > 1e-3:
             raise FormError(
-                "The flange on %s would run into the part: change the side (Flip), the "
-                "height or the bend position." % frames[i].name
+                tr("The flange on {edge} would run into the part: change the side (Flip), the "
+                "height or the bend position.", edge=frames[i].name)
             )
         for j in range(i + 1, len(solids)):
             # (20 flanges at once: 190 pairs, 1 s of booleans, most of them nowhere near)
             if boxes[i].intersect(boxes[j]) and solid.common(solids[j]).Volume > 1e-3:
                 raise FormError(
-                    "The flanges on %s and %s overlap: pick edges that meet at a corner of the "
-                    "same face, or make them one at a time." % (frames[i].name, frames[j].name)
+                    tr("The flanges on {edge} and {other} overlap: pick edges that meet at a corner of the "
+                    "same face, or make them one at a time.", edge=frames[i].name, other=frames[j].name)
                 )
     result = base.fuse(solids)
     result = _clean(result)
     if len(result.Solids) != len(shape.Solids):
-        raise FormError("The flange does not join the part (it would make a separate piece).")
+        raise FormError(tr("The flange does not join the part (it would make a separate piece)."))
     return result
 
 
@@ -966,7 +966,7 @@ def mitred_corners(shape, edge_names, rule, options=None):
     try:
         xc = core.bend_start_x(opts["position"], angle, eff["bend_radius"], T)
     except ValueError as exc:
-        raise FormError("Bend Position: %s." % exc)
+        raise FormError(tr("Bend Position: {error}.", error=str(exc)))
     found = []
     for i in range(len(frames)):
         for j in range(i + 1, len(frames)):

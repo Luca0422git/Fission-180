@@ -26,6 +26,7 @@ Never raises for bad input from the network: junk gives None / "" or an UpdateEr
 import json
 
 from . import update_core, version_core
+from .i18n import tr
 
 UpdateError = update_core.UpdateError
 MANIFEST_NAME = update_core.MANIFEST_NAME
@@ -99,9 +100,9 @@ def check(installed_version, channel, get=None):
     except UpdateError:
         raise
     except Exception:
-        raise UpdateError("data", "GitHub's answer could not be read.")
+        raise UpdateError("data", tr("GitHub's answer could not be read."))
     if not isinstance(data, list):
-        raise UpdateError("data", "GitHub's answer was not a list of releases.")
+        raise UpdateError("data", tr("GitHub's answer was not a list of releases."))
     release = choose(update_core.parse_releases(data, version_core.MAIN), installed_version, channel)
     if release is None:
         return {"status": "current", "offer": None}
@@ -141,36 +142,36 @@ def should_offer(version, skipped, manual):
 
 
 # -- the words ------------------------------------------------------------------------------------
-TITLE = "Fission 180 update"
-UPDATE_NOW = "Update now"
-LATER = "Later"
+TITLE = tr("Fission 180 update")
+UPDATE_NOW = tr("Update now")
+LATER = tr("Later")
 
 
 def offer_text(version, installed, summary=""):
-    text = "Fission 180 %s is out." % version
+    text = tr("Fission 180 {version} is out.", version=version)
     if summary:
         text += "\n%s" % summary
-    return text + "\n\nYou have %s." % installed
+    return text + "\n\n" + tr("You have {installed}.", installed=installed)
 
 
 def downloading_text(version):
     return (
-        "The browser is downloading Fission 180 %s: open the download to install it over this app. "
-        "Your designs and settings stay." % version
+        tr("The browser is downloading Fission 180 {version}: open the download to install it over this app. "
+        "Your designs and settings stay.", version=version)
     )
 
 
 def up_to_date_text(installed):
-    return "Fission 180 %s is up to date." % installed
+    return tr("Fission 180 {installed} is up to date.", installed=installed)
 
 
 def problem_text(code):
     """One line for a check that could not ask GitHub (rate, offline, anything else)."""
     if code == "rate":
-        return "GitHub is limiting requests right now, so Fission 180 could not look for updates. Try again in an hour."
+        return tr("GitHub is limiting requests right now, so Fission 180 could not look for updates. Try again in an hour.")
     if code == "offline":
-        return "Could not reach GitHub, so Fission 180 could not look for updates. Check the internet connection."
-    return "Could not read GitHub's answer, so Fission 180 could not look for updates. Try again later."
+        return tr("Could not reach GitHub, so Fission 180 could not look for updates. Check the internet connection.")
+    return tr("Could not read GitHub's answer, so Fission 180 could not look for updates. Try again later.")
 
 
-BUSY_TEXT = "Fission 180 is already checking. Wait a moment."
+BUSY_TEXT = tr("Fission 180 is already checking. Wait a moment.")

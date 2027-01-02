@@ -26,6 +26,8 @@ import os
 import time
 
 from . import os_files, versions
+from .find_words import fits
+from .i18n import tjoin, tr, trn
 
 VERSION = 1
 CAP = 50  # designs remembered (pinned ones always stay)
@@ -250,8 +252,7 @@ def ordered(state):
 
 def matches(entry, text):
     """The search box: every word in the name or the path inside its place."""
-    hay = ("%s %s" % (entry.get("name", ""), entry.get("rel", ""))).lower()
-    return all(word in hay for word in str(text or "").lower().split())
+    return fits(str(text or ""), entry.get("name", ""), entry.get("rel", ""))
 
 
 def walk(root, list_folder, max_depth=6, limit=1000):
@@ -392,28 +393,28 @@ def age_text(then, now=None):
     now = time.time() if now is None else now
     seconds = max(0.0, now - then)
     if seconds < 60:
-        return "just now"
+        return tr("just now")
     if seconds < 3600:
-        return "%d min ago" % (seconds // 60)
+        return tr("{minutes} min ago", minutes="%d" % (seconds // 60))
     if seconds < 86400:
-        return "%d h ago" % (seconds // 3600)
+        return tr("{hours} h ago", hours="%d" % (seconds // 3600))
     days = int(seconds // 86400)
     if days == 1:
-        return "yesterday"
+        return tr("yesterday")
     if days < 7:
-        return "%d days ago" % days
+        return trn("{n} day ago", "{n} days ago", days)
     return time.strftime("%Y-%m-%d", time.localtime(then))
 
 
 def subtitle(place_name, status, mtime, version_count=0, now=None):
     """The tile's second line: where it is and when it was last saved."""
     if status == MISSING:
-        return "Not found"
+        return tr("Not found")
     if status == ONLINE:
-        return "%s, online only" % place_name if place_name else "Online only"
+        return tr("{place}, online only", place=place_name) if place_name else tr("Online only")
     words = [place_name] if place_name else []
     if mtime:
-        words.append("edited " + age_text(mtime, now))
+        words.append(tr("edited {when}", when=age_text(mtime, now)))
     if version_count:
         words.append("v%d" % version_count)
-    return ", ".join(words)
+    return tjoin(", ", words)

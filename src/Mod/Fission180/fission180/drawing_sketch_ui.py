@@ -16,41 +16,42 @@ import FreeCADGui as Gui
 from . import drawing, drawing_annot, drawing_ui, warn
 from . import drawing_annot_core as ac
 from . import drawing_sketch_core as core
-from . import sketch_draw, sketch_draw_core
+from . import sketch_draw, sketch_draw_core, typed_number
 from .compat import QtCore, QtWidgets
 from .drawing_ui import view_at
+from .i18n import tr
 
 TOOLS = (
-    ("line", "Line", "Click the points of a line one after the other; Enter or Esc ends it"),
-    ("rect", "Rectangle", "Click two opposite corners"),
-    ("circle", "Circle", "Click the centre, then a point of the circle"),
-    ("text", "Text", "Type the text below, then click where it starts"),
-    ("move", "Move", "Click a shape, then where that point of it goes"),
-    ("delete", "Delete", "Click a shape to take it away"),
+    ("line", tr("Line"), tr("Click the points of a line one after the other; Enter or Esc ends it")),
+    ("rect", tr("Rectangle"), tr("Click two opposite corners")),
+    ("circle", tr("Circle"), tr("Click the centre, then a point of the circle")),
+    ("text", tr("Text"), tr("Type the text below, then click where it starts")),
+    ("move", tr("Move"), tr("Click a shape, then where that point of it goes")),
+    ("delete", tr("Delete"), tr("Click a shape to take it away")),
 )
 HINTS = {
     "line": (
-        "Click where the line starts.",
-        "Click its next point or type its length. Enter or Esc ends the line.",
+        tr("Click where the line starts."),
+        tr("Click its next point or type its length. Enter or Esc ends the line."),
     ),
     "rect": (
-        "Click one corner of the rectangle.",
-        "Click the opposite corner, or type the width, Tab, the height.",
+        tr("Click one corner of the rectangle."),
+        tr("Click the opposite corner, or type the width, Tab, the height."),
     ),
     "circle": (
-        "Click the centre of the circle.",
-        "Click a point of the circle or type its diameter.",
+        tr("Click the centre of the circle."),
+        tr("Click a point of the circle or type its diameter."),
     ),
-    "text": ("Type the text, then click where it starts.",) * 2,
-    "move": ("Click the shape to move.", "Click where it goes."),
-    "delete": ("Click the shape to take away.",) * 2,
+    "text": (tr("Type the text, then click where it starts."),) * 2,
+    "move": (tr("Click the shape to move."), tr("Click where it goes.")),
+    "delete": (tr("Click the shape to take away."),) * 2,
 }
 
 
 class _Sheet:
     """What sketch_draw's value boxes ask of the sketch they lie on, answered for a sheet."""
 
-    title = "Sketch"
+    title = tr("Sketch")
 
     def __init__(self, panel):
         self.panel = panel
@@ -72,12 +73,12 @@ class _Sheet:
 
 
 class SketchPanel(drawing_ui.DrawingPanel):
-    title = "Sketch"
+    title = tr("Sketch")
     icon = "sketch_create"
     last = None
 
     def __init__(self, page, obj=None):
-        super().__init__(page, "Create Sketch" if obj is None else "Edit Sketch")
+        super().__init__(page, tr("Create Sketch") if obj is None else tr("Edit Sketch"))
         SketchPanel.last = self
         self.obj = obj
         data = drawing_annot.annotation_data(obj) if obj is not None else {}
@@ -110,8 +111,8 @@ class SketchPanel(drawing_ui.DrawingPanel):
         self.text.setObjectName("Fission180DrawingSketchWords")
         self.height = drawing_ui.LengthBox(page, 0.5, 100.0, ac.TEXT)
         self.height.setObjectName("Fission180DrawingSketchHeight")
-        self.layout.addRow("Text", self.text)
-        self.layout.addRow("Height", self.height)
+        self.layout.addRow(tr("Text"), self.text)
+        self.layout.addRow(tr("Height"), self.height)
         self.finish_layout()
         Gui.Selection.clearSelection()  # (a selected view is filled orange: the line is lost)
         self.choose("line")
@@ -202,7 +203,7 @@ class SketchPanel(drawing_ui.DrawingPanel):
             return bool(boxes.pasted())
         if mods != QtCore.Qt.NoModifier or not text or not text.isprintable():
             return False
-        if text.isdigit() or text in ".,-+*/()=":
+        if typed_number.begins_value(text, ".,-+*/()="):
             return True
         return boxes.typing is not None or boxes.starts_name(text)
 
@@ -222,7 +223,7 @@ class SketchPanel(drawing_ui.DrawingPanel):
 
     def _hint(self):
         if not self.placed:
-            self.say("Click the view to draw on, or an empty place of the sheet.")
+            self.say(tr("Click the view to draw on, or an empty place of the sheet."))
         else:
             self.say(HINTS[self.tool][0 if self.start is None else 1])
 
@@ -290,7 +291,7 @@ class SketchPanel(drawing_ui.DrawingPanel):
         if self.tool == "delete":
             i = self._hit(point)
             if i is None:
-                raise core.SketchError("Click on a shape of this sketch.")
+                raise core.SketchError(tr("Click on a shape of this sketch."))
             self._store(self.shapes[:i] + self.shapes[i + 1 :])
         elif self.tool == "text":
             text = {"text": self.text.text(), "at": self._own(point), "size": self.height.mm()}
@@ -299,7 +300,7 @@ class SketchPanel(drawing_ui.DrawingPanel):
             if self.moving is None:
                 self.moving = self._hit(point)
                 if self.moving is None:
-                    raise core.SketchError("Click on a shape of this sketch.")
+                    raise core.SketchError(tr("Click on a shape of this sketch."))
                 self._begin(self._snapped(point))
                 return
             to = self._snapped(point)
@@ -395,20 +396,20 @@ class SketchPanel(drawing_ui.DrawingPanel):
         if self.start is not None:
             self._end()
         elif self.shapes:
-            self.message.setText("OK keeps the sketch, Cancel throws the changes away.")
+            self.message.setText(tr("OK keeps the sketch, Cancel throws the changes away."))
         else:
             super().escape()
 
     def accept(self):
         if not self.shapes:
-            self.message.setText("Nothing is drawn yet: draw something, or Cancel.")
+            self.message.setText(tr("Nothing is drawn yet: draw something, or Cancel."))
             return False
         return super().accept()
 
 
 class SketchCommand(drawing_ui._Base):
-    title = "Create Sketch"
-    tip = "Draw lines, rectangles, circles and texts on the sheet or on a view"
+    title = tr("Create Sketch")
+    tip = tr("Draw lines, rectangles, circles and texts on the sheet or on a view")
     icon = "sketch_create"
 
     def run(self):

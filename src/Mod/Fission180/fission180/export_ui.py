@@ -14,6 +14,7 @@ import FreeCADGui as Gui
 from . import bodies, busy, commands, export, log, os_files, slicer_core, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .number_box import NumberBox
+from .i18n import tr, trn
 
 # Tests replace these: the folder opener, the slicer starter, the file / folder / program
 # dialogs, and where 3D Print looks for slicers (SLICER_ENV: {"PATH": ..., "HOME": ...}).
@@ -23,7 +24,7 @@ SAVE_DIALOG = None
 FOLDER_DIALOG = None
 PROGRAM_DIALOG = None
 SLICER_ENV = None
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 NOTE_STYLE = "color: #9fb3c8;"
 COUNT_TURN_S = 0.04  # so long the triangles of a big design are counted before the window gets its turn
 # QUEST HOOK (fission180/quest_shell.py sets it False on the Quest; True on a PC): the Quest has no
@@ -85,7 +86,11 @@ def start_program(command):
         try:
             os.startfile(program, "open", slicer_core.windows_arguments(args))
         except OSError as exc:
-            raise export.ExportError("The slicer could not be started: %s (%s)" % (program, exc))
+            raise export.ExportError(
+                tr(
+                    "The slicer could not be started: {program} ({error})", program=program, error=str(exc)
+                )
+            )
         return True
     process = QtCore.QProcess()
     process.setProgram(program)
@@ -98,7 +103,7 @@ def start_program(command):
     if isinstance(ok, tuple):  # some PySide versions also give the process id
         ok = ok[0]
     if not ok:
-        raise export.ExportError("The slicer could not be started: %s" % command[0])
+        raise export.ExportError(tr("The slicer could not be started: {program}", program=command[0]))
     return ok
 
 
@@ -164,7 +169,7 @@ def files_label(written):
     paths = [w[0] if isinstance(w, (list, tuple)) else w for w in written or []]
     if len(paths) == 1:
         return os.path.basename(paths[0])
-    return "%d files" % len(paths)
+    return trn("{n} file", "{n} files", len(paths))
 
 
 # -- the bodies list ---------------------------------------------------------------------------
@@ -221,7 +226,7 @@ class _RefinementRows:
         self.level.addItems(export.REFINEMENTS)
         self.level.setCurrentText(export.DEFAULT_REFINEMENT)
         self.level.currentIndexChanged.connect(lambda *_: self._level_changed())
-        form.addRow("Refinement", self.level)
+        form.addRow(tr("Refinement"), self.level)
         # (wave 7) shown in the design's units (an inch design read " mm"); the values
         # this row gives out stay millimetres
         self.unit, self.per_unit = "mm", 1.0
@@ -242,10 +247,10 @@ class _RefinementRows:
         self.normal.setRange(0.1, 90.0)
         self.normal.setSuffix(" °")
         self.normal.setKeyboardTracking(False)
-        form.addRow("Surface Deviation", self.surface)
-        form.addRow("Normal Deviation", self.normal)
+        form.addRow(tr("Surface Deviation"), self.surface)
+        form.addRow(tr("Normal Deviation"), self.normal)
         self.triangles = QtWidgets.QLabel("")
-        form.addRow("Number of Triangles", self.triangles)
+        form.addRow(tr("Number of Triangles"), self.triangles)
         self.surface.valueChanged.connect(lambda *_: self._custom_changed())
         self.normal.valueChanged.connect(lambda *_: self._custom_changed())
         self._level_changed()
@@ -279,7 +284,7 @@ class _RefinementRows:
     def set_triangles(self, count, more=False):
         """`more`: some bodies are not counted yet."""
         text = "" if count is None else "{:,}".format(count).replace(",", " ")
-        self.triangles.setText(text + " and counting" if more and text else text)
+        self.triangles.setText(tr("{count} and counting", count=text) if more and text else text)
 
 
 class _MeshDialog(QtWidgets.QDialog):
@@ -364,9 +369,9 @@ class _MeshDialog(QtWidgets.QDialog):
 
 
 # ============================================================================ Export
-WHOLE = "Whole design"
-SELECTED = "Selected bodies"
-COMPONENT = "A component"
+WHOLE = tr("Whole design")
+SELECTED = tr("Selected bodies")
+COMPONENT = tr("A component")
 MESH_KINDS = ("stl", "stl_ascii", "3mf", "obj", "usdz", "usda", "fbx")
 
 
@@ -378,22 +383,22 @@ class ExportDialog(_MeshDialog):
     on a mesh type."""
 
     def __init__(self, doc, preset=None, mesh=False):
-        super().__init__(doc, "Export", "export")
+        super().__init__(doc, tr("Export"), "export")
         from . import components, exchange_core
 
         self.exchange_core = exchange_core
         form = self.form
         self.what = QtWidgets.QComboBox()
         self.what.addItems([WHOLE, SELECTED, COMPONENT])
-        form.addRow("Export", self.what)
+        form.addRow(tr("Export"), self.what)
         self.bodies = BodyList(doc, self.schedule_count)
-        form.addRow("Bodies", self.bodies)
+        form.addRow(tr("Bodies"), self.bodies)
         self.component = QtWidgets.QComboBox()
         self.component_list = components.list_components(doc)
         for comp in self.component_list:
             self.component.addItem(comp.Label, comp.Name)
         self.component.currentIndexChanged.connect(lambda *_: self.schedule_count())
-        form.addRow("Component", self.component)
+        form.addRow(tr("Component"), self.component)
         self.flat = None
         try:
             from . import exchange_ui
@@ -406,14 +411,14 @@ class ExportDialog(_MeshDialog):
         row.setContentsMargins(0, 0, 0, 0)
         self.flat_label = QtWidgets.QLabel("")
         self.flat_label.setWordWrap(True)
-        self.use_selection = QtWidgets.QPushButton("Use Selection")
+        self.use_selection = QtWidgets.QPushButton(tr("Use Selection"))
         self.use_selection.setToolTip(
-            "Pick a sketch (browser or window) or a flat face, then click"
+            tr("Pick a sketch (browser or window) or a flat face, then click")
         )
         self.use_selection.clicked.connect(lambda *_: self._take_selection())
         row.addWidget(self.flat_label, 1)
         row.addWidget(self.use_selection)
-        self.flat_caption = QtWidgets.QLabel("Sketch or face")
+        self.flat_caption = QtWidgets.QLabel(tr("Sketch or face"))
         form.addRow(self.flat_caption, flat_row)
         preselected = bool(Gui.Selection.getSelectionEx())
         self.what.setCurrentText(SELECTED if preselected else WHOLE)
@@ -428,17 +433,17 @@ class ExportDialog(_MeshDialog):
         self.type.addItems(types)
         if self.flat is not None and self.flat[0].TypeId == "Sketcher::SketchObject":
             self.type.setCurrentText("DXF")
-        form.addRow("Type", self.type)
+        form.addRow(tr("Type"), self.type)
         self.unit = QtWidgets.QComboBox()
         self.unit.addItems(export.UNIT_NAMES)
         _start_at_design_unit(self.unit, doc)
-        form.addRow("Unit Type", self.unit)
+        form.addRow(tr("Unit Type"), self.unit)
         self.structure = QtWidgets.QComboBox()
         self.structure.addItems(export.STRUCTURES)
-        form.addRow("Structure", self.structure)
+        form.addRow(tr("Structure"), self.structure)
         self.refinement = _RefinementRows(form, self.schedule_count)
         self.name = QtWidgets.QLineEdit(export.safe_name(_design_name(doc)))
-        form.addRow("Name", self.name)
+        form.addRow(tr("Name"), self.name)
         location = QtWidgets.QWidget()
         row = QtWidgets.QHBoxLayout(location)
         row.setContentsMargins(0, 0, 0, 0)
@@ -448,8 +453,8 @@ class ExportDialog(_MeshDialog):
         browse.clicked.connect(self._browse)
         row.addWidget(self.folder, 1)
         row.addWidget(browse)
-        form.addRow("Location", location)
-        self.open_folder = QtWidgets.QCheckBox("Open the folder afterwards")
+        form.addRow(tr("Location"), location)
+        self.open_folder = QtWidgets.QCheckBox(tr("Open the folder afterwards"))
         self.open_folder.setChecked(DESKTOP)  # (the Quest: no folder window to open)
         form.addRow(self.open_folder)
         if not DESKTOP:
@@ -458,7 +463,7 @@ class ExportDialog(_MeshDialog):
         self.note.setWordWrap(True)
         self.note.setStyleSheet(NOTE_STYLE)
         form.addRow(self.note)
-        self.get_dwg = QtWidgets.QPushButton("Get a DWG Converter...")
+        self.get_dwg = QtWidgets.QPushButton(tr("Get a DWG Converter..."))
         self.get_dwg.setObjectName("Fission180GetDwg")
         self.get_dwg.setAutoDefault(False)
         self.get_dwg.clicked.connect(lambda *_: self._get_dwg())
@@ -466,7 +471,7 @@ class ExportDialog(_MeshDialog):
         form.addRow(self.get_dwg)
         form.addRow(self.message)
         buttons = QtWidgets.QDialogButtonBox()
-        self.export_button = buttons.addButton("Export", QtWidgets.QDialogButtonBox.AcceptRole)
+        self.export_button = buttons.addButton(tr("Export"), QtWidgets.QDialogButtonBox.AcceptRole)
         buttons.addButton(QtWidgets.QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.run)
         buttons.rejected.connect(self.reject)
@@ -478,7 +483,7 @@ class ExportDialog(_MeshDialog):
         self._show_flat()
         self._type_changed()
         if self.bodies.count() == 0:
-            self.say("There is no body with a solid to export yet.")
+            self.say(tr("There is no body with a solid to export yet."))
 
     def _preset(self, obj, mesh):
         from . import components
@@ -513,7 +518,7 @@ class ExportDialog(_MeshDialog):
 
             found = exchange_ui.selected_flat()
             if found is None:
-                self.say("Pick a sketch (in the browser or the window) or a flat face first.")
+                self.say(tr("Pick a sketch (in the browser or the window) or a flat face first."))
             else:
                 self.flat = found
                 self.say("")
@@ -523,7 +528,7 @@ class ExportDialog(_MeshDialog):
 
     def _show_flat(self):
         if self.flat is None:
-            self.flat_label.setText("(pick a sketch or a flat face, then Use Selection)")
+            self.flat_label.setText(tr("(pick a sketch or a flat face, then Use Selection)"))
         else:
             obj, sub = self.flat
             self.flat_label.setText(obj.Label + (" " + sub if sub else ""))
@@ -540,7 +545,7 @@ class ExportDialog(_MeshDialog):
         if what == WHOLE:
             self.bodies.tick_shown()  # (what Whole design exports: hidden bodies are not)
         if what == COMPONENT and not self.component_list:
-            self.say("The design has no components.")
+            self.say(tr("The design has no components."))
         self.schedule_count()
 
     def _type_changed(self):
@@ -569,23 +574,23 @@ class ExportDialog(_MeshDialog):
         note = ""
         self.get_dwg.hide()
         if kind == "step":
-            note = "STEP keeps the components, their names and colours."
+            note = tr("STEP keeps the components, their names and colours.")
         elif kind == "iges":
-            note = "IGES keeps the solids, not the components."
+            note = tr("IGES keeps the solids, not the components.")
         elif kind == "sat":
             note = (
-                "SAT keeps the solids, not the components, and takes bodies with flat faces only "
-                "(how curved ones are written is not published): for those export STEP."
+                tr("SAT keeps the solids, not the components, and takes bodies with flat faces only "
+                "(how curved ones are written is not published): for those export STEP.")
             )
         elif kind == "fbx":
             note = (
-                "FBX (Blender, Unity, 3ds Max...): the bodies as meshes with their names and "
-                "colours. The file says its unit and that Z is up."
+                tr("FBX (Blender, Unity, 3ds Max...): the bodies as meshes with their names and "
+                "colours. The file says its unit and that Z is up.")
             )
         elif kind == "design":
             note = (
-                "The whole design with its timeline, sketches, parameters and hidden bodies, "
-                "as a file Fission 180 opens (like Fusion's archive)."
+                tr("The whole design with its timeline, sketches, parameters and hidden bodies, "
+                "as a file Fission 180 opens (like Fusion's archive).")
             )
         elif kind == "dwg":
             from . import exchange
@@ -595,18 +600,18 @@ class ExportDialog(_MeshDialog):
                 self.get_dwg.show()
         elif kind == "usdz":
             note = (
-                "USDZ is for AR viewers (a phone's AR view): the bodies as meshes with their "
-                "colours, in metres with Y up whatever the Unit Type."
+                tr("USDZ is for AR viewers (a phone's AR view): the bodies as meshes with their "
+                "colours, in metres with Y up whatever the Unit Type.")
             )
         elif kind == "usda":
             note = (
-                "USDA is USD as text (Blender, Omniverse...): the bodies as meshes with their "
-                "names and colours, in metres with Y up whatever the Unit Type."
+                tr("USDA is USD as text (Blender, Omniverse...): the bodies as meshes with their "
+                "names and colours, in metres with Y up whatever the Unit Type.")
             )
         elif flat:
             note = (
-                "DXF writes the picked sketch's curves (or a flat face's edges) in 2D, in the "
-                "design's units."
+                tr("DXF writes the picked sketch's curves (or a flat face's edges) in 2D, in the "
+                "design's units.")
             )
         self.note.setText(note)
         self._what_changed()
@@ -620,7 +625,7 @@ class ExportDialog(_MeshDialog):
             warn("export: %s" % exc)
 
     def _browse(self):
-        folder = _folder_dialog("Export to", self.folder.text() or _home(self.doc))
+        folder = _folder_dialog(tr("Export to"), self.folder.text() or _home(self.doc))
         if folder:
             self.folder.setText(folder)
 
@@ -652,8 +657,12 @@ class ExportDialog(_MeshDialog):
             if self.open_folder.isChecked():
                 open_folder(os.path.dirname(path))
             commands.tell(
-                "Exported %d file%s to %s"
-                % (len(written), "" if len(written) == 1 else "s", os.path.dirname(path))
+                trn(
+                    "Exported {n} file to {folder}",
+                    "Exported {n} files to {folder}",
+                    len(written),
+                    folder=os.path.dirname(path),
+                )
             )
             self.accept()
             self.report(written, fmt)
@@ -662,7 +671,7 @@ class ExportDialog(_MeshDialog):
             self.say(str(exc))
         except Exception as exc:
             warn("Export failed: %s" % exc)
-            self.say("The export failed: %s" % exc)
+            self.say(tr("The export failed: {error}", error=str(exc)))
         return None
 
     def report(self, written, fmt):
@@ -697,7 +706,7 @@ class ExportDialog(_MeshDialog):
         except Exception as exc:
             warn("export report: %s" % exc)
 
-    @busy.says(lambda self, path, *_, **__: "Exporting %s" % os.path.basename(path))
+    @busy.says(lambda self, path, *_, **__: tr("Exporting {path}", path=os.path.basename(path)))
     def export_to(self, path, fmt, chosen=None):
         from . import exchange
 
@@ -709,25 +718,25 @@ class ExportDialog(_MeshDialog):
         if kind in core.FLAT_KINDS:
             if self.flat is None:
                 raise core.ExchangeError(
-                    "DXF and DWG take a sketch or a flat face: pick one, then Use Selection."
+                    tr("DXF and DWG take a sketch or a flat face: pick one, then Use Selection.")
                 )
             if kind == "dxf":
                 return [(exchange.export_dxf(self.flat, path), None)]
             return [(exchange.export_dwg(self.flat, path), None)]
         component = self.chosen_component() if what == COMPONENT else None
         if what == COMPONENT and component is None:
-            raise export.ExportError("Pick the component to export.")
+            raise export.ExportError(tr("Pick the component to export."))
         if kind in core.CAD_KINDS:
             if what == SELECTED:
                 picked = chosen if chosen is not None else self.chosen_bodies()
                 if not picked:
-                    raise export.ExportError("Tick at least one body (or switch to Whole design).")
+                    raise export.ExportError(tr("Tick at least one body (or switch to Whole design)."))
                 return [(exchange.export_cad(self.doc, kind, path, "bodies", chosen=picked), None)]
             scope = "component" if component is not None else "design"
             return [(exchange.export_cad(self.doc, kind, path, scope, target=component), None)]
         picked = chosen if chosen is not None else self.chosen_bodies()
         if not picked:
-            raise export.ExportError("Tick at least one body (or switch to Whole design).")
+            raise export.ExportError(tr("Tick at least one body (or switch to Whole design)."))
         level, surface, normal = self.refinement.values()
         return export.export_mesh_files(
             self.doc,
@@ -801,11 +810,11 @@ def _program_dialog(start):
     if PROGRAM_DIALOG is not None:
         return PROGRAM_DIALOG(start)
     if sys.platform.startswith("win"):
-        filter_text = "Programs (*.exe *.lnk *.bat *.cmd);;All files (*)"
+        filter_text = tr("Programs (*.exe *.lnk *.bat *.cmd);;All files (*)")
     else:
-        filter_text = "All files (*)"
+        filter_text = tr("All files (*)")
     path, _ = QtWidgets.QFileDialog.getOpenFileName(
-        Gui.getMainWindow(), "Your slicer program", start, filter_text
+        Gui.getMainWindow(), tr("Your slicer program"), start, filter_text
     )
     return path or None
 
@@ -818,32 +827,33 @@ class PrintDialog(_MeshDialog):
     folder. The choices are remembered (Preferences > 3D Print)."""
 
     def __init__(self, doc, parent=None):
-        super().__init__(doc, "3D Print", "print_3d")
+        super().__init__(doc, tr("3D Print"), "print_3d")
         form = self.form
         self.last_file = None
         self.last_copy = None
         self._picking = False
         self.found = found_slicers()
         self.bodies = BodyList(doc, self.schedule_count)
-        form.addRow("Selection", self.bodies)
+        form.addRow(tr("Selection"), self.bodies)
         self.send_to = QtWidgets.QComboBox()
         for key, label in slicer_core.send_to_entries(self.found):
             self.send_to.addItem(label, key)
-        form.addRow("Send to", self.send_to)
+        form.addRow(tr("Send to"), self.send_to)
         program_row = QtWidgets.QWidget()
         row = QtWidgets.QHBoxLayout(program_row)
         row.setContentsMargins(0, 0, 0, 0)
         self.other_program = export.slicer_program()
         self.program = QtWidgets.QLineEdit()
-        self.program.setPlaceholderText("Your slicer's program (.exe, shortcut or AppImage)")
+        self.program.setPlaceholderText(tr("Your slicer's program (.exe, shortcut or AppImage)"))
+        self.program.setToolTip(tr("Your slicer's program (.exe, shortcut or AppImage)"))  # (longer than its box)
         self.program.textEdited.connect(lambda *_: self._program_typed())
         self.browse = QtWidgets.QToolButton()
         self.browse.setText("…")
-        self.browse.setToolTip("Pick your slicer's program")
+        self.browse.setToolTip(tr("Pick your slicer's program"))
         self.browse.clicked.connect(lambda *_: self._browse_program())
         row.addWidget(self.program, 1)
         row.addWidget(self.browse)
-        self.program_caption = QtWidgets.QLabel("Program")
+        self.program_caption = QtWidgets.QLabel(tr("Program"))
         form.addRow(self.program_caption, program_row)
         self.found_note = QtWidgets.QLabel("")
         self.found_note.setWordWrap(True)
@@ -853,15 +863,15 @@ class PrintDialog(_MeshDialog):
         self.format.addItems(export.PRINT_FORMATS)
         self.format.setCurrentText(export.print_format())
         self.format.currentIndexChanged.connect(lambda *_: self.schedule_count())
-        form.addRow("Format", self.format)
+        form.addRow(tr("Format"), self.format)
         self.unit = QtWidgets.QComboBox()
         self.unit.addItems(export.UNIT_NAMES)
-        form.addRow("Unit Type", self.unit)
+        form.addRow(tr("Unit Type"), self.unit)
         self.refinement = _RefinementRows(form, self.schedule_count)
-        self.save_copy = QtWidgets.QCheckBox("Also save a copy next to the design")
+        self.save_copy = QtWidgets.QCheckBox(tr("Also save a copy next to the design"))
         self.save_copy.setChecked(export.print_save_copy())
         form.addRow(self.save_copy)
-        self.open_folder = QtWidgets.QCheckBox("Open the folder after saving")
+        self.open_folder = QtWidgets.QCheckBox(tr("Open the folder after saving"))
         self.open_folder.setChecked(True)
         form.addRow(self.open_folder)
         form.addRow(self.message)
@@ -880,7 +890,7 @@ class PrintDialog(_MeshDialog):
         if not DESKTOP:
             self._file_only()
         if self.bodies.count() == 0:
-            self.say("There is no body to print yet.")
+            self.say(tr("There is no body to print yet."))
         self.schedule_count()
 
     def _file_only(self):
@@ -927,7 +937,7 @@ class PrintDialog(_MeshDialog):
             # slicers get millimetres (an STL has no unit); a saved file keeps the Unit Type
             self.unit.setEnabled(not sending)
             self.unit.setToolTip(
-                "A slicer always gets millimetres." if sending else "The unit the file counts in."
+                tr("A slicer always gets millimetres.") if sending else tr("The unit the file counts in.")
             )
             if sending:
                 self.unit.setCurrentText("Millimeter")
@@ -935,7 +945,7 @@ class PrintDialog(_MeshDialog):
                 self.found_note.setText(slicer_core.NONE_FOUND)
             else:
                 self.found_note.setText(
-                    "Found on this computer: %s." % ", ".join(n for _i, n, _p in self.found)
+                    tr("Found on this computer: {names}.", names=", ".join(n for _i, n, _p in self.found))
                 )
             self.say("")
             if other and picked and not self.program.text().strip():
@@ -966,7 +976,7 @@ class PrintDialog(_MeshDialog):
             self._picking = False
 
     # -- OK -------------------------------------------------------------------------------
-    save_title = "Save for 3D printing"
+    save_title = tr("Save for 3D printing")
 
     def per_body(self):
         """One file per body (Save As Mesh's Structure); 3D Print always writes one file."""
@@ -1005,7 +1015,7 @@ class PrintDialog(_MeshDialog):
         try:
             chosen = [b for b in self.bodies.chosen() if export.can_export(b)]
             if not chosen:
-                raise export.ExportError("Tick at least one body to print.")
+                raise export.ExportError(tr("Tick at least one body to print."))
             fmt = self.format.currentText()
             target = self.target()
             sending = self.sending()
@@ -1062,12 +1072,14 @@ class PrintDialog(_MeshDialog):
                 )
                 start_program([exe] + args)
                 log("3D print: sent to %s (%s)" % (name, program))
-                commands.tell("Sent to %s: %s" % (name, os.path.basename(file_path)))
+                commands.tell(
+                    tr("Sent to {program}: {file}", program=name, file=os.path.basename(file_path))
+                )
             else:
                 _remember_folder(file_path)
                 if self.open_folder.isChecked():
                     open_folder(os.path.dirname(file_path))
-                commands.tell("Saved %s" % file_path)
+                commands.tell(tr("Saved {file}", file=file_path))
             self.accept()
             try:  # what the print file leaves out (colours, bodies merged...), if anything
                 from . import export_report_ui
@@ -1091,7 +1103,7 @@ class PrintDialog(_MeshDialog):
             self.say(str(exc))
         except Exception as exc:
             warn("3D Print failed: %s" % exc)
-            self.say("The export failed: %s" % exc)
+            self.say(tr("The export failed: {error}", error=str(exc)))
         return False
 
 
@@ -1103,13 +1115,13 @@ class SaveAsMeshDialog(PrintDialog):
     3D Print does) instead of a file. (It was the general Export dialog with 3MF chosen and
     no way to send: book parity report, Finger Surfboard.)"""
 
-    save_title = "Save As Mesh"
+    save_title = tr("Save As Mesh")
 
     def __init__(self, doc, obj):
         super().__init__(doc)
         from . import components, exchange
 
-        self.setWindowTitle("Save As Mesh")
+        self.setWindowTitle(tr("Save As Mesh"))
         self.setObjectName("Fission180SaveAsMesh")
         self.obj = obj
         self.component = obj if components.is_component(obj) else None
@@ -1125,21 +1137,21 @@ class SaveAsMeshDialog(PrintDialog):
         form = self.form
         self.format.setCurrentText("3MF")  # Fusion's default; 3D Print's own choice is its own
         row = form.getWidgetPosition(self.send_to)[0]
-        self.send_box = QtWidgets.QCheckBox("Send to 3D Print Utility")
+        self.send_box = QtWidgets.QCheckBox(tr("Send to 3D Print Utility"))
         self.send_box.setObjectName("Fission180SaveAsMeshSend")
         self.send_box.setToolTip(
-            "Hand the mesh to your slicer instead of saving a file (what 3D Print does)"
+            tr("Hand the mesh to your slicer instead of saving a file (what 3D Print does)")
         )
         form.insertRow(row, self.send_box)
         if not DESKTOP:  # (the Quest: no slicer, so nothing to send to)
             _no_row(form, self.send_box)
         label = form.labelForField(self.send_to)
         if label is not None:
-            label.setText("Print Utility")
+            label.setText(tr("Print Utility"))
         self.structure = QtWidgets.QComboBox()
         self.structure.setObjectName("Fission180SaveAsMeshStructure")
         self.structure.addItems(export.STRUCTURES)
-        form.insertRow(form.getWidgetPosition(self.unit)[0] + 1, "Structure", self.structure)
+        form.insertRow(form.getWidgetPosition(self.unit)[0] + 1, tr("Structure"), self.structure)
         # only slicers under Print Utility: "a file only" is the box left unticked
         index = self.send_to.findData(slicer_core.FILE_ONLY)
         self._slicer = self.target() if self.sending() else None
@@ -1152,7 +1164,7 @@ class SaveAsMeshDialog(PrintDialog):
         self.send_box.toggled.connect(lambda *_: self._send_toggled())
         self._send_toggled()
         if self.bodies.count() and not self.bodies.chosen():
-            self.say("%s has no solid to save as a mesh yet." % obj.Label)
+            self.say(tr("{body} has no solid to save as a mesh yet.", body=obj.Label))
         self.schedule_count()
 
     def target(self):
@@ -1192,7 +1204,7 @@ class SaveAsMeshDialog(PrintDialog):
 
 
 # ============================================================================ everything
-@busy.says("Exporting everything")
+@busy.says(tr("Exporting everything"))
 def export_everything(doc, folder=None, open_after=True):
     """The whole design to open formats in one go (STEP, STL, 3MF, OBJ, a picture and a
     README) in a folder beside the design file, then that folder is opened."""
@@ -1200,13 +1212,13 @@ def export_everything(doc, folder=None, open_after=True):
         if doc.FileName:
             folder = export.export_folder_for(doc.FileName, _home(doc))
         else:
-            folder = _folder_dialog("Export everything to", _home(doc))
+            folder = _folder_dialog(tr("Export everything to"), _home(doc))
             if not folder:
                 return None
             folder = os.path.join(folder, export.safe_name(doc.Label) + export.EXPORT_FOLDER_SUFFIX)
     chosen = export.exportable_bodies(doc)
     if not chosen:
-        raise export.ExportError("There is no solid body or mesh body to export yet.")
+        raise export.ExportError(tr("There is no solid body or mesh body to export yet."))
 
     def screenshot(path):
         view = Gui.ActiveDocument.ActiveView if Gui.ActiveDocument else None
@@ -1257,7 +1269,7 @@ class _Command:
     def Activated(self):
         try:
             if App.ActiveDocument is None:
-                commands.tell("Open or start a design first.")
+                commands.tell(tr("Open or start a design first."))
                 return
             if not commands.finish_open_dialog():
                 return
@@ -1266,15 +1278,15 @@ class _Command:
             commands.tell(str(exc))
         except Exception as exc:
             warn("%s failed: %s" % (self.text, exc))
-            commands.tell("%s could not be done: %s" % (self.text, exc))
+            commands.tell(tr("{command} could not be done: {error}", command=self.text, error=str(exc)))
 
     def run(self, doc):
         pass
 
 
 class ExportCommand(_Command):
-    text = "Export"
-    tip = "STEP (with its components), IGES, STL, 3MF, OBJ, or a sketch as DXF"
+    text = tr("Export")
+    tip = tr("STEP (with its components), IGES, STL, 3MF, OBJ, or a sketch as DXF")
     icon = "export"
 
     def run(self, doc):
@@ -1282,8 +1294,8 @@ class ExportCommand(_Command):
 
 
 class PrintCommand(_Command):
-    text = "3D Print"
-    tip = "Send the bodies to your slicer (PrusaSlicer, Bambu Studio, OrcaSlicer, Cura...)"
+    text = tr("3D Print")
+    tip = tr("Send the bodies to your slicer (PrusaSlicer, Bambu Studio, OrcaSlicer, Cura...)")
     icon = "print_3d"
 
     def run(self, doc):
@@ -1291,15 +1303,19 @@ class PrintCommand(_Command):
 
 
 class ExportEverythingCommand(_Command):
-    text = "Export Everything"
-    tip = "The whole design as STEP + STL + 3MF + OBJ + a picture, in a folder beside it"
+    text = tr("Export Everything")
+    tip = tr("The whole design as STEP + STL + 3MF + OBJ + a picture, in a folder beside it")
     icon = "export_all"
 
     def run(self, doc):
         written = export_everything(doc)
         if written:
             commands.tell(
-                "%d files written to %s" % (len(written), os.path.dirname(written["readme"]))
+                trn(
+                    "{n} file written to {folder}",
+                    "{n} files written to {folder}",
+                    len(written), folder=os.path.dirname(written["readme"]),
+                )
             )
 
 

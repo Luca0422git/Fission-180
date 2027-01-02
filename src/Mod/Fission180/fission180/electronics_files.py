@@ -23,6 +23,7 @@ import FreeCAD as App
 
 from . import commands, electronics, log, turns, warn
 from .ecad import files, store
+from .i18n import tfmt, tr, trn
 
 FileError = files.FileError
 PROGRESS = "Fission180ElectronicsProgress"
@@ -58,7 +59,7 @@ class _Work(threading.Thread):
             ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(self.ident), ctypes.py_object(Stopped))
 
 
-def beside(text, work, anywhere=True, cancel="Cancel"):
+def beside(text, work, anywhere=True, cancel=tr("Cancel")):
     """work(tell), plain Python, on a thread of its own while the window stays alive; its result. Raises Stopped after Cancel.
     `anywhere`: may be stopped at any point (reading); else only where it calls tell() (writing files)."""
     if not App.GuiUp:
@@ -79,7 +80,7 @@ def beside(text, work, anywhere=True, cancel="Cancel"):
                 if shown[0]:
                     window.set(shown[0])
                 if shown[1]:
-                    window.tell("%s\n%s" % (text, shown[1]))
+                    window.tell(tfmt("{work}\n{step}", work=text, step=shown[1]))
             window.pump()
             now = time.perf_counter()
             longest, last = max(longest, now - last), now
@@ -101,14 +102,14 @@ def _read(path):
 
     def work(tell):
         design, report = files.read(path, tell)
-        tell(0.95, "Putting it together")
+        tell(0.95, tr("Putting it together"))
         return design, report, store.dump(design)
 
-    return beside("Opening %s" % os.path.basename(path), work)
+    return beside(tr("Opening {file}", file=os.path.basename(path)), work)
 
 
 # ------------------------------------------------------------------------------------------------------- what is said
-def say(title, notes, lead="Good to know:"):
+def say(title, notes, lead=tr("Good to know:")):
     """The report in plain words: the card in the corner; all of it in the Report view."""
     from . import export_report_core, export_report_ui
 
@@ -152,7 +153,7 @@ def open_file(path):
     try:
         design, report, texts = _read(path)
     except Stopped:
-        commands.tell("Stopped: %s was not opened." % os.path.basename(path))
+        commands.tell(tr("Stopped: {file} was not opened.", file=os.path.basename(path)))
         return None
     from .exchange_ui import _doc_name
 
@@ -165,7 +166,7 @@ def open_file(path):
     except Exception:
         _close(doc)
         raise
-    say("Opened %s: %s (%s)" % (os.path.basename(path), files.summary(design), _seconds(started)), report.notes)
+    say(tr("Opened {file}: {what} ({time})", file=os.path.basename(path), what=files.summary(design), time=_seconds(started)), report.notes)
     return doc
 
 
@@ -185,24 +186,25 @@ def import_into(doc, path):
     if files.is_library(path):
         found = active(doc)
         if found is None:
-            raise FileError(NO_PLACE % os.path.basename(path))
+            raise FileError(_no_place(path))
         _library_into(found, path)
         return found
     started = time.perf_counter()
     try:
         design, report, texts = _read(path)
     except Stopped:
-        commands.tell("Stopped: nothing was imported.")
+        commands.tell(tr("Stopped: nothing was imported."))
         return None
     obj = _put(doc, path, design, texts)
     _show(obj, path)
-    said = "Imported %s as %s: %s (%s)" % (os.path.basename(path), obj.Label, files.summary(design), _seconds(started))
+    said = tr("Imported {file} as {name}: {what} ({time})", file=os.path.basename(path), name=obj.Label, what=files.summary(design), time=_seconds(started))
     say(said, report.notes)
     return obj
 
 
 # ---------------------------------------------------------------------------------------------------------- libraries
-NO_PLACE = "%s is a library: open or make an electronics design first, its symbols and footprints go into that design's library."
+def _no_place(path):
+    return tr("{file} is a library: open or make an electronics design first, its symbols and footprints go into that design's library.", file=os.path.basename(path))
 
 
 def active(doc=None):
@@ -216,7 +218,7 @@ def active(doc=None):
 
 def library_of(path):
     """(ecad.model.Library, report) of a library's file, read beside the window. Raises FileError, or Stopped."""
-    return beside("Reading %s" % os.path.basename(path), lambda _tell: files.read_library(path))
+    return beside(tr("Reading {file}", file=os.path.basename(path)), lambda _tell: files.read_library(path))
 
 
 def add_library_file(obj, path):
@@ -224,16 +226,19 @@ def add_library_file(obj, path):
     try:
         library, notes = _zip_of(path) if path.lower().endswith(".zip") else (lambda one: (one[0], one[1].notes))(library_of(path))
     except Stopped:
-        commands.tell("Stopped: nothing was imported.")
+        commands.tell(tr("Stopped: nothing was imported."))
         return 0, 0
     from . import electronics_library
 
     notes = notes + electronics_library.read_chosen(library)
-    with electronics.edit(obj, "Import Library") as design:
+    with electronics.edit(obj, tr("Import Library")) as design:
         new, replaced = files.add_library(design, library)
-    said = "%s is in the library of %s: %d symbols, %d footprints" % (
-        os.path.basename(path), obj.Label, len(library.symbols), len(library.footprints))  # fmt: skip
-    say(said + (" (%d replaced)" % replaced if replaced else ""), notes)
+    what = dict(file=os.path.basename(path), design=obj.Label, symbols=len(library.symbols), footprints=len(library.footprints))
+    if replaced:
+        said = tr("{file} is in the library of {design}: {symbols} symbols, {footprints} footprints ({count} replaced)", count=replaced, **what)
+    else:
+        said = tr("{file} is in the library of {design}: {symbols} symbols, {footprints} footprints", **what)
+    say(said, notes)
     return new, replaced
 
 
@@ -250,7 +255,7 @@ def _zip_of(path):
 def _open_library(path):
     obj = active() if App.ActiveDocument is not None else None
     if obj is None:
-        raise FileError(NO_PLACE % os.path.basename(path))
+        raise FileError(_no_place(path))
     _library_into(obj, path)
     return obj.Document
 
@@ -290,16 +295,19 @@ def export_kicad(obj, folder, may_replace):
     design = electronics.read(obj)
     name = project.safe_name(design.name or obj.Label)
     try:
-        there = beside("Looking at %s" % folder, lambda tell: project.save_project(design, folder, name, look=True, tell=tell))
+        there = beside(tr("Looking at {folder}", folder=folder), lambda tell: project.save_project(design, folder, name, look=True, tell=tell))
         if there.files and not may_replace(there.files, folder):
-            commands.tell("Nothing was written.")
+            commands.tell(tr("Nothing was written."))
             return None
-        report = beside("Exporting %s" % name, lambda tell: project.save_project(design, folder, name, tell=tell), anywhere=False)
+        report = beside(tr("Exporting {name}", name=name), lambda tell: project.save_project(design, folder, name, tell=tell), anywhere=False)
     except Stopped:
-        commands.tell("Stopped: nothing was written.")
+        commands.tell(tr("Stopped: nothing was written."))
         return None
     except (ValueError, OSError) as exc:
-        raise FileError("The KiCad project was not written: %s" % exc) from exc
+        raise FileError(tr("The KiCad project was not written: {error}", error=str(exc))) from exc
     count = len(report.files)
-    say("%s.kicad_pro is in %s: %s" % (name, folder, "%d files written" % count if count else "it was up to date"), report.notes)
+    if count:
+        say(trn("{name}.kicad_pro is in {folder}: {n} file written", "{name}.kicad_pro is in {folder}: {n} files written", count, name=name, folder=folder), report.notes)
+    else:
+        say(tr("{name}.kicad_pro is in {folder}: it was up to date", name=name, folder=folder), report.notes)
     return report

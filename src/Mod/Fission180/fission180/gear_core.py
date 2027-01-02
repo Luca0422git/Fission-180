@@ -42,6 +42,7 @@ turns each flank towards the middle of its tooth for the backlash (fcgear has no
 import math
 
 from .primitives_core import PrimitiveError, nice
+from .i18n import tr
 
 TYPES = ("spur", "internal", "rack")
 STANDARDS = ("metric", "english")
@@ -116,11 +117,11 @@ def module_of(options):
     if options.get("standard", "metric") == "english":
         dp = float(options.get("diametral_pitch", 0.0))
         if dp <= 1e-9:
-            raise GearError("The Diametral Pitch must be more than 0 (teeth per inch).")
+            raise GearError(tr("The Diametral Pitch must be more than 0 (teeth per inch)."))
         return INCH / dp
     m = float(options.get("module", 0.0))
     if m <= 1e-9:
-        raise GearError("The Module must be more than 0 mm.")
+        raise GearError(tr("The Module must be more than 0 mm."))
     return m
 
 
@@ -131,7 +132,7 @@ def teeth_of(options):
 # The name of a gear's own component. Fusion's SpurGear sample names the component it makes
 # "Spur Gear (20 teeth)" (the book's Gear Train shows it in the browser); Fission 180's other
 # two types are named alike.
-COMPONENT_NAMES = {"spur": "Spur Gear", "internal": "Internal Gear", "rack": "Rack"}
+COMPONENT_NAMES = {"spur": "Spur Gear", "internal": "Internal Gear", "rack": "Rack"}  # no-tr
 
 
 def component_name(options):
@@ -141,7 +142,7 @@ def component_name(options):
         count = sizes(options)["rack_teeth"] if kind == "rack" else teeth_of(options)
     except Exception:
         count = teeth_of(options)
-    return "%s (%d teeth)" % (COMPONENT_NAMES.get(kind, "Gear"), int(count))
+    return "%s (%d teeth)" % (COMPONENT_NAMES.get(kind, "Gear"), int(count))  # no-tr (the component's name)
 
 
 def is_component_name(label):
@@ -208,69 +209,70 @@ def check(options):
     o = with_defaults(options)
     kind = o["type"]
     if kind not in TYPES:
-        raise GearError("Unknown gear type %r: Spur, Internal or Rack." % kind)
+        raise GearError(tr("Unknown gear type {type}: Spur, Internal or Rack.", type="%r" % (kind,)))
     if o["standard"] not in STANDARDS:
-        raise GearError("Unknown standard %r: Metric or English." % o["standard"])
+        raise GearError(tr("Unknown standard {standard}: Metric or English.", standard="%r" % (o["standard"],)))
     m = module_of(o)
     alpha = float(o["pressure_angle"])
     if not any(abs(alpha - a) < 1e-6 for a in PRESSURE_ANGLES):
-        raise GearError("The Pressure Angle is 14.5, 20 or 25 degrees.")
+        raise GearError(tr("The Pressure Angle is 14.5, 20 or 25 degrees."))
     z_raw = float(o["teeth"])
     z = teeth_of(o)
     if kind != "rack" or o["rack_size"] == "teeth":
         if abs(z_raw - z) > 1e-6:
-            raise GearError("The Number of Teeth is a whole number (not %s)." % _fmt(z_raw))
+            raise GearError(tr("The Number of Teeth is a whole number (not {number}).", number=_fmt(z_raw)))
         if z < MIN_TEETH[kind]:
-            what = {"spur": "A spur gear", "internal": "An internal gear", "rack": "A rack"}
-            raise GearError(
-                "%s needs at least %d teeth (%d asked). Use more teeth."
-                % (what[kind], MIN_TEETH[kind], z)
-            )
+            numbers = {"least": MIN_TEETH[kind], "asked": z}
+            if kind == "internal":
+                raise GearError(
+                    tr("An internal gear needs at least {least} teeth ({asked} asked). Use more teeth.", **numbers)
+                )
+            if kind == "rack":
+                raise GearError(tr("A rack needs at least {least} teeth ({asked} asked). Use more teeth.", **numbers))
+            raise GearError(tr("A spur gear needs at least {least} teeth ({asked} asked). Use more teeth.", **numbers))
         if z > MAX_TEETH:
             raise GearError(
-                "%d teeth is more than this tool makes (%d). Use fewer teeth or a larger "
-                "module." % (z, MAX_TEETH)
+                tr("{count} teeth is more than this tool makes ({most}). Use fewer teeth or a larger "
+                "module.", count=z, most=MAX_TEETH)
             )
     if float(o["backlash"]) < 0:
-        raise GearError("The Backlash cannot be negative.")
+        raise GearError(tr("The Backlash cannot be negative."))
     if float(o["fillet"]) < 0:
-        raise GearError("The Root Fillet Radius cannot be negative.")
+        raise GearError(tr("The Root Fillet Radius cannot be negative."))
     if abs(float(o["thickness"])) < 1e-9:
-        raise GearError("The Thickness cannot be 0.")
+        raise GearError(tr("The Thickness cannot be 0."))
     s = sizes(o)
     if kind == "spur":
         hole = float(o["hole"])
         if hole < 0:
-            raise GearError("The Hole Diameter cannot be negative (0 = no hole).")
+            raise GearError(tr("The Hole Diameter cannot be negative (0 = no hole)."))
         biggest = s["root_diameter"] - 2.0 * MIN_WALL * m
         if hole > 1e-9 and hole > biggest + 1e-9:
             raise GearError(
-                "The hole (%s mm) is too big for this gear: its root circle is %s mm across. "
-                "Make the Hole Diameter at most %s mm, or use more teeth or a larger module."
-                % (_fmt(hole), _fmt(s["root_diameter"]), _fmt(max(biggest, 0.0)))
+                tr("The hole ({hole} mm) is too big for this gear: its root circle is {root} mm across. "
+                "Make the Hole Diameter at most {largest} mm, or use more teeth or a larger module.", hole=_fmt(hole), root=_fmt(s["root_diameter"]), largest=_fmt(max(biggest, 0.0)))
             )
     if kind == "internal":
         rim = float(o["rim"])
         if rim < MIN_RIM * m - 1e-9:
             raise GearError(
-                "The rim (%s mm) is too thin to hold the teeth. Make the Rim Thickness at "
-                "least %s mm (half the module)." % (_fmt(rim), _fmt(MIN_RIM * m))
+                tr("The rim ({rim} mm) is too thin to hold the teeth. Make the Rim Thickness at "
+                "least {least} mm (half the module).", rim=_fmt(rim), least=_fmt(MIN_RIM * m))
             )
     if kind == "rack":
         if float(o["rack_height"]) <= 1e-9:
-            raise GearError("The rack's Height under the teeth must be more than 0.")
+            raise GearError(tr("The rack's Height under the teeth must be more than 0."))
         if o["rack_size"] not in RACK_SIZES:
-            raise GearError("Unknown rack size %r." % o["rack_size"])
+            raise GearError(tr("Unknown rack size {size}.", size="%r" % (o["rack_size"],)))
         if o["rack_size"] == "length":
             if float(o["rack_length"]) < s["pitch"] - 1e-9:
                 raise GearError(
-                    "The rack (%s mm) is shorter than one tooth (the pitch is %s mm). Make "
-                    "it longer." % (_fmt(float(o["rack_length"])), _fmt(s["pitch"]))
+                    tr("The rack ({length} mm) is shorter than one tooth (the pitch is {pitch} mm). Make "
+                    "it longer.", length=_fmt(float(o["rack_length"])), pitch=_fmt(s["pitch"]))
                 )
             if float(o["rack_length"]) / s["pitch"] > MAX_TEETH:
                 raise GearError(
-                    "This rack has more than %d teeth. Make it shorter or the module larger."
-                    % MAX_TEETH
+                    tr("This rack has more than {most} teeth. Make it shorter or the module larger.", most="%d" % (MAX_TEETH),)
                 )
     return profile(o)
 
@@ -354,20 +356,20 @@ def _check_lands(lands, o):
     if lands["tip"] < _least(m):
         if backlash > 1e-9:
             raise GearError(
-                "With this Backlash (%s mm) the teeth come to a point. Make the backlash "
-                "smaller." % _fmt(backlash)
+                tr("With this Backlash ({backlash} mm) the teeth come to a point. Make the backlash "
+                "smaller.", backlash=_fmt(backlash))
             )
         raise GearError(
-            "With these values the teeth come to a point. Use more teeth or another "
-            "pressure angle."
+            tr("With these values the teeth come to a point. Use more teeth or another "
+            "pressure angle.")
         )
     if lands["root"] < _least(m) and not lands.get("crossed"):
         if fillet > 1e-9:
             raise GearError(
-                "The Root Fillet Radius (%s mm) does not fit between the teeth. Make it "
-                "at most %s mm." % (_fmt(fillet), _fmt(max_fillet(o)))
+                tr("The Root Fillet Radius ({radius} mm) does not fit between the teeth. Make it "
+                "at most {largest} mm.", radius=_fmt(fillet), largest=_fmt(max_fillet(o)))
             )
-        raise GearError("With these values the teeth run into each other. Use more teeth.")
+        raise GearError(tr("With these values the teeth run into each other. Use more teeth."))
 
 
 def max_fillet(options):
@@ -461,11 +463,11 @@ def _midpoints(p1, p2, r):
     vx, vy = p2[0] - p1[0], p2[1] - p1[1]
     b = math.hypot(vx, vy)
     if b < 1e-15:
-        raise GearError("A tooth outline degenerated. Change the values.")
+        raise GearError(tr("A tooth outline degenerated. Change the values."))
     v = (vx / b, vy / b)
     cos_a = b / (2.0 * r)
     if cos_a > 1.0 + 1e-12:
-        raise GearError("The root fillet does not fit. Make the Root Fillet Radius smaller.")
+        raise GearError(tr("The root fillet does not fit. Make the Root Fillet Radius smaller."))
     a = math.acos(min(1.0, cos_a))
     out = []
     for sign in (1.0, -1.0):
@@ -487,7 +489,7 @@ def _newton(f, f_prime, x_min, x_max):
         if abs(f_x) < 1e-9:
             return x
         x = x - f_x / f_prime(x)
-    raise GearError("The root fillet cannot meet the tooth flank. Change the Root Fillet Radius.")
+    raise GearError(tr("The root fillet cannot meet the tooth flank. Change the Root Fillet Radius."))
 
 
 def _cheby_expn(j, func):
@@ -568,7 +570,7 @@ def _involute(
     ro = r_ref + outer_height * module
     ri = r_ref - inner_height * module
     if ri <= 1e-9:
-        raise GearError("Too few teeth for this tooth depth. Use more teeth.")
+        raise GearError(tr("Too few teeth for this tooth depth. Use more teeth."))
     fi = inner_fillet * module
     rci = ri + fi
     rfi = rci
@@ -618,7 +620,7 @@ def _involute(
             rfo = _newton(q, q_prime, max(rb, rco), ro)
     except (ValueError, ZeroDivisionError):
         raise GearError(
-            "The root fillet cannot meet the tooth flank. Make the Root Fillet Radius smaller."
+            tr("The root fillet cannot meet the tooth flank. Make the Root Fillet Radius smaller.")
         )
 
     pitch = 2 * math.pi / z
@@ -629,7 +631,7 @@ def _involute(
     else:
         start_to_ref = base_to_ref - _inv(rb, rfi)
     if fi * fi - (rci - rfi) ** 2 < -1e-12 or fo * fo - (rfo - rco) ** 2 < -1e-12:
-        raise GearError("The root fillet cannot meet the tooth flank. Change it.")
+        raise GearError(tr("The root fillet cannot meet the tooth flank. Change it."))
     inner_w = math.sqrt(max(0.0, fi * fi - (rci - rfi) ** 2))
     inner_a = math.atan(inner_w / rfi)
     outer_w = math.sqrt(max(0.0, fo * fo - (rfo - rco) ** 2))
@@ -819,14 +821,14 @@ def _rack_check(o):
     if s - 2.0 * ha * t < 1e-4 * m:
         if float(o["backlash"]) > 1e-9:
             raise GearError(
-                "With this Backlash (%s mm) the rack's teeth come to a point. Make the "
-                "backlash smaller." % _fmt(float(o["backlash"]))
+                tr("With this Backlash ({backlash} mm) the rack's teeth come to a point. Make the "
+                "backlash smaller.", backlash=_fmt(float(o["backlash"])))
             )
-        raise GearError("The rack's teeth come to a point. Use another pressure angle.")
+        raise GearError(tr("The rack's teeth come to a point. Use another pressure angle."))
     if float(o["fillet"]) > _rack_max_fillet(o) + 1e-9:
         raise GearError(
-            "The Root Fillet Radius (%s mm) does not fit between the rack's teeth. Make it "
-            "at most %s mm." % (_fmt(float(o["fillet"])), _fmt(_rack_max_fillet(o)))
+            tr("The Root Fillet Radius ({radius} mm) does not fit between the rack's teeth. Make it "
+            "at most {largest} mm.", radius=_fmt(float(o["fillet"])), largest=_fmt(_rack_max_fillet(o)))
         )
 
 
@@ -921,7 +923,7 @@ def _circle_of(a, m, b):
     cx, cy = b
     d = 2.0 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
     if abs(d) < 1e-18:
-        raise GearError("A tooth outline degenerated. Change the values.")
+        raise GearError(tr("A tooth outline degenerated. Change the values."))
     ux = (
         (ax * ax + ay * ay) * (by - cy)
         + (bx * bx + by * by) * (cy - ay)

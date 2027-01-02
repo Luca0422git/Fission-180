@@ -42,13 +42,14 @@ import json
 import FreeCAD as App
 
 from . import appearance_library, bodies, change_log
+from .i18n import tr
 
 PROP = "Fission180Appearance"
 STORE = "Fission180Looks"  # the hidden object's name (saved in designs: keep it)
 DEFAULT_KEY = "default"  # the key of the design's default look
 FAVORITES = "AppearanceFavorites"  # in the preferences: keys, ';' between them
 MY_LOOKS = "MyAppearances"  # in the preferences: a JSON list of the user's own looks
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"  # no-tr
 LOOK_FIELDS = (
     "color",
     "shininess",
@@ -81,8 +82,8 @@ def custom(color, shininess=0.5, transparency=0.0):
     text = "#%02X%02X%02X" % (round(r * 255), round(g * 255), round(b * 255))
     return {
         "key": "custom" + text,
-        "label": "Custom " + text,
-        "group": "Custom",
+        "label": tr("Custom {colour}", colour=text),
+        "group": tr("Custom"),
         "color": [r, g, b],
         "shininess": shininess,
         "transparency": transparency,
@@ -567,8 +568,8 @@ class LooksStore:
     @staticmethod
     def ensure(obj):
         for name, text in (
-            ("Looks", "Appearances kept in the design (JSON)"),
-            ("DefaultLook", "The design's default appearance when edited (JSON)"),
+            ("Looks", "Appearances kept in the design (JSON)"),  # no-tr
+            ("DefaultLook", "The design's default appearance when edited (JSON)"),  # no-tr
         ):
             if name not in obj.PropertiesList:
                 obj.addProperty("App::PropertyString", name, "Appearance", text, 4)
@@ -675,7 +676,7 @@ def default_look(doc):
         return edited
     look = library_default_look()
     look["key"] = DEFAULT_KEY
-    look["label"] = look["label"] + " (default)"
+    look["label"] = tr("{look} (default)", look=look["label"])
     return look
 
 
@@ -842,8 +843,8 @@ def duplicate(doc, key):
     base = "duplicate" if key == DEFAULT_KEY else key
     look["key"] = unique_key(doc, base)
     label = source["label"]
-    if label.endswith(" (default)"):
-        label = label[: -len(" (default)")]
+    if label.endswith(" (default)"):  # no-tr
+        label = label[: -len(" (default)")]  # stays-english (the name it gets in the design)  # no-tr
     look["label"] = unique_label(doc, label)
     keep_look(doc, look)
     return look
@@ -859,8 +860,8 @@ def delete_look(doc, key):
     look and for a look bodies get from their physical material. Returns the bodies changed."""
     if key == DEFAULT_KEY:
         raise LookInUse(
-            "This is the design's default look: bodies show it until they are given another. "
-            "Edit it instead."
+            tr("This is the design's default look: bodies show it until they are given another. "
+            "Edit it instead.")
         )
     from_material = []
     for body in bodies.list_bodies(doc):
@@ -869,8 +870,8 @@ def delete_look(doc, key):
             from_material.append(body)
     if from_material:
         raise LookInUse(
-            "%s shows this look because of its physical material. Give it another "
-            "appearance or another material first." % ", ".join(b.Label for b in from_material)
+            tr("{bodies} shows this look because of its physical material. Give it another "
+            "appearance or another material first.", bodies=", ".join(b.Label for b in from_material))
         )
     changed = []
     for body in bodies.list_bodies(doc):
@@ -940,7 +941,7 @@ def add_favorite(look):
         return lib["key"]
     own = dict(look)
     own["key"] = "my:" + look["label"]
-    own["group"] = "My Appearances"
+    own["group"] = tr("My Appearances")
     save_my_looks([have for have in my_looks() if have["key"] != own["key"]] + [own])
     set_favorite(own["key"], True)
     return own["key"]
@@ -1071,7 +1072,7 @@ def _default_material():
         return base
 
 
-VIEW_PREFS = "User parameter:BaseApp/Preferences/View"
+VIEW_PREFS = "User parameter:BaseApp/Preferences/View"  # no-tr
 OLD_GREY = (0.8, 0.8, 0.8)  # what FreeCAD drew a part without a look in until wave 7
 
 

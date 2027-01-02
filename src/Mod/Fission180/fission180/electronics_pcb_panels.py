@@ -9,6 +9,7 @@ from . import layout_items, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .electronics_canvas import length_text, read_length
 from .electronics_pcb_draw import title
+from .i18n import Text, english, pair, shown, tfmt, tjoin, tr, trn
 
 
 @dataclass
@@ -28,6 +29,70 @@ class Row:
 
 
 MIXED = object()  # the chosen things do not agree
+
+# what the check calls its rules, for a person (KiCad's names of them)
+RULE_NAMES = {
+    "annular_width": tr("annular width"),
+    "clearance": tr("clearance"),
+    "connection_width": tr("connection width"),
+    "copper_edge_clearance": tr("copper edge clearance"),
+    "courtyards_overlap": tr("courtyards overlap"),
+    "diff_pair_gap_out_of_range": tr("diff pair gap out of range"),
+    "diff_pair_uncoupled_length_too_long": tr("diff pair uncoupled length too long"),
+    "drill_out_of_range": tr("drill out of range"),
+    "duplicate_footprints": tr("duplicate footprints"),
+    "extra_footprint": tr("extra footprint"),
+    "footprint_symbol_field_mismatch": tr("footprint symbol field mismatch"),
+    "footprint_symbol_mismatch": tr("footprint symbol mismatch"),
+    "footprint_type_mismatch": tr("footprint type mismatch"),
+    "hole_clearance": tr("hole clearance"),
+    "hole_to_hole": tr("hole to hole"),
+    "holes_co_located": tr("holes co located"),
+    "invalid_outline": tr("invalid outline"),
+    "isolated_copper": tr("isolated copper"),
+    "item_on_disabled_layer": tr("item on disabled layer"),
+    "items_not_allowed": tr("items not allowed"),
+    "length_out_of_range": tr("length out of range"),
+    "malformed_courtyard": tr("malformed courtyard"),
+    "microvia_drill_out_of_range": tr("microvia drill out of range"),
+    "mirrored_text_on_front_layer": tr("mirrored text on front layer"),
+    "missing_courtyard": tr("missing courtyard"),
+    "missing_footprint": tr("missing footprint"),
+    "net_conflict": tr("net conflict"),
+    "nonmirrored_text_on_back_layer": tr("nonmirrored text on back layer"),
+    "npth_inside_courtyard": tr("npth inside courtyard"),
+    "padstack": tr("padstack"),
+    "padstack_invalid": tr("padstack invalid"),
+    "pth_inside_courtyard": tr("pth inside courtyard"),
+    "shorting_items": tr("shorting items"),
+    "silk_edge_clearance": tr("silk edge clearance"),
+    "silk_over_copper": tr("silk over copper"),
+    "silk_overlap": tr("silk overlap"),
+    "skew_out_of_range": tr("skew out of range"),
+    "solder_mask_bridge": tr("solder mask bridge"),
+    "starved_thermal": tr("starved thermal"),
+    "text_height": tr("text height"),
+    "text_on_edge_cuts": tr("text on edge cuts"),
+    "text_thickness": tr("text thickness"),
+    "too_many_vias": tr("too many vias"),
+    "track_dangling": tr("track dangling"),
+    "track_segment_length": tr("track segment length"),
+    "track_width": tr("track width"),
+    "tracks_crossing": tr("tracks crossing"),
+    "unconnected_items": tr("unconnected items"),
+    "unresolved_variable": tr("unresolved variable"),
+    "via_dangling": tr("via dangling"),
+    "via_diameter": tr("via diameter"),
+    "zones_intersect": tr("zones intersect"),
+}
+
+
+def rule_name(rule, heading=False):
+    """ "text height"; as a heading "Text height"."""
+    name = RULE_NAMES.get(rule, rule.replace("_", " "))
+    if not heading:
+        return name
+    return pair(english(name).capitalize(), shown(name)[:1].upper() + shown(name)[1:]) if isinstance(name, Text) else name.capitalize()
 
 
 class ValueEdit(QtWidgets.QLineEdit):
@@ -110,7 +175,7 @@ class Inspector(QtWidgets.QScrollArea):
 
     def text_of(self, row):
         if row.value is MIXED:
-            return "(different)" if row.kind != "bool" else ""
+            return tr("(different)") if row.kind != "bool" else ""
         if row.kind == "length":
             return length_text(row.value, self.editor.unit)
         if row.kind == "angle":
@@ -127,7 +192,7 @@ class Inspector(QtWidgets.QScrollArea):
 
             text = text.replace("\u00b0", "").strip()
             if not text:
-                raise ValueError("Type a number.")
+                raise ValueError(tr("Type a number."))
             return typed_number.worked_out(text)
         return text
 
@@ -260,8 +325,8 @@ class Swatch(QtWidgets.QToolButton):
 
 
 class Layers(QtWidgets.QScrollArea):
-    FILTER = (("footprint", "Parts"), ("field", "Names and values"), ("track", "Traces"), ("via", "Vias"), ("zone", "Pours and keep-outs"),
-              ("edge", "Board outline"), ("graphic", "Drawings and texts"), ("locked", "Locked things"))
+    FILTER = (("footprint", tr("Parts")), ("field", tr("Names and values")), ("track", tr("Traces")), ("via", tr("Vias")), ("zone", tr("Pours and keep-outs")),
+              ("edge", tr("Board outline")), ("graphic", tr("Drawings and texts")), ("locked", tr("Locked things")))
 
     def __init__(self, editor):
         super().__init__()
@@ -281,16 +346,16 @@ class Layers(QtWidgets.QScrollArea):
         over.setSpacing(3)
         shows = QtWidgets.QComboBox()
         shows.setObjectName("Fission180PcbLayerSets")
-        for text in ("Show...", "Usual layers", "Top side only", "Bottom side only", "Copper only", "Everything"):
+        for text in (tr("Show..."), tr("Usual layers"), tr("Top side only"), tr("Bottom side only"), tr("Copper only"), tr("Everything")):
             shows.addItem(text)
         shows.activated.connect(lambda n: self._set(shows, n))
         over.addWidget(shows)
         copper = [n for n in names if n.endswith(".Cu")]
-        groups = [("Copper (click a name: the active layer)", copper), ("Board", [n for n in names if n in ("Edge.Cuts", "Margin")]),
-                  ("Top side", [n for n in names if n.startswith("F.") and n not in copper]),
-                  ("Bottom side", [n for n in names if n.startswith("B.") and n not in copper])]
+        groups = [(tr("Copper (click a name: the active layer)"), copper), (tr("Board"), [n for n in names if n in ("Edge.Cuts", "Margin")]),
+                  (tr("Top side"), [n for n in names if n.startswith("F.") and n not in copper]),
+                  (tr("Bottom side"), [n for n in names if n.startswith("B.") and n not in copper])]
         there = {n for _t, those in groups for n in those}
-        groups.append(("Others", [n for n in names if n not in there]))
+        groups.append((tr("Others"), [n for n in names if n not in there]))
         group = QtWidgets.QButtonGroup(inner)
         for text, those in groups:
             if not those:
@@ -304,17 +369,17 @@ class Layers(QtWidgets.QScrollArea):
                 line.setSpacing(6)
                 see = QtWidgets.QCheckBox()
                 see.setObjectName("Fission180PcbSee_" + name)
-                see.setToolTip("Show or hide this layer")
+                see.setToolTip(tr("Show or hide this layer"))
                 see.setFocusPolicy(QtCore.Qt.NoFocus)
                 see.toggled.connect(lambda on, name=name: editor.show_layer(name, on))
                 swatch = Swatch(lambda _=False, name=name: self._colour(name))
-                swatch.setToolTip("Another colour")
+                swatch.setToolTip(tr("Another colour"))
                 line.addWidget(see)
                 line.addWidget(swatch)
                 if name in copper:
                     label = QtWidgets.QRadioButton(title(editor.design.board, name))
                     label.setObjectName("Fission180PcbActive_" + name)
-                    label.setToolTip("%s: new traces and pours go on the active layer" % name)
+                    label.setToolTip(tr("{layer}: new traces and pours go on the active layer", layer=name))
                     label.setFocusPolicy(QtCore.Qt.NoFocus)
                     group.addButton(label)
                     label.clicked.connect(lambda _=False, name=name: editor.set_active(name))
@@ -324,19 +389,19 @@ class Layers(QtWidgets.QScrollArea):
                 line.addWidget(label, 1)
                 layout_items.add_layout(over, line)
                 self.rows[name] = (see, swatch, label)
-        head = QtWidgets.QLabel("Show")
+        head = QtWidgets.QLabel(tr("Show"))
         head.setStyleSheet("font-weight: bold; margin-top: 6px;")
         over.addWidget(head)
         self.checks = {}
-        for key, text in (("dim", "Other copper layers fainter"), ("fills", "Copper of the pours"), ("airwires", "Airwires"),
-                          ("names", "Numbers and nets on pads"), ("live", "Rule check while moving")):
+        for key, text in (("dim", tr("Other copper layers fainter")), ("fills", tr("Copper of the pours")), ("airwires", tr("Airwires")),
+                          ("names", tr("Numbers and nets on pads")), ("live", tr("Rule check while moving"))):
             box = QtWidgets.QCheckBox(text)
             box.setObjectName("Fission180PcbShow_" + key)
             box.setFocusPolicy(QtCore.Qt.NoFocus)
             box.toggled.connect(lambda on, key=key: editor.set_look(key, on))
             over.addWidget(box)
             self.checks[key] = box
-        head = QtWidgets.QLabel("A click takes")
+        head = QtWidgets.QLabel(tr("A click takes"))
         head.setStyleSheet("font-weight: bold; margin-top: 6px;")
         head.setObjectName("Fission180PcbFilterHead")
         over.addWidget(head)
@@ -401,7 +466,7 @@ class Layers(QtWidgets.QScrollArea):
     def _colour(self, name):
         editor = self.editor
         now = QtGui.QColor(editor.canvas.palette_.hex(editor.look.colours.get(name) or name)[:7])
-        got = QtWidgets.QColorDialog.getColor(now, self, "Colour of %s" % title(editor.design.board, name))
+        got = QtWidgets.QColorDialog.getColor(now, self, tr("Colour of {layer}", layer=title(editor.design.board, name)))
         if got.isValid():
             editor.set_colour(name, got.name())
 
@@ -417,13 +482,13 @@ class Errors(QtWidgets.QWidget):
         over = QtWidgets.QVBoxLayout(self)
         over.setContentsMargins(6, 6, 6, 6)
         line = QtWidgets.QHBoxLayout()
-        self.run = QtWidgets.QPushButton("Check Design Rules")
+        self.run = QtWidgets.QPushButton(tr("Check Design Rules"))
         self.run.setObjectName("Fission180PcbRunDrc")
         self.run.clicked.connect(lambda: editor.check())
         line.addWidget(self.run)
         line.addStretch(1)
         layout_items.add_layout(over, line)
-        self.count = QtWidgets.QLabel("Not checked yet.")
+        self.count = QtWidgets.QLabel(tr("Not checked yet."))
         self.count.setObjectName("Fission180PcbErrorCount")
         self.count.setWordWrap(True)
         over.addWidget(self.count)
@@ -452,21 +517,21 @@ class Errors(QtWidgets.QWidget):
         palette = self.editor.canvas.palette_
         errors = [one for one in found if one.severity == "error"]
         warnings = [one for one in found if one.severity != "error"]
-        for text, those, role in (("Errors", errors, "error"), ("Warnings", warnings, "warning"), ("Accepted", found.accepted, "accepted")):
+        for text, those, role in ((tr("Errors"), errors, "error"), (tr("Warnings"), warnings, "warning"), (tr("Accepted"), found.accepted, "accepted")):
             if not those:
                 continue
-            head = QtWidgets.QTreeWidgetItem(["%s (%d)" % (text, len(those))])
+            head = QtWidgets.QTreeWidgetItem([tfmt("{group} ({count})", group=text, count=len(those))])
             self.list.addTopLevelItem(head)
             for one in those:
                 item = QtWidgets.QTreeWidgetItem([one.text])
                 item.setIcon(0, _dot(palette.colour(role)))
                 item.setData(0, QtCore.Qt.UserRole, one)
-                item.setToolTip(0, "%s\n%s" % (one.text, one.rule.replace("_", " ")))
+                item.setToolTip(0, tfmt("{text}\n{rule}", text=one.text, rule=rule_name(one.rule)))
                 head.addChild(item)
             head.setExpanded(role != "accepted")
         self.list.blockSignals(False)
         self.stale(False)
-        self.notes.setText("\n".join(found.notes))
+        self.notes.setText(tjoin("\n", found.notes))
         self.notes.setVisible(bool(found.notes))
 
     def stale(self, on):
@@ -475,11 +540,11 @@ class Errors(QtWidgets.QWidget):
         if found is None:
             return
         errors = sum(one.severity == "error" for one in found)
-        words = "Nothing found: the board keeps its rules." if not found else "%d error%s, %d warning%s" % (
-            errors, "" if errors == 1 else "s", len(found) - errors, "" if len(found) - errors == 1 else "s")
+        warnings = len(found) - errors
+        words = [trn("{n} error", "{n} errors", errors), trn("{n} warning", "{n} warnings", warnings)] if found else [tr("Nothing found: the board keeps its rules.")]
         if found.accepted:
-            words += ", %d accepted" % len(found.accepted)
-        self.count.setText(words + (" (the board was changed since: check again)" if on else ""))
+            words.append(trn("{n} accepted", "{n} accepted", len(found.accepted), about="findings of a check"))
+        self.count.setText(tjoin(" ", [tjoin(", ", words)] + ([tr("(the board was changed since: check again)")] if on else [])))
 
     def _go(self, item):
         one = item.data(0, QtCore.Qt.UserRole) if item is not None else None
@@ -493,12 +558,12 @@ class Errors(QtWidgets.QWidget):
         editor = self.editor
         accepted = self.found is not None and any(one is other for other in self.found.accepted)
         return [
-            ("Go There", lambda: editor.go_to_finding(one, True)),
-            ("Not Accepted Any More", lambda: editor.accept(one, False)) if accepted else ("Accept This", lambda: editor.accept(one, True)),
+            (tr("Go There"), lambda: editor.go_to_finding(one, True)),
+            (tr("Not Accepted Any More"), lambda: editor.accept(one, False)) if accepted else (tr("Accept This"), lambda: editor.accept(one, True)),
             None,
-            ("Do Not Report \"%s\" at All" % one.rule.replace("_", " "), lambda: editor.set_severity(one.rule, "ignore")),
-            ("Report It as a Warning", lambda: editor.set_severity(one.rule, "warning"), one.severity != "warning" or "It is reported as a warning already."),
-            ("Report It as an Error", lambda: editor.set_severity(one.rule, "error"), one.severity != "error" or "It is reported as an error already."),
+            (tr("Do Not Report \"{rule}\" at All", rule=rule_name(one.rule)), lambda: editor.set_severity(one.rule, "ignore")),
+            (tr("Report It as a Warning"), lambda: editor.set_severity(one.rule, "warning"), one.severity != "warning" or tr("It is reported as a warning already.")),
+            (tr("Report It as an Error"), lambda: editor.set_severity(one.rule, "error"), one.severity != "error" or tr("It is reported as an error already.")),
         ]
 
     def _menu(self, spot):

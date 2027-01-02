@@ -13,10 +13,11 @@ import re
 from . import hole, hole_tables, joints, joints_core, parameters, parameters_core
 from . import configurations_core as core
 from . import configurations_original as original
-from . import text, text_core, thread, thread_tables, timeline_ops
+from . import text, text_core, thread, thread_tables, timeline_ops, typed_number
+from .i18n import tfmt, tr
 
 Error = core.ConfigurationError
-OFF = "Off"  # a limit that is not set
+OFF = tr("Off", about="a limit that is not set")  # a limit that is not set
 NEAR = 1e-5  # degrees, mm: a joint stands where the cell says
 
 
@@ -28,15 +29,15 @@ def _same_words(text_, words):
     return re.sub(r"\s", "", str(text_)).casefold() == re.sub(r"\s", "", str(words)).casefold()
 
 
-def _picked(value, choices, what):
-    """The entry of a list a typed or picked value means."""
+def _picked(value, choices):
+    """The entry of a list of sizes a typed or picked value means."""
     for choice in choices:
         if _same_words(value, choice):
             return choice
     near = [c for c in choices if _same_words(value, c[: len(str(value))])][:4]
-    raise Error(
-        "There is no %s '%s'%s." % (what, value, " (there is %s)" % ", ".join(near) if near else "")
-    )
+    if near:
+        raise Error(tr("There is no size '{size}' (there is {sizes}).", size=value, sizes=", ".join(near)))
+    raise Error(tr("There is no size '{size}'.", size=value))
 
 
 def _resting(obj):
@@ -51,14 +52,14 @@ def _resting(obj):
 # -- joints ------------------------------------------------------------------------------------
 _UNITS = {"angle": "angle", "slide": "length"}
 _LIMIT_WORDS = {
-    "angle.min": "Minimum Angle",
-    "angle.max": "Maximum Angle",
-    "angle.rest": "Rest Angle",
-    "slide.min": "Minimum Slide",
-    "slide.max": "Maximum Slide",
-    "slide.rest": "Rest Slide",
+    "angle.min": tr("Minimum Angle"),
+    "angle.max": tr("Maximum Angle"),
+    "angle.rest": tr("Rest Angle"),
+    "slide.min": tr("Minimum Slide"),
+    "slide.max": tr("Maximum Slide"),
+    "slide.rest": tr("Rest Slide"),
 }
-_VALUE_WORDS = {"angle": "Angle", "slide": "Slide"}
+_VALUE_WORDS = {"angle": tr("Angle"), "slide": tr("Slide", about="how far a joint has slid")}
 
 
 class _Joint:
@@ -76,7 +77,7 @@ class _Joint:
             for path, words in self.words_of.items():
                 if path.split(".")[0] in self._motions(joint):
                     aspect = {"kind": self.kind, "object": joint.Name, "path": path}
-                    label = "%s: %s" % (joint.Label, words)
+                    label = tfmt("{name}: {what}", name=joint.Label, what=words)
                     found.append({"group": joint.Label, "label": label, "aspect": dict(aspect, label=label)})
         return found
 
@@ -84,7 +85,7 @@ class _Joint:
         return joints.is_joint(obj) and column["path"].split(".")[0] in self._motions(obj)
 
     def title(self, obj, column, _names):
-        return "%s: %s" % (obj.Label, self.words_of[column["path"]])
+        return tfmt("{name}: {what}", name=obj.Label, what=self.words_of[column["path"]])
 
     def measure(self, column):
         """"angle" or "length"."""
@@ -105,9 +106,9 @@ class _Joint:
         """(what is read, the text the cell keeps: a bare number gets its unit)."""
         from . import configurations as conf
 
-        typed = str(value if value is not None else "").strip()
+        typed = typed_number.western(value).strip()
         if not typed:
-            raise Error("Type a value.")
+            raise Error(tr("Type a value."))
         got = self._read(doc, column, typed)
         if got.plain and conf._BARE.match(typed):
             typed = conf.number_text(got.value, conf.unit_of(doc, column))
@@ -177,14 +178,19 @@ class JointLimits(_Joint):
                 low, high = limits[motion]["min"], limits[motion]["max"]
                 if low is not None and high is not None and low > high:
                     raise Error(
-                        "%s: its minimum (%g) is more than its maximum (%g)." % (joint.Label, low, high)
+                        tr(
+                            "{joint}: its minimum ({low}) is more than its maximum ({high}).",
+                            joint=joint.Label,
+                            low="%g" % low,
+                            high="%g" % high,
+                        )
                     )
             only = {motion: limits[motion] for motion in self._motions(joint)}
             try:
                 joints.set_limits(joint, **only)
                 joints.set_limit_formulas(joint, **{motion: formulas[motion] for motion in only})
             except ValueError as exc:
-                raise Error("%s: %s" % (joint.Label, exc))
+                raise Error(tfmt("{name}: {error}", name=joint.Label, error=str(exc)))
 
 
 class JointValue(_Joint):
@@ -214,7 +220,7 @@ class JointValue(_Joint):
     def checked(self, doc, _joint, column, value):
         got, typed = self._typed(doc, column, value)
         if not got.plain:
-            raise Error("Where a joint stands is a number, not a formula: type %g." % got.value)
+            raise Error(tr("Where a joint stands is a number, not a formula: type {number}.", number="%g" % got.value))
         return typed
 
     def words(self, _doc, _obj, _column, value):
@@ -240,13 +246,18 @@ def put_joint(joint, wanted):
     try:
         got = joints.drive(joint, wanted.get("angle"), wanted.get("slide"))
     except ValueError as exc:
-        raise Error("%s: %s" % (joint.Label, exc))
+        raise Error(tfmt("{name}: {error}", name=joint.Label, error=str(exc)))
     left = off()
     if left:
         why = joints.past_limits(joint, wanted.get("angle"), wanted.get("slide"), got)
         raise Error(
-            why or "%s cannot stand at %g: it stops at %g."
-            % (joint.Label, wanted[left[0]], joints.value(joint)[index[left[0]]])
+            why
+            or tr(
+                "{joint} cannot stand at {wanted}: it stops at {reached}.",
+                joint=joint.Label,
+                wanted="%g" % wanted[left[0]],
+                reached="%g" % joints.value(joint)[index[left[0]]],
+            )
         )
 
 
@@ -263,19 +274,19 @@ class _Step:
         found = []
         for obj in doc.Objects:
             if obj.Name in names and self.there(obj, None):
-                label = "%s: %s" % (names[obj.Name], self.word)
+                label = tfmt("{name}: {what}", name=names[obj.Name], what=self.word)
                 aspect = {"kind": self.kind, "object": obj.Name, "label": label}
                 found.append({"group": names[obj.Name], "label": label, "aspect": aspect})
         return found
 
     def title(self, obj, _column, names):
-        return "%s: %s" % (names().get(obj.Name) or obj.Label, self.word)
+        return tfmt("{name}: {what}", name=names().get(obj.Name) or obj.Label, what=self.word)
 
     def words(self, _doc, _obj, _column, value):
         return str(value)
 
     def checked(self, doc, obj, column, value):
-        return _picked(value, self.choices(doc, obj, column), "size")
+        return _picked(value, self.choices(doc, obj, column))
 
 
 class HoleSize(_Step):
@@ -283,7 +294,7 @@ class HoleSize(_Step):
     (1/8 NPT). A clearance hole's head follows its fastener's table; one that was typed over stands in
     the cell too ("M6; head 12 x 6.5")."""
 
-    kind, word = "hole_size", "Size"
+    kind, word = "hole_size", tr("Size", about="of a standard part or a thread: M3, M4")
 
     def there(self, obj, _column):
         return hole.is_hole(obj) and hole.read(obj)["tap_type"] != "simple"
@@ -323,7 +334,7 @@ class HoleSize(_Step):
         if keys:
             now, usual = [options[k] for k in keys], self._standard_head(options)
             if usual is None or any(abs(a - b) > 1e-6 for a, b in zip(now, usual)):
-                words += "; head %s x %s" % tuple(parameters.number_text(n, 10) for n in now)
+                words += "; head %s x %s" % tuple(parameters.number_text(n, 10) for n in now)  # no-tr (_HEAD reads it)
         return words
 
     def choices(self, _doc, obj, _column):
@@ -354,10 +365,10 @@ class HoleSize(_Step):
         if head is None:
             return super().checked(doc, obj, column, size)
         if not self._head_keys(options):
-            raise Error("The head of this hole does not go with its size.")
+            raise Error(tr("The head of this hole does not go with its size."))
         every = [self._size_words(dict(options, size=s)) for s in thread_tables.sizes(options["standard"])]
-        return "%s; head %s x %s" % (
-            (_picked(size, every, "size"),) + tuple(parameters.number_text(n, 10) for n in head)
+        return "%s; head %s x %s" % (  # no-tr (_HEAD reads it)
+            (_picked(size, every),) + tuple(parameters.number_text(n, 10) for n in head)
         )
 
     def apply(self, _doc, items):
@@ -369,7 +380,7 @@ class HoleSize(_Step):
             if keys:
                 head = head or self._standard_head(options)
                 if head is None:
-                    raise Error("%s: no head is known for %s." % (obj.Label, size))
+                    raise Error(tr("{hole}: no head is known for {size}.", hole=obj.Label, size=size))
                 options.update(zip(keys, head))
             try:
                 hole.apply(obj, options)
@@ -381,7 +392,7 @@ class HoleSize(_Step):
         if kind == "tapped":
             found = thread_tables.find(standard, size)
             if found is None:
-                raise Error("There is no thread '%s'." % size)
+                raise Error(tr("There is no thread '{size}'.", size=size))
             options.update(size=found.size, designation=found.label)
             return
         every = hole_tables.taper_sizes(options["taper_kind"]) if kind == "taper" else thread_tables.sizes(standard)
@@ -392,13 +403,13 @@ class HoleSize(_Step):
                 if kind == "clearance":
                     options["designation"] = thread_tables.designations(standard, one)[0].label
                 return
-        raise Error("There is no size '%s'." % size)
+        raise Error(tr("There is no size '{size}'.", size=size))
 
 
 class ThreadSize(_Step):
     """The size of a Thread on a face: M10x1.5."""
 
-    kind, word = "thread_size", "Thread Size"
+    kind, word = "thread_size", tr("Thread Size")
 
     def there(self, obj, _column):
         return thread.is_thread(obj)
@@ -455,7 +466,7 @@ class Words(_Step):
         try:
             text_core.check_text(text_core.evaluate(typed, text.parameter_lookup(doc)))
         except (text_core.TextError, KeyError) as exc:
-            raise Error(str(exc) if not isinstance(exc, KeyError) else "There is no parameter %s." % exc)
+            raise Error(str(exc) if not isinstance(exc, KeyError) else tr("There is no parameter {name}.", name=exc))
         return typed
 
     def apply(self, _doc, items):

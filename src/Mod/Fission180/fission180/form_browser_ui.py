@@ -6,6 +6,7 @@ change, Delete and Find in Window. browser_ui asks here for rows of the kind "fo
 from . import browser_core as core
 from . import form_draft, warn
 from . import form_tools as ft
+from .i18n import tr
 
 KIND = "form_body"
 
@@ -44,9 +45,9 @@ def with_form(doc, tree):
         folder = next((n for n in holder["children"] if n["key"] == key), None)
         kept = [n for n in folder["children"] if n["object"] not in was] if folder is not None else []
         rows = [core._node("%s:%s" % (KIND, b.name), b.name, "form_box", KIND, visible=b.shown,
-                           tip="A form body: Finish Form makes it an ordinary body")
+                           tip=tr("A form body: Finish Form makes it an ordinary body"))
                 for b in visit.bodies]  # fmt: skip
-        new = core._folder(key, "Bodies", kept + rows)
+        new = core._folder(key, tr("Bodies"), kept + rows)
         if folder is not None:
             holder["children"][holder["children"].index(folder)] = new
             if not new["children"]:
@@ -105,7 +106,7 @@ def rename(node, text):
     if any(b.name == text for b in session.visit.bodies):
         from . import commands
 
-        commands.tell("Another body of this form is called %s already." % text)
+        commands.tell(tr("Another body of this form is called {name} already.", name=text))
         return
     with transactions.undo_step(session.doc, "Rename"):
         body.name = text

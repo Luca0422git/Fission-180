@@ -295,7 +295,7 @@ def by_rays(a, at_a, b, at_b, so_far=None):
 
 
 # -- two bodies: without the kernel -------------------------------------------------------------------
-APART, FIRST, SECOND = "apart", "the first lies in the second", "the second lies in the first"
+APART, FIRST, SECOND = "apart", "the first lies in the second", "the second lies in the first"  # no-tr
 
 
 def relation(a, b, way):

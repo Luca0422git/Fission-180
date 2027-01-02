@@ -24,6 +24,7 @@ from . import bodies, components, log, transactions
 from . import form
 from . import form_cage as fc
 from . import form_visit
+from .i18n import tr
 
 NAME = "FormDraft"
 KIND = "FormDraft"
@@ -38,11 +39,13 @@ class Draft:
 
     @staticmethod
     def ensure(obj):
+        # no-tr: begin
         for kind, name, doc in (
             ("App::PropertyString", "Visit", "The form bodies being edited"),
             ("App::PropertyString", "Back", "What Finish Form puts back"),
             ("App::PropertyString", "Component", "The component the form is in"),
         ):
+            # no-tr: end
             if name not in obj.PropertiesList:
                 obj.addProperty(kind, name, "Form", doc, 4)
         bodies.mark(obj, KIND)
@@ -107,8 +110,8 @@ def _new(doc, component):
 
 def start(doc):
     if of(doc) is not None:
-        raise fc.FormError("A form is open already: finish it first.")
-    with transactions.undo_step(doc, "Create Form"):
+        raise fc.FormError(tr("A form is open already: finish it first."))
+    with transactions.undo_step(doc, "Create Form"):  # no-tr
         draft = _new(doc, components.active_component(doc))
         draft.Back = json.dumps({})
         draft.purgeTouched()
@@ -121,11 +124,11 @@ def open_step(step):
 
     doc = step.Document
     if of(doc) is not None:
-        raise fc.FormError("A form is open already: finish it first.")
+        raise fc.FormError(tr("A form is open already: finish it first."))
     members = form.together(step)
     found = [bodies.body_of(m) for m in members]
     parts = [(b.Label, m.Name, form.cage_of(m)) for m, b in zip(members, found)]
-    with transactions.undo_step(doc, "Edit Form"):
+    with transactions.undo_step(doc, "Edit Form"):  # no-tr
         draft = _new(doc, bodies.body_of(step).getParentGeoFeatureGroup())
         back = {"marker": None, "shown": [b.Name for b in found if bodies.is_shown(b)],
                 "opened": [m.Name for m in members]}  # fmt: skip
@@ -166,7 +169,7 @@ def finish(draft):
     doc, visit = draft.Document, visit_of(draft)
     home = component_of(draft)
     parts = visit.parts()
-    with transactions.undo_step(doc, "Finish Form"):
+    with transactions.undo_step(doc, "Finish Form"):  # no-tr
         opened = json.loads(draft.Back or "{}").get("opened", [])
         kept = {b.step for b in visit.bodies}
         gone = [doc.getObject(n) for n in opened if n not in kept]
@@ -187,7 +190,7 @@ def finish(draft):
 def cancel(draft):
     """The design as it was before the visit (one undo step: Ctrl+Z brings the visit back)."""
     doc = draft.Document
-    with transactions.undo_step(doc, "Cancel Form"):
+    with transactions.undo_step(doc, "Cancel Form"):  # no-tr
         marker, ops, core = _put_back(draft)
         doc.removeObject(draft.Name)
         _roll(doc, marker, ops, core)

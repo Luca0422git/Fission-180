@@ -11,16 +11,25 @@ import math
 from . import electronics_draw as draw
 from . import electronics_sch_draw as sch_draw
 from .compat import QtCore, QtGui
-from .ecad import items, lib_ops, place
+from .ecad import items, lib_ops, place, stroke_font
 from .ecad import model as m
 from .electronics_draw import Item, Layer, Scene
 from .electronics_pcb_draw import TITLES, Picture, _shape_prims
+from .i18n import shown, tr
 
 MM = 1_000_000
 UP = (1, 0, 0, -1, 0, 0)  # the library's y up -> the picture's y down
 # how the layers lie on each other; the ones a footprint has besides go on top
 ORDER = ("B.CrtYd", "B.Fab", "B.SilkS", "B.Cu", "F.CrtYd", "F.Fab", "F.Cu", "pads", "holes", "npth", "F.SilkS")
 QUIET = {"F.Mask", "B.Mask", "F.Paste", "B.Paste", "F.Adhes", "B.Adhes"}  # (they follow the pads: they would only hide them)
+
+
+PIN_KINDS = {
+    "input": tr("input", about="kind of a pin"), "output": tr("output", about="kind of a pin"), "bidirectional": tr("bidirectional", about="kind of a pin"),
+    "tri_state": tr("tri state", about="kind of a pin"), "passive": tr("passive", about="kind of a pin"), "free": tr("free", about="kind of a pin"),
+    "unspecified": tr("unspecified", about="kind of a pin"), "power_in": tr("power in", about="kind of a pin"), "power_out": tr("power out", about="kind of a pin"),
+    "open_collector": tr("open collector"), "open_emitter": tr("open emitter"), "no_connect": tr("no connect", about="kind of a pin"),
+}  # fmt: skip
 
 
 # ------------------------------------------------------------------------------------------------- the symbol
@@ -48,8 +57,9 @@ def symbol_items(symbol, unit=1, body=1, only=None):
         lines, texts = sch_draw.pin_prims(pin, x, y, c, -s, symbol)
         if pin.hidden:
             lines = [one[:3] + ("field",) + one[4:] if one[0] == "line" else one for one in lines]
-        name = "" if pin.name == "~" else " " + pin.name
-        words = "Pin %s%s, %s%s" % (pin.number, name, pin.kind.replace("_", " "), ", hidden" if pin.hidden else "")
+        name = pin.number + ("" if pin.name == "~" else " " + pin.name)
+        kind = PIN_KINDS.get(pin.kind) or pin.kind.replace("_", " ")
+        words = tr("Pin {pin}, {kind}, hidden", pin=name, kind=kind) if pin.hidden else tr("Pin {pin}, {kind}", pin=name, kind=kind)
         out.append(Item(key, "symbols", lines, 2, tip=words))
         out.append(Item(key, "joints", [("ring", x, y, 400_000, 130_000, "pin_open")], 3, tip=words))  # the end where a wire joins
         out.append(Item(key, "texts", texts, 2))
@@ -91,7 +101,7 @@ def footprint_items(footprint, only=None, names=True):
         key = ("pad", n)
         if only is not None and key not in only:
             continue
-        words = "Pad %s" % pad.number if pad.number else "A hole without copper" if pad.kind == "npth" else "A pad without a number"
+        words = tr("Pad {number}", number=pad.number) if pad.number else tr("A hole without copper") if pad.kind == "npth" else tr("A pad without a number")
         seen = False
         for made in items.of_pad(pad, alone, board, copper):
             if made.layer in QUIET:
@@ -149,6 +159,12 @@ THICK = int(1.6 * MM)  # the board's edge as it is drawn
 LIGHT = (-0.35, 0.45, 0.82)
 
 
+def _drawn(text):
+    """The words as they stand in the picture: translated when the program's own letters (ecad/stroke_font.py) have all of them."""
+    said = shown(text)
+    return said if all(c.isspace() or stroke_font.has(c) for c in said) else str(text)
+
+
 class ModelViews:
     """The 3D model over its pads, from above, from the front (under it) and from the right (beside it), each side view with
     the board's edge: so that height, place and turn can be seen and set. `shape` in mm, y up, placed as on the board."""
@@ -202,17 +218,20 @@ class ModelViews:
             if deep:
                 prims += [("area", [_rect(x1, self.front + thick, x2, self.front + deep)], "F.Cu"), ("area", [_rect(self.side - deep, y1, self.side - thick, y2)], "F.Cu")]
             out.append(Item(None, "slab", prims))
-        words = {"top": "from above", "front": "from the front", "side": "from the right"}
+        words = {
+            "top": tr("The 3D model from above: drag it"), "front": tr("The 3D model from the front: drag it"),
+            "side": tr("The 3D model from the right: drag it"),
+        }
         spots = self.spots()
         for view, (x1, y1, x2, y2) in spots.items():
             ring = _rect(int(x1), int(y1), int(x2), int(y2))
-            out.append(Item(("model", 0), "model", [("line", ring + [ring[0]], 0, "ghost", "dash")], 3, ring, "The 3D model %s: drag it" % words[view]))
+            out.append(Item(("model", 0), "model", [("line", ring + [ring[0]], 0, "ghost", "dash")], 3, ring, words[view]))
         size, middle = self.word, (self.left + self.right) / 2
         for x, y, text in (
-            (middle, self.top - edge - size, "From above"), (middle, self.front + thick + 1.6 * size, "From the front"),
-            (self.side, self.bottom + edge + 1.6 * size, "From the right"),
+            (middle, self.top - edge - size, tr("From above")), (middle, self.front + thick + 1.6 * size, tr("From the front")),
+            (self.side, self.bottom + edge + 1.6 * size, tr("From the right")),
         ):
-            out.append(Item(None, "words", [("text", x, y, text, size, None, 0, "middle", "middle")]))
+            out.append(Item(None, "words", [("text", x, y, _drawn(text), size, None, 0, "middle", "middle")]))
         layers = footprint_layers(made)[:-1] + [Layer("slab", "board", pickable=False), Layer("words", "text_dim", pickable=False, lit=False), Layer("model", "ghost")]
         return Scene(layers, out + [_zero(600_000)])
 

@@ -5,18 +5,19 @@ triangles nearest the click (Fusion's Measure picks points on a mesh: Autodesk f
 measuring tool with meshes"); with the Body filter the mesh is taken whole."""
 
 import numpy as np
+from .i18n import tr
 
 MOST = 5000  # triangles about equally near that are measured to a shape itself
 STARTS = 8  # places they are looked at from
 ROUNDS = 80
 PAIRS = 400000  # pairs of groups of two meshes looked at together
 TOO_MANY = (
-    "The mesh has too many faces beside this one to measure to it whole. Pick a corner of the "
-    "mesh (Selection Filter Face/Edge/Vertex), or Reduce the mesh."
+    tr("The mesh has too many faces beside this one to measure to it whole. Pick a corner of the "
+    "mesh (Selection Filter Face/Edge/Vertex), or Reduce the mesh.")
 )
 TOO_MANY_BOTH = (
-    "These meshes have too many faces beside each other to measure whole. Pick a corner on each "
-    "(Selection Filter Face/Edge/Vertex)."
+    tr("These meshes have too many faces beside each other to measure whole. Pick a corner on each "
+    "(Selection Filter Face/Edge/Vertex).")
 )
 
 
@@ -156,7 +157,7 @@ def distance(tris, other):
     import Part
 
     if not len(tris):
-        raise ValueError("the mesh has no faces")
+        raise ValueError(tr("the mesh has no faces"))
     if other.Solids:  # (all of the mesh inside a solid: 0, as for a body inside a body)
         corner = tuple(float(c) for c in tris[0, 0])
         if other.distToShape(Part.Vertex(App.Vector(*corner)))[0] <= 1e-9:

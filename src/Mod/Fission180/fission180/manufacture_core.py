@@ -22,8 +22,9 @@ import re
 
 from . import design_units_core
 from . import manufacture_thread as thread_mill
+from .i18n import known_text, right_to_left, shown, tfmt, tjoin, tr, trn
 
-SAFETY_NOTE = (
+SAFETY_NOTE = tr(
     "Check every program before it runs on a machine: simulate it, read the G-code, and make "
     "the first run above the part with a hand on the stop button. Fission 180 cannot know "
     "your machine, clamps or tool lengths."
@@ -51,6 +52,15 @@ def digest(data):
     """A short fingerprint of JSON-able data (toolpaths out of date when it changes)."""
     text = json.dumps(data, sort_keys=True, default=str)
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
+
+
+def and_list(names):
+    """Names in a sentence: "A and B", "A and B and C"."""
+    names = list(names)
+    text = names[0] if names else ""
+    for name in names[1:]:
+        text = tr("{names} and {last}", names=text, last=name)
+    return text
 
 
 def merge(base, given):
@@ -128,9 +138,7 @@ def op_defaults(kind, unit="mm"):
     if not is_inch(unit):
         return out
     out["geometry"].update(_start(out["geometry"], START_LENGTHS["geometry"], unit))
-    out["geometry"]["tabs"].update(
-        _start(out["geometry"]["tabs"], START_LENGTHS["tabs"], unit)
-    )
+    out["geometry"]["tabs"].update(_start(out["geometry"]["tabs"], START_LENGTHS["tabs"], unit))
     for height in out["heights"].values():
         height.update(_start(height, ("offset",), unit))
     passes = out["passes"]
@@ -146,46 +154,51 @@ def op_defaults(kind, unit="mm"):
 
 # -- the Setup -------------------------------------------------------------------------------
 ORIENTATIONS = (
-    ("model", "Model orientation"),
-    ("z_x", "Select Z axis/plane & X axis"),
-    ("z_y", "Select Z axis/plane & Y axis"),
-    ("x_y", "Select X & Y axes"),
+    ("model", tr("Model orientation")),
+    ("z_x", tr("Select Z axis/plane & X axis")),
+    ("z_y", tr("Select Z axis/plane & Y axis")),
+    ("x_y", tr("Select X & Y axes")),
 )
 ORIGINS = (
-    ("model_origin", "Model origin"),
-    ("stock_point", "Stock box point"),
-    ("model_point", "Model box point"),
-    ("selected", "Selected point"),
+    ("model_origin", tr("Model origin")),
+    ("stock_point", tr("Stock box point")),
+    ("model_point", tr("Model box point")),
+    ("selected", tr("Selected point")),
 )
 STOCK_MODES = (
-    ("relative", "Relative size box", True, ""),
-    ("fixed", "Fixed size box", True, ""),
-    ("solid", "From solid", True, ""),
-    ("rel_cylinder", "Relative size cylinder", True, ""),
-    ("fix_cylinder", "Fixed size cylinder", True, ""),
-    ("fix_tube", "Fixed size tube", True, ""),
-    ("preceding", "From preceding setup", True, ""),
+    ("relative", tr("Relative size box"), True, ""),
+    ("fixed", tr("Fixed size box"), True, ""),
+    ("solid", tr("From solid"), True, ""),
+    ("rel_cylinder", tr("Relative size cylinder"), True, ""),
+    ("fix_cylinder", tr("Fixed size cylinder"), True, ""),
+    ("fix_tube", tr("Fixed size tube"), True, ""),
+    ("preceding", tr("From preceding setup"), True, ""),
 )
 OFFSET_MODES = (
-    ("none", "No additional stock"),
-    ("sides_top_bottom", "Add stock to sides and top-bottom"),
-    ("all_sides", "Add stock to all sides"),
+    ("none", tr("No additional stock")),
+    ("sides_top_bottom", tr("Add stock to sides and top-bottom")),
+    ("all_sides", tr("Add stock to all sides")),
 )
 POSITIONS = (
-    ("min", "Offset from the - side"),
-    ("center", "Center"),
-    ("max", "Offset from the + side"),
+    ("min", tr("Offset from the - side")),
+    ("center", tr("Center")),
+    ("max", tr("Offset from the + side")),
 )
 OPERATION_TYPES = (
-    ("milling", "Milling", True, ""),
+    ("milling", tr("Milling"), True, ""),
     (
         "turning",
-        "Turning or mill/turn",
+        tr("Turning or mill/turn"),
         False,
-        "Turning is not in Fission 180: FreeCAD has no lathe engine.",
+        tr("Turning is not in Fission 180: FreeCAD has no lathe engine."),
     ),
-    ("cutting", "Cutting", False, "Laser, plasma and waterjet cutting are not built yet."),
-    ("additive", "Additive", False, "3D printing goes through File > 3D Print (your slicer)."),
+    ("cutting", tr("Cutting"), False, tr("Laser, plasma and waterjet cutting are not built yet.")),
+    (
+        "additive",
+        tr("Additive"),
+        False,
+        tr("3D printing goes through File > 3D Print (your slicer)."),
+    ),
 )
 
 SETUP_DEFAULTS = {
@@ -225,14 +238,22 @@ SETUP_DEFAULTS = {
 # Setup > Machine: (key, title, slowest and fastest spindle rpm, fastest feed mm/min). Sizes
 # common to hobby machines of each kind, no maker's data; the three numbers can be typed over.
 MACHINES = (
-    ("", "Not set", 0.0, 0.0, 0.0),
-    ("engraver", "Small engraver", 1000.0, 10000.0, 1000.0),
-    ("router", "Hobby router", 10000.0, 30000.0, 4000.0),
-    ("spindle_router", "Router with a spindle", 6000.0, 24000.0, 8000.0),
-    ("mill", "Small milling machine", 100.0, 3000.0, 800.0),
-    ("vmc", "Machining center", 100.0, 10000.0, 10000.0),
+    ("", tr("Not set"), 0.0, 0.0, 0.0),
+    ("engraver", tr("Small engraver"), 1000.0, 10000.0, 1000.0),
+    ("router", tr("Hobby router"), 10000.0, 30000.0, 4000.0),
+    ("spindle_router", tr("Router with a spindle"), 6000.0, 24000.0, 8000.0),
+    ("mill", tr("Small milling machine"), 100.0, 3000.0, 800.0),
+    ("vmc", tr("Machining center"), 100.0, 10000.0, 10000.0),
 )
 MACHINE_KEYS = ("min_spindle", "max_spindle", "max_feed")
+
+
+_STOCK_SIZE = {
+    "width": tr("The stock's width must be more than 0."),
+    "depth": tr("The stock's depth must be more than 0."),
+    "height": tr("The stock's height must be more than 0."),
+    "diameter": tr("The stock's diameter must be more than 0."),
+}
 
 
 def setup_options(given=None, unit="mm"):
@@ -245,41 +266,56 @@ def setup_options(given=None, unit="mm"):
     opts = merge(start, given)
     wcs, stock = opts["wcs"], opts["stock"]
     if wcs["orientation"] not in [k for k, _t in ORIENTATIONS]:
-        raise CamError("Unknown orientation %r." % (wcs["orientation"],))
+        raise CamError(
+            tr(
+                "Unknown orientation {name}.",
+                name="%r" % (wcs["orientation"],),
+            )
+        )
     if wcs["origin"] not in [k for k, _t in ORIGINS]:
-        raise CamError("Unknown origin %r." % (wcs["origin"],))
+        raise CamError(
+            tr(
+                "Unknown origin {name}.",
+                name="%r" % (wcs["origin"],),
+            )
+        )
     point = [
         int(max(-1, min(1, round(float(v))))) for v in (list(wcs["box_point"]) + [0, 0, 1])[:3]
     ]
     wcs["box_point"] = point
     modes = {k: built for k, _t, built, _why in STOCK_MODES}
     if stock["mode"] not in modes:
-        raise CamError("Unknown stock mode %r." % (stock["mode"],))
+        raise CamError(
+            tr(
+                "Unknown stock mode {name}.",
+                name="%r" % (stock["mode"],),
+            )
+        )
     if not modes[stock["mode"]]:
         why = [w for k, _t, _b, w in STOCK_MODES if k == stock["mode"]][0]
-        raise CamError("That stock mode is not in Fission 180. %s" % why)
+        raise CamError(tr("That stock mode is not in Fission 180. {reason}", reason=why))
     for key in ("side", "top", "bottom", "round_up", "x_offset", "y_offset", "z_offset"):
         stock[key] = _number(stock[key], key)
     for key in ("width", "depth", "height", "diameter"):
         stock[key] = _number(stock[key], key)
         if stock["mode"] == "fixed" and key != "diameter" and stock[key] <= 0:
-            raise CamError("The stock's %s must be more than 0." % key)
+            raise CamError(_STOCK_SIZE[key])
         if (
             stock["mode"] in ("fix_cylinder", "fix_tube")
             and key in ("height", "diameter")
             and stock[key] <= 0
         ):
-            raise CamError("The stock's %s must be more than 0." % key)
+            raise CamError(_STOCK_SIZE[key])
     stock["inner_diameter"] = _number(stock["inner_diameter"], "inner_diameter")
     if stock["mode"] == "fix_tube" and not 0 < stock["inner_diameter"] < stock["diameter"]:
-        raise CamError("A tube's inner diameter is more than 0 and less than its diameter.")
+        raise CamError(tr("A tube's inner diameter is more than 0 and less than its diameter."))
     if stock.get("axis") not in ("x", "y", "z"):
-        raise CamError("Round stock lies along X, Y or Z.")
+        raise CamError(tr("Round stock lies along X, Y or Z."))
     for key in list(stock["all"]):
         stock["all"][key] = _number(stock["all"][key], key)
     if opts["operation_type"] != "milling":
         why = [w for k, _t, _b, w in OPERATION_TYPES if k == opts["operation_type"]]
-        raise CamError(why[0] if why else "Only milling setups are in Fission 180.")
+        raise CamError(why[0] if why else tr("Only milling setups are in Fission 180."))
     opts["post"]["program"] = str(opts["post"].get("program") or "1001").strip() or "1001"
     opts["post"]["comment"] = str(opts["post"].get("comment") or "")
     try:
@@ -289,13 +325,18 @@ def setup_options(given=None, unit="mm"):
     machine = opts["machine"]
     known = {row[0]: row[2:] for row in MACHINES}
     if machine["kind"] not in known:
-        raise CamError("Unknown machine %r." % (machine["kind"],))
+        raise CamError(
+            tr(
+                "Unknown machine {name}.",
+                name="%r" % (machine["kind"],),
+            )
+        )
     asked = (given or {}).get("machine") or {}
     for key, usual in zip(MACHINE_KEYS, known[machine["kind"]]):
         value = usual if key not in asked else asked[key]
         machine[key] = max(0.0, _number(value, key))
     if 0 < machine["max_spindle"] < machine["min_spindle"]:
-        raise CamError("The machine's fastest spindle speed is less than its slowest.")
+        raise CamError(tr("The machine's fastest spindle speed is less than its slowest."))
     return opts
 
 
@@ -335,19 +376,28 @@ def machine_problems(f, machine):
     out = []
     if high and f["spindle_speed"] > high + EPS:
         out.append(
-            "The spindle speed (%s rpm) is more than the setup's machine reaches (%s rpm)."
-            % (fmt(f["spindle_speed"], 0), fmt(high, 0))
+            tr(
+                "The spindle speed ({speed} rpm) is more than the setup's machine reaches ({most} rpm).",
+                speed=fmt(f["spindle_speed"], 0),
+                most=fmt(high, 0),
+            )
         )
     if low and f["spindle_speed"] < low - EPS:
         out.append(
-            "The spindle speed (%s rpm) is less than the setup's machine can run (%s rpm)."
-            % (fmt(f["spindle_speed"], 0), fmt(low, 0))
+            tr(
+                "The spindle speed ({speed} rpm) is less than the setup's machine can run ({least} rpm).",
+                speed=fmt(f["spindle_speed"], 0),
+                least=fmt(low, 0),
+            )
         )
     top = max(float(f[k]) for k in ("cutting_feed", "leadin_feed", "plunge_feed", "ramp_feed"))
     if fastest and top > fastest + EPS:
         out.append(
-            "A feedrate (%s mm/min) is more than the setup's machine reaches (%s mm/min)."
-            % (fmt(top, 0), fmt(fastest, 0))
+            tr(
+                "A feedrate ({feed} mm/min) is more than the setup's machine reaches ({most} mm/min).",
+                feed=fmt(top, 0),
+                most=fmt(fastest, 0),
+            )
         )
     return out
 
@@ -356,9 +406,13 @@ def _number(value, what="value"):
     try:
         number = float(value)
     except (TypeError, ValueError):
-        raise CamError("%s needs a number." % str(what).replace("_", " ").capitalize())
+        raise CamError(
+            tr("{field} needs a number.", field=str(what).replace("_", " ").capitalize())
+        )
     if math.isnan(number) or math.isinf(number):
-        raise CamError("%s needs a number." % str(what).replace("_", " ").capitalize())
+        raise CamError(
+            tr("{field} needs a number.", field=str(what).replace("_", " ").capitalize())
+        )
     return number
 
 
@@ -366,7 +420,7 @@ def box(values):
     """(xmin, ymin, zmin, xmax, ymax, zmax) as floats."""
     b = [float(v) for v in values]
     if len(b) != 6:
-        raise CamError("A box needs six numbers.")
+        raise CamError(tr("A box needs six numbers."))
     return b
 
 
@@ -425,7 +479,7 @@ def round_stock(model_box, stock, reach=None):
     out["lo"] = m[a] - float(stock.get("bottom", 0.0))
     out["hi"] = m[a + 3] + float(stock.get("top", 0.0))
     if out["radius"] <= EPS or out["hi"] - out["lo"] <= EPS:
-        raise CamError("The stock offsets leave no stock: make them less negative.")
+        raise CamError(tr("The stock offsets leave no stock: make them less negative."))
     return out
 
 
@@ -463,7 +517,7 @@ def stock_cylinder(model_box, stock, reach=None):
     z0 = m[2] - float(stock.get("bottom", 0.0))
     z1 = m[5] + float(stock.get("top", 0.0))
     if r <= EPS or z1 - z0 <= EPS:
-        raise CamError("The stock offsets leave no stock: make them less negative.")
+        raise CamError(tr("The stock offsets leave no stock: make them less negative."))
     return cx, cy, r, z0, z1
 
 
@@ -502,7 +556,7 @@ def stock_box(model_box, stock):
                     out[axis] -= grow
                     out[axis + 3] += grow
         if out[3] - out[0] <= EPS or out[4] - out[1] <= EPS or out[5] - out[2] <= EPS:
-            raise CamError("The stock offsets leave no stock: make them less negative.")
+            raise CamError(tr("The stock offsets leave no stock: make them less negative."))
         return out
     if mode == "fixed":
         size = [float(stock["width"]), float(stock["depth"]), float(stock["height"])]
@@ -519,18 +573,32 @@ def stock_box(model_box, stock):
                 start = (lo + hi) / 2.0 - size[axis] / 2.0
             out[axis], out[axis + 3] = start, start + size[axis]
         return out
-    raise CamError("That stock mode has no box of its own.")
+    raise CamError(tr("That stock mode has no box of its own."))
 
 
 def stock_warnings(model_box, sbox):
     """Sentences when the model sticks out of the stock."""
     m, s = box(model_box), box(sbox)
     out = []
-    names = ("-X", "-Y", "the bottom", "+X", "+Y", "the top")
+    names = ("-X", "-Y", "-Z", "+X", "+Y", "+Z")
     for i in range(6):
         over = (s[i] - m[i]) if i < 3 else (m[i] - s[i])
         if over > 1e-4:
-            out.append("The model sticks out of the stock by %s mm at %s." % (fmt(over), names[i]))
+            if i == 2:
+                text = tr(
+                    "The model sticks out of the stock by {over} mm at the bottom.", over=fmt(over)
+                )
+            elif i == 5:
+                text = tr(
+                    "The model sticks out of the stock by {over} mm at the top.", over=fmt(over)
+                )
+            else:
+                text = tr(
+                    "The model sticks out of the stock by {over} mm at {side}.",
+                    over=fmt(over),
+                    side=names[i],
+                )
+            out.append(text)
     return out
 
 
@@ -559,21 +627,23 @@ def wcs_axes(orientation="model", z=None, x=None, y=None, flip_z=False, flip_x=F
         xa = _norm(x or [1.0, 0.0, 0.0])
         ya = _norm(y or [0.0, 1.0, 0.0])
         if xa is None or ya is None or abs(_dot(xa, ya)) > 0.999:
-            raise CamError("The X and Y picks point the same way: pick two different directions.")
+            raise CamError(
+                tr("The X and Y picks point the same way: pick two different directions.")
+            )
         za = _norm(_cross(xa, ya))
     else:
         za = _norm(z or [0.0, 0.0, 1.0])
         if za is None:
-            raise CamError("The Z pick has no direction.")
+            raise CamError(tr("The Z pick has no direction."))
         if orientation == "z_y" and y is not None:
             ya = _norm(y)
             if ya is None or abs(_dot(ya, za)) > 0.999:
-                raise CamError("The Y pick is along Z: pick an edge across it.")
+                raise CamError(tr("The Y pick is along Z: pick an edge across it."))
             xa = _norm(_cross(ya, za))
         elif x is not None:
             xa = _norm(x)
             if xa is None or abs(_dot(xa, za)) > 0.999:
-                raise CamError("The X pick is along Z: pick an edge across it.")
+                raise CamError(tr("The X pick is along Z: pick an edge across it."))
         else:  # no second pick: the design axis most across Z
             xa = [1.0, 0.0, 0.0] if abs(za[0]) < 0.9 else [0.0, 1.0, 0.0]
     if flip_z:
@@ -582,7 +652,7 @@ def wcs_axes(orientation="model", z=None, x=None, y=None, flip_z=False, flip_x=F
     d = _dot(xa, za)
     xa = _norm([xa[i] - d * za[i] for i in range(3)])
     if xa is None:
-        raise CamError("The X direction is along Z: pick another edge.")
+        raise CamError(tr("The X direction is along Z: pick another edge."))
     if flip_x:
         xa = [-c for c in xa]
     ya = _norm(_cross(za, xa))
@@ -592,25 +662,25 @@ def wcs_axes(orientation="model", z=None, x=None, y=None, flip_z=False, flip_x=F
 # -- heights ---------------------------------------------------------------------------------
 HEIGHT_KEYS = ("clearance", "retract", "feed", "top", "bottom")
 HEIGHT_TITLES = {
-    "clearance": "Clearance Height",
-    "retract": "Retract Height",
-    "feed": "Feed Height",
-    "top": "Top Height",
-    "bottom": "Bottom Height",
+    "clearance": tr("Clearance Height"),
+    "retract": tr("Retract Height"),
+    "feed": tr("Feed Height"),
+    "top": tr("Top Height"),
+    "bottom": tr("Bottom Height"),
 }
 FROM_TITLES = {
-    "retract": "Retract height",
-    "feed": "Feed height",
-    "top": "Top height",
-    "bottom": "Bottom height",
-    "model_top": "Model top",
-    "model_bottom": "Model bottom",
-    "stock_top": "Stock top",
-    "stock_bottom": "Stock bottom",
-    "selection": "Selected contour(s)",
-    "hole_top": "Hole top",
-    "hole_bottom": "Hole bottom",
-    "origin": "Origin (absolute)",
+    "retract": tr("Retract height"),
+    "feed": tr("Feed height"),
+    "top": tr("Top height"),
+    "bottom": tr("Bottom height"),
+    "model_top": tr("Model top"),
+    "model_bottom": tr("Model bottom"),
+    "stock_top": tr("Stock top"),
+    "stock_bottom": tr("Stock bottom"),
+    "selection": tr("Selected contour(s)"),
+    "hole_top": tr("Hole top"),
+    "hole_bottom": tr("Hole bottom"),
+    "origin": tr("Origin (absolute)"),
 }
 _BASE_FROM = ["model_top", "model_bottom", "stock_top", "stock_bottom", "selection", "origin"]
 HEIGHT_FROM = {
@@ -667,32 +737,50 @@ def resolve_heights(heights, refs):
             source = spec.get("from")
             if source in HEIGHT_KEYS:
                 if source == key:
-                    raise CamError("%s cannot be measured from itself." % HEIGHT_TITLES[key])
+                    raise CamError(
+                        tr("{height} cannot be measured from itself.", height=HEIGHT_TITLES[key])
+                    )
                 if source not in out:
                     continue
                 base = out[source]
             elif source in known:
                 base = known[source]
             else:
-                raise CamError("%s: unknown reference %r." % (HEIGHT_TITLES[key], source))
+                raise CamError(
+                    tr(
+                        "{height}: unknown reference {name}.",
+                        height=HEIGHT_TITLES[key],
+                        name="%r" % (source,),
+                    )
+                )
             out[key] = base + _number(spec.get("offset", 0.0), HEIGHT_TITLES[key])
             pending.remove(key)
     if pending:
         raise CamError(
-            "%s are measured from each other in a circle: measure one from the stock or the model."
-            % " and ".join(HEIGHT_TITLES[k] for k in pending)
+            tr(
+                "{heights} are measured from each other in a circle: measure one from the stock or the model.",
+                heights=and_list([HEIGHT_TITLES[k] for k in pending]),
+            )
         )
     order = ("clearance", "retract", "feed", "top")
     for upper, lower in zip(order, order[1:]):
         if out[upper] < out[lower] - EPS:
             raise CamError(
-                "%s (%s mm) is below %s (%s mm): raise it."
-                % (HEIGHT_TITLES[upper], fmt(out[upper]), HEIGHT_TITLES[lower], fmt(out[lower]))
+                tr(
+                    "{upper} ({upper_z} mm) is below {lower} ({lower_z} mm): raise it.",
+                    upper=HEIGHT_TITLES[upper],
+                    upper_z=fmt(out[upper]),
+                    lower=HEIGHT_TITLES[lower],
+                    lower_z=fmt(out[lower]),
+                )
             )
     if out["bottom"] > out["top"] + EPS:
         raise CamError(
-            "Bottom Height (%s mm) is above Top Height (%s mm): there is nothing to cut."
-            % (fmt(out["bottom"]), fmt(out["top"]))
+            tr(
+                "Bottom Height ({bottom} mm) is above Top Height ({top} mm): there is nothing to cut.",
+                bottom=fmt(out["bottom"]),
+                top=fmt(out["top"]),
+            )
         )
     return out
 
@@ -722,37 +810,44 @@ def heights_inside_text(inside, heights, stock_top):
     """What heights_inside found, for people ("" for nothing)."""
     if not inside:
         return ""
-    names = ["%s (%s mm)" % (HEIGHT_TITLES[k], fmt(heights[k])) for k in inside]
-    one = len(names) == 1
-    return (
-        "The %s %s inside the stock (its top is at %s mm): the tool goes there at rapid speed and "
-        "can break, unless an operation before took that material away. Raise %s over the stock "
-        "(Heights tab)."
-        % (
-            names[0] if one else ", ".join(names[:-1]) + " and " + names[-1],
-            "is" if one else "are",
-            fmt(stock_top),
-            "it" if one else "them",
-        )
+    names = [tfmt("{height} ({z} mm)", height=HEIGHT_TITLES[k], z=fmt(heights[k])) for k in inside]
+    return trn(
+        "The {heights} is inside the stock (its top is at {top} mm): the tool goes there at rapid "
+        "speed and can break, unless an operation before took that material away. Raise it over "
+        "the stock (Heights tab).",
+        "The {heights} are inside the stock (its top is at {top} mm): the tool goes there at rapid "
+        "speed and can break, unless an operation before took that material away. Raise them over "
+        "the stock (Heights tab).",
+        len(names),
+        heights=(
+            names[0]
+            if len(names) == 1
+            else tr("{names} and {last}", names=tjoin(", ", names[:-1]), last=names[-1])
+        ),
+        top=fmt(stock_top),
     )
 
 
 # -- tools -----------------------------------------------------------------------------------
 # type -> (title, FreeCAD tool-bit shape file, FreeCAD shape type)
 TOOL_TYPES = {
-    "flat": ("Flat end mill", "endmill.fcstd", "Endmill"),
-    "ball": ("Ball end mill", "ballend.fcstd", "Ballend"),
-    "bull": ("Bull nose end mill", "bullnose.fcstd", "Bullnose"),
-    "face": ("Face mill", "endmill.fcstd", "Endmill"),
-    "chamfer": ("Chamfer mill", "chamfer.fcstd", "Chamfer"),
-    "drill": ("Drill", "drill.fcstd", "Drill"),
-    "spot": ("Spot drill", "drill.fcstd", "Drill"),
-    "tap": ("Tap", "tap.fcstd", "Tap"),
-    "thread": ("Thread mill", "thread-mill.fcstd", "ThreadMill"),
+    "flat": (tr("Flat end mill"), "endmill.fcstd", "Endmill"),
+    "ball": (tr("Ball end mill"), "ballend.fcstd", "Ballend"),
+    "bull": (tr("Bull nose end mill"), "bullnose.fcstd", "Bullnose"),
+    "face": (tr("Face mill"), "endmill.fcstd", "Endmill"),
+    "chamfer": (tr("Chamfer mill"), "chamfer.fcstd", "Chamfer"),
+    "drill": (tr("Drill", about="the cutting tool"), "drill.fcstd", "Drill"),
+    "spot": (tr("Spot drill"), "drill.fcstd", "Drill"),
+    "tap": (tr("Tap", about="the cutting tool that makes threads"), "tap.fcstd", "Tap"),
+    "thread": (tr("Thread mill"), "thread-mill.fcstd", "ThreadMill"),
 }
 MILLS = ("flat", "ball", "bull", "face")
-TOOL_MATERIALS = ("Carbide", "HSS")
-COOLANTS = (("disabled", "Disabled"), ("flood", "Flood"), ("mist", "Mist"))
+TOOL_MATERIALS = (tr("Carbide"), "HSS")
+COOLANTS = (
+    ("disabled", tr("Disabled", about="coolant")),
+    ("flood", tr("Flood", about="coolant")),
+    ("mist", tr("Mist", about="coolant")),
+)
 MAX_SPINDLE = 24000.0
 TOOL_DEFAULTS = {
     "id": "",
@@ -808,7 +903,12 @@ def tool(given=None):
     """A tool, complete (missing values from TOOL_DEFAULTS and the diameter)."""
     out = merge(TOOL_DEFAULTS, given)
     if out["type"] not in TOOL_TYPES:
-        raise CamError("Unknown tool type %r." % (out["type"],))
+        raise CamError(
+            tr(
+                "Unknown tool type {name}.",
+                name="%r" % (out["type"],),
+            )
+        )
     for key in (
         "diameter",
         "shaft_diameter",
@@ -832,7 +932,7 @@ def tool(given=None):
         out["number"] = int(out["number"])
         out["flutes"] = int(out["flutes"])
     except (TypeError, ValueError, OverflowError):
-        raise CamError("The tool number and the number of flutes are whole numbers.")
+        raise CamError(tr("The tool number and the number of flutes are whole numbers."))
     out["unit"] = "in" if str(out.get("unit")) in ("in", "inch", "inches") else "mm"
     out["presets"] = _presets_of(out.get("presets"))
     if not out["name"]:
@@ -860,37 +960,39 @@ def tool_problems(t):
     """What is wrong with a tool definition (sentences), [] when it can cut."""
     out = []
     if t["diameter"] <= 0:
-        out.append("The diameter must be more than 0.")
+        out.append(tr("The diameter must be more than 0."))
     if t["flute_length"] <= 0:
-        out.append("The flute length must be more than 0.")
+        out.append(tr("The flute length must be more than 0."))
     if t["overall_length"] < t["flute_length"] - EPS:
-        out.append("The overall length is shorter than the flute length.")
+        out.append(tr("The overall length is shorter than the flute length."))
     if t["flutes"] < 1:
-        out.append("A tool has at least one flute.")
+        out.append(tr("A tool has at least one flute."))
     if t["number"] < 0 or t["number"] > 9999:
-        out.append("The tool number is between 0 and 9999.")
+        out.append(tr("The tool number is between 0 and 9999."))
     if t["type"] == "bull" and not (0 < t["corner_radius"] < t["diameter"] / 2.0):
-        out.append("The corner radius must be between 0 and half the diameter.")
+        out.append(tr("The corner radius must be between 0 and half the diameter."))
     if t["type"] in ("drill", "spot") and not (30.0 <= t["tip_angle"] <= 180.0):
-        out.append("The tip angle is between 30 and 180 degrees.")
+        out.append(tr("The tip angle is between 30 and 180 degrees."))
     if t["type"] == "chamfer" and not (5.0 <= t["taper_angle"] <= 85.0):
-        out.append("The taper angle is between 5 and 85 degrees.")
+        out.append(tr("The taper angle is between 5 and 85 degrees."))
     if t["type"] == "chamfer" and t["tip_diameter"] >= t["diameter"]:
-        out.append("The tip diameter must be smaller than the diameter.")
+        out.append(tr("The tip diameter must be smaller than the diameter."))
     if t["type"] == "tap" and t.get("hand", "right") not in ("right", "left"):
-        out.append("A tap is right hand or left hand.")
+        out.append(tr("A tap is right hand or left hand."))
     if t["type"] == "tap" and not (0.0 < t["pitch"] <= t["diameter"] / 2.0):
-        out.append("A tap needs its pitch (mm a turn), more than 0 and at most half its diameter.")
+        out.append(
+            tr("A tap needs its pitch (mm a turn), more than 0 and at most half its diameter.")
+        )
     if t["type"] == "thread":
         if not 0.0 <= t["neck_diameter"] < t["diameter"]:
-            out.append("The neck of a thread mill must be thinner than its diameter.")
+            out.append(tr("The neck of a thread mill must be thinner than its diameter."))
         if t["pitch"] < 0.0 or t["tip_width"] < 0.0:
-            out.append("The pitch and the tip width cannot be less than 0.")
+            out.append(tr("The pitch and the tip width cannot be less than 0."))
     c = t["cutting"]
     if c["spindle_speed"] <= 0:
-        out.append("The spindle speed must be more than 0.")
+        out.append(tr("The spindle speed must be more than 0."))
     if c["cutting_feed"] <= 0 or c["plunge_feed"] <= 0:
-        out.append("The cutting and plunge feedrates must be more than 0.")
+        out.append(tr("The cutting and plunge feedrates must be more than 0."))
     return out
 
 
@@ -902,12 +1004,22 @@ def length_text(mm, unit="mm"):
 
 def tool_size_name(t):
     title = TOOL_TYPES[t["type"]][0].lower()
-    return "%s %s" % (length_text(t["diameter"], t.get("unit", "mm")), title)
+    return tfmt("{size} {kind}", size=length_text(t["diameter"], t.get("unit", "mm")), kind=title)
+
+
+def tool_name(t):
+    """A tool's name for a person: one that Fission 180 gave it (kept in English) in the window's
+    language, one that a person gave as it is."""
+    usual = tool_size_name(t)
+    name = t.get("name") or usual
+    if t["type"] == "tap" and t.get("thread") and name == "%s tap" % t["thread"]:  # no-tr
+        return tr("{thread} tap", thread=t["thread"])
+    return usual if name == usual else name
 
 
 def tool_title(t):
     """How a tool is shown in lists: "#3 - 6 mm flat end mill"."""
-    return "#%d - %s" % (int(t.get("number", 0)), t.get("name") or tool_size_name(t))
+    return tfmt("#{number} - {name}", number=int(t.get("number", 0)), name=tool_name(t))
 
 
 # what makes two tools different cutters in the machine (their cutting data may differ)
@@ -929,6 +1041,27 @@ TOOL_SHAPE = (
     "neck_diameter",
     "tip_width",
 )
+
+
+# what TOOL_SHAPE's sizes are called inside a sentence
+SHAPE_WORDS = {
+    "type": tr("type"),
+    "diameter": tr("diameter"),
+    "shaft_diameter": tr("shaft diameter"),
+    "flute_length": tr("flute length"),
+    "shoulder_length": tr("shoulder length"),
+    "body_length": tr("body length"),
+    "overall_length": tr("overall length"),
+    "flutes": tr("flutes"),
+    "corner_radius": tr("corner radius"),
+    "taper_angle": tr("taper angle"),
+    "tip_angle": tr("tip angle"),
+    "tip_diameter": tr("tip diameter"),
+    "pitch": tr("pitch"),
+    "hand": tr("hand", about="right or left hand thread"),
+    "neck_diameter": tr("neck diameter"),
+    "tip_width": tr("tip width"),
+}
 
 
 def same_cutter(a, b):
@@ -960,7 +1093,7 @@ def tool_number_clashes(uses):
         cutters = list(seen[number].values())
         if len(cutters) < 2:
             continue
-        names = [t.get("name") or tool_size_name(t) for t, _labels in cutters]
+        names = [tool_name(t) for t, _labels in cutters]
         if len(set(names)) < len(names):
             # two cutters of one name ("the 6 mm flat end mill and the 6 mm flat end mill"):
             # say what tells them apart
@@ -972,15 +1105,20 @@ def tool_number_clashes(uses):
             if differ:
                 key = differ[0]
                 names = [
-                    "%s, %s %s" % (n, key.replace("_", " "), _shape_value(t, key))
+                    tfmt(
+                        "{tool}, {measure} {size}",
+                        tool=n,
+                        measure=SHAPE_WORDS[key],
+                        size=_shape_value(t, key),
+                    )
                     for n, (t, _l) in zip(names, cutters)
                 ]
         out.append(
-            "T%d is %s: give each its own number (Tool Library > Edit > Post Processor)."
-            % (
-                number,
-                " and ".join(
-                    "the %s (%s)" % (name, ", ".join(labels))
+            tr(
+                "T{number} is {tools}: give each its own number (Tool Library > Edit > Post Processor).",
+                number=number,
+                tools=and_list(
+                    tr("the {tool} ({operations})", tool=name, operations=", ".join(labels))
                     for name, (_t, labels) in zip(names, cutters)
                 ),
             )
@@ -990,6 +1128,12 @@ def tool_number_clashes(uses):
 
 def _shape_value(t, key):
     value = t.get(key)
+    if key == "hand":
+        return (
+            tr("left", about="right or left hand thread")
+            if value == "left"
+            else tr("right", about="right or left hand thread")
+        )
     if key in ("flutes",) or not isinstance(value, (int, float)):
         return str(value)
     if key.endswith("angle"):
@@ -1071,14 +1215,14 @@ def cutting_data(tool_type, diameter, flutes=2, material="Carbide", pitch=0.0):
 # feed a turn as a part of the diameter). Chip loads: the low end of published router charts
 # (1/8 and 1/4 in cutters); metals: half to three quarters of handbook values for a rigid mill.
 STOCK_MATERIALS = {
-    "foam": ("Foam and wax", 600.0, 18000.0, 0.018, 1.0, 0.5, 60.0, 0.03),
-    "softwood": ("Softwood", 500.0, 18000.0, 0.012, 0.5, 0.45, 60.0, 0.025),
-    "hardwood": ("Hardwood", 450.0, 18000.0, 0.009, 0.35, 0.4, 50.0, 0.02),
-    "sheet": ("Plywood and MDF", 450.0, 18000.0, 0.012, 0.5, 0.45, 60.0, 0.025),
-    "plastic": ("Acrylic and plastics", 300.0, 16000.0, 0.012, 0.35, 0.4, 30.0, 0.015),
-    "aluminum": ("Aluminum", 200.0, 24000.0, 0.006, 0.25, 0.35, 60.0, 0.018),
-    "brass": ("Brass", 150.0, 24000.0, 0.006, 0.2, 0.35, 45.0, 0.018),
-    "steel": ("Mild steel", 80.0, 24000.0, 0.005, 0.15, 0.3, 20.0, 0.012),
+    "foam": (tr("Foam and wax"), 600.0, 18000.0, 0.018, 1.0, 0.5, 60.0, 0.03),
+    "softwood": (tr("Softwood"), 500.0, 18000.0, 0.012, 0.5, 0.45, 60.0, 0.025),
+    "hardwood": (tr("Hardwood"), 450.0, 18000.0, 0.009, 0.35, 0.4, 50.0, 0.02),
+    "sheet": (tr("Plywood and MDF"), 450.0, 18000.0, 0.012, 0.5, 0.45, 60.0, 0.025),
+    "plastic": (tr("Acrylic and plastics"), 300.0, 16000.0, 0.012, 0.35, 0.4, 30.0, 0.015),
+    "aluminum": (tr("Aluminum"), 200.0, 24000.0, 0.006, 0.25, 0.35, 60.0, 0.018),
+    "brass": (tr("Brass"), 150.0, 24000.0, 0.006, 0.2, 0.35, 45.0, 0.018),
+    "steel": (tr("Mild steel"), 80.0, 24000.0, 0.005, 0.15, 0.3, 20.0, 0.012),
 }
 CUSTOM_PRESET = ""  # the tool's own cutting data, as its library has it
 OWN_PRESET = "own:"  # a preset of one's own, by its name
@@ -1089,7 +1233,7 @@ def preset_choices(t):
     then the materials."""
     made = [(row["name"], OWN_PRESET + row["name"]) for row in (t or {}).get("presets") or []]
     return (
-        [("The tool's own", CUSTOM_PRESET)]
+        [(tr("The tool's own"), CUSTOM_PRESET)]
         + made
         + [(row[0], key) for key, row in STOCK_MATERIALS.items()]
     )
@@ -1105,12 +1249,16 @@ def add_preset(t, name, cutting):
     """Tool `t` with `cutting` kept as its preset `name` (one of that name is replaced)."""
     name = str(name or "").strip()
     if not name:
-        raise CamError("Give the preset a name, for example the material you cut.")
-    if name.lower() in [row[0].lower() for row in STOCK_MATERIALS.values()] + ["the tool's own"]:
-        raise CamError("%s is one of Fission 180's own presets: choose another name." % name)
+        raise CamError(tr("Give the preset a name, for example the material you cut."))
+    if name.lower() in [row[0].lower() for row in STOCK_MATERIALS.values()] + [
+        "the tool's own"  # no-tr
+    ]:
+        raise CamError(
+            tr("{name} is one of Fission 180's own presets: choose another name.", name=name)
+        )
     data = merge(TOOL_DEFAULTS["cutting"], cutting)
     if data["spindle_speed"] <= 0 or data["cutting_feed"] <= 0 or data["plunge_feed"] <= 0:
-        raise CamError("The spindle speed and the feedrates must be more than 0.")
+        raise CamError(tr("The spindle speed and the feedrates must be more than 0."))
     rows = list(t.get("presets") or [])
     at = [i for i, row in enumerate(rows) if row["name"].lower() == name.lower()]
     if at:
@@ -1124,10 +1272,10 @@ def rename_preset(t, key, name):
     """Tool `t` with one of its own presets called something else."""
     row = own_preset(t, key)
     if row is None:
-        raise CamError("Pick a preset of your own first.")
+        raise CamError(tr("Pick a preset of your own first."))
     name = str(name or "").strip()
     if name.lower() != row["name"].lower() and own_preset(t, OWN_PRESET + name):
-        raise CamError("This tool has a preset called %s already." % name)
+        raise CamError(tr("This tool has a preset called {name} already.", name=name))
     made = add_preset(tool(merge(t, {"presets": []})), name, row["cutting"])  # (checks the name)
     rows = [made["presets"][0] if r is row else r for r in t["presets"]]
     return tool(merge(t, {"presets": rows}))
@@ -1136,7 +1284,7 @@ def rename_preset(t, key, name):
 def delete_preset(t, key):
     row = own_preset(t, key)
     if row is None:
-        raise CamError("Pick a preset of your own first.")
+        raise CamError(tr("Pick a preset of your own first."))
     return tool(merge(t, {"presets": [r for r in t["presets"] if r is not row]}))
 
 
@@ -1153,9 +1301,15 @@ def preset_data(t, key):
 def _stock_data(t, key):
     if key not in STOCK_MATERIALS:
         raise CamError(
-            "This tool has no preset %r." % str(key)[len(OWN_PRESET) :]
+            tr(
+                "This tool has no preset {name}.",
+                name="%r" % (str(key)[len(OWN_PRESET) :]),
+            )
             if str(key).startswith(OWN_PRESET)
-            else "Unknown preset %r." % (key,)
+            else tr(
+                "Unknown preset {name}.",
+                name="%r" % (key,),
+            )
         )
     out = dict(t["cutting"])
     if t["type"] == "tap":
@@ -1325,13 +1479,17 @@ def er_holder(t):
     if not found:
         return t
     _shank, name, nut, collet = found[0]
-    t["holder"] = {"name": "%s collet chuck" % name, "diameter": nut, "length": HOLDER_LENGTH}
+    kept = "%s collet chuck" % name  # no-tr (a name the design keeps)
+    t["holder"] = {"name": kept, "diameter": nut, "length": HOLDER_LENGTH}
     grip = 0.8 * collet
     t["body_length"] = round(
         max(float(t["overall_length"]) - grip, float(t["shoulder_length"]) + 2.0), 3
     )
     t["overall_length"] = round(max(float(t["overall_length"]), t["body_length"]), 3)
     return t
+
+
+SAMPLES = "Fission 180 samples"  # no-tr (kept with the tool)
 
 
 def _sample(unit):
@@ -1385,7 +1543,7 @@ def _sample(unit):
         for size in sizes[tool_type]:
             t = er_holder(make_tool(tool_type, size * scale, unit=unit, number=number))
             t["id"] = "sample-%s-%s-%s" % (unit, tool_type, fmt(size, 4).replace(".", "_"))
-            t["vendor"] = "Fission 180 samples"
+            t["vendor"] = SAMPLES
             out.append(t)
             number += 1
     for size, pitch, name in taps:
@@ -1394,18 +1552,18 @@ def _sample(unit):
                 "tap", size * scale, unit=unit, number=number, pitch=pitch * scale, thread=name
             )
         )
-        t["name"] = "%s tap" % name
+        t["name"] = "%s tap" % name  # no-tr (tool_name shows it)
         t["id"] = "sample-%s-tap-%s" % (
             unit,
             name.replace("/", "_").replace("#", "").replace(" ", "_"),
         )
-        t["vendor"] = "Fission 180 samples"
+        t["vendor"] = SAMPLES
         out.append(t)
         number += 1
     for size in threads:  # (last: the numbers of the others stay)
         t = er_holder(make_tool("thread", size * scale, unit=unit, number=number))
         t["id"] = "sample-%s-thread-%s" % (unit, fmt(size, 4).replace(".", "_"))
-        t["vendor"] = "Fission 180 samples"
+        t["vendor"] = SAMPLES
         out.append(t)
         number += 1
     return out
@@ -1504,7 +1662,7 @@ def from_fctb(data):
     """A tool from FreeCAD's tool-bit file content (Fission 180's own files carry the whole
     definition under "attribute"; a file FreeCAD wrote gives what its parameters say)."""
     if not isinstance(data, dict):
-        raise CamError("That is not a tool file.")
+        raise CamError(tr("That is not a tool file."))
     attribute = data.get("attribute")
     own = (attribute.get("fission180") if isinstance(attribute, dict) else None) or None
     if own and isinstance(own, dict):
@@ -1518,10 +1676,15 @@ def from_fctb(data):
     shape_type = shape_type.replace("-", "")
     tool_type = _FROM_SHAPE.get(shape_type)
     if tool_type is None:
-        raise CamError("Fission 180 has no tool type for FreeCAD's %r." % (data.get("shape-type"),))
+        raise CamError(
+            tr(
+                "Fission 180 has no tool type for FreeCAD's {name}.",
+                name="%r" % (data.get("shape-type"),),  # no-tr
+            )
+        )
     p = data.get("parameter") or {}
     if not isinstance(p, dict):
-        raise CamError("That tool file's parameters are not readable.")
+        raise CamError(tr("That tool file's parameters are not readable."))
     d = _mm_of(p.get("Diameter"), 6.0)
     given = {
         "id": data.get("id") or "",
@@ -1554,100 +1717,100 @@ def from_fctb(data):
 
 
 # -- operations ------------------------------------------------------------------------------
-GROUPS = (("2d", "2D"), ("3d", "3D"), ("drilling", "DRILLING"))
+GROUPS = (("2d", "2D"), ("3d", "3D"), ("drilling", tr("DRILLING")))
 # kind -> what it is. "engine": FreeCAD's Path.Op module; "geometry": what can be picked;
 # "needs": whether a pick is needed; "tools": tool types it cuts with; "bottom": where its
 # Bottom Height is measured from by default; "curves": sketch curves and texts can be picked too.
 OPERATIONS = {
     "face": {
-        "title": "Face",
+        "title": tr("Face", about="machining operation"),
         "group": "2d",
         "engine": "MillFace",
         "geometry": ("faces",),
         "needs": False,
         "tools": ("face", "flat", "bull"),
         "bottom": "model_top",
-        "what": "Stock Contours",
+        "what": tr("Stock Contours"),
     },
     "adaptive2d": {
         "curves": True,
-        "title": "2D Adaptive Clearing",
+        "title": tr("2D Adaptive Clearing"),
         "group": "2d",
         "engine": "Adaptive",
         "geometry": ("faces", "edges"),
         "needs": True,
         "tools": ("flat", "bull"),
         "bottom": "selection",
-        "what": "Pocket Selection",
+        "what": tr("Pocket Selection"),
     },
     "pocket2d": {
         "curves": True,
-        "title": "2D Pocket",
+        "title": tr("2D Pocket"),
         "group": "2d",
         "engine": "PocketShape",
         "geometry": ("faces", "edges"),
         "needs": True,
         "tools": ("flat", "bull"),
         "bottom": "selection",
-        "what": "Pocket Selection",
+        "what": tr("Pocket Selection"),
     },
     "contour2d": {
         "curves": True,
-        "title": "2D Contour",
+        "title": tr("2D Contour"),
         "group": "2d",
         "engine": "Profile",
         "geometry": ("faces", "edges"),
         "needs": True,
         "tools": ("flat", "bull", "ball"),
         "bottom": "selection",
-        "what": "Contour Selection",
+        "what": tr("Contour Selection"),
     },
     "slot": {
         "curves": True,
-        "title": "Slot",
+        "title": tr("Slot", about="machining operation"),
         "group": "2d",
         "engine": "Slot",
         "geometry": ("faces", "edges"),
         "needs": True,
         "tools": ("flat", "bull", "ball"),
         "bottom": "selection",
-        "what": "Slot Selection",
+        "what": tr("Slot Selection"),
     },
     "trace": {
         "curves": True,
-        "title": "Trace",
+        "title": tr("Trace", about="machining operation"),
         "group": "2d",
         "engine": "Engrave",
         "geometry": ("edges",),
         "needs": True,
         "tools": ("flat", "ball", "bull", "chamfer"),
         "bottom": "selection",
-        "what": "Curve Selection",
+        "what": tr("Curve Selection"),
     },
     "engrave": {
         "curves": True,
-        "title": "Engrave",
+        "title": tr("Engrave"),
         "group": "2d",
         "engine": "Engrave",
         "geometry": ("edges", "faces"),
         "needs": True,
         "tools": ("chamfer", "ball", "flat"),
         "bottom": "selection",
-        "what": "Contour Selection",
+        "what": tr("Contour Selection"),
     },
     "chamfer2d": {
         "curves": True,
-        "title": "2D Chamfer",
+        "title": tr("2D Chamfer"),
         "group": "2d",
         "engine": "Deburr",
         "geometry": ("edges", "faces"),
         "needs": True,
         "tools": ("chamfer",),
         "bottom": "selection",
-        "what": "Contour Selection",
+        "what": tr("Contour Selection"),
     },
     "thread": {
-        "title": "Thread",
+        "title": tr("Thread", about="machining operation"),
         "group": "2d",
         "engine": "ThreadMilling",
         "geometry": ("holes",),  # (and round bosses: "bosses")
@@ -1655,126 +1818,126 @@ OPERATIONS = {
         "needs": True,
         "tools": ("thread",),
         "bottom": "hole_bottom",
-        "what": "Circular Face Selection",
+        "what": tr("Circular Face Selection"),
     },
     "bore": {
-        "title": "Bore",
+        "title": tr("Bore"),
         "group": "2d",
         "engine": "Helix",
         "geometry": ("holes",),
         "needs": True,
         "tools": ("flat", "bull"),
         "bottom": "hole_bottom",
-        "what": "Circular Face Selection",
+        "what": tr("Circular Face Selection"),
     },
     "circular": {
-        "title": "Circular",
+        "title": tr("Circular", about="machining operation"),
         "group": "2d",
         "engine": "Helix",
         "geometry": ("holes",),
         "needs": True,
         "tools": ("flat", "bull"),
         "bottom": "hole_bottom",
-        "what": "Circular Face Selection",
+        "what": tr("Circular Face Selection"),
     },
     "drill": {
-        "title": "Drill",
+        "title": tr("Drill"),
         "group": "drilling",
         "engine": "Drilling",
         "geometry": ("holes",),
         "needs": True,
         "tools": ("drill", "spot", "tap"),
         "bottom": "hole_bottom",
-        "what": "Hole Faces",
+        "what": tr("Hole Faces"),
     },
     "adaptive3d": {
         "curves": True,  # (the Machining Boundary's)
-        "title": "Adaptive Clearing",
+        "title": tr("Adaptive Clearing"),
         "group": "3d",
         "engine": "Adaptive",
         "geometry": (),
         "needs": False,
         "tools": ("flat", "bull"),
         "bottom": "model_bottom",
-        "what": "Machining Boundary",
+        "what": tr("Machining Boundary"),
     },
     "pocket3d": {
-        "title": "Pocket Clearing",
+        "title": tr("Pocket Clearing"),
         "group": "3d",
         "engine": "Pocket",
         "geometry": ("faces",),
         "needs": True,
         "tools": ("flat", "bull", "ball"),
         "bottom": "selection",
-        "what": "Pocket Faces",
+        "what": tr("Pocket Faces"),
     },
     "parallel": {
         "curves": True,  # (the Machining Boundary's)
-        "title": "Parallel",
+        "title": tr("Parallel", about="machining operation"),
         "group": "3d",
         "engine": "Surface",
         "geometry": (),
         "needs": False,
         "tools": ("ball", "bull", "flat"),
         "bottom": "model_bottom",
-        "what": "Machining Boundary",
+        "what": tr("Machining Boundary"),
         "ocl": True,
     },
     "contour3d": {
         "curves": True,  # (the Machining Boundary's)
-        "title": "Contour",
+        "title": tr("Contour"),
         "group": "3d",
         "engine": "Waterline",
         "geometry": (),
         "needs": False,
         "tools": ("ball", "bull", "flat"),
         "bottom": "model_bottom",
-        "what": "Machining Boundary",
+        "what": tr("Machining Boundary"),
         "ocl": True,
     },
     "scallop": {
         "curves": True,  # (the Machining Boundary's)
-        "title": "Scallop",
+        "title": tr("Scallop"),
         "group": "3d",
         "engine": "Surface",  # (Fission 180's own: manufacture_surface)
         "geometry": (),
         "needs": False,
         "tools": ("ball", "bull", "flat"),
         "bottom": "model_bottom",
-        "what": "Machining Boundary",
+        "what": tr("Machining Boundary"),
     },
     "pencil": {
         "curves": True,  # (the Machining Boundary's)
-        "title": "Pencil",
+        "title": tr("Pencil"),
         "group": "3d",
         "engine": "Surface",  # (Fission 180's own: manufacture_surface)
         "geometry": (),
         "needs": False,
         "tools": ("ball", "bull", "flat"),
         "bottom": "model_bottom",
-        "what": "Machining Boundary",
+        "what": tr("Machining Boundary"),
     },
     "spiral": {
         "curves": True,  # (the Machining Boundary's)
-        "title": "Spiral",
+        "title": tr("Spiral"),
         "group": "3d",
         "engine": "Surface",  # (Fission 180's own: manufacture_surface)
         "geometry": (),
         "needs": False,
         "tools": ("ball", "bull", "flat"),
         "bottom": "model_bottom",
-        "what": "Machining Boundary",
+        "what": tr("Machining Boundary"),
     },
     "radial": {
         "curves": True,  # (the Machining Boundary's)
-        "title": "Radial",
+        "title": tr("Radial"),
         "group": "3d",
         "engine": "Surface",  # (Fission 180's own: manufacture_surface)
         "geometry": (),
         "needs": False,
         "tools": ("ball", "bull", "flat"),
         "bottom": "model_bottom",
-        "what": "Machining Boundary",
+        "what": tr("Machining Boundary"),
     },
 }
 # the 3D strategies FreeCAD's CAM has not: Fission 180's own (manufacture_surface)
@@ -1782,39 +1945,51 @@ SURFACE_KINDS = ("scallop", "pencil", "spiral", "radial")
 CENTER_KINDS = ("spiral", "radial")  # (with a Center Point)
 # Fusion's entries Fission 180 lists greyed, with why (kind -> (title, group, reason))
 NOT_BUILT = {
-    "steep_shallow": ("Steep and Shallow", "3d", "A Fusion extension; FreeCAD's engine has none."),
+    "steep_shallow": (
+        tr("Steep and Shallow"),
+        "3d",
+        tr("A Fusion extension; FreeCAD's engine has none."),
+    ),
 }
-OCL_MISSING = (
+OCL_MISSING = tr(
     "This strategy needs the OpenCAMLib library, which this FreeCAD build does not include."
 )
 DRILL_CYCLES = (
-    ("drilling", "Drilling - rapid out", True),
-    ("counterboring", "Counterboring - dwell and rapid out", True),
-    ("chip_breaking", "Chip breaking - partial retract", True),
-    ("deep_drilling", "Deep drilling - full retract", True),
-    ("tapping", "Tapping", True),
-    ("reaming", "Reaming - feed out", True),
-    ("boring", "Boring - dwell and feed out", False),
+    ("drilling", tr("Drilling - rapid out"), True),
+    ("counterboring", tr("Counterboring - dwell and rapid out"), True),
+    ("chip_breaking", tr("Chip breaking - partial retract"), True),
+    ("deep_drilling", tr("Deep drilling - full retract"), True),
+    ("tapping", tr("Tapping"), True),
+    ("reaming", tr("Reaming - feed out"), True),
+    ("boring", tr("Boring - dwell and feed out"), False),
 )
 # why the cycles that are not built are not (FreeCAD 1.1.4's drilling: G81, G82, G83, G73, G85)
 DRILL_CYCLE_WHY = {
-    "boring": "FreeCAD's drilling has no dwell before feeding out (G89).",
+    "boring": tr("FreeCAD's drilling has no dwell before feeding out (G89)."),
 }
 CLIMB_ONLY = ("adaptive2d", "adaptive3d")  # (FreeCAD's Adaptive has no other way)
-DIRECTIONS = (("climb", "Left (climb milling)"), ("conventional", "Right (conventional milling)"))
-RAMPS = (("plunge", "Plunge"), ("helix", "Helix"), ("profile", "Profile"), ("zigzag", "Zig-zag"))
-TAB_SHAPES = (("rectangular", "Rectangular"), ("triangular", "Triangular"))
+DIRECTIONS = (
+    ("climb", tr("Left (climb milling)")),
+    ("conventional", tr("Right (conventional milling)")),
+)
+RAMPS = (
+    ("plunge", tr("Plunge")),
+    ("helix", tr("Helix")),
+    ("profile", tr("Profile", about="ramp type: down along the contour")),
+    ("zigzag", tr("Zig-zag")),
+)
+TAB_SHAPES = (("rectangular", tr("Rectangular")), ("triangular", tr("Triangular")))
 TAB_POSITIONING = (
-    ("distance", "By distance"),
-    ("count", "Number of tabs"),
-    ("points", "At points"),
+    ("distance", tr("By distance")),
+    ("count", tr("Number of tabs")),
+    ("points", tr("At points")),
 )
 COMPENSATIONS = (
-    ("computer", "In computer", True),
-    ("control", "In control", True),
-    ("wear", "Wear", True),
-    ("inverse_wear", "Inverse wear", True),
-    ("off", "Off", True),
+    ("computer", tr("In computer"), True),
+    ("control", tr("In control"), True),
+    ("wear", tr("Wear", about="cutter compensation type"), True),
+    ("inverse_wear", tr("Inverse wear"), True),
+    ("off", tr("Off"), True),
 )
 # the compensation types that write G41 / G42 for the machine (2D Contour only)
 MACHINE_COMP = ("control", "wear", "inverse_wear")
@@ -1822,29 +1997,29 @@ MACHINE_COMP = ("control", "wear", "inverse_wear")
 # the 3D strategies that cut the whole part, and Fusion's Machining Boundary for them
 BOUNDARY_KINDS = ("adaptive3d", "parallel", "contour3d") + SURFACE_KINDS
 BOUNDARIES = (
-    ("none", "None"),
-    ("box", "Bounding Box"),
-    ("silhouette", "Silhouette"),
-    ("selection", "Selection"),
+    ("none", tr("None")),
+    ("box", tr("Bounding Box")),
+    ("silhouette", tr("Silhouette")),
+    ("selection", tr("Selection")),
 )
 CONTAINMENTS = (
-    ("inside", "Tool Inside"),
-    ("center", "Tool Center On It"),
-    ("outside", "Tool Outside"),
+    ("inside", tr("Tool Inside")),
+    ("center", tr("Tool Center On It")),
+    ("outside", tr("Tool Outside")),
 )
 # Rest Machining: only what a tool before (or the operations before) left
 REST_KINDS = ("pocket2d", "adaptive2d", "adaptive3d", "pocket3d", "parallel", "contour3d")
 REST_KINDS += SURFACE_KINDS
-REST_SOURCES = (("tool", "From Tool"), ("operations", "From Operations Before"))
+REST_SOURCES = (("tool", tr("From Tool")), ("operations", tr("From Operations Before")))
 
 # Scallop, Spiral, Radial: which end of the surface is cut first
-ORDERS = (("outside_in", "Outside In"), ("inside_out", "Inside Out"))
+ORDERS = (("outside_in", tr("Outside In")), ("inside_out", tr("Inside Out")))
 # Scallop's passes lie closer than the ridge between two flat ones asks: where a pass turns a
 # corner the way to the next one is longer (measured: 1.17 times at a right angle)
 CUSP_CLOSER = 0.83
 
 # Trace: where the tool runs, seen along the cut
-SIDEWAYS = (("center", "Center"), ("left", "Left"), ("right", "Right"))
+SIDEWAYS = (("center", tr("Center")), ("left", tr("Left")), ("right", tr("Right")))
 
 OP_DEFAULTS = {
     "tool": None,  # a tool() dictionary
@@ -2028,9 +2203,11 @@ TOLERANCE_MIN, TOLERANCE_MAX = 0.001, 1.0
 # ModelAwareExperiment)
 EXPERIMENTAL = {
     "adaptive3d": (
-        "3D Adaptive Clearing is made by a FreeCAD feature that FreeCAD itself calls "
-        "experimental: run Simulate (ACTIONS > Simulate) and check for rapid moves into the "
-        "stock and cuts into the part before you machine it."
+        tr(
+            "3D Adaptive Clearing is made by a FreeCAD feature that FreeCAD itself calls "
+            "experimental: run Simulate (ACTIONS > Simulate) and check for rapid moves into the "
+            "stock and cuts into the part before you machine it."
+        )
     )
 }
 RAMP_KINDS = (
@@ -2102,23 +2279,23 @@ def unused_fields(kind, options):
     dialog greys them with the reason; a field that is not listed reaches the toolpath."""
     out = {}
     if tolerance(kind, options) is None:
-        out["tolerance"] = (
+        out["tolerance"] = tr(
             "Not used here: this operation follows the picked edges and circles exactly."
         )
     if not has_lead_in(kind, options):
         if kind != "contour2d":
-            why = "Not used here: this operation has no lead-in."
+            why = tr("Not used here: this operation has no lead-in.")
         else:
-            why = "Not used: Lead-In is off (Linking tab)."
+            why = tr("Not used: Lead-In is off (Linking tab).")
         out["leadin_feed"] = why
     if not has_ramp(kind, options):
         if kind in RAMP_KINDS:
-            why = (
+            why = tr(
                 "Not used: Ramp Type is Plunge (Linking tab), the tool goes straight down at "
                 "the Plunge Feedrate."
             )
         else:
-            why = (
+            why = tr(
                 "Not used here: this operation has no ramp, the tool goes down at the Plunge "
                 "Feedrate."
             )
@@ -2130,9 +2307,18 @@ def op_info(kind):
     if kind not in OPERATIONS:
         if kind in NOT_BUILT:
             raise CamError(
-                "%s is not in Fission 180. %s" % (NOT_BUILT[kind][0], NOT_BUILT[kind][2])
+                tr(
+                    "{operation} is not in Fission 180. {reason}",
+                    operation=NOT_BUILT[kind][0],
+                    reason=NOT_BUILT[kind][2],
+                )
             )
-        raise CamError("Unknown operation %r." % (kind,))
+        raise CamError(
+            tr(
+                "Unknown operation {name}.",
+                name="%r" % (kind,),
+            )
+        )
     return OPERATIONS[kind]
 
 
@@ -2144,16 +2330,16 @@ def tab_points(value):
     """Tab positions as a list of [x, y, z] (design coordinates), or CamError."""
     out = []
     if value and not isinstance(value, (list, tuple)):
-        raise CamError("Tab positions are a list of points [x, y, z].")
+        raise CamError(tr("Tab positions are a list of points [x, y, z]."))
     for point in value or []:
         try:
             xyz = [float(c) for c in point]
         except (TypeError, ValueError):
-            raise CamError("A tab position is a point [x, y, z].")
+            raise CamError(tr("A tab position is a point [x, y, z]."))
         if len(xyz) == 2:
             xyz.append(0.0)
         if len(xyz) != 3 or any(math.isnan(c) or math.isinf(c) for c in xyz):
-            raise CamError("A tab position is a point [x, y, z].")
+            raise CamError(tr("A tab position is a point [x, y, z]."))
         out.append(xyz)
     return out
 
@@ -2186,25 +2372,29 @@ def _numbers_of(values, base):
         if default is None and key not in _OPTIONAL_NUMBERS:
             continue
         if isinstance(value, bool):
-            raise CamError("%s needs a number." % key.replace("_", " ").capitalize())
+            raise CamError(tr("{field} needs a number.", field=key.replace("_", " ").capitalize()))
         number = _number(value, key)
         if key in _WHOLE_NUMBERS:
             if number != int(number):
-                raise CamError("%s is a whole number." % key.replace("_", " ").capitalize())
+                raise CamError(
+                    tr("{field} is a whole number.", field=key.replace("_", " ").capitalize())
+                )
             number = int(number)
         values[key] = number
 
 
 def _center(value):
     """The middle of Spiral and Radial: [] or one point, [x, y, z] in design coordinates."""
-    if value and not isinstance(value[0] if isinstance(value, (list, tuple)) else value, (list, tuple)):
+    if value and not isinstance(
+        value[0] if isinstance(value, (list, tuple)) else value, (list, tuple)
+    ):
         value = [value]  # (a point by itself)
     try:
         found = tab_points(value)
     except CamError:
         found = [None, None]
     if len(found) > 1:
-        raise CamError("The center is one point [x, y, z].")
+        raise CamError(tr("The center is one point [x, y, z]."))
     return found
 
 
@@ -2227,12 +2417,17 @@ def stepover_of_cusp(t, height):
     r, height = corner_of(t), float(height)
     if r <= 0:
         raise CamError(
-            "Cusp Height needs a ball or bull nose end mill: a flat one leaves steps. Set the "
-            "Stepover instead."
+            tr(
+                "Cusp Height needs a ball or bull nose end mill: a flat one leaves steps. Set the "
+                "Stepover instead."
+            )
         )
     if not 0.0 < height <= r + EPS:
         raise CamError(
-            "The Cusp Height is between 0 and the tool's corner radius (%s mm)." % fmt(r)
+            tr(
+                "The Cusp Height is between 0 and the tool's corner radius ({radius} mm).",
+                radius=fmt(r),
+            )
         )
     return CUSP_CLOSER * 2.0 * math.sqrt(max(2.0 * r * height - height * height, 0.0))
 
@@ -2247,7 +2442,7 @@ def op_options(kind, given=None, unit="mm"):
     given = dict(given or {})
     for group in ("geometry", "heights", "passes", "linking", "feeds"):
         if group in given and not isinstance(given[group], dict):
-            raise CamError("%s is a group of options." % group.capitalize())
+            raise CamError(tr("{group} is a group of options.", group=group.capitalize()))
     if isinstance((given.get("geometry") or {}).get("tabs"), bool):  # (true: tabs as they come)
         given["geometry"] = dict(given["geometry"], tabs={"on": given["geometry"]["tabs"]})
     defaults = op_defaults(kind, unit)
@@ -2261,26 +2456,39 @@ def op_options(kind, given=None, unit="mm"):
     ):
         _numbers_of(given_group, base)
     for key, choices, what in (
-        ("boundary", BOUNDARIES, "Machining Boundary"),
-        ("containment", CONTAINMENTS, "Tool Containment"),
-        ("rest_source", REST_SOURCES, "Rest Machining source"),
+        ("boundary", BOUNDARIES, tr("Machining Boundary")),
+        ("containment", CONTAINMENTS, tr("Tool Containment")),
+        ("rest_source", REST_SOURCES, tr("Rest Machining source")),
     ):
         if out["geometry"][key] not in [k for k, _t in choices]:
             raise CamError(
-                "Unknown %s %r: %s."
-                % (what, out["geometry"][key], ", ".join(k for k, _t in choices))
+                tr(
+                    "Unknown {option} {name}: {choices}.",
+                    option=what,
+                    name="%r" % (out["geometry"][key],),
+                    choices=", ".join(k for k, _t in choices),
+                )
             )
     tabs["points"] = tab_points(tabs.get("points"))
     out["linking"]["entry_points"] = tab_points(out["linking"].get("entry_points"))
     if tabs.get("positioning") not in [k for k, _t in TAB_POSITIONING]:
-        raise CamError("Unknown tab positioning %r." % (tabs.get("positioning"),))
+        raise CamError(
+            tr(
+                "Unknown tab positioning {name}.",
+                name="%r" % (tabs.get("positioning"),),
+            )
+        )
     if out.get("tool"):
         out["tool"] = tool(out["tool"])
     for key in HEIGHT_KEYS:
         spec = out["heights"].get(key) or {}
         if spec.get("from") not in HEIGHT_FROM[key] + ["hole_top", "hole_bottom"]:
             raise CamError(
-                "%s cannot be measured from %r." % (HEIGHT_TITLES[key], spec.get("from"))
+                tr(
+                    "{height} cannot be measured from {name}.",
+                    height=HEIGHT_TITLES[key],
+                    name="%r" % (spec.get("from"),),
+                )
             )
         spec["offset"] = _number(spec.get("offset", 0.0), HEIGHT_TITLES[key])
     passes = out["passes"]
@@ -2289,21 +2497,31 @@ def op_options(kind, given=None, unit="mm"):
             kind == "engrave" and (out.get("tool") or {}).get("type") in (None, "chamfer")
         )
     if passes["direction"] not in ("climb", "conventional"):
-        raise CamError("The cut direction is climb or conventional.")
+        raise CamError(tr("The cut direction is climb or conventional."))
     if kind in CLIMB_ONLY:  # (a design kept while the dialog still offered it)
         passes["direction"] = "climb"
     if passes.get("order", "inside_out") not in [k for k, _t in ORDERS]:
-        raise CamError("Order is outside_in or inside_out.")
+        raise CamError(tr("Order is outside_in or inside_out."))
     out["geometry"]["center"] = _center(out["geometry"].get("center"))
     if passes.get("cusp_height") is not None and out.get("tool"):
         passes["stepover"] = stepover_of_cusp(out["tool"], passes["cusp_height"])
         passes["cusp_height"] = None
     if passes["sideways"] not in [k for k, _t in SIDEWAYS]:
-        raise CamError("Sideways Compensation is center, left or right.")
+        raise CamError(tr("Sideways Compensation is center, left or right."))
     if passes["cycle"] not in [k for k, _t, _b in DRILL_CYCLES]:
-        raise CamError("Unknown drilling cycle %r." % (passes["cycle"],))
+        raise CamError(
+            tr(
+                "Unknown drilling cycle {name}.",
+                name="%r" % (passes["cycle"],),
+            )
+        )
     if out["linking"]["ramp"] not in [k for k, _t in RAMPS]:
-        raise CamError("Unknown ramp type %r." % (out["linking"]["ramp"],))
+        raise CamError(
+            tr(
+                "Unknown ramp type {name}.",
+                name="%r" % (out["linking"]["ramp"],),
+            )
+        )
     return out
 
 
@@ -2312,7 +2530,7 @@ def feeds(options):
     operation laid over it."""
     t = options.get("tool")
     if not t:
-        raise CamError("Pick a tool first (Tool tab > Select).")
+        raise CamError(tr("Pick a tool first (Tool tab > Select)."))
     out = dict(t["cutting"])
     for key, value in (options.get("feeds") or {}).items():
         if value is not None and key in out:
@@ -2504,23 +2722,53 @@ def _surface_problems(kind, options):
     if kind != "radial" and (kind != "pencil" or passes["pencil_stepovers"]):
         over = stepover(options) if d else 1.0
         if d and not 0.001 <= over <= d + EPS:
-            out.append("The Stepover is between 0 and the tool's diameter (%s mm)." % fmt(d))
+            out.append(
+                tr(
+                    "The Stepover is between 0 and the tool's diameter ({diameter} mm).",
+                    diameter=fmt(d),
+                )
+            )
     if kind == "radial" and not 0.05 - EPS <= passes["angular_step"] <= 90.0 + EPS:
-        out.append("The Angular Step is between 0.05 and 90 degrees (Passes tab).")
+        out.append(tr("The Angular Step is between 0.05 and 90 degrees (Passes tab)."))
     if kind in ("radial", "spiral"):
         inner, outer = passes["inner_limit"], passes["outer_limit"]
         if inner < 0 or outer < 0:
-            out.append("The Inner and the Outer Limit cannot be less than 0 (Passes tab).")
+            out.append(tr("The Inner and the Outer Limit cannot be less than 0 (Passes tab)."))
         elif 0 < outer <= inner:
-            out.append("The Outer Limit must be bigger than the Inner Limit (Passes tab).")
+            out.append(tr("The Outer Limit must be bigger than the Inner Limit (Passes tab)."))
     if kind == "pencil":
         if not 1.0 - EPS <= passes["bitangency"] <= 90.0 + EPS:
-            out.append("The Bitangency Angle is between 1 and 90 degrees (Passes tab).")
+            out.append(tr("The Bitangency Angle is between 1 and 90 degrees (Passes tab)."))
         if not 0.0 <= passes["overthickness"] <= max(d, 1.0) * 5.0:
-            out.append("The Overthickness is between 0 and %s mm (Passes tab)." % fmt(5.0 * d))
+            out.append(
+                tr("The Overthickness is between 0 and {most} mm (Passes tab).", most=fmt(5.0 * d))
+            )
         if not 0 <= passes["pencil_stepovers"] <= 20:
-            out.append("The Number of Stepovers is between 0 and 20 (Passes tab).")
+            out.append(tr("The Number of Stepovers is between 0 and 20 (Passes tab)."))
     return out
+
+
+def _nothing_picked(kind, info):
+    geometry = info["geometry"]
+    if kind in ("pocket2d", "adaptive2d", "pocket3d"):
+        if "edges" in geometry:
+            return tr(
+                "Nothing is selected: click the floor of the pocket or its edge (Geometry tab)."
+            )
+        return tr("Nothing is selected: click the floor of the pocket (Geometry tab).")
+    if "holes" in geometry:
+        if info.get("bosses"):
+            return tr(
+                "Nothing is selected: click the round face of a hole or a boss (Geometry tab)."
+            )
+        return tr("Nothing is selected: click the round faces of the holes (Geometry tab).")
+    if geometry == ("edges",):
+        return tr("Nothing is selected: click an edge of the contour (Geometry tab).")
+    if geometry == ("faces",):
+        return tr("Nothing is selected: click a face (Geometry tab).")
+    if geometry[0] == "edges":
+        return tr("Nothing is selected: click an edge of the contour or a face (Geometry tab).")
+    return tr("Nothing is selected: click a face or an edge of the contour (Geometry tab).")
 
 
 def op_problems(kind, options, picks=None):
@@ -2530,94 +2778,107 @@ def op_problems(kind, options, picks=None):
     out = []
     t = options.get("tool")
     if not t:
-        out.append("Pick a tool: Tool tab > Select.")
+        out.append(tr("Pick a tool: Tool tab > Select."))
     else:
         if t["type"] not in info["tools"]:
-            names = ", ".join(TOOL_TYPES[k][0].lower() for k in info["tools"])
+            names = tjoin(", ", [TOOL_TYPES[k][0].lower() for k in info["tools"]])
             out.append(
-                "%s cannot cut with a %s: pick a %s."
-                % (info["title"], TOOL_TYPES[t["type"]][0].lower(), names)
+                tr(
+                    "{operation} cannot cut with a {tool}: pick a {tools}.",
+                    operation=info["title"],
+                    tool=TOOL_TYPES[t["type"]][0].lower(),
+                    tools=names,
+                )
             )
         out.extend(tool_problems(t))
         f = feeds(options)
         if f["spindle_speed"] <= 0 or f["cutting_feed"] <= 0 or f["plunge_feed"] <= 0:
-            out.append("The spindle speed and the feedrates must be more than 0.")
+            out.append(tr("The spindle speed and the feedrates must be more than 0."))
     picks = picks or {}
     count = sum(int(picks.get(k, 0)) for k in ("faces", "edges", "holes"))
     if selects_boundary(kind, options) and count == 0:
         out.append(
-            "Nothing is selected for the Machining Boundary: click a flat face, the edges round an "
-            "area or a closed sketch curve (Geometry tab)."
+            tr(
+                "Nothing is selected for the Machining Boundary: click a flat face, the edges round an "
+                "area or a closed sketch curve (Geometry tab)."
+            )
         )
     if info["needs"] and count == 0:
-        what = {
-            "holes": (
-                "the round face of a hole or a boss"
-                if info.get("bosses")
-                else "the round faces of the holes"
-            ),
-            "faces": "a face",
-            "edges": "an edge of the contour",
-        }
-        words = " or ".join(what[g] for g in info["geometry"])
-        if kind in ("pocket2d", "adaptive2d", "pocket3d"):
-            words = "the floor of the pocket" + (" or its edge" if "edges" in info["geometry"] else "")
-        out.append("Nothing is selected: click %s (Geometry tab)." % words)
+        out.append(_nothing_picked(kind, info))
     passes = options["passes"]
     if t and not out:
         f = feeds(options)
         if has_lead_in(kind, options) and f["leadin_feed"] <= 0:
-            out.append("The Lead-In Feedrate must be more than 0.")
+            out.append(tr("The Lead-In Feedrate must be more than 0."))
         if has_ramp(kind, options) and f["ramp_feed"] <= 0:
-            out.append("The Ramp Feedrate must be more than 0.")
+            out.append(tr("The Ramp Feedrate must be more than 0."))
         tol = tolerance(kind, options)
         if tol is not None and not TOLERANCE_MIN - EPS <= tol <= TOLERANCE_MAX + EPS:
             out.append(
-                "The Tolerance is between %s and %s mm." % (fmt(TOLERANCE_MIN), fmt(TOLERANCE_MAX))
+                tr(
+                    "The Tolerance is between {least} and {most} mm.",
+                    least=fmt(TOLERANCE_MIN),
+                    most=fmt(TOLERANCE_MAX),
+                )
             )
         if stepover(options) <= 0 or stepover(options) > t["diameter"] + EPS:
             out.append(
-                "The stepover is between 0 and the tool's diameter (%s mm)." % fmt(t["diameter"])
+                tr(
+                    "The stepover is between 0 and the tool's diameter ({diameter} mm).",
+                    diameter=fmt(t["diameter"]),
+                )
             )
         if passes.get("multiple_depths") and stepdown(options) <= 0:
-            out.append("The maximum stepdown must be more than 0.")
+            out.append(tr("The maximum stepdown must be more than 0."))
         tabs = options["geometry"]["tabs"]
         if kind == "contour2d" and tabs.get("on") and picks.get("open"):
             out.append(
-                "Tabs hold a part that is cut free all the way round: untick Tabs, a picked "
-                "sketch curve does not close."
+                tr(
+                    "Tabs hold a part that is cut free all the way round: untick Tabs, a picked "
+                    "sketch curve does not close."
+                )
             )
         if kind == "contour2d" and tabs.get("on"):
             if tabs["width"] <= 0 or tabs["height"] <= 0:
-                out.append("A tab's width and height must be more than 0.")
+                out.append(tr("A tab's width and height must be more than 0."))
             if tabs["positioning"] == "distance" and tabs["distance"] <= tabs["width"]:
-                out.append("The distance between tabs must be more than a tab's width.")
+                out.append(tr("The distance between tabs must be more than a tab's width."))
             if tabs["positioning"] == "count" and int(tabs["count"]) < 1:
-                out.append("At least one tab.")
+                out.append(tr("At least one tab."))
             if tabs["positioning"] == "points" and not tabs.get("points"):
                 out.append(
-                    "No tab position yet: click on the contour where each tab goes (Geometry "
-                    "tab > Tab Positions)."
+                    tr(
+                        "No tab position yet: click on the contour where each tab goes (Geometry "
+                        "tab > Tab Positions)."
+                    )
                 )
         if kind == "drill":
             cycle = [c for c in DRILL_CYCLES if c[0] == passes["cycle"]][0]
             if not cycle[2]:
                 out.append(
-                    "%s is not in Fission 180 yet: %s"
-                    % (
-                        cycle[1],
-                        DRILL_CYCLE_WHY.get(cycle[0], "FreeCAD's drilling has no such cycle."),
+                    tr(
+                        "{cycle} is not in Fission 180 yet: {reason}",
+                        cycle=cycle[1],
+                        reason=DRILL_CYCLE_WHY.get(
+                            cycle[0], tr("FreeCAD's drilling has no such cycle.")
+                        ),
                     )
                 )
             tapping = passes["cycle"] == "tapping"
             if tapping and t["type"] != "tap":
-                out.append("Tapping needs a tap: pick one in the Tool tab (a Tool Library tap).")
+                out.append(
+                    tr("Tapping needs a tap: pick one in the Tool tab (a Tool Library tap).")
+                )
             if not tapping and t["type"] == "tap":
-                out.append("A tap only taps: set the Cycle Type to Tapping (Passes tab).")
+                out.append(tr("A tap only taps: set the Cycle Type to Tapping (Passes tab)."))
             if tapping and t["type"] == "tap" and t["pitch"] <= 0:
-                out.append("The tap has no pitch: give it one in the Tool Library (Cutter tab).")
+                out.append(
+                    tr("The tap has no pitch: give it one in the Tool Library (Cutter tab).")
+                )
             if tapping and t["type"] == "tap" and passes.get("tip_through"):
-                out.append("A tap does not go through the bottom: untick Drill Tip Through Bottom.")
+                out.append(
+                    tr("A tap does not go through the bottom: untick Drill Tip Through Bottom.")
+                )
         out += lead_problems(kind, options)
         out += comp_problems(kind, options)
         out += value_problems(kind, options)
@@ -2634,17 +2895,22 @@ def value_problems(kind, options):
     if kind in HELIX_KINDS or (kind in RAMP_KINDS and linking.get("ramp", "plunge") != "plunge"):
         angle = float(linking.get("ramp_angle") if linking.get("ramp_angle") is not None else 2.0)
         if not 0.5 - EPS <= angle <= 89.0 + EPS:
-            out.append("The Ramp Angle is between 0.5 and 89 degrees (Linking tab).")
+            out.append(tr("The Ramping Angle is between 0.5 and 89 degrees (Linking tab)."))
         helix = linking.get("helix_diameter")
         uses_helix = kind in HELIX_KINDS or linking.get("ramp") == "helix"
         if uses_helix and helix is not None and float(helix) <= 0.0 and kind not in HELIX_KINDS:
-            out.append("The Ramp Diameter must be more than 0 (Linking tab).")
+            out.append(tr("The Helical Ramp Diameter must be more than 0 (Linking tab)."))
         if uses_helix and helix is not None and float(helix) < 0.0 and kind in HELIX_KINDS:
-            out.append("The Maximum Ramp Diameter cannot be less than 0 (0: no limit).")
+            out.append(tr("The Helical Ramp Diameter cannot be less than 0 (0: no limit)."))
     if kind in HELIX_KINDS:
         load = optimal_load(options)
         if load <= 0.0 or load > d + EPS:
-            out.append("The Optimal Load is between 0 and the tool's diameter (%s mm)." % fmt(d))
+            out.append(
+                tr(
+                    "The Optimal Load is between 0 and the tool's diameter ({diameter} mm).",
+                    diameter=fmt(d),
+                )
+            )
     if rests(kind, options) and (
         kind == "adaptive2d" or options["geometry"]["rest_source"] == "tool"
     ):
@@ -2652,64 +2918,78 @@ def value_problems(kind, options):
         corner = float(options["geometry"]["rest_corner"])
         if before < d - EPS:
             out.append(
-                "Rest Machining is for a smaller tool than the one before: that was %s mm and this "
-                "one is %s mm (Geometry tab)." % (fmt(before), fmt(d))
+                tr(
+                    "Rest Machining is for a smaller tool than the one before: that was {before} mm and this "
+                    "one is {now} mm (Geometry tab).",
+                    before=fmt(before),
+                    now=fmt(d),
+                )
             )
         elif not -EPS <= corner <= before / 2.0 + EPS:
             out.append(
-                "The Corner Radius of the tool before is between 0 and half its diameter (%s mm; "
-                "a ball end mill's)." % fmt(before / 2.0)
+                tr(
+                    "The Corner Radius of the tool before is between 0 and half its diameter ({radius} mm; "
+                    "a ball end mill's).",
+                    radius=fmt(before / 2.0),
+                )
             )
     if rests(kind, options) and float(options["geometry"]["rest_ignore"]) < 0.0:
-        out.append("Ignore Less Than (Rest Machining, Geometry tab) cannot be less than 0.")
+        out.append(tr("Ignore Less Than (Rest Machining, Geometry tab) cannot be less than 0."))
     if kind == "contour2d":
         finishing = passes.get("finishing_passes") or 0
         if finishing < 0:
-            out.append("The number of finishing passes cannot be less than 0.")
+            out.append(tr("The number of finishing passes cannot be less than 0."))
         elif finishing > 0 and not (0.0 < float(passes.get("finishing_stepover") or 0.0) <= d):
             out.append(
-                "The Finishing Stepover is between 0 and the tool's diameter (%s mm)." % fmt(d)
+                tr(
+                    "The Finishing Stepover is between 0 and the tool's diameter ({diameter} mm).",
+                    diameter=fmt(d),
+                )
             )
     if v_carve(kind, options) and options["tool"]["type"] != "chamfer":
         out.append(
-            "V-Carve needs a chamfer mill (a V bit): pick one on the Tool tab, or untick V-Carve "
-            "(Passes tab) to follow the lines with this tool."
+            tr(
+                "V-Carve needs a chamfer mill (a V bit): pick one on the Tool tab, or untick V-Carve "
+                "(Passes tab) to follow the lines with this tool."
+            )
         )
     if kind in SURFACE_KINDS:
         out += _surface_problems(kind, options)
     if kind == "chamfer2d":
         if float(passes.get("chamfer_width") or 0.0) <= 0.0:
-            out.append("The Chamfer Width must be more than 0.")
+            out.append(tr("The Chamfer Width must be more than 0."))
         if float(passes.get("chamfer_tip_offset") or 0.0) < 0.0:
-            out.append("The Chamfer Tip Offset cannot be less than 0.")
+            out.append(tr("The Chamfer Tip Offset cannot be less than 0."))
     if kind in ("bore", "circular"):
         pitch = passes.get("pitch")
         if pitch is not None and float(pitch) <= 0.0:
-            out.append("The Pitch (how far down each turn) must be more than 0.")
+            out.append(tr("The Pitch (how far down each turn) must be more than 0."))
     if (
         kind == "thread"
         and not 1 <= int(passes.get("thread_passes") or 0) <= thread_mill.MAX_PASSES
     ):
-        out.append("The Number of Passes is between 1 and %d." % thread_mill.MAX_PASSES)
+        out.append(tr("The Number of Passes is between 1 and {most}.", most=thread_mill.MAX_PASSES))
     if kind == "thread" and float(passes.get("thread_stepover") or 0.0) < 0.0:
-        out.append("The Stepover cannot be less than 0.")
+        out.append(tr("The Stepover cannot be less than 0."))
     if (
         kind == "thread"
         and passes.get("multiple_threads")
         and not 2 <= int(passes.get("thread_starts") or 0) <= thread_mill.MAX_STARTS
     ):
-        out.append("The Number of Threads is between 2 and %d." % thread_mill.MAX_STARTS)
+        out.append(
+            tr("The Number of Threads is between 2 and {most}.", most=thread_mill.MAX_STARTS)
+        )
     if kind == "drill":
         cycle = passes.get("cycle")
         peck = passes.get("peck_depth")
         if cycle in ("chip_breaking", "deep_drilling") and peck is not None and float(peck) <= 0:
-            out.append("The Pecking Depth must be more than 0.")
+            out.append(tr("The Pecking Depth must be more than 0."))
         if cycle == "counterboring" and float(passes.get("dwell") or 0.0) < 0.0:
-            out.append("The Dwelling Period cannot be less than 0 seconds.")
+            out.append(tr("The Dwelling Period cannot be less than 0 seconds."))
         if passes.get("tip_through") and float(passes.get("break_through") or 0.0) < 0.0:
-            out.append("The Break-Through Depth cannot be less than 0.")
+            out.append(tr("The Break-Through Depth cannot be less than 0."))
     if kind == "face" and float(passes.get("pass_extension") or 0.0) < 0.0:
-        out.append("The Pass Extension cannot be less than 0: the stock's edge would be left.")
+        out.append(tr("The Pass Extension cannot be less than 0: the stock's edge would be left."))
     return out
 
 
@@ -2719,30 +2999,45 @@ def comp_problems(kind, options):
     comp = passes.get("compensation") or "computer"
     found = [c for c in COMPENSATIONS if c[0] == comp]
     if not found:
-        return ["Unknown compensation type %r." % (comp,)]
+        return [
+            tr(
+                "Unknown compensation type {name}.",
+                name="%r" % (comp,),
+            )
+        ]
     if comp not in MACHINE_COMP:
         return []
     title = found[0][1]
     if kind != "contour2d":
-        return ["Compensation %s is for 2D Contour; pick In computer or Off." % title]
+        return [tr("Compensation {type} is for 2D Contour; pick In computer or Off.", type=title)]
     out = []
     t = options.get("tool") or {}
     d = float(t.get("diameter") or 0.0)
     radius, sweep, linear = lead_values(options, d)
     if not (linking.get("lead_in") and linking.get("lead_out")):
         out.append(
-            "Compensation %s needs Lead-In and Lead-Out on (Linking tab): the machine turns "
-            "its compensation on along the lead-in and off along the lead-out." % title
+            tr(
+                "Compensation {type} needs Lead-In and Lead-Out on (Linking tab): the machine turns "
+                "its compensation on along the lead-in and off along the lead-out.",
+                type=title,
+            )
         )
     if linear < d / 2.0 - EPS:
         out.append(
-            "Compensation %s needs a Linear Lead-In Distance of at least the tool's radius "
-            "(%s mm): the machine moves the tool out along it." % (title, fmt(d / 2.0))
+            tr(
+                "Compensation {type} needs a Linear Lead-In Distance of at least the tool's radius "
+                "({radius} mm): the machine moves the tool out along it.",
+                type=title,
+                radius=fmt(d / 2.0),
+            )
         )
     if comp == "control" and radius <= d / 2.0 + EPS:
         out.append(
-            "Compensation In control needs a Lead Radius larger than the tool's radius (%s "
-            "mm): the machine's own arc is that much smaller." % fmt(d / 2.0)
+            tr(
+                "Compensation In control needs a Lead Radius larger than the tool's radius ({radius} "
+                "mm): the machine's own arc is that much smaller.",
+                radius=fmt(d / 2.0),
+            )
         )
     return out
 
@@ -2756,11 +3051,11 @@ def lead_problems(kind, options):
     radius, sweep, linear = lead_values(options, d)
     out = []
     if radius <= EPS:
-        out.append("The Lead Radius must be more than 0.")
+        out.append(tr("The Lead Radius must be more than 0."))
     if linear < -EPS:
-        out.append("The Linear Lead-In Distance cannot be less than 0.")
+        out.append(tr("The Linear Lead-In Distance cannot be less than 0."))
     if not 1.0 - EPS <= sweep <= 180.0 + EPS:
-        out.append("The Lead Sweep is between 1 and 180 degrees.")
+        out.append(tr("The Lead Sweep is between 1 and 180 degrees."))
     return out
 
 
@@ -2799,7 +3094,7 @@ def engine_plan(kind, options, env):
     info = op_info(kind)
     t = options["tool"]
     if not t:
-        raise CamError("Pick a tool first (Tool tab > Select).")
+        raise CamError(tr("Pick a tool first (Tool tab > Select)."))
     h = env["heights"]
     passes, linking, geometry = options["passes"], options["linking"], options["geometry"]
     d = float(t["diameter"])
@@ -3328,7 +3623,7 @@ def engine_plan(kind, options, env):
                 "RetractHeight": start,
                 "SafeHeight": start,  # (FreeCAD goes down to it at rapid speed before the cycle)
                 "RetractMode": "G98",
-                "ExtraOffset": "Drill Tip" if passes.get("tip_through") else "None",
+                "ExtraOffset": "Drill Tip" if passes.get("tip_through") else "None",  # no-tr
                 "KeepToolDown": bool(linking.get("keep_down")),
             }
             part(props, source)
@@ -3373,7 +3668,7 @@ def engine_plan(kind, options, env):
             part({}, source)
             parts[-1]["surface"] = surface_spec(kind, options, env, source, speeds)
     else:
-        raise CamError("%s has no engine yet." % info["title"])
+        raise CamError(tr("{operation} has no engine yet.", operation=info["title"]))
     if kind in REST_KINDS and kind != "pocket2d":
         for made, source in zip(parts, given):
             made["limits"] = limits_of(
@@ -3445,13 +3740,14 @@ def describe_op(kind, options):
     """One line for the browser's tool tip."""
     t = options.get("tool")
     if not t:
-        return "%s: no tool yet" % op_title(kind)
+        return tr("{operation}: no tool yet", operation=op_title(kind))
     f = feeds(options)
-    return "%s with %s, %s rpm, %s mm/min" % (
-        op_title(kind),
-        tool_title(t),
-        fmt(f["spindle_speed"], 0),
-        fmt(f["cutting_feed"], 0),
+    return tr(
+        "{operation} with {tool}, {speed} rpm, {feed} mm/min",
+        operation=op_title(kind),
+        tool=tool_title(t),
+        speed=fmt(f["spindle_speed"], 0),
+        feed=fmt(f["cutting_feed"], 0),
     )
 
 
@@ -3812,17 +4108,21 @@ CHIP_BREAK_RETRACT = 0.5  # mm a chip-breaking peck backs off (as moves() reads 
 # which plain moves on a controller without it cannot do
 TAP_POSTS = ("fanuc", "centroid", "linuxcnc")
 TAP_REFUSED = {
-    "grbl": "Grbl cannot tap (no spindle-synchronised feed)",
-    "marlin": "Marlin cannot tap (no spindle-synchronised feed)",
-    "smoothie": "Smoothieware cannot tap (no spindle-synchronised feed)",
-    "rrf": "RepRapFirmware cannot tap (no spindle-synchronised feed)",
+    "grbl": tr("Grbl cannot tap (no spindle-synchronised feed)"),
+    "marlin": tr("Marlin cannot tap (no spindle-synchronised feed)"),
+    "smoothie": tr("Smoothieware cannot tap (no spindle-synchronised feed)"),
+    "rrf": tr("RepRapFirmware cannot tap (no spindle-synchronised feed)"),
     # (FreeCAD 1.1.4's posts for these have no tapping of their own: they write G84 / G74 as
     # they get them, with nothing for the spindle's synchronisation, M29 or a floating
     # holder; their controllers' tapping could not be confirmed from that, 2026-12-18)
-    "mach3_mach4": "FreeCAD's Mach3 / Mach4 post has no tapping of its own and Mach3 / "
-    "Mach4's G84 depends on how the machine is set up",
-    "refactored_masso_g3": "FreeCAD's Masso G3 post has no tapping of its own and Masso's "
-    "G84 could not be confirmed",
+    "mach3_mach4": tr(
+        "FreeCAD's Mach3 / Mach4 post has no tapping of its own and Mach3 / "
+        "Mach4's G84 depends on how the machine is set up"
+    ),
+    "refactored_masso_g3": tr(
+        "FreeCAD's Masso G3 post has no tapping of its own and Masso's "
+        "G84 could not be confirmed"
+    ),
 }
 
 
@@ -3834,9 +4134,10 @@ METRIC_ONLY_POSTS = ("marlin", "rrf")
 def units_refusal(post, units):
     """Why `post` cannot write the program in `units` (None when it can)."""
     if units == "in" and post in METRIC_ONLY_POSTS:
-        return (
-            "FreeCAD's %s post writes millimetres only (G21): pick Millimeters, or another post "
-            "for inches." % post_title(post)
+        return tr(
+            "FreeCAD's {post} post writes millimetres only (G21): pick Millimeters, or another post "
+            "for inches.",
+            post=post_title(post),
         )
     return None
 
@@ -3868,7 +4169,7 @@ def tool_change_stops(gcode, names=None):
         what = (names or {}).get(number)
         out.append("M5")
         out.append(
-            "(Tool change: put in T%d%s, then Cycle Start)"
+            "(Tool change: put in T%d%s, then Cycle Start)"  # no-tr
             % (number, (" " + "".join(c for c in what if c not in "()")) if what else "")
         )
         out.append("M0")
@@ -3879,7 +4180,7 @@ def tap_refusal(post):
     """Why the post `post` is not given a tapping cycle (None when it is)."""
     if post in TAP_POSTS:
         return None
-    return TAP_REFUSED.get(post, "this post processor was not checked with tapping")
+    return TAP_REFUSED.get(post, tr("this post processor was not checked with tapping"))
 
 
 def has_tapping(gcode):
@@ -4224,29 +4525,33 @@ def with_clearance(gcode, clearance, retract):
 # -- post processors and the G-code checker --------------------------------------------------
 # FreeCAD's post processor -> (name shown, file extension, what it is for)
 POSTS = {
-    "grbl": ("Grbl", ".nc", "Hobby routers and mills running Grbl (Shapeoko, X-Carve, 3018...)"),
-    "linuxcnc": ("LinuxCNC (EMC2)", ".ngc", "Machines controlled by LinuxCNC"),
-    "mach3_mach4": ("Mach3 / Mach4 Mill", ".tap", "Machines controlled by Mach3 or Mach4"),
-    "fanuc": ("Fanuc", ".nc", "Fanuc-style industrial controls (also Haas-like dialects)"),
-    "marlin": ("Marlin", ".gcode", "3D-printer boards used as routers (Marlin firmware)"),
-    "centroid": ("Centroid", ".nc", "Centroid CNC controls"),
-    "smoothie": ("Smoothieware", ".gcode", "Smoothieboard controllers"),
-    "rrf": ("RepRapFirmware (Duet)", ".gcode", "Duet boards running RepRapFirmware"),
-    "refactored_masso_g3": ("Masso G3", ".nc", "Masso G3 controllers"),
+    "grbl": (
+        "Grbl",
+        ".nc",
+        tr("Hobby routers and mills running Grbl (Shapeoko, X-Carve, 3018...)"),
+    ),
+    "linuxcnc": ("LinuxCNC (EMC2)", ".ngc", tr("Machines controlled by LinuxCNC")),
+    "mach3_mach4": (tr("Mach3 / Mach4 Mill"), ".tap", tr("Machines controlled by Mach3 or Mach4")),
+    "fanuc": ("Fanuc", ".nc", tr("Fanuc-style industrial controls (also Haas-like dialects)")),
+    "marlin": ("Marlin", ".gcode", tr("3D-printer boards used as routers (Marlin firmware)")),
+    "centroid": ("Centroid", ".nc", tr("Centroid CNC controls")),
+    "smoothie": ("Smoothieware", ".gcode", tr("Smoothieboard controllers")),
+    "rrf": (tr("RepRapFirmware (Duet)"), ".gcode", tr("Duet boards running RepRapFirmware")),
+    "refactored_masso_g3": ("Masso G3", ".nc", tr("Masso G3 controllers")),
 }
 # FreeCAD 1.1.4's other post processors and why Fission 180 does not offer them (each was run
 # on a contour and a drilling operation, 2026-11-11: docs/fission180/parity/manufacture.md)
 POSTS_LEFT_OUT = {
-    "heidenhain": "fails in FreeCAD 1.1.4 itself (it looks for an operation type that is gone)",
-    "dynapath": "writes an empty program",
-    "generic": "writes an empty program",
-    "snapmaker": "ends FreeCAD without writing a program",
-    "opensbp": "refuses any program with more than one tool",
-    "uccnc": "never states the units (G20 / G21)",
-    "estlcam": "never states the units (G20 / G21)",
+    "heidenhain": tr("fails in FreeCAD 1.1.4 itself (it looks for an operation type that is gone)"),
+    "dynapath": tr("writes an empty program"),
+    "generic": tr("writes an empty program"),
+    "snapmaker": tr("ends FreeCAD without writing a program"),
+    "opensbp": tr("refuses any program with more than one tool"),
+    "uccnc": tr("never states the units (G20 / G21)"),
+    "estlcam": tr("never states the units (G20 / G21)"),
 }
 DEFAULT_POST = "grbl"
-POST_UNITS = (("mm", "Millimeters (G21)"), ("in", "Inches (G20)"))
+POST_UNITS = (("mm", tr("Millimeters (G21)")), ("in", tr("Inches (G20)")))
 
 
 def post_title(name):
@@ -4271,11 +4576,16 @@ def nc_options(given=None):
     out = merge(NC_DEFAULTS, given or {})
     out["name"] = str(out["name"] or "").strip()
     if not out["name"]:
-        raise CamError("Give the NC program a name or number.")
+        raise CamError(tr("Give the NC program a name or number."))
     if out["post"] not in POSTS:
-        raise CamError("Unknown post processor %r." % (out["post"],))
+        raise CamError(
+            tr(
+                "Unknown post processor {name}.",
+                name="%r" % (out["post"],),
+            )
+        )
     if out["units"] not in ("mm", "in"):
-        raise CamError("The unit is mm or in.")
+        raise CamError(tr("The unit is mm or in."))
     refused = units_refusal(out["post"], out["units"])
     if refused:
         raise CamError(refused)
@@ -4285,7 +4595,7 @@ def nc_options(given=None):
     if refused:
         raise CamError(refused)
     if out["split"] not in [k for k, _t in manufacture_post.SPLITS]:
-        raise CamError("Split File is none or tool.")
+        raise CamError(tr("Split File is none or tool."))
     out["operations"] = [str(n) for n in out.get("operations") or []]
     out["file"] = str(out.get("file") or "").strip()
     out["folder"] = str(out.get("folder") or "").strip()
@@ -4392,7 +4702,7 @@ def check_gcode(text, expect=None):
             if spindle and spindle_line is None:
                 spindle_line = line
             if not spindle:
-                say("s0", "Line %d turns the spindle on without a speed (S)." % line)
+                say("s0", tr("Line {line} turns the spindle on without a speed (S).", line=line))
         if "M29" in codes and spindle_speed > 0:
             # (Fanuc's rigid tapping: the spindle turns with the tap's feed from here, the
             # way the cycle says: G84 forward, G74 reversed)
@@ -4415,10 +4725,16 @@ def check_gcode(text, expect=None):
             if not spindle:
                 say(
                     "spindle",
-                    "Line %d taps before the spindle is turned on (M3 with a speed)." % line,
+                    tr(
+                        "Line {line} taps before the spindle is turned on (M3 with a speed).",
+                        line=line,
+                    ),
                 )
             if "K" not in params or params["K"] <= 0:
-                say("g331k", "Line %d taps (G33.1) without the thread's pitch (K)." % line)
+                say(
+                    "g331k",
+                    tr("Line {line} taps (G33.1) without the thread's pitch (K).", line=line),
+                )
             if "Z" in params:
                 reach("Z", params["Z"])
             continue
@@ -4433,14 +4749,18 @@ def check_gcode(text, expect=None):
             if turning != want:
                 say(
                     "taphand",
-                    "Line %d taps %s (%s) with the spindle turning %s (%s): the tap would be "
-                    "driven the wrong way."
-                    % (
-                        line,
-                        "right hand" if command == "G84" else "left hand",
-                        command,
-                        turning,
-                        "M3" if turning == "forward" else "M4",
+                    (
+                        tr(
+                            "Line {line} taps right hand (G84) with the spindle turning reverse (M4): "
+                            "the tap would be driven the wrong way.",
+                            line=line,
+                        )
+                        if command == "G84"
+                        else tr(
+                            "Line {line} taps left hand (G74) with the spindle turning forward (M3): "
+                            "the tap would be driven the wrong way.",
+                            line=line,
+                        )
                     ),
                 )
         if command in ("G84", "G74") and spindle_speed > 0 and feed:
@@ -4450,9 +4770,14 @@ def check_gcode(text, expect=None):
             if not least <= turn <= most:
                 say(
                     "tapfeed",
-                    "Line %d taps at F%s with the spindle at %s rpm: %s a turn is no tap's "
-                    "pitch (the feed must be the pitch times the spindle speed)."
-                    % (line, fmt(feed), fmt(spindle_speed, 0), fmt(turn, 4)),
+                    tr(
+                        "Line {line} taps at F{feed} with the spindle at {speed} rpm: {turn} a turn is no tap's "
+                        "pitch (the feed must be the pitch times the spindle speed).",
+                        line=line,
+                        feed=fmt(feed),
+                        speed=fmt(spindle_speed, 0),
+                        turn=fmt(turn, 4),
+                    ),
                 )
         if command is None:
             continue
@@ -4470,13 +4795,21 @@ def check_gcode(text, expect=None):
         if first_move is None:
             first_move = line
             if units is None:
-                say("units", "Line %d moves before the units are set (G20 or G21)." % line)
+                say(
+                    "units",
+                    tr("Line {line} moves before the units are set (G20 or G21).", line=line),
+                )
         target = {a: params.get(a, pos[a]) for a in "XYZ"}
         cutting = command in ("G1", "G2", "G3") or is_cycle
         if cutting and not spindle:
-            say("spindle", "Line %d cuts before the spindle is turned on (M3 with a speed)." % line)
+            say(
+                "spindle",
+                tr(
+                    "Line {line} cuts before the spindle is turned on (M3 with a speed).", line=line
+                ),
+            )
         if cutting and feed is None:
-            say("feed", "Line %d cuts before a feedrate (F) is set." % line)
+            say("feed", tr("Line {line} cuts before a feedrate (F) is set.", line=line))
         if is_cycle:
             cycle_r = params.get("R", cycle_r)
             z_low = params.get("Z", pos["Z"])
@@ -4492,15 +4825,24 @@ def check_gcode(text, expect=None):
             heights = [v for v in (pos["Z"], target["Z"]) if v is not None]
             z_here = min(heights) if heights else None
             if z_here is not None and z_here < safe_z - tol:
-                text_ = (
-                    "Line %d moves sideways at rapid speed at Z %s, below the top of the stock "
-                    "(%s)." % (line, fmt(z_here), fmt(safe_z))
+                text_ = tr(
+                    "Line {line} moves sideways at rapid speed at Z {z}, below the top of the stock "
+                    "({top}).",
+                    line=line,
+                    z=fmt(z_here),
+                    top=fmt(safe_z),
                 )
                 if expect.get("stay_down"):
                     if "rapid" not in flagged:
                         flagged.add("rapid")
                         notes.append(
-                            text_ + " (Keep Tool Down is on: it crosses what is already cut.)"
+                            tjoin(
+                                " ",
+                                [
+                                    text_,
+                                    tr("(Keep Tool Down is on: it crosses what is already cut.)"),
+                                ],
+                            )
                         )
                 else:
                     say("rapid", text_)
@@ -4509,21 +4851,29 @@ def check_gcode(text, expect=None):
                 reach(axis, target[axis])
         pos = target
     if first_move is None:
-        problems.append("The program has no moves.")
+        problems.append(tr("The program has no moves."))
     want = expect.get("units")
     if want and units and units != want:
-        problems.append("The program is in %s but %s was asked for." % (units, want))
+        problems.append(
+            tr("The program is in {units} but {wanted} was asked for.", units=units, wanted=want)
+        )
     if units_line and first_move and units_line > first_move:
         say(
             "units",
-            "The units (line %d) are set after the first move (line %d)."
-            % (units_line, first_move),
+            tr(
+                "The units (line {line}) are set after the first move (line {first}).",
+                line=units_line,
+                first=first_move,
+            ),
         )
     min_z = expect.get("min_z")
     if min_z is not None and lo["Z"] is not None and lo["Z"] < min_z - tol:
         problems.append(
-            "The program goes down to Z %s, below the lowest height asked for (%s)."
-            % (fmt(lo["Z"]), fmt(min_z))
+            tr(
+                "The program goes down to Z {z}, below the lowest height asked for ({lowest}).",
+                z=fmt(lo["Z"]),
+                lowest=fmt(min_z),
+            )
         )
     bounds = expect.get("bounds")
     if bounds and lo["X"] is not None and lo["Y"] is not None:
@@ -4534,13 +4884,18 @@ def check_gcode(text, expect=None):
             or hi["Y"] > bounds[3] + tol
         ):
             problems.append(
-                "The program moves outside the area asked for: X %s to %s, Y %s to %s."
-                % (fmt(lo["X"]), fmt(hi["X"]), fmt(lo["Y"]), fmt(hi["Y"]))
+                tr(
+                    "The program moves outside the area asked for: X {x_from} to {x_to}, Y {y_from} to {y_to}.",
+                    x_from=fmt(lo["X"]),
+                    x_to=fmt(hi["X"]),
+                    y_from=fmt(lo["Y"]),
+                    y_to=fmt(hi["Y"]),
+                )
             )
     if not stopped:
-        problems.append("The spindle is never stopped (M5) at the end.")
+        problems.append(tr("The spindle is never stopped (M5) at the end."))
     if not ended:
-        notes.append("The program has no end word (M2 or M30); some controllers want one.")
+        notes.append(tr("The program has no end word (M2 or M30); some controllers want one."))
     return {
         "problems": problems,
         "notes": notes,
@@ -4564,7 +4919,7 @@ def setup_sheet_html(data):
     "cut_length", "rapid_length", "time_s", "state"}]}."""
 
     def e(value):
-        return html.escape(str(value if value is not None else ""))
+        return html.escape(str(shown(value) if value is not None else ""))
 
     def n(value, digits=2):
         return e(fmt(value, digits)) if value is not None else ""
@@ -4606,39 +4961,77 @@ def setup_sheet_html(data):
         )
     stock = data.get("stock") or [0, 0, 0]
     model = data.get("model") or [0, 0, 0]
+
+    def head(*titles):
+        return "".join("<th>%s</th>" % e(title) for title in titles)
+
     return """<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Setup Sheet - %(setup)s</title>
+<html%(direction)s><head><meta charset="utf-8"><title>%(tab)s</title>
 <style>
 body { font-family: sans-serif; margin: 24px; color: #222; }
 h1 { font-size: 20px; } h2 { font-size: 15px; margin-top: 22px; }
 table { border-collapse: collapse; width: 100%%; font-size: 12px; }
-th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; }
+th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: %(side)s; }
 th { background: #eee; }
 .note { border: 1px solid #c80; background: #fff6e0; padding: 8px; font-size: 12px; }
 </style></head><body>
-<h1>Setup Sheet: %(setup)s</h1>
+<h1>%(title)s</h1>
 <table id="job">
-<tr><th>Design</th><td>%(design)s</td><th>Program</th><td>%(program)s</td></tr>
-<tr><th>Comment</th><td>%(comment)s</td><th>Units</th><td>%(units)s</td></tr>
-<tr><th>Work coordinate system</th><td>%(wcs)s</td><th>Operations</th><td>%(count)d</td></tr>
-<tr><th>Stock (X x Y x Z)</th><td>%(stock)s</td><th>Part (X x Y x Z)</th><td>%(model)s</td></tr>
-<tr><th>Machining time</th><td>%(time)s</td><th>Cutting distance</th><td>%(cut)s mm</td></tr>
+<tr>%(h_design)s<td>%(design)s</td>%(h_program)s<td>%(program)s</td></tr>
+<tr>%(h_comment)s<td>%(comment)s</td>%(h_units)s<td>%(units)s</td></tr>
+<tr>%(h_wcs)s<td>%(wcs)s</td>%(h_count)s<td>%(count)d</td></tr>
+<tr>%(h_stock)s<td>%(stock)s</td>%(h_model)s<td>%(model)s</td></tr>
+<tr>%(h_time)s<td>%(time)s</td>%(h_cut)s<td>%(cut)s mm</td></tr>
 </table>
-<h2>Tools</h2>
-<table id="tools"><tr><th>Number</th><th>Name</th><th>Type</th><th>Diameter (mm)</th>
-<th>Flute length (mm)</th><th>Flutes</th></tr>
+<h2>%(tools_title)s</h2>
+<table id="tools"><tr>%(tools_head)s</tr>
 %(tools)s
 </table>
-<h2>Operations</h2>
-<table id="operations"><tr><th>#</th><th>Operation</th><th>Strategy</th><th>Tool</th>
-<th>Spindle (rpm)</th><th>Feed (mm/min)</th><th>Plunge (mm/min)</th><th>Stepdown (mm)</th>
-<th>Stepover (mm)</th><th>Lowest Z (mm)</th><th>Time</th><th>State</th></tr>
+<h2>%(rows_title)s</h2>
+<table id="operations"><tr>%(rows_head)s</tr>
 %(rows)s
 </table>
 <p class="note">%(note)s</p>
 </body></html>
 """ % {
-        "setup": e(data.get("setup")),
+        "direction": ' dir="rtl"' if right_to_left() else "",
+        "side": "right" if right_to_left() else "left",
+        "tab": e(tr("Setup Sheet - {setup}", setup=data.get("setup") or "")),
+        "title": e(tr("Setup Sheet: {setup}", setup=data.get("setup") or "")),
+        "h_design": head(tr("Design")),
+        "h_program": head(tr("Program")),
+        "h_comment": head(tr("Comment")),
+        "h_units": head(tr("Units")),
+        "h_wcs": head(tr("Work coordinate system")),
+        "h_count": head(tr("Operations")),
+        "h_stock": head(tr("Stock (X x Y x Z)")),
+        "h_model": head(tr("Part (X x Y x Z)")),
+        "h_time": head(tr("Machining time")),
+        "h_cut": head(tr("Cutting distance")),
+        "tools_title": e(tr("Tools")),
+        "tools_head": head(
+            tr("Number"),
+            tr("Name"),
+            tr("Type"),
+            tr("Diameter (mm)"),
+            tr("Flute length (mm)"),
+            tr("Flutes"),
+        ),
+        "rows_title": e(tr("Operations")),
+        "rows_head": head(
+            "#",
+            tr("Operation", about="one step of machining"),
+            tr("Strategy"),
+            tr("Tool"),
+            tr("Spindle (rpm)"),
+            tr("Feed (mm/min)"),
+            tr("Plunge (mm/min)"),
+            tr("Stepdown (mm)"),
+            tr("Stepover (mm)"),
+            tr("Lowest Z (mm)"),
+            tr("Time"),
+            tr("State"),
+        ),
         "design": e(data.get("design")),
         "program": e(data.get("program")),
         "comment": e(data.get("comment")),
@@ -4657,14 +5050,46 @@ th { background: #eee; }
 
 # -- the browser's tree ------------------------------------------------------------------------
 STATE_TEXT = {
-    "valid": "The toolpath is up to date",
-    "stale": "Needs regenerating: the design, the setup or the operation changed (right-click: "
-    "Generate)",
-    "empty": "No toolpath yet (right-click: Generate)",
-    "error": "The toolpath could not be made",
-    "suppressed": "Suppressed: left out of Generate, Simulate and Post Process",
-    "running": "Generating the toolpath...",
+    "valid": tr("The toolpath is up to date"),
+    "stale": tr(
+        "Needs regenerating: the design, the setup or the operation changed (right-click: "
+        "Generate)"
+    ),
+    "empty": tr("No toolpath yet (right-click: Generate)"),
+    "error": tr("The toolpath could not be made"),
+    "suppressed": tr("Suppressed: left out of Generate, Simulate and Post Process"),
+    "running": tr("Generating the toolpath..."),
 }
+
+
+def kept_text(text):
+    """An error or warning kept with a toolpath (its English), sentence by sentence as the window's
+    language has it."""
+    lead = "The toolpath could not be made: "  # no-tr (what the kept text starts with)
+    if not isinstance(text, str) or not text:
+        return text
+    if text.startswith(lead):
+        reason, more, said = text[len(lead) :].rstrip(".").partition(" (FreeCAD says: ")  # no-tr
+        out = tr("The toolpath could not be made: {reason}", reason=known_text(reason))
+        if more:
+            out = tjoin(" ", [out, tr("(FreeCAD says: {messages})", messages=said[:-1])])
+        return out + "."
+    parts = re.split(r"(?<=[.)]) ", text)
+    out = []
+    at = 0
+    while at < len(parts):
+        for end in range(at + 1, len(parts) + 1):
+            piece = " ".join(parts[at:end])
+            found = known_text(piece)
+            if found is not piece:
+                break
+        else:
+            found, end = parts[at], at + 1
+        out.append(found)
+        at = end
+    return tjoin(" ", out)
+
+
 STATE_STATUS = {
     "valid": "ok",
     "stale": "warning",
@@ -4675,40 +5100,46 @@ STATE_STATUS = {
 }
 MENUS = {
     "sim_cam_setup": [
-        "Edit",
-        "Generate",
+        tr("Edit"),
+        tr("Generate"),
         "-",
-        "Simulate",
-        "Post Process",
-        "Setup Sheet",
+        tr("Simulate"),
+        tr("Post Process"),
+        tr("Setup Sheet"),
         "-",
-        "New from Template...",
-        "Suppress",
-        "Duplicate",
+        tr("New from Template..."),
+        tr("Suppress"),
+        tr("Duplicate"),
         "-",
-        "Rename",
-        "Delete",
+        tr("Rename"),
+        tr("Delete"),
     ],
     "sim_cam_op": [
-        "Edit",
-        "Generate",
+        tr("Edit"),
+        tr("Generate"),
         "-",
-        "Simulate",
-        "Post Process",
+        tr("Simulate"),
+        tr("Post Process"),
         "-",
-        "Save as Template...",
-        "Suppress",
-        "Duplicate",
-        "Move Up",
-        "Move Down",
+        tr("Save as Template..."),
+        tr("Suppress"),
+        tr("Duplicate"),
+        tr("Move Up"),
+        tr("Move Down"),
         "-",
-        "Rename",
-        "Delete",
+        tr("Rename"),
+        tr("Delete"),
     ],
-    "sim_cam_setups": ["New Setup", "-", "Generate All"],
-    "sim_cam_program": ["Edit", "Post", "-", "Rename", "Delete"],
-    "sim_cam_programs": ["New NC Program"],
-    "sim_cam_document": ["Rename"],
+    "sim_cam_setups": [tr("New Setup"), "-", tr("Generate All")],
+    "sim_cam_program": [
+        tr("Edit"),
+        tr("Post", about="write the program for the machine"),
+        "-",
+        tr("Rename"),
+        tr("Delete"),
+    ],
+    "sim_cam_programs": [tr("New NC Program")],
+    "sim_cam_document": [tr("Rename")],
     "sim_cam_model": [],
     "sim_cam_body": ["Show/Hide"],
     "sim_cam_sketch": ["Show/Hide"],
@@ -4718,7 +5149,7 @@ MENUS = {
 def menu_for(node):
     entries = list(MENUS.get(node.get("kind"), []))
     if node.get("suppressed"):
-        entries = ["Unsuppress" if e == "Suppress" else e for e in entries]
+        entries = [tr("Unsuppress") if e == "Suppress" else e for e in entries]
     return entries
 
 
@@ -4742,16 +5173,16 @@ def tree_nodes(
     with its eye (a sketch the design used is hidden there: shown here to pick its curves)."""
     settings = node(
         "settings",
-        "Document Settings",
+        tr("Document Settings"),
         "tl_settings",
         "settings",
         children=[
             node(
                 "settings:units",
-                "Units: %s" % units,
+                tr("Units: {units}", units=units),
                 "units",
                 "units",
-                tip="Click to change the units of this design",
+                tip=tr("Click to change the units of this design"),
             )
         ],
     )
@@ -4766,7 +5197,7 @@ def tree_nodes(
         for op in setup.get("operations", []):
             state = op.get("state", "empty")
             number = op.get("tool_number")
-            label = ("[T%s] %s" % (number, op["label"])) if number is not None else op["label"]
+            label = tfmt("[T{number}] {name}", number=number, name=op["label"]) if number is not None else op["label"]
             ops.append(
                 node(
                     "sim_cam_op:" + op["name"],
@@ -4802,21 +5233,21 @@ def tree_nodes(
         )
     setups_node = node(
         "sim_cam_setups",
-        "Setups",
+        tr("Setups"),
         "cam_setup",
         "sim_cam_setups",
         children=rows,
-        tip="Each setup holds the part one way on the machine; its operations run in order",
+        tip=tr("Each setup holds the part one way on the machine; its operations run in order"),
     )
     children = [
         settings,
-        node("views", "Named Views", "folder", "views", children=named),
+        node("views", tr("Named Views"), "folder", "views", children=named),
         setups_node,
     ]
     model = []
     for key, title, icon, items in (
-        ("body", "Bodies", "box", model_bodies),
-        ("sketch", "Sketches", "sk_rectangle", sketches),
+        ("body", tr("Bodies"), "box", model_bodies),
+        ("sketch", tr("Sketches"), "sk_rectangle", sketches),
     ):
         if items and folder is not None:
             model.append(
@@ -4842,12 +5273,14 @@ def tree_nodes(
             2,
             node(
                 "sim_cam_model",
-                "Models",
+                tr("Models"),
                 "folder",
                 "sim_cam_model",
                 children=model,
-                tip="The design: click an eye to show a body, or a sketch whose curves you want "
-                "to machine",
+                tip=tr(
+                    "The design: click an eye to show a body, or a sketch whose curves you want "
+                    "to machine"
+                ),
             ),
         )
     if programs:
@@ -4855,7 +5288,7 @@ def tree_nodes(
         children.append(
             node(
                 "sim_cam_programs",
-                "NC Programs",
+                tr("NC Programs"),
                 "folder",
                 "sim_cam_programs",
                 children=[
@@ -4871,7 +5304,7 @@ def tree_nodes(
                     )
                     for p in programs
                 ],
-                tip="Each NC program posts the operations it holds into one file",
+                tip=tr("Each NC program posts the operations it holds into one file"),
             )
         )
     return node("document", doc_label, "document", "sim_cam_document", children=children)

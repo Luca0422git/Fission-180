@@ -1,0 +1,4077 @@
+# Fission 180 in Korean (한국어): looks.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/appearance.py
+#: fission180/appearance_library.py
+msgid "Custom {colour}"
+msgstr "사용자 지정 {colour}"
+
+#: fission180/appearance.py
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "My Appearances"
+msgstr "내 외관"
+
+#: fission180/appearance.py
+msgid "This is the design's default look: bodies show it until they are given another. Edit it instead."
+msgstr "디자인의 기본 외관입니다. 다른 외관을 지정하기 전까지 바디에 표시됩니다. 대신 이 외관을 편집하세요."
+
+#: fission180/appearance.py
+msgid "{bodies} shows this look because of its physical material. Give it another appearance or another material first."
+msgstr "{bodies}: 물리 재질 때문에 이 외관이 표시됩니다. 먼저 다른 외관이나 다른 재질을 지정하세요."
+
+#: fission180/appearance.py
+#: fission180/appearance_library.py
+msgid "{look} (default)"
+msgstr "{look}(기본값)"
+
+#: fission180/appearance_edit_ui.py
+msgid "#RRGGBB, or empty for automatic"
+msgstr "#RRGGBB, 비워 두면 자동"
+
+#: fission180/appearance_edit_ui.py
+msgid "#RRGGBB: the colour of the pattern's dark parts. Empty: a deeper shade of the look's own colour."
+msgstr "#RRGGBB: 무늬에서 어두운 부분의 색상입니다. 비워 두면 외관 자체 색상의 더 짙은 색조를 사용합니다."
+
+#: fission180/appearance_edit_ui.py
+#: fission180/plastic_lip_ui.py
+msgid "Advanced"
+msgstr "고급"
+
+#: fission180/appearance_edit_ui.py
+msgid "Another look of this design is called {name} already."
+msgstr "이 디자인에 이미 “{name}” 외관이 있습니다."
+
+#: fission180/appearance_edit_ui.py
+msgid "Automatic (a shade of the colour)"
+msgstr "자동(색상보다 어두운 색조)"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/materials_ui.py
+#: fission180/render_core.py
+#: fission180/render_light.py
+msgid "Brightness"
+msgstr "밝기"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Colour"
+msgstr "색상"
+
+#: fission180/appearance_edit_ui.py
+msgid "Cut-outs"
+msgstr "컷아웃"
+
+#: fission180/appearance_edit_ui.py
+msgid "Edit Appearance"
+msgstr "외관 편집"
+
+#: fission180/appearance_edit_ui.py
+msgid "Give the look a name."
+msgstr "외관 이름을 입력하세요."
+
+#: fission180/appearance_edit_ui.py
+msgid "Glow"
+msgstr "발광"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/hardware_ui.py
+#: fission180/manufacture_core.py
+#: fission180/plastic_boss_ui.py
+msgid "None"
+msgstr "없음"
+
+#: fission180/appearance_edit_ui.py
+msgid "Only a renderer shows this; the 3D view shows colour, shine, see-through, glow and pattern."
+msgstr "렌더링에서만 표시됩니다. 3D 뷰에는 색상, 광택, 투명도, 발광, 무늬가 표시됩니다."
+
+#: fission180/appearance_edit_ui.py
+msgctxt "a picture that repeats on a surface"
+msgid "Pattern"
+msgstr "무늬"
+
+#: fission180/appearance_edit_ui.py
+msgid "Pattern colour"
+msgstr "무늬 색상"
+
+#: fission180/appearance_edit_ui.py
+msgid "Relief pattern (bump)"
+msgstr "요철 무늬(범프)"
+
+#: fission180/appearance_edit_ui.py
+msgid "renderer only"
+msgstr "렌더링 전용"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/appearance_map_ui.py
+#: fission180/coil_ui.py
+#: fission180/form_edit_ui.py
+msgid "Rotation"
+msgstr "회전"
+
+#: fission180/appearance_edit_ui.py
+msgid "Roughness map"
+msgstr "거칠기 맵"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/appearance_map_ui.py
+msgctxt "how large the picture on a surface is"
+msgid "Scale"
+msgstr "배율"
+
+#: fission180/appearance_edit_ui.py
+msgid "Scale and Rotation turn and size a pattern: this look has none."
+msgstr "배율과 회전은 무늬의 크기와 방향을 바꿉니다. 이 외관에는 무늬가 없습니다."
+
+#: fission180/appearance_edit_ui.py
+msgid "See-through"
+msgstr "투명도"
+
+#: fission180/appearance_edit_ui.py
+msgid "Shine"
+msgstr "광택"
+
+#: fission180/appearance_edit_ui.py
+msgid "Type a colour as #RRGGBB (for example #FF6FB5)."
+msgstr "색상을 #RRGGBB 형식으로 입력하세요(예: #FF6FB5)."
+
+#: fission180/appearance_library.py
+msgid "ABS, black"
+msgstr "ABS, 검은색"
+
+#: fission180/appearance_library.py
+msgid "ABS, blue"
+msgstr "ABS, 파란색"
+
+#: fission180/appearance_library.py
+msgid "ABS, green"
+msgstr "ABS, 녹색"
+
+#: fission180/appearance_library.py
+msgid "ABS, grey"
+msgstr "ABS, 회색"
+
+#: fission180/appearance_library.py
+msgid "ABS, red"
+msgstr "ABS, 빨간색"
+
+#: fission180/appearance_library.py
+msgid "ABS, textured black"
+msgstr "ABS, 텍스처 검은색"
+
+#: fission180/appearance_library.py
+msgid "ABS, white"
+msgstr "ABS, 흰색"
+
+#: fission180/appearance_library.py
+msgid "ABS, yellow"
+msgstr "ABS, 노란색"
+
+#: fission180/appearance_library.py
+msgid "Acetal, white"
+msgstr "아세탈, 흰색"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, blue tint"
+msgstr "아크릴, 파란색 틴트"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, clear"
+msgstr "아크릴, 투명"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, red tint"
+msgstr "아크릴, 빨간색 틴트"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, smoke"
+msgstr "아크릴, 스모크"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized black"
+msgstr "알루미늄, 아노다이징 검은색"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized blue"
+msgstr "알루미늄, 아노다이징 파란색"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized clear"
+msgstr "알루미늄, 아노다이징 무색"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized gold"
+msgstr "알루미늄, 아노다이징 금색"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized green"
+msgstr "알루미늄, 아노다이징 녹색"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, anodized orange"
+msgstr "알루미늄, 아노다이징 주황색"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, anodized purple"
+msgstr "알루미늄, 아노다이징 보라색"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized red"
+msgstr "알루미늄, 아노다이징 빨간색"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, brushed"
+msgstr "알루미늄, 헤어라인"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, cast"
+msgstr "알루미늄, 주조"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, polished"
+msgstr "알루미늄, 광택"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, satin"
+msgstr "알루미늄, 새틴"
+
+#: fission180/appearance_library.py
+msgctxt "the wood"
+msgid "Ash"
+msgstr "물푸레나무"
+
+#: fission180/appearance_library.py
+msgid "Baked dough"
+msgstr "구운 반죽"
+
+#: fission180/appearance_library.py
+msgid "Bamboo"
+msgstr "대나무"
+
+#: fission180/appearance_library.py
+msgid "Beech"
+msgstr "너도밤나무"
+
+#: fission180/appearance_library.py
+msgid "Birch"
+msgstr "자작나무"
+
+#: fission180/appearance_library.py
+#: fission180/manufacture_core.py
+#: fission180/material.py
+msgid "Brass"
+msgstr "황동"
+
+#: fission180/appearance_library.py
+msgid "Brass, brushed"
+msgstr "황동, 헤어라인"
+
+#: fission180/appearance_library.py
+msgid "Brass, polished"
+msgstr "황동, 광택"
+
+#: fission180/appearance_library.py
+msgid "Brass, satin"
+msgstr "황동, 새틴"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Bronze"
+msgstr "청동"
+
+#: fission180/appearance_library.py
+msgid "Bronze, aged"
+msgstr "청동, 에이징"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Carbon Fibre"
+msgstr "탄소 섬유"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, forged"
+msgstr "탄소 섬유, 단조"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, matte"
+msgstr "탄소 섬유, 무광"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, plain weave"
+msgstr "탄소 섬유, 평직"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, twill"
+msgstr "탄소 섬유, 능직"
+
+#: fission180/appearance_library.py
+msgid "Cardboard"
+msgstr "판지"
+
+#: fission180/appearance_library.py
+msgid "Ceramic"
+msgstr "세라믹"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, black glazed"
+msgstr "세라믹, 검은색 유약"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, blue glazed"
+msgstr "세라믹, 파란색 유약"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, matte white"
+msgstr "세라믹, 무광 흰색"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, white glazed"
+msgstr "세라믹, 흰색 유약"
+
+#: fission180/appearance_library.py
+msgctxt "the wood"
+msgid "Cherry"
+msgstr "벚나무"
+
+#: fission180/appearance_library.py
+msgid "Chrome"
+msgstr "크롬"
+
+#: fission180/appearance_library.py
+msgid "Chrome, black"
+msgstr "크롬, 검은색"
+
+#: fission180/appearance_library.py
+msgid "Clear plastic"
+msgstr "투명 플라스틱"
+
+#: fission180/appearance_library.py
+msgid "Cloth, black"
+msgstr "천, 검은색"
+
+#: fission180/appearance_library.py
+msgid "Cloth, blue"
+msgstr "천, 파란색"
+
+#: fission180/appearance_library.py
+msgid "Cloth, canvas"
+msgstr "천, 캔버스"
+
+#: fission180/appearance_library.py
+msgid "Cloth, denim"
+msgstr "천, 데님"
+
+#: fission180/appearance_library.py
+msgid "Cloth, grey"
+msgstr "천, 회색"
+
+#: fission180/appearance_library.py
+msgid "Cloth, red"
+msgstr "천, 빨간색"
+
+#: fission180/appearance_library.py
+msgid "Cloth, white"
+msgstr "천, 흰색"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Concrete"
+msgstr "콘크리트"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgctxt "the metal"
+msgid "Copper"
+msgstr "구리"
+
+#: fission180/appearance_library.py
+msgid "Copper, patina"
+msgstr "구리, 녹청"
+
+#: fission180/appearance_library.py
+msgid "Copper, polished"
+msgstr "구리, 광택"
+
+#: fission180/appearance_library.py
+msgid "Cork"
+msgstr "코르크"
+
+#: fission180/appearance_library.py
+msgid "Display, lit"
+msgstr "디스플레이, 켜짐"
+
+#: fission180/appearance_library.py
+msgid "Ebony"
+msgstr "흑단"
+
+#: fission180/appearance_library.py
+msgid "Emissive"
+msgstr "발광"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Fibreglass"
+msgstr "유리 섬유"
+
+#: fission180/appearance_library.py
+msgid "Foam, black"
+msgstr "폼, 검은색"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Glass"
+msgstr "유리"
+
+#: fission180/appearance_library.py
+msgid "Glass, amber"
+msgstr "유리, 호박색"
+
+#: fission180/appearance_library.py
+msgid "Glass, blue tint"
+msgstr "유리, 파란색 틴트"
+
+#: fission180/appearance_library.py
+msgid "Glass, clear"
+msgstr "유리, 투명"
+
+#: fission180/appearance_library.py
+msgid "Glass, frosted"
+msgstr "유리, 반투명"
+
+#: fission180/appearance_library.py
+msgid "Glass, green tint"
+msgstr "유리, 녹색 틴트"
+
+#: fission180/appearance_library.py
+msgid "Glass, red tint"
+msgstr "유리, 빨간색 틴트"
+
+#: fission180/appearance_library.py
+msgid "Glass, smoke"
+msgstr "유리, 스모크"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, black"
+msgstr "유광 플라스틱, 검은색"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, blue"
+msgstr "유광 플라스틱, 파란색"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, brown"
+msgstr "유광 플라스틱, 갈색"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, green"
+msgstr "유광 플라스틱, 녹색"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, grey"
+msgstr "유광 플라스틱, 회색"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, orange"
+msgstr "유광 플라스틱, 주황색"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, pink"
+msgstr "유광 플라스틱, 분홍색"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, purple"
+msgstr "유광 플라스틱, 보라색"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, red"
+msgstr "유광 플라스틱, 빨간색"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, white"
+msgstr "유광 플라스틱, 흰색"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, yellow"
+msgstr "유광 플라스틱, 노란색"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Gold"
+msgstr "금"
+
+#: fission180/appearance_library.py
+msgid "Gold, polished"
+msgstr "금, 광택"
+
+#: fission180/appearance_library.py
+msgid "Gold, rose"
+msgstr "금, 로즈 골드"
+
+#: fission180/appearance_library.py
+msgid "Granite"
+msgstr "화강암"
+
+#: fission180/appearance_library.py
+msgid "Ice"
+msgstr "얼음"
+
+#: fission180/appearance_library.py
+msgid "Icing, pink"
+msgstr "아이싱, 분홍색"
+
+#: fission180/appearance_library.py
+msgid "Iron, cast"
+msgstr "철, 주철"
+
+#: fission180/appearance_library.py
+msgid "Iron, wrought"
+msgstr "철, 연철"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgctxt "the metal"
+msgid "Lead"
+msgstr "납"
+
+#: fission180/appearance_library.py
+msgid "Leather and Cloth"
+msgstr "가죽 및 천"
+
+#: fission180/appearance_library.py
+msgid "Leather, black"
+msgstr "가죽, 검은색"
+
+#: fission180/appearance_library.py
+msgid "Leather, brown"
+msgstr "가죽, 갈색"
+
+#: fission180/appearance_library.py
+msgid "Leather, pebbled brown"
+msgstr "가죽, 자갈무늬 갈색"
+
+#: fission180/appearance_library.py
+msgid "Leather, red"
+msgstr "가죽, 빨간색"
+
+#: fission180/appearance_library.py
+msgid "Leather, tan"
+msgstr "가죽, 황갈색"
+
+#: fission180/appearance_library.py
+msgid "Leather, white"
+msgstr "가죽, 흰색"
+
+#: fission180/appearance_library.py
+msgid "LED, blue"
+msgstr "LED, 파란색"
+
+#: fission180/appearance_library.py
+msgid "LED, green"
+msgstr "LED, 녹색"
+
+#: fission180/appearance_library.py
+msgid "LED, orange"
+msgstr "LED, 주황색"
+
+#: fission180/appearance_library.py
+msgid "LED, red"
+msgstr "LED, 빨간색"
+
+#: fission180/appearance_library.py
+msgid "LED, warm white"
+msgstr "LED, 따뜻한 흰색"
+
+#: fission180/appearance_library.py
+msgid "LED, white"
+msgstr "LED, 흰색"
+
+#: fission180/appearance_library.py
+msgid "LED, yellow"
+msgstr "LED, 노란색"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Magnesium"
+msgstr "마그네슘"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Mahogany"
+msgstr "마호가니"
+
+#: fission180/appearance_library.py
+msgid "Maple"
+msgstr "단풍나무"
+
+#: fission180/appearance_library.py
+msgid "Marble, black"
+msgstr "대리석, 검은색"
+
+#: fission180/appearance_library.py
+msgid "Marble, white"
+msgstr "대리석, 흰색"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, black"
+msgstr "무광 플라스틱, 검은색"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, blue"
+msgstr "무광 플라스틱, 파란색"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, green"
+msgstr "무광 플라스틱, 녹색"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, grey"
+msgstr "무광 플라스틱, 회색"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, orange"
+msgstr "무광 플라스틱, 주황색"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, red"
+msgstr "무광 플라스틱, 빨간색"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, white"
+msgstr "무광 플라스틱, 흰색"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, yellow"
+msgstr "무광 플라스틱, 노란색"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Metal"
+msgstr "금속"
+
+#: fission180/appearance_library.py
+msgid "Metal, knurled"
+msgstr "금속, 널링"
+
+#: fission180/appearance_library.py
+msgid "Metal, tread plate"
+msgstr "금속, 체크 플레이트"
+
+#: fission180/appearance_library.py
+msgctxt "a material: what a looking glass is made of"
+msgid "Mirror"
+msgstr "거울"
+
+#: fission180/appearance_library.py
+msgid "Modelling clay, grey"
+msgstr "모형용 점토, 회색"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Nickel"
+msgstr "니켈"
+
+#: fission180/appearance_library.py
+msgid "Nylon, black"
+msgstr "나일론, 검은색"
+
+#: fission180/appearance_library.py
+msgid "Nylon, natural"
+msgstr "나일론, 자연색"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Oak"
+msgstr "참나무"
+
+#: fission180/appearance_library.py
+msgid "Oak, dark stain"
+msgstr "참나무, 짙은 스테인"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+#: fission180/my_library_core.py
+msgid "Other"
+msgstr "기타"
+
+#: fission180/appearance_library.py
+msgid "Paint"
+msgstr "페인트"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss black"
+msgstr "페인트, 유광 검은색"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss blue"
+msgstr "페인트, 유광 파란색"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss green"
+msgstr "페인트, 유광 녹색"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss orange"
+msgstr "페인트, 유광 주황색"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss red"
+msgstr "페인트, 유광 빨간색"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss white"
+msgstr "페인트, 유광 흰색"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss yellow"
+msgstr "페인트, 유광 노란색"
+
+#: fission180/appearance_library.py
+msgid "Paint, matte black"
+msgstr "페인트, 무광 검은색"
+
+#: fission180/appearance_library.py
+msgid "Paint, matte grey"
+msgstr "페인트, 무광 회색"
+
+#: fission180/appearance_library.py
+msgid "Paint, matte white"
+msgstr "페인트, 무광 흰색"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic black"
+msgstr "페인트, 메탈릭 검은색"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic blue"
+msgstr "페인트, 메탈릭 파란색"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic gold"
+msgstr "페인트, 메탈릭 금색"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic green"
+msgstr "페인트, 메탈릭 녹색"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic red"
+msgstr "페인트, 메탈릭 빨간색"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic silver"
+msgstr "페인트, 메탈릭 은색"
+
+#: fission180/appearance_library.py
+msgid "Paint, primer grey"
+msgstr "페인트, 프라이머 회색"
+
+#: fission180/appearance_library.py
+msgid "Paper, white"
+msgstr "종이, 흰색"
+
+#: fission180/appearance_library.py
+msgid "PEEK, natural"
+msgstr "PEEK, 자연색"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Pine"
+msgstr "소나무"
+
+#: fission180/appearance_library.py
+msgid "PLA, grey"
+msgstr "PLA, 회색"
+
+#: fission180/appearance_library.py
+msgid "PLA, white"
+msgstr "PLA, 흰색"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Plastic"
+msgstr "플라스틱"
+
+#: fission180/appearance_library.py
+msgid "Plywood"
+msgstr "합판"
+
+#: fission180/appearance_library.py
+msgid "Polycarbonate, clear"
+msgstr "폴리카보네이트, 투명"
+
+#: fission180/appearance_library.py
+msgid "Polystyrene foam"
+msgstr "발포 폴리스티렌"
+
+#: fission180/appearance_library.py
+msgid "Polystyrene foam, blue"
+msgstr "폴리스티렌 폼, 파란색"
+
+#: fission180/appearance_library.py
+msgid "Porcelain"
+msgstr "도자기"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, black"
+msgstr "분체 도장, 검은색"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, blue"
+msgstr "분체 도장, 파란색"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, green"
+msgstr "분체 도장, 녹색"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, grey"
+msgstr "분체 도장, 회색"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, orange"
+msgstr "분체 도장, 주황색"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, red"
+msgstr "분체 도장, 빨간색"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, white"
+msgstr "분체 도장, 흰색"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, yellow"
+msgstr "분체 도장, 노란색"
+
+#: fission180/appearance_library.py
+msgid "PTFE, white"
+msgstr "PTFE, 흰색"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Rubber"
+msgstr "고무"
+
+#: fission180/appearance_library.py
+msgid "Rubber, black"
+msgstr "고무, 검은색"
+
+#: fission180/appearance_library.py
+msgid "Rubber, blue"
+msgstr "고무, 파란색"
+
+#: fission180/appearance_library.py
+msgid "Rubber, grey"
+msgstr "고무, 회색"
+
+#: fission180/appearance_library.py
+msgid "Rubber, hard"
+msgstr "고무, 경질"
+
+#: fission180/appearance_library.py
+msgid "Rubber, red"
+msgstr "고무, 빨간색"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Rubber, soft"
+msgstr "고무, 연질"
+
+#: fission180/appearance_library.py
+msgid "Rubber, textured"
+msgstr "고무, 텍스처"
+
+#: fission180/appearance_library.py
+msgid "Rubber, white"
+msgstr "고무, 흰색"
+
+#: fission180/appearance_library.py
+msgid "Sandstone"
+msgstr "사암"
+
+#: fission180/appearance_library.py
+msgid "Silicone, clear"
+msgstr "실리콘, 투명"
+
+#: fission180/appearance_library.py
+msgid "Silicone, red"
+msgstr "실리콘, 빨간색"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Silver"
+msgstr "은"
+
+#: fission180/appearance_library.py
+msgid "Slate"
+msgstr "점판암"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel mesh, square large"
+msgstr "스테인리스강 망, 큰 사각형"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel mesh, square small"
+msgstr "스테인리스강 망, 작은 사각형"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, brushed"
+msgstr "스테인리스강, 헤어라인"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, brushed long"
+msgstr "스테인리스강, 긴 헤어라인"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, polished"
+msgstr "스테인리스강, 광택"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, satin"
+msgstr "스테인리스강, 새틴"
+
+#: fission180/appearance_library.py
+msgid "Steel, black oxide"
+msgstr "강철, 흑색 산화 피막"
+
+#: fission180/appearance_library.py
+msgid "Steel, blued"
+msgstr "강철, 청색 산화 피막"
+
+#: fission180/appearance_library.py
+msgid "Steel, brushed"
+msgstr "강철, 헤어라인"
+
+#: fission180/appearance_library.py
+msgid "Steel, galvanized"
+msgstr "강철, 아연 도금"
+
+#: fission180/appearance_library.py
+msgid "Steel, polished"
+msgstr "강철, 광택"
+
+#: fission180/appearance_library.py
+msgid "Steel, rusty"
+msgstr "강철, 녹슨 표면"
+
+#: fission180/appearance_library.py
+msgid "Steel, satin"
+msgstr "강철, 새틴"
+
+#: fission180/appearance_library.py
+msgid "Stone"
+msgstr "석재"
+
+#: fission180/appearance_library.py
+msgid "Teak"
+msgstr "티크"
+
+#: fission180/appearance_library.py
+msgid "Terracotta"
+msgstr "테라코타"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+#: fission180/simulation_core.py
+msgid "Titanium"
+msgstr "티타늄"
+
+#: fission180/appearance_library.py
+msgid "Titanium, polished"
+msgstr "티타늄, 광택"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Tungsten"
+msgstr "텅스텐"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgctxt "the wood"
+msgid "Walnut"
+msgstr "호두나무"
+
+#: fission180/appearance_library.py
+msgid "Water"
+msgstr "물"
+
+#: fission180/appearance_library.py
+msgid "Wax"
+msgstr "왁스"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Wood"
+msgstr "목재"
+
+#: fission180/appearance_library.py
+msgid "Wood, dark"
+msgstr "목재, 어두운색"
+
+#: fission180/appearance_library.py
+msgid "Wood, light"
+msgstr "목재, 밝은색"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Zinc"
+msgstr "아연"
+
+#: fission180/appearance_map_ui.py
+msgid "Automatic and Box work out the direction of each face themselves"
+msgstr "자동과 상자는 각 면의 방향을 자동으로 계산합니다"
+
+#: fission180/appearance_map_ui.py
+msgid "Automatic, no offset, no turn, 100 %"
+msgstr "자동, 오프셋 없음, 회전 없음, 100%"
+
+#: fission180/appearance_map_ui.py
+#: fission180/form_edit_ui.py
+#: fission180/insert_ui.py
+#: fission180/measure_ui.py
+msgid "Body"
+msgstr "바디"
+
+#: fission180/appearance_map_ui.py
+msgid "Click the body first."
+msgstr "먼저 바디를 클릭하세요."
+
+#: fission180/appearance_map_ui.py
+msgid "Click the body whose pattern to place (or Cancel)."
+msgstr "무늬를 배치할 바디를 클릭하세요(또는 취소)."
+
+#: fission180/appearance_map_ui.py
+msgid "Click the body whose pattern to place."
+msgstr "무늬를 배치할 바디를 클릭하세요."
+
+#: fission180/appearance_map_ui.py
+msgid "Offset U"
+msgstr "오프셋 U"
+
+#: fission180/appearance_map_ui.py
+msgid "Offset V"
+msgstr "오프셋 V"
+
+#: fission180/appearance_map_ui.py
+msgid "Place the pattern of a textured look on a body: projection, axis, offset, rotation and scale"
+msgstr "바디에 입힌 텍스처 외관의 무늬 배치: 투영, 축, 오프셋, 회전, 배율"
+
+#: fission180/appearance_map_ui.py
+#: fission180/drawing_settings_ui.py
+#: fission180/drawing_ui.py
+msgid "Projection"
+msgstr "투영"
+
+#: fission180/appearance_map_ui.py
+#: fission180/command_options.py
+#: fission180/insert_ui.py
+#: fission180/mesh_move_ui.py
+msgid "Reset"
+msgstr "재설정"
+
+#: fission180/appearance_map_ui.py
+#: fission180/browser_core.py
+#: fission180/ribbon_config.py
+msgid "Texture Map Controls"
+msgstr "텍스처 맵 제어"
+
+#: fission180/appearance_map_ui.py
+msgid "The body is gone. Click the body whose pattern to place."
+msgstr "바디가 없어졌습니다. 무늬를 배치할 바디를 클릭하세요."
+
+#: fission180/appearance_map_ui.py
+msgid "{body}'s look has no pattern any more, so there is nothing to place."
+msgstr "“{body}” 바디의 외관에 더 이상 무늬가 없어 배치할 내용이 없습니다."
+
+#: fission180/appearance_map_ui.py
+msgid "{body}'s look has no pattern, so there is nothing to see yet. Give it a textured look first (Appearance: a wood, leather, brushed metal, carbon fibre...)."
+msgstr "“{body}” 바디의 외관에 무늬가 없어 아직 표시할 내용이 없습니다. 먼저 텍스처가 있는 외관을 지정하세요(외관: 목재, 가죽, 헤어라인 금속, 탄소 섬유 등)."
+
+#: fission180/appearance_map_ui.py
+msgid "⚠ That is not a body: click a body."
+msgstr "⚠ 바디가 아닙니다. 바디를 클릭하세요."
+
+#: fission180/appearance_mapping.py
+#: fission180/fillet_ui.py
+#: fission180/offset_type.py
+#: fission180/plastic_snap_core.py
+msgid "Automatic"
+msgstr "자동"
+
+#: fission180/appearance_mapping.py
+msgctxt "how a picture is laid on a body"
+msgid "Box"
+msgstr "상자"
+
+#: fission180/appearance_mapping.py
+msgid "Cylindrical"
+msgstr "원통형"
+
+#: fission180/appearance_mapping.py
+msgid "Planar"
+msgstr "평면형"
+
+#: fission180/appearance_mapping.py
+msgid "Spherical"
+msgstr "구형"
+
+#: fission180/appearance_textures.py
+msgid "Brushed, long"
+msgstr "헤어라인, 길게"
+
+#: fission180/appearance_textures.py
+msgid "Brushed, short"
+msgstr "헤어라인, 짧게"
+
+#: fission180/appearance_textures.py
+msgid "Carbon weave, plain"
+msgstr "탄소 직물, 평직"
+
+#: fission180/appearance_textures.py
+msgid "Carbon weave, twill"
+msgstr "탄소 직물, 능직"
+
+#: fission180/appearance_textures.py
+msgid "Foam beads"
+msgstr "폼 알갱이"
+
+#: fission180/appearance_textures.py
+msgid "Knurled"
+msgstr "널링"
+
+#: fission180/appearance_textures.py
+msgid "Leather, fine"
+msgstr "가죽, 고운 결"
+
+#: fission180/appearance_textures.py
+msgid "Leather, pebbled"
+msgstr "가죽, 자갈무늬"
+
+#: fission180/appearance_textures.py
+msgid "Mesh, large squares"
+msgstr "망, 큰 사각형"
+
+#: fission180/appearance_textures.py
+msgid "Mesh, small squares"
+msgstr "망, 작은 사각형"
+
+#: fission180/appearance_textures.py
+msgid "Metallic flake"
+msgstr "메탈릭 입자"
+
+#: fission180/appearance_textures.py
+msgid "Mottled"
+msgstr "얼룩무늬"
+
+#: fission180/appearance_textures.py
+msgid "Speckled"
+msgstr "반점무늬"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, fine"
+msgstr "나뭇결, 고운 결"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, open"
+msgstr "나뭇결, 성긴 결"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, softwood"
+msgstr "나뭇결, 침엽수"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, wavy"
+msgstr "나뭇결, 물결무늬"
+
+#: fission180/appearance_textures.py
+msgid "Woven cloth"
+msgstr "직물"
+
+#: fission180/appearance_ui.py
+msgid "(remove)"
+msgstr "(제거)"
+
+#: fission180/appearance_ui.py
+msgid "<b>Custom</b>"
+msgstr "<b>사용자 지정</b>"
+
+#: fission180/appearance_ui.py
+#: fission180/material_ui.py
+msgid "<b>In This Design</b>"
+msgstr "<b>이 디자인</b>"
+
+#: fission180/appearance_ui.py
+msgid "<b>Keep</b>: those faces keep their looks over {look}. <b>Remove</b>: the whole body gets it."
+msgstr "<b>유지</b>: 해당 면은 “{look}” 외관 대신 자체 외관을 유지합니다. <b>제거</b>: 바디 전체에 적용합니다."
+
+#: fission180/appearance_ui.py
+#: fission180/material_ui.py
+msgid "<b>Library</b>"
+msgstr "<b>라이브러리</b>"
+
+#: fission180/appearance_ui.py
+msgid "a face of {body}"
+msgstr "“{body}” 바디의 면"
+
+#: fission180/appearance_ui.py
+msgid "a face of {body}: its own look taken away"
+msgstr "“{body}” 바디의 면: 자체 외관 제거됨"
+
+#: fission180/appearance_ui.py
+msgid "a face of {body}: that face has no look of its own"
+msgstr "“{body}” 바디의 면: 자체 외관이 없는 면입니다"
+
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Add to Favorites"
+msgstr "즐겨찾기에 추가"
+
+#: fission180/appearance_ui.py
+msgctxt "every look or material"
+msgid "All"
+msgstr "모두"
+
+#: fission180/appearance_ui.py
+msgid "Answer the question first: Keep (the faces keep their looks), Remove (the whole body gets the new look) or Cancel."
+msgstr "먼저 질문에 답하세요: 유지(면의 외관 유지), 제거(바디 전체에 새 외관 적용) 또는 취소."
+
+#: fission180/appearance_ui.py
+#: fission180/browser_core.py
+#: fission180/configurations.py
+#: fission180/materials_ui.py
+msgid "Appearance"
+msgstr "외관"
+
+#: fission180/appearance_ui.py
+msgid "Apply To"
+msgstr "적용 대상"
+
+#: fission180/appearance_ui.py
+msgid "Bodies/Components"
+msgstr "바디/구성요소"
+
+#: fission180/appearance_ui.py
+#: fission180/browser_ui.py
+#: fission180/command_options.py
+#: fission180/delete_ui.py
+msgid "Cancel"
+msgstr "취소"
+
+#: fission180/appearance_ui.py
+msgid "Click a body to take its Appearance away (its material's look shows)."
+msgstr "외관을 제거할 바디를 클릭하세요(재질의 외관이 표시됩니다)."
+
+#: fission180/appearance_ui.py
+msgid "Click a face to take its own look away."
+msgstr "자체 외관을 제거할 면을 클릭하세요."
+
+#: fission180/appearance_ui.py
+msgid "Click bodies (or faces) to give them this look."
+msgstr "이 외관을 지정할 바디(또는 면)를 클릭하세요."
+
+#: fission180/appearance_ui.py
+#: fission180/drawing_menu_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/generative_browser.py
+msgid "Edit"
+msgstr "편집"
+
+#: fission180/appearance_ui.py
+#: fission180/delete_ui.py
+#: fission180/draft_ui.py
+#: fission180/emboss_ui.py
+msgid "Faces"
+msgstr "면"
+
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Favorites"
+msgstr "즐겨찾기"
+
+#: fission180/appearance_ui.py
+msgid "Give bodies or faces a look: metals, plastics, woods, paints, glass, leather, carbon fibre or any colour"
+msgstr "바디나 면에 외관 지정: 금속, 플라스틱, 목재, 페인트, 유리, 가죽, 탄소 섬유 또는 원하는 색상"
+
+#: fission180/appearance_ui.py
+#: fission180/generative_browser.py
+#: fission180/generative_panels.py
+#: fission180/generative_ui.py
+msgid "Keep"
+msgstr "유지"
+
+#: fission180/appearance_ui.py
+#: fission180/prefs_core.py
+msgid "Look"
+msgstr "외관"
+
+#: fission180/appearance_ui.py
+msgid "No favourites yet: right-click a look > Add to Favorites."
+msgstr "아직 즐겨찾기가 없습니다. 외관을 마우스 오른쪽 버튼으로 클릭 > 즐겨찾기에 추가를 선택하세요."
+
+#: fission180/appearance_ui.py
+msgid "No look called \"{name}\" in {category}. Try fewer letters, or All."
+msgstr "{category}에 “{name}” 외관이 없습니다. 글자 수를 줄이거나 모두를 선택해 보세요."
+
+#: fission180/appearance_ui.py
+msgid "None yet: right-click a look of the design > Add to Favorites."
+msgstr "아직 없습니다. 디자인의 외관을 마우스 오른쪽 버튼으로 클릭 > 즐겨찾기에 추가를 선택하세요."
+
+#: fission180/appearance_ui.py
+msgid "not on anything"
+msgstr "적용된 항목 없음"
+
+#: fission180/appearance_ui.py
+msgid "Nothing changes"
+msgstr "아무것도 변경되지 않습니다"
+
+#: fission180/appearance_ui.py
+msgid "Pick a look first (click one), then click."
+msgstr "먼저 외관을 클릭하여 선택한 다음 바디나 면을 클릭하세요."
+
+#: fission180/appearance_ui.py
+msgid "Pick a look for the selection."
+msgstr "선택 항목에 지정할 외관을 선택하세요."
+
+#: fission180/appearance_ui.py
+msgid "Pick a look, then click bodies (or faces) to give them that look (or drag it onto them)."
+msgstr "외관을 선택한 다음 외관을 지정할 바디(또는 면)를 클릭하세요(또는 그 위로 끌어 놓으세요)."
+
+#: fission180/appearance_ui.py
+msgid "Pick a look, then click bodies (or faces)."
+msgstr "외관을 선택한 다음 바디(또는 면)를 클릭하세요."
+
+#: fission180/appearance_ui.py
+msgid "Pick this colour as the look"
+msgstr "이 색상을 외관으로 선택"
+
+#: fission180/appearance_ui.py
+msgctxt "answer to a question: the faces lose their own looks"
+msgid "Remove"
+msgstr "제거"
+
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Remove from Favorites"
+msgstr "즐겨찾기에서 제거"
+
+#: fission180/appearance_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/hardware_ui.py
+#: fission180/material_ui.py
+msgid "Search"
+msgstr "검색"
+
+#: fission180/appearance_ui.py
+msgid "Select Objects Applied To"
+msgstr "적용된 객체 선택"
+
+#: fission180/appearance_ui.py
+msgid "Take a look away again: click a body to show its material's look, or (Apply To Faces) a face to show the body's look"
+msgstr "외관을 다시 제거합니다. 바디를 클릭하면 재질의 외관이 표시되고, 면을 클릭하면(적용 대상이 면일 때) 바디의 외관이 표시됩니다"
+
+#: fission180/appearance_ui.py
+msgid "the body"
+msgstr "바디"
+
+#: fission180/appearance_ui.py
+msgid "The looks in this design. Drag a look from the library onto one of them to replace it everywhere it is used."
+msgstr "이 디자인의 외관입니다. 라이브러리의 외관을 이 중 하나에 끌어 놓으면 사용된 모든 곳에서 교체됩니다."
+
+#: fission180/appearance_ui.py
+msgid "The whole body gets the new look"
+msgstr "바디 전체에 새 외관이 적용됩니다"
+
+#: fission180/appearance_ui.py
+msgid "Those faces keep their looks over the new one"
+msgstr "해당 면은 새 외관 대신 자체 외관을 유지합니다"
+
+#: fission180/appearance_ui.py
+msgid "Type a colour as #RRGGBB, then Enter"
+msgstr "색상을 #RRGGBB 형식으로 입력하고 Enter 키를 누르세요"
+
+#: fission180/appearance_ui.py
+msgid "Type part of a name (\"oak\", \"anod red\"): the list shows the matches"
+msgstr "이름의 일부를 입력하세요(“참나무”, “아노 빨간”). 일치하는 항목이 목록에 표시됩니다"
+
+#: fission180/appearance_ui.py
+#: fission180/electronics_library_panels.py
+msgid "Use"
+msgstr "사용"
+
+#: fission180/appearance_ui.py
+msgid "{bodies}: nothing changed"
+msgstr "{bodies}: 변경된 내용 없음"
+
+#: fission180/appearance_ui.py
+msgid "{bodies}: {look} (the faces keep their looks)"
+msgstr "{bodies}: {look}(면의 외관 유지)"
+
+#: fission180/appearance_ui.py
+msgid "{body} has no Appearance of its own"
+msgstr "“{body}” 바디에 자체 외관이 없습니다"
+
+#: fission180/appearance_ui.py
+msgid "{body} has {n} face with a look of its own."
+msgid_plural "{body} has {n} faces with a look of their own."
+msgstr[0] "“{body}” 바디에 자체 외관이 있는 면이 {n}개 있습니다."
+
+#: fission180/appearance_ui.py
+msgid "{body}: Appearance taken away"
+msgstr "{body}: 외관 제거됨"
+
+#: fission180/appearance_ui.py
+msgid "{component}: {look} on {n} body"
+msgid_plural "{component}: {look} on {n} bodies"
+msgstr[0] "{component}: {look}, 바디 {n}개"
+
+#: fission180/appearance_ui.py
+msgid "{look} deleted"
+msgstr "“{look}” 외관을 삭제했습니다"
+
+#: fission180/appearance_ui.py
+msgid "{look} deleted (taken off {bodies})"
+msgstr "“{look}” 외관을 삭제했습니다(제거된 바디: {bodies})"
+
+#: fission180/appearance_ui.py
+msgid "{look} is not on anything"
+msgstr "“{look}” 외관이 적용된 항목이 없습니다"
+
+#: fission180/appearance_ui.py
+msgid "{look} is on {bodies}"
+msgstr "“{look}” 외관이 적용된 바디: {bodies}"
+
+#: fission180/appearance_ui.py
+msgid "{look} made: it is in In This Design"
+msgstr "“{look}” 외관을 만들었습니다. 이 디자인 목록에 있습니다"
+
+#: fission180/appearance_ui.py
+msgid "{look} was not on anything: nothing to replace"
+msgstr "“{look}” 외관이 적용된 항목이 없어 교체할 내용이 없습니다"
+
+#: fission180/appearance_ui.py
+msgid "{look}: added to Favorites"
+msgstr "{look}: 즐겨찾기에 추가됨"
+
+#: fission180/appearance_ui.py
+msgid "{look}: removed from Favorites"
+msgstr "{look}: 즐겨찾기에서 제거됨"
+
+#: fission180/appearance_ui.py
+msgid "{n} body ({bodies}) has faces with looks of its own."
+msgid_plural "{n} bodies ({bodies}) have faces with looks of their own."
+msgstr[0] "바디 {n}개({bodies})에 자체 외관이 있는 면이 있습니다."
+
+#: fission180/appearance_ui.py
+#: fission180/delete_ui.py
+#: fission180/draft_ui.py
+#: fission180/form_edit_ui.py
+msgid "{n} face"
+msgid_plural "{n} faces"
+msgstr[0] "면 {n}개"
+
+#: fission180/appearance_ui.py
+msgid "{n} look"
+msgid_plural "{n} looks"
+msgstr[0] "외관 {n}개"
+
+#: fission180/appearance_ui.py
+msgid "{old} replaced by {new} on {n} body"
+msgid_plural "{old} replaced by {new} on {n} bodies"
+msgstr[0] "바디 {n}개에서 외관 교체: {old} → {new}"
+
+#: fission180/appearance_ui.py
+msgid "{old} replaced by {new} on {n} body ({faces})"
+msgid_plural "{old} replaced by {new} on {n} bodies ({faces})"
+msgstr[0] "바디 {n}개({faces})에서 외관 교체: {old} → {new}"
+
+#: fission180/appearance_ui.py
+msgid "⚠ Apply To is Faces: click a face in the 3D view, or set Apply To to Bodies/Components to give the whole body the look. No look was changed."
+msgstr "⚠ 적용 대상이 면입니다. 3D 뷰에서 면을 클릭하거나, 바디 전체에 외관을 지정하려면 적용 대상을 바디/구성요소로 설정하세요. 변경된 외관이 없습니다."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Apply To is Faces: drop the look on a face in the 3D view. A row of the browser is a whole body. No look was changed."
+msgstr "⚠ 적용 대상이 면입니다. 외관을 3D 뷰의 면에 놓으세요. 브라우저의 행은 바디 전체를 나타냅니다. 변경된 외관이 없습니다."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Drop the look on a body or a face: nothing was there."
+msgstr "⚠ 외관을 바디나 면에 놓으세요. 놓은 위치에 아무것도 없습니다."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Drop the look on a body's or a component's row (or on the part in the 3D view): that row has no body."
+msgstr "⚠ 외관을 바디나 구성요소 행(또는 3D 뷰의 부품)에 놓으세요. 이 행에는 바디가 없습니다."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Drop the look on a look under In This Design to replace that one everywhere."
+msgstr "⚠ 모든 곳에서 외관을 교체하려면 이 디자인 아래의 외관 위에 놓으세요."
+
+#: fission180/appearance_ui.py
+msgid "⚠ That face is no longer on the body as it is now: click the body itself."
+msgstr "⚠ 해당 면이 현재 바디에 더 이상 없습니다. 바디 자체를 클릭하세요."
+
+#: fission180/appearance_ui.py
+msgid "⚠ That is not a body: looks go on bodies and their faces. No look was changed."
+msgstr "⚠ 바디가 아닙니다. 외관은 바디와 바디의 면에 적용됩니다. 변경된 외관이 없습니다."
+
+#: fission180/appearance_ui.py
+msgid "⚠ That is not a body: there is no look to take away."
+msgstr "⚠ 바디가 아닙니다. 제거할 외관이 없습니다."
+
+#: fission180/appearance_ui.py
+msgid "⚠ That landed on an edge, not on a face, and no look was changed. Drop (or click) inside the face; zoom in when the face is small."
+msgstr "⚠ 면이 아니라 모서리에 놓여 변경된 외관이 없습니다. 면 안쪽에 놓거나 클릭하세요. 면이 작으면 확대하세요."
+
+#: fission180/appearance_ui.py
+msgid "⚠ Type a colour as #RRGGBB (for example #3366CC)."
+msgstr "⚠ 색상을 #RRGGBB 형식으로 입력하세요(예: #3366CC)."
+
+#: fission180/appearance_ui.py
+msgid "⚠ {obj} is not a body: looks go on bodies and their faces. No look was changed."
+msgstr "⚠ “{obj}” 항목은 바디가 아닙니다. 외관은 바디와 바디의 면에 적용됩니다. 변경된 외관이 없습니다."
+
+#: fission180/appearance_ui.py
+msgid "⚠ {obj} is not a body: there is no look to take away."
+msgstr "⚠ “{obj}” 항목은 바디가 아닙니다. 제거할 외관이 없습니다."
+
+#: fission180/decal.py
+#: fission180/insert.py
+#: fission180/step_import.py
+msgid "(no file)"
+msgstr "(파일 없음)"
+
+#: fission180/decal.py
+msgid "Choose a PNG, JPEG, TIFF or BMP image."
+msgstr "PNG, JPEG, TIFF 또는 BMP 이미지를 선택하세요."
+
+#: fission180/decal.py
+#: fission180/hole_ui.py
+msgid "Click a face of a body."
+msgstr "바디의 면을 클릭하세요."
+
+#: fission180/decal.py
+msgid "The body of this decal is gone (deleted?). Delete the decal."
+msgstr "이 데칼의 바디가 없어졌습니다(삭제됨?). 데칼을 삭제하세요."
+
+#: fission180/decal.py
+msgid "The face this decal was on is gone (a step removed or replaced it). Double-click the decal and click a face to put it there, or delete it."
+msgstr "이 데칼이 있던 면이 없어졌습니다(어떤 단계에서 제거되거나 교체됨). 데칼을 더블클릭하고 놓을 면을 클릭하거나 데칼을 삭제하세요."
+
+#: fission180/decal.py
+#: fission180/insert.py
+msgid "The image was not found: {file}"
+msgstr "이미지를 찾지 못했습니다: {file}"
+
+#: fission180/decal.py
+msgid "{body} has no faces to put the decal on."
+msgstr "“{body}” 바디에 데칼을 놓을 면이 없습니다."
+
+#: fission180/decal_core.py
+#: fission180/insert.py
+msgid "The image has no size."
+msgstr "이미지에 크기가 없습니다."
+
+#: fission180/decal_ui.py
+msgid "A decal goes on a face of a body: this design has no body yet."
+msgstr "데칼은 바디의 면에 붙입니다. 이 디자인에는 아직 바디가 없습니다."
+
+#: fission180/decal_ui.py
+msgid "A picture on a face of a body, flat or curved (labels, logos, markings)"
+msgstr "평평하거나 휘어진 바디 면에 붙이는 이미지(라벨, 로고, 표시)"
+
+#: fission180/decal_ui.py
+#: fission180/surface_ui.py
+msgid "Chain Faces"
+msgstr "면 체인"
+
+#: fission180/decal_ui.py
+msgid "Click a face of a body"
+msgstr "바디의 면을 클릭하세요"
+
+#: fission180/decal_ui.py
+msgid "Click a face of a body (flat or curved)."
+msgstr "바디의 면을 클릭하세요(평평하거나 휘어진 면)."
+
+#: fission180/decal_ui.py
+msgid "Click it, then a face: the decal goes there"
+msgstr "이것을 클릭한 다음 면을 클릭하면 데칼이 그 면에 붙습니다"
+
+#: fission180/decal_ui.py
+msgid "Click the face to put the picture on (flat or curved)."
+msgstr "이미지를 붙일 면을 클릭하세요(평평하거나 휘어진 면)."
+
+#: fission180/decal_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Decal"
+msgstr "데칼"
+
+#: fission180/decal_ui.py
+msgid "Drag the arrows to move it, the curved handle to turn it, the right arrow to scale it."
+msgstr "이동하려면 화살표를, 돌리려면 둥근 핸들을, 크기를 조정하려면 오른쪽 화살표를 끌어 놓으세요."
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Horizontal Flip"
+msgstr "가로 뒤집기"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Image"
+msgstr "이미지"
+
+#: fission180/decal_ui.py
+msgid "Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp);;All files (*)"
+msgstr "이미지 (*.png *.jpg *.jpeg *.tif *.tiff *.bmp);;모든 파일 (*)"
+
+#: fission180/decal_ui.py
+msgid "Insert Decal"
+msgstr "데칼 삽입"
+
+#: fission180/decal_ui.py
+#: fission180/surface_analysis_ui.py
+msgid "Opacity"
+msgstr "불투명도"
+
+#: fission180/decal_ui.py
+msgid "Opacity, position, angle and scale of a decal"
+msgstr "데칼의 불투명도, 위치, 각도, 배율"
+
+#: fission180/decal_ui.py
+msgid "Open a design with a body first: a decal goes on a face of a body."
+msgstr "먼저 바디가 있는 디자인을 여세요. 데칼은 바디의 면에 붙입니다."
+
+#: fission180/decal_ui.py
+msgid "Pick the decal first (right-click it in the browser > Edit Decal)."
+msgstr "먼저 데칼을 선택하세요(브라우저에서 마우스 오른쪽 버튼으로 클릭 > 데칼 편집)."
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Scale Plane XY"
+msgstr "XY 평면 배율"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Scale X"
+msgstr "X 배율"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Scale Y"
+msgstr "Y 배율"
+
+#: fission180/decal_ui.py
+msgid "Select Face"
+msgstr "면 선택"
+
+#: fission180/decal_ui.py
+msgid "The face this decal was on is gone. Click a face to put the picture there."
+msgstr "이 데칼이 있던 면이 없어졌습니다. 이미지를 붙일 면을 클릭하세요."
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "The image could not be read: {file}"
+msgstr "이미지를 읽지 못했습니다: {file}"
+
+#: fission180/decal_ui.py
+msgid "The scale has to be between 0.001 and 10000."
+msgstr "배율은 0.001에서 10000 사이여야 합니다."
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Vertical Flip"
+msgstr "세로 뒤집기"
+
+#: fission180/decal_ui.py
+msgid "{body} {face} (gone)"
+msgstr "{body} {face}(없어짐)"
+
+#: fission180/decal_ui.py
+msgid "{width} x {height} pixels, {size} on a curved face."
+msgstr "{width} x {height}픽셀, 휘어진 면에서 {size}."
+
+#: fission180/decal_ui.py
+msgid "{width} x {height} pixels, {size} on a cylindrical face."
+msgstr "{width} x {height}픽셀, 원통면에서 {size}."
+
+#: fission180/decal_ui.py
+msgid "{width} x {height} pixels, {size} on a flat face."
+msgstr "{width} x {height}픽셀, 평평한 면에서 {size}."
+
+#: fission180/decal_ui.py
+msgid "⚠ Click a face of a body first."
+msgstr "⚠ 먼저 바디의 면을 클릭하세요."
+
+#: fission180/display_detail.py
+msgid "There is no detail '{level}'."
+msgstr "“{level}” 세밀도는 없습니다."
+
+#: fission180/display_detail_ui.py
+#: fission180/mesh_core.py
+msgid "Adaptive"
+msgstr "적응형"
+
+#: fission180/display_detail_ui.py
+msgid "As fine as its size asks for"
+msgstr "크기에 맞는 만큼 세밀하게"
+
+#: fission180/display_detail_ui.py
+msgid "Display detail of {bodies}: {detail}."
+msgstr "{bodies}의 표시 세밀도: {detail}."
+
+#: fission180/display_detail_ui.py
+msgid "Far fewer triangles: a heavy part turns more smoothly"
+msgstr "삼각형이 훨씬 적어 무거운 부품도 더 부드럽게 돌아갑니다"
+
+#: fission180/display_detail_ui.py
+msgid "Finer than normal"
+msgstr "보통보다 세밀하게"
+
+#: fission180/display_detail_ui.py
+msgid "Fixed: High"
+msgstr "고정: 높음"
+
+#: fission180/display_detail_ui.py
+msgid "Fixed: Low"
+msgstr "고정: 낮음"
+
+#: fission180/display_detail_ui.py
+msgid "Fixed: Medium"
+msgstr "고정: 중간"
+
+#: fission180/display_detail_ui.py
+msgid "Round circles from near; more work for the graphics card"
+msgstr "가까이에서도 원이 둥글게 보이지만 그래픽 카드의 부담이 커집니다"
+
+#: fission180/display_detail_ui.py
+msgid "The display detail could not be changed: {error}"
+msgstr "표시 세밀도를 변경하지 못했습니다. {error}"
+
+#: fission180/display_detail_ui.py
+msgid "There is no body in it to draw"
+msgstr "표시할 바디가 없습니다"
+
+#: fission180/display_ui.py
+msgid "Bodies cast shadows on each other"
+msgstr "바디끼리 서로 그림자 드리우기"
+
+#: fission180/display_ui.py
+msgid "Camera: {projection}"
+msgstr "카메라: {projection}"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Construction Axes"
+msgstr "보조 축"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Construction Planes"
+msgstr "보조 평면"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Construction Points"
+msgstr "보조 점"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Cool Light"
+msgstr "차가운 조명"
+
+#: fission180/display_ui.py
+msgid "Corners and narrow gaps are drawn darker"
+msgstr "코너와 좁은 틈을 더 어둡게 표시"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Dark Sky"
+msgstr "어두운 하늘"
+
+#: fission180/display_ui.py
+msgid "Draw edges and curves smoothly, without steps"
+msgstr "모서리와 곡선을 계단 없이 매끄럽게 표시"
+
+#: fission180/display_ui.py
+msgid "Environment: {environment} (the 3D view's background and lights)"
+msgstr "환경: {environment}(3D 뷰의 배경과 조명)"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Grey Room"
+msgstr "회색 방"
+
+#: fission180/display_ui.py
+#: fission180/render_core.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+msgid "Ground Plane"
+msgstr "바닥면"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Ground Plane Offset"
+msgstr "바닥면 오프셋"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Ground Shadow"
+msgstr "바닥 그림자"
+
+#: fission180/display_ui.py
+msgid "How far below the model the ground lies"
+msgstr "모델 아래쪽으로 바닥까지의 거리"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Infinity Pool"
+msgstr "인피니티 풀"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Mesh Bodies"
+msgstr "메시 바디"
+
+#: fission180/display_ui.py
+msgid "Mirror the bodies in the ground plane"
+msgstr "바닥면에 바디 반사"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Origins"
+msgstr "원점"
+
+#: fission180/display_ui.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+#: fission180/viewcube_ui.py
+msgid "Orthographic"
+msgstr "직교"
+
+#: fission180/display_ui.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+#: fission180/viewcube_ui.py
+msgid "Perspective"
+msgstr "원근"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+#: fission180/viewcube_ui.py
+msgid "Perspective with Ortho Faces"
+msgstr "원근(면은 직교)"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Photo Booth"
+msgstr "포토 부스"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Rim Highlights"
+msgstr "림 하이라이트"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "River Rubicon"
+msgstr "루비콘강"
+
+#: fission180/display_ui.py
+#: fission180/drawing_core.py
+#: fission180/ribbon_config.py
+#: fission180/vr_menus_core.py
+msgid "Shaded"
+msgstr "음영"
+
+#: fission180/display_ui.py
+#: fission180/drawing_core.py
+#: fission180/ribbon_config.py
+msgid "Shaded with Hidden Edges"
+msgstr "음영 및 숨은 모서리"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Shaded with Visible Edges Only"
+msgstr "음영 및 보이는 모서리만"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Sharp Highlights"
+msgstr "선명한 하이라이트"
+
+#: fission180/display_ui.py
+msgid "Show or hide every analysis in the 3D view"
+msgstr "3D 뷰에서 모든 분석 표시 또는 숨기기"
+
+#: fission180/display_ui.py
+msgid "Show or hide every canvases in the 3D view"
+msgstr "3D 뷰에서 모든 캔버스 표시 또는 숨기기"
+
+#: fission180/display_ui.py
+msgid "Show or hide every construction axes in the 3D view"
+msgstr "3D 뷰에서 모든 보조 축 표시 또는 숨기기"
+
+#: fission180/display_ui.py
+msgid "Show or hide every construction planes in the 3D view"
+msgstr "3D 뷰에서 모든 보조 평면 표시 또는 숨기기"
+
+#: fission180/display_ui.py
+msgid "Show or hide every construction points in the 3D view"
+msgstr "3D 뷰에서 모든 보조 점 표시 또는 숨기기"
+
+#: fission180/display_ui.py
+msgid "Show or hide every joint origins in the 3D view"
+msgstr "3D 뷰에서 모든 조인트 원점 표시 또는 숨기기"
+
+#: fission180/display_ui.py
+msgid "Show or hide every joints in the 3D view"
+msgstr "3D 뷰에서 모든 조인트 표시 또는 숨기기"
+
+#: fission180/display_ui.py
+msgid "Show or hide every kind of object"
+msgstr "모든 종류의 객체 표시 또는 숨기기"
+
+#: fission180/display_ui.py
+msgid "Show or hide every mesh bodies in the 3D view"
+msgstr "3D 뷰에서 모든 메시 바디 표시 또는 숨기기"
+
+#: fission180/display_ui.py
+msgid "Show or hide every origins in the 3D view"
+msgstr "3D 뷰에서 모든 원점 표시 또는 숨기기"
+
+#: fission180/display_ui.py
+msgid "Show or hide every sketches in the 3D view"
+msgstr "3D 뷰에서 모든 스케치 표시 또는 숨기기"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Soft Light"
+msgstr "부드러운 조명"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Theme"
+msgstr "테마"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Tranquility Blue"
+msgstr "고요한 파랑"
+
+#: fission180/display_ui.py
+msgid "Visual style: {style}"
+msgstr "비주얼 스타일: {style}"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Warm Light"
+msgstr "따뜻한 조명"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/vr_menus_core.py
+msgid "Wireframe"
+msgstr "와이어프레임"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Wireframe with Hidden Edges"
+msgstr "와이어프레임 및 숨은 모서리"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Wireframe with Visible Edges Only"
+msgstr "와이어프레임 및 보이는 모서리만"
+
+#: fission180/display_ui.py
+msgid "{effect} is not drawn here: {why}."
+msgstr "여기에서는 {effect} 효과가 표시되지 않습니다. 이유: {why}."
+
+#: fission180/material.py
+msgid "A material's name cannot have \\ / : * ? \" < > |."
+msgstr "재질 이름에는 \\ / : * ? \" < > | 문자를 사용할 수 없습니다."
+
+#: fission180/material.py
+msgid "ABS Plastic"
+msgstr "ABS 플라스틱"
+
+#: fission180/material.py
+msgid "Acetal (POM)"
+msgstr "아세탈(POM)"
+
+#: fission180/material.py
+msgid "Acrylic (PMMA)"
+msgstr "아크릴(PMMA)"
+
+#: fission180/material.py
+msgid "Aluminium"
+msgstr "알루미늄"
+
+#: fission180/material.py
+msgid "Aluminium 6061"
+msgstr "알루미늄 6061"
+
+#: fission180/material.py
+msgid "Aluminium 7075"
+msgstr "알루미늄 7075"
+
+#: fission180/material.py
+msgid "Aluminium AlMg3 (5754)"
+msgstr "알루미늄 AlMg3(5754)"
+
+#: fission180/material.py
+msgid "Cast Iron"
+msgstr "주철"
+
+#: fission180/material.py
+msgid "Composite"
+msgstr "복합재"
+
+#: fission180/material.py
+msgid "FreeCAD's material library has no {material}."
+msgstr "FreeCAD 재질 라이브러리에 “{material}” 재질이 없습니다."
+
+#: fission180/material.py
+msgid "Give the new material a name."
+msgstr "새 재질의 이름을 입력하세요."
+
+#: fission180/material.py
+msgid "Iron"
+msgstr "철"
+
+#: fission180/material.py
+msgid "Leather"
+msgstr "가죽"
+
+#: fission180/material.py
+#: fission180/materials_ui.py
+msgid "My Materials"
+msgstr "내 재질"
+
+#: fission180/material.py
+msgid "Nylon 6"
+msgstr "나일론 6"
+
+#: fission180/material.py
+msgid "Only a material of your own can be edited (make a copy first)."
+msgstr "직접 만든 재질만 편집할 수 있습니다(먼저 복사본을 만드세요)."
+
+#: fission180/material.py
+msgid "Pick the material it is based on."
+msgstr "기준으로 사용할 재질을 선택하세요."
+
+#: fission180/material.py
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Poisson's Ratio"
+msgstr "푸아송 비"
+
+#: fission180/material.py
+msgid "Poisson's Ratio is from 0 to 0.5."
+msgstr "푸아송 비는 0에서 0.5 사이입니다."
+
+#: fission180/material.py
+#: fission180/plastic_core.py
+msgid "Polycarbonate"
+msgstr "폴리카보네이트"
+
+#: fission180/material.py
+msgid "Polyethylene (HDPE)"
+msgstr "폴리에틸렌(HDPE)"
+
+#: fission180/material.py
+#: fission180/plastic_core.py
+#: fission180/simulation_molding_core.py
+msgid "Polypropylene"
+msgstr "폴리프로필렌"
+
+#: fission180/material.py
+#: fission180/simulation_molding_core.py
+msgid "Polystyrene"
+msgstr "폴리스티렌"
+
+#: fission180/material.py
+msgid "Polystyrene Foam"
+msgstr "발포 폴리스티렌"
+
+#: fission180/material.py
+msgid "Silicone Rubber"
+msgstr "실리콘 고무"
+
+#: fission180/material.py
+msgid "Specific Heat (J/kg·K)"
+msgstr "비열(J/kg·K)"
+
+#: fission180/material.py
+msgid "Stainless Steel"
+msgstr "스테인리스강"
+
+#: fission180/material.py
+#: fission180/simulation_core.py
+msgid "Steel"
+msgstr "강철"
+
+#: fission180/material.py
+msgid "The density can be at most {max_density} g/cm³."
+msgstr "밀도는 최대 {max_density} g/cm³까지 입력할 수 있습니다."
+
+#: fission180/material.py
+msgid "The density is a number in g/cm³ ({error})"
+msgstr "밀도는 g/cm³ 단위의 숫자로 입력하세요({error})"
+
+#: fission180/material.py
+msgid "The density is a number in g/cm³."
+msgstr "밀도는 g/cm³ 단위의 숫자로 입력하세요."
+
+#: fission180/material.py
+msgid "The density must be more than 0 g/cm³."
+msgstr "밀도는 0 g/cm³보다 커야 합니다."
+
+#: fission180/material.py
+msgid "There is already a material called {name}."
+msgstr "“{name}” 재질이 이미 있습니다."
+
+#: fission180/material.py
+msgid "Thermal Conductivity (W/m·K)"
+msgstr "열전도율(W/m·K)"
+
+#: fission180/material.py
+msgid "Thermal Expansion (µm/m·K)"
+msgstr "열팽창 계수(µm/m·K)"
+
+#: fission180/material.py
+msgid "Ultimate Tensile Strength (MPa)"
+msgstr "극한 인장 강도(MPa)"
+
+#: fission180/material.py
+#: fission180/shape_setup.py
+msgid "Unknown material {material}."
+msgstr "알 수 없는 재질: {material}."
+
+#: fission180/material.py
+msgid "Yield Strength (MPa)"
+msgstr "항복 강도(MPa)"
+
+#: fission180/material.py
+msgid "Young's Modulus (GPa)"
+msgstr "영률(GPa)"
+
+#: fission180/material.py
+msgid "{label} is a number."
+msgstr "{label}: 숫자를 입력하세요."
+
+#: fission180/material.py
+msgid "{label} is from {low} to {high}."
+msgstr "{label}: {low}~{high} 범위에서 입력하세요."
+
+#: fission180/material.py
+msgid "{label} must be more than 0 (at most {high})."
+msgstr "{label}: 0보다 커야 합니다(최대 {high})."
+
+#: fission180/material.py
+msgid "{material} (default)"
+msgstr "{material}(기본값)"
+
+#: fission180/material.py
+msgid "{name} was saved but FreeCAD does not list it."
+msgstr "“{name}” 재질을 저장했지만 FreeCAD 목록에 나타나지 않습니다."
+
+#: fission180/material_ui.py
+msgid "Click bodies to make them of {material}."
+msgstr "“{material}” 재질을 지정할 바디를 클릭하세요."
+
+#: fission180/material_ui.py
+msgid "Copy of"
+msgstr "원본 재질"
+
+#: fission180/material_ui.py
+#: fission180/materials_ui.py
+msgid "Density (g/cm³)"
+msgstr "밀도(g/cm³)"
+
+#: fission180/material_ui.py
+msgid "Library materials cannot be changed. Give the copy a name, a density and, for Simulation, its stiffness, strength and thermal values, then Create."
+msgstr "라이브러리 재질은 변경할 수 없습니다. 복사본의 이름과 밀도를 입력하고, 시뮬레이션에 사용하려면 강성, 강도, 열 특성 값도 입력한 다음 만들기를 클릭하세요."
+
+#: fission180/material_ui.py
+msgid "No material called \"{name}\". Try fewer letters."
+msgstr "“{name}” 재질이 없습니다. 글자 수를 줄여 보세요."
+
+#: fission180/material_ui.py
+msgid "Pick a material first, then click."
+msgstr "먼저 재질을 선택한 다음 클릭하세요."
+
+#: fission180/material_ui.py
+msgid "Pick a material for the selected bodies."
+msgstr "선택한 바디에 지정할 재질을 선택하세요."
+
+#: fission180/material_ui.py
+msgid "Pick a material, then click bodies to make them of it (or drag it onto them)."
+msgstr "재질을 선택한 다음 지정할 바디를 클릭하세요(또는 재질을 바디 위로 끌어 놓으세요)."
+
+#: fission180/material_ui.py
+msgid "Say what bodies are made of (steel, aluminium, plastics...): their mass and look follow"
+msgstr "바디의 재질(강철, 알루미늄, 플라스틱 등)을 지정하면 질량과 외관이 따라 바뀝니다"
+
+#: fission180/material_ui.py
+msgid "{bodies} and {n} more"
+msgid_plural "{bodies} and {n} more"
+msgstr[0] "{bodies} 외 {n}개"
+
+#: fission180/material_ui.py
+msgid "{body}: {material} (it keeps its Appearance, {look})"
+msgstr "{body}: {material}(외관 유지: {look})"
+
+#: fission180/material_ui.py
+msgid "{component}: {material} on {n} body"
+msgid_plural "{component}: {material} on {n} bodies"
+msgstr[0] "{component}: 바디 {n}개에 {material} 지정"
+
+#: fission180/material_ui.py
+msgid "{material} ({group}). Double-click to make a copy of your own with another density."
+msgstr "{material}({group}). 더블클릭하면 밀도가 다른 복사본을 직접 만들 수 있습니다."
+
+#: fission180/material_ui.py
+msgid "{material} changed: {n} body made of it"
+msgid_plural "{material} changed: {n} bodies made of it"
+msgstr[0] "“{material}” 재질을 변경했습니다(이 재질로 된 바디 {n}개)"
+
+#: fission180/material_ui.py
+msgid "{material} is one of your own materials: what you change here changes on every body made of it (one undo step). Apply."
+msgstr "{material}: 직접 만든 재질입니다. 여기에서 변경한 내용은 이 재질로 된 모든 바디에 반영됩니다(실행 취소 한 단계). 적용을 클릭하세요."
+
+#: fission180/material_ui.py
+msgid "{material} made: it is under My Materials"
+msgstr "“{material}” 재질을 만들었습니다(내 재질에 있음)"
+
+#: fission180/material_ui.py
+msgid "{n} material"
+msgid_plural "{n} materials"
+msgstr[0] "재질 {n}개"
+
+#: fission180/material_ui.py
+msgid "{n} more: being worked out..."
+msgid_plural "{n} more: being worked out..."
+msgstr[0] "{n}개 더: 계산하는 중..."
+
+#: fission180/material_ui.py
+msgid "⚠ Drop the material on a body's or a component's row (or on the part in the 3D view): that row has no body."
+msgstr "⚠ 재질을 바디나 구성요소의 행 또는 3D 뷰의 부품에 끌어 놓으세요. 이 행에는 바디가 없습니다."
+
+#: fission180/material_ui.py
+msgid "⚠ Drop the material on a body: nothing was there."
+msgstr "⚠ 재질을 바디 위에 끌어 놓으세요. 놓은 위치에 아무것도 없습니다."
+
+#: fission180/materials_ui.py
+msgid "Added to Favorites."
+msgstr "즐겨찾기에 추가했습니다."
+
+#: fission180/materials_ui.py
+msgid "Assign to Selection"
+msgstr "선택 항목에 지정"
+
+#: fission180/materials_ui.py
+msgid "Based on"
+msgstr "기준"
+
+#: fission180/materials_ui.py
+#: fission180/properties_core.py
+#: fission180/simulation_dialogs.py
+msgid "Density"
+msgstr "밀도"
+
+#: fission180/materials_ui.py
+msgid "Give the new appearance a name."
+msgstr "새 외관의 이름을 입력하세요."
+
+#: fission180/materials_ui.py
+#: fission180/plastic_rules_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "In This Design"
+msgstr "이 디자인"
+
+#: fission180/materials_ui.py
+#: fission180/ribbon_config.py
+msgid "Manage Materials"
+msgstr "재질 관리"
+
+#: fission180/materials_ui.py
+msgid "Manage Materials could not open: {error}"
+msgstr "재질 관리를 열지 못했습니다. {error}"
+
+#: fission180/materials_ui.py
+msgid "Material Browser"
+msgstr "재질 브라우저"
+
+#: fission180/materials_ui.py
+msgid "New Appearance"
+msgstr "새 외관"
+
+#: fission180/materials_ui.py
+msgid "New Material"
+msgstr "새 재질"
+
+#: fission180/materials_ui.py
+msgid "Only your own materials and appearances are deleted."
+msgstr "직접 만든 재질과 외관만 삭제할 수 있습니다."
+
+#: fission180/materials_ui.py
+#: fission180/properties_core.py
+msgid "Physical"
+msgstr "물리"
+
+#: fission180/materials_ui.py
+msgid "Pick a material first."
+msgstr "먼저 재질을 선택하세요."
+
+#: fission180/materials_ui.py
+msgid "pick it on the wheel, or type a code: #3a7bd5"
+msgstr "색상환에서 선택하거나 코드를 입력하세요: #3a7bd5"
+
+#: fission180/materials_ui.py
+msgid "Removed from Favorites."
+msgstr "즐겨찾기에서 제거했습니다."
+
+#: fission180/materials_ui.py
+msgid "Select the bodies first (in the browser or the 3D view), then Assign."
+msgstr "먼저 바디를 선택한 다음(브라우저 또는 3D 뷰) 지정을 클릭하세요."
+
+#: fission180/materials_ui.py
+msgid "Specific Heat"
+msgstr "비열"
+
+#: fission180/materials_ui.py
+msgid "The colour is a hex code such as #3a7bd5."
+msgstr "색상은 #3a7bd5 같은 16진수 코드로 입력하세요."
+
+#: fission180/materials_ui.py
+msgid "The physical materials and appearances: In This Design, Favorites, the library and your own"
+msgstr "물리 재질과 외관: 이 디자인, 즐겨찾기, 라이브러리, 직접 만든 항목"
+
+#: fission180/materials_ui.py
+msgid "There is already an appearance called {name}."
+msgstr "“{name}” 외관이 이미 있습니다."
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Thermal Conductivity"
+msgstr "열전도율"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Ultimate Tensile Strength"
+msgstr "극한 인장 강도"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_nonlinear_core.py
+msgid "Yield Strength"
+msgstr "항복 강도"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Young's Modulus"
+msgstr "영률"
+
+#: fission180/materials_ui.py
+msgid "{name} deleted (bodies keep what they were given)."
+msgstr "“{name}” 항목을 삭제했습니다(이미 지정한 바디에는 그대로 남습니다)."
+
+#: fission180/materials_ui.py
+msgid "{name} made: it is in {group}."
+msgstr "“{name}” 항목을 만들었습니다. 위치: {group}."
+
+#: fission180/measure.py
+#: fission180/properties_core.py
+msgid "Area"
+msgstr "면적"
+
+#: fission180/measure.py
+msgid "Axis to Axis"
+msgstr "축 간 거리"
+
+#: fission180/measure.py
+msgid "Center to Center"
+msgstr "중심 간 거리"
+
+#: fission180/measure.py
+msgid "Click a corner of {obj}, or use the Body filter."
+msgstr "“{obj}”의 꼭짓점을 클릭하거나 바디 필터를 사용하세요."
+
+#: fission180/measure.py
+msgid "Could not measure between these."
+msgstr "두 항목 사이를 측정하지 못했습니다."
+
+#: fission180/measure.py
+msgid "Could not measure between these: {error}"
+msgstr "두 항목 사이를 측정하지 못했습니다. {error}"
+
+#: fission180/measure.py
+msgid "Delta X"
+msgstr "델타 X"
+
+#: fission180/measure.py
+msgid "Delta Y"
+msgstr "델타 Y"
+
+#: fission180/measure.py
+msgid "Delta Z"
+msgstr "델타 Z"
+
+#: fission180/measure.py
+msgid "Half Angle"
+msgstr "반각"
+
+#: fission180/measure.py
+msgid "Large End Radius"
+msgstr "큰 쪽 끝 반지름"
+
+#: fission180/measure.py
+#: fission180/properties_core.py
+msgid "Loop Length"
+msgstr "루프 길이"
+
+#: fission180/measure.py
+msgid "Small End Radius"
+msgstr "작은 쪽 끝 반지름"
+
+#: fission180/measure.py
+msgid "That corner of {obj} is no longer there."
+msgstr "“{obj}”의 그 꼭짓점은 더 이상 없습니다."
+
+#: fission180/measure.py
+msgid "That sketch element is no longer there."
+msgstr "그 스케치 요소는 더 이상 없습니다."
+
+#: fission180/measure.py
+msgid "That sketch point is no longer there."
+msgstr "그 스케치 점은 더 이상 없습니다."
+
+#: fission180/measure.py
+msgid "{body} edge"
+msgstr "{body} 모서리"
+
+#: fission180/measure.py
+msgid "{body} face"
+msgstr "{body} 면"
+
+#: fission180/measure.py
+msgid "{body} has no solid or surface to measure."
+msgstr "“{body}” 바디에 측정할 솔리드나 곡면이 없습니다."
+
+#: fission180/measure.py
+msgid "{body} point"
+msgstr "{body} 점"
+
+#: fission180/measure.py
+msgid "{body} {element} is no longer there."
+msgstr "{body} {element}: 더 이상 없습니다."
+
+#: fission180/measure.py
+msgid "{component} has no body to measure."
+msgstr "“{component}” 구성요소에 측정할 바디가 없습니다."
+
+#: fission180/measure.py
+msgid "{name} cannot be measured."
+msgstr "“{name}” 항목은 측정할 수 없습니다."
+
+#: fission180/measure.py
+msgid "{obj} cannot be measured."
+msgstr "“{obj}” 항목은 측정할 수 없습니다."
+
+#: fission180/measure.py
+msgid "{obj} has no faces to measure."
+msgstr "“{obj}”에 측정할 면이 없습니다."
+
+#: fission180/measure.py
+msgid "{obj} mesh corner"
+msgstr "{obj} 메시 꼭짓점"
+
+#: fission180/measure.py
+msgid "{sketch} curve"
+msgstr "{sketch} 곡선"
+
+#: fission180/measure.py
+msgid "{sketch} horizontal axis"
+msgstr "{sketch} 가로축"
+
+#: fission180/measure.py
+msgid "{sketch} origin"
+msgstr "{sketch} 원점"
+
+#: fission180/measure.py
+msgid "{sketch} point"
+msgstr "{sketch} 점"
+
+#: fission180/measure.py
+msgid "{sketch} sketch curve"
+msgstr "{sketch} 스케치 곡선"
+
+#: fission180/measure.py
+msgid "{sketch} sketch point"
+msgstr "{sketch} 스케치 점"
+
+#: fission180/measure.py
+msgid "{sketch} vertical axis"
+msgstr "{sketch} 세로축"
+
+#: fission180/measure_mesh.py
+msgid "the mesh has no faces"
+msgstr "메시에 면이 없습니다"
+
+#: fission180/measure_mesh.py
+msgid "The mesh has too many faces beside this one to measure to it whole. Pick a corner of the mesh (Selection Filter Face/Edge/Vertex), or Reduce the mesh."
+msgstr "여기까지 메시 전체를 측정하기에는 메시의 면이 너무 많습니다. 메시의 꼭짓점을 선택하거나(선택 필터: 면/모서리/꼭짓점) 줄이기 명령으로 메시를 줄이세요."
+
+#: fission180/measure_mesh.py
+msgid "These meshes have too many faces beside each other to measure whole. Pick a corner on each (Selection Filter Face/Edge/Vertex)."
+msgstr "두 메시 전체를 측정하기에는 서로 가까이 있는 면이 너무 많습니다. 각 메시에서 꼭짓점을 선택하세요(선택 필터: 면/모서리/꼭짓점)."
+
+#: fission180/measure_ui.py
+msgid "A click picks the whole component it lands on"
+msgstr "클릭하면 그 위치의 구성요소 전체가 선택됩니다"
+
+#: fission180/measure_ui.py
+msgid "Click a face, an edge, a corner or a body to measure."
+msgstr "측정할 면, 모서리, 꼭짓점 또는 바디를 클릭하세요."
+
+#: fission180/measure_ui.py
+msgid "Click a second item to measure between the two."
+msgstr "둘 사이를 측정하려면 두 번째 항목을 클릭하세요."
+
+#: fission180/measure_ui.py
+msgid "Click a value to copy it"
+msgstr "값을 복사하려면 클릭하세요"
+
+#: fission180/measure_ui.py
+msgid "Copied {value}"
+msgstr "복사됨: {value}"
+
+#: fission180/measure_ui.py
+msgid "End Measure (Esc); the sketch stays open"
+msgstr "측정 종료(Esc), 스케치는 열린 상태로 유지"
+
+#: fission180/measure_ui.py
+msgid "Face/Edge/Vertex"
+msgstr "면/모서리/꼭짓점"
+
+#: fission180/measure_ui.py
+msgid "Inside a sketch Measure picks its curves and points."
+msgstr "스케치 안에서는 측정 명령이 스케치의 곡선과 점을 선택합니다."
+
+#: fission180/measure_ui.py
+msgid "MEASURE"
+msgstr "측정"
+
+#: fission180/measure_ui.py
+msgid "Measure lengths, areas, volumes, distances and angles (I)"
+msgstr "길이, 면적, 부피, 거리, 각도 측정(I)"
+
+#: fission180/measure_ui.py
+msgid "Open or start a design to measure it."
+msgstr "측정하려면 디자인을 열거나 새로 만드세요."
+
+#: fission180/measure_ui.py
+msgid "Restart Selection"
+msgstr "선택 다시 시작"
+
+#: fission180/measure_ui.py
+#: fission180/simulation_results_core.py
+#: fission180/simulation_setup_core.py
+msgid "Results"
+msgstr "결과"
+
+#: fission180/measure_ui.py
+msgid "Selection {number}"
+msgstr "선택 {number}"
+
+#: fission180/measure_ui.py
+msgid "Show Snap Points"
+msgstr "스냅점 표시"
+
+#: fission180/measure_ui.py
+msgid "Snap point"
+msgstr "스냅점"
+
+#: fission180/measure_ui.py
+msgid "the sketch's panel is not there"
+msgstr "스케치 패널이 없습니다"
+
+#: fission180/measure_ui.py
+msgid "{body} is not in a component (it is at the top of the design): pick a component's body, or use the Body filter."
+msgstr "“{body}” 바디는 구성요소에 속해 있지 않습니다(디자인의 최상위에 있습니다). 구성요소의 바디를 선택하거나 바디 필터를 사용하세요."
+
+#: fission180/render.py
+msgid "A decal's picture cannot be read."
+msgstr "데칼의 이미지를 읽을 수 없습니다."
+
+#: fission180/render.py
+msgid "A decal's picture could not be prepared."
+msgstr "데칼의 이미지를 준비하지 못했습니다."
+
+#: fission180/render.py
+msgid "A JPEG picture cannot have a transparent background: end the name in .png."
+msgstr "JPEG 이미지에는 투명 배경을 사용할 수 없습니다. 이름 끝에 .png를 붙이세요."
+
+#: fission180/render.py
+msgid "A picture is saved as PNG or JPEG, not as {ending}: end the name in .png or .jpg."
+msgstr "이미지는 PNG 또는 JPEG로 저장되며 {ending} 형식은 지원하지 않습니다. 이름 끝에 .png 또는 .jpg를 붙이세요."
+
+#: fission180/render.py
+msgid "A picture with this name is being made now: choose another name."
+msgstr "같은 이름의 이미지를 지금 만들고 있습니다. 다른 이름을 선택하세요."
+
+#: fission180/render.py
+msgid "Changing the scene"
+msgstr "장면을 변경하는 중"
+
+#: fission180/render.py
+msgid "Getting the design ready to render"
+msgstr "디자인 렌더링을 준비하는 중"
+
+#: fission180/render.py
+msgid "No picture can be saved in the folder \"{folder}\": {error}"
+msgstr "“{folder}” 폴더에 이미지를 저장할 수 없습니다. {error}"
+
+#: fission180/render.py
+msgid "Preparing the scene"
+msgstr "장면을 준비하는 중"
+
+#: fission180/render.py
+msgid "Reading {body}"
+msgstr "{body} 읽는 중"
+
+#: fission180/render.py
+msgid "Reading {n} bodies"
+msgid_plural "Reading {n} bodies"
+msgstr[0] "바디 {n}개를 읽는 중"
+
+#: fission180/render.py
+msgid "Rendering"
+msgstr "렌더링하는 중"
+
+#: fission180/render.py
+msgid "Rendering needs a computer: there is no renderer for the headset or a phone. Open the design on a PC to render it."
+msgstr "렌더링에는 컴퓨터가 필요합니다. 헤드셋이나 휴대폰용 렌더러는 없습니다. 렌더링하려면 PC에서 디자인을 여세요."
+
+#: fission180/render.py
+msgid "Rendering needs numpy, which this Fission 180's Python does not have."
+msgstr "렌더링에는 numpy가 필요하지만 이 Fission 180의 Python에는 없습니다."
+
+#: fission180/render.py
+#: fission180/render_turntable.py
+msgid "Saved {path}"
+msgstr "저장됨: {path}"
+
+#: fission180/render.py
+msgid "Saving the picture"
+msgstr "이미지를 저장하는 중"
+
+#: fission180/render.py
+#: fission180/render_configurations.py
+msgid "Say where the picture is taken from."
+msgstr "이미지를 찍을 위치를 지정하세요."
+
+#: fission180/render.py
+msgid "Say where to save the picture."
+msgstr "이미지를 저장할 위치를 지정하세요."
+
+#: fission180/render.py
+#: fission180/render_configurations.py
+msgid "Stopped: no picture was saved."
+msgstr "중지됨: 저장된 이미지가 없습니다."
+
+#: fission180/render.py
+msgid "The design has no picture of its own yet: choose one for its surroundings first."
+msgstr "디자인에 아직 자체 이미지가 없습니다. 먼저 주변 환경으로 사용할 이미지를 선택하세요."
+
+#: fission180/render.py
+#: fission180/render_configurations.py
+msgid "The design was closed: no picture was saved."
+msgstr "디자인이 닫혔습니다. 저장된 이미지가 없습니다."
+
+#: fission180/render.py
+msgid "The JPEG picture could not be made: save it as .png."
+msgstr "JPEG 이미지를 만들지 못했습니다. .png로 저장하세요."
+
+#: fission180/render.py
+msgid "The picture"
+msgstr "이미지"
+
+#: fission180/render.py
+#: fission180/render_live.py
+msgid "The picture could not be made ({error})."
+msgstr "이미지를 만들지 못했습니다({error})."
+
+#: fission180/render.py
+msgid "The picture could not be saved as {path} ({reason}). It is here instead: {other_path}"
+msgstr "이미지를 {path} 파일로 저장하지 못했습니다({reason}). 대신 다음 위치에 있습니다: {other_path}"
+
+#: fission180/render.py
+msgid "The picture is not an OpenEXR (.exr) file."
+msgstr "이 이미지는 OpenEXR(.exr) 파일이 아닙니다."
+
+#: fission180/render.py
+msgid "The picture is too big for this computer's memory."
+msgstr "이미지가 너무 커서 이 컴퓨터의 메모리로는 처리할 수 없습니다."
+
+#: fission180/render.py
+msgid "The picture of the design's surroundings is gone: choose one in Scene Settings."
+msgstr "디자인 주변 환경 이미지가 없어졌습니다. 장면 설정에서 이미지를 선택하세요."
+
+#: fission180/render.py
+msgid "The picture's temporary files cannot be written: {error}"
+msgstr "이미지의 임시 파일을 저장할 수 없습니다. {error}"
+
+#: fission180/render.py
+msgid "The renderer gave a picture of another size."
+msgstr "렌더러가 다른 크기의 이미지를 만들었습니다."
+
+#: fission180/render.py
+msgid "The renderer stopped without a picture (exit code {code})."
+msgstr "렌더러가 이미지를 만들지 못하고 중지되었습니다(종료 코드 {code})."
+
+#: fission180/render.py
+msgid "The renderer stopped without a picture: {message}"
+msgstr "렌더러가 이미지를 만들지 못하고 중지되었습니다. {message}"
+
+#: fission180/render.py
+msgid "The renderer {path} may not be started: {error}"
+msgstr "렌더러 {path} 파일을 실행할 권한이 없습니다. {error}"
+
+#: fission180/render.py
+msgid "The renderer's picture"
+msgstr "렌더러의 이미지"
+
+#: fission180/render.py
+#: fission180/render_live.py
+msgid "The visible bodies have more than {count} million triangles: hide some, or reduce the mesh bodies (MESH > Reduce)."
+msgstr "보이는 바디의 삼각형이 모두 {count}백만 개를 넘습니다. 일부를 숨기거나 메시 바디를 줄이세요(메시 > 줄이기)."
+
+#: fission180/render.py
+msgid "There is no file \"{path}\"."
+msgstr "“{path}” 파일이 없습니다."
+
+#: fission180/render.py
+msgid "There is no space left on the disk."
+msgstr "디스크에 남은 공간이 없습니다."
+
+#: fission180/render.py
+msgid "There is no view called {view}: {names}."
+msgstr "“{view}” 뷰가 없습니다. 사용할 수 있는 뷰: {names}."
+
+#: fission180/render.py
+#: fission180/render_canvas.py
+#: fission180/render_configurations.py
+#: fission180/render_live.py
+msgid "There is nothing to render: no body of the design is visible."
+msgstr "렌더링할 항목이 없습니다. 디자인에 보이는 바디가 없습니다."
+
+#: fission180/render.py
+msgid "There is nothing to render: the visible bodies are empty."
+msgstr "렌더링할 항목이 없습니다. 보이는 바디가 비어 있습니다."
+
+#: fission180/render.py
+msgid "There is too little space on the disk for the temporary files of this picture ({free} MB free, about {needed} MB needed in \"{folder}\"). Make space, or make the picture smaller."
+msgstr "이 이미지의 임시 파일을 저장할 디스크 공간이 부족합니다(“{folder}” 폴더에 약 {needed} MB 필요, {free} MB 남음). 공간을 확보하거나 이미지를 더 작게 하세요."
+
+#: fission180/render.py
+msgid "This build of Fission 180 has no renderer yet. One can be unzipped into {user_folder} (where to get it: docs/fission180/render.md)."
+msgstr "이 Fission 180 빌드에는 아직 렌더러가 없습니다. {user_folder} 폴더에 렌더러의 압축을 풀면 사용할 수 있습니다(받는 위치: docs/fission180/render.md)."
+
+#: fission180/render.py
+msgid "This OpenEXR picture is damaged, or of a kind that is not read here: save it as .hdr."
+msgstr "이 OpenEXR 이미지가 손상되었거나 여기에서 읽을 수 없는 종류입니다. .hdr로 저장하세요."
+
+#: fission180/render.py
+msgid "This picture cannot be read ({error})."
+msgstr "이 이미지를 읽을 수 없습니다({error})."
+
+#: fission180/render.py
+msgid "This picture cannot be read: {reason}."
+msgstr "이 이미지를 읽을 수 없습니다: {reason}."
+
+#: fission180/render.py
+msgid "unknown kind"
+msgstr "알 수 없는 종류"
+
+#: fission180/render.py
+msgid "Your computer does not let Fission 180 write there."
+msgstr "이 컴퓨터에서 Fission 180이 그 위치에 저장하도록 허용하지 않습니다."
+
+#: fission180/render_canvas.py
+msgid "a dialog is open"
+msgstr "대화상자가 열려 있음"
+
+#: fission180/render_canvas.py
+msgid "a picture is being made"
+msgstr "이미지를 만드는 중"
+
+#: fission180/render_canvas.py
+msgid "another design shows"
+msgstr "다른 디자인이 표시됨"
+
+#: fission180/render_canvas.py
+msgid "Back to the ordinary 3D view"
+msgstr "일반 3D 뷰로 돌아가기"
+
+#: fission180/render_canvas.py
+msgid "Finished  {time}   {paths} of {limit} light paths"
+msgstr "완료됨  {time}   광선 경로 {paths} / {limit}"
+
+#: fission180/render_canvas.py
+msgid "In-canvas Render paused"
+msgstr "화면 내 렌더링 일시 정지됨"
+
+#: fission180/render_canvas.py
+msgid "In-canvas Render waits: {reason}"
+msgstr "화면 내 렌더링 대기 중: {reason}"
+
+#: fission180/render_canvas.py
+msgid "In-canvas Render: waits until the view rests"
+msgstr "화면 내 렌더링: 뷰가 멈출 때까지 대기"
+
+#: fission180/render_canvas.py
+msgid "made at {width} x {height} pixels"
+msgstr "{width} x {height}픽셀로 만듦"
+
+#: fission180/render_canvas.py
+msgid "Paused  {time}   {paths} of {limit} light paths"
+msgstr "일시 정지됨  {time}   광선 경로 {paths} / {limit}"
+
+#: fission180/render_canvas.py
+#: fission180/render_panels.py
+msgid "Picture saved: {path}"
+msgstr "이미지 저장됨: {path}"
+
+#: fission180/render_canvas.py
+msgid "Rendering  {time}   {paths} of {limit} light paths"
+msgstr "렌더링 중  {time}   광선 경로 {paths} / {limit}"
+
+#: fission180/render_canvas.py
+msgid "Resume"
+msgstr "재개"
+
+#: fission180/render_canvas.py
+msgid "Save Picture..."
+msgstr "이미지 저장..."
+
+#: fission180/render_canvas.py
+msgid "Save what the 3D view shows now as a file"
+msgstr "지금 3D 뷰에 보이는 이미지를 파일로 저장"
+
+#: fission180/render_canvas.py
+msgid "Starting... {time}"
+msgstr "시작하는 중... {time}"
+
+#: fission180/render_canvas.py
+msgid "The processor is free; Resume goes on with the same picture"
+msgstr "프로세서를 사용하지 않는 상태입니다. 재개를 클릭하면 같은 이미지를 이어서 만듭니다"
+
+#: fission180/render_canvas.py
+msgid "the time of a turntable is being measured"
+msgstr "턴테이블에 걸릴 시간을 측정하는 중"
+
+#: fission180/render_canvas.py
+msgid "There is no picture in the 3D view yet."
+msgstr "3D 뷰에 아직 이미지가 없습니다."
+
+#: fission180/render_configurations.py
+msgid "A camera for each: the small ones are shown as big as the big ones"
+msgstr "각각 다른 카메라 사용: 작은 것도 큰 것만큼 크게 보임"
+
+#: fission180/render_configurations.py
+#: fission180/render_panels.py
+msgid "As the 3D View"
+msgstr "3D 뷰 그대로"
+
+#: fission180/render_configurations.py
+msgid "Choose at least one configuration to render."
+msgstr "렌더링할 구성을 하나 이상 선택하세요."
+
+#: fission180/render_configurations.py
+msgid "Each Fills Its Picture"
+msgstr "이미지에 꽉 차게"
+
+#: fission180/render_configurations.py
+#: fission180/simulation_configurations.py
+msgid "Making a copy of the design"
+msgstr "디자인의 복사본을 만드는 중"
+
+#: fission180/render_configurations.py
+msgid "Not made: {configurations}"
+msgstr "만들지 못함: {configurations}"
+
+#: fission180/render_configurations.py
+msgid "One camera for all: a part twice as long is twice as long in its picture"
+msgstr "모두 같은 카메라 사용: 두 배 긴 부품은 이미지에서도 두 배 길게 보임"
+
+#: fission180/render_configurations.py
+msgid "Reading {configuration}"
+msgstr "{configuration} 읽는 중"
+
+#: fission180/render_configurations.py
+msgid "Saved {n} picture"
+msgid_plural "Saved {n} pictures"
+msgstr[0] "이미지 {n}개를 저장했습니다"
+
+#: fission180/render_configurations.py
+msgid "Stopped: {n} of {count} pictures was saved."
+msgid_plural "Stopped: {n} of {count} pictures were saved."
+msgstr[0] "중지됨: 이미지 {count}개 중 {n}개를 저장했습니다."
+
+#: fission180/render_configurations.py
+msgid "The design was closed: {n} of {count} pictures was saved."
+msgid_plural "The design was closed: {n} of {count} pictures were saved."
+msgstr[0] "디자인이 닫혔습니다. 이미지 {count}개 중 {n}개를 저장했습니다."
+
+#: fission180/render_configurations.py
+msgid "The pictures could not be made ({error})."
+msgstr "이미지를 만들지 못했습니다({error})."
+
+#: fission180/render_configurations.py
+msgid "The Same in All"
+msgstr "모두 동일"
+
+#: fission180/render_configurations.py
+msgid "There is no scale called {scale}."
+msgstr "“{scale}” 배율은 없습니다."
+
+#: fission180/render_configurations.py
+msgid "These configurations have more than {count} million triangles together: render fewer of them at a time."
+msgstr "이 구성들의 삼각형이 모두 합쳐 {count}백만 개를 넘습니다. 한 번에 렌더링할 구성 수를 줄이세요."
+
+#: fission180/render_configurations.py
+msgid "What the 3D view shows now, for all: what stands out of it is cut off"
+msgstr "모두 지금 3D 뷰에 보이는 대로: 벗어난 부분은 잘림"
+
+#: fission180/render_core.py
+msgid "(the f-number)"
+msgstr "(F값)"
+
+#: fission180/render_core.py
+msgid "A color is three numbers from 0 to 1 (red, green, blue), or #rrggbb."
+msgstr "색상은 0에서 1 사이의 숫자 세 개(빨강, 녹색, 파랑) 또는 #rrggbb입니다."
+
+#: fission180/render_core.py
+msgid "A color is written #rrggbb, for example #ffffff for white."
+msgstr "색상은 #rrggbb 형식으로 씁니다. 예: 흰색은 #ffffff."
+
+#: fission180/render_core.py
+msgid "as fine as {quality}"
+msgstr "{quality} 수준"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Aspect Ratio"
+msgstr "가로세로 비율"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+msgid "Camera"
+msgstr "카메라"
+
+#: fission180/render_core.py
+msgid "deg"
+msgstr "도"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Depth of Field"
+msgstr "피사계 심도"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "Draft"
+msgstr "초안"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis_ui.py
+msgid "Environment"
+msgstr "환경"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Exposure"
+msgstr "노출"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "F-Number"
+msgstr "F값"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "Final"
+msgstr "최종"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Focal Length"
+msgstr "초점 거리"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Focus"
+msgstr "초점"
+
+#: fission180/render_core.py
+msgid "For a first look: seconds"
+msgstr "처음 확인용: 몇 초"
+
+#: fission180/render_core.py
+msgid "Good for most pictures"
+msgstr "대부분의 이미지에 적합"
+
+#: fission180/render_core.py
+#: fission180/render_lamps_ui.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Lamps"
+msgstr "램프"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Picture"
+msgstr "이미지"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Reflections"
+msgstr "반사"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "rough"
+msgstr "거침"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "Standard"
+msgstr "표준"
+
+#: fission180/render_core.py
+msgctxt "steps of brightness of a camera"
+msgid "stops"
+msgstr "스톱"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Surface Relief"
+msgstr "표면 요철"
+
+#: fission180/render_core.py
+msgid "The cleanest: glass and small lamps without specks"
+msgstr "가장 깨끗함: 유리와 작은 램프에도 반점이 없음"
+
+#: fission180/render_core.py
+msgid "The picture can be {min_pixels} to {max_pixels} pixels wide and high."
+msgstr "이미지의 너비와 높이는 {min_pixels}~{max_pixels}픽셀이어야 합니다."
+
+#: fission180/render_core.py
+msgid "The picture of the surroundings is said by its file."
+msgstr "주변 환경 이미지는 파일로 지정합니다."
+
+#: fission180/render_core.py
+msgid "The picture's width and height are numbers of pixels."
+msgstr "이미지의 너비와 높이는 픽셀 수로 지정합니다."
+
+#: fission180/render_core.py
+msgid "The point in focus is behind the camera: pick another one."
+msgstr "초점을 맞출 점이 카메라 뒤에 있습니다. 다른 점을 선택하세요."
+
+#: fission180/render_core.py
+msgid "The point in focus is three numbers (x, y, z), or none for the design's middle."
+msgstr "초점을 맞출 점은 숫자 세 개(x, y, z)로 지정합니다. 디자인의 가운데로 하려면 비워 두세요."
+
+#: fission180/render_core.py
+msgid "The view has no direction."
+msgstr "뷰에 방향이 없습니다."
+
+#: fission180/render_core.py
+msgid "The view shows nothing: it has no size."
+msgstr "뷰에 아무것도 표시되지 않습니다. 뷰의 크기가 없습니다."
+
+#: fission180/render_core.py
+msgid "There is no quality called {quality}: choose {names}."
+msgstr "“{quality}” 품질은 없습니다. 다음 중에서 선택하세요: {names}."
+
+#: fission180/render_core.py
+msgid "There is no scene setting called {key}: they are {names}."
+msgstr "“{key}” 장면 설정은 없습니다. 사용할 수 있는 설정: {names}."
+
+#: fission180/render_core.py
+#: fission180/render_light.py
+msgid "{name} is between {low} and {high} {unit}."
+msgstr "{name}: {low}~{high} {unit} 범위여야 합니다."
+
+#: fission180/render_core.py
+msgid "{name} is on or off."
+msgstr "{name}: 켜짐 또는 꺼짐만 사용할 수 있습니다."
+
+#: fission180/render_core.py
+msgid "{name} is one of: {choices}."
+msgstr "{name}: 다음 중 하나여야 합니다: {choices}."
+
+#: fission180/render_core.py
+msgid "{width} x {height} is more than {limit} million pixels: more memory than most computers have free. Make it smaller."
+msgstr "{width} x {height}픽셀은 {limit}메가픽셀을 넘어 대부분의 컴퓨터에서 메모리가 부족합니다. 더 작게 하세요."
+
+#: fission180/render_images.py
+msgid "A clear sky and the sun: hard shadows"
+msgstr "맑은 하늘과 태양: 선명한 그림자"
+
+#: fission180/render_images.py
+msgid "A low, warm sun: long shadows"
+msgstr "낮고 따뜻한 태양: 긴 그림자"
+
+#: fission180/render_images.py
+msgid "A white sky: soft shadows, true colours"
+msgstr "하얀 하늘: 부드러운 그림자, 정확한 색상"
+
+#: fission180/render_images.py
+msgid "Cloudy Day"
+msgstr "흐린 날"
+
+#: fission180/render_images.py
+msgid "Dark Studio"
+msgstr "어두운 스튜디오"
+
+#: fission180/render_images.py
+msgid "Even White"
+msgstr "균일한 흰색"
+
+#: fission180/render_images.py
+msgid "Evening Sun"
+msgstr "저녁 해"
+
+#: fission180/render_images.py
+msgid "Light from behind in a dark room: bright edges"
+msgstr "어두운 방에서 뒤쪽의 빛: 밝은 윤곽"
+
+#: fission180/render_images.py
+msgid "Light Tubes"
+msgstr "조명 튜브"
+
+#: fission180/render_images.py
+msgid "Long lamps above: shows the shape of shiny parts"
+msgstr "위쪽의 긴 램프: 광택 있는 부품의 형상이 잘 드러남"
+
+#: fission180/render_images.py
+msgid "Soft lamps in a grey room: good for nearly everything"
+msgstr "회색 방의 부드러운 램프: 거의 모든 경우에 적합"
+
+#: fission180/render_images.py
+msgid "Studio Softboxes"
+msgstr "스튜디오 소프트박스"
+
+#: fission180/render_images.py
+msgid "Sunny Day"
+msgstr "맑은 날"
+
+#: fission180/render_images.py
+msgid "The renderer's picture cannot be read ({error})."
+msgstr "렌더러의 이미지를 읽을 수 없습니다({error})."
+
+#: fission180/render_images.py
+msgid "The renderer's picture has no sensible size."
+msgstr "렌더러의 이미지 크기가 올바르지 않습니다."
+
+#: fission180/render_images.py
+msgid "The renderer's picture is an OpenEXR file of a kind not read here."
+msgstr "렌더러의 이미지가 여기에서 읽을 수 없는 종류의 OpenEXR 파일입니다."
+
+#: fission180/render_images.py
+msgid "The renderer's picture is cut off."
+msgstr "렌더러의 이미지가 중간에 잘려 있습니다."
+
+#: fission180/render_images.py
+msgid "The renderer's picture is not an OpenEXR file."
+msgstr "렌더러의 이미지가 OpenEXR 파일이 아닙니다."
+
+#: fission180/render_images.py
+msgid "The renderer's picture is packed in a way not read here ({packing})."
+msgstr "렌더러의 이미지가 여기에서 읽을 수 없는 방식으로 압축되어 있습니다({packing})."
+
+#: fission180/render_images.py
+msgid "The same light from everywhere: no shadows to speak of"
+msgstr "모든 방향에서 같은 빛: 그림자가 거의 없음"
+
+#: fission180/render_images.py
+msgid "There is no environment called {key}."
+msgstr "“{key}” 환경은 없습니다."
+
+#: fission180/render_lamps_ui.py
+msgid "A large soft box gives soft shadows and a broad reflection"
+msgstr "소프트박스가 크면 그림자가 부드럽고 반사가 넓어집니다"
+
+#: fission180/render_lamps_ui.py
+msgid "Add Soft Box"
+msgstr "소프트박스 추가"
+
+#: fission180/render_lamps_ui.py
+msgid "Add Spot"
+msgstr "스포트라이트 추가"
+
+#: fission180/render_lamps_ui.py
+msgid "Aimed At"
+msgstr "조준점"
+
+#: fission180/render_lamps_ui.py
+msgid "Click a point of the design to aim the lamp at it. The Environment shines too: set its Brightness in Scene Settings."
+msgstr "램프가 향할 디자인의 점을 클릭하세요. 환경도 빛을 냅니다. 환경의 밝기는 장면 설정에서 설정하세요."
+
+#: fission180/render_lamps_ui.py
+msgid "From the lamp to the point it is aimed at. Near: the light falls off fast"
+msgstr "램프에서 조준점까지의 거리. 가까우면 빛이 빨리 약해집니다"
+
+#: fission180/render_lamps_ui.py
+msgid "How big the spot's lamp is: small gives sharp shadows"
+msgstr "스포트라이트 램프의 크기: 작으면 그림자가 선명합니다"
+
+#: fission180/render_lamps_ui.py
+msgid "How high it stands: 0 at the horizon, 90 straight above"
+msgstr "램프의 높이: 0은 지평선, 90은 바로 위"
+
+#: fission180/render_lamps_ui.py
+msgid "Lamp"
+msgstr "램프"
+
+#: fission180/render_lamps_ui.py
+msgid "No lamps yet: the light comes from the Environment alone. Add one."
+msgstr "아직 램프가 없어 환경의 빛만 비칩니다. 램프를 추가하세요."
+
+#: fission180/render_lamps_ui.py
+msgctxt "a lamp shines"
+msgid "On"
+msgstr "켜짐"
+
+#: fission180/render_lamps_ui.py
+msgid "The Lamp's Color"
+msgstr "램프 색상"
+
+#: fission180/render_lamps_ui.py
+msgid "The spot's cone of light, from edge to edge"
+msgstr "스포트라이트 빛 원뿔의 끝에서 끝까지 각도"
+
+#: fission180/render_lamps_ui.py
+msgid "Where the lamp is aimed: 100 % alone makes white paper white there"
+msgstr "램프가 향하는 위치의 밝기: 램프 하나로 100%이면 그 위치의 흰 종이가 희게 보입니다"
+
+#: fission180/render_lamps_ui.py
+msgid "Where the lamp stands, from the design's front to the right: 90 is its right side, 180 behind"
+msgstr "디자인의 앞쪽에서 오른쪽으로 잰 램프의 방향: 90은 오른쪽, 180은 뒤쪽"
+
+#: fission180/render_lamps_ui.py
+msgid "⚠ There is nothing to light: no body of the design is visible."
+msgstr "⚠ 비출 대상이 없습니다. 디자인에 보이는 바디가 없습니다."
+
+#: fission180/render_light.py
+msgid "A lamp is a set of names and values."
+msgstr "램프는 이름과 값의 모음이어야 합니다."
+
+#: fission180/render_light.py
+msgid "A lamp is one of: {kinds}."
+msgstr "램프는 다음 중 하나여야 합니다: {kinds}."
+
+#: fission180/render_light.py
+msgid "A scene can have {most} lamps."
+msgstr "장면에는 램프를 {most}개까지 넣을 수 있습니다."
+
+#: fission180/render_light.py
+msgid "Beam Angle"
+msgstr "빔 각도"
+
+#: fission180/render_light.py
+msgid "Height Angle"
+msgstr "고도각"
+
+#: fission180/render_light.py
+msgid "Lamp Size"
+msgstr "램프 크기"
+
+#: fission180/render_light.py
+msgid "Soft Box"
+msgstr "소프트박스"
+
+#: fission180/render_light.py
+msgctxt "a lamp with a cone of light"
+msgid "Spot"
+msgstr "스포트라이트"
+
+#: fission180/render_light.py
+msgid "The .hdr picture has no sensible size."
+msgstr ".hdr 이미지의 크기가 올바르지 않습니다."
+
+#: fission180/render_light.py
+msgid "The .hdr picture is cut off, or packed in the old way not read here."
+msgstr ".hdr 이미지가 중간에 잘려 있거나 여기에서 읽을 수 없는 옛 방식으로 압축되어 있습니다."
+
+#: fission180/render_light.py
+msgid "The .hdr picture is cut off."
+msgstr ".hdr 이미지가 중간에 잘려 있습니다."
+
+#: fission180/render_light.py
+msgid "The .hdr picture is damaged: its size cannot be read."
+msgstr ".hdr 이미지가 손상되어 크기를 읽을 수 없습니다."
+
+#: fission180/render_light.py
+msgid "The lamps are a list."
+msgstr "램프는 목록이어야 합니다."
+
+#: fission180/render_light.py
+msgid "The picture gives no light: it is black in its upper half."
+msgstr "이 이미지는 위쪽 절반이 검은색이라 빛을 내지 않습니다."
+
+#: fission180/render_light.py
+msgid "The picture is not a Radiance (.hdr) file."
+msgstr "이 이미지는 Radiance(.hdr) 파일이 아닙니다."
+
+#: fission180/render_light.py
+msgid "The picture is too small."
+msgstr "이미지가 너무 작습니다."
+
+#: fission180/render_light.py
+msgid "The point a lamp is aimed at is three numbers (x, y, z)."
+msgstr "램프의 조준점은 숫자 세 개(x, y, z)로 지정합니다."
+
+#: fission180/render_light.py
+msgid "There is no setting of a lamp called {key}: they are {names}."
+msgstr "“{key}” 램프 설정은 없습니다. 사용할 수 있는 설정: {names}."
+
+#: fission180/render_light.py
+msgid "This .hdr picture holds XYZ colors, which are not read here: save it as RGB."
+msgstr "이 .hdr 이미지에는 여기에서 읽을 수 없는 XYZ 색상이 들어 있습니다. RGB로 저장하세요."
+
+#: fission180/render_light.py
+msgid "This .hdr picture lies on its side, which is not read here."
+msgstr "이 .hdr 이미지는 옆으로 누워 있어 여기에서 읽을 수 없습니다."
+
+#: fission180/render_panels.py
+msgid "A picture for each row of the table"
+msgstr "표의 행마다 이미지 하나"
+
+#: fission180/render_panels.py
+msgid "A picture of all that is around (.hdr, .exr), a panorama or a photo. It is kept in the design"
+msgstr "주변 전체를 담은 이미지(.hdr, .exr), 파노라마 또는 사진입니다. 디자인 안에 보관됩니다"
+
+#: fission180/render_panels.py
+msgid "A thread that is not modeled looks smooth in it ({names}): to see the thread, edit its step and tick Modeled."
+msgstr "모델링되지 않은 나사산은 이미지에서 매끄럽게 보입니다({names}). 나사산이 보이게 하려면 단계를 편집하여 모델링됨을 체크하세요."
+
+#: fission180/render_panels.py
+msgid "Active Only ({active})"
+msgstr "활성 구성만({active})"
+
+#: fission180/render_panels.py
+msgid "All ({count})"
+msgstr "모두({count})"
+
+#: fission180/render_panels.py
+msgid "Background Color"
+msgstr "배경 색상"
+
+#: fission180/render_panels.py
+msgid "Choose Picture..."
+msgstr "이미지 선택..."
+
+#: fission180/render_panels.py
+msgid "Click Generate Preview to see these settings on the design."
+msgstr "디자인에서 이 설정을 보려면 미리보기 생성을 클릭하세요."
+
+#: fission180/render_panels.py
+msgid "Configurations to Render"
+msgstr "렌더링할 구성"
+
+#: fission180/render_panels.py
+msgid "Everything is sharp."
+msgstr "모든 것이 선명합니다."
+
+#: fission180/render_panels.py
+msgid "Generate Preview"
+msgstr "미리보기 생성"
+
+#: fission180/render_panels.py
+msgid "Large"
+msgstr "크게"
+
+#: fission180/render_panels.py
+msgid "Light and surroundings from a picture of yours"
+msgstr "직접 고른 이미지의 빛과 주변 환경"
+
+#: fission180/render_panels.py
+msgid "Make a small picture of the design with these settings. A big design takes a while; you can go on meanwhile"
+msgstr "이 설정으로 디자인의 작은 이미지를 만듭니다. 큰 디자인은 시간이 걸리지만 그동안 계속 작업할 수 있습니다"
+
+#: fission180/render_panels.py
+msgctxt "size of a picture"
+msgid "Medium"
+msgstr "중간"
+
+#: fission180/render_panels.py
+msgid "No preview yet"
+msgstr "아직 미리보기가 없습니다"
+
+#: fission180/render_panels.py
+msgid "One more: the picture is twice as bright"
+msgstr "1을 올리면 이미지가 두 배 밝아집니다"
+
+#: fission180/render_panels.py
+msgid "One picture: the design as it is now"
+msgstr "이미지 1개: 지금 상태의 디자인"
+
+#: fission180/render_panels.py
+msgid "Only what is as far away as the point in focus is sharp"
+msgstr "초점을 맞춘 점과 같은 거리에 있는 것만 선명합니다"
+
+#: fission180/render_panels.py
+msgid "Own Picture"
+msgstr "내 이미지"
+
+#: fission180/render_panels.py
+msgid "Picture Size"
+msgstr "이미지 크기"
+
+#: fission180/render_panels.py
+msgid "PNG picture (*.png);;JPEG picture (*.jpg *.jpeg)"
+msgstr "PNG 이미지 (*.png);;JPEG 이미지 (*.jpg *.jpeg)"
+
+#: fission180/render_panels.py
+msgid "Quality"
+msgstr "품질"
+
+#: fission180/render_panels.py
+msgid "Reading the design for the picture"
+msgstr "이미지를 위해 디자인을 읽는 중"
+
+#: fission180/render_panels.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Render"
+msgstr "렌더링"
+
+#: fission180/render_panels.py
+#: fission180/simulation_molding_ui.py
+msgid "Reset to Default"
+msgstr "기본값으로 재설정"
+
+#: fission180/render_panels.py
+msgid "Save the Picture"
+msgstr "이미지 저장"
+
+#: fission180/render_panels.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Scene Settings"
+msgstr "장면 설정"
+
+#: fission180/render_panels.py
+msgid "Short: a wide angle, strong perspective. Long: a flat, calm picture"
+msgstr "짧으면 시야가 넓고 원근감이 강합니다. 길면 평면적이고 차분한 이미지가 됩니다"
+
+#: fission180/render_panels.py
+msgid "Size in the Pictures"
+msgstr "이미지에서의 크기"
+
+#: fission180/render_panels.py
+msgid "Small"
+msgstr "작게"
+
+#: fission180/render_panels.py
+msgid "Solid Color"
+msgstr "단색"
+
+#: fission180/render_panels.py
+msgid "Square 1:1"
+msgstr "정사각형 1:1"
+
+#: fission180/render_panels.py
+msgid "Stop making the picture: nothing is saved"
+msgstr "이미지 만들기 중지: 아무것도 저장되지 않습니다"
+
+#: fission180/render_panels.py
+msgid "Stop making the small picture"
+msgstr "작은 이미지 만들기 중지"
+
+#: fission180/render_panels.py
+msgid "The 3D view shows these settings (In-canvas Render)."
+msgstr "3D 뷰에 이 설정이 적용되어 있습니다(화면 내 렌더링)."
+
+#: fission180/render_panels.py
+msgid "The background is left out: the picture can be laid on another one"
+msgstr "배경을 제외하여 이미지를 다른 이미지 위에 겹칠 수 있습니다"
+
+#: fission180/render_panels.py
+msgid "The background's color"
+msgstr "배경의 색상"
+
+#: fission180/render_panels.py
+msgid "The design stands on a floor that shows its shadow"
+msgstr "그림자가 비치는 바닥 위에 디자인을 놓습니다"
+
+#: fission180/render_panels.py
+msgid "The design stays on its configuration."
+msgstr "디자인의 구성은 바뀌지 않습니다."
+
+#: fission180/render_panels.py
+msgid "The design's middle. Click a point of the design to focus on it."
+msgstr "디자인의 가운데입니다. 초점을 맞추려면 디자인의 점을 클릭하세요."
+
+#: fission180/render_panels.py
+msgid "The Design's Surroundings"
+msgstr "디자인의 주변 환경"
+
+#: fission180/render_panels.py
+msgid "The floor is polished: it mirrors the design"
+msgstr "바닥에 광택이 있어 디자인이 비칩니다"
+
+#: fission180/render_panels.py
+msgid "The lens' opening: 2 blurs much, 16 little. A real lens: near and small things blur more"
+msgstr "렌즈의 조리개: 2는 많이 흐리고 16은 조금 흐립니다. 실제 렌즈처럼 가깝고 작은 물체일수록 더 흐려집니다"
+
+#: fission180/render_panels.py
+msgid "The picture goes on being made and is shown when it is saved."
+msgstr "이미지를 계속 만들고 있으며, 저장되면 표시됩니다."
+
+#: fission180/render_panels.py
+msgid "The picture goes on being made; you are told when it is saved."
+msgstr "이미지를 계속 만들고 있으며, 저장되면 알려 드립니다."
+
+#: fission180/render_panels.py
+msgid "The picture shows the bodies as the 3D view shows them now, with the light and background of Scene Settings ({scene})."
+msgstr "이미지에는 바디가 지금 3D 뷰에 보이는 대로, 장면 설정의 조명과 배경({scene})으로 나타납니다."
+
+#: fission180/render_panels.py
+msgid "The picture was not made: {message}"
+msgstr "이미지를 만들지 못했습니다. {message}"
+
+#: fission180/render_panels.py
+msgid "The pictures were stopped before the first was made: another command was started."
+msgstr "첫 이미지가 만들어지기 전에 중지되었습니다. 다른 명령이 시작되었습니다."
+
+#: fission180/render_panels.py
+msgid "Tick the rows a picture is made of"
+msgstr "이미지를 만들 행을 체크하세요"
+
+#: fission180/render_panels.py
+msgid "Transparent Background"
+msgstr "투명 배경"
+
+#: fission180/render_panels.py
+msgid "Very Large (4K)"
+msgstr "아주 크게(4K)"
+
+#: fission180/render_panels.py
+msgid "Wood, knurls, carbon, leather and brushed metal have real heights, not only colors"
+msgstr "나무, 널링, 카본, 가죽, 브러시드 메탈을 색상뿐 아니라 실제 높낮이로 표현합니다"
+
+#: fission180/render_panels.py
+msgid "{n} of {count}..."
+msgstr "{count}개 중 {n}개..."
+
+#: fission180/render_panels.py
+msgid "{n} picture, {base}-<configuration>.png: exactly as the 3D view stands now."
+msgid_plural "{n} pictures, {base}-<configuration>.png: exactly as the 3D view stands now."
+msgstr[0] "이미지 {n}개, {base}-<configuration>.png: 지금 3D 뷰와 똑같은 위치에서 만듭니다."
+
+#: fission180/render_panels.py
+msgid "{n} picture, {base}-<configuration>.png: from the side the 3D view shows now; the camera moves until each fills its picture."
+msgid_plural "{n} pictures, {base}-<configuration>.png: from the side the 3D view shows now; the camera moves until each fills its picture."
+msgstr[0] "이미지 {n}개, {base}-<configuration>.png: 지금 3D 뷰의 방향에서 만듭니다. 카메라는 각 구성이 이미지에 꽉 차도록 이동합니다."
+
+#: fission180/render_panels.py
+msgid "{n} picture, {base}-<configuration>.png: from the side the 3D view shows now; the camera stands where all of them fit in, so a longer part is longer in its picture."
+msgid_plural "{n} pictures, {base}-<configuration>.png: from the side the 3D view shows now; the camera stands where all of them fit in, so a longer part is longer in its picture."
+msgstr[0] "이미지 {n}개, {base}-<configuration>.png: 지금 3D 뷰의 방향에서 만듭니다. 카메라는 모든 구성이 들어오는 위치에 놓이므로 더 긴 부품은 이미지에서도 더 길게 보입니다."
+
+#: fission180/render_panels.py
+msgid ""
+"{path}\n"
+"{width} x {height} pixels"
+msgstr ""
+"{path}\n"
+"{width} x {height}픽셀"
+
+#: fission180/render_panels.py
+msgid "{point}. Click a point of the design to focus on it."
+msgstr "{point}. 초점을 맞추려면 디자인의 점을 클릭하세요."
+
+#: fission180/render_panels.py
+msgid "⚠ Out of date: something was changed since. Click Generate Preview for a new one."
+msgstr "⚠ 최신이 아닙니다. 이후에 변경된 내용이 있습니다. 새로 만들려면 미리보기 생성을 클릭하세요."
+
+#: fission180/render_panels.py
+#: fission180/render_turntable_ui.py
+msgid "⚠ There is a file with this name already. Click OK again to replace it."
+msgstr "⚠ 같은 이름의 파일이 이미 있습니다. 바꾸려면 확인을 다시 클릭하세요."
+
+#: fission180/render_panels.py
+msgid "⚠ {n} file with this name is there already. Click OK again to replace it."
+msgid_plural "⚠ {n} files with these names are there already. Click OK again to replace them."
+msgstr[0] "⚠ 같은 이름의 파일이 이미 {n}개 있습니다. 바꾸려면 확인을 다시 클릭하세요."
+
+#: fission180/render_surroundings.py
+msgid "Pictures (*.hdr *.exr *.jpg *.jpeg *.png *.tif *.tiff *.webp *.bmp);;All files (*)"
+msgstr "이미지 (*.hdr *.exr *.jpg *.jpeg *.png *.tif *.tiff *.webp *.bmp);;모든 파일 (*)"
+
+#: fission180/render_surroundings.py
+msgid "What is around the design. Drag it left or right to turn it"
+msgstr "디자인 주변의 모습입니다. 돌리려면 왼쪽이나 오른쪽으로 끌어 보세요"
+
+#: fission180/render_turntable.py
+msgid "A turntable has {fewest} to {most} pictures."
+msgstr "턴테이블의 이미지는 {fewest}~{most}개입니다."
+
+#: fission180/render_turntable.py
+msgid "A turntable is one of: {kinds}."
+msgstr "턴테이블은 다음 중 하나여야 합니다: {kinds}."
+
+#: fission180/render_turntable.py
+msgid "A turntable with this name is being made now: choose another name."
+msgstr "같은 이름의 턴테이블을 지금 만들고 있습니다. 다른 이름을 선택하세요."
+
+#: fission180/render_turntable.py
+msgid "A video can be at most {max_width} x {max_height} pixels (larger ones do not play in Windows' players)."
+msgstr "동영상은 최대 {max_width} x {max_height}픽셀까지 만들 수 있습니다(더 크면 Windows 플레이어에서 재생되지 않습니다)."
+
+#: fission180/render_turntable.py
+msgid "A video shows 1 to 120 pictures a second."
+msgstr "동영상은 초당 이미지 1~120개를 표시할 수 있습니다."
+
+#: fission180/render_turntable.py
+msgid "Pictures (PNG)"
+msgstr "이미지(PNG)"
+
+#: fission180/render_turntable.py
+msgid "Rendering picture {number} of {count}"
+msgstr "이미지 {count}개 중 {number}번째 렌더링 중"
+
+#: fission180/render_turntable.py
+msgid "Say where to save the turntable."
+msgstr "턴테이블을 저장할 위치를 지정하세요."
+
+#: fission180/render_turntable.py
+#: fission180/simulation_setup_core.py
+msgid "Stopped"
+msgstr "중지됨"
+
+#: fission180/render_turntable.py
+msgid "Stopped: nothing was saved."
+msgstr "중지됨: 저장된 항목이 없습니다."
+
+#: fission180/render_turntable.py
+msgid "The number of pictures is a whole number."
+msgstr "이미지 수는 정수로 입력하세요."
+
+#: fission180/render_turntable.py
+msgid "The turntable could not be started."
+msgstr "턴테이블을 시작하지 못했습니다."
+
+#: fission180/render_turntable.py
+msgid "There is a file called \"{path}\": the pictures need a folder. Give another name."
+msgstr "“{path}” 파일이 있습니다. 이미지를 저장하려면 폴더가 필요합니다. 다른 이름을 입력하세요."
+
+#: fission180/render_turntable.py
+msgid "Video (MP4)"
+msgstr "동영상(MP4)"
+
+#: fission180/render_turntable_core.py
+msgid "{n} hour {minutes} minutes"
+msgid_plural "{n} hours {minutes} minutes"
+msgstr[0] "{n}시간 {minutes}분"
+
+#: fission180/render_turntable_core.py
+msgid "{n} second"
+msgid_plural "{n} seconds"
+msgstr[0] "{n}초"
+
+#: fission180/render_turntable_ui.py
+msgid "A Folder for the Pictures"
+msgstr "이미지를 저장할 폴더"
+
+#: fission180/render_turntable_ui.py
+msgid "About {time}: {n} picture, {each} each"
+msgid_plural "About {time}: {n} pictures, {each} each"
+msgstr[0] "약 {time}: 이미지 {n}개, 하나에 {each}"
+
+#: fission180/render_turntable_ui.py
+msgctxt "how long it takes"
+msgid "Length"
+msgstr "재생 시간"
+
+#: fission180/render_turntable_ui.py
+msgid "Making a small piece to see how long it takes..."
+msgstr "걸리는 시간을 알아보려고 작은 부분을 만드는 중..."
+
+#: fission180/render_turntable_ui.py
+msgid "MP4 video (*.mp4)"
+msgstr "MP4 동영상 (*.mp4)"
+
+#: fission180/render_turntable_ui.py
+msgid "Output"
+msgstr "출력"
+
+#: fission180/render_turntable_ui.py
+msgid "Save the Turntable"
+msgstr "턴테이블 저장"
+
+#: fission180/render_turntable_ui.py
+msgid "The design turns once round; camera and light stand still, as the 3D view and Scene Settings have them."
+msgstr "디자인이 한 바퀴 돕니다. 카메라와 조명은 3D 뷰와 장면 설정 그대로 멈춰 있습니다."
+
+#: fission180/render_turntable_ui.py
+msgid "The pictures go into a folder of this name."
+msgstr "이미지는 이 이름의 폴더에 저장됩니다."
+
+#: fission180/render_turntable_ui.py
+msgid "The video can be played round and round."
+msgstr "동영상은 끊김 없이 반복 재생할 수 있습니다."
+
+#: fission180/render_turntable_ui.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Turntable"
+msgstr "턴테이블"
+
+#: fission180/render_turntable_ui.py
+msgid "{count} a second"
+msgstr "초당 {count}개"
+
+#: fission180/render_turntable_ui.py
+msgid ""
+"{path}\n"
+"{n} picture, {width} x {height} pixels"
+msgid_plural ""
+"{path}\n"
+"{n} pictures, {width} x {height} pixels"
+msgstr[0] ""
+"{path}\n"
+"이미지 {n}개, {width} x {height}픽셀"
+
+#: fission180/render_turntable_ui.py
+msgid "{time} left"
+msgstr "{time} 남음"
+
+#: fission180/render_turntable_ui.py
+msgid "⚠ There is a turntable's pictures in this folder already. Click OK again to replace it."
+msgstr "⚠ 이 폴더에 턴테이블 이미지가 이미 있습니다. 바꾸려면 확인을 다시 클릭하세요."
+
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "In-canvas Render"
+msgstr "화면 내 렌더링"
+
+#: fission180/render_ui.py
+msgid "Light, background, ground and camera of the design's pictures"
+msgstr "디자인 이미지의 조명, 배경, 바닥, 카메라"
+
+#: fission180/render_ui.py
+msgid "Make a photo-like picture of the design as the 3D view shows it"
+msgstr "3D 뷰에 보이는 대로 디자인의 사진 같은 이미지 만들기"
+
+#: fission180/render_ui.py
+msgid "Open a design first: the Render workspace works on a design."
+msgstr "먼저 디자인을 여세요. 렌더링 작업공간은 디자인에서 사용합니다."
+
+#: fission180/render_ui.py
+msgid "Pictures or a video of the design turning once round"
+msgstr "디자인이 한 바퀴 도는 이미지 또는 동영상"
+
+#: fission180/render_ui.py
+msgid "Render Workspace"
+msgstr "렌더링 작업공간"
+
+#: fission180/render_ui.py
+msgid "Show the photo-like picture in the 3D view itself, finer from second to second"
+msgstr "3D 뷰에 사진 같은 이미지를 바로 표시(시간이 지날수록 선명해짐)"
+
+#: fission180/render_ui.py
+msgid "Soft boxes and spots placed round the design"
+msgstr "디자인 둘레에 놓는 소프트박스와 스포트라이트"
+
+#: fission180/render_ui.py
+msgid "Switch to the Render workspace: photo-like pictures of the design"
+msgstr "렌더링 작업공간으로 전환: 사진 같은 디자인 이미지"
+
+#: fission180/render_ui.py
+msgid "The picture is in the 3D view of Fission's window: the headset does not show it. Render makes one that it shows."
+msgstr "이미지는 Fission 창의 3D 뷰에 있으며 헤드셋에는 표시되지 않습니다. 렌더링을 사용하면 헤드셋에도 표시되는 이미지가 만들어집니다."
+
+#: fission180/section.py
+#: fission180/section_ui.py
+msgid "From Body"
+msgstr "바디 색상 사용"
+
+#: fission180/section.py
+msgid "The plane or face of this section is gone. Edit it and pick one."
+msgstr "이 단면의 평면이나 면이 없어졌습니다. 단면을 편집하여 다시 선택하세요."
+
+#: fission180/section_ui.py
+msgid "Click a plane or a flat face to cut along"
+msgstr "자를 평면이나 평평한 면을 클릭하세요"
+
+#: fission180/section_ui.py
+msgid "Click a plane or a flat face to cut along."
+msgstr "자를 평면이나 평평한 면을 클릭하세요."
+
+#: fission180/section_ui.py
+msgid "Cut away the other side"
+msgstr "반대쪽 잘라내기"
+
+#: fission180/section_ui.py
+#: fission180/surface_analysis_ui.py
+msgid "Edit {analysis}"
+msgstr "{analysis} 편집"
+
+#: fission180/section_ui.py
+msgid "Section Color"
+msgstr "단면 색상"
+
+#: fission180/section_ui.py
+msgid "Show Hatch"
+msgstr "해치 표시"
+
+#: fission180/section_ui.py
+msgid "Show the design cut along a plane (select an analysis first to edit it)"
+msgstr "평면으로 자른 디자인 표시(편집하려면 먼저 분석을 선택하세요)"
+
+#: fission180/view_edit_ui.py
+msgid "Edit the step that made the face or edge under the mouse, or the sketch: the design is rolled back to it while its dialog is open (a double-click on it does the same)"
+msgstr "마우스 아래의 면이나 모서리를 만든 단계 또는 스케치 편집: 대화상자가 열려 있는 동안 디자인이 그 단계로 롤백됩니다(더블클릭해도 됩니다)"
+
+#: fission180/view_effects.py
+msgid "a phone's or tablet's graphics cannot draw it"
+msgstr "휴대폰이나 태블릿의 그래픽으로는 표시할 수 없습니다"
+
+#: fission180/view_effects.py
+msgid "Fission 180 stopped while it was first drawn on this computer"
+msgstr "이 컴퓨터에서 처음 표시하는 동안 Fission 180이 중지되었습니다"
+
+#: fission180/view_effects.py
+msgid "the headset draws the design itself"
+msgstr "헤드셋이 디자인을 직접 표시합니다"
+
+#: fission180/view_effects.py
+msgid "this graphics card takes {seconds} seconds for one picture of it"
+msgstr "이 그래픽 카드는 한 번 표시하는 데 {seconds}초가 걸립니다"
+
+#: fission180/view_effects_gl.py
+msgid "a trial picture came out wrong ({place}: {seen}, not {expected})"
+msgstr "시험 이미지가 잘못되었습니다({place}: 결과 {seen}, 예상 {expected})"
+
+#: fission180/view_effects_gl.py
+msgid "the background"
+msgstr "배경"
+
+#: fission180/view_effects_gl.py
+msgid "the camera's matrix has no inverse"
+msgstr "카메라 행렬의 역행렬이 없습니다"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics card refuses a {width} x {height} buffer (0x{code})"
+msgstr "그래픽 카드가 {width} x {height} 버퍼를 거부했습니다(0x{code})"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver cannot put its shader together ({name})"
+msgstr "그래픽 드라이버가 셰이더를 조합할 수 없습니다({name})"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver does not take its shader"
+msgstr "그래픽 드라이버가 셰이더를 받아들이지 않습니다"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver reports error 0x{code}"
+msgstr "그래픽 드라이버가 오류 0x{code}을(를) 보고했습니다"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver reports error 0x{code} in a trial picture"
+msgstr "그래픽 드라이버가 시험 이미지에서 오류 0x{code}을(를) 보고했습니다"
+
+#: fission180/view_effects_gl.py
+msgid "the ground"
+msgstr "바닥"
+
+#: fission180/view_effects_gl.py
+msgid "the view's depth cannot be read"
+msgstr "뷰의 깊이를 읽을 수 없습니다"
+
+#: fission180/view_fit_ui.py
+msgid "Come closer to the middle of the view (Ctrl++)"
+msgstr "뷰의 가운데로 가까이 이동(Ctrl++)"
+
+#: fission180/view_fit_ui.py
+msgid "Fit the design (or the sketch being edited) to the view"
+msgstr "디자인(또는 편집 중인 스케치)을 뷰에 맞춤"
+
+#: fission180/view_fit_ui.py
+msgid "Go back from the middle of the view (Ctrl+-)"
+msgstr "뷰의 가운데에서 멀리 이동(Ctrl+-)"
+
+#: fission180/view_fit_ui.py
+msgid "There is no 3D view to fit."
+msgstr "맞출 3D 뷰가 없습니다."
+
+#: fission180/view_fit_ui.py
+msgid "Zoom In"
+msgstr "확대"
+
+#: fission180/view_fit_ui.py
+msgid "Zoom Out"
+msgstr "축소"
+
+#: fission180/view_ui.py
+msgid ""
+"Hologram\n"
+"Show the bodies as see-through holograms"
+msgstr ""
+"홀로그램\n"
+"바디를 반투명한 홀로그램으로 표시"
+
+#: fission180/view_ui.py
+msgid "Open a design first: the View workspace shows a design's bodies."
+msgstr "먼저 디자인을 여세요. 보기 작업공간에는 디자인의 바디가 표시됩니다."
+
+#: fission180/view_ui.py
+msgid "VIEW ▾"
+msgstr "보기 ▾"
+
+#: fission180/view_ui.py
+#: fission180/vr_view.py
+msgid "VR"
+msgstr "VR"
+
+#: fission180/view_ui.py
+msgid ""
+"Workspace\n"
+"Go back to Design or another workspace (Esc: Design)"
+msgstr ""
+"작업공간\n"
+"디자인이나 다른 작업공간으로 돌아가기(Esc: 디자인)"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "BACK"
+msgstr "뒷면"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "BOTTOM"
+msgstr "아랫면"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "FRONT"
+msgstr "정면"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "LEFT"
+msgstr "좌측면"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "RIGHT"
+msgstr "우측면"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "TOP"
+msgstr "윗면"
+
+#: fission180/viewcube_ui.py
+msgid "Fixed Distance"
+msgstr "고정 거리"
+
+#: fission180/viewcube_ui.py
+msgid "Go Home"
+msgstr "홈으로 이동"
+
+#: fission180/viewcube_ui.py
+msgid "Reset Front"
+msgstr "정면 재설정"
+
+#: fission180/viewcube_ui.py
+msgid "Reset Home"
+msgstr "홈 재설정"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Back"
+msgstr "현재 뷰를 뒷면으로 설정"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Bottom"
+msgstr "현재 뷰를 아랫면으로 설정"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Front"
+msgstr "현재 뷰를 정면으로 설정"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Home"
+msgstr "현재 뷰를 홈으로 설정"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Left"
+msgstr "현재 뷰를 좌측면으로 설정"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Right"
+msgstr "현재 뷰를 우측면으로 설정"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Top"
+msgstr "현재 뷰를 윗면으로 설정"
+
+#: fission180/viewcube_ui.py
+msgid "Show or hide the ViewCube in the top-right corner of the view (Ctrl+Alt+V)"
+msgstr "뷰의 오른쪽 위에 있는 뷰 큐브 표시 또는 숨기기(Ctrl+Alt+V)"
+
+#: fission180/viewcube_ui.py
+msgid "Show/Hide ViewCube"
+msgstr "뷰 큐브 표시/숨기기"
+
+#: fission180/viewports_ui.py
+msgid "Click in the design's 3D view first."
+msgstr "먼저 디자인의 3D 뷰 안을 클릭하세요."
+
+#: fission180/viewports_ui.py
+msgid "Four views: Top, Front, Right and 3D"
+msgstr "뷰 4개: 윗면, 정면, 우측면, 3D"
+
+#: fission180/viewports_ui.py
+msgid "Multiple Views on / off"
+msgstr "다중 뷰 켜기/끄기"
+
+#: fission180/viewports_ui.py
+msgid "One 3D view"
+msgstr "3D 뷰 1개"
+
+#: fission180/viewports_ui.py
+msgid "Show the design in four views (Top, Front, Right, 3D), or one again"
+msgstr "디자인을 뷰 4개(윗면, 정면, 우측면, 3D)로 표시하거나 다시 하나로 표시"
+
+#: fission180/viewports_ui.py
+msgid "Two 3D views one above the other"
+msgstr "위아래로 놓인 3D 뷰 2개"
+
+#: fission180/viewports_ui.py
+msgid "Two 3D views side by side"
+msgstr "좌우로 나란한 3D 뷰 2개"

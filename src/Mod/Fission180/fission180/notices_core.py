@@ -11,18 +11,22 @@ tested: Fission180Tests/unit/test_notices_core.py). home_notices_ui.py draws the
 """
 
 import os
+from .i18n import tr, trn
 
-CRASH_TEXT = "Fission 180 closed unexpectedly last time."
+CRASH_TEXT = tr("Fission 180 closed unexpectedly last time.")
 WELCOME_FLAG = "WelcomeShown"  # the preference (Fission 180's parameter group)
 
 
 def recover_text(count, crash_said):
     """The recovery line of Home. crash_said: the line under it says already that Fission 180
     closed unexpectedly (two lines said the same in other words)."""
-    text = "%d design%s unsaved work that can be recovered." % (
-        count, " has" if count == 1 else "s have"
+    if crash_said:
+        return trn("{n} design has unsaved work that can be recovered.", "{n} designs have unsaved work that can be recovered.", count)
+    return trn(
+        "Fission 180 did not close properly last time: {n} design has unsaved work that can be recovered.",
+        "Fission 180 did not close properly last time: {n} designs have unsaved work that can be recovered.",
+        count,
     )
-    return text if crash_said else "Fission 180 did not close properly last time: " + text
 
 CHEAT_SHEET_URL = (
     "https://github.com/Luca0422git/Fission-180/blob/develop/docs/fission180/cheat-sheet.md"
@@ -32,13 +36,13 @@ CHEAT_SHEET_URL = (
 # the repository is not part of an installed Fission 180)
 CHEAT_SHEET_FILE = os.path.join("docs", "cheat-sheet.md")
 EXAMPLE_FILE = os.path.join("examples", "pi5-case", "pi5_case.FCStd")
-EXAMPLE_NAME = "Raspberry Pi 5 case (example).FCStd"
+EXAMPLE_NAME = "Raspberry Pi 5 case (example).FCStd"  # no-tr (a file's name)
 
 
 def welcome_text(version):
     return (
-        "Welcome to Fission 180 %s. It works like Fusion: the ribbon, the timeline, S for "
-        "search. This is a beta: save often." % version
+        tr("Welcome to Fission 180 {version}. It works like Fusion: the ribbon, the timeline, S for "
+        "search. This is a beta: save often.", version=version)
     )
 
 

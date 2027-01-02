@@ -23,6 +23,7 @@ import FreeCAD as App
 from . import bodies, components, warn
 from . import form_brep, form_check, modify_bodies
 from . import form_cage as fc
+from .i18n import known_text, tr
 
 TYPE = "PartDesign::FeaturePython"
 KIND = "Form"  # its Fission180Type
@@ -38,10 +39,12 @@ class FormStep:
 
     @staticmethod
     def ensure_properties(obj):
+        # no-tr: begin
         for kind, name, doc in (
             ("App::PropertyString", "Cage", "The cage of points the body follows"),
             ("App::PropertyLinkGlobal", "Source", "The first body's step of the same form"),
         ):
+            # no-tr: end
             if name not in obj.PropertiesList:
                 obj.addProperty(kind, name, "Form", doc, 4)
         bodies.mark(obj, KIND)
@@ -102,8 +105,8 @@ def _wrong(cage, shape):
     try:
         text = form_check.note(cage)
         if not text and not shape.isValid():
-            text = ("The form is folded somewhere, so it is no solid but a surface body. Edit the form "
-                    "and smooth the place out.")  # fmt: skip
+            text = (tr("The form is folded somewhere, so it is no solid but a surface body. Edit the form "
+                    "and smooth the place out."))  # fmt: skip
         return text
     except Exception as exc:
         warn("form not checked: %s" % exc)
@@ -151,7 +154,7 @@ def together(step):
 
 def problem(step):
     """What the timeline says about the step ('': nothing)."""
-    return getattr(step, WARNING, "") if step is not None else ""
+    return known_text(getattr(step, WARNING, "")) if step is not None else ""
 
 
 # -- making ----------------------------------------------------------------------------------------

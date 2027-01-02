@@ -8,6 +8,7 @@ the neighbouring lines go with the moved ends. Not confirmed what Fusion's Move 
 help does not say."""
 
 import FreeCAD as App
+# no-tr: begin (an AI reads what follows, always in English)
 
 NEAR = 1e-6
 

@@ -18,8 +18,9 @@ report could not be shown.
 """
 
 from . import design_units
-from . import export_report, log, warn
+from . import export_report, log, mirror, warn
 from . import export_report_core as core
+from .i18n import tfmt, tjoin, tr
 
 RECENT_MAX = 20
 _state = {"widget": None, "recent": []}
@@ -87,7 +88,19 @@ def show(title, lead, lines, kind="export"):
 
 
 # -- entry points for the export and import paths --------------------------------------------
-def report_export(file_name, entries, verb="Exported", lead="Not kept in this file:"):
+def _title(verb, file_name):
+    """What happened with the file ("Exported", "Saved", "Sent", "Opened", "Inserted"), as the card's title."""
+    known = {
+        "Exported": tr("Exported {file}", file=file_name),
+        "Saved": tr("Saved {file}", file=file_name),
+        "Sent": tr("Sent {file}", file=file_name),
+        "Opened": tr("Opened {file}", file=file_name),
+        "Inserted": tr("Inserted {file}", file=file_name),
+    }
+    return known.get(verb) or tfmt("{verb} {file}", verb=verb, file=file_name)
+
+
+def report_export(file_name, entries, verb="Exported", lead=tr("Not kept in this file:")):
     """After an export: the card and the log line, when the file leaves something out.
     Returns the entries."""
     try:
@@ -96,7 +109,7 @@ def report_export(file_name, entries, verb="Exported", lead="Not kept in this fi
             return entries
         export_report.log_report(file_name, entries)
         show(
-            "%s %s" % (verb, file_name),
+            _title(verb, file_name),
             lead,
             core.notice_lines(entries),
             "export",
@@ -111,7 +124,7 @@ def report_losses(doc, objects, fmt, file_name, purpose="file", verb="Exported",
     export_report.losses). Never raises."""
     entries = export_report.safe_losses(doc, objects, fmt, purpose, **options)
     several = str(file_name).endswith(" files")  # One File Per Body: "3 files"
-    lead = "Not kept in these files:" if several else "Not kept in this file:"
+    lead = tr("Not kept in these files:") if several else tr("Not kept in this file:")
     return report_export(file_name, entries, verb, lead)
 
 
@@ -119,7 +132,7 @@ def report_combined(file_names, reports, verb="Exported"):
     """Several files at once (Export Everything): reports = [(format name, entries)]."""
     try:
         entries = core.combine(reports)
-        return report_export(file_names, entries, verb, "Not kept in these files:")
+        return report_export(file_names, entries, verb, tr("Not kept in these files:"))
     except Exception as exc:
         warn("export report: %s" % exc)
         return []
@@ -136,8 +149,8 @@ def report_import(file_name, entries, verb="Inserted"):
             % (verb, file_name, "; ".join(e["text"] for e in entries))
         )
         show(
-            "%s %s" % (verb, file_name),
-            "Not brought in, or changed:",
+            _title(verb, file_name),
+            tr("Not brought in, or changed:"),
             core.notice_lines(entries),
             "import",
         )
@@ -193,7 +206,7 @@ def _make_notice(window):
             self.close_button = QtWidgets.QToolButton()
             self.close_button.setObjectName("Fission180NoticeClose")
             self.close_button.setText("×")
-            self.close_button.setToolTip("Close")
+            self.close_button.setToolTip(tr("Close"))
             self.close_button.setFocusPolicy(QtCore.Qt.NoFocus)
             self.close_button.clicked.connect(self._close_clicked)
             top.addWidget(self.title, 1)
@@ -219,7 +232,7 @@ def _make_notice(window):
         def present(self, title, lead, lines):
             self.title.setText(title)
             self.lead.setText(lead)
-            self.body.setText("\n".join("• " + line for line in lines))
+            self.body.setText(tjoin("\n", ["• " + line for line in lines]))
             self.fit_height()
             self.place()
             self.show()
@@ -251,8 +264,11 @@ def _make_notice(window):
                 if area is not None:
                     corner = area.mapTo(window, QtCore.QPoint(area.width(), area.height()))
                 else:
+                    area = window
                     corner = QtCore.QPoint(window.width(), window.height())
                 x = max(0, corner.x() - self.width() - 12)
+                if mirror.on():
+                    x = corner.x() - area.width() + 12
                 y = max(0, corner.y() - self.height() - 12)
                 bar = _navbar_rect(window)
                 if bar is not None and bar.intersects(

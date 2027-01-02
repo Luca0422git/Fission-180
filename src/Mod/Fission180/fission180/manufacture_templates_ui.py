@@ -6,6 +6,7 @@ from . import bodies, commands, layout_items, log, warn
 from . import manufacture_core as core
 from .compat import QtCore, QtWidgets
 from .simulation_dialogs import FocusBack
+from .i18n import tjoin, tr, trn
 
 OPEN = {}
 
@@ -24,12 +25,22 @@ def save_template(doc, ops, name=None, replace=None):
         return None
     window = Gui.getMainWindow()
     if name is None:
-        many = "these %d operations" % len(ops) if len(ops) > 1 else ops[0].Label
         name, ok = QtWidgets.QInputDialog.getText(
             window,
-            "Save as Template",
-            "Keeps the tool and all settings of %s, not what was picked.\nName of the template:"
-            % many,
+            tr("Save as Template"),
+            (
+                trn(
+                    "Keeps the tool and all settings of this {n} operation, not what was picked.\nName of the template:",
+                    "Keeps the tool and all settings of these {n} operations, not what was picked.\nName of the template:",
+                    len(ops),
+                )
+                if len(ops) > 1
+                else tr(
+                    "Keeps the tool and all settings of {operation}, not what was picked.\n"
+                    "Name of the template:",
+                    operation=ops[0].Label,
+                )
+            ),
             text=ops[0].Label if len(ops) == 1 else "",
         )
         if not ok:
@@ -37,15 +48,17 @@ def save_template(doc, ops, name=None, replace=None):
     lib = _lib()
     if replace is None and name.strip().lower() in [n.lower() for n in lib.names()]:
         answer = QtWidgets.QMessageBox.question(
-            window, "Save as Template", "Replace the template %s?" % name.strip()
+            window, tr("Save as Template"), tr("Replace the template {name}?", name=name.strip())
         )
         if answer != QtWidgets.QMessageBox.Yes:
             return None
         replace = True
     kept = lib.save(name, lib.of_operations(ops), replace=bool(replace))
     commands.tell(
-        "Template %s kept. To use it: right-click a setup in the browser > New from Template..."
-        % kept
+        tr(
+            "Template {name} kept. To use it: right-click a setup in the browser > New from Template...",
+            name=kept,
+        )
     )
     return kept
 
@@ -57,7 +70,7 @@ class TemplateDialog(FocusBack, QtWidgets.QDialog):
         super().__init__(parent)
         self.doc, self.setup = doc, setup
         self.setObjectName("Fission180CamTemplates")
-        self.setWindowTitle("New from Template")
+        self.setWindowTitle(tr("New from Template"))
         self.setMinimumSize(560, 320)
         layout = QtWidgets.QVBoxLayout(self)
         row = QtWidgets.QHBoxLayout()
@@ -79,11 +92,11 @@ class TemplateDialog(FocusBack, QtWidgets.QDialog):
         buttons = QtWidgets.QHBoxLayout()
         self.buttons = {}
         for key, title, run in (
-            ("rename", "Rename...", self.rename),
-            ("delete", "Delete", self.delete),
+            ("rename", tr("Rename..."), self.rename),
+            ("delete", tr("Delete"), self.delete),
             (None, None, None),
-            ("use", "Add to %s" % setup.Label, self.use),
-            ("close", "Close", self.reject),
+            ("use", tr("Add to {setup}", setup=setup.Label), self.use),
+            ("close", tr("Close"), self.reject),
         ):
             if key is None:
                 buttons.addStretch(1)
@@ -116,14 +129,21 @@ class TemplateDialog(FocusBack, QtWidgets.QDialog):
         try:
             if name is None:
                 self.text.setText(
-                    "No template yet. Right-click an operation in the browser and pick Save as "
-                    "Template... to keep its tool and settings for another part."
+                    tr(
+                        "No template yet. Right-click an operation in the browser and pick Save as "
+                        "Template... to keep its tool and settings for another part."
+                    )
                 )
                 return
             lines = _lib().describe(_lib().load(name))
             self.text.setText(
-                "%s\n\nThen edit each operation and pick its geometry on this part."
-                % "\n".join(lines)
+                tjoin(
+                    "\n\n",
+                    [
+                        tjoin("\n", lines),
+                        tr("Then edit each operation and pick its geometry on this part."),
+                    ],
+                )
             )
         except core.CamError as exc:
             self.text.setText(str(exc))
@@ -137,7 +157,7 @@ class TemplateDialog(FocusBack, QtWidgets.QDialog):
             self.message.setText(str(exc))
         except Exception as exc:
             warn("templates: %s" % exc)
-            self.message.setText("That did not work: %s" % exc)
+            self.message.setText(tr("That did not work: {error}", error=exc))
         return None
 
     def rename(self, new=None):
@@ -146,7 +166,7 @@ class TemplateDialog(FocusBack, QtWidgets.QDialog):
             return
         if new is None:
             new, ok = QtWidgets.QInputDialog.getText(
-                self, "Rename Template", "New name", text=name
+                self, tr("Rename Template"), tr("New name"), text=name
             )
             if not ok:
                 return
@@ -158,7 +178,9 @@ class TemplateDialog(FocusBack, QtWidgets.QDialog):
             return
         if sure is None:
             answer = QtWidgets.QMessageBox.question(
-                self, "Delete Template", "Delete the template %s? This cannot be undone." % name
+                self,
+                tr("Delete Template"),
+                tr("Delete the template {name}? This cannot be undone.", name=name),
             )
             sure = answer == QtWidgets.QMessageBox.Yes
         if sure:
@@ -175,7 +197,7 @@ class TemplateDialog(FocusBack, QtWidgets.QDialog):
         done = self._try(
             lambda: manufacture_browser._transaction(
                 self.doc,
-                "New from Template %s" % name,
+                tr("New from Template {name}", name=name),
                 lambda: made.extend(_lib().use(name, self.setup)),
             )
             or True

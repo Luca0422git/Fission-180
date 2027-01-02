@@ -14,12 +14,13 @@ from . import surface_core as core
 from .compat import QtCore, QtWidgets
 from .neon_scene_core import Live
 from .number_box import WholeBox
+from .i18n import tr
 
 PURPLE = Live((0.75, 0.52, 0.99), "rail")
 
 
 class IsoparametricCurve(draw.DrawTool):
-    title = "Isoparametric Curve"
+    title = tr("Isoparametric Curve")
     command = "Fission180_SketchIsoparametricCurve"
     repeat = False
 
@@ -39,8 +40,8 @@ class IsoparametricCurve(draw.DrawTool):
 
     def prompt(self):
         if self.face is None:
-            return "click a face of the part: its curve through that place."
-        return "OK (or Enter) keeps the curves; a click on a face moves them there."
+            return tr("click a face of the part: its curve through that place.")
+        return tr("OK (or Enter) keeps the curves; a click on a face moves them there.")
 
     def start(self):
         super().start()
@@ -90,7 +91,7 @@ class IsoparametricCurve(draw.DrawTool):
         pos = self.press_pos
         found = self._object_at(pos) if pos is not None else None
         if found is None or not found[1].startswith("Face"):
-            self.say("Isoparametric Curve: click a face of the part.")
+            self.say(tr("Isoparametric Curve: click a face of the part."))
             return
         obj, sub, point = found
         self.face = (obj, sub)
@@ -110,7 +111,7 @@ class IsoparametricCurve(draw.DrawTool):
     def curves(self):
         """The curves the choices give now (raises SurfaceError with the reason)."""
         if self.face is None:
-            raise core.NeedsPick("Click a face of the part.")
+            raise core.NeedsPick(tr("Click a face of the part."))
         face = self.face[0].Shape.getElement(self.face[1])
         values = surface_iso.fractions(face, self.direction, self.mode, self.distance, self.count)
         return surface_iso.iso_edges(face, self.direction, values)
@@ -124,7 +125,7 @@ class IsoparametricCurve(draw.DrawTool):
         except core.SurfaceError as exc:
             self.problem = str(exc)
         except Exception as exc:
-            self.problem = "These curves cannot be made (%s)." % exc
+            self.problem = tr("These curves cannot be made ({error}).", error=str(exc))
         if self.overlay is not None:
             try:
                 import Part
@@ -148,10 +149,10 @@ class IsoparametricCurve(draw.DrawTool):
     def accept_box(self, stop=True):
         """OK: keep the curves (one undo step)."""
         if self.face is None:
-            self.say("Isoparametric Curve: click a face of the part first.")
+            self.say(tr("Isoparametric Curve: click a face of the part first."))
             return
         doc = self.doc
-        doc.openTransaction("Isoparametric Curve")
+        doc.openTransaction("Isoparametric Curve")  # no-tr
         try:
             obj = surface_iso.make(
                 self.sketch, self.face, self.direction, self.mode, self.distance, self.count
@@ -159,7 +160,7 @@ class IsoparametricCurve(draw.DrawTool):
         except Exception as exc:
             transactions.close(doc, abort=True)
             self.problem = str(exc)
-            self.say("Isoparametric Curve: %s" % exc)
+            self.say(tr("Isoparametric Curve: {error}", error=str(exc)))
             log("Isoparametric Curve: refused: %s" % exc)
             if self.box is not None:
                 self.box.refresh()
@@ -182,42 +183,42 @@ class IsoBox(theme.OwnBackground, QtWidgets.QFrame):
         self.setObjectName("Fission180IsoCurve")
         self.setStyleSheet(sketch_palette.STYLE.replace("Fission180SketchPalette", self.objectName()))
         layout = QtWidgets.QFormLayout(self)
-        title = QtWidgets.QLabel("ISOPARAMETRIC CURVE")
+        title = QtWidgets.QLabel(tr("ISOPARAMETRIC CURVE"))
         title.setProperty("role", "title")
         layout.addRow(title)
         self.face = QtWidgets.QLabel("")
-        layout.addRow("Face", self.face)
+        layout.addRow(tr("Face"), self.face)
         self.direction = QtWidgets.QComboBox()
         self.direction.setObjectName("Fission180IsoDirection")
         self.direction.addItems(list(surface_iso.DIRECTIONS))
         self.direction.currentTextChanged.connect(lambda t: self._set("direction", t))
-        layout.addRow("Direction", self.direction)
+        layout.addRow(tr("Direction"), self.direction)
         self.mode = QtWidgets.QComboBox()
         self.mode.setObjectName("Fission180IsoType")
         self.mode.addItems(list(surface_iso.MODES))
-        self.mode.currentTextChanged.connect(lambda t: self._set("mode", t))
-        layout.addRow("Type", self.mode)
+        self.mode.currentIndexChanged.connect(lambda *_: self._set("mode", self.mode.currentText()))
+        layout.addRow(tr("Type"), self.mode)
         self.distance = length_spin.LengthSpin()
         self.distance.setObjectName("Fission180IsoDistance")
         self.distance.setRange(0.0, 1e6)
         self.distance.valueChanged.connect(lambda v: self._set("distance", float(v)))
-        self.distance_caption = QtWidgets.QLabel("Distance")
+        self.distance_caption = QtWidgets.QLabel(tr("Distance"))
         layout.addRow(self.distance_caption, self.distance)
         self.count = WholeBox()
         self.count.setObjectName("Fission180IsoCount")
         self.count.setRange(1, core.MAX_ISO_COUNT)
         self.count.setValue(tool.count)
         self.count.valueChanged.connect(lambda v: self._set("count", int(v)))
-        self.count_caption = QtWidgets.QLabel("Count")
+        self.count_caption = QtWidgets.QLabel(tr("Count"))
         layout.addRow(self.count_caption, self.count)
         self.hint = QtWidgets.QLabel("")
         self.hint.setObjectName("Fission180IsoHint")
         self.hint.setWordWrap(True)
         layout.addRow(self.hint)
-        self.ok = QtWidgets.QPushButton("OK")
+        self.ok = QtWidgets.QPushButton(tr("OK"))
         self.ok.setObjectName("Fission180IsoOK")
         self.ok.clicked.connect(lambda: QtCore.QTimer.singleShot(0, self._ok))
-        cancel = QtWidgets.QPushButton("Cancel")
+        cancel = QtWidgets.QPushButton(tr("Cancel"))
         cancel.setObjectName("Fission180IsoCancel")
         cancel.clicked.connect(lambda: QtCore.QTimer.singleShot(0, self._cancel))
         for button in (self.ok, cancel):
@@ -250,7 +251,7 @@ class IsoBox(theme.OwnBackground, QtWidgets.QFrame):
 
     def refresh(self):
         tool = self.tool
-        self.face.setText(tool.face[0].Label + " " + tool.face[1] if tool.face else "Select")
+        self.face.setText(tool.face[0].Label + " " + tool.face[1] if tool.face else tr("Select"))
         single = tool.mode == "Single"
         for widget in (self.distance, self.distance_caption):
             widget.setVisible(single)
@@ -296,6 +297,6 @@ COMMANDS = {
     "Fission180_SketchIsoparametricCurve": _command(
         IsoparametricCurve,
         "isocurve",
-        "The U or V curves of a face of the part as sketch curves: click the face",
+        tr("The U or V curves of a face of the part as sketch curves: click the face"),
     ),
 }

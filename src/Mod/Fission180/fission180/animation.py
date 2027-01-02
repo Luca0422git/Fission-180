@@ -30,6 +30,7 @@ import FreeCAD as App
 
 from . import animation_core as core
 from . import bodies, components, doc_epoch, log, warn
+from .i18n import tr, trn
 
 STORE_TYPE = "Animation"
 PROP = "Fission180Animation"
@@ -214,14 +215,19 @@ def no_components_text(doc):
     bodies = loose_bodies(doc)
     if not bodies:
         return (
-            "An animation moves components, and this design has none (and no bodies to make "
-            "them from). Model something in Design first."
+            tr("An animation moves components, and this design has none (and no bodies to make "
+            "them from). Model something in Design first.")
         )
     return (
-        "An animation moves components (as in Fusion), and this design has no components, "
-        "only %s. Create Components from Bodies puts each body in a component of its own, "
-        "where it is: one step in the design's timeline (in Design, Undo takes it back)."
-        % ("one body" if len(bodies) == 1 else "%d bodies" % len(bodies))
+        trn(
+            "An animation moves components (as in Fusion), and this design has no components, "
+            "only one body. Create Components from Bodies puts each body in a component of its own, "
+            "where it is: one step in the design's timeline (in Design, Undo takes it back).",
+            "An animation moves components (as in Fusion), and this design has no components, "
+            "only {n} bodies. Create Components from Bodies puts each body in a component of its own, "
+            "where it is: one step in the design's timeline (in Design, Undo takes it back).",
+            len(bodies),
+        )
     )
 
 
@@ -328,7 +334,7 @@ def storyboard(doc, name):
     """One storyboard (a copy), or AnimationError."""
     found = core.find(load(doc), name)
     if found is None:
-        raise AnimationError('This design has no storyboard named "%s".' % name)
+        raise AnimationError(tr('This design has no storyboard named "{name}".', name=name))
     return found
 
 
@@ -544,7 +550,7 @@ def change(doc, step, fn):
     data (animation_core's dict) and its result is returned. step None: no undo step of its
     own (a dialog holds one open). A refusal (AnimationError) changes nothing."""
     if doc is None:
-        raise AnimationError("Open a design first.")
+        raise AnimationError(tr("Open a design first."))
     gone = dropped(doc)
     data = load(doc)
     before = json.dumps(data, sort_keys=True)
@@ -571,7 +577,7 @@ def change(doc, step, fn):
     return result
 
 
-def new_storyboard(doc, name=None, clean=True, step="New Storyboard"):
+def new_storyboard(doc, name=None, clean=True, step=tr("New Storyboard")):
     """A new storyboard after the last one; returns its name. clean False: it starts as the
     last storyboard ends (Fusion's "Start from end of previous")."""
 
@@ -590,7 +596,7 @@ def new_storyboard(doc, name=None, clean=True, step="New Storyboard"):
     return made
 
 
-def ensure_storyboard(doc, step="New Storyboard"):
+def ensure_storyboard(doc, step=tr("New Storyboard")):
     """The design's active storyboard's name, making "Storyboard1" when it has none."""
     data = _raw(doc)
     if data["storyboards"]:
@@ -598,7 +604,7 @@ def ensure_storyboard(doc, step="New Storyboard"):
     return new_storyboard(doc, step=step)
 
 
-def rename_storyboard(doc, name, new, step="Rename Storyboard"):
+def rename_storyboard(doc, name, new, step=tr("Rename Storyboard")):
     def run(data):
         board = _board(data, name)
         title = core.check_name(data, new, but=board)
@@ -610,7 +616,7 @@ def rename_storyboard(doc, name, new, step="Rename Storyboard"):
     return change(doc, step, run)
 
 
-def delete_storyboard(doc, name, step="Delete Storyboard"):
+def delete_storyboard(doc, name, step=tr("Delete Storyboard")):
     def run(data):
         board = _board(data, name)
         index = data["storyboards"].index(board)
@@ -623,7 +629,7 @@ def delete_storyboard(doc, name, step="Delete Storyboard"):
     return change(doc, step, run)
 
 
-def duplicate_storyboard(doc, name, step="Duplicate Storyboard"):
+def duplicate_storyboard(doc, name, step=tr("Duplicate Storyboard")):
     def run(data):
         board = _board(data, name)
         title = core.copy_name(core.names(data), name)
@@ -635,7 +641,7 @@ def duplicate_storyboard(doc, name, step="Duplicate Storyboard"):
     return change(doc, step, run)
 
 
-def reverse_storyboard(doc, name, step="Reverse Storyboard"):
+def reverse_storyboard(doc, name, step=tr("Reverse Storyboard")):
     def run(data):
         board = _board(data, name)
         index = data["storyboards"].index(board)
@@ -649,13 +655,13 @@ def reverse_storyboard(doc, name, step="Reverse Storyboard"):
 COPIED = {"storyboard": None, "actions": None}  # each (document name, storyboard data)
 
 
-def _copied(doc, what, words):
+def _copied(doc, what, nothing):
     kept = COPIED[what]
     if kept is None:
-        raise AnimationError("Copy %s first." % words)
+        raise AnimationError(nothing)
     if kept[0] != doc.Name:
         raise AnimationError(
-            "What was copied is of another design: its components are not in this one."
+            tr("What was copied is of another design: its components are not in this one.")
         )
     data = core.copied_storyboard(kept[1], kept[1]["name"])
     core.drop_missing(data, core.alive_in(data, _numbers(doc)))
@@ -670,10 +676,10 @@ def copy_storyboard(doc, name):
     COPIED["storyboard"] = (doc.Name, storyboard(doc, name))
 
 
-def paste_storyboard(doc, step="Paste Storyboard"):
+def paste_storyboard(doc, step=tr("Paste Storyboard")):
     """The copied storyboard as a new one after the active one, also into another configuration
     of the design. Returns its name."""
-    board = _copied(doc, "storyboard", "a storyboard")
+    board = _copied(doc, "storyboard", tr("Copy a storyboard first."))
 
     def run(data):
         names = core.names(data)
@@ -694,12 +700,12 @@ def copy_actions(doc, name, action_ids):
     return len(clipped["actions"])
 
 
-def paste_actions(doc, name, playhead, backwards=False, onto=None, step="Paste Actions"):
+def paste_actions(doc, name, playhead, backwards=False, onto=None, step=tr("Paste Actions")):
     """The copied actions again on the storyboard `name`, starting at the playhead (core.paste).
     `onto`: another component does them. Returns the new actions."""
-    clipped = _copied(doc, "actions", "actions of the timeline")
+    clipped = _copied(doc, "actions", tr("Copy actions of the timeline first."))
     if not clipped["actions"]:
-        raise AnimationError("The components of the copied actions are not in the design any more.")
+        raise AnimationError(tr("The components of the copied actions are not in the design any more."))
     fit = None
     targets = core.clip_targets(clipped)
     if onto is not None and len(targets) == 1 and targets[0] != onto.Name:
@@ -722,7 +728,7 @@ def set_move(doc, board, act, move=None, angle=None):
     in degrees about the axis it has."""
     comp = component(doc, act.get("target"))
     if act["kind"] != "transform" or comp is None:
-        raise AnimationError("Only a move or a turn of a component has a distance or an angle.")
+        raise AnimationError(tr("Only a move or a turn of a component has a distance or an angle."))
     if move is not None:
         world = global_of(doc, placements_of(doc, board, float(act["start"])))
         act["move"] = [float(c) for c in to_parent_frame(comp, V(*move), world=world)]
@@ -730,8 +736,8 @@ def set_move(doc, board, act, move=None, angle=None):
         act["angle"] = float(angle)
     if core.v_len(tuple(act["move"])) < 1e-9 and abs(float(act["angle"])) < 1e-9:
         raise AnimationError(
-            "It would not move at all: give it a distance, or delete the action (Del in the "
-            "timeline)."
+            tr("It would not move at all: give it a distance, or delete the action (Del in the "
+            "timeline).")
         )
 
 
@@ -756,7 +762,7 @@ def _fit(doc, source, target):
     }
 
 
-def move_storyboard(doc, name, index, step="Move Storyboard"):
+def move_storyboard(doc, name, index, step=tr("Move Storyboard")):
     """Put a storyboard's tab at position `index` (0 = first)."""
 
     def run(data):
@@ -781,7 +787,7 @@ def _board(data, name):
         data["storyboards"].append(board)
         data["active"] = FIRST
     if board is None:
-        raise AnimationError('This design has no storyboard named "%s".' % name)
+        raise AnimationError(tr('This design has no storyboard named "{name}".', name=name))
     return board
 
 
@@ -892,7 +898,7 @@ def explode_groups(doc, selected=None, levels="one"):
             index += 1
     groups = [(parent, members) for parent, members in groups if members]
     if not groups:
-        raise AnimationError("There is nothing to explode: pick a component that holds parts.")
+        raise AnimationError(tr("There is nothing to explode: pick a component that holds parts."))
     return groups
 
 
@@ -979,7 +985,7 @@ def auto_explode(
     scale=1.0,
     sequential=False,
     trails=None,
-    step="Auto Explode",
+    step=tr("Auto Explode"),
 ):
     """Auto Explode: One Level / All Levels on a storyboard at the playhead. Returns the
     plan [(component name, move)]."""
@@ -989,8 +995,8 @@ def auto_explode(
         plan = explode_plan(doc, board, playhead, selected, levels, scale)
         if not plan:
             raise AnimationError(
-                "Nothing to explode here: the components sit on top of each other or there "
-                "is only one."
+                tr("Nothing to explode here: the components sit on top of each other or there "
+                "is only one.")
             )
         apply_moves(board, plan, playhead, sequential, trails)
         return plan
@@ -1005,7 +1011,7 @@ def manual_plan(doc, picks, distance, scale=1.0, world=None):
     plan = []
     for comp, axis in picks:
         if axis not in core.AXES:
-            raise AnimationError("Pick the axis %s explodes along." % comp.Label)
+            raise AnimationError(tr("Pick the axis {component} explodes along.", component=comp.Label))
         direction = to_parent_frame(comp, V(*core.AXES[axis]), world=world)
         move = direction * (float(distance) * float(scale))
         plan.append((comp.Name, (move.x, move.y, move.z)))
@@ -1021,7 +1027,7 @@ def manual_explode(
     scale=1.0,
     sequential=False,
     trails=None,
-    step="Manual Explode",
+    step=tr("Manual Explode"),
 ):
     def run(data):
         board = _board(data, name)
@@ -1029,7 +1035,7 @@ def manual_explode(
         plan = manual_plan(doc, picks, distance, scale, world=world)
         plan = [p for p in plan if core.v_len(p[1]) > 1e-9]
         if not plan:
-            raise AnimationError("Pick a component and its axis, and a distance above 0.")
+            raise AnimationError(tr("Pick a component and its axis, and a distance above 0."))
         apply_moves(board, plan, playhead, sequential, trails)
         return plan
 
@@ -1058,7 +1064,7 @@ def transform(
     `move` (mm). Recorded at the playhead. Returns the actions (none in the scratch zone)."""
     targets = [c for c in targets if components.is_component(c)]
     if not targets:
-        raise AnimationError("Pick the components to transform first.")
+        raise AnimationError(tr("Pick the components to transform first."))
 
     def run(data):
         board = _board(data, name)
@@ -1084,10 +1090,10 @@ def transform(
     return change(doc, step, run)
 
 
-def restore_home(doc, name, playhead, targets, step="Restore Home"):
+def restore_home(doc, name, playhead, targets, step=tr("Restore Home")):
     targets = [c for c in targets if components.is_component(c)]
     if not targets:
-        raise AnimationError("Pick the components to send home first.")
+        raise AnimationError(tr("Pick the components to send home first."))
 
     def run(data):
         board = _board(data, name)
@@ -1101,7 +1107,7 @@ def restore_home(doc, name, playhead, targets, step="Restore Home"):
             if act is not None:
                 made.append(act)
         if not moved:
-            raise AnimationError("Already home: the storyboard has not moved that here.")
+            raise AnimationError(tr("Already home: the storyboard has not moved that here."))
         return made
 
     return change(doc, step, run)
@@ -1111,7 +1117,7 @@ def show_hide(doc, name, playhead, targets, show=None, step="Show/Hide"):
     """Show / Hide at the playhead: each target is toggled (show None), shown or hidden."""
     targets = [c for c in targets if components.is_component(c)]
     if not targets:
-        raise AnimationError("Pick the components to show or hide first.")
+        raise AnimationError(tr("Pick the components to show or hide first."))
 
     def run(data):
         board = _board(data, name)
@@ -1130,7 +1136,7 @@ def show_hide(doc, name, playhead, targets, show=None, step="Show/Hide"):
     return change(doc, step, run)
 
 
-def add_callout(doc, name, playhead, text, point, comp=None, step="Create Callout"):
+def add_callout(doc, name, playhead, text, point, comp=None, step=tr("Create Callout")):
     """A callout at a design-coordinates `point`; with `comp` it follows that component."""
 
     def run(data):

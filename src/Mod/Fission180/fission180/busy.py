@@ -50,8 +50,9 @@ import threading
 import time
 
 from . import busy_core as core, busy_look, in_pieces, log, warn
+from .i18n import Text, english, language, pair, tr
 
-GROUP = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"
+GROUP = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"  # no-tr
 KEY = "ShowWorking"
 ASK = "FISSION180_BUSY_LINE"  # "1": also in a GUI test, "0": never
 BEAT_MS = 200
@@ -59,7 +60,7 @@ START_MS = 2000  # the other program is started so long after our window is up (
 PLAN_S = 0.4  # a rebuild takes this long: its steps are counted (it costs a look at every object)
 THERE_S = 3.0  # the other program did not look for so long: it is not there
 STARTS = 3  # times it is started before it is given up
-SHOWING = "getting it ready to show"
+SHOWING = tr("getting it ready to show")
 GONE_S = 20.0  # how long one start may take
 
 _main = threading.get_ident()
@@ -179,8 +180,14 @@ def reword(job, text):
 
 def _plain(text):
     """A window's words as the line's: the first line, no dots at the end."""
-    lines = str(text or "").strip().splitlines()
-    return lines[0].rstrip(" .:\u2026") if lines else core.WORKING
+    if not str(text or "").strip():
+        return core.WORKING
+    said = _first_line(english(text))
+    return pair(said, _first_line(text.shown)) if isinstance(text, Text) else said
+
+
+def _first_line(text):
+    return "".join(str(text).strip().splitlines()[:1]).rstrip(" .:\u2026\u3002\uff1a")
 
 
 def refresh():
@@ -232,7 +239,7 @@ def _end(job):
                 try:
                     told()
                 except Exception as exc:
-                    _trouble("after long work: %s" % exc)
+                    _trouble("after long work: %s" % exc)  # no-tr
         _state["hint"] = job["text"]  # (what follows in the same breath: the picture, the browser)
         _state["hint_weak"] = bool(job.get("weak"))
         _hide_bar()
@@ -244,7 +251,7 @@ def _tell(working):
         try:
             function(working)
         except Exception as exc:
-            _trouble("the working line: %s" % exc)
+            _trouble("the working line: %s" % exc)  # no-tr
 
 
 def _level():
@@ -383,7 +390,7 @@ def _changed(point=False):
         if point:
             _draw_here(facts)
     except Exception as exc:
-        _trouble("the working line: %s" % exc)
+        _trouble("the working line: %s" % exc)  # no-tr
 
 
 def _trouble(words):
@@ -429,7 +436,7 @@ def _tick():
         _changed(point=bool(_jobs or _asides))
         _keep_it_there(now)
     except Exception as exc:
-        _trouble("the working line: %s" % exc)
+        _trouble("the working line: %s" % exc)  # no-tr
 
 
 def _drop_loose():
@@ -489,6 +496,7 @@ def _start():
         }  # fmt: skip
         environment = dict(os.environ)  # (with the interface's size: places mean the same in both)
         environment.pop("QT_QPA_PLATFORMTHEME", None)
+        environment["FISSION180_LANGUAGE"] = language()  # (its own words too: "3 min 40 s")
         _state["process"] = subprocess.Popen(
             [_python(), "-s", os.path.join(os.path.dirname(os.path.abspath(__file__)), "busy_box.py"), json.dumps(job)],
             env=environment, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=_error_file(),
@@ -651,14 +659,14 @@ class _Watch:
 
     def slotCreatedDocument(self, doc):
         try:  # (a new design, or the beginning of an opening: which, FreeCAD says a moment later)
-            _begin("Opening a design", loose=("open", doc.Name))
+            _begin(tr("Opening a design"), loose=("open", doc.Name))
         except Exception as exc:
-            _trouble("the working line: %s" % exc)
+            _trouble("the working line: %s" % exc)  # no-tr
 
     def slotRelabelDocument(self, doc):
         job = _find("open", doc.Name)
         if job is not None:
-            job["text"] = "Opening %s" % doc.Label
+            job["text"] = tr("Opening {design}", design=doc.Label)
             _changed()
 
     def slotActivateDocument(self, doc):
@@ -670,9 +678,9 @@ class _Watch:
 
     def slotStartSaveDocument(self, doc, _path):
         try:
-            _begin("Saving %s" % doc.Label, quiet_name=True, loose=("save", doc.Name))
+            _begin(tr("Saving {design}", design=doc.Label), quiet_name=True, loose=("save", doc.Name))
         except Exception as exc:
-            _trouble("the working line: %s" % exc)
+            _trouble("the working line: %s" % exc)  # no-tr
 
     def slotFinishSaveDocument(self, doc, _path):
         _end(_find("save", doc.Name))
@@ -681,9 +689,9 @@ class _Watch:
         if in_pieces.unfinished(doc) and in_pieces.going():
             return  # (a few steps of many: the words are "Finishing the sketch: 8 of 40 steps")
         try:
-            _begin("Rebuilding the design", quiet_name=True, loose=("rebuild", doc.Name))
+            _begin(tr("Rebuilding the design"), quiet_name=True, loose=("rebuild", doc.Name))
         except Exception as exc:
-            _trouble("the working line: %s" % exc)
+            _trouble("the working line: %s" % exc)  # no-tr
 
     def slotRecomputedObject(self, obj):
         job = _jobs[-1] if _jobs else None
@@ -692,7 +700,7 @@ class _Watch:
         try:
             _step_done(job, obj)
         except Exception as exc:
-            _trouble("the working line: %s" % exc)
+            _trouble("the working line: %s" % exc)  # no-tr
 
     def slotRecomputedDocument(self, doc):
         _end(_find("rebuild", doc.Name))
@@ -714,7 +722,11 @@ def _step_done(job, obj):
         name = next(iter(plan))
         coming = obj.Document.getObject(name)
         total = max(job["done"] + len(plan), job["done"] + 1)
-        job["detail"] = "step %d of %d%s" % (job["done"] + 1, total, ", " + coming.Label if coming is not None else "")
+        number = job["done"] + 1
+        if coming is not None:
+            job["detail"] = tr("step {number} of {total}, {name}", number=number, total=total, name=coming.Label)
+        else:
+            job["detail"] = tr("step {number} of {total}", number=number, total=total)
     _changed(point=True)
 
 
@@ -751,18 +763,20 @@ def _progressed(value):
         part = 100.0 * value / bar.maximum() if value >= 0 and bar.maximum() > 0 else None
         job["detail"] = "%d %%" % part if part is not None else ""
         if kind == "open":  # (at the end of the bar the design is still not on the screen for a while)
-            job["detail"] = "reading the file, " + job["detail"] if part is not None else SHOWING
+            job["detail"] = tr("reading the file, {percent} %", percent=int(part)) if part is not None else SHOWING
             job["then"], job["said"] = SHOWING if (part or 0) > 90 else "", time.monotonic()
         _changed(point=True)
     except Exception as exc:
-        _trouble("the working line: %s" % exc)
+        _trouble("the working line: %s" % exc)  # no-tr
 
 
 def _ai_call(event, call):
     """An AI's call, from its first moment: the line in the window comes only at its first safe
     point, and a call that is one long calculation has none."""
     if event == "begin":
-        _begin("AI: working on %s" % (call.get("tool") or "a call"), loose="ai", since=call["started"])
+        tool = call.get("tool")
+        text = tr("AI: working on {tool}", tool=tool) if tool else tr("AI: working on a call")
+        _begin(text, loose="ai", since=call["started"])
     elif event == "end":
         _end(next((job for job in _jobs if job["loose"] == "ai"), None))
 
@@ -775,7 +789,8 @@ def ai_line(status):
     if job is not None:
         job["detail"] = progress.doing_words(status.get("what"), status.get("done"), status.get("total"))
         if status.get("stopping"):
-            job["text"] = "AI: stopping %s" % (status.get("tool") or "a call")
+            tool = status.get("tool")
+            job["text"] = tr("AI: stopping {tool}", tool=tool) if tool else tr("AI: stopping a call")
     alive()
     _changed()
 

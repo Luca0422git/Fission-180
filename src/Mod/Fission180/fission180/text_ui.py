@@ -34,8 +34,9 @@ from .compat import QtCore, QtWidgets
 from .neon_scene_core import Live
 from . import pointer
 from .number_box import FormulaBox
+from .i18n import tjoin, tr
 
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/SketchText"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/SketchText"  # no-tr
 LINE = Live((0.36, 0.70, 1.0), "sketch_free")  # the sketch's blue for curves that can still move
 LINE_FIXED = Live((0.94, 0.94, 0.94), "bright")  # fully constrained (white on the dark background)
 FILL = Live((0.45, 0.77, 1.0), "pick_fill")  # the sketch's profile shade
@@ -586,14 +587,14 @@ class TextLayer(QtCore.QObject):
             obj = self.sketch.Document.getObject(name)
             if obj is None or obj.TextType != "Text":
                 if obj is not None:
-                    commands.tell("A text on a path follows its path: move the path instead.")
+                    commands.tell(tr("A text on a path follows its path: move the path instead."))
                 self._press = None
                 return True
             point = _sketch_point(self.session, start)
             if point is None:
                 return True
             self._drag = {"name": name, "last": point, "moved": False}
-            self.sketch.Document.openTransaction("Move Text")
+            self.sketch.Document.openTransaction(tr("Move Text"))
         point = _sketch_point(self.session, pos)
         if point is None:
             return True
@@ -615,7 +616,7 @@ class TextLayer(QtCore.QObject):
             if (pos - start).manhattanLength() <= CLICK_SLOP:
                 return True
             resize["moved"] = True
-            self.sketch.Document.openTransaction("Resize Text Frame")
+            self.sketch.Document.openTransaction(tr("Resize Text Frame"))
         point = _sketch_point(self.session, pos)
         obj = self.sketch.Document.getObject(resize["name"])
         if point is None or obj is None:
@@ -653,8 +654,8 @@ class TextLayer(QtCore.QObject):
             return True
         if resize.get("held"):
             commands.tell(
-                "The frame's dimensions hold its size: change them (double-click one) to "
-                "resize the text frame."
+                tr("The frame's dimensions hold its size: change them (double-click one) to "
+                "resize the text frame.")
             )
         else:
             log("text frame resized")
@@ -901,7 +902,7 @@ def delete_texts(objs):
         return
     doc = objs[0].Document
     users = [u.Label for o in objs for u in text.users(o)]
-    doc.openTransaction("Delete Text")
+    doc.openTransaction(tr("Delete Text"))
     try:
         for obj in objs:
             text.remove(obj)
@@ -919,8 +920,10 @@ def delete_texts(objs):
         layer.refresh()
     if users:
         commands.tell(
-            "%s used the text; it now has no profile. Ctrl+Z brings the text back."
-            % ", ".join(sorted(set(users)))
+            tr(
+                "{steps} used the text; it now has no profile. Ctrl+Z brings the text back.",
+                steps=", ".join(sorted(set(users))),
+            )
         )
     log("deleted %d text(s)" % len(objs))
 
@@ -929,17 +932,17 @@ def delete_texts(objs):
 def explode_texts(objs):
     objs = [o for o in objs if _alive(o)]
     if not objs:
-        commands.tell("Explode Text: pick a text in the sketch first.")
+        commands.tell(tr("Explode Text: pick a text in the sketch first."))
         return
     doc = objs[0].Document
-    doc.openTransaction("Explode Text")
+    doc.openTransaction(tr("Explode Text"))
     count = 0
     try:
         for obj in objs:
             count += text.explode(obj)
     except Exception as exc:
         transactions.close(doc, abort=True)
-        commands.tell("The text could not be exploded: %s" % exc)
+        commands.tell(tr("The text could not be exploded: {error}", error=str(exc)))
         return
     transactions.close(doc)
     layer = current_layer()
@@ -1033,7 +1036,7 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
         self.setStyleSheet(STYLE)
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 6)
-        title = QtWidgets.QLabel("TEXT")
+        title = QtWidgets.QLabel(tr("TEXT"))
         title.setProperty("role", "title")
         layout.addWidget(title)
         body = QtWidgets.QWidget()
@@ -1044,42 +1047,42 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
         layout.addWidget(body)
 
         self.type_box = QtWidgets.QComboBox()
-        self.type_box.addItem("Text", "text")
-        self.type_box.addItem("Text On Path", "path")
+        self.type_box.addItem(tr("Text"), "text")
+        self.type_box.addItem(tr("Text On Path"), "path")
         self.type_box.currentIndexChanged.connect(self._type_changed)
-        form.addRow("Type", self.type_box)
+        form.addRow(tr("Type"), self.type_box)
 
-        self.path_button = QtWidgets.QPushButton("Select path")
+        self.path_button = QtWidgets.QPushButton(tr("Select path"))
         self.path_button.setCheckable(True)
         self.path_button.clicked.connect(self._path_clicked)
-        self.path_label = QtWidgets.QLabel("Path")
+        self.path_label = QtWidgets.QLabel(tr("Path"))
         form.addRow(self.path_label, self.path_button)
 
         self.text_box = QtWidgets.QPlainTextEdit()
         self.text_box.setObjectName("Fission180TextBox")
         self.text_box.setFixedHeight(64)
         self.text_box.setToolTip(
-            "The text. Fusion's form works too: 'Rev ' + version (text in single quotes, "
-            "parameters by name, joined with +)."
+            tr("The text. Fusion's form works too: 'Rev ' + version (text in single quotes, "
+            "parameters by name, joined with +).")
         )
         self.text_box.textChanged.connect(self._changed)
-        form.addRow("Text", self.text_box)
+        form.addRow(tr("Text"), self.text_box)
 
         self.height = QtWidgets.QLineEdit()
         self.height.setObjectName("Fission180TextHeight")
         self.height.setProperty("fission180_pad", "123")  # (VR's pad opens on its numbers)
-        self.height.setToolTip("Height of the letters' em box (a capital is about 0.7 of it)")
+        self.height.setToolTip(tr("Height of the letters' em box (a capital is about 0.7 of it)"))
         self.height.editingFinished.connect(self._changed)
         self.height.textEdited.connect(lambda _t: self._timer.start())
-        form.addRow("Height", self.height)
+        form.addRow(tr("Height"), self.height)
 
         self.angle = QtWidgets.QLineEdit()
         self.angle.setObjectName("Fission180TextAngle")
         self.angle.setProperty("fission180_pad", "123")
-        self.angle.setToolTip("Turn the frame (or drag the round handle next to it)")
+        self.angle.setToolTip(tr("Turn the frame (or drag the round handle next to it)"))
         self.angle.editingFinished.connect(self._changed)
         self.angle.textEdited.connect(lambda _t: self._timer.start())
-        self.angle_label = QtWidgets.QLabel("Angle")
+        self.angle_label = QtWidgets.QLabel(tr("Angle"))
         form.addRow(self.angle_label, self.angle)
 
         self.font_box = QtWidgets.QComboBox()
@@ -1097,31 +1100,31 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
             completer.setCaseSensitivity(QtCore.Qt.CaseInsensitive)
         self.font_box.activated.connect(lambda _i: self._changed())
         self.font_box.lineEdit().editingFinished.connect(self._changed)
-        form.addRow("Font", self.font_box)
+        form.addRow(tr("Font"), self.font_box)
 
         row = QtWidgets.QHBoxLayout()
-        self.bold = self._toggle("B", "Bold", row)
-        self.italic = self._toggle("I", "Italic", row)
-        self.underline = self._toggle("U", "Underline", row)
+        self.bold = self._toggle("B", tr("Bold"), row)
+        self.italic = self._toggle("I", tr("Italic"), row)
+        self.underline = self._toggle("U", tr("Underline"), row)
         row.addStretch(1)
-        form.addRow("Typeface", row)
+        form.addRow(tr("Typeface"), row)
 
         row = QtWidgets.QHBoxLayout()
         self.h_buttons = {
-            "left": self._toggle("Left", "Align left", row, group="h"),
-            "center": self._toggle("Center", "Align in the middle", row, group="h"),
-            "right": self._toggle("Right", "Align right", row, group="h"),
+            "left": self._toggle(tr("Left"), tr("Align left"), row, group="h"),
+            "center": self._toggle(tr("Center"), tr("Align in the middle"), row, group="h"),
+            "right": self._toggle(tr("Right"), tr("Align right"), row, group="h"),
         }
         row.addStretch(1)
-        form.addRow("Horizontal", row)
+        form.addRow(tr("Horizontal"), row)
         row = QtWidgets.QHBoxLayout()
         self.v_buttons = {
-            "top": self._toggle("Top", "Align to the frame's top", row, group="v"),
-            "middle": self._toggle("Middle", "Middle of the frame", row, group="v"),
-            "bottom": self._toggle("Bottom", "Align to the frame's bottom", row, group="v"),
+            "top": self._toggle(tr("Top"), tr("Align to the frame's top"), row, group="v"),
+            "middle": self._toggle(tr("Middle"), tr("Middle of the frame"), row, group="v"),
+            "bottom": self._toggle(tr("Bottom"), tr("Align to the frame's bottom"), row, group="v"),
         }
         row.addStretch(1)
-        self.v_label = QtWidgets.QLabel("Vertical")
+        self.v_label = QtWidgets.QLabel(tr("Vertical"))
         form.addRow(self.v_label, row)
 
         # (a parameter or a formula too; the box shows its value, the line under it the formula)
@@ -1130,27 +1133,27 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
         self.spacing.setRange(core.MIN_SPACING, core.MAX_SPACING)
         self.spacing.setDecimals(1)
         self.spacing.setSuffix(" %")
-        self.spacing.setToolTip("Percent of the font's own spacing (0 keeps it)")
+        self.spacing.setToolTip(tr("Percent of the font's own spacing (0 keeps it)"))
         self.spacing.valueChanged.connect(self._changed)
-        form.addRow("Character Spacing", self.spacing)
+        form.addRow(tr("Character Spacing"), self.spacing)
         self.spacing_formula = QtWidgets.QLabel("")
         self.spacing_formula.setStyleSheet("color: #b8c7d9;")
         form.addRow("", self.spacing_formula)
 
         row = QtWidgets.QHBoxLayout()
-        self.flip_h = self._toggle("Horizontal", "Mirror the text left to right", row)
-        self.flip_v = self._toggle("Vertical", "Mirror the text top to bottom", row)
+        self.flip_h = self._toggle(tr("Horizontal"), tr("Mirror the text left to right"), row)
+        self.flip_v = self._toggle(tr("Vertical"), tr("Mirror the text top to bottom"), row)
         row.addStretch(1)
-        form.addRow("Flip", row)
+        form.addRow(tr("Flip"), row)
 
         row = QtWidgets.QHBoxLayout()
-        self.above = self._toggle("Above", "Letters above the path", row, group="p")
-        self.below = self._toggle("Below", "Letters below the path", row, group="p")
+        self.above = self._toggle(tr("Above"), tr("Letters above the path"), row, group="p")
+        self.below = self._toggle(tr("Below"), tr("Letters below the path"), row, group="p")
         row.addStretch(1)
-        self.place_label = QtWidgets.QLabel("Placement")
+        self.place_label = QtWidgets.QLabel(tr("Placement"))
         form.addRow(self.place_label, row)
-        self.fit = QtWidgets.QCheckBox("Fit to Path")
-        self.fit.setToolTip("Spread the letters over the whole path")
+        self.fit = QtWidgets.QCheckBox(tr("Fit to Path"))
+        self.fit.setToolTip(tr("Spread the letters over the whole path"))
         self.fit.toggled.connect(self._changed)
         form.addRow(self.fit)
 
@@ -1251,24 +1254,24 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
             widget.setVisible(on_path)
         for widget in (self.angle, self.angle_label, self.v_label) + tuple(self.v_buttons.values()):
             widget.setVisible(not on_path)
-        self.path_button.setText("1 curve" if self.spec["path_id"] and on_path else "Select path")
+        self.path_button.setText(tr("1 curve") if self.spec["path_id"] and on_path else tr("Select path"))
         self._update_hint()
 
     def _update_hint(self):
         if self.spec["type"] == "path":
             if not self.spec["path_id"]:
                 self.path_button.setChecked(True)
-                say = "Click the curve of the sketch the text follows."
+                say = tr("Click the curve of the sketch the text follows.")
             else:
                 say = ""
         elif not self.frame_placed:
             say = (
-                "Click the first corner of the text frame."
+                tr("Click the first corner of the text frame.")
                 if self.corner1 is None
-                else "Click the opposite corner of the frame."
+                else tr("Click the opposite corner of the frame.")
             )
         else:
-            say = "" if self.spec["text"].strip() else "Type the text."
+            say = "" if self.spec["text"].strip() else tr("Type the text.")
         self.hint.setText(say)
 
     # -- reading the fields -------------------------------------------------------------------
@@ -1303,7 +1306,7 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
             spec["height"] = value
             self.formula = formula
         except Exception as exc:
-            errors.append("Height: %s" % exc)
+            errors.append(tr("Height: {error}", error=str(exc)))
         if spec["type"] == "text":
             try:
                 angle, _formula = _read_value(self.doc, self.angle.text().strip(), "deg")
@@ -1318,7 +1321,7 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
                     )
                 spec["angle"] = core.normal_angle(angle)
             except Exception as exc:
-                errors.append("Angle: %s" % exc)
+                errors.append(tr("Angle: {error}", error=str(exc)))
         return errors
 
     @_safe
@@ -1334,7 +1337,7 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
 
     def _show_spacing_formula(self):
         text = self.spacing.formula
-        self.spacing_formula.setText("Character Spacing = %s" % text if text else "")
+        self.spacing_formula.setText(tr("Character Spacing = {formula}", formula=text) if text else "")
         self.spacing_formula.setVisible(bool(text))
 
     @_safe
@@ -1346,7 +1349,7 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
     @_safe
     def _path_clicked(self):
         self.path_button.setChecked(True)
-        self.hint.setText("Click the curve of the sketch the text follows.")
+        self.hint.setText(tr("Click the curve of the sketch the text follows."))
 
     # -- preview -------------------------------------------------------------------------------
     @_safe
@@ -1368,12 +1371,12 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
             except Exception as exc:
                 self.error = str(exc)
         if errors:
-            self.error = "; ".join(errors)
+            self.error = tjoin("; ", errors)
         self.message.setText(self.error if self.spec["text"].strip() or errors else "")
         self.message.setVisible(bool(self.message.text()))
         self._update_hint()
         if notes:
-            self.hint.setText(" ".join(notes))
+            self.hint.setText(tjoin(" ", notes))
         self._draw()
 
     def _ready(self):
@@ -1574,14 +1577,14 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
         """A press while the Path box waits: the sketch curve under the mouse."""
         index = _curve_under_mouse(self.sketch)
         if index is None:
-            commands.tell("Click a curve of the sketch (a line, an arc, a circle or a spline).")
+            commands.tell(tr("Click a curve of the sketch (a line, an arc, a circle or a spline)."))
             return True
         geo = self.sketch.Geometry[index]
         if geo.TypeId == "Part::GeomPoint":
-            commands.tell("A text follows a curve, not a point.")
+            commands.tell(tr("A text follows a curve, not a point."))
             return True
         if any(gid == self.sketch.getGeometryId(index) for gid in self._own_frame_ids()):
-            commands.tell("That is the text's own frame: pick another curve.")
+            commands.tell(tr("That is the text's own frame: pick another curve."))
             return True
         self.spec["path_id"] = self.sketch.getGeometryId(index)
         self.path_button.setChecked(False)
@@ -1601,13 +1604,13 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
         self._timer.stop()
         self._preview()
         if self.spec["type"] == "text" and not self.frame_placed:
-            self._say("Place the frame first: click two corners in the sketch.")
+            self._say(tr("Place the frame first: click two corners in the sketch."))
             return
         if self.spec["type"] == "path" and not self.spec["path_id"]:
-            self._say("Select the path: click a curve of the sketch.")
+            self._say(tr("Select the path: click a curve of the sketch."))
             return
         if self.error or self.plan is None:
-            self._say(self.error or "Type some text first: an empty text makes no profile.")
+            self._say(self.error or tr("Type some text first: an empty text makes no profile."))
             return
         try:
             obj = self._apply()
@@ -1631,7 +1634,7 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
     def _apply(self):
         doc = self.doc
         spec = dict(self.spec)
-        doc.openTransaction("Edit Text" if self.target is not None else "Text")
+        doc.openTransaction(tr("Edit Text") if self.target is not None else "Text")
         try:
             if self.target is None:
                 obj = text.make(self.sketch, spec)
@@ -1660,7 +1663,7 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
                         if not _same_frame(now, wanted):
                             if not text.set_frame(self.sketch, spec["frame_ids"], *wanted):
                                 commands.tell(
-                                    "The frame's dimensions hold it: it stayed where they put it."
+                                    tr("The frame's dimensions hold it: it stayed where they put it.")
                                 )
                 elif obj.TextType == "Text" and obj.FrameIds:
                     text.remove_frame(self.sketch, list(obj.FrameIds))
@@ -1808,7 +1811,7 @@ def _read_value(doc, typed, unit):
     way every value box is (parameters.read): a length without a unit is in the design's."""
     typed = (typed or "").strip()
     if not typed:
-        raise core.TextError("type a value")
+        raise core.TextError(tr("type a value"))
     from . import parameters
 
     try:
@@ -1836,7 +1839,7 @@ def open_dialog(session=None, target=None):
     """Open the Text dialog in the open sketch (a new text, or `target`)."""
     session = session or _session()
     if session is None or session.closed:
-        commands.tell("Text works inside a sketch: click Create Sketch (or edit a sketch) first.")
+        commands.tell(tr("Text works inside a sketch: click Create Sketch (or edit a sketch) first."))
         return None
     layer = ensure_layer(session)
     if layer is None:
@@ -1978,7 +1981,7 @@ def _tell_missing_fonts(doc_name):
         notes = [msg for name, msg in missing if name == doc_name]
         missing[:] = [(name, msg) for name, msg in missing if name != doc_name]
         if notes:
-            commands.tell("\n".join(notes))
+            commands.tell(tjoin("\n", notes))
     except Exception as exc:
         log("text: font notes: %s" % exc)
 
@@ -2089,7 +2092,7 @@ def remove_orphans(doc_name, tries=0):
         lost = [o for o in texts if text.is_text(o) and o.Sketch is None]
         if not lost:
             return
-        doc.openTransaction("Delete texts of a deleted sketch")
+        doc.openTransaction(tr("Delete texts of a deleted sketch"))
         try:
             for obj in lost:
                 text.remove(obj)
@@ -2197,9 +2200,9 @@ def _open_when_ready(obj, tries):
 class TextCommand:
     def GetResources(self):
         return {
-            "MenuText": "Text",
-            "ToolTip": "Text in the sketch: click two corners of its frame (or pick a curve for "
-            "Text On Path), type, pick the font and height; extrude or emboss it",
+            "MenuText": tr("Text"),
+            "ToolTip": tr("Text in the sketch: click two corners of its frame (or pick a curve for "
+            "Text On Path), type, pick the font and height; extrude or emboss it"),
             "Pixmap": ui_icon_path("sk_text"),
         }
 
@@ -2234,9 +2237,9 @@ class FaceTextCommand:
 
     def GetResources(self):
         return {
-            "MenuText": "Text",
-            "ToolTip": "Text on a face: click a flat face or a plane, then type; Finish Sketch "
-            "and Extrude (E) or Emboss it into the part",
+            "MenuText": tr("Text"),
+            "ToolTip": tr("Text on a face: click a flat face or a plane, then type; Finish Sketch "
+            "and Extrude (E) or Emboss it into the part"),
             "Pixmap": ui_icon_path("sk_text"),
         }
 
@@ -2253,7 +2256,7 @@ class FaceTextCommand:
             from . import sketch_ui
 
             sketch_ui.start(
-                then=lambda sketch: _dialog_when_ready(sketch, 0), title="Text: pick a face"
+                then=lambda sketch: _dialog_when_ready(sketch, 0), title=tr("Text: pick a face")
             )
         except Exception as exc:
             warn("Text failed to start: %s" % exc)
@@ -2262,8 +2265,8 @@ class FaceTextCommand:
 class EditTextCommand:
     def GetResources(self):
         return {
-            "MenuText": "Edit Text",
-            "ToolTip": "Change the picked text (or double-click it)",
+            "MenuText": tr("Edit Text"),
+            "ToolTip": tr("Change the picked text (or double-click it)"),
             "Pixmap": ui_icon_path("sk_text"),
         }
 
@@ -2276,7 +2279,7 @@ class EditTextCommand:
             if not picked:
                 picked = _selected_texts()
             if not picked:
-                commands.tell("Edit Text: click a text first (or double-click it).")
+                commands.tell(tr("Edit Text: click a text first (or double-click it)."))
                 return
             edit_text(picked[0])
         except Exception as exc:
@@ -2286,9 +2289,9 @@ class EditTextCommand:
 class ExplodeTextCommand:
     def GetResources(self):
         return {
-            "MenuText": "Explode Text",
-            "ToolTip": "Turn the picked text into ordinary sketch curves (it is no longer "
-            "editable as text)",
+            "MenuText": tr("Explode Text"),
+            "ToolTip": tr("Turn the picked text into ordinary sketch curves (it is no longer "
+            "editable as text)"),
             "Pixmap": ui_icon_path("sk_text"),
         }
 
@@ -2321,8 +2324,8 @@ def marking_entries():
     from . import ribbon_config as cfg
 
     return [
-        cfg.item("Edit Text", "Fission180_EditText", "sk_text"),
-        cfg.item("Explode Text", "Fission180_ExplodeText", "sk_text"),
+        cfg.item(tr("Edit Text"), "Fission180_EditText", "sk_text"),
+        cfg.item(tr("Explode Text"), "Fission180_ExplodeText", "sk_text"),
     ]
 
 

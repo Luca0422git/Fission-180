@@ -187,12 +187,12 @@ class Mesh:
             return None
         faces, lines = self._raw(*self._table(values))
         if len(lines) and self._outline.turned(lines):
-            return "an outline turns back on itself"
+            return "an outline turns back on itself"  # no-tr
         groups = self.inside(values)
         if self.box is not None and groups and len(faces):
             mask = _np.isin(self._arrays[0][3], list(groups))
             if mask.any() and live_stop.outside_box(faces[mask], self.box, self.margin):
-                return "it leaves the part"
+                return "it leaves the part"  # no-tr
         return None
 
     def points_at(self, values, _unused=None):
@@ -424,7 +424,7 @@ class Faces:
 
         for edge, pts, box, ends in bounds.near(x) if isinstance(bounds, _Bounds) else bounds:
             if box is None:
-                raise FloatingPointError("Invalid bounding box")  # (BoundBox.isInside's)
+                raise FloatingPointError("Invalid bounding box")  # no-tr (BoundBox.isInside's)
             # inside the box, its sides included (BoundBox.isInside)
             if not (box[0] <= x <= box[3] and box[1] <= y <= box[4] and box[2] <= z <= box[5]):
                 continue
@@ -451,14 +451,14 @@ def _offset_not_shown(shape, moved):
         from . import presspull_blends, presspull_core
 
         if all(presspull_blends.is_blend(f) for f in moved):
-            return "rounds: their radius changes"
+            return "rounds: their radius changes"  # no-tr
         analytic = ("Plane", "Cylinder", "Cone", "Sphere", "Toroid")
         if any(type(f.Surface).__name__ not in analytic for f in moved):
-            return "a freeform face"
+            return "a freeform face"  # no-tr
         smooth = presspull_core._tangent_neighbours(shape, moved)
         # (rounds along the faces are taken off and made again, which the picture follows)
         if any(not presspull_blends.is_blend(n) for _f, n in smooth):
-            return "a face beside it runs smoothly into it"
+            return "a face beside it runs smoothly into it"  # no-tr
     except Exception:
         return None
     return None
@@ -483,7 +483,7 @@ class OffsetPicture(Mesh):
         self.slab = slab
         self.moved = [shape.getElement(n) for n in names]
         if not self.moved:
-            raise ValueError("no faces")
+            raise ValueError("no faces")  # no-tr
         self._why_not = _offset_not_shown(shape, self.moved)
         # (a face that isSame one of them has the same hashCode: the set answers most asks)
         self._moved_hashes = {f.hashCode() for f in self.moved}
@@ -612,7 +612,7 @@ class ShellPicture(Mesh):
         if direction in ("outside", "both"):
             self.walls.append(self.OUTER)
         if not self.walls:
-            raise ValueError("no wall")
+            raise ValueError("no wall")  # no-tr
         self._build()
         self._built()
         self.compile()
@@ -699,7 +699,7 @@ class ExtrudePicture(Mesh):
         size = Part.makeCompound(faces).BoundBox.DiagonalLength if faces else 1.0
         super().__init__(size, None)
         if not faces:
-            raise ValueError("no profile")
+            raise ValueError("no profile")  # no-tr
         self.normal = core.unit(_tuple(normal))
         self.holes = holes
         self.taper_exact = True  # (_face: False for an outline a taper is not drawn exactly on)
@@ -934,7 +934,7 @@ class ExtrudePicture(Mesh):
             index, pairs, faces, ref = rim
             flat = lines[index] @ self._plane
             if live_stop.meeting(flat, ref, pairs, faces, self.tol * 10.0):
-                return "parts of the outline grow into each other"
+                return "parts of the outline grow into each other"  # no-tr
         return None
 
     def _rim(self, group):
@@ -1172,7 +1172,7 @@ class Live:
         try:
             pictures = make()
             if not pictures:
-                raise ValueError("nothing to show")
+                raise ValueError("nothing to show")  # no-tr
             if self.overlay is None:
                 import FreeCADGui as Gui
 
@@ -1370,7 +1370,7 @@ class LivePanel:
     schedule(settle=True)), live_hide() once the exact solid is built, live_drop() in
     cleanup(). Nothing here lets an exception out."""
 
-    LIVE_NAME = "Live picture"
+    LIVE_NAME = "Live picture"  # no-tr
 
     # -- what the dialog gives ------------------------------------------------------------------
     def live_key(self):

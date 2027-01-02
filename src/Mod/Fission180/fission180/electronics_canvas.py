@@ -21,11 +21,12 @@ import sys
 import time
 
 from . import electronics_draw as draw
-from . import touch_core, touchpad_core, warn
+from . import mirror, touch_core, touchpad_core, warn
 from .compat import QtCore, QtGui, QtWidgets, Signal
 from .ecad import units
 from .ecad.model import Fact
 from .ecad.store import unswept
+from .i18n import tr
 
 Scene, Layer, Item, Grid, View, Palette = draw.Scene, draw.Layer, draw.Item, draw.Grid, draw.View, draw.Palette
 
@@ -192,7 +193,7 @@ TURNS = {"rotate", "mirror", "turn_chosen", "flip_chosen"}
 class SelectTool(Tool):
     """No tool: choose, and drag what is chosen (canvas.drag_tool gives the tool that moves it)."""
 
-    name = "Select"
+    name = tr("Select")
     cursor = QtCore.Qt.ArrowCursor
 
     def __init__(self, canvas):
@@ -395,12 +396,13 @@ class Canvas(QtWidgets.QWidget):
     opened = Signal(object)  # a double click on a key
     moved = Signal(float, float)  # the pointer (nm), snapped when a tool runs
     left = Signal()  # the pointer left the picture
-    hint_changed = Signal(str)
+    hint_changed = Signal(object)  # (a str; as an object: it keeps its translation)
     tool_changed = Signal(object)
     told = Signal(object)  # a refusal or a remark, in words; a Fact (ecad/model.py) when nothing needs looking at
 
     def __init__(self, scene=None, parent=None, grid=None, look=None):
         super().__init__(parent)
+        mirror.keep(self)  # (a drawing)
         self.setObjectName("Fission180ElecCanvas")
         self.scene = scene or Scene()
         self.grid = grid or Grid()
@@ -868,8 +870,8 @@ class Canvas(QtWidgets.QWidget):
             self.choose([found[0]])
         entries = list(self.menu(x, y, found) if self.menu else ())
         if self.tool is not self.idle:
-            entries = [("Finish %s" % self.tool.name if self.tool.name else "Finish", self.stop)] + ([None] + entries if entries else [])
-        entries += [None, ("Zoom to Fit\tF6", self.fit)]
+            entries = [(tr("Finish {tool}", tool=self.tool.name) if self.tool.name else tr("Finish"), self.stop)] + ([None] + entries if entries else [])
+        entries += [None, (tr("Zoom to Fit\tF6"), self.fit)]
         while entries and entries[0] is None:
             entries.pop(0)
         return entries
@@ -932,7 +934,7 @@ class Canvas(QtWidgets.QWidget):
             self.right_click(x, y, mods_of(event))
         event.accept()
 
-    @_guard("a double click")
+    @_guard("a double click")  # no-tr
     def mouseDoubleClickEvent(self, event):
         x, y = self._place(event)
         if event.button() == QtCore.Qt.LeftButton:
@@ -945,14 +947,14 @@ class Canvas(QtWidgets.QWidget):
             self.fit()
         event.accept()
 
-    @_guard("the pointer leaving")
+    @_guard("the pointer leaving")  # no-tr
     def leaveEvent(self, event):
         self.at = None
         self.hover([])
         self.left.emit()
         self.update()
 
-    @_guard("the wheel")
+    @_guard("the wheel")  # no-tr
     def wheelEvent(self, event):
         pixel, angle, p = event.pixelDelta(), event.angleDelta(), event.position()
         try:
@@ -1131,7 +1133,7 @@ def read_length(text, unit="mm"):
             unit, text = name, text[: -len(ending)].strip()
             break
     if not text:
-        raise ValueError("Type a length, for example 1.27 mm or 50 mil.")
+        raise ValueError(tr("Type a length, for example 1.27 mm or 50 mil."))
     return units.typed(typed_number.worked_out(text) * UNITS[unit][0] / units.MM)
 
 
@@ -1182,7 +1184,7 @@ class EditorPage(QtWidgets.QWidget):
         self.line.setSpacing(10)
         self.place = QtWidgets.QLabel("", foot)
         self.place.setObjectName("Fission180ElecPlace")
-        self.place.setMinimumWidth(self.place.fontMetrics().horizontalAdvance("X -000.0000 in   Y -000.0000 in") + 8)
+        self.place.setMinimumWidth(self.place.fontMetrics().horizontalAdvance("X -000.0000 in   Y -000.0000 in") + 8)  # no-tr
         self.grid_button = QtWidgets.QToolButton(foot)
         self.grid_button.setObjectName("Fission180ElecGrid")
         self.grid_button.setPopupMode(QtWidgets.QToolButton.InstantPopup)
@@ -1249,7 +1251,9 @@ class EditorPage(QtWidgets.QWidget):
     def _grid_said(self):
         grid = self.canvas.grid
         name = next((name for name, step, _f in self.grids if step == grid.step), length_text(grid.step, self.unit))
-        self.grid_button.setText("Grid: %s" % name)
+        said = tr("Grid: {size}", size=name)
+        self.grid_button.setText(said)
+        self.grid_button.setToolTip(said)  # (a narrow window cuts it off)
 
     def set_grid(self, step=None, fine=None, style=None, snap=None):
         grid = self.canvas.grid
@@ -1265,13 +1269,13 @@ class EditorPage(QtWidgets.QWidget):
         grid = self.canvas.grid
         self.grid_menu.clear()
         entries = [(name, lambda s=step, f=fine: self.set_grid(s, f), True, step == grid.step) for name, step, fine in self.grids]
-        entries += [("Other...", self._other_grid), None]
+        entries += [(tr("Other..."), self._other_grid), None]
         entries += [
-            ("Dots", lambda: self.set_grid(style="dots"), True, grid.style == "dots"),
-            ("Lines", lambda: self.set_grid(style="lines"), True, grid.style == "lines"),
-            ("Hidden", lambda: self.set_grid(style=""), True, not grid.style),
+            (tr("Dots", about="how the grid is drawn"), lambda: self.set_grid(style="dots"), True, grid.style == "dots"),
+            (tr("Lines", about="how the grid is drawn"), lambda: self.set_grid(style="lines"), True, grid.style == "lines"),
+            (tr("Hidden", about="how the grid is drawn"), lambda: self.set_grid(style=""), True, not grid.style),
             None,
-            ("Snap to Grid", lambda: self.set_grid(snap=not grid.snap), True, grid.snap),
+            (tr("Snap to Grid"), lambda: self.set_grid(snap=not grid.snap), True, grid.snap),
         ]
         fill_menu(self.grid_menu, entries)
 
@@ -1284,11 +1288,11 @@ class EditorPage(QtWidgets.QWidget):
             except ValueError as exc:
                 return str(exc)
             if not 1_000 <= step <= 100 * units.MM:
-                return "A grid is between 0.001 mm and 100 mm."
+                return tr("A grid is between 0.001 mm and 100 mm.")
             self.set_grid(step)
 
         x, y = canvas.view.to_nm(canvas.width() / 2 - 60, canvas.height() / 2)
-        canvas.ask(x, y, length_text(canvas.grid.step, self.unit), take, hint="Grid size")
+        canvas.ask(x, y, length_text(canvas.grid.step, self.unit), take, hint=tr("Grid size"))
 
     # -- the panels
     def add_panel(self, title, widget, front=False):

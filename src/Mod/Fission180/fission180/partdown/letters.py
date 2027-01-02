@@ -9,19 +9,16 @@ import math
 
 from .text import Trouble, unknown
 from .values import number
+from ..i18n import tr
 
 FILES = {"sans": "DejaVuSans.ttf", "bold": "DejaVuSans-Bold.ttf", "serif": "DejaVuSerif.ttf", "mono": "DejaVuSansMono.ttf"}
 ALIGN = ("left", "center", "right")
 LEAN = math.tan(math.radians(10.0))
 LONGEST = 200  # letters
 DOT = 0.6  # a line letter's piece no larger than this (of 6 units of height) is a dot
-FONT_TOLD = (
-    "Which font files %s means is not written down. The letters are made with %s, which comes with FreeCAD, so their"
-    " shape and width can differ a little; their height is as written."
-)
 LINE_TOLD = (
-    "What the letters of a text() without font: look like is not written down. They are made with the line letters of"
-    " Fission 180's drawings, so their shape and width can differ; their height and stroke are as written."
+    tr("What the letters of a text() without font: look like is not written down. They are made with the line letters of"
+    " Fission 180's drawings, so their shape and width can differ; their height and stroke are as written.")
 )
 
 _made = {}  # (what of a text shapes its letters) -> (its outlines with capitals 1 high, how wide it is)
@@ -31,23 +28,24 @@ def check(shape):
     """Raises Trouble when the text cannot be made; else what is worth telling."""
     string, font = shape["text"], shape.get("font")
     if not string.strip():
-        raise Trouble("This text() has no letters.")
+        raise Trouble(tr("This text() has no letters."))
     if "\n" in string or len(string) > LONGEST:
-        raise Trouble("A text() is one line of %d letters at most." % LONGEST)
+        raise Trouble(tr("A text() is one line of {most} letters at most.", most=LONGEST))
     if shape.get("height") is None or number(shape["height"]) <= 0:
-        raise Trouble("text() needs height:, larger than 0: how high its capitals are.")
+        raise Trouble(tr("text() needs height:, larger than 0: how high its capitals are."))
     if shape.get("align") not in (None, *ALIGN):
-        raise unknown("align: of text():", shape["align"], ALIGN)
+        raise unknown(tr('Unknown align: of text(): "{word}".'), shape["align"], ALIGN)
     if font is not None:
         if font not in FILES:
-            raise unknown("font: of text():", font, tuple(FILES))
+            raise unknown(tr('Unknown font: of text(): "{word}".'), font, tuple(FILES))
         if shape.get("stroke") is not None:
-            raise Trouble("stroke: is for a text() without font:.")
-        return FONT_TOLD % ("font: " + font, FILES[font])
+            raise Trouble(tr("stroke: is for a text() without font:."))
+        return tr("Which font files font: {name} means is not written down. The letters are made with {file}, which comes with "
+                  "FreeCAD, so their shape and width can differ a little; their height is as written.", name=font, file=FILES[font])  # fmt: skip
     if shape.get("italic"):
-        raise Trouble("italic: is for a text() with a font:.")
+        raise Trouble(tr("italic: is for a text() with a font:."))
     if shape.get("stroke") is None or number(shape["stroke"]) <= 0:
-        raise Trouble("text() needs font:, or stroke:, larger than 0: how wide the line of its letters is.")
+        raise Trouble(tr("text() needs font:, or stroke:, larger than 0: how wide the line of its letters is."))
     _all_there(string, _line_letters())
     return LINE_TOLD
 
@@ -61,9 +59,9 @@ def _line_letters():
 def _all_there(string, known):
     missing = [c for c in dict.fromkeys(string) if c != " " and c not in known]
     if any(c.upper() in known for c in missing):
-        raise Trouble("Fission 180 has no small letters that are drawn with a line: give this text() a font:, or write it in capitals.")
+        raise Trouble(tr("Fission 180 has no small letters that are drawn with a line: give this text() a font:, or write it in capitals."))
     if missing:
-        raise Trouble("Fission 180 has no line letters for %s: give this text() a font:." % " ".join(missing))
+        raise Trouble(tr("Fission 180 has no line letters for {letters}: give this text() a font:.", letters=" ".join(missing)))
 
 
 def outlines(shape):
@@ -108,11 +106,11 @@ def _from_font(string, font, italic):
     try:
         from .. import fonts, text, text_core
     except ImportError as exc:
-        raise Trouble("The letters of a text() can only be made in FreeCAD.") from exc
+        raise Trouble(tr("The letters of a text() can only be made in FreeCAD.")) from exc
     info = fonts.read_info(_file(FILES[font]))
     missing = [c for c in dict.fromkeys(string) if not c.isspace() and not info.has_char(c)]
     if missing:
-        raise Trouble("%s has no letter %s." % (FILES[font], " ".join(missing)))
+        raise Trouble(tr("{file} has no letter {letters}.", file=FILES[font], letters=" ".join(missing)))
     glyphs = text.font_glyphs(info)
     capital = max(v.Y for face in glyphs.get("H").faces for v in face.Vertexes)
     pens, wide = text_core.line_pens(string, info)
@@ -121,7 +119,7 @@ def _from_font(string, font, italic):
     for char, pen in pens:
         faces = glyphs.get(char).faces
         if not faces and not char.isspace():
-            raise Trouble("The letter %s of %s cannot be read." % (char, FILES[font]))
+            raise Trouble(tr("The letter {letter} of {file} cannot be read.", letter=char, file=FILES[font]))
         for face in faces:
             rows = [_pieces(wire) for wire in face.Wires]
             placed.append([[_put(p, 1.0 / capital, pen * unit, 0.0, LEAN if italic else 0.0) for p in row] for row in rows])
@@ -137,14 +135,14 @@ def _file(name):
         found = os.path.join(os.path.dirname(path), name)
         if os.path.isfile(found):
             return found
-    raise Trouble("The font file %s, which should come with FreeCAD, is not there." % name)
+    raise Trouble(tr("The font file {name}, which should come with FreeCAD, is not there.", name=name))
 
 
 def _from_lines(string, pen):
     try:
         import Part  # noqa: F401
     except ImportError as exc:
-        raise Trouble("The letters of a text() can only be made in FreeCAD.") from exc
+        raise Trouble(tr("The letters of a text() can only be made in FreeCAD.")) from exc
     from .. import merge_faces
     from ..ai import drawing_picture
 
@@ -199,7 +197,7 @@ def _pieces(wire):
         rows.append(_back(row) if math.dist(end, row[-1].b) < math.dist(end, row[0].a) else row)
     pieces = [piece for row in rows for piece in row]
     if any(math.dist(p.b, q.a) > 1e-6 for p, q in zip(pieces, pieces[1:] + pieces[:1])):
-        raise Trouble("The outline of a letter is not closed.")
+        raise Trouble(tr("The outline of a letter is not closed."))
     return pieces
 
 
@@ -231,7 +229,7 @@ def _read(curve):
             poles = [poles[0]] + [tuple((k * poles[k - 1][c] + (n - k) * poles[k][c]) / n for c in (0, 1))
                                   for k in range(1, n)] + [poles[-1]]  # fmt: skip
         if len(poles) > 4 or part.isRational():
-            raise Trouble("A letter has a curve that cannot be drawn.")
+            raise Trouble(tr("A letter has a curve that cannot be drawn."))
         out.append(Cubic(*poles))
     return out
 
@@ -248,7 +246,7 @@ def _apart(placed):
         wires = [Part.Wire([curve.toShape() for curve in curves_of(row)]) for row in rows]
         made = text.make_faces(wires)
         if len(made) != 1:
-            raise Trouble("The outline of a letter cannot be filled.")
+            raise Trouble(tr("The outline of a letter cannot be filled."))
         faces += made
     whole = text._merge_overlaps(faces)
     if len(whole) != len(faces):

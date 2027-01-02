@@ -17,8 +17,9 @@ import FreeCAD as App
 
 from . import busy, contact, doc_epoch, joints, joints_reach, log, mechanism, model_names
 from . import motion_core, moved_parts, preview, tangent, warn
+from .i18n import tr
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 KEY = "ComponentDrag"
 SLICE = 0.1  # s of finding out what is in the way until the window lives for a moment (DragSession._later)
 WINDOW_MS = 400  # let go while that still goes on: the window with Cancel comes after so long
@@ -201,7 +202,7 @@ class DragSession:
     """One press-move-release on a component: everything starts from where the parts stood
     at the press, so nothing drifts; release keeps it (one undo step), Esc puts it back."""
 
-    @busy.says("Getting the parts ready to move")
+    @busy.says(tr("Getting the parts ready to move"))
     def __init__(self, doc, view, gl, part, grab):
         self.doc = doc
         self.view = view
@@ -251,7 +252,7 @@ class DragSession:
     def _begin(self):
         """The drag moves something: its undo step, where everything stands, what moves along."""
         doc, part, view = self.doc, self.part, self.view
-        doc.openTransaction("Drag %s" % part.Label)
+        doc.openTransaction(tr("Drag {part}", part=part.Label))
         movers = self.plan.get("movers") or [part]
         joints.remember_places(doc, movers)
         self.start_places = joints.placements(doc)
@@ -334,7 +335,7 @@ class DragSession:
             self._tell(contact.ignored_text(watch))
 
     # -- moves ----------------------------------------------------------------------------------
-    @busy.says("Moving the parts")
+    @busy.says(tr("Moving the parts"))
     def follow(self, pos, at_once=False):
         """The pointer is at widget pixel `pos`: put the parts where the drag says. In a big design
         that may take a while: it goes on later (_later), or `at_once`. They end at the same place."""
@@ -402,7 +403,7 @@ class DragSession:
 
         self.waits = pos
         if self.line is None:
-            self.line = busy.begin("Moving the parts")
+            self.line = busy.begin(tr("Moving the parts"))
         busy.step(*wait.said)
         if App.GuiUp:  # (without a window nothing would ever run it)
             QtCore.QTimer.singleShot(0, self._go_on)
@@ -470,7 +471,7 @@ class DragSession:
             from . import progress_window
 
             self._line_off()
-            self.window = progress_window.ProgressWindow("Moving the parts", after_ms=WINDOW_MS)
+            self.window = progress_window.ProgressWindow(tr("Moving the parts"), after_ms=WINDOW_MS)
         return True
 
     def _free(self, o, d):
@@ -616,7 +617,7 @@ class DragSession:
         put(fraction)
 
     # -- the end ------------------------------------------------------------------------------
-    @busy.says("Moving the parts")
+    @busy.says(tr("Moving the parts"))
     def finish(self):
         """The button came up: keep where the parts are (one undo step)."""
         if self.done or self._end_later():

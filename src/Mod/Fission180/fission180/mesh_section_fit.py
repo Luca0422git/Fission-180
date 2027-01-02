@@ -13,13 +13,14 @@ import FreeCAD as App
 
 from . import log
 from . import mesh_section_fit_core as core
+from .i18n import tjoin, tr, trn
 
 FitError = core.FitError
 
-OUTLINE = "Lines and Arcs"
-LINE, ARC = "Line", "Arc"
-OPEN_SPLINE, CLOSED_SPLINE = "Open Spline", "Closed Spline"
-CIRCLE, ELLIPSE = "Circle", "Ellipse"
+OUTLINE = tr("Lines and Arcs")
+LINE, ARC = tr("Line"), tr("Arc")
+OPEN_SPLINE, CLOSED_SPLINE = tr("Open Spline"), tr("Closed Spline")
+CIRCLE, ELLIPSE = tr("Circle"), tr("Ellipse")
 TYPES = (OUTLINE, LINE, ARC, OPEN_SPLINE, CLOSED_SPLINE, CIRCLE, ELLIPSE)
 PIECES = {LINE: core.LINE, ARC: core.ARC, OPEN_SPLINE: core.SPLINE}  # between two clicks
 SMOOTH = math.radians(1.5)  # joints smoother than this get a Tangent constraint
@@ -44,7 +45,7 @@ def whole(section, kind, tolerance):
         curves, joints = core.outline(section, tolerance)
         return curves, core.chained(joints)
     if not section["closed"]:
-        raise FitError("%s needs a section line that is closed." % kind)
+        raise FitError(tr("{kind} needs a section line that is closed.", kind=kind))
     if kind == CIRCLE:
         return [core.fit_circle(section["points"])], []
     if kind == ELLIPSE:
@@ -176,17 +177,13 @@ def _moved(sketch, first, geometry, most):
 def words(curves):
     """"4 lines, 4 arcs" for a note."""
     names = {
-        core.LINE: "line",
-        core.ARC: "arc",
-        core.CIRCLE: "circle",
-        core.ELLIPSE: "ellipse",
-        core.SPLINE: "spline",
+        core.LINE: lambda n: trn("{n} line", "{n} lines", n),
+        core.ARC: lambda n: trn("{n} arc", "{n} arcs", n),
+        core.CIRCLE: lambda n: trn("{n} circle", "{n} circles", n),
+        core.ELLIPSE: lambda n: trn("{n} ellipse", "{n} ellipses", n),
+        core.SPLINE: lambda n: trn("{n} spline", "{n} splines", n),
     }
     counts = {}
     for curve in curves:
         counts[curve["kind"]] = counts.get(curve["kind"], 0) + 1
-    return ", ".join(
-        "%d %s%s" % (counts[k], names[k], "" if counts[k] == 1 else "s")
-        for k in names
-        if k in counts
-    )
+    return tjoin(", ", [names[k](counts[k]) for k in names if k in counts])

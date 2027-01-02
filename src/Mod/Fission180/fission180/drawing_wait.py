@@ -9,6 +9,7 @@ import FreeCAD as App
 
 from . import drawing, drawing_light, log
 from .compat import QtCore, QtGui, QtWidgets
+from .i18n import tr, trn
 
 AFTER = 2.0  # seconds: shorter waits say nothing
 NAME = "Fission180DrawingWait"
@@ -22,11 +23,14 @@ def words(doc, seconds):
     for page in drawing.all_pages(doc):
         names = {s.Name for v in drawing.all_views(page) for s in getattr(v, "Source", []) or [] if drawing_light.is_copy(s)}
         threads = max(threads, len(names))
-    text = "Working out the lines of this drawing, %d s so far. You can go on meanwhile." % seconds
+    text = tr("Working out the lines of this drawing, {seconds} s so far. You can go on meanwhile.", seconds="%d" % seconds)
     if threads:
-        text += (
-            "\nWhat takes long: the modeled thread%s of %s. With Modeled off (double-click the Thread step) a thread is "
-            "drawn at once, as thin lines." % ("" if threads == 1 else "s", "a part" if threads == 1 else "%d parts" % threads)
+        text += "\n" + trn(
+            "What takes long: the modeled thread of a part. With Modeled off (double-click the Thread step) a thread is "
+            "drawn at once, as thin lines.",
+            "What takes long: the modeled threads of {n} parts. With Modeled off (double-click the Thread step) a thread is "
+            "drawn at once, as thin lines.",
+            threads,
         )  # fmt: skip
     return text
 

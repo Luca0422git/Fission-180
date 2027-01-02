@@ -64,12 +64,15 @@ FILE(GLOB Fission180_ExchangeFixtures LIST_DIRECTORIES false RELATIVE ${CMAKE_CU
 # docs/ai/ (recursive): the documents for AI models the MCP server offers as resources
 # (fission180/ai/mcp_resources.py).
 FILE(GLOB_RECURSE Fission180_Docs RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS docs/*.md)
+# The languages' texts (fission180/i18n.py); the glossary beside them is for translators only.
+FILE(GLOB Fission180_Languages RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS languages/*/*.po)
 FILE(GLOB_RECURSE Fission180_Examples RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS
     examples/*.FCStd)
 
 SET(Fission180_ALL ${Fission180_Init} ${Fission180_Package} ${Fission180_Icons} ${Fission180_UiIcons}
     ${Fission180_TipPictures} ${Fission180_Docs} ${Fission180_Examples} ${Fission180_Tests} ${Fission180_Fixtures}
-    ${Fission180_Fonts} ${Fission180_LookBaseline} ${Fission180_NeonIcons} ${Fission180_VrAssets})
+    ${Fission180_Fonts} ${Fission180_LookBaseline} ${Fission180_NeonIcons} ${Fission180_VrAssets}
+    ${Fission180_Languages})
 
 ADD_CUSTOM_TARGET(Fission180 ALL SOURCES ${Fission180_ALL})
 
@@ -95,5 +98,7 @@ INSTALL(DIRECTORY Fission180Tests DESTINATION Mod/Fission180
     PATTERN "__pycache__" EXCLUDE)
 INSTALL(FILES ${Fission180_Fixtures} DESTINATION Mod/Fission180/Fission180Tests/fixtures)
 INSTALL(FILES ${Fission180_ExchangeFixtures} DESTINATION Mod/Fission180/Fission180Tests/fixtures/exchange)
+INSTALL(DIRECTORY languages DESTINATION Mod/Fission180
+    FILES_MATCHING PATTERN "*.po" PATTERN "glossary" EXCLUDE)
 INSTALL(DIRECTORY docs examples DESTINATION Mod/Fission180
     FILES_MATCHING PATTERN "*.md" PATTERN "*.FCStd")

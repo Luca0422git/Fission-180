@@ -17,6 +17,7 @@ import FreeCADGui as Gui
 from . import bodies, bodies_gui, hole_common, log, preview, warn
 from .compat import QtCore, QtWidgets
 from .taskui import Panel
+from .i18n import tr
 
 INFO_STYLE = "color: #8cc4ff;"
 NOTE_STYLE = "color: #b8c7d9;"
@@ -100,7 +101,7 @@ class BodyPanel(Panel):
     def build_form(self):
         pass
 
-    def selection_box(self, name, label, empty="Select"):
+    def selection_box(self, name, label, empty=tr("Select")):
         field = hole_common.SelectionField(self, name, empty)
         caption = QtWidgets.QLabel(label)
         self.layout.addRow(caption, field.widget)
@@ -438,8 +439,14 @@ def _sync_later(name, changed=False):
 
 
 PLAIN = (
-    ("tool shape is null", "A tool body has no solid."),
-    ("multiple solids", "The result would be separate pieces."),
+    (
+        "tool shape is null",  # no-tr (FreeCAD's words)
+        tr("A tool body has no solid."),
+    ),
+    (
+        "multiple solids",  # no-tr (FreeCAD's words)
+        tr("The result would be separate pieces."),
+    ),
 )
 
 
@@ -459,7 +466,7 @@ def start(panel_class, *args, **kwargs):
     from . import commands
 
     if App.ActiveDocument is None:
-        commands.tell("Open or start a design first.")
+        commands.tell(tr("Open or start a design first."))
         return None
     if not commands.finish_open_dialog():
         return None

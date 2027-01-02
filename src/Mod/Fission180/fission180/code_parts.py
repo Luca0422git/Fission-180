@@ -12,7 +12,8 @@ import difflib
 import math
 import re
 
-from .code_lang import CodeError
+from .code_lang import CodeError, one_line
+from .i18n import tfmt, tr
 
 HEADS = {  # what a person writes -> hole_tables' fastener
     "flat": "countersunk", "countersunk": "countersunk", "machine": "countersunk_machine", "socket": "socket_head",
@@ -38,7 +39,8 @@ def _size(text, what):
         turns = int(inch.group(2)[:6]) if inch.group(2) else None
         if turns != 0:
             return "ansi", inch.group(1), 25.4 / turns if turns else None
-    raise CodeError('%s: "%s" is no thread size. Write "M4", "M6x0.75", "1/4-20" or "#10".' % (what, said[:30]))
+    raise CodeError(tr('{word}: "{size}" is no thread size. Write "M4", "M6x0.75", "1/4-20" or "#10".',
+                       word=what, size=said[:30]))
 
 
 def _named(standard, size):
@@ -49,12 +51,9 @@ def _known(what, standard, size, there):
     """An error with the sizes nearest to the one that is not in the table."""
     names = [_named(standard, one) for one in there]
     near = difflib.get_close_matches(_named(standard, size), names, 4, 0.5)
-    raise CodeError("%s: there is no %s here. %s: %s." % (
-        what, _named(standard, size), "Near it" if near else "There is", ", ".join(near or names[:14])))
-
-
-def _in_words(exc):
-    return " ".join(str(exc).split())
+    told = tr("{word}: there is no {size} here.", word=what, size=_named(standard, size))
+    raise CodeError(told + " " + (tr("Near it: {sizes}.", sizes=", ".join(near)) if near
+                                  else tr("There is: {sizes}.", sizes=", ".join(names[:14]))))
 
 
 class Parts:
@@ -72,13 +71,15 @@ class Parts:
         fits = [d for d in found if (pitch is None or abs(d.pitch - pitch) < 1e-6)
                 and (suffix is None or d.series == suffix.group())]
         if not fits:
-            raise CodeError("thread: %s comes as %s." % (_named(standard, name), ", ".join(d.label for d in found)))
+            raise CodeError(tr("thread: {size} comes as {sizes}.",
+                               size=_named(standard, name), sizes=", ".join(d.label for d in found)))
         wanted = fits[0]
         if length > LONGEST * wanted.pitch:
-            raise CodeError("thread: more than %d turns. The longest %s here is %s." % (
-                LONGEST, wanted.label, self.told(LONGEST * wanted.pitch)))
+            raise CodeError(tr("thread: more than {turns} turns. The longest {size} here is {length}.",
+                               turns=LONGEST, size=wanted.label, length=self.told(LONGEST * wanted.pitch)))
         if not 0 <= room <= wanted.pitch / 4.0:
-            raise CodeError("thread: room is between 0 and a quarter of the pitch (%s)." % self.told(wanted.pitch / 4.0))
+            raise CodeError(tr("thread: room is between 0 and a quarter of the pitch ({length}).",
+                               length=self.told(wanted.pitch / 4.0)))
         key = (wanted.label, round(length, 7), inside, round(room, 7), left)
         self._heavy(20 * length / wanted.pitch)
         shape = _THREADS.get(key)
@@ -86,7 +87,7 @@ class Parts:
             try:
                 shape = self._thread(thread, thread_core, thread_tables, wanted, length, inside, room, left)
             except (thread.ThreadError, ValueError) as exc:
-                raise CodeError("thread: %s" % _in_words(exc))
+                raise CodeError(tr("thread: {error}", error=one_line(str(exc))))
             if len(_THREADS) > 30:
                 _THREADS.clear()
             _THREADS[key] = shape
@@ -109,13 +110,13 @@ class Parts:
             made = Part.makeCylinder(around, length).cut(made)
             made.rotate(V(), V(0, 0, 1), 180.0)  # (half a pitch on: the screw's ridges stand in the hole's grooves)
         if len(made.Solids) != 1 or not made.isValid():
-            raise ValueError("this one could not be made. Change its length a little.")
+            raise ValueError(tr("this one could not be made. Change its length a little."))
         # (measured against the formula: a boolean that lost a turn would else go by without a word)
         if not room:
             grooves = core.class_removed_volume(wanted, kind, inside, crest, length)
             by_hand = math.pi * crest * crest * length + (grooves if inside else -grooves)
             if abs(made.Solids[0].Volume - by_hand) > 0.004 * by_hand:
-                raise ValueError("this one came out damaged. Change its length a little.")
+                raise ValueError(tr("this one came out damaged. Change its length a little."))
         return made.Solids[0]
 
     # -- screws and nuts -----------------------------------------------------------------------------
@@ -128,7 +129,7 @@ class Parts:
             _known("screw_hole", standard, name, thread_tables.sizes(standard))
         fit = fit.strip().lower()
         if fit not in FITS:
-            raise CodeError('screw_hole: fit is "close", "normal" or "loose".')
+            raise CodeError(tr('screw_hole: fit is "close", "normal" or "loose".'))
         across = hole_tables.clearance_diameter(standard, name, sizes[0].diameter, fit)
         shape = self.Part.makeCylinder(across / 2.0, depth)
         if not head.strip():
@@ -139,17 +140,17 @@ class Parts:
         if cut is None:
             fastener = hole_tables.fastener(standard, kind)
             if fastener is None:
-                raise CodeError("screw_hole: the head %s is not known. Heads: %s." % (head[:30], ", ".join(
+                raise CodeError(tr("screw_hole: the head {head} is not known. Heads: {heads}.", head=head[:30], heads=", ".join(
                     sorted(one for one, key in HEADS.items() if hole_tables.fastener(standard, key)))))
-            _known("screw_hole (%s)" % fastener.label, standard, name, fastener.sizes())
+            _known(tfmt("{function} ({screw})", function="screw_hole", screw=fastener.label), standard, name, fastener.sizes())
         wide = cut["diameter"] / 2.0
         if cut["hole_type"] == "countersink":
             high = (wide - across / 2.0) / math.tan(math.radians(cut["angle"] / 2.0))
         else:
             high = cut["depth"]
         if high >= depth - 1e-6:
-            raise CodeError("screw_hole: the head of %s is %s deep, and the hole is only %s." % (
-                _named(standard, name), self.told(high), self.told(depth)))
+            raise CodeError(tr("screw_hole: the head of {size} is {head} deep, and the hole is only {depth}.",
+                               size=_named(standard, name), head=self.told(high), depth=self.told(depth)))
         at = self.V(0, 0, depth - high)
         top = self.Part.makeCone(across / 2.0, wide, high, at) if cut["hole_type"] == "countersink" \
             else self.Part.makeCylinder(wide, high, at)
@@ -165,7 +166,7 @@ class Parts:
         sizes = hardware_core.dims(nut, name)
         room = NUT_ROOM if room is None else room
         if room < 0:
-            raise CodeError("nut_pocket: room must not be below 0.")
+            raise CodeError(tr("nut_pocket: room must not be below 0."))
         return self.m_extrude(self.w_regular_polygon(6, sizes["s"] + 2.0 * room, True),
                               sizes["m"] if depth is None else depth, 0.0, 0.0, False)
 
@@ -174,20 +175,20 @@ class Parts:
         from . import gear, gear_core
 
         if not 0.05 <= module <= 1000:
-            raise CodeError("gear: the module is between 0.05 and 1000 mm (it is the size of a tooth: the diameter divided "
-                            "by the number of teeth).")
+            raise CodeError(tr("gear: the module is between 0.05 and 1000 mm (it is the size of a tooth: the diameter divided "
+                            "by the number of teeth)."))
         if teeth > 400:  # (said at once: working out where they come to a point took 5 s first)
-            raise CodeError("gear: at most 400 teeth.")
+            raise CodeError(tr("gear: at most 400 teeth."))
         options = {"type": "internal" if inside else "spur", "module": module, "teeth": teeth, "pressure_angle": angle,
                    "backlash": room, "hole": 0.0, "rim": 2.0 * module}
         try:
             options["fillet"] = min(0.25 * module, gear_core.max_fillet(dict(options, fillet=0.0)))
             loops = gear_core.check(options)
         except ValueError as exc:
-            raise CodeError("gear: %s" % _in_words(exc))
+            raise CodeError(tr("gear: {error}", error=one_line(str(exc))))
         face = self.Part.Face(gear.loop_wire(loops[1] if inside else loops[0]))
         if not face.isValid():
-            raise CodeError("gear: these teeth cannot be made. Use more teeth.")
+            raise CodeError(tr("gear: these teeth cannot be made. Use more teeth."))
         return self._flat(face)
 
     # -- snaps ---------------------------------------------------------------------------------------
@@ -201,11 +202,11 @@ class Parts:
                        catch_length=catch / math.tan(math.radians(30.0)) + 0.6 * thick, draft=0.0, fillet=0.0,
                        clearance=SNAP_ROOM if room is None else room)
         if options["clearance"] < 0:
-            raise CodeError("snap: room must not be below 0.")
+            raise CodeError(tr("snap: room must not be below 0."))
         wrong = core.validate(options)
         if wrong:
-            raise CodeError("snap: the hook does not fit on so short an arm: its catch is %s high. Make it longer, or thick "
-                            "or catch smaller." % self.told(options["catch_length"]))
+            raise CodeError(tr("snap: the hook does not fit on so short an arm: its catch is {height} high. Make it "
+                               "longer, or thick or catch smaller.", height=self.told(options["catch_length"])))
         axes = (self.V(1, 0, 0), self.V(0, 1, 0), self.V(0, 0, 1))
         if inside:
             return self._solid(plastic_snap.groove_tool(self.V(), axes, options))

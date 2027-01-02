@@ -15,10 +15,10 @@ option "Start in Fission 180" is switched off.
 
 from . import log, warn
 
-GENERAL = "User parameter:BaseApp/Preferences/General"
-START = "User parameter:BaseApp/Preferences/Mod/Start"
-OPTION = ("User parameter:BaseApp/Preferences/Mod/Fission180", "StartInFission180")
-BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/StartupBackup"
+GENERAL = "User parameter:BaseApp/Preferences/General"  # no-tr
+START = "User parameter:BaseApp/Preferences/Mod/Start"  # no-tr
+OPTION = ("User parameter:BaseApp/Preferences/Mod/Fission180", "StartInFission180")  # no-tr
+BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/StartupBackup"  # no-tr
 WORKBENCH = "Fission180Workbench"
 THEME_DONE = "FirstStartThemeApplied"  # (in OPTION's group)
 
@@ -73,7 +73,7 @@ def apply(on=None):
 
 
 # FreeCAD's floating panel on the right (the Tasks panel with the command dialogs)
-OVERLAY_RIGHT = "User parameter:BaseApp/MainWindow/DockWindows/OverlayRight"
+OVERLAY_RIGHT = "User parameter:BaseApp/MainWindow/DockWindows/OverlayRight"  # no-tr
 PANEL_WIDTH = 382  # what a fresh FreeCAD gives it when it opens in its own workbench
 
 
@@ -122,7 +122,7 @@ def _first_start_theme():
     marks = App.ParamGet(OPTION[0])
     if marks.GetBool(THEME_DONE, False):
         return  # applied once already (Fission 180's own look stays on)
-    name = "FreeCAD Dark" if _system_dark() else "FreeCAD Light"
+    name = "FreeCAD Dark" if _system_dark() else "FreeCAD Light"  # no-tr
     path = os.path.join(App.getResourceDir(), "Gui", "PreferencePacks", name, name + ".cfg")
     if not os.path.isfile(path):
         return

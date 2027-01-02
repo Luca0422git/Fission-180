@@ -11,6 +11,7 @@ from . import render_core as core
 from .compat import QtCore, QtGui, QtWidgets
 from .number_box import NumberBox
 from .render_panels import PREFIX
+from .i18n import tr
 
 NUMBERS = (  # (key, suffix (None: a length in the design's units), step, decimals)
     ("azimuth", " deg", 15.0, 1),
@@ -24,13 +25,13 @@ NUMBERS = (  # (key, suffix (None: a length in the design's units), step, decima
 )
 ONLY = {"width": "box", "height": "box", "size": "spot", "angle": "spot"}
 TIPS = {
-    "azimuth": "Where the lamp stands, from the design's front to the right: 90 is its right side, 180 behind",
-    "elevation": "How high it stands: 0 at the horizon, 90 straight above",
-    "distance": "From the lamp to the point it is aimed at. Near: the light falls off fast",
-    "width": "A large soft box gives soft shadows and a broad reflection",
-    "size": "How big the spot's lamp is: small gives sharp shadows",
-    "angle": "The spot's cone of light, from edge to edge",
-    "brightness": "Where the lamp is aimed: 100 % alone makes white paper white there",
+    "azimuth": tr("Where the lamp stands, from the design's front to the right: 90 is its right side, 180 behind"),
+    "elevation": tr("How high it stands: 0 at the horizon, 90 straight above"),
+    "distance": tr("From the lamp to the point it is aimed at. Near: the light falls off fast"),
+    "width": tr("A large soft box gives soft shadows and a broad reflection"),
+    "size": tr("How big the spot's lamp is: small gives sharp shadows"),
+    "angle": tr("The spot's cone of light, from edge to edge"),
+    "brightness": tr("Where the lamp is aimed: 100 % alone makes white paper white there"),
 }
 
 
@@ -39,36 +40,36 @@ def open_lamps(doc):
 
 
 class LampsPanel(render_panels.ScenePanel):
-    title = "Lamps"
+    title = tr("Lamps")
     icon = "render_lamps"
 
     def __init__(self, doc):
-        super(render_panels.ScenePanel, self).__init__(doc, "Lamps")
+        super(render_panels.ScenePanel, self).__init__(doc, tr("Lamps"))
         self.values = render.scene_settings(doc)
         self.picture_chosen = self._folder = None
         self._filling = False
         self._per = 25.4 if self._unit() == "in" else 1.0
         self.list = self.choice("lamp", [], None)
         self.list.currentIndexChanged.connect(lambda *_a: self._safely(self._picked_lamp))
-        self.layout.addRow("Lamp", self.list)
+        self.layout.addRow(tr("Lamp"), self.list)
         row = QtWidgets.QWidget()
         buttons = QtWidgets.QHBoxLayout(row)
         buttons.setContentsMargins(0, 0, 0, 0)
         for key, text, work in (
-            ("add_box", "Add Soft Box", lambda: self.add("box")),
-            ("add_spot", "Add Spot", lambda: self.add("spot")),
-            ("remove", "Remove", self.remove),
+            ("add_box", tr("Add Soft Box"), lambda: self.add("box")),
+            ("add_spot", tr("Add Spot"), lambda: self.add("spot")),
+            ("remove", tr("Remove"), self.remove),
         ):
             button = self.named(QtWidgets.QPushButton(text), key)
             button.clicked.connect(lambda *_a, w=work: self._safely(w))
             buttons.addWidget(button)
         self.layout.addRow(row)
         self.on = self.named(QtWidgets.QCheckBox(), "on")
-        self.layout.addRow("On", self.on)
+        self.layout.addRow(tr("On", about="a lamp shines"), self.on)
         self.aim = self.named(QtWidgets.QLabel(""), "aim")
         self.aim.setWordWrap(True)
         self.aim.setStyleSheet(render_panels.HINT_STYLE)
-        self.layout.addRow("Aimed At", self.aim)
+        self.layout.addRow(tr("Aimed At"), self.aim)
         self.boxes, self.labels = {}, {}
         for key, suffix, step, decimals in NUMBERS:
             length = suffix is None
@@ -86,7 +87,7 @@ class LampsPanel(render_panels.ScenePanel):
             self.layout.addRow(self.labels[key], box)
         self.color = self.named(QtWidgets.QPushButton(), "lamp_color")
         self.color.clicked.connect(lambda *_a: self._safely(self._pick_color))
-        self.layout.addRow("Color", self.color)
+        self.layout.addRow(tr("Color"), self.color)
         self.on.toggled.connect(lambda *_a: self._safely(self._changed))
         self.hint = self.named(QtWidgets.QLabel(""), "hint")
         self.hint.setWordWrap(True)
@@ -119,7 +120,7 @@ class LampsPanel(render_panels.ScenePanel):
         """A new lamp, aimed at the design's middle from the front left, as large as the design."""
         box = render.box_of(render.visible(self.doc))
         if box is None:
-            self.message.setText("⚠ There is nothing to light: no body of the design is visible.")
+            self.message.setText(tr("⚠ There is nothing to light: no body of the design is visible."))
             return
         self.lamps.append(render_light.fitting(kind, box, len(self.lamps)))
         self.values["lamps"] = render_light.lamps(self.lamps)
@@ -169,14 +170,14 @@ class LampsPanel(render_panels.ScenePanel):
         self.list.setEnabled(bool(self.lamps))
         if made is None:
             self.aim.setText("")
-            self.hint.setText("No lamps yet: the light comes from the Environment alone. Add one.")
+            self.hint.setText(tr("No lamps yet: the light comes from the Environment alone. Add one."))
             return
         from . import design_units
 
         self.aim.setText(", ".join(design_units.length_text(c, self.doc) for c in made["at"]))
         self.hint.setText(
-            "Click a point of the design to aim the lamp at it. The Environment shines too: set its "
-            "Brightness in Scene Settings."
+            tr("Click a point of the design to aim the lamp at it. The Environment shines too: set its "
+            "Brightness in Scene Settings.")
         )
         swatch = QtGui.QPixmap(48, 16)
         swatch.fill(QtGui.QColor.fromRgbF(*made["color"]))
@@ -211,7 +212,7 @@ class LampsPanel(render_panels.ScenePanel):
         picker.setObjectName(PREFIX + "picker")
         picker.setAttribute(QtCore.Qt.WA_DeleteOnClose)
         picker.setOption(QtWidgets.QColorDialog.DontUseNativeDialog, True)
-        picker.setWindowTitle("The Lamp's Color")
+        picker.setWindowTitle(tr("The Lamp's Color"))
         picker.currentColorChanged.connect(lambda c: self._safely(self.set_color, c.name()))
 
         def done(result):
@@ -245,7 +246,7 @@ class LampsPanel(render_panels.ScenePanel):
         try:
             render.change_scene(self.doc, {"lamps": self.lamps}, step=None)
         except core.RenderError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
         self._end_preview()
         return super(render_panels.ScenePanel, self).accept()

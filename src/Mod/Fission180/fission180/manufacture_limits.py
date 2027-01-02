@@ -229,9 +229,7 @@ class Field:
         ix = np.floor((p[:, 0] - self.x0) / self.cell).astype(int)
         iy = np.floor((p[:, 1] - self.y0) / self.cell).astype(int)
         ok = (ix >= 0) & (ix < self.nx) & (iy >= 0) & (iy < self.ny)
-        return np.where(
-            ok, grid[np.clip(iy, 0, self.ny - 1), np.clip(ix, 0, self.nx - 1)], NONE
-        )
+        return np.where(ok, grid[np.clip(iy, 0, self.ny - 1), np.clip(ix, 0, self.nx - 1)], NONE)
 
 
 class Rest:
@@ -283,7 +281,9 @@ class _Run:
 def _runs(items, boundary, rest, step, join, reach):
     """The toolpath as runs of what stays, and what comes after the last one (None: something
     was left out there)."""
-    cuts = [i for i, m in enumerate(items) if isinstance(m, Move) and m.cmd != "G0" and m.xy_moves()]
+    cuts = [
+        i for i, m in enumerate(items) if isinstance(m, Move) and m.cmd != "G0" and m.xy_moves()
+    ]
     counts, points = [], []
     for i in cuts:
         m = items[i]
@@ -425,7 +425,9 @@ def _slope(run, over, angle, feed):
         gone += m.length()
         b = over * max(0.0, 1.0 - gone / whole)
         out.append(
-            Move(m.cmd, m.start[:2] + (m.start[2] + a,), m.end[:2] + (m.end[2] + b,), m.centre, feed)
+            Move(
+                m.cmd, m.start[:2] + (m.start[2] + a,), m.end[:2] + (m.end[2] + b,), m.centre, feed
+            )
         )
     out[-1].end = run[0].start
     return out

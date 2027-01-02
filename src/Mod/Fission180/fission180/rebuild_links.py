@@ -273,13 +273,13 @@ class Follow:
         if obj is not None and obj.Name in self.old_names:
             new = self.counterpart(obj)
             if new is None:
-                raise _Stuck("it uses %s of the original, which the rebuild has not" % obj.Label)
+                raise _Stuck("it uses %s of the original, which the rebuild has not" % obj.Label)  # no-tr
             if not subs:
                 return new, subs, True
             mapped = core.rewrite_direct(subs, self.elements(obj))
             if mapped is None:
                 raise _Stuck(
-                    "it uses %s of the original, and the rebuild has no face, edge or corner "
+                    "it uses %s of the original, and the rebuild has no face, edge or corner "  # no-tr
                     "there" % ", ".join(core.split_sub(s)[1] for s in subs)
                 )
             return new, mapped, True
@@ -290,8 +290,7 @@ class Follow:
             text, moved = core.rewrite_sub(sub, self.swap_names(), self._path_elements(sub))
             if text is None:
                 raise _Stuck(
-                    "it uses %s of the original, which the rebuild has not"
-                    % (core.split_sub(sub)[1] or sub)
+                    "it uses %s of the original, which the rebuild has not" % (core.split_sub(sub)[1] or sub)  # no-tr
                 )
             out.append(text)
             changed = changed or moved
@@ -335,7 +334,7 @@ class Follow:
                 if _follows_original(obj, self.old_names):
                     # a step the original's extrude drives in another body: part of that
                     # extrude, it cannot follow (the original is kept for it)
-                    raise _Stuck("it is a step of the original's own extrude in another body")
+                    raise _Stuck("it is a step of the original's own extrude in another body")  # no-tr
                 for prop, kind in _link_props(obj):
                     try:
                         value = obj.getPropertyByName(prop)
@@ -345,13 +344,13 @@ class Follow:
                     if changed:
                         todo.append((prop, new))
                 if todo and mine:
-                    raise _Stuck("it is a step of the rebuild that uses the original itself")
+                    raise _Stuck("it is a step of the rebuild that uses the original itself")  # no-tr
                 snaps = self._joint_snaps(obj) if todo else []
             except _Stuck as stuck:
                 self.stuck.append((obj, str(stuck)))
                 continue
             except Exception as exc:
-                self.stuck.append((obj, "its links could not be read (%s)" % exc))
+                self.stuck.append((obj, "its links could not be read (%s)" % exc))  # no-tr
                 continue
             if todo:
                 self.changes += [(obj, prop, new) for prop, new in todo]
@@ -394,7 +393,7 @@ class Follow:
                 if isinstance(name, str) and _ELEMENT.match(name):
                     new = element_for(name)
                     if not new:
-                        raise _Stuck("its snap on %s has no counterpart in the rebuild" % name)
+                        raise _Stuck("its snap on %s has no counterpart in the rebuild" % name)  # no-tr
                     if new != name:
                         record[field] = new
                         changed = True
@@ -405,7 +404,7 @@ class Follow:
                     for name in names:
                         new = element_for(name) if _ELEMENT.match(str(name)) else name
                         if not new:
-                            raise _Stuck("its snap on %s has no counterpart in the rebuild" % name)
+                            raise _Stuck("its snap on %s has no counterpart in the rebuild" % name)  # no-tr
                         new_names.append(new)
                     if new_names != names:
                         record[field] = new_names

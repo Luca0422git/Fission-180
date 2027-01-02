@@ -21,9 +21,10 @@ import numpy as np
 
 from . import form_cage as fc
 from .form_subdiv import _blend
+from .i18n import tr
 
 SAME = 1e-7  # of a side: two places nearer than this are one
-TOO_NEAR = ("Other lines end or stand too near for Exact to keep the surface there. Use Simple.")
+TOO_NEAR = (tr("Other lines end or stand too near for Exact to keep the surface there. Use Simple."))
 MOST = 10  # a cage grows to this many times its faces (and 200) at most: see plain()
 
 
@@ -472,7 +473,7 @@ class _Mesh:
         if there:
             self.sides[side] = points
             if m not in points:  # (cannot be: it was put there)
-                raise fc.FormError("The lines of the form cannot be followed.")
+                raise fc.FormError(tr("The lines of the form cannot be followed."))
             self.tees[m] = side
             return
         if m not in chain:
@@ -499,12 +500,14 @@ class _Mesh:
 
     def wrong(self):
         """What does not fit together in the lists of T points (tests ask; []: nothing)."""
+        # no-tr: begin
         out = ["%d has no place on %s" % (p, side) for p, side in self.tees.items()
                if p not in self.sides.get(side, ())]  # fmt: skip
         out += ["%s lists %d" % (side, p) for side, on in self.sides.items() for p in on
                 if self.tees.get(p) != side]  # fmt: skip
         out += ["no face has %s whole" % (side,) for side, on in self.sides.items()
                 if on and side[1] not in self.go[side[0]] and side[0] not in self.go[side[1]]]  # fmt: skip
+        # no-tr: end
         return out
 
     # ---------------------------------------------------------------- every line to its end
@@ -526,7 +529,7 @@ class _Mesh:
                 continue
             n = self._coarse(t)
             if n is None:
-                raise fc.FormError("A T point lies on an edge that is not there.")
+                raise fc.FormError(tr("A T point lies on an edge that is not there."))
             a, b = self.tees[t]
             if self.go[a].get(b) != n:
                 a, b = b, a
@@ -627,7 +630,7 @@ class _Mesh:
                 face = self.go[v][self.stretch(v, x)[-1]]
             face = self.faces[face]
             if len(face) != 4:
-                raise fc.FormError("not four corners")
+                raise fc.FormError("not four corners")  # no-tr
             at = face.index(v)
             p, g, r = (face[(at + m) % 4] for m in (1, 2, 3))
             on = self.near(r, g), self.near(p, g)
@@ -842,7 +845,7 @@ def plain(cage):
     if not cage.tees and not cage.knots:
         return Plain(cage, [], np.arange(len(cage.faces)), {e: list(e) for e in cage.edges()})
     if any(side not in cage.edges() for side in cage.tees.values()):
-        raise fc.FormError("A T point lies on an edge that is not there.")
+        raise fc.FormError(tr("A T point lies on an edge that is not there."))
     from .form_modify_base import without_tees
 
     now = cage
@@ -958,7 +961,7 @@ def _beside(cage, ways, at):
 
     wanted = [float(t) for t in (at if isinstance(at, (tuple, list)) else (at,))]
     if any(not 0.001 <= abs(t) <= 0.999 for t in wanted):
-        raise fc.FormError("The new edge must lie between the picked edge and the next one.")
+        raise fc.FormError(tr("The new edge must lie between the picked edge and the next one."))
     knots = stretches(cage)
     size = float(np.ptp(cage.points, axis=0).max()) or 1.0
     whole, _new = _with_lines(cage, knots, ways, wanted, None)  # (every line all the way round: exact)
@@ -1039,8 +1042,8 @@ def _with_lines(cage, knots, ways, wanted, further):
                 if n is None:
                     raise fc.FormError(TOO_NEAR)
                 if len(mesh.faces[n]) != 4:
-                    raise fc.FormError("Exact needs faces with four corners beside the picked edges. "
-                                       "Use Simple here.")  # fmt: skip
+                    raise fc.FormError(tr("Exact needs faces with four corners beside the picked edges. "
+                                       "Use Simple here."))  # fmt: skip
                 before, had = len(mesh.faces), set(mesh.tees)
                 want, wide = abs(t) * width.get((a, b), 0.0), mesh.across(n, a)
                 if want > wide * (1.0 + SAME) or want == 0.0:
@@ -1077,14 +1080,14 @@ def _with_lines(cage, knots, ways, wanted, further):
                         if p in mesh.tees:
                             _go_on(mesh, p)
     if not new:
-        raise fc.FormError("Pick edges with a face beside them.")
+        raise fc.FormError(tr("Pick edges with a face beside them."))
     # a star point counts for the widest line round it: none is left of that width, so it moves too
     for v in list(mesh.wide):
         widest = max(mesh.knot(v, x) for x in mesh.ring(v)[0])
         steps = np.log2(mesh.wide[v] / widest)
         if abs(steps - round(steps)) > 1e-6:
-            raise fc.FormError("With new lines on every side of a star point, Exact can only put them half "
-                               "way. Use 0.5, or Simple.")  # fmt: skip
+            raise fc.FormError(tr("With new lines on every side of a star point, Exact can only put them half "
+                               "way. Use 0.5, or Simple."))  # fmt: skip
         for _ in range(round(steps)):
             _go_on(mesh, None, v)
     out = mesh.result(cage.symmetry)
@@ -1115,7 +1118,7 @@ def _one_way(cage, edges):
     edges = list(dict.fromkeys(fc.edge(int(a), int(b)) for a, b in edges))
     there = cage.edges()
     if any(e not in there for e in edges):
-        raise fc.FormError("Some of the picked edges are not there any more. Pick them again.")
+        raise fc.FormError(tr("Some of the picked edges are not there any more. Pick them again."))
     at = {}
     for e in edges:
         for p in e:

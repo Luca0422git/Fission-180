@@ -15,7 +15,8 @@ file), eagle_draw.py (drawings, layers, rules), eagle_lib.py, eagle_sch.py, eagl
 from pathlib import Path
 
 from . import eagle_brd, eagle_lib, eagle_sch, model, pour
-from .eagle_xml import MOST_BYTES, EagleFileError, Report, number_of, parse, some
+from .eagle_xml import MOST_BYTES, EagleFileError, Report, parse, some
+from ..i18n import tr, trn
 
 ENDINGS = (".sch", ".brd", ".lbr")
 
@@ -36,14 +37,14 @@ def is_eagle(path):
 def _root(path, report):
     path = Path(path)
     if not path.is_file():
-        raise EagleFileError("%s is not there." % path)
+        raise EagleFileError(tr("{file} is not there.", file=path))
     if path.stat().st_size > MOST_BYTES:
-        raise EagleFileError("%s is larger than %d MB: that is no EAGLE file." % (path.name, MOST_BYTES // 1_000_000))
+        raise EagleFileError(tr("{file} is larger than {size} MB: that is no EAGLE file.", file=path.name, size="%d" % (MOST_BYTES // 1_000_000,)))
     root = parse(path.read_bytes(), path.name)
     report.files.append(path.name)
     for one in root.inside("compatibility", "note"):
         if one.get("severity") == "error":
-            report.say("%s says of itself: %s" % (path.name, " ".join(one.text.split())[:300]))
+            report.say(tr("{file} says of itself: {note}", file=path.name, note=" ".join(one.text.split())[:300]))
     return root
 
 
@@ -54,7 +55,7 @@ def _guarded(read, *given):
     except EagleFileError:
         raise
     except (ValueError, KeyError, IndexError, TypeError, AttributeError, OverflowError, RecursionError, ZeroDivisionError) as problem:
-        raise EagleFileError("The EAGLE file cannot be read: %s (%s)." % (problem, type(problem).__name__)) from problem
+        raise EagleFileError(tr("The EAGLE file cannot be read: {problem} ({kind}).", problem=str(problem), kind=type(problem).__name__)) from problem
 
 
 def partner(path):
@@ -62,7 +63,7 @@ def partner(path):
     path = Path(path)
     ending = {".sch": ".brd", ".brd": ".sch"}.get(path.suffix.lower())
     if ending is None:
-        raise EagleFileError("%s is no EAGLE design: choose its .sch or .brd file." % path.name)
+        raise EagleFileError(tr("{file} is no EAGLE design: choose its .sch or .brd file.", file=path.name))
     other = None
     if path.parent.is_dir():
         other = next((one for one in path.parent.iterdir() if one.stem == path.stem and one.suffix.lower() == ending and is_eagle(one)), None)
@@ -84,7 +85,7 @@ def open_design(path):
 def read_design(sch_path=None, brd_path=None):
     """(Design, Report) of a schematic, a board, or both."""
     if sch_path is None and brd_path is None:
-        raise EagleFileError("No EAGLE file was given.")
+        raise EagleFileError(tr("No EAGLE file was given."))
     first = Path(sch_path or brd_path)
     report = Report(folder=str(first.parent), name=first.stem)
     design = model.new_design(first.stem)
@@ -112,9 +113,9 @@ def read_design(sch_path=None, brd_path=None):
         names = eagle_sch.rename_classes(sch)
         _guarded(_classes_of, design, sch, names)
         _shelve(design, sch.shelf, [device for _part, device in sch.parts.values()])
-        report.say("There is no board with it: the design starts with an empty one.")
+        report.say(tr("There is no board with it: the design starts with an empty one."))
     else:
-        report.say("There is no schematic with it: the design starts with an empty one. Update PCB would find no parts in it, so leave the board as it is.")
+        report.say(tr("There is no schematic with it: the design starts with an empty one. Update from Schematic would find no parts in it, so leave the board as it is."))
     if sch is not None:
         extra["nets"] = {ours: name for name, ours in sch.names.items() if ours != name}
     return design, report
@@ -159,17 +160,19 @@ def _join(design, sch, brd, report):
     loose = sorted(ref for ref, one in here.items() if not one.path)
     values = sorted(ref for ref, one in here.items() if one.path and one.value != nets.parts[ref].value)
     if missing:
-        report.say("On the schematic but not on the board: %s. Update PCB puts them there." % some(missing))
+        report.say(tr("On the schematic but not on the board: {parts}. Update from Schematic puts them there.", parts=some(missing)))
     if loose:
-        report.say("On the board but not on the schematic: %s." % some(loose))
+        report.say(tr("On the board but not on the schematic: {parts}.", parts=some(loose)))
         for ref in loose:
             here[ref].board_only = True
     if values:
-        report.say("Another value on the board than on the schematic: %s." % some(
-            "%s (%s, not %s)" % (ref, here[ref].value or "none", nets.parts[ref].value or "none") for ref in values))
+        report.say(tr("Another value on the board than on the schematic: {parts}.", parts=some(
+            tr("{part} ({board}, not {schematic})", part=ref, board=here[ref].value or tr("none", about="no value"),
+               schematic=nets.parts[ref].value or tr("none", about="no value")) for ref in values)))
     if differ:
-        report.say("%s on another net on the board than on the schematic: %s. Update PCB gives them the schematic's."
-                   % (number_of(len(differ), "pad is", "pads are"), some("%s pad %s" % key for key in differ)))
+        report.say(trn("{n} pad is on another net on the board than on the schematic: {pads}. Update from Schematic gives them the schematic's.",
+                       "{n} pads are on another net on the board than on the schematic: {pads}. Update from Schematic gives them the schematic's.",
+                       len(differ), pads=some(tr("{part} pad {pad}", part=ref, pad=number) for ref, number in differ)))
     _shelve(design, brd.shelf, [device for _part, device in sch.parts.values()], sch.shelf)
 
 
@@ -222,7 +225,7 @@ def _classes_of(design, sch, names):
         one = design.rules.classes[0]
         if number != "0":
             one = one.copy()
-            one.name, one.priority = name or "class %s" % number, int(node.number("number"))
+            one.name, one.priority = name or "class %s" % number, int(node.number("number"))  # no-tr
             design.rules.classes.append(one)
         one.track = node.nm("width", 0) or one.track
         one.via_drill = node.nm("drill", 0) or one.via_drill

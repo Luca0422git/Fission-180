@@ -19,6 +19,7 @@ import re
 import zlib
 
 from . import sheetmetal_core as core, warn
+from .i18n import tr
 
 KEY = "formulas"
 _WORD = re.compile(r"(?<![\w.])thickness(?!\w)", re.IGNORECASE)
@@ -82,8 +83,8 @@ def put(doc, rule, field, text):
         said = {name for name in said if not _WORD.fullmatch(name)}
         if said and _WORD.search(text):
             raise ValueError(
-                "'%s' has both Thickness and a parameter: use one of them in a formula (a "
-                "parameter for the thickness works in both)" % text
+                tr("'{formula}' has both Thickness and a parameter: use one of them in a formula (a "
+                "parameter for the thickness works in both)", formula=text)
             )
     if not said:
         return False

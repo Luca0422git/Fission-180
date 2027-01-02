@@ -45,6 +45,7 @@ rm -rf "${OUT}"
 mkdir -p "${OUT}"
 cp -r "${REPO}/src/Mod/Fission180" "${OUT}/Fission180"
 find "${OUT}" -name __pycache__ -prune -exec rm -rf {} +
+rm -rf "${OUT}/Fission180/languages/glossary"  # (for translators only: src/Mod/Fission180/CMakeLists.txt)
 "${REPO}/tools/fission180/write_build_info.sh" --module "${OUT}/Fission180" \
     --commit "${COMMIT}" --date "${DATE}" ${CORE:+--core "${CORE}"}
 cp "${REPO}/tools/fission180/install_update.ps1" "${REPO}/tools/fission180/install_update.cmd" \

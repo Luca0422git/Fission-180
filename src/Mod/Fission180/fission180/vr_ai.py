@@ -60,7 +60,7 @@ def toggle():
         log("VR: the AI panel %s" % ("opened" if shown else "closed"))
         return shown
     except Exception as exc:
-        _warn_once("opening or closing it", exc)
+        _warn_once("opening or closing it", exc)  # no-tr
         return None
 
 

@@ -21,8 +21,9 @@ import FreeCAD as App
 from . import design_save, log, warn
 from . import my_library_core as core
 from .my_library_core import LibraryError
+from .i18n import tr
 
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/MyLibrary"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/MyLibrary"  # no-tr
 _moved, _changed = [], []
 
 
@@ -161,7 +162,7 @@ def reach():
         raise LibraryError(AWAY % root())
 
 
-AWAY = "My Library's folder %s cannot be reached now: connect its drive. If the folder was deleted, make an empty one there."
+AWAY = tr("My Library's folder %s cannot be reached now: connect its drive. If the folder was deleted, make an empty one there.")
 
 
 def _store(doc, name, category, facts):
@@ -169,7 +170,7 @@ def _store(doc, name, category, facts):
     from . import bodies, versions
 
     if not any(bodies.has_solid(b) for b in bodies.present_bodies(doc)):
-        raise LibraryError("There is no solid in it.")
+        raise LibraryError(tr("There is no solid in it."))
     reach()
     where, picture = root(), picture_of(doc)
     os.makedirs(cache_folder(), exist_ok=True)
@@ -187,7 +188,7 @@ def _store(doc, name, category, facts):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         versions.atomic_copy(scratch, path)
     except OSError as exc:
-        raise LibraryError("My Library's folder %s cannot be written to (%s)." % (where, exc.strerror or exc))
+        raise LibraryError(tr("My Library's folder {folder} cannot be written to ({error}).", folder=where, error=exc.strerror or str(exc)))
     finally:
         from . import os_files
 
@@ -201,7 +202,7 @@ def _added(path):
     changed()
     entry = PROVIDER.index().entry_of(path)
     if entry is None:
-        raise LibraryError("The part was written to %s but cannot be read there." % path)
+        raise LibraryError(tr("The part was written to {file} but cannot be read there.", file=path))
     return entry
 
 
@@ -212,7 +213,7 @@ def _refuse_links(path):
     used = data_panel_core.uses(path, versions.read_design_xml(path))
     if used:
         raise LibraryError(
-            "It is linked to another design (%s) and would not open without it. Use Break Link on it first." % ", ".join(u[0] for u in used[:3])
+            tr("It is linked to another design ({files}) and would not open without it. Use Break Link on it first.", files=", ".join(u[0] for u in used[:3]))
         )
 
 
@@ -256,12 +257,12 @@ def add_step(path, name=None, category=core.OTHER, **facts):
     from . import exchange_core, export_report, step_import
 
     if not os.path.isfile(path):
-        raise LibraryError("The file is not there any more.")
+        raise LibraryError(tr("The file is not there any more."))
     PROVIDER.index().refresh()
     mark = core.digest(path)
     there = PROVIDER.index().same(mark)
     if there is not None:
-        return there, ["%s was in My Library already." % there.name]
+        return there, [tr("{part} was in My Library already.", part=there.name)]
     base = os.path.basename(path)
     facts = dict(facts, source=facts.get("source") or base)
     facts[core.DIGEST] = mark
@@ -300,7 +301,7 @@ def add_design(path, name=None, category=core.OTHER, **facts):
     try:
         versions.atomic_copy(path, target)
     except OSError as exc:
-        raise LibraryError("My Library's folder %s cannot be written to (%s)." % (where, exc.strerror or exc))
+        raise LibraryError(tr("My Library's folder {folder} cannot be written to ({error}).", folder=where, error=exc.strerror or str(exc)))
     try:
         core.write_facts(target, facts, None if versions.thumbnail_bytes(target) else _picture_of_file(target))
     except LibraryError:
@@ -321,7 +322,7 @@ def _picture_of_file(path):
     try:
         return _keep_active(work)
     except Exception as exc:
-        raise LibraryError("The design cannot be opened (%s)." % exc)
+        raise LibraryError(tr("The design cannot be opened ({error}).", error=str(exc)))
 
 
 SUPPLIER, LINK = "Fission180Supplier", "Fission180SupplierLink"  # on a component that came from the library
@@ -350,12 +351,12 @@ def add_component(part, name=None, category=core.OTHER, **facts):
         if design_insert.is_linked(part):
             path = design_insert.source_path(part)
             if not path or not os.path.isfile(path):
-                raise LibraryError("%s is linked to a design that is not there. Find it, or use Break Link, first." % part.Label)
+                raise LibraryError(tr("{part} is linked to a design that is not there. Find it, or use Break Link, first.", part=part.Label))
             return add_design(path, name or part.Label, category, **facts)
     elif components.is_body(part):
         sources = [part]
     else:
-        raise LibraryError("Choose a component or a body.")
+        raise LibraryError(tr("Choose a component or a body."))
     label, design = part.Label, part.Document
 
     def work():
@@ -365,7 +366,7 @@ def add_component(part, name=None, category=core.OTHER, **facts):
             raise LibraryError(str(exc))
         try:
             if design_insert.linked_components(new):
-                raise LibraryError("%s holds a linked design and would not open without it. Use Break Link on it first." % label)
+                raise LibraryError(tr("{part} holds a linked design and would not open without it. Use Break Link on it first.", part=label))
             _forget_the_place(new, "")
             more = dict(facts)
             more.setdefault("source", versions.design_name(design.FileName) if design.FileName else design.Label)
@@ -395,9 +396,9 @@ def bring(entry, doc, parent=None, before_change=None):
 
     path = entry.path
     if not os.path.isfile(path):
-        raise LibraryError("%s is not in My Library's folder now." % entry.name)
+        raise LibraryError(tr("{part} is not in My Library's folder now.", part=entry.name))
     if versions.same_path(doc.FileName, path):
-        raise LibraryError("A part cannot be inserted into itself.")
+        raise LibraryError(tr("A part cannot be inserted into itself."))
     stamp = core.content_stamp(path)
     first = _here_already(doc, stamp)
     if first is not None and not (parent is not None and (parent is first or components.is_inside(parent, first))):
@@ -431,13 +432,13 @@ def bring(entry, doc, parent=None, before_change=None):
 def _say_where_from(comp, entry, stamp):
     from . import bodies, instances
 
-    for prop, value, tip in (
+    for prop, value, tip in (  # no-tr: begin (the properties' notes, stored in the design)
         (PART, entry.key, "The part of My Library it came from"),
         (STAMP, stamp, "The state that part was in"),
         (SUPPLIER, entry.supplier, "Supplier"),
         (LINK, entry.link, "The supplier's page"),
         (instances.NUMBER_PROP, entry.number, "Part number"),
-    ):
+    ):  # no-tr: end
         if value:
             bodies.add_prop(comp, "App::PropertyString", prop, "Fission180", tip)
             setattr(comp, prop, value)
@@ -449,13 +450,13 @@ def _not_open(path):
 
     for doc in App.listDocuments().values():
         if versions.same_path(doc.FileName, path):
-            raise LibraryError("%s is open in a tab. Close it first." % versions.design_name(path))
+            raise LibraryError(tr("{design} is open in a tab. Close it first.", design=versions.design_name(path)))
 
 
 def change(entry, name=None, category=None, **facts):
     """Another name, category or facts; the entry as it is now."""
     if entry.origin != core.MINE or entry.kind != "mechanical":
-        raise LibraryError("%s cannot be changed here." % entry.name)
+        raise LibraryError(tr("{part} cannot be changed here.", part=entry.name))
     from . import versions
 
     _not_open(entry.path)
@@ -473,7 +474,7 @@ def change(entry, name=None, category=None, **facts):
 def remove(entry):
     """To the library's trash folder; the path there."""
     if entry.origin != core.MINE or entry.kind != "mechanical":
-        raise LibraryError("%s cannot be removed here." % entry.name)
+        raise LibraryError(tr("{part} cannot be removed here.", part=entry.name))
     _not_open(entry.path)
     target = core.trash_part(root(), entry.path)
     log("My Library: removed %s (it is in %s)" % (entry.name, target))
@@ -592,7 +593,7 @@ class Hardware:
     part chosen, since it also makes the hole."""
 
     kind = "mechanical"
-    CATEGORY = "Standard Hardware"
+    CATEGORY = tr("Standard Hardware")
 
     def __init__(self):
         self._found = {}  # key -> hardware_core.search's row
@@ -603,7 +604,7 @@ class Hardware:
     def _entry(self, row, name, noun):
         key = "hardware:" + "|".join(str(row[k]) for k in ("standard", "size", "length", "thread", "variant") if k in row)
         self._found[key] = row
-        return core.Entry(key, name, self.CATEGORY, words=noun, origin=core.FISSION, source="Fission 180, from the public standards")
+        return core.Entry(key, name, self.CATEGORY, words=noun, origin=core.FISSION, source=tr("Fission 180, from the public standards"))
 
     def search(self, words, category="", limit=200):
         from . import hardware_core
@@ -630,7 +631,7 @@ class Hardware:
 
         row = self._found.get(entry.key)
         if row is None:
-            raise LibraryError("Search for %s again." % entry.name)
+            raise LibraryError(tr("Search for {part} again.", part=entry.name))
         return my_library_ui.open_hardware(row)
 
 

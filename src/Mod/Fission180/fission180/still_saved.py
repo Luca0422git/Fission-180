@@ -31,7 +31,7 @@ from . import doc_epoch, log, warn
 
 ABSENT = "absent"  # the value of a property that was not there
 UNKNOWN = "unknown"  # ... of one that cannot be told: never equal to anything
-NO_LOOK = "an object without a look"
+NO_LOOK = "an object without a look"  # no-tr
 LATE_MS = 1500  # what follows a dialog (the marker's way back, the looks) is over by then
 
 
@@ -89,7 +89,7 @@ class Ledger:
             if facts[what] != was:
                 return what
         if self.made or self.gone:
-            return "made: %d, gone: %d" % (len(self.made), len(self.gone))
+            return "made: %d, gone: %d" % (len(self.made), len(self.gone))  # no-tr
         slow_last = sorted(self.was.items(), key=lambda one: isinstance(one[1], Shape))
         for (owner, prop), was in slow_last:
             try:
@@ -99,7 +99,7 @@ class Ledger:
             if not same:
                 return "%s, %s" % (called(owner), prop)
         more = set(waiting) - self.waiting
-        return "to be computed: %s" % called(sorted(more)[0]) if more else None
+        return "to be computed: %s" % called(sorted(more)[0]) if more else None  # no-tr
 
 
 class Shape:
@@ -239,7 +239,7 @@ class Watch:
                 if obj is not self.read:
                     self.read = obj
                     if obj.Document.Name == self.name and obj.ID not in self.ledger.made:
-                        self.ledger.unknown = "the design was read again"
+                        self.ledger.unknown = "the design was read again"  # no-tr
             elif obj.Document.Name == self.name:
                 owner = obj.ID
                 if owner not in self.shown:
@@ -269,7 +269,7 @@ class Watch:
         kept with the first of those; else it is not known."""
         try:
             if obj.isDerivedFrom("Gui::ViewProvider"):
-                self.look_written(obj, prop, "look shown", lambda: UNKNOWN)
+                self.look_written(obj, prop, "look shown", lambda: UNKNOWN)  # no-tr
                 return
             if obj.Document.Name == self.name and self.ledger.was.get((obj.ID, prop)) != ABSENT:
                 was = self.shown.get(obj.ID, {}).get(prop, UNKNOWN)
@@ -299,7 +299,7 @@ class Watch:
                 self.ledger.unknown = self.ledger.unknown or NO_LOOK
             self.look(False)
         except Exception as exc:
-            self.ledger.unknown = "the looks (%s)" % exc
+            self.ledger.unknown = "the looks (%s)" % exc  # no-tr
         self._thing(obj, self.ledger.makes)
 
     def slotDeletedObject(self, obj):
@@ -310,7 +310,7 @@ class Watch:
             if obj.Document.Name == self.name:
                 said(obj.ID)
         except Exception as exc:
-            self.ledger.unknown = "an object (%s)" % exc
+            self.ledger.unknown = "an object (%s)" % exc  # no-tr
 
     def slotCommitTransaction(self, doc):
         """Something was changed and kept, by whomever: the mark is right."""
@@ -335,7 +335,7 @@ class Watch:
         def called(owner):
             number, part = owner if isinstance(owner, tuple) else (owner, "")
             obj = doc.getObject(number) if number != "" else None
-            return ("%s %s" % (obj.Name if obj is not None else "the design", part)).strip()
+            return ("%s %s" % (obj.Name if obj is not None else "the design", part)).strip()  # no-tr
 
         def read(owner, prop):
             if owner == "":
@@ -349,7 +349,7 @@ class Watch:
         if not self.open_eyes:
             return NO_LOOK
         if self.others and self.others & {other.Name for other in doc.getDependentDocuments()}:
-            return "a design it is linked to"
+            return "a design it is linked to"  # no-tr
         return self.ledger.differs(*_facts(doc), read, called)
 
 
@@ -378,7 +378,7 @@ class _Window:
             if _WATCHES.get(self.watch.name) is self.watch:
                 self.watch.look(True)
         except Exception as exc:
-            self.watch.ledger.unknown = "the looks (%s)" % exc
+            self.watch.ledger.unknown = "the looks (%s)" % exc  # no-tr
 
     def slotResetEdit(self, _view):
         """An editor of FreeCAD's own is closed (the dialogs of Fission 180 say it themselves)."""
@@ -429,7 +429,7 @@ def closed_by_name(name):
 
     watch = _WATCHES.get(name)
     if watch is not None:
-        turns.soon(lambda: _look(name), "still saved " + name, doc=name)
+        turns.soon(lambda: _look(name), "still saved " + name, doc=name)  # no-tr
         _look_later(name, watch)
 
 
@@ -445,7 +445,7 @@ def _look_later(name, watch):
     from . import turns
     from .compat import QtCore
 
-    QtCore.QTimer.singleShot(LATE_MS, lambda: turns.soon(lambda: _look(name, watch), "still saved " + name, doc=name))
+    QtCore.QTimer.singleShot(LATE_MS, lambda: turns.soon(lambda: _look(name, watch), "still saved " + name, doc=name))  # no-tr
 
 
 def _look(name, last=None):

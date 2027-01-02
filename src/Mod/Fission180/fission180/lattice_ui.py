@@ -10,34 +10,35 @@ import FreeCADGui as Gui
 from . import bodies, commands, lattice, mesh, mesh_ui, opacity, preview, taskui, warn
 from .compat import QtCore, QtWidgets
 from .lattice_core import SHAPES, is_walls
+from .i18n import tfmt, tjoin, tr, trn
 
-WAIT = "Click the solid body (or the closed mesh body) to fill with a lattice."
+WAIT = tr("Click the solid body (or the closed mesh body) to fill with a lattice.")
 SEE_THROUGH = 85  # percent: the body round the quick look of a lattice with a skin
 QUICK = 4.0  # seconds: a quick look that takes longer waits until Preview is ticked
 A_MESH = (
-    "The result is a mesh body: it can be exported, 3D printed, moved, cut and combined with the MESH "
-    "tools. Fillet, Shell, Press Pull and the other solid tools cannot work on it, so do those first."
+    tr("The result is a mesh body: it can be exported, 3D printed, moved, cut and combined with the MESH "
+    "tools. Fillet, Shell, Press Pull and the other solid tools cannot work on it, so do those first.")
 )
 # (key, property, label, unit)
 VALUES = (
-    ("size", "CellSize", "Cell Size", "mm"),
-    ("size_x", "CellSizeX", "Cell Size X", "mm"),
-    ("size_y", "CellSizeY", "Cell Size Y", "mm"),
-    ("size_z", "CellSizeZ", "Cell Size Z", "mm"),
-    ("solidity", "Solidity", "Solidity (%)", ""),
-    ("thickness", "Thickness", "Thickness", "mm"),
-    ("end_solidity", "EndSolidity", "Solidity at the End (%)", ""),
-    ("end_thickness", "EndThickness", "Thickness at the End", "mm"),
-    ("length", "GradeLength", "Change Within", "mm"),
-    ("skin", "Skin", "Skin Thickness", "mm"),
-    ("blend", "Blend", "Blend Distance", "mm"),
-    ("drain_size", "DrainDiameter", "Hole Diameter", "mm"),
-    ("move_x", "MoveX", "Move X", "mm"),
-    ("move_y", "MoveY", "Move Y", "mm"),
-    ("move_z", "MoveZ", "Move Z", "mm"),
-    ("turn_x", "TurnX", "Turn about X", "deg"),
-    ("turn_y", "TurnY", "Turn about Y", "deg"),
-    ("turn_z", "TurnZ", "Turn about Z", "deg"),
+    ("size", "CellSize", tr("Cell Size"), "mm"),
+    ("size_x", "CellSizeX", tr("Cell Size X"), "mm"),
+    ("size_y", "CellSizeY", tr("Cell Size Y"), "mm"),
+    ("size_z", "CellSizeZ", tr("Cell Size Z"), "mm"),
+    ("solidity", "Solidity", tr("Solidity (%)"), ""),
+    ("thickness", "Thickness", tr("Thickness"), "mm"),
+    ("end_solidity", "EndSolidity", tr("Solidity at the End (%)"), ""),
+    ("end_thickness", "EndThickness", tr("Thickness at the End"), "mm"),
+    ("length", "GradeLength", tr("Change Within"), "mm"),
+    ("skin", "Skin", tr("Skin Thickness"), "mm"),
+    ("blend", "Blend", tr("Blend Distance"), "mm"),
+    ("drain_size", "DrainDiameter", tr("Hole Diameter"), "mm"),
+    ("move_x", "MoveX", tr("Move X"), "mm"),
+    ("move_y", "MoveY", tr("Move Y"), "mm"),
+    ("move_z", "MoveZ", tr("Move Z"), "mm"),
+    ("turn_x", "TurnX", tr("Turn about X"), "deg"),
+    ("turn_y", "TurnY", tr("Turn about Y"), "deg"),
+    ("turn_z", "TurnZ", tr("Turn about Z"), "deg"),
 )
 LINKS = (("start", "StartFaces"), ("end", "EndFaces"), ("open", "OpenFaces"), ("drain", "DrainFaces"))
 NOTE_LINES, INFO_LINES = 4, 6
@@ -45,14 +46,14 @@ PLACE = tuple(key for key, _p, _l, _u in VALUES if key[:4] in ("move", "turn"))
 
 
 TIPS = (
-    ("shape", "Gyroid and the Schwarz cells are curved walls and print well without supports; the others "
-              "are struts"),
-    ("sizing", "Uniform: cells as wide as they are high. Non Uniform: a size for each direction"),
-    ("density", "Solidity: how much of the inside is material. Thickness: how thick the walls or struts are"),
-    ("grading", "Even, or denser at one end, at the skin or at the faces you click"),
-    ("skin_on", "All Faces: closed all round. With Open Faces: you can look in where you click. "
-                "None: the bare lattice"),
-    ("refinement", "How fine the curves are. High makes a bigger file and takes longer"),
+    ("shape", tr("Gyroid and the Schwarz cells are curved walls and print well without supports; the others "
+              "are struts")),
+    ("sizing", tr("Uniform: cells as wide as they are high. Non Uniform: a size for each direction")),
+    ("density", tr("Solidity: how much of the inside is material. Thickness: how thick the walls or struts are")),
+    ("grading", tr("Even, or denser at one end, at the skin or at the faces you click")),
+    ("skin_on", tr("All Faces: closed all round. With Open Faces: you can look in where you click. "
+                "None: the bare lattice")),
+    ("refinement", tr("How fine the curves are. High makes a bigger file and takes longer")),
 )
 
 
@@ -60,7 +61,7 @@ class LatticePanel(mesh_ui.MeshPanel):
     """Fusion's Volumetric Lattice: the body, the cell's shape, size and place, how solid it is (the
     same everywhere or changing), and our own skin round it."""
 
-    title = "Volumetric Lattice"
+    title = tr("Volumetric Lattice")
     icon = "lattice"
     step_kind = lattice.KIND
     solid_source = True
@@ -80,28 +81,28 @@ class LatticePanel(mesh_ui.MeshPanel):
         self._looks = {}  # body -> its Transparency before the quick look
         self.links = {"start": [], "end": [], "open": [], "drain": []}
         self.drain_near = []  # where the drain faces were clicked, in the component
-        self.fill = self.combo("Fill", lattice.FILLS, lattice.WHOLE, self.changed)
-        self.shape = self.combo("Cell Shape", SHAPES, start["CellShape"], self.changed)
-        self.sizing = self.combo("Cell Size Type", lattice.SIZINGS, lattice.SIZINGS[0], self.changed)
+        self.fill = self.combo(tr("Fill"), lattice.FILLS, lattice.WHOLE, self.changed)
+        self.shape = self.combo(tr("Cell Shape"), SHAPES, start["CellShape"], self.changed)
+        self.sizing = self.combo(tr("Cell Size Type"), lattice.SIZINGS, lattice.SIZINGS[0], self.changed)
         self._values(start, "size", "size_x", "size_y", "size_z")
         self.density = self.combo(
-            "Density by", lattice.DENSITIES, lattice.DENSITIES[0], self.changed)
-        self.grading = self.combo("Distribution", lattice.GRADINGS, lattice.EVEN, self.changed)
+            tr("Density by"), lattice.DENSITIES, lattice.DENSITIES[0], self.changed)
+        self.grading = self.combo(tr("Distribution"), lattice.GRADINGS, lattice.EVEN, self.changed)
         self._values(start, "solidity", "thickness", "end_solidity", "end_thickness")
-        self.direction = self.combo("Direction", lattice.DIRECTIONS, "Z", self.changed)
-        self.add_field("start", "Start Faces", "Select faces")
-        self.add_field("end", "End Faces", "Select faces")
+        self.direction = self.combo(tr("Direction"), lattice.DIRECTIONS, "Z", self.changed)
+        self.add_field("start", tr("Start Faces"), tr("Select faces"))
+        self.add_field("end", tr("End Faces"), tr("Select faces"))
         self._values(start, "length")
-        self.skin_on = self.combo("Skin", lattice.SKINS, lattice.CLOSED, self.changed)
-        self.add_field("open", "Open Faces", "Select faces")
+        self.skin_on = self.combo(tr("Skin"), lattice.SKINS, lattice.CLOSED, self.changed)
+        self.add_field("open", tr("Open Faces"), tr("Select faces"))
         self._values(start, "skin", "blend")
-        self.drain = self.check("Drain Holes", False, self._drain_ticked)
+        self.drain = self.check(tr("Drain Holes"), False, self._drain_ticked)
         self._values(start, "drain_size")
-        self.add_field("drain", "Drain Faces", "Lowest places")
-        self.place = self.check("Move or Turn the Cells", False, self.changed)
+        self.add_field("drain", tr("Drain Faces"), tr("Lowest places"))
+        self.place = self.check(tr("Move or Turn the Cells"), False, self.changed)
         self._values(start, *PLACE)
         self.refinement = self.combo(
-            "Refinement", lattice.REFINEMENTS, start["Refinement"], self.changed)
+            tr("Refinement"), lattice.REFINEMENTS, start["Refinement"], self.changed)
         for box, tip in TIPS:
             getattr(self, box).setToolTip(tip)
         self.formula_label = QtWidgets.QLabel("")
@@ -180,7 +181,7 @@ class LatticePanel(mesh_ui.MeshPanel):
         self._row(self.fields["open"].widget, skin_on == lattice.OPEN and not hollow)
         walls = is_walls(self.shape.currentText())
         self.layout.labelForField(self.numbers["thickness"].widget).setText(
-            "Wall Thickness" if walls else "Strut Thickness")
+            tr("Wall Thickness") if walls else tr("Strut Thickness"))
 
     def _has_hollow(self):
         """Whether the body has a closed hollow (looked at once for each state of it)."""
@@ -295,8 +296,8 @@ class LatticePanel(mesh_ui.MeshPanel):
 
     def _show_formulas(self):
         labels = {key: label for key, _prop, label, _unit in VALUES}
-        lines = ["%s = %s" % (labels[key], text) for key, text in self.formulas.items() if text]
-        self.formula_label.setText("\n".join(lines))
+        lines = [tfmt("{name} = {formula}", name=labels[key], formula=text) for key, text in self.formulas.items() if text]
+        self.formula_label.setText(tjoin("\n", lines))
         self.formula_label.setVisible(bool(lines))
 
     # -- picking --------------------------------------------------------------------------
@@ -307,7 +308,7 @@ class LatticePanel(mesh_ui.MeshPanel):
         if body is not None and bodies.has_solid(body):
             obj = body
         elif not mesh_ui.body_end(obj):
-            commands.tell("That has no inside to fill: click a solid body or a closed mesh body.")
+            commands.tell(tr("That has no inside to fill: click a solid body or a closed mesh body."))
             return
         if obj is self.body:
             self.set_active(self.first_waiting())
@@ -376,7 +377,7 @@ class LatticePanel(mesh_ui.MeshPanel):
         short = (sub or "").split(".")[-1]
         body = bodies.body_of(obj)
         if body is None or not short.startswith("Face"):
-            commands.tell("Click a face of a solid body.")
+            commands.tell(tr("Click a face of a solid body."))
             return
         links = {o: list(subs) for o, subs in self.links[name]}
         subs = links.setdefault(body, [])
@@ -401,7 +402,7 @@ class LatticePanel(mesh_ui.MeshPanel):
     def _show_links(self):
         for name, links in self.links.items():
             count = sum(len(subs) for _o, subs in links)
-            self.fields[name].set_text("%d face%s" % (count, "" if count == 1 else "s") if count else "")
+            self.fields[name].set_text(trn("{n} face", "{n} faces", count) if count else "")
 
     # -- what it says ---------------------------------------------------------------------
     def report(self):
@@ -418,10 +419,10 @@ class LatticePanel(mesh_ui.MeshPanel):
         if said:
             self.message.setText("⚠ " + said)
             return
-        lines.append("OK makes about %s triangles." % rounded(found[0]))
+        lines.append(tr("OK makes about {count} triangles.", count=rounded(found[0])))
         if found[1] > 5.0:
-            lines[-1] += " That takes some time; Esc stops it."
-        self.say("\n".join(lines))
+            lines[-1] += " " + tr("That takes some time; Esc stops it.")
+        self.say(tjoin("\n", lines))
         if self._look_down:
             self._look_down = False
             QtCore.QTimer.singleShot(0, self._show_end)  # (when the new rows have their places)
@@ -476,14 +477,14 @@ class LatticePanel(mesh_ui.MeshPanel):
 def rounded(count):
     """12,345 as "12,000", 1,234,567 as "1.2 million"."""
     if count >= 1e6:
-        return "%.1f million" % (count / 1e6)
+        return tr("{number} million", number="%.1f" % (count / 1e6))
     digits = 10 ** max(0, len(str(int(count))) - 2)
     return format(int(round(count / digits)) * digits, ",")
 
 
 class LatticeCommand(mesh_ui._MeshCommand):
-    text = "Volumetric Lattice"
-    tip = "Fills a body with a lattice inside a solid skin"
+    text = tr("Volumetric Lattice")
+    tip = tr("Fills a body with a lattice inside a solid skin")
     icon = "lattice"
     panel = LatticePanel
 
@@ -497,11 +498,11 @@ class LatticeCommand(mesh_ui._MeshCommand):
     def run(self):
         doc = App.ActiveDocument
         if doc is None:
-            commands.tell("Open or start a design first.")
+            commands.tell(tr("Open or start a design first."))
             return
         body = self.preselected(doc)
         if body is None and not bodies.solid_bodies(doc) and not mesh.mesh_bodies(doc):
-            commands.tell("There is no body to fill with a lattice yet.")
+            commands.tell(tr("There is no body to fill with a lattice yet."))
             return
         mesh_ui._open(LatticePanel, body)
 

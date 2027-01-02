@@ -23,10 +23,11 @@ import re
 
 from . import connect, geom, items, netlist, place, poly
 from .dru import read as read_custom
-from .finding import Finding, sort, worse
+from .finding import Finding, big, sort, worse
 from .geom import Shape
 from .model import field_value
 from .netrules import NetRules, own_clearance, pair_base, pair_partner
+from ..i18n import tfmt, tjoin, tr, trn
 
 EPSILON = 500  # nm
 COURTYARD_SLACK = 10_000  # nm: courtyards that share less than this are taken as touching (KiCad 10 does the same)
@@ -88,7 +89,8 @@ SEVERITIES = {
     "zones_intersect": "error",
 }
 
-# what KiCad checks and we do not, and why
+# what KiCad checks and we do not, and why (for who works on the program)
+# no-tr: begin
 NOT_CHECKED = {
     "assertion_failure": "free assertions of custom rules are not evaluated",
     "copper_sliver": "thin slivers of a pour are not looked for (the pour itself leaves none below the zone's smallest width)",
@@ -103,6 +105,7 @@ NOT_CHECKED = {
     "track_on_post_machined_layer": "there is no back drilling or milling of via ends",
     "tuning_profile_track_geometries": "there are no tuning profiles",
 }
+# no-tr: end
 
 LENGTH_KINDS = ("length", "skew", "via_count", "track_segment_length", "diff_pair_gap", "diff_pair_uncoupled")
 PARITY_RULES = ("missing_footprint", "extra_footprint", "duplicate_footprints", "net_conflict", "footprint_symbol_mismatch",
@@ -389,31 +392,37 @@ class Checker:
     # -------------------------------------------------------------------------------------------- saying it
     def size(self, value):
         if self.unit in ("in", "mil"):
-            return "%s mil" % _short(value / 25_400, 2)
+            return "%s mil" % _short(value / 25_400, 2)  # no-tr
         return "%s mm" % _short(value / 1_000_000, 4)
 
-    def called(self, item):
-        """What the thing is, for the person: "track (GND)", "pad 3 of U1 (GND)"."""
+    def called(self, item, its_hole=False):
+        """What the thing is, for the person: "track (GND)", "pad 3 of U1 (GND)". `its_hole`: for a sentence about the hole of
+        it: "U1 (GND)" is enough then for a bare one."""
         kind, thing, owner = item.kind, item.thing, item.owner
-        of = " of %s" % (owner.reference or owner.name) if owner is not None else ""
+        part = (owner.reference or owner.name) if owner is not None else ""
         if kind == "courtyard":
-            return owner.reference or owner.name
-        net = " (%s)" % item.net if item.net else ""
-        if hasattr(thing, "drill_height"):
-            name = "pad %s" % thing.number if thing.number else ("hole" if thing.kind == "npth" else "pad")
-            return name + of + net
-        if hasattr(thing, "drill"):
-            return "via" + net
-        if kind in ("track", "arc"):
-            return "track" + net
-        if kind == "zone":
-            return ("zone %s" % thing.name if thing.name else "zone") + net
+            return part
         if kind == "text":
-            word = getattr(thing, "value", None) or getattr(thing, "text", "")
-            return 'text "%s"' % word[:30] + of
-        if kind == "edge":
-            return "the board's edge"
-        return "drawing" + of + net
+            word = (getattr(thing, "value", None) or getattr(thing, "text", ""))[:30]
+            return tr('text "{text}"', text=word) if owner is None else tr('text "{text}" of {part}', text=word, part=part)
+        if kind == "edge" and not hasattr(thing, "drill"):
+            return tr("the board's edge")
+        if hasattr(thing, "drill_height"):
+            if thing.number:
+                name = tr("pad {number}", number=thing.number) if owner is None else tr("pad {number} of {part}", number=thing.number, part=part)
+            elif thing.kind == "npth":
+                name = tr("hole") if owner is None else part if its_hole else tr("hole of {part}", part=part)
+            else:
+                name = tr("pad", about="copper on a circuit board") if owner is None else tr("pad of {part}", part=part)
+        elif hasattr(thing, "drill"):
+            name = tr("via", about="copper on a circuit board")
+        elif kind in ("track", "arc"):
+            name = tr("track", about="copper on a circuit board")
+        elif kind == "zone":
+            name = tr("zone {zone}", zone=thing.name) if thing.name else tr("zone", about="copper on a circuit board")
+        else:
+            name = tr("drawing", about="something drawn") if owner is None else tr("drawing of {part}", part=part)
+        return tfmt("{name} ({net})", name=name, net=item.net) if item.net else name
 
     def add(self, rule, text, uids, spot=None, layer="", value=None, limit=None, level=None):
         """Keeps the finding; of the same things and rule, the worst one."""
@@ -533,17 +542,17 @@ class Checker:
             return
         spot = geom.nearest(a.shape, b.shape, gap or 0)
         uids = [a.uid, b.uid]
-        names = self.called(a), self.called(b)
+        one, two = self.called(a), self.called(b)
         if gap is None or gap <= 0:
             if a.kind == b.kind == "track" and a.net and b.net and _cross(a.thing, b.thing):
-                self.add("tracks_crossing", "Two tracks cross: %s and %s." % names, uids, spot, layer, 0, limit, level)
+                self.add("tracks_crossing", tr("Two tracks cross: {one} and {two}.", one=one, two=two), uids, spot, layer, 0, limit, level)
             elif a.net and b.net:
-                self.add("shorting_items", "A short: %s touches %s." % names, uids, spot, layer, 0, limit, level)
+                self.add("shorting_items", tr("A short: {one} touches {two}.", one=one, two=two), uids, spot, layer, 0, limit, level)
             else:
-                self.add("clearance", "%s touches %s." % (_big(names[0]), names[1]), uids, spot, layer, 0, limit, level)
+                self.add("clearance", tr("{one} touches {two}.", one=big(one), two=two), uids, spot, layer, 0, limit, level)
             return
         self.add(
-            "clearance", "%s and %s are %s apart; %s is needed." % (_big(names[0]), names[1], self.size(gap), self.size(limit)),
+            "clearance", tr("{one} and {two} are {gap} apart; {limit} is needed.", one=big(one), two=two, gap=self.size(gap), limit=self.size(limit)),
             uids, spot, layer, gap, limit, level)
 
     def on_copper(self):
@@ -557,7 +566,7 @@ class Checker:
             every = max(200, len(there) // 5)
             for number, a in enumerate(there):
                 if not number % every:
-                    self.step((turn + number / len(there)) / len(layers), "clearance on " + layer)
+                    self.step((turn + number / len(there)) / len(layers), "clearance on " + layer)  # no-tr
                 if a.kind == "zone":
                     continue
                 net = a.net
@@ -614,7 +623,7 @@ class Checker:
         gap = max(gap, 0)
         self.add(
             "hole_clearance",
-            "The hole of %s is %s from %s; %s is needed." % (self.called(hole).removeprefix("hole of "), self.size(gap), self.called(one), self.size(want)),
+            tr("The hole of {thing} is {gap} from {other}; {limit} is needed.", thing=self.called(hole, its_hole=True), gap=self.size(gap), other=self.called(one), limit=self.size(want)),
             [hole.uid, one.uid], geom.nearest(hole.shape, one.shape), layer, gap, want, level)
 
     def hole_and_hole(self, a, b, most):
@@ -624,7 +633,7 @@ class Checker:
         if getattr(a.thing, "kind", "") == getattr(b.thing, "kind", "") == "micro":
             return  # made by a laser: no drill that could break through
         if a.shape.points == b.shape.points:
-            self.add("holes_co_located", "Two holes in one place: %s and %s." % (self.called(a), self.called(b)),
+            self.add("holes_co_located", tr("Two holes in one place: {one} and {two}.", one=self.called(a), two=self.called(b)),
                      [a.uid, b.uid], a.shape.points[0], "", 0)
             return
         gap = geom.closer(a.shape, b.shape, most - EPSILON)
@@ -637,8 +646,8 @@ class Checker:
         if gap >= want - EPSILON:
             return
         gap = max(gap, 0)
-        self.add("hole_to_hole", "The holes of %s and %s are %s apart; %s is needed." % (
-            self.called(a), self.called(b), self.size(gap), self.size(want)),
+        self.add("hole_to_hole", tr("The holes of {one} and {two} are {gap} apart; {limit} is needed.",
+            one=self.called(a), two=self.called(b), gap=self.size(gap), limit=self.size(want)),
             [a.uid, b.uid], geom.nearest(a.shape, b.shape), "", gap, want, level)
 
     def on_holes(self):
@@ -689,12 +698,12 @@ class Checker:
             return
         self.near_edge(
             item, self.rules.edge_clearance, "copper_edge_clearance", "edge_clearance",
-            lambda gap, want: "%s is %s from the board's edge; %s is needed." % (_big(self.called(item)), self.size(gap), self.size(want))
-            if gap > 0 else "%s runs over the board's edge." % _big(self.called(item)))
+            lambda gap, want: tr("{item} is {gap} from the board's edge; {limit} is needed.", item=big(self.called(item)), gap=self.size(gap), limit=self.size(want))
+            if gap > 0 else tr("{item} runs over the board's edge.", item=big(self.called(item))))
 
     def on_edges(self):
         for layer in self.copper:
-            self.step(None, "the board's edge")
+            self.step(None, "the board's edge")  # no-tr
             for item in self.state.on(layer):
                 self.edge_of(item)
 
@@ -717,32 +726,34 @@ class Checker:
                 self._pad(item)
 
     def _between(self, item, kind, low, value, rule, name, layer="", spot=None):
-        """Is a size below its limit, or outside a custom rule's?"""
+        """Is a size below its limit, or outside a custom rule's? `name(item)`: whose size it is, for the sentence."""
         high, level = None, None
         found = self.custom_limit(kind, item, None, layer)
         if found is not None and (found[1].min is not None or found[1].max is not None):
             low, high, level = found[1].min or 0, found[1].max, found[0].severity or None
         shape = item.shape.points[len(item.shape.points) // 2] if spot is None else spot
         if value < low:
-            self.add(rule, "%s of %s: %s; at least %s is needed." % (name, self.called(item), self.size(value), self.size(low)),
+            self.add(rule, tr("{what}: {size}; at least {limit} is needed.", what=name(self.called(item)), size=self.size(value), limit=self.size(low)),
                      [item.uid], shape, layer, value, low, level)
         elif high is not None and value > high:
-            self.add(rule, "%s of %s: %s; at most %s is allowed." % (name, self.called(item), self.size(value), self.size(high)),
+            self.add(rule, tr("{what}: {size}; at most {limit} is allowed.", what=name(self.called(item)), size=self.size(value), limit=self.size(high)),
                      [item.uid], shape, layer, value, high, level)
 
     def _width(self, item):
         one = item.thing
         spot = ((one.x1 + one.x2) // 2, (one.y1 + one.y2) // 2) if item.kind == "track" else None
-        self._between(item, "track_width", self.rules.track, one.width, "track_width", "The width", one.layer, spot)
+        self._between(item, "track_width", self.rules.track, one.width, "track_width",
+                      lambda item: tr("The width of {item}", item=item), one.layer, spot)
 
     def _via(self, item):
         via, rules = item.thing, self.rules
         micro, spot = via.kind == "micro", (via.x, via.y)
-        self._between(item, "via_diameter", rules.micro_via if micro else rules.via, via.size, "via_diameter", "The diameter", "", spot)
+        self._between(item, "via_diameter", rules.micro_via if micro else rules.via, via.size, "via_diameter",
+                      lambda item: tr("The diameter of {item}", item=item), "", spot)
         self._between(item, "hole_size", rules.micro_drill if micro else rules.drill, via.drill,
-                      "microvia_drill_out_of_range" if micro else "drill_out_of_range", "The drill", "", spot)
-        self._between(item, "annular_width", rules.annular, max(0, (via.size - via.drill) // 2), "annular_width",
-                      "The ring round the hole", "", spot)
+                      "microvia_drill_out_of_range" if micro else "drill_out_of_range",
+                      lambda item: tr("The drill of {item}", item=item), "", spot)
+        self._between(item, "annular_width", rules.annular, max(0, (via.size - via.drill) // 2), "annular_width", _ring_of, "", spot)
 
     def _pad(self, item):
         pad, footprint = item.thing, item.owner
@@ -751,16 +762,17 @@ class Checker:
         uid = [item.uid]
         if pad.drill > 0:
             small = min(pad.drill, pad.drill_height or pad.drill)
-            self._between(item, "hole_size", self.rules.drill, small, "drill_out_of_range", "The hole", "", spot)
+            self._between(item, "hole_size", self.rules.drill, small, "drill_out_of_range",
+                          lambda item: tr("The hole of {item}", item=item), "", spot)
         if pad.kind != "thru":
             return
         if pad.drill <= 0:
-            self.add("padstack_invalid", "%s is a plated hole without a drill size." % _big(name), uid, spot)
+            self.add("padstack_invalid", tr("{pad} is a plated hole without a drill size.", pad=big(name)), uid, spot)
             return
         ring = annular_ring(pad)
         if ring is None:
             return
-        self._between(item, "annular_width", self.rules.annular, max(0, ring), "annular_width", "The ring round the hole", "", spot)
+        self._between(item, "annular_width", self.rules.annular, max(0, ring), "annular_width", _ring_of, "", spot)
 
     def on_sizes(self):
         for one in self.board.tracks:
@@ -776,34 +788,34 @@ class Checker:
         for one in self.board.footprints:
             for number, pad in enumerate(one.pads):
                 uid, spot = items.pad_uid(one, pad, number), place.pad_position(one, pad)
-                name = "Pad %s of %s" % (pad.number, one.reference) if pad.number else "A pad of %s" % one.reference
+                name = tr("Pad {number} of {part}", number=pad.number, part=one.reference) if pad.number else tr("A pad of {part}", part=one.reference)
                 layers = place.expand_layers(pad.layers, self.copper)
                 on = [layer for layer in layers if layer.endswith(".Cu")]
                 if pad.kind == "smd" and "F.Cu" in on and "B.Cu" in on:
-                    self.add("padstack", "%s is a surface pad, but has copper on both sides." % name, [uid], spot)
+                    self.add("padstack", tr("{pad} is a surface pad, but has copper on both sides.", pad=name), [uid], spot)
                 if pad.shape == "custom" and on and pieces_of_pad(self.state, one, pad, on[0]) > 1:
-                    self.add("padstack_invalid", "%s is drawn in pieces that do not touch: only one of them is soldered." % name, [uid], spot)
+                    self.add("padstack_invalid", tr("{pad} is drawn in pieces that do not touch: only one of them is soldered.", pad=name), [uid], spot)
                 if pad.purpose == "castellated" and pad.kind != "thru":
-                    self.add("padstack", "%s is a castellated pad, but has no plated hole." % name, [uid], spot)
+                    self.add("padstack", tr("{pad} is a castellated pad, but has no plated hole.", pad=name), [uid], spot)
                 if pad.shape != "custom" and any(layer.endswith(".Paste") for layer in layers):
                     ratio = items.paste_ratio_of(self.board, one, pad)
                     less = -items.margin_of(self.board, one, pad, "paste")
                     small = min(pad.width, pad.height)
                     if small > 0 and less - small * ratio >= small / 2:
-                        self.add("padstack", "%s gets no solder paste: the opening for it is made smaller than nothing." % name, [uid], spot)
+                        self.add("padstack", tr("{pad} gets no solder paste: the opening for it is made smaller than nothing.", pad=name), [uid], spot)
                 if pad.kind == "thru" and pad.drill > 0:
                     if not on:
-                        self.add("padstack", "%s is a plated hole without copper on any layer." % name, [uid], spot)
+                        self.add("padstack", tr("{pad} is a plated hole without copper on any layer.", pad=name), [uid], spot)
                     elif drilled_away(pad):
-                        self.add("padstack", "%s: the drill leaves no copper of it." % name, [uid], spot)
+                        self.add("padstack", tr("{pad}: the drill leaves no copper of it.", pad=name), [uid], spot)
         for one in self.board.tracks:
             if one.layer not in copper:
-                self.add("item_on_disabled_layer", "A track is on %s, a layer this board does not have." % one.layer,
+                self.add("item_on_disabled_layer", tr("A track is on {layer}, a layer this board does not have.", layer=one.layer),
                          [one.uid], (one.x1, one.y1), one.layer)
         for one in self.board.vias:
             for layer in one.layers:
                 if one.kind != "through" and layer not in copper:
-                    self.add("item_on_disabled_layer", "A via goes to %s, a layer this board does not have." % layer,
+                    self.add("item_on_disabled_layer", tr("A via goes to {layer}, a layer this board does not have.", layer=layer),
                              [one.uid], (one.x, one.y), layer)
 
     # ------------------------------------------------------------------------------------------- courtyards
@@ -827,7 +839,7 @@ class Checker:
             if not any(geom.touches(geom.area(one), geom.area(two)) for one in inner[0] for two in inner[1]):
                 return
             gap = 0
-        self.add("courtyards_overlap", "%s and %s are in each other's way: their courtyards overlap." % (self.called(a), self.called(b)),
+        self.add("courtyards_overlap", tr("{one} and {two} are in each other's way: their courtyards overlap.", one=self.called(a), two=self.called(b)),
                  [a.uid, b.uid], geom.nearest(a.shape, b.shape), a.layer, gap, want, level)
 
     def on_courtyards(self):
@@ -858,14 +870,14 @@ class Checker:
             have = {one.owner.uid for one in found} | {one.uid for one in owners.values()}
             for one in self.board.footprints:
                 if one.uid not in have and not one.allow_missing_courtyard:
-                    self.add("missing_courtyard", "%s has no courtyard." % (one.reference or one.name), [one.uid], (one.x, one.y))
+                    self.add("missing_courtyard", tr("{part} has no courtyard.", part=one.reference or one.name), [one.uid], (one.x, one.y))
         if self.wants("pth_inside_courtyard", "npth_inside_courtyard"):
             for yard in found:
                 for hole in self.state.near("holes", yard.shape.bounds):
                     if hole.owner is not None and hole.owner is not yard.owner and geom.touches(hole.shape, yard.shape):
                         self.add(
                             "npth_inside_courtyard" if hole.kind == "npth" else "pth_inside_courtyard",
-                            "%s is in the courtyard of %s." % (_big(self.called(hole)), self.called(yard)),
+                            tr("{hole} is in the courtyard of {part}.", hole=big(self.called(hole)), part=self.called(yard)),
                             [hole.uid, yard.uid], hole.shape.points[0], yard.layer)
 
     # -------------------------------------------------------------------------------------------- keep-outs
@@ -876,9 +888,8 @@ class Checker:
                 continue
             layers = place.expand_layers(zone.layers, self.copper)
             areas = [geom.area(polygon) for polygon in zone.outline if polygon and len(polygon[0]) > 2]
-            where = 'the keep-out area "%s"' % zone.name if zone.name else "a keep-out area"
             for area in areas:
-                self._keepout(zone, layers, area, where, only_uids)
+                self._keepout(zone, layers, area, only_uids)
         rules = self.custom.of("disallow")
         if rules:
             for item in self._everything():
@@ -906,16 +917,22 @@ class Checker:
         for rule, constraint in rules:
             if rule.fits(node, None, layer, self.env):
                 if any(word in constraint.words for word in kinds):
-                    self.add("items_not_allowed", '%s is not allowed here (custom rule "%s").' % (_big(self.called(item)), rule.name),
+                    self.add("items_not_allowed", tr('{item} is not allowed here (custom rule "{rule}").', item=big(self.called(item)), rule=rule.name),
                              [item.uid], item.shape.points[0], layer, level=rule.severity or None)
                 return
 
-    def _keepout(self, zone, layers, area, where, only_uids):
+    def _keepout(self, zone, layers, area, only_uids):
         no = zone.keepout
+
+        def words(item):
+            if zone.name:
+                return tr('{item} is not allowed in the keep-out area "{zone}".', item=item, zone=zone.name)
+            return tr("{item} is not allowed in a keep-out area.", item=item)
+
         copper = [layer for layer in self.copper if layer in layers]
 
         def report(item, spot):
-            self.add("items_not_allowed", "%s is not allowed in %s." % (_big(self.called(item)), where), [item.uid], spot, item.layer)
+            self.add("items_not_allowed", words(big(self.called(item))), [item.uid], spot, item.layer)
 
         for layer in copper:
             for item in self.state.near(layer, area.bounds):
@@ -939,7 +956,7 @@ class Checker:
                 if side not in layers or zone in yard.owner.zones or (only_uids is not None and yard.owner.uid not in only_uids):
                     continue
                 if _overlap(yard.shape, area):
-                    self.add("items_not_allowed", "%s is not allowed in %s." % (self.called(yard), where), [yard.owner.uid],
+                    self.add("items_not_allowed", words(self.called(yard)), [yard.owner.uid],
                              geom.nearest(yard.shape, area), side)
 
     # ------------------------------------------------------------------------------------------- connections
@@ -947,16 +964,16 @@ class Checker:
         wires, pieces = self.wires, self.wires.pieces
         if self.wants("unconnected_items"):
             for net, a, b, one, two in wires.airwires():
-                self.add("unconnected_items", "%s is not connected yet: %s to %s." % (
-                    net, self._by_key(one), self._by_key(two)), [one, two], a, "", math.dist(a, b))
+                self.add("unconnected_items", tr("{net} is not connected yet: {one} to {two}.",
+                    net=net, one=self._by_key(one), two=self._by_key(two)), [one, two], a, "", math.dist(a, b))
         if self.wants("isolated_copper"):
             for net in wires.nets():
                 for piece in wires.lone_islands(net):
                     layer = piece.items[0].layer
-                    self.add("isolated_copper", "A piece of %s on %s reaches no pad." % (self.called(piece.items[0]), layer),
+                    self.add("isolated_copper", tr("A piece of {zone} on {layer} reaches no pad.", zone=self.called(piece.items[0]), layer=layer),
                              [piece.uid], piece.items[0].shape.points[0], layer)
         if self.wants("track_dangling", "via_dangling"):
-            self.step(None, "loose ends")
+            self.step(None, "loose ends")  # no-tr
             for key, piece in pieces.items():
                 if piece.kind in ("track", "arc"):
                     self._loose_track(piece, wires)
@@ -968,7 +985,8 @@ class Checker:
                     items_ = self.state.of(one.uid)
                     if items_ and self._loose_alone(one, items_):
                         spot = (one.x, one.y) if rule == "via_dangling" else (one.x1, one.y1)
-                        self.add(rule, "A %s without a net leads nowhere." % rule[: rule.index("_")], [one.uid], spot, items_[0].layer)
+                        text = tr("A via without a net leads nowhere.") if rule == "via_dangling" else tr("A track without a net leads nowhere.")
+                        self.add(rule, text, [one.uid], spot, items_[0].layer)
 
     def _loose_alone(self, one, there):
         for item in there:
@@ -1002,7 +1020,7 @@ class Checker:
             held = [a or b for a, b in zip(held, meets)]
         for (spot, _end), good in zip(ends, held):
             if not good:
-                self.add("track_dangling", "%s has an end that leads nowhere." % _big(self.called(piece.items[0])),
+                self.add("track_dangling", tr("{track} has an end that leads nowhere.", track=big(self.called(piece.items[0]))),
                          [piece.uid], spot, layer)
                 return
 
@@ -1016,8 +1034,9 @@ class Checker:
         layers &= {item.layer for item in piece.items}
         if len(layers) < 2:
             found = self.custom_limit("via_dangling", piece.items[0])
-            where = "is connected on one layer only" if layers else "is not connected to anything"
-            self.add("via_dangling", "%s %s." % (_big(self.called(piece.items[0])), where), [piece.uid],
+            via = big(self.called(piece.items[0]))
+            text = tr("{via} is connected on one layer only.", via=via) if layers else tr("{via} is not connected to anything.", via=via)
+            self.add("via_dangling", text, [piece.uid],
                      (piece.thing.x, piece.thing.y), "", len(layers), 2, found and found[0].severity or None)
 
     # -------------------------------------------------------------------------------------------------- pours
@@ -1033,7 +1052,9 @@ class Checker:
                         continue
                     if any(geom.touches(geom.area(p), geom.area(q)) for p in outline_a for q in outline_b):
                         spot = geom.nearest(geom.area(outline_a[0]), geom.area(outline_b[0]))
-                        self.add("zones_intersect", "Two pours of %s overlap and have the same rank: which one is poured first is not said." % (a.net or "no net"),
+                        text = (tr("Two pours of {net} overlap and have the same rank: which one is poured first is not said.", net=a.net) if a.net
+                                else tr("Two pours of no net overlap and have the same rank: which one is poured first is not said."))
+                        self.add("zones_intersect", text,
                                  [a.uid, b.uid], spot, sorted(layers_a & layers_b)[0])
         if self.wants("starved_thermal"):
             self._thermals(zones)
@@ -1047,7 +1068,7 @@ class Checker:
                 continue
             held = {}  # (pad, layer) -> [its Item, the zone's, spokes, of them to a scrap]: over all pieces of the pour
             for item in self.state.of(zone.uid):
-                self.step(None, "thermal pads")
+                self.step(None, "thermal pads")  # no-tr
                 fill = item.shape
                 for pad in self.state.near(item.layer, fill.bounds):
                     if pad.kind != "pad" or pad.net != zone.net or not self.thermal(zone, pad):
@@ -1065,12 +1086,12 @@ class Checker:
                     want, level = found[1].min, found[0].severity or None
                 place_of = place.pad_position(pad.owner, pad.thing)
                 if 0 < count < want:
-                    self.add("starved_thermal", "%s is held by %d thermal spoke%s on %s; %d are needed." % (
-                        _big(self.called(pad)), count, "" if count == 1 else "s", item.layer, want),
+                    self.add("starved_thermal", trn("{pad} is held by {n} thermal spoke on {layer}; {limit} are needed.", "{pad} is held by {n} thermal spokes on {layer}; {limit} are needed.",
+                        count, pad=big(self.called(pad)), layer=item.layer, limit="%d" % want),
                         [zone.uid, pad.uid], place_of, item.layer, count, want, level)
                 elif 0 < count - scrap < want:
-                    self.add("starved_thermal", "%s: %d of its thermal spokes on %s lead%s to a scrap of the pour that touches nothing else." % (
-                        _big(self.called(pad)), scrap, item.layer, "s" if scrap == 1 else ""),
+                    self.add("starved_thermal", trn("{pad}: {n} of its thermal spokes on {layer} leads to a scrap of the pour that touches nothing else.", "{pad}: {n} of its thermal spokes on {layer} lead to a scrap of the pour that touches nothing else.",
+                        scrap, pad=big(self.called(pad)), layer=item.layer),
                         [zone.uid, pad.uid], place_of, item.layer, count - scrap, want, level)
 
     def _leading_in(self, pad, item):
@@ -1117,17 +1138,17 @@ class Checker:
                 limit, level = found[1].min, found[0].severity or None
             if limit <= 0:
                 continue
-            self.step(None, "narrow places of the pours")
+            self.step(None, "narrow places of the pours")  # no-tr
             for spot, wide in necks(item.shape, limit):
-                self.add("connection_width", "%s is only %s wide here; %s is needed." % (
-                    _big(self.called(item)), self.size(wide), self.size(limit)), [zone.uid], spot, item.layer, wide, limit, level)
+                self.add("connection_width", tr("{item} is only {width} wide here; {limit} is needed.",
+                    item=big(self.called(item)), width=self.size(wide), limit=self.size(limit)), [zone.uid], spot, item.layer, wide, limit, level)
 
     # ---------------------------------------------------------------------------------- mask, silk and texts
     def on_silk(self):
         rules = self.rules
         for side in ("F", "B"):
             silk, bare = self.state.on(side + ".SilkS"), {}
-            self.step(None, "the silkscreen")
+            self.step(None, "the silkscreen")  # no-tr
             if self.wants("silk_over_copper") and self.board.mask_min_width > 0:
                 self._silk_and_real_mask(side, silk)
             elif self.wants("silk_over_copper"):
@@ -1153,7 +1174,7 @@ class Checker:
             if self.wants("silk_edge_clearance"):
                 for one in silk:
                     self.near_edge(one, rules.silk_clearance, "silk_edge_clearance", "silk_clearance",
-                                   lambda gap, want, one=one: "%s runs over the board's edge." % _big(self.called(one)))
+                                   lambda gap, want, one=one: tr("{item} runs over the board's edge.", item=big(self.called(one))))
 
     def _silk_and_real_mask(self, side, silk):
         """With a smallest width given for the mask it is taken as it is made: openings with their margin, and what is too
@@ -1173,8 +1194,8 @@ class Checker:
                         hit = min(close, key=lambda mask: geom.distance(one.shape, mask.shape))
             found = self.custom_limit("silk_clearance", one, hit, one.layer) if hit is not None else None
             if hit is not None:
-                self.add("silk_over_copper", "%s runs over the opening of the solder mask at %s, where nothing is printed." % (
-                    _big(self.called(one)), self.called(hit)), [one.uid, hit.uid], geom.nearest(one.shape, hit.shape), one.layer, 0,
+                self.add("silk_over_copper", tr("{print} runs over the opening of the solder mask at {pad}, where nothing is printed.",
+                    print=big(self.called(one)), pad=self.called(hit)), [one.uid, hit.uid], geom.nearest(one.shape, hit.shape), one.layer, 0,
                     0, found and found[0].severity or None)
 
     @staticmethod
@@ -1192,7 +1213,7 @@ class Checker:
         gap = geom.closer(silk.shape, mask.shape, want - EPSILON) if want > EPSILON else (
             0 if _overlap(silk.shape, mask.shape) else None)
         if gap is not None:
-            self.add("silk_over_copper", "%s runs over %s, where nothing is printed." % (_big(self.called(silk)), self.called(mask)),
+            self.add("silk_over_copper", tr("{print} runs over {pad}, where nothing is printed.", print=big(self.called(silk)), pad=self.called(mask)),
                      [silk.uid, mask.uid], geom.nearest(silk.shape, mask.shape), silk.layer, max(gap, 0), want, level)
         return gap is not None
 
@@ -1207,7 +1228,7 @@ class Checker:
             want, level = found[1].min, found[0].severity or None
         gap = geom.closer(a.shape, b.shape, want - EPSILON) if want > EPSILON else (0 if _overlap(a.shape, b.shape) else None)
         if gap is not None:
-            self.add("silk_overlap", "%s and %s are printed over each other." % (_big(self.called(a)), self.called(b)),
+            self.add("silk_overlap", tr("{one} and {two} are printed over each other.", one=big(self.called(a)), two=self.called(b)),
                      [a.uid, b.uid], geom.nearest(a.shape, b.shape), a.layer, max(gap, 0), want, level)
 
     def on_mask(self):
@@ -1216,14 +1237,14 @@ class Checker:
         reach = int(self._project_mm("solder_mask_to_copper_clearance"))
         free = any("allow_soldermask_bridges_in_footprints yes" in one for one in self.board.setup_extra)
         for side in ("F", "B"):
-            self.step(None, "the solder mask")
+            self.step(None, "the solder mask")  # no-tr
             openings = self.state.on(side + ".Mask")
             order = {id(one): number for number, one in enumerate(openings)}
             alone = {id(one) for one in openings if self._only_an_opening(one, side)}
             for number, one in enumerate(openings):
                 for other in self.state.near(side + ".Mask", one.shape.bounds, web):
                     if order[id(other)] > number and not {id(one), id(other)} & alone:
-                        self._mask_pair(one, other, side, web, free, "The solder mask between %s and %s is missing or too thin: solder may join them.")
+                        self._mask_pair(one, other, side, web, free, _thin_mask)
                 under = self.state.near(side + ".Cu", one.shape.bounds, reach)
                 if id(one) in alone:
                     beside = [other for other in self.state.near(side + ".Mask", one.shape.bounds, web) if id(other) not in alone]
@@ -1231,7 +1252,7 @@ class Checker:
                     continue
                 for other in under:
                     if other.kind != "pad" or side + ".Mask" not in self.node(other).layers:
-                        self._mask_pair(one, other, side, reach, free, "The opening of the solder mask of %s lies over %s: solder may join them.")
+                        self._mask_pair(one, other, side, reach, free, _open_mask)
 
     def _only_an_opening(self, item, side):
         """Is it an opening with no copper of its own (drawn on the mask, or a pad that is on the mask alone)?"""
@@ -1255,15 +1276,15 @@ class Checker:
             if first is None:
                 first = one
             elif not self.tied(first, one):
-                self.add("solder_mask_bridge", "The opening of the solder mask of %s bares both %s and %s: solder may join them." % (
-                    self.called(opening), self.called(first), self.called(one)), [opening.uid, first.uid, one.uid],
+                self.add("solder_mask_bridge", tr("The opening of the solder mask of {opening} bares both {one} and {two}: solder may join them.",
+                    opening=self.called(opening), one=self.called(first), two=self.called(one)), [opening.uid, first.uid, one.uid],
                     geom.nearest(opening.shape, one.shape), side + ".Mask", 0, reach)
 
     def _project_mm(self, key):
         found = self.rules.project.get("board", {}).get("design_settings", {}).get("rules", {}).get(key, 0)
         return (found or 0) * 1_000_000
 
-    def _mask_pair(self, a, b, side, reach, free, text):
+    def _mask_pair(self, a, b, side, reach, free, words):
         if a.thing is b.thing or (a.net == b.net and a.net):
             return
         if _bare_hole(a) or _bare_hole(b):
@@ -1283,7 +1304,7 @@ class Checker:
             return
         gap = geom.closer(a.shape, b.shape, reach - EPSILON) if reach > EPSILON else (0 if _overlap(a.shape, b.shape) else None)
         if gap is not None:
-            self.add("solder_mask_bridge", text % (self.called(a), self.called(b)), [a.uid, b.uid],
+            self.add("solder_mask_bridge", words(self.called(a), self.called(b)), [a.uid, b.uid],
                      geom.nearest(a.shape, b.shape), side + ".Mask", max(gap, 0), reach)
 
     # --------------------------------------------------------------------- lengths and pairs (custom rules only)
@@ -1304,18 +1325,19 @@ class Checker:
         for pieces in tracks.values():
             for item, long in pieces:
                 spot = ((item.thing.x1 + item.thing.x2) // 2, (item.thing.y1 + item.thing.y2) // 2)
-                self._between(item, "track_segment_length", 0, long, "track_segment_length", "The length", item.layer, spot)
+                self._between(item, "track_segment_length", 0, long, "track_segment_length",
+                              lambda item: tr("The length of {item}", item=item), item.layer, spot)
         totals = {}
         for net, pieces in tracks.items():
             total = sum(long for _item, long in pieces) + sum(self._via_height(via) for via in vias.get(net, {}).values())
             totals[net] = pieces[0][0], total
         for net, (item, total) in totals.items():
             ends = [pad.uid for one in self.board.footprints for pad in one.pads if pad.net == net]
-            self._ranged("length", item, total, "length_out_of_range", "The net %s is %%s long" % net, ends or [item.uid])
+            self._long(net, item, total, ends or [item.uid])
             found = self.custom_limit("via_count", item)
             count = len(vias.get(net, ()))
             if found is not None and found[1].max is not None and count > found[1].max:
-                self.add("too_many_vias", "The net %s has %d vias; at most %d are allowed." % (net, count, found[1].max),
+                self.add("too_many_vias", trn("The net {net} has {n} vias; at most {limit} are allowed.", "The net {net} has {n} vias; at most {limit} are allowed.", count, net=net, limit="%d" % found[1].max),
                          [item.uid], item.shape.points[0], item.layer, count, found[1].max, found[0].severity or None)
         self._skews(totals)
         for net in sorted(tracks):
@@ -1341,19 +1363,21 @@ class Checker:
             return self.board.thickness * (self.copper.index(used[-1]) - self.copper.index(used[0])) // max(1, len(self.copper) - 1)
         return sum(one.thickness for one in self.board.stack[names.index(used[0]) : names.index(used[-1]) + 1])
 
-    def _ranged(self, kind, item, value, rule, text, uids):
-        found = self.custom_limit(kind, item)
+    def _long(self, net, item, value, uids):
+        """length_out_of_range of one net."""
+        found = self.custom_limit("length", item)
         if found is None:
             return
         low, high, level = found[1].min, found[1].max, found[0].severity or None
         if low is not None and value < low - EPSILON:
-            said, limit = "at least %s is needed", low
+            limit = low
+            text = tr("The net {net} is {length} long; at least {limit} is needed.", net=net, length=self.size(value), limit=self.size(low))
         elif high is not None and value > high + EPSILON:
-            said, limit = "at most %s is allowed", high
+            limit = high
+            text = tr("The net {net} is {length} long; at most {limit} is allowed.", net=net, length=self.size(value), limit=self.size(high))
         else:
             return
-        self.add(rule, "%s; %s." % (text % self.size(value), said % self.size(limit)), uids, item.shape.points[0], item.layer,
-                 value, limit, level)
+        self.add("length_out_of_range", text, uids, item.shape.points[0], item.layer, value, limit, level)
 
     def _skews(self, totals):
         """How much shorter each net of a rule is than the longest of them."""
@@ -1368,8 +1392,8 @@ class Checker:
             longest, name = max((total, net) for total, net, _item, _found in group)
             for total, net, item, (rule, limit) in group:
                 if longest - total > limit.max + EPSILON:
-                    self.add("skew_out_of_range", "The net %s is %s shorter than %s; at most %s is allowed." % (
-                        net, self.size(longest - total), name, self.size(limit.max)), [item.uid], item.shape.points[0], item.layer,
+                    self.add("skew_out_of_range", tr("The net {net} is {length} shorter than {longest}; at most {limit} is allowed.",
+                        net=net, length=self.size(longest - total), longest=name, limit=self.size(limit.max)), [item.uid], item.shape.points[0], item.layer,
                         longest - total, limit.max, rule.severity or None)
 
     def _pair(self, net, other, mine, theirs):
@@ -1401,15 +1425,20 @@ class Checker:
             level = found[0].severity or None if found is not None else None
             if low is not None and gap < low - EPSILON or high is not None and gap > high + EPSILON:
                 near = low is not None and gap < low
-                self.add("diff_pair_gap_out_of_range", "The tracks of the pair %s / %s are %s apart; %s." % (
-                    net, other, self.size(gap), "at least %s is needed" % self.size(low) if near else "at most %s is allowed" % self.size(high)),
+                if near:
+                    text = tr("The tracks of the pair {net} / {other} are {gap} apart; at least {limit} is needed.",
+                              net=net, other=other, gap=self.size(gap), limit=self.size(low))
+                else:
+                    text = tr("The tracks of the pair {net} / {other} are {gap} apart; at most {limit} is allowed.",
+                              net=net, other=other, gap=self.size(gap), limit=self.size(high))
+                self.add("diff_pair_gap_out_of_range", text,
                     [item.uid, two.uid], geom.nearest(item.shape, two.shape), item.layer, gap, low if near else high, level)
         for key, ((rule, limit), nets) in lengths.items():
             apart = max(sum(long for long, _item in there) for there in nets.values()) - coupled.get(key, 0)
             if apart > limit.max + EPSILON:
                 one, two = first.get(key) or (nets.get(net, mine)[0][-1 if net in nets else 0], nets.get(other, theirs)[0][-1 if other in nets else 0])
-                self.add("diff_pair_uncoupled_length_too_long", "The pair %s / %s runs apart for %s; at most %s is allowed." % (
-                    net, other, self.size(apart), self.size(limit.max)), [one.uid, two.uid], one.shape.points[0], one.layer,
+                self.add("diff_pair_uncoupled_length_too_long", tr("The pair {net} / {other} runs apart for {length}; at most {limit} is allowed.",
+                    net=net, other=other, length=self.size(apart), limit=self.size(limit.max)), [one.uid, two.uid], one.shape.points[0], one.layer,
                     apart, limit.max, rule.severity or None)
 
     def _see_each_other(self, one, two, way):
@@ -1428,7 +1457,7 @@ class Checker:
         finds clearance and hole_clearance)."""
         most = self.custom_most("physical_clearance")
         for layer in self.copper if most and self.wants("clearance") else ():
-            self.step(None, "physical clearance")
+            self.step(None, "physical clearance")  # no-tr
             there = self.state.on(layer)
             order = {id(one): number for number, one in enumerate(there)}
             for number, one in enumerate(there):
@@ -1449,24 +1478,25 @@ class Checker:
             return
         found = self.custom_limit(kind, a, b, layer)
         if found is not None and found[1].min is not None and gap < found[1].min - EPSILON:
-            self.add(rule, "%s and %s are %s apart; %s is needed." % (
-                _big(self.called(a)), self.called(b), self.size(max(gap, 0)), self.size(found[1].min)),
+            self.add(rule, tr("{one} and {two} are {gap} apart; {limit} is needed.",
+                one=big(self.called(a)), two=self.called(b), gap=self.size(max(gap, 0)), limit=self.size(found[1].min)),
                 [a.uid, b.uid], geom.nearest(a.shape, b.shape), layer, max(gap, 0), found[1].min, found[0].severity or None)
 
     # ----------------------------------------------------------------------------------------- against the schematic
     def on_schematic(self):
         """missing_footprint, extra_footprint, duplicate_footprints, net_conflict, footprint_symbol_mismatch and
         footprint_symbol_field_mismatch, and footprint_type_mismatch, which needs the board alone."""
-        kinds = {"through_hole": "through-hole", "smd": "surface-mount"}
         for one in self.board.footprints:
             real = _packages_kind(one)
             if one.kind and real and real != one.kind:
-                self.add("footprint_type_mismatch", "%s is marked as a %s part, but its pads are %s." % (
-                    one.reference or one.name, kinds.get(one.kind, one.kind), kinds[real]), [one.uid], (one.x, one.y))
+                name = one.reference or one.name
+                text = (tr("{part} is marked as a surface-mount part, but its pads are through-hole.", part=name) if real == "through_hole"
+                        else tr("{part} is marked as a through-hole part, but its pads are surface-mount.", part=name))
+                self.add("footprint_type_mismatch", text, [one.uid], (one.x, one.y))
         schematic = self.design.schematic
         if not self.wants(*PARITY_RULES) or schematic is None or not any(sheet.symbols for sheet in schematic.sheets.values()):
             return
-        self.step(None, "board and schematic")
+        self.step(None, "board and schematic")  # no-tr
         nets = self.netlist if self.netlist is not None else netlist.build(schematic)
         from .sync import matches  # (what an Update PCB would take for the same part)
 
@@ -1476,44 +1506,50 @@ class Checker:
             if not name or one.board_only:
                 continue
             if name in first:
-                self.add("duplicate_footprints", "There are two parts called %s on the board." % name,
+                self.add("duplicate_footprints", tr("There are two parts called {part} on the board.", part=name),
                          [first[name].uid, one.uid], (one.x, one.y))
             first.setdefault(name, one)
         matched = matches(nets, self.board)
         known = {id(one) for one in matched.values()}
         for one in self.board.footprints:
             if id(one) not in known and not one.board_only and first.get(one.reference, one) is one:
-                self.add("extra_footprint", "%s is on the board, but not in the schematic." % (one.reference or one.name),
+                self.add("extra_footprint", tr("{part} is on the board, but not in the schematic.", part=one.reference or one.name),
                          [one.uid], (one.x, one.y))
         for name, part in nets.parts.items():
             one = matched.get(name)
             if one is not None and not part.on_board:
-                self.add("extra_footprint", "%s is on the board; the schematic says it does not belong there." % name, [one.uid], (one.x, one.y))
+                self.add("extra_footprint", tr("{part} is on the board; the schematic says it does not belong there.", part=name), [one.uid], (one.x, one.y))
             elif one is not None:
                 self._against(name, part, one, nets)
             elif part.on_board:
-                self.add("missing_footprint", "%s (%s) is in the schematic, but not on the board." % (name, part.value or "no value"),
+                self.add("missing_footprint", tr("{part} ({part_value}) is in the schematic, but not on the board.", part=name, part_value=part.value or tr("no value")),
                          [part.path.rsplit("/", 1)[-1]])
 
     def _against(self, name, part, one, nets):
         spot = (one.x, one.y)
         wrong = []
         if part.footprint and part.footprint not in (one.id, one.name):
-            wrong.append("the package is %s and the schematic asks for %s" % (one.id, part.footprint))
+            wrong.append(tr("the package is {package} and the schematic asks for {wanted}", package=one.id, wanted=part.footprint))
         if one.value != part.value:
-            wrong.append("the value is %s and the schematic says %s" % (one.value or "empty", part.value or "nothing"))
-        for mine, other, text in ((one.fitted, part.fitted, "fitted or not"), (one.in_bom, part.in_bom, "in the parts list or not")):
-            if mine != other:
-                wrong.append("%s is not the same" % text)
+            if one.value and part.value:
+                wrong.append(tr("the value is {board_value} and the schematic says {wanted}", board_value=one.value, wanted=part.value))
+            elif part.value:
+                wrong.append(tr("the value is empty and the schematic says {wanted}", wanted=part.value))
+            else:
+                wrong.append(tr("the value is {board_value} and the schematic says nothing", board_value=one.value or "empty"))
+        if one.fitted != part.fitted:
+            wrong.append(tr("fitted or not is not the same"))
+        if one.in_bom != part.in_bom:
+            wrong.append(tr("in the parts list or not is not the same"))
         if wrong:
-            self.add("footprint_symbol_mismatch", "%s: %s." % (name, "; ".join(wrong)), [one.uid], spot)
+            self.add("footprint_symbol_mismatch", tfmt("{part}: {differences}.", part=name, differences=tjoin("; ", wrong)), [one.uid], spot)
         differ = []
         for field, value in dict(part.fields, Datasheet=part.datasheet, Description=part.description).items():
             if (field_value(one, field) or "~").strip() != (value or "~").strip():  # ("~": KiCad's way to write "nothing")
                 differ.append(field)
         if differ:
-            self.add("footprint_symbol_field_mismatch", "%s: %s %s not as in the schematic." % (
-                name, ", ".join(differ), "is" if len(differ) == 1 else "are"), [one.uid], spot)
+            self.add("footprint_symbol_field_mismatch", trn("{part}: {fields} is not as in the schematic.", "{part}: {fields} are not as in the schematic.", len(differ),
+                part=name, fields=", ".join(differ)), [one.uid], spot)
         there = {pad.number for pad in one.pads}
         for pad in one.pads:
             if not pad.number:
@@ -1522,11 +1558,18 @@ class Checker:
             if want.startswith("unconnected-") and re.fullmatch(re.escape(want) + r"_\d+", pad.net):
                 continue  # one more pad of the same number: each is a net of its own
             if pad.net != want:
-                self.add("net_conflict", "Pad %s of %s is on %s; the schematic says %s." % (
-                    pad.number, name, pad.net or "no net", want or "no net"), [pad.uid], place.pad_position(one, pad))
+                if pad.net and want:
+                    text = tr("Pad {number} of {part} is on {net}; the schematic says {wanted}.", number=pad.number, part=name, net=pad.net, wanted=want)
+                elif want:
+                    text = tr("Pad {number} of {part} is on no net; the schematic says {wanted}.", number=pad.number, part=name, wanted=want)
+                else:
+                    text = tr("Pad {number} of {part} is on {net}; the schematic says no net.", number=pad.number, part=name, net=pad.net)
+                self.add("net_conflict", text, [pad.uid], place.pad_position(one, pad))
         for (reference, number), net in nets.pads.items():
             if reference == name and number not in there:
-                self.add("net_conflict", "%s has no pad %s, which the schematic puts on %s." % (name, number, net or "no net"),
+                text = (tr("{part} has no pad {number}, which the schematic puts on {net}.", part=name, number=number, net=net) if net
+                        else tr("{part} has no pad {number}, which the schematic puts on no net.", part=name, number=number))
+                self.add("net_conflict", text,
                          [one.uid], spot)
 
     def texts_of(self):
@@ -1550,26 +1593,29 @@ class Checker:
 
         for one in self.board.graphics:
             if one.kind == "other" and one.text == "dimension" and one.layer == "Edge.Cuts":
-                self.add("text_on_edge_cuts", "A dimension is on the layer of the board's edge.", [one.uid],
+                self.add("text_on_edge_cuts", tr("A dimension is on the layer of the board's edge."), [one.uid],
                          _place_in(one), one.layer)
         for uid, one, text, layer, spot, footprint in self.texts_of():
             style = one.style or TextStyle()
             shown = items.shown_text(text, self.board, footprint)
-            called = 'The text "%s"' % (shown[:30],) + (" of %s" % footprint.reference if footprint is not None else "")
+            called = (tr('The text "{text}"', text=shown[:30]) if footprint is None
+                      else tr('The text "{text}" of {part}', text=shown[:30], part=footprint.reference))
             if "${" in shown:
-                self.add("unresolved_variable", "%s has a variable that nothing fills in." % called, [uid], spot, layer)
+                self.add("unresolved_variable", tr("{text} has a variable that nothing fills in.", text=called), [uid], spot, layer)
             if layer == "Edge.Cuts":
-                self.add("text_on_edge_cuts", "%s is on the layer of the board's edge." % called, [uid], spot, layer)
+                self.add("text_on_edge_cuts", tr("{text} is on the layer of the board's edge.", text=called), [uid], spot, layer)
             if layer.endswith(".SilkS"):
                 high, thick = style.height, stroke_font.thickness(style)
                 fake = items.Item(uid, "", "text", Shape((spot,)), footprint, one, layer)
-                self._between(fake, "text_height", self.rules.text_height, high, "text_height", "The height", layer, spot)
+                self._between(fake, "text_height", self.rules.text_height, high, "text_height",
+                              lambda item: tr("The height of {item}", item=item), layer, spot)
                 if not style.face:
-                    self._between(fake, "text_thickness", self.rules.text_thickness, thick, "text_thickness", "The line", layer, spot)
+                    self._between(fake, "text_thickness", self.rules.text_thickness, thick, "text_thickness",
+                                  lambda item: tr("The line of {item}", item=item), layer, spot)
             if layer in ("F.Cu", "F.SilkS", "F.Mask", "F.Fab") and style.mirror:
-                self.add("mirrored_text_on_front_layer", "%s is mirrored, but on the front." % called, [uid], spot, layer)
+                self.add("mirrored_text_on_front_layer", tr("{text} is mirrored, but on the front.", text=called), [uid], spot, layer)
             if layer in ("B.Cu", "B.SilkS", "B.Mask", "B.Fab") and not style.mirror:
-                self.add("nonmirrored_text_on_back_layer", "%s is on the back, but not mirrored." % called, [uid], spot, layer)
+                self.add("nonmirrored_text_on_back_layer", tr("{text} is on the back, but not mirrored.", text=called), [uid], spot, layer)
 
     def on_outline(self):
         _polygons, problems = items.outline(self.board)
@@ -1582,8 +1628,16 @@ def _short(value, digits):
     return ("%.*f" % (digits, value)).rstrip("0").rstrip(".") or "0"
 
 
-def _big(text):
-    return text[:1].upper() + text[1:]
+def _ring_of(item):
+    return tr("The ring round the hole of {item}", item=item)
+
+
+def _thin_mask(one, two):
+    return tr("The solder mask between {one} and {two} is missing or too thin: solder may join them.", one=one, two=two)
+
+
+def _open_mask(one, two):
+    return tr("The opening of the solder mask of {opening} lies over {other}: solder may join them.", opening=one, other=two)
 
 
 def _cross(a, b):
@@ -1884,9 +1938,9 @@ def check(design, only=None, area=None, progress=None, cancel=None, unit="mm", s
     checker.only = {rule for rule in wanted if severity(design.rules, rule) != "ignore" or levels}
     out = Found()
     out.notes += checker.custom.problems
-    out.notes += ['The net class "%s" that %s is given to does not exist.' % (name, net) for net, name in checker.nets.missing()]
+    out.notes += [tr('The net class "{class_name}" that {net} is given to does not exist.', class_name=name, net=net) for net, name in checker.nets.missing()]
     if any(not one.fresh and not one.keepout for one in design.board.zones):
-        out.notes.append("The pours are not of the board as it is now: pour them again (Rebuild) before you trust this check.")
+        out.notes.append(tr("The pours are not of the board as it is now: pour them again (Ratsnest) before you trust this check."))
     parts = [(name, rules, load) for name, rules, load in _PARTS if checker.wants(*rules)]
     total, done = sum(load for _n, _r, load in parts) or 1, 0
     try:
@@ -1900,7 +1954,7 @@ def check(design, only=None, area=None, progress=None, cancel=None, unit="mm", s
         checker.step(0, "done")
     except Stopped:
         out.stopped = True
-        out.notes.append("The check was stopped before its end.")
+        out.notes.append(tr("The check was stopped before its end."))
     taken = _Accepted(design.rules)
     size = lambda one, value: "%d" % value if one.rule == "too_many_vias" else checker.size(value)  # noqa: E731
     let = {id(checker.found[key]) for key in checker.let}
@@ -1910,7 +1964,7 @@ def check(design, only=None, area=None, progress=None, cancel=None, unit="mm", s
             continue
         before = taken.measured.get(one.key())
         if worse(one, before):
-            one.text += " Accepted at %s, now %s." % (size(one, before), size(one, one.value))
+            one.text = tjoin(" ", [one.text, tr("Accepted at {before}, now {now}.", before=size(one, before), now=size(one, one.value))])
             out.append(one)
         else:
             out.accepted.append(one)

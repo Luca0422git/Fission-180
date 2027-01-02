@@ -14,6 +14,7 @@ until it is as near as the Tolerance.
 - Pencil: along the inner corners, where the tool touches the part on two sides at once."""
 
 import math
+from .i18n import tr
 
 try:
     import numpy as np
@@ -30,7 +31,8 @@ HALVES = 9  # how often the way over a rim is halved to find the wall
 ALONE = 0.8  # of the Stepover: further than this from the next pass a strip gets one of its own
 SMOOTH = 0.12  # of the Stepover: how far a pass may move to run without little steps
 CORNER = 20.0  # degrees: Scallop runs along inner corners sharper than this
-MANY = "This path has too many passes: use a bigger %s."
+MANY = tr("This path has too many passes: use a bigger Stepover.")
+MANY_ANGLES = tr("This path has too many passes: use a bigger Angular Step.")
 
 
 class SurfaceError(ValueError):
@@ -115,7 +117,7 @@ def followed(ground, place, which, t, tolerance):
         ok = np.concatenate([ok, fine])[order]
         open_ = np.concatenate([open_, np.ones(len(i), dtype=bool)])[order]
         if len(t) > MOST:
-            raise SurfaceError(MANY % "Stepover")
+            raise SurfaceError(MANY)
     cut = np.flatnonzero((which[1:] != which[:-1]) | (ok[1:] != ok[:-1])) + 1
     out = []
     for some in np.split(np.arange(len(t)), cut):
@@ -160,7 +162,7 @@ def _radii(ground, spec):
     reach = float(np.hypot(*(corners - middle).T).max())
     inner, outer = float(spec.get("inner") or 0.0), float(spec.get("outer") or 0.0)
     if 0.0 < outer <= inner:
-        raise SurfaceError("The Outer Limit is no bigger than the Inner Limit (Passes tab).")
+        raise SurfaceError(tr("The Outer Limit is no bigger than the Inner Limit (Passes tab)."))
     return middle, min(inner, reach), min(outer, reach) if outer > 0 else reach
 
 
@@ -170,7 +172,7 @@ def radial(ground, spec):
     count = max(1, int(math.ceil(360.0 / max(0.01, float(spec["angle"])) - 1e-6)))
     n = max(2, int(math.ceil((outer - inner) / spec["sample"])) + 1)
     if n * count > MOST:
-        raise SurfaceError(MANY % "Angular Step")
+        raise SurfaceError(MANY_ANGLES)
     turn = np.radians(np.arange(count) * 360.0 / count) * (1.0 if spec["left"] else -1.0)
     ways = np.column_stack([np.cos(turn), np.sin(turn)])
     found = followed(
@@ -195,7 +197,7 @@ def spiral(ground, spec):
     middle, inner, outer = _radii(ground, spec)
     over = float(spec["stepover"])
     if math.pi * (outer**2 - inner**2) / over / spec["sample"] > MOST:
-        raise SurfaceError(MANY % "Stepover")
+        raise SurfaceError(MANY)
     # places as far apart as `sample`, nearer round the middle: how far along -> which turn
     turns = (outer - inner) / over
     t = np.linspace(0.0, turns, max(16, int(turns * 24)) + 1)
@@ -585,9 +587,7 @@ def _over_rims(ground, p, wall, run, tolerance):
     # at the lower side of the rim: from its height down to the foot
     at = a + way[:, :2] * np.where(z0 > z1, t1, t0)[:, None]
     one, two = np.column_stack([at, z0]), np.column_stack([at, z1])
-    order = np.argsort(
-        np.concatenate([np.arange(len(p)), i + 0.3, i + 0.6]), kind="stable"
-    )
+    order = np.argsort(np.concatenate([np.arange(len(p)), i + 0.3, i + 0.6]), kind="stable")
     more = np.ones(len(i), dtype=bool)
     return (
         np.concatenate([p, one, two])[order],
@@ -668,7 +668,7 @@ def scallop(ground, spec):
     reached = net.ok & (d < FAR)
     most = float(d[reached].max()) if reached.any() else 0.0
     if most / over * net.nx > MOST:
-        raise SurfaceError(MANY % "Stepover")
+        raise SurfaceError(MANY)
     band = np.where(reached, np.floor(np.where(reached, d, 0.0) / over), -1)
     # how far it is to the pass inside: where two sides meet there is none, and what lies
     # between them may be nearly two Stepovers wide
@@ -1032,10 +1032,14 @@ def written(runs, ways, spec):
 
 
 NOTHING = {
-    "pencil": "This tool touches the part on two sides nowhere: there is no inner corner for it. "
-    "Try a bigger tool, more Overthickness or a smaller Bitangency Angle (Passes tab).",
-    None: "The tool touches nothing of the part there: look at the Machining Boundary (Geometry "
-    "tab) and at the Bottom Height (Heights tab).",
+    "pencil": tr(
+        "This tool touches the part on two sides nowhere: there is no inner corner for it. "
+        "Try a bigger tool, more Overthickness or a smaller Bitangency Angle (Passes tab)."
+    ),
+    None: tr(
+        "The tool touches nothing of the part there: look at the Machining Boundary (Geometry "
+        "tab) and at the Bottom Height (Heights tab)."
+    ),
 }
 
 
@@ -1045,7 +1049,7 @@ def path(points, triangles, spec):
     "axial" (stock to leave), "lift", "feed", "plunge" (mm/s), "left": anticlockwise, and what
     the strategy asks}. Raises SurfaceError with a sentence."""
     if np is None:
-        raise SurfaceError("This strategy needs numpy, which this FreeCAD does not have.")
+        raise SurfaceError(tr("This strategy needs numpy, which this FreeCAD does not have."))
     part = Part(points, triangles)
     d = float(spec["tool"]["diameter"])
     fine = max(0.0005, 0.3 * float(spec["tolerance"]))

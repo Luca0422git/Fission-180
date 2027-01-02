@@ -117,11 +117,11 @@ class ChatTimer(unittest.TestCase):
         p._drain()  # nothing yet, the worker still runs
         self.assertTrue(p.timer.active)
         p.events.put(("error", {"text": "late"}))
-        p.events.put(("done", {"ok": False, "reason": "stopped"}))
+        p.events.put(("done", {"ok": False, "reason": "max_tokens"}))
         p.worker.alive = False  # it ended right after handing them over
         p._drain()
         self.assertIn(("Fission 180:", "late"), self.shown)
-        self.assertIn(("Fission 180:", "stopped"), self.shown)
+        self.assertIn(("Fission 180:", "(The answer was cut off because it got too long.)"), self.shown)
         self.assertFalse(p.timer.active)
 
     def test_a_tool_call_is_run_before_it_stops(self):

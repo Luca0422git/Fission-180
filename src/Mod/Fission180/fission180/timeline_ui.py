@@ -29,7 +29,8 @@ from . import timeline_ops as ops
 from . import log, neon_shell_paint as neon_paint, theme, ui_icon, warn
 from .compat import QtCore, QtGui, QtWidgets, Signal
 from .inline_edit import InlineEditor
-from . import pointer
+from . import mirror, pointer
+from .i18n import tfmt, tjoin, tr, trn
 
 ICON = 24  # step icon size, as in Fusion's timeline
 READ_S = 0.03  # so long the steps are read in one turn (_poll)
@@ -141,18 +142,18 @@ def _note(text, timeout_ms=0):
 
 def _roll(roll, doc, *how):
     """roll(doc, *how), the history marker moved; True when it moved or was cancelled (the row shows where it is)."""
-    words = "Moving the history marker"
-    return in_pieces_ui.operate(doc, words, lambda: roll(doc, *how), button="Cancel", cancelled=True)
+    words = tr("Moving the history marker")
+    return in_pieces_ui.operate(doc, words, lambda: roll(doc, *how), button=tr("Cancel"), cancelled=True)
 
 
-@busy.says(lambda what, _work: "Moving %s in the timeline" % what)
+@busy.says(lambda what, _work: tr("Moving {steps} in the timeline", steps=what))
 def _moving(what, work):
     """work() (a timeline move of `what`: the step's name as the timeline shows it), with a
     wait cursor and a status-bar note while it runs."""
     import time
 
-    what = what or "the steps"
-    _note("Moving %s: building the steps after it again..." % what)
+    what = what or tr("the steps")
+    _note(tr("Moving {steps}: building the steps after it again...", steps=what))
     cursor = False
     try:
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
@@ -164,7 +165,7 @@ def _moving(what, work):
     cancelled = object()
     result = None
     try:
-        result = in_pieces_ui.operate(_doc(), "Moving %s" % what, work, button="Cancel", cancelled=cancelled)
+        result = in_pieces_ui.operate(_doc(), tr("Moving {steps}", steps=what), work, button=tr("Cancel"), cancelled=cancelled)
         return result if result is not cancelled else False
     finally:
         took = time.perf_counter() - began
@@ -176,7 +177,7 @@ def _moving(what, work):
         if result is cancelled:
             _note("")
         elif took >= SLOW_MOVE_S:
-            _note("Moved %s (%.0f s)" % (what, took), 8000)
+            _note(tr("Moved {steps} ({seconds} s)", steps=what, seconds="%.0f" % took), 8000)
             log("timeline: moved %s in %.1f s" % (what, took))
         else:
             try:
@@ -277,7 +278,7 @@ def _own_step_of_dialog(name):
         feature = dialog.feature()
         if feature is None or feature.Name != name:
             return ""
-        return str(getattr(dialog, "title", "") or "its command")
+        return str(getattr(dialog, "title", "") or tr("its command"))
     except Exception:
         return ""
 
@@ -290,7 +291,7 @@ class _Marker(QtWidgets.QFrame):
         self.timeline = timeline
         self.setProperty("role", "marker")
         self.setCursor(QtCore.Qt.SizeHorCursor)
-        self.setToolTip("History marker: drag it to roll the design back or forward")
+        self.setToolTip(tr("History marker: drag it to roll the design back or forward"))
         self.setFocusPolicy(QtCore.Qt.ClickFocus)  # Esc drops a drag
         self._guide = None
 
@@ -557,7 +558,8 @@ class _WheelScroll(QtCore.QObject):
         try:
             if event.type() == QtCore.QEvent.Wheel:
                 delta = event.angleDelta()
-                step = delta.y() if abs(delta.y()) >= abs(delta.x()) else delta.x()
+                aside = -delta.x() if mirror.on() else delta.x()
+                step = delta.y() if abs(delta.y()) >= abs(delta.x()) else aside
                 bar = self.scroll.horizontalScrollBar()
                 bar.setValue(bar.value() - step)
                 return True
@@ -589,16 +591,19 @@ class _GroupButton(QtWidgets.QToolButton):
         bad = [m for m in members if m.status == "error"]
         warned = [m for m in members if m.status == "warning"]
         self.setProperty("status", "error" if bad else ("warning" if warned else "ok"))
-        lines = [name, "%d steps: %s" % (len(members), ", ".join(m.display for m in members))]
+        steps = tjoin(", ", [m.display for m in members])
+        lines = [name, trn("{n} step: {steps}", "{n} steps: {steps}", len(members), steps=steps)]
         if holds_marker:
-            lines.append("The history marker is inside: the group stays open")
+            lines.append(tr("The history marker is inside: the group stays open"))
         else:
             lines.append(
-                "Click to %s the group, drag it to move it" % ("close" if opened else "open")
+                tr("Click to close the group, drag it to move it")
+                if opened
+                else tr("Click to open the group, drag it to move it")
             )
         for m in bad + warned:
-            lines.append("%s: %s" % (m.display, m.message))
-        self.setToolTip(plain_tip.plain("\n".join(lines)))
+            lines.append(tfmt("{step}: {message}", step=m.display, message=m.message))
+        self.setToolTip(plain_tip.plain(tjoin("\n", lines)))
         self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(
             lambda pos: self.timeline._group_menu(self, self.mapToGlobal(pos))
@@ -701,6 +706,8 @@ class _GroupButton(QtWidgets.QToolButton):
                 QtCore.QPointF(w - 7, h - 3),
                 QtCore.QPointF(w - 3, h - 6),
             ]
+            if mirror.on():  # (it opens to the left)
+                tri = [QtCore.QPointF(2 * w - 10 - p.x(), p.y()) for p in tri]
         painter.drawPolygon(QtGui.QPolygonF(tri))
         painter.end()
 
@@ -785,10 +792,10 @@ def _begin_hint():
         from . import form_ui
 
         if form_ui.is_open():
-            return "A form is open. Add a shape from CREATE, push and pull it with Edit Form, then Finish Form."
+            return tr("A form is open. Add a shape from CREATE, push and pull it with Edit Form, then Finish Form.")
     except Exception as exc:
         warn("timeline hint: %s" % exc)
-    return "Your design's history appears here. Create a sketch to begin."
+    return tr("Your design's history appears here. Create a sketch to begin.")
 
 
 class TimelineWidget(QtWidgets.QWidget):
@@ -824,11 +831,11 @@ class TimelineWidget(QtWidgets.QWidget):
         outer.setContentsMargins(8, 3, 8, 3)
         outer.setSpacing(2)
         for icon, where, tip in (
-            ("tl_start", "start", "Go to beginning"),
-            ("tl_prev", "prev", "Step back"),
-            ("tl_play", "play", "Play the history"),
-            ("tl_next", "next", "Step forward"),
-            ("tl_end", "end", "Go to end"),
+            ("tl_start", "start", tr("Go to beginning")),
+            ("tl_prev", "prev", tr("Step back")),
+            ("tl_play", "play", tr("Play the history")),
+            ("tl_next", "next", tr("Step forward")),
+            ("tl_end", "end", tr("Go to end")),
         ):
             button = self._tool(icon, tip, lambda _=False, w=where: self.step(w), 18)
             button.setObjectName("Fission180Timeline_" + where)
@@ -855,7 +862,7 @@ class TimelineWidget(QtWidgets.QWidget):
         self._row.setSpacing(3)
         self._scroll.setWidget(self._inner)
         outer.addWidget(self._scroll, 1)
-        settings = self._tool("tl_settings", "Timeline settings", self._settings, 18)
+        settings = self._tool("tl_settings", tr("Timeline settings"), self._settings, 18)
         settings.setObjectName("Fission180Timeline_settings")
         outer.addWidget(settings)
 
@@ -1015,7 +1022,7 @@ class TimelineWidget(QtWidgets.QWidget):
                 undo_fast.settled()
 
     def _built_after_undo(self, doc):
-        words = "Building the steps again after Undo"
+        words = tr("Building the steps again after Undo")
         in_pieces_ui.operate(doc, words, lambda: ops.recompute_kept(doc), button=None)
 
     # -- reading the design --------------------------------------------------------
@@ -1048,7 +1055,7 @@ class TimelineWidget(QtWidgets.QWidget):
                 return
             self.refresh()
         except Exception as exc:
-            _remember("info", "timeline poll: %s" % exc)
+            _remember("info", "timeline poll: %s" % exc)  # no-tr
 
     def refresh(self, force=False):
         held = getattr(getattr(self, "_current_marker", None), "_guide", None) is not None and bool(
@@ -1078,7 +1085,7 @@ class TimelineWidget(QtWidgets.QWidget):
                 read = self._read = (timeline, where, core.signature(timeline, where))
             sig = read[2]
         except Exception as exc:  # e.g. an object deleted mid-read
-            _remember("info", "timeline refresh skipped: %s" % exc)
+            _remember("info", "timeline refresh skipped: %s" % exc)  # no-tr
             return
         if key is not None:
             self._gate.done(key, time.monotonic() - started)
@@ -1100,7 +1107,7 @@ class TimelineWidget(QtWidgets.QWidget):
         try:
             return self._some_ahead(doc, seconds)
         except Exception as exc:
-            _remember("info", "timeline buttons ahead: %s" % exc)
+            _remember("info", "timeline buttons ahead: %s" % exc)  # no-tr
             return True
 
     def _some_ahead(self, doc, seconds):
@@ -1155,7 +1162,7 @@ class TimelineWidget(QtWidgets.QWidget):
                 self._hidden_for_history = False
                 dock.show()
         except Exception as exc:
-            _remember("info", "timeline history mode: %s" % exc)
+            _remember("info", "timeline history mode: %s" % exc)  # no-tr
 
     @property
     def _body(self):
@@ -1172,7 +1179,9 @@ class TimelineWidget(QtWidgets.QWidget):
     def _called(self, names):
         """The steps `names` in a few words."""
         shown = [title for title in map(self._shown_name, names) if title]
-        return "%s and %d more" % (shown[0], len(names) - 1) if len(shown) > 1 else shown[0] if shown else "the steps"
+        if len(shown) > 1:
+            return trn("{step} and {n} more", "{step} and {n} more", len(names) - 1, step=shown[0])
+        return shown[0] if shown else tr("the steps")
 
     def titles(self):
         """Step names in timeline order ("Sketch 1", "Extrude 1", ...) as shown: with a
@@ -1386,7 +1395,7 @@ class TimelineWidget(QtWidgets.QWidget):
         self._buttons = []
         if self._doc_name is None or not self._items:
             text = (
-                "No design open. Use New Design to begin."
+                tr("No design open. Use New Design to begin.")
                 if self._doc_name is None
                 else _begin_hint()
             )
@@ -1438,12 +1447,14 @@ class TimelineWidget(QtWidgets.QWidget):
         if not placed[0]:
             self._row.addWidget(self._make_marker())
         if hidden:
-            note = QtWidgets.QLabel("%d steps of other components" % len(hidden))
+            note = QtWidgets.QLabel(
+                trn("{n} step of other components", "{n} steps of other components", len(hidden))
+            )
             note.setObjectName("Fission180TimelineHiddenNote")
             note.setStyleSheet("color: #8a94a6; padding-left: 8px;")
             note.setToolTip(
-                "The timeline shows the active component's steps. Activate the design's "
-                "top row in the browser to see every step."
+                tr("The timeline shows the active component's steps. Activate the design's "
+                "top row in the browser to see every step.")
             )
             self._row.addWidget(note)
         self._row.addStretch(1)
@@ -1633,7 +1644,8 @@ class TimelineWidget(QtWidgets.QWidget):
 
     # -- the history marker --------------------------------------------------------
     def _slot_at(self, global_pos):
-        """Number of steps left of a screen point (a closed group counts all its steps).
+        """Number of steps before a screen point (a closed group counts all its steps): those left of it,
+        in a window from right to left those right of it.
         Dropped just before a shown step, the slot is right before that step: steps of
         other components the active one hides that stand before it (in the whole design's
         order) stay done. A step made with A active on B's part is listed after B's own
@@ -1641,7 +1653,8 @@ class TimelineWidget(QtWidgets.QWidget):
         slot = 0
         following = None
         for widget, left, right in self._slots:
-            if widget.mapToGlobal(widget.rect().center()).x() < global_pos.x():
+            ahead_of = global_pos.x() - widget.mapToGlobal(widget.rect().center()).x()
+            if ahead_of < 0 if mirror.on() else ahead_of > 0:
                 slot = max(slot, right)
             elif following is None or left < following:
                 following = left
@@ -1658,7 +1671,7 @@ class TimelineWidget(QtWidgets.QWidget):
         if doc is None or not _ready():
             return
         tips, before = core.marker_for_slot(seen, slot)
-        if _roll(ops.roll, doc, tips, "Move History Marker", before):
+        if _roll(ops.roll, doc, tips, "Move History Marker", before):  # no-tr
             self.refresh(force=True)
 
     def step(self, where):
@@ -1687,7 +1700,7 @@ class TimelineWidget(QtWidgets.QWidget):
                     self.refresh(force=True)
                 return
             if tips:
-                _roll(ops.roll, doc, tips, "Step %s" % where)
+                _roll(ops.roll, doc, tips, "Step %s" % where)  # no-tr
                 self.refresh(force=True)
         except Exception as exc:
             warn("timeline %s: %s" % (where, exc))
@@ -1716,7 +1729,7 @@ class TimelineWidget(QtWidgets.QWidget):
         if doc is None or item is None or not _ready():
             return
         tips, before = core.marker_for_slot(self._timeline, item.index + 1)
-        _roll(ops.roll, doc, tips, "Roll History Marker Here", before)
+        _roll(ops.roll, doc, tips, "Roll History Marker Here", before)  # no-tr
         self.refresh(force=True)
 
     def roll_to_end(self):
@@ -1776,8 +1789,14 @@ class TimelineWidget(QtWidgets.QWidget):
             return 0
         for widget, left, _right in self._slots:
             if left >= slot:
-                return widget.geometry().left() - 2
-        return self._slots[-1][0].geometry().right() + 2
+                return self._edge(widget, True)
+        return self._edge(self._slots[-1][0], False)
+
+    @staticmethod
+    def _edge(widget, before):
+        """Just before or just after a step in the row."""
+        box = widget.geometry()
+        return box.left() - 2 if before != mirror.on() else box.right() + 2
 
     def drag_to(self, global_pos):
         if self._drag is None:
@@ -1857,7 +1876,7 @@ class TimelineWidget(QtWidgets.QWidget):
             commands.tell(reason)
         except Exception:
             QtWidgets.QToolTip.showText(global_pos, plain_tip.plain(reason), self)
-        _remember("info", "timeline: %s" % reason)
+        _remember("info", "timeline: %s" % reason)  # no-tr
 
         def clear():
             try:
@@ -1878,7 +1897,7 @@ class TimelineWidget(QtWidgets.QWidget):
         the refusal or ''."""
         doc = _doc()
         try:
-            _moving("the group", lambda: ops.move_group(doc, gid, slot))
+            _moving(tr("the group"), lambda: ops.move_group(doc, gid, slot))
         except ops.TimelineError as exc:
             return str(exc)
         self.refresh(force=True)
@@ -1911,8 +1930,8 @@ class TimelineWidget(QtWidgets.QWidget):
             from . import commands
 
             commands.tell(
-                "%s is still open for this step: finish it with OK (or Cancel) in its "
-                "dialog first." % own
+                tr("{command} is still open for this step: finish it with OK (or Cancel) in its "
+                "dialog first.", command=own)
             )
             return
         if not _ready():
@@ -1949,8 +1968,9 @@ class TimelineWidget(QtWidgets.QWidget):
         if doc is None or not self._selected or not _ready():
             return
         names = list(self._selected)
-        words = ("Suppressing %s" if on else "Unsuppressing %s") % self._called(names)
-        in_pieces_ui.operate(doc, words, lambda: ops.suppress_many(doc, names, on), button="Cancel")
+        words = self._called(names)
+        words = tr("Suppressing {steps}", steps=words) if on else tr("Unsuppressing {steps}", steps=words)
+        in_pieces_ui.operate(doc, words, lambda: ops.suppress_many(doc, names, on), button=tr("Cancel"))
         self.refresh(force=True)
 
     def toggle_suppress(self, name):
@@ -1958,12 +1978,13 @@ class TimelineWidget(QtWidgets.QWidget):
         if doc is None or not _ready():
             return
         off = ops.is_suppressed(doc.getObject(name))
-        words = ("Unsuppressing %s" if off else "Suppressing %s") % self._called([name])
-        with_it = in_pieces_ui.operate(doc, words, lambda: ops.toggle_suppress(doc, name), button="Cancel")
+        words = self._called([name])
+        words = tr("Unsuppressing {steps}", steps=words) if off else tr("Suppressing {steps}", steps=words)
+        with_it = in_pieces_ui.operate(doc, words, lambda: ops.toggle_suppress(doc, name), button=tr("Cancel"))
         if with_it:
             _remember(
                 "info",
-                "timeline: %s also switched for %s" % (name, ", ".join(with_it)),
+                "timeline: %s also switched for %s" % (name, ", ".join(with_it)),  # no-tr
             )
         self.refresh(force=True)
 
@@ -1973,8 +1994,8 @@ class TimelineWidget(QtWidgets.QWidget):
             return
         Gui.Selection.clearSelection()
         with deleted_need.watch(doc):
-            words = "Deleting %s" % self._called(names)
-            in_pieces_ui.operate(doc, words, lambda: ops.delete(doc, names), button="Cancel")
+            words = tr("Deleting {steps}", steps=self._called(names))
+            in_pieces_ui.operate(doc, words, lambda: ops.delete(doc, names), button=tr("Cancel"))
         self._selected = []
         self.refresh(force=True)
 
@@ -2024,8 +2045,8 @@ class TimelineWidget(QtWidgets.QWidget):
         if core.marker_in_group(self._timeline, gid):
             # Fusion's marker stands before or after a collapsed group, never in it.
             _tell(
-                "The history marker is inside this group, so it stays open. Move the marker "
-                "before or after the group to close it."
+                tr("The history marker is inside this group, so it stays open. Move the marker "
+                "before or after the group to close it.")
             )
             self._open_groups.add(gid)  # it shows open; it stays so once the marker leaves
             return
@@ -2095,9 +2116,9 @@ class TimelineWidget(QtWidgets.QWidget):
         doc = _doc()
         if doc is None or not _ready():
             return
-        words = "Suppressing the group" if on else "Unsuppressing the group"
+        words = tr("Suppressing the group") if on else tr("Unsuppressing the group")
         names = ops.group_members(doc, gid)
-        in_pieces_ui.operate(doc, words, lambda: ops.suppress_many(doc, names, on), button="Cancel")
+        in_pieces_ui.operate(doc, words, lambda: ops.suppress_many(doc, names, on), button=tr("Cancel"))
         self.refresh(force=True)
 
     def _group_menu(self, header, global_pos):
@@ -2115,20 +2136,20 @@ class TimelineWidget(QtWidgets.QWidget):
             actions[action] = fn
 
         add(
-            "Collapse Group" if header.opened else "Expand Group",
+            tr("Collapse Group") if header.opened else tr("Expand Group"),
             lambda: self.toggle_group(header.gid),
             not (header.opened and header.holds_marker),
         )
         menu.addSeparator()
         add(
-            "Suppress Features" if any_on else "Unsuppress Features",
+            tr("Suppress Features") if any_on else tr("Unsuppress Features"),
             lambda: self.suppress_group(header.gid, any_on),
         )
-        add("Roll History Marker Here", lambda: self.roll_after_group(header.gid))
+        add(tr("Roll History Marker Here"), lambda: self.roll_after_group(header.gid))
         menu.addSeparator()
-        add("Rename", lambda: self.rename_group(header.gid))
-        add("Ungroup", lambda: self.ungroup(header.gid))
-        add("Delete", lambda: self.delete(members))
+        add(tr("Rename"), lambda: self.rename_group(header.gid))
+        add(tr("Ungroup"), lambda: self.ungroup(header.gid))
+        add(tr("Delete"), lambda: self.delete(members))
         self._busy += 1
         try:
             chosen = menu.exec_(global_pos)
@@ -2145,7 +2166,7 @@ class TimelineWidget(QtWidgets.QWidget):
         # (a step with no row of its own, a Remove of a body: the click did nothing, silent)
         item = self._timeline.find(name) if self._timeline is not None else None
         title = item.display if item is not None else name
-        commands.tell("%s has no row in the browser: only the timeline lists it." % title)
+        commands.tell(tr("{step} has no row in the browser: only the timeline lists it.", step=title))
 
     def find_in_window(self, name):
         obj = self._object(name)
@@ -2163,19 +2184,19 @@ class TimelineWidget(QtWidgets.QWidget):
     def _settings(self):
         menu = QtWidgets.QMenu(self)
         menu.setObjectName("Fission180TimelineSettings")
-        to_end = menu.addAction("Roll History Marker to End")
+        to_end = menu.addAction(tr("Roll History Marker to End"))
         to_end.setEnabled(not self._timeline.at_end)
         # No "Hide Timeline" (Fusion has none): with the menu bar hidden a beginner could
         # not get it back.
         groups = {i.group for i in self._items if i.group}
         menu.addSeparator()
-        expand = menu.addAction("Expand All Groups")
+        expand = menu.addAction(tr("Expand All Groups"))
         expand.setEnabled(bool(groups - self._open_groups))
-        collapse = menu.addAction("Collapse All Groups")
+        collapse = menu.addAction(tr("Collapse All Groups"))
         collapse.setEnabled(bool(groups & self._open_groups))
         menu.addSeparator()
         # Fusion's timeline settings switch the design to direct modeling too (it asks).
-        no_history = menu.addAction("Do Not Capture Design History")
+        no_history = menu.addAction(tr("Do Not Capture Design History"))
         no_history.setEnabled(_doc() is not None and not _base_feature_open())
         swatch = _swatch_entry(menu)  # (wave 7, looks: Fusion's Component Color Swatch)
 
@@ -2206,7 +2227,7 @@ class TimelineWidget(QtWidgets.QWidget):
         button = self.findChild(QtWidgets.QToolButton, "Fission180Timeline_settings")
         if button is not None:
             menu.popup(
-                button.mapToGlobal(QtCore.QPoint(0, 0)) - QtCore.QPoint(0, menu.sizeHint().height())
+                mirror.below(button, menu, -menu.sizeHint().height())
             )
         else:
             menu.popup(pointer.global_pos())
@@ -2234,27 +2255,27 @@ class TimelineWidget(QtWidgets.QWidget):
             actions[action] = fn
             return action
 
-        first = {"sketch": "Edit Sketch", "component": "Activate"}.get(item.kind, "Edit Feature")
+        first = {"sketch": tr("Edit Sketch"), "component": tr("Activate")}.get(item.kind, tr("Edit Feature"))
         edit = add(first, lambda: self.edit(item.name))
         font = edit.font()
         font.setBold(True)
         edit.setFont(font)
         profile = ops.profile_sketch(obj)
         if profile is not None:
-            add("Edit Profile Sketch", lambda: self.edit_profile(item.name))
+            add(tr("Edit Profile Sketch"), lambda: self.edit_profile(item.name))
         for text, fn, enabled in _menu_extras(obj):  # a Derive's Update Derive, Break Link
             add(text, lambda f=fn: f(obj), enabled and len(self._selected) == 1)
         menu.addSeparator()
         many = len(self._selected) > 1
         if many:  # Fusion: Suppress Features works on the whole selection
             suppress = add(
-                "Unsuppress Features" if item.suppressed else "Suppress Features",
+                tr("Unsuppress Features") if item.suppressed else tr("Suppress Features"),
                 lambda: self.suppress_selected(not item.suppressed),
                 ops.can_suppress(obj),
             )
         else:
             suppress = add(
-                "Unsuppress Features" if item.suppressed else "Suppress Features",
+                tr("Unsuppress Features") if item.suppressed else tr("Suppress Features"),
                 lambda: self.toggle_suppress(item.name),
                 ops.can_suppress(obj),
             )
@@ -2266,18 +2287,18 @@ class TimelineWidget(QtWidgets.QWidget):
         from . import configurations_ui
 
         if configurations_ui.offers_configure(obj):  # (only with a configuration table)
-            add("Configure", lambda: configurations_ui.configure_object(obj), not many)
-        add("Roll History Marker Here", lambda: self.roll_here(item.name), not many)
+            add(tr("Configure"), lambda: configurations_ui.configure_object(obj), not many)
+        add(tr("Roll History Marker Here"), lambda: self.roll_here(item.name), not many)
         menu.addSeparator()
-        add("Rename", lambda: self.rename(item.name), not many)
-        add("Delete", lambda: self.delete(list(self._selected)), True, "delete")
+        add(tr("Rename"), lambda: self.rename(item.name), not many)
+        add(tr("Delete"), lambda: self.delete(list(self._selected)), True, "delete")
         menu.addSeparator()
-        add("Find in Browser", lambda: self.find_in_browser(item.name), not many)
-        add("Find in Window", lambda: self.find_in_window(item.name), not many)
+        add(tr("Find in Browser"), lambda: self.find_in_browser(item.name), not many)
+        add(tr("Find in Window"), lambda: self.find_in_window(item.name), not many)
         if many:
             menu.addSeparator()
             ok, _reason = core.can_group(self._timeline, self._selected)
-            add("Create Group", self.group_selected, ok)  # Fusion's name (Autodesk help)
+            add(tr("Create Group"), self.group_selected, ok)  # Fusion's name (Autodesk help)
         self._busy += 1  # no rebuild under an open menu
         try:
             chosen = menu.exec_(global_pos)
@@ -2310,7 +2331,7 @@ def _ensure_dock():
     global _dock
     if _dock is None:
         main = Gui.getMainWindow()
-        _dock = QtWidgets.QDockWidget("Timeline", main)
+        _dock = QtWidgets.QDockWidget(tr("Timeline"), main)
         _dock.setObjectName("Fission180TimelineDock")
         _dock.setTitleBarWidget(QtWidgets.QWidget())  # no title bar, like Fusion
         _dock.setFeatures(QtWidgets.QDockWidget.NoDockWidgetFeatures)
@@ -2450,7 +2471,7 @@ def _swatch_entry(menu):
         from . import component_colors_ui
 
         menu.addSeparator()
-        action = menu.addAction("Component Color Swatch")
+        action = menu.addAction(tr("Component Color Swatch"))
         action.setCheckable(True)
         action.setChecked(bool(component_colors_ui.swatch_on()))
         return action

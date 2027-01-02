@@ -25,6 +25,7 @@ from .. import model, place, poly
 from ..units import angle as tidy, mm_text
 from . import sexpr
 from .sexpr import Quoted
+from ...i18n import tr
 
 VERSION = 20241229  # what is written: KiCad 9's format
 GENERATOR_VERSION = "9.0"
@@ -68,9 +69,9 @@ def length(text):
     try:
         value = float(text)
     except (TypeError, ValueError):
-        raise BoardFileError("%s stands where a length should be" % _short(text)) from None
+        raise BoardFileError(tr("{found} stands where a length should be", found=_short(text))) from None
     if not -FAR < value < FAR:  # (nan too)
-        raise BoardFileError("%s mm is no length on a board" % _short(text))
+        raise BoardFileError(tr("{found} mm is no length on a board", found=_short(text)))
     value *= 1e6
     return int(value + 0.5) if value >= 0 else -int(0.5 - value)
 
@@ -79,9 +80,9 @@ def number(text):
     try:
         value = float(text)
     except (TypeError, ValueError):
-        raise BoardFileError("%s stands where a number should be" % _short(text)) from None
+        raise BoardFileError(tr("{found} stands where a number should be", found=_short(text))) from None
     if not abs(value) < 1e12:
-        raise BoardFileError("%s is no number for a board" % _short(text))
+        raise BoardFileError(tr("{found} is no number for a board", found=_short(text)))
     return int(value) if value == int(value) else value
 
 
@@ -153,14 +154,14 @@ def ring_points(node):
             piece = arc_points(*found)
             out += piece[1:] if out and out[-1] == piece[0] else piece
         else:
-            raise BoardFileError("%s stands in a list of points" % _short(one))
+            raise BoardFileError(tr("{found} stands in a list of points", found=_short(one)))
     return out, arcs
 
 
 def _need(node, key):
     found = sexpr.child(node, key)
     if found is None:
-        raise BoardFileError("(%s ...) has no (%s ...)" % (sexpr.name(node), key))
+        raise BoardFileError(tr("({owner} ...) has no ({key} ...)", owner=sexpr.name(node), key=key))
     return found
 
 
@@ -243,7 +244,7 @@ class Reading:
         try:
             return self.layers[name]
         except (KeyError, TypeError):
-            raise BoardFileError("there is no layer %s" % _short(name)) from None
+            raise BoardFileError(tr("there is no layer {name}", name=_short(name))) from None
 
     def new_uid(self):
         """Always the same one for the same file."""
@@ -273,7 +274,7 @@ class Reading:
                 return ""
         if sexpr.plain_word(first) and not first.isdigit():
             return str(first)
-        raise BoardFileError("net number %s is not in the board's list of nets" % _short(first))
+        raise BoardFileError(tr("net number {number} is not in the board's list of nets", number=_short(first)))
 
     def raw(self, node):
         """How a piece we do not understand is kept."""
@@ -338,7 +339,7 @@ def read_style(rd, node):
                 elif word == "color":
                     style.color = _color(part)
                 else:
-                    style.extra.append("(font %s)" % rd.raw(part))
+                    style.extra.append("(font %s)" % rd.raw(part))  # no-tr
         elif key == "justify":
             for word in one[1:]:
                 if word in ("left", "right"):
@@ -415,7 +416,7 @@ def read_graphic(rd, node, word, inside=False):
             words = words[1:]
             first += 1
         if not words:
-            raise BoardFileError("a text without its text")
+            raise BoardFileError(tr("a text without its text"))
         out.text = str(words[0])
         out.style = model.TextStyle()
         first += 1
@@ -427,7 +428,7 @@ def read_graphic(rd, node, word, inside=False):
             elif one == "hide":
                 out.hidden = True
             else:
-                rd.note("A word that stands alone in a drawing is not understood and left out: %s" % one)
+                rd.note(tr("A word that stands alone in a drawing is not understood and left out: {word}", word=one))
             continue
         key = one[0]
         if key in ("start", "end", "mid", "center"):
@@ -445,7 +446,7 @@ def read_graphic(rd, node, word, inside=False):
                 elif part[0] == "color":
                     out.color = _color(part)
                 else:
-                    extra.append("(stroke %s)" % rd.raw(part))
+                    extra.append("(stroke %s)" % rd.raw(part))  # no-tr
         elif key in ("uuid", "tstamp"):
             out.uid = rd.uid(one[1])
         elif key == "width":
@@ -453,7 +454,7 @@ def read_graphic(rd, node, word, inside=False):
         elif key == "fill":
             fill = one[1] if len(one) > 1 else "yes"
             if fill not in FILLS:
-                raise BoardFileError("a filling %s is not known" % _short(fill))
+                raise BoardFileError(tr("a filling {fill} is not known", fill=_short(fill)))
             fill = FILLS[fill]
         elif key == "pts":
             out.points, arcs = ring_points(one)
@@ -512,7 +513,7 @@ def read_graphic(rd, node, word, inside=False):
         out.angle = tidy(places.get("angle", 0))
     needed = {"line": 2, "rect": 2, "circle": 2, "arc": 3, "poly": 1, "curve": 4, "text": 1, "textbox": 2}[kind]
     if len(out.points) < needed:
-        raise BoardFileError("a drawing (%s) without its points" % node[0])
+        raise BoardFileError(tr("a drawing ({word}) without its points", word=node[0]))
     if fill is None or (kind == "poly" and rd.version < 20200000):
         fill = "solid" if kind == "poly" else ""
     out.fill = fill
@@ -532,7 +533,7 @@ def read_graphic(rd, node, word, inside=False):
 def _old_arc(places):
     """KiCad 5: (start centre) (end start) (angle clockwise on the screen)."""
     if not {"start", "end", "angle"} <= set(places):
-        raise BoardFileError("an arc without its points")
+        raise BoardFileError(tr("an arc without its points"))
     (cx, cy), (x, y), sweep = places["start"], places["end"], places["angle"]
     found = {"start": (x, y)}
     for key, part in (("mid", sweep / 2), ("end", sweep)):
@@ -579,7 +580,7 @@ def read_image(rd, node):
         else:
             out.extra.append(rd.raw(one))
     if not out.points:
-        raise BoardFileError("a picture without its place")
+        raise BoardFileError(tr("a picture without its place"))
     return out
 
 
@@ -613,7 +614,7 @@ def _primitives(rd, node, extra):
                 made.fill = "solid"  # (KiCad 5: a disc)
             found.append(made)
         else:
-            extra.append("(primitives %s)" % rd.raw(one))
+            extra.append("(primitives %s)" % rd.raw(one))  # no-tr
     return found
 
 
@@ -637,7 +638,7 @@ def _shape_part(rd, out, one, key):
             elif part[0] == "clearance" and isinstance(out, model.Pad):
                 out.zone_shape = "" if part[1] == "outline" else str(part[1])
             else:
-                out.extra.append("(options %s)" % rd.raw(part))
+                out.extra.append("(options %s)" % rd.raw(part))  # no-tr
     elif key == "primitives":
         out.primitives = _primitives(rd, one, out.extra)
     else:
@@ -647,15 +648,15 @@ def _shape_part(rd, out, one, key):
 
 def _pad_shape(word):
     if word not in model.PAD_SHAPES:
-        raise BoardFileError("a pad's shape %s is not known" % _short(word))
+        raise BoardFileError(tr("a pad's shape {shape} is not known", shape=_short(word)))
     return str(word)
 
 
 def read_pad(rd, node):
     if len(node) < 4 or isinstance(node[2], list) or isinstance(node[3], list):
-        raise BoardFileError("a pad without its kind and shape")
+        raise BoardFileError(tr("a pad without its kind and shape"))
     if node[2] not in PAD_KINDS:
-        raise BoardFileError("a pad of the kind %s is not known" % _short(node[2]))
+        raise BoardFileError(tr("a pad of the kind {kind} is not known", kind=_short(node[2])))
     out = model.Pad(number=str(node[1]), kind=PAD_KINDS[node[2]], shape=_pad_shape(node[3]))
     placed = False
     for one in node[4:]:
@@ -690,7 +691,7 @@ def read_pad(rd, node):
                 if part[0] == "offset":
                     out.offset_x, out.offset_y = _pair(part)
                 else:
-                    out.extra.append("(drill %s)" % rd.raw(part))
+                    out.extra.append("(drill %s)" % rd.raw(part))  # no-tr
         elif key == "pinfunction":
             out.pin_name = str(one[1])
         elif key == "pintype":
@@ -729,15 +730,15 @@ def read_pad(rd, node):
         else:
             out.extra.append(rd.raw(one))
     if not placed:
-        raise BoardFileError("pad '%s' has no place" % out.number)
+        raise BoardFileError(tr("pad '{number}' has no place", number=out.number))
     if rd.version < 20200000 and out.shape == "custom" and out.anchor == "circle" and out.thermal_angle < 0:
         out.thermal_angle = 90  # (without a word it is 45 since KiCad 6)
     if out.width <= 0 or out.height <= 0:
         if out.width < 0 or out.height < 0:
-            raise BoardFileError("pad '%s' has a size below zero" % out.number)
-        rd.note("Pad '%s' of %s has no size: it has no copper." % (out.number, rd.where))
+            raise BoardFileError(tr("pad '{number}' has a size below zero", number=out.number))
+        rd.note(tr("Pad '{number}' of {footprint} has no size: it has no copper.", number=out.number, footprint=rd.where))
     if out.drill < 0 or out.drill_height < 0:
-        raise BoardFileError("pad '%s' has a hole smaller than nothing" % out.number)
+        raise BoardFileError(tr("pad '{number}' has a hole smaller than nothing", number=out.number))
     in_order(out.extra)
     return out
 
@@ -760,7 +761,7 @@ def _read_stack(rd, out, node):
                     layer.extra.append(rd.raw(part))
             out.stack.append(layer)
         else:
-            out.extra.append("(padstack %s)" % rd.raw(one))
+            out.extra.append("(padstack %s)" % rd.raw(one))  # no-tr
 
 
 # ------------------------------------------------------------------------------------------------- reading: zones
@@ -791,7 +792,7 @@ def read_zone(rd, node):
                 elif word == "island":
                     island = _flag(part)
                 else:
-                    raise BoardFileError("%s in a filled area is not understood" % _short(part))
+                    raise BoardFileError(tr("{found} in a filled area is not understood", found=_short(part)))
             layer = layer or (out.layers[0] if out.layers else "")
             if local:
                 ring = [local(x, y) for x, y in ring]
@@ -831,12 +832,12 @@ def read_zone(rd, node):
             for part in one[1:]:
                 if not isinstance(part, list):
                     if part not in CONNECTS:
-                        raise BoardFileError("a zone's connection %s is not known" % _short(part))
+                        raise BoardFileError(tr("a zone's connection {kind} is not known", kind=_short(part)))
                     out.connect = CONNECTS[part]
                 elif part[0] == "clearance":
                     out.clearance = length(part[1])
                 else:
-                    out.extra.append("(connect_pads %s)" % rd.raw(part))
+                    out.extra.append("(connect_pads %s)" % rd.raw(part))  # no-tr
         elif key == "min_thickness":
             out.min_width = length(one[1])
         elif key == "filled_areas_thickness":
@@ -847,7 +848,7 @@ def read_zone(rd, node):
                 if part[0] in KEEPOUTS:
                     out.keepout[KEEPOUTS[part[0]]] = part[1] == "not_allowed"
                 else:
-                    out.extra.append("(keepout %s)" % rd.raw(part))
+                    out.extra.append("(keepout %s)" % rd.raw(part))  # no-tr
         elif key == "fill":
             done = _read_fill(rd, out, one)
         else:
@@ -855,7 +856,7 @@ def read_zone(rd, node):
     if not out.uid:
         out.uid = rd.new_uid()
     if not rings or len(rings[0]) < 3:
-        raise BoardFileError("a zone without its outline")
+        raise BoardFileError(tr("a zone without its outline"))
     out.outline = [rings]
     out.fresh = bool(out.filled) or (done and out.keepout is None)
     if rd.version < 20250210 and not thin and out.filled:
@@ -902,7 +903,7 @@ def _read_fill(rd, out, node):
         elif key in ("arc_segments",):  # (KiCad 5 and before: how fine arcs are drawn)
             pass
         else:
-            out.extra.append("(fill %s)" % rd.raw(one))
+            out.extra.append("(fill %s)" % rd.raw(one))  # no-tr
     return done
 
 
@@ -942,7 +943,7 @@ def read_model(rd, node):
         if key in ("offset", "scale", "rotate", "at"):
             found = [number(x) for x in _need(one, "xyz")[1:4]]
             if len(found) != 3:
-                raise BoardFileError("a 3D model's %s needs three numbers" % key)
+                raise BoardFileError(tr("a 3D model's {key} needs three numbers", key=key))
             if key == "at":  # (up to KiCad 5: in inches)
                 key, found = "offset", [round(x * 25.4, 9) for x in found]
             setattr(out, key, [x + 0.0 for x in found])
@@ -1003,7 +1004,7 @@ _ABSOLUTE = ("dimension", "point", "image", "table", "barcode")  # stand on the 
 def read_footprint(rd, node, on_board):
     out = model.BoardFootprint(uid="", kind="") if on_board else model.Footprint(kind="")
     if len(node) < 2 or isinstance(node[1], list):
-        raise BoardFileError("a footprint without its name")
+        raise BoardFileError(tr("a footprint without its name"))
     whole = str(node[1])
     out.library, _, out.name = whole.rpartition(":")
     rd.where = whole
@@ -1021,9 +1022,9 @@ def read_footprint(rd, node, on_board):
             if one == "locked" and on_board:
                 out.locked = True
             elif one == "locked":
-                out.extra.append("(locked yes)")
+                out.extra.append("(locked yes)")  # no-tr
             elif one == "placed":
-                out.extra.append("(placed yes)")
+                out.extra.append("(placed yes)")  # no-tr
             continue
         key = one[0]
         try:
@@ -1071,7 +1072,7 @@ def read_footprint(rd, node, on_board):
                     elif word in ATTRIBUTES:
                         setattr(out, *ATTRIBUTES[word])
                     else:
-                        out.extra.append("(attr %s)" % (rd.raw(word) if isinstance(word, list) else word))
+                        out.extra.append("(attr %s)" % (rd.raw(word) if isinstance(word, list) else word))  # no-tr
             elif key == "model":
                 out.models.append(read_model(rd, one))
             elif key == "zone":
@@ -1115,7 +1116,7 @@ def read_footprint(rd, node, on_board):
         except BoardFileError:
             raise
         except (IndexError, TypeError, AttributeError) as error:
-            raise BoardFileError("(%s ...) in the footprint %s is not whole" % (key, whole)) from error
+            raise BoardFileError(tr("({key} ...) in the footprint {footprint} is not whole", key=key, footprint=whole)) from error
     if rd.version < 20200000 and not seen_kind and out.in_bom:
         out.kind = "through_hole"  # (KiCad 5 had no word for it)
     if rd.version < 20231000:
@@ -1191,7 +1192,7 @@ class Writing:
         try:
             number = str(self.nets[name])
         except KeyError:
-            raise BoardFileError("the net %s is not in the list of nets" % _short(name)) from None
+            raise BoardFileError(tr("the net {name} is not in the list of nets", name=_short(name))) from None
         return ["net", number, Quoted(name)] if pad else ["net", number]
 
     def knows(self, text):
@@ -1205,7 +1206,7 @@ class Writing:
         if silent is not None:
             words = re.findall(r"[^\s()]+", text)[1:]
             if not words or any(word not in silent + ("front", "back") for word in words):
-                self.note("KiCad 9 has no '%s': it is left out of the file." % head)
+                self.note(tr("KiCad 9 has no '{word}': it is left out of the file.", word=head))
         return False
 
 
@@ -1269,7 +1270,7 @@ def _join(wr, into, found):
 def points_text(points, indent=3):
     """(pts (xy ...)...) as text, four to a line."""
     pad = "\n" + "\t" * (indent + 1)
-    places = ["(xy %s %s)" % (mm_text(x), mm_text(y)) for x, y in points]
+    places = ["(xy %s %s)" % (mm_text(x), mm_text(y)) for x, y in points]  # no-tr
     lines = [" ".join(places[n : n + 4]) for n in range(0, len(places), 4)]
     return "(pts" + pad + pad.join(lines) + "\n" + "\t" * indent + ")"
 
@@ -1378,24 +1379,24 @@ def graphic_node(wr, one, prefix="gr_", primitive=False):
         return _image_node(wr, one)
     word, points, extra = _WORDS.get(one.kind), list(one.points), one.extra
     if word is None:
-        raise BoardFileError("a drawing of the kind %s cannot be written" % _short(one.kind))
+        raise BoardFileError(tr("a drawing of the kind {kind} cannot be written", kind=_short(one.kind)))
     if one.kind == "polyline" and not primitive:
         out = []
         for start, end in zip(points, points[1:]):
             piece = one.copy()
             piece.kind, piece.points, piece.uid = "line", [start, end], one.uid if not out else ""
             out.append(graphic_node(wr, piece, prefix))
-        wr.note("A drawing of several lines was written as single lines.")
+        wr.note(tr("A drawing of several lines was written as single lines."))
         return ["*many*"] + out
     if one.kind == "text" and one.hidden and prefix == "gr_":
-        wr.note("KiCad has no hidden texts on a board (outside of its parts): they are left out of the file.")
+        wr.note(tr("KiCad has no hidden texts on a board (outside of its parts): they are left out of the file."))
         return []
     fill = one.fill
     if one.kind == "rect" and one.radius and wr.version < 20250501:
-        wr.note("KiCad 9 has no rectangle with round corners: it was written as an outline of the same shape.")
+        wr.note(tr("KiCad 9 has no rectangle with round corners: it was written as an outline of the same shape."))
         word, points = "poly", _rounded(points, one.radius)
     if fill not in _UNFILL and wr.version < 20250501:
-        wr.note("KiCad 9 has no hatched drawings: they were written without a filling.")
+        wr.note(tr("KiCad 9 has no hatched drawings: they were written without a filling."))
         fill = ""
     node = [prefix + word]
     text = one.kind in ("text", "textbox")
@@ -1441,7 +1442,7 @@ def graphic_node(wr, one, prefix="gr_", primitive=False):
         if wr.version >= 20250501:
             node.append(["knockout", "yes" if one.knockout else "no"])
         elif one.knockout:
-            wr.note("KiCad 9 has no text boxes with cut-out letters: they were written as plain text boxes.")
+            wr.note(tr("KiCad 9 has no text boxes with cut-out letters: they were written as plain text boxes."))
         node += _shape_node(wr, one, one.text, turned)
         return put(wr, node, extra)
     if one.kind == "text":
@@ -1564,7 +1565,7 @@ def pad_node(wr, pad):
     turned = tidy(pad.angle + (frame.angle if frame is not None else 0))
     at = ["at", mm_text(pad.x), mm_text(pad.y)] + ([number_text(turned)] if turned else [])
     if pad.kind not in _KIND_WORDS or pad.shape not in model.PAD_SHAPES:
-        raise BoardFileError("a pad %s, %s cannot be written" % (_short(pad.kind), _short(pad.shape)))
+        raise BoardFileError(tr("a pad {kind}, {shape} cannot be written", kind=_short(pad.kind), shape=_short(pad.shape)))
     node = ["pad", Quoted(pad.number), _KIND_WORDS[pad.kind], pad.shape]
     if pad.locked:
         node.append(["locked", "yes"])
@@ -1740,7 +1741,7 @@ def _one_ring(rings):
             if x <= hx and (best is None or x > best[0]):
                 best = (x, ring_number, index, abs(hy - y1) + abs(x - x1))
         if best is None:
-            raise BoardFileError("a filled area has a hole outside of its edge")
+            raise BoardFileError(tr("a filled area has a hole outside of its edge"))
         joins.setdefault(best[1:3], []).append((best[3], (int(round(best[0])), hy), turn))
         enter(turn)
     out = []
@@ -1852,16 +1853,16 @@ def _version(node):
 def load(text):
     """(Footprint, [sentences for the person]) of a .kicad_mod file's text."""
     if not isinstance(text, str) or not text.strip():
-        raise BoardFileError("The footprint file is empty.")
+        raise BoardFileError(tr("The footprint file is empty."))
     node = sexpr.parse(text)
     if sexpr.name(node) not in ("footprint", "module"):
-        raise BoardFileError("This is no footprint file of KiCad: it begins with (%s" % sexpr.name(node))
+        raise BoardFileError(tr("This is no footprint file of KiCad: it begins with ({word}", word=sexpr.name(node)))
     # (a footprint file without a version is from KiCad 5 or before)
     rd = Reading(_version(node), text)
     try:
         return read_footprint(rd, node, on_board=False), rd.notes
     except (IndexError, TypeError, AttributeError, KeyError) as error:
-        raise BoardFileError("The footprint file is damaged: a piece of it is not whole.") from error
+        raise BoardFileError(tr("The footprint file is damaged: a piece of it is not whole.")) from error
 
 
 def read(text):
@@ -1873,7 +1874,7 @@ def save(footprint):
     version = max(VERSION, int(footprint.source.get("version", 0) or 0))
     wr = Writing(version, named=True)
     if isinstance(footprint, model.BoardFootprint):
-        wr.note("Only what belongs to the package was written, not its place on the board.")
+        wr.note(tr("Only what belongs to the package was written, not its place on the board."))
     node = footprint_node(wr, footprint, on_board=False)
     return sexpr.write(node) + "\n", wr.notes
 

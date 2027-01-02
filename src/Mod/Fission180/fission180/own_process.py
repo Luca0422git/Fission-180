@@ -30,6 +30,14 @@ import tempfile
 import threading
 import time
 
+if __package__:
+    from .i18n import known_text, tr
+else:  # (the other program runs this file by its path: no package, and nobody reads its words there)
+
+    def tr(text):
+        return text
+
+
 JOB = "FISSION180_OWN_PROCESS"
 START_S = [90.0]  # (a cold start from a slow disk; after that it is done here)
 PACE_S = 0.05  # how often this side looks
@@ -39,8 +47,8 @@ ALONE_S = 1.0  # how often the other side looks whether this one is still there
 COMMAND = [None]  # (tests: the program to use; False: none)
 STATE = {"runs": 0, "here": 0, "crashed": 0, "cancelled": 0}  # for the tests
 DIED = (
-    "The calculation stopped before it was done, perhaps because this computer ran out of memory. Your design and the last "
-    "results are unchanged. Close other programs or choose a coarser grid, then solve again."
+    tr("The calculation stopped before it was done, perhaps because this computer ran out of memory. Your design and the last "
+    "results are unchanged. Close other programs or choose a coarser grid, then solve again.")
 )
 # (numpy's library gives the smallest matrices to a thread on every core, and those wait for the next one at full load, in the window's way:
 # a small search for a shape took 17 s of the processor for 10, a larger one 178 s for 152, with the same numbers to the last digit.
@@ -114,7 +122,7 @@ def _beside(command, name, args, more, progress, stopped):
         done = _done(folder)
         if done is None:
             if not os.path.exists(os.path.join(folder, "started")):
-                raise _NotStarted("the other program did not start. %s" % _last(folder))
+                raise _NotStarted("the other program did not start. %s" % _last(folder))  # no-tr
             _end(process)
             STATE["crashed"] += 1
             warn("own process: %s.%s ended with %s. %s" % (name + (process.returncode, _last(folder))))
@@ -125,6 +133,7 @@ def _beside(command, name, args, more, progress, stopped):
             return result
         if done["trace"]:
             warn("own process: %s" % done["trace"])
+        result.args = tuple(known_text(a) for a in result.args)  # (it came as English)
         raise result
     finally:
         if process is not None:
@@ -181,7 +190,7 @@ def _told(folder, seen):
     try:
         with open(os.path.join(folder, "progress.pkl"), "rb") as handle:
             number, args = pickle.load(handle)
-        return (number, args) if number > seen else None
+        return (number, tuple(known_text(a) for a in args)) if number > seen else None
     except (OSError, EOFError, pickle.UnpicklingError):
         return None  # (none yet, or Windows: just being written)
 

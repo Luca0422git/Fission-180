@@ -5,6 +5,7 @@ air_grid_core.py, the airflow in air_core.py. NumPy and SciPy only."""
 
 import math
 import time
+from .i18n import tr
 
 try:
     import numpy as np
@@ -450,7 +451,7 @@ class Rays:
 def _direction(k, axis):
     k = k[axis] if np.ndim(k) else k
     if not k > 0:
-        raise ag.BadCase("A body needs a heat conductivity above zero.")
+        raise ag.BadCase("A body needs a heat conductivity above zero.")  # no-tr
     return float(k)
 
 
@@ -674,17 +675,17 @@ def check_case(case, options):
         raise ag.BadCase(ac.available())
     for s in case.solids:
         if s.mesh is None and not s.boxes:
-            raise ag.BadCase(f"{s.name} has no shape.")
+            raise ag.BadCase(f"{s.name} has no shape.")  # no-tr
         _ = [_direction(s.conductivity, a) for a in range(3)]
         if not 0 <= s.emissivity <= 1:
-            raise ag.BadCase(f"The emissivity of {s.name} must lie between 0 and 1.")
+            raise ag.BadCase(f"The emissivity of {s.name} must lie between 0 and 1.")  # no-tr
     for f in case.fans:
         if (f.flow is None) == (f.curve is None):
-            raise ag.BadCase(f"{f.name} needs either a flow or a curve.")
+            raise ag.BadCase(f"{f.name} needs either a flow or a curve.")  # no-tr
         if f.curve is not None:
             ag.fan_pressure(f.curve, 0.0)
         elif f.flow < 0:
-            raise ag.BadCase(f"The flow of {f.name} must not be below zero; turn the fan round instead.")
+            raise ag.BadCase(f"The flow of {f.name} must not be below zero; turn the fan round instead.")  # no-tr
     for n, one in enumerate(case.fans):
         for other in case.fans[n + 1 :]:
             if ag.same_hole(one, other):
@@ -695,17 +696,17 @@ def check_case(case, options):
         or any(s.flux or any(s.velocity) or s.held not in (None, case.ambient) for s in case.sides.values())
         or any(v.temperature not in (None, case.ambient) for v in case.vents)
     ):
-        raise ag.BadCase("Nothing here makes heat, moves the air or has a temperature of its own, so there is nothing to work out.")
+        raise ag.BadCase(tr("Nothing here makes heat, moves the air or has a temperature of its own, so there is nothing to work out."))
     for v in case.vents:
         if v.hole is not None and not v.hole > 0:
-            raise ag.BadCase(f"The holes of {v.name} must be wider than 0.")
+            raise ag.BadCase(f"The holes of {v.name} must be wider than 0.")  # no-tr
         if not 0 < v.free <= 1:
-            raise ag.BadCase(f"The open part of {v.name} must lie between 0 and 1.")
+            raise ag.BadCase(f"The open part of {v.name} must lie between 0 and 1.")  # no-tr
     for k in case.sides:
         if k not in ag.SIDES:
-            raise ag.BadCase(f"There is no side {k!r}.")
+            raise ag.BadCase(f"There is no side {k!r}.")  # no-tr
     if options.turbulence not in ("auto", "laminar", "lvel"):
-        raise ag.BadCase(f"Unknown turbulence model {options.turbulence!r}.")
+        raise ag.BadCase(f"Unknown turbulence model {options.turbulence!r}.")  # no-tr
 
 
 # The least doubt about a part, as a share of its rise above the room. These are floors taken from measurements, not
@@ -734,7 +735,7 @@ def solve(case, options=None, progress=None):
     began = time.time()
     check_case(case, options)
     tell = _Teller(progress)
-    tell(0.0, "Cutting the space into cells", {})
+    tell(0.0, tr("Cutting the space into cells"), {})
     grid = ag.make_grid(case, options)
     names = [s.name for s in case.solids]
     grids = [grid]
@@ -782,13 +783,15 @@ def solve(case, options=None, progress=None):
     # (between bodies with a surface that air is counted: Heat.between)
     out.touching = [] if air_contact_core.drawn(case) else ag.closed_gaps(case, run.grid, run.label)
     for one, other, wide in out.touching[:3]:
+        # no-tr: begin (cooling.py says it in its own words)
         out.notes.append(
             f"{one} and {other} are drawn {wide:.2g} mm apart. Gaps up to {ag.TOUCH:g} mm are closed here, so heat goes from one to "
             "the other too easily: move them together, or further apart than that."
         )
+        # no-tr: end
     _judge(out, options, float(case.ambient), bool(case.fans), {s.name for s in case.solids if s.held is not None})
     out.seconds = time.time() - began
-    tell(1.0, "Done", {}, force=True)
+    tell(1.0, tr("Done"), {}, force=True)
     return out
 
 
@@ -819,7 +822,7 @@ def _iterate(run, options, tell, part, number, many):
         run.exact = bool(run.samples) and n % 4 == 0
         live = run.round()
         if not math.isfinite(live["highest"]) or not math.isfinite(live["mass"]):
-            raise ag.BadCase("The calculation ran away; try more cells or the laminar setting.")
+            raise ag.BadCase(tr("The calculation ran away; try more cells or the laminar setting."))
         left = run.left_to_go()
         trend.append(left)
         if left < options.tolerance:
@@ -837,7 +840,7 @@ def _iterate(run, options, tell, part, number, many):
                 settled = False
                 run.samples = []
         done = 0.0 if n < 5 else max(n / most, min(1.0, math.log(max(left, 1e-9)) / math.log(options.tolerance)))
-        words = "Working out the airflow and the heat" + (" (first, rough grid)" if number < many - 1 else "")
+        words = tr("Working out the airflow and the heat (first, rough grid)") if number < many - 1 else tr("Working out the airflow and the heat")
         live = dict(live, round=n + 1, grid=number, cells=run.grid.cells, left=left, history=run.history)
         tell(part[0] + part[1] * min(done, 1.0), words, live)
         if settled:
@@ -893,7 +896,7 @@ def _state(run, one, settled):
     elif any(s.cells for s in one.solids):
         one.steady = max((s.steady for s in one.solids), key=ag.STEADY.index)
         if not settled and one.steady != "moving":
-            one.notes.append("The airflow itself was still changing a little when the calculation ended.")
+            one.notes.append("The airflow itself was still changing a little when the calculation ended.")  # no-tr (grid_words)
     else:
         one.steady = _no_parts(run)
     if not (b.missing <= SURE and b.air_missing <= SURE):  # also when one is nan
@@ -1234,10 +1237,12 @@ def _gap_notes(case, grid, label):
     if not thin:
         return []
     cells, wide, _axis = thin[0]
+    # no-tr: begin (cooling_core.grid_words reads it)
     return [
         f"A gap of {wide:.2g} mm has only {cells} cell{'s' if cells > 1 else ''} across it ({ag.SURE_GAP} are wanted): up to "
         f"{100 * ag.gap_error(cells):.0f} % too much air can go through it, so the parts beside it may really be warmer."
     ]
+    # no-tr: end
 
 
 def _judge(out, options, room, blown=False, held=()):
@@ -1262,32 +1267,34 @@ def _judge(out, options, room, blown=False, held=()):
     wide = max((s for s in out.solids if s.steady == out.steady), key=lambda s: s.swing, default=None)
     if not (b.missing <= SURE and b.air_missing <= SURE):
         lost, what = max((b.missing, "heat"), (b.air_missing, "air"))
-        words = f"Not settled: {100 * lost:.0f} % of the {what} is unaccounted for. Do not rely on the numbers."
+        share = f"{100 * lost:.0f}"
+        words = (tr("Not settled: {share} % of the heat is unaccounted for. Do not rely on the numbers.", share=share) if what == "heat"
+                 else tr("Not settled: {share} % of the air is unaccounted for. Do not rely on the numbers.", share=share))
     elif out.steady == "settled":
-        words = "Settled: the temperatures no longer change from round to round."
+        words = tr("Settled: the temperatures no longer change from round to round.")
         if wide is not None and wide.swing > 0.05:
-            words = f"Settled: the air still moves a little, but the highest temperatures with it by {wide.swing:.1f} degrees at most."
+            words = f"Settled: the air still moves a little, but the highest temperatures with it by {wide.swing:.1f} degrees at most."  # no-tr (cooling_core.solver_words says it, and leaves out what has degrees)
     elif out.steady == "swings":
-        words = "Swings a little: the air never comes to rest, but its average does."
+        words = tr("Swings a little: the air never comes to rest, but its average does.")
         if any(s.swing > max(ag.STILL, ag.SWING_PART * abs(s.highest - room)) for s in out.solids):
-            words = "Swings widely: the air never comes to rest, but its average and its highest values stay the same."
+            words = tr("Swings widely: the air never comes to rest, but its average and its highest values stay the same.")
         if wide is not None:
-            words += f" {wide.name} is at {wide.highest:.1f} degrees on average and goes up to {wide.peak:.1f}."
+            words += f" {wide.name} is at {wide.highest:.1f} degrees on average and goes up to {wide.peak:.1f}."  # no-tr
     else:
-        words = "Not settled: the numbers were still moving when the calculation ended. Do not rely on them."
+        words = tr("Not settled: the numbers were still moving when the calculation ended. Do not rely on them.")
         if wide is not None and wide.swing > 0:
-            words += f" {wide.name} went up and down between {wide.valley:.1f} and {wide.peak:.1f} degrees."
+            words += f" {wide.name} went up and down between {wide.valley:.1f} and {wide.peak:.1f} degrees."  # no-tr
     if out.turbulence is not None and float(np.max(out.turbulence)) > 1.0:
-        words += " Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down."
+        words += " Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down."  # no-tr (FAST_AIR)
     if blown and out.solids:
         # air_benchmarks.block_in_channel, slow air and fast; the cause is not known, so it is said
-        words += (
-            " Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured "
-            "heated bar warmed up to about 47 % less."
+        words += " " + (
+            tr("Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured "
+            "heated bar warmed up to about 47 % less.")
         )
     if rough is not None and out.solids:
-        words += f" Finer cells could still change the highest temperatures by about {unsure:.1f} degrees."
+        words += f" Finer cells could still change the highest temperatures by about {unsure:.1f} degrees."  # no-tr
         vague = [s.name for s in out.solids if s.vague and s.name not in closed]
         if vague:
-            words += f" That is too much to judge {', '.join(vague[:3])}{' and others' if len(vague) > 3 else ''}: use a finer grid."
+            words += f" That is too much to judge {', '.join(vague[:3])}{' and others' if len(vague) > 3 else ''}: use a finer grid."  # no-tr
     out.words = words

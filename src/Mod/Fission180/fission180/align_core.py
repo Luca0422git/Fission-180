@@ -19,6 +19,7 @@ Rotations are quaternions (x, y, z, w); a point p moves to R(p) + T.
 """
 
 import math
+from .i18n import tjoin, tr
 
 EPS = 1e-12
 
@@ -54,7 +55,7 @@ def length(a):
 def unit(a):
     n = length(a)
     if n < EPS:
-        raise ValueError("a direction of no length")
+        raise ValueError(tr("a direction of no length"))
     return scale(a, 1.0 / n)
 
 
@@ -172,7 +173,7 @@ def describe(flip, turns):
     """What the Flip / Angle buttons did, for the dialog."""
     parts = []
     if flip:
-        parts.append("flipped")
+        parts.append(tr("flipped"))
     if turns % 4:
-        parts.append("turned %d degrees" % (90 * (turns % 4)))
-    return ", ".join(parts) if parts else ""
+        parts.append(tr("turned {angle} degrees", angle=90 * (turns % 4)))
+    return tjoin(", ", parts) if parts else ""

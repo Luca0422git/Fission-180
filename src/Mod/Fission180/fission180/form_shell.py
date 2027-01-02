@@ -14,6 +14,7 @@ import numpy as np
 from . import form_brep, form_inner, warn
 from . import form_patches as fp
 from . import form_subdiv as fs
+from .i18n import tjoin, tr
 
 SAME = 1e-6  # mm: a corner of the form and one of the shape are the same
 FLAT = 0.02  # the sine of the angle over a crease that folds nothing
@@ -124,7 +125,7 @@ class Own:
         made = Part.Shape()
         made.importBrepFromString(builder.finish())
         if made.isNull() or len(made.Solids) != 1:
-            raise form_inner.Folded("No smooth inside was found for this form.")
+            raise form_inner.Folded(tr("No smooth inside was found for this form."))
         layout = builder.layout
         under = [set() for _ in layout.regions]
         for face, region in zip(np.asarray(builder.surface.source).tolist(), layout.region_of.tolist()):
@@ -181,9 +182,14 @@ class Plan:
                     self.own.inner.inside(depth, self.opening)
                 except form_inner.Folded as exc:
                     most = self._most(what, depth)
-                    return "A %g mm %s wall does not go here. %s %s" % (abs(depth), what, exc, (
-                        "The thickest that goes is about %g mm." % most if most else
-                        "Try a much thinner one, or smooth the form where it bends most (Edit Form)."))  # fmt: skip
+                    thick = "%g" % abs(depth)
+                    return tjoin(" ", [
+                        tr("A {thickness} mm inside wall does not go here.", thickness=thick) if what == "inside" else
+                        tr("A {thickness} mm outside wall does not go here.", thickness=thick),
+                        str(exc),
+                        tr("The thickest that goes is about {most} mm.", most="%g" % most) if most else
+                        tr("Try a much thinner one, or smooth the form where it bends most (Edit Form)."),
+                    ])  # fmt: skip
         return ""
 
     def uneven(self):
@@ -191,8 +197,11 @@ class Plan:
         for depth in (self.inside, -self.outside):
             found = self.own.inner.uneven(depth, self.opening) if depth else None
             if found:
-                return ("The wall is not quite even: %.2f to %.2f mm thick in a few places, %g mm everywhere "
-                        "else." % (*found, abs(depth)))  # fmt: skip
+                return tr(
+                    "The wall is not quite even: {thinnest} to {thickest} mm thick in a few places, "
+                    "{thickness} mm everywhere else.",
+                    thinnest="%.2f" % found[0], thickest="%.2f" % found[1], thickness="%g" % abs(depth),
+                )  # fmt: skip
         return ""
 
     def _most(self, what, depth):

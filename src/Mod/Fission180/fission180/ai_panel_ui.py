@@ -19,9 +19,10 @@ import FreeCADGui as Gui
 
 from . import log, neon_qss_panels, theme, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
-from . import layout_items
+from . import layout_items, mirror
+from .i18n import tfmt, tr
 
-TITLE = "AI"
+TITLE = tr("AI")
 _state = {"dock": None}
 
 # badge id -> (letters, colour)
@@ -145,7 +146,7 @@ def entries():
                         kind="app",
                         badge=app,
                         name=names[app],
-                        status="AI app on this computer",
+                        status=tr("AI app on this computer"),
                     )
                 )
     except Exception as exc:
@@ -160,13 +161,13 @@ def entries():
             if entry["needs_key"]:
                 if not secrets_store.read(chat_prefs.key_name(name), chat_prefs.secrets_folder()):
                     continue
-                status = "Chat here, your key"
+                status = tr("Chat here, your key")
             else:
                 address = prefs.GetString("ChatAddress", "")
                 if not address:
                     continue
-                status = "Chat here, %s" % address
-            label = entry["display_name"] if entry["needs_key"] else "Local model"
+                status = tr("Chat here, {address}", address=address)
+            label = entry["display_name"] if entry["needs_key"] else tr("Local model")
             found.append(dict(id=name, kind="chat", badge=name, name=label, status=status))
     except Exception as exc:
         warn("AI panel: chat AIs: %s" % exc)
@@ -199,7 +200,7 @@ class _TitleBar(QtWidgets.QWidget):
         self.close_button.setIcon(ui_icon("panel_close"))
         self.close_button.setProperty("fission180Icon", "panel_close")
         self.close_button.setIconSize(QtCore.QSize(14, 14))
-        self.close_button.setToolTip("Close the AI panel (UTILITIES > AI opens it again)")
+        self.close_button.setToolTip(tr("Close the AI panel (UTILITIES > AI opens it again)"))
         self.close_button.setCursor(QtCore.Qt.PointingHandCursor)
         self.close_button.clicked.connect(dock.close)
         row.addWidget(self.close_button)
@@ -223,11 +224,11 @@ class AIPanel(QtWidgets.QWidget):
         column = QtWidgets.QVBoxLayout(self)
         column.setContentsMargins(8, 8, 8, 6)
         column.setSpacing(6)
-        self.toggle = QtWidgets.QCheckBox("AI control")
+        self.toggle = QtWidgets.QCheckBox(tr("AI control"))
         self.toggle.setObjectName("Fission180AIToggle")
         self.toggle.setToolTip(
-            "Allow AI apps (Claude Desktop, Gemini CLI...) to control Fission 180. "
-            "The same switch as Preferences > AI."
+            tr("Allow AI apps (Claude Desktop, Gemini CLI...) to control Fission 180. "
+            "The same switch as Preferences > AI.")
         )
         self.toggle.toggled.connect(self._toggled)
         column.addWidget(self.toggle, 0, QtCore.Qt.AlignLeft)  # (clicks on it, not beside it)
@@ -235,7 +236,7 @@ class AIPanel(QtWidgets.QWidget):
         self.toggle_state.setObjectName("Fission180AIToggleState")
         self.toggle_state.setWordWrap(True)
         column.addWidget(self.toggle_state)
-        apps_title = QtWidgets.QLabel("YOUR AIs")
+        apps_title = QtWidgets.QLabel(tr("YOUR AIs"))
         apps_title.setObjectName("Fission180AIAppsTitle")
         column.addWidget(apps_title)
         self.apps = QtWidgets.QListWidget()
@@ -245,9 +246,9 @@ class AIPanel(QtWidgets.QWidget):
         self.apps.itemDoubleClicked.connect(self.use)
         column.addWidget(self.apps)
         row = QtWidgets.QHBoxLayout()
-        self.add_button = QtWidgets.QPushButton("+ Add an AI")
+        self.add_button = QtWidgets.QPushButton(tr("+ Add an AI"))
         self.add_button.setObjectName("Fission180AIPanelAdd")
-        self.add_button.setToolTip("Claude Desktop, Gemini CLI, or a chat AI with your own key")
+        self.add_button.setToolTip(tr("Claude Desktop, Gemini CLI, or a chat AI with your own key"))
         self.add_button.clicked.connect(lambda *_: QtCore.QTimer.singleShot(0, _add_ai))
         row.addWidget(self.add_button)
         row.addStretch(1)
@@ -259,8 +260,8 @@ class AIPanel(QtWidgets.QWidget):
 
         self.chat = chat_ui.ChatPanel()
         self.activity = ai_ui.ActivityPanel()
-        self.tabs.addTab(self.chat, "Chat")
-        self.tabs.addTab(self.activity, "Activity")
+        self.tabs.addTab(self.chat, tr("Chat"))
+        self.tabs.addTab(self.activity, tr("Activity"))
         column.addWidget(self.tabs, 1)
         self.refresh()
 
@@ -273,25 +274,26 @@ class AIPanel(QtWidgets.QWidget):
             self.toggle.setChecked(bridge.allowed())
             self.toggle.blockSignals(False)
             self.toggle_state.setText(
-                "On: the AI apps you added can build in Fission 180 (it asks once per session)."
+                tr("On: the AI apps you added can build in Fission 180 (it asks once per session).")
                 if bridge.allowed()
-                else "Off: AI apps cannot touch Fission 180. The chat below still works."
+                else tr("Off: AI apps cannot touch Fission 180. The chat below still works.")
             )
             self.apps.clear()
             found = entries()
             for entry in found:
                 item = QtWidgets.QListWidgetItem(
-                    badge(entry["badge"]), "%s\n%s" % (entry["name"], entry["status"])
+                    badge(entry["badge"]),
+                    tfmt("{name}\n{status}", name=entry["name"], status=entry["status"]),
                 )
                 item.setData(QtCore.Qt.UserRole, (entry["kind"], entry["id"]))
                 item.setToolTip(
-                    "Double-click: chat with it here"
+                    tr("Double-click: chat with it here")
                     if entry["kind"] == "chat"
-                    else "Double-click: set up again, or remove"
+                    else tr("Double-click: set up again, or remove")
                 )
                 self.apps.addItem(item)
             if not found:
-                item = QtWidgets.QListWidgetItem("No AI added yet: + Add an AI")
+                item = QtWidgets.QListWidgetItem(tr("No AI added yet: + Add an AI"))
                 item.setFlags(QtCore.Qt.NoItemFlags)
                 self.apps.addItem(item)
             self.activity.refresh()
@@ -369,7 +371,7 @@ def dock():
     found.setTitleBarWidget(_TitleBar(found))
     found.setWidget(AIPanel())
     found.setMinimumWidth(300)
-    main.addDockWidget(QtCore.Qt.RightDockWidgetArea, found)
+    main.addDockWidget(mirror.side(QtCore.Qt.RightDockWidgetArea), found)
     _state["dock"] = found
     return found
 
@@ -441,9 +443,9 @@ def theme_changed():
 class PanelCommand:
     def GetResources(self):
         return {
-            "MenuText": "AI",
-            "ToolTip": "The AI panel: chat with an AI that builds here, the AI apps you added, "
-            "AI control on or off, what the AIs did",
+            "MenuText": tr("AI"),
+            "ToolTip": tr("The AI panel: chat with an AI that builds here, the AI apps you added, "
+            "AI control on or off, what the AIs did"),
             "Pixmap": ui_icon_path("ai_panel"),
         }
 

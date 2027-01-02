@@ -294,3 +294,28 @@ class WordsTests(unittest.TestCase):
     def test_the_name_still_comes_first(self):
         for typed in ("Pipe", "Text", "Delete", "Mirror", "Joint", "Save", "Move"):
             self.assertEqual(search_core.rank(typed, self.entries)[0]["text"].split("/")[0], typed)
+
+
+class OtherLanguageTests(unittest.TestCase):
+    """In another language a command is found by that language's words, and by the English ones still."""
+
+    def test_both_are_found(self):
+        from fission180 import i18n
+        from fission180.i18n import pair
+
+        i18n.use("es")
+        self.addCleanup(i18n.use, None)
+        entries = [
+            {"name": "Fission180_Extrude", "text": pair("Extrude", "Extrusión"), "words": pair("pull up", "levantar")},
+            {"name": "Fission180_Fillet", "text": pair("Fillet", "Empalme"), "words": pair("round", "redondear")},
+        ]
+        for typed, wanted in (
+            ("Extrusión", "Extrude"),
+            ("extrusion", "Extrude"),
+            ("extrude", "Extrude"),
+            ("levantar", "Extrude"),
+            ("redondear", "Fillet"),
+            ("round", "Fillet"),
+        ):
+            self.assertEqual([e["text"] for e in search_core.rank(typed, entries)], [wanted], typed)
+        self.assertEqual([e["text"] for e in search_core.rank("", entries)], ["Fillet", "Extrude"])

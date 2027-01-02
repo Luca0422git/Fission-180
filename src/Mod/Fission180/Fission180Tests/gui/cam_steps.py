@@ -261,11 +261,11 @@ def tab(title):
         return False
     bar = tabs.tabBar()
     for i in range(bar.count()):
-        if bar.tabText(i) == title:
+        if tabs.tabText(i) == title:  # (the tab widget gives the English back, its bar what is shown)
             w.click(bar, bar.tabRect(i).center())
             _process()
             return tabs.currentIndex() == i
-    h.check("tab %s" % title, False, [bar.tabText(i) for i in range(bar.count())])
+    h.check("tab %s" % title, False, [tabs.tabText(i) for i in range(bar.count())])
     return False
 
 

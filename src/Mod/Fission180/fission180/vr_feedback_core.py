@@ -24,6 +24,7 @@ import math
 import re
 
 from . import vr_math as m
+from .i18n import shown
 
 WRAP_CHARS = 36  # characters a line of the working note (about 18 degrees wide): longer ones wrap ...
 MAX_LINES = 3  # ... onto at most this many lines
@@ -51,7 +52,11 @@ def plain(text):
 def wrap(text, width=WRAP_CHARS, lines=MAX_LINES):
     """The note as at most `lines` lines of at most `width` characters, broken between words
     (a longer word is cut); what does not fit ends the last line with "…"."""
-    words = plain(text).split(" ")
+    from .vr_messages_core import line_letters
+
+    text = plain(shown(text))
+    width = max(line_letters(text, width), 2)
+    words = text.split(" ")
     out = []
     current = ""
     for word in words:

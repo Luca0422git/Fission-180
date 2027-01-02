@@ -15,12 +15,13 @@ the diameters that make it stop where it should (freecad_diameters)."""
 import math
 
 from . import thread_tables as tables
+from .i18n import tr, trn
 
 HALF_SQRT3 = math.sqrt(3.0) / 2.0
 MAX_PASSES = 20
 MAX_STARTS = 8  # threads side by side in one hole (Do Multiple Threads)
 AUTO, CUSTOM = "auto", "custom"
-HANDS = (("right", "Right hand"), ("left", "Left hand"))
+HANDS = (("right", tr("Right hand")), ("left", tr("Left hand")))
 
 
 class ThreadError(ValueError):
@@ -34,7 +35,7 @@ def _parallel():
 def choices():
     """[(key, title)] of the dialog's Thread list."""
     named = sorted(_parallel(), key=lambda d: (d.standard != "iso", d.diameter, -d.pitch))
-    return [(AUTO, "From the hole or boss"), (CUSTOM, "Custom")] + [
+    return [(AUTO, tr("From the hole or boss")), (CUSTOM, tr("Custom", about="a thread with its own sizes"))] + [
         (d.label, d.label) for d in named
     ]
 
@@ -73,56 +74,70 @@ def cut(passes, diameter, internal, tip_width=0.0):
     """What the options ask for on a hole (internal) or boss of `diameter`: {"label", "pitch",
     "depth": how far the tip goes into the face, "internal", "left"}; ThreadError with why."""
     wanted = passes.get("thread") or AUTO
-    what = "%s mm %s" % (_fmt(diameter), "hole" if internal else "boss")
     left = passes.get("hand") == "left"
     if wanted == CUSTOM:
         pitch = float(passes.get("thread_pitch") or 0.0)
         offset = float(passes.get("pitch_diameter_offset") or 0.0)
         if pitch <= 0.0:
-            raise ThreadError("The Thread Pitch must be more than 0.")
+            raise ThreadError(tr("The Thread Pitch must be more than 0."))
         if offset <= 0.0:
-            raise ThreadError("The Pitch Diameter Offset must be more than 0.")
+            raise ThreadError(tr("The Pitch Diameter Offset must be more than 0."))
         depth = offset / 2.0
         if tip_width >= pitch:
-            raise ThreadError("The thread mill's tip is wider than the pitch: pick a finer one.")
+            raise ThreadError(
+                tr("The thread mill's tip is wider than the pitch: pick a finer one.")
+            )
         return {"label": "", "pitch": pitch, "depth": depth, "internal": internal, "left": left}
     d = detect(diameter, internal) if wanted == AUTO else named(wanted)
     if d is None:
         if wanted != AUTO:
-            raise ThreadError("Fission 180 knows no thread called %s." % wanted)
+            raise ThreadError(tr("Fission 180 knows no thread called {name}.", name=wanted))
         raise ThreadError(
-            "The %s is ready for no standard thread: %s. Or choose the thread, or Custom, on the "
-            "Passes tab."
-            % (
-                what,
-                (
-                    "drill it to a thread's tap drill size"
-                    if internal
-                    else "a boss has the thread's own diameter"
-                ),
+            tr(
+                "The {diameter} mm hole is ready for no standard thread: drill it to a thread's tap "
+                "drill size. Or choose the thread, or Custom, on the Passes tab.",
+                diameter=_fmt(diameter),
+            )
+            if internal
+            else tr(
+                "The {diameter} mm boss is ready for no standard thread: a boss has the thread's own "
+                "diameter. Or choose the thread, or Custom, on the Passes tab.",
+                diameter=_fmt(diameter),
             )
         )
     height = HALF_SQRT3 * d.pitch
     widest = d.pitch / (8.0 if internal else 4.0)
     if tip_width > widest + 1e-9:
         raise ThreadError(
-            "The thread mill's tip is %s mm wide: %s needs one of at most %s mm."
-            % (_fmt(tip_width), d.label, _fmt(widest))
+            tr(
+                "The thread mill's tip is {width} mm wide: {thread} needs one of at most {most} mm.",
+                width=_fmt(tip_width),
+                thread=d.label,
+                most=_fmt(widest),
+            )
         )
     flat = tip_width * HALF_SQRT3
     if internal:
         depth = d.diameter / 2.0 + height / 8.0 - flat - diameter / 2.0
         if diameter < d.minor() - 0.05 * d.pitch or diameter > d.diameter - 0.05 * d.pitch:
             raise ThreadError(
-                "%s needs a hole of %s mm (its tap drill); the picked one is %s mm."
-                % (d.label, _fmt(d.drill), _fmt(diameter))
+                tr(
+                    "{thread} needs a hole of {drill} mm (its tap drill); the picked one is {diameter} mm.",
+                    thread=d.label,
+                    drill=_fmt(d.drill),
+                    diameter=_fmt(diameter),
+                )
             )
     else:
         depth = diameter / 2.0 - (d.minor() / 2.0 - height / 4.0 + flat)
         if not d.minor() + 0.05 * d.pitch <= diameter <= d.diameter + 0.02 * d.pitch:
             raise ThreadError(
-                "%s needs a boss of %s mm; the picked one is %s mm."
-                % (d.label, _fmt(d.diameter), _fmt(diameter))
+                tr(
+                    "{thread} needs a boss of {wanted} mm; the picked one is {diameter} mm.",
+                    thread=d.label,
+                    wanted=_fmt(d.diameter),
+                    diameter=_fmt(diameter),
+                )
             )
     return {
         "label": d.label,
@@ -147,8 +162,11 @@ def pass_depths(passes, depth):
     if step > 0.0 and count > 1:
         if (count - 1) * step >= depth - 1e-9:
             raise ThreadError(
-                "%d passes %s mm apart start outside the face: the thread is only %s mm deep. "
-                "Use fewer passes or a smaller Stepover." % (count, _fmt(step), _fmt(depth))
+                trn(
+                    "{n} pass {step} mm apart starts outside the face: the thread is only {depth} mm deep. Use fewer passes or a smaller Stepover.",
+                    "{n} passes {step} mm apart start outside the face: the thread is only {depth} mm deep. Use fewer passes or a smaller Stepover.",
+                    count, step=_fmt(step), depth=_fmt(depth),
+                )
             )
         depths = [depth - step * (count - 1 - k) for k in range(count)]
     else:
@@ -166,27 +184,40 @@ def problems(found, tool, diameter, length):
     own = float(tool.get("pitch") or 0.0)
     if found["internal"] and size >= diameter - 1e-6:
         out.append(
-            "The thread mill (%s mm) does not fit into the %s mm hole: pick a smaller one."
-            % (_fmt(size), _fmt(diameter))
+            tr(
+                "The thread mill ({size} mm) does not fit into the {diameter} mm hole: pick a smaller one.",
+                size=_fmt(size),
+                diameter=_fmt(diameter),
+            )
         )
         return out
     if own > 0.0 and abs(own - found["pitch"]) > 1e-3:
         out.append(
-            "This thread mill cuts a pitch of %s mm only, the thread has %s mm: pick another one."
-            % (_fmt(own), _fmt(found["pitch"]))
+            tr(
+                "This thread mill cuts a pitch of {pitch} mm only, the thread has {wanted} mm: pick another one.",
+                pitch=_fmt(own),
+                wanted=_fmt(found["pitch"]),
+            )
         )
     if neck > 0.0 and (size - neck) / 2.0 < found["depth"] - 1e-6:
         out.append(
-            "The thread is %s mm deep, but the thread mill's teeth stand out only %s mm from its "
-            "neck: pick one with a thinner neck."
-            % (_fmt(found["depth"]), _fmt((size - neck) / 2.0))
+            tr(
+                "The thread is {depth} mm deep, but the thread mill's teeth stand out only {teeth} mm from its "
+                "neck: pick one with a thinner neck.",
+                depth=_fmt(found["depth"]),
+                teeth=_fmt((size - neck) / 2.0),
+            )
         )
     shaft = float(tool.get("shaft_diameter") or 0.0)
     room = size - 2.0 * found["depth"]  # (the shank as far from the face as it may be)
     if shaft > room + 1e-6 and length > float(tool["shoulder_length"]) + 1e-6:
         out.append(
-            "The thread is %s mm long, but the thread mill's neck reaches only %s mm: its shank "
-            "would hit the part." % (_fmt(length), _fmt(tool["shoulder_length"]))
+            tr(
+                "The thread is {length} mm long, but the thread mill's neck reaches only {reach} mm: its shank "
+                "would hit the part.",
+                length=_fmt(length),
+                reach=_fmt(tool["shoulder_length"]),
+            )
         )
     return out
 

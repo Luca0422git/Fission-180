@@ -10,6 +10,7 @@ from . import faces, follow, now, sized, sketches, values
 from .build_places import Places, local, mixed, slopes
 from .making import Cannot, mark, vector
 from .now import KEY
+from ..i18n import tr, trn
 
 
 def tables_rows(tables, standard):
@@ -120,8 +121,9 @@ class Holes(Places):
         counted = sized.any_said((step.get("layout") or {}).get("count"))
         flat = counted and not local(step.get("faces")) and all(len(p) == 2 for p in points)
         if counted and not flat:
-            self.note(step, "There stay %d holes when a parameter says another number: change the text and use Update from "
-                            "Partdown." % len(points))  # fmt: skip
+            self.note(step, trn("There stays {n} hole when a parameter says another number: change the text and use Update from Partdown.",
+                                "There stay {n} holes when a parameter says another number: change the text and use Update from Partdown.",
+                                len(points)))  # fmt: skip
         if isinstance(points, dict):
             points = [self._from_faces(points["from"], place, tip.Shape)]
         elif step.get("faces") and not local(step["faces"]) and slopes(place.Rotation.multVec(App.Vector(0, 0, 1))) and any(len(p) == 3 for p in points):
@@ -156,8 +158,8 @@ class Holes(Places):
         circles = []
         for i, point in enumerate(points):
             if len(point) == 2:
-                raise Cannot("some of its places have two numbers and some three.")
-            name = "point" if len(points) == 1 else "point %d" % (i + 1)
+                raise Cannot(tr("some of its places have two numbers and some three."))
+            name = "point" if len(points) == 1 else "point %d" % (i + 1)  # no-tr
             spot = self._datum("Point", step, App.Placement(vector(point), App.Rotation()), point, ".point%d" % (i + 1), name)
             sketch.addExternal(spot.Name, "")
             seen = sketch.ExternalGeo[-1]
@@ -170,7 +172,7 @@ class Holes(Places):
             circles.append(geo)
         sketch.recompute()
         if "Invalid" in sketch.State:
-            raise Cannot("the sketch of its places cannot be solved.")
+            raise Cannot(tr("the sketch of its places cannot be solved."))
         return [self._ring(sketch, sketch.Geometry[g]) for g in circles]
 
     def _above(self, step, sketch, circles, options, shape):
@@ -184,7 +186,7 @@ class Holes(Places):
         else:
             return 0.0
         if step.get("countersink_d"):
-            raise Cannot("a countersink on a frame with the part's material above it is not told: how wide the hole is there.")
+            raise Cannot(tr("a countersink on a frame with the part's material above it is not told: how wide the hole is there."))
         return 10.0 * math.ceil(far / 10.0)
 
     def _raise(self, step, sketch, options, texts, lift):
@@ -201,8 +203,8 @@ class Holes(Places):
                 texts.pop(key, None)
                 if self.formula(num):
                     texts[key] = self.formula(num)
-        self.note(step, "The part goes on above the frame of this hole, and the hole goes through that too: it begins %g mm "
-                        "above the frame, and its depth counts from there." % lift)  # fmt: skip
+        self.note(step, tr("The part goes on above the frame of this hole, and the hole goes through that too: it begins {height} mm "
+                        "above the frame, and its depth counts from there.", height="%g" % (lift),))  # fmt: skip
 
     def _leaning_hole(self, step, tip):
         """A hole that is wider at its mouth: a cut of a circle with a taper."""
@@ -210,11 +212,11 @@ class Holes(Places):
 
         for word in ("thread", "point", "counterbore_d", "countersink_d", "thread_depth"):
             if step.get(word):
-                raise Cannot("a hole with draft: and %s: is not converted yet." % word)
+                raise Cannot(tr("a hole with draft: and {option}: is not converted yet.", option=word))
         if not step.get("depth"):
-            raise Cannot("a hole with draft: needs its depth: how wide it is, is told at its floor.")
+            raise Cannot(tr("a hole with draft: needs its depth: how wide it is, is told at its floor."))
         if step.get("frame"):
-            raise Cannot("a hole with draft: at a frame is not converted yet.")
+            raise Cannot(tr("a hole with draft: at a frame is not converted yet."))
         angle = values.quantity(step["draft"])
         wider = values.product([("*", values.plain(2)), ("*", values.quantity(step["depth"])), ("*", _tangent(angle))])
         mouth = values.num(values.plus(values.quantity(step["d"]), wider))
@@ -223,7 +225,7 @@ class Holes(Places):
         extrude.ensure_regions(sketch)
         subs = [(sketch, "InternalFace%d" % (i + 1)) for i in range(len(sketch.InternalShape.Faces))]
         if len(subs) != len(circles):
-            raise Cannot("its holes overlap at their mouths.")
+            raise Cannot(tr("its holes overlap at their mouths."))
         side = -self._side(sketch)
         depth, text = self._signed(step["depth"], side)
         options = {"operation": "cut", "bodies": None, "apart": True, "extent": "distance", "distance": depth,
@@ -278,7 +280,7 @@ class Holes(Places):
             found = next((r for r in tables.designations("pipe", name[1:].strip())), None)
             if found is not None:
                 return found, left
-            raise Cannot("Fission has no pipe thread %s." % name)
+            raise Cannot(tr("Fission has no pipe thread {name}.", name=name))
         for standard in ("iso", "ansi"):
             found = tables.find(standard, name)
             if found is None:
@@ -288,7 +290,7 @@ class Holes(Places):
                     (r for r in tables_rows(tables, standard) if _same_thread(r.label, name)), None)  # fmt: skip
             if found is not None:
                 return found, left
-        raise Cannot("Fission has no thread %s: its Hole takes standard sizes only." % name)
+        raise Cannot(tr("Fission has no thread {name}: its Hole takes standard sizes only.", name=name))
 
     def _flat_point(self, point, place):
         """A point of a face as two numbers of its sketch (three numbers: the foot of its perpendicular)."""
@@ -304,12 +306,12 @@ class Holes(Places):
             _name, face, way = faces.one_flat(terms, self.traces, shape)
             on, out = back.multVec(face.CenterOfMass), back.Rotation.multVec(way)
             if math.hypot(out.x, out.y) < 1e-6:
-                raise Cannot("a distance is counted from a face beside the hole.")
+                raise Cannot(tr("a distance is counted from a face beside the hole."))
             rows.append((out.x, out.y, out.x * on.x + out.y * on.y - values.number(num)))
         (a, b, e), (c, d, f) = rows
         size = a * d - b * c
         if abs(size) < 1e-9:
-            raise Cannot("the two faces that the hole is measured from are parallel.")
+            raise Cannot(tr("the two faces that the hole is measured from are parallel."))
         return [(e * d - b * f) / size, (a * f - e * c) / size]
 
     def _hole_faces(self, circles, options, lift=0.0):
@@ -370,7 +372,7 @@ class Holes(Places):
         names = faces.find(step["faces"], self.traces, tip.Shape)
         names = [n for n in names if thread.is_cylinder(tip.Shape.getElement(n))]
         if not names:
-            raise Cannot("none of those faces is the side of a rod or the wall of a hole.")
+            raise Cannot(tr("none of those faces is the side of a rod or the wall of a hole."))
         options = {"standard": thread_tables.CUSTOM, "modeled": True, "expressions": {},
                    "direction": "left" if step.get("hand") == "left" else "right"}  # fmt: skip
         texts = options["expressions"]
@@ -381,12 +383,12 @@ class Holes(Places):
                 if self.formula(step[word], unit):
                     texts[key] = self.formula(step[word], unit)
         if step.get("root") is not None and not values.number(step["root"]):
-            raise Cannot("a groove with a sharp root is not converted yet: Fission's Thread needs a flat one.")
+            raise Cannot(tr("a groove with a sharp root is not converted yet: Fission's Thread needs a flat one."))
         try:
             rods = [thread.cylinder_of(tip.Shape, n) for n in names]
             if step.get("length") is not None:
                 if not step.get("from"):
-                    raise Cannot("length: without from: does not say at which end the thread is.")
+                    raise Cannot(tr("length: without from: does not say at which end the thread is."))
                 self._thread_span(step, options, rods, tip.Shape)
             elif step.get("from"):
                 self._thread_end(step, rods, tip.Shape)  # (it names a face at one of the ends, or it is refused)
@@ -406,17 +408,17 @@ class Holes(Places):
                 gaps += [(abs(z - rod.z0), False), (abs(z - rod.z1), True)]
             gap, far = min(gaps)
             if gap > rod.length / 2.0:
-                raise Cannot("from: names no face at an end of the thread.")
+                raise Cannot(tr("from: names no face at an end of the thread."))
             found.add((round(gap, 6), far))
         if len(found) != 1:
-            raise Cannot("the threads do not start alike: give each a line of its own.")
+            raise Cannot(tr("the threads do not start alike: give each a line of its own."))
         return found.pop()
 
     def _thread_span(self, step, options, rods, shape):
         gap, far = self._thread_end(step, rods, shape)
         length = mixed([1.0], [step["length"]], -gap)
         if values.number(length) <= 0:
-            raise Cannot("the thread is not longer than the chamfer that it starts behind.")
+            raise Cannot(tr("the thread is not longer than the chamfer that it starts behind."))
         options.update(full_length=False, length=values.number(length), from_end=far)
         if self.formula(length):
             options["expressions"]["length"] = self.formula(length)

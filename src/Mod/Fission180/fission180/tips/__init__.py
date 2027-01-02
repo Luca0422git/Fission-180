@@ -36,6 +36,7 @@ import importlib
 import importlib.util
 import os
 import struct
+from ..i18n import tfmt, tjoin, tr
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the fission180 package
 PICTURE_DIR = os.path.join(ROOT, "icons", "tips")
@@ -169,64 +170,65 @@ def picture_path(tip_or_name):
     return os.path.join(PICTURE_DIR, os.path.basename(name))
 
 
+# (what the unit test says of an entry: nobody else reads it)
+# no-tr: begin
 def problems(ident, tip, check_picture=True):
     """What is wrong with an entry, as plain sentences ([] when it is complete)."""
     out = []
     if not isinstance(tip, dict):
-        return ["%s: the entry is not a dict" % ident]
+        return ["{ident}: the entry is not a dict".format(ident=ident)]
     missing = [k for k in KEYS if k not in tip]
     extra = [k for k in tip if k not in KEYS]
     if missing:
-        out.append("%s: missing %s" % (ident, ", ".join(missing)))
+        out.append("{ident}: missing {list}".format(ident=ident, list=", ".join(missing)))
     if extra:
-        out.append("%s: unknown keys %s" % (ident, ", ".join(sorted(extra))))
+        out.append("{ident}: unknown keys {list}".format(ident=ident, list=", ".join(sorted(extra))))
 
     def text(key, limit):
         value = tip.get(key)
         if key not in tip:
             return None
         if not isinstance(value, str) or not value.strip():
-            out.append("%s: %s is empty or not text" % (ident, key))
+            out.append("{ident}: {key} is empty or not text".format(ident=ident, key=key))
             return None
         if len(value) > limit:
-            out.append("%s: %s has %d characters (at most %d)" % (ident, key, len(value), limit))
+            out.append("{ident}: {key} has {count} characters (at most {limit})".format(ident=ident, key=key, count="%d" % (len(value),), limit="%d" % (limit,)))
         if value != value.strip() or "  " in value:
-            out.append("%s: %s has extra spaces" % (ident, key))
+            out.append("{ident}: {key} has extra spaces".format(ident=ident, key=key))
         return value
 
     summary = text("summary", SUMMARY_MAX)
     if summary is not None and _sentences(summary) != 1:
-        out.append("%s: summary is %d sentences (one)" % (ident, _sentences(summary)))
+        out.append("{ident}: summary is {summary} sentences (one)".format(ident=ident, summary="%d" % (_sentences(summary),)))
     what = text("what", WHAT_MAX)
     if what is not None:
         n = _sentences(what)
         if not WHAT_SENTENCES[0] <= n <= WHAT_SENTENCES[1]:
-            out.append("%s: what is %d sentences (1 to 3)" % (ident, n))
+            out.append("{ident}: what is {count} sentences (1 to 3)".format(ident=ident, count="%d" % (n,)))
     for key, (low, high), limit in (("steps", STEPS, STEP_MAX), ("tips", TIPS, TIP_MAX)):
         if key not in tip:
             continue
         items = tip[key]
         if not isinstance(items, (list, tuple)):
-            out.append("%s: %s is not a list" % (ident, key))
+            out.append("{ident}: {key} is not a list".format(ident=ident, key=key))
             continue
         if not low <= len(items) <= high:
             out.append("%s: %d %s (%d to %d)" % (ident, len(items), key, low, high))
         for i, item in enumerate(items):
             if not isinstance(item, str) or not item.strip():
-                out.append("%s: %s %d is empty or not text" % (ident, key, i + 1))
+                out.append("{ident}: {key} {value} is empty or not text".format(ident=ident, key=key, value="%d" % (i + 1,)))
             elif len(item) > limit:
                 out.append(
-                    "%s: %s %d has %d characters (at most %d)"
-                    % (ident, key, i + 1, len(item), limit)
+                    "{ident}: {key} {value} has {count} characters (at most {limit})".format(ident=ident, key=key, value="%d" % (i + 1,), count="%d" % (len(item),), limit="%d" % (limit,))
                 )
     name = tip.get("picture")
     if "picture" in tip:
         if not isinstance(name, str) or not name.endswith(".png") or os.path.basename(name) != name:
-            out.append("%s: picture must be a plain .png file name, not %r" % (ident, name))
+            out.append("{ident}: picture must be a plain .png file name, not {name}".format(ident=ident, name="%r" % (name,)))
         elif check_picture:
             info = picture_info(picture_path(name))
             if info is None:
-                out.append("%s: picture %s is missing (or not a PNG)" % (ident, name))
+                out.append("{ident}: picture {name} is missing (or not a PNG)".format(ident=ident, name=name))
             else:
                 width, height, size = info
                 if (width, height) != PICTURE_FILE_SIZE:
@@ -236,10 +238,10 @@ def problems(ident, tip, check_picture=True):
                     )
                 if size > PICTURE_BYTES:
                     out.append(
-                        "%s: picture %s is %d bytes (at most %d)"
-                        % (ident, name, size, PICTURE_BYTES)
+                        "{ident}: picture {name} is {size} bytes (at most {picture_bytes})".format(ident=ident, name=name, size="%d" % (size,), picture_bytes="%d" % (PICTURE_BYTES,))
                     )
     return out
+# no-tr: end
 
 
 # -- where a tooltip goes (tips_ui.py; pure, unit tested) -----------------------------------------
@@ -299,11 +301,11 @@ def picture_pixels(ratio):
 
 def numbered(steps):
     """The steps as the expanded tooltip writes them: "1. Select ...", one per line."""
-    return "\n".join("%d. %s" % (i + 1, step) for i, step in enumerate(steps or []))
+    return tjoin("\n", [tfmt("{n}. {step}", n=i + 1, step=step) for i, step in enumerate(steps or [])])
 
 
 def bulleted(hints):
-    return "\n".join("\u2022 %s" % hint for hint in hints or [])
+    return tjoin("\n", ["\u2022 %s" % hint for hint in hints or []])
 
 
 # -- loading -----------------------------------------------------------------------------------
@@ -316,17 +318,16 @@ def _load():
                 continue  # (not written yet)
             module = importlib.import_module(full)
         except Exception as exc:
-            errors.append("tips/%s.py did not load: %s" % (name, exc))
+            errors.append(tr("tips/{name}.py did not load: {error}", name=name, error=exc))
             continue
         data = getattr(module, "TIPS", None)
         if not isinstance(data, dict):
-            errors.append("tips/%s.py has no TIPS dict" % name)
+            errors.append(tr("tips/{name}.py has no TIPS dict", name=name))
             continue
         for ident, tip in data.items():
             if ident in tips:
                 errors.append(
-                    "%s has entries in tips/%s.py and tips/%s.py (kept the first)"
-                    % (ident, owners[ident], name)
+                    tr("{ident} has entries in tips/{owners}.py and tips/{name}.py (kept the first)", ident=ident, owners=owners[ident], name=name)
                 )
                 continue
             tips[ident] = tip

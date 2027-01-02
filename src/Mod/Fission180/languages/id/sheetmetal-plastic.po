@@ -1,0 +1,4508 @@
+# Fission 180 in Indonesian (Bahasa Indonesia): sheetmetal-plastic.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/flat_mode.py
+msgid "VR is off on this phone or tablet: Fission runs flat here, and VR never starts in this run (one 3D drawing at a time)"
+msgstr "VR nonaktif di ponsel atau tablet ini: Fission berjalan dalam mode datar di sini, dan VR tidak akan dimulai selama sesi ini (satu tampilan 3D pada satu waktu)"
+
+#: fission180/flat_mode_core.py
+msgid "Capture Image does not work on a phone or tablet: here the 3D view can only draw on the screen, not into a picture file. To keep a picture of your design, take a screenshot (on most phones and tablets: hold the power and volume-down buttons together), or open the design on a computer and use Capture Image there."
+msgstr "Ambil Gambar tidak berfungsi di ponsel atau tablet: di sini tampilan 3D hanya dapat digambar di layar, tidak ke berkas gambar. Untuk menyimpan gambar desain Anda, ambil tangkapan layar (di kebanyakan ponsel dan tablet: tahan tombol daya dan volume turun bersamaan), atau buka desain di komputer dan gunakan Ambil Gambar di sana."
+
+#: fission180/flat_mode_core.py
+msgid "Press Back again to quit Fission 180"
+msgstr "Tekan Kembali sekali lagi untuk keluar dari Fission 180"
+
+#: fission180/flat_mode_core.py
+msgid "Publishing a video does not work on a phone or tablet: here the 3D view can only draw on the screen, not into a video file. To make the video, open the design on a computer and publish it there."
+msgstr "Penerbitan video tidak berfungsi di ponsel atau tablet: di sini tampilan 3D hanya dapat digambar di layar, tidak ke berkas video. Untuk membuat video, buka desain di komputer dan terbitkan di sana."
+
+#: fission180/flat_mode_core.py
+msgid "Saving a simulation's animation does not work on a phone or tablet: here the 3D view can only draw on the screen, not into an animation file. To save it, open the design on a computer and save the animation there."
+msgstr "Penyimpanan animasi simulasi tidak berfungsi di ponsel atau tablet: di sini tampilan 3D hanya dapat digambar di layar, tidak ke berkas animasi. Untuk menyimpannya, buka desain di komputer dan simpan animasinya di sana."
+
+#: fission180/flatpattern.py
+msgid "a flat pattern is made of a sheet metal body: use Convert to Sheet Metal first"
+msgstr "bentangan dibuat dari bodi pelat logam: gunakan Konversi ke Pelat Logam dahulu"
+
+#: fission180/flatpattern.py
+msgid "the flat pattern has no shape: it could not be computed"
+msgstr "bentangan tidak memiliki bentuk: tidak dapat dihitung"
+
+#: fission180/flatpattern.py
+msgid "the flat pattern has no solid to export"
+msgstr "bentangan tidak memiliki solid untuk diekspor"
+
+#: fission180/flatpattern.py
+msgid "the flat pattern has no top face"
+msgstr "bentangan tidak memiliki muka atas"
+
+#: fission180/flatpattern.py
+msgid "the flat pattern's body is gone"
+msgstr "bodi bentangan hilang"
+
+#: fission180/flatpattern.py
+msgid "the stationary face is gone after an edit: lay the flat pattern from another top or bottom face (right-click it in the browser > Edit Flat Pattern)"
+msgstr "muka diam hilang setelah pengeditan: letakkan bentangan dari muka atas atau bawah lain (klik kanan bentangan di penjelajah > Edit Bentangan)"
+
+#: fission180/flatpattern.py
+msgid "this component already has a flat pattern ({other}): Fusion keeps one per component; delete it to make a new one"
+msgstr "komponen ini sudah memiliki bentangan ({other}): Fusion menyimpan satu per komponen; hapus untuk membuat yang baru"
+
+#: fission180/flatpattern.py
+msgid "{body} has no solid to lay flat"
+msgstr "{body} tidak memiliki solid untuk dibentangkan"
+
+#: fission180/flatpattern.py
+msgid "{body} is unfolded ({unfold}): Refold it first, a flat pattern is made of the folded part"
+msgstr "{body} sedang dibentangkan ({unfold}): jalankan Lipat Kembali dahulu, bentangan dibuat dari part yang terlipat"
+
+#: fission180/flatpattern.py
+msgid "{flat} cannot be computed: it has no shape."
+msgstr "{flat} tidak dapat dihitung: bentangan tidak memiliki bentuk."
+
+#: fission180/flatpattern.py
+msgid "{flat} cannot be computed: {error}."
+msgstr "{flat} tidak dapat dihitung: {error}."
+
+#: fission180/flatpattern.py
+msgid "{flat} is laid flat without {steps}, which fails: put that right before you cut it out."
+msgid_plural "{flat} is laid flat without {steps}, which fail: put that right before you cut it out."
+msgstr[0] "{flat} dibentangkan tanpa {steps}, yang gagal: perbaiki sebelum Anda memotongnya."
+
+#: fission180/flatpattern_drawing.py
+#: fission180/flatpattern_drawing_ui.py
+msgid "Click a bend centre line of a flat pattern view."
+msgstr "Klik garis sumbu tekukan pada pandangan bentangan."
+
+#: fission180/flatpattern_drawing.py
+msgid "Pick a view of a flat pattern (it shows its bends)."
+msgstr "Pilih pandangan bentangan (yang menampilkan tekukannya)."
+
+#: fission180/flatpattern_drawing.py
+msgid "That bend has its note already."
+msgstr "Tekukan itu sudah memiliki catatan."
+
+#: fission180/flatpattern_drawing.py
+msgid "That flat pattern has no bends."
+msgstr "Bentangan itu tidak memiliki tekukan."
+
+#: fission180/flatpattern_drawing.py
+msgid "That flat pattern has no such bend."
+msgstr "Bentangan itu tidak memiliki tekukan tersebut."
+
+#: fission180/flatpattern_drawing.py
+msgid "This drawing already has a bend table."
+msgstr "Gambar teknik ini sudah memiliki tabel tekukan."
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "A bend table needs a view of a flat pattern: make a drawing of the flat pattern (New Drawing > Contents Select > Flat Pattern)."
+msgstr "Tabel tekukan memerlukan pandangan bentangan: buat gambar teknik dari bentangan (Gambar Teknik Baru > Isi: Pilih > Bentangan)."
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "A table of a flat pattern view's bends, with their identifiers"
+msgstr "Tabel tekukan dari pandangan bentangan, beserta pengenalnya"
+
+#: fission180/flatpattern_drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Bend Note"
+msgstr "Catatan Tekukan"
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "Bend notes go on a view of a flat pattern: make a drawing of the flat pattern (New Drawing > Contents Select > Flat Pattern)."
+msgstr "Catatan tekukan ditempatkan pada pandangan bentangan: buat gambar teknik dari bentangan (Gambar Teknik Baru > Isi: Pilih > Bentangan)."
+
+#: fission180/flatpattern_drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Bend Table"
+msgstr "Tabel Tekukan"
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "Click a bend centre line of the flat pattern view."
+msgstr "Klik garis sumbu tekukan pada pandangan bentangan."
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "Click bend centre lines of a flat pattern view: each gets its direction, angle and radius"
+msgstr "Klik garis sumbu tekukan pada pandangan bentangan: masing-masing mendapat arah, sudut, dan jari-jarinya"
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "Open a drawing first."
+msgstr "Buka gambar teknik dahulu."
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "That is not a bend centre line: click the dash-dot line."
+msgstr "Itu bukan garis sumbu tekukan: klik garis titik-strip."
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "{count} bend note(s). Click more bend centre lines, then OK."
+msgstr "{count} catatan tekukan. Klik garis sumbu tekukan lainnya, lalu OK."
+
+#: fission180/flatpattern_ui.py
+msgid "A flat pattern is made of a sheet metal body: make a Flange or use Convert to Sheet Metal first."
+msgstr "Bentangan dibuat dari bodi pelat logam: buat Flensa atau gunakan Konversi ke Pelat Logam dahulu."
+
+#: fission180/flatpattern_ui.py
+msgid "Back to the folded part"
+msgstr "Kembali ke part yang terlipat"
+
+#: fission180/flatpattern_ui.py
+msgid "Convert Splines to Polylines"
+msgstr "Konversi Spline menjadi Polyline"
+
+#: fission180/flatpattern_ui.py
+#: fission180/ribbon_config.py
+msgid "Create Flat Pattern"
+msgstr "Buat Bentangan"
+
+#: fission180/flatpattern_ui.py
+msgid "DXF (*.dxf)"
+msgstr "DXF (*.dxf)"
+
+#: fission180/flatpattern_ui.py
+msgid "Export bend center lines"
+msgstr "Ekspor garis sumbu tekukan"
+
+#: fission180/flatpattern_ui.py
+msgid "Export bend extent lines"
+msgstr "Ekspor garis jangkauan tekukan"
+
+#: fission180/flatpattern_ui.py
+#: fission180/ribbon_config.py
+msgid "Export STEP"
+msgstr "Ekspor STEP"
+
+#: fission180/flatpattern_ui.py
+#: fission180/insert_ui.py
+#: fission180/manufacture_post_ui.py
+#: fission180/prefs_core.py
+msgid "File"
+msgstr "Berkas"
+
+#: fission180/flatpattern_ui.py
+#: fission180/ribbon_config.py
+msgid "Finish Flat Pattern"
+msgstr "Selesaikan Bentangan"
+
+#: fission180/flatpattern_ui.py
+msgid "Flat pattern saved as {file}"
+msgstr "Bentangan disimpan sebagai {file}"
+
+#: fission180/flatpattern_ui.py
+msgid "Flat: {size}, {bends}, thickness {thickness}."
+msgstr "Bentangan: {size}, {bends}, ketebalan {thickness}."
+
+#: fission180/flatpattern_ui.py
+msgid "Lay the open flat pattern from another top or bottom face"
+msgstr "Letakkan bentangan yang terbuka dari muka atas atau bawah lain"
+
+#: fission180/flatpattern_ui.py
+msgid "Lay the sheet metal part flat from a top or bottom face"
+msgstr "Letakkan part pelat logam mendatar dari muka atas atau bawah"
+
+#: fission180/flatpattern_ui.py
+msgid "Open a flat pattern first (double-click it in the browser)."
+msgstr "Buka bentangan dahulu (klik ganda di penjelajah)."
+
+#: fission180/flatpattern_ui.py
+msgid "Open a flat pattern first: double-click it in the browser."
+msgstr "Buka bentangan dahulu: klik ganda di penjelajah."
+
+#: fission180/flatpattern_ui.py
+msgid "Pick a flat top or bottom face of a wall: it lies on XY."
+msgstr "Pilih muka datar atas atau bawah pada dinding: muka itu diletakkan di XY."
+
+#: fission180/flatpattern_ui.py
+msgid "Pick the stationary face first."
+msgstr "Pilih muka diam dahulu."
+
+#: fission180/flatpattern_ui.py
+msgid "Stationary Face"
+msgstr "Muka Diam"
+
+#: fission180/flatpattern_ui.py
+msgid "STEP (*.step *.stp)"
+msgstr "STEP (*.step *.stp)"
+
+#: fission180/flatpattern_ui.py
+msgid "The flat solid at full size, for CAM or a cutting shop's CAD."
+msgstr "Solid datar dengan ukuran sebenarnya, untuk CAM atau CAD bengkel potong."
+
+#: fission180/flatpattern_ui.py
+msgid "The open flat pattern as a STEP solid, at full size"
+msgstr "Bentangan yang terbuka sebagai solid STEP, dengan ukuran sebenarnya"
+
+#: fission180/flatpattern_ui.py
+msgid "The open flat pattern as DXF, bend lines on their own layers"
+msgstr "Bentangan yang terbuka sebagai DXF, garis tekukan pada lapisan tersendiri"
+
+#: fission180/flatpattern_ui.py
+msgid "{n} bend ({up} up, {down} down)"
+msgid_plural "{n} bends ({up} up, {down} down)"
+msgstr[0] "{n} tekukan ({up} ke atas, {down} ke bawah)"
+
+#: fission180/flatpattern_ui.py
+msgid "{n} bend down"
+msgid_plural "{n} bends down"
+msgstr[0] "{n} tekukan ke bawah"
+
+#: fission180/flatpattern_ui.py
+msgid "{n} bend up"
+msgid_plural "{n} bends up"
+msgstr[0] "{n} tekukan ke atas"
+
+#: fission180/flatpattern_ui.py
+msgid "⚠ Give the file a name."
+msgstr "⚠ Beri nama berkas."
+
+#: fission180/flatpattern_ui.py
+msgid "⚠ The DXF could not be written: {error}"
+msgstr "⚠ DXF tidak dapat ditulis: {error}"
+
+#: fission180/flatpattern_ui.py
+msgid "⚠ The part of this flat pattern is gone."
+msgstr "⚠ Part dari bentangan ini sudah tidak ada."
+
+#: fission180/flatpattern_ui.py
+msgid "⚠ The STEP file could not be written: {error}"
+msgstr "⚠ Berkas STEP tidak dapat ditulis: {error}"
+
+#: fission180/flatpattern_ui.py
+msgid "⚠ This component already has a flat pattern (Fusion keeps one per component): double-click it in the browser to open it, or right-click it > Edit Flat Pattern to lay it from another face."
+msgstr "⚠ Komponen ini sudah memiliki bentangan (Fusion menyimpan satu per komponen): klik ganda di penjelajah untuk membukanya, atau klik kanan > Edit Bentangan untuk meletakkannya dari muka lain."
+
+#: fission180/flatpattern_ui.py
+msgid "⚠ {file} exists: OK again replaces it."
+msgstr "⚠ {file} sudah ada: klik OK lagi untuk menggantinya."
+
+#: fission180/plastic.py
+msgid "'{name}' is assigned to {components}; assign another rule first"
+msgstr "\"{name}\" ditetapkan ke {components}; tetapkan aturan lain dahulu"
+
+#: fission180/plastic.py
+msgid "'{name}' is one of Fission 180's own library rules: it cannot be deleted"
+msgstr "\"{name}\" adalah aturan pustaka milik Fission 180 sendiri: tidak dapat dihapus"
+
+#: fission180/plastic.py
+msgid "'{name}' is the default rule: set another rule as default first"
+msgstr "\"{name}\" adalah aturan bawaan: jadikan aturan lain sebagai bawaan dahulu"
+
+#: fission180/plastic.py
+msgid "no library rule named '{name}'"
+msgstr "tidak ada aturan pustaka bernama \"{name}\""
+
+#: fission180/plastic.py
+msgid "no plastic rule named '{name}' (there are: {rules})"
+msgstr "tidak ada aturan plastik bernama \"{name}\" (yang ada: {rules})"
+
+#: fission180/plastic_advice.py
+msgid "Cancelled: the bodies were not checked. Change a setting to check them."
+msgstr "Dibatalkan: bodi tidak diperiksa. Ubah salah satu setelan untuk memeriksanya."
+
+#: fission180/plastic_advice.py
+msgid "Checking {n} body against the plastic rules."
+msgid_plural "Checking {n} bodies against the plastic rules."
+msgstr[0] "Memeriksa {n} bodi terhadap aturan plastik."
+
+#: fission180/plastic_advice.py
+msgid "Design Advice could not check this design."
+msgstr "Saran Desain tidak dapat memeriksa desain ini."
+
+#: fission180/plastic_advice.py
+msgid "Looking which bodies have changed."
+msgstr "Mencari bodi yang telah berubah."
+
+#: fission180/plastic_advice.py
+msgid "Pick the bodies to check (bodies of components with a plastic rule)."
+msgstr "Pilih bodi yang akan diperiksa (bodi dalam komponen yang memiliki aturan plastik)."
+
+#: fission180/plastic_advice_core.py
+msgid "Draft {angle} deg"
+msgstr "Draft {angle}°"
+
+#: fission180/plastic_advice_core.py
+msgid "Issues: {issues}"
+msgstr "Masalah: {issues}"
+
+#: fission180/plastic_advice_core.py
+msgid "Knife edge"
+msgstr "Tepi setajam pisau"
+
+#: fission180/plastic_advice_core.py
+msgid "Knife edge: {angle} deg"
+msgstr "Tepi setajam pisau: {angle}°"
+
+#: fission180/plastic_advice_core.py
+msgid "Knife Edges"
+msgstr "Tepi Setajam Pisau"
+
+#: fission180/plastic_advice_core.py
+msgid "No issues: the design follows its plastic rule."
+msgstr "Tidak ada masalah: desain mengikuti aturan plastiknya."
+
+#: fission180/plastic_advice_core.py
+msgid "Thickness Variation"
+msgstr "Variasi Ketebalan"
+
+#: fission180/plastic_advice_core.py
+msgid "Thickness varies: {thickness} mm"
+msgstr "Ketebalan bervariasi: {thickness} mm"
+
+#: fission180/plastic_advice_core.py
+msgid "Too thick: {thickness} mm"
+msgstr "Terlalu tebal: {thickness} mm"
+
+#: fission180/plastic_advice_core.py
+msgid "Too thin: {thickness} mm"
+msgstr "Terlalu tipis: {thickness} mm"
+
+#: fission180/plastic_advice_core.py
+msgid "Undercut"
+msgstr "Undercut"
+
+#: fission180/plastic_advice_core.py
+msgid "Undercuts"
+msgstr "Undercut"
+
+#: fission180/plastic_advice_ui.py
+msgid "Check plastic parts against their plastic rule: wall thickness, draft, knife edges and undercuts"
+msgstr "Periksa part plastik terhadap aturan plastiknya: tebal dinding, draft, tepi setajam pisau, dan undercut"
+
+#: fission180/plastic_advice_ui.py
+msgid "Checks"
+msgstr "Pemeriksaan"
+
+#: fission180/plastic_advice_ui.py
+#: fission180/ribbon_config.py
+msgid "Design Advice"
+msgstr "Saran Desain"
+
+#: fission180/plastic_advice_ui.py
+msgid "Design Advice checks solid bodies: make a part first."
+msgstr "Saran Desain memeriksa bodi solid: buat part dahulu."
+
+#: fission180/plastic_advice_ui.py
+msgctxt "table column: what exactly is wrong, in words"
+msgid "Detail"
+msgstr "Detail"
+
+#: fission180/plastic_advice_ui.py
+msgid "Issues"
+msgstr "Masalah"
+
+#: fission180/plastic_advice_ui.py
+msgid "Plastic rules: {rules}"
+msgstr "Aturan plastik: {rules}"
+
+#: fission180/plastic_advice_ui.py
+msgctxt "where on the part"
+msgid "Where"
+msgstr "Lokasi"
+
+#: fission180/plastic_advice_ui.py
+msgid "Z (default)"
+msgstr "Z (bawaan)"
+
+#: fission180/plastic_advice_ui.py
+msgid "⚠ Click a solid body to check it."
+msgstr "⚠ Klik bodi solid untuk memeriksanya."
+
+#: fission180/plastic_advice_ui.py
+msgid "⚠ Pick a plane, a flat face, a straight edge or an axis for the pull."
+msgstr "⚠ Pilih bidang, muka datar, tepi lurus, atau sumbu untuk arah tarik."
+
+#: fission180/plastic_advice_ui.py
+msgid "⚠ Pick the bodies to check."
+msgstr "⚠ Pilih bodi yang akan diperiksa."
+
+#: fission180/plastic_boss.py
+msgid "A boss needs a body to join: make the part first."
+msgstr "Boss memerlukan bodi untuk digabungkan: buat part dahulu."
+
+#: fission180/plastic_boss.py
+msgid "No body found on either side of the sketch: draw the boss points on the parting plane between the two halves (or on a face of the part)."
+msgstr "Tidak ada bodi yang ditemukan di kedua sisi sketsa: gambar titik boss pada bidang pisah di antara kedua paruh (atau pada muka part)."
+
+#: fission180/plastic_boss.py
+msgid "Pick points of a sketch drawn on the parting plane."
+msgstr "Pilih titik dari sketsa yang digambar pada bidang pisah."
+
+#: fission180/plastic_boss.py
+msgid "Pick sketch points (not lines or faces)."
+msgstr "Pilih titik sketsa (bukan garis atau muka)."
+
+#: fission180/plastic_boss.py
+msgid "Select sketch points: one boss at each point."
+msgstr "Pilih titik sketsa: satu boss di setiap titik."
+
+#: fission180/plastic_boss.py
+#: fission180/plastic_boss_core.py
+#: fission180/plastic_boss_fastener.py
+#: fission180/plastic_boss_ui.py
+msgid "Side {side}"
+msgstr "Sisi {side}"
+
+#: fission180/plastic_boss.py
+msgid "The boss lost its settings: edit it and press OK."
+msgstr "Boss kehilangan setelannya: edit dan tekan OK."
+
+#: fission180/plastic_boss.py
+msgid "The boss point {sketch}.{point} is gone: pick the points again."
+msgstr "Titik boss {sketch}.{point} sudah tidak ada: pilih titiknya lagi."
+
+#: fission180/plastic_boss.py
+msgid "The boss points must all be in one sketch."
+msgstr "Semua titik boss harus berada dalam satu sketsa."
+
+#: fission180/plastic_boss.py
+msgid "{label}: a countersink has no floor to round: set the counterbore root radius to 0."
+msgstr "{label}: countersink tidak memiliki lantai untuk dibulatkan: atur jari-jari pangkal counterbore ke 0."
+
+#: fission180/plastic_boss.py
+msgid "{label}: a rib could not be made; check its sizes."
+msgstr "{label}: rusuk tidak dapat dibuat; periksa ukurannya."
+
+#: fission180/plastic_boss.py
+msgid "{label}: no body found for the boss point at ({x}, {y}, {z}): put the sketch on the parting plane between the two halves."
+msgstr "{label}: tidak ada bodi yang ditemukan untuk titik boss di ({x}, {y}, {z}): letakkan sketsa pada bidang pisah di antara kedua paruh."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the alignment recess is deeper than the boss."
+msgstr "{label}: ceruk penyelaras lebih dalam daripada boss."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the alignment root radius ({radius} mm) could not be made: {error}. Use a smaller radius."
+msgstr "{label}: jari-jari pangkal penyelaras ({radius} mm) tidak dapat dibuat: {error}. Gunakan jari-jari yang lebih kecil."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the alignment root radius is too big for the step."
+msgstr "{label}: jari-jari pangkal penyelaras terlalu besar untuk undakannya."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the alignment root radius needs a spigot narrower than the boss's tip: set it to 0."
+msgstr "{label}: jari-jari pangkal penyelaras memerlukan tonjolan yang lebih sempit daripada ujung boss: atur ke 0."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the alignment tip radius ({radius} mm) could not be made: {error}. Use a smaller radius."
+msgstr "{label}: jari-jari ujung penyelaras ({radius} mm) tidak dapat dibuat: {error}. Gunakan jari-jari yang lebih kecil."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the alignment tip radius is too big for the step."
+msgstr "{label}: jari-jari ujung penyelaras terlalu besar untuk undakannya."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the boss could not be joined to the body."
+msgstr "{label}: boss tidak dapat digabungkan ke bodi."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the clearance pulls the boss tip out of the body. Make the clearance smaller."
+msgstr "{label}: kelonggaran menarik ujung boss keluar dari bodi. Perkecil kelonggarannya."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore is deeper than the hole."
+msgstr "{label}: counterbore lebih dalam daripada lubangnya."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore leaves no material under the screw head: make its Major Depth smaller than {depth} mm."
+msgstr "{label}: counterbore tidak menyisakan material di bawah kepala sekrup: buat Kedalaman Mayor lebih kecil daripada {depth} mm."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore radii need a counterbore (the hole is simple). Set them to 0."
+msgstr "{label}: jari-jari counterbore memerlukan counterbore (lubang ini sederhana). Atur ke 0."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore root radius ({radius} mm) could not be made: {error}. Use a smaller radius."
+msgstr "{label}: jari-jari pangkal counterbore ({radius} mm) tidak dapat dibuat: {error}. Gunakan jari-jari yang lebih kecil."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore root radius ({radius} mm) is wider than its floor."
+msgstr "{label}: jari-jari pangkal counterbore ({radius} mm) lebih lebar daripada lantainya."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore tip radius ({radius} mm) could not be made on this sloped or curved wall: make it smaller or 0."
+msgstr "{label}: jari-jari ujung counterbore ({radius} mm) tidak dapat dibuat pada dinding miring atau lengkung ini: perkecil atau jadikan 0."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore tip radius ({radius} mm) is wider than the wall around it."
+msgstr "{label}: jari-jari ujung counterbore ({radius} mm) lebih lebar daripada dinding di sekelilingnya."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore tip radius rounds a counterbore without draft: set the Major Draft Angle or the Major Tip Radius to 0."
+msgstr "{label}: jari-jari ujung counterbore membulatkan counterbore tanpa draft: atur Sudut Draft Mayor atau Jari-jari Ujung Mayor ke 0."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the countersink is deeper than the boss."
+msgstr "{label}: countersink lebih dalam daripada boss."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the countersink is deeper than the hole."
+msgstr "{label}: countersink lebih dalam daripada lubangnya."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the countersink's mouth is not rounded here: set the counterbore tip radius to 0."
+msgstr "{label}: mulut countersink tidak dibulatkan di sini: atur jari-jari ujung counterbore ke 0."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the floor ({floor} mm) leaves no hole: make it thinner."
+msgstr "{label}: lantai ({floor} mm) tidak menyisakan lubang: buat lebih tipis."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole depth ({depth} mm) reaches through the part: use Through or a smaller depth."
+msgstr "{label}: kedalaman lubang ({depth} mm) menembus part: gunakan Tembus atau kedalaman yang lebih kecil."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole draft closes the hole. Use a smaller angle."
+msgstr "{label}: draft lubang menutup lubangnya. Gunakan sudut yang lebih kecil."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole end radius ({radius} mm) could not be made: {error}. Use a smaller radius."
+msgstr "{label}: jari-jari akhir lubang ({radius} mm) tidak dapat dibuat: {error}. Gunakan jari-jari yang lebih kecil."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole end radius must be smaller than the hole's radius."
+msgstr "{label}: jari-jari akhir lubang harus lebih kecil daripada jari-jari lubang."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole start radius ({radius} mm) is wider than the wall around the hole."
+msgstr "{label}: jari-jari awal lubang ({radius} mm) lebih lebar daripada dinding di sekeliling lubang."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole start radius rounds a simple hole's mouth: this side's hole starts with its counterbore. Set the radius to 0."
+msgstr "{label}: jari-jari awal lubang membulatkan mulut lubang sederhana: lubang di sisi ini diawali counterbore. Atur jari-jarinya ke 0."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole start radius rounds a simple hole's mouth: this side's hole starts with its countersink. Set the radius to 0."
+msgstr "{label}: jari-jari awal lubang membulatkan mulut lubang sederhana: lubang di sisi ini diawali countersink. Atur jari-jarinya ke 0."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the rib at {angle} degrees finds no wall to run to: use a length."
+msgstr "{label}: rusuk pada {angle} derajat tidak menemukan dinding yang dituju: gunakan panjang."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the ribs' step offset is taller than the boss. Lower the step offset."
+msgstr "{label}: offset undakan rusuk lebih tinggi daripada boss. Kurangi offset undakannya."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the root radius ({radius} mm) could not be made where the boss meets the body. Make the root radius smaller or 0, move the boss away from the wall, or keep the ribs clear of the walls (rib length, rotation, or To Next)."
+msgstr "{label}: jari-jari pangkal ({radius} mm) tidak dapat dibuat di pertemuan boss dengan bodi. Perkecil jari-jari pangkal atau jadikan 0, jauhkan boss dari dinding, atau jauhkan rusuk dari dinding (panjang rusuk, rotasi, atau Ke Berikutnya)."
+
+#: fission180/plastic_boss.py
+msgid "{label}: the tip radius ({radius} mm) could not be made: {error}. Use a smaller radius."
+msgstr "{label}: jari-jari ujung ({radius} mm) tidak dapat dibuat: {error}. Gunakan jari-jari yang lebih kecil."
+
+#: fission180/plastic_boss.py
+msgid "{label}: {n} rib end next to a wall is left square: the {radius} mm root radius does not fit there (shorten the ribs, turn them, or run them To Next to round them)"
+msgid_plural "{label}: {n} rib ends next to a wall are left square: the {radius} mm root radius does not fit there (shorten the ribs, turn them, or run them To Next to round them)"
+msgstr[0] "{label}: {n} ujung rusuk di dekat dinding dibiarkan bersudut siku: jari-jari pangkal {radius} mm tidak muat di sana (perpendek rusuk, putar, atau gunakan Ke Berikutnya untuk membulatkannya)"
+
+#: fission180/plastic_boss_core.py
+msgid "Alignment Depth"
+msgstr "Kedalaman Penyelaras"
+
+#: fission180/plastic_boss_core.py
+msgid "Alignment Diameter"
+msgstr "Diameter Penyelaras"
+
+#: fission180/plastic_boss_core.py
+msgid "Alignment Draft Angle"
+msgstr "Sudut Draft Penyelaras"
+
+#: fission180/plastic_boss_core.py
+msgid "Alignment Root Radius"
+msgstr "Jari-jari Pangkal Penyelaras"
+
+#: fission180/plastic_boss_core.py
+msgid "Alignment Tip Radius"
+msgstr "Jari-jari Ujung Penyelaras"
+
+#: fission180/plastic_boss_core.py
+msgid "Chamfer Angle"
+msgstr "Sudut Chamfer"
+
+#: fission180/plastic_boss_core.py
+msgid "Cut Size"
+msgstr "Ukuran Potongan"
+
+#: fission180/plastic_boss_core.py
+#: fission180/plastic_core.py
+#: fission180/plastic_rest_ui.py
+#: fission180/plastic_snap_core.py
+msgid "Draft Angle"
+msgstr "Sudut Draft"
+
+#: fission180/plastic_boss_core.py
+msgid "Fastener: a Flat (countersunk) head needs a countersink: set Side 1's Hole Type to Countersink, or pick another head type."
+msgstr "Pengencang: kepala Datar (countersunk) memerlukan countersink: atur Jenis Lubang Sisi 1 ke Countersink, atau pilih jenis kepala lain."
+
+#: fission180/plastic_boss_core.py
+msgid "Fastener: Side 1 is blank (no hole), there is no screw to place."
+msgstr "Pengencang: Sisi 1 polos (tanpa lubang), tidak ada sekrup yang dapat ditempatkan."
+
+#: fission180/plastic_boss_core.py
+msgid "Fastener: the length cannot be negative (0 = auto)."
+msgstr "Pengencang: panjang tidak boleh negatif (0 = otomatis)."
+
+#: fission180/plastic_boss_core.py
+msgid "Fastener: the length must be a number (0 = auto)."
+msgstr "Pengencang: panjang harus berupa angka (0 = otomatis)."
+
+#: fission180/plastic_boss_core.py
+#: fission180/plastic_boss_ui.py
+msgid "Hole Depth"
+msgstr "Kedalaman Lubang"
+
+#: fission180/plastic_boss_core.py
+msgid "Hole Draft Angle"
+msgstr "Sudut Draft Lubang"
+
+#: fission180/plastic_boss_core.py
+msgid "Hole End Radius"
+msgstr "Jari-jari Akhir Lubang"
+
+#: fission180/plastic_boss_core.py
+msgid "Hole Start Radius"
+msgstr "Jari-jari Awal Lubang"
+
+#: fission180/plastic_boss_core.py
+msgid "Major Depth"
+msgstr "Kedalaman Mayor"
+
+#: fission180/plastic_boss_core.py
+msgid "Major Diameter"
+msgstr "Diameter Mayor"
+
+#: fission180/plastic_boss_core.py
+msgid "Major Draft Angle"
+msgstr "Sudut Draft Mayor"
+
+#: fission180/plastic_boss_core.py
+msgid "Major Root Radius"
+msgstr "Jari-jari Pangkal Mayor"
+
+#: fission180/plastic_boss_core.py
+msgid "Major Tip Radius"
+msgstr "Jari-jari Ujung Mayor"
+
+#: fission180/plastic_boss_core.py
+msgid "Offset Clearance"
+msgstr "Kelonggaran Offset"
+
+#: fission180/plastic_boss_core.py
+msgid "Outer Diameter"
+msgstr "Diameter Luar"
+
+#: fission180/plastic_boss_core.py
+msgid "Outer Draft Angle"
+msgstr "Sudut Draft Luar"
+
+#: fission180/plastic_boss_core.py
+msgid "Rib Length"
+msgstr "Panjang Rusuk"
+
+#: fission180/plastic_boss_core.py
+#: fission180/plastic_lip_core.py
+msgid "Root Radius"
+msgstr "Jari-jari Pangkal"
+
+#: fission180/plastic_boss_core.py
+msgid "Side {side}: {option} must be a number"
+msgstr "Sisi {side}: {option} harus berupa angka"
+
+#: fission180/plastic_boss_core.py
+msgid "Step Offset"
+msgstr "Offset Undakan"
+
+#: fission180/plastic_boss_core.py
+#: fission180/plastic_lip_core.py
+msgid "Tip Radius"
+msgstr "Jari-jari Ujung"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: draft angles must be 0-30 degrees."
+msgstr "{name}: sudut draft harus 0-30 derajat."
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: every rib is suppressed: switch the ribs off."
+msgstr "{name}: semua rusuk dinonaktifkan: matikan saja opsi rusuk."
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: rib sizes cannot be negative."
+msgstr "{name}: ukuran rusuk tidak boleh negatif."
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the alignment recess must be narrower than the boss ({recess} mm across, the boss {boss} mm): make the Alignment Diameter smaller or set the Step Type to None."
+msgstr "{name}: ceruk penyelaras harus lebih sempit daripada boss (lebar ceruk {recess} mm, boss {boss} mm): perkecil Diameter Penyelaras atau atur Jenis Undakan ke Tidak Ada."
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the alignment recess must be wider than the hole."
+msgstr "{name}: ceruk penyelaras harus lebih lebar daripada lubang."
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the alignment spigot must be wider than the hole."
+msgstr "{name}: tonjolan penyelaras harus lebih lebar daripada lubang."
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the alignment step needs a diameter and a depth."
+msgstr "{name}: undakan penyelaras memerlukan diameter dan kedalaman."
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the counterbore diameter must be larger than the hole diameter."
+msgstr "{name}: diameter counterbore harus lebih besar daripada diameter lubang."
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the countersink angle must be 10-170 degrees."
+msgstr "{name}: sudut countersink harus 10-170 derajat."
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the countersink diameter must be larger than the hole diameter."
+msgstr "{name}: diameter countersink harus lebih besar daripada diameter lubang."
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the hole ({hole} mm) must be smaller than the outer diameter ({diameter} mm)."
+msgstr "{name}: lubang ({hole} mm) harus lebih kecil daripada diameter luar ({diameter} mm)."
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the hole diameter must be more than 0."
+msgstr "{name}: diameter lubang harus lebih dari 0."
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the outer diameter must be more than 0."
+msgstr "{name}: diameter luar harus lebih dari 0."
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the rib length (from the boss axis) must reach past the boss (more than {radius} mm)."
+msgstr "{name}: panjang rusuk (dari sumbu boss) harus melewati boss (lebih dari {radius} mm)."
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the rib thickness must be more than 0."
+msgstr "{name}: ketebalan rusuk harus lebih dari 0."
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the ribs need a quantity of 1 or more."
+msgstr "{name}: rusuk memerlukan jumlah 1 atau lebih."
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the ribs' total angle must be 0-360 degrees."
+msgstr "{name}: sudut total rusuk harus 0-360 derajat."
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: {option} cannot be negative."
+msgstr "{name}: {option} tidak boleh negatif."
+
+#: fission180/plastic_boss_fastener.py
+msgid "A fastener needs the head side (Side 1) of the boss."
+msgstr "Pengencang memerlukan sisi kepala (Sisi 1) boss."
+
+#: fission180/plastic_boss_fastener.py
+msgid "Side 1 is blank (no hole): there is no screw to place."
+msgstr "Sisi 1 polos (tanpa lubang): tidak ada sekrup yang dapat ditempatkan."
+
+#: fission180/plastic_boss_fastener.py
+msgid "The boss of this fastener is gone."
+msgstr "Boss untuk pengencang ini sudah tidak ada."
+
+#: fission180/plastic_boss_fastener.py
+msgid "The fastener has no length: type a Length."
+msgstr "Pengencang belum memiliki panjang: ketik Panjang."
+
+#: fission180/plastic_boss_fastener.py
+msgid "The fastener is shorter than its head: make it longer."
+msgstr "Pengencang lebih pendek daripada kepalanya: buat lebih panjang."
+
+#: fission180/plastic_boss_fastener.py
+msgid "The fastener length cannot be negative (0 = auto)."
+msgstr "Panjang pengencang tidak boleh negatif (0 = otomatis)."
+
+#: fission180/plastic_boss_ui.py
+msgid "A simple screw at every boss, in a new component"
+msgstr "Sekrup sederhana di setiap boss, dalam komponen baru"
+
+#: fission180/plastic_boss_ui.py
+msgid "Blank (no hole)"
+msgstr "Polos (tanpa lubang)"
+
+#: fission180/plastic_boss_ui.py
+#: fission180/ribbon_config.py
+msgid "Boss"
+msgstr "Boss"
+
+#: fission180/plastic_boss_ui.py
+msgid "Boss needs a part: make the enclosure (and its lid) first."
+msgstr "Boss memerlukan part: buat casing (dan tutupnya) dahulu."
+
+#: fission180/plastic_boss_ui.py
+msgid "By Length"
+msgstr "Menurut Panjang"
+
+#: fission180/plastic_boss_ui.py
+msgid "Click the body Side {side} joins."
+msgstr "Klik bodi tempat Sisi {side} digabungkan."
+
+#: fission180/plastic_boss_ui.py
+msgid "Constant Diameter"
+msgstr "Diameter Konstan"
+
+#: fission180/plastic_boss_ui.py
+msgid "Constant Thickness (Fission 180 extra)"
+msgstr "Ketebalan Konstan (tambahan Fission 180)"
+
+#: fission180/plastic_boss_ui.py
+msgid "Create Component (screws)"
+msgstr "Buat Komponen (sekrup)"
+
+#: fission180/plastic_boss_ui.py
+msgid "Each Rib"
+msgstr "Setiap Rusuk"
+
+#: fission180/plastic_boss_ui.py
+msgid "Edit the ribs of"
+msgstr "Edit rusuk pada"
+
+#: fission180/plastic_boss_ui.py
+msgid "Fastener"
+msgstr "Pengencang"
+
+#: fission180/plastic_boss_ui.py
+msgid "Flat (countersunk)"
+msgstr "Datar (countersunk)"
+
+#: fission180/plastic_boss_ui.py
+msgid "Floor Thickness"
+msgstr "Ketebalan Lantai"
+
+#: fission180/plastic_boss_ui.py
+msgid "From Bottom"
+msgstr "Dari Bawah"
+
+#: fission180/plastic_boss_ui.py
+msgid "From Top"
+msgstr "Dari Atas"
+
+#: fission180/plastic_boss_ui.py
+msgid "Head Type"
+msgstr "Jenis Kepala"
+
+#: fission180/plastic_boss_ui.py
+msgctxt "a screw's head"
+msgid "Hex"
+msgstr "Segi Enam"
+
+#: fission180/plastic_boss_ui.py
+msgid "Hex Washer"
+msgstr "Segi Enam dengan Ring"
+
+#: fission180/plastic_boss_ui.py
+msgid "Hole Extent"
+msgstr "Jangkauan Lubang"
+
+#: fission180/plastic_boss_ui.py
+msgctxt "a boss's alignment step: a recess in its tip"
+msgid "In"
+msgstr "Ke Dalam"
+
+#: fission180/plastic_boss_ui.py
+msgid "Length (0 = Auto)"
+msgstr "Panjang (0 = Otomatis)"
+
+#: fission180/plastic_boss_ui.py
+msgid "Make the part first, then sketch points on its parting plane."
+msgstr "Buat part dahulu, lalu buat titik sketsa pada bidang pisahnya."
+
+#: fission180/plastic_boss_ui.py
+msgid "Make this side"
+msgstr "Buat sisi ini"
+
+#: fission180/plastic_boss_ui.py
+msgid "Material Under Head"
+msgstr "Material di Bawah Kepala"
+
+#: fission180/plastic_boss_ui.py
+msgid "no body"
+msgstr "tidak ada bodi"
+
+#: fission180/plastic_boss_ui.py
+msgid "Offset Position"
+msgstr "Posisi Offset"
+
+#: fission180/plastic_boss_ui.py
+#: fission180/plastic_rest_ui.py
+#: fission180/plastic_rules_ui.py
+#: fission180/sheetmetal_flange_ui.py
+msgid "Open or create a design first."
+msgstr "Buka atau buat desain dahulu."
+
+#: fission180/plastic_boss_ui.py
+msgctxt "a boss's alignment step: a spigot on its tip"
+msgid "Out"
+msgstr "Ke Luar"
+
+#: fission180/plastic_boss_ui.py
+msgctxt "a screw's head"
+msgid "Pan"
+msgstr "Pan"
+
+#: fission180/plastic_boss_ui.py
+msgid "Pick the boss points."
+msgstr "Pilih titik boss."
+
+#: fission180/plastic_boss_ui.py
+#: fission180/plastic_rest_ui.py
+msgid "Plastic rule: {rule}"
+msgstr "Aturan plastik: {rule}"
+
+#: fission180/plastic_boss_ui.py
+#: fission180/plastic_rest_ui.py
+#: fission180/ribbon_config.py
+msgid "Rest"
+msgstr "Dudukan"
+
+#: fission180/plastic_boss_ui.py
+msgid "Rib {number}"
+msgstr "Rusuk {number}"
+
+#: fission180/plastic_boss_ui.py
+msgid "Ribs"
+msgstr "Rusuk"
+
+#: fission180/plastic_boss_ui.py
+msgid "Ribs on"
+msgstr "Rusuk aktif"
+
+#: fission180/plastic_boss_ui.py
+msgctxt "a screw's head"
+msgid "Round"
+msgstr "Bulat"
+
+#: fission180/plastic_boss_ui.py
+msgid "Screw bosses at sketch points on the parting plane: the head side, the thread side, holes, alignment and ribs"
+msgstr "Boss sekrup di titik sketsa pada bidang pisah: sisi kepala, sisi ulir, lubang, penyelaras, dan rusuk"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side 1 (Head)"
+msgstr "Sisi 1 (Kepala)"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side 1 (head): {body}"
+msgstr "Sisi 1 (kepala): {body}"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side 2 (Thread)"
+msgstr "Sisi 2 (Ulir)"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side 2 (thread): {body}"
+msgstr "Sisi 2 (ulir): {body}"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side {side} Body"
+msgstr "Bodi Sisi {side}"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side {side} {option}"
+msgstr "{option} Sisi {side}"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side {side}: {rule}"
+msgstr "Sisi {side}: {rule}"
+
+#: fission180/plastic_boss_ui.py
+msgid "Step Type"
+msgstr "Jenis Undakan"
+
+#: fission180/plastic_boss_ui.py
+msgid "Swap the head side and the thread side"
+msgstr "Tukar sisi kepala dan sisi ulir"
+
+#: fission180/plastic_boss_ui.py
+msgid "The body this side joins: Auto finds the nearest one; click here, then a body"
+msgstr "Bodi tempat sisi ini digabungkan: Otomatis menemukan yang terdekat; klik di sini, lalu sebuah bodi"
+
+#: fission180/plastic_boss_ui.py
+msgid "The boss of these screws is gone."
+msgstr "Boss untuk sekrup ini sudah tidak ada."
+
+#: fission180/plastic_boss_ui.py
+msgid "The screw's length; 0 = to 0.5 mm above the hole's bottom"
+msgstr "Panjang sekrup; 0 = sampai 0,5 mm di atas dasar lubang"
+
+#: fission180/plastic_boss_ui.py
+msgid "The screw's nominal diameter: sets the hole and boss sizes of both sides"
+msgstr "Diameter nominal sekrup: menentukan ukuran lubang dan boss di kedua sisi"
+
+#: fission180/plastic_boss_ui.py
+msgid "This boss cannot be built: {error}"
+msgstr "Boss ini tidak dapat dibuat: {error}"
+
+#: fission180/plastic_boss_ui.py
+msgid "Thread Diameter"
+msgstr "Diameter Ulir"
+
+#: fission180/plastic_boss_ui.py
+msgid "Through"
+msgstr "Tembus"
+
+#: fission180/plastic_boss_ui.py
+#: fission180/plastic_snap_core.py
+#: fission180/rib_ui.py
+msgid "To Next"
+msgstr "Ke Berikutnya"
+
+#: fission180/plastic_boss_ui.py
+#: fission180/plastic_rest_ui.py
+msgid "{rule} (default; no rule assigned)"
+msgstr "{rule} (bawaan; belum ada aturan yang ditetapkan)"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ A boss on a face needs a flat face (or sketch points)."
+msgstr "⚠ Boss pada muka memerlukan muka datar (atau titik sketsa)."
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ A boss sits on sketch points: draw points on the parting plane and click them."
+msgstr "⚠ Boss terletak pada titik sketsa: gambar titik pada bidang pisah dan klik titik itu."
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ Click a face of a part's body."
+msgstr "⚠ Klik muka pada bodi part."
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ Click a sketch point (not a line)."
+msgstr "⚠ Klik titik sketsa (bukan garis)."
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ Click a solid body for Side {side}."
+msgstr "⚠ Klik bodi solid untuk Sisi {side}."
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ Pick the boss points first (sketch points)."
+msgstr "⚠ Pilih titik boss dahulu (titik sketsa)."
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ The points must be in one sketch. Clear the box to start with another one."
+msgstr "⚠ Titik-titiknya harus berada dalam satu sketsa. Kosongkan kotak untuk memulai dengan sketsa lain."
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ The points of one boss must lie on one face."
+msgstr "⚠ Titik-titik satu boss harus terletak pada satu muka."
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ The thread diameter must be more than 0.1 mm."
+msgstr "⚠ Diameter ulir harus lebih dari 0,1 mm."
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ This boss cannot be built."
+msgstr "⚠ Boss ini tidak dapat dibuat."
+
+#: fission180/plastic_core.py
+msgid "Acetal"
+msgstr "Asetal"
+
+#: fission180/plastic_core.py
+msgid "Acrylic"
+msgstr "Akrilik"
+
+#: fission180/plastic_core.py
+msgid "Default (in)"
+msgstr "Bawaan (in)"
+
+#: fission180/plastic_core.py
+msgid "Default (mm)"
+msgstr "Bawaan (mm)"
+
+#: fission180/plastic_core.py
+msgid "draft angles must be under 45 degrees"
+msgstr "sudut draft harus di bawah 45 derajat"
+
+#: fission180/plastic_core.py
+msgid "Knife Edge Threshold"
+msgstr "Ambang Tepi Setajam Pisau"
+
+#: fission180/plastic_core.py
+msgid "Maximum Thickness"
+msgstr "Ketebalan Maksimum"
+
+#: fission180/plastic_core.py
+msgid "Minimum Draft Angle"
+msgstr "Sudut Draft Minimum"
+
+#: fission180/plastic_core.py
+msgid "Minimum Thickness"
+msgstr "Ketebalan Minimum"
+
+#: fission180/plastic_core.py
+msgid "Nominal Radius"
+msgstr "Jari-jari Nominal"
+
+#: fission180/plastic_core.py
+msgid "Nylon 6/6"
+msgstr "Nilon 6/6"
+
+#: fission180/plastic_core.py
+msgid "Polyethylene HD"
+msgstr "Polietilena HD"
+
+#: fission180/plastic_core.py
+msgid "Polystyrene (HI)"
+msgstr "Polistirena (HI)"
+
+#: fission180/plastic_core.py
+msgid "Reveal Height"
+msgstr "Tinggi Celah Tampak"
+
+#: fission180/plastic_core.py
+msgid "the thickness range's minimum is above its maximum"
+msgstr "minimum rentang ketebalan melebihi maksimumnya"
+
+#: fission180/plastic_core.py
+msgid "Thickness cannot use Thickness: type a number, such as 2"
+msgstr "Ketebalan tidak dapat menggunakan Thickness: ketik angka, misalnya 2"
+
+#: fission180/plastic_core.py
+#: fission180/sheetmetal_core.py
+msgid "Thickness must be more than 0"
+msgstr "Ketebalan harus lebih dari 0"
+
+#: fission180/plastic_core.py
+msgid "Thickness must lie within the thickness range"
+msgstr "Ketebalan harus berada dalam rentang ketebalan"
+
+#: fission180/plastic_core.py
+msgid "Thickness Variation (%)"
+msgstr "Variasi Ketebalan (%)"
+
+#: fission180/plastic_core.py
+#: fission180/sheetmetal_core.py
+msgid "Thickness: {error}"
+msgstr "Ketebalan: {error}"
+
+#: fission180/plastic_core.py
+msgid "units must be mm or in"
+msgstr "satuan harus mm atau in"
+
+#: fission180/plastic_core.py
+msgid "{angle} deg"
+msgstr "{angle}°"
+
+#: fission180/plastic_core.py
+msgid "{label} cannot be negative"
+msgstr "{label} tidak boleh negatif"
+
+#: fission180/plastic_lip.py
+msgid "A Lip needs a part: make the part first."
+msgstr "Bibir memerlukan part: buat part dahulu."
+
+#: fission180/plastic_lip.py
+msgid "Drafts on an open chain could not be built ({error}): set the drafts to 0 or pick the whole loop."
+msgstr "Draft pada rantai terbuka tidak dapat dibuat ({error}): atur draft ke 0 atau pilih seluruh loop."
+
+#: fission180/plastic_lip.py
+msgid "Edge {edge} is gone after an earlier change: edit the Lip and pick the edges again."
+msgstr "Tepi {edge} sudah tidak ada setelah perubahan sebelumnya: edit Bibir dan pilih tepinya lagi."
+
+#: fission180/plastic_lip.py
+msgid "Face Guide follows the wall beside the edges, and these walls lean by different angles ({least} to {most} degrees): use Pull Direction, or pick edges along walls of one draft."
+msgstr "Pemandu Muka mengikuti dinding di samping tepi, dan kemiringan dinding ini berbeda-beda ({least} sampai {most} derajat): gunakan Arah Tarik, atau pilih tepi di sepanjang dinding dengan draft yang sama."
+
+#: fission180/plastic_lip.py
+msgid "Face Guide needs the wall beside the edges: use Pull Direction."
+msgstr "Pemandu Muka memerlukan dinding di samping tepi: gunakan Arah Tarik."
+
+#: fission180/plastic_lip.py
+msgid "Groove Width ({width} mm) must be less than the wall ({wall} mm) at the selected edges."
+msgstr "Lebar Alur ({width} mm) harus lebih kecil daripada dinding ({wall} mm) di tepi yang dipilih."
+
+#: fission180/plastic_lip.py
+msgid "Groove Width ({width} mm) must be less than the wall at the selected edges."
+msgstr "Lebar Alur ({width} mm) harus lebih kecil daripada dinding di tepi yang dipilih."
+
+#: fission180/plastic_lip.py
+msgid "Lip And Groove needs the other half touching the rim along the selected edges: no body touches it there (or use Lip alone)."
+msgstr "Bibir dan Alur memerlukan paruh lainnya menyentuh pinggiran di sepanjang tepi yang dipilih: tidak ada bodi yang menyentuhnya di sana (atau gunakan Bibir saja)."
+
+#: fission180/plastic_lip.py
+#: fission180/plastic_lip_core.py
+msgid "Lip Width ({width} mm) must be less than the wall ({wall} mm) at the selected edges."
+msgstr "Lebar Bibir ({width} mm) harus lebih kecil daripada dinding ({wall} mm) di tepi yang dipilih."
+
+#: fission180/plastic_lip.py
+msgid "Lip Width ({width} mm) must be less than the wall at the selected edges."
+msgstr "Lebar Bibir ({width} mm) harus lebih kecil daripada dinding di tepi yang dipilih."
+
+#: fission180/plastic_lip.py
+msgid "Pick the edges of the rim where the two halves meet."
+msgstr "Pilih tepi pinggiran tempat kedua paruh bertemu."
+
+#: fission180/plastic_lip.py
+msgid "The drafted section could not be built here ({error}): set the drafts to 0."
+msgstr "Penampang dengan draft tidak dapat dibuat di sini ({error}): atur draft ke 0."
+
+#: fission180/plastic_lip.py
+msgid "The edges do not all lie on the flat face that is to carry the lip."
+msgstr "Tidak semua tepi terletak pada muka datar yang akan menjadi tempat bibir."
+
+#: fission180/plastic_lip.py
+msgid "The edges must all lie on the flat rim of the body (where the two halves meet), in one plane. Pick the inside edges of the rim."
+msgstr "Semua tepi harus terletak pada pinggiran datar bodi (tempat kedua paruh bertemu), dalam satu bidang. Pilih tepi dalam pinggiran."
+
+#: fission180/plastic_lip.py
+msgid "The edges must belong to a body."
+msgstr "Tepi harus milik sebuah bodi."
+
+#: fission180/plastic_lip.py
+msgid "The face that carries the lip is gone after an earlier change: edit the Lip and pick the edges again."
+msgstr "Muka tempat bibir sudah tidak ada setelah perubahan sebelumnya: edit Bibir dan pilih tepinya lagi."
+
+#: fission180/plastic_lip.py
+msgid "The groove is as wide as the other body's wall (Lip Width and Clearance, {width} mm together): make one of them smaller."
+msgstr "Alur selebar dinding bodi lainnya (Lebar Bibir dan Kelonggaran, bersama-sama {width} mm): perkecil salah satunya."
+
+#: fission180/plastic_lip.py
+msgid "The groove would go right through the other body: make Lip Height smaller."
+msgstr "Alur akan menembus bodi lainnya: perkecil Tinggi Bibir."
+
+#: fission180/plastic_lip.py
+msgid "The groove would go right through the part: make Groove Depth smaller."
+msgstr "Alur akan menembus part: perkecil Kedalaman Alur."
+
+#: fission180/plastic_lip.py
+msgid "the groove's mouth could not be rounded: try a smaller Root Radius"
+msgstr "mulut alur tidak dapat dibulatkan: coba Jari-jari Pangkal yang lebih kecil"
+
+#: fission180/plastic_lip.py
+msgid "The lip could not be joined to the part."
+msgstr "Bibir tidak dapat digabungkan dengan part."
+
+#: fission180/plastic_lip.py
+msgid "The Lip's edges are gone: edit the Lip and pick the rim's edges again."
+msgstr "Tepi untuk Bibir sudah tidak ada: edit Bibir dan pilih tepi pinggirannya lagi."
+
+#: fission180/plastic_lip.py
+msgid "The picked edges must join end to end into one chain."
+msgstr "Tepi yang dipilih harus tersambung ujung ke ujung menjadi satu rantai."
+
+#: fission180/plastic_lip.py
+msgid "The picked edges must join end to end into one chain: these make {n} separate one (of {sizes} edges). Pick the outer or the inner outline."
+msgid_plural "The picked edges must join end to end into one chain: these make {n} separate ones (of {sizes} edges). Pick the outer or the inner outline."
+msgstr[0] "Tepi yang dipilih harus tersambung ujung ke ujung menjadi satu rantai: yang ini membentuk {n} rantai terpisah (masing-masing {sizes} tepi). Pilih garis luar atau garis dalamnya."
+
+#: fission180/plastic_lip.py
+msgid "The pull direction runs along the rim: pick a plane across it."
+msgstr "Arah tarik sejajar dengan pinggiran: pilih bidang yang melintanginya."
+
+#: fission180/plastic_lip.py
+msgid "the root radius could not be rounded: try a smaller Root Radius"
+msgstr "jari-jari pangkal tidak dapat dibuat: coba Jari-jari Pangkal yang lebih kecil"
+
+#: fission180/plastic_lip.py
+msgid "the tip radius could not be made: try a smaller one"
+msgstr "jari-jari ujung tidak dapat dibuat: coba yang lebih kecil"
+
+#: fission180/plastic_lip.py
+msgid "These edges give no flat band: pick edges of the flat rim."
+msgstr "Tepi ini tidak membentuk pita datar: pilih tepi pinggiran yang datar."
+
+#: fission180/plastic_lip_core.py
+msgid "Choose Lip, Groove or Lip And Groove."
+msgstr "Pilih Bibir, Alur, atau Bibir dan Alur."
+
+#: fission180/plastic_lip_core.py
+msgctxt "lip: how far down the free room goes"
+msgid "Clearance Height"
+msgstr "Tinggi Kelonggaran"
+
+#: fission180/plastic_lip_core.py
+msgid "Face Guide"
+msgstr "Pemandu Muka"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_snap_ui.py
+msgid "Groove"
+msgstr "Alur"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_lip_ui.py
+#: fission180/thread_ui.py
+msgid "Groove Depth"
+msgstr "Kedalaman Alur"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_lip_ui.py
+msgid "Groove Width"
+msgstr "Lebar Alur"
+
+#: fission180/plastic_lip_core.py
+msgid "Inner Draft"
+msgstr "Draft Dalam"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_lip_ui.py
+#: fission180/ribbon_config.py
+msgid "Lip"
+msgstr "Bibir"
+
+#: fission180/plastic_lip_core.py
+msgid "Lip And Groove"
+msgstr "Bibir dan Alur"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_lip_ui.py
+msgid "Lip Height"
+msgstr "Tinggi Bibir"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_lip_ui.py
+msgid "Lip Width"
+msgstr "Lebar Bibir"
+
+#: fission180/plastic_lip_core.py
+msgid "Outer Draft"
+msgstr "Draft Luar"
+
+#: fission180/plastic_lip_core.py
+msgid "Root Radius and Tip Radius together must be less than Lip Height."
+msgstr "Jumlah Jari-jari Pangkal dan Jari-jari Ujung harus kurang dari Tinggi Bibir."
+
+#: fission180/plastic_lip_core.py
+msgid "The drafts close the groove before its bottom: lower them."
+msgstr "Draft menutup alur sebelum dasarnya: kurangi draft."
+
+#: fission180/plastic_lip_core.py
+msgid "The drafts close the lip before its top: lower them or the Lip Height."
+msgstr "Draft menutup bibir sebelum puncaknya: kurangi draft atau Tinggi Bibir."
+
+#: fission180/plastic_lip_core.py
+msgid "Tip Radius must be less than half the lip's top width."
+msgstr "Jari-jari Ujung harus kurang dari setengah lebar puncak bibir."
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_snap_core.py
+msgid "{field} cannot be negative."
+msgstr "{field} tidak boleh negatif."
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_snap_core.py
+msgid "{field} must be more than 0."
+msgstr "{field} harus lebih dari 0."
+
+#: fission180/plastic_lip_core.py
+msgid "{field} must lie between 0 and 30 degrees."
+msgstr "{field} harus di antara 0 dan 30 derajat."
+
+#: fission180/plastic_lip_curved.py
+msgid "No lip could be made on this parting line."
+msgstr "Bibir tidak dapat dibuat pada garis pisah ini."
+
+#: fission180/plastic_lip_curved.py
+msgid "The clearance does not fit round a corner of these edges: make it smaller."
+msgstr "Kelonggaran tidak muat di sekeliling salah satu sudut tepi ini: perkecil."
+
+#: fission180/plastic_lip_curved.py
+msgid "The drafted section could not be built along this parting line: set the drafts to 0."
+msgstr "Penampang dengan draft tidak dapat dibuat di sepanjang garis pisah ini: atur draft ke 0."
+
+#: fission180/plastic_lip_curved.py
+msgid "These edges are on no face of the part: pick them again."
+msgstr "Tepi ini tidak berada pada muka part mana pun: pilih lagi."
+
+#: fission180/plastic_lip_curved.py
+msgid "These edges give no band on the rim: pick other edges."
+msgstr "Tepi ini tidak membentuk pita pada pinggiran: pilih tepi lain."
+
+#: fission180/plastic_lip_curved.py
+msgid "This parting line runs straight up beside some of the edges, along the direction the parts come apart: no lip fits there. Make a Lip on each side of it, or pick another Direction."
+msgstr "Di samping sebagian tepi, garis pisah ini berjalan lurus ke atas, searah dengan arah pemisahan part: bibir tidak muat di sana. Buat Bibir di masing-masing sisinya, atau pilih Arah lain."
+
+#: fission180/plastic_lip_ui.py
+msgid "A Lip goes on the rim of a solid body: make the enclosure first."
+msgstr "Bibir terletak pada pinggiran bodi solid: buat casing dahulu."
+
+#: fission180/plastic_lip_ui.py
+msgid "A lip, a groove, or a lip and its matching groove where the two halves of an enclosure meet"
+msgstr "Bibir, alur, atau bibir dan alur pasangannya di pertemuan kedua paruh casing"
+
+#: fission180/plastic_lip_ui.py
+msgid "Click the inside edges of the rim where the halves meet (or the rim's face)."
+msgstr "Klik tepi dalam pinggiran tempat kedua paruh bertemu (atau muka pinggirannya)."
+
+#: fission180/plastic_lip_ui.py
+#: fission180/plastic_snap_ui.py
+msgid "Found"
+msgstr "Ditemukan"
+
+#: fission180/plastic_lip_ui.py
+msgid "Lip And Groove: the lip on the other body, the groove on this one"
+msgstr "Bibir dan Alur: bibir pada bodi lainnya, alur pada bodi ini"
+
+#: fission180/plastic_lip_ui.py
+#: fission180/plastic_snap_ui.py
+msgid "Note: {notes}"
+msgstr "Catatan: {notes}"
+
+#: fission180/plastic_lip_ui.py
+msgid "Other Body"
+msgstr "Bodi Lain"
+
+#: fission180/plastic_lip_ui.py
+msgid "Pick the rim's edges."
+msgstr "Pilih tepi pinggiran."
+
+#: fission180/plastic_lip_ui.py
+msgid "Picked direction"
+msgstr "Arah yang dipilih"
+
+#: fission180/plastic_lip_ui.py
+#: fission180/plastic_snap_ui.py
+msgid "Plastic rule: {rule} ({material})"
+msgstr "Aturan plastik: {rule} ({material})"
+
+#: fission180/plastic_lip_ui.py
+msgid "Rim normal"
+msgstr "Normal pinggiran"
+
+#: fission180/plastic_lip_ui.py
+msgid "Swap Lip and Groove"
+msgstr "Tukar Bibir dan Alur"
+
+#: fission180/plastic_lip_ui.py
+msgid "This lip cannot be built: {error}"
+msgstr "Bibir ini tidak dapat dibuat: {error}"
+
+#: fission180/plastic_lip_ui.py
+msgid "Wall at the edges: {wall} mm"
+msgstr "Dinding di tepi: {wall} mm"
+
+#: fission180/plastic_lip_ui.py
+msgid "Wall at the edges: {wall} mm; shoulder beside the lip: {shoulder} mm"
+msgstr "Dinding di tepi: {wall} mm; bahu di samping bibir: {shoulder} mm"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ A lip runs along edges: click the rim's inside edges."
+msgstr "⚠ Bibir mengikuti tepi: klik tepi dalam pinggiran."
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ Click an edge of a body."
+msgstr "⚠ Klik tepi pada bodi."
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ Click the rim's face (a face with an inside edge) or the inside edges."
+msgstr "⚠ Klik muka pinggiran (muka yang memiliki tepi dalam) atau tepi dalamnya."
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ Click the solid body that touches the rim."
+msgstr "⚠ Klik bodi solid yang menyentuh pinggiran."
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ Make the enclosure first: a Lip goes on a solid body's rim."
+msgstr "⚠ Buat casing dahulu: Bibir terletak pada pinggiran bodi solid."
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ Pick a plane, a flat face or a straight edge for the pull."
+msgstr "⚠ Pilih bidang, muka datar, atau tepi lurus untuk arah tarik."
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ Pick the rim's edges first."
+msgstr "⚠ Pilih tepi pinggiran dahulu."
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ That edge was made by the Lip itself: click the rim's edges."
+msgstr "⚠ Tepi itu dibuat oleh Bibir itu sendiri: klik tepi pinggirannya."
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ The edges must lie on one body (the Lip's)."
+msgstr "⚠ Tepi harus terletak pada satu bodi (bodi milik Bibir)."
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ The edges must lie on one body: clear the box to start on another."
+msgstr "⚠ Tepi harus terletak pada satu bodi: kosongkan kotak untuk memulai pada bodi lain."
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ The other body cannot be the one the edges are on."
+msgstr "⚠ Bodi lainnya tidak boleh bodi tempat tepi berada."
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ This lip cannot be built."
+msgstr "⚠ Bibir ini tidak dapat dibuat."
+
+#: fission180/plastic_rest.py
+msgid "A drafted rest needs a profile without holes: set the draft to 0."
+msgstr "Dudukan dengan draft memerlukan profil tanpa lubang: atur draft ke 0."
+
+#: fission180/plastic_rest.py
+msgid "A rest needs a body with a solid: make the part first."
+msgstr "Dudukan memerlukan bodi dengan solid: buat part dahulu."
+
+#: fission180/plastic_rest.py
+msgid "A rest needs a body: make the part first."
+msgstr "Dudukan memerlukan bodi: buat part dahulu."
+
+#: fission180/plastic_rest.py
+msgid "Pick a closed profile of a sketch."
+msgstr "Pilih profil tertutup dari sebuah sketsa."
+
+#: fission180/plastic_rest.py
+msgid "Select a closed sketch profile for the rest."
+msgstr "Pilih profil sketsa tertutup untuk dudukan."
+
+#: fission180/plastic_rest.py
+msgid "The draft angle must be 0-30 degrees."
+msgstr "Sudut draft harus 0-30 derajat."
+
+#: fission180/plastic_rest.py
+msgid "The draft could not be applied to this profile ({error})."
+msgstr "Draft tidak dapat diterapkan pada profil ini ({error})."
+
+#: fission180/plastic_rest.py
+msgid "The draft could not be applied to this profile: set it to 0."
+msgstr "Draft tidak dapat diterapkan pada profil ini: atur ke 0."
+
+#: fission180/plastic_rest.py
+msgid "The profile does not lie over the body: draw it on a plane that cuts the part (or flip the side)."
+msgstr "Profil tidak berada di atas bodi: gambar pada bidang yang memotong part (atau balik sisinya)."
+
+#: fission180/plastic_rest.py
+msgid "The profile is not closed: a rest needs a closed sketch profile."
+msgstr "Profil tidak tertutup: dudukan memerlukan profil sketsa tertutup."
+
+#: fission180/plastic_rest.py
+msgid "The profile is too small for this thickness ({error})."
+msgstr "Profil terlalu kecil untuk ketebalan ini ({error})."
+
+#: fission180/plastic_rest.py
+msgid "The profile is too small for this thickness."
+msgstr "Profil terlalu kecil untuk ketebalan ini."
+
+#: fission180/plastic_rest.py
+msgid "The profiles of a rest must be in one sketch."
+msgstr "Profil satu dudukan harus berada dalam satu sketsa."
+
+#: fission180/plastic_rest.py
+msgid "The rest could not be joined to the body."
+msgstr "Dudukan tidak dapat digabungkan dengan bodi."
+
+#: fission180/plastic_rest.py
+msgid "Thickness and draft must be numbers."
+msgstr "Ketebalan dan draft harus berupa angka."
+
+#: fission180/plastic_rest_ui.py
+msgid "A flat landing on a curved wall from a closed sketch profile: cuts where the part bulges past the plane, fills where it lies below"
+msgstr "Landasan datar pada dinding lengkung dari profil sketsa tertutup: memotong di tempat part menonjol melewati bidang, mengisi di tempat part berada di bawahnya"
+
+#: fission180/plastic_rest_ui.py
+msgid "An existing rest stays in its body: clear the Body box, or make a new rest."
+msgstr "Dudukan yang sudah ada tetap di bodinya: kosongkan kotak Bodi, atau buat dudukan baru."
+
+#: fission180/plastic_rest_ui.py
+msgid "Builds in"
+msgstr "Dibangun di"
+
+#: fission180/plastic_rest_ui.py
+msgid "Click the body the rest goes on."
+msgstr "Klik bodi untuk dudukan."
+
+#: fission180/plastic_rest_ui.py
+msgid "Pick the rest's profile."
+msgstr "Pilih profil dudukan."
+
+#: fission180/plastic_rest_ui.py
+msgctxt "the step the Rest tool makes, inside a sentence"
+msgid "rest"
+msgstr "dudukan"
+
+#: fission180/plastic_rest_ui.py
+msgid "Rest needs a part: make the part first, then sketch the profile."
+msgstr "Dudukan memerlukan part: buat part dahulu, lalu buat sketsa profilnya."
+
+#: fission180/plastic_rest_ui.py
+#: fission180/sweep_ui.py
+msgid "Select profile"
+msgstr "Pilih profil"
+
+#: fission180/plastic_rest_ui.py
+msgid "The other side of the sketch plane is the inside of the part"
+msgstr "Sisi lain bidang sketsa adalah bagian dalam part"
+
+#: fission180/plastic_rest_ui.py
+msgid "The profile does not lie over a body."
+msgstr "Profil tidak berada di atas bodi."
+
+#: fission180/plastic_rest_ui.py
+msgid "This rest cannot be built: {error}"
+msgstr "Dudukan ini tidak dapat dibuat: {error}"
+
+#: fission180/plastic_rest_ui.py
+msgid "⚠ A rest needs a closed sketch profile."
+msgstr "⚠ Dudukan memerlukan profil sketsa tertutup."
+
+#: fission180/plastic_rest_ui.py
+msgid "⚠ Click a solid body for the rest."
+msgstr "⚠ Klik bodi solid untuk dudukan."
+
+#: fission180/plastic_rest_ui.py
+msgid "⚠ Pick a closed sketch profile first."
+msgstr "⚠ Pilih profil sketsa tertutup dahulu."
+
+#: fission180/plastic_rest_ui.py
+msgid "⚠ The profiles must be in one sketch. Clear the box to start with another one."
+msgstr "⚠ Profil harus berada dalam satu sketsa. Kosongkan kotak untuk memulai dengan sketsa lain."
+
+#: fission180/plastic_rules_ui.py
+msgid "Assigned now: none"
+msgstr "Ditetapkan sekarang: tidak ada"
+
+#: fission180/plastic_rules_ui.py
+msgid "Assigned now: {rule}"
+msgstr "Ditetapkan sekarang: {rule}"
+
+#: fission180/plastic_rules_ui.py
+msgid "Click a component (or one of its bodies) to pick it. Rules are assigned to components, never to single bodies."
+msgstr "Klik komponen (atau salah satu bodinya) untuk memilihnya. Aturan ditetapkan ke komponen, bukan ke bodi satu per satu."
+
+#: fission180/plastic_rules_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Copy to Design"
+msgstr "Salin ke Desain"
+
+#: fission180/plastic_rules_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Copy to Library"
+msgstr "Salin ke Pustaka"
+
+#: fission180/plastic_rules_ui.py
+msgid "default"
+msgstr "bawaan"
+
+#: fission180/plastic_rules_ui.py
+#: fission180/qt_words.py
+msgid "Discard"
+msgstr "Batalkan Perubahan"
+
+#: fission180/plastic_rules_ui.py
+msgid "Edit Plastic Rule"
+msgstr "Edit Aturan Plastik"
+
+#: fission180/plastic_rules_ui.py
+msgid "Edit Plastic Rule ({place})"
+msgstr "Edit Aturan Plastik ({place})"
+
+#: fission180/plastic_rules_ui.py
+msgid "Fission 180 has no physical material for {material} yet: the bodies keep theirs."
+msgstr "Fission 180 belum memiliki material fisik untuk {material}: material bodi tidak berubah."
+
+#: fission180/plastic_rules_ui.py
+msgid "Give a component a plastic rule: its wall thickness, draft, radius and material become the defaults of the plastic tools"
+msgstr "Beri komponen aturan plastik: tebal dinding, draft, jari-jari, dan materialnya menjadi nilai bawaan alat plastik"
+
+#: fission180/plastic_rules_ui.py
+msgid "in use"
+msgstr "digunakan"
+
+#: fission180/plastic_rules_ui.py
+msgid "Make, edit, copy and delete plastic rules, in this design and in your library"
+msgstr "Buat, edit, salin, dan hapus aturan plastik, dalam desain ini dan di pustaka Anda"
+
+#: fission180/plastic_rules_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgctxt "a new rule"
+msgid "New"
+msgstr "Baru"
+
+#: fission180/plastic_rules_ui.py
+msgid "New Plastic Rule ({place})"
+msgstr "Aturan Plastik Baru ({place})"
+
+#: fission180/plastic_rules_ui.py
+msgid "Round every edge of the picked faces or features (or only the edges between two sets), with the plastic rule's nominal radius"
+msgstr "Bulatkan setiap tepi muka atau fitur yang dipilih (atau hanya tepi di antara dua set), dengan jari-jari nominal aturan plastik"
+
+#: fission180/plastic_rules_ui.py
+msgid "Save Rule"
+msgstr "Simpan Aturan"
+
+#: fission180/plastic_rules_ui.py
+msgid "Set As Default"
+msgstr "Jadikan Bawaan"
+
+#: fission180/plastic_rules_ui.py
+msgid "The bodies of this component take {material}."
+msgstr "Bodi komponen ini memakai {material}."
+
+#: fission180/plastic_rules_ui.py
+msgid "This design has its own '{name}': the component takes the design's values."
+msgstr "Desain ini memiliki \"{name}\" sendiri: komponen mengambil nilai dari desain."
+
+#: fission180/plastic_rules_ui.py
+msgid "⚠ A rule named '{name}' exists already."
+msgstr "⚠ Aturan bernama \"{name}\" sudah ada."
+
+#: fission180/plastic_rules_ui.py
+msgid "⚠ Pick a rule from In This Design or the Library."
+msgstr "⚠ Pilih aturan dari Dalam Desain Ini atau Pustaka."
+
+#: fission180/plastic_rules_ui.py
+msgid "⚠ The rule needs a name."
+msgstr "⚠ Aturan memerlukan nama."
+
+#: fission180/plastic_snap.py
+msgid "a hook does not touch the part"
+msgstr "sebuah kait tidak menyentuh part"
+
+#: fission180/plastic_snap.py
+msgid "A Snap Fit needs a part to hold the hook: make the part first."
+msgstr "Snap Fit memerlukan part untuk menahan kait: buat part dahulu."
+
+#: fission180/plastic_snap.py
+msgid "No body lies behind the first point to hold the hook: put the sketch on the parting plane against the hook body (or use Flip)."
+msgstr "Tidak ada bodi di belakang titik pertama untuk menahan kait: letakkan sketsa pada bidang pisah yang menempel pada bodi kait (atau gunakan Balik)."
+
+#: fission180/plastic_snap.py
+msgid "Pick a sketch with points on the parting plane."
+msgstr "Pilih sketsa dengan titik pada bidang pisah."
+
+#: fission180/plastic_snap.py
+msgid "Snap fit {number}: no part behind the sketch point to hold the hook. Put the point against the hook body, or use Flip or a Distance extent."
+msgstr "Snap fit {number}: tidak ada part di belakang titik sketsa untuk menahan kait. Letakkan titik pada bodi kait, atau gunakan Balik atau jangkauan Jarak."
+
+#: fission180/plastic_snap.py
+msgid "snap fit {which} left out: no part behind its point"
+msgid_plural "snap fit {which} left out: no part behind their point"
+msgstr[0] "snap fit {which} dilewati: tidak ada part di belakang titiknya"
+
+#: fission180/plastic_snap.py
+msgid "the base fillet ({radius} mm) could not be made there: try a smaller radius"
+msgstr "fillet dasar ({radius} mm) tidak dapat dibuat di sana: coba jari-jari yang lebih kecil"
+
+#: fission180/plastic_snap.py
+msgid "the catch of snap fit {which} does not hold: it reaches {reach} mm into the wall, not its {depth}. Move the point {move} mm toward the wall (a point is the middle of the beam's catch side)"
+msgstr "kait snap fit {which} tidak mengunci: kait masuk {reach} mm ke dinding, bukan {depth}. Pindahkan titik {move} mm ke arah dinding (titik adalah tengah sisi kait pada lengan)"
+
+#: fission180/plastic_snap.py
+msgid "the hook of snap fit {which} runs into this body: shorten Beam Length or move the point"
+msgstr "kait snap fit {which} menabrak bodi ini: perpendek Panjang Lengan atau pindahkan titiknya"
+
+#: fission180/plastic_snap.py
+msgid "The hooks could not be joined to the part."
+msgstr "Kait tidak dapat digabungkan dengan part."
+
+#: fission180/plastic_snap.py
+msgid "The points picked for this Snap Fit are gone from {sketch}: edit the Snap Fit and pick points."
+msgstr "Titik yang dipilih untuk Snap Fit ini sudah tidak ada di {sketch}: edit Snap Fit dan pilih titik."
+
+#: fission180/plastic_snap.py
+msgid "The sketch has no points: add sketch points where the snap fits go."
+msgstr "Sketsa tidak memiliki titik: tambahkan titik sketsa di lokasi snap fit."
+
+#: fission180/plastic_snap.py
+msgid "The Snap Fit's sketch is gone: edit the Snap Fit and pick a sketch."
+msgstr "Sketsa untuk Snap Fit sudah tidak ada: edit Snap Fit dan pilih sketsa."
+
+#: fission180/plastic_snap.py
+msgid "{label} has no solid here for the step to act on."
+msgstr "{label} tidak memiliki solid di sini untuk diolah langkah ini."
+
+#: fission180/plastic_snap.py
+msgid "{lead} cannot be applied to {label}: {error}"
+msgstr "{lead} tidak dapat diterapkan pada {label}: {error}"
+
+#: fission180/plastic_snap.py
+msgid "{missed} of {count} snap fits found nothing of this body to cut the groove in"
+msgstr "{missed} dari {count} snap fit tidak menemukan bagian bodi ini untuk memotong alur"
+
+#: fission180/plastic_snap.py
+msgid "{missed} of {count} snap fits found nothing of this body to stand the loop on"
+msgstr "{missed} dari {count} snap fit tidak menemukan bagian bodi ini untuk tumpuan loop"
+
+#: fission180/plastic_snap_core.py
+msgctxt "how a snap fit is turned: all the same way"
+msgid "Aligned"
+msgstr "Searah"
+
+#: fission180/plastic_snap_core.py
+msgid "Base Fillet Radius"
+msgstr "Jari-jari Fillet Dasar"
+
+#: fission180/plastic_snap_core.py
+#: fission180/plastic_snap_ui.py
+msgid "Beam Length"
+msgstr "Panjang Lengan"
+
+#: fission180/plastic_snap_core.py
+#: fission180/plastic_snap_ui.py
+msgid "Beam Width"
+msgstr "Lebar Lengan"
+
+#: fission180/plastic_snap_core.py
+#: fission180/plastic_snap_ui.py
+msgid "Catch Depth"
+msgstr "Kedalaman Kait"
+
+#: fission180/plastic_snap_core.py
+msgid "Catch Length"
+msgstr "Panjang Kait"
+
+#: fission180/plastic_snap_core.py
+msgid "Catch Length ({length} mm) is shorter than the lead-in ramp ({ramp} mm at {angle} degrees): make the catch longer or raise the Insertion Angle."
+msgstr "Panjang Kait ({length} mm) lebih pendek daripada lereng masuk ({ramp} mm pada {angle} derajat): perpanjang kait atau perbesar Sudut Masuk."
+
+#: fission180/plastic_snap_core.py
+msgid "Choose a snap fit type."
+msgstr "Pilih jenis snap fit."
+
+#: fission180/plastic_snap_core.py
+msgid "Distance must be more than 0 for a Distance extent."
+msgstr "Jarak harus lebih dari 0 untuk jangkauan Jarak."
+
+#: fission180/plastic_snap_core.py
+msgid "Draft Angle must lie between 0 and 30 degrees."
+msgstr "Sudut Draft harus di antara 0 dan 30 derajat."
+
+#: fission180/plastic_snap_core.py
+msgid "Hook and Loop"
+msgstr "Kait dan Loop"
+
+#: fission180/plastic_snap_core.py
+msgid "Independent"
+msgstr "Mandiri"
+
+#: fission180/plastic_snap_core.py
+msgid "Insertion Angle"
+msgstr "Sudut Masuk"
+
+#: fission180/plastic_snap_core.py
+msgid "Insertion Angle must lie between 0 and 90 degrees."
+msgstr "Sudut Masuk harus di antara 0 dan 90 derajat."
+
+#: fission180/plastic_snap_core.py
+msgid "Loop Thickness"
+msgstr "Ketebalan Loop"
+
+#: fission180/plastic_snap_core.py
+#: fission180/surface_core.py
+msgid "Manual"
+msgstr "Manual"
+
+#: fission180/plastic_snap_core.py
+msgid "Parallel Hook and Groove"
+msgstr "Kait dan Alur Sejajar"
+
+#: fission180/plastic_snap_core.py
+msgid "Perpendicular Hook and Groove"
+msgstr "Kait dan Alur Tegak Lurus"
+
+#: fission180/plastic_snap_core.py
+msgid "Retention Angle"
+msgstr "Sudut Penahan"
+
+#: fission180/plastic_snap_core.py
+msgid "Retention Angle must be more than 0 and at most 90 degrees."
+msgstr "Sudut Penahan harus lebih dari 0 dan paling besar 90 derajat."
+
+#: fission180/plastic_snap_core.py
+msgid "Strain at the root {strain} % is above the {allowable} % {material} allows: make the beam longer or thinner, or the catch shallower."
+msgstr "Regangan di pangkal {strain}% melebihi {allowable}% yang diizinkan {material}: buat lengan lebih panjang atau lebih tipis, atau kait lebih dangkal."
+
+#: fission180/plastic_snap_core.py
+msgid "Strain at the root: {strain} %"
+msgstr "Regangan di pangkal: {strain}%"
+
+#: fission180/plastic_snap_core.py
+msgid "Strain at the root: {strain} % ({material} allows {allowable} %)"
+msgstr "Regangan di pangkal: {strain}% ({material} mengizinkan {allowable}%)"
+
+#: fission180/plastic_snap_core.py
+msgid "The catch does not fit on the beam: make Beam Length longer than Catch Length ({length} mm with the retention face)."
+msgstr "Kait tidak muat pada lengan: buat Panjang Lengan lebih panjang daripada Panjang Kait ({length} mm dengan muka penahan)."
+
+#: fission180/plastic_snap_core.py
+msgid "The Draft Angle narrows the beam to nothing: lower it or widen the beam."
+msgstr "Sudut Draft menyempitkan lengan sampai habis: kurangi sudutnya atau perlebar lengan."
+
+#: fission180/plastic_snap_core.py
+msgid "Thickness at Catch"
+msgstr "Tebal di Kait"
+
+#: fission180/plastic_snap_core.py
+#: fission180/plastic_snap_ui.py
+msgid "Thickness at Root"
+msgstr "Tebal di Pangkal"
+
+#: fission180/plastic_snap_ui.py
+msgid "(none found)"
+msgstr "(tidak ditemukan)"
+
+#: fission180/plastic_snap_ui.py
+msgid "(off)"
+msgstr "(nonaktif)"
+
+#: fission180/plastic_snap_ui.py
+msgid "Align To"
+msgstr "Selaraskan ke"
+
+#: fission180/plastic_snap_ui.py
+msgid "Aligned: the catches face the middle of the points"
+msgstr "Sejajar: kait menghadap ke tengah titik-titiknya"
+
+#: fission180/plastic_snap_ui.py
+msgid "Angles"
+msgstr "Sudut"
+
+#: fission180/plastic_snap_ui.py
+msgid "Cantilever snap fits at sketch points between two bodies: the hook on one, the groove, slot or loop it catches on the other"
+msgstr "Snap fit kantilever di titik sketsa di antara dua bodi: kait pada satu bodi, serta alur, slot, atau loop tempatnya mengunci pada bodi lainnya"
+
+#: fission180/plastic_snap_ui.py
+msgid "Click a sketch with points on the parting plane (Manual: click the points)."
+msgstr "Klik sketsa dengan titik pada bidang pisah (Manual: klik titik-titiknya)."
+
+#: fission180/plastic_snap_ui.py
+msgid "Face In"
+msgstr "Menghadap ke Dalam"
+
+#: fission180/plastic_snap_ui.py
+msgid "Hide Other Body"
+msgstr "Sembunyikan Bodi Lain"
+
+#: fission180/plastic_snap_ui.py
+msgid "Hook"
+msgstr "Kait"
+
+#: fission180/plastic_snap_ui.py
+msgid "Hook Body"
+msgstr "Bodi Kait"
+
+#: fission180/plastic_snap_ui.py
+msgid "Hook Undercut"
+msgstr "Undercut Kait"
+
+#: fission180/plastic_snap_ui.py
+msgid "Independent: one angle per snap fit, in order (degrees)"
+msgstr "Mandiri: satu sudut per snap fit, sesuai urutan (derajat)"
+
+#: fission180/plastic_snap_ui.py
+msgctxt "a snap fit's frame"
+msgid "Loop"
+msgstr "Loop"
+
+#: fission180/plastic_snap_ui.py
+msgid "Manual: click the sketch's points one by one."
+msgstr "Manual: klik titik sketsa satu per satu."
+
+#: fission180/plastic_snap_ui.py
+msgid "Middle of the points"
+msgstr "Tengah titik-titiknya"
+
+#: fission180/plastic_snap_ui.py
+msgid "no body found in front of the catches for the groove: click it in the Body box, or use Flip"
+msgstr "tidak ada bodi di depan kait untuk alur: klik bodinya di kotak Bodi, atau gunakan Balik"
+
+#: fission180/plastic_snap_ui.py
+msgid "no body found in front of the catches for the hook undercut: click it in the Body box, or use Flip"
+msgstr "tidak ada bodi di depan kait untuk undercut kait: klik bodinya di kotak Bodi, atau gunakan Balik"
+
+#: fission180/plastic_snap_ui.py
+msgid "no body found in front of the catches for the loop: click it in the Body box, or use Flip"
+msgstr "tidak ada bodi di depan kait untuk loop: klik bodinya di kotak Bodi, atau gunakan Balik"
+
+#: fission180/plastic_snap_ui.py
+msgid "Pick the snap fits' points."
+msgstr "Pilih titik snap fit."
+
+#: fission180/plastic_snap_ui.py
+msgid "Picked point"
+msgstr "Titik yang dipilih"
+
+#: fission180/plastic_snap_ui.py
+msgid "Rotation Type"
+msgstr "Jenis Rotasi"
+
+#: fission180/plastic_snap_ui.py
+msgid "See the hooks: the other body hidden while the dialog is open"
+msgstr "Lihat kaitnya: bodi lainnya disembunyikan selama dialog terbuka"
+
+#: fission180/plastic_snap_ui.py
+msgid "Selection Mode"
+msgstr "Mode Pilihan"
+
+#: fission180/plastic_snap_ui.py
+#: fission180/ribbon_config.py
+msgid "Snap Fit"
+msgstr "Snap Fit"
+
+#: fission180/plastic_snap_ui.py
+msgid "Snap Fit joins two solid bodies: make the two halves first."
+msgstr "Snap Fit menyambung dua bodi solid: buat kedua paruh dahulu."
+
+#: fission180/plastic_snap_ui.py
+msgid "The hook on the other side of the sketch plane"
+msgstr "Kait di sisi lain bidang sketsa"
+
+#: fission180/plastic_snap_ui.py
+msgid "This snap fit cannot be built: {error}"
+msgstr "Snap fit ini tidak dapat dibuat: {error}"
+
+#: fission180/plastic_snap_ui.py
+msgid "{n} point ({sketch})"
+msgid_plural "{n} points ({sketch})"
+msgstr[0] "{n} titik ({sketch})"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Angles, for example 0, 90, 180: {error}"
+msgstr "⚠ Sudut, misalnya 0; 90; 180: {error}"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Click a solid body for the groove, slot or loop."
+msgstr "⚠ Klik bodi solid untuk alur, slot, atau loop."
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Click a solid body for the hooks."
+msgstr "⚠ Klik bodi solid untuk kait."
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Make the two halves first: Snap Fit joins two solid bodies."
+msgstr "⚠ Buat kedua paruh dahulu: Snap Fit menyambung dua bodi solid."
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Pick a point, an edge or a face to align to: {error}"
+msgstr "⚠ Pilih titik, tepi, atau muka sebagai acuan penyelarasan: {error}"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Pick a sketch with points first."
+msgstr "⚠ Pilih sketsa yang memiliki titik dahulu."
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Snap fits go at sketch points: click a sketch with points on the parting plane."
+msgstr "⚠ Snap fit ditempatkan di titik sketsa: klik sketsa dengan titik pada bidang pisah."
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ That is not a sketch point: click a point."
+msgstr "⚠ Itu bukan titik sketsa: klik sebuah titik."
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ The hooks cannot go on the body that takes the grooves."
+msgstr "⚠ Kait tidak dapat ditempatkan pada bodi yang menerima alur."
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ The other body cannot be the hook's own body."
+msgstr "⚠ Bodi lainnya tidak boleh bodi kait itu sendiri."
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ This snap fit cannot be built."
+msgstr "⚠ Snap fit ini tidak dapat dibuat."
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ This snap fit's hooks stay on {target}: to put them on {body}, delete this Snap Fit and make a new one (Hook Body)."
+msgstr "⚠ Kait snap fit ini tetap pada {target}: untuk menempatkannya pada {body}, hapus Snap Fit ini dan buat yang baru (Bodi Kait)."
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ {obj} has no points: sketch points where the snap fits go."
+msgstr "⚠ {obj} tidak memiliki titik: buat titik sketsa di lokasi snap fit."
+
+#: fission180/rip.py
+msgid "a rip point is a vertex or an edge (with an offset)"
+msgstr "titik robekan berupa verteks atau tepi (dengan offset)"
+
+#: fission180/rip.py
+msgid "Along Edge"
+msgstr "Sepanjang Tepi"
+
+#: fission180/rip.py
+msgid "Along Edge rips a straight edge where two walls meet"
+msgstr "Sepanjang Tepi merobek tepi lurus tempat dua dinding bertemu"
+
+#: fission180/rip.py
+msgid "Between Points"
+msgstr "Antara Titik"
+
+#: fission180/rip.py
+msgid "pick the edge to rip along"
+msgstr "pilih tepi tempat robekan dibuat"
+
+#: fission180/rip.py
+msgid "pick the face to rip away"
+msgstr "pilih muka yang akan dibuang dengan robekan"
+
+#: fission180/rip.py
+msgid "pick two points on one face (vertices, or edges with offsets)"
+msgstr "pilih dua titik pada satu muka (verteks, atau tepi dengan offset)"
+
+#: fission180/rip.py
+msgid "point 2 is not on the same face as point 1"
+msgstr "titik 2 tidak berada pada muka yang sama dengan titik 1"
+
+#: fission180/rip.py
+msgid "Rip needs a sheet metal body before it in the timeline"
+msgstr "Robek memerlukan bodi pelat logam sebelumnya di linimasa"
+
+#: fission180/rip.py
+msgid "Rip needs one sheet metal solid"
+msgstr "Robek memerlukan satu solid pelat logam"
+
+#: fission180/rip.py
+msgid "Rip works on sheet metal: use Convert to Sheet Metal first"
+msgstr "Robek bekerja pada pelat logam: gunakan Konversi ke Pelat Logam dahulu"
+
+#: fission180/rip.py
+msgid "that edge is not where two faces meet"
+msgstr "tepi itu bukan tempat dua muka bertemu"
+
+#: fission180/rip.py
+msgid "that face could not be ripped: {error}"
+msgstr "muka itu tidak dapat dirobek: {error}"
+
+#: fission180/rip.py
+msgid "the gap must be more than 0"
+msgstr "celah harus lebih dari 0"
+
+#: fission180/rip.py
+msgid "the offset {offset} mm is off {name} ({length} mm long)"
+msgstr "offset {offset} mm berada di luar {name} (panjang {length} mm)"
+
+#: fission180/rip.py
+msgid "the rip along that fold could not be made"
+msgstr "robekan sepanjang lipatan itu tidak dapat dibuat"
+
+#: fission180/rip.py
+msgid "the rip cuts nothing there"
+msgstr "robekan tidak memotong apa pun di sana"
+
+#: fission180/rip.py
+msgid "the rip line runs into the sheet; pick points on its face"
+msgstr "garis robekan masuk ke dalam lembaran; pilih titik pada mukanya"
+
+#: fission180/rip.py
+msgid "the rip removes the whole body"
+msgstr "robekan membuang seluruh bodi"
+
+#: fission180/rip.py
+msgid "the rip would cut the body in {n} piece: a rip only opens a closed shape"
+msgid_plural "the rip would cut the body in {n} pieces: a rip only opens a closed shape"
+msgstr[0] "robekan akan memotong bodi menjadi {n} bagian: robekan hanya membuka bentuk tertutup"
+
+#: fission180/rip.py
+msgid "the two rip points are the same point"
+msgstr "kedua titik robekan adalah titik yang sama"
+
+#: fission180/rip.py
+msgid "{gone} is not on the body any more: pick it again"
+msgstr "{gone} sudah tidak ada pada bodi: pilih lagi"
+
+#: fission180/rip.py
+msgid "{name} is not on the body any more: pick it again"
+msgstr "{name} sudah tidak ada pada bodi: pilih lagi"
+
+#: fission180/rip_ui.py
+msgid "Edit Rip"
+msgstr "Edit Robek"
+
+#: fission180/rip_ui.py
+msgid "Finish the picks first."
+msgstr "Selesaikan pilihannya dahulu."
+
+#: fission180/rip_ui.py
+msgid "Gap Distance"
+msgstr "Jarak Celah"
+
+#: fission180/rip_ui.py
+#: fission180/sheetmetal_flange_ui.py
+msgid "Offset 1"
+msgstr "Offset 1"
+
+#: fission180/rip_ui.py
+#: fission180/sheetmetal_flange_ui.py
+msgid "Offset 2"
+msgstr "Offset 2"
+
+#: fission180/rip_ui.py
+msgid "Open a closed sheet (a tube, a box) along a face, an edge or a line"
+msgstr "Buka lembaran tertutup (tabung, kotak) sepanjang muka, tepi, atau garis"
+
+#: fission180/rip_ui.py
+msgid "Pick a straight edge where two walls meet."
+msgstr "Pilih tepi lurus tempat dua dinding bertemu."
+
+#: fission180/rip_ui.py
+msgid "Pick the face to rip away (a bend or a corner face)."
+msgstr "Pilih muka yang akan dibuang dengan robekan (muka tekukan atau muka sudut)."
+
+#: fission180/rip_ui.py
+msgid "Pick two points on one face (vertices or edges)."
+msgstr "Pilih dua titik pada satu muka (verteks atau tepi)."
+
+#: fission180/rip_ui.py
+msgid "Rip works on sheet metal: make a Flange or use Convert to Sheet Metal first."
+msgstr "Robek bekerja pada pelat logam: buat Flensa atau gunakan Konversi ke Pelat Logam dahulu."
+
+#: fission180/sheetmetal.py
+msgid "'{name}' is used by {bodies}; give those bodies another rule first"
+msgstr "\"{name}\" digunakan oleh {bodies}; beri bodi tersebut aturan lain dahulu"
+
+#: fission180/sheetmetal.py
+msgid "no sheet metal rule named '{name}'"
+msgstr "tidak ada aturan pelat logam bernama \"{name}\""
+
+#: fission180/sheetmetal_bend.py
+msgid "A bend line has no length."
+msgstr "Sebuah garis tekukan tidak memiliki panjang."
+
+#: fission180/sheetmetal_bend.py
+msgid "A bend line is gone from its sketch; pick it again."
+msgstr "Sebuah garis tekukan sudah tidak ada di sketsanya; pilih lagi."
+
+#: fission180/sheetmetal_bend.py
+msgid "A bend line is not parallel to the stationary face; sketch the bend lines on that face."
+msgstr "Sebuah garis tekukan tidak sejajar dengan muka diam; buat sketsa garis tekukan pada muka itu."
+
+#: fission180/sheetmetal_bend.py
+msgid "a full circle in a strip"
+msgstr "lingkaran penuh dalam sebuah strip"
+
+#: fission180/sheetmetal_bend.py
+msgid "A hole or notch in the bend zone could not be bent."
+msgstr "Lubang atau takikan di zona tekukan tidak dapat ditekuk."
+
+#: fission180/sheetmetal_bend.py
+msgid "Bend lines must be straight sketch lines."
+msgstr "Garis tekukan harus berupa garis sketsa lurus."
+
+#: fission180/sheetmetal_bend.py
+msgid "Nothing moves: the bend line is at (or past) the end of the sheet. Move the line or click the stationary face on the other side."
+msgstr "Tidak ada yang bergerak: garis tekukan berada di (atau melewati) ujung lembaran. Pindahkan garisnya atau klik muka diam di sisi lainnya."
+
+#: fission180/sheetmetal_bend.py
+msgid "Nothing stays: click the stationary face on the side to keep."
+msgstr "Tidak ada yang diam: klik muka diam di sisi yang akan dipertahankan."
+
+#: fission180/sheetmetal_bend.py
+msgid "Pick a straight edge (curved edges cannot be used here)."
+msgstr "Pilih tepi lurus (tepi lengkung tidak dapat digunakan di sini)."
+
+#: fission180/sheetmetal_bend.py
+msgid "Pick a top or bottom face of the sheet (a face with the sheet's thickness behind it) as the stationary side."
+msgstr "Pilih muka atas atau bawah lembaran (muka dengan ketebalan lembaran di baliknya) sebagai sisi diam."
+
+#: fission180/sheetmetal_bend.py
+msgid "Pick an edge between a top or bottom face and a side face."
+msgstr "Pilih tepi di antara muka atas atau bawah dan muka samping."
+
+#: fission180/sheetmetal_bend.py
+msgid "Pick an edge where the sheet's face meets its side at 90°."
+msgstr "Pilih tepi tempat muka lembaran bertemu sisinya pada 90°."
+
+#: fission180/sheetmetal_bend.py
+msgid "Pick one or more sketch lines to bend along."
+msgstr "Pilih satu garis sketsa atau lebih sebagai garis tekukan."
+
+#: fission180/sheetmetal_bend.py
+msgid "Pick the stationary face (a top or bottom face of the sheet)."
+msgstr "Pilih muka diam (muka atas atau bawah lembaran)."
+
+#: fission180/sheetmetal_bend.py
+msgid "That edge is not on a side as thick as the sheet ({thickness} mm); pick an edge of the sheet's outline."
+msgstr "Tepi itu tidak berada pada sisi setebal lembaran ({thickness} mm); pilih tepi garis luar lembaran."
+
+#: fission180/sheetmetal_bend.py
+msgid "The bend zone crosses something that is not flat sheet (a flange, another bend or a wall). Move the bend line onto a flat part of the sheet."
+msgstr "Zona tekukan melintasi sesuatu yang bukan lembaran datar (flensa, tekukan lain, atau dinding). Pindahkan garis tekukan ke bagian lembaran yang datar."
+
+#: fission180/sheetmetal_bend.py
+msgid "The bend zone holds an island inside a hole; move the line."
+msgstr "Zona tekukan memuat pulau di dalam lubang; pindahkan garisnya."
+
+#: fission180/sheetmetal_bend.py
+msgid "The rule's bend relief width must be more than 0."
+msgstr "Lebar relief tekukan pada aturan harus lebih dari 0."
+
+#: fission180/sheetmetal_bend.py
+msgid "The stationary face is gone; pick a top or bottom face again."
+msgstr "Muka diam sudah tidak ada; pilih lagi muka atas atau bawah."
+
+#: fission180/sheetmetal_bend.py
+msgid "The stationary face must be flat (a top or bottom face)."
+msgstr "Muka diam harus datar (muka atas atau bawah)."
+
+#: fission180/sheetmetal_bend.py
+msgid "The stationary side is on the bend line; click the face on one side of it."
+msgstr "Sisi diam berada pada garis tekukan; klik muka di salah satu sisi garis itu."
+
+#: fission180/sheetmetal_bend.py
+msgid "the strip's outline does not close"
+msgstr "garis luar strip tidak tertutup"
+
+#: fission180/sheetmetal_bend.py
+msgid "There is no sheet to bend before this step."
+msgstr "Tidak ada lembaran untuk ditekuk sebelum langkah ini."
+
+#: fission180/sheetmetal_bend.py
+msgid "This bend"
+msgstr "Tekukan ini"
+
+#: fission180/sheetmetal_bend.py
+msgid "This bend is narrower than the sheet it crosses (it bends a tab): turn on Bend Relief so the rule's relief is cut at its ends."
+msgstr "Tekukan ini lebih sempit daripada lembaran yang dilintasinya (menekuk sebuah lidah): aktifkan Relief Tekukan agar relief dari aturan dipotong di ujung-ujungnya."
+
+#: fission180/sheetmetal_bend.py
+msgid "This bend would run the sheet into itself, or it could not be built cleanly here: check the angle, the bend line and its Bend Line position."
+msgstr "Tekukan ini akan membuat lembaran menabrak dirinya sendiri, atau tidak dapat dibuat dengan bersih di sini: periksa sudut, garis tekukan, dan posisi Garis Tekukan-nya."
+
+#: fission180/sheetmetal_bend.py
+msgid "This body is not sheet metal. Make it with Flange (SHEET METAL tab) or Convert to Sheet Metal first."
+msgstr "Bodi ini bukan pelat logam. Buat dengan Flensa (tab PELAT LOGAM) atau Konversi ke Pelat Logam dahulu."
+
+#: fission180/sheetmetal_bend.py
+#: fission180/sheetmetal_corner.py
+msgid "{edge} is not an edge of the body any more."
+msgstr "{edge} bukan lagi tepi bodi ini."
+
+#: fission180/sheetmetal_bend.py
+msgid "{step} gives a broken solid here; try other values."
+msgstr "{step} menghasilkan solid yang rusak di sini; coba nilai lain."
+
+#: fission180/sheetmetal_bend.py
+msgid "{step} would split the body into {count} pieces; check where it is placed."
+msgstr "{step} akan membelah bodi menjadi {count} bagian; periksa penempatannya."
+
+#: fission180/sheetmetal_bend_core.py
+msgid "A roll this far needs a Radius of at least the thickness."
+msgstr "Gulungan sejauh ini memerlukan Jari-jari sedikitnya sebesar ketebalan."
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_hem_ui.py
+msgid "Adjacent"
+msgstr "Bersebelahan"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Angle must be more than 0° and less than 360°."
+msgstr "Sudut harus lebih dari 0° dan kurang dari 360°."
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Arc Weld"
+msgstr "Las Busur"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Brake Form"
+msgstr "Bentuk Press Brake"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "where the line is on the bend"
+msgid "Center"
+msgstr "Tengah"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Chord Tolerance"
+msgstr "Toleransi Tali Busur"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Chord Tolerance must be more than 0."
+msgstr "Toleransi Tali Busur harus lebih dari 0."
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Die Form"
+msgstr "Bentuk Die"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "hem type"
+msgid "Double"
+msgstr "Ganda"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "where the line is on the bend"
+msgid "End"
+msgstr "Akhir"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Face Number"
+msgstr "Jumlah Muka"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Facet Angle"
+msgstr "Sudut Faset"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Facet Angle must be more than 0."
+msgstr "Sudut Faset harus lebih dari 0."
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Facet Distance"
+msgstr "Jarak Faset"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Facet Distance must be more than 0."
+msgstr "Jarak Faset harus lebih dari 0."
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "hem type"
+msgid "Flat"
+msgstr "Datar"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_hem_ui.py
+#: fission180/unfold_ui.py
+msgid "Gap"
+msgstr "Celah"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Gap must be less than twice the Radius (the drop's width)."
+msgstr "Celah harus kurang dari dua kali Jari-jari (lebar tetes)."
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Gap must be less than twice the Radius (the rope's size)."
+msgstr "Celah harus kurang dari dua kali Jari-jari (ukuran tali)."
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Gap must be more than 0 (a closed hem is the Flat type)."
+msgstr "Celah harus lebih dari 0 (lipatan tepi yang tertutup adalah jenis Datar)."
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Intersection"
+msgstr "Perpotongan"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Laser Weld"
+msgstr "Las Laser"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Length is too short to come back down to the Gap; make it longer."
+msgstr "Panjang terlalu pendek untuk turun kembali ke Celah; perpanjang."
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Length must be more than 0."
+msgstr "Panjang harus lebih dari 0."
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Length must be more than {length} mm (the fold itself takes that much)."
+msgstr "Panjang harus lebih dari {length} mm (lipatannya sendiri memerlukan sebanyak itu)."
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Linear Weld"
+msgstr "Las Linear"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "hem type"
+msgid "Open"
+msgstr "Terbuka"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+msgid "Overlap"
+msgstr "Tumpang Tindih"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Overlap must be between 0 and 1."
+msgstr "Tumpang Tindih harus antara 0 dan 1."
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Radius must be more than 0."
+msgstr "Jari-jari harus lebih dari 0."
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "hem type"
+msgid "Rolled"
+msgstr "Gulung"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "hem type"
+msgid "Rope"
+msgstr "Tali"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgctxt "shape of a cut-out at a bend"
+msgid "Round"
+msgstr "Bulat"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_hem_ui.py
+msgctxt "hem: how far the second run stops short"
+msgid "Setback"
+msgstr "Setback"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Setback must be less than Length."
+msgstr "Setback harus kurang dari Panjang."
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgctxt "shape of a cut-out at a bend"
+msgid "Square"
+msgstr "Persegi"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "where the line is on the bend"
+msgid "Start"
+msgstr "Awal"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+msgid "Symmetric Gap"
+msgstr "Celah Simetris"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner.py
+#: fission180/sheetmetal_corner_ui.py
+msgid "Tangent placement is for a Round relief only; use Intersection or Vertex."
+msgstr "Penempatan Singgung hanya untuk relief Bulat; gunakan Perpotongan atau Verteks."
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgctxt "relief shape: no cut, the sheet tears"
+msgid "Tear"
+msgstr "Sobek"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "hem type"
+msgid "Teardrop"
+msgstr "Tetes Air"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "The bend angle must be more than 0° and at most 180°."
+msgstr "Sudut tekukan harus lebih dari 0° dan paling besar 180°."
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_form.py
+msgid "The bend radius cannot be negative."
+msgstr "Jari-jari tekukan tidak boleh negatif."
+
+#: fission180/sheetmetal_bend_core.py
+msgid "The gap cannot be negative."
+msgstr "Celah tidak boleh negatif."
+
+#: fission180/sheetmetal_bend_core.py
+msgid "The Radius is too small for this Gap; make the Radius larger."
+msgstr "Jari-jari terlalu kecil untuk Celah ini; perbesar Jari-jari."
+
+#: fission180/sheetmetal_bend_core.py
+msgid "The sheet has no thickness."
+msgstr "Lembaran tidak memiliki ketebalan."
+
+#: fission180/sheetmetal_bend_core.py
+msgid "The two bends are parallel: they do not meet at a corner."
+msgstr "Kedua tekukan sejajar: keduanya tidak bertemu di sudut."
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_bend_join.py
+msgid "The two sheets are parallel: no bend can join them."
+msgstr "Kedua lembaran sejajar: tidak ada tekukan yang dapat menggabungkannya."
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Trim To Bend"
+msgstr "Pangkas ke Tekukan"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "{name} cannot be negative."
+msgstr "{name} tidak boleh negatif."
+
+#: fission180/sheetmetal_bend_join.py
+msgid "From this edge the bend would cut away the whole plate: pick the edges where the two plates come closest to each other."
+msgstr "Dari tepi ini tekukan akan memotong habis seluruh pelat: pilih tepi tempat kedua pelat paling berdekatan."
+
+#: fission180/sheetmetal_bend_join.py
+msgid "Pick the First Edge and the Second Edge."
+msgstr "Pilih Tepi Pertama dan Tepi Kedua."
+
+#: fission180/sheetmetal_bend_join.py
+msgid "The edges must run along the line where the two sheets would meet (parallel to each other and to both sheets)."
+msgstr "Kedua tepi harus membujur sepanjang garis pertemuan kedua lembaran (sejajar satu sama lain dan dengan kedua lembaran)."
+
+#: fission180/sheetmetal_bend_join.py
+msgid "The Second Edge must be on another sheet metal body."
+msgstr "Tepi Kedua harus berada pada bodi pelat logam lain."
+
+#: fission180/sheetmetal_bend_join.py
+msgid "The sheets are in line: they need no bend to join."
+msgstr "Kedua lembaran segaris: tidak perlu tekukan untuk menggabungkannya."
+
+#: fission180/sheetmetal_bend_join.py
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "The two bodies have different thicknesses ({mine} and {theirs} mm): Join by Bend needs sheets of the same thickness."
+msgstr "Ketebalan kedua bodi berbeda ({mine} dan {theirs} mm): Gabungkan dengan Tekukan memerlukan lembaran dengan ketebalan yang sama."
+
+#: fission180/sheetmetal_bend_join.py
+msgid "The two edges do not overlap along the bend; line them up."
+msgstr "Kedua tepi tidak saling menindih sepanjang tekukan; luruskan posisinya."
+
+#: fission180/sheetmetal_bend_join.py
+msgid "The two sheets are parallel: no bend can join them. Pick edges of sheets that meet at an angle."
+msgstr "Kedua lembaran sejajar: tidak ada tekukan yang dapat menggabungkannya. Pilih tepi lembaran yang bertemu membentuk sudut."
+
+#: fission180/sheetmetal_bend_join.py
+#: fission180/sheetmetal_corner.py
+#: fission180/sheetmetal_corner_round.py
+msgid "There is no sheet before this step."
+msgstr "Tidak ada lembaran sebelum langkah ini."
+
+#: fission180/sheetmetal_bend_join_ui.py
+#: fission180/sheetmetal_bend_ui.py
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_hem_ui.py
+msgid "Bend Radius"
+msgstr "Jari-jari Tekukan"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Click an edge of the other sheet metal body to join."
+msgstr "Klik tepi bodi pelat logam lain yang akan digabungkan."
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Click an edge of this sheet metal body where the bend should start."
+msgstr "Klik tepi bodi pelat logam ini tempat tekukan akan dimulai."
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Deleted body (kept)"
+msgstr "Bodi yang dihapus (dipertahankan)"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Edit Join by Bend"
+msgstr "Edit Gabungkan dengan Tekukan"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "First Edge"
+msgstr "Tepi Pertama"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Inner radius of the joining bend"
+msgstr "Jari-jari dalam tekukan penggabung"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Join two sheet metal bodies of the same thickness with one bend"
+msgstr "Gabungkan dua bodi pelat logam berketebalan sama dengan satu tekukan"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Second Edge"
+msgstr "Tepi Kedua"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "The joining bend takes the sheet metal rule's radius"
+msgstr "Tekukan penggabung mengikuti jari-jari dari aturan pelat logam"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "The other body was deleted: the step joins it as it was. Click an edge of another sheet metal body to join that one instead."
+msgstr "Bodi yang lain telah dihapus: langkah ini menggabungkannya seperti semula. Klik tepi bodi pelat logam lain untuk menggabungkan bodi itu sebagai gantinya."
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "The two plates are joined by one bend. OK to keep it."
+msgstr "Kedua pelat digabungkan dengan satu tekukan. OK untuk menyimpannya."
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Use Rule Bend Radius"
+msgstr "Gunakan Jari-jari Tekukan Aturan"
+
+#: fission180/sheetmetal_bend_panel.py
+msgid "Edit Sheet Metal"
+msgstr "Edit Pelat Logam"
+
+#: fission180/sheetmetal_bend_panel.py
+msgid "Pick what the boxes ask for first."
+msgstr "Pilih dahulu apa yang diminta setiap kotak."
+
+#: fission180/sheetmetal_bend_panel.py
+msgid "{command} needs a sheet metal body: make one with Flange first (SHEET METAL tab)."
+msgstr "{command} memerlukan bodi pelat logam: buat dengan Flensa dahulu (tab PELAT LOGAM)."
+
+#: fission180/sheetmetal_bend_panel.py
+msgid "⚠ {command} needs a sheet metal body: make one with Flange first (SHEET METAL tab)."
+msgstr "⚠ {command} memerlukan bodi pelat logam: buat dengan Flensa dahulu (tab PELAT LOGAM)."
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "All lines"
+msgstr "Semua garis"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Bend a flat sheet metal body along sketch lines: pick the face that stays, then the lines; angle, bend line position and flip"
+msgstr "Tekuk bodi pelat logam datar sepanjang garis sketsa: pilih muka yang diam, lalu garisnya; sudut, posisi garis tekukan, dan balik"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Bend Line"
+msgstr "Garis Tekukan"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Bend Lines"
+msgstr "Garis Tekukan"
+
+#: fission180/sheetmetal_bend_ui.py
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Bend Relief"
+msgstr "Relief Tekukan"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Bend the other way (down instead of up)"
+msgstr "Tekuk ke arah sebaliknya (ke bawah, bukan ke atas)"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Click more lines, or a picked one to drop it. Drag the round handle for the angle."
+msgstr "Klik garis lain, atau klik yang sudah dipilih untuk melepasnya. Seret gagang bundar untuk sudutnya."
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Click the face that stays where it is (top or bottom of the sheet)."
+msgstr "Klik muka yang tetap di tempatnya (sisi atas atau bawah lembaran)."
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Click the sketch lines to bend along (draw them on that face first)."
+msgstr "Klik garis sketsa sebagai garis tekukan (gambar garisnya pada muka itu dahulu)."
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Corner Relief"
+msgstr "Relief Sudut"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Cut the rule's bend relief where a bend ends beside sheet that stays (a tab)"
+msgstr "Potong relief tekukan dari aturan di tempat tekukan berakhir di samping lembaran yang diam (sebuah lidah)"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Edit Bend"
+msgstr "Edit Tekukan"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Fusion's row per bend line: pick a line here to give it its own angle, position, flip and Bend Relief"
+msgstr "Satu baris per garis tekukan seperti di Fusion: pilih garis di sini untuk memberinya sudut, posisi, balik, dan Relief Tekukan sendiri"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "How far the sheet is bent (90° = square)"
+msgstr "Seberapa jauh lembaran ditekuk (90° = siku)"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Inner bend radius"
+msgstr "Jari-jari dalam tekukan"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Line {number}"
+msgstr "Garis {number}"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Not available yet in Fission 180: bend lines whose bend zones meet are refused (use Bend Line Start or End). docs/fission180/parity/sheet-metal-more.md"
+msgstr "Belum tersedia di Fission 180: garis tekukan yang zona tekukannya bertemu akan ditolak (gunakan Garis Tekukan Awal atau Akhir). docs/fission180/parity/sheet-metal-more.md"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Override Bend Radius"
+msgstr "Timpa Jari-jari Tekukan"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Select lines"
+msgstr "Pilih garis"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Stationary Side"
+msgstr "Sisi Diam"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "The line is the middle of the bend"
+msgstr "Garis adalah bagian tengah tekukan"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "The line is where the bend ends (moving side)"
+msgstr "Garis adalah tempat tekukan berakhir (sisi yang bergerak)"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "The line is where the bend starts (stationary side)"
+msgstr "Garis adalah tempat tekukan dimulai (sisi diam)"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Use this radius instead of the sheet metal rule's"
+msgstr "Gunakan jari-jari ini, bukan jari-jari dari aturan pelat logam"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Where the sketch line sits on the bend zone in the flat sheet"
+msgstr "Letak garis sketsa pada zona tekukan di lembaran datar"
+
+#: fission180/sheetmetal_component.py
+#: fission180/sheetmetal_flange.py
+msgid "There is no sheet metal rule named '{name}'."
+msgstr "Tidak ada aturan pelat logam bernama \"{name}\"."
+
+#: fission180/sheetmetal_component.py
+#: fission180/sheetmetal_flange_ui.py
+msgid "{name} (Library)"
+msgstr "{name} (Pustaka)"
+
+#: fission180/sheetmetal_core.py
+msgid "'{text}' divides by zero"
+msgstr "\"{text}\" membagi dengan nol"
+
+#: fission180/sheetmetal_core.py
+msgid "'{text}' is not a number or an expression in Thickness"
+msgstr "\"{text}\" bukan angka atau ekspresi dengan Thickness"
+
+#: fission180/sheetmetal_core.py
+msgid "a 180 degree flange has no corner to measure from: use Height Datum Tangent To Bend"
+msgstr "flensa 180 derajat tidak memiliki sudut sebagai acuan ukur: gunakan Datum Tinggi Singgung ke Tekukan"
+
+#: fission180/sheetmetal_core.py
+msgid "A rule needs a name."
+msgstr "Aturan memerlukan nama."
+
+#: fission180/sheetmetal_core.py
+msgid "Aluminum (in)"
+msgstr "Aluminium (in)"
+
+#: fission180/sheetmetal_core.py
+msgid "Aluminum (mm)"
+msgstr "Aluminium (mm)"
+
+#: fission180/sheetmetal_core.py
+msgid "at 180 degrees the faces never meet: use Bend Position Adjacent or Tangent"
+msgstr "pada 180 derajat muka-mukanya tidak pernah bertemu: gunakan Posisi Tekukan Bersebelahan atau Singgung"
+
+#: fission180/sheetmetal_core.py
+msgid "Copper (in)"
+msgstr "Tembaga (in)"
+
+#: fission180/sheetmetal_core.py
+msgid "Copper (mm)"
+msgstr "Tembaga (mm)"
+
+#: fission180/sheetmetal_core.py
+msgid "empty value"
+msgstr "nilai kosong"
+
+#: fission180/sheetmetal_core.py
+msgid "K-factor must be a number"
+msgstr "Faktor K harus berupa angka"
+
+#: fission180/sheetmetal_core.py
+msgid "K-factor must be between 0 and 1"
+msgstr "Faktor K harus antara 0 dan 1"
+
+#: fission180/sheetmetal_core.py
+msgid "not a number or an expression in Thickness"
+msgstr "bukan angka atau ekspresi dengan Thickness"
+
+#: fission180/sheetmetal_core.py
+msgid "Stainless Steel (in)"
+msgstr "Baja Tahan Karat (in)"
+
+#: fission180/sheetmetal_core.py
+msgid "Stainless Steel (mm)"
+msgstr "Baja Tahan Karat (mm)"
+
+#: fission180/sheetmetal_core.py
+msgid "Steel (in)"
+msgstr "Baja (in)"
+
+#: fission180/sheetmetal_core.py
+msgid "Steel (mm)"
+msgstr "Baja (mm)"
+
+#: fission180/sheetmetal_core.py
+msgid "the flange width must be more than 0"
+msgstr "lebar flensa harus lebih dari 0"
+
+#: fission180/sheetmetal_core.py
+msgid "the height must reach past the bend: more than {length} mm"
+msgstr "tinggi harus melewati tekukan: lebih dari {length} mm"
+
+#: fission180/sheetmetal_core.py
+msgid "the offsets leave no width between the two references"
+msgstr "offset tidak menyisakan lebar di antara kedua referensi"
+
+#: fission180/sheetmetal_core.py
+msgid "There is already a rule named '{name}': names are unique in a list."
+msgstr "Sudah ada aturan bernama \"{name}\": nama dalam satu daftar harus unik."
+
+#: fission180/sheetmetal_core.py
+msgid "this rule is in {units} (units are fixed when a rule is made)"
+msgstr "aturan ini dalam {units} (satuan ditetapkan saat aturan dibuat)"
+
+#: fission180/sheetmetal_core.py
+msgid "unknown name '{name}' (use Thickness)"
+msgstr "nama \"{name}\" tidak dikenal (gunakan Thickness)"
+
+#: fission180/sheetmetal_core.py
+msgid "{key} cannot be negative"
+msgstr "{key} tidak boleh negatif"
+
+#: fission180/sheetmetal_corner.py
+msgid "A Round or Square relief can be cut only where both flanges stand square (90°) on one flat sheet: use Trim To Bend or Tear at this corner."
+msgstr "Relief Bulat atau Persegi hanya dapat dipotong jika kedua flensa berdiri tegak lurus (90°) pada satu lembaran datar: gunakan Pangkas ke Tekukan atau Sobek di sudut ini."
+
+#: fission180/sheetmetal_corner.py
+#: fission180/sheetmetal_corner_ui.py
+msgid "An overlapped corner lies over itself when laid flat, so a {relief} relief cannot be cut there: use Trim To Bend, Tear or Arc Weld, or Symmetric Gap."
+msgstr "Sudut yang tumpang tindih saling menutupi saat dibentangkan, jadi relief {relief} tidak dapat dipotong di sana: gunakan Pangkas ke Tekukan, Sobek, atau Las Busur, atau Celah Simetris."
+
+#: fission180/sheetmetal_corner.py
+msgid "Both edges are on the same flange end; pick one on each flange."
+msgstr "Kedua tepi berada pada ujung flensa yang sama; pilih satu pada setiap flensa."
+
+#: fission180/sheetmetal_corner.py
+msgid "No bend was found at the end of a flange at this corner: nothing to trim to."
+msgstr "Tidak ditemukan tekukan di ujung flensa pada sudut ini: tidak ada acuan untuk memangkas."
+
+#: fission180/sheetmetal_corner.py
+msgid "no flat sheet left"
+msgstr "tidak ada lembaran datar yang tersisa"
+
+#: fission180/sheetmetal_corner.py
+msgid "Pick a straight edge at the end of a flange."
+msgstr "Pilih tepi lurus di ujung flensa."
+
+#: fission180/sheetmetal_corner.py
+msgid "Pick an edge at the end of a flange, where its face meets its end."
+msgstr "Pilih tepi di ujung flensa, tempat mukanya bertemu ujungnya."
+
+#: fission180/sheetmetal_corner.py
+msgid "Pick an edge running across the flange's end."
+msgstr "Pilih tepi yang melintang di ujung flensa."
+
+#: fission180/sheetmetal_corner.py
+msgid "Pick the Dominant Edge and the Submissive Edge."
+msgstr "Pilih Tepi Dominan dan Tepi Pengikut."
+
+#: fission180/sheetmetal_corner.py
+msgid "Pick the edges at the corner, on the ends of the two flanges that face each other."
+msgstr "Pilih tepi di sudut, pada ujung kedua flensa yang saling berhadapan."
+
+#: fission180/sheetmetal_corner.py
+msgid "Pick two different edges, one on each flange."
+msgstr "Pilih dua tepi berbeda, satu pada setiap flensa."
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner could not be trimmed to the bends here ({error})."
+msgstr "Sudut tidak dapat dipangkas ke tekukan di sini ({error})."
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner is already closed this far; nothing to add."
+msgstr "Sudut sudah tertutup sejauh ini; tidak ada yang perlu ditambahkan."
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner relief could not be cut cleanly at this placement: try another Relief Placement or Relief Size."
+msgstr "Relief sudut tidak dapat dipotong dengan bersih pada penempatan ini: coba Penempatan Relief atau Ukuran Relief lain."
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner relief could not be cut here ({error}): try another Relief Placement or a different Relief Size."
+msgstr "Relief sudut tidak dapat dipotong di sini ({error}): coba Penempatan Relief lain atau Ukuran Relief yang berbeda."
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner relief could not be folded back here ({error}): try another Relief Placement or a different Relief Size."
+msgstr "Relief sudut tidak dapat dilipat kembali di sini ({error}): coba Penempatan Relief lain atau Ukuran Relief yang berbeda."
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner relief could not be folded back: {error}"
+msgstr "Relief sudut tidak dapat dilipat kembali: {error}"
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner relief needs the part laid flat: {error}"
+msgstr "Relief sudut memerlukan part yang dibentangkan: {error}"
+
+#: fission180/sheetmetal_corner.py
+msgid "The relief size must be more than 0."
+msgstr "Ukuran relief harus lebih dari 0."
+
+#: fission180/sheetmetal_corner.py
+msgid "The two flanges are parallel: there is no corner to close."
+msgstr "Kedua flensa sejajar: tidak ada sudut untuk ditutup."
+
+#: fission180/sheetmetal_corner.py
+msgid "The two flanges' bends do not meet at this corner."
+msgstr "Tekukan kedua flensa tidak bertemu di sudut ini."
+
+#: fission180/sheetmetal_corner.py
+msgid "The {relief} seam could not be cut here ({error}): try Arc Weld or Tear."
+msgstr "Kampuh {relief} tidak dapat dipotong di sini ({error}): coba Las Busur atau Sobek."
+
+#: fission180/sheetmetal_corner.py
+msgid "This corner closure"
+msgstr "Penutupan sudut ini"
+
+#: fission180/sheetmetal_corner.py
+msgid "This corner relief"
+msgstr "Relief sudut ini"
+
+#: fission180/sheetmetal_corner.py
+msgid "This corner relief would split the body into {count} pieces here: try another Relief Placement or a smaller Relief Size."
+msgstr "Relief sudut ini akan membelah bodi menjadi {count} bagian di sini: coba Penempatan Relief lain atau Ukuran Relief yang lebih kecil."
+
+#: fission180/sheetmetal_corner.py
+msgid "Trimming this corner to the bends"
+msgstr "Pemangkasan sudut ini ke tekukan"
+
+#: fission180/sheetmetal_corner.py
+msgid "With Extend Aligned off these flange ends would meet their flanges in a sharp fold, which cannot be laid flat: turn Extend Aligned on."
+msgstr "Dengan Perpanjang Sejajar nonaktif, ujung flensa ini akan bertemu flensanya dalam lipatan tajam, yang tidak dapat dibentangkan: aktifkan Perpanjang Sejajar."
+
+#: fission180/sheetmetal_corner.py
+msgid "With this relief the corner could not be laid flat any more ({reason}): try another Relief Placement or Relief Size."
+msgstr "Dengan relief ini sudut tidak dapat dibentangkan lagi ({reason}): coba Penempatan Relief atau Ukuran Relief lain."
+
+#: fission180/sheetmetal_corner.py
+msgid "{relief} corner relief is not available yet in Fission 180; use Trim To Bend or Tear."
+msgstr "Relief sudut {relief} belum tersedia di Fission 180; gunakan Pangkas ke Tekukan atau Sobek."
+
+#: fission180/sheetmetal_corner_round.py
+msgid "A corner it should round or bevel is gone: an earlier step cut that corner off or changed it. Edit this step and pick its corner edges again, or undo that change."
+msgstr "Sudut yang harus dibulatkan atau diberi bevel sudah tidak ada: langkah sebelumnya memotong atau mengubah sudut itu. Edit langkah ini dan pilih lagi tepi sudutnya, atau urungkan perubahan itu."
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Each distance must be more than 0."
+msgstr "Setiap jarak harus lebih dari 0."
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Each radius must be more than 0."
+msgstr "Setiap jari-jari harus lebih dari 0."
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Only the edges through the sheet's thickness (the corners of a plate) can be rounded or chamfered in sheet metal."
+msgstr "Hanya tepi yang menembus ketebalan lembaran (sudut pelat) yang dapat diberi fillet atau chamfer pada pelat logam."
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Only the edges through the sheet's thickness can be rounded (this one is curved)."
+msgstr "Hanya tepi yang menembus ketebalan lembaran yang dapat dibulatkan (tepi ini lengkung)."
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Pick the corner edges to chamfer."
+msgstr "Pilih tepi sudut yang akan diberi chamfer."
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Pick the corner edges to round."
+msgstr "Pilih tepi sudut yang akan dibulatkan."
+
+#: fission180/sheetmetal_corner_round.py
+msgid "That edge has no length."
+msgstr "Tepi itu tidak memiliki panjang."
+
+#: fission180/sheetmetal_corner_round.py
+msgid "This chamfer"
+msgstr "Chamfer ini"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "This distance is too big for the corner; make it smaller."
+msgstr "Jarak ini terlalu besar untuk sudutnya; perkecil."
+
+#: fission180/sheetmetal_corner_round.py
+msgid "This fillet"
+msgstr "Fillet ini"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "This radius is too big for the corner; make it smaller."
+msgstr "Jari-jari ini terlalu besar untuk sudutnya; perkecil."
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Two corners are too close together for these sizes."
+msgstr "Dua sudut terlalu berdekatan untuk ukuran ini."
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "+ New Set"
+msgstr "+ Set Baru"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Chamfer the corners of sheet metal plates (only the edges through the thickness); on a solid body, the SOLID Chamfer"
+msgstr "Beri chamfer pada sudut pelat logam (hanya tepi yang menembus ketebalan); pada bodi solid, Chamfer dari SOLID"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Click more corners, or a picked one to drop it."
+msgstr "Klik sudut lain, atau klik yang sudah dipilih untuk melepasnya."
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Click the plate's corners (the short edges through the sheet's thickness)."
+msgstr "Klik sudut pelat (tepi pendek yang menembus ketebalan lembaran)."
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Distance of the corners in this set"
+msgstr "Jarak sudut dalam set ini"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Edit Sheet Metal Chamfer"
+msgstr "Edit Chamfer Pelat Logam"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Edit Sheet Metal Fillet"
+msgstr "Edit Fillet Pelat Logam"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Keep these corners with their radius and pick another set"
+msgstr "Pertahankan sudut ini dengan jari-jarinya dan pilih set lain"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Radius of the corners in this set"
+msgstr "Jari-jari sudut dalam set ini"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Round the corners of sheet metal plates (only the edges through the thickness, so the part still lays flat); on a solid body, the SOLID Fillet"
+msgstr "Bulatkan sudut pelat logam (hanya tepi yang menembus ketebalan, sehingga part tetap dapat dibentangkan); pada bodi solid, Fillet dari SOLID"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Select corners"
+msgstr "Pilih sudut"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Set {number}: being picked"
+msgstr "Set {number}: sedang dipilih"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Set {number}: {n} corner, {size} mm"
+msgid_plural "Set {number}: {n} corners, {size} mm"
+msgstr[0] "Set {number}: {n} sudut, {size} mm"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Sheet Metal Chamfer"
+msgstr "Chamfer Pelat Logam"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Sheet Metal Fillet"
+msgstr "Fillet Pelat Logam"
+
+#: fission180/sheetmetal_corner_round_ui.py
+#: fission180/sketch_fillet_core.py
+#: fission180/sketch_fillet_tool.py
+msgid "The radius must be more than 0."
+msgstr "Jari-jari harus lebih dari 0."
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "0 = none, 1 = the full thickness"
+msgstr "0 = tidak ada, 1 = ketebalan penuh"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "A round hole where the two bends meet (Size: its diameter)"
+msgstr "Lubang bundar di pertemuan kedua tekukan (Ukuran: diameternya)"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "A square hole where the two bends meet (Size: its side)"
+msgstr "Lubang persegi di pertemuan kedua tekukan (Ukuran: panjang sisinya)"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Alignment"
+msgstr "Penyelarasan"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Bend Transition"
+msgstr "Transisi Tekukan"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Both flanges close to the corner, the gap between"
+msgstr "Kedua flensa menutup ke sudut, dengan celah di antaranya"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Centred where both bends start (the inner corner)"
+msgstr "Berpusat di tempat kedua tekukan dimulai (sudut dalam)"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Centred where the two bends' centre lines cross"
+msgstr "Berpusat di perpotongan garis tengah kedua tekukan"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Click an edge at the end of the first flange, at the corner."
+msgstr "Klik tepi di ujung flensa pertama, pada sudutnya."
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Click an edge at the end of the other flange, at the same corner."
+msgstr "Klik tepi di ujung flensa lainnya, pada sudut yang sama."
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Close the corner where two flanges meet: symmetric gap or overlap"
+msgstr "Tutup sudut tempat dua flensa bertemu: celah simetris atau tumpang tindih"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Closed for welding: the bends meet on the corner's mitre"
+msgstr "Tertutup untuk pengelasan: tekukan bertemu pada miter sudut"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Closed for welding: the bends meet, their seam straight when laid flat"
+msgstr "Tertutup untuk pengelasan: tekukan bertemu, kampuhnya lurus saat dibentangkan"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Corner relief"
+msgstr "Relief sudut"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Dominant Edge"
+msgstr "Tepi Dominan"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Each bend stops where the other one starts"
+msgstr "Setiap tekukan berhenti di tempat tekukan lainnya dimulai"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Edit Corner Closure"
+msgstr "Edit Penutupan Sudut"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Extend Aligned"
+msgstr "Perpanjang Sejajar"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Flip Overlap"
+msgstr "Balik Tumpang Tindih"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "How the bend zones end at the corner"
+msgstr "Cara zona tekukan berakhir di sudut"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Like Linear Weld, the seam ending in a round of the gap's size"
+msgstr "Seperti Las Linear, dengan kampuh yang berakhir bulat seukuran celah"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "No cut: the bends meet at the corner, the gap between them"
+msgstr "Tanpa potongan: tekukan bertemu di sudut, dengan celah di antaranya"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Not available yet in Fission 180 (docs/fission180/parity/sheet-metal-more.md)"
+msgstr "Belum tersedia di Fission 180 (docs/fission180/parity/sheet-metal-more.md)"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "On: in line with the flanges; off: square toward the other flange"
+msgstr "Aktif: segaris dengan flensa; nonaktif: tegak lurus ke arah flensa lainnya"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "One flange runs over the other's end"
+msgstr "Satu flensa menutupi ujung flensa lainnya"
+
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Placement"
+msgstr "Penempatan Relief"
+
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Shape"
+msgstr "Bentuk Relief"
+
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Size"
+msgstr "Ukuran Relief"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Round only: touches the far side of both bends"
+msgstr "Hanya Bulat: menyentuh sisi jauh kedua tekukan"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Round: diameter, Square: side"
+msgstr "Bulat: diameter, Persegi: sisi"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Rule Gap"
+msgstr "Celah Aturan"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Rule Relief Size"
+msgstr "Ukuran Relief Aturan"
+
+#: fission180/sheetmetal_corner_ui.py
+msgctxt "bend transition"
+msgid "Smooth"
+msgstr "Halus"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Space left at the corner"
+msgstr "Ruang yang tersisa di sudut"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Straight Line"
+msgstr "Garis Lurus"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Submissive Edge"
+msgstr "Tepi Pengikut"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "The bends end where they are at the corner"
+msgstr "Tekukan berakhir di tempatnya pada sudut"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "The corner is closed. Change the alignment or the gap, then OK."
+msgstr "Sudut tertutup. Ubah penyelarasan atau celahnya, lalu OK."
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "The other flange runs over"
+msgstr "Flensa yang lain menutupi"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "The relief's shape, size and placement are the sheet metal rule's 2-bend corner relief"
+msgstr "Bentuk, ukuran, dan penempatan relief mengikuti relief sudut 2 tekukan dari aturan pelat logam"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Use Rule Defaults"
+msgstr "Gunakan Bawaan Aturan"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Use the rule's 2-bend relief size"
+msgstr "Gunakan ukuran relief 2 tekukan dari aturan"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Use the rule's Miter/Rip/Seam gap"
+msgstr "Gunakan celah Miter/Robekan/Kampuh dari aturan"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Where the relief sits"
+msgstr "Letak relief"
+
+#: fission180/sheetmetal_flange.py
+msgid "A flange must be in a body."
+msgstr "Flensa harus berada dalam bodi."
+
+#: fission180/sheetmetal_flange.py
+msgid "A profile of {sketch} is gone: pick the profile again."
+msgstr "Sebuah profil dari {sketch} sudah tidak ada: pilih lagi profilnya."
+
+#: fission180/sheetmetal_flange.py
+msgid "An edge flange goes on a sheet metal body: pick an edge of one (make it with a base flange first)."
+msgstr "Flensa tepi ditempatkan pada bodi pelat logam: pilih salah satu tepinya (buat bodinya dengan flensa dasar dahulu)."
+
+#: fission180/sheetmetal_flange.py
+msgid "An edge flange needs a sheet metal body: make a base flange first."
+msgstr "Flensa tepi memerlukan bodi pelat logam: buat flensa dasar dahulu."
+
+#: fission180/sheetmetal_flange.py
+msgid "Centered"
+msgstr "Di Tengah"
+
+#: fission180/sheetmetal_flange.py
+msgid "Full Edge"
+msgstr "Tepi Penuh"
+
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Full Round"
+msgstr "Bulat Penuh"
+
+#: fission180/sheetmetal_flange.py
+msgid "Inner Faces"
+msgstr "Muka Dalam"
+
+#: fission180/sheetmetal_flange.py
+msgid "Join adds the flange to a sheet metal body: pick or make one first."
+msgstr "Gabungkan menambahkan flensa ke bodi pelat logam: pilih atau buat bodinya dahulu."
+
+#: fission180/sheetmetal_flange.py
+msgid "New Body takes one edge: pick a single edge, or use Join for several."
+msgstr "Bodi Baru menerima satu tepi: pilih satu tepi saja, atau gunakan Gabungkan untuk beberapa tepi."
+
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "No Replacement"
+msgstr "Tanpa Pengganti"
+
+#: fission180/sheetmetal_flange.py
+msgid "Outer Faces"
+msgstr "Muka Luar"
+
+#: fission180/sheetmetal_flange.py
+#: fission180/surface.py
+msgid "Pick a flat face or a plane."
+msgstr "Pilih muka datar atau bidang."
+
+#: fission180/sheetmetal_flange.py
+msgid "Pick a sketch profile for the flange."
+msgstr "Pilih profil sketsa untuk flensa."
+
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Round With Radius"
+msgstr "Bulat dengan Jari-jari"
+
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgctxt "shape of a cut-out at a bend"
+msgid "Straight"
+msgstr "Lurus"
+
+#: fission180/sheetmetal_flange.py
+msgid "Tangent To Bend"
+msgstr "Singgung ke Tekukan"
+
+#: fission180/sheetmetal_flange.py
+msgid "The body the flange starts from has no solid any more."
+msgstr "Bodi asal flensa ini sudah tidak memiliki solid."
+
+#: fission180/sheetmetal_flange.py
+msgid "The contour flange does not carry on a sheet of the body in its own plane: a corner between two sheets needs a bend. Draw the line from the end of a sheet edge (or in the sheet's plane against its edge), or make it a New Body."
+msgstr "Flensa kontur tidak melanjutkan lembaran bodi pada bidangnya sendiri: sudut di antara dua lembaran memerlukan tekukan. Gambar garis dari ujung tepi lembaran (atau di bidang lembaran, menempel pada tepinya), atau jadikan Bodi Baru."
+
+#: fission180/sheetmetal_flange.py
+msgid "The flange cannot be made a body of its own here: use Join."
+msgstr "Flensa tidak dapat dijadikan bodi tersendiri di sini: gunakan Gabungkan."
+
+#: fission180/sheetmetal_flange.py
+msgid "The flange could not be computed."
+msgstr "Flensa tidak dapat dihitung."
+
+#: fission180/sheetmetal_flange.py
+msgid "The flange made no solid."
+msgstr "Flensa tidak menghasilkan solid."
+
+#: fission180/sheetmetal_flange.py
+msgid "The new sheet does not lie in the plane of the body's sheet: a corner between two sheets needs a bend. Draw the profile in the sheet's plane, against one of its edges, or use an edge or contour flange."
+msgstr "Lembaran baru tidak berada di bidang lembaran bodi: sudut di antara dua lembaran memerlukan tekukan. Gambar profil di bidang lembaran, menempel pada salah satu tepinya, atau gunakan flensa tepi atau flensa kontur."
+
+#: fission180/sheetmetal_flange.py
+msgid "The new sheet does not touch the sheet metal body: draw it against an edge of the body, or make it a New Body."
+msgstr "Lembaran baru tidak menyentuh bodi pelat logam: gambar menempel pada tepi bodi, atau jadikan Bodi Baru."
+
+#: fission180/sheetmetal_flange.py
+msgid "The new sheet lies on the body's sheet (that would double its thickness): draw the profile beside it, against one of its edges."
+msgstr "Lembaran baru menumpuk di atas lembaran bodi (itu akan menggandakan ketebalannya): gambar profil di sampingnya, menempel pada salah satu tepinya."
+
+#: fission180/sheetmetal_flange.py
+msgid "These profiles make separate plates, and a body holds one solid: pick profiles that touch each other, or make the plates one at a time."
+msgstr "Profil ini membuat pelat terpisah, padahal satu bodi berisi satu solid: pilih profil yang saling bersentuhan, atau buat pelatnya satu per satu."
+
+#: fission180/sheetmetal_flange.py
+msgid "Two Offsets"
+msgstr "Dua Offset"
+
+#: fission180/sheetmetal_flange.py
+msgid "Two Offsets: pick the second face or plane."
+msgstr "Dua Offset: pilih muka atau bidang kedua."
+
+#: fission180/sheetmetal_flange.py
+msgid "{shape} corner relief: {error}. Try a smaller size, another placement or another corner relief."
+msgstr "Relief sudut {shape}: {error}. Coba ukuran yang lebih kecil, penempatan lain, atau relief sudut lain."
+
+#: fission180/sheetmetal_flange.py
+msgid "{shape} corner relief: {error}. Try Arc Weld, or another corner relief."
+msgstr "Relief sudut {shape}: {error}. Coba Las Busur, atau relief sudut lain."
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Base flange: a plate of the rule's thickness."
+msgstr "Flensa dasar: pelat dengan ketebalan dari aturan."
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Base flange: a plate, {thickness} thick by the rule."
+msgstr "Flensa dasar: pelat setebal {thickness} menurut aturan."
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_hem_ui.py
+msgid "Bend Position"
+msgstr "Posisi Tekukan"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Click a closed sketch profile (base flange), an open sketch line (contour flange) or edges of a sheet metal body (edge flange)."
+msgstr "Klik profil sketsa tertutup (flensa dasar), garis sketsa terbuka (flensa kontur), atau tepi bodi pelat logam (flensa tepi)."
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Click the face or plane the flange runs to."
+msgstr "Klik muka atau bidang yang dituju flensa."
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Click the two faces or planes the width runs between (none: the offsets count from the edge's ends)."
+msgstr "Klik dua muka atau bidang yang membatasi lebarnya (jika tidak ada: offset dihitung dari ujung tepi)."
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Contour flange on the edge of the body: it runs along the edge (the Width you choose), bent out of the sheet."
+msgstr "Flensa kontur pada tepi bodi: membujur sepanjang tepi (dengan Lebar yang Anda pilih), ditekuk keluar dari lembaran."
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Contour flange on the edge of {body}: it runs along the edge (the Width you choose), bent out of the sheet."
+msgstr "Flensa kontur pada tepi {body}: membujur sepanjang tepi (dengan Lebar yang Anda pilih), ditekuk keluar dari lembaran."
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Contour flange: the line's sharp corners become bends of the rule's radius."
+msgstr "Flensa kontur: sudut tajam garis menjadi tekukan dengan jari-jari dari aturan."
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Corner Relief (2 bends)"
+msgstr "Relief Sudut (2 tekukan)"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Corner Relief (3 bends)"
+msgstr "Relief Sudut (3 tekukan)"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Corner Shape"
+msgstr "Bentuk Sudut"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Edge flange: a bend and a wall on each picked edge. The wall goes to the side of the sheet you picked the edge on (Flip: the other side)."
+msgstr "Flensa tepi: satu tekukan dan satu dinding pada setiap tepi yang dipilih. Dinding mengarah ke sisi lembaran tempat Anda memilih tepinya (Balik: sisi lainnya)."
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Edit Flange"
+msgstr "Edit Flensa"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Height Datum"
+msgstr "Datum Tinggi"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Height Extent"
+msgstr "Jangkauan Tinggi"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Measured on the flat pattern; for Round, the relief's diameter (Fission 180's choice)"
+msgstr "Diukur pada bentangan; untuk Bulat, diameter relief (pilihan Fission 180)"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Offset Object {number}"
+msgstr "Objek Offset {number}"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Pick a profile or edges."
+msgstr "Pilih profil atau tepi."
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Depth"
+msgstr "Kedalaman Relief"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Radius"
+msgstr "Jari-jari Relief"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Remnant"
+msgstr "Sisa Relief"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Width"
+msgstr "Lebar Relief"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Select face or plane"
+msgstr "Pilih muka atau bidang"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Select profile or edges"
+msgstr "Pilih profil atau tepi"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Sheet metal from a closed profile (a plate), an open line (bent with the rule's radius) or edges of a sheet metal body (a bend and a wall)"
+msgstr "Pelat logam dari profil tertutup (pelat), garis terbuka (ditekuk dengan jari-jari dari aturan), atau tepi bodi pelat logam (satu tekukan dan satu dinding)"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "This flange cannot be built: {error}"
+msgstr "Flensa ini tidak dapat dibuat: {error}"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ An edge flange goes on a sheet metal body: pick an edge of one, or a sketch profile to start one."
+msgstr "⚠ Flensa tepi ditempatkan pada bodi pelat logam: pilih salah satu tepinya, atau profil sketsa untuk memulai bodi baru."
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ That edge belongs to the flange being made: OK this one first, then flange its edges with a new Flange."
+msgstr "⚠ Tepi itu milik flensa yang sedang dibuat: klik OK untuk flensa ini dahulu, lalu beri flensa pada tepinya dengan Flensa baru."
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ That edge is made by a later step: pick an edge of the part as it is before this flange."
+msgstr "⚠ Tepi itu dibuat oleh langkah setelah flensa ini: pilih tepi part sebagaimana adanya sebelum flensa ini."
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ That face belongs to the flange being made: pick a face of the part, of another body or a plane."
+msgstr "⚠ Muka itu milik flensa yang sedang dibuat: pilih muka part, muka bodi lain, atau bidang."
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ That line closes a profile: click inside it for a base flange (a plate)."
+msgstr "⚠ Garis itu menutup sebuah profil: klik di dalamnya untuk flensa dasar (pelat)."
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ The edges must be on one sheet metal body."
+msgstr "⚠ Semua tepi harus berada pada satu bodi pelat logam."
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ This flange cannot be built."
+msgstr "⚠ Flensa ini tidak dapat dibuat."
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ This flange is a base flange: pick closed sketch profiles."
+msgstr "⚠ Flensa ini flensa dasar: pilih profil sketsa tertutup."
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ This flange is a contour flange: pick an open sketch line."
+msgstr "⚠ Flensa ini flensa kontur: pilih garis sketsa terbuka."
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ This flange is an edge flange: pick edges of its sheet metal body."
+msgstr "⚠ Flensa ini flensa tepi: pilih tepi bodi pelat logamnya."
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ To Object: pick a flat face or a plane."
+msgstr "⚠ Ke Objek: pilih muka datar atau bidang."
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ Two Offsets: pick a flat face or a plane."
+msgstr "⚠ Dua Offset: pilih muka datar atau bidang."
+
+#: fission180/sheetmetal_flat.py
+msgid "Nothing is left after the Refold."
+msgstr "Tidak ada yang tersisa setelah Lipat Kembali."
+
+#: fission180/sheetmetal_flat.py
+#: fission180/unfold_ui.py
+msgid "Pick the bends to unfold, or tick Unfold All Bends."
+msgstr "Pilih tekukan yang akan dibentangkan, atau centang Bentangkan Semua Tekukan."
+
+#: fission180/sheetmetal_flat.py
+msgid "Pick the stationary face: a flat top or bottom face of a wall."
+msgstr "Pilih muka diam: muka atas atau bawah yang datar pada sebuah dinding."
+
+#: fission180/sheetmetal_flat.py
+msgid "Refold needs the unfolded body before it."
+msgstr "Lipat Kembali memerlukan bodi terbentang sebelumnya."
+
+#: fission180/sheetmetal_flat.py
+msgid "The unfolded body fell apart into {count} pieces"
+msgstr "Bodi yang terbentang terpisah menjadi {count} bagian"
+
+#: fission180/sheetmetal_flat.py
+msgid "There is no body to unfold."
+msgstr "Tidak ada bodi untuk dibentangkan."
+
+#: fission180/sheetmetal_flat.py
+msgid "There is nothing to refold: Unfold first."
+msgstr "Tidak ada yang dapat dilipat kembali: jalankan Bentangkan dahulu."
+
+#: fission180/sheetmetal_flat.py
+msgid "This body is already unfolded: Refold it first."
+msgstr "Bodi ini sudah dibentangkan: jalankan Lipat Kembali dahulu."
+
+#: fission180/sheetmetal_flat.py
+msgid "This Refold has lost its Unfold."
+msgstr "Lipat Kembali ini kehilangan Bentangkan-nya."
+
+#: fission180/sheetmetal_flat.py
+msgid "Unfold needs a sheet metal body before it in the timeline."
+msgstr "Bentangkan memerlukan bodi pelat logam sebelumnya di linimasa."
+
+#: fission180/sheetmetal_flat.py
+msgid "{body} is not sheet metal: use Convert to Sheet Metal first (MODIFY menu)"
+msgstr "{body} bukan pelat logam: gunakan Konversi ke Pelat Logam dahulu (menu MODIFIKASI)"
+
+#: fission180/sheetmetal_flat.py
+msgid "{step} is formed by a die (curved in two directions): it cannot be laid flat. Use Brake Form for a lofted flange that unfolds"
+msgstr "{step} dibentuk dengan die (melengkung ke dua arah): tidak dapat dibentangkan. Gunakan Bentuk Press Brake untuk flensa loft yang dapat dibentangkan"
+
+#: fission180/sheetmetal_foldback.py
+msgid "bent up, {count} of its flange ends would run into another flange at a corner. Give the corner more room (a bigger miter gap or corner relief)"
+msgstr "setelah ditekuk, {count} ujung flensanya akan menabrak flensa lain di sudut. Beri sudut lebih banyak ruang (celah miter atau relief sudut yang lebih besar)"
+
+#: fission180/sheetmetal_foldback.py
+msgid "whether its flanges would run into each other when it is bent up could not be checked: {error}"
+msgstr "tidak dapat diperiksa apakah flensanya akan saling menabrak setelah ditekuk: {error}"
+
+#: fission180/sheetmetal_form.py
+msgid "a contour flange takes lines and arcs: a {curve} cannot be bent to the rule's radius"
+msgstr "flensa kontur menerima garis dan busur: {curve} tidak dapat ditekuk dengan jari-jari dari aturan"
+
+#: fission180/sheetmetal_form.py
+msgid "A corner next to an arc must be tangent: draw the arc tangent or use lines."
+msgstr "Sudut di samping busur harus bersinggungan: gambar busur yang bersinggungan atau gunakan garis."
+
+#: fission180/sheetmetal_form.py
+msgid "a curve of the profile has no length"
+msgstr "sebuah kurva profil tidak memiliki panjang"
+
+#: fission180/sheetmetal_form.py
+msgid "A line folds straight back on itself: use a Hem for a 180 degree fold."
+msgstr "Sebuah garis melipat lurus kembali ke dirinya sendiri: gunakan Lipatan Tepi untuk lipatan 180 derajat."
+
+#: fission180/sheetmetal_form.py
+msgid "A line of {length} mm is too short for its bends (they need {needed} mm): draw it longer or use a smaller bend radius."
+msgstr "Garis sepanjang {length} mm terlalu pendek untuk tekukannya (memerlukan {needed} mm): gambar lebih panjang atau gunakan jari-jari tekukan yang lebih kecil."
+
+#: fission180/sheetmetal_form.py
+msgid "a profile could not be thickened ({error})"
+msgstr "sebuah profil tidak dapat ditebalkan ({error})"
+
+#: fission180/sheetmetal_form.py
+msgid "a reference runs along the edge and never crosses it"
+msgstr "sebuah referensi membujur sepanjang tepi dan tidak pernah memotongnya"
+
+#: fission180/sheetmetal_form.py
+msgid "an arc of radius {radius} mm is tighter than the sheet: draw it larger"
+msgstr "busur berjari-jari {radius} mm terlalu rapat untuk lembaran: gambar lebih besar"
+
+#: fission180/sheetmetal_form.py
+msgid "an arc of the profile is not in the sketch's plane"
+msgstr "sebuah busur profil tidak berada pada bidang sketsa"
+
+#: fission180/sheetmetal_form.py
+msgid "Bend Position: {error}."
+msgstr "Posisi Tekukan: {error}."
+
+#: fission180/sheetmetal_form.py
+msgid "Height: {error}."
+msgstr "Tinggi: {error}."
+
+#: fission180/sheetmetal_form.py
+msgid "Pick a closed profile of a sketch for the plate."
+msgstr "Pilih profil tertutup dari sketsa untuk pelat."
+
+#: fission180/sheetmetal_form.py
+msgid "Pick an open sketch line (or a chain of lines and arcs)."
+msgstr "Pilih garis sketsa terbuka (atau rantai garis dan busur)."
+
+#: fission180/sheetmetal_form.py
+msgid "Pick one connected chain of lines and arcs (this one has a branch or gap)."
+msgstr "Pilih satu rantai garis dan busur yang tersambung (yang ini memiliki cabang atau celah)."
+
+#: fission180/sheetmetal_form.py
+msgid "Pick one connected chain of lines and arcs."
+msgstr "Pilih satu rantai garis dan busur yang tersambung."
+
+#: fission180/sheetmetal_form.py
+msgid "Pick one or more edges of a sheet metal body."
+msgstr "Pilih satu tepi atau lebih dari bodi pelat logam."
+
+#: fission180/sheetmetal_form.py
+msgid "That face is behind the bend: pick a face the flange runs towards."
+msgstr "Muka itu berada di belakang tekukan: pilih muka di arah yang dituju flensa."
+
+#: fission180/sheetmetal_form.py
+msgid "The angle must be more than 0 and at most 180 degrees."
+msgstr "Sudut harus lebih dari 0 dan paling besar 180 derajat."
+
+#: fission180/sheetmetal_form.py
+msgid "The contour flange does not join the sheet at its edge."
+msgstr "Flensa kontur tidak tersambung dengan lembaran di tepinya."
+
+#: fission180/sheetmetal_form.py
+msgid "The contour flange would run into the part: draw it away from the sheet, or flip the line's direction."
+msgstr "Flensa kontur akan menabrak part: gambar menjauhi lembaran, atau balik arah garisnya."
+
+#: fission180/sheetmetal_form.py
+msgid "The contour runs back along the sheet: draw it out from the edge."
+msgstr "Kontur berbalik sepanjang lembaran: gambar keluar dari tepi."
+
+#: fission180/sheetmetal_form.py
+msgid "The edges must be on a sheet metal body with a solid."
+msgstr "Tepi harus berada pada bodi pelat logam yang memiliki solid."
+
+#: fission180/sheetmetal_form.py
+msgid "The flange does not join the part (it would make a separate piece)."
+msgstr "Flensa tidak tersambung dengan part (akan menjadi bagian terpisah)."
+
+#: fission180/sheetmetal_form.py
+msgid "The flange on {edge} would run into the part: change the side (Flip), the height or the bend position."
+msgstr "Flensa pada {edge} akan menabrak part: ubah sisinya (Balik), tinggi, atau posisi tekukan."
+
+#: fission180/sheetmetal_form.py
+msgid "The flange runs parallel to that face and never reaches it."
+msgstr "Flensa sejajar dengan muka itu dan tidak pernah mencapainya."
+
+#: fission180/sheetmetal_form.py
+msgid "The flange width must be more than 0."
+msgstr "Lebar flensa harus lebih dari 0."
+
+#: fission180/sheetmetal_form.py
+msgid "The flange's wall must be longer than 0."
+msgstr "Dinding flensa harus lebih panjang dari 0."
+
+#: fission180/sheetmetal_form.py
+msgid "The flanges on {edge} and {other} overlap: pick edges that meet at a corner of the same face, or make them one at a time."
+msgstr "Flensa pada {edge} dan {other} tumpang tindih: pilih tepi yang bertemu di sudut pada muka yang sama, atau buat satu per satu."
+
+#: fission180/sheetmetal_form.py
+msgid "The profile is closed: a closed profile makes a base flange (a plate)."
+msgstr "Profilnya tertutup: profil tertutup membuat flensa dasar (pelat)."
+
+#: fission180/sheetmetal_form.py
+msgid "The rule's thickness must be more than 0."
+msgstr "Ketebalan pada aturan harus lebih dari 0."
+
+#: fission180/sheetmetal_form.py
+msgid "The sheet would run into itself: draw a profile that does not cross itself, with room for the sheet's thickness between its walls."
+msgstr "Lembaran akan menabrak dirinya sendiri: gambar profil yang tidak memotong diri sendiri, dengan ruang untuk ketebalan lembaran di antara dindingnya."
+
+#: fission180/sheetmetal_form.py
+msgid "the sheet's cross-section could not be made ({error})"
+msgstr "penampang lembaran tidak dapat dibuat ({error})"
+
+#: fission180/sheetmetal_form.py
+msgid "the sheet's cross-section does not close"
+msgstr "penampang lembaran tidak tertutup"
+
+#: fission180/sheetmetal_form.py
+msgid "To Object works with one edge: pick a single edge."
+msgstr "Ke Objek bekerja dengan satu tepi: pilih satu tepi saja."
+
+#: fission180/sheetmetal_form.py
+msgid "To Object: pick the face or plane the flange runs to."
+msgstr "Ke Objek: pilih muka atau bidang yang dituju flensa."
+
+#: fission180/sheetmetal_form.py
+msgid "Width: the flange runs past the ends of the edge; make it narrower."
+msgstr "Lebar: flensa melewati ujung tepi; persempit."
+
+#: fission180/sheetmetal_form.py
+msgid "Width: {error}."
+msgstr "Lebar: {error}."
+
+#: fission180/sheetmetal_form.py
+msgid "{edge} is curved: a flange is bent along a straight edge (use a contour flange with arcs for a rounded shape)."
+msgstr "{edge} lengkung: flensa ditekuk sepanjang tepi lurus (gunakan flensa kontur dengan busur untuk bentuk membulat)."
+
+#: fission180/sheetmetal_form.py
+msgid "{edge} is gone: pick the edge again."
+msgstr "{edge} sudah tidak ada: pilih lagi tepinya."
+
+#: fission180/sheetmetal_form.py
+msgid "{edge} is not a sheet edge: pick an edge where the flat top or bottom face meets a side face."
+msgstr "{edge} bukan tepi lembaran: pilih tepi tempat muka atas atau bawah yang datar bertemu muka samping."
+
+#: fission180/sheetmetal_form.py
+msgid "{edge} is not on the sheet's {thickness} mm thickness: pick a long edge of the top or bottom face, not an edge across the thickness."
+msgstr "{edge} tidak berada pada ketebalan lembaran {thickness} mm: pilih tepi panjang pada muka atas atau bawah, bukan tepi yang melintasi ketebalan."
+
+#: fission180/sheetmetal_form.py
+msgid "{edge}: the side face must be square to the sheet."
+msgstr "{edge}: muka samping harus tegak lurus terhadap lembaran."
+
+#: fission180/sheetmetal_formulas.py
+msgid "'{formula}' has both Thickness and a parameter: use one of them in a formula (a parameter for the thickness works in both)"
+msgstr "\"{formula}\" memuat Thickness sekaligus sebuah parameter: gunakan salah satunya dalam rumus (parameter untuk ketebalan berlaku pada keduanya)"
+
+#: fission180/sheetmetal_hem.py
+msgid "Pick one or more edges of the sheet to hem."
+msgstr "Pilih satu tepi lembaran atau lebih untuk dilipat."
+
+#: fission180/sheetmetal_hem.py
+msgid "There is no sheet to hem before this step."
+msgstr "Tidak ada lembaran untuk dilipat tepinya sebelum langkah ini."
+
+#: fission180/sheetmetal_hem.py
+msgid "This hem"
+msgstr "Lipatan tepi ini"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Bend radius instead of the rule's"
+msgstr "Jari-jari tekukan pengganti nilai dari aturan"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Click more edges, or a picked one to drop it. Drag the arrow for the Length."
+msgstr "Klik tepi lain, atau klik yang sudah dipilih untuk melepasnya. Seret panah untuk Panjang."
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Click the edges to hem (where the sheet's face meets its side)."
+msgstr "Klik tepi yang akan dilipat (tempat muka lembaran bertemu sisinya)."
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Double: how far the second run stops short"
+msgstr "Ganda: seberapa jauh lapisan kedua berhenti sebelum ujung"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Edit Hem"
+msgstr "Edit Lipatan Tepi"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Fold sheet metal edges back on themselves: Flat, Open, Rolled, Teardrop, Rope or Double"
+msgstr "Lipat tepi pelat logam ke dirinya sendiri: Datar, Terbuka, Gulung, Tetes Air, Tali, atau Ganda"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "From the hem's outside back over the sheet"
+msgstr "Dari sisi luar lipatan tepi kembali ke atas lembaran"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Hem to the other side of the sheet"
+msgstr "Lipat tepi ke sisi lain lembaran"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "How far a Rolled hem rolls"
+msgstr "Seberapa jauh lipatan tepi Gulung menggulung"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Inner radius of the roll"
+msgstr "Jari-jari dalam gulungan"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Miter Corners"
+msgstr "Sudut Miter"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Miter where two hemmed edges meet"
+msgstr "Potong miter di tempat dua tepi yang dilipat bertemu"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Override Rules"
+msgstr "Timpa Aturan"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Space between the sheet and the hem"
+msgstr "Jarak antara lembaran dan lipatan tepi"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "The fold is tangent to the edge's side face"
+msgstr "Lipatan bersinggungan dengan muka samping tepi"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "The fold starts at the edge"
+msgstr "Lipatan dimulai di tepi"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "The fold's inside is at the edge"
+msgstr "Sisi dalam lipatan berada di tepi"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "The hem's outside stays at the edge (the part keeps its size)"
+msgstr "Sisi luar lipatan tetap di tepi (part mempertahankan ukurannya)"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "The hem's shape"
+msgstr "Bentuk lipatan tepi"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Use your own bend radius (Rope)"
+msgstr "Gunakan jari-jari tekukan Anda sendiri (Tali)"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Where the fold sits"
+msgstr "Letak lipatannya"
+
+#: fission180/sheetmetal_lofted.py
+msgid "A profile edge is gone; pick the profile again."
+msgstr "Satu tepi profil sudah tidak ada; pilih profilnya lagi."
+
+#: fission180/sheetmetal_lofted.py
+msgid "A profile is empty."
+msgstr "Ada profil yang kosong."
+
+#: fission180/sheetmetal_lofted.py
+msgid "A profile must be one connected chain of lines and arcs."
+msgstr "Profil harus berupa satu rantai garis dan busur yang tersambung."
+
+#: fission180/sheetmetal_lofted.py
+msgid "Both profiles must be open, or both closed."
+msgstr "Kedua profil harus sama-sama terbuka atau sama-sama tertutup."
+
+#: fission180/sheetmetal_lofted.py
+msgid "Lofted flange profiles may hold only lines and arcs."
+msgstr "Profil flensa loft hanya boleh berisi garis dan busur."
+
+#: fission180/sheetmetal_lofted.py
+msgid "The die-formed flange could not be made here ({error})."
+msgstr "Flensa bentuk die tidak dapat dibuat di sini ({error})."
+
+#: fission180/sheetmetal_lofted.py
+msgid "The facets could not be closed into a sheet."
+msgstr "Faset tidak dapat ditutup menjadi lembaran."
+
+#: fission180/sheetmetal_lofted.py
+msgid "The flange could not be made this thick here."
+msgstr "Flensa tidak dapat dibuat setebal ini di sini."
+
+#: fission180/sheetmetal_lofted.py
+msgid "The profiles give no facets."
+msgstr "Profil tidak menghasilkan faset."
+
+#: fission180/sheetmetal_lofted.py
+msgid "The two profiles lie in one plane; put them on separate planes."
+msgstr "Kedua profil terletak pada satu bidang; tempatkan pada bidang yang terpisah."
+
+#: fission180/sheetmetal_lofted.py
+msgid "The two profiles touch; they must be on separate planes."
+msgstr "Kedua profil bersentuhan; keduanya harus berada pada bidang yang terpisah."
+
+#: fission180/sheetmetal_lofted.py
+msgid "This lofted flange"
+msgstr "Flensa loft ini"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "A new sheet metal body with the active rule"
+msgstr "Bodi pelat logam baru dengan aturan aktif"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "A sheet metal flange lofted between two profiles on separate planes: Brake Form (flat facets) or Die Form (smooth)"
+msgstr "Flensa pelat logam loft di antara dua profil pada bidang terpisah: Bentuk Press Brake (faset datar) atau Bentuk Die (halus)"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Choose Brake Form or Die Form, then OK."
+msgstr "Pilih Bentuk Press Brake atau Bentuk Die, lalu OK."
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Click a curve of the first profile (its whole chain of lines and arcs)."
+msgstr "Klik kurva profil pertama (seluruh rantai garis dan busurnya)."
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Click a curve of the second profile, on another plane."
+msgstr "Klik kurva profil kedua, pada bidang lain."
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Edit Lofted Flange"
+msgstr "Edit Flensa Loft"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Facet Control"
+msgstr "Kontrol Faset"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Facet Value"
+msgstr "Nilai Faset"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Facets per arc"
+msgstr "Faset per busur"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Flat facets joined by folds: a press-brake part"
+msgstr "Faset datar yang disambung lipatan: part press brake"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Forming Type"
+msgstr "Jenis Pembentukan"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Into the active sheet metal body"
+msgstr "Ke dalam bodi pelat logam yang aktif"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Largest angle (°) between a facet and the arc"
+msgstr "Sudut terbesar (°) antara faset dan busur"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Largest gap between a facet and the arc"
+msgstr "Celah terbesar antara faset dan busur"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "No sheet metal body to join"
+msgstr "Tidak ada bodi pelat logam untuk digabungkan"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "One smooth surface: a stamped part (cannot be laid flat exactly)"
+msgstr "Satu permukaan halus: part hasil stamping (tidak dapat dibentangkan dengan tepat)"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Profile 1"
+msgstr "Profil 1"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Profile 2"
+msgstr "Profil 2"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Select a profile"
+msgstr "Pilih profil"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "The Operation cannot be changed in an edit: delete the Lofted Flange and make it again with the other Operation."
+msgstr "Operasi tidak dapat diubah saat mengedit: hapus Flensa Loft dan buat lagi dengan Operasi yang lain."
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "The sheet metal rule of the new body (thickness, bend radius)"
+msgstr "Aturan pelat logam untuk bodi baru (ketebalan, jari-jari tekukan)"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "What the Facet Control asks for: a length, an angle (°) or a count"
+msgstr "Yang diminta Kontrol Faset: panjang, sudut (°), atau jumlah"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Which side of the profiles the thickness goes"
+msgstr "Ke sisi profil mana ketebalan ditambahkan"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Widest facet"
+msgstr "Faset terlebar"
+
+#: fission180/sheetmetal_pockets.py
+msgid "a pocket in it cannot be cut"
+msgstr "kantong di dalamnya tidak dapat dipotong"
+
+#: fission180/sheetmetal_relief.py
+msgid "the corner relief could not be cut ({error})"
+msgstr "relief sudut tidak dapat dipotong ({error})"
+
+#: fission180/sheetmetal_relief.py
+msgid "the corner relief would split the part into {count} pieces"
+msgstr "relief sudut akan membelah part menjadi {count} bagian"
+
+#: fission180/sheetmetal_relief.py
+msgid "the two bends do not cross on the flat"
+msgstr "kedua tekukan tidak berpotongan pada bentangan"
+
+#: fission180/sheetmetal_relief.py
+#: fission180/sheetmetal_weld.py
+msgid "the two bends nearest the corner are parallel"
+msgstr "kedua tekukan yang terdekat dengan sudut itu sejajar"
+
+#: fission180/sheetmetal_relief.py
+#: fission180/sheetmetal_weld.py
+msgid "the two bends of the corner were not found"
+msgstr "kedua tekukan pada sudut itu tidak ditemukan"
+
+#: fission180/sheetmetal_rules.py
+msgid "'{name}' is one of Fission 180's built-in rules and cannot be deleted"
+msgstr "\"{name}\" adalah salah satu aturan bawaan Fission 180 dan tidak dapat dihapus"
+
+#: fission180/sheetmetal_rules.py
+msgid "'{name}' is one of Fission 180's built-in rules: copy it (New) to make your own"
+msgstr "\"{name}\" adalah salah satu aturan bawaan Fission 180: salin (Baru) untuk membuat aturan Anda sendiri"
+
+#: fission180/sheetmetal_rules.py
+msgid "'{name}' is the active rule of {components}: make another rule active there first."
+msgstr "\"{name}\" adalah aturan aktif untuk {components}: aktifkan aturan lain di sana dahulu."
+
+#: fission180/sheetmetal_rules.py
+msgid "'{name}' is the active rule: make another rule active first."
+msgstr "\"{name}\" adalah aturan aktif: aktifkan aturan lain dahulu."
+
+#: fission180/sheetmetal_rules.py
+msgid "'{name}' is used by {bodies}: give those bodies another rule first"
+msgstr "\"{name}\" dipakai oleh {bodies}: beri bodi tersebut aturan lain dahulu"
+
+#: fission180/sheetmetal_rules.py
+msgid "A design keeps at least one rule."
+msgstr "Desain harus memiliki setidaknya satu aturan."
+
+#: fission180/sheetmetal_rules.py
+msgid "No library rule named '{name}'."
+msgstr "Tidak ada aturan pustaka bernama \"{name}\"."
+
+#: fission180/sheetmetal_rules.py
+msgid "No rule named '{name}' in this design."
+msgstr "Tidak ada aturan bernama \"{name}\" dalam desain ini."
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "'{name}' copied into this design as '{new_name}'."
+msgstr "\"{name}\" disalin ke desain ini sebagai \"{new_name}\"."
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "'{name}' copied to the library as '{new_name}'."
+msgstr "\"{name}\" disalin ke pustaka sebagai \"{new_name}\"."
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "'{name}' is one of Fission 180's built-in rules: use New to make your own copy."
+msgstr "\"{name}\" adalah salah satu aturan bawaan Fission 180: gunakan Baru untuk membuat salinan Anda sendiri."
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "A number in the rule's units, a formula in Thickness (Thickness * 2), or a parameter of the design"
+msgstr "Angka dalam satuan aturan, rumus dengan Thickness (Thickness * 2), atau parameter desain"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "A rule's units are fixed when it is made"
+msgstr "Satuan aturan ditetapkan saat aturan dibuat"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "Click a rule in the list first."
+msgstr "Klik aturan dalam daftar dahulu."
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "K = where the neutral layer lies: its offset ÷ thickness"
+msgstr "K = letak lapisan netral: offset-nya ÷ ketebalan"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "K Factor"
+msgstr "Faktor K"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "Miter/Rip/Seam Gap"
+msgstr "Celah Miter/Robekan/Kampuh"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "Set Active"
+msgstr "Jadikan Aktif"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "Sheet Metal Rules - New Rule"
+msgstr "Aturan Pelat Logam - Aturan Baru"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "Sheet Metal Rules - {name}"
+msgstr "Aturan Pelat Logam - {name}"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "The sheet metal rules of this design and of your library: thickness, bend radius, K factor, reliefs"
+msgstr "Aturan pelat logam dari desain ini dan pustaka Anda: ketebalan, jari-jari tekukan, faktor K, relief"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "Thickness {thickness}, bend radius {radius}, K {factor}"
+msgstr "Ketebalan {thickness}, jari-jari tekukan {radius}, K {factor}"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "{name} (active)"
+msgstr "{name} (aktif)"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "{name} (Default)"
+msgstr "{name} (Bawaan)"
+
+#: fission180/sheetmetal_since.py
+msgid "{names}: made by an earlier version, it stays as it was. The reliefs are a little better now (free of the sheet beside a bend, no small teeth in a corner). To get them, edit it and press OK."
+msgid_plural "{names}: made by an earlier version, they stay as they were. The reliefs are a little better now (free of the sheet beside a bend, no small teeth in a corner). To get them, edit each and press OK."
+msgstr[0] "{names}: dibuat oleh versi sebelumnya dan tetap seperti semula. Reliefnya kini sedikit lebih baik (bebas dari lembaran di samping tekukan, tanpa gerigi kecil di sudut). Untuk mendapatkannya, edit langkahnya dan tekan OK."
+
+#: fission180/sheetmetal_unfold.py
+msgid "edge {edge} is a sharp corner between two walls, not a bend: fillet it (inside with the bend radius, outside with radius + thickness) or Rip it"
+msgstr "tepi {edge} adalah sudut tajam di antara dua dinding, bukan tekukan: beri fillet (di dalam dengan jari-jari tekukan, di luar dengan jari-jari + ketebalan) atau gunakan Robek"
+
+#: fission180/sheetmetal_unfold.py
+msgid "face {number} is curved in two directions (not a bend): sheet metal is made of flat walls and round bends only"
+msgstr "muka {number} melengkung ke dua arah (bukan tekukan): pelat logam hanya terdiri dari dinding datar dan tekukan bundar"
+
+#: fission180/sheetmetal_unfold.py
+msgid "Face{number} could not be laid flat ({error}): the faces next to it may be cut in a way the unfolder cannot follow"
+msgstr "Face{number} tidak dapat dibentangkan ({error}): muka di sebelahnya mungkin terpotong dengan cara yang tidak dapat diikuti pembentang"
+
+#: fission180/sheetmetal_unfold.py
+msgid "Face{number} is a round of radius {radius} mm on a sheet {thickness} mm thick: a rounded edge of the sheet, or a bend too tight for it. Take the rounding off, or give the outside of the bend its inside radius + the thickness"
+msgstr "Face{number} adalah pembulatan berjari-jari {radius} mm pada lembaran setebal {thickness} mm: tepi lembaran yang dibulatkan, atau tekukan yang terlalu tajam untuknya. Hilangkan pembulatannya, atau beri sisi luar tekukan jari-jari dalamnya + ketebalan"
+
+#: fission180/sheetmetal_unfold.py
+msgid "material added across the bend at Face{number} in the unfolded state cannot be folded back: add it after the Refold"
+msgstr "material yang ditambahkan melintasi tekukan di Face{number} dalam keadaan terbentang tidak dapat dilipat kembali: tambahkan setelah Lipat Kembali"
+
+#: fission180/sheetmetal_unfold.py
+msgid "no bends"
+msgstr "tidak ada tekukan"
+
+#: fission180/sheetmetal_unfold.py
+msgid "something stands on the sheet at Face{number} (a boss, a rib): a sheet has the same thickness everywhere. Suppress that step, or make it a body of its own"
+msgstr "ada sesuatu yang berdiri pada lembaran di Face{number} (boss, rusuk): lembaran harus sama tebal di mana-mana. Nonaktifkan langkah itu, atau jadikan bodi tersendiri"
+
+#: fission180/sheetmetal_unfold.py
+msgid "that is an edge face of the sheet: pick a wide top or bottom face of a wall"
+msgstr "itu muka tepi lembaran: pilih muka atas atau bawah yang lebar pada sebuah dinding"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the bend at Face{number} could not be developed"
+msgstr "tekukan di Face{number} tidak dapat dibentangkan"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the bend at Face{number} could not be kept folded"
+msgstr "tekukan di Face{number} tidak dapat dibiarkan terlipat"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the bend at Face{number} has no length laid flat, because its bend radius and the K factor are both 0: give the sheet metal rule a K factor above 0 (0.44 is usual)"
+msgstr "tekukan di Face{number} tidak memiliki panjang saat dibentangkan, karena jari-jari tekukannya dan faktor K sama-sama 0: beri aturan pelat logam faktor K di atas 0 (umumnya 0,44)"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the bend at Face{number} has no radius"
+msgstr "tekukan di Face{number} tidak memiliki jari-jari"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the body is in {n} separate piece (a cut left loose ones, like the middle of a letter O): join them or remove the loose ones first"
+msgid_plural "the body is in {n} separate pieces (a cut left loose ones, like the middle of a letter O): join them or remove the loose ones first"
+msgstr[0] "bodi terdiri dari {n} bagian terpisah (sebuah potongan menyisakan bagian lepas, seperti bagian tengah huruf O): gabungkan atau buang bagian yang lepas dahulu"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the body is not one sheet of even thickness {thickness} mm (the walls and bends found from that face hold {found} of its {volume} mm3)"
+msgstr "bodi bukan satu lembaran dengan ketebalan merata {thickness} mm (dinding dan tekukan yang ditemukan dari muka itu memuat {found} dari {volume} mm3 volumenya)"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the body is not one sheet of even thickness {thickness} mm (the walls found from that face hold {found} of its {volume} mm3)"
+msgstr "bodi bukan satu lembaran dengan ketebalan merata {thickness} mm (dinding yang ditemukan dari muka itu memuat {found} dari {volume} mm3 volumenya)"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the body is not one sheet of even thickness: the wall at {face} is {thickness} mm thick, the picked one {picked} mm"
+msgstr "bodi bukan satu lembaran dengan ketebalan merata: dinding di {face} setebal {thickness} mm, yang dipilih {picked} mm"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the body must be one solid (it has none)"
+msgstr "bodi harus berupa satu solid (bodi ini tidak memilikinya)"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the cut across the bend at Face{number} could not be folded into a clean solid"
+msgstr "potongan yang melintasi tekukan di Face{number} tidak dapat dilipat menjadi solid yang bersih"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the cut across the bend at Face{number} could not be folded: {error}"
+msgstr "potongan yang melintasi tekukan di Face{number} tidak dapat dilipat: {error}"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the cut could not be folded back onto the part (the boolean failed)"
+msgstr "potongan tidak dapat dilipat kembali ke part (operasi boolean gagal)"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the cut's outline is too small"
+msgstr "garis luar potongan terlalu kecil"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the flat shape overlaps itself ({volume} mm3 counted twice): add a Rip or change the stationary face"
+msgstr "bentangannya tumpang tindih dengan dirinya sendiri ({volume} mm3 terhitung dua kali): tambahkan Robek atau ganti muka diam"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the laid-flat pieces could not be joined ({error})"
+msgstr "bagian-bagian yang dibentangkan tidak dapat digabungkan ({error})"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the pockets in Face{number} could not be read ({error})"
+msgstr "kantong di Face{number} tidak dapat dibaca ({error})"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the sheet closes on itself (a closed loop, like a tube or a box): add a Rip to open it, then unfold"
+msgstr "lembaran menutup pada dirinya sendiri (loop tertutup, seperti tabung atau kotak): tambahkan Robek untuk membukanya, lalu bentangkan"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the sheet has no thickness at that face"
+msgstr "lembaran tidak memiliki ketebalan di muka itu"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the stationary face must be a flat face of a wall (a top or bottom face)"
+msgstr "muka diam harus berupa muka datar sebuah dinding (muka atas atau bawah)"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the thickness could not be measured at that face"
+msgstr "ketebalan tidak dapat diukur di muka itu"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the thickness could not be measured: {error}"
+msgstr "ketebalan tidak dapat diukur: {error}"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the unfolded shape falls apart into {count} pieces"
+msgstr "hasil bentangan terpecah menjadi {count} bagian"
+
+#: fission180/sheetmetal_unfold.py
+msgid "there is no solid to unfold"
+msgstr "tidak ada solid untuk dibentangkan"
+
+#: fission180/sheetmetal_unfold.py
+msgid "{face} does not exist any more"
+msgstr "{face} sudah tidak ada"
+
+#: fission180/sheetmetal_unfold.py
+msgid "{name} is not a face"
+msgstr "{name} bukan muka"
+
+#: fission180/sheetmetal_unfold.py
+msgid "{n} bend"
+msgid_plural "{n} bends"
+msgstr[0] "{n} tekukan"
+
+#: fission180/sheetmetal_weld.py
+msgid "the bend at the corner does not start from the sheet"
+msgstr "tekukan di sudut itu tidak berawal dari lembaran"
+
+#: fission180/sheetmetal_weld.py
+msgid "the bend at the corner has no angle"
+msgstr "tekukan di sudut itu tidak memiliki sudut tekuk"
+
+#: fission180/sheetmetal_weld.py
+msgid "the bend's end at the corner was not found"
+msgstr "ujung tekukan di sudut itu tidak ditemukan"
+
+#: fission180/sheetmetal_weld.py
+msgid "the bend's end runs along the bend"
+msgstr "ujung tekukan berjalan sepanjang tekukan"
+
+#: fission180/sheetmetal_weld.py
+msgid "the seam could not be cut (nothing was taken)"
+msgstr "kampuh tidak dapat dipotong (tidak ada yang terbuang)"
+
+#: fission180/sheetmetal_weld.py
+msgid "the seam could not be cut ({error})"
+msgstr "kampuh tidak dapat dipotong ({error})"
+
+#: fission180/sheetmetal_weld.py
+msgid "the seam lies beyond the middle of the gap"
+msgstr "kampuh terletak melewati tengah celah"
+
+#: fission180/sheetmetal_weld.py
+msgid "the seam would split the part into {count} pieces"
+msgstr "kampuh akan membelah part menjadi {count} bagian"
+
+#: fission180/unfold_panel.py
+msgid "Click to clear"
+msgstr "Klik untuk mengosongkan"
+
+#: fission180/unfold_panel.py
+msgid "{count} selected  ✕"
+msgstr "{count} dipilih  ✕"
+
+#: fission180/unfold_panel.py
+msgid "⚠ There is no sheet metal body: use Convert to Sheet Metal (MODIFY) first."
+msgstr "⚠ Tidak ada bodi pelat logam: gunakan Konversi ke Pelat Logam (MODIFIKASI) dahulu."
+
+#: fission180/unfold_ui.py
+msgid "Bends"
+msgstr "Tekukan"
+
+#: fission180/unfold_ui.py
+msgid "Convert to Sheet Metal is one way (as in Fusion): change the rule in Sheet Metal Rules, or delete the step."
+msgstr "Konversi ke Pelat Logam hanya satu arah (seperti di Fusion): ubah aturannya di Aturan Pelat Logam, atau hapus langkahnya."
+
+#: fission180/unfold_ui.py
+msgid "Edit Refold"
+msgstr "Edit Lipat Kembali"
+
+#: fission180/unfold_ui.py
+msgid "Edit Unfold"
+msgstr "Edit Bentangkan"
+
+#: fission180/unfold_ui.py
+msgid "Fold the bends of the open Unfold back, with the cuts made meanwhile"
+msgstr "Lipat kembali tekukan dari Bentangkan yang masih terbuka, beserta potongan yang dibuat selama itu"
+
+#: fission180/unfold_ui.py
+msgid "Folds the bends of {step} back ({bends}); cuts made while they were flat follow them."
+msgstr "Melipat kembali tekukan {step} ({bends}); potongan yang dibuat saat tekukan terbentang ikut terlipat."
+
+#: fission180/unfold_ui.py
+msgid "Lay some or all bends of a sheet metal body flat, to cut across them"
+msgstr "Bentangkan sebagian atau semua tekukan bodi pelat logam, untuk memotong melintasinya"
+
+#: fission180/unfold_ui.py
+msgid "no bends laid flat."
+msgstr "tidak ada tekukan yang dibentangkan."
+
+#: fission180/unfold_ui.py
+msgid "Pick a flat face that stays put, then the bends to lay flat."
+msgstr "Pilih muka datar yang tetap di tempat, lalu tekukan yang akan dibentangkan."
+
+#: fission180/unfold_ui.py
+msgid "Pick the Stationary Entity: a flat top or bottom face of a wall."
+msgstr "Pilih Entitas Diam: muka datar atas atau bawah pada sebuah dinding."
+
+#: fission180/unfold_ui.py
+msgid "Pick the stationary face and the bends (or Unfold All Bends) first."
+msgstr "Pilih muka diam dan tekukannya (atau Bentangkan Semua Tekukan) dahulu."
+
+#: fission180/unfold_ui.py
+msgid "Stationary Entity"
+msgstr "Entitas Diam"
+
+#: fission180/unfold_ui.py
+msgid "There is no bend to unfold: the body is flat already."
+msgstr "Tidak ada tekukan untuk dibentangkan: bodi sudah datar."
+
+#: fission180/unfold_ui.py
+msgid "There is nothing to refold: Unfold some bends first."
+msgstr "Tidak ada yang perlu dilipat kembali: bentangkan beberapa tekukan dahulu."
+
+#: fission180/unfold_ui.py
+msgid "Unfold All Bends"
+msgstr "Bentangkan Semua Tekukan"
+
+#: fission180/unfold_ui.py
+msgid "Unfold works on sheet metal: make a Flange or use Convert to Sheet Metal first."
+msgstr "Bentangkan bekerja pada pelat logam: buat Flensa atau gunakan Konversi ke Pelat Logam dahulu."
+
+#: fission180/unfold_ui.py
+msgid "{body} is already unfolded: Refold it first."
+msgstr "{body} sudah dibentangkan: jalankan Lipat Kembali dahulu."
+
+#: fission180/unfold_ui.py
+msgid "{n} bend laid flat."
+msgid_plural "{n} bends laid flat."
+msgstr[0] "{n} tekukan dibentangkan."
+
+#: fission180/unfold_ui.py
+msgid "⚠ There is nothing to refold."
+msgstr "⚠ Tidak ada yang perlu dilipat kembali."

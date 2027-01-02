@@ -19,25 +19,31 @@ with many ways out:
 """
 
 from . import log, warn
+from .i18n import known_text, tr
 
 
 def plain(text):
     """A dialog message without its warning sign."""
     text = (text or "").strip()
-    return text[1:].strip() if text.startswith("⚠") else text
+    return text.replace("⚠", "", 1).strip() if text.startswith("⚠") else text
 
 
 def not_finished(title, reason):
     """What is said next to the mouse when OK is refused."""
     reason = plain(reason)
-    return "%s is not finished: %s" % (title, reason) if reason else "%s is not finished." % title
+    return tr("{title} is not finished: {reason}", title=title, reason=reason) if reason else tr("{title} is not finished.", title=title)
 
 
 def dropped(title, reason, editing=False):
     """What is said when another command ended the dialog and its work could not be kept."""
     reason = plain(reason)
-    what = "The change to %s was not kept" % title if editing else "%s was not made" % title
-    return "%s: %s" % (what, reason) if reason else what + "."
+    if editing and reason:
+        return tr("The change to {title} was not kept: {reason}", title=title, reason=reason)
+    if editing:
+        return tr("The change to {title} was not kept.", title=title)
+    if reason:
+        return tr("{title} was not made: {reason}", title=title, reason=reason)
+    return tr("{title} was not made.", title=title)
 
 
 def activate_result(body, operation):
@@ -146,8 +152,8 @@ class SaysWhy:
             self._say(dropped(self._what(), reason, bool(getattr(self, "editing", False))))
 
     def _what(self):
-        title = getattr(self, "title", "") or "The command"
-        return title[5:] if title.startswith("Edit ") else title
+        title = getattr(self, "title", "") or tr("The command")
+        return known_text(title[5:]) if title.startswith("Edit ") else title  # stays-english
 
     def _say(self, text):
         if getattr(self, "_ending_for_another", False):

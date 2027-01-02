@@ -21,10 +21,11 @@ rest_in_turns.py). OK pressed before that is there: PreviewInTurns._built_at_ok.
 import time
 
 from . import change_log, extrude_bodies, in_pieces, in_pieces_ui, piecewise, preview, rest_in_turns, taskui, turns, warn
+from .i18n import tr
 
 AT_ONCE = 0.05  # seconds: once the questions of a turn took so long, the rest waits for the next one
 NO_MORE = iter(())  # the pieces of a preview, all of them done
-STOPPED = "Stopped. The steps after this one still have their old shape: OK builds them, Cancel takes the change back."
+STOPPED = tr("Stopped. The steps after this one still have their old shape: OK builds them, Cancel takes the change back.")
 
 
 class TestSolid:

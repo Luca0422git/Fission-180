@@ -17,6 +17,7 @@ view. A text's size is millimetres of paper in both, and texts always read from 
 import math
 
 from . import drawing_annot_core as ac
+from .i18n import tr
 
 LINE = 0.35  # mm: as wide as a part's visible edges
 MIN_SIZE = 0.01  # mm: anything smaller was a click twice on one place
@@ -33,7 +34,7 @@ def _numbers(value, count, what):
     except (TypeError, ValueError):
         out = []
     if len(out) != count or not all(math.isfinite(v) for v in out):
-        raise SketchError("%s takes %d numbers." % (what, count))
+        raise SketchError("%s takes %d numbers." % (what, count))  # no-tr
     return out
 
 
@@ -41,26 +42,26 @@ def shape(given):
     """A complete, checked shape (SketchError says what is wrong with it)."""
     kinds = [k for k in KINDS if k in (given or {})]
     if len(kinds) != 1:
-        raise SketchError("Each shape is a line, a rect, a circle or a text.")
+        raise SketchError("Each shape is a line, a rect, a circle or a text.")  # no-tr
     kind = kinds[0]
     if kind == "text":
         text = str(given["text"]).strip("\n")
         if not text.strip():
-            raise SketchError("Type the text first.")
+            raise SketchError(tr("Type the text first."))
         size = float(given.get("size") or ac.TEXT)
         if not 0.5 <= size <= 100.0:
-            raise SketchError("The text height is between 0.5 and 100 mm.")
+            raise SketchError(tr("The text height is between 0.5 and 100 mm."))
         return {"text": text, "at": _numbers(given.get("at") or [], 2, "at"), "size": size}
     if kind == "circle":
-        x, y, r = _numbers(given["circle"], 3, "circle [x, y, radius]")
+        x, y, r = _numbers(given["circle"], 3, "circle [x, y, radius]")  # no-tr
         if r < MIN_SIZE:
-            raise SketchError("The circle's radius must be more than 0.")
+            raise SketchError(tr("The circle's radius must be more than 0."))
         return {"circle": [x, y, r]}
     x1, y1, x2, y2 = _numbers(given[kind], 4, "%s [x1, y1, x2, y2]" % kind)
     if kind == "line" and math.hypot(x2 - x1, y2 - y1) < MIN_SIZE:
-        raise SketchError("The line's two ends are the same point.")
+        raise SketchError(tr("The line's two ends are the same point."))
     if kind == "rect" and min(abs(x2 - x1), abs(y2 - y1)) < MIN_SIZE:
-        raise SketchError("Click the opposite corner a little further away.")
+        raise SketchError(tr("Click the opposite corner a little further away."))
     return {kind: [x1, y1, x2, y2]}
 
 

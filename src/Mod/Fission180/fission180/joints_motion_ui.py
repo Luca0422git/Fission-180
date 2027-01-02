@@ -22,12 +22,13 @@ import FreeCAD as App
 
 from . import design_units, doc_epoch
 from . import commands, contact, contact_ahead, contact_progress, hole_common, joints, joints_drag, joints_ui, log, motion_core
-from . import focus_chain, preview, ui_icon_path, warn
+from . import focus_chain, mirror, preview, ui_icon_path, warn
 from .bodies_panel import edit as _edit, start as _start
 from .compat import QtCore, QtWidgets
 from .joints_ui import NeedsPick, _JointsPanel, attach_views
 from .taskui import DistanceField
 from .number_box import NumberBox, WholeBox
+from .i18n import tjoin, tr, trn
 
 STANDS_S = 0.5  # a step that takes longer (contact in a big design, once) holds the playing up
 PLAY_MS = 40
@@ -49,7 +50,7 @@ def _joint_from(root, sub, point, doc):
     for j in joints.joints(doc):
         if part in (joints.part1(j), joints.part2(j)) and joints.fusion_type(j) != "rigid":
             return j, ""
-    return None, "%s has no joint with a motion." % part.Label
+    return None, tr("{part} has no joint with a motion.", part=part.Label)
 
 
 def _unit(motion):
@@ -57,7 +58,7 @@ def _unit(motion):
 
 
 def _motion_label(motion):
-    return "Angle" if motion == "angle" else "Distance"
+    return tr("Angle") if motion == "angle" else tr("Distance")
 
 
 def _swap_box(layout, old, new):
@@ -93,12 +94,13 @@ class StudyGraph(QtWidgets.QWidget):
 
     def __init__(self, on_click, on_move=None, on_delete=None):
         super().__init__()
+        mirror.keep(self)  # (numbers run from left to right in every language)
         self.setObjectName("Fission180Study_graph")
         self.setMinimumHeight(120)
         self.setToolTip(
-            "Click a joint's line at a step, type its value there and press Enter (a key "
+            tr("Click a joint's line at a step, type its value there and press Enter (a key "
             "point); the line shows the joint's value over the steps. Drag a point to move it, "
-            "right-click it to delete it"
+            "right-click it to delete it")
         )
         self.on_click = on_click
         self.on_move = on_move
@@ -199,7 +201,7 @@ class StudyGraph(QtWidgets.QWidget):
             if point is None or self.on_delete is None:
                 return
             menu = QtWidgets.QMenu(self)
-            action = menu.addAction("Delete Point")
+            action = menu.addAction(tr("Delete Point"))
             action.triggered.connect(lambda *_: self.on_delete(*point))
             menu.popup(event.globalPos())
         except Exception as exc:
@@ -286,7 +288,7 @@ class _EnterSetsPoint(QtCore.QObject):
 class MotionLinkPanel(_JointsPanel):
     """Fusion's Motion Link dialog."""
 
-    title = "Motion Link"
+    title = tr("Motion Link")
     icon = "motion_link"
     needs_pick = (NeedsPick,)
     hover_boxes = ()
@@ -297,7 +299,7 @@ class MotionLinkPanel(_JointsPanel):
         self.picked = []  # the joints, in order
         self.motions = ["", ""]
         super().__init__(
-            doc, "Motion Link" if feature is None else "Edit Motion Link", feature is not None
+            doc, tr("Motion Link") if feature is None else tr("Edit Motion Link"), feature is not None
         )
         MotionLinkPanel.last = self
         self.target = feature
@@ -311,14 +313,14 @@ class MotionLinkPanel(_JointsPanel):
         self._recompute()
 
     def build_form(self):
-        self.form_box(self.layout, "joints", "Joints", "Select")
+        self.form_box(self.layout, "joints", tr("Joints"), tr("Select"))
         # Fusion: Link with Same Joint ties one joint's turn to its own slide (a screw: a
         # Cylindrical joint that moves its thread's pitch for each turn)
-        self.same = QtWidgets.QCheckBox("Link with Same Joint")
+        self.same = QtWidgets.QCheckBox(tr("Link with Same Joint"))
         self.same.setObjectName("Fission180MotionLink_same")
         self.same.setToolTip(
-            "Tie one joint's rotation to its own slide (a screw): pick a joint that both "
-            "turns and slides (Cylindrical, Pin-Slot)"
+            tr("Tie one joint's rotation to its own slide (a screw): pick a joint that both "
+            "turns and slides (Cylindrical, Pin-Slot)")
         )
         self.same.toggled.connect(lambda on: self._guarded(lambda: self._same_toggled(on)))
         self.layout.addRow(QtWidgets.QLabel(""), self.same)
@@ -331,13 +333,13 @@ class MotionLinkPanel(_JointsPanel):
             self.layout.addRow(caption)
             motion, motion_caption = self.form_combo(
                 self.layout,
-                "Motion",
-                [("Rotate", "angle"), ("Slide", "slide")],
+                tr("Motion"),
+                [(tr("Rotate", about="how a joint moves"), "angle"), (tr("Slide", about="how a joint moves"), "slide")],
                 "angle",
                 lambda i=index: self._motion_changed(i),
             )
             field, field_caption = self.form_field(
-                self.layout, "Angle", 360.0, "deg", lambda v: self.changed()
+                self.layout, tr("Angle"), 360.0, "deg", lambda v: self.changed()
             )
             field.widget.setObjectName("Fission180MotionLink_value%d" % (index + 1))
             preview.FormulaInput(self, "value%d" % (index + 1), field)
@@ -350,9 +352,9 @@ class MotionLinkPanel(_JointsPanel):
                     "field_caption": field_caption,
                 }
             )
-        self.reverse = QtWidgets.QCheckBox("Reverse")
+        self.reverse = QtWidgets.QCheckBox(tr("Reverse", about="tick box: the other way round"))
         self.reverse.setObjectName("Fission180MotionLink_reverse")
-        self.reverse.setToolTip("Joint 2 moves the other way")
+        self.reverse.setToolTip(tr("Joint 2 moves the other way"))
         self.reverse.toggled.connect(lambda *_: self._guarded(self.changed))
         self.layout.addRow(QtWidgets.QLabel(""), self.reverse)
         # a value typed as a parameter or formula: the link follows it (joints.LINK_FORMULAS)
@@ -362,7 +364,7 @@ class MotionLinkPanel(_JointsPanel):
         self.formulas.setWordWrap(True)
         self.formulas.setVisible(False)
         self.layout.addRow(self.formulas)
-        self.animate = QtWidgets.QPushButton("Animate")
+        self.animate = QtWidgets.QPushButton(tr("Animate"))
         self.animate.setObjectName("Fission180MotionLink_animate")
         self.animate.setCheckable(True)
         self.animate.toggled.connect(lambda on: self._guarded(lambda: self._animate(on)))
@@ -385,10 +387,14 @@ class MotionLinkPanel(_JointsPanel):
                 continue
             if self._same():
                 row["caption"].setText(
-                    "%s: its %s" % (joint.Label, "rotation" if index == 0 else "slide")
+                    tr("{joint}: its rotation", joint=joint.Label)
+                    if index == 0
+                    else tr("{joint}: its slide", joint=joint.Label)
                 )
             else:
-                row["caption"].setText("%s %d: %s" % ("Joint", index + 1, joint.Label))
+                row["caption"].setText(
+                    tr("Joint {number}: {joint}", number=index + 1, joint=joint.Label)
+                )
             motion = self.motions[index] or joints.default_motion(joint)
             self.motions[index] = motion
             self._quiet = True
@@ -416,11 +422,11 @@ class MotionLinkPanel(_JointsPanel):
                 self.same.setChecked(False)
                 self.same.blockSignals(False)
                 self.refuse(
-                    "Link with Same Joint needs one joint that both turns and slides "
-                    "(Cylindrical, Pin-Slot): click it first."
+                    tr("Link with Same Joint needs one joint that both turns and slides "
+                    "(Cylindrical, Pin-Slot): click it first.")
                     if first is None
-                    else "%s has one motion only: Link with Same Joint needs a joint that "
-                    "both turns and slides (Cylindrical, Pin-Slot)." % first.Label
+                    else tr("{joint} has one motion only: Link with Same Joint needs a joint that "
+                    "both turns and slides (Cylindrical, Pin-Slot).", joint=first.Label)
                 )
                 return
             self.picked = [first, first]
@@ -470,8 +476,8 @@ class MotionLinkPanel(_JointsPanel):
         for index, key in ((0, "value1"), (1, "value2")):
             text = self._formulas.get(key)
             if text:
-                rows.append("Joint %d = %s" % (index + 1, text))
-        label.setText("\n".join(rows))
+                rows.append(tr("Joint {number} = {formula}", number=index + 1, formula=text))
+        label.setText(tjoin("\n", rows))
         label.setVisible(bool(rows))
 
     def formula_typed(self, key, text, value):
@@ -538,13 +544,13 @@ class MotionLinkPanel(_JointsPanel):
                 self.refuse(why)
             return
         if joints.fusion_type(joint) == "rigid":
-            self.refuse("%s is rigid: it has no motion to link." % joint.Label)
+            self.refuse(tr("{joint} is rigid: it has no motion to link.", joint=joint.Label))
             return
         if self._same():
             if joint is not self.picked[0]:
                 self.refuse(
-                    "Link with Same Joint is ticked: untick it to link two joints, or clear "
-                    "the joint to pick another."
+                    tr("Link with Same Joint is ticked: untick it to link two joints, or clear "
+                    "the joint to pick another.")
                 )
             return
         if joint in self.picked:
@@ -553,7 +559,7 @@ class MotionLinkPanel(_JointsPanel):
             self.motions.pop(index)
             self.motions.append("")
         elif len(self.picked) >= 2:
-            self.refuse("A motion link ties two joints; clear one first.")
+            self.refuse(tr("A motion link ties two joints; clear one first."))
             return
         else:
             self.picked.append(joint)
@@ -614,13 +620,13 @@ class MotionLinkPanel(_JointsPanel):
     def apply(self):
         if len(self.picked) < 2:
             raise NeedsPick(
-                "Click two joints (their rows in the browser or timeline, or a jointed "
+                tr("Click two joints (their rows in the browser or timeline, or a jointed "
                 "component): when the first moves, the second follows. For a screw, click "
-                "one joint that turns and slides and tick Link with Same Joint."
+                "one joint that turns and slides and tick Link with Same Joint.")
             )
         values = [row["field"].value() for row in self.rows]
         if abs(values[0]) < 1e-12:
-            raise joints.JointError("The first joint's value cannot be 0: type how far it moves.")
+            raise joints.JointError(tr("The first joint's value cannot be 0: type how far it moves."))
         if self.link is None:
             self.link = joints.create_motion_link(
                 self.doc,
@@ -673,7 +679,7 @@ class MotionLinkPanel(_JointsPanel):
         return [self.link] if self.link is not None else []
 
     def can_finish(self):
-        return "" if self.link is not None else "Pick two joints."
+        return "" if self.link is not None else tr("Pick two joints.")
 
     def before_close(self, ok):
         self.stop_animation()
@@ -683,7 +689,7 @@ class MotionLinkPanel(_JointsPanel):
 class ContactSetPanel(_JointsPanel):
     """Fusion's New Contact Set: two or more components that stop where they touch."""
 
-    title = "New Contact Set"
+    title = tr("New Contact Set")
     icon = "contact_set"
     needs_pick = (NeedsPick,)
     hover_boxes = ()
@@ -694,7 +700,7 @@ class ContactSetPanel(_JointsPanel):
         self.members = []
         super().__init__(
             doc,
-            "New Contact Set" if feature is None else "Edit Contact Set",
+            tr("New Contact Set") if feature is None else tr("Edit Contact Set"),
             feature is not None,
         )
         ContactSetPanel.last = self
@@ -710,7 +716,7 @@ class ContactSetPanel(_JointsPanel):
         self._recompute()
 
     def build_form(self):
-        self.form_box(self.layout, "components", "Components", "Select")
+        self.form_box(self.layout, "components", tr("Components"), tr("Select"))
 
     def _show_members(self):
         self.fields["components"].set_text(", ".join(m.Label for m in self.members))
@@ -745,7 +751,7 @@ class ContactSetPanel(_JointsPanel):
                 self.group = None
                 self.target = None
                 self.restart()
-            raise NeedsPick("Click two or more components (in the view or the browser).")
+            raise NeedsPick(tr("Click two or more components (in the view or the browser)."))
         if self.group is None:
             self.group = joints.create_contact_set(self.doc, self.members)
             self.target = self.group
@@ -757,8 +763,8 @@ class ContactSetPanel(_JointsPanel):
         mode = joints.contact_mode(self.doc)
         if mode == "off" and self.group is not None:
             self.note.setText(
-                "Contact is off: turn on ASSEMBLE > Enable Contact Sets for the set to stop "
-                "the motion."
+                tr("Contact is off: turn on ASSEMBLE > Enable Contact Sets for the set to stop "
+                "the motion.")
             )
         else:
             self.note.setText("")
@@ -767,7 +773,7 @@ class ContactSetPanel(_JointsPanel):
         return [self.group] if self.group is not None else []
 
     def can_finish(self):
-        return "" if self.group is not None else "Pick two or more components."
+        return "" if self.group is not None else tr("Pick two or more components.")
 
 
 def contact_is(mode):
@@ -791,11 +797,11 @@ def contact_all_on():
 def set_contact(mode):
     doc = App.ActiveDocument
     if doc is None:
-        commands.tell("Open or start a design first.")
+        commands.tell(tr("Open or start a design first."))
         return False
     if not commands.finish_open_dialog():
         return False
-    labels = {"off": "Disable Contact", "sets": "Enable Contact Sets", "all": "Enable All Contact"}
+    labels = {"off": tr("Disable Contact"), "sets": tr("Enable Contact Sets"), "all": tr("Enable All Contact")}
     doc.openTransaction(labels[mode])
     try:
         joints.set_contact_mode(doc, mode)
@@ -839,10 +845,10 @@ def _study_video_job():
 
         def _show_frame(self, board, step):
             if not self._alive():
-                raise RuntimeError("the Motion Study was closed")
+                raise RuntimeError(tr("the Motion Study was closed"))
             # (the view's saveImage renders the scene as the pose left it: nothing to wait for)
             if not self.panel._pose(float(step)):
-                raise RuntimeError("it was cancelled")
+                raise RuntimeError(tr("it was cancelled"))
 
         def _restore_view(self):
             if not self._alive():
@@ -865,7 +871,7 @@ class MotionStudyPanel(_JointsPanel):
     100), the step slider to look, Play (once, loop or ping-pong) at a speed. The
     components go back where they were when the dialog closes."""
 
-    title = "Motion Study"
+    title = tr("Motion Study")
     icon = "motion_study"
     needs_pick = (NeedsPick,)
     hover_boxes = ()
@@ -879,7 +885,7 @@ class MotionStudyPanel(_JointsPanel):
         self.run = self.run_of = None  # contact.StudyRun, and the points it was made for
         self.posed = 0.0  # the step the parts stand at
         super().__init__(
-            doc, "Motion Study" if feature is None else "Edit Motion Study", feature is not None
+            doc, tr("Motion Study") if feature is None else tr("Edit Motion Study"), feature is not None
         )
         MotionStudyPanel.last = self
         self.target = feature
@@ -896,23 +902,23 @@ class MotionStudyPanel(_JointsPanel):
         self._recompute()
 
     def build_form(self):
-        self.form_box(self.layout, "joints", "Joints", "Select")
-        self.joint_box, _ = self.form_combo(self.layout, "Joint", [], None, self._joint_changed)
+        self.form_box(self.layout, "joints", tr("Joints"), tr("Select"))
+        self.joint_box, _ = self.form_combo(self.layout, tr("Joint"), [], None, self._joint_changed)
         self.step = WholeBox()
         self.step.setObjectName("Fission180Study_step")
         self.step.setRange(0, motion_core.STUDY_STEPS)
-        self.layout.addRow(QtWidgets.QLabel("Step"), self.step)
+        self.layout.addRow(QtWidgets.QLabel(tr("Step", about="a place on the bar of a motion study, 0 to 100")), self.step)
         self.value_field, self.value_caption = self.form_field(
-            self.layout, "Value", 0.0, "deg", lambda v: None
+            self.layout, tr("Value"), 0.0, "deg", lambda v: None
         )
         buttons = QtWidgets.QWidget()
         row = QtWidgets.QHBoxLayout(buttons)
         row.setContentsMargins(0, 0, 0, 0)
-        self.set_point = QtWidgets.QPushButton("Set Point")
+        self.set_point = QtWidgets.QPushButton(tr("Set Point"))
         self.set_point.setObjectName("Fission180Study_set")
-        self.set_point.setToolTip("The joint takes this value at this step")
+        self.set_point.setToolTip(tr("The joint takes this value at this step"))
         self.set_point.clicked.connect(lambda *_: self._guarded(self._set_point))
-        self.delete_point = QtWidgets.QPushButton("Delete Point")
+        self.delete_point = QtWidgets.QPushButton(tr("Delete Point"))
         self.delete_point.setObjectName("Fission180Study_delete")
         self.delete_point.clicked.connect(lambda *_: self._guarded(self._delete_point))
         row.addWidget(self.set_point)
@@ -920,7 +926,7 @@ class MotionStudyPanel(_JointsPanel):
         self.layout.addRow(QtWidgets.QLabel(""), buttons)
         self.table = QtWidgets.QTableWidget(0, 3)
         self.table.setObjectName("Fission180Study_points")
-        self.table.setHorizontalHeaderLabels(["Step", "Joint", "Value"])
+        self.table.setHorizontalHeaderLabels([tr("Step", about="a place on the bar of a motion study, 0 to 100"), tr("Joint"), tr("Value")])
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
         self.table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
@@ -931,14 +937,14 @@ class MotionStudyPanel(_JointsPanel):
         self.enter_filter = _EnterSetsPoint(self)
         self._watch_enter(self.step)
         self._watch_enter(self.value_field.widget)
-        self.slider = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+        self.slider = mirror.keep(QtWidgets.QSlider(QtCore.Qt.Horizontal))
         self.slider.setObjectName("Fission180Study_slider")
         self.slider.setRange(0, motion_core.STUDY_STEPS)
         self.slider.valueChanged.connect(lambda v: self._guarded(lambda: self._scrub(v)))
-        self.layout.addRow(QtWidgets.QLabel("Playhead"), self.slider)
+        self.layout.addRow(QtWidgets.QLabel(tr("Playhead")), self.slider)
         self.mode_box, _ = self.form_combo(
             self.layout,
-            "Mode",
+            tr("Mode"),
             [(motion_core.STUDY_MODE_LABELS[m], m) for m in motion_core.STUDY_MODES],
             "once",
             self._mode_changed,
@@ -949,18 +955,18 @@ class MotionStudyPanel(_JointsPanel):
         self.speed.setSingleStep(0.25)
         self.speed.setValue(1.0)
         self.speed.valueChanged.connect(lambda v: self._guarded(self._speed_changed))
-        self.layout.addRow(QtWidgets.QLabel("Speed"), self.speed)
-        self.play = QtWidgets.QPushButton("Play")
+        self.layout.addRow(QtWidgets.QLabel(tr("Speed")), self.speed)
+        self.play = QtWidgets.QPushButton(tr("Play"))
         self.play.setObjectName("Fission180Study_play")
         self.play.setCheckable(True)
         self.play.toggled.connect(lambda on: self._guarded(lambda: self._play(on)))
         self.layout.addRow(QtWidgets.QLabel(""), self.play)
         # Fusion renders a motion study into a video (Autodesk blog "Rendering Motion
         # Studies"); here the 3D view is written frame by frame, as Publish Video does
-        self.save_video = QtWidgets.QPushButton("Save Video...")
+        self.save_video = QtWidgets.QPushButton(tr("Save Video..."))
         self.save_video.setObjectName("Fission180Study_video")
         self.save_video.setToolTip(
-            "Save the study, played once at its speed, as a video (MP4, or AVI by the name)"
+            tr("Save the study, played once at its speed, as a video (MP4, or AVI by the name)")
         )
         self.save_video.clicked.connect(lambda *_: self._guarded(self._save_video))
         self.video_note = QtWidgets.QLabel("")
@@ -1122,7 +1128,7 @@ class MotionStudyPanel(_JointsPanel):
                 self.refuse(why)
             return
         if joints.fusion_type(joint) == "rigid":
-            self.refuse("%s is rigid: it has no motion to study." % joint.Label)
+            self.refuse(tr("{joint} is rigid: it has no motion to study.", joint=joint.Label))
             return
         names = self.data["joints"]
         if joint.Name in names:
@@ -1149,7 +1155,7 @@ class MotionStudyPanel(_JointsPanel):
     def _set_point(self):
         name = self.joint_box.currentData()
         if not name:
-            self.refuse("Pick a joint first.")
+            self.refuse(tr("Pick a joint first."))
             return
         keys = self.data["keys"].get(name, [])
         keys = motion_core.set_key(keys, self.step.value(), self.value_field.value())
@@ -1168,7 +1174,7 @@ class MotionStudyPanel(_JointsPanel):
     def _delete_point(self):
         rows = sorted({i.row() for i in self.table.selectedIndexes()})
         if not rows:
-            self.refuse("Click a point in the list first.")
+            self.refuse(tr("Click a point in the list first."))
             return
         self._drop_points([self.table.item(r, 0).data(QtCore.Qt.UserRole) for r in rows])
 
@@ -1189,12 +1195,15 @@ class MotionStudyPanel(_JointsPanel):
         self.posed = step
         if self.run.hit is not None:
             self.note.setText(
-                "%s and %s touch: the motion stops there (contact is on)."
-                % (self.run.hit[0].Label, self.run.hit[1].Label)
+                tr(
+                    "{first} and {second} touch: the motion stops there (contact is on).",
+                    first=self.run.hit[0].Label,
+                    second=self.run.hit[1].Label,
+                )
             )
         elif self.run.paths:
             said = [contact.ignored_text(path.mech.watch) for path, _names in self.run.paths]
-            self.note.setText(" ".join(t for t in said if t))
+            self.note.setText(tjoin(" ", [t for t in said if t]))
         self._copies_follow()
         return True
 
@@ -1226,14 +1235,14 @@ class MotionStudyPanel(_JointsPanel):
                 self.play.blockSignals(True)
                 self.play.setChecked(False)
                 self.play.blockSignals(False)
-            self.play.setText("Play")
+            self.play.setText(tr("Play"))
             return
         if not self._joints():
             self.play.setChecked(False)
-            self.refuse("Pick the joints to move first.")
+            self.refuse(tr("Pick the joints to move first."))
             return
         self.playing = True
-        self.play.setText("Stop")
+        self.play.setText(tr("Stop"))
         self.play_started = time.perf_counter()
         doc_epoch.in_motion(self, True)
         self.timer.start()
@@ -1268,13 +1277,13 @@ class MotionStudyPanel(_JointsPanel):
             self.video_job.cancel()  # pressed again while saving: stop
             return
         if not self._joints():
-            self.refuse("Pick the joints to move first.")
+            self.refuse(tr("Pick the joints to move first."))
             return
         import os
 
         from . import animation_video
 
-        start = animation_video.default_path(self.doc, "Motion Study", "mp4")
+        start = animation_video.default_path(self.doc, tr("Motion Study"), "mp4")
         picker = SAVE_PICKER[0]
         if picker is not None:
             chosen = picker(start)
@@ -1282,7 +1291,7 @@ class MotionStudyPanel(_JointsPanel):
             import FreeCADGui as Gui
 
             chosen, _filter = QtWidgets.QFileDialog.getSaveFileName(
-                Gui.getMainWindow(), "Save Video", start, "MP4 video (*.mp4);;AVI video (*.avi)"
+                Gui.getMainWindow(), tr("Save Video"), start, tr("MP4 video (*.mp4);;AVI video (*.avi)")
             )
         if not chosen:
             return
@@ -1304,29 +1313,29 @@ class MotionStudyPanel(_JointsPanel):
         self._play(False)
         steps = motion_core.video_steps(VIDEO_FPS, self.data.get("speed", 1.0))
         self.video_job = StudyVideoJob(self, settings, steps)
-        self.save_video.setText("Stop")
-        self.video_note.setText("Saving the video: 0 of %d frames." % len(steps))
+        self.save_video.setText(tr("Stop"))
+        self.video_note.setText(trn("Saving the video: {done} of {n} frame.", "Saving the video: {done} of {n} frames.", len(steps), done=0))
         self.video_job.start()
 
     def _video_progress(self, done, total):
-        self.video_note.setText("Saving the video: %d of %d frames." % (done, total))
+        self.video_note.setText(trn("Saving the video: {done} of {n} frame.", "Saving the video: {done} of {n} frames.", total, done=done))
 
     def _video_finished(self, path, error):
         if self._closed:
             return
-        self.save_video.setText("Save Video...")
+        self.save_video.setText(tr("Save Video..."))
         if error:
-            self.video_note.setText("" if error == "cancelled" else "⚠ The video was not saved: %s" % error)
+            self.video_note.setText("" if error == "cancelled" else tr("⚠ The video was not saved: {error}", error=error))
             return
-        self.video_note.setText("Saved %s." % path)
+        self.video_note.setText(tr("Saved {file}.", file=path))
         log("motion study video saved: %s" % path)
 
     # -- the step ----------------------------------------------------------------------------
     def apply(self):
         if not self._joints():
             raise NeedsPick(
-                "Click the joints to move (their rows in the browser or timeline, or a "
-                "jointed component), then set their values at the steps."
+                tr("Click the joints to move (their rows in the browser or timeline, or a "
+                "jointed component), then set their values at the steps.")
             )
         if self.study is None:
             self.study = joints.create_motion_study(self.doc, self.data)
@@ -1339,7 +1348,7 @@ class MotionStudyPanel(_JointsPanel):
         return [self.study] if self.study is not None else []
 
     def can_finish(self):
-        return "" if self.study is not None else "Pick the joints to move."
+        return "" if self.study is not None else tr("Pick the joints to move.")
 
     def before_close(self, ok):
         self._play(False)
@@ -1393,10 +1402,10 @@ class _Command:
 
 
 class MotionLinkCommand(_Command):
-    text = "Motion Link"
+    text = tr("Motion Link")
     tip = (
-        "Tie two joints' motion: when one moves, the other follows by a ratio (a gear and a "
-        "rack, two gears)."
+        tr("Tie two joints' motion: when one moves, the other follows by a ratio (a gear and a "
+        "rack, two gears).")
     )
     icon = "motion_link"
 
@@ -1407,14 +1416,14 @@ class MotionLinkCommand(_Command):
     def run(self):
         doc = App.ActiveDocument
         if doc is None or not joints.have_motion(doc, 2):
-            commands.tell("A motion link needs two joints with a motion (Revolute, Slider...).")
+            commands.tell(tr("A motion link needs two joints with a motion (Revolute, Slider...)."))
             return
         _start(MotionLinkPanel)
 
 
 class NewContactSetCommand(_Command):
-    text = "New Contact Set"
-    tip = "Components that stop where they touch while contact sets are on."
+    text = tr("New Contact Set")
+    tip = tr("Components that stop where they touch while contact sets are on.")
     icon = "contact_set"
 
     def IsActive(self):
@@ -1424,14 +1433,14 @@ class NewContactSetCommand(_Command):
     def run(self):
         doc = App.ActiveDocument
         if doc is None or len(joints.parts(doc)) < 2:
-            commands.tell("A contact set needs two components or bodies in the design.")
+            commands.tell(tr("A contact set needs two components or bodies in the design."))
             return
         _start(ContactSetPanel)
 
 
 class EnableContactSetsCommand(_Command):
-    text = "Enable Contact Sets"
-    tip = "The components of each contact set stop where they touch when moved."
+    text = tr("Enable Contact Sets")
+    tip = tr("The components of each contact set stop where they touch when moved.")
     icon = "contact_set"
 
     def run(self):
@@ -1439,8 +1448,8 @@ class EnableContactSetsCommand(_Command):
 
 
 class EnableAllContactCommand(_Command):
-    text = "Enable All Contact"
-    tip = "Every component stops where it touches another when moved (slower)."
+    text = tr("Enable All Contact")
+    tip = tr("Every component stops where it touches another when moved (slower).")
     icon = "contact_set"
 
     def run(self):
@@ -1448,8 +1457,8 @@ class EnableAllContactCommand(_Command):
 
 
 class DisableContactCommand(_Command):
-    text = "Disable Contact"
-    tip = "Components move through each other (the default)."
+    text = tr("Disable Contact")
+    tip = tr("Components move through each other (the default).")
     icon = "contact_set"
 
     def run(self):
@@ -1457,8 +1466,8 @@ class DisableContactCommand(_Command):
 
 
 class MotionStudyCommand(_Command):
-    text = "Motion Study"
-    tip = "Set joint values at steps and play them back (once, in a loop or back and forth)."
+    text = tr("Motion Study")
+    tip = tr("Set joint values at steps and play them back (once, in a loop or back and forth).")
     icon = "motion_study"
 
     def IsActive(self):
@@ -1468,16 +1477,16 @@ class MotionStudyCommand(_Command):
     def run(self):
         doc = App.ActiveDocument
         if doc is None or not joints.have_motion(doc):
-            commands.tell("Make a joint with a motion (Revolute, Slider...) first.")
+            commands.tell(tr("Make a joint with a motion (Revolute, Slider...) first."))
             return
         _start(MotionStudyPanel)
 
 
 class ComponentDragCommand(_Command):
-    text = "Component Drag"
+    text = tr("Component Drag")
     tip = (
-        "When ticked, dragging a component with the mouse moves it along its joints; "
-        "untick it to draw a selection box from a component instead."
+        tr("When ticked, dragging a component with the mouse moves it along its joints; "
+        "untick it to draw a selection box from a component instead.")
     )
     icon = "component_drag"
 

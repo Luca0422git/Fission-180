@@ -171,7 +171,7 @@ class Result:
         self.grid = None
 
     def __repr__(self):
-        return "Result(%r, guides=%r, kind=%r, other=%r)" % (
+        return "Result(%r, guides=%r, kind=%r, other=%r)" % (  # no-tr
             self.point,
             self.guides,
             self.kind,
@@ -548,7 +548,7 @@ class SnapPoint:
         self.other = other
 
     def __repr__(self):
-        return "SnapPoint(%s, %r, key=%r, geo=%r, other=%r)" % (
+        return "SnapPoint(%s, %r, key=%r, geo=%r, other=%r)" % (  # no-tr
             self.kind,
             self.point,
             self.key,
@@ -1670,7 +1670,7 @@ class Arc:
         return [self.point(self.a1 + i * step) for i in range(n + 1)]
 
     def __repr__(self):
-        return "Arc(%r, %r, %r, %r, joint=%r)" % (
+        return "Arc(%r, %r, %r, %r, joint=%r)" % (  # no-tr
             self.centre,
             self.radius,
             self.a1,

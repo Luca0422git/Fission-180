@@ -11,11 +11,14 @@ import FreeCAD as App
 
 from . import design_units, design_units_core as core, number_box
 from .number_box import NumberBox
+from .i18n import tr
 
 DIGITS = {"mm": 3, "cm": 4, "m": 6, "in": 4, "ft": 5}  # (as fine as the boxes in mm were)
 
 
 class LengthSpin(NumberBox):
+    unit, length = "mm", True  # (Qt asks for the box's text while it is made, before __init__ has gone on)
+
     def __init__(self, doc=None, parent=None):
         super().__init__(parent)
         self.unit = design_units.length_unit(doc)
@@ -62,13 +65,12 @@ class LengthSpin(NumberBox):
 
 def _inside(box, value):
     """(value, "") or (None, why): `value` against the box's limits, said as the box shows them."""
-    for limit, words, out in (
-        (box.minimum(), "least", value < box.minimum() - 1e-9),
-        (box.maximum(), "most", value > box.maximum() + 1e-9),
-    ):
-        if out:
-            shown = box.textFromValue(limit) + box.suffix()
-            return None, "The value must be at %s %s." % (words, shown)
+    if value < box.minimum() - 1e-9:
+        limit = box.textFromValue(box.minimum()) + box.suffix()
+        return None, tr("The value must be at least {limit}.", limit=limit)
+    if value > box.maximum() + 1e-9:
+        limit = box.textFromValue(box.maximum()) + box.suffix()
+        return None, tr("The value must be at most {limit}.", limit=limit)
     return value, ""
 
 

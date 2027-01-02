@@ -19,13 +19,14 @@ import FreeCAD as App
 from . import configurations as conf
 from . import configurations_core, export, log, render, warn
 from . import render_core as core
+from .i18n import pair, shown, tfmt, tjoin, tr, trn
 
 # How big the configurations are in their pictures: (key, name, tip)
 SAME, EACH, VIEW = "same", "each", "view"
 SCALES = (
-    (SAME, "The Same in All", "One camera for all: a part twice as long is twice as long in its picture"),
-    (EACH, "Each Fills Its Picture", "A camera for each: the small ones are shown as big as the big ones"),
-    (VIEW, "As the 3D View", "What the 3D view shows now, for all: what stands out of it is cut off"),
+    (SAME, tr("The Same in All"), tr("One camera for all: a part twice as long is twice as long in its picture")),
+    (EACH, tr("Each Fills Its Picture"), tr("A camera for each: the small ones are shown as big as the big ones")),
+    (VIEW, tr("As the 3D View"), tr("What the 3D view shows now, for all: what stands out of it is cut off")),
 )
 MANY = 2 * render.MAX_TRIANGLES  # of all rows together: more would be too much memory at once
 READING = 0.15  # how much of the whole the reading counts for, in the progress
@@ -46,9 +47,11 @@ def replaced(doc, row_ids, path):
 
 def told(failed):
     """[(name, why)] of rows that were not made, as one sentence."""
-    return "Not made: " + "; ".join(
-        why if why.startswith(name + " ") else "%s (%s)" % (name, why) for name, why in failed
-    )
+    rows = [
+        why if why.startswith(name + " ") else tfmt("{name} ({reason})", name=name, reason=why)
+        for name, why in failed
+    ]
+    return tr("Not made: {configurations}", configurations=tjoin("; ", rows))
 
 
 def _corners(box):
@@ -71,16 +74,16 @@ class Run:
 
     def __init__(self, doc, options, row_ids, scale=SAME):
         if doc is None:
-            raise core.RenderError("Open a design first.")
+            raise core.RenderError(tr("Open a design first."))
         reason = render.problem()
         if reason is not None:
             raise core.RenderError(reason)
         if scale not in [s[0] for s in SCALES]:
-            raise core.RenderError("There is no scale called %s." % scale)
+            raise core.RenderError(tr("There is no scale called {scale}.", scale=scale))
         if not row_ids:
-            raise core.RenderError("Choose at least one configuration to render.")
+            raise core.RenderError(tr("Choose at least one configuration to render."))
         if options.get("camera") is None:
-            raise core.RenderError("Say where the picture is taken from.")
+            raise core.RenderError(tr("Say where the picture is taken from."))
         self.doc, self.made_of, self.doc_name, self.scale = doc, doc, doc.Name, scale
         self.path = render.checked_path(options.get("path"))
         self.options = dict(options, scene=core.settings(options.get("scene") or render.scene_settings(doc)))
@@ -95,7 +98,7 @@ class Run:
         if scale == VIEW:  # (as the design is now: the same for all, whatever their size)
             box = render.box_of(render.visible(doc))
             if box is None:
-                raise core.RenderError("There is nothing to render: no body of the design is visible.")
+                raise core.RenderError(tr("There is nothing to render: no body of the design is visible."))
             scene = self.options["scene"]
             middle = [(a + b) / 2.0 for a, b in zip(*box)]
             self.camera = options["camera"].changed(
@@ -103,7 +106,7 @@ class Run:
             )
             if self.zoom != 1.0:
                 self.camera = self.camera.zoomed(self.zoom, middle)
-        self.state, self.stage, self.message = "running", "model", "Making a copy of the design"
+        self.state, self.stage, self.message = "running", "model", tr("Making a copy of the design")
         self.started = time.time()
         self.finished, self.error = False, None
         self.files, self.failed = [], []  # [(name, file)], [(name, reason)]
@@ -170,7 +173,7 @@ class Run:
         front = App.ActiveDocument.Name if App.ActiveDocument else None
         try:
             if self._cancel:
-                return self._end("cancelled", self._stopped("Stopped"))
+                return self._end("cancelled", self._stopped())
             if self.stage == "model":
                 self._read_on()
             else:
@@ -179,7 +182,7 @@ class Run:
             return self._end("failed", str(exc))
         except Exception as exc:
             warn("render, configurations: %s" % exc)
-            return self._end("failed", "The pictures could not be made (%s)." % exc)
+            return self._end("failed", tr("The pictures could not be made ({error}).", error=str(exc)))
         finally:
             self._in_front(front)
         return self.finished
@@ -190,17 +193,29 @@ class Run:
         if name and name != now and name in App.listDocuments():
             App.setActiveDocument(name)
 
-    def _stopped(self, word):
-        n = len(self.files)
+    def _stopped(self, closed=False):
+        n, count = len(self.files), "%d" % self.count
         if not n:
-            return "%s: no picture was saved." % word
-        return "%s: %d of %d pictures %s saved." % (word, n, self.count, "was" if n == 1 else "were")
+            return tr("The design was closed: no picture was saved.") if closed else tr("Stopped: no picture was saved.")
+        if closed:
+            return trn(
+                "The design was closed: {n} of {count} pictures was saved.",
+                "The design was closed: {n} of {count} pictures were saved.",
+                n,
+                count=count,
+            )
+        return trn(
+            "Stopped: {n} of {count} pictures was saved.",
+            "Stopped: {n} of {count} pictures were saved.",
+            n,
+            count=count,
+        )
 
     # -- the rows, read one after the other
     def _read_on(self):
         if self._variants is None:
             if self.doc_name not in App.listDocuments():
-                raise core.RenderError("The design was closed: no picture was saved.")
+                raise core.RenderError(tr("The design was closed: no picture was saved."))
             variants = conf.Variants(doc=self.doc)
             variants.__enter__()
             self._variants = variants
@@ -218,8 +233,8 @@ class Run:
                 self._ready.append(self._reading)
                 if sum(p.triangles for r in self._ready for p in r.job.parts) > MANY:
                     raise core.RenderError(
-                        "These configurations have more than %d million triangles together: render "
-                        "fewer of them at a time." % (MANY // 1000000)
+                        tr("These configurations have more than {count} million triangles together: render "
+                        "fewer of them at a time.", count="%d" % ((MANY // 1000000,)))
                     )
             self._reading = None
             self._read += 1
@@ -242,7 +257,7 @@ class Run:
 
     def _say_reading(self):
         if self._read < self.count:
-            self.message = "Reading %s" % self.rows[self._read].name
+            self.message = tr("Reading {configuration}", configuration=self.rows[self._read].name)
 
     def _fails(self, row, why):
         self.failed.append((row.name, why))
@@ -288,26 +303,27 @@ class Run:
             self._now.job.started = time.time()  # (its own time: it waited for the others)
         row, job = self._now, self._now.job
         done = job.poll()
-        self.message = "%s: %s" % (row.name, job.message[:1].lower() + job.message[1:])
+        doing = pair(job.message[:1].lower() + job.message[1:], shown(job.message))
+        self.message = tfmt("{name}: {doing}", name=row.name, doing=doing)
         if not done:
             return None
         self._now = None
         if job.state == "done":
             self.files.append((row.name, job.path))
             if job.note:  # (it is not where it was asked for)
-                self.note = (self.note + "\n" + job.note).strip()
+                self.note = tjoin("\n", [note for note in (self.note, job.note) if note])
             self.pictures.append((row.name, render.images.shrunk(job.pixels, 768)))
         elif job.state == "failed":
             self._fails(row, job.message)
         else:  # (stopped, or the design was closed)
-            return self._end("cancelled", self._stopped(job.message.split(":")[0]))
+            return self._end("cancelled", self._stopped(closed=job.message != job.STOPPED))
         row.job = None
         return None
 
     def _said(self):
-        text = "Saved %d picture%s" % (len(self.files), "" if len(self.files) == 1 else "s")
+        text = trn("Saved {n} picture", "Saved {n} pictures", len(self.files))
         if self.failed:
-            text += ". " + told(self.failed)
+            return tjoin(". ", [text, told(self.failed)])
         return text
 
     def _close(self):
@@ -332,6 +348,6 @@ class Run:
         if self in render._LIVE:
             render._LIVE.remove(self)
         (warn if state == "failed" else log)(
-            "render, configurations: %s after %.1f s: %s" % (state, self.elapsed, message)
+            "render, configurations: %s after %.1f s: %s" % (state, self.elapsed, message)  # no-tr
         )
         return True

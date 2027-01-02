@@ -23,6 +23,7 @@ import contextlib
 import FreeCAD as App
 
 from . import built_from, sketch_same_areas, undo_fast, warn
+from .i18n import tr
 
 # What the sketch is made of, compared with how it was; what is worked out from it need not be.
 COMPARED = (
@@ -59,7 +60,7 @@ NOTES = (
 )
 WORKED_OUT = ("Shape", "InternalShape", "FullyConstrained") + NOTES
 
-RECOMPUTE_STEP = "Sketch recompute"  # FreeCAD's undo step as a sketch closes (sketch_mode takes it back with the change)
+RECOMPUTE_STEP = "Sketch recompute"  # no-tr: FreeCAD's undo step as a sketch closes (sketch_mode takes it back with the change)
 
 
 def up_to_date(doc):
@@ -120,22 +121,22 @@ class _Observer:
             return
         if _follows(obj, prop) or _taken(obj) or _only_taken_in(obj, prop):
             return
-        _end("changed: %s %s" % (_kind(obj), prop))
+        _end("changed: %s %s" % (_kind(obj), prop))  # no-tr
 
     def slotRecomputedObject(self, obj):
         if _watched and not _is_watched(obj) and not _taken(obj):
-            _end("computed: %s" % _kind(obj))
+            _end("computed: %s" % _kind(obj))  # no-tr
 
     def slotCreatedObject(self, obj):
         if _watched and not _take(obj):
-            _end("an object made")
+            _end("an object made")  # no-tr
 
     def slotDeletedObject(self, obj):
         if _watched and not _taken(obj):
-            _end("an object deleted")
+            _end("an object deleted")  # no-tr
 
     def slotDeletedDocument(self, _doc):
-        _end("a design closed")
+        _end("a design closed")  # no-tr
 
 
 def _kind(obj):
@@ -244,7 +245,7 @@ def settle(sketch):
             return False
         seen = _watched[sketch.Document.Name]
         if not seen.only_here(sketch.Document):
-            _end("an object made")
+            _end("an object made")  # no-tr
             return False
         waiting = [o for o in sketch.Document.Objects if o.Name in seen.current and "Touched" in o.State]
         steps = [o for o in waiting if o.Name in seen.steps]
@@ -298,7 +299,7 @@ def finish(sketch):
             # (FreeCAD opens the step at the first value that changes; the sketch says "Shape" before that)
             with undo_fast.uncounted(sketch):
                 sketch_ui.compute_alone(sketch, rest_waits=True)
-        return not in_pieces.many(doc) or in_pieces_ui.recompute(doc, "Finishing the sketch")
+        return not in_pieces.many(doc) or in_pieces_ui.recompute(doc, tr("Finishing the sketch"))
     except Exception as exc:
         warn("sketch: %s" % exc)
         return True

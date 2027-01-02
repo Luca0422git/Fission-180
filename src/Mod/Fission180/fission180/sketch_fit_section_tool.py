@@ -28,12 +28,30 @@ from . import mesh_section_fit_core as core
 from . import sketch_draw as draw
 from .compat import QtWidgets
 from .sketch_move_tool import _ACTIVE, ToolPanel
+from .i18n import tr, trn
 
 SLOW = 0.02  # mm the pointer moves along the section before the piece is worked out again
 
+# what is said for the types that take two clicks (mesh_section_fit.PIECES)
+STARTS = {
+    fit.LINE: tr("click where the line starts on a section line."),
+    fit.ARC: tr("click where the arc starts on a section line."),
+    fit.OPEN_SPLINE: tr("click where the open spline starts on a section line."),
+}
+ENDS = {
+    fit.LINE: tr("click where the line ends."),
+    fit.ARC: tr("click where the arc ends."),
+    fit.OPEN_SPLINE: tr("click where the open spline ends."),
+}
+TWO_CLICKS = {
+    fit.LINE: tr("Line takes two clicks on a section line."),
+    fit.ARC: tr("Arc takes two clicks on a section line."),
+    fit.OPEN_SPLINE: tr("Open Spline takes two clicks on a section line."),
+}
+
 
 class SketchFitSection(draw.DrawTool):
-    title = "Fit Curves to Mesh Section"
+    title = tr("Fit Curves to Mesh Section")
     command = "Fission180_SketchFitSection"
     repeat = False
     snap_dot = False
@@ -93,10 +111,10 @@ class SketchFitSection(draw.DrawTool):
 
     def prompt(self):
         if self.first is not None:
-            return "click where the %s ends." % self.kind.lower()
+            return ENDS[self.kind]
         if self.pieces():
-            return "click where the %s starts on a section line." % self.kind.lower()
-        return "click a section line; OK or Enter makes the curves."
+            return STARTS[self.kind]
+        return tr("click a section line; OK or Enter makes the curves.")
 
     # -- what is picked --------------------------------------------------------------------------
     def set_kind(self, kind):
@@ -116,7 +134,7 @@ class SketchFitSection(draw.DrawTool):
 
     def set_tolerance(self, value):
         if value is None or value <= 0:
-            self.say("The tolerance must be more than 0.")
+            self.say(tr("The tolerance must be more than 0."))
             return
         self.tolerance = float(value)
         self.refit()
@@ -190,7 +208,7 @@ class SketchFitSection(draw.DrawTool):
             return
         if self.first is None or self.first[0] != index:
             if self.first is not None:
-                self.say("click on the same section line, or press Esc to start again.")
+                self.say(tr("click on the same section line, or press Esc to start again."))
                 return
             self.first = (index, spot)
             self._show()
@@ -211,7 +229,7 @@ class SketchFitSection(draw.DrawTool):
 
     def all_sections(self):
         if self.pieces():
-            self.say("%s takes two clicks on a section line." % self.kind)
+            self.say(TWO_CLICKS[self.kind])
             return
         taken = {f["section"] for f in self.fits}
         missed = 0
@@ -225,10 +243,11 @@ class SketchFitSection(draw.DrawTool):
                     missed += 1
         self.refit()
         if missed:
-            self.note = "%d section line%s could not be fitted as %s." % (
+            self.note = trn(
+                "{n} section line could not be fitted as {curve_type}.",
+                "{n} section lines could not be fitted as {curve_type}.",
                 missed,
-                "" if missed == 1 else "s",
-                self.kind,
+                curve_type=self.kind,
             )
         self._show()
         self._tell()
@@ -248,7 +267,7 @@ class SketchFitSection(draw.DrawTool):
             return
         section = self.found[last["section"]]
         if not section["closed"]:
-            self.say("this section line is open: there is one way only.")
+            self.say(tr("this section line is open: there is one way only."))
             return
         last["far"] = not last.get("far", False)
         self.refit()
@@ -300,7 +319,7 @@ class SketchFitSection(draw.DrawTool):
     def released(self, press_snap, snap, moved):
         at = self._spot_at((press_snap or snap).raw)
         if at is None:
-            self.say("click on a section line (the green line where the plane cuts the mesh).")
+            self.say(tr("click on a section line (the green line where the plane cuts the mesh)."))
             return
         self.hover = at
         self.pick(*at)
@@ -370,15 +389,15 @@ class SketchFitSection(draw.DrawTool):
     # -- making them ----------------------------------------------------------------------------------
     def accept(self):
         if not self.fits:
-            self.say("click a section line first.")
+            self.say(tr("click a section line first."))
             return
         if not self.results:
-            self.say(self.note or "these curves could not be fitted.")
+            self.say(self.note or tr("these curves could not be fitted."))
             return
         self._pending = list(self.results)
         self.make()
         if self.active:
-            self.say("the sketch did not take the curves (the report says why).")
+            self.say(tr("the sketch did not take the curves (the report says why)."))
 
     def build(self, construction):
         used = sorted({i for f in self.fits for i in self.found[f["section"]]["ids"]})
@@ -410,7 +429,7 @@ class SketchFitSection(draw.DrawTool):
 class FitPanel(ToolPanel):
     """Fit Curve Type, the section lines picked, the tolerance and what came out."""
 
-    TITLE = "FIT CURVES TO MESH SECTION"
+    TITLE = tr("FIT CURVES TO MESH SECTION")
     NAME = "Fission180FitSectionPanel"
 
     def build(self):
@@ -422,39 +441,39 @@ class FitPanel(ToolPanel):
         self.kind.addItems(list(fit.TYPES))
         self.kind.setCurrentText(tool.kind)
         self.kind.setToolTip(
-            "Lines and Arcs, Closed Spline, Circle and Ellipse: click a section line. "
-            "Line, Arc and Open Spline: click where the piece starts and where it ends"
+            tr("Lines and Arcs, Closed Spline, Circle and Ellipse: click a section line. "
+            "Line, Arc and Open Spline: click where the piece starts and where it ends")
         )
-        self.kind.currentTextChanged.connect(lambda text: self._guarded(tool.set_kind, text))
-        self.form.addRow("Fit Curve Type", self.kind)
+        self.kind.currentTextChanged.connect(lambda _text: self._guarded(tool.set_kind, self.kind.currentText()))
+        self.form.addRow(tr("Fit Curve Type"), self.kind)
         self.lines, self.clear, _row = self.selector(
-            "Section Lines",
+            tr("Section Lines"),
             "Fission180FitSectionLines",
-            "Click the green lines where the plane cuts the mesh",
+            tr("Click the green lines where the plane cuts the mesh"),
             lambda: None,
             tool.remove_last,
         )
         self.lines.setStyleSheet(_ACTIVE)
-        self.clear.setToolTip("Drop the last one")
-        self.all = QtWidgets.QPushButton("All Sections")
+        self.clear.setToolTip(tr("Drop the last one"))
+        self.all = QtWidgets.QPushButton(tr("All Sections"))
         self.all.setObjectName("Fission180FitSectionAll")
-        self.all.setToolTip("Fit every section line of the sketch with this type")
+        self.all.setToolTip(tr("Fit every section line of the sketch with this type"))
         self.all.clicked.connect(lambda *_: self._later(tool.all_sections))
-        self.other = QtWidgets.QPushButton("Other Way")
+        self.other = QtWidgets.QPushButton(tr("Other Way"))
         self.other.setObjectName("Fission180FitSectionOther")
-        self.other.setToolTip("The last piece the other way round the section line")
+        self.other.setToolTip(tr("The last piece the other way round the section line"))
         self.other.clicked.connect(lambda *_: self._later(tool.other_way))
         self.form.addRow("", self.all)
         self.form.addRow("", self.other)
         self.tolerance = DistanceField(tool.tolerance, on_change=self._typed)
         self.tolerance.widget.setObjectName("Fission180FitSectionTolerance")
         self.tolerance.widget.setToolTip(
-            "How far a curve may be from the section line: more gives fewer, smoother curves"
+            tr("How far a curve may be from the section line: more gives fewer, smoother curves")
         )
-        self.form.addRow("Fit Tolerance", self.tolerance.widget)
+        self.form.addRow(tr("Fit Tolerance"), self.tolerance.widget)
         self.off = QtWidgets.QLabel("")
         self.off.setObjectName("Fission180FitSectionDeviation")
-        self.form.addRow("Max Deviation", self.off)
+        self.form.addRow(tr("Max Deviation"), self.off)
 
     def _typed(self, value):
         try:
@@ -470,7 +489,7 @@ class FitPanel(ToolPanel):
         try:
             tool = self.tool
             count = len(tool.fits)
-            self.lines.setText("%d selected" % count if count else "Select")
+            self.lines.setText(tr("{count} selected", count=count) if count else tr("Select"))
             self.clear.setVisible(bool(count))
             self.all.setVisible(not tool.pieces())
             self.other.setVisible(tool.pieces())

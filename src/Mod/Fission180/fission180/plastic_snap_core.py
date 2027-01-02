@@ -28,19 +28,20 @@ parting plane (z = 0) to the beam's free end (z = length).
 """
 
 import math
+from .i18n import tr
 
 TYPES = ("parallel", "perpendicular", "loop")
 TYPE_TITLES = {
-    "parallel": "Parallel Hook and Groove",
-    "perpendicular": "Perpendicular Hook and Groove",
-    "loop": "Hook and Loop",
+    "parallel": tr("Parallel Hook and Groove"),
+    "perpendicular": tr("Perpendicular Hook and Groove"),
+    "loop": tr("Hook and Loop"),
 }
 SELECTIONS = ("automatic", "manual")
-SELECTION_TITLES = {"automatic": "Automatic", "manual": "Manual"}
+SELECTION_TITLES = {"automatic": tr("Automatic"), "manual": tr("Manual")}
 ROTATIONS = ("uniform", "independent", "aligned")
-ROTATION_TITLES = {"uniform": "Uniform", "independent": "Independent", "aligned": "Aligned"}
+ROTATION_TITLES = {"uniform": tr("Uniform"), "independent": tr("Independent"), "aligned": tr("Aligned", about="how a snap fit is turned: all the same way")}
 EXTENTS = ("to_next", "distance")
-EXTENT_TITLES = {"to_next": "To Next", "distance": "Distance"}
+EXTENT_TITLES = {"to_next": tr("To Next"), "distance": tr("Distance")}
 
 # The options a feature keeps (numbers in mm / degrees), with what the dialog calls them.
 LENGTHS = (
@@ -57,20 +58,20 @@ LENGTHS = (
 )
 ANGLES = ("angle", "insertion_angle", "retention_angle", "draft")
 LABELS = {
-    "extent_distance": "Distance",
-    "length": "Beam Length",
-    "width": "Beam Width",
-    "thickness": "Thickness at Root",
-    "tip_thickness": "Thickness at Catch",
-    "catch_depth": "Catch Depth",
-    "catch_length": "Catch Length",
-    "fillet": "Base Fillet Radius",
-    "clearance": "Clearance",
-    "loop_thickness": "Loop Thickness",
-    "angle": "Rotation Angle",
-    "insertion_angle": "Insertion Angle",
-    "retention_angle": "Retention Angle",
-    "draft": "Draft Angle",
+    "extent_distance": tr("Distance"),
+    "length": tr("Beam Length"),
+    "width": tr("Beam Width"),
+    "thickness": tr("Thickness at Root"),
+    "tip_thickness": tr("Thickness at Catch"),
+    "catch_depth": tr("Catch Depth"),
+    "catch_length": tr("Catch Length"),
+    "fillet": tr("Base Fillet Radius"),
+    "clearance": tr("Clearance", about="free room between two parts that fit together"),
+    "loop_thickness": tr("Loop Thickness"),
+    "angle": tr("Rotation Angle"),
+    "insertion_angle": tr("Insertion Angle"),
+    "retention_angle": tr("Retention Angle"),
+    "draft": tr("Draft Angle"),
 }
 # Fields that follow the component's plastic rule until a value is typed (Fusion links them
 # to the rule: changing the rule updates the feature).
@@ -169,38 +170,42 @@ def validate(options):
     o = options
     problems = []
     if o.get("type") not in TYPES:
-        problems.append("Choose a snap fit type.")
+        problems.append(tr("Choose a snap fit type."))
     for key in ("length", "width", "thickness", "tip_thickness", "catch_depth", "catch_length"):
         if not o.get(key, 0) > 0:
-            problems.append("%s must be more than 0." % LABELS[key])
+            problems.append(tr("{field} must be more than 0.", field=LABELS[key]))
     for key in ("fillet", "clearance", "extent_distance", "loop_thickness"):
         if o.get(key, 0) < 0:
-            problems.append("%s cannot be negative." % LABELS[key])
+            problems.append(tr("{field} cannot be negative.", field=LABELS[key]))
     if problems:
         return problems
     if not 0 < o["insertion_angle"] < 90:
-        problems.append("Insertion Angle must lie between 0 and 90 degrees.")
+        problems.append(tr("Insertion Angle must lie between 0 and 90 degrees."))
     if not 0 < o["retention_angle"] <= 90:
-        problems.append("Retention Angle must be more than 0 and at most 90 degrees.")
+        problems.append(tr("Retention Angle must be more than 0 and at most 90 degrees."))
     if not 0 <= o["draft"] < 30:
-        problems.append("Draft Angle must lie between 0 and 30 degrees.")
+        problems.append(tr("Draft Angle must lie between 0 and 30 degrees."))
     if problems:
         return problems
     if o["catch_length"] < lead_in(o) - 1e-9:
         problems.append(
-            "Catch Length (%.2f mm) is shorter than the lead-in ramp (%.2f mm at %.0f "
-            "degrees): make the catch longer or raise the Insertion Angle."
-            % (o["catch_length"], lead_in(o), o["insertion_angle"])
+            tr(
+                "Catch Length ({length} mm) is shorter than the lead-in ramp ({ramp} mm at {angle} "
+                "degrees): make the catch longer or raise the Insertion Angle.",
+                length="%.2f" % o["catch_length"],
+                ramp="%.2f" % lead_in(o),
+                angle="%.0f" % o["insertion_angle"],
+            )
         )
     if catch_back(o) <= 0.25 * o["thickness"]:
         problems.append(
-            "The catch does not fit on the beam: make Beam Length longer than Catch Length "
-            "(%.2f mm with the retention face)." % (o["catch_length"] + retention_run(o))
+            tr("The catch does not fit on the beam: make Beam Length longer than Catch Length "
+            "({length} mm with the retention face).", length="%.2f" % ((o["catch_length"] + retention_run(o),)))
         )
     if tip_width(o) <= 0.1 * o["width"]:
-        problems.append("The Draft Angle narrows the beam to nothing: lower it or widen the beam.")
+        problems.append(tr("The Draft Angle narrows the beam to nothing: lower it or widen the beam."))
     if o["extent"] == "distance" and o["extent_distance"] <= 0:
-        problems.append("Distance must be more than 0 for a Distance extent.")
+        problems.append(tr("Distance must be more than 0 for a Distance extent."))
     return problems
 
 
@@ -307,13 +312,13 @@ def strain_note(options, material, allowable):
     allowable strain (percent)."""
     eps = strain_percent(options)
     if allowable is None:
-        return "ok", "Strain at the root: %.1f %%" % eps
+        return "ok", tr("Strain at the root: {strain} %", strain="%.1f" % (eps),)
     if eps > allowable:
         return "warn", (
-            "Strain at the root %.1f %% is above the %.1f %% %s allows: make the beam longer "
-            "or thinner, or the catch shallower." % (eps, allowable, material)
+            tr("Strain at the root {strain} % is above the {allowable} % {material} allows: make the beam longer "
+            "or thinner, or the catch shallower.", strain="%.1f" % (eps,), allowable="%.1f" % (allowable,), material=material)
         )
-    return "ok", "Strain at the root: %.1f %% (%s allows %.1f %%)" % (eps, material, allowable)
+    return "ok", tr("Strain at the root: {strain} % ({material} allows {allowable} %)", strain="%.1f" % (eps,), material=material, allowable="%.1f" % (allowable,))
 
 
 # -- frames ------------------------------------------------------------------------------------
@@ -336,7 +341,7 @@ def _scale(a, s):
 def _unit(a):
     n = math.sqrt(_dot(a, a))
     if n < 1e-12:
-        raise ValueError("zero vector")
+        raise ValueError("zero vector")  # no-tr
     return (a[0] / n, a[1] / n, a[2] / n)
 
 

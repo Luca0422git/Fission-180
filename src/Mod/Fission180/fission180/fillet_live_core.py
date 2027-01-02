@@ -58,7 +58,7 @@ def norm(a):
 def unit(a):
     n = norm(a)
     if n < EPS:
-        raise ValueError("zero vector")
+        raise ValueError("zero vector")  # no-tr
     return scale(a, 1.0 / n)
 
 
@@ -90,9 +90,9 @@ def ball_dirs(n0, n1, convex, steps):
     face 1 (j = steps). Raises ValueError for faces that are tangent or fold back (c ~ -1)."""
     c = dot(n0, n1)
     if 1.0 + c < 1e-9:
-        raise ValueError("the faces fold back on each other")
+        raise ValueError("the faces fold back on each other")  # no-tr
     if turn(n0, n1) < 1e-6:
-        raise ValueError("the faces are tangent")
+        raise ValueError("the faces are tangent")  # no-tr
     s = side(convex)
     w = scale(add(n0, n1), s / (1.0 + c))
     u0, u1 = scale(n0, -s), scale(n1, -s)
@@ -109,7 +109,7 @@ def conic_dirs(n0, n1, into0, into1, steps):
     Raises ValueError for tangent faces."""
     angle = turn(n0, n1)
     if angle < 1e-6:
-        raise ValueError("the faces are tangent")
+        raise ValueError("the faces are tangent")  # no-tr
     w = math.cos(angle / 2.0)
     first, second = [], []
     for j in range(steps + 1):
@@ -131,7 +131,7 @@ def chord_radius(chord, n0, n1):
     """The radius whose round has chord `chord` here (fillet_core.chord_radius)."""
     half = math.sin(turn(n0, n1) / 2.0)
     if half < 1e-6:
-        raise ValueError("the faces are tangent")
+        raise ValueError("the faces are tangent")  # no-tr
     return float(chord) / (2.0 * half)
 
 

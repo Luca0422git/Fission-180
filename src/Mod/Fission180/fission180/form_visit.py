@@ -9,6 +9,7 @@ import json
 
 from . import form_cage as fc
 from . import form_tools as ft
+from .i18n import tr
 
 FORMAT = 1
 
@@ -107,8 +108,8 @@ class Visit:
         except fc.FormError:
             raise
         except Exception as err:
-            raise fc.FormError("The form's data cannot be read: %s" % err) from err
-        raise fc.FormError("This form was made with a newer Fission 180. Update Fission 180 to edit it.")
+            raise fc.FormError(tr("The form's data cannot be read: {error}", error=str(err))) from err
+        raise fc.FormError(tr("This form was made with a newer Fission 180. Update Fission 180 to edit it."))
 
 
 def _next(word, taken):

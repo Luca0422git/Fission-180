@@ -18,23 +18,25 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import appearance, bodies, commands, doc_epoch, log, material, ui_icon, ui_icon_path, warn
+from . import appearance, appearance_library, bodies, commands, doc_epoch, log, material, ui_icon, ui_icon_path, warn
 from . import transactions, turns
 from .browser_core import tree_items
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
+from .find_words import fits
+from .i18n import tfmt, tr
 
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"  # no-tr
 LOOK_FAVORITES = "AppearanceFavorites"
 MY_LOOKS = "MyAppearances"
 PHYSICAL_VALUES = [
-    ("Density", "Density", "g/cm^3"),
-    ("YoungsModulus", "Young's Modulus", "GPa"),
-    ("PoissonRatio", "Poisson's Ratio", ""),
-    ("YieldStrength", "Yield Strength", "MPa"),
-    ("UltimateTensileStrength", "Ultimate Tensile Strength", "MPa"),
-    ("ThermalConductivity", "Thermal Conductivity", "W/m/K"),
-    ("SpecificHeat", "Specific Heat", "J/kg/K"),
+    ("Density", tr("Density"), "g/cm^3"),
+    ("YoungsModulus", tr("Young's Modulus"), "GPa"),
+    ("PoissonRatio", tr("Poisson's Ratio"), ""),
+    ("YieldStrength", tr("Yield Strength"), "MPa"),
+    ("UltimateTensileStrength", tr("Ultimate Tensile Strength"), "MPa"),
+    ("ThermalConductivity", tr("Thermal Conductivity"), "W/m/K"),
+    ("SpecificHeat", tr("Specific Heat"), "J/kg/K"),
 ]
 _state = {"dialog": None}
 
@@ -48,17 +50,17 @@ def add_look(name, color_hex):
     """New Appearance: a colour of the user's own, by name. Returns the look."""
     name = (name or "").strip()
     if not name:
-        raise material.MaterialError("Give the new appearance a name.")
+        raise material.MaterialError(tr("Give the new appearance a name."))
     taken = {l["label"].lower() for l in appearance.library() + my_looks()}
     if name.lower() in taken:
-        raise material.MaterialError("There is already an appearance called %s." % name)
+        raise material.MaterialError(tr("There is already an appearance called {name}.", name=name))
     color = QtGui.QColor(color_hex.strip() if color_hex else "")
     if not color.isValid():
-        raise material.MaterialError("The colour is a hex code such as #3a7bd5.")
+        raise material.MaterialError(tr("The colour is a hex code such as #3a7bd5."))
     look = appearance.custom((color.redF(), color.greenF(), color.blueF()))
     look["key"] = "my:" + name
     look["label"] = name
-    look["group"] = "My Appearances"
+    look["group"] = tr("My Appearances")
     looks = my_looks() + [look]
     App.ParamGet(PREFS).SetString(MY_LOOKS, json.dumps(looks))
     log("appearance %s made (%s)" % (name, color.name()))
@@ -103,7 +105,7 @@ class _Tab(QtWidgets.QWidget):
         left = QtWidgets.QVBoxLayout()
         self.search = QtWidgets.QLineEdit()
         self.search.setObjectName("Fission180MaterialSearch_" + kind)
-        self.search.setPlaceholderText("Search")
+        self.search.setPlaceholderText(tr("Search"))
         self.search.textChanged.connect(lambda *_: self.browser.guarded(self.fill))
         left.addWidget(self.search)
         self.tree = QtWidgets.QTreeWidget()
@@ -130,10 +132,10 @@ class _Tab(QtWidgets.QWidget):
                 self.detail_labels[prop] = value
         right.addStretch(1)
         row = QtWidgets.QHBoxLayout()
-        self.star = QtWidgets.QPushButton("Add to Favorites")
+        self.star = QtWidgets.QPushButton(tr("Add to Favorites"))
         self.star.setObjectName("Fission180MaterialFavorite_" + kind)
         self.star.clicked.connect(lambda: self.browser.guarded(self.toggle_favorite))
-        self.assign = QtWidgets.QPushButton("Assign to Selection")
+        self.assign = QtWidgets.QPushButton(tr("Assign to Selection"))
         self.assign.setObjectName("Fission180MaterialAssign_" + kind)
         self.assign.clicked.connect(lambda: self.browser.guarded(self.assign_selected))
         row.addWidget(self.star)
@@ -141,27 +143,27 @@ class _Tab(QtWidgets.QWidget):
         layout_items.add_layout(right, row)
         row2 = QtWidgets.QHBoxLayout()
         self.new_button = QtWidgets.QPushButton(
-            "New Material" if kind == "physical" else "New Appearance"
+            tr("New Material") if kind == "physical" else tr("New Appearance")
         )
         self.new_button.setObjectName("Fission180MaterialNew_" + kind)
         self.new_button.clicked.connect(lambda: self.browser.guarded(self.show_new))
-        self.delete_button = QtWidgets.QPushButton("Delete")
+        self.delete_button = QtWidgets.QPushButton(tr("Delete"))
         self.delete_button.setObjectName("Fission180MaterialDelete_" + kind)
         self.delete_button.clicked.connect(lambda: self.browser.guarded(self.delete_selected))
         row2.addWidget(self.new_button)
         row2.addWidget(self.delete_button)
         layout_items.add_layout(right, row2)
         self.new_box = QtWidgets.QGroupBox(
-            "New Material" if kind == "physical" else "New Appearance"
+            tr("New Material") if kind == "physical" else tr("New Appearance")
         )
         self.new_box.setObjectName("Fission180MaterialNewBox_" + kind)
         form = QtWidgets.QFormLayout(self.new_box)
         self.new_name = QtWidgets.QLineEdit()
         self.new_name.setObjectName("Fission180MaterialNewName_" + kind)
-        form.addRow("Name", self.new_name)
+        form.addRow(tr("Name"), self.new_name)
         self.new_value = QtWidgets.QLineEdit()
         self.new_value.setObjectName("Fission180MaterialNewValue_" + kind)
-        form.addRow("Density (g/cm³)" if kind == "physical" else "Colour", self.new_value)
+        form.addRow(tr("Density (g/cm³)") if kind == "physical" else tr("Colour"), self.new_value)
         self.wheel = None
         if kind != "physical":
             # (library-2) the colour is picked on the look editor's colour wheel; a code
@@ -169,8 +171,8 @@ class _Tab(QtWidgets.QWidget):
             self._build_colour(form)
         self.based_on = QtWidgets.QLabel("")
         if kind == "physical":
-            form.addRow("Based on", self.based_on)
-        make = QtWidgets.QPushButton("Create")
+            form.addRow(tr("Based on"), self.based_on)
+        make = QtWidgets.QPushButton(tr("Create"))
         make.setObjectName("Fission180MaterialCreate_" + kind)
         make.clicked.connect(lambda: self.browser.guarded(self.create))
         form.addRow(make)
@@ -186,7 +188,7 @@ class _Tab(QtWidgets.QWidget):
 
         self._colour_busy = False
         self.new_colour = QtGui.QColor(self.START_COLOUR)
-        self.new_value.setPlaceholderText("pick it on the wheel, or type a code: #3a7bd5")
+        self.new_value.setPlaceholderText(tr("pick it on the wheel, or type a code: #3a7bd5"))
         self.wheel = appearance_edit_ui.ColourWheel()
         self.wheel.picked.connect(
             lambda hue, sat: self.browser.guarded(lambda: self._wheel_picked(hue, sat))
@@ -194,7 +196,7 @@ class _Tab(QtWidgets.QWidget):
         self.brightness = QtWidgets.QSlider(QtCore.Qt.Horizontal)
         self.brightness.setObjectName("Fission180MaterialNewBrightness")
         self.brightness.setRange(0, 100)
-        self.brightness.setToolTip("Brightness")
+        self.brightness.setToolTip(tr("Brightness"))
         self.brightness.valueChanged.connect(
             lambda *_: self.browser.guarded(self._brightness_changed)
         )
@@ -269,15 +271,15 @@ class _Tab(QtWidgets.QWidget):
                 found.setdefault(key, [label, 0])[1] += 1
         else:
             for look, users in appearance.looks_in_design(doc):
-                found.setdefault(look["key"], [look["label"], 0])[1] += len(users)
+                found.setdefault(look["key"], [appearance_library.name_of(look), 0])[1] += len(users)
         return [(k, v[0], v[1]) for k, v in found.items()]
 
     def fill(self):
         current = self.selected_key()
-        text = self.search.text().lower().split()
+        text = self.search.text()
 
-        def shown(label):
-            return all(w in label.lower() for w in text)
+        def asked(label):
+            return fits(text, label)
 
         self.tree.blockSignals(True)
         try:
@@ -285,21 +287,21 @@ class _Tab(QtWidgets.QWidget):
             entries = self._entries()
             by_key = {e["key"]: e for e in entries}
             doc = App.ActiveDocument
-            design = QtWidgets.QTreeWidgetItem(self.tree, ["In This Design"])
+            design = QtWidgets.QTreeWidgetItem(self.tree, [tr("In This Design")])
             for key, label, count in self._in_design(doc):
-                if shown(label):
-                    self._leaf(design, key, "%s (%d)" % (label, count))
-            favorites = QtWidgets.QTreeWidgetItem(self.tree, ["Favorites"])
+                if asked(label):
+                    self._leaf(design, key, tfmt("{name} ({count})", name=label, count=count))
+            favorites = QtWidgets.QTreeWidgetItem(self.tree, [tr("Favorites")])
             for key in self._favorites():
-                if key in by_key and shown(by_key[key]["label"]):
+                if key in by_key and asked(by_key[key]["label"]):
                     self._leaf(favorites, key, by_key[key]["label"])
-            library = QtWidgets.QTreeWidgetItem(self.tree, ["Library"])
+            library = QtWidgets.QTreeWidgetItem(self.tree, [tr("Library")])
             groups = {}
             own = QtWidgets.QTreeWidgetItem(
-                self.tree, ["My Materials" if self.kind == "physical" else "My Appearances"]
+                self.tree, [tr("My Materials") if self.kind == "physical" else tr("My Appearances")]
             )
             for entry in entries:
-                if not shown(entry["label"]):
+                if not asked(entry["label"]):
                     continue
                 if entry["group"] in ("My Materials", "My Appearances"):
                     self._leaf(own, entry["key"], entry["label"])
@@ -318,6 +320,7 @@ class _Tab(QtWidgets.QWidget):
 
     def _leaf(self, parent, key, label):
         item = QtWidgets.QTreeWidgetItem(parent, [label])
+        item.setToolTip(0, label)  # (longer than the list is wide in some languages)
         item.setData(0, QtCore.Qt.UserRole, key)
         return item
 
@@ -358,7 +361,7 @@ class _Tab(QtWidgets.QWidget):
                 value.setText("")
             return
         self.star.setText(
-            "Remove from Favorites" if key in self._favorites() else "Add to Favorites"
+            tr("Remove from Favorites") if key in self._favorites() else tr("Add to Favorites")
         )
         if self.kind == "physical":
             row = material.entry(key)
@@ -394,19 +397,19 @@ class _Tab(QtWidgets.QWidget):
         else:
             set_look_favorite(key, on)
         self.fill()
-        self.browser.say("Added to Favorites." if on else "Removed from Favorites.")
+        self.browser.say(tr("Added to Favorites.") if on else tr("Removed from Favorites."))
 
     def assign_selected(self):
         key = self.selected_key()
         if not key:
-            raise material.MaterialError("Pick a material first.")
+            raise material.MaterialError(tr("Pick a material first."))
         doc = App.ActiveDocument
         targets = selected_bodies(meshes=self.kind == "physical")
         if doc is None or not targets:
             raise material.MaterialError(
-                "Select the bodies first (in the browser or the 3D view), then Assign."
+                tr("Select the bodies first (in the browser or the 3D view), then Assign.")
             )
-        doc.openTransaction("Physical Material" if self.kind == "physical" else "Appearance")
+        doc.openTransaction("Physical Material" if self.kind == "physical" else "Appearance")  # no-tr
         try:
             for body in targets:
                 if self.kind == "physical":
@@ -429,7 +432,7 @@ class _Tab(QtWidgets.QWidget):
         else:
             label = find_look(key)["label"]
         self.fill()
-        self.browser.say("%s: %s." % (", ".join(b.Label for b in targets), label))
+        self.browser.say(tfmt("{bodies}: {name}.", bodies=", ".join(b.Label for b in targets), name=label))
 
     def show_new(self):
         self.new_box.setVisible(True)
@@ -460,14 +463,14 @@ class _Tab(QtWidgets.QWidget):
         self.new_value.clear()
         self.new_box.setVisible(False)
         self.fill()
-        own = "My Materials" if self.kind == "physical" else "My Appearances"
+        own = tr("My Materials") if self.kind == "physical" else tr("My Appearances")
         self.select(key, own)
-        self.browser.say("%s made: it is in %s." % (label, own))
+        self.browser.say(tr("{name} made: it is in {group}.", name=label, group=own))
 
     def delete_selected(self):
         key = self.selected_key()
         if not key or not str(key).startswith(("user:", "my:")):
-            raise material.MaterialError("Only your own materials and appearances are deleted.")
+            raise material.MaterialError(tr("Only your own materials and appearances are deleted."))
         if self.kind == "physical":
             label = material.entry(key)["label"]
             material.delete_user_material(key)
@@ -477,7 +480,7 @@ class _Tab(QtWidgets.QWidget):
             delete_look(key)
             set_look_favorite(key, False)
         self.fill()
-        self.browser.say("%s deleted (bodies keep what they were given)." % label)
+        self.browser.say(tr("{name} deleted (bodies keep what they were given).", name=label))
 
 
 def _physical(mat, prop, unit):
@@ -504,7 +507,7 @@ class MaterialBrowser(QtWidgets.QDialog):
         super().__init__(parent or Gui.getMainWindow())
         MaterialBrowser.last = self
         self.setObjectName("Fission180MaterialBrowser")
-        self.setWindowTitle("Material Browser")
+        self.setWindowTitle(tr("Material Browser"))
         self.setWindowIcon(ui_icon("material"))
         self.resize(760, 520)
         layout = QtWidgets.QVBoxLayout(self)
@@ -512,8 +515,8 @@ class MaterialBrowser(QtWidgets.QDialog):
         self.tabs.setObjectName("Fission180MaterialTabs")
         self.physical = _Tab(self, "physical")
         self.appearance = _Tab(self, "appearance")
-        self.tabs.addTab(self.physical, "Physical")
-        self.tabs.addTab(self.appearance, "Appearance")
+        self.tabs.addTab(self.physical, tr("Physical"))
+        self.tabs.addTab(self.appearance, tr("Appearance"))
         layout.addWidget(self.tabs, 1)
         self.message = QtWidgets.QLabel("")
         self.message.setObjectName("Fission180MaterialMessage")
@@ -521,7 +524,7 @@ class MaterialBrowser(QtWidgets.QDialog):
         layout.addWidget(self.message)
         row = QtWidgets.QHBoxLayout()
         row.addStretch(1)
-        close = QtWidgets.QPushButton("Close")
+        close = QtWidgets.QPushButton(tr("Close"))
         close.setObjectName("Fission180MaterialClose")
         close.clicked.connect(self.reject)
         row.addWidget(close)
@@ -570,9 +573,9 @@ def show():
 class ManageMaterialsCommand:
     def GetResources(self):
         return {
-            "MenuText": "Manage Materials",
-            "ToolTip": "The physical materials and appearances: In This Design, Favorites, "
-            "the library and your own",
+            "MenuText": tr("Manage Materials"),
+            "ToolTip": tr("The physical materials and appearances: In This Design, Favorites, "
+            "the library and your own"),
             "Pixmap": ui_icon_path("material"),
         }
 
@@ -584,7 +587,7 @@ class ManageMaterialsCommand:
             show()
         except Exception as exc:
             warn("Manage Materials: %s" % exc)
-            commands.tell("Manage Materials could not open: %s" % exc)
+            commands.tell(tr("Manage Materials could not open: {error}", error=str(exc)))
 
 
 COMMANDS = {"Fission180_ManageMaterials": ManageMaterialsCommand}

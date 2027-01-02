@@ -21,6 +21,7 @@ from .ecad import route as routing
 from .ecad.model import Fact
 from .electronics_canvas import ALT, CTRL, SHIFT, Tool, length_text, read_length
 from .electronics_pcb_draw import _shape_prims, title
+from .i18n import tjoin, tr, trn
 
 MM = 1_000_000
 
@@ -141,11 +142,11 @@ class MoveTool(BoardTool):
     """Move: a click picks up, a click puts down; or a drag (`keys` and where it began). Right-click turns 90 degrees, the
     middle button turns the part over."""
 
-    name = "Move"
-    hint = "Click what to move"
+    name = tr("Move")
+    hint = tr("Click what to move")
     keys = ("Left", "Right", "Up", "Down")
 
-    def __init__(self, editor, keys=(), at=None, drag=False, label="Move"):
+    def __init__(self, editor, keys=(), at=None, drag=False, label=tr("Move")):
         super().__init__(editor)
         self.draft, self.drag, self.label = None, drag, label
         self.wanted, self.at = list(keys), at
@@ -180,7 +181,7 @@ class MoveTool(BoardTool):
             found = board_ops.named(design, uids)
             locked = [board_ops.title(kind, one) for kind, one in found if one.locked]
             if locked and self.field is None:
-                raise board_ops.BoardError("%s is locked: unlock it to move it." % locked[0])
+                raise board_ops.BoardError(tr("{thing} is locked: unlock it to move it.", thing=locked[0]))
             board_ops._outline_free(design, found)
         except ValueError as exc:
             editor.say(str(exc))
@@ -211,7 +212,7 @@ class MoveTool(BoardTool):
         self.moved = False
         self._drawn = None
         self.canvas.lift(self.editor.keys_of(self.draft.touched))
-        self.say("Click to put it down. Right-click turns it, the middle button turns it over, Esc leaves it where it was")
+        self.say(tr("Click to put it down. Right-click turns it, the middle button turns it over, Esc leaves it where it was"))
         self.editor.moving(self.draft)
 
     def _to(self, x, y, mods):
@@ -229,8 +230,8 @@ class MoveTool(BoardTool):
         self.last, self.moved, self._drawn = goal, True, None
         self.canvas.lift(self.editor.keys_of(self.draft.touched))
         self.editor.moving(self.draft)
-        self.say("%s   %s from where it was. Right-click turns it, the middle button turns it over" % (
-            self._place(goal), "X %s  Y %s" % (self.length(goal[0] - self.base[0]), self.length(goal[1] - self.base[1]))))
+        self.say(tr("{place}   {shift} from where it was. Right-click turns it, the middle button turns it over",
+                    place=self._place(goal), shift="X %s  Y %s" % (self.length(goal[0] - self.base[0]), self.length(goal[1] - self.base[1]))))
 
     def _place(self, at):
         x, y = self.editor.shown_place(*at)
@@ -240,7 +241,7 @@ class MoveTool(BoardTool):
         if self.draft is None:
             keys = self.wanted if self.drag else self.canvas.pick(x, y, self.editor.can_move)[:1]
             if not keys:
-                self.editor.say("There is nothing to move here.")
+                self.editor.say(tr("There is nothing to move here."))
                 return
             if not self.drag and keys[0] in self.canvas.selection:
                 keys = list(self.canvas.selection)
@@ -279,7 +280,7 @@ class MoveTool(BoardTool):
             self.canvas.stop(self)
         else:
             self.wanted = []
-            self.say("Click what to move, Esc ends")
+            self.say(tr("Click what to move, Esc ends"))
 
     def _turn(self, degrees):
         if self.draft is None or self.field:
@@ -295,7 +296,7 @@ class MoveTool(BoardTool):
         design, uids = self.draft.design, list(self.draft.uids)
         parts = [one for kind, one in board_ops.named(design, uids) if kind == "footprint"]
         if not parts:
-            self.editor.say("Only a part can be turned over.")
+            self.editor.say(tr("Only a part can be turned over."))
             return True
         self.draft.follow = []  # (its traces are on the other side now)
         self._do(lambda d: board_ops.flip(d, uids))
@@ -342,7 +343,7 @@ class MoveTool(BoardTool):
         self._leave()
         if self.drag or self.wanted:
             return False  # (one thing: the tool ends with it)
-        self.say("Click what to move, Esc ends")
+        self.say(tr("Click what to move, Esc ends"))
         return True
 
     def _leave(self):
@@ -378,9 +379,9 @@ class PlaceTool(MoveTool):
     """New things on the pointer: a click puts them down. `make()` -> [things] at (0, 0) about, anew for each one placed; once:
     only one."""
 
-    name = "Place"
+    name = tr("Place")
 
-    def __init__(self, editor, make, label="Place", once=False, turned=0, side="front"):
+    def __init__(self, editor, make, label=tr("Place"), once=False, turned=0, side="front"):
         super().__init__(editor, label=label)
         self.make, self.once, self.turned, self.side = make, once, turned, side
 
@@ -419,8 +420,8 @@ class PlaceTool(MoveTool):
 class RouteTool(BoardTool):
     """Route Manual."""
 
-    name = "Route Manual"
-    hint = "Click a pad, a trace, a via or an airwire"
+    name = tr("Route Manual")
+    hint = tr("Click a pad, a trace, a via or an airwire")
     keys = ("Space", "Backspace", "Enter", "/", "Ctrl+Up", "Ctrl+Down", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "Tab")
     SETTLE_MS = 60
 
@@ -491,7 +492,7 @@ class RouteTool(BoardTool):
         try:
             router.start(x, y, layer, self.reach)
             if router.begun_on is not None and not router.net and router.begun_on.kind == "pad":
-                editor.say("This pad has no net: the trace joins nothing on the schematic.")
+                editor.say(tr("This pad has no net: the trace joins nothing on the schematic."))
         except ValueError as exc:
             wire = editor.airwire_at(x, y, self.reach)
             if wire is None:
@@ -553,15 +554,15 @@ class RouteTool(BoardTool):
         self._lift()
         router = self.router
         made = router.proposal
-        words = "%s   %s wide   %s long on %s" % (router.net or "no net", self.length(router.width), self.length(router.length),
-                                                title(self.editor.design.board, router.layer))
+        words = tr("{net}   {width} wide   {length} long on {layer}.", net=router.net or tr("no net"), width=self.length(router.width),
+                   length=self.length(router.length), layer=title(self.editor.design.board, router.layer))
         if made.reached:
-            words += ".   Click to end it here"
+            hint = tr("Click to end it here")
         elif not made.legal or made.blocked:
-            words += ".   " + router.why_not()
+            hint = router.why_not()
         else:
-            words += ".   Space: via and the other side, Backspace: a corner back, right-click: the other corner"
-        self.say(words)
+            hint = tr("Space: via and the other side, Backspace: a corner back, right-click: the other corner")
+        self.say(tjoin("   ", [words, hint]))
 
     def _why(self):
         words = self.router.why_not()
@@ -581,7 +582,7 @@ class RouteTool(BoardTool):
         self._again.stop()
         self.canvas.lift(())
         if router is not None and router.pieces:
-            words = "Route %s" % router.net if router.net else "Route"
+            words = tr("Route {net}", net=router.net) if router.net else tr("Route")
 
             def put(design):
                 new, gone = router.commit(design)
@@ -591,7 +592,8 @@ class RouteTool(BoardTool):
         self.left = []
         self.editor.light_net("")
         count = self.editor.open_count
-        self.say(("%d still to be routed. " % count if count else "Everything is routed. " if arrived else "") + RouteTool.hint)
+        begin = [trn("{n} still to be routed.", "{n} still to be routed.", count, about="connections")] if count else [tr("Everything is routed.")] if arrived else []
+        self.say(tjoin(" ", begin + [RouteTool.hint]))
         self.editor.options_changed()
 
     def double(self, x, y, mods=frozenset()):
@@ -642,7 +644,7 @@ class RouteTool(BoardTool):
             return True
         if name in "0123456789." or name == "Tab":
             at = self.canvas.at or self.router.at
-            box = self.canvas.ask(*at, "" if name == "Tab" else name, self._typed, hint="Width of the trace")
+            box = self.canvas.ask(*at, "" if name == "Tab" else name, self._typed, hint=tr("Width of the trace"))
             box.setCursorPosition(len(box.text()))
             box.deselect()
             return True
@@ -659,14 +661,14 @@ class RouteTool(BoardTool):
         if self.busy:
             self.router.set_width(width)
         elif width and width < self.editor.design.rules.track:
-            raise board_ops.BoardError("The rules ask for traces of %s or more." % self.length(self.editor.design.rules.track))
+            raise board_ops.BoardError(tr("The rules ask for traces of {width} or more.", width=self.length(self.editor.design.rules.track)))
         self.editor.routing["width"] = width
         self.editor.options_changed()
         self.canvas.update()
 
     def set_via(self, size, drill):
         if size and drill and drill >= size:
-            raise board_ops.BoardError("A via's hole is smaller than the via.")
+            raise board_ops.BoardError(tr("A via's hole is smaller than the via."))
         self.editor.routing.update(via=size, drill=drill)
         if self.busy:
             self.router.set_via(size, drill)
@@ -760,24 +762,24 @@ class RouteTool(BoardTool):
         rules = editor.nets
         net = self.router.net if self.busy else ""
         size, drill = rules.via(net)
-        modes = [("walk", "Walkaround"), ("push", "Push"), ("stop", "Stop at Obstacle"), ("ignore", "Ignore Obstacle")]
+        modes = [("walk", tr("Walkaround")), ("push", tr("Push", about="a new trace pushes the others aside")), ("stop", tr("Stop at Obstacle")), ("ignore", tr("Ignore Obstacle"))]
         return [
-            Row("Signal", "info", net or "none yet"),
-            Row("Layer", "choice", editor.look.active, self.change_layer, [(n, title(editor.design.board, n)) for n in editor.design.board.copper]),
-            Row("Width", "length", how["width"] or rules.width(net), self.set_width, hint="0: the width of the net class"),
-            Row("Via", "length", how["via"] or size, lambda v: self.set_via(v, how["drill"]), hint="0: the via of the net class"),
-            Row("Via hole", "length", how["drill"] or drill, lambda v: self.set_via(how["via"], v)),
-            Row("Obstacles", "choice", how["mode"], self.set_mode, modes),
-            Row("Corners", "choice", how["corner"], self.set_corner,
-                [("45", "45 degrees"), ("90", "90 degrees"), ("free", "Any angle"), ("arc", "Rounded")]),
-            Row("Remove loops", "bool", how["loops"], lambda on: how.update(loops=on),
-                hint="An older way of the same net that the new trace makes needless goes"),
+            Row(tr("Signal"), "info", net or tr("none yet")),
+            Row(tr("Layer"), "choice", editor.look.active, self.change_layer, [(n, title(editor.design.board, n)) for n in editor.design.board.copper]),
+            Row(tr("Width"), "length", how["width"] or rules.width(net), self.set_width, hint=tr("0: the width of the net class")),
+            Row(tr("Via"), "length", how["via"] or size, lambda v: self.set_via(v, how["drill"]), hint=tr("0: the via of the net class")),
+            Row(tr("Via hole"), "length", how["drill"] or drill, lambda v: self.set_via(how["via"], v)),
+            Row(tr("Obstacles"), "choice", how["mode"], self.set_mode, modes),
+            Row(tr("Corners", about="how a trace turns"), "choice", how["corner"], self.set_corner,
+                [("45", tr("45 degrees")), ("90", tr("90 degrees")), ("free", tr("Any angle")), ("arc", tr("Rounded", about="how a corner is cut"))]),
+            Row(tr("Remove loops"), "bool", how["loops"], lambda on: how.update(loops=on),
+                hint=tr("An older way of the same net that the new trace makes needless goes")),
         ]
 
 
 class ViaTool(BoardTool):
-    name = "Via"
-    hint = "Click where the via goes; its net is what it lands on"
+    name = tr("Via")
+    hint = tr("Click where the via goes; its net is what it lands on")
 
     def __init__(self, editor):
         super().__init__(editor)
@@ -807,12 +809,12 @@ class ViaTool(BoardTool):
         spot = world.via_place(x, y, size, drill, net, None, own)
         if spot is None:
             blocks = world.via_blocks(x, y, size, drill, net, None, own)
-            who = routing.Router.name_of(blocks[0].item) if blocks else "something"
-            self.editor.say("There is no room for a via here: %s is too near." % who)
+            self.editor.say(tr("There is no room for a via here: {thing} is too near.", thing=routing.Router.name_of(blocks[0].item)) if blocks
+                            else tr("There is no room for a via here: something is too near."))
             return
-        if self.editor.edit("Via", lambda design: board_ops.add_via(design, *spot, net, size, drill), ("board", "board_vias", "board_zones")):
+        if self.editor.edit(tr("Via"), lambda design: board_ops.add_via(design, *spot, net, size, drill), ("board", "board_vias", "board_zones")):
             if spot != (x, y):
-                self.editor.say(Fact("The via was moved %s to keep the rules." % self.length(math.dist(spot, (x, y)))))
+                self.editor.say(Fact(tr("The via was moved {distance} to keep the rules.", distance=self.length(math.dist(spot, (x, y))))))
 
     def paint(self, painter, view, palette):
         if self.at:
@@ -832,15 +834,15 @@ class ViaTool(BoardTool):
             editor.options_changed()
 
         return [
-            Row("Signal", "choice", how.get("via_net", ""), lambda net: put(via_net=net), [("", "What it lands on")] + [(n, n) for n in editor.net_names()]),
-            Row("Diameter", "length", how["via"] or size, lambda v: put(via=v), hint="0: the via of the net class"),
-            Row("Hole", "length", how["drill"] or drill, lambda v: put(drill=v)),
+            Row(tr("Signal"), "choice", how.get("via_net", ""), lambda net: put(via_net=net), [("", tr("What it lands on"))] + [(n, n) for n in editor.net_names()]),
+            Row(tr("Diameter"), "length", how["via"] or size, lambda v: put(via=v), hint=tr("0: the via of the net class")),
+            Row(tr("Hole"), "length", how["drill"] or drill, lambda v: put(drill=v)),
         ]
 
 
 class RipupTool(BoardTool):
-    name = "Ripup"
-    hint = "Click a trace or a via: it goes back to an airwire. Shift: all of it from pad to pad, Ctrl: the whole net"
+    name = tr("Ripup")
+    hint = tr("Click a trace or a via: it goes back to an airwire. Shift: all of it from pad to pad, Ctrl: the whole net")
     cursor = QtCore.Qt.PointingHandCursor
 
     def __init__(self, editor, whole=""):
@@ -856,7 +858,7 @@ class RipupTool(BoardTool):
     def press(self, x, y, mods=frozenset()):
         found = self._found(x, y)
         if not found:
-            self.editor.say("Click a trace or a via.")
+            self.editor.say(tr("Click a trace or a via."))
             return
         whole = "net" if CTRL in mods else "path" if SHIFT in mods else self.whole
         self.editor.rip_up([found[0]], whole)
@@ -875,7 +877,7 @@ class ShapeTool(BoardTool):
         self.name, self.done, self.closed, self.layer, self.rows = name, done, closed, layer, rows
         self.points, self.at = [], None
         self.free = False
-        self.hint = hint or "Click the first corner"
+        self.hint = hint or tr("Click the first corner")
 
     def _next(self, x, y, mods):
         x, y = self.snap(x, y, mods)
@@ -905,8 +907,8 @@ class ShapeTool(BoardTool):
         if self.most and len(self.points) == self.most:
             self._end()
             return
-        self.say("Click the next corner; / for any angle, a number for the length, Backspace takes one back, %s" % (
-            "Enter or a click on the first one closes it" if self.closed else "Enter or a double click ends it"))
+        self.say(tr("Click the next corner; / for any angle, a number for the length, Backspace takes one back, Enter or a click on the first one closes it") if self.closed
+                 else tr("Click the next corner; / for any angle, a number for the length, Backspace takes one back, Enter or a double click ends it"))
 
     def move(self, x, y, mods=frozenset()):
         self.at = self.points[0] if self._closes(x, y) else self._next(x, y, mods)
@@ -923,10 +925,10 @@ class ShapeTool(BoardTool):
             return True
         if name == "/":
             self.free = not self.free
-            self.editor.say(Fact("Any angle." if self.free else "Along the axes and at 45 degrees."))
+            self.editor.say(Fact(tr("Any angle.") if self.free else tr("Along the axes and at 45 degrees.")))
             return True
         if name in tuple("0123456789.-") and self.points and self.at:
-            box = self.canvas.ask(*self.at, name, self._typed, hint="Length")
+            box = self.canvas.ask(*self.at, name, self._typed, hint=tr("Length"))
             box.deselect()
             return True
         return False
@@ -939,24 +941,24 @@ class ShapeTool(BoardTool):
         x0, y0 = self.points[-1]
         long = math.hypot(self.at[0] - x0, self.at[1] - y0)
         if not long or far <= 0:
-            return "Move the pointer to where the line goes, then type how long it is."
+            return tr("Move the pointer to where the line goes, then type how long it is.")
         self.points.append((x0 + round((self.at[0] - x0) / long * far), y0 + round((self.at[1] - y0) / long * far)))
         return None
 
     def _end(self):
         points, self.points = self.points, []
         if len(points) < (3 if self.closed else 2):
-            self.editor.say("That needs %s corners or more." % ("three" if self.closed else "two"))
+            self.editor.say(tr("That needs three corners or more.") if self.closed else tr("That needs two corners or more."))
             self.points = points
             return
         self.done(points)
         if self.canvas.tool is self:
-            self.say(self.hint if self.points else "Click the first corner of the next one, Esc ends")
+            self.say(self.hint if self.points else tr("Click the first corner of the next one, Esc ends"))
 
     def cancel(self):
         if self.points:
             self.points = []
-            self.say("Click the first corner")
+            self.say(tr("Click the first corner"))
             return True
         return False
 
@@ -1014,14 +1016,14 @@ class BoxTool(BoardTool):
         super().__init__(editor)
         self.name, self.done, self.layer, self.rows = name, done, layer, rows
         self.first = self.at = None
-        self.hint = "Click a corner"
+        self.hint = tr("Click a corner")
         self.dragged = False
 
     def press(self, x, y, mods=frozenset()):
         spot = self.snap(x, y, mods)
         if self.first is None:
             self.first = self.at = spot
-            self.say("Click the opposite corner, or type the size: 40 x 30")
+            self.say(tr("Click the opposite corner, or type the size: 40 x 30"))
         else:
             self._end(spot)
 
@@ -1044,7 +1046,7 @@ class BoxTool(BoardTool):
     def key(self, name, mods=frozenset()):
         if self.first is None or name not in self.keys:
             return False
-        box = self.canvas.ask(*(self.at or self.first), name, self._typed, hint="Width x height")
+        box = self.canvas.ask(*(self.at or self.first), name, self._typed, hint=tr("Width x height"))
         box.deselect()
         return True
 
@@ -1057,7 +1059,7 @@ class BoxTool(BoardTool):
         if len(sizes) == 1:
             sizes *= 2
         if len(sizes) != 2 or min(sizes) <= 0:
-            return "Type a width and a height, for example 40 x 30."
+            return tr("Type a width and a height, for example 40 x 30.")
         x0, y0 = self.first
         x, y = self.at or (x0 + 1, y0 + 1)
         self._end((x0 + (sizes[0] if x >= x0 else -sizes[0]), y0 + (sizes[1] if y >= y0 else -sizes[1])))
@@ -1092,13 +1094,13 @@ class RoundTool(BoardTool):
         super().__init__(editor)
         self.name, self.done, self.layer, self.rows = name, done, layer, rows
         self.first = self.at = None
-        self.hint = "Click the middle"
+        self.hint = tr("Click the middle")
 
     def press(self, x, y, mods=frozenset()):
         spot = self.snap(x, y, mods)
         if self.first is None:
             self.first = self.at = spot
-            self.say("Click a point on the circle, or type its diameter")
+            self.say(tr("Click a point on the circle, or type its diameter"))
         elif spot != self.first:
             self._end(math.dist(spot, self.first))
 
@@ -1113,7 +1115,7 @@ class RoundTool(BoardTool):
     def key(self, name, mods=frozenset()):
         if self.first is None or name not in self.keys:
             return False
-        self.canvas.ask(*(self.at or self.first), name, self._typed, hint="Diameter").deselect()
+        self.canvas.ask(*(self.at or self.first), name, self._typed, hint=tr("Diameter")).deselect()
         return True
 
     def _typed(self, text):
@@ -1122,7 +1124,7 @@ class RoundTool(BoardTool):
         except ValueError as exc:
             return str(exc)
         if size <= 0:
-            return "A diameter is more than 0."
+            return tr("A diameter is more than 0.")
         self._end(size / 2)
         return None
 
@@ -1140,7 +1142,7 @@ class RoundTool(BoardTool):
         layer = self.layer() if callable(self.layer) else self.layer
         painter.setPen(QtGui.QPen(palette.colour(layer or "outline"), 1.8 / view.scale))
         painter.drawEllipse(QtCore.QPointF(*self.first), r, r)
-        _words(painter, view, palette, self.at, "%s across" % self.length(2 * r))
+        _words(painter, view, palette, self.at, tr("{size} across", size=self.length(2 * r)))
 
     def options(self):
         return self.rows() if self.rows else []
@@ -1180,7 +1182,7 @@ class GatherTool(BoardTool):
     def press(self, x, y, mods=frozenset()):
         wire = self.editor.airwire_at(x, y, self.reach * 1.6)
         if wire is None:
-            return self.editor.say("Click on an airwire.")
+            return self.editor.say(tr("Click on an airwire."))
         if wire[0] in self.nets:
             self.nets.remove(wire[0])
         else:
@@ -1188,7 +1190,7 @@ class GatherTool(BoardTool):
         self._told()
 
     def _told(self):
-        self.say("%s. Enter routes %s" % (", ".join(self.nets), "it" if len(self.nets) == 1 else "them") if self.nets else self.first)
+        self.say(trn("{nets}. Enter routes it", "{nets}. Enter routes them", len(self.nets), nets=", ".join(self.nets)) if self.nets else self.first)
         self.update()
 
     def key(self, name, mods=frozenset()):
@@ -1198,7 +1200,7 @@ class GatherTool(BoardTool):
                 self.done(nets)
                 self._told()
             else:
-                self.editor.say("Click on an airwire first.")
+                self.editor.say(tr("Click on an airwire first."))
             return True
         if name == "Backspace" and self.nets:
             self.nets.pop()
@@ -1221,8 +1223,8 @@ class GatherTool(BoardTool):
 class MeasureTool(BoardTool):
     """The distance between two places; it takes pads, vias, ends of traces and corners of the outline exactly."""
 
-    name = "Measure"
-    hint = "Click the first place"
+    name = tr("Measure")
+    hint = tr("Click the first place")
     command = "Fission180_ElecPcbMeasure"
 
     def __init__(self, editor):
@@ -1243,7 +1245,7 @@ class MeasureTool(BoardTool):
         spot = self._spot(x, y, mods)
         if self.first is None or self.second is not None:
             self.first, self.second = spot, None
-            self.say("Click the second place")
+            self.say(tr("Click the second place"))
         else:
             self.second = spot
             self._tell(spot)

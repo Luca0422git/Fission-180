@@ -1,0 +1,3579 @@
+# Fission 180 in Indonesian (Bahasa Indonesia): ribbon.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/command_options.py
+msgid "Change Keyboard Shortcut"
+msgstr "Ubah Pintasan Keyboard"
+
+#: fission180/command_options.py
+msgid "Change Keyboard Shortcut..."
+msgstr "Ubah Pintasan Keyboard..."
+
+#: fission180/command_options.py
+msgctxt "empty a field"
+msgid "Clear"
+msgstr "Kosongkan"
+
+#: fission180/command_options.py
+msgid "Current: none"
+msgstr "Saat ini: tidak ada"
+
+#: fission180/command_options.py
+msgid "Current: {key}"
+msgstr "Saat ini: {key}"
+
+#: fission180/command_options.py
+msgid "Give the command its default key back"
+msgstr "Kembalikan perintah ini ke tombol bawaannya"
+
+#: fission180/command_options.py
+msgid "No key for this command"
+msgstr "Tanpa tombol untuk perintah ini"
+
+#: fission180/command_options.py
+msgid "No key: the command runs from the menus."
+msgstr "Tanpa tombol: perintah dijalankan dari menu."
+
+#: fission180/command_options.py
+msgid "One key please, with Shift, Ctrl or Alt if you like."
+msgstr "Satu tombol saja, boleh dengan Shift, Ctrl, atau Alt."
+
+#: fission180/command_options.py
+msgid "Override"
+msgstr "Timpa"
+
+#: fission180/command_options.py
+msgid "Press the new key for <b>{command}</b> (with Shift, Ctrl or Alt if you like)."
+msgstr "Tekan tombol baru untuk <b>{command}</b> (boleh dengan Shift, Ctrl, atau Alt)."
+
+#: fission180/command_options.py
+msgid "Put the toolbar back as it came: every group's own commands, nothing pinned?"
+msgstr "Kembalikan bilah alat ke keadaan aslinya: setiap grup dengan perintahnya sendiri, tanpa sematan?"
+
+#: fission180/command_options.py
+#: fission180/ribbon_ui.py
+msgid "Reset All Toolbar Customization"
+msgstr "Reset Semua Penyesuaian Bilah Alat"
+
+#: fission180/command_options.py
+msgid "{key} is the key of {others}. Override gives it to {command} and takes it away from {others}."
+msgstr "{key} adalah tombol untuk {others}. Timpa memberikannya ke {command} dan mengambilnya dari {others}."
+
+#: fission180/commands.py
+msgid "Create a sketch: click an origin plane or a flat face (creates a body if needed)"
+msgstr "Buat sketsa: klik bidang titik asal atau muka datar (membuat bodi jika perlu)"
+
+#: fission180/commands.py
+#: fission180/prefs_core.py
+msgid "Diagnostics"
+msgstr "Diagnostik"
+
+#: fission180/commands.py
+msgid "Find and run any command by name"
+msgstr "Temukan dan jalankan perintah apa pun menurut namanya"
+
+#: fission180/commands.py
+msgid "Finish the open command first (OK or Cancel in the panel on the right)."
+msgstr "Selesaikan dahulu perintah yang terbuka (OK atau Batal di panel sebelah kanan)."
+
+#: fission180/commands.py
+#: fission180/derive_ui.py
+#: fission180/home_ui.py
+#: fission180/ribbon_config.py
+msgid "New Design"
+msgstr "Desain Baru"
+
+#: fission180/commands.py
+msgid "Nothing to redo while a command is open: finish or cancel it first."
+msgstr "Tidak ada yang dapat diulangi selama perintah terbuka: selesaikan atau batalkan dahulu."
+
+#: fission180/commands.py
+msgid "Nothing to redo."
+msgstr "Tidak ada yang dapat diulangi."
+
+#: fission180/commands.py
+msgid "Nothing to undo."
+msgstr "Tidak ada yang dapat diurungkan."
+
+#: fission180/commands.py
+msgid "Restore Original Shortcuts"
+msgstr "Pulihkan Pintasan Asli"
+
+#: fission180/commands.py
+msgid "Search Commands"
+msgstr "Cari Perintah"
+
+#: fission180/commands.py
+msgid "Show or hide the feature timeline"
+msgstr "Tampilkan atau sembunyikan linimasa fitur"
+
+#: fission180/commands.py
+msgid "Show versions and any commands Fission 180 could not find"
+msgstr "Tampilkan versi dan perintah yang tidak ditemukan Fission 180"
+
+#: fission180/commands.py
+msgid "Start a design: creates a document and a body if needed"
+msgstr "Mulai desain: membuat dokumen, dan bodi jika perlu"
+
+#: fission180/commands.py
+msgid "The body here is a lattice, which is a mesh and no solid. Do this before the lattice: drag the marker in the timeline to just before the Volumetric Lattice step."
+msgstr "Bodi di sini adalah lattice, yaitu mesh dan bukan solid. Lakukan ini sebelum lattice: seret penanda di linimasa ke tepat sebelum langkah Lattice Volumetrik."
+
+#: fission180/commands.py
+msgid "The body here is a mesh and no solid. Use the tools of the MESH tab, or make a solid of it with MESH > Convert Mesh."
+msgstr "Bodi di sini adalah mesh dan bukan solid. Gunakan alat di tab MESH, atau jadikan solid dengan MESH > Konversi Mesh."
+
+#: fission180/commands.py
+msgid "Toggle Timeline"
+msgstr "Alihkan Linimasa"
+
+#: fission180/commands.py
+msgid "Undo the Fusion-style shortcut map"
+msgstr "Urungkan peta pintasan bergaya Fusion"
+
+#: fission180/commands.py
+msgid "{command} cannot start now. {why}"
+msgstr "{command} tidak dapat dimulai sekarang. {why}"
+
+#: fission180/commands.py
+msgid "{command} is a FreeCAD command that cannot run in Fission 180."
+msgstr "{command} adalah perintah FreeCAD yang tidak dapat dijalankan di Fission 180."
+
+#: fission180/commands.py
+msgid "{command} is not part of this copy of Fission 180."
+msgstr "{command} tidak tersedia di salinan Fission 180 ini."
+
+#: fission180/commands.py
+msgid "{command} works in a design: open one, or click New design."
+msgstr "{command} bekerja di dalam desain: buka satu desain, atau klik Desain Baru."
+
+#: fission180/commands.py
+#: fission180/sketch_move_ui.py
+#: fission180/sketch_pick_ui.py
+#: fission180/sketch_tools_ui.py
+msgid "{command} works inside a sketch: click Create Sketch (or edit a sketch) first."
+msgstr "{command} bekerja di dalam sketsa: klik Buat Sketsa (atau edit sketsa) dahulu."
+
+#: fission180/freecad_tools_ui.py
+msgid "All of FreeCAD's tools: switch to one of its workbenches (Part Design, Part, TechDraw, FEM...). Your designs stay open; Back to Fission 180 returns."
+msgstr "Semua alat FreeCAD: beralih ke salah satu workbench-nya (Part Design, Part, TechDraw, FEM...). Desain Anda tetap terbuka; Kembali ke Fission 180 membawa Anda kembali."
+
+#: fission180/freecad_tools_ui.py
+msgid "Back to Fission 180"
+msgstr "Kembali ke Fission 180"
+
+#: fission180/freecad_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "FreeCAD Tools"
+msgstr "Alat FreeCAD"
+
+#: fission180/freecad_tools_ui.py
+msgid "FreeCAD's {workbench} could not be opened: {error}"
+msgstr "{workbench} dari FreeCAD tidak dapat dibuka: {error}"
+
+#: fission180/freecad_tools_ui.py
+msgid "FreeCAD's {workbench} with its own menus and toolbars"
+msgstr "{workbench} dari FreeCAD dengan menu dan bilah alatnya sendiri"
+
+#: fission180/freecad_tools_ui.py
+msgid "Leave FreeCAD's interface: Fission 180's ribbon, browser and timeline"
+msgstr "Tinggalkan antarmuka FreeCAD: pita, penjelajah, dan linimasa Fission 180"
+
+#: fission180/freecad_tools_ui.py
+msgid "Switch to FreeCAD's interface:"
+msgstr "Beralih ke antarmuka FreeCAD:"
+
+#: fission180/freecad_tools_ui.py
+msgid "This is FreeCAD's own interface: all of its menus and tools. Your designs stay open. Back to Fission 180: the button at the top left."
+msgstr "Ini antarmuka FreeCAD sendiri: semua menu dan alatnya. Desain Anda tetap terbuka. Kembali ke Fission 180: tombol di kiri atas."
+
+#: fission180/marking_menu.py
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+msgid "Repeat"
+msgstr "Jalankan Lagi"
+
+#: fission180/marking_menu.py
+msgid "Repeat {command}"
+msgstr "Jalankan Lagi {command}"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "2-Point Circle"
+msgstr "Lingkaran 2 Titik"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+msgid "2-Point Rectangle"
+msgstr "Persegi Panjang 2 Titik"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "2-Tangent Circle"
+msgstr "Lingkaran Singgung 2 Garis"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_ui.py
+msgid "3-Point Arc"
+msgstr "Busur 3 Titik"
+
+#: fission180/ribbon_config.py
+msgid "3-Point Circle"
+msgstr "Lingkaran 3 Titik"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "3-Point Rectangle"
+msgstr "Persegi Panjang 3 Titik"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "3-Tangent Circle"
+msgstr "Lingkaran Singgung 3 Garis"
+
+#: fission180/ribbon_config.py
+msgid "A ball of clay made of four-cornered faces only."
+msgstr "Bola tanah liat yang hanya terdiri dari muka bersudut empat."
+
+#: fission180/ribbon_config.py
+msgid "A ball of clay with two poles."
+msgstr "Bola tanah liat dengan dua kutub."
+
+#: fission180/ribbon_config.py
+msgid "A box also takes what is hidden behind other faces"
+msgstr "Kotak pilihan juga mengambil yang tersembunyi di belakang muka lain"
+
+#: fission180/ribbon_config.py
+msgid "A box and a lid whose cut-outs follow the board (Fission 180's own)"
+msgstr "Kotak dan tutup dengan bukaan yang mengikuti papan (milik Fission 180 sendiri)"
+
+#: fission180/ribbon_config.py
+msgid "A box of clay: a rectangle on a plane, its height, faces along each side."
+msgstr "Kotak tanah liat: persegi panjang pada bidang, tingginya, jumlah muka di setiap sisi."
+
+#: fission180/ribbon_config.py
+msgid "A box: left to right takes what is fully inside, right to left what it touches"
+msgstr "Kotak: kiri ke kanan mengambil yang sepenuhnya di dalam, kanan ke kiri yang tersentuh"
+
+#: fission180/ribbon_config.py
+msgid "A cylinder of clay, without its ends."
+msgstr "Silinder tanah liat, tanpa tutup ujungnya."
+
+#: fission180/ribbon_config.py
+msgid "A design holds its board itself. Import Electronics brings one in from a file."
+msgstr "Desain sudah memuat papannya sendiri. Impor Elektronika mengambilnya dari berkas."
+
+#: fission180/ribbon_config.py
+msgid "A design holds its schematic itself. Import Electronics brings one in from a file."
+msgstr "Desain sudah memuat skematiknya sendiri. Impor Elektronika mengambilnya dari berkas."
+
+#: fission180/ribbon_config.py
+msgid "A drawing's sheets"
+msgstr "Lembar dalam gambar teknik"
+
+#: fission180/ribbon_config.py
+msgid "A flat sheet of clay on a plane."
+msgstr "Lembaran datar tanah liat pada bidang."
+
+#: fission180/ribbon_config.py
+msgid "A free shape drawn around things; the direction works like the box"
+msgstr "Bentuk sembarang yang digambar mengelilingi objek; arahnya bekerja seperti pada kotak"
+
+#: fission180/ribbon_config.py
+msgid "A KiCad or EAGLE design or library into this design"
+msgstr "Desain atau pustaka KiCad atau EAGLE ke dalam desain ini"
+
+#: fission180/ribbon_config.py
+msgid "A mesh body bigger or smaller by a factor, the same all round or per direction."
+msgstr "Bodi mesh diperbesar atau diperkecil dengan faktor, sama ke segala arah atau per arah."
+
+#: fission180/ribbon_config.py
+msgid "A mesh body into a solid body: faceted, or prismatic (flat faces merged)."
+msgstr "Bodi mesh menjadi bodi solid: bersegi, atau prismatik (muka datar disatukan)."
+
+#: fission180/ribbon_config.py
+msgid "A mirrored copy that moves alike."
+msgstr "Salinan cermin yang bergerak serupa."
+
+#: fission180/ribbon_config.py
+msgid "A new edge beside the picked ones."
+msgstr "Tepi baru di samping tepi yang dipilih."
+
+#: fission180/ribbon_config.py
+msgid "A part has one symbol here. One with several units can be taken in from a KiCad library."
+msgstr "Part memiliki satu simbol di sini. Part dengan beberapa unit dapat diambil dari pustaka KiCad."
+
+#: fission180/ribbon_config.py
+msgid "A part written as a short program: its numbers can be changed, later steps go on from it."
+msgstr "Part yang ditulis sebagai program pendek: angkanya dapat diubah, dan langkah berikutnya melanjutkan darinya."
+
+#: fission180/ribbon_config.py
+msgid "A parts list of the components a view shows, with balloons."
+msgstr "Daftar part dari komponen yang ditampilkan pandangan, dengan balon."
+
+#: fission180/ribbon_config.py
+msgid "A picture on a face, flat or curved."
+msgstr "Gambar pada muka, datar atau lengkung."
+
+#: fission180/ribbon_config.py
+msgid "A reference image on a plane."
+msgstr "Gambar acuan pada bidang."
+
+#: fission180/ribbon_config.py
+msgid "a result or a reaction force over the steps of a nonlinear study"
+msgstr "hasil atau gaya reaksi sepanjang langkah studi nonlinear"
+
+#: fission180/ribbon_config.py
+msgid "A ring of clay."
+msgstr "Cincin tanah liat."
+
+#: fission180/ribbon_config.py
+msgid "A row for each configuration, with the columns you pick (a tabulated drawing)."
+msgstr "Satu baris untuk setiap konfigurasi, dengan kolom pilihan Anda (gambar teknik bertabel)."
+
+#: fission180/ribbon_config.py
+msgid "A sheet of clay given a thickness."
+msgstr "Lembaran tanah liat diberi ketebalan."
+
+#: fission180/ribbon_config.py
+msgid "A sketch of where a plane cuts a mesh body."
+msgstr "Sketsa penampang tempat bidang memotong bodi mesh."
+
+#: fission180/ribbon_config.py
+msgid "A solid body into a mesh body, at a refinement; its faces become face groups."
+msgstr "Bodi solid menjadi bodi mesh, dengan tingkat penghalusan; mukanya menjadi grup muka."
+
+#: fission180/ribbon_config.py
+msgid "A standard part (screws, O-rings, bearings ... metric or inch) and its hole."
+msgstr "Part standar (sekrup, O-ring, bantalan ... metrik atau inci) beserta lubangnya."
+
+#: fission180/ribbon_config.py
+msgid "A STEP or IGES file as a component: its parts, copies, names, colours."
+msgstr "Berkas STEP atau IGES sebagai komponen: part, salinan, nama, dan warnanya."
+
+#: fission180/ribbon_config.py
+msgid "A supplier's website in your browser; the STEP you download comes in."
+msgstr "Situs web pemasok di peramban Anda; STEP yang Anda unduh langsung masuk."
+
+#: fission180/ribbon_config.py
+msgid "A title block of your own, offered to every new drawing"
+msgstr "Etiket buatan Anda sendiri, ditawarkan untuk setiap gambar teknik baru"
+
+#: fission180/ribbon_config.py
+msgid "A view of an animation storyboard's end: the design taken apart."
+msgstr "Pandangan akhir storyboard animasi: desain dalam keadaan terurai."
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Accessibility Analysis"
+msgstr "Analisis Keterjangkauan"
+
+#: fission180/ribbon_config.py
+msgid "ACTIONS"
+msgstr "TINDAKAN"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Actual"
+msgstr "Aktual"
+
+#: fission180/ribbon_config.py
+msgid "Add Part"
+msgstr "Tambah Part"
+
+#: fission180/ribbon_config.py
+msgid "ADD-INS"
+msgstr "ADD-IN"
+
+#: fission180/ribbon_config.py
+#: fission180/scripts_ui.py
+msgid "Add-on Manager"
+msgstr "Manajer Pengaya"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Adjusted"
+msgstr "Disesuaikan"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Adjusted x 0.5"
+msgstr "Disesuaikan x 0,5"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Adjusted x 2"
+msgstr "Disesuaikan x 2"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Adjusted x 5"
+msgstr "Disesuaikan x 5"
+
+#: fission180/ribbon_config.py
+msgid "AI Panel"
+msgstr "Panel AI"
+
+#: fission180/ribbon_config.py
+msgid "All FreeCAD menus"
+msgstr "Semua menu FreeCAD"
+
+#: fission180/ribbon_config.py
+msgid "An AI rebuilds the selected body (an imported STEP, a mesh) as timeline steps, checked against the original"
+msgstr "AI membangun ulang bodi yang dipilih (STEP yang diimpor, mesh) sebagai langkah linimasa, diperiksa terhadap aslinya"
+
+#: fission180/ribbon_config.py
+msgid "An edge moved along the faces beside it."
+msgstr "Tepi digeser sepanjang muka di sampingnya."
+
+#: fission180/ribbon_config.py
+msgid "An edge replaced by two, with faces between them."
+msgstr "Satu tepi diganti dengan dua, dengan muka di antaranya."
+
+#: fission180/ribbon_config.py
+msgid "An exploded drawing of one of the design's animation storyboards"
+msgstr "Gambar teknik terurai dari salah satu storyboard animasi desain"
+
+#: fission180/ribbon_config.py
+msgid "An older version, opened from Version History, becomes the newest"
+msgstr "Versi lama, dibuka dari Riwayat Versi, menjadi yang terbaru"
+
+#: fission180/ribbon_config.py
+msgid "An open rim closed with faces."
+msgstr "Pinggiran terbuka yang ditutup dengan muka."
+
+#: fission180/ribbon_config.py
+msgid "An open rim onto a sketch curve or an edge."
+msgstr "Pinggiran terbuka dicocokkan dengan kurva sketsa atau tepi lain."
+
+#: fission180/ribbon_config.py
+msgid "An STL, OBJ, 3MF or PLY file as a mesh body."
+msgstr "Berkas STL, OBJ, 3MF, atau PLY sebagai bodi mesh."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Angular Global Load"
+msgstr "Beban Global Angular"
+
+#: fission180/ribbon_config.py
+msgid "ANIMATION"
+msgstr "ANIMASI"
+
+#: fission180/ribbon_config.py
+msgid "ANNOTATION"
+msgstr "ANOTASI"
+
+#: fission180/ribbon_config.py
+msgid "Another design as a component linked to its file (Break Link: a copy)"
+msgstr "Desain lain sebagai komponen yang tertaut ke berkasnya (Putuskan Tautan: salinan)"
+
+#: fission180/ribbon_config.py
+msgid "ASSEMBLE"
+msgstr "RAKIT"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_autoconstrain_ui.py
+msgid "AutoConstrain"
+msgstr "Batasan Otomatis"
+
+#: fission180/ribbon_config.py
+msgid "AUTOMATE"
+msgstr "OTOMATISASI"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Automatic Contacts"
+msgstr "Kontak Otomatis"
+
+#: fission180/ribbon_config.py
+msgid "Back to the folded part."
+msgstr "Kembali ke part yang terlipat."
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_bend_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Bend"
+msgstr "Tekukan"
+
+#: fission180/ribbon_config.py
+msgid "Bodies, sketches, planes and parameters into another design, linked."
+msgstr "Bodi, sketsa, bidang, dan parameter ke desain lain, tertaut."
+
+#: fission180/ribbon_config.py
+msgid "Bodies, sketches, planes and parameters of a saved design, linked."
+msgstr "Bodi, sketsa, bidang, dan parameter dari desain tersimpan, tertaut."
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Body Edges"
+msgstr "Tepi Bodi"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Body Faces"
+msgstr "Muka Bodi"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Body Vertices"
+msgstr "Verteks Bodi"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_extras.py
+#: fission180/simulation_ui.py
+msgid "Bolt Connector"
+msgstr "Konektor Baut"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Boundary Fill"
+msgstr "Isi Batas"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_modify_tools.py
+msgid "Break"
+msgstr "Putuskan"
+
+#: fission180/ribbon_config.py
+msgid "Brushes for the clay: grab, inflate, smooth, flatten, pinch."
+msgstr "Kuas untuk tanah liat: raih, kembungkan, haluskan, datarkan, cubit."
+
+#: fission180/ribbon_config.py
+msgid "CAM Processor"
+msgstr "Prosesor CAM"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+msgid "Center Diameter Circle"
+msgstr "Lingkaran Pusat-Diameter"
+
+#: fission180/ribbon_config.py
+msgid "Center Point Arc"
+msgstr "Busur Titik Pusat"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_mode.py
+msgid "Center Point Arc Slot"
+msgstr "Slot Busur Titik Pusat"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Center Point Slot"
+msgstr "Slot Titik Pusat"
+
+#: fission180/ribbon_config.py
+msgid "Center Rectangle"
+msgstr "Persegi Panjang dari Pusat"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Center to Center Slot"
+msgstr "Slot Pusat ke Pusat"
+
+#: fission180/ribbon_config.py
+msgid "Chat with an AI that builds here"
+msgstr "Mengobrol dengan AI yang membuat model di sini"
+
+#: fission180/ribbon_config.py
+msgid "Chat, your AIs, AI control on / off"
+msgstr "Obrolan, AI Anda, kontrol AI aktif / nonaktif"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_tools_ui.py
+msgid "Circumscribed Polygon"
+msgstr "Poligon Luar Lingkaran"
+
+#: fission180/ribbon_config.py
+msgid "Claude Desktop, Gemini CLI, others"
+msgstr "Claude Desktop, Gemini CLI, lainnya"
+
+#: fission180/ribbon_config.py
+msgid "Clay along sketch lines, joined where they meet."
+msgstr "Tanah liat sepanjang garis sketsa, menyatu di titik temunya."
+
+#: fission180/ribbon_config.py
+msgid "Clay from a sketch curve along a path."
+msgstr "Tanah liat dari kurva sketsa sepanjang lintasan."
+
+#: fission180/ribbon_config.py
+msgid "Clay from a sketch curve turned about an axis."
+msgstr "Tanah liat dari kurva sketsa yang diputar mengelilingi sumbu."
+
+#: fission180/ribbon_config.py
+msgid "Clay from a sketch curve, straight along a distance."
+msgstr "Tanah liat dari kurva sketsa, lurus sepanjang jarak tertentu."
+
+#: fission180/ribbon_config.py
+msgid "Clay laid around a scan and pulled onto it."
+msgstr "Tanah liat yang dibalutkan pada hasil pindaian dan ditarik ke permukaannya."
+
+#: fission180/ribbon_config.py
+msgid "Clay through two or more sketch curves."
+msgstr "Tanah liat melalui dua kurva sketsa atau lebih."
+
+#: fission180/ribbon_config.py
+msgid "Click a component on a view, then where the balloon goes."
+msgstr "Klik komponen pada pandangan, lalu tempat balonnya."
+
+#: fission180/ribbon_config.py
+msgid "Click a dimension, then more points: each one from the point before."
+msgstr "Klik dimensi, lalu titik-titik lain: masing-masing dari titik sebelumnya."
+
+#: fission180/ribbon_config.py
+msgid "Click a dimension, then more points: each one from the same start."
+msgstr "Klik dimensi, lalu titik-titik lain: masing-masing dari awal yang sama."
+
+#: fission180/ribbon_config.py
+msgid "Click a face or plane and type; Finish Sketch, then Extrude or Emboss it."
+msgstr "Klik muka atau bidang lalu ketik; Selesaikan Sketsa, lalu lakukan Extrude atau Emboss."
+
+#: fission180/ribbon_config.py
+msgid "Click a hole's edge, then where the note goes: size, depth, thread, count."
+msgstr "Klik tepi lubang, lalu tempat catatannya: ukuran, kedalaman, ulir, jumlah."
+
+#: fission180/ribbon_config.py
+msgid "Click a long view, then the two ends of the part to leave out."
+msgstr "Klik pandangan yang panjang, lalu kedua ujung bagian yang dihilangkan."
+
+#: fission180/ribbon_config.py
+msgid "Click a slanted edge of a view, then place a view square to it."
+msgstr "Klik tepi miring pada pandangan, lalu tempatkan pandangan yang tegak lurus padanya."
+
+#: fission180/ribbon_config.py
+msgid "Click a snap point on each component; component 1 moves onto component 2."
+msgstr "Klik titik snap pada setiap komponen; komponen 1 pindah ke komponen 2."
+
+#: fission180/ribbon_config.py
+msgid "Click a view, draw the cut line with two clicks, then place the section."
+msgstr "Klik pandangan, gambar garis potong dengan dua klik, lalu tempatkan potongannya."
+
+#: fission180/ribbon_config.py
+msgid "Click a view, the origin, then the place: every hole with a tag, X, Y, size."
+msgstr "Klik pandangan, titik asal, lalu tempatnya: setiap lubang dengan label, X, Y, ukuran."
+
+#: fission180/ribbon_config.py
+msgid "Click a view, then a closed boundary around what should show inside."
+msgstr "Klik pandangan, lalu batas tertutup di sekeliling bagian dalam yang harus terlihat."
+
+#: fission180/ribbon_config.py
+msgid "Click an edge, then where the text goes; type the text."
+msgstr "Klik tepi, lalu tempat teksnya; ketik teksnya."
+
+#: fission180/ribbon_config.py
+msgid "Click balloons, Enter, click where their line goes."
+msgstr "Klik balon, Enter, klik tempat garisnya."
+
+#: fission180/ribbon_config.py
+msgid "Click bend centre lines of a flat pattern view: direction, angle and radius."
+msgstr "Klik garis sumbu tekukan pada pandangan bentangan: arah, sudut, dan jari-jari."
+
+#: fission180/ribbon_config.py
+msgid "Click next to what changed: a triangle with the revision's letter."
+msgstr "Klik di samping yang berubah: segitiga dengan huruf revisi."
+
+#: fission180/ribbon_config.py
+msgid "Click the centre and the size of a circle on a view, then place it larger."
+msgstr "Klik pusat dan ukuran lingkaran pada pandangan, lalu tempatkan versi yang diperbesar."
+
+#: fission180/ribbon_config.py
+msgid "Click the dimension that stays, then the ones to space evenly from it."
+msgstr "Klik dimensi yang tetap, lalu dimensi yang diatur berjarak rata darinya."
+
+#: fission180/ribbon_config.py
+msgid "Click the holes of a pattern, Enter: marks and the line or circle through them."
+msgstr "Klik lubang dalam pola, Enter: tanda pusat dan garis atau lingkaran yang melaluinya."
+
+#: fission180/ribbon_config.py
+msgid "Click the joint's edge, then the line's start: type, side, size, length."
+msgstr "Klik tepi sambungan, lalu awal garis: jenis, sisi, ukuran, panjang."
+
+#: fission180/ribbon_config.py
+msgid "Click the origin, then each point and where its value goes."
+msgstr "Klik titik asal, lalu setiap titik dan tempat nilainya."
+
+#: fission180/ribbon_config.py
+msgid "Click to select; drag a box (left to right: fully inside, right to left: touched); hold the button on the model for Select Other"
+msgstr "Klik untuk memilih; seret kotak (kiri ke kanan: sepenuhnya di dalam, kanan ke kiri: tersentuh); tahan tombol pada model untuk Pilih yang Lain"
+
+#: fission180/ribbon_config.py
+msgid "Click two corners round what changed: a cloud with the revision's letter."
+msgstr "Klik dua sudut di sekeliling yang berubah: awan dengan huruf revisi."
+
+#: fission180/ribbon_config.py
+msgid "Click two corners, then type."
+msgstr "Klik dua sudut, lalu ketik."
+
+#: fission180/ribbon_config.py
+msgid "Click two edges: they reach to where they would meet (a rounded corner)."
+msgstr "Klik dua tepi: keduanya diperpanjang sampai titik temunya (sudut yang dibulatkan)."
+
+#: fission180/ribbon_config.py
+msgid "Close holes, turn flipped faces round, stitch cracks, or rebuild it closed."
+msgstr "Tutup lubang, balikkan muka yang terbalik, jahit retakan, atau bangun ulang hingga tertutup."
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Coincident"
+msgstr "Berimpit"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Collinear"
+msgstr "Segaris"
+
+#: fission180/ribbon_config.py
+msgid "Command Search"
+msgstr "Pencarian Perintah"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+#: fission180/versions_ui.py
+msgid "Compare"
+msgstr "Bandingkan"
+
+#: fission180/ribbon_config.py
+msgid "CONDITIONS"
+msgstr "KONDISI"
+
+#: fission180/ribbon_config.py
+msgid "CONFIGURE"
+msgstr "KONFIGURASI"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+#: fission180/sketch_explain_core.py
+msgid "Conic Curve"
+msgstr "Kurva Konik"
+
+#: fission180/ribbon_config.py
+msgid "CONNECT"
+msgstr "HUBUNGKAN"
+
+#: fission180/ribbon_config.py
+msgid "CONSTRAINTS"
+msgstr "BATASAN"
+
+#: fission180/ribbon_config.py
+msgctxt "simulation: what holds the part"
+msgid "CONSTRAINTS"
+msgstr "TUMPUAN"
+
+#: fission180/ribbon_config.py
+msgid "CONSTRUCT"
+msgstr "KONSTRUKSI"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_motion_ui.py
+#: fission180/simulation_setup_core.py
+msgid "Contact Manager"
+msgstr "Manajer Kontak"
+
+#: fission180/ribbon_config.py
+msgid "CONTACTS"
+msgstr "KONTAK"
+
+#: fission180/ribbon_config.py
+msgid "Control Point Spline"
+msgstr "Spline Titik Kontrol"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Convergence Plot"
+msgstr "Plot Konvergensi"
+
+#: fission180/ribbon_config.py
+msgid "CONVERT"
+msgstr "KONVERSI"
+
+#: fission180/ribbon_config.py
+#: fission180/sm_convert_ui.py
+#: fission180/unfold_ui.py
+msgid "Convert to Sheet Metal"
+msgstr "Konversi ke Pelat Logam"
+
+#: fission180/ribbon_config.py
+msgid "COOLING"
+msgstr "PENDINGINAN"
+
+#: fission180/ribbon_config.py
+msgid "Copies about an axis that move alike."
+msgstr "Salinan di sekeliling sumbu yang bergerak serupa."
+
+#: fission180/ribbon_config.py
+msgid "COPPER POUR"
+msgstr "AREA TEMBAGA"
+
+#: fission180/ribbon_config.py
+msgid "Copy a jointed component (a screw and its nut) to new places, joined there."
+msgstr "Salin komponen bersambungan (sekrup dan murnya) ke tempat baru, langsung tersambung di sana."
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_corner_ui.py
+msgid "Corner Closure"
+msgstr "Penutupan Sudut"
+
+#: fission180/ribbon_config.py
+msgid "CREATE"
+msgstr "BUAT"
+
+#: fission180/ribbon_config.py
+#: fission180/shape_study_ui.py
+msgid "Create Mesh Body"
+msgstr "Buat Bodi Mesh"
+
+#: fission180/ribbon_config.py
+msgid "CRITERIA"
+msgstr "KRITERIA"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Curvature Comb Analysis"
+msgstr "Analisis Sisir Kelengkungan"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Curvature Map Analysis"
+msgstr "Analisis Peta Kelengkungan"
+
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Data Panel"
+msgstr "Panel Data"
+
+#: fission180/ribbon_config.py
+msgid "DEFORMATION"
+msgstr "DEFORMASI"
+
+#: fission180/ribbon_config.py
+msgid "Design Preferences"
+msgstr "Preferensi Desain"
+
+#: fission180/ribbon_config.py
+msgid "DESIGN SPACE"
+msgstr "RUANG DESAIN"
+
+#: fission180/ribbon_config.py
+msgid "DIMENSIONS"
+msgstr "DIMENSI"
+
+#: fission180/ribbon_config.py
+msgid "Direct edits kept as one base feature per body, not as single steps."
+msgstr "Edit langsung disimpan sebagai satu fitur dasar per bodi, bukan sebagai langkah terpisah."
+
+#: fission180/ribbon_config.py
+msgid "DIRECT MESH EDITING"
+msgstr "EDIT MESH LANGSUNG"
+
+#: fission180/ribbon_config.py
+msgid "DISPLAY"
+msgstr "VISUALISASI"
+
+#: fission180/ribbon_config.py
+msgid "Display Settings"
+msgstr "Setelan Tampilan"
+
+#: fission180/ribbon_config.py
+msgid "DOCUMENT"
+msgstr "DOKUMEN"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_ui.py
+msgid "DOF View"
+msgstr "Tampilan DOF"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Draft Analysis"
+msgstr "Analisis Draft"
+
+#: fission180/ribbon_config.py
+msgid "Drag over things: everything the pointer passes is selected"
+msgstr "Seret melewati objek: semua yang dilewati penunjuk dipilih."
+
+#: fission180/ribbon_config.py
+msgid "Drag to move the view (or the middle button)"
+msgstr "Seret untuk memindahkan tampilan (atau gunakan tombol tengah)"
+
+#: fission180/ribbon_config.py
+msgid "Drag up or down (or the wheel)"
+msgstr "Seret ke atas atau ke bawah (atau gunakan roda mouse)"
+
+#: fission180/ribbon_config.py
+msgid "Dragging a component moves it along its joints (untick: a drag draws a box)"
+msgstr "Menyeret komponen menggerakkannya menurut sambungannya (hapus centang: seretan menggambar kotak)"
+
+#: fission180/ribbon_config.py
+msgid "DRAWING"
+msgstr "GAMBAR TEKNIK"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_event.py
+#: fission180/simulation_event_ui.py
+#: fission180/simulation_studies_core.py
+msgid "Drop Test"
+msgstr "Uji Jatuh"
+
+#: fission180/ribbon_config.py
+msgid "DXF curves into a sketch."
+msgstr "Kurva DXF ke dalam sketsa."
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Edge Polygon"
+msgstr "Poligon dari Tepi"
+
+#: fission180/ribbon_config.py
+msgid "Effects"
+msgstr "Efek"
+
+#: fission180/ribbon_config.py
+msgid "Electronics Cooling: every part against its limit, fans, vents, the air on a cut"
+msgstr "Pendinginan Elektronika: setiap part terhadap batasnya, kipas, ventilasi, udara pada potongan"
+
+#: fission180/ribbon_config.py
+msgid "Electronics Cooling: heat sources, fans, vents, circuit boards"
+msgstr "Pendinginan Elektronika: sumber panas, kipas, ventilasi, papan sirkuit"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Environmental Map Analysis"
+msgstr "Analisis Peta Lingkungan"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Equal"
+msgstr "Sama"
+
+#: fission180/ribbon_config.py
+msgid "Equal parts about an axis move alike."
+msgstr "Bagian yang sama di sekeliling sumbu bergerak serupa."
+
+#: fission180/ribbon_config.py
+msgid "Every face the same share of the surface."
+msgstr "Setiap muka mendapat bagian permukaan yang sama."
+
+#: fission180/ribbon_config.py
+msgid "Every parameter and step computed again; the steps that fail are listed."
+msgstr "Semua parameter dan langkah dihitung ulang, disertai daftar langkah yang gagal."
+
+#: fission180/ribbon_config.py
+msgid "Every save is a version: v1, v2, ... with a description"
+msgstr "Setiap penyimpanan adalah versi: v1, v2, ... dengan deskripsi"
+
+#: fission180/ribbon_config.py
+msgid "Every step is in the design at once: there is nothing to finish."
+msgstr "Setiap langkah langsung ada di desain: tidak ada yang perlu diselesaikan."
+
+#: fission180/ribbon_config.py
+msgid "Everything of the same kind that is not selected, instead of what is"
+msgstr "Semua objek sejenis yang tidak dipilih, sebagai ganti yang dipilih"
+
+#: fission180/ribbon_config.py
+msgid "Everything under the pointer, front to back (or hold the left button there)"
+msgstr "Semua yang ada di bawah penunjuk, dari depan ke belakang (atau tahan tombol kiri di sana)"
+
+#: fission180/ribbon_config.py
+msgid "EXPLORE"
+msgstr "JELAJAHI"
+
+#: fission180/ribbon_config.py
+msgid "EXPORT"
+msgstr "EKSPOR"
+
+#: fission180/ribbon_config.py
+msgid "Export ODB++"
+msgstr "Ekspor ODB++"
+
+#: fission180/ribbon_config.py
+msgid "Face groups that touch become one."
+msgstr "Grup muka yang bersentuhan menjadi satu."
+
+#: fission180/ribbon_config.py
+msgid "Faces from one opening to another, or through a body."
+msgstr "Muka dari satu bukaan ke bukaan lain, atau menembus bodi."
+
+#: fission180/ribbon_config.py
+msgid "Faces or edges taken out and the gap closed."
+msgstr "Muka atau tepi dihapus dan celahnya ditutup."
+
+#: fission180/ribbon_config.py
+msgid "Faces or meshes into clay, clay into a body."
+msgstr "Muka atau mesh menjadi tanah liat, tanah liat menjadi bodi."
+
+#: fission180/ribbon_config.py
+msgid "Faces you paint over become one face group."
+msgstr "Muka yang Anda sapu dengan kuas menjadi satu grup muka."
+
+#: fission180/ribbon_config.py
+msgid "Faces: push/pull. Edges: fillet. A fillet face: change its radius."
+msgstr "Muka: dorong/tarik. Tepi: fillet. Muka fillet: ubah jari-jarinya."
+
+#: fission180/ribbon_config.py
+msgid "Fills a body with a lattice inside a solid skin: a mesh body, for 3D printing."
+msgstr "Isi bodi dengan lattice di dalam kulit solid: bodi mesh, untuk cetak 3D."
+
+#: fission180/ribbon_config.py
+msgid "FINISH DIRECT EDITING"
+msgstr "SELESAI EDIT LANGSUNG"
+
+#: fission180/ribbon_config.py
+msgid "FINISH FLAT PATTERN"
+msgstr "SELESAIKAN BENTANGAN"
+
+#: fission180/ribbon_config.py
+msgid "FINISH FORM"
+msgstr "SELESAIKAN BENTUK BEBAS"
+
+#: fission180/ribbon_config.py
+msgid "FINISH RESULTS"
+msgstr "TUTUP HASIL"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Finish Results"
+msgstr "Tutup Hasil"
+
+#: fission180/ribbon_config.py
+msgid "FINISH SKETCH"
+msgstr "SELESAIKAN SKETSA"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+#: fission180/sketch_palette.py
+#: fission180/sketch_tools_ui.py
+msgid "Finish Sketch"
+msgstr "Selesaikan Sketsa"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Finish with AutoConstrain"
+msgstr "Selesai dengan Batasan Otomatis"
+
+#: fission180/ribbon_config.py
+msgid "Finished traces are not laid anew yet. Ripup Connected and then QuickRoute Signal finds a fresh way."
+msgstr "Jalur yang sudah jadi belum dapat dirutekan ulang. Bongkar Jalur Terhubung lalu Rute Cepat Sinyal menemukan jalan baru."
+
+#: fission180/ribbon_config.py
+msgid "Fission 180's own: Fusion's Thermal study has no time"
+msgstr "Milik Fission 180 sendiri: studi Termal Fusion tidak mengenal waktu"
+
+#: fission180/ribbon_config.py
+msgid "Fission 180's own: how far points swing at every frequency"
+msgstr "Milik Fission 180 sendiri: seberapa jauh titik berayun pada setiap frekuensi"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_fit_section_tool.py
+#: fission180/sketch_fit_section_ui.py
+msgid "Fit Curves to Mesh Section"
+msgstr "Paskan Kurva ke Penampang Mesh"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_ui.py
+msgid "Fit Point Spline"
+msgstr "Spline Titik Interpolasi"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_marking.py
+msgid "Fix/Unfix"
+msgstr "Fiksasi/Lepas Fiksasi"
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_flange_ui.py
+msgid "Flange"
+msgstr "Flensa"
+
+#: fission180/ribbon_config.py
+msgid "FLAT PATTERN"
+msgstr "BENTANGAN"
+
+#: fission180/ribbon_config.py
+msgid "Flip Component"
+msgstr "Balik Komponen"
+
+#: fission180/ribbon_config.py
+msgid "Fold the unfolded bends back."
+msgstr "Lipat kembali tekukan yang dibentangkan."
+
+#: fission180/ribbon_config.py
+msgid "FOOTPRINT"
+msgstr "FOOTPRINT"
+
+#: fission180/ribbon_config.py
+msgid "FORM"
+msgstr "BENTUK BEBAS"
+
+#: fission180/ribbon_config.py
+msgid "FreeCAD's own workbenches; your designs stay open."
+msgstr "Workbench FreeCAD sendiri; desain Anda tetap terbuka."
+
+#: fission180/ribbon_config.py
+msgid "FreeCAD's workbenches"
+msgstr "Workbench FreeCAD"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Freeform Selection"
+msgstr "Pilih dengan Laso"
+
+#: fission180/ribbon_config.py
+msgid "From Design: views of this design on a sheet"
+msgstr "Dari Desain: pandangan desain ini pada lembar"
+
+#: fission180/ribbon_config.py
+msgid "GD&T: characteristic, tolerance and datums; click an edge, then the place."
+msgstr "GD&T: karakteristik, toleransi, dan datum; klik tepi, lalu tempatnya."
+
+#: fission180/ribbon_config.py
+msgid "GENERATE"
+msgstr "HASILKAN"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Generate Mesh"
+msgstr "Hasilkan Mesh"
+
+#: fission180/ribbon_config.py
+msgid "GENERATIVE DESIGN"
+msgstr "DESAIN GENERATIF"
+
+#: fission180/ribbon_config.py
+msgid "GEOMETRY"
+msgstr "GEOMETRI"
+
+#: fission180/ribbon_config.py
+msgid "Give the rebuild up: the original is shown again"
+msgstr "Batalkan bangun ulang: yang asli ditampilkan lagi"
+
+#: fission180/ribbon_config.py
+msgid "Grid and Snaps"
+msgstr "Kisi dan Snap"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/simulation_time_ui.py
+msgid "Heat Curve"
+msgstr "Kurva Panas"
+
+#: fission180/ribbon_config.py
+msgid "Held edges and faces free again."
+msgstr "Tepi dan muka yang ditahan bebas kembali."
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_hem_ui.py
+msgid "Hem"
+msgstr "Lipatan Tepi"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_explain_core.py
+msgid "Horizontal/Vertical"
+msgstr "Horizontal/Vertikal"
+
+#: fission180/ribbon_config.py
+msgid "How a textured look's pattern lies on a body: projection, turn, size."
+msgstr "Letak pola tekstur penampilan pada bodi: proyeksi, putaran, ukuran."
+
+#: fission180/ribbon_config.py
+msgid "How far the rebuild is: missing material red, extra green"
+msgstr "Kemajuan bangun ulang: material yang kurang merah, yang berlebih hijau"
+
+#: fission180/ribbon_config.py
+msgid "IN-CANVAS RENDER"
+msgstr "RENDER DI LAYAR"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_include3d.py
+#: fission180/sketch_tools_ui.py
+msgid "Include 3D Geometry"
+msgstr "Sertakan Geometri 3D"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Initial Angular Velocity"
+msgstr "Kecepatan Sudut Awal"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Initial Linear Velocity"
+msgstr "Kecepatan Linear Awal"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_molding_ui.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Injection Locations"
+msgstr "Lokasi Injeksi"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_tools_ui.py
+msgid "Inscribed Polygon"
+msgstr "Poligon Dalam Lingkaran"
+
+#: fission180/ribbon_config.py
+msgid "INSERT"
+msgstr "SISIPKAN"
+
+#: fission180/ribbon_config.py
+msgid "Insert Component"
+msgstr "Sisipkan Komponen"
+
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Insert Design"
+msgstr "Sisipkan Desain"
+
+#: fission180/ribbon_config.py
+msgid "Insert Electronic Design"
+msgstr "Sisipkan Desain Elektronika"
+
+#: fission180/ribbon_config.py
+msgid "Inserted or derived designs whose file is not where it was"
+msgstr "Desain sisipan atau derivasi yang berkasnya tidak lagi di tempat semula"
+
+#: fission180/ribbon_config.py
+msgid "INSPECT"
+msgstr "PERIKSA"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_mode.py
+#: fission180/sketch_tools_ui.py
+msgctxt "sketch: the curves where the sketch plane cuts the part"
+msgid "Intersect"
+msgstr "Perpotongan"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_intersection_ui.py
+msgid "Intersection Curve"
+msgstr "Kurva Perpotongan"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Iso-surface"
+msgstr "Isopermukaan"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Isocurve Analysis"
+msgstr "Analisis Isokurva"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_iso_ui.py
+msgid "Isoparametric Curve"
+msgstr "Kurva Isoparametrik"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_solve_dialog.py
+#: fission180/simulation_ui.py
+msgid "Job Status"
+msgstr "Status Pekerjaan"
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_bend_join.py
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Join by Bend"
+msgstr "Gabungkan dengan Tekukan"
+
+#: fission180/ribbon_config.py
+msgid "Join, cut or new body in one dialog; drag into the part to cut."
+msgstr "Gabungkan, potong, atau bodi baru dalam satu dialog; seret ke dalam part untuk memotong."
+
+#: fission180/ribbon_config.py
+msgid "Joint values at steps 0 to 100, played back."
+msgstr "Nilai sambungan pada langkah 0 sampai 100, diputar sebagai animasi."
+
+#: fission180/ribbon_config.py
+msgid "Keep a face of one component touching a face of another (a cam's follower)."
+msgstr "Jaga agar muka satu komponen tetap menyentuh muka komponen lain (pengikut pada cam)."
+
+#: fission180/ribbon_config.py
+msgid "Keep the edits as one step in the timeline."
+msgstr "Simpan hasil edit sebagai satu langkah di linimasa."
+
+#: fission180/ribbon_config.py
+msgid "Lay bends flat to cut across them."
+msgstr "Bentangkan tekukan untuk memotong melintasinya."
+
+#: fission180/ribbon_config.py
+msgid "Lay it from another top or bottom face of the part."
+msgstr "Letakkan dari muka atas atau bawah lain pada part."
+
+#: fission180/ribbon_config.py
+msgid "Lay the sheet metal part flat from a top or bottom face (FLAT PATTERN tab)."
+msgstr "Letakkan part pelat logam mendatar dari muka atas atau bawah (tab BENTANGAN)."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Legend Min/Max"
+msgstr "Legenda Min/Maks"
+
+#: fission180/ribbon_config.py
+msgid "LIBRARY"
+msgstr "PUSTAKA"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Linear Global Load"
+msgstr "Beban Global Linear"
+
+#: fission180/ribbon_config.py
+msgid "Lines, rectangles, circles and texts of your own on the sheet or on a view."
+msgstr "Garis, persegi panjang, lingkaran, dan teks Anda sendiri pada lembar atau pandangan."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Load Case Attributes"
+msgstr "Atribut Kasus Beban"
+
+#: fission180/ribbon_config.py
+msgid "LOADS"
+msgstr "BEBAN"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Loads and Constraints"
+msgstr "Beban dan Tumpuan"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_panels.py
+#: fission180/simulation_setup_core.py
+msgid "Local Mesh Control"
+msgstr "Kontrol Mesh Lokal"
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Lofted Flange"
+msgstr "Flensa Loft"
+
+#: fission180/ribbon_config.py
+msgid "MAKE"
+msgstr "FABRIKASI"
+
+#: fission180/ribbon_config.py
+msgid "Make a solid of even thickness sheet metal."
+msgstr "Jadikan solid dengan ketebalan rata sebagai pelat logam."
+
+#: fission180/ribbon_config.py
+msgid "MANAGE"
+msgstr "KELOLA"
+
+#: fission180/ribbon_config.py
+msgid "Manage Physical Materials"
+msgstr "Kelola Material Fisik"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_contact_ui.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Manual Contacts"
+msgstr "Kontak Manual"
+
+#: fission180/ribbon_config.py
+msgid "MANUFACTURING"
+msgstr "PRODUKSI"
+
+#: fission180/ribbon_config.py
+msgid "Mass, volume, area, centre of mass and size of what is selected."
+msgstr "Massa, volume, luas, pusat massa, dan ukuran dari yang dipilih."
+
+#: fission180/ribbon_config.py
+msgid "MATERIALS"
+msgstr "MATERIAL"
+
+#: fission180/ribbon_config.py
+msgid "Meander"
+msgstr "Meander"
+
+#: fission180/ribbon_config.py
+msgid "Menu"
+msgstr "Menu"
+
+#: fission180/ribbon_config.py
+msgid "MESH"
+msgstr "MESH"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Midpoint"
+msgstr "Titik Tengah"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Midpoint Line"
+msgstr "Garis Titik Tengah"
+
+#: fission180/ribbon_config.py
+msgid "MILLING"
+msgstr "FRAIS"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Minimum Radius Analysis"
+msgstr "Analisis Jari-jari Minimum"
+
+#: fission180/ribbon_config.py
+msgid "MODIFY"
+msgstr "MODIFIKASI"
+
+#: fission180/ribbon_config.py
+msgid "Move Component"
+msgstr "Pindahkan Komponen"
+
+#: fission180/ribbon_config.py
+msgid "Move or turn the picked faces with arrows and turn handles."
+msgstr "Pindahkan atau putar muka yang dipilih dengan panah dan gagang putar."
+
+#: fission180/ribbon_config.py
+msgid "Move round the base view and click: top, side and isometric views."
+msgstr "Gerakkan mouse di sekeliling pandangan dasar dan klik: pandangan atas, samping, dan isometrik."
+
+#: fission180/ribbon_config.py
+#: fission180/viewports_ui.py
+msgid "Multiple Views"
+msgstr "Beberapa Tampilan"
+
+#: fission180/ribbon_config.py
+msgid "Navigation, units of new designs, design history, materials, graphics."
+msgstr "Navigasi, satuan desain baru, riwayat desain, material, grafis."
+
+#: fission180/ribbon_config.py
+msgid "Needs a DWG converter program on this computer; a DXF otherwise."
+msgstr "Memerlukan program konverter DWG di komputer ini; jika tidak ada, DXF."
+
+#: fission180/ribbon_config.py
+#: fission180/vr_menus_core.py
+msgid "New"
+msgstr "Baru"
+
+#: fission180/ribbon_config.py
+msgid "New points on edges, joined across the faces."
+msgstr "Titik baru pada tepi, dihubungkan melintasi muka."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_ui.py
+msgid "New Simulation Study"
+msgstr "Studi Simulasi Baru"
+
+#: fission180/ribbon_config.py
+msgid "Object Visibility"
+msgstr "Visibilitas Objek"
+
+#: fission180/ribbon_config.py
+msgid "On: orbiting, panning and zooming with the playhead past the scratch zone is recorded as a View action. Off: the view is yours."
+msgstr "Aktif: orbit, geser, dan zoom dengan penanda waktu melewati zona awal direkam sebagai tindakan Tampilan. Nonaktif: tampilan sepenuhnya milik Anda."
+
+#: fission180/ribbon_config.py
+msgid "One design in several variants, kept in a table."
+msgstr "Satu desain dalam beberapa varian, disimpan dalam tabel."
+
+#: fission180/ribbon_config.py
+msgid "One electronics design cannot stand inside another yet. Copy and Paste takes parts and wires over."
+msgstr "Satu desain elektronika belum dapat berada di dalam desain lain. Salin dan Tempel memindahkan part dan wire."
+
+#: fission180/ribbon_config.py
+msgid "One face, corner by corner."
+msgstr "Satu muka, sudut demi sudut."
+
+#: fission180/ribbon_config.py
+msgid "Only edges of bodies"
+msgstr "Hanya tepi bodi"
+
+#: fission180/ribbon_config.py
+msgid "Only faces of bodies"
+msgstr "Hanya muka bodi"
+
+#: fission180/ribbon_config.py
+msgid "Only for a study solved with adaptive mesh refinement (Settings)"
+msgstr "Hanya untuk studi yang dihitung dengan penghalusan mesh adaptif (Setelan)"
+
+#: fission180/ribbon_config.py
+msgid "Only whole bodies; the active priority clicked again clears the filter"
+msgstr "Hanya bodi utuh; klik lagi prioritas yang aktif untuk mengosongkan filter"
+
+#: fission180/ribbon_config.py
+msgid "Only whole components: a click on a body selects its component"
+msgstr "Hanya komponen utuh: klik pada bodi memilih komponennya"
+
+#: fission180/ribbon_config.py
+msgid "Open a closed sheet: a face, an edge or a line."
+msgstr "Buka pelat yang tertutup: muka, tepi, atau garis."
+
+#: fission180/ribbon_config.py
+msgid "Or double-click a dimension: text, tolerance, fits, basic, reference."
+msgstr "Atau klik ganda dimensi: teks, toleransi, suaian, dasar, referensi."
+
+#: fission180/ribbon_config.py
+msgid "Or double-click a view"
+msgstr "Atau klik ganda pandangan"
+
+#: fission180/ribbon_config.py
+msgid "Or double-click the title block"
+msgstr "Atau klik ganda etiket"
+
+#: fission180/ribbon_config.py
+msgid "Or right-click a sheet's tab, or the drawing in the browser"
+msgstr "Atau klik kanan tab lembar, atau gambar teknik di penjelajah"
+
+#: fission180/ribbon_config.py
+msgid "Orbit"
+msgstr "Orbit"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Overall Slot"
+msgstr "Slot Keseluruhan"
+
+#: fission180/ribbon_config.py
+msgid "PACKAGE"
+msgstr "KEMASAN"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Paint Selection"
+msgstr "Pilih dengan Kuas"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Parallel"
+msgstr "Sejajar"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Patch"
+msgstr "Tambal"
+
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Pattern"
+msgstr "Pola"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Perpendicular"
+msgstr "Tegak Lurus"
+
+#: fission180/ribbon_config.py
+msgid "Pick an edge, a circle or two things; the right kind of dimension follows."
+msgstr "Pilih tepi, lingkaran, atau dua objek; jenis dimensi yang tepat mengikuti."
+
+#: fission180/ribbon_config.py
+msgid "Pick single faces of a mesh body: delete, fill, group, turn, move, smooth."
+msgstr "Pilih muka satu per satu pada bodi mesh: hapus, isi, kelompokkan, putar, pindahkan, haluskan."
+
+#: fission180/ribbon_config.py
+msgid "Pick views, tables, text or balloons, then two points (or drag a view)."
+msgstr "Pilih pandangan, tabel, teks, atau balon, lalu dua titik (atau seret pandangan)."
+
+#: fission180/ribbon_config.py
+msgid "Pick views, then type the angle."
+msgstr "Pilih pandangan, lalu ketik sudutnya."
+
+#: fission180/ribbon_config.py
+msgid "PLACE"
+msgstr "TEMPATKAN"
+
+#: fission180/ribbon_config.py
+msgid "PLASTIC"
+msgstr "PLASTIK"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_extras.py
+#: fission180/simulation_ui.py
+msgid "Point Mass (Auto)"
+msgstr "Massa Titik (Otomatis)"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Point Mass (Manual)"
+msgstr "Massa Titik (Manual)"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Point Probes"
+msgstr "Probe Titik"
+
+#: fission180/ribbon_config.py
+msgid "PREPARE"
+msgstr "SIAPKAN"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Prescribed Rotation"
+msgstr "Rotasi Ditentukan"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Prescribed Translation"
+msgstr "Translasi Ditentukan"
+
+#: fission180/ribbon_config.py
+#: fission180/shape_study_ui.py
+#: fission180/simulation_core.py
+#: fission180/simulation_setup_core.py
+msgid "Preserve Region"
+msgstr "Pertahankan Daerah"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_molding_ui.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Process Settings"
+msgstr "Setelan Proses"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+#: fission180/sketch_mode.py
+#: fission180/sketch_tools_ui.py
+msgctxt "sketch: project geometry"
+msgid "Project"
+msgstr "Proyeksikan"
+
+#: fission180/ribbon_config.py
+msgid "Project / Include"
+msgstr "Proyeksikan / Sertakan"
+
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Project and Recovery Settings"
+msgstr "Setelan Proyek dan Pemulihan"
+
+#: fission180/ribbon_config.py
+msgid "Project folder, recovery copies, version descriptions, git"
+msgstr "Folder proyek, salinan pemulihan, deskripsi versi, git"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface"
+msgstr "Proyeksikan ke Permukaan"
+
+#: fission180/ribbon_config.py
+msgid "PUBLISH"
+msgstr "TERBITKAN"
+
+#: fission180/ribbon_config.py
+msgid "Push and pull a body like clay, then turn it into an ordinary body."
+msgstr "Dorong dan tarik bodi seperti tanah liat, lalu jadikan bodi biasa."
+
+#: fission180/ribbon_config.py
+msgid "Push to 3D PCB"
+msgstr "Kirim ke PCB 3D"
+
+#: fission180/ribbon_config.py
+msgid "Push, pull, turn and scale faces, edges and points."
+msgstr "Dorong, tarik, putar, dan ubah skala muka, tepi, dan titik."
+
+#: fission180/ribbon_config.py
+msgid "QUICK ROUTE"
+msgstr "RUTE CEPAT"
+
+#: fission180/ribbon_config.py
+msgid "Quicker, less exact drawing."
+msgstr "Penggambaran yang lebih cepat, kurang teliti."
+
+#: fission180/ribbon_config.py
+msgid "QuickRoute Guided"
+msgstr "Rute Cepat Terpandu"
+
+#: fission180/ribbon_config.py
+msgid "QuickRoute Smooth"
+msgstr "Rute Cepat Halus"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Reaction Force"
+msgstr "Gaya Reaksi"
+
+#: fission180/ribbon_config.py
+msgid "Rebuild a closed (watertight) body from a broken mesh (Repair > Rebuild)."
+msgstr "Bangun ulang bodi tertutup (kedap air) dari mesh yang rusak (Perbaiki > Bangun Ulang)."
+
+#: fission180/ribbon_config.py
+msgid "Recent designs, New design, Open"
+msgstr "Desain terkini, Desain Baru, Buka"
+
+#: fission180/ribbon_config.py
+msgid "Recent designs, New design, Open (Fusion's Home icon, at the far left)"
+msgstr "Desain terkini, Desain Baru, Buka (ikon Home di Fusion, di ujung kiri)"
+
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Recover Documents"
+msgstr "Pulihkan Dokumen"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+#: fission180/vr_menus_core.py
+msgid "Redo"
+msgstr "Ulangi"
+
+#: fission180/ribbon_config.py
+msgid "Reference a PCB"
+msgstr "Rujuk PCB"
+
+#: fission180/ribbon_config.py
+msgid "Reference a Schematic"
+msgstr "Rujuk Skematik"
+
+#: fission180/ribbon_config.py
+#: fission180/unfold_ui.py
+msgid "Refold"
+msgstr "Lipat Kembali"
+
+#: fission180/ribbon_config.py
+msgid "RENDER"
+msgstr "RENDER"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_primitives_ui.py
+#: fission180/simulation_ui.py
+msgid "Replace with Primitives"
+msgstr "Ganti dengan Primitif"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Report"
+msgstr "Laporan"
+
+#: fission180/ribbon_config.py
+msgid "RESULT TOOLS"
+msgstr "ALAT HASIL"
+
+#: fission180/ribbon_config.py
+msgid "RESULTS"
+msgstr "HASIL"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Results Details"
+msgstr "Detail Hasil"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_motion.py
+#: fission180/simulation_motion_ui.py
+#: fission180/simulation_setup_core.py
+msgid "Rigid Bodies"
+msgstr "Bodi Kaku"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Rigid Body Connector"
+msgstr "Konektor Bodi Kaku"
+
+#: fission180/ribbon_config.py
+#: fission180/rip_ui.py
+#: fission180/unfold_ui.py
+msgid "Rip"
+msgstr "Robek"
+
+#: fission180/ribbon_config.py
+msgid "ROUTE"
+msgstr "RUTE"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Ruled"
+msgstr "Bergaris"
+
+#: fission180/ribbon_config.py
+msgid "RULES"
+msgstr "ATURAN"
+
+#: fission180/ribbon_config.py
+msgid "Run ULP"
+msgstr "Jalankan ULP"
+
+#: fission180/ribbon_config.py
+msgid "Run, create and edit scripts and add-ins; Run on Startup."
+msgstr "Jalankan, buat, dan edit skrip dan add-in; Jalankan saat Mulai."
+
+#: fission180/ribbon_config.py
+#: fission180/save_copy_ui.py
+#: fission180/versions_ui.py
+msgid "Save As Latest"
+msgstr "Simpan sebagai Versi Terbaru"
+
+#: fission180/ribbon_config.py
+msgid "SCHEMATIC"
+msgstr "SKEMATIK"
+
+#: fission180/ribbon_config.py
+#: fission180/section_ui.py
+msgid "Section Analysis"
+msgstr "Analisis Penampang"
+
+#: fission180/ribbon_config.py
+msgid "SELECT"
+msgstr "PILIH"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Select Body Priority"
+msgstr "Prioritaskan Bodi"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_tools_ui.py
+msgid "Select By Boundary"
+msgstr "Pilih Menurut Batas"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_tools_ui.py
+msgid "Select By Size"
+msgstr "Pilih Menurut Ukuran"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Select Component Priority"
+msgstr "Prioritaskan Komponen"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Select Edge Priority"
+msgstr "Prioritaskan Tepi"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Select Face Priority"
+msgstr "Prioritaskan Muka"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_ui.py
+msgid "Select Other"
+msgstr "Pilih yang Lain"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_ui.py
+msgid "Select Through"
+msgstr "Pilih Tembus"
+
+#: fission180/ribbon_config.py
+msgid "Selection Filters"
+msgstr "Filter Pilihan"
+
+#: fission180/ribbon_config.py
+msgid "Selection Priority"
+msgstr "Prioritas Pilihan"
+
+#: fission180/ribbon_config.py
+msgid "Selection Tools"
+msgstr "Alat Pilihan"
+
+#: fission180/ribbon_config.py
+msgid "Send the bodies straight to your slicer (or save a 3MF / STL file)."
+msgstr "Kirim bodi langsung ke slicer Anda (atau simpan berkas 3MF / STL)."
+
+#: fission180/ribbon_config.py
+msgid "SETUP"
+msgstr "PERSIAPAN"
+
+#: fission180/ribbon_config.py
+msgctxt "group with rules, looks and scene"
+msgid "SETUP"
+msgstr "PERSIAPAN"
+
+#: fission180/ribbon_config.py
+msgctxt "machining: how the part lies on the machine"
+msgid "SETUP"
+msgstr "SETUP"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_molding_ui.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Setup Summary"
+msgstr "Ringkasan Persiapan"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/simulation_shake_ui.py
+msgid "Shake Curve"
+msgstr "Kurva Getaran"
+
+#: fission180/ribbon_config.py
+#: fission180/shape_study_ui.py
+#: fission180/simulation_setup_core.py
+msgid "Shape Criteria"
+msgstr "Kriteria Bentuk"
+
+#: fission180/ribbon_config.py
+msgid "SHAPE OPTIMIZATION"
+msgstr "OPTIMASI BENTUK"
+
+#: fission180/ribbon_config.py
+msgid "SHEET METAL"
+msgstr "PELAT LOGAM"
+
+#: fission180/ribbon_config.py
+msgid "Shift + middle mouse button"
+msgstr "Shift + tombol tengah mouse"
+
+#: fission180/ribbon_config.py
+msgid "Show as Box"
+msgstr "Tampilkan sebagai Kotak"
+
+#: fission180/ribbon_config.py
+msgid "Show Browser"
+msgstr "Tampilkan Penjelajah"
+
+#: fission180/ribbon_config.py
+msgid "Show Control Frame"
+msgstr "Tampilkan Kerangka Kontrol"
+
+#: fission180/ribbon_config.py
+msgid "Show Data Panel"
+msgstr "Tampilkan Panel Data"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/simulation_ui.py
+msgid "Show Mesh"
+msgstr "Tampilkan Mesh"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Show Min/Max"
+msgstr "Tampilkan Min/Maks"
+
+#: fission180/ribbon_config.py
+msgid "Show Navigation Bar"
+msgstr "Tampilkan Bilah Navigasi"
+
+#: fission180/ribbon_config.py
+msgid "Show Smooth"
+msgstr "Tampilkan Halus"
+
+#: fission180/ribbon_config.py
+msgid "Show Text Commands"
+msgstr "Tampilkan Perintah Teks"
+
+#: fission180/ribbon_config.py
+msgid "Show Timeline"
+msgstr "Tampilkan Linimasa"
+
+#: fission180/ribbon_config.py
+msgid "Show ViewCube"
+msgstr "Tampilkan Kubus Pandang"
+
+#: fission180/ribbon_config.py
+#: fission180/silhouette_ui.py
+#: fission180/timeline_core.py
+msgid "Silhouette Split"
+msgstr "Belah Siluet"
+
+#: fission180/ribbon_config.py
+msgid "SIMPLIFY"
+msgstr "SEDERHANAKAN"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_results.py
+#: fission180/simulation_simplify_ui.py
+msgid "Simplify"
+msgstr "Sederhanakan"
+
+#: fission180/ribbon_config.py
+msgid "SIMULATE"
+msgstr "SIMULASIKAN"
+
+#: fission180/ribbon_config.py
+#: fission180/viewports_ui.py
+msgid "Single View"
+msgstr "Satu Tampilan"
+
+#: fission180/ribbon_config.py
+msgid "SKETCH"
+msgstr "SKETSA"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+#: fission180/sketch_intersection_ui.py
+msgid "Sketch Curves"
+msgstr "Kurva Sketsa"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_dimension_tool.py
+#: fission180/sketch_marking.py
+msgid "Sketch Dimension"
+msgstr "Dimensi Sketsa"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_scale_tool.py
+#: fission180/sketch_scale_ui.py
+msgid "Sketch Scale"
+msgstr "Skala Sketsa"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Slice Plane"
+msgstr "Bidang Sayat"
+
+#: fission180/ribbon_config.py
+msgid "SOLID"
+msgstr "SOLID"
+
+#: fission180/ribbon_config.py
+msgid "SOLVE"
+msgstr "JALANKAN SOLVER"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_configurations_ui.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_molding_ui.py
+msgid "Solve"
+msgstr "Jalankan Solver"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_ui.py
+msgid "Solve Configurations"
+msgstr "Jalankan Solver untuk Konfigurasi"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Solver Data"
+msgstr "Data Solver"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_explain_core.py
+msgid "Spline"
+msgstr "Spline"
+
+#: fission180/ribbon_config.py
+#: fission180/split_face_ui.py
+#: fission180/timeline_core.py
+msgid "Split Face"
+msgstr "Belah Muka"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_spun_ui.py
+msgid "Spun Profile"
+msgstr "Profil Putar"
+
+#: fission180/ribbon_config.py
+msgid "Star points, T points and crossings found and put right."
+msgstr "Titik bintang, titik T, dan persilangan ditemukan dan diperbaiki."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/simulation_steps_ui.py
+msgid "Step Curve"
+msgstr "Kurva Langkah"
+
+#: fission180/ribbon_config.py
+msgid "STEP with components, IGES, STL, 3MF, OBJ; a sketch as DXF."
+msgstr "STEP dengan komponen, IGES, STL, 3MF, OBJ; sketsa sebagai DXF."
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Stitch"
+msgstr "Jahit"
+
+#: fission180/ribbon_config.py
+msgid "STORYBOARD"
+msgstr "STORYBOARD"
+
+#: fission180/ribbon_config.py
+msgid "STUDY"
+msgstr "STUDI"
+
+#: fission180/ribbon_config.py
+msgid "SURFACE"
+msgstr "PERMUKAAN"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Surface Probes"
+msgstr "Probe Permukaan"
+
+#: fission180/ribbon_config.py
+msgid "SVG curves into a sketch."
+msgstr "Kurva SVG ke dalam sketsa."
+
+#: fission180/ribbon_config.py
+msgid "SWITCH"
+msgstr "BERALIH"
+
+#: fission180/ribbon_config.py
+msgid "SYMBOL"
+msgstr "SIMBOL"
+
+#: fission180/ribbon_config.py
+msgid "SYMBOLS"
+msgstr "SIMBOL"
+
+#: fission180/ribbon_config.py
+msgid "SYMMETRY"
+msgstr "SIMETRI"
+
+#: fission180/ribbon_config.py
+msgid "TABLES"
+msgstr "TABEL"
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+msgid "Tangent"
+msgstr "Singgung"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Tangent Arc"
+msgstr "Busur Singgung"
+
+#: fission180/ribbon_config.py
+#: fission180/tangent.py
+#: fission180/tangent_ui.py
+#: fission180/timeline_core.py
+msgid "Tangent Relationship"
+msgstr "Hubungan Singgung"
+
+#: fission180/ribbon_config.py
+msgid "Tell us what went wrong; you see the whole report before anything is sent"
+msgstr "Beri tahu kami apa yang salah; Anda melihat seluruh laporan sebelum apa pun dikirim"
+
+#: fission180/ribbon_config.py
+#: fission180/text_ui.py
+msgid "TEXT"
+msgstr "TEKS"
+
+#: fission180/ribbon_config.py
+msgid "The 2D board has followed already: this shows it"
+msgstr "Papan 2D sudah mengikuti: ini menampilkannya"
+
+#: fission180/ribbon_config.py
+msgid "The 3D board follows by itself: this shows it"
+msgstr "Papan 3D mengikuti dengan sendirinya: ini menampilkannya"
+
+#: fission180/ribbon_config.py
+msgid "The bends of a flat pattern view, with their identifiers."
+msgstr "Tekukan pada pandangan bentangan, dengan pengenalnya."
+
+#: fission180/ribbon_config.py
+msgid "The board with its parts, in the design's 3D view"
+msgstr "Papan beserta semua part, di tampilan 3D desain"
+
+#: fission180/ribbon_config.py
+msgid "The bodies between a smallest and a largest size"
+msgstr "Bodi di antara ukuran terkecil dan terbesar"
+
+#: fission180/ribbon_config.py
+msgid "The bodies inside or outside a box, a cylinder or a sphere"
+msgstr "Bodi di dalam atau di luar kotak, silinder, atau bola"
+
+#: fission180/ribbon_config.py
+msgid "The cage itself."
+msgstr "Kerangkanya sendiri."
+
+#: fission180/ribbon_config.py
+msgid "The clay becomes ordinary bodies, one step in the timeline."
+msgstr "Tanah liat menjadi bodi biasa, satu langkah di linimasa."
+
+#: fission180/ribbon_config.py
+msgid "The components a view shows, numbered, with a balloon on each."
+msgstr "Komponen yang ditampilkan pandangan, bernomor, dengan balon pada masing-masing."
+
+#: fission180/ribbon_config.py
+msgid "The design as it was before this form was opened."
+msgstr "Desain seperti sebelum bentuk bebas ini dibuka."
+
+#: fission180/ribbon_config.py
+msgid "The design in your VR headset at true size; again to end VR. A beta: tested with a Meta Quest 3 through Virtual Desktop on Windows"
+msgstr "Desain di headset VR Anda dengan ukuran sebenarnya; klik lagi untuk mengakhiri VR. Versi beta: diuji dengan Meta Quest 3 melalui Virtual Desktop di Windows"
+
+#: fission180/ribbon_config.py
+msgid "The electronics design for KiCad 9 or 10"
+msgstr "Desain elektronika untuk KiCad 9 atau 10"
+
+#: fission180/ribbon_config.py
+msgid "The face groups of mesh bodies in colours of their own, or not."
+msgstr "Grup muka bodi mesh dengan warnanya sendiri, atau tidak."
+
+#: fission180/ribbon_config.py
+msgid "The faces on both sides of an edge taken apart."
+msgstr "Muka di kedua sisi tepi dipisahkan."
+
+#: fission180/ribbon_config.py
+msgid "The first view of the design: orientation, style and scale; click to place it."
+msgstr "Pandangan pertama desain: orientasi, gaya, dan skala; klik untuk menempatkannya."
+
+#: fission180/ribbon_config.py
+msgid "The flat pattern as a STEP solid at full size, for CAM or another CAD."
+msgstr "Bentangan sebagai solid STEP berukuran penuh, untuk CAM atau CAD lain."
+
+#: fission180/ribbon_config.py
+msgid "The flat pattern as DXF for a laser or water-jet cutter, bend lines on layers."
+msgstr "Bentangan sebagai DXF untuk mesin potong laser atau water-jet, garis tekukan pada lapisan tersendiri."
+
+#: fission180/ribbon_config.py
+msgid "The force each constraint takes (when the solve worked them out)"
+msgstr "Gaya yang diterima setiap tumpuan (jika solver menghitungnya)"
+
+#: fission180/ribbon_config.py
+msgid "The loads and constraints drawn on the results (with the SETUP tab's glyphs)"
+msgstr "Beban dan tumpuan digambar pada hasil (dengan simbol dari tab PERSIAPAN)"
+
+#: fission180/ribbon_config.py
+msgid "The material libraries: Physical and Appearance, favourites, your own."
+msgstr "Pustaka material: Fisik dan Penampilan, favorit, milik Anda sendiri."
+
+#: fission180/ribbon_config.py
+msgid "The parts list (or a bend table) as a file for a spreadsheet."
+msgstr "Daftar part (atau tabel tekukan) sebagai berkas untuk lembar sebar."
+
+#: fission180/ribbon_config.py
+msgid "The picked edges and faces held where they are."
+msgstr "Tepi dan muka yang dipilih ditahan di tempatnya."
+
+#: fission180/ribbon_config.py
+msgid "The picked edges made sharp."
+msgstr "Tepi yang dipilih dijadikan tajam."
+
+#: fission180/ribbon_config.py
+msgid "The picked edges made smooth again."
+msgstr "Tepi yang dipilih dihaluskan kembali."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces become one face group."
+msgstr "Muka yang dipilih menjadi satu grup muka."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces cut into smaller ones."
+msgstr "Muka yang dipilih dipotong menjadi muka yang lebih kecil."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces go and the gap is closed."
+msgstr "Muka yang dipilih hilang dan celahnya ditutup."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces go, the hole stays open."
+msgstr "Muka yang dipilih hilang, lubangnya tetap terbuka."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces leave the symmetry."
+msgstr "Muka yang dipilih keluar dari simetri."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces made round about an axis."
+msgstr "Muka yang dipilih dibuat bulat mengelilingi sumbu."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces smoothed; their rim stays."
+msgstr "Muka yang dipilih dihaluskan; tepi luarnya tetap."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces turned over."
+msgstr "Muka yang dipilih dibalik."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces, edges or points taken out (Del)."
+msgstr "Muka, tepi, atau titik yang dipilih dihapus (Del)."
+
+#: fission180/ribbon_config.py
+msgid "The picked points evened out."
+msgstr "Letak titik yang dipilih dihaluskan."
+
+#: fission180/ribbon_config.py
+msgid "The picked points into one line."
+msgstr "Titik yang dipilih diluruskan ke satu garis."
+
+#: fission180/ribbon_config.py
+msgid "The picked points into one plane."
+msgstr "Titik yang dipilih didatarkan ke satu bidang."
+
+#: fission180/ribbon_config.py
+msgid "The picked points onto another body's surface."
+msgstr "Titik yang dipilih ditarik ke permukaan bodi lain."
+
+#: fission180/ribbon_config.py
+msgid "The project folder's designs with thumbnails (Fusion's Data Panel)"
+msgstr "Desain dalam folder proyek dengan gambar mini (Data Panel di Fusion)"
+
+#: fission180/ribbon_config.py
+msgid "The rebuild takes the original's name and place"
+msgstr "Hasil bangun ulang mengambil nama dan tempat aslinya"
+
+#: fission180/ribbon_config.py
+msgid "The router cannot follow a sketched path yet. Route Manual goes where you click and round what is in its way."
+msgstr "Router belum dapat mengikuti lintasan yang digambar. Rute Manual menuju tempat yang Anda klik dan memutari penghalang."
+
+#: fission180/ribbon_config.py
+msgid "The sheet's revisions in its top right corner: type what changed, when, by whom."
+msgstr "Revisi lembar di sudut kanan atasnya: ketik apa yang berubah, kapan, oleh siapa."
+
+#: fission180/ribbon_config.py
+msgid "The smooth body with the cage round it."
+msgstr "Bodi halus dengan kerangka di sekelilingnya."
+
+#: fission180/ribbon_config.py
+msgid "The smooth body with the cage's lines on it."
+msgstr "Bodi halus dengan garis kerangka di atasnya."
+
+#: fission180/ribbon_config.py
+msgid "The surface through the points, or the points on it."
+msgstr "Permukaan melalui titik-titiknya, atau titik pada permukaan."
+
+#: fission180/ribbon_config.py
+msgid "The title block's fields: where they are, how big; save it as a template."
+msgstr "Isian etiket: letak dan ukurannya; simpan sebagai templat."
+
+#: fission180/ribbon_config.py
+msgid "The values the legend's colours run between (not for the safety factor)"
+msgstr "Nilai batas rentang warna legenda (bukan untuk faktor keamanan)"
+
+#: fission180/ribbon_config.py
+msgid "The whole design as STEP + STL + 3MF + a picture, in a folder beside it."
+msgstr "Seluruh desain sebagai STEP + STL + 3MF + gambar, dalam folder di sampingnya."
+
+#: fission180/ribbon_config.py
+msgid "The window with all files for the board maker"
+msgstr "Jendela dengan semua berkas untuk produsen papan"
+
+#: fission180/ribbon_config.py
+msgid "There is no window of that name: see Grid Settings, Display Layers and Design Rules."
+msgstr "Tidak ada jendela dengan nama itu: lihat Setelan Kisi, Tampilkan Lapisan, dan Aturan Desain."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_panels.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Thermal Loads"
+msgstr "Beban Termal"
+
+#: fission180/ribbon_config.py
+msgid "Thin walls, tight bends or the distance from a mesh in colours, while you shape."
+msgstr "Dinding tipis, tekukan rapat, atau jarak dari mesh ditunjukkan dengan warna selagi Anda membentuk."
+
+#: fission180/ribbon_config.py
+msgid "This format is not written yet. Board makers take the Gerber and drill files as well."
+msgstr "Format ini belum dapat ditulis. Produsen papan juga menerima berkas Gerber dan NC Drill."
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Three Point Arc Slot"
+msgstr "Slot Busur Tiga Titik"
+
+#: fission180/ribbon_config.py
+msgid "Tie two joints: when one moves, the other follows by a ratio (gear and rack)."
+msgstr "Kaitkan dua sambungan: jika satu bergerak, yang lain mengikuti menurut rasio (roda gigi dan rack)."
+
+#: fission180/ribbon_config.py
+msgid "Toggle Construction"
+msgstr "Alihkan Konstruksi"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_ui.py
+msgid "Toggle Gravity On/Off"
+msgstr "Aktifkan/Nonaktifkan Gravitasi"
+
+#: fission180/ribbon_config.py
+msgid "Traces are not lengthened by themselves yet. Route Differential Pair shows the lengths; draw the bends with Route Manual."
+msgstr "Jalur belum diperpanjang secara otomatis. Rute Pasangan Diferensial menampilkan panjangnya; gambar belokannya dengan Rute Manual."
+
+#: fission180/ribbon_config.py
+msgid "TRANSFORM"
+msgstr "TRANSFORMASI"
+
+#: fission180/ribbon_config.py
+msgid "Trim or split a mesh body with a plane, the cut closed."
+msgstr "Pangkas atau belah bodi mesh dengan bidang, hasil potongannya ditutup."
+
+#: fission180/ribbon_config.py
+msgid "Tumbles in any direction, rolling included"
+msgstr "Putar ke segala arah, termasuk berguling"
+
+#: fission180/ribbon_config.py
+msgid "Turns about the up axis and tilts; never rolls"
+msgstr "Putar mengelilingi sumbu tegak dan miringkan; tidak pernah berguling"
+
+#: fission180/ribbon_config.py
+msgid "Two open rims joined into one edge."
+msgstr "Dua pinggiran terbuka disatukan menjadi satu tepi."
+
+#: fission180/ribbon_config.py
+msgid "Two or more points made one."
+msgstr "Dua titik atau lebih dijadikan satu."
+
+#: fission180/ribbon_config.py
+msgid "Two sides of one body move alike."
+msgstr "Dua sisi satu bodi bergerak serupa."
+
+#: fission180/ribbon_config.py
+msgid "Two to four studies in split views on one colour scale"
+msgstr "Dua sampai empat studi dalam tampilan terbagi pada satu skala warna"
+
+#: fission180/ribbon_config.py
+#: fission180/viewports_ui.py
+msgid "Two Views Horizontal"
+msgstr "Dua Tampilan Horizontal"
+
+#: fission180/ribbon_config.py
+#: fission180/viewports_ui.py
+msgid "Two Views Vertical"
+msgstr "Dua Tampilan Vertikal"
+
+#: fission180/ribbon_config.py
+msgid "Type the number, click the balloon that gets it; the parts list sorts."
+msgstr "Ketik nomornya, klik balon yang mendapatkannya; daftar part diurutkan."
+
+#: fission180/ribbon_config.py
+msgid "ULP is EAGLE's own script language. Run Script runs Python here."
+msgstr "ULP adalah bahasa skrip EAGLE sendiri. Di sini Jalankan Skrip menjalankan Python."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Undeformed"
+msgstr "Tanpa Deformasi"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Undeformed Model"
+msgstr "Model Tanpa Deformasi"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+#: fission180/vr_menus_core.py
+msgid "Undo"
+msgstr "Urungkan"
+
+#: fission180/ribbon_config.py
+#: fission180/unfold_ui.py
+msgid "Unfold"
+msgstr "Bentangkan"
+
+#: fission180/ribbon_config.py
+msgid "UNROUTE"
+msgstr "HAPUS RUTE"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Unstitch"
+msgstr "Lepas Jahitan"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Untrim"
+msgstr "Batalkan Pangkasan"
+
+#: fission180/ribbon_config.py
+msgid "UTILITIES"
+msgstr "UTILITAS"
+
+#: fission180/ribbon_config.py
+msgid "UTILITY"
+msgstr "UTILITAS"
+
+#: fission180/ribbon_config.py
+msgid "VALIDATE"
+msgstr "VALIDASI"
+
+#: fission180/ribbon_config.py
+msgid "VIEW"
+msgstr "TAMPILAN"
+
+#: fission180/ribbon_config.py
+msgid "View"
+msgstr "Tampilan"
+
+#: fission180/ribbon_config.py
+msgid "Viewports"
+msgstr "Viewport"
+
+#: fission180/ribbon_config.py
+msgid "Visual Style"
+msgstr "Gaya Visual"
+
+#: fission180/ribbon_config.py
+#: fission180/vr_beta.py
+msgid "VR (beta)"
+msgstr "VR (beta)"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Window Selection"
+msgstr "Pilih dengan Jendela"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Work Geometry"
+msgstr "Geometri Kerja"
+
+#: fission180/ribbon_config.py
+msgid "Your own parts, for every design: found by name, size or part number."
+msgstr "Part milik Anda sendiri, untuk setiap desain: ditemukan menurut nama, ukuran, atau nomor part."
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Zebra Analysis"
+msgstr "Analisis Zebra"
+
+#: fission180/ribbon_pins.py
+msgid "Pin to Toolbar"
+msgstr "Sematkan ke Bilah Alat"
+
+#: fission180/ribbon_pins.py
+msgid "Unpin from Toolbar"
+msgstr "Lepas dari Bilah Alat"
+
+#: fission180/ribbon_ui.py
+msgid "ANIMATION ▾"
+msgstr "ANIMASI ▾"
+
+#: fission180/ribbon_ui.py
+msgid "DESIGN ▾"
+msgstr "DESAIN ▾"
+
+#: fission180/ribbon_ui.py
+msgid "DRAWING ▾"
+msgstr "GAMBAR TEKNIK ▾"
+
+#: fission180/ribbon_ui.py
+msgid "Electronics"
+msgstr "Elektronika"
+
+#: fission180/ribbon_ui.py
+msgid "ELECTRONICS ▾"
+msgstr "ELEKTRONIKA ▾"
+
+#: fission180/ribbon_ui.py
+msgid "Generative"
+msgstr "Generatif"
+
+#: fission180/ribbon_ui.py
+#: fission180/timeline_core.py
+msgid "Generative Design"
+msgstr "Desain Generatif"
+
+#: fission180/ribbon_ui.py
+msgid "GENERATIVE ▾"
+msgstr "GENERATIF ▾"
+
+#: fission180/ribbon_ui.py
+msgid "It could not be loaded."
+msgstr "Tidak dapat dimuat."
+
+#: fission180/ribbon_ui.py
+msgid "Manufacture"
+msgstr "Manufaktur"
+
+#: fission180/ribbon_ui.py
+msgid "MANUFACTURE ▾"
+msgstr "MANUFAKTUR ▾"
+
+#: fission180/ribbon_ui.py
+msgid "New Design  (Ctrl+N)"
+msgstr "Desain Baru  (Ctrl+N)"
+
+#: fission180/ribbon_ui.py
+#: fission180/tips_ui.py
+msgid "Not available in Fission 180 yet"
+msgstr "Belum tersedia di Fission 180"
+
+#: fission180/ribbon_ui.py
+msgid "Opening {workspace}"
+msgstr "Membuka {workspace}"
+
+#: fission180/ribbon_ui.py
+msgid "Options: Pin to Toolbar, Change Keyboard Shortcut"
+msgstr "Opsi: Sematkan ke Bilah Alat, Ubah Pintasan Keyboard"
+
+#: fission180/ribbon_ui.py
+msgid "Out of date: a newer version exists. Click for Get Latest"
+msgstr "Kedaluwarsa: ada versi yang lebih baru. Klik untuk Ambil Versi Terbaru"
+
+#: fission180/ribbon_ui.py
+msgid "Out of date: {changes}. Click for Get Latest."
+msgstr "Kedaluwarsa: {changes}. Klik untuk Ambil Versi Terbaru."
+
+#: fission180/ribbon_ui.py
+msgid "Parts worked out from what they must hold and carry"
+msgstr "Part yang dihitung dari beban yang harus ditahan dan dipikulnya"
+
+#: fission180/ribbon_ui.py
+msgctxt "the workspace"
+msgid "Render"
+msgstr "Render"
+
+#: fission180/ribbon_ui.py
+msgid "RENDER ▾"
+msgstr "RENDER ▾"
+
+#: fission180/ribbon_ui.py
+msgid "Search commands  (S)"
+msgstr "Cari perintah  (S)"
+
+#: fission180/ribbon_ui.py
+msgid "SIMULATION ▾"
+msgstr "SIMULASI ▾"
+
+#: fission180/ribbon_ui.py
+msgctxt "the workspace"
+msgid "View"
+msgstr "Tampilan"
+
+#: fission180/ribbon_ui.py
+msgid "{version} is available"
+msgstr "{version} tersedia"
+
+#: fission180/ribbon_ui.py
+msgid "{version} is available. Click to update."
+msgstr "{version} tersedia. Klik untuk memperbarui."
+
+#: fission180/search_core.py
+msgid "A form is open already: FINISH FORM first, or Cancel Form."
+msgstr "Bentuk bebas sudah terbuka: SELESAIKAN BENTUK BEBAS dahulu, atau Batalkan Bentuk Bebas."
+
+#: fission180/search_core.py
+msgid "Make a body first (Create Sketch, then Extrude)."
+msgstr "Buat bodi dahulu (Buat Sketsa, lalu Extrude)."
+
+#: fission180/search_core.py
+msgid "Make a surface first (SURFACE > Create)."
+msgstr "Buat permukaan dahulu (PERMUKAAN > Buat)."
+
+#: fission180/search_core.py
+msgid "Make two bodies first (Create Sketch, then Extrude)."
+msgstr "Buat dua bodi dahulu (Buat Sketsa, lalu Extrude)."
+
+#: fission180/search_core.py
+msgid "Needs a body or component in the design to put it on."
+msgstr "Memerlukan bodi atau komponen dalam desain untuk menempatkannya."
+
+#: fission180/search_core.py
+msgid "Needs a configured design: start one with CONFIGURE > Create Configured Design."
+msgstr "Memerlukan desain terkonfigurasi: mulai dengan KONFIGURASI > Buat Desain Terkonfigurasi."
+
+#: fission180/search_core.py
+msgid "Needs a joint that moves (not Rigid): add one with ASSEMBLE > Joint."
+msgstr "Memerlukan sambungan yang bergerak (bukan Kaku): tambahkan dengan RAKIT > Sambungan."
+
+#: fission180/search_core.py
+msgid "Needs two bodies or components in the design."
+msgstr "Memerlukan dua bodi atau komponen dalam desain."
+
+#: fission180/search_core.py
+msgid "Needs two joints that move (not Rigid): add them with ASSEMBLE > Joint."
+msgstr "Memerlukan dua sambungan yang bergerak (bukan Kaku): tambahkan dengan RAKIT > Sambungan."
+
+#: fission180/search_core.py
+msgid "Not available here now: it needs something selected first, or another kind of design."
+msgstr "Saat ini tidak tersedia di sini: perlu ada yang dipilih dahulu, atau jenis desain lain."
+
+#: fission180/search_core.py
+msgid "Nothing has moved since the last position (or there are no joints yet)."
+msgstr "Tidak ada yang bergerak sejak posisi terakhir (atau belum ada sambungan)."
+
+#: fission180/search_core.py
+msgid "Only while a base feature is open (Create Base Feature)."
+msgstr "Hanya saat fitur dasar terbuka (Buat Fitur Dasar)."
+
+#: fission180/search_core.py
+msgid "Only while a design is being rebuilt (UTILITIES > AI > Rebuild with Timeline (AI)...)."
+msgstr "Hanya saat desain sedang dibangun ulang (UTILITAS > AI > Bangun Ulang dengan Linimasa (AI)...)."
+
+#: fission180/search_core.py
+msgid "Open a design or start a new one first."
+msgstr "Buka desain atau mulai yang baru dahulu."
+
+#: fission180/search_core.py
+msgid "This copy of Fission 180 was built without VR."
+msgstr "Salinan Fission 180 ini dibuat tanpa VR."
+
+#: fission180/search_core.py
+msgid "Works in a drawing: open one, or make one with File > New Drawing."
+msgstr "Bekerja di gambar teknik: buka satu, atau buat dengan Berkas > Gambar Teknik Baru."
+
+#: fission180/search_core.py
+msgid "Works in SIMULATION: choose it in the workspace list, left of the toolbar."
+msgstr "Bekerja di SIMULASI: pilih di daftar ruang kerja, di kiri bilah alat."
+
+#: fission180/search_core.py
+msgid "Works inside a sketch: open a sketch, or start one with Create Sketch."
+msgstr "Bekerja di dalam sketsa: buka sketsa, atau mulai dengan Buat Sketsa."
+
+#: fission180/search_core.py
+msgid "Works on a form: SOLID > CREATE > Create Form first (or double-click a form in the timeline)."
+msgstr "Bekerja pada bentuk bebas: SOLID > BUAT > Buat Bentuk Bebas dahulu (atau klik ganda bentuk bebas di linimasa)."
+
+#: fission180/search_core.py
+msgid "Works on a solved study: Solve it first (SOLVE > Solve), then its results show."
+msgstr "Bekerja pada studi yang sudah dihitung: jalankan solver dahulu (JALANKAN SOLVER > Jalankan Solver), lalu hasilnya ditampilkan."
+
+#: fission180/search_core.py
+msgid "Works on the study's setup: click Finish Results first."
+msgstr "Bekerja pada persiapan studi: klik Tutup Hasil dahulu."
+
+#: fission180/search_core.py
+msgid "Works while a mesh is edited: MESH > Direct Edit first."
+msgstr "Bekerja saat mesh sedang diedit: MESH > Edit Langsung dahulu."
+
+#: fission180/search_ui.py
+msgid "Add-Ins"
+msgstr "Add-In"
+
+#: fission180/search_ui.py
+#: fission180/viewcube_ui.py
+msgid "Fit to View"
+msgstr "Paskan ke Tampilan"
+
+#: fission180/search_ui.py
+#: fission180/sketch_move_ui.py
+msgid "Rotate (Move/Copy)"
+msgstr "Putar (Pindahkan/Salin)"
+
+#: fission180/search_ui.py
+msgid "Search commands..."
+msgstr "Cari perintah..."
+
+#: fission180/search_ui.py
+msgid "Spur Gear"
+msgstr "Roda Gigi Lurus"
+
+#: fission180/search_ui.py
+msgid "{command} cannot run now. {reason}"
+msgstr "{command} tidak dapat dijalankan sekarang. {reason}"
+
+#: fission180/search_words.py
+msgid "along a path, follow a curve, tube"
+msgstr "sepanjang lintasan, ikuti kurva, sapuan, tabung"
+
+#: fission180/search_words.py
+msgid "animate, move over time, motor"
+msgstr "animasikan, gerak menurut waktu, motor"
+
+#: fission180/search_words.py
+msgid "animation, movie, exploded view"
+msgstr "animasi, film, tampilan terurai"
+
+#: fission180/search_words.py
+msgid "array, repeat, copies along a curve, duplicate"
+msgstr "larik, array, ulangi, salinan sepanjang kurva, duplikat"
+
+#: fission180/search_words.py
+msgid "array, repeat, copies, around, polar, radial, duplicate"
+msgstr "larik, array, ulangi, salinan, mengelilingi, polar, radial, duplikat"
+
+#: fission180/search_words.py
+msgid "array, repeat, copies, rows, columns, grid of, duplicate, linear pattern"
+msgstr "larik, array, ulangi, salinan, baris, kolom, kisi, duplikat, pola linear"
+
+#: fission180/search_words.py
+msgid "background lines"
+msgstr "garis latar belakang"
+
+#: fission180/search_words.py
+msgid "backup, zip, whole project"
+msgstr "cadangan, backup, zip, seluruh proyek"
+
+#: fission180/search_words.py
+msgid "ball, globe"
+msgstr "bola, globe, bulat"
+
+#: fission180/search_words.py
+msgid "bend up an edge, sheet metal wall, tab"
+msgstr "tekuk tepi ke atas, dinding pelat logam, tab, sayap"
+
+#: fission180/search_words.py
+msgid "bevel, cut a corner"
+msgstr "bevel, potong sudut"
+
+#: fission180/search_words.py
+msgid "bevel, slanted edge, cut a corner, angled edge"
+msgstr "bevel, tepi miring, potong sudut, pinggul, champer"
+
+#: fission180/search_words.py
+msgid "blend between shapes, transition, morph"
+msgstr "peralihan antarbentuk, transisi, campuran, morph"
+
+#: fission180/search_words.py
+msgid "box selection, rectangle selection"
+msgstr "pilihan kotak, pilihan persegi panjang"
+
+#: fission180/search_words.py
+msgid "bug, feedback, help, crash"
+msgstr "bug, masukan, bantuan, crash, kesalahan"
+
+#: fission180/search_words.py
+msgid "cam, roll, touch, follow"
+msgstr "cam, menggelinding, bersentuhan, ikuti"
+
+#: fission180/search_words.py
+msgid "centre line, center line, centreline"
+msgstr "garis pusat, garis tengah, garis sumbu"
+
+#: fission180/search_words.py
+msgid "centre of gravity, center of gravity, balance, weight"
+msgstr "titik berat, pusat gravitasi, keseimbangan, berat"
+
+#: fission180/search_words.py
+msgid "chat, assistant, claude, chatgpt, help"
+msgstr "mengobrol, asisten, claude, chatgpt, bantuan"
+
+#: fission180/search_words.py
+msgid "clay, sculpt, sculpting, organic shape, freeform, free form, smooth shape, t-spline, subdivision, push and pull, mold like clay, ergonomic, mouse shape"
+msgstr "tanah liat, pahat, memahat, ukir, bentuk organik, freeform, bentuk halus, t-spline, subdivisi, dorong dan tarik, bentuk seperti tanah liat, ergonomis, bentuk mouse"
+
+#: fission180/search_words.py
+msgid "clip, latch, hook, click together"
+msgstr "klip, pengait, kait, kunci jepret"
+
+#: fission180/search_words.py
+msgid "close, cap"
+msgstr "tutup, penutup"
+
+#: fission180/search_words.py
+msgid "cnc, milling, machining, toolpath, stock"
+msgstr "cnc, frais, milling, pemesinan, lintasan pahat, bahan baku"
+
+#: fission180/search_words.py
+msgid "cog, teeth, sprocket"
+msgstr "gir, gigi, sproket, roda gigi"
+
+#: fission180/search_words.py
+msgid "collision, clash, overlap, do parts touch"
+msgstr "tabrakan, benturan, tumpang tindih, apakah part bersentuhan"
+
+#: fission180/search_words.py
+msgid "collision, touch, stop against"
+msgstr "tabrakan, sentuhan, berhenti pada"
+
+#: fission180/search_words.py
+msgid "colour, color, paint, texture, look, finish"
+msgstr "warna, cat, tekstur, tampilan, hasil akhir"
+
+#: fission180/search_words.py
+msgid "connect, join, handle, hole through"
+msgstr "hubungkan, sambungkan, gagang, pegangan, lubang tembus"
+
+#: fission180/search_words.py
+msgid "copy an edge, reference geometry, use edges, convert entities"
+msgstr "salin tepi, geometri acuan, gunakan tepi, proyeksi"
+
+#: fission180/search_words.py
+msgid "copy of the design, another name, duplicate"
+msgstr "salinan desain, nama lain, duplikat"
+
+#: fission180/search_words.py
+msgid "crash, lost work, unsaved"
+msgstr "crash, macet, pekerjaan hilang, belum disimpan"
+
+#: fission180/search_words.py
+msgid "cross section, cut view, look inside, clipping, cutaway, cut away"
+msgstr "potongan melintang, tampilan potongan, lihat bagian dalam, irisan"
+
+#: fission180/search_words.py
+msgid "cube, block, cuboid"
+msgstr "kubus, balok, blok"
+
+#: fission180/search_words.py
+msgid "curve, freehand, smooth line"
+msgstr "kurva, gambar bebas, garis halus"
+
+#: fission180/search_words.py
+msgid "cut in two, divide, slice, halve, saw"
+msgstr "potong dua, bagi, iris, belah dua, gergaji"
+
+#: fission180/search_words.py
+msgid "cut off, scissors, clean up, erase part"
+msgstr "potong, gunting, rapikan, hapus sebagian"
+
+#: fission180/search_words.py
+msgid "delete, erase, take away"
+msgstr "delete, hilangkan, buang, singkirkan"
+
+#: fission180/search_words.py
+msgid "distance, length, angle, ruler, how far, how long, area, volume, dimension"
+msgstr "jarak, panjang, sudut, penggaris, seberapa jauh, seberapa panjang, luas, volume, dimensi, ukuran"
+
+#: fission180/search_words.py
+msgid "divide a face, imprint"
+msgstr "bagi muka, cetak garis pada muka"
+
+#: fission180/search_words.py
+msgid "done, solid, make a body, exit, leave, close"
+msgstr "selesai, solid, buat bodi, keluar, tinggalkan, tutup"
+
+#: fission180/search_words.py
+msgid "donut, doughnut, ring, tyre"
+msgstr "donat, cincin, ban"
+
+#: fission180/search_words.py
+msgid "draw, drawing, profile"
+msgstr "gambar, menggambar, coretan, profil"
+
+#: fission180/search_words.py
+msgid "drill, bore, screw, bolt, counterbore, countersink, tapped"
+msgstr "bor, mengebor, boring, sekrup, baut, counterbore, countersink, berulir, tap"
+
+#: fission180/search_words.py
+msgid "electronics, chip, fan, vent, grille, airflow, heat sink, overheating, pcb, circuit board, enclosure"
+msgstr "elektronika, chip, kipas, ventilasi, kisi-kisi, aliran udara, heat sink, terlalu panas, pcb, papan sirkuit, casing"
+
+#: fission180/search_words.py
+msgid "engrave, letters, raised text, logo, wrap, deboss"
+msgstr "gravir, ukir, huruf, teks timbul, logo, bungkus, deboss, teks cekung"
+
+#: fission180/search_words.py
+msgid "even triangles"
+msgstr "segitiga merata"
+
+#: fission180/search_words.py
+msgid "explode, take surfaces apart"
+msgstr "urai, pisahkan permukaan"
+
+#: fission180/search_words.py
+msgid "exploded view, take apart"
+msgstr "tampilan terurai, bongkar"
+
+#: fission180/search_words.py
+msgid "export all sizes, all variants, every size as a file"
+msgstr "ekspor semua ukuran, semua varian, setiap ukuran sebagai berkas"
+
+#: fission180/search_words.py
+msgid "face the sketch, straight on, view normal to"
+msgstr "hadapkan ke sketsa, lurus dari depan, tampilan tegak lurus"
+
+#: fission180/search_words.py
+msgid "file, empty, start"
+msgstr "berkas, file, kosong, mulai"
+
+#: fission180/search_words.py
+msgid "fill a hole, cap, close a surface"
+msgstr "isi lubang, tutup, tutup permukaan"
+
+#: fission180/search_words.py
+msgid "fill, enclose, volume between"
+msgstr "isi, tutup rapat, volume di antara"
+
+#: fission180/search_words.py
+msgid "first view, front view, sheet"
+msgstr "pandangan pertama, pandangan depan, lembar"
+
+#: fission180/search_words.py
+msgid "fix, heal, close holes"
+msgstr "perbaikan, sembuhkan, tutup lubang"
+
+#: fission180/search_words.py
+msgid "fixed, held, support"
+msgstr "jepit, ditahan, penopang, batasan"
+
+#: fission180/search_words.py
+msgid "flatten, unroll"
+msgstr "ratakan, buka gulungan"
+
+#: fission180/search_words.py
+msgid "flip, reflect, symmetric copy, other side"
+msgstr "balik, pantulkan, mirror, salinan simetris, sisi lain"
+
+#: fission180/search_words.py
+msgid "fold back"
+msgstr "lipat balik, tekuk kembali"
+
+#: fission180/search_words.py
+msgid "folder, backup, recovery, git"
+msgstr "folder, cadangan, pemulihan, git"
+
+#: fission180/search_words.py
+msgid "force, pressure, weight, push"
+msgstr "gaya, tekanan, berat, dorong"
+
+#: fission180/search_words.py
+msgid "g-code, gcode, nc file, cnc"
+msgstr "g-code, gcode, berkas nc, cnc"
+
+#: fission180/search_words.py
+msgid "gate, sprue, plastic, melt, mold, mould, injection molding"
+msgstr "gate, sprue, saluran masuk, plastik, leleh, cetakan, cetak injeksi"
+
+#: fission180/search_words.py
+msgid "gear ratio, couple, linked joints"
+msgstr "rasio roda gigi, kopel, sambungan terkait"
+
+#: fission180/search_words.py
+msgid "groove, box lid, edge of a lid"
+msgstr "alur, tutup kotak, tepi tutup"
+
+#: fission180/search_words.py
+msgid "gyroid, infill, honeycomb, lightweight, lighter, foam, sponge, truss, octet, tpms, implicit, sparse, hollow, fill a body, 3d print, drain hole, blend"
+msgstr "giroid, infill, sarang lebah, ringan, lebih ringan, busa, spons, rangka, oktet, tpms, implisit, jarang, berongga, isi bodi, cetak 3d, lubang pembuangan, campuran"
+
+#: fission180/search_words.py
+msgid "heat, temperature, hot, cold, cooling, convection, radiation, watt"
+msgstr "panas, suhu, dingin, pendinginan, konveksi, radiasi, watt"
+
+#: fission180/search_words.py
+msgid "helper line, dashed, guide line"
+msgstr "garis bantu, putus-putus, garis pemandu"
+
+#: fission180/search_words.py
+msgid "hexagon, pentagon, octagon, triangle"
+msgstr "segi enam, segi lima, segi delapan, segitiga, heksagon"
+
+#: fission180/search_words.py
+msgid "hollow, wall thickness, empty inside, make a box thin"
+msgstr "berongga, tebal dinding, kosongkan bagian dalam, buat kotak tipis, cangkang"
+
+#: fission180/search_words.py
+msgid "import, add a part, insert a file, link"
+msgstr "impor, tambah part, sisipkan berkas, tautkan"
+
+#: fission180/search_words.py
+msgid "import, autocad, laser, dwg"
+msgstr "impor, autocad, laser, dwg"
+
+#: fission180/search_words.py
+msgid "import, stl, obj, 3mf, scan"
+msgstr "impor, stl, obj, 3mf, pindai, hasil scan"
+
+#: fission180/search_words.py
+msgid "import, stp"
+msgstr "impor, stp"
+
+#: fission180/search_words.py
+msgid "import, vector, logo, inkscape, illustrator"
+msgstr "impor, vektor, logo, inkscape, illustrator"
+
+#: fission180/search_words.py
+msgid "injection molding, checklist, missing"
+msgstr "cetak injeksi, daftar periksa, yang kurang"
+
+#: fission180/search_words.py
+msgid "invisible, switch off, eye"
+msgstr "tidak terlihat, matikan, mata"
+
+#: fission180/search_words.py
+msgid "join points, attach, connect"
+msgstr "satukan titik, tempelkan, hubungkan"
+
+#: fission180/search_words.py
+msgid "join, combine faces"
+msgstr "gabungkan, gabungkan muka"
+
+#: fission180/search_words.py
+msgid "join, union, merge bodies, add, subtract, cut, difference, intersect, boolean, weld, glue"
+msgstr "gabung, gabungkan, satukan bodi, tambah, kurangi, potong, selisih, irisan, boolean, las, lem"
+
+#: fission180/search_words.py
+msgid "join, union, merge, subtract, boolean"
+msgstr "gabungkan, satukan, kurangi, boolean"
+
+#: fission180/search_words.py
+msgid "keep, topology optimization, shape optimization"
+msgstr "pertahankan, optimasi topologi, optimasi bentuk"
+
+#: fission180/search_words.py
+msgid "letters, words, font, write"
+msgstr "huruf, kata, fon, font, tulis, tulisan"
+
+#: fission180/search_words.py
+msgid "letters, words, font, write, label, engrave"
+msgstr "huruf, kata, fon, font, tulis, tulisan, label, gravir"
+
+#: fission180/search_words.py
+msgid "light, lighting, shadow, background, environment, camera, sun, studio, ground"
+msgstr "cahaya, pencahayaan, bayangan, latar belakang, lingkungan, kamera, matahari, studio, lantai"
+
+#: fission180/search_words.py
+msgid "line up, snap to, position, place on, centre, center"
+msgstr "sejajarkan, luruskan, tempelkan ke, posisi, letakkan di, pusatkan, tengah"
+
+#: fission180/search_words.py
+msgid "load, file, step, import"
+msgstr "muat, berkas, file, step, impor"
+
+#: fission180/search_words.py
+msgid "lock together, group, fix together, weld"
+msgstr "kunci bersama, kelompokkan, ikat bersama, las"
+
+#: fission180/search_words.py
+msgid "lock, unlock, anchor, ground, pin"
+msgstr "kunci, buka kunci, jangkar, tambatkan, sematkan"
+
+#: fission180/search_words.py
+msgid "loop cut, add edge, more detail, more faces"
+msgstr "potong melingkar, tambah tepi, detail lebih banyak, muka lebih banyak"
+
+#: fission180/search_words.py
+msgid "make a mesh, stl, triangles"
+msgstr "buat mesh, stl, segitiga"
+
+#: fission180/search_words.py
+msgid "make bendable, solid to sheet"
+msgstr "jadikan dapat ditekuk, solid ke pelat"
+
+#: fission180/search_words.py
+msgid "mate point, connection point"
+msgstr "titik mate, titik pertemuan, titik koneksi"
+
+#: fission180/search_words.py
+msgid "mate, connect in place, hinge, slider"
+msgstr "mate, hubungkan di tempat, engsel, luncur"
+
+#: fission180/search_words.py
+msgid "mate, connect, hinge, slider, attach, constrain parts, motion, ball"
+msgstr "mate, hubungkan, engsel, luncur, pasang, batasi part, gerakan, bola"
+
+#: fission180/search_words.py
+msgid "maximize, bigger window"
+msgstr "maksimalkan, jendela lebih besar"
+
+#: fission180/search_words.py
+msgid "melt temperature, mold temperature, injection time, pressure, machine"
+msgstr "suhu leleh, suhu cetakan, waktu injeksi, tekanan, mesin"
+
+#: fission180/search_words.py
+msgid "middle, centre plane, center plane, halfway"
+msgstr "tengah, bidang pusat, di tengah-tengah"
+
+#: fission180/search_words.py
+msgid "mirror, shape optimization, topology optimization"
+msgstr "cermin, optimasi bentuk, optimasi topologi"
+
+#: fission180/search_words.py
+msgid "more detail, more faces, split"
+msgstr "detail lebih banyak, muka lebih banyak, belah"
+
+#: fission180/search_words.py
+msgid "move a texture, turn a texture"
+msgstr "pindahkan tekstur, putar tekstur"
+
+#: fission180/search_words.py
+msgid "move, turn a joint, animate a joint, motor"
+msgstr "gerakkan, putar sambungan, animasikan sambungan, motor"
+
+#: fission180/search_words.py
+msgid "movie, mp4, record"
+msgstr "film, video, mp4, rekam"
+
+#: fission180/search_words.py
+msgid "old versions, go back, restore, backup, milestones"
+msgstr "versi lama, kembali, pulihkan, cadangan, tonggak"
+
+#: fission180/search_words.py
+msgid "own parts, favourites, collection, mcmaster, supplier, step, reuse, component library"
+msgstr "part sendiri, favorit, koleksi, mcmaster, pemasok, step, pakai ulang, pustaka komponen"
+
+#: fission180/search_words.py
+msgid "parallel copy, outline, border"
+msgstr "salinan sejajar, garis luar, batas"
+
+#: fission180/search_words.py
+msgid "parallel plane, plane at a distance, workplane, work plane"
+msgstr "bidang sejajar, bidang berjarak, bidang kerja"
+
+#: fission180/search_words.py
+msgid "part, subassembly"
+msgstr "part, subrakitan, komponen"
+
+#: fission180/search_words.py
+msgid "parting line, mould, mold, divide"
+msgstr "garis pisah, cetakan, bagi"
+
+#: fission180/search_words.py
+msgid "photo, picture, realistic, photo-like, product picture, light, shadow, background, environment, cycles, ray tracing"
+msgstr "foto, gambar, realistis, seperti foto, gambar produk, cahaya, bayangan, latar belakang, lingkungan, cycles, ray tracing"
+
+#: fission180/search_words.py
+msgid "photo, realistic, save a picture, image, ray tracing, cycles"
+msgstr "foto, realistis, simpan gambar, gambar, ray tracing, cycles"
+
+#: fission180/search_words.py
+msgid "picture, photo, image, trace, blueprint, reference image, background image"
+msgstr "gambar, foto, jiplak, denah, blueprint, gambar acuan, gambar latar"
+
+#: fission180/search_words.py
+msgid "platform, support"
+msgstr "landasan, penyangga, dudukan"
+
+#: fission180/search_words.py
+msgid "preview the toolpath, cnc"
+msgstr "pratinjau lintasan pahat, cnc"
+
+#: fission180/search_words.py
+msgid "print, paper"
+msgstr "print, mencetak, kertas"
+
+#: fission180/search_words.py
+msgid "program, script, python, openscad, cadquery, parametric, write a part, formula"
+msgstr "program, skrip, python, openscad, cadquery, parametrik, tulis part, rumus"
+
+#: fission180/search_words.py
+msgid "pull up, height, solid, thicken a sketch, cut, pocket, pad, boss, raise"
+msgstr "tarik ke atas, ekstrusi, tinggi, solid, tebalkan sketsa, potong, kantong, pad, boss, naikkan"
+
+#: fission180/search_words.py
+msgid "push pull, move a face, resize a face"
+msgstr "dorong tarik, pindahkan muka, ubah ukuran muka"
+
+#: fission180/search_words.py
+msgid "push pull, pushpull, resize a face, move a face, drag a face"
+msgstr "dorong tarik, push pull, ubah ukuran muka, pindahkan muka, seret muka"
+
+#: fission180/search_words.py
+msgid "push, pull, move, drag, sculpt, shape, stretch"
+msgstr "dorong, tarik, pindahkan, seret, pahat, bentuk, regangkan"
+
+#: fission180/search_words.py
+msgid "python, macro, plugin, plug-in, extension"
+msgstr "python, makro, plugin, plug-in, ekstensi, pengaya"
+
+#: fission180/search_words.py
+msgid "rebuild, recalculate, update, regenerate, refresh"
+msgstr "bangun ulang, hitung kembali, perbarui, regenerasi, segarkan"
+
+#: fission180/search_words.py
+msgid "remove, erase, take away"
+msgstr "hapus, hilangkan, singkirkan"
+
+#: fission180/search_words.py
+msgid "resize, bigger, smaller, enlarge, shrink, size, inches to millimetres"
+msgstr "ubah ukuran, lebih besar, lebih kecil, perbesar, perkecil, ukuran, inci ke milimeter"
+
+#: fission180/search_words.py
+msgid "reuse, copy from another design, linked"
+msgstr "pakai ulang, salin dari desain lain, tertaut, turunan"
+
+#: fission180/search_words.py
+msgid "right angle, 90 degrees, square to"
+msgstr "sudut siku-siku, 90 derajat, siku"
+
+#: fission180/search_words.py
+msgid "rod, disc, disk, round bar"
+msgstr "batang, cakram, piringan, tabung, batang bulat"
+
+#: fission180/search_words.py
+msgid "room temperature, natural convection, gravity, altitude, radiation"
+msgstr "suhu ruangan, konveksi alami, gravitasi, ketinggian, radiasi"
+
+#: fission180/search_words.py
+msgid "rotate the view, turn the view, spin"
+msgstr "putar tampilan, balikkan tampilan"
+
+#: fission180/search_words.py
+msgid "round a corner, radius"
+msgstr "bulatkan sudut, radius, jari-jari"
+
+#: fission180/search_words.py
+msgid "round, disc"
+msgstr "bulat, cakram"
+
+#: fission180/search_words.py
+msgid "round, round edge, radius, smooth an edge, soften, blend"
+msgstr "bulatkan, membulatkan, tepi bulat, radius, jari-jari, haluskan tepi, lembutkan"
+
+#: fission180/search_words.py
+msgid "run, calculate, start"
+msgstr "jalankan, hitung, mulai"
+
+#: fission180/search_words.py
+msgid "same centre, same center"
+msgstr "pusat sama, sepusat"
+
+#: fission180/search_words.py
+msgid "same size, same length"
+msgstr "ukuran sama, panjang sama"
+
+#: fission180/search_words.py
+msgid "screw post, standoff, stand-off"
+msgstr "tiang sekrup, standoff, penyangga pcb"
+
+#: fission180/search_words.py
+msgid "screw, bolt, nut, washer, bearing, fastener"
+msgstr "sekrup, baut, mur, ring, bantalan, bearing, pengencang"
+
+#: fission180/search_words.py
+msgid "screw, bolt, nut, washer, bearing, fastener, mcmaster"
+msgstr "sekrup, baut, mur, ring, bantalan, bearing, pengencang, mcmaster"
+
+#: fission180/search_words.py
+msgid "screw, bolt, tap, helix"
+msgstr "sekrup, baut, tap, heliks, drat"
+
+#: fission180/search_words.py
+msgid "see through, x-ray"
+msgstr "tembus pandang, transparan, sinar-x"
+
+#: fission180/search_words.py
+msgid "segment, straight"
+msgstr "segmen, lurus"
+
+#: fission180/search_words.py
+msgid "settings, options, units, inch, millimetre, language, theme, dark, light, mouse, keyboard shortcuts"
+msgstr "setelan, pengaturan, opsi, satuan, inci, milimeter, bahasa, tema, gelap, terang, mouse, pintasan keyboard"
+
+#: fission180/search_words.py
+msgid "sew, join surfaces, close, make solid"
+msgstr "sambung permukaan, gabungkan permukaan, tutup, jadikan solid"
+
+#: fission180/search_words.py
+msgid "sharp edge, hard edge, corner"
+msgstr "tepi tajam, tepi keras, sudut"
+
+#: fission180/search_words.py
+msgid "simplify, fewer triangles, decimate, smaller file"
+msgstr "sederhanakan, lebih sedikit segitiga, desimasi, berkas lebih kecil"
+
+#: fission180/search_words.py
+msgid "simulate, stress, strength, load, force, fea, fem, will it break, analysis, vibration, frequency, resonance, buckling, heat, temperature, hot, cooling"
+msgstr "simulasikan, tegangan, kekuatan, beban, gaya, fea, fem, apakah akan patah, analisis, getaran, frekuensi, resonansi, buckling, panas, suhu, pendinginan"
+
+#: fission180/search_words.py
+msgid "size, length, distance, angle, radius, measure"
+msgstr "ukuran, panjang, jarak, sudut, jari-jari, ukur"
+
+#: fission180/search_words.py
+msgid "slice, split a mesh, saw"
+msgstr "sayat, belah mesh, gergaji"
+
+#: fission180/search_words.py
+msgid "slicer, stl, 3mf, cura, prusa, bambu, printer"
+msgstr "program slicer, stl, 3mf, cura, prusa, bambu, printer 3d"
+
+#: fission180/search_words.py
+msgid "soften, relax"
+msgstr "lembutkan, kendurkan"
+
+#: fission180/search_words.py
+msgid "soften, round, smooth edge"
+msgstr "lembutkan, bulat, tepi halus"
+
+#: fission180/search_words.py
+msgid "split a line, divide"
+msgstr "belah garis, bagi"
+
+#: fission180/search_words.py
+msgid "spring, helix, spiral"
+msgstr "pegas, per, heliks, spiral, lilitan"
+
+#: fission180/search_words.py
+msgid "square, box"
+msgstr "bujur sangkar, persegi, kotak"
+
+#: fission180/search_words.py
+msgid "start page, recent files"
+msgstr "halaman awal, berkas terkini"
+
+#: fission180/search_words.py
+msgid "stationary face, flip the flat, other side up, turn over"
+msgstr "muka diam, balik bentangan, sisi lain ke atas, balikkan"
+
+#: fission180/search_words.py
+msgid "steel, aluminium, aluminum, plastic, wood, weight, mass, density"
+msgstr "baja, aluminium, plastik, kayu, bahan, berat, massa, massa jenis"
+
+#: fission180/search_words.py
+msgid "sticker, picture on a face, image, logo"
+msgstr "gambar pada muka, gambar, logo, dekal"
+
+#: fission180/search_words.py
+msgid "stiffener, brace, support, strengthen"
+msgstr "pengaku, penguat, penopang, perkuat, sirip"
+
+#: fission180/search_words.py
+msgid "stl to solid, mesh to brep, make solid, reverse engineer"
+msgstr "stl ke solid, mesh ke brep, jadikan solid, rekayasa balik"
+
+#: fission180/search_words.py
+msgid "stl, step, stp, 3mf, obj, dxf, save as another type, convert, share"
+msgstr "stl, step, stp, 3mf, obj, dxf, simpan sebagai jenis lain, konversi, bagikan"
+
+#: fission180/search_words.py
+msgid "stop, done, exit, leave, close the sketch"
+msgstr "berhenti, selesai, keluar, tinggalkan, tutup sketsa"
+
+#: fission180/search_words.py
+msgid "store, version"
+msgstr "menyimpan, versi"
+
+#: fission180/search_words.py
+msgid "straight, level, upright"
+msgstr "lurus, rata, tegak, mendatar"
+
+#: fission180/search_words.py
+msgid "stress, strength, load, force, fea, fem, will it break, analysis, vibration, frequency, resonance, buckling, heat, temperature"
+msgstr "tegangan, kekuatan, beban, gaya, fea, fem, apakah akan patah, analisis, getaran, frekuensi, resonansi, buckling, panas, suhu"
+
+#: fission180/search_words.py
+msgid "stripes, smoothness"
+msgstr "garis belang, kehalusan"
+
+#: fission180/search_words.py
+msgid "swap a face, extend to a surface"
+msgstr "tukar muka, perpanjang ke permukaan"
+
+#: fission180/search_words.py
+msgid "symmetric, mirror constraint"
+msgstr "simetris, batasan cermin"
+
+#: fission180/search_words.py
+msgid "symmetry, symmetric, around, radial"
+msgstr "simetri, simetris, mengelilingi, radial"
+
+#: fission180/search_words.py
+msgid "symmetry, symmetric, both sides, left and right"
+msgstr "simetri, simetris, kedua sisi, kiri dan kanan"
+
+#: fission180/search_words.py
+msgid "taper, mould, mold, undercut"
+msgstr "tirus, cetakan, undercut, kemiringan"
+
+#: fission180/search_words.py
+msgid "taper, slant faces, mould, mold, angle a face"
+msgstr "tirus, miringkan muka, cetakan, kemiringan, beri sudut pada muka"
+
+#: fission180/search_words.py
+msgid "tear, open a corner"
+msgstr "sobek, buka sudut"
+
+#: fission180/search_words.py
+msgid "thickness, give a surface thickness, wall"
+msgstr "ketebalan, beri permukaan ketebalan, dinding"
+
+#: fission180/search_words.py
+msgid "thickness, k factor, bend radius, gauge"
+msgstr "ketebalan, faktor k, jari-jari tekukan, tebal pelat, gauge"
+
+#: fission180/search_words.py
+msgid "tilted plane, slanted plane, workplane, work plane"
+msgstr "bidang miring, bidang kerja"
+
+#: fission180/search_words.py
+msgid "topology optimization, lighter, light weight, generative, target mass, remove material"
+msgstr "optimasi topologi, lebih ringan, ringan, generatif, massa target, kurangi material"
+
+#: fission180/search_words.py
+msgid "topology optimization, promote mesh, shape optimization, result to body"
+msgstr "optimasi topologi, promosikan mesh, optimasi bentuk, hasil ke bodi"
+
+#: fission180/search_words.py
+msgid "translate, rotate, copy, duplicate, shift"
+msgstr "translasi, putar, salin, duplikat, geser"
+
+#: fission180/search_words.py
+msgid "translate, rotate, turn, copy, duplicate, shift, position, place"
+msgstr "translasi, geser, putar, salin, duplikat, posisi, letakkan"
+
+#: fission180/search_words.py
+msgid "tube, hose, hollow"
+msgstr "tabung, selang, berongga"
+
+#: fission180/search_words.py
+msgid "turn, spin, lathe, round part, ring, rotate a sketch"
+msgstr "putar, memutar, bubut, part bulat, cincin, putar sketsa"
+
+#: fission180/search_words.py
+msgid "unfold, flatten, unroll, laser, dxf, cut out"
+msgstr "bentangkan, ratakan, buka gulungan, laser, dxf, potong"
+
+#: fission180/search_words.py
+msgid "unhide, bring back, invisible, hidden"
+msgstr "munculkan, kembalikan, tidak terlihat, tersembunyi"
+
+#: fission180/search_words.py
+msgid "variables, equations, formula, fx, values, user parameter, expressions"
+msgstr "variabel, persamaan, rumus, fx, nilai, parameter pengguna, ekspresi"
+
+#: fission180/search_words.py
+msgid "variants, sizes, versions of a part"
+msgstr "varian, ukuran, versi part"
+
+#: fission180/search_words.py
+msgid "wall, thickness, hollow"
+msgstr "dinding, ketebalan, berongga"
+
+#: fission180/search_words.py
+msgid "weight, mass, volume, area, density"
+msgstr "berat, massa, volume, luas, massa jenis"
+
+#: fission180/search_words.py
+msgid "which size is strong enough, compare variants, lightest, strength of every size"
+msgstr "ukuran mana yang cukup kuat, bandingkan varian, paling ringan, kekuatan setiap ukuran"
+
+#: fission180/search_words.py
+msgid "zoom to all, see everything, centre the view, reset the view"
+msgstr "zoom ke semua, lihat semuanya, pusatkan tampilan, reset tampilan"
+
+#: fission180/shortcut_pins.py
+msgid "Pin to Shortcuts"
+msgstr "Sematkan ke Pintasan"
+
+#: fission180/shortcut_pins.py
+msgid "Unpin from Shortcuts"
+msgstr "Lepas dari Pintasan"
+
+#: fission180/shortcuts_core.py
+msgid "One key, with Shift, Ctrl or Alt if you like (not {key})"
+msgstr "Satu tombol, boleh dengan Shift, Ctrl, atau Alt (bukan {key})"
+
+#: fission180/shortcuts_core.py
+msgid "{key} is already the key of {commands}"
+msgstr "{key} sudah menjadi tombol untuk {commands}"
+
+#: fission180/workspace_switch.py
+msgid "Nothing more of the drawing to undo. The next step back is the design's (\"{step}\"): go to the design's tab to undo it."
+msgstr "Tidak ada lagi langkah pada gambar teknik yang dapat diurungkan. Langkah mundur berikutnya milik desain (\"{step}\"): buka tab desain untuk mengurungkannya."
+
+#: fission180/workspace_switch.py
+msgid "Nothing more of this workspace to undo. The next step back is the design's (\"{step}\"): go to the Design workspace to undo it."
+msgstr "Tidak ada lagi langkah di ruang kerja ini yang dapat diurungkan. Langkah mundur berikutnya milik desain (\"{step}\"): buka ruang kerja Desain untuk mengurungkannya."

@@ -50,10 +50,14 @@ function Finish($ok, $msg) {
 
 function Show-Failure($msg) {
     try {
+        # (Fission 180 hands the box's words over in its language: update_core.failure_texts)
+        $title = $env:FISSION180_UPDATE_TITLE
+        if (-not $title) { $title = "Fission 180 update" }
+        $text = $env:FISSION180_UPDATE_FAILED
+        if (-not $text) { $text = "Fission 180 could not be updated. Your old version was put back.`n`n{message}`n`nDetails: {log}" }
+        $text = $text.Replace("{message}", $msg).Replace("{log}", $log)
         Add-Type -AssemblyName System.Windows.Forms
-        [void][System.Windows.Forms.MessageBox]::Show(
-            "Fission 180 could not be updated. Your old version was put back.`n`n$msg`n`nDetails: $log",
-            "Fission 180 update", "OK", "Warning")
+        [void][System.Windows.Forms.MessageBox]::Show($text, $title, "OK", "Warning")
     } catch { }
 }
 

@@ -96,6 +96,12 @@ def _check():
             if looked:
                 continue  # looked at when it came up: where a person drags it then is theirs
             widget.setProperty(LOOKED, True)
+            try:  # (Help > About says who has checked the language; before it is made to fit)
+                from . import language_ui
+
+                language_ui.about(widget)
+            except Exception as exc:
+                warn("about: %s" % exc)
             fit(widget)
             try:
                 file_columns(widget)

@@ -24,6 +24,7 @@ from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
 from .neon_scene_core import Live
+from .i18n import known_text, tjoin, tr, trn
 
 safe = curve_pick.safe("lip")
 
@@ -56,12 +57,12 @@ def _rule_here(doc, body=None):
 
 
 class LipPanel(Panel):
-    title = "Lip"
+    title = tr("Lip")
     icon = "pl_lip"
     last = None
 
     def __init__(self, doc, feature=None):
-        super().__init__(doc, "Lip" if feature is None else "Edit Lip")
+        super().__init__(doc, "Lip" if feature is None else "Edit Lip")  # no-tr (the undo step)
         LipPanel.last = self
         self.escape = preview.EscapeCancels(self)
         self.undo_guard = preview.UndoCancels(self)
@@ -103,38 +104,38 @@ class LipPanel(Panel):
         form = self.layout
         self.type = curve_pick.combo(TYPE_LABELS, self.options["type"])
         self.type.setObjectName("Fission180Lip_type")
-        form.addRow("Type", self.type)
-        self.field = SelectionField(self, "edges", "Select edges")
+        form.addRow(tr("Type"), self.type)
+        self.field = SelectionField(self, "edges", tr("Select edges"))
         self.field.button.setObjectName("Fission180Lip_edges")
         self.field.clear.setObjectName("Fission180Lip_clear_edges")
         self.field.set_active(True)
-        form.addRow("Edges", self.field.widget)
-        self.chain = curve_pick.checkbox("Tangent Chain", True)
+        form.addRow(tr("Edges"), self.field.widget)
+        self.chain = curve_pick.checkbox(tr("Tangent Chain"), True)
         self.chain.setObjectName("Fission180Lip_chain")
         form.addRow("", self.chain)
         self.guide = curve_pick.combo(GUIDE_LABELS, self.options["guide"])
         self.guide.setObjectName("Fission180Lip_guide")
-        form.addRow("Guide Type", self.guide)
-        self.direction_field = SelectionField(self, "direction", "Rim normal")
+        form.addRow(tr("Guide Type"), self.guide)
+        self.direction_field = SelectionField(self, "direction", tr("Rim normal"))
         self.direction_field.button.setObjectName("Fission180Lip_direction")
         self.direction_field.clear.setObjectName("Fission180Lip_clear_direction")
-        self.direction_label = QtWidgets.QLabel("Direction")
+        self.direction_label = QtWidgets.QLabel(tr("Direction"))
         form.addRow(self.direction_label, self.direction_field.widget)
         self.active = "edges"
-        self.swap = curve_pick.checkbox("Swap Lip and Groove", self.options["swap"])
+        self.swap = curve_pick.checkbox(tr("Swap Lip and Groove"), self.options["swap"])
         self.swap.setObjectName("Fission180Lip_swap")
-        self.swap.setToolTip("Lip And Groove: the lip on the other body, the groove on this one")
+        self.swap.setToolTip(tr("Lip And Groove: the lip on the other body, the groove on this one"))
         form.addRow("", self.swap)
         self.mate_label = QtWidgets.QLabel("")
         self.mate_label.setObjectName("Fission180Lip_mate")
-        self.mate_field = SelectionField(self, "mate", "Found")
+        self.mate_field = SelectionField(self, "mate", tr("Found"))
         self.mate_field.button.setObjectName("Fission180Lip_mate_body")
         self.mate_field.clear.setObjectName("Fission180Lip_clear_mate")
-        self.mate_title = QtWidgets.QLabel("Other Body")
+        self.mate_title = QtWidgets.QLabel(tr("Other Body"))
         form.addRow(self.mate_title, self.mate_field.widget)
         form.addRow("", self.mate_label)
         self.mate_pick = None
-        box = QtWidgets.QGroupBox("Advanced")
+        box = QtWidgets.QGroupBox(tr("Advanced"))
         advanced = QtWidgets.QFormLayout(box)
         self.fields = {}
         self.labels = {}
@@ -153,8 +154,11 @@ class LipPanel(Panel):
         form.addRow(box)
         rule = self.rule or {}
         self.rule_label = QtWidgets.QLabel(
-            "Plastic rule: %s (%s)"
-            % (rule.get("name", plastic_core.DEFAULT_RULE), rule.get("material", "ABS"))
+            tr(
+                "Plastic rule: {rule} ({material})",
+                rule=plastic_core.rule_label(rule.get("name", plastic_core.DEFAULT_RULE)),
+                material=plastic_core.material_label(rule.get("material", "ABS")),  # no-tr
+            )
         )
         self.rule_label.setObjectName("Fission180Lip_rule")
         form.addRow(self.rule_label)
@@ -203,7 +207,7 @@ class LipPanel(Panel):
         pull = self.options["guide"] == "pull"
         self.direction_label.setVisible(pull)
         self.direction_field.widget.setVisible(pull)
-        self.direction_field.set_text("Picked direction" if self.options.get("direction") else "")
+        self.direction_field.set_text(tr("Picked direction") if self.options.get("direction") else "")
 
     def _typed(self, key):
         def typed(value):
@@ -265,10 +269,10 @@ class LipPanel(Panel):
         body = obj if bodies.is_body(obj) else bodies.body_of(obj)
         own = bodies.body_of(self.source) if self.source is not None else None
         if body is None or not bodies.has_solid(body):
-            self.message.setText("⚠ Click the solid body that touches the rim.")
+            self.message.setText(tr("⚠ Click the solid body that touches the rim."))
             return
         if body is own:
-            self.message.setText("⚠ The other body cannot be the one the edges are on.")
+            self.message.setText(tr("⚠ The other body cannot be the one the edges are on."))
             return
         self.mate_pick = body
         self.mate_field.set_text(body.Label)
@@ -279,12 +283,12 @@ class LipPanel(Panel):
         from . import construct, surface_analysis
 
         if not surface_analysis.fits_direction(obj, short):
-            self.message.setText("⚠ Pick a plane, a flat face or a straight edge for the pull.")
+            self.message.setText(tr("⚠ Pick a plane, a flat face or a straight edge for the pull."))
             return
         try:
             vector = surface_analysis.direction_of(construct.normalize_pick(obj, short))
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return
         self.options["direction"] = (vector.x, vector.y, vector.z)
         self.activate("edges")
@@ -293,7 +297,7 @@ class LipPanel(Panel):
 
     def _start(self):
         if not bodies.solid_bodies(self.doc):
-            self.message.setText("⚠ Make the enclosure first: a Lip goes on a solid body's rim.")
+            self.message.setText(tr("⚠ Make the enclosure first: a Lip goes on a solid body's rim."))
             return
         picks = [(o, s) for o, s in profile_pick.picks() if s.startswith("Edge")]
         try:
@@ -306,7 +310,7 @@ class LipPanel(Panel):
             self._picks_changed()
         else:
             self.message.setText(
-                "Click the inside edges of the rim where the halves meet (or the rim's face)."
+                tr("Click the inside edges of the rim where the halves meet (or the rim's face).")
             )
 
     def _watch(self):
@@ -356,24 +360,24 @@ class LipPanel(Panel):
             return
         face = short.startswith("Face")
         if not short.startswith("Edge") and not face:
-            self.message.setText("⚠ A lip runs along edges: click the rim's inside edges.")
+            self.message.setText(tr("⚠ A lip runs along edges: click the rim's inside edges."))
             return
         body = bodies.body_of(obj)
         if body is None:
-            self.message.setText("⚠ Click an edge of a body.")
+            self.message.setText(tr("⚠ Click an edge of a body."))
             return
         if self.target is not None:
             base = self.target.BaseFeature
             if bodies.body_of(base) is not body:
                 if bodies.body_of(self.target) is not body:
-                    self.message.setText("⚠ The edges must lie on one body (the Lip's).")
+                    self.message.setText(tr("⚠ The edges must lie on one body (the Lip's)."))
                     return
         else:
             base = self.source if self.source is not None else body.Tip
             if self.source is not None and bodies.body_of(self.source) is not body:
                 if self.names:
                     self.message.setText(
-                        "⚠ The edges must lie on one body: clear the box to start on another."
+                        tr("⚠ The edges must lie on one body: clear the box to start on another.")
                     )
                     return
                 base = body.Tip
@@ -384,7 +388,7 @@ class LipPanel(Panel):
         if found is None:
             found = _within(base, obj, short) or _nearest(base, point)
         if found is None:
-            self.message.setText("⚠ That edge was made by the Lip itself: click the rim's edges.")
+            self.message.setText(tr("⚠ That edge was made by the Lip itself: click the rim's edges."))
             return
         base, name = found
         self.source = base
@@ -403,7 +407,7 @@ class LipPanel(Panel):
         names = plastic_lip.inner_loop(found[0].Shape, found[1]) if found is not None else None
         if not names:
             self.message.setText(
-                "⚠ Click the rim's face (a face with an inside edge) or the inside edges."
+                tr("⚠ Click the rim's face (a face with an inside edge) or the inside edges.")
             )
             return
         self.source = found[0]
@@ -444,7 +448,7 @@ class LipPanel(Panel):
 
     def _refresh_picks(self):
         n = len(self.names)
-        self.field.set_text("%d edge%s" % (n, "" if n == 1 else "s") if n else "")
+        self.field.set_text(trn("{n} edge", "{n} edges", n) if n else "")
         if self.overlay is not None:
             self.overlay.show("edges", self._edges(), EDGE_COLOR)
 
@@ -457,7 +461,7 @@ class LipPanel(Panel):
                 self.target = None
                 self.schedule()
             self._remove_arrows()
-            self.error = "Pick the rim's edges." if self.editing else ""
+            self.error = tr("Pick the rim's edges.") if self.editing else ""
             self.message.setText(("⚠ " + self.error) if self.error else "")
             return
         self.find_mate = self.find_mate or not self.editing
@@ -477,7 +481,7 @@ class LipPanel(Panel):
             if not any(_dragging(a) for a in self.arrows.values()):
                 self._make_arrows()
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
 
     def _apply(self):
         if self.source is None or not self.names:
@@ -501,14 +505,14 @@ class LipPanel(Panel):
         except plastic_lip.LipError as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "This lip cannot be built: %s" % exc
+            self.error = tr("This lip cannot be built: {error}", error=str(exc))
 
     def feature(self):
         return self.target
 
     def show_status(self):
         mate = plastic_lip.mate_of(self.target) if self.target is not None else None
-        self.mate_label.setText(mate.Label if mate is not None else "(none)")
+        self.mate_label.setText(mate.Label if mate is not None else tr("(none)"))
         self.shoulder.setText(self._shoulder_text())
         if self.error:
             self.message.setText("⚠ " + self.error)
@@ -521,9 +525,9 @@ class LipPanel(Panel):
             notes += [
                 getattr(f, "Fission180Warning", "") for f in modify_bodies.followers_of(self.target)
             ]
-            notes = [n for n in notes if n]
+            notes = [known_text(n) for n in notes if n]
             if notes:
-                self.message.setText("Note: " + "; ".join(notes))
+                self.message.setText(tr("Note: {notes}", notes=tjoin("; ", notes)))
                 return
         self.message.setText("⚠ " + text if text else "")
 
@@ -536,11 +540,14 @@ class LipPanel(Panel):
             wall = plastic_lip.rim_of(self.target).wall
             if not wall:
                 return ""
-            text = "Wall at the edges: %.2f mm" % wall
             kind = self.options["type"]
             if kind == "lip" or (kind == "lip_and_groove" and not self.options["swap"]):
-                text += "; shoulder beside the lip: %.2f mm" % (wall - self.options["lip_width"])
-            return text
+                return tr(
+                    "Wall at the edges: {wall} mm; shoulder beside the lip: {shoulder} mm",
+                    wall="%.2f" % wall,
+                    shoulder="%.2f" % (wall - self.options["lip_width"]),
+                )
+            return tr("Wall at the edges: {wall} mm", wall="%.2f" % wall)
         except Exception:
             return ""
 
@@ -697,13 +704,13 @@ class LipPanel(Panel):
             return self._accept()
         except Exception as exc:
             warn("Lip OK: %s" % exc)
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
 
     def _accept(self):
         self.holder.show_now()  # (a number typed and held: the box shows the value used)
         if not self.names:
-            self.message.setText("⚠ Pick the rim's edges first.")
+            self.message.setText(tr("⚠ Pick the rim's edges first."))
             return False
         self._timer.stop()
         if self.dirty or self.target is None:
@@ -713,7 +720,7 @@ class LipPanel(Panel):
             self.message.setText("⚠ " + self.error)
             return False
         if self.target is None:
-            self.message.setText("⚠ This lip cannot be built.")
+            self.message.setText(tr("⚠ This lip cannot be built."))
             return False
         preview.recompute(self.doc)
         text = failure(self.target)
@@ -877,7 +884,7 @@ def start():
             return
         doc = App.ActiveDocument
         if doc is None or not bodies.solid_bodies(doc):
-            commands.tell("A Lip goes on the rim of a solid body: make the enclosure first.")
+            commands.tell(tr("A Lip goes on the rim of a solid body: make the enclosure first."))
             return
         Gui.Control.showDialog(LipPanel(doc))
         log("Lip started")
@@ -888,9 +895,9 @@ def start():
 class LipCommand:
     def GetResources(self):
         return {
-            "MenuText": "Lip",
-            "ToolTip": "A lip, a groove, or a lip and its matching groove where the two halves "
-            "of an enclosure meet",
+            "MenuText": tr("Lip"),
+            "ToolTip": tr("A lip, a groove, or a lip and its matching groove where the two halves "
+            "of an enclosure meet"),
             "Pixmap": ui_icon_path("pl_lip"),
         }
 
@@ -916,15 +923,15 @@ def _register():
     try:
         from . import parameters, timeline_core
 
-        timeline_core.KINDS.setdefault("lip", ("Lip", "pl_lip"))
+        timeline_core.KINDS.setdefault("lip", (tr("Lip"), "pl_lip"))
         parameters.FISSION180_PROPS.setdefault(
             "Lip",
             [
-                ("LipWidth", "Lip Width"),
-                ("LipHeight", "Lip Height"),
-                ("Clearance", "Clearance"),
-                ("GrooveWidth", "Groove Width"),
-                ("GrooveDepth", "Groove Depth"),
+                ("LipWidth", tr("Lip Width")),
+                ("LipHeight", tr("Lip Height")),
+                ("Clearance", tr("Clearance", about="free room between two parts that fit together")),
+                ("GrooveWidth", tr("Groove Width")),
+                ("GrooveDepth", tr("Groove Depth")),
             ],
         )
     except Exception as exc:

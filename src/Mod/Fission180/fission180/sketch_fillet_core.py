@@ -25,6 +25,7 @@ curve's: the centres; its foot found by FreeCAD's projection). Two splines: not 
 """
 
 import math
+from .i18n import tr
 
 EPS = 1e-9
 WHOLE = 1e-6  # a fillet that leaves less than this of a curve takes it whole (mm)
@@ -62,7 +63,7 @@ def _len(a):
 def _unit(a):
     n = _len(a)
     if n <= EPS:
-        raise FilletError("A curve has no length.")
+        raise FilletError(tr("A curve has no length."))
     return (a[0] / n, a[1] / n)
 
 
@@ -233,7 +234,7 @@ def centres(c1, c2, r, ref1, ref2):
     pick point)."""
     if c1[0] == "spline" or c2[0] == "spline":
         if c1[0] == "spline" and c2[0] == "spline":
-            raise FilletError("A fillet between two splines is not built: only a spline and a line or arc.")
+            raise FilletError(tr("A fillet between two splines is not built: only a spline and a line or arc."))
         if c1[0] == "spline":
             return _spline_centres(c1, c2, r, ref1, ref2)
         return _spline_centres(c2, c1, r, ref2, ref1)
@@ -268,7 +269,7 @@ def foot(curve, point):
         c, radius = curve[1], curve[2]
         v = _sub(point, c)
         if _len(v) <= EPS:
-            raise FilletError("The fillet would be centred on the arc's centre.")
+            raise FilletError(tr("The fillet would be centred on the arc's centre."))
         return _add(c, _mul(_unit(v), radius))
     _kind, a, b = curve
     d = _unit(_sub(b, a))
@@ -279,10 +280,10 @@ def fillet(c1, c2, r, ref1, ref2):
     """(centre, touch point on curve 1, touch point on curve 2) of the fillet of radius r.
     Raises FilletError when there is none."""
     if r <= EPS:
-        raise FilletError("The radius must be more than 0.")
+        raise FilletError(tr("The radius must be more than 0."))
     found = centres(c1, c2, r, ref1, ref2)
     if not found:
-        raise FilletError("No arc of that radius touches both curves: try a smaller radius.")
+        raise FilletError(tr("No arc of that radius touches both curves: try a smaller radius."))
     centre = min(found, key=lambda p: _len(_sub(p, ref1)) + _len(_sub(p, ref2)))
     return centre, foot(c1, centre), foot(c2, centre)
 
@@ -602,9 +603,9 @@ def check(c1, c2, r, ref1, ref2):
     corner = corner_of(c1, c2, ref1, ref2)
     if corner is not None:
         if not fits(c1, ref1, t1, corner):
-            raise FilletError("The fillet is larger than the first curve: make it smaller.")
+            raise FilletError(tr("The fillet is larger than the first curve: make it smaller."))
         if not fits(c2, ref2, t2, corner):
-            raise FilletError("The fillet is larger than the second curve: make it smaller.")
+            raise FilletError(tr("The fillet is larger than the second curve: make it smaller."))
     return centre, t1, t2
 
 

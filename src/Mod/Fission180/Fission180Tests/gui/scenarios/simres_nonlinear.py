@@ -356,8 +356,7 @@ def f_report():
     from fission180 import simulation_results_panels as panels
 
     panels.write(s.session(), PATH)
-    with open(PATH, encoding="utf-8") as handle:
-        text = handle.read()
+    text = h.read_file(PATH)
     for what in ("<th>Moment</th>", "Number of steps", "Comes on, then off again", "over the steps"):
         h.check("the report has %s" % what, what in text)
 

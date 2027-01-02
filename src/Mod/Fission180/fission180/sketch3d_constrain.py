@@ -25,6 +25,7 @@ import FreeCAD as App
 from . import log, shape_id, warn
 from . import sketch3d_core as core
 from . import sketch3d_solve_core as solver
+from .i18n import tfmt, tjoin, tr, trn
 
 CONS = "Constraints3D"
 REFS = "References"
@@ -283,7 +284,7 @@ def bend_refs(obj, sketch, refs):
         return [(points[idx[0]], name + "s"), (points[idx[-1]], name + "e")]
 
     if any(r[0] not in "lsa" for r in refs) or not any(r[0] == "s" for r in refs):
-        raise ValueError("Curvature: it takes a 3D spline and the 3D line, arc or spline it joins.")
+        raise ValueError(tr("Curvature: it takes a 3D spline and the 3D line, arc or spline it joins."))
     if refs[0][0] != "s":
         refs = refs[::-1]
     for p, a in ends(refs[0]):
@@ -293,7 +294,7 @@ def bend_refs(obj, sketch, refs):
                     if ref[0] == "s":
                         bend_handles(obj, int(ref[1:-1]), ref[-1] == "s")
                 return [a, b]
-    raise ValueError("Curvature: the two curves have to share an end.")
+    raise ValueError(tr("Curvature: the two curves have to share an end."))
 
 
 def with_handles(obj, before, after, start=False, placed=()):
@@ -372,46 +373,49 @@ def _check_value(c, found):
         return
     v = found.get(c.name)
     if v is None or v <= 1e-7:
-        raise solver.SolveError("%s must be more than 0" % c.name)
+        raise solver.SolveError(tr("{dimension} must be more than 0", dimension=c.name))
     if c.kind == solver.ANGLE and v >= math.pi - 1e-9:
-        raise solver.SolveError("%s must be less than 180 deg" % c.name)
+        raise solver.SolveError(tr("{dimension} must be less than 180 deg", dimension=c.name))
 
 
 def why(obj, exc):
     """A failed solve in words."""
     if exc.culprits:
-        return "%s: %s." % (exc, words(obj, exc.culprits))
-    return "%s." % exc
+        return tfmt("{reason}: {constraints}.", reason=str(exc), constraints=words(obj, exc.culprits))
+    return str(exc) + "."
 
 
 # -- words ---------------------------------------------------------------------------------------
 def ref_words(obj, ref):
     if ref in core.AXIS_DIRECTIONS:
-        return "the %s axis" % ref
+        return tr("the {axis} axis", axis=ref)
     if ref in core.PLANES:
-        return "the %s plane" % ref
+        return tr("the {plane} plane", plane=ref)
     if ref == "O":
-        return "the origin"
+        return tr("the origin")
     digits = "".join(ch for ch in ref[1:].split(":")[0] if ch.isdigit())
     n = int(digits) + 1 if digits else 0
     if ref[0] == "m":
         linked = references(obj)
         if n <= len(linked):
-            return "%s of %s" % (linked[n - 1][1].lstrip("?") or "all", linked[n - 1][0].Label)
-        return "the model"
+            owner, element = linked[n - 1][0].Label, linked[n - 1][1].lstrip("?")
+            if not element:
+                return tr("all of {body}", body=owner)
+            return tr("{element} of {body}", element=element, body=owner)
+        return tr("the model")
     if ref[0] == "g":
-        return "a sketch %s" % ("point" if ":" in ref else "line")
+        return tr("a sketch point") if ":" in ref else tr("a sketch line")
     names = {
-        "p": "3D point %d",
-        "l": "3D line %d",
-        "a": "3D arc %d",
-        "c": "the centre of 3D arc %d",
-        "n": "3D arc %d",
-        "t": "3D arc %d",
-        "h": "tangent handle %d",
-        "s": "3D spline %d",
+        "p": tr("3D point {number}", number=n),
+        "l": tr("3D line {number}", number=n),
+        "a": tr("3D arc {number}", number=n),
+        "c": tr("the centre of 3D arc {number}", number=n),
+        "n": tr("3D arc {number}", number=n),
+        "t": tr("3D arc {number}", number=n),
+        "h": tr("tangent handle {number}", number=n),
+        "s": tr("3D spline {number}", number=n),
     }
-    return names.get(ref[0], ref) % n if ref[0] in names else ref
+    return names.get(ref[0], ref)
 
 
 def value_words(obj, c):
@@ -433,17 +437,19 @@ def value_words(obj, c):
 def describe(obj, c):
     """"Length1 (20 mm)", "Parallel (3D line 1, the X axis)"."""
     if c.is_dimension:
-        return "%s (%s)" % (c.name or solver.TITLES[c.kind], value_words(obj, c))
+        name = c.name or solver.TITLES[c.kind]
+        return tfmt("{dimension} ({size})", dimension=name, size=value_words(obj, c))
     said = [r for r in c.refs if r not in solver.FLAGS]
-    return "%s (%s)" % (solver.TITLES[c.kind], ", ".join(ref_words(obj, r) for r in said))
+    on = tjoin(", ", [ref_words(obj, r) for r in said])
+    return tfmt("{constraint} ({curves})", constraint=solver.TITLES[c.kind], curves=on)
 
 
 def words(obj, numbers, most=4):
     cons = constraints(obj)
     said = [describe(obj, cons[n]) for n in numbers[:most] if n < len(cons) and cons[n]]
     if len(numbers) > most:
-        said.append("%d more" % (len(numbers) - most))
-    return ", ".join(said)
+        said.append(trn("{n} more", "{n} more", len(numbers) - most))
+    return tjoin(", ", said)
 
 
 # -- changing ------------------------------------------------------------------------------------
@@ -463,7 +469,7 @@ def _free_name(obj, kind):
     n = 1
     while "%s%d" % (word, n) in obj.PropertiesList:
         n += 1
-    return "%s%d" % (word, n)
+    return "%s%d" % (word, n)  # stays-english (a property)
 
 
 def _make_dimension(obj, c, value):
@@ -486,21 +492,21 @@ def reference(obj, linked, sub):
 
     sketch = sketch_companions.owner(obj)
     if linked is None:
-        raise ValueError("there is nothing there.")
+        raise ValueError(tr("there is nothing there."))
     if sub:
         linked, sub = sketch_external.at_sketch(sketch, linked, sub)
     elif sketch_external.later(sketch, linked):
-        raise ValueError("%s is made after this sketch." % linked.Label)
+        raise ValueError(tr("{body} is made after this sketch.", body=linked.Label))
     if linked is obj or obj in linked.OutListRecursive:
-        raise ValueError("%s is built on these 3D curves." % linked.Label)
+        raise ValueError(tr("{body} is built on these 3D curves.", body=linked.Label))
     now = references(obj)
     for n, (o, s) in enumerate(now):
         if o is linked and s == sub:
             return "m%d" % n
     if _model_ref(obj, sketch, linked, sub) is None:
-        raise ValueError("a constraint takes flat or round faces, straight edges, planes and corners.")
+        raise ValueError(tr("a constraint takes flat or round faces, straight edges, planes and corners."))
     _property(
-        obj, "App::PropertyLinkSubListGlobal", REFS, "Faces and edges its constraints name"
+        obj, "App::PropertyLinkSubListGlobal", REFS, "Faces and edges its constraints name"  # no-tr
     )
     setattr(obj, REFS, now + [(linked, sub)])
     curves.remember(obj, (REFS,))
@@ -544,32 +550,41 @@ def add(obj, c):
     title = solver.TITLES[c.kind]
     note = ""
     if c.kind == solver.FIX and _toggle_fix(obj, c):
-        return None, "Unfixed."
+        return None, tr("Unfixed.")
     try:
         verdict = judge(obj, c)
     except solver.SolveError as exc:
-        raise Refused("%s: %s." % (title, exc))
+        raise Refused(tfmt("{constraint}: {reason}.", constraint=title, reason=str(exc)))
     said = words(obj, verdict.culprits)
     if verdict.what == solver.CONFLICT:
         raise Refused(
-            "%s: not added, it cannot be met with %s." % (title, said or "what holds the curves"),
+            tr(
+                "{title}: not added, it cannot be met with {constraints}.",
+                title=title,
+                constraints=said or tr("what holds the curves"),
+            ),
             verdict.culprits,
         )
     if verdict.what == solver.REDUNDANT:
         if not c.is_dimension:
             raise Refused(
-                "%s: not added, %s says so already." % (title, said or "what holds the curves"),
+                tr(
+                    "{title}: not added, {constraints} says so already.",
+                    title=title,
+                    constraints=said or tr("what holds the curves"),
+                ),
                 verdict.culprits,
             )
         c.driven = True
-        note = "That size is set by %s already: the new dimension only shows it." % (
-            said or "what holds the curves"
+        note = tr(
+            "That size is set by {constraints} already: the new dimension only shows it.",
+            constraints=said or tr("what holds the curves"),
         )
     if c.is_dimension and not c.driven:
         m = model(obj, sketch_companions.owner(obj), current(obj))
         m.outside.update(_outside(obj, sketch_companions.owner(obj), [c]))
         _make_dimension(obj, c, solver.measure(m, c))
-    _property(obj, "App::PropertyStringList", CONS, "Constraints and dimensions of the 3D curves")
+    _property(obj, "App::PropertyStringList", CONS, "Constraints and dimensions of the 3D curves")  # no-tr
     setattr(obj, CONS, texts(obj) + [c.text()])
     now = current_raw(obj)
     placed = solver.points_felt(model(obj, sketch_companions.owner(obj), now))
@@ -589,7 +604,7 @@ def settle(obj):
     if "Invalid" in obj.State or "Error" in obj.State:
         exc = getattr(obj.Proxy, "failed", None)
         raise Refused(
-            why(obj, exc) if exc is not None else "the 3D curves could not be rebuilt.",
+            why(obj, exc) if exc is not None else tr("the 3D curves could not be rebuilt."),
             exc.culprits if exc is not None else (),
         )
 
@@ -647,15 +662,15 @@ def set_value(obj, number, text):
 
     c = constraints(obj)[number]
     if c.driven:
-        raise ValueError("A driven dimension only shows the size: change the ones that set it.")
+        raise ValueError(tr("A driven dimension only shows the size: change the ones that set it."))
     kind = "angle" if c.kind == solver.ANGLE else "length"
     got = parameters.read(obj.Document, text, kind, create=True)
     if got.value <= 1e-7:
         raise ValueError(
-            "The value must be more than 0. To make two things meet use Coincident."
+            tr("The value must be more than 0. To make two things meet use Coincident.")
         )
     if kind == "angle" and got.value >= ANGLE_LIMIT:
-        raise ValueError("An angle in space is less than 180 deg.")
+        raise ValueError(tr("An angle in space is less than 180 deg."))
     if got.plain:
         parameters.set_expression(obj, c.name, None)
         setattr(obj, c.name, got.value)
@@ -698,8 +713,7 @@ def _too_large(obj, number):
         from . import sketch_draw
 
         raise Refused(
-            "%s must be less than %s here: the arc has to fit between its two lines."
-            % (c.name, sketch_draw._length_text(most))
+            tr("{dimension} must be less than {most} here: the arc has to fit between its two lines.", dimension=c.name, most=sketch_draw._length_text(most))
         )
 
 
@@ -722,7 +736,7 @@ def _settle_value(obj, number):
             raise
         name = constraints(obj)[number].name
         raise Refused(
-            "%s cannot have that value with %s." % (name, words(obj, found)), found
+            tr("{dimension} cannot have that value with {constraints}.", dimension=name, constraints=words(obj, found)), found
         ) from exc
 
 
@@ -758,8 +772,10 @@ def toggle_driven(obj, number):
     verdict = judge(obj, trial)
     if verdict.what != solver.OK:
         raise Refused(
-            "It stays driven: that size is already set by %s."
-            % (words(obj, verdict.culprits) or "what holds the curves"),
+            tr(
+                "It stays driven: that size is already set by {constraints}.",
+                constraints=words(obj, verdict.culprits) or tr("what holds the curves"),
+            ),
             verdict.culprits,
         )
     from . import sketch_companions
@@ -921,7 +937,7 @@ def fillet(obj, point, radius, formula=None):
     sketch = sketch_companions.owner(obj)
     corner = corner_lines(obj, point)
     if corner is None:
-        raise ValueError("pick a corner where exactly two 3D lines meet.")
+        raise ValueError(tr("pick a corner where exactly two 3D lines meet."))
     now = current(obj)
     pairs = [list(p) for p in core.pairs(list(obj.Lines))]
     (l1, e1), (l2, e2) = corner
@@ -954,7 +970,7 @@ def fillet(obj, point, radius, formula=None):
     c = Constraint(solver.RADIUS, ["a%d" % arc], label=core.mul(core.sub(centre, middle), 0.8))
     _make_dimension(obj, c, radius)
     new += ["tangent|l%d,t%ds" % (l1, arc), "tangent|l%d,t%de" % (l2, arc), c.text()]
-    _property(obj, "App::PropertyStringList", CONS, "Constraints and dimensions of the 3D curves")
+    _property(obj, "App::PropertyStringList", CONS, "Constraints and dimensions of the 3D curves")  # no-tr
     setattr(obj, CONS, texts(obj) + new)
     if formula:
         parameters.set_expression(obj, c.name, formula)
@@ -975,7 +991,7 @@ def take_flat_line(sketch, geo):
 
     g = sketch.Geometry[geo]
     if g.TypeId != "Part::GeomLineSegment" or sketch.getConstruction(geo):
-        raise ValueError("only lines can be rounded in 3D.")
+        raise ValueError(tr("only lines can be rounded in 3D."))
     ends = {1: _tuple(g.StartPoint), 2: _tuple(g.EndPoint)}
     joined = {1: "", 2: ""}
     along, size = None, None
@@ -1066,7 +1082,7 @@ def add_handle(obj, spline, place):
     end = natural_handle(obj, points, spline, place)
     write_points(obj, list(points) + [end])
     obj.PointTies = list(obj.PointTies) + [""] * (len(points) + 1 - len(obj.PointTies))
-    _property(obj, "App::PropertyStringList", HANDLES, "Tangent handles of the splines")
+    _property(obj, "App::PropertyStringList", HANDLES, "Tangent handles of the splines")  # no-tr
     setattr(
         obj,
         HANDLES,

@@ -38,6 +38,7 @@ from . import hole_common as common
 from . import ui_icon_path, warn
 from .compat import QtCore, QtWidgets
 from .taskui import DistanceField, Panel
+from .i18n import tfmt, tjoin, tr, trn
 
 
 def _pairs(rows):
@@ -47,10 +48,10 @@ def _pairs(rows):
 
 WAITING = hardware_place.WAITING
 SKETCH_POINT_PX = 6  # a click this near the sketch point shown under the pointer takes it
-AT_ORIGIN = "Nothing clicked yet: OK puts it at the origin and opens Move."
+AT_ORIGIN = tr("Nothing clicked yet: OK puts it at the origin and opens Move.")
 # start fresh on every insert
 NOT_KEPT = ("flip", "make_hole", "sink_head", "seat", "offset", "manual_sink", "stack")
-SIDES = (("Under the head", "head"), ("At the end", "tip"))  # a washer on a screw
+SIDES = ((tr("Under the head"), "head"), (tr("At the end"), "tip"))  # a washer on a screw
 
 
 def _safe(method):
@@ -62,7 +63,7 @@ def _safe(method):
         except Exception as exc:
             warn("Hardware: %s" % exc)
             try:
-                self.message.setText("⚠ %s" % exc)
+                self.message.setText("⚠ %s" % str(exc))
             except Exception:
                 pass
         return None
@@ -133,13 +134,13 @@ def _install_gate(panel):
 
 
 class HardwarePanel(Panel):
-    title = "Hardware"
+    title = tr("Hardware")
     icon = "hardware"
     last = None
     remembered = {}  # the next insert of this session starts with the last one's choices
 
     def __init__(self, doc, feature=None, selection=None):
-        super().__init__(doc, "Insert Hardware" if feature is None else "Edit Hardware")
+        super().__init__(doc, tr("Insert Hardware") if feature is None else tr("Edit Hardware"))
         HardwarePanel.last = self
         self.escape = preview.EscapeCancels(self)
         self.undo_guard = preview.UndoCancels(self)
@@ -192,15 +193,15 @@ class HardwarePanel(Panel):
         form = self.layout
         self.search = QtWidgets.QLineEdit()
         self.search.setObjectName("Fission180Hardware_search")
-        self.search.setPlaceholderText("set screw m3, 6202, o-ring 012, 1/4-20 pan ...")
+        self.search.setPlaceholderText(tr("set screw m3, 6202, o-ring 012, 1/4-20 pan ..."))
         self.search.setToolTip(
-            "Words and a size: the kind of part, then M3, 1/4-20, #10, a bearing's number, "
-            "an O-ring's dash number; a length as x20 or 3/4\""
+            tr("Words and a size: the kind of part, then M3, 1/4-20, #10, a bearing's number, "
+            "an O-ring's dash number; a length as x20 or 3/4\"")
         )
         self.search.setClearButtonEnabled(True)
         self._search_keys = _SearchKeys(self)
         self.search.installEventFilter(self._search_keys)
-        form.addRow("Search", self.search)
+        form.addRow(tr("Search"), self.search)
         self.results = QtWidgets.QListWidget()
         self.results.setObjectName("Fission180Hardware_results")
         self.results.setMaximumHeight(130)
@@ -208,107 +209,107 @@ class HardwarePanel(Panel):
         form.addRow(self.results)
         self.system = QtWidgets.QComboBox()
         self.system.setObjectName("Fission180Hardware_units")
-        form.addRow("Units", self.system)
+        form.addRow(tr("Units"), self.system)
         self.kind = common.combo(_pairs(core.KINDS), self.options["kind"])
         self.kind.setObjectName("Fission180Hardware_type")
-        form.addRow("Type", self.kind)
+        form.addRow(tr("Type"), self.kind)
         self.standard = QtWidgets.QComboBox()
         self.standard.setObjectName("Fission180Hardware_standard")
-        form.addRow("Standard", self.standard)
+        form.addRow(tr("Standard", about="a norm, like ISO or ASME"), self.standard)
         self.size = QtWidgets.QComboBox()
         self.size.setObjectName("Fission180Hardware_size")
-        form.addRow("Size", self.size)
+        form.addRow(tr("Size", about="of a standard part or a thread: M3, M4"), self.size)
         self.thread = QtWidgets.QComboBox()
         self.thread.setObjectName("Fission180Hardware_thread")
-        self.thread_label = QtWidgets.QLabel("Thread")
+        self.thread_label = QtWidgets.QLabel(tr("Thread"))
         form.addRow(self.thread_label, self.thread)
         self.length = QtWidgets.QComboBox()
         self.length.setObjectName("Fission180Hardware_length")
-        self.length_label = QtWidgets.QLabel("Length")
+        self.length_label = QtWidgets.QLabel(tr("Length"))
         form.addRow(self.length_label, self.length)
         self.variant = common.combo(_pairs(core.VARIANTS), self.options["variant"])
         self.variant.setObjectName("Fission180Hardware_variant")
-        self.variant_label = QtWidgets.QLabel("Seals")
+        self.variant_label = QtWidgets.QLabel(tr("Seals"))
         form.addRow(self.variant_label, self.variant)
-        self.modeled = QtWidgets.QCheckBox("Modeled threads")
+        self.modeled = QtWidgets.QCheckBox(tr("Modeled threads"))
         self.modeled.setObjectName("Fission180Hardware_modeled")
         self.modeled.setToolTip(
-            "Cut the real thread (slower). Off: a plain cylinder at the thread's size, like "
-            "a cosmetic thread"
+            tr("Cut the real thread (slower). Off: a plain cylinder at the thread's size, like "
+            "a cosmetic thread")
         )
         form.addRow("", self.modeled)
-        self.place = common.SelectionField(self, "place", "Select a hole, an edge or a face")
+        self.place = common.SelectionField(self, "place", tr("Select a hole, an edge or a face"))
         self.place.button.setToolTip(WAITING)
-        form.addRow("Place on", self.place.widget)
+        form.addRow(tr("Place on"), self.place.widget)
         self.hint = QtWidgets.QLabel(AT_ORIGIN)
         self.hint.setObjectName("Fission180Hardware_hint")
         self.hint.setWordWrap(True)
         self.hint.setStyleSheet("color: #9aa4b2;")
         form.addRow("", self.hint)
-        self.similar = QtWidgets.QCheckBox("All holes like it")
+        self.similar = QtWidgets.QCheckBox(tr("All holes like it"))
         self.similar.setObjectName("Fission180Hardware_similar")
-        self.similar.setToolTip("Fill every hole of the same size that opens on the same face")
+        self.similar.setToolTip(tr("Fill every hole of the same size that opens on the same face"))
         form.addRow("", self.similar)
         self.side = common.combo(SIDES, "tip")
         self.side.setObjectName("Fission180Hardware_side")
         self.side.setToolTip(
-            "Where on the screw the washer goes: under its head (the screw moves out by the "
-            "washer's thickness) or at its end, past the parts it holds"
+            tr("Where on the screw the washer goes: under its head (the screw moves out by the "
+            "washer's thickness) or at its end, past the parts it holds")
         )
-        self.side_label = QtWidgets.QLabel("On the screw")
+        self.side_label = QtWidgets.QLabel(tr("On the screw"))
         form.addRow(self.side_label, self.side)
-        self.flip = QtWidgets.QCheckBox("Flip")
+        self.flip = QtWidgets.QCheckBox(tr("Flip"))
         self.flip.setObjectName("Fission180Hardware_flip")
-        self.flip.setToolTip("Turn the part round on its axis")
+        self.flip.setToolTip(tr("Turn the part round on its axis"))
         form.addRow("", self.flip)
         self.offset = DistanceField(self.options["offset"], on_change=self._value_typed)
         self.offset.widget.setObjectName("Fission180Hardware_offset")
         self.offset.widget.setToolTip(
-            "Slide the part along its axis: out of the part is plus (an O-ring down into "
-            "its groove: minus)"
+            tr("Slide the part along its axis: out of the part is plus (an O-ring down into "
+            "its groove: minus)")
         )
-        form.addRow("Offset", self.offset.widget)
-        self.make_hole = QtWidgets.QCheckBox("Make the hole too")
+        form.addRow(tr("Offset"), self.offset.widget)
+        self.make_hole = QtWidgets.QCheckBox(tr("Make the hole too"))
         self.make_hole.setObjectName("Fission180Hardware_make_hole")
         self.make_hole.setToolTip(
-            "Drill the hole this part needs as a Hole step in the part you clicked"
+            tr("Drill the hole this part needs as a Hole step in the part you clicked")
         )
         form.addRow("", self.make_hole)
-        self.sink = QtWidgets.QCheckBox("Head sunk in")
+        self.sink = QtWidgets.QCheckBox(tr("Head sunk in"))
         self.sink.setObjectName("Fission180Hardware_sink")
         self.sink.setToolTip(
-            "The head goes into a counterbore (socket, button, pan and hexagon heads) or a "
-            "countersink (countersunk heads)"
+            tr("The head goes into a counterbore (socket, button, pan and hexagon heads) or a "
+            "countersink (countersunk heads)")
         )
         form.addRow("", self.sink)
         self.fit = common.combo(_pairs(core.FITS), self.options["fit"])
         self.fit.setObjectName("Fission180Hardware_fit")
-        self.fit_label = QtWidgets.QLabel("Fit")
+        self.fit_label = QtWidgets.QLabel(tr("Fit", about="fit of a hole and a shaft"))
         form.addRow(self.fit_label, self.fit)
         self.hole_depth = common.combo(_pairs(core.HOLE_DEPTHS), self.options["hole_depth"])
         self.hole_depth.setObjectName("Fission180Hardware_hole_depth")
-        self.hole_depth_label = QtWidgets.QLabel("Hole depth")
+        self.hole_depth_label = QtWidgets.QLabel(tr("Hole depth"))
         form.addRow(self.hole_depth_label, self.hole_depth)
         self.clearance = DistanceField(self.options["clearance"], on_change=self._value_typed)
         self.clearance.widget.setObjectName("Fission180Hardware_clearance")
-        self.clearance.widget.setToolTip("How much wider than the magnet its pocket is")
-        self.clearance_label = QtWidgets.QLabel("Clearance")
+        self.clearance.widget.setToolTip(tr("How much wider than the magnet its pocket is"))
+        self.clearance_label = QtWidgets.QLabel(tr("Clearance", about="free room between two parts that fit together"))
         form.addRow(self.clearance_label, self.clearance.widget)
-        self.joint = QtWidgets.QCheckBox("Rigid joint to what it is placed on")
+        self.joint = QtWidgets.QCheckBox(tr("Rigid joint to what it is placed on"))
         self.joint.setObjectName("Fission180Hardware_joint")
         self.joint.setToolTip(
-            "Hold the part to the component it was put on, so it moves with it (an "
-            "as-built rigid joint)"
+            tr("Hold the part to the component it was put on, so it moves with it (an "
+            "as-built rigid joint)")
         )
         form.addRow("", self.joint)
         self.hole_info = QtWidgets.QLabel("")
         self.hole_info.setObjectName("Fission180Hardware_hole_info")
         self.hole_info.setWordWrap(True)
-        form.addRow("Hole", self.hole_info)
+        form.addRow(tr("Hole"), self.hole_info)
         self.name = QtWidgets.QLineEdit()
         self.name.setReadOnly(True)
         self.name.setObjectName("Fission180Hardware_name")
-        form.addRow("Name", self.name)
+        form.addRow(tr("Name"), self.name)
         self.finish_layout()
         self.search.textChanged.connect(self._search_typed)
         self.results.itemClicked.connect(self._result_clicked)
@@ -398,6 +399,7 @@ class HardwarePanel(Panel):
     def _show_names(self):
         try:
             self.name.setText(core.name(self.options))
+            self.name.setToolTip(self.name.text())  # (longer than the box in some languages)
         except Exception:
             self.name.setText("")
         self.hole_info.setText(self._hole_text())
@@ -408,19 +410,34 @@ class HardwarePanel(Panel):
         except core.HardwareError as exc:
             return str(exc)
         if want is None:
-            return "None"
+            return tr("None")
+        depth = "%g" % want["depth"]
         if want["tap_type"] == "tapped":
-            return "Tapped %s, %g mm deep" % (core.thread_name(self.options), want["depth"])
+            return tr("Tapped {thread}, {depth} mm deep", thread=core.thread_name(self.options), depth=depth)
         if want["tap_type"] == "clearance":
-            text = "Clearance %g mm" % core.clearance(self.options)
+            parts = [tr("Clearance {diameter} mm", diameter="%g" % core.clearance(self.options))]
             if want["hole_type"] == "counterbore":
-                text += ", counterbore %g x %g mm" % (want["cbore_diameter"], want["cbore_depth"])
+                parts.append(
+                    tr(
+                        "counterbore {diameter} x {depth} mm",
+                        diameter="%g" % want["cbore_diameter"],
+                        depth="%g" % want["cbore_depth"],
+                    )
+                )
             elif want["hole_type"] == "countersink":
-                text += ", countersink %g mm x %g°" % (want["csink_diameter"], want["csink_angle"])
-            if want["extent"] == "all":
-                return text + ", through all"
-            return text + ", %g mm deep" % want["depth"]
-        return "%g mm, %g mm deep, flat bottom" % (want["diameter"], want["depth"])
+                parts.append(
+                    tr(
+                        "countersink {diameter} mm x {angle}°",
+                        diameter="%g" % want["csink_diameter"],
+                        angle="%g" % want["csink_angle"],
+                    )
+                )
+            through = want["extent"] == "all"
+            parts.append(tr("through all") if through else tr("{depth} mm deep", depth=depth))
+            return tjoin(", ", parts)
+        return tr(
+            "{diameter} mm, {depth} mm deep, flat bottom", diameter="%g" % want["diameter"], depth=depth
+        )
 
     def _collect(self):
         o = self.options
@@ -455,8 +472,11 @@ class HardwarePanel(Panel):
         self.results.setVisible(bool(self.found))
         if text.strip() and not self.found:
             self.message.setText(
-                "Nothing found for “%s”. Try the kind of part and a size: set screw m3, "
-                "bearing 608, o-ring 012." % text.strip()
+                tr(
+                    "Nothing found for “{search}”. Try the kind of part and a size: set screw m3, "
+                    "bearing 608, o-ring 012.",
+                    search=text.strip(),
+                )
             )
         elif self.message.text().startswith("Nothing found"):
             self.message.setText("")
@@ -610,7 +630,7 @@ class HardwarePanel(Panel):
     def clear_field(self, name):
         """The x of Place on: the part goes away until a new place is clicked."""
         if self.editing:
-            self.message.setText("Click a new place for it (a hole, an edge or a face).")
+            self.message.setText(tr("Click a new place for it (a hole, an edge or a face)."))
             return
         if self.target is not None:
             try:
@@ -736,7 +756,7 @@ class HardwarePanel(Panel):
         try:
             place = hardware.spot(obj, short, point, skip=self._own_parts())
         except core.HardwareError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return
         self.manual_sink = False
         self.note = ""
@@ -779,9 +799,12 @@ class HardwarePanel(Panel):
                     self._add_similar(obj, place)
         elif len(self.picks) > 1:
             # several holes are filled: a stray click on a face must not throw them away
-            self.note = (
-                "%d holes are filled. Click a hole to fill it too, one of the parts to take "
-                "it away, or the x beside Place on to start over." % len(self.picks)
+            self.note = trn(
+                "{n} hole is filled. Click a hole to fill it too, one of the parts to take "
+                "it away, or the x beside Place on to start over.",
+                "{n} holes are filled. Click a hole to fill it too, one of the parts to take "
+                "it away, or the x beside Place on to start over.",
+                len(self.picks),
             )
             self._show_status_text()
             return
@@ -869,7 +892,7 @@ class HardwarePanel(Panel):
             except core.HardwareError as exc:
                 self.note = str(exc)
             if place.get("too_short"):
-                self.note = "The screw is too short for the parts it holds: it ends before this."
+                self.note = tr("The screw is too short for the parts it holds: it ends before this.")
             self._show_options()
             return
         standard = core.standard_for_place(o["standard"], place["is_hole"])
@@ -884,11 +907,23 @@ class HardwarePanel(Panel):
             size = core.size_for_place(o["standard"], place, o["size"])
         self.note = ""
         if size is None and o["kind"] != "key":
-            self.note = "No %s size fits this %g mm %s: the size stays %s. Pick the size." % (
-                core.std(o["standard"])["noun"].lower(),
-                round(place["hole_diameter"] or 0.0, 3),
-                "hole" if place["is_hole"] else "shaft",
-                core.size_label(o["standard"], o["size"]),
+            part = core.std(o["standard"])["noun"].lower()
+            diameter = "%g" % round(place["hole_diameter"] or 0.0, 3)
+            stays = core.size_label(o["standard"], o["size"])
+            self.note = (
+                tr(
+                    "No {part} size fits this {diameter} mm hole: the size stays {size}. Pick the size.",
+                    part=part,
+                    diameter=diameter,
+                    size=stays,
+                )
+                if place["is_hole"]
+                else tr(
+                    "No {part} size fits this {diameter} mm shaft: the size stays {size}. Pick the size.",
+                    part=part,
+                    diameter=diameter,
+                    size=stays,
+                )
             )
         elif size is not None and size != o["size"]:
             o["size"] = size
@@ -937,8 +972,8 @@ class HardwarePanel(Panel):
             on_screw = self.place0 is not None and self.place0.get("fastener")
             if on_screw and self.options["kind"] not in core.STACK_KINDS:
                 raise core.HardwareError(
-                    "Only a nut or a washer goes onto a screw: pick Nut or Washer, or click "
-                    "another place."
+                    tr("Only a nut or a washer goes onto a screw: pick Nut or Washer, or click "
+                    "another place.")
                 )
             first = self.picks[0] if self.picks else None
             if self.target is None:
@@ -949,7 +984,7 @@ class HardwarePanel(Panel):
         except core.HardwareError as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "The part cannot go there: %s" % exc
+            self.error = tr("The part cannot go there: {error}", error=str(exc))
         self._show_status_text()
         self.schedule()
 
@@ -960,16 +995,18 @@ class HardwarePanel(Panel):
         owner = hole.owner_body(obj) if obj.TypeId != "PartDesign::Body" else obj
         where = owner.Label if owner is not None else obj.Label
         if len(self.picks) > 1 and self._on_screw():
-            return "%d screws" % len(self.picks)
+            return trn("{n} screw", "{n} screws", len(self.picks))
         if len(self.picks) > 1:
-            return "%d holes (%s)" % (len(self.picks), where)
+            return trn("{n} hole ({body})", "{n} holes ({body})", len(self.picks), body=where)
         if self.place0 is not None and self.place0.get("fastener"):
             part = components.container_of(self.place0["body"])
-            return "Screw (%s)" % (part.Label if part is not None else where)
+            return tr("Screw ({component})", component=part.Label if part is not None else where)
         if self.place0 is not None and self.place0.get("sketch"):
-            return "Sketch point (%s)" % obj.Label
+            return tr("Sketch point ({sketch})", sketch=obj.Label)
         if self.place0 is not None and self.place0["rim"]:
-            return "%s (%s)" % ("Hole" if self.place0["is_hole"] else "Round edge", where)
+            if self.place0["is_hole"]:
+                return tr("Hole ({body})", body=where)
+            return tr("Round edge ({body})", body=where)
         return "%s (%s)" % (short, where)
 
     def _show_status_text(self):
@@ -1006,10 +1043,10 @@ class HardwarePanel(Panel):
                 continue
             state = list(getattr(obj, "State", []))
             if "Invalid" in state or "Error" in state:
-                return "%s: %s" % (obj.Label, failed_steps.why(obj))
+                return tfmt("{step}: {why}", step=obj.Label, why=failed_steps.why(obj))
         for own in self._own_holes():
             if hole.misses(own):
-                return "The hole misses the part: click a face of the part."
+                return tr("The hole misses the part: click a face of the part.")
         return ""
 
     def feature(self):
@@ -1028,7 +1065,7 @@ class HardwarePanel(Panel):
                 self.target = hardware.make(self.doc, None, self.options)
                 at_origin = True
             except Exception as exc:
-                self.message.setText("⚠ %s" % exc)
+                self.message.setText("⚠ %s" % str(exc))
                 return False
         self._timer.stop()
         try:
@@ -1097,11 +1134,11 @@ class HardwarePanel(Panel):
 class HardwareCommand:
     def GetResources(self):
         return {
-            "MenuText": "Hardware...",
-            "ToolTip": "Insert a standard part as its own component: screws, set screws, "
+            "MenuText": tr("Hardware..."),
+            "ToolTip": tr("Insert a standard part as its own component: screws, set screws, "
             "nuts, washers, O-rings, ball bearings, retaining rings, pins, keys, standoffs, "
             "heat-set inserts and magnets, metric or inch, on a hole, a shaft or a face, "
-            "with the hole it needs",
+            "with the hole it needs"),
             "Pixmap": ui_icon_path("hardware"),
         }
 

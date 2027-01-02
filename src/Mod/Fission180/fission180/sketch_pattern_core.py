@@ -22,6 +22,7 @@ import math
 
 from . import pattern_core as pcore
 from .pattern_core import PatternError  # noqa: F401  (the tool says its text)
+from .i18n import tr
 
 GEO_UNDEF = -2000  # FreeCAD's "no curve" in a constraint (GeoEnum::GeoUndef)
 ANGLE_LIMIT = 360.0
@@ -33,7 +34,7 @@ def unit(v):
     x, y = float(v[0]), float(v[1])
     n = math.hypot(x, y)
     if n < 1e-12:
-        raise PatternError("The direction has no length.")
+        raise PatternError(tr("The direction has no length."))
     return (x / n, y / n)
 
 
@@ -84,7 +85,7 @@ def linear_offsets(quantity, distance, distribution="extent", direction_type="on
         return pcore.linear_offsets(quantity, distance, distribution, "one")
     quantity = int(quantity)
     if quantity < 1:
-        raise PatternError("The quantity must be at least 1.")
+        raise PatternError(tr("The quantity must be at least 1."))
     return _both_sides(quantity, pcore.step_of(quantity, distance, distribution))
 
 
@@ -94,11 +95,11 @@ def circular_angles(quantity, angle=360.0, kind="full"):
         return pcore.circular_angles(quantity, angle, kind)
     quantity = int(quantity)
     if quantity < 1:
-        raise PatternError("The quantity must be at least 1.")
+        raise PatternError(tr("The quantity must be at least 1."))
     if quantity == 1:
         return [0.0]
     if abs(float(angle)) < 1e-9:
-        raise PatternError("The total angle must not be 0.")
+        raise PatternError(tr("The total angle must not be 0."))
     if abs(abs(float(angle)) - 360.0) < 1e-9:
         step = 360.0 / quantity  # the whole circle: the last copy does not land on the first
     else:
@@ -180,20 +181,20 @@ def check_rect(q1, dist1, q2, dist2, type1="one", type2="one"):
     """Raise PatternError for values Fusion's dialog refuses (the text says what to change)."""
     for q, d, which in ((q1, dist1, "1"), (q2, dist2, "2")):
         if int(q) < 1:
-            raise PatternError("The quantity must be at least 1.")
+            raise PatternError(tr("The quantity must be at least 1."))
         if int(q) > 1 and abs(float(d)) < 1e-9:
-            raise PatternError("The distance of direction %s must not be 0." % which)
+            raise PatternError(tr("The distance of direction {number} must not be 0.", number=which))
     pcore.check_total(rect_count(q1, type1, q2, type2))
 
 
 def check_circular(quantity, angle, kind):
     if int(quantity) < 1:
-        raise PatternError("The quantity must be at least 1.")
+        raise PatternError(tr("The quantity must be at least 1."))
     if kind != "full":
         if abs(float(angle)) < 1e-9:
-            raise PatternError("The total angle must not be 0.")
+            raise PatternError(tr("The total angle must not be 0."))
         if abs(float(angle)) > ANGLE_LIMIT + 1e-9:
-            raise PatternError("The total angle can be at most 360 deg.")
+            raise PatternError(tr("The total angle can be at most 360 deg."))
     pcore.check_total(circular_count(quantity, kind))
 
 

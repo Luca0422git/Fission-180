@@ -18,10 +18,11 @@ import FreeCADGui as Gui
 from . import commands, log, theme, ui_icon, ui_icon_path, warn
 from . import prefs_core as core
 from .compat import QtCore, QtWidgets
-from . import layout_items
+from . import find_words, layout_items, wide_lists
 from .number_box import WholeBox
+from .i18n import shown, tjoin, tr
 
-BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/PreferencesBackup"
+BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/PreferencesBackup"  # no-tr
 # PHONE HOOK (fission180/quest_shell.py sets it to quest_shell_core.PHONE on a phone or tablet,
 # flat mode; None on a PC): the keyboard shortcuts page lists no command the phone cannot run
 # (Simulation's and Manufacture's, Export DWG).
@@ -53,8 +54,6 @@ def _fallback(opt):
     key = opt["key"]
     if key in FALLBACK:
         return FALLBACK[key]
-    if key == "language":
-        return _current_language()
     if key == "project_folder":
         from . import versions_ui
 
@@ -66,22 +65,6 @@ def _fallback(opt):
     if key == "script_editor":
         return ""
     return opt["default"]
-
-
-def _current_language():
-    """The language FreeCAD runs in (its name as the language list has it)."""
-    try:
-        locales = Gui.supportedLocales()
-    except Exception:
-        locales = {}
-    try:
-        code = Gui.getLocale() if hasattr(Gui, "getLocale") else ""
-    except Exception:
-        code = ""
-    for name, value in locales.items():
-        if code and (value == code or name == code):
-            return name
-    return "English" if "English" in locales or not locales else sorted(locales)[0]
 
 
 def _shown(condition):
@@ -121,6 +104,11 @@ def value(key):
 
 def write(key, new_value):
     """Keep one option (its parameter, or removed for a None default)."""
+    if key == "language":  # (FreeCAD's own windows get it too)
+        from . import language_choice
+
+        language_choice.choose(new_value or "")
+        return
     opt = core.option(key)
     for path, kind, name, val in core.writes(opt, new_value):
         group = _group(path)
@@ -323,7 +311,7 @@ def _write_settings_file():
     in the background skip (2026-12-14: the interface size chosen on Luca's phone was gone at the
     next start). Never raises."""
     try:
-        general = _group("User parameter:BaseApp/Preferences/General")
+        general = _group("User parameter:BaseApp/Preferences/General")  # no-tr
         if not general.GetBool("SaveUserParameter", True):
             return
         App.saveParameter()
@@ -339,9 +327,8 @@ def _slicers_text():
         found = export_ui.found_slicers()
         if not found:
             return slicer_core.NONE_FOUND
-        return "Found on this computer: " + "; ".join(
-            "%s (%s)" % (name, program) for _sid, name, program in found
-        )
+        programs = "; ".join("%s (%s)" % (name, program) for _sid, name, program in found)
+        return tr("Found on this computer: {programs}", programs=programs)
     except Exception as exc:
         warn("preferences: slicers not listed (%s)" % exc)
         return ""
@@ -483,7 +470,7 @@ def shortcut_rows():
         if LEAVE_OUT is not None and LEAVE_OUT.left_out_command(command):
             continue  # (a phone: PHONE HOOK)
         rows[name] = (command_options.label_of(command), mapping.get(name, ""), command)
-    return sorted(rows.values(), key=lambda r: r[0].lower())
+    return sorted(rows.values(), key=lambda r: find_words.sort_key(r[0]))
 
 
 class KeyboardPage(QtWidgets.QWidget):
@@ -497,12 +484,12 @@ class KeyboardPage(QtWidgets.QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         self.search = QtWidgets.QLineEdit()
         self.search.setObjectName("Fission180KeyboardSearch")
-        self.search.setPlaceholderText("Search commands or keys")
+        self.search.setPlaceholderText(tr("Search commands or keys"))
         self.search.textChanged.connect(self._filter)
         layout.addWidget(self.search)
         self.table = QtWidgets.QTableWidget(0, 2)
         self.table.setObjectName("Fission180KeyboardTable")
-        self.table.setHorizontalHeaderLabels(["Command", "Key"])
+        self.table.setHorizontalHeaderLabels([tr("Command"), tr("Key")])
         # The command's name takes the room, the key column only what its keys need. (Only the
         # last column stretched: the names kept the header's default width, 100 pixels on a PC and
         # 57 on a phone, and were cut ("2-Point ...") beside a mostly empty Key column.)
@@ -518,9 +505,9 @@ class KeyboardPage(QtWidgets.QWidget):
         self.table.cellDoubleClicked.connect(lambda row, _col: self.change(row))
         layout.addWidget(self.table, 1)
         buttons = QtWidgets.QHBoxLayout()
-        self.change_button = QtWidgets.QPushButton("Change...")
+        self.change_button = QtWidgets.QPushButton(tr("Change..."))
         self.change_button.clicked.connect(lambda: self.change(self.table.currentRow()))
-        self.reset_button = QtWidgets.QPushButton("Reset All Shortcuts")
+        self.reset_button = QtWidgets.QPushButton(tr("Reset All Shortcuts"))
         self.reset_button.setObjectName("Fission180KeyboardResetAll")
         self.reset_button.clicked.connect(self.reset_all)
         buttons.addWidget(self.change_button)
@@ -551,9 +538,9 @@ class KeyboardPage(QtWidgets.QWidget):
         return -1
 
     def _filter(self, text):
-        wanted = (text or "").strip().lower()
+        wanted, words = (text or "").strip().lower(), find_words.words(text)
         for i, (label, key, _command) in enumerate(self.rows):
-            hide = bool(wanted) and wanted not in label.lower() and wanted != key.lower()
+            hide = not find_words.fits(words, label) and wanted != key.lower()
             self.table.setRowHidden(i, hide)
 
     def change(self, row):
@@ -571,8 +558,8 @@ class KeyboardPage(QtWidgets.QWidget):
         try:
             answer = QtWidgets.QMessageBox.question(
                 self,
-                "Reset All Shortcuts",
-                "Give every command its default key back?",
+                tr("Reset All Shortcuts"),
+                tr("Give every command its default key back?"),
                 QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
                 QtWidgets.QMessageBox.No,
             )
@@ -590,6 +577,10 @@ class KeyboardPage(QtWidgets.QWidget):
 
 
 # -- the window ---------------------------------------------------------------------------------
+def _not_yet(why):
+    return tjoin(" ", [why, tr("(Not available in Fission 180 yet.)")])
+
+
 class PreferencesDialog(QtWidgets.QDialog):
     last = None
 
@@ -597,7 +588,7 @@ class PreferencesDialog(QtWidgets.QDialog):
         super().__init__(parent or Gui.getMainWindow())
         PreferencesDialog.last = self
         self.setObjectName("Fission180Preferences")
-        self.setWindowTitle("Preferences")
+        self.setWindowTitle(tr("Preferences"))
         self.setWindowIcon(ui_icon("tl_settings"))
         self.resize(780, 560)
         # The pages scroll; their background stays the window's (a light scroll area put
@@ -627,19 +618,19 @@ class PreferencesDialog(QtWidgets.QDialog):
         outer.addWidget(self.restart_note)
 
         buttons = QtWidgets.QHBoxLayout()
-        self.restore_button = QtWidgets.QPushButton("Restore Defaults")
+        self.restore_button = QtWidgets.QPushButton(tr("Restore Defaults"))
         self.restore_button.setObjectName("Fission180PreferencesRestore")
         self.restore_button.clicked.connect(self._restore)
         buttons.addWidget(self.restore_button)
         buttons.addStretch(1)
-        self.ok_button = QtWidgets.QPushButton("OK")
+        self.ok_button = QtWidgets.QPushButton(tr("OK"))
         self.ok_button.setObjectName("Fission180PreferencesOK")
         self.ok_button.setDefault(True)
         self.ok_button.clicked.connect(self.accept)
-        self.cancel_button = QtWidgets.QPushButton("Cancel")
+        self.cancel_button = QtWidgets.QPushButton(tr("Cancel"))
         self.cancel_button.setObjectName("Fission180PreferencesCancel")
         self.cancel_button.clicked.connect(self.reject)
-        self.apply_button = QtWidgets.QPushButton("Apply")
+        self.apply_button = QtWidgets.QPushButton(tr("Apply"))
         self.apply_button.setObjectName("Fission180PreferencesApply")
         self.apply_button.clicked.connect(self.apply)
         for button in (self.ok_button, self.cancel_button, self.apply_button):
@@ -658,6 +649,7 @@ class PreferencesDialog(QtWidgets.QDialog):
             items[pid] = item
             self.page_index[pid] = self.stack.addWidget(self._page(pid, title))
         self.pages.expandAll()
+        self.pages.setFixedWidth(max(210, min(320, self.pages.sizeHintForColumn(0) + 12)))  # (longer words)
         self.pages.currentItemChanged.connect(self._page_changed)
         self.pages.setCurrentItem(items["general"])
         self.load()
@@ -683,13 +675,15 @@ class PreferencesDialog(QtWidgets.QDialog):
                 if not opt["available"]:
                     widget.setEnabled(False)
                     label.setEnabled(False)
-                    tip = opt["why"] + " (Not available in Fission 180 yet.)"
+                    tip = _not_yet(opt["why"])
                     widget.setToolTip(tip)
                     label.setToolTip(tip)
                 elif opt["tip"]:
                     widget.setToolTip(opt["tip"])
                     label.setToolTip(opt["tip"])
                 form.addRow(label, widget)
+                if opt["key"] == "language":
+                    self._language_state(form, widget)
                 if opt.get("shown"):
                     self.conditional.append((opt["shown"], label, widget))
             layout.addWidget(box)
@@ -713,17 +707,27 @@ class PreferencesDialog(QtWidgets.QDialog):
                 warn("preferences: Neon Lights page: %s" % exc)
         if pid == "network":
             note = QtWidgets.QLabel(
-                "Fission 180 sends nothing by itself except the update check: one request to "
+                tr("Fission 180 sends nothing by itself except the update check: one request to "
                 "GitHub that asks for the newest release (General > Updates switches it off). "
                 "There is no account and no data collection. Besides that, only the Add-on "
-                "Manager goes online, with these settings."
+                "Manager goes online, with these settings.")
             )
             note.setWordWrap(True)
             note.setStyleSheet("color: #c3cad4;")
             layout.addWidget(note)
         layout.addStretch(1)
         scroll.setWidget(inner)
+        wide_lists.whole(scroll, 760)
         return scroll
+
+    def _language_state(self, form, box):
+        try:
+            from . import language_ui
+
+            self.language_state = language_ui.StateRow(box)
+            form.addRow("", self.language_state)
+        except Exception as exc:
+            warn("preferences: language: %s" % exc)
 
     def _widget(self, opt):
         kind = opt["kind"]
@@ -741,6 +745,7 @@ class PreferencesDialog(QtWidgets.QDialog):
             widget.setKeyboardTracking(False)
         elif kind == "choice":
             widget = QtWidgets.QComboBox()
+            wide_lists.narrow(widget)
             for val, label, available, why in self._choices(opt):
                 widget.addItem(label, val)
                 if not available:
@@ -748,10 +753,8 @@ class PreferencesDialog(QtWidgets.QDialog):
                     model_item = widget.model().item(index)
                     if model_item is not None:
                         model_item.setEnabled(False)
-                        model_item.setToolTip(why + " (Not available in Fission 180 yet.)")
-                    widget.setItemData(
-                        index, why + " (Not available in Fission 180 yet.)", QtCore.Qt.ToolTipRole
-                    )
+                        model_item.setToolTip(_not_yet(why))
+                    widget.setItemData(index, shown(_not_yet(why)), QtCore.Qt.ToolTipRole)
         elif kind in ("folder", "file"):
             widget = QtWidgets.QWidget()
             row = QtWidgets.QHBoxLayout(widget)
@@ -771,11 +774,9 @@ class PreferencesDialog(QtWidgets.QDialog):
 
     def _choices(self, opt):
         if opt["key"] == "language":
-            # (wave 7) only what Fission 180 really has: English (the list held FreeCAD's
-            # dozens of languages, none of which changes a word of Fission 180), and the
-            # language FreeCAD runs in now when that is another one, so it can be left
-            names = core.languages(_current_language())
-            return [(n, n, True, "") for n in names]
+            from . import language_choice
+
+            return [(c, name, True, "") for c, name in core.languages(language_choice.of_system())]
         if opt["key"] == "default_material":
             from . import material
 
@@ -854,9 +855,9 @@ class PreferencesDialog(QtWidgets.QDialog):
 
     def load(self):
         for condition, label, widget in getattr(self, "conditional", []):
-            shown = _shown(condition)
-            label.setVisible(shown)
-            widget.setVisible(shown)
+            visible = _shown(condition)
+            label.setVisible(visible)
+            widget.setVisible(visible)
         self.loaded = {}
         for opt in core.options():
             key = opt["key"]
@@ -899,15 +900,14 @@ class PreferencesDialog(QtWidgets.QDialog):
             self._neon("commit")
             self.load()
             if restart:
-                labels = ", ".join(core.option(k)["label"] for k in restart)
-                self.restart_note.setText("Restart Fission 180 to see the new %s." % labels)
+                self.restart_note.setText(_restart_text(restart))
             return True
         except core.PrefError as exc:
-            self.restart_note.setText("⚠ %s" % exc)
+            self.restart_note.setText("⚠ %s" % str(exc))
             return False
         except Exception as exc:
             warn("preferences: %s" % exc)
-            self.restart_note.setText("⚠ %s" % exc)
+            self.restart_note.setText("⚠ %s" % str(exc))
             return False
 
     def _restore(self):
@@ -924,11 +924,14 @@ class PreferencesDialog(QtWidgets.QDialog):
             except Exception as exc:
                 warn("preferences: %s: %s" % (opt["key"], exc))
         self.restored = True
-        self.restart_note.setText("Defaults shown: OK or Apply keeps them.")
+        self.restart_note.setText(tr("Defaults shown: OK or Apply keeps them."))
 
     def accept(self):
         if self.apply():
+            again = self.restart_note.text()
             super().accept()
+            if again:  # (the window that says so is gone)
+                commands.tell(again)
 
     def reject(self):
         self._neon("revert")  # (the Neon Lights page shows its changes at once)
@@ -945,13 +948,24 @@ class PreferencesDialog(QtWidgets.QDialog):
             warn("preferences: Neon Lights page: %s" % exc)
 
 
+def _restart_text(keys):
+    """What to restart for. A new language says it in its own words too: whoever chose it may not read the old one."""
+    lines = []
+    others = [core.option(k)["label"] for k in keys if k != "language"]
+    if others:
+        lines.append(tr("Restart Fission 180 to see the new {options}.", options=tjoin(", ", others)))
+    if "language" in keys:
+        from . import language_choice, language_ui
+
+        lines.append(language_ui.restart_text(language_choice.now()))
+    return tjoin("\n", [line for line in lines if line])
+
+
 def _fallback_default(opt):
     """The value a None default shows (FreeCAD's own default)."""
     key = opt["key"]
     if key in FALLBACK:
         return FALLBACK[key]
-    if key == "language":
-        return "English"
     if key == "project_folder":
         from . import versions_ui
 
@@ -1006,9 +1020,9 @@ def show(page=None):
 class PreferencesCommand:
     def GetResources(self):
         return {
-            "MenuText": "Preferences",
-            "ToolTip": "Fission 180's preferences: navigation, units of new designs, design "
-            "history, materials, graphics, network (Fusion's Preferences window)",
+            "MenuText": tr("Preferences"),
+            "ToolTip": tr("Fission 180's preferences: navigation, units of new designs, design "
+            "history, materials, graphics, network (Fusion's Preferences window)"),
             "Pixmap": ui_icon_path("tl_settings"),
         }
 
@@ -1020,7 +1034,7 @@ class PreferencesCommand:
             show()
         except Exception as exc:
             warn("Preferences: %s" % exc)
-            commands.tell("Preferences could not open: %s" % exc)
+            commands.tell(tr("Preferences could not open: {error}", error=str(exc)))
 
 
 COMMANDS = {"Fission180_Preferences": PreferencesCommand}

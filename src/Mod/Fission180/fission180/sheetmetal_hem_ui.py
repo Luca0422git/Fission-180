@@ -15,21 +15,23 @@ import FreeCAD as App
 from . import sheetmetal_bend as sb, sheetmetal_bend_core as core, sheetmetal_hem as sh
 from . import pickpanel, ui_icon_path, warn
 from . import sheetmetal_bend_panel as smp
+from .i18n import tr
 
 TYPE_ITEMS = [(core.HEM_LABELS[k], k) for k in core.HEM_TYPES]
 POSITION_ITEMS = [
-    ("Inside", "inside", True, "The hem's outside stays at the edge (the part keeps its size)"),
-    ("Outside", "outside", True, "The fold's inside is at the edge"),
-    ("Adjacent", "adjacent", True, "The fold starts at the edge"),
-    ("Tangent", "tangent", True, "The fold is tangent to the edge's side face"),
+    (tr("Inside"), "inside", True, tr("The hem's outside stays at the edge (the part keeps its size)")),
+    (tr("Outside"), "outside", True, tr("The fold's inside is at the edge")),
+    (tr("Adjacent"), "adjacent", True, tr("The fold starts at the edge")),
+    (tr("Tangent"), "tangent", True, tr("The fold is tangent to the edge's side face")),
 ]
 VALUE_ROWS = ("length", "gap", "radius", "angle", "setback")
 
 
 class HemPanel(smp.SmPanel):
-    title = "Hem"
+    title = tr("Hem")
+    edit_title = tr("Edit Hem")
     icon = "sm_hem"
-    BOXES = [("edges", "Edges", "Select edges", True)]
+    BOXES = [("edges", tr("Edges"), tr("Select edges"), True)]
     last = None
 
     def default_options(self):
@@ -42,17 +44,17 @@ class HemPanel(smp.SmPanel):
         return opts
 
     def build_fields(self):
-        self.add_combo("type", "Type", TYPE_ITEMS, "The hem's shape")
-        self.add_length("length", "Length", "From the hem's outside back over the sheet")
-        self.add_length("gap", "Gap", "Space between the sheet and the hem")
-        self.add_length("radius", "Radius", "Inner radius of the roll")
-        self.add_angle("angle", "Angle", "How far a Rolled hem rolls")
-        self.add_length("setback", "Setback", "Double: how far the second run stops short")
-        self.add_combo("position", "Bend Position", POSITION_ITEMS, "Where the fold sits")
-        self.add_check("flip", "Flip", "Hem to the other side of the sheet")
-        self.add_check("miter", "Miter Corners", "Mitre where two hemmed edges meet")
-        self.add_check("override", "Override Rules", "Use your own bend radius (Rope)")
-        self.add_length("radius_override", "Bend Radius", "Bend radius instead of the rule's")
+        self.add_combo("type", tr("Type"), TYPE_ITEMS, tr("The hem's shape"))
+        self.add_length("length", tr("Length"), tr("From the hem's outside back over the sheet"))
+        self.add_length("gap", tr("Gap"), tr("Space between the sheet and the hem"))
+        self.add_length("radius", tr("Radius"), tr("Inner radius of the roll"))
+        self.add_angle("angle", tr("Angle"), tr("How far a Rolled hem rolls"))
+        self.add_length("setback", tr("Setback", about="hem: how far the second run stops short"), tr("Double: how far the second run stops short"))
+        self.add_combo("position", tr("Bend Position"), POSITION_ITEMS, tr("Where the fold sits"))
+        self.add_check("flip", tr("Flip"), tr("Hem to the other side of the sheet"))
+        self.add_check("miter", tr("Miter Corners"), tr("Miter where two hemmed edges meet"))
+        self.add_check("override", tr("Override Rules"), tr("Use your own bend radius (Rope)"))
+        self.add_length("radius_override", tr("Bend Radius"), tr("Bend radius instead of the rule's"))
         self.fields_changed("type")
 
     def fields_changed(self, key):
@@ -66,8 +68,8 @@ class HemPanel(smp.SmPanel):
 
     def hint(self):
         if not self.picks["edges"]:
-            return "Click the edges to hem (where the sheet's face meets its side)."
-        return "Click more edges, or a picked one to drop it. Drag the arrow for the Length."
+            return tr("Click the edges to hem (where the sheet's face meets its side).")
+        return tr("Click more edges, or a picked one to drop it. Drag the arrow for the Length.")
 
     def accept_pick(self, box, obj, short):
         if obj is not self.base or not short.startswith("Edge"):
@@ -176,9 +178,9 @@ def edit(obj):
 class HemCommand:
     def GetResources(self):
         return {
-            "MenuText": "Hem",
-            "ToolTip": "Fold sheet metal edges back on themselves: Flat, Open, Rolled, "
-            "Teardrop, Rope or Double",
+            "MenuText": tr("Hem"),
+            "ToolTip": tr("Fold sheet metal edges back on themselves: Flat, Open, Rolled, "
+            "Teardrop, Rope or Double"),
             "Pixmap": ui_icon_path("sm_hem"),
         }
 
@@ -192,6 +194,6 @@ class HemCommand:
 COMMANDS = {"Fission180_SheetMetalHem": HemCommand}
 EDITORS = {"Fission180::" + sh.KIND: edit}
 smp.register_kinds(
-    {sh.KIND: ("Hem", "sm_hem")},
-    {sh.KIND: [("Length", "Length"), ("Gap", "Gap"), ("Radius", "Radius")]},
+    {sh.KIND: (tr("Hem"), "sm_hem")},
+    {sh.KIND: [("Length", tr("Length")), ("Gap", tr("Gap")), ("Radius", tr("Radius"))]},
 )

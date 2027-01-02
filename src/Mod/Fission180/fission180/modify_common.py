@@ -8,6 +8,7 @@ plane."""
 import time
 
 from . import bodies, direct, warn
+from .i18n import tr, trn
 
 OVERLAY_CLICK_S = 0.8
 SAME_PRESS_S = 0.1  # a mouse press this close to the square's click is that click
@@ -140,10 +141,22 @@ def ref_text(ref):
     body = bodies.body_of(obj)
     where = body.Label if body is not None else obj.Label
     if obj.TypeId == "Sketcher::SketchObject":
-        return "Curve of %s" % obj.Label
-    return "%s of %s" % (sub.rstrip("0123456789"), where)
+        return tr("Curve of {name}", name=obj.Label)
+    return part_text(sub, where)
+
+
+def part_text(sub, name):
+    """What a selection box shows for a part of something: "Face of Body 1"."""
+    kind = sub.rstrip("0123456789") or sub
+    if kind == "Face":
+        return tr("Face of {name}", name=name)
+    if kind == "Edge":
+        return tr("Edge of {name}", name=name)
+    if kind == "Vertex":
+        return tr("Vertex of {name}", name=name)
+    return "%s of %s" % (kind, name)  # no-tr (none of the three)
 
 
 def faces_text(names):
     n = len(names or [])
-    return "%d face%s" % (n, "" if n == 1 else "s") if n else ""
+    return trn("{n} face", "{n} faces", n) if n else ""

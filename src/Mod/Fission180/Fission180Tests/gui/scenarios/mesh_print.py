@@ -177,7 +177,7 @@ def c_check():
     for name in ("MeshOnly.stl", "MeshOnly.3mf", "MeshOnly.obj"):
         volume = i.read_mesh_volume(os.path.join(folder, name))[0]
         h.check("%s: 1000 mm3" % name, i.close(volume, 1000.0, 1e-4), volume)
-    readme = open(os.path.join(folder, "README.txt")).read()
+    readme = h.read_file(os.path.join(folder, "README.txt"))
     h.check(
         "the README names no STEP file",
         ".step" not in readme and "MeshOnly.3mf" in readme,

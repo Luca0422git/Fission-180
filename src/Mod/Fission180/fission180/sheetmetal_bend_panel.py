@@ -24,6 +24,7 @@ from . import sheetmetal_bend as sb
 from .compat import QtCore, QtWidgets
 from .taskui import DistanceField, ValueBoxes
 from .number_box import NumberBox
+from .i18n import known_text, tr
 
 HELP_STYLE = "color: #9aa4b1;"
 
@@ -78,7 +79,8 @@ def rooted(obj, short):
 
 
 class SmPanel(pickpanel.PickPanel):
-    title = "Sheet Metal"
+    title = tr("Sheet Metal")
+    edit_title = tr("Edit Sheet Metal")  # (each tool gives its own)
     icon = None
     BOXES = []  # (name, label, empty text, multi)
     SKETCH_BOXES = ()  # boxes that take sketch curves only: the part is clicked through then
@@ -86,7 +88,7 @@ class SmPanel(pickpanel.PickPanel):
     last = None
 
     def __init__(self, doc, feature=None, body=None):
-        super().__init__(doc, self.title if feature is None else "Edit " + self.title)
+        super().__init__(doc, self.title if feature is None else self.edit_title)
         type(self).last = self
         SmPanel.last = self
         self.target = feature
@@ -114,7 +116,7 @@ class SmPanel(pickpanel.PickPanel):
         try:
             self._start()
         except Exception as exc:  # never leave a half-open dialog without a reason
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
             warn("%s could not start picking: %s" % (self.title, exc))
 
     # -- what subclasses give ---------------------------------------------------------------
@@ -292,8 +294,7 @@ class SmPanel(pickpanel.PickPanel):
     def _start(self):
         if self.NEEDS_BASE and self.base is None:
             self.say(
-                "⚠ %s needs a sheet metal body: make one with Flange first (SHEET METAL tab)."
-                % self.title
+                tr("⚠ {command} needs a sheet metal body: make one with Flange first (SHEET METAL tab).", command=self.title)
             )
             return
         self.start_picking()
@@ -493,9 +494,9 @@ class SmPanel(pickpanel.PickPanel):
             if count == 0:
                 field.set_text("")
             elif spec[3]:
-                field.set_text("%d selected" % count)
+                field.set_text(tr("{count} selected", count=count))
             else:
-                field.set_text("1 selected")
+                field.set_text(tr("{count} selected", count=1))
 
     def _picks_updated(self, schedule=True):
         self._refresh_boxes()
@@ -553,7 +554,7 @@ class SmPanel(pickpanel.PickPanel):
         if self.error:
             self.say("⚠ " + self.error)
             return
-        text = preview.failure(self.target) if self.target is not None else ""
+        text = known_text(preview.failure(self.target)) if self.target is not None else ""
         if text:
             self.say("⚠ " + text)
             return
@@ -566,7 +567,7 @@ class SmPanel(pickpanel.PickPanel):
             if self.NEEDS_BASE and self.base is None:
                 return False
             if not self.ready():
-                self.say("⚠ " + (self.hint() or "Pick what the boxes ask for first."))
+                self.say("⚠ " + (self.hint() or tr("Pick what the boxes ask for first.")))
                 return False
             self._preview()
             obj = self.target
@@ -580,7 +581,7 @@ class SmPanel(pickpanel.PickPanel):
             self.finished(obj)
             return self.finish_ok()
         except Exception as exc:
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
             return False
 
     def finished(self, obj):
@@ -615,8 +616,7 @@ def start(panel_class, needs_sheet=True, label=""):
         body = sheet_metal_body(preferred)
         if needs_sheet and body is None:
             commands.tell(
-                "%s needs a sheet metal body: make one with Flange first (SHEET METAL tab)."
-                % (label or panel_class.title)
+                tr("{command} needs a sheet metal body: make one with Flange first (SHEET METAL tab).", command=(label or panel_class.title))
             )
             return None
         if body is not None:

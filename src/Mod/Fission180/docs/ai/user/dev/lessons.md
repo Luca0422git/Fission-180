@@ -111,6 +111,11 @@ casts the QWindow instead of its platform window (`nativeInterface<QWindowsWindo
 nothing; from Python it is `titlebar_win.full_screen_border`. Linux (xvfb) cannot show this: a
 test there only checks that the border is asked for.
 
+- **The language of a Windows computer is not the first of `QLocale::uiLanguages()`** (2026-12-31): Qt puts the region format (dates, numbers) before it
+  when that is another one, so an English Windows in Germany says "de" first. `language_choice.py` asks `GetUserDefaultUILanguage`.
+- **FreeCAD reads the language of its own windows after every module's `Init.py` and before `InitGui.py`:** a setting written in `Init.py` counts for that
+  very start. Its menus then say "&Hilfe": ask for a menu by its `objectName()` ("&Help"), never by its text.
+
 ## Tests
 
 - **CalculiX reads 20 characters of a number** (2026-12-23): `%r` of a small float is 21 or more, and the exponent's
@@ -516,6 +521,26 @@ test there only checks that the border is asked for.
   Only a test at the size people really use (a scan) showed it; Reduce now measures its result
   (`mesh_distance_core`). Probe a feature at 100x the test size before trusting its words.
 
+### A dialog taken away behind its back (2027-01-01)
+
+`Gui.Control.closeDialog()` calls neither `accept()` nor `reject()`: the panel's window goes, its observers and timers stay, and
+each click after it warned "Internal C++ object already deleted". Just before FreeCAD deletes the window it sets the dialog's
+`form` to None; `taskui.Panel.form` listens to that and cancels (scenario `dialog_taken_away`). A dialog that is no
+`taskui.Panel` must clean up by itself. In a test press Cancel, as a person does.
+
+### "It was flaky before" was a fault in the program (2027-01-01)
+
+`search_enter_once` was handed back as an old flaky test; alone it failed 22 of 24 times. A key held down on Linux repeats as letting
+go + press of the same moment, and Qt says `isAutoRepeat()` only when it has read both: on a busy computer one of the letting goes looks
+real. Compare `event.timestamp()` (`preview._letting_go`). Run a flaky test ten times alone before believing the word.
+
+### FreeCAD's own words in our language (2027-01-01)
+
+- Titles given to `appendMenu` stay English: FreeCAD hands them to Qt for translation (context "Workbench"), and a translated
+  one comes back garbled. `i18n_qt._qt_rows()` gives Qt our translations.
+- In Arabic a text without a translation still gets direction marks, so "is it different from the English?" is the wrong
+  question: ask `i18n._found()`.
+
 ## A freeze or a slow command
 
 - **Find where it hangs before guessing.** (2026-12-13, Luca's turntable: Extrude froze on a
@@ -685,6 +710,8 @@ test there only checks that the border is asked for.
 
 - **Agents' edits can turn a FreeCAD file's CRLF line endings into LF** (2026-12-14: Mesher.cpp,
   DrawTemplate.cpp): check `git diff --ignore-cr-at-eol` and restore the endings before committing.
+- **A new or changed text that a person sees** is `tr("The whole sentence with {places}.")` or `trn(one, many, n)`, never glued
+  together; then `tools/fission180/languages.py check`, `lost` and `update` (`docs/fission180/languages.md`, "For developers").
 - **Changing docs under `docs/fission180/` means `tools/fission180/make_ai_docs.py`**, or
   `test_ai_docs_contract` fails.
 - **Porting a fix from the VR line (`experimental-vr`) to `develop`**: take the PC part only

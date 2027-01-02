@@ -15,12 +15,13 @@ import math
 import re
 
 from . import simulation_core as core
+from .i18n import tjoin, tr, trn
 
 fmt = core.fmt
 
 SHORTEST, LONGEST = 1e-6, 10.0  # s: an event's length
 FASTEST = 1e6  # mm/s: 1 km/s; past this a part does not behave like a solid any more: refused
-TOO_FAST = "%s goes at %s: Event Simulation follows parts up to %s. Faster ones do not behave like solids any more."
+TOO_FAST = tr("%s goes at %s: Event Simulation follows parts up to %s. Faster ones do not behave like solids any more.")
 SHARE_OF_SOUND = 0.1  # a part faster than this share of its own speed of sound: said
 
 
@@ -44,9 +45,9 @@ def reach(points, at, axis):
 def duration_problem(seconds):
     """What is wrong with the length of an event ("" when nothing is)."""
     if not core._number_ok(seconds) or not SHORTEST <= float(seconds) <= LONGEST:
-        return "Total Event Duration goes from %s to %s." % (
-            time_text(SHORTEST),
-            time_text(LONGEST),
+        return tr("Total Event Duration goes from {shortest} to {longest}.", 
+            shortest=time_text(SHORTEST),
+            longest=time_text(LONGEST),
         )
     return ""
 
@@ -270,8 +271,8 @@ def damping_cards(on, alpha, beta, way):
 
 
 NO_BETA = (
-    "Damping with the stiffness (Beta) is left out here: with it, the solver could not follow this event "
-    "in the small time steps it needs. Alpha is used."
+    tr("Damping with the stiffness (Beta) is left out here: with it, the solver could not follow this event "
+    "in the small time steps it needs. Alpha is used.")
 )
 
 
@@ -305,34 +306,34 @@ def dynamic_step(made, duration, inner, results, plastic=True, contact=False, mo
 
 # -- Drop Test -------------------------------------------------------------------------------------
 HIGHEST_DROP = 1e6  # mm: a kilometre (the air is not worked out)
-DROP_NOTHING = "Drop Test needs a body that falls besides the floor."
+DROP_NOTHING = tr("Drop Test needs a body that falls besides the floor.")
 RUBBER = (
     0.47  # Poisson's ratio: from there on a softer part takes far longer (sound runs faster in it)
 )
 RUBBER_LONG = (
-    "%s hardly gives in volume (rubber): the solver needs very many small steps for it, and this event can take "
+    tr("%s hardly gives in volume (rubber): the solver needs very many small steps for it, and this event can take "
     "hours. A shorter Total Event Duration and a coarser mesh make it quicker. Take its forces as a rough guide "
-    "only."
+    "only.")
 )
 # Parts that cannot meet in the time given: said before the solve, not found out after it.
 EMPTY_FLOOR = (
-    "Simplest: Drop Test with no floor chosen. Fission 180 then puts one right under the part, and the speed of "
-    "the fall is already in it."
+    tr("Simplest: Drop Test with no floor chosen. Fission 180 then puts one right under the part, and the speed of "
+    "the fall is already in it.")
 )
-NEVER_THERE = (
-    "%s never comes to %s: it goes past or away. Move it over there, or turn the speed round. "
-    + EMPTY_FLOOR
-)
-TOO_LATE = (
-    "%s comes to %s only after %s, and the event ends at %s: nothing would be hit. " + EMPTY_FLOOR
-)
+NEVER_THERE = tjoin(" ", [
+    tr("%s never comes to %s: it goes past or away. Move it over there, or turn the speed round."), EMPTY_FLOOR
+])
+TOO_LATE = tjoin(" ", [
+    tr("%s comes to %s only after %s, and the event ends at %s: nothing would be hit."), EMPTY_FLOOR
+])
 # A long flight before the hit: the solver's steps are a share of the whole event then, and a part that goes
 # millimetres in each of them is deep in the floor in the first one that meets it (a fall of 1 m over 1 s:
 # 15 mm per step; the solver stopped right there).
-FLIES_LONG = (
-    "%s is on its way for %s before it hits %s. That makes the solver's time steps so long that it can get lost "
-    "right at the hit. " + EMPTY_FLOOR
-)
+FLIES_LONG = tjoin(" ", [
+    tr("%s is on its way for %s before it hits %s. That makes the solver's time steps so long that it can get lost "
+       "right at the hit."),
+    EMPTY_FLOOR,
+])
 DEEP_STEP = 0.1  # of the part's smallest size: more than that in one step
 
 
@@ -342,7 +343,7 @@ def flies_long(before, end, speed, size):
     return speed * end / LONG_STEPS > DEEP_STEP * size and speed * before > size
 
 
-PERHAPS = " (It turns on the way, so this is not certain.)"
+PERHAPS = tr("(It turns on the way, so this is not certain.)")
 GAP_SHARE = 0.02  # of the event is the last bit of the fall
 ROUND_ABOUT = 0.25  # of what falls: how far the floor reaches past it on each side
 PLATE = 0.1  # its thickness, as a share of its longer side
@@ -351,9 +352,9 @@ PLATE = 0.1  # its thickness, as a share of its longer side
 def drop_problem(height):
     """What is wrong with the height of a drop ("" when nothing is)."""
     if not core._number_ok(height) or float(height) <= 0:
-        return "Drop Test needs a height above 0."
+        return tr("Drop Test needs a height above 0.")
     if float(height) > HIGHEST_DROP:
-        return "Drop Test goes up to 1 km: the air, which slows a longer fall, is not worked out."
+        return tr("Drop Test goes up to 1 km: the air, which slows a longer fall, is not worked out.")
     return ""
 
 
@@ -594,12 +595,12 @@ def in_hit(rows, count=6):
 
 
 HARDLY_CAUGHT = (
-    "The hit on %s was over too quickly for the moments this event keeps: the highest force and the highest "
-    "stress can be far higher than the ones found. A shorter Total Event Duration shows them."
+    tr("The hit on %s was over too quickly for the moments this event keeps: the highest force and the highest "
+    "stress can be far higher than the ones found. A shorter Total Event Duration shows them.")
 )
 MAY_MISS = (
-    "The hardest hit of these parts can be over in %s, and this event keeps a moment every %s: its force can be "
-    "missed. A Total Event Duration of about %s shows it."
+    tr("The hardest hit of these parts can be over in %s, and this event keeps a moment every %s: its force can be "
+    "missed. A Total Event Duration of about %s shows it.")
 )
 
 
@@ -715,43 +716,43 @@ def speed_text(value):
 
 
 LIMITS = (
-    "A short event followed moment by moment, with every part's mass and speed. The material is the same "
+    tr("A short event followed moment by moment, with every part's mass and speed. The material is the same "
     "in every direction, does not tear or crack, and is not stronger when it is hit fast (real metals and "
     "plastics are). The acceleration of a single place jumps about in a hit, the more so on a coarse mesh: "
-    "go by the force. Results are a guide, not a guarantee."
+    "go by the force. Results are a guide, not a guarantee.")
 )
 DRIFT_SAID, DRIFT_BAD = 0.03, 0.10
 COARSE_SAID = (
-    "The event is long for parts this small: the time steps are longer than sound needs to cross them, so "
+    tr("The event is long for parts this small: the time steps are longer than sound needs to cross them, so "
     "movements and forces are followed but the first sharp stress peak of a hit is smoothed out. A shorter "
-    "Total Event Duration shows it."
+    "Total Event Duration shows it.")
 )
 FAST_SAID = (
-    "%s starts at more than a tenth of the speed of sound in it: real materials break or heat up then, "
-    "which is not worked out here."
+    tr("%s starts at more than a tenth of the speed of sound in it: real materials break or heat up then, "
+    "which is not worked out here.")
 )
 NOTHING_HAPPENS = (
-    "Nothing happens in this event: give a body an Initial Linear or Angular Velocity, a load or a "
-    "movement, or switch Gravity on."
+    tr("Nothing happens in this event: give a body an Initial Linear or Angular Velocity, a load or a "
+    "movement, or switch Gravity on.")
 )
 STILL_TOUCHES = (
-    "%s is still pushed on when the event ends (first at %s): how long the hit lasts is not known, and the "
-    "highest force may come later. A longer Total Event Duration shows it."
+    tr("%s is still pushed on when the event ends (first at %s): how long the hit lasts is not known, and the "
+    "highest force may come later. A longer Total Event Duration shows it.")
 )
-NO_START = "The solver could not follow even the start of this event, so there is no result. "
+NO_START = tr("The solver could not follow even the start of this event, so there is no result.")
 IN_EACH_OTHER = (
-    "%s and %s are inside each other at the start: that throws them apart harder than any hit. Move them apart until "
-    "they only touch, or a little further."
+    tr("%s and %s are inside each other at the start: that throws them apart harder than any hit. Move them apart until "
+    "they only touch, or a little further.")
 )
-TOO_MUCH = "Try a tenth of the speed or the load, or a finer mesh where the parts meet."
+TOO_MUCH = tr("Try a tenth of the speed or the load, or a finer mesh where the parts meet.")
 
 
 def no_start(overlapping=()):
     """What is said when there is not one moment of results. overlapping: [(label, label)]."""
-    return NO_START + (IN_EACH_OTHER % tuple(overlapping[0]) if overlapping else TOO_MUCH)
+    return tjoin(" ", [NO_START, IN_EACH_OTHER % tuple(overlapping[0]) if overlapping else TOO_MUCH])
 
 
-STOPPED = "The solver came only to %s of %s; what it found up to there is kept."
+STOPPED = tr("The solver came only to %s of %s; what it found up to there is kept.")
 
 
 def rubbing(rows):
@@ -765,20 +766,20 @@ def energy_sentence(share, at, rubs=False):
     """What the energy check says ("" when it is fine). rubs: rubbing()'s."""
     if abs(share) < DRIFT_SAID:
         return ""
-    much = "%s %% of the energy" % fmt(100.0 * abs(share), 2)
+    what = {"percent": fmt(100.0 * abs(share), 2), "time": time_text(at)}
     if share < 0 and rubs:
         return (
-            "%s is not accounted for by %s: parts rub on each other, and the solver counts only a part of the "
+            tr("{percent} % of the energy is not accounted for by {time}: parts rub on each other, and the solver counts only a part of the "
             "heat of friction. How much was lost in the arithmetic cannot be told; a solve with friction 0 "
-            "shows it." % (much, time_text(at))
+            "shows it.", **what)
         )
     if share > 0:
-        text = "%s came from nowhere by %s: the time steps are too long there." % (much, time_text(at))
+        text = tr("{percent} % of the energy came from nowhere by {time}: the time steps are too long there.", **what)
     else:
-        text = "%s got lost in the arithmetic by %s." % (much, time_text(at))
+        text = tr("{percent} % of the energy got lost in the arithmetic by {time}.", **what)
     if abs(share) >= DRIFT_BAD:
-        return text + " Do not trust this result: use a finer mesh."
-    return text + " Speeds after a hit are off by about half of that share."
+        return tjoin(" ", [text, tr("Do not trust this result: use a finer mesh.")])
+    return tjoin(" ", [text, tr("Speeds after a hit are off by about half of that share.")])
 
 
 # Elements across the spot where a round face touches. (A steel ball on a floor: with 5 its highest force was
@@ -812,13 +813,13 @@ def spot_sentence(found, length):
     if not found or found["across"] >= ACROSS or length is None:
         return ""
     return (
-        "%s touch on a spot only about %s wide: the highest force can be a tenth off. For a better one "
-        "put a Local Mesh Control of about %s on the round face there."
-        % (
-            found["bodies"],
-            "1 element" if found["across"] < 1.5 else "2 elements",
-            length(found["size"]),
-        )
+        trn("{bodies} touch on a spot only about {n} element wide: the highest force can be a tenth off. For a better "
+            "one put a Local Mesh Control of about {size} on the round face there.",
+            "{bodies} touch on a spot only about {n} elements wide: the highest force can be a tenth off. For a better "
+            "one put a Local Mesh Control of about {size} on the round face there.",
+            1 if found["across"] < 1.5 else 2,
+            bodies=found["bodies"],
+            size=length(found["size"]))
     )
 
 
@@ -829,8 +830,8 @@ ROUGH = 0.5
 # too low, on two meshes.)
 TOO_ROUGH = 0.6
 TOO_ROUGH_SAID = (
-    "%s have a friction of %s. Above 0.6, friction can come out too weak in this study when parts slide: in tests "
-    "at 1 its force was up to 10 %% too low, and the way until the parts stop up to 8 %% too long."
+    tr("%s have a friction of %s. Above 0.6, friction can come out too weak in this study when parts slide: in tests "
+    "at 1 its force was up to 10 %% too low, and the way until the parts stop up to 8 %% too long.")
 )
 
 
@@ -850,10 +851,10 @@ def rough_sentence(found):
         return ""
     at, force, way = (0.6, 4, 3) if found["friction"] <= TOO_ROUGH else (1, 10, 8)
     return (
-        "%s slid on each other with a friction of %s. With that much, this way of solving makes the friction "
-        "too weak: in tests at %s its force came out up to about %d %% too low, and the way until the parts "
-        "stop up to about %d %% too long."
-        % (found["bodies"], fmt(found["friction"], 3), fmt(at, 2), force, way)
+        tr("{bodies} slid on each other with a friction of {friction}. With that much, this way of solving makes the friction "
+        "too weak: in tests at {tested} its force came out up to about {force} % too low, and the way until the parts "
+        "stop up to about {way} % too long.", 
+           bodies=found["bodies"], friction=fmt(found["friction"], 3), tested=fmt(at, 2), force=force, way=way)
     )
 
 
@@ -864,8 +865,8 @@ def sentences(done, length=None):
     top = done.get("peak")
     if top and top["force"] > 0:
         out.append(
-            "The highest force on %s is %s N, at %s."
-            % (top["label"], fmt(top["force"], 4), time_text(top["seconds"]))
+            tr("The highest force on {body} is {force} N, at {time}.",
+               body=top["label"], force=fmt(top["force"], 4), time=time_text(top["seconds"]))
         )
     short = done.get("reached", 1.0) < done.get("end", 1.0) * (1 - 1e-6)
     short = short or done.get("crushed") or done.get("went_in")
@@ -902,22 +903,26 @@ def progress_text(made, probing, share, tries, spent=0.0, cost=0.0, other=0.0):
     """What is said while the solver runs: how far it is and about how long the whole takes. made: plan()'s;
     spent: s it has run; cost: step_cost(); other: s the next way would take if this one stops. (A rubber cube guessed at 71 minutes had come 3 % of the way after 15.)"""
     if probing:
-        return "Following the event: a few steps first, to see how long it takes"
+        return tr("Following the event: a few steps first, to see how long it takes")
     share = min(max(share, 0.0), 1.0)
     guess = max(made["seconds"], cost * made["steps"] if made.get("way") == EXPLICIT else 0.0)
-    how = "%s in all on a free processor" % minutes(guess)
+    how = tr("{time} in all on a free processor", time=minutes(guess))
     if other > 2 * guess and minutes(other) != minutes(guess):
-        how += ", or %s if this first way does not get through" % minutes(other)
+        how = tr("{time} in all on a free processor, or {longer} if this first way does not get through",
+                 time=minutes(guess), longer=minutes(other))
     if share >= PACE_SHARE and spent >= PACE_SECONDS:
-        how = "%s in all at this pace" % minutes(spent / share)
-    text = "Following the event: %d %% of it done, %s" % (int(100 * share), how)
-    return text + (" (try %d, with shorter steps)" % (tries + 1) if tries else "")
+        how = tr("{time} in all at this pace", time=minutes(spent / share))
+    percent = int(100 * share)
+    if tries:
+        return tr("Following the event: {percent} % of it done, {time} (try {number}, with shorter steps)",
+                  percent=percent, time=how, number=tries + 1)
+    return tr("Following the event: {percent} % of it done, {time}", percent=percent, time=how)
 
 
 def minutes(seconds):
     """A guess in words: "about 5 minutes"."""
     if seconds < 90:
-        return "about a minute"
+        return tr("about a minute")
     if seconds < 5400:
-        return "about %d minutes" % max(2, int(round(seconds / 60.0)))
-    return "about %d hours" % max(2, int(round(seconds / 3600.0)))
+        return tr("about {count} minutes", count=max(2, int(round(seconds / 60.0))))
+    return tr("about {count} hours", count=max(2, int(round(seconds / 3600.0))))

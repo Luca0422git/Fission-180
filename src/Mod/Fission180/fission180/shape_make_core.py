@@ -20,6 +20,7 @@ import math
 import numpy as np
 
 from .voxel_core import Cut, Mill, Print, VoxelError, axis_of
+from .i18n import tr
 
 try:
     import scipy.ndimage
@@ -36,7 +37,7 @@ def rule(make, problem):
         return Milled(make, problem)
     if isinstance(make, Cut):
         return Through(make, problem)
-    raise VoxelError("This way of making is not known: 3D print, milling or cutting through.")
+    raise VoxelError("This way of making is not known: 3D print, milling or cutting through.")  # no-tr
 
 
 def _turned(v, axis, sign):
@@ -59,7 +60,7 @@ def _disc(radius):
 def _supports(angle):
     """[(how many layers down, [(i, j), ...]), ...]: in each of these layers one of these cells has to be there."""
     if not 0 <= angle <= 80:
-        raise VoxelError("The overhang angle has to be between 0 and 80 degrees.")
+        raise VoxelError(tr("The overhang angle has to be between 0 and 80 degrees."))
     if angle < 5:
         return []
     out = 1 / math.tan(math.radians(angle))  # cells to the side for each layer up
@@ -89,7 +90,7 @@ class Printed:
     SOFT = 1e-4
 
     def __init__(self, make, problem):
-        self.axis, self.sign = axis_of(make.up, "build direction")
+        self.axis, self.sign = axis_of(make.up, "build direction")  # no-tr
         self.groups = _supports(make.angle)
         self.keep = _turned(problem.keep, self.axis, self.sign)
         layers = np.flatnonzero(_turned(problem.solid, self.axis, self.sign).any(axis=(1, 2)))
@@ -148,8 +149,8 @@ class Printed:
 class Milled:
     def __init__(self, make, problem):
         if not make.ways:
-            raise VoxelError("Milling needs at least one direction for the tool.")
-        self.ways = [axis_of(w, "tool direction") for w in make.ways]
+            raise VoxelError("Milling needs at least one direction for the tool.")  # no-tr
+        self.ways = [axis_of(w, "tool direction") for w in make.ways]  # no-tr
         self.solid = problem.solid
         step = problem.grid.step
         self.radius = max(make.tool, 0.0) / 2 / step
@@ -244,7 +245,7 @@ class Through:
     """The same all along one way: each column of design cells gets its mean; a column with a kept cell is full."""
 
     def __init__(self, make, problem):
-        self.axis, _sign = axis_of(make.way, "cutting direction")
+        self.axis, _sign = axis_of(make.way, "cutting direction")  # no-tr
         self.design = problem.design
         self.count = np.maximum(problem.design.sum(axis=self.axis, keepdims=True), 1)
         self.full = problem.keep.any(axis=self.axis, keepdims=True)
@@ -271,7 +272,7 @@ def broken(make, problem, density):
     full = np.asarray(density) >= 0.5
     solid = problem.solid
     if isinstance(make, Print):
-        axis, sign = axis_of(make.up, "build direction")
+        axis, sign = axis_of(make.up, "build direction")  # no-tr
         v = _turned(full, axis, sign)
         bad = np.zeros_like(v)
         layers = np.flatnonzero(v.any(axis=(1, 2)))
@@ -288,11 +289,11 @@ def broken(make, problem, density):
         behind = _behind_all(make, problem, full)
         bad = solid & ~full & behind
     elif isinstance(make, Cut):
-        axis, _sign = axis_of(make.way, "cutting direction")
+        axis, _sign = axis_of(make.way, "cutting direction")  # no-tr
         some = (full & solid).any(axis=axis, keepdims=True)
         bad = solid & ~full & some
     else:
-        raise VoxelError("This way of making is not known: 3D print, milling or cutting through.")
+        raise VoxelError("This way of making is not known: 3D print, milling or cutting through.")  # no-tr
     near = problem.keep
     if near.any() and scipy is not None:
         near = scipy.ndimage.binary_dilation(near)
@@ -305,7 +306,7 @@ def broken(make, problem, density):
 def _behind_all(make, problem, full):
     """bool cells no tool reaches: behind a cell of `full`, or too tight beside one, from every way."""
     out = np.ones(full.shape, bool)
-    for axis, sign in (axis_of(w, "tool direction") for w in make.ways):
+    for axis, sign in (axis_of(w, "tool direction") for w in make.ways):  # no-tr
         covered = np.logical_or.accumulate(_turned(full, axis, sign), axis=0)
         if make.tool > 1.5 * problem.grid.step:
             radius = make.tool / 2 / problem.grid.step

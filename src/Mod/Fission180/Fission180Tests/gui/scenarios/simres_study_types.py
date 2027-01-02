@@ -214,8 +214,7 @@ def e_save():
 def e_check():
     if not h.check("written", os.path.isfile(PATH), PATH):
         return
-    with open(PATH, encoding="utf-8") as handle:
-        text = handle.read()
+    text = h.read_file(PATH)
     for what in (
         "Modal Frequencies",
         "Structural Buckling",

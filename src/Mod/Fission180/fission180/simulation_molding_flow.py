@@ -16,6 +16,7 @@ The part is a mesh of tetrahedra (only their corners are used). Three steps:
 Units: mm, s, MPa (viscosity MPa s), °C; heat spreads in mm2/s."""
 
 import math
+from .i18n import tr
 
 EDGES = ((0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3))
 FACES = ((1, 2, 3), (0, 3, 2), (0, 1, 3), (0, 2, 1))  # (opposite corner 0, 1, 2, 3)
@@ -80,10 +81,10 @@ class Melt:
         rate = np.geomspace(slowest, fastest, 4000)
         eta = np.asarray(viscosity(rate), dtype=float)
         if not (np.isfinite(eta).all() and (eta > 0).all()):
-            raise FlowError("This plastic's viscosity is not a number at this temperature.")
+            raise FlowError(tr("This plastic's viscosity is not a number at this temperature."))
         log_stress, log_rate = np.log(eta * rate), np.log(rate)
         if not (np.diff(log_stress) > 0).all():
-            raise FlowError("This plastic's viscosity numbers do not fit together.")
+            raise FlowError(tr("This plastic's viscosity numbers do not fit together."))
         x = np.log(viscosity(np.array([1e2, 1e4])))
         self.thins = float(np.clip(1.0 + (x[1] - x[0]) / math.log(1e2), 0.05, 1.0))
         self.cold = cold
@@ -195,8 +196,8 @@ class Cold:
         self.share = (self.noflow - self.mold) / (self.melt - self.mold)
         if not 0.0 < self.share < 1.0:
             raise FlowError(
-                "The melt has to be hotter than the temperature at which this plastic stops flowing "
-                "(%.0f °C), and the mold colder." % self.noflow
+                tr("The melt has to be hotter than the temperature at which this plastic stops flowing "
+                "({temperature} °C), and the mold colder.", temperature="%.0f" % self.noflow)
             )
         low, high = 0.0, 100.0  # the layer at which the middle stands still too
         for _k in range(60):
@@ -240,7 +241,7 @@ class Cavity:
         self.points = np.asarray(points, dtype=float)
         self.tets = np.asarray(tets, dtype=np.int64)
         if not len(self.tets):
-            raise FlowError("The part has no volume to fill.")
+            raise FlowError(tr("The part has no volume to fill."))
         self.cancelled = cancelled
         p = self.points[self.tets]
         sides = p[:, 1:] - p[:, :1]
@@ -553,7 +554,7 @@ class Fill:
         n = len(c.points)
         gate = sorted({p for row in self.gates for p in row})
         if not gate:
-            raise FlowError("The melt has no way in: choose an injection location.")
+            raise FlowError(tr("The melt has no way in: choose an injection location."))
         self.way, self.source = c.reach(gate)
         reached = np.isfinite(self.way)
         # all gates are one unknown: they hang on one machine, so they have one pressure

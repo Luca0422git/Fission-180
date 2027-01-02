@@ -4,6 +4,9 @@ board is ordered. Works without a window; the words are in the program's own let
 
     drawing_pdf(fab_view.read(made), "Lamp")      the PDF's bytes; b"" when the board's outline is not closed"""
 
+# Only the AI's tools make this PDF, and the board's own letters are Latin ones: its words stay English.
+# no-tr: begin
+
 from . import electronics_draw as draw
 from .compat import QtCore, QtGui
 from .ecad import fab_view
@@ -89,3 +92,4 @@ def drawing_pdf(sheets, title):
         painter.end()
         buffer.close()
     return bytes(data)
+# no-tr: end

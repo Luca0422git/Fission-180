@@ -40,20 +40,21 @@ from .bodies_panel import BodyPanel, edit as _edit, start as _start
 from .compat import QtCore, QtWidgets
 from .taskui import BoxCarrier, DistanceField, ValueBoxes
 from .neon_scene_core import Live
+from .i18n import known_text, tfmt, tjoin, tr, trn
 
 MOVE_TYPES = [
-    ("Free Move", "free"),
-    ("Translate", "translate"),
-    ("Rotate", "rotate"),
-    ("Point to Point", "point_to_point"),
-    ("Point to Position", "point_to_position"),
+    (tr("Free Move"), "free"),
+    (tr("Translate"), "translate"),
+    (tr("Rotate"), "rotate"),
+    (tr("Point to Point"), "point_to_point"),
+    (tr("Point to Position"), "point_to_position"),
 ]
 # Fusion's Move Object: bodies here, components in component_move_ui.ComponentMovePanel
 # (the dialog switches between the two when the choice changes).
-MOVE_OBJECTS = [("Bodies", "bodies"), ("Components", "components"), ("Faces", "faces")]
+MOVE_OBJECTS = [(tr("Bodies"), "bodies"), (tr("Components"), "components"), (tr("Faces"), "faces")]
 # Fusion's Translate > Direction: Design XYZ (the X / Y / Z Distances) or Pick Direction (an
 # edge or axis, then one Distance along it). Fusion's third, Component XYZ, is not built.
-DIRECTIONS = [("Design XYZ", "design"), ("Pick Direction", "pick")]
+DIRECTIONS = [(tr("Design XYZ"), "design"), (tr("Pick Direction"), "pick")]
 # The values that stay when Move Object changes (Fusion keeps the move type and values).
 CARRIED = ("move_type", "direction") + move.NUMBERS
 AXES = (App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(0, 0, 1))
@@ -324,7 +325,7 @@ class Triad(BoxCarrier):
         """The handle in use as the box sees it: an arrow from just off the centre to its
         tip (anchored at its middle), or a turn handle's arc (anchored at its ball)."""
         if not self.in_use:
-            raise ValueError("no handle in use yet")
+            raise ValueError(tr("no handle in use yet"))
         return self._part(self.in_use)
 
     def box_active(self):
@@ -756,7 +757,7 @@ def _segment_distance(p, a, b):
 
 # -- the dialog ---------------------------------------------------------------------------------------
 class MovePanel(BodyPanel):
-    title = "Move/Copy"
+    title = tr("Move/Copy")
     icon = "move"
     needs_pick = (move.NeedsPick,)
     object_type = "bodies"  # Fusion's Move Object
@@ -788,7 +789,7 @@ class MovePanel(BodyPanel):
         self.live = move_live.LiveMove()
         self._built = {}
         self._finishing = False  # OK: the steps are made even when nothing moved
-        super().__init__(doc, "Move" if feature is None else "Edit Move", feature is not None)
+        super().__init__(doc, tr("Move") if feature is None else tr("Edit Move"), feature is not None)
         self.target = self.steps[0] if self.steps else None
         self._show_options()
         if feature is not None:
@@ -833,26 +834,26 @@ class MovePanel(BodyPanel):
     # -- form ----------------------------------------------------------------------------------------
     def build_form(self):
         self.move_object, _ = self.combo(
-            "Move Object", MOVE_OBJECTS, self._object_kind(), self._object_changed
+            tr("Move Object"), MOVE_OBJECTS, self._object_kind(), self._object_changed
         )
         self.move_object.setEnabled(not self.editing)  # a step keeps what it moves
-        self.selection_box("objects", "Objects")
+        self.selection_box("objects", tr("Objects"))
         self.move_type, _ = self.combo(
-            "Move Type", MOVE_TYPES, self.options["move_type"], self._type_changed
+            tr("Move Type"), MOVE_TYPES, self.options["move_type"], self._type_changed
         )
         self.direction, self.direction_caption = self.combo(
-            "Direction", DIRECTIONS, self.options["direction"], self._direction_changed
+            tr("Direction"), DIRECTIONS, self.options["direction"], self._direction_changed
         )
-        self.selection_box("dir", "Edge / Axis")
+        self.selection_box("dir", tr("Edge / Axis"))
         self.distance = DistanceField(
             self.options["distance"], on_change=lambda v: self._field("distance", v)
         )
-        self.distance_caption = QtWidgets.QLabel("Distance")
+        self.distance_caption = QtWidgets.QLabel(tr("Distance"))
         self.layout.addRow(self.distance_caption, self.distance.widget)
         self._pivot_form()
         self.distance_fields = []
         self.distance_captions = []
-        for key, label in (("dx", "X Distance"), ("dy", "Y Distance"), ("dz", "Z Distance")):
+        for key, label in (("dx", tr("X Distance")), ("dy", tr("Y Distance")), ("dz", tr("Z Distance"))):
             field = DistanceField(self.options[key], on_change=lambda v, k=key: self._field(k, v))
             caption = QtWidgets.QLabel(label)
             self.layout.addRow(caption, field.widget)
@@ -860,7 +861,7 @@ class MovePanel(BodyPanel):
             self.distance_captions.append(caption)
         self.angle_fields = []
         self.angle_captions = []
-        for key, label in (("rx", "X Angle"), ("ry", "Y Angle"), ("rz", "Z Angle")):
+        for key, label in (("rx", tr("X Angle")), ("ry", tr("Y Angle")), ("rz", tr("Z Angle"))):
             field = DistanceField(
                 self.options[key], unit="deg", on_change=lambda v, k=key: self._field(k, v)
             )
@@ -868,14 +869,14 @@ class MovePanel(BodyPanel):
             self.layout.addRow(caption, field.widget)
             self.angle_fields.append(field)
             self.angle_captions.append(caption)
-        self.selection_box("axis", "Axis")
+        self.selection_box("axis", tr("Axis"))
         self.angle = DistanceField(
             self.options["angle"], unit="deg", on_change=lambda v: self._field("angle", v)
         )
-        self.angle_caption = QtWidgets.QLabel("Angle")
+        self.angle_caption = QtWidgets.QLabel(tr("Angle"))
         self.layout.addRow(self.angle_caption, self.angle.widget)
-        self.selection_box("from_point", "Origin Point")
-        self.selection_box("to_point", "Target Point")
+        self.selection_box("from_point", tr("Origin Point", about="the point a move starts from"))
+        self.selection_box("to_point", tr("Target Point"))
         self.position_fields = []
         self.position_captions = []
         for key, label in (("px", "X"), ("py", "Y"), ("pz", "Z")):
@@ -885,10 +886,10 @@ class MovePanel(BodyPanel):
             self.position_fields.append(field)
             self.position_captions.append(caption)
         self.copy, _ = self.check_box(
-            "Create Copy",
+            tr("Create Copy"),
             self.options["copy"],
             self._copy_toggled,
-            "Leave the bodies where they are and move copies of them (new bodies)",
+            tr("Leave the bodies where they are and move copies of them (new bodies)"),
         )
         # A parameter or formula typed in a value (Fusion: "width", "width * 2"): the value
         # follows it after OK too (move.FORMULA_PROPS); the formulas are listed here
@@ -932,17 +933,17 @@ class MovePanel(BodyPanel):
 
     # -- formulas (preview.FormulaInput calls these) --------------------------------------------
     FORMULA_NAMES = {
-        "dx": "X Distance",
-        "dy": "Y Distance",
-        "dz": "Z Distance",
-        "rx": "X Angle",
-        "ry": "Y Angle",
-        "rz": "Z Angle",
-        "angle": "Angle",
+        "dx": tr("X Distance"),
+        "dy": tr("Y Distance"),
+        "dz": tr("Z Distance"),
+        "rx": tr("X Angle"),
+        "ry": tr("Y Angle"),
+        "rz": tr("Z Angle"),
+        "angle": tr("Angle"),
         "px": "X",
         "py": "Y",
         "pz": "Z",
-        "distance": "Distance",
+        "distance": tr("Distance"),
     }
 
     def _expressions(self):
@@ -953,11 +954,11 @@ class MovePanel(BodyPanel):
         if label is None:
             return
         rows = [
-            "%s = %s" % (self.FORMULA_NAMES.get(k, k), v)
+            tfmt("{name} = {formula}", name=self.FORMULA_NAMES.get(k, k), formula=v)
             for k, v in sorted(self._expressions().items())
             if v
         ]
-        label.setText("\n".join(rows))
+        label.setText(tjoin("\n", rows))
         label.setVisible(bool(rows))
 
     def drop_formula(self, key):
@@ -1018,7 +1019,7 @@ class MovePanel(BodyPanel):
         self.show_row(self.angle.widget, self.angle_caption, kind == "rotate")
         points = kind in ("point_to_point", "point_to_position")
         self.show_row(self.fields["from_point"].widget, self.captions["from_point"], points)
-        self.captions["from_point"].setText("Origin Point" if kind == "point_to_point" else "Point")
+        self.captions["from_point"].setText(tr("Origin Point", about="the point a move starts from") if kind == "point_to_point" else tr("Point"))
         self.show_row(
             self.fields["to_point"].widget, self.captions["to_point"], kind == "point_to_point"
         )
@@ -1073,26 +1074,23 @@ class MovePanel(BodyPanel):
             groups = move_face.groups(self.options)
             count = sum(len(names) for _source, names in groups)
             self.fields["objects"].set_text(
-                "%d face%s%s"
-                % (
-                    count,
-                    "" if count == 1 else "s",
-                    " of %d bodies" % len(groups) if len(groups) > 1 else "",
-                )
-                if count
-                else ""
+                ""
+                if not count
+                else trn("{n} face of {bodies} bodies", "{n} faces of {bodies} bodies", count, bodies=len(groups))
+                if len(groups) > 1
+                else trn("{n} face", "{n} faces", count)
             )
             self._show_marks()
         else:
             self.fields["objects"].set_text(bodies_gui.body_text(self.options["bodies"]))
-        self.fields["axis"].set_text(self.options["axis_label"] if self.options["axis_dir"] else "")
+        self.fields["axis"].set_text(_picked_text(self.options["axis_label"]) if self.options["axis_dir"] else "")
         self.fields["from_point"].set_text(
-            self.options["from_label"] if self.options["from_point"] else ""
+            _picked_text(self.options["from_label"]) if self.options["from_point"] else ""
         )
         self.fields["to_point"].set_text(
-            self.options["to_label"] if self.options["to_point"] else ""
+            _picked_text(self.options["to_label"]) if self.options["to_point"] else ""
         )
-        self.fields["dir"].set_text(self.options["dir_label"] if self.options["dir_vec"] else "")
+        self.fields["dir"].set_text(_picked_text(self.options["dir_label"]) if self.options["dir_vec"] else "")
 
     def _field(self, key, value):
         self._guarded(lambda: self._typed(key, value))
@@ -1139,24 +1137,24 @@ class MovePanel(BodyPanel):
         self.pivot_row = QtWidgets.QWidget()
         row = QtWidgets.QHBoxLayout(self.pivot_row)
         row.setContentsMargins(0, 0, 0, 0)
-        self.set_pivot = QtWidgets.QPushButton("Set Pivot")
+        self.set_pivot = QtWidgets.QPushButton(tr("Set Pivot"))
         self.set_pivot.setCheckable(True)
         self.set_pivot.setToolTip(
-            "Move the manipulator without moving the objects: click a corner, an edge or a "
-            "round edge's centre, or drag the arrows; then Done"
+            tr("Move the manipulator without moving the objects: click a corner, an edge or a "
+            "round edge's centre, or drag the arrows; then Done")
         )
         self.set_pivot.toggled.connect(lambda on: self._guarded(lambda: self._pivot_toggled(on)))
-        self.pivot_done = QtWidgets.QPushButton("✓ Done")
-        self.pivot_done.setToolTip("Keep this pivot")
+        self.pivot_done = QtWidgets.QPushButton(tr("✓ Done"))
+        self.pivot_done.setToolTip(tr("Keep this pivot"))
         self.pivot_done.clicked.connect(lambda *_: self._guarded(self._finish_pivot))
         row.addWidget(self.set_pivot)
         row.addWidget(self.pivot_done)
         row.addStretch(1)
-        self.pivot_caption = QtWidgets.QLabel("Pivot")
+        self.pivot_caption = QtWidgets.QLabel(tr("Pivot"))
         self.layout.addRow(self.pivot_caption, self.pivot_row)
         self.pivot_fields = []
         self.pivot_captions = []
-        for index, label in enumerate(("Pivot X", "Pivot Y", "Pivot Z")):
+        for index, label in enumerate((tr("Pivot X"), tr("Pivot Y"), tr("Pivot Z"))):
             field = DistanceField(0.0, on_change=lambda v, i=index: self._pivot_typed(i, v))
             caption = QtWidgets.QLabel(label)
             self.layout.addRow(caption, field.widget)
@@ -1176,13 +1174,13 @@ class MovePanel(BodyPanel):
             self._quiet = True
             self.set_pivot.setChecked(False)
             self._quiet = False
-            self.message.setText("Pick what to move first, then set the pivot.")
+            self.message.setText(tr("Pick what to move first, then set the pivot."))
             return
         self.setting_pivot = True
         self.message.setText("")
         self.info.setText(
-            "Set Pivot: click a point of the model (a corner, an edge, a round edge's centre) "
-            "or drag the arrows, then Done."
+            tr("Set Pivot: click a point of the model (a corner, an edge, a round edge's centre) "
+            "or drag the arrows, then Done.")
         )
         self._show_pivot_values()
         self._update_visibility()
@@ -1271,7 +1269,7 @@ class MovePanel(BodyPanel):
         if found is None and point is not None:
             found = App.Vector(point)
         if found is None:
-            self.message.setText("Click a corner, an edge or a face for the pivot.")
+            self.message.setText(tr("Click a corner, an edge or a face for the pivot."))
             return
         self.message.setText("")
         self._set_pivot_at(found)
@@ -1376,7 +1374,7 @@ class MovePanel(BodyPanel):
                 found = (back.multVec(found[0]), back.Rotation.multVec(found[1]))
             if found is None:
                 self.message.setText(
-                    "Pick an axis: an origin axis, a straight edge or a round edge or face."
+                    tr("Pick an axis: an origin axis, a straight edge or a round edge or face.")
                 )
                 return
             self._set_axis(found, _ref_text(obj, short))
@@ -1384,7 +1382,7 @@ class MovePanel(BodyPanel):
         if self.active in ("from_point", "to_point"):
             found = self._point(obj, short, point)
             if found is None:
-                self.message.setText("Pick a point: a corner, an edge or a round edge's centre.")
+                self.message.setText(tr("Pick a point: a corner, an edge or a round edge's centre."))
                 return
             self.options[self.active] = list(found)
             self.options[self.active.replace("point", "label")] = _ref_text(obj, short)
@@ -1441,12 +1439,12 @@ class MovePanel(BodyPanel):
         """Fusion's Move Object Faces: a click on a face picks it (again: drops it), on any body
         (G-48), as the body is before this Move."""
         if not short.startswith("Face"):
-            self.message.setText("Move Object is Faces: click faces of a body.")
+            self.message.setText(tr("Move Object is Faces: click faces of a body."))
             return
         plain = bodies.body_of(obj) is None
         body = mc.body_of_pick(self, obj)  # (a plain solid, a STEP part, becomes a body)
         if body is None:
-            self.message.setText("Move Object is Faces: click faces of a body.")
+            self.message.setText(tr("Move Object is Faces: click faces of a body."))
             return
         if plain:
             obj = body.Tip  # its base feature has the same faces
@@ -1457,7 +1455,7 @@ class MovePanel(BodyPanel):
             return
         name = self._base_face(obj, short, base)
         if name is None:
-            self.message.setText("That face is not on the part before this Move.")
+            self.message.setText(tr("That face is not on the part before this Move."))
             return
         names = list(mine[1]) if mine else []
         if name in names:
@@ -1563,8 +1561,8 @@ class MovePanel(BodyPanel):
             way = back.Rotation.multVec(way)
         if way is None:
             self.message.setText(
-                "Pick a direction: a straight edge, an origin or construction axis, or a "
-                "round edge or face (its axis)."
+                tr("Pick a direction: a straight edge, an origin or construction axis, or a "
+                "round edge or face (its axis).")
             )
             return
         self._set_direction(way, _ref_text(obj, short))
@@ -1760,7 +1758,7 @@ class MovePanel(BodyPanel):
             if formula is not None:
                 formula.take(text.strip())  # (no value: formula_failed says why)
                 return
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return
         self.message.setText("")
         for key, known in getattr(self, "value_fields", {}).items():
@@ -2046,7 +2044,7 @@ class MovePanel(BodyPanel):
                 bodies.show_tip(body)
         if self._faces_mode():  # a step left beside a moved face is said (move_face.py)
             proxies = [getattr(s, "Proxy", None) for s in self.steps if bodies.alive(s)]
-            self.note.setText(" ".join(getattr(p, "note", "") or "" for p in proxies).strip())
+            self.note.setText(tjoin(" ", [getattr(p, "note", "") or "" for p in proxies]).strip())
         self._note_built()
         self.live.reset()  # the steps show the real result now
         self._place_handles()
@@ -2080,8 +2078,8 @@ class MovePanel(BodyPanel):
         super().show_status()
         if self.setting_pivot and not self.waiting:
             self.info.setText(
-                "Set Pivot: click a point of the model (a corner, an edge, a round edge's "
-                "centre) or drag the arrows, then Done."
+                tr("Set Pivot: click a point of the model (a corner, an edge, a round edge's "
+                "centre) or drag the arrows, then Done.")
             )
 
     def cleanup(self):
@@ -2090,15 +2088,15 @@ class MovePanel(BodyPanel):
 
     def can_finish(self):
         if self._faces_mode() and not self._has_objects():
-            return "Select the faces to move."
+            return tr("Select the faces to move.")
         if not self._faces_mode() and not self.options["bodies"]:
-            return "Select the bodies to move."
+            return tr("Select the bodies to move.")
         try:
             move.transform(self.options)
         except move.MoveError as exc:
             return str(exc)
         if not self.steps:
-            return self.error or "Nothing to move yet."
+            return self.error or tr("Nothing to move yet.")
         return ""
 
 
@@ -2188,12 +2186,17 @@ def _perpendicular(axis):
     return out
 
 
+def _picked_text(text):
+    """A pick's text kept in the step ("Edge of Body 1"), to be shown; an object's own name stays as it is."""
+    return known_text(text) if " of " in text else text
+
+
 def _ref_text(obj, sub):
     if not sub:
         return obj.Label
     body = bodies.body_of(obj)
     where = body.Label if body is not None else obj.Label
-    return "%s of %s" % (sub.rstrip("0123456789"), where)
+    return mc.part_text(sub, where)
 
 
 def _tell_mesh(obj, panel=None):
@@ -2205,7 +2208,7 @@ def _tell_mesh(obj, panel=None):
         if not mesh.is_mesh(obj):
             return
         if panel is None or panel.editing or panel.options["bodies"]:
-            commands.tell("Move/Copy moves mesh bodies and solid bodies apart: click a solid body.")
+            commands.tell(tr("Move/Copy moves mesh bodies and solid bodies apart: click a solid body."))
             return
         name, doc_name = obj.Name, obj.Document.Name
 
@@ -2228,9 +2231,9 @@ def _tell_mesh(obj, panel=None):
 class MoveCommand:
     def GetResources(self):
         return {
-            "MenuText": "Move/Copy",
-            "ToolTip": "Move or copy bodies: drag the arrows and turn handles, type distances "
-            "and angles, rotate about an axis, or point to point (M)",
+            "MenuText": tr("Move/Copy"),
+            "ToolTip": tr("Move or copy bodies: drag the arrows and turn handles, type distances "
+            "and angles, rotate about an axis, or point to point (M)"),
             "Pixmap": ui_icon_path("move"),
         }
 

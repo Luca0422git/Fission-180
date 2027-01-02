@@ -32,6 +32,7 @@ import re
 import struct
 
 import numpy as np
+from .i18n import tr
 
 MAX_WIDTH = 4096  # what Windows' own H.264 decoder plays (Media Foundation: 4096 x 2304)
 MAX_HEIGHT = 2304
@@ -266,7 +267,7 @@ class BitWriter:
 
     def bytes(self):
         if self.n % 8:
-            raise ValueError("not at a byte")
+            raise ValueError("not at a byte")  # no-tr
         return bytes(self.out) + (self.acc.to_bytes(self.n // 8, "big") if self.n else b"")
 
 
@@ -463,11 +464,10 @@ class H264Encoder:
 
     def __init__(self, width, height, fps=24, qp=DEFAULT_QP, gop=None):
         if width < 2 or height < 2 or width % 2 or height % 2:
-            raise VideoError("An MP4 video needs an even width and height.")
+            raise VideoError(tr("An MP4 video needs an even width and height."))
         if width > MAX_WIDTH or height > MAX_HEIGHT:
             raise VideoError(
-                "An MP4 video can be at most %d x %d pixels (what Windows plays)."
-                % (MAX_WIDTH, MAX_HEIGHT)
+                tr("An MP4 video can be at most {width} x {height} pixels (what Windows plays).", width="%d" % MAX_WIDTH, height="%d" % MAX_HEIGHT)
             )
         self.width, self.height = int(width), int(height)
         self.fps = max(1, int(fps))
@@ -577,7 +577,7 @@ class H264Encoder:
         rgb = np.asarray(rgb, dtype=np.uint8)
         if rgb.shape != (self.height, self.width, 3):
             raise VideoError(
-                "A frame is %s, the video is %d x %d." % (rgb.shape[:2], self.width, self.height)
+                tr("A frame is {size}, the video is {width} x {height}.", size=rgb.shape[:2], width="%d" % self.width, height="%d" % self.height)
             )
         planes = rgb_to_yuv420(rgb, self.mb_w, self.mb_h)
         idr = self.recon is None or self.count % self.gop == 0
@@ -950,7 +950,7 @@ class Mp4Writer:
 
     def __init__(self, path, width, height, fps, qp=DEFAULT_QP):
         if fps < 1:
-            raise VideoError("A video needs at least one frame a second.")
+            raise VideoError(tr("A video needs at least one frame a second."))
         self.encoder = H264Encoder(width, height, fps, qp)
         self.path = path
         self.width, self.height, self.fps = int(width), int(height), int(fps)
@@ -966,14 +966,14 @@ class Mp4Writer:
         """One more frame: RGB bytes (3 a pixel, rows from the top; `stride` bytes a row when
         rows are padded) or an array height x width x 3."""
         if self.closed:
-            raise VideoError("The video is already finished.")
+            raise VideoError(tr("The video is already finished."))
         if isinstance(rgb, np.ndarray):
             frame = rgb
         else:
             row = stride or self.width * 3
             data = np.frombuffer(rgb, dtype=np.uint8)
             if data.size < row * (self.height - 1) + self.width * 3:
-                raise VideoError("A frame has fewer pixels than the video.")
+                raise VideoError(tr("A frame has fewer pixels than the video."))
             if data.size < row * self.height:
                 data = np.concatenate((data, np.zeros(row * self.height - data.size, np.uint8)))
             frame = data[: row * self.height].reshape(self.height, row)[:, : self.width * 3]
@@ -993,7 +993,7 @@ class Mp4Writer:
         try:
             end = h.tell()
             if end - self._mdat_at >= 2 ** 32:
-                raise VideoError("The video is larger than 4 GB: make it smaller or shorter.")
+                raise VideoError(tr("The video is larger than 4 GB: make it smaller or shorter."))
             h.write(self._moov())
             h.seek(self._mdat_at)
             h.write(struct.pack(">I", end - self._mdat_at))
@@ -1062,7 +1062,7 @@ def _walk(data, start, end):
     while at + 8 <= end:
         (size,) = struct.unpack(">I", data[at : at + 4])
         if size < 8 or at + size > end:
-            raise VideoError("a damaged box at byte %d" % at)
+            raise VideoError("a damaged box at byte %d" % at)  # no-tr
         yield data[at + 4 : at + 8], at + 8, at + size
         at += size
 
@@ -1073,7 +1073,7 @@ def mp4_info(path):
     with open(path, "rb") as handle:
         data = handle.read()
     if data[4:8] != b"ftyp":
-        raise VideoError("%s is not an MP4 file." % path)
+        raise VideoError("%s is not an MP4 file." % path)  # no-tr
     info = {"codec": None, "width": 0, "height": 0, "frames": 0, "fps": 0.0, "keys": [],
             "sizes": [], "samples_in_file": False, "mdat": None, "offsets": []}
     containers = {b"moov", b"trak", b"mdia", b"minf", b"stbl"}

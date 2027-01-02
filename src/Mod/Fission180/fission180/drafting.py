@@ -59,17 +59,18 @@ import math
 from . import flat_faces, merge_faces, stood
 from . import transactions
 from .piecewise import in_pieces
+from .i18n import known_text, tfmt, tr, trn
 
 NATIVE = "PartDesign::Draft"
 OWN_TYPE = "PartDesign::FeaturePython"
 KIND = "Draft"  # Fission180Type of Fission 180's own draft (DraftFeature)
 PLANE_TYPES = ("App::Plane", "PartDesign::Plane")
 META = "Fission180Draft"
-NO_LONGER = "The face %s no longer exists. Edit the draft and pick it again."
+NO_LONGER = tr("The face %s no longer exists. Edit the draft and pick it again.")
 PARALLEL = 1.0 - 1e-6
 TURN = 20.0  # degrees: a face lying further off the pull, turned further, is named (refusal())
 LEAST = 0.006  # degrees: OpenCASCADE's draft leaves a face alone below 1e-4 rad
-TURNS_FAR = "would have to turn about"  # (the words of that refusal: not a limit)
+TURNS_FAR = "would have to turn about"  # no-tr (the words of that refusal: not a limit)
 
 
 class DraftError(ValueError):
@@ -169,20 +170,20 @@ def _plane_frame(ref):
 
     obj, sub = ref
     if obj is None:
-        raise DraftError("Pick the fixed plane first.")
+        raise DraftError(tr("Pick the fixed plane first."))
     if not sub:
         if not is_plane_object(obj):
-            raise DraftError("The fixed plane must be a plane or a flat face.")
+            raise DraftError(tr("The fixed plane must be a plane or a flat face."))
         place = obj.Placement
         axis = _unit(place.Rotation.multVec(App.Vector(0, 0, 1)))
         return App.Vector(place.Base), axis, axis
     try:
         face = obj.Shape.getElement(sub)
     except Exception:
-        raise DraftError("The fixed plane %s no longer exists. Pick it again." % sub)
+        raise DraftError(tr("The fixed plane {face} no longer exists. Pick it again.", face=sub))
     plane = flat_faces.plane_of(face)  # (a tapered extrude's B-spline wall is flat too)
     if plane is None:
-        raise DraftError("The fixed plane must be flat: pick a flat face or a plane.")
+        raise DraftError(tr("The fixed plane must be flat: pick a flat face or a plane."))
     axis = _unit(plane.Axis)
     point = face.CenterOfMass
     u, v = face.Surface.parameter(point)
@@ -206,11 +207,11 @@ def reversed_flag(ref, flip=False):
 def why_not(shape, name, pull, plane_ref=None):
     """Why face `name` cannot be drafted with this pull direction, or "" if it can."""
     if plane_ref is not None and plane_ref[1] == name:
-        return "The fixed plane's own face cannot be drafted."
+        return tr("The fixed plane's own face cannot be drafted.")
     try:
         face = shape.getElement(name)
     except Exception:
-        return "%s no longer exists." % name
+        return tr("{face} no longer exists.", face=name)
     from . import draft_walls
 
     kind = face.Surface.__class__.__name__
@@ -218,25 +219,27 @@ def why_not(shape, name, pull, plane_ref=None):
         u, v = face.Surface.parameter(face.CenterOfMass)
         normal = _unit(face.normalAt(u, v))
         if abs(normal.dot(pull)) >= PARALLEL:
-            return "A face parallel to the fixed plane cannot be drafted."
+            return tr("A face parallel to the fixed plane cannot be drafted.")
         return ""
     if draft_walls.native_ok(face, pull) or draft_walls.is_wall(face, pull):
         return ""  # FreeCAD's Draft, or a side wall along the pull (draft_walls)
     return (
-        "Only faces that run along the pull direction (side walls, flat, round or free-form) "
-        "can be drafted; this %s face does not." % _KIND_WORDS.get(kind, "curved")
+        tr("Only faces that run along the pull direction (side walls, flat, round or free-form) "
+        "can be drafted; this {kind} face does not.", kind=_KIND_WORDS.get(kind, _CURVED))
     )
 
 
+_CURVED = tr("curved", about="a kind of face")
+_FREE_FORM = tr("free-form", about="a kind of face")
 _KIND_WORDS = {
-    "Cylinder": "round",
-    "Cone": "conical",
-    "Sphere": "spherical",
-    "Toroid": "torus",
-    "BSplineSurface": "free-form",
-    "BezierSurface": "free-form",
-    "SurfaceOfExtrusion": "free-form",
-    "SurfaceOfRevolution": "revolved",
+    "Cylinder": tr("round", about="a kind of face"),
+    "Cone": tr("conical", about="a kind of face"),
+    "Sphere": tr("spherical", about="a kind of face"),
+    "Toroid": tr("torus", about="a kind of face"),
+    "BSplineSurface": _FREE_FORM,
+    "BezierSurface": _FREE_FORM,
+    "SurfaceOfExtrusion": _FREE_FORM,
+    "SurfaceOfRevolution": tr("revolved", about="a kind of face"),
 }
 
 
@@ -263,30 +266,30 @@ def check(shape, plane_ref, names, options, into=None):
     """Raise DraftError if the draft cannot be made (before touching the document). into: the
     step drafted, for a plane of another part (plane_frame)."""
     if plane_ref is None or plane_ref[0] is None:
-        raise DraftError("Pick the fixed plane first (a plane or a flat face).")
+        raise DraftError(tr("Pick the fixed plane first (a plane or a flat face)."))
     if not names:
-        raise DraftError("Pick the faces to draft.")
+        raise DraftError(tr("Pick the faces to draft."))
     angle = float(options.get("angle", 0.0))
     if abs(angle) < 1e-9:
-        raise DraftError("The draft angle must not be 0.")
+        raise DraftError(tr("The draft angle must not be 0."))
     if abs(angle) >= 89.9:
-        raise DraftError("The draft angle must be between -89.9 and 89.9 degrees.")
+        raise DraftError(tr("The draft angle must be between -89.9 and 89.9 degrees."))
     if options.get("sides", "one") == "two":
         angle2 = float(options.get("angle2", 0.0))
         if abs(angle2) < 1e-9:
-            raise DraftError("Angle 2 must not be 0.")
+            raise DraftError(tr("Angle 2 must not be 0."))
         if abs(angle2) >= 89.9:
-            raise DraftError("Angle 2 must be between -89.9 and 89.9 degrees.")
+            raise DraftError(tr("Angle 2 must be between -89.9 and 89.9 degrees."))
     if options.get("draft_type", "fixed") == "parting":
         if options.get("parting_mode", "fix") != "fix":
-            raise DraftError("Move Parting Line is not available yet: use Fix Parting Line.")
+            raise DraftError(tr("Move Parting Line is not available yet: use Fix Parting Line."))
         if not options.get("parting"):
-            raise DraftError("Pick the parting tool: a plane, a flat face, edges or sketch curves.")
+            raise DraftError(tr("Pick the parting tool: a plane, a flat face, edges or sketch curves."))
     pull = pull_direction(plane_ref, bool(options.get("flip")), into)
     for name in names:
         reason = why_not(shape, name, pull, plane_ref)
         if reason:
-            raise DraftError("%s (%s)" % (reason, name))
+            raise DraftError(tfmt("{reason} ({face})", reason=reason, face=name))
 
 
 def undrafted(base_shape, result_shape, names):
@@ -381,8 +384,8 @@ def _relative_groups(shape, points, pull, angle):
         total = angle + lean
         if abs(total) >= 89.9:
             raise DraftError(
-                "A face that leans by %.4g degrees already would lean by %.4g: at most 89.9 is "
-                "possible. Try a smaller angle." % (lean, total)
+                tr("A face that leans by {lean} degrees already would lean by {total}: at most 89.9 is "
+                "possible. Try a smaller angle.", lean="%.4g" % lean, total="%.4g" % total)
             )
         start = pull
         if abs(total) < LEAST and flat_faces.flat(face):
@@ -684,7 +687,7 @@ def apply(feature, base, plane_ref, names, options, formula="", formula2=""):
         _apply_own(feature, base, plane_ref, names, options, formula, formula2)
         return
     if needs_own_feature(options, base.Shape if base else None, plane_ref, names, base=base, made=True):
-        raise DraftError("FreeCAD's draft cannot do this; use update() to switch.")
+        raise DraftError("FreeCAD's draft cannot do this; use update() to switch.")  # no-tr
     old = feature.Base
     if not (old and old[0] is base and [s for s in old[1] if s] == names):
         feature.Base = (base, names)
@@ -736,7 +739,7 @@ def make(
     body.Tip). FreeCAD's Draft for Fixed Plane / One Side, Fission 180's DraftFeature for the
     rest (`own` True / False: that kind whatever the options). Not recomputed."""
     if base is None or base.Shape.isNull() or not base.Shape.Solids:
-        raise DraftError("Make a solid first (Create Sketch, then Extrude).")
+        raise DraftError(tr("Make a solid first (Create Sketch, then Extrude)."))
     if own is None:
         own = needs_own_feature(options, base.Shape, plane_ref, names, base=base)
     if own:
@@ -775,7 +778,7 @@ def update(feature, base, plane_ref, names, options, formula="", formula2="", ow
         return feature
     body = owner_body(feature)
     if body is None:
-        raise DraftError("The draft is not in a body.")
+        raise DraftError(tr("The draft is not in a body."))
     new = make(
         body, base, plane_ref, names, options, formula=formula, formula2=formula2, before=feature
     )
@@ -990,7 +993,7 @@ def _own_in_place(feature, base, plane_ref, names, options, formula=""):
     name takes it from the stand-in."""
     body = owner_body(feature)
     if body is None:
-        raise DraftError("The draft is not in a body.")
+        raise DraftError(tr("The draft is not in a body."))
     name = feature.Name
     formula2 = options.get("formula2", "") or ""
     stand_in = make(
@@ -1058,6 +1061,7 @@ def remove(feature):
 # Refusals that no other angle cures: the picks themselves (a face that cannot be drafted
 # with this pull direction, nothing on the pull side of the parting line...). The dialog
 # shows no live picture for such picks (review finding DRAFT-1-F4).
+# no-tr: begin
 _ANGLE_FREE = (
     "Only faces that run along the pull direction",
     "cannot be drafted",
@@ -1076,6 +1080,7 @@ _ANGLE_FREE = (
     "The draft is not in a body",
     TURNS_FAR,  # a face lying far off the pull: another fixed plane, not another angle
 )
+# no-tr: end
 
 
 def angle_free(reason):
@@ -1090,8 +1095,8 @@ def angle_free(reason):
 # is too steep, so the angle is held just short of the point (value_limits: "cannot be tilted"
 # is a limit refusal).
 CLOSED = (
-    "The faces cannot be tilted this far: a round face would narrow to a point before its "
-    "far end and open out again past it. Try a smaller angle."
+    tr("The faces cannot be tilted this far: a round face would narrow to a point before its "
+    "far end and open out again past it. Try a smaller angle.")
 )
 
 
@@ -1210,10 +1215,10 @@ def _far_turn(shape, names, pull, angle):
 def _turn_words(worst):
     name, turn, lean = worst
     return (
-        "%s %s %d degrees: it lies about %d degrees off the pull direction (square to the "
+        tr("{face} would have to turn about {turn} degrees: it lies about {lean} degrees off the pull direction (square to the "
         "fixed plane), and a draft sets each face's angle to the pull. Pick a fixed plane "
         "that the faces cross, so they run along the pull: for upright walls, XY or a flat "
-        "face on the top or bottom." % (name, TURNS_FAR, round(turn), round(lean))
+        "face on the top or bottom.", face=name, turn="%d" % round(turn), lean="%d" % round(lean))
     )
 
 
@@ -1265,12 +1270,12 @@ def friendly(text):
         or "null" in low
         or _kernel_words(text)
     ):
-        return "The faces cannot be tilted this far: try a smaller angle, or draft fewer faces."
+        return tr("The faces cannot be tilted this far: try a smaller angle, or draft fewer faces.")
     if "multiple solids" in low:
-        return "This draft would cut the part into pieces. Try a smaller angle."
+        return tr("This draft would cut the part into pieces. Try a smaller angle.")
     if "neutral plane" in low and "planar" in low:
-        return "The fixed plane must be flat: pick a flat face or a plane."
-    return text
+        return tr("The fixed plane must be flat: pick a flat face or a plane.")
+    return known_text(text)
 
 
 def _kernel_words(text):
@@ -1300,7 +1305,7 @@ def parting_label(refs):
     if len(refs) == 1:
         obj, sub = refs[0]
         return plane_label(refs[0]) if sub else obj.Label
-    return "%d objects" % len(refs)
+    return trn("{n} object", "{n} objects", len(refs))
 
 
 def is_parting_object(obj, sub):
@@ -1333,7 +1338,7 @@ def _parting_geometry(refs, target):
     import Part
 
     if not refs:
-        raise DraftError("Pick the parting tool: a plane, a flat face, edges or sketch curves.")
+        raise DraftError(tr("Pick the parting tool: a plane, a flat face, edges or sketch curves."))
     if len(refs) == 1:
         obj, sub = refs[0]
         if (not sub and is_plane_object(obj)) or sub.startswith("Face"):
@@ -1356,11 +1361,11 @@ def _parting_geometry(refs, target):
             try:
                 edges.append(_to_body(obj, target, shape=obj.Shape.getElement(sub)))
             except Exception:
-                raise DraftError("The parting edge %s no longer exists. Pick it again." % sub)
+                raise DraftError(tr("The parting edge {edge} no longer exists. Pick it again.", edge=sub))
         elif sub.startswith("Face") or is_plane_object(obj):
-            raise DraftError("Pick one plane or flat face as the parting tool, or curves.")
+            raise DraftError(tr("Pick one plane or flat face as the parting tool, or curves."))
     if not edges:
-        raise DraftError("The parting tool has no curves.")
+        raise DraftError(tr("The parting tool has no curves."))
     return "curves", Part.makeCompound(edges), sweeps
 
 
@@ -1398,7 +1403,7 @@ def spec_of(lead, follower=None):
     (a follower in another body reads its lead's options this way)."""
     _base, plane_ref, _names, options, _formula = read(lead)
     if plane_ref is None:
-        raise DraftError("The draft has no pull direction.")
+        raise DraftError(tr("The draft has no pull direction."))
     return build_spec(plane_ref, options, follower)
 
 
@@ -1408,9 +1413,9 @@ def _check_spec(spec):
         if key == "angle2" and spec["sides"] != "two":
             continue
         if abs(angle) < 1e-9:
-            raise DraftError("The draft angle must not be 0.")
+            raise DraftError(tr("The draft angle must not be 0."))
         if abs(angle) >= 89.9:
-            raise DraftError("The draft angle must be between -89.9 and 89.9 degrees.")
+            raise DraftError(tr("The draft angle must be between -89.9 and 89.9 degrees."))
 
 
 def _inner_point(face):
@@ -1494,16 +1499,16 @@ def _split(shape, faces, spec):
         try:
             edges += [e for e in face.section(tool).Edges if e.Length > 1e-6]
         except Exception as exc:
-            raise DraftError("The faces cannot be split at the parting line: %s" % exc)
+            raise DraftError(tr("The faces cannot be split at the parting line: {error}", error=str(exc)))
     if not edges:
         return shape
     try:
         result, _map = shape.generalFuse([Part.makeCompound(edges)])
     except Exception as exc:
-        raise DraftError("The faces cannot be split at the parting line: %s" % exc)
+        raise DraftError(tr("The faces cannot be split at the parting line: {error}", error=str(exc)))
     solids = [s for s in result.Solids if s.Volume > 1e-9]
     if len(solids) != len(shape.Solids) or not solids:
-        raise DraftError("Splitting the faces at the parting line broke the part.")
+        raise DraftError(tr("Splitting the faces at the parting line broke the part."))
     return solids[0] if len(solids) == 1 else Part.makeCompound(solids)
 
 
@@ -1538,7 +1543,7 @@ def _hinge(piece, spec, pull, point):
         across = normal.dot(pull)
         if abs(across) < 1e-6:
             raise DraftError(
-                "The parting plane runs along the pull direction: pick a plane across it."
+                tr("The parting plane runs along the pull direction: pick a plane across it.")
             )
         toward = normal if across > 0 else -normal
         side = "above" if (point - origin).dot(toward) > 0 else "below"
@@ -1565,8 +1570,8 @@ def _hinge(piece, spec, pull, point):
         across = pull - d * pull.dot(d)
         if across.Length < 1e-6:
             raise DraftError(
-                "The parting line runs along the pull direction there: a face cannot turn "
-                "about it. Pick another parting line or pull direction."
+                tr("The parting line runs along the pull direction there: a face cannot turn "
+                "about it. Pick another parting line or pull direction.")
             )
         return side, (mid, _unit(across))
     try:
@@ -1574,7 +1579,7 @@ def _hinge(piece, spec, pull, point):
     except Exception:
         plane = None
     if plane is None:
-        raise DraftError("The parting line is not flat where it meets %s." % "a face")
+        raise DraftError(tr("The parting line is not flat where it meets a face."))
     import FreeCAD as App
 
     return side, (mid, _unit(App.Vector(plane.Axis)))
@@ -1638,7 +1643,7 @@ def native_shape(shape, names, spec):
     for name in names:
         reason = why_not(shape, name, pull)
         if reason:
-            raise DraftError("%s (%s)" % (reason, name))
+            raise DraftError(tfmt("{reason} ({face})", reason=reason, face=name))
     return _occ_direct(shape, list(names), spec["plane"], pull, spec["angle"])
 
 
@@ -1732,12 +1737,12 @@ def _draft_shape(shape, names, spec):
         except Exception:
             raise DraftError(NO_LONGER % name)
     if not faces:
-        raise DraftError("Pick the faces to draft.")
+        raise DraftError(tr("Pick the faces to draft."))
     pull = _unit(spec["pull"])
     for name in names:
         reason = why_not(shape, name, pull)
         if reason:
-            raise DraftError("%s (%s)" % (reason, name))
+            raise DraftError(tfmt("{reason} ({face})", reason=reason, face=name))
     sides = spec["sides"]
     if spec["type"] == "fixed" and sides == "one":
         point = [_inner_point(f) for f in faces]
@@ -1767,8 +1772,8 @@ def _draft_shape(shape, names, spec):
             )
     if not groups:
         raise DraftError(
-            "None of the faces lies on the pull side of the parting line. Flip the pull "
-            "direction or pick other faces."
+            tr("None of the faces lies on the pull side of the parting line. Flip the pull "
+            "direction or pick other faces.")
         )
     result = split
     for group in groups:
@@ -1777,7 +1782,7 @@ def _draft_shape(shape, names, spec):
             result, group["points"], group["hinge"], group["pull"], group["angle"]
         )
     if not isinstance(result, Part.Shape) or result.isNull() or not result.Solids:
-        raise DraftError("The draft leaves no solid.")
+        raise DraftError(tr("The draft leaves no solid."))
     return result
 
 
@@ -1811,16 +1816,16 @@ def _by_halves(shape, faces, spec, pull):
     normal = _unit(normal)
     across = normal.dot(pull)
     if abs(across) < 1e-6:
-        raise DraftError("The parting plane runs along the pull direction: pick a plane across it.")
+        raise DraftError(tr("The parting plane runs along the pull direction: pick a plane across it."))
     toward = normal if across > 0 else -normal  # the pull side
     tool = _big_plane(origin, normal, shape)
     try:
         cut, _map = shape.generalFuse([tool])
     except Exception as exc:
-        raise DraftError("The faces cannot be split at the parting line: %s" % exc)
+        raise DraftError(tr("The faces cannot be split at the parting line: {error}", error=str(exc)))
     halves = [s for s in cut.Solids if s.Volume > 1e-12]
     if not halves:
-        raise DraftError("Splitting the faces at the parting line broke the part.")
+        raise DraftError(tr("Splitting the faces at the parting line broke the part."))
     done, drafted = [], False
     for half in halves:
         pieces = _pieces(half, faces)
@@ -1837,12 +1842,12 @@ def _by_halves(shape, faces, spec, pull):
         done.append((yield from _tilted.pieces(half, points, spec, direction, angle)))
         drafted = True
     if not drafted:
-        raise DraftError("Pick the faces to draft.")
+        raise DraftError(tr("Pick the faces to draft."))
     yield
     try:
         joined = _together(done)
     except Exception as exc:
-        raise DraftError("The drafted sides could not be joined: %s" % exc)
+        raise DraftError(tr("The drafted sides could not be joined: {error}", error=str(exc)))
     try:
         refined = merge_faces.refined(joined)  # the faces the cut divided, whole again
         if refined.isValid() and len(refined.Solids) == len(joined.Solids):
@@ -1851,9 +1856,9 @@ def _by_halves(shape, faces, spec, pull):
         pass
     solids = [s for s in joined.Solids if s.Volume > 1e-9]
     if not solids:
-        raise DraftError("The draft leaves no solid.")
+        raise DraftError(tr("The draft leaves no solid."))
     if len(solids) != len(shape.Solids):
-        raise DraftError("This draft would cut the part into pieces. Try a smaller angle.")
+        raise DraftError(tr("This draft would cut the part into pieces. Try a smaller angle."))
     out = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
     if not out.isValid():
         raise DraftError(friendly(""))
@@ -1910,7 +1915,7 @@ def _face_at(shape, point):
             except Exception:
                 continue
     if found is None:
-        raise DraftError("A face to draft was lost while drafting the faces next to it.")
+        raise DraftError(tr("A face to draft was lost while drafting the faces next to it."))
     if len(_FACE_AT) > 256:
         _FACE_AT.clear()
     _FACE_AT[key] = (found, shape)  # the shape is kept: its key cannot be reused meanwhile
@@ -2042,7 +2047,7 @@ def _occ_draft(shape, names, hinge, pull, angle):
     if str(first) == friendly(""):
         rim = _rim_of(shape, names, pull)
         if rim is not None:
-            raise DraftError(RIM % rim)
+            raise DraftError(_rim_words(rim))
     raise first
 
 
@@ -2081,11 +2086,13 @@ def _anew(shape, names, hinge, pull, angle):
 # (the frustum, exact), but draft_walls' and the slabs' corner rules both gave the lip, and a
 # general rule for where the swept region must stop (a blind hole's floor, a boss's top) is not
 # built: refused, saying why (a smaller angle fits, so it is a limit).
-RIM = (
-    "The faces cannot be tilted this far: %s would run past the chamfered or rounded rim at "
-    "its end, which cannot be rebuilt around the drafted face. Try a smaller angle, or draft "
-    "the face before chamfering or rounding its rim."
-)
+def _rim_words(face):
+    return tr(
+        "The faces cannot be tilted this far: {face} would run past the chamfered or rounded rim at "
+        "its end, which cannot be rebuilt around the drafted face. Try a smaller angle, or draft "
+        "the face before chamfering or rounding its rim.",
+        face=face,
+    )
 
 
 def _edge_faces(shape, edge):
@@ -2247,12 +2254,12 @@ def _sliced(shape, names, hinge, pull, angle, make=None):
     heights = [v.Point.dot(pull) for face in faces for v in face.Vertexes]
     part = [v.Point.dot(pull) for v in shape.Vertexes]
     if not heights or not part:
-        raise Uncut("Nothing to cut the part at.")
+        raise Uncut("Nothing to cut the part at.")  # no-tr
     levels = slice_levels(heights, min(part), max(part))
     if not levels or len(levels) > MAX_SLICES:
-        raise Uncut("Nothing to cut the part at.")
+        raise Uncut("Nothing to cut the part at.")  # no-tr
     if not _slices_meet(shape, faces, pull, levels, need=make is None):
-        raise DraftError("Slab by slab does not help here.")
+        raise DraftError("Slab by slab does not help here.")  # no-tr
     tools = [_big_plane(pull * h, pull, shape) for h in levels]
     split, _map = shape.generalFuse(tools)
     slabs = []
@@ -2270,7 +2277,7 @@ def _sliced(shape, names, hinge, pull, angle, make=None):
             pass
         slabs.append(solid)
     if len(slabs) < 2:
-        raise Uncut("Nothing to cut the part at.")
+        raise Uncut("Nothing to cut the part at.")  # no-tr
     done = []
     for slab in slabs:
         yield
@@ -2298,12 +2305,12 @@ def _sliced(shape, names, hinge, pull, angle, make=None):
         pass
     solids = [s for s in joined.Solids if s.Volume > 1e-9]
     if not solids or len(solids) != len(shape.Solids):
-        raise DraftError("This draft would cut the part into pieces. Try a smaller angle.")
+        raise DraftError(tr("This draft would cut the part into pieces. Try a smaller angle."))
     out = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
     if not out.isValid():
         raise DraftError(friendly(""))
     if make is not None and not _holds(out, done):
-        raise DraftError("A slab was lost while the slabs were joined.")
+        raise DraftError("A slab was lost while the slabs were joined.")  # no-tr
     return _closed_checked(out)  # (pieces ending at a point, joined through it)
 
 
@@ -2325,7 +2332,7 @@ def _together(parts, only_met=False):
         again = copies[0].fuse(copies[1:])
         if joined.Volume + 1e-6 * whole < again.Volume <= whole * (1 + 1e-6):
             if only_met and again.Volume > whole * (1 - 1e-6):
-                raise DraftError("A slab was lost while the slabs were joined.")
+                raise DraftError("A slab was lost while the slabs were joined.")  # no-tr
             return again
     return joined
 
@@ -2441,8 +2448,8 @@ def _occ_build(shape, names, hinge, pull, angle):
     change = abs(out.Volume - _volume(shape))
     if change < 1e-9 and undrafted(shape, out, names):
         raise DraftError(
-            "The faces could not be tilted with this plane and angle. Try another angle or "
-            "pick other faces."
+            tr("The faces could not be tilted with this plane and angle. Try another angle or "
+            "pick other faces.")
         )
     words = runaway(shape, out, names, hinge, pull, angle, change)
     if words:
@@ -2565,8 +2572,9 @@ def _same_units(scratch, design_name):
     try:
         design = App.getDocument(design_name) if design_name else None
         if design is not None and design.Name != scratch.Name:
-            if scratch.UnitSystem != design.UnitSystem:
-                scratch.UnitSystem = design.UnitSystem
+            from . import design_units
+
+            design_units.same_units(scratch, design)
     except Exception:
         pass
 
@@ -2685,6 +2693,7 @@ class DraftFeature:
                 return True
             return False
 
+        # no-tr: begin
         add("App::PropertyLinkSub", "Faces", "The faces drafted")
         if add("App::PropertyEnumeration", "DraftType", "Fixed Plane or Parting Line"):
             obj.DraftType = list(TYPE_LABELS.values())
@@ -2702,6 +2711,7 @@ class DraftFeature:
             obj.Angle2 = 1.0
         add("App::PropertyBool", "Flip", "Pull the other way")
         if add("App::PropertyBool", "Refine", "Merge faces that end up in one plane, like Fusion"):
+        # no-tr: end
             obj.Refine = True
         if "Fission180Type" not in obj.PropertiesList:
             obj.addProperty("App::PropertyString", "Fission180Type", "Base", "", 4)  # hidden
@@ -2716,7 +2726,7 @@ class DraftFeature:
 
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
-            raise DraftError("Draft needs a solid before it in the timeline.")
+            raise DraftError(tr("Draft needs a solid before it in the timeline."))
         try:
             link = obj.Faces
             gone = some_picks.lost_pick(obj, "Faces")
@@ -2725,7 +2735,7 @@ class DraftFeature:
             names = [s.lstrip("?") for s in (link[1] if link else []) if s]
             _base, plane_ref, _names, options, _f = _read_own(obj, load_meta(obj))
             if plane_ref is None:
-                raise DraftError("Pick the pull direction (a plane or a flat face).")
+                raise DraftError(tr("Pick the pull direction (a plane or a flat face)."))
             spec = build_spec(plane_ref, options, obj)
             # not a copy: the same shape between rebuilds lets draft_walls reuse its work
             result = draft_shape(base.Shape, names, spec)
@@ -2752,8 +2762,8 @@ class DraftFeature:
     __setstate__ = loads
 
 
-TYPE_LABELS = {"fixed": "Fixed Plane", "parting": "Parting Line"}
-SIDE_LABELS = {"one": "One Side", "two": "Two Side", "symmetric": "Symmetric"}
+TYPE_LABELS = {"fixed": tr("Fixed Plane"), "parting": tr("Parting Line")}
+SIDE_LABELS = {"one": tr("One Side"), "two": tr("Two Side"), "symmetric": tr("Symmetric")}
 
 
 def _attach_view_provider(obj):

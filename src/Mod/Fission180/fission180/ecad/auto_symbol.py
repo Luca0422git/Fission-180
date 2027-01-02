@@ -4,6 +4,7 @@ data sheet's block drawing has it; pins 2.54 mm apart, on the grid."""
 
 from . import auto_layout
 from . import model as m
+from ..i18n import tr
 
 STEP = 2_540_000
 SIDES = ("left", "right", "top", "bottom")
@@ -26,14 +27,14 @@ def side_of(pin):
 def box(name, pins, prefix="U", library=""):
     """`pins`: [{"number", "name", "kind", "side"}]. ValueError for a number that is there twice."""
     if not pins:
-        raise ValueError("A symbol needs pins.")
+        raise ValueError(tr("A symbol needs pins."))
     seen = set()
     sides = {side: [] for side in SIDES}
     rest = []
     for pin in pins:
         number = str(pin["number"]).strip()
         if number in seen:
-            raise ValueError("Pin %s is there twice." % number)
+            raise ValueError(tr("Pin {number} is there twice.", number=number))
         seen.add(number)
         side = pin.get("side") or side_of(pin)
         (sides[side] if side else rest).append(pin)

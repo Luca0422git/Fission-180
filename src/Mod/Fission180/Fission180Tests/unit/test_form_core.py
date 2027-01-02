@@ -42,7 +42,7 @@ class Cage(unittest.TestCase):
         cage.faces[0] = cage.faces[0][::-1]
         self.assertIn("inside out", cage.copy().problems()[0])
         cage = fc.Cage([[0, 0, 0], [1, 0, 0], [1, 1, 0], [5, 5, 5]], [(0, 1, 2)])
-        self.assertEqual(cage.problems(), ["1 points belong to no face."])
+        self.assertEqual(cage.problems(), ["1 point belongs to no face."])
         self.assertEqual(len(fc.compact(cage)[0].points), 3)
 
 

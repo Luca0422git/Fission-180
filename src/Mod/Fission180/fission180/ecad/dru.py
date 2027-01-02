@@ -19,6 +19,7 @@ from fnmatch import fnmatchcase
 
 from . import units
 from .kicad import sexpr
+from ..i18n import tr, trn
 
 
 class NotUnderstood(ValueError):
@@ -58,17 +59,17 @@ CONSTRAINTS = {
 }
 # read and kept, no check of ours looks at it (the pour uses the first ones from the zone's own values)
 KNOWN_NOT_CHECKED = {
-    "zone_connection": "how a pad joins a zone comes from the pad and the zone",
-    "thermal_relief_gap": "the gap of a thermal pad comes from the pad and the zone",
-    "thermal_spoke_width": "the width of the spokes comes from the pad and the zone",
-    "track_angle": "the angle between tracks is not checked",
-    "via_dangling": "it only changes how bad a loose via is",
-    "assertion": "free assertions are not checked",
-    "bridged_mask": "solder mask bridges follow the board's setting",
-    "solder_mask_expansion": "the mask's margin comes from the pad, the footprint and the board",
-    "solder_paste_abs_margin": "the paste's margin comes from the pad, the footprint and the board",
-    "solder_paste_rel_margin": "the paste's margin comes from the pad, the footprint and the board",
-    "creepage": "the way along the surface (creepage) is not checked",
+    "zone_connection": tr("how a pad joins a zone comes from the pad and the zone"),
+    "thermal_relief_gap": tr("the gap of a thermal pad comes from the pad and the zone"),
+    "thermal_spoke_width": tr("the width of the spokes comes from the pad and the zone"),
+    "track_angle": tr("the angle between tracks is not checked"),
+    "via_dangling": tr("it only changes how bad a loose via is"),
+    "assertion": tr("free assertions are not checked"),
+    "bridged_mask": tr("solder mask bridges follow the board's setting"),
+    "solder_mask_expansion": tr("the mask's margin comes from the pad, the footprint and the board"),
+    "solder_paste_abs_margin": tr("the paste's margin comes from the pad, the footprint and the board"),
+    "solder_paste_rel_margin": tr("the paste's margin comes from the pad, the footprint and the board"),
+    "creepage": tr("the way along the surface (creepage) is not checked"),
 }
 SEVERITIES = {"error": "error", "warning": "warning", "ignore": "ignore", "exclusion": "accepted"}  # (accepted: found, but not told as a mistake)
 DISALLOW = (
@@ -134,14 +135,14 @@ def read(text):
     try:
         found = sexpr.parse_all(_no_comments(text))
     except ValueError as error:
-        out.problems.append("The custom rules cannot be read: %s" % error)
+        out.problems.append(tr("The custom rules cannot be read: {error}", error=str(error)))
         return out
     for node in found:
         word = sexpr.name(node) if isinstance(node, list) else str(node)
         if word == "version":
             continue
         if word != "rule" or len(node) < 2:
-            out.problems.append('In the custom rules, "%s" is not understood.' % word)
+            out.problems.append(tr('In the custom rules, "{word}" is not understood.', word=word))
             continue
         rule, problems = _rule(node)
         out.problems += problems
@@ -155,7 +156,7 @@ def _rule(node):
     rule, problems, usable = Rule(name=str(name)), [], True
 
     def say(what):
-        problems.append('Custom rule "%s": %s' % (name, what))
+        problems.append(tr('Custom rule "{name}": {problem}', name=name, problem=what))
 
     for child in node[2:]:
         word = sexpr.name(child) if isinstance(child, list) else str(child)
@@ -165,28 +166,28 @@ def _rule(node):
             if child[1] in SEVERITIES:
                 rule.severity = SEVERITIES[child[1]]
             else:
-                say('the severity "%s" is not known; the rule is left out.' % child[1])
+                say(tr('the severity "{severity}" is not known; the rule is left out.', severity=child[1]))
                 usable = False
         elif word == "condition" and len(child) > 1:
             rule.condition = str(child[1])
             try:
                 rule.test = compile_condition(rule.condition)
             except NotUnderstood as error:
-                say("%s The rule is left out." % error)
+                say(tr("{error} The rule is left out.", error=str(error)))
                 usable = False
         elif word == "constraint" and len(child) > 1:
             kind = str(child[1])
             if kind in KNOWN_NOT_CHECKED:
-                say('"%s" is read but not checked: %s.' % (kind, KNOWN_NOT_CHECKED[kind]))
+                say(tr('"{kind}" is read but not checked: {reason}.', kind=kind, reason=KNOWN_NOT_CHECKED[kind]))
             elif kind not in CONSTRAINTS:
-                say('the constraint "%s" is not known and is left out.' % kind)
+                say(tr('the constraint "{kind}" is not known and is left out.', kind=kind))
                 continue
             try:
                 rule.constraints[kind] = _constraint(kind, child[2:])
             except NotUnderstood as error:
-                say('the constraint "%s": %s It is left out.' % (kind, error))
+                say(tr('the constraint "{kind}": {error} It is left out.', kind=kind, error=str(error)))
         elif word not in ("comment", "description"):
-            say('"%s" is not understood.' % word)
+            say(tr('"{word}" is not understood.', word=word))
     if not usable:
         return None, problems
     return rule, problems
@@ -205,13 +206,13 @@ def _constraint(kind, parts):
         elif word == "within_diff_pairs":
             made.words.append(word)
         else:
-            raise NotUnderstood('"%s" is not understood.' % word)
+            raise NotUnderstood(tr('"{word}" is not understood.', word=word))
     if kind == "min_resolved_spokes" and made.words:
         made.min = _amount(made.words[0], plain=True)
     if kind == "disallow":
         unknown = [w for w in made.words if w not in DISALLOW]
         if unknown:
-            raise NotUnderstood('"%s" is not something that can be kept out.' % unknown[0])
+            raise NotUnderstood(tr('"{word}" is not something that can be kept out.', word=unknown[0]))
     return made
 
 
@@ -226,7 +227,7 @@ def _amount(text, plain=False):
     """"0.2mm", "8mil" in nanometres; `plain`: a bare number."""
     found = _AMOUNT.match(str(text))
     if not found:
-        raise NotUnderstood('"%s" is not a length.' % text)
+        raise NotUnderstood(tr('"{word}" is not a length.', word=text))
     number, unit = float(found.group(1)), found.group(2)
     if plain:
         return number
@@ -246,7 +247,7 @@ def _tokens(text):
     while at < len(text):
         match = _WORDS.match(text, at)
         if not match:
-            raise NotUnderstood('The condition is not understood at "%s".' % text[at : at + 20].strip())
+            raise NotUnderstood(tr('The condition is not understood at "{place}".', place=text[at : at + 20].strip()))
         found.append((match.lastgroup, match.group(match.lastgroup)))
         at = match.end()
     found.append(("end", ""))
@@ -282,7 +283,7 @@ def compile_condition(text):
     reader = _Reader(_tokens(text))
     made = reader.either()
     if reader.now[0] != "end":
-        raise NotUnderstood('The condition is not understood at "%s".' % reader.now[1])
+        raise NotUnderstood(tr('The condition is not understood at "{place}".', place=reader.now[1]))
     return made
 
 
@@ -319,7 +320,7 @@ class _Reader:
 
     def need(self, sign):
         if not self.take(sign):
-            raise NotUnderstood('The condition misses a "%s" before "%s".' % (sign, self.now[1]))
+            raise NotUnderstood(tr('The condition misses a "{sign}" before "{place}".', sign=sign, place=self.now[1]))
 
     def either(self):
         left = self.both()
@@ -389,25 +390,25 @@ class _Reader:
             word = value[1:-1]
             return lambda *x: word
         if kind != "word":
-            raise NotUnderstood('The condition is not understood at "%s".' % (value or "its end"))
+            raise NotUnderstood(tr('The condition is not understood at "{place}".', place=value) if value else tr("The condition is not understood: it ends too early."))
         if value == "L":
             return lambda a, b, layer, env: layer
         if value in ("true", "false"):
             return lambda *x: value == "true"
         if value not in ("A", "B", "AB"):
-            raise NotUnderstood('"%s" is not understood (only A, B and L are).' % value)
+            raise NotUnderstood(tr('"{word}" is not understood (only A, B and L are).', word=value))
         self.need(".")
         kind, name = self.now
         self.at += 1
         if kind != "word":
-            raise NotUnderstood('The condition misses a word after "%s.".' % value)
+            raise NotUnderstood(tr('The condition misses a word after "{word}.".', word=value))
         if self.take("("):
             arguments = []
             while not self.take(")"):
                 kind, word = self.now
                 self.at += 1
                 if kind != "text":
-                    raise NotUnderstood('%s() takes texts in quotes, not "%s".' % (name, word))
+                    raise NotUnderstood(tr('{function}() takes texts in quotes, not "{word}".', function=name, word=word))
                 arguments.append(word[1:-1])
                 self.take(",", ";")
             return self.function(value, name, arguments)
@@ -416,7 +417,7 @@ class _Reader:
     def property(self, who, name):
         get = PROPERTIES.get(name.lower())
         if get is None:
-            raise NotUnderstood('The property "%s" is not known.' % name)
+            raise NotUnderstood(tr('The property "{name}" is not known.', name=name))
         if who == "B":
             return lambda a, b, layer, env: None if b is None else get(b, layer, env)
         return lambda a, b, layer, env: get(a, layer, env)
@@ -424,10 +425,10 @@ class _Reader:
     def function(self, who, name, arguments):
         found = FUNCTIONS.get(name.lower())
         if found is None:
-            raise NotUnderstood("%s() is not known." % name)
+            raise NotUnderstood(tr("{function}() is not known.", function=name))
         call, count = found
         if len(arguments) != count:
-            raise NotUnderstood("%s() takes %d text%s." % (name, count, "" if count == 1 else "s"))
+            raise NotUnderstood(trn("{name}() takes {n} text.", "{name}() takes {n} texts.", count, name=name))
         if who == "AB":
             return lambda a, b, layer, env: b is not None and call(a, layer, env, *arguments) and call(b, layer, env, *arguments)
         if who == "B":
@@ -449,7 +450,7 @@ def _layer(node, layer, env):
 def _pad_kind(node, layer, env):
     if node.type != "Pad":
         return None
-    return {"smd": "SMD", "thru": "Through-hole", "npth": "NPTH, mechanical", "edge": "Edge connector"}.get(node.obj.kind, "")
+    return {"smd": "SMD", "thru": "Through-hole", "npth": "NPTH, mechanical", "edge": "Edge connector"}.get(node.obj.kind, "")  # no-tr
 
 
 def _via_kind(node, layer, env):

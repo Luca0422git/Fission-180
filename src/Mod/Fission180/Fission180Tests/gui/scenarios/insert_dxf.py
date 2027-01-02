@@ -5,7 +5,7 @@ Fixture: plate.dxf, layer "Outline" (a 30 x 20 rectangle, 5..35 x 5..25) and lay
 (a 10 mm circle at (20, 15)), in mm.
 
 A  INSERT > Insert DXF: the dialog waits; click the XY square: a sketch with 5 fixed curves;
-   the layer list shows Outline (4 curves) and Holes (1 curves), both ticked.
+   the layer list shows Outline (4 curves) and Holes (1 curve), both ticked.
 B  Untick Holes: 4 curves. Tick it: 5.
 C  Insert Mode One Sketch per Layer: two sketches, "plate Outline" (4) and "plate Holes" (1);
    Single Sketch again: one sketch with 5.
@@ -54,7 +54,7 @@ def a_waits():
     s.no_popups("Insert DXF")
     if p is not None:
         rows = [p.layer_list.item(k).text() for k in range(p.layer_list.count())]
-        h.check("layers listed", rows == ["Outline (4 curves)", "Holes (1 curves)"], rows)
+        h.check("layers listed", rows == ["Outline (4 curves)", "Holes (1 curve)"], rows)
         h.check(
             "Units: as in the file",
             p.units.currentText() == "As in the file",

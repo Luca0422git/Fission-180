@@ -9,8 +9,9 @@ line. The design's bodies are never changed and never shown differently while it
 
 import FreeCADGui as Gui
 
-from . import bodies, design_units, hole_common, length_spin, pickpanel, taskui, warn
+from . import bodies, design_units, hole_common, length_spin, pickpanel, taskui, warn, wide_lists
 from .compat import QtWidgets
+from .i18n import tjoin, trn
 from .number_box import NumberBox, WholeBox
 
 ERROR_STYLE = "color: #ff8a80;"
@@ -36,6 +37,16 @@ class _Gate:
             return bool(panel.allow(leaf, short))
         except Exception:
             return False
+
+
+def _counted(kind, n):
+    if kind == "faces":
+        return trn("{n} face", "{n} faces", n)
+    if kind == "edges":
+        return trn("{n} edge", "{n} edges", n)
+    if kind == "vertices":
+        return trn("{n} corner", "{n} corners", n)
+    return trn("{n} body", "{n} bodies", n)
 
 
 def element_kind(short):
@@ -121,6 +132,7 @@ class CamPanel(pickpanel.PickPanel):
         # (the dialog floats over the view: long entries must not make it wider than it)
         box.setSizeAdjustPolicy(QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
         box.setMinimumContentsLength(10)  # (it takes what the row has: the dialog stays narrow)
+        wide_lists.tip(box)
         if tip:
             box.setToolTip(tip)
         box.currentIndexChanged.connect(lambda *_a: self.changed(key))
@@ -296,11 +308,7 @@ class CamPanel(pickpanel.PickPanel):
         for _body, sub in picks:
             kind = element_kind(sub) or "bodies"
             counts[kind] = counts.get(kind, 0) + 1
-        words = {"faces": "face", "edges": "edge", "vertices": "corner", "bodies": "body"}
-        plural = {"faces": "faces", "edges": "edges", "vertices": "corners", "bodies": "bodies"}
-        box.set_text(
-            ", ".join("%d %s" % (n, words[k] if n == 1 else plural[k]) for k, n in counts.items())
-        )
+        box.set_text(tjoin(", ", [_counted(kind, n) for kind, n in counts.items()]))
 
     def shown(self):
         index = self.active_box

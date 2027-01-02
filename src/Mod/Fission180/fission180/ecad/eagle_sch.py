@@ -13,8 +13,9 @@ from collections import Counter, defaultdict
 from . import eagle_draw as draw
 from . import model, netlist, place
 from .eagle_lib import Shelf, clean, say_counts, variants_said
-from .eagle_xml import EagleFileError, Node, barred, number_of, plain, some, turn_of
+from .eagle_xml import EagleFileError, Node, barred, plain, some, turn_of
 from .units import MM, angle as tidy
+from ..i18n import tr, trn
 
 GRID = 2_540_000
 EDGE = 10 * MM  # of paper round the drawing
@@ -28,8 +29,12 @@ def read_schematic(root, stem, report, signals=None):
     there is one: it tells which supply pins EAGLE joined by their names alone."""
     node = next(iter(root.inside("drawing", "schematic")), None)
     if node is None:
-        raise EagleFileError("This EAGLE file holds no schematic.")
+        raise EagleFileError(tr("This EAGLE file holds no schematic."))
     return Source(node, root, stem, report, signals).read()
+
+
+def _pins(ends):
+    return some(tr("{part} pin {pin}", part=part, pin=pin) for part, pin in ends)
 
 
 def bus_name(name):
@@ -108,13 +113,13 @@ class Source:
         def word(*names):
             return next((self.attributes[one] for one in names if self.attributes.get(one)), "")
 
-        return model.TitleBlock(title=word("TITLE") or self.stem, revision=word("REV", "REVISION", "VERSION"), company=word("COMPANY"), date=word("DATE"))
+        return model.TitleBlock(title=word("TITLE") or self.stem, revision=word("REV", "REVISION", "VERSION"), company=word("COMPANY"), date=word("DATE"))  # no-tr
 
     def _box(self, root, node, at):
         """The sheet for EAGLE's page number `at`, as a box on our first sheet."""
         about = node.child("description")
         words = plain(about.text).split("\n")[0][:40] if about is not None else ""
-        name = clean(words) if words else "Sheet %d" % (at + 1)
+        name = clean(words) if words else "Sheet %d" % (at + 1)  # no-tr
         if any(one.name.lower() == name.lower() for one in root.sheets):
             name = "%s %d" % (name, at + 1)
         file = "%s_%d.kicad_sch" % (self.stem, at + 1)
@@ -155,13 +160,13 @@ class Source:
         self.wrong, self.extra = sorted(set(wrong)), sorted(set(extra))
         if self.wrong:
             self.report.say(
-                "%s joined to another net than in EAGLE: %s. Look at them before you go on."
-                % (number_of(len(self.wrong), "pin is", "pins are"), some("%s pin %s" % one for one in self.wrong))
+                trn("{n} pin is joined to another net than in EAGLE: {pins}. Look at them before you go on.",
+                    "{n} pins are joined to another net than in EAGLE: {pins}. Look at them before you go on.", len(self.wrong), pins=_pins(self.wrong))
             )
         if self.extra:
             self.report.say(
-                "%s a line or another pin although EAGLE has no connection there: %s."
-                % (number_of(len(self.extra), "pin touches", "pins touch"), some("%s pin %s" % one for one in self.extra))
+                trn("{n} pin touches a line or another pin although EAGLE has no connection there: {pins}.",
+                    "{n} pins touch a line or another pin although EAGLE has no connection there: {pins}.", len(self.extra), pins=_pins(self.extra))
             )
 
     def _tell(self, sheets):
@@ -169,28 +174,31 @@ class Source:
         report.counts.update(sheets=len(sheets), parts=len(self.netlist.parts), nets=len(self.names))
         say_counts(self.shelf.counts, report)
         if self.shown["labels"]:
-            report.say("%s now, where EAGLE only knew the name: with us a name joins what is drawn apart."
-                       % number_of(self.shown["labels"], "net has a label", "places on nets have a label"))
+            report.say(trn("{n} net has a label now, where EAGLE only knew the name: with us a name joins what is drawn apart.",
+                           "{n} places on nets have a label now, where EAGLE only knew the name: with us a name joins what is drawn apart.", self.shown["labels"]))
         if self.shown["renamed supplies"]:
-            report.say("Supply symbols are named after the net they are on, which is another name than was written: %s." % some(self.renamed))
+            report.say(tr("Supply symbols are named after the net they are on, which is another name than was written: {symbols}.", symbols=some(self.renamed)))
         if self.shown["implied"]:
-            report.say("%s label now: EAGLE joins a supply pin that nobody wired to the net of its name." % number_of(self.shown["implied"], "supply pin has a", "supply pins have a"))
+            report.say(trn("{n} supply pin has a label now: EAGLE joins a supply pin that nobody wired to the net of its name.",
+                           "{n} supply pins have a label now: EAGLE joins a supply pin that nobody wired to the net of its name.", self.shown["implied"]))
         if self.gates:
-            report.say("Supply gates that were on no sheet in EAGLE are drawn below the last one: %s." % some(self.gates))
+            report.say(tr("Supply gates that were on no sheet in EAGLE are drawn below the last one: {gates}.", gates=some(self.gates)))
         if self.shown["bus"]:
-            report.say("%s without a list of nets in its name is drawn as a bus but joins nothing." % number_of(self.shown["bus"], "bus", "buses"))
+            report.say(trn("{n} bus without a list of nets in its name is drawn as a bus but joins nothing.",
+                           "{n} buses without a list of nets in their names are drawn as buses but join nothing.", self.shown["bus"]))
         if self.unplaced:
-            report.say("Parts that are on no sheet: %s." % some(self.unplaced))
+            report.say(tr("Parts that are on no sheet: {parts}.", parts=some(self.unplaced)))
         variants = [one.get("name") for one in node.inside("variantdefs", "variantdef") if one.get("name")]
         if variants:
             report.say(variants_said(variants, self.variant))
         if len(sheets) > 1:
-            report.say("EAGLE's %d sheets are boxes on a first sheet of their own: open one to see its page." % len(sheets))
+            report.say(trn("EAGLE's {n} sheet is a box on a first sheet of its own: open it to see its page.", "EAGLE's {n} sheets are boxes on a first sheet of their own: open one to see its page.", len(sheets)))
         approved = len(node.inside("errors", "approved"))
         if approved:
-            report.say("%s that had been approved in EAGLE will show again if our check finds the same." % number_of(approved, "finding"))
+            report.say(trn("{n} finding that had been approved in EAGLE will show again if our check finds the same.",
+                           "{n} findings that had been approved in EAGLE will show again if our check finds the same.", approved))
         if node.inside("groups", "schematic_group"):
-            report.say("Groups of the schematic are not kept.")
+            report.say(tr("Groups of the schematic are not kept."))
 
     renamed = ()
 
@@ -201,7 +209,7 @@ class Source:
         if found is None:
             node = next((one for one in self.node.inside("modules", "module") if one.get("name") == name), None)
             if node is None:
-                raise EagleFileError('The module "%s" is not in the file.' % name)
+                raise EagleFileError(tr('The module "{name}" is not in the file.', name=name))
             file = "%s.kicad_sch" % clean("%s_%s" % (self.stem, name))
             found = self.modules[name] = {"file": file, "sheet": self.out.sheets.setdefault(file, model.Sheet()), "node": node, "scopes": []}
         return found
@@ -319,7 +327,7 @@ class Page:
         if not self.base:
             wide, high = max(xs) + dx + EDGE, dy - min(ys) + EDGE
             name = next((one for one, w, h in _PAPERS if wide <= w * MM and high <= h * MM), "")
-            self.sheet.paper = name or "User %d %d" % (-(-wide // MM), -(-high // MM))
+            self.sheet.paper = name or "User %d %d" % (-(-wide // MM), -(-high // MM))  # no-tr
         self.frame = draw.Frame(dx + self.base, dy)
         self.wide = max(xs) + dx + EDGE
 
@@ -338,7 +346,7 @@ class Page:
         source, name = self.source, node.get("part")
         part = self.scope.parts.get(name)
         if part is None:
-            raise EagleFileError('Line %d: the part "%s" is on a sheet but not in the list of parts.' % (node.line, name))
+            raise EagleFileError(tr('Line {line}: the part "{part}" is on a sheet but not in the list of parts.', line="%d" % (node.line,), part=name))
         self.scope.placed.add(name)
         self.scope.gates.add((name, node.get("gate")))
         device = self._device(part)
@@ -346,7 +354,7 @@ class Page:
         source.parts[reference] = (part, device)
         unit = device.gates.get(node.get("gate"))
         if unit is None:
-            raise EagleFileError('Line %d: the part "%s" has no gate "%s".' % (node.line, name, node.get("gate")))
+            raise EagleFileError(tr('Line {line}: the part "{part}" has no gate "{gate}".', line="%d" % (node.line,), part=name, gate=node.get("gate")))
         shown = reference if device.real else "#" + reference
         if self.repeat:
             old = self.sheet_symbols[name, node.get("gate")]
@@ -450,7 +458,7 @@ class Page:
         mark = self.scope.net(name)
         path = self.path + "/" + box.uid
         if path.count("/") > 20:
-            raise EagleFileError("The modules of this schematic hold each other.")
+            raise EagleFileError(tr("The modules of this schematic hold each other."))
         scope = Scope(source, inner, path, mark, int(node.number("offset")))
         again = bool(found["scopes"])
         found["scopes"].append(scope)
@@ -464,7 +472,7 @@ class Page:
                 found.setdefault("symbols", {}).update({key: one[0] for key, one in page.symbols.items()})
                 base += page.wide
         if base and len(inner.inside("sheets", "sheet")) > 1 and not again:
-            found["sheet"].paper = "User %d 594" % (-(-base // MM))
+            found["sheet"].paper = "User %d 594" % -(-base // MM)  # no-tr
 
     def _port(self, node, port, inner):
         """Where a module's port is on the sheet: on the box's side, so far from its middle."""
@@ -511,7 +519,7 @@ class Page:
                     piece.pins.append((pin.x, pin.y))
                     piece.ports.append(pin)
             elif one.tag not in ("probe",):
-                source.shelf.counts["<%s> on a net" % one.tag] += 1
+                source.shelf.counts[tr("<{element}> on a net", element=one.tag)] += 1
         return piece
 
     def _pin(self, piece, node, full):
@@ -521,7 +529,7 @@ class Page:
         placed, device = found
         pin = device.pins.get((node.get("gate"), node.get("pin")))
         if pin is None:
-            self.source.report.say('%s has no pin "%s" in this file.' % (node.get("part"), node.get("pin")))
+            self.source.report.say(tr('{part} has no pin "{pin}" in this file.', part=node.get("part"), pin=node.get("pin")))
             return
         self.joined.add((node.get("part"), node.get("gate"), node.get("pin")))
         if pin.kind == "no_connect":  # (KiCad joins a pin of this kind to nothing, whatever is drawn at it)
@@ -585,7 +593,7 @@ class Page:
         if at:
             high = bottom + (at // 8 + 2) * 10 * GRID
             wide = max(self.wide, 100 * GRID)
-            self.sheet.paper = "User %d %d" % (-(-wide // MM), -(-high // MM))
+            self.sheet.paper = "User %d %d" % (-(-wide // MM), -(-high // MM))  # no-tr
 
     def _supply(self, piece, placed, device):
         """A supply symbol names its net; with us the name is its value."""
@@ -597,7 +605,8 @@ class Page:
             else:
                 source = self.source
                 source.shown["renamed supplies"] += 1
-                source.renamed = list(source.renamed) + ["%s is %s" % (wrote, piece.name)] * ("%s is %s" % (wrote, piece.name) not in source.renamed)
+                said = tr("{written} is {net}", written=wrote, net=piece.name)
+                source.renamed = list(source.renamed) + [said] * (said not in source.renamed)
         value.value = piece.name
 
     def _bus(self, node, segment):
@@ -750,7 +759,7 @@ class Page:
             made = draw.drawn(node, self.frame)
             sheet.graphics += made
             if not made and node.tag not in ("circle", "polygon"):
-                self.source.shelf.counts["<%s> on a sheet" % node.tag] += 1
+                self.source.shelf.counts[tr("<{element}> on a sheet", element=node.tag)] += 1
 
 
 def rename_classes(source):

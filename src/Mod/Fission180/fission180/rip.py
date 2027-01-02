@@ -22,11 +22,12 @@ from . import kernel_offset
 from . import bodies, sheetmetal
 from . import sheetmetal_unfold as unfolder
 from . import merge_faces, some_picks
+from .i18n import tr, trn
 
 RIP_TYPE = "Rip"
 FP_TYPE = "PartDesign::FeaturePython"
 TYPES = ("face", "edge", "points")
-LABELS = {"face": "Face", "edge": "Along Edge", "points": "Between Points"}
+LABELS = {"face": tr("Face"), "edge": tr("Along Edge"), "points": tr("Between Points")}
 PICKED = {"face": ("Face",), "edge": ("Edge",), "points": ("Point1", "Point2")}  # (the links each type goes by)
 DEFAULTS = {
     "type": "edge",
@@ -48,7 +49,7 @@ def _element(shape, name):
     try:
         return shape.getElement(name)
     except Exception:
-        raise RipError("%s is not on the body any more: pick it again" % name)
+        raise RipError(tr("{name} is not on the body any more: pick it again", name=name))
 
 
 def _thickness(shape, face):
@@ -66,9 +67,9 @@ def _point(shape, name, offset):
     if name.startswith("Edge"):
         length = item.Length
         if offset < 0 or offset > length + 1e-9:
-            raise RipError("the offset %.3f mm is off %s (%.3f mm long)" % (offset, name, length))
+            raise RipError(tr("the offset {offset} mm is off {name} ({length} mm long)", offset="%.3f" % offset, name=name, length="%.3f" % length))
         return item.valueAt(item.getParameterByLength(offset))
-    raise RipError("a rip point is a vertex or an edge (with an offset)")
+    raise RipError(tr("a rip point is a vertex or an edge (with an offset)"))
 
 
 def _face_slab(solid, face):
@@ -82,15 +83,15 @@ def _face_slab(solid, face):
             slab.reverse()
         return slab
     except Exception as exc:
-        raise RipError("that face could not be ripped: %s" % exc)
+        raise RipError(tr("that face could not be ripped: {error}", error=str(exc)))
 
 
 def _edge_tool(solid, edge, gap):
     if not isinstance(edge.Curve, (Part.Line, Part.LineSegment)):
-        raise RipError("Along Edge rips a straight edge where two walls meet")
+        raise RipError(tr("Along Edge rips a straight edge where two walls meet"))
     faces = solid.ancestorsOfType(edge, Part.Face)
     if len(faces) < 2:
-        raise RipError("that edge is not where two faces meet")
+        raise RipError(tr("that edge is not where two faces meet"))
     mid = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
     n1 = unfolder.normal_at(faces[0], mid)
     n2 = unfolder.normal_at(faces[1], mid)
@@ -182,7 +183,7 @@ def _slab_between(p0, p1, o0, o1, gap, T):
     if slab.Volume < 0:
         slab.reverse()
     if not slab.isValid() or abs(slab.Volume) < 1e-9:
-        raise RipError("the rip along that fold could not be made")
+        raise RipError(tr("the rip along that fold could not be made"))
     return slab
 
 
@@ -207,16 +208,16 @@ def _common_face(solid, p1, p2):
 
 def _points_tool(solid, p1, p2, gap):
     if (p2 - p1).Length < 1e-6:
-        raise RipError("the two rip points are the same point")
+        raise RipError(tr("the two rip points are the same point"))
     face = _common_face(solid, p1, p2)
     if face is None:
-        raise RipError("point 2 is not on the same face as point 1")
+        raise RipError(tr("point 2 is not on the same face as point 1"))
     mid = (p1 + p2) * 0.5
     n = unfolder.normal_at(face, _on(face, mid))
     u = p2 - p1
     u = u - n * u.dot(n)
     if u.Length < 1e-6:
-        raise RipError("the rip line runs into the sheet; pick points on its face")
+        raise RipError(tr("the rip line runs into the sheet; pick points on its face"))
     length = u.Length
     u.normalize()
     w = n.cross(u)
@@ -236,27 +237,27 @@ def tool(shape, spec):
     """The solid a rip cuts away."""
     spec = dict(DEFAULTS, **(spec or {}))
     if shape is None or shape.isNull() or len(shape.Solids) != 1:
-        raise RipError("Rip needs one sheet metal solid")
+        raise RipError(tr("Rip needs one sheet metal solid"))
     solid = shape.Solids[0]
     kind = spec["type"]
     gap = float(spec["gap"])
     if kind != "face" and gap <= 0:
-        raise RipError("the gap must be more than 0")
+        raise RipError(tr("the gap must be more than 0"))
     if kind == "face":
         if not spec["face"]:
-            raise RipError("pick the face to rip away")
+            raise RipError(tr("pick the face to rip away"))
         return _face_slab(solid, _element(solid, spec["face"]))
     if kind == "edge":
         if not spec["edge"]:
-            raise RipError("pick the edge to rip along")
+            raise RipError(tr("pick the edge to rip along"))
         return _edge_tool(solid, _element(solid, spec["edge"]), gap)
     if kind == "points":
         if not spec["point1"] or not spec["point2"]:
-            raise RipError("pick two points on one face (vertices, or edges with offsets)")
+            raise RipError(tr("pick two points on one face (vertices, or edges with offsets)"))
         p1 = _point(solid, spec["point1"], float(spec["offset1"]))
         p2 = _point(solid, spec["point2"], float(spec["offset2"]))
         return _points_tool(solid, p1, p2, gap)
-    raise RipError("unknown rip type %s" % kind)
+    raise RipError("unknown rip type %s" % kind)  # no-tr
 
 
 def build(shape, spec):
@@ -268,13 +269,17 @@ def build(shape, spec):
         pass
     solids = out.Solids
     if not solids:
-        raise RipError("the rip removes the whole body")
+        raise RipError(tr("the rip removes the whole body"))
     if len(solids) > 1:
         raise RipError(
-            "the rip would cut the body in %d pieces: a rip only opens a closed shape" % len(solids)
+            trn(
+                "the rip would cut the body in {n} piece: a rip only opens a closed shape",
+                "the rip would cut the body in {n} pieces: a rip only opens a closed shape",
+                len(solids),
+            )
         )
     if abs(solids[0].Volume - shape.Volume) < 1e-6:
-        raise RipError("the rip cuts nothing there")
+        raise RipError(tr("the rip cuts nothing there"))
     return solids[0]
 
 
@@ -303,6 +308,7 @@ class RipFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         if add("App::PropertyEnumeration", "RipType", "Face, Along Edge or Between Points"):
             obj.RipType = [LABELS[t] for t in TYPES]
             obj.RipType = LABELS["edge"]
@@ -314,6 +320,7 @@ class RipFeature:
         add("App::PropertyLength", "Offset2", "Offset of point 2 along its edge")
         if add("App::PropertyLength", "Gap", "Width of the rip"):
             obj.Gap = DEFAULTS["gap"]
+        # no-tr: end
         bodies.mark(obj, RIP_TYPE)
 
     def onDocumentRestored(self, obj):
@@ -323,11 +330,11 @@ class RipFeature:
         try:
             base = obj.BaseFeature
             if base is None or base.Shape.isNull():
-                raise RipError("Rip needs a sheet metal body before it in the timeline")
+                raise RipError(tr("Rip needs a sheet metal body before it in the timeline"))
             spec = spec_of(obj)
             gone = some_picks.lost_pick(obj, *PICKED[spec["type"]])
             if gone:
-                raise RipError("%s is not on the body any more: pick it again" % gone)
+                raise RipError(tr("{gone} is not on the body any more: pick it again", gone=gone))
             obj.Shape = build(base.Shape, spec)
         except Exception:
             bodies.pass_through(obj)
@@ -386,7 +393,7 @@ def apply(step, base, spec):
 
 def make(body, base, spec, name="Rip"):
     if body is None or not sheetmetal.is_sheet_metal_body(body):
-        raise RipError("Rip works on sheet metal: use Convert to Sheet Metal first")
+        raise RipError(tr("Rip works on sheet metal: use Convert to Sheet Metal first"))
     step = bodies.insert_after_tip(body, FP_TYPE, name)
     RipFeature(step)
     step.BaseFeature = base

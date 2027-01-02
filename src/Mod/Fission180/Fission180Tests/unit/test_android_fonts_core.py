@@ -101,6 +101,10 @@ class Scan(unittest.TestCase):
         self.assertEqual(core.missing("→↑", {"a": {0x2192}}), ["↑"])
         self.assertEqual(core.missing("→", {"a": set(), "b": {0x2192}}), [])
 
+    def test_the_letters_of_a_language_are_the_devices(self):
+        self.assertEqual(core.missing("हिन्दी 简体中文 日本語 한국어。「」（）→"[:-1], {}), [" "])
+        self.assertEqual(core.missing("⌫Жع", {}), ["Ж", "ع", "⌫"])  # (a symbol, Cyrillic, Arabic: Fission's fonts)
+
 
 class CodePoints(unittest.TestCase):
     def test_not_a_font(self):

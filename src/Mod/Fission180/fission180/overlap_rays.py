@@ -15,6 +15,7 @@ are no different from others. The volume agrees with the kernel's, where that is
 """
 
 import FreeCAD as App
+from .i18n import tr
 
 FINE = 0.01  # mm: how far the meshes may lie off the surfaces
 ANGLE = 0.25  # radians from one triangle to the next, at most
@@ -114,7 +115,7 @@ def _shared(pair, box, rays):
     in_first = np.cumsum(np.concatenate(first)[order])
     in_second = np.cumsum(np.concatenate(second)[order])
     if not len(ray) or in_first[-1] or in_second[-1]:
-        raise ValueError("a mesh is not closed")
+        raise ValueError(tr("a mesh is not closed"))
     both = (in_first[:-1] > 0) & (in_second[:-1] > 0) & (ray[1:] == ray[:-1])
     return cell, x0, y0, nx, ray[:-1][both], height[:-1][both], height[1:][both]
 

@@ -19,6 +19,7 @@ import math
 import FreeCAD as App
 
 from . import bodies, log
+from .i18n import tr, trn
 
 LINKS, SEEN = "Seen", "SeenAs"
 KINDS = ("body", "sketch")
@@ -98,9 +99,18 @@ def _choose(found, name, what, home):
         near = [o for o in found if components.container_of(o) is home]
         if len(near) == 1:
             return near[0]
-        raise NotThere("%d %s are called %s. Write it with its component: %s." % (
-            len(found), "bodies" if what == "body" else "sketches", name,
-            " or ".join('"%s"' % bodies.clear_name(o) for o in found[:3])))
+        named = ['"%s"' % bodies.clear_name(o) for o in found[:3]]
+        if len(named) == 2:
+            named = tr("{first} or {second}", first=named[0], second=named[1])
+        else:
+            named = tr("{first} or {second} or {third}", first=named[0], second=named[1], third=named[2])
+        if what == "body":
+            raise NotThere(trn("{n} bodies are called {name}. Write it with its component: {names}.",
+                               "{n} bodies are called {name}. Write it with its component: {names}.",
+                               len(found), name=name, names=named))
+        raise NotThere(trn("{n} sketches are called {name}. Write it with its component: {names}.",
+                           "{n} sketches are called {name}. Write it with its component: {names}.",
+                           len(found), name=name, names=named))
     return found[0]
 
 
@@ -161,26 +171,28 @@ class View:
 
     def _fits(self, kind, obj):
         """The object to read for this body or sketch; NotThere when it is not there before the step."""
-        told = "The body %s" % obj.Label if kind == "body" else "The sketch %s" % obj.Label
+        name = obj.Label
         if kind == "sketch":
             if self.order().get(obj.Name, -1) >= self.here():
-                raise NotThere("%s is made after this step in the timeline. Drag this step behind it." % told)
+                raise NotThere(tr("The sketch {name} is made after this step in the timeline. Drag this step behind it.",
+                                  name=name))
             if bodies.is_suppressed(obj) or getattr(obj, "Fission180RolledBack", False):
-                raise NotThere("%s is suppressed." % told)
+                raise NotThere(tr("The sketch {name} is suppressed.", name=name))
             return obj
         if self.step is not None and bodies.body_of(self.step) is obj and self.step.BaseFeature is None:
-            raise NotThere("%s is what this step makes itself." % told)
+            raise NotThere(tr("The body {name} is what this step makes itself.", name=name))
         user = self._used_up(obj)
         if user is not None:
-            raise NotThere("%s is not there any more: %s used it up." % (told, user.Label))
+            raise NotThere(tr("The body {name} is not there any more: {step} used it up.", name=name, step=user.Label))
         if bodies.in_suppressed_component(obj):
-            raise NotThere("%s is in a suppressed component." % told)
+            raise NotThere(tr("The body {name} is in a suppressed component.", name=name))
         found = self.step_of(obj)
         if found is None and any(bodies.is_suppressed(o) for o in obj.Group):
-            raise NotThere("%s has no solid here: its steps are suppressed." % told)
+            raise NotThere(tr("The body {name} has no solid here: its steps are suppressed.", name=name))
         if found is None:
-            raise NotThere("%s has no solid before this step in the timeline%s." % (
-                told, "" if self.step is None else ". Drag this step behind the one that makes it"))
+            told = tr("The body {name} has no solid before this step in the timeline.", name=name)
+            raise NotThere(told if self.step is None
+                           else told + " " + tr("Drag this step behind the one that makes it."))
         return found
 
     def find(self, kind, name):
@@ -203,9 +215,14 @@ class View:
         if why is not None:
             raise why
         others = self.names(kind)
-        what = "body" if kind == "body" else "sketch"
-        raise NotThere("There is no %s called %s in the design%s" % (what, name[:60], (
-            ". There is: %s." % ", ".join(others[:12])) if others else ", and no other either."))
+        name = name[:60]
+        if others:
+            told = tr("There is no body called {name} in the design.", name=name) if kind == "body" \
+                else tr("There is no sketch called {name} in the design.", name=name)
+            raise NotThere(told + " " + tr("There is: {names}.", names=", ".join(others[:12])))
+        raise NotThere(tr("There is no body called {name} in the design, and no other either.", name=name)
+                       if kind == "body" else
+                       tr("There is no sketch called {name} in the design, and no other either.", name=name))
 
     # -- the shapes --
     def give(self, kind, name):
@@ -274,8 +291,8 @@ def _flat(sketch, frame):
         edges = sketch_regions.sketch_edges(sketch, projected=False)
         chains = Part.sortEdges(edges) if edges else []
         if len(chains) != 1:
-            raise NotThere("The sketch %s %s." % (sketch.Label, "encloses no area: its lines do not close"
-                                                  if edges else "is empty"))
+            raise NotThere(tr("The sketch {sketch} encloses no area: its lines do not close.", sketch=sketch.Label)
+                           if edges else tr("The sketch {sketch} is empty.", sketch=sketch.Label))
         shape, kind = Part.Wire(chains[0]), "path"
     placed = shape.copy()
     placed.Placement = frame.multiply(placed.Placement)

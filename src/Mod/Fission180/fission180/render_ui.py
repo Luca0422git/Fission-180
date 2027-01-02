@@ -27,6 +27,7 @@ import FreeCADGui as Gui
 
 from . import commands, log, render, ui_icon_path, warn
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 NAME = "render"
 TICK_MS = 500
@@ -89,7 +90,7 @@ def enter_workspace():
     try:
         doc = _doc()
         if doc is None:
-            commands.tell("Open a design first: the Render workspace works on a design.")
+            commands.tell(tr("Open a design first: the Render workspace works on a design."))
             return False
         if in_workspace(doc) and STATE["on"]:
             return True
@@ -352,8 +353,8 @@ class _Command:
 
 
 class WorkspaceCommand(_Command):
-    label = "Render Workspace"
-    tip = "Switch to the Render workspace: photo-like pictures of the design"
+    label = tr("Render Workspace")
+    tip = tr("Switch to the Render workspace: photo-like pictures of the design")
     needs_renderer = False
 
     def run(self):
@@ -361,8 +362,8 @@ class WorkspaceCommand(_Command):
 
 
 class RenderCommand(_Command):
-    label = "Render"
-    tip = "Make a photo-like picture of the design as the 3D view shows it"
+    label = tr("Render")
+    tip = tr("Make a photo-like picture of the design as the 3D view shows it")
     icon = "render_picture"
 
     def run(self):
@@ -373,8 +374,8 @@ class RenderCommand(_Command):
 
 
 class TurntableCommand(_Command):
-    label = "Turntable"
-    tip = "Pictures or a video of the design turning once round"
+    label = tr("Turntable")
+    tip = tr("Pictures or a video of the design turning once round")
     icon = "render_turntable"
 
     def run(self):
@@ -385,8 +386,8 @@ class TurntableCommand(_Command):
 
 
 class SceneSettingsCommand(_Command):
-    label = "Scene Settings"
-    tip = "Light, background, ground and camera of the design's pictures"
+    label = tr("Scene Settings")
+    tip = tr("Light, background, ground and camera of the design's pictures")
     icon = "render_scene"
 
     def run(self):
@@ -397,8 +398,8 @@ class SceneSettingsCommand(_Command):
 
 
 class LampsCommand(_Command):
-    label = "Lamps"
-    tip = "Soft boxes and spots placed round the design"
+    label = tr("Lamps")
+    tip = tr("Soft boxes and spots placed round the design")
     icon = "render_lamps"
 
     def run(self):
@@ -409,8 +410,8 @@ class LampsCommand(_Command):
 
 
 class CanvasCommand(_Command):
-    label = "In-canvas Render"
-    tip = "Show the photo-like picture in the 3D view itself, finer from second to second"
+    label = tr("In-canvas Render")
+    tip = tr("Show the photo-like picture in the 3D view itself, finer from second to second")
     icon = "render_canvas"
 
     def run(self):
@@ -423,7 +424,7 @@ class CanvasCommand(_Command):
 
 
 # (VR shows the design itself, not the window's 3D view with the picture on it)
-HEADSET_CANVAS = "The picture is in the 3D view of Fission's window: the headset does not show it. Render makes one that it shows."
+HEADSET_CANVAS = tr("The picture is in the 3D view of Fission's window: the headset does not show it. Render makes one that it shows.")
 
 
 def _in_headset():
@@ -441,9 +442,9 @@ COMMANDS = {
     "Fission180_RenderTurntable": TurntableCommand,
 }
 NEEDS_RENDERER = {
-    "Fission180_RenderPicture": "Render",
-    "Fission180_RenderScene": "Scene Settings",
-    "Fission180_RenderCanvas": "In-canvas Render",
-    "Fission180_RenderLamps": "Lamps",
-    "Fission180_RenderTurntable": "Turntable",
+    "Fission180_RenderPicture": tr("Render"),
+    "Fission180_RenderScene": tr("Scene Settings"),
+    "Fission180_RenderCanvas": tr("In-canvas Render"),
+    "Fission180_RenderLamps": tr("Lamps"),
+    "Fission180_RenderTurntable": tr("Turntable"),
 }

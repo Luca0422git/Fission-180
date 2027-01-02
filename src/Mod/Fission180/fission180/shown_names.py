@@ -2,6 +2,8 @@
 """Names as buttons, menus and tabs show them (no Qt: unit tested). taskui.set_names puts
 them on a button."""
 
+from .i18n import tr
+
 
 def shown_name(text):
     """A name as a button, a check box, a tab or a menu entry must be given it: Qt reads "&"
@@ -29,10 +31,10 @@ def fit_names(text, width, measure, separator=", "):
             else:
                 high = middle - 1
         for count in range(low, 0, -1):
-            short = "%s + %d more" % (separator.join(names[:count]), len(names) - count)
+            short = tr("{names} + {count} more", names=separator.join(names[:count]), count=len(names) - count)
             if measure(short) <= width:
                 return short
-        tail = " + %d more" % (len(names) - 1)
+        tail = tr(" + {count} more", count=len(names) - 1)
         head = names[0]
     else:
         tail, head = "", text

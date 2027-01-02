@@ -15,10 +15,11 @@ import FreeCAD as App
 
 from . import bodies, modify_common as mc, replace_face, ui_icon_path, warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
+from .i18n import tr
 
 
 class ReplaceFacePanel(BodyPanel):
-    title = "Replace Face"
+    title = tr("Replace Face")
     icon = "replace_face"
     needs_pick = (replace_face.NeedsPick,)
 
@@ -32,7 +33,7 @@ class ReplaceFacePanel(BodyPanel):
         self._adopted = []
         self.squares = None
         super().__init__(
-            doc, "Replace Face" if feature is None else "Edit Replace Face", feature is not None
+            doc, tr("Replace Face") if feature is None else tr("Edit Replace Face"), feature is not None
         )
         self.target = feature
         self.squares = mc.PlaneSquares(self, self._take_target)
@@ -48,14 +49,14 @@ class ReplaceFacePanel(BodyPanel):
 
     # -- form ----------------------------------------------------------------------------------
     def build_form(self):
-        self.selection_box("faces", "Source Faces")
+        self.selection_box("faces", tr("Source Faces"))
         self.tangent, _ = self.check_box(
-            "Tangent Chain",
+            tr("Tangent Chain"),
             self.options["tangent_chain"],
             self._typed,
-            "Also replace the faces that continue the picked ones smoothly",
+            tr("Also replace the faces that continue the picked ones smoothly"),
         )
-        self.selection_box("target", "Target Faces")
+        self.selection_box("target", tr("Target Faces"))
 
     def _typed(self):
         self.options["tangent_chain"] = self.tangent.isChecked()
@@ -98,15 +99,15 @@ class ReplaceFacePanel(BodyPanel):
         if short.startswith("Face"):
             ref = mc.face_on_base(obj, short, self.target)
             if ref is None:
-                self.message.setText("That face was made by this Replace Face. Pick another.")
+                self.message.setText(tr("That face was made by this Replace Face. Pick another."))
                 return
             self._take_target(ref)
             return
-        self.message.setText("Pick a face of a body, or a plane, as the target.")
+        self.message.setText(tr("Pick a face of a body, or a plane, as the target."))
 
     def _pick_face(self, obj, short):
         if not short.startswith("Face"):
-            self.message.setText("Click faces of a body.")
+            self.message.setText(tr("Click faces of a body."))
             return
         body = mc.body_of_pick(self, obj)
         if body is None:
@@ -115,12 +116,12 @@ class ReplaceFacePanel(BodyPanel):
             obj = body.Tip  # a plain solid made a body: its base feature has the same faces
         ref = mc.face_on_base(obj, short, self.target)
         if ref is None:
-            self.message.setText("That face was made by this Replace Face. Pick a face it moves.")
+            self.message.setText(tr("That face was made by this Replace Face. Pick a face it moves."))
             return
         source, name = ref
         faces = self.options["faces"]
         if faces and bodies.body_of(faces[0]) is not body:
-            self.message.setText("The source faces must all be on one body.")
+            self.message.setText(tr("The source faces must all be on one body."))
             return
         names = list(faces[1]) if faces else []
         if faces and faces[0] is not source:
@@ -168,7 +169,7 @@ class ReplaceFacePanel(BodyPanel):
                 replace_face.check(self.options)
             except replace_face.ReplaceFaceError as exc:
                 return str(exc)
-            return self.error or "Pick the faces to replace and the target."
+            return self.error or tr("Pick the faces to replace and the target.")
         return ""
 
     def remove_handles(self):
@@ -185,9 +186,9 @@ class ReplaceFacePanel(BodyPanel):
 class ReplaceFaceCommand:
     def GetResources(self):
         return {
-            "MenuText": "Replace Face",
-            "ToolTip": "Replace faces of a body by another face or a plane: the faces around "
-            "them are extended or trimmed to it",
+            "MenuText": tr("Replace Face"),
+            "ToolTip": tr("Replace faces of a body by another face or a plane: the faces around "
+            "them are extended or trimmed to it"),
             "Pixmap": ui_icon_path("replace_face"),
         }
 

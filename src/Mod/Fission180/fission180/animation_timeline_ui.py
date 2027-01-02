@@ -35,7 +35,8 @@ import FreeCADGui as Gui
 from . import animation, animation_ui as ui, animation_view, commands, log, ui_icon, warn
 from . import animation_core as core
 from .compat import QtCore, QtGui, QtWidgets
-from . import layout_items
+from . import layout_items, mirror
+from .i18n import tfmt, tr, trn
 
 LABEL_W = 170
 SCRATCH_W = 46
@@ -83,9 +84,9 @@ def _style():
     """The buttons under the pointer and what is on, in the look's own colours: without it Qt's
     white stood behind their white pictures."""
     p, one = _palette(), "#Fission180AnimationTimeline QToolButton"
-    rule = "%s { background: %s; border: none; border-radius: 2px; }"
+    rule = "%s { background: %s; border: none; border-radius: 2px; }"  # no-tr
     return "\n".join((rule % (one + ":hover", p["hover"]),
-                      rule % ("%s:pressed, %s:checked" % (one, one), p["active"])))
+                      rule % ("%s:pressed, %s:checked" % (one, one), p["active"])))  # no-tr
 
 
 def _neon_on():
@@ -107,6 +108,13 @@ def _chamfered(rect, cut=4.0):
             QtCore.QPointF(rect.left(), rect.bottom()),
         ]
     )
+
+
+def _from_to(start, end):
+    """When an action is, in words (`end` None: until the storyboard ends)."""
+    if end is None:
+        return tr("{start} to the end", start=core.time_text(start))
+    return tr("{start} to {end}", start=core.time_text(start), end=core.time_text(end))
 
 
 def _later(fn, *args):
@@ -344,8 +352,8 @@ class Canvas(QtWidgets.QWidget):
             painter.drawText(
                 QtCore.QRect(zero + 10, RULER_H, w - zero - 20, ROW_H * 2),
                 int(QtCore.Qt.AlignVCenter | QtCore.Qt.AlignLeft | QtCore.Qt.TextWordWrap),
-                "Drag the playhead past 0, then transform or explode components: each change "
-                "becomes a bar here.",
+                tr("Drag the playhead past 0, then transform or explode components: each change "
+                "becomes a bar here."),
             )
         # the ruler
         painter.setPen(line)
@@ -491,7 +499,7 @@ class Canvas(QtWidgets.QWidget):
         if ui.dialog_open():
             # (the open command works at the playhead it was started at)
             commands.tell(
-                "Finish the open command first (OK or Cancel), then move the playhead or a bar."
+                tr("Finish the open command first (OK or Cancel), then move the playhead or a bar.")
             )
             return
         hit = self._hit(pos) if pos.y() > RULER_H else None
@@ -658,22 +666,33 @@ class Canvas(QtWidgets.QWidget):
 
             _later(self._commit_group, change_all, len(group), shift)
             return
-        name = "Move Action" if drag["part"] == "body" else "Change Action Length"
+        name = tr("Move Action") if drag["part"] == "body" else tr("Change Action Length")
 
         def change(board):
             act = core.action(board, action_id)
             if act is None:
-                raise core.AnimationError("That action is gone.")
+                raise core.AnimationError(tr("That action is gone."))
             act["start"], act["end"] = start, end
             return act
 
         _later(self._commit, name, change, start, end)
 
     def _commit_group(self, change, count, shift):
-        if ui.edit("Move Actions", change) is not None:
+        if ui.edit(tr("Move Actions"), change) is not None:
             ui.note(
-                "Move Actions: %d actions %s %s."
-                % (count, "later by" if shift >= 0 else "earlier by", core.time_text(abs(shift)))
+                trn(
+                    "Move Actions: {n} action later by {time}.",
+                    "Move Actions: {n} actions later by {time}.",
+                    count,
+                    time=core.time_text(shift),
+                )
+                if shift >= 0
+                else trn(
+                    "Move Actions: {n} action earlier by {time}.",
+                    "Move Actions: {n} actions earlier by {time}.",
+                    count,
+                    time=core.time_text(-shift),
+                )
             )
 
     @staticmethod
@@ -683,23 +702,20 @@ class Canvas(QtWidgets.QWidget):
         return core.stretch_actions(board, drag["group"], drag["id"], drag["part"], t)
 
     def _commit_stretch(self, drag):
-        factor = ui.edit("Change Action Length", lambda board: self._stretch(board, drag))
+        factor = ui.edit(tr("Change Action Length"), lambda board: self._stretch(board, drag))
         if factor is not None:
             ui.note(
-                "%d actions take %d %% of the time they took."
-                % (len(drag["group"]), round(100 * factor))
+                trn(
+                    "{n} action takes {percent} % of the time it took.",
+                    "{n} actions take {percent} % of the time they took.",
+                    len(drag["group"]),
+                    percent=round(100 * factor),
+                )
             )
 
     def _commit(self, name, change, start, end):
         if ui.edit(name, change) is not None:
-            ui.note(
-                "%s: %s to %s."
-                % (
-                    name,
-                    core.time_text(start),
-                    "the end" if end is None else core.time_text(end),
-                )
-            )
+            ui.note(tfmt("{step}: {when}.", step=name, when=_from_to(start, end)))
 
     def mouseDoubleClickEvent(self, event):
         try:
@@ -724,14 +740,15 @@ class Canvas(QtWidgets.QWidget):
             return
         end = act.get("end")
         where = self.labels.get(core.row_of(act), "")
+        what = core.title(act)
+        if act["kind"] in ("transform", "visibility"):
+            what = tr("{action} of {component}", action=what, component=where)
         self.setToolTip(
-            "%s%s: %s to %s. Drag to move, drag an end to change its length, double-click to "
-            "type the times."
-            % (
-                core.title(act),
-                (" of " + where) if act["kind"] in ("transform", "visibility") else "",
-                core.time_text(act["start"]),
-                "the end" if end is None else core.time_text(end),
+            tr(
+                "{action}: {when}. Drag to move, drag an end to change its length, double-click to "
+                "type the times.",
+                action=what,
+                when=_from_to(act["start"], end),
             )
         )
 
@@ -752,24 +769,23 @@ class Canvas(QtWidgets.QWidget):
                 self.selected = {hit[0]}
                 self.update()
             act = core.action(self.board, hit[0])
-            edit = "Edit Action" if act["kind"] == "visibility" else "Edit Start/End"
+            edit = tr("Edit Action") if act["kind"] == "visibility" else tr("Edit Start/End")
             handlers[menu.addAction(edit)] = lambda: self._edit(hit[0])
             if act["kind"] == "transform":
-                line = menu.addAction("Trail Line")
+                line = menu.addAction(tr("Trail Line"))
                 line.setCheckable(True)
                 line.setChecked(core.trail_shown(self.board, act))
                 shown = not core.trail_shown(self.board, act)
                 handlers[line] = lambda: self._trail_line(hit[0], shown)
             menu.addSeparator()
             many = len(self.selected) > 1
-            handlers[menu.addAction("Copy Actions" if many else "Copy")] = (
+            handlers[menu.addAction(tr("Copy Actions") if many else tr("Copy"))] = (
                 self.copy_selected
             )
             self._paste_entries(menu, handlers)
             menu.addSeparator()
-            handlers[menu.addAction(ui_icon("delete"), "Delete Actions" if many else "Delete")] = (
-                self.delete_selected
-            )
+            delete = menu.addAction(ui_icon("delete"), tr("Delete Actions") if many else tr("Delete"))
+            handlers[delete] = self.delete_selected
         elif pos.x() < LABEL_W and pos.y() > RULER_H:
             index = (pos.y() - RULER_H) // ROW_H
             row = self.rows[index] if 0 <= index < len(self.rows) else None
@@ -778,11 +794,11 @@ class Canvas(QtWidgets.QWidget):
             onto = None if row.startswith("__") else row
             self._paste_entries(menu, handlers, onto)
             if not row.startswith("__"):
-                trail = menu.addAction("Trail Line Visibility")
+                trail = menu.addAction(tr("Trail Line Visibility"))
                 trail.setCheckable(True)
                 trail.setChecked(row in self.board.get("trails", []))
                 handlers[trail] = lambda: self._toggle_trail(row)
-            handlers[menu.addAction(ui_icon("delete"), "Delete Actions of This Row")] = (
+            handlers[menu.addAction(ui_icon("delete"), tr("Delete Actions of This Row"))] = (
                 lambda: self._delete_row(row)
             )
         elif pos.y() > RULER_H and animation.can_paste(_doc(), "actions"):
@@ -799,22 +815,27 @@ class Canvas(QtWidgets.QWidget):
         that component does it."""
         if not animation.can_paste(_doc(), "actions"):
             return
-        where = " onto %s" % self.labels.get(onto, onto) if onto else ""
-        handlers[menu.addAction("Paste" + where)] = lambda: self.paste(False, onto)
-        handlers[menu.addAction("Paste Reversed" + where)] = lambda: self.paste(True, onto)
+        name = self.labels.get(onto, onto) if onto else ""
+        paste = tr("Paste onto {component}", component=name) if onto else tr("Paste")
+        turned = tr("Paste Reversed onto {component}", component=name) if onto else tr("Paste Reversed")
+        handlers[menu.addAction(paste)] = lambda: self.paste(False, onto)
+        handlers[menu.addAction(turned)] = lambda: self.paste(True, onto)
 
     def copy_selected(self):
         doc = _doc()
         if doc is None:
             return
         if not self.selected:
-            commands.tell("Click an action's bar first, then press Ctrl+C.")
+            commands.tell(tr("Click an action's bar first, then press Ctrl+C."))
             return
         count = ui.call(animation.copy_actions, doc, ui.current(doc), sorted(self.selected))
         if count:
             ui.note(
-                "%s copied. Move the playhead, then Ctrl+V."
-                % ("Action" if count == 1 else "%d actions" % count)
+                trn(
+                    "Action copied. Move the playhead, then Ctrl+V.",
+                    "{n} actions copied. Move the playhead, then Ctrl+V.",
+                    count,
+                )
             )
 
     def paste(self, backwards=False, onto=None):
@@ -823,7 +844,7 @@ class Canvas(QtWidgets.QWidget):
     def _trail_line(self, action_id, shown):
         """One action's trail line on or off (Fusion: single trail lines can be hidden)."""
         ui.edit(
-            "Trail Line", lambda board: core.set_trail_line(board, action_id, shown)
+            tr("Trail Line"), lambda board: core.set_trail_line(board, action_id, shown)
         )
 
     def _toggle_trail(self, row):
@@ -835,7 +856,7 @@ class Canvas(QtWidgets.QWidget):
                 trails.append(row)
             return trails
 
-        ui.edit("Trail Line Visibility", change)
+        ui.edit(tr("Trail Line Visibility"), change)
 
     def _delete_row(self, row):
         ids = [a["id"] for a in self.board["actions"] if core.row_of(a) == row]
@@ -846,17 +867,17 @@ class Canvas(QtWidgets.QWidget):
 
     def _delete(self, ids):
         if not ids:
-            commands.tell("Click an action's bar first, then press Del.")
+            commands.tell(tr("Click an action's bar first, then press Del."))
             return
         if not commands.finish_open_dialog():
             return
         count = ui.edit(
-            "Delete Action" if len(ids) == 1 else "Delete Actions",
+            tr("Delete Action") if len(ids) == 1 else tr("Delete Actions"),
             lambda board: core.delete_actions(board, ids),
         )
         if count:
             self.selected = set()
-            ui.note("%d action%s deleted." % (count, "" if count == 1 else "s"))
+            ui.note(trn("{n} action deleted.", "{n} actions deleted.", count))
 
     def event(self, event):
         # Ctrl+C / Ctrl+V / Ctrl+A with the timeline clicked are the timeline's, not FreeCAD's
@@ -892,7 +913,7 @@ class Canvas(QtWidgets.QWidget):
                 if self.selected:
                     _later(self.delete_selected)
                 else:
-                    commands.tell("Click an action's bar first, then press Del.")
+                    commands.tell(tr("Click an action's bar first, then press Del."))
                 event.accept()
                 return
             if event.key() == QtCore.Qt.Key_Space:
@@ -928,11 +949,18 @@ def paste_actions(backwards=False, onto=None):
         bars.selected = {a["id"] for a in made}
         bars.update()
     ui.note(
-        "%s pasted%s at %s."
-        % (
-            "1 action" if len(made) == 1 else "%d actions" % len(made),
-            " reversed" if backwards else "",
-            core.time_text(at),
+        trn(
+            "{n} action pasted reversed at {time}.",
+            "{n} actions pasted reversed at {time}.",
+            len(made),
+            time=core.time_text(at),
+        )
+        if backwards
+        else trn(
+            "{n} action pasted at {time}.",
+            "{n} actions pasted at {time}.",
+            len(made),
+            time=core.time_text(at),
         )
     )
 
@@ -940,10 +968,10 @@ def paste_actions(backwards=False, onto=None):
 def copy_storyboard(name):
     doc = _doc()
     if name not in animation.storyboards(doc):
-        commands.tell("%s is still empty: there is nothing to copy." % name)
+        commands.tell(tr("{name} is still empty: there is nothing to copy.", name=name))
         return
     animation.copy_storyboard(doc, name)
-    ui.note("%s copied: right-click a storyboard's tab > Paste." % name)
+    ui.note(tr("{name} copied: right-click a storyboard's tab > Paste.", name=name))
 
 
 def paste_storyboard():
@@ -954,7 +982,7 @@ def paste_storyboard():
     if made:
         ui.set_current(made)
         ui.set_playhead(0.0)
-        ui.note("%s pasted." % made)
+        ui.note(tr("{name} pasted.", name=made))
 
 
 class TimelinePanel(QtWidgets.QWidget):
@@ -962,6 +990,7 @@ class TimelinePanel(QtWidgets.QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        mirror.keep(self)  # (a player and its ruler: from left to right in every language)
         self.setObjectName("Fission180AnimationTimeline")
         self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
         self._filling = False
@@ -977,24 +1006,24 @@ class TimelinePanel(QtWidgets.QWidget):
         top.setSpacing(2)
         self.buttons = {}
         for key, icon, tip, fn in (
-            ("start", "anim_to_start", "Go to the start of the storyboard", ui.to_start),
-            ("previous", "anim_previous", "Previous action", lambda: ui.step(False)),
-            ("play", "anim_play", "Play / pause (Space)", ui.toggle_play),
-            ("next", "anim_next", "Next action", lambda: ui.step(True)),
-            ("end", "anim_to_end", "Go to the end of the storyboard", ui.to_end),
+            ("start", "anim_to_start", tr("Go to the start of the storyboard"), ui.to_start),
+            ("previous", "anim_previous", tr("Previous action"), lambda: ui.step(False)),
+            ("play", "anim_play", tr("Play / pause (Space)"), ui.toggle_play),
+            ("next", "anim_next", tr("Next action"), lambda: ui.step(True)),
+            ("end", "anim_to_end", tr("Go to the end of the storyboard"), ui.to_end),
         ):
             button = self._tool(icon, tip, fn)
             button.setObjectName("Fission180Animation_" + key)
             self.buttons[key] = button
             top.addWidget(button)
-        self.loop = self._tool("anim_loop", "Loop: play again from the start at the end", None)
+        self.loop = self._tool("anim_loop", tr("Loop: play again from the start at the end"), None)
         self.loop.setObjectName("Fission180Animation_loop")
         self.loop.setCheckable(True)
         self.loop.toggled.connect(lambda on: ui.set_loop(on))
         top.addWidget(self.loop)
         self.speed = QtWidgets.QComboBox()
         self.speed.setObjectName("Fission180Animation_speed")
-        self.speed.setToolTip("Playback speed (a published video is always real time)")
+        self.speed.setToolTip(tr("Playback speed (a published video is always real time)"))
         self.speed.setFocusPolicy(QtCore.Qt.NoFocus)
         for value in core.PLAY_SPEEDS:
             self.speed.addItem(core.speed_text(value), value)
@@ -1021,7 +1050,7 @@ class TimelinePanel(QtWidgets.QWidget):
         self.filler.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Preferred)
         self.filler.setVisible(False)
         top.addWidget(self.filler)
-        title = self.title = QtWidgets.QLabel("ANIMATION TIMELINE")
+        title = self.title = QtWidgets.QLabel(tr("ANIMATION TIMELINE"))
         from . import neon_qss_panels
 
         neon_qss_panels.style(title, "color: #9aa4b1; font-weight: bold;", "caption")
@@ -1039,7 +1068,7 @@ class TimelinePanel(QtWidgets.QWidget):
         self.components_text.setWordWrap(True)
         self.components_text.setStyleSheet("color: #e8c460;")
         bar.addWidget(self.components_text, 1)
-        self.make_components = QtWidgets.QPushButton("Create Components from Bodies")
+        self.make_components = QtWidgets.QPushButton(tr("Create Components from Bodies"))
         self.make_components.setObjectName("Fission180Animation_make_components")
         self.make_components.setFocusPolicy(QtCore.Qt.NoFocus)
         self.make_components.clicked.connect(lambda _checked=False: _later(ui.make_components))
@@ -1069,13 +1098,13 @@ class TimelinePanel(QtWidgets.QWidget):
         self.tabs.tabMoved.connect(self._tab_moved)
         self.tabs.tabBarDoubleClicked.connect(self._rename_tab)
         bottom.addWidget(self.tabs)
-        self.add = self._tool("anim_storyboard", "New Storyboard", ui.new_storyboard_command)
+        self.add = self._tool("anim_storyboard", tr("New Storyboard"), ui.new_storyboard_command)
         self.add.setObjectName("Fission180Animation_new")
         bottom.addWidget(self.add)
         bottom.addStretch(1)
         self.along = QtWidgets.QScrollBar(QtCore.Qt.Horizontal)
         self.along.setObjectName("Fission180Animation_along")
-        self.along.setToolTip("Along the ruler (Ctrl+wheel over it zooms, Shift+wheel moves)")
+        self.along.setToolTip(tr("Along the ruler (Ctrl+wheel over it zooms, Shift+wheel moves)"))
         self.along.setMinimumWidth(240)
         self.along.setVisible(False)
         self.along.valueChanged.connect(self._along)
@@ -1198,16 +1227,19 @@ class TimelinePanel(QtWidgets.QWidget):
         if self.resting or doc is None or not ui.in_workspace(doc):
             return
         board = ui.board(doc)
-        labels = {core.VIEW_ROW: "View", core.CALLOUT_ROW: "Callouts"}
+        labels = {
+            core.VIEW_ROW: tr("View", about="noun: how the model is looked at"),
+            core.CALLOUT_ROW: tr("Callouts"),
+        }
         for name in core.rows(board):
             if not name.startswith("__"):
                 labels[name] = animation.label(doc, name)
         at = ui.playhead(doc)
         self.canvas.set_board(board, labels, at)
         length = core.duration(board)
-        where = "scratch zone" if core.in_scratch(at) else core.time_text(at)
-        self.time.setText("%s  /  %s" % (where, core.time_text(length)))
-        self.view_state.setText("View: recording" if ui.recording() else "View: off")
+        where = tr("scratch zone") if core.in_scratch(at) else core.time_text(at)
+        self.time.setText(where + "  /  " + core.time_text(length))
+        self.view_state.setText(tr("View: recording") if ui.recording() else tr("View: off"))
         # (set only when they differ: this runs every playback frame, and setting a style
         # sheet, even the same, makes Qt style the label again)
         style = "color: #ef6f6c;" if ui.recording() else "color: #e8c460;"
@@ -1304,8 +1336,8 @@ class TimelinePanel(QtWidgets.QWidget):
         if name in animation.storyboards(doc):
             return True
         commands.tell(
-            "%s is still empty: record something on it first (it is made in the design "
-            "with its first action)." % name
+            tr("{name} is still empty: record something on it first (it is made in the design "
+            "with its first action).", name=name)
         )
         return False
 
@@ -1320,18 +1352,18 @@ class TimelinePanel(QtWidgets.QWidget):
             handlers = {}
             if index >= 0:
                 name = self.tabs.tabText(index)
-                handlers[menu.addAction("Rename")] = lambda: self._rename_tab(index)
-                handlers[menu.addAction("Copy")] = lambda: copy_storyboard(name)
+                handlers[menu.addAction(tr("Rename"))] = lambda: self._rename_tab(index)
+                handlers[menu.addAction(tr("Copy"))] = lambda: copy_storyboard(name)
                 if animation.can_paste(doc, "storyboard"):
-                    handlers[menu.addAction("Paste")] = paste_storyboard
-                handlers[menu.addAction("Duplicate")] = lambda: self._duplicate(name)
-                handlers[menu.addAction("Reverse")] = lambda: self._reverse(name)
+                    handlers[menu.addAction(tr("Paste"))] = paste_storyboard
+                handlers[menu.addAction(tr("Duplicate"))] = lambda: self._duplicate(name)
+                handlers[menu.addAction(tr("Reverse"))] = lambda: self._reverse(name)
                 menu.addSeparator()
-                handlers[menu.addAction(ui_icon("delete"), "Delete")] = lambda: self._delete(name)
+                handlers[menu.addAction(ui_icon("delete"), tr("Delete"))] = lambda: self._delete(name)
                 menu.addSeparator()
             if index < 0 and animation.can_paste(doc, "storyboard"):
-                handlers[menu.addAction("Paste")] = paste_storyboard
-            handlers[menu.addAction("New Storyboard")] = ui.new_storyboard_command
+                handlers[menu.addAction(tr("Paste"))] = paste_storyboard
+            handlers[menu.addAction(tr("New Storyboard"))] = ui.new_storyboard_command
             chosen = menu.exec_(self.tabs.mapToGlobal(pos))
             if chosen in handlers:
                 _later(handlers[chosen])
@@ -1345,18 +1377,18 @@ class TimelinePanel(QtWidgets.QWidget):
         made = ui.call(animation.duplicate_storyboard, doc, name)
         if made:
             ui.set_current(made)
-            ui.note("%s is a copy of %s." % (made, name))
+            ui.note(tr("{copy} is a copy of {name}.", copy=made, name=name))
 
     def _reverse(self, name):
         doc = _doc()
         if not self._exists(doc, name) or not commands.finish_open_dialog():
             return
         if animation.duration(doc, name) <= 0:
-            commands.tell("%s has no actions to reverse yet." % name)
+            commands.tell(tr("{name} has no actions to reverse yet.", name=name))
             return
         if ui.call(animation.reverse_storyboard, doc, name):
             ui.set_playhead(0.0)
-            ui.note("%s now plays backwards." % name)
+            ui.note(tr("{name} now plays backwards.", name=name))
 
     def _delete(self, name):
         doc = _doc()
@@ -1366,7 +1398,7 @@ class TimelinePanel(QtWidgets.QWidget):
         ui.call(animation.delete_storyboard, doc, name)
         ui.STATE["current"].pop(doc.Name, None)
         ui.refresh()
-        ui.note("%s deleted (Ctrl+Z brings it back)." % name)
+        ui.note(tr("{name} deleted (Ctrl+Z brings it back).", name=name))
 
     def _rename_tab(self, index):
         try:
@@ -1398,7 +1430,7 @@ class TimelinePanel(QtWidgets.QWidget):
         def rename():
             if old not in animation.storyboards(doc):
                 # an empty first storyboard: made in the design under its new name
-                return animation.new_storyboard(doc, text, step="Rename Storyboard")
+                return animation.new_storyboard(doc, text, step=tr("Rename Storyboard"))
             return animation.rename_storyboard(doc, old, text)
 
         made = ui.call(rename)
@@ -1419,7 +1451,7 @@ def _ensure_dock():
     global _dock
     if _dock is None:
         main = Gui.getMainWindow()
-        _dock = QtWidgets.QDockWidget("Animation Timeline", main)
+        _dock = QtWidgets.QDockWidget(tr("Animation Timeline"), main)
         _dock.setObjectName("Fission180AnimationDock")
         _dock.setTitleBarWidget(QtWidgets.QWidget())  # no title bar, like the design timeline
         _dock.setFeatures(QtWidgets.QDockWidget.NoDockWidgetFeatures)

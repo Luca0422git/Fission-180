@@ -1,0 +1,3392 @@
+# Fission 180 in Hindi (हिन्दी): drawing.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: hi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/drawing.py
+msgid "A detail view cannot be broken: break its parent instead."
+msgstr "डिटेल व्यू पर ब्रेक नहीं लगाया जा सकता: इसके बजाय उसके पैरेंट पर लगाएँ।"
+
+#: fission180/drawing.py
+msgid "A radius or a diameter is measured on a circle or an arc."
+msgstr "रेडियस या डायमीटर सर्कल या आर्क पर मापा जाता है।"
+
+#: fission180/drawing.py
+#: fission180/drawing_core.py
+msgctxt "view"
+msgid "Bottom"
+msgstr "नीचे"
+
+#: fission180/drawing.py
+#: fission180/drawing_sheets.py
+msgid "Choose ASME or ISO."
+msgstr "ASME या ISO चुनें।"
+
+#: fission180/drawing.py
+msgid "Choose Full, Slice or Distance."
+msgstr "“पूरा”, “स्लाइस” या “दूरी” चुनें।"
+
+#: fission180/drawing.py
+msgid "Choose mm or in."
+msgstr "mm या in चुनें।"
+
+#: fission180/drawing.py
+msgid "Click a circle or an arc for a centre mark."
+msgstr "सेंटर मार्क के लिए सर्कल या आर्क पर क्लिक करें।"
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "Click at least two points for the cut line."
+msgstr "कट लाइन के लिए कम से कम दो पॉइंट पर क्लिक करें।"
+
+#: fission180/drawing.py
+msgid "Click both points on the part: the break takes out what lies between them, and both ends of the part stay."
+msgstr "दोनों पॉइंट के लिए पार्ट पर क्लिक करें: ब्रेक उनके बीच का हिस्सा निकाल देता है और पार्ट के दोनों सिरे बने रहते हैं।"
+
+#: fission180/drawing.py
+msgid "Click two different edges or points: that was the same one twice."
+msgstr "दो अलग एज या पॉइंट पर क्लिक करें: आपने एक ही पर दो बार क्लिक किया।"
+
+#: fission180/drawing.py
+msgid "Click two different edges: that was the same edge twice."
+msgstr "दो अलग एज पर क्लिक करें: आपने एक ही एज पर दो बार क्लिक किया।"
+
+#: fission180/drawing.py
+msgid "Click two different points along the view to break it."
+msgstr "ब्रेक लगाने के लिए व्यू की लंबाई में दो अलग पॉइंट पर क्लिक करें।"
+
+#: fission180/drawing.py
+msgid "Click two straight edges that run side by side."
+msgstr "साथ-साथ चलने वाली दो सीधी एज पर क्लिक करें।"
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "Click two straight edges."
+msgstr "दो सीधी एज पर क्लिक करें।"
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Full"
+msgstr "पूरा"
+
+#: fission180/drawing.py
+msgid "Isometric (bottom left)"
+msgstr "आइसोमेट्रिक (नीचे बाएँ)"
+
+#: fission180/drawing.py
+msgid "Isometric (bottom right)"
+msgstr "आइसोमेट्रिक (नीचे दाएँ)"
+
+#: fission180/drawing.py
+msgid "Isometric (top left)"
+msgstr "आइसोमेट्रिक (ऊपर बाएँ)"
+
+#: fission180/drawing.py
+msgid "Isometric (top right)"
+msgstr "आइसोमेट्रिक (ऊपर दाएँ)"
+
+#: fission180/drawing.py
+#: fission180/drawing_core.py
+msgctxt "view"
+msgid "Left"
+msgstr "बाएँ"
+
+#: fission180/drawing.py
+msgid "Make the circle bigger: drag away from its centre."
+msgstr "सर्कल बड़ा करें: उसके सेंटर से दूर ड्रैग करें।"
+
+#: fission180/drawing.py
+msgid "Move off the edge to the side the view should stand on, then click."
+msgstr "एज से हटकर उस तरफ़ जाएँ जहाँ व्यू रखना है, फिर क्लिक करें।"
+
+#: fission180/drawing.py
+msgid "Nothing is shown: show a body, or choose Full Assembly."
+msgstr "कुछ भी नहीं दिख रहा है: कोई बॉडी दिखाएँ, या “पूरी असेंबली” चुनें।"
+
+#: fission180/drawing.py
+msgid "Pick a straight edge of the view (the line has no length)."
+msgstr "व्यू की कोई सीधी एज चुनें (इस लाइन की लंबाई शून्य है)।"
+
+#: fission180/drawing.py
+msgid "Pick an edge of a base, projected or auxiliary view seen square (not an isometric, section or detail view)."
+msgstr "ऐसे बेस, प्रोजेक्टेड या ऑक्ज़िलरी व्यू की एज चुनें जो सीधे सामने से दिखता हो (आइसोमेट्रिक, सेक्शन या डिटेल व्यू नहीं)।"
+
+#: fission180/drawing.py
+msgid "Pick the bodies or components to draw (tick them in the list)."
+msgstr "ड्रॉइंग में दिखाने के लिए बॉडी या कंपोनेंट चुनें (सूची में उन पर टिक करें)।"
+
+#: fission180/drawing.py
+msgctxt "section view"
+msgid "Slice"
+msgstr "स्लाइस"
+
+#: fission180/drawing.py
+msgid "That edge or point is not on the view any more: click it again."
+msgstr "वह एज या पॉइंट अब व्यू में नहीं है: उस पर फिर से क्लिक करें।"
+
+#: fission180/drawing.py
+msgid "The circle shows nothing of the part: put it over the part's lines."
+msgstr "सर्कल में पार्ट का कुछ नहीं दिखता: उसे पार्ट की लाइनों के ऊपर रखें।"
+
+#: fission180/drawing.py
+msgid "The cut line does not cross the part: draw it across the part (a section view shows what the line cuts)."
+msgstr "कट लाइन पार्ट को पार नहीं करती: उसे पार्ट के आर-पार बनाएँ (सेक्शन व्यू वही दिखाता है जिसे लाइन काटती है)।"
+
+#: fission180/drawing.py
+#: fission180/drawing_pdf_export.py
+msgid "The PDF could not be written to {path}."
+msgstr "PDF को {path} में लिखा नहीं जा सका।"
+
+#: fission180/drawing.py
+msgid "The scale of a view must be more than 0."
+msgstr "व्यू का स्केल 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/drawing.py
+msgid "The section line has no length: click two different points."
+msgstr "सेक्शन लाइन की लंबाई शून्य है: दो अलग पॉइंट पर क्लिक करें।"
+
+#: fission180/drawing.py
+msgid "The text size must be more than 0."
+msgstr "टेक्स्ट का साइज़ 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/drawing.py
+msgid "The view is still being drawn: try again in a moment."
+msgstr "व्यू अभी बनाया जा रहा है: थोड़ी देर में फिर से कोशिश करें।"
+
+#: fission180/drawing.py
+msgid "The view shows no components."
+msgstr "व्यू में कोई कंपोनेंट नहीं दिखता।"
+
+#: fission180/drawing.py
+msgid "There is already a {side} view of that view."
+msgstr "उस व्यू का “{side}” व्यू पहले से मौजूद है।"
+
+#: fission180/drawing.py
+msgid "There is nothing to draw yet: the design has no solid bodies. Make a body first, then make the drawing."
+msgstr "अभी ड्रॉइंग में दिखाने के लिए कुछ नहीं है: डिज़ाइन में कोई सॉलिड बॉडी नहीं है। पहले बॉडी बनाएँ, फिर ड्रॉइंग।"
+
+#: fission180/drawing.py
+msgid "There is nothing to draw: pick at least one body."
+msgstr "ड्रॉइंग में दिखाने के लिए कुछ नहीं है: कम से कम एक बॉडी चुनें।"
+
+#: fission180/drawing.py
+msgid "These edges are not parallel: a centreline goes between two edges that run side by side."
+msgstr "ये एज पैरेलल नहीं हैं: सेंटरलाइन साथ-साथ चलने वाली दो एज के बीच बनती है।"
+
+#: fission180/drawing.py
+msgid "These edges are parallel: they never meet. Click two edges at an angle."
+msgstr "ये एज पैरेलल हैं: ये कभी नहीं मिलतीं। ऐसी दो एज पर क्लिक करें जिनके बीच कोण हो।"
+
+#: fission180/drawing.py
+msgid "These two edges lie on the same line, so there is no middle between them: click two edges that run side by side."
+msgstr "ये दोनों एज एक ही लाइन पर हैं, इसलिए इनके बीच कोई मध्य नहीं है: साथ-साथ चलने वाली दो एज पर क्लिक करें।"
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "This drawing already has a parts list."
+msgstr "इस ड्रॉइंग में पार्ट्स लिस्ट पहले से है।"
+
+#: fission180/drawing.py
+msgid "This view is already broken: remove its break first (Delete)."
+msgstr "यह पहले से ब्रेक व्यू है: पहले इसका ब्रेक निकालें (“हटाएँ”)।"
+
+#: fission180/drawing.py
+msgid "Two points of the cut line are the same: click different points."
+msgstr "कट लाइन के दो पॉइंट एक ही हैं: अलग-अलग पॉइंट पर क्लिक करें।"
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "Type how far behind the cut the section shows (more than 0)."
+msgstr "लिखें कि सेक्शन कट के पीछे कितनी दूर तक दिखाए (0 से ज़्यादा)।"
+
+#: fission180/drawing.py
+msgid "Type some text: a text note cannot be empty."
+msgstr "कुछ टेक्स्ट लिखें: टेक्स्ट नोट खाली नहीं हो सकता।"
+
+#: fission180/drawing.py
+msgid "{n} dimension measured straight across the view cannot be shown at this angle: hidden until the view is turned by a multiple of 90 degrees again."
+msgid_plural "{n} dimensions measured straight across the view cannot be shown at this angle: hidden until the view is turned by a multiple of 90 degrees again."
+msgstr[0] "व्यू के आर-पार सीधा मापा गया {n} डाइमेंशन इस कोण पर नहीं दिखाया जा सकता: व्यू को फिर से 90 डिग्री के गुणज पर घुमाने तक वह छिपा रहेगा।"
+msgstr[1] "व्यू के आर-पार सीधे मापे गए {n} डाइमेंशन इस कोण पर नहीं दिखाए जा सकते: व्यू को फिर से 90 डिग्री के गुणज पर घुमाने तक वे छिपे रहेंगे।"
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "{view} already has the letter {letter}: choose another."
+msgstr "“{view}” का अक्षर पहले से {letter} है: दूसरा चुनें।"
+
+#: fission180/drawing_annot.py
+msgid "Arc Length"
+msgstr "आर्क की लंबाई"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Datum"
+msgstr "डेटम"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Feature Control Frame"
+msgstr "फ़ीचर कंट्रोल फ़्रेम"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Hole and Thread Note"
+msgstr "होल और थ्रेड नोट"
+
+#: fission180/drawing_annot.py
+msgid "Hole Tags"
+msgstr "होल टैग"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Leader"
+msgstr "लीडर"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Ordinate Dimension"
+msgstr "ऑर्डिनेट डाइमेंशन"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Revision Cloud"
+msgstr "रिविज़न क्लाउड"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Revision Marker"
+msgstr "रिविज़न मार्कर"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_pcb_ui.py
+#: fission180/prefs_core.py
+msgid "Sketch"
+msgstr "स्केच"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Surface Texture"
+msgstr "सरफ़ेस टेक्सचर"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Welding Symbol"
+msgstr "वेल्डिंग सिंबल"
+
+#: fission180/drawing_annot_core.py
+msgid "Angularity"
+msgstr "एंगुलैरिटी"
+
+#: fission180/drawing_annot_core.py
+msgid "Arrow side"
+msgstr "एरो साइड"
+
+#: fission180/drawing_annot_core.py
+msgctxt "surface texture symbol"
+msgid "Basic"
+msgstr "बेसिक"
+
+#: fission180/drawing_annot_core.py
+msgid "Bevel groove"
+msgstr "बेवल ग्रूव"
+
+#: fission180/drawing_annot_core.py
+msgid "Both sides"
+msgstr "दोनों साइड"
+
+#: fission180/drawing_annot_core.py
+msgid "Circular Runout"
+msgstr "सर्कुलर रनआउट"
+
+#: fission180/drawing_annot_core.py
+msgid "Circularity"
+msgstr "सर्कुलैरिटी"
+
+#: fission180/drawing_annot_core.py
+msgid "Concentricity"
+msgstr "कॉन्सेंट्रिसिटी"
+
+#: fission180/drawing_annot_core.py
+msgid "Cylindricity"
+msgstr "सिलिंड्रिसिटी"
+
+#: fission180/drawing_annot_core.py
+msgctxt "kind of weld"
+msgid "Fillet"
+msgstr "फ़िलेट"
+
+#: fission180/drawing_annot_core.py
+msgid "Flatness"
+msgstr "फ़्लैटनेस"
+
+#: fission180/drawing_annot_core.py
+msgid "Least material (L)"
+msgstr "न्यूनतम मटीरियल (L)"
+
+#: fission180/drawing_annot_core.py
+msgid "Material removal prohibited"
+msgstr "मटीरियल हटाना मना"
+
+#: fission180/drawing_annot_core.py
+msgid "Material removal required"
+msgstr "मटीरियल हटाना ज़रूरी"
+
+#: fission180/drawing_annot_core.py
+msgid "Maximum material (M)"
+msgstr "अधिकतम मटीरियल (M)"
+
+#: fission180/drawing_annot_core.py
+msgid "Other side"
+msgstr "अदर साइड"
+
+#: fission180/drawing_annot_core.py
+msgid "Parallelism"
+msgstr "पैरेललिज़्म"
+
+#: fission180/drawing_annot_core.py
+msgid "Perpendicularity"
+msgstr "परपेंडिकुलैरिटी"
+
+#: fission180/drawing_annot_core.py
+msgid "Plug / slot"
+msgstr "प्लग / स्लॉट"
+
+#: fission180/drawing_annot_core.py
+msgctxt "geometric tolerance"
+msgid "Position"
+msgstr "पोज़ीशन"
+
+#: fission180/drawing_annot_core.py
+msgid "Profile of a Line"
+msgstr "लाइन की प्रोफ़ाइल"
+
+#: fission180/drawing_annot_core.py
+msgid "Profile of a Surface"
+msgstr "सरफ़ेस की प्रोफ़ाइल"
+
+#: fission180/drawing_annot_core.py
+msgctxt "kind of weld"
+msgid "Spot"
+msgstr "स्पॉट"
+
+#: fission180/drawing_annot_core.py
+msgid "Square groove"
+msgstr "स्क्वेयर ग्रूव"
+
+#: fission180/drawing_annot_core.py
+msgid "Straightness"
+msgstr "स्ट्रेटनेस"
+
+#: fission180/drawing_annot_core.py
+#: fission180/form_entries.py
+#: fission180/generative_panels.py
+#: fission180/generative_ui.py
+msgid "Symmetry"
+msgstr "सिमेट्री"
+
+#: fission180/drawing_annot_core.py
+msgid "Total Runout"
+msgstr "टोटल रनआउट"
+
+#: fission180/drawing_annot_core.py
+msgid "U groove"
+msgstr "U ग्रूव"
+
+#: fission180/drawing_annot_core.py
+msgid "V groove"
+msgstr "V ग्रूव"
+
+#: fission180/drawing_annot_ui.py
+msgid "(the measured value)"
+msgstr "(मापा गया मान)"
+
+#: fission180/drawing_annot_ui.py
+msgid "A cloud round what changed, with its revision's letter"
+msgstr "जो बदला है उसके चारों ओर क्लाउड, उसके रिविज़न के अक्षर के साथ"
+
+#: fission180/drawing_annot_ui.py
+msgid "A datum is named with letters (A, B, C...)."
+msgstr "डेटम का नाम अक्षरों से बनता है (A, B, C...)।"
+
+#: fission180/drawing_annot_ui.py
+msgid "A datum letter on a feature's edge"
+msgstr "फ़ीचर की एज पर डेटम का अक्षर"
+
+#: fission180/drawing_annot_ui.py
+msgid "A geometric tolerance (GD&T) with its datums"
+msgstr "डेटम के साथ ज्योमेट्रिक टॉलरेंस (GD&T)"
+
+#: fission180/drawing_annot_ui.py
+msgid "A surface finish symbol (roughness, lay)"
+msgstr "सरफ़ेस फ़िनिश का सिंबल (रफ़नेस, ले)"
+
+#: fission180/drawing_annot_ui.py
+msgid "A triangle with a revision letter next to what changed"
+msgstr "जो बदला है उसके पास रिविज़न के अक्षर वाला त्रिभुज"
+
+#: fission180/drawing_annot_ui.py
+msgid "A weld's type, side, size and length on its joint"
+msgstr "जोड़ पर वेल्ड का प्रकार, साइड, साइज़ और लंबाई"
+
+#: fission180/drawing_annot_ui.py
+msgid "All around"
+msgstr "चारों ओर"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_settings_ui.py
+msgid "Alternate precision"
+msgstr "वैकल्पिक यूनिट की प्रिसिज़न"
+
+#: fission180/drawing_annot_ui.py
+msgid "Alternate units ({other})"
+msgstr "वैकल्पिक यूनिट ({other})"
+
+#: fission180/drawing_annot_ui.py
+msgid "An arrow on an edge and a note"
+msgstr "एज पर तीर और एक नोट"
+
+#: fission180/drawing_annot_ui.py
+msgid "An isometric view cannot be dimensioned."
+msgstr "आइसोमेट्रिक व्यू पर डाइमेंशन नहीं लगाए जा सकते।"
+
+#: fission180/drawing_annot_ui.py
+msgid "An isometric view cannot be dimensioned: pick a front, top or side view."
+msgstr "आइसोमेट्रिक व्यू पर डाइमेंशन नहीं लगाए जा सकते: सामने, ऊपर या साइड का व्यू चुनें।"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_menu_ui.py
+msgid "Annotation"
+msgstr "एनोटेशन"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Arc Length Dimension"
+msgstr "आर्क की लंबाई का डाइमेंशन"
+
+#: fission180/drawing_annot_ui.py
+msgid "As the drawing (hidden)"
+msgstr "ड्रॉइंग के अनुसार (छिपा है)"
+
+#: fission180/drawing_annot_ui.py
+msgid "As the drawing (shown)"
+msgstr "ड्रॉइंग के अनुसार (दिखता है)"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Baseline Dimension"
+msgstr "बेसलाइन डाइमेंशन"
+
+#: fission180/drawing_annot_ui.py
+msgid "Basic (in a box, no tolerance)"
+msgstr "बेसिक (बॉक्स में, बिना टॉलरेंस)"
+
+#: fission180/drawing_annot_ui.py
+msgid "Basis"
+msgstr "आधार"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Chain Dimension"
+msgstr "चेन डाइमेंशन"
+
+#: fission180/drawing_annot_ui.py
+msgid "Change the dimension's text and tolerance; it shows on the sheet. OK keeps it."
+msgstr "डाइमेंशन का टेक्स्ट और टॉलरेंस बदलें; बदलाव शीट पर दिखता है। रखने के लिए “ठीक है” पर क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Change the fields, then OK."
+msgstr "फ़ील्ड बदलें, फिर “ठीक है”।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Change the fields, then OK. Drag it on the sheet to move it."
+msgstr "फ़ील्ड बदलें, फिर “ठीक है”। मूव करने के लिए इसे शीट पर ड्रैग करें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Characteristic"
+msgstr "कैरेक्टरिस्टिक"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Choose the revision, then OK."
+msgstr "रिविज़न चुनें, फिर “ठीक है”।"
+
+#: fission180/drawing_annot_ui.py
+msgid "clearance fit"
+msgstr "क्लियरेंस फ़िट"
+
+#: fission180/drawing_annot_ui.py
+msgid "clearance {least} to {most}"
+msgstr "क्लियरेंस {least} से {most}"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner or a circle (its centre is used)."
+msgstr "किसी कोने या सर्कल पर क्लिक करें (सर्कल का सेंटर इस्तेमाल होता है)।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner, an edge or a circle of a view."
+msgstr "व्यू के किसी कोने, एज या सर्कल पर क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner, an edge or a circle of the same view."
+msgstr "उसी व्यू के किसी कोने, एज या सर्कल पर क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner, an edge's end or a circle of the same view."
+msgstr "उसी व्यू के किसी कोने, एज के सिरे या सर्कल पर क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a horizontal or vertical dimension (make one with Dimension first)."
+msgstr "हॉरिज़ॉन्टल या वर्टिकल डाइमेंशन पर क्लिक करें (पहले “डाइमेंशन” से बनाएँ)।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a point other than the one the dimension starts from."
+msgstr "जिस पॉइंट से डाइमेंशन शुरू होता है उसके अलावा किसी पॉइंट पर क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a point to dimension from the origin."
+msgstr "ओरिजिन से जिस पॉइंट तक डाइमेंशन लगाना है उस पर क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_ui.py
+msgid "Click a straight edge."
+msgstr "किसी सीधी एज पर क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an arc (part of a circle): a whole circle takes a diameter."
+msgstr "आर्क (सर्कल का हिस्सा) पर क्लिक करें: पूरे सर्कल के लिए डायमीटर इस्तेमाल होता है।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an arc of a view."
+msgstr "व्यू के किसी आर्क पर क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an edge of a view for the leader (or empty paper for a frame alone)."
+msgstr "लीडर के लिए व्यू की किसी एज पर क्लिक करें (या सिर्फ़ फ़्रेम के लिए खाली कागज़ पर)।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an edge of a view."
+msgstr "व्यू की किसी एज पर क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an edge, then where it goes, first."
+msgstr "पहले किसी एज पर क्लिक करें, फिर जहाँ इसे रखना है वहाँ।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an existing linear dimension, near the end to start from."
+msgstr "मौजूदा लीनियर डाइमेंशन पर उस सिरे के पास क्लिक करें जहाँ से शुरू करना है।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click on an edge of a view (the {title} attaches to it)."
+msgstr "व्यू की किसी एज पर क्लिक करें (“{title}” उसी से जुड़ता है)।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click one corner of the area that changed."
+msgstr "बदले हुए हिस्से के एक कोने पर क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the edge of a hole (a circle) on a view."
+msgstr "व्यू में किसी होल की एज (सर्कल) पर क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the edge of the joint (the arrow points at it)."
+msgstr "जोड़ की एज पर क्लिक करें (तीर उसी की ओर इशारा करता है)।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the first of two straight edges."
+msgstr "दो सीधी एज में से पहली पर क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the next point to dimension; Enter or Esc when done."
+msgstr "डाइमेंशन के लिए अगले पॉइंट पर क्लिक करें; पूरा होने पर Enter या Esc दबाएँ।"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_sketch_core.py
+msgid "Click the opposite corner a little further away."
+msgstr "सामने वाले कोने पर थोड़ा और दूर क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the opposite corner."
+msgstr "सामने वाले कोने पर क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the origin: a corner, an edge's end or a circle's centre of a view."
+msgstr "ओरिजिन पर क्लिक करें: व्यू में कोई कोना, एज का सिरा या सर्कल का सेंटर।"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+#: fission180/tips/solid.py
+msgid "Click the second edge."
+msgstr "दूसरी एज पर क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_sketch_ui.py
+#: fission180/tips/electronics.py
+msgid "Click where it goes."
+msgstr "जहाँ इसे रखना है वहाँ क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the datum's box goes."
+msgstr "जहाँ डेटम का बॉक्स जाना है वहाँ क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the frame goes."
+msgstr "जहाँ फ़्रेम जाना है वहाँ क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the marker goes (next to what changed)."
+msgstr "जहाँ मार्कर जाना है वहाँ क्लिक करें (जो बदला है उसके पास)।"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click where the note goes."
+msgstr "जहाँ नोट जाना है वहाँ क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click where the reference line starts."
+msgstr "जहाँ से रेफ़रेंस लाइन शुरू होती है वहाँ क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the symbol goes (on the edge, or away from it for a leader)."
+msgstr "जहाँ सिंबल जाना है वहाँ क्लिक करें (एज पर, या लीडर के लिए उससे दूर)।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the text goes, then type it."
+msgstr "जहाँ टेक्स्ट जाना है वहाँ क्लिक करें, फिर उसे लिखें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Composite (a second row)"
+msgstr "कंपोज़िट (दूसरी रो)"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Datum Identifier"
+msgstr "डेटम आइडेंटिफ़ायर"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_ui.py
+#: fission180/electronics_pcb_dimension.py
+#: fission180/electronics_pcb_ui.py
+msgid "Dimension"
+msgstr "डाइमेंशन"
+
+#: fission180/drawing_annot_ui.py
+msgid "Dimensions from one end of an existing dimension, stacked"
+msgstr "मौजूदा डाइमेंशन के एक सिरे से डाइमेंशन, एक के बाहर एक"
+
+#: fission180/drawing_annot_ui.py
+msgid "Dimensions one after the other, on the line of an existing dimension"
+msgstr "एक के बाद एक डाइमेंशन, मौजूदा डाइमेंशन की लाइन पर"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/plastic_advice_ui.py
+msgid "Display"
+msgstr "क्या दिखाएँ"
+
+#: fission180/drawing_annot_ui.py
+msgid "Distances from one origin, each value at the end of a leader"
+msgstr "एक ओरिजिन से दूरियाँ, हर मान लीडर के सिरे पर"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Edge Extension"
+msgstr "एज एक्सटेंशन"
+
+#: fission180/drawing_annot_ui.py
+msgid "Edges extended. Click two more edges, or Enter / Esc."
+msgstr "एज बढ़ा दी गईं। दो और एज पर क्लिक करें, या Enter / Esc दबाएँ।"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_menu_ui.py
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_marks.py
+msgid "Edit Dimension"
+msgstr "डाइमेंशन एडिट करें"
+
+#: fission180/drawing_annot_ui.py
+msgid "Extend two edges to where they meet (a rounded corner's sharp corner)"
+msgstr "दो एज को वहाँ तक बढ़ाएँ जहाँ वे मिलती हैं (गोल कोने का तीखा कोना)"
+
+#: fission180/drawing_annot_ui.py
+msgid "Field weld"
+msgstr "साइट पर वेल्ड"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_dims_core.py
+#: fission180/hardware_ui.py
+#: fission180/hole_ui.py
+msgctxt "fit of a hole and a shaft"
+msgid "Fit"
+msgstr "फ़िट"
+
+#: fission180/drawing_annot_ui.py
+msgid "Fit type"
+msgstr "फ़िट का प्रकार"
+
+#: fission180/drawing_annot_ui.py
+msgid "Hole class"
+msgstr "होल की क्लास"
+
+#: fission180/drawing_annot_ui.py
+msgid "Insert the {name} sign"
+msgstr "“{name}” का निशान डालें"
+
+#: fission180/drawing_annot_ui.py
+msgid "interference fit"
+msgstr "इंटरफ़ेरेंस फ़िट"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "surface texture: the direction of the tool marks"
+msgid "Lay"
+msgstr "ले"
+
+#: fission180/drawing_annot_ui.py
+msgid "Leading zeros"
+msgstr "शुरू के शून्य"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_pcb_editor.py
+#: fission180/electronics_pcb_tools.py
+msgid "Length"
+msgstr "लंबाई"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "tolerance"
+msgid "Lower"
+msgstr "निचला"
+
+#: fission180/drawing_annot_ui.py
+msgid "Material condition"
+msgstr "मटीरियल कंडीशन"
+
+#: fission180/drawing_annot_ui.py
+msgid "Measured"
+msgstr "मापा गया"
+
+#: fission180/drawing_annot_ui.py
+msgid "Move out and click where the dimension goes."
+msgstr "बाहर की ओर जाएँ और जहाँ डाइमेंशन जाना है वहाँ क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Move up or down (x) or sideways (y) and click where the value goes."
+msgstr "ऊपर या नीचे (x) या बगल में (y) जाएँ और जहाँ मान जाना है वहाँ क्लिक करें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Note"
+msgstr "नोट"
+
+#: fission180/drawing_annot_ui.py
+msgid "Override value"
+msgstr "ओवरराइड मान"
+
+#: fission180/drawing_annot_ui.py
+msgid "Pick from the same view as the origin."
+msgstr "उसी व्यू में चुनें जिसमें ओरिजिन है।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Placed. Click another arc, or Enter / Esc."
+msgstr "रखा गया। दूसरे आर्क पर क्लिक करें, या Enter / Esc दबाएँ।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Placed. Click the next point; Enter or Esc when done."
+msgstr "रखा गया। अगले पॉइंट पर क्लिक करें; पूरा होने पर Enter या Esc दबाएँ।"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/measure_ui.py
+#: fission180/prefs_core.py
+msgid "Precision"
+msgstr "प्रिसिज़न"
+
+#: fission180/drawing_annot_ui.py
+msgid "Primary datum"
+msgstr "पहला डेटम"
+
+#: fission180/drawing_annot_ui.py
+msgid "Reference (in parentheses)"
+msgstr "रेफ़रेंस (कोष्ठक में)"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_core.py
+#: fission180/electronics_sch_panels.py
+#: fission180/simulation_results_core.py
+msgid "Revision"
+msgstr "रिविज़न"
+
+#: fission180/drawing_annot_ui.py
+msgid "Roughness"
+msgstr "रफ़नेस"
+
+#: fission180/drawing_annot_ui.py
+msgid "Secondary datum"
+msgstr "दूसरा डेटम"
+
+#: fission180/drawing_annot_ui.py
+msgid "Select one dimension on the sheet (or double-click it)."
+msgstr "शीट पर एक डाइमेंशन चुनें (या उस पर डबल-क्लिक करें)।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Shaft class"
+msgstr "शाफ़्ट की क्लास"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+msgid "Side"
+msgstr "साइड"
+
+#: fission180/drawing_annot_ui.py
+msgid "Symbol"
+msgstr "सिंबल"
+
+#: fission180/drawing_annot_ui.py
+msgid "Symbols"
+msgstr "सिंबल"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "welding symbol: the note at its end"
+msgid "Tail"
+msgstr "टेल"
+
+#: fission180/drawing_annot_ui.py
+msgid "Tertiary datum"
+msgstr "तीसरा डेटम"
+
+#: fission180/drawing_annot_ui.py
+msgid "Text after"
+msgstr "मान के बाद टेक्स्ट"
+
+#: fission180/drawing_annot_ui.py
+msgid "Text before"
+msgstr "मान से पहले टेक्स्ट"
+
+#: fission180/drawing_annot_ui.py
+msgid "That dimension's end is not a point Fission 180 can measure from."
+msgstr "उस डाइमेंशन का सिरा ऐसा पॉइंट नहीं है जिससे Fission 180 माप सके।"
+
+#: fission180/drawing_annot_ui.py
+msgid "The Dimension dialog of the selected dimension (or double-click it)"
+msgstr "चुने हुए डाइमेंशन का “डाइमेंशन” डायलॉग (या उस पर डबल-क्लिक करें)"
+
+#: fission180/drawing_annot_ui.py
+msgid "The length along an arc"
+msgstr "आर्क के साथ-साथ लंबाई"
+
+#: fission180/drawing_annot_ui.py
+msgid "The note is placed. Click the next hole, or Enter / Esc to finish."
+msgstr "नोट रखा गया। अगले होल पर क्लिक करें, या पूरा करने के लिए Enter / Esc दबाएँ।"
+
+#: fission180/drawing_annot_ui.py
+msgid "This dimension follows its points by itself: drag it to move its value, Delete to remove it."
+msgstr "यह डाइमेंशन अपने आप अपने पॉइंट के साथ चलता है: मान को मूव करने के लिए इसे ड्रैग करें, निकालने के लिए “हटाएँ”।"
+
+#: fission180/drawing_annot_ui.py
+msgid "This dimension is the"
+msgstr "यह डाइमेंशन किसका है"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/flatpattern_ui.py
+#: fission180/form_entries.py
+#: fission180/form_modify.py
+msgid "Tolerance"
+msgstr "टॉलरेंस"
+
+#: fission180/drawing_annot_ui.py
+msgid "Tolerance precision"
+msgstr "टॉलरेंस की प्रिसिज़न"
+
+#: fission180/drawing_annot_ui.py
+msgid "Trailing zeros"
+msgstr "अंत के शून्य"
+
+#: fission180/drawing_annot_ui.py
+msgid "transition fit"
+msgstr "ट्रांज़िशन फ़िट"
+
+#: fission180/drawing_annot_ui.py
+msgid "Type a number for the lower tolerance (like 0.1 or -0.05)."
+msgstr "निचले टॉलरेंस के लिए संख्या लिखें (जैसे 0.1 या -0.05)।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Type a number for the upper tolerance (like 0.1 or -0.05)."
+msgstr "ऊपरी टॉलरेंस के लिए संख्या लिखें (जैसे 0.1 या -0.05)।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the datum's letter."
+msgstr "डेटम का अक्षर लिखें।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the leader's text (or Cancel)."
+msgstr "लीडर का टेक्स्ट लिखें (या “रद्द करें”)।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the tolerance as a number (like 0.1) in row 2."
+msgstr "रो 2 में टॉलरेंस संख्या के रूप में लिखें (जैसे 0.1)।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the tolerance as a number (like 0.1)."
+msgstr "टॉलरेंस संख्या के रूप में लिखें (जैसे 0.1)।"
+
+#: fission180/drawing_annot_ui.py
+msgid "Units ({unit})"
+msgstr "यूनिट ({unit})"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "tolerance"
+msgid "Upper"
+msgstr "ऊपरी"
+
+#: fission180/drawing_annot_ui.py
+msgid "Weld"
+msgstr "वेल्ड"
+
+#: fission180/drawing_annot_ui.py
+msgid "What a hole or thread is (size, depth, thread, count), on its edge"
+msgstr "होल या थ्रेड का विवरण (साइज़, गहराई, थ्रेड, संख्या), उसकी एज पर"
+
+#: fission180/drawing_annot_ui.py
+msgid "{dimension} placed. Click the next point, or Enter / Esc."
+msgstr "{dimension} रखा गया। अगले पॉइंट पर क्लिक करें, या Enter / Esc दबाएँ।"
+
+#: fission180/drawing_annot_ui.py
+msgid "{field} (row 2)"
+msgstr "{field} (रो 2)"
+
+#: fission180/drawing_annot_ui.py
+msgid "{hole}/{shaft} at {size}: hole {hole_min} to {hole_max}, shaft {shaft_min} to {shaft_max}"
+msgstr "{size} पर {hole}/{shaft}: होल {hole_min} से {hole_max}, शाफ़्ट {shaft_min} से {shaft_max}"
+
+#: fission180/drawing_annot_ui.py
+msgid "⌀ (a round zone)"
+msgstr "⌀ (गोल ज़ोन)"
+
+#: fission180/drawing_arrange.py
+msgid "Choose Stack or Align."
+msgstr "“स्टैक” या “अलाइन” चुनें।"
+
+#: fission180/drawing_arrange.py
+msgid "Closer than {least} mm the values would touch the lines: type more."
+msgstr "{least} mm से कम पर मान लाइनों को छूने लगेंगे: ज़्यादा लिखें।"
+
+#: fission180/drawing_arrange.py
+msgid "it has no dimension line to move"
+msgstr "इसमें मूव करने के लिए डाइमेंशन लाइन नहीं है"
+
+#: fission180/drawing_arrange.py
+msgid "The base must be a length or an angle (not a radius or diameter)."
+msgstr "बेस डाइमेंशन लंबाई या कोण होना चाहिए (रेडियस या डायमीटर नहीं)।"
+
+#: fission180/drawing_arrange_core.py
+msgid "an angle and a length cannot be arranged together"
+msgstr "कोण और लंबाई को साथ में व्यवस्थित नहीं किया जा सकता"
+
+#: fission180/drawing_arrange_core.py
+msgid "it is not about the same corner as the base dimension"
+msgstr "यह उसी कोने का कोण नहीं है जिसका बेस डाइमेंशन है"
+
+#: fission180/drawing_arrange_core.py
+msgid "it is not parallel to the base dimension"
+msgstr "यह बेस डाइमेंशन के पैरेलल नहीं है"
+
+#: fission180/drawing_arrange_core.py
+msgid "These dimensions overlap along the line, so they cannot stand on one line: choose Stack, or leave out the ones that overlap."
+msgstr "ये डाइमेंशन लाइन पर एक-दूसरे को ओवरलैप करते हैं, इसलिए एक लाइन पर नहीं आ सकते: “स्टैक” चुनें, या ओवरलैप करने वालों को छोड़ दें।"
+
+#: fission180/drawing_arrange_ui.py
+#: fission180/ribbon_config.py
+msgid "Arrange Dimensions"
+msgstr "डाइमेंशन व्यवस्थित करें"
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click a base dimension, then the ones to arrange with it."
+msgstr "बेस डाइमेंशन पर क्लिक करें, फिर उन पर जिन्हें उसके साथ व्यवस्थित करना है।"
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click a length or an angle dimension."
+msgstr "लंबाई या कोण के डाइमेंशन पर क्लिक करें।"
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click the base dimension: the one that stays where it is."
+msgstr "बेस डाइमेंशन पर क्लिक करें: वह अपनी जगह रहता है।"
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click the dimensions to arrange with it."
+msgstr "जिन डाइमेंशन को उसके साथ व्यवस्थित करना है उन पर क्लिक करें।"
+
+#: fission180/drawing_arrange_ui.py
+msgid "Space dimensions evenly from a base dimension, or put them on one line"
+msgstr "डाइमेंशन को बेस डाइमेंशन से बराबर दूरी पर रखें, या एक लाइन में लाएँ"
+
+#: fission180/drawing_arrange_ui.py
+#: fission180/form_entries.py
+#: fission180/parameters.py
+#: fission180/pattern_sizes.py
+msgid "Spacing"
+msgstr "स्पेसिंग"
+
+#: fission180/drawing_arrange_ui.py
+msgid "Stack"
+msgstr "स्टैक"
+
+#: fission180/drawing_arrange_ui.py
+msgid "{count} arranged. Click more, or one again to let it go."
+msgstr "{count} व्यवस्थित। और पर क्लिक करें, या किसी एक को छोड़ने के लिए उस पर दोबारा क्लिक करें।"
+
+#: fission180/drawing_breakout.py
+msgid "A breakout goes on a base or projected view (not on a section, detail or broken view)."
+msgstr "ब्रेकआउट बेस या प्रोजेक्टेड व्यू पर लगता है (सेक्शन, डिटेल या ब्रेक व्यू पर नहीं)।"
+
+#: fission180/drawing_breakout.py
+msgid "A breakout needs a view seen square on (front, top, side), not an isometric one."
+msgstr "ब्रेकआउट के लिए सीधे सामने से दिखने वाला व्यू चाहिए (सामने, ऊपर, साइड), आइसोमेट्रिक नहीं।"
+
+#: fission180/drawing_breakout.py
+msgid "An exploded view takes no breakout: make the breakout on a view of the design as it is (Representation: Model)."
+msgstr "एक्सप्लोडेड व्यू पर ब्रेकआउट नहीं लगता: ब्रेकआउट ऐसे व्यू पर बनाएँ जो डिज़ाइन को जैसा है वैसा दिखाता हो (रिप्रेज़ेंटेशन: मॉडल)।"
+
+#: fission180/drawing_breakout.py
+msgid "Click at least three points around the area to break out."
+msgstr "जिस हिस्से को खोलना है उसके चारों ओर कम से कम तीन पॉइंट पर क्लिक करें।"
+
+#: fission180/drawing_breakout.py
+#: fission180/drawing_exploded.py
+msgid "The view shows no parts."
+msgstr "व्यू में कोई पार्ट नहीं दिखता।"
+
+#: fission180/drawing_breakout.py
+msgid "This view has a breakout already: double-click it to change or remove it."
+msgstr "इस व्यू में ब्रेकआउट पहले से है: उसे बदलने या निकालने के लिए उस पर डबल-क्लिक करें।"
+
+#: fission180/drawing_breakout.py
+#: fission180/drawing_breakout_ui.py
+msgid "Type how deep the breakout goes (more than 0)."
+msgstr "लिखें कि ब्रेकआउट कितनी गहराई तक जाए (0 से ज़्यादा)।"
+
+#: fission180/drawing_breakout_ui.py
+msgid "A breakout needs a front, top or side view."
+msgstr "ब्रेकआउट के लिए सामने, ऊपर या साइड का व्यू चाहिए।"
+
+#: fission180/drawing_breakout_ui.py
+#: fission180/ribbon_config.py
+msgid "Breakout Section View"
+msgstr "ब्रेकआउट सेक्शन व्यू"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Change the depth, then OK."
+msgstr "गहराई बदलें, फिर “ठीक है”।"
+
+#: fission180/drawing_breakout_ui.py
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+msgid "Click a base or projected view."
+msgstr "किसी बेस या प्रोजेक्टेड व्यू पर क्लिक करें।"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click at least three points around the area."
+msgstr "हिस्से के चारों ओर कम से कम तीन पॉइंट पर क्लिक करें।"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click more points, or the first point again (or Enter) to close it."
+msgstr "और पॉइंट पर क्लिक करें, या बाउंड्री बंद करने के लिए पहले पॉइंट पर दोबारा क्लिक करें (या Enter दबाएँ)।"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click the points of a boundary around what should show inside."
+msgstr "जो अंदर दिखना चाहिए उसके चारों ओर बाउंड्री के पॉइंट पर क्लिक करें।"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click the view and a closed boundary first."
+msgstr "पहले व्यू पर क्लिक करें और एक बंद बाउंड्री बनाएँ।"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click the view to break out."
+msgstr "जिस व्यू में ब्रेकआउट बनाना है उस पर क्लिक करें।"
+
+#: fission180/drawing_breakout_ui.py
+#: fission180/drawing_dims_core.py
+msgid "Default"
+msgstr "डिफ़ॉल्ट"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Depth ({unit})"
+msgstr "गहराई ({unit})"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Edit Breakout"
+msgstr "ब्रेकआउट एडिट करें"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Half the depth of the parts the view shows"
+msgstr "व्यू में दिखने वाले पार्ट की आधी गहराई"
+
+#: fission180/drawing_breakout_ui.py
+msgid "How deep the cut goes from the front of the parts"
+msgstr "पार्ट के सामने से कट कितना गहरा जाता है"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Remove Breakout"
+msgstr "ब्रेकआउट निकालें"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Take material away inside a boundary on a view, to show what lies inside"
+msgstr "अंदर क्या है यह दिखाने के लिए व्यू पर बाउंड्री के भीतर का मटीरियल हटाएँ"
+
+#: fission180/drawing_breakout_ui.py
+msgid "This view has a breakout already: double-click it to change it."
+msgstr "इस व्यू में ब्रेकआउट पहले से है: उसे बदलने के लिए उस पर डबल-क्लिक करें।"
+
+#: fission180/drawing_configtable.py
+msgid "The design has no configured column {columns}."
+msgstr "डिज़ाइन में ऐसा कोई कॉन्फ़िगर किया हुआ कॉलम नहीं है: {columns}।"
+
+#: fission180/drawing_configtable.py
+msgid "This design has no configurations: CONFIGURE > Create Configured Design makes them."
+msgstr "इस डिज़ाइन में कॉन्फ़िगरेशन नहीं हैं: उन्हें बनाने के लिए कॉन्फ़िगर > कॉन्फ़िगर किया हुआ डिज़ाइन बनाएँ।"
+
+#: fission180/drawing_configtable_ui.py
+msgid "A row for each configuration of the design, with the columns you pick"
+msgstr "डिज़ाइन के हर कॉन्फ़िगरेशन के लिए एक रो, आपके चुने हुए कॉलम के साथ"
+
+#: fission180/drawing_configtable_ui.py
+msgid "Change the columns, then OK."
+msgstr "कॉलम बदलें, फिर “ठीक है”।"
+
+#: fission180/drawing_configtable_ui.py
+#: fission180/drawing_ui.py
+msgid "Click where the table goes first."
+msgstr "पहले जहाँ टेबल जानी है वहाँ क्लिक करें।"
+
+#: fission180/drawing_configtable_ui.py
+#: fission180/drawing_holetable_ui.py
+msgid "Click where the table's top left corner goes."
+msgstr "जहाँ टेबल का ऊपरी बायाँ कोना जाना है वहाँ क्लिक करें।"
+
+#: fission180/drawing_configtable_ui.py
+msgid "Tick what the table shows; drag a line to change the order"
+msgstr "टेबल में जो दिखाना है उस पर टिक करें; क्रम बदलने के लिए लाइन को ड्रैग करें"
+
+#: fission180/drawing_configuration.py
+msgid "Choose the configuration on the base view."
+msgstr "कॉन्फ़िगरेशन बेस व्यू पर चुनें।"
+
+#: fission180/drawing_configuration.py
+msgid "This view has a breakout: remove it first (double-click inside it), then choose the configuration."
+msgstr "इस व्यू में ब्रेकआउट है: पहले उसे निकालें (उसके अंदर डबल-क्लिक करें), फिर कॉन्फ़िगरेशन चुनें।"
+
+#: fission180/drawing_core.py
+msgid "A field needs a name, a caption, X, Y, width, height and text size."
+msgstr "फ़ील्ड के लिए नाम, कैप्शन, X, Y, चौड़ाई, ऊँचाई और टेक्स्ट का साइज़ चाहिए।"
+
+#: fission180/drawing_core.py
+msgid "A field's name has letters, digits and _ only: \"{key}\"."
+msgstr "फ़ील्ड के नाम में सिर्फ़ अंग्रेज़ी अक्षर, अंक और _ हो सकते हैं: “{key}”।"
+
+#: fission180/drawing_core.py
+msgid "A logo is a PNG or JPEG picture."
+msgstr "लोगो PNG या JPEG इमेज होता है।"
+
+#: fission180/drawing_core.py
+msgctxt "title block: who approved the drawing"
+msgid "Approved"
+msgstr "मंज़ूरी देने वाला"
+
+#: fission180/drawing_core.py
+msgctxt "view"
+msgid "Back"
+msgstr "पीछे"
+
+#: fission180/drawing_core.py
+msgid "Both picks are at the same point: pick two different places."
+msgstr "दोनों चयन एक ही पॉइंट पर हैं: दो अलग जगहें चुनें।"
+
+#: fission180/drawing_core.py
+msgctxt "title block: who checked the drawing"
+msgid "Checked"
+msgstr "जाँचने वाला"
+
+#: fission180/drawing_core.py
+#: fission180/electronics_sch_panels.py
+#: fission180/versions_ui.py
+msgid "Date"
+msgstr "तारीख"
+
+#: fission180/drawing_core.py
+msgid "Drawn By"
+msgstr "बनाने वाला"
+
+#: fission180/drawing_core.py
+msgid "Every field needs a name."
+msgstr "हर फ़ील्ड का नाम होना चाहिए।"
+
+#: fission180/drawing_core.py
+#: fission180/thread_ui.py
+msgid "Full Length"
+msgstr "पूरी लंबाई"
+
+#: fission180/drawing_core.py
+#: fission180/electronics_pcb_dialogs.py
+#: fission180/generative_explore.py
+#: fission180/generative_panels.py
+msgid "Material"
+msgstr "मटीरियल"
+
+#: fission180/drawing_core.py
+msgctxt "tangent edges: not drawn"
+msgid "Off"
+msgstr "बंद"
+
+#: fission180/drawing_core.py
+msgid "One of the lines has no length."
+msgstr "एक लाइन की लंबाई शून्य है।"
+
+#: fission180/drawing_core.py
+msgid "Pick one or two things for a dimension."
+msgstr "डाइमेंशन के लिए एक या दो चीज़ें चुनें।"
+
+#: fission180/drawing_core.py
+#: fission180/drawing_ui.py
+msgctxt "of a drawing, like 1:2"
+msgid "Scale"
+msgstr "स्केल"
+
+#: fission180/drawing_core.py
+msgctxt "of a drawing"
+msgid "Sheet"
+msgstr "शीट"
+
+#: fission180/drawing_core.py
+msgid "That picture is too big for a title block: use one under 1.5 MB."
+msgstr "यह इमेज टाइटल ब्लॉक के लिए बहुत बड़ी है: 1.5 MB से छोटी इमेज इस्तेमाल करें।"
+
+#: fission180/drawing_core.py
+msgid "The field \"{key}\" needs numbers for X, Y, width, height, size."
+msgstr "फ़ील्ड “{key}” के लिए X, Y, चौड़ाई, ऊँचाई और साइज़ में संख्याएँ चाहिए।"
+
+#: fission180/drawing_core.py
+msgid "The field \"{key}\" reaches outside the title block ({width} x {height} mm)."
+msgstr "फ़ील्ड “{key}” टाइटल ब्लॉक से बाहर निकलता है ({width} x {height} mm)।"
+
+#: fission180/drawing_core.py
+msgid "The logo is not a PNG or JPEG picture."
+msgstr "लोगो PNG या JPEG इमेज नहीं है।"
+
+#: fission180/drawing_core.py
+msgid "The title block's width and height are numbers of millimetres."
+msgstr "टाइटल ब्लॉक की चौड़ाई और ऊँचाई मिलीमीटर में संख्याएँ होती हैं।"
+
+#: fission180/drawing_core.py
+msgid "This curve has no simple size: pick its end points instead."
+msgstr "इस कर्व का कोई सीधा साइज़ नहीं है: इसके बजाय इसके सिरों के पॉइंट चुनें।"
+
+#: fission180/drawing_core.py
+#: fission180/electronics_sch_panels.py
+#: fission180/simulation_results_panels.py
+msgid "Title"
+msgstr "शीर्षक"
+
+#: fission180/drawing_core.py
+msgid "Two fields are named \"{key}\": give each its own name."
+msgstr "दो फ़ील्ड का नाम “{key}” है: हर एक को अपना नाम दें।"
+
+#: fission180/drawing_core.py
+#: fission180/drawing_ui.py
+#: fission180/hardware_ui.py
+#: fission180/insert_ui.py
+msgid "Units"
+msgstr "यूनिट"
+
+#: fission180/drawing_core.py
+msgid "Visible and Hidden Edges"
+msgstr "दिखने वाली और छिपी एज"
+
+#: fission180/drawing_core.py
+msgid "Visible Edges"
+msgstr "दिखने वाली एज"
+
+#: fission180/drawing_cut.py
+msgid "Leave at least one part ticked: the section cuts it."
+msgstr "कम से कम एक पार्ट पर टिक रहने दें: सेक्शन उसी को काटता है।"
+
+#: fission180/drawing_dims_core.py
+msgid "A symmetric tolerance is the same size both ways (±): give it as a positive number ({size} gives ±{size}), or use Deviation for a lower tolerance of its own."
+msgstr "सिमेट्रिक टॉलरेंस दोनों तरफ़ बराबर होता है (±): इसे धनात्मक संख्या में दें ({size} से ±{size} बनता है), या निचला टॉलरेंस अलग रखने के लिए “डेविएशन” इस्तेमाल करें।"
+
+#: fission180/drawing_dims_core.py
+msgid "An angle has no ISO fit: choose another tolerance."
+msgstr "कोण के लिए ISO फ़िट नहीं होता: दूसरा टॉलरेंस चुनें।"
+
+#: fission180/drawing_dims_core.py
+msgid "Arc length"
+msgstr "आर्क की लंबाई"
+
+#: fission180/drawing_dims_core.py
+#: fission180/hole_ui.py
+#: fission180/thread_ui.py
+msgctxt "tolerance class, like H7"
+msgid "Class"
+msgstr "क्लास"
+
+#: fission180/drawing_dims_core.py
+msgid "Class and tolerances"
+msgstr "क्लास और टॉलरेंस"
+
+#: fission180/drawing_dims_core.py
+#: fission180/hole_ui.py
+#: fission180/plastic_boss_ui.py
+msgid "Counterbore"
+msgstr "काउंटरबोर"
+
+#: fission180/drawing_dims_core.py
+#: fission180/hole_ui.py
+#: fission180/plastic_boss_ui.py
+msgid "Countersink"
+msgstr "काउंटरसिंक"
+
+#: fission180/drawing_dims_core.py
+msgid "Degree"
+msgstr "डिग्री"
+
+#: fission180/drawing_dims_core.py
+#: fission180/emboss_ui.py
+#: fission180/hole_ui.py
+#: fission180/parameters.py
+msgid "Depth"
+msgstr "गहराई"
+
+#: fission180/drawing_dims_core.py
+msgid "Deviation"
+msgstr "डेविएशन"
+
+#: fission180/drawing_dims_core.py
+#: fission180/drawing_fits.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_library_ui.py
+msgid "Hole"
+msgstr "होल"
+
+#: fission180/drawing_dims_core.py
+msgid "Limits"
+msgstr "लिमिट"
+
+#: fission180/drawing_dims_core.py
+msgid "Plus / minus"
+msgstr "प्लस / माइनस"
+
+#: fission180/drawing_dims_core.py
+#: fission180/fillet_ui.py
+#: fission180/measure.py
+#: fission180/parameters.py
+msgid "Radius"
+msgstr "रेडियस"
+
+#: fission180/drawing_dims_core.py
+#: fission180/drawing_fits.py
+msgid "Shaft"
+msgstr "शाफ़्ट"
+
+#: fission180/drawing_dims_core.py
+msgctxt "the square sign of a drawing dimension"
+msgid "Square"
+msgstr "वर्ग"
+
+#: fission180/drawing_dims_core.py
+msgid "The upper tolerance must be above the lower one."
+msgstr "ऊपरी टॉलरेंस निचले से ज़्यादा होना चाहिए।"
+
+#: fission180/drawing_dims_core.py
+msgid "Type the tolerance (the value after ±)."
+msgstr "टॉलरेंस लिखें (± के बाद का मान)।"
+
+#: fission180/drawing_exploded.py
+msgid "An exploded view is a base view (not a section or a detail)."
+msgstr "एक्सप्लोडेड व्यू एक बेस व्यू होता है (सेक्शन या डिटेल नहीं)।"
+
+#: fission180/drawing_exploded.py
+msgid "An exploded view is drawn from a storyboard of the Animation workspace, and this version of Fission 180 has no Animation workspace yet."
+msgstr "एक्सप्लोडेड व्यू “एनिमेशन” वर्कस्पेस के स्टोरीबोर्ड से बनता है, और Fission 180 के इस वर्शन में अभी “एनिमेशन” वर्कस्पेस नहीं है।"
+
+#: fission180/drawing_exploded.py
+msgid "deleted configuration"
+msgstr "हटाया गया कॉन्फ़िगरेशन"
+
+#: fission180/drawing_exploded.py
+msgctxt "the design as it is, in a list of storyboards"
+msgid "Model"
+msgstr "मॉडल"
+
+#: fission180/drawing_exploded.py
+msgid "This design has no storyboard named \"{name}\" (any more). Choose another one, or Model, in the view's dialog."
+msgstr "इस डिज़ाइन में “{name}” नाम का स्टोरीबोर्ड नहीं है (या अब नहीं रहा)। व्यू के डायलॉग में दूसरा स्टोरीबोर्ड या “मॉडल” चुनें।"
+
+#: fission180/drawing_exploded.py
+msgid "This design has no storyboard yet. Open the Animation workspace (the workspace button > Animation), move the components apart there (Auto Explode), then come back and choose Exploded View."
+msgstr "इस डिज़ाइन में अभी कोई स्टोरीबोर्ड नहीं है। “एनिमेशन” वर्कस्पेस खोलें (वर्कस्पेस बटन > एनिमेशन), वहाँ कंपोनेंट को अलग-अलग करें (“ऑटो एक्सप्लोड”), फिर यहाँ लौटकर “एक्सप्लोडेड व्यू” चुनें।"
+
+#: fission180/drawing_exploded.py
+msgid "This design has no storyboard yet. Open the Animation workspace (the workspace button > Animation), move the components apart there (Auto Explode), then come back and make the drawing."
+msgstr "इस डिज़ाइन में अभी कोई स्टोरीबोर्ड नहीं है। “एनिमेशन” वर्कस्पेस खोलें (वर्कस्पेस बटन > एनिमेशन), वहाँ कंपोनेंट को अलग-अलग करें (“ऑटो एक्सप्लोड”), फिर यहाँ लौटकर ड्रॉइंग बनाएँ।"
+
+#: fission180/drawing_exploded.py
+msgid "This view has a breakout: remove it first (double-click inside it), then choose the storyboard."
+msgstr "इस व्यू में ब्रेकआउट है: पहले उसे निकालें (उसके अंदर डबल-क्लिक करें), फिर स्टोरीबोर्ड चुनें।"
+
+#: fission180/drawing_exploded.py
+msgid "{name} hides every part this view shows, so there is nothing to draw. Show the components again (the eye in the Browser), or choose another storyboard."
+msgstr "“{name}” इस व्यू में दिखने वाले हर पार्ट को छिपा देता है, इसलिए दिखाने के लिए कुछ नहीं बचता। कंपोनेंट फिर से दिखाएँ (ब्राउज़र में आँख), या दूसरा स्टोरीबोर्ड चुनें।"
+
+#: fission180/drawing_export.py
+msgid "A DWG file can only be written by a converter program, and none is installed on this computer: LibreDWG (dxf2dwg), the ODA File Converter or QCAD. Fission 180 writes a DXF instead: AutoCAD and every other DWG program open it. To get DWG files, install one of the three (FreeCAD's Preferences > Import-Export > DWG names its place) and export again."
+msgstr "DWG फ़ाइल सिर्फ़ कन्वर्टर प्रोग्राम से लिखी जा सकती है, और इस कंप्यूटर पर कोई इंस्टॉल नहीं है: LibreDWG (dxf2dwg), ODA File Converter या QCAD। Fission 180 इसके बजाय DXF लिखता है: AutoCAD और बाकी सभी DWG प्रोग्राम उसे खोलते हैं। DWG फ़ाइलें पाने के लिए तीनों में से कोई एक इंस्टॉल करें (FreeCAD की प्राथमिकताएँ > इंपोर्ट-एक्सपोर्ट > DWG में उसकी जगह बताई जाती है) और फिर से एक्सपोर्ट करें।"
+
+#: fission180/drawing_export.py
+msgid "Export DXF instead."
+msgstr "इसके बजाय DXF एक्सपोर्ट करें।"
+
+#: fission180/drawing_export.py
+msgid "That is not a table of this drawing."
+msgstr "यह इस ड्रॉइंग की टेबल नहीं है।"
+
+#: fission180/drawing_export_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_configurations_ui.py
+msgid "Export CSV"
+msgstr "CSV एक्सपोर्ट करें"
+
+#: fission180/drawing_export_ui.py
+#: fission180/ribbon_config.py
+msgid "Export DWG"
+msgstr "DWG एक्सपोर्ट करें"
+
+#: fission180/drawing_export_ui.py
+msgid "Export DXF instead"
+msgstr "DXF एक्सपोर्ट करें"
+
+#: fission180/drawing_export_ui.py
+#: fission180/drawing_ui.py
+#: fission180/generative_explore.py
+#: fission180/ribbon_config.py
+msgid "Table"
+msgstr "टेबल"
+
+#: fission180/drawing_export_ui.py
+msgid "That table is no longer on the drawing."
+msgstr "वह टेबल अब ड्रॉइंग में नहीं है।"
+
+#: fission180/drawing_export_ui.py
+msgid "The parts list (or a bend table) as a CSV file for a spreadsheet"
+msgstr "पार्ट्स लिस्ट (या बेंड टेबल) स्प्रेडशीट के लिए CSV फ़ाइल के रूप में"
+
+#: fission180/drawing_export_ui.py
+msgid "The sheet as a DWG file (needs a DWG converter program; a DXF otherwise)"
+msgstr "शीट DWG फ़ाइल के रूप में (DWG कन्वर्टर प्रोग्राम चाहिए; नहीं तो DXF)"
+
+#: fission180/drawing_export_ui.py
+msgid "This drawing has no table to export: make the parts list first (TABLES > Parts List), then Export CSV."
+msgstr "इस ड्रॉइंग में एक्सपोर्ट करने के लिए कोई टेबल नहीं है: पहले पार्ट्स लिस्ट बनाएँ (टेबल > पार्ट्स लिस्ट), फिर “CSV एक्सपोर्ट करें”।"
+
+#: fission180/drawing_fits.py
+msgid "A fit ends with the shaft's class (small letter), like H7/g6."
+msgstr "फ़िट शाफ़्ट की क्लास (अंग्रेज़ी का छोटा अक्षर) पर खत्म होता है, जैसे H7/g6।"
+
+#: fission180/drawing_fits.py
+msgid "A fit starts with the hole's class (capital letter), like H7/g6."
+msgstr "फ़िट होल की क्लास (अंग्रेज़ी का बड़ा अक्षर) से शुरू होता है, जैसे H7/g6।"
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Clearance"
+msgstr "क्लियरेंस"
+
+#: fission180/drawing_fits.py
+msgid "Close running"
+msgstr "क्लोज़ रनिंग"
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Force"
+msgstr "फ़ोर्स"
+
+#: fission180/drawing_fits.py
+msgid "Free running"
+msgstr "फ़्री रनिंग"
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Interference"
+msgstr "इंटरफ़ेरेंस"
+
+#: fission180/drawing_fits.py
+msgid "ISO fits are tabled for sizes from 0 to {max_size} mm: this size is {size}."
+msgstr "ISO फ़िट की टेबल 0 से {max_size} mm तक के साइज़ के लिए है: यह साइज़ {size} है।"
+
+#: fission180/drawing_fits.py
+msgid "IT{grade} is not a grade Fission 180 knows (1 to 16)."
+msgstr "IT{grade} ऐसा ग्रेड नहीं है जिसे Fission 180 जानता हो (1 से 16)।"
+
+#: fission180/drawing_fits.py
+msgid "IT{grade} is not a grade Fission 180 knows (IT1 to IT16)."
+msgstr "IT{grade} ऐसा ग्रेड नहीं है जिसे Fission 180 जानता हो (IT1 से IT16)।"
+
+#: fission180/drawing_fits.py
+msgid "Locational clearance"
+msgstr "लोकेशनल क्लियरेंस"
+
+#: fission180/drawing_fits.py
+msgid "Locational interference"
+msgstr "लोकेशनल इंटरफ़ेरेंस"
+
+#: fission180/drawing_fits.py
+msgid "Locational transition"
+msgstr "लोकेशनल ट्रांज़िशन"
+
+#: fission180/drawing_fits.py
+msgid "Locational transition (tighter)"
+msgstr "लोकेशनल ट्रांज़िशन (ज़्यादा कसा हुआ)"
+
+#: fission180/drawing_fits.py
+msgid "Loose running"
+msgstr "लूज़ रनिंग"
+
+#: fission180/drawing_fits.py
+msgid "Medium drive"
+msgstr "मीडियम ड्राइव"
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Sliding"
+msgstr "स्लाइडिंग"
+
+#: fission180/drawing_fits.py
+msgid "The {letter} deviation starts above 24 mm (ISO 286): this size is {size}."
+msgstr "{letter} डेविएशन 24 mm से ऊपर शुरू होता है (ISO 286): यह साइज़ {size} है।"
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Transition"
+msgstr "ट्रांज़िशन"
+
+#: fission180/drawing_fits.py
+msgid "Type a fit like H7/g6 (hole class / shaft class)."
+msgstr "H7/g6 जैसा फ़िट लिखें (होल की क्लास / शाफ़्ट की क्लास)।"
+
+#: fission180/drawing_fits.py
+msgid "Type a tolerance class like H7 (hole) or g6 (shaft)."
+msgstr "H7 (होल) या g6 (शाफ़्ट) जैसी टॉलरेंस क्लास लिखें।"
+
+#: fission180/drawing_fits.py
+msgid "unknown"
+msgstr "अज्ञात"
+
+#: fission180/drawing_fits.py
+msgid "{letter} is not a shaft letter Fission 180 knows."
+msgstr "{letter} शाफ़्ट का ऐसा अक्षर नहीं है जिसे Fission 180 जानता हो।"
+
+#: fission180/drawing_fits.py
+msgid "{letter} is not a tolerance letter Fission 180 knows (holes {holes}, shafts {shafts})."
+msgstr "{letter} टॉलरेंस का ऐसा अक्षर नहीं है जिसे Fission 180 जानता हो (होल {holes}, शाफ़्ट {shafts})।"
+
+#: fission180/drawing_holenote.py
+msgid "That circle is no hole or thread: click the edge of a hole (a circle) on a view, where you look straight into the hole."
+msgstr "वह सर्कल होल या थ्रेड नहीं है: ऐसे व्यू में होल की एज (सर्कल) पर क्लिक करें जिसमें होल सीधे सामने से दिखे।"
+
+#: fission180/drawing_holetable.py
+msgid "This view shows no hole end on: use a view that looks straight into the holes (the Top view of a plate)."
+msgstr "इस व्यू में कोई होल सामने से नहीं दिखता: ऐसा व्यू इस्तेमाल करें जिसमें होल सीधे सामने से दिखें (प्लेट का ऊपर का व्यू)।"
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click a corner (or any point) of the same view."
+msgstr "उसी व्यू के किसी कोने (या किसी भी पॉइंट) पर क्लिक करें।"
+
+#: fission180/drawing_holetable_ui.py
+#: fission180/drawing_ui.py
+msgid "Click on a view."
+msgstr "किसी व्यू पर क्लिक करें।"
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click the origin: the corner X and Y are measured from."
+msgstr "ओरिजिन पर क्लिक करें: वह कोना जहाँ से X और Y मापे जाते हैं।"
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click the view whose holes the table lists (it looks straight into them)."
+msgstr "जिस व्यू के होल टेबल में लिखने हैं उस पर क्लिक करें (उसमें होल सीधे सामने से दिखते हैं)।"
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click the view, the origin and where the table goes first."
+msgstr "पहले व्यू पर, ओरिजिन पर और जहाँ टेबल जानी है वहाँ क्लिक करें।"
+
+#: fission180/drawing_holetable_ui.py
+#: fission180/ribbon_config.py
+msgid "Hole Table"
+msgstr "होल टेबल"
+
+#: fission180/drawing_holetable_ui.py
+msgid "Hole table with {n} hole. OK to finish."
+msgid_plural "Hole table with {n} holes. OK to finish."
+msgstr[0] "{n} होल वाली होल टेबल। पूरा करने के लिए “ठीक है” पर क्लिक करें।"
+msgstr[1] "{n} होल वाली होल टेबल। पूरा करने के लिए “ठीक है” पर क्लिक करें।"
+
+#: fission180/drawing_holetable_ui.py
+msgid "Place a view first: the hole table lists its holes."
+msgstr "पहले व्यू रखें: होल टेबल में उसी के होल आते हैं।"
+
+#: fission180/drawing_holetable_ui.py
+msgid "The holes of a view: tags, X and Y from an origin, size and thread"
+msgstr "व्यू के होल: टैग, ओरिजिन से X और Y, साइज़ और थ्रेड"
+
+#: fission180/drawing_holetable_ui.py
+msgid "This view shows no hole end on: click a view that looks straight into the holes."
+msgstr "इस व्यू में कोई होल सामने से नहीं दिखता: ऐसे व्यू पर क्लिक करें जिसमें होल सीधे सामने से दिखें।"
+
+#: fission180/drawing_late.py
+msgid "Drawing {page}, which follows the design..."
+msgstr "ड्रॉइंग “{page}” को डिज़ाइन के अनुसार अपडेट किया जा रहा है..."
+
+#: fission180/drawing_late.py
+msgid "Stopped: {page} was not drawn to the end, so nothing was written."
+msgstr "रोका गया: ड्रॉइंग “{page}” पूरी नहीं बनी, इसलिए कुछ भी नहीं लिखा गया।"
+
+#: fission180/drawing_menu_ui.py
+#: fission180/drawing_ui.py
+msgid "Edit Title Block"
+msgstr "टाइटल ब्लॉक एडिट करें"
+
+#: fission180/drawing_menu_ui.py
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Edit View"
+msgstr "व्यू एडिट करें"
+
+#: fission180/drawing_menu_ui.py
+msgid "Edit {kind}"
+msgstr "{kind} एडिट करें"
+
+#: fission180/drawing_menu_ui.py
+msgid "Open the dialog of what was right-clicked on the sheet"
+msgstr "शीट पर जिस चीज़ पर राइट-क्लिक किया गया उसका डायलॉग खोलें"
+
+#: fission180/drawing_pdf.py
+msgid "No PDF to merge."
+msgstr "मर्ज करने के लिए कोई PDF नहीं है।"
+
+#: fission180/drawing_pdf.py
+msgid "Object {number} has no end."
+msgstr "ऑब्जेक्ट {number} का अंत नहीं मिला।"
+
+#: fission180/drawing_pdf.py
+msgid "Object {number} is not where the PDF's table says."
+msgstr "ऑब्जेक्ट {number} वहाँ नहीं है जहाँ PDF की टेबल बताती है।"
+
+#: fission180/drawing_pdf.py
+msgid "PDF {number} has no page tree."
+msgstr "PDF {number} में पेज ट्री नहीं है।"
+
+#: fission180/drawing_pdf.py
+msgid "This PDF has no cross-reference table (startxref missing)."
+msgstr "इस PDF में क्रॉस-रेफ़रेंस टेबल नहीं है (startxref मौजूद नहीं)।"
+
+#: fission180/drawing_pdf.py
+msgid "This PDF uses a cross-reference stream: it cannot be merged here."
+msgstr "यह PDF क्रॉस-रेफ़रेंस स्ट्रीम इस्तेमाल करता है: इसे यहाँ मर्ज नहीं किया जा सकता।"
+
+#: fission180/drawing_pdf.py
+msgid "This PDF's cross-reference table could not be read."
+msgstr "इस PDF की क्रॉस-रेफ़रेंस टेबल को पढ़ा नहीं जा सका।"
+
+#: fission180/drawing_pdf_export.py
+msgid "cut off"
+msgstr "लिखना बीच में रुक गया"
+
+#: fission180/drawing_pdf_export.py
+msgid "Stopped: no PDF was written."
+msgstr "रोका गया: कोई PDF नहीं लिखा गया।"
+
+#: fission180/drawing_pdf_export.py
+msgid "There is no sheet to export."
+msgstr "एक्सपोर्ट करने के लिए कोई शीट नहीं है।"
+
+#: fission180/drawing_pdf_export.py
+msgid "Writing the PDF..."
+msgstr "PDF लिखा जा रहा है..."
+
+#: fission180/drawing_print_ui.py
+msgctxt "make the sheet smaller, to the paper"
+msgid "Fit"
+msgstr "फ़िट"
+
+#: fission180/drawing_print_ui.py
+msgid "Fit makes the sheet smaller: nothing can be measured on the paper at its scale then. 1:1 keeps the size and leaves out what does not fit."
+msgstr "“फ़िट” शीट को छोटा करता है: तब कागज़ पर उसके स्केल से कुछ नहीं मापा जा सकता। 1:1 साइज़ बनाए रखता है और जो नहीं आता उसे छोड़ देता है।"
+
+#: fission180/drawing_print_ui.py
+#: fission180/ribbon_config.py
+msgid "Print"
+msgstr "प्रिंट करें"
+
+#: fission180/drawing_print_ui.py
+msgid "Print the drawing's sheets at their real size (Ctrl+P)"
+msgstr "ड्रॉइंग की शीट उनके असली साइज़ में प्रिंट करें (Ctrl+P)"
+
+#: fission180/drawing_print_ui.py
+msgid "Sent {n} sheet to the printer, made smaller to fit ({percent} %)."
+msgid_plural "Sent {n} sheets to the printer, made smaller to fit ({percent} %)."
+msgstr[0] "{n} शीट प्रिंटर को भेजी गई, कागज़ के हिसाब से छोटी करके ({percent}%)।"
+msgstr[1] "{n} शीट प्रिंटर को भेजी गईं, कागज़ के हिसाब से छोटी करके ({percent}%)।"
+
+#: fission180/drawing_print_ui.py
+msgid "Sent {n} sheet to the printer."
+msgid_plural "Sent {n} sheets to the printer."
+msgstr[0] "{n} शीट प्रिंटर को भेजी गई।"
+msgstr[1] "{n} शीट प्रिंटर को भेजी गईं।"
+
+#: fission180/drawing_print_ui.py
+msgid "The drawing could not be printed: {error}"
+msgstr "ड्रॉइंग को प्रिंट नहीं किया जा सका: {error}"
+
+#: fission180/drawing_print_ui.py
+msgid "The drawing opens in your PDF viewer: press Ctrl+P there and choose Actual size (100 %) to print it 1:1."
+msgstr "ड्रॉइंग आपके PDF व्यूअर में खुलती है: 1:1 प्रिंट करने के लिए वहाँ Ctrl+P दबाएँ और वास्तविक साइज़ (Actual size, 100%) चुनें।"
+
+#: fission180/drawing_print_ui.py
+msgid "The printer cannot be used now: look whether it is on and connected, or choose another."
+msgstr "प्रिंटर अभी इस्तेमाल नहीं किया जा सकता: देखें कि वह चालू और कनेक्टेड है या नहीं, या दूसरा चुनें।"
+
+#: fission180/drawing_print_ui.py
+msgid "The printer stopped after {n} sheet."
+msgid_plural "The printer stopped after {n} sheets."
+msgstr[0] "प्रिंटर {n} शीट के बाद रुक गया।"
+msgstr[1] "प्रिंटर {n} शीट के बाद रुक गया।"
+
+#: fission180/drawing_print_ui.py
+msgid "The sheet is {width} x {height} mm, the paper {paper_width} x {paper_height} mm."
+msgstr "शीट {width} x {height} mm की है, कागज़ {paper_width} x {paper_height} mm का।"
+
+#: fission180/drawing_print_ui.py
+msgid "There is no such sheet to print: look at the page range."
+msgstr "प्रिंट करने के लिए ऐसी कोई शीट नहीं है: पेज की रेंज देखें।"
+
+#: fission180/drawing_print_ui.py
+msgid "{sheet} cannot be drawn: open it once."
+msgstr "“{sheet}” को बनाया नहीं जा सकता: उसे एक बार खोलें।"
+
+#: fission180/drawing_revisions.py
+msgid "This sheet already has a revision table: double-click it to edit."
+msgstr "इस शीट पर रिविज़न टेबल पहले से है: एडिट करने के लिए उस पर डबल-क्लिक करें।"
+
+#: fission180/drawing_revisions_ui.py
+msgid "Add Revision"
+msgstr "रिविज़न जोड़ें"
+
+#: fission180/drawing_revisions_ui.py
+msgctxt "who made the revision, a table's heading"
+msgid "BY"
+msgstr "किसने"
+
+#: fission180/drawing_revisions_ui.py
+msgid "Click a row first."
+msgstr "पहले किसी रो पर क्लिक करें।"
+
+#: fission180/drawing_revisions_ui.py
+msgid "DATE"
+msgstr "तारीख"
+
+#: fission180/drawing_revisions_ui.py
+msgid "Delete Row"
+msgstr "रो हटाएँ"
+
+#: fission180/drawing_revisions_ui.py
+msgid "DESCRIPTION"
+msgstr "विवरण"
+
+#: fission180/drawing_revisions_ui.py
+msgctxt "revision, a table's heading"
+msgid "REV"
+msgstr "REV"
+
+#: fission180/drawing_revisions_ui.py
+#: fission180/ribbon_config.py
+msgid "Revision Table"
+msgstr "रिविज़न टेबल"
+
+#: fission180/drawing_revisions_ui.py
+msgid "The sheet's revisions: what changed, when and by whom"
+msgstr "शीट के रिविज़न: क्या बदला, कब और किसने बदला"
+
+#: fission180/drawing_revisions_ui.py
+msgid "Type into the rows; Add Revision for a new one. OK keeps the table."
+msgstr "रो में लिखें; नई रो के लिए “रिविज़न जोड़ें”। टेबल रखने के लिए “ठीक है” पर क्लिक करें।"
+
+#: fission180/drawing_settings.py
+msgid "Choose a line width between {low} and {high} mm (it is measured on the paper)."
+msgstr "लाइन की चौड़ाई {low} और {high} mm के बीच चुनें (यह कागज़ पर मापी जाती है)।"
+
+#: fission180/drawing_settings.py
+msgid "Choose a text height between {low} and {high} mm (it is measured on the paper)."
+msgstr "टेक्स्ट की ऊँचाई {low} और {high} mm के बीच चुनें (यह कागज़ पर मापी जाती है)।"
+
+#: fission180/drawing_settings.py
+msgid "Choose first angle or third angle."
+msgstr "फ़र्स्ट एंगल या थर्ड एंगल चुनें।"
+
+#: fission180/drawing_settings.py
+msgid "First angle"
+msgstr "फ़र्स्ट एंगल"
+
+#: fission180/drawing_settings.py
+msgid "Lay dimensions out by the standard, Aligned or Level."
+msgstr "डाइमेंशन का लेआउट चुनें: स्टैंडर्ड के अनुसार, अलाइन्ड या हॉरिज़ॉन्टल।"
+
+#: fission180/drawing_settings.py
+msgid "The line width is a number of millimetres."
+msgstr "लाइन की चौड़ाई मिलीमीटर में संख्या होती है।"
+
+#: fission180/drawing_settings.py
+msgid "The text height is a number of millimetres."
+msgstr "टेक्स्ट की ऊँचाई मिलीमीटर में संख्या होती है।"
+
+#: fission180/drawing_settings.py
+msgid "Third angle"
+msgstr "थर्ड एंगल"
+
+#: fission180/drawing_settings.py
+msgid "{given} is no fraction of an inch: choose one of {fractions}."
+msgstr "{given} इंच की मान्य भिन्न नहीं है: इनमें से एक चुनें: {fractions}।"
+
+#: fission180/drawing_settings.py
+msgid "{given} is no precision: choose one of {precisions}."
+msgstr "{given} मान्य प्रिसिज़न नहीं है: इनमें से एक चुनें: {precisions}।"
+
+#: fission180/drawing_settings_ui.py
+msgid "1 3/8 instead of 1.375. A dimension's own precision goes first."
+msgstr "1.375 के बजाय 1 3/8। डाइमेंशन की अपनी प्रिसिज़न को वरीयता मिलती है।"
+
+#: fission180/drawing_settings_ui.py
+msgid "Aligned with the line (ISO)"
+msgstr "लाइन के साथ अलाइन्ड (ISO)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Alternate units in brackets ({other})"
+msgstr "ब्रैकेट में वैकल्पिक यूनिट ({other})"
+
+#: fission180/drawing_settings_ui.py
+#: fission180/prefs_core.py
+msgid "Angular precision"
+msgstr "एंगुलर प्रिसिज़न"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (aligned)"
+msgstr "स्टैंडर्ड के अनुसार (अलाइन्ड)"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (first angle)"
+msgstr "स्टैंडर्ड के अनुसार (फ़र्स्ट एंगल)"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (level)"
+msgstr "स्टैंडर्ड के अनुसार (हॉरिज़ॉन्टल)"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (third angle)"
+msgstr "स्टैंडर्ड के अनुसार (थर्ड एंगल)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Chosen when the drawing was made. A sheet's standard and size: right-click the sheet's tab > Sheet Settings."
+msgstr "ड्रॉइंग बनाते समय चुना गया। शीट का स्टैंडर्ड और साइज़: शीट के टैब पर राइट-क्लिक करें > शीट सेटिंग्स।"
+
+#: fission180/drawing_settings_ui.py
+msgid "Decimal"
+msgstr "दशमलव"
+
+#: fission180/drawing_settings_ui.py
+msgid "Default (up to {count} decimals)"
+msgstr "डिफ़ॉल्ट (दशमलव के {count} अंक तक)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Dimension text"
+msgstr "डाइमेंशन का टेक्स्ट"
+
+#: fission180/drawing_settings_ui.py
+msgid "For every sheet of this drawing. A dimension's own settings go first."
+msgstr "इस ड्रॉइंग की हर शीट के लिए। डाइमेंशन की अपनी सेटिंग्स को वरीयता मिलती है।"
+
+#: fission180/drawing_settings_ui.py
+msgid "Fractions to {fraction}"
+msgstr "{fraction} तक की भिन्नें"
+
+#: fission180/drawing_settings_ui.py
+#: fission180/electronics_fab_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Inches"
+msgstr "इंच"
+
+#: fission180/drawing_settings_ui.py
+msgid "Large (5 mm)"
+msgstr "बड़ा (5 mm)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Leading zeros (0.5)"
+msgstr "शुरू के शून्य (0.5)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Level, in the line (ASME)"
+msgstr "हॉरिज़ॉन्टल, लाइन के बीच में (ASME)"
+
+#: fission180/drawing_settings_ui.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+msgid "Line width"
+msgstr "लाइन की चौड़ाई"
+
+#: fission180/drawing_settings_ui.py
+msgid "Linear precision"
+msgstr "लीनियर प्रिसिज़न"
+
+#: fission180/drawing_settings_ui.py
+msgid "Medium (3.5 mm)"
+msgstr "मध्यम (3.5 mm)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Of visible edges; hidden and other thin lines are half as wide."
+msgstr "दिखने वाली एज की; छिपी और दूसरी पतली लाइनें इससे आधी चौड़ी होती हैं।"
+
+#: fission180/drawing_settings_ui.py
+msgid "Small (2.5 mm)"
+msgstr "छोटा (2.5 mm)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Standard, units"
+msgstr "स्टैंडर्ड, यूनिट"
+
+#: fission180/drawing_settings_ui.py
+msgid "Text height"
+msgstr "टेक्स्ट की ऊँचाई"
+
+#: fission180/drawing_settings_ui.py
+msgid "Text height, decimals, units and line widths of the whole drawing"
+msgstr "पूरी ड्रॉइंग के टेक्स्ट की ऊँचाई, दशमलव, यूनिट और लाइन की चौड़ाई"
+
+#: fission180/drawing_settings_ui.py
+msgid "Trailing zeros (2.50)"
+msgstr "अंत के शून्य (2.50)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Units after the value (12 {units})"
+msgstr "मान के बाद यूनिट (12 {units})"
+
+#: fission180/drawing_settings_ui.py
+msgid "Use these for new drawings too"
+msgstr "नई ड्रॉइंग के लिए भी यही इस्तेमाल करें"
+
+#: fission180/drawing_sheets.py
+#: fission180/drawing_sheets_ui.py
+msgid "A drawing keeps at least one sheet: delete the whole drawing in the browser (Drawings folder) instead."
+msgstr "ड्रॉइंग में कम से कम एक शीट रहती है: इसके बजाय पूरी ड्रॉइंग को ब्राउज़र में हटाएँ (“ड्रॉइंग” फ़ोल्डर)।"
+
+#: fission180/drawing_sheets.py
+msgid "Another sheet of this drawing is called {name}."
+msgstr "इस ड्रॉइंग की दूसरी शीट का नाम “{name}” है।"
+
+#: fission180/drawing_sheets.py
+msgid "Give the sheet a name."
+msgstr "शीट को नाम दें।"
+
+#: fission180/drawing_sheets.py
+msgid "That file is not a picture that can be read: {reason}"
+msgstr "यह फ़ाइल ऐसी इमेज नहीं है जिसे पढ़ा जा सके: {reason}"
+
+#: fission180/drawing_sheets.py
+msgid "{standard} has no {sheet} sheet: choose one of {sizes}."
+msgstr "{standard} में {sheet} शीट नहीं है: इनमें से एक चुनें: {sizes}।"
+
+#: fission180/drawing_sheets_ui.py
+msgid "A new empty sheet in this drawing (also the + of the sheet bar)"
+msgstr "इस ड्रॉइंग में एक नई खाली शीट (शीट बार के + से भी)"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+#: fission180/electronics_sch_ui.py
+msgid "Delete Sheet"
+msgstr "शीट हटाएँ"
+
+#: fission180/drawing_sheets_ui.py
+msgid "Delete the active sheet and everything on it"
+msgstr "एक्टिव शीट और उस पर मौजूद सब कुछ हटाएँ"
+
+#: fission180/drawing_sheets_ui.py
+msgid "Document Settings..."
+msgstr "डॉक्यूमेंट सेटिंग्स..."
+
+#: fission180/drawing_sheets_ui.py
+msgid "Move Sheet"
+msgstr "शीट मूव करें"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+#: fission180/electronics_sch_ui.py
+msgid "New Sheet"
+msgstr "नई शीट"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+#: fission180/electronics_sch_ui.py
+msgid "Rename Sheet"
+msgstr "शीट का नाम बदलें"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+msgid "Sheet Settings"
+msgstr "शीट सेटिंग्स"
+
+#: fission180/drawing_sheets_ui.py
+msgid "Sheet Settings..."
+msgstr "शीट सेटिंग्स..."
+
+#: fission180/drawing_sheets_ui.py
+msgid "Sheet {number}: right-click for more"
+msgstr "शीट {number}: और विकल्पों के लिए राइट-क्लिक करें"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/drawing_ui.py
+#: fission180/electronics_sch_ui.py
+msgid "Sheets"
+msgstr "शीट"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/drawing_ui.py
+#: fission180/gear_ui.py
+#: fission180/hardware_ui.py
+msgctxt "a norm, like ISO or ASME"
+msgid "Standard"
+msgstr "स्टैंडर्ड"
+
+#: fission180/drawing_sheets_ui.py
+msgid "The sheet is smaller now: move {objects} onto it (MODIFY > Move)."
+msgstr "शीट अब छोटी है: {objects} को उस पर ले आएँ (मॉडिफ़ाई > मूव करें)।"
+
+#: fission180/drawing_sheets_ui.py
+msgid "{name} ({w} x {h} mm)"
+msgstr "{name} ({w} x {h} mm)"
+
+#: fission180/drawing_sketch_core.py
+msgid "The circle's radius must be more than 0."
+msgstr "सर्कल का रेडियस 0 से ज़्यादा होना चाहिए।"
+
+#: fission180/drawing_sketch_core.py
+msgid "The line's two ends are the same point."
+msgstr "लाइन के दोनों सिरे एक ही पॉइंट हैं।"
+
+#: fission180/drawing_sketch_core.py
+msgid "The text height is between 0.5 and 100 mm."
+msgstr "टेक्स्ट की ऊँचाई 0.5 और 100 mm के बीच होती है।"
+
+#: fission180/drawing_sketch_core.py
+msgid "Type the text first."
+msgstr "पहले टेक्स्ट लिखें।"
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+#: fission180/electronics_pcb_ui.py
+msgid "Circle"
+msgstr "सर्कल"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click a point of the circle or type its diameter."
+msgstr "सर्कल के किसी पॉइंट पर क्लिक करें या उसका डायमीटर लिखें।"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click a shape to take it away"
+msgstr "किसी शेप को हटाने के लिए उस पर क्लिक करें"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click a shape, then where that point of it goes"
+msgstr "किसी शेप पर क्लिक करें, फिर जहाँ उसका वह पॉइंट जाना है"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click its next point or type its length. Enter or Esc ends the line."
+msgstr "उसके अगले पॉइंट पर क्लिक करें या उसकी लंबाई लिखें। Enter या Esc से लाइन पूरी होती है।"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click on a shape of this sketch."
+msgstr "इस स्केच के किसी शेप पर क्लिक करें।"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click one corner of the rectangle."
+msgstr "रेक्टेंगल के एक कोने पर क्लिक करें।"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the centre of the circle."
+msgstr "सर्कल के सेंटर पर क्लिक करें।"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the centre, then a point of the circle"
+msgstr "सेंटर पर क्लिक करें, फिर सर्कल के किसी पॉइंट पर"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the opposite corner, or type the width, Tab, the height."
+msgstr "सामने वाले कोने पर क्लिक करें, या चौड़ाई लिखें, Tab दबाएँ, फिर ऊँचाई।"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the points of a line one after the other; Enter or Esc ends it"
+msgstr "लाइन के पॉइंट पर एक के बाद एक क्लिक करें; Enter या Esc से लाइन पूरी होती है"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the shape to move."
+msgstr "जिस शेप को मूव करना है उस पर क्लिक करें।"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the shape to take away."
+msgstr "जिस शेप को हटाना है उस पर क्लिक करें।"
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the view to draw on, or an empty place of the sheet."
+msgstr "जिस व्यू पर बनाना है उस पर, या शीट की खाली जगह पर क्लिक करें।"
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_sch_tools.py
+msgid "Click two opposite corners"
+msgstr "दो आमने-सामने के कोनों पर क्लिक करें"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click where the line starts."
+msgstr "जहाँ से लाइन शुरू होती है वहाँ क्लिक करें।"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Draw lines, rectangles, circles and texts on the sheet or on a view"
+msgstr "शीट या व्यू पर लाइनें, रेक्टेंगल, सर्कल और टेक्स्ट बनाएँ"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Nothing is drawn yet: draw something, or Cancel."
+msgstr "अभी कुछ नहीं बनाया गया है: कुछ बनाएँ, या “रद्द करें”।"
+
+#: fission180/drawing_sketch_ui.py
+msgid "OK keeps the sketch, Cancel throws the changes away."
+msgstr "“ठीक है” स्केच को रखता है, “रद्द करें” बदलावों को छोड़ देता है।"
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+msgid "Rectangle"
+msgstr "रेक्टेंगल"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Type the text below, then click where it starts"
+msgstr "नीचे टेक्स्ट लिखें, फिर जहाँ से वह शुरू होगा वहाँ क्लिक करें"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Type the text, then click where it starts."
+msgstr "टेक्स्ट लिखें, फिर जहाँ से वह शुरू होगा वहाँ क्लिक करें।"
+
+#: fission180/drawing_templates.py
+msgid "A template's name cannot have {signs} in it."
+msgstr "टेम्पलेट के नाम में {signs} नहीं हो सकते।"
+
+#: fission180/drawing_templates.py
+msgid "Blank sheet (frame only)"
+msgstr "खाली शीट (सिर्फ़ फ़्रेम)"
+
+#: fission180/drawing_templates.py
+msgid "Fission 180 title block"
+msgstr "Fission 180 टाइटल ब्लॉक"
+
+#: fission180/drawing_templates.py
+msgid "Give the template a name of its own."
+msgstr "टेम्पलेट को उसका अपना नाम दें।"
+
+#: fission180/drawing_templates.py
+msgid "The template {name} cannot be read: {error}"
+msgstr "टेम्पलेट “{name}” को पढ़ा नहीं जा सकता: {error}"
+
+#: fission180/drawing_templates_ui.py
+msgid "A name for this template"
+msgstr "इस टेम्पलेट का नाम"
+
+#: fission180/drawing_templates_ui.py
+msgid "Add Field"
+msgstr "फ़ील्ड जोड़ें"
+
+#: fission180/drawing_templates_ui.py
+msgid "Caption"
+msgstr "कैप्शन"
+
+#: fission180/drawing_templates_ui.py
+msgid "Click a field first."
+msgstr "पहले किसी फ़ील्ड पर क्लिक करें।"
+
+#: fission180/drawing_templates_ui.py
+msgid "Delete Field"
+msgstr "फ़ील्ड हटाएँ"
+
+#: fission180/drawing_templates_ui.py
+msgctxt "of a title block"
+msgid "Field"
+msgstr "फ़ील्ड"
+
+#: fission180/drawing_templates_ui.py
+msgid "Fission 180's"
+msgstr "Fission 180 का"
+
+#: fission180/drawing_templates_ui.py
+msgid "Lay out a title block of your own and save it as a template for new drawings"
+msgstr "अपने टाइटल ब्लॉक का लेआउट बनाएँ और नई ड्रॉइंग के लिए उसे टेम्पलेट के रूप में सेव करें"
+
+#: fission180/drawing_templates_ui.py
+msgid "Lay out the title block's fields; save it as a template for new drawings"
+msgstr "टाइटल ब्लॉक के फ़ील्ड का लेआउट बनाएँ; नई ड्रॉइंग के लिए उसे टेम्पलेट के रूप में सेव करें"
+
+#: fission180/drawing_templates_ui.py
+#: fission180/ribbon_config.py
+msgid "New Drawing Template"
+msgstr "नया ड्रॉइंग टेम्पलेट"
+
+#: fission180/drawing_templates_ui.py
+#: fission180/manufacture_templates_ui.py
+msgid "Save as Template"
+msgstr "टेम्पलेट के रूप में सेव करें"
+
+#: fission180/drawing_templates_ui.py
+msgid "Saved: Create Drawing's Template list offers {name}."
+msgstr "सेव हो गया: “ड्रॉइंग बनाएँ” की “टेम्पलेट” सूची में “{name}” मिलता है।"
+
+#: fission180/drawing_templates_ui.py
+msgctxt "how high a field's letters are"
+msgid "Text"
+msgstr "टेक्स्ट"
+
+#: fission180/drawing_templates_ui.py
+msgid "This sheet has no title block (a blank sheet): make the drawing with a title block to lay one out."
+msgstr "इस शीट पर टाइटल ब्लॉक नहीं है (खाली शीट): लेआउट बनाने के लिए ड्रॉइंग टाइटल ब्लॉक के साथ बनाएँ।"
+
+#: fission180/drawing_templates_ui.py
+#: fission180/ribbon_config.py
+msgid "Title Block Layout"
+msgstr "टाइटल ब्लॉक लेआउट"
+
+#: fission180/drawing_templates_ui.py
+msgid "Type into the fields: the title block follows. OK keeps it."
+msgstr "फ़ील्ड में लिखें: टाइटल ब्लॉक साथ-साथ बदलता है। रखने के लिए “ठीक है” पर क्लिक करें।"
+
+#: fission180/drawing_tools.py
+msgid "A centre mark pattern takes circles: click round edges."
+msgstr "सेंटर मार्क पैटर्न सर्कल से बनता है: गोल एज पर क्लिक करें।"
+
+#: fission180/drawing_tools.py
+msgid "Balloon {old} has no row in the parts list."
+msgstr "बैलून {old} की पार्ट्स लिस्ट में कोई रो नहीं है।"
+
+#: fission180/drawing_tools.py
+msgid "Click at least two holes of the pattern."
+msgstr "पैटर्न के कम से कम दो होल पर क्लिक करें।"
+
+#: fission180/drawing_tools.py
+msgid "Item numbers start at 1."
+msgstr "आइटम नंबर 1 से शुरू होते हैं।"
+
+#: fission180/drawing_tools.py
+msgid "That balloon numbers no parts-list row."
+msgstr "वह बैलून पार्ट्स लिस्ट की किसी रो का नंबर नहीं दिखाता।"
+
+#: fission180/drawing_tools.py
+msgid "There is no parts list to renumber."
+msgstr "फिर से नंबर देने के लिए कोई पार्ट्स लिस्ट नहीं है।"
+
+#: fission180/drawing_tools.py
+msgid "These holes lie neither on one line nor on one circle: click the holes of one pattern (three or more for a circle)."
+msgstr "ये होल न एक लाइन पर हैं और न एक सर्कल पर: एक ही पैटर्न के होल पर क्लिक करें (सर्कल के लिए तीन या ज़्यादा)।"
+
+#: fission180/drawing_tools_ui.py
+msgid "A pattern is in one view: click holes of the same view."
+msgstr "पैटर्न एक ही व्यू में होता है: उसी व्यू के होल पर क्लिक करें।"
+
+#: fission180/drawing_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "Align Balloons"
+msgstr "बैलून अलाइन करें"
+
+#: fission180/drawing_tools_ui.py
+msgid "Balloon {old} is {new} now. Click the balloon that gets number {number}; Enter or Esc when done."
+msgstr "बैलून {old} अब {new} है। जिस बैलून को नंबर {number} देना है उस पर क्लिक करें; पूरा होने पर Enter या Esc दबाएँ।"
+
+#: fission180/drawing_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "Center Mark Pattern"
+msgstr "सेंटर मार्क पैटर्न"
+
+#: fission180/drawing_tools_ui.py
+msgid "Centre marks on the holes of a pattern and the line or circle through them"
+msgstr "पैटर्न के होल पर सेंटर मार्क और उनसे होकर जाती लाइन या सर्कल"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click a view to turn first."
+msgstr "पहले जिस व्यू को घुमाना है उस पर क्लिक करें।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click a view, a table, a text note or a balloon."
+msgstr "किसी व्यू, टेबल, टेक्स्ट नोट या बैलून पर क्लिक करें।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click at least two balloons first."
+msgstr "पहले कम से कम दो बैलून पर क्लिक करें।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click at least two holes of the pattern first."
+msgstr "पहले पैटर्न के कम से कम दो होल पर क्लिक करें।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click on a balloon."
+msgstr "किसी बैलून पर क्लिक करें।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click on a round edge (a hole)."
+msgstr "किसी गोल एज (होल) पर क्लिक करें।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the balloon that gets number {number}; Enter or Esc when done."
+msgstr "जिस बैलून को नंबर {number} देना है उस पर क्लिक करें; पूरा होने पर Enter या Esc दबाएँ।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the balloons to line up, then press Enter."
+msgstr "जिन बैलून को एक लाइन में लाना है उन पर क्लिक करें, फिर Enter दबाएँ।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the holes of one pattern (round edges), then Enter."
+msgstr "एक पैटर्न के होल (गोल एज) पर क्लिक करें, फिर Enter दबाएँ।"
+
+#: fission180/drawing_tools_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the point to move from."
+msgstr "उस पॉइंट पर क्लिक करें जहाँ से मूव करना है।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the views to turn, then type the angle (counter-clockwise)."
+msgstr "जिन व्यू को घुमाना है उन पर क्लिक करें, फिर कोण लिखें (घड़ी की उलटी दिशा में)।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click what to move first."
+msgstr "पहले जिसे मूव करना है उस पर क्लिक करें।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click what to move: views, the parts list, text or balloons."
+msgstr "जिसे मूव करना है उस पर क्लिक करें: व्यू, पार्ट्स लिस्ट, टेक्स्ट या बैलून।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click where that point goes."
+msgstr "जहाँ वह पॉइंट जाना है वहाँ क्लिक करें।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Give balloons other item numbers; the parts list sorts to them"
+msgstr "बैलून को दूसरे आइटम नंबर दें; पार्ट्स लिस्ट उसी क्रम में लग जाती है"
+
+#: fission180/drawing_tools_ui.py
+msgid "Line balloons up on one level or upright line"
+msgstr "बैलून को एक आड़ी या खड़ी लाइन में लाएँ"
+
+#: fission180/drawing_tools_ui.py
+msgid "Lined up (horizontal). OK keeps it."
+msgstr "एक लाइन में आ गए (हॉरिज़ॉन्टल)। रखने के लिए “ठीक है” पर क्लिक करें।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Lined up (vertical). OK keeps it."
+msgstr "एक लाइन में आ गए (वर्टिकल)। रखने के लिए “ठीक है” पर क्लिक करें।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Move to where their line goes and click."
+msgstr "जहाँ उनकी लाइन जानी है वहाँ जाएँ और क्लिक करें।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Move views, the parts list, text or balloons by two clicks or typed distances"
+msgstr "व्यू, पार्ट्स लिस्ट, टेक्स्ट या बैलून को दो क्लिक या लिखी हुई दूरी से मूव करें"
+
+#: fission180/drawing_tools_ui.py
+msgid "Moved. OK keeps it; type other distances to change it."
+msgstr "मूव हो गया। रखने के लिए “ठीक है” पर क्लिक करें; बदलने के लिए दूसरी दूरियाँ लिखें।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Nothing is lined up yet: click two or more balloons, press Enter, then click where their line goes."
+msgstr "अभी कुछ एक लाइन में नहीं आया है: दो या ज़्यादा बैलून पर क्लिक करें, Enter दबाएँ, फिर जहाँ उनकी लाइन जानी है वहाँ क्लिक करें।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Nothing was moved yet: press Enter and click two points, or type the distances."
+msgstr "अभी कुछ मूव नहीं हुआ: Enter दबाएँ और दो पॉइंट पर क्लिक करें, या दूरियाँ लिखें।"
+
+#: fission180/drawing_tools_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "Number"
+msgstr "नंबर"
+
+#: fission180/drawing_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "Renumber"
+msgstr "फिर से नंबर दें"
+
+#: fission180/drawing_tools_ui.py
+msgid "Renumber changes the parts list's item numbers: make the parts list first (TABLES > Parts List)."
+msgstr "“फिर से नंबर दें” पार्ट्स लिस्ट के आइटम नंबर बदलता है: पहले पार्ट्स लिस्ट बनाएँ (टेबल > पार्ट्स लिस्ट)।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Rotate turns views: click a view."
+msgstr "“घुमाएँ” व्यू को घुमाता है: किसी व्यू पर क्लिक करें।"
+
+#: fission180/drawing_tools_ui.py
+msgid "There are no balloons on this sheet yet (TABLES > Parts List adds them)."
+msgstr "इस शीट पर अभी कोई बैलून नहीं है (टेबल > पार्ट्स लिस्ट से जुड़ते हैं)।"
+
+#: fission180/drawing_tools_ui.py
+msgid "Turn views on the sheet by an angle"
+msgstr "शीट पर व्यू को किसी कोण से घुमाएँ"
+
+#: fission180/drawing_tools_ui.py
+msgid "{count} picked. Click more holes, then Enter."
+msgstr "{count} चुने गए। और होल पर क्लिक करें, फिर Enter दबाएँ।"
+
+#: fission180/drawing_tools_ui.py
+msgid "{count} picked. Click more, or press Enter and click the point to move from (or type the distances)."
+msgstr "{count} चुने गए। और पर क्लिक करें, या Enter दबाएँ और उस पॉइंट पर क्लिक करें जहाँ से मूव करना है (या दूरियाँ लिखें)।"
+
+#: fission180/drawing_tools_ui.py
+msgid "{count} picked. Click more, then press Enter."
+msgstr "{count} चुने गए। और पर क्लिक करें, फिर Enter दबाएँ।"
+
+#: fission180/drawing_track.py
+msgid "A dimension on {sheets} is hidden: what it measured is gone from the part. Undo brings it back."
+msgid_plural "{n} dimensions on {sheets} are hidden: what they measured is gone from the part. Undo brings them back."
+msgstr[0] "{sheets} पर एक डाइमेंशन छिपा है: वह जिसे मापता था वह अब पार्ट में नहीं है। “पूर्ववत करें” से वह लौट आता है।"
+msgstr[1] "{sheets} पर {n} डाइमेंशन छिपे हैं: वे जिसे मापते थे वह अब पार्ट में नहीं है। “पूर्ववत करें” से वे लौट आते हैं।"
+
+#: fission180/drawing_track.py
+msgid "A view on {sheets} is hidden: the part it showed was deleted. Undo brings it back."
+msgid_plural "{n} views on {sheets} are hidden: the part they showed was deleted. Undo brings them back."
+msgstr[0] "{sheets} पर एक व्यू छिपा है: उसमें दिखने वाला पार्ट हटाया गया। “पूर्ववत करें” से वह लौट आता है।"
+msgstr[1] "{sheets} पर {n} व्यू छिपे हैं: उनमें दिखने वाला पार्ट हटाया गया। “पूर्ववत करें” से वे लौट आते हैं।"
+
+#: fission180/drawing_ui.py
+msgid "A centre line midway between two parallel edges"
+msgstr "दो पैरेलल एज के ठीक बीच में सेंटरलाइन"
+
+#: fission180/drawing_ui.py
+msgid "A circle of a view, drawn larger"
+msgstr "व्यू का एक सर्कल, बड़ा करके बनाया हुआ"
+
+#: fission180/drawing_ui.py
+msgid "A dimension measures within one view: pick from the same view."
+msgstr "डाइमेंशन एक ही व्यू के अंदर मापता है: उसी व्यू में चुनें।"
+
+#: fission180/drawing_ui.py
+msgid "A distance along the picked edge or points"
+msgstr "चुनी हुई एज या पॉइंट के साथ-साथ दूरी"
+
+#: fission180/drawing_ui.py
+msgid "A drawing of this design: views, dimensions and a title block on a sheet"
+msgstr "इस डिज़ाइन की ड्रॉइंग: शीट पर व्यू, डाइमेंशन और टाइटल ब्लॉक"
+
+#: fission180/drawing_ui.py
+msgid "A horizontal or vertical distance"
+msgstr "हॉरिज़ॉन्टल या वर्टिकल दूरी"
+
+#: fission180/drawing_ui.py
+msgid "A note on the sheet: click two corners, then type"
+msgstr "शीट पर नोट: दो कोनों पर क्लिक करें, फिर लिखें"
+
+#: fission180/drawing_ui.py
+msgid "A numbered balloon pointing at a component (needs the parts list)"
+msgstr "कंपोनेंट की ओर इशारा करता नंबर वाला बैलून (पार्ट्स लिस्ट चाहिए)"
+
+#: fission180/drawing_ui.py
+msgid "A parts list of the components a view shows, with balloons"
+msgstr "व्यू में दिखने वाले कंपोनेंट की पार्ट्स लिस्ट, बैलून के साथ"
+
+#: fission180/drawing_ui.py
+msgid "A picture of your own in the title block (PNG, JPEG...)"
+msgstr "टाइटल ब्लॉक में आपकी अपनी इमेज (PNG, JPEG...)"
+
+#: fission180/drawing_ui.py
+msgid "A view of the design taken apart: an animation storyboard's end"
+msgstr "अलग-अलग हिस्सों वाले डिज़ाइन का व्यू: एनिमेशन स्टोरीबोर्ड का अंत"
+
+#: fission180/drawing_ui.py
+msgid "A view square to a slanted edge: its face's true shape"
+msgstr "तिरछी एज के परपेंडिकुलर व्यू: उसके फ़ेस का असली शेप"
+
+#: fission180/drawing_ui.py
+msgid "Active (follows the design)"
+msgstr "एक्टिव (डिज़ाइन के साथ बदलता है)"
+
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Aligned"
+msgstr "अलाइन्ड"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+#: fission180/sketch_tools_ui.py
+msgid "Aligned Dimension"
+msgstr "अलाइन्ड डाइमेंशन"
+
+#: fission180/drawing_ui.py
+msgid "All Sheets"
+msgstr "सभी शीट"
+
+#: fission180/drawing_ui.py
+msgid "An exploded drawing: the design as a storyboard of the Animation workspace ends"
+msgstr "एक्सप्लोडेड ड्रॉइंग: डिज़ाइन वैसा जैसा “एनिमेशन” वर्कस्पेस के स्टोरीबोर्ड के अंत में होता है"
+
+#: fission180/drawing_ui.py
+msgid "An isometric view cannot be dimensioned: its lengths are drawn shorter than they are. Dimension a front, top or side view."
+msgstr "आइसोमेट्रिक व्यू पर डाइमेंशन नहीं लगाए जा सकते: उसमें लंबाई असल से छोटी दिखती है। सामने, ऊपर या साइड के व्यू पर डाइमेंशन लगाएँ।"
+
+#: fission180/drawing_ui.py
+#: fission180/parameters.py
+#: fission180/ribbon_config.py
+msgid "Angular Dimension"
+msgstr "एंगुलर डाइमेंशन"
+
+#: fission180/drawing_ui.py
+msgid "Automatic (base, projected, iso)"
+msgstr "ऑटोमैटिक (बेस, प्रोजेक्टेड, आइसो)"
+
+#: fission180/drawing_ui.py
+msgid "Automatic Views"
+msgstr "ऑटोमैटिक व्यू"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Auxiliary View"
+msgstr "ऑक्ज़िलरी व्यू"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Balloon"
+msgstr "बैलून"
+
+#: fission180/drawing_ui.py
+msgid "Balloon {item} placed. Click the next component, or Enter / Esc."
+msgstr "बैलून {item} रखा गया। अगले कंपोनेंट पर क्लिक करें, या Enter / Esc दबाएँ।"
+
+#: fission180/drawing_ui.py
+msgid "Balloons number the parts list's rows: make the parts list first (TABLES > Parts List)."
+msgstr "बैलून पार्ट्स लिस्ट की रो के नंबर दिखाते हैं: पहले पार्ट्स लिस्ट बनाएँ (टेबल > पार्ट्स लिस्ट)।"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Base View"
+msgstr "बेस व्यू"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Break View"
+msgstr "ब्रेक व्यू"
+
+#: fission180/drawing_ui.py
+msgid "By the standard"
+msgstr "स्टैंडर्ड के अनुसार"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Center Mark"
+msgstr "सेंटर मार्क"
+
+#: fission180/drawing_ui.py
+msgid "Center marks"
+msgstr "सेंटर मार्क"
+
+#: fission180/drawing_ui.py
+#: fission180/loft_ui.py
+#: fission180/ribbon_config.py
+#: fission180/surface_ui.py
+msgid "Centerline"
+msgstr "सेंटरलाइन"
+
+#: fission180/drawing_ui.py
+msgid "Centreline added. Click two more edges, or Enter / Esc."
+msgstr "सेंटरलाइन जोड़ी गई। दो और एज पर क्लिक करें, या Enter / Esc दबाएँ।"
+
+#: fission180/drawing_ui.py
+msgid "Change the gap, then OK."
+msgstr "गैप बदलें, फिर “ठीक है”।"
+
+#: fission180/drawing_ui.py
+msgid "Change the options, then OK."
+msgstr "विकल्प बदलें, फिर “ठीक है”।"
+
+#: fission180/drawing_ui.py
+msgid "Change the selected view (or double-click a view)"
+msgstr "चुना हुआ व्यू बदलें (या व्यू पर डबल-क्लिक करें)"
+
+#: fission180/drawing_ui.py
+msgid "Change the text, then OK."
+msgstr "टेक्स्ट बदलें, फिर “ठीक है”।"
+
+#: fission180/drawing_ui.py
+msgid "Choose where the file goes."
+msgstr "चुनें कि फ़ाइल कहाँ जानी है।"
+
+#: fission180/drawing_ui.py
+#: fission180/electronics_board3d_ui.py
+#: fission180/render_panels.py
+msgid "Choose..."
+msgstr "चुनें..."
+
+#: fission180/drawing_ui.py
+msgid "Click a circle or an arc."
+msgstr "किसी सर्कल या आर्क पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click a second point away from the first one."
+msgstr "पहले पॉइंट से दूर किसी दूसरे पॉइंट पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click a straight edge of a view."
+msgstr "व्यू की किसी सीधी एज पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click a straight edge of a view: the new view looks square to it."
+msgstr "व्यू की किसी सीधी एज पर क्लिक करें: नया व्यू उसे परपेंडिकुलर दिशा से देखता है।"
+
+#: fission180/drawing_ui.py
+msgid "Click a straight edge, then click where the view goes."
+msgstr "सीधी एज पर क्लिक करें, फिर जहाँ व्यू जाना है वहाँ क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click an arc or a circle."
+msgstr "किसी आर्क या सर्कल पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+msgid "Click an edge of a component on a view."
+msgstr "व्यू में किसी कंपोनेंट की एज पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click an edge, a circle, or a point; Esc when done."
+msgstr "किसी एज, सर्कल या पॉइंट पर क्लिक करें; पूरा होने पर Esc दबाएँ।"
+
+#: fission180/drawing_ui.py
+msgid "Click circles or arcs on the views; Enter or Esc when done."
+msgstr "व्यू में सर्कल या आर्क पर क्लिक करें; पूरा होने पर Enter या Esc दबाएँ।"
+
+#: fission180/drawing_ui.py
+msgid "Click more points to bend the line, or Enter (or move away from the view) and click to place the section view."
+msgstr "लाइन को मोड़ने के लिए और पॉइंट पर क्लिक करें, या Enter दबाएँ (या व्यू से दूर जाएँ) और सेक्शन व्यू रखने के लिए क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click on a circle or an arc."
+msgstr "किसी सर्कल या आर्क पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click on an edge of a component."
+msgstr "किसी कंपोनेंट की एज पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click on an edge, a circle or a point of a view."
+msgstr "व्यू की किसी एज, सर्कल या पॉइंट पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click the centre of the detail circle."
+msgstr "डिटेल सर्कल के सेंटर पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click the circle's centre and size, then place the detail."
+msgstr "सर्कल के सेंटर और साइज़ के लिए क्लिक करें, फिर डिटेल रखें।"
+
+#: fission180/drawing_ui.py
+msgid "Click the first corner of the text box."
+msgstr "टेक्स्ट बॉक्स के पहले कोने पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click the first of two edges that run side by side."
+msgstr "साथ-साथ चलने वाली दो एज में से पहली पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click the opposite corner (or drag to it)."
+msgstr "सामने वाले कोने पर क्लिक करें (या वहाँ तक ड्रैग करें)।"
+
+#: fission180/drawing_ui.py
+msgid "Click the second point or edge."
+msgstr "दूसरे पॉइंट या दूसरी एज पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click the view and the two ends of the break first."
+msgstr "पहले व्यू पर और ब्रेक के दोनों सिरों पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click the view to break."
+msgstr "जिस व्यू पर ब्रेक लगाना है उस पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the view to cut."
+msgstr "जिस व्यू को काटना है उस पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click the view to project from."
+msgstr "जिस व्यू से प्रोजेक्ट करना है उस पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click the view to take the detail from."
+msgstr "जिस व्यू से डिटेल लेनी है उस पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click the view whose components the table lists."
+msgstr "जिस व्यू के कंपोनेंट टेबल में लिखने हैं उस पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click two corners of the text box first."
+msgstr "पहले टेक्स्ट बॉक्स के दो कोनों पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click where balloon {item} goes."
+msgstr "जहाँ बैलून {item} जाना है वहाँ क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click where the break ends."
+msgstr "जहाँ ब्रेक खत्म होता है वहाँ क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click where the break starts."
+msgstr "जहाँ से ब्रेक शुरू होता है वहाँ क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click where the cut line ends."
+msgstr "जहाँ कट लाइन खत्म होती है वहाँ क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Click where the cut line starts (it snaps to points, centres and middles)."
+msgstr "जहाँ से कट लाइन शुरू होती है वहाँ क्लिक करें (यह पॉइंट, सेंटर और मिडपॉइंट पर स्नैप होती है)।"
+
+#: fission180/drawing_ui.py
+msgid "Contents"
+msgstr "कंटेंट"
+
+#: fission180/drawing_ui.py
+msgid "Could not export: {error}"
+msgstr "एक्सपोर्ट नहीं हो सका: {error}"
+
+#: fission180/drawing_ui.py
+msgid "Could not find that circle's centre point: pick its edge instead."
+msgstr "उस सर्कल का सेंटर पॉइंट नहीं मिला: इसके बजाय उसकी एज चुनें।"
+
+#: fission180/drawing_ui.py
+msgid "Cross lines at the centre of circles and arcs"
+msgstr "सर्कल और आर्क के सेंटर पर क्रॉस लाइनें"
+
+#: fission180/drawing_ui.py
+msgid "Current Sheet"
+msgstr "मौजूदा शीट"
+
+#: fission180/drawing_ui.py
+msgid "Cut a view along a line and show the cut"
+msgstr "व्यू को लाइन पर काटें और कट दिखाएँ"
+
+#: fission180/drawing_ui.py
+msgid "Delete what is selected on the sheet (a view takes its dimensions along) (Del)"
+msgstr "शीट पर चुनी हुई चीज़ें हटाएँ (व्यू के साथ उसके डाइमेंशन भी हटते हैं) (Del)"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Detail View"
+msgstr "डिटेल व्यू"
+
+#: fission180/drawing_ui.py
+#: fission180/parameters.py
+#: fission180/ribbon_config.py
+msgid "Diameter Dimension"
+msgstr "डायमीटर डाइमेंशन"
+
+#: fission180/drawing_ui.py
+msgid "Distance ({unit})"
+msgstr "दूरी ({unit})"
+
+#: fission180/drawing_ui.py
+msgid "Draw the cut line and place the section view first."
+msgstr "पहले कट लाइन बनाएँ और सेक्शन व्यू रखें।"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_ui.py
+msgid "Drawing"
+msgstr "ड्रॉइंग"
+
+#: fission180/drawing_ui.py
+#: fission180/text_ui.py
+msgid "Edit Text"
+msgstr "टेक्स्ट एडिट करें"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Exploded View"
+msgstr "एक्सप्लोडेड व्यू"
+
+#: fission180/drawing_ui.py
+#: fission180/export_ui.py
+#: fission180/parameters_ui.py
+#: fission180/ribbon_config.py
+msgid "Export"
+msgstr "एक्सपोर्ट करें"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Export PDF"
+msgstr "PDF एक्सपोर्ट करें"
+
+#: fission180/drawing_ui.py
+msgid "Export {format}"
+msgstr "{format} एक्सपोर्ट करें"
+
+#: fission180/drawing_ui.py
+#: fission180/export_report_ui.py
+msgid "Exported {file}"
+msgstr "{file} को एक्सपोर्ट किया गया"
+
+#: fission180/drawing_ui.py
+msgid "Fill in the title block (or double-click it)"
+msgstr "टाइटल ब्लॉक भरें (या उस पर डबल-क्लिक करें)"
+
+#: fission180/drawing_ui.py
+msgid "Flat Pattern / {body}"
+msgstr "फ़्लैट पैटर्न / {body}"
+
+#: fission180/drawing_ui.py
+msgid "From Animation..."
+msgstr "एनिमेशन से..."
+
+#: fission180/drawing_ui.py
+msgid "From Design..."
+msgstr "डिज़ाइन से..."
+
+#: fission180/drawing_ui.py
+msgid "Full Assembly"
+msgstr "पूरी असेंबली"
+
+#: fission180/drawing_ui.py
+msgctxt "between the two halves of a broken view"
+msgid "Gap"
+msgstr "गैप"
+
+#: fission180/drawing_ui.py
+msgid "Give the file a name."
+msgstr "फ़ाइल को नाम दें।"
+
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Half"
+msgstr "आधा"
+
+#: fission180/drawing_ui.py
+msgid "Hatch the cut faces"
+msgstr "कटे हुए फ़ेस पर हैच लगाएँ"
+
+#: fission180/drawing_ui.py
+#: fission180/ecad/fab.py
+#: fission180/ecad/fab_view.py
+#: fission180/electronics_pcb_dialogs.py
+msgid "Holes"
+msgstr "होल"
+
+#: fission180/drawing_ui.py
+msgctxt "the text at a view"
+msgid "Label"
+msgstr "लेबल"
+
+#: fission180/drawing_ui.py
+msgid "Leave out the middle of a long view"
+msgstr "लंबे व्यू का बीच का हिस्सा छोड़ें"
+
+#: fission180/drawing_ui.py
+msgid "Lengths, distances, angles, radii and diameters: the kind follows what you pick (D)"
+msgstr "लंबाई, दूरी, कोण, रेडियस और डायमीटर: प्रकार आपकी चुनी हुई चीज़ से तय होता है (D)"
+
+#: fission180/drawing_ui.py
+#: fission180/parameters.py
+#: fission180/ribbon_config.py
+msgid "Linear Dimension"
+msgstr "लीनियर डाइमेंशन"
+
+#: fission180/drawing_ui.py
+#: fission180/simulation_results_panels.py
+msgid "Logo"
+msgstr "लोगो"
+
+#: fission180/drawing_ui.py
+msgid "Manual (place the base view)"
+msgstr "मैनुअल (बेस व्यू खुद रखें)"
+
+#: fission180/drawing_ui.py
+msgid "Move away from the centre to give the circle a size."
+msgstr "सर्कल को साइज़ देने के लिए सेंटर से दूर जाएँ।"
+
+#: fission180/drawing_ui.py
+msgid "Move away from the edge to the side to look from, then click."
+msgstr "एज से उस तरफ़ जाएँ जहाँ से देखना है, फिर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Move away from the edge, then click to place the dimension."
+msgstr "एज से दूर जाएँ, फिर डाइमेंशन रखने के लिए क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Move off the edge to the side to look from, then click."
+msgstr "एज से हटकर उस तरफ़ जाएँ जहाँ से देखना है, फिर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Move off the view to the side (or the corner) the new view should stand on, then click."
+msgstr "व्यू से हटकर उस तरफ़ (या उस कोने की ओर) जाएँ जहाँ नया व्यू रखना है, फिर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Move out and click to set the size of the circle."
+msgstr "बाहर की ओर जाएँ और सर्कल का साइज़ तय करने के लिए क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Move round the view and click to place a projected view; Enter or Esc when done."
+msgstr "व्यू के चारों ओर जाएँ और प्रोजेक्टेड व्यू रखने के लिए क्लिक करें; पूरा होने पर Enter या Esc दबाएँ।"
+
+#: fission180/drawing_ui.py
+msgid "Move the detail view where you want it and click to place it."
+msgstr "डिटेल व्यू को मनचाही जगह ले जाएँ और रखने के लिए क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Move the dimension where you want it and click to place it (or click a second edge)."
+msgstr "डाइमेंशन को मनचाही जगह ले जाएँ और रखने के लिए क्लिक करें (या दूसरी एज पर क्लिक करें)।"
+
+#: fission180/drawing_ui.py
+msgid "Move the table where you want it and click to place its top left corner."
+msgstr "टेबल को मनचाही जगह ले जाएँ और उसका ऊपरी बायाँ कोना रखने के लिए क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Move the view where you want it and click to place it."
+msgstr "व्यू को मनचाही जगह ले जाएँ और रखने के लिए क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Move to the side the section view goes and click to place it."
+msgstr "जिस तरफ़ सेक्शन व्यू जाना है वहाँ जाएँ और रखने के लिए क्लिक करें।"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "New Drawing"
+msgstr "नई ड्रॉइंग"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "New Drawing From Animation"
+msgstr "एनिमेशन से नई ड्रॉइंग"
+
+#: fission180/drawing_ui.py
+msgid "No balloon for {parts}: this view does not show it (hidden behind other parts). Use TABLES > Balloon on a view that does."
+msgid_plural "No balloon for {parts}: this view does not show them (hidden behind other parts). Use TABLES > Balloon on a view that does."
+msgstr[0] "{parts} के लिए बैलून नहीं: वह इस व्यू में नहीं दिखता (दूसरे पार्ट के पीछे छिपा है)। जिस व्यू में दिखता है उस पर टेबल > बैलून इस्तेमाल करें।"
+msgstr[1] "{parts} के लिए बैलून नहीं: वे इस व्यू में नहीं दिखते (दूसरे पार्ट के पीछे छिपे हैं)। जिस व्यू में दिखते हैं उस पर टेबल > बैलून इस्तेमाल करें।"
+
+#: fission180/drawing_ui.py
+msgid "Objects to Cut"
+msgstr "काटे जाने वाले ऑब्जेक्ट"
+
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Offset"
+msgstr "ऑफ़सेट"
+
+#: fission180/drawing_ui.py
+msgid "Open a drawing first: File > New Drawing, or double-click one in the browser."
+msgstr "पहले कोई ड्रॉइंग खोलें: फ़ाइल > नई ड्रॉइंग, या ब्राउज़र में किसी ड्रॉइंग पर डबल-क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Open or make a design first."
+msgstr "पहले कोई डिज़ाइन खोलें या बनाएँ।"
+
+#: fission180/drawing_ui.py
+msgid "Open the {format} afterwards"
+msgstr "बाद में {format} खोलें"
+
+#: fission180/drawing_ui.py
+#: fission180/form_entries.py
+#: fission180/manufacture_setup_ui.py
+#: fission180/pattern_ui.py
+msgid "Orientation"
+msgstr "ओरिएंटेशन"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+#: fission180/search_ui.py
+msgid "Parts List"
+msgstr "पार्ट्स लिस्ट"
+
+#: fission180/drawing_ui.py
+msgid "Parts list with {n} row and {balloons}. OK to finish."
+msgid_plural "Parts list with {n} rows and {balloons}. OK to finish."
+msgstr[0] "पार्ट्स लिस्ट: {n} रो और {balloons}। पूरा करने के लिए “ठीक है” पर क्लिक करें।"
+msgstr[1] "पार्ट्स लिस्ट: {n} रो और {balloons}। पूरा करने के लिए “ठीक है” पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Parts without a tick are drawn whole (screws, pins, shafts)"
+msgstr "जिन पार्ट पर टिक नहीं है वे पूरे बनाए जाते हैं (स्क्रू, पिन, शाफ़्ट)"
+
+#: fission180/drawing_ui.py
+msgid "Pick a base, projected or section view (not a detail view)."
+msgstr "बेस, प्रोजेक्टेड या सेक्शन व्यू चुनें (डिटेल व्यू नहीं)।"
+
+#: fission180/drawing_ui.py
+msgid "Pick a base, projected or section view."
+msgstr "बेस, प्रोजेक्टेड या सेक्शन व्यू चुनें।"
+
+#: fission180/drawing_ui.py
+msgid "Pick an edge of a view seen square (an isometric view's edges are foreshortened)."
+msgstr "सीधे सामने से दिखने वाले व्यू की एज चुनें (आइसोमेट्रिक व्यू की एज असल से छोटी दिखती हैं)।"
+
+#: fission180/drawing_ui.py
+msgid "Pictures (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.svg *.webp)"
+msgstr "इमेज (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.svg *.webp)"
+
+#: fission180/drawing_ui.py
+msgid "Place a base view first (CREATE > Base View)."
+msgstr "पहले बेस व्यू रखें (बनाएँ > बेस व्यू)।"
+
+#: fission180/drawing_ui.py
+msgid "Place a base view first: the parts list lists what it shows."
+msgstr "पहले बेस व्यू रखें: पार्ट्स लिस्ट में वही आता है जो उसमें दिखता है।"
+
+#: fission180/drawing_ui.py
+msgid "Placed."
+msgstr "रखा गया।"
+
+#: fission180/drawing_ui.py
+msgid "Placed. Change Style or Scale later by double-clicking the view; OK."
+msgstr "रखा गया। “स्टाइल” या “स्केल” बाद में व्यू पर डबल-क्लिक करके बदलें; पूरा करने के लिए “ठीक है” पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Placed. Click to place another one; Enter or Esc when done."
+msgstr "रखा गया। एक और रखने के लिए क्लिक करें; पूरा होने पर Enter या Esc दबाएँ।"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Projected View"
+msgstr "प्रोजेक्टेड व्यू"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Radius Dimension"
+msgstr "रेडियस डाइमेंशन"
+
+#: fission180/drawing_ui.py
+msgid "Representation"
+msgstr "रिप्रेज़ेंटेशन"
+
+#: fission180/drawing_ui.py
+msgid "Round Cuts"
+msgstr "गोल कट"
+
+#: fission180/drawing_ui.py
+msgid "Round Extrudes"
+msgstr "गोल एक्सट्रूड"
+
+#: fission180/drawing_ui.py
+msgid "Scope"
+msgstr "दायरा"
+
+#: fission180/drawing_ui.py
+msgid "Section Depth"
+msgstr "सेक्शन की गहराई"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Section View"
+msgstr "सेक्शन व्यू"
+
+#: fission180/drawing_ui.py
+msgid "Select one view on the sheet (or double-click it)."
+msgstr "शीट पर एक व्यू चुनें (या उस पर डबल-क्लिक करें)।"
+
+#: fission180/drawing_ui.py
+msgid "Select views, dimensions, text or balloons on the sheet, then Delete."
+msgstr "शीट पर व्यू, डाइमेंशन, टेक्स्ट या बैलून चुनें, फिर “हटाएँ”।"
+
+#: fission180/drawing_ui.py
+msgid "Sheet Size"
+msgstr "शीट का साइज़"
+
+#: fission180/drawing_ui.py
+msgid "Show the view label"
+msgstr "व्यू का लेबल दिखाएँ"
+
+#: fission180/drawing_ui.py
+#: fission180/simulation_results_panels.py
+msgid "Style"
+msgstr "स्टाइल"
+
+#: fission180/drawing_ui.py
+msgid "Tangent Edges"
+msgstr "टैंजेंट एज"
+
+#: fission180/drawing_ui.py
+msgid "Template"
+msgstr "टेम्पलेट"
+
+#: fission180/drawing_ui.py
+msgid "That circle already has a centre mark."
+msgstr "उस सर्कल पर सेंटर मार्क पहले से है।"
+
+#: fission180/drawing_ui.py
+msgid "That is not one of the parts list's components."
+msgstr "वह पार्ट्स लिस्ट का कंपोनेंट नहीं है।"
+
+#: fission180/drawing_ui.py
+msgid "That is not something a diameter dimension measures."
+msgstr "डायमीटर डाइमेंशन इसे नहीं मापता।"
+
+#: fission180/drawing_ui.py
+msgid "That is not something a linear dimension measures."
+msgstr "लीनियर डाइमेंशन इसे नहीं मापता।"
+
+#: fission180/drawing_ui.py
+msgid "That is not something a radius dimension measures."
+msgstr "रेडियस डाइमेंशन इसे नहीं मापता।"
+
+#: fission180/drawing_ui.py
+msgid "That is not something an aligned dimension measures."
+msgstr "अलाइन्ड डाइमेंशन इसे नहीं मापता।"
+
+#: fission180/drawing_ui.py
+msgid "That is not something an angular dimension measures."
+msgstr "एंगुलर डाइमेंशन इसे नहीं मापता।"
+
+#: fission180/drawing_ui.py
+msgid "The angle between two edges"
+msgstr "दो एज के बीच का कोण"
+
+#: fission180/drawing_ui.py
+msgid "The automatic views could not be made ({error}). Place them yourself: CREATE > Base View, then Projected View."
+msgstr "ऑटोमैटिक व्यू को बनाया नहीं जा सका ({error})। उन्हें खुद रखें: बनाएँ > बेस व्यू, फिर “प्रोजेक्टेड व्यू”।"
+
+#: fission180/drawing_ui.py
+msgid "The circle shows nothing of the part: click its centre again, over the part's lines."
+msgstr "सर्कल में पार्ट का कुछ नहीं दिखता: उसके सेंटर के लिए फिर से क्लिक करें, पार्ट की लाइनों के ऊपर।"
+
+#: fission180/drawing_ui.py
+msgid "The components a view shows, listed with item numbers, and a balloon on each"
+msgstr "व्यू में दिखने वाले कंपोनेंट की सूची, आइटम नंबर के साथ, और हर एक पर बैलून"
+
+#: fission180/drawing_ui.py
+msgid "The configuration could not be shown: {error}"
+msgstr "कॉन्फ़िगरेशन को दिखाया नहीं जा सका: {error}"
+
+#: fission180/drawing_ui.py
+msgid "The design has no solid bodies to draw."
+msgstr "डिज़ाइन में ड्रॉइंग के लिए कोई सॉलिड बॉडी नहीं है।"
+
+#: fission180/drawing_ui.py
+msgid "The design has no storyboard named \"{storyboard}\": the view shows the design as it is."
+msgstr "डिज़ाइन में “{storyboard}” नाम का स्टोरीबोर्ड नहीं है: व्यू डिज़ाइन को जैसा है वैसा दिखाता है।"
+
+#: fission180/drawing_ui.py
+msgid "The design is too big for this sheet even at the smallest scale: the views overlap. Choose a bigger sheet, or scale the base view down (double-click it)."
+msgstr "सबसे छोटे स्केल पर भी डिज़ाइन इस शीट के लिए बहुत बड़ा है: व्यू एक-दूसरे को ओवरलैप करते हैं। बड़ी शीट चुनें, या बेस व्यू का स्केल घटाएँ (उस पर डबल-क्लिक करें)।"
+
+#: fission180/drawing_ui.py
+msgid "The diameter of a circle or arc"
+msgstr "सर्कल या आर्क का डायमीटर"
+
+#: fission180/drawing_ui.py
+msgid "The first view of the design on the sheet"
+msgstr "शीट पर डिज़ाइन का पहला व्यू"
+
+#: fission180/drawing_ui.py
+msgid "The logo could not be used: {error}"
+msgstr "लोगो को इस्तेमाल नहीं किया जा सका: {error}"
+
+#: fission180/drawing_ui.py
+msgid "The radius of an arc or circle"
+msgstr "आर्क या सर्कल का रेडियस"
+
+#: fission180/drawing_ui.py
+msgid "The sheet as a DXF file (for CAD and laser cutters)"
+msgstr "शीट DXF फ़ाइल के रूप में (CAD और लेज़र कटर के लिए)"
+
+#: fission180/drawing_ui.py
+msgid "The sheet as a PDF file"
+msgstr "शीट PDF फ़ाइल के रूप में"
+
+#: fission180/drawing_ui.py
+msgid "The storyboard could not be shown: {error}"
+msgstr "स्टोरीबोर्ड को दिखाया नहीं जा सका: {error}"
+
+#: fission180/drawing_ui.py
+msgid "There is no folder {folder}: choose one that exists (Browse...)."
+msgstr "{folder} फ़ोल्डर मौजूद नहीं है: ऐसा फ़ोल्डर चुनें जो मौजूद हो (“ब्राउज़ करें...”)।"
+
+#: fission180/drawing_ui.py
+msgid "There is nothing to draw yet: the design has no solid bodies. Make a body first, then File > New Drawing."
+msgstr "अभी ड्रॉइंग में दिखाने के लिए कुछ नहीं है: डिज़ाइन में कोई सॉलिड बॉडी नहीं है। पहले बॉडी बनाएँ, फिर फ़ाइल > नई ड्रॉइंग।"
+
+#: fission180/drawing_ui.py
+msgid "This sheet has no title block."
+msgstr "इस शीट पर टाइटल ब्लॉक नहीं है।"
+
+#: fission180/drawing_ui.py
+msgid "This view already has a {side} view. Move to another side or to a corner (an isometric view)."
+msgstr "इस व्यू का “{side}” व्यू पहले से मौजूद है। दूसरी तरफ़ या किसी कोने की ओर जाएँ (आइसोमेट्रिक व्यू)।"
+
+#: fission180/drawing_ui.py
+msgid "Thread Edges"
+msgstr "थ्रेड की एज"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Title Block"
+msgstr "टाइटल ब्लॉक"
+
+#: fission180/drawing_ui.py
+msgid "Two points of the cut line are the same: click again."
+msgstr "कट लाइन के दो पॉइंट एक ही हैं: फिर से क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Type a scale like 1:2 or 2:1."
+msgstr "1:2 या 2:1 जैसा स्केल लिखें।"
+
+#: fission180/drawing_ui.py
+msgid "Type into the fields; OK keeps them."
+msgstr "फ़ील्ड में लिखें; रखने के लिए “ठीक है” पर क्लिक करें।"
+
+#: fission180/drawing_ui.py
+msgid "Type some text (or Cancel)."
+msgstr "कुछ टेक्स्ट लिखें (या “रद्द करें”)।"
+
+#: fission180/drawing_ui.py
+msgid "Type the text, then OK."
+msgstr "टेक्स्ट लिखें, फिर “ठीक है”।"
+
+#: fission180/drawing_ui.py
+msgid "View label"
+msgstr "व्यू का लेबल"
+
+#: fission180/drawing_ui.py
+msgid "View Set"
+msgstr "व्यू सेट"
+
+#: fission180/drawing_ui.py
+msgid "Views"
+msgstr "व्यू"
+
+#: fission180/drawing_ui.py
+msgid "Views made from the base view: move round it and click"
+msgstr "बेस व्यू से बने व्यू: उसके चारों ओर जाएँ और क्लिक करें"
+
+#: fission180/drawing_ui.py
+msgid "Visible Only"
+msgstr "सिर्फ़ दिखने वाले"
+
+#: fission180/drawing_ui.py
+msgid "{component} has no solid body to draw yet. Make a body in it first, or choose File > New Drawing for the whole design."
+msgstr "“{component}” में अभी ड्रॉइंग के लिए कोई सॉलिड बॉडी नहीं है। पहले उसमें बॉडी बनाएँ, या पूरे डिज़ाइन के लिए फ़ाइल > नई ड्रॉइंग चुनें।"
+
+#: fission180/drawing_ui.py
+msgid "{n} balloon"
+msgid_plural "{n} balloons"
+msgstr[0] "{n} बैलून"
+msgstr[1] "{n} बैलून"
+
+#: fission180/drawing_ui.py
+msgid "{n} centre mark. Click more, or Enter / Esc."
+msgid_plural "{n} centre marks. Click more, or Enter / Esc."
+msgstr[0] "{n} सेंटर मार्क। और पर क्लिक करें, या Enter / Esc दबाएँ।"
+msgstr[1] "{n} सेंटर मार्क। और पर क्लिक करें, या Enter / Esc दबाएँ।"
+
+#: fission180/drawing_wait.py
+msgid "What takes long: the modeled thread of a part. With Modeled off (double-click the Thread step) a thread is drawn at once, as thin lines."
+msgid_plural "What takes long: the modeled threads of {n} parts. With Modeled off (double-click the Thread step) a thread is drawn at once, as thin lines."
+msgstr[0] "ज़्यादा समय एक पार्ट के मॉडल किए हुए थ्रेड में लगता है। “मॉडल किया हुआ” बंद हो (“थ्रेड” चरण पर डबल-क्लिक करें) तो थ्रेड तुरंत पतली लाइनों के रूप में बनता है।"
+msgstr[1] "ज़्यादा समय {n} पार्ट के मॉडल किए हुए थ्रेड में लगता है। “मॉडल किया हुआ” बंद हो (“थ्रेड” चरण पर डबल-क्लिक करें) तो थ्रेड तुरंत पतली लाइनों के रूप में बनता है।"
+
+#: fission180/drawing_wait.py
+msgid "Working out the lines of this drawing, {seconds} s so far. You can go on meanwhile."
+msgstr "इस ड्रॉइंग की लाइनों की गणना की जा रही है, अब तक {seconds} s। इस बीच आप काम जारी रख सकते हैं।"
+
+#: fission180/sheet_files.py
+msgid "it is a formula whose result is not in the file: open the file in the spreadsheet program and save it once"
+msgstr "यह ऐसा फ़ॉर्मूला है जिसका नतीजा फ़ाइल में नहीं है: फ़ाइल को स्प्रेडशीट प्रोग्राम में खोलें और एक बार सेव करें"
+
+#: fission180/sheet_files.py
+msgid "it is merged with {cell} ({content}): split the cells and fill each one"
+msgstr "यह सेल {cell} ({content}) के साथ मर्ज है: सेल अलग करें और हर एक को भरें"
+
+#: fission180/sheet_files.py
+msgid "The file could not be read: {error} (is it open in the spreadsheet program? Close it there first)"
+msgstr "फ़ाइल को पढ़ा नहीं जा सका: {error} (क्या यह स्प्रेडशीट प्रोग्राम में खुली है? पहले वहाँ बंद करें)"
+
+#: fission180/sheet_files.py
+msgid "The file could not be written: {error} (is it open in the spreadsheet program?)"
+msgstr "फ़ाइल को लिखा नहीं जा सका: {error} (क्या यह स्प्रेडशीट प्रोग्राम में खुली है?)"
+
+#: fission180/sheet_files.py
+msgid "The file has no sheet."
+msgstr "फ़ाइल में कोई शीट नहीं है।"
+
+#: fission180/sheet_files.py
+msgid "the file is damaged there"
+msgstr "फ़ाइल वहाँ खराब है"
+
+#: fission180/sheet_files.py
+msgid "The file is damaged, or no XLSX file."
+msgstr "फ़ाइल खराब है, या XLSX फ़ाइल नहीं है।"
+
+#: fission180/sheet_files.py
+msgid "The file is damaged, or no XLSX file: {error}"
+msgstr "फ़ाइल खराब है, या XLSX फ़ाइल नहीं है: {error}"
+
+#: fission180/sheet_files.py
+msgid "The file is damaged: {error}"
+msgstr "फ़ाइल खराब है: {error}"
+
+#: fission180/sheet_files.py
+msgid "The file is not a plain XLSX file."
+msgstr "फ़ाइल सादी XLSX फ़ाइल नहीं है।"
+
+#: fission180/sheet_files.py
+msgid "The file is too big to be a configuration table."
+msgstr "फ़ाइल कॉन्फ़िगरेशन टेबल के लिए बहुत बड़ी है।"
+
+#: fission180/sheet_files.py
+msgid "The sheet '{name}' is read, not {others}, which has a table too."
+msgstr "शीट “{name}” पढ़ी जाती है, {others} नहीं, हालाँकि उसमें भी टेबल है।"
+
+#: fission180/sheet_files.py
+msgid "the spreadsheet made a date of it: format the cell as Text and type it again"
+msgstr "स्प्रेडशीट ने इसे तारीख बना दिया: सेल का फ़ॉर्मैट “टेक्स्ट” करें और इसे फिर से लिखें"
+
+#: fission180/sheet_files.py
+msgid "the spreadsheet says {error} there"
+msgstr "स्प्रेडशीट वहाँ {error} दिखाती है"
+
+#: fission180/sheet_files.py
+msgid "The table in the file is too big (over {max_lines} lines or {max_columns} columns)."
+msgstr "फ़ाइल की टेबल बहुत बड़ी है ({max_lines} से ज़्यादा लाइनें या {max_columns} से ज़्यादा कॉलम)।"
+
+#: fission180/sheet_files.py
+msgid "This is an old Excel file (.xls) or one with a password: save it as XLSX without one."
+msgstr "यह पुरानी Excel फ़ाइल (.xls) है या इस पर पासवर्ड लगा है: इसे बिना पासवर्ड के XLSX के रूप में सेव करें।"
+
+#: fission180/sheet_files.py
+msgid "This is no CSV file: save the table as CSV or as XLSX first."
+msgstr "यह CSV फ़ाइल नहीं है: पहले टेबल को CSV या XLSX के रूप में सेव करें।"
+
+#: fission180/sheet_files.py
+msgid "This is no XLSX file: save the table as XLSX or as CSV first."
+msgstr "यह XLSX फ़ाइल नहीं है: पहले टेबल को XLSX या CSV के रूप में सेव करें।"

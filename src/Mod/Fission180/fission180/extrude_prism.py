@@ -37,6 +37,7 @@ import math
 import FreeCAD as App
 import Part
 from . import merge_faces
+from .i18n import tr
 
 TOL = 1e-7
 LOCATIONS = ("side1", "center", "side2")
@@ -74,7 +75,7 @@ def tapered(face, vec, taper_deg, holes="legacy", band=None, closes=None):
     if abs(taper_deg) < 1e-9:
         return face.extrude(vec)
     if abs(taper_deg) >= 89.9:
-        raise PrismError("The taper angle must be between -89.9 and 89.9 degrees.")
+        raise PrismError(tr("The taper angle must be between -89.9 and 89.9 degrees."))
     length = vec.Length
     delta = length * math.tan(math.radians(taper_deg))
     outer = face.OuterWire
@@ -163,19 +164,19 @@ def raw_sign(wire):
 def _too_steep(length, band):
     if band is not None:
         return (
-            "The taper is too steep for this wall over %.4g mm: the wall would close up. Use a "
-            "smaller angle or a shorter distance." % length
+            tr("The taper is too steep for this wall over {length} mm: the wall would close up. Use a "
+            "smaller angle or a shorter distance.", length="%.4g" % (length),)
         )
     return (
-        "The taper angle is too steep for this profile over %.4g mm: the profile would shrink "
-        "to nothing. Use a smaller angle or a shorter distance." % length
+        tr("The taper angle is too steep for this profile over {length} mm: the profile would shrink "
+        "to nothing. Use a smaller angle or a shorter distance.", length="%.4g" % (length),)
     )
 
 
 def _grown_together(length):
     return (
-        "The taper is too steep for this profile over %.4g mm: parts of its outline would "
-        "grow into each other. Use a smaller angle or a shorter distance." % length
+        tr("The taper is too steep for this profile over {length} mm: parts of its outline would "
+        "grow into each other. Use a smaller angle or a shorter distance.", length="%.4g" % (length),)
     )
 
 
@@ -183,8 +184,8 @@ def _closes(length, band):
     if band is not None:
         return _too_steep(length, band)
     return (
-        "The taper closes a hole of the profile within %.4g mm (its walls lean in, as a "
-        "mold's draft does, and meet). Use a smaller angle or a shorter distance." % length
+        tr("The taper closes a hole of the profile within {length} mm (its walls lean in, as a "
+        "mold's draft does, and meet). Use a smaller angle or a shorter distance.", length="%.4g" % (length),)
     )
 
 
@@ -308,7 +309,7 @@ def _loops(wire):
     edges = list(wire.OrderedEdges)
     points = _corners(wire)
     if len(edges) != len(wire.Edges) or len(points) != len(edges):
-        raise PrismError("the outline could not be followed")
+        raise PrismError(tr("the outline could not be followed"))
     loops, path, run = [], [points[0]], []
     for i, edge in enumerate(edges):
         end = points[(i + 1) % len(points)]
@@ -321,7 +322,7 @@ def _loops(wire):
         del run[back:]
         del path[back + 1 :]
     if run:
-        raise PrismError("the outline does not close")
+        raise PrismError(tr("the outline does not close"))
     return loops
 
 
@@ -422,7 +423,7 @@ class Wall:
             band = bool(self.hole) and holes == "fusion"
             return tapered(self.face, vec, taper_deg, holes, band, closes)
         if abs(taper_deg) >= 89.9:
-            raise PrismError("The taper angle must be between -89.9 and 89.9 degrees.")
+            raise PrismError(tr("The taper angle must be between -89.9 and 89.9 degrees."))
         delta = vec.Length * math.tan(math.radians(taper_deg))
         # A positive taper tilts the wall towards side two (the curve's right), like a
         # closed profile's wall tilts outward: the band at the top is the band of the curve
@@ -430,17 +431,17 @@ class Wall:
         moved = _shift_open(self.curve, -delta, self.normal)
         if moved is None:
             raise PrismError(
-                "The taper is too steep for this curve over %.4g mm. Use a smaller angle or "
-                "a shorter distance." % vec.Length
+                tr("The taper is too steep for this curve over {length} mm. Use a smaller angle or "
+                "a shorter distance.", length="%.4g" % (vec.Length),)
             )
         top = band_of_open(moved, self.thickness, self.on_left, self.normal)
         top.translate(vec)
         try:
             solid = Part.makeLoft([self.face.OuterWire, top.OuterWire], True, True)
         except Exception as exc:
-            raise PrismError("The tapered wall cannot be made: %s" % (str(exc) or "OCC error"))
+            raise PrismError(tr("The tapered wall cannot be made: {error}", error=(str(exc) or "OCC error")))  # no-tr
         if solid.isNull() or solid.Volume < TOL:
-            raise PrismError("The tapered wall has no volume. Use a smaller angle.")
+            raise PrismError(tr("The tapered wall has no volume. Use a smaller angle."))
         return solid
 
 
@@ -493,7 +494,7 @@ def _left(wire, normal):
         tangent = tangent * -1.0
     left = App.Vector(normal).cross(tangent)
     if left.Length < 1e-12:
-        raise PrismError("The curve does not lie in the sketch's plane.")
+        raise PrismError(tr("The curve does not lie in the sketch's plane."))
     left.normalize()
     return left, point
 
@@ -517,7 +518,7 @@ def _open_band(wire, signed, normal):
         band = wire.makeOffset2D(signed, JOIN, True, True)
     except Exception as exc:
         raise PrismError(
-            "The wall cannot follow this curve: %s. Try a thinner wall." % (str(exc) or "OCC")
+            tr("The wall cannot follow this curve: {error}. Try a thinner wall.", error=(str(exc) or "OCC"))
         )
     faces = band.Faces
     if len(faces) > 1:
@@ -526,7 +527,7 @@ def _open_band(wire, signed, normal):
         except Exception:
             pass
     if len(faces) != 1 or band.Area < TOL:
-        raise PrismError("The wall cannot follow this curve. Try a thinner wall.")
+        raise PrismError(tr("The wall cannot follow this curve. Try a thinner wall."))
     return faces[0]
 
 
@@ -570,8 +571,8 @@ def _shift_open(wire, signed, normal):
 
 
 TOO_THICK = (
-    "The wall is too thick for this profile: it closes up inside it. Use a thinner wall or "
-    "another Wall Location."
+    tr("The wall is too thick for this profile: it closes up inside it. Use a thinner wall or "
+    "another Wall Location.")
 )
 
 
@@ -620,9 +621,9 @@ def thin_walls(faces, wires, normal, location, thickness):
     curve of `wires`, `thickness` thick at `location` ("side1" | "center" | "side2")."""
     thickness = float(thickness)
     if thickness < 1e-6:
-        raise PrismError("The wall thickness must be more than zero.")
+        raise PrismError(tr("The wall thickness must be more than zero."))
     if location not in LOCATIONS:
-        raise PrismError("unknown wall location %r" % location)
+        raise PrismError("unknown wall location %r" % (location,))  # no-tr
     half = thickness / 2.0
     walls = []
     for face in faces:
@@ -650,7 +651,7 @@ def thin_walls(faces, wires, normal, location, thickness):
             band = band_of_open(wire, size, on_left, normal)
             walls.append(Wall(band, wire, size, on_left, normal))
     if not walls:
-        raise PrismError("The profile has no outline to make a wall along.")
+        raise PrismError(tr("The profile has no outline to make a wall along."))
     return walls
 
 
@@ -689,7 +690,7 @@ def _beyond(target, start, direction, size):
     point, normal = _plane_of(target)
     normal = App.Vector(normal).normalize()
     if abs(normal.dot(direction)) < 1e-9:
-        raise PrismError("The object is parallel to the extrusion direction; it cannot end there.")
+        raise PrismError(tr("The object is parallel to the extrusion direction; it cannot end there."))
     if (start - point).dot(normal) > 0:
         normal = normal * -1.0
     # Round where the profile meets the plane, not round the plane's own middle: a slab there,
@@ -874,15 +875,40 @@ def _inside_point(face):
     return center
 
 
+# what the extrusion ends on (_to_target): the words when it does not get there, ...
+NOT_REACHED = {
+    "body": tr("The extrusion does not reach the body in this direction. Pick another object or flip."),
+    "face": tr("The extrusion does not reach the face in this direction. Pick another object or flip."),
+    "faces": tr(
+        "The extrusion does not reach the face and the faces next to it in this direction. Pick another "
+        "object or flip."
+    ),
+}
+# ... and when a part of the profile goes past it
+MISSED = {
+    "body": tr(
+        "Part of the profile misses the body, so the extrusion would never end there. Pick another object, or "
+        "a face that covers the whole profile."
+    ),
+    "face": tr(
+        "Part of the profile misses the face, so the extrusion would never end there. Pick another object, or "
+        "a face that covers the whole profile."
+    ),
+    "faces": tr(
+        "Part of the profile misses the face and the faces next to it, so the extrusion would never end there. "
+        "Pick another object, or a face that covers the whole profile."
+    ),
+}
+
+
 def _keep_start(pieces, starts, what):
+    """The pieces the profile starts in, as one; `what`: a key of NOT_REACHED."""
     kept = []
     for solid in pieces:
         if any(solid.isInside(p, 1e-6, True) for p in starts):
             kept.append(solid)
     if not kept:
-        raise PrismError(
-            "The extrusion does not reach %s in this direction. Pick another object or flip." % what
-        )
+        raise PrismError(NOT_REACHED[what])
     return kept[0] if len(kept) == 1 else kept[0].fuse(kept[1:])
 
 
@@ -915,17 +941,14 @@ def _to_shape(sections, direction, target, run_hint, taper, reach, through=False
     prism = _sweep(sections, direction * run, taper, holes, closes)
     points = _starts(sections, direction)
     if target.Solids:
-        what = "the body"
+        what = "body"
         trimmed = prism.cut(target)
         pieces = trimmed.Solids
         kept = _keep_start(pieces, points, what)
         if through:
             inside = prism.common(target).Solids
             if not inside:
-                raise PrismError(
-                    "The extrusion does not reach the body in this direction. Pick another "
-                    "object or flip."
-                )
+                raise PrismError(NOT_REACHED["body"])
             # gaps inside the body on the way: pieces that do not run on to the far end
             gaps = [
                 p
@@ -939,19 +962,16 @@ def _to_shape(sections, direction, target, run_hint, taper, reach, through=False
             except Exception:
                 pass
     else:
-        what = "the face" if len(target.Faces) == 1 else "the face and the faces next to it"
+        what = "face" if len(target.Faces) == 1 else "faces"
         tool = _surface_shape(target.Faces[0], run * 2.0) if len(target.Faces) == 1 else target
         try:
             pieces = split_api.slice(prism, [tool], "Split").Solids
         except Exception as exc:
-            raise PrismError("The extrusion cannot end on that face: %s" % (str(exc) or "OCC"))
+            raise PrismError(tr("The extrusion cannot end on that face: {error}", error=(str(exc) or "OCC")))
         kept = _keep_start(pieces, points, what)
     reached = farthest([kept], origin, direction)
     if reached > run * 0.98:
-        raise PrismError(
-            "Part of the profile misses %s, so the extrusion would never end there. Pick "
-            "another object, or a face that covers the whole profile." % what
-        )
+        raise PrismError(MISSED[what])
     _check_closes(closes, reached)
     return kept
 
@@ -981,18 +1001,18 @@ def side(
     start = flat[0].CenterOfMass
     if method == "Length":
         if length < TOL:
-            raise PrismError("The distance must not be zero.")
+            raise PrismError(tr("The distance must not be zero."))
         run = length
     elif method == "UpToLast":
         run = farthest(reach, start, direction, keep=True)
         if run < TOL:
             raise PrismError(
-                "The part does not go on past the profile this way, so All reaches nothing. "
-                "Flip the direction or use Distance."
+                tr("The part does not go on past the profile this way, so All reaches nothing. "
+                "Flip the direction or use Distance.")
             )
     elif method == "UpToFace":
         if target is None:
-            raise PrismError("Pick the face or plane the extrusion goes to.")
+            raise PrismError(tr("Pick the face or plane the extrusion goes to."))
         if extend == "through" and target.Solids:
             return _to_shape(
                 faces, direction, target, length, taper, reach, through=True, holes=holes
@@ -1024,7 +1044,7 @@ def _run_to_plane(faces, direction, target):
     normal = App.Vector(normal).normalize()
     denom = direction.dot(normal)
     if abs(denom) < 1e-9:
-        raise PrismError("The object is parallel to the extrusion direction; it cannot end there.")
+        raise PrismError(tr("The object is parallel to the extrusion direction; it cannot end there."))
     points = []
     for face in faces:
         points += [v.Point for v in face.Vertexes]
@@ -1036,7 +1056,7 @@ def _run_to_plane(faces, direction, target):
     runs = [(point - App.Vector(p)).dot(normal) / denom for p in points]
     if max(runs) < TOL:
         raise PrismError(
-            "The object is behind the profile in this direction. Pick another one or flip."
+            tr("The object is behind the profile in this direction. Pick another one or flip.")
         )
     if abs(abs(denom) - 1.0) < 1e-9 and max(runs) - min(runs) < 1e-7:
         return max(runs), True
@@ -1109,7 +1129,7 @@ def _build(faces, normal, spec, reach=(), wires=()):
     thin = spec.get("thin")
     holes = spec.get("holes", "legacy")
     if not faces and not (thin and wires):
-        raise PrismError("The profile has no closed area to extrude.")
+        raise PrismError(tr("The profile has no closed area to extrude."))
     tapers = (spec.get("taper", 0.0), spec.get("taper2", 0.0))
     if not thin and len(faces) > 1 and any(abs(float(t or 0.0)) > 1e-9 for t in tapers):
         faces = merged_faces(faces)  # touching profiles taper as one outline (Fusion)
@@ -1122,7 +1142,7 @@ def _build(faces, normal, spec, reach=(), wires=()):
         return thin_walls(faces, wires, normal, location, thickness)
 
     direction = normal * (-1.0 if spec.get("reversed") else 1.0)
-    side_type = spec.get("side_type", "One side")
+    side_type = spec.get("side_type", "One side")  # no-tr
     if side_type == "Two sides" and spec.get("within"):
         return _between(sections, direction, spec, reach, holes)
     parts = []
@@ -1178,7 +1198,7 @@ def _build(faces, normal, spec, reach=(), wires=()):
     except Exception:
         pass
     if prism.isNull() or prism.Volume < TOL:
-        raise PrismError("The extrusion has no volume.")
+        raise PrismError(tr("The extrusion has no volume."))
     return prism
 
 
@@ -1189,7 +1209,7 @@ def _between(sections, direction, spec, reach, holes):
     first = float(spec.get("length", 0.0))
     by_length = spec.get("type", "Length") == "Length"
     if by_length and abs(first - second) < TOL:
-        raise PrismError("Both sides end in the same place, so nothing is left between them.")
+        raise PrismError(tr("Both sides end in the same place, so nothing is left between them."))
     if by_length and second > first:
         faces, near = sections(second=True), first
         whole = side(faces, direction, "Length", second, spec.get("taper2", 0.0), holes=holes)
@@ -1216,7 +1236,7 @@ def _between(sections, direction, spec, reach, holes):
     )
     kept = whole.cut(Part.Face(square).extrude(direction * -(near + size)))
     if kept.isNull() or kept.Volume < TOL:
-        raise PrismError("Side one ends before the end of side two: nothing is left between them.")
+        raise PrismError(tr("Side one ends before the end of side two: nothing is left between them."))
     try:
         kept = merge_faces.refined(kept)
     except Exception:

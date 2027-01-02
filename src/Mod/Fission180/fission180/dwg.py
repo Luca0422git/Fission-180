@@ -14,16 +14,17 @@ import subprocess
 import tempfile
 
 from . import log, os_files
+from .i18n import tr
 
 ODA_PAGE = "https://www.opendesign.com/guestfiles/oda_file_converter"
 LIBRE_PAGE = "https://github.com/LibreDWG/libredwg/releases"
 WAIT = 180  # seconds a converter may take
-PREFS = "User parameter:BaseApp/Preferences/Mod/Draft"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Draft"  # no-tr
 SETTING = "TeighaFileConverter"  # (FreeCAD's own, its Preferences > Import-Export > DWG)
 
 NEEDED = (
-    "DWG is AutoCAD's own format and is not published, so Fission 180 cannot read or write it by "
-    "itself. A free program can do it for Fission 180: you install it once."
+    tr("DWG is AutoCAD's own format and is not published, so Fission 180 cannot read or write it by "
+    "itself. A free program can do it for Fission 180: you install it once.")
 )
 
 
@@ -141,15 +142,15 @@ def _convert(source, to, found=None):
                 **os_files.no_window(),
             )
         except subprocess.TimeoutExpired:
-            raise DwgError("%s did not finish within %d minutes." % (name, WAIT // 60))
+            raise DwgError(tr("{program} did not finish within {minutes} minutes.", program=name, minutes=WAIT // 60))
         except OSError as exc:
-            raise DwgError("%s could not be started (%s)." % (name, exc.strerror or exc))
+            raise DwgError(tr("{program} could not be started ({error}).", program=name, error=exc.strerror or str(exc)))
         if not os.path.isfile(target) or os.path.getsize(target) == 0:
             said = done.stdout.decode("utf-8", "replace").strip().splitlines()[-1:]
             log("DWG: %s wrote nothing (%s): %s" % (program, done.returncode, said))
             raise DwgError(
-                "%s did not write a %s from %s: the file is damaged, or of a version it does not "
-                "know." % (name, to.upper(), os.path.basename(source))
+                tr("{program} did not write a {format} from {file}: the file is damaged, or of a version it does not "
+                "know.", program=name, format=to.upper(), file=os.path.basename(source))
             )
         return folder, target
     except BaseException:

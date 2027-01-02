@@ -13,6 +13,7 @@ the Boss and the Snap Fit (bug hunt round 2, 2026-12-18); the Lip and the Rest h
 widths and thickness the same way with their own checks."""
 
 from . import value_limits, warn
+from .i18n import tfmt
 
 
 class Holder:
@@ -70,7 +71,7 @@ class Holder:
             else:
                 note = value_limits.note_reached(limit, side, unit, step, rough=not exact)
             if name:
-                note = "%s: %s" % (name, note)
+                note = tfmt("{name}: {note}", name=name, note=note)
             value_limits.show_note(self.label, note)
             return limit
         except Exception as exc:

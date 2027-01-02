@@ -17,6 +17,7 @@ from . import mesh_core as core
 from .compat import QtCore, QtWidgets
 from .mesh_near_core import Faces
 from .neon_scene_core import Live
+from .i18n import tr, trn
 
 PICKED = Live((0.94, 0.34, 0.30), "cut")  # the picked faces: red, they go away
 PICKED_GLOW = Live((0.45, 0.10, 0.08), "cut_glow")
@@ -93,9 +94,9 @@ class FacePickPanel(mesh_ui.MeshPanel):
 
     def build(self):
         self.picked_faces = Faces()  # of the body's mesh
-        self.faces_field = self.add_field("faces", "Faces", "Select faces")
-        self.brush = self.number("Brush Size", 2.0, "mm", lambda: None)
-        self.button_row(("Clear Faces", self.clear_faces))
+        self.faces_field = self.add_field("faces", tr("Faces"), tr("Select faces"))
+        self.brush = self.number(tr("Brush Size"), 2.0, "mm", lambda: None)
+        self.button_row((tr("Clear Faces"), self.clear_faces))
         self.marks = None
 
     def first_waiting(self):
@@ -138,7 +139,7 @@ class FacePickPanel(mesh_ui.MeshPanel):
     def set_faces(self, faces):
         self.picked_faces = faces if isinstance(faces, Faces) else Faces(faces)
         count = len(self.picked_faces)
-        self.faces_field.set_text("%d face%s" % (count, "" if count == 1 else "s") if count else "")
+        self.faces_field.set_text(trn("{n} face", "{n} faces", count) if count else "")
         self.draw_marks()
         self.changed()
 
@@ -174,7 +175,7 @@ class FacePickPanel(mesh_ui.MeshPanel):
             picks = [tuple(p) for p in feature.Picks]
             found, _lost = core.find_facets(near.points, near.faces, picks, quantum)
             self.picked_faces = found = Faces(found)
-            self.faces_field.set_text("%d faces" % len(found) if found else "")
+            self.faces_field.set_text(trn("{n} face", "{n} faces", len(found)) if found else "")
             QtCore.QTimer.singleShot(0, self.draw_marks)
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
@@ -192,13 +193,13 @@ class FacePickPanel(mesh_ui.MeshPanel):
         if self.step is not None and not self.picked_faces:
             self.message.setText("")
             self.say(
-                "Click the faces on the body (each click takes the faces within the "
-                "Brush Size; Ctrl+click takes them off)."
+                tr("Click the faces on the body (each click takes the faces within the "
+                "Brush Size; Ctrl+click takes them off).")
             )
 
     def _accept(self):
         if self.step is not None and not self.picked_faces:
-            self.message.setText("⚠ Pick the faces first (click them on the body).")
+            self.message.setText(tr("⚠ Pick the faces first (click them on the body)."))
             return False
         return mesh_ui.MeshPanel._accept(self)
 
@@ -213,15 +214,15 @@ class EraseFillPanel(FacePickPanel):
     """Fusion's Erase and Fill: the picked faces erased and the gap filled; Type Uniform
     (even faces, Density) or Minimal (fewest faces)."""
 
-    title = "Erase and Fill"
+    title = tr("Erase and Fill")
     icon = "mesh_erase_fill"
     step_kind = "MeshEraseFill"
-    wait_text = "Click the mesh body, then the faces to erase."
+    wait_text = tr("Click the mesh body, then the faces to erase.")
 
     def build(self):
         super().build()
-        self.fill = self.combo("Type", core.ERASE_FILL_TYPES, "Uniform", self.changed)
-        self.density = self.spin("Density", core.ERASE_DENSITY, 0.0, 1.0, self.changed, 2, 0.05)
+        self.fill = self.combo(tr("Type"), core.ERASE_FILL_TYPES, "Uniform", self.changed)
+        self.density = self.spin(tr("Density", about="how fine a mesh is"), core.ERASE_DENSITY, 0.0, 1.0, self.changed, 2, 0.05)
 
     def changed(self):
         self.density.setEnabled(self.fill.currentText() == "Uniform")
@@ -246,22 +247,22 @@ class DeleteFacesPanel(FacePickPanel):
     """Fusion's Delete in Direct Edit: the picked faces removed, the hole left open (Repair
     or Erase and Fill close it again)."""
 
-    title = "Delete Faces"
+    title = tr("Delete Faces")
     icon = "mesh_delete_faces"
     step_kind = "MeshDeleteFaces"
-    wait_text = "Click the mesh body, then the faces to delete."
+    wait_text = tr("Click the mesh body, then the faces to delete.")
 
 
 class EraseFillCommand(mesh_ui._MeshCommand):
-    text = "Erase and Fill"
-    tip = "Erase faces of a mesh body and fill the gap"
+    text = tr("Erase and Fill")
+    tip = tr("Erase faces of a mesh body and fill the gap")
     icon = "mesh_erase_fill"
     panel = EraseFillPanel
 
 
 class DeleteFacesCommand(mesh_ui._MeshCommand):
-    text = "Delete Faces"
-    tip = "Delete faces of a mesh body (the hole stays open)"
+    text = tr("Delete Faces")
+    tip = tr("Delete faces of a mesh body (the hole stays open)")
     icon = "mesh_delete_faces"
     panel = DeleteFacesPanel
 

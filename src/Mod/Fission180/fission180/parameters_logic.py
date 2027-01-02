@@ -17,12 +17,13 @@ taken too (not confirmed there).
 """
 
 import re
+from .i18n import tr
 
 LOGIC = {"if": (3, 3), "and": (2, 99), "or": (2, 99), "not": (1, 1), "sign": (1, 1)}
 _CALLED = re.compile(r"(?<![\w.])(if|and|or|not|sign|random)\s*\(")
 _LONE_EQUALS = re.compile(r"(?<![=<>!])=(?!=)")
 HOW = {
-    "if": "if(Width > 30 mm; 5 mm; 9 mm)",
+    "if": "if(Width > 30 mm; 5 mm; 9 mm)",  # no-tr
     "and": "and(A > 1; B > 1)",
     "or": "or(A > 1; B > 1)",
     "not": "not(A > 1)",
@@ -48,11 +49,11 @@ def to_plain(text, parse, error):
         whole = "".join(out)
         if node.kind != "call" or node.name not in LOGIC:
             if node.kind == "call" and node.name == "random":
-                raise error("random() would change the part at every edit; type a number instead.")
+                raise error(tr("random() would change the part at every edit; type a number instead."))
             return whole
         few, most = LOGIC[node.name]
         if not few <= len(node.parts) <= most:
-            raise error("%s is written like this: %s." % (node.name, HOW[node.name]))
+            raise error(tr("{function} is written like this: {example}.", function=node.name, example=HOW[node.name]))
         args = [written(part) for part in node.parts]
         if node.name == "sign":
             return "(((%s) >= 0 * (%s)) * 1)" % (args[0], args[0])

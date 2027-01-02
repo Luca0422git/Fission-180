@@ -111,7 +111,7 @@ def history(count=None):
         _read_report()
         return HISTORY.newest(count)
     except Exception as exc:
-        _warn_once("the messages", exc)
+        _warn_once("the messages", exc)  # no-tr
         return []
 
 
@@ -272,7 +272,7 @@ class _Recomputes:
                     self.told += 1
                     say(core.failed_text(steps or [(label, why) for label, why, _holder in new]), core.ERROR)
         except Exception as exc:
-            _warn_once("the failed steps", exc)
+            _warn_once("the failed steps", exc)  # no-tr
 
     def stop(self):
         if self.timer is not None:
@@ -463,13 +463,13 @@ class MessagesLayer:
         self.wrapped = (None, [])  # (text, its lines)
         self.recomputes = None
         STATE["layer"] = self
-        _safely("Fission's report", _read_report, False)  # (said before VR started: the page only)
+        _safely("Fission's report", _read_report, False)  # (said before VR started: the page only)  # no-tr
         _safely("commands.tell", _wrap_tell)
-        _safely("watching recomputes", self._watch)
+        _safely("watching recomputes", self._watch)  # no-tr
         try:
             self.drawn = _Drawn(ctx.room.right)
         except Exception as exc:
-            _warn_once("the line's picture", exc)
+            _warn_once("the line's picture", exc)  # no-tr
 
     def _watch(self):
         import FreeCAD as App
@@ -488,22 +488,23 @@ class MessagesLayer:
             self._read_sources(now)
         shown = self.line.current(now)
         self.showing = (shown[0], shown[1]) if shown is not None else None
-        _safely("the line", self._draw, ctx, now, shown)
+        _safely("the line", self._draw, ctx, now, shown)  # no-tr
 
     def _read_sources(self, now):
-        _safely("Fission's report", _read_report)
+        _safely("Fission's report", _read_report)  # no-tr
         if SCAN_TOOLTIPS:
-            _safely("the tooltip", self._tooltip)
-        _safely("the sketch prompt", self._sketch)
+            _safely("the tooltip", self._tooltip)  # no-tr
+        _safely("the sketch prompt", self._sketch)  # no-tr
         if not _within(now, self.read_at, READOUT_EVERY_S):
             self.read_at = now
-            _safely("the selection read-out", self._readout)
+            _safely("the selection read-out", self._readout)  # no-tr
 
     def _tooltip(self):
         """A tooltip that came (or changed) is a message (said once: it stays while shown)."""
         text = core.clean(_tooltip_text())
         if text and text != self.tip:
-            say(text, core.tell_kind(text))
+            said = HISTORY.with_english(text)
+            say(said, core.tell_kind(said))
         self.tip = text
 
     def _sketch(self):
@@ -531,7 +532,7 @@ class MessagesLayer:
                 # round 4's "refusal" role, readable on label_backing in every look)
                 self.look = (look["panel_text"], look.get("refusal", look["warn"]), look["label_backing"])
             except Exception as exc:
-                _warn_once("the look's colours", exc)
+                _warn_once("the look's colours", exc)  # no-tr
                 if self.look is None:
                     self.look = ("#e8edf3", "#ffb000", "#101418")
         return self.look
@@ -567,7 +568,7 @@ class MessagesLayer:
 
                 App.removeDocumentObserver(watch)
             except Exception as exc:
-                _warn_once("watching recomputes", exc)
+                _warn_once("watching recomputes", exc)  # no-tr
         if self.drawn is not None:
             self.drawn.destroy()
             self.drawn = None

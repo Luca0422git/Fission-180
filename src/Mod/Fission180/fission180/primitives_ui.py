@@ -41,16 +41,41 @@ from .primitives_core import nearest_snap, nearest_to_ray, nice_floor, ray_point
 from .taskui import BoxCarrier, DistanceField, Panel, ValueBoxes
 from .neon_scene_core import Live
 from . import pointer
+from .i18n import known_text, tfmt, tjoin, tr
 
 OPERATION_LABELS = [
-    ("Join", "join"),
-    ("Cut", "cut"),
-    ("Intersect", "intersect"),
-    ("New Body", "new_body"),
-    ("New Component", "new_component"),
+    (tr("Join"), "join"),
+    (tr("Cut"), "cut"),
+    (tr("Intersect"), "intersect"),
+    (tr("New Body"), "new_body"),
+    (tr("New Component"), "new_component"),
 ]
-POSITION_LABELS = [("Inside", "inside"), ("On Center", "center"), ("Outside", "outside")]
-ACTIVE_STYLE = "QPushButton { background: #1f6fbf; color: white; border: 1px solid #5aa0e6; }"
+POSITION_LABELS = [(tr("Inside"), "inside"), (tr("On Center"), "center"), (tr("Outside"), "outside")]
+ACTIVE_STYLE = "QPushButton { background: #1f6fbf; color: white; border: 1px solid #5aa0e6; }"  # no-tr
+# The sizes in the line of formulas ("Height = gap * 2"): option -> its name, Coil's and Gear's too
+FORMULA_NAMES = {
+    "length": tr("Length"),
+    "width": tr("Width"),
+    "height": tr("Height"),
+    "diameter": tr("Diameter"),
+    "inner_diameter": tr("Inner diameter"),
+    "torus_diameter": tr("Torus diameter"),
+    "offset": tr("Offset"),
+    "revolutions": tr("Revolutions"),
+    "pitch": tr("Pitch"),
+    "angle": tr("Angle"),
+    "section_size": tr("Section size"),
+    "module": tr("Module", about="gear: the size of its teeth"),
+    "diametral_pitch": tr("Diametral pitch"),
+    "teeth": tr("Teeth"),
+    "rack_length": tr("Rack length"),
+    "backlash": tr("Backlash"),
+    "fillet": tr("Fillet"),
+    "thickness": tr("Thickness"),
+    "hole": tr("Hole"),
+    "rim": tr("Rim"),
+    "rack_height": tr("Rack height"),
+}
 HANDLE = Live((0.30, 0.62, 0.95), "arrow")  # Fusion's manipulator blue
 HANDLE_ACTIVE = Live((0.55, 0.80, 1.0), "arrow_hot")
 MIN_SIZE = 0.02  # mm: the smallest diameter (Box: side) an arrow gives
@@ -87,7 +112,7 @@ def safe(method):
         except Exception as exc:
             warn("%s: %s" % (getattr(self, "title", "dialog"), exc))
             try:
-                self.message.setText("⚠ %s" % exc)
+                self.message.setText("⚠ " + str(exc))
             except Exception:
                 pass
         return None
@@ -112,7 +137,7 @@ class SelectionField:
         self.button.clicked.connect(self._clicked)
         self.clear = QtWidgets.QToolButton()
         self.clear.setText("✕")
-        self.clear.setToolTip("Clear")
+        self.clear.setToolTip(tr("Clear", about="empty a selection box"))
         self.clear.setObjectName("Fission180Primitive_clear_" + name)
         self.clear.clicked.connect(self._cleared)
         row.addWidget(self.button, 1)
@@ -872,20 +897,20 @@ class PlacedPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel, va
     options), _outline(points, mouse), _wanted_handles() / _handle_specs(), _build(),
     _read(feature) and _auto(base)."""
 
-    title = "Primitive"
+    title = tr("Primitive")
     icon = "box"
     kind = "box"
     clicks = 2
     last = None
     MESSAGE_LINES = 3
-    HINTS = ("Click to place it.",)
+    HINTS = (tr("Click to place it."),)
     # True for the dialogs whose new steps count Fusion's way on the Front plane (a positive
     # Height goes to +Y: primitives.front_turned). Gear (modify's) builds its own frame.
     COUNTS_FRONT = False
     BODIES_PROP = primitives.META  # the step's JSON property (its list of bodies is there)
 
     def __init__(self, doc, feature=None):
-        super().__init__(doc, self.title if feature is None else "Edit %s" % self.title)
+        super().__init__(doc, self.title if feature is None else tr("Edit {title}", title=self.title))
         type(self).last = self
         PlacedPanel.last = self
         try:
@@ -1002,8 +1027,8 @@ class PlacedPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel, va
     # -- form -------------------------------------------------------------------------------------------
     def _build_form(self):
         form = self.layout
-        self.plane_field = SelectionField(self, "plane", "Select plane")
-        form.addRow("Plane", self.plane_field.widget)
+        self.plane_field = SelectionField(self, "plane", tr("Select plane"))
+        form.addRow(tr("Plane"), self.plane_field.widget)
         self.info = QtWidgets.QLabel("")  # what the dialog waits for (not a problem)
         self.info.setWordWrap(True)
         self.info.setStyleSheet("color: #8cc4ff;")
@@ -1012,11 +1037,11 @@ class PlacedPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel, va
         if self.HAS_OFFSET:
             self._build_offset(form)
         self.operation = combo(OPERATION_LABELS, self.options["operation"], "Fission180Operation")
-        form.addRow("Operation", self.operation)
+        form.addRow(tr("Operation"), self.operation)
         # Bodies to Cut: every body in the way (Fusion's Objects To Cut)
         self.bodies_active = False
-        self.bodies_field = SelectionField(self, "bodies", "No bodies")
-        self.bodies_row = bodies_row_ui.BodiesRow(self, form, self.bodies_field, self.title.lower())
+        self.bodies_field = SelectionField(self, "bodies", tr("No bodies"))
+        self.bodies_row = bodies_row_ui.BodiesRow(self, form, self.bodies_field, primitives.word(self.title))
         self._show_bodies_row()
         self.formulas = QtWidgets.QLabel("")
         self.formulas.setWordWrap(True)
@@ -1038,10 +1063,10 @@ class PlacedPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel, va
 
     def _build_offset(self, form):
         self.offset, self.offset_label = self.distance_field(
-            form, "Offset", "offset", name="Fission180%s_offset" % self.title
+            form, tr("Offset"), "offset", name="Fission180%s_offset" % self.title
         )
         tip = (
-            "How far above its plane the %s starts. Below 0: under the plane." % self.title.lower()
+            tr("How far above its plane the {shape} starts. Below 0: under the plane.", shape=primitives.word(self.title))
         )
         self.offset.widget.setToolTip(tip)
         self._show_offset()
@@ -1200,7 +1225,7 @@ class PlacedPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel, va
         self._stop_placing()
         self.state = "plane" if self.target is None else "replane"
         self.plane_field.set_active(True)
-        self.info.setText("Click a plane or a flat face to put the %s on." % self.title.lower())
+        self.info.setText(tr("Click a plane or a flat face to put the {shape} on.", shape=primitives.word(self.title)))
         if self.planes is None and self.body is not None:
             try:
                 self.planes = design_plane_picker(
@@ -1265,13 +1290,12 @@ class PlacedPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel, va
         Gui.Selection.clearSelection()
         if target is None:
             if mine:
-                self.message.setText("⚠ Pick a flat face or a plane.")
+                self.message.setText(tr("⚠ Pick a flat face or a plane."))
             return
         target = self._before_this(target)
         if target is None:
             self.message.setText(
-                "⚠ That face belongs to this %s itself. Pick a face that was there before it."
-                % self.title.lower()
+                tr("⚠ That face belongs to this {shape} itself. Pick a face that was there before it.", shape=primitives.word(self.title))
             )
             return
         self._set_plane(target)
@@ -1324,7 +1348,7 @@ class PlacedPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel, va
             ref = primitives.earliest_ref(ref)  # the step that made the face, not the last one
             primitives.global_frame(ref)
         except PrimitiveError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return
         self.ref = ref
         self._remove_planes()
@@ -1802,7 +1826,7 @@ class PlacedPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel, va
                 self._geometry_changed = False
                 self._make_handles()
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
 
     def _apply(self):
         """The change worked in: the operation proposed for it (once: a value held at the largest that works
@@ -1849,7 +1873,7 @@ class PlacedPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel, va
         except (PrimitiveError, ValueError) as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "This %s cannot be built: %s" % (self.title.lower(), exc)
+            self.error = tr("This {shape} cannot be built: {error}", shape=primitives.word(self.title), error=str(exc))
         self.bodies_row.built(self.target)
         self.bodies_row.show_cut(operation, bool(self.error))
         self._show_bodies_row()
@@ -2001,7 +2025,7 @@ class PlacedPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel, va
     def _problem(self):
         """A cut that misses or takes everything, separate pieces (FreeCAD says nothing), or
         a body of the Bodies to Cut row it cannot change (an Intersect that misses it)."""
-        said = primitives.problem(self.target, "the %s" % self.title.lower())
+        said = primitives.problem(self.target, primitives.the_word(self.title))
         if said or self.target is None:
             return said
         kind, reason = primitive_bodies.problem(self.target)
@@ -2026,11 +2050,11 @@ class PlacedPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel, va
 
     def show_formulas(self):
         rows = [
-            "%s = %s" % (k.replace("_", " ").capitalize(), v)
+            tfmt("{name} = {value}", name=FORMULA_NAMES.get(k) or k.replace("_", " ").capitalize(), value=v)
             for k, v in sorted(self.options.get("expressions", {}).items())
             if v
         ]
-        self.formulas.setText("\n".join(rows))
+        self.formulas.setText(tjoin("\n", rows))
 
     def drop_formula(self, key):
         if self.options.get("expressions", {}).pop(key, None) is not None:
@@ -2187,7 +2211,7 @@ class PlacedPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel, va
             return self._accept()
         except Exception as exc:
             warn("%s OK: %s" % (self.title, exc))
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return False
 
     def _accept(self):
@@ -2202,11 +2226,11 @@ class PlacedPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel, va
             return False  # placed from the typed sizes; the dialog stays for the next value
         if self.target is None:
             if self.ref is None:
-                text = "Pick a plane or a flat face first."
+                text = tr("Pick a plane or a flat face first.")
             elif self.state == "place":
                 text = self.HINTS[min(len(self.points), len(self.HINTS) - 1)]
             else:
-                text = self.error or "This %s cannot be built." % self.title.lower()
+                text = self.error or tr("This {shape} cannot be built.", shape=primitives.word(self.title))
             self.message.setText("⚠ " + text)
             return False
         if self.formula_error:
@@ -2280,9 +2304,9 @@ class PlacedPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel, va
 
 
 PLAIN = (
-    ("multiple solids", "This would make separate solids. Use New Body or move it onto the part."),
-    ("command not done", "These sizes cannot make this shape. Change them."),
-    ("not a solid", "Nothing is left: it does not touch the body here."),
+    ("multiple solids", tr("This would make separate solids. Use New Body or move it onto the part.")),  # no-tr
+    ("command not done", tr("These sizes cannot make this shape. Change them.")),  # no-tr
+    ("not a solid", tr("Nothing is left: it does not touch the body here.")),  # no-tr
 )
 
 
@@ -2290,7 +2314,7 @@ def _plain(text):
     for needle, said in PLAIN:
         if needle.lower() in (text or "").lower():
             return said
-    return text
+    return known_text(text)
 
 
 # -- Box ---------------------------------------------------------------------------------------------------------
@@ -2300,20 +2324,20 @@ class BoxPanel(PlacedPanel):
     FORMULA_KEYS = ("length", "width", "height", "offset")
     TYPE_ORDER = ("length", "width", "height")
     READY_KEY = "height"
-    title = "Box"
+    title = tr("Box")
     icon = "box"
     kind = "box"
     clicks = 2
     last = None
     HINTS = (
-        "Click the first corner on the plane.",
-        "Click the opposite corner, or type Length and Width and press Enter.",
+        tr("Click the first corner on the plane."),
+        tr("Click the opposite corner, or type Length and Width and press Enter."),
     )
 
     def _build_fields(self, form):
-        self.length, _ = self.distance_field(form, "Length", "length", name="Fission180Box_length")
-        self.width, _ = self.distance_field(form, "Width", "width", name="Fission180Box_width")
-        self.height, _ = self.distance_field(form, "Height", "height", name="Fission180Box_height")
+        self.length, _ = self.distance_field(form, tr("Length"), "length", name="Fission180Box_length")
+        self.width, _ = self.distance_field(form, tr("Width"), "width", name="Fission180Box_width")
+        self.height, _ = self.distance_field(form, tr("Height"), "height", name="Fission180Box_height")
 
     def _show_fields(self):
         self._quiet = True
@@ -2441,22 +2465,22 @@ class CylinderPanel(PlacedPanel):
     TYPE_ORDER = ("diameter", "height")
     READY_KEY = "height"
     CIRCLE_KEY = "diameter"
-    title = "Cylinder"
+    title = tr("Cylinder")
     icon = "cylinder"
     kind = "cylinder"
     clicks = 2
     last = None
     HINTS = (
-        "Click the centre on the plane.",
-        "Click a point on the circle, or type the Diameter and press Enter.",
+        tr("Click the centre on the plane."),
+        tr("Click a point on the circle, or type the Diameter and press Enter."),
     )
 
     def _build_fields(self, form):
         self.diameter, _ = self.distance_field(
-            form, "Diameter", "diameter", name="Fission180Cylinder_diameter"
+            form, tr("Diameter"), "diameter", name="Fission180Cylinder_diameter"
         )
         self.height, _ = self.distance_field(
-            form, "Height", "height", name="Fission180Cylinder_height"
+            form, tr("Height"), "height", name="Fission180Cylinder_height"
         )
 
     def _show_fields(self):
@@ -2513,16 +2537,16 @@ class SpherePanel(PlacedPanel):
     FORMULA_KEYS = ("diameter", "offset")
     TYPE_ORDER = ("diameter",)
     READY_KEY = "diameter"
-    title = "Sphere"
+    title = tr("Sphere")
     icon = "sphere"
     kind = "sphere"
     clicks = 1
     last = None
-    HINTS = ("Click the centre on the plane.",)
+    HINTS = (tr("Click the centre on the plane."),)
 
     def _build_fields(self, form):
         self.diameter, _ = self.distance_field(
-            form, "Diameter", "diameter", name="Fission180Sphere_diameter"
+            form, tr("Diameter"), "diameter", name="Fission180Sphere_diameter"
         )
 
     def _show_fields(self):
@@ -2579,25 +2603,25 @@ class TorusPanel(PlacedPanel):
     TYPE_ORDER = ("inner_diameter", "torus_diameter")
     READY_KEY = "torus_diameter"
     CIRCLE_KEY = "inner_diameter"
-    title = "Torus"
+    title = tr("Torus")
     icon = "torus"
     kind = "torus"
     clicks = 2
     last = None
     HINTS = (
-        "Click the centre on the plane.",
-        "Click a point on the inner circle, or type the Inner Diameter and press Enter.",
+        tr("Click the centre on the plane."),
+        tr("Click a point on the inner circle, or type the Inner Diameter and press Enter."),
     )
 
     def _build_fields(self, form):
         self.inner, _ = self.distance_field(
-            form, "Inner Diameter", "inner_diameter", name="Fission180Torus_inner"
+            form, tr("Inner Diameter"), "inner_diameter", name="Fission180Torus_inner"
         )
         self.tube, _ = self.distance_field(
-            form, "Torus Diameter", "torus_diameter", name="Fission180Torus_tube"
+            form, tr("Torus Diameter"), "torus_diameter", name="Fission180Torus_tube"
         )
         self.position = combo(POSITION_LABELS, self.options["position"], "Fission180Torus_position")
-        form.addRow("Position", self.position)
+        form.addRow(tr("Position"), self.position)
         self.position.currentIndexChanged.connect(self._choice)
 
     def _show_fields(self):
@@ -2698,13 +2722,13 @@ class ViewProviderPrimitive:
 # -- commands ------------------------------------------------------------------------------------------------------
 PANELS = {"box": BoxPanel, "cylinder": CylinderPanel, "sphere": SpherePanel, "torus": TorusPanel}
 TIPS = {
-    "box": "Box: pick a plane or flat face, click two corners, drag the height. Join, cut, "
-    "intersect or new body",
-    "cylinder": "Cylinder: pick a plane or flat face, click the centre and the circle, drag "
-    "the height",
-    "sphere": "Sphere: pick a plane or flat face and click the centre; drag the diameter",
-    "torus": "Torus: pick a plane or flat face, click the centre and the inner circle; set the "
-    "torus diameter and position",
+    "box": tr("Box: pick a plane or flat face, click two corners, drag the height. Join, cut, "
+    "intersect or new body"),
+    "cylinder": tr("Cylinder: pick a plane or flat face, click the centre and the circle, drag "
+    "the height"),
+    "sphere": tr("Sphere: pick a plane or flat face and click the centre; drag the diameter"),
+    "torus": tr("Torus: pick a plane or flat face, click the centre and the inner circle; set the "
+    "torus diameter and position"),
 }
 
 

@@ -37,7 +37,7 @@ SEE_THROUGH = ("Fission180HomeScroll", "Fission180HomeRows", "Fission180HomeList
 # ... and the scroll area's viewport, as a style-sheet rule:
 SEE_THROUGH_QSS = (
     ", ".join("#%s" % n for n in SEE_THROUGH)
-    + ", #Fission180HomeScroll > QWidget#qt_scrollarea_viewport { background: transparent; }"
+    + ", #Fission180HomeScroll > QWidget#qt_scrollarea_viewport { background: transparent; }"  # no-tr
 )
 NAME = "Fission180NeonHomeBackdrop"
 _GLYPHS = "0123456789ABCDEF<>/\\|=+-:*#"
@@ -126,27 +126,27 @@ def _backdrop_class():
             """Why the animation is stopped now, or "" when it should run."""
             try:
                 if not wanted():
-                    return "Neon Lights or the setting is off"
+                    return "Neon Lights or the setting is off"  # no-tr
                 if not self.page.isVisible():
-                    return "Home is hidden"
+                    return "Home is hidden"  # no-tr
                 window = self.page.window()
                 if window is None or window.isMinimized():
-                    return "the window is minimized"
+                    return "the window is minimized"  # no-tr
                 from . import quest_mode
 
                 if not window.isActiveWindow() or quest_mode.active():
-                    return "the window is not active"
+                    return "the window is not active"  # no-tr
                 if _boot_up():
-                    return "the boot screen is up"
+                    return "the boot screen is up"  # no-tr
                 sub = _subwindow(self.page)
                 if sub is not None:
                     area = sub.mdiArea()
                     # a design's tab in front: Home stays "visible" under it (maximized tabs)
                     if area is not None and area.currentSubWindow() is not sub:
-                        return "another tab is in front"
+                        return "another tab is in front"  # no-tr
                 return ""
             except RuntimeError:
-                return "Home is gone"
+                return "Home is gone"  # no-tr
 
         def should_run(self):
             return not self.stopped_because()
@@ -660,11 +660,11 @@ def stopped_because(widget):
     """Why `widget`'s background is not animating ("" while it should; tests)."""
     b = backdrop(widget)
     if b is None:
-        return "no backdrop"
+        return "no backdrop"  # no-tr
     try:
         return b.stopped_because()
     except RuntimeError:
-        return "no backdrop"
+        return "no backdrop"  # no-tr
 
 
 def running(widget):

@@ -13,18 +13,19 @@ ISO 262 / ISO 2306 and ASME B1.1 give; they are the same rows FreeCAD's Hole use
 """
 
 import math
+from .i18n import tr
 
-STANDARDS = (("iso", "ISO Metric profile"), ("ansi", "ANSI Unified Screw Threads"))
+STANDARDS = (("iso", tr("ISO Metric profile")), ("ansi", tr("ANSI Unified Screw Threads")))
 # The Thread tool also cuts pipe threads (Fusion's Thread Type list has them; the Hole's taper
 # pipe threads are hole_tables'): the parallel ISO pipe thread (ISO 228-1, "G", the 55 degree
 # Whitworth form) and the American taper pipe thread (ASME B1.20.1, NPT, 60 degrees, 1 in 16).
-PIPE_STANDARDS = (("pipe", "ISO Pipe Threads"), ("npt", "ANSI Taper Pipe Threads (NPT)"))
+PIPE_STANDARDS = (("pipe", tr("ISO Pipe Threads")), ("npt", tr("ANSI Taper Pipe Threads (NPT)")))
 THREAD_STANDARDS = STANDARDS + PIPE_STANDARDS
 # A thread of no standard: the pitch is typed, the diameter is the face's (a jar's lid, a printed
 # knob). Its designation tells its numbers, so that find() gives it back: "30x3", or with a groove
 # of its own "30x3 depth 1.5 angle 45 root 0.5".
 CUSTOM = "custom"
-CUSTOM_STANDARD = (CUSTOM, "Custom")
+CUSTOM_STANDARD = (CUSTOM, tr("Custom", about="a thread with its own sizes"))
 # FreeCAD thread series per standard, coarse first (Fusion lists the coarse pitch first).
 SERIES = {
     "iso": ("ISOMetricProfile", "ISOMetricFineProfile"),

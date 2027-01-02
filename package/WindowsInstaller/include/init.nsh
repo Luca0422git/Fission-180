@@ -109,15 +109,43 @@ SectionEnd
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 
+# FISSION180: NSIS takes the language Windows is in, else one of the same family. Traditional Chinese
+# (Taiwan, Hong Kong, Macao) is another language to read than ours: English, as in the program
+# (fission180/i18n.py, match).
+!macro FISSION180_LANGUAGE
+  Push $R0
+  System::Call "kernel32::GetUserDefaultUILanguage()i.R0"
+  IntOp $R0 $R0 & 0xFFFF
+  ${If} $R0 == 1028
+  ${OrIf} $R0 == 3076
+  ${OrIf} $R0 == 5124
+    StrCpy $LANGUAGE ${LANG_ENGLISH}
+  ${EndIf}
+  Pop $R0
+!macroend
+
+# The picture of the first and the last page has English words in it: every other language gets it without
+!macro FISSION180_PICTURE UN
+Function ${UN}Fission180Picture
+  ${If} $LANGUAGE != ${LANG_ENGLISH}
+    InitPluginsDir
+    File "/oname=$PLUGINSDIR\modern-wizard.bmp" "${SETUP_WIZARDIMAGE_PLAIN}"
+  ${EndIf}
+FunctionEnd
+!macroend
+!insertmacro FISSION180_PICTURE ""
+!insertmacro FISSION180_PICTURE "un."
+
 # .onInit must be here after the section definition because we have to set
 # the selection states of the dictionary sections
 Function .onInit
+  !insertmacro FISSION180_LANGUAGE
   # save INSTDIR specified with /D for later
   StrCpy $OriginalCmdInstDir $INSTDIR
   # qt6.8 has windows 10 1809 as minimum version, which is build 17763
   # build number details at https://learn.microsoft.com/en-us/windows/release-health/release-information
   ${ifnot} ${AtLeastBuild} 17763
-    MessageBox MB_OK|MB_ICONSTOP "${APP_DISPLAY_NAME} ${APP_VERSION} requires Windows 10 or newer." /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "$(NeedsWindows)" /SD IDOK
     Quit
   ${endif}
 
@@ -150,7 +178,7 @@ Function .onInit
 
   ${IfNot} ${Silent}
     # Show banner while installer is initializing
-    Banner::show /NOUNLOAD "Checking system"
+    Banner::show /NOUNLOAD "$(CheckingSystem)"
     Banner::destroy
   ${EndIf}
 
@@ -164,6 +192,7 @@ FunctionEnd
 
 # this function is called at first after starting the uninstaller
 Function un.onInit
+  !insertmacro FISSION180_LANGUAGE
 
   # Macro to investigate name of FreeCAD's preferences folders to be able remove them
   !insertmacro UnAppPreSuff $AppPre $AppSuff # macro from Utils.nsh

@@ -16,6 +16,8 @@ read the same clock."""
 import json
 import struct
 
+from .i18n import shown, tfmt, tr
+
 SIZE = 8192
 BEAT, THERE, HEAD, WORDS = 0, 8, 16, 24
 
@@ -31,7 +33,7 @@ BAR_LATE_S = 1.0  # the AI's own line in the window stands still for this long: 
 
 THEN_S = 1.5  # nothing new was said for so long: the words for what comes after that ("then")
 
-WORKING = "Fission 180 is working"
+WORKING = tr("Fission 180 is working")
 
 
 # -- the shared memory -------------------------------------------------------------------------
@@ -53,7 +55,7 @@ def there(memory):
 
 def put(memory, facts, number):
     """The words, whole or not at all: an odd number says they are being written."""
-    data = json.dumps(facts).encode("utf-8")
+    data = json.dumps({k: shown(v) for k, v in facts.items()}).encode("utf-8")  # (in the window's language)
     if len(data) > SIZE - WORDS:
         return False
     memory[HEAD:HEAD + 8] = struct.pack("II", 2 * number + 1, len(data))
@@ -81,14 +83,15 @@ def seconds_words(seconds):
     """'12 s', '3 min 40 s' (as the AI's line: ai/progress.py)."""
     seconds = max(0, int(seconds))
     if seconds < 60:
-        return "%d s" % seconds
+        return tr("{seconds} s", seconds=seconds)
     minutes, rest = divmod(seconds, 60)
-    return "%d min %d s" % (minutes, rest) if rest else "%d min" % minutes
+    return tr("{minutes} min {seconds} s", minutes=minutes, seconds=rest) if rest else tr("{minutes} min", minutes=minutes)
 
 
 def line(text, seconds, detail=""):
     """'Opening Drone (12 s): reading the file, 40 %'."""
-    return "%s (%s)%s" % (text, seconds_words(seconds), ": " + detail if detail else "")
+    pattern = "{text} ({time}): {detail}" if detail else "{text} ({time})"
+    return tfmt(pattern, text=text, time=seconds_words(seconds), detail=detail)
 
 
 def words_of(jobs):
@@ -104,7 +107,7 @@ def words_of(jobs):
         return named["text"], named["detail"], jobs[0]["since"]
     detail = last["detail"]
     if not last.get("quiet_name") and not last["text"].startswith(named["text"]):  # (not said twice)
-        detail = "%s, %s" % (last["text"], detail) if detail else last["text"]
+        detail = tfmt("{text}, {detail}", text=last["text"], detail=detail) if detail else last["text"]
     if not detail:  # (a rebuild inside that has nothing to say yet)
         detail = next((j["detail"] for j in reversed(inside) if j["detail"]), named["detail"])
     return named["text"], detail, jobs[0]["since"]

@@ -16,13 +16,14 @@ Points are (x, y) tuples, angles radians.
 """
 
 import math
+from .i18n import tr
 
 KINDS = ("equal", "distance_angle", "two_distances")
 WHOLE = 1e-6  # a setback this close to a line's reach takes the line whole (mm)
 LABELS = {
-    "equal": "Equal distance",
-    "distance_angle": "Distance and angle",
-    "two_distances": "Two distances",
+    "equal": tr("Equal distance"),
+    "distance_angle": tr("Distance and angle"),
+    "two_distances": tr("Two distances"),
 }
 EPS = 1e-9
 
@@ -58,7 +59,7 @@ def _length(a):
 def _unit(a):
     n = _length(a)
     if n <= EPS:
-        raise ChamferError("A line has no length.")
+        raise ChamferError(tr("A line has no length."))
     return (a[0] / n, a[1] / n)
 
 
@@ -94,14 +95,14 @@ def corner(line1, line2, keep1=None, keep2=None):
     corner, and the angle between the lines at the corner (0..pi)."""
     point = crossing(line1, line2)
     if point is None:
-        raise ChamferError("Those lines are parallel: they make no corner.")
+        raise ChamferError(tr("Those lines are parallel: they make no corner."))
     u1, reach1 = _side(line1, point, keep1)
     u2, reach2 = _side(line2, point, keep2)
     if reach1 <= EPS or reach2 <= EPS:
-        raise ChamferError("Click the lines on the side that stays.")
+        raise ChamferError(tr("Click the lines on the side that stays."))
     angle = math.acos(max(-1.0, min(1.0, _dot(u1, u2))))
     if angle <= 1e-6 or angle >= math.pi - 1e-6:
-        raise ChamferError("Those lines make no corner.")
+        raise ChamferError(tr("Those lines make no corner."))
     return point, u1, u2, reach1, reach2, angle
 
 
@@ -115,20 +116,20 @@ def setbacks(kind, angle, distance, second=None):
     """(setback on line 1, setback on line 2). `second`: the angle (distance_angle) or the
     second distance (two_distances)."""
     if kind not in KINDS:
-        raise ChamferError("Unknown chamfer type %r." % kind)
+        raise ChamferError("Unknown chamfer type %r." % (kind,))  # no-tr
     if distance is None or distance <= EPS:
-        raise ChamferError("The distance must be more than 0.")
+        raise ChamferError(tr("The distance must be more than 0."))
     if kind == "equal":
         return distance, distance
     if kind == "two_distances":
         if second is None or second <= EPS:
-            raise ChamferError("The second distance must be more than 0.")
+            raise ChamferError(tr("The second distance must be more than 0."))
         return distance, second
     alpha = default_angle(angle) if second is None else second
     limit = math.pi - angle
     if alpha <= 1e-6 or alpha >= limit - 1e-6:
         raise ChamferError(
-            "The angle must be between 0 and %.4g degrees here." % math.degrees(limit)
+            tr("The angle must be between 0 and {most} degrees here.", most="%.4g" % math.degrees(limit))
         )
     return distance, distance * math.sin(alpha) / math.sin(angle + alpha)
 
@@ -147,9 +148,9 @@ def check_fits(s1, s2, reach1, reach2):
     """The chamfer must not run past the far end of a line. It may reach it: the chamfer
     then takes that line whole (takes_whole) and meets the next corner."""
     if s1 > reach1 + WHOLE:
-        raise ChamferError("The chamfer is longer than the first line: make it smaller.")
+        raise ChamferError(tr("The chamfer is longer than the first line: make it smaller."))
     if s2 > reach2 + WHOLE:
-        raise ChamferError("The chamfer is longer than the second line: make it smaller.")
+        raise ChamferError(tr("The chamfer is longer than the second line: make it smaller."))
 
 
 def takes_whole(setback, reach):
@@ -250,7 +251,7 @@ def line_arc_corner(line, arc, keep_line=None, keep_arc=None, near=None):
     corner at (10, 0).)"""
     c, r, _s, _e = arc
     if r <= EPS:
-        raise ChamferError("The arc has no size.")
+        raise ChamferError(tr("The arc has no size."))
     start, end = arc_ends(arc)
     a, b = line
     joints = []
@@ -270,7 +271,7 @@ def line_arc_corner(line, arc, keep_line=None, keep_arc=None, near=None):
     if point is None:
         hits = _line_circle(a, b, c, r)
         if not hits:
-            raise ChamferError("That line and arc make no corner: they do not meet.")
+            raise ChamferError(tr("That line and arc make no corner: they do not meet."))
         refs = [p for p in (keep_line, keep_arc) if p is not None] or [a, b]
 
         def cost(p):
@@ -300,10 +301,10 @@ def line_arc_corner(line, arc, keep_line=None, keep_arc=None, near=None):
         reach2 = TWO_PI
     u2 = (-math.sin(theta) * sigma, math.cos(theta) * sigma)
     if reach1 <= EPS:
-        raise ChamferError("Click the line on the side that stays.")
+        raise ChamferError(tr("Click the line on the side that stays."))
     angle = math.acos(max(-1.0, min(1.0, _dot(u1, u2))))
     if angle <= 1e-6 or angle >= math.pi - 1e-6:
-        raise ChamferError("The line and the arc run on smoothly there: there is no corner.")
+        raise ChamferError(tr("The line and the arc run on smoothly there: there is no corner."))
     return {
         "point": point,
         "u1": u1,
@@ -323,12 +324,12 @@ def arc_point(data, chord):
     that stays."""
     r = data["radius"]
     if chord is None or chord <= EPS:
-        raise ChamferError("The distance must be more than 0.")
+        raise ChamferError(tr("The distance must be more than 0."))
     if chord >= 2 * r - 1e-9:
-        raise ChamferError("The distance on the arc is more than the arc's diameter.")
+        raise ChamferError(tr("The distance on the arc is more than the arc's diameter."))
     turn = 2.0 * math.asin(chord / (2.0 * r))
     if turn >= data["reach2"] - 1e-9:
-        raise ChamferError("The chamfer is longer than the arc: make it smaller.")
+        raise ChamferError(tr("The chamfer is longer than the arc: make it smaller."))
     t = data["theta"] + data["sigma"] * turn
     c = data["centre"]
     return (c[0] + r * math.cos(t), c[1] + r * math.sin(t))
@@ -336,9 +337,9 @@ def arc_point(data, chord):
 
 def line_point(data, distance):
     if distance is None or distance <= EPS:
-        raise ChamferError("The distance must be more than 0.")
+        raise ChamferError(tr("The distance must be more than 0."))
     if distance >= data["reach1"] - 1e-7:
-        raise ChamferError("The chamfer is longer than the line: make it smaller.")
+        raise ChamferError(tr("The chamfer is longer than the line: make it smaller."))
     return _add(data["point"], _scale(data["u1"], distance))
 
 
@@ -354,7 +355,7 @@ def arc_point_at_angle(data, p1, alpha):
     """Distance and angle: where the chamfer leaving P1 at `alpha` from the line (towards
     the corner, turned into the corner) meets the arc; (point, chord from the corner)."""
     if alpha is None or alpha <= 1e-6 or alpha >= math.pi - 1e-6:
-        raise ChamferError("The angle must be between 0 and 180 degrees.")
+        raise ChamferError(tr("The angle must be between 0 and 180 degrees."))
     to_corner = _unit(_sub(data["point"], p1))
     # turn towards the arc's side: the side u2 points to, seen along the line
     side = 1.0 if _cross(to_corner, data["u2"]) >= 0 else -1.0
@@ -363,7 +364,7 @@ def arc_point_at_angle(data, p1, alpha):
     hits = _line_circle(p1, _add(p1, d), data["centre"], data["radius"])
     ahead = [q for q in hits if _dot(_sub(q, p1), d) > 1e-9]
     if not ahead:
-        raise ChamferError("At that angle the chamfer misses the arc: change the angle.")
+        raise ChamferError(tr("At that angle the chamfer misses the arc: change the angle."))
     best = min(ahead, key=lambda q: _length(_sub(q, data["point"])))
     chord = _length(_sub(best, data["point"]))
     return arc_point(data, chord), chord
@@ -373,7 +374,7 @@ def line_arc_values(kind, data, distance, second=None, line_first=True):
     """(setback on the line, chord on the arc, P1, P2) for the type and values.
     two_distances: `distance` belongs to the curve picked first (line_first)."""
     if kind not in KINDS:
-        raise ChamferError("Unknown chamfer type %r." % kind)
+        raise ChamferError("Unknown chamfer type %r." % (kind,))  # no-tr
     if kind == "distance_angle":
         p1 = line_point(data, distance)
         alpha = second
@@ -385,7 +386,7 @@ def line_arc_values(kind, data, distance, second=None, line_first=True):
         s_line = s_arc = distance
     else:
         if second is None or second <= EPS:
-            raise ChamferError("The second distance must be more than 0.")
+            raise ChamferError(tr("The second distance must be more than 0."))
         s_line, s_arc = (distance, second) if line_first else (second, distance)
     return s_line, s_arc, line_point(data, s_line), arc_point(data, s_arc)
 

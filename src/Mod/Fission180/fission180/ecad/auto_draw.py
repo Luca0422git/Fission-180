@@ -12,6 +12,7 @@ asked for is not kept. Lengths in nm, y down."""
 from . import auto_layout as layout
 from . import model as m
 from . import netlist, place, sch_ops
+from ..i18n import tr
 
 G = layout.G
 FAR = 70 * G  # a wire that is longer reads worse than two labels
@@ -108,7 +109,10 @@ class Pen:
             path = self._path(best, first, None if how == "wire" else FAR)
             if path is None:
                 if how == "wire":
-                    self.notes.append("There was no way for a wire between two pins of %s: they got labels." % (name or "a net"))
+                    if name:
+                        self.notes.append(tr("There was no way for a wire between two pins of {net}: they got labels.", net=name))
+                    else:
+                        self.notes.append(tr("There was no way for a wire between two pins of a net: they got labels."))
                 name = name or self._some_name(pins)
                 self._labels(pins, [first, best] + rest, name, kind)
                 return

@@ -50,15 +50,16 @@ if ! cmake --install "${WORK}/build" --prefix "${PREFIX}" >"${WORK}/install.log"
     exit 1
 fi
 
-# Every source file a user needs (not the CMake file itself, not caches) must be installed.
+# Every source file a user needs (not the CMake file itself, not caches, not the translators' glossary) must
+# be installed.
 missing=()
 while IFS= read -r file; do
     [ -f "${PREFIX}/Mod/Fission180/${file}" ] || missing+=("${file}")
 done < <(cd "${MODULE}" && find . -type f -not -path "*/__pycache__/*" -not -name "*.pyc" \
-    -not -name "CMakeLists.txt" | sed 's|^\./||' | sort)
+    -not -name "CMakeLists.txt" -not -path "./languages/glossary/*" | sed 's|^\./||' | sort)
 
 total=$(cd "${MODULE}" && find . -type f -not -path "*/__pycache__/*" -not -name "*.pyc" \
-    -not -name "CMakeLists.txt" | wc -l)
+    -not -name "CMakeLists.txt" -not -path "./languages/glossary/*" | wc -l)
 if [ ${#missing[@]} -gt 0 ]; then
     echo "[Fission 180] check_install: ${#missing[@]} of ${total} files are not installed by" \
         "src/Mod/Fission180/CMakeLists.txt:"

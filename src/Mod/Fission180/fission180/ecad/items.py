@@ -20,6 +20,7 @@ from dataclasses import dataclass
 
 from . import geom, place, stroke_font
 from .geom import Shape
+from ..i18n import tr, trn
 
 JOIN = 10_000  # ends of the board's edge that are nearer than this belong together (nm)
 DEFAULT_LINE = 100_000  # a drawing that says no width
@@ -40,7 +41,7 @@ class Item:
         return self.shape.bounds
 
     def __repr__(self):
-        return "Item(%s %s, net %r, %s, %r)" % (self.kind, self.uid, self.net, self.layer, self.shape)
+        return "Item(%s %s, net %r, %s, %r)" % (self.kind, self.uid, self.net, self.layer, self.shape)  # no-tr
 
 
 @dataclass
@@ -622,7 +623,7 @@ def of_footprint(one, board, copper, ends=None, error=geom.ARC_ERROR, texts=True
 
 
 # ----------------------------------------------------------------------------------------------- closed lines
-def join(chains, tolerance=JOIN, what="The board's edge", rule="invalid_outline"):
+def join(chains, tolerance=JOIN, what=tr("The board's edge"), rule="invalid_outline"):
     """Chains of points put together to closed rings: [(points, uid)] -> ([(ring, uids)], [Problem]). A ring's first point
     is not repeated. Ends that are nearer than `tolerance` belong together."""
     rings, open_ones, problems = [], [], []
@@ -665,7 +666,7 @@ def join(chains, tolerance=JOIN, what="The board's edge", rule="invalid_outline"
     for spot, there in meet.items():
         if len(there) > 2:
             problems.append(Problem(
-                "%s: %d lines meet in one place; only two can." % (what, len(there)), spots[spot],
+                trn("{what}: {n} line meets in one place; only two can.", "{what}: {n} lines meet in one place; only two can.", len(there), what=what), spots[spot],
                 tuple(dict.fromkeys(open_ones[n][1] for n, _ in there)), rule))
 
     def follow(number, last):
@@ -701,7 +702,7 @@ def join(chains, tolerance=JOIN, what="The board's edge", rule="invalid_outline"
             other = min(
                 (math.dist((x, y), p) for p in (points[0], points[-1]) if p != (x, y)), default=0.0)
             problems.append(Problem(
-                "%s is not closed: it ends here, %.3f mm from the next end." % (what, other / 1e6), (x, y),
+                tr("{what} is not closed: it ends here, {distance} mm from the next end.", what=what, distance="%.3f" % (other / 1e6,)), (x, y),
                 tuple(dict.fromkeys(uids)), rule, gap))
     return rings, problems
 
@@ -718,7 +719,7 @@ def _without_jogs(ring, least=100):
     return out
 
 
-def nested(rings, what="The board's edge", rule="invalid_outline", together=False):
+def nested(rings, what=tr("The board's edge"), rule="invalid_outline", together=False):
     """Closed rings, one inside the other, as polygons: [(ring, uids)] -> ([[outer, hole, ...]], [Problem]). Rings that
     cross themselves or each other are named, and each place that is inside an odd number of them counts as board.
     `together`: two rings may cross, they are then one area (a courtyard with a mark for pin 1 at its corner)."""
@@ -732,7 +733,7 @@ def nested(rings, what="The board's edge", rule="invalid_outline", together=Fals
     if together:
         found = [(one, two, spot) for one, two, spot in found if one == two]
     for one, two, spot in found[:20]:
-        text = "%s crosses itself." % what if one == two else "%s: two closed lines cross." % what
+        text = tr("{what} crosses itself.", what=what) if one == two else tr("{what}: two closed lines cross.", what=what)
         problems.append(Problem(text, spot, tuple(dict.fromkeys(rings[one][1] + rings[two][1])), rule))
     polygons = poly.clean([ring for ring, _ in rings], "odd")
     for number in joined:
@@ -761,7 +762,7 @@ def outline(board, tolerance=JOIN, error=geom.ARC_ERROR):
     words where there is no closed line."""
     chains = _edge_chains(board, error)
     if not chains:
-        return [], [Problem("The board has no edge: nothing is drawn on the layer Edge.Cuts.", (0, 0))]
+        return [], [Problem(tr("The board has no edge: nothing is drawn on the layer Edge.Cuts."), (0, 0))]
     rings, problems = join(chains, tolerance)
     polygons, more = nested(rings)
     return polygons, problems + more
@@ -793,7 +794,8 @@ def courtyard(footprint, side="front", tolerance=JOIN, error=geom.ARC_ERROR):
             chains += [(shape.points, uid) for shape in graphic_shapes(_hollow(one), matrix, error, 0)]
     if not chains:
         return [], []
-    what = "The courtyard of %s" % (getattr(footprint, "reference", "") or footprint.name or "a footprint")
+    name = getattr(footprint, "reference", "") or footprint.name
+    what = tr("The courtyard of {part}", part=name) if name else tr("The courtyard of a footprint")
     rings, problems = join(chains, tolerance, what, "malformed_courtyard")
     polygons, more = nested(rings, what, "malformed_courtyard", True)
     return polygons, problems + more

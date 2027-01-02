@@ -26,7 +26,8 @@ from collections import OrderedDict
 
 from . import tips, warn
 from .compat import QtCore, QtGui, QtWidgets
-from . import layout_items
+from . import layout_items, mirror
+from .i18n import tr
 from . import pointer
 
 SMALL_MS = 120  # the small tooltip: at once, but not for a pointer only passing over a command
@@ -92,7 +93,7 @@ class Card(QtWidgets.QFrame):
         layout.setSpacing(5)
         head = QtWidgets.QHBoxLayout()
         head.setSpacing(12)
-        self.title = self._label("Fission180TipTitle")
+        self.title = self._label("Fission180TipTitle")  # no-tr
         self.key = self._label("Fission180TipKey")
         self.key.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
         head.addWidget(self.title, 1)
@@ -106,7 +107,7 @@ class Card(QtWidgets.QFrame):
         layout.addWidget(self.picture)
         self.summary = self._label("Fission180TipSummary", wrap=True)
         self.what = self._label("Fission180TipWhat", wrap=True)
-        self.steps_title = self._label("Fission180TipStepsTitle")
+        self.steps_title = self._label("Fission180TipStepsTitle")  # no-tr
         self.steps = self._label("Fission180TipSteps", wrap=True)
         self.hints = self._label("Fission180TipHints", wrap=True)
         self.note = self._label("Fission180TipNote", wrap=True)
@@ -206,7 +207,7 @@ class Card(QtWidgets.QFrame):
         hints = tips.bulleted((tip or {}).get("tips"))
         self.what.setText(what)
         self.what.setVisible(bool(what))
-        self.steps_title.setText("How to use it")
+        self.steps_title.setText(tr("How to use it"))
         self.steps_title.setVisible(bool(steps))
         self.steps.setText(steps)
         self.steps.setVisible(bool(steps))
@@ -244,13 +245,14 @@ class Card(QtWidgets.QFrame):
         """Show beside `anchor` (a QRect in screen pixels), inside the screen."""
         screen = screen_of(anchor)
         area = screen.availableGeometry()
+        room = 2 * area.x() + area.width()  # (from right to left: placed as seen in a mirror)
         x, y = tips.place(
-            (anchor.x(), anchor.y(), anchor.width(), anchor.height()),
+            (mirror.across(room, anchor.x(), anchor.width()), anchor.y(), anchor.width(), anchor.height()),
             (self.width(), self.height()),
             (area.x(), area.y(), area.width(), area.height()),
             beside=beside,
         )
-        self.move(x, y)
+        self.move(mirror.across(room, x, self.width()), y)
         if not self.isVisible():
             self.show()
         self.raise_()
@@ -289,7 +291,7 @@ def neon_card_style(card=None):
     clear = neon_popups.see_through(card) if card is not None else neon_popups.compositing()
     ground = "transparent" if clear else p["menu"]
     return (
-        "QFrame#Fission180Tip { background: %s; %s }"
+        "QFrame#Fission180Tip { background: %s; %s }"  # no-tr
         "QFrame#Fission180Tip QLabel { color: %s; background: transparent; border: none; border-image: none; }"
         "QLabel#Fission180TipTitle { font-weight: bold; color: %s; text-transform: uppercase;"
         " letter-spacing: 1px; }"
@@ -324,7 +326,7 @@ def info_for(entry):
 
     reason = ""
     if not ribbon_ui.resolve(entry.get("command"), _available()):
-        note = note or "Not available in Fission 180 yet"
+        note = note or tr("Not available in Fission 180 yet")
     else:
         reason = _why_greyed(tips.command_id(entry), entry.get("note") or "")
         if reason.strip(".") == note.strip("."):

@@ -28,14 +28,15 @@ from . import commands, log, sketch_mode, ui_icon_path, warn
 from . import transactions
 from .compat import QtCore, QtWidgets
 from . import pointer
-
-NO_SKETCH = "%s works inside a sketch: click Create Sketch (or edit a sketch) first."
+from .i18n import tfmt, tr, trn
 
 
 def _in_sketch(title):
     sketch = sketch_mode.editing_sketch()
     if sketch is None:
-        commands.tell(NO_SKETCH % title)
+        commands.tell(
+            tr("{command} works inside a sketch: click Create Sketch (or edit a sketch) first.", command=title)
+        )
     return sketch
 
 
@@ -68,8 +69,8 @@ class _SketchCommand:
 
 
 class FinishSketch(_SketchCommand):
-    title = "Finish Sketch"
-    tip = "Close the sketch and go back to the 3D model (also with a drawing tool running)"
+    title = tr("Finish Sketch")
+    tip = tr("Close the sketch and go back to the 3D model (also with a drawing tool running)")
     icon = "finish_sketch"
     # finish_sketch ends the running tool itself, as OK: give_way would drop a spline
     # being drawn (Luca, 2026-11-04: it vanished and left its points behind)
@@ -77,14 +78,14 @@ class FinishSketch(_SketchCommand):
 
     def run(self):
         if not sketch_mode.finish_sketch():
-            commands.tell("No sketch is open.")
+            commands.tell(tr("No sketch is open."))
 
 
 class SketchLine(_SketchCommand):
-    title = "Line"
+    title = tr("Line")
     tip = (
-        "Lines joined end to end: click point after point, or type the length, Tab, the "
-        "angle, Enter. A click on the first point closes the shape; Esc stops (L)"
+        tr("Lines joined end to end: click point after point, or type the length, Tab, the "
+        "angle, Enter. A click on the first point closes the shape; Esc stops (L)")
     )
     icon = "sk_line"
 
@@ -119,20 +120,20 @@ class _Polygon(_SketchCommand):
 
 
 class PolygonCircumscribed(_Polygon):
-    title = "Circumscribed Polygon"
+    title = tr("Circumscribed Polygon")
     tip = (
-        "Polygon around a circle: click the centre, then the middle of an edge. "
-        "6 sides; change the number in the panel on the right or with U / J"
+        tr("Polygon around a circle: click the centre, then the middle of an edge. "
+        "6 sides; change the number in the panel on the right or with U / J")
     )
     icon = "sk_poly_circ"
     circumscribed = True
 
 
 class PolygonInscribed(_Polygon):
-    title = "Inscribed Polygon"
+    title = tr("Inscribed Polygon")
     tip = (
-        "Polygon inside a circle: click the centre, then a corner. "
-        "6 sides; change the number in the panel on the right or with U / J"
+        tr("Polygon inside a circle: click the centre, then a corner. "
+        "6 sides; change the number in the panel on the right or with U / J")
     )
     icon = "sk_poly_insc"
     circumscribed = False
@@ -393,8 +394,8 @@ def show_done(title, panel_title, panel_text):
 
 # -- Project / Include -----------------------------------------------------------------
 class SketchProject(_SketchCommand):
-    title = "Project"
-    tip = "Project edges or faces of the part onto the sketch: click them (P)"
+    title = tr("Project", about="sketch: project geometry")
+    tip = tr("Project edges or faces of the part onto the sketch: click them (P)")
     icon = "sk_project"
 
     def run(self):
@@ -402,12 +403,12 @@ class SketchProject(_SketchCommand):
             return
         stop_waiting()
         Gui.runCommand("Sketcher_Projection")
-        commands.tell("Project: click edges or faces of the part. Done (or Esc) when finished.")
+        commands.tell(tr("Project: click edges or faces of the part. Done (or Esc) when finished."))
         show_done(
             self.title,
-            "PROJECT",
-            "Click edges or faces of the part: they are projected onto the sketch (purple, "
-            "they follow the part).",
+            tr("PROJECT", about="sketch: project geometry"),
+            tr("Click edges or faces of the part: they are projected onto the sketch (purple, "
+            "they follow the part)."),
         )
         from . import sketch_project_across  # (wave 7) other bodies and components too
 
@@ -416,11 +417,11 @@ class SketchProject(_SketchCommand):
 
 
 class SketchInclude3D(_SketchCommand):
-    title = "Include 3D Geometry"
+    title = tr("Include 3D Geometry")
     tip = (
-        "Bring edges, corners or faces of the part into the sketch as reference curves, "
+        tr("Bring edges, corners or faces of the part into the sketch as reference curves, "
         "where they are in space (they follow the part and make no profiles). With 3D Sketch "
-        "on, 3D lines and splines snap to their points"
+        "on, 3D lines and splines snap to their points")
     )
     icon = "sk_project"
 
@@ -437,14 +438,14 @@ class SketchInclude3D(_SketchCommand):
         finally:
             group.SetBool("AlwaysExtGeoReference", before)
         commands.tell(
-            "Include 3D Geometry: click edges, corners or faces of the part. Done (or Esc) "
-            "when finished."
+            tr("Include 3D Geometry: click edges, corners or faces of the part. Done (or Esc) "
+            "when finished.")
         )
         show_done(
             self.title,
-            "INCLUDE 3D GEOMETRY",
-            "Click edges, corners or faces of the part: they come into the sketch as reference "
-            "curves, where they are in space (purple, they follow the part).",
+            tr("INCLUDE 3D GEOMETRY"),
+            tr("Click edges, corners or faces of the part: they come into the sketch as reference "
+            "curves, where they are in space (purple, they follow the part)."),
         )
         from . import sketch_project_across  # (wave 7) other bodies and components too
 
@@ -468,8 +469,8 @@ class SketchIntersect(_SketchCommand):
     """Project / Include > Intersect with its Done panel (FreeCAD's Sketcher_Intersection:
     the curves where the sketch's plane cuts the part's faces)."""
 
-    title = "Intersect"
-    tip = "Bring in the curves where the sketch's plane cuts faces of the part: click them"
+    title = tr("Intersect", about="sketch: the curves where the sketch plane cuts the part")
+    tip = tr("Bring in the curves where the sketch's plane cuts faces of the part: click them")
     icon = "sk_intersect"
 
     def run(self):
@@ -477,12 +478,12 @@ class SketchIntersect(_SketchCommand):
             return
         stop_waiting()
         Gui.runCommand("Sketcher_Intersection")
-        commands.tell("Intersect: click faces or edges of the part. Done (or Esc) when finished.")
+        commands.tell(tr("Intersect: click faces or edges of the part. Done (or Esc) when finished."))
         show_done(
             self.title,
-            "INTERSECT",
-            "Click faces or edges of the part: where the sketch's plane cuts them comes into "
-            "the sketch.",
+            tr("INTERSECT"),
+            tr("Click faces or edges of the part: where the sketch's plane cuts them comes into "
+            "the sketch."),
         )
         tool = watched_tool()
         session = sketch_mode.current()
@@ -638,7 +639,7 @@ class _Include3DClicks(QtCore.QObject):
             if session.closed or sketch_mode.current() is not session:
                 return
             if found == self.OWN:
-                commands.tell("%s: that is in the sketch already." % self.title)
+                commands.tell(tr("{tool}: that is in the sketch already.", tool=self.title))
                 return
             from . import sketch_external, sketch_include3d, sketch_project_across
 
@@ -657,7 +658,7 @@ class _Include3DClicks(QtCore.QObject):
                     added = sketch_include3d.include(session.sketch, obj, sub)
             except ValueError as exc:
                 sketch_project_across._close(doc, abort=True)
-                commands.tell("%s: %s" % (self.title, exc))
+                commands.tell(tfmt("{tool}: {error}", tool=self.title, error=str(exc)))
                 return
             except Exception:
                 sketch_project_across._close(doc, abort=True)
@@ -672,22 +673,38 @@ class _Include3DClicks(QtCore.QObject):
             except Exception:
                 pass
             if added:
-                what = "corner" if sub.startswith("Vertex") else "curve"
-                if sub == "":
-                    what = "point" if sketch_include3d.is_point(obj) else "axis"
-                commands.tell(
-                    "%s: %d %s%s of %s, where %s in space. Click more, or Done."
-                    % (
-                        self.title,
+                names = {"tool": self.title, "part": obj.Label}
+                if sub == "" and not sketch_include3d.is_point(obj):
+                    said = trn(
+                        "{tool}: {n} axis of {part}, where it is in space. Click more, or Done.",
+                        "{tool}: {n} axes of {part}, where they are in space. Click more, or Done.",
                         added,
-                        what,
-                        "" if added == 1 else "s",
-                        obj.Label,
-                        "it is" if added == 1 else "they are",
+                        **names,
                     )
-                )
+                elif sub == "":
+                    said = trn(
+                        "{tool}: {n} point of {part}, where it is in space. Click more, or Done.",
+                        "{tool}: {n} points of {part}, where they are in space. Click more, or Done.",
+                        added,
+                        **names,
+                    )
+                elif sub.startswith("Vertex"):
+                    said = trn(
+                        "{tool}: {n} corner of {part}, where it is in space. Click more, or Done.",
+                        "{tool}: {n} corners of {part}, where they are in space. Click more, or Done.",
+                        added,
+                        **names,
+                    )
+                else:
+                    said = trn(
+                        "{tool}: {n} curve of {part}, where it is in space. Click more, or Done.",
+                        "{tool}: {n} curves of {part}, where they are in space. Click more, or Done.",
+                        added,
+                        **names,
+                    )
+                commands.tell(said)
             else:
-                commands.tell("%s: that is in the sketch already." % self.title)
+                commands.tell(tr("{tool}: that is in the sketch already.", tool=self.title))
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
 
@@ -703,8 +720,8 @@ def _include_flat_work(sketch, obj):
             return 0
     if sketch_external.later(sketch, obj):
         raise sketch_external.NotYet(
-            "%s is made after this sketch in the timeline, so it does not exist yet where "
-            "the sketch is." % obj.Label
+            tr("{part} is made after this sketch in the timeline, so it does not exist yet where "
+            "the sketch is.", part=obj.Label)
         )
     before = len(sketch.ExternalGeo)
     sketch.addExternal(obj.Name, "", False, False)
@@ -717,10 +734,10 @@ class SketchBreakLink(_SketchCommand):
     """Fusion's right-click > Break Link on projected or included geometry: the selected
     curves become the sketch's own where they are (sketch_curve_picks.break_selected)."""
 
-    title = "Break Link"
+    title = tr("Break Link")
     tip = (
-        "Make the selected projected or included curves the sketch's own: they stay where "
-        "they are and no longer follow the part"
+        tr("Make the selected projected or included curves the sketch's own: they stay where "
+        "they are and no longer follow the part")
     )
     icon = "sk_project"
     gives_way = False  # (the selection is what it works on)
@@ -734,21 +751,15 @@ class SketchBreakLink(_SketchCommand):
         made = sketch_curve_picks.break_selected(sketch)
         if made:
             commands.tell(
-                "Break Link: %d curve%s now the sketch's own: %s where %s and no longer "
-                "follow%s the part."
-                % (
-                    made,
-                    " is" if made == 1 else "s are",
-                    "it stays" if made == 1 else "they stay",
-                    "it is" if made == 1 else "they are",
-                    "s" if made == 1 else "",
-                )
+                trn("Break Link: {n} curve is now the sketch's own: it stays where it is and no longer "
+                "follows the part.", "Break Link: {n} curves are now the sketch's own: they stay where they are and no longer "
+                "follow the part.", made)
             )
             log("Break Link: %d included curve(s) of %s" % (made, sketch.Label))
         else:
             commands.tell(
-                "Break Link: select projected or included (purple) curves of the sketch first, "
-                "then Break Link."
+                tr("Break Link: select projected or included (purple) curves of the sketch first, "
+                "then Break Link.")
             )
 
 
@@ -843,7 +854,7 @@ class _GlyphClicks(QtCore.QObject):
                 transactions.close(doc)
             else:
                 transactions.close(doc, abort=True)
-                commands.tell("Project: %s could not be projected onto the sketch." % sub)
+                commands.tell(tr("Project: {edge} could not be projected onto the sketch.", edge=sub))
         except Exception as exc:
             warn("Project: %s" % exc)
 
@@ -926,12 +937,12 @@ class _PlaneClicks(QtCore.QObject):
                 made = False
             if made:
                 transactions.close(doc)
-                commands.tell("Intersect: the line where %s cuts the sketch's plane." % name)
+                commands.tell(tr("Intersect: the line where {plane} cuts the sketch's plane.", plane=name))
             else:
                 transactions.close(doc, abort=True)
                 commands.tell(
-                    "Intersect: %s does not stand square to the sketch, so its line cannot "
-                    "be brought in. Click a face or an edge of the part." % name
+                    tr("Intersect: {plane} does not stand square to the sketch, so its line cannot "
+                    "be brought in. Click a face or an edge of the part.", plane=name)
                 )
         except Exception as exc:
             warn("Intersect: %s" % exc)
@@ -943,10 +954,10 @@ class SketchDimension(_SketchCommand):
     Until wave 7 FreeCAD's Sketcher_Dimension, whose placing click was a pick whenever it
     landed on a line or an axis."""
 
-    title = "Sketch Dimension"
+    title = tr("Sketch Dimension")
     tip = (
-        "Dimension the sketch: click a line, circle or arc, or two points or lines, then "
-        "click where the dimension goes and type its value (D)"
+        tr("Dimension the sketch: click a line, circle or arc, or two points or lines, then "
+        "click where the dimension goes and type its value (D)")
     )
     icon = "sk_dimension"
     gives_way = False  # sketch_draw.run ends the running tool itself
@@ -980,25 +991,21 @@ class _DimensionOrientation(_SketchCommand):
             return
         if not isinstance(tool, sketch_dimension_tool.Dimension) or not tool.active:
             commands.tell(
-                "%s: start Sketch Dimension (D) and pick a line or two points first; then "
-                "right-click and choose it before you click to place the dimension."
-                % self.orientation
+                tr("{command}: start Sketch Dimension (D) and pick a line or two points first; then "
+                "right-click and choose it before you click to place the dimension.", command=self.orientation)
             )
             return
         tool.force(self.orientation)
 
 
-def _orientation(name):
+def _orientation(key, name, title, tip):
     return type(
-        "SketchDimension%s" % name.replace(" ", ""),
+        "SketchDimension%s" % key,
         (_DimensionOrientation,),
         {
             "orientation": name,
-            "title": "%s Dimension" % name,
-            "tip": (
-                "While a sketch dimension follows the pointer: make it %s, wherever you "
-                "then click to place it" % (name[:1].lower() + name[1:])
-            ),
+            "title": title,
+            "tip": tip,
         },
     )
 
@@ -1007,10 +1014,10 @@ class SketchToggleDriven(_SketchCommand):
     """Fusion's Toggle Driven (the right-click menu on a dimension): a driving dimension
     becomes a driven one (in brackets: it shows the size) and back."""
 
-    title = "Toggle Driven"
+    title = tr("Toggle Driven")
     tip = (
-        "Make the selected dimension driven (it only shows the size, in brackets) or "
-        "driving again"
+        tr("Make the selected dimension driven (it only shows the size, in brackets) or "
+        "driving again")
     )
     icon = "sk_dimension"
     gives_way = False
@@ -1025,7 +1032,7 @@ class SketchToggleDriven(_SketchCommand):
             return
         indices = tool.dimensions_at_hand(sketch) or tool.remembered(sketch)
         if not indices:
-            commands.tell("Toggle Driven: click a dimension first (its value), then choose it.")
+            commands.tell(tr("Toggle Driven: click a dimension first (its value), then choose it."))
             return
         text = tool.toggle_driven(sketch, indices)
         if text:
@@ -1047,7 +1054,7 @@ class SketchToggleDriven(_SketchCommand):
         if number is None:
             return False
         doc = session.doc
-        doc.openTransaction("Toggle Driven")
+        doc.openTransaction(tr("Toggle Driven"))
         try:
             sketch3d_constrain.toggle_driven(layer.curves(), number)
         except ValueError as exc:
@@ -1093,54 +1100,54 @@ CONSTRAINTS = {
     for name, title, icon, tip in (
         (
             "Fission180_SketchCoincident",
-            "Coincident",
+            tr("Coincident"),
             "c_coincident",
-            "Make two points meet, or put a point on a curve: click them (or select them first)",
+            tr("Make two points meet, or put a point on a curve: click them (or select them first)"),
         ),
         (
             "Fission180_SketchFix",
-            "Fix/Unfix",
+            tr("Fix/Unfix"),
             "c_fix",
-            "Fix curves or points where they are: click them (or select them first). A click "
-            "on a fixed one frees it",
+            tr("Fix curves or points where they are: click them (or select them first). A click "
+            "on a fixed one frees it"),
         ),
         (
             "Fission180_SketchParallel",
-            "Parallel",
+            tr("Parallel"),
             "c_parallel",
-            "Make lines parallel: click them (or select them first)",
+            tr("Make lines parallel: click them (or select them first)"),
         ),
         (
             "Fission180_SketchPerpendicular",
-            "Perpendicular",
+            tr("Perpendicular"),
             "c_perpendicular",
-            "Make two lines, or a line and a curve, perpendicular: click them",
+            tr("Make two lines, or a line and a curve, perpendicular: click them"),
         ),
         (
             "Fission180_SketchHorizontalVertical",
-            "Horizontal/Vertical",
+            tr("Horizontal/Vertical"),
             "c_horizontal",
-            "Make a line, or two points, horizontal or vertical, whichever is nearest: click "
-            "the line, or one point and then the other",
+            tr("Make a line, or two points, horizontal or vertical, whichever is nearest: click "
+            "the line, or one point and then the other"),
         ),
         (
             "Fission180_SketchTangent",
-            "Tangent",
+            tr("Tangent"),
             "c_tangent",
-            "Make two curves tangent: click them (or select them first)",
+            tr("Make two curves tangent: click them (or select them first)"),
         ),
         (
             "Fission180_SketchEqual",
-            "Equal",
+            tr("Equal"),
             "c_equal",
-            "Make lines the same length, or circles and arcs the same size: click them",
+            tr("Make lines the same length, or circles and arcs the same size: click them"),
         ),
         (
             "Fission180_SketchSymmetry",
-            "Symmetry",
+            tr("Symmetry"),
             "c_symmetric",
-            "Make two points, lines, circles or arcs mirror each other: click the two, then "
-            "the line to mirror about",
+            tr("Make two points, lines, circles or arcs mirror each other: click the two, then "
+            "the line to mirror about"),
         ),
     )
 }
@@ -1157,12 +1164,48 @@ COMMANDS = {
     "Fission180_SketchSymmetry": CONSTRAINTS["Fission180_SketchSymmetry"],
     "Fission180_SketchDimension": SketchDimension,
     "Fission180_SketchToggleDriven": SketchToggleDriven,
-    "Fission180_SketchDimensionAligned": _orientation("Aligned"),
-    "Fission180_SketchDimensionHorizontal": _orientation("Horizontal"),
-    "Fission180_SketchDimensionVertical": _orientation("Vertical"),
-    "Fission180_Sketch3DDimensionX": _orientation("Along X"),
-    "Fission180_Sketch3DDimensionY": _orientation("Along Y"),
-    "Fission180_Sketch3DDimensionZ": _orientation("Along Z"),
+    "Fission180_SketchDimensionAligned": _orientation(
+        "Aligned",
+        tr("Aligned"),
+        tr("Aligned Dimension"),
+        tr("While a sketch dimension follows the pointer: make it aligned, wherever you "
+        "then click to place it"),
+    ),
+    "Fission180_SketchDimensionHorizontal": _orientation(
+        "Horizontal",
+        tr("Horizontal"),
+        tr("Horizontal Dimension"),
+        tr("While a sketch dimension follows the pointer: make it horizontal, wherever you "
+        "then click to place it"),
+    ),
+    "Fission180_SketchDimensionVertical": _orientation(
+        "Vertical",
+        tr("Vertical"),
+        tr("Vertical Dimension"),
+        tr("While a sketch dimension follows the pointer: make it vertical, wherever you "
+        "then click to place it"),
+    ),
+    "Fission180_Sketch3DDimensionX": _orientation(
+        "AlongX",
+        tr("Along X"),
+        tr("Along X Dimension"),
+        tr("While a sketch dimension follows the pointer: make it along X, wherever you "
+        "then click to place it"),
+    ),
+    "Fission180_Sketch3DDimensionY": _orientation(
+        "AlongY",
+        tr("Along Y"),
+        tr("Along Y Dimension"),
+        tr("While a sketch dimension follows the pointer: make it along Y, wherever you "
+        "then click to place it"),
+    ),
+    "Fission180_Sketch3DDimensionZ": _orientation(
+        "AlongZ",
+        tr("Along Z"),
+        tr("Along Z Dimension"),
+        tr("While a sketch dimension follows the pointer: make it along Z, wherever you "
+        "then click to place it"),
+    ),
     "Fission180_FinishSketch": FinishSketch,
     "Fission180_SketchLine": SketchLine,
     "Fission180_PolygonCircumscribed": PolygonCircumscribed,

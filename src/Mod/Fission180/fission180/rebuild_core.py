@@ -19,6 +19,7 @@ a hole the rebuild has not cut yet is extra material shaped like a cylinder.
 
 import math
 import re
+from .i18n import english, pair, shown, tjoin, tr, trn
 
 MATCH_DONE = 0.999  # the share of the volume that must agree (common / union) to be done
 FACE_TOL = 1e-3  # mm: two faces on the same surface within this are the same face
@@ -146,13 +147,13 @@ def classify_region(region, side):
         found = {
             "kind": "other",
             "size": [round(d, 6) for d in dims],
-            "looks_like": "a %s region about %s (%s mm3)"
-            % (
-                "piece of material" if side == "missing" else "piece of extra material",
-                " x ".join(about(d) for d in dims),
-                about(volume),
-            ),
         }
+        numbers = {"size": " x ".join(about(d) for d in dims), "volume": about(volume)}
+        found["looks_like"] = (
+            tr("a piece of material, about {size} ({volume} mm3)", **numbers)
+            if side == "missing"
+            else tr("a piece of extra material, about {size} ({volume} mm3)", **numbers)
+        )
     found["side"] = side
     return found
 
@@ -190,57 +191,91 @@ def _cylinder(region, volume, side):
         "axis": [round(c, 9) for c in axis],
         "at": [round(c, 9) for c in (main.get("point") or region.get("center") or [0, 0, 0])],
     }
-    across = about(2 * main["radius"])
     if len(same_axis) > 1:
         steps = sorted(same_axis, key=lambda f: -f["radius"])
-        words = ", then ".join(
-            "%s mm across %s %s"
-            % (
-                about(2 * f["radius"]),
-                about(f.get("length", 0.0)),
-                "deep" if side == "extra" else "tall",
-            )
-            for f in steps
-        )
         out["steps"] = [
             {"diameter": round(2 * f["radius"], 9), "depth": round(f.get("length", 0.0), 9)}
             for f in steps
         ]
-        out["looks_like"] = (
-            "a stepped round hole (counterbore): %s" % words
-            if side == "extra"
-            else "a stepped round boss: %s" % words
-        )
-        return out
-    end = _hole_end(cones, main["radius"])
-    if side == "extra":
-        out["looks_like"] = "a round hole about %s mm across, %s deep%s" % (
-            across,
-            about(depth),
-            end,
-        )
     else:
-        out["looks_like"] = "a round boss (pin) about %s mm across, %s tall%s" % (
-            across,
-            about(depth),
-            end,
-        )
+        out["end"] = _hole_end(cones, main["radius"])
+    out["looks_like"] = _round_words(out, side)
     return out
 
 
+# what a hole (or a pin) of one size is called, by its end (_hole_end), one or `n` of them
+_HOLES = {
+    "": lambda n, v: trn(
+        "a round hole about {across} mm across, {depth} deep",
+        "{n} round holes about {across} mm across, {depth} deep", n, **v),
+    "drilled": lambda n, v: trn(
+        "a round hole about {across} mm across, {depth} deep with a pointed (drilled) end",
+        "{n} round holes about {across} mm across, {depth} deep with a pointed (drilled) end", n, **v),
+    "rim": lambda n, v: trn(
+        "a round hole about {across} mm across, {depth} deep with a widened rim (a countersink or a chamfer)",
+        "{n} round holes about {across} mm across, {depth} deep with a widened rim (a countersink or a chamfer)", n, **v),
+    "cone": lambda n, v: trn(
+        "a round hole about {across} mm across, {depth} deep with a cone at its end",
+        "{n} round holes about {across} mm across, {depth} deep with a cone at its end", n, **v),
+}
+_PINS = {
+    "": lambda n, v: trn(
+        "a round boss (pin) about {across} mm across, {height} tall",
+        "{n} round bosses (pins) about {across} mm across, {height} tall", n, **v),
+    "drilled": lambda n, v: trn(
+        "a round boss (pin) about {across} mm across, {height} tall with a pointed (drilled) end",
+        "{n} round bosses (pins) about {across} mm across, {height} tall with a pointed (drilled) end", n, **v),
+    "rim": lambda n, v: trn(
+        "a round boss (pin) about {across} mm across, {height} tall with a widened rim (a countersink or a chamfer)",
+        "{n} round bosses (pins) about {across} mm across, {height} tall with a widened rim (a countersink or a chamfer)",
+        n, **v),
+    "cone": lambda n, v: trn(
+        "a round boss (pin) about {across} mm across, {height} tall with a cone at its end",
+        "{n} round bosses (pins) about {across} mm across, {height} tall with a cone at its end", n, **v),
+}
+
+
+def _round_words(shape, side, count=1):
+    """The words for a hole (side "extra") or a pin of classify_region, or for `count` equal ones."""
+    hole = side == "extra"
+    if shape.get("steps"):
+        steps = ""
+        for step in shape["steps"]:
+            size = {"across": about(step["diameter"]), "depth": about(step["depth"])}
+            one = tr("{across} mm across {depth} deep", **size) if hole else tr("{across} mm across {depth} tall", **size)
+            steps = tr("{steps}, then {next}", steps=steps, next=one) if steps else one
+        if hole:
+            return trn(
+                "a stepped round hole (counterbore): {steps}",
+                "{n} stepped round holes (counterbores): {steps}", count, steps=steps)
+        return trn("a stepped round boss: {steps}", "{n} stepped round bosses: {steps}", count, steps=steps)
+    values = {"across": about(shape["diameter"]), "depth" if hole else "height": about(shape["depth"])}
+    if shape.get("facets"):
+        values["facets"] = shape["facets"]
+        if hole:
+            return trn(
+                "a round hole about {across} mm across, {depth} deep ({facets} facets of the mesh)",
+                "{n} round holes about {across} mm across, {depth} deep ({facets} facets of the mesh)", count, **values)
+        return trn(
+            "a round boss (pin) about {across} mm across, {height} tall ({facets} facets of the mesh)",
+            "{n} round bosses (pins) about {across} mm across, {height} tall ({facets} facets of the mesh)", count, **values)
+    return (_HOLES if hole else _PINS)[shape.get("end", "")](count, values)
+
+
 def _hole_end(cones, radius):
-    """Words for the cone faces of a hole: a point drilled at its end (the cone narrows to
-    almost nothing) or a widened rim (it widens past the bore: a countersink or a chamfer)."""
+    """What the cone faces of a hole are: "drilled", a point at its end (the cone narrows to
+    almost nothing), "rim", a widened rim (it widens past the bore: a countersink or a chamfer),
+    or "cone"; "" without one."""
     if not cones:
         return ""
     measured = [c for c in cones if c.get("r_min") is not None and c.get("r_max") is not None]
     if not measured:
-        return " with a pointed (drilled) end"
+        return "drilled"
     if any(c["r_min"] < 0.25 * radius for c in measured):
-        return " with a pointed (drilled) end"
+        return "drilled"
     if any(c["r_max"] > radius * (1 + 1e-6) for c in measured):
-        return " with a widened rim (a countersink or a chamfer)"
-    return " with a cone at its end"
+        return "rim"
+    return "cone"
 
 
 def _faceted_cylinder(region, volume, dims, side):
@@ -277,30 +312,14 @@ def _faceted_cylinder(region, volume, dims, side):
         out = {
             "kind": "cylinder",
             "faceted": True,
+            "facets": n,
             "diameter": diameter,
             "depth": round(length, 9),
             "axis": axis,
             "at": [round(c, 9) for c in centre],
             "ends": [[round(c, 9) for c in high], [round(c, 9) for c in low]],
         }
-        if side == "extra":
-            out["looks_like"] = (
-                "a round hole about %s mm across, %s deep (%d facets of the mesh)"
-                % (
-                    about(diameter),
-                    about(length),
-                    n,
-                )
-            )
-        else:
-            out["looks_like"] = (
-                "a round boss (pin) about %s mm across, %s tall (%d facets of the mesh)"
-                % (
-                    about(diameter),
-                    about(length),
-                    n,
-                )
-            )
+        out["looks_like"] = _round_words(out, side)
         return out
     return None
 
@@ -357,13 +376,18 @@ def _fillet(region, volume, side):
         return None
     edges = sum(1 for f in curved if f.get("type") == "cylinder")
     out = {"kind": "fillet", "radius": round(r, 9), "length": round(length, 9), "edges": edges}
-    many = " (%d edges, %s mm long in all)" % (edges, about(length)) if edges > 1 else ""
+    values = {"radius": about(r), "edges": edges, "length": about(length)}
     if side == "extra":
-        out["looks_like"] = "a rounded edge, radius about %s%s" % (about(r), many)
+        out["looks_like"] = (
+            tr("a rounded edge, radius about {radius} ({edges} edges, {length} mm long in all)", **values)
+            if edges > 1
+            else tr("a rounded edge, radius about {radius}", **values)
+        )
     else:
-        out["looks_like"] = "a rounded inside corner (fillet), radius about %s%s" % (
-            about(r),
-            many,
+        out["looks_like"] = (
+            tr("a rounded inside corner (fillet), radius about {radius} ({edges} edges, {length} mm long in all)", **values)
+            if edges > 1
+            else tr("a rounded inside corner (fillet), radius about {radius}", **values)
         )
     return out
 
@@ -399,9 +423,9 @@ def _rim_chamfer(region, volume, side):
         "length": round(2 * math.pi * r, 9),
     }
     size = about(across) if _close(across, height, 0.02) else "%s x %s" % (about(across), about(height))
-    out["looks_like"] = "a chamfered round edge, about %s, on a %s mm circle" % (size, about(2 * r))
+    out["looks_like"] = tr("a chamfered round edge, about {size}, on a {across} mm circle", size=size, across=about(2 * r))
     if side == "missing":
-        out["looks_like"] = "a filled round inside corner (a ring with a triangle section), about %s" % size
+        out["looks_like"] = tr("a filled round inside corner (a ring with a triangle section), about {size}", size=size)
     return out
 
 
@@ -418,11 +442,9 @@ def _chamfer(region, volume, dims, side):
     out = {"kind": "chamfer", "distances": [round(a, 9), round(b, 9)], "length": round(length, 9)}
     sizes = about(a) if _close(a, b, 0.02) else "%s x %s" % (about(a), about(b))
     if side == "extra":
-        out["looks_like"] = "a chamfered edge, about %s (%s mm long)" % (sizes, about(length))
+        out["looks_like"] = tr("a chamfered edge, about {size} ({length} mm long)", size=sizes, length=about(length))
     else:
-        out["looks_like"] = "a filled inside corner (a strip with a triangle section), about %s" % (
-            sizes
-        )
+        out["looks_like"] = tr("a filled inside corner (a strip with a triangle section), about {size}", size=sizes)
     return out
 
 
@@ -442,15 +464,16 @@ def _block(region, volume, dims, side):
         k = dims.index(ordered[0])
         out["thin_axis"] = AXES[k]
         out["thickness"] = round(ordered[0], 9)
-        out["looks_like"] = "a layer about %s thick (%s) %s" % (
-            about(ordered[0]),
-            size,
-            "the rebuild lacks" if side == "missing" else "the rebuild has too much",
+        numbers = {"thickness": about(ordered[0]), "size": size}
+        out["looks_like"] = (
+            tr("a layer about {thickness} thick ({size}) the rebuild lacks", **numbers)
+            if side == "missing"
+            else tr("a layer about {thickness} thick ({size}) the rebuild has too much", **numbers)
         )
     elif side == "extra":
-        out["looks_like"] = "a block %s of material to cut away (a pocket, slot or step)" % size
+        out["looks_like"] = tr("a block {size} of material to cut away (a pocket, slot or step)", size=size)
     else:
-        out["looks_like"] = "a block %s of material to add (a boss, rib or step)" % size
+        out["looks_like"] = tr("a block {size} of material to add (a boss, rib or step)", size=size)
     return out
 
 
@@ -531,39 +554,38 @@ def group_text(group, places=4):
         axis = shape.get("axis")
         where = ", ".join(point_text(r["shape"].get("at"), axis) for r in group["regions"][:places])
         if count > places:
-            where += " and %d more" % (count - places)
-        line = "along %s" % (axis_name(axis) or direction_text(axis))
-        what = shape["looks_like"]
+            where = tr("{places} and {count} more", places=where, count=count - places)
+        values = {
+            "what": _round_words(shape, side, count),
+            "axis": axis_name(axis) or direction_text(axis),
+            "places": where,
+        }
+        if side == "extra":
+            if count > 1:
+                return tr("{what} (along {axis}) are not cut yet, at {places}", **values)
+            return tr("{what} (along {axis}) is not cut yet, at {places}", **values)
         if count > 1:
-            what = "%d %s" % (count, _plural(what))
-        verb = "are" if count > 1 else "is"
-        state = "not cut yet" if side == "extra" else "missing"
-        return "%s (%s) %s %s, at %s" % (what, line, verb, state, where)
+            return tr("{what} (along {axis}) are missing, at {places}", **values)
+        return tr("{what} (along {axis}) is missing, at {places}", **values)
     if kind == "fillet":
         edges = sum(r["shape"].get("edges", 1) for r in group["regions"])
         radius = about(shape["radius"])
         if side == "extra":
-            if edges == 1:
-                return "1 rounded edge of radius about %s is still sharp in the rebuild" % radius
-            return "%d rounded edges of radius about %s are still sharp in the rebuild" % (
-                edges,
-                radius,
-            )
-        return "%d rounded inside corner%s (fillet) of radius about %s %s missing" % (
-            edges,
-            "s" if edges > 1 else "",
-            radius,
-            "are" if edges > 1 else "is",
-        )
+            return trn(
+                "{n} rounded edge of radius about {radius} is still sharp in the rebuild",
+                "{n} rounded edges of radius about {radius} are still sharp in the rebuild", edges, radius=radius)
+        return trn("{n} rounded inside corner (fillet) of radius about {radius} is missing", "{n} rounded inside corners (fillet) of radius about {radius} are missing", edges, radius=radius)
     if kind == "chamfer":
         if count > 1:
-            return "%d strips like %s" % (count, shape["looks_like"])
+            return trn("{n} strip like {what}", "{n} strips like {what}", count, what=shape["looks_like"])
         return shape["looks_like"]
     centre = first.get("center")
-    where = " at %s" % point_text(centre) if centre else ""
+    what = shape["looks_like"]
+    if centre:
+        what = tr("{what} at {place}", what=what, place=point_text(centre))
     if count > 1:
-        return "%d regions like %s" % (count, shape["looks_like"] + where)
-    return shape["looks_like"] + where
+        return trn("{n} region like {what}", "{n} regions like {what}", count, what=what)
+    return what
 
 
 # -- faces in words --------------------------------------------------------------------------------
@@ -575,71 +597,72 @@ def describe_face(facts):
     if kind == "plane":
         normal = facts.get("normal") or [0, 0, 1]
         box = facts.get("bbox_mm") or facts.get("bbox")
-        size = ""
+        values = {"normal": direction_text(normal), "area": about(area)}
         k = _axis_index(normal, 1e-6)
         if box and k is not None:
             dims = [box[i + 3] - box[i] for i in range(3) if i != k]
-            size = " %s" % " x ".join(about(d) for d in dims)
-            where = " at %s = %s" % (AXES[k], about(box[k]))
-        else:
-            centre = facts.get("center_mm") or facts.get("center")
-            where = " through %s" % point_text(centre) if centre else ""
-        return "a flat face%s facing %s%s (%s mm2)" % (
-            size,
-            direction_text(normal),
-            where,
-            about(area),
-        )
+            return tr("a flat face {size} facing {normal} at {axis} = {height} ({area} mm2)",
+                      size=" x ".join(about(d) for d in dims), axis=AXES[k], height=about(box[k]), **values)
+        centre = facts.get("center_mm") or facts.get("center")
+        if centre:
+            return tr("a flat face facing {normal} through {centre} ({area} mm2)", centre=point_text(centre), **values)
+        return tr("a flat face facing {normal} ({area} mm2)", **values)
     if kind == "cylinder":
         radius = facts.get("radius_mm", facts.get("radius", 0.0))
         axis = facts.get("axis") or [0, 0, 1]
         point = facts.get("axis_point_mm") or facts.get("point")
         concave = facts.get("concave")
-        what = "a round face"
+        values = {
+            "across": about(2 * radius),
+            "axis": axis_name(axis) or direction_text(axis),
+            "place": point_text(point, axis),
+            "area": about(area),
+        }
         if concave is True:
-            what = "a round hole face"
-        elif concave is False:
-            what = "a round outer face"
-        line = axis_name(axis) or direction_text(axis)
-        return "%s %s mm across along %s at %s (%s mm2)" % (
-            what,
-            about(2 * radius),
-            line,
-            point_text(point, axis),
-            about(area),
-        )
+            return tr("a round hole face {across} mm across along {axis} at {place} ({area} mm2)", **values)
+        if concave is False:
+            return tr("a round outer face {across} mm across along {axis} at {place} ({area} mm2)", **values)
+        return tr("a round face {across} mm across along {axis} at {place} ({area} mm2)", **values)
     if kind == "torus":
-        return "a rounded (torus) face, radius about %s around a %s mm circle (%s mm2)" % (
-            about(facts.get("minor_radius_mm", facts.get("minor", 0.0))),
-            about(2 * facts.get("major_radius_mm", facts.get("major", 0.0))),
-            about(area),
+        return tr("a rounded (torus) face, radius about {radius} around a {across} mm circle ({area} mm2)", 
+            radius=about(facts.get("minor_radius_mm", facts.get("minor", 0.0))),
+            across=about(2 * facts.get("major_radius_mm", facts.get("major", 0.0))),
+            area=about(area),
         )
     if kind == "sphere":
-        return "a ball face, radius about %s (%s mm2)" % (
-            about(facts.get("radius_mm", facts.get("radius", 0.0))),
-            about(area),
+        return tr("a ball face, radius about {radius} ({area} mm2)", 
+            radius=about(facts.get("radius_mm", facts.get("radius", 0.0))),
+            area=about(area),
         )
     if kind == "cone":
-        return "a cone face, half angle %s deg (%s mm2)" % (
-            about(facts.get("half_angle_deg", 0.0)),
-            about(area),
+        return tr("a cone face, half angle {angle} deg ({area} mm2)", 
+            angle=about(facts.get("half_angle_deg", 0.0)),
+            area=about(area),
         )
     centre = facts.get("center_mm") or facts.get("center")
-    return "a %s face near %s (%s mm2)" % (
-        "free-form" if kind in ("bspline", "other") else kind,
-        point_text(centre),
-        about(area),
-    )
+    values = {"centre": point_text(centre), "area": about(area)}
+    if kind in ("bspline", "other"):
+        return tr("a free-form face near {centre} ({area} mm2)", **values)
+    return tr("a {kind} face near {centre} ({area} mm2)", kind=kind, **values)
 
 
 # -- the verdict ---------------------------------------------------------------------------------
+_SIZES = {  # (axis, whether the rebuild is bigger): the words
+    ("x", True): lambda v: tr("it is {amount} mm longer along {axis} ({n0} to {n1}; the original {r0} to {r1})", **v),
+    ("x", False): lambda v: tr("it is {amount} mm shorter along {axis} ({n0} to {n1}; the original {r0} to {r1})", **v),
+    ("y", True): lambda v: tr("it is {amount} mm deeper along {axis} ({n0} to {n1}; the original {r0} to {r1})", **v),
+    ("y", False): lambda v: tr("it is {amount} mm shallower along {axis} ({n0} to {n1}; the original {r0} to {r1})", **v),
+    ("z", True): lambda v: tr("it is {amount} mm taller along {axis} ({n0} to {n1}; the original {r0} to {r1})", **v),
+    ("z", False): lambda v: tr("it is {amount} mm lower along {axis} ({n0} to {n1}; the original {r0} to {r1})", **v),
+}
+
+
 def size_notes(ref_box, new_box, tol=FACE_TOL):
     """How the rebuilt part's overall size differs: ["it is 2 mm taller (Z): 0 to 12, the
     original 0 to 10"]."""
     notes = []
     if not ref_box or not new_box:
         return notes
-    words = {"x": ("longer", "shorter"), "y": ("deeper", "shallower"), "z": ("taller", "lower")}
     for k, axis in enumerate(AXES):
         r0, r1 = ref_box[k], ref_box[k + 3]
         n0, n1 = new_box[k], new_box[k + 3]
@@ -647,25 +670,28 @@ def size_notes(ref_box, new_box, tol=FACE_TOL):
         moved = abs(n0 - r0) > tol or abs(n1 - r1) > tol
         if not moved:
             continue
+        values = {"axis": axis.upper(), "n0": about(n0), "n1": about(n1), "r0": about(r0), "r1": about(r1)}
         if abs(grow) > tol:
-            notes.append(
-                "it is %s mm %s along %s (%s to %s; the original %s to %s)"
-                % (
-                    about(abs(grow)),
-                    words[axis][0 if grow > 0 else 1],
-                    axis.upper(),
-                    about(n0),
-                    about(n1),
-                    about(r0),
-                    about(r1),
-                )
-            )
+            notes.append(_SIZES[axis, grow > 0](dict(values, amount=about(abs(grow)))))
         else:
             notes.append(
-                "it is shifted %s mm along %s (%s to %s; the original %s to %s)"
-                % (about(n0 - r0), axis.upper(), about(n0), about(n1), about(r0), about(r1))
+                tr("it is shifted {amount} mm along {axis} ({n0} to {n1}; the original {r0} to {r1})",
+                   amount=about(n0 - r0), **values)
             )
     return notes
+
+
+class Said(str):
+    """A text for an AI (plain English, with the tools' names in it) that carries what a person reads instead
+    (`person`, for person_words)."""
+
+    def __new__(cls, text, person=None):  # (None: only while Python copies one)
+        self = str.__new__(cls, text)
+        self.person = person
+        return self
+
+    def __str__(self):  # (str(error) keeps it)
+        return self
 
 
 def verdict(result, limit=3):
@@ -679,117 +705,99 @@ def verdict(result, limit=3):
     if result.get("empty"):
         # (beta 3 QA: "its step 1 is the base" also when describe_reference could not read the
         # base: that plan starts with a hole, which fails on the empty body)
-        return (
+        return Said(
+            # no-tr: begin (for an AI)
             "The rebuilt body is still empty: build the base shape first (the plan of "
             "describe_reference starts with it; when it could not read the base, its notes say "
             "to build it yourself, and the plan's steps need it), then compare_to_reference "
-            "again."
+            "again.",
+            # no-tr: end
+            tr("The rebuilt body is still empty: build the base shape first, then Compare Again."),
         )
     if result.get("done"):
-        return (
-            "Done: the rebuilt part matches the original (match %s, %s). "
-            "Call finish_rebuild."
-            % (
-                num(match, 6),
-                (
-                    "all %d faces matched" % total
-                    if faces.get("matched", total) >= total and not left_over
-                    else "the same solid, some of its faces made differently"
-                ),
-            )
-        )
-    head = "Match %s (1 is identical); %d of %d faces of the original matched." % (
-        num(match, 4),
-        matched,
-        total,
-    )
-    todo = []
+        if faces.get("matched", total) >= total and not left_over:
+            head = tr("Done: the rebuilt part matches the original (match {match}, all {total} faces matched).",
+                      match=num(match, 6), total=total)
+        else:
+            head = tr("Done: the rebuilt part matches the original (match {match}, the same solid, some of its "
+                      "faces made differently).", match=num(match, 6))
+        return Said(head + " Call finish_rebuild.", tjoin(" ", [head, tr("Press Finish Rebuild...")]))  # no-tr
+    head = "Match %s (1 is identical); %d of %d faces of the original matched." % (num(match, 4), matched, total)  # no-tr
+    todo, person = [], []  # (the sentences for an AI and for a person)
+
+    def say(for_ai, for_person=None):
+        todo.append(for_ai)
+        person.append(for_ai if for_person is None else for_person)
+
     notes = result.get("size_notes") or []
     if notes and match < MATCH_DONE:
-        todo.append("Overall: " + "; ".join(notes) + ".")
+        say(tr("Overall: {notes}.", notes=tjoin("; ", notes)))
     groups = result.get("groups") or []
     for group in groups[:limit]:
         line = _capital(group_text(group))
+        ready = ""
         if group.get("fix_at") is not None:
-            line += " (the %s call is ready in groups[%d].fix)" % (
-                group["regions"][0].get("fix", {}).get("tool", "tool"),
-                group["fix_at"],
-            )
-        todo.append(line + ".")
+            tool = group["regions"][0].get("fix", {}).get("tool", "tool")
+            ready = " (the %s call is ready in groups[%d].fix)" % (tool, group["fix_at"])  # no-tr
+        say(line + ready + ".", line + ".")
     if len(groups) > limit:
-        todo.append(
-            "And %d more difference%s (missing / extra list them)."
-            % (
-                len(groups) - limit,
-                "s" if len(groups) - limit > 1 else "",
-            )
+        n = len(groups) - limit
+        say(
+            "And %d more difference%s (missing / extra list them)." % (n, "" if n == 1 else "s"),  # no-tr
+            trn("And {n} more difference (the list below has them).",
+                "And {n} more differences (the list below has them).", n),
         )
     sampled = result.get("method") == "sampled"
     if not groups and sampled:
         volume = result.get("volume") or {}
         first = (faces.get("unmatched_reference") or faces.get("unmatched_rebuilt") or [])[:2]
-        todo.append(
-            "The differences could not be listed (OpenCASCADE could not split the two parts, so "
-            "the volumes were sampled): about %s mm3 of the original is missing and about %s mm3 "
-            "is extra%s."
-            % (
-                about(volume.get("missing", 0.0)),
-                about(volume.get("extra", 0.0)),
-                (
-                    (
-                        "; the faces not matched yet show where: "
-                        + "; ".join(f.get("describe", "") for f in first)
-                    )
-                    if first
-                    else ""
-                ),
-            )
-        )
+        values = {"missing": about(volume.get("missing", 0.0)), "extra": about(volume.get("extra", 0.0))}
+        if first:
+            say(tr("The differences could not be listed (OpenCASCADE could not split the two parts, so "
+                   "the volumes were sampled): about {missing} mm3 of the original is missing and about {extra} mm3 "
+                   "is extra; the faces not matched yet show where: {faces}.", faces=_faces_words(first), **values))
+        else:
+            say(tr("The differences could not be listed (OpenCASCADE could not split the two parts, so "
+                   "the volumes were sampled): about {missing} mm3 of the original is missing and about {extra} mm3 "
+                   "is extra.", **values))
     if not groups and not sampled and total - matched > 0:
         first = faces.get("unmatched_reference", [])[:2]
-        words = "; ".join(f.get("describe", "") for f in first)
-        todo.append(
-            "No material differs by more than a sliver, but %d face%s of the original %s not "
+        say(
+            trn("No material differs by more than a sliver, but {n} face of the original is not "
             "matched yet (a size or place slightly off, or a face the rebuild splits "
-            "differently): %s."
-            % (
-                total - matched,
-                "s" if total - matched > 1 else "",
-                "are" if total - matched > 1 else "is",
-                words,
-            )
+            "differently): {faces}.", "No material differs by more than a sliver, but {n} faces of the original are not "
+            "matched yet (a size or place slightly off, or a face the rebuild splits "
+            "differently): {faces}.", total - matched, faces=_faces_words(first))
         )
     if not groups and not sampled and left_over and total == matched:
         first = faces.get("unmatched_rebuilt", [])[:2]
-        words = "; ".join(f.get("describe", "") for f in first)
-        todo.append(
-            "Every face of the original is matched, but the rebuild has %d face%s the "
-            "original does not: %s." % (left_over, "s" if left_over > 1 else "", words)
+        say(
+            trn("Every face of the original is matched, but the rebuild has {n} face the "
+            "original does not: {faces}.", "Every face of the original is matched, but the rebuild has {n} faces the "
+            "original does not: {faces}.", left_over, faces=_faces_words(first))
         )
     if not todo:
-        todo.append("Look at missing / extra and the unmatched faces.")
-    return head + " Next: " + " ".join(todo) + " Fix that, then compare_to_reference again."
+        say(
+            "Look at missing / extra and the unmatched faces.",  # no-tr
+            tr("Look at the list below and at the faces not matched yet."),
+        )
+    return Said(
+        head + " Next: " + " ".join(todo) + " Fix that, then compare_to_reference again.",  # no-tr
+        # (the window shows the match and the faces above the verdict: the next step is enough)
+        tr("Next: {steps} Fix that, then Compare Again.", steps=tjoin(" ", person)),
+    )
+
+
+def _faces_words(faces):
+    return tjoin("; ", [f.get("describe", "") for f in faces])
 
 
 def _capital(text):
-    return text[:1].upper() + text[1:] if text else text
+    def capital(words):
+        return words[:1].upper() + words[1:]
 
-
-_PLURALS = (
-    ("a stepped round hole (counterbore)", "stepped round holes (counterbores)"),
-    ("a stepped round boss", "stepped round bosses"),
-    ("a round hole", "round holes"),
-    ("a round boss (pin)", "round bosses (pins)"),
-)
-
-
-def _plural(text):
-    """ "a round hole about 6 mm across, 10 deep" -> "round holes about 6 mm across, 10
-    deep"."""
-    for one, many in _PLURALS:
-        if text.startswith(one):
-            return many + text[len(one) :]
-    return text[2:] if text.startswith("a ") else text
+    said, seen = capital(english(text)), capital(shown(text))
+    return said if said == seen else pair(said, seen)
 
 
 # -- the message a person sends an AI ------------------------------------------------------------
@@ -797,7 +805,7 @@ def chat_message(body_label, rebuilt_label=None, mesh=False):
     """The ready message of Rebuild with Timeline (AI)...: the person reads it, may change
     it, and sends it to the built-in chat or pastes it into an AI app."""
     rebuilt = rebuilt_label or "%s (rebuilt)" % body_label
-    source = "mesh body" if mesh else "body"
+    # no-tr: begin (for an AI)
     return (
         'Rebuild the %s "%s" with a timeline, so it becomes a real parametric part. Fission 180 '
         'has frozen it as the reference and made the empty body "%s" (active) for the new '
@@ -805,8 +813,9 @@ def chat_message(body_label, rebuilt_label=None, mesh=False):
         "describe_reference for its features and a plan, build the plan step by step with "
         "the normal tools (key sizes as user parameters), call compare_to_reference after "
         "every feature and fix what its verdict says, and call finish_rebuild when it says "
-        "done." % (source, body_label, rebuilt)
+        "done." % ("mesh body" if mesh else "body", body_label, rebuilt)
     )
+    # no-tr: end
 
 
 # -- what used the original follows the rebuild (finish) -----------------------------------------
@@ -878,16 +887,17 @@ def keys_between(count, low, high):
 
 
 # -- the same words for a person (the dialogs) -------------------------------------------------
+# no-tr: begin (the words of texts that come as an AI reads them; Said has its own for a person)
 _PERSON_WORDS = (
     (
-        " (the plan of describe_reference starts with it; when it could not read the base, its "
+        (" (the plan of describe_reference starts with it; when it could not read the base, its "
         "notes say to build it yourself, and the plan's steps need it), then "
-        "compare_to_reference again.",
+        "compare_to_reference again."),
         ", then Compare Again.",
     ),
     (
-        " (describe_reference gives the plan; its step 1 is the base), then "
-        "compare_to_reference again.",
+        (" (describe_reference gives the plan; its step 1 is the base), then "
+        "compare_to_reference again."),
         ", then Compare Again.",
     ),
     ("Fix that, then compare_to_reference again.", "Fix that, then Compare Again."),
@@ -904,15 +914,20 @@ _PERSON_WORDS = (
     ("about 1 % exact: see note.)", "about 1 % exact.)"),
     # (beta 3 QA: the marker rolled back)
     (
-        "(roll_timeline with to: end; in the window, drag the history marker to the end of "
-        "the timeline)",
+        ("(roll_timeline with to: end; in the window, drag the history marker to the end of "
+        "the timeline)"),
         "(drag the history marker to the end of the timeline)",
     ),
 )
 
 
+# no-tr: end
+
+
 def person_words(verdict):
     """A verdict or refusal written for an AI, said for a person: without the tools' names."""
+    if isinstance(verdict, Said):
+        return verdict.person
     text = re.sub(r" \(the \w+ call is ready in groups\[\d+\]\.fix\)", "", verdict or "")
     # (the window shows the match and the faces above the verdict: the next step is enough)
     text = re.sub(
@@ -920,4 +935,4 @@ def person_words(verdict):
     )
     for old, new in _PERSON_WORDS:
         text = text.replace(old, new)
-    return text
+    return verdict if text == verdict else text  # (nothing in it for an AI: it keeps its translation)

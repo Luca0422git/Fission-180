@@ -49,9 +49,10 @@ from . import sketch_offset_build as build
 from . import sketch_offset_core as core
 from .compat import QtCore, QtWidgets
 from .sketch_draw import LENGTH, Field
+from .i18n import tfmt, tjoin, tr
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/SketchOffset"
-ONE_SIDE, SYMMETRIC = "One Side", "Symmetric"
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/SketchOffset"  # no-tr
+ONE_SIDE, SYMMETRIC = tr("One Side"), tr("Symmetric")
 DIRECTIONS = (ONE_SIDE, SYMMETRIC)
 TINY = 1e-6
 
@@ -80,13 +81,13 @@ def set_chain_selection(on):
 
 
 STAYS = (
-    "The offset of a spline, an ellipse or a conic stays as it is made: it has no dimension and "
-    "does not follow when the original changes. Offset again then."
+    tr("The offset of a spline, an ellipse or a conic stays as it is made: it has no dimension and "
+    "does not follow when the original changes. Offset again then.")
 )
 
 
 # said where the distance is 0 (typed, or the arrow dragged back onto the curves)
-ZERO = (
+ZERO = tr(
     "the distance is 0, so there is no offset. Type more than 0 for one side, less than 0 for "
     "the other"
 )
@@ -103,11 +104,11 @@ class SideField(Field):
 
     def _limits(self, value):
         if not math.isfinite(value):
-            raise ValueError("That is not a distance.")
+            raise ValueError(tr("That is not a distance."))
 
 
 class SketchOffset(draw.DrawTool):
-    title = "Offset"
+    title = tr("Offset")
     command = "Fission180_SketchOffset"
     repeat = False  # Fusion's Offset ends with OK
     snap_dot = False  # it picks curves: they light up instead
@@ -183,13 +184,15 @@ class SketchOffset(draw.DrawTool):
     def prompt(self):
         if not self.curves:
             if self.chain:
-                return "click a curve to offset (the curves joined to it come too)."
-            return "click the curves to offset."
+                return tr("click a curve to offset (the curves joined to it come too).")
+            return tr("click the curves to offset.")
         if self.note:
-            return ("%s (Enter makes it)." if self.possible() else "%s.") % self.note
+            if self.possible():
+                return tr("{note} (Enter makes it).", note=self.note)
+            return tfmt("{note}.", note=self.note)
         return (
-            "drag the arrow or type the distance, less than 0 for the other side (a click off "
-            "the curves puts the offset there); OK or Enter makes it."
+            tr("drag the arrow or type the distance, less than 0 for the other side (a click off "
+            "the curves puts the offset there); OK or Enter makes it.")
         )
 
     # -- the picks ------------------------------------------------------------------------------
@@ -248,11 +251,11 @@ class SketchOffset(draw.DrawTool):
             bad = [g for g in group if not self._usable(g)]
             if bad:
                 if len(group) == 1:
-                    self.say("only curves can be offset.")
+                    self.say(tr("only curves can be offset."))
                 else:
                     self.say(
-                        "that chain has something in it that cannot be offset. Untick Chain "
-                        "Selection to pick its curves one by one."
+                        tr("that chain has something in it that cannot be offset. Untick Chain "
+                        "Selection to pick its curves one by one.")
                     )
                 return
             self.curves += group
@@ -405,7 +408,7 @@ class SketchOffset(draw.DrawTool):
                     cap = self._largest[key]
                     if cap is None:
                         held = None
-                        self.note = "these curves cannot be offset to that side"
+                        self.note = tr("these curves cannot be offset to that side")
                     else:
                         held = math.copysign(cap, d)
                         if typed:
@@ -443,7 +446,7 @@ class SketchOffset(draw.DrawTool):
         if not self.curves:
             return
         if SketchOffset.direction == SYMMETRIC:
-            self.say("Symmetric offsets both sides: Flip changes nothing.")
+            self.say(tr("Symmetric offsets both sides: Flip changes nothing."))
             return
         d = self.distance()  # (the number shown: one that did not fit is shown held)
         if d is None:
@@ -618,7 +621,7 @@ class SketchOffset(draw.DrawTool):
         if hit is not None:
             self.toggle(hit)
             return
-        self.say("click a curve of the sketch.")
+        self.say(tr("click a curve of the sketch."))
 
     # -- keys ------------------------------------------------------------------------------------
     def key(self, obj, event):
@@ -717,12 +720,12 @@ class SketchOffset(draw.DrawTool):
         if self.boxes.typing is not None and not self.boxes.take():
             return
         if not self.curves:
-            self.say("click the curves to offset first.")
+            self.say(tr("click the curves to offset first."))
             return
         d = self.distance()
         if d is None or abs(d) <= TINY:
             self._show()  # (0 typed by the arrow: the preview goes, the panel says why)
-            self.say("%s." % (self.note or "type the distance"))
+            self.say(tfmt("{note}.", note=self.note or tr("type the distance")))
             return
         try:
             results = self.results(d)
@@ -732,7 +735,7 @@ class SketchOffset(draw.DrawTool):
         self._pending = (d, results)
         self.make()  # ends the tool when it worked
         if self.active:
-            self.say("the sketch did not take the offset (the report says why).")
+            self.say(tr("the sketch did not take the offset (the report says why)."))
 
     def build(self, construction):
         d, results = self._pending
@@ -768,7 +771,7 @@ class SketchOffset(draw.DrawTool):
             # by the pointer once the tool has ended (its own text goes with it)
             from . import commands
 
-            text = "Offset: %s." % self.note
+            text = tr("Offset: {note}.", note=self.note)
             QtCore.QTimer.singleShot(0, lambda: commands.tell(text))  # it logs it too
 
     def state(self):
@@ -799,7 +802,7 @@ class OffsetPanel(theme.OwnBackground, QtWidgets.QFrame):
 
         panel = sketch_palette.sketch_panel()
         if panel is None or panel.layout() is None:
-            raise RuntimeError("the sketch panel is not there: no OFFSET panel")
+            raise RuntimeError("the sketch panel is not there: no OFFSET panel")  # no-tr
         super().__init__(panel)
         self.tool = tool
         self.setObjectName("Fission180OffsetPanel")
@@ -807,7 +810,7 @@ class OffsetPanel(theme.OwnBackground, QtWidgets.QFrame):
             sketch_palette.STYLE.replace("Fission180SketchPalette", self.objectName()) + _BUTTONS
         )
         layout = QtWidgets.QFormLayout(self)
-        title = QtWidgets.QLabel("OFFSET")
+        title = QtWidgets.QLabel(tr("OFFSET"))
         title.setProperty("role", "title")
         layout.addRow(title)
 
@@ -815,56 +818,56 @@ class OffsetPanel(theme.OwnBackground, QtWidgets.QFrame):
         line = QtWidgets.QHBoxLayout(row)
         line.setContentsMargins(0, 0, 0, 0)
         line.setSpacing(4)
-        self.curves = QtWidgets.QPushButton("Select")
+        self.curves = QtWidgets.QPushButton(tr("Select"))
         self.curves.setIcon(ui_icon("select"))
         self.curves.setObjectName("Fission180OffsetCurves")
         self.curves.setToolTip(
-            "Click curves in the sketch to pick them; a click on a picked curve drops it"
+            tr("Click curves in the sketch to pick them; a click on a picked curve drops it")
         )
         self.curves.setStyleSheet(_ACTIVE)
         self.clear = QtWidgets.QToolButton()
         self.clear.setObjectName("Fission180OffsetClear")
         self.clear.setIcon(ui_icon("panel_close"))
-        self.clear.setToolTip("Drop the picked curves")
+        self.clear.setToolTip(tr("Drop the picked curves"))
         self.clear.clicked.connect(lambda *_: self._later(self.tool.clear_picks))
         line.addWidget(self.curves, 1)
         line.addWidget(self.clear)
-        layout.addRow("Curves", row)
+        layout.addRow(tr("Curves"), row)
 
         self.chain = QtWidgets.QCheckBox()
         self.chain.setObjectName("Fission180OffsetChain")
         self.chain.setChecked(tool.chain)
         self.chain.setToolTip(
-            "On: a click takes the curves joined end to end with the clicked one. "
-            "Off: each click takes just that curve."
+            tr("On: a click takes the curves joined end to end with the clicked one. "
+            "Off: each click takes just that curve.")
         )
         self.chain.toggled.connect(lambda on: self._guarded(self.tool.set_chain, on))
-        layout.addRow("Chain Selection", self.chain)
+        layout.addRow(tr("Chain Selection"), self.chain)
 
         self.direction = QtWidgets.QComboBox()
         self.direction.setObjectName("Fission180OffsetDirection")
         self.direction.addItems(list(DIRECTIONS))
         self.direction.setCurrentText(SketchOffset.direction)
-        self.direction.setToolTip("One Side: on the side you choose. Symmetric: on both sides.")
+        self.direction.setToolTip(tr("One Side: on the side you choose. Symmetric: on both sides."))
         self.direction.currentTextChanged.connect(
-            lambda text: self._guarded(self.tool.set_direction, text)
+            lambda _text: self._guarded(self.tool.set_direction, self.direction.currentText())
         )
-        layout.addRow("Direction", self.direction)
+        layout.addRow(tr("Direction"), self.direction)
 
         self.flip = QtWidgets.QToolButton()
         self.flip.setObjectName("Fission180OffsetFlip")
         self.flip.setText("⇅")
-        self.flip.setToolTip("Put the offset on the other side (the distance changes its sign)")
+        self.flip.setToolTip(tr("Put the offset on the other side (the distance changes its sign)"))
         self.flip.clicked.connect(lambda *_: self._later(self.tool.flip))
-        layout.addRow("Flip", self.flip)
+        layout.addRow(tr("Flip"), self.flip)
 
         self.distance = DistanceField(1.0, on_change=self._typed)
         self.distance.widget.setObjectName("Fission180OffsetDistance")
         self.distance.widget.setToolTip(
-            "The offset distance (or type it by the arrow). Less than 0 is the other side: "
-            "inside a closed shape."
+            tr("The offset distance (or type it by the arrow). Less than 0 is the other side: "
+            "inside a closed shape.")
         )
-        layout.addRow("Distance", self.distance.widget)
+        layout.addRow(tr("Distance"), self.distance.widget)
 
         self.message = QtWidgets.QLabel("")
         self.message.setObjectName("Fission180OffsetMessage")
@@ -872,7 +875,7 @@ class OffsetPanel(theme.OwnBackground, QtWidgets.QFrame):
         self.message.setStyleSheet("color: #9fd2ff;")
         layout.addRow(self.message)
 
-        self.ok = QtWidgets.QPushButton("OK")
+        self.ok = QtWidgets.QPushButton(tr("OK"))
         self.ok.setObjectName("Fission180OffsetOK")
         self.ok.clicked.connect(lambda *_: self._later(self.tool.accept))
         # (Dark and Light draw a push button that cannot be clicked like any other, and these two looks must not change
@@ -880,7 +883,7 @@ class OffsetPanel(theme.OwnBackground, QtWidgets.QFrame):
         self.ok.setStyleSheet(
             "QPushButton:disabled { color: %s; }" % theme.palette().get("disabled", "#7d8593")
         )
-        cancel = QtWidgets.QPushButton("Cancel")
+        cancel = QtWidgets.QPushButton(tr("Cancel"))
         cancel.setObjectName("Fission180OffsetCancel")
         cancel.clicked.connect(lambda *_: self._later(self.tool.stop))
         buttons = sketch_panel_buttons.box(self.ok, cancel)
@@ -909,7 +912,7 @@ class OffsetPanel(theme.OwnBackground, QtWidgets.QFrame):
         try:
             tool = self.tool
             count = len(tool.curves)
-            self.curves.setText("%d selected" % count if count else "Select")
+            self.curves.setText(tr("{count} selected", count=count) if count else tr("Select"))
             self.clear.setVisible(bool(count))
             self.ok.setEnabled(tool.possible())
             self.flip.setEnabled(bool(count) and SketchOffset.direction == ONE_SIDE)
@@ -927,7 +930,7 @@ class OffsetPanel(theme.OwnBackground, QtWidgets.QFrame):
                 if d is not None:
                     self.distance.set_value(d)
             note = tool.note[:1].upper() + tool.note[1:]
-            text = "\n".join(t for t in (note, tool.stays()) if t)
+            text = tjoin("\n", [t for t in (note, tool.stays()) if t])
             self.message.setText(text)
             self.message.setVisible(bool(text))
         except RuntimeError:
@@ -979,7 +982,7 @@ class OffsetPanel(theme.OwnBackground, QtWidgets.QFrame):
 
 
 _ACTIVE = (
-    "QPushButton { background: #1f6fbf; color: white; border: 1px solid #5aa0e6;"
+    "QPushButton { background: #1f6fbf; color: white; border: 1px solid #5aa0e6;"  # no-tr
     " padding: 2px 8px; }"
 )
 _BUTTONS = """

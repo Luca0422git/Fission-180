@@ -26,6 +26,7 @@ import numpy as np
 
 from . import voxel_fem_core as fem
 from .voxel_core import LIGHT, STIFF, Case, Grid, Options, Problem, Result, Stopped, VoxelError
+from .i18n import tjoin, tr, trn
 
 try:
     import scipy.fft
@@ -236,7 +237,7 @@ class Chain:
 
 # ------------------------------------------------------------------ the load cases
 def _name(case, n):
-    return f"“{case.name}”" if case.name else f"load case {n + 1}"
+    return f"“{case.name}”" if case.name else tr("load case {number}", number=n + 1)
 
 
 def _touching(grid, labels, nodes):
@@ -252,9 +253,9 @@ def _touching(grid, labels, nodes):
 
 
 def _freedom(points, along):
-    """How a piece held at `points` along the unit vectors `along` can still move: None or a sentence's end."""
+    """How a piece held at `points` along the unit vectors `along` can still move: None, "loose", or ("slide" or "turn", an axis)."""
     if not len(points):
-        return "nothing holds it"
+        return "loose"
     r = points - points.mean(axis=0)
     size = max(np.abs(r).max(), 1e-9)
     rows = np.hstack([along, np.cross(r / size, along)])
@@ -267,8 +268,8 @@ def _freedom(points, along):
     still = still[int(np.sum(sizes > 1e-6)) :]
     if len(still):
         slide = loose @ still[0]
-        return f"it can still slide along {'XYZ'[int(np.argmax(np.abs(slide[:3])))]}"
-    return f"it can still turn around {'XYZ'[int(np.argmax(np.abs(loose[3:, 0])))]}"
+        return "slide", "XYZ"[int(np.argmax(np.abs(slide[:3])))]
+    return "turn", "XYZ"[int(np.argmax(np.abs(loose[3:, 0])))]
 
 
 class Loads:
@@ -280,12 +281,16 @@ class Loads:
         _some(problem)
         if problem.solid.size > MOST:
             raise VoxelError(
-                f"{problem.solid.size / 1e6:.3g} million cubes are too many (the most is {MOST / 1e6:.3g} million): use bigger ones."
+                trn(
+                    "{n} million cube is too many (the most is {most} million): use bigger ones.",
+                    "{n} million cubes are too many (the most is {most} million): use bigger ones.",
+                    problem.solid.size / 1e6, n=f"{problem.solid.size / 1e6:.3g}", most=f"{MOST / 1e6:.3g}",
+                )
             )
         if not problem.e > 0:
-            raise VoxelError("The material needs a stiffness (Young's modulus) of more than 0.")
+            raise VoxelError(tr("The material needs a stiffness (Young's modulus) of more than 0."))
         if not problem.cases:
-            raise VoxelError("There is no load case: add a load and a constraint.")
+            raise VoxelError(tr("There is no load case: add a load and a constraint."))
         self.brick = brick
         self.solvers, self.forces, self.moved, self.which = [], [], [], []
         keys = {}
@@ -322,22 +327,22 @@ class Loads:
         grid = problem.grid
         for nodes in (case.nodes, case.held, case.guided):
             if len(nodes) and (nodes.min() < 0 or nodes.max() >= grid.node_count):
-                raise VoxelError("A load or a constraint lies outside the grid.")
+                raise VoxelError("A load or a constraint lies outside the grid.")  # no-tr
         if not all(np.isfinite(v).all() for v in (case.forces, case.moved, case.pull)):
-            raise VoxelError(f"A load in {_name(case, n)} is not a number.")
+            raise VoxelError(tr("A load in {case} is not a number.", case=_name(case, n)))
         pushed = np.abs(case.forces).sum(axis=1) > 0
         gives = bool((case.axes & (case.moved != 0)).any())
         if not pushed.any() and not gives and not np.any(case.pull):
-            raise VoxelError(f"Nothing pushes in {_name(case, n)}: its load is 0.")
+            raise VoxelError(tr("Nothing pushes in {case}: its load is 0.", case=_name(case, n)))
         if not case.axes.any() and not len(case.guided):
-            raise VoxelError(f"Nothing is held in {_name(case, n)}: add a constraint.")
+            raise VoxelError(tr("Nothing is held in {case}: add a constraint.", case=_name(case, n)))
         loaded = _touching(grid, pieces, case.nodes[pushed])
         if len(loaded) and (loaded.max(axis=1) == 0).any():
-            raise VoxelError(f"A load in {_name(case, n)} acts where there is no material.")
+            raise VoxelError(tr("A load in {case} acts where there is no material.", case=_name(case, n)))
         for nodes in (case.held[case.axes.any(axis=1)], case.guided):
             for mine in _patches(grid, nodes):
                 if not _touching(grid, pieces, nodes[mine]).any():
-                    raise VoxelError(f"A constraint in {_name(case, n)} acts where there is no material.")
+                    raise VoxelError(tr("A constraint in {case} acts where there is no material.", case=_name(case, n)))
         points, along, held = [], [], []
         nodes = grid.nodes()
         for a in range(3):
@@ -356,16 +361,18 @@ class Loads:
         for piece in sorted(need):
             mine = (around == piece).any(axis=1)
             why = _freedom(points[mine], along[mine])
-            if why == "nothing holds it" and not (loaded == piece).any():
+            if why == "loose" and not (loaded == piece).any():
                 raise VoxelError(
-                    f"A loose piece of the part falls in {_name(case, n)}: its own weight pulls it and nothing holds it."
+                    tr("A loose piece of the part falls in {case}: its own weight pulls it and nothing holds it.", case=_name(case, n))
                 )
-            if why == "nothing holds it":
+            if why == "loose":
                 raise VoxelError(
-                    f"The load in {_name(case, n)} cannot reach a constraint: the material between them has a gap."
+                    tr("The load in {case} cannot reach a constraint: the material between them has a gap.", case=_name(case, n))
                 )
             if why:
-                raise VoxelError(f"The part is not held firmly in {_name(case, n)}: {why}. Add a constraint.")
+                if why[0] == "slide":
+                    raise VoxelError(tr("The part is not held firmly in {case}: it can still slide along {axis}. Add a constraint.", case=_name(case, n), axis=why[1]))
+                raise VoxelError(tr("The part is not held firmly in {case}: it can still turn around {axis}. Add a constraint.", case=_name(case, n), axis=why[1]))
 
     def force(self, n, density):
         """The forces of case n, with the part's own weight."""
@@ -489,14 +496,14 @@ def _target(problem, options):
         cells = (options.part or 0) * whole
         said = f"{(options.part or 0) * 100:.3g} %"
     if not cells > 0:
-        raise VoxelError("Say how much material may stay: more than 0.")
+        raise VoxelError(tr("Say how much material may stay: more than 0."))
     kept = float(problem.keep.sum())
     if cells > whole * (1 + 1e-9):
-        raise VoxelError(f"The whole part weighs less than the {said} asked for.")
+        raise VoxelError(tr("The whole part weighs less than the {weight} asked for.", weight=said))
     if cells < kept * 1.02 and problem.design.any():
         raise VoxelError(
-            f"The areas to keep are already {kept / whole * 100:.3g} % of the part: ask for more than that, "
-            "or keep less."
+            tr("The areas to keep are already {share} % of the part: ask for more than that, "
+               "or keep less.", share=f"{kept / whole * 100:.3g}")
         )
     return cells
 
@@ -661,15 +668,11 @@ def _joined_words(kept, loads):
     words = []
     if kept:
         words.append(
-            "One area to keep carries no load; a rib joins it with the rest."
-            if kept == 1
-            else f"{kept} areas to keep carry no load; ribs join them with the rest."
+            trn("One area to keep carries no load; a rib joins it with the rest.", "{n} areas to keep carry no load; ribs join them with the rest.", kept)
         )
     if loads:
         words.append(
-            "One small load had lost its material; a rib joins it with the rest."
-            if loads == 1
-            else f"{loads} small loads had lost their material; ribs join them with the rest."
+            trn("One small load had lost its material; a rib joins it with the rest.", "{n} small loads had lost their material; ribs join them with the rest.", loads)
         )
     return words
 
@@ -690,9 +693,9 @@ def optimize(problem, options=None, progress=None, tuning=None):
     options = options or Options()
     tuning = tuning or Tuning()
     if scipy is None:
-        raise VoxelError("Shape optimization needs SciPy, which is not here.")
+        raise VoxelError(tr("Shape optimization needs SciPy, which is not here."))
     if options.goal not in (STIFF, LIGHT):
-        raise VoxelError(f"The goal is {STIFF} or {LIGHT}.")
+        raise VoxelError(f"The goal is {STIFF} or {LIGHT}.")  # no-tr
     _some(problem)
     options = copy.copy(options)
     options.planes = _planes(problem, options)
@@ -700,18 +703,22 @@ def optimize(problem, options=None, progress=None, tuning=None):
     try:
         result = _asked(problem, options, tuning, progress)
     except MemoryError:
-        raise VoxelError("There is not enough memory for so many cubes: use bigger ones.") from None
+        raise VoxelError(tr("There is not enough memory for so many cubes: use bigger ones.")) from None
     if crumbs:
-        result.notes.append(f"Loose bits that nothing holds ({crumbs} cubes) were left out.")
+        result.notes.append(trn(
+            "A loose bit that nothing holds ({n} cube) was left out.",
+            "Loose bits that nothing holds ({n} cubes) were left out.",
+            crumbs,
+        ))
     return result
 
 
 def _asked(problem, options, tuning, progress):
     if options.goal == LIGHT:
         if not problem.yield_:
-            raise VoxelError("The lightest part needs a material with a yield strength.")
+            raise VoxelError(tr("The lightest part needs a material with a yield strength."))
         if not options.safety > 0:
-            raise VoxelError("The safety factor has to be more than 0.")
+            raise VoxelError(tr("The safety factor has to be more than 0."))
         return _lightest(problem, options, tuning, progress)
     _target(problem, options)
     loads = Loads(problem, fem.Brick(problem.nu, tuning.brick))
@@ -721,17 +728,17 @@ def _asked(problem, options, tuning, progress):
         share = _target(problem, options) / problem.solid.sum()
         if share < 0.98:
             whole.met = False
-            whole.notes.append(f"So it is not the {share * 100:.3g} % asked for.")
+            whole.notes.append(tr("So it is not the {share} % asked for.", share=f"{share * 100:.3g}"))
         return whole
     return _stiffest(problem, options, tuning, loads, progress)
 
 
-ALL_KEPT = "All of the part is an area to keep: there is nothing to take away."
+ALL_KEPT = tr("All of the part is an area to keep: there is nothing to take away.")
 
 
 def _some(problem):
     if not problem.solid.any():
-        raise VoxelError("There is no material to work on: the part has no cells at this size.")
+        raise VoxelError(tr("There is no material to work on: the part has no cells at this size."))
 
 
 def _without_crumbs(problem):
@@ -764,8 +771,8 @@ def _planes(problem, options):
     for a in range(3):
         if options.mirror[a] and not low[a] < options.planes[a] < high[a]:
             raise VoxelError(
-                f"The mirror plane at {'XYZ'[a]} = {options.planes[a]:.4g} mm lies outside the part "
-                f"({low[a]:.4g} to {high[a]:.4g} mm)."
+                tr("The mirror plane at {axis} = {place} mm lies outside the part ({low} to {high} mm).",
+                   axis="XYZ"[a], place=f"{options.planes[a]:.4g}", low=f"{low[a]:.4g}", high=f"{high[a]:.4g}")
             )
     return tuple(options.planes)
 
@@ -798,13 +805,21 @@ def _uneven(problem, options, density, reach):
     bad = ours.sum() > 0.01 * count
     if bad:
         notes.append(
-            f"{int(ours.sum())} cubes have no twin on the other side of the mirror plane"
-            + (": the way of making does not allow it." if options.make else ".")
+            trn(
+                "{n} cube has no twin on the other side of the mirror plane: the way of making does not allow it.",
+                "{n} cubes have no twin on the other side of the mirror plane: the way of making does not allow it.",
+                int(ours.sum()),
+            )
+            if options.make else trn(
+                "{n} cube has no twin on the other side of the mirror plane.",
+                "{n} cubes have no twin on the other side of the mirror plane.",
+                int(ours.sum()),
+            )
         )
     if given.sum() > 0.01 * count:
         notes.append(
-            f"The part or an area to keep is not the same on both sides of the mirror plane, so {given.sum() / count * 100:.2g} % "
-            "of the shape is not either."
+            tr("The part or an area to keep is not the same on both sides of the mirror plane, so {share} % "
+               "of the shape is not either.", share=f"{given.sum() / count * 100:.2g}")
         )
     return notes, bad
 
@@ -819,7 +834,11 @@ def _unmakeable(problem, options, density):
     places = int(found["cells"].sum()) - found["kept"]
     if places <= 0.01 * (density >= 0.5).sum():
         return None
-    return f"{places} cubes cannot be made the way asked for (the kept areas and their sides not counted)."
+    return trn(
+        "{n} cube cannot be made the way asked for (the kept areas and their sides not counted).",
+        "{n} cubes cannot be made the way asked for (the kept areas and their sides not counted).",
+        places,
+    )
 
 
 def _whole_part(problem, options, tuning, loads):
@@ -827,7 +846,7 @@ def _whole_part(problem, options, tuning, loads):
     density = np.where(problem.solid, 1.0, 0.0)
     value, _slope, _each, moves = loads.solve(density, tuning, 1e-5)
     if loads.left > fem.UNSETTLED:
-        raise VoxelError("The calculation of the whole part does not settle: something in it is hardly held.")
+        raise VoxelError(tr("The calculation of the whole part does not settle: something in it is hardly held."))
     stress = fem.von_mises(problem, density, moves, loads.brick)
     highest = fem.highest(stress, density)
     notes, bad = _uneven(problem, options, density, _radius(options, problem.grid, tuning))
@@ -857,16 +876,20 @@ def _lightest(problem, options, tuning, progress):
     ratio = _strain(problem, options, full)
     ratio_full = ratio
 
-    def too_weak(more=""):
-        end = more + "use a stronger material, a smaller load or more room."
+    def too_weak(tried=False):  # (tried: lighter parts too)
         if options.safety * full.highest / problem.yield_ > 1:
-            return VoxelError(
-                f"Even the whole part only reaches a safety factor of about {full.safety:.2g}, not {options.safety:.3g}: {end}"
-            )
-        return VoxelError(
-            f"Even the whole part moves about {full.movement:.3g} mm, more than the {options.movement:.3g} mm allowed: "
-            f"{end.replace('stronger', 'stiffer')}"
-        )
+            found, wanted = f"{full.safety:.2g}", f"{options.safety:.3g}"
+            if tried:
+                return VoxelError(tr("Even the whole part only reaches a safety factor of about {found}, not {wanted}: none of the lighter ones tried does better; "
+                                     "use a stronger material, a smaller load or more room.", found=found, wanted=wanted))
+            return VoxelError(tr("Even the whole part only reaches a safety factor of about {found}, not {wanted}: "
+                                 "use a stronger material, a smaller load or more room.", found=found, wanted=wanted))
+        found, wanted = f"{full.movement:.3g}", f"{options.movement:.3g}"
+        if tried:
+            return VoxelError(tr("Even the whole part moves about {found} mm, more than the {wanted} mm allowed: none of the lighter ones tried does better; "
+                                 "use a stiffer material, a smaller load or more room.", found=found, wanted=wanted))
+        return VoxelError(tr("Even the whole part moves about {found} mm, more than the {wanted} mm allowed: "
+                             "use a stiffer material, a smaller load or more room.", found=found, wanted=wanted))
 
     # (only where own weight pulls can a lighter part do what the whole one cannot)
     if ratio > 1 and not (problem.design.any() and any(np.any(c.pull) for c in problem.cases)):
@@ -899,7 +922,8 @@ def _lightest(problem, options, tuning, progress):
             done = 0.0 if not turn else 0.4 + 0.6 * (turn - 1) / (turns - 1)
             size = 0.4 if not turn else 0.6 / (turns - 1)
             return progress is None or progress(
-                done + size * fraction, f"Try {turn + 1}, {share * 100:.1f} % of the material: {words}", density
+                done + size * fraction,
+                tr("Try {number}, {share} % of the material: {doing}", number=turn + 1, share=f"{share * 100:.1f}", doing=words), density
             )
 
         try:
@@ -913,7 +937,7 @@ def _lightest(problem, options, tuning, progress):
                 fine, start, known = True, None, known[:1]  # thinner ribs, the same share again
                 continue
             if poor:
-                raise TooLittle("a poor shape")
+                raise TooLittle("a poor shape")  # no-tr (caught below)
             ratio = _strain(problem, options, result)
             start, begun = np.where(run.chain.keep, 1.0, run.x), result.part
             history += result.history
@@ -951,15 +975,15 @@ def _lightest(problem, options, tuning, progress):
             share = math.sqrt(good * max(bad, least / 2))
         share = min(max(share, least), 1.0)
     if best is full and ratio_full > 1:
-        raise too_weak("none of the lighter ones tried does better; ")
+        raise too_weak(tried=True)
     best.history = [(n + 1, *h[1:]) for n, h in enumerate(history)]
     if fine and best is not full and not (options.thinnest or tuning.radius):
         best.notes.append(_two_cubes(problem.grid.step))
     if best.efficiency and best.efficiency < SOFT:
         best.notes.append(_soft_words(best))
     best.notes.append(
-        "The least material is an estimate on cubes. A study of the finished body mostly finds more stress (up to 1.5 times "
-        "as much in the parts compared), so check it before you rely on it."
+        tr("The least material is an estimate on cubes. A study of the finished body mostly finds more stress (up to 1.5 times "
+        "as much in the parts compared), so check it before you rely on it.")
     )
     return best
 
@@ -1096,29 +1120,32 @@ def _stiffest(problem, options, tuning, loads, progress):
         if options.thinnest and options.thinnest > 2.5 * step:
             share = _target(problem, options) / problem.solid.sum()
             raise TooLittle(
-                f"Ribs {options.thinnest:.3g} mm thick cannot join the loads with the constraints when only {share * 100:.3g} % "
-                f"stays: {_advice(problem, options)}"
+                tr("Ribs {thickness} mm thick cannot join the loads with the constraints when only {share} % "
+                   "stays: allow ribs of about {thinner} mm, or let about {more} % stay.",
+                   thickness=f"{options.thinnest:.3g}", share=f"{share * 100:.3g}", **_advice(problem, options))
             ) from failed
         raise TooLittle(
-            f"{_target(problem, options) / problem.solid.sum() * 100:.3g} % of the material is too little to carry the load, even with "
-            f"ribs of two cubes ({FEWEST * step:.2g} mm), the thinnest these cubes can show: let more stay, or use smaller cubes."
+            tr("{share} % of the material is too little to carry the load, even with "
+               "ribs of two cubes ({thickness} mm), the thinnest these cubes can show: let more stay, or use smaller cubes.",
+               share=f"{_target(problem, options) / problem.solid.sum() * 100:.3g}", thickness=f"{FEWEST * step:.2g}")
         ) from failed
     if finer:
         best.notes.append(_two_cubes(step))
     if bad > 1:
         best.met, best.only_thin = False, False
         advice = (
-            _advice(problem, options)
+            tr("To do better, allow ribs of about {thinner} mm, or let about {more} % stay.", **_advice(problem, options))
             if options.thinnest and options.thinnest > 2.5 * step
-            else "let more material stay, or use smaller cubes."
+            else tr("To do better, let more material stay, or use smaller cubes.")
         )
         best.notes.insert(
             0,
-            f"This shape is poor: under its own weight it gives far more than {best.part * 100:.3g} % of the material has to. To do "
-            f"better, {advice}"
-            if heavy > 0.5
-            else f"This shape is poor: {best.part * 100:.3g} % of the material carries only {best.full / best.compliance * 100:.2g} % of "
-            f"the load that the whole part does at the same movement. To do better, {advice}",
+            tjoin(" ", [
+                tr("This shape is poor: under its own weight it gives far more than {share} % of the material has to.", share=f"{best.part * 100:.3g}")
+                if heavy > 0.5
+                else tr("This shape is poor: {share} % of the material carries only {load} % of "
+                        "the load that the whole part does at the same movement.", share=f"{best.part * 100:.3g}", load=f"{best.full / best.compliance * 100:.2g}"),
+                advice]),
         )
     elif best.efficiency and best.efficiency < SOFT:
         best.notes.append(_soft_words(best))
@@ -1130,8 +1157,9 @@ SOFT = 0.9  # an efficiency under this gets a sentence
 
 def _soft_words(result):
     return (
-        f"For its weight this part is {(1 - result.efficiency) * 100:.0f} % softer than the whole one: so little material makes "
-        "ribs of only a few cubes, or the areas to keep take up most of it. More material or smaller cubes make a better one."
+        tr("For its weight this part is {share} % softer than the whole one: so little material makes "
+           "ribs of only a few cubes, or the areas to keep take up most of it. More material or smaller cubes make a better one.",
+           share=f"{(1 - result.efficiency) * 100:.0f}")
     )
 
 
@@ -1181,17 +1209,14 @@ def _softness(result, least, tuning, kept=0.0, heavy=0.0):
 
 def _two_cubes(step):
     return (
-        f"The ribs are only about two cubes ({FEWEST * step:.2g} mm) thick: thicker ones would make a much softer part of so "
-        f"little material. Cubes of {step * 2 / 3:.2g} mm show them better."
+        tr("The ribs are only about two cubes ({thickness} mm) thick: thicker ones would make a much softer part of so "
+           "little material. Cubes of {size} mm show them better.", thickness=f"{FEWEST * step:.2g}", size=f"{step * 2 / 3:.2g}")
     )
 
 
 def _advice(problem, options):
     share = _target(problem, options) / problem.solid.sum()
-    return (
-        f"allow ribs of about {max(options.thinnest * 0.65, 2 * problem.grid.step):.2g} mm, or let about "
-        f"{min(share * 160, 100):.0f} % stay."
-    )
+    return {"thinner": f"{max(options.thinnest * 0.65, 2 * problem.grid.step):.2g}", "more": f"{min(share * 160, 100):.0f}"}
 
 
 class _Run:
@@ -1216,7 +1241,7 @@ def _rounds(problem, options, tuning, loads, progress):
     full, _slope, _each, moves = loads.solve(np.where(problem.solid, 1.0, 0.0), tuning)
     heavy = loads.heavy(moves, full)
     if loads.left > 0.1:
-        raise VoxelError("The calculation of the whole part does not settle: something in it is hardly held.")
+        raise VoxelError(tr("The calculation of the whole part does not settle: something in it is hardly held."))
     even = float(np.clip((target - kept) / max(design.sum(), 1), 0.0, 1.0))
     begin, history, least = _start(problem, options, tuning, progress)
     before = 0.4 if history else 0.0
@@ -1285,7 +1310,7 @@ def _rounds(problem, options, tuning, loads, progress):
             x = new
             _tell(
                 progress, before + (0.97 - before) * (stage + (turn + 1) / each) / len(stages),
-                f"Round {len(history)}: {share / whole * 100:.1f} % of the material",
+                tr("Round {number}: {share} % of the material", number=len(history), share=f"{share / whole * 100:.1f}"),
                 part.density.astype(np.float32),
             )
             if tuning.settled and (calm >= 2 or change < 1e-3):
@@ -1294,7 +1319,7 @@ def _rounds(problem, options, tuning, loads, progress):
         if begin is None and stage == 0 and inside.power < 2 and len(stages) > 4:
             least = history[-1][1]
         elif tuning.hopeless and least > 0 and stage == 3 and history[-1][1] > tuning.hopeless * least:
-            raise TooLittle("Ribs this thick cannot carry the load with so little material.")
+            raise TooLittle(tr("Ribs this thick cannot carry the load with so little material."))
     out.chain, out.x, out.sharp, out.radius, out.target = chain, x, sharp, radius, target
     out.full, out.heavy, out.history, out.notes, out.least = full, heavy, history, notes, least
     return out
@@ -1344,8 +1369,8 @@ def _finish(problem, options, tuning, loads, out, exact=True):
         main, joined, _lost = _carrying(problem, density)
         if not joined:
             raise TooLittle(
-                "This little material cannot join the loads with the constraints: let more stay, or allow "
-                "thinner ribs."
+                tr("This little material cannot join the loads with the constraints: let more stay, or allow "
+                "thinner ribs.")
             )
         if tuning.join:
             ribs, *joined = _ribs(problem, blurred, density, radius)
@@ -1366,28 +1391,28 @@ def _finish(problem, options, tuning, loads, out, exact=True):
         density = np.where(near & ~loose, density, 0.0)
         if (loose & problem.keep).any():
             density = np.where(problem.keep, 1.0, density)
-            missed.append("An area to keep hangs on nothing: there is no material between it and the rest.")
+            missed.append(tr("An area to keep hangs on nothing: there is no material between it and the rest."))
         elif len(home) > 1:
-            notes.append("The loads are carried by separate pieces that do not touch.")
+            notes.append(tr("The loads are carried by separate pieces that do not touch."))
     value, _slope, _each, moves = loads.solve(density, tuning, min(tuning.tolerance, 1e-6))
     if loads.left > fem.UNSETTLED:
-        missed.append("The calculation of this shape did not settle: its stiffness, movement and stress may be far off.")
+        missed.append(tr("The calculation of this shape did not settle: its stiffness, movement and stress may be far off."))
     share = float(density.sum())
     stress = fem.von_mises(problem, density, moves, loads.brick)
     highest = fem.highest(stress, density)
     if exact and abs(share - target) > 0.02 * target:
-        missed.append(
-            f"{share / whole * 100:.3g} % of the material stayed, not the {target / whole * 100:.3g} % asked for."
-            + (" More would only add weight to carry." if share < target and any(np.any(c.pull) for c in problem.cases) else "")
-        )
+        said = tr("{share} % of the material stayed, not the {wanted} % asked for.", share=f"{share / whole * 100:.3g}", wanted=f"{target / whole * 100:.3g}")
+        if share < target and any(np.any(c.pull) for c in problem.cases):
+            said = tjoin(" ", [said, tr("More would only add weight to carry.")])
+        missed.append(said)
     across = _across(options, problem.grid)
     free = np.where(problem.keep, 0.0, density)  # (a kept plate may be as thin as it likes)
     thin = thinner(free, across) if sharp and not tuning.radius and thick(problem.solid).any() else 0.0
     if thin > 0.05:
         size = problem.grid.step
         (missed if thin >= 0.2 else notes).append(
-            f"{thin * 100:.0f} % of the shape is thinner than the {across * size:.3g} mm its ribs should have: let more material stay, or use cubes "
-            f"smaller than {size:.3g} mm."
+            tr("{share} % of the shape is thinner than the {wanted} mm its ribs should have: let more material stay, or use cubes "
+               "smaller than {size} mm.", share=f"{thin * 100:.0f}", wanted=f"{across * size:.3g}", size=f"{size:.3g}")
         )
     if sharp:
         unmade = _unmakeable(problem, options, density)

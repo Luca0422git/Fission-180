@@ -21,6 +21,7 @@ The origin is point (-1, 1), the axes are curves -1 and -2, projected curves -3 
 """
 
 import math
+from .i18n import tjoin, tr, trn
 
 ORIGIN = (-1, 1)
 H_AXIS, V_AXIS = -1, -2
@@ -28,9 +29,9 @@ H_AXIS, V_AXIS = -1, -2
 SIZES, DATUM, SYMMETRIC = "sizes", "datum", "symmetric"
 STYLES = (SIZES, SYMMETRIC, DATUM)
 TITLES = {
-    SIZES: "Sizes, then places",
-    DATUM: "Measured from the datum",
-    SYMMETRIC: "Symmetric",
+    SIZES: tr("Sizes, then places"),
+    DATUM: tr("Measured from the datum"),
+    SYMMETRIC: tr("Symmetric"),
 }
 DIMENSIONS = ("Distance", "DistanceX", "DistanceY", "Radius", "Diameter", "Angle")
 ZERO = 1e-7
@@ -696,18 +697,25 @@ def counts(accepted):
     return len(accepted) - sizes, sizes
 
 
+def counted(accepted):
+    """ "3 constraints, 1 dimension"."""
+    relations_, sizes = counts(accepted)
+    return tjoin(
+        ", ",
+        [
+            trn("{n} constraint", "{n} constraints", relations_),
+            trn("{n} dimension", "{n} dimensions", sizes),
+        ],
+    )
+
+
 def said(accepted, left):
     """A result tile's second line."""
-    relations_, sizes = counts(accepted)
-    words = "%d constraint%s, %d dimension%s" % (
-        relations_,
-        "" if relations_ == 1 else "s",
-        sizes,
-        "" if sizes == 1 else "s",
-    )
     if left == 0:
-        return words + ". Fully constrained."
-    return words + ". %d way%s to move left." % (left, "" if left == 1 else "s")
+        freedom = tr("Fully constrained.")
+    else:
+        freedom = trn("{n} way to move left.", "{n} ways to move left.", left)
+    return tjoin(". ", [counted(accepted), freedom])
 
 
 def keep_all_that_fit(items, fits):

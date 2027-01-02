@@ -22,6 +22,7 @@ import Part
 from . import bodies, form, form_cage, os_files, shape_id, voxel_solid, warn
 from .ai import geometry_facts
 from .voxel_core import VoxelError
+from .i18n import tr, trn
 
 TYPE = "PartDesign::FeaturePython"
 KIND = "FormCut"  # its Fission180Type
@@ -37,7 +38,7 @@ class CutStep:
 
     @staticmethod
     def ensure_properties(obj):
-        for name, words in (("Original", "The part the form is cut to"), ("Kept", "What is part of the body in any case")):
+        for name, words in (("Original", "The part the form is cut to"), ("Kept", "What is part of the body in any case")):  # no-tr
             if name not in obj.PropertiesList:
                 obj.addProperty("Part::PropertyPartShape", name, "Form", words, 4)
         bodies.mark(obj, KIND)
@@ -54,11 +55,11 @@ class CutStep:
         base = getattr(obj, "BaseFeature", None)
         try:
             if base is None or base.Shape.isNull():
-                raise VoxelError("There is no form before it.")
+                raise VoxelError(tr("There is no form before it."))
             # (kept for the same three shapes: another material, or an edit of the design elsewhere, cuts nothing anew. 10 s for a form
             # of 250 faces, with the window waiting)
             kept = geometry_facts.shape_facts(base.Shape)
-            key = ("cut to", *(None if one.isNull() else shape_id.of(one) for one in (obj.Original, obj.Kept)))
+            key = ("cut to", *(None if one.isNull() else shape_id.of(one) for one in (obj.Original, obj.Kept)))  # no-tr
             ahead = self.__dict__.pop("ahead", None)
             if key not in kept:
                 kept[key] = ahead if ahead is not None else cut(bodies.baked(base.Shape), obj.Original, obj.Kept)
@@ -80,14 +81,18 @@ class CutStep:
 def cut(clay, original, kept=None):
     """The part from the form's body: one solid, or a VoxelError that says what to do."""
     if not clay.Solids:
-        raise VoxelError("The form is no solid any more: edit it and pull the faces apart where it crosses itself.")
+        raise VoxelError(tr("The form is no solid any more: edit it and pull the faces apart where it crosses itself."))
     volumes = list(kept.Solids) if kept is not None and not kept.isNull() else []
     out = voxel_solid.cut(clay, original, volumes, 1000)
     solids = voxel_solid._biggest_first(out)
     if len(solids) > 1 and sum(s.Volume for s in solids[1:]) > LOST * solids[0].Volume:
-        raise VoxelError("The form comes apart in %d pieces where it is cut to the original: pull it together again." % len(solids))
+        raise VoxelError(trn(
+            "The form comes apart in {n} piece where it is cut to the original: pull it together again.",
+            "The form comes apart in {n} pieces where it is cut to the original: pull it together again.",
+            len(solids),
+        ))
     if not solids[0].isValid():
-        raise VoxelError("The form could not be cut to the original cleanly: move the last point a little.")
+        raise VoxelError(tr("The form could not be cut to the original cleanly: move the last point a little."))
     return solids[0]
 
 
@@ -176,7 +181,7 @@ def make(doc, label, got, container=None, ahead=None):
             warn("cut to the original: %s" % exc)
     doc.recompute()
     if not step.isValid() or len(body.Shape.Solids) != 1:
-        raise VoxelError("The form could not be made a body: %s" % step.getStatusString())
+        raise VoxelError(tr("The form could not be made a body: {problem}", problem=step.getStatusString()))
     return body
 
 

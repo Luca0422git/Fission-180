@@ -12,13 +12,15 @@ import hashlib
 import os
 import re
 
+from .i18n import tjoin, tr, trn
+
 KINDS = ("component", "body", "sketch", "construction", "parameter")
 GROUP_TITLES = {
-    "component": "Components",
-    "body": "Bodies",
-    "sketch": "Sketches",
-    "construction": "Construction",
-    "parameter": "Parameters",
+    "component": tr("Components"),
+    "body": tr("Bodies"),
+    "sketch": tr("Sketches"),
+    "construction": tr("Construction"),
+    "parameter": tr("Parameters"),
 }
 SEP = ":"
 
@@ -31,9 +33,9 @@ class DeriveError(ValueError):
 def item_key(kind, name):
     """ "body:Body001": the kind of item and its object (or parameter) name in the source."""
     if kind not in KINDS:
-        raise DeriveError("Unknown kind of item: %r" % kind)
+        raise DeriveError("Unknown kind of item: %r" % (kind,))  # no-tr
     if not name:
-        raise DeriveError("An item needs a name.")
+        raise DeriveError("An item needs a name.")  # no-tr
     return "%s%s%s" % (kind, SEP, name)
 
 
@@ -101,22 +103,18 @@ def summary(keys):
         if kind:
             counts[kind] += 1
     words = {
-        "component": ("component", "components"),
-        "body": ("body", "bodies"),
-        "sketch": ("sketch", "sketches"),
-        "construction": ("construction object", "construction objects"),
-        "parameter": ("parameter", "parameters"),
+        "component": trn("{n} component", "{n} components", counts["component"]),
+        "body": trn("{n} body", "{n} bodies", counts["body"]),
+        "sketch": trn("{n} sketch", "{n} sketches", counts["sketch"]),
+        "construction": trn("{n} construction object", "{n} construction objects", counts["construction"]),
+        "parameter": trn("{n} parameter", "{n} parameters", counts["parameter"]),
     }
-    parts = [
-        "%d %s" % (counts[k], words[k][0] if counts[k] == 1 else words[k][1])
-        for k in KINDS
-        if counts[k]
-    ]
+    parts = [words[k] for k in KINDS if counts[k]]
     if not parts:
-        return "nothing"
+        return tr("nothing")
     if len(parts) == 1:
         return parts[0]
-    return ", ".join(parts[:-1]) + " and " + parts[-1]
+    return tr("{names} and {last}", names=tjoin(", ", parts[:-1]), last=parts[-1])
 
 
 def expand(keys, items):
@@ -251,7 +249,7 @@ def file_stamp(path):
     return stamp(st.st_mtime, st.st_size, file_digest(path))
 
 
-UP_TO_DATE, NEWER, MISSING, BROKEN = "up to date", "newer", "missing", "link broken"
+UP_TO_DATE, NEWER, MISSING, BROKEN = "up to date", "newer", "missing", "link broken"  # no-tr
 
 
 def compare_stamp(stored, mtime, size, digest_of=None):
@@ -274,7 +272,7 @@ def compare_stamp(stored, mtime, size, digest_of=None):
 def version_words(number, newest):
     """The Derive dialog's Version choice: "Latest (v5)" or "v2"."""
     if not number:
-        return "Latest (v%d)" % newest if newest else "Latest"
+        return tr("Latest (v{number})", number=newest) if newest else tr("Latest")
     return "v%d" % number
 
 
@@ -282,25 +280,27 @@ def state_words(state, source_name, version=0):
     """What the dialog and the timeline say about a Derive in each state (`version`: the
     source version it was pinned to, 0 for the latest)."""
     if state == NEWER and version:
-        return (
-            "Out of date: this Derive uses v%d of %s and a newer version exists. Right-click "
-            "the Derive in the timeline > Update Derive to take the newest."
-            % (version, source_name)
+        return tr(
+            "Out of date: this Derive uses v{version} of {design} and a newer version exists. Right-click "
+            "the Derive in the timeline > Update Derive to take the newest.",
+            version="%d" % version,
+            design=source_name,
         )
     if state == NEWER:
-        return (
-            "Out of date: %s was saved again after this Derive. Right-click the Derive in the "
-            "timeline > Update Derive (or edit it and press Update)." % source_name
+        return tr(
+            "Out of date: {design} was saved again after this Derive. Right-click the Derive in the "
+            "timeline > Update Derive (or edit it and press Update).",
+            design=source_name,
         )
     if state == MISSING:
-        return (
-            "The source design %s was not found: the derived objects keep their last shape. "
-            "Keep linked designs inside the project folder and move the folder as a whole."
-            % source_name
+        return tr(
+            "The source design {design} was not found: the derived objects keep their last shape. "
+            "Keep linked designs inside the project folder and move the folder as a whole.",
+            design=source_name,
         )
     if state == BROKEN:
-        return "Link broken: no longer follows %s." % source_name
-    return "Up to date with %s." % source_name
+        return tr("Link broken: no longer follows {design}.", design=source_name)
+    return tr("Up to date with {design}.", design=source_name)
 
 
 def check_cycle(this_file, source_file, sources_of_source, same=None):
@@ -308,12 +308,15 @@ def check_cycle(this_file, source_file, sources_of_source, same=None):
     from this design already. `sources_of_source`: files the source's own Derives read."""
     same = same or (lambda a, b: _norm(a) == _norm(b))
     if this_file and same(this_file, source_file):
-        raise DeriveError("A design cannot derive from itself. Pick another design.")
+        raise DeriveError(tr("A design cannot derive from itself. Pick another design."))
     for path in sources_of_source or ():
         if this_file and path and same(path, this_file):
             raise DeriveError(
-                "%s already derives from this design: a design cannot derive from a design "
-                "that derives from it." % design_name(source_file)
+                tr(
+                    "{design} already derives from this design: a design cannot derive from a design "
+                    "that derives from it.",
+                    design=design_name(source_file),
+                )
             )
 
 

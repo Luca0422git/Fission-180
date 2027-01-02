@@ -16,12 +16,13 @@ import FreeCAD as App
 from . import drawing
 from . import drawing_dims_core as dc
 from . import log, warn
+from .i18n import tjoin, tr
 
 PROP = "Fission180DrawingSettings"
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Drawing"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Drawing"  # no-tr
 TEXT_HEIGHTS = (1.8, 2.5, 3.5, 5.0, 7.0)  # mm (ISO 3098; Fusion offers 1.8 to 7)
 LINE_WIDTHS = (0.25, 0.35, 0.5, 0.7, 1.0)  # mm of a visible edge; thin lines are half (ISO 128)
-PROJECTIONS = ("First angle", "Third angle")
+PROJECTIONS = (tr("First angle"), tr("Third angle"))
 BALLOON = 10.0 / 7.0  # an item number is written bigger than a dimension (ISO 6433): 5 to 3.5
 LEVEL_ARROW = 5.0  # mm an arrow and its air take beside a number in its line (ASME)
 DIGIT = 0.56  # a digit's width by its height in osifont
@@ -47,37 +48,45 @@ def clean(data):
     for key, value in (data or {}).items():
         if key in out:
             out[key] = value
-    for key, low, high, name in (
-        ("text", LOWEST, HIGHEST, "text height"),
-        ("line", 0.05, 3.0, "line width"),
+    for key, low, high, no_number, not_between in (
+        (
+            "text",
+            LOWEST,
+            HIGHEST,
+            tr("The text height is a number of millimetres."),
+            tr("Choose a text height between {low} and {high} mm (it is measured on the paper).", low="%g" % LOWEST, high="%g" % HIGHEST),
+        ),
+        (
+            "line",
+            0.05,
+            3.0,
+            tr("The line width is a number of millimetres."),
+            tr("Choose a line width between {low} and {high} mm (it is measured on the paper).", low="0.05", high="3"),
+        ),
     ):
         if out[key] is None:
             continue
         try:
             out[key] = float(out[key])
         except (TypeError, ValueError):
-            raise drawing.DrawingError("The %s is a number of millimetres." % name)
+            raise drawing.DrawingError(no_number)
         if not low <= out[key] <= high:
-            raise drawing.DrawingError(
-                "Choose a %s between %g and %g mm (it is measured on the paper)."
-                % (name, low, high)
-            )
+            raise drawing.DrawingError(not_between)
     for key in ("linear", "angular", "alt_precision"):
         if out[key] not in dc.PRECISIONS:
             raise drawing.DrawingError(
-                "%r is no precision: choose one of %s." % (out[key], ", ".join(dc.PRECISIONS))
+                tr("{given} is no precision: choose one of {precisions}.", given="%r" % (out[key],), precisions=tjoin(", ", dc.PRECISIONS))
             )
     for key in ("leading", "trailing", "units_shown", "alternate"):
         out[key] = bool(out[key])
     if out["fraction"] not in dc.FRACTIONS:
         raise drawing.DrawingError(
-            "%r is no fraction of an inch: choose one of %s."
-            % (out["fraction"], ", ".join(dc.FRACTIONS[1:]))
+            tr("{given} is no fraction of an inch: choose one of {fractions}.", given="%r" % (out["fraction"],), fractions=", ".join(dc.FRACTIONS[1:]))
         )
     if out["layout"] not in LAYOUTS:
-        raise drawing.DrawingError("Lay dimensions out by the standard, Aligned or Level.")
+        raise drawing.DrawingError(tr("Lay dimensions out by the standard, Aligned or Level."))
     if out["projection"] not in ("",) + PROJECTIONS:
-        raise drawing.DrawingError("Choose first angle or third angle.")
+        raise drawing.DrawingError(tr("Choose first angle or third angle."))
     return out
 
 

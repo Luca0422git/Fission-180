@@ -20,6 +20,8 @@ from . import shape_study_core as score
 from . import simulation_core as core
 from . import simulation_extras as extras
 from . import simulation_own as own
+from .i18n import tfmt, tjoin, tr, trn
+from .saved_words import known_all, known_words
 
 SimulationError = core.SimulationError
 CRITERIA_PROP = "Fission180ShapeCriteria"  # JSON, shape_study_core.options
@@ -72,7 +74,7 @@ def the_body(study):
     sim = _sim()
     found = sim.study_bodies(study)
     if not found:
-        raise SimulationError("The study has no solid body.")
+        raise SimulationError(tr("The study has no solid body."))
     if len(found) == 1:
         return found[0]
     names = set()
@@ -87,9 +89,9 @@ def the_body(study):
     if len(on) == 1:
         return on[0]
     if not on:
-        raise SimulationError("Hold the part first (Structural Constraints): the study works on the body that is held and loaded.")
-    raise SimulationError("A Shape Optimization study works on one body, and its constraints and loads are on %s. Make a "
-                          "study for each, or join them (Combine)." % " and ".join(b.Label for b in on))
+        raise SimulationError(tr("Hold the part first (Structural Constraints): the study works on the body that is held and loaded."))
+    raise SimulationError(tr("A Shape Optimization study works on one body, and its constraints and loads are on {bodies}. Make a "
+                          "study for each, or join them (Combine).", bodies=core.both(b.Label for b in on)))
 
 
 def problem():
@@ -98,12 +100,12 @@ def problem():
         import numpy  # noqa: F401
         import scipy.sparse.linalg  # noqa: F401
     except Exception:
-        return "Shape Optimization needs SciPy, which this copy of Fission 180 does not have (a headset or a phone)."
+        return tr("Shape Optimization needs SciPy, which this copy of Fission 180 does not have (a headset or a phone).")
     try:
         for name in ("gmsh", "ccx"):
             _sim()._binary(name)
     except Exception as exc:
-        return "Every new shape is checked with a Static Stress study, and that cannot run here: %s" % exc
+        return tr("Every new shape is checked with a Static Stress study, and that cannot run here: {error}", error=exc)
     return ""
 
 
@@ -126,8 +128,8 @@ def fingerprint_bodies(study):
 
 
 ONLY_WEIGHT = (
-    "Only its own weight acts on the part, so whatever carries nothing but itself goes away, whole ends too. Keep what must stay "
-    "with Preserve Region, or add the load it is there for.")
+    tr("Only its own weight acts on the part, so whatever carries nothing but itself goes away, whole ends too. Keep what must stay "
+    "with Preserve Region, or add the load it is there for."))
 
 
 def spoken(doc):
@@ -161,23 +163,22 @@ def _precheck(study, case):
     except SimulationError as exc:
         return out + [("error", str(exc))]
     name, props, _source = sim.study_material(study, body)
-    out += [("error", "%s: %s" % (body.Label, t)) for t in core.material_problems(name, props)]
+    out += [("error", tfmt("{name}: {text}", name=body.Label, text=t)) for t in core.material_problems(name, props)]
     density = float(props.get("density") or 0.0)
     if density <= 0:
-        out.append(("error", "%s has no density, so its weight is not known: choose another study material." % name))
+        out.append(("error", tr("{name} has no density, so its weight is not known: choose another study material.", name=name)))
     if not core.strength(props, sim.body_basis(study, body)):
         level = "error" if opts["goal"] == "light" else "warning"
-        out.append((level, "%s has no strength, so nobody can say whether the new shape holds: choose another study material."
-                    % name))
+        out.append((level, tr("{name} has no strength, so nobody can say whether the new shape holds: choose another study material.", name=name)))
     if props.get("printed"):
-        out.append(("error", "%s is 3D printed with an infill in this study: a shape is worked out for solid material. Set it "
-                    "to solid in Study Materials." % body.Label))
+        out.append(("error", tr("{body} is 3D printed with an infill in this study: a shape is worked out for solid material. Set it "
+                    "to solid in Study Materials.", body=body.Label)))
     if sim.lattices.key(body) is not None:
-        out.append(("error", "%s has a lattice: a shape is worked out for solid material." % body.Label))
+        out.append(("error", tr("{body} has a lattice: a shape is worked out for solid material.", body=body.Label)))
     shape = bodies.global_shape(body, copy=False)
     volume, area, box = shape.Volume, shape.Area, shape.BoundBox
     if len(shape.Solids) > 1:
-        out.append(("error", "%s is made of %d separate pieces: join them, or make a study for each." % (body.Label, len(shape.Solids))))
+        out.append(("error", tr("{body} is made of {count} separate pieces: join them, or make a study for each.", body=body.Label, count="%d" % (len(shape.Solids),))))
     out += [("error", t) for t in score.problems(opts, volume * density * 1e-9, _imperial(study.Document))]
     if volume > 0:
         thin = score.too_coarse(volume, area, score.cube_size(volume, (box.XLength, box.YLength, box.ZLength), opts))
@@ -185,7 +186,7 @@ def _precheck(study, case):
             out.append(("warning", thin))
     lost = [i.Label for i in sim.lost_items(study)]
     if lost:
-        out.append(("error", "%s lost what %s on: edit and pick again." % (", ".join(lost), "it was" if len(lost) == 1 else "they were")))
+        out.append(("error", trn("{list} lost what it was on: edit and pick again.", "{list} lost what they were on: edit and pick again.", len(lost), list=tjoin(", ", lost))))
     held = loaded = False
     for item in sim.items(study, case=case):
         if item.Suppressed:
@@ -194,20 +195,20 @@ def _precheck(study, case):
         category, kind = data["category"], data["kind"]
         why = shape_setup.refusal(category, kind, data["options"]) if category in ("constraint", "load") else ""
         if why:
-            out.append(("error", shape_setup.NOT_USED % (item.Label, why)))
+            out.append(("error", score.fill(shape_setup.NOT_USED, item=item.Label, reason=why)))
         held = held or category == "constraint"
         loaded = loaded or category == "load"
     if not held:
-        out.append(("error", "Nothing holds the part: add a constraint (a Fixed face is the simplest)."))
+        out.append(("error", tr("Nothing holds the part: add a constraint (a Fixed face is the simplest).")))
     if not loaded and not extras.acts_on_mass(study, case) and not sim.case_gravity(study, sim.active_case(study) if case == "active" else case)["on"]:
-        out.append(("error", "Nothing pushes on the part: add a load. The shape follows the loads."))
+        out.append(("error", tr("Nothing pushes on the part: add a load. The shape follows the loads.")))
     elif not loaded and not regions(study):
         out.append(("warning", ONLY_WEIGHT))
     if held:
         for piece, free in sim.not_held(study, [], case):
             if body in piece:
-                out.append(("error", "%s is not held enough: it could still %s. Add a constraint that stops it (a Fixed face is "
-                            "the simplest)." % (body.Label, " or ".join(free))))
+                out.append(("error", tr("{body} is not held enough: it could still {motions}. Add a constraint that stops it (a Fixed face is "
+                            "the simplest).", body=body.Label, motions=core.either(free))))
     return out
 
 
@@ -239,10 +240,10 @@ def browser_rows(study):
     node = setup_core.bcore._node
     return [
         node("shape_criteria:" + name, words, "sim_shape_criteria", "sim_shape_criteria", name, None, study=name,
-             tip="What the shape is worked out for (double-click: Shape Criteria)"),
-        node("shape_preserve:" + name, "Preserve Regions", "folder", "sim_shape_regions", name, None, children=rows, study=name,
-             tip="Areas that stay as they are; what is held or loaded stays by itself"
-             if criteria(study)["keep_loaded"] else "Areas that stay as they are"),
+             tip=tr("What the shape is worked out for (double-click: Shape Criteria)")),
+        node("shape_preserve:" + name, tr("Preserve Regions"), "folder", "sim_shape_regions", name, None, children=rows, study=name,
+             tip=tr("Areas that stay as they are; what is held or loaded stays by itself")
+             if criteria(study)["keep_loaded"] else tr("Areas that stay as they are")),
     ]
 
 
@@ -262,7 +263,14 @@ def make_job(study):
 def found(study):
     """The "shape" of the last solve's summary ({} when there is none): "state", "text", "advice", "original", "target",
     "new" (the three columns of the table), "wanted", "cube", "facts", ..."""
-    return _sim().summary(study).get("shape") or {}
+    shape = _sim().summary(study).get("shape") or {}
+    if not shape:
+        return shape
+    # (kept in English, shown in the language of now)
+    out = dict(shape, text=known_words(shape.get("text")), doubt=known_words(shape.get("doubt")), notes=known_all(shape.get("notes")))
+    if out.get("advice"):
+        out["advice"] = dict(out["advice"], text=known_words(out["advice"].get("text")))
+    return out
 
 
 def solid_of(study):
@@ -301,11 +309,11 @@ class ShapeJob(own.OwnJob):
     """density, grid, setup: the shape as it is now, for the preview (shape_study_view.py)."""
 
     STAGES = (
-        ("model", "Reading the part"),
-        ("shape", "Working out the shape"),
-        ("body", "Making the body"),
-        ("check", "Checking the body with a Static Stress study"),
-        ("results", "Keeping the result"),
+        ("model", tr("Reading the part")),
+        ("shape", tr("Working out the shape")),
+        ("body", tr("Making the body")),
+        ("check", tr("Checking the body with a Static Stress study")),
+        ("results", tr("Keeping the result")),
     )
 
     def __init__(self, study):
@@ -335,10 +343,10 @@ class ShapeJob(own.OwnJob):
             warn("shape optimization: finding picks again: %s" % exc)
             repaired = []
         if repaired:
-            self.notes.append("The design changed, so Fission 180 found again the faces of %s by their shape." % ", ".join(repaired))
+            self.notes.append(tr("The design changed, so Fission 180 found again the faces of {list} by their shape.", list=", ".join(repaired)))
         errors = [t for level, t in sim.precheck(self.study, "every") if level == "error"]
         if errors:
-            raise SimulationError(" ".join(errors))
+            raise SimulationError(tjoin(" ", errors))
         yield
         # (all in one turn: a design changed later on makes the result out of date, and never gets another one's numbers)
         self.opts = criteria(self.study)
@@ -348,7 +356,7 @@ class ShapeJob(own.OwnJob):
         self.signature = sim.signature(self.study)
         self.key = _original_key(self.study, self.body)
         if setup.refused:
-            raise SimulationError(" ".join(setup.refused))
+            raise SimulationError(tjoin(" ", setup.refused))
         yield
         local = setup.local_shape()
         box = local.BoundBox
@@ -367,11 +375,11 @@ class ShapeJob(own.OwnJob):
 
         from . import voxelize_core
 
-        self.tell(0.2, "Dividing the part into cubes")
+        self.tell(0.2, tr("Dividing the part into cubes"))
         self.grid, filled = voxelize_core.voxelize(points, triangles, h)
         solid = filled >= 0.5
         if not solid.any():
-            raise SimulationError("The part is thinner than the cubes: choose a finer detail in Shape Criteria.")
+            raise SimulationError(tr("The part is thinner than the cubes: choose a finer detail in Shape Criteria."))
         keep = shape_setup.keep_of(self.setup, self.grid, solid, self.opts["keep_loaded"], self.opts["depth"], self.notes)
         self.problem = shape_setup.problem_of(self.setup, self.grid, solid, keep)
         self.solid = solid
@@ -399,19 +407,22 @@ class ShapeJob(own.OwnJob):
 
     def _optimize(self):
         options = score.engine_options(self.opts, self.setup.mass, self.asked, self.middle, self.allowed)
-        first = "" if self.tries == 1 else "Try %d, a little %s: " % (self.tries, "lighter" if self.lighter else "stronger")
 
         def progress(share, words="", density=None, *_more):
             if density is not None:
                 self.density = density
-            return self.tell(share, first + (words or "Working out the shape"))
+            words = known_words(words) or tr("Working out the shape")
+            if self.tries > 1:
+                words = (tr("Try {number}, a little lighter: {doing}", number=self.tries, doing=words) if self.lighter
+                         else tr("Try {number}, a little stronger: {doing}", number=self.tries, doing=words))
+            return self.tell(share, words)
 
         try:
             return optimize(self.problem, options, progress)
         except Exception as exc:
             if self._cancel:
                 return None  # (Stopped)
-            raise SimulationError(str(exc)) if isinstance(exc, ValueError) else exc
+            raise SimulationError(known_words(str(exc))) if isinstance(exc, ValueError) else exc
 
     # -- the body
     def stage_body(self):
@@ -439,13 +450,13 @@ class ShapeJob(own.OwnJob):
         started = time.time()
         self.original = _ORIGINALS.get(self.key)
         if self.original is None:
-            yield from self._checked(self.setup.shape, "The part as it is", 0.0, 0.3)
+            yield from self._checked(self.setup.shape, tr("The part as it is"), 0.0, 0.3)
             self.original = self.answer
             if self.original is not None:
                 _ORIGINALS[self.key] = self.original
             elif not self._cancel:
-                self.notes.append(score.ORIGINAL_UNCHECKED % self.unchecked)
-        yield from self._checked_well("The new body")
+                self.notes.append(score.fill(score.ORIGINAL_UNCHECKED, reason=self.unchecked))
+        yield from self._checked_well(tr("The new body"))
         rows, bodies = [self._row()], [self._kept()]
         while not self._cancel:
             # (the estimate on cubes was kinder than the real check: ask the engine for that much more)
@@ -460,7 +471,7 @@ class ShapeJob(own.OwnJob):
                 yield from self._make()
                 same = self._same(bodies)
                 if same is None:
-                    yield from self._checked_well("The new body, try %d" % self.tries)
+                    yield from self._checked_well(tr("The new body, try {number}", number="%d" % (self.tries,)))
                 else:  # (its check would say the same after the same minutes)
                     self.answer, self.unchecked = bodies[same][3:]
                     log("%s, try %d: the same body as try %d, not checked again" % (self.study.Label, self.tries, same + 1))
@@ -469,7 +480,7 @@ class ShapeJob(own.OwnJob):
                     warn("shape optimization, try %d: %r" % (self.tries, exc))
                 self.tries -= 1
                 if not self.lighter:
-                    self.notes.append("A stronger shape could not be found: %s" % exc)
+                    self.notes.append(tr("A stronger shape could not be found: {error}", error=exc))
                 break
             rows.append(dict(self._row(), same=same is not None))
             bodies.append(self._kept())
@@ -505,8 +516,9 @@ class ShapeJob(own.OwnJob):
         while not self._cancel and self.answer and score.once_more(answers, self.opts["safety"], self.opts["movement"]):
             last, number = answers[-1], len(answers)
             size = score.FINER * (last["element"] or last["usual"])
-            yield from self._checked(self.new, words + (", once more with a finer mesh" if number == 1 else ", with a still finer mesh" if number < score.MESHES
-                                                       else ", finer at the corners that are not clear yet"), 0.7 + 0.1 * (number - 1), 0.1, size, last)
+            yield from self._checked(self.new, tjoin(", ", [
+                words, tr("once more with a finer mesh") if number == 1 else tr("with a still finer mesh") if number < score.MESHES
+                else tr("finer at the corners that are not clear yet")]), 0.7 + 0.1 * (number - 1), 0.1, size, last)
             if self.answer is None or self.answer["safety"] is None:
                 failed = self.unchecked
                 break
@@ -520,7 +532,7 @@ class ShapeJob(own.OwnJob):
         self.answer, self.unchecked = None, ""
         self.check = check = checking.Check(shape, self.setup, element_size, like)
         while check.poll() == "running":
-            if not self.tell(start + share * check.share, "%s: %s" % (words, check.message)):
+            if not self.tell(start + share * check.share, tfmt("{part}: {doing}", part=words, doing=check.message)):
                 return
             if check.busy is not None:
                 yield self.background(lambda thread=check.busy: thread.join(0.2))
@@ -556,7 +568,7 @@ class ShapeJob(own.OwnJob):
         target = {"mass": setup.mass * share if share is not None else None, "safety": opts["safety"], "movement": opts["movement"]}
         state, text = score.verdict(self.answer, opts["safety"], opts["movement"])
         if self.answer is None and self.unchecked:
-            text += " The Static Stress study said: %s" % self.unchecked
+            text = tjoin(" ", [text, tr("The Static Stress study said: {words}", words=self.unchecked)])
         part = self.new.Volume / max(setup.volume, 1e-9)
         estimate = {"safety": self.found.safety, "movement": self.found.movement}
         at = (self.answer or {}).get("at")
@@ -565,8 +577,8 @@ class ShapeJob(own.OwnJob):
         damaged = score.damaged(self.answer, estimate)
         if damaged and state == score.GOOD:
             state = score.UNKNOWN
-            text = "The check says safety factor %s, wanted %s, but do not rely on it yet." % (
-                score.shown(self.answer["safety"], opts["safety"]), core.fmt(opts["safety"], 3))
+            text = tr("The check says safety factor {safety}, wanted {wanted}, but do not rely on it yet.",
+                safety=score.shown(self.answer["safety"], opts["safety"]), wanted=core.fmt(opts["safety"], 3))
         if state == score.GOOD and not self.found.met:
             text = score.not_met(text, getattr(self.found, "notes", []) or [])
         advice = None
@@ -577,7 +589,7 @@ class ShapeJob(own.OwnJob):
             left = dict(self.answer, safety=self.answer["safety"] / (1.0 + float(self.answer["rising"]) / 100.0))
             advice = score.advice(part, left, self.original, opts["safety"], movement=opts["movement"])
         if opts["goal"] == "light" and state != score.GOOD and self.tries > 1 and not damaged and any(score.missed(self.answer, self.original, opts)):
-            text += " " + score.none_enough(self.tries, part, self.answer, self.original, opts)
+            text = tjoin(" ", [text, score.none_enough(self.tries, part, self.answer, self.original, opts)])
         # (what the same part under the same loads did with other weights, the last ten)
         tried = [t for t in (found(self.study).get("tried") or []) if t["of"] == self.key and t["wanted"] == [opts["safety"], opts["movement"]]]
         if opts["goal"] == "stiff" and not damaged and state != score.UNKNOWN:
@@ -587,7 +599,7 @@ class ShapeJob(own.OwnJob):
                 "of": self.key, "wanted": [opts["safety"], opts["movement"]], "part": part, "safety": self.answer["safety"],
                 "movement": self.answer["movement"]}]
         facts = dict(self.made["facts"])
-        notes = ([doubt] if doubt else []) + list(self.notes) + list(getattr(self.found, "notes", [])) + list(facts.pop("notes", []) or [])
+        notes = ([doubt] if doubt else []) + list(self.notes) + known_all(getattr(self.found, "notes", [])) + known_all(facts.pop("notes", []))
         thin_at = [float(v) for v in (np.asarray(facts.get("thinnest_at") or (0, 0, 0)) @ np.asarray(setup.frame, float))]
         thin = score.too_thin(facts.get("thinnest"), thin_at, opts["thinnest"] or score.THIN_CUBES * self.grid.step)
         if self.answer:

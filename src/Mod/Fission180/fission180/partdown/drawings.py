@@ -12,9 +12,10 @@ import math
 from . import drawn, dxf_shapes, svg_colors, svg_shapes
 from .shapes import Arc, Cubic, Line, _crossing, _rows
 from .strokes import turned
-from .telling import counted, listed
+from .telling import listed
 from .text import Trouble, near, unknown
 from .values import number
+from ..i18n import tfmt, tjoin, tr, trn
 
 ENDINGS = (".svg", ".dxf")
 MOST = 2000  # lines and curves in one import (more than 4000 in a sketch are too many for Fission's areas)
@@ -22,14 +23,22 @@ ROOM = 100.0  # mm: a drawing is this large while its outlines are worked out, w
 NEAR = 2e-2  # curves of different outlines that come closer than this may meet
 COARSE = 5e-3  # how far a chord may lie beside its curve where that is asked
 SAME = 2e-3  # curves this close lie on each other: files round their numbers, and slits of that width are none
-KINDS = {
-    "text": ("text",), "image": ("image",), "hidden": ("hidden shape",), "foreignObject": ("block of web text", "blocks of web text"),
-    "elsewhere": ("part of another file", "parts of another file"), "other": ("shape of an unknown kind or size", "shapes of an unknown kind or size"),
-    "faint": ("shape that hardly shows", "shapes that hardly show"), "lines": ("line without a fill", "lines without a fill"),
-    "fills": ("shape without a line", "shapes without a line"), "open": ("line that is not closed", "lines that are not closed"),
-    "twice": ("line that is drawn twice", "lines that are drawn twice"), "dashed": ("line with gaps (dashed)", "lines with gaps (dashed)"),
-    "tilted": ("curve that does not lie flat", "curves that do not lie flat"), "dimensions": ("dimension or leader", "dimensions or leaders"),
-}  # fmt: skip
+KINDS = {  # how many of them -> that in words
+    "text": lambda n: trn("{n} text", "{n} texts", n),
+    "image": lambda n: trn("{n} image", "{n} images", n),
+    "hidden": lambda n: trn("{n} hidden shape", "{n} hidden shapes", n),
+    "foreignObject": lambda n: trn("{n} block of web text", "{n} blocks of web text", n),
+    "elsewhere": lambda n: trn("{n} part of another file", "{n} parts of another file", n),
+    "other": lambda n: trn("{n} shape of an unknown kind or size", "{n} shapes of an unknown kind or size", n),
+    "faint": lambda n: trn("{n} shape that hardly shows", "{n} shapes that hardly show", n),
+    "lines": lambda n: trn("{n} line without a fill", "{n} lines without a fill", n),
+    "fills": lambda n: trn("{n} shape without a line", "{n} shapes without a line", n),
+    "open": lambda n: trn("{n} line that is not closed", "{n} lines that are not closed", n),
+    "twice": lambda n: trn("{n} line that is drawn twice", "{n} lines that are drawn twice", n),
+    "dashed": lambda n: trn("{n} line with gaps (dashed)", "{n} lines with gaps (dashed)", n),
+    "tilted": lambda n: trn("{n} curve that does not lie flat", "{n} curves that do not lie flat", n),
+    "dimensions": lambda n: trn("{n} dimension or leader", "{n} dimensions or leaders", n),
+}
 
 _made = {}  # what check() left in a shape -> (its outlines in mm, the box of the whole)
 
@@ -41,20 +50,23 @@ def check(shape, name, data):
     """Puts what is needed of the file into the shape; what is worth telling. Trouble when it cannot be done."""
     given = [word for word in ("width", "height", "scale") if word in shape]
     if len(given) > 1:
-        raise Trouble("import() takes one of width:, height: and scale:, not %s." % listed([w + ":" for w in given]))
+        raise Trouble(tr("import() takes one of width:, height: and scale:, not {options}.", options=listed([w + ":" for w in given])))
     if given and number(shape[given[0]]) <= 0:
-        raise Trouble("import: %s has to be larger than 0." % given[0])
+        raise Trouble(tr("import: {option} has to be larger than 0.", option=given[0]))
     try:
         told, said = (_of_dxf if name.lower().endswith(".dxf") else _of_svg)(shape, data)
     except Trouble as trouble:
         reason = trouble.reason
-        raise Trouble(reason if reason[:1].isupper() else "%s: %s." % (name, reason), meant=trouble.meant)
+        raise Trouble(reason if reason[:1].isupper() else tfmt("{name}: {reason}.", name=name, reason=reason), meant=trouble.meant)
     many = sum(len(row) - 1 for row in told.get("lines") or [r for _rule, _color, rows in told["fills"] for r in rows])
     if many > MOST:
-        raise Trouble("%s has %d lines and curves here, and %d are the most: take one layer of it, or a simpler file." % (
-            name, many, MOST))  # fmt: skip
+        raise Trouble(trn(
+            "{file} has {n} line or curve here, and {most} are the most: take one layer of it, or a simpler file.",
+            "{file} has {n} lines and curves here, and {most} are the most: take one layer of it, or a simpler file.",
+            many, file=name, most=MOST,
+        ))  # fmt: skip
     shape["drawing"] = json.dumps(told, separators=(",", ":"))
-    return "%s: %s" % (name, " ".join(said))
+    return tfmt("{name}: {facts}", name=name, facts=tjoin(" ", said))
 
 
 def _of_svg(shape, data):
@@ -63,28 +75,43 @@ def _of_svg(shape, data):
     if layer is not None:
         shapes = [s for s in shapes if layer in s.names]
         if not shapes:
-            raise _no_such("group or shape in this SVG", layer, page.groups + page.ids)
+            raise _no_such(tr('Unknown group or shape in this SVG: "{word}".'), layer, page.groups + page.ids)
     if page.size is None and "at" not in shape:
-        raise Trouble("it does not say how large its page is, so where the lower left corner of that lies is not known: give at:")
+        raise Trouble(tr("it does not say how large its page is, so where the lower left corner of that lies is not known: give at:"))
     filled = _seen([s for s in shapes if s.fill and any(not _is_flat(row) for row, _closed in s.rows)], "fill_seen", {})
     if shape.get("lines") or not filled:
         told = _svg_lines(shape, shapes, left, said)
     else:
         told = _svg_fills(shape, shapes, left, said)
     if page.pixels and not {"width", "height"} & set(shape):
-        said.append("It does not say how large it is: its unit is taken as a pixel, 1/96 inch.")
+        said.append(tr("It does not say how large it is: its unit is taken as a pixel, 1/96 inch."))
     _own_size(shape, said)
     names = list(dict.fromkeys(page.groups)) or list(dict.fromkeys(page.ids))
     if names:
-        said.append("Its %s: %s." % ("groups" if page.groups else "shapes with a name", listed(names, 12)))
+        if page.groups:
+            said.append(tr("Its groups: {names}.", names=listed(names, 12)))
+        else:
+            said.append(tr("Its shapes with a name: {names}.", names=listed(names, 12)))
     if left.get("clipping"):
-        said.append("What is clipped or masked in it comes in whole.")
+        said.append(tr("What is clipped or masked in it comes in whole."))
     if left.get("markers"):
-        said.append("The arrowheads and marks on its lines are not read.")
+        said.append(tr("The arrowheads and marks on its lines are not read."))
     if left.get("broken"):
-        said.append("%s in it, and stops there, as in a web browser." % counted(left["broken"], "path has an error", "paths have an error"))
+        said.append(
+            trn(
+                "{n} path has an error in it, and stops there, as in a web browser.",
+                "{n} paths have an error in them, and stop there, as in a web browser.",
+                left["broken"],
+            )
+        )
     if left.get("rules"):
-        said.append("%s of its style sheet could not be read, so a color or what is hidden can be another." % counted(left["rules"], "rule"))
+        said.append(
+            trn(
+                "{n} rule of its style sheet could not be read, so a color or what is hidden can be another.",
+                "{n} rules of its style sheet could not be read, so a color or what is hidden can be another.",
+                left["rules"],
+            )
+        )
     _left_out(left, said)
     return told, said
 
@@ -114,29 +141,45 @@ def _svg_fills(shape, shapes, left, said):
         left["lines"] = lines
     white = colors.count(svg_colors.WHITE)
     if white == len(colors):
-        raise Trouble("all that is filled in it is white, so nothing of it is left")
+        raise Trouble(tr("all that is filled in it is white, so nothing of it is left"))
     if len(colors) == 1:
-        said.append("It has one filled shape.")
+        said.append(tr("It has one filled shape."))
     else:
-        cut = ", less what its %s" % counted(white, "white shape covers", "white shapes cover") if white else ""
-        said.append("The area is its %s%s." % (counted(len(colors) - white, "filled shape"), cut))
+        filled = trn("{n} filled shape", "{n} filled shapes", len(colors) - white)
+        if white:
+            said.append(
+                trn(
+                    "The area is its {shapes}, less what its {n} white shape covers.",
+                    "The area is its {shapes}, less what its {n} white shapes cover.",
+                    white,
+                    shapes=filled,
+                )
+            )
+        else:
+            said.append(tr("The area is its {shapes}.", shapes=filled))
     if any(s.fill and s.stroke and s.stroke_seen > 0 for s in shapes):
-        said.append("How wide the lines round its shapes are is not read.")
+        said.append(tr("How wide the lines round its shapes are is not read."))
     thin = sum(svg_shapes.FAINT <= s.fill_seen < 0.999 for s in shapes if s.fill)
     if thin:
-        said.append("%s, and counts as whole." % counted(thin, "shape lets some of what is behind it through", "shapes let some of what is behind them through"))
+        said.append(
+            trn(
+                "{n} shape lets some of what is behind it through, and counts as whole.",
+                "{n} shapes let some of what is behind them through, and count as whole.",
+                thin,
+            )
+        )
     told = {"fills": fills}
     if shape.get("color") is not None:
         told["color"] = _color(shape["color"], colors)
-        said.append("Of it, what shows of %s is taken, in the size and at the place that it has in the whole." % told["color"])
-    said.append("Its colors: %s." % listed(dict.fromkeys(colors), 12))
+        said.append(tr("Of it, what shows of {color} is taken, in the size and at the place that it has in the whole.", color=told["color"]))
+    said.append(tr("Its colors: {colors}.", colors=listed(dict.fromkeys(colors), 12)))
     return told
 
 
 def _svg_lines(shape, shapes, left, said):
     lines = _seen([s for s in shapes if s.stroke], "stroke_seen", left)
     if not lines:
-        raise Trouble("there is no line in it that shows, only filled shapes: leave lines: out" if shape.get("lines") else "nothing in it shows")
+        raise Trouble(tr("there is no line in it that shows, only filled shapes: leave lines: out") if shape.get("lines") else tr("nothing in it shows"))
     bare = sum(bool(s.fill) and not s.stroke for s in shapes)
     if bare:
         left["fills"] = bare
@@ -145,32 +188,37 @@ def _svg_lines(shape, shapes, left, said):
         wanted = _color(shape["color"], colors)
         lines = [s for s in lines if s.stroke == wanted]
     told = _closed_lines([drawn.closed(row) if closed else row for s in lines for row, closed in s.rows], left, said)
-    said.append("Its lines have the colors %s." % listed(colors, 12) if len(colors) > 1 else "Its lines are %s." % colors[0])
+    said.append(tr("Its lines have the colors {colors}.", colors=listed(colors, 12)) if len(colors) > 1 else tr("Its lines are {color}.", color=colors[0]))
     return told
 
 
 def _of_dxf(shape, data):
     page, layer = dxf_shapes.read(data), shape.get("layer")
     if shape.get("color") is not None:
-        raise Trouble("import() with color: is for an SVG; of a DXF, layer: takes a part.")
+        raise Trouble(tr("import() with color: is for an SVG; of a DXF, layer: takes a part."))
     left, said, rows = dict(page.left), [], page.rows
     if layer is not None:
         known = list(dict.fromkeys(page.layers + sorted(page.off)))
         found = [n for n in known if n == layer] or [n for n in known if n.upper() == layer.upper()]
         if not found:
-            raise _no_such("layer in this DXF", layer, known)
+            raise _no_such(tr('Unknown layer in this DXF: "{word}".'), layer, known)
         if found[0] in page.off:
-            raise Trouble('its layer "%s" is switched off, and what is hidden is not read' % found[0])
+            raise Trouble(tr('its layer "{layer}" is switched off, and what is hidden is not read', layer=found[0]))
         rows = [(on, row) for on, row in rows if on == found[0]]
     told = _closed_lines([row for _layer, row in rows], left, said)
     if page.unit is None and not {"width", "height"} & set(shape):
-        said.append("It does not say what its unit is: its numbers are taken as mm.")
+        said.append(tr("It does not say what its unit is: its numbers are taken as mm."))
     if page.through:
-        said.append("%s only by points on it: the curve between them can lie a little beside that of the program it comes from." % (
-            counted(page.through, "spline is known", "splines are known")))  # fmt: skip
+        said.append(
+            trn(
+                "{n} spline is known only by points on it: the curve between them can lie a little beside that of the program it comes from.",
+                "{n} splines are known only by points on them: the curve between them can lie a little beside that of the program it comes from.",
+                page.through,
+            )
+        )
     _own_size(shape, said)
     if page.layers:
-        said.append("Its layers: %s." % listed(page.layers, 12))
+        said.append(tr("Its layers: {layers}.", layers=listed(page.layers, 12)))
     _left_out(left, said)
     return told, said
 
@@ -185,29 +233,44 @@ def _closed_lines(rows, left, said):
     if twice:
         left["twice"] = twice
     if not found:
-        raise Trouble("it has no closed line here%s" % (", only %s" % counted(open_, *KINDS["open"]) if open_ else ""))
-    said.append("%s the outlines; of those that lie in each other every second one is a hole." % (
-        counted(len(found), "closed line makes", "closed lines make")))  # fmt: skip
+        if not open_:
+            raise Trouble(tr("it has no closed line here"))
+        raise Trouble(
+            trn(
+                "it has no closed line here, only {n} line that is not closed",
+                "it has no closed line here, only {n} lines that are not closed",
+                open_,
+            )
+        )
+    said.append(
+        trn(
+            "{n} closed line makes the outlines; of those that lie in each other every second one is a hole.",
+            "{n} closed lines make the outlines; of those that lie in each other every second one is a hole.",
+            len(found),
+        )
+    )
     if wide > 1e-4:
-        said.append("Ends of its lines up to %.4f mm apart were put together." % wide)
+        said.append(tr("Ends of its lines up to {distance} mm apart were put together.", distance="%.4f" % (wide),))
     return {"lines": [drawn.packed(row) for row in found]}
 
 
 def _own_size(shape, said):
     if "layer" in shape and {"width", "height", "at"} & set(shape):
-        said.append("Its size and its middle here are those of %s alone." % shape["layer"])
+        said.append(tr("Its size and its middle here are those of {name} alone.", name=shape["layer"]))
 
 
 def _left_out(left, said):
-    told = [counted(many, *KINDS.get(what, (what, what))) for what, many in left.items() if what not in ("clipping", "markers", "broken", "rules")]
+    told = [KINDS[what](many) if what in KINDS else "%d %s" % (many, what) for what, many in left.items()
+            if what not in ("clipping", "markers", "broken", "rules")]  # fmt: skip
     if told:
-        said.append("Left out: %s." % listed(told, 12))
+        said.append(tr("Left out: {things}.", things=listed(told, 12)))
 
 
 def _no_such(what, wanted, known):
     known = list(dict.fromkeys(known))
-    trouble = unknown(what + ":", wanted, known)
-    trouble.reason += " It has %s." % (listed(known, 12) if known else "none with a name")
+    trouble = unknown(what, wanted, known)
+    has = tr("It has {names}.", names=listed(known, 12)) if known else tr("It has none with a name.")
+    trouble.reason = tjoin(" ", [trouble.reason, has])
     trouble.meant = near(wanted, known)
     return trouble
 
@@ -215,7 +278,7 @@ def _no_such(what, wanted, known):
 def _color(wanted, there):
     found, _seen_ = svg_colors.color(wanted)
     if found not in there or found == svg_colors.MIXED:
-        raise Trouble("Nothing in this SVG has the color %s. It has %s." % (wanted[:40], listed(dict.fromkeys(there), 12)))
+        raise Trouble(tr("Nothing in this SVG has the color {color}. It has {colors}.", color=wanted[:40], colors=listed(dict.fromkeys(there), 12)))
     return found
 
 
@@ -247,7 +310,7 @@ def outlines(shape):
     elif "height" in shape:
         k = number(shape["height"]) / (y1 - y0)
     if k <= 0:
-        raise Trouble("The size of an import() has to be larger than 0.")
+        raise Trouble(tr("The size of an import() has to be larger than 0."))
     x = y = 0.0
     if shape.get("at") is not None:
         x, y = (number(v) for v in shape["at"])
@@ -263,15 +326,15 @@ def _worked_out(told):
     if "lines" in told:
         rows = _outline(_Nested([drawn.unpacked(row) for row in told["lines"]]))
         if not rows:
-            raise Trouble("The closed lines of this drawing go there and back on themselves, with nothing between them.")
+            raise Trouble(tr("The closed lines of this drawing go there and back on themselves, with nothing between them."))
         return rows, drawn.bounds(rows)
     fills = [(rule, color, [drawn.unpacked(row) for row in rows]) for rule, color, rows in told["fills"]]
     whole = _outline(_Painted(fills))
     if not whole:
-        raise Trouble("Nothing is left of this drawing: white shapes cover all of it.")
+        raise Trouble(tr("Nothing is left of this drawing: white shapes cover all of it."))
     rows = _outline(_Painted(fills, told["color"])) if "color" in told else whole
     if not rows:
-        raise Trouble("Nothing shows of the color %s: other shapes cover it." % told["color"])
+        raise Trouble(tr("Nothing shows of the color {color}: other shapes cover it.", color=told["color"]))
     return rows, drawn.bounds(whole)
 
 
@@ -358,8 +421,8 @@ class _Nested:
             for k in {k for m in with_i for k in m if k > i}:
                 if any(k not in m for m in with_i) and any(i not in m for m in self.met if k in m):
                     x, y = self.rows[i][0].a
-                    raise Trouble("Two closed lines of this drawing cross (one goes through %.6g, %.6g in it), so what is inside"
-                                  " and what is a hole is not clear." % (x, y))  # fmt: skip
+                    raise Trouble(tr("Two closed lines of this drawing cross (one goes through {x}, {y} in it), so what is inside"
+                                  " and what is a hole is not clear.", x="%.6g" % (x,), y="%.6g" % (y,)))  # fmt: skip
 
 
 def _outline(area):
@@ -392,7 +455,7 @@ def _joined(rows, takes, clear):
         area = _Filled("evenodd", clear + found)
         if all(area.inside(x, y) == inside for x, y, inside in spots):
             return found
-    raise Trouble("The shapes of this drawing overlap in a way that cannot be worked out: join them in the program that drew them.")
+    raise Trouble(tr("The shapes of this drawing overlap in a way that cannot be worked out: join them in the program that drew them."))
 
 
 def _spots(pieces, takes):
@@ -525,7 +588,7 @@ def _split(pieces, same):
         import FreeCAD as App
         import Part
     except ImportError as exc:
-        raise Trouble("The shapes of this drawing overlap; they can only be joined in FreeCAD.") from exc
+        raise Trouble(tr("The shapes of this drawing overlap; they can only be joined in FreeCAD.")) from exc
     from .. import sketch_regions
     from .outlines import curves_of
 

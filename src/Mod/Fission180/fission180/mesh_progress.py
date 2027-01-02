@@ -21,6 +21,7 @@ from .compat import QtWidgets
 
 from . import log
 from .progress_window import ProgressWindow
+from .i18n import tr
 
 SHOW_AFTER_S = 1.0  # a Combine quicker than this shows no window
 STATE = {"shown": 0, "cancelled": 0, "open": None, "last_fraction": None, "threads": 0}  # tests
@@ -36,7 +37,7 @@ def clock():
 class _Run:
     """One step's progress: called with how far it is (0..1)."""
 
-    title = "Combining the mesh bodies..."
+    title = tr("Combining the mesh bodies...")
 
     def __init__(self):
         self.start = clock()

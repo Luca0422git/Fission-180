@@ -11,6 +11,7 @@ of a newton: scaled() says how many such millionths stand in a number (values.pr
 
 import math
 import re
+from ..i18n import tr
 
 LENGTH, MASS, TIME, ANGLE, HEAT, CURRENT, LIGHT, AMOUNT = range(8)
 NONE = (0,) * 8
@@ -233,25 +234,27 @@ def per_million(dims):
 
 
 _WORDS = {
-    NONE: "a plain number",
-    _d(L=1): "a length",
-    _d(L=2): "an area",
-    _d(L=3): "a volume",
-    _d(A=1): "an angle",
-    _d(M=1): "a mass",
-    _d(T=1): "a time",
-    _d(L=1, T=-1): "a speed",
-    _d(L=1, T=-2): "an acceleration",
-    FORCE: "a force",
-    ENERGY: "a torque or an energy",
-    PRESSURE: "a pressure",
-    POWER: "a power",
-    _d(K=1): "a temperature",
-    _d(L=1, A=-1): "a length for each turn",
+    NONE: tr("a plain number"),
+    _d(L=1): tr("a length"),
+    _d(L=2): tr("an area"),
+    _d(L=3): tr("a volume"),
+    _d(A=1): tr("an angle"),
+    _d(M=1): tr("a mass"),
+    _d(T=1): tr("a time"),
+    _d(L=1, T=-1): tr("a speed"),
+    _d(L=1, T=-2): tr("an acceleration"),
+    FORCE: tr("a force"),
+    ENERGY: tr("a torque or an energy"),
+    PRESSURE: tr("a pressure"),
+    POWER: tr("a power"),
+    _d(K=1): tr("a temperature"),
+    _d(L=1, A=-1): tr("a length for each turn"),
 }
 
 
+# no-tr: begin
 FRACTIONS = "inch inches ft feet yd yard yards mile miles lb lbs oz gal psi".split() + ["fl oz"]  # `3/4 inch` is one number
+# no-tr: end
 ZERO_K = -273.15  # degC (temperatures are kept in degC, and a difference of 1 K is one of them)
 CONSTANTS = {"gravity": (G, "mm/s2"), "absolute_zero": (ZERO_K, "K")}
 
@@ -259,8 +262,8 @@ CONSTANTS = {"gravity": (G, "mm/s2"), "absolute_zero": (ZERO_K, "K")}
 def words(dims):
     if dims in _WORDS:
         return _WORDS[dims]
-    names = "mm g s deg K A cd mol".split()
-    return "a number in %s" % "*".join("%s%s" % (n, "" if p == 1 else "^%d" % p) for n, p in zip(names, dims) if p)
+    names = "mm g s deg K A cd mol".split()  # no-tr
+    return tr("a number in {units}", units="*".join("%s%s" % (n, "" if p == 1 else "^%d" % p) for n, p in zip(names, dims) if p))
 
 
 KINDS = {  # the kind of a param or a `let` (values.KINDS) by its dimensions

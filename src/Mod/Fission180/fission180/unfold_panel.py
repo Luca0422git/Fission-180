@@ -14,6 +14,7 @@ import FreeCAD as App
 from . import bodies, commands, pickpanel, sheetmetal, warn
 from . import sheetmetal_unfold as unfolder
 from .compat import QtWidgets
+from .i18n import tr
 
 
 def planar_face(name, item):
@@ -73,7 +74,7 @@ def start_body(sheet_metal=True):
 class SheetPanel(pickpanel.PickPanel):
     """Subclasses set title/icon, SLOTS, and implement build_fields() and update()."""
 
-    title = "Sheet Metal"
+    title = tr("Sheet Metal")
     icon = None
     SHEET_METAL = True
     SLOTS = ()  # (key, label, accepts, many)
@@ -106,7 +107,7 @@ class SheetPanel(pickpanel.PickPanel):
             self.refresh_boxes()
             self.update()
         except Exception as exc:
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
             warn("%s could not start picking: %s" % (self.title, exc))
 
     # -- to override --------------------------------------------------------------------
@@ -115,7 +116,7 @@ class SheetPanel(pickpanel.PickPanel):
         return start_body(self.SHEET_METAL)
 
     def no_body_text(self):
-        return "⚠ There is no sheet metal body: use Convert to Sheet Metal (MODIFY) first."
+        return tr("⚠ There is no sheet metal body: use Convert to Sheet Metal (MODIFY) first.")
 
     def build_fields(self):
         pass
@@ -133,14 +134,14 @@ class SheetPanel(pickpanel.PickPanel):
             box.setObjectName("Fission180Slot_" + key)
             box.setFlat(True)
             box.clicked.connect(lambda _c=False, k=key: self.clear_slot(k))
-            box.setToolTip("Click to clear")
+            box.setToolTip(tr("Click to clear"))
             self.boxes[key] = box
             self.layout.addRow(label, box)
 
     def refresh_boxes(self):
         for key, box in self.boxes.items():
             n = len(self.picks.get(key, []))
-            box.setText("%d selected  ✕" % n if n else "Select")
+            box.setText(tr("{count} selected  ✕", count=n) if n else tr("Select"))
 
     def clear_slot(self, key):
         try:

@@ -43,10 +43,11 @@ Added by plastic-1 (wave 6):
 import json
 
 from . import bodies, components, log, plastic_core as core, sheetmetal_formulas as formulas, warn
+from .i18n import tjoin, tr
 
 STORE_NAME = "PlasticRules"
 RULE_PROP = "Fission180PlasticRule"
-PREF = "User parameter:BaseApp/Preferences/Mod/Fission180/Plastic"
+PREF = "User parameter:BaseApp/Preferences/Mod/Fission180/Plastic"  # no-tr
 
 
 # -- the library (built in + the user's own, kept in the user's settings) ------------------------
@@ -97,9 +98,11 @@ def save_library_rule(rule):
 
 def delete_library_rule(name):
     if name == default_rule_name():
-        raise ValueError("'%s' is the default rule: set another rule as default first" % name)
+        raise ValueError(tr("'{name}' is the default rule: set another rule as default first", name=core.rule_label(name)))
     if core.library_rule(name) is not None and not any(r["name"] == name for r in _user_library()):
-        raise ValueError("'%s' is one of Fission 180's own library rules: it cannot be deleted" % name)
+        raise ValueError(
+            tr("'{name}' is one of Fission 180's own library rules: it cannot be deleted", name=core.rule_label(name))
+        )
     _pref().SetString("Library", json.dumps([r for r in _user_library() if r["name"] != name]))
 
 
@@ -138,7 +141,7 @@ def default_rule_name(doc=None):
 
 def set_default_rule(name):
     if library_rule(name) is None:
-        raise ValueError("no library rule named '%s'" % name)
+        raise ValueError(tr("no library rule named '{name}'", name=core.rule_label(name)))
     _pref().SetString("Default", name)
 
 
@@ -288,7 +291,11 @@ def delete_rule(doc, name):
     if users:
         names = [c.Label if c is not None else doc.Label for c in users]
         raise ValueError(
-            "'%s' is assigned to %s; assign another rule first" % (name, ", ".join(names))
+            tr(
+                "'{name}' is assigned to {components}; assign another rule first",
+                name=core.rule_label(name),
+                components=", ".join(names),
+            )
         )
     obj = rules_object(doc)
     if obj is not None:
@@ -310,7 +317,13 @@ def assign_rule(doc, name, component=None):
         if rule is None:
             names = [r["name"] for r in design_rules(doc)]
             names += [r["name"] for r in library_rules() if r["name"] not in names]
-            raise ValueError("no plastic rule named '%s' (there are: %s)" % (name, ", ".join(names)))
+            raise ValueError(
+                tr(
+                    "no plastic rule named '{name}' (there are: {rules})",
+                    name=name,
+                    rules=tjoin(", ", [core.rule_label(n) for n in names]),
+                )
+            )
         save_rule(doc, rule)
     if component is None:
         rules_object(doc, create=True).RootRule = name

@@ -22,11 +22,12 @@ from . import gear, gear_core, warn
 from . import design_units
 from .compat import QtWidgets
 from .primitives_ui import PlacedPanel, combo, cross_points, safe, set_combo, start
+from .i18n import tr
 
-TYPE_LABELS = [("Spur", "spur"), ("Internal", "internal"), ("Rack", "rack")]
-STANDARD_LABELS = [("Metric", "metric"), ("English", "english")]
+TYPE_LABELS = [(tr("Spur"), "spur"), (tr("Internal", about="gear with its teeth on the inside"), "internal"), (tr("Rack"), "rack")]
+STANDARD_LABELS = [(tr("Metric"), "metric"), (tr("English", about="standard: in inches"), "english")]
 ANGLE_LABELS = [("14.5 deg", 14.5), ("20 deg", 20.0), ("25 deg", 25.0)]
-RACK_SIZE_LABELS = [("Number of Teeth", "teeth"), ("Length", "length")]
+RACK_SIZE_LABELS = [(tr("Number of Teeth"), "teeth"), (tr("Length"), "length")]
 # Values that stay as they were left for the next gear of this session (Fusion's sample
 # remembers its last inputs); the place, operation and formulas never carry over.
 LENGTHS = ("backlash", "fillet", "thickness", "hole", "rim", "rack_length", "rack_height")
@@ -55,13 +56,13 @@ class GearPanel(PlacedPanel):
     NO_LIMIT_KEYS = ("teeth",)  # a whole number: refused with the reason instead
     TYPE_ORDER = ()
     READY_KEY = "thickness"
-    title = "Gear"
+    title = tr("Gear")
     icon = "gear"
     kind = "gear"
     clicks = 1
     last = None
     remembered = {}
-    HINTS = ("Click the gear's centre on the plane (a rack: the middle of its pitch line).",)
+    HINTS = (tr("Click the gear's centre on the plane (a rack: the middle of its pitch line)."),)
 
     def _defaults(self):
         """A gear in an inch design starts as an English one (a diametral pitch), as Fusion's
@@ -161,57 +162,57 @@ class GearPanel(PlacedPanel):
     def _build_fields(self, form):
         o = self.options
         self.type = combo(TYPE_LABELS, o["type"], "Fission180Gear_type")
-        form.addRow("Type", self.type)
+        form.addRow(tr("Type"), self.type)
         self.standard = combo(STANDARD_LABELS, o["standard"], "Fission180Gear_standard")
-        form.addRow("Standard", self.standard)
+        form.addRow(tr("Standard", about="a norm, like ISO or ASME"), self.standard)
         self.angle = combo(ANGLE_LABELS, float(o["pressure_angle"]), "Fission180Gear_angle")
-        form.addRow("Pressure Angle", self.angle)
+        form.addRow(tr("Pressure Angle"), self.angle)
         self.module, self.module_label = self.distance_field(
-            form, "Module", "module", name="Fission180Gear_module"
+            form, tr("Module", about="gear: the size of its teeth"), "module", name="Fission180Gear_module"
         )
         self.dp, self.dp_label = self.distance_field(
-            form, "Diametral Pitch", "diametral_pitch", unit="", name="Fission180Gear_dp"
+            form, tr("Diametral Pitch"), "diametral_pitch", unit="", name="Fission180Gear_dp"
         )
-        self.dp.widget.setToolTip("Teeth per inch of pitch diameter")
+        self.dp.widget.setToolTip(tr("Teeth per inch of pitch diameter"))
         self.rack_size = combo(RACK_SIZE_LABELS, o["rack_size"], "Fission180Gear_rack_size")
-        self.rack_size_label = QtWidgets.QLabel("Rack Size")
+        self.rack_size_label = QtWidgets.QLabel(tr("Rack Size"))
         form.addRow(self.rack_size_label, self.rack_size)
         self.teeth, self.teeth_label = self.distance_field(
-            form, "Number of Teeth", "teeth", unit="", name="Fission180Gear_teeth"
+            form, tr("Number of Teeth"), "teeth", unit="", name="Fission180Gear_teeth"
         )
         self.rack_length, self.rack_length_label = self.distance_field(
-            form, "Rack Length", "rack_length", name="Fission180Gear_rack_length"
+            form, tr("Rack Length"), "rack_length", name="Fission180Gear_rack_length"
         )
         self.backlash, _ = self.distance_field(
-            form, "Backlash", "backlash", name="Fission180Gear_backlash"
+            form, tr("Backlash"), "backlash", name="Fission180Gear_backlash"
         )
-        self.backlash.widget.setToolTip("Each tooth is this much thinner at the pitch circle")
+        self.backlash.widget.setToolTip(tr("Each tooth is this much thinner at the pitch circle"))
         self.fillet, _ = self.distance_field(
-            form, "Root Fillet Radius", "fillet", name="Fission180Gear_fillet"
+            form, tr("Root Fillet Radius"), "fillet", name="Fission180Gear_fillet"
         )
         self.thickness, _ = self.distance_field(
-            form, "Thickness", "thickness", name="Fission180Gear_thickness"
+            form, tr("Thickness"), "thickness", name="Fission180Gear_thickness"
         )
-        self.symmetric = QtWidgets.QCheckBox("Symmetric")
+        self.symmetric = QtWidgets.QCheckBox(tr("Symmetric"))
         self.symmetric.setObjectName("Fission180Gear_symmetric")
-        self.symmetric.setToolTip("Half the thickness on each side of the plane")
+        self.symmetric.setToolTip(tr("Half the thickness on each side of the plane"))
         form.addRow("", self.symmetric)
         self.hole, self.hole_label = self.distance_field(
-            form, "Hole Diameter", "hole", name="Fission180Gear_hole"
+            form, tr("Hole Diameter"), "hole", name="Fission180Gear_hole"
         )
-        self.hole.widget.setToolTip("Bore hole through the gear's centre (0 = none)")
+        self.hole.widget.setToolTip(tr("Bore hole through the gear's centre (0 = none)"))
         self.rim, self.rim_label = self.distance_field(
-            form, "Rim Thickness", "rim", name="Fission180Gear_rim"
+            form, tr("Rim Thickness"), "rim", name="Fission180Gear_rim"
         )
-        self.rim.widget.setToolTip("The ring of material outside the teeth's roots")
+        self.rim.widget.setToolTip(tr("The ring of material outside the teeth's roots"))
         self.rack_height, self.rack_height_label = self.distance_field(
-            form, "Height", "rack_height", name="Fission180Gear_rack_height"
+            form, tr("Height"), "rack_height", name="Fission180Gear_rack_height"
         )
-        self.rack_height.widget.setToolTip("Material under the roots of the rack's teeth")
+        self.rack_height.widget.setToolTip(tr("Material under the roots of the rack's teeth"))
         self.pitch_value = QtWidgets.QLineEdit()
         self.pitch_value.setReadOnly(True)
         self.pitch_value.setObjectName("Fission180Gear_pitch_diameter")
-        self.pitch_label = QtWidgets.QLabel("Pitch Diameter")
+        self.pitch_label = QtWidgets.QLabel(tr("Pitch Diameter"))
         form.addRow(self.pitch_label, self.pitch_value)
         self.type.currentIndexChanged.connect(self._type_changed)
         self.standard.currentIndexChanged.connect(self._standard_changed)
@@ -256,7 +257,7 @@ class GearPanel(PlacedPanel):
         for widgets, visible in shown.items():
             for widget in widgets:
                 widget.setVisible(visible)
-        self.pitch_label.setText("Pitch" if kind == "rack" else "Pitch Diameter")
+        self.pitch_label.setText(tr("Pitch", about="distance between two teeth") if kind == "rack" else tr("Pitch Diameter"))
 
     def _show_sizes(self):
         """The read-only Pitch Diameter (a rack: its pitch, the distance between teeth)."""
@@ -430,7 +431,7 @@ class GearPanel(PlacedPanel):
                 from . import commands
 
                 commands.tell(
-                    "Gear not made: %s (the gear shown is the last one that worked)" % reason
+                    tr("Gear not made: {reason} (the gear shown is the last one that worked)", reason=reason)
                 )
         except Exception as exc:
             warn("Gear OK: %s" % exc)
@@ -490,10 +491,10 @@ class GearCommand:
         from . import ui_icon_path
 
         return {
-            "MenuText": "Gear",
-            "ToolTip": "Gear: spur, internal (ring) or rack. Pick a plane or flat face and "
+            "MenuText": tr("Gear"),
+            "ToolTip": tr("Gear: spur, internal (ring) or rack. Pick a plane or flat face and "
             "click the centre; module or diametral pitch, teeth, pressure angle, backlash, "
-            "root fillet, thickness and bore hole, with a live preview",
+            "root fillet, thickness and bore hole, with a live preview"),
             "Pixmap": ui_icon_path("gear"),
         }
 

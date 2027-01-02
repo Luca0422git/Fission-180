@@ -5,6 +5,7 @@ AI otherwise asked for in a second call (inspect_design, get_sketch). Needs Free
 imports none of it; never raises."""
 
 from .. import warn
+# no-tr: begin (an AI reads what follows, always in English)
 
 
 def _num(value):

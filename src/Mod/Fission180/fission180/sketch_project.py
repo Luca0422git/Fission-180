@@ -17,8 +17,9 @@ normal unless another is given) and keeps the side of the faces they meet first.
 import FreeCAD as App
 
 from . import log, warn
+from .i18n import tr
 
-TYPES = ("Closest Point", "Along Vector")
+TYPES = ("Closest Point", "Along Vector")  # no-tr (stored; the tool shows them translated)
 SAMPLES = 64  # points per curve for Closest Point (the curve through them is a B-spline)
 
 
@@ -68,9 +69,9 @@ def project_each(faces, sources, kind, direction=None):
     import Part
 
     if not faces:
-        raise ValueError("pick at least one face to project onto")
+        raise ValueError(tr("pick at least one face to project onto"))
     if not sources:
-        raise ValueError("pick the curves to project")
+        raise ValueError(tr("pick the curves to project"))
     target = faces[0] if len(faces) == 1 else Part.makeCompound(faces)
     out = []
     for source in sources:
@@ -89,7 +90,7 @@ def project_each(faces, sources, kind, direction=None):
                 landed.append(curve)
         out.append(landed)
     if not any(out):
-        raise ValueError("the curves do not land on the faces")
+        raise ValueError(tr("the curves do not land on the faces"))
     return out
 
 
@@ -150,7 +151,7 @@ def _along(target, edge, direction):
 
     d = App.Vector(direction if direction is not None else App.Vector(0, 0, -1))
     if d.Length < 1e-12:
-        raise ValueError("the projection direction has no length")
+        raise ValueError(tr("the projection direction has no length"))
     d.normalize()
     try:
         result = target.makeParallelProjection(edge, d)
@@ -222,7 +223,7 @@ class ProjectedCurves:
         obj.setEditorMode("Placement", 2)
         from . import sketch_surface_curves
 
-        sketch_surface_curves.setup(obj, "Project to Surface")
+        sketch_surface_curves.setup(obj, "Project to Surface")  # no-tr
 
     def onDocumentRestored(self, obj):
         self.setup(obj)
@@ -267,7 +268,7 @@ class ProjectedCurves:
         faces = _faces(obj.Faces, obj)
         if not faces:
             raise ValueError(
-                "the faces these curves lie on are gone. Delete the curves and project again"
+                tr("the faces these curves lie on are gone. Delete the curves and project again")
             )
         found = [shape for _o, _n, shape in sources(obj)]
         per_source = project_each(faces, found, obj.Type, direction_now(obj))
@@ -364,7 +365,7 @@ def direction_now(obj):
         sub = along[1][0] if along[1] else ""
         way = direction_of(along[0], sub, obj)
         if way is None:
-            raise ValueError("what gave the projection direction is gone")
+            raise ValueError(tr("what gave the projection direction is gone"))
         found = [s for _o, _n, s in sources(obj) if s is not None]
         return towards(way, _faces(obj.Faces, obj), found)
     home = sketch_places._standing(sketch_places.home_of(obj))
@@ -380,7 +381,7 @@ def preview(faces, curves, kind=TYPES[0], direction=None, along=None):
     if along is not None:
         way = direction_of(*along)
         if way is None:
-            raise ValueError("pick a straight edge, an axis or a flat face for the direction")
+            raise ValueError(tr("pick a straight edge, an axis or a flat face for the direction"))
         direction = towards(way, targets, found)
     return project(targets, found, kind, direction)
 
@@ -427,7 +428,7 @@ def make(sketch, faces, curves, kind=TYPES[0], direction=None, along=None):
     obj.recompute()
     if "Invalid" in obj.State or obj.Shape.isNull() or not (obj.Shape.Edges or obj.Shape.Vertexes):
         doc.removeObject(obj.Name)
-        raise ValueError("the curves do not land on the faces")
+        raise ValueError(tr("the curves do not land on the faces"))
     log(
         "Project to Surface: %d curve(s), %d point(s) on %d face(s) (%s)"
         % (

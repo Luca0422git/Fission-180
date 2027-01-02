@@ -28,13 +28,14 @@ from . import log, warn
 from . import titlebar_core as core
 from . import titlebar_win
 from .compat import QtCore, QtGui, QtWidgets
+from .i18n import tr
 
 # Windows: the window keeps its Windows frame and Fission 180 answers what is under the mouse
 # (titlebar_win: snap, Windows+arrows, the hidden taskbar and maximize stay Windows' own);
 # elsewhere Qt's FramelessWindowHint, a drag of the top row and resize grips.
 NATIVE = titlebar_win.available()
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"  # prefs_core.PREFS
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"  # no-tr (prefs_core.PREFS)
 KEY = "TitleBar"
 BUTTON = 30  # px: the window buttons' width (the row's height decides theirs)
 
@@ -166,9 +167,9 @@ class WindowButtons(QtWidgets.QWidget):
         row.setSpacing(0)
         self.buttons = {}
         for name, tip, act in (
-            ("Minimize", "Minimize", lambda: _minimize(_main())),
-            ("Maximize", "Maximize", lambda: _toggle_maximize(_main())),
-            ("Close", "Close", lambda: _close(_main())),
+            ("Minimize", tr("Minimize"), lambda: _minimize(_main())),
+            ("Maximize", tr("Maximize"), lambda: _toggle_maximize(_main())),
+            ("Close", tr("Close"), lambda: _close(_main())),
         ):
             b = (_CloseButton if name == "Close" else QtWidgets.QToolButton)(self)
             b.setObjectName("Fission180Window" + name)
@@ -210,7 +211,7 @@ class WindowButtons(QtWidgets.QWidget):
             big = mw is not None and bool(mw.windowState() & QtCore.Qt.WindowMaximized)
             self.buttons["Minimize"].setIcon(_glyph("minimize", colour))
             self.buttons["Maximize"].setIcon(_glyph("restore" if big else "maximize", colour))
-            self.buttons["Maximize"].setToolTip("Restore Down" if big else "Maximize")
+            self.buttons["Maximize"].setToolTip(tr("Restore Down") if big else tr("Maximize"))
             self.buttons["Close"].setIcon(_glyph("close", colour))
         except Exception as exc:
             warn("title bar: %s" % exc)

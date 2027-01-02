@@ -9,6 +9,7 @@ import FreeCADGui as Gui
 
 from . import commands, drawing, drawing_sheets, drawing_ui, log, taskui, warn
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 BAR_NAME = "Fission180SheetBar"
 TABS_NAME = "Fission180SheetTabs"
@@ -73,7 +74,7 @@ class SheetBar(QtWidgets.QToolBar):
     """The tabs of a drawing's sheets and the + button."""
 
     def __init__(self, parent):
-        super().__init__("Sheets", parent)
+        super().__init__(tr("Sheets"), parent)
         self.setObjectName(BAR_NAME)
         self.setMovable(False)
         self.setFloatable(False)
@@ -91,7 +92,7 @@ class SheetBar(QtWidgets.QToolBar):
         self.addWidget(self.tabs)
         self.plus = QtWidgets.QToolButton()
         self.plus.setText("+")
-        self.plus.setToolTip("New Sheet")
+        self.plus.setToolTip(tr("New Sheet"))
         self.plus.setObjectName("Fission180NewSheet")
         self.plus.setFocusPolicy(QtCore.Qt.NoFocus)
         self.addWidget(self.plus)
@@ -115,7 +116,7 @@ class SheetBar(QtWidgets.QToolBar):
             for i, sheet in enumerate(self.sheets()):
                 index = self.tabs.addTab(drawing_sheets.sheet_name(sheet))
                 self.tabs.setTabData(index, sheet.Name)
-                self.tabs.setTabToolTip(index, "Sheet %d: right-click for more" % (i + 1))
+                self.tabs.setTabToolTip(index, tr("Sheet {number}: right-click for more", number="%d" % (i + 1)))
                 if drawing.same(sheet, self.page):
                     current = index
             self.tabs.setCurrentIndex(current)
@@ -152,16 +153,16 @@ class SheetBar(QtWidgets.QToolBar):
             count = self.tabs.count()
             actions = [
                 (
-                    "New Sheet",
+                    tr("New Sheet"),
                     lambda: _later(new_sheet, sheet, index + 1 if index >= 0 else None),
                     True,
                 ),
-                ("Rename Sheet", lambda: _later(self.rename_inline, index), index >= 0),
-                ("Sheet Settings...", lambda: _later(sheet_settings, sheet), True),
-                ("Document Settings...", lambda: _later(document_settings, sheet), True),
-                ("Delete Sheet", lambda: _later(delete, sheet), count > 1),
-                ("Move Left", lambda: _later(move, sheet, index - 1), index > 0),
-                ("Move Right", lambda: _later(move, sheet, index + 1), 0 <= index < count - 1),
+                (tr("Rename Sheet"), lambda: _later(self.rename_inline, index), index >= 0),
+                (tr("Sheet Settings..."), lambda: _later(sheet_settings, sheet), True),
+                (tr("Document Settings..."), lambda: _later(document_settings, sheet), True),
+                (tr("Delete Sheet"), lambda: _later(delete, sheet), count > 1),
+                (tr("Move Left"), lambda: _later(move, sheet, index - 1), index > 0),
+                (tr("Move Right"), lambda: _later(move, sheet, index + 1), 0 <= index < count - 1),
             ]
             for text, fn, enabled in actions:
                 action = menu.addAction(text)
@@ -299,7 +300,7 @@ def new_sheet(page, index=None):
     if not drawing.alive(page) or not commands.finish_open_dialog():
         return None
     doc = page.Document
-    sheet = _transaction(doc, "New Sheet", lambda: drawing_sheets.add_sheet(page, index))
+    sheet = _transaction(doc, tr("New Sheet"), lambda: drawing_sheets.add_sheet(page, index))
     if sheet is not None:
         switch_to(sheet)
         _later(_refresh_bars, page, ms=60)
@@ -320,7 +321,7 @@ def rename(sheet, name):
         return False
     doc = sheet.Document
     done = _transaction(
-        doc, "Rename Sheet", lambda: drawing_sheets.rename_sheet(sheet, name) or True
+        doc, tr("Rename Sheet"), lambda: drawing_sheets.rename_sheet(sheet, name) or True
     )
     _later(_refresh_bars, sheet, ms=30)
     return bool(done)
@@ -330,7 +331,7 @@ def move(sheet, index):
     if not drawing.alive(sheet):
         return False
     doc = sheet.Document
-    done = _transaction(doc, "Move Sheet", lambda: drawing_sheets.move_sheet(sheet, index) or True)
+    done = _transaction(doc, tr("Move Sheet"), lambda: drawing_sheets.move_sheet(sheet, index) or True)
     _later(_refresh_bars, sheet, ms=30)
     return bool(done)
 
@@ -342,8 +343,8 @@ def delete(sheet):
     doc = sheet.Document
     if len(drawing_sheets.sheets(sheet)) <= 1:
         commands.tell(
-            "A drawing keeps at least one sheet: delete the whole drawing in the browser "
-            "(Drawings folder) instead."
+            tr("A drawing keeps at least one sheet: delete the whole drawing in the browser "
+            "(Drawings folder) instead.")
         )
         return None
     rest = [s for s in drawing_sheets.sheets(sheet) if not drawing.same(s, sheet)]
@@ -354,7 +355,7 @@ def delete(sheet):
         switch_to(show)
     else:
         drawing_ui.close_tab(sheet)
-    shown = _transaction(doc, "Delete Sheet", lambda: drawing_sheets.delete_sheet(sheet))
+    shown = _transaction(doc, tr("Delete Sheet"), lambda: drawing_sheets.delete_sheet(sheet))
     if shown is not None:
         _later(_refresh_bars, shown, ms=60)
     return shown
@@ -374,7 +375,7 @@ class SheetSettingsDialog(QtWidgets.QDialog):
         super().__init__(main_window())
         self.page = page
         self.setObjectName(SETTINGS_NAME)
-        self.setWindowTitle("Sheet Settings")
+        self.setWindowTitle(tr("Sheet Settings"))
         form = QtWidgets.QFormLayout(self)
         self.standard = QtWidgets.QComboBox()
         self.standard.setObjectName("Fission180SheetStandard")
@@ -382,8 +383,8 @@ class SheetSettingsDialog(QtWidgets.QDialog):
         self.standard.setCurrentText(drawing.standard_of(page))
         self.size = QtWidgets.QComboBox()
         self.size.setObjectName("Fission180SheetSize")
-        form.addRow("Standard", self.standard)
-        form.addRow("Size", self.size)
+        form.addRow(tr("Standard", about="a norm, like ISO or ASME"), self.standard)
+        form.addRow(tr("Size"), self.size)
         self.message = QtWidgets.QLabel("")
         self.message.setWordWrap(True)
         form.addRow(self.message)
@@ -403,7 +404,7 @@ class SheetSettingsDialog(QtWidgets.QDialog):
         self.size.clear()
         for name in names:
             w, h = drawing.core.sheet_size(self.standard.currentText(), name)
-            self.size.addItem("%s (%g x %g mm)" % (name, w, h), name)
+            self.size.addItem(tr("{name} ({w} x {h} mm)", name=name, w="%g" % (w,), h="%g" % (h,)), name)
         index = names.index(wanted) if wanted in names else 0
         self.size.setCurrentIndex(index)
         self.size.blockSignals(False)
@@ -422,12 +423,12 @@ class SheetSettingsDialog(QtWidgets.QDialog):
             doc = self.page.Document
             off = _transaction(
                 doc,
-                "Sheet Settings",
+                tr("Sheet Settings"),
                 lambda: drawing_sheets.set_sheet_settings(self.page, standard, sheet),
             )
             if off:
                 commands.tell(
-                    "The sheet is smaller now: move %s onto it (MODIFY > Move)." % ", ".join(off)
+                    tr("The sheet is smaller now: move {objects} onto it (MODIFY > Move).", objects=", ".join(off))
                 )
             _later(_fit, ms=60)
             self.accept()
@@ -497,8 +498,8 @@ def close_orphans():
 
 # ------------------------------------------------------------------ commands
 class NewSheetCommand(drawing_ui._Base):
-    title = "New Sheet"
-    tip = "A new empty sheet in this drawing (also the + of the sheet bar)"
+    title = tr("New Sheet")
+    tip = tr("A new empty sheet in this drawing (also the + of the sheet bar)")
     icon = "dw_new"
 
     def run(self):
@@ -508,8 +509,8 @@ class NewSheetCommand(drawing_ui._Base):
 
 
 class DeleteSheetCommand(drawing_ui._Base):
-    title = "Delete Sheet"
-    tip = "Delete the active sheet and everything on it"
+    title = tr("Delete Sheet")
+    tip = tr("Delete the active sheet and everything on it")
     icon = "delete"
 
     def run(self):

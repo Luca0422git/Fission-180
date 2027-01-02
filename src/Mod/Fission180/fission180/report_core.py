@@ -20,8 +20,9 @@ REPO = "Luca0422git/Fission-180"
 NEW_ISSUE = "https://github.com/%s/issues/new" % REPO
 TEMPLATE = "bug_report.yml"
 URL_LIMIT = 7000  # browsers and GitHub refuse much more than this in an address
-PASTE_NOTE = "(The whole report is on your clipboard: paste it here with Ctrl+V.)"
-CUT_NOTE = "... (cut: the rest is in the saved report / clipboard)"
+# The report itself is English in every language: who mends Fission 180 reads it, and the form on GitHub is English.
+PASTE_NOTE = "(The whole report is on your clipboard: paste it here with Ctrl+V.)"  # no-tr
+CUT_NOTE = "... (cut: the rest is in the saved report / clipboard)"  # no-tr
 TITLE_MAX = 80
 
 # The ids of the form's fields (.github/ISSUE_TEMPLATE/bug_report.yml).
@@ -59,7 +60,7 @@ KEY_GONE = "<key removed>"
 
 _WINDOWS_HOME = re.compile(r"(?i)\b[A-Za-z]:[\\/]+Users[\\/]+([^\\/\s\"'<>|:*?,;()\[\]]+)")
 _UNIX_HOME = re.compile(r"(?<![A-Za-z0-9_.\-])/(?:home|Users)/([^/\s\"'<>|:*?,;()\[\]]+)")
-_NOT_USERS = {"public", "default", "default user", "all users", "shared", "guest"}
+_NOT_USERS = {"public", "default", "default user", "all users", "shared", "guest"}  # no-tr
 # user names that are also plain words: replacing them everywhere would wreck the text
 _PLAIN_NAMES = {"user", "admin", "root", "test", "guest", "home", "default", "public", "me"}
 
@@ -166,10 +167,10 @@ def machine_parts(
     version_t, system_t = machine(version or ""), machine(system or "")
     detail = [machine(diagnostics or "").rstrip()]
     recent_t = machine("\n".join(recent or [])).rstrip()
-    detail.append("Recent Fission 180 messages (newest last):")
+    detail.append("Recent Fission 180 messages (newest last):")  # no-tr
     detail.append(recent_t if recent_t else "(none)")
     if crash_text:
-        detail.append("Crash log %s (last lines):" % (crash_name or ""))
+        detail.append("Crash log %s (last lines):" % (crash_name or ""))  # no-tr
         detail.append(machine(crash_text).rstrip())
     diagnostics_t = "\n\n".join(detail).strip()
     return {"version": version_t, "system": system_t, "diagnostics": diagnostics_t}
@@ -184,7 +185,7 @@ def make_with(what, expected, machine, home="", user=""):
     what_t, expected_t = own(what or ""), own(expected or "")
     version_t, system_t = machine["version"], machine["system"]
     diagnostics_t = machine["diagnostics"]
-    parts = [
+    parts = [  # no-tr: begin
         "Fission 180 problem report",
         "=" * 23,
         "Version: %s" % version_t,
@@ -201,7 +202,7 @@ def make_with(what, expected, machine, home="", user=""):
         "Diagnostics",
         "-" * 11,
         diagnostics_t,
-    ]
+    ]  # no-tr: end
     fields = {
         "what": what_t,
         "expected": expected_t,
@@ -212,11 +213,11 @@ def make_with(what, expected, machine, home="", user=""):
     return {
         "text": "\n".join(parts).rstrip() + "\n",
         "fields": fields,
-        "title": "[Bug] " + first_line(what_t),
+        "title": "[Bug] " + first_line(what_t),  # no-tr
     }
 
 
-SYSTEM_OPTIONS = ("Windows 11", "Windows 10", "Linux", "Something else (tell us below)")
+SYSTEM_OPTIONS = ("Windows 11", "Windows 10", "Linux", "Something else (tell us below)")  # no-tr
 
 
 def system_option(text):

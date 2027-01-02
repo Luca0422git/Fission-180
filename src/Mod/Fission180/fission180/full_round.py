@@ -25,30 +25,30 @@ import Part
 
 from . import blend, merge_faces, seam_edges
 from . import fillet_core as core
+from .i18n import tr
 
 TOL = 1e-4  # mm: a tangent point this near a side face is on it
 SQUARE = 1e-6  # as a cosine
 
 LOW = (
-    "The side faces are lower than the round needs, so it would not fit. Full Round is for faces "
-    "between tall side faces (the top of a rib or a wall)."
+    tr("The side faces are lower than the round needs, so it would not fit. Full Round is for faces "
+    "between tall side faces (the top of a rib or a wall).")
 )
 ENDS = (
-    "The end of this face leans or runs at an angle, so the round cannot end there. Round a face "
-    "whose ends run straight across it."
+    tr("The end of this face leans or runs at an angle, so the round cannot end there. Round a face "
+    "whose ends run straight across it.")
 )
 STANDS = (
-    "Something stands on this face, so the round cannot pass under it. Make the full round before "
-    "that step."
+    tr("Something stands on this face, so the round cannot pass under it. Make the full round before "
+    "that step.")
 )
 WIDTH = (
-    "This face does not keep one width between its two side faces, and they are not flat, so it "
-    "cannot be rounded fully here."
+    tr("This face does not keep one width between its two side faces, and they are not flat, so it "
+    "cannot be rounded fully here.")
 )
-TIGHT = "This face bends too tightly for a round of half its width (%g mm)."
 KINDS = (
-    "Full Round cannot follow these faces. It works between flat side faces, between round walls "
-    "about one axis, and along a curved rib or rim of one width."
+    tr("Full Round cannot follow these faces. It works between flat side faces, between round walls "
+    "about one axis, and along a curved rib or rim of one width.")
 )
 
 
@@ -83,7 +83,7 @@ class Around:
         self.names = list(names)
         self.faces = [blend.element(shape, n) for n in names]
         if any(f is None for f in self.faces):
-            raise core.SetError("A face of this full round no longer exists. Pick it again.")
+            raise core.SetError(tr("A face of this full round no longer exists. Pick it again."))
         self.border = []  # (edge, name of the face beyond, that face, the centre face)
         for face in self.faces:
             for edge in face.Edges:
@@ -208,7 +208,7 @@ def _planes(around, side1, side2):
     for place in (low, high):
         if ball_at(place)[1] <= 1e-6:
             raise core.SetError(
-                "The side faces meet before the end of this face, so the round has no size there."
+                tr("The side faces meet before the end of this face, so the round has no size there.")
             )
     for k in (0.1, 0.25, 0.5, 0.75, 0.9):
         c, r = ball_at(low + (high - low) * k)
@@ -285,7 +285,7 @@ def _swept(section, edge):
         return section.revolve(curve.Center, axis, math.degrees(b - a))
     solid = Part.Wire([edge]).makePipeShell([section.OuterWire], True, False)
     if solid.isNull() or not solid.isValid():
-        raise core.SetError("The round could not be taken along this edge.")
+        raise core.SetError(tr("The round could not be taken along this edge."))
     return solid
 
 
@@ -483,7 +483,10 @@ def _rim(around, side1, side2):
             p = edge.valueAt(edge.FirstParameter)
             inward = (edge.Curve.Center - p).dot(depth_of(item, p)) > 0
             if inward and edge.Curve.Radius < width / 2.0 + 1e-6:
-                raise core.SetError(TIGHT % round(width / 2.0, 4))
+                raise core.SetError(
+                    tr("This face bends too tightly for a round of half its width ({radius} mm).",
+                       radius="%g" % round(width / 2.0, 4))
+                )
     return _rimmed(runs[0], depth_of, n, width)
 
 
@@ -694,7 +697,7 @@ def _found(shape, side1, center, side2, chain):
         beyond = {b[1] for b in around.border}
         if side1 not in beyond or side2 not in beyond:
             reason = reason or core.SetError(
-                "The side faces of this full round no longer lie beside it. Pick it again."
+                tr("The side faces of this full round no longer lie beside it. Pick it again.")
             )
             continue
         try:
@@ -740,11 +743,11 @@ def build(shape, side1, center, side2, chain=True):
                 continue
             if abs(shape.Volume - result.Volume - away) < 1e-3 * away:
                 return result if caps else _one_round(result)
-    raise core.SetError("The kernel could not build this full round.")
+    raise core.SetError(tr("The kernel could not build this full round."))
 
 
 def _one_round(result):
     """Cut out, the round is two faces that meet along its top: made one. Only that: a face a
     person split stays split."""
-    merged = merge_faces.refined(result, order=("unify", "splitter"), what="full round")
+    merged = merge_faces.refined(result, order=("unify", "splitter"), what="full round")  # no-tr (the log)
     return merged if len(merged.Faces) == len(result.Faces) - 1 else result

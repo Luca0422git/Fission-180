@@ -11,6 +11,7 @@ import math
 
 from . import grammar, units
 from .text import Trouble
+from ..i18n import tr
 
 MAX_COUNT = 5000  # copies, points of a row, parts of a set
 MAX_FORMULA = 3000  # numbers and names in one formula, once all it uses is filled in
@@ -97,19 +98,22 @@ def named(name, value, kind="ratio", dims=None):
 def unit_words(quantity):
     if quantity.dims is not None:
         return units.words(quantity.dims)
-    parts = [w for w, n in (("degrees", quantity.deg), ("grams", quantity.gram)) if n]
-    return " and ".join(parts) or "a plain number"
+    if quantity.deg and quantity.gram:
+        return tr("degrees and grams")
+    if quantity.deg:
+        return tr("degrees")
+    return tr("grams") if quantity.gram else tr("a plain number")
 
 
 def _made(value, deg, gram, tree, parts, dims=None):
     if isinstance(value, complex) or not math.isfinite(value):
-        raise Trouble("This formula has no usable result (it is too large or has none).")
+        raise Trouble(tr("This formula has no usable result (it is too large or has none)."))
     guess = any(p.guess for p in parts)
     if all(p.fixed for p in parts):
         return Quantity(value, deg, gram, None, guess, dims=dims)
     size = sum(p.size for p in parts)
     if size > MAX_FORMULA:
-        raise Trouble("This formula grows to more than %d numbers and names." % MAX_FORMULA)
+        raise Trouble(tr("This formula grows to more than {count} numbers and names.", count=MAX_FORMULA))
     return Quantity(value, deg, gram, tree, guess, size, dims)
 
 
@@ -140,8 +144,11 @@ def total(terms):
     two, first = _other_kind(parts), _like(parts)
     if two:
         raise Trouble(
-            "This adds %s and %s. Write the unit behind the number, such as 30 deg or 5 g."
-            % (unit_words(two[0]), unit_words(two[1]))
+            tr(
+                "This adds {first} and {second}. Write the unit behind the number, such as 30 deg or 5 g.",
+                first=unit_words(two[0]),
+                second=unit_words(two[1]),
+            )
         )
     value = 0.0
     for sign, term in terms:
@@ -158,7 +165,7 @@ def product(factors):
             value, deg, gram = value * factor.value, deg + factor.deg, gram + factor.gram
         else:
             if factor.value == 0:
-                raise Trouble("This formula divides by zero.")
+                raise Trouble(tr("This formula divides by zero."))
             value, deg, gram = value / factor.value, deg - factor.deg, gram - factor.gram
     trees = [(sign, factor.tree) for sign, factor in factors]
     parts = [f for _s, f in factors]
@@ -208,12 +215,12 @@ def _angle(quantity, name):
         return math.radians(quantity.value)
     if quantity.deg == 0 and quantity.value == 0:
         return 0.0
-    raise Trouble("%s() needs an angle, such as 30 deg." % name)
+    raise Trouble(tr("{name}() needs an angle, such as 30 deg.", name=name))
 
 
 def _alike(values, name):
     if _other_kind(values):
-        raise Trouble("The values in %s() are of different kinds." % name)
+        raise Trouble(tr("The values in {name}() are of different kinds.", name=name))
 
 
 def _round(value):  # (halves go up, as in most programs; Python's own round goes to even)
@@ -224,7 +231,7 @@ def call(name, values):
     """One of the language's functions."""
     wanted = {"min": None, "max": None, "atan2": 2}.get(name, 1)
     if (wanted is None and not values) or (wanted is not None and len(values) != wanted):
-        raise Trouble("%s() takes %s." % (name, "two values" if wanted == 2 else "one value"))
+        raise Trouble(tr("{name}() takes two values.", name=name) if wanted == 2 else tr("{name}() takes one value.", name=name))
     first, deg, gram = values[0], 0, 0
     known = first.dims is not None
     dims = units.NONE if known else None
@@ -236,22 +243,22 @@ def call(name, values):
             value, deg, gram, dims = (min if name == "min" else max)(numbers), first.deg, first.gram, first.dims
         elif name in ("abs", "floor", "ceil", "round"):
             if known and name != "abs" and first.dims != units.NONE:
-                raise Trouble("%s() takes a plain number, not %s: divide by the unit it counts in." % (name, unit_words(first)))
+                raise Trouble(tr("{name}() takes a plain number, not {found}: divide by the unit it counts in.", name=name, found=unit_words(first)))
             dims = first.dims
             does = {"abs": abs, "floor": math.floor, "ceil": math.ceil, "round": _round}[name]
             value, deg, gram = float(does(numbers[0])), first.deg, first.gram
         elif name == "sqrt":
             if first.value < 0:
-                raise Trouble("This takes the square root of a number below 0.")
+                raise Trouble(tr("This takes the square root of a number below 0."))
             if first.deg % 2 or first.gram % 2:
-                raise Trouble("This takes the square root of %s." % unit_words(first))
+                raise Trouble(tr("This takes the square root of {quantity}.", quantity=unit_words(first)))
             value, deg, gram = math.sqrt(first.value), first.deg // 2, first.gram // 2
             if known:
                 if any(d % 2 for d in first.dims):
-                    raise Trouble("This takes the square root of %s." % unit_words(first))
+                    raise Trouble(tr("This takes the square root of {quantity}.", quantity=unit_words(first)))
                 dims = tuple(d // 2 for d in first.dims)
                 if units.scaled(first.dims) != 2 * units.scaled(dims):
-                    raise Trouble("This square root of %s is not converted." % unit_words(first))
+                    raise Trouble(tr("This square root of {quantity} is not converted.", quantity=unit_words(first)))
         elif name in ("sin", "cos", "tan"):
             value = getattr(math, name)(_angle(first, name))
         elif name == "atan2":
@@ -260,15 +267,15 @@ def call(name, values):
             dims = units.dims_of("deg") if _like(values).dims is not None else None
         else:
             if first.deg or first.gram or first.dims not in (None, units.NONE):
-                raise Trouble("%s() needs a plain number." % name)
+                raise Trouble(tr("{name}() needs a plain number.", name=name))
             value, deg = math.degrees(getattr(math, name)(first.value)), 1
             dims = units.dims_of("deg") if known else None
     except (ValueError, OverflowError):
-        raise Trouble("%s(%g) has no result." % (name, first.value))
+        raise Trouble(tr("{formula} has no result.", formula="%s(%g)" % (name, first.value)))
     return _made(value, deg, gram, ("call", name, tuple(v.tree for v in values)), values, dims)
 
 
-FUNCTIONS = "min max abs sqrt sin cos tan asin acos atan atan2 floor ceil round".split()
+FUNCTIONS = "min max abs sqrt sin cos tan asin acos atan atan2 floor ceil round".split()  # no-tr
 
 
 def pick(items, index):
@@ -383,7 +390,7 @@ def _tree(node):
         return ("call", node.items[0].value, tuple(_tree(n) for n in node.items[1:]))
     if node.kind == "index" and node.items[0].kind == "list":
         return ("pick", _tree(node.items[1]), tuple(_tree(n) for n in node.items[0].items))
-    raise Trouble("This is not a formula of numbers.")
+    raise Trouble(tr("This is not a formula of numbers."))
 
 
 def quantity(num_):

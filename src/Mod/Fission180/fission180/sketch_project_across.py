@@ -18,6 +18,7 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtGui
 
 from . import commands, log, sketch_external, warn
+from .i18n import tfmt, tr, trn
 
 DRAG_PIXELS = 4  # a press that moved further is an orbit or a pan, not a pick
 _state = {"watch": None}
@@ -207,7 +208,7 @@ class AcrossWatch(QtCore.QObject):
             raise
         if not added and refused is not None:
             _close(doc, abort=True)
-            commands.tell("%s: %s" % (self.title, refused))
+            commands.tell(tfmt("{tool}: {error}", tool=self.title, error=str(refused)))
             return
         _close(doc, abort=not added)  # projected already: no undo step that does nothing
         try:
@@ -229,11 +230,16 @@ class AcrossWatch(QtCore.QObject):
             owner = components.component_of(obj)
             where = owner.Label if owner is not None else obj.Label
             commands.tell(
-                "%s: %d curve%s from %s. Click more, or Done."
-                % (self.title, added, "" if added == 1 else "s", where)
+                trn(
+                    "{tool}: {n} curve from {source}. Click more, or Done.",
+                    "{tool}: {n} curves from {source}. Click more, or Done.",
+                    added,
+                    tool=self.title,
+                    source=where,
+                )
             )
         else:
-            commands.tell("%s: that is projected already." % self.title)
+            commands.tell(tr("{tool}: that is projected already.", tool=self.title))
         log("%s: %s.%s (%d curves)" % (self.title, obj.Label, ", ".join(names), added))
 
 

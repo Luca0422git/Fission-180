@@ -12,6 +12,7 @@ import numpy as np
 
 from . import form_cage as fc, form_check, form_create, form_modify_base as base, form_subdiv as fs
 from . import form_symmetry as symmetry
+from .i18n import tr, trn
 
 FormError = fc.FormError
 MOST_FACES = 10000  # of a mesh that is turned into a form
@@ -91,18 +92,18 @@ def repair(cage, tolerance=0.01):
     out = _cleaned(cage, said)
     out, welds = form_create.welded(out, float(tolerance))
     if welds:
-        said.append("%d open points were welded." % welds)
+        said.append(trn("{n} open point was welded.", "{n} open points were welded.", welds))
     if out.problems():
         turned = form_create._agree(out)
         if turned is None:
-            said.append("More than two faces meet at an edge: delete one of them.")
+            said.append(tr("More than two faces meet at an edge: delete one of them."))
         else:
             out = turned
-            said.append("Faces that were inside out were turned.")
+            said.append(tr("Faces that were inside out were turned."))
     apart = _touching(out)
     if apart and not out.problems():
         out = _taken_apart(out, apart)
-        said.append("%d points where parts only touched were taken apart." % len(apart))
+        said.append(trn("{n} point where parts only touched was taken apart.", "{n} points where parts only touched were taken apart.", len(apart)))
     lost = look(out, False)["error tees"] if out.tees else []
     if lost:
         points = out.points.copy()
@@ -112,18 +113,18 @@ def repair(cage, tolerance=0.01):
                     t = (k + 1) / (len(on) + 1)
                     points[p] = (1 - t) * points[side[0]] + t * points[side[1]]
         out = out.copy(points)
-        said.append("%d T points were put back on their edge." % len(lost))
+        said.append(trn("{n} T point was put back on its edge.", "{n} T points were put back on their edge.", len(lost)))
     if not out.problems():
         first = crossing(out)
         if first:
             out, left = _uncrossed(out, first)
             if len(left) < len(first):
-                said.append("%d faces no longer cross another one." % (len(first) - len(left)))
+                said.append(trn("{n} face no longer crosses another one.", "{n} faces no longer cross another one.", len(first) - len(left)))
             if left:
-                said.append("%d faces still cross another one: move them apart." % len(left))
+                said.append(trn("{n} face still crosses another one: move them apart.", "{n} faces still cross another one: move them apart.", len(left)))
     if out.symmetry:
         out = symmetry.kept(out)
-    return out, said or ["Nothing had to be repaired."]
+    return out, said or [tr("Nothing had to be repaired.")]
 
 
 def _cleaned(cage, said):
@@ -135,9 +136,9 @@ def _cleaned(cage, said):
         seen.add(frozenset(short))
         faces.append(tuple(short))
     if len(faces) != len(cage.faces):
-        said.append("%d empty or doubled faces were taken out." % (len(cage.faces) - len(faces)))
+        said.append(trn("{n} empty or doubled face was taken out.", "{n} empty or doubled faces were taken out.", len(cage.faces) - len(faces)))
     if not faces:
-        raise FormError("Nothing would be left of the form.")
+        raise FormError(tr("Nothing would be left of the form."))
     return base.rebuild(cage, faces)[0]
 
 
@@ -356,10 +357,13 @@ def from_mesh(points, faces, crease_angle=None, near=None):
     crease_angle: edges that bend more than this stay sharp (None: all are smoothed)."""
     points = np.asarray(points, dtype=float).reshape(-1, 3)
     if not len(faces):
-        raise FormError("The mesh has no faces.")
+        raise FormError(tr("The mesh has no faces."))
     if len(faces) > MOST_FACES * (2 if len(faces[0]) == 3 else 1):
-        raise FormError("The mesh has %d faces, a form at most %d. Reduce the mesh first."
-                        % (len(faces), MOST_FACES))  # fmt: skip
+        raise FormError(trn(
+            "The mesh has {n} face, a form at most {most}. Reduce the mesh first.",
+            "The mesh has {n} faces, a form at most {most}. Reduce the mesh first.",
+            len(faces), most=MOST_FACES,
+        ))  # fmt: skip
     size = float(np.ptp(points, axis=0).max())
     spot, there = symmetry._spots(points, near or 1e-6 * max(size, 1e-6))
     rings = []
@@ -369,13 +373,13 @@ def from_mesh(points, faces, crease_angle=None, near=None):
         if len(ring) >= 3 and len(set(ring)) == len(ring):
             rings.append(tuple(ring))
     if not rings:
-        raise FormError("The mesh has no faces.")
+        raise FormError(tr("The mesh has no faces."))
     cage = fc.compact(fc.Cage(there, rings))[0]
     if cage.problems():
         turned = form_create._agree(cage)
         if turned is None:
             raise FormError(
-                "More than two faces of the mesh meet at an edge. Repair the mesh first."
+                tr("More than two faces of the mesh meet at an edge. Repair the mesh first.")
             )
         cage = turned
     apart = _touching(cage)

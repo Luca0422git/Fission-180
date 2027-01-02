@@ -28,19 +28,20 @@ create a timeline feature in Fusion"; Community answers):
 import FreeCAD as App
 
 from . import bodies, flat_faces
+from .i18n import tr
 
 TYPES = ("automatic", "modify", "new")
 LABELS = {
-    "automatic": "Automatic",
-    "modify": "Modify Existing Feature",
-    "new": "New Offset",
+    "automatic": tr("Automatic"),
+    "modify": tr("Modify Existing Feature"),
+    "new": tr("New Offset"),
 }
 TIPS = {
-    "automatic": "Change the feature that made the face when that is how Fusion edits it (a "
-    "fillet's radius), else add a Press Pull step",
-    "modify": "Change the feature that made the face (an extrude's distance, an earlier Press "
-    "Pull's distance): no new step",
-    "new": "Always add a new Press Pull step that offsets the faces",
+    "automatic": tr("Change the feature that made the face when that is how Fusion edits it (a "
+    "fillet's radius), else add a Press Pull step"),
+    "modify": tr("Change the feature that made the face (an extrude's distance, an earlier Press "
+    "Pull's distance): no new step"),
+    "new": tr("Always add a new Press Pull step that offsets the faces"),
 }
 TOL = 1e-6
 
@@ -72,7 +73,7 @@ def _extrude_cap(feature, face):
     faces, wires, normal, spec, _how = spec_tuple
     if wires or not faces:
         return None  # a thin extrude's wall: no single end face
-    if spec.get("side_type", "One side") != "One side" or spec.get("type") != "Length":
+    if spec.get("side_type", "One side") != "One side" or spec.get("type") != "Length":  # no-tr
         return None
     if not flat_faces.flat(face):
         return None
@@ -137,13 +138,13 @@ def modify_target(body, base, names):
     pushed out of the part) or an earlier Press Pull's "Distance" (+1). The latest step that
     put the face where it is wins. Raises OffsetTypeError with the reason."""
     if not names:
-        raise OffsetTypeError("Pick the faces to push or pull.")
+        raise OffsetTypeError(tr("Pick the faces to push or pull."))
     found = None
     for name in names:
         try:
             face = base.Shape.getElement(name)
         except Exception:
-            raise OffsetTypeError("The face %s no longer exists." % name)
+            raise OffsetTypeError(tr("The face {name} no longer exists.", name=name))
         hit = None
         for feature in reversed(_steps_upto(body, base)):
             sign = _offset_cap(feature, face)
@@ -156,20 +157,20 @@ def modify_target(body, base, names):
                 break
         if hit is None:
             raise OffsetTypeError(
-                "%s was not made as the end of an extrude or by an earlier Press Pull, so no "
-                "feature can be changed to move it. Use New Offset (a Press Pull step)." % name
+                tr("{name} was not made as the end of an extrude or by an earlier Press Pull, so no "
+                "feature can be changed to move it. Use New Offset (a Press Pull step).", name=name)
             )
         if any(path.lstrip(".") == hit[1] for path, _e in hit[0].ExpressionEngine):
             raise OffsetTypeError(
-                "The distance of %s follows a parameter or a formula: change it there (Change "
-                "Parameters), or use New Offset." % hit[0].Label
+                tr("The distance of {feature} follows a parameter or a formula: change it there (Change "
+                "Parameters), or use New Offset.", feature=hit[0].Label)
             )
         if found is None:
             found = hit
         elif found[0] is not hit[0] or found[2] != hit[2]:
             raise OffsetTypeError(
-                "The faces come from different features: Modify Existing Feature changes one "
-                "feature. Pick the faces of one extrude end, or use New Offset."
+                tr("The faces come from different features: Modify Existing Feature changes one "
+                "feature. Pick the faces of one extrude end, or use New Offset.")
             )
     return found
 
@@ -178,14 +179,13 @@ def check_length(feature, prop, value):
     if prop == "Distance":  # a Press Pull: in or out, but it must still move the faces
         if abs(value) <= 1e-6:
             raise OffsetTypeError(
-                "That would make the distance of %s 0: the faces would not move. Use another "
-                "distance." % feature.Label
+                tr("That would make the distance of {feature} 0: the faces would not move. Use another "
+                "distance.", feature=feature.Label)
             )
         return
     if value <= 1e-6:
         raise OffsetTypeError(
-            "That would make %s %s %.4g mm: it must stay longer than 0. Pull less far."
-            % (feature.Label, prop.lower(), value)
+            tr("That would make {feature} length {length} mm: it must stay longer than 0. Pull less far.", feature=feature.Label, length="%.4g" % value)
         )
 
 

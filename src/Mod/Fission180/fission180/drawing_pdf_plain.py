@@ -5,7 +5,7 @@ TechDraw prints a sheet only from its window. A workshop asked by an AI for a dr
 got a DXF, which many cannot print. Here the same lines, circles and texts that make the DXF
 (drawing.write_sheet) are put in a PDF by hand: a page of the sheet's own size, the line widths
 and dashes of the window's sheet, texts in osifont (embedded, so that they look as in the window
-and can be searched), filled arrow heads, the logo, and the window PDF's layers.
+and can be searched; letters it lacks as outlines: sheet_letters.py), filled arrow heads, the logo, and the window PDF's layers.
 
     export(pages, path)     every sheet a page; metadata and links as the window's PDF has them
     notes(pages)            what it cannot show and the window's PDF does
@@ -20,9 +20,10 @@ import zlib
 
 from . import drawing_pdf_core as pc
 from . import drawing_pdf_objects as po
-from .drawing_core import FONT_SIZE
+from .drawing_core import FONT_SIZE, foreign
 from .drawing_pdf_objects import Name
 
+# no-tr: begin (the content of a PDF, and what the AI tools read)
 MM = pc.MM
 # DXF layer -> (the PDF's layer, line width in mm, dashes in mm). The widths are x the drawing's
 # visible line width where they follow it (Document Settings; thin lines are half: ISO 128).
@@ -48,8 +49,11 @@ class SheetInk:
 
     stacks = True  # (a dimension's two tolerances over one another: drawing._stacked)
 
-    def __init__(self, size, font, line=VISIBLE):
+    def __init__(self, size, font, line=VISIBLE, shape=None, drawn=None):
+        """shape: sheet_letters.shape, for the texts osifont has no letters for; drawn: the
+        drawing_pdf_font.DrawnLetters they go into."""
         self.size, self.font, self.visible = size, font, line
+        self.shape, self.drawn = shape, drawn
         self.pen = None
         self.parts = {}  # PDF layer -> [bytes]
         self.images = []  # [(x, y, width, height, data address)] mm
@@ -114,26 +118,23 @@ class SheetInk:
         if not value:
             return
         size = height * FONT_SIZE * MM
-        wide = self.font.width(value) / 1000.0 * size
+        said = not self.font.covers(value) or foreign(value)
+        shape = self.shape(value) if said and self.shape is not None else None
+        wide = (shape.width if shape else self.font.width(value)) / 1000.0 * size
         back = {"center": wide / 2.0, "middle": wide / 2.0, "right": wide}.get(align, 0.0)
         c, s = math.cos(math.radians(rotation)), math.sin(math.radians(rotation))
         out = self.parts.setdefault(STYLES.get(layer, OTHER)[0], [])
-        said = not self.font.covers(value)
+        place = (c, s, -s, c, x * MM - back * c, y * MM - back * s)
+        if shape:  # (Chinese, Arabic...: the letters' outlines, each with what it says)
+            where = "%.5f %.5f %.5f %.5f %.3f %.3f Tm" % place
+            out.append("BT %s %s ET" % (where, self.drawn.show(shape.letters, size).decode("latin-1")))
+            return
         if said:  # (a letter osifont lacks: search and copy still find the text)
             spoken = po.serialize(po.text_string(value)).decode("latin-1")
             out.append("/Span << /ActualText %s >> BDC" % spoken)
         out.append(
             "BT /F0 %.3f Tf %.5f %.5f %.5f %.5f %.3f %.3f Tm %s Tj ET"
-            % (
-                size,
-                c,
-                s,
-                -s,
-                c,
-                x * MM - back * c,
-                y * MM - back * s,
-                po.serialize(self.font.encode(value)).decode("latin-1"),
-            )
+            % ((size,) + place + (po.serialize(self.font.encode(value)).decode("latin-1"),))
         )
         if said:
             out.append("EMC")
@@ -260,11 +261,13 @@ def _picture(doc, address):
 
 
 # ------------------------------------------------------------------ the file
-def build(inks, font):
-    """The PDF (bytes) of sheets drawn on SheetInk, in order."""
+def build(inks, font, drawn=None):
+    """The PDF (bytes) of sheets drawn on SheetInk, in order; drawn: their DrawnLetters."""
     doc = po.Document({}, {}, {}, b"1.5")
     contents = [ink.content() for ink in inks]  # (which also says what letters are used)
-    font_ref = font.objects(doc)
+    fonts = {b"F0": font.objects(doc)}
+    if drawn is not None:
+        fonts.update(drawn.objects(doc))
     layers = {}
     for key, name in pc.LAYERS:
         if any(key in ink.used for ink in inks):
@@ -285,7 +288,7 @@ def build(inks, font):
                 b" ",
             )
         resources = {
-            b"Font": {b"F0": font_ref},
+            b"Font": dict(fonts),
             b"Properties": {b"SF" + k.encode("ascii"): layers[k] for k in ink.used},
         }
         if pictures:
@@ -327,20 +330,20 @@ def export(pages, path):
     """The sheets as one PDF at `path`, drawn without the window. Raises drawing.DrawingError."""
     from . import drawing, drawing_core, drawing_pdf_export, drawing_pdf_font, drawing_settings
     from . import export as files
-    from . import log
+    from . import log, sheet_letters
 
     if not pages:
         raise drawing.DrawingError("There is no sheet to export.")
     font, why = drawing_pdf_font.load(drawing_pdf_export.font_path())
     if why:
         log("PDF text font: %s (Helvetica is used instead)" % why)
-    inks = []
+    inks, drawn = [], drawing_pdf_font.DrawnLetters()
     for page in pages:
         size = drawing_core.sheet_size(drawing.standard_of(page), drawing.sheet_of(page))
-        ink = SheetInk(size, font, drawing_settings.settings(page).get("line") or VISIBLE)
+        ink = SheetInk(size, font, drawing_settings.settings(page).get("line") or VISIBLE, sheet_letters.shape, drawn)
         drawing.write_sheet(ink, page)
         inks.append(ink)
-    data = build(inks, font)
+    data = build(inks, font, drawn)
     meta = drawing_pdf_export.metadata(pages[0])
     meta["producer"] = meta["producer"].replace("TechDraw, Qt PDF", "TechDraw")
     data, _report = pc.enhance(data, [{"size": ink.size} for ink in inks], meta)
@@ -363,3 +366,4 @@ def notes(pages):
     if not shaded:
         return ""
     return " Made without the window: %s shown by lines only, not shaded." % ", ".join(shaded)
+# no-tr: end

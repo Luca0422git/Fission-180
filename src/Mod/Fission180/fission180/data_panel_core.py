@@ -15,17 +15,18 @@ folder moves it.
 import os
 import time
 
-from . import os_files
+from . import find_words, os_files
 from . import versions as store
+from .i18n import tfmt, tjoin, tr, trn
 
 # A design dragged out of the panel carries its file in this format (and as a file URL,
 # so other programs see a file), one path per line.
 MIME = "application/x-fission180-design"
 
 SORTS = (
-    ("name", "Name"),
-    ("modified", "Last saved"),
-    ("size", "Size"),
+    ("name", tr("Name")),
+    ("modified", tr("Last saved")),
+    ("size", tr("Size", about="of a file, in bytes")),
 )
 DEFAULT_SORT = "name"
 SEARCH_LIMIT = 200  # results a search lists at most (a NAS folder can hold thousands)
@@ -68,14 +69,13 @@ def known_sort(key):
 
 # -- searching -----------------------------------------------------------------------------------
 def words(query):
-    return [w for w in (query or "").lower().split() if w]
+    return find_words.words(query)
 
 
 def matches(name, query):
-    """Every word of the query is in the name (any order, any case)."""
+    """Every word of the query is in the name (any order, any case, accents or not)."""
     found = words(query)
-    text = (name or "").lower()
-    return bool(found) and all(w in text for w in found)
+    return bool(found) and find_words.fits(found, name)
 
 
 def search(root, query, limit=SEARCH_LIMIT):
@@ -121,7 +121,7 @@ def card_text(name, version_count=0, conflict=False):
     the card itself draws the name and the badge apart."""
     text = name + (("  v%d" % version_count) if version_count else "")
     if conflict:
-        text += "  (conflict)"
+        text += "  " + tr("(conflict)")
     return text
 
 
@@ -145,16 +145,16 @@ def age(iso, now=None):
     now = time.time() if now is None else now
     seconds = max(0.0, now - then)
     if seconds < 60:
-        return "just now"
+        return tr("just now")
     if seconds < 3600:
-        return "%d min ago" % (seconds // 60)
+        return tr("{minutes} min ago", minutes="%d" % (seconds // 60))
     if seconds < 86400:
-        return "%d h ago" % (seconds // 3600)
+        return tr("{hours} h ago", hours="%d" % (seconds // 3600))
     days = int(seconds // 86400)
     if days == 1:
-        return "yesterday"
+        return tr("yesterday")
     if days < 7:
-        return "%d days ago" % days
+        return trn("{n} day ago", "{n} days ago", days)
     return time.strftime("%Y-%m-%d", time.localtime(then))
 
 
@@ -163,40 +163,46 @@ def subtitle(design, now=None, where=None):
     folder it is in ("in Robots / Arm")."""
     parts = []
     if where is not None:
-        parts.append(("in " + where) if where else "in the top folder")
+        parts.append(tr("in {folder}", folder=where) if where else tr("in the top folder"))
     when = age(design.get("modified"), now)
     if when:
         parts.append(when)
     if design.get("cad"):
-        parts.append("STEP / IGES file")
+        parts.append(tr("STEP / IGES file"))
     parts.append(store.human_size(design.get("size") or 0))
-    return " · ".join(parts)
+    return tjoin(" · ", parts)
 
 
 def tooltip(design, version_count=0):
-    return "%s\n%s, last saved %s%s" % (
-        design["path"],
-        store.human_size(design.get("size") or 0),
-        store.pretty_time(design.get("modified") or ""),
-        (
-            (", %d version%s" % (version_count, "" if version_count == 1 else "s"))
-            if version_count
-            else ""
-        ),
-    )
+    size = store.human_size(design.get("size") or 0)
+    saved = store.pretty_time(design.get("modified") or "")
+    if version_count:
+        said = trn(
+            "{size}, last saved {time}, {n} version",
+            "{size}, last saved {time}, {n} versions",
+            version_count,
+            size=size,
+            time=saved,
+        )
+    else:
+        said = tr("{size}, last saved {time}", size=size, time=saved)
+    return design["path"] + "\n" + said
 
 
 def status_text(folders, designs, query=None, more=False):
     if query:
         n = len(folders) + len(designs)
         if not n:
-            return 'Nothing called "%s" in this place.' % query.strip()
-        return '%d found for "%s"%s' % (n, query.strip(), " (the first ones)" if more else "")
-    return "%d folder%s, %d design%s" % (
-        len(folders),
-        "" if len(folders) == 1 else "s",
-        len(designs),
-        "" if len(designs) == 1 else "s",
+            return tr('Nothing called "{query}" in this place.', query=query.strip())
+        if more:
+            return tr('{count} found for "{query}" (the first ones)', count=n, query=query.strip())
+        return tr('{count} found for "{query}"', count=n, query=query.strip())
+    return tjoin(
+        ", ",
+        [
+            trn("{n} folder", "{n} folders", len(folders)),
+            trn("{n} design", "{n} designs", len(designs)),
+        ],
     )
 
 
@@ -271,7 +277,7 @@ def upload_target(folder, path, exists=os.path.exists, ending=None):
 
 
 # -- folders and projects (wave 7) ----------------------------------------------------------------
-NEW_PROJECT = "New Project"
+NEW_PROJECT = "New Project"  # no-tr (the folder's name)
 
 
 def is_project(root, folder):
@@ -287,18 +293,18 @@ def name_refusal(parent, name, old=None, exists=os.path.exists):
     character a file name cannot hold, or taken (the folder's own old name is not)."""
     typed = (name or "").strip()
     if not typed:
-        return "Type a name."
+        return tr("Type a name.")
     typed = " ".join(typed.split())
     if os_files.reserved(typed):
-        return "Windows keeps the name %s for itself. Choose another name." % typed
+        return tr("Windows keeps the name {name} for itself. Choose another name.", name=typed)
     clean = store.clean_name(typed)
     if clean != typed:
-        return 'A name cannot hold < > : " / \\ | ? * or end with a dot.'
+        return tr('A name cannot hold < > : " / \\ | ? * or end with a dot.')
     if old is not None and clean == old:
         return ""
     taken = exists(os.path.join(parent, clean))
     if taken and not (old is not None and clean.lower() == old.lower()):
-        return "%s is there already. Choose another name." % clean
+        return tr("{name} is there already. Choose another name.", name=clean)
     return ""
 
 
@@ -308,11 +314,13 @@ def folder_refusal(folder, target_parent, kind="move", exists=os.path.exists):
     target_parent = os.path.abspath(target_parent)
     name = os.path.basename(folder)
     if store.same_path(folder, target_parent) or store.inside(folder, target_parent):
-        return "%s cannot go into itself." % name
+        return tr("{name} cannot go into itself.", name=name)
     if kind == "move" and store.same_path(os.path.dirname(folder), target_parent):
-        return "%s is in that folder already." % name
+        return tr("{name} is in that folder already.", name=name)
     if kind == "move" and exists(os.path.join(target_parent, name)):
-        return "A folder called %s is already in %s." % (name, os.path.basename(target_parent))
+        return tr(
+            "A folder called {name} is already in {folder}.", name=name, folder=os.path.basename(target_parent)
+        )
     return ""
 
 
@@ -358,11 +366,11 @@ def fit_crumbs(labels, width, measure, separator=" / "):
     "Project / … / 1 - Fundamentals", then "… / 1 - Fundamentals"."""
     count = len(labels)
     everything = list(range(count))
-    if count <= 1 or measure(separator.join(labels)) <= width:
+    if count <= 1 or measure(tjoin(separator, labels)) <= width:
         return everything
     for keep in range(count - 2, 0, -1):  # the first, "…", the last `keep` parts
         shown = [0, None] + everything[count - keep :]
-        text = separator.join("\u2026" if i is None else labels[i] for i in shown)
+        text = tjoin(separator, ["\u2026" if i is None else labels[i] for i in shown])
         if measure(text) <= width:
             return shown
     return [None, count - 1]
@@ -403,7 +411,7 @@ def used_in(path, root):
 def version_row(info, now=None):
     """A line of the details' version list: "V3  2 h ago  longer arm"."""
     when = age(info.time, now) or store.pretty_time(info.time)
-    text = "V%d  %s" % (info.number, when)
+    text = tfmt("V{number}  {when}", number=info.number, when=when)
     if info.description:
         text += "  " + info.description
     if info.milestone:

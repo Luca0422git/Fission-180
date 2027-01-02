@@ -27,8 +27,9 @@ from . import my_library_core as core
 from .ecad import lib_ops, parts, shelf
 from .ecad import model as m
 from .my_library_core import LibraryError
+from .i18n import tfmt, tjoin, tr, trn
 
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Electronics"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Electronics"  # no-tr
 MINE = "mine"  # the key of My Library's own place
 FILES = (".kicad_sym", ".lbr", ".zip")  # what add_file takes
 _state = {"places": {}, "folder": None, "busy": None, "at": (0.0, "")}
@@ -67,7 +68,7 @@ def places():
             place = _state["places"][key] = shelf.Place(title, path, cache=cache, key=key, own=key == MINE)
             place.lend = _lend
         if title in titles:  # (two folders of one name: the one it is in tells them apart)
-            title = "%s (%s)" % (title, os.path.basename(os.path.dirname(path)))
+            title = tfmt("{title} ({folder})", title=title, folder=os.path.basename(os.path.dirname(path)))
         titles.add(title)
         off = said["off"].get(key, ())
         place.title, place.on, place.off = title, off is not True, set() if off is True else set(off)
@@ -95,7 +96,7 @@ def switch(key, on, library=None):
 def _place(key):
     found = next((one for one in places() if one.key == key), None)
     if found is None:
-        raise LibraryError("There is no such library here.")
+        raise LibraryError(tr("There is no such library here."))
     return found
 
 
@@ -103,15 +104,15 @@ def add_place(path):
     """A further library: read where it is, never written to. Its Place."""
     path = os.path.abspath(path)
     if not os.path.exists(path):
-        raise LibraryError("%s is not there." % path)
+        raise LibraryError(tr("{path} is not there.", path=path))
     if os.path.isfile(path) and not path.lower().endswith((".kicad_sym", ".lbr")):
-        raise LibraryError("%s is no library of KiCad's (.kicad_sym) or EAGLE's (.lbr)." % os.path.basename(path))
+        raise LibraryError(tr("{file} is no library of KiCad's (.kicad_sym) or EAGLE's (.lbr).", file=os.path.basename(path)))
     said = _settings()
     if any(str(one.path) == path for one in places()):
-        raise LibraryError("%s is in the list already." % path)
+        raise LibraryError(tr("{path} is in the list already.", path=path))
     trial = shelf.Place("", path)
     if os.path.isdir(path) and not any(trial._listing()):
-        raise LibraryError("There is no library of KiCad's (.kicad_sym, .pretty) or EAGLE's (.lbr) in %s." % path)
+        raise LibraryError(tr("There is no library of KiCad's (.kicad_sym, .pretty) or EAGLE's (.lbr) in {folder}.", folder=path))
     said["added"].append(path)
     _keep_settings(said)
     _tell()
@@ -122,7 +123,7 @@ def drop_place(key):
     """Off the list; the files stay as they are."""
     said = _settings()
     if key not in said["added"]:
-        raise LibraryError("Only libraries that you added can be taken off the list. Switch the others off.")
+        raise LibraryError(tr("Only libraries that you added can be taken off the list. Switch the others off."))
     said["added"].remove(key)
     said["off"].pop(key, None)
     _keep_settings(said)
@@ -250,7 +251,7 @@ shelf.use(SHELVES)
 
 # ------------------------------------------------------------------------------------------------- a part of them
 def _lend(file, place):
-    electronics_library.lend_file(file, "from %s" % place.title)
+    electronics_library.lend_file(file, tr("from {place}", place=place.title))
 
 
 def fetch(row):
@@ -323,7 +324,7 @@ def keep(obj, names, replace=False, **facts):
 def add_file(path, name="", replace=False, category="", **facts):
     """A library of KiCad's or EAGLE's, or a part website's zip, into My Library. (entries, sentences)"""
     if not can_take(path):
-        raise LibraryError("%s is no part of KiCad's (.kicad_sym) or EAGLE's (.lbr), and no zip with one." % os.path.basename(path))
+        raise LibraryError(tr("{file} is no part of KiCad's (.kicad_sym) or EAGLE's (.lbr), and no zip with one.", file=os.path.basename(path)))
     try:
         library, notes = electronics_library.open_files(path)
     except ValueError as exc:
@@ -343,11 +344,11 @@ def add_library(library, title, ids=None, replace=False, category="", titled=Fal
         raise LibraryError(str(exc)) from None
     made = [one for one in did.added if isinstance(one, m.Part)]
     if not made:
-        raise LibraryError("%s has no symbol, only a footprint: import it into a design's library and make a part with it." % title)
+        raise LibraryError(tr("{part} has no symbol, only a footprint: import it into a design's library and make a part with it.", part=title))
     drawn = {one.symbol for one in made}
     left = [one for one in library.symbols if one.power and (ids is None or one.id in ids) and one.id not in drawn]
     if left:
-        notes.append("%d power symbol%s left out: Fission 180 has its own." % (len(left), "" if len(left) == 1 else "s"))
+        notes.append(trn("{n} power symbol left out: Fission 180 has its own.", "{n} power symbols left out: Fission 180 has its own.", len(left)))
     notes += [one for one in did.notes[1:] if "license" not in one]
     if category:
         for one in made:
@@ -359,7 +360,7 @@ def add_library(library, title, ids=None, replace=False, category="", titled=Fal
     return entries, notes + more
 
 
-FIELDS = {"supplier": "Supplier", "number": "MPN", "link": "Product Page", "words": "ki_keywords", "license": "License", "source": "Source", "category": "Category"}
+FIELDS = {"supplier": "Supplier", "number": "MPN", "link": "Product Page", "words": "ki_keywords", "license": "License", "source": "Source", "category": "Category"}  # no-tr (field names in the file)
 
 
 def _put(library, title, doc, replace, facts):
@@ -383,16 +384,18 @@ def _put(library, title, doc, replace, facts):
         own, new = _own(), shelf.Place(core.FOLDER, scratch)
         new.refresh()
         if new.problems or len(new.rows) != len(library.symbols):
-            raise LibraryError("%s could not be written so that it can be read again: %s" % (title, "; ".join(new.problems) or "a part is missing"))
+            if not new.problems:
+                raise LibraryError(tr("{title} could not be written so that it can be read again: a part is missing", title=title))
+            raise LibraryError(tr("{title} could not be written so that it can be read again: {problems}", title=title, problems=tjoin("; ", new.problems)))
         there = [row for row in own.rows if row.library == nickname]
         if there:
             if _marks(own, there, folder) == _marks(new, new.rows, scratch):
-                return [entry_of(row) for row in there], notes + ["%s was in My Library already." % title]
+                return [entry_of(row) for row in there], notes + [tr("{title} was in My Library already.", title=title)]
             if not replace:
-                raise Different("There is another %s in My Library already." % title)
+                raise Different(tr("There is another {title} in My Library already.", title=title))
         _swap(scratch, folder, nickname)
     except OSError as exc:
-        raise LibraryError("My Library's folder %s cannot be written to (%s)." % (folder, exc.strerror or exc)) from None
+        raise LibraryError(tr("My Library's folder {folder} cannot be written to ({error}).", folder=folder, error=exc.strerror or str(exc))) from None
     finally:
         if scratch:
             shutil.rmtree(scratch, ignore_errors=True)
@@ -490,11 +493,11 @@ def remove(entry):
     """A part of My Library goes: its files into the library's trash folder. Of a library with several parts: only this one is
     taken out of it, the library as it was is in the trash folder."""
     if entry.origin != core.MINE or not entry.key.startswith("elec:"):
-        raise LibraryError("%s cannot be removed here." % entry.name)
+        raise LibraryError(tr("{part} cannot be removed here.", part=entry.name))
     own = _own()
     row = _row_of(entry)
     if row is None:
-        raise LibraryError("%s is not in My Library any more." % entry.name)
+        raise LibraryError(tr("{part} is not in My Library any more.", part=entry.name))
     folder, nickname = my_library.electronics_folder(), row.library
     try:
         if len({one.name for one in own.rows if one.library == nickname}) == 1:
@@ -502,7 +505,7 @@ def remove(entry):
         else:
             trash = _without(own, row, folder, nickname)
     except OSError as exc:
-        raise LibraryError("%s could not be removed: %s cannot be written to (%s)." % (entry.name, folder, exc.strerror or exc)) from None
+        raise LibraryError(tr("{part} could not be removed: {folder} cannot be written to ({error}).", part=entry.name, folder=folder, error=exc.strerror or str(exc))) from None
     own.refresh()
     log("My Library: removed %s (it is in %s)" % (entry.name, trash))
     my_library.changed()
@@ -516,7 +519,7 @@ def _without(own, row, folder, nickname):
     from .ecad.kicad import project, sym
 
     if not row.file.lower().endswith(".kicad_sym"):
-        raise LibraryError("%s is in the EAGLE library %s, which is only read here: remove the whole file." % (row.title, os.path.basename(row.file)))
+        raise LibraryError(tr("{part} is in the EAGLE library {file}, which is only read here: remove the whole file.", part=row.title, file=os.path.basename(row.file)))
     library, _report = project.open_library(row.file)
     gone = next(one for one in library.symbols if one.name == row.name)
     for n, one in enumerate(library.symbols):  # (one that is drawn as it gets the drawing itself)
@@ -620,7 +623,7 @@ class Electronic:
     def insert(self, entry, doc):
         if not App.GuiUp:
             if electronics.designs(doc):
-                raise LibraryError("%s is placed on a sheet: electronics_schematic, do place, with this part's name." % entry.name)
+                raise LibraryError(tr("{part} is placed on a sheet: electronics_schematic, do place, with this part's name.", part=entry.name))
             return as_component(doc, thing_of(entry), entry.name)
         from . import electronics_my_library_ui
 
@@ -654,7 +657,7 @@ def thing_of(entry):
         refresh()
         row = _row_of(entry)
     if row is None:
-        raise LibraryError("%s is not in %s any more." % (entry.name, core.FOLDER if entry.origin == core.MINE else entry.origin))
+        raise LibraryError(tr("{part} is not in {library} any more.", part=entry.name, library=core.FOLDER if entry.origin == core.MINE else entry.origin))
     return fetch(row)
 
 
@@ -674,12 +677,12 @@ def as_component(doc, thing, name):
 
     _symbol, footprint = drawings(thing, [parts.library()])
     if footprint is None or not footprint.models:
-        raise LibraryError("%s has no 3D model. To use it in a circuit, start an electronics design first: Electronics > New Electronics Design." % name)
+        raise LibraryError(tr("{part} has no 3D model. To use it in a circuit, start an electronics design first: Electronics > New Electronics Design.", part=name))
     files = {one.path: board3d.resolve(one.path, doc) for one in footprint.models if not one.path.startswith("fission:")}
     shape, colours, _words = board3d.package_shape(footprint, files)
     if shape is None:
-        raise LibraryError("The 3D model of %s cannot be read on this computer." % name)
-    with transactions.undo_step(doc, "Insert from My Library"):
+        raise LibraryError(tr("The 3D model of {part} cannot be read on this computer.", part=name))
+    with transactions.undo_step(doc, tr("Insert from My Library")):
         comp = components.new_component(doc, name, components.active_component(doc) if App.GuiUp else None)
         body, step = board3d._body(doc, name)
         board3d._put_shape(step, "my-library", shape, colours)

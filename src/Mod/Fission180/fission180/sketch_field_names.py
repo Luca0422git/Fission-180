@@ -31,6 +31,7 @@ import re
 from . import log, warn
 from . import transactions
 from .compat import QtCore, QtGui, QtWidgets
+from .i18n import tr
 
 NAME = "Fission180FieldName"
 MAX_SIDES = 360  # (as the AI's polygons: more keeps FreeCAD's solver busy for minutes)
@@ -126,7 +127,7 @@ class SidesBox(NameBox):
     def __init__(self, owner, field, spin):
         self.spin = spin
         super().__init__(owner, field, "%d" % round(spin.property("rawValue")))
-        self.setToolTip("Number of sides")
+        self.setToolTip(tr("Number of sides"))
         self.selectAll()
         self.textEdited.connect(self._live)
 
@@ -134,7 +135,7 @@ class SidesBox(NameBox):
         """The number typed; ValueError with the reason when it cannot be one."""
         text = self.text().strip()
         if not re.fullmatch(r"[0-9]+", text) or not 3 <= int(text) <= MAX_SIDES:
-            raise ValueError("A polygon has 3 to %d sides: type a whole number." % MAX_SIDES)
+            raise ValueError(tr("A polygon has 3 to {most} sides: type a whole number.", most=MAX_SIDES))
         return int(text)
 
     def take(self):
@@ -469,16 +470,16 @@ class FieldNames:
             kind = field_kind(box.field)
             got = parameters.read(self.session.doc, box.text(), kind)
             if not got.plain:
-                raise ValueError("Press Enter to use '%s'." % box.text())
+                raise ValueError(tr("Press Enter to use '{name}'.", name=box.text()))
             self._limits(kind)(got)
         except Exception as exc:
             # (said, not silent: the shape is drawn with the pointer's size, not this one)
-            text = str(exc) if isinstance(exc, ValueError) else "that cannot be used."
+            text = str(exc) if isinstance(exc, ValueError) else tr("that cannot be used.")
             self._close(box)
             try:
                 from . import commands
 
-                commands.tell("What was typed was left out: %s" % text)
+                commands.tell(tr("What was typed was left out: {reason}", reason=text))
             except Exception:
                 pass
             return False
@@ -549,7 +550,7 @@ class FieldNames:
 
         def check(got):
             if kind == "length" and got.value <= 1e-7:
-                raise ValueError("The value must be more than 0.")
+                raise ValueError(tr("The value must be more than 0."))
 
         return check
 
@@ -632,8 +633,8 @@ class FieldNames:
                 from . import commands
 
                 commands.tell(
-                    "The shape was drawn with the value typed, but it has no dimension to "
-                    "hold the formula: add the dimension (D) and type the name there."
+                    tr("The shape was drawn with the value typed, but it has no dimension to "
+                    "hold the formula: add the dimension (D) and type the name there.")
                 )
         except Exception as exc:
             warn("parameter name in a drawing box: %s" % exc)

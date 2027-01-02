@@ -19,21 +19,22 @@ import re
 
 import FreeCAD as App
 
-from . import warn
+from . import typed_number, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .taskui import DistanceField, connect_box, plain_value
+from .i18n import tr
 
 # (not "1,000", which can mean two things: parameters_core._refuse_thousands says so)
 _NUMBER = re.compile(
     r"^[+-]?(?![1-9]\d{0,2},\d{3}$)(\d+([.,]\d*)?|[.,]\d+)([eE][+-]?\d+)?$"
 )
-UNITS = {"mm": ("a length", "mm"), "deg": ("an angle", "deg")}
+UNITS = {"mm": "mm", "deg": "deg"}
 
 
 def _in_unit(quantity, unit, text):
     """A FreeCAD quantity as a float in mm (or degrees). A bare number is taken in the box's
     unit; a value of another kind ("30 deg" in a length box) raises ValueError."""
-    what, target = UNITS.get(unit, UNITS["mm"])
+    target = UNITS.get(unit, UNITS["mm"])
     if not hasattr(quantity, "Unit"):
         return plain_value(float(quantity), unit)
     if quantity.Unit == App.Units.Unit():
@@ -41,7 +42,9 @@ def _in_unit(quantity, unit, text):
     try:
         return float(quantity.getValueAs(target))
     except Exception:
-        raise ValueError("'%s' is not %s." % (text, what))
+        if target == "deg":
+            raise ValueError(tr("'{typed}' is not an angle.", typed=text))
+        raise ValueError(tr("'{typed}' is not a length.", typed=text))
 
 
 def _hint(unit):
@@ -52,7 +55,7 @@ def _hint(unit):
 
         return design_units.hint(kind="angle" if unit == "deg" else "length")
     except Exception:
-        return "Type a value, a parameter name or a formula such as  r * 2"
+        return tr("Type a value, a parameter name or a formula such as  r * 2")
 
 
 def _plain(text):
@@ -75,7 +78,7 @@ def parse_number(text, unit="mm"):
 
     text = fractions(text)  # ("1 1/2", "3/4 in" in an inch design: numbers, previewed live)
     if _NUMBER.match(text):
-        return plain_value(float(text.replace(",", ".")), unit)
+        return plain_value(typed_number.plain(text), unit)
     if not _plain(text):
         return None
     try:

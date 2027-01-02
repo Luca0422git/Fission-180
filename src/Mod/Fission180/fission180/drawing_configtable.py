@@ -16,6 +16,7 @@ from . import configurations as conf
 from . import configurations_core
 from . import drawing, drawing_settings, log
 from . import drawing_core as core
+from .i18n import tr
 
 TYPE = "ConfigurationTable"
 NAME = "Name"
@@ -30,7 +31,7 @@ def choices(doc):
     table = conf.load(doc)
     if table is None:
         raise drawing.DrawingError(
-            "This design has no configurations: CONFIGURE > Create Configured Design makes them."
+            tr("This design has no configurations: CONFIGURE > Create Configured Design makes them.")
         )
     return [(c["id"], conf.column_label(doc, c)) for _t, c in configurations_core.places(table)]
 
@@ -67,7 +68,7 @@ def columns_of(table, text=None):
     except Exception:
         captions = [[NAME, "CONFIGURATION"]]
     return tuple(
-        (key, caption, max(20.0, round(len(caption) * text * core.TABLE_CHAR + 3.0, 1)))
+        (key, caption, max(20.0, round(core.letter_count(caption) * text * core.TABLE_CHAR + 3.0, 1)))
         for key, caption in captions
     )
 
@@ -121,7 +122,7 @@ def add(page, chosen, corner):
     captions = dict(choices(page.Document))
     unknown = [c for c in chosen if c not in captions]
     if unknown:
-        raise drawing.DrawingError("The design has no configured column %s." % ", ".join(unknown))
+        raise drawing.DrawingError(tr("The design has no configured column {columns}.", columns=", ".join(unknown)))
     table = page.Document.addObject(drawing.SYMBOL, "ConfigurationTable")
     drawing._mark(table, TYPE)
     drawing._add(table, "App::PropertyFloatList", "Fission180Corner", [corner[0], corner[1]])

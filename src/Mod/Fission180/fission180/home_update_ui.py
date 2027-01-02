@@ -12,6 +12,7 @@ import weakref
 
 from . import theme, warn
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 # Written with the dark colours: the style sheet hook (theme.translate) swaps them in the light look.
 QSS = """
@@ -42,10 +43,10 @@ class UpdateLine(QtWidgets.QFrame):
         self.text = QtWidgets.QLabel("")
         self.text.setObjectName("Fission180HomeUpdateText")
         row.addWidget(self.text, 1)
-        self.whats_new_button = self._button("What's new", "Fission180HomeUpdateLink", _whats_new)
-        self.update_button = self._button("Update now", "Fission180HomeUpdateNow", _update_now)
-        self.later_button = self._button("Later", "Fission180HomeUpdateLink", _later)
-        self.dismiss_button = self._button("Dismiss", "Fission180HomeUpdateLink", _dismiss)
+        self.whats_new_button = self._button(tr("What's new"), "Fission180HomeUpdateLink", _whats_new)
+        self.update_button = self._button(tr("Update now"), "Fission180HomeUpdateNow", _update_now)
+        self.later_button = self._button(tr("Later"), "Fission180HomeUpdateLink", _later)
+        self.dismiss_button = self._button(tr("Dismiss"), "Fission180HomeUpdateLink", _dismiss)
         for button in (
             self.whats_new_button,
             self.update_button,
@@ -69,10 +70,10 @@ class UpdateLine(QtWidgets.QFrame):
         version, done = update_ui.available(), update_ui.updated()
         if done:
             self.mode = "updated"
-            self.text.setText("Updated to %s." % done)
+            self.text.setText(tr("Updated to {version}.", version=done))
         elif version:
             self.mode = "available"
-            self.text.setText("%s is available." % update_ui.offer_name(version))
+            self.text.setText(tr("{version} is available.", version=update_ui.offer_name(version)))
         else:
             self.mode = ""
         available = self.mode == "available"

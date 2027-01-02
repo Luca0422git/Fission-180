@@ -24,7 +24,7 @@ KEYS = {
     (ALT, QtCore.Qt.Key_Right): "next",
     (ALT, QtCore.Qt.Key_Left): "previous",
 }
-MODES = {QtCore.Qt.Key_1: "Box", QtCore.Qt.Key_2: "Control Frame", QtCore.Qt.Key_3: "Smooth"}
+MODES = {QtCore.Qt.Key_1: "Box", QtCore.Qt.Key_2: "Control Frame", QtCore.Qt.Key_3: "Smooth"}  # no-tr
 
 
 class _Press:

@@ -7,6 +7,7 @@ worked out when it is asked for. parameters.py's functions hand a text parameter
 """
 
 from . import parameters_core as core, text_core
+from .i18n import tr
 
 UNIT = "text"
 TEXT_GROUP = "Texts"
@@ -76,7 +77,7 @@ def lookup(doc, _open=(), holder=None):
         short = name.split(".", 1)[1] if name.startswith(core.CONTAINER + ".") else name
         if obj is not None and is_text(doc, short, obj):
             if short in _open:
-                raise text_core.TextError("'%s' cannot be worked out from itself." % short)
+                raise text_core.TextError(tr("'{name}' cannot be worked out from itself.", name=short))
             return text_core.evaluate(
                 getattr(obj, core.prop_name(short)), lookup(doc, tuple(_open) + (short,), obj)
             )
@@ -109,9 +110,9 @@ def read(doc, text, name=None):
     new one). Words without quotes are a text as typed, unless they are a parameter's name."""
     text = str("" if text is None else text).strip()
     if not text:
-        raise core.ParameterError("Type a text, for example 'Rev A'.")
+        raise core.ParameterError(tr("Type a text, for example 'Rev A'."))
     if len(text) > text_core.MAX_CHARS:
-        raise core.ParameterError("That is too much text (at most %d characters)." % text_core.MAX_CHARS)
+        raise core.ParameterError(tr("That is too much text (at most {count} characters).", count=text_core.MAX_CHARS))
     find = lookup(doc, (name,) if name else ())
     try:
         if not text_core.is_expression(text):
@@ -163,10 +164,10 @@ def users(doc, name):
     found = []
     for other in names(doc):
         if other != name and name in text_core.names_in(source(doc, other), known):
-            found.append("the parameter %s" % other)
+            found.append(tr("the parameter {name}", name=other))
     for obj in _sketch_texts(doc):
         if name in text_core.names_in(obj.Text, known):
-            where = "the text in %s" % (obj.Sketch.Label if obj.Sketch is not None else obj.Label)
+            where = tr("the text in {sketch}", sketch=(obj.Sketch.Label if obj.Sketch is not None else obj.Label))
             if where not in found:
                 found.append(where)
     return found

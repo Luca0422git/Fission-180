@@ -264,7 +264,7 @@ def patches(mesh, region, models, tol, progress=None):
         group = todo.pop()
         done += 1
         if progress is not None and done % 10 == 0 and progress(0.86) is False:
-            raise fc.Cancelled("Convert Mesh was cancelled")
+            raise fc.Cancelled("Convert Mesh was cancelled")  # no-tr
         up = _faces_one_way(mesh, group)
         patch = None
         if up is not None:

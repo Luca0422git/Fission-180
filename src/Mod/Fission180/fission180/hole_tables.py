@@ -43,6 +43,7 @@ Both taper 1 in 16 on the diameter: the hole's wall leans in by atan(1/32) = 1.7
 import math
 
 from . import hardware_tables
+from .i18n import tr
 
 INCH = 25.4
 
@@ -122,7 +123,7 @@ ASME_FACTORS = (1.04, 1.08, 1.12)
 
 def _fit_index(fit):
     if fit not in FITS:
-        raise ValueError("unknown fit %r (close, normal or loose)" % (fit,))
+        raise ValueError(tr("unknown fit {fit} (close, normal or loose)", fit="%r" % (fit,),))
     return FITS.index(fit)
 
 
@@ -365,59 +366,59 @@ def _sixteenths_up(inches):
 FASTENERS = (
     Fastener(
         "socket_head",
-        "Socket Head Cap Screw (ISO 4762)",
+        tr("Socket Head Cap Screw (ISO 4762)"),
         "iso",
         "counterbore",
         {s: (cb, _cbore_depth(k, _size_mm(s))) for s, _dk, k, cb in _ISO_4762},
     ),
     Fastener(
         "hex_head",
-        "Hex Head Screw (ISO 4017)",
+        tr("Hex Head Screw (ISO 4017)"),
         "iso",
         "counterbore",
         {s: (cb, _cbore_depth(k, _size_mm(s))) for s, _s, k, cb in _ISO_4017},
     ),
     Fastener(
         "button_head",
-        "Socket Button Head Screw (ISO 7380-1)",
+        tr("Socket Button Head Screw (ISO 7380-1)"),
         "iso",
         "counterbore",
         _wide(_heads(hardware_tables.ISO_7380)),
     ),
     Fastener(
         "low_head",
-        "Low Head Socket Cap Screw (DIN 7984)",
+        tr("Low Head Socket Cap Screw (DIN 7984)"),
         "iso",
         "counterbore",
         _wide(_heads(hardware_tables.DIN_7984)),
     ),
     Fastener(
         "pan_head",
-        "Cross Recessed Pan Head Screw (ISO 7045)",
+        tr("Cross Recessed Pan Head Screw (ISO 7045)"),
         "iso",
         "counterbore",
         _wide(_heads(hardware_tables.ISO_7045)),
     ),
     Fastener(
         "slotted_pan_head",
-        "Slotted Pan Head Screw (ISO 1580)",
+        tr("Slotted Pan Head Screw (ISO 1580)"),
         "iso",
         "counterbore",
         _wide(_heads(hardware_tables.ISO_1580)),
     ),
     Fastener(
         "cheese_head",
-        "Slotted Cheese Head Screw (ISO 1207)",
+        tr("Slotted Cheese Head Screw (ISO 1207)"),
         "iso",
         "counterbore",
         _wide(_ISO_1207),
     ),
     Fastener(
-        "hex_flange", "Hex Flange Bolt (EN 1665)", "iso", "counterbore", _wide(_EN_1665)
+        "hex_flange", tr("Hex Flange Bolt (EN 1665)"), "iso", "counterbore", _wide(_EN_1665)
     ),
     Fastener(
         "countersunk",
-        "Countersunk Socket Head Screw (ISO 10642)",
+        tr("Countersunk Socket Head Screw (ISO 10642)"),
         "iso",
         "countersink",
         {s: (dk, 0.0) for s, dk in _ISO_10642},
@@ -425,7 +426,7 @@ FASTENERS = (
     ),
     Fastener(
         "countersunk_machine",
-        "Countersunk Machine Screw (ISO 7046, ISO 2009)",
+        tr("Countersunk Machine Screw (ISO 7046, ISO 2009)"),
         "iso",
         "countersink",
         {s: (dk, 0.0) for s, dk in _ISO_7046},
@@ -433,49 +434,49 @@ FASTENERS = (
     ),
     Fastener(
         "socket_head",
-        "Socket Head Cap Screw (ASME B18.3)",
+        tr("Socket Head Cap Screw (ASME B18.3)"),
         "ansi",
         "counterbore",
         {s: _inch((cb, h)) for s, _d, h, cb in _ASME_SHCS},
     ),
     Fastener(
         "hex_head",
-        "Hex Bolt (ASME B18.2.1)",
+        tr("Hex Bolt (ASME B18.2.1)"),
         "ansi",
         "counterbore",
         {s: _inch((_sixteenths_up(1.75 * f), h)) for s, f, h in _ASME_HEX},
     ),
     Fastener(
         "button_head",
-        "Button Head Socket Cap Screw (ASME B18.3)",
+        tr("Button Head Socket Cap Screw (ASME B18.3)"),
         "ansi",
         "counterbore",
         _wide_inch(_heads(hardware_tables.ASME_BHCS)),
     ),
     Fastener(
         "low_head",
-        "Low Head Socket Cap Screw (ASME B18.3)",
+        tr("Low Head Socket Cap Screw (ASME B18.3)"),
         "ansi",
         "counterbore",
         _wide_inch(_heads(hardware_tables.ASME_LHCS)),
     ),
     Fastener(
         "pan_head",
-        "Phillips Pan Head Screw (ASME B18.6.3)",
+        tr("Phillips Pan Head Screw (ASME B18.6.3)"),
         "ansi",
         "counterbore",
         _wide_inch(_heads(hardware_tables.ASME_PAN, 3)),
     ),
     Fastener(
         "slotted_pan_head",
-        "Slotted Pan Head Screw (ASME B18.6.3)",
+        tr("Slotted Pan Head Screw (ASME B18.6.3)"),
         "ansi",
         "counterbore",
         _wide_inch(_heads(hardware_tables.ASME_PAN)),
     ),
     Fastener(
         "countersunk",
-        "Flat Head Socket Cap Screw (ASME B18.3)",
+        tr("Flat Head Socket Cap Screw (ASME B18.3)"),
         "ansi",
         "countersink",
         {s: (round(d * INCH, 4), 0.0) for s, d in _ASME_FHSCS},
@@ -483,7 +484,7 @@ FASTENERS = (
     ),
     Fastener(
         "countersunk_machine",
-        "Flat Head Machine Screw (ASME B18.6.3)",
+        tr("Flat Head Machine Screw (ASME B18.6.3)"),
         "ansi",
         "countersink",
         {s: (round(d * INCH, 4), 0.0) for s, d in _ASME_FHMS},
@@ -537,8 +538,8 @@ def head_cut(standard, key, size):
 # -- taper pipe threads -------------------------------------------------------------------------
 TAPER_HALF_ANGLE = math.degrees(math.atan(1.0 / 32.0))  # 1 in 16 on the diameter
 TAPER_KINDS = (
-    ("npt", "ANSI Taper Pipe Thread (NPT)"),
-    ("bspt", "ISO Taper Pipe Thread (BSPT, Rc)"),
+    ("npt", tr("ANSI Taper Pipe Thread (NPT)")),
+    ("bspt", tr("ISO Taper Pipe Thread (BSPT, Rc)")),
 )
 
 # ASME B1.20.1 NPT: size -> (threads per inch, outside diameter D, hand-tight engagement L1),
@@ -587,7 +588,7 @@ class TaperThread:
         self.major = major  # major diameter at the opening (the gauge plane)
         self.minor = minor  # minor diameter at the opening: the hole's diameter there
         self.engagement = engagement  # hand-tight / gauge length
-        self.label = "%s-%g NPT" % (size, tpi) if kind == "npt" else "Rc %s" % size
+        self.label = "%s-%g NPT" % (size, tpi) if kind == "npt" else "Rc %s" % size  # no-tr
 
     def diameter_at(self, depth):
         """The hole's (minor) diameter `depth` mm below the opening (1 in 16 on the

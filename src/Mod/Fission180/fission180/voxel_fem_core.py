@@ -26,6 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 from .voxel_core import VoxelError
+from .i18n import tr
 
 try:
     import scipy.sparse
@@ -86,7 +87,7 @@ class Brick:
 
     def __init__(self, nu, kind="bending"):
         if not -0.95 <= nu <= 0.495:
-            raise VoxelError("Poisson's ratio has to be between 0 and 0.49.")
+            raise VoxelError(tr("Poisson's ratio has to be between 0 and 0.49."))
         self.nu, self.kind = nu, kind
         inner = kind == "bending"
         c = elastic(nu)
@@ -408,7 +409,7 @@ class Solver:
 
     def __init__(self, shape, step, solid, brick, held, springs=None, threads=None):
         if scipy is None:
-            raise VoxelError("This needs SciPy, which is not here.")
+            raise VoxelError(tr("This needs SciPy, which is not here."))
         self.shape = tuple(shape)
         self.nodes = tuple(n + 1 for n in self.shape)
         self.step = float(step)
@@ -808,5 +809,5 @@ def solve(problem, density, tolerance=1e-7):
     density = np.where(problem.solid, np.asarray(density, float), 0.0)
     moves = loads.solve(density, tuning)[3]
     if loads.left > UNSETTLED:
-        raise VoxelError("The calculation did not settle: something in the part is hardly held, or the cubes are too coarse.")
+        raise VoxelError(tr("The calculation did not settle: something in the part is hardly held, or the cubes are too coarse."))
     return moves, [von_mises(problem, density, [u], loads.brick) for u in moves]

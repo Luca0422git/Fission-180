@@ -29,7 +29,7 @@ from . import log, warn
 from . import touch_core as core
 from .compat import QtCore, QtGui, QtWidgets
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"  # prefs_core.PREFS
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"  # prefs_core.PREFS  # no-tr
 KEY = "Touchscreen"
 TICK_MS = 50  # the long press is looked at this often while a finger is down
 

@@ -6,6 +6,7 @@ Press Pull carries the faces next to the moved one on until they meet it. Where 
 at a corner of it, OpenCASCADE never came back from looking for where they meet further on (2026-12-23)."""
 
 from . import flat_faces
+from .i18n import tr
 
 
 def corner(base, faces):
@@ -78,8 +79,8 @@ def pushed(base, faces, distance, result, steps, refine=True, report=None):
 
 
 _ROUND_GONE = (
-    "The narrow faces round the moved one (a rounding, a bevel) are gone: it was pushed deeper than "
-    "they reach. Put the Fillet or Chamfer after this step to have it on the new edge."
+    tr("The narrow faces round the moved one (a rounding, a bevel) are gone: it was pushed deeper than "
+    "they reach. Put the Fillet or Chamfer after this step to have it on the new edge.")
 )
 
 

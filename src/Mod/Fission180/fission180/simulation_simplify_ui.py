@@ -11,13 +11,14 @@ from . import simulation_core as core
 from . import simulation_panels as panels
 from . import simulation_simplify as simplify
 from .compat import QtCore, QtWidgets
+from .i18n import tjoin, tr, trn
 
 ROWS = 7  # (rows a list shows before it scrolls)
 
 
 class SimplifyPanel(pickpanel.PickPanel):
     simulation_dialog = True
-    title = "Simplify"
+    title = tr("Simplify")
     icon = "sim_simplify"
     last = None
 
@@ -37,7 +38,7 @@ class SimplifyPanel(pickpanel.PickPanel):
         self.body_list = None
         if len(self.bodies) > 1:
             self.body_list = self._list("bodies", [(b.Label, b, b.Name in inside) for b in self.bodies])
-            self.layout.addRow("In Study", self.body_list)
+            self.layout.addRow(tr("In Study"), self.body_list)
         steps = []
         for body in self.bodies:
             if body.Name not in inside:
@@ -45,14 +46,14 @@ class SimplifyPanel(pickpanel.PickPanel):
             more = " (%s)" % body.Label if len(self.bodies) > 1 else ""
             steps += [(s.Label + more, s, s in chosen) for s in simplify.steps_of(body)]
         self.step_list = self._list("steps", steps)
-        self.step_list.setToolTip("Tick the steps the study does without")
-        self.layout.addRow("Leave Out", self.step_list)
+        self.step_list.setToolTip(tr("Tick the steps the study does without"))
+        self.layout.addRow(tr("Leave Out"), self.step_list)
         if not steps:
             self.step_list.setVisible(False)
             self.layout.labelForField(self.step_list).setVisible(False)
-        self.field = hole_common.SelectionField(self, "faces", "Click faces to take off")
+        self.field = hole_common.SelectionField(self, "faces", tr("Click faces to take off"))
         self.field.button.setObjectName("Fission180Sim_pick_faces")
-        self.layout.addRow("Faces", self.field.widget)
+        self.layout.addRow(tr("Faces"), self.field.widget)
         self.rows = simplify.rows_of(self.item)
         self.row_list = None
         if self.rows:  # (Replace with Primitives has a dialog of its own; here they go again)
@@ -63,22 +64,22 @@ class SimplifyPanel(pickpanel.PickPanel):
                     for r in self.rows
                 ],
             )
-            self.row_list.setToolTip("Untick one to have its bodies back in the study")
-            self.layout.addRow("Replaced", self.row_list)
+            self.row_list.setToolTip(tr("Untick one to have its bodies back in the study"))
+            self.layout.addRow(tr("Replaced"), self.row_list)
         row = QtWidgets.QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         self.size = panels._number_field(
             "small", self._start_size(), "length",
-            "Holes, bosses and rounds with a diameter up to this", panels.doc_units(doc).get("length"),
+            tr("Holes, bosses and rounds with a diameter up to this"), panels.doc_units(doc).get("length"),
         )
-        self.find = QtWidgets.QPushButton("Find")
+        self.find = QtWidgets.QPushButton(tr("Find"))
         self.find.setObjectName("Fission180Sim_find_small")
-        self.find.setToolTip("Add every small round feature of the study's bodies to Faces")
+        self.find.setToolTip(tr("Add every small round feature of the study's bodies to Faces"))
         self.find.clicked.connect(self._find)
         row.addWidget(self.size)
         row.addWidget(self.find)
-        self.layout.addRow("Small Features up to", row)
-        note = QtWidgets.QLabel("Only this study does without them: the design keeps them.")
+        self.layout.addRow(tr("Small Features up to"), row)
+        note = QtWidgets.QLabel(tr("Only this study does without them: the design keeps them."))
         note.setWordWrap(True)
         note.setStyleSheet(panels.HINT_STYLE)
         self.layout.addRow(note)
@@ -169,7 +170,7 @@ class SimplifyPanel(pickpanel.PickPanel):
 
     def _update_text(self):
         count = len(self.faces)
-        self.field.set_text("%d face%s" % (count, "" if count == 1 else "s") if count else None)
+        self.field.set_text(trn("{n} face", "{n} faces", count) if count else None)
 
     def _find(self):
         try:
@@ -185,10 +186,10 @@ class SimplifyPanel(pickpanel.PickPanel):
             self._update_text()
             self._preview()
             if not count:
-                self.say("Nothing round and small enough was found.")
+                self.say(tr("Nothing round and small enough was found."))
         except Exception as exc:
             warn("Simplify: %s" % exc)
-            self.say("It could not look for them: %s" % exc, True)
+            self.say(tr("It could not look for them: {error}", error=exc), True)
 
     # -- what it comes to ------------------------------------------------------------------------
     def _bodies_in(self):
@@ -206,9 +207,9 @@ class SimplifyPanel(pickpanel.PickPanel):
 
     def problem(self):
         if not self._bodies_in():
-            return "Keep at least one body in the study."
+            return tr("Keep at least one body in the study.")
         steps, faces = self.refs()
-        return " ".join(simplify.refusal(b, w) for b, w in simplify.failures(simplify.plan_of(steps, faces)))
+        return tjoin(" ", [simplify.refusal(b, w) for b, w in simplify.failures(simplify.plan_of(steps, faces))])
 
     def _preview(self):
         steps, faces = self.refs()
@@ -220,10 +221,10 @@ class SimplifyPanel(pickpanel.PickPanel):
         if found:
             self.say(found, True)
         elif self.gone:
-            self.say("%d of the faces are no longer in the design." % self.gone)
+            self.say(trn("{n} of the faces is no longer in the design.", "{n} of the faces are no longer in the design.", self.gone))
         else:
             total = sum(len(names) for _b, names, _g in simplify.plan_of(steps, faces).values())
-            self.say("%d face%s taken off." % (total, "" if total == 1 else "s") if total else "")
+            self.say(trn("{n} face taken off.", "{n} faces taken off.", total) if total else "")
 
     def say(self, text, error=False):
         try:
@@ -241,7 +242,7 @@ class SimplifyPanel(pickpanel.PickPanel):
         panels._flush_picks(self)
         try:
             if not bodies.alive(self.study):
-                self.say("The study is gone (undone or deleted).", True)
+                self.say(tr("The study is gone (undone or deleted)."), True)
                 return False
             found = self.problem()
             if found:
@@ -258,7 +259,7 @@ class SimplifyPanel(pickpanel.PickPanel):
             return False
         except Exception as exc:
             warn("Simplify: %s" % exc)
-            self.say("It could not be kept: %s" % exc, True)
+            self.say(tr("It could not be kept: {error}", error=exc), True)
             return False
         self.finish_ok()
         log("simulation: simplified %s: %s" % (self.study.Label, simplify.describe(self.study) or "nothing"))

@@ -19,6 +19,8 @@ import math
 import operator
 import re
 from dataclasses import dataclass, field
+from .. import typed_number
+from ..i18n import tr, trn
 
 BOLTZMANN_OVER_CHARGE = 8.617333262e-5
 GMIN = 1e-12
@@ -37,8 +39,14 @@ _CODE = re.compile(r"(\d+)(meg|[rkmgunpfµμ])(\d+)([a-zΩ]*)$", re.I)
 
 
 def number(text):
-    """The value of "4.7k", "100nF", "1MEG", "4k7", "0R1"; None when it is none. As in SPICE an M means milli."""
-    text = text.strip().replace(",", ".")
+    """The value of "4.7k", "100nF", "1MEG", "4k7", "0R1"; None when it is none. As in SPICE an M means milli.
+    "4,7k" is 4.7k; "1,000" can be read two ways and is none (doubtful says so)."""
+    text = typed_number.western(text).strip()
+    if "," in text:
+        try:
+            text = typed_number.with_dots(text)
+        except ValueError:
+            return None
     found = _CODE.match(text)
     if found:
         whole, unit, rest, _name = found.groups()
@@ -56,12 +64,23 @@ _FUNCTIONS = {name: getattr(math, name) for name in ("sqrt", "exp", "log", "log1
 _FUNCTIONS.update(abs=abs, min=min, max=max, ln=math.log)
 
 
+def doubtful(text):
+    """What to say about "1,000" typed as a value, or ""."""
+    try:
+        typed_number.with_dots(text)
+    except ValueError as exc:
+        return str(exc)
+    return ""
+
+
 def evaluate(text, names):
     """The value of an expression of numbers and parameters: "{2*rload+1k}"."""
-    text = text.strip().strip("{}'\"").strip()
+    text = typed_number.western(text).strip().strip("{}'\"").strip()
     plain = number(text)
     if plain is not None:
         return plain
+    if "(" not in text and not doubtful(text):  # (in brackets a comma may stand between a function's values)
+        text = typed_number.with_dots(text)
     swapped = re.sub(
         r"(?<![\w.])((?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?(?:meg|mil|[tgkmunpfµμ])?)(?![\w.])", lambda m: repr(number(m.group(1))), text, flags=re.I
     ).replace("^", "**")
@@ -81,13 +100,13 @@ def evaluate(text, names):
             return -go(node.operand) if isinstance(node.op, ast.USub) else go(node.operand)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id.lower() in _FUNCTIONS and not node.keywords:
             return float(_FUNCTIONS[node.func.id.lower()](*map(go, node.args)))
-        raise Problem("“%s” is neither a number nor something that can be worked out." % text)
+        raise Problem(tr("“{typed}” is neither a number nor something that can be worked out.", typed=text))
 
     try:
         value = go(ast.parse(swapped, mode="eval"))
         return float(value)
     except (SyntaxError, ValueError, ArithmeticError, TypeError, RecursionError):
-        raise Problem("“%s” is neither a number nor something that can be worked out." % text) from None
+        raise Problem(tr("“{typed}” is neither a number nor something that can be worked out.", typed=text)) from None
 
 
 # ------------------------------------------------------------------------------------------------- linear equations
@@ -413,7 +432,7 @@ class Steered(Part):
         if self.control:
             self.by = circuit.part(self.control)
             if self.by is None or not self.by.branches:
-                raise Problem("%s is steered by the current of “%s”, which is no voltage source of this circuit." % (self.name, self.control))
+                raise Problem(tr("{name} is steered by the current of “{control}”, which is no voltage source of this circuit.", name=self.name, control=self.control))
 
     def stamp(self, run):
         a, b = self.nodes[:2]
@@ -797,7 +816,7 @@ class Result:
     def __getitem__(self, name):
         found = self.values.get(name) or next((curve for one, curve in self.values.items() if one.lower() == name.lower()), None)
         if found is None:
-            raise Problem("There is no “%s” in this result; it has: %s." % (name, ", ".join(sorted(self.values)[:30])))
+            raise Problem(tr("There is no “{name}” in this result; it has: {names}.", name=name, names=", ".join(sorted(self.values)[:30])))
         return found
 
     def at(self, name, x):
@@ -840,7 +859,7 @@ class Circuit:
 
     def add(self, part):
         if part.name.lower() in self._by_name:
-            raise Problem("There are two parts called %s." % part.name)
+            raise Problem(tr("There are two parts called {part}.", part=part.name))
         self.parts.append(part)
         self._by_name[part.name.lower()] = part
         return part
@@ -848,7 +867,7 @@ class Circuit:
     def prepare(self):
         """Numbers the unknowns; gives how many there are."""
         if not self.parts:
-            raise Problem("The circuit has no parts to work with.")
+            raise Problem(tr("The circuit has no parts to work with."))
         at = len(self.names)
         for part in self.parts:
             part.own = list(range(at, at + part.extra_nodes))
@@ -890,7 +909,7 @@ class Circuit:
             for node in ends[1:]:
                 fits(ends[0], node)
         if -1 not in touched:
-            raise Problem("No part is joined to ground (GND). A simulation needs one point that counts as 0 V.")
+            raise Problem(tr("No part is joined to ground (GND). A simulation needs one point that counts as 0 V."))
         self.loose = [index for index in self.names.values() if top(index) != -1]
 
 
@@ -1078,7 +1097,7 @@ class Run:
                 return
         if self._wait():
             return
-        raise Problem(self._why_not() if never and self.lost else "The circuit's resting state was not found: the calculation does not settle. A circuit that swings has none: try it over time.")
+        raise Problem(self._why_not() if never and self.lost else tr("The circuit's resting state was not found: the calculation does not settle. A circuit that swings has none: try it over time."))
 
     def _creep(self, way):
         if way == "pull":
@@ -1137,9 +1156,9 @@ class Run:
         for part in sources:
             one, two = top(part.nodes[0]), top(part.nodes[1])
             if one == two:
-                return "%s closes a loop of voltage sources and coils without any resistance: no current is right there. Put a small resistor in series." % part.name
+                return tr("{part} closes a loop of voltage sources and coils without any resistance: no current is right there. Put a small resistor in series.", part=part.name)
             joined[one] = two
-        return "The circuit has no single answer: look for a net that nothing joins to the rest, or sources that fight each other."
+        return tr("The circuit has no single answer: look for a net that nothing joins to the rest, or sources that fight each other.")
 
     # what comes out
     def meters(self):
@@ -1215,10 +1234,10 @@ def operating_point(circuit):
 
 def _points(start, stop, step):
     if not step or (stop - start) * step < 0:
-        raise Problem("The step must lead from the start to the end.")
+        raise Problem(tr("The step must lead from the start to the end."))
     count = int(math.floor((stop - start) / step + 1e-9)) + 1
     if count > MAX_POINTS:
-        raise Problem("That is %d steps; at most %d are worked out." % (count, MAX_POINTS))
+        raise Problem(trn("That is {n} step; at most {most} are worked out.", "That is {n} steps; at most {most} are worked out.", count, most=MAX_POINTS))
     return [start + index * step for index in range(count)]
 
 
@@ -1226,7 +1245,7 @@ def _enough(result, stopped, text):
     """The person stopped it: said in the notes."""
     if stopped is None or not result.x or len(result.x) % 16 or not stopped():
         return False
-    result.notes.append("Stopped at %s." % text)
+    result.notes.append(tr("Stopped at {point}.", point=text))
     return True
 
 
@@ -1235,7 +1254,7 @@ def sweep(circuit, source, start, stop, step, stopped=None):
     run = Run(circuit)
     part = circuit.part(source)
     if not isinstance(part, (VoltageSource, CurrentSource)):
-        raise Problem("“%s” is no source of this circuit." % source)
+        raise Problem(tr("“{source}” is no source of this circuit.", source=source))
     result = Result(axis=part.name.lower(), notes=list(circuit.notes))
     kept = part.signal
     try:
@@ -1255,9 +1274,9 @@ def sweep(circuit, source, start, stop, step, stopped=None):
 def frequency(circuit, start, stop, points=20, spacing="dec", stopped=None):
     """Small signals over the frequency: `points` per decade ("dec"), per octave ("oct") or in all ("lin")."""
     if not 0 < start <= stop or points < 1:
-        raise Problem("A frequency sweep needs 0 < start <= end.")
+        raise Problem(tr("A frequency sweep needs 0 < start <= end."))
     if not any(isinstance(part, (VoltageSource, CurrentSource)) and part.signal.ac for part in circuit.parts):
-        raise Problem("No source has a small-signal part: give one of them AC 1.")
+        raise Problem(tr("No source has a small-signal part: give one of them AC 1."))
     run = Run(circuit)
     run.rest()
     if spacing == "lin":
@@ -1269,7 +1288,7 @@ def frequency(circuit, start, stop, points=20, spacing="dec", stopped=None):
         if rates[-1] < stop * (1 - 1e-9):
             rates.append(stop)
     if len(rates) > MAX_POINTS:
-        raise Problem("That is too many points.")
+        raise Problem(tr("That is too many points."))
     result = Result(axis="frequency", notes=list(circuit.notes))
     run.measure(result)
     rest = run.x
@@ -1299,7 +1318,7 @@ def transient(circuit, stop, step=None, start=0.0, longest=None, from_zero=False
     """Over time. `step`: how fine the person wants it; the solver takes its own steps, shorter where something happens.
     `from_zero`: from the parts' own start values, not from the resting state. `stopped()`: asked now and then; True ends it."""
     if not stop > start >= 0:
-        raise Problem("The end of the time must lie after its start.")
+        raise Problem(tr("The end of the time must lie after its start."))
     run = Run(circuit)
     signals = [part.signal for part in circuit.parts if isinstance(part, (VoltageSource, CurrentSource))]
     top = min(step or math.inf, (stop - start) / 50, longest or math.inf)
@@ -1307,7 +1326,7 @@ def transient(circuit, stop, step=None, start=0.0, longest=None, from_zero=False
     if fastest:
         top = min(top, 1 / fastest / 20)
     if (stop - start) / top > MAX_POINTS:
-        raise Problem("That would be more than %d steps: take a shorter time or a coarser step." % MAX_POINTS)
+        raise Problem(tr("That would be more than {most} steps: take a shorter time or a coarser step.", most=MAX_POINTS))
     corners = sorted({t for signal in signals for t in signal.corners(stop)} | {stop})
     given = any(getattr(part, "start", None) is not None for part in circuit.parts)
     run.start_values, run.from_zero = bool(from_zero or circuit.starts or given), from_zero
@@ -1334,10 +1353,10 @@ def transient(circuit, stop, step=None, start=0.0, longest=None, from_zero=False
     while t < stop - floor:
         tries += 1
         if stopped and tries % 64 == 0 and stopped():
-            result.notes.append("Stopped at %g s." % t)
+            result.notes.append(tr("Stopped at {time} s.", time="%g" % t))
             break
         if len(result.x) > MAX_POINTS:
-            result.notes.append("Stopped at %g s: more than %d steps." % (t, MAX_POINTS))
+            result.notes.append(tr("Stopped at {time} s: more than {most} steps.", time="%g" % t, most=MAX_POINTS))
             break
         while corners[next_corner] <= t + floor:
             next_corner += 1
@@ -1365,7 +1384,7 @@ def transient(circuit, stop, step=None, start=0.0, longest=None, from_zero=False
             run.x, run.limits, run.new = before, limits, {}
             h *= 0.125 if not good else max(factor, 0.1)
             if h < max(floor, 1e-18):
-                raise Problem("At %g s the calculation does not settle any more, however short its steps." % t)
+                raise Problem(tr("At {time} s the calculation does not settle any more, however short its steps.", time="%g" % t))
             continue
         t = run.time
         history = [*history[-2:], (t, run.x)]
@@ -1481,9 +1500,9 @@ def signal_of(words, names):
         else:
             dc = value()
             if dc is None:
-                raise Problem("A source has “%s” where a value belongs." % words[index - 1])
+                raise Problem(tr("A source has “{word}” where a value belongs.", word=words[index - 1]))
     if shape == "pwl" and (len(values) < 2 or len(values) % 2 or sorted(values[0::2]) != values[0::2]):
-        raise Problem("PWL needs pairs of time and value, in the order of time.")
+        raise Problem(tr("PWL needs pairs of time and value, in the order of time."))
     return Signal(dc, ac, phase, shape, values)
 
 
@@ -1513,7 +1532,7 @@ def parse(text, title_line=False, models=""):
 
 def _fill(circuit, scope, lines, depth):
     if depth > 20:
-        raise Problem("The subcircuits hold each other.")
+        raise Problem(tr("The subcircuits hold each other."))
     rest, block, inside = [], None, 0
     for at, line in lines:  # (models, subcircuits and parameters first: they may stand below their use)
         head = line.split(None, 1)[0].lower()
@@ -1529,38 +1548,38 @@ def _fill(circuit, scope, lines, depth):
         elif head == ".subckt":
             words = words_of(line)
             if len(words) < 3:
-                raise Problem("Line %d: a .subckt needs a name and its nodes." % at)
+                raise Problem(tr("Line {line}: a .subckt needs a name and its nodes.", line=at))
             stop = next((i for i, word in enumerate(words) if i > 1 and ("=" in word or word.lower() == "params:")), len(words))
             defaults = dict(word.lower().split("=", 1) for word in words[stop:] if "=" in word)
             block = scope.blocks[words[1].lower()] = ([word.lower() for word in words[2:stop]], defaults, [])
         elif head == ".model":
             words = words_of(line)
             if len(words) < 3:
-                raise Problem("Line %d: a .model needs a name and a kind." % at)
+                raise Problem(tr("Line {line}: a .model needs a name and a kind.", line=at))
             scope.models[words[1].lower()] = words[2].lower(), words[3:], at
         elif head in (".param", ".params", ".parameters"):
             for word in words_of(line)[1:]:
                 name, equals, value = word.partition("=")
                 if not equals:
-                    raise Problem("Line %d: “%s” gives no value." % (at, word))
+                    raise Problem(tr("Line {line}: “{word}” gives no value.", line=at, word=word))
                 try:
                     scope.names[name.lower()] = evaluate(value, scope.names)
                 except Problem as problem:
-                    raise Problem("Line %d: %s" % (at, problem)) from None
+                    raise Problem(tr("Line {line}: {problem}", line=at, problem=str(problem))) from None
         else:
             rest.append((at, line))
     if block is not None:
-        raise Problem("A .subckt has no .ends.")
+        raise Problem(tr("A .subckt has no .ends."))
     couplings = []
     for at, line in rest:
         try:
             _line(circuit, scope, words_of(line), depth, couplings)
         except Problem as problem:
-            raise Problem(str(problem) if str(problem).startswith("Line ") or not at else "Line %d: %s" % (at, problem)) from None
+            raise Problem(str(problem) if str(problem).startswith("Line ") or not at else tr("Line {line}: {problem}", line=at, problem=str(problem))) from None
     for name, one, two, k in couplings:
         first, second = circuit.part(scope.prefix + one), circuit.part(scope.prefix + two)
         if not isinstance(first, Inductor) or not isinstance(second, Inductor) or not 0 < abs(k) <= 1:
-            raise Problem("%s couples two coils by a number up to 1: “%s” and “%s” do not fit." % (name, one, two))
+            raise Problem(tr("{name} couples two coils by a number up to 1: “{one}” and “{two}” do not fit.", name=name, one=one, two=two))
         mutual = k * math.sqrt(first.henries * second.henries)
         first.coupled.append((mutual, second))
         second.coupled.append((mutual, first))
@@ -1584,18 +1603,18 @@ def _line(circuit, scope, words, depth, couplings):
 
     def nodes(count):
         if len(words) < 1 + count:
-            raise Problem("%s needs %d nodes." % (head, count))
+            raise Problem(trn("{part} needs {n} node.", "{part} needs {n} nodes.", count, part=head))
         return [node(word) for word in words[1 : 1 + count]]
 
     def model(word, kinds):
         found = scope.models.get(word.lower())
         if found is None:
-            raise Problem("%s asks for the model “%s”, which is not here." % (head, word))
+            raise Problem(tr("{part} asks for the model “{model}”, which is not here.", part=head, model=word))
         if found[0] not in kinds:
-            raise Problem("%s cannot use “%s”: that is a model of the kind %s." % (head, word, found[0].upper()))
+            raise Problem(tr("{part} cannot use “{model}”: that is a model of the kind {kind}.", part=head, model=word, kind=found[0].upper()))
         level = [one for one in found[1] if one.lower().startswith("level=")]
         if level and found[0] in ("nmos", "pmos") and evaluate(level[0].split("=")[1], scope.names) != 1:
-            raise Problem("The model “%s” is of %s; only level 1 of MOS transistors is worked out here." % (word, level[0].lower()))
+            raise Problem(tr("The model “{model}” is of {level}; only level 1 of MOS transistors is worked out here.", model=word, level=level[0].lower()))
         values = {}
         for one in found[1]:
             key, equals, value = one.partition("=")
@@ -1612,10 +1631,10 @@ def _line(circuit, scope, words, depth, couplings):
         ends = nodes(2)
         given, rest = _settings(words[3:], names)
         if rest and rest[0].lower() in scope.models:
-            raise Problem("%s takes its value from a model; that is not worked out here." % head)
+            raise Problem(tr("{part} takes its value from a model; that is not worked out here.", part=head))
         value = evaluate(rest[0], names) if rest else given.get({"r": "r", "c": "c", "l": "l"}[kind])
         if value is None or (value <= 0 and not (kind == "r" and value == 0)):
-            raise Problem("%s needs a value above 0." % head)
+            raise Problem(tr("{part} needs a value above 0.", part=head))
         circuit.add({"r": Resistor, "c": Capacitor, "l": Inductor}[kind](name, ends, value, *([given["ic"]] if "ic" in given and kind != "r" else [])))
     elif kind == "k":
         couplings.append((head, words[1], words[2], evaluate(words[3], names)))
@@ -1624,11 +1643,11 @@ def _line(circuit, scope, words, depth, couplings):
     elif kind in "eg":
         ends = nodes(4)
         if len(words) != 6:
-            raise Problem("%s: only a gain times a voltage is worked out here (%s out+ out- in+ in- gain)." % (head, kind.upper()))
+            raise Problem(tr("{part}: only a gain times a voltage is worked out here ({kind} out+ out- in+ in- gain).", part=head, kind=kind.upper()))
         circuit.add(Steered(name, ends, kind, evaluate(words[5], names)))
     elif kind in "fh":
         if len(words) != 5:
-            raise Problem("%s: only a gain times a current is worked out here (%s out+ out- Vsource gain)." % (head, kind.upper()))
+            raise Problem(tr("{part}: only a gain times a current is worked out here ({kind} out+ out- Vsource gain).", part=head, kind=kind.upper()))
         circuit.add(Steered(name, nodes(2), kind, evaluate(words[4], names), scope.prefix + words[3]))
     elif kind == "d":
         ends = nodes(2)
@@ -1660,10 +1679,10 @@ def _line(circuit, scope, words, depth, couplings):
         plain = [word for word in words[1:] if "=" not in word and word.lower() != "params:"]
         block = scope.blocks.get(plain[-1].lower()) if plain else None
         if block is None:
-            raise Problem("%s asks for the subcircuit “%s”, which is not here." % (head, plain[-1] if plain else ""))
+            raise Problem(tr("{part} asks for the subcircuit “{subcircuit}”, which is not here.", part=head, subcircuit=plain[-1] if plain else ""))
         outside, defaults, lines = block
         if len(plain) - 1 != len(outside):
-            raise Problem("%s joins %d nodes; the subcircuit “%s” has %d." % (head, len(plain) - 1, plain[-1], len(outside)))
+            raise Problem(trn("{part} joins {n} nodes; the subcircuit “{subcircuit}” has {nodes}.", "{part} joins {n} nodes; the subcircuit “{subcircuit}” has {nodes}.", len(plain) - 1, part=head, subcircuit=plain[-1], nodes=len(outside)))
         given, _rest = _settings([word for word in words[1:] if "=" in word], names)
         inner = _Scope(scope, name + ".", dict(zip(outside, map(node, plain))))
         if not depth:
@@ -1673,7 +1692,7 @@ def _line(circuit, scope, words, depth, couplings):
         inner.names.update(given)
         _fill(circuit, inner, lines, depth + 1)
     else:
-        raise Problem("%s: parts that begin with “%s” are not worked out here." % (head, head[0].upper()))
+        raise Problem(tr("{part}: parts that begin with “{letter}” are not worked out here.", part=head, letter=head[0].upper()))
 
 
 def _directive(circuit, scope, words):
@@ -1689,12 +1708,12 @@ def _directive(circuit, scope, words):
     elif head == "temp":
         circuit.temperature = evaluate(words[1], scope.names)
     elif head in ("include", "inc", "lib"):
-        raise Problem("“%s” asks for another file; give its text as well." % " ".join(words))
+        raise Problem(tr("“{line}” asks for another file; give its text as well.", line=" ".join(words)))
     elif head in QUIET_DIRECTIVES:
         if head not in ("end", "backanno", "title", "width"):
-            circuit.notes.append("“%s” of the text was not used." % " ".join(words)[:80])
+            circuit.notes.append(tr("“{line}” of the text was not used.", line=" ".join(words)[:80]))
     else:
-        raise Problem("“%s” is not known here." % words[0])
+        raise Problem(tr("“{word}” is not known here.", word=words[0]))
 
 
 def run(circuit, kind, words, stopped=None):
@@ -1713,4 +1732,4 @@ def run(circuit, kind, words, stopped=None):
         step, stop, start, longest = (values + [None, None])[:4]
         return transient(circuit, stop, step, start or 0.0, longest, from_zero=len(plain) != len(words), stopped=stopped)
     except (IndexError, TypeError):
-        raise Problem("“.%s %s” lacks a number." % (kind, " ".join(words))) from None
+        raise Problem(tr("“.{command} {settings}” lacks a number.", command=kind, settings=" ".join(words))) from None

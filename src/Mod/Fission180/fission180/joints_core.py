@@ -18,16 +18,17 @@ frame's X, Y and Z axes. Fusion's rules copied here (docs/fission180/parity/join
 """
 
 import math
+from .i18n import tjoin, tr
 
 JOINT_TYPES = ["rigid", "revolute", "slider", "cylindrical", "pinslot", "planar", "ball"]
 TITLES = {
-    "rigid": "Rigid",
-    "revolute": "Revolute",
-    "slider": "Slider",
-    "cylindrical": "Cylindrical",
-    "pinslot": "Pin-Slot",
-    "planar": "Planar",
-    "ball": "Ball",
+    "rigid": tr("Rigid", about="a kind of joint"),
+    "revolute": tr("Revolute", about="a kind of joint"),
+    "slider": tr("Slider", about="a kind of joint"),
+    "cylindrical": tr("Cylindrical", about="a kind of joint"),
+    "pinslot": tr("Pin-Slot", about="a kind of joint"),
+    "planar": tr("Planar", about="a kind of joint"),
+    "ball": tr("Ball", about="a kind of joint"),
 }
 # FreeCAD's Assembly joint type that gives the motion (Planar / Pin-Slot ride on its Distance
 # joint between two flat faces, see joints.py).
@@ -47,15 +48,15 @@ ANGLE_LIMITS = {"revolute", "cylindrical"}
 LENGTH_LIMITS = {"slider", "cylindrical"}
 # Fusion's axis choices of the Motion tab, per type: (label, options)
 AXIS_CHOICES = {
-    "revolute": [("Rotate", ("z", "x", "y"))],
-    "slider": [("Slide", ("z", "x", "y"))],
-    "cylindrical": [("Rotate", ("z", "x", "y"))],
-    "pinslot": [("Rotate", ("z",)), ("Slide", ("x", "y"))],
-    "planar": [("Normal", ("z", "x", "y"))],
+    "revolute": [(tr("Rotate", about="how a joint moves"), ("z", "x", "y"))],
+    "slider": [(tr("Slide", about="how a joint moves"), ("z", "x", "y"))],
+    "cylindrical": [(tr("Rotate", about="how a joint moves"), ("z", "x", "y"))],
+    "pinslot": [(tr("Rotate", about="how a joint moves"), ("z",)), (tr("Slide", about="how a joint moves"), ("x", "y"))],
+    "planar": [(tr("Normal", about="direction: straight out of the surface"), ("z", "x", "y"))],
     "ball": [],
     "rigid": [],
 }
-AXIS_LABELS = {"x": "X Axis", "y": "Y Axis", "z": "Z Axis"}
+AXIS_LABELS = {"x": tr("X Axis"), "y": tr("Y Axis"), "z": tr("Z Axis")}
 SNAP_KINDS = ("centre", "vertex", "midpoint", "circle", "point", "origin", "asbuilt")
 EPS = 1e-9
 
@@ -96,7 +97,7 @@ def norm(a):
 def unit(a):
     n = norm(a)
     if n < EPS:
-        raise JointError("A direction of zero length.")
+        raise JointError(tr("A direction of zero length."))
     return vscale(a, 1.0 / n)
 
 
@@ -204,7 +205,7 @@ AXIS_TO_Z = {
 def to_motion_axis(frame, axis):
     """The frame turned so that its `axis` ("x", "y", "z") is the Z the solver moves about."""
     if axis not in AXIS_TO_Z:
-        raise JointError("Unknown axis %r." % (axis,))
+        raise JointError(tr("Unknown axis {axis}.", axis="%r" % (axis,),))
     return (frame[0], rot_mul(frame[1], AXIS_TO_Z[axis]))
 
 
@@ -349,6 +350,12 @@ def clamp(value, low=None, high=None):
     return float(value)
 
 
+def amount_text(value, unit):
+    """A motion's value as a sentence says it: "90 degrees", "12.5 mm"."""
+    number = "%.6g" % value
+    return tr("{angle} degrees", angle=number) if unit == "degrees" else "%s %s" % (number, unit)
+
+
 def past_limit(asked, limits, unit):
     """A sentence when `asked` lies past the Minimum or Maximum of `limits` ({"min", "max"},
     None = off): the joint stops at that limit (clamp). "" when it is inside or not asked.
@@ -362,23 +369,27 @@ def past_limit(asked, limits, unit):
     low = None if low is None else low + 0.0  # (no "-0 degrees")
     high = None if high is None else high + 0.0
     if high is not None and asked > high + 1e-9:
-        word, limit = "Maximum", high
+        top, limit = True, high
     elif low is not None and asked < low - 1e-9:
-        word, limit = "Minimum", low
+        top, limit = False, low
     else:
         return ""
-    by = (limits.get("by") or {}).get("max" if word == "Maximum" else "min")
+    by = (limits.get("by") or {}).get("max" if top else "min")
+    asked, limit = amount_text(asked, unit), amount_text(limit, unit)
     if by:
-        return (
-            "%.6g %s is too far for %s, which a motion link takes along: it is at its limit "
-            "at %.6g %s, and the motion stops there." % (asked, unit, by, limit, unit)
+        return tr(
+            "{asked} is too far for {joint}, which a motion link takes along: it is at its limit "
+            "at {limit}, and the motion stops there.",
+            asked=asked,
+            joint=by,
+            limit=limit,
         )
-    return "%.6g %s is past the joint's %s limit (%.6g %s): it stops there." % (
-        asked,
-        unit,
-        word,
-        limit,
-        unit,
+    if top:
+        return tr(
+            "{asked} is past the joint's Maximum limit ({limit}): it stops there.", asked=asked, limit=limit
+        )
+    return tr(
+        "{asked} is past the joint's Minimum limit ({limit}): it stops there.", asked=asked, limit=limit
     )
 
 
@@ -386,22 +397,52 @@ def and_list(names, most=6):
     """"A", "A and B", "A, B and C"; of a long list the first ones and how many more."""
     names = list(names)
     if len(names) > most:
-        names = names[: most - 1] + ["%d more" % (len(names) - most + 1)]
-    return names[0] if len(names) == 1 else "%s and %s" % (", ".join(names[:-1]), names[-1])
+        return tr(
+            "{names} and {count} more", names=", ".join(names[: most - 1]), count=len(names) - most + 1
+        )
+    return names[0] if len(names) == 1 else tr("{names} and {last}", names=", ".join(names[:-1]), last=names[-1])
 
 
 def fighting(names, against=(), flip=False):
-    """(who fights, what to do about it) of the joints the solver could not satisfy, in plain
-    words: for the message under a joint dialog (joints.solve_message). `against`: the joints
-    they cannot hold together with (mechanism.rivals), when that is known; `flip`: turned
-    over it would hold."""
-    names = list(names) or ["a joint"]
-    verb = "fights" if len(names) == 1 else "fight"
-    whom = and_list(against) if against else "the others"
-    advice = "Change it" if len(names) == 1 and not against else "Change one of them"
-    if flip:
-        advice = "Flip %s and it holds; or change one of them" % names[0]
-    return "%s %s %s" % (and_list(names), verb, whom), advice
+    """Which joints the solver could not satisfy and what to do about it, in plain words: the
+    message under a joint dialog (joints.solve_message). `against`: the joints they cannot
+    hold together with (mechanism.rivals), when that is known; `flip`: turned over it would
+    hold."""
+    names = list(names)
+    one = len(names) < 2
+    if not names and against:
+        said = tr(
+            "The joints cannot all be satisfied together: a joint fights {others}.", others=and_list(against)
+        )
+    elif not names:
+        said = tr("The joints cannot all be satisfied together: a joint fights the others.")
+    elif against and one:
+        said = tr(
+            "The joints cannot all be satisfied together: {joint} fights {others}.",
+            joint=names[0],
+            others=and_list(against),
+        )
+    elif against:
+        said = tr(
+            "The joints cannot all be satisfied together: {joints} fight {others}.",
+            joints=and_list(names),
+            others=and_list(against),
+        )
+    elif one:
+        said = tr("The joints cannot all be satisfied together: {joint} fights the others.", joint=names[0])
+    else:
+        said = tr(
+            "The joints cannot all be satisfied together: {joints} fight the others.", joints=and_list(names)
+        )
+    if flip and names:
+        advice = tr(
+            "Flip {joint} and it holds; or change one of them, suppress a joint, or Cancel.", joint=names[0]
+        )
+    elif one and not against:
+        advice = tr("Change it, suppress a joint, or Cancel.")
+    else:
+        advice = tr("Change one of them, suppress a joint, or Cancel.")
+    return tjoin(" ", [said, advice])
 
 
 def between(edges, start, end):
@@ -451,7 +492,7 @@ def normalize_limits(limits):
     if out["min"] is not None and out["max"] is not None and out["min"] > out["max"]:
         out["min"], out["max"] = out["max"], out["min"]
     if out["rest"] is not None and clamp(out["rest"], out["min"], out["max"]) != out["rest"]:
-        raise JointError("The rest position must lie between the minimum and the maximum.")
+        raise JointError(tr("The rest position must lie between the minimum and the maximum."))
     return out
 
 
@@ -523,9 +564,9 @@ def default_span(size):
 # -- position modes (Fusion's Joint / Joint Origin Mode) -------------------------------------------
 MODES = ("simple", "twofaces", "twoedges")
 MODE_TITLES = {
-    "simple": "Simple",
-    "twofaces": "Between Two Faces",
-    "twoedges": "Two Edge Intersection",
+    "simple": tr("Simple"),
+    "twofaces": tr("Between Two Faces"),
+    "twoedges": tr("Two Edge Intersection"),
 }
 
 
@@ -547,8 +588,8 @@ def midplane(p1, n1, p2, n2, c1=None, c2=None):
         gap = dot(vsub(p2, p1), n1)
         if abs(gap) < 1e-9:
             raise JointError(
-                "The two faces lie in one plane: there is nothing between them. Pick two "
-                "faces that face each other (or meet at an angle)."
+                tr("The two faces lie in one plane: there is nothing between them. Pick two "
+                "faces that face each other (or meet at an angle).")
             )
         return vadd(p1, vscale(n1, 0.5 * gap)), n1
     # the planes meet along a line; both bisecting planes go through it: a point on both
@@ -581,7 +622,7 @@ def line_intersection(p1, d1, p2, d2, tol=1e-6):
     b = dot(u, v)
     denom = 1.0 - b * b
     if denom < 1e-9:
-        raise JointError("The two edges are parallel: they never meet. Pick two edges that do.")
+        raise JointError(tr("The two edges are parallel: they never meet. Pick two edges that do."))
     d = dot(u, w0)
     e = dot(v, w0)
     s = (b * e - d) / denom

@@ -15,6 +15,7 @@ from fission180.ai import spline_fit
 from .sketching import NEAR
 from .text import Trouble
 from .values import number
+from ..i18n import tr
 
 CHORD = 1e-5  # mm: how far a chord may stay behind its curve
 COARSE = 1e-3
@@ -27,7 +28,7 @@ MAX_CHORDS = 300_000  # in one outline
 SHARP = math.radians(10.0), math.radians(150.0)  # how much an outline turns at a corner that offset(sharp) keeps sharp
 TINY = 1e-4  # mm: a chord shorter than this is no side of a corner
 MAX_WORK = 600_000  # shapes asked about places beside one outline (some seconds)
-TOO_FINE = "This sketch is too large, or has too many pieces, to work out its outline."
+TOO_FINE = tr("This sketch is too large, or has too many pieces, to work out its outline.")
 
 
 # ---- the curves
@@ -179,9 +180,6 @@ def way(curve, end):
     return None if size < 1e-12 else (dx / size, dy / size)
 
 
-NO_WAY = "smooth: has no direction to follow here: %s. Leave smooth: out at one of the two."
-
-
 def smooth_ends(row, closed):
     """For each curve of a run, the directions a spline has to take at its ends because of `smooth:`: None, or (start,
     end), each None where it is free. row: a Line, an Arc or a Cubic, or a tuple (the points of a spline, "start",
@@ -191,7 +189,10 @@ def smooth_ends(row, closed):
     def ends(k):
         if out[k] is None:
             if k in busy:
-                raise Trouble(NO_WAY % "two splines that meet both follow each other")
+                raise Trouble(
+                    tr("smooth: has no direction to follow here: two splines that meet both follow each other. Leave smooth: out"
+                       " at one of the two.")
+                )
             busy.add(k)
             told, found = row[k][1], [None, None]
             for i, word, other in ((0, "start", k - 1), (1, "end", k + 1)):
@@ -207,7 +208,9 @@ def smooth_ends(row, closed):
             curve = cubics(curve[0], ends=ends(k))[-1 if end else 0]
         found = way(curve, end)
         if found is None:
-            raise Trouble(NO_WAY % "the curve beside it stands still")
+            raise Trouble(
+                tr("smooth: has no direction to follow here: the curve beside it stands still. Leave smooth: out at one of the two.")
+            )
         return found
 
     return [ends(k) if isinstance(one, tuple) and one[1] else None for k, one in enumerate(row)]
@@ -297,7 +300,7 @@ def rounded(points, corner=0):
     for i in range(n):
         length, k = math.dist(points[i], points[(i + 1) % n]), (i + 1) % n
         if needs[i] + needs[k] > length + 1e-6:
-            raise Trouble("A corner's radius does not fit: the side between two corners is too short.")
+            raise Trouble(tr("A corner's radius does not fit: the side between two corners is too short."))
         (a, b, c), start = corners[i], corners[k][0]
         if c is not None:
             out.append(arc_between(c, a, b, _cross(points[i - 1], points[i], points[k]) > 0))
@@ -318,7 +321,7 @@ def _joined_up(pieces):
 def _unit(a, b):
     size = math.dist(a, b)
     if size < 1e-12:
-        raise Trouble("Two corners of an outline are in the same place.")
+        raise Trouble(tr("Two corners of an outline are in the same place."))
     return (b[0] - a[0]) / size, (b[1] - a[1]) / size
 
 
@@ -347,7 +350,7 @@ def _slot(shape):
     rb = number(shape.get("end_width", shape["width"])) / 2.0
     length = math.dist(a, b)
     if abs(ra - rb) >= length:
-        raise Trouble("One round end of this slot lies inside the other.")
+        raise Trouble(tr("One round end of this slot lies inside the other."))
     lean = math.asin((ra - rb) / length)  # how far the sides turn from the slot's own direction
     along = math.atan2(b[1] - a[1], b[0] - a[0])
     up, down = along + math.pi / 2 - lean, along - math.pi / 2 + lean
@@ -432,7 +435,7 @@ def chain(shape):
     """The curves of one drawn shape, in place, each beginning where the last one ends (a text or a drawing: one outline
     after the other, the holes in it clockwise)."""
     if shape["kind"] not in _CHAINS:
-        raise Trouble("%s() is not converted yet." % shape["kind"], shape.get("line", 0))
+        raise Trouble(tr("{shape}() is not converted yet.", shape=shape["kind"]), shape.get("line", 0))
     try:
         return _CHAINS[shape["kind"]](shape)
     except Trouble as trouble:
@@ -776,7 +779,7 @@ def rounding(by, line=0):
     """The offsets that round the corners of a shape by `by`: inward and out again rounds those that stand out, further out
     and back those that go in."""
     if by <= 0:
-        raise Trouble("round() needs a radius larger than 0.", line)
+        raise Trouble(tr("round() needs a radius larger than 0."), line)
     return -by, 2.0 * by, -by
 
 
@@ -811,19 +814,19 @@ def _rounded(base, by, line):
     for step in rounding(by, line):
         out = _Offset(out, step)
         if not out.edge():
-            raise Trouble("round() by %g mm leaves nothing of this shape." % by, line)
+            raise Trouble(tr("round() by {radius} mm leaves nothing of this shape.", radius="%g" % (by),), line)
         out = _Traced(out)
         if _closed(out.edge()) != many:
-            raise Trouble("round() by %g mm is more than a narrow place of this shape can take: what is left there is not"
-                          " defined." % by, line)  # fmt: skip
+            raise Trouble(tr("round() by {radius} mm is more than a narrow place of this shape can take: what is left there is not"
+                          " defined.", radius="%g" % (by),), line)  # fmt: skip
     close, near = 1e-3, _Near(out.edge(), 0.2)
     for side in _straight_on(first):
         if sum(math.dist(c[:2], c[2:]) for c in side) < 0.01:
             continue  # (between the two last chords of curves that cross)
         if not any(near.within(x, y, close) for x, y in _spots(side, math.sqrt(2.0 * by * close))):
             (ax, ay), (bx, by_) = side[0][:2], side[-1][2:]
-            raise Trouble("round() by %g mm leaves nothing of the side from [%.4g, %.4g] to [%.4g, %.4g] of this shape: it is"
-                          " too short for that." % (by, ax, ay, bx, by_), line)  # fmt: skip
+            raise Trouble(tr("round() by {radius} mm leaves nothing of the side from [{ax}, {ay}] to [{bx}, {by}] of this shape: it is"
+                          " too short for that.", radius="%g" % (by,), ax="%.4g" % (ax,), ay="%.4g" % (ay,), bx="%.4g" % (bx,), by="%.4g" % (by_,)), line)  # fmt: skip
     return out
 
 
@@ -1095,7 +1098,7 @@ class Area:
             return _rounded(base, number(shape["by"]), shape.get("line", 0))
         moves = places(shape)
         if moves is None:
-            raise Trouble("%s() of a shape is not converted yet." % kind, shape.get("line", 0))
+            raise Trouble(tr("{shape}() of a shape is not converted yet.", shape=kind), shape.get("line", 0))
         copies = [_Moved(base, *move) for move in moves]
         return copies[0] if len(copies) == 1 else _Two("+", copies)
 
@@ -1111,7 +1114,7 @@ class Area:
         edge = self.region.edge()
         ends, starts = _loose((*(round(v, 7) + 0.0 for v in c),) for c in edge)
         if ends or starts:
-            raise Trouble("The outline of this sketch could not be closed: two of its shapes lie almost on each other.")
+            raise Trouble(tr("The outline of this sketch could not be closed: two of its shapes lie almost on each other."))
         x = edge[0][0] if edge else 0.0  # (counted from there: exact far from the origin as well)
         return 0.5 * sum((ax - x + bx - x) * (by - ay) for ax, ay, bx, by in edge)
 
@@ -1166,7 +1169,7 @@ def loops(step):
             return [{"shape": tree, "by": number(shape["by"]), "of": inner}]
         moves = places(shape)
         if moves is None:
-            raise Trouble("%s() of a shape is not converted yet." % shape["kind"], shape.get("line", 0))
+            raise Trouble(tr("{shape}() of a shape is not converted yet.", shape=shape["kind"]), shape.get("line", 0))
         return [_carried(loop, move) for move in moves for loop in inner]
 
     return [_said(loop) for loop in of(step["area"])]

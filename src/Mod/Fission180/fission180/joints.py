@@ -28,9 +28,10 @@ import FreeCAD as App
 from . import bodies, change_log, edge_kind, flat_faces, in_pieces, joints_core as core, log, motion_core, seam_edges
 from . import stood as where_stood
 from . import taken_over, warn
+from .i18n import tjoin, tr
 
 ASSEMBLY_NAME = "Fission180Assembly"
-ASSEMBLY_LABEL = "Assembly"
+ASSEMBLY_LABEL = "Assembly"  # no-tr
 TYPE_PROP = "Fission180Type"
 JOINT_TYPES = ("Joint", "AsBuiltJoint")  # Fission180Type of the joints a person made
 HELPER_ROLE = "JointHelper"
@@ -68,13 +69,13 @@ JointError = core.JointError  # one error type for the maths and the document si
 
 def _utils():
     if _UtilsAssembly is None:
-        raise JointError("FreeCAD's Assembly workbench is missing: joints cannot be made.")
+        raise JointError(tr("FreeCAD's Assembly workbench is missing: joints cannot be made."))
     return _UtilsAssembly
 
 
 def _joint_module():
     if _JointObject is None:
-        raise JointError("FreeCAD's Assembly workbench is missing: joints cannot be made.")
+        raise JointError(tr("FreeCAD's Assembly workbench is missing: joints cannot be made."))
     return _JointObject
 
 
@@ -479,7 +480,7 @@ def any_element_ref(part, but=None):
                 return reference(part, obj, "Vertex1")
         except Exception:
             continue
-    raise JointError("%s has no geometry to joint." % part.Label)
+    raise JointError(tr("{part} has no geometry to joint.", part=part.Label))
 
 
 def planar_face_ref(pick):
@@ -494,8 +495,7 @@ def planar_face_ref(pick):
         if flat_faces.flat(face):
             return reference(pick.part, pick.obj, "Face%d" % (i + 1))
     raise JointError(
-        "%s has no flat face: a Planar or Pin-Slot joint needs one on each component."
-        % pick.part.Label
+        tr("{part} has no flat face: a Planar or Pin-Slot joint needs one on each component.", part=pick.part.Label)
     )
 
 
@@ -1669,8 +1669,9 @@ def repair_references(doc, skip=None):
 WARNING_PROP = "Fission180Warning"  # timeline_ops.WARNING: the step's yellow note
 
 
-def lost_text(joint):
-    """What a joint with a lost reference says (the timeline's note, the dialogs)."""
+def lost_text(joint, as_built=False):
+    """What a joint with a lost reference says (the timeline's note, the dialogs; as_built:
+    in the As-Built Joint dialog)."""
     sides = []
     for index, ref in enumerate((joint.Reference1, joint.Reference2)):
         try:
@@ -1678,11 +1679,32 @@ def lost_text(joint):
                 sides.append(ref[0].Label)
         except Exception:
             continue
-    where = " and ".join(sides) or "a component"
-    return (
-        "%s lost the face or edge it was made on (on %s): a later change removed it. Its "
-        "components stay where they are. Right-click it > Edit Joint and pick that side again."
-        % (joint.Label, where)
+    if as_built and sides:
+        return tr(
+            "{joint} lost the face or edge it was made on (on {components}): a later change removed it. Its "
+            "components stay where they are. Click its position again (a snap point on one of the two "
+            "components).",
+            joint=joint.Label,
+            components=core.and_list(sides),
+        )
+    if as_built:
+        return tr(
+            "{joint} lost the face or edge it was made on (on a component): a later change removed it. Its "
+            "components stay where they are. Click its position again (a snap point on one of the two "
+            "components).",
+            joint=joint.Label,
+        )
+    if sides:
+        return tr(
+            "{joint} lost the face or edge it was made on (on {components}): a later change removed it. Its "
+            "components stay where they are. Right-click it > Edit Joint and pick that side again.",
+            joint=joint.Label,
+            components=core.and_list(sides),
+        )
+    return tr(
+        "{joint} lost the face or edge it was made on (on a component): a later change removed it. Its "
+        "components stay where they are. Right-click it > Edit Joint and pick that side again.",
+        joint=joint.Label,
     )
 
 
@@ -1714,7 +1736,7 @@ def note_lost(doc):
 def _plane_of(shape, element):
     face = shape.getElement(element) if element.startswith("Face") else None
     if face is None or not flat_faces.flat(face):
-        raise JointError("Between Two Faces needs flat faces: pick a flat face.")
+        raise JointError(tr("Between Two Faces needs flat faces: pick a flat face."))
     centre = face.CenterOfMass
     u, v = face.Surface.parameter(centre)
     return centre, face.normalAt(u, v)
@@ -1725,7 +1747,7 @@ def _line_of(shape, element, toward=None):
     `toward` (Fusion's Two Edge Intersection is often used on rounded corners)."""
     edge = shape.getElement(element) if element.startswith("Edge") else None
     if edge is None:
-        raise JointError("Two Edge Intersection needs two edges: pick an edge.")
+        raise JointError(tr("Two Edge Intersection needs two edges: pick an edge."))
     kind = edge_kind.type_id(edge)
     if kind == "Part::GeomLine" or kind == "Part::GeomLineSegment":
         a = edge.valueAt(edge.FirstParameter)
@@ -1737,7 +1759,7 @@ def _line_of(shape, element, toward=None):
             ends = sorted(ends, key=lambda t: (edge.valueAt(t) - toward).Length)
         t = ends[0]
         return edge.valueAt(t), edge.tangentAt(t)
-    raise JointError("Two Edge Intersection takes straight edges or arcs.")
+    raise JointError(tr("Two Edge Intersection takes straight edges or arcs."))
 
 
 def _edge_centre(shape, element):
@@ -1776,7 +1798,7 @@ def mode_frame(shape, record):
     if mode == "twofaces":
         faces = record.get("faces") or []
         if len(faces) != 2:
-            raise JointError("Between Two Faces needs two faces.")
+            raise JointError(tr("Between Two Faces needs two faces."))
         p1, n1 = _plane_of(shape, faces[0])
         p2, n2 = _plane_of(shape, faces[1])
         point, normal = core.midplane(_tuple(p1), _tuple(n1), _tuple(p2), _tuple(n2))
@@ -1794,14 +1816,14 @@ def mode_frame(shape, record):
     if mode == "twoedges":
         edges = record.get("edges") or []
         if len(edges) != 2:
-            raise JointError("Two Edge Intersection needs two edges.")
+            raise JointError(tr("Two Edge Intersection needs two edges."))
         c1, c2 = _edge_centre(shape, edges[0]), _edge_centre(shape, edges[1])
         a1, d1 = _line_of(shape, edges[0], toward=c2)
         a2, d2 = _line_of(shape, edges[1], toward=c1)
         point, _gap = core.line_intersection(_tuple(a1), _tuple(d1), _tuple(a2), _tuple(d2))
         z = d1.cross(d2)
         if z.Length < 1e-9:
-            raise JointError("The two edges are parallel: they never meet. Pick two edges that do.")
+            raise JointError(tr("The two edges are parallel: they never meet. Pick two edges that do."))
         face_normal = _shared_face_normal(shape, edges[0], edges[1])
         if face_normal is not None and z.dot(face_normal) < 0:
             z = z * -1
@@ -1814,18 +1836,20 @@ def mode_snap(mode, picks, snap_pick=None, snap=None):
     the same body: the snap is brought onto the plane between the faces) or of a Two Edge
     Intersection (two edge picks), as a snap dict the dialogs use like a simple snap."""
     if len(picks) != 2 or any(p is None for p in picks):
-        raise JointError("Pick two %s." % ("faces" if mode == "twofaces" else "edges"))
+        raise JointError(tr("Pick two faces.") if mode == "twofaces" else tr("Pick two edges."))
     first, second = picks
     if first.obj is not second.obj:
-        raise JointError("Pick both on one body (%s)." % first.obj.Label)
+        raise JointError(tr("Pick both on one body ({body}).", body=first.obj.Label))
     if first.element == second.element:
-        raise JointError("Pick two different %s." % ("faces" if mode == "twofaces" else "edges"))
+        raise JointError(
+            tr("Pick two different faces.") if mode == "twofaces" else tr("Pick two different edges.")
+        )
     if mode == "twofaces":
         if snap_pick is None or snap is None:
-            raise JointError("Pick a snap point: the joint origin goes there, between the faces.")
+            raise JointError(tr("Pick a snap point: the joint origin goes there, between the faces."))
         if snap_pick.obj is not first.obj:
             raise JointError(
-                "Pick the snap point on %s, where the two faces are." % first.obj.Label
+                tr("Pick the snap point on {body}, where the two faces are.", body=first.obj.Label)
             )
         record = {
             "kind": "twofaces",
@@ -2092,7 +2116,7 @@ def rolled_back(obj):
         return False
 
 
-LOST_MARK = '"lost": true'  # in a side's snap record: its element is gone (repair_side)
+LOST_MARK = '"lost": true'  # no-tr: in a side's snap record: its element is gone (repair_side)
 
 
 def lost_side(joint, index):
@@ -2423,7 +2447,7 @@ def jcs_global(joint, index):
 
 
 def label_for(doc, fusion_type):
-    return "%s %d" % (
+    return "%s %d" % (  # stays-english
         core.TITLES[fusion_type],
         core.label_number([j.Label for j in joints(doc)], core.TITLES[fusion_type]),
     )
@@ -2444,10 +2468,10 @@ def _new_joint_object(doc, fusion_type, fission180_type="Joint", role="", label=
 
 def _check_two_parts(pick1, pick2):
     if pick1 is None or pick2 is None:
-        raise JointError("Pick a point on each of two components.")
+        raise JointError(tr("Pick a point on each of two components."))
     if pick1.part is pick2.part:
         raise JointError(
-            "Both picks are on %s. Pick a point on another component." % pick1.part.Label
+            tr("Both picks are on {part}. Pick a point on another component.", part=pick1.part.Label)
         )
 
 
@@ -2456,7 +2480,7 @@ def create_joint(doc, fusion_type, pick1, snap1, pick2, snap2, offset=None, axes
     Returns the joint. The caller holds the undo step."""
     _check_two_parts(pick1, pick2)
     if fusion_type not in core.JOINT_TYPES:
-        raise JointError("Unknown joint type %r." % (fusion_type,))
+        raise JointError(tr("Unknown joint type {kind}.", kind="%r" % (fusion_type,),))
     joint = _new_joint_object(doc, fusion_type)
     _set_json(joint, PROPS["snap1"], snap_record(pick1, snap1))
     _set_json(joint, PROPS["snap2"], snap_record(pick2, snap2))
@@ -2489,7 +2513,7 @@ def set_references(joint, pick1, pick2):
 def set_type(joint, fusion_type, pick1=None, pick2=None):
     """Change the type of an existing joint (the Motion tab's Type)."""
     if fusion_type not in core.JOINT_TYPES:
-        raise JointError("Unknown joint type %r." % (fusion_type,))
+        raise JointError(tr("Unknown joint type {kind}.", kind="%r" % (fusion_type,),))
     old = getattr(joint, PROPS["fusion"], "")
     if fusion_type == old:
         return
@@ -2523,7 +2547,7 @@ def set_offset(joint, **values):
     data = offsets(joint)
     for key, value in values.items():
         if key not in data:
-            raise JointError("Unknown offset %r." % (key,))
+            raise JointError(tr("Unknown offset {name}.", name="%r" % (key,),))
         data[key] = bool(value) if key in ("flip", "mate") else float(value)
     _set_json(joint, PROPS["offset"], data)
 
@@ -2654,7 +2678,7 @@ def set_axes(joint, **values):
     data = _json(joint, PROPS["axes"], default_axes(fusion_type(joint)))
     for key, value in values.items():
         if value not in ("x", "y", "z"):
-            raise JointError("Unknown axis %r." % (value,))
+            raise JointError(tr("Unknown axis {name}.", name="%r" % (value,),))
         data[key] = value
     _set_json(joint, PROPS["axes"], data)
     refresh_placements(joint)
@@ -2764,7 +2788,7 @@ def is_grounded(part):
 def ground(part):
     """Ground a part: it never moves. Returns the ground object (existing or new)."""
     if not is_part(part):
-        raise JointError("%s is not a component or body that joints can move." % part.Label)
+        raise JointError(tr("{part} is not a component or body that joints can move.", part=part.Label))
     found = ground_of(part)
     if found is not None:
         _hold(part, GROUNDED, True)
@@ -2833,7 +2857,7 @@ def is_grounded_to_parent(part):
 def pin(part, on=True):
     """Pin or unpin a component (the caller holds the undo step). True when that changed it."""
     if on and not is_part(part):
-        raise JointError("%s is not a component or body that joints can move." % part.Label)
+        raise JointError(tr("{part} is not a component or body that joints can move.", part=part.Label))
     changed = _hold(part, PINNED, on)
     if changed:
         _hold_around_pinned(part.Document)
@@ -2858,20 +2882,25 @@ def held_text(part):
     why = _holds(ground_of(part))
     if PINNED in why:
         return (
-            "%s is pinned, so it cannot move. Right-click it in the browser > Unpin." % part.Label
+            tr("{part} is pinned, so it cannot move. Right-click it in the browser > Unpin.", part=part.Label)
         )
     if GROUNDED in why:
         return (
-            "%s is grounded to its parent, so it cannot move. Right-click it in the "
-            "browser > Unground From Parent." % part.Label
+            tr("{part} is grounded to its parent, so it cannot move. Right-click it in the "
+            "browser > Unground From Parent.", part=part.Label)
         )
     inside = [
         g.ObjectToGround
         for g in grounds(part.Document)
         if PINNED in _holds(g) and part in ancestors(g.ObjectToGround)
     ]
-    name = inside[0].Label if inside else "A component in it"
-    return "%s is pinned, so %s around it cannot move. Unpin it first." % (name, part.Label)
+    if inside:
+        return tr(
+            "{component} is pinned, so {part} around it cannot move. Unpin it first.",
+            component=inside[0].Label,
+            part=part.Label,
+        )
+    return tr("A component in it is pinned, so {part} around it cannot move. Unpin it first.", part=part.Label)
 
 
 def _with_helpers(joint):
@@ -3699,7 +3728,7 @@ def drag_plan(part):
         return {"kind": "held", "why": locked_text(locked)}
     return {
         "kind": "held",
-        "why": "%s is held by rigid joints to a grounded component: it does not move." % part.Label,
+        "why": tr("{part} is held by rigid joints to a grounded component: it does not move.", part=part.Label),
     }
 
 
@@ -3931,7 +3960,7 @@ def _name_the_fight(doc, code):
             _LAST_GROUNDED[:] = []
         _LAST_BROKEN[:] = sorted({b.Label for b in broken})
         _LAST_RIVALS[:] = [
-            "%s (locked)" % j.Label if is_locked(j) else j.Label for j in rivals
+            tr("{joint} (locked)", joint=j.Label) if is_locked(j) else j.Label for j in rivals
         ]
         log("%s cannot hold with: %s" % (", ".join(_LAST_BROKEN), ", ".join(_LAST_RIVALS) or "?"))
         return -2
@@ -4109,11 +4138,10 @@ def needs_solve(doc):
 
 SOLVE_MESSAGES = {
     0: "",
-    -6: "No component is grounded, so nothing holds the assembly: ground one (right-click a "
-    "body in the browser).",
-    -1: "The joints cannot all be satisfied together (one of them fights another). Undo the "
-    "last change or suppress a joint.",
-    -2: "The joints cannot all be satisfied together: %s. %s, suppress a joint, or Cancel.",
+    -6: tr("No component is grounded, so nothing holds the assembly: ground one (right-click a "
+    "body in the browser)."),
+    -1: tr("The joints cannot all be satisfied together (one of them fights another). Undo the "
+    "last change or suppress a joint."),
 }
 
 
@@ -4121,13 +4149,15 @@ def solve_message(code):
     if code == 0:
         return ""
     if code == -2 and _LAST_GROUNDED:
-        return (
-            "%s and %s are both grounded, so the joint can move neither. Right-click one in the "
-            "browser > Unground From Parent." % tuple(_LAST_GROUNDED)
+        return tr(
+            "{first} and {second} are both grounded, so the joint can move neither. Right-click one in the "
+            "browser > Unground From Parent.",
+            first=_LAST_GROUNDED[0],
+            second=_LAST_GROUNDED[1],
         )
     if code == -2:
-        return SOLVE_MESSAGES[-2] % core.fighting(_LAST_BROKEN, _LAST_RIVALS, _LAST_FLIP[0])
-    return SOLVE_MESSAGES.get(code, "The solver could not place the components (code %s)." % code)
+        return core.fighting(_LAST_BROKEN, _LAST_RIVALS, _LAST_FLIP[0])
+    return SOLVE_MESSAGES.get(code, tr("The solver could not place the components (code {code}).", code=code))
 
 
 # -- values, limits, driving -----------------------------------------------------------------------
@@ -4363,7 +4393,7 @@ def is_locked(joint):
 def set_locked(joint, on=True):
     """Lock or unlock a joint (the caller holds the undo step). True when that changed it."""
     if on and fusion_type(joint) == "rigid":
-        raise JointError("%s is rigid: it has no motion to lock." % joint.Label)
+        raise JointError(tr("{joint} is rigid: it has no motion to lock.", joint=joint.Label))
     if is_locked(joint) == bool(on):
         return False
     bodies.add_prop(joint, "App::PropertyBool", LOCK_PROP, "Fission180")
@@ -4401,7 +4431,7 @@ def locked_at(joint):
 
 def locked_text(joint):
     """Why a locked joint does not move, and what to do."""
-    return "%s is locked: right-click it in the browser > Unlock to move it." % joint.Label
+    return tr("{joint} is locked: right-click it in the browser > Unlock to move it.", joint=joint.Label)
 
 
 def bounds(joint):
@@ -4424,8 +4454,12 @@ def driven_part(joint):
         p1, p2 = part1(joint), part2(joint)
         if is_grounded(p1) and is_grounded(p2):
             raise JointError(
-                "%s and %s are both grounded: unground one to drive %s."
-                % (p1.Label, p2.Label, joint.Label)
+                tr(
+                    "{first} and {second} are both grounded: unground one to drive {joint}.",
+                    first=p1.Label,
+                    second=p2.Label,
+                    joint=joint.Label,
+                )
             )
         side = 1 if is_grounded(p1) else 0
     return (part1(joint) if side == 0 else part2(joint)), side
@@ -4495,13 +4529,13 @@ def past_limits(joint, angle=None, slide=None, got=None):
                 continue
             text = core.past_limit(asked, lim[kind], unit)
             if not text and got is not None and abs(got[index] - asked) > 1e-3:
-                text = "The other joints let %s go no further than %.6g %s: it stops there." % (
-                    joint.Label,
-                    round(got[index], 3),
-                    unit,
+                text = tr(
+                    "The other joints let {joint} go no further than {reached}: it stops there.",
+                    joint=joint.Label,
+                    reached=core.amount_text(round(got[index], 3), unit),
                 )
             said.append(text)
-        return " ".join(s for s in said if s)
+        return tjoin(" ", [s for s in said if s])
     except Exception as exc:
         warn("joint %s: %s" % (getattr(joint, "Label", "?"), exc))
         return ""
@@ -4718,8 +4752,8 @@ class MotionLinkProxy:
         self.setup(obj)
 
     def setup(self, obj):
-        bodies.add_prop(obj, "App::PropertyLink", "Joint1", "Motion Link", hidden=False)
-        bodies.add_prop(obj, "App::PropertyLink", "Joint2", "Motion Link", hidden=False)
+        bodies.add_prop(obj, "App::PropertyLink", "Joint1", "Motion Link", hidden=False)  # no-tr
+        bodies.add_prop(obj, "App::PropertyLink", "Joint2", "Motion Link", hidden=False)  # no-tr
         bodies.add_prop(obj, "App::PropertyString", LINK_PROP, "Fission180")
         if not obj.hasExtension("App::SuppressibleExtensionPython"):
             obj.addExtension("App::SuppressibleExtensionPython")
@@ -4884,28 +4918,31 @@ def joint_motion_value(joint, motion):
 
 def _check_link(joint1, joint2, motion1, motion2):
     if joint1 is None or joint2 is None:
-        raise JointError("Pick two joints to link.")
+        raise JointError(tr("Pick two joints to link."))
     if joint1 is joint2:
         # Fusion's Link with Same Joint: one joint's turn tied to its own slide (a screw)
         if len(motions_of(joint1)) < 2:
             raise JointError(
-                "%s has one motion only: Link with Same Joint needs a joint that both turns "
-                "and slides (Cylindrical, Pin-Slot)." % joint1.Label
+                tr("{joint} has one motion only: Link with Same Joint needs a joint that both turns "
+                "and slides (Cylindrical, Pin-Slot).", joint=joint1.Label)
             )
         if motion1 == motion2:
-            raise JointError("Link the joint's turn with its slide (two different motions).")
+            raise JointError(tr("Link the joint's turn with its slide (two different motions)."))
     for joint, motion in ((joint1, motion1), (joint2, motion2)):
         if fusion_type(joint) == "rigid":
-            raise JointError("%s is rigid: it has no motion to link." % joint.Label)
+            raise JointError(tr("{joint} is rigid: it has no motion to link.", joint=joint.Label))
         if motion not in motions_of(joint):
-            verb = "turn" if motion == "angle" else "slide"
-            raise JointError("%s cannot %s." % (joint.Label, verb))
+            raise JointError(
+                tr("{joint} cannot turn.", joint=joint.Label)
+                if motion == "angle"
+                else tr("{joint} cannot slide.", joint=joint.Label)
+            )
 
 
 def _checked_ratio(value1, value2, reverse):
     """The link's ratio; a JointError that says what to do when the values give none."""
     if not (math.isfinite(float(value1)) and math.isfinite(float(value2))):
-        raise JointError("A motion link needs two plain numbers.")
+        raise JointError(tr("A motion link needs two plain numbers."))
     try:
         return motion_core.link_ratio(value1, value2, reverse)
     except motion_core.LinkError as exc:
@@ -5149,7 +5186,7 @@ class ContactSetProxy:
         self.setup(obj)
 
     def setup(self, obj):
-        bodies.add_prop(obj, "App::PropertyLinkList", "Members", "Contact Set", hidden=False)
+        bodies.add_prop(obj, "App::PropertyLinkList", "Members", "Contact Set", hidden=False)  # no-tr
         if not obj.hasExtension("App::SuppressibleExtensionPython"):
             obj.addExtension("App::SuppressibleExtensionPython")
 
@@ -5189,7 +5226,7 @@ def contact_mode(doc):
 def set_contact_mode(doc, mode):
     """Fusion's Disable Contact / Enable Contact Sets / Enable All Contact."""
     if mode not in CONTACT_MODES:
-        raise JointError("Unknown contact mode %r." % (mode,))
+        raise JointError(tr("Unknown contact mode {mode}.", mode=repr(mode)))
     asm = assembly(doc, create=True)
     bodies.add_prop(asm, "App::PropertyString", CONTACT_PROP, "Fission180")
     if getattr(asm, CONTACT_PROP) != mode:
@@ -5209,7 +5246,7 @@ def _each_once(members):
 def create_contact_set(doc, members):
     members = _each_once(members)
     if len(members) < 2:
-        raise JointError("Pick two or more components for a contact set.")
+        raise JointError(tr("Pick two or more components for a contact set."))
     joint_group(doc, create=True)
     obj = doc.addObject("App::FeaturePython", "ContactSet")
     obj.Label = "Contact Set %d" % core.label_number(
@@ -5499,7 +5536,7 @@ def pose_joints(doc, targets):
     return solve(doc) if needs_solve(doc) else 0
 
 
-ANGLES_KEY = "Fission 180:angles"  # in a placements record: the joints' counted angles
+ANGLES_KEY = "Fission 180:angles"  # no-tr: a key in a placements record: the joints' counted angles
 
 
 def placements(doc):
@@ -5716,7 +5753,7 @@ class PositionProxy:
 def capture_position(doc):
     """Record where every part stands as a Position step; returns it."""
     if assembly(doc) is None:
-        raise JointError("Nothing to capture: there are no joints yet.")
+        raise JointError(tr("Nothing to capture: there are no joints yet."))
     obj = doc.addObject("App::FeaturePython", "Position")
     obj.Label = "Position %d" % core.label_number([p.Label for p in positions(doc)], "Position")
     PositionProxy(obj)
@@ -5731,7 +5768,7 @@ def revert_position(doc):
     """Put every part back where the last capture (or the joints) left it."""
     stored = last_positions(doc)
     if not stored:
-        raise JointError("Nothing to revert to: no position was captured.")
+        raise JointError(tr("Nothing to revert to: no position was captured."))
     apply_placements(doc, stored)
     return solve(doc)
 
@@ -5744,8 +5781,8 @@ class RigidGroupProxy:
 
     def __init__(self, obj):
         obj.Proxy = self
-        bodies.add_prop(obj, "App::PropertyLinkList", "Members", "Rigid Group", hidden=False)
-        bodies.add_prop(obj, "App::PropertyBool", "IncludeChildren", "Rigid Group", hidden=False)
+        bodies.add_prop(obj, "App::PropertyLinkList", "Members", "Rigid Group", hidden=False)  # no-tr
+        bodies.add_prop(obj, "App::PropertyBool", "IncludeChildren", "Rigid Group", hidden=False)  # no-tr
         if not obj.hasExtension("App::SuppressibleExtensionPython"):
             obj.addExtension("App::SuppressibleExtensionPython")
         mark_rolling(obj)
@@ -5787,7 +5824,7 @@ def rigid_groups(doc):
 def create_rigid_group(doc, members, include_children=True):
     members = _each_once(members)
     if len(members) < 2:
-        raise JointError("Pick two or more components for a rigid group.")
+        raise JointError(tr("Pick two or more components for a rigid group."))
     joint_group(doc, create=True)
     obj = doc.addObject("App::FeaturePython", "RigidGroup")
     obj.Label = "Rigid Group %d" % core.label_number(
@@ -5876,13 +5913,13 @@ def create_as_built_joint(doc, fusion_type, part_a, part_b, origin_pick=None, or
 
 def _check_as_built(fusion_type, part_a, part_b, origin_pick, origin_snap):
     if part_a is None or part_b is None:
-        raise JointError("Pick two components.")
+        raise JointError(tr("Pick two components."))
     if part_a is part_b:
-        raise JointError("Both picks are on %s. Pick two different components." % part_a.Label)
+        raise JointError(tr("Both picks are on {part}. Pick two different components.", part=part_a.Label))
     if fusion_type not in core.JOINT_TYPES:
-        raise JointError("Unknown joint type %r." % (fusion_type,))
+        raise JointError(tr("Unknown joint type {kind}.", kind="%r" % (fusion_type,),))
     if fusion_type != "rigid" and (origin_pick is None or origin_snap is None):
-        raise JointError("Pick the joint's position (a snap point) on one of the components.")
+        raise JointError(tr("Pick the joint's position (a snap point) on one of the components."))
 
 
 def _snap_frame(pick, snap):
@@ -5906,7 +5943,7 @@ def _snap_frame(pick, snap):
             return global_of(pick.ref) * to_local * from_frame(frame)
     if candidates:
         return App.Placement(candidates[0]["frame"])
-    raise JointError("The joint's position is gone from %s. Pick it again." % pick.part.Label)
+    raise JointError(tr("The joint's position is gone from {part}. Pick it again.", part=pick.part.Label))
 
 
 def set_as_built(joint, fusion_type, part_a, part_b, origin_pick=None, origin_snap=None):
@@ -5964,7 +6001,7 @@ def turn_axis_over(joint, on=True):
     positive angle or slide goes the other way (Flip of the AI's edit_joint). A joint made with
     Joint has Flip among its offsets. True when it changed."""
     if getattr(joint, TYPE_PROP, "") != "AsBuiltJoint" or fusion_type(joint) == "rigid":
-        raise JointError("%s has no axis to turn over." % joint.Label)
+        raise JointError(tr("{joint} has no axis to turn over.", joint=joint.Label))
     if axis_turned_over(joint) == bool(on):
         return False
     known = stored_angle(joint)
@@ -6009,7 +6046,7 @@ def create_joint_origin(doc, pick, snap, offset=None):
     """A joint origin on a component at a snap point (plus offsets / angle / flip): a
     coordinate-system datum in the body (or component) that joints can snap to."""
     if pick is None or snap is None:
-        raise JointError("Pick a snap point on a component.")
+        raise JointError(tr("Pick a snap point on a component."))
     owner = pick.obj if pick.obj.TypeId == "PartDesign::Body" else pick.part
     if owner.TypeId == "PartDesign::Body":
         obj = owner.newObject("PartDesign::CoordinateSystem", "JointOrigin")
@@ -6488,10 +6525,13 @@ def delete_joint(joint):
 def describe(joint):
     """One line for the browser's tooltip."""
     p1, p2 = part1(joint), part2(joint)
-    kind = core.TITLES.get(fusion_type(joint), "Joint")
+    kind = core.TITLES.get(fusion_type(joint), tr("Joint"))
     names = " - ".join(p.Label for p in (p1, p2) if p is not None)
-    said = "%s joint: %s" % (kind, names) if names else kind
-    return said + " (locked)" if is_locked(joint) else said
+    if is_locked(joint):
+        if names:
+            return tr("{kind} joint: {components} (locked)", kind=kind, components=names)
+        return tr("{kind} (locked)", kind=kind)
+    return tr("{kind} joint: {components}", kind=kind, components=names) if names else kind
 
 
 try:

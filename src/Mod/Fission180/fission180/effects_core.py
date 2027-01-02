@@ -9,13 +9,14 @@ or OpenGL: unit tested (test_effects_core.py).
 """
 
 import re
+from .i18n import tjoin, tr
 
 # effect -> what the menu calls it
 NAMES = {
-    "shadow": "Object Shadow",
-    "occlusion": "Ambient Occlusion",
-    "mirror": "Ground Reflection",
-    "samples": "Anti-Aliasing",
+    "shadow": tr("Object Shadow"),
+    "occlusion": tr("Ambient Occlusion"),
+    "mirror": tr("Ground Reflection"),
+    "samples": tr("Anti-Aliasing"),
 }
 EFFECTS = tuple(NAMES)
 DRAWN = ("shadow", "occlusion", "mirror")  # with shaders
@@ -41,32 +42,34 @@ def what_card_can(gl, glsl, extensions, missing, texture, samples):
     number, words = version(gl), version(glsl)
     have = set(extensions)
     if number == (0, 0) or "ES" in (gl or "").split(" ")[:2]:
-        return {e: "the 3D view does not draw with desktop OpenGL" for e in EFFECTS}
+        return {e: tr("the 3D view does not draw with desktop OpenGL") for e in EFFECTS}
     buffers = number >= (3, 0) or "GL_ARB_framebuffer_object" in have
     lost = sorted(missing)
     for effect in EFFECTS:
         if not buffers:
-            out[effect] = "the graphics driver (OpenGL %d.%d) cannot draw off screen" % number
+            out[effect] = tr("the graphics driver (OpenGL {version}) cannot draw off screen", version="%d.%d" % number)
         elif lost:
-            out[effect] = "the graphics driver has no %s" % lost[0]
+            out[effect] = tr("the graphics driver has no {function}", function=lost[0])
         elif effect == "samples":
             if samples < 2:
-                out[effect] = "the graphics card has one sample per pixel only"
+                out[effect] = tr("the graphics card has one sample per pixel only")
         elif number < (2, 1) or words < (1, 20):
-            out[effect] = (
-                "the graphics driver is too old for it (OpenGL %d.%d; it needs 2.1)" % number
+            out[effect] = tr(
+                "the graphics driver is too old for it (OpenGL {version}; it needs 2.1)", version="%d.%d" % number
             )
         elif texture < LEAST_TEXTURE:
-            out[effect] = "the graphics card takes pictures of %d pixels at most" % texture
+            out[effect] = tr("the graphics card takes pictures of {size} pixels at most", size=texture)
     return out
 
 
 def sentence(effects, why):
     """What the person reads when effects were switched off."""
     names = [NAMES[e] for e in EFFECTS if e in effects]
-    text = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
-    return "%s switched off: %s. The rest of the picture is as before. To try again, choose it " \
-        "in Display Settings > Effects." % (text, why)
+    said = tjoin(", ", names[:-1] or names)
+    if len(names) > 1:
+        said = tr("{names} and {last}", names=said, last=names[-1])
+    return tr("{effects} switched off: {why}. The rest of the picture is as before. To try again, choose it " \
+        "in Display Settings > Effects.", effects=said, why=why)
 
 
 # -- what the settings remember -------------------------------------------------------------------

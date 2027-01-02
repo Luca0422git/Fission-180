@@ -2,6 +2,8 @@
 """What usually helps against a finding of the rule checks (erc.py, drc.py): one sentence for each rule, for people and for
 the AI tools. words(rule) -> "" for a rule that needs no more than its own text."""
 
+# (only the AI tools ask for them so far: English)
+# no-tr: begin
 ADVICE = {
     # -- the schematic
     "pin_not_connected": "Connect the pin, or mark it as left open on purpose (No Connect).",
@@ -100,6 +102,7 @@ ADVICE = {
     "diff_pair_gap_out_of_range": "Lay the pair's two tracks at the distance the rule asks.",
     "diff_pair_uncoupled_length_too_long": "Let the pair's two tracks run side by side for longer.",
 }
+# no-tr: end
 
 
 def words(rule):

@@ -20,6 +20,7 @@ from . import sketch3d_core as core
 from . import sketch3d_solve_core as solver
 from . import sketch_mode, transactions
 from .compat import QtCore
+from .i18n import tr
 
 SIGN_PX = 13.0
 GAP_PX = 14.0
@@ -299,7 +300,7 @@ class Marks:
                 count = len(core.parse_spline(splines[spline]))
                 for at in range(count) if place is None else [place]:
                     if at < count:
-                        wanted.setdefault((spline, at), "could be")
+                        wanted.setdefault((spline, at), "could be")  # no-tr
         for (spline, at), how in sorted(wanted.items()):
             idx = core.parse_spline(list(obj.Splines)[spline])
             if at >= len(idx):
@@ -395,7 +396,7 @@ class Marks:
         if not c.is_dimension:
             return True
         if not drag["moved"]:
-            self.session.doc.openTransaction("Move Dimension")
+            self.session.doc.openTransaction(tr("Move Dimension"))
             drag["moved"] = True
         constrain.set_label(obj, drag["number"], label_for(self.session, obj, c, pos))
         self.update()
@@ -492,7 +493,7 @@ class ValueEditor(sketch_mode.DimensionEditor):
         if not text or text == self._current_text().strip():
             return True
         doc = self.sketch.Document
-        doc.openTransaction("Edit Dimension")
+        doc.openTransaction(tr("Edit Dimension"))
         try:
             constrain.set_value(self.curves, number, text)
         except Exception as exc:
@@ -500,7 +501,7 @@ class ValueEditor(sketch_mode.DimensionEditor):
             self.curves.recompute()
             if not isinstance(exc, ValueError):
                 warn("dimension box: %s" % exc)
-            self._error(str(exc) if isinstance(exc, ValueError) else "Not a value: %s" % text)
+            self._error(str(exc) if isinstance(exc, ValueError) else tr("Not a value: {typed}", typed=text))
             found = sketch3d_layer(self.session)
             if found is not None:
                 found.marks.light(getattr(exc, "culprits", ()))

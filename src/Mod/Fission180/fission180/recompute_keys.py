@@ -21,7 +21,7 @@ import FreeCAD as App
 
 from . import in_pieces
 
-PARAMS = "User parameter:BaseApp/Preferences/Document"
+PARAMS = "User parameter:BaseApp/Preferences/Document"  # no-tr
 KEY = "CanAbortRecompute"
 LONG_S = [5.0]  # (a list: the tests set it)
 RECENT = 5  # recomputes looked back on: small ones come between the long previews

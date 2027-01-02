@@ -27,6 +27,7 @@ import math
 import time
 
 from . import edge_faces, edge_kind, shape_checks, shape_read
+from .i18n import tr
 
 FILLET = "PartDesign::Fillet"
 CHAMFER = "PartDesign::Chamfer"
@@ -34,9 +35,9 @@ TYPE_IDS = {"fillet": FILLET, "chamfer": CHAMFER}
 KIND_BY_TYPE = {FILLET: "fillet", CHAMFER: "chamfer"}
 # (option value, FreeCAD ChamferType, label in the dialog)
 CHAMFER_TYPES = (
-    ("equal", "Equal distance", "Equal Distance"),
-    ("two", "Two distances", "Two Distances"),
-    ("angle", "Distance and Angle", "Distance and Angle"),
+    ("equal", "Equal distance", tr("Equal Distance")),  # no-tr
+    ("two", "Two distances", tr("Two Distances")),  # no-tr
+    ("angle", "Distance and Angle", tr("Distance and Angle")),  # no-tr
 )
 TOL = 1e-6
 SMOOTH = math.radians(0.5)  # faces meeting flatter than this form a smooth (tangent) edge
@@ -468,7 +469,7 @@ def chamfer_type_name(value):
     for option, freecad, _label in CHAMFER_TYPES:
         if option == value:
             return freecad
-    raise BlendError("unknown chamfer type %r" % (value,))
+    raise BlendError("unknown chamfer type %r" % (value,))  # no-tr
 
 
 def chamfer_type_option(freecad_name):
@@ -545,13 +546,17 @@ def make(body, base, refs, kind, options, name=None):
     """New Fillet/Chamfer at the end of `body`, rounding `refs` of `base` (normally
     body.Tip). Not recomputed. Returns the feature."""
     if kind not in TYPE_IDS:
-        raise BlendError("unknown blend %r" % (kind,))
+        raise BlendError("unknown blend %r" % (kind,))  # no-tr
     if base is None or base.Shape.isNull() or not base.Shape.Solids:
-        raise BlendError("Make a solid first (Create Sketch, then Extrude).")
+        raise BlendError(tr("Make a solid first (Create Sketch, then Extrude)."))
     info = ShapeInfo(base.Shape)
     subs = base_subs(info, refs)
     if not subs:
-        raise BlendError("Select the edges or faces to %s." % kind)
+        raise BlendError(
+            tr("Select the edges or faces to fillet.")
+            if kind == "fillet"
+            else tr("Select the edges or faces to chamfer.")
+        )
     feature = body.newObject(TYPE_IDS[kind], name or kind.capitalize())
     feature.Base = (base, subs)
     feature.Refine = True
@@ -925,27 +930,39 @@ def trial(kind, info, refs, options):
     names = blended_edges(info, refs)
     if not names and refs:  # only smooth edges picked (an AI's selector, or a click)
         raise BlendError(
-            "The picked edges are smooth: the faces on both sides already meet without a "
-            "corner (the edges of an earlier fillet, for example), so there is nothing to "
-            "%s. Pick sharp edges." % ("round" if kind == "fillet" else "chamfer")
+            tr(
+                "The picked edges are smooth: the faces on both sides already meet without a "
+                "corner (the edges of an earlier fillet, for example), so there is nothing to "
+                "round. Pick sharp edges."
+            )
+            if kind == "fillet"
+            else tr(
+                "The picked edges are smooth: the faces on both sides already meet without a "
+                "corner (the edges of an earlier fillet, for example), so there is nothing to "
+                "chamfer. Pick sharp edges."
+            )
         )
     if not names:
         raise BlendError(
-            "Select the edges or faces to %s (click them in the view)." % kind
+            tr("Select the edges or faces to fillet (click them in the view).")
             if kind == "fillet"
-            else "Select the edges or faces to chamfer (click them in the view)."
+            else tr("Select the edges or faces to chamfer (click them in the view).")
         )
     label, size = _size_name(kind, options)
     if size <= 0:
-        raise BlendError("The %s must be more than 0 mm." % label)
+        raise BlendError(
+            tr("The radius must be more than 0 mm.")
+            if kind == "fillet"
+            else tr("The distance must be more than 0 mm.")
+        )
     if kind == "chamfer":
         ctype = options.get("chamfer_type", "equal")
         if ctype == "two" and float(options.get("distance2", 0.0)) <= 0:
-            raise BlendError("Distance 2 must be more than 0 mm.")
+            raise BlendError(tr("Distance 2 must be more than 0 mm."))
         if ctype == "angle":
             angle = float(options.get("angle", 45.0))
             if not 0.0 < angle < 180.0:
-                raise BlendError("The angle must be between 0° and 180°.")
+                raise BlendError(tr("The angle must be between 0° and 180°."))
             # The bevel leaves the measured face at `angle`; it only meets the other face
             # if angle + (the corner's angle) < 180 degrees: less than 90 on a box edge.
             corners = [info.frame(n) for n in names]
@@ -953,8 +970,12 @@ def trial(kind, info, refs, options):
             limit = 180.0 - widest
             if widest and angle >= limit - 1e-9:
                 raise BlendError(
-                    "At %g° the bevel never reaches the face on the other side of the edge. "
-                    "Use an angle below %g° here." % (angle, round(limit, 2))
+                    tr(
+                        "At {angle}° the bevel never reaches the face on the other side of the edge. "
+                        "Use an angle below {limit}° here.",
+                        angle="%g" % angle,
+                        limit="%g" % round(limit, 2),
+                    )
                 )
     edges = [element(info.shape, n) for n in names]
     from . import fillet_robust, kernel_blend
@@ -997,7 +1018,7 @@ def trial(kind, info, refs, options):
         if items and failed is None:
             from . import fillet_sets
 
-            fillet_sets._FAILED.insert(0, (info.shape, kind, key, str(exc) or "command not done"))
+            fillet_sets._FAILED.insert(0, (info.shape, kind, key, str(exc) or "command not done"))  # no-tr
             del fillet_sets._FAILED[fillet_sets._KEEP_FAILED :]
         return _another_route(kind, info, names, options, too_big(kind, label, size, exc))
     if result is None:
@@ -1014,7 +1035,9 @@ def trial(kind, info, refs, options):
     # Fusion body with two lumps): only a blend that adds pieces cuts the part apart.
     if len(result.Solids) > max(1, len(info.shape.Solids)):
         raise BlendError(
-            "This %s would cut the part into pieces. Use a smaller %s." % (kind, label)
+            tr("This fillet would cut the part into pieces. Use a smaller radius.")
+            if kind == "fillet"
+            else tr("This chamfer would cut the part into pieces. Use a smaller distance.")
         )
     # An open shell first: a solid with one is never valid, and OpenCASCADE's validity check
     # crashed FreeCAD on such results of a shell (shelling._closed); a search tries sizes
@@ -1148,12 +1171,12 @@ def size_text(mm, doc=None):
 
 
 def too_big(kind, label, size, exc=None):
-    what = "round" if kind == "fillet" else "bevel"
-    return "%s %s is too big here: the %s does not fit on the faces next to it." % (
-        label.capitalize(),
-        size_text(size),
-        what,
-    )
+    text = size_text(size)
+    if kind != "fillet":
+        return tr("Distance {size} is too big here: the bevel does not fit on the faces next to it.", size=text)
+    if label == "distance":
+        return tr("Distance {size} is too big here: the round does not fit on the faces next to it.", size=text)
+    return tr("Radius {size} is too big here: the round does not fit on the faces next to it.", size=text)
 
 
 def max_size(kind, info, refs, options, upper, budget=20.0):
@@ -1186,16 +1209,16 @@ def friendly(text):
     """FreeCAD's error text for a failed blend, in plain words."""
     low = (text or "").lower()
     if "command not done" in low or "failed" in low:
-        return (
+        return tr(
             "The kernel could not build this blend with these edges and this size. "
             "Try a smaller size or fewer edges."
         )
     if "multiple solids" in low:
-        return "This would cut the part into pieces. Use a smaller size."
+        return tr("This would cut the part into pieces. Use a smaller size.")
     if "greater than zero" in low:
-        return "The size must be more than 0 mm."
+        return tr("The size must be more than 0 mm.")
     if "not possible on selected" in low or "no edges" in low:
-        return "Select the edges or faces to round off."
+        return tr("Select the edges or faces to round off.")
     return text
 
 

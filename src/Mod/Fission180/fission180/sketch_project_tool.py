@@ -22,15 +22,16 @@ from . import transactions
 from . import sketch_draw as draw
 from . import sketch_infer_core as icore
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 
 class ProjectToSurface(draw.DrawTool):
-    title = "Project to Surface"
+    title = tr("Project to Surface")
     command = "Fission180_SketchProjectToSurface"
     repeat = False
     snap_dot = False  # it picks faces and curves of the part
     box_name = "Fission180ProjectToSurface"
-    captions = ("Faces", "Curves")
+    captions = (tr("Faces"), tr("Curves"))
     PURPLE = (0.75, 0.52, 0.99)
 
     def __init__(self, session):
@@ -50,10 +51,10 @@ class ProjectToSurface(draw.DrawTool):
 
     def prompt(self):
         if self.asking:
-            return "click a straight edge, an axis, a sketch line, a flat face or a plane."
+            return tr("click a straight edge, an axis, a sketch line, a flat face or a plane.")
         if self.step == 0:
-            return "click the faces to project onto, then Next (or Enter)."
-        return "click the sketch curves or edges to project, then OK (or Enter)."
+            return tr("click the faces to project onto, then Next (or Enter).")
+        return tr("click the sketch curves or edges to project, then OK (or Enter).")
 
     def start(self):
         super().start()
@@ -134,8 +135,8 @@ class ProjectToSurface(draw.DrawTool):
             found = (self.sketch, sketch_project.sketch_edge_name(self.sketch, geo) or "")
         if found is None or sketch_project.direction_of(*found) is None:
             self.say(
-                "Project to Surface: that gives no direction: click a straight edge, an axis, a "
-                "sketch line, a flat face or a plane."
+                tr("Project to Surface: that gives no direction: click a straight edge, an axis, a "
+                "sketch line, a flat face or a plane.")
             )
             return
         self.along, self.asking = found, False
@@ -161,7 +162,7 @@ class ProjectToSurface(draw.DrawTool):
         if self.step == 0:
             found = self._object_at(pos) if pos is not None else None
             if found is None or not found[1].startswith("Face"):
-                self.say("Project to Surface: click a face of the part.")
+                self.say(tr("Project to Surface: click a face of the part."))
                 return
             self._toggle(self.faces, found[0], found[1])
         else:
@@ -169,15 +170,15 @@ class ProjectToSurface(draw.DrawTool):
             if geo is not None:
                 if self.sketch.getConstruction(geo):
                     self.say(
-                        "Project to Surface: a construction curve cannot be projected "
-                        "(make it a normal curve first)."
+                        tr("Project to Surface: a construction curve cannot be projected "
+                        "(make it a normal curve first).")
                     )
                     return
                 self._toggle(self.curves, self.sketch, "Edge%d" % (geo + 1))
             else:
                 found = self._object_at(pos) if pos is not None else None
                 if found is None or not found[1].startswith(("Edge", "Vertex")):
-                    self.say("Project to Surface: click a sketch curve or an edge of the part.")
+                    self.say(tr("Project to Surface: click a sketch curve or an edge of the part."))
                     return
                 self._toggle(self.curves, found[0], found[1])
         self._show()
@@ -228,7 +229,7 @@ class ProjectToSurface(draw.DrawTool):
         except ValueError as exc:
             self.problem = str(exc)
         except Exception as exc:
-            self.problem = "this cannot be worked out"
+            self.problem = tr("this cannot be worked out")
             log("%s: %s" % (self.title, exc))
         if self.overlay is None:
             return
@@ -247,7 +248,7 @@ class ProjectToSurface(draw.DrawTool):
     def go_on(self):
         """Next: from faces to curves."""
         if not self.faces:
-            self.say("Project to Surface: click at least one face first.")
+            self.say(tr("Project to Surface: click at least one face first."))
             return
         self.step = 1
         self._tell()
@@ -268,10 +269,10 @@ class ProjectToSurface(draw.DrawTool):
     def accept_box(self, stop=True):
         """OK: make the projected curves (one undo step)."""
         if not self.faces:
-            self.say("Project to Surface: click at least one face first.")
+            self.say(tr("Project to Surface: click at least one face first."))
             return
         if not self.curves:
-            self.say("Project to Surface: click the curves to project.")
+            self.say(tr("Project to Surface: click the curves to project."))
             return
         try:
             if "Touched" in self.sketch.State:
@@ -281,17 +282,17 @@ class ProjectToSurface(draw.DrawTool):
         faces = _grouped(self.faces)
         curves = _grouped(self._shape_names(self.curves))
         if not curves:
-            self.say("Project to Surface: the picked curves are not in the sketch's shape.")
+            self.say(tr("Project to Surface: the picked curves are not in the sketch's shape."))
             return
         doc = self.doc
-        doc.openTransaction("Project to Surface")
+        doc.openTransaction(tr("Project to Surface"))
         try:
             obj = sketch_project.make(
                 self.sketch, faces, curves, self.kind, self._way(faces), self._along()
             )
         except Exception as exc:
             transactions.close(doc, abort=True)
-            self.say("Project to Surface: %s." % exc)
+            self.say(tr("Project to Surface: {error}.", error=str(exc)))
             log("Project to Surface: refused: %s" % exc)
             return
         transactions.close(doc)
@@ -385,13 +386,13 @@ class ProjectBox(theme.OwnBackground, QtWidgets.QFrame):
         self.hint = QtWidgets.QLabel("")
         self.hint.setWordWrap(True)
         layout.addRow(self.hint)
-        self.next = QtWidgets.QPushButton("Next")
+        self.next = QtWidgets.QPushButton(tr("Next"))
         self.next.setObjectName("Fission180ProjectNext")
         self.next.clicked.connect(lambda: QtCore.QTimer.singleShot(0, self._next))
-        self.ok = QtWidgets.QPushButton("OK")
+        self.ok = QtWidgets.QPushButton(tr("OK"))
         self.ok.setObjectName("Fission180ProjectOK")
         self.ok.clicked.connect(lambda: QtCore.QTimer.singleShot(0, self._ok))
-        cancel = QtWidgets.QPushButton("Cancel")
+        cancel = QtWidgets.QPushButton(tr("Cancel"))
         cancel.setObjectName("Fission180ProjectCancel")
         cancel.clicked.connect(lambda: QtCore.QTimer.singleShot(0, self._cancel))
         for button in (self.next, self.ok, cancel):
@@ -408,15 +409,15 @@ class ProjectBox(theme.OwnBackground, QtWidgets.QFrame):
     def options(self, layout):
         self.kind = QtWidgets.QComboBox()
         self.kind.setObjectName("Fission180ProjectType")
-        self.kind.addItems(list(sketch_project.TYPES))
+        self.kind.addItems([tr("Closest Point"), tr("Along Vector")])  # (sketch_project.TYPES)
         self.kind.currentTextChanged.connect(self._kind)
-        layout.addRow("Projection Type", self.kind)
+        layout.addRow(tr("Projection Type"), self.kind)
         self.way = QtWidgets.QPushButton("")
         self.way.setObjectName("Fission180ProjectDirection")
         self.way.setCheckable(True)
         self.way.setFocusPolicy(QtCore.Qt.NoFocus)
         self.way.clicked.connect(self._ask)
-        self.way_caption = QtWidgets.QLabel("Direction")
+        self.way_caption = QtWidgets.QLabel(tr("Direction"))
         layout.addRow(self.way_caption, self.way)
 
     def refresh_options(self):
@@ -425,8 +426,8 @@ class ProjectBox(theme.OwnBackground, QtWidgets.QFrame):
             widget.setVisible(tool.kind == sketch_project.TYPES[1])
         self.way.setChecked(tool.asking)
         self.way.setText(
-            "Click it in the view" if tool.asking
-            else "Square to the sketch" if tool.along is None
+            tr("Click it in the view") if tool.asking
+            else tr("Square to the sketch") if tool.along is None
             else ("%s %s" % (tool.along[0].Label, tool.along[1])).strip()
         )
 
@@ -444,14 +445,14 @@ class ProjectBox(theme.OwnBackground, QtWidgets.QFrame):
     def refresh(self):
         tool = self.tool
         self.refresh_options()
-        self.faces.setText("%d selected" % len(tool.faces))
-        self.curves.setText("%d selected" % len(tool.curves))
+        self.faces.setText(tr("{count} selected", count=len(tool.faces)))
+        self.curves.setText(tr("{count} selected", count=len(tool.curves)))
         self.next.setEnabled(tool.step == 0)
         self.ok.setEnabled(tool.step == 1 and bool(tool.curves))
         self.hint.setText("⚠ %s." % tool.problem.rstrip(".") if tool.problem else tool.prompt())
 
-    def _kind(self, text):
-        self.tool.kind = text
+    def _kind(self, _text):
+        self.tool.kind = self.kind.currentText()
         self.tool._show()
 
     def _next(self):

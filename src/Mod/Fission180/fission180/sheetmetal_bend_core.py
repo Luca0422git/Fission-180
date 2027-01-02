@@ -19,10 +19,15 @@ docs/fission180/parity/sheet-metal-more.md.
 import math
 
 from .sheetmetal_core import bend_allowance
+from .i18n import tr
 
 # -- Bend (Fusion's Fold) ------------------------------------------------------------------------
 BEND_POSITIONS = ("start", "center", "end")
-POSITION_LABELS = {"start": "Start", "center": "Center", "end": "End"}
+POSITION_LABELS = {
+    "start": tr("Start", about="where the line is on the bend"),
+    "center": tr("Center", about="where the line is on the bend"),
+    "end": tr("End", about="where the line is on the bend"),
+}
 
 
 def zone_start(position, allowance):
@@ -30,7 +35,7 @@ def zone_start(position, allowance):
     flat sheet. Start: the line is the zone's start (stationary side); Center: the line is the
     zone's centre line; End: the line is the zone's far end (Fusion's Bend Line position)."""
     if position not in BEND_POSITIONS:
-        raise ValueError("Bend Line position must be Start, Center or End")
+        raise ValueError("Bend Line position must be Start, Center or End")  # no-tr
     return {"start": 0.0, "center": -allowance / 2.0, "end": -allowance}[position]
 
 
@@ -45,11 +50,11 @@ def check_bend(angle_deg, inner_radius, thickness):
     """[] or the reasons the dialog shows."""
     problems = []
     if not 0.0 < angle_deg <= 180.0:
-        problems.append("The bend angle must be more than 0° and at most 180°.")
+        problems.append(tr("The bend angle must be more than 0° and at most 180°."))
     if inner_radius < 0:
-        problems.append("The bend radius cannot be negative.")
+        problems.append(tr("The bend radius cannot be negative."))
     if thickness <= 0:
-        problems.append("The sheet has no thickness.")
+        problems.append(tr("The sheet has no thickness."))
     return problems
 
 
@@ -69,7 +74,7 @@ def walk(segments, start=(0.0, 0.0), heading_deg=0.0, thickness=1.0):
         if seg[0] == "line":
             length = float(seg[1])
             if length < -1e-9:
-                raise ValueError("a straight run cannot be negative")
+                raise ValueError("a straight run cannot be negative")  # no-tr
             h = math.radians(heading)
             bx, by = x + length * math.cos(h), y + length * math.sin(h)
             if length > 1e-9:
@@ -80,7 +85,7 @@ def walk(segments, start=(0.0, 0.0), heading_deg=0.0, thickness=1.0):
             if abs(turn) < 1e-9:
                 continue
             if inner < -1e-9:
-                raise ValueError("a bend radius cannot be negative")
+                raise ValueError("a bend radius cannot be negative")  # no-tr
             rc = inner + half
             h = math.radians(heading)
             left = (-math.sin(h), math.cos(h))
@@ -103,7 +108,7 @@ def walk(segments, start=(0.0, 0.0), heading_deg=0.0, thickness=1.0):
             y = cy + rc * math.sin(math.radians(a1))
             heading += turn
         else:
-            raise ValueError("unknown segment %r" % (seg[0],))
+            raise ValueError("unknown segment %r" % (seg[0],))  # no-tr
     return pieces, (x, y, heading)
 
 
@@ -160,7 +165,7 @@ def outline(pieces, thickness):
     left = [p for p in left if p["kind"] == "line" or p["radius"] > 1e-9]
     right = [p for p in right if p["kind"] == "line" or p["radius"] > 1e-9]
     if not left or not right:
-        raise ValueError("nothing to build")
+        raise ValueError("nothing to build")  # no-tr
     loop = list(left)
     loop.append({"kind": "line", "a": _ends(left[-1])[1], "b": _ends(right[-1])[1]})
     loop += [_reverse(p) for p in reversed(right)]
@@ -194,12 +199,12 @@ def neutral_length(pieces, thickness, k_factor):
 # -- Hem -------------------------------------------------------------------------------------------
 HEM_TYPES = ("flat", "open", "rolled", "teardrop", "rope", "double")
 HEM_LABELS = {
-    "flat": "Flat",
-    "open": "Open",
-    "rolled": "Rolled",
-    "teardrop": "Teardrop",
-    "rope": "Rope",
-    "double": "Double",
+    "flat": tr("Flat", about="hem type"),
+    "open": tr("Open", about="hem type"),
+    "rolled": tr("Rolled", about="hem type"),
+    "teardrop": tr("Teardrop", about="hem type"),
+    "rope": tr("Rope", about="hem type"),
+    "double": tr("Double", about="hem type"),
 }
 # The values each type uses (Fusion's HemFeatureInput set*Hem signatures).
 HEM_VALUES = {
@@ -212,10 +217,10 @@ HEM_VALUES = {
 }
 HEM_POSITIONS = ("inside", "outside", "adjacent", "tangent")
 HEM_POSITION_LABELS = {
-    "inside": "Inside",
-    "outside": "Outside",
-    "adjacent": "Adjacent",
-    "tangent": "Tangent",
+    "inside": tr("Inside"),
+    "outside": tr("Outside"),
+    "adjacent": tr("Adjacent"),
+    "tangent": tr("Tangent"),
 }
 # A Flat hem is pressed shut. One solid cannot hold two layers touching face to face in
 # OpenCASCADE (they would merge into one thick layer), so the layers keep this hairline gap.
@@ -244,7 +249,7 @@ def hem_start(position, first_inner, thickness):
     outside stays at the edge (the part's size is kept); Outside: the fold's inside is at the
     edge; Adjacent: the fold starts at the edge (nothing cut)."""
     if position not in HEM_POSITIONS:
-        raise ValueError("Bend Position must be Inside, Outside, Adjacent or Tangent")
+        raise ValueError("Bend Position must be Inside, Outside, Adjacent or Tangent")  # no-tr
     if position in ("inside", "tangent"):
         return -(first_inner + thickness)
     if position == "outside":
@@ -291,46 +296,51 @@ def hem_segments(values, thickness, rule_radius):
     t = thickness
     kind = values.get("type", "open")
     if kind not in HEM_TYPES:
-        raise ValueError("unknown hem type %r" % kind)
+        raise ValueError("unknown hem type %r" % (kind,))  # no-tr
     length = float(values.get("length", 0.0))
     gap = float(values.get("gap", 0.0))
     radius = float(values.get("radius", 0.0))
     angle = float(values.get("angle", 0.0))
     setback = float(values.get("setback", 0.0))
-    for key, val in (("Length", length), ("Gap", gap), ("Radius", radius), ("Setback", setback)):
-        if key.lower() in HEM_VALUES[kind] and val < 0:
-            raise ValueError("%s cannot be negative." % key)
+    for key, name, val in (
+        ("length", tr("Length"), length),
+        ("gap", tr("Gap"), gap),
+        ("radius", tr("Radius"), radius),
+        ("setback", tr("Setback", about="hem: how far the second run stops short"), setback),
+    ):
+        if key in HEM_VALUES[kind] and val < 0:
+            raise ValueError(tr("{name} cannot be negative.", name=name))
     if kind in ("flat", "open", "double"):
         inner = FLAT_GAP / 2.0 if kind == "flat" else gap / 2.0
         if kind != "flat" and gap <= 0:
-            raise ValueError("Gap must be more than 0 (a closed hem is the Flat type).")
+            raise ValueError(tr("Gap must be more than 0 (a closed hem is the Flat type)."))
         run = length - (inner + t)
         if run <= 1e-6:
             raise ValueError(
-                "Length must be more than %.3g mm (the fold itself takes that much)." % (inner + t)
+                tr("Length must be more than {length} mm (the fold itself takes that much).", length="%.3g" % ((inner + t)))
             )
         segs = [("arc", 180.0, inner), ("line", run)]
         if kind == "double":
             back = length - setback
             if back <= 1e-6:
-                raise ValueError("Setback must be less than Length.")
+                raise ValueError(tr("Setback must be less than Length."))
             segs += [("arc", -180.0, inner), ("line", back)]
         return segs, inner
     if kind == "rolled":
         if radius <= 0:
-            raise ValueError("Radius must be more than 0.")
+            raise ValueError(tr("Radius must be more than 0."))
         if not 0.0 < angle < 360.0:
-            raise ValueError("Angle must be more than 0° and less than 360°.")
+            raise ValueError(tr("Angle must be more than 0° and less than 360°."))
         if angle > 300.0 and radius < t:
-            raise ValueError("A roll this far needs a Radius of at least the thickness.")
+            raise ValueError(tr("A roll this far needs a Radius of at least the thickness."))
         return [("arc", angle, radius)], radius
     if kind == "teardrop":
         if radius <= 0:
-            raise ValueError("Radius must be more than 0.")
+            raise ValueError(tr("Radius must be more than 0."))
         if length <= 0:
-            raise ValueError("Length must be more than 0.")
+            raise ValueError(tr("Length must be more than 0."))
         if gap >= 2.0 * radius:
-            raise ValueError("Gap must be less than twice the Radius (the drop's width).")
+            raise ValueError(tr("Gap must be less than twice the Radius (the drop's width)."))
 
         def low(phi):
             pieces, end = walk([("arc", phi, radius), ("line", length)], (0.0, -t / 2.0), 0.0, t)
@@ -338,16 +348,16 @@ def hem_segments(values, thickness, rule_radius):
 
         lo, hi = 180.0, 330.0
         if low(hi) > 0:
-            raise ValueError("Length is too short to come back down to the Gap; make it longer.")
+            raise ValueError(tr("Length is too short to come back down to the Gap; make it longer."))
         phi = _solve(low, lo, hi)
         return [("arc", phi, radius), ("line", length)], radius
     # rope
     if radius <= 0:
-        raise ValueError("Radius must be more than 0.")
+        raise ValueError(tr("Radius must be more than 0."))
     if length <= 0:
-        raise ValueError("Length must be more than 0.")
+        raise ValueError(tr("Length must be more than 0."))
     if gap >= 2.0 * radius:
-        raise ValueError("Gap must be less than twice the Radius (the rope's size).")
+        raise ValueError(tr("Gap must be less than twice the Radius (the rope's size)."))
     r2 = max(rule_radius, 0.0)
 
     def lower(phi):
@@ -355,7 +365,7 @@ def hem_segments(values, thickness, rule_radius):
         return end[1] - t / 2.0 - gap
 
     if lower(300.0) > 0:
-        raise ValueError("The Radius is too small for this Gap; make the Radius larger.")
+        raise ValueError(tr("The Radius is too small for this Gap; make the Radius larger."))
     phi = _solve(lower, 180.0, 300.0)
     return [("arc", phi, radius), ("arc", -(phi - 180.0), r2), ("line", length)], radius
 
@@ -381,7 +391,7 @@ def fillet_2d(point, dir_a, dir_b, mid_radius):
     cos_alpha = max(-1.0, min(1.0, ax * bx + ay * by))
     alpha = math.acos(cos_alpha)  # angle between the two runs at their meeting point
     if alpha < 1e-6 or math.pi - alpha < 1e-6:
-        raise ValueError("The two sheets are parallel: no bend can join them.")
+        raise ValueError(tr("The two sheets are parallel: no bend can join them."))
     reach = mid_radius / math.tan(alpha / 2.0)
     ta = (point[0] + ax * reach, point[1] + ay * reach)
     tb = (point[0] + bx * reach, point[1] + by * reach)
@@ -405,7 +415,7 @@ def line_intersection(p, u, q, v):
 
 # -- Corner Closure --------------------------------------------------------------------------------
 CLOSURE_ALIGNMENTS = ("symmetric", "overlap")
-CLOSURE_LABELS = {"symmetric": "Symmetric Gap", "overlap": "Overlap"}
+CLOSURE_LABELS = {"symmetric": tr("Symmetric Gap"), "overlap": tr("Overlap")}
 CLOSURE_RELIEFS = (
     "round",
     "square",
@@ -416,19 +426,19 @@ CLOSURE_RELIEFS = (
     "laser_weld",
 )
 CLOSURE_RELIEF_LABELS = {
-    "round": "Round",
-    "square": "Square",
-    "tear": "Tear",
-    "trim_to_bend": "Trim To Bend",
-    "linear_weld": "Linear Weld",
-    "arc_weld": "Arc Weld",
-    "laser_weld": "Laser Weld",
+    "round": tr("Round", about="shape of a cut-out at a bend"),
+    "square": tr("Square", about="shape of a cut-out at a bend"),
+    "tear": tr("Tear", about="relief shape: no cut, the sheet tears"),
+    "trim_to_bend": tr("Trim To Bend"),
+    "linear_weld": tr("Linear Weld"),
+    "arc_weld": tr("Arc Weld"),
+    "laser_weld": tr("Laser Weld"),
 }
 CLOSURE_PLACEMENTS = ("intersection", "tangent", "vertex")
 CLOSURE_PLACEMENT_LABELS = {
-    "intersection": "Intersection",
-    "tangent": "Tangent",
-    "vertex": "Vertex",
+    "intersection": tr("Intersection"),
+    "tangent": tr("Tangent"),
+    "vertex": tr("Vertex"),
 }
 
 
@@ -451,10 +461,10 @@ def relief_centre(placement, bend_a, bend_b, size, shape="round"):
       zones (running TANGENT_OVERRUN past them), so it clears their whole crossing.
     Raises ValueError with the reason."""
     if placement not in CLOSURE_PLACEMENTS:
-        raise ValueError("Relief Placement must be Intersection, Tangent or Vertex.")
+        raise ValueError("Relief Placement must be Intersection, Tangent or Vertex.")  # no-tr
     if placement == "tangent" and shape != "round":
         raise ValueError(
-            "Tangent placement is for a Round relief only; use Intersection or Vertex."
+            tr("Tangent placement is for a Round relief only; use Intersection or Vertex.")
         )
     offsets = []
     for _point, _direction, _outward, half in (bend_a, bend_b):
@@ -475,7 +485,7 @@ def _offset_meet(bend_a, off_a, bend_b, off_b):
     (p, u), (q, v) = lines
     meet = line_intersection(p, u, q, v)
     if meet is None:
-        raise ValueError("The two bends are parallel: they do not meet at a corner.")
+        raise ValueError(tr("The two bends are parallel: they do not meet at a corner."))
     return (p[0] + u[0] * meet[0], p[1] + u[1] * meet[0])
 
 
@@ -487,13 +497,13 @@ def closure_reach(alignment, gap, thickness, overlap=1.0, dominant=True):
     less (1 - overlap) of the thickness); the submissive stops at the dominant's inside face
     plus the gap."""
     if alignment not in CLOSURE_ALIGNMENTS:
-        raise ValueError("Alignment must be Symmetric Gap or Overlap")
+        raise ValueError("Alignment must be Symmetric Gap or Overlap")  # no-tr
     if gap < 0:
-        raise ValueError("The gap cannot be negative.")
+        raise ValueError(tr("The gap cannot be negative."))
     if alignment == "symmetric":
         return gap / 2.0
     if not 0.0 <= overlap <= 1.0:
-        raise ValueError("Overlap must be between 0 and 1.")
+        raise ValueError(tr("Overlap must be between 0 and 1."))
     if dominant:
         return (1.0 - overlap) * thickness
     return thickness + gap
@@ -501,13 +511,13 @@ def closure_reach(alignment, gap, thickness, overlap=1.0, dominant=True):
 
 # -- Lofted Flange (Brake Form facets) -------------------------------------------------------------
 FORMING_TYPES = ("brake", "die")
-FORMING_LABELS = {"brake": "Brake Form", "die": "Die Form"}
+FORMING_LABELS = {"brake": tr("Brake Form"), "die": tr("Die Form")}
 FACET_CONTROLS = ("chord_tolerance", "facet_angle", "facet_distance", "facet_number")
 FACET_LABELS = {
-    "chord_tolerance": "Chord Tolerance",
-    "facet_angle": "Facet Angle",
-    "facet_distance": "Facet Distance",
-    "facet_number": "Face Number",
+    "chord_tolerance": tr("Chord Tolerance"),
+    "facet_angle": tr("Facet Angle"),
+    "facet_distance": tr("Facet Distance"),
+    "facet_number": tr("Face Number"),
 }
 FACET_DEFAULTS = {
     "chord_tolerance": 0.1,
@@ -534,12 +544,12 @@ def _facets(radius, sweep, control, value):
         return max(1, int(round(value)))
     if control == "facet_angle":
         if value <= 0:
-            raise ValueError("Facet Angle must be more than 0.")
+            raise ValueError(tr("Facet Angle must be more than 0."))
         # the angle between a chord and the curve's tangent is half the chord's sweep
         return max(1, int(math.ceil(sweep / (2.0 * math.radians(value)) - 1e-9)))
     if control == "facet_distance":
         if value <= 0:
-            raise ValueError("Facet Distance must be more than 0.")
+            raise ValueError(tr("Facet Distance must be more than 0."))
         chord = lambda n: 2.0 * radius * math.sin(sweep / (2.0 * n))  # noqa: E731
         n = 1
         while chord(n) > value + 1e-9 and n < 720:
@@ -547,13 +557,13 @@ def _facets(radius, sweep, control, value):
         return n
     if control == "chord_tolerance":
         if value <= 0:
-            raise ValueError("Chord Tolerance must be more than 0.")
+            raise ValueError(tr("Chord Tolerance must be more than 0."))
         if value >= radius:
             return 1
         # sagitta of a chord sweeping a: r (1 - cos(a/2)) <= tol
         per = 2.0 * math.acos(1.0 - value / radius)
         return max(1, int(math.ceil(sweep / per - 1e-9)))
-    raise ValueError("unknown facet control %r" % control)
+    raise ValueError("unknown facet control %r" % (control,))  # no-tr
 
 
 def triangulate(t1, t2, closed):

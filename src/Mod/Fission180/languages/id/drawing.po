@@ -1,0 +1,3380 @@
+# Fission 180 in Indonesian (Bahasa Indonesia): drawing.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/drawing.py
+msgid "A detail view cannot be broken: break its parent instead."
+msgstr "Pandangan detail tidak dapat diputus: putuskan pandangan induknya."
+
+#: fission180/drawing.py
+msgid "A radius or a diameter is measured on a circle or an arc."
+msgstr "Jari-jari atau diameter diukur pada lingkaran atau busur."
+
+#: fission180/drawing.py
+#: fission180/drawing_core.py
+msgctxt "view"
+msgid "Bottom"
+msgstr "Bawah"
+
+#: fission180/drawing.py
+#: fission180/drawing_sheets.py
+msgid "Choose ASME or ISO."
+msgstr "Pilih ASME atau ISO."
+
+#: fission180/drawing.py
+msgid "Choose Full, Slice or Distance."
+msgstr "Pilih Penuh, Sayatan, atau Jarak."
+
+#: fission180/drawing.py
+msgid "Choose mm or in."
+msgstr "Pilih mm atau in."
+
+#: fission180/drawing.py
+msgid "Click a circle or an arc for a centre mark."
+msgstr "Klik lingkaran atau busur untuk tanda pusat."
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "Click at least two points for the cut line."
+msgstr "Klik setidaknya dua titik untuk garis potong."
+
+#: fission180/drawing.py
+msgid "Click both points on the part: the break takes out what lies between them, and both ends of the part stay."
+msgstr "Klik kedua titik pada part: pemutusan membuang yang ada di antaranya, dan kedua ujung part tetap ada."
+
+#: fission180/drawing.py
+msgid "Click two different edges or points: that was the same one twice."
+msgstr "Klik dua tepi atau titik yang berbeda: tadi yang sama diklik dua kali."
+
+#: fission180/drawing.py
+msgid "Click two different edges: that was the same edge twice."
+msgstr "Klik dua tepi yang berbeda: tadi tepi yang sama diklik dua kali."
+
+#: fission180/drawing.py
+msgid "Click two different points along the view to break it."
+msgstr "Klik dua titik berbeda di sepanjang pandangan untuk memutusnya."
+
+#: fission180/drawing.py
+msgid "Click two straight edges that run side by side."
+msgstr "Klik dua tepi lurus yang berdampingan."
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "Click two straight edges."
+msgstr "Klik dua tepi lurus."
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Full"
+msgstr "Penuh"
+
+#: fission180/drawing.py
+msgid "Isometric (bottom left)"
+msgstr "Isometrik (kiri bawah)"
+
+#: fission180/drawing.py
+msgid "Isometric (bottom right)"
+msgstr "Isometrik (kanan bawah)"
+
+#: fission180/drawing.py
+msgid "Isometric (top left)"
+msgstr "Isometrik (kiri atas)"
+
+#: fission180/drawing.py
+msgid "Isometric (top right)"
+msgstr "Isometrik (kanan atas)"
+
+#: fission180/drawing.py
+#: fission180/drawing_core.py
+msgctxt "view"
+msgid "Left"
+msgstr "Kiri"
+
+#: fission180/drawing.py
+msgid "Make the circle bigger: drag away from its centre."
+msgstr "Perbesar lingkarannya: seret menjauh dari pusatnya."
+
+#: fission180/drawing.py
+msgid "Move off the edge to the side the view should stand on, then click."
+msgstr "Gerakkan mouse dari tepi ke sisi tempat pandangan akan berada, lalu klik."
+
+#: fission180/drawing.py
+msgid "Nothing is shown: show a body, or choose Full Assembly."
+msgstr "Tidak ada yang ditampilkan: tampilkan bodi, atau pilih Rakitan Lengkap."
+
+#: fission180/drawing.py
+msgid "Pick a straight edge of the view (the line has no length)."
+msgstr "Pilih tepi lurus pada pandangan (garis ini tidak memiliki panjang)."
+
+#: fission180/drawing.py
+msgid "Pick an edge of a base, projected or auxiliary view seen square (not an isometric, section or detail view)."
+msgstr "Pilih tepi pada pandangan dasar, proyeksi, atau bantu yang dilihat tegak lurus (bukan pandangan isometrik, potongan, atau detail)."
+
+#: fission180/drawing.py
+msgid "Pick the bodies or components to draw (tick them in the list)."
+msgstr "Pilih bodi atau komponen yang akan digambar (centang di daftar)."
+
+#: fission180/drawing.py
+msgctxt "section view"
+msgid "Slice"
+msgstr "Sayatan"
+
+#: fission180/drawing.py
+msgid "That edge or point is not on the view any more: click it again."
+msgstr "Tepi atau titik itu sudah tidak ada pada pandangan: klik lagi."
+
+#: fission180/drawing.py
+msgid "The circle shows nothing of the part: put it over the part's lines."
+msgstr "Lingkaran tidak menampilkan apa pun dari part: tempatkan di atas garis part."
+
+#: fission180/drawing.py
+msgid "The cut line does not cross the part: draw it across the part (a section view shows what the line cuts)."
+msgstr "Garis potong tidak melintasi part: gambar garis melintasi part (pandangan potongan menampilkan yang dipotong garis itu)."
+
+#: fission180/drawing.py
+#: fission180/drawing_pdf_export.py
+msgid "The PDF could not be written to {path}."
+msgstr "PDF tidak dapat ditulis ke {path}."
+
+#: fission180/drawing.py
+msgid "The scale of a view must be more than 0."
+msgstr "Skala pandangan harus lebih dari 0."
+
+#: fission180/drawing.py
+msgid "The section line has no length: click two different points."
+msgstr "Garis potong tidak memiliki panjang: klik dua titik yang berbeda."
+
+#: fission180/drawing.py
+msgid "The text size must be more than 0."
+msgstr "Ukuran teks harus lebih dari 0."
+
+#: fission180/drawing.py
+msgid "The view is still being drawn: try again in a moment."
+msgstr "Pandangan masih digambar: coba sebentar lagi."
+
+#: fission180/drawing.py
+msgid "The view shows no components."
+msgstr "Pandangan tidak menampilkan komponen."
+
+#: fission180/drawing.py
+msgid "There is already a {side} view of that view."
+msgstr "Pandangan {side} dari pandangan itu sudah ada."
+
+#: fission180/drawing.py
+msgid "There is nothing to draw yet: the design has no solid bodies. Make a body first, then make the drawing."
+msgstr "Belum ada yang dapat digambar: desain tidak memiliki bodi solid. Buat bodi dahulu, lalu buat gambar tekniknya."
+
+#: fission180/drawing.py
+msgid "There is nothing to draw: pick at least one body."
+msgstr "Tidak ada yang dapat digambar: pilih setidaknya satu bodi."
+
+#: fission180/drawing.py
+msgid "These edges are not parallel: a centreline goes between two edges that run side by side."
+msgstr "Kedua tepi ini tidak sejajar: garis sumbu berada di antara dua tepi yang berdampingan."
+
+#: fission180/drawing.py
+msgid "These edges are parallel: they never meet. Click two edges at an angle."
+msgstr "Kedua tepi ini sejajar: tidak pernah bertemu. Klik dua tepi yang membentuk sudut."
+
+#: fission180/drawing.py
+msgid "These two edges lie on the same line, so there is no middle between them: click two edges that run side by side."
+msgstr "Kedua tepi ini terletak pada garis yang sama, jadi tidak ada tengah di antaranya: klik dua tepi yang berdampingan."
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "This drawing already has a parts list."
+msgstr "Gambar teknik ini sudah memiliki daftar part."
+
+#: fission180/drawing.py
+msgid "This view is already broken: remove its break first (Delete)."
+msgstr "Pandangan ini sudah diputus: buang dahulu pemutusannya (Hapus)."
+
+#: fission180/drawing.py
+msgid "Two points of the cut line are the same: click different points."
+msgstr "Dua titik garis potong sama: klik titik yang berbeda."
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "Type how far behind the cut the section shows (more than 0)."
+msgstr "Ketik seberapa jauh di belakang potongan yang ditampilkan (lebih dari 0)."
+
+#: fission180/drawing.py
+msgid "Type some text: a text note cannot be empty."
+msgstr "Ketik teks: catatan teks tidak boleh kosong."
+
+#: fission180/drawing.py
+msgid "{n} dimension measured straight across the view cannot be shown at this angle: hidden until the view is turned by a multiple of 90 degrees again."
+msgid_plural "{n} dimensions measured straight across the view cannot be shown at this angle: hidden until the view is turned by a multiple of 90 degrees again."
+msgstr[0] "{n} dimensi yang diukur lurus melintasi pandangan tidak dapat ditampilkan pada sudut ini: disembunyikan sampai pandangan diputar lagi ke kelipatan 90 derajat."
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "{view} already has the letter {letter}: choose another."
+msgstr "{view} sudah memakai huruf {letter}: pilih huruf lain."
+
+#: fission180/drawing_annot.py
+msgid "Arc Length"
+msgstr "Panjang Busur"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Datum"
+msgstr "Datum"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Feature Control Frame"
+msgstr "Bingkai Kontrol Fitur"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Hole and Thread Note"
+msgstr "Catatan Lubang dan Ulir"
+
+#: fission180/drawing_annot.py
+msgid "Hole Tags"
+msgstr "Label Lubang"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Leader"
+msgstr "Garis Penunjuk"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Ordinate Dimension"
+msgstr "Dimensi Ordinat"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Revision Cloud"
+msgstr "Awan Revisi"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Revision Marker"
+msgstr "Tanda Revisi"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_pcb_ui.py
+#: fission180/prefs_core.py
+msgid "Sketch"
+msgstr "Sketsa"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Surface Texture"
+msgstr "Tekstur Permukaan"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Welding Symbol"
+msgstr "Simbol Las"
+
+#: fission180/drawing_annot_core.py
+msgid "Angularity"
+msgstr "Kemiringan"
+
+#: fission180/drawing_annot_core.py
+msgid "Arrow side"
+msgstr "Sisi panah"
+
+#: fission180/drawing_annot_core.py
+msgctxt "surface texture symbol"
+msgid "Basic"
+msgstr "Dasar"
+
+#: fission180/drawing_annot_core.py
+msgid "Bevel groove"
+msgstr "Kampuh bevel"
+
+#: fission180/drawing_annot_core.py
+msgid "Both sides"
+msgstr "Kedua sisi"
+
+#: fission180/drawing_annot_core.py
+msgid "Circular Runout"
+msgstr "Runout Melingkar"
+
+#: fission180/drawing_annot_core.py
+msgid "Circularity"
+msgstr "Kebulatan"
+
+#: fission180/drawing_annot_core.py
+msgid "Concentricity"
+msgstr "Konsentrisitas"
+
+#: fission180/drawing_annot_core.py
+msgid "Cylindricity"
+msgstr "Kesilindrisan"
+
+#: fission180/drawing_annot_core.py
+msgctxt "kind of weld"
+msgid "Fillet"
+msgstr "Fillet"
+
+#: fission180/drawing_annot_core.py
+msgid "Flatness"
+msgstr "Kerataan"
+
+#: fission180/drawing_annot_core.py
+msgid "Least material (L)"
+msgstr "Material minimum (L)"
+
+#: fission180/drawing_annot_core.py
+msgid "Material removal prohibited"
+msgstr "Material tidak boleh dibuang"
+
+#: fission180/drawing_annot_core.py
+msgid "Material removal required"
+msgstr "Material harus dibuang"
+
+#: fission180/drawing_annot_core.py
+msgid "Maximum material (M)"
+msgstr "Material maksimum (M)"
+
+#: fission180/drawing_annot_core.py
+msgid "Other side"
+msgstr "Sisi seberang"
+
+#: fission180/drawing_annot_core.py
+msgid "Parallelism"
+msgstr "Kesejajaran"
+
+#: fission180/drawing_annot_core.py
+msgid "Perpendicularity"
+msgstr "Ketegaklurusan"
+
+#: fission180/drawing_annot_core.py
+msgid "Plug / slot"
+msgstr "Plug / slot"
+
+#: fission180/drawing_annot_core.py
+msgctxt "geometric tolerance"
+msgid "Position"
+msgstr "Posisi"
+
+#: fission180/drawing_annot_core.py
+msgid "Profile of a Line"
+msgstr "Profil Garis"
+
+#: fission180/drawing_annot_core.py
+msgid "Profile of a Surface"
+msgstr "Profil Permukaan"
+
+#: fission180/drawing_annot_core.py
+msgctxt "kind of weld"
+msgid "Spot"
+msgstr "Titik"
+
+#: fission180/drawing_annot_core.py
+msgid "Square groove"
+msgstr "Kampuh persegi"
+
+#: fission180/drawing_annot_core.py
+msgid "Straightness"
+msgstr "Kelurusan"
+
+#: fission180/drawing_annot_core.py
+#: fission180/form_entries.py
+#: fission180/generative_panels.py
+#: fission180/generative_ui.py
+msgid "Symmetry"
+msgstr "Simetri"
+
+#: fission180/drawing_annot_core.py
+msgid "Total Runout"
+msgstr "Runout Total"
+
+#: fission180/drawing_annot_core.py
+msgid "U groove"
+msgstr "Kampuh U"
+
+#: fission180/drawing_annot_core.py
+msgid "V groove"
+msgstr "Kampuh V"
+
+#: fission180/drawing_annot_ui.py
+msgid "(the measured value)"
+msgstr "(nilai terukur)"
+
+#: fission180/drawing_annot_ui.py
+msgid "A cloud round what changed, with its revision's letter"
+msgstr "Awan di sekeliling yang berubah, dengan huruf revisinya"
+
+#: fission180/drawing_annot_ui.py
+msgid "A datum is named with letters (A, B, C...)."
+msgstr "Datum dinamai dengan huruf (A, B, C...)."
+
+#: fission180/drawing_annot_ui.py
+msgid "A datum letter on a feature's edge"
+msgstr "Huruf datum pada tepi fitur"
+
+#: fission180/drawing_annot_ui.py
+msgid "A geometric tolerance (GD&T) with its datums"
+msgstr "Toleransi geometris (GD&T) beserta datumnya"
+
+#: fission180/drawing_annot_ui.py
+msgid "A surface finish symbol (roughness, lay)"
+msgstr "Simbol kekasaran permukaan (kekasaran, arah bekas pengerjaan)"
+
+#: fission180/drawing_annot_ui.py
+msgid "A triangle with a revision letter next to what changed"
+msgstr "Segitiga dengan huruf revisi di samping yang berubah"
+
+#: fission180/drawing_annot_ui.py
+msgid "A weld's type, side, size and length on its joint"
+msgstr "Jenis, sisi, ukuran, dan panjang las pada sambungannya"
+
+#: fission180/drawing_annot_ui.py
+msgid "All around"
+msgstr "Keliling"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_settings_ui.py
+msgid "Alternate precision"
+msgstr "Presisi satuan alternatif"
+
+#: fission180/drawing_annot_ui.py
+msgid "Alternate units ({other})"
+msgstr "Satuan alternatif ({other})"
+
+#: fission180/drawing_annot_ui.py
+msgid "An arrow on an edge and a note"
+msgstr "Panah pada tepi dan catatan"
+
+#: fission180/drawing_annot_ui.py
+msgid "An isometric view cannot be dimensioned."
+msgstr "Pandangan isometrik tidak dapat diberi dimensi."
+
+#: fission180/drawing_annot_ui.py
+msgid "An isometric view cannot be dimensioned: pick a front, top or side view."
+msgstr "Pandangan isometrik tidak dapat diberi dimensi: pilih pandangan depan, atas, atau samping."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_menu_ui.py
+msgid "Annotation"
+msgstr "Anotasi"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Arc Length Dimension"
+msgstr "Dimensi Panjang Busur"
+
+#: fission180/drawing_annot_ui.py
+msgid "As the drawing (hidden)"
+msgstr "Sesuai gambar teknik (disembunyikan)"
+
+#: fission180/drawing_annot_ui.py
+msgid "As the drawing (shown)"
+msgstr "Sesuai gambar teknik (ditampilkan)"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Baseline Dimension"
+msgstr "Dimensi Garis Dasar"
+
+#: fission180/drawing_annot_ui.py
+msgid "Basic (in a box, no tolerance)"
+msgstr "Dasar (dalam kotak, tanpa toleransi)"
+
+#: fission180/drawing_annot_ui.py
+msgid "Basis"
+msgstr "Basis"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Chain Dimension"
+msgstr "Dimensi Berantai"
+
+#: fission180/drawing_annot_ui.py
+msgid "Change the dimension's text and tolerance; it shows on the sheet. OK keeps it."
+msgstr "Ubah teks dan toleransi dimensi; hasilnya tampil pada lembar. OK menyimpannya."
+
+#: fission180/drawing_annot_ui.py
+msgid "Change the fields, then OK."
+msgstr "Ubah isiannya, lalu OK."
+
+#: fission180/drawing_annot_ui.py
+msgid "Change the fields, then OK. Drag it on the sheet to move it."
+msgstr "Ubah isiannya, lalu OK. Seret pada lembar untuk memindahkannya."
+
+#: fission180/drawing_annot_ui.py
+msgid "Characteristic"
+msgstr "Karakteristik"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Choose the revision, then OK."
+msgstr "Pilih revisi, lalu OK."
+
+#: fission180/drawing_annot_ui.py
+msgid "clearance fit"
+msgstr "suaian longgar"
+
+#: fission180/drawing_annot_ui.py
+msgid "clearance {least} to {most}"
+msgstr "kelonggaran {least} sampai {most}"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner or a circle (its centre is used)."
+msgstr "Klik titik sudut atau lingkaran (pusatnya yang dipakai)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner, an edge or a circle of a view."
+msgstr "Klik titik sudut, tepi, atau lingkaran pada pandangan."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner, an edge or a circle of the same view."
+msgstr "Klik titik sudut, tepi, atau lingkaran pada pandangan yang sama."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner, an edge's end or a circle of the same view."
+msgstr "Klik titik sudut, ujung tepi, atau lingkaran pada pandangan yang sama."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a horizontal or vertical dimension (make one with Dimension first)."
+msgstr "Klik dimensi horizontal atau vertikal (buat dahulu dengan Dimensi)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a point other than the one the dimension starts from."
+msgstr "Klik titik selain titik awal dimensi."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a point to dimension from the origin."
+msgstr "Klik titik yang akan diukur dari titik asal."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_ui.py
+msgid "Click a straight edge."
+msgstr "Klik tepi lurus."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an arc (part of a circle): a whole circle takes a diameter."
+msgstr "Klik busur (bagian lingkaran): lingkaran penuh memakai diameter."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an arc of a view."
+msgstr "Klik busur pada pandangan."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an edge of a view for the leader (or empty paper for a frame alone)."
+msgstr "Klik tepi pada pandangan untuk garis penunjuk (atau kertas kosong untuk bingkai saja)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an edge of a view."
+msgstr "Klik tepi pada pandangan."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an edge, then where it goes, first."
+msgstr "Klik tepi dahulu, lalu tempatnya."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an existing linear dimension, near the end to start from."
+msgstr "Klik dimensi linear yang sudah ada, di dekat ujung yang menjadi awalnya."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click on an edge of a view (the {title} attaches to it)."
+msgstr "Klik pada tepi suatu pandangan ({title} menempel padanya)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click one corner of the area that changed."
+msgstr "Klik satu sudut area yang berubah."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the edge of a hole (a circle) on a view."
+msgstr "Klik tepi lubang (lingkaran) pada pandangan."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the edge of the joint (the arrow points at it)."
+msgstr "Klik tepi sambungan (yang ditunjuk panah)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the first of two straight edges."
+msgstr "Klik yang pertama dari dua tepi lurus."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the next point to dimension; Enter or Esc when done."
+msgstr "Klik titik berikutnya yang akan diukur; Enter atau Esc jika selesai."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_sketch_core.py
+msgid "Click the opposite corner a little further away."
+msgstr "Klik sudut seberangnya sedikit lebih jauh."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the opposite corner."
+msgstr "Klik sudut seberangnya."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the origin: a corner, an edge's end or a circle's centre of a view."
+msgstr "Klik titik asal: titik sudut, ujung tepi, atau pusat lingkaran pada pandangan."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+#: fission180/tips/solid.py
+msgid "Click the second edge."
+msgstr "Klik tepi kedua."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_sketch_ui.py
+#: fission180/tips/electronics.py
+msgid "Click where it goes."
+msgstr "Klik tempatnya."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the datum's box goes."
+msgstr "Klik tempat kotak datumnya."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the frame goes."
+msgstr "Klik tempat bingkainya."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the marker goes (next to what changed)."
+msgstr "Klik tempat tandanya (di samping yang berubah)."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click where the note goes."
+msgstr "Klik tempat catatannya."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click where the reference line starts."
+msgstr "Klik tempat garis referensi dimulai."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the symbol goes (on the edge, or away from it for a leader)."
+msgstr "Klik tempat simbolnya (pada tepi, atau di luar tepi untuk memakai garis penunjuk)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the text goes, then type it."
+msgstr "Klik tempat teksnya, lalu ketik teksnya."
+
+#: fission180/drawing_annot_ui.py
+msgid "Composite (a second row)"
+msgstr "Komposit (baris kedua)"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Datum Identifier"
+msgstr "Penanda Datum"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_ui.py
+#: fission180/electronics_pcb_dimension.py
+#: fission180/electronics_pcb_ui.py
+msgid "Dimension"
+msgstr "Dimensi"
+
+#: fission180/drawing_annot_ui.py
+msgid "Dimensions from one end of an existing dimension, stacked"
+msgstr "Dimensi dari satu ujung dimensi yang sudah ada, ditumpuk"
+
+#: fission180/drawing_annot_ui.py
+msgid "Dimensions one after the other, on the line of an existing dimension"
+msgstr "Dimensi satu demi satu, pada garis dimensi yang sudah ada"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/plastic_advice_ui.py
+msgid "Display"
+msgstr "Tampilan"
+
+#: fission180/drawing_annot_ui.py
+msgid "Distances from one origin, each value at the end of a leader"
+msgstr "Jarak dari satu titik asal, setiap nilai di ujung garis penunjuk"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Edge Extension"
+msgstr "Perpanjangan Tepi"
+
+#: fission180/drawing_annot_ui.py
+msgid "Edges extended. Click two more edges, or Enter / Esc."
+msgstr "Tepi diperpanjang. Klik dua tepi lagi, atau Enter / Esc."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_menu_ui.py
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_marks.py
+msgid "Edit Dimension"
+msgstr "Edit Dimensi"
+
+#: fission180/drawing_annot_ui.py
+msgid "Extend two edges to where they meet (a rounded corner's sharp corner)"
+msgstr "Perpanjang dua tepi sampai titik temunya (sudut tajam dari sudut yang dibulatkan)"
+
+#: fission180/drawing_annot_ui.py
+msgid "Field weld"
+msgstr "Las lapangan"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_dims_core.py
+#: fission180/hardware_ui.py
+#: fission180/hole_ui.py
+msgctxt "fit of a hole and a shaft"
+msgid "Fit"
+msgstr "Suaian"
+
+#: fission180/drawing_annot_ui.py
+msgid "Fit type"
+msgstr "Jenis suaian"
+
+#: fission180/drawing_annot_ui.py
+msgid "Hole class"
+msgstr "Kelas lubang"
+
+#: fission180/drawing_annot_ui.py
+msgid "Insert the {name} sign"
+msgstr "Sisipkan tanda {name}"
+
+#: fission180/drawing_annot_ui.py
+msgid "interference fit"
+msgstr "suaian sesak"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "surface texture: the direction of the tool marks"
+msgid "Lay"
+msgstr "Arah bekas pengerjaan"
+
+#: fission180/drawing_annot_ui.py
+msgid "Leading zeros"
+msgstr "Nol di depan"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_pcb_editor.py
+#: fission180/electronics_pcb_tools.py
+msgid "Length"
+msgstr "Panjang"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "tolerance"
+msgid "Lower"
+msgstr "Bawah"
+
+#: fission180/drawing_annot_ui.py
+msgid "Material condition"
+msgstr "Kondisi material"
+
+#: fission180/drawing_annot_ui.py
+msgid "Measured"
+msgstr "Terukur"
+
+#: fission180/drawing_annot_ui.py
+msgid "Move out and click where the dimension goes."
+msgstr "Gerakkan mouse ke luar dan klik tempat dimensinya."
+
+#: fission180/drawing_annot_ui.py
+msgid "Move up or down (x) or sideways (y) and click where the value goes."
+msgstr "Gerakkan mouse ke atas atau ke bawah (x) atau ke samping (y) dan klik tempat nilainya."
+
+#: fission180/drawing_annot_ui.py
+msgid "Note"
+msgstr "Catatan"
+
+#: fission180/drawing_annot_ui.py
+msgid "Override value"
+msgstr "Nilai pengganti"
+
+#: fission180/drawing_annot_ui.py
+msgid "Pick from the same view as the origin."
+msgstr "Pilih dari pandangan yang sama dengan titik asal."
+
+#: fission180/drawing_annot_ui.py
+msgid "Placed. Click another arc, or Enter / Esc."
+msgstr "Ditempatkan. Klik busur lain, atau Enter / Esc."
+
+#: fission180/drawing_annot_ui.py
+msgid "Placed. Click the next point; Enter or Esc when done."
+msgstr "Ditempatkan. Klik titik berikutnya; Enter atau Esc jika selesai."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/measure_ui.py
+#: fission180/prefs_core.py
+msgid "Precision"
+msgstr "Presisi"
+
+#: fission180/drawing_annot_ui.py
+msgid "Primary datum"
+msgstr "Datum primer"
+
+#: fission180/drawing_annot_ui.py
+msgid "Reference (in parentheses)"
+msgstr "Referensi (dalam tanda kurung)"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_core.py
+#: fission180/electronics_sch_panels.py
+#: fission180/simulation_results_core.py
+msgid "Revision"
+msgstr "Revisi"
+
+#: fission180/drawing_annot_ui.py
+msgid "Roughness"
+msgstr "Kekasaran"
+
+#: fission180/drawing_annot_ui.py
+msgid "Secondary datum"
+msgstr "Datum sekunder"
+
+#: fission180/drawing_annot_ui.py
+msgid "Select one dimension on the sheet (or double-click it)."
+msgstr "Pilih satu dimensi pada lembar (atau klik ganda)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Shaft class"
+msgstr "Kelas poros"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+msgid "Side"
+msgstr "Sisi"
+
+#: fission180/drawing_annot_ui.py
+msgid "Symbol"
+msgstr "Simbol"
+
+#: fission180/drawing_annot_ui.py
+msgid "Symbols"
+msgstr "Simbol"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "welding symbol: the note at its end"
+msgid "Tail"
+msgstr "Ekor"
+
+#: fission180/drawing_annot_ui.py
+msgid "Tertiary datum"
+msgstr "Datum tersier"
+
+#: fission180/drawing_annot_ui.py
+msgid "Text after"
+msgstr "Teks sesudah"
+
+#: fission180/drawing_annot_ui.py
+msgid "Text before"
+msgstr "Teks sebelum"
+
+#: fission180/drawing_annot_ui.py
+msgid "That dimension's end is not a point Fission 180 can measure from."
+msgstr "Ujung dimensi itu bukan titik yang dapat dipakai Fission 180 sebagai acuan pengukuran."
+
+#: fission180/drawing_annot_ui.py
+msgid "The Dimension dialog of the selected dimension (or double-click it)"
+msgstr "Dialog Dimensi untuk dimensi yang dipilih (atau klik ganda dimensinya)"
+
+#: fission180/drawing_annot_ui.py
+msgid "The length along an arc"
+msgstr "Panjang sepanjang busur"
+
+#: fission180/drawing_annot_ui.py
+msgid "The note is placed. Click the next hole, or Enter / Esc to finish."
+msgstr "Catatan ditempatkan. Klik lubang berikutnya, atau Enter / Esc untuk selesai."
+
+#: fission180/drawing_annot_ui.py
+msgid "This dimension follows its points by itself: drag it to move its value, Delete to remove it."
+msgstr "Dimensi ini mengikuti titik-titiknya dengan sendirinya: seret untuk memindahkan nilainya, Hapus untuk membuangnya."
+
+#: fission180/drawing_annot_ui.py
+msgid "This dimension is the"
+msgstr "Dimensi ini adalah"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/flatpattern_ui.py
+#: fission180/form_entries.py
+#: fission180/form_modify.py
+msgid "Tolerance"
+msgstr "Toleransi"
+
+#: fission180/drawing_annot_ui.py
+msgid "Tolerance precision"
+msgstr "Presisi toleransi"
+
+#: fission180/drawing_annot_ui.py
+msgid "Trailing zeros"
+msgstr "Nol di belakang"
+
+#: fission180/drawing_annot_ui.py
+msgid "transition fit"
+msgstr "suaian transisi"
+
+#: fission180/drawing_annot_ui.py
+msgid "Type a number for the lower tolerance (like 0.1 or -0.05)."
+msgstr "Ketik angka untuk toleransi bawah (misalnya 0,1 atau -0,05)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Type a number for the upper tolerance (like 0.1 or -0.05)."
+msgstr "Ketik angka untuk toleransi atas (misalnya 0,1 atau -0,05)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the datum's letter."
+msgstr "Ketik huruf datum."
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the leader's text (or Cancel)."
+msgstr "Ketik teks garis penunjuk (atau Batal)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the tolerance as a number (like 0.1) in row 2."
+msgstr "Ketik toleransi sebagai angka (misalnya 0,1) di baris 2."
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the tolerance as a number (like 0.1)."
+msgstr "Ketik toleransi sebagai angka (misalnya 0,1)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Units ({unit})"
+msgstr "Satuan ({unit})"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "tolerance"
+msgid "Upper"
+msgstr "Atas"
+
+#: fission180/drawing_annot_ui.py
+msgid "Weld"
+msgstr "Las"
+
+#: fission180/drawing_annot_ui.py
+msgid "What a hole or thread is (size, depth, thread, count), on its edge"
+msgstr "Keterangan lubang atau ulir (ukuran, kedalaman, ulir, jumlah), pada tepinya"
+
+#: fission180/drawing_annot_ui.py
+msgid "{dimension} placed. Click the next point, or Enter / Esc."
+msgstr "{dimension} ditempatkan. Klik titik berikutnya, atau Enter / Esc."
+
+#: fission180/drawing_annot_ui.py
+msgid "{field} (row 2)"
+msgstr "{field} (baris 2)"
+
+#: fission180/drawing_annot_ui.py
+msgid "{hole}/{shaft} at {size}: hole {hole_min} to {hole_max}, shaft {shaft_min} to {shaft_max}"
+msgstr "{hole}/{shaft} pada {size}: lubang {hole_min} sampai {hole_max}, poros {shaft_min} sampai {shaft_max}"
+
+#: fission180/drawing_annot_ui.py
+msgid "⌀ (a round zone)"
+msgstr "⌀ (zona bulat)"
+
+#: fission180/drawing_arrange.py
+msgid "Choose Stack or Align."
+msgstr "Pilih Tumpuk atau Selaraskan."
+
+#: fission180/drawing_arrange.py
+msgid "Closer than {least} mm the values would touch the lines: type more."
+msgstr "Jika lebih rapat dari {least} mm, nilainya akan menyentuh garis: ketik nilai yang lebih besar."
+
+#: fission180/drawing_arrange.py
+msgid "it has no dimension line to move"
+msgstr "dimensi ini tidak memiliki garis dimensi yang dapat dipindahkan"
+
+#: fission180/drawing_arrange.py
+msgid "The base must be a length or an angle (not a radius or diameter)."
+msgstr "Dimensi dasar harus berupa panjang atau sudut (bukan jari-jari atau diameter)."
+
+#: fission180/drawing_arrange_core.py
+msgid "an angle and a length cannot be arranged together"
+msgstr "sudut dan panjang tidak dapat ditata bersama"
+
+#: fission180/drawing_arrange_core.py
+msgid "it is not about the same corner as the base dimension"
+msgstr "tidak mengacu pada titik sudut yang sama dengan dimensi dasar"
+
+#: fission180/drawing_arrange_core.py
+msgid "it is not parallel to the base dimension"
+msgstr "tidak sejajar dengan dimensi dasar"
+
+#: fission180/drawing_arrange_core.py
+msgid "These dimensions overlap along the line, so they cannot stand on one line: choose Stack, or leave out the ones that overlap."
+msgstr "Dimensi ini bertumpang tindih di sepanjang garis, jadi tidak dapat berada pada satu garis: pilih Tumpuk, atau tinggalkan yang bertumpang tindih."
+
+#: fission180/drawing_arrange_ui.py
+#: fission180/ribbon_config.py
+msgid "Arrange Dimensions"
+msgstr "Tata Dimensi"
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click a base dimension, then the ones to arrange with it."
+msgstr "Klik dimensi dasar, lalu dimensi yang akan ditata bersamanya."
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click a length or an angle dimension."
+msgstr "Klik dimensi panjang atau sudut."
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click the base dimension: the one that stays where it is."
+msgstr "Klik dimensi dasar: yang tetap di tempatnya."
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click the dimensions to arrange with it."
+msgstr "Klik dimensi yang akan ditata bersamanya."
+
+#: fission180/drawing_arrange_ui.py
+msgid "Space dimensions evenly from a base dimension, or put them on one line"
+msgstr "Atur jarak dimensi secara merata dari dimensi dasar, atau tempatkan pada satu garis"
+
+#: fission180/drawing_arrange_ui.py
+#: fission180/form_entries.py
+#: fission180/parameters.py
+#: fission180/pattern_sizes.py
+msgid "Spacing"
+msgstr "Jarak Antar"
+
+#: fission180/drawing_arrange_ui.py
+msgid "Stack"
+msgstr "Tumpuk"
+
+#: fission180/drawing_arrange_ui.py
+msgid "{count} arranged. Click more, or one again to let it go."
+msgstr "{count} ditata. Klik lainnya, atau klik lagi salah satu untuk melepasnya."
+
+#: fission180/drawing_breakout.py
+msgid "A breakout goes on a base or projected view (not on a section, detail or broken view)."
+msgstr "Potongan setempat dibuat pada pandangan dasar atau proyeksi (bukan pada pandangan potongan, detail, atau putus)."
+
+#: fission180/drawing_breakout.py
+msgid "A breakout needs a view seen square on (front, top, side), not an isometric one."
+msgstr "Potongan setempat memerlukan pandangan yang dilihat tegak lurus (depan, atas, samping), bukan isometrik."
+
+#: fission180/drawing_breakout.py
+msgid "An exploded view takes no breakout: make the breakout on a view of the design as it is (Representation: Model)."
+msgstr "Pandangan terurai tidak dapat diberi potongan setempat: buat potongannya pada pandangan desain apa adanya (Representasi: Model)."
+
+#: fission180/drawing_breakout.py
+msgid "Click at least three points around the area to break out."
+msgstr "Klik setidaknya tiga titik di sekeliling area yang akan dipotong."
+
+#: fission180/drawing_breakout.py
+#: fission180/drawing_exploded.py
+msgid "The view shows no parts."
+msgstr "Pandangan tidak menampilkan part."
+
+#: fission180/drawing_breakout.py
+msgid "This view has a breakout already: double-click it to change or remove it."
+msgstr "Pandangan ini sudah memiliki potongan setempat: klik ganda untuk mengubah atau membuangnya."
+
+#: fission180/drawing_breakout.py
+#: fission180/drawing_breakout_ui.py
+msgid "Type how deep the breakout goes (more than 0)."
+msgstr "Ketik kedalaman potongan setempat (lebih dari 0)."
+
+#: fission180/drawing_breakout_ui.py
+msgid "A breakout needs a front, top or side view."
+msgstr "Potongan setempat memerlukan pandangan depan, atas, atau samping."
+
+#: fission180/drawing_breakout_ui.py
+#: fission180/ribbon_config.py
+msgid "Breakout Section View"
+msgstr "Pandangan Potongan Setempat"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Change the depth, then OK."
+msgstr "Ubah kedalamannya, lalu OK."
+
+#: fission180/drawing_breakout_ui.py
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+msgid "Click a base or projected view."
+msgstr "Klik pandangan dasar atau proyeksi."
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click at least three points around the area."
+msgstr "Klik setidaknya tiga titik di sekeliling area."
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click more points, or the first point again (or Enter) to close it."
+msgstr "Klik titik lainnya, atau titik pertama lagi (atau Enter) untuk menutupnya."
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click the points of a boundary around what should show inside."
+msgstr "Klik titik-titik batas di sekeliling bagian dalam yang harus terlihat."
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click the view and a closed boundary first."
+msgstr "Klik pandangan dan batas tertutup dahulu."
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click the view to break out."
+msgstr "Klik pandangan yang akan diberi potongan setempat."
+
+#: fission180/drawing_breakout_ui.py
+#: fission180/drawing_dims_core.py
+msgid "Default"
+msgstr "Bawaan"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Depth ({unit})"
+msgstr "Kedalaman ({unit})"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Edit Breakout"
+msgstr "Edit Potongan Setempat"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Half the depth of the parts the view shows"
+msgstr "Setengah kedalaman part yang ditampilkan pandangan"
+
+#: fission180/drawing_breakout_ui.py
+msgid "How deep the cut goes from the front of the parts"
+msgstr "Kedalaman potongan dari sisi depan part"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Remove Breakout"
+msgstr "Buang Potongan Setempat"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Take material away inside a boundary on a view, to show what lies inside"
+msgstr "Buang material di dalam batas pada pandangan, untuk menampilkan isinya"
+
+#: fission180/drawing_breakout_ui.py
+msgid "This view has a breakout already: double-click it to change it."
+msgstr "Pandangan ini sudah memiliki potongan setempat: klik ganda untuk mengubahnya."
+
+#: fission180/drawing_configtable.py
+msgid "The design has no configured column {columns}."
+msgstr "Desain tidak memiliki kolom konfigurasi {columns}."
+
+#: fission180/drawing_configtable.py
+msgid "This design has no configurations: CONFIGURE > Create Configured Design makes them."
+msgstr "Desain ini tidak memiliki konfigurasi: KONFIGURASI > Buat Desain Terkonfigurasi membuatnya."
+
+#: fission180/drawing_configtable_ui.py
+msgid "A row for each configuration of the design, with the columns you pick"
+msgstr "Satu baris untuk setiap konfigurasi desain, dengan kolom pilihan Anda"
+
+#: fission180/drawing_configtable_ui.py
+msgid "Change the columns, then OK."
+msgstr "Ubah kolomnya, lalu OK."
+
+#: fission180/drawing_configtable_ui.py
+#: fission180/drawing_ui.py
+msgid "Click where the table goes first."
+msgstr "Klik tempat tabelnya dahulu."
+
+#: fission180/drawing_configtable_ui.py
+#: fission180/drawing_holetable_ui.py
+msgid "Click where the table's top left corner goes."
+msgstr "Klik tempat sudut kiri atas tabelnya."
+
+#: fission180/drawing_configtable_ui.py
+msgid "Tick what the table shows; drag a line to change the order"
+msgstr "Centang yang ditampilkan tabel; seret baris untuk mengubah urutannya"
+
+#: fission180/drawing_configuration.py
+msgid "Choose the configuration on the base view."
+msgstr "Pilih konfigurasi pada pandangan dasar."
+
+#: fission180/drawing_configuration.py
+msgid "This view has a breakout: remove it first (double-click inside it), then choose the configuration."
+msgstr "Pandangan ini memiliki potongan setempat: buang dahulu (klik ganda di dalamnya), lalu pilih konfigurasinya."
+
+#: fission180/drawing_core.py
+msgid "A field needs a name, a caption, X, Y, width, height and text size."
+msgstr "Isian memerlukan nama, keterangan, X, Y, lebar, tinggi, dan ukuran teks."
+
+#: fission180/drawing_core.py
+msgid "A field's name has letters, digits and _ only: \"{key}\"."
+msgstr "Nama isian hanya boleh berisi huruf, angka, dan _: \"{key}\"."
+
+#: fission180/drawing_core.py
+msgid "A logo is a PNG or JPEG picture."
+msgstr "Logo adalah gambar PNG atau JPEG."
+
+#: fission180/drawing_core.py
+msgctxt "title block: who approved the drawing"
+msgid "Approved"
+msgstr "Disetujui"
+
+#: fission180/drawing_core.py
+msgctxt "view"
+msgid "Back"
+msgstr "Belakang"
+
+#: fission180/drawing_core.py
+msgid "Both picks are at the same point: pick two different places."
+msgstr "Kedua pilihan berada di titik yang sama: pilih dua tempat yang berbeda."
+
+#: fission180/drawing_core.py
+msgctxt "title block: who checked the drawing"
+msgid "Checked"
+msgstr "Diperiksa"
+
+#: fission180/drawing_core.py
+#: fission180/electronics_sch_panels.py
+#: fission180/versions_ui.py
+msgid "Date"
+msgstr "Tanggal"
+
+#: fission180/drawing_core.py
+msgid "Drawn By"
+msgstr "Digambar Oleh"
+
+#: fission180/drawing_core.py
+msgid "Every field needs a name."
+msgstr "Setiap isian memerlukan nama."
+
+#: fission180/drawing_core.py
+#: fission180/thread_ui.py
+msgid "Full Length"
+msgstr "Panjang Penuh"
+
+#: fission180/drawing_core.py
+#: fission180/electronics_pcb_dialogs.py
+#: fission180/generative_explore.py
+#: fission180/generative_panels.py
+msgid "Material"
+msgstr "Material"
+
+#: fission180/drawing_core.py
+msgctxt "tangent edges: not drawn"
+msgid "Off"
+msgstr "Nonaktif"
+
+#: fission180/drawing_core.py
+msgid "One of the lines has no length."
+msgstr "Salah satu garis tidak memiliki panjang."
+
+#: fission180/drawing_core.py
+msgid "Pick one or two things for a dimension."
+msgstr "Pilih satu atau dua objek untuk dimensi."
+
+#: fission180/drawing_core.py
+#: fission180/drawing_ui.py
+msgctxt "of a drawing, like 1:2"
+msgid "Scale"
+msgstr "Skala"
+
+#: fission180/drawing_core.py
+msgctxt "of a drawing"
+msgid "Sheet"
+msgstr "Lembar"
+
+#: fission180/drawing_core.py
+msgid "That picture is too big for a title block: use one under 1.5 MB."
+msgstr "Gambar itu terlalu besar untuk etiket: gunakan yang kurang dari 1,5 MB."
+
+#: fission180/drawing_core.py
+msgid "The field \"{key}\" needs numbers for X, Y, width, height, size."
+msgstr "Isian \"{key}\" memerlukan angka untuk X, Y, lebar, tinggi, ukuran."
+
+#: fission180/drawing_core.py
+msgid "The field \"{key}\" reaches outside the title block ({width} x {height} mm)."
+msgstr "Isian \"{key}\" melewati batas etiket ({width} x {height} mm)."
+
+#: fission180/drawing_core.py
+msgid "The logo is not a PNG or JPEG picture."
+msgstr "Logo ini bukan gambar PNG atau JPEG."
+
+#: fission180/drawing_core.py
+msgid "The title block's width and height are numbers of millimetres."
+msgstr "Lebar dan tinggi etiket adalah angka dalam milimeter."
+
+#: fission180/drawing_core.py
+msgid "This curve has no simple size: pick its end points instead."
+msgstr "Kurva ini tidak memiliki ukuran sederhana: pilih titik-titik ujungnya."
+
+#: fission180/drawing_core.py
+#: fission180/electronics_sch_panels.py
+#: fission180/simulation_results_panels.py
+msgid "Title"
+msgstr "Judul"
+
+#: fission180/drawing_core.py
+msgid "Two fields are named \"{key}\": give each its own name."
+msgstr "Dua isian bernama \"{key}\": beri masing-masing nama sendiri."
+
+#: fission180/drawing_core.py
+#: fission180/drawing_ui.py
+#: fission180/hardware_ui.py
+#: fission180/insert_ui.py
+msgid "Units"
+msgstr "Satuan"
+
+#: fission180/drawing_core.py
+msgid "Visible and Hidden Edges"
+msgstr "Tepi Terlihat dan Tersembunyi"
+
+#: fission180/drawing_core.py
+msgid "Visible Edges"
+msgstr "Tepi Terlihat"
+
+#: fission180/drawing_cut.py
+msgid "Leave at least one part ticked: the section cuts it."
+msgstr "Biarkan setidaknya satu part tercentang: part itu yang dipotong."
+
+#: fission180/drawing_dims_core.py
+msgid "A symmetric tolerance is the same size both ways (±): give it as a positive number ({size} gives ±{size}), or use Deviation for a lower tolerance of its own."
+msgstr "Toleransi simetris sama besar ke kedua arah (±): ketik sebagai angka positif ({size} menghasilkan ±{size}), atau gunakan Penyimpangan untuk toleransi bawah tersendiri."
+
+#: fission180/drawing_dims_core.py
+msgid "An angle has no ISO fit: choose another tolerance."
+msgstr "Sudut tidak memiliki suaian ISO: pilih toleransi lain."
+
+#: fission180/drawing_dims_core.py
+msgid "Arc length"
+msgstr "Panjang busur"
+
+#: fission180/drawing_dims_core.py
+#: fission180/hole_ui.py
+#: fission180/thread_ui.py
+msgctxt "tolerance class, like H7"
+msgid "Class"
+msgstr "Kelas"
+
+#: fission180/drawing_dims_core.py
+msgid "Class and tolerances"
+msgstr "Kelas dan toleransi"
+
+#: fission180/drawing_dims_core.py
+#: fission180/hole_ui.py
+#: fission180/plastic_boss_ui.py
+msgid "Counterbore"
+msgstr "Counterbore"
+
+#: fission180/drawing_dims_core.py
+#: fission180/hole_ui.py
+#: fission180/plastic_boss_ui.py
+msgid "Countersink"
+msgstr "Countersink"
+
+#: fission180/drawing_dims_core.py
+msgid "Degree"
+msgstr "Derajat"
+
+#: fission180/drawing_dims_core.py
+#: fission180/emboss_ui.py
+#: fission180/hole_ui.py
+#: fission180/parameters.py
+msgid "Depth"
+msgstr "Kedalaman"
+
+#: fission180/drawing_dims_core.py
+msgid "Deviation"
+msgstr "Penyimpangan"
+
+#: fission180/drawing_dims_core.py
+#: fission180/drawing_fits.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_library_ui.py
+msgid "Hole"
+msgstr "Lubang"
+
+#: fission180/drawing_dims_core.py
+msgid "Limits"
+msgstr "Batas"
+
+#: fission180/drawing_dims_core.py
+msgid "Plus / minus"
+msgstr "Plus / minus"
+
+#: fission180/drawing_dims_core.py
+#: fission180/fillet_ui.py
+#: fission180/measure.py
+#: fission180/parameters.py
+msgid "Radius"
+msgstr "Jari-jari"
+
+#: fission180/drawing_dims_core.py
+#: fission180/drawing_fits.py
+msgid "Shaft"
+msgstr "Poros"
+
+#: fission180/drawing_dims_core.py
+msgctxt "the square sign of a drawing dimension"
+msgid "Square"
+msgstr "Persegi"
+
+#: fission180/drawing_dims_core.py
+msgid "The upper tolerance must be above the lower one."
+msgstr "Toleransi atas harus lebih besar daripada toleransi bawah."
+
+#: fission180/drawing_dims_core.py
+msgid "Type the tolerance (the value after ±)."
+msgstr "Ketik toleransinya (nilai setelah ±)."
+
+#: fission180/drawing_exploded.py
+msgid "An exploded view is a base view (not a section or a detail)."
+msgstr "Pandangan terurai adalah pandangan dasar (bukan potongan atau detail)."
+
+#: fission180/drawing_exploded.py
+msgid "An exploded view is drawn from a storyboard of the Animation workspace, and this version of Fission 180 has no Animation workspace yet."
+msgstr "Pandangan terurai digambar dari storyboard di ruang kerja Animasi, dan versi Fission 180 ini belum memiliki ruang kerja Animasi."
+
+#: fission180/drawing_exploded.py
+msgid "deleted configuration"
+msgstr "konfigurasi yang dihapus"
+
+#: fission180/drawing_exploded.py
+msgctxt "the design as it is, in a list of storyboards"
+msgid "Model"
+msgstr "Model"
+
+#: fission180/drawing_exploded.py
+msgid "This design has no storyboard named \"{name}\" (any more). Choose another one, or Model, in the view's dialog."
+msgstr "Desain ini tidak (lagi) memiliki storyboard bernama \"{name}\". Pilih yang lain, atau Model, di dialog pandangan."
+
+#: fission180/drawing_exploded.py
+msgid "This design has no storyboard yet. Open the Animation workspace (the workspace button > Animation), move the components apart there (Auto Explode), then come back and choose Exploded View."
+msgstr "Desain ini belum memiliki storyboard. Buka ruang kerja Animasi (tombol ruang kerja > Animasi), pisahkan komponennya di sana (Urai Otomatis), lalu kembali dan pilih Pandangan Terurai."
+
+#: fission180/drawing_exploded.py
+msgid "This design has no storyboard yet. Open the Animation workspace (the workspace button > Animation), move the components apart there (Auto Explode), then come back and make the drawing."
+msgstr "Desain ini belum memiliki storyboard. Buka ruang kerja Animasi (tombol ruang kerja > Animasi), pisahkan komponennya di sana (Urai Otomatis), lalu kembali dan buat gambar tekniknya."
+
+#: fission180/drawing_exploded.py
+msgid "This view has a breakout: remove it first (double-click inside it), then choose the storyboard."
+msgstr "Pandangan ini memiliki potongan setempat: buang dahulu (klik ganda di dalamnya), lalu pilih storyboard-nya."
+
+#: fission180/drawing_exploded.py
+msgid "{name} hides every part this view shows, so there is nothing to draw. Show the components again (the eye in the Browser), or choose another storyboard."
+msgstr "{name} menyembunyikan semua part yang ditampilkan pandangan ini, jadi tidak ada yang dapat digambar. Tampilkan lagi komponennya (ikon mata di Penjelajah), atau pilih storyboard lain."
+
+#: fission180/drawing_export.py
+msgid "A DWG file can only be written by a converter program, and none is installed on this computer: LibreDWG (dxf2dwg), the ODA File Converter or QCAD. Fission 180 writes a DXF instead: AutoCAD and every other DWG program open it. To get DWG files, install one of the three (FreeCAD's Preferences > Import-Export > DWG names its place) and export again."
+msgstr "Berkas DWG hanya dapat ditulis oleh program konverter, dan tidak ada yang terpasang di komputer ini: LibreDWG (dxf2dwg), ODA File Converter, atau QCAD. Sebagai gantinya Fission 180 menulis DXF: AutoCAD dan semua program DWG lain dapat membukanya. Untuk mendapatkan berkas DWG, instal salah satu dari ketiganya (lokasinya diatur di FreeCAD, Preferences > Import-Export > DWG) dan ekspor lagi."
+
+#: fission180/drawing_export.py
+msgid "Export DXF instead."
+msgstr "Ekspor DXF sebagai gantinya."
+
+#: fission180/drawing_export.py
+msgid "That is not a table of this drawing."
+msgstr "Itu bukan tabel dalam gambar teknik ini."
+
+#: fission180/drawing_export_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_configurations_ui.py
+msgid "Export CSV"
+msgstr "Ekspor CSV"
+
+#: fission180/drawing_export_ui.py
+#: fission180/ribbon_config.py
+msgid "Export DWG"
+msgstr "Ekspor DWG"
+
+#: fission180/drawing_export_ui.py
+msgid "Export DXF instead"
+msgstr "Ekspor DXF sebagai Gantinya"
+
+#: fission180/drawing_export_ui.py
+#: fission180/drawing_ui.py
+#: fission180/generative_explore.py
+#: fission180/ribbon_config.py
+msgid "Table"
+msgstr "Tabel"
+
+#: fission180/drawing_export_ui.py
+msgid "That table is no longer on the drawing."
+msgstr "Tabel itu sudah tidak ada pada gambar teknik."
+
+#: fission180/drawing_export_ui.py
+msgid "The parts list (or a bend table) as a CSV file for a spreadsheet"
+msgstr "Daftar part (atau tabel tekukan) sebagai berkas CSV untuk lembar sebar"
+
+#: fission180/drawing_export_ui.py
+msgid "The sheet as a DWG file (needs a DWG converter program; a DXF otherwise)"
+msgstr "Lembar sebagai berkas DWG (memerlukan program konverter DWG; jika tidak ada, DXF)"
+
+#: fission180/drawing_export_ui.py
+msgid "This drawing has no table to export: make the parts list first (TABLES > Parts List), then Export CSV."
+msgstr "Gambar teknik ini tidak memiliki tabel untuk diekspor: buat daftar part dahulu (TABEL > Daftar Part), lalu Ekspor CSV."
+
+#: fission180/drawing_fits.py
+msgid "A fit ends with the shaft's class (small letter), like H7/g6."
+msgstr "Suaian diakhiri kelas poros (huruf kecil), seperti H7/g6."
+
+#: fission180/drawing_fits.py
+msgid "A fit starts with the hole's class (capital letter), like H7/g6."
+msgstr "Suaian diawali kelas lubang (huruf besar), seperti H7/g6."
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Clearance"
+msgstr "Longgar"
+
+#: fission180/drawing_fits.py
+msgid "Close running"
+msgstr "Jalan rapat"
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Force"
+msgstr "Paksa"
+
+#: fission180/drawing_fits.py
+msgid "Free running"
+msgstr "Jalan bebas"
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Interference"
+msgstr "Sesak"
+
+#: fission180/drawing_fits.py
+msgid "ISO fits are tabled for sizes from 0 to {max_size} mm: this size is {size}."
+msgstr "Suaian ISO tersedia dalam tabel untuk ukuran 0 sampai {max_size} mm: ukuran ini {size}."
+
+#: fission180/drawing_fits.py
+msgid "IT{grade} is not a grade Fission 180 knows (1 to 16)."
+msgstr "IT{grade} bukan tingkat toleransi yang dikenal Fission 180 (1 sampai 16)."
+
+#: fission180/drawing_fits.py
+msgid "IT{grade} is not a grade Fission 180 knows (IT1 to IT16)."
+msgstr "IT{grade} bukan tingkat toleransi yang dikenal Fission 180 (IT1 sampai IT16)."
+
+#: fission180/drawing_fits.py
+msgid "Locational clearance"
+msgstr "Penempatan longgar"
+
+#: fission180/drawing_fits.py
+msgid "Locational interference"
+msgstr "Penempatan sesak"
+
+#: fission180/drawing_fits.py
+msgid "Locational transition"
+msgstr "Penempatan transisi"
+
+#: fission180/drawing_fits.py
+msgid "Locational transition (tighter)"
+msgstr "Penempatan transisi (lebih ketat)"
+
+#: fission180/drawing_fits.py
+msgid "Loose running"
+msgstr "Jalan longgar"
+
+#: fission180/drawing_fits.py
+msgid "Medium drive"
+msgstr "Tekan sedang"
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Sliding"
+msgstr "Geser"
+
+#: fission180/drawing_fits.py
+msgid "The {letter} deviation starts above 24 mm (ISO 286): this size is {size}."
+msgstr "Penyimpangan {letter} dimulai di atas 24 mm (ISO 286): ukuran ini {size}."
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Transition"
+msgstr "Transisi"
+
+#: fission180/drawing_fits.py
+msgid "Type a fit like H7/g6 (hole class / shaft class)."
+msgstr "Ketik suaian seperti H7/g6 (kelas lubang / kelas poros)."
+
+#: fission180/drawing_fits.py
+msgid "Type a tolerance class like H7 (hole) or g6 (shaft)."
+msgstr "Ketik kelas toleransi seperti H7 (lubang) atau g6 (poros)."
+
+#: fission180/drawing_fits.py
+msgid "unknown"
+msgstr "tidak diketahui"
+
+#: fission180/drawing_fits.py
+msgid "{letter} is not a shaft letter Fission 180 knows."
+msgstr "{letter} bukan huruf poros yang dikenal Fission 180."
+
+#: fission180/drawing_fits.py
+msgid "{letter} is not a tolerance letter Fission 180 knows (holes {holes}, shafts {shafts})."
+msgstr "{letter} bukan huruf toleransi yang dikenal Fission 180 (lubang {holes}, poros {shafts})."
+
+#: fission180/drawing_holenote.py
+msgid "That circle is no hole or thread: click the edge of a hole (a circle) on a view, where you look straight into the hole."
+msgstr "Lingkaran itu bukan lubang atau ulir: klik tepi lubang (lingkaran) pada pandangan yang melihat lurus ke dalam lubang."
+
+#: fission180/drawing_holetable.py
+msgid "This view shows no hole end on: use a view that looks straight into the holes (the Top view of a plate)."
+msgstr "Pandangan ini tidak menampilkan lubang dari arah lurus: gunakan pandangan yang melihat lurus ke dalam lubang (pandangan Atas sebuah pelat)."
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click a corner (or any point) of the same view."
+msgstr "Klik titik sudut (atau titik mana pun) pada pandangan yang sama."
+
+#: fission180/drawing_holetable_ui.py
+#: fission180/drawing_ui.py
+msgid "Click on a view."
+msgstr "Klik pada pandangan."
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click the origin: the corner X and Y are measured from."
+msgstr "Klik titik asal: titik sudut acuan pengukuran X dan Y."
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click the view whose holes the table lists (it looks straight into them)."
+msgstr "Klik pandangan yang lubangnya dicantumkan tabel (yang melihat lurus ke dalam lubang)."
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click the view, the origin and where the table goes first."
+msgstr "Klik pandangan, titik asal, dan tempat tabelnya dahulu."
+
+#: fission180/drawing_holetable_ui.py
+#: fission180/ribbon_config.py
+msgid "Hole Table"
+msgstr "Tabel Lubang"
+
+#: fission180/drawing_holetable_ui.py
+msgid "Hole table with {n} hole. OK to finish."
+msgid_plural "Hole table with {n} holes. OK to finish."
+msgstr[0] "Tabel lubang dengan {n} lubang. OK untuk selesai."
+
+#: fission180/drawing_holetable_ui.py
+msgid "Place a view first: the hole table lists its holes."
+msgstr "Tempatkan pandangan dahulu: tabel lubang mencantumkan lubangnya."
+
+#: fission180/drawing_holetable_ui.py
+msgid "The holes of a view: tags, X and Y from an origin, size and thread"
+msgstr "Lubang pada pandangan: label, X dan Y dari titik asal, ukuran, dan ulir"
+
+#: fission180/drawing_holetable_ui.py
+msgid "This view shows no hole end on: click a view that looks straight into the holes."
+msgstr "Pandangan ini tidak menampilkan lubang dari arah lurus: klik pandangan yang melihat lurus ke dalam lubang."
+
+#: fission180/drawing_late.py
+msgid "Drawing {page}, which follows the design..."
+msgstr "Menggambar {page}, yang mengikuti desain..."
+
+#: fission180/drawing_late.py
+msgid "Stopped: {page} was not drawn to the end, so nothing was written."
+msgstr "Dihentikan: {page} belum selesai digambar, jadi tidak ada yang ditulis."
+
+#: fission180/drawing_menu_ui.py
+#: fission180/drawing_ui.py
+msgid "Edit Title Block"
+msgstr "Edit Etiket"
+
+#: fission180/drawing_menu_ui.py
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Edit View"
+msgstr "Edit Pandangan"
+
+#: fission180/drawing_menu_ui.py
+msgid "Edit {kind}"
+msgstr "Edit {kind}"
+
+#: fission180/drawing_menu_ui.py
+msgid "Open the dialog of what was right-clicked on the sheet"
+msgstr "Buka dialog untuk objek yang diklik kanan pada lembar"
+
+#: fission180/drawing_pdf.py
+msgid "No PDF to merge."
+msgstr "Tidak ada PDF untuk disatukan."
+
+#: fission180/drawing_pdf.py
+msgid "Object {number} has no end."
+msgstr "Objek {number} tidak memiliki akhir."
+
+#: fission180/drawing_pdf.py
+msgid "Object {number} is not where the PDF's table says."
+msgstr "Objek {number} tidak berada di tempat yang disebut tabel PDF."
+
+#: fission180/drawing_pdf.py
+msgid "PDF {number} has no page tree."
+msgstr "PDF {number} tidak memiliki pohon halaman."
+
+#: fission180/drawing_pdf.py
+msgid "This PDF has no cross-reference table (startxref missing)."
+msgstr "PDF ini tidak memiliki tabel referensi silang (startxref tidak ada)."
+
+#: fission180/drawing_pdf.py
+msgid "This PDF uses a cross-reference stream: it cannot be merged here."
+msgstr "PDF ini memakai aliran referensi silang: tidak dapat disatukan di sini."
+
+#: fission180/drawing_pdf.py
+msgid "This PDF's cross-reference table could not be read."
+msgstr "Tabel referensi silang PDF ini tidak dapat dibaca."
+
+#: fission180/drawing_pdf_export.py
+msgid "cut off"
+msgstr "terpotong"
+
+#: fission180/drawing_pdf_export.py
+msgid "Stopped: no PDF was written."
+msgstr "Dihentikan: tidak ada PDF yang ditulis."
+
+#: fission180/drawing_pdf_export.py
+msgid "There is no sheet to export."
+msgstr "Tidak ada lembar untuk diekspor."
+
+#: fission180/drawing_pdf_export.py
+msgid "Writing the PDF..."
+msgstr "Menulis PDF..."
+
+#: fission180/drawing_print_ui.py
+msgctxt "make the sheet smaller, to the paper"
+msgid "Fit"
+msgstr "Paskan"
+
+#: fission180/drawing_print_ui.py
+msgid "Fit makes the sheet smaller: nothing can be measured on the paper at its scale then. 1:1 keeps the size and leaves out what does not fit."
+msgstr "Paskan memperkecil lembar: ukuran di kertas tidak lagi sesuai skalanya. 1:1 mempertahankan ukuran, dan yang tidak muat tidak dicetak."
+
+#: fission180/drawing_print_ui.py
+#: fission180/ribbon_config.py
+msgid "Print"
+msgstr "Cetak"
+
+#: fission180/drawing_print_ui.py
+msgid "Print the drawing's sheets at their real size (Ctrl+P)"
+msgstr "Cetak lembar gambar teknik dalam ukuran sebenarnya (Ctrl+P)"
+
+#: fission180/drawing_print_ui.py
+msgid "Sent {n} sheet to the printer, made smaller to fit ({percent} %)."
+msgid_plural "Sent {n} sheets to the printer, made smaller to fit ({percent} %)."
+msgstr[0] "{n} lembar dikirim ke printer, diperkecil agar muat ({percent}%)."
+
+#: fission180/drawing_print_ui.py
+msgid "Sent {n} sheet to the printer."
+msgid_plural "Sent {n} sheets to the printer."
+msgstr[0] "{n} lembar dikirim ke printer."
+
+#: fission180/drawing_print_ui.py
+msgid "The drawing could not be printed: {error}"
+msgstr "Gambar teknik tidak dapat dicetak: {error}"
+
+#: fission180/drawing_print_ui.py
+msgid "The drawing opens in your PDF viewer: press Ctrl+P there and choose Actual size (100 %) to print it 1:1."
+msgstr "Gambar teknik terbuka di penampil PDF Anda: tekan Ctrl+P di sana dan pilih Ukuran sebenarnya (100%) untuk mencetaknya 1:1."
+
+#: fission180/drawing_print_ui.py
+msgid "The printer cannot be used now: look whether it is on and connected, or choose another."
+msgstr "Printer tidak dapat dipakai sekarang: periksa apakah sudah menyala dan terhubung, atau pilih yang lain."
+
+#: fission180/drawing_print_ui.py
+msgid "The printer stopped after {n} sheet."
+msgid_plural "The printer stopped after {n} sheets."
+msgstr[0] "Printer berhenti setelah {n} lembar."
+
+#: fission180/drawing_print_ui.py
+msgid "The sheet is {width} x {height} mm, the paper {paper_width} x {paper_height} mm."
+msgstr "Lembar berukuran {width} x {height} mm, kertas {paper_width} x {paper_height} mm."
+
+#: fission180/drawing_print_ui.py
+msgid "There is no such sheet to print: look at the page range."
+msgstr "Tidak ada lembar seperti itu untuk dicetak: periksa rentang halamannya."
+
+#: fission180/drawing_print_ui.py
+msgid "{sheet} cannot be drawn: open it once."
+msgstr "{sheet} tidak dapat digambar: buka lembarnya sekali."
+
+#: fission180/drawing_revisions.py
+msgid "This sheet already has a revision table: double-click it to edit."
+msgstr "Lembar ini sudah memiliki tabel revisi: klik ganda untuk mengeditnya."
+
+#: fission180/drawing_revisions_ui.py
+msgid "Add Revision"
+msgstr "Tambah Revisi"
+
+#: fission180/drawing_revisions_ui.py
+msgctxt "who made the revision, a table's heading"
+msgid "BY"
+msgstr "OLEH"
+
+#: fission180/drawing_revisions_ui.py
+msgid "Click a row first."
+msgstr "Klik baris dahulu."
+
+#: fission180/drawing_revisions_ui.py
+msgid "DATE"
+msgstr "TANGGAL"
+
+#: fission180/drawing_revisions_ui.py
+msgid "Delete Row"
+msgstr "Hapus Baris"
+
+#: fission180/drawing_revisions_ui.py
+msgid "DESCRIPTION"
+msgstr "DESKRIPSI"
+
+#: fission180/drawing_revisions_ui.py
+msgctxt "revision, a table's heading"
+msgid "REV"
+msgstr "REV"
+
+#: fission180/drawing_revisions_ui.py
+#: fission180/ribbon_config.py
+msgid "Revision Table"
+msgstr "Tabel Revisi"
+
+#: fission180/drawing_revisions_ui.py
+msgid "The sheet's revisions: what changed, when and by whom"
+msgstr "Revisi lembar: apa yang berubah, kapan, dan oleh siapa"
+
+#: fission180/drawing_revisions_ui.py
+msgid "Type into the rows; Add Revision for a new one. OK keeps the table."
+msgstr "Ketik di baris-barisnya; Tambah Revisi untuk yang baru. OK menyimpan tabel."
+
+#: fission180/drawing_settings.py
+msgid "Choose a line width between {low} and {high} mm (it is measured on the paper)."
+msgstr "Pilih tebal garis antara {low} dan {high} mm (diukur di kertas)."
+
+#: fission180/drawing_settings.py
+msgid "Choose a text height between {low} and {high} mm (it is measured on the paper)."
+msgstr "Pilih tinggi teks antara {low} dan {high} mm (diukur di kertas)."
+
+#: fission180/drawing_settings.py
+msgid "Choose first angle or third angle."
+msgstr "Pilih proyeksi sudut pertama atau sudut ketiga."
+
+#: fission180/drawing_settings.py
+msgid "First angle"
+msgstr "Proyeksi sudut pertama"
+
+#: fission180/drawing_settings.py
+msgid "Lay dimensions out by the standard, Aligned or Level."
+msgstr "Atur letak dimensi menurut standar, Sejajar, atau Mendatar."
+
+#: fission180/drawing_settings.py
+msgid "The line width is a number of millimetres."
+msgstr "Tebal garis adalah angka dalam milimeter."
+
+#: fission180/drawing_settings.py
+msgid "The text height is a number of millimetres."
+msgstr "Tinggi teks adalah angka dalam milimeter."
+
+#: fission180/drawing_settings.py
+msgid "Third angle"
+msgstr "Proyeksi sudut ketiga"
+
+#: fission180/drawing_settings.py
+msgid "{given} is no fraction of an inch: choose one of {fractions}."
+msgstr "{given} bukan pecahan inci: pilih salah satu dari {fractions}."
+
+#: fission180/drawing_settings.py
+msgid "{given} is no precision: choose one of {precisions}."
+msgstr "{given} bukan presisi: pilih salah satu dari {precisions}."
+
+#: fission180/drawing_settings_ui.py
+msgid "1 3/8 instead of 1.375. A dimension's own precision goes first."
+msgstr "1 3/8, bukan 1,375. Presisi milik dimensi sendiri didahulukan."
+
+#: fission180/drawing_settings_ui.py
+msgid "Aligned with the line (ISO)"
+msgstr "Sejajar dengan garis (ISO)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Alternate units in brackets ({other})"
+msgstr "Satuan alternatif dalam kurung ({other})"
+
+#: fission180/drawing_settings_ui.py
+#: fission180/prefs_core.py
+msgid "Angular precision"
+msgstr "Presisi sudut"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (aligned)"
+msgstr "Menurut standar (sejajar)"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (first angle)"
+msgstr "Menurut standar (sudut pertama)"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (level)"
+msgstr "Menurut standar (mendatar)"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (third angle)"
+msgstr "Menurut standar (sudut ketiga)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Chosen when the drawing was made. A sheet's standard and size: right-click the sheet's tab > Sheet Settings."
+msgstr "Dipilih saat gambar teknik dibuat. Standar dan ukuran satu lembar: klik kanan tab lembar > Setelan Lembar."
+
+#: fission180/drawing_settings_ui.py
+msgid "Decimal"
+msgstr "Desimal"
+
+#: fission180/drawing_settings_ui.py
+msgid "Default (up to {count} decimals)"
+msgstr "Bawaan (sampai {count} desimal)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Dimension text"
+msgstr "Teks dimensi"
+
+#: fission180/drawing_settings_ui.py
+msgid "For every sheet of this drawing. A dimension's own settings go first."
+msgstr "Untuk setiap lembar gambar teknik ini. Setelan milik dimensi sendiri didahulukan."
+
+#: fission180/drawing_settings_ui.py
+msgid "Fractions to {fraction}"
+msgstr "Pecahan sampai {fraction}"
+
+#: fission180/drawing_settings_ui.py
+#: fission180/electronics_fab_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Inches"
+msgstr "Inci"
+
+#: fission180/drawing_settings_ui.py
+msgid "Large (5 mm)"
+msgstr "Besar (5 mm)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Leading zeros (0.5)"
+msgstr "Nol di depan (0,5)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Level, in the line (ASME)"
+msgstr "Mendatar, di dalam garis (ASME)"
+
+#: fission180/drawing_settings_ui.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+msgid "Line width"
+msgstr "Tebal garis"
+
+#: fission180/drawing_settings_ui.py
+msgid "Linear precision"
+msgstr "Presisi linear"
+
+#: fission180/drawing_settings_ui.py
+msgid "Medium (3.5 mm)"
+msgstr "Sedang (3,5 mm)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Of visible edges; hidden and other thin lines are half as wide."
+msgstr "Untuk tepi terlihat; garis tersembunyi dan garis tipis lainnya setengah tebalnya."
+
+#: fission180/drawing_settings_ui.py
+msgid "Small (2.5 mm)"
+msgstr "Kecil (2,5 mm)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Standard, units"
+msgstr "Standar, satuan"
+
+#: fission180/drawing_settings_ui.py
+msgid "Text height"
+msgstr "Tinggi teks"
+
+#: fission180/drawing_settings_ui.py
+msgid "Text height, decimals, units and line widths of the whole drawing"
+msgstr "Tinggi teks, desimal, satuan, dan tebal garis seluruh gambar teknik"
+
+#: fission180/drawing_settings_ui.py
+msgid "Trailing zeros (2.50)"
+msgstr "Nol di belakang (2,50)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Units after the value (12 {units})"
+msgstr "Satuan setelah nilai (12 {units})"
+
+#: fission180/drawing_settings_ui.py
+msgid "Use these for new drawings too"
+msgstr "Gunakan juga untuk gambar teknik baru"
+
+#: fission180/drawing_sheets.py
+#: fission180/drawing_sheets_ui.py
+msgid "A drawing keeps at least one sheet: delete the whole drawing in the browser (Drawings folder) instead."
+msgstr "Gambar teknik harus memiliki setidaknya satu lembar: sebagai gantinya, hapus seluruh gambar teknik di penjelajah (folder Gambar Teknik)."
+
+#: fission180/drawing_sheets.py
+msgid "Another sheet of this drawing is called {name}."
+msgstr "Lembar lain dalam gambar teknik ini bernama {name}."
+
+#: fission180/drawing_sheets.py
+msgid "Give the sheet a name."
+msgstr "Beri nama lembar."
+
+#: fission180/drawing_sheets.py
+msgid "That file is not a picture that can be read: {reason}"
+msgstr "Berkas itu bukan gambar yang dapat dibaca: {reason}"
+
+#: fission180/drawing_sheets.py
+msgid "{standard} has no {sheet} sheet: choose one of {sizes}."
+msgstr "{standard} tidak memiliki lembar {sheet}: pilih salah satu dari {sizes}."
+
+#: fission180/drawing_sheets_ui.py
+msgid "A new empty sheet in this drawing (also the + of the sheet bar)"
+msgstr "Lembar kosong baru dalam gambar teknik ini (juga tombol + pada bilah lembar)"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+#: fission180/electronics_sch_ui.py
+msgid "Delete Sheet"
+msgstr "Hapus Lembar"
+
+#: fission180/drawing_sheets_ui.py
+msgid "Delete the active sheet and everything on it"
+msgstr "Hapus lembar yang aktif dan semua isinya"
+
+#: fission180/drawing_sheets_ui.py
+msgid "Document Settings..."
+msgstr "Setelan Dokumen..."
+
+#: fission180/drawing_sheets_ui.py
+msgid "Move Sheet"
+msgstr "Pindahkan Lembar"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+#: fission180/electronics_sch_ui.py
+msgid "New Sheet"
+msgstr "Lembar Baru"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+#: fission180/electronics_sch_ui.py
+msgid "Rename Sheet"
+msgstr "Ganti Nama Lembar"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+msgid "Sheet Settings"
+msgstr "Setelan Lembar"
+
+#: fission180/drawing_sheets_ui.py
+msgid "Sheet Settings..."
+msgstr "Setelan Lembar..."
+
+#: fission180/drawing_sheets_ui.py
+msgid "Sheet {number}: right-click for more"
+msgstr "Lembar {number}: klik kanan untuk opsi lainnya"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/drawing_ui.py
+#: fission180/electronics_sch_ui.py
+msgid "Sheets"
+msgstr "Lembar"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/drawing_ui.py
+#: fission180/gear_ui.py
+#: fission180/hardware_ui.py
+msgctxt "a norm, like ISO or ASME"
+msgid "Standard"
+msgstr "Standar"
+
+#: fission180/drawing_sheets_ui.py
+msgid "The sheet is smaller now: move {objects} onto it (MODIFY > Move)."
+msgstr "Lembar sekarang lebih kecil: pindahkan {objects} ke dalamnya (MODIFIKASI > Pindahkan)."
+
+#: fission180/drawing_sheets_ui.py
+msgid "{name} ({w} x {h} mm)"
+msgstr "{name} ({w} x {h} mm)"
+
+#: fission180/drawing_sketch_core.py
+msgid "The circle's radius must be more than 0."
+msgstr "Jari-jari lingkaran harus lebih dari 0."
+
+#: fission180/drawing_sketch_core.py
+msgid "The line's two ends are the same point."
+msgstr "Kedua ujung garis adalah titik yang sama."
+
+#: fission180/drawing_sketch_core.py
+msgid "The text height is between 0.5 and 100 mm."
+msgstr "Tinggi teks antara 0,5 dan 100 mm."
+
+#: fission180/drawing_sketch_core.py
+msgid "Type the text first."
+msgstr "Ketik teksnya dahulu."
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+#: fission180/electronics_pcb_ui.py
+msgid "Circle"
+msgstr "Lingkaran"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click a point of the circle or type its diameter."
+msgstr "Klik satu titik pada lingkaran atau ketik diameternya."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click a shape to take it away"
+msgstr "Klik bentuk untuk membuangnya"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click a shape, then where that point of it goes"
+msgstr "Klik bentuk, lalu tempat baru untuk titik itu"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click its next point or type its length. Enter or Esc ends the line."
+msgstr "Klik titik berikutnya atau ketik panjangnya. Enter atau Esc mengakhiri garis."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click on a shape of this sketch."
+msgstr "Klik pada bentuk dari sketsa ini."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click one corner of the rectangle."
+msgstr "Klik satu sudut persegi panjang."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the centre of the circle."
+msgstr "Klik pusat lingkaran."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the centre, then a point of the circle"
+msgstr "Klik pusatnya, lalu satu titik pada lingkaran"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the opposite corner, or type the width, Tab, the height."
+msgstr "Klik sudut seberangnya, atau ketik lebar, Tab, tinggi."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the points of a line one after the other; Enter or Esc ends it"
+msgstr "Klik titik-titik garis satu per satu; Enter atau Esc mengakhirinya"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the shape to move."
+msgstr "Klik bentuk yang akan dipindahkan."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the shape to take away."
+msgstr "Klik bentuk yang akan dibuang."
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the view to draw on, or an empty place of the sheet."
+msgstr "Klik pandangan tempat menggambar, atau tempat kosong pada lembar."
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_sch_tools.py
+msgid "Click two opposite corners"
+msgstr "Klik dua sudut yang berseberangan"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click where the line starts."
+msgstr "Klik tempat garis dimulai."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Draw lines, rectangles, circles and texts on the sheet or on a view"
+msgstr "Gambar garis, persegi panjang, lingkaran, dan teks pada lembar atau pandangan"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Nothing is drawn yet: draw something, or Cancel."
+msgstr "Belum ada yang digambar: gambar sesuatu, atau Batal."
+
+#: fission180/drawing_sketch_ui.py
+msgid "OK keeps the sketch, Cancel throws the changes away."
+msgstr "OK menyimpan sketsa, Batal membuang perubahannya."
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+msgid "Rectangle"
+msgstr "Persegi Panjang"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Type the text below, then click where it starts"
+msgstr "Ketik teksnya di bawah, lalu klik tempat awalnya"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Type the text, then click where it starts."
+msgstr "Ketik teksnya, lalu klik tempat awalnya."
+
+#: fission180/drawing_templates.py
+msgid "A template's name cannot have {signs} in it."
+msgstr "Nama templat tidak boleh mengandung {signs}."
+
+#: fission180/drawing_templates.py
+msgid "Blank sheet (frame only)"
+msgstr "Lembar kosong (hanya bingkai)"
+
+#: fission180/drawing_templates.py
+msgid "Fission 180 title block"
+msgstr "Etiket Fission 180"
+
+#: fission180/drawing_templates.py
+msgid "Give the template a name of its own."
+msgstr "Beri templat nama tersendiri."
+
+#: fission180/drawing_templates.py
+msgid "The template {name} cannot be read: {error}"
+msgstr "Templat {name} tidak dapat dibaca: {error}"
+
+#: fission180/drawing_templates_ui.py
+msgid "A name for this template"
+msgstr "Nama untuk templat ini"
+
+#: fission180/drawing_templates_ui.py
+msgid "Add Field"
+msgstr "Tambah Isian"
+
+#: fission180/drawing_templates_ui.py
+msgid "Caption"
+msgstr "Keterangan"
+
+#: fission180/drawing_templates_ui.py
+msgid "Click a field first."
+msgstr "Klik isian dahulu."
+
+#: fission180/drawing_templates_ui.py
+msgid "Delete Field"
+msgstr "Hapus Isian"
+
+#: fission180/drawing_templates_ui.py
+msgctxt "of a title block"
+msgid "Field"
+msgstr "Isian"
+
+#: fission180/drawing_templates_ui.py
+msgid "Fission 180's"
+msgstr "Milik Fission 180"
+
+#: fission180/drawing_templates_ui.py
+msgid "Lay out a title block of your own and save it as a template for new drawings"
+msgstr "Susun etiket Anda sendiri dan simpan sebagai templat untuk gambar teknik baru"
+
+#: fission180/drawing_templates_ui.py
+msgid "Lay out the title block's fields; save it as a template for new drawings"
+msgstr "Atur letak isian etiket; simpan sebagai templat untuk gambar teknik baru"
+
+#: fission180/drawing_templates_ui.py
+#: fission180/ribbon_config.py
+msgid "New Drawing Template"
+msgstr "Templat Gambar Teknik Baru"
+
+#: fission180/drawing_templates_ui.py
+#: fission180/manufacture_templates_ui.py
+msgid "Save as Template"
+msgstr "Simpan sebagai Templat"
+
+#: fission180/drawing_templates_ui.py
+msgid "Saved: Create Drawing's Template list offers {name}."
+msgstr "Tersimpan: daftar Templat pada Buat Gambar Teknik menawarkan {name}."
+
+#: fission180/drawing_templates_ui.py
+msgctxt "how high a field's letters are"
+msgid "Text"
+msgstr "Teks"
+
+#: fission180/drawing_templates_ui.py
+msgid "This sheet has no title block (a blank sheet): make the drawing with a title block to lay one out."
+msgstr "Lembar ini tidak memiliki etiket (lembar kosong): buat gambar teknik dengan etiket untuk menyusunnya."
+
+#: fission180/drawing_templates_ui.py
+#: fission180/ribbon_config.py
+msgid "Title Block Layout"
+msgstr "Tata Letak Etiket"
+
+#: fission180/drawing_templates_ui.py
+msgid "Type into the fields: the title block follows. OK keeps it."
+msgstr "Ketik di isiannya: etiket mengikuti. OK menyimpannya."
+
+#: fission180/drawing_tools.py
+msgid "A centre mark pattern takes circles: click round edges."
+msgstr "Pola tanda pusat memerlukan lingkaran: klik tepi bundar."
+
+#: fission180/drawing_tools.py
+msgid "Balloon {old} has no row in the parts list."
+msgstr "Balon {old} tidak memiliki baris di daftar part."
+
+#: fission180/drawing_tools.py
+msgid "Click at least two holes of the pattern."
+msgstr "Klik setidaknya dua lubang dari pola."
+
+#: fission180/drawing_tools.py
+msgid "Item numbers start at 1."
+msgstr "Nomor item dimulai dari 1."
+
+#: fission180/drawing_tools.py
+msgid "That balloon numbers no parts-list row."
+msgstr "Balon itu tidak menomori baris daftar part mana pun."
+
+#: fission180/drawing_tools.py
+msgid "There is no parts list to renumber."
+msgstr "Tidak ada daftar part yang dapat dinomori ulang."
+
+#: fission180/drawing_tools.py
+msgid "These holes lie neither on one line nor on one circle: click the holes of one pattern (three or more for a circle)."
+msgstr "Lubang-lubang ini tidak berada pada satu garis maupun satu lingkaran: klik lubang dari satu pola (tiga atau lebih untuk lingkaran)."
+
+#: fission180/drawing_tools_ui.py
+msgid "A pattern is in one view: click holes of the same view."
+msgstr "Satu pola berada dalam satu pandangan: klik lubang pada pandangan yang sama."
+
+#: fission180/drawing_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "Align Balloons"
+msgstr "Selaraskan Balon"
+
+#: fission180/drawing_tools_ui.py
+msgid "Balloon {old} is {new} now. Click the balloon that gets number {number}; Enter or Esc when done."
+msgstr "Balon {old} sekarang menjadi {new}. Klik balon yang mendapat nomor {number}; Enter atau Esc jika selesai."
+
+#: fission180/drawing_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "Center Mark Pattern"
+msgstr "Pola Tanda Pusat"
+
+#: fission180/drawing_tools_ui.py
+msgid "Centre marks on the holes of a pattern and the line or circle through them"
+msgstr "Tanda pusat pada lubang dalam pola dan garis atau lingkaran yang melaluinya"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click a view to turn first."
+msgstr "Klik dahulu pandangan yang akan diputar."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click a view, a table, a text note or a balloon."
+msgstr "Klik pandangan, tabel, catatan teks, atau balon."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click at least two balloons first."
+msgstr "Klik setidaknya dua balon dahulu."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click at least two holes of the pattern first."
+msgstr "Klik dahulu setidaknya dua lubang dari pola."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click on a balloon."
+msgstr "Klik pada balon."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click on a round edge (a hole)."
+msgstr "Klik pada tepi bundar (lubang)."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the balloon that gets number {number}; Enter or Esc when done."
+msgstr "Klik balon yang mendapat nomor {number}; Enter atau Esc jika selesai."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the balloons to line up, then press Enter."
+msgstr "Klik balon yang akan dijajarkan, lalu tekan Enter."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the holes of one pattern (round edges), then Enter."
+msgstr "Klik lubang dari satu pola (tepi bundar), lalu Enter."
+
+#: fission180/drawing_tools_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the point to move from."
+msgstr "Klik titik asal pemindahan."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the views to turn, then type the angle (counter-clockwise)."
+msgstr "Klik pandangan yang akan diputar, lalu ketik sudutnya (berlawanan arah jarum jam)."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click what to move first."
+msgstr "Klik dahulu yang akan dipindahkan."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click what to move: views, the parts list, text or balloons."
+msgstr "Klik yang akan dipindahkan: pandangan, daftar part, teks, atau balon."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click where that point goes."
+msgstr "Klik tempat baru untuk titik itu."
+
+#: fission180/drawing_tools_ui.py
+msgid "Give balloons other item numbers; the parts list sorts to them"
+msgstr "Beri balon nomor item lain; daftar part diurutkan agar cocok"
+
+#: fission180/drawing_tools_ui.py
+msgid "Line balloons up on one level or upright line"
+msgstr "Jajarkan balon pada satu garis mendatar atau tegak"
+
+#: fission180/drawing_tools_ui.py
+msgid "Lined up (horizontal). OK keeps it."
+msgstr "Dijajarkan (horizontal). OK menyimpannya."
+
+#: fission180/drawing_tools_ui.py
+msgid "Lined up (vertical). OK keeps it."
+msgstr "Dijajarkan (vertikal). OK menyimpannya."
+
+#: fission180/drawing_tools_ui.py
+msgid "Move to where their line goes and click."
+msgstr "Gerakkan mouse ke tempat garisnya dan klik."
+
+#: fission180/drawing_tools_ui.py
+msgid "Move views, the parts list, text or balloons by two clicks or typed distances"
+msgstr "Pindahkan pandangan, daftar part, teks, atau balon dengan dua klik atau jarak yang diketik"
+
+#: fission180/drawing_tools_ui.py
+msgid "Moved. OK keeps it; type other distances to change it."
+msgstr "Dipindahkan. OK menyimpannya; ketik jarak lain untuk mengubahnya."
+
+#: fission180/drawing_tools_ui.py
+msgid "Nothing is lined up yet: click two or more balloons, press Enter, then click where their line goes."
+msgstr "Belum ada yang dijajarkan: klik dua balon atau lebih, tekan Enter, lalu klik tempat garisnya."
+
+#: fission180/drawing_tools_ui.py
+msgid "Nothing was moved yet: press Enter and click two points, or type the distances."
+msgstr "Belum ada yang dipindahkan: tekan Enter dan klik dua titik, atau ketik jaraknya."
+
+#: fission180/drawing_tools_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "Number"
+msgstr "Nomor"
+
+#: fission180/drawing_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "Renumber"
+msgstr "Nomori Ulang"
+
+#: fission180/drawing_tools_ui.py
+msgid "Renumber changes the parts list's item numbers: make the parts list first (TABLES > Parts List)."
+msgstr "Nomori Ulang mengubah nomor item daftar part: buat daftar part dahulu (TABEL > Daftar Part)."
+
+#: fission180/drawing_tools_ui.py
+msgid "Rotate turns views: click a view."
+msgstr "Putar memutar pandangan: klik sebuah pandangan."
+
+#: fission180/drawing_tools_ui.py
+msgid "There are no balloons on this sheet yet (TABLES > Parts List adds them)."
+msgstr "Belum ada balon pada lembar ini (TABEL > Daftar Part menambahkannya)."
+
+#: fission180/drawing_tools_ui.py
+msgid "Turn views on the sheet by an angle"
+msgstr "Putar pandangan pada lembar sebesar suatu sudut"
+
+#: fission180/drawing_tools_ui.py
+msgid "{count} picked. Click more holes, then Enter."
+msgstr "{count} dipilih. Klik lubang lainnya, lalu Enter."
+
+#: fission180/drawing_tools_ui.py
+msgid "{count} picked. Click more, or press Enter and click the point to move from (or type the distances)."
+msgstr "{count} dipilih. Klik lainnya, atau tekan Enter dan klik titik asal pemindahan (atau ketik jaraknya)."
+
+#: fission180/drawing_tools_ui.py
+msgid "{count} picked. Click more, then press Enter."
+msgstr "{count} dipilih. Klik lainnya, lalu tekan Enter."
+
+#: fission180/drawing_track.py
+msgid "A dimension on {sheets} is hidden: what it measured is gone from the part. Undo brings it back."
+msgid_plural "{n} dimensions on {sheets} are hidden: what they measured is gone from the part. Undo brings them back."
+msgstr[0] "{n} dimensi pada {sheets} disembunyikan: yang diukurnya sudah tidak ada pada part. Urungkan mengembalikannya."
+
+#: fission180/drawing_track.py
+msgid "A view on {sheets} is hidden: the part it showed was deleted. Undo brings it back."
+msgid_plural "{n} views on {sheets} are hidden: the part they showed was deleted. Undo brings them back."
+msgstr[0] "{n} pandangan pada {sheets} disembunyikan: part yang ditampilkannya telah dihapus. Urungkan mengembalikannya."
+
+#: fission180/drawing_ui.py
+msgid "A centre line midway between two parallel edges"
+msgstr "Garis sumbu di tengah antara dua tepi sejajar"
+
+#: fission180/drawing_ui.py
+msgid "A circle of a view, drawn larger"
+msgstr "Lingkaran pada pandangan, digambar lebih besar"
+
+#: fission180/drawing_ui.py
+msgid "A dimension measures within one view: pick from the same view."
+msgstr "Dimensi mengukur dalam satu pandangan: pilih dari pandangan yang sama."
+
+#: fission180/drawing_ui.py
+msgid "A distance along the picked edge or points"
+msgstr "Jarak sepanjang tepi atau titik yang dipilih"
+
+#: fission180/drawing_ui.py
+msgid "A drawing of this design: views, dimensions and a title block on a sheet"
+msgstr "Gambar teknik desain ini: pandangan, dimensi, dan etiket pada lembar"
+
+#: fission180/drawing_ui.py
+msgid "A horizontal or vertical distance"
+msgstr "Jarak horizontal atau vertikal"
+
+#: fission180/drawing_ui.py
+msgid "A note on the sheet: click two corners, then type"
+msgstr "Catatan pada lembar: klik dua sudut, lalu ketik"
+
+#: fission180/drawing_ui.py
+msgid "A numbered balloon pointing at a component (needs the parts list)"
+msgstr "Balon bernomor yang menunjuk komponen (memerlukan daftar part)"
+
+#: fission180/drawing_ui.py
+msgid "A parts list of the components a view shows, with balloons"
+msgstr "Daftar part dari komponen yang ditampilkan pandangan, dengan balon"
+
+#: fission180/drawing_ui.py
+msgid "A picture of your own in the title block (PNG, JPEG...)"
+msgstr "Gambar Anda sendiri di etiket (PNG, JPEG...)"
+
+#: fission180/drawing_ui.py
+msgid "A view of the design taken apart: an animation storyboard's end"
+msgstr "Pandangan desain dalam keadaan terurai: akhir storyboard animasi"
+
+#: fission180/drawing_ui.py
+msgid "A view square to a slanted edge: its face's true shape"
+msgstr "Pandangan tegak lurus terhadap tepi miring: bentuk asli mukanya"
+
+#: fission180/drawing_ui.py
+msgid "Active (follows the design)"
+msgstr "Aktif (mengikuti desain)"
+
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Aligned"
+msgstr "Diputar"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+#: fission180/sketch_tools_ui.py
+msgid "Aligned Dimension"
+msgstr "Dimensi Sejajar"
+
+#: fission180/drawing_ui.py
+msgid "All Sheets"
+msgstr "Semua Lembar"
+
+#: fission180/drawing_ui.py
+msgid "An exploded drawing: the design as a storyboard of the Animation workspace ends"
+msgstr "Gambar teknik terurai: desain seperti pada akhir storyboard di ruang kerja Animasi"
+
+#: fission180/drawing_ui.py
+msgid "An isometric view cannot be dimensioned: its lengths are drawn shorter than they are. Dimension a front, top or side view."
+msgstr "Pandangan isometrik tidak dapat diberi dimensi: panjangnya digambar lebih pendek dari sebenarnya. Beri dimensi pada pandangan depan, atas, atau samping."
+
+#: fission180/drawing_ui.py
+#: fission180/parameters.py
+#: fission180/ribbon_config.py
+msgid "Angular Dimension"
+msgstr "Dimensi Sudut"
+
+#: fission180/drawing_ui.py
+msgid "Automatic (base, projected, iso)"
+msgstr "Otomatis (dasar, proyeksi, isometrik)"
+
+#: fission180/drawing_ui.py
+msgid "Automatic Views"
+msgstr "Pandangan Otomatis"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Auxiliary View"
+msgstr "Pandangan Bantu"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Balloon"
+msgstr "Balon"
+
+#: fission180/drawing_ui.py
+msgid "Balloon {item} placed. Click the next component, or Enter / Esc."
+msgstr "Balon {item} ditempatkan. Klik komponen berikutnya, atau Enter / Esc."
+
+#: fission180/drawing_ui.py
+msgid "Balloons number the parts list's rows: make the parts list first (TABLES > Parts List)."
+msgstr "Balon menomori baris daftar part: buat daftar part dahulu (TABEL > Daftar Part)."
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Base View"
+msgstr "Pandangan Dasar"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Break View"
+msgstr "Pandangan Putus"
+
+#: fission180/drawing_ui.py
+msgid "By the standard"
+msgstr "Menurut standar"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Center Mark"
+msgstr "Tanda Pusat"
+
+#: fission180/drawing_ui.py
+msgid "Center marks"
+msgstr "Tanda pusat"
+
+#: fission180/drawing_ui.py
+#: fission180/loft_ui.py
+#: fission180/ribbon_config.py
+#: fission180/surface_ui.py
+msgid "Centerline"
+msgstr "Garis Sumbu"
+
+#: fission180/drawing_ui.py
+msgid "Centreline added. Click two more edges, or Enter / Esc."
+msgstr "Garis sumbu ditambahkan. Klik dua tepi lagi, atau Enter / Esc."
+
+#: fission180/drawing_ui.py
+msgid "Change the gap, then OK."
+msgstr "Ubah celahnya, lalu OK."
+
+#: fission180/drawing_ui.py
+msgid "Change the options, then OK."
+msgstr "Ubah opsinya, lalu OK."
+
+#: fission180/drawing_ui.py
+msgid "Change the selected view (or double-click a view)"
+msgstr "Ubah pandangan yang dipilih (atau klik ganda pandangan)"
+
+#: fission180/drawing_ui.py
+msgid "Change the text, then OK."
+msgstr "Ubah teksnya, lalu OK."
+
+#: fission180/drawing_ui.py
+msgid "Choose where the file goes."
+msgstr "Pilih tempat berkasnya."
+
+#: fission180/drawing_ui.py
+#: fission180/electronics_board3d_ui.py
+#: fission180/render_panels.py
+msgid "Choose..."
+msgstr "Pilih..."
+
+#: fission180/drawing_ui.py
+msgid "Click a circle or an arc."
+msgstr "Klik lingkaran atau busur."
+
+#: fission180/drawing_ui.py
+msgid "Click a second point away from the first one."
+msgstr "Klik titik kedua di tempat lain, bukan di titik pertama."
+
+#: fission180/drawing_ui.py
+msgid "Click a straight edge of a view."
+msgstr "Klik tepi lurus pada pandangan."
+
+#: fission180/drawing_ui.py
+msgid "Click a straight edge of a view: the new view looks square to it."
+msgstr "Klik tepi lurus pada pandangan: pandangan baru melihat tegak lurus terhadapnya."
+
+#: fission180/drawing_ui.py
+msgid "Click a straight edge, then click where the view goes."
+msgstr "Klik tepi lurus, lalu klik tempat pandangannya."
+
+#: fission180/drawing_ui.py
+msgid "Click an arc or a circle."
+msgstr "Klik busur atau lingkaran."
+
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+msgid "Click an edge of a component on a view."
+msgstr "Klik tepi komponen pada pandangan."
+
+#: fission180/drawing_ui.py
+msgid "Click an edge, a circle, or a point; Esc when done."
+msgstr "Klik tepi, lingkaran, atau titik; Esc jika selesai."
+
+#: fission180/drawing_ui.py
+msgid "Click circles or arcs on the views; Enter or Esc when done."
+msgstr "Klik lingkaran atau busur pada pandangan; Enter atau Esc jika selesai."
+
+#: fission180/drawing_ui.py
+msgid "Click more points to bend the line, or Enter (or move away from the view) and click to place the section view."
+msgstr "Klik titik lainnya untuk membelokkan garis, atau Enter (atau gerakkan mouse menjauh dari pandangan) dan klik untuk menempatkan pandangan potongan."
+
+#: fission180/drawing_ui.py
+msgid "Click on a circle or an arc."
+msgstr "Klik pada lingkaran atau busur."
+
+#: fission180/drawing_ui.py
+msgid "Click on an edge of a component."
+msgstr "Klik pada tepi komponen."
+
+#: fission180/drawing_ui.py
+msgid "Click on an edge, a circle or a point of a view."
+msgstr "Klik pada tepi, lingkaran, atau titik suatu pandangan."
+
+#: fission180/drawing_ui.py
+msgid "Click the centre of the detail circle."
+msgstr "Klik pusat lingkaran detail."
+
+#: fission180/drawing_ui.py
+msgid "Click the circle's centre and size, then place the detail."
+msgstr "Klik pusat dan ukuran lingkaran, lalu tempatkan detailnya."
+
+#: fission180/drawing_ui.py
+msgid "Click the first corner of the text box."
+msgstr "Klik sudut pertama kotak teks."
+
+#: fission180/drawing_ui.py
+msgid "Click the first of two edges that run side by side."
+msgstr "Klik yang pertama dari dua tepi yang berdampingan."
+
+#: fission180/drawing_ui.py
+msgid "Click the opposite corner (or drag to it)."
+msgstr "Klik sudut seberangnya (atau seret ke sana)."
+
+#: fission180/drawing_ui.py
+msgid "Click the second point or edge."
+msgstr "Klik titik atau tepi kedua."
+
+#: fission180/drawing_ui.py
+msgid "Click the view and the two ends of the break first."
+msgstr "Klik pandangan dan kedua ujung pemutusan dahulu."
+
+#: fission180/drawing_ui.py
+msgid "Click the view to break."
+msgstr "Klik pandangan yang akan diputus."
+
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the view to cut."
+msgstr "Klik pandangan yang akan dipotong."
+
+#: fission180/drawing_ui.py
+msgid "Click the view to project from."
+msgstr "Klik pandangan asal proyeksi."
+
+#: fission180/drawing_ui.py
+msgid "Click the view to take the detail from."
+msgstr "Klik pandangan yang akan diambil detailnya."
+
+#: fission180/drawing_ui.py
+msgid "Click the view whose components the table lists."
+msgstr "Klik pandangan yang komponennya dicantumkan tabel."
+
+#: fission180/drawing_ui.py
+msgid "Click two corners of the text box first."
+msgstr "Klik dua sudut kotak teks dahulu."
+
+#: fission180/drawing_ui.py
+msgid "Click where balloon {item} goes."
+msgstr "Klik tempat balon {item}."
+
+#: fission180/drawing_ui.py
+msgid "Click where the break ends."
+msgstr "Klik tempat pemutusan berakhir."
+
+#: fission180/drawing_ui.py
+msgid "Click where the break starts."
+msgstr "Klik tempat pemutusan dimulai."
+
+#: fission180/drawing_ui.py
+msgid "Click where the cut line ends."
+msgstr "Klik tempat garis potong berakhir."
+
+#: fission180/drawing_ui.py
+msgid "Click where the cut line starts (it snaps to points, centres and middles)."
+msgstr "Klik tempat garis potong dimulai (snap ke titik, pusat, dan titik tengah)."
+
+#: fission180/drawing_ui.py
+msgid "Contents"
+msgstr "Isi"
+
+#: fission180/drawing_ui.py
+msgid "Could not export: {error}"
+msgstr "Tidak dapat mengekspor: {error}"
+
+#: fission180/drawing_ui.py
+msgid "Could not find that circle's centre point: pick its edge instead."
+msgstr "Titik pusat lingkaran itu tidak dapat ditemukan: pilih tepinya."
+
+#: fission180/drawing_ui.py
+msgid "Cross lines at the centre of circles and arcs"
+msgstr "Garis silang di pusat lingkaran dan busur"
+
+#: fission180/drawing_ui.py
+msgid "Current Sheet"
+msgstr "Lembar Saat Ini"
+
+#: fission180/drawing_ui.py
+msgid "Cut a view along a line and show the cut"
+msgstr "Potong pandangan sepanjang garis dan tampilkan potongannya"
+
+#: fission180/drawing_ui.py
+msgid "Delete what is selected on the sheet (a view takes its dimensions along) (Del)"
+msgstr "Hapus yang dipilih pada lembar (pandangan membawa serta dimensinya) (Del)"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Detail View"
+msgstr "Pandangan Detail"
+
+#: fission180/drawing_ui.py
+#: fission180/parameters.py
+#: fission180/ribbon_config.py
+msgid "Diameter Dimension"
+msgstr "Dimensi Diameter"
+
+#: fission180/drawing_ui.py
+msgid "Distance ({unit})"
+msgstr "Jarak ({unit})"
+
+#: fission180/drawing_ui.py
+msgid "Draw the cut line and place the section view first."
+msgstr "Gambar garis potong dan tempatkan pandangan potongan dahulu."
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_ui.py
+msgid "Drawing"
+msgstr "Gambar Teknik"
+
+#: fission180/drawing_ui.py
+#: fission180/text_ui.py
+msgid "Edit Text"
+msgstr "Edit Teks"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Exploded View"
+msgstr "Pandangan Terurai"
+
+#: fission180/drawing_ui.py
+#: fission180/export_ui.py
+#: fission180/parameters_ui.py
+#: fission180/ribbon_config.py
+msgid "Export"
+msgstr "Ekspor"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Export PDF"
+msgstr "Ekspor PDF"
+
+#: fission180/drawing_ui.py
+msgid "Export {format}"
+msgstr "Ekspor {format}"
+
+#: fission180/drawing_ui.py
+#: fission180/export_report_ui.py
+msgid "Exported {file}"
+msgstr "{file} diekspor"
+
+#: fission180/drawing_ui.py
+msgid "Fill in the title block (or double-click it)"
+msgstr "Isi etiket (atau klik ganda etiket)"
+
+#: fission180/drawing_ui.py
+msgid "Flat Pattern / {body}"
+msgstr "Bentangan / {body}"
+
+#: fission180/drawing_ui.py
+msgid "From Animation..."
+msgstr "Dari Animasi..."
+
+#: fission180/drawing_ui.py
+msgid "From Design..."
+msgstr "Dari Desain..."
+
+#: fission180/drawing_ui.py
+msgid "Full Assembly"
+msgstr "Rakitan Lengkap"
+
+#: fission180/drawing_ui.py
+msgctxt "between the two halves of a broken view"
+msgid "Gap"
+msgstr "Celah"
+
+#: fission180/drawing_ui.py
+msgid "Give the file a name."
+msgstr "Beri nama berkas."
+
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Half"
+msgstr "Separuh"
+
+#: fission180/drawing_ui.py
+msgid "Hatch the cut faces"
+msgstr "Arsir muka potongan"
+
+#: fission180/drawing_ui.py
+#: fission180/ecad/fab.py
+#: fission180/ecad/fab_view.py
+#: fission180/electronics_pcb_dialogs.py
+msgid "Holes"
+msgstr "Lubang"
+
+#: fission180/drawing_ui.py
+msgctxt "the text at a view"
+msgid "Label"
+msgstr "Label"
+
+#: fission180/drawing_ui.py
+msgid "Leave out the middle of a long view"
+msgstr "Hilangkan bagian tengah pandangan yang panjang"
+
+#: fission180/drawing_ui.py
+msgid "Lengths, distances, angles, radii and diameters: the kind follows what you pick (D)"
+msgstr "Panjang, jarak, sudut, jari-jari, dan diameter: jenisnya mengikuti yang Anda pilih (D)"
+
+#: fission180/drawing_ui.py
+#: fission180/parameters.py
+#: fission180/ribbon_config.py
+msgid "Linear Dimension"
+msgstr "Dimensi Linear"
+
+#: fission180/drawing_ui.py
+#: fission180/simulation_results_panels.py
+msgid "Logo"
+msgstr "Logo"
+
+#: fission180/drawing_ui.py
+msgid "Manual (place the base view)"
+msgstr "Manual (tempatkan pandangan dasar)"
+
+#: fission180/drawing_ui.py
+msgid "Move away from the centre to give the circle a size."
+msgstr "Gerakkan mouse menjauh dari pusat untuk memberi ukuran pada lingkaran."
+
+#: fission180/drawing_ui.py
+msgid "Move away from the edge to the side to look from, then click."
+msgstr "Gerakkan mouse menjauh dari tepi ke sisi arah pandang, lalu klik."
+
+#: fission180/drawing_ui.py
+msgid "Move away from the edge, then click to place the dimension."
+msgstr "Gerakkan mouse menjauh dari tepi, lalu klik untuk menempatkan dimensi."
+
+#: fission180/drawing_ui.py
+msgid "Move off the edge to the side to look from, then click."
+msgstr "Gerakkan mouse dari tepi ke sisi arah pandang, lalu klik."
+
+#: fission180/drawing_ui.py
+msgid "Move off the view to the side (or the corner) the new view should stand on, then click."
+msgstr "Gerakkan mouse dari pandangan ke sisi (atau sudut) tempat pandangan baru akan berada, lalu klik."
+
+#: fission180/drawing_ui.py
+msgid "Move out and click to set the size of the circle."
+msgstr "Gerakkan mouse ke luar dan klik untuk mengatur ukuran lingkaran."
+
+#: fission180/drawing_ui.py
+msgid "Move round the view and click to place a projected view; Enter or Esc when done."
+msgstr "Gerakkan mouse di sekeliling pandangan dan klik untuk menempatkan pandangan proyeksi; Enter atau Esc jika selesai."
+
+#: fission180/drawing_ui.py
+msgid "Move the detail view where you want it and click to place it."
+msgstr "Gerakkan pandangan detail ke tempat yang Anda inginkan dan klik untuk menempatkannya."
+
+#: fission180/drawing_ui.py
+msgid "Move the dimension where you want it and click to place it (or click a second edge)."
+msgstr "Gerakkan dimensi ke tempat yang Anda inginkan dan klik untuk menempatkannya (atau klik tepi kedua)."
+
+#: fission180/drawing_ui.py
+msgid "Move the table where you want it and click to place its top left corner."
+msgstr "Gerakkan tabel ke tempat yang Anda inginkan dan klik untuk menempatkan sudut kiri atasnya."
+
+#: fission180/drawing_ui.py
+msgid "Move the view where you want it and click to place it."
+msgstr "Gerakkan pandangan ke tempat yang Anda inginkan dan klik untuk menempatkannya."
+
+#: fission180/drawing_ui.py
+msgid "Move to the side the section view goes and click to place it."
+msgstr "Gerakkan mouse ke sisi tempat pandangan potongan akan berada dan klik untuk menempatkannya."
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "New Drawing"
+msgstr "Gambar Teknik Baru"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "New Drawing From Animation"
+msgstr "Gambar Teknik Baru dari Animasi"
+
+#: fission180/drawing_ui.py
+msgid "No balloon for {parts}: this view does not show it (hidden behind other parts). Use TABLES > Balloon on a view that does."
+msgid_plural "No balloon for {parts}: this view does not show them (hidden behind other parts). Use TABLES > Balloon on a view that does."
+msgstr[0] "Tidak ada balon untuk {parts}: pandangan ini tidak menampilkannya (tersembunyi di balik part lain). Gunakan TABEL > Balon pada pandangan yang menampilkannya."
+
+#: fission180/drawing_ui.py
+msgid "Objects to Cut"
+msgstr "Objek yang Dipotong"
+
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Offset"
+msgstr "Offset"
+
+#: fission180/drawing_ui.py
+msgid "Open a drawing first: File > New Drawing, or double-click one in the browser."
+msgstr "Buka gambar teknik dahulu: Berkas > Gambar Teknik Baru, atau klik ganda salah satunya di penjelajah."
+
+#: fission180/drawing_ui.py
+msgid "Open or make a design first."
+msgstr "Buka atau buat desain dahulu."
+
+#: fission180/drawing_ui.py
+msgid "Open the {format} afterwards"
+msgstr "Buka {format} setelahnya"
+
+#: fission180/drawing_ui.py
+#: fission180/form_entries.py
+#: fission180/manufacture_setup_ui.py
+#: fission180/pattern_ui.py
+msgid "Orientation"
+msgstr "Orientasi"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+#: fission180/search_ui.py
+msgid "Parts List"
+msgstr "Daftar Part"
+
+#: fission180/drawing_ui.py
+msgid "Parts list with {n} row and {balloons}. OK to finish."
+msgid_plural "Parts list with {n} rows and {balloons}. OK to finish."
+msgstr[0] "Daftar part dengan {n} baris dan {balloons}. OK untuk selesai."
+
+#: fission180/drawing_ui.py
+msgid "Parts without a tick are drawn whole (screws, pins, shafts)"
+msgstr "Part tanpa centang digambar utuh (sekrup, pin, poros)"
+
+#: fission180/drawing_ui.py
+msgid "Pick a base, projected or section view (not a detail view)."
+msgstr "Pilih pandangan dasar, proyeksi, atau potongan (bukan pandangan detail)."
+
+#: fission180/drawing_ui.py
+msgid "Pick a base, projected or section view."
+msgstr "Pilih pandangan dasar, proyeksi, atau potongan."
+
+#: fission180/drawing_ui.py
+msgid "Pick an edge of a view seen square (an isometric view's edges are foreshortened)."
+msgstr "Pilih tepi pada pandangan yang dilihat tegak lurus (tepi pada pandangan isometrik tampak memendek)."
+
+#: fission180/drawing_ui.py
+msgid "Pictures (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.svg *.webp)"
+msgstr "Gambar (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.svg *.webp)"
+
+#: fission180/drawing_ui.py
+msgid "Place a base view first (CREATE > Base View)."
+msgstr "Tempatkan pandangan dasar dahulu (BUAT > Pandangan Dasar)."
+
+#: fission180/drawing_ui.py
+msgid "Place a base view first: the parts list lists what it shows."
+msgstr "Tempatkan pandangan dasar dahulu: daftar part mencantumkan yang ditampilkannya."
+
+#: fission180/drawing_ui.py
+msgid "Placed."
+msgstr "Ditempatkan."
+
+#: fission180/drawing_ui.py
+msgid "Placed. Change Style or Scale later by double-clicking the view; OK."
+msgstr "Ditempatkan. Ubah Gaya atau Skala nanti dengan mengeklik ganda pandangan; OK."
+
+#: fission180/drawing_ui.py
+msgid "Placed. Click to place another one; Enter or Esc when done."
+msgstr "Ditempatkan. Klik untuk menempatkan lainnya; Enter atau Esc jika selesai."
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Projected View"
+msgstr "Pandangan Proyeksi"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Radius Dimension"
+msgstr "Dimensi Jari-jari"
+
+#: fission180/drawing_ui.py
+msgid "Representation"
+msgstr "Representasi"
+
+#: fission180/drawing_ui.py
+msgid "Round Cuts"
+msgstr "Potongan Bulat"
+
+#: fission180/drawing_ui.py
+msgid "Round Extrudes"
+msgstr "Extrude Bulat"
+
+#: fission180/drawing_ui.py
+msgid "Scope"
+msgstr "Cakupan"
+
+#: fission180/drawing_ui.py
+msgid "Section Depth"
+msgstr "Kedalaman Potongan"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Section View"
+msgstr "Pandangan Potongan"
+
+#: fission180/drawing_ui.py
+msgid "Select one view on the sheet (or double-click it)."
+msgstr "Pilih satu pandangan pada lembar (atau klik ganda)."
+
+#: fission180/drawing_ui.py
+msgid "Select views, dimensions, text or balloons on the sheet, then Delete."
+msgstr "Pilih pandangan, dimensi, teks, atau balon pada lembar, lalu Hapus."
+
+#: fission180/drawing_ui.py
+msgid "Sheet Size"
+msgstr "Ukuran Lembar"
+
+#: fission180/drawing_ui.py
+msgid "Show the view label"
+msgstr "Tampilkan label pandangan"
+
+#: fission180/drawing_ui.py
+#: fission180/simulation_results_panels.py
+msgid "Style"
+msgstr "Gaya"
+
+#: fission180/drawing_ui.py
+msgid "Tangent Edges"
+msgstr "Tepi Singgung"
+
+#: fission180/drawing_ui.py
+msgid "Template"
+msgstr "Templat"
+
+#: fission180/drawing_ui.py
+msgid "That circle already has a centre mark."
+msgstr "Lingkaran itu sudah memiliki tanda pusat."
+
+#: fission180/drawing_ui.py
+msgid "That is not one of the parts list's components."
+msgstr "Itu bukan salah satu komponen dalam daftar part."
+
+#: fission180/drawing_ui.py
+msgid "That is not something a diameter dimension measures."
+msgstr "Itu bukan sesuatu yang dapat diukur dimensi diameter."
+
+#: fission180/drawing_ui.py
+msgid "That is not something a linear dimension measures."
+msgstr "Itu bukan sesuatu yang dapat diukur dimensi linear."
+
+#: fission180/drawing_ui.py
+msgid "That is not something a radius dimension measures."
+msgstr "Itu bukan sesuatu yang dapat diukur dimensi jari-jari."
+
+#: fission180/drawing_ui.py
+msgid "That is not something an aligned dimension measures."
+msgstr "Itu bukan sesuatu yang dapat diukur dimensi sejajar."
+
+#: fission180/drawing_ui.py
+msgid "That is not something an angular dimension measures."
+msgstr "Itu bukan sesuatu yang dapat diukur dimensi sudut."
+
+#: fission180/drawing_ui.py
+msgid "The angle between two edges"
+msgstr "Sudut antara dua tepi"
+
+#: fission180/drawing_ui.py
+msgid "The automatic views could not be made ({error}). Place them yourself: CREATE > Base View, then Projected View."
+msgstr "Pandangan otomatis tidak dapat dibuat ({error}). Tempatkan sendiri: BUAT > Pandangan Dasar, lalu Pandangan Proyeksi."
+
+#: fission180/drawing_ui.py
+msgid "The circle shows nothing of the part: click its centre again, over the part's lines."
+msgstr "Lingkaran tidak menampilkan apa pun dari part: klik lagi pusatnya, di atas garis part."
+
+#: fission180/drawing_ui.py
+msgid "The components a view shows, listed with item numbers, and a balloon on each"
+msgstr "Komponen yang ditampilkan pandangan, dicantumkan dengan nomor item, dan balon pada masing-masing"
+
+#: fission180/drawing_ui.py
+msgid "The configuration could not be shown: {error}"
+msgstr "Konfigurasi tidak dapat ditampilkan: {error}"
+
+#: fission180/drawing_ui.py
+msgid "The design has no solid bodies to draw."
+msgstr "Desain tidak memiliki bodi solid untuk digambar."
+
+#: fission180/drawing_ui.py
+msgid "The design has no storyboard named \"{storyboard}\": the view shows the design as it is."
+msgstr "Desain tidak memiliki storyboard bernama \"{storyboard}\": pandangan menampilkan desain apa adanya."
+
+#: fission180/drawing_ui.py
+msgid "The design is too big for this sheet even at the smallest scale: the views overlap. Choose a bigger sheet, or scale the base view down (double-click it)."
+msgstr "Desain terlalu besar untuk lembar ini bahkan pada skala terkecil: pandangannya tumpang tindih. Pilih lembar yang lebih besar, atau perkecil pandangan dasar (klik ganda)."
+
+#: fission180/drawing_ui.py
+msgid "The diameter of a circle or arc"
+msgstr "Diameter lingkaran atau busur"
+
+#: fission180/drawing_ui.py
+msgid "The first view of the design on the sheet"
+msgstr "Pandangan pertama desain pada lembar"
+
+#: fission180/drawing_ui.py
+msgid "The logo could not be used: {error}"
+msgstr "Logo tidak dapat dipakai: {error}"
+
+#: fission180/drawing_ui.py
+msgid "The radius of an arc or circle"
+msgstr "Jari-jari busur atau lingkaran"
+
+#: fission180/drawing_ui.py
+msgid "The sheet as a DXF file (for CAD and laser cutters)"
+msgstr "Lembar sebagai berkas DXF (untuk CAD dan mesin potong laser)"
+
+#: fission180/drawing_ui.py
+msgid "The sheet as a PDF file"
+msgstr "Lembar sebagai berkas PDF"
+
+#: fission180/drawing_ui.py
+msgid "The storyboard could not be shown: {error}"
+msgstr "Storyboard tidak dapat ditampilkan: {error}"
+
+#: fission180/drawing_ui.py
+msgid "There is no folder {folder}: choose one that exists (Browse...)."
+msgstr "Tidak ada folder {folder}: pilih yang ada (Telusuri...)."
+
+#: fission180/drawing_ui.py
+msgid "There is nothing to draw yet: the design has no solid bodies. Make a body first, then File > New Drawing."
+msgstr "Belum ada yang dapat digambar: desain tidak memiliki bodi solid. Buat bodi dahulu, lalu Berkas > Gambar Teknik Baru."
+
+#: fission180/drawing_ui.py
+msgid "This sheet has no title block."
+msgstr "Lembar ini tidak memiliki etiket."
+
+#: fission180/drawing_ui.py
+msgid "This view already has a {side} view. Move to another side or to a corner (an isometric view)."
+msgstr "Pandangan ini sudah memiliki pandangan {side}. Gerakkan mouse ke sisi lain atau ke sudut (pandangan isometrik)."
+
+#: fission180/drawing_ui.py
+msgid "Thread Edges"
+msgstr "Tepi Ulir"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Title Block"
+msgstr "Etiket"
+
+#: fission180/drawing_ui.py
+msgid "Two points of the cut line are the same: click again."
+msgstr "Dua titik garis potong sama: klik lagi."
+
+#: fission180/drawing_ui.py
+msgid "Type a scale like 1:2 or 2:1."
+msgstr "Ketik skala seperti 1:2 atau 2:1."
+
+#: fission180/drawing_ui.py
+msgid "Type into the fields; OK keeps them."
+msgstr "Ketik di isiannya; OK menyimpannya."
+
+#: fission180/drawing_ui.py
+msgid "Type some text (or Cancel)."
+msgstr "Ketik teks (atau Batal)."
+
+#: fission180/drawing_ui.py
+msgid "Type the text, then OK."
+msgstr "Ketik teksnya, lalu OK."
+
+#: fission180/drawing_ui.py
+msgid "View label"
+msgstr "Label pandangan"
+
+#: fission180/drawing_ui.py
+msgid "View Set"
+msgstr "Set Pandangan"
+
+#: fission180/drawing_ui.py
+msgid "Views"
+msgstr "Pandangan"
+
+#: fission180/drawing_ui.py
+msgid "Views made from the base view: move round it and click"
+msgstr "Pandangan yang dibuat dari pandangan dasar: gerakkan mouse di sekelilingnya dan klik"
+
+#: fission180/drawing_ui.py
+msgid "Visible Only"
+msgstr "Hanya yang Terlihat"
+
+#: fission180/drawing_ui.py
+msgid "{component} has no solid body to draw yet. Make a body in it first, or choose File > New Drawing for the whole design."
+msgstr "{component} belum memiliki bodi solid untuk digambar. Buat bodi di dalamnya dahulu, atau pilih Berkas > Gambar Teknik Baru untuk seluruh desain."
+
+#: fission180/drawing_ui.py
+msgid "{n} balloon"
+msgid_plural "{n} balloons"
+msgstr[0] "{n} balon"
+
+#: fission180/drawing_ui.py
+msgid "{n} centre mark. Click more, or Enter / Esc."
+msgid_plural "{n} centre marks. Click more, or Enter / Esc."
+msgstr[0] "{n} tanda pusat. Klik lainnya, atau Enter / Esc."
+
+#: fission180/drawing_wait.py
+msgid "What takes long: the modeled thread of a part. With Modeled off (double-click the Thread step) a thread is drawn at once, as thin lines."
+msgid_plural "What takes long: the modeled threads of {n} parts. With Modeled off (double-click the Thread step) a thread is drawn at once, as thin lines."
+msgstr[0] "Yang lama: ulir yang dimodelkan pada {n} part. Jika Dimodelkan nonaktif (klik ganda langkah Ulir), ulir langsung digambar sebagai garis tipis."
+
+#: fission180/drawing_wait.py
+msgid "Working out the lines of this drawing, {seconds} s so far. You can go on meanwhile."
+msgstr "Menghitung garis gambar teknik ini, sudah {seconds} s. Sementara itu Anda dapat terus bekerja."
+
+#: fission180/sheet_files.py
+msgid "it is a formula whose result is not in the file: open the file in the spreadsheet program and save it once"
+msgstr "isinya rumus yang hasilnya tidak ada dalam berkas: buka berkas di program lembar sebar dan simpan sekali"
+
+#: fission180/sheet_files.py
+msgid "it is merged with {cell} ({content}): split the cells and fill each one"
+msgstr "digabung dengan {cell} ({content}): pisahkan selnya dan isi masing-masing"
+
+#: fission180/sheet_files.py
+msgid "The file could not be read: {error} (is it open in the spreadsheet program? Close it there first)"
+msgstr "Berkas tidak dapat dibaca: {error} (apakah sedang terbuka di program lembar sebar? Tutup di sana dahulu)"
+
+#: fission180/sheet_files.py
+msgid "The file could not be written: {error} (is it open in the spreadsheet program?)"
+msgstr "Berkas tidak dapat ditulis: {error} (apakah sedang terbuka di program lembar sebar?)"
+
+#: fission180/sheet_files.py
+msgid "The file has no sheet."
+msgstr "Berkas tidak memiliki lembar."
+
+#: fission180/sheet_files.py
+msgid "the file is damaged there"
+msgstr "berkas rusak di sana"
+
+#: fission180/sheet_files.py
+msgid "The file is damaged, or no XLSX file."
+msgstr "Berkas rusak, atau bukan berkas XLSX."
+
+#: fission180/sheet_files.py
+msgid "The file is damaged, or no XLSX file: {error}"
+msgstr "Berkas rusak, atau bukan berkas XLSX: {error}"
+
+#: fission180/sheet_files.py
+msgid "The file is damaged: {error}"
+msgstr "Berkas rusak: {error}"
+
+#: fission180/sheet_files.py
+msgid "The file is not a plain XLSX file."
+msgstr "Berkas bukan berkas XLSX biasa."
+
+#: fission180/sheet_files.py
+msgid "The file is too big to be a configuration table."
+msgstr "Berkas terlalu besar untuk menjadi tabel konfigurasi."
+
+#: fission180/sheet_files.py
+msgid "The sheet '{name}' is read, not {others}, which has a table too."
+msgstr "Lembar \"{name}\" yang dibaca, bukan {others}, yang juga berisi tabel."
+
+#: fission180/sheet_files.py
+msgid "the spreadsheet made a date of it: format the cell as Text and type it again"
+msgstr "lembar sebar mengubahnya menjadi tanggal: atur format sel menjadi Teks dan ketik lagi"
+
+#: fission180/sheet_files.py
+msgid "the spreadsheet says {error} there"
+msgstr "lembar sebar menampilkan {error} di sana"
+
+#: fission180/sheet_files.py
+msgid "The table in the file is too big (over {max_lines} lines or {max_columns} columns)."
+msgstr "Tabel dalam berkas terlalu besar (lebih dari {max_lines} baris atau {max_columns} kolom)."
+
+#: fission180/sheet_files.py
+msgid "This is an old Excel file (.xls) or one with a password: save it as XLSX without one."
+msgstr "Ini berkas Excel lama (.xls) atau berkas dengan kata sandi: simpan sebagai XLSX tanpa kata sandi."
+
+#: fission180/sheet_files.py
+msgid "This is no CSV file: save the table as CSV or as XLSX first."
+msgstr "Ini bukan berkas CSV: simpan tabel sebagai CSV atau XLSX dahulu."
+
+#: fission180/sheet_files.py
+msgid "This is no XLSX file: save the table as XLSX or as CSV first."
+msgstr "Ini bukan berkas XLSX: simpan tabel sebagai XLSX atau CSV dahulu."

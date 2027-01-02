@@ -30,14 +30,15 @@ import FreeCADGui as Gui
 
 from . import commands, electronics, log, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
+from .i18n import tjoin, tr
 
 NAME = "electronics"
 THREE_D = "elec_pcb3d"
-# the editors: the ribbon tab -> (its module, what its tab is called after the design's name, icon, what a person calls it)
+# the editors: the ribbon tab -> (its module, what its tab is called after the design's name, icon, what is said when the module is not there)
 EDITORS = {
-    "elec_schematic": ("electronics_sch_ui", "Schematic", "elec_schematic", "The schematic editor"),
-    "elec_pcb": ("electronics_pcb_ui", "PCB", "elec_pcb", "The board editor"),
-    "elec_library": ("electronics_library_ui", "Library", "elec_library", "The library editor"),
+    "elec_schematic": ("electronics_sch_ui", tr("Schematic"), "elec_schematic", tr("The schematic editor is not in this copy of Fission 180.")),
+    "elec_pcb": ("electronics_pcb_ui", tr("PCB"), "elec_pcb", tr("The board editor is not in this copy of Fission 180.")),
+    "elec_library": ("electronics_library_ui", tr("Library"), "elec_library", tr("The library editor is not in this copy of Fission 180.")),
 }
 TICK_MS = 500
 STATE = {
@@ -209,12 +210,12 @@ def _module(name, function):
     return found if found is not None and callable(getattr(found, function, None)) else None
 
 
-NO_DESIGN = "Needs an electronics design: click New Electronics Design first."
+NO_DESIGN = tr("Needs an electronics design: click New Electronics Design first.")
 
 
 def _missing(kind):
-    module, _title, _icon, words = EDITORS[kind]
-    return "" if _module(module, "open_editor") else "%s is not in this copy of Fission 180." % words
+    module, _title, _icon, why = EDITORS[kind]
+    return "" if _module(module, "open_editor") else why
 
 
 def no_schematic():
@@ -231,7 +232,7 @@ def no_library():
 
 
 def no_board3d():
-    return "" if _module("electronics_board3d", "update") else "The 3D board is not in this copy of Fission 180."
+    return "" if _module("electronics_board3d", "update") else tr("The 3D board is not in this copy of Fission 180.")
 
 
 def open_editor(kind, obj=None):
@@ -305,7 +306,7 @@ def enter_workspace():
     try:
         doc = _doc()
         if doc is None:
-            commands.tell("Open a design first: the Electronics workspace works on a design.")
+            commands.tell(tr("Open a design first: the Electronics workspace works on a design."))
             return False
         if in_workspace(doc) and STATE["on"]:
             return True
@@ -502,10 +503,10 @@ def _tick():
 
 # -- the commands ---------------------------------------------------------------------------------------
 IN_FRONT = {
-    "elec_schematic": "Works in the schematic: bring its tab to the front first.",
-    "elec_pcb": "Works in the 2D PCB: bring its tab to the front first.",
-    "elec_library": "Works in the library: bring its tab to the front first.",
-    THREE_D: "Works in the 3D PCB: bring its tab to the front first.",
+    "elec_schematic": tr("Works in the schematic: bring its tab to the front first."),
+    "elec_pcb": tr("Works in the 2D PCB: bring its tab to the front first."),
+    "elec_library": tr("Works in the library: bring its tab to the front first."),
+    THREE_D: tr("Works in the 3D PCB: bring its tab to the front first."),
 }
 
 
@@ -568,8 +569,8 @@ class Command:
 
 
 class WorkspaceCommand(Command):
-    label = "Electronics Workspace"
-    tip = "Switch to the Electronics workspace: schematic and circuit board"
+    label = tr("Electronics Workspace")
+    tip = tr("Switch to the Electronics workspace: schematic and circuit board")
 
     def run(self):
         enter_workspace()
@@ -605,21 +606,21 @@ def new_design(name=None):
     _connect()
     if name is None:
         have = {one.Label for one in electronics.designs(doc)}
-        name = next(n for n in ["Electronics"] + ["Electronics %d" % k for k in range(2, 999)] if n not in have)
+        name = next(n for n in ["Electronics"] + ["Electronics %d" % k for k in range(2, 999)] if n not in have)  # no-tr (a name in the design)
     obj = electronics.create(doc, name)
     STATE["docs"][doc.Name], STATE["used"][doc.Name] = True, obj.Name
     if no_schematic():
         _show_3d(doc)
         sync()
-        commands.tell("%s is in the browser. %s" % (name, no_schematic()))
+        commands.tell(tjoin(" ", [tr("{name} is in the browser.", name=name), no_schematic()]))
     else:
         open_editor("elec_schematic", obj)
     return obj
 
 
 class NewDesignCommand(Command):
-    label = "New Electronics Design"
-    tip = "A schematic and a circuit board, linked, in this design"
+    label = tr("New Electronics Design")
+    tip = tr("A schematic and a circuit board, linked, in this design")
     icon = "elec_new"
 
     def IsActive(self):
@@ -630,8 +631,8 @@ class NewDesignCommand(Command):
 
 
 class SwitchSchematicCommand(Command):
-    label = "Switch to Schematic Document"
-    tip = "Show the schematic of this electronics design"
+    label = tr("Switch to Schematic Document")
+    tip = tr("Show the schematic of this electronics design")
     icon = "elec_schematic"
 
     def why(self):
@@ -642,8 +643,8 @@ class SwitchSchematicCommand(Command):
 
 
 class SwitchPCBCommand(Command):
-    label = "Switch to PCB Document"
-    tip = "Show the circuit board of this electronics design"
+    label = tr("Switch to PCB Document")
+    tip = tr("Show the circuit board of this electronics design")
     icon = "elec_pcb"
 
     def why(self):
@@ -654,8 +655,8 @@ class SwitchPCBCommand(Command):
 
 
 class LibraryCommand(Command):
-    label = "Open Library Manager"
-    tip = "Symbols, footprints and parts, to look at and to edit"
+    label = tr("Open Library Manager")
+    tip = tr("Symbols, footprints and parts, to look at and to edit")
     icon = "elec_library"
 
     def why(self):
@@ -666,8 +667,8 @@ class LibraryCommand(Command):
 
 
 class Board3DCommand(Command):
-    label = "3D PCB"
-    tip = "Show the board with its parts in the design's 3D view"
+    label = tr("3D PCB")
+    tip = tr("Show the board with its parts in the design's 3D view")
     icon = "elec_pcb3d"
 
     def why(self):

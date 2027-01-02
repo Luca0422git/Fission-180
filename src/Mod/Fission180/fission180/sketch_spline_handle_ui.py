@@ -24,6 +24,7 @@ from . import commands, handle_look, log, pointer, sketch_at_hand, ui_icon_path,
 from . import sketch_solved, transactions
 from . import sketch_spline_handle as model
 from .compat import QtCore
+from .i18n import tr
 
 DOT_PICK_PX = 9  # a press this near a handle's dot takes it
 HANDLE_PX = 45  # an inactive handle reaches this far on each side of its fit point (pixels)
@@ -134,13 +135,13 @@ def marking_entries(center=None):
             return []
         from .ribbon_config import item
 
-        return [item("Tangent Handle", "Fission180_SketchTangentHandle", "sk_spline")]
+        return [item(tr("Tangent Handle"), "Fission180_SketchTangentHandle", "sk_spline")]
     except Exception as exc:
         warn("Tangent Handle: %s" % exc)
         return []
 
 
-def make_handle(sketch, spline, point, title="Tangent Handle"):
+def make_handle(sketch, spline, point, title=tr("Tangent Handle")):
     """The handle at a fit point, in one undo step. Returns its line geo or None (said)."""
     doc = sketch.Document
     doc.openTransaction(title)
@@ -149,7 +150,7 @@ def make_handle(sketch, spline, point, title="Tangent Handle"):
         sketch.solve()
     except Exception as exc:
         transactions.close(doc, abort=True)
-        commands.tell("Tangent Handle: %s." % exc)
+        commands.tell(tr("Tangent Handle: {error}.", error=str(exc)))
         return None
     transactions.close(doc)
     return line
@@ -158,13 +159,13 @@ def make_handle(sketch, spline, point, title="Tangent Handle"):
 class SketchTangentHandle:
     """Right-click a fit point of a fit point spline > Tangent Handle."""
 
-    title = "Tangent Handle"
+    title = tr("Tangent Handle")
 
     def GetResources(self):
         return {
             "MenuText": self.title,
-            "ToolTip": "Give a fit point of a spline a tangent handle: drag its ends to turn "
-            "and stretch the curve there, or dimension and constrain it like a line",
+            "ToolTip": tr("Give a fit point of a spline a tangent handle: drag its ends to turn "
+            "and stretch the curve there, or dimension and constrain it like a line"),
             "Pixmap": ui_icon_path("sk_spline"),
         }
 
@@ -177,12 +178,12 @@ class SketchTangentHandle:
 
             sketch = sketch_mode.editing_sketch()
             if sketch is None:
-                commands.tell("Tangent Handle works inside a sketch: open the sketch first.")
+                commands.tell(tr("Tangent Handle works inside a sketch: open the sketch first."))
                 return
             found = at_hand(sketch) or _selected_point(sketch)
             _AT_HAND.update(sketch=None, found=None)
             if found is None:
-                commands.tell("Tangent Handle: right-click a fit point of a spline.")
+                commands.tell(tr("Tangent Handle: right-click a fit point of a spline."))
                 return
             if make_handle(sketch, found[0], found[1]) is not None:
                 refresh_soon()
@@ -363,7 +364,7 @@ class Handles(QtCore.QObject):
         spline, point, _ends, line = self.shown[k]
         sketch = self.session.sketch
         doc = sketch.Document
-        doc.openTransaction("Tangent Handle")
+        doc.openTransaction(tr("Tangent Handle"))
         try:
             if line is None:
                 line, spline = model.activate(sketch, spline, point)

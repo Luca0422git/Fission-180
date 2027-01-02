@@ -1,0 +1,4843 @@
+# Fission 180 in Indonesian (Bahasa Indonesia): sketch.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/curve_pick.py
+msgid "'{typed}' is not a value. Type a number from 0 to 1."
+msgstr "\"{typed}\" bukan nilai. Ketik angka dari 0 sampai 1."
+
+#: fission180/curve_pick.py
+msgid "The distance is a share of the path: type a number from {least} to 1 (1 is all of it)."
+msgstr "Jarak adalah bagian dari lintasan: ketik angka dari {least} sampai 1 (1 berarti seluruhnya)."
+
+#: fission180/sketch3d.py
+#: fission180/sketch3d_ui.py
+msgid "3D Sketch: {reason}"
+msgstr "Sketsa 3D: {reason}"
+
+#: fission180/sketch3d.py
+msgid "there is no 3D point {number}"
+msgstr "tidak ada titik 3D {number}"
+
+#: fission180/sketch3d_constrain.py
+msgid "3D arc {number}"
+msgstr "busur 3D {number}"
+
+#: fission180/sketch3d_constrain.py
+msgid "3D line {number}"
+msgstr "garis 3D {number}"
+
+#: fission180/sketch3d_constrain.py
+msgid "3D point {number}"
+msgstr "titik 3D {number}"
+
+#: fission180/sketch3d_constrain.py
+msgid "3D spline {number}"
+msgstr "spline 3D {number}"
+
+#: fission180/sketch3d_constrain.py
+msgid "a constraint takes flat or round faces, straight edges, planes and corners."
+msgstr "batasan berlaku untuk muka datar atau bundar, tepi lurus, bidang, dan titik sudut."
+
+#: fission180/sketch3d_constrain.py
+msgid "A driven dimension only shows the size: change the ones that set it."
+msgstr "Dimensi referensi hanya menampilkan ukuran: ubah dimensi yang menentukannya."
+
+#: fission180/sketch3d_constrain.py
+msgid "a sketch line"
+msgstr "garis sketsa"
+
+#: fission180/sketch3d_constrain.py
+msgid "a sketch point"
+msgstr "titik sketsa"
+
+#: fission180/sketch3d_constrain.py
+msgid "all of {body}"
+msgstr "seluruh {body}"
+
+#: fission180/sketch3d_constrain.py
+msgid "An angle in space is less than 180 deg."
+msgstr "Sudut dalam ruang harus kurang dari 180°."
+
+#: fission180/sketch3d_constrain.py
+msgid "Curvature: it takes a 3D spline and the 3D line, arc or spline it joins."
+msgstr "Kelengkungan: berlaku untuk spline 3D dan garis, busur, atau spline 3D yang tersambung dengannya."
+
+#: fission180/sketch3d_constrain.py
+msgid "Curvature: the two curves have to share an end."
+msgstr "Kelengkungan: kedua kurva harus memiliki ujung yang sama."
+
+#: fission180/sketch3d_constrain.py
+#: fission180/sketch_dimension_tool.py
+msgid "It stays driven: that size is already set by {constraints}."
+msgstr "Tetap menjadi dimensi referensi: ukuran itu sudah ditentukan oleh {constraints}."
+
+#: fission180/sketch3d_constrain.py
+msgid "only lines can be rounded in 3D."
+msgstr "hanya garis yang dapat dibulatkan dalam 3D."
+
+#: fission180/sketch3d_constrain.py
+msgid "pick a corner where exactly two 3D lines meet."
+msgstr "pilih sudut tempat tepat dua garis 3D bertemu."
+
+#: fission180/sketch3d_constrain.py
+msgid "tangent handle {number}"
+msgstr "gagang singgung {number}"
+
+#: fission180/sketch3d_constrain.py
+msgid "That size is set by {constraints} already: the new dimension only shows it."
+msgstr "Ukuran itu sudah ditentukan oleh {constraints}: dimensi baru hanya menampilkannya."
+
+#: fission180/sketch3d_constrain.py
+msgid "the 3D curves could not be rebuilt."
+msgstr "kurva 3D tidak dapat dibangun ulang."
+
+#: fission180/sketch3d_constrain.py
+msgid "the centre of 3D arc {number}"
+msgstr "pusat busur 3D {number}"
+
+#: fission180/sketch3d_constrain.py
+msgid "the model"
+msgstr "model"
+
+#: fission180/sketch3d_constrain.py
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_explain_core.py
+msgid "the origin"
+msgstr "titik asal"
+
+#: fission180/sketch3d_constrain.py
+msgid "The value must be more than 0. To make two things meet use Coincident."
+msgstr "Nilai harus lebih dari 0. Untuk mempertemukan dua objek gunakan Berimpit."
+
+#: fission180/sketch3d_constrain.py
+msgid "the {axis} axis"
+msgstr "sumbu {axis}"
+
+#: fission180/sketch3d_constrain.py
+msgid "the {plane} plane"
+msgstr "bidang {plane}"
+
+#: fission180/sketch3d_constrain.py
+msgid "there is nothing there."
+msgstr "tidak ada apa pun di sana."
+
+#: fission180/sketch3d_constrain.py
+msgid "Unfixed."
+msgstr "Fiksasi dilepas."
+
+#: fission180/sketch3d_constrain.py
+msgid "what holds the curves"
+msgstr "yang menahan kurva"
+
+#: fission180/sketch3d_constrain.py
+msgid "{body} is built on these 3D curves."
+msgstr "{body} dibangun dari kurva 3D ini."
+
+#: fission180/sketch3d_constrain.py
+msgid "{body} is made after this sketch."
+msgstr "{body} dibuat setelah sketsa ini."
+
+#: fission180/sketch3d_constrain.py
+msgid "{dimension} cannot have that value with {constraints}."
+msgstr "{dimension} tidak dapat bernilai demikian bersama {constraints}."
+
+#: fission180/sketch3d_constrain.py
+msgid "{dimension} must be less than 180 deg"
+msgstr "{dimension} harus kurang dari 180°"
+
+#: fission180/sketch3d_constrain.py
+msgid "{dimension} must be less than {most} here: the arc has to fit between its two lines."
+msgstr "{dimension} harus kurang dari {most} di sini: busur harus muat di antara kedua garisnya."
+
+#: fission180/sketch3d_constrain.py
+msgid "{dimension} must be more than 0"
+msgstr "{dimension} harus lebih dari 0"
+
+#: fission180/sketch3d_constrain.py
+msgid "{title}: not added, it cannot be met with {constraints}."
+msgstr "{title}: tidak ditambahkan, tidak dapat dipenuhi bersama {constraints}."
+
+#: fission180/sketch3d_constrain.py
+msgid "{title}: not added, {constraints} says so already."
+msgstr "{title}: tidak ditambahkan, sudah ditentukan oleh {constraints}."
+
+#: fission180/sketch3d_marks.py
+msgid "Move Dimension"
+msgstr "Pindahkan Dimensi"
+
+#: fission180/sketch3d_marks.py
+#: fission180/sketch_mode.py
+msgid "Not a value: {typed}"
+msgstr "Bukan nilai: {typed}"
+
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_explain_core.py
+msgctxt "constraint"
+msgid "Fix"
+msgstr "Fiksasi"
+
+#: fission180/sketch3d_solve_core.py
+msgid "held points are in the way"
+msgstr "titik yang ditahan menghalangi"
+
+#: fission180/sketch3d_solve_core.py
+msgid "one of the lines has no length."
+msgstr "salah satu garis tidak memiliki panjang."
+
+#: fission180/sketch3d_solve_core.py
+msgid "the constraints cannot all be met"
+msgstr "batasan tidak dapat dipenuhi semuanya"
+
+#: fission180/sketch3d_solve_core.py
+msgid "the radius must be less than {most} mm here."
+msgstr "jari-jari harus kurang dari {most} mm di sini."
+
+#: fission180/sketch3d_solve_core.py
+msgid "the radius must be more than 0."
+msgstr "jari-jari harus lebih dari 0."
+
+#: fission180/sketch3d_solve_core.py
+msgid "the two lines run in one line: there is no corner to round."
+msgstr "kedua garis terletak pada satu garis: tidak ada sudut untuk dibulatkan."
+
+#: fission180/sketch3d_solve_core.py
+msgid "the value of a {dimension} is gone"
+msgstr "nilai {dimension} sudah tidak ada"
+
+#: fission180/sketch3d_solve_core.py
+msgid "{constraint} does not fit what it is on"
+msgstr "{constraint} tidak cocok dengan objek yang dikenainya"
+
+#: fission180/sketch3d_tools.py
+msgid "3D Arc"
+msgstr "Busur 3D"
+
+#: fission180/sketch3d_tools.py
+msgid "a dimension cannot be 0. To make them meet use Coincident; to line them up, Horizontal/Vertical or Collinear."
+msgstr "dimensi tidak boleh 0. Untuk mempertemukannya gunakan Berimpit; untuk menyejajarkannya, Horizontal/Vertikal atau Segaris."
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_dimension_tool.py
+#: fission180/sketch_marking.py
+#: fission180/sketch_tools_ui.py
+msgid "Aligned"
+msgstr "Sejajar"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_tools_ui.py
+msgid "Along X"
+msgstr "Sepanjang X"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_tools_ui.py
+msgid "Along Y"
+msgstr "Sepanjang Y"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_tools_ui.py
+msgid "Along Z"
+msgstr "Sepanjang Z"
+
+#: fission180/sketch3d_tools.py
+msgid "click a line and an arc, two arcs, or a spline and the curve it joins."
+msgstr "klik garis dan busur, dua busur, atau spline dan kurva yang tersambung dengannya."
+
+#: fission180/sketch3d_tools.py
+msgid "click a line, arc or point to dimension."
+msgstr "klik garis, busur, atau titik yang akan diberi dimensi."
+
+#: fission180/sketch3d_tools.py
+msgid "click a line."
+msgstr "klik sebuah garis."
+
+#: fission180/sketch3d_tools.py
+msgid "click a point and a 3D line or arc."
+msgstr "klik titik dan garis atau busur 3D."
+
+#: fission180/sketch3d_tools.py
+msgid "click a point and a point, curve, plane or face; or a line and a plane or flat face."
+msgstr "klik titik dan titik, kurva, bidang, atau muka; atau garis dan bidang atau muka datar."
+
+#: fission180/sketch3d_tools.py
+msgid "click a point or a curve."
+msgstr "klik titik atau kurva."
+
+#: fission180/sketch3d_tools.py
+msgid "click a point the arc goes through, or type its radius."
+msgstr "klik titik yang dilalui busur, atau ketik jari-jarinya."
+
+#: fission180/sketch3d_tools.py
+msgid "click a spline and the line, arc or spline it joins."
+msgstr "klik spline dan garis, busur, atau spline yang tersambung dengannya."
+
+#: fission180/sketch3d_tools.py
+msgid "click the corner where two lines meet."
+msgstr "klik sudut tempat dua garis bertemu."
+
+#: fission180/sketch3d_tools.py
+msgid "click the end of the arc (on the {plane})."
+msgstr "klik akhir busur (pada {plane})."
+
+#: fission180/sketch3d_tools.py
+msgid "click the first point, line or arc."
+msgstr "klik titik, garis, atau busur pertama."
+
+#: fission180/sketch3d_tools.py
+msgid "click the line or plane between them."
+msgstr "klik garis atau bidang di antara keduanya."
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "click the one that mirrors it."
+msgstr "klik pasangan cerminnya."
+
+#: fission180/sketch3d_tools.py
+msgid "click the second one."
+msgstr "klik yang kedua."
+
+#: fission180/sketch3d_tools.py
+msgid "click the second point, line, plane or face."
+msgstr "klik titik, garis, bidang, atau muka kedua."
+
+#: fission180/sketch3d_tools.py
+msgid "click the start of the arc (on the {plane}, or a point or curve)."
+msgstr "klik awal busur (pada {plane}, atau titik atau kurva)."
+
+#: fission180/sketch3d_tools.py
+msgid "click two 3D lines, or two arcs or circles."
+msgstr "klik dua garis 3D, atau dua busur atau lingkaran."
+
+#: fission180/sketch3d_tools.py
+msgid "click two arcs or circles."
+msgstr "klik dua busur atau lingkaran."
+
+#: fission180/sketch3d_tools.py
+msgid "click two curves."
+msgstr "klik dua kurva."
+
+#: fission180/sketch3d_tools.py
+msgid "click two lines, or a line and a plane or flat face."
+msgstr "klik dua garis, atau garis dan bidang atau muka datar."
+
+#: fission180/sketch3d_tools.py
+msgid "click two lines."
+msgstr "klik dua garis."
+
+#: fission180/sketch3d_tools.py
+msgid "Coincident: that is one and the same point."
+msgstr "Berimpit: itu titik yang sama."
+
+#: fission180/sketch3d_tools.py
+msgid "Equal: both have to be 3D curves (dimension it to match a flat one)."
+msgstr "Sama: keduanya harus kurva 3D (beri dimensi agar sama dengan kurva datar)."
+
+#: fission180/sketch3d_tools.py
+msgid "it works on a line"
+msgstr "berlaku untuk garis"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on a line and an arc, two arcs, or a spline and the curve it joins"
+msgstr "berlaku untuk garis dan busur, dua busur, atau spline dan kurva yang tersambung dengannya"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on a point and a 3D line or arc"
+msgstr "berlaku untuk titik dan garis atau busur 3D"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on a point and a point, curve, plane or face; or a line and a plane or flat face"
+msgstr "berlaku untuk titik dan titik, kurva, bidang, atau muka; atau garis dan bidang atau muka datar"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on a point or a curve"
+msgstr "berlaku untuk titik atau kurva"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "it works on a spline and the line, arc or spline it joins"
+msgstr "berlaku untuk spline dan garis, busur, atau spline yang tersambung dengannya"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on two 3D lines, or two arcs or circles"
+msgstr "berlaku untuk dua garis 3D, atau dua busur atau lingkaran"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on two arcs or circles"
+msgstr "berlaku untuk dua busur atau lingkaran"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two curves"
+msgstr "berlaku untuk dua kurva"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two lines"
+msgstr "berlaku untuk dua garis"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on two lines, or a line and a plane or flat face"
+msgstr "berlaku untuk dua garis, atau garis dan bidang atau muka datar"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on two points, lines or arcs, then the line or plane between them"
+msgstr "berlaku untuk dua titik, garis, atau busur, lalu garis atau bidang di antaranya"
+
+#: fission180/sketch3d_tools.py
+msgid "Midpoint: the line has to be a 3D line."
+msgstr "Titik Tengah: garisnya harus garis 3D."
+
+#: fission180/sketch3d_tools.py
+msgid "move to size it or type the radius; click or Enter makes it."
+msgstr "gerakkan untuk mengatur ukurannya atau ketik jari-jari; klik atau Enter membuatnya."
+
+#: fission180/sketch3d_tools.py
+msgid "one of the two has to be a 3D curve."
+msgstr "salah satunya harus kurva 3D."
+
+#: fission180/sketch3d_tools.py
+msgid "pick a point to measure to a round face."
+msgstr "pilih titik untuk mengukur ke muka bundar."
+
+#: fission180/sketch3d_tools.py
+msgid "Right-click: Aligned or along X, Y, Z."
+msgstr "Klik kanan: Sejajar atau sepanjang X, Y, Z."
+
+#: fission180/sketch3d_tools.py
+msgid "Symmetry: both lines have to be 3D lines."
+msgstr "Simetri: kedua garis harus garis 3D."
+
+#: fission180/sketch3d_tools.py
+msgid "Symmetry: one of the two has to be a 3D curve or point."
+msgstr "Simetri: salah satunya harus kurva atau titik 3D."
+
+#: fission180/sketch3d_tools.py
+msgid "Tangent: a spline can be tangent where it starts or ends on the curve."
+msgstr "Singgung: spline dapat menyinggung di tempat ia berawal atau berakhir pada kurva."
+
+#: fission180/sketch3d_tools.py
+msgid "Tangent: two arcs can be tangent where they share an end."
+msgstr "Singgung: dua busur dapat bersinggungan di ujung yang sama."
+
+#: fission180/sketch3d_tools.py
+msgid "that could not be done. Nothing was changed."
+msgstr "itu tidak dapat dilakukan. Tidak ada yang diubah."
+
+#: fission180/sketch3d_tools.py
+msgid "that is a face"
+msgstr "itu muka"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "that is a line"
+msgstr "itu garis"
+
+#: fission180/sketch3d_tools.py
+msgid "that is a plane"
+msgstr "itu bidang"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "that is a point"
+msgstr "itu titik"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "that is a spline"
+msgstr "itu spline"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "that is an arc"
+msgstr "itu busur"
+
+#: fission180/sketch3d_tools.py
+msgid "the arc could not be made. Nothing was added."
+msgstr "busur tidak dapat dibuat. Tidak ada yang ditambahkan."
+
+#: fission180/sketch3d_tools.py
+msgid "the radius must be at least {least} mm here."
+msgstr "jari-jari harus paling kecil {least} mm di sini."
+
+#: fission180/sketch3d_tools.py
+msgid "these three points are on one line: click beside it."
+msgstr "ketiga titik ini terletak pada satu garis: klik di sampingnya."
+
+#: fission180/sketch3d_tools.py
+msgid "{direction}: pick a 3D line or two points first."
+msgstr "{direction}: pilih garis 3D atau dua titik dahulu."
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_dimension_tool.py
+msgid "{size}: click to place it, or click a second thing."
+msgstr "{size}: klik untuk menempatkannya, atau klik objek kedua."
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_dimension_tool.py
+msgid "{size}: click to place it."
+msgstr "{size}: klik untuk menempatkannya."
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_dimension_tool.py
+#: fission180/sketch_explain_core.py
+msgid "{value} deg"
+msgstr "{value}°"
+
+#: fission180/sketch3d_ui.py
+msgid "3D Line"
+msgstr "Garis 3D"
+
+#: fission180/sketch3d_ui.py
+msgid "3D Sketch off: the sketch tools draw on the sketch plane."
+msgstr "Sketsa 3D nonaktif: alat sketsa menggambar pada bidang sketsa."
+
+#: fission180/sketch3d_ui.py
+msgid "3D Sketch: Line, Fit Point Spline and 3-Point Arc now draw in 3D (click the manipulator's planes to draw on another plane; click a 3D point to move it with the arrows; Sketch Dimension, the constraints and Fillet work on 3D curves; Delete deletes what is picked)."
+msgstr "Sketsa 3D: Garis, Spline Titik Interpolasi, dan Busur 3 Titik kini menggambar dalam 3D (klik bidang manipulator untuk menggambar pada bidang lain; klik titik 3D untuk memindahkannya dengan panah; Dimensi Sketsa, batasan, dan Fillet berlaku untuk kurva 3D; Del menghapus yang dipilih)."
+
+#: fission180/sketch3d_ui.py
+msgid "3D Sketch: the constraints and dimensions hold this point where it is (delete one, or change a dimension, to move it)."
+msgstr "Sketsa 3D: batasan dan dimensi menahan titik ini di tempatnya (hapus salah satu, atau ubah dimensi, untuk memindahkannya)."
+
+#: fission180/sketch3d_ui.py
+msgid "3D Spline"
+msgstr "Spline 3D"
+
+#: fission180/sketch3d_ui.py
+#: fission180/sketch_mode.py
+msgid "A driven dimension only shows the size: change the dimensions that set it."
+msgstr "Dimensi referensi hanya menampilkan ukuran: ubah dimensi-dimensi yang menentukannya."
+
+#: fission180/sketch3d_ui.py
+msgid "A smooth curve through the points you click (in 3D while 3D Sketch is on in the palette); Enter makes it"
+msgstr "Kurva mulus melalui titik-titik yang diklik (dalam 3D selama Sketsa 3D aktif di palet); Enter membuatnya"
+
+#: fission180/sketch3d_ui.py
+msgid "An arc through three points: click its two ends, then a point it goes through (in 3D while 3D Sketch is on in the palette)"
+msgstr "Busur melalui tiga titik: klik kedua ujungnya, lalu titik yang dilaluinya (dalam 3D selama Sketsa 3D aktif di palet)"
+
+#: fission180/sketch3d_ui.py
+msgid "click more points, Enter to make the spline, Esc to drop it."
+msgstr "klik titik lagi, Enter untuk membuat spline, Esc untuk membatalkannya."
+
+#: fission180/sketch3d_ui.py
+msgid "click the next point (on the {plane}); Enter or Esc ends."
+msgstr "klik titik berikutnya (pada {plane}); Enter atau Esc mengakhiri."
+
+#: fission180/sketch3d_ui.py
+msgid "click the spline's points (on the {plane}, or corners); Enter makes it."
+msgstr "klik titik-titik spline (pada {plane}, atau titik sudut); Enter membuatnya."
+
+#: fission180/sketch3d_ui.py
+msgid "click the start point (on the {plane}, or a point or curve); the manipulator's planes change the plane, its balls turn it."
+msgstr "klik titik awal (pada {plane}, atau titik atau kurva); bidang manipulator mengganti bidang, bolanya memutar bidang."
+
+#: fission180/sketch3d_ui.py
+msgid "Delete 3D Arc"
+msgstr "Hapus Busur 3D"
+
+#: fission180/sketch3d_ui.py
+msgid "Delete 3D Line"
+msgstr "Hapus Garis 3D"
+
+#: fission180/sketch3d_ui.py
+msgid "Delete 3D Point"
+msgstr "Hapus Titik 3D"
+
+#: fission180/sketch3d_ui.py
+msgid "Delete 3D Spline"
+msgstr "Hapus Spline 3D"
+
+#: fission180/sketch3d_ui.py
+msgid "Delete Constraint"
+msgstr "Hapus Batasan"
+
+#: fission180/sketch3d_ui.py
+msgid "Delete Dimension"
+msgstr "Hapus Dimensi"
+
+#: fission180/sketch3d_ui.py
+msgid "Delete Tangent Handle"
+msgstr "Hapus Gagang Singgung"
+
+#: fission180/sketch3d_ui.py
+msgid "Move 3D Point"
+msgstr "Pindahkan Titik 3D"
+
+#: fission180/sketch3d_ui.py
+#: fission180/sketch_spline_handle_ui.py
+msgid "Tangent Handle"
+msgstr "Gagang Singgung"
+
+#: fission180/sketch3d_ui.py
+msgid "turned XY plane"
+msgstr "bidang XY yang diputar"
+
+#: fission180/sketch3d_ui.py
+msgid "turned YZ plane"
+msgstr "bidang YZ yang diputar"
+
+#: fission180/sketch3d_ui.py
+msgid "turned ZX plane"
+msgstr "bidang ZX yang diputar"
+
+#: fission180/sketch3d_ui.py
+msgid "ZX plane"
+msgstr "bidang ZX"
+
+#: fission180/sketch_arc_middle.py
+msgid "Update midpoints"
+msgstr "Perbarui titik tengah"
+
+#: fission180/sketch_auto_project.py
+msgid "A size or tie went with an edge of the part that is gone: what was placed by it stays where it was. Edit the sketch and give the size again."
+msgid_plural "{n} sizes or ties went with an edge of the part that is gone: what was placed by them stays where it was. Edit the sketch and give the size again."
+msgstr[0] "{n} ukuran atau ikatan hilang bersama tepi part yang sudah tidak ada: yang ditempatkan dengannya tetap di posisinya. Edit sketsa dan beri ukurannya lagi."
+
+#: fission180/sketch_autoconstrain.py
+#: fission180/sketch_constrain_tools.py
+msgid "a curve"
+msgstr "kurva"
+
+#: fission180/sketch_autoconstrain.py
+msgid "nothing was found to add"
+msgstr "tidak ditemukan apa pun untuk ditambahkan"
+
+#: fission180/sketch_autoconstrain.py
+msgid "the datum is a point of the sketch or its origin"
+msgstr "datum adalah titik sketsa atau titik asalnya"
+
+#: fission180/sketch_autoconstrain.py
+msgid "the sketch does not solve with this result"
+msgstr "sketsa tidak dapat dihitung dengan hasil ini"
+
+#: fission180/sketch_autoconstrain.py
+msgid "the sketch is empty: draw something first"
+msgstr "sketsa kosong: gambar sesuatu dahulu"
+
+#: fission180/sketch_autoconstrain.py
+msgid "the sketch is fully constrained already: nothing is missing"
+msgstr "sketsa sudah terbatasi penuh: tidak ada yang kurang"
+
+#: fission180/sketch_autoconstrain.py
+msgid "the sketch's own constraints do not fit together: fix those shown in red first"
+msgstr "batasan sketsa itu sendiri saling bertentangan: perbaiki dahulu yang ditampilkan merah"
+
+#: fission180/sketch_autoconstrain.py
+msgid "the tolerance goes from 0 to {most} mm"
+msgstr "toleransi berkisar dari 0 sampai {most} mm"
+
+#: fission180/sketch_autoconstrain_core.py
+msgid "Fully constrained."
+msgstr "Terbatasi penuh."
+
+#: fission180/sketch_autoconstrain_core.py
+msgid "Measured from the datum"
+msgstr "Diukur dari datum"
+
+#: fission180/sketch_autoconstrain_core.py
+msgid "Sizes, then places"
+msgstr "Ukuran, lalu posisi"
+
+#: fission180/sketch_autoconstrain_core.py
+msgid "{n} way to move left."
+msgid_plural "{n} ways to move left."
+msgstr[0] "Tersisa {n} arah gerak."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "AUTOCONSTRAIN"
+msgstr "BATASAN OTOMATIS"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "AutoConstrain: {constraints} added."
+msgstr "Batasan Otomatis: {constraints} ditambahkan."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "click a point of the sketch to measure from it."
+msgstr "klik titik sketsa untuk mengukur darinya."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Curves may move by up to the tolerance: nearly level lines become level, ends that nearly meet are joined"
+msgstr "Kurva boleh bergerak paling jauh sebesar toleransi: garis yang hampir mendatar menjadi mendatar, ujung yang hampir bertemu disambungkan"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Find the constraints and dimensions a sketch still misses: choose a result, see it drawn, OK"
+msgstr "Temukan batasan dan dimensi yang masih kurang pada sketsa: pilih hasil, lihat gambarnya, OK"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Fix splines and ellipses in place"
+msgstr "Fiksasi spline dan elips di tempatnya"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "a curve that cannot move"
+msgid "fixed"
+msgstr "fiksasi"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Give it a size, or Fix it."
+msgstr "Beri ukuran, atau gunakan Fiksasi."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Give the sketch the constraints and dimensions it misses, then close it"
+msgstr "Beri sketsa batasan dan dimensi yang masih kurang, lalu tutup"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "a line that is horizontal"
+msgid "level"
+msgstr "mendatar"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Modify Geometry"
+msgstr "Modifikasi Geometri"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "no result could be worked out ({reason})"
+msgstr "tidak ada hasil yang dapat ditemukan ({reason})"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Nothing is in the sketch until OK."
+msgstr "Tidak ada yang masuk ke sketsa sampai OK."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "nothing to add"
+msgstr "tidak ada yang perlu ditambahkan"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "nothing to add."
+msgstr "tidak ada yang perlu ditambahkan."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "OK (or Enter) adds the lit result; a click on a point makes it the datum."
+msgstr "OK (atau Enter) menambahkan hasil yang menyala; klik pada titik menjadikannya datum."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Origin (click a point to change it)"
+msgstr "Titik asal (klik titik untuk mengubahnya)"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "a line"
+msgid "parallel"
+msgstr "sejajar"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Point at {x}, {y}"
+msgstr "Titik di {x}, {y}"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Sizes hold a spline's ends, not its middle, and nothing of an imported ellipse without axes. Ticked, such a curve is fixed where it is; Fix/Unfix frees it again"
+msgstr "Ukuran menahan ujung spline, tetapi tidak bagian tengahnya, dan tidak menahan apa pun dari elips impor tanpa sumbu. Jika dicentang, kurva seperti itu difiksasi di tempatnya; Fiksasi/Lepas Fiksasi melepasnya lagi"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "two lines at a right angle"
+msgid "square"
+msgstr "siku"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Still free: {curves}."
+msgstr "Masih bebas: {curves}."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "short for symmetric"
+msgid "sym"
+msgstr "sim"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "a curve"
+msgid "tangent"
+msgstr "singgung"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "the sketch changed meanwhile: these are the results for it now."
+msgstr "sementara itu sketsa berubah: ini hasil untuk keadaannya sekarang."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "The sketch is finished: {reason}."
+msgstr "Sketsa selesai: {reason}."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "The sketch is fully constrained."
+msgstr "Sketsa terbatasi penuh."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "This is a big sketch: the search stopped before the end."
+msgstr "Sketsa ini besar: pencarian berhenti sebelum selesai."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "a line that is vertical"
+msgid "upright"
+msgstr "tegak"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Where places are measured from. Click a point of the sketch to change it."
+msgstr "Acuan pengukuran posisi. Klik titik sketsa untuk mengubahnya."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "{n} curve moves a little (drawn blue)."
+msgid_plural "{n} curves move a little (drawn blue)."
+msgstr[0] "{n} kurva bergeser sedikit (digambar biru)."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "{n} end nearly meets"
+msgid_plural "{n} ends nearly meet"
+msgstr[0] "{n} ujung hampir bertemu"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "{n} line is nearly level or upright"
+msgid_plural "{n} lines are nearly level or upright"
+msgstr[0] "{n} garis hampir mendatar atau tegak"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "{problem}: tick Modify Geometry to put that right."
+msgstr "{problem}: centang Modifikasi Geometri untuk memperbaikinya."
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "{reason}. The sketch is as it was."
+msgstr "{reason}. Sketsa tetap seperti semula."
+
+#: fission180/sketch_build.py
+msgid "the conic's control points could not be shown"
+msgstr "titik kontrol kurva konik tidak dapat ditampilkan"
+
+#: fission180/sketch_build.py
+msgid "the edge has no length"
+msgstr "tepi tidak memiliki panjang"
+
+#: fission180/sketch_build.py
+msgid "the slot is too short for its width"
+msgstr "slot terlalu pendek untuk lebarnya"
+
+#: fission180/sketch_chamfer_core.py
+msgid "A line has no length."
+msgstr "Sebuah garis tidak memiliki panjang."
+
+#: fission180/sketch_chamfer_core.py
+msgid "At that angle the chamfer misses the arc: change the angle."
+msgstr "Pada sudut itu chamfer tidak mengenai busur: ubah sudutnya."
+
+#: fission180/sketch_chamfer_core.py
+msgid "Click the line on the side that stays."
+msgstr "Klik garis di sisi yang dipertahankan."
+
+#: fission180/sketch_chamfer_core.py
+msgid "Click the lines on the side that stays."
+msgstr "Klik garis di sisi yang dipertahankan."
+
+#: fission180/sketch_chamfer_core.py
+msgid "Distance and angle"
+msgstr "Jarak dan sudut"
+
+#: fission180/sketch_chamfer_core.py
+msgid "Equal distance"
+msgstr "Jarak sama"
+
+#: fission180/sketch_chamfer_core.py
+msgid "That line and arc make no corner: they do not meet."
+msgstr "Garis dan busur itu tidak membentuk sudut: keduanya tidak bertemu."
+
+#: fission180/sketch_chamfer_core.py
+#: fission180/sketch_chamfer_tool.py
+msgid "The angle must be between 0 and 180 degrees."
+msgstr "Sudut harus di antara 0 dan 180 derajat."
+
+#: fission180/sketch_chamfer_core.py
+msgid "The angle must be between 0 and {most} degrees here."
+msgstr "Sudut harus di antara 0 dan {most} derajat di sini."
+
+#: fission180/sketch_chamfer_core.py
+msgid "The arc has no size."
+msgstr "Busur tidak memiliki ukuran."
+
+#: fission180/sketch_chamfer_core.py
+msgid "The chamfer is longer than the arc: make it smaller."
+msgstr "Chamfer lebih panjang daripada busur: perkecil."
+
+#: fission180/sketch_chamfer_core.py
+msgid "The chamfer is longer than the first line: make it smaller."
+msgstr "Chamfer lebih panjang daripada garis pertama: perkecil."
+
+#: fission180/sketch_chamfer_core.py
+msgid "The chamfer is longer than the line: make it smaller."
+msgstr "Chamfer lebih panjang daripada garis: perkecil."
+
+#: fission180/sketch_chamfer_core.py
+msgid "The chamfer is longer than the second line: make it smaller."
+msgstr "Chamfer lebih panjang daripada garis kedua: perkecil."
+
+#: fission180/sketch_chamfer_core.py
+msgid "The distance on the arc is more than the arc's diameter."
+msgstr "Jarak pada busur lebih besar daripada diameter busur."
+
+#: fission180/sketch_chamfer_core.py
+msgid "The line and the arc run on smoothly there: there is no corner."
+msgstr "Garis dan busur bersambung mulus di sana: tidak ada sudut."
+
+#: fission180/sketch_chamfer_core.py
+msgid "The second distance must be more than 0."
+msgstr "Jarak kedua harus lebih dari 0."
+
+#: fission180/sketch_chamfer_core.py
+msgid "Those lines are parallel: they make no corner."
+msgstr "Kedua garis itu sejajar: tidak membentuk sudut."
+
+#: fission180/sketch_chamfer_core.py
+msgid "Those lines make no corner."
+msgstr "Kedua garis itu tidak membentuk sudut."
+
+#: fission180/sketch_chamfer_core.py
+msgid "Two distances"
+msgstr "Dua jarak"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "a chamfer needs a line: pick a line and an arc."
+msgstr "chamfer memerlukan garis: pilih garis dan busur."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "CHAMFER"
+msgstr "CHAMFER"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "Chamfer: {notes}."
+msgstr "Chamfer: {notes}."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "Click a corner (or its two lines) in the sketch; a click on the picked one drops it"
+msgstr "Klik sudut (atau kedua garisnya) di sketsa; klik pada yang sudah dipilih akan melepasnya"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "click a corner where two lines meet, or a line."
+msgstr "klik sudut tempat dua garis bertemu, atau sebuah garis."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "click the corner to cut first."
+msgstr "klik dahulu sudut yang akan dipotong."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "Corner"
+msgstr "Sudut"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "Equal distance: one distance on both curves. Distance and angle: a distance and the angle to the first curve. Two distances: one on each curve."
+msgstr "Jarak sama: satu jarak pada kedua kurva. Jarak dan sudut: jarak dan sudut terhadap kurva pertama. Dua jarak: satu pada setiap kurva."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "How far it cuts back the second curve (or drag its arrow)"
+msgstr "Seberapa jauh kurva kedua dipotong (atau seret panahnya)"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "How far the chamfer cuts back (or drag the arrow)"
+msgstr "Seberapa jauh chamfer memotong (atau seret panah)"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "more than two lines meet there: click the two lines."
+msgstr "lebih dari dua garis bertemu di sana: klik kedua garisnya."
+
+#: fission180/sketch_chamfer_tool.py
+#: fission180/sketch_fillet_tool.py
+msgid "Next: the second curve of the corner."
+msgstr "Berikutnya: kurva kedua dari sudut itu."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "The angle between the first curve and the chamfer"
+msgstr "Sudut antara kurva pertama dan chamfer"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "the chamfer does not fit."
+msgstr "chamfer tidak muat."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "the sketch did not take the chamfer (the report says why)."
+msgstr "sketsa tidak menerima chamfer (laporan menyebutkan alasannya)."
+
+#: fission180/sketch_chamfer_tool.py
+#: fission180/sketch_draw.py
+#: fission180/sketch_field_names.py
+msgid "The value must be more than 0."
+msgstr "Nilai harus lebih dari 0."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "{kind}: click a corner, or its two lines; OK when it is right."
+msgstr "{kind}: klik sudut, atau kedua garisnya; OK jika sudah benar."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "{kind}: click the second line (or arc)."
+msgstr "{kind}: klik garis (atau busur) kedua."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "{kind}: drag the arrow or type the distance, Tab, the angle; OK or Enter."
+msgstr "{kind}: seret panah atau ketik jarak, Tab, sudut; OK atau Enter."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "{kind}: drag the arrow or type the distance; OK or Enter makes it."
+msgstr "{kind}: seret panah atau ketik jarak; OK atau Enter membuatnya."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "{kind}: drag the arrows or type the distances (Tab: the next); OK or Enter."
+msgstr "{kind}: seret panah atau ketik jaraknya (Tab: berikutnya); OK atau Enter."
+
+#: fission180/sketch_chamfer_tool.py
+msgid "{kind}: {note} (OK or Enter makes it)."
+msgstr "{kind}: {note} (OK atau Enter membuatnya)."
+
+#: fission180/sketch_chamfer_ui.py
+msgid "Cut a corner off with a straight line: pick the Chamfer Type, click the corner (or its two lines), then drag the arrows or type the values; OK"
+msgstr "Potong sudut dengan garis lurus: pilih Jenis Chamfer, klik sudut (atau kedua garisnya), lalu seret panah atau ketik nilainya; OK"
+
+#: fission180/sketch_check.py
+msgid "Finish this chain of lines (the Line tool stays on)"
+msgstr "Selesaikan rangkaian garis ini (alat Garis tetap aktif)"
+
+#: fission180/sketch_check.py
+msgid "Finish this spline (the tool stays on)"
+msgstr "Selesaikan spline ini (alat tetap aktif)"
+
+#: fission180/sketch_constrain_tools.py
+msgid "({added} of {count} added.)"
+msgstr "({added} dari {count} ditambahkan.)"
+
+#: fission180/sketch_constrain_tools.py
+msgid "({n} fixed.)"
+msgid_plural "({n} fixed.)"
+msgstr[0] "({n} difiksasi.)"
+
+#: fission180/sketch_constrain_tools.py
+msgid "a circle"
+msgstr "lingkaran"
+
+#: fission180/sketch_constrain_tools.py
+msgid "a conic curve"
+msgstr "kurva konik"
+
+#: fission180/sketch_constrain_tools.py
+msgid "a line"
+msgstr "garis"
+
+#: fission180/sketch_constrain_tools.py
+msgid "a line and a circle have no size to share: click another circle or arc."
+msgstr "garis dan lingkaran tidak memiliki ukuran yang dapat disamakan: klik lingkaran atau busur lain."
+
+#: fission180/sketch_constrain_tools.py
+msgid "a line and a circle have no size to share: click another line."
+msgstr "garis dan lingkaran tidak memiliki ukuran yang dapat disamakan: klik garis lain."
+
+#: fission180/sketch_constrain_tools.py
+msgid "a point"
+msgstr "titik"
+
+#: fission180/sketch_constrain_tools.py
+msgid "a point is picked: click the second point to line up with it."
+msgstr "satu titik sudah dipilih: klik titik kedua yang akan disejajarkan dengannya."
+
+#: fission180/sketch_constrain_tools.py
+msgid "a projected line follows the part and cannot be turned. Click a sketch line."
+msgstr "garis proyeksi mengikuti part dan tidak dapat diputar. Klik garis sketsa."
+
+#: fission180/sketch_constrain_tools.py
+msgid "a spline"
+msgstr "spline"
+
+#: fission180/sketch_constrain_tools.py
+msgid "an ellipse"
+msgstr "elips"
+
+#: fission180/sketch_constrain_tools.py
+msgid "an elliptical arc"
+msgstr "busur elips"
+
+#: fission180/sketch_constrain_tools.py
+msgid "both are fixed (an axis, the origin or projected geometry): neither can move"
+msgstr "keduanya tetap (sumbu, titik asal, atau geometri proyeksi): tidak ada yang dapat bergerak"
+
+#: fission180/sketch_constrain_tools.py
+msgid "both points belong to {curve}: it would shrink to nothing."
+msgstr "kedua titik milik {curve}: kurva itu akan menyusut sampai habis."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a circle, arc or ellipse."
+msgstr "klik lingkaran, busur, atau elips."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a curve or point to fix it where it is (a fixed one: to free it)."
+msgstr "klik kurva atau titik untuk memfiksasinya di tempat (yang sudah difiksasi: untuk melepasnya)."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a line, circle or arc."
+msgstr "klik garis, lingkaran, atau busur."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a line, or a point and then a second point."
+msgstr "klik garis, atau satu titik lalu titik kedua."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a point, then the line or arc whose middle it goes to."
+msgstr "klik titik, lalu garis atau busur yang tengahnya menjadi tujuan titik."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a point, then the point or curve it goes onto."
+msgstr "klik titik, lalu titik atau kurva tujuannya."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a spline, then the curve it joins."
+msgstr "klik spline, lalu kurva yang tersambung dengannya."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the curve joined to it."
+msgstr "klik kurva yang tersambung dengannya."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the curve to touch it."
+msgstr "klik kurva yang akan disinggungnya."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the first curve."
+msgstr "klik kurva pertama."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the first line or curve."
+msgstr "klik garis atau kurva pertama."
+
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_draw_tools.py
+msgid "click the first line."
+msgstr "klik garis pertama."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the first point, line, circle or arc."
+msgstr "klik titik, garis, lingkaran, atau busur pertama."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the line or arc whose middle the point goes to."
+msgstr "klik garis atau busur yang tengahnya menjadi tujuan titik."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the line to bring onto it."
+msgstr "klik garis yang akan dibuat segaris dengannya."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the LINE to mirror about (a construction line or an axis)."
+msgstr "klik GARIS cerminnya (garis konstruksi atau sumbu)."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the line to mirror about."
+msgstr "klik garis cerminnya."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the line to turn."
+msgstr "klik garis yang akan diputar."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the one to make the same size."
+msgstr "klik yang akan dibuat sama ukurannya."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the one to share its centre."
+msgstr "klik yang akan memiliki pusat yang sama."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the other one."
+msgstr "klik yang satunya lagi."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the point or curve it goes onto."
+msgstr "klik titik atau kurva tujuannya."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the point to line up with it."
+msgstr "klik titik yang akan disejajarkan dengannya."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the point to put at its middle."
+msgstr "klik titik yang akan diletakkan di tengahnya."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the point to put on that curve."
+msgstr "klik titik yang akan diletakkan pada kurva itu."
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the spline joined to it."
+msgstr "klik spline yang tersambung dengannya."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Coincident works on a point and another point or a curve: what was selected does not fit."
+msgstr "Berimpit berlaku untuk titik dan titik lain atau kurva: yang dipilih tidak sesuai."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Collinear works on two lines: what was selected does not fit."
+msgstr "Segaris berlaku untuk dua garis: yang dipilih tidak sesuai."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Concentric works on two circles, arcs or ellipses: what was selected does not fit."
+msgstr "Konsentris berlaku untuk dua lingkaran, busur, atau elips: yang dipilih tidak sesuai."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Curvature works on a spline and the line, arc or spline it joins: what was selected does not fit."
+msgstr "Kelengkungan berlaku untuk spline dan garis, busur, atau spline yang tersambung dengannya: yang dipilih tidak sesuai."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Curvature: FreeCAD's sketch solver has no curvature (G2) constraint for a spline and a line (a spline of three control points cannot flatten at its end), so the two are made tangent (G1). A spline and a line join with matching curvature."
+msgstr "Kelengkungan: solver sketsa FreeCAD tidak memiliki batasan kelengkungan (G2) untuk spline dan garis (spline dengan tiga titik kontrol tidak dapat mendatar di ujungnya), sehingga keduanya dibuat bersinggungan (G1). Spline dan garis tersambung dengan kelengkungan yang cocok."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Curvature: FreeCAD's sketch solver has no curvature (G2) constraint for a spline and an arc, so the two are made tangent (G1). A spline and a line join with matching curvature."
+msgstr "Kelengkungan: solver sketsa FreeCAD tidak memiliki batasan kelengkungan (G2) untuk spline dan busur, sehingga keduanya dibuat bersinggungan (G1). Spline dan garis tersambung dengan kelengkungan yang cocok."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Curvature: FreeCAD's sketch solver has no curvature (G2) constraint for a spline and another spline, so the two are made tangent (G1). A spline and a line join with matching curvature."
+msgstr "Kelengkungan: solver sketsa FreeCAD tidak memiliki batasan kelengkungan (G2) untuk spline dan spline lain, sehingga keduanya dibuat bersinggungan (G1). Spline dan garis tersambung dengan kelengkungan yang cocok."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Equal works on two lines, or two circles or arcs: what was selected does not fit."
+msgstr "Sama berlaku untuk dua garis, atau dua lingkaran atau busur: yang dipilih tidak sesuai."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Fix/Unfix works on curves and points of this sketch: what was selected does not fit."
+msgstr "Fiksasi/Lepas Fiksasi berlaku untuk kurva dan titik sketsa ini: yang dipilih tidak sesuai."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Fix/Unfix: {curve} cannot be fixed: {reason}"
+msgstr "Fiksasi/Lepas Fiksasi: {curve} tidak dapat difiksasi: {reason}"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Fix/Unfix: {curve} freed (no longer fixed)."
+msgstr "Fiksasi/Lepas Fiksasi: {curve} dilepas (tidak lagi difiksasi)."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Fix/Unfix: {fixed} fixed ({n} was fixed already)."
+msgid_plural "Fix/Unfix: {fixed} fixed ({n} were fixed already)."
+msgstr[0] "Fiksasi/Lepas Fiksasi: {fixed} difiksasi ({n} sudah difiksasi sebelumnya)."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Fix/Unfix: {n} thing freed (no longer fixed)."
+msgid_plural "Fix/Unfix: {n} things freed (no longer fixed)."
+msgstr[0] "Fiksasi/Lepas Fiksasi: {n} objek dilepas (tidak lagi difiksasi)."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Horizontal/Vertical works on a line, or two points: what was selected does not fit."
+msgstr "Horizontal/Vertikal berlaku untuk garis, atau dua titik: yang dipilih tidak sesuai."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Horizontal/Vertical: the points are nearer to horizontal, but that does not fit (it conflicts with {culprits}): made vertical instead. Undo if that is not what you want."
+msgstr "Horizontal/Vertikal: kedua titik lebih mendekati horizontal, tetapi itu tidak dapat dipenuhi (bertentangan dengan {culprits}): dibuat vertikal sebagai gantinya. Urungkan jika bukan itu yang Anda inginkan."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Horizontal/Vertical: the points are nearer to horizontal, but that does not fit: made vertical instead. Undo if that is not what you want."
+msgstr "Horizontal/Vertikal: kedua titik lebih mendekati horizontal, tetapi itu tidak dapat dipenuhi: dibuat vertikal sebagai gantinya. Urungkan jika bukan itu yang Anda inginkan."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Horizontal/Vertical: the points are nearer to vertical, but that does not fit (it conflicts with {culprits}): made horizontal instead. Undo if that is not what you want."
+msgstr "Horizontal/Vertikal: kedua titik lebih mendekati vertikal, tetapi itu tidak dapat dipenuhi (bertentangan dengan {culprits}): dibuat horizontal sebagai gantinya. Urungkan jika bukan itu yang Anda inginkan."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Horizontal/Vertical: the points are nearer to vertical, but that does not fit: made horizontal instead. Undo if that is not what you want."
+msgstr "Horizontal/Vertikal: kedua titik lebih mendekati vertikal, tetapi itu tidak dapat dipenuhi: dibuat horizontal sebagai gantinya. Urungkan jika bukan itu yang Anda inginkan."
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on a line, or two points"
+msgstr "berlaku untuk garis, atau dua titik"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on a point and a line or arc"
+msgstr "berlaku untuk titik dan garis atau busur"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on a point and another point or a curve"
+msgstr "berlaku untuk titik dan titik lain atau kurva"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on curves and points of this sketch"
+msgstr "berlaku untuk kurva dan titik sketsa ini"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two circles, arcs or ellipses"
+msgstr "berlaku untuk dua lingkaran, busur, atau elips"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two curves (at least one of them a circle, arc, ellipse or spline)"
+msgstr "berlaku untuk dua kurva (sekurangnya satu berupa lingkaran, busur, elips, atau spline)"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two lines, or a line and a curve"
+msgstr "berlaku untuk dua garis, atau garis dan kurva"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two lines, or two circles or arcs"
+msgstr "berlaku untuk dua garis, atau dua lingkaran atau busur"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two points, two lines, two circles or two arcs, then the line to mirror about"
+msgstr "berlaku untuk dua titik, dua garis, dua lingkaran, atau dua busur, lalu garis cerminnya"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Midpoint works on a point and a line or arc: what was selected does not fit."
+msgstr "Titik Tengah berlaku untuk titik dan garis atau busur: yang dipilih tidak sesuai."
+
+#: fission180/sketch_constrain_tools.py
+msgid "nothing there."
+msgstr "tidak ada apa pun di sana."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Parallel works on two lines: what was selected does not fit."
+msgstr "Sejajar berlaku untuk dua garis: yang dipilih tidak sesuai."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Perpendicular works on two lines, or a line and a curve: what was selected does not fit."
+msgstr "Tegak Lurus berlaku untuk dua garis, atau garis dan kurva: yang dipilih tidak sesuai."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Symmetry works on two points, two lines, two circles or two arcs, then the line to mirror about: what was selected does not fit."
+msgstr "Simetri berlaku untuk dua titik, dua garis, dua lingkaran, atau dua busur, lalu garis cerminnya: yang dipilih tidak sesuai."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Tangent works on two curves (at least one of them a circle, arc, ellipse or spline): what was selected does not fit."
+msgstr "Singgung berlaku untuk dua kurva (sekurangnya satu berupa lingkaran, busur, elips, atau spline): yang dipilih tidak sesuai."
+
+#: fission180/sketch_constrain_tools.py
+msgid "Tangent: a spline can only be made tangent at one of its ends (FreeCAD's sketch solver has no tangency along a spline): its nearest end was joined to {curve} and made tangent there."
+msgstr "Singgung: spline hanya dapat dibuat bersinggungan di salah satu ujungnya (solver sketsa FreeCAD tidak mengenal singgungan di sepanjang spline): ujung terdekatnya disambungkan ke {curve} dan dibuat bersinggungan di sana."
+
+#: fission180/sketch_constrain_tools.py
+msgid "that is a circle"
+msgstr "itu lingkaran"
+
+#: fission180/sketch_constrain_tools.py
+msgid "that is a conic curve"
+msgstr "itu kurva konik"
+
+#: fission180/sketch_constrain_tools.py
+msgid "that is a curve"
+msgstr "itu kurva"
+
+#: fission180/sketch_constrain_tools.py
+msgid "that is an ellipse"
+msgstr "itu elips"
+
+#: fission180/sketch_constrain_tools.py
+msgid "that is an elliptical arc"
+msgstr "itu busur elips"
+
+#: fission180/sketch_constrain_tools.py
+msgid "that one is picked already."
+msgstr "yang itu sudah dipilih."
+
+#: fission180/sketch_constrain_tools.py
+msgid "that point belongs to the curve itself."
+msgstr "titik itu milik kurva itu sendiri."
+
+#: fission180/sketch_constrain_tools.py
+msgid "that spline has no end to make tangent."
+msgstr "spline itu tidak memiliki ujung untuk dibuat bersinggungan."
+
+#: fission180/sketch_constrain_tools.py
+msgid "the axes are horizontal and vertical already. Click a line or a point."
+msgstr "sumbu sudah horizontal dan vertikal. Klik garis atau titik."
+
+#: fission180/sketch_constrain_tools.py
+msgid "the axes, the origin and projected geometry are always fixed."
+msgstr "sumbu, titik asal, dan geometri proyeksi selalu tetap."
+
+#: fission180/sketch_constrain_tools.py
+msgid "the centre of {curve}"
+msgstr "pusat {curve}"
+
+#: fission180/sketch_constrain_tools.py
+msgid "The constraint works on two curves: what was selected does not fit."
+msgstr "Batasan berlaku untuk dua kurva: yang dipilih tidak sesuai."
+
+#: fission180/sketch_constrain_tools.py
+msgid "the end of {curve}"
+msgstr "akhir {curve}"
+
+#: fission180/sketch_constrain_tools.py
+msgid "the line to mirror about cannot be one of the two mirrored."
+msgstr "garis cermin tidak boleh salah satu dari dua objek yang dicerminkan."
+
+#: fission180/sketch_constrain_tools.py
+msgid "the point cannot reach the arc's middle"
+msgstr "titik tidak dapat mencapai tengah busur"
+
+#: fission180/sketch_constrain_tools.py
+msgid "the point of {curve}"
+msgstr "titik {curve}"
+
+#: fission180/sketch_constrain_tools.py
+msgid "the second must be the same kind of thing as the first ({kind})."
+msgstr "yang kedua harus sejenis dengan yang pertama ({kind})."
+
+#: fission180/sketch_constrain_tools.py
+msgid "the spline's control points are not shown"
+msgstr "titik kontrol spline tidak ditampilkan"
+
+#: fission180/sketch_constrain_tools.py
+msgid "the start of {curve}"
+msgstr "awal {curve}"
+
+#: fission180/sketch_constrain_tools.py
+msgid "two curves cannot be made coincident: click a point to put on the curve."
+msgstr "dua kurva tidak dapat dibuat berimpit: klik titik yang akan diletakkan pada kurva."
+
+#: fission180/sketch_constrain_tools.py
+msgid "two lines cannot be tangent (Collinear puts them on one line). Click a circle, arc or spline."
+msgstr "dua garis tidak dapat bersinggungan (Segaris meletakkannya pada satu garis). Klik lingkaran, busur, atau spline."
+
+#: fission180/sketch_constrain_tools.py
+msgid "{curves} would shrink to nothing"
+msgid_plural "{curves} would shrink to nothing"
+msgstr[0] "{curves} akan menyusut sampai habis"
+
+#: fission180/sketch_constrain_tools.py
+msgid "{curve} and {other} must share an end point to be perpendicular there: join them first (Coincident)."
+msgstr "{curve} dan {other} harus memiliki titik ujung yang sama agar tegak lurus di sana: sambungkan dahulu (Berimpit)."
+
+#: fission180/sketch_constrain_tools.py
+msgid "{point} lies on the line to mirror about, so it is its own mirror image. To make two points meet use Coincident."
+msgstr "{point} terletak pada garis cermin, sehingga menjadi bayangan cerminnya sendiri. Untuk mempertemukan dua titik gunakan Berimpit."
+
+#: fission180/sketch_constrain_tools.py
+msgid "{title}: could not be added ({error})."
+msgstr "{title}: tidak dapat ditambahkan ({error})."
+
+#: fission180/sketch_constrain_tools.py
+msgid "{title}: could not be added here."
+msgstr "{title}: tidak dapat ditambahkan di sini."
+
+#: fission180/sketch_constrain_tools.py
+msgid "{title}: not added, both points would come to lie on one spot of the line to mirror about. To make two points meet use Coincident."
+msgstr "{title}: tidak ditambahkan, kedua titik akan jatuh di satu tempat pada garis cermin. Untuk mempertemukan dua titik gunakan Berimpit."
+
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, it is so already."
+msgstr "{title}: tidak ditambahkan, keadaannya sudah demikian."
+
+#: fission180/sketch_constrain_tools.py
+msgid "{title}: not added, {reason}"
+msgstr "{title}: tidak ditambahkan, {reason}"
+
+#: fission180/sketch_constrain_tools.py
+msgid "{title}: not added, {reason}."
+msgstr "{title}: tidak ditambahkan, {reason}."
+
+#: fission180/sketch_curvature_ui.py
+msgid "CURVATURE DISPLAY"
+msgstr "TAMPILAN KELENGKUNGAN"
+
+#: fission180/sketch_curvature_ui.py
+#: fission180/surface_analysis_ui.py
+msgctxt "how close the lines of a comb stand"
+msgid "Density"
+msgstr "Kerapatan"
+
+#: fission180/sketch_curvature_ui.py
+#: fission180/surface_analysis_ui.py
+msgctxt "how long the lines or how strong the colours are"
+msgid "Scale"
+msgstr "Skala"
+
+#: fission180/sketch_curvature_ui.py
+msgid "Show or hide the curvature comb of the spline (right-click it in the sketch)"
+msgstr "Tampilkan atau sembunyikan sisir kelengkungan spline (klik kanan spline di sketsa)"
+
+#: fission180/sketch_curvature_ui.py
+msgid "Toggle Curvature Display"
+msgstr "Alihkan Tampilan Kelengkungan"
+
+#: fission180/sketch_curvature_ui.py
+msgid "Toggle Curvature Display: right-click a spline in the sketch."
+msgstr "Alihkan Tampilan Kelengkungan: klik kanan spline di sketsa."
+
+#: fission180/sketch_curve_picks.py
+msgid "Delete Sketch Curves"
+msgstr "Hapus Kurva Sketsa"
+
+#: fission180/sketch_dimension_tool.py
+msgid "a conic curve has no dimension of its own here"
+msgstr "kurva konik tidak memiliki dimensi sendiri di sini"
+
+#: fission180/sketch_dimension_tool.py
+msgid "a dimension cannot be 0 (Fusion refuses it too). To make them meet use Coincident; to line them up Horizontal/Vertical or Collinear."
+msgstr "dimensi tidak boleh 0 (Fusion juga menolaknya). Untuk mempertemukannya gunakan Berimpit; untuk menyejajarkannya Horizontal/Vertikal atau Segaris."
+
+#: fission180/sketch_dimension_tool.py
+msgid "a spline has no dimension of its own here"
+msgstr "spline tidak memiliki dimensi sendiri di sini"
+
+#: fission180/sketch_dimension_tool.py
+msgid "a {curve} has no dimension of its own here"
+msgstr "{curve} tidak memiliki dimensi sendiri di sini"
+
+#: fission180/sketch_dimension_tool.py
+msgid "Aligned: pick a line or two points first; the dimension that follows the pointer can then be made aligned."
+msgstr "Sejajar: pilih garis atau dua titik dahulu; setelah itu, dimensi yang mengikuti penunjuk dapat dibuat sejajar."
+
+#: fission180/sketch_dimension_tool.py
+msgid "an ellipse has no dimension of its own here"
+msgstr "elips tidak memiliki dimensi sendiri di sini"
+
+#: fission180/sketch_dimension_tool.py
+msgid "an elliptical arc has no dimension of its own here"
+msgstr "busur elips tidak memiliki dimensi sendiri di sini"
+
+#: fission180/sketch_dimension_tool.py
+msgid "both lines are axes: pick a sketch line or a projected edge."
+msgstr "kedua garis adalah sumbu: pilih garis sketsa atau tepi proyeksi."
+
+#: fission180/sketch_dimension_tool.py
+msgid "click a line, circle, arc or point to dimension."
+msgstr "klik garis, lingkaran, busur, atau titik yang akan diberi dimensi."
+
+#: fission180/sketch_dimension_tool.py
+msgid "click the point or line to measure from the axis."
+msgstr "klik titik atau garis yang akan diukur dari sumbu."
+
+#: fission180/sketch_dimension_tool.py
+msgid "click the point or line to measure to."
+msgstr "klik titik atau garis tujuan pengukuran."
+
+#: fission180/sketch_dimension_tool.py
+msgid "click the second point or line (or an empty spot: from the origin)."
+msgstr "klik titik atau garis kedua (atau tempat kosong: dari titik asal)."
+
+#: fission180/sketch_dimension_tool.py
+msgid "click to place the dimension."
+msgstr "klik untuk menempatkan dimensi."
+
+#: fission180/sketch_dimension_tool.py
+msgid "curve"
+msgstr "kurva"
+
+#: fission180/sketch_dimension_tool.py
+msgid "diameter {size}"
+msgstr "diameter {size}"
+
+#: fission180/sketch_dimension_tool.py
+msgid "diameter {size} (to the centerline)"
+msgstr "diameter {size} (ke garis sumbu)"
+
+#: fission180/sketch_dimension_tool.py
+msgid "Horizontal: pick a line or two points first; the dimension that follows the pointer can then be made horizontal."
+msgstr "Horizontal: pilih garis atau dua titik dahulu; setelah itu, dimensi yang mengikuti penunjuk dapat dibuat horizontal."
+
+#: fission180/sketch_dimension_tool.py
+msgid "not added: {reason}. The sketch is as it was."
+msgstr "tidak ditambahkan: {reason}. Sketsa tetap seperti semula."
+
+#: fission180/sketch_dimension_tool.py
+msgid "other dimensions and constraints"
+msgstr "dimensi dan batasan lain"
+
+#: fission180/sketch_dimension_tool.py
+msgid "radius {size}"
+msgstr "jari-jari {size}"
+
+#: fission180/sketch_dimension_tool.py
+msgid "Right-click: Aligned, Horizontal or Vertical."
+msgstr "Klik kanan: Sejajar, Horizontal, atau Vertikal."
+
+#: fission180/sketch_dimension_tool.py
+msgid "that cannot be dimensioned."
+msgstr "itu tidak dapat diberi dimensi."
+
+#: fission180/sketch_dimension_tool.py
+msgid "that point is on the line"
+msgstr "titik itu terletak pada garis"
+
+#: fission180/sketch_dimension_tool.py
+msgid "the lines run the same way"
+msgstr "kedua garis searah"
+
+#: fission180/sketch_dimension_tool.py
+msgid "the point is on the centerline"
+msgstr "titik terletak pada garis sumbu"
+
+#: fission180/sketch_dimension_tool.py
+msgid "the sketch does not solve with it"
+msgstr "sketsa tidak dapat dihitung dengannya"
+
+#: fission180/sketch_dimension_tool.py
+msgid "the two circles are the same size"
+msgstr "kedua lingkaran berukuran sama"
+
+#: fission180/sketch_dimension_tool.py
+msgid "these lines cannot be dimensioned to each other."
+msgstr "tidak dapat diberi dimensi di antara garis-garis ini."
+
+#: fission180/sketch_dimension_tool.py
+msgid "these two are at the same place"
+msgstr "keduanya berada di tempat yang sama"
+
+#: fission180/sketch_dimension_tool.py
+msgid "these two cannot be dimensioned to each other."
+msgstr "tidak dapat diberi dimensi di antara keduanya."
+
+#: fission180/sketch_dimension_tool.py
+msgid "they are lined up that way already"
+msgstr "keduanya sudah sejajar ke arah itu"
+
+#: fission180/sketch_dimension_tool.py
+#: fission180/sketch_marking.py
+#: fission180/sketch_tools_ui.py
+msgid "Toggle Driven"
+msgstr "Alihkan Dimensi Referensi"
+
+#: fission180/sketch_dimension_tool.py
+msgid "Toggle Driven: could not be changed ({reason})."
+msgstr "Alihkan Dimensi Referensi: tidak dapat diubah ({reason})."
+
+#: fission180/sketch_dimension_tool.py
+msgid "Vertical: pick a line or two points first; the dimension that follows the pointer can then be made vertical."
+msgstr "Vertikal: pilih garis atau dua titik dahulu; setelah itu, dimensi yang mengikuti penunjuk dapat dibuat vertikal."
+
+#: fission180/sketch_dimension_tool.py
+msgid "{direction}: pick a line or two points first; the dimension that follows the pointer can then be made {direction_word}."
+msgstr "{direction}: pilih garis atau dua titik dahulu; setelah itu, dimensi yang mengikuti penunjuk dapat dibuat {direction_word}."
+
+#: fission180/sketch_dimension_tool.py
+msgid "{direction}: the two points are lined up that way already (it would be 0)."
+msgstr "{direction}: kedua titik sudah sejajar ke arah itu (hasilnya akan 0)."
+
+#: fission180/sketch_dimension_tool.py
+msgid "{edge} of the part was projected into the sketch (purple): click it to dimension to it."
+msgstr "{edge} dari part diproyeksikan ke sketsa (ungu): klik untuk memberi dimensi terhadapnya."
+
+#: fission180/sketch_dimension_tool.py
+msgid "{size} (between the circles)"
+msgstr "{size} (di antara lingkaran)"
+
+#: fission180/sketch_dimension_tool.py
+msgid "{size} (horizontal)"
+msgstr "{size} (horizontal)"
+
+#: fission180/sketch_dimension_tool.py
+msgid "{size} (vertical)"
+msgstr "{size} (vertikal)"
+
+#: fission180/sketch_draw.py
+msgid "Not a number: {typed}"
+msgstr "Bukan angka: {typed}"
+
+#: fission180/sketch_draw.py
+msgid "That cannot be used."
+msgstr "Itu tidak dapat digunakan."
+
+#: fission180/sketch_draw.py
+msgid "that shape could not be made. Nothing was added: try other points."
+msgstr "bentuk itu tidak dapat dibuat. Tidak ada yang ditambahkan: coba titik lain."
+
+#: fission180/sketch_draw.py
+msgid "The value must be at least {least}."
+msgstr "Nilai harus minimal {least}."
+
+#: fission180/sketch_draw.py
+msgid "The value must be at most {most}."
+msgstr "Nilai harus maksimal {most}."
+
+#: fission180/sketch_draw.py
+msgid "{tool} works inside a sketch: click Create Sketch (or edit a sketch) first."
+msgstr "{tool} bekerja di dalam sketsa: klik Buat Sketsa (atau edit sketsa) dahulu."
+
+#: fission180/sketch_draw.py
+msgid "{tool}: the sketch is not ready yet, try again."
+msgstr "{tool}: sketsa belum siap, coba lagi."
+
+#: fission180/sketch_draw_core.py
+msgid "a line of no length"
+msgstr "garis tanpa panjang"
+
+#: fission180/sketch_draw_core.py
+#: fission180/sketch_polygon.py
+msgid "a polygon needs at least 3 sides"
+msgstr "poligon memerlukan sekurangnya 3 sisi"
+
+#: fission180/sketch_draw_core.py
+msgid "rho must be between 0 and 1"
+msgstr "rho harus di antara 0 dan 1"
+
+#: fission180/sketch_draw_tools.py
+msgid "click a point the slot's centre arc passes through."
+msgstr "klik titik yang dilalui busur tengah slot."
+
+#: fission180/sketch_draw_tools.py
+msgid "click its end."
+msgstr "klik akhirnya."
+
+#: fission180/sketch_draw_tools.py
+msgid "click near the circle you want (each gap between the lines has one)."
+msgstr "klik di dekat lingkaran yang Anda inginkan (setiap celah di antara garis memiliki satu)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click on the side the circle goes (or type the radius, Enter)."
+msgstr "klik di sisi tempat lingkaran akan berada (atau ketik jari-jari, Enter)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click one end of an edge."
+msgstr "klik satu ujung tepi."
+
+#: fission180/sketch_draw_tools.py
+msgid "click one end of the diameter."
+msgstr "klik satu ujung diameter."
+
+#: fission180/sketch_draw_tools.py
+msgid "click one end of the slot."
+msgstr "klik satu ujung slot."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the apex (where the curve's end directions meet)."
+msgstr "klik puncaknya (tempat arah kedua ujung kurva bertemu)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the arc's end (or type the radius, Enter)."
+msgstr "klik ujung busur (atau ketik jari-jari, Enter)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the centre of one end (or type the length, Tab, the angle, Enter)."
+msgstr "klik pusat satu ujung (atau ketik panjang, Tab, sudut, Enter)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the centre of one end."
+msgstr "klik pusat satu ujung."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the centre of the other end (or type the length, Tab, the angle, Enter)."
+msgstr "klik pusat ujung lainnya (atau ketik panjang, Tab, sudut, Enter)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the centre of the other end."
+msgstr "klik pusat ujung lainnya."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the end (or type the length, Tab, the angle, Enter)."
+msgstr "klik ujungnya (atau ketik panjang, Tab, sudut, Enter)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the end of a line or arc to start from."
+msgstr "klik ujung garis atau busur sebagai awal."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the first corner."
+msgstr "klik sudut pertama."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the middle of the line."
+msgstr "klik tengah garis."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the middle of the slot."
+msgstr "klik tengah slot."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the other end (or type the diameter, Enter)."
+msgstr "klik ujung lainnya (atau ketik diameter, Enter)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the other end (or type the length, Tab, the angle, Enter)."
+msgstr "klik ujung lainnya (atau ketik panjang, Tab, sudut, Enter)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the second corner (or type the length, Tab, the angle, Enter)."
+msgstr "klik sudut kedua (atau ketik panjang, Tab, sudut, Enter)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the second line."
+msgstr "klik garis kedua."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the side the polygon goes to (U / J or type the number of sides)."
+msgstr "klik sisi tempat poligon akan berada (U / J atau ketik jumlah sisinya)."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the start of the curve."
+msgstr "klik awal kurva."
+
+#: fission180/sketch_draw_tools.py
+msgid "click the third line."
+msgstr "klik garis ketiga."
+
+#: fission180/sketch_draw_tools.py
+msgid "click to set the width (or type it, Enter)."
+msgstr "klik untuk mengatur lebar (atau ketik, Enter)."
+
+#: fission180/sketch_draw_tools.py
+msgid "Conic Curve: the apex must be off the line from start to end."
+msgstr "Kurva Konik: puncak harus di luar garis dari awal ke akhir."
+
+#: fission180/sketch_draw_tools.py
+msgid "move the pointer off the line it goes on from: that is the arc's side."
+msgstr "gerakkan penunjuk menjauh dari garis yang diteruskan: itu menjadi sisi busur."
+
+#: fission180/sketch_draw_tools.py
+msgid "move the pointer the way it should go, then press Enter or click."
+msgstr "gerakkan penunjuk ke arah yang diinginkan, lalu tekan Enter atau klik."
+
+#: fission180/sketch_draw_tools.py
+msgid "move to shape it (rho), click or press Enter (or type rho between 0 and 1)."
+msgstr "gerakkan untuk membentuknya (rho), klik atau tekan Enter (atau ketik rho antara 0 dan 1)."
+
+#: fission180/sketch_draw_tools.py
+msgid "no arc there"
+msgstr "tidak ada busur di sana"
+
+#: fission180/sketch_draw_tools.py
+msgid "Rho"
+msgstr "Rho"
+
+#: fission180/sketch_draw_tools.py
+msgid "Sides"
+msgstr "Sisi"
+
+#: fission180/sketch_draw_tools.py
+msgid "Tangent Arc: click the end point of a line or an arc."
+msgstr "Busur Singgung: klik titik ujung garis atau busur."
+
+#: fission180/sketch_draw_tools.py
+msgid "that polygon is there already."
+msgstr "poligon itu sudah ada."
+
+#: fission180/sketch_draw_tools.py
+msgid "Three Point Arc Slot: the slot is too wide for its arc."
+msgstr "Slot Busur Tiga Titik: slot terlalu lebar untuk busurnya."
+
+#: fission180/sketch_draw_tools.py
+msgid "Three Point Arc Slot: the three points are in a line; click off it."
+msgstr "Slot Busur Tiga Titik: ketiga titik segaris; klik di luar garis itu."
+
+#: fission180/sketch_draw_tools.py
+msgid "{tool}: click a line."
+msgstr "{tool}: klik sebuah garis."
+
+#: fission180/sketch_draw_tools.py
+msgid "{tool}: no circle touches those lines there."
+msgstr "{tool}: tidak ada lingkaran yang menyinggung garis-garis itu di sana."
+
+#: fission180/sketch_draw_tools.py
+msgid "{tool}: that line is picked already; click another one."
+msgstr "{tool}: garis itu sudah dipilih; klik garis lain."
+
+#: fission180/sketch_draw_tools.py
+msgid "{tool}: the slot is too short for that width."
+msgstr "{tool}: slot terlalu pendek untuk lebar itu."
+
+#: fission180/sketch_draw_ui.py
+msgid "A circle across two points: click both ends of the diameter"
+msgstr "Lingkaran melalui dua titik: klik kedua ujung diameter"
+
+#: fission180/sketch_draw_ui.py
+msgid "A circle touching three lines: click them, then click near the circle you want"
+msgstr "Lingkaran yang menyinggung tiga garis: klik garisnya, lalu klik di dekat lingkaran yang Anda inginkan"
+
+#: fission180/sketch_draw_ui.py
+msgid "A circle touching two lines: click the lines, then the side (or type the radius)"
+msgstr "Lingkaran yang menyinggung dua garis: klik garisnya, lalu sisinya (atau ketik jari-jari)"
+
+#: fission180/sketch_draw_ui.py
+msgid "A conic curve: click the start, the end and the apex, then shape it with rho"
+msgstr "Kurva konik: klik awal, akhir, dan puncak, lalu bentuk dengan rho"
+
+#: fission180/sketch_draw_ui.py
+msgid "A curved slot: click both end centres, a point on its centre arc, then the width"
+msgstr "Slot lengkung: klik kedua pusat ujung, satu titik pada busur tengahnya, lalu lebarnya"
+
+#: fission180/sketch_draw_ui.py
+msgid "A line drawn out both ways from its middle: click the middle, then an end (or type the length and angle)"
+msgstr "Garis yang digambar ke dua arah dari tengahnya: klik tengahnya, lalu satu ujung (atau ketik panjang dan sudut)"
+
+#: fission180/sketch_draw_ui.py
+msgid "A polygon from one edge: click the edge's two ends, then the side it goes to"
+msgstr "Poligon dari satu tepi: klik kedua ujung tepi, lalu sisi tempat poligon akan berada"
+
+#: fission180/sketch_draw_ui.py
+msgid "A rectangle at any angle: click two corners (one side), then the width (or type the length, angle and width)"
+msgstr "Persegi panjang dengan sudut bebas: klik dua sudut (satu sisi), lalu lebarnya (atau ketik panjang, sudut, dan lebar)"
+
+#: fission180/sketch_draw_ui.py
+msgid "A slot around its middle: click the middle, then one end's centre, then the width"
+msgstr "Slot dari tengahnya: klik titik tengah, lalu pusat satu ujung, lalu lebarnya"
+
+#: fission180/sketch_draw_ui.py
+msgid "A slot from its overall length: click both ends, then the width"
+msgstr "Slot dari panjang keseluruhannya: klik kedua ujung, lalu lebarnya"
+
+#: fission180/sketch_draw_ui.py
+msgid "A slot from the centres of its ends: click both centres, then the width"
+msgstr "Slot dari pusat kedua ujungnya: klik kedua pusat, lalu lebarnya"
+
+#: fission180/sketch_draw_ui.py
+msgid "An arc that continues a line or arc smoothly: click its end, then the arc's end"
+msgstr "Busur yang meneruskan garis atau busur dengan mulus: klik ujungnya, lalu ujung busur"
+
+#: fission180/sketch_draw_ui.py
+msgid "Break a curve where other curves cross it: click it"
+msgstr "Putuskan kurva di tempat kurva lain memotongnya: klik kurvanya"
+
+#: fission180/sketch_draw_ui.py
+msgid "Extend a line or arc to the next curve it meets: click near its end"
+msgstr "Perpanjang garis atau busur sampai kurva berikutnya yang ditemui: klik di dekat ujungnya"
+
+#: fission180/sketch_draw_ui.py
+msgid "Give two circles, arcs or ellipses the same centre: click them"
+msgstr "Beri dua lingkaran, busur, atau elips pusat yang sama: klik keduanya"
+
+#: fission180/sketch_draw_ui.py
+msgid "Join a spline smoothly to a curve (curvature): click the spline, then the curve"
+msgstr "Sambungkan spline secara mulus ke kurva (kelengkungan): klik spline, lalu kurvanya"
+
+#: fission180/sketch_draw_ui.py
+msgid "Project sketch curves or edges onto faces of the part (as 3D curves)"
+msgstr "Proyeksikan kurva sketsa atau tepi ke muka part (sebagai kurva 3D)"
+
+#: fission180/sketch_draw_ui.py
+msgid "Put a point at the middle of a line or arc: click the point, then the line"
+msgstr "Letakkan titik di tengah garis atau busur: klik titiknya, lalu garisnya"
+
+#: fission180/sketch_draw_ui.py
+msgid "Put two lines on one line: click them"
+msgstr "Letakkan dua garis pada satu garis lurus: klik keduanya"
+
+#: fission180/sketch_draw_ui.py
+msgid "Remove the piece of a curve between the curves crossing it: click it, or press and drag across several (T)"
+msgstr "Buang potongan kurva di antara kurva yang memotongnya: klik potongan itu, atau tekan dan seret melintasi beberapa potongan (T)"
+
+#: fission180/sketch_draw_ui.py
+msgid "The outline a body sweeps when it is spun about an axis, as curves of the sketch"
+msgstr "Garis luar yang disapu bodi saat diputar pada sumbu, sebagai kurva sketsa"
+
+#: fission180/sketch_explain_core.py
+msgid "Broken constraint {numbers}"
+msgid_plural "Broken constraints {numbers}"
+msgstr[0] "Batasan rusak {numbers}"
+
+#: fission180/sketch_explain_core.py
+msgid "Broken constraints"
+msgstr "Batasan rusak"
+
+#: fission180/sketch_explain_core.py
+msgid "Conflicting constraint {numbers}"
+msgid_plural "Conflicting constraints {numbers}"
+msgstr[0] "Batasan yang bertentangan {numbers}"
+
+#: fission180/sketch_explain_core.py
+msgid "Conflicting constraints"
+msgstr "Batasan yang bertentangan"
+
+#: fission180/sketch_explain_core.py
+#: fission180/surface_ui.py
+msgid "Curve {number}"
+msgstr "Kurva {number}"
+
+#: fission180/sketch_explain_core.py
+msgid "dimension"
+msgstr "dimensi"
+
+#: fission180/sketch_explain_core.py
+msgid "Elliptical Arc"
+msgstr "Busur Elips"
+
+#: fission180/sketch_explain_core.py
+#: fission180/timeline_core.py
+msgid "Fully constrained"
+msgstr "Terbatasi penuh"
+
+#: fission180/sketch_explain_core.py
+msgid "its diameter {name} of {curve} would be {value} mm, and a size must be more than 0"
+msgstr "diameter {name} pada {curve} akan menjadi {value} mm, padahal ukuran harus lebih dari 0"
+
+#: fission180/sketch_explain_core.py
+msgid "its dimension {name} of {curve} would be {value} mm, and a size must be more than 0"
+msgstr "dimensi {name} pada {curve} akan menjadi {value} mm, padahal ukuran harus lebih dari 0"
+
+#: fission180/sketch_explain_core.py
+msgid "its radius {name} of {curve} would be {value} mm, and a size must be more than 0"
+msgstr "jari-jari {name} pada {curve} akan menjadi {value} mm, padahal ukuran harus lebih dari 0"
+
+#: fission180/sketch_explain_core.py
+msgid "its {size} would be {value} mm, and a size must be more than 0"
+msgstr "{size} akan menjadi {value} mm, padahal ukuran harus lebih dari 0"
+
+#: fission180/sketch_explain_core.py
+msgid "Not changed: with {change}, {step} would break: {reason}."
+msgstr "Tidak diubah: dengan {change}, {step} akan rusak: {reason}."
+
+#: fission180/sketch_explain_core.py
+msgid "Partly redundant constraint {numbers}"
+msgid_plural "Partly redundant constraints {numbers}"
+msgstr[0] "Batasan redundan sebagian {numbers}"
+
+#: fission180/sketch_explain_core.py
+msgid "Partly redundant constraints"
+msgstr "Batasan redundan sebagian"
+
+#: fission180/sketch_explain_core.py
+msgid "Projected Curve {number}"
+msgstr "Kurva Proyeksi {number}"
+
+#: fission180/sketch_explain_core.py
+msgid "Redundant constraint {numbers}"
+msgid_plural "Redundant constraints {numbers}"
+msgstr[0] "Batasan redundan {numbers}"
+
+#: fission180/sketch_explain_core.py
+msgid "Redundant constraints"
+msgstr "Batasan redundan"
+
+#: fission180/sketch_explain_core.py
+msgid "Refraction"
+msgstr "Refraksi"
+
+#: fission180/sketch_explain_core.py
+msgid "That size is already set by other dimensions: added as a driven dimension (it shows the size, it does not change it)."
+msgstr "Ukuran itu sudah ditentukan oleh dimensi lain: ditambahkan sebagai dimensi referensi (menunjukkan ukuran, tidak mengubahnya)."
+
+#: fission180/sketch_explain_core.py
+msgid "That size is already set by {culprits} (highlighted in the sketch): added as a driven dimension (it shows the size, it does not change it)."
+msgstr "Ukuran itu sudah ditentukan oleh {culprits} (disorot pada sketsa): ditambahkan sebagai dimensi referensi (menunjukkan ukuran, tidak mengubahnya)."
+
+#: fission180/sketch_explain_core.py
+msgid "That size is already set by {culprits}, among others, (highlighted in the sketch): added as a driven dimension (it shows the size, it does not change it)."
+msgstr "Ukuran itu sudah ditentukan antara lain oleh {culprits} (disorot pada sketsa): ditambahkan sebagai dimensi referensi (menunjukkan ukuran, tidak mengubahnya)."
+
+#: fission180/sketch_explain_core.py
+#: fission180/sketch_mode.py
+msgid "That value does not fit the other dimensions and constraints of the sketch."
+msgstr "Nilai itu tidak cocok dengan dimensi dan batasan lain pada sketsa."
+
+#: fission180/sketch_explain_core.py
+msgid "That value does not fit: it conflicts with {culprits} (highlighted in the sketch)."
+msgstr "Nilai itu tidak cocok: bertentangan dengan {culprits} (disorot pada sketsa)."
+
+#: fission180/sketch_explain_core.py
+msgid "the shape of a curve"
+msgstr "bentuk sebuah kurva"
+
+#: fission180/sketch_explain_core.py
+msgid "the shape of {curve}"
+msgstr "bentuk {curve}"
+
+#: fission180/sketch_explain_core.py
+msgid "The solver found no solution"
+msgstr "Solver tidak menemukan solusi"
+
+#: fission180/sketch_explain_core.py
+msgid "the Symmetry about a line"
+msgstr "Simetri terhadap garis"
+
+#: fission180/sketch_explain_core.py
+msgid "the Symmetry about {line}"
+msgstr "Simetri terhadap {line}"
+
+#: fission180/sketch_explain_core.py
+msgid "the X axis"
+msgstr "sumbu X"
+
+#: fission180/sketch_explain_core.py
+msgid "the Y axis"
+msgstr "sumbu Y"
+
+#: fission180/sketch_explain_core.py
+msgid "the {constraint}"
+msgstr "{constraint}"
+
+#: fission180/sketch_explain_core.py
+msgid "the {constraint} between {curves} and {last}"
+msgstr "{constraint} antara {curves} dan {last}"
+
+#: fission180/sketch_explain_core.py
+msgid "the {constraint} on {curve}"
+msgstr "{constraint} pada {curve}"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} angle"
+msgstr "sudut {value}"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} angle '{name}'"
+msgstr "sudut {value} \"{name}\""
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} diameter"
+msgstr "diameter {value}"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} diameter '{name}'"
+msgstr "diameter {value} \"{name}\""
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} dimension"
+msgstr "dimensi {value}"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} dimension '{name}'"
+msgstr "dimensi {value} \"{name}\""
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} radius"
+msgstr "jari-jari {value}"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} radius '{name}'"
+msgstr "jari-jari {value} \"{name}\""
+
+#: fission180/sketch_explain_core.py
+msgctxt "of a spline's control point"
+msgid "Weight"
+msgstr "Bobot"
+
+#: fission180/sketch_explain_core.py
+msgid "what holds a pattern's, an offset's or a text frame's curves in place"
+msgstr "penahan kurva pola, offset, atau bingkai teks"
+
+#: fission180/sketch_explain_core.py
+msgid "{names} and {n} Coincident"
+msgid_plural "{names} and {n} Coincidents"
+msgstr[0] "{names} dan {n} Berimpit"
+
+#: fission180/sketch_explain_core.py
+msgid "{names} and {n} more"
+msgid_plural "{names} and {n} more"
+msgstr[0] "{names} dan {n} lainnya"
+
+#: fission180/sketch_explain_core.py
+msgid "{n} left to define"
+msgid_plural "{n} left to define"
+msgstr[0] "{n} lagi harus ditentukan"
+
+#: fission180/sketch_explain_core.py
+msgid "{n} more step would break too."
+msgid_plural "{n} more steps would break too."
+msgstr[0] "{n} langkah lagi juga akan rusak."
+
+#: fission180/sketch_explain_core.py
+msgid "{step} would break too."
+msgstr "{step} juga akan rusak."
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, it cannot be met together with the other constraints on these curves ({constraints}; highlighted in the sketch)."
+msgstr "{title}: tidak ditambahkan, tidak dapat dipenuhi bersama batasan lain pada kurva ini ({constraints}; disorot pada sketsa)."
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, it conflicts with {culprits} (highlighted in the sketch)."
+msgstr "{title}: tidak ditambahkan, bertentangan dengan {culprits} (disorot pada sketsa)."
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, it does not fit the sketch's other constraints."
+msgstr "{title}: tidak ditambahkan, tidak cocok dengan batasan lain pada sketsa."
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, it is so already ({culprits}, among others; highlighted in the sketch)."
+msgstr "{title}: tidak ditambahkan, keadaannya sudah demikian (antara lain karena {culprits}; disorot pada sketsa)."
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, part of it is already said by the sketch's other constraints; the sketch solver cannot take both."
+msgstr "{title}: tidak ditambahkan, sebagian sudah dinyatakan oleh batasan lain pada sketsa; solver sketsa tidak dapat menerima keduanya."
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, part of it is already said by {culprits} (highlighted in the sketch). Delete that first, then add {title} again."
+msgstr "{title}: tidak ditambahkan, sebagian sudah dinyatakan oleh {culprits} (disorot pada sketsa). Hapus itu dahulu, lalu tambahkan lagi {title}."
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, {culprits} already makes it so (highlighted in the sketch)."
+msgid_plural "{title}: not added, {culprits} already make it so (highlighted in the sketch)."
+msgstr[0] "{title}: tidak ditambahkan, keadaannya sudah demikian karena {culprits} (disorot pada sketsa)."
+
+#: fission180/sketch_external.py
+msgid "Nothing of {body} exists yet where this sketch is in the timeline."
+msgstr "Belum ada bagian {body} pada posisi sketsa ini di linimasa."
+
+#: fission180/sketch_external.py
+msgid "Open a sketch first."
+msgstr "Buka sketsa dahulu."
+
+#: fission180/sketch_external.py
+msgid "Project takes faces, edges and corners."
+msgstr "Proyeksikan menerima muka, tepi, dan titik sudut."
+
+#: fission180/sketch_external.py
+msgid "This sketch is in no body, so it cannot reference another component."
+msgstr "Sketsa ini tidak berada dalam bodi, sehingga tidak dapat merujuk komponen lain."
+
+#: fission180/sketch_external.py
+#: fission180/sketch_include3d.py
+msgid "{body} has no {element} any more."
+msgstr "{body} tidak lagi memiliki {element}."
+
+#: fission180/sketch_external.py
+msgid "{element} of {body} cannot be projected here: {error}"
+msgstr "{element} dari {body} tidak dapat diproyeksikan di sini: {error}"
+
+#: fission180/sketch_external.py
+msgid "{element} of {body} could not be referenced."
+msgstr "{element} dari {body} tidak dapat dirujuk."
+
+#: fission180/sketch_external.py
+msgid "{element} of {body} is made or changed after this sketch in the timeline, so it does not exist yet where the sketch is."
+msgstr "{element} dari {body} dibuat atau diubah setelah sketsa ini di linimasa, sehingga belum ada pada posisi sketsa."
+
+#: fission180/sketch_external.py
+msgid "{feature} is made after this sketch in the timeline (it uses the sketch), so it does not exist yet where the sketch is."
+msgstr "{feature} dibuat setelah sketsa ini di linimasa (menggunakan sketsa ini), sehingga belum ada pada posisi sketsa."
+
+#: fission180/sketch_external.py
+#: fission180/sketch_include3d.py
+msgid "{feature} is made after this sketch in the timeline, so it does not exist yet where the sketch is."
+msgstr "{feature} dibuat setelah sketsa ini di linimasa, sehingga belum ada pada posisi sketsa."
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a rectangle or circle"
+msgid "2-Point"
+msgstr "2 Titik"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a circle"
+msgid "2-Tangent"
+msgstr "Singgung 2 Garis"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a rectangle, circle or arc"
+msgid "3-Point"
+msgstr "3 Titik"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a circle"
+msgid "3-Tangent"
+msgstr "Singgung 3 Garis"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a rectangle"
+msgid "Center"
+msgstr "Dari Pusat"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a circle"
+msgid "Center Diameter"
+msgstr "Pusat-Diameter"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw an arc or slot"
+msgid "Center Point"
+msgstr "Titik Pusat"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a slot"
+msgid "Center Point Arc"
+msgstr "Busur Titik Pusat"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a slot"
+msgid "Center to Center"
+msgstr "Pusat ke Pusat"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a polygon"
+msgid "Circumscribed"
+msgstr "Luar Lingkaran"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a spline"
+msgid "Control Point"
+msgstr "Titik Kontrol"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a polygon"
+msgid "Edge"
+msgstr "Dari Tepi"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a spline"
+msgid "Fit Point"
+msgstr "Titik Interpolasi"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a polygon"
+msgid "Inscribed"
+msgstr "Dalam Lingkaran"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a slot"
+msgid "Overall"
+msgstr "Keseluruhan"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw an arc"
+msgid "Tangent"
+msgstr "Singgung"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a slot"
+msgid "Three Point Arc"
+msgstr "Busur Tiga Titik"
+
+#: fission180/sketch_field_names.py
+msgid "A polygon has 3 to {most} sides: type a whole number."
+msgstr "Poligon memiliki 3 sampai {most} sisi: ketik bilangan bulat."
+
+#: fission180/sketch_field_names.py
+msgid "Number of sides"
+msgstr "Jumlah sisi"
+
+#: fission180/sketch_field_names.py
+msgid "Press Enter to use '{name}'."
+msgstr "Tekan Enter untuk menggunakan \"{name}\"."
+
+#: fission180/sketch_field_names.py
+msgid "that cannot be used."
+msgstr "itu tidak dapat digunakan."
+
+#: fission180/sketch_field_names.py
+msgid "The shape was drawn with the value typed, but it has no dimension to hold the formula: add the dimension (D) and type the name there."
+msgstr "Bentuk digambar dengan nilai yang diketik, tetapi tidak memiliki dimensi untuk menyimpan rumusnya: tambahkan dimensi (D) dan ketik namanya di sana."
+
+#: fission180/sketch_field_names.py
+msgid "What was typed was left out: {reason}"
+msgstr "Yang diketik diabaikan: {reason}"
+
+#: fission180/sketch_fillet_core.py
+msgid "A curve has no length."
+msgstr "Sebuah kurva tidak memiliki panjang."
+
+#: fission180/sketch_fillet_core.py
+msgid "A fillet between two splines is not built: only a spline and a line or arc."
+msgstr "Fillet di antara dua spline tidak dapat dibuat: hanya spline dengan garis atau busur."
+
+#: fission180/sketch_fillet_core.py
+msgid "No arc of that radius touches both curves: try a smaller radius."
+msgstr "Tidak ada busur dengan jari-jari itu yang menyentuh kedua kurva: coba jari-jari yang lebih kecil."
+
+#: fission180/sketch_fillet_core.py
+msgid "The fillet is larger than the first curve: make it smaller."
+msgstr "Fillet lebih besar daripada kurva pertama: perkecil."
+
+#: fission180/sketch_fillet_core.py
+msgid "The fillet is larger than the second curve: make it smaller."
+msgstr "Fillet lebih besar daripada kurva kedua: perkecil."
+
+#: fission180/sketch_fillet_core.py
+msgid "The fillet would be centred on the arc's centre."
+msgstr "Fillet akan berpusat di pusat busur."
+
+#: fission180/sketch_fillet_tool.py
+msgid "a fillet between two splines is not built: a spline and a line or arc."
+msgstr "fillet di antara dua spline tidak dapat dibuat: pilih spline dengan garis atau busur."
+
+#: fission180/sketch_fillet_tool.py
+msgid "click a corner, or a line, an arc or a circle."
+msgstr "klik sudut, atau garis, busur, atau lingkaran."
+
+#: fission180/sketch_fillet_tool.py
+msgid "Click corners (or two curves) in the sketch to add them; a click on a picked corner drops it"
+msgstr "Klik sudut (atau dua kurva) pada sketsa untuk menambahkannya; klik pada sudut yang sudah dipilih melepasnya"
+
+#: fission180/sketch_fillet_tool.py
+msgid "click the corners to round (or two curves); OK when they are all picked."
+msgstr "klik sudut yang akan dibulatkan (atau dua kurva); OK setelah semuanya dipilih."
+
+#: fission180/sketch_fillet_tool.py
+msgid "click the corners to round first."
+msgstr "klik dahulu sudut yang akan dibulatkan."
+
+#: fission180/sketch_fillet_tool.py
+msgid "click the second curve (the first one again drops it)."
+msgstr "klik kurva kedua (klik lagi yang pertama untuk melepasnya)."
+
+#: fission180/sketch_fillet_tool.py
+msgid "Corners"
+msgstr "Sudut"
+
+#: fission180/sketch_fillet_tool.py
+msgid "Dimension {dimensions} is now a reference: the radius sets it"
+msgid_plural "Dimensions {dimensions} are now references: the radius sets them"
+msgstr[0] "Dimensi {dimensions} sekarang menjadi referensi: ditentukan oleh jari-jari"
+
+#: fission180/sketch_fillet_tool.py
+msgid "FILLET"
+msgstr "FILLET"
+
+#: fission180/sketch_fillet_tool.py
+msgid "Fillet: {notes}."
+msgstr "Fillet: {notes}."
+
+#: fission180/sketch_fillet_tool.py
+msgid "Its formula no longer drives it: {formulas}"
+msgstr "Tidak lagi dikendalikan oleh rumusnya: {formulas}"
+
+#: fission180/sketch_fillet_tool.py
+msgid "more than two curves meet there: click the two curves."
+msgstr "lebih dari dua kurva bertemu di sana: klik kedua kurvanya."
+
+#: fission180/sketch_fillet_tool.py
+msgid "no arc can touch both of those curves."
+msgstr "tidak ada busur yang dapat menyentuh kedua kurva itu."
+
+#: fission180/sketch_fillet_tool.py
+msgid "only lines, arcs, circles and open splines can be filleted."
+msgstr "hanya garis, busur, lingkaran, dan spline terbuka yang dapat diberi fillet."
+
+#: fission180/sketch_fillet_tool.py
+msgid "The radius of every fillet (or drag the arrow)"
+msgstr "Jari-jari semua fillet (atau seret panahnya)"
+
+#: fission180/sketch_fillet_tool.py
+msgid "the sketch did not take the fillet (the report says why)."
+msgstr "sketsa tidak menerima fillet (laporan menyebutkan alasannya)."
+
+#: fission180/sketch_fillet_tool.py
+msgid "type the radius."
+msgstr "ketik jari-jarinya."
+
+#: fission180/sketch_fillet_tool.py
+msgid "{note} (OK or Enter makes it)."
+msgstr "{note} (OK atau Enter membuatnya)."
+
+#: fission180/sketch_fillet_tool.py
+msgid "{n} corner: drag the arrow or type the radius; click corners to add or drop them; OK or Enter makes it."
+msgid_plural "{n} corners: drag the arrow or type the radius; click corners to add or drop them; OK or Enter makes it."
+msgstr[0] "{n} sudut: seret panah atau ketik jari-jarinya; klik sudut untuk menambah atau melepasnya; OK atau Enter membuatnya."
+
+#: fission180/sketch_fillet_ui.py
+msgid "Round corners with arcs: click the corners (or two curves; again to drop one), then drag the arrow or type the Radius; OK"
+msgstr "Bulatkan sudut dengan busur: klik sudutnya (atau dua kurva; klik lagi untuk melepas satu), lalu seret panah atau ketik Jari-jari; OK"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "All Sections"
+msgstr "Semua Penampang"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Arc takes two clicks on a section line."
+msgstr "Busur memerlukan dua klik pada garis penampang."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click a section line first."
+msgstr "klik garis penampang dahulu."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click a section line; OK or Enter makes the curves."
+msgstr "klik garis penampang; OK atau Enter membuat kurvanya."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click on a section line (the green line where the plane cuts the mesh)."
+msgstr "klik pada garis penampang (garis hijau tempat bidang memotong mesh)."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click on the same section line, or press Esc to start again."
+msgstr "klik pada garis penampang yang sama, atau tekan Esc untuk memulai lagi."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Click the green lines where the plane cuts the mesh"
+msgstr "Klik garis hijau tempat bidang memotong mesh"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click where the arc ends."
+msgstr "klik tempat busur berakhir."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click where the arc starts on a section line."
+msgstr "klik tempat busur dimulai pada garis penampang."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click where the line ends."
+msgstr "klik tempat garis berakhir."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click where the line starts on a section line."
+msgstr "klik tempat garis dimulai pada garis penampang."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click where the open spline ends."
+msgstr "klik tempat spline terbuka berakhir."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click where the open spline starts on a section line."
+msgstr "klik tempat spline terbuka dimulai pada garis penampang."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Drop the last one"
+msgstr "Lepas yang terakhir"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Fit Curve Type"
+msgstr "Jenis Kurva yang Dipaskan"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "FIT CURVES TO MESH SECTION"
+msgstr "PASKAN KURVA KE PENAMPANG MESH"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Fit every section line of the sketch with this type"
+msgstr "Paskan setiap garis penampang sketsa dengan jenis ini"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Fit Tolerance"
+msgstr "Toleransi Kecocokan"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "How far a curve may be from the section line: more gives fewer, smoother curves"
+msgstr "Seberapa jauh kurva boleh menyimpang dari garis penampang: nilai lebih besar menghasilkan kurva yang lebih sedikit dan lebih mulus"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Line takes two clicks on a section line."
+msgstr "Garis memerlukan dua klik pada garis penampang."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Lines and Arcs, Closed Spline, Circle and Ellipse: click a section line. Line, Arc and Open Spline: click where the piece starts and where it ends"
+msgstr "Garis dan Busur, Spline Tertutup, Lingkaran, dan Elips: klik garis penampang. Garis, Busur, dan Spline Terbuka: klik tempat bagian itu dimulai dan tempat berakhirnya"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Max Deviation"
+msgstr "Deviasi Maks"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Open Spline takes two clicks on a section line."
+msgstr "Spline Terbuka memerlukan dua klik pada garis penampang."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Other Way"
+msgstr "Arah Sebaliknya"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Section Lines"
+msgstr "Garis Penampang"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "The last piece the other way round the section line"
+msgstr "Bagian terakhir mengikuti arah sebaliknya pada garis penampang"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "the sketch did not take the curves (the report says why)."
+msgstr "sketsa tidak menerima kurvanya (laporan menyebutkan alasannya)."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "these curves could not be fitted."
+msgstr "kurva ini tidak dapat dipaskan."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "this section line is open: there is one way only."
+msgstr "garis penampang ini terbuka: hanya ada satu arah."
+
+#: fission180/sketch_fit_section_tool.py
+msgid "{n} section line could not be fitted as {curve_type}."
+msgid_plural "{n} section lines could not be fitted as {curve_type}."
+msgstr[0] "{n} garis penampang tidak dapat dipaskan sebagai {curve_type}."
+
+#: fission180/sketch_fit_section_ui.py
+msgid "Fit Curves to Mesh Section: this sketch holds no mesh section. Make one with MESH > CREATE > Create Mesh Section Sketch and edit that sketch."
+msgstr "Paskan Kurva ke Penampang Mesh: sketsa ini tidak berisi penampang mesh. Buat dengan MESH > BUAT > Buat Sketsa Penampang Mesh, lalu edit sketsa itu."
+
+#: fission180/sketch_fit_section_ui.py
+msgid "Real lines, arcs, circles and splines on the line where a plane cuts a mesh: click the section line; OK"
+msgstr "Garis, busur, lingkaran, dan spline sungguhan pada garis tempat bidang memotong mesh: klik garis penampangnya; OK"
+
+#: fission180/sketch_include3d.py
+msgid "it takes edges, corners, faces, points and axes, not planes."
+msgstr "perintah ini menerima tepi, titik sudut, muka, titik, dan sumbu, bukan bidang."
+
+#: fission180/sketch_include3d.py
+msgid "it takes edges, corners, faces, points and axes."
+msgstr "perintah ini menerima tepi, titik sudut, muka, titik, dan sumbu."
+
+#: fission180/sketch_include3d.py
+msgid "that is in this sketch already."
+msgstr "itu sudah ada di sketsa ini."
+
+#: fission180/sketch_include3d.py
+msgid "{body} has no shape any more."
+msgstr "{body} tidak lagi memiliki bentuk."
+
+#: fission180/sketch_include3d.py
+msgid "{element} of {body} could not be brought in."
+msgstr "{element} dari {body} tidak dapat dibawa masuk."
+
+#: fission180/sketch_include3d.py
+msgid "{element} of {body} has no edge to bring in."
+msgstr "{element} dari {body} tidak memiliki tepi yang dapat dibawa masuk."
+
+#: fission180/sketch_infer.py
+msgid "Inferred Constraints"
+msgstr "Batasan Tersirat"
+
+#: fission180/sketch_infer.py
+msgid "Line: click the end of the arc to go on from it."
+msgstr "Garis: klik ujung busur untuk melanjutkan dari sana."
+
+#: fission180/sketch_infer.py
+msgid "Line: click where to start."
+msgstr "Garis: klik tempat memulai."
+
+#: fission180/sketch_infer.py
+msgid "Tangent arc"
+msgstr "Busur singgung"
+
+#: fission180/sketch_infer.py
+msgid "That is where the shape starts: click further away for its size."
+msgstr "Di situlah bentuk dimulai: klik lebih jauh untuk menentukan ukurannya."
+
+#: fission180/sketch_intersection.py
+msgid "both curves are in {sketch}: the second must be in another sketch"
+msgstr "kedua kurva ada di {sketch}: yang kedua harus berada di sketsa lain"
+
+#: fission180/sketch_intersection.py
+msgid "click a curve of another sketch, or a face, to intersect it with"
+msgstr "klik kurva sketsa lain, atau muka, untuk mencari perpotongannya"
+
+#: fission180/sketch_intersection.py
+msgid "click the curve of a sketch first"
+msgstr "klik kurva sebuah sketsa dahulu"
+
+#: fission180/sketch_intersection.py
+msgid "the first set takes the curves of a sketch"
+msgstr "set pertama menerima kurva satu sketsa"
+
+#: fission180/sketch_intersection.py
+msgid "the second set takes the curves of another sketch, faces or planes"
+msgstr "set kedua menerima kurva sketsa lain, muka, atau bidang"
+
+#: fission180/sketch_intersection.py
+msgid "they do not cross: no curve"
+msgstr "keduanya tidak berpotongan: tidak ada kurva"
+
+#: fission180/sketch_intersection.py
+msgid "{element} of {body} is not there any more: pick it again"
+msgstr "{element} dari {body} sudah tidak ada: pilih lagi"
+
+#: fission180/sketch_intersection.py
+msgid "{sketch} and {other_sketch} face the same way, so their curves never cross in space: use a sketch on a plane at an angle to it"
+msgstr "{sketch} dan {other_sketch} menghadap arah yang sama, sehingga kurvanya tidak pernah berpotongan dalam ruang: gunakan sketsa pada bidang yang bersudut terhadapnya"
+
+#: fission180/sketch_intersection_ui.py
+msgid "a construction curve cannot be used (make it a normal curve first)."
+msgstr "kurva konstruksi tidak dapat digunakan (jadikan kurva normal dahulu)."
+
+#: fission180/sketch_intersection_ui.py
+msgid "click at least one curve of a sketch first."
+msgstr "klik setidaknya satu kurva sketsa dahulu."
+
+#: fission180/sketch_intersection_ui.py
+msgid "click the curves of another sketch, or faces, then OK (or Enter)."
+msgstr "klik kurva sketsa lain, atau muka, lalu OK (atau Enter)."
+
+#: fission180/sketch_intersection_ui.py
+msgid "click the curves of one sketch, then Next (or Enter)."
+msgstr "klik kurva satu sketsa, lalu Berikutnya (atau Enter)."
+
+#: fission180/sketch_intersection_ui.py
+msgid "Edit Intersection Curve"
+msgstr "Edit Kurva Perpotongan"
+
+#: fission180/sketch_intersection_ui.py
+msgid "Intersect With"
+msgstr "Berpotongan dengan"
+
+#: fission180/sketch_intersection_ui.py
+msgid "INTERSECTION CURVE"
+msgstr "KURVA PERPOTONGAN"
+
+#: fission180/sketch_intersection_ui.py
+#: fission180/sketch_project_tool.py
+msgid "Next"
+msgstr "Berikutnya"
+
+#: fission180/sketch_intersection_ui.py
+msgid "The 3D curve where a sketch curve meets the curve of another sketch, or a face, each stretched along its sketch's normal"
+msgstr "Kurva 3D tempat kurva sketsa bertemu kurva sketsa lain, atau muka; masing-masing direntangkan sepanjang normal sketsanya"
+
+#: fission180/sketch_intersection_ui.py
+msgid "The curves of another sketch, or faces, they are intersected with"
+msgstr "Kurva sketsa lain, atau muka, yang akan berpotongan dengannya"
+
+#: fission180/sketch_intersection_ui.py
+msgid "The curves of one sketch: click here to pick more, or take one out"
+msgstr "Kurva satu sketsa: klik di sini untuk menambah pilihan, atau mengeluarkan salah satunya"
+
+#: fission180/sketch_intersection_ui.py
+msgid "the first set takes the curves of a sketch."
+msgstr "set pertama menerima kurva satu sketsa."
+
+#: fission180/sketch_intersection_ui.py
+msgid "this curve cannot be made ({reason})"
+msgstr "kurva ini tidak dapat dibuat ({reason})"
+
+#: fission180/sketch_intersection_ui.py
+msgid "{feature} belongs to no sketch."
+msgstr "{feature} tidak termasuk dalam sketsa mana pun."
+
+#: fission180/sketch_intersection_ui.py
+msgid "{n} curve (drawn purple). OK keeps it in the sketch."
+msgid_plural "{n} curves (drawn purple). OK keeps them in the sketch."
+msgstr[0] "{n} kurva (digambar ungu). OK menyimpannya di sketsa."
+
+#: fission180/sketch_kept.py
+msgid "The face it was on is gone; it stays where it was. Right-click it > Redefine Sketch Plane to put it on another face."
+msgstr "Muka tempatnya berada sudah tidak ada; sketsa tetap di tempatnya semula. Klik kanan sketsa > Tentukan Ulang Bidang Sketsa untuk meletakkannya pada muka lain."
+
+#: fission180/sketch_line.py
+msgid "Line: click the end of the last line to go on from it."
+msgstr "Garis: klik ujung garis terakhir untuk melanjutkan dari sana."
+
+#: fission180/sketch_line.py
+msgid "Line: this chain ends on the geometry it met. Click to start the next line."
+msgstr "Garis: rantai ini berakhir pada geometri yang ditemuinya. Klik untuk memulai garis berikutnya."
+
+#: fission180/sketch_marking.py
+#: fission180/sketch_pick_ui.py
+msgid "Edit Pattern"
+msgstr "Edit Pola"
+
+#: fission180/sketch_marking.py
+msgid "Normal/Construction"
+msgstr "Normal/Konstruksi"
+
+#: fission180/sketch_mirror_core.py
+msgid "a {constraints} that would now say the same twice was taken out"
+msgid_plural "{n} constraints ({constraints}) that would now say the same twice were taken out"
+msgstr[0] "{n} batasan ({constraints}) yang kini akan menyatakan hal yang sama dua kali dibuang"
+
+#: fission180/sketch_mirror_core.py
+msgid "already held symmetric by the sketch's own constraints (nothing to tie)"
+msgstr "sudah dijaga simetris oleh batasan sketsa itu sendiri (tidak ada yang perlu diikat)"
+
+#: fission180/sketch_mirror_core.py
+msgid "could not be tied: every tie would repeat or fight what the sketch says"
+msgstr "tidak dapat diikat: setiap ikatan akan mengulang atau menentang yang sudah dinyatakan sketsa"
+
+#: fission180/sketch_mirror_core.py
+#: fission180/sketch_mirror_tool.py
+msgid "nothing to tie"
+msgstr "tidak ada yang perlu diikat"
+
+#: fission180/sketch_mirror_core.py
+msgid "PointOnObject"
+msgstr "PointOnObject"
+
+#: fission180/sketch_mirror_core.py
+msgid "The mirror image of {n} curve was already there"
+msgid_plural "The mirror image of {n} curves was already there"
+msgstr[0] "Bayangan cermin dari {n} kurva sudah ada"
+
+#: fission180/sketch_mirror_core.py
+msgid "tied symmetric"
+msgstr "diikat simetris"
+
+#: fission180/sketch_mirror_core.py
+msgid "tied symmetric ({constraints})"
+msgstr "diikat simetris ({constraints})"
+
+#: fission180/sketch_mirror_core.py
+msgid "{already_there} and {own_images}, so no copy was made: {ties}."
+msgstr "{already_there} dan {own_images}, sehingga tidak ada salinan yang dibuat: {ties}."
+
+#: fission180/sketch_mirror_core.py
+msgid "{count} degree(s) of freedom of the mirror could not be tied"
+msgstr "{count} derajat kebebasan cerminan tidak dapat diikat"
+
+#: fission180/sketch_mirror_core.py
+msgid "{n} curve is its own mirror image"
+msgid_plural "{n} curves are their own mirror images"
+msgstr[0] "{n} kurva merupakan bayangan cerminnya sendiri"
+
+#: fission180/sketch_mirror_core.py
+msgid "{reason}, so no copy was made: {ties}."
+msgstr "{reason}, sehingga tidak ada salinan yang dibuat: {ties}."
+
+#: fission180/sketch_mirror_tool.py
+#: fission180/sketch_move_tool.py
+#: fission180/sketch_pattern_tool.py
+#: fission180/sketch_scale_tool.py
+msgid "1 selected"
+msgstr "1 dipilih"
+
+#: fission180/sketch_mirror_tool.py
+msgid "click a curve of the sketch to mirror it."
+msgstr "klik kurva sketsa untuk mencerminkannya."
+
+#: fission180/sketch_mirror_tool.py
+msgid "click a line, an axis or a projected line to mirror about."
+msgstr "klik garis, sumbu, atau garis proyeksi sebagai garis cermin."
+
+#: fission180/sketch_mirror_tool.py
+msgid "Click here, then the line to mirror about (a line, an axis or a projected line)"
+msgstr "Klik di sini, lalu klik garis cerminnya (garis, sumbu, atau garis proyeksi)"
+
+#: fission180/sketch_mirror_tool.py
+msgid "click more curves, or Mirror Line's Select in the panel, then the line."
+msgstr "klik kurva lainnya, atau Pilih pada Garis Cermin di panel, lalu garisnya."
+
+#: fission180/sketch_mirror_tool.py
+msgid "click the curves to mirror first."
+msgstr "klik dahulu kurva yang akan dicerminkan."
+
+#: fission180/sketch_mirror_tool.py
+msgid "Click the curves to mirror; a click on a picked curve drops it"
+msgstr "Klik kurva yang akan dicerminkan; klik pada kurva yang sudah dipilih melepasnya"
+
+#: fission180/sketch_mirror_tool.py
+msgid "click the curves to mirror; then Mirror Line in the panel."
+msgstr "klik kurva yang akan dicerminkan; lalu Garis Cermin di panel."
+
+#: fission180/sketch_mirror_tool.py
+msgid "click the line to mirror about (a line, an axis or a projected line)."
+msgstr "klik garis cerminnya (garis, sumbu, atau garis proyeksi)."
+
+#: fission180/sketch_mirror_tool.py
+#: fission180/sketch_move_tool.py
+#: fission180/sketch_pattern_tool.py
+msgid "Drop the selection"
+msgstr "Kosongkan pilihan"
+
+#: fission180/sketch_mirror_tool.py
+msgid "MIRROR"
+msgstr "CERMINKAN"
+
+#: fission180/sketch_mirror_tool.py
+msgid "Mirror Line"
+msgstr "Garis Cermin"
+
+#: fission180/sketch_mirror_tool.py
+msgid "Mirror: {note}"
+msgstr "Cerminkan: {note}"
+
+#: fission180/sketch_mirror_tool.py
+msgid "Next: Mirror Line, then click the line to mirror about."
+msgstr "Berikutnya: Garis Cermin, lalu klik garis cerminnya."
+
+#: fission180/sketch_mirror_tool.py
+msgid "OK or Enter makes the mirror."
+msgstr "OK atau Enter membuat hasil cerminnya."
+
+#: fission180/sketch_mirror_tool.py
+msgid "OK or Enter makes the mirror; click another line to change it."
+msgstr "OK atau Enter membuat hasil cerminnya; klik garis lain untuk mengubahnya."
+
+#: fission180/sketch_mirror_tool.py
+msgid "pick a line to mirror about (a line, an axis or a projected line)."
+msgstr "pilih garis cermin (garis, sumbu, atau garis proyeksi)."
+
+#: fission180/sketch_mirror_tool.py
+msgid "pick the mirror line first: Mirror Line's Select in the panel."
+msgstr "pilih dahulu garis cermin: klik Pilih pada Garis Cermin di panel."
+
+#: fission180/sketch_mirror_tool.py
+msgid "pick the mirror line: Mirror Line's Select in the panel, then the line."
+msgstr "pilih garis cermin: klik Pilih pada Garis Cermin di panel, lalu garisnya."
+
+#: fission180/sketch_mirror_tool.py
+msgid "the sketch did not take the mirror (the report says why)."
+msgstr "sketsa tidak menerima pencerminan (laporan menyebutkan alasannya)."
+
+#: fission180/sketch_mirror_ui.py
+msgid "Mirror curves about a line: pick the Objects, then Mirror Line's Select and the line; OK. The copies stay symmetric to the originals"
+msgstr "Cerminkan kurva terhadap garis: pilih Objek, lalu Pilih pada Garis Cermin dan garisnya; OK. Salinannya tetap simetris dengan aslinya"
+
+#: fission180/sketch_mirror_ui.py
+msgid "Mirror works inside a sketch: click Create Sketch (or edit a sketch) first."
+msgstr "Cerminkan bekerja di dalam sketsa: klik Buat Sketsa (atau edit sketsa) dahulu."
+
+#: fission180/sketch_mirror_ui.py
+msgid "Mirror: draw some curves first."
+msgstr "Cerminkan: gambar beberapa kurva dahulu."
+
+#: fission180/sketch_mode.py
+msgid "A curve's own point goes with its curve: click the curve, then Delete."
+msgstr "Titik milik kurva ikut bersama kurvanya: klik kurvanya, lalu Hapus."
+
+#: fission180/sketch_mode.py
+msgid "Cancel Spline"
+msgstr "Batalkan Spline"
+
+#: fission180/sketch_mode.py
+msgid "Delete Projected Curves"
+msgstr "Hapus Kurva Proyeksi"
+
+#: fission180/sketch_mode.py
+msgid "Delete: the origin and the axes of a sketch are always there."
+msgstr "Hapus: titik asal dan sumbu sketsa selalu ada."
+
+#: fission180/sketch_mode.py
+msgid "Delete: {reason}"
+msgstr "Hapus: {reason}"
+
+#: fission180/sketch_mode.py
+msgid "Driven Dimension"
+msgstr "Dimensi Referensi"
+
+#: fission180/sketch_mode.py
+#: fission180/sketch_put_back.py
+msgid "Finishing the sketch"
+msgstr "Menyelesaikan sketsa"
+
+#: fission180/sketch_mode.py
+msgid "Include"
+msgstr "Sertakan"
+
+#: fission180/sketch_mode.py
+msgid "it would have no height or no width. Nothing was added: click the second corner further up or down, and further to the side."
+msgstr "tinggi atau lebarnya akan menjadi nol. Tidak ada yang ditambahkan: klik sudut kedua lebih ke atas atau ke bawah, dan lebih ke samping."
+
+#: fission180/sketch_mode.py
+msgid "New lines are centerlines (dashed: a dimension to one is a diameter, Revolve takes it as its axis). Click Centerline again for normal lines."
+msgstr "Garis baru adalah garis sumbu (putus-putus: dimensi terhadapnya berupa diameter, Revolve memakainya sebagai sumbu). Klik Garis Sumbu lagi untuk garis normal."
+
+#: fission180/sketch_mode.py
+msgid "New lines are normal lines again."
+msgstr "Garis baru kembali menjadi garis normal."
+
+#: fission180/sketch_mode.py
+msgid "no ellipse comes of that point: it is on the first axis or its middle. Click beside the axis."
+msgstr "titik itu tidak menghasilkan elips: letaknya pada sumbu pertama atau di tengahnya. Klik di samping sumbu."
+
+#: fission180/sketch_mode.py
+msgid "no ellipse goes through that point. Nothing was added: draw it again and click the third point nearer the middle."
+msgstr "tidak ada elips yang melalui titik itu. Tidak ada yang ditambahkan: gambar lagi dan klik titik ketiga lebih dekat ke tengah."
+
+#: fission180/sketch_mode.py
+msgid "Nothing more to undo in this sketch. Finish Sketch first to undo what came before it."
+msgstr "Tidak ada lagi yang dapat diurungkan di sketsa ini. Selesaikan Sketsa dahulu untuk mengurungkan langkah sebelumnya."
+
+#: fission180/sketch_mode.py
+msgid "Nothing to paste: select sketch curves and press Ctrl+C first."
+msgstr "Tidak ada yang dapat ditempel: pilih kurva sketsa dan tekan Ctrl+C dahulu."
+
+#: fission180/sketch_mode.py
+msgid "Only lines can be centerlines: select a line."
+msgstr "Hanya garis yang dapat dijadikan garis sumbu: pilih garis."
+
+#: fission180/sketch_mode.py
+msgid "Pasted: drag the arrows (or type X / Y Distance) to place it, then OK."
+msgstr "Ditempel: seret panah (atau ketik Jarak X / Y) untuk menempatkannya, lalu OK."
+
+#: fission180/sketch_mode.py
+msgid "Project: {edge} is in the sketch already (projected)."
+msgstr "Proyeksikan: {edge} sudah ada di sketsa (diproyeksikan)."
+
+#: fission180/sketch_mode.py
+msgid "Repair Trim"
+msgstr "Perbaiki Pangkasan"
+
+#: fission180/sketch_mode.py
+msgid "Select sketch curves first, then {keys}."
+msgstr "Pilih kurva sketsa dahulu, lalu {keys}."
+
+#: fission180/sketch_mode.py
+msgid "Spline: click at least two different points."
+msgstr "Spline: klik setidaknya dua titik yang berbeda."
+
+#: fission180/sketch_mode.py
+msgid "that is the spot clicked before: click further away."
+msgstr "itu tempat yang tadi sudah diklik: klik di tempat yang lebih jauh."
+
+#: fission180/sketch_mode.py
+msgid "That size is already set by other dimensions."
+msgstr "Ukuran itu sudah ditentukan oleh dimensi lain."
+
+#: fission180/sketch_mode.py
+msgid "That value does not fit: {reason}."
+msgstr "Nilai itu tidak cocok: {reason}."
+
+#: fission180/sketch_mode.py
+msgid "That value is not possible here."
+msgstr "Nilai itu tidak dimungkinkan di sini."
+
+#: fission180/sketch_mode.py
+msgid "The angle must be less than 360 deg ({reason})."
+msgstr "Sudut harus kurang dari 360° ({reason})."
+
+#: fission180/sketch_mode.py
+msgid "The angle must be less than 360 deg."
+msgstr "Sudut harus kurang dari 360°."
+
+#: fission180/sketch_mode.py
+msgid "The angle must be more than 0 ({reason})."
+msgstr "Sudut harus lebih dari 0 ({reason})."
+
+#: fission180/sketch_mode.py
+msgid "The dimension was not changed: {reason}"
+msgstr "Dimensi tidak diubah: {reason}"
+
+#: fission180/sketch_mode.py
+msgid "the formula gives {value}"
+msgstr "rumus menghasilkan {value}"
+
+#: fission180/sketch_mode.py
+msgid "the shape you had begun is gone. Click where to start."
+msgstr "bentuk yang tadi Anda mulai sudah tidak ada. Klik tempat memulai."
+
+#: fission180/sketch_mode.py
+msgid "The sketch changed while the dimension box was open: the value was not set."
+msgstr "Sketsa berubah saat kotak dimensi terbuka: nilainya tidak diterapkan."
+
+#: fission180/sketch_mode.py
+msgid "the slot is too wide for its arc. Nothing was added: draw it again with a smaller width."
+msgstr "slot terlalu lebar untuk busurnya. Tidak ada yang ditambahkan: gambar lagi dengan lebar yang lebih kecil."
+
+#: fission180/sketch_mode.py
+msgid "The value must be more than 0 ({reason})."
+msgstr "Nilai harus lebih dari 0 ({reason})."
+
+#: fission180/sketch_mode.py
+msgid "The value must be more than 0. To make two things meet use Coincident; to line them up, Horizontal/Vertical or Collinear."
+msgstr "Nilai harus lebih dari 0. Untuk mempertemukan dua objek gunakan Berimpit; untuk menyejajarkannya, Horizontal/Vertikal atau Segaris."
+
+#: fission180/sketch_mode.py
+msgid "The whole sketch was scaled to this first dimension (Preferences > Design > Scale entire sketch at first dimension)."
+msgstr "Seluruh sketsa diskalakan menurut dimensi pertama ini (Preferensi > Desain > Skalakan seluruh sketsa pada dimensi pertama)."
+
+#: fission180/sketch_mode.py
+msgid "Undo changed the sketch while the dimension box was open: the value was not set."
+msgstr "Urungkan mengubah sketsa saat kotak dimensi terbuka: nilainya tidak diterapkan."
+
+#: fission180/sketch_mode.py
+msgid "what you had picked is let go. Click where to start."
+msgstr "yang tadi Anda pilih telah dilepas. Klik tempat memulai."
+
+#: fission180/sketch_mode.py
+msgid "{name} = {value}. This dimension is {name}: type a number to change {name}."
+msgstr "{name} = {value}. Dimensi ini adalah {name}: ketik angka untuk mengubah {name}."
+
+#: fission180/sketch_mode.py
+msgid "{name} would be {value}"
+msgstr "{name} akan menjadi {value}"
+
+#: fission180/sketch_mode.py
+msgid "{steps} cannot be rebuilt from {sketch} any more (its profile is open or gone). Edit the sketch again, or press Ctrl+Z."
+msgstr "{steps} tidak dapat lagi dibangun ulang dari {sketch} (profilnya terbuka atau sudah tidak ada). Edit lagi sketsanya, atau tekan Ctrl+Z."
+
+#: fission180/sketch_mode.py
+msgid "{tool}: that face is in the sketch already (projected)."
+msgstr "{tool}: muka itu sudah ada di sketsa (diproyeksikan)."
+
+#: fission180/sketch_modify_tools.py
+msgid "BREAK"
+msgstr "PUTUSKAN"
+
+#: fission180/sketch_modify_tools.py
+msgid "Break: click on a curve."
+msgstr "Putuskan: klik pada kurva."
+
+#: fission180/sketch_modify_tools.py
+msgid "Break: nothing crosses this curve here, so there is nowhere to break it."
+msgstr "Putuskan: tidak ada yang memotong kurva ini di sini, jadi tidak ada tempat untuk memutusnya."
+
+#: fission180/sketch_modify_tools.py
+msgid "Break: {reason}."
+msgstr "Putuskan: {reason}."
+
+#: fission180/sketch_modify_tools.py
+msgid "click a curve where it should be broken (at the curves crossing it)."
+msgstr "klik kurva di tempat kurva itu akan diputus (pada perpotongan dengan kurva lain)."
+
+#: fission180/sketch_modify_tools.py
+msgid "Click a curve where other curves cross it: it is broken there into pieces that stay joined (the piece shows under the pointer)."
+msgstr "Klik kurva di tempat kurva lain memotongnya: kurva diputus di sana menjadi beberapa potongan yang tetap tersambung (potongannya tampil di bawah penunjuk)."
+
+#: fission180/sketch_modify_tools.py
+msgid "Click near the end of a line, an arc or a spline: it grows to the next curve it meets (the growth shows under the pointer)."
+msgstr "Klik di dekat ujung garis, busur, atau spline: kurva itu memanjang sampai kurva berikutnya yang ditemui (perpanjangannya tampil di bawah penunjuk)."
+
+#: fission180/sketch_modify_tools.py
+msgid "click near the end of a line, arc or spline to extend it to the next curve."
+msgstr "klik di dekat ujung garis, busur, atau spline untuk memperpanjangnya sampai kurva berikutnya."
+
+#: fission180/sketch_modify_tools.py
+msgid "Click the piece of a curve to remove it (it shows red under the pointer), or press and drag across several pieces."
+msgstr "Klik potongan kurva untuk membuangnya (tampil merah di bawah penunjuk), atau tekan dan seret melintasi beberapa potongan."
+
+#: fission180/sketch_modify_tools.py
+msgid "click the piece of a curve to remove, or press and drag across several."
+msgstr "klik potongan kurva yang akan dibuang, atau tekan dan seret melintasi beberapa potongan."
+
+#: fission180/sketch_modify_tools.py
+msgid "Curves broken: {count}"
+msgstr "Kurva yang diputus: {count}"
+
+#: fission180/sketch_modify_tools.py
+msgid "Curves extended: {count}"
+msgstr "Kurva yang diperpanjang: {count}"
+
+#: fission180/sketch_modify_tools.py
+msgid "EXTEND"
+msgstr "PERPANJANG"
+
+#: fission180/sketch_modify_tools.py
+msgid "Extend: click near the end of a line, an arc or a spline."
+msgstr "Perpanjang: klik di dekat ujung garis, busur, atau spline."
+
+#: fission180/sketch_modify_tools.py
+msgid "Extend: there is no curve for this end to reach."
+msgstr "Perpanjang: tidak ada kurva yang dapat dicapai ujung ini."
+
+#: fission180/sketch_modify_tools.py
+msgid "Extend: {reason}."
+msgstr "Perpanjang: {reason}."
+
+#: fission180/sketch_modify_tools.py
+msgid "extending this curve would move other curves"
+msgstr "memperpanjang kurva ini akan menggeser kurva lain"
+
+#: fission180/sketch_modify_tools.py
+msgid "Finish {tool} (Esc or Enter does too)"
+msgstr "Selesai dengan {tool} (dapat juga dengan Esc atau Enter)"
+
+#: fission180/sketch_modify_tools.py
+msgid "Pieces removed: {count}"
+msgstr "Potongan yang dibuang: {count}"
+
+#: fission180/sketch_modify_tools.py
+msgid "removing this piece would leave a redundant or conflicting constraint; nothing was changed"
+msgstr "membuang potongan ini akan menyisakan batasan yang redundan atau bertentangan; tidak ada yang diubah"
+
+#: fission180/sketch_modify_tools.py
+msgid "the constraints on this curve do not let it grow"
+msgstr "batasan pada kurva ini tidak memungkinkannya memanjang"
+
+#: fission180/sketch_modify_tools.py
+msgid "this end is held where it is by a constraint: it cannot grow"
+msgstr "ujung ini ditahan di tempatnya oleh batasan: tidak dapat memanjang"
+
+#: fission180/sketch_modify_tools.py
+msgid "this piece cannot be removed without moving {count} other curve(s); nothing was changed"
+msgstr "potongan ini tidak dapat dibuang tanpa menggeser {count} kurva lain; tidak ada yang diubah"
+
+#: fission180/sketch_modify_tools.py
+msgid "TRIM"
+msgstr "PANGKAS"
+
+#: fission180/sketch_modify_tools.py
+msgid "Trim: click on a curve."
+msgstr "Pangkas: klik pada kurva."
+
+#: fission180/sketch_modify_tools.py
+msgid "Trim: {reason}."
+msgstr "Pangkas: {reason}."
+
+#: fission180/sketch_modify_tools.py
+msgid "{reason}; nothing was changed"
+msgstr "{reason}; tidak ada yang diubah"
+
+#: fission180/sketch_move_core.py
+msgid "'{typed}' is not a percentage: type for example 150 or 50."
+msgstr "\"{typed}\" bukan persentase: ketik misalnya 150 atau 50."
+
+#: fission180/sketch_move_core.py
+msgid "'{typed}' is not a scale factor: type for example 2, 0.5 or 50%."
+msgstr "\"{typed}\" bukan faktor skala: ketik misalnya 2; 0,5; atau 50%."
+
+#: fission180/sketch_move_core.py
+msgid "The percentage must be more than 0."
+msgstr "Persentase harus lebih dari 0."
+
+#: fission180/sketch_move_core.py
+#: fission180/sketch_scale_tool.py
+msgid "The scale factor must be more than 0."
+msgstr "Faktor skala harus lebih dari 0."
+
+#: fission180/sketch_move_core.py
+msgid "Type a scale factor, for example 2 or 50%."
+msgstr "Ketik faktor skala, misalnya 2 atau 50%."
+
+#: fission180/sketch_move_tool.py
+msgid "click a curve or a point of the sketch to move it."
+msgstr "klik kurva atau titik sketsa untuk memindahkannya."
+
+#: fission180/sketch_move_tool.py
+#: fission180/sketch_scale_tool.py
+msgid "click a point of the sketch (an end, a middle, a centre, a point)."
+msgstr "klik titik sketsa (ujung, titik tengah, pusat, atau titik)."
+
+#: fission180/sketch_move_tool.py
+msgid "Click here, then the point to move from"
+msgstr "Klik di sini, lalu klik titik asal pemindahan"
+
+#: fission180/sketch_move_tool.py
+msgid "Click here, then the point to move to"
+msgstr "Klik di sini, lalu klik titik tujuan pemindahan"
+
+#: fission180/sketch_move_tool.py
+msgid "click the curves and points to move first."
+msgstr "klik dahulu kurva dan titik yang akan dipindahkan."
+
+#: fission180/sketch_move_tool.py
+msgid "click the curves and points to move, or drag a box round them."
+msgstr "klik kurva dan titik yang akan dipindahkan, atau seret kotak di sekelilingnya."
+
+#: fission180/sketch_move_tool.py
+msgid "Click the curves and points to move, or drag a box; a click on a picked one drops it"
+msgstr "Klik kurva dan titik yang akan dipindahkan, atau seret kotak; klik pada yang sudah dipilih melepasnya"
+
+#: fission180/sketch_move_tool.py
+msgid "click the point to move from (From Point in the panel)."
+msgstr "klik titik asal pemindahan (Dari Titik di panel)."
+
+#: fission180/sketch_move_tool.py
+msgid "click the point to move to."
+msgstr "klik titik tujuan pemindahan."
+
+#: fission180/sketch_move_tool.py
+msgid "conflicting constraints {numbers}"
+msgstr "batasan yang bertentangan {numbers}"
+
+#: fission180/sketch_move_tool.py
+msgid "Could not move them: {error}"
+msgstr "Tidak dapat memindahkannya: {error}"
+
+#: fission180/sketch_move_tool.py
+msgid "curve {number} did not stay where it was put"
+msgstr "kurva {number} tidak tetap di tempat tujuannya"
+
+#: fission180/sketch_move_tool.py
+msgid "drag the arrows (or the ball) or type the distances; OK or Enter moves them."
+msgstr "seret panah (atau bolanya) atau ketik jaraknya; OK atau Enter memindahkannya."
+
+#: fission180/sketch_move_tool.py
+msgid "drag the turn handle or type the Angle; OK or Enter moves them."
+msgstr "seret gagang putar atau ketik Sudut; OK atau Enter memindahkannya."
+
+#: fission180/sketch_move_tool.py
+msgid "Free Move: drag the arrows, the turn handle or the ball. Translate: the arrows. Rotate: the turn handle. Point to Point: from one point to another."
+msgstr "Pindah Bebas: seret panah, gagang putar, atau bolanya. Geser: panahnya. Putar: gagang putarnya. Titik ke Titik: dari satu titik ke titik lain."
+
+#: fission180/sketch_move_tool.py
+msgid "From Point"
+msgstr "Dari Titik"
+
+#: fission180/sketch_move_tool.py
+msgid "How far along the sketch's X (or drag the red arrow)"
+msgstr "Seberapa jauh sepanjang X sketsa (atau seret panah merah)"
+
+#: fission180/sketch_move_tool.py
+msgid "How far along the sketch's Y (or drag the green arrow)"
+msgstr "Seberapa jauh sepanjang Y sketsa (atau seret panah hijau)"
+
+#: fission180/sketch_move_tool.py
+msgid "How far to turn, counter-clockwise, about the manipulator's middle (or drag the turn handle)"
+msgstr "Seberapa jauh diputar, berlawanan arah jarum jam, terhadap pusat manipulator (atau seret gagang putar)"
+
+#: fission180/sketch_move_tool.py
+msgid "Keep the originals and move copies"
+msgstr "Pertahankan aslinya dan pindahkan salinannya"
+
+#: fission180/sketch_move_tool.py
+msgid "MOVE/COPY"
+msgstr "PINDAHKAN/SALIN"
+
+#: fission180/sketch_move_tool.py
+msgid "Next: From Point, then click the point to move from."
+msgstr "Berikutnya: Dari Titik, lalu klik titik asal pemindahan."
+
+#: fission180/sketch_move_tool.py
+msgid "OK or Enter moves them (a click on another point changes it)."
+msgstr "OK atau Enter memindahkannya (klik pada titik lain mengubahnya)."
+
+#: fission180/sketch_move_tool.py
+msgid "pick the point to move from and the point to move to first."
+msgstr "pilih dahulu titik asal dan titik tujuan pemindahan."
+
+#: fission180/sketch_move_tool.py
+msgid "redundant constraints {numbers}"
+msgstr "batasan redundan {numbers}"
+
+#: fission180/sketch_move_tool.py
+msgid "the number of curves changed"
+msgstr "jumlah kurva berubah"
+
+#: fission180/sketch_move_tool.py
+msgid "the sketch does not solve afterwards (code {code})"
+msgstr "sketsa tidak dapat dihitung setelahnya (kode {code})"
+
+#: fission180/sketch_move_tool.py
+msgid "the sketch does not solve with the copies (code {code})"
+msgstr "sketsa tidak dapat dihitung dengan salinannya (kode {code})"
+
+#: fission180/sketch_move_tool.py
+msgid "the sketch made no copy"
+msgstr "sketsa tidak membuat salinan"
+
+#: fission180/sketch_move_tool.py
+msgid "To Point"
+msgstr "Ke Titik"
+
+#: fission180/sketch_move_ui.py
+msgid "Move or copy sketch curves: pick them (click, or drag a box), then drag the arrows or the turn handle, or type X / Y Distance and Angle; OK (M)"
+msgstr "Pindahkan atau salin kurva sketsa: pilih kurvanya (klik, atau seret kotak), lalu seret panah atau gagang putar, atau ketik Jarak X / Y dan Sudut; OK (M)"
+
+#: fission180/sketch_move_ui.py
+msgid "Turn sketch curves about their middle: Move/Copy on its Rotate type. Drag the turn handle (it snaps to 45-degree steps; hold Ctrl to turn freely) or type the Angle; OK"
+msgstr "Putar kurva sketsa terhadap titik tengahnya: Pindahkan/Salin dengan jenis Putar. Seret gagang putar (melakukan snap setiap 45 derajat; tahan Ctrl untuk memutar bebas) atau ketik Sudut; OK"
+
+#: fission180/sketch_move_ui.py
+msgid "{tool} is running: {next}"
+msgstr "{tool} sedang berjalan: {next}"
+
+#: fission180/sketch_offset_build.py
+msgid "this curve is too detailed to offset by that distance."
+msgstr "kurva ini terlalu rinci untuk di-offset sejauh itu."
+
+#: fission180/sketch_offset_core.py
+msgid "a closed curve with a sharp corner cannot be offset. Break it in two first."
+msgstr "kurva tertutup dengan sudut tajam tidak dapat di-offset. Putuskan menjadi dua dahulu."
+
+#: fission180/sketch_offset_core.py
+msgid "a spline with a sharp corner in it cannot be offset. Break it there."
+msgstr "spline dengan sudut tajam di dalamnya tidak dapat di-offset. Putuskan di sudut itu."
+
+#: fission180/sketch_offset_core.py
+msgid "the distance must be more than 0."
+msgstr "jarak harus lebih dari 0."
+
+#: fission180/sketch_offset_core.py
+msgid "too far: a circle or arc would shrink to nothing."
+msgstr "terlalu jauh: sebuah lingkaran atau busur akan menyusut sampai habis."
+
+#: fission180/sketch_offset_core.py
+msgid "too far: a curve bends more tightly than that on this side."
+msgstr "terlalu jauh: sebuah kurva melengkung lebih rapat daripada jarak itu di sisi ini."
+
+#: fission180/sketch_offset_core.py
+msgid "too far: a curve would turn over."
+msgstr "terlalu jauh: sebuah kurva akan terbalik."
+
+#: fission180/sketch_offset_core.py
+msgid "too far: a line would turn over."
+msgstr "terlalu jauh: sebuah garis akan terbalik."
+
+#: fission180/sketch_offset_core.py
+msgid "too far: an arc would turn over."
+msgstr "terlalu jauh: sebuah busur akan terbalik."
+
+#: fission180/sketch_offset_core.py
+msgid "too far: neighbouring curves no longer meet."
+msgstr "terlalu jauh: kurva yang bersebelahan tidak lagi bertemu."
+
+#: fission180/sketch_offset_core.py
+msgid "too far: the offset would run through itself."
+msgstr "terlalu jauh: offset akan menembus dirinya sendiri."
+
+#: fission180/sketch_offset_side.py
+msgid "Other dimensions or constraints hold this offset on its side. Take them out first, or delete the offset and offset the curves again on the other side."
+msgstr "Dimensi atau batasan lain menahan offset ini di sisinya. Buang dahulu dimensi atau batasan itu, atau hapus offset dan lakukan offset lagi pada kurvanya di sisi lain."
+
+#: fission180/sketch_offset_side.py
+msgid "The offset is on the other side now, {length} away. Its dimension shows the size, without a sign."
+msgstr "Offset sekarang berada di sisi lain, sejauh {length}. Dimensinya menampilkan ukuran, tanpa tanda."
+
+#: fission180/sketch_offset_side.py
+msgid "This offset was changed after it was made, so it cannot change sides here. Delete it and offset the curves again on the other side."
+msgstr "Offset ini diubah setelah dibuat, sehingga tidak dapat pindah sisi di sini. Hapus offset ini dan lakukan offset lagi pada kurvanya di sisi lain."
+
+#: fission180/sketch_offset_side.py
+msgid "{length} does not fit on the other side."
+msgstr "{length} tidak muat di sisi lain."
+
+#: fission180/sketch_offset_side.py
+msgid "{length} does not fit on the other side: at most {most} does."
+msgstr "{length} tidak muat di sisi lain: paling besar {most}."
+
+#: fission180/sketch_offset_tool.py
+msgid "click a curve of the sketch."
+msgstr "klik kurva sketsa."
+
+#: fission180/sketch_offset_tool.py
+msgid "click a curve to offset (the curves joined to it come too)."
+msgstr "klik kurva yang akan di-offset (kurva yang tersambung dengannya ikut)."
+
+#: fission180/sketch_offset_tool.py
+msgid "Click curves in the sketch to pick them; a click on a picked curve drops it"
+msgstr "Klik kurva di sketsa untuk memilihnya; klik pada kurva yang sudah dipilih melepasnya"
+
+#: fission180/sketch_offset_tool.py
+msgid "click the curves to offset first."
+msgstr "klik dahulu kurva yang akan di-offset."
+
+#: fission180/sketch_offset_tool.py
+msgid "click the curves to offset."
+msgstr "klik kurva yang akan di-offset."
+
+#: fission180/sketch_offset_tool.py
+msgid "drag the arrow or type the distance, less than 0 for the other side (a click off the curves puts the offset there); OK or Enter makes it."
+msgstr "seret panah atau ketik jarak, kurang dari 0 untuk sisi lain (klik di luar kurva menempatkan offset di sana); OK atau Enter membuatnya."
+
+#: fission180/sketch_offset_tool.py
+msgid "Drop the picked curves"
+msgstr "Lepas kurva yang dipilih"
+
+#: fission180/sketch_offset_tool.py
+msgid "OFFSET"
+msgstr "OFFSET"
+
+#: fission180/sketch_offset_tool.py
+msgid "Offset: {note}."
+msgstr "Offset: {note}."
+
+#: fission180/sketch_offset_tool.py
+msgid "On: a click takes the curves joined end to end with the clicked one. Off: each click takes just that curve."
+msgstr "Aktif: satu klik mengambil kurva yang bersambung ujung ke ujung dengan yang diklik. Nonaktif: setiap klik hanya mengambil kurva itu."
+
+#: fission180/sketch_offset_tool.py
+msgid "One Side: on the side you choose. Symmetric: on both sides."
+msgstr "Satu Sisi: di sisi yang Anda pilih. Simetris: di kedua sisi."
+
+#: fission180/sketch_offset_tool.py
+msgid "only curves can be offset."
+msgstr "hanya kurva yang dapat di-offset."
+
+#: fission180/sketch_offset_tool.py
+msgid "Put the offset on the other side (the distance changes its sign)"
+msgstr "Letakkan offset di sisi lain (tanda jaraknya berganti)"
+
+#: fission180/sketch_offset_tool.py
+msgid "Symmetric offsets both sides: Flip changes nothing."
+msgstr "Simetris melakukan offset ke kedua sisi: Balik tidak mengubah apa pun."
+
+#: fission180/sketch_offset_tool.py
+msgid "that chain has something in it that cannot be offset. Untick Chain Selection to pick its curves one by one."
+msgstr "rantai itu memuat sesuatu yang tidak dapat di-offset. Hapus centang Pilihan Berantai untuk memilih kurvanya satu per satu."
+
+#: fission180/sketch_offset_tool.py
+msgid "That is not a distance."
+msgstr "Itu bukan jarak."
+
+#: fission180/sketch_offset_tool.py
+msgid "the distance is 0, so there is no offset. Type more than 0 for one side, less than 0 for the other"
+msgstr "jaraknya 0, jadi tidak ada offset. Ketik lebih dari 0 untuk satu sisi, kurang dari 0 untuk sisi lain"
+
+#: fission180/sketch_offset_tool.py
+msgid "The offset distance (or type it by the arrow). Less than 0 is the other side: inside a closed shape."
+msgstr "Jarak offset (atau ketik di dekat panah). Kurang dari 0 adalah sisi lain: di dalam bentuk tertutup."
+
+#: fission180/sketch_offset_tool.py
+msgid "The offset of a spline, an ellipse or a conic stays as it is made: it has no dimension and does not follow when the original changes. Offset again then."
+msgstr "Offset spline, elips, atau kurva konik tetap seperti saat dibuat: tidak memiliki dimensi dan tidak mengikuti jika aslinya berubah. Jika itu terjadi, lakukan offset lagi."
+
+#: fission180/sketch_offset_tool.py
+msgid "the sketch did not take the offset (the report says why)."
+msgstr "sketsa tidak menerima offset (laporan menyebutkan alasannya)."
+
+#: fission180/sketch_offset_tool.py
+msgid "these curves cannot be offset to that side"
+msgstr "kurva ini tidak dapat di-offset ke sisi itu"
+
+#: fission180/sketch_offset_tool.py
+msgid "type the distance"
+msgstr "ketik jaraknya"
+
+#: fission180/sketch_offset_tool.py
+msgid "{note} (Enter makes it)."
+msgstr "{note} (Enter membuatnya)."
+
+#: fission180/sketch_offset_ui.py
+msgid "Offset curves: click them (Chain Selection takes the curves joined to the one clicked), then drag or type the distance, less than 0 for the other side; One Side or Symmetric, Flip, OK (O)"
+msgstr "Offset kurva: klik kurvanya (Pilihan Berantai mengambil kurva yang tersambung dengan yang diklik), lalu seret atau ketik jarak, kurang dari 0 untuk sisi lain; Satu Sisi atau Simetris, Balik, OK (O)"
+
+#: fission180/sketch_offset_ui.py
+msgid "Offset: draw some curves first."
+msgstr "Offset: gambar beberapa kurva dahulu."
+
+#: fission180/sketch_open_ends.py
+msgid "(Thin Extrude makes a wall from open lines.)"
+msgstr "(Extrude Tipis membuat dinding dari garis terbuka.)"
+
+#: fission180/sketch_open_ends.py
+msgid "It is open at {points}."
+msgstr "Garis luarnya terbuka di {points}."
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has no closed area to extrude. Close the sketch's outline."
+msgstr "{sketch} tidak memiliki area tertutup untuk di-extrude. Tutup garis luar sketsa."
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has no closed area to loft. Close the sketch's outline."
+msgstr "{sketch} tidak memiliki area tertutup untuk di-loft. Tutup garis luar sketsa."
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has no closed area to revolve. Close the sketch's outline."
+msgstr "{sketch} tidak memiliki area tertutup untuk di-revolve. Tutup garis luar sketsa."
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has no closed area to sweep. Close the sketch's outline."
+msgstr "{sketch} tidak memiliki area tertutup untuk di-sweep. Tutup garis luar sketsa."
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has no closed area. Edit the sketch and draw a closed outline."
+msgstr "{sketch} tidak memiliki area tertutup. Edit sketsa dan gambar garis luar tertutup."
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has no closed area: its outline is open at the red ring. Edit the sketch and join the ends there."
+msgid_plural "{sketch} has no closed area: its outline is open at the {n} red rings. Edit the sketch and join the ends there."
+msgstr[0] "{sketch} tidak memiliki area tertutup: garis luarnya terbuka di {n} cincin merah. Edit sketsa dan sambungkan ujung-ujungnya di sana."
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has only construction lines, and they make no area. Edit the sketch, select the lines and press X to make them normal lines."
+msgstr "{sketch} hanya memiliki garis konstruksi, yang tidak membentuk area. Edit sketsa, pilih garisnya, dan tekan X untuk menjadikannya garis normal."
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} is empty. Edit the sketch and draw a closed outline."
+msgstr "{sketch} kosong. Edit sketsa dan gambar garis luar tertutup."
+
+#: fission180/sketch_palette.py
+msgid "3D Sketch"
+msgstr "Sketsa 3D"
+
+#: fission180/sketch_palette.py
+msgid "Centerline: turn the selected lines into centerlines (dashed), or (nothing selected) draw new lines as centerlines. A dimension to a centerline is a diameter; Revolve takes a sketch's one centerline as its axis."
+msgstr "Garis Sumbu: ubah garis yang dipilih menjadi garis sumbu (putus-putus), atau (jika tidak ada yang dipilih) gambar garis baru sebagai garis sumbu. Dimensi terhadap garis sumbu berupa diameter; Revolve memakai satu-satunya garis sumbu di sketsa sebagai sumbunya."
+
+#: fission180/sketch_palette.py
+msgid "Click to see which constraints, highlighted in the sketch. #100 is the constraint's place in the sketch's constraint list, counted from 0, as the AI tools and the timeline number them."
+msgstr "Klik untuk melihat batasan mana, disorot di sketsa. #100 adalah nomor urut batasan dalam daftar batasan sketsa, dihitung dari 0, seperti penomoran pada alat AI dan linimasa."
+
+#: fission180/sketch_palette.py
+msgid "Click to select the curves and points that can still move."
+msgstr "Klik untuk memilih kurva dan titik yang masih dapat bergerak."
+
+#: fission180/sketch_palette.py
+msgid "Construction (X): turn the selected curves into construction curves, or (nothing selected) draw new curves as construction. Orange while new curves are construction."
+msgstr "Konstruksi (X): ubah kurva yang dipilih menjadi kurva konstruksi, atau (jika tidak ada yang dipilih) gambar kurva baru sebagai konstruksi. Berwarna oranye selama kurva baru adalah konstruksi."
+
+#: fission180/sketch_palette.py
+msgid "Cut away the part in front of the sketch plane so the sketch is visible"
+msgstr "Potong bagian part di depan bidang sketsa agar sketsa terlihat"
+
+#: fission180/sketch_palette.py
+msgid "Draw a {shape} (the tool goes on)"
+msgstr "Gambar {shape} (alat tetap aktif)"
+
+#: fission180/sketch_palette.py
+msgid "Draw lines and splines in 3D: the manipulator's planes choose the plane the next point goes on; a click on a 3D point shows arrows to move it"
+msgstr "Gambar garis dan spline dalam 3D: bidang manipulator menentukan bidang tempat titik berikutnya diletakkan; klik pada titik 3D menampilkan panah untuk memindahkannya"
+
+#: fission180/sketch_palette.py
+msgid "How many ways the sketch's curves can still move or change size (degrees of freedom). Add dimensions and constraints until it says Fully constrained."
+msgstr "Berapa banyak cara kurva sketsa masih dapat bergerak atau berubah ukuran (derajat kebebasan). Tambahkan dimensi dan batasan sampai tertulis Terbatasi penuh."
+
+#: fission180/sketch_palette.py
+msgid "Linetype"
+msgstr "Jenis Garis"
+
+#: fission180/sketch_palette.py
+msgid "Look straight at the sketch"
+msgstr "Lihat sketsa tegak lurus dari depan"
+
+#: fission180/sketch_palette.py
+msgid "New curves are construction curves (orange, no profiles). X again (or Linetype in the palette) for normal curves."
+msgstr "Kurva baru adalah kurva konstruksi (oranye, tanpa profil). X lagi (atau Jenis Garis di palet) untuk kurva normal."
+
+#: fission180/sketch_palette.py
+msgid "New curves are normal curves again."
+msgstr "Kurva baru kembali menjadi kurva normal."
+
+#: fission180/sketch_palette.py
+msgid "Shade closed areas (profiles) light blue"
+msgstr "Warnai area tertutup (profil) dengan biru muda"
+
+#: fission180/sketch_palette.py
+msgid "Show Constraints"
+msgstr "Tampilkan Batasan"
+
+#: fission180/sketch_palette.py
+msgid "Show geometry projected from the part"
+msgstr "Tampilkan geometri yang diproyeksikan dari part"
+
+#: fission180/sketch_palette.py
+msgid "Show Points"
+msgstr "Tampilkan Titik"
+
+#: fission180/sketch_palette.py
+msgid "Show Projected Geometries"
+msgstr "Tampilkan Geometri Proyeksi"
+
+#: fission180/sketch_palette.py
+msgid "Show the constraint symbols"
+msgstr "Tampilkan simbol batasan"
+
+#: fission180/sketch_palette.py
+msgid "Show the grid on the sketch plane"
+msgstr "Tampilkan kisi pada bidang sketsa"
+
+#: fission180/sketch_palette.py
+msgid "Show the sketch dimensions"
+msgstr "Tampilkan dimensi sketsa"
+
+#: fission180/sketch_palette.py
+msgid "Show the sketch points"
+msgstr "Tampilkan titik sketsa"
+
+#: fission180/sketch_palette.py
+msgid "Sketch Grid"
+msgstr "Kisi Sketsa"
+
+#: fission180/sketch_palette.py
+msgid "SKETCH PALETTE"
+msgstr "PALET SKETSA"
+
+#: fission180/sketch_palette.py
+msgctxt "show a sketch with the part cut open at its plane"
+msgid "Slice"
+msgstr "Sayat"
+
+#: fission180/sketch_palette.py
+msgid "Snap"
+msgstr "Snap"
+
+#: fission180/sketch_palette.py
+msgid "Snap the pointer to the grid"
+msgstr "Lakukan snap penunjuk ke kisi"
+
+#: fission180/sketch_palette.py
+msgid "The curves and points that can still move are selected ({count} left to define)."
+msgstr "Kurva dan titik yang masih dapat bergerak telah dipilih ({count} belum ditentukan)."
+
+#: fission180/sketch_palette.py
+msgid "The sketch has a partly redundant constraint ({names}) {numbers}, highlighted: together they say part of the same thing. Delete one of them."
+msgid_plural "The sketch has partly redundant constraints ({names}) {numbers}, highlighted: together they say part of the same thing. Delete one of them."
+msgstr[0] "Sketsa memiliki batasan redundan sebagian ({names}) {numbers}, yang disorot: bersama-sama batasan itu menyatakan sebagian hal yang sama. Hapus salah satunya."
+
+#: fission180/sketch_palette.py
+msgid "The sketch has a partly redundant constraint {numbers}, highlighted: together they say part of the same thing. Delete one of them."
+msgid_plural "The sketch has partly redundant constraints {numbers}, highlighted: together they say part of the same thing. Delete one of them."
+msgstr[0] "Sketsa memiliki batasan redundan sebagian {numbers}, yang disorot: bersama-sama batasan itu menyatakan sebagian hal yang sama. Hapus salah satunya."
+
+#: fission180/sketch_palette.py
+msgid "{shape} type"
+msgstr "Jenis {shape}"
+
+#: fission180/sketch_palette.py
+msgid "▸ Options"
+msgstr "▸ Opsi"
+
+#: fission180/sketch_palette.py
+msgid "▾ Feature Options"
+msgstr "▾ Opsi Fitur"
+
+#: fission180/sketch_palette.py
+msgid "▾ Options"
+msgstr "▾ Opsi"
+
+#: fission180/sketch_pattern_core.py
+msgid "The direction has no length."
+msgstr "Arah itu tidak memiliki panjang."
+
+#: fission180/sketch_pattern_core.py
+msgid "The distance of direction {number} must not be 0."
+msgstr "Jarak arah {number} tidak boleh 0."
+
+#: fission180/sketch_pattern_record.py
+msgid "projected curve {number} not found"
+msgstr "kurva proyeksi {number} tidak ditemukan"
+
+#: fission180/sketch_pattern_ties.py
+msgid "the pattern's hidden lines are not where they were expected"
+msgstr "garis tersembunyi pola tidak berada di tempat yang seharusnya"
+
+#: fission180/sketch_pattern_tool.py
+msgid "At right angles"
+msgstr "Tegak lurus"
+
+#: fission180/sketch_pattern_tool.py
+msgid "Back to the sketch's axis"
+msgstr "Kembali ke sumbu sketsa"
+
+#: fission180/sketch_pattern_tool.py
+msgid "click a copy to leave it out (again to bring it back)."
+msgstr "klik salinan untuk menghilangkannya (klik lagi untuk mengembalikannya)."
+
+#: fission180/sketch_pattern_tool.py
+msgid "click a curve of the sketch to repeat it."
+msgstr "klik kurva sketsa untuk mengulangnya."
+
+#: fission180/sketch_pattern_tool.py
+msgid "click a line for the direction (a line, an axis or a projected line)."
+msgstr "klik garis untuk arahnya (garis, sumbu, atau garis proyeksi)."
+
+#: fission180/sketch_pattern_tool.py
+msgid "click a line, an axis or a projected line for the direction."
+msgstr "klik garis, sumbu, atau garis proyeksi untuk arahnya."
+
+#: fission180/sketch_pattern_tool.py
+msgid "click a point: an end, a centre, a sketch point or the origin."
+msgstr "klik titik: ujung, pusat, titik sketsa, atau titik asal."
+
+#: fission180/sketch_pattern_tool.py
+msgid "click Center Point's Select in the panel, then the centre point."
+msgstr "klik Pilih pada Titik Pusat di panel, lalu titik pusatnya."
+
+#: fission180/sketch_pattern_tool.py
+msgid "Click here, then a line for the first direction (the sketch's X until then)"
+msgstr "Klik di sini, lalu garis untuk arah pertama (sebelum itu X sketsa yang dipakai)"
+
+#: fission180/sketch_pattern_tool.py
+msgid "Click here, then a line for the second direction (the sketch's Y until then)"
+msgstr "Klik di sini, lalu garis untuk arah kedua (sebelum itu Y sketsa yang dipakai)"
+
+#: fission180/sketch_pattern_tool.py
+msgid "Click here, then the point to turn about (an end, a centre, a sketch point or the origin)"
+msgstr "Klik di sini, lalu titik pusat putaran (ujung, pusat, titik sketsa, atau titik asal)"
+
+#: fission180/sketch_pattern_tool.py
+msgid "click the centre point (an end, a centre, a sketch point or the origin)."
+msgstr "klik titik pusatnya (ujung, pusat, titik sketsa, atau titik asal)."
+
+#: fission180/sketch_pattern_tool.py
+msgid "Click the curves to repeat (a click on a picked one drops it), or drag a box round them"
+msgstr "Klik kurva yang akan diulang (klik pada yang sudah dipilih melepasnya), atau seret kotak di sekelilingnya"
+
+#: fission180/sketch_pattern_tool.py
+msgid "click the curves to repeat (or drag a box round them)."
+msgstr "klik kurva yang akan diulang (atau seret kotak di sekelilingnya)."
+
+#: fission180/sketch_pattern_tool.py
+msgid "click the curves to repeat first."
+msgstr "klik dahulu kurva yang akan diulang."
+
+#: fission180/sketch_pattern_tool.py
+msgid "drag the arrows or type the values; OK or Enter makes the pattern."
+msgstr "seret panah atau ketik nilainya; OK atau Enter membuat pola."
+
+#: fission180/sketch_pattern_tool.py
+msgid "drag the disc round or type the values; OK or Enter makes the pattern."
+msgstr "putar cakram dengan menyeretnya atau ketik nilainya; OK atau Enter membuat pola."
+
+#: fission180/sketch_pattern_tool.py
+msgid "every copy is left out (Suppression): bring one back."
+msgstr "semua salinan dihilangkan (Penonaktifan): kembalikan satu."
+
+#: fission180/sketch_pattern_tool.py
+msgid "Leave copies out: tick this, then click the copies to leave out (a click on one left out brings it back)"
+msgstr "Hilangkan salinan: centang ini, lalu klik salinan yang akan dihilangkan (klik pada yang sudah dihilangkan mengembalikannya)"
+
+#: fission180/sketch_pattern_tool.py
+msgid "Next: Center Point, then click the point to turn about."
+msgstr "Berikutnya: Titik Pusat, lalu klik titik pusat putarannya."
+
+#: fission180/sketch_pattern_tool.py
+msgid "pick a line for the direction (a line, an axis or a projected line)."
+msgstr "pilih garis untuk arahnya (garis, sumbu, atau garis proyeksi)."
+
+#: fission180/sketch_pattern_tool.py
+msgid "Suppression: click a copy to leave it out (again to bring it back)."
+msgstr "Penonaktifan: klik salinan untuk menghilangkannya (klik lagi untuk mengembalikannya)."
+
+#: fission180/sketch_pattern_tool.py
+msgid "Suppression: {out} of {n} copy left out (shown red). Click a copy."
+msgid_plural "Suppression: {out} of {n} copies left out (shown red). Click a copy."
+msgstr[0] "Penonaktifan: {out} dari {n} salinan dihilangkan (tampil merah). Klik salinan."
+
+#: fission180/sketch_pattern_tool.py
+msgid "the sketch did not take the pattern (the report says why)."
+msgstr "sketsa tidak menerima pola (laporan menyebutkan alasannya)."
+
+#: fission180/sketch_pattern_tool.py
+msgid "The two directions run the same way: pick another line."
+msgstr "Kedua arah itu searah: pilih garis lain."
+
+#: fission180/sketch_pattern_tool.py
+msgid "the two directions run the same way: pick another line."
+msgstr "kedua arah itu searah: pilih garis lain."
+
+#: fission180/sketch_pattern_tool.py
+msgid "This pattern cannot be made: {error}"
+msgstr "Pola ini tidak dapat dibuat: {error}"
+
+#: fission180/sketch_pattern_tool.py
+msgid "{tool}: {n} copy of a curve the pattern cannot tie to its original keep their shape and stay where they are; dimension them if they must not move."
+msgid_plural "{tool}: {n} copies of a curve the pattern cannot tie to its original keep their shape and stay where they are; dimension them if they must not move."
+msgstr[0] "{tool}: {n} salinan kurva yang tidak dapat dikaitkan pola dengan aslinya mempertahankan bentuknya dan tetap di tempatnya; beri dimensi jika salinan itu tidak boleh bergerak."
+
+#: fission180/sketch_pick_ui.py
+msgid "Change a sketch pattern or mirror (its glyph right-clicked, or a copy selected): its objects, quantity, distances or angle, the copies left out"
+msgstr "Ubah pola atau hasil cermin sketsa (klik kanan simbolnya, atau pilih salah satu salinan): objek, jumlah, jarak atau sudutnya, serta salinan yang dihilangkan"
+
+#: fission180/sketch_pick_ui.py
+msgid "Copy curves around a centre point: pick the Objects, Center Point's Select and the point; Full, Angle or Symmetric, Quantity, Total Angle; drag the disc to turn it"
+msgstr "Salin kurva mengelilingi titik pusat: pilih Objek, Pilih pada Titik Pusat dan titiknya; Penuh, Sudut, atau Simetris, Jumlah, Sudut Total; seret cakram untuk memutarnya"
+
+#: fission180/sketch_pick_ui.py
+msgid "Copy curves in rows and columns: pick the Objects; Directions (the sketch's X and Y, or lines), Quantity and Distance of each; drag the arrows to space them"
+msgstr "Salin kurva dalam baris dan kolom: pilih Objek; Arah (X dan Y sketsa, atau garis), Jumlah dan Jarak masing-masing; seret panah untuk mengatur jarak antarsalinan"
+
+#: fission180/sketch_pick_ui.py
+msgid "Edit Pattern works inside a sketch: open the sketch first."
+msgstr "Edit Pola bekerja di dalam sketsa: buka sketsanya dahulu."
+
+#: fission180/sketch_pick_ui.py
+msgid "Edit Pattern: right-click a pattern's glyph, or select one of its copies first (Rectangular / Circular Pattern, Mirror)."
+msgstr "Edit Pola: klik kanan simbol pola, atau pilih dahulu salah satu salinannya (Pola Persegi / Melingkar, Cerminkan)."
+
+#: fission180/sketch_pick_ui.py
+msgid "{tool}: click at least one curve first."
+msgstr "{tool}: klik setidaknya satu kurva dahulu."
+
+#: fission180/sketch_pick_ui.py
+msgid "{tool}: click the curves, then press Enter."
+msgstr "{tool}: klik kurvanya, lalu tekan Enter."
+
+#: fission180/sketch_pick_ui.py
+msgid "{tool}: draw some curves first."
+msgstr "{tool}: gambar beberapa kurva dahulu."
+
+#: fission180/sketch_plane.py
+msgid "Select a sketch first: its row in the browser, or its step in the timeline."
+msgstr "Pilih sketsa dahulu: barisnya di penjelajah, atau langkahnya di linimasa."
+
+#: fission180/sketch_plane.py
+msgid "This face of {step} could not be used. Try another one."
+msgstr "Muka dari {step} ini tidak dapat digunakan. Coba yang lain."
+
+#: fission180/sketch_plane.py
+msgid "This sketch belongs to another step: edit that step instead."
+msgstr "Sketsa ini milik langkah lain: edit langkah itu saja."
+
+#: fission180/sketch_plane.py
+msgid "{plane} comes after {sketch} in the timeline. Pick a plane or face that is there before the sketch, or drag its step to the left of the sketch first."
+msgstr "{plane} berada setelah {sketch} di linimasa. Pilih bidang atau muka yang sudah ada sebelum sketsa, atau seret dahulu langkahnya ke sebelah kiri sketsa."
+
+#: fission180/sketch_plane.py
+msgid "{sketch} does not lie on a plane or face of this design (it came from another design), so there is no plane to change."
+msgstr "{sketch} tidak terletak pada bidang atau muka desain ini (berasal dari desain lain), jadi tidak ada bidang yang dapat diubah."
+
+#: fission180/sketch_plane_ui.py
+msgid "Click the new plane or flat face for {sketch}."
+msgstr "Klik bidang atau muka datar baru untuk {sketch}."
+
+#: fission180/sketch_plane_ui.py
+msgid "Move the selected sketch to another plane or flat face; what was made from it follows"
+msgstr "Pindahkan sketsa yang dipilih ke bidang atau muka datar lain; yang dibuat darinya ikut berpindah"
+
+#: fission180/sketch_plane_ui.py
+msgid "The sketch could not go there: {error}. Try another face or plane."
+msgstr "Sketsa tidak dapat ditempatkan di sana: {error}. Coba muka atau bidang lain."
+
+#: fission180/sketch_plane_ui.py
+msgid "This sketch is in no body, so its plane cannot be changed."
+msgstr "Sketsa ini tidak berada dalam bodi, sehingga bidangnya tidak dapat diubah."
+
+#: fission180/sketch_plane_ui.py
+msgid "{sketch} moved, but {steps} cannot be made there. Edit it, or press Ctrl+Z to go back."
+msgid_plural "{sketch} moved, but {steps} cannot be made there. Edit them, or press Ctrl+Z to go back."
+msgstr[0] "{sketch} sudah dipindahkan, tetapi {steps} tidak dapat dibuat di sana. Edit langkahnya, atau tekan Ctrl+Z untuk kembali."
+
+#: fission180/sketch_polygon.py
+msgid "the polygon has no size"
+msgstr "poligon tidak memiliki ukuran"
+
+#: fission180/sketch_profile_keep.py
+msgid "Its sketch is gone. Edit it and pick a new profile."
+msgstr "Sketsanya sudah tidak ada. Edit langkah ini dan pilih profil baru."
+
+#: fission180/sketch_profile_keep.py
+msgid "Sub shape not found: {sketch}.{name}"
+msgstr "Subbentuk tidak ditemukan: {sketch}.{name}"
+
+#: fission180/sketch_project.py
+msgid "pick a straight edge, an axis or a flat face for the direction"
+msgstr "pilih tepi lurus, sumbu, atau muka datar untuk arahnya"
+
+#: fission180/sketch_project.py
+msgid "pick at least one face to project onto"
+msgstr "pilih setidaknya satu muka tujuan proyeksi"
+
+#: fission180/sketch_project.py
+msgid "pick the curves to project"
+msgstr "pilih kurva yang akan diproyeksikan"
+
+#: fission180/sketch_project.py
+msgid "the curves do not land on the faces"
+msgstr "kurva tidak jatuh pada muka"
+
+#: fission180/sketch_project.py
+msgid "the faces these curves lie on are gone. Delete the curves and project again"
+msgstr "muka tempat kurva ini berada sudah tidak ada. Hapus kurvanya dan proyeksikan lagi"
+
+#: fission180/sketch_project.py
+msgid "the projection direction has no length"
+msgstr "arah proyeksi tidak memiliki panjang"
+
+#: fission180/sketch_project.py
+msgid "what gave the projection direction is gone"
+msgstr "yang menentukan arah proyeksi sudah tidak ada"
+
+#: fission180/sketch_project_across.py
+msgid "{tool}: that is projected already."
+msgstr "{tool}: itu sudah diproyeksikan."
+
+#: fission180/sketch_project_across.py
+msgid "{tool}: {n} curve from {source}. Click more, or Done."
+msgid_plural "{tool}: {n} curves from {source}. Click more, or Done."
+msgstr[0] "{tool}: {n} kurva dari {source}. Klik lainnya, atau Selesai."
+
+#: fission180/sketch_project_tool.py
+#: fission180/split_face.py
+msgid "Along Vector"
+msgstr "Sepanjang Vektor"
+
+#: fission180/sketch_project_tool.py
+msgid "click a straight edge, an axis, a sketch line, a flat face or a plane."
+msgstr "klik tepi lurus, sumbu, garis sketsa, muka datar, atau bidang."
+
+#: fission180/sketch_project_tool.py
+msgid "Click it in the view"
+msgstr "Klik di tampilan"
+
+#: fission180/sketch_project_tool.py
+msgid "click the faces to project onto, then Next (or Enter)."
+msgstr "klik muka tujuan proyeksi, lalu Berikutnya (atau Enter)."
+
+#: fission180/sketch_project_tool.py
+msgid "click the sketch curves or edges to project, then OK (or Enter)."
+msgstr "klik kurva sketsa atau tepi yang akan diproyeksikan, lalu OK (atau Enter)."
+
+#: fission180/sketch_project_tool.py
+#: fission180/split_face.py
+msgid "Closest Point"
+msgstr "Titik Terdekat"
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: a construction curve cannot be projected (make it a normal curve first)."
+msgstr "Proyeksikan ke Permukaan: kurva konstruksi tidak dapat diproyeksikan (jadikan kurva normal dahulu)."
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: click a face of the part."
+msgstr "Proyeksikan ke Permukaan: klik muka part."
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: click a sketch curve or an edge of the part."
+msgstr "Proyeksikan ke Permukaan: klik kurva sketsa atau tepi part."
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: click at least one face first."
+msgstr "Proyeksikan ke Permukaan: klik setidaknya satu muka dahulu."
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: click the curves to project."
+msgstr "Proyeksikan ke Permukaan: klik kurva yang akan diproyeksikan."
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: that gives no direction: click a straight edge, an axis, a sketch line, a flat face or a plane."
+msgstr "Proyeksikan ke Permukaan: itu tidak memberikan arah: klik tepi lurus, sumbu, garis sketsa, muka datar, atau bidang."
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: the picked curves are not in the sketch's shape."
+msgstr "Proyeksikan ke Permukaan: kurva yang dipilih tidak ada dalam bentuk sketsa."
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: {error}."
+msgstr "Proyeksikan ke Permukaan: {error}."
+
+#: fission180/sketch_project_tool.py
+msgid "Projection Type"
+msgstr "Jenis Proyeksi"
+
+#: fission180/sketch_project_tool.py
+msgid "Square to the sketch"
+msgstr "Tegak lurus terhadap sketsa"
+
+#: fission180/sketch_project_tool.py
+msgid "this cannot be worked out"
+msgstr "ini tidak dapat dihitung"
+
+#: fission180/sketch_reference.py
+msgid "error"
+msgstr "kesalahan"
+
+#: fission180/sketch_reference.py
+msgid "{tool}: that corner of {step} could not be projected into the sketch ({error}). Try SKETCH > CREATE > Project (P)."
+msgstr "{tool}: titik sudut dari {step} itu tidak dapat diproyeksikan ke sketsa ({error}). Coba SKETSA > BUAT > Proyeksikan (P)."
+
+#: fission180/sketch_reference.py
+msgid "{tool}: that edge of {step} could not be projected into the sketch ({error}). Try SKETCH > CREATE > Project (P)."
+msgstr "{tool}: tepi dari {step} itu tidak dapat diproyeksikan ke sketsa ({error}). Coba SKETSA > BUAT > Proyeksikan (P)."
+
+#: fission180/sketch_scale_tool.py
+msgid "2 doubles the size, 0.5 halves it (50% or x2 can be typed too), or drag the arrow"
+msgstr "2 menggandakan ukuran, 0,5 membuatnya setengah (50% atau x2 juga dapat diketik), atau seret panah"
+
+#: fission180/sketch_scale_tool.py
+msgid "Base point: pick the objects first"
+msgstr "Titik dasar: pilih objeknya dahulu"
+
+#: fission180/sketch_scale_tool.py
+msgid "Base point: {point}"
+msgstr "Titik dasar: {point}"
+
+#: fission180/sketch_scale_tool.py
+msgid "click a curve or a point of the sketch to scale it."
+msgstr "klik kurva atau titik sketsa untuk menskalakannya."
+
+#: fission180/sketch_scale_tool.py
+msgid "Click here, then the point that stays where it is (the base point)"
+msgstr "Klik di sini, lalu klik titik yang tetap di tempatnya (titik dasar)"
+
+#: fission180/sketch_scale_tool.py
+msgid "click the curves and points to scale first."
+msgstr "klik dahulu kurva dan titik yang akan diskalakan."
+
+#: fission180/sketch_scale_tool.py
+msgid "click the curves and points to scale, or drag a box round them."
+msgstr "klik kurva dan titik yang akan diskalakan, atau seret kotak di sekelilingnya."
+
+#: fission180/sketch_scale_tool.py
+msgid "Click the curves and points to scale, or drag a box; a click on a picked one drops it"
+msgstr "Klik kurva dan titik yang akan diskalakan, atau seret kotak; klik pada yang sudah dipilih melepasnya"
+
+#: fission180/sketch_scale_tool.py
+msgid "click the point that stays (the base point)."
+msgstr "klik titik yang tetap di tempatnya (titik dasar)."
+
+#: fission180/sketch_scale_tool.py
+msgid "Could not scale them: {error}"
+msgstr "Tidak dapat menskalakannya: {error}"
+
+#: fission180/sketch_scale_tool.py
+msgid "drag the arrow or type the Scale Factor; OK or Enter scales them."
+msgstr "seret panah atau ketik Faktor Skala; OK atau Enter menskalakannya."
+
+#: fission180/sketch_scale_tool.py
+msgid "Percent"
+msgstr "Persen"
+
+#: fission180/sketch_scale_tool.py
+msgid "SKETCH SCALE"
+msgstr "SKALA SKETSA"
+
+#: fission180/sketch_scale_tool.py
+msgid "the middle of the objects"
+msgstr "bagian tengah objek"
+
+#: fission180/sketch_scale_tool.py
+msgid "the point picked"
+msgstr "titik yang dipilih"
+
+#: fission180/sketch_scale_tool.py
+msgid "The same as a percentage: 150 is half as big again, 50 half"
+msgstr "Sama, tetapi dalam persen: 150 menjadi satu setengah kali, 50 menjadi setengah"
+
+#: fission180/sketch_scale_tool.py
+msgid "the sketch's origin"
+msgstr "titik asal sketsa"
+
+#: fission180/sketch_scale_ui.py
+msgid "Scale sketch curves about a point: pick them (click, or drag a box), the base point, then drag the arrow or type the Scale Factor (2, 0.5 or 50%); OK"
+msgstr "Skalakan kurva sketsa terhadap sebuah titik: pilih kurvanya (klik, atau seret kotak), titik dasar, lalu seret panah atau ketik Faktor Skala (2; 0,5; atau 50%); OK"
+
+#: fission180/sketch_spline_edit.py
+msgid "extending the spline would move other curves"
+msgstr "memperpanjang spline akan menggeser kurva lain"
+
+#: fission180/sketch_spline_edit.py
+msgid "only a spline and a line or arc are filleted together"
+msgstr "hanya spline dengan garis atau busur yang dapat diberi fillet"
+
+#: fission180/sketch_spline_edit.py
+msgid "the arc would not stay where it touches both curves ({distance} mm off)"
+msgstr "busur tidak akan tetap menyentuh kedua kurva (meleset {distance} mm)"
+
+#: fission180/sketch_spline_edit.py
+msgid "the curves make no corner"
+msgstr "kurva itu tidak membentuk sudut"
+
+#: fission180/sketch_spline_edit.py
+msgid "the fillet would move other curves"
+msgstr "fillet akan menggeser kurva lain"
+
+#: fission180/sketch_spline_edit.py
+msgid "the fillet would use a curve up: make it smaller"
+msgstr "fillet akan menghabiskan sebuah kurva: perkecil fillet-nya"
+
+#: fission180/sketch_spline_edit.py
+msgid "the spline cannot be continued that far"
+msgstr "spline tidak dapat diteruskan sejauh itu"
+
+#: fission180/sketch_spline_edit.py
+msgid "the spline would need another number of points ({before} -> {after})"
+msgstr "spline akan memerlukan jumlah titik yang berbeda ({before} -> {after})"
+
+#: fission180/sketch_spline_edit.py
+msgid "the spline's end does not stay on the curve it meets"
+msgstr "ujung spline tidak tetap pada kurva yang ditemuinya"
+
+#: fission180/sketch_spline_edit.py
+msgid "this end of the spline is held where it is (a constraint on it): it cannot grow"
+msgstr "ujung spline ini ditahan di tempatnya (oleh batasan): tidak dapat memanjang"
+
+#: fission180/sketch_spline_handle.py
+msgid "no handle can be made at this fit point"
+msgstr "gagang tidak dapat dibuat di titik interpolasi ini"
+
+#: fission180/sketch_spline_handle.py
+msgid "the spline could not be changed for a handle"
+msgstr "spline tidak dapat diubah untuk diberi gagang"
+
+#: fission180/sketch_spline_handle.py
+msgid "this is not a spline"
+msgstr "ini bukan spline"
+
+#: fission180/sketch_spline_handle.py
+msgid "this point is not a fit point of the spline"
+msgstr "titik ini bukan titik interpolasi spline"
+
+#: fission180/sketch_spline_handle_ui.py
+msgid "Give a fit point of a spline a tangent handle: drag its ends to turn and stretch the curve there, or dimension and constrain it like a line"
+msgstr "Tambahkan gagang singgung pada titik interpolasi spline: seret ujungnya untuk memutar dan meregangkan kurva di sana, atau beri dimensi dan batasan seperti garis"
+
+#: fission180/sketch_spline_handle_ui.py
+msgid "Tangent Handle works inside a sketch: open the sketch first."
+msgstr "Gagang Singgung bekerja di dalam sketsa: buka sketsanya dahulu."
+
+#: fission180/sketch_spline_handle_ui.py
+msgid "Tangent Handle: right-click a fit point of a spline."
+msgstr "Gagang Singgung: klik kanan titik interpolasi spline."
+
+#: fission180/sketch_spline_handle_ui.py
+msgid "Tangent Handle: {error}."
+msgstr "Gagang Singgung: {error}."
+
+#: fission180/sketch_spun.py
+msgid "it has no solid to spin"
+msgstr "tidak memiliki solid untuk diputar"
+
+#: fission180/sketch_spun.py
+msgid "Its spun profile was made with an earlier version, which drew it away from its axis. It stays there, for what was made on it since. To put it right, delete the profile's curves and make it again."
+msgstr "Profil putarnya dibuat dengan versi sebelumnya, yang menggambarnya jauh dari sumbunya. Profil tetap di sana, demi langkah yang sejak itu dibuat darinya. Untuk membetulkannya, hapus kurva profil dan buat lagi."
+
+#: fission180/sketch_spun.py
+msgid "nothing is swept"
+msgstr "tidak ada yang tersapu"
+
+#: fission180/sketch_spun.py
+msgid "pick the axis it is spun about"
+msgstr "pilih sumbu putarnya"
+
+#: fission180/sketch_spun.py
+msgid "pick the body that is spun"
+msgstr "pilih bodi yang diputar"
+
+#: fission180/sketch_spun.py
+msgid "Spun Profile: {error}."
+msgstr "Profil Putar: {error}."
+
+#: fission180/sketch_spun.py
+msgid "the axis cannot be a line of this sketch itself. Pick one of its two axes, an edge, a round face or a line of another sketch"
+msgstr "sumbu tidak boleh berupa garis dari sketsa ini sendiri. Pilih salah satu dari dua sumbunya, tepi, muka bundar, atau garis dari sketsa lain"
+
+#: fission180/sketch_spun.py
+msgid "the axis does not run along the sketch plane"
+msgstr "sumbu tidak sejajar dengan bidang sketsa"
+
+#: fission180/sketch_spun.py
+msgid "the axis has to be a straight edge, a round face or an axis"
+msgstr "sumbu harus berupa tepi lurus, muka bundar, atau sumbu"
+
+#: fission180/sketch_spun.py
+msgid "the profile cannot be projected here: {error}"
+msgstr "profil tidak dapat diproyeksikan di sini: {error}"
+
+#: fission180/sketch_spun.py
+msgid "the profile could not be made"
+msgstr "profil tidak dapat dibuat"
+
+#: fission180/sketch_spun.py
+msgid "{step} is made after this sketch in the timeline, so it does not exist yet where the sketch is"
+msgstr "{step} dibuat setelah sketsa ini di linimasa, sehingga belum ada pada posisi sketsa"
+
+#: fission180/sketch_spun_ui.py
+msgid "a line of this sketch itself cannot be the axis: click one of its two axes, an edge or a round face."
+msgstr "garis dari sketsa ini sendiri tidak dapat menjadi sumbu: klik salah satu dari dua sumbunya, tepi, atau muka bundar."
+
+#: fission180/sketch_spun_ui.py
+msgid "click a body."
+msgstr "klik bodi."
+
+#: fission180/sketch_spun_ui.py
+msgid "click an axis of the sketch, a straight edge or a round face."
+msgstr "klik sumbu sketsa, tepi lurus, atau muka bundar."
+
+#: fission180/sketch_spun_ui.py
+msgid "click the axis: an axis of the sketch, a straight edge or a round face, then OK (or Enter)."
+msgstr "klik sumbunya: sumbu sketsa, tepi lurus, atau muka bundar, lalu OK (atau Enter)."
+
+#: fission180/sketch_spun_ui.py
+msgid "click the bodies that are spun, then Next (or Enter)."
+msgstr "klik bodi yang diputar, lalu Berikutnya (atau Enter)."
+
+#: fission180/sketch_spun_ui.py
+msgid "click the body first, then the axis."
+msgstr "klik bodi dahulu, lalu sumbunya."
+
+#: fission180/sketch_spun_ui.py
+msgid "click the body that is spun first."
+msgstr "klik dahulu bodi yang diputar."
+
+#: fission180/sketch_spun_ui.py
+msgid "Draw the profile on the other side of the axis"
+msgstr "Gambar profil di sisi lain sumbu"
+
+#: fission180/sketch_spun_ui.py
+msgid "How far the profile may lie from the part"
+msgstr "Seberapa jauh profil boleh berada dari part"
+
+#: fission180/sketch_tools_ui.py
+msgid "Along X Dimension"
+msgstr "Dimensi Sepanjang X"
+
+#: fission180/sketch_tools_ui.py
+msgid "Along Y Dimension"
+msgstr "Dimensi Sepanjang Y"
+
+#: fission180/sketch_tools_ui.py
+msgid "Along Z Dimension"
+msgstr "Dimensi Sepanjang Z"
+
+#: fission180/sketch_tools_ui.py
+msgid "Break Link: select projected or included (purple) curves of the sketch first, then Break Link."
+msgstr "Putuskan Tautan: pilih dahulu kurva proyeksi atau sertaan (ungu) pada sketsa, lalu Putuskan Tautan."
+
+#: fission180/sketch_tools_ui.py
+msgid "Break Link: {n} curve is now the sketch's own: it stays where it is and no longer follows the part."
+msgid_plural "Break Link: {n} curves are now the sketch's own: they stay where they are and no longer follow the part."
+msgstr[0] "Putuskan Tautan: {n} kurva kini milik sketsa sendiri: tetap di tempatnya dan tidak lagi mengikuti part."
+
+#: fission180/sketch_tools_ui.py
+msgid "Bring edges, corners or faces of the part into the sketch as reference curves, where they are in space (they follow the part and make no profiles). With 3D Sketch on, 3D lines and splines snap to their points"
+msgstr "Bawa tepi, titik sudut, atau muka part ke sketsa sebagai kurva referensi, di posisi aslinya dalam ruang (kurva ini mengikuti part dan tidak membentuk profil). Dengan Sketsa 3D aktif, garis dan spline 3D melakukan snap ke titik-titiknya"
+
+#: fission180/sketch_tools_ui.py
+msgid "Bring in the curves where the sketch's plane cuts faces of the part: click them"
+msgstr "Bawa kurva tempat bidang sketsa memotong muka part: klik mukanya"
+
+#: fission180/sketch_tools_ui.py
+msgid "Click edges or faces of the part: they are projected onto the sketch (purple, they follow the part)."
+msgstr "Klik tepi atau muka part: semuanya diproyeksikan ke sketsa (ungu, mengikuti part)."
+
+#: fission180/sketch_tools_ui.py
+msgid "Click edges, corners or faces of the part: they come into the sketch as reference curves, where they are in space (purple, they follow the part)."
+msgstr "Klik tepi, titik sudut, atau muka part: semuanya masuk ke sketsa sebagai kurva referensi, di posisi aslinya dalam ruang (ungu, mengikuti part)."
+
+#: fission180/sketch_tools_ui.py
+msgid "Click faces or edges of the part: where the sketch's plane cuts them comes into the sketch."
+msgstr "Klik muka atau tepi part: perpotongannya dengan bidang sketsa masuk ke sketsa."
+
+#: fission180/sketch_tools_ui.py
+msgid "Close the sketch and go back to the 3D model (also with a drawing tool running)"
+msgstr "Tutup sketsa dan kembali ke model 3D (juga saat alat gambar sedang berjalan)"
+
+#: fission180/sketch_tools_ui.py
+msgid "Dimension the sketch: click a line, circle or arc, or two points or lines, then click where the dimension goes and type its value (D)"
+msgstr "Beri dimensi pada sketsa: klik garis, lingkaran, atau busur, atau dua titik atau garis, lalu klik tempat dimensi diletakkan dan ketik nilainya (D)"
+
+#: fission180/sketch_tools_ui.py
+msgid "Fix curves or points where they are: click them (or select them first). A click on a fixed one frees it"
+msgstr "Fiksasi kurva atau titik di tempatnya: klik kurva atau titiknya (atau pilih terlebih dahulu). Klik pada yang sudah difiksasi melepasnya"
+
+#: fission180/sketch_tools_ui.py
+msgid "INCLUDE 3D GEOMETRY"
+msgstr "SERTAKAN GEOMETRI 3D"
+
+#: fission180/sketch_tools_ui.py
+msgid "Include 3D Geometry: click edges, corners or faces of the part. Done (or Esc) when finished."
+msgstr "Sertakan Geometri 3D: klik tepi, titik sudut, atau muka part. Selesai (atau Esc) jika sudah."
+
+#: fission180/sketch_tools_ui.py
+msgid "INTERSECT"
+msgstr "IRISAN"
+
+#: fission180/sketch_tools_ui.py
+msgid "Intersect: click faces or edges of the part. Done (or Esc) when finished."
+msgstr "Irisan: klik muka atau tepi part. Selesai (atau Esc) jika sudah."
+
+#: fission180/sketch_tools_ui.py
+msgid "Intersect: the line where {plane} cuts the sketch's plane."
+msgstr "Irisan: garis tempat {plane} memotong bidang sketsa."
+
+#: fission180/sketch_tools_ui.py
+msgid "Intersect: {plane} does not stand square to the sketch, so its line cannot be brought in. Click a face or an edge of the part."
+msgstr "Irisan: {plane} tidak tegak lurus terhadap sketsa, sehingga garisnya tidak dapat dibawa masuk. Klik muka atau tepi part."
+
+#: fission180/sketch_tools_ui.py
+msgid "Lines joined end to end: click point after point, or type the length, Tab, the angle, Enter. A click on the first point closes the shape; Esc stops (L)"
+msgstr "Garis yang bersambung ujung ke ujung: klik titik demi titik, atau ketik panjang, Tab, sudut, Enter. Klik pada titik pertama menutup bentuk; Esc menghentikan (L)"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make a line, or two points, horizontal or vertical, whichever is nearest: click the line, or one point and then the other"
+msgstr "Buat garis, atau dua titik, horizontal atau vertikal, mana yang terdekat: klik garisnya, atau satu titik lalu titik lainnya"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make lines parallel: click them (or select them first)"
+msgstr "Buat garis sejajar: klik garisnya (atau pilih terlebih dahulu)"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make lines the same length, or circles and arcs the same size: click them"
+msgstr "Buat garis sama panjang, atau lingkaran dan busur sama besar: klik objeknya"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make the selected dimension driven (it only shows the size, in brackets) or driving again"
+msgstr "Jadikan dimensi yang dipilih sebagai dimensi referensi (hanya menampilkan ukuran, dalam tanda kurung) atau kembali menjadi dimensi penentu"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make the selected projected or included curves the sketch's own: they stay where they are and no longer follow the part"
+msgstr "Jadikan kurva proyeksi atau sertaan yang dipilih milik sketsa sendiri: kurva tetap di tempatnya dan tidak lagi mengikuti part"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make two curves tangent: click them (or select them first)"
+msgstr "Buat dua kurva bersinggungan: klik keduanya (atau pilih terlebih dahulu)"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make two lines, or a line and a curve, perpendicular: click them"
+msgstr "Buat dua garis, atau garis dan kurva, tegak lurus: klik keduanya"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make two points meet, or put a point on a curve: click them (or select them first)"
+msgstr "Pertemukan dua titik, atau letakkan titik pada kurva: klik keduanya (atau pilih terlebih dahulu)"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make two points, lines, circles or arcs mirror each other: click the two, then the line to mirror about"
+msgstr "Buat dua titik, garis, lingkaran, atau busur saling mencerminkan: klik keduanya, lalu garis cerminnya"
+
+#: fission180/sketch_tools_ui.py
+msgid "No sketch is open."
+msgstr "Tidak ada sketsa yang terbuka."
+
+#: fission180/sketch_tools_ui.py
+msgid "Polygon around a circle: click the centre, then the middle of an edge. 6 sides; change the number in the panel on the right or with U / J"
+msgstr "Poligon di luar lingkaran: klik pusat, lalu tengah sebuah tepi. 6 sisi; ubah jumlahnya di panel sebelah kanan atau dengan U / J"
+
+#: fission180/sketch_tools_ui.py
+msgid "Polygon inside a circle: click the centre, then a corner. 6 sides; change the number in the panel on the right or with U / J"
+msgstr "Poligon di dalam lingkaran: klik pusat, lalu sudutnya. 6 sisi; ubah jumlahnya di panel sebelah kanan atau dengan U / J"
+
+#: fission180/sketch_tools_ui.py
+msgctxt "sketch: project geometry"
+msgid "PROJECT"
+msgstr "PROYEKSIKAN"
+
+#: fission180/sketch_tools_ui.py
+msgid "Project edges or faces of the part onto the sketch: click them (P)"
+msgstr "Proyeksikan tepi atau muka part ke sketsa: klik tepi atau mukanya (P)"
+
+#: fission180/sketch_tools_ui.py
+msgid "Project: click edges or faces of the part. Done (or Esc) when finished."
+msgstr "Proyeksikan: klik tepi atau muka part. Selesai (atau Esc) jika sudah."
+
+#: fission180/sketch_tools_ui.py
+msgid "Project: {edge} could not be projected onto the sketch."
+msgstr "Proyeksikan: {edge} tidak dapat diproyeksikan ke sketsa."
+
+#: fission180/sketch_tools_ui.py
+msgid "Toggle Driven: click a dimension first (its value), then choose it."
+msgstr "Alihkan Dimensi Referensi: klik dimensi dahulu (nilainya), lalu pilih perintah ini."
+
+#: fission180/sketch_tools_ui.py
+msgid "While a sketch dimension follows the pointer: make it aligned, wherever you then click to place it"
+msgstr "Saat dimensi sketsa mengikuti penunjuk: jadikan sejajar, di mana pun Anda kemudian mengeklik untuk menempatkannya"
+
+#: fission180/sketch_tools_ui.py
+msgid "While a sketch dimension follows the pointer: make it along X, wherever you then click to place it"
+msgstr "Saat dimensi sketsa mengikuti penunjuk: jadikan sepanjang X, di mana pun Anda kemudian mengeklik untuk menempatkannya"
+
+#: fission180/sketch_tools_ui.py
+msgid "While a sketch dimension follows the pointer: make it along Y, wherever you then click to place it"
+msgstr "Saat dimensi sketsa mengikuti penunjuk: jadikan sepanjang Y, di mana pun Anda kemudian mengeklik untuk menempatkannya"
+
+#: fission180/sketch_tools_ui.py
+msgid "While a sketch dimension follows the pointer: make it along Z, wherever you then click to place it"
+msgstr "Saat dimensi sketsa mengikuti penunjuk: jadikan sepanjang Z, di mana pun Anda kemudian mengeklik untuk menempatkannya"
+
+#: fission180/sketch_tools_ui.py
+msgid "While a sketch dimension follows the pointer: make it horizontal, wherever you then click to place it"
+msgstr "Saat dimensi sketsa mengikuti penunjuk: jadikan horizontal, di mana pun Anda kemudian mengeklik untuk menempatkannya"
+
+#: fission180/sketch_tools_ui.py
+msgid "While a sketch dimension follows the pointer: make it vertical, wherever you then click to place it"
+msgstr "Saat dimensi sketsa mengikuti penunjuk: jadikan vertikal, di mana pun Anda kemudian mengeklik untuk menempatkannya"
+
+#: fission180/sketch_tools_ui.py
+msgid "{command}: start Sketch Dimension (D) and pick a line or two points first; then right-click and choose it before you click to place the dimension."
+msgstr "{command}: mulai Dimensi Sketsa (D) dan pilih dahulu garis atau dua titik; lalu klik kanan dan pilih perintah ini sebelum Anda mengeklik untuk menempatkan dimensi."
+
+#: fission180/sketch_tools_ui.py
+msgid "{part} is made after this sketch in the timeline, so it does not exist yet where the sketch is."
+msgstr "{part} dibuat setelah sketsa ini di linimasa, sehingga belum ada pada posisi sketsa."
+
+#: fission180/sketch_tools_ui.py
+msgid "{tool}: that is in the sketch already."
+msgstr "{tool}: itu sudah ada di sketsa."
+
+#: fission180/sketch_tools_ui.py
+msgid "{tool}: {n} axis of {part}, where it is in space. Click more, or Done."
+msgid_plural "{tool}: {n} axes of {part}, where they are in space. Click more, or Done."
+msgstr[0] "{tool}: {n} sumbu dari {part}, di posisi aslinya dalam ruang. Klik lainnya, atau Selesai."
+
+#: fission180/sketch_tools_ui.py
+msgid "{tool}: {n} corner of {part}, where it is in space. Click more, or Done."
+msgid_plural "{tool}: {n} corners of {part}, where they are in space. Click more, or Done."
+msgstr[0] "{tool}: {n} titik sudut dari {part}, di posisi aslinya dalam ruang. Klik lainnya, atau Selesai."
+
+#: fission180/sketch_tools_ui.py
+msgid "{tool}: {n} curve of {part}, where it is in space. Click more, or Done."
+msgid_plural "{tool}: {n} curves of {part}, where they are in space. Click more, or Done."
+msgstr[0] "{tool}: {n} kurva dari {part}, di posisi aslinya dalam ruang. Klik lainnya, atau Selesai."
+
+#: fission180/sketch_tools_ui.py
+msgid "{tool}: {n} point of {part}, where it is in space. Click more, or Done."
+msgid_plural "{tool}: {n} points of {part}, where they are in space. Click more, or Done."
+msgstr[0] "{tool}: {n} titik dari {part}, di posisi aslinya dalam ruang. Klik lainnya, atau Selesai."
+
+#: fission180/sketch_twice.py
+msgid "that shape is already there, on the very same place. Nothing was added."
+msgstr "bentuk itu sudah ada, tepat di tempat yang sama. Tidak ada yang ditambahkan."
+
+#: fission180/sketch_ui.py
+msgid "A sketch goes on a flat face or a plane: click one of those."
+msgstr "Sketsa diletakkan pada muka datar atau bidang: klik salah satunya."
+
+#: fission180/sketch_ui.py
+msgid "Click a plane or a flat face to sketch on."
+msgstr "Klik bidang atau muka datar sebagai tempat sketsa."
+
+#: fission180/sketch_ui.py
+msgid "Creating the sketch"
+msgstr "Membuat sketsa"
+
+#: fission180/sketch_ui.py
+msgid "Opening {sketch}"
+msgstr "Membuka {sketch}"
+
+#: fission180/sketch_ui.py
+msgid "the face of {step} could not be referenced"
+msgstr "muka dari {step} tidak dapat dirujuk"
+
+#: fission180/sketch_ui.py
+msgid "The sketch could not be made here: {error}. Try another face or plane."
+msgstr "Sketsa tidak dapat dibuat di sini: {error}. Coba muka atau bidang lain."
+
+#: fission180/sketch_used_up.py
+msgid "a constraint holds an end of it that nothing else is joined to"
+msgstr "sebuah batasan menahan ujungnya yang tidak tersambung dengan apa pun"
+
+#: fission180/sketch_used_up.py
+msgid "a dimension measures from it"
+msgstr "ada dimensi yang diukur darinya"
+
+#: fission180/sketch_used_up.py
+msgid "a dimension measures from its end at an old corner point that only it keeps in line"
+msgstr "ada dimensi yang diukur dari ujungnya di titik sudut lama yang hanya dijaga segaris olehnya"
+
+#: fission180/sketch_used_up.py
+msgid "a distance is measured to it"
+msgstr "ada jarak yang diukur terhadapnya"
+
+#: fission180/sketch_used_up.py
+msgid "a point lies on it"
+msgstr "ada titik yang terletak padanya"
+
+#: fission180/sketch_used_up.py
+msgid "an angle to curve {curve} is measured from it"
+msgstr "sudut ke kurva {curve} diukur darinya"
+
+#: fission180/sketch_used_up.py
+msgid "an old corner point it holds in line is joined to another curve"
+msgstr "titik sudut lama yang dijaganya tetap segaris tersambung dengan kurva lain"
+
+#: fission180/sketch_used_up.py
+msgid "curve {curve} is tangent to it"
+msgstr "kurva {curve} menyinggungnya"
+
+#: fission180/sketch_used_up.py
+msgid "curve {number} is joined to it"
+msgstr "kurva {number} tersambung dengannya"
+
+#: fission180/sketch_used_up.py
+msgid "it is blocked"
+msgstr "garis itu ditahan oleh batasan Blokir"
+
+#: fission180/sketch_used_up.py
+msgid "it is equal to curve {curve}"
+msgstr "garis itu sama dengan kurva {curve}"
+
+#: fission180/sketch_used_up.py
+msgid "it is not one of Fission's own corner points"
+msgstr "titik itu bukan titik sudut milik Fission sendiri"
+
+#: fission180/sketch_used_up.py
+msgid "it is parallel to curve {curve}"
+msgstr "garis itu sejajar dengan kurva {curve}"
+
+#: fission180/sketch_used_up.py
+msgid "it is part of a shape (an axis of an ellipse or a spline's frame)"
+msgstr "garis itu bagian dari sebuah bentuk (sumbu elips atau kerangka spline)"
+
+#: fission180/sketch_used_up.py
+msgid "it is perpendicular to curve {curve}"
+msgstr "garis itu tegak lurus terhadap kurva {curve}"
+
+#: fission180/sketch_used_up.py
+msgid "it is tangent to itself"
+msgstr "garis itu menyinggung dirinya sendiri"
+
+#: fission180/sketch_used_up.py
+msgid "it lies on curves {first} and {second}"
+msgstr "titik itu terletak pada kurva {first} dan {second}"
+
+#: fission180/sketch_used_up.py
+msgid "its length is measured from an end nothing else is joined to"
+msgstr "panjangnya diukur dari ujung yang tidak tersambung dengan apa pun"
+
+#: fission180/sketch_used_up.py
+msgid "its {kind} constraint holds it"
+msgstr "batasan {kind} menahannya"
+
+#: fission180/sketch_used_up.py
+msgid "its {kind} constraint needs it"
+msgstr "batasan {kind} pada garis itu memerlukannya"
+
+#: fission180/sketch_used_up.py
+msgid "line {number} runs on from it in line (collinear)"
+msgstr "garis {number} melanjutkannya secara lurus (segaris)"
+
+#: fission180/sketch_used_up.py
+msgid "Line {number} stays as a construction line: {reason}."
+msgstr "Garis {number} tetap sebagai garis konstruksi: {reason}."
+
+#: fission180/sketch_used_up.py
+msgid "only it keeps the end of curve {number} in line with it"
+msgstr "hanya garis itu yang menjaga ujung kurva {number} segaris dengannya"
+
+#: fission180/sketch_used_up.py
+msgid "only it keeps the old corner point {number} where its sides met, and {reason}"
+msgstr "hanya garis itu yang menjaga titik sudut lama {number} di tempat sisi-sisinya dahulu bertemu, dan {reason}"
+
+#: fission180/sketch_used_up.py
+msgid "points are symmetric about it"
+msgstr "ada titik yang simetris terhadapnya"
+
+#: fission180/sketch_used_up.py
+msgid "the arcs at both its ends run along it (only the line keeps them in line)"
+msgstr "busur di kedua ujungnya membujur sepanjang garis itu (hanya garis itu yang menjaganya tetap segaris)"
+
+#: fission180/sketch_used_up.py
+msgid "The line from {start} to {end} stays as a construction line: {reason}."
+msgstr "Garis dari {start} ke {end} tetap sebagai garis konstruksi: {reason}."
+
+#: fission180/text.py
+msgid "'{font}' has no {letters}: shown as the font's empty box."
+msgstr "\"{font}\" tidak memiliki {letters}: ditampilkan sebagai kotak kosong dari font itu."
+
+#: fission180/text.py
+msgid "No font was found on this computer. Install a TrueType font (for example DejaVu Sans) and try again."
+msgstr "Tidak ada font yang ditemukan di komputer ini. Instal font TrueType (misalnya DejaVu Sans), lalu coba lagi."
+
+#: fission180/text.py
+msgid "Select the path: click a curve of the sketch for the text to follow."
+msgstr "Pilih lintasan: klik kurva sketsa yang akan diikuti teks."
+
+#: fission180/text.py
+msgid "The font '{family}' is not installed on this computer: the text uses '{fallback}'. Pick a font to keep it that way."
+msgstr "Font \"{family}\" tidak terinstal di komputer ini: teks menggunakan \"{fallback}\". Pilih font agar tetap seperti itu."
+
+#: fission180/text.py
+msgid "The font '{font}' cannot be read."
+msgstr "Font \"{font}\" tidak dapat dibaca."
+
+#: fission180/text.py
+msgid "The text is longer than the path ({width} mm of {length} mm): it runs past its end."
+msgstr "Teks lebih panjang daripada lintasannya ({width} mm dari {length} mm): teks melewati ujungnya."
+
+#: fission180/text.py
+msgid "The words need {n} line in this frame and run past its edge: make the frame taller or the letters smaller."
+msgid_plural "The words need {n} lines in this frame and run past its edge: make the frame taller or the letters smaller."
+msgstr[0] "Kata-katanya memerlukan {n} baris dalam bingkai ini dan melewati tepinya: pertinggi bingkai atau perkecil hurufnya."
+
+#: fission180/text.py
+#: fission180/text_core.py
+#: fission180/text_ui.py
+msgid "Type some text first: an empty text makes no profile."
+msgstr "Ketik teks dahulu: teks kosong tidak membentuk profil."
+
+#: fission180/text.py
+msgid "Underline is not drawn for text on a path."
+msgstr "Garis bawah tidak digambar untuk teks pada lintasan."
+
+#: fission180/text.py
+msgid "{text} has lost its sketch."
+msgstr "{text} kehilangan sketsanya."
+
+#: fission180/text.py
+msgid "{text} has nothing to explode."
+msgstr "{text} tidak memiliki apa pun untuk diurai."
+
+#: fission180/text.py
+msgid "{text} uses the font '{family}', which this computer does not have. It keeps its saved letters until it is rebuilt, then it uses '{other}'. Double-click the text to pick another font."
+msgstr "{text} menggunakan font \"{family}\", yang tidak ada di komputer ini. Huruf yang tersimpan dipertahankan sampai teks dibangun ulang, lalu digunakan \"{other}\". Klik ganda teks untuk memilih font lain."
+
+#: fission180/text_core.py
+msgid "'{letter}' cannot be read here."
+msgstr "\"{letter}\" tidak dapat dibaca di sini."
+
+#: fission180/text_core.py
+msgid "'{name}' is not a parameter."
+msgstr "\"{name}\" bukan parameter."
+
+#: fission180/text_core.py
+msgid "'{name}' is not a parameter. Put text in single quotes: '{name}'."
+msgstr "\"{name}\" bukan parameter. Tulis teks dalam tanda kutip tunggal: '{name}'."
+
+#: fission180/text_core.py
+msgid "A + needs text or a parameter on both sides."
+msgstr "Tanda + memerlukan teks atau parameter di kedua sisinya."
+
+#: fission180/text_core.py
+msgid "A bracket is not closed: if(Width > 30 mm; 'wide'; 'narrow')."
+msgstr "Ada tanda kurung yang belum ditutup: if(Width > 30 mm; 'wide'; 'narrow')."
+
+#: fission180/text_core.py
+msgid "A condition compares two things, for example Material == 'Steel'."
+msgstr "Kondisi membandingkan dua hal, misalnya Material == 'Steel'."
+
+#: fission180/text_core.py
+msgid "A quote is not closed: end the text with ' (a single quote)."
+msgstr "Ada tanda kutip yang belum ditutup: akhiri teks dengan ' (tanda kutip tunggal)."
+
+#: fission180/text_core.py
+msgid "Character Spacing must be between {least} % and {most} %."
+msgstr "Jarak Antarkarakter harus di antara {least}% dan {most}%."
+
+#: fission180/text_core.py
+msgid "if is written like this: if(Width > 30 mm; 'wide'; 'narrow')."
+msgstr "if ditulis seperti ini: if(Width > 30 mm; 'wide'; 'narrow')."
+
+#: fission180/text_core.py
+msgid "Join text and parameters with +, e.g. 'Rev ' + version."
+msgstr "Gabungkan teks dan parameter dengan +, misalnya 'Rev ' + version."
+
+#: fission180/text_core.py
+msgid "That is too much text ({n} character, at most {most})."
+msgid_plural "That is too much text ({n} characters, at most {most})."
+msgstr[0] "Teksnya terlalu panjang ({n} karakter, paling banyak {most})."
+
+#: fission180/text_core.py
+msgid "The condition '{condition}' cannot be worked out here."
+msgstr "Kondisi \"{condition}\" tidak dapat dihitung di sini."
+
+#: fission180/text_core.py
+msgid "The height must be between {least} and {most} mm."
+msgstr "Tinggi harus di antara {least} dan {most} mm."
+
+#: fission180/text_ui.py
+msgid "1 curve"
+msgstr "1 kurva"
+
+#: fission180/text_ui.py
+msgid "A text follows a curve, not a point."
+msgstr "Teks mengikuti kurva, bukan titik."
+
+#: fission180/text_ui.py
+msgid "A text on a path follows its path: move the path instead."
+msgstr "Teks pada lintasan mengikuti lintasannya: pindahkan lintasannya saja."
+
+#: fission180/text_ui.py
+msgid "Above"
+msgstr "Di Atas"
+
+#: fission180/text_ui.py
+msgid "Align in the middle"
+msgstr "Rata tengah"
+
+#: fission180/text_ui.py
+msgid "Align left"
+msgstr "Rata kiri"
+
+#: fission180/text_ui.py
+msgid "Align right"
+msgstr "Rata kanan"
+
+#: fission180/text_ui.py
+msgid "Align to the frame's bottom"
+msgstr "Ratakan ke bawah bingkai"
+
+#: fission180/text_ui.py
+msgid "Align to the frame's top"
+msgstr "Ratakan ke atas bingkai"
+
+#: fission180/text_ui.py
+msgid "Angle: {error}"
+msgstr "Sudut: {error}"
+
+#: fission180/text_ui.py
+msgid "Below"
+msgstr "Di Bawah"
+
+#: fission180/text_ui.py
+msgid "Bold"
+msgstr "Tebal"
+
+#: fission180/text_ui.py
+msgid "Change the picked text (or double-click it)"
+msgstr "Ubah teks yang dipilih (atau klik ganda teks)"
+
+#: fission180/text_ui.py
+msgid "Character Spacing = {formula}"
+msgstr "Jarak Antarkarakter = {formula}"
+
+#: fission180/text_ui.py
+msgid "Click a curve of the sketch (a line, an arc, a circle or a spline)."
+msgstr "Klik kurva sketsa (garis, busur, lingkaran, atau spline)."
+
+#: fission180/text_ui.py
+msgid "Click the curve of the sketch the text follows."
+msgstr "Klik kurva sketsa yang diikuti teks."
+
+#: fission180/text_ui.py
+msgid "Click the first corner of the text frame."
+msgstr "Klik sudut pertama bingkai teks."
+
+#: fission180/text_ui.py
+msgid "Click the opposite corner of the frame."
+msgstr "Klik sudut bingkai yang berseberangan."
+
+#: fission180/text_ui.py
+msgid "Delete Text"
+msgstr "Hapus Teks"
+
+#: fission180/text_ui.py
+msgid "Delete texts of a deleted sketch"
+msgstr "Hapus teks dari sketsa yang dihapus"
+
+#: fission180/text_ui.py
+msgid "Edit Text: click a text first (or double-click it)."
+msgstr "Edit Teks: klik teks dahulu (atau klik ganda teks)."
+
+#: fission180/text_ui.py
+msgid "Explode Text"
+msgstr "Urai Teks"
+
+#: fission180/text_ui.py
+msgid "Explode Text: pick a text in the sketch first."
+msgstr "Urai Teks: pilih teks di sketsa dahulu."
+
+#: fission180/text_ui.py
+msgid "Fit to Path"
+msgstr "Paskan ke Lintasan"
+
+#: fission180/text_ui.py
+msgid "Font"
+msgstr "Font"
+
+#: fission180/text_ui.py
+msgid "Height of the letters' em box (a capital is about 0.7 of it)"
+msgstr "Tinggi kotak em huruf (huruf besar sekitar 0,7 kalinya)"
+
+#: fission180/text_ui.py
+msgid "Height: {error}"
+msgstr "Tinggi: {error}"
+
+#: fission180/text_ui.py
+msgid "Italic"
+msgstr "Miring"
+
+#: fission180/text_ui.py
+msgid "Letters above the path"
+msgstr "Huruf di atas lintasan"
+
+#: fission180/text_ui.py
+msgid "Letters below the path"
+msgstr "Huruf di bawah lintasan"
+
+#: fission180/text_ui.py
+msgid "Middle of the frame"
+msgstr "Tengah bingkai"
+
+#: fission180/text_ui.py
+msgid "Mirror the text left to right"
+msgstr "Cerminkan teks dari kiri ke kanan"
+
+#: fission180/text_ui.py
+msgid "Mirror the text top to bottom"
+msgstr "Cerminkan teks dari atas ke bawah"
+
+#: fission180/text_ui.py
+msgid "Move Text"
+msgstr "Pindahkan Teks"
+
+#: fission180/text_ui.py
+msgid "Percent of the font's own spacing (0 keeps it)"
+msgstr "Persentase dari jarak bawaan font (0 mempertahankannya)"
+
+#: fission180/text_ui.py
+msgid "Place the frame first: click two corners in the sketch."
+msgstr "Tempatkan bingkai dahulu: klik dua sudutnya di sketsa."
+
+#: fission180/text_ui.py
+msgid "Resize Text Frame"
+msgstr "Ubah Ukuran Bingkai Teks"
+
+#: fission180/text_ui.py
+msgid "Select the path: click a curve of the sketch."
+msgstr "Pilih lintasan: klik kurva sketsa."
+
+#: fission180/text_ui.py
+msgid "Spread the letters over the whole path"
+msgstr "Sebarkan huruf di sepanjang lintasan"
+
+#: fission180/text_ui.py
+msgid "Text in the sketch: click two corners of its frame (or pick a curve for Text On Path), type, pick the font and height; extrude or emboss it"
+msgstr "Teks di sketsa: klik dua sudut bingkainya (atau pilih kurva untuk Teks pada Lintasan), ketik, pilih font dan tinggi; lakukan extrude atau emboss padanya"
+
+#: fission180/text_ui.py
+msgid "Text on a face: click a flat face or a plane, then type; Finish Sketch and Extrude (E) or Emboss it into the part"
+msgstr "Teks pada muka: klik muka datar atau bidang, lalu ketik; Selesaikan Sketsa, lalu lakukan Extrude (E) atau Emboss ke dalam part"
+
+#: fission180/text_ui.py
+msgid "Text On Path"
+msgstr "Teks pada Lintasan"
+
+#: fission180/text_ui.py
+msgid "Text works inside a sketch: click Create Sketch (or edit a sketch) first."
+msgstr "Teks bekerja di dalam sketsa: klik Buat Sketsa (atau edit sketsa) dahulu."
+
+#: fission180/text_ui.py
+msgid "Text: pick a face"
+msgstr "Teks: pilih muka"
+
+#: fission180/text_ui.py
+msgid "That is the text's own frame: pick another curve."
+msgstr "Itu bingkai teks itu sendiri: pilih kurva lain."
+
+#: fission180/text_ui.py
+msgid "The frame's dimensions hold it: it stayed where they put it."
+msgstr "Bingkai ditahan oleh dimensinya: tetap di tempat yang ditentukan dimensi itu."
+
+#: fission180/text_ui.py
+msgid "The frame's dimensions hold its size: change them (double-click one) to resize the text frame."
+msgstr "Ukuran bingkai ditentukan oleh dimensinya: ubah dimensi itu (klik ganda salah satunya) untuk mengubah ukuran bingkai teks."
+
+#: fission180/text_ui.py
+msgid "The text could not be exploded: {error}"
+msgstr "Teks tidak dapat diurai: {error}"
+
+#: fission180/text_ui.py
+msgid "The text. Fusion's form works too: 'Rev ' + version (text in single quotes, parameters by name, joined with +)."
+msgstr "Teksnya. Bentuk penulisan Fusion juga berlaku: 'Rev ' + version (teks dalam tanda kutip tunggal, parameter dengan namanya, digabungkan dengan +)."
+
+#: fission180/text_ui.py
+msgid "Turn the frame (or drag the round handle next to it)"
+msgstr "Putar bingkai (atau seret gagang bundar di sampingnya)"
+
+#: fission180/text_ui.py
+msgid "Turn the picked text into ordinary sketch curves (it is no longer editable as text)"
+msgstr "Ubah teks yang dipilih menjadi kurva sketsa biasa (tidak lagi dapat diedit sebagai teks)"
+
+#: fission180/text_ui.py
+msgid "type a value"
+msgstr "ketik nilai"
+
+#: fission180/text_ui.py
+msgid "Typeface"
+msgstr "Gaya Huruf"
+
+#: fission180/text_ui.py
+msgid "Underline"
+msgstr "Garis Bawah"
+
+#: fission180/text_ui.py
+msgid "{steps} used the text; it now has no profile. Ctrl+Z brings the text back."
+msgstr "{steps} menggunakan teks itu dan kini tidak memiliki profil. Ctrl+Z mengembalikan teks."

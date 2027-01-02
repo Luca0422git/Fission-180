@@ -9,6 +9,7 @@ FreeCAD (where it would fail with a message about OpenCASCADE instead of what to
 
 import heapq
 import math
+from .i18n import tr
 
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
 POSITIONS = ("inside", "center", "outside")
@@ -174,43 +175,43 @@ def thickest_torus(options):
 def check_sizes(kind, options):
     """Raise PrimitiveError when the values cannot make the solid (said in the dialog)."""
     if kind not in KINDS:
-        raise PrimitiveError("Unknown primitive %r." % kind)
+        raise PrimitiveError("Unknown primitive %r." % (kind,))  # no-tr
     if options.get("operation") not in OPERATIONS:
-        raise PrimitiveError("Unknown operation %r." % options.get("operation"))
+        raise PrimitiveError("Unknown operation %r." % (options.get("operation"),))  # no-tr
 
     def size(key, what):
         try:
             value = float(options[key])
         except Exception:
-            raise PrimitiveError("%s must be a number." % what)
+            raise PrimitiveError(tr("{size} must be a number.", size=what))
         if abs(value) < 1e-6:
-            raise PrimitiveError("%s cannot be 0. Type a size or drag the arrow." % what)
+            raise PrimitiveError(tr("{size} cannot be 0. Type a size or drag the arrow.", size=what))
         return value
 
     if kind == "box":
-        if size("length", "Length") < 0 or size("width", "Width") < 0:
-            raise PrimitiveError("Length and Width are sizes: type positive values.")
-        size("height", "Height")
+        if size("length", tr("Length")) < 0 or size("width", tr("Width")) < 0:
+            raise PrimitiveError(tr("Length and Width are sizes: type positive values."))
+        size("height", tr("Height"))
     elif kind == "cylinder":
-        if size("diameter", "Diameter") < 0:
-            raise PrimitiveError("The diameter must be positive.")
-        size("height", "Height")
+        if size("diameter", tr("Diameter")) < 0:
+            raise PrimitiveError(tr("The diameter must be positive."))
+        size("height", tr("Height"))
     elif kind == "sphere":
-        if size("diameter", "Diameter") < 0:
-            raise PrimitiveError("The diameter must be positive.")
+        if size("diameter", tr("Diameter")) < 0:
+            raise PrimitiveError(tr("The diameter must be positive."))
     elif kind == "torus":
-        if size("inner_diameter", "Inner Diameter") < 0:
-            raise PrimitiveError("The inner diameter must be positive.")
-        if size("torus_diameter", "Torus Diameter") < 0:
-            raise PrimitiveError("The torus diameter must be positive.")
+        if size("inner_diameter", tr("Inner Diameter")) < 0:
+            raise PrimitiveError(tr("The inner diameter must be positive."))
+        if size("torus_diameter", tr("Torus Diameter")) < 0:
+            raise PrimitiveError(tr("The torus diameter must be positive."))
         if options.get("position") not in POSITIONS:
-            raise PrimitiveError("Position must be Inside, On Center or Outside.")
+            raise PrimitiveError(tr("Position must be Inside, On Center or Outside."))
         major, minor = torus_radii(options)
         if major <= minor + 1e-6:
             raise PrimitiveError(
-                "The ring is too thick for its diameter: it would close up in the middle. "
-                "Make the torus diameter smaller (under %.4g mm here) or the inner diameter "
-                "larger." % thickest_torus(options)
+                tr("The ring is too thick for its diameter: it would close up in the middle. "
+                "Make the torus diameter smaller (under {limit} mm here) or the inner diameter "
+                "larger.", limit="%.4g" % thickest_torus(options))
             )
     return options
 
@@ -312,50 +313,50 @@ def coil_check(options):
         ("operation", OPERATIONS),
     ):
         if options.get(key) not in values:
-            raise PrimitiveError("Unknown %s %r." % (key.replace("_", " "), options.get(key)))
+            raise PrimitiveError("Unknown %s %r." % (key.replace("_", " "), options.get(key)))  # no-tr
     kind = options["type"]
     if float(options["diameter"]) <= 1e-6:
-        raise PrimitiveError("The diameter must be larger than 0.")
+        raise PrimitiveError(tr("The diameter must be larger than 0."))
     if float(options["section_size"]) <= 1e-6:
-        raise PrimitiveError("The section size must be larger than 0.")
+        raise PrimitiveError(tr("The section size must be larger than 0."))
     uses = COIL_USES[kind]
     if "revolutions" in uses and float(options["revolutions"]) <= 1e-6:
-        raise PrimitiveError("Revolutions must be more than 0.")
+        raise PrimitiveError(tr("Revolutions must be more than 0."))
     if "height" in uses and abs(float(options["height"])) <= 1e-6:
-        raise PrimitiveError("The height cannot be 0.")
+        raise PrimitiveError(tr("The height cannot be 0."))
     if "pitch" in uses and float(options["pitch"]) <= 1e-6:
-        raise PrimitiveError("The pitch must be more than 0.")
+        raise PrimitiveError(tr("The pitch must be more than 0."))
     angle = float(options.get("angle", 0.0)) if "angle" in uses else 0.0
     if abs(angle) >= 89.0:
-        raise PrimitiveError("The angle must stay between -89 and 89 degrees.")
+        raise PrimitiveError(tr("The angle must stay between -89 and 89 degrees."))
     out, inward, along = coil_section_extent(options)
     rc = coil_section_radius(options)
     if rc - inward <= 1e-6:
         raise PrimitiveError(
-            "The section reaches the coil's axis: make the section smaller than the coil "
-            "or place it outside the diameter."
+            tr("The section reaches the coil's axis: make the section smaller than the coil "
+            "or place it outside the diameter.")
         )
     turns, height, pitch = coil_resolved(options)
     if kind == "spiral":
         if pitch <= out + inward + 1e-6:
             raise PrimitiveError(
-                "The turns of the spiral touch each other: the pitch must be larger than the "
-                "section (%.4g mm)." % (out + inward)
+                tr("The turns of the spiral touch each other: the pitch must be larger than the "
+                "section ({size} mm).", size="%.4g" % (out + inward))
             )
     else:
         # Turns closer than the section would cut into each other (OpenCASCADE then fails).
         axial = pitch * math.cos(math.radians(angle))
         if turns > 1.0 + 1e-9 and axial <= along + 1e-6:
             raise PrimitiveError(
-                "The turns touch each other: the pitch (%.4g mm) must be larger than the "
-                "section (%.4g mm). Make the coil taller, use fewer revolutions or a smaller "
-                "section." % (pitch, along)
+                tr("The turns touch each other: the pitch ({pitch} mm) must be larger than the "
+                "section ({size} mm). Make the coil taller, use fewer revolutions or a smaller "
+                "section.", pitch="%.4g" % pitch, size="%.4g" % along)
             )
         top = rc + abs(height) * math.tan(math.radians(angle))
         if top - inward <= 1e-6:
             raise PrimitiveError(
-                "With this angle the coil narrows to its axis before the end. Make the "
-                "angle smaller or the coil shorter."
+                tr("With this angle the coil narrows to its axis before the end. Make the "
+                "angle smaller or the coil shorter.")
             )
     return options
 
@@ -395,21 +396,21 @@ def pipe_wall_limit(options):
 def pipe_check(options):
     for key, values in (("section", PIPE_SECTIONS), ("operation", OPERATIONS)):
         if options.get(key) not in values:
-            raise PrimitiveError("Unknown %s %r." % (key, options.get(key)))
+            raise PrimitiveError("Unknown %s %r." % (key, options.get(key)))  # no-tr
     distance = float(options["distance"])
     if distance <= 1e-6 or distance > 1.0 + 1e-9:
-        raise PrimitiveError("The distance goes from 0 (start) to 1 (the whole path).")
+        raise PrimitiveError(tr("The distance goes from 0 (start) to 1 (the whole path)."))
     if float(options["section_size"]) <= 1e-6:
-        raise PrimitiveError("The section size must be larger than 0.")
+        raise PrimitiveError(tr("The section size must be larger than 0."))
     if options.get("hollow"):
         t = float(options.get("thickness", 0.0))
         if t <= 1e-6:
-            raise PrimitiveError("The section thickness must be larger than 0.")
+            raise PrimitiveError(tr("The section thickness must be larger than 0."))
         limit = pipe_wall_limit(options)
         if t >= limit - 1e-6:
             raise PrimitiveError(
-                "The wall is as thick as the section, so nothing would be hollow. Make the "
-                "thickness smaller than %.4g mm." % limit
+                tr("The wall is as thick as the section, so nothing would be hollow. Make the "
+                "thickness smaller than {limit} mm.", limit="%.4g" % limit)
             )
     return options
 

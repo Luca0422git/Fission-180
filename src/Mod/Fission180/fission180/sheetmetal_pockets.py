@@ -18,6 +18,7 @@ import FreeCAD as App
 import Part
 
 from . import merge_faces
+from .i18n import tr
 
 TOL = 1e-4
 STRAIGHT = 1e-6
@@ -224,7 +225,7 @@ def slab(face, normal, T, pockets):
         return made
     cut = made.cut(pockets.void)
     if len(cut.Solids) != 1:
-        raise ValueError("a pocket in it cannot be cut")
+        raise ValueError(tr("a pocket in it cannot be cut"))
     return cut.Solids[0]
 
 

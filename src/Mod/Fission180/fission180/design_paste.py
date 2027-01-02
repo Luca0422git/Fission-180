@@ -30,6 +30,7 @@ import FreeCAD as App
 from . import bodies, components, log, parameters, warn
 from . import components_core as core
 from . import parameters_core, parameters_text, text_core
+from .i18n import tr
 
 _ORIGIN_TYPES = ("App::Origin", "App::Plane", "App::Line", "App::Point")
 _BASE_UNIT = {"length": "mm", "angle": "deg", "number": ""}
@@ -137,7 +138,7 @@ def _bring(doc, name, rows, names, busy=()):
             taken.add(wanted)  # (the name of a dimension here: the next one)
             wanted = _free_name(name, taken)
     else:
-        raise ValueError("The parameter %s could not be copied." % name)
+        raise ValueError(tr("The parameter {name} could not be copied.", name=name))
     names[name] = wanted
     return wanted
 
@@ -375,7 +376,7 @@ def _mirror_of(part):
     pairs = [b for _f, b in instances.copy_features(around) if b is not None]
     carried = instances.carried(pairs[0]) if pairs else None
     if plane is None or carried is None:
-        raise ValueError("The mirror plane of %s is gone: it cannot be copied." % part.Label)
+        raise ValueError(tr("The mirror plane of {part} is gone: it cannot be copied.", part=part.Label))
     rigid = App.Placement(mirrored_part._reflection(*plane).multiply(carried))
     source = instances.source_of(part) if part is around else instances.nested_source(part)
     # (moved since it was mirrored, by itself or with what holds it: the plane goes along)
@@ -424,7 +425,7 @@ def paste(doc, sources, parent=None):
     wanted, origins = [], []
     for source in sources:
         if source.Document is doc:
-            raise ValueError("That is in this design already.")
+            raise ValueError(tr("That is in this design already."))
         if components.is_component(source):
             if instances.is_nested_holder(source):
                 real = instances.definition(instances.nested_source(source) or source)
@@ -435,7 +436,9 @@ def paste(doc, sources, parent=None):
         else:
             real = instances.source_body(source) or source
         if real is None:
-            raise ValueError("The original of %s was deleted: it cannot be copied." % source.Label)
+            raise ValueError(
+                tr("The original of {name} was deleted: it cannot be copied.", name=source.Label)
+            )
         wanted.append((source, real))
         if not any(real is o for o in origins):
             origins.append(real)

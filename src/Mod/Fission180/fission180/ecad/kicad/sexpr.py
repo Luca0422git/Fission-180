@@ -7,6 +7,7 @@ quotes), so write() gives back what was read. Numbers stay texts until somebody 
 import re
 
 from ..units import nm as _nm
+from ...i18n import tr
 
 _TOKEN = re.compile(r'[()]|"((?:[^"\\]|\\.)*)"|[^\s()"]+', re.S)
 _ESCAPES = {"n": "\n", "r": "\r", "t": "\t", "\\": "\\", '"': '"'}
@@ -30,7 +31,7 @@ def parse(text):
     """The file's one expression as nested lists."""
     found = parse_all(text)
     if len(found) != 1 or not isinstance(found[0], list):
-        raise SexprError("not one of KiCad's files: it does not hold one (...)")
+        raise SexprError(tr("not one of KiCad's files: it does not hold one (...)"))
     return found[0]
 
 
@@ -41,12 +42,12 @@ def parse_all(text):
         first = token[0]
         if first == "(":
             if len(stack) >= _DEEPEST:
-                raise SexprError("not one of KiCad's files: more than %d ( inside each other" % _DEEPEST)
+                raise SexprError(tr("not one of KiCad's files: more than {count} ( inside each other", count="%d" % _DEEPEST))
             stack.append(now)
             now = []
         elif first == ")":
             if not stack:
-                raise SexprError("a ) too many in line %d" % (text.count("\n", 0, match.start()) + 1))
+                raise SexprError(tr("a ) too many in line {line}", line="%d" % (text.count("\n", 0, match.start()) + 1)))
             stack[-1].append(now)
             now = stack.pop()
         elif first == '"':
@@ -57,7 +58,7 @@ def parse_all(text):
         else:
             now.append(token)
     if stack:
-        raise SexprError("the file ends in the middle: %d ( are still open" % len(stack))
+        raise SexprError(tr("the file ends in the middle: {count} ( are still open", count="%d" % (len(stack)),))
     return now
 
 
@@ -138,7 +139,7 @@ def values(node):
 def word(node, index=1):
     """The text at that place of the node, as a plain str. Raises SexprError where there is none."""
     if len(node) <= index or isinstance(node[index], list):
-        raise SexprError("a value is missing in (%s ...)" % name(node))
+        raise SexprError(tr("a value is missing in ({key} ...)", key=name(node)))
     return str(node[index])
 
 
@@ -164,7 +165,7 @@ def nm(text):
     """A length of the file (mm) in nanometres."""
     value = float(text)
     if not -_FARTHEST <= value <= _FARTHEST:  # (also what is no number)
-        raise SexprError("%s mm is no length" % text)
+        raise SexprError(tr("{found} mm is no length", found=text))
     return _nm(value)
 
 

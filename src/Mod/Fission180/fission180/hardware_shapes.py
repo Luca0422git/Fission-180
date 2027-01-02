@@ -21,6 +21,7 @@ import FreeCAD as App
 from . import hardware_core as core
 from .hardware_core import HardwareError
 from . import merge_faces
+from .i18n import tr
 
 Z = App.Vector(0, 0, 1)
 
@@ -346,7 +347,9 @@ def threaded(shape, options):
                 z0 = z1 - long
         return thread.build(shape, [cylinder], chosen, [(z0, z1)])
     except thread.ThreadError as exc:
-        raise HardwareError("The thread could not be modeled (%s) Untick Modeled threads." % exc)
+        raise HardwareError(
+            tr("The thread could not be modeled ({error}). Untick Modeled threads.", error=str(exc))
+        )
 
 
 def solid(options):

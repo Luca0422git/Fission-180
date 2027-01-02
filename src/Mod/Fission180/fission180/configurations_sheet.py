@@ -16,6 +16,7 @@ import re
 from . import appearance, configurations as conf, configurations_more as more, log, material, parameters
 from . import configurations_core as core
 from . import parameters_core, parameters_text, sheet_files, typed_number
+from .i18n import tfmt, tjoin, tr, trn
 
 NAME, ID = "Configuration", "ID"
 SIZES = ("parameter", "model") + more.SIZES
@@ -35,7 +36,7 @@ class _Column:
         self.is_text = conf._is_text(doc, column)
         self.size = self.kind in SIZES and not self.is_text
         self.unit = conf.unit_of(doc, column) if self.size else ""
-        self.heading = "%s (%s)" % (self.label, self.unit) if self.unit else self.label
+        self.heading = tfmt("{name} ({unit})", name=self.label, unit=self.unit) if self.unit else self.label
         self._words = {}  # {value: what the sheet says}
         self._labels = None
 
@@ -95,7 +96,7 @@ class _Column:
             elif self.kind == "appearance":
                 looks = [look for look, _users in appearance.looks_in_design(self.doc)]
                 looks += appearance.my_looks() + appearance.library()
-                found = [("", "From its material")] + [
+                found = [("", tr("From its material"))] + [
                     (k["key"], k["label"]) for k in looks if k["key"] != appearance.DEFAULT_KEY
                 ]
             elif self.kind == "insert":
@@ -105,7 +106,7 @@ class _Column:
             elif self.kind in ("sheet_rule", "plastic_rule"):
                 found = [(n, n) for n in conf.rule_names(self.doc, self.kind)]
                 if self.kind == "plastic_rule":
-                    found.insert(0, ("", "None"))
+                    found.insert(0, ("", tr("None", about="no column, rule, symmetry, tolerance or material condition")))
             else:
                 found = []
             self._labels = list(dict.fromkeys(found))
@@ -148,7 +149,8 @@ class _Column:
             return True
         if word == off or word in _NO:
             return False
-        raise Error("'%s' is neither %s nor %s" % ((text,) + core.SWITCHES[self.kind]))
+        on, off = core.SWITCHES[self.kind]
+        raise Error(tr("'{typed}' is neither {on} nor {off}", typed=text, on=on, off=off))
 
     def _text(self, text):
         """(The sheet leaves the quotes of a plain text away: "it's B" is one, no open quote.)"""
@@ -171,16 +173,23 @@ class _Column:
             if len(hits) == 1:
                 return conf.checked_value(self.doc, self.column, hits[0])
             if hits:
-                raise Error("there are %d called '%s': pick it in the Configuration Table" % (len(hits), text))
+                raise Error(
+                    tr(
+                        "there are {count} called '{name}': pick it in the Configuration Table",
+                        count=len(hits),
+                        name=text,
+                    )
+                )
         raise Error(
-            "there is no '%s'%s"
-            % (text, " in the design it comes from" if self.kind == "insert" else " in this design or the libraries")
+            tr("there is no '{name}' in the design it comes from", name=text)
+            if self.kind == "insert"
+            else tr("there is no '{name}' in this design or the libraries", name=text)
         )
 
     def _size(self, cell, unit, comma, now):
         number = cell.number
         if number is None:
-            text = cell.text
+            text = typed_number.western(cell.text)
             if comma:
                 text = _with_decimal_comma(text)
             try:
@@ -200,7 +209,13 @@ class _Column:
         kind = parameters_core.PARAMETER_UNITS.get(self.unit)
         both = [parameters.read(self.doc, text, kind, unit=u).value for u in (unit, self.unit)]
         if abs(both[0] - both[1]) > 1e-9 * max(1.0, abs(both[0])):
-            raise Error("write the unit after each number: the heading says %s, the table %s" % (unit, self.unit))
+            raise Error(
+                tr(
+                    "write the unit after each number: the heading says {unit}, the table {table_unit}",
+                    unit=unit,
+                    table_unit=self.unit,
+                )
+            )
 
 
 def _with_decimal_comma(text):
@@ -208,8 +223,14 @@ def _with_decimal_comma(text):
     if re.fullmatch(r"[-+\u2212]?\d+,\d+", text):
         return text.replace(",", ".")
     if re.fullmatch(r"[-+\u2212]?[1-9]\d{0,2}\.\d{3}", text):
-        raise Error("'%s' can mean %s or %s: type it without a point" % (
-            text, text.replace(".", ""), text.replace(".", ",")))  # fmt: skip
+        raise Error(
+            tr(
+                "'{typed}' can mean {one} or {other}: type it without a point",
+                typed=text,
+                one=text.replace(".", ""),
+                other=text.replace(".", ","),
+            )
+        )
     return text
 
 
@@ -257,7 +278,7 @@ def export_table(doc, path):
     """The table into `path` (.xlsx, or .csv; .xlsx is added when it says neither). Returns
     {"path", "configurations", "columns"}."""
     if not path.strip():
-        raise Error("Choose a file.")
+        raise Error(tr("Choose a file."))
     if not path.lower().endswith((".xlsx", ".csv")):
         path += ".xlsx"
     lines, choices, texts = lines_of(doc)
@@ -289,11 +310,14 @@ def read_file(path):
     except sheet_files.SheetError as exc:
         raise Error(str(exc))
     if not any(cell.text for line in sheet.lines for cell in line):
-        raise Error("The file is empty.")
+        raise Error(tr("The file is empty."))
     if _heading_line(sheet.lines) is None:
         raise Error(
-            "The file has no column with the heading '%s', so it cannot be told which line is which. "
-            "Export the table first and change that file." % NAME
+            tr(
+                "The file has no column with the heading '{name}', so it cannot be told which line is which. "
+                "Export the table first and change that file.",
+                name=NAME,
+            )
         )
     return sheet
 
@@ -322,10 +346,16 @@ def _match(columns, text):
                 unit = found.group(2).strip()
                 if unit in _units_for(column):
                     return (column, unit), ""
-                return None, "'%s' is no unit for it (the table has %s)" % (unit, column.unit or "none")
+                if not column.unit:
+                    return None, tr("'{unit}' is no unit for it (the table has none)", unit=unit)
+                return None, tr(
+                    "'{unit}' is no unit for it (the table has {table_unit})", unit=unit, table_unit=column.unit
+                )
     return None, (
-        "the table has no such column: its cells are not read. Add it with Configure... first, or write "
-        "the heading as the table has it"
+        tr(
+            "the table has no such column: its cells are not read. Add it with Configure... first, or write "
+            "the heading as the table has it"
+        )
     )
 
 
@@ -362,12 +392,12 @@ def _which_rows(table, lines, start, name_at, id_at, plan):
         name = cell(line, name_at)
         why = name.problem
         if not why and not name.text:
-            why = "the line has no name for its configuration"
+            why = tr("the line has no name for its configuration")
         if not why and name.text.casefold() in taken:
-            why = "the name is in the file twice (line %d has it too)" % (taken[name.text.casefold()] + 1)
+            why = tr("the name is in the file twice (line {line} has it too)", line=taken[name.text.casefold()] + 1)
         if why:
             plan.unread.append(
-                {"line": i + 1, "configuration": name.text, "column": NAME, "text": name.text, "why": why}
+                {"line": i + 1, "configuration": name.text, "column": tr("Configuration"), "text": name.text, "why": why}
             )
             continue
         taken[name.text.casefold()] = i
@@ -404,12 +434,12 @@ def plan(doc, sheet):
             continue
         if not text:
             if any(len(line) > at and line[at].text for line in sheet.lines[top + 1 :]):
-                made.unread.append(_unread(top, "", "column %s" % sheet_files.column_letters(at), "",
-                                           "the column has no heading: its cells are not read"))  # fmt: skip
+                made.unread.append(_unread(top, "", tr("column {letters}", letters=sheet_files.column_letters(at)), "",
+                                           tr("the column has no heading: its cells are not read")))  # fmt: skip
             continue
         match, why = _match(columns, text)
         if match is not None and match[0].id in seen:
-            match, why = None, "the column is in the file twice: only the first one is read"
+            match, why = None, tr("the column is in the file twice: only the first one is read")
         if match is None:
             made.unread.append(_unread(top, "", text, text, why))
             continue
@@ -461,7 +491,13 @@ def _plan_line(made, table, sheet, i, name, item, places, base):
             )
     if item is None and bad:
         made.unread.append(
-            _unread(i, name, NAME, name, "it is not added: a new configuration needs every cell of its line readable")
+            _unread(
+                i,
+                name,
+                tr("Configuration"),
+                name,
+                tr("it is not added: a new configuration needs every cell of its line readable"),
+            )
         )
     elif item is None:
         made.new.append({"line": i + 1, "name": name, "values": values, "words": words})
@@ -471,7 +507,7 @@ def apply(doc, made, delete_missing=False):
     """The design's table takes what `made` (a Plan) says, one undo step. Raises Error, with nothing
     changed, when the configuration the design shows cannot be built with it."""
     if not made.anything(delete_missing):
-        raise Error("There is nothing to change: the table has what the file says.")
+        raise Error(tr("There is nothing to change: the table has what the file says."))
     gone = [m["id"] for m in made.missing if not m["original"]] if delete_missing else []
 
     def write(table):
@@ -492,11 +528,14 @@ def apply(doc, made, delete_missing=False):
         core.give_many(table, wanted)
 
     try:
-        conf.rewrite(doc, "Import Configuration Table", write, gone)
+        conf.rewrite(doc, "Import Configuration Table", write, gone)  # no-tr
     except ValueError as exc:
         raise Error(
-            "Nothing was imported: %s It is the configuration the design shows now. Put it right in the "
-            "file, or make another configuration the active one first." % _sentence(str(exc))
+            tr(
+                "Nothing was imported: {error} It is the configuration the design shows now. Put it right in the "
+                "file, or make another configuration the active one first.",
+                error=_sentence(str(exc)),
+            )
         )
     log(
         "configurations: read from a file: %d cells changed, %d configurations new, %d renamed, %d deleted"
@@ -511,24 +550,27 @@ def _sentence(text):
 def words(made, delete_missing=False):
     """What a Plan does, in one sentence."""
     gone = len([m for m in made.missing if not m["original"]]) if delete_missing else 0
-    count = lambda n, one, many: "%d %s" % (n, one if n == 1 else many)
     rows = len({c["id"] for c in made.changes})
     parts = []
     if made.changes:
         parts.append(
-            "%s in %s"
-            % (count(len(made.changes), "value changes", "values change"), count(rows, "configuration", "configurations"))
+            trn(
+                "{n} value changes in {configurations}",
+                "{n} values change in {configurations}",
+                len(made.changes),
+                configurations=trn("{n} configuration", "{n} configurations", rows),
+            )
         )
     if made.new:
-        parts.append(count(len(made.new), "new configuration", "new configurations"))
+        parts.append(trn("{n} new configuration", "{n} new configurations", len(made.new)))
     if made.renamed:
-        parts.append(count(len(made.renamed), "is renamed", "are renamed"))
+        parts.append(trn("{n} is renamed", "{n} are renamed", len(made.renamed)))
     if gone:
-        parts.append(count(gone, "is deleted", "are deleted"))
-    said = "; ".join(parts) + "." if parts else "Nothing changes: the table has what the file says."
+        parts.append(trn("{n} is deleted", "{n} are deleted", gone))
+    said = tjoin("; ", parts) + "." if parts else tr("Nothing changes: the table has what the file says.")
     if made.unread:
-        said += " %s cannot be read." % count(len(made.unread), "place", "places")
-    return "%s %s" % (made.note, said) if made.note else said
+        said += " " + trn("{n} place cannot be read.", "{n} places cannot be read.", len(made.unread))
+    return tjoin(" ", [made.note, said]) if made.note else said
 
 
 def default_path(doc):

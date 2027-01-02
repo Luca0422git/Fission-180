@@ -7,7 +7,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import electronics, electronics_ui, layout_items, my_library, warn
+from . import electronics, electronics_ui, layout_items, my_library, typed_number, warn
 from . import electronics_draw as draw
 from . import electronics_my_library as elec
 from . import electronics_sch_draw as sch_draw
@@ -20,6 +20,7 @@ from .electronics_pcb_dialogs import Window
 from .electronics_pcb_panels import Row
 from .electronics_sch_panels import _label, footprint_scene
 from .my_library_core import LibraryError
+from .i18n import tjoin, tr
 
 ROLE = QtCore.Qt.UserRole
 _pictures = {}
@@ -78,15 +79,15 @@ def insert(entry, doc):
 
     doc = doc or App.ActiveDocument or App.newDocument("Design")
     if versions_ui.version_of(doc):
-        raise LibraryError("This is an older version opened read-only: nothing can be inserted here.")
+        raise LibraryError(tr("This is an older version opened read-only: nothing can be inserted here."))
     thing = elec.thing_of(entry)
     if electronics.designs(doc):
         obj = electronics_ui.active_design(doc)
         if not electronics_ui.show_design(obj, "elec_schematic"):
-            raise LibraryError("The schematic could not be opened.")
+            raise LibraryError(tr("The schematic could not be opened."))
         page = electronics_ui.editor("elec_schematic")
         if page is None or page.place_component(thing) is None:
-            raise LibraryError("%s cannot be placed: the schematic says why." % entry.name)
+            raise LibraryError(tr("{part} cannot be placed: the schematic says why.", part=entry.name))
         return None
     if not commands.finish_open_dialog():
         return None
@@ -112,21 +113,21 @@ def copy_form(page):
 
     def rows():
         return [
-            Row("Category", "text", how["category"], put("category"), hint="Where it stands in My Library: Regulators, Connectors..."),
-            Row("Supplier", "text", how["supplier"], put("supplier"), hint="Whoever you buy it from"),
-            Row("Part number", "text", how["number"], put("number")),
-            Row("License", "text", how["license"], put("license"), hint="As its maker says; left empty it shows “not stated”"),
-            Row("Source", "text", how["source"], put("source")),
-            Row("Replace the one that is there", "bool", how["replace"], put("replace")),
-            Row("", "info", "Every design can place it from there. This design keeps its own."),
+            Row(tr("Category"), "text", how["category"], put("category"), hint=tr("Where it stands in My Library: Regulators, Connectors...")),
+            Row(tr("Supplier"), "text", how["supplier"], put("supplier"), hint=tr("Whoever you buy it from")),
+            Row(tr("Part number"), "text", how["number"], put("number")),
+            Row(tr("License"), "text", how["license"], put("license"), hint=tr("As its maker says; left empty it shows “not stated”")),
+            Row(tr("Source", about="who made a library part, where it was taken from"), "text", how["source"], put("source")),
+            Row(tr("Replace the one that is there"), "bool", how["replace"], put("replace")),
+            Row("", "info", tr("Every design can place it from there. This design keeps its own.")),
         ]
 
     def make():
         facts = {key: str(how[key]).strip() for key in ("category", "supplier", "number", "license", "source")}
         entries, notes = elec.keep(page.obj, [part.name], bool(how["replace"]), **facts)
-        page.tell(told([Fact("%s is in My Library." % entries[0].name)] + list(notes)))
+        page.tell(told([Fact(tr("{part} is in My Library.", part=entries[0].name))] + list(notes)))
 
-    return LibForm(page, "Fission180ElecLibKeep", "Copy %s to My Library" % part.name, rows, make, "Copy").show_()
+    return LibForm(page, "Fission180ElecLibKeep", tr("Copy {part} to My Library", part=part.name), rows, make, tr("Copy")).show_()
 
 
 # ------------------------------------------------------------------------------------------------- which libraries
@@ -134,12 +135,12 @@ class LibrariesWindow(Window):
     """Libraries on This Computer: each switched on or off, further ones added. What is changed holds at once."""
 
     def __init__(self, parent=None):
-        super().__init__(parent or Gui.getMainWindow(), "Fission180ElecLibraries", "Libraries on This Computer", "Close")
+        super().__init__(parent or Gui.getMainWindow(), "Fission180ElecLibraries", tr("Libraries on This Computer"), tr("Close"))
         self.buttons.button(QtWidgets.QDialogButtonBox.Cancel).hide()
-        self.over.addWidget(_label("Place Component searches the ticked ones. A part you place is copied into your design. Only My Library is ever written to.", quiet=True))
+        self.over.addWidget(_label(tr("Place Component searches the ticked ones. A part you place is copied into your design. Only My Library is ever written to."), quiet=True))
         self.tree = QtWidgets.QTreeWidget()
         self.tree.setObjectName("Fission180ElecLibrariesList")
-        self.tree.setHeaderLabels(["Library", "Parts"])
+        self.tree.setHeaderLabels([tr("Library"), tr("Parts")])
         self.tree.header().setStretchLastSection(False)
         self.tree.header().setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
         self.tree.header().setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeToContents)
@@ -151,10 +152,10 @@ class LibrariesWindow(Window):
         row = QtWidgets.QHBoxLayout()
         self.keys = {}
         for name, text, tip, run in (
-            ("File", "Add File...", "A library of KiCad's (.kicad_sym) or EAGLE's (.lbr); it stays where it is", self.add_file),
-            ("Folder", "Add Folder...", "A folder with KiCad's libraries: a team's, a downloaded collection; it stays where it is", self.add_folder),
-            ("Off", "Take Off the List", "The files stay as they are", self.drop),
-            ("Show", "Show Folder", "In the file manager", self.show_folder),
+            ("File", tr("Add File..."), tr("A library of KiCad's (.kicad_sym) or EAGLE's (.lbr); it stays where it is"), self.add_file),
+            ("Folder", tr("Add Folder..."), tr("A folder with KiCad's libraries: a team's, a downloaded collection; it stays where it is"), self.add_folder),
+            ("Off", tr("Take Off the List"), tr("The files stay as they are"), self.drop),
+            ("Show", tr("Show Folder"), tr("In the file manager"), self.show_folder),
         ):
             button = self.keys[name] = QtWidgets.QPushButton(text)
             button.setObjectName("Fission180ElecLibraries" + name)
@@ -189,7 +190,7 @@ class LibrariesWindow(Window):
             self.say_wrong(str(exc))
         except Exception as exc:
             warn("libraries: %s" % exc)
-            self.say_wrong("That did not go: %s" % exc)
+            self.say_wrong(tr("That did not go: {error}", error=str(exc)))
 
     def fill(self):
         """The list as it is now; what is open and chosen stays."""
@@ -206,7 +207,7 @@ class LibrariesWindow(Window):
                 item.setFlags(QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsUserCheckable)
                 off = place.off & set(place.names())
                 item.setCheckState(0, QtCore.Qt.Unchecked if not place.on else QtCore.Qt.PartiallyChecked if off else QtCore.Qt.Checked)
-                item.setToolTip(0, "\n".join([str(place.path)] + (["Read only"] if not place.own else []) + place.problems[:5]))
+                item.setToolTip(0, tjoin("\n", [str(place.path)] + ([tr("Read only")] if not place.own else []) + place.problems[:5]))
                 if place.names():
                     item.setChildIndicatorPolicy(QtWidgets.QTreeWidgetItem.ShowIndicator)
                 self.tree.addTopLevelItem(item)
@@ -223,12 +224,12 @@ class LibrariesWindow(Window):
     @staticmethod
     def _count(place):
         if place.missing:
-            return "empty" if place.own else "not there"
+            return tr("empty", about="a library without parts") if place.own else tr("not there")
         if not place.on:
-            return "off"
+            return tr("off", about="a library that is not searched")
         if not place.ready:
-            return "not read yet"
-        return "{:,}".format(sum(1 for row in place.rows if row.library not in place.off))
+            return tr("not read yet")
+        return typed_number.counted(sum(1 for row in place.rows if row.library not in place.off))
 
     def _children(self, item, place):
         if item.childCount():
@@ -237,7 +238,7 @@ class LibrariesWindow(Window):
         for row in place.rows:
             count[row.library] = count.get(row.library, 0) + 1
         for name in place.names():
-            child = QtWidgets.QTreeWidgetItem([name, str(count[name]) if name in count else "footprints"])
+            child = QtWidgets.QTreeWidgetItem([name, str(count[name]) if name in count else tr("footprints")])
             child.setData(0, ROLE, (place.key, name))
             child.setFlags(QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsUserCheckable)
             child.setCheckState(0, QtCore.Qt.Checked if place.on and name not in place.off else QtCore.Qt.Unchecked)
@@ -279,7 +280,7 @@ class LibrariesWindow(Window):
         self.keys["Off"].setEnabled(place is not None and place.key != elec.MINE and not place.key.startswith("kicad:"))
         self.keys["Show"].setEnabled(place is not None)
         if place is not None and not self._clock.isActive():
-            self.words.setText("\n".join([str(place.path)] + ([] if place.own and place.missing else place.problems[:3])))
+            self.words.setText(tjoin("\n", [str(place.path)] + ([] if place.own and place.missing else place.problems[:3])))
 
     def _going(self):
         """How far the reading is."""
@@ -289,7 +290,7 @@ class LibrariesWindow(Window):
             self.words.setText("")
             self._chosen()
             return
-        self.words.setText("Reading, %d %%: %s" % (round(100 * now[0]), now[1]) if now[1] else "Reading...")
+        self.words.setText(tr("Reading, {percent} %: {library}", percent=round(100 * now[0]), library=now[1]) if now[1] else tr("Reading..."))
         if not self._clock.isActive():
             self._clock.start()
 
@@ -303,10 +304,10 @@ class LibrariesWindow(Window):
                     self.tree.setCurrentItem(self.tree.topLevelItem(n))
 
     def add_file(self, path=None):
-        self._add(path or QtWidgets.QFileDialog.getOpenFileName(self, "Add Library", "", "Libraries of KiCad and EAGLE (*.kicad_sym *.lbr)")[0])
+        self._add(path or QtWidgets.QFileDialog.getOpenFileName(self, tr("Add Library"), "", tr("Libraries of KiCad and EAGLE (*.kicad_sym *.lbr)"))[0])
 
     def add_folder(self, path=None):
-        self._add(path or QtWidgets.QFileDialog.getExistingDirectory(self, "Add Library Folder"))
+        self._add(path or QtWidgets.QFileDialog.getExistingDirectory(self, tr("Add Library Folder")))
 
     def drop(self):
         place = self._place(self.tree.currentItem())
@@ -322,7 +323,7 @@ class LibrariesWindow(Window):
             os.makedirs(my_library.electronics_folder(), exist_ok=True)
             folder = my_library.electronics_folder()
         if not os.path.isdir(folder):
-            raise LibraryError("%s is not there." % folder)
+            raise LibraryError(tr("{folder} is not there.", folder=folder))
         from . import export_ui
 
         export_ui.open_folder(folder)  # (the Quest has no file browser: it says where the folder is)

@@ -546,7 +546,9 @@ class Tools(unittest.TestCase):
     def test_every_reason_has_a_line_and_a_sentence(self):
         for short, long_ in cool.WHY.values():
             self.assertTrue(short.startswith("Not judged: "), short)
-            self.assertLessEqual(long_.count("%s"), 1)
+            said = long_(part="U1", limit="85 °C", temperature="90 °C")
+            self.assertTrue(said.startswith("U1 is not judged against its limit of 85 °C: it "), said)
+            self.assertNotIn("{", said)
 
     def test_a_holes_width_in_the_designs_units(self):
         self.assertEqual(cool.width_words(3.64), "3.6 mm")

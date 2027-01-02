@@ -22,6 +22,7 @@ import re
 from dataclasses import dataclass, field
 
 from . import poly
+from ..i18n import tr
 
 MM = 1_000_000
 INCH = 25_400_000
@@ -304,7 +305,7 @@ def evaluate(text, variables):
     while at < len(text):
         found = _TOKEN.match(text, at)
         if not found:
-            raise ValueError("a macro says %r" % text)
+            raise ValueError(tr("a macro says {found}", found="%r" % (text,)))
         tokens.append(found[1])
         at = found.end()
     tokens.append("")
@@ -322,7 +323,7 @@ def evaluate(text, variables):
         if token == "(":
             value = total()
             if take() != ")":
-                raise ValueError("a macro says %r" % text)
+                raise ValueError(tr("a macro says {found}", found="%r" % (text,)))
             return value
         if token.startswith("$"):
             return variables.get(int(token[1:]), 0.0)
@@ -346,7 +347,7 @@ def evaluate(text, variables):
 
     result = total()
     if tokens[place[0]]:
-        raise ValueError("a macro says %r" % text)
+        raise ValueError(tr("a macro says {found}", found="%r" % (text,)))
     return result
 
 
@@ -421,7 +422,7 @@ def _macro_piece(code, v, unit, say):
         shape = poly.moved(poly.difference(ring, cuts), round(x * unit), round(y * unit))
         return True, _turned(shape, "", get(5))
     else:
-        say("macro piece %d is not known" % code)
+        say(tr("macro piece {code} is not known", code="%d" % (code),))
     rings = [ring for ring in rings if len(ring) > 2 and poly.ring_area(ring)]
     return dark, [[ring if poly.ring_area(ring) > 0 else ring[::-1]] for ring in rings]
 
@@ -520,12 +521,12 @@ class _Gerber:
                     self.command(found[2].strip())
             except (ValueError, IndexError, KeyError, ZeroDivisionError, OverflowError) as error:
                 line = self.text.count("\n", 0, found.start()) + 1
-                self.say("line %d: %s (%s)" % (line, found[0].strip()[:60], error))
+                self.say(tr("line {line}: {found} ({error})", line="%d" % (line,), found=found[0].strip()[:60], error=str(error)))
         while self.outer:
-            self.say("a block or repeat is not closed")
+            self.say(tr("a block or repeat is not closed"))
             self.close()
         if not self.ended:
-            self.say("the file has no end (M02)")
+            self.say(tr("the file has no end (M02)"))
         return self.layer
 
     # --- %...% ---
@@ -566,16 +567,16 @@ class _Gerber:
             # Out of the format for many years; harmless as long as they say what is so anyway.
             usual = {"IP": ("POS",), "AS": ("AXBY",), "MI": ("A0B0", ""), "IR": ("0",), "SF": ("A1.0B1.0", "A1B1")}
             if kind in ("IP", "AS", "MI", "IR", "SF") and rest not in usual[kind]:
-                self.say("%s is an old command that is not followed" % one)
+                self.say(tr("{command} is an old command that is not followed", command=one))
             elif kind == "OF" and re.search(r"[1-9]", rest):
-                self.say("%s is an old command that is not followed" % one)
+                self.say(tr("{command} is an old command that is not followed", command=one))
         else:
-            self.say("%s is not known" % one[:40])
+            self.say(tr("{command} is not known", command=one[:40]))
 
     def format(self, rest):
         found = re.match(r"([LTD]?)([AI]?).*?X(\d)(\d)Y(\d)(\d)", rest)
         if not found:
-            raise ValueError("no number format")
+            raise ValueError(tr("no number format"))
         self.trailing, self.incremental = found[1] == "T", found[2] == "I"
         self.digits = {"X": (int(found[3]), int(found[4])), "Y": (int(found[5]), int(found[6]))}
         self.has_format = True
@@ -591,7 +592,7 @@ class _Gerber:
             elif kind in ("C", "R", "O", "P"):
                 self.shapes[key] = _standard(kind, values, self.layer.unit)
             else:
-                raise ValueError("the macro %s is not there" % kind)
+                raise ValueError(tr("the macro {name} is not there", name=kind))
         shape, diameter = self.shapes[key]
         self.layer.apertures[code] = Aperture(code, kind, values, shape, diameter, self.attributes.aperture)
 
@@ -604,7 +605,7 @@ class _Gerber:
         nx, ny = int(found.get("X", 1)), int(found.get("Y", 1))
         if nx * ny > 1:
             if nx * ny > 100_000:
-                raise ValueError("so many copies")
+                raise ValueError(tr("too many copies"))
             step = (found.get("I", 0) * self.layer.unit, found.get("J", 0) * self.layer.unit)
             self.outer.append(("repeat", self.items, (nx, ny, *step)))
             self.items = []
@@ -616,7 +617,7 @@ class _Gerber:
         elif self.outer and self.outer[-1][0] == "block":
             self.close()
         else:
-            self.say("a block ends that did not begin")
+            self.say(tr("a block ends that did not begin"))
 
     def close(self):
         kind, before, data = self.outer.pop()
@@ -642,7 +643,7 @@ class _Gerber:
             return
         words = _WORD.findall(text)
         if not words or "".join(a + b for a, b in words) != re.sub(r"\s", "", text):
-            self.say("%s is not known" % text[:40])
+            self.say(tr("{command} is not known", command=text[:40]))
         goal, center, code = {}, {}, None
         for letter, number in words:
             if letter == "G":
@@ -659,7 +660,7 @@ class _Gerber:
         if code is not None and code >= 10:
             self.aperture = self.layer.apertures.get(code)
             if self.aperture is None:
-                self.say("aperture D%d is not there" % code)
+                self.say(tr("aperture D{code} is not there", code="%d" % (code),))
             return
         if code is not None:
             self.operation = code
@@ -687,7 +688,7 @@ class _Gerber:
         elif code in (90, 91):
             self.incremental = code == 91
         elif code not in (0, 54, 55):
-            self.say("G%02d is not known" % code)
+            self.say(tr("G{code} is not known", code="%02d" % (code),))
 
     def number(self, text, axis):
         if "." in text:
@@ -728,20 +729,20 @@ class _Gerber:
                 points = [end] if center is None else arc(start, end, center, self.mode == 2)[1:]
                 self.contours[-1] += points
             else:
-                self.say("a flash inside a region")
+                self.say(tr("a flash inside a region"))
             return
         if self.operation == 2 or self.operation is None:
             return
         aperture = self.aperture
         if aperture is None:
-            self.say("something is drawn before an aperture is chosen")
+            self.say(tr("something is drawn before an aperture is chosen"))
             return
         attributes = self.attributes.object
         if aperture.kind == "block":
             if self.operation == 3:
                 self.flash_block(aperture, end)
             else:
-                self.say("a line drawn with a block")
+                self.say(tr("a line drawn with a block"))
             return
         key = (id(aperture.polygons), self.mirror, self.turn, self.scale)
         if key not in self.shapes:
@@ -836,7 +837,7 @@ class _Excellon:
                 elif line:
                     self.command(line)
             except (ValueError, IndexError, KeyError) as error:
-                self.say("line %d: %s (%s)" % (number, line[:60], error))
+                self.say(tr("line {line}: {found} ({error})", line="%d" % (number,), found=line[:60], error=str(error)))
         return self.layer
 
     def remark(self, text):
@@ -863,7 +864,7 @@ class _Excellon:
         elif first == "ICI":
             self.incremental = more[:1] == ["ON"]
         elif first not in ("FMAT", "VER", "DETECT", "ATC", "R", "G90", "G05", "M47"):
-            self.say("%s is not known" % line[:40])
+            self.say(tr("{command} is not known", command=line[:40]))
 
     def number(self, text):
         if "." in text:
@@ -895,7 +896,7 @@ class _Excellon:
             if code:
                 self.tool = self.layer.apertures.get(code)
                 if self.tool is None:
-                    self.say("tool T%d is not there" % code)
+                    self.say(tr("tool T{code} is not there", code="%d" % (code),))
             return
         repeat = re.match(r"R(\d+)(.*)", line)
         if repeat:
@@ -926,7 +927,7 @@ class _Excellon:
             elif self.down and self.mode:
                 self.mill(start, line)
         elif not line.startswith("G"):
-            self.say("%s is not known" % line[:40])
+            self.say(tr("{command} is not known", command=line[:40]))
 
     @staticmethod
     def _pair(text):
@@ -941,17 +942,17 @@ class _Excellon:
         elif code in (90, 91):
             self.incremental = code == 91
         elif code not in (40, 41, 42, 93):
-            self.say("G%02d is not known" % code)
+            self.say(tr("G{code} is not known", code="%02d" % (code),))
 
     def hole(self):
         if self.tool is None:
-            self.say("a hole before a tool is chosen")
+            self.say(tr("a hole before a tool is chosen"))
             return
         self.layer.items.append(Flash(self.x, self.y, self.tool, self.tool.polygons, True, self.attributes.object))
 
     def slot(self, start, end, center=None, clockwise=False):
         if self.tool is None:
-            self.say("a slot before a tool is chosen")
+            self.say(tr("a slot before a tool is chosen"))
             return
         tool = self.tool
         self.layer.items.append(
@@ -989,7 +990,7 @@ def read(text):
         return _Excellon(text).read()
     if re.search(r"%\s*(FS|MO|AD|AM|TF|LP|IN)|G04|^\s*[XYDG][-+\dXYIJD]*\*", text, re.M):
         return _Gerber(text).read()
-    raise NotGerber("this is neither a Gerber nor a drill file")
+    raise NotGerber(tr("this is neither a Gerber nor a drill file"))
 
 
 def read_file(path):

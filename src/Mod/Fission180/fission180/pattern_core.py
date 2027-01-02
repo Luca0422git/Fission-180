@@ -16,6 +16,8 @@ Circular pattern:
   Symmetric  the Angle pattern on both sides of the original
 """
 
+from .i18n import known_text, tr
+
 FULL_TURN = 360.0  # the most a Total Angle can be (a parameter that gives more: this)
 
 SENTINEL = -1.0  # FreeCAD's pattern features read a spacing of exactly -1 as "use Offset"
@@ -41,14 +43,14 @@ def step_of(quantity, distance, distribution):
 def check_distance(quantity, distance):
     """Refuse a distance of 0, which puts every copy on the original."""
     if int(quantity) > 1 and abs(float(distance)) < 1e-9:
-        raise PatternError("The distance must not be 0.")
+        raise PatternError(tr("The distance must not be 0."))
 
 
 def linear_offsets(quantity, distance, distribution="extent", direction_type="one"):
     """Signed offsets of the instances from the original, the original (0) first."""
     quantity = int(quantity)
     if quantity < 1:
-        raise PatternError("The quantity must be at least 1.")
+        raise PatternError(tr("The quantity must be at least 1."))
     step = step_of(quantity, distance, distribution)
     offsets = [step * k for k in range(quantity)]
     if direction_type == "symmetric":
@@ -60,7 +62,7 @@ def circular_angles(quantity, angle=360.0, kind="full"):
     """Angles (degrees) of the instances, the original (0) first."""
     quantity = int(quantity)
     if quantity < 1:
-        raise PatternError("The quantity must be at least 1.")
+        raise PatternError(tr("The quantity must be at least 1."))
     if quantity == 1:
         return [0.0]
     angle = max(-FULL_TURN, min(FULL_TURN, float(angle)))
@@ -70,7 +72,7 @@ def circular_angles(quantity, angle=360.0, kind="full"):
             step = -step
     else:
         if abs(float(angle)) < 1e-9:
-            raise PatternError("The total angle must not be 0.")
+            raise PatternError(tr("The total angle must not be 0."))
         step = float(angle) / (quantity - 1)
     angles = [step * k for k in range(quantity)]
     if kind == "symmetric":
@@ -79,19 +81,20 @@ def circular_angles(quantity, angle=360.0, kind="full"):
 
 
 # FreeCAD's failure texts said the way a Fusion user needs them.
+# (what FreeCAD says, what a person reads)
 PLAIN = (
-    ("Pattern length too small", "The distance must not be 0."),
-    ("Pattern angle can't be null", "The total angle must not be 0."),
-    ("At least one occurrence", "The quantity must be at least 1."),
+    ("Pattern length too small", tr("The distance must not be 0.")),  # no-tr
+    ("Pattern angle can't be null", tr("The total angle must not be 0.")),  # no-tr
+    ("At least one occurrence", tr("The quantity must be at least 1.")),  # no-tr
     (
-        "Only additive and subtractive",
-        "These features cannot be repeated as features. Pick their faces instead "
-        "(Pattern Type: Faces).",
+        "Only additive and subtractive",  # no-tr
+        tr("These features cannot be repeated as features. Pick their faces instead "
+        "(Pattern Type: Faces)."),
     ),
-    ("shape is empty", "There is nothing to repeat: the picked feature adds or removes nothing."),
+    ("shape is empty", tr("There is nothing to repeat: the picked feature adds or removes nothing.")),  # no-tr
     (
-        "unknown exception data",
-        "The copies cannot be built here (the geometry kernel failed). Try other values.",
+        "unknown exception data",  # no-tr
+        tr("The copies cannot be built here (the geometry kernel failed). Try other values."),
     ),
 )
 # what a size that is 0 makes of the pattern -> the dialog's fields it can be about
@@ -107,7 +110,7 @@ def plain_failure(text):
     for needle, said in PLAIN:
         if needle.lower() in (text or "").lower():
             return said
-    return text
+    return known_text(text)
 
 
 def zero_from(formula, names):
@@ -116,12 +119,12 @@ def zero_from(formula, names):
     formula = formula.strip()
     if formula in names:
         return (
-            "It follows the parameter %s, which is 0 now. Give %s another value in Change "
-            "Parameters, or edit the pattern." % (formula, formula)
+            tr("It follows the parameter {formula}, which is 0 now. Give {formula} another value in Change "
+            "Parameters, or edit the pattern.", formula=formula)
         )
     return (
-        "It is worked out from %s, which gives 0 now. Change that in Change Parameters, or edit "
-        "the pattern." % formula
+        tr("It is worked out from {formula}, which gives 0 now. Change that in Change Parameters, or edit "
+        "the pattern.", formula=formula)
     )
 
 
@@ -154,7 +157,7 @@ def check_total(total):
     """Refuse a pattern with more instances than Fission 180 makes at once."""
     if int(total) > MAX_INSTANCES:
         raise PatternError(
-            "%d instances is too many for one pattern (at most %d)." % (int(total), MAX_INSTANCES)
+            tr("{total} instances is too many for one pattern (at most {most}).", total=int(total), most=MAX_INSTANCES)
         )
 
 

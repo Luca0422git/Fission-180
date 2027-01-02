@@ -26,6 +26,7 @@ from PySide import QtWidgets
 from Fission180Tests.gui import dialog_input as ui
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import simres_steps as s
+from fission180.typed_number import counted
 
 state = {}
 OUT = os.environ.get("FISSION180_SMOKE_OUT", "")
@@ -92,7 +93,7 @@ def b_check():
         h.check(
             "the second on more nodes",
             second["nodes"] > first["nodes"]
-            and "{:,} nodes".format(second["nodes"]) in adaptive["Solve 2"],
+            and counted(second["nodes"]) + " nodes" in adaptive["Solve 2"],
             adaptive,
         )
         h.check(
@@ -104,7 +105,7 @@ def b_check():
     nodes = int(s.summary()["mesh"]["nodes"])
     h.check(
         "the refined mesh's nodes",
-        rows.get("Mesh", {}).get("Nodes") == "{:,}".format(nodes),
+        rows.get("Mesh", {}).get("Nodes") == counted(nodes),
         rows.get("Mesh"),
     )
     s.click_widget(dialog.findChild(QtWidgets.QPushButton, "Fission180SimSolverClose"))
@@ -150,7 +151,7 @@ def d_check():
         got = (table.item(row, 1).text(), table.item(row, 3).text())
         h.check(
             "solve %d: its nodes and stress (MPa)" % (row + 1),
-            got == ("{:,}".format(step["nodes"]), core.fmt(step["value"])),
+            got == (counted(step["nodes"]), core.fmt(step["value"])),
             (got, step),
         )
     first, second = passes[0]["value"], passes[1]["value"]
@@ -214,7 +215,7 @@ def e_check():
     h.check("its adaptive refinement section", "<h3>Adaptive mesh refinement</h3>" in text)
     h.check(
         "both solves' nodes",
-        all("<td>{:,}</td>".format(p["nodes"]) in text for p in passes) and len(passes) == 2,
+        all("<td>%s</td>" % counted(p["nodes"]) in text for p in passes) and len(passes) == 2,
     )
     h.check(
         "both solves' stress",

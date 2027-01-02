@@ -16,6 +16,7 @@ import FreeCADGui as Gui
 
 from . import blend, ui_icon_path, warn
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 NEAR = 1e-5
 SKETCH = "Sketcher::SketchObject"
@@ -185,17 +186,17 @@ def menu_items(global_pos):
     if step is None:
         return []
     _state["menu"] = step
-    label = "Edit Sketch" if step.TypeId == SKETCH else "Edit Feature"
+    label = tr("Edit Sketch") if step.TypeId == SKETCH else tr("Edit Feature")
     return [cfg.SEP, cfg.item(label, "Fission180_EditUnderMouse", "parameters")]
 
 
 class EditUnderMouseCommand:
     def GetResources(self):
         return {
-            "MenuText": "Edit Feature",
-            "ToolTip": "Edit the step that made the face or edge under the mouse, or the sketch: "
+            "MenuText": tr("Edit Feature"),
+            "ToolTip": tr("Edit the step that made the face or edge under the mouse, or the sketch: "
             "the design is rolled back to it while its dialog is open (a double-click on it "
-            "does the same)",
+            "does the same)"),
             "Pixmap": ui_icon_path("parameters"),
         }
 

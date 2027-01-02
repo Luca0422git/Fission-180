@@ -13,6 +13,11 @@ class PlaceTests(unittest.TestCase):
     def test_never_dragged(self):
         self.assertEqual(core.place(HOME, AREA, None), HOME)
 
+    def test_one_wider_than_its_place_stays_in_the_view(self):
+        """A longer language: the dialog asked for 460 px where FreeCAD gave 382; its right side was past the edge."""
+        self.assertEqual(core.wide_enough(HOME, AREA, 460), (906, 289, 460, 396))
+        self.assertEqual(core.wide_enough(HOME, AREA, 300), HOME)
+
     def test_dragged_up_it_is_higher(self):
         self.assertEqual(core.place(HOME, AREA, (384, 189)), (384, 189, 382, 496))
 

@@ -102,7 +102,7 @@ class Watcher:
         except Exception as exc:
             from . import _remember
 
-            _remember("info", "parameters: every step that uses one is computed: %s" % exc)
+            _remember("info", "parameters: every step that uses one is computed: %s" % exc)  # no-tr
 
 
 def install():

@@ -23,6 +23,7 @@ from .. import log, warn
 from . import build, design, design_files, finished, follow, merge, now, placing, sketches, step_parts, store, values
 from . import plan as planning
 from .faces import FaceError
+from ..i18n import tjoin, tr
 
 STRUCTURE = ("add", "remove", "remake", "move")
 WORDS = ("params", "uses", "steps", "frames", "joints")
@@ -39,7 +40,7 @@ def look(doc, result, obj=None, tell=None):
     tell(text): before each part that is read."""
     kept = store.read(obj or (store.stores(doc) or [None])[-1])
     if not kept:
-        raise NothingKept("Nothing in this design came from Partdown files, so there is nothing to bring up to date.")
+        raise NothingKept(tr("Nothing in this design came from Partdown files, so there is nothing to bring up to date."))
     kept["names"] = named_now(doc, kept.get("names") or {})
     before = as_built(kept)
     changes = merge.compare(before, result, now.read(doc, before, kept, tell))
@@ -87,7 +88,7 @@ def as_built(kept):
     return before
 
 
-def apply(doc, files, told, choices=None, tell=None, undo="Update from Partdown"):
+def apply(doc, files, told, choices=None, tell=None, undo=tr("Update from Partdown")):
     """Brings the design up to date. files: {name: text} the plan was made of; told: look()'s answer. choices:
     {(key, path): "file" or "mine"} for the conflicts, and for what a person changed alone when the file's is wanted
     after all; what is not in it stays as the person made it. tell(text, done, of) and undo as in design.bring_in().
@@ -287,7 +288,7 @@ class _Update(design.Design):
             for other in [k for k in going if k.rpartition("#")[0] == thing and self.old_lines[k]["id"] in words]:
                 going.discard(other)
                 todo.append(other)
-                gone[other].update(do="blocked", why="%s needs it." % self.old_lines[key].get("title", key))
+                gone[other].update(do="blocked", why=tr("{name} needs it.", name=self.old_lines[key].get("title", key)))
 
     def _as_it_will_be(self, new):
         """A part or an assembly of the new files as it is to stand in the design: with the numbers that stay as a person
@@ -333,7 +334,7 @@ class _Update(design.Design):
             elif change["path"] == "off":
                 line["off"] = change["now"]
             elif change["path"] != "value" and not write(line, change["path"], change["now"]):
-                change["done"], change["why"] = False, "its new line has no such number."
+                change["done"], change["why"] = False, tr("its new line has no such number.")
 
     # -- the work
 
@@ -357,7 +358,7 @@ class _Update(design.Design):
         self._done(self.of(frames))  # (a joint that could not follow one is a finding of its own)
         self._tools_not_used(self.hands.on_part)
         self._params_gone()
-        self._say("The design is computed")
+        self._say(tr("The design is computed"))
         self.doc.recompute()
         self._copies_like_originals()
         self._refresh()
@@ -485,7 +486,7 @@ class _Update(design.Design):
             return
         self.touched.add(name)
         if body is None:
-            self._done(work, False, "its body is not in the design any more.")
+            self._done(work, False, tr("its body is not in the design any more."))
             return
         stopped = any(k in self.kept_never for k in keys)  # (an unfinished part: perhaps it can be finished now)
         structure = [c for c in work if self._is_structure(c)]
@@ -496,22 +497,21 @@ class _Update(design.Design):
         if by_hand:
             if structure or stopped or other:
                 self._numbers(part, [c for c in work if c not in structure])
-            self._done(work, False, "%s on this part by hand: %s." % (
-                "something was changed or built", ", ".join(by_hand[:4])))  # fmt: skip
+            self._done(work, False, tr("something was changed or built on this part by hand: {steps}.",
+                steps=tjoin(", ", by_hand[:4])))  # fmt: skip
             if other:
-                self.finding(dict(part["steps"][0], id=None), "%s takes in %s, which has other steps now. It was not made again, "
-                             "as something was changed or built on it by hand (%s): check it."
-                             % (part["title"], other, ", ".join(by_hand[:4])), "note")  # fmt: skip
+                self.finding(dict(part["steps"][0], id=None), tr("{part} takes in {other}, which has other steps now. It was not made again, "
+                             "as something was changed or built on it by hand ({steps}): check it.", part=part["title"], other=other, steps=tjoin(", ", by_hand[:4])), "note")  # fmt: skip
             self._copies_again(part)
             return
-        self._say("%s is made again" % part["title"], 0)
+        self._say(tr("{part} is made again", part=part["title"]), 0)
         self._made_again(part, body)
         self._copies_again(part)
         failed = self.builders[name].failed
         for change in work:
             step = next((s for s in part["steps"] if s["key"] == change["key"]), None)
             made = step is None or step.get("off") or step["id"] in self.builders[name].made
-            self._done([change], bool(made), "" if made else failed[1] if failed else "it was not made.")
+            self._done([change], bool(made), "" if made else failed[1] if failed else tr("it was not made."))
 
     def _stands_on_another(self, part):
         """The title of a part that this one takes in and builds on, when that one was made again: its faces are other ones
@@ -578,7 +578,7 @@ class _Update(design.Design):
                 forms = self.kept.get("forms") or {}
                 key = getattr(obj, build.KEY, "")
                 if key in forms and obj.ID in self.own and forms[key] != now.form(obj):
-                    out.append("%s itself" % obj.Label)
+                    out.append(tr("{step} itself", step=obj.Label))
         return list(dict.fromkeys(out))
 
     def _made_again(self, part, body):
@@ -599,8 +599,8 @@ class _Update(design.Design):
             if mark != part["id"] + finished.MARK:
                 continue
             if self.hands.on_part(obj):
-                self.finding(part["steps"][-1], "%s is finished now. Its shape without a timeline stays beside it, as something "
-                             "of yours stands on that one." % part["title"], "note")  # fmt: skip
+                self.finding(part["steps"][-1], tr("{part} is finished now. Its shape without a timeline stays beside it, as something "
+                             "of yours stands on that one.", part=part["title"]), "note")  # fmt: skip
                 continue
             base = obj.BaseFeature
             bodies.remove_body(obj)
@@ -631,12 +631,12 @@ class _Update(design.Design):
             try:
                 users = self._emptied(body)
                 if not self._steps_larger(part, body, told["gap"], names):
-                    raise build.Cannot("%s cannot be made of the steps it has now." % body.Label)
+                    raise build.Cannot(tr("{body} cannot be made of the steps it has now.", body=body.Label))
                 self._used_again(users, body)
             except Exception as exc:
                 if exc is self.stopped:
                     raise
-                self.finding(dict(part["steps"][0], id=None), "%s was not brought up to date: %s" % (body.Label, exc))
+                self.finding(dict(part["steps"][0], id=None), tr("{body} was not brought up to date: {error}", body=body.Label, error=str(exc)))
 
     def _emptied(self, body):
         """The import's steps out of a body. Returns the steps of other bodies that cut or join with it, or copy it: they
@@ -692,7 +692,7 @@ class _Update(design.Design):
 
     def _named(self, name, obj, title):
         if obj is None:
-            raise build.Cannot("it is not in the design any more.")
+            raise build.Cannot(tr("it is not in the design any more."))
         obj.Label = title
         for body in [o for key, o in self.ours() if key == "%s#larger" % name and getattr(o, design.BY, "")]:
             body.Label = self._larger_title(self.bodies[name], getattr(body, design.BY))
@@ -728,7 +728,7 @@ class _Update(design.Design):
                 continue  # (a copy that is there takes over: _leaving)
             goes = lambda: self._original_goes(home, old, use, path, self._tool_home() if use.get("aside") else holder)  # noqa: B023, E731
             if path is None or not self._try([], goes):
-                self.finding(use, "%s could not be taken from where it stood to its new place." % home.Label)
+                self.finding(use, tr("{part} could not be taken from where it stood to its new place.", part=home.Label))
 
     def _original_goes(self, home, old, use, path, holder):
         from .. import components
@@ -762,7 +762,7 @@ class _Update(design.Design):
                 same = now_ is not None and not now_.get("off") and self._same_use(use, now_)
                 if obj is None or same or (now_ is not None and now_.get("gone")):
                     continue
-                self._say("%s goes" % obj.Label)
+                self._say(tr("{part} goes", part=obj.Label))
                 mine = self.of([use["key"]], "remove", "remake", "set", "conflict")
                 if self._try(mine, lambda: self._use_out(use, obj)):
                     self.used = {k: o for k, o in self.used.items()
@@ -776,7 +776,7 @@ class _Update(design.Design):
                 if body is not None and bodies.alive(body):
                     users = self._needed_by(body)
                     if users:
-                        raise build.Cannot("%s uses it." % ", ".join(users[:4]))
+                        raise build.Cannot(tr("{steps} uses it.", steps=", ".join(users[:4])))
                 with timeline_ops.inside(self.doc):
                     if home is not None and bodies.alive(home) and not self._is_used(name):
                         components.remove(self.doc, home)
@@ -809,10 +809,10 @@ class _Update(design.Design):
         if self.homes.get(name) is obj and name in self.things and not any(
             o is not obj for u, o in self._copies_of(name)
         ):  # fmt: skip
-            raise build.Cannot("%s is not placed any more, but other parts are still cut with it." % obj.Label)
+            raise build.Cannot(tr("{part} is not placed any more, but other parts are still cut with it.", part=obj.Label))
         body = self.bodies.get(name)
         if self.homes.get(name) is obj and body is not None and not self._copies_of(name)[1:] and self._needed_by(body):
-            raise build.Cannot("%s uses it." % ", ".join(self._needed_by(body)[:4]))
+            raise build.Cannot(tr("{steps} uses it.", steps=", ".join(self._needed_by(body)[:4])))
         with timeline_ops.inside(self.doc):
             components.remove(self.doc, obj)
 
@@ -862,7 +862,7 @@ class _Update(design.Design):
         for assembly in self.plan["assemblies"]:
             if assembly["id"] not in self.before_things:
                 here = assembly["id"] in self.homes
-                self._done(self.of([assembly["id"]], "add"), here, "" if here else "it has no place in the design.")
+                self._done(self.of([assembly["id"]], "add"), here, "" if here else tr("it has no place in the design."))
 
     def _to_come(self, use, name):
         """Is this place of a part one that is to be made? (Not when a person took it out.)"""
@@ -883,7 +883,7 @@ class _Update(design.Design):
         self._done([c for c in mine if c["do"] == "conflict" and c not in work])
         path = self._path_of(assembly["id"])
         if path is None:
-            self._done(work, False, "this assembly is not in the design any more.")
+            self._done(work, False, tr("this assembly is not in the design any more."))
             return
         self._try([c for c in work if self._line_gone(c)], lambda: self._joints_gone(old, lines))
         ends = placing.Ends(assembly, self.things, self._built_frame)
@@ -919,10 +919,10 @@ class _Update(design.Design):
             ends_ = {"%s#%s" % (use.get("part") or use.get("assembly"), end["frame"]) for end in (joint["a"], joint["b"])
                      for use in assembly["uses"] if use["id"] == end.get("use") and not end.get("path")}  # fmt: skip
             if joint["key"] in self.by_hand and ends_ & moved:
-                self.finding(joint, "%s: you put it elsewhere, and it stays there." % obj.Label, "note")
+                self.finding(joint, tr("{name}: you put it elsewhere, and it stays there.", name=obj.Label), "note")
             asked = self._wanted(self.of([joint["key"]]))
             if asked:
-                self._say("Joint: %s" % joint["title"])
+                self._say(tr("Joint: {joint}", joint=joint["title"]))
                 self._try(asked, lambda: self._joint_told(obj, joint, asked))
         self._done(work)
 
@@ -937,7 +937,7 @@ class _Update(design.Design):
             if _near(part.Placement, design._placement(step_parts.rows_of(before["stands"]))):
                 part.Placement = design._placement(step_parts.rows_of(use["stands"]))
             else:
-                self.finding(use, "%s: you put it elsewhere, and it stays there." % part.Label, "note")
+                self.finding(use, tr("{name}: you put it elsewhere, and it stays there.", name=part.Label), "note")
 
     def _joints_by_hand(self):
         """The joints that a person put elsewhere: they are not where the old files have them. (Asked before anything
@@ -1035,7 +1035,7 @@ class _Update(design.Design):
             if place is None:
                 place = App.Placement()
                 if use in fresh:
-                    self.finding(use, "where it stands follows from a face; it was put at the origin.")
+                    self.finding(use, tr("where it stands follows from a face; it was put at the origin."))
             part = self.used.get(path + use["id"])
             if part is not None:
                 if not _near(place, stands[use["id"]]):
@@ -1045,9 +1045,9 @@ class _Update(design.Design):
                 continue
             if use not in fresh:
                 continue
-            self._say("%s is put in its place" % use["title"])
+            self._say(tr("{part} is put in its place", part=use["title"]))
             if self.homes.get(name) is None:
-                raise build.Cannot("%s could not be made." % use["title"])
+                raise build.Cannot(tr("{part} could not be made.", part=use["title"]))
             if getattr(self.homes[name], build.KEY, "") == use["key"]:
                 part = self.homes[name]
                 part.Placement = place
@@ -1102,11 +1102,11 @@ class _Update(design.Design):
             sides = [self.made.pop("%s.%s" % (joint["key"], side), None) for side in ("moving", "standing")]
             aside = [(o, o.Label) for o in [old] + sides if o is not None]
             for obj, label in aside:  # (or FreeCAD gives the new ones a number)
-                obj.Label = "%s, as it was" % label
+                obj.Label = "%s, as it was" % label  # no-tr
             self._joints(assembly, only=(joint["id"],))
             made = self.joints.get(path + joint["id"])
             if self._wrong() > count or made is None:
-                why = self.findings[-1]["reason"] if self._wrong() > count else "the joint was not made."
+                why = self.findings[-1]["reason"] if self._wrong() > count else tr("the joint was not made.")
                 self._done(self._wanted(self.of([joint["key"]])), False, why)
                 for obj, label in aside:
                     obj.Label = label

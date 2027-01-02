@@ -4135,6 +4135,22 @@ Plan `docs/fission180/plan-beta3.md`; briefs `docs/fission180/dev/briefs/beta3-*
 
 ## Session log
 
+### Session log: Fission 180 in twelve languages (0.1.0-beta.9, 2026-12-31 to 2027-01-02)
+
+Luca: "Make Fission 180 usable in other languages" (12 languages, glossary, no damage to designs, installer, search, decimal commas, Arabic mirrored). Kept local until
+Luca, 2027-01-02: "Push it. Have it released by morning." Made on top of beta 8 (ed5bf278).
+
+- [x] `tr("English")` is the English and carries its translation (`fission180/i18n.py`, `i18n_qt.py`), so designs, scripts, AI names and the tests read English in every language.
+- [x] 25,700 texts in es, pt-BR, fr, de, it, zh-CN, ja, ko, ru, hi, id, ar: glossary per language, each part checked by a second helper, an editor per language. Labelled "translated by AI, not
+  yet checked by a native speaker" until somebody says so in the file's header (`docs/fission180/languages.md`, the guide for people who do not code).
+- [x] Setting in Preferences, the system's language at the first start; command search by both names; installer; Linux menu entry; decimal commas in every box; Arabic from right to left.
+- [x] A design is the same file in every language: 80 designs, 560 comparisons (`--only languages`, `docs/fission180/dev/languages-neutral.md`).
+- [x] Drawings in every script, in the PDF too (`sheet_letters.py`). Pictures of 203 screens per language: `tools/fission180/language_pictures.sh`.
+- Decided: numbers are typed with a comma or a point everywhere and shown with a point; big counts are "1 377"; setup sheets and reports follow the window's language; Traditional Chinese starts in English.
+- Found on the way: Enter held down in the command search pressed OK in the dialog it opened (`preview._letting_go`); a dialog taken away by FreeCAD ends as Cancel (`dialog_taken_away`).
+- [x] Tested on 2027-01-02 (local): all 1,440 window tests (3 failed and were fixed: `limits_offset_extend` was a real fault, a message shown as a program error), 454 of them again on the final texts, 12,106 unit tests with FreeCAD, 734 golden models, `--only languages`, headless (one stale reference page, `study_results`, recorded again). Not tried: Windows, and the installer itself.
+- [ ] 0.1.0-beta.9: a full release (the installer and `src/Main/*.rc.cmake` changed). Released without a try on a real Windows PC or a real Quest; look at the Windows build in one language.
+
 ### Session log: constraint numbers, touchpad Shift orbit, touchscreen zoom: 0.1.0-beta.4.2.1 (`develop`, 2026-11-23)
 
 A bug report Luca passed on (from an AI session on his sketch): the timeline said "Remove the

@@ -23,6 +23,8 @@ BrandingText " "
 !define MUI_HEADERIMAGE_RIGHT
 !define MUI_WELCOMEFINISHPAGE_BITMAP "${SETUP_WIZARDIMAGE}"
 !define MUI_UNWELCOMEFINISHPAGE_BITMAP "${SETUP_WIZARDIMAGE}"
+!define MUI_CUSTOMFUNCTION_GUIINIT Fission180Picture # FISSION180: init.nsh
+!define MUI_CUSTOMFUNCTION_UNGUIINIT un.Fission180Picture
 
 #--------------------------------
 # Pages
@@ -86,10 +88,4 @@ BrandingText " "
 # Version information
 
 VIProductVersion "${APP_VERSION_NUMBER}"
-VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductName" "${APP_DISPLAY_NAME}"
-VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductVersion" "${APP_DIR}.${APP_VERSION_PATCH}"
-VIAddVersionKey /LANG=${LANG_ENGLISH} "FileDescription" "${APP_INFO}"
-VIAddVersionKey /LANG=${LANG_ENGLISH} "FileVersion" "${APP_VERSION}"
-VIAddVersionKey /LANG=${LANG_ENGLISH} "LegalCopyright" "${APP_COPYRIGHT}"
-VIAddVersionKey /LANG=${LANG_ENGLISH} "CompanyName" "${APP_DISPLAY_NAME} contributors" # FISSION180
-VIAddVersionKey /LANG=${LANG_ENGLISH} "LegalTrademarks" ""
+# (FISSION180: its texts, in every language: lang\TranslatedLanguages.nsh)

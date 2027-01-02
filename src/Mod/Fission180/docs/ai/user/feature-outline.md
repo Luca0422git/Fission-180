@@ -283,6 +283,11 @@ The core (netlist, geometry, DRC, file formats) is plain Python, tested without 
 
 *Acceptance:* the thin path through the window and through the AI tools; on real open-source boards the ERC, the DRC and the Gerber files agree with `kicad-cli`, and every difference is written down with its reason; a board read from KiCad and written again is the same board to KiCad.
 
+### 7.29 Languages [P1, L2] (added 2026-12-31, Luca)
+Fission 180 in Spanish, Portuguese (Brazil), French, German, Italian, Simplified Chinese, Japanese, Korean, Russian, Hindi, Indonesian and Arabic (from right to left), beside English. Chosen in Preferences > General > User Language, by default the computer's language. Everything a person reads is translated: ribbon, dialogs, messages, tooltips and their pictures' texts, the installer; numbers can be typed the way the language writes them. Inside the program every text stays English, so a design, a script and the AI connector are the same in every language, and a name in the design (Body1, Sketch1) is never translated. The first translations are made by AI with a word list for each language and say so until a native speaker has checked them; anyone can correct one without knowing how to code. User page: `docs/fission180/languages.md`; code `fission180/i18n*.py`, `languages/`, `tools/fission180/languages.py`.
+
+*Acceptance:* no text for people that is not marked, no translation that lost a {place}, a tag or a plural form (`test_languages.py`); the main dialogs in a pretend language with longer texts, and in Arabic, with nothing cut off; the same clicks give the same design in every language.
+
 ### 7.17 Quality and packaging [P0]
 Installer, portable zip, side-by-side install with FreeCAD, Linux package, docs (cheat sheet, "Fusion to Fission 180" mapping), update mechanism, compatibility notes.
 

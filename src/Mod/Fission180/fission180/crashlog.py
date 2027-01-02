@@ -85,7 +85,7 @@ def start():
         _connect_quit()
         note = ""
         if _state["crashed"]:
-            note = " (the last session did not end cleanly)"
+            note = " (the last session did not end cleanly)"  # no-tr
         log("crash log: %s%s" % (session["log"], note))
     except Exception as exc:
         warn("crash log: %s" % exc)
@@ -176,8 +176,8 @@ def watch(seconds):
 def _excepthook(exc_type, exc_value, exc_tb):
     try:
         text = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
-        _write("[%s] Uncaught Python error\n%s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), text))
-        _remember("ERROR", "uncaught %s: %s" % (getattr(exc_type, "__name__", exc_type), exc_value))
+        _write("[%s] Uncaught Python error\n%s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), text))  # no-tr
+        _remember("ERROR", "uncaught %s: %s" % (getattr(exc_type, "__name__", exc_type), exc_value))  # no-tr
     except Exception:
         pass
     old = _state["old_excepthook"] or sys.__excepthook__
@@ -191,11 +191,11 @@ def _thread_hook(args):
         )
         who = getattr(args.thread, "name", "?")
         _write(
-            "[%s] Uncaught Python error in thread %s\n%s\n"
+            "[%s] Uncaught Python error in thread %s\n%s\n"  # no-tr
             % (time.strftime("%Y-%m-%d %H:%M:%S"), who, text)
         )
         _remember(
-            "ERROR", "uncaught %s in thread %s: %s" % (args.exc_type.__name__, who, args.exc_value)
+            "ERROR", "uncaught %s in thread %s: %s" % (args.exc_type.__name__, who, args.exc_value)  # no-tr
         )
     except Exception:
         pass

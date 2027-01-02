@@ -13,6 +13,7 @@ from . import simulation_event_core as event
 from . import simulation_motion_ui_core as words
 from . import simulation_panels as panels
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 USUAL_HEIGHT = 1000.0  # mm
 
@@ -27,7 +28,7 @@ class DropPanel(pickpanel.PickPanel):
     """Drop Test: the height, the floor (a new plate, or a body clicked), the length of the event."""
 
     simulation_dialog = True
-    title = "Drop Test"
+    title = tr("Drop Test")
     icon = "sim_drop_test"
     last = None
 
@@ -42,14 +43,14 @@ class DropPanel(pickpanel.PickPanel):
         self.units = panels.doc_units(doc)
         self.height = panels._number_field(
             "drop_height", before.get("height") or USUAL_HEIGHT, "length",
-            "How far the parts fall before they hit the floor. Another unit can be typed with the "
-            "number: 1.5 m", self.units.get("length"),
+            tr("How far the parts fall before they hit the floor. Another unit can be typed with the "
+            "number: 1.5 m"), self.units.get("length"),
         )  # fmt: skip
-        self.layout.addRow("Height", self.height)
+        self.layout.addRow(tr("Height"), self.height)
         self.floor = QtWidgets.QComboBox()
         self.floor.setObjectName("Fission180Sim_drop_floor")
-        self.floor.setToolTip("Click a body in the 3D view, or let a stiff plate be made")
-        self.floor.addItem("A new plate under the parts", "")
+        self.floor.setToolTip(tr("Click a body in the 3D view, or let a stiff plate be made"))
+        self.floor.addItem(tr("A new plate under the parts"), "")
         self.all = {
             b.Name: b
             for b in _sim().study_bodies(study)
@@ -60,13 +61,13 @@ class DropPanel(pickpanel.PickPanel):
         if not before.get("own"):
             self.floor.setCurrentIndex(max(self.floor.findData(before.get("floor") or ""), 0))
         self.floor.currentIndexChanged.connect(self._changed)
-        self.layout.addRow("Floor", self.floor)
+        self.layout.addRow(tr("Floor"), self.floor)
         self.duration = panels._number_field(
             "drop_duration", opts["event_duration"], "time",
-            "How long the hit is followed, from just before the parts touch the floor. Another unit can be "
-            "typed with the number: 2 ms", "s",
+            tr("How long the hit is followed, from just before the parts touch the floor. Another unit can be "
+            "typed with the number: 2 ms"), "s",
         )  # fmt: skip
-        self.layout.addRow("Total Event Duration", self.duration)
+        self.layout.addRow(tr("Total Event Duration"), self.duration)
         self.layout.addRow(dialogs._note(words.DROP_NOTE))
         for field in (self.height, self.duration):
             field.textChanged.connect(self._changed)
@@ -130,7 +131,7 @@ class DropPanel(pickpanel.PickPanel):
             return True
         panels._flush_picks(self)
         if not bodies.alive(self.study):
-            self._say("The study is gone (undone or deleted).", panels.ERROR_STYLE)
+            self._say(tr("The study is gone (undone or deleted)."), panels.ERROR_STYLE)
             return False
         try:
             height, floor, duration = self.values()

@@ -10,8 +10,9 @@ from PySide import QtWidgets
 from . import commands, log, taskui, ui_icon, ui_icon_path, warn
 from . import selection_core as core
 from . import selection_tools as tools
+from .i18n import tr, trn
 
-INVERT, SIZE, BOUNDARY = "Invert Selection", "Select By Size", "Select By Boundary"
+INVERT, SIZE, BOUNDARY = tr("Invert Selection"), tr("Select By Size"), tr("Select By Boundary")
 
 
 # -- the selection ---------------------------------------------------------------------------------
@@ -70,8 +71,8 @@ def invert():
         kinds &= set(tools.KINDS)
     if not kinds:
         commands.tell(
-            "Select a body, component, face, edge or sketch curve first: Invert Selection then "
-            "selects all the others of its kind."
+            tr("Select a body, component, face, edge or sketch curve first: Invert Selection then "
+            "selects all the others of its kind.")
         )
         return 0
     found = tools.inverted(doc, {(obj.Name, short) for obj, short in now}, kinds, sketch)
@@ -122,7 +123,7 @@ class _ToolPanel:
             select([(obj, "") for obj in self._whole(self.found)])
             total = len(self.bodies)
             self.count.setText(
-                "%d of %d %s selected" % (len(self.found), total, "body" if total == 1 else "bodies")
+                trn("{count} of {n} body selected", "{count} of {n} bodies selected", total, count=len(self.found))
             )
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
@@ -189,9 +190,9 @@ class SelectBySizePanel(_ToolPanel):
         self.high = taskui.DistanceField(max(values), on_change=lambda *_: self.update())
         self.low.widget.setObjectName("Fission180SizeFrom")
         self.high.widget.setObjectName("Fission180SizeTo")
-        self.layout.addRow("Minimum Size", self.low.widget)
-        self.layout.addRow("Maximum Size", self.high.widget)
-        note = QtWidgets.QLabel("Size: from one corner of the body's bounding box to the opposite one.")
+        self.layout.addRow(tr("Minimum Size"), self.low.widget)
+        self.layout.addRow(tr("Maximum Size"), self.high.widget)
+        note = QtWidgets.QLabel(tr("Size: from one corner of the body's bounding box to the opposite one."))
         note.setWordWrap(True)
         self.layout.addRow(note)
 
@@ -208,31 +209,31 @@ class SelectByBoundaryPanel(_ToolPanel):
         self.size = size
         self.shape = QtWidgets.QComboBox()
         self.shape.setObjectName("Fission180BoundaryShape")
-        for key, text in (("box", "Box"), ("cylinder", "Cylinder"), ("sphere", "Sphere")):
+        for key, text in (("box", tr("Box")), ("cylinder", tr("Cylinder")), ("sphere", tr("Sphere"))):
             self.shape.addItem(text, key)
-        self.layout.addRow("Shape", self.shape)
+        self.layout.addRow(tr("Shape"), self.shape)
         self.fields = {}
-        rows = [("Center %s" % a, "centre_%s" % a, v) for a, v in zip("XYZ", centre)]
-        rows += [("Length %s" % a, "size_%s" % a, v) for a, v in zip("XYZ", size)]
+        rows = [(tr("Center {axis}", axis=a), "centre_%s" % a, v) for a, v in zip("XYZ", centre)]
+        rows += [(tr("Length {axis}", axis=a), "size_%s" % a, v) for a, v in zip("XYZ", size)]
         self.axis = QtWidgets.QComboBox()
         for a in "XYZ":
             self.axis.addItem(a, a)
         self.axis.setCurrentIndex(2)
-        rows += [("Radius", "radius", tools.radius_round(size)), ("Height", "height", size[2])]
+        rows += [(tr("Radius"), "radius", tools.radius_round(size)), (tr("Height"), "height", size[2])]
         for text, key, value in rows:
             if key == "radius":
-                self.layout.addRow("Axis", self.axis)
+                self.layout.addRow(tr("Axis"), self.axis)
             field = taskui.DistanceField(value, on_change=lambda *_: self.update())
             field.widget.setObjectName("Fission180Boundary_" + key)
             self.fields[key] = field
             self.layout.addRow(text, field.widget)
         self.where = QtWidgets.QComboBox()
         self.where.setObjectName("Fission180BoundaryWhere")
-        self.where.addItem("Inside", True)
-        self.where.addItem("Outside", False)
-        self.layout.addRow("Select", self.where)
-        self.crossed = QtWidgets.QCheckBox("Intersected")
-        self.crossed.setToolTip("Also the bodies that lie partly in it")
+        self.where.addItem(tr("Inside"), True)
+        self.where.addItem(tr("Outside"), False)
+        self.layout.addRow(tr("Select"), self.where)
+        self.crossed = QtWidgets.QCheckBox(tr("Intersected"))
+        self.crossed.setToolTip(tr("Also the bodies that lie partly in it"))
         self.layout.addRow(self.crossed)
         self.overlay = None
         try:
@@ -300,7 +301,7 @@ def open_panel(panel):
         return None
     doc = App.ActiveDocument
     if doc is None or not tools.bodies(doc):
-        commands.tell("There is no body to select in this design yet.")
+        commands.tell(tr("There is no body to select in this design yet."))
         return None
     opened = panel(doc)
     Gui.Control.showDialog(opened)
@@ -326,7 +327,7 @@ class _ToolCommand:
 
 class InvertSelectionCommand(_ToolCommand):
     title = INVERT
-    tip = "Select everything of the same kind that is not selected, and let go of what is"
+    tip = tr("Select everything of the same kind that is not selected, and let go of what is")
     icon = "select"
 
     def run(self):
@@ -335,7 +336,7 @@ class InvertSelectionCommand(_ToolCommand):
 
 class SelectBySizeCommand(_ToolCommand):
     title = SIZE
-    tip = "Select the bodies between a smallest and a largest size (screws, washers)"
+    tip = tr("Select the bodies between a smallest and a largest size (screws, washers)")
     icon = SelectBySizePanel.icon
 
     def run(self):
@@ -344,7 +345,7 @@ class SelectBySizeCommand(_ToolCommand):
 
 class SelectByBoundaryCommand(_ToolCommand):
     title = BOUNDARY
-    tip = "Select the bodies inside or outside a box, a cylinder or a sphere"
+    tip = tr("Select the bodies inside or outside a box, a cylinder or a sphere")
     icon = SelectByBoundaryPanel.icon
 
     def run(self):

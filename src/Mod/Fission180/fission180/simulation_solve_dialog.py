@@ -20,13 +20,14 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, log, ui_icon, warn
+from . import bodies, log, mirror, ui_icon, warn
 from . import simulation_core as core
 from . import simulation_setup_core as score
 from . import simulation_studies_core as rules
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
 from .simulation_dialogs import FocusBack, tick_style
+from .i18n import tfmt, tjoin, tr, trn
 
 RUN = {
     "queue": [],  # studies waiting
@@ -76,10 +77,10 @@ def _status_text(study):
     sim = _sim()
     try:
         if sim.summary(study):
-            return "Out of date" if sim.out_of_date(study) else "Solved"
+            return tr("Out of date") if sim.out_of_date(study) else tr("Solved")
     except Exception:
         pass
-    return "Not solved"
+    return tr("Not solved")
 
 
 class SolveDialog(FocusBack, QtWidgets.QDialog):
@@ -89,12 +90,12 @@ class SolveDialog(FocusBack, QtWidgets.QDialog):
         super().__init__(Gui.getMainWindow())
         self.doc = doc
         self.setObjectName("Fission180SimSolve")
-        self.setWindowTitle("Solve")
+        self.setWindowTitle(tr("Solve"))
         layout = QtWidgets.QVBoxLayout(self)
-        layout.addWidget(QtWidgets.QLabel("Studies to solve"))
+        layout.addWidget(QtWidgets.QLabel(tr("Studies to solve")))
         self.table = QtWidgets.QTableWidget(0, 4)
         self.table.setObjectName("Fission180SimSolveStudies")
-        self.table.setHorizontalHeaderLabels(["Study", "Pre-check", "Status", ""])
+        self.table.setHorizontalHeaderLabels([tr("Study"), tr("Pre-check"), tr("Status"), ""])
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
         tick_style(self.table)
@@ -111,17 +112,17 @@ class SolveDialog(FocusBack, QtWidgets.QDialog):
             self.lights[study.Name] = (state, checks)
             light = QtWidgets.QTableWidgetItem(
                 ui_icon(score.light_icon(state)),
-                {"green": "Ready", "yellow": "Check", "red": "Cannot solve"}.get(state, ""),
+                {"green": tr("Ready"), "yellow": tr("Check"), "red": tr("Cannot solve")}.get(state, ""),
             )
-            light.setToolTip("\n".join(text for _l, text in checks) or score.light_text(state))
+            light.setToolTip(tjoin("\n", [text for _l, text in checks]) or score.light_text(state))
             self.table.setItem(row, 1, light)
             self.table.setItem(row, 2, QtWidgets.QTableWidgetItem(_status_text(study)))
             if state == "red":
                 # Fusion's Repair (research 3.10): next to a study that cannot solve
-                button = QtWidgets.QPushButton("Repair")
+                button = QtWidgets.QPushButton(tr("Repair"))
                 button.setObjectName("Fission180SimRepair")
                 button.setProperty("study", study.Name)
-                button.setToolTip("Take me to what stops %s from solving" % study.Label)
+                button.setToolTip(tr("Take me to what stops {study} from solving", study=study.Label))
                 button.clicked.connect(lambda _on=False, st=study: self._repair(st))
                 self.table.setCellWidget(row, 3, button)
         self.table.resizeColumnsToContents()
@@ -131,8 +132,8 @@ class SolveDialog(FocusBack, QtWidgets.QDialog):
         self.table.itemChanged.connect(lambda *_a: self._count())
         layout.addWidget(self.table)
         where = QtWidgets.QLabel(
-            "Solves on this computer (Gmsh meshes, CalculiX solves): no account, no cloud, no "
-            "tokens. The window stays usable while it solves; Cancel stops it at any time."
+            tr("Solves on this computer (Gmsh meshes, CalculiX solves): no account, no cloud, no "
+            "tokens. The window stays usable while it solves; Cancel stops it at any time.")
         )
         where.setObjectName("Fission180SimSolveWhere")
         where.setWordWrap(True)
@@ -145,11 +146,11 @@ class SolveDialog(FocusBack, QtWidgets.QDialog):
         layout.addWidget(self.message)
         buttons = QtWidgets.QHBoxLayout()
         buttons.addStretch(1)
-        self.go = QtWidgets.QPushButton("Solve")
+        self.go = QtWidgets.QPushButton(tr("Solve"))
         self.go.setObjectName("Fission180SimSolveGo")
         self.go.setDefault(True)
         self.go.clicked.connect(self._solve)
-        cancel = QtWidgets.QPushButton("Cancel")
+        cancel = QtWidgets.QPushButton(tr("Cancel"))
         cancel.setObjectName("Fission180SimSolveCancel")
         cancel.clicked.connect(self.reject)
         buttons.addWidget(self.go)
@@ -179,11 +180,11 @@ class SolveDialog(FocusBack, QtWidgets.QDialog):
                 state, checks = _ui().precheck_state(study)
                 if state == "red":
                     refused.append(
-                        "%s cannot solve: %s"
-                        % (study.Label, " ".join(t for level, t in checks if level == "error"))
+                        tr("{study} cannot solve: {problems}", study=study.Label,
+                           problems=tjoin(" ", [t for level, t in checks if level == "error"]))
                     )
             if refused:
-                self.message.setText("\n".join(refused + ["Repair takes you to what to fix."]))
+                self.message.setText(tjoin("\n", refused + [tr("Repair takes you to what to fix.")]))
                 return
             self.accept()
             start(chosen, "solve")
@@ -267,26 +268,26 @@ def repair(study):
             if item is None:
                 what = "precheck"
             else:
-                commands.tell("Repair: " + sentence)
+                commands.tell(tr("Repair: {sentence}", sentence=sentence))
                 simulation_panels.edit_item(item)
         elif what == "constraints":
-            commands.tell("Repair: " + sentence)
+            commands.tell(tr("Repair: {sentence}", sentence=sentence))
             simulation_panels.open_item(study, "constraint")
         elif what == "locations":
             from . import simulation_molding_ui
 
-            commands.tell("Repair: " + sentence)
+            commands.tell(tr("Repair: {sentence}", sentence=sentence))
             simulation_molding_ui.open_locations(study)
         elif what == "dof":
             if ui.STATE.get("dof"):
-                commands.tell("Repair: " + sentence)
+                commands.tell(tr("Repair: {sentence}", sentence=sentence))
             else:
                 simulation_dialogs.dof_view(study)  # (it says which bodies and how they move)
         elif what == "materials":
-            commands.tell("Repair: " + sentence)
+            commands.tell(tr("Repair: {sentence}", sentence=sentence))
             simulation_dialogs.open_materials(study)
         if what == "precheck":
-            commands.tell("Repair: " + sentence)
+            commands.tell(tr("Repair: {sentence}", sentence=sentence))
             simulation_dialogs.open_precheck(study)
         log("repair of %s: %s" % (study.Label, what))
         return what
@@ -305,7 +306,7 @@ def open_solve():
         return None
     if solving():
         show_status()
-        commands.tell("A solve is running: its progress is shown (Cancel stops it).")
+        commands.tell(tr("A solve is running: its progress is shown (Cancel stops it)."))
         return RUN["status"]
     dialog = SolveDialog(doc)
     dialog.show()
@@ -345,7 +346,7 @@ def start(studies, kind="solve"):
     if not studies:
         return False
     if solving():
-        commands.tell("A solve is running: wait for it or cancel it.")
+        commands.tell(tr("A solve is running: wait for it or cancel it."))
         return False
     if not commands.finish_open_dialog():
         return False
@@ -463,9 +464,9 @@ def _poll():
             job.cancel()
             RUN.setdefault("draining", []).append(job)
             RUN["job"] = None
-            _gone(RUN.get("label") or "The study")
-            RUN.setdefault("stage_at", {})[RUN.get("label") or "The study"] = job.stage
-            _after(None, "cancelled", "The study is gone.")
+            _gone(RUN.get("label") or tr("The study"))
+            RUN.setdefault("stage_at", {})[RUN.get("label") or tr("The study")] = job.stage
+            _after(None, "cancelled", tr("The study is gone."))
             return
         gone = [label for body, label in RUN.get("bodies") or [] if not bodies.alive(body)]
         if gone:
@@ -478,8 +479,9 @@ def _poll():
             _after(
                 study,
                 "cancelled",
-                "%s %s deleted while it solved: the solve stopped. Solve again for the design "
-                "as it is now." % (", ".join(gone), "was" if len(gone) == 1 else "were"),
+                trn("{names} was deleted while it solved: the solve stopped. Solve again for the design "
+                "as it is now.", "{names} were deleted while it solved: the solve stopped. Solve again for the design "
+                "as it is now.", len(gone), names=", ".join(gone)),
             )
             return
         thread = job._thread
@@ -498,12 +500,13 @@ def _poll():
             if state == "done" and RUN["kind"] == "mesh" and isinstance(job.summary, dict):
                 info = job.summary
                 if info.get("nodes"):
-                    message = "Mesh made: %s nodes, %s elements." % (
-                        info.get("nodes"),
-                        info.get("elements"),
+                    message = tr(
+                        "Mesh made: {nodes} nodes, {elements} elements.",
+                        nodes=info.get("nodes"),
+                        elements=info.get("elements"),
                     )
             if notes:
-                message = (message + " " if message else "") + " ".join(notes)
+                message = tjoin(" ", ([message] if message else []) + notes)
             RUN.setdefault("stage_at", {})[study.Name] = job.stage
             _after(study, state, message)
     except Exception as exc:
@@ -568,7 +571,7 @@ def _gone(label):
     is stopped; the progress window says so and keeps it in its list of earlier ones."""
     RUN["results"][label] = (
         "cancelled",
-        "%s is gone (its design was closed or the study deleted): its solve stopped." % label,
+        tr("{study} is gone (its design was closed or the study deleted): its solve stopped.", study=label),
     )
     RUN.setdefault("history", []).insert(
         0, (RUN.get("run", 0), time.strftime("%H:%M"), RUN["kind"], label, "cancelled", None)
@@ -630,22 +633,20 @@ def loose_result(study):
         strain = (data["stats"].get("strain") or {}).get("max")
         if core.bends_that_far(float(moved), float(strain or 0.0), size):
             return (
-                "Solved, but the model bends by %s, more than half its own size (%s): the load is "
+                tr("Solved, but the model bends by {moved}, more than half its own size ({size}): the load is "
                 "far too big for it. Check the size of the loads and their units and the study "
                 "material; these results are not meaningful (a static stress study is for small "
-                "movements)."
-                % (
-                    score.format_quantity(moved, "length", 3, length),
-                    score.format_quantity(size, "length", 3, length),
+                "movements).", 
+                    moved=score.format_quantity(moved, "length", 3, length),
+                    size=score.format_quantity(size, "length", 3, length),
                 )
             )
         return (
-            "Solved, but the model moved %s, more than half its own size (%s): it is not "
+            tr("Solved, but the model moved {moved}, more than half its own size ({size}): it is not "
             "held enough (a part can still turn or slide about what holds it). Check the "
-            "constraints (DOF View), then solve again: these results are not meaningful."
-            % (
-                score.format_quantity(moved, "length", 3, length),
-                score.format_quantity(size, "length", 3, length),
+            "constraints (DOF View), then solve again: these results are not meaningful.", 
+                moved=score.format_quantity(moved, "length", 3, length),
+                size=score.format_quantity(size, "length", 3, length),
             )
         )
     except Exception:
@@ -703,7 +704,7 @@ class StatusDialog(FocusBack, QtWidgets.QDialog):
     def __init__(self):
         super().__init__(Gui.getMainWindow())
         self.setObjectName("Fission180SimJobStatus")
-        self.setWindowTitle("Job Status")
+        self.setWindowTitle(tr("Job Status"))
         layout = QtWidgets.QVBoxLayout(self)
         self.title = QtWidgets.QLabel("")
         self.title.setObjectName("Fission180SimJobTitle")
@@ -732,10 +733,10 @@ class StatusDialog(FocusBack, QtWidgets.QDialog):
         layout.addWidget(self.message)
         buttons = QtWidgets.QHBoxLayout()
         buttons.addStretch(1)
-        self.cancel_button = QtWidgets.QPushButton("Cancel")
+        self.cancel_button = QtWidgets.QPushButton(tr("Cancel"))
         self.cancel_button.setObjectName("Fission180SimJobCancel")
         self.cancel_button.clicked.connect(cancel)
-        self.close_button = QtWidgets.QPushButton("Close")
+        self.close_button = QtWidgets.QPushButton(tr("Close"))
         self.close_button.setObjectName("Fission180SimJobClose")
         self.close_button.clicked.connect(self.hide)
         self.close_button.setAutoDefault(False)
@@ -770,9 +771,11 @@ def _beside_the_model(dialog):
     """In the lower right corner of the window: in its middle it lay over the results."""
     try:
         main = Gui.getMainWindow()
-        corner = main.mapToGlobal(QtCore.QPoint(main.width(), main.height()))
         frame = dialog.frameGeometry()
-        dialog.move(corner.x() - max(frame.width(), 460) - 16, corner.y() - max(frame.height(), 380) - 56)
+        wide = max(frame.width(), 460)
+        x = mirror.across(main.width(), main.width() - wide - 16, wide)
+        corner = main.mapToGlobal(QtCore.QPoint(x, main.height()))
+        dialog.move(corner.x(), corner.y() - max(frame.height(), 380) - 56)
     except Exception as exc:
         log("job status: its place: %s" % exc)
 
@@ -881,11 +884,14 @@ def _update_status(final=False):
         stages = list(RUN.get("stages") or stages)
         if job is not None and study is not None:
             _short(dialog, False)
-            what = "Meshing" if RUN["kind"] == "mesh" else "Solving"
-            dialog.title.setText("%s %s on this computer" % (what, study.Label))
+            dialog.title.setText(
+                tr("Meshing {study} on this computer", study=study.Label)
+                if RUN["kind"] == "mesh"
+                else tr("Solving {study} on this computer", study=study.Label)
+            )
             rows = score.stage_rows(job.stage, job.state, stages)
             dialog.elapsed.setText(
-                "Elapsed: %s" % score.elapsed_text(time.time() - (RUN["started"] or time.time()))
+                tr("Elapsed: {time}", time=score.elapsed_text(time.time() - (RUN["started"] or time.time())))
             )
             done = sum(1 for r in rows if r[2] == "done")
             dialog.bar.setValue(int(100.0 * done / max(len(rows), 1)))
@@ -893,7 +899,7 @@ def _update_status(final=False):
                 dialog.bar.setValue(int(100.0 * job.progress))
             note = job.message
             if RUN["waiting"]:
-                note = "Waiting for the open command to finish (OK or Cancel), then it goes on."
+                note = tr("Waiting for the open command to finish (OK or Cancel), then it goes on.")
             dialog.message.setStyleSheet("")
             dialog.message.setText(note)
             _fill_stages(dialog, rows)
@@ -906,11 +912,11 @@ def _update_status(final=False):
             dialog.close_button.setDefault(True)
             results = RUN["results"]
             if not RUN.get("run"):
-                dialog.title.setText("Nothing solved yet in this session")
+                dialog.title.setText(tr("Nothing solved yet in this session"))
                 dialog.message.setStyleSheet("")
                 dialog.message.setText(
-                    "SOLVE > Solve (or Generate Mesh) runs here: its stages, the time it takes "
-                    "and Cancel show in this window, and each solve stays listed."
+                    tr("SOLVE > Solve (or Generate Mesh) runs here: its stages, the time it takes "
+                    "and Cancel show in this window, and each solve stays listed.")
                 )
                 dialog.bar.setValue(0)
                 dialog.stages.clear()
@@ -918,7 +924,7 @@ def _update_status(final=False):
             if failed:
                 name, (state, message) = failed[-1]
                 _study, label = _result_study(name)
-                dialog.title.setText("%s: %s" % (label, score.STATE_WORDS.get(state, state)))
+                dialog.title.setText(tfmt("{study}: {state}", study=label, state=score.STATE_WORDS.get(state, state)))
                 at = RUN.get("stage_at", {}).get(name)
                 if state == "suspect":  # (solved, but the model moved too far)
                     _fill_stages(dialog, score.stage_rows("results", "done", stages))
@@ -931,17 +937,15 @@ def _update_status(final=False):
                 dialog.message.setText(message or "")
                 dialog.bar.setValue(0)
             elif results:
-                dialog.title.setText("Done")
+                dialog.title.setText(tr("Done"))
                 dialog.message.setStyleSheet("")
-                said = " ".join(m for _state, m in results.values() if m and m != "Done")
-                dialog.message.setText(
-                    (said + " " if said else "")
-                    + (
-                        "The mesh is shown on the model."
-                        if RUN["kind"] == "mesh"
-                        else "The results are shown (RESULTS tab)."
-                    )
+                said = [m for _state, m in results.values() if m and m != "Done"]
+                said.append(
+                    tr("The mesh is shown on the model.")
+                    if RUN["kind"] == "mesh"
+                    else tr("The results are shown (RESULTS tab).")
                 )
+                dialog.message.setText(tjoin(" ", said))
                 dialog.bar.setValue(100)
                 rows = score.stage_rows("results", "done", stages)
                 _fill_stages(dialog, rows)
@@ -959,7 +963,7 @@ def _fill_stages(dialog, rows):
             dialog.stages.addItem(words)
     for i, (_key, words, status) in enumerate(rows):
         item = dialog.stages.item(i)
-        item.setText("%s  (%s)" % (words, score.STATE_WORDS.get(status, status).lower()))
+        item.setText(tfmt("{stage}  ({state})", stage=words, state=score.STATE_WORDS.get(status, status).lower()))
         item.setIcon(ui_icon(STATUS_ICONS.get(status, "sim_stage_waiting")))
         item.setData(QtCore.Qt.UserRole, status)
 
@@ -974,24 +978,24 @@ def _fill_studies(dialog):
         target = (obj.Document.Name, name) if (obj is not None and state == "done") else None
         rows.append(
             (
-                "%s: %s" % (label, score.STATE_WORDS.get(state, state)),
+                tfmt("{study}: {state}", study=label, state=score.STATE_WORDS.get(state, state)),
                 target if RUN["kind"] == "solve" else None,
                 False,
             )
         )
     if RUN["study"] is not None and bodies.alive(RUN["study"]):
-        rows.append(("%s: running" % RUN["study"].Label, None, False))
+        rows.append((tr("{study}: running", study=RUN["study"].Label), None, False))
     for study in RUN["queue"]:
         if bodies.alive(study):
-            rows.append(("%s: waiting" % study.Label, None, False))
+            rows.append((tr("{study}: waiting", study=study.Label), None, False))
     for run, when, kind, label, state, target in RUN.get("history", []):
         if run == RUN.get("run"):
             continue  # (this run's own are above)
-        text = "Earlier, %s: %s%s: %s" % (
-            when,
-            "Mesh of " if kind == "mesh" else "",
-            label,
-            score.STATE_WORDS.get(state, state),
+        said = {"time": when, "study": label, "state": score.STATE_WORDS.get(state, state)}
+        text = (
+            tr("Earlier, {time}: Mesh of {study}: {state}", **said)
+            if kind == "mesh"
+            else tr("Earlier, {time}: {study}: {state}", **said)
         )
         rows.append((text, target if (kind == "solve" and state == "done") else None, True))
     if [dialog.studies.item(i).text() for i in range(dialog.studies.count())] != [
@@ -1002,7 +1006,7 @@ def _fill_studies(dialog):
             item = QtWidgets.QListWidgetItem(text)
             if target is not None:
                 item.setData(QtCore.Qt.UserRole, list(target))
-                item.setToolTip("Double-click to show its results")
+                item.setToolTip(tr("Double-click to show its results"))
             if earlier:
                 item.setForeground(QtGui.QBrush(QtGui.QColor("#9aa4b2")))
             dialog.studies.addItem(item)
@@ -1020,7 +1024,7 @@ def _show_row(item):
         if study is None or not _sim().summary(study):
             from . import commands
 
-            commands.tell("Those results are gone (the study was deleted or solved again).")
+            commands.tell(tr("Those results are gone (the study was deleted or solved again)."))
             return
         _ui().open_results(study)
     except Exception as exc:
@@ -1054,14 +1058,14 @@ def generate_mesh(study):
         return False
     if solving():
         commands.tell(
-            "A solve is running: Generate Mesh waits for it to end (or cancel it in Job Status)."
+            tr("A solve is running: Generate Mesh waits for it to end (or cancel it in Job Status).")
         )
         return False
     if not _sim().study_bodies(study):
         from . import simulation_lattice
 
-        said = "%s has no solid body to mesh. %s" % (study.Label, simulation_lattice.refused(study.Document))
-        commands.tell(said.strip())
+        said = [tr("{study} has no solid body to mesh.", study=study.Label), simulation_lattice.refused(study.Document)]
+        commands.tell(tjoin(" ", [s for s in said if s]))
         return False
     if not commands.finish_open_dialog():
         return False
@@ -1144,6 +1148,6 @@ def toggle_mesh():
     if study is None:
         return False
     if mesh_object(study) is None:
-        commands.tell("No mesh yet: SOLVE > Generate Mesh makes it.")
+        commands.tell(tr("No mesh yet: SOLVE > Generate Mesh makes it."))
         return False
     return show_mesh(study)

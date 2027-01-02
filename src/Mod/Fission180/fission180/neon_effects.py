@@ -85,8 +85,8 @@ _state = {
 }
 
 # OpenGL renderers that draw with the processor: every pixel over the 3D view costs a frame time
-SOFTWARE_GL = ("llvmpipe", "softpipe", "swrast", "software rasterizer", "gdi generic",
-               "microsoft basic render", "swiftshader")
+SOFTWARE_GL = ("llvmpipe", "softpipe", "swrast", "software rasterizer", "gdi generic",  # no-tr
+               "microsoft basic render", "swiftshader")  # no-tr
 
 
 # -- settings ----------------------------------------------------------------------------------

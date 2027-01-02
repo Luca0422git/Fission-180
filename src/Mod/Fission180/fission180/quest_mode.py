@@ -120,7 +120,7 @@ from . import quest_mode_core as core
 WATCH_MS = 1000  # how often Quest mode looks whether VR still runs
 SETTLE_POLL_MS = 250  # how often it looks whether Fission's start has settled (to empty the cache)
 SETTLE_MAX_POLLS = 240  # (a minute: then it empties the cache anyway)
-SPLASH = ("User parameter:BaseApp/Preferences/General", "ShowSplasher")
+SPLASH = ("User parameter:BaseApp/Preferences/General", "ShowSplasher")  # no-tr
 
 STATE = {
     "mode": None,  # quest_mode_core.mode() (None: a PC)
@@ -187,7 +187,7 @@ def _android(name, *args):
 
         return getattr(quest_android, name)(*args)
     except Exception as exc:
-        _warn_once("the Android side (%s)" % name, exc)
+        _warn_once("the Android side (%s)" % name, exc)  # no-tr
         return None
 
 
@@ -205,17 +205,17 @@ def at_init():
         App.ParamGet(SPLASH[0]).SetBool(SPLASH[1], False)
         log("Quest mode: %s. VR is the only screen; the start-up code of FreeCAD's %s is not run"
             % (core.describe(mode()), ", ".join(core.SKIPPED_GUI_ADDONS)))
-        _progress("Init.py: Quest mode on (%s)" % core.describe(mode()), first=True)
+        _progress("Init.py: Quest mode on (%s)" % core.describe(mode()), first=True)  # no-tr
         _android("step", "Fission")  # (the status screen's start steps)
         try:
             from . import quest_gl
 
             quest_gl.at_init()  # (FreeCAD's save thumbnail off: one OpenGL context, VR's)
         except Exception as exc:
-            _warn_once("the save thumbnail", exc)
+            _warn_once("the save thumbnail", exc)  # no-tr
         return True
     except Exception as exc:
-        _warn_once("at start", exc)
+        _warn_once("at start", exc)  # no-tr
         return False
 
 
@@ -276,7 +276,7 @@ class _Hook:
                         elif kind == quit_event and isinstance(obj, application):
                             return _quit_asked()
                     except Exception as exc:
-                        _warn_once("a window shown", exc)
+                        _warn_once("a window shown", exc)  # no-tr
                     return False
 
             cls.cls = WindowHook
@@ -325,7 +325,7 @@ def make_active(window):
         STATE["activated"] += 1
         return True
     except Exception as exc:
-        _warn_once("the active window", exc)
+        _warn_once("the active window", exc)  # no-tr
         return False
 
 
@@ -360,7 +360,7 @@ def _keep_one_active():
         if active() and QtWidgets.QApplication.activeWindow() is None:
             return make_active(main_window())
     except Exception as exc:
-        _warn_once("the active window", exc)
+        _warn_once("the active window", exc)  # no-tr
     return False
 
 
@@ -440,7 +440,7 @@ def _hide_modal_window():
             function.argtypes = [ctypes.c_void_p]
             _QT_GUI["hide_modal"] = function
             return function
-    _warn_once("a closed message box", "Qt's hideModalWindow was not found (message boxes are not modal to Qt "
+    _warn_once("a closed message box", "Qt's hideModalWindow was not found (message boxes are not modal to Qt "  # no-tr
                "while they are up instead: _box_shown)")
     return None
 
@@ -523,7 +523,7 @@ def modal_box():
     try:
         return STATE["boxes"].top(_up)
     except Exception as exc:
-        _warn_once("the message box up", exc)
+        _warn_once("the message box up", exc)  # no-tr
         return None
 
 
@@ -554,7 +554,7 @@ def quiet_view_frame(widget):
         STATE["quiet_parts"] += 1
         return True
     except Exception as exc:
-        _warn_once("the 3D view's frame", exc)
+        _warn_once("the 3D view's frame", exc)  # no-tr
         return False
 
 
@@ -626,7 +626,7 @@ def _quit_asked():
             QtCore, QtWidgets = _qt()
             QtCore.QTimer.singleShot(100, QtWidgets.QApplication.quit)
             return True
-        _keep_work_and_close("Fission is asked to quit while nobody can answer")
+        _keep_work_and_close("Fission is asked to quit while nobody can answer")  # no-tr
     if main.close():
         STATE["quitting"] = True
         return False
@@ -697,7 +697,7 @@ def _symbol_fonts():
 
         STATE["fonts"] = android_fonts.install()
     except Exception as exc:
-        _warn_once("the symbol fonts", exc)
+        _warn_once("the symbol fonts", exc)  # no-tr
 
 
 def _flat():
@@ -708,7 +708,7 @@ def _flat():
 
         return flat_mode.at_gui_init()
     except Exception as exc:
-        _warn_once("flat mode", exc)
+        _warn_once("flat mode", exc)  # no-tr
         return False
 
 
@@ -733,9 +733,9 @@ def at_gui_init():
 
         app = QtWidgets.QApplication.instance()
         if app is None:
-            raise RuntimeError("no QApplication yet")
+            raise RuntimeError("no QApplication yet")  # no-tr
     except Exception as exc:
-        _warn_once("at window start", exc)
+        _warn_once("at window start", exc)  # no-tr
         return False
     _symbol_fonts()  # (first: before any window of the phone or VR draws text; a phone too)
     # (Android: designs in the shared Documents folder; before the flat check, so a phone gets it
@@ -743,31 +743,31 @@ def at_gui_init():
     _android("apply_designs_folder")
     if _flat():  # (FLAT HOOK: a phone or tablet, no VR runtime: fission180/flat_mode.py)
         return False
-    launch = "VR's start"
-    hook = "the window hook"
+    launch = "VR's start"  # no-tr
+    hook = "the window hook"  # no-tr
     steps = [
         # after Fission's own start (InitGui.py scheduled it before this runs)
         (launch, lambda: QtCore.QTimer.singleShot(0, _launch)),
-        ("the phone keyboard off", lambda: app.setAutoSipEnabled(False)),  # (VR has its own)
-        ("Qt's own file dialogs", lambda: QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_DontUseNativeDialogs, True)),
-        ("the designs folder", lambda: None),  # (done above, before the flat check)
-        ("quitting cleanly", lambda: app.aboutToQuit.connect(_quitting)),
-        ("saving when Fission leaves the front", lambda: app.applicationStateChanged.connect(_app_state)),
+        ("the phone keyboard off", lambda: app.setAutoSipEnabled(False)),  # (VR has its own)  # no-tr
+        ("Qt's own file dialogs", lambda: QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_DontUseNativeDialogs, True)),  # no-tr
+        ("the designs folder", lambda: None),  # (done above, before the flat check)  # no-tr
+        ("quitting cleanly", lambda: app.aboutToQuit.connect(_quitting)),  # no-tr
+        ("saving when Fission leaves the front", lambda: app.applicationStateChanged.connect(_app_state)),  # no-tr
         (hook, lambda: _install_hook(app), launch),
-        ("the main window off the screen", lambda: _off_screen(Gui.getMainWindow()), hook),
-        ("FreeCAD's hidden OpenGL widget", lambda: _hide_freecad_gl(Gui.getMainWindow())),
-        ("the windows already up off the screen", lambda: _windows_up_off_screen(app), hook),
-        ("opening in Fission", _open_in_fission),
-        ("one OpenGL context", _one_gl_context),
-        ("the Quest's shell", _quest_shell),
+        ("the main window off the screen", lambda: _off_screen(Gui.getMainWindow()), hook),  # no-tr
+        ("FreeCAD's hidden OpenGL widget", lambda: _hide_freecad_gl(Gui.getMainWindow())),  # no-tr
+        ("the windows already up off the screen", lambda: _windows_up_off_screen(app), hook),  # no-tr
+        ("opening in Fission", _open_in_fission),  # no-tr
+        ("one OpenGL context", _one_gl_context),  # no-tr
+        ("the Quest's shell", _quest_shell),  # no-tr
     ]
-    result = core.run_steps(steps, lambda name, exc: _warn_once("at window start: %s" % name, exc))
+    result = core.run_steps(steps, lambda name, exc: _warn_once("at window start: %s" % name, exc))  # no-tr
     STATE["gui_steps"] = result
-    _progress("window start: %d steps done%s" % (len(result["done"]), "" if launch in result["done"]
-                                                 else " (VR's start could not be scheduled)"))
+    _progress("window start: %d steps done%s" % (len(result["done"]), "" if launch in result["done"]  # no-tr
+                                                 else " (VR's start could not be scheduled)"))  # no-tr
     if launch not in result["done"]:
         return False
-    _android("step", "Quest mode")
+    _android("step", "Quest mode")  # no-tr
     log("Quest mode: windows off the screen, the 3D view does not draw, VR starts by itself%s"
         % ("" if not result["failed"] and not result["skipped"]
            else " (not done: %s)" % ", ".join(result["failed"] + result["skipped"])))
@@ -791,7 +791,7 @@ def _refused(why):
 
         vr_messages.say(text, "refusal")
     except Exception as exc:
-        _warn_once("VR's message line", exc)
+        _warn_once("VR's message line", exc)  # no-tr
 
 
 def _guard_exits(vr_view):
@@ -811,7 +811,7 @@ def _guard_exits(vr_view):
                     _refused("toggle")
                     return True
             except Exception as exc:
-                _warn_once("the VR command", exc)
+                _warn_once("the VR command", exc)  # no-tr
             return original_toggle(view)
 
         toggle.__wrapped__ = original_toggle
@@ -849,14 +849,14 @@ def _guard_exits(vr_view):
             view_ui._vr_stop = _vr_stop
             guarded.append("escape")
     except Exception as exc:
-        _warn_once("Esc in View", exc)
+        _warn_once("Esc in View", exc)  # no-tr
     if "tell" not in guarded and callable(getattr(vr_view, "_tell", None)):
         original_tell = vr_view._tell
 
         def _tell(text):
             """Quest mode: a VR start problem goes to the report view, once per kind (and to
             vr-status.txt in the results folder)."""
-            _vr_status("problem: %s" % text)
+            _vr_status("problem: %s" % text)  # no-tr
             STATE["last_problem"] = text  # (the status screen says it when VR cannot start)
             if text in STATE["told"]:
                 return
@@ -940,16 +940,16 @@ def _viewcube_held():
 def _prepare_steps():
     """VR made ready for the Quest, step by step (_launch runs them, each on its own)."""
     return [
-        ("the window's size", _window_size),
-        ("VR with no design in front", _empty_start),
-        ("every window shown in VR", _all_windows_in_vr),
-        ("message boxes modal in VR", _modal_boxes_in_vr),
-        ("VR's text keyboard", _keyboard_layer),
-        ("tooltips in VR's message line", _tooltips_in_vr),
-        ("VR's ways out guarded", lambda: _guard_exits(_vr())),
-        ("the ≡ menu's Quit", _quit_in_menu),
-        ("the browser and timeline rest while the X panel is closed", _x_panel_rests),
-        ("the ViewCube off", _viewcube_held),
+        ("the window's size", _window_size),  # no-tr
+        ("VR with no design in front", _empty_start),  # no-tr
+        ("every window shown in VR", _all_windows_in_vr),  # no-tr
+        ("message boxes modal in VR", _modal_boxes_in_vr),  # no-tr
+        ("VR's text keyboard", _keyboard_layer),  # no-tr
+        ("tooltips in VR's message line", _tooltips_in_vr),  # no-tr
+        ("VR's ways out guarded", lambda: _guard_exits(_vr())),  # no-tr
+        ("the ≡ menu's Quit", _quit_in_menu),  # no-tr
+        ("the browser and timeline rest while the X panel is closed", _x_panel_rests),  # no-tr
+        ("the ViewCube off", _viewcube_held),  # no-tr
     ]
 
 
@@ -999,11 +999,11 @@ def _launch():
         return
     steps = [(name, fn) for name, fn in _prepare_steps()] + [
         ("VR started", try_start),
-        ("the watch", _start_watch),
-        ("the OpenGL guard", _guard_scenes),
-        ("the active window", _keep_one_active),
-        ("the parts VR never shows quiet", quiet_unseen_parts),
-        ("the source cache", lambda: _empty_cache_when_settled(0)),
+        ("the watch", _start_watch),  # no-tr
+        ("the OpenGL guard", _guard_scenes),  # no-tr
+        ("the active window", _keep_one_active),  # no-tr
+        ("the parts VR never shows quiet", quiet_unseen_parts),  # no-tr
+        ("the source cache", lambda: _empty_cache_when_settled(0)),  # no-tr
     ]
     STATE["launch_steps"] = core.run_steps(steps, lambda name, exc: _warn_once("starting VR: %s" % name, exc))
 
@@ -1027,24 +1027,24 @@ def try_start(now=None):
         if mode() == core.TEST_FAKE and getattr(vr_view, "XR_MODULE", None) is None:
             return False  # (a PC test with the pretend headset: it starts VR once it gave it)
         if not vr_view.available():
-            if restarts.failed(now, "no VR module"):
+            if restarts.failed(now, "no VR module"):  # no-tr
                 warn("Quest mode: this build has no VR module (Fission180XR): nothing can be shown")
-                _vr_status("problem: this build has no VR module (Fission180XR)")
-            _android("vr_failed", "no VR module")
+                _vr_status("problem: this build has no VR module (Fission180XR)")  # no-tr
+            _android("vr_failed", "no VR module")  # no-tr
             return False
-        _progress_once("vr tried", "VR start tried")
+        _progress_once("vr tried", "VR start tried")  # no-tr
         STATE["last_problem"] = None
         if vr_view.start():
             restarts.started(now)
-            text = "VR started (%s)" % (vr_view.STATE.get("doc") or "no design in front yet")
+            text = "VR started (%s)" % (vr_view.STATE.get("doc") or "no design in front yet")  # no-tr
             log("Quest mode: %s" % text)
             _vr_status(text)
-            _progress_once("vr started", "VR started")
+            _progress_once("vr started", "VR started")  # no-tr
             _android("vr_started")
             return True
         if restarts.failed(now, "start"):
             log("Quest mode: VR did not start; trying again in %.0f s" % restarts.delay())
-        _android("vr_failed", STATE.get("last_problem") or "VR did not say why")
+        _android("vr_failed", STATE.get("last_problem") or "VR did not say why")  # no-tr
         return False
     except Exception as exc:
         _warn_once("starting VR", exc)
@@ -1070,13 +1070,13 @@ def _watch():
                 _android("vr_started")
             return
         if _exit_asked():
-            _leave("the Quest asked Fission 180 to quit")
+            _leave("the Quest asked Fission 180 to quit")  # no-tr
             return
         if restarts.started_at is not None:
             restarts.ended(now)
-            ended = vr_view.status() or "the headset left"
+            ended = vr_view.status() or "the headset left"  # no-tr
             log("Quest mode: VR ended (%s); starting it again" % ended)
-            _vr_status("VR ended (%s); starting it again" % ended)
+            _vr_status("VR ended (%s); starting it again" % ended)  # no-tr
         try_start(now)
     except Exception as exc:
         _warn_once("watching VR", exc)
@@ -1086,7 +1086,7 @@ def _quitting():
     """Fission quits: VR ends cleanly (its session, its OpenGL context) and is not started again."""
     try:
         STATE["quitting"] = True
-        _progress("Fission quits")
+        _progress("Fission quits")  # no-tr
         timer, STATE["watch"] = STATE.get("watch"), None
         if timer is not None:
             timer.stop()
@@ -1101,7 +1101,7 @@ def _quitting():
 
             quest_gl.remove()
         except Exception as exc:
-            _warn_once("quitting (the OpenGL guards)", exc)
+            _warn_once("quitting (the OpenGL guards)", exc)  # no-tr
         vr_view = _vr()
         if vr_view.running():
             vr_view.stop()
@@ -1121,12 +1121,12 @@ def _app_state(state):
         name = core.app_state_name(state)
         log("Quest mode: Fission is %s now (Qt's application state)" % name)
         if core.save_on_state(before, state):
-            save_work("Fission is %s" % name)
+            save_work("Fission is %s" % name)  # no-tr
     except Exception as exc:
-        _warn_once("the application state", exc)
+        _warn_once("the application state", exc)  # no-tr
 
 
-def save_work(why, even_busy=False, who="Quest mode"):
+def save_work(why, even_busy=False, who="Quest mode"):  # no-tr
     """Every changed design's recovery copy (versions_ui's Recovery: a design with no change
     since its last copy is not written again; even_busy: also while a command runs) and
     FreeCAD's settings (user.cfg: FreeCAD writes it only at a clean exit) written now, each part
@@ -1170,7 +1170,7 @@ def _exit_asked():
             STATE["exit_asked"] = True
             log("Quest mode: the Quest asked Fission to quit (the VR session ended with EXITING)")
     except Exception as exc:
-        _warn_once("why VR ended", exc)
+        _warn_once("why VR ended", exc)  # no-tr
     return STATE["exit_asked"]
 
 
@@ -1219,10 +1219,10 @@ def _keep_work_and_close(why):
                 versions_ui.close_without_asking(doc)
 
     steps = [
-        ("the recovery copies and settings", lambda: save_work(why, even_busy=True)),
-        ("the copies kept", keep),
-        ("the edit left", leave_edit),
-        ("the designs closed", close_designs),
+        ("the recovery copies and settings", lambda: save_work(why, even_busy=True)),  # no-tr
+        ("the copies kept", keep),  # no-tr
+        ("the edit left", leave_edit),  # no-tr
+        ("the designs closed", close_designs),  # no-tr
     ]
     STATE["left"] = core.run_steps(steps, lambda name, exc: _warn_once("%s: %s" % (why, name), exc))
     return STATE["left"]
@@ -1248,8 +1248,8 @@ def _leave(why):
         if _still_working():
             return  # (asked again at the next look: _exit_asked)
         log("Quest mode: %s: the work is kept as recovery copies and Fission quits" % why)
-        _progress("leaving: %s" % why)
-        _vr_status("VR ended: %s; Fission quits" % why)
+        _progress("leaving: %s" % why)  # no-tr
+        _vr_status("VR ended: %s; Fission quits" % why)  # no-tr
         _keep_work_and_close(why)
         QtCore, _QtWidgets = _qt()
         QtCore.QTimer.singleShot(0, _quit_app)  # (what closing the designs set going runs first)
@@ -1279,7 +1279,7 @@ def quit_fission():
         if main is None:
             return False
         log("Quest mode: %s (the ≡ menu)" % core.QUIT_LABEL)
-        _progress("quit asked: %s" % core.QUIT_LABEL)
+        _progress("quit asked: %s" % core.QUIT_LABEL)  # no-tr
         closed = bool(main.close())
         if closed:
             STATE["quitting"] = True
@@ -1308,7 +1308,7 @@ def _progress(text, first=False):
             handle.write(core.progress_line(time.time(), text))
         return True
     except Exception as exc:
-        _warn_once("writing %s" % core.PROGRESS_FILE, exc)
+        _warn_once("writing %s" % core.PROGRESS_FILE, exc)  # no-tr
         return False
 
 
@@ -1331,7 +1331,7 @@ def _vr_status(text):
             handle.write(core.progress_line(time.time(), text))
         return True
     except Exception as exc:
-        _warn_once("writing %s" % core.VR_STATUS_FILE, exc)
+        _warn_once("writing %s" % core.VR_STATUS_FILE, exc)  # no-tr
         return False
 
 
@@ -1361,14 +1361,14 @@ def _empty_cache_when_settled(polls):
         try:
             quiet_unseen_parts()
         except Exception as exc:
-            _warn_once("the parts VR never shows", exc)
+            _warn_once("the parts VR never shows", exc)  # no-tr
         try:
             empty_source_cache()
         except Exception as exc:
-            _warn_once("emptying the source cache", exc)
+            _warn_once("emptying the source cache", exc)  # no-tr
         _set_aside_at_start()
     except Exception as exc:
-        _warn_once("emptying the source cache", exc)
+        _warn_once("emptying the source cache", exc)  # no-tr
 
 
 # -- Python's garbage collector: the long-lived objects set aside (gc.freeze) ---------------------
@@ -1408,9 +1408,9 @@ def set_aside(action, why, collector=None):
 def _set_aside_at_start():
     """Once Fission's start has settled (after the source cache went): set_aside."""
     try:
-        set_aside(STATE["freezes"].settled(_design_names()), "the start has settled")
+        set_aside(STATE["freezes"].settled(_design_names()), "the start has settled")  # no-tr
     except Exception as exc:
-        _warn_once("setting long-lived objects aside", exc)
+        _warn_once("setting long-lived objects aside", exc)  # no-tr
 
 
 def _set_aside_after_open():
@@ -1420,9 +1420,9 @@ def _set_aside_after_open():
 
         action = STATE["freezes"].look(_design_names(), busy=doc_epoch.busy())
         if action is not None:
-            set_aside(action, "a design was closed" if action == core.REFREEZE else "a design was opened")
+            set_aside(action, "a design was closed" if action == core.REFREEZE else "a design was opened")  # no-tr
     except Exception as exc:
-        _warn_once("setting long-lived objects aside", exc)
+        _warn_once("setting long-lived objects aside", exc)  # no-tr
 
 
 def status():

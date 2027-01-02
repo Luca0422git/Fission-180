@@ -31,16 +31,17 @@ from . import ui_icon_path, value_limits, warn
 from . import plastic  # plastic rule defaults (plastic-1)
 from .compat import QtWidgets
 from .taskui import DistanceField, ValueBoxes
+from .i18n import known_text, tfmt, tjoin, tr, trn
 
 PICK_HELP = (
-    "Click faces to take away (click one again to drop it).\n"
-    "Pick the body in the browser to make it hollow."
+    tr("Click faces to take away (click one again to drop it).\n"
+    "Pick the body in the browser to make it hollow.")
 )
 ARROW_LENGTH = 2.2  # the arrow's length in units of the handle size (ball, shaft, head)
-DIRECTION_ITEMS = [("Inside", "inside"), ("Outside", "outside"), ("Both", "both")]
+DIRECTION_ITEMS = [(tr("Inside"), "inside"), (tr("Outside"), "outside"), (tr("Both"), "both")]
 TYPE_ITEMS = [
-    ("Sharp", "sharp", True, "Walls meet in sharp corners outside the part"),
-    ("Rounded", "rounded", True, "Walls meet in rounded corners outside the part"),
+    (tr("Sharp"), "sharp", True, tr("Walls meet in sharp corners outside the part")),
+    (tr("Rounded"), "rounded", True, tr("Walls meet in rounded corners outside the part")),
 ]
 
 
@@ -98,19 +99,19 @@ def start_body(preferred=None):
     return (candidates[0] if candidates else None), None
 
 
-TRYING = "Trying this wall…"
+TRYING = tr("Trying this wall…")
 
 
 class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.LivePanel):
-    title = "Shell"
+    title = tr("Shell")
     icon = "shell"
     # While a wall arrow is dragged the walls follow it as a picture (live_shapes) and the
     # exact shell is built once the mouse rests or is let go (taskui.Panel.schedule(settle))
-    LIVE_NAME = "Shell live picture"
+    LIVE_NAME = "Shell live picture"  # no-tr (the log)
     last = None  # the most recent panel (tests and diagnostics)
 
     def __init__(self, doc, feature=None, picks=None, body=None):
-        super().__init__(doc, "Shell" if feature is None else "Edit Shell")
+        super().__init__(doc, tr("Shell") if feature is None else tr("Edit Shell"))
         ShellPanel.last = self
         self.target = feature
         self.editing = feature is not None
@@ -154,38 +155,38 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
         try:
             self._start(picks or [])
         except Exception as exc:  # never leave a half-open dialog without a reason
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
             warn("Shell could not start picking: %s" % exc)
 
     # -- layout -------------------------------------------------------------------------
     def _build(self):
-        self.selection = hole_common.SelectionField(self, "faces", "Select")
+        self.selection = hole_common.SelectionField(self, "faces", tr("Select"))
         self.selection.set_active(True)
         self.selection.button.setToolTip(PICK_HELP)
-        self.layout.addRow("Faces/Body", self.selection.widget)
+        self.layout.addRow(tr("Faces/Body"), self.selection.widget)
         self.help = QtWidgets.QLabel(PICK_HELP)
         self.help.setWordWrap(True)
         self.help.setStyleSheet("color: #9aa4b1;")
         self.layout.addRow(self.help)
         self.tangent = QtWidgets.QCheckBox()
         self.tangent.setChecked(bool(self.options.get("tangent", True)))
-        self.tangent.setToolTip("Also take away the faces that continue a picked face smoothly")
+        self.tangent.setToolTip(tr("Also take away the faces that continue a picked face smoothly"))
         self.tangent.toggled.connect(self._tangent_toggled)
-        self.layout.addRow("Tangent Chain", self.tangent)
+        self.layout.addRow(tr("Tangent Chain"), self.tangent)
         self.inside = DistanceField(self.options["inside"], on_change=self._inside_typed)
         self.inside.widget.setProperty("minimum", 0.0)
-        self.inside_label = QtWidgets.QLabel("Inside Thickness")
+        self.inside_label = QtWidgets.QLabel(tr("Inside Thickness"))
         self.layout.addRow(self.inside_label, self.inside.widget)
         self.outside = DistanceField(self.options["outside"], on_change=self._outside_typed)
         self.outside.widget.setProperty("minimum", 0.0)
-        self.outside_label = QtWidgets.QLabel("Outside Thickness")
+        self.outside_label = QtWidgets.QLabel(tr("Outside Thickness"))
         self.layout.addRow(self.outside_label, self.outside.widget)
         self.direction = pickpanel.combo(DIRECTION_ITEMS, self.options["direction"])
         self.direction.currentIndexChanged.connect(self._direction_changed)
-        self.layout.addRow("Direction", self.direction)
+        self.layout.addRow(tr("Direction"), self.direction)
         self.shell_type = pickpanel.combo(TYPE_ITEMS, self.options["shell_type"])
         self.shell_type.currentIndexChanged.connect(self._type_changed)
-        self.layout.addRow("Shell Type", self.shell_type)
+        self.layout.addRow(tr("Shell Type"), self.shell_type)
         self.formula_label = QtWidgets.QLabel("")
         self.formula_label.setWordWrap(True)
         self.formula_label.setStyleSheet("color: #b8c7d9;")
@@ -208,7 +209,7 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
     # -- starting -----------------------------------------------------------------------
     def _start(self, picks):
         if self.base is None:
-            self.say("⚠ Make a solid first (Create Sketch, then Extrude).")
+            self.say(tr("⚠ Make a solid first (Create Sketch, then Extrude)."))
             return
         for obj, short in picks:
             if not short and obj.TypeId == "PartDesign::Body":
@@ -244,11 +245,15 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
             if self.whole or len(names) < len(self.base.Shape.Faces) or len(self.picked) == len(names):
                 return ""
             return (
-                "Tangent Chain takes every face of this body away, since they all run on smoothly from "
-                "the one you clicked. Turn Tangent Chain off to take away only that one."
+                tr("Tangent Chain takes every face of this body away, since they all run on smoothly from "
+                "the one you clicked. Turn Tangent Chain off to take away only that one.")
             )
         except Exception:
             return ""
+
+    def _with_chain_note(self, said, names):
+        note = self._chain_note(names)
+        return tjoin(" ", [said, note]) if note else said
 
     def _chain_note(self, names):
         """What to add to a refusal when Tangent Chain took faces that were not clicked: on
@@ -262,9 +267,11 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
             if extra <= 0:
                 return ""
             return (
-                " Tangent Chain also takes away the %d face%s that continue the picked face "
+                trn("Tangent Chain also takes away the {n} face that continues the picked face "
                 "smoothly (rounds, and the sides beyond them): turn Tangent Chain off to take "
-                "away only the face you clicked." % (extra, "" if extra == 1 else "s")
+                "away only the face you clicked.", "Tangent Chain also takes away the {n} faces that continue the picked face "
+                "smoothly (rounds, and the sides beyond them): turn Tangent Chain off to take "
+                "away only the face you clicked.", extra)
             )
         except Exception:
             return ""
@@ -410,7 +417,7 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
         else:
             name = short
         if not name or not shelling.removable(self.base.Shape, name):
-            self.help.setText("That face is not on %s; click a face of it." % self.body.Label)
+            self.help.setText(tr("That face is not on {body}; click a face of it.", body=self.body.Label))
             return False
         self.whole = False
         if name in self.picked or name in self.names():
@@ -454,7 +461,7 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
                 return True
             follow = self._other_body_solid(obj)
             if follow is None:
-                self.help.setText("This shell belongs to %s." % self.body.Label)
+                self.help.setText(tr("This shell belongs to {body}.", body=self.body.Label))
                 return False
             self.switch_body(*follow)
             pickpanel.activate(follow[0])
@@ -480,25 +487,26 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
     def _picks_updated(self, schedule=True):
         self.limits.note = ""  # a limit found for the old picks no longer applies
         if self.whole:
-            text = "Body"
+            text = tr("Body")
         else:
             count = len(self.names())
-            text = "%d face%s" % (count, "" if count == 1 else "s") if count else ""
+            text = trn("{n} face", "{n} faces", count) if count else ""
         if self.members:
-            text = "%s + %d other bod%s" % (
-                text or "0 faces",
+            text = trn(
+                "{picked} + {n} other body",
+                "{picked} + {n} other bodies",
                 len(self.members),
-                "y" if len(self.members) == 1 else "ies",
+                picked=text or trn("{n} face", "{n} faces", 0),
             )
         self.selection.set_text(text)
         if self.whole:
-            self.help.setText("The body becomes hollow. Click a face to take it away instead.")
+            self.help.setText(tr("The body becomes hollow. Click a face to take it away instead."))
         elif not self.picked:
             self.help.setText(PICK_HELP)
         else:
             self.help.setText(
-                "Click more faces to take away (also of other bodies), or a picked one to "
-                "drop it."
+                tr("Click more faces to take away (also of other bodies), or a picked one to "
+                "drop it.")
             )
         self._update_arrows()
         if schedule:
@@ -709,7 +717,7 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
 
     def limit_name(self, what):
         """What the note calls a wall held when it names it (both held at once)."""
-        return "Inside Thickness" if what == "inside" else "Outside Thickness"
+        return tr("Inside Thickness") if what == "inside" else tr("Outside Thickness")
 
     def limit_in_use(self, what):
         """A wall counts only when the Direction makes it (Both: both)."""
@@ -766,10 +774,10 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
 
     def _show_formulas(self):
         lines = []
-        for key, label in (("inside", "Inside Thickness"), ("outside", "Outside Thickness")):
+        for key, label in (("inside", tr("Inside Thickness")), ("outside", tr("Outside Thickness"))):
             if self.formulas.get(key):
-                lines.append("%s = %s" % (label, self.formulas[key]))
-        self.formula_label.setText("\n".join(lines))
+                lines.append(tfmt("{name} = {formula}", name=label, formula=self.formulas[key]))
+        self.formula_label.setText(tjoin("\n", lines))
 
     # -- arrows ---------------------------------------------------------------------------
     def _remove_arrows(self):
@@ -873,7 +881,7 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
                 return
             if held == "later":
                 return  # looked for one trial per event-loop turn; previews when found
-            self.error = self._all_taken(names) or str(exc) + self._chain_note(names)
+            self.error = self._all_taken(names) or self._with_chain_note(str(exc), names)
             self.show_status()
             self._hint.start()
             return
@@ -1002,7 +1010,7 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
             self.say("⚠ " + list(self.formula_errors.values())[0])
             return
         if self.base is None:
-            self.say("⚠ Make a solid first (Create Sketch, then Extrude).")
+            self.say(tr("⚠ Make a solid first (Create Sketch, then Extrude)."))
             return
         if self.error:
             self.say("⚠ " + self.error)
@@ -1018,18 +1026,18 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
         for member in self.members:
             text = preview.failure(member.target) if member.target is not None else ""
             if text:
-                self.say("⚠ %s: %s" % (member.body.Label, shelling.friendly(text)))
+                self.say(tfmt("⚠ {body}: {error}", body=member.body.Label, error=shelling.friendly(text)))
                 return
         broken = self.later_broken()
         if broken:
-            self.say("⚠ Later steps no longer work: %s" % ", ".join(broken))
+            self.say(tr("⚠ Later steps no longer work: {steps}", steps=", ".join(broken)))
             return
         words = ""
         if self.snap is not None:
             for what in ("inside", "outside"):
                 words = words or self.snap.words(self.options.get(what, -1.0))
         self.say("")
-        words = words or getattr(obj, "Fission180Warning", "")  # (a form's wall, not quite even)
+        words = words or known_text(getattr(obj, "Fission180Warning", ""))  # (a form's wall, not quite even)
         words = words or self._little_left()
         if words:
             self.message.setText(words)
@@ -1059,12 +1067,12 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
         try:
             self._timer.stop()
             if self.base is None:
-                self.say("⚠ Make a solid first (Create Sketch, then Extrude).")
+                self.say(tr("⚠ Make a solid first (Create Sketch, then Extrude)."))
                 return False
             if not self.has_picks():
                 self.say(
-                    "⚠ Select the faces to take away, or pick the body in the browser "
-                    "to make it hollow."
+                    tr("⚠ Select the faces to take away, or pick the body in the browser "
+                    "to make it hollow.")
                 )
                 return False
             self.limit_accept()
@@ -1086,7 +1094,7 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
             plastic.remember_links(obj, "shell", self.body)  # plastic-1: rule links
             return self.finish_ok()
         except Exception as exc:
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
             return False
 
     def cleanup(self):
@@ -1104,9 +1112,9 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
 class ShellCommand:
     def GetResources(self):
         return {
-            "MenuText": "Shell",
-            "ToolTip": "Hollow out the part: click the faces to take away (or pick the body), "
-            "set the wall thickness inside, outside or both, with a live preview",
+            "MenuText": tr("Shell"),
+            "ToolTip": tr("Hollow out the part: click the faces to take away (or pick the body), "
+            "set the wall thickness inside, outside or both, with a live preview"),
             "Pixmap": ui_icon_path("shell"),
         }
 
@@ -1132,7 +1140,7 @@ def start():
         return None
     body, base = start_body(picked_body)
     if base is None:
-        commands.tell("Shell needs a solid: make one first (Create Sketch, then Extrude).")
+        commands.tell(tr("Shell needs a solid: make one first (Create Sketch, then Extrude)."))
         return None
     pickpanel.activate(body)
     pickpanel.reselect(selection)

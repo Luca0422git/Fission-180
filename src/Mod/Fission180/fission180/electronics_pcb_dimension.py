@@ -6,14 +6,15 @@ from .compat import QtCore, QtGui
 from .ecad import board_ops, dimension
 from .electronics_pcb_draw import dimension_prims, title
 from .electronics_pcb_tools import MeasureTool, _corner
+from .i18n import tr
 
-WAYS = [("parallel", "Straight from place to place"), ("horizontal", "Horizontal"), ("vertical", "Vertical")]
+WAYS = [("parallel", tr("Straight from place to place")), ("horizontal", tr("Horizontal")), ("vertical", tr("Vertical"))]
 
 
 class DimensionTool(MeasureTool):
-    name = "Dimension"
+    name = tr("Dimension")
     command = "Fission180_ElecPcbDimension"
-    hint = "Click the first place"
+    hint = tr("Click the first place")
     keys = ("Backspace",)
 
     def __init__(self, editor):
@@ -33,7 +34,7 @@ class DimensionTool(MeasureTool):
     def press(self, x, y, mods=frozenset()):
         if self.first is None:
             self.first = self._spot(x, y, mods)
-            return self.say("Click the second place")
+            return self.say(tr("Click the second place"))
         if self.second is None:
             spot = self._spot(x, y, mods)
             try:
@@ -42,12 +43,12 @@ class DimensionTool(MeasureTool):
             except ValueError as exc:
                 self.second = None
                 return self.editor.say(str(exc))
-            return self.say("Click where the line goes")
+            return self.say(tr("Click where the line goes"))
         a, b, to, how = self.first, self.second, self.snap(x, y, mods), dict(self.how)
         unit = self.editor.unit if self.editor.unit in dimension.UNITS else "mm"
-        if self.editor.edit("Dimension", lambda design: board_ops.add_dimension(design, a, b, to, how["way"], how["layer"], unit)) is not None:
+        if self.editor.edit(tr("Dimension"), lambda design: board_ops.add_dimension(design, a, b, to, how["way"], how["layer"], unit)) is not None:
             self.first = self.second = None
-            self.say("Click the first place of the next one, Esc ends")
+            self.say(tr("Click the first place of the next one, Esc ends"))
 
     def move(self, x, y, mods=frozenset()):
         self.at = self.snap(x, y, mods) if self.second is not None else self._spot(x, y, mods)
@@ -57,7 +58,7 @@ class DimensionTool(MeasureTool):
             return False
         if self.second is not None:
             self.second = None
-            self.say("Click the second place")
+            self.say(tr("Click the second place"))
         else:
             self.cancel()
         return True
@@ -89,5 +90,5 @@ class DimensionTool(MeasureTool):
 
             return do
 
-        return [Row("Measure", "choice", self.how["way"], put("way"), WAYS),
-                Row("Layer", "choice", self.how["layer"], put("layer"), [(one, title(self.editor.board, one)) for one in self.layers()])]
+        return [Row(tr("Measure"), "choice", self.how["way"], put("way"), WAYS),
+                Row(tr("Layer"), "choice", self.how["layer"], put("layer"), [(one, title(self.editor.board, one)) for one in self.layers()])]

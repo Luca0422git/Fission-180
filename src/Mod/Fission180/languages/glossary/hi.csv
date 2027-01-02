@@ -1,0 +1,1780 @@
+english,translation,meaning,note
+body,बॉडी,general,"feminine; plural stays बॉडी. Not पार्ट (part) and not कंपोनेंट; same word as ""Bodies"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+component,कंपोनेंट,general,"masculine; plural the same; same word as ""Components"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+assembly,असेंबली,general,feminine
+occurrence,इंस्टेंस,general,masculine; one placed copy of a component. ऑकरेंस is not understood
+sketch,स्केच,general,"masculine. Not ड्रॉइंग (the 2D paper drawing); same word as ""Sketches"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+profile,प्रोफ़ाइल,general,feminine; the closed area of a sketch
+feature,फ़ीचर,general,masculine
+timeline,टाइमलाइन,general,feminine
+step,चरण,in the timeline,masculine; one entry of the timeline. The file format is written STEP
+browser,ब्राउज़र,the tree on the left,"masculine; the tree at the left, not a web browser (that is वेब ब्राउज़र)"
+ribbon,रिबन,general,masculine
+workspace,वर्कस्पेस,general,masculine
+tab,टैब,general,masculine
+face,फ़ेस,general,masculine; one face of a body. Not सरफ़ेस
+edge,एज,general,"feminine; plural stays एज. Always एज, never किनारा"
+vertex,वर्टेक्स,general,masculine; plural stays वर्टेक्स
+loop,लूप,general,masculine
+tangent chain,टैंजेंट चेन,general,feminine
+solid body,सॉलिड बॉडी,general,feminine
+surface body,सरफ़ेस बॉडी,general,feminine
+mesh body,मेश बॉडी,general,"feminine; same word as ""Mesh Bodies"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+construction plane,कंस्ट्रक्शन प्लेन,general,"masculine; same word as ""Construction Planes"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+construction axis,कंस्ट्रक्शन एक्सिस,general,"masculine; same word as ""Construction Axes"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+construction point,कंस्ट्रक्शन पॉइंट,general,"masculine; same word as ""Construction Points"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+origin,ओरिजिन,general,"masculine; same word as ""Origins"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+axis,एक्सिस,general,"masculine; अक्ष is the school word, not used in CAD"
+plane,प्लेन,general,"masculine; समतल is the school word, not used in CAD"
+normal,नॉर्मल,general,"masculine; the direction perpendicular to a face, never ""ordinary"" (सामान्य)"
+radius,रेडियस,general,masculine; not त्रिज्या
+diameter,डायमीटर,general,masculine; not व्यास
+angle,कोण,general,masculine
+taper angle,टेपर कोण,general,"masculine; टेपर for extrude and sweep, ड्राफ़्ट for the mould command"
+draft angle,ड्राफ़्ट कोण,general,masculine; not टेपर कोण
+distance,दूरी,general,feminine
+offset,ऑफ़सेट,general,masculine
+thickness,मोटाई,general,feminine
+height,ऊँचाई,general,feminine
+width,चौड़ाई,general,feminine
+depth,गहराई,general,feminine
+length,लंबाई,general,feminine
+pitch,पिच,thread,masculine; distance between two threads
+thread,थ्रेड,general,"masculine; the workshop word चूड़ी may stand in an explanation, not in a label. Not कॉइल"
+tapped hole,टैप्ड होल,general,masculine
+clearance hole,क्लियरेंस होल,general,masculine
+counterbore,काउंटरबोर,general,masculine
+countersink,काउंटरसिंक,general,masculine
+through all,सबके आर-पार,general,
+symmetric,सिमेट्रिक,general,same distance on both sides; not दोनों तरफ़ (two sides)
+one side,एक तरफ़,general,
+two sides,दोनों तरफ़,general,each side has its own value; not सिमेट्रिक
+To object,ऑब्जेक्ट तक,general,
+start,शुरुआत,general,feminine
+extent,विस्तार,general,masculine; how far an extrude or hole goes
+direction,दिशा,general,feminine
+operation,ऑपरेशन,general,masculine
+New Body,नई बॉडी,general,
+Join,आपस में जोड़ें,general,"adds the new shape to a body. जोड़ें alone means ""add""; जॉइन is too close to जॉइंट (joint)"
+Cut,काटें,general,"takes the new shape away from a body; not ट्रिम, स्प्लिट"
+Intersect,इंटरसेक्ट,general,keeps only what both shapes share
+New Component,नया कंपोनेंट,general,
+constraint,कंस्ट्रेंट,general,"masculine; same word as ""CONSTRAINTS"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+dimension,डाइमेंशन,sketch,"masculine; a size placed in a sketch or drawing. A measured size in running text: माप; same word as ""DIMENSIONS"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+driven dimension,ड्रिवन डाइमेंशन,general,"masculine; only shows the size, does not control it"
+fully constrained,पूरी तरह कंस्ट्रेंड,general,
+over-constrained,ओवर-कंस्ट्रेंड,general,
+coincident,कॉइन्सिडेंट,general,
+collinear,कोलिनियर,general,
+concentric,कॉन्सेंट्रिक,general,
+parallel,पैरेलल,general,
+perpendicular,परपेंडिकुलर,general,not लंबवत: that word also means vertical
+tangent,टैंजेंट,general,
+equal,बराबर,general,
+symmetry,सिमेट्री,general,feminine
+horizontal,हॉरिज़ॉन्टल,general,
+vertical,वर्टिकल,general,not लंबवत: that word also means perpendicular
+midpoint,मिडपॉइंट,general,masculine
+fix / unfix,फ़िक्स / अनफ़िक्स,general,"holds sketch geometry in place; it does not mean ""repair"" (ठीक करें)"
+curvature,कर्वेचर,G2,masculine
+spline,स्प्लाइन,general,feminine
+control point,कंट्रोल पॉइंट,general,masculine
+fit point,फ़िट पॉइंट,general,masculine
+arc,आर्क,general,masculine
+circle,सर्कल,general,masculine
+ellipse,एलिप्स,general,masculine
+slot,स्लॉट,general,masculine
+polygon,पॉलीगॉन,general,masculine
+construction line,कंस्ट्रक्शन लाइन,general,feminine
+centerline,सेंटरलाइन,general,feminine
+trim,ट्रिम,general,cuts away the piece up to the next crossing; not काटें
+extend,एक्सटेंड,general,
+break,ब्रेक,general,splits a sketch curve where it crosses another; not स्प्लिट
+project,प्रोजेक्ट करें,geometry into a sketch,"the verb: geometry into a sketch. A folder of designs is प्रोजेक्ट (noun, without करें)"
+parameter,पैरामीटर,general,masculine
+user parameter,यूज़र पैरामीटर,general,masculine
+formula / expression,फ़ॉर्मूला / एक्सप्रेशन,general,masculine; prefer फ़ॉर्मूला in sentences
+unit,यूनिट,general,feminine; plural यूनिट
+value,मान,general,masculine
+selection,चयन,general,masculine; the verb is चुनें
+selection filter,चयन फ़िल्टर,general,"masculine; same word as ""Selection Filters"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+preview,प्रीव्यू,general,masculine
+suppress,सप्रेस करें,general,switches a feature off without deleting it; not छिपाएँ (hide)
+unsuppress,अनसप्रेस करें,general,
+rollback,रोलबैक,general,masculine
+roll history marker here,हिस्ट्री मार्कर यहाँ लाएँ,general,
+recompute,फिर से गणना करें,general,
+joint,जॉइंट,general,"masculine; connection that lets components move. Not ""join"" (आपस में जोड़ें); same word as ""Joints"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+rigid,रिजिड,general,joint type
+revolute,रिवॉल्यूट,general,joint type; not रिवॉल्व (the feature)
+slider,स्लाइडर,joint,joint type
+cylindrical,सिलिंड्रिकल,joint,joint type
+pin-slot,पिन-स्लॉट,general,joint type
+planar,प्लेनर,joint,joint type
+ball,बॉल,joint,joint type
+as-built joint,यथास्थान जॉइंट,general,masculine; joint between components that stay where they are. एज़-बिल्ट would be read as एज (edge)
+motion,मोशन,general,masculine
+drive joints,जॉइंट चलाएँ,general,
+contact,कॉन्टैक्ट,general,"masculine; same word as ""CONTACTS"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+interference,इंटरफ़ेरेंस,general,masculine; parts that overlap
+ground,ग्राउंड करें,a component,holds a component in place
+gusset,गसेट,general,masculine
+rib,रिब,general,feminine; not वेब
+web,वेब,general,"masculine; the crossing thin walls, not the internet. Not रिब"
+boss,बॉस,general,masculine; the screw post of a plastic part
+snap fit,स्नैप फ़िट,general,masculine
+lip,लिप,general,feminine
+groove,ग्रूव,general,masculine
+rest,रेस्ट,plastic,masculine; flat support pad on a plastic part
+flange,फ़्लैंज,general,masculine
+bend,बेंड,general,masculine
+bend radius,बेंड रेडियस,general,masculine
+bend relief,बेंड रिलीफ़,general,masculine
+corner relief,कॉर्नर रिलीफ़,general,masculine
+hem,हेम,general,masculine
+unfold,अनफ़ोल्ड,general,
+refold,रीफ़ोल्ड,general,
+flat pattern,फ़्लैट पैटर्न,general,masculine
+rip,रिप,general,slit in a sheet metal part; not रिपअप (PCB)
+sheet metal rule,शीट मेटल रूल,general,"masculine; same word as ""Sheet Metal Rules"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+K factor,K फ़ैक्टर,general,masculine
+patch,पैच,general,masculine
+stitch,स्टिच,general,sews surfaces together; not कंबाइन or मर्ज
+unstitch,अनस्टिच,general,
+thicken,मोटा करें,general,
+ruled surface,रूल्ड सरफ़ेस,general,masculine
+trim,ट्रिम,surface,the same command name for surfaces and sketches
+extrude,एक्सट्रूड,general,masculine as a feature name; verb: एक्सट्रूड करें
+revolve,रिवॉल्व,general,not रिवॉल्यूट (joint)
+sweep,स्वीप,general,
+loft,लॉफ़्ट,general,
+fillet,फ़िलेट,general,masculine
+chamfer,चैम्फ़र,general,masculine
+shell,शेल,general,masculine
+draft,ड्राफ़्ट,general,"masculine; the slope for a mould. Not टेपर; a ""draft"" of a text is मसौदा"
+scale,स्केल,general,
+combine,कंबाइन,general,"command that joins, cuts or intersects whole bodies; not मर्ज, स्टिच"
+mirror,मिरर,general,
+pattern,पैटर्न,general,"masculine; repeated copies. Not ऐरे (Array, PCB)"
+split,स्प्लिट,general,
+press pull,प्रेस पुल,general,
+move/copy,मूव/कॉपी,general,
+align,अलाइन,general,
+emboss,एम्बॉस,general,raises or sinks text on a face; not बॉस
+coil,कॉइल,general,masculine; not थ्रेड
+torus,टोरस,general,masculine
+knurl,नर्लिंग,general,feminine; the word used in Indian workshops
+gear,गियर,general,masculine
+lattice,लैटिस,general,feminine
+gyroid,जाइरॉइड,general,masculine
+strut,स्ट्रट,general,masculine
+infill,इनफ़िल,general,masculine
+form,फ़ॉर्म,sculpted body,"masculine; the sculpted body, not a form to fill in"
+crease,क्रीज़,general,feminine
+edge loop,एज लूप,general,masculine
+subdivide,सबडिवाइड करें,general,
+appearance,अपीयरेंस,general,feminine; colour and look only. Not मटीरियल
+material,मटीरियल,general,"masculine; plural the same; same word as ""MATERIALS"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+physical material,फ़िज़िकल मटीरियल,general,masculine
+render,रेंडर,general,masculine; verb: रेंडर करें
+environment,एनवायरनमेंट,general,masculine; the surroundings in a render
+scene,सीन,general,masculine
+ray tracing,रे ट्रेसिंग,general,feminine
+denoise,नॉइज़ हटाएँ,general,
+camera,कैमरा,general,masculine
+exploded view,एक्सप्लोडेड व्यू,general,masculine
+storyboard,स्टोरीबोर्ड,general,masculine
+transform,ट्रांसफ़ॉर्म,animation,
+trail line,ट्रेल लाइन,general,feminine
+drawing,ड्रॉइंग,general,feminine; the 2D paper drawing. Not स्केच
+drawing sheet,ड्रॉइंग शीट,general,feminine
+title block,टाइटल ब्लॉक,general,masculine
+border,बॉर्डर,general,masculine; the frame of a drawing sheet
+base view,बेस व्यू,general,masculine
+projected view,प्रोजेक्टेड व्यू,general,masculine
+section view,सेक्शन व्यू,general,masculine
+detail view,डिटेल व्यू,general,masculine
+break view,ब्रेक व्यू,general,masculine; not ब्रेकआउट सेक्शन व्यू
+hidden lines,छिपी लाइनें,general,feminine plural
+center mark,सेंटर मार्क,general,masculine
+bill of materials,बिल ऑफ़ मटीरियल (BOM),BOM,masculine; BOM alone is fine where room is short
+balloon,बैलून,general,masculine
+parts list,पार्ट्स लिस्ट,general,feminine
+tolerance,टॉलरेंस,general,masculine
+surface finish,सरफ़ेस फ़िनिश,general,feminine
+datum,डेटम,general,masculine; not डेटा
+leader,लीडर,general,feminine; the arrow line to a note
+annotation,एनोटेशन,general,masculine
+simulation,सिमुलेशन,general,masculine
+study,स्टडी,general,feminine
+static stress,स्टैटिक स्ट्रेस,general,masculine
+modal frequencies,मोडल फ़्रीक्वेंसी,general,feminine
+buckling,बकलिंग,general,feminine
+thermal,थर्मल,general,
+nonlinear,नॉनलीनियर,general,
+event simulation,इवेंट सिमुलेशन,general,masculine
+injection molding,इंजेक्शन मोल्डिंग,general,feminine
+load,लोड,general,"masculine; a force on a part. ""Load a file"" is फ़ाइल खोलें; same word as ""LOADS"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+force,फ़ोर्स,general,masculine
+pressure,प्रेशर,general,masculine
+moment,मोमेंट,general,masculine; turning force. A moment of time is पल
+bearing load,बेयरिंग लोड,general,masculine
+gravity,ग्रैविटी,general,feminine
+support / constraint,सपोर्ट / कंस्ट्रेंट,simulation,masculine
+pinned,पिन किया हुआ,general,"not पिन्ड: it reads as पिंड, the school word for a body"
+frictionless,फ़्रिक्शनलेस,general,
+mesh,मेश,simulation,masculine
+element,एलिमेंट,general,masculine
+node,नोड,general,masculine
+stress,स्ट्रेस,general,masculine; not स्ट्रेन. प्रतिबल is textbook only
+von Mises stress,वॉन मिज़ेस स्ट्रेस,general,masculine
+strain,स्ट्रेन,general,masculine; not स्ट्रेस. विकृति is textbook only
+displacement,डिस्प्लेसमेंट,general,masculine
+safety factor,सेफ़्टी फ़ैक्टर,general,masculine
+reaction force,रिएक्शन फ़ोर्स,general,masculine
+yield strength,यील्ड स्ट्रेंथ,general,feminine
+tensile strength,टेन्साइल स्ट्रेंथ,general,feminine
+Young's modulus,यंग मॉड्यूलस,general,masculine
+Poisson's ratio,पॉइसन रेशियो,general,masculine
+density,घनत्व,general,masculine
+shape optimization,शेप ऑप्टिमाइज़ेशन,general,masculine
+generative design,जनरेटिव डिज़ाइन,general,"masculine; spelled with ज as in जनरेट and जनरेटर, not जेन-"
+preserve geometry,प्रिज़र्व ज्योमेट्री,general,"feminine; explain in a tooltip as ""जो हिस्सा वैसा ही रहना चाहिए"""
+obstacle geometry,ऑब्सटेकल ज्योमेट्री,general,"feminine; explain in a tooltip as ""जहाँ मटीरियल नहीं आना चाहिए"""
+manufacture,मैन्युफ़ैक्चर,general,the workspace; the PCB menu is मैन्युफ़ैक्चरिंग
+setup,सेटअप,general,masculine; machining setup. Not सेटिंग्स
+stock,स्टॉक,general,masculine; the raw block before machining
+toolpath,टूलपाथ,general,masculine
+tool library,टूल लाइब्रेरी,general,feminine
+end mill,एंड मिल,general,feminine
+feed rate,फ़ीड रेट,general,masculine
+spindle speed,स्पिंडल स्पीड,general,feminine
+stepover,स्टेपओवर,general,masculine; sideways step
+stepdown,स्टेपडाउन,general,masculine; step in depth
+roughing,रफ़िंग,general,feminine
+finishing,फ़िनिशिंग,general,feminine; the machining pass
+facing,फ़ेसिंग,general,feminine
+contour,कंटूर,general,masculine
+pocket,पॉकेट,general,masculine
+drilling,ड्रिलिंग,general,feminine
+post processor,पोस्ट प्रोसेसर,general,masculine
+G-code,G-code,general,masculine; kept in English
+electronics,इलेक्ट्रॉनिक्स,general,
+schematic,स्कीमैटिक,general,masculine
+PCB / board,PCB / बोर्ड,general,masculine
+netlist / net,नेटलिस्ट / नेट,general,"नेटलिस्ट feminine, नेट masculine; not the internet"
+footprint,फ़ुटप्रिंट,general,masculine
+symbol,सिंबल,schematic,"masculine; same word as ""SYMBOLS"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+pad,पैड,general,masculine
+via,वाया,general,masculine
+trace / track,ट्रेस / ट्रैक,general,masculine; copper line. In sentences use ट्रेस
+copper pour,कॉपर पोर,general,masculine
+airwire,एयरवायर,general,masculine
+silkscreen,सिल्कस्क्रीन,general,feminine
+solder mask,सोल्डर मास्क,general,masculine
+design rule check,डिज़ाइन रूल चेक (DRC),DRC,masculine
+electrical rule check,इलेक्ट्रिकल रूल चेक (ERC),ERC,masculine
+bolt,बोल्ट,general,masculine
+screw,स्क्रू,general,masculine
+nut,नट,general,masculine
+washer,वॉशर,general,masculine
+insert,इंसर्ट,threaded,"masculine; the threaded metal part. The verb ""insert"" is डालें"
+nozzle,नोज़ल,general,masculine
+layer height,लेयर की ऊँचाई,general,feminine
+slicer,स्लाइसर,general,masculine
+3D print,3D प्रिंट,general,masculine
+export,एक्सपोर्ट करें,general,
+import,इंपोर्ट करें,general,
+design,डिज़ाइन,a file,masculine
+version,वर्शन,general,masculine
+save,सेव करें,general,chosen over सहेजें: the word people use
+recover,रिकवर करें,general,
+autosave,ऑटोसेव,general,masculine
+recent designs,हाल के डिज़ाइन,general,
+project folder,प्रोजेक्ट फ़ोल्डर,general,masculine
+cloud place,क्लाउड लोकेशन,general,feminine; a cloud folder the person connected. क्लाउड जगह is not natural Hindi
+preferences,प्राथमिकताएँ,general,feminine plural; not वरीयता (selection priority)
+shortcut,शॉर्टकट,general,masculine
+command,कमांड,general,masculine in this program; plural the same
+search,खोजें,general,noun: खोज (feminine)
+tooltip,टूलटिप,general,masculine
+dialog,डायलॉग,general,masculine
+OK,ठीक है,general,
+Cancel,रद्द करें,general,
+Apply,लागू करें,general,
+Close,बंद करें,general,
+Delete,हटाएँ,general,not निकालें (remove)
+Rename,नाम बदलें,general,
+Undo,पूर्ववत करें,general,
+Redo,फिर से करें,general,not दोहराएँ (repeat)
+Edit,एडिट करें,general,
+Show,दिखाएँ,general,
+Hide,छिपाएँ,general,
+isolate,आइसोलेट करें,general,shows only the chosen item and hides the rest
+opacity,ओपेसिटी,general,feminine
+section analysis,सेक्शन एनालिसिस,general,masculine
+measure,मापें,general,
+center of mass,सेंटर ऑफ़ मास,general,masculine
+zebra analysis,ज़ेब्रा एनालिसिस,general,masculine
+curvature comb,कर्वेचर कॉम्ब,general,masculine
+draft analysis,ड्राफ़्ट एनालिसिस,general,masculine
+undercut,अंडरकट,general,masculine
+view cube,व्यू क्यूब,general,masculine
+orbit,ऑर्बिट,general,"turns the view, not the object (घुमाएँ)"
+pan,पैन,general,slides the view
+zoom,ज़ूम,general,
+fit,फ़िट,general,shows the whole design in the window
+grid,ग्रिड,general,masculine
+snap,स्नैप,general,
+laser pointer,लेज़र पॉइंटर,VR,masculine
+headset,हेडसेट,general,masculine
+controller,कंट्रोलर,VR,masculine
+AI connector,AI कनेक्टर,general,masculine
+chat,चैट,general,feminine
+update,अपडेट,general,masculine; verb: अपडेट करें
+installer,इंस्टॉलर,general,masculine
+error,त्रुटि,general,feminine; plural त्रुटियाँ
+warning,चेतावनी,general,feminine; plural चेतावनियाँ
+could not be computed,की गणना नहीं हो सकी,general,"follows the thing's name: “{name}” की गणना नहीं हो सकी. Always हो सकी (agrees with गणना), whatever the gender of the name"
+self-intersecting,सेल्फ़-इंटरसेक्टिंग,general,in a message: खुद को ही काटता है
+watertight,वॉटरटाइट,general,a closed mesh without gaps
+boundary edge,बाउंड्री एज,general,feminine; an open edge
+triangle,त्रिभुज,general,masculine
+Create Callout,कॉलआउट बनाएँ,menu ANNOTATION,
+Auto Explode: All Levels,ऑटो एक्सप्लोड: सभी लेवल,ANIM_MARKING_LIST,
+Manual Explode,मैनुअल एक्सप्लोड,ANIM_MARKING_LIST,
+New Storyboard,नया स्टोरीबोर्ड,ANIM_MARKING_LIST,
+Look At,सामने से देखें,ANIM_MARKING_LIST,turns the view square to a face
+Set Orbit Center,ऑर्बिट का सेंटर तय करें,ANIM_MARKING_LIST,
+Reset Orbit Center,ऑर्बिट का सेंटर रीसेट करें,ANIM_MARKING_LIST,
+Repeat,दोहराएँ,ANIM_MARKING_MENU,not फिर से करें (redo)
+Transform Components,कंपोनेंट ट्रांसफ़ॉर्म करें,ANIM_MARKING_MENU,
+Show/Hide,दिखाएँ/छिपाएँ,ANIM_MARKING_MENU,
+Auto Explode: One Level,ऑटो एक्सप्लोड: एक लेवल,ANIM_MARKING_MENU,
+Restore Home,होम पोज़ीशन पर लाएँ,puts all components back to their starting place,होम alone is the start page
+Publish Video,वीडियो पब्लिश करें,ANIM_MARKING_MENU,
+PUBLISH,पब्लिश,ribbon group,
+VIEW,व्यू,ribbon group,masculine
+ASSEMBLE,असेंबल,ribbon group,not असेंबली (the thing)
+Joint Origin,जॉइंट ओरिजिन,menu ASSEMBLE,"masculine; same word as ""Joint Origins"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Rigid Group,रिजिड ग्रुप,menu ASSEMBLE,masculine
+Tangent Relationship,टैंजेंट संबंध,menu ASSEMBLE,masculine
+Duplicate With Joints,जॉइंट के साथ डुप्लिकेट करें,menu ASSEMBLE,
+Motion Link,मोशन लिंक,menu ASSEMBLE,masculine
+Enable Contact Sets,कॉन्टैक्ट सेट चालू करें,menu ASSEMBLE,
+Enable All Contact,सभी कॉन्टैक्ट चालू करें,menu ASSEMBLE,"सभी as in the other commands, not सारे"
+Disable Contact,कॉन्टैक्ट बंद करें,menu ASSEMBLE,
+New Contact Set,नया कॉन्टैक्ट सेट,menu ASSEMBLE,
+Motion Study,मोशन स्टडी,menu ASSEMBLE,feminine
+Capture Position,पोज़ीशन कैप्चर करें,menu ASSEMBLE,
+Revert Position,पोज़ीशन वापस लाएँ,menu ASSEMBLE,
+2D,2D,ribbon group,
+2D Adaptive Clearing,2D अडैप्टिव क्लियरिंग,menu 2D,
+2D Pocket,2D पॉकेट,menu 2D,
+2D Contour,2D कंटूर,menu 2D,
+Trace,ट्रेस,machining: the tool follows a curve,the copper line of a PCB is ट्रेस too; they never stand side by side
+Bore,बोर,menu 2D,
+Circular,सर्कुलर,machining: round pocket or boss,
+Engrave,एनग्रेव,menu 2D,
+2D Chamfer,2D चैम्फ़र,menu 2D,
+3D,3D,ribbon group,
+Adaptive Clearing,अडैप्टिव क्लियरिंग,menu 3D,feminine
+Pocket Clearing,पॉकेट क्लियरिंग,menu 3D,feminine
+Scallop,स्कैलप,menu 3D,
+Pencil,पेंसिल,machining: cleans inside corners,
+Spiral,स्पाइरल,menu 3D,
+Radial,रेडियल,menu 3D,
+ACTIONS,एक्शन,ribbon group,
+Generate,जनरेट करें,calculates the toolpaths or designs,
+Simulate,सिमुलेट करें,plays the machining,
+Post Process,पोस्ट प्रोसेस,menu ACTIONS,writes the G-code; पोस्ट प्रोसेसर is the translator file it uses
+NC Program,NC प्रोग्राम,menu ACTIONS,masculine
+Setup Sheet,सेटअप शीट,menu ACTIONS,feminine
+Drill,ड्रिल,menu DRILLING,the operation; the menu is ड्रिलिंग
+MANAGE,मैनेज,ribbon group,
+New Setup,नया सेटअप,CAM_MARKING_MENU,
+CONFIGURE,कॉन्फ़िगर,ribbon group,
+Create Configured Design,कॉन्फ़िगर किया हुआ डिज़ाइन बनाएँ,menu CONFIGURE,
+Configuration Table,कॉन्फ़िगरेशन टेबल,menu CONFIGURE,feminine
+Export Configurations,कॉन्फ़िगरेशन एक्सपोर्ट करें,menu CONFIGURE,
+CONSTRUCT,कंस्ट्रक्ट,ribbon group,
+User Coordinate System,यूज़र कोऑर्डिनेट सिस्टम,menu CONSTRUCT,masculine; UCS where room is short
+Offset Plane,ऑफ़सेट प्लेन,menu CONSTRUCT,
+Plane at Angle,कोण पर प्लेन,menu CONSTRUCT,
+Tangent Plane,टैंजेंट प्लेन,menu CONSTRUCT,
+Midplane,मिडप्लेन,menu CONSTRUCT,
+Plane Tangent to Face at Point,पॉइंट पर फ़ेस से टैंजेंट प्लेन,menu CONSTRUCT,
+Plane Through Two Edges,दो एज से प्लेन,menu CONSTRUCT,
+Plane Through Three Points,तीन पॉइंट से प्लेन,menu CONSTRUCT,
+Plane Along Path,पाथ पर प्लेन,menu CONSTRUCT,
+Axis Through Cylinder/Cone/Torus,सिलिंडर/कोन/टोरस से एक्सिस,menu CONSTRUCT,
+Axis Perpendicular to Face at Point,पॉइंट पर फ़ेस से परपेंडिकुलर एक्सिस,menu CONSTRUCT,
+Axis Through Two Planes,दो प्लेन से एक्सिस,menu CONSTRUCT,
+Axis Through Two Points,दो पॉइंट से एक्सिस,menu CONSTRUCT,
+Axis Through Edge,एज से एक्सिस,menu CONSTRUCT,
+Point at Vertex,वर्टेक्स पर पॉइंट,menu CONSTRUCT,
+Point Through Two Edges,दो एज से पॉइंट,menu CONSTRUCT,
+Point Through Three Planes,तीन प्लेन से पॉइंट,menu CONSTRUCT,
+Point at Center of Circle/Sphere/Torus,सर्कल/स्फ़ीयर/टोरस के सेंटर पर पॉइंट,menu CONSTRUCT,
+Point at Edge and Plane,एज और प्लेन पर पॉइंट,menu CONSTRUCT,
+Point Along Path,पाथ पर पॉइंट,menu CONSTRUCT,
+CREATE,बनाएँ,ribbon group,not मेक (MAKE)
+Auxiliary View,ऑक्ज़िलरी व्यू,menu CREATE,masculine
+Create Sketch,स्केच बनाएँ,menu CREATE,
+Breakout Section View,ब्रेकआउट सेक्शन व्यू,menu CREATE,masculine
+DIMENSIONS,डाइमेंशन,ribbon group,"same word as ""dimension"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Linear Dimension,लीनियर डाइमेंशन,menu DIMENSIONS,
+Aligned Dimension,अलाइन्ड डाइमेंशन,menu DIMENSIONS,
+Angular Dimension,एंगुलर डाइमेंशन,menu DIMENSIONS,
+Radius Dimension,रेडियस डाइमेंशन,menu DIMENSIONS,
+Diameter Dimension,डायमीटर डाइमेंशन,menu DIMENSIONS,
+Arc Length Dimension,आर्क की लंबाई का डाइमेंशन,menu DIMENSIONS,
+Ordinate Dimension,ऑर्डिनेट डाइमेंशन,menu DIMENSIONS,
+Baseline Dimension,बेसलाइन डाइमेंशन,menu DIMENSIONS,
+Chain Dimension,चेन डाइमेंशन,menu DIMENSIONS,
+Arrange Dimensions,डाइमेंशन व्यवस्थित करें,menu DIMENSIONS,not सजाएँ: that means decorate
+Edit Dimension,डाइमेंशन एडिट करें,menu DIMENSIONS,
+Print,प्रिंट करें,on paper,
+Export PDF,PDF एक्सपोर्ट करें,menu EXPORT,
+Export DXF,DXF एक्सपोर्ट करें,menu EXPORT,
+Export DWG,DWG एक्सपोर्ट करें,menu EXPORT,
+Export CSV,CSV एक्सपोर्ट करें,menu EXPORT,
+GEOMETRY,ज्योमेट्री,ribbon group,feminine
+Center Mark Pattern,सेंटर मार्क पैटर्न,menu GEOMETRY,
+Edge Extension,एज एक्सटेंशन,drawing: the line to a corner that is rounded off,
+Move,मूव करें,DRAWING_MARKING_LIST,
+Text,टेक्स्ट,DRAWING_MARKING_MENU,masculine
+MODIFY,मॉडिफ़ाई,ribbon group,"not एडिट करें; बदलें is kept out of labels because it also means ""replace"""
+Edit View,व्यू एडिट करें,menu MODIFY,
+Title Block Layout,टाइटल ब्लॉक लेआउट,menu MODIFY,
+Document Settings,डॉक्यूमेंट सेटिंग्स,menu MODIFY,
+Rotate,घुमाएँ,menu MODIFY,"turns the object, not the view (ऑर्बिट)"
+SYMBOLS,सिंबल,ribbon group,"same word as ""symbol"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Surface Texture,सरफ़ेस टेक्सचर,drawing symbol,not सरफ़ेस फ़िनिश
+Feature Control Frame,फ़ीचर कंट्रोल फ़्रेम,drawing: box with a geometric tolerance,
+Datum Identifier,डेटम आइडेंटिफ़ायर,menu SYMBOLS,masculine; a loanword like the symbols beside it
+Welding Symbol,वेल्डिंग सिंबल,menu SYMBOLS,
+Revision Marker,रिविज़न मार्कर,menu SYMBOLS,
+Revision Cloud,रिविज़न क्लाउड,drawing: wavy outline around a change,not the internet cloud
+TABLES,टेबल,ribbon group,"the plural is the same word; same word as ""Table"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Table,टेबल,menu TABLES,"feminine; plural the same; same word as ""TABLES"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Bend Table,बेंड टेबल,menu TABLES,
+Hole Table,होल टेबल,menu TABLES,
+Revision Table,रिविज़न टेबल,menu TABLES,
+Renumber,फिर से नंबर दें,menu TABLES,
+Align Balloons,बैलून अलाइन करें,menu TABLES,
+Hole and Thread Note,होल और थ्रेड नोट,menu TEXT,
+Bend Note,बेंड नोट,menu TEXT,
+PCB Hole,PCB होल,menu CREATE,
+Create Enclosure from Board,बोर्ड से एनक्लोज़र बनाएँ,menu CREATE,
+Move Component,कंपोनेंट मूव करें,menu MODIFY,
+Flip Component,कंपोनेंट पलटें,menu MODIFY,
+PCB,PCB,ribbon group,masculine
+New Electronics Design,नया इलेक्ट्रॉनिक्स डिज़ाइन,menu PCB,
+Import Electronics,इलेक्ट्रॉनिक्स इंपोर्ट करें,menu PCB,
+Export KiCad Project,KiCad प्रोजेक्ट एक्सपोर्ट करें,menu PCB,
+2D PCB,2D PCB,menu PCB,
+Push to 2D PCB,2D PCB में भेजें,menu PCB,
+Link to 2D PCB,2D PCB से लिंक करें,menu PCB,
+3D PCB Settings,3D PCB सेटिंग्स,menu PCB,
+Re-associate Derived Outline,डिराइव की हुई आउटलाइन फिर से लिंक करें,menu PCB,
+CONNECT,कनेक्ट,ribbon group,
+Add Part,पार्ट जोड़ें,menu CONNECT,"""add"" is जोड़ें; ""join"" is आपस में जोड़ें"
+New Variant,नया वेरिएंट,menu CONNECT,
+Prefix,प्रीफ़िक्स,"letters before a part number, such as R or C",
+Attribute,एट्रिब्यूट,menu CONNECT,masculine
+Create New Component,नया कंपोनेंट बनाएँ,menu CREATE,
+Create New Symbol,नया सिंबल बनाएँ,menu CREATE,
+Create New Footprint,नया फ़ुटप्रिंट बनाएँ,menu CREATE,
+Create New Package,नया पैकेज बनाएँ,menu CREATE,
+Package Generator,पैकेज जनरेटर,menu CREATE,
+SMD Pad,SMD पैड,menu FOOTPRINT,
+SMD Pad Array,SMD पैड ऐरे,menu FOOTPRINT,
+PTH Pad,PTH पैड,menu FOOTPRINT,
+PTH Pad Array,PTH पैड ऐरे,menu FOOTPRINT,
+Hole,होल,menu FOOTPRINT,masculine; छेद only in explanations
+PACKAGE,पैकेज,the 3D shape of an electronic part,masculine
+Align Package,पैकेज अलाइन करें,menu PACKAGE,
+Finish,पूरा करें,end the editing,not फ़िनिश (surface finish)
+Pin,पिन,menu SYMBOL,feminine; plural पिन
+Pin Array,पिन ऐरे,menu SYMBOL,
+DOCUMENT,डॉक्यूमेंट,ribbon group,masculine
+Line,लाइन,menu DOCUMENT,feminine; plural लाइनें
+Rectangle,रेक्टेंगल,menu DOCUMENT,masculine; not आयत
+Polygon Shape,पॉलीगॉन शेप,menu DOCUMENT,
+LIBRARY,लाइब्रेरी,ribbon group,feminine
+Open Library Manager,लाइब्रेरी मैनेजर खोलें,menu LIBRARY,
+Update Design from All Libraries,सभी लाइब्रेरी से डिज़ाइन अपडेट करें,menu LIBRARY,
+MANUFACTURING,मैन्युफ़ैक्चरिंग,ribbon group,
+CAM Preview,CAM प्रीव्यू,menu MANUFACTURING,
+CAM Processor,CAM प्रोसेसर,menu MANUFACTURING,
+"Export Gerber, NC Drill, Assembly and Drawing Outputs","Gerber, NC ड्रिल, असेंबली और ड्रॉइंग फ़ाइलें एक्सपोर्ट करें",menu MANUFACTURING,
+Export ODB++,ODB++ एक्सपोर्ट करें,menu MANUFACTURING,
+Pick-and-Place List,पिक-एंड-प्लेस लिस्ट,menu MANUFACTURING,
+Flip,पलटें,menu MODIFY,
+Align Left,बाएँ अलाइन करें,menu MODIFY,
+Align Right,दाएँ अलाइन करें,menu MODIFY,
+Align Top,ऊपर अलाइन करें,menu MODIFY,
+Align Bottom,नीचे अलाइन करें,menu MODIFY,
+Align in a Column,कॉलम में अलाइन करें,menu MODIFY,
+Align in a Row,रो में अलाइन करें,menu MODIFY,
+Distribute Across,आड़े में बराबर बाँटें,menu MODIFY,
+Distribute Down,खड़े में बराबर बाँटें,menu MODIFY,
+Array,ऐरे,menu MODIFY,not पैटर्न
+Name,नाम,menu MODIFY,masculine
+Replace,रिप्लेस करें,menu MODIFY,"not बदलें, which also means ""change"""
+Miter,माइटर,cuts the corner of a copper line at an angle,
+Optimize,ऑप्टिमाइज़ करें,menu MODIFY,
+Slice,स्लाइस,cuts a copper line into two,not स्प्लिट
+PLACE,प्लेस,ribbon group,
+Board Shape,बोर्ड शेप,menu PLACE,
+Lock,लॉक करें,menu PLACE,
+Lock All,सब लॉक करें,menu PLACE,
+Copper Pour from Outline,आउटलाइन से कॉपर पोर,menu COPPER POUR,
+Copper Pour Cutout,कॉपर पोर कटआउट,menu COPPER POUR,
+QUICK ROUTE,क्विक रूट,ribbon group,
+QuickRoute Airwire,एयरवायर क्विक रूट करें,menu QUICK ROUTE,
+QuickRoute Signal,सिग्नल क्विक रूट करें,menu QUICK ROUTE,
+QuickRoute Multiple,कई एयरवायर क्विक रूट करें,menu QUICK ROUTE,says what is picked; कई alone is unclear
+QuickRoute Guided,गाइडेड क्विक रूट,menu QUICK ROUTE,
+QuickRoute Smooth,स्मूद क्विक रूट,menu QUICK ROUTE,
+Autorouter,ऑटोराउटर,menu QUICK ROUTE,
+ROUTE,रूट,ribbon group,
+Route Manual,मैनुअल रूट,menu ROUTE,
+Route Differential Pair,डिफ़रेंशियल पेयर रूट करें,menu ROUTE,
+Route Multiple,कई ट्रेस रूट करें,menu ROUTE,several traces beside each other; कई रूट करें would mean several routes
+Via Stitching,वाया स्टिचिंग,menu ROUTE,
+Fanout Device,डिवाइस फ़ैनआउट,menu ROUTE,
+Fanout Signal,सिग्नल फ़ैनआउट,menu ROUTE,
+Meander,मिएंडर,snaking copper line that adds length,
+Ratsnest,रैट्सनेस्ट,recalculates the airwires,
+RULES,रूल,ribbon group,same word in शीट मेटल रूल; not नियम
+Design Rules,डिज़ाइन रूल,menu RULES,
+DRC,DRC,menu RULES,
+Errors,त्रुटियाँ,menu RULES,
+Net Classes,नेट क्लास,menu RULES,"loanwords keep one form in the plural, so not क्लासेस"
+Layer Stack Manager,लेयर स्टैक मैनेजर,menu RULES,
+Design Preferences,डिज़ाइन की प्राथमिकताएँ,menu RULES,
+SELECT,चुनें,ribbon group,
+Info,जानकारी,menu SELECT,feminine
+Grid Settings,ग्रिड सेटिंग्स,menu SELECT,
+Display Layers,लेयर दिखाएँ,menu SELECT,
+View from Below,नीचे से देखें,menu SELECT,
+SWITCH,स्विच,ribbon group,
+Switch to Schematic Document,स्कीमैटिक डॉक्यूमेंट पर जाएँ,menu SWITCH,
+Push to 3D PCB,3D PCB में भेजें,menu SWITCH,
+Push to 3D PCB with Options,विकल्पों के साथ 3D PCB में भेजें,menu SWITCH,
+Update from Schematic,स्कीमैटिक से अपडेट करें,menu SWITCH,
+Reference a PCB,PCB का रेफ़रेंस जोड़ें,menu SWITCH,
+UNROUTE,अनरूट,ribbon group,
+Ripup,रिपअप,removes routed copper lines,not रिप (sheet metal)
+Ripup Connected,पूरा नेट रिपअप करें,menu UNROUTE,takes back everything routed of one net; verb form like the other actions
+Ripup Part to Part,पार्ट से पार्ट तक रिपअप करें,menu UNROUTE,verb form like the other actions
+Ripup All,सब रिपअप करें,menu UNROUTE,"verb form, like सब लॉक करें"
+AUTOMATE,ऑटोमेट,ribbon group,
+Run ULP,ULP चलाएँ,menu AUTOMATE,
+Run Script,स्क्रिप्ट चलाएँ,menu AUTOMATE,
+Net,नेट,menu CONNECT,masculine
+Label,लेबल,menu CONNECT,masculine
+Junction,जंक्शन,menu CONNECT,masculine
+No Connect,नो कनेक्ट,mark on a pin that is left open on purpose,
+Net Breakout,नेट ब्रेकआउट,menu CONNECT,
+Bus,बस,bundle of signals,"feminine; in sentences write सिग्नल बस, because बस also means ""only"""
+Bus Breakout,बस ब्रेकआउट,menu CONNECT,
+Module,मॉड्यूल,menu CONNECT,masculine
+Port,पोर्ट,menu CONNECT,masculine
+Pin Swap,पिन स्वैप,menu MODIFY,अदला-बदली without a verb is not a finished phrase; engineers say स्वैप
+Gate Swap,गेट स्वैप,menu MODIFY,as पिन स्वैप
+Renumber Designators,डेज़िग्नेटर को फिर से नंबर दें,"the names such as R1, C2","the names such as R1, C2. Not पार्ट नंबर: that is the maker's part number"
+Place Component,कंपोनेंट रखें,menu PLACE,
+Insert Electronic Design,इलेक्ट्रॉनिक डिज़ाइन डालें,menu PLACE,
+Add Model,मॉडल जोड़ें,menu SIMULATE,
+Voltage Probe,वोल्टेज प्रोब,menu SIMULATE,
+Phase Probe,फ़ेज़ प्रोब,menu SIMULATE,
+Source Setup,सोर्स सेटअप,menu SIMULATE,
+Switch to PCB Document,PCB डॉक्यूमेंट पर जाएँ,menu SWITCH,
+3D PCB,3D PCB,menu SWITCH,
+Reference a Schematic,स्कीमैटिक का रेफ़रेंस जोड़ें,menu SWITCH,
+VALIDATE,वैलिडेट,ribbon group,
+ERC,ERC,menu VALIDATE,
+Class,क्लास,menu VALIDATE,feminine
+Home,होम,FILE_MENU,masculine
+New Design,नया डिज़ाइन,FILE_MENU,
+New Drawing,नई ड्रॉइंग,FILE_MENU,
+New Drawing From Animation,एनिमेशन से नई ड्रॉइंग,FILE_MENU,
+New Drawing Template,नया ड्रॉइंग टेम्पलेट,FILE_MENU,
+Open,खोलें,FILE_MENU,
+Upload,अपलोड करें,FILE_MENU,
+Recover Documents,डॉक्यूमेंट रिकवर करें,FILE_MENU,
+Save As,इस रूप में सेव करें,FILE_MENU,
+Save As Latest,सबसे नए वर्शन के रूप में सेव करें,FILE_MENU,
+Version History,वर्शन हिस्ट्री,FILE_MENU,feminine
+Export Everything,सब कुछ एक्सपोर्ट करें,FILE_MENU,
+Capture Image,इमेज कैप्चर करें,FILE_MENU,
+Insert Mesh,मेश डालें,FILE_MENU,
+Insert STEP,STEP डालें,FILE_MENU,
+Insert SVG,SVG डालें,FILE_MENU,
+Insert DXF,DXF डालें,FILE_MENU,
+Canvas,कैनवस,a picture to sketch over,"masculine; not डिकैल; same word as ""Canvases"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Insert Design,डिज़ाइन डालें,FILE_MENU,
+Project and Recovery Settings,प्रोजेक्ट और रिकवरी सेटिंग्स,FILE_MENU,
+Connect a Cloud or NAS,क्लाउड या NAS कनेक्ट करें,FILE_MENU,
+AI Panel,AI पैनल,FILE_MENU,
+Add an AI App,AI ऐप जोड़ें,FILE_MENU,
+AI Activity,AI गतिविधि,FILE_MENU,
+AI Chat,AI चैट,FILE_MENU,
+FreeCAD Tools,FreeCAD टूल,FILE_MENU,
+Show Data Panel,डेटा पैनल दिखाएँ,FILE_VIEW_MENU,
+Show Browser,ब्राउज़र दिखाएँ,FILE_VIEW_MENU,
+Show Text Commands,टेक्स्ट कमांड दिखाएँ,FILE_VIEW_MENU,
+Show Navigation Bar,नेविगेशन बार दिखाएँ,FILE_VIEW_MENU,
+Show ViewCube,व्यू क्यूब दिखाएँ,FILE_VIEW_MENU,
+Show Timeline,टाइमलाइन दिखाएँ,FILE_VIEW_MENU,
+Reset to Default Layout,डिफ़ॉल्ट लेआउट पर लौटें,FILE_VIEW_MENU,
+FINISH FLAT PATTERN,फ़्लैट पैटर्न पूरा करें,ribbon group,
+FINISH SKETCH,स्केच पूरा करें,ribbon group,
+Finish with AutoConstrain,ऑटो-कंस्ट्रेन के साथ पूरा करें,menu FINISH SKETCH,
+Toggle Construction,कंस्ट्रक्शन चालू/बंद करें,makes lines into construction lines and back,"verb form, like ग्रैविटी चालू/बंद करें"
+Export STEP,STEP एक्सपोर्ट करें,menu EXPORT,
+Edit Flat Pattern,फ़्लैट पैटर्न एडिट करें,menu MODIFY,
+Box,बॉक्स,menu CREATE,masculine
+Cylinder,सिलिंडर,menu CREATE,masculine
+Sphere,स्फ़ीयर,menu CREATE,masculine; not गोला
+Quadball,क्वाडबॉल,menu CREATE,
+Pipe,पाइप,menu CREATE,masculine
+Wrap Mesh,मेश रैप करें,menu CREATE,
+FINISH FORM,फ़ॉर्म पूरा करें,ribbon group,
+Cancel Form,फ़ॉर्म रद्द करें,menu FINISH FORM,
+Bridge,ब्रिज,FORM_MARKING_LIST,
+Fill Hole,होल भरें,FORM_MARKING_LIST,
+Show as Box,बॉक्स के रूप में दिखाएँ,FORM_MARKING_LIST,के is needed after a noun
+Show Control Frame,कंट्रोल फ़्रेम दिखाएँ,FORM_MARKING_LIST,
+Show Smooth,स्मूद रूप में दिखाएँ,FORM_MARKING_LIST,
+Insert Edge,एज डालें,FORM_MARKING_MENU,
+Edit Form,फ़ॉर्म एडिट करें,FORM_MARKING_MENU,
+Sculpt,स्कल्प्ट,menu MODIFY,
+Insert Point,पॉइंट डालें,menu MODIFY,
+Merge Edge,एज मर्ज करें,menu MODIFY,
+Erase And Fill,मिटाएँ और भरें,menu MODIFY,
+Weld Vertices,वर्टेक्स वेल्ड करें,menu MODIFY,
+UnWeld Edges,एज अनवेल्ड करें,menu MODIFY,
+UnCrease,क्रीज़ हटाएँ,menu MODIFY,
+Bevel Edge,एज बेवल करें,menu MODIFY,not चैम्फ़र
+Slide Edge,एज खिसकाएँ,menu MODIFY,
+Smooth,स्मूद करें,menu MODIFY,
+Cylindrify,सिलिंडर जैसा बनाएँ,menu MODIFY,
+Pull,खींचें,pulls the form onto another shape,"""drag"" with the mouse is ड्रैग करें"
+Flatten,चपटा करें,menu MODIFY,
+Straighten,सीधा करें,menu MODIFY,
+Match,मैच करें,menu MODIFY,
+Interpolate,इंटरपोलेट करें,menu MODIFY,
+Freeze,फ़्रीज़ करें,menu MODIFY,
+UnFreeze,अनफ़्रीज़ करें,menu MODIFY,
+Mirror - Internal,मिरर - भीतरी,menu SYMMETRY,
+Circular - Internal,सर्कुलर - भीतरी,menu SYMMETRY,
+Mirror - Duplicate,मिरर - डुप्लिकेट,menu SYMMETRY,
+Circular - Duplicate,सर्कुलर - डुप्लिकेट,menu SYMMETRY,
+Clear Symmetry,सिमेट्री हटाएँ,menu SYMMETRY,
+Isolate Symmetry,सिमेट्री से अलग करें,takes chosen faces out of the symmetry,
+UTILITIES,यूटिलिटीज़,ribbon group,exception to the one-form rule: the plural keeps it apart from यूटिलिटी (UTILITY)
+Display Mode,डिस्प्ले मोड,menu UTILITIES,
+Control Frame,कंट्रोल फ़्रेम,menu UTILITIES,
+Clay Analysis,क्ले एनालिसिस,menu UTILITIES,
+Repair Body,बॉडी रिपेयर करें,menu UTILITIES,
+Make Uniform,एकसमान करें,menu UTILITIES,
+Convert,कन्वर्ट करें,menu UTILITIES,
+Enable Better Performance,बेहतर परफ़ॉर्मेंस चालू करें,menu UTILITIES,
+CONDITIONS,कंडीशन,loads and constraints of generative design,feminine; शर्तें means the terms of an agreement
+Structural Constraints,स्ट्रक्चरल कंस्ट्रेंट,menu CONDITIONS,
+Structural Loads,स्ट्रक्चरल लोड,menu CONDITIONS,
+New Load Case,नया लोड केस,menu CONDITIONS,
+CRITERIA,मापदंड,ribbon group,masculine
+Objective,लक्ष्य,menu CRITERIA,masculine
+Ways of Making,बनाने के तरीके,menu CRITERIA,
+EXPLORE,एक्सप्लोर,ribbon group,
+Pre-check,प्री-चेक,menu GENERATE,
+Study Materials,स्टडी मटीरियल,GEN_MARKING_LIST,
+Preview Space,प्रीव्यू स्पेस,GEN_MARKING_LIST,
+Keep,बनाए रखें,marks a preserve geometry,
+Avoid,दूर रहें,marks an obstacle geometry,
+MATERIALS,मटीरियल,ribbon group,"same word as ""material"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Manage Physical Materials,फ़िज़िकल मटीरियल मैनेज करें,menu MATERIALS,
+DESIGN SPACE,डिज़ाइन स्पेस,ribbon group,
+Starting Shape,शुरुआती शेप,menu DESIGN SPACE,
+New Study,नई स्टडी,menu STUDY,
+Study Settings,स्टडी सेटिंग्स,menu STUDY,
+Decal,डिकैल,a picture stuck on a face,"masculine; not कैनवस; same word as ""Decals"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Insert Component,कंपोनेंट डालें,menu INSERT,
+Insert Derive,डिराइव डालें,menu INSERT,
+Hardware...,हार्डवेयर...,"screws, nuts, washers",not computer hardware
+Insert Catalogue Part...,कैटलॉग पार्ट डालें...,menu INSERT,
+My Library...,मेरी लाइब्रेरी...,menu INSERT,
+INSPECT,जाँचें,ribbon group,
+Curvature Comb Analysis,कर्वेचर कॉम्ब एनालिसिस,menu INSPECT,
+Curvature Map Analysis,कर्वेचर मैप एनालिसिस,menu INSPECT,
+Isocurve Analysis,आइसोकर्व एनालिसिस,menu INSPECT,
+Accessibility Analysis,एक्सेसिबिलिटी एनालिसिस,whether a tool can reach the faces,
+Minimum Radius Analysis,न्यूनतम रेडियस एनालिसिस,menu INSPECT,
+Environmental Map Analysis,एनवायरनमेंट मैप एनालिसिस,menu INSPECT,
+Display Component Colors,कंपोनेंट के रंग दिखाएँ,menu INSPECT,
+Component Color Swatch,कंपोनेंट कलर स्वॉच,menu INSPECT,
+Display Mesh Face Groups,मेश फ़ेस ग्रुप दिखाएँ,menu INSPECT,
+Properties,प्रॉपर्टी,menu INSPECT,feminine
+Show All,सब दिखाएँ,MARKING_LIST,
+Find in Browser,ब्राउज़र में खोजें,MARKING_LIST,
+Find in Window,विंडो में खोजें,MARKING_LIST,
+Select Other,दूसरा चुनें,MARKING_LIST,
+Convert Mesh,मेश कन्वर्ट करें,menu CONVERT,
+Tessellate,टेसेलेट करें,menu CREATE,
+Create Mesh Section Sketch,मेश सेक्शन स्केच बनाएँ,menu CREATE,
+FINISH DIRECT EDITING,डायरेक्ट एडिटिंग पूरी करें,ribbon group,
+Reverse Normal,नॉर्मल उलटें,menu MODIFY,
+PREPARE,तैयार करें,ribbon group,
+Create Face Group,फ़ेस ग्रुप बनाएँ,menu PREPARE,
+Grow,फैलाएँ,makes the selection larger,
+Shrink,सिकोड़ें,makes the selection smaller,
+Invert,उलटें,menu SELECT,not पलटें (flip)
+Expand To Face Group,फ़ेस ग्रुप तक फैलाएँ,menu SELECT,
+Expand To Connected,जुड़े हुए तक फैलाएँ,menu SELECT,
+Clear Selection,चयन साफ़ करें,menu SELECT,हटाएँ would sound like deleting the objects
+Remesh,रीमेश करें,menu MODIFY,"the word mesh users say, like रीफ़ोल्ड; फिर से मेश बनाएँ sounds like Generate Mesh"
+Reduce,त्रिभुज घटाएँ,fewer triangles in a mesh,
+Plane Cut,प्लेन से काटें,menu MODIFY,
+Scale Mesh,मेश स्केल करें,menu MODIFY,
+Separate,अलग करें,menu MODIFY,not स्प्लिट
+Direct Edit,डायरेक्ट एडिट,menu MODIFY,
+Delete Faces,फ़ेस हटाएँ,menu MODIFY,
+Make Closed Mesh,बंद मेश बनाएँ,menu MODIFY,
+Generate Face Groups,फ़ेस ग्रुप जनरेट करें,menu PREPARE,
+Combine Face Groups,फ़ेस ग्रुप कंबाइन करें,menu PREPARE,
+Repair,रिपेयर करें,menu PREPARE,not फ़िक्स (fix in place)
+Constrained Orbit,सीमित ऑर्बिट,NAV_BAR,not कंस्ट्रेंट; the view stays upright
+Free Orbit,मुक्त ऑर्बिट,NAV_BAR,
+Zoom Window,ज़ूम विंडो,NAV_BAR,
+Display Settings,डिस्प्ले सेटिंग्स,NAV_BAR,
+Visual Style,विज़ुअल स्टाइल,NAV_BAR,feminine
+Shaded,शेडेड,NAV_BAR,
+Shaded with Hidden Edges,छिपी एज के साथ शेडेड,NAV_BAR,
+Shaded with Visible Edges Only,सिर्फ़ दिखने वाली एज के साथ शेडेड,NAV_BAR,
+Wireframe,वायरफ़्रेम,NAV_BAR,masculine
+Wireframe with Hidden Edges,छिपी एज के साथ वायरफ़्रेम,NAV_BAR,
+Wireframe with Visible Edges Only,सिर्फ़ दिखने वाली एज के साथ वायरफ़्रेम,NAV_BAR,
+Theme,थीम,NAV_BAR,feminine
+Photo Booth,फ़ोटो बूथ,background and light of the view,
+River Rubicon,रिवर रूबिकॉन,background and light of the view,
+Dark Sky,अँधेरा आसमान,background and light of the view,
+Infinity Pool,इनफ़िनिटी पूल,background and light of the view,
+Grey Room,ग्रे रूम,background and light of the view,"whole name as a loanword, like फ़ोटो बूथ"
+Tranquility Blue,शांत नीला,background and light of the view,
+Cool Light,ठंडी रोशनी,NAV_BAR,bluish light
+Rim Highlights,किनारों पर चमक,NAV_BAR,"the outline of the object, not an एज"
+Soft Light,हल्की रोशनी,NAV_BAR,
+Sharp Highlights,तेज़ चमक,NAV_BAR,
+Warm Light,गर्म रोशनी,NAV_BAR,yellowish light
+Effects,इफ़ेक्ट,NAV_BAR,
+Ground Plane,ग्राउंड प्लेन,the floor under the design,
+Ground Shadow,ग्राउंड की परछाईं,NAV_BAR,
+Ground Reflection,ग्राउंड का रिफ़्लेक्शन,NAV_BAR,
+Object Shadow,ऑब्जेक्ट की परछाईं,NAV_BAR,
+Ambient Occlusion,एंबिएंट ऑक्लूज़न,NAV_BAR,
+Anti-Aliasing,एंटी-एलियासिंग,NAV_BAR,
+Object Visibility,ऑब्जेक्ट की विज़िबिलिटी,NAV_BAR,
+Origins,ओरिजिन,NAV_BAR,"same word as ""origin"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Analysis,एनालिसिस,NAV_BAR,masculine
+Joints,जॉइंट,NAV_BAR,"same word as ""joint"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Joint Origins,जॉइंट ओरिजिन,NAV_BAR,"same word as ""Joint Origin"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Sketches,स्केच,NAV_BAR,"same word as ""sketch"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Construction Planes,कंस्ट्रक्शन प्लेन,NAV_BAR,"same word as ""construction plane"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Construction Axes,कंस्ट्रक्शन एक्सिस,NAV_BAR,"same word as ""construction axis"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Construction Points,कंस्ट्रक्शन पॉइंट,NAV_BAR,"same word as ""construction point"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Canvases,कैनवस,NAV_BAR,"same word as ""Canvas"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Mesh Bodies,मेश बॉडी,NAV_BAR,"same word as ""mesh body"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Orthographic,ऑर्थोग्राफ़िक,NAV_BAR,
+Perspective,पर्सपेक्टिव,NAV_BAR,
+Perspective with Ortho Faces,ऑर्थो फ़ेस के साथ पर्सपेक्टिव,NAV_BAR,
+Ground Plane Offset,ग्राउंड प्लेन ऑफ़सेट,NAV_BAR,
+Enter Full Screen,फ़ुल स्क्रीन करें,NAV_BAR,
+Grid and Snaps,ग्रिड और स्नैप,NAV_BAR,
+Layout Grid,लेआउट ग्रिड,NAV_BAR,
+Layout Grid Lock,लेआउट ग्रिड लॉक,NAV_BAR,
+Snap to Grid,ग्रिड पर स्नैप करें,NAV_BAR,
+Incremental Move,कदम-दर-कदम मूव,NAV_BAR,
+Set Increments,कदम का आकार तय करें,NAV_BAR,
+Viewports,व्यूपोर्ट,NAV_BAR,
+Single View,एक व्यू,NAV_BAR,
+Two Views Horizontal,दो व्यू हॉरिज़ॉन्टल,NAV_BAR,
+Two Views Vertical,दो व्यू वर्टिकल,NAV_BAR,
+Multiple Views,कई व्यू,NAV_BAR,
+Rectangular Pattern,रेक्टेंगुलर पैटर्न,menu CREATE,
+Circular Pattern,सर्कुलर पैटर्न,menu CREATE,
+Pattern on Path,पाथ पर पैटर्न,menu CREATE,
+Design Advice,डिज़ाइन सलाह,menu INSPECT,
+Rule Fillet,रूल फ़िलेट,menu MODIFY,
+Offset Face,फ़ेस ऑफ़सेट करें,menu MODIFY,"verb + object, like फ़ेस रिप्लेस करें; ऑफ़सेट फ़ेस is a face that is offset"
+Replace Face,फ़ेस रिप्लेस करें,menu MODIFY,
+Split Face,फ़ेस स्प्लिट करें,menu MODIFY,verb + object; स्प्लिट फ़ेस is a face that is split
+Split Body,बॉडी स्प्लिट करें,menu MODIFY,verb + object; स्प्लिट बॉडी is a body that is split
+Silhouette Split,सिलुएट स्प्लिट,menu MODIFY,
+Manage Materials,मटीरियल मैनेज करें,menu MODIFY,
+Change Parameters,पैरामीटर बदलें,menu MODIFY,
+Compute All,सबकी गणना करें,menu MODIFY,
+Assign Plastic Rule,प्लास्टिक रूल लगाएँ,menu SETUP,
+Manage Plastic Rules,प्लास्टिक रूल मैनेज करें,menu SETUP,
+Data Panel,डेटा पैनल,QUICK_ACCESS,
+Menu,मेन्यू,QUICK_ACCESS,
+New,नया,a new design,"masculine, because it stands for नया डिज़ाइन"
+IN-CANVAS RENDER,व्यू में रेंडर,rendering in the main view,"here ""canvas"" is the 3D view, not कैनवस (the picture)"
+Lamps,लैंप,RENDER_MARKING_LIST,
+Turntable,टर्नटेबल,RENDER_MARKING_LIST,
+Texture Map Controls,टेक्सचर मैप कंट्रोल,RENDER_MARKING_LIST,
+Scene Settings,सीन सेटिंग्स,RENDER_MARKING_MENU,
+Window Selection,विंडो से चयन,menu SELECT,
+Freeform Selection,फ़्रीहैंड चयन,menu SELECT,
+Paint Selection,पेंट से चयन,menu SELECT,
+Selection Filters,चयन फ़िल्टर,menu SELECT,"same word as ""selection filter"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Select Through,आर-पार चुनें,menu SELECT,
+Bodies,बॉडी,menu SELECT,"same word as ""body"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Body Faces,बॉडी के फ़ेस,menu SELECT,
+Body Edges,बॉडी की एज,menu SELECT,
+Body Vertices,बॉडी के वर्टेक्स,menu SELECT,
+Sketch Curves,स्केच कर्व,menu SELECT,
+Sketch Points,स्केच पॉइंट,menu SELECT,
+Work Geometry,वर्क ज्योमेट्री,"construction planes, axes and points",
+Components,कंपोनेंट,menu SELECT,"same word as ""component"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Decals,डिकैल,menu SELECT,"same word as ""Decal"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Selection Priority,चयन वरीयता,menu SELECT,"not प्राथमिकता, which is too close to प्राथमिकताएँ (preferences)"
+Select Body Priority,बॉडी को वरीयता दें,menu SELECT,
+Select Face Priority,फ़ेस को वरीयता दें,menu SELECT,
+Select Edge Priority,एज को वरीयता दें,menu SELECT,
+Select Component Priority,कंपोनेंट को वरीयता दें,menu SELECT,
+Selection Tools,चयन टूल,menu SELECT,
+Invert Selection,चयन उलटें,menu SELECT,
+Select By Size,साइज़ से चुनें,menu SELECT,
+Select By Boundary,बाउंड्री से चुनें,menu SELECT,
+Select All,सब चुनें,menu SELECT,
+Component Drag,कंपोनेंट ड्रैग,menu SELECT,
+Lofted Flange,लॉफ़्टेड फ़्लैंज,menu CREATE,
+Join by Bend,बेंड से आपस में जोड़ें,menu CREATE,
+Create Flat Pattern,फ़्लैट पैटर्न बनाएँ,menu CREATE,
+Derive,डिराइव,"brings parts of another design in, linked to it",
+Corner Closure,कॉर्नर क्लोज़र,menu MODIFY,
+Convert to Sheet Metal,शीट मेटल में कन्वर्ट करें,menu MODIFY,
+Sheet Metal Rules,शीट मेटल रूल,menu MODIFY,"same word as ""sheet metal rule"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+COOLING,कूलिंग,ribbon group,feminine
+Cooling Results,कूलिंग के नतीजे,menu COOLING,
+DEFORMATION,डिफ़ॉर्मेशन,ribbon group,masculine
+Undeformed,बिना डिफ़ॉर्मेशन,menu DEFORMATION,
+Actual,वास्तविक,menu DEFORMATION,
+Adjusted x 0.5,एडजस्टेड x 0.5,menu DEFORMATION,
+Adjusted,एडजस्टेड,menu DEFORMATION,
+Adjusted x 2,एडजस्टेड x 2,menu DEFORMATION,
+Adjusted x 5,एडजस्टेड x 5,menu DEFORMATION,
+DISPLAY,डिस्प्ले,ribbon group,
+Show Mesh,मेश दिखाएँ,menu DISPLAY,
+Undeformed Model,बिना डिफ़ॉर्मेशन का मॉडल,menu DISPLAY,
+Loads and Constraints,लोड और कंस्ट्रेंट,menu DISPLAY,
+FINISH RESULTS,नतीजे बंद करें,leaves the results view,नतीजे पूरे करें would sound as if they were still being calculated
+Surface Probes,सरफ़ेस प्रोब,menu INSPECT,
+Show Min/Max,न्यूनतम/अधिकतम दिखाएँ,menu INSPECT,
+Slice Plane,स्लाइस प्लेन,menu INSPECT,
+Point Probes,पॉइंट प्रोब,menu INSPECT,
+Iso-surface,आइसो-सरफ़ेस,menu INSPECT,
+Heat Curve,हीट कर्व,menu INSPECT,
+Shake Curve,शेक कर्व,menu INSPECT,
+Step Curve,स्टेप कर्व,menu INSPECT,"here स्टेप is a sudden load, not चरण"
+Solver Data,सॉल्वर डेटा,menu INSPECT,
+Animate,एनिमेट करें,SIMR_MARKING_MENU,
+Results Details,नतीजों का विवरण,SIMR_MARKING_MENU,
+Report,रिपोर्ट,SIMR_MARKING_MENU,feminine
+Create Body,बॉडी बनाएँ,menu SHAPE OPTIMIZATION,
+Create Mesh Body,मेश बॉडी बनाएँ,menu SHAPE OPTIMIZATION,
+Shape Criteria,शेप के मापदंड,menu SHAPE OPTIMIZATION,
+RESULT TOOLS,नतीजों के टूल,ribbon group,result is नतीजा everywhere
+Convergence Plot,कन्वर्जेंस प्लॉट,menu RESULT TOOLS,
+Legend Min/Max,लेजेंड का न्यूनतम/अधिकतम,menu RESULT TOOLS,
+Compare,तुलना करें,menu RESULT TOOLS,
+CONSTRAINTS,कंस्ट्रेंट,ribbon group,"same word as ""constraint"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Bolt Connector,बोल्ट कनेक्टर,menu CONSTRAINTS,
+Rigid Body Connector,रिजिड बॉडी कनेक्टर,menu CONSTRAINTS,
+Rigid Bodies,रिजिड बॉडी,menu CONSTRAINTS,
+Prescribed Translation,तय किया हुआ ट्रांसलेशन,menu CONSTRAINTS,"movement in a line, not language translation (अनुवाद)"
+Prescribed Rotation,तय किया हुआ रोटेशन,menu CONSTRAINTS,
+CONTACTS,कॉन्टैक्ट,ribbon group,"same word as ""contact"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Automatic Contacts,ऑटोमैटिक कॉन्टैक्ट,menu CONTACTS,
+Manual Contacts,मैनुअल कॉन्टैक्ट,menu CONTACTS,
+Contact Manager,कॉन्टैक्ट मैनेजर,menu CONTACTS,
+Airflow Settings,एयरफ़्लो सेटिंग्स,menu COOLING,
+DOF View,DOF व्यू,shows which bodies can still move,
+LOADS,लोड,ribbon group,"same word as ""load"" on purpose: Hindi has no capitals and these loanwords have no plural form"
+Thermal Loads,थर्मल लोड,menu LOADS,
+Injection Locations,इंजेक्शन की जगहें,menu LOADS,
+Toggle Gravity On/Off,ग्रैविटी चालू/बंद करें,menu LOADS,
+Linear Global Load,लीनियर ग्लोबल लोड,menu LOADS,
+Angular Global Load,एंगुलर ग्लोबल लोड,menu LOADS,
+Point Mass (Auto),पॉइंट मास (ऑटो),menu LOADS,
+Point Mass (Manual),पॉइंट मास (मैनुअल),menu LOADS,
+Initial Linear Velocity,शुरुआती लीनियर वेलोसिटी,menu LOADS,
+Initial Angular Velocity,शुरुआती एंगुलर वेलोसिटी,menu LOADS,
+Drop Test,ड्रॉप टेस्ट,menu LOADS,
+Settings,सेटिंग्स,menu MANAGE,feminine plural; not सेटअप
+Local Mesh Control,लोकल मेश कंट्रोल,menu MANAGE,
+Load Case Attributes,लोड केस के एट्रिब्यूट,menu MANAGE,
+Process Settings,प्रोसेस सेटिंग्स,menu MANAGE,
+Generate Mesh,मेश जनरेट करें,SIM_MARKING_LIST,
+Solve,सॉल्व करें,SIM_MARKING_MENU,
+Preserve Region,प्रिज़र्व रीजन,menu SHAPE OPTIMIZATION,
+SIMPLIFY,सरल करें,ribbon group,
+Replace with Primitives,प्रिमिटिव से रिप्लेस करें,menu SIMPLIFY,
+Setup Summary,सेटअप सारांश,menu SOLVE,
+Solve Configurations,कॉन्फ़िगरेशन सॉल्व करें,menu SOLVE,
+Job Status,जॉब की स्थिति,menu SOLVE,
+New Simulation Study,नई सिमुलेशन स्टडी,menu STUDY,
+Fix/Unfix,फ़िक्स/अनफ़िक्स,menu CONSTRAINTS,
+Horizontal/Vertical,हॉरिज़ॉन्टल/वर्टिकल,menu CONSTRAINTS,
+AutoConstrain,ऑटो-कंस्ट्रेन,menu CONSTRAINTS,
+Midpoint Line,मिडपॉइंट लाइन,menu CREATE,
+2-Point Rectangle,2-पॉइंट रेक्टेंगल,menu CREATE,
+3-Point Rectangle,3-पॉइंट रेक्टेंगल,menu CREATE,
+Center Rectangle,सेंटर रेक्टेंगल,menu CREATE,
+Center Diameter Circle,सेंटर-डायमीटर सर्कल,menu CREATE,
+2-Point Circle,2-पॉइंट सर्कल,menu CREATE,
+3-Point Circle,3-पॉइंट सर्कल,menu CREATE,
+2-Tangent Circle,2-टैंजेंट सर्कल,menu CREATE,
+3-Tangent Circle,3-टैंजेंट सर्कल,menu CREATE,
+3-Point Arc,3-पॉइंट आर्क,menu CREATE,
+Center Point Arc,सेंटर पॉइंट आर्क,menu CREATE,
+Tangent Arc,टैंजेंट आर्क,menu CREATE,
+Circumscribed Polygon,सर्कल के बाहर पॉलीगॉन,menu CREATE,the circle touches the middle of each side
+Inscribed Polygon,सर्कल के भीतर पॉलीगॉन,menu CREATE,the corners stand on the circle
+Edge Polygon,एक भुजा से पॉलीगॉन,menu CREATE,"भुजा is the side of the polygon, not an एज of a body"
+Center to Center Slot,सेंटर से सेंटर स्लॉट,menu CREATE,
+Overall Slot,पूरी लंबाई का स्लॉट,menu CREATE,
+Center Point Slot,सेंटर पॉइंट स्लॉट,menu CREATE,
+Three Point Arc Slot,3-पॉइंट आर्क स्लॉट,menu CREATE,
+Center Point Arc Slot,सेंटर पॉइंट आर्क स्लॉट,menu CREATE,
+Fit Point Spline,फ़िट पॉइंट स्प्लाइन,menu CREATE,
+Control Point Spline,कंट्रोल पॉइंट स्प्लाइन,menu CREATE,
+Conic Curve,कॉनिक कर्व,menu CREATE,
+Point,पॉइंट,menu CREATE,masculine; not बिंदु
+Project / Include,प्रोजेक्ट / शामिल करें,menu CREATE,
+Include 3D Geometry,3D ज्योमेट्री शामिल करें,menu CREATE,
+Project to Surface,सरफ़ेस पर प्रोजेक्ट करें,menu CREATE,
+Spun Profile,घूमी हुई प्रोफ़ाइल,the outline a turned body leaves,
+Isoparametric Curve,आइसोपैरामीट्रिक कर्व,menu CREATE,
+Intersection Curve,इंटरसेक्शन कर्व,menu CREATE,
+Fit Curves to Mesh Section,मेश सेक्शन पर कर्व फ़िट करें,menu CREATE,
+Sketch Dimension,स्केच डाइमेंशन,menu CREATE,
+Sketch Scale,स्केच स्केल,menu MODIFY,
+Create Form,फ़ॉर्म बनाएँ,menu CREATE,
+Code,कोड,shape made by a small program,
+Boundary Fill,बाउंड्री फ़िल,menu CREATE,
+Create Base Feature,बेस फ़ीचर बनाएँ,menu CREATE,
+Finish Base Feature,बेस फ़ीचर पूरा करें,menu CREATE,
+Create PCB,PCB बनाएँ,menu CREATE,
+Create Associative PCB,लिंक किया हुआ PCB बनाएँ,menu CREATE,
+Create Independent PCB,स्वतंत्र PCB बनाएँ,menu CREATE,
+Volumetric Lattice,वॉल्यूमेट्रिक लैटिस,menu MODIFY,
+Remove,निकालें,menu MODIFY,takes a body out but keeps it in the timeline; not हटाएँ (delete)
+Ruled,रूल्ड,menu CREATE,
+Untrim,अनट्रिम,menu MODIFY,
+Merge,मर्ज,menu MODIFY,"faces into one; not कंबाइन, स्टिच"
+SOLID,सॉलिड,ribbon group,
+SURFACE,सरफ़ेस,ribbon group,masculine; not फ़ेस
+SHEET METAL,शीट मेटल,ribbon group,
+PLASTIC,प्लास्टिक,ribbon group,
+MAKE,मेक,3D print or send to a machine,"not बनाएँ (CREATE), which stands beside it"
+ADD-INS,ऐड-इन,ribbon group,
+Scripts and Add-Ins,स्क्रिप्ट और ऐड-इन,menu ADD-INS,
+Add-on Manager,ऐड-ऑन मैनेजर,menu ADD-INS,
+AI,AI,ribbon group,
+Rebuild with Timeline (AI)...,टाइमलाइन के साथ दोबारा बनाएँ (AI)...,menu AI,
+Compare with Reference,रेफ़रेंस से तुलना करें,menu AI,
+Finish Rebuild,दोबारा बनाना पूरा करें,menu AI,
+Stop Rebuild...,दोबारा बनाना रोकें...,menu AI,
+FREECAD,FREECAD,ribbon group,"product name, kept"
+UTILITY,यूटिलिटी,ribbon group,
+Find Design,डिज़ाइन खोजें,menu UTILITY,
+Fission 180 Diagnostics,Fission 180 डायग्नोस्टिक्स,menu UTILITY,
+Report a Problem,समस्या की रिपोर्ट करें,menu UTILITY,
+Command Search,कमांड खोज,menu UTILITY,
+VR (beta),VR (बीटा),menu UTILITY,
+DIRECT MESH EDITING,डायरेक्ट मेश एडिटिंग,ribbon group,
+RESULTS,नतीजे,ribbon group,masculine plural
+MILLING,मिलिंग,ribbon group,feminine
+ANIMATION,एनिमेशन,ribbon group,masculine
+configuration,कॉन्फ़िगरेशन,one variant of a design,masculine; plural the same
+named view,नाम वाला व्यू,a saved view with a name,masculine; plural नाम वाले व्यू
+selection set,चयन सेट,a saved selection,masculine
+outcome,आउटकम,one design that generative design made,masculine; not नतीजा (result)
+playhead,प्लेहेड,the time marker of the animation,masculine
+sketch curve,स्केच कर्व,"a line, arc or spline of a sketch",masculine
+guide rail,गाइड रेल,loft and sweep: the curve that leads the shape,feminine
+path,पाथ,the curve a sweep or pattern follows,masculine; a file path is फ़ाइल का पाथ
+pull direction,पुल डायरेक्शन,the way a mould opens,masculine; not पुल की दिशा: पुल also means a road bridge
+parting line,पार्टिंग लाइन,where the halves of a mould meet,feminine
+mold,मोल्ड,injection moulding,masculine
+wall thickness,दीवार की मोटाई,of a plastic part or print,feminine
+outer diameter,बाहरी डायमीटर,a size,masculine; inner diameter: भीतरी डायमीटर
+clearance,क्लियरेंस,free space between parts or tool and part,masculine
+Flip Direction,दिशा पलटें,button in many dialogs,
+Direction Type,दिशा का प्रकार,a dialog row,
+Type,प्रकार,a dialog row: which kind,masculine; the verb is लिखें
+Edit Feature,फ़ीचर एडिट करें,right-click menu,
+Find in Timeline,टाइमलाइन में खोजें,right-click menu,
+Break Link,लिंक तोड़ें,cuts the tie to another file,not ब्रेक (the sketch command)
+Get Latest,सबसे नया वर्शन लें,updates a linked design,
+Copy,कॉपी करें,menu EDIT,
+Paste,पेस्ट करें,menu EDIT,
+Paste New,नया पेस्ट करें,a copy without a link to the original,
+Reset,रीसेट करें,button,
+Browse...,ब्राउज़ करें...,button: choose a file,
+Stop,रोकें,button: ends what is running,
+Play,चलाएँ,animation button,
+folder,फ़ोल्डर,on the computer,masculine
+spreadsheet,स्प्रेडशीट,XLSX or CSV file,feminine
+link,लिंक,tie to another file; web address,masculine
+backup,बैकअप,a copy kept for safety,masculine
+download,डाउनलोड,from the internet,masculine; verb: डाउनलोड करें
+checkbox: tick / untick,टिक करें / टिक हटाएँ,how to say it in an instruction,“{name}” पर टिक करें।
+drag,ड्रैग करें,with the mouse,not खींचें (Pull)
+handle,हैंडल,arrow or ball you drag in the view,masculine
+visible / hidden,दिख रहा है / छिपा है,state of a thing,as adjectives: दिखने वाला / छिपा हुआ
+out of date,पुराना हो चुका है,must be calculated or updated again,agrees with the noun: पुरानी हो चुकी है
+picture / image,इमेज,a file or a canvas,feminine; not तस्वीर
+temperature,तापमान,"simulation, printing",masculine
+friction,फ़्रिक्शन,contact,masculine
+heat source,हीट सोर्स,cooling study,masculine
+heat sink,हीट सिंक,cooling study,masculine
+fan,फ़ैन,cooling study,masculine; not पंखा
+vent,वेंट,opening in a case,masculine
+bonded,बॉन्डेड,contact type: glued together,
+sliding,स्लाइडिंग,"contact type: slides, does not come apart",
+separation,सेपरेशन,contact type: can come apart,not अलग करें (Separate)
+lead,लीड,the metal leg of an electronic part,feminine; not लीडर
+lead-in,लीड-इन,toolpath: the way into the cut,feminine; lead-out: लीड-आउट
+coolant,कूलेंट,machining,masculine; not कूलिंग
+collision,टक्कर,tool hits the part,feminine; not इंटरफ़ेरेंस
+part number,पार्ट नंबर,maker's number of a part,"masculine; not डेज़िग्नेटर (R1, C2)"
+CONSTRAINTS,कंस्ट्रेंट,"in a sketch: parallel, equal ...",context: sketch; Hindi uses the same word in both places
+CONSTRAINTS,कंस्ट्रेंट,in a simulation: what holds the part,context: simulation; the same word; in a sentence say सिमुलेशन कंस्ट्रेंट if both are meant
+SETUP,सेटअप,ribbon group and tab,"context: menu or tab; loanword, same as below"
+setup,मशीनिंग सेटअप,one clamping of the part on the machine,"context: machining, in a sentence; सेटअप alone inside the MANUFACTURE workspace"
+DISPLAY,डिस्प्ले,"ribbon group, preferences group",context: title
+Display,क्या दिखाएँ,a dialog row: which result to show,context: dialog row
+Draft,ड्राफ़्ट,command: slopes faces for a mould,context: command
+draft,कच्चा,"a rough, unfinished version or print",context: rough version; e.g. कच्चा प्रिंट; a text is मसौदा
+Project,प्रोजेक्ट,folder of designs,"context: noun, masculine; the sketch command is प्रोजेक्ट करें"
+key,कुंजी,API key; key on the keyboard,"context: both; feminine; never की, which reads as the postposition ""of"""
+case,केस,the box around electronics,"context: enclosure, masculine; load case is लोड केस, ""in this case"" is इस स्थिति में"
+Finish,फ़िनिश,surface look of a material,"context: noun, feminine; the button that ends editing is पूरा करें"
+Open,खुला,"state: not closed (a profile, a mesh)","context: adjective, खुला/खुली; the button is खोलें"
+Close,पास,near,context: adjective; the button is बंद करें
+flat,सपाट,"a face, a sheet, an area; hem type",फ़्लैट only in फ़्लैट पैटर्न; the form command Flatten is चपटा करें
+list,सूची,general,"feminine; लिस्ट only in names: पार्ट्स लिस्ट, पिक-एंड-प्लेस लिस्ट"
+by itself / automatically,अपने आप,general,"two words, no hyphen. The option Automatic is ऑटोमैटिक"
+Automatic,ऑटोमैटिक,option,short form Auto: ऑटो
+shape,शेप,general,"masculine: बंद शेप, सेल का शेप. आकार देना is fine as a verb"
+corner,कोना,"of a sketch, a plate, a part","masculine; oblique कोने, plural कोने/कोनों. कॉर्नर only in names: कॉर्नर रिलीफ़, कॉर्नर क्लोज़र, कॉर्नर रेडियस"
+rim,रिम,open rim of a form or mesh,masculine; the rim of a real box: किनारा
+board edge,बोर्ड का किनारा,PCB,masculine; एज is for bodies and drawings
+scan,स्कैन,a scanned mesh,masculine; verb: स्कैन करें
+skin,परत,closed outer layer of a lattice; thin surface,feminine; बाहरी परत where unclear
+milestone,माइलस्टोन,a version marked as important,masculine
+Mark as Milestone,माइलस्टोन बनाएँ,version history,
+Milestones only,सिर्फ़ माइलस्टोन,version history,
+Promote,प्रमोट करें,makes an old version the newest,
+workbench,वर्कबेंच,part of FreeCAD,masculine; Fission 180 itself has वर्कस्पेस
+layer,लेयर,"3D print, PCB, DXF","feminine: ऊपरी लेयर, अलग लेयर पर; plural the same"
+step,स्टेप,"one step of a solver, of a motion study or in a chart","context: simulation, motion; masculine. In the timeline, in Undo and in instructions: चरण"
+Refinement,रिफ़ाइनमेंट,how fine a mesh is,"masculine; values: Low कम, Medium मध्यम, High ज़्यादा, Custom कस्टम"
+Detail,डिटेल,option: how fine,"feminine; values: Coarse मोटा, Medium मध्यम, Fine बारीक"
+Fine,बारीक,"quality of a mesh, a print",
+Coarse,मोटा,"quality of a mesh, a print",
+Medium,मध्यम,"quality, size",
+Low,कम,quality,
+High,ज़्यादा,quality,
+Fast,तेज़,"quality, method",
+Accurate,सटीक,method,
+Normal,सामान्य,quality between Fast and Fine,context: quality; the direction is नॉर्मल
+General,सामान्य,"tab, preferences page",
+faceted,फ़ैसेटेड,mesh to solid,not फ़ेसेटेड: that looks like फ़ेस (face); facet: फ़ैसेट
+prismatic,प्रिज़्मैटिक,mesh to solid,
+free-form,फ़्रीफ़ॉर्म,general,one word
+organic,ऑर्गेनिक,general,
+Run on Startup,स्टार्टअप पर चलाएँ,scripts and add-ins,
+data sheet,डेटाशीट,of an electronic part,feminine; one word
+metric,मीट्रिक,sizes in mm,not मेट्रिक
+watt,वाट,unit in words,not वॉट
+standoff,स्टैंडऑफ़,under a board,masculine
+sharp,तीखा,a corner or an edge,agrees: तीखी एज; the option is शार्प; not नुकीला
+sample,सैंपल,"sample tool, sample file",
+"grey, greyed out",ग्रे,colour; a command that cannot be used now,not धूसर
+key point,कीपॉइंट,"motion study, animation",masculine; one word
+standard,स्टैंडर्ड,general,
+true size,असली साइज़,1:1,masculine
+data,डेटा,general,masculine
+GENERATIVE,जनरेटिव,workspace button,
+SKETCH PALETTE,स्केच पैलेट,panel,masculine
+SOLVE,सॉल्व,ribbon group,context: ribbon group; the command in it is सॉल्व करें; path: सॉल्व > सॉल्व करें
+INSERT,डालें,ribbon group,context: ribbon group
+EXPORT,एक्सपोर्ट,ribbon group,context: ribbon group; the command is एक्सपोर्ट करें
+CONVERT,कन्वर्ट,ribbon group,context: ribbon group
+GENERATE,जनरेट,ribbon group,context: ribbon group
+SIMULATE,सिमुलेट,ribbon group,context: ribbon group
+FILE,फ़ाइल,menu,feminine
+Add,जोड़ें,button,
+Clear,साफ़ करें,button,
+Clear All,सब साफ़ करें,button,
+Done,हो गया,button,
+Next,आगे,button,
+Back,वापस,button,context: button; the side is पीछे
+Compute,गणना करें,button,
+Override,ओवरराइड करें,button,as a noun: ओवरराइड
+Suggest,सुझाव दें,button,
+Set up,सेट अप करें,button,two words; the thing is सेटअप
+Set Active,एक्टिव करें,button,
+Set As Default,डिफ़ॉल्ट बनाएँ,button,
+Default,डिफ़ॉल्ट,general,
+Reset to Default,डिफ़ॉल्ट पर रीसेट करें,button,
+Reverse,उलटें,"button, timeline",
+Revert,वापस लाएँ,button,
+Activate,एक्टिवेट करें,makes a component the one you work in,
+Assign to Selection,चयन पर लगाएँ,material window,
+Copy to Clipboard,क्लिपबोर्ड पर कॉपी करें,button,
+Copy To Local,लोकल में कॉपी करें,tool library,
+Save as Template,टेम्पलेट के रूप में सेव करें,button,
+Save and Open,सेव करके खोलें,button,
+Save Copy As,कॉपी इस रूप में सेव करें,file menu,
+Send to,यहाँ भेजें,3D print dialog row,
+Pin to Toolbar,टूलबार पर पिन करें,menu,
+Unpin,अनपिन करें,menu,
+Change Keyboard Shortcut,कीबोर्ड शॉर्टकट बदलें,menu,
+Keyboard Shortcuts,कीबोर्ड शॉर्टकट,preferences page,
+Check for Updates,अपडेट देखें,button,
+Update Derive,डिराइव अपडेट करें,right-click menu,
+Update now,अभी अपडेट करें,button,
+Later,बाद में,button,
+Pause,पॉज़ करें,button,
+Play Once,एक बार चलाएँ,animation,
+Mirror Loop,मिरर लूप,animation: there and back,
+Try Again,फिर से कोशिश करें,button,
+Yes,हाँ,"button, value",
+No,नहीं,"button, value",
+On,चालू,state,
+Off,बंद,state,a face or mesh that is closed is also बंद; add चालू/बंद where unclear
+None,कोई नहीं,value of a list,
+none yet,अभी कोई नहीं,value,
+All,सभी,"value of a list, filter","context: list; as an extent (Extrude, Hole) it is सबके आर-पार"
+Other,अन्य,value of a list,
+Custom,कस्टम,value of a list,
+Advanced,एडवांस्ड,part of a dialog that opens,
+More,और,button,
+Recent,हाल के,list,agrees with the noun
+Favorites,पसंदीदा,list,
+Add to Favorites,पसंदीदा में जोड़ें,menu,
+In This Design,इस डिज़ाइन में,libraries of rules and materials,
+My Library,मेरी लाइब्रेरी,own parts,
+Add to My Library,मेरी लाइब्रेरी में जोड़ें,menu,
+Keep in My Library,मेरी लाइब्रेरी में रखें,option,
+Import Library,लाइब्रेरी इंपोर्ट करें,button,
+Get Add-Ons,ऐड-ऑन पाएँ,button,
+New Folder,नया फ़ोल्डर,button,
+Show in Folder,फ़ोल्डर में दिखाएँ,button,
+Choose the folder,फ़ोल्डर चुनें,file dialog,
+Status,स्थिति,column,feminine
+Findings,समस्याएँ,"column, list",feminine; one finding: समस्या; a verdict is निष्कर्ष
+Issues,समस्याएँ,list of Design Advice,feminine plural
+Result,नतीजा,general,
+Changes,बदलाव,list,
+Good to know,काम की बात,heading in the help pictures,
+Summary,सारांश,heading,
+Details,विवरण,heading,
+Filter,फ़िल्टर,general,
+Category,श्रेणी,field,feminine
+Comment,टिप्पणी,field,feminine
+Description,विवरण,field,masculine
+Title,शीर्षक,field,masculine; the block on a drawing is टाइटल ब्लॉक
+Author,लेखक,field,
+Date,तारीख,field,feminine
+Approved by,मंज़ूरी देने वाला,title block field,
+Supplier,सप्लायर,field,masculine
+License,लाइसेंस,field,
+Format,फ़ॉर्मैट,field,masculine
+File Type,फ़ाइल का प्रकार,field,
+Location,लोकेशन,field,feminine
+Destination,डेस्टिनेशन,field,masculine
+Output Folder,आउटपुट फ़ोल्डर,field,
+Method,तरीका,field,masculine
+Mode,मोड,field,masculine
+Style,स्टाइल,field,feminine
+Quality,क्वालिटी,field,feminine
+Representation,रिप्रेज़ेंटेशन,drawing view dialog,
+Visibility,विज़िबिलिटी,field,feminine
+Expression,एक्सप्रेशन,parameter table,
+Units,यूनिट,field,
+Unit Type,यूनिट का प्रकार,field,
+Default Units,डिफ़ॉल्ट यूनिट,preferences page,
+Graphics,ग्राफ़िक्स,preferences page,
+Navigation,नेविगेशन,preferences page,
+Existing Design,मौजूद डिज़ाइन,Derive,
+Parent,पैरेंट,component,
+Inspector,इंस्पेक्टर,panel of the electronics workspace,masculine
+Activity,गतिविधि,tab of the AI panel,feminine
+AI control,AI कंट्रोल,switch,masculine
+AI apps,AI ऐप,list,
+Undo last AI step,AI का आखिरी चरण पूर्ववत करें,button,
+Fission 180 Design,Fission 180 डिज़ाइन,file type,
+Back to Fission 180,Fission 180 पर वापस जाएँ,button,
+Update from Partdown,Partdown से अपडेट करें,menu,
+What's new,नया क्या है,heading,
+Diagnostics,डायग्नोस्टिक्स,window,
+Select a face,फ़ेस चुनें,empty selection field,no एक in a field; in a sentence: एक फ़ेस चुनें
+Select faces,फ़ेस चुनें,empty selection field,
+Select edges,एज चुनें,empty selection field,
+Select bodies,बॉडी चुनें,empty selection field,
+Select a plane,प्लेन चुनें,empty selection field,
+Select profiles,प्रोफ़ाइल चुनें,empty selection field,
+Select an axis,एक्सिस चुनें,empty selection field,
+Select path,पाथ चुनें,empty selection field,
+Select rails,रेल चुनें,empty selection field,
+Body Selection,बॉडी चयन,option,
+Chain Selection,चेन चयन,takes the joined curves too,
+Create Selection Set,चयन सेट बनाएँ,menu,
+selection box,चयन बॉक्स,dragged in the view,masculine; a box of a dialog is फ़ील्ड
+box (of a dialog),फ़ील्ड,where something is picked or typed,masculine; बॉक्स is the solid and the box dragged in the view
+Show Snap Points,स्नैप पॉइंट दिखाएँ,measure,
+no body,कोई बॉडी नहीं,value,
+No bodies,कोई बॉडी नहीं,value,
+Nothing found,कुछ नहीं मिला,message,
+Hide Other Body,दूसरी बॉडी छिपाएँ,option,
+Target Body,टारगेट बॉडी,Combine,
+Tool Bodies,टूल बॉडी,Combine,
+Target,टारगेट,general,
+Target Faces,टारगेट फ़ेस,Replace Face,
+Source Faces,सोर्स फ़ेस,Replace Face,
+Keep Tools,टूल बनाए रखें,option,
+Remove Tools,टूल निकालें,option,
+Keep Body,बॉडी बनाए रखें,option,
+Keep Copy,कॉपी बनाए रखें,option,
+Create Copy,कॉपी बनाएँ,option,
+Splitting Tool,स्प्लिट करने वाला टूल,field,
+Extend Splitting Tool,स्प्लिट करने वाला टूल एक्सटेंड करें,option,
+Split Type,स्प्लिट का प्रकार,field,
+Stationary Face,स्थिर फ़ेस,sheet metal,
+Stationary Side,स्थिर साइड,sheet metal,
+Stationary Entity,स्थिर एंटिटी,sheet metal,
+Distance 1,दूरी 1,field,Distance Two: दूसरी दूरी
+Angle 2,कोण 2,field,
+Twist Angle,ट्विस्ट कोण,field,
+Total Angle,कुल कोण,field,
+Rotation Angle,रोटेशन कोण,field,
+Rotation,रोटेशन,field,masculine
+X Distance,X दूरी,field,"so also Y, Z"
+X Angle,X कोण,field,"so also Y, Z"
+X Axis,X एक्सिस,field,"so also Y, Z"
+XY Plane,XY प्लेन,general,"so also XZ, YZ"
+Horizontal Distance,हॉरिज़ॉन्टल दूरी,field,
+Vertical Distance,वर्टिकल दूरी,field,
+Distance Type,दूरी का प्रकार,field,
+Extent Type,विस्तार का प्रकार,field,
+Extend Type,एक्सटेंड का प्रकार,field,
+Depth Options,गहराई के विकल्प,field,
+To Next,अगले तक,extent,
+Partial,आंशिक,extent of Revolve,
+Full,पूरा,"extent of a turn, a pattern",
+Full Length,पूरी लंबाई,thread,
+Side 1,साइड 1,field,
+side,तरफ़,"direction, where something lies","feminine; also the two sides of a board (दोनों तरफ़); साइड only for a field of that name, or a side of a sheet, box or boss"
+Flip Side,तरफ़ पलटें,button,
+Inside,अंदर,option,
+Outside,बाहर,option,
+Both,दोनों,option,
+Inside Thickness,भीतरी मोटाई,Shell,
+Outside Thickness,बाहरी मोटाई,Shell,
+Inner Diameter,भीतरी डायमीटर,field,
+Internal,इंटरनल,gear type,context: gear; elsewhere भीतरी
+External,बाहरी,general,
+Hollow,खोखला,option,
+Section Size,सेक्शन का साइज़,Pipe,
+Section Thickness,सेक्शन की मोटाई,Pipe,
+Thin Extrude,पतला एक्सट्रूड,type,
+Square,चौकोर,section shape,
+Triangular,तिकोना,section shape,the triangle of a mesh is त्रिभुज
+Rectangular,रेक्टेंगुलर,option,
+Quantity,संख्या,pattern,
+Count,संख्या,general,not गिनती
+Spacing,स्पेसिंग,"pattern, balloons",feminine; the other choice is विस्तार (Extent)
+Pattern Type,पैटर्न का प्रकार,field,
+Suppression,सप्रेशन,pattern: leave copies out,
+Orientation,ओरिएंटेशन,field,masculine
+Alignment,अलाइनमेंट,field,masculine
+Position,पोज़ीशन,field,feminine
+Placement,प्लेसमेंट,field,masculine
+Start Point,शुरुआती पॉइंट,field,
+Center Point,सेंटर पॉइंट,field,
+Mirror Plane,मिरर प्लेन,field,
+Mirror Line,मिरर लाइन,sketch mirror,
+Point to Point,पॉइंट से पॉइंट,Move/Copy,
+Move Type,मूव का प्रकार,field,
+Free Move,मुक्त मूव,Move/Copy,
+Set Pivot,पिवट तय करें,Move/Copy,
+Scale Type,स्केल का प्रकार,field,
+Scale Factor,स्केल फ़ैक्टर,field,
+Uniform,एकसमान,"scale, mesh",
+Non Uniform,असमान,scale,
+Chain Faces,फ़ेस चेन,decal,
+Chamfer Type,चैम्फ़र का प्रकार,field,
+Equal Distance,बराबर दूरी,chamfer,
+Two Distances,दो दूरियाँ,chamfer,
+Distance and Angle,दूरी और कोण,chamfer,
+Radius Type,रेडियस का प्रकार,field,
+Chord Length,कॉर्ड की लंबाई,fillet,
+Constant,कॉन्स्टेंट,fillet radius type,not स्थिर (Stationary)
+Variable,वेरिएबल,fillet radius type,
+Start Radius,शुरुआत का रेडियस,field,
+End Radius,अंत का रेडियस,field,
+Corner Radius,कॉर्नर रेडियस,field,
+Fillet Radius,फ़िलेट रेडियस,field,
+Minimum Radius,न्यूनतम रेडियस,field,Maximum: अधिकतम
+Corner Type,कोने का प्रकार,field,
+Full Round Fillet,फ़ुल राउंड फ़िलेट,fillet type,
+Tangency Weight,टैंजेंसी वेट,field,Takeoff Weight: टेकऑफ़ वेट
+Continuity,कंटिन्यूटी,field,feminine
+Connected (G0),कनेक्टेड (G0),continuity,
+Tangent (G1),टैंजेंट (G1),continuity,
+Curvature (G2),कर्वेचर (G2),continuity,
+Rails,रेल,"loft, patch",feminine; Guide Rail: गाइड रेल
+Guide Surface,गाइड सरफ़ेस,sweep,
+Guide Type,गाइड का प्रकार,field,
+Path + Guide Rail,पाथ + गाइड रेल,sweep type,
+Path + Guide Surface,पाथ + गाइड सरफ़ेस,sweep type,
+Single Path,सिंगल पाथ,sweep type,
+Profile Scaling,प्रोफ़ाइल स्केलिंग,sweep,
+Closed,बंद,loft option; state,
+Hole Type,होल का प्रकार,field,
+Hole Tap Type,होल टैप का प्रकार,field,
+Hole Diameter,होल का डायमीटर,field,"pattern for sizes of a thing: X का डायमीटर/साइज़, X की गहराई/लंबाई"
+Hole Depth,होल की गहराई,field,
+Counterbore Depth,काउंटरबोर की गहराई,field,Diameter: काउंटरबोर का डायमीटर
+Countersink Angle,काउंटरसिंक का कोण,field,
+Tip Angle,ड्रिल की नोक का कोण,field,
+Simple,सिंपल,hole type,
+Fastener Type,फ़ास्टनर का प्रकार,field,
+Fastener,फ़ास्टनर,"screw, bolt",masculine
+From Sketch (Multiple Holes),स्केच से (कई होल),hole placement,
+Thread Type,थ्रेड का प्रकार,field,
+Thread Length,थ्रेड की लंबाई,field,
+Thread Diameter,थ्रेड का डायमीटर,field,
+Modeled,मॉडल किया हुआ,thread with real teeth,
+Designation,डेज़िग्नेशन,thread,
+Right hand,दायाँ,"thread, coil",Left hand: बायाँ
+Revolutions,चक्कर,coil,
+Repeats,दोहराव,zebra stripes,masculine
+Lock Stripes,धारियाँ लॉक करें,zebra,
+Density by,घनत्व का आधार,lattice,
+Taper,टेपर,field,
+Twist,ट्विस्ट,field,
+Vector,वेक्टर,"direction by X, Y, Z",
+Insert Mode,डालने का मोड,Insert DXF,
+Number of Teeth,दाँतों की संख्या,gear,
+Pressure Angle,प्रेशर कोण,gear,
+Backlash,बैकलैश,gear,
+Pitch Diameter,पिच डायमीटर,gear,
+Torus Diameter,टोरस का डायमीटर,field,
+Effect,इफ़ेक्ट,emboss,
+Deboss,डीबॉस,emboss: into the face,
+Text On Path,पाथ पर टेक्स्ट,sketch text,
+Font,फ़ॉन्ट,text,masculine
+Bold,बोल्ड,text,
+Italic,इटैलिक,text,
+Cells,सेल,"Boundary Fill, lattice",feminine
+Cell Shape,सेल का शेप,lattice,
+Cell Size,सेल का साइज़,lattice,
+Solidity,सॉलिडिटी,lattice: share of material,feminine
+Drain Holes,ड्रेन होल,lattice,
+Blend Distance,ब्लेंड दूरी,lattice,
+Sharp Offset,शार्प ऑफ़सेट,surface offset,
+Rounded Offset,राउंडेड ऑफ़सेट,surface offset,
+All Edges,सभी एज,option,
+Between Faces/Features,फ़ेस/फ़ीचर के बीच,Rule Fillet,
+View Direction,देखने की दिशा,Silhouette Split,
+Component 1,कंपोनेंट 1,joint dialog,
+Gap,गैप,general,masculine
+Overlap,ओवरलैप,general,masculine
+Base Feature,बेस फ़ीचर,general,
+Mesh Base Feature,मेश बेस फ़ीचर,timeline step,
+Edit Sketch,स्केच एडिट करें,right-click menu,"so also Edit Joint, Edit Text ...: X एडिट करें"
+Redefine Sketch Plane,स्केच प्लेन बदलें,right-click menu,
+Create Components from Bodies,बॉडी से कंपोनेंट बनाएँ,right-click menu,
+Edit In Place,यहीं एडिट करें,right-click menu,
+Finish Edit In Place,यहीं एडिट करना पूरा करें,button,
+Ungroup,ग्रुप तोड़ें,timeline,
+Unlock,अनलॉक करें,general,
+Exit Isolate,आइसोलेट बंद करें,general,
+Toggle Driven,ड्रिवन चालू/बंद करें,sketch dimension,
+Trail Line Visibility,ट्रेल लाइन की विज़िबिलिटी,animation,
+Volume,वॉल्यूम,property,masculine
+Area,एरिया,"property, sketch area",masculine
+Mass,मास,property,masculine; वज़न only where the text says weight
+Bounding Box,बाउंडिंग बॉक्स,property,
+Moment of inertia,मोमेंट ऑफ़ इनर्शिया,property,masculine
+Projection,प्रोजेक्शन,"texture, drawing",masculine
+Color,रंग,field,masculine; कलर only in कंपोनेंट कलर स्वॉच
+Background,बैकग्राउंड,render,
+Brightness,ब्राइटनेस,render,feminine
+Reflections,रिफ़्लेक्शन,render,masculine
+Exposure,एक्सपोज़र,render,masculine
+Focal Length,फ़ोकल लेंथ,render,feminine
+Picture Size,इमेज का साइज़,render,
+Generate Preview,प्रीव्यू जनरेट करें,"render, scene",
+Roughness,रफ़नेस,"surface texture, look",feminine
+Studio,स्टूडियो,environment,
+Calibrate,कैलिब्रेट करें,canvas,
+Face Groups,फ़ेस ग्रुप,mesh,masculine
+Select Face Groups,फ़ेस ग्रुप चुनें,mesh,
+Brush Size,ब्रश का साइज़,"mesh, form",
+Face Count,फ़ेस की संख्या,mesh,also Face Number
+Proportion,अनुपात,mesh reduce,masculine
+Adaptive,अडैप्टिव,mesh,
+Minimal,न्यूनतम,mesh fill,
+Fill Type,फ़िल का प्रकार,mesh plane cut,
+Close Holes,होल बंद करें,mesh repair,
+Stitch and Remove,स्टिच करें और निकालें,mesh repair,
+Wrap,रैप करें,mesh repair,
+Rebuild,दोबारा बनाएँ,"mesh repair, AI",
+Number of Triangles,त्रिभुजों की संख्या,mesh,
+Maximum Edge Length,एज की अधिकतम लंबाई,mesh,
+Move to Ground,ग्राउंड पर लाएँ,mesh import,
+Center,सेंटर,"point, position",masculine; as a button: सेंटर करें. बीच is the middle of a thing in running text
+Smoothness,स्मूदनेस,mesh,feminine
+Preserve Sharp Edges,तीखी एज बनाए रखें,mesh,
+Inflate,फुलाएँ,form brush,
+Grab,पकड़ें,form brush,
+Pinch,पिंच करें,form brush,
+Rule,रूल,"sheet metal, plastic",masculine; not नियम
+Brake Form,ब्रेक फ़ॉर्म,lofted flange,
+Die Form,डाई फ़ॉर्म,lofted flange,
+Bend Position,बेंड की पोज़ीशन,flange,
+Bend Line,बेंड लाइन,general,feminine
+Two Offsets,दो ऑफ़सेट,flange width,
+Full Extents,पूरी लंबाई,flange width,
+Miter/Rip/Seam Gap,माइटर/रिप/सीम गैप,sheet metal rule,
+Relief Shape,रिलीफ़ शेप,sheet metal rule,
+Relief Width,रिलीफ़ की चौड़ाई,sheet metal rule,"so also Depth, Radius, Size"
+Tear,टीयर,relief shape,
+Trim To Bend,बेंड तक ट्रिम,relief shape,
+Symmetric Gap,सिमेट्रिक गैप,corner closure,
+Plastic Rule,प्लास्टिक रूल,general,
+Reveal Height,रिवील की ऊँचाई,gap that shows between two halves,feminine
+Nominal Radius,नॉमिनल रेडियस,plastic rule,
+Lip And Groove,लिप और ग्रूव,type,
+Lip Height,लिप की ऊँचाई,field,Lip Width: लिप की चौड़ाई
+Groove Depth,ग्रूव की गहराई,field,Groove Width: ग्रूव की चौड़ाई
+Hook,हुक,snap fit,masculine
+Beam Length,बीम की लंबाई,snap fit,
+Thickness at Root,जड़ पर मोटाई,snap fit,
+Catch Depth,कैच की गहराई,snap fit,
+Ribs,रिब,boss,
+Precision,प्रिसिज़न,digits after the point,feminine
+Hatch,हैच,section view,feminine
+Characteristic,कैरेक्टरिस्टिक,GD&T,
+Template,टेम्पलेट,general,masculine
+Revision,रिविज़न,general,masculine
+New Sheet,नई शीट,drawing,Delete Sheet: शीट हटाएँ; Rename Sheet: शीट का नाम बदलें
+Arrow side,एरो साइड,welding symbol,other side: अदर साइड
+Horizontal Dimension,हॉरिज़ॉन्टल डाइमेंशन,general,Vertical: वर्टिकल डाइमेंशन
+Study Material,स्टडी मटीरियल,column,
+Model Material,मॉडल मटीरियल,column,
+Magnitude,मैग्निट्यूड,size of a load,masculine
+Velocity,वेलोसिटी,load,feminine
+Speed,स्पीड,general,feminine; not गति
+Acceleration,एक्सेलेरेशन,load,masculine
+Fixed,फ़िक्स्ड,constraint type,
+Prescribed Displacement,तय किया हुआ डिस्प्लेसमेंट,constraint type,
+Remote Force,रिमोट फ़ोर्स,load type,
+Applied Temperature,लगाया गया तापमान,thermal load,
+Convection,कन्वेक्शन,thermal load,masculine
+Radiation,रेडिएशन,thermal load,masculine
+Internal Heat,भीतरी हीट,thermal load,feminine
+heat,हीट,names and options,feminine; गर्मी in explanations
+Thermal Stress,थर्मल स्ट्रेस,study,
+Structural Buckling,स्ट्रक्चरल बकलिंग,study,
+Nonlinear Static Stress,नॉनलीनियर स्टैटिक स्ट्रेस,study,
+Quasi-Static,क्वासी-स्टैटिक,study,
+Electronics Cooling,इलेक्ट्रॉनिक्स कूलिंग,study,feminine
+Airflow lines,एयरफ़्लो लाइनें,cooling results,
+Air Speed,हवा की स्पीड,cooling results,
+Air Temperature,हवा का तापमान,cooling results,
+cooling grid,ग्रिड,the cells the air is computed in,masculine
+Frequency,फ़्रीक्वेंसी,general,feminine
+Load Case,लोड केस,general,masculine
+Clone Load Case,लोड केस क्लोन करें,menu,
+Clone Study,स्टडी क्लोन करें,menu,
+Create Study,स्टडी बनाएँ,button,
+Contact Type,कॉन्टैक्ट का प्रकार,field,
+Rough,रफ़,contact type,context: contact; a rough part or print is कच्चा
+No Contact,कोई कॉन्टैक्ट नहीं,contact type,
+Offset Bonded,ऑफ़सेट बॉन्डेड,contact type,
+Rigid Body,रिजिड बॉडी,connector type,
+Anchor Point,एंकर पॉइंट,connector,
+Multiplier Curve,मल्टीप्लायर कर्व,load over time,masculine
+Own table,अपनी टेबल,curve,
+Average Element Size,एलिमेंट का औसत साइज़,mesh setting,
+Adaptive Mesh Refinement,अडैप्टिव मेश रिफ़ाइनमेंट,setting,
+Specified,तय किया हुआ,option beside Automatic,
+Injection Time,इंजेक्शन का समय,field,Injection Pressure: इंजेक्शन प्रेशर
+legend,लेजेंड,of a result,masculine
+colour scale,रंगों का स्केल,of a result,masculine
+airflow,एयरफ़्लो,cooling,masculine
+swing,हिलना,how far a point moves when it vibrates,How far at: कितना हिलता है
+Preparing the model,मॉडल तैयार किया जा रहा है,progress line,"progress lines: ... किया जा रहा है / ... की जा रही है, no danda"
+Writing the solver input,सॉल्वर का इनपुट लिखा जा रहा है,progress line,
+Meshing,मेश जनरेट किया जा रहा है,progress line,
+Solving,सॉल्व किया जा रहा है,progress line,
+Reading the results,नतीजे पढ़े जा रहे हैं,progress line,
+Running,चल रहा है,state,
+Cancelled,रद्द किया गया,state,
+work offset,वर्क ऑफ़सेट,G54 ...,masculine
+Optimal Load,ऑप्टिमल लोड,adaptive clearing,
+Stock to Leave,छोड़ा जाने वाला स्टॉक,passes,
+Cusp Height,कस्प की ऊँचाई,3D passes,
+Maximum Stepover,अधिकतम स्टेपओवर,passes,
+Multiple Depths,कई गहराइयाँ,passes,
+Tabs,टैब,contour: hold the part,context: machining; masculine
+Clearance Height,क्लियरेंस की ऊँचाई,heights,
+Bottom height,बॉटम की ऊँचाई,heights,"in the Heights tab Top is टॉप, Bottom is बॉटम"
+Heights,ऊँचाइयाँ,tab,
+Passes,पास,tab,masculine
+Linking,लिंकिंग,tab,
+Cutter,कटर,tool library,masculine
+Cutting Data,कटिंग डेटा,tool library,
+New Tool,नया टूल,tool library,
+Cutting Feedrate,कटिंग फ़ीड रेट,cutting data,"Lead-In: लीड-इन, Ramp: रैंप, Plunge: प्लंज"
+Program Name/Number,प्रोग्राम का नाम/नंबर,post dialog,
+Post,पोस्ट,the post processor field,the button is पोस्ट करें
+Spot drill,स्पॉट ड्रिल,general,
+Tap,टैप,"tool, cycle",masculine
+Tool Containment,टूल की सीमा,geometry tab,
+Copper,कॉपर,layer of a board,
+Copper layers,कॉपर लेयर,board,
+Traces,ट्रेस,board,
+Pads,पैड,board,
+Signal,सिग्नल,electronics,masculine
+Net class,नेट क्लास,electronics,feminine
+New Class,नई क्लास,electronics,
+Power,पावर,electronics,feminine
+Power Flag,पावर फ़्लैग,electronics,masculine
+Source,सोर्स,simulation of a circuit,masculine
+Voltage,वोल्टेज,electronics,masculine
+Resistor,रेज़िस्टर,electronics,masculine
+Capacitor,कैपेसिटर,electronics,masculine
+Diodes,डायोड,electronics,
+Transistors,ट्रांज़िस्टर,electronics,
+Crystals,क्रिस्टल,electronics,
+Connectors,कनेक्टर,electronics,
+Microcontrollers,माइक्रोकंट्रोलर,electronics,
+wire,वायर,schematic,masculine; तार for a real wire in the shop
+Board outline,बोर्ड की आउटलाइन,board,feminine
+cutout,कटआउट,"board, copper pour",masculine
+Keep-out,कीप-आउट,board area without copper,masculine
+Courtyard,कोर्टयार्ड,room round a footprint,masculine
+Silkscreen Top,सिल्कस्क्रीन ऊपर,layer,"Bottom: नीचे; so also Copper, Courtyard, Document"
+Drawings,ड्रॉइंग,board layer,
+Filled,भरा हुआ,shape,
+Makes,बनाता है,board shape: what it becomes,
+Counts,कहाँ लागू,label: sheet or whole net,
+Mark as Unused,अप्रयुक्त मार्क करें,error list,
+Approve,स्वीकार करें,error list,Disapprove: अस्वीकार करें
+To the Grid,ग्रिड पर लाएँ,electronics,
+Place panel,“प्लेस” पैनल,electronics,the button Place is रखें
+no net,कोई नेट नहीं,value,
+not connected,जुड़ा नहीं है,value,agrees with the noun
+Fanout,फ़ैनआउट,board,
+via hole,वाया का होल,board,
+Front,सामने,"side of the view cube, camera",context: view; in a phrase: सामने का व्यू
+Back,पीछे,side of the view cube,context: view; the button is वापस
+Top,ऊपर,"side of the view cube, layer","context: view, board; machining height: टॉप"
+Bottom,नीचे,"side of the view cube, layer","context: view, board; machining height: बॉटम"
+Left,बाएँ,side of the view cube,context: view
+Right,दाएँ,side of the view cube,context: view
+Fit to View,व्यू में फ़िट करें,command,
+Named Views,नाम वाले व्यू,browser,
+Black,काला,colour,agrees with the noun
+White,सफ़ेद,colour,
+Red,लाल,colour,
+Green,हरा,colour,agrees with the noun
+Blue,नीला,colour,agrees with the noun
+Yellow,पीला,colour,agrees with the noun
+Magenta,मैजेंटा,colour,
+Steel,स्टील,material,masculine
+Aluminum / Aluminium,एल्युमिनियम,material,masculine; anodized: एनोडाइज़्ड
+Titanium,टाइटेनियम,material,
+Magnesium,मैग्नीशियम,material,
+Tungsten,टंगस्टन,material,
+Brass,पीतल,material,masculine
+Bronze,काँसा,material,masculine
+Gold,सोना,material,as a colour: सुनहरा
+Silver,चाँदी,material,as a colour: सिल्वर
+Nickel,निकल,material,
+Zinc,ज़िंक,material,
+Glass,काँच,material,masculine
+Wood,लकड़ी,material,"feminine; Oak ओक, Pine पाइन, Walnut वॉलनट, Mahogany महोगनी"
+Rubber,रबर,material,
+Concrete,कंक्रीट,material,
+Carbon Fibre,कार्बन फ़ाइबर,material,Fibreglass: फ़ाइबरग्लास
+Polycarbonate,पॉलीकार्बोनेट,material,Polypropylene: पॉलीप्रोपाइलीन
+Millimeter,मिलीमीटर,unit in words,
+Centimeter,सेंटीमीटर,unit in words,
+Meter,मीटर,unit in words,
+Inch,इंच,unit in words,
+Foot,फ़ुट,unit in words,
+no reason given,कोई कारण नहीं बताया गया,message,
+unknown error,अज्ञात त्रुटि,message,
+turn handle,घुमाने वाला हैंडल,Move/Copy,masculine
+BOARD,बोर्ड,tab,
+Rolled,रोल्ड,hem type,
+Teardrop,टीयरड्रॉप,hem type,
+Rope,रोप,hem type,
+Double,डबल,hem type,
+Relative size box,रिलेटिव साइज़ बॉक्स,stock,
+Fixed size box,तय साइज़ का बॉक्स,stock,
+Next Move,अगला मूव,machining simulation,
+To End,अंत तक,machining simulation,
+Machine the Other Side,दूसरी तरफ़ मशीनिंग करें,contour,
+Select Same Diameter,समान डायमीटर चुनें,drill,
+Save key,कुंजी सेव करें,AI panel,
+Save Files,फ़ाइलें सेव करें,button,
+Save Picture,इमेज सेव करें,button,
+Save report,रिपोर्ट सेव करें,button,
+Open on GitHub,GitHub पर खोलें,button,
+Compare Again,फिर से तुलना करें,button,
+Make It,बनाएँ,button,
+Edit Action,एक्शन एडिट करें,animation,
+Explosion Scale,एक्सप्लोज़न स्केल,animation,
+One-Step,एक साथ,explode,
+Sequential,एक के बाद एक,explode,
+Video Resolution,वीडियो रिज़ॉल्यूशन,animation,
+Frame Rate,फ़्रेम रेट,animation,
+Heat over Time,समय के साथ हीट,study settings,
+Shake at a Frequency,किसी फ़्रीक्वेंसी पर शेक,study settings,
+Finish Compare,तुलना पूरी करें,button,
+Remove Slice,स्लाइस निकालें,button,
+Remove Iso-surface,आइसो-सरफ़ेस निकालें,button,
+Has a highest temperature,अधिकतम तापमान है,internal heat,
+Cut the result away,नतीजे को काटकर हटाएँ,slice,
+Slice alone,सिर्फ़ स्लाइस,slice,
+Faces over the Mesh,मेश के ऊपर फ़ेस,form,
+Refine Where Far,दूर की जगहों को बारीक करें,form,
+Refine Here,यहाँ बारीक करें,form,
+Soft Modification,सॉफ़्ट मॉडिफ़िकेशन,form,
+Weld to Tolerance,टॉलरेंस तक वेल्ड करें,form,
+No wall thinner than,दीवार इससे पतली न हो,"generative, shape optimization",
+Extend Curves,कर्व एक्सटेंड करें,"rib, web",
+Interior Rails,भीतरी रेल,patch,
+Interior Points,भीतरी पॉइंट,patch,
+Check All,सब जाँचें,button,
+Add Series,सीरीज़ जोड़ें,configurations,
+Apply To,किस पर लागू करें,appearance,
+Include Coincident Faces,कॉइन्सिडेंट फ़ेस शामिल करें,interference,
+Canvas Opacity,कैनवस की ओपेसिटी,canvas,
+Make the hole too,होल भी बनाएँ,fastener,
+Downloaded file,डाउनलोड की हुई फ़ाइल,insert part,
+Reduce Target,घटाने का लक्ष्य,mesh,
+Repair Type,रिपेयर का प्रकार,mesh,
+Remesh Type,रीमेश का प्रकार,mesh,
+Angle Threshold,कोण की सीमा,mesh,
+Remove Last Edit,आखिरी एडिट निकालें,direct edit,
+Apply Move,मूव लागू करें,direct edit,
+Clear Faces,फ़ेस साफ़ करें,button,
+Stays in Place,अपनी जगह पर रहे,component,
+Save Rule,रूल सेव करें,button,
+New Rule,नया रूल,button,
+Size,साइज़,field,masculine
+Included Curves,शामिल कर्व,sketch,
+Lines and Arcs,लाइन और आर्क,fit curve type,
+Open Spline,खुली स्प्लाइन,fit curve type,
+Fit Tolerance,फ़िट टॉलरेंस,fit curve,
+Max Deviation,अधिकतम डेविएशन,fit curve,
+Fit Curve Type,फ़िट कर्व का प्रकार,field,
+Modify Geometry,ज्योमेट्री मॉडिफ़ाई करें,sketch offset,
+Linetype,लाइन का प्रकार,sketch,
+Transparent Background,पारदर्शी बैकग्राउंड,render,
+Sunny Day,धूप वाला दिन,environment,
+Cloudy Day,बादलों वाला दिन,environment,
+Dark Studio,अँधेरा स्टूडियो,environment,
+Horizon,होराइज़न,environment,
+Height Angle,ऊँचाई का कोण,light,
+Reflection Strength,रिफ़्लेक्शन की तीव्रता,render,
+Facet Control,फ़ैसेट कंट्रोल,lofted flange,
+Rule Gap,रूल का गैप,sheet metal,
+Gap Distance,गैप की दूरी,sheet metal,
+First Edge,पहली एज,sheet metal,Second Edge: दूसरी एज
+Use Rule Bend Radius,रूल का बेंड रेडियस इस्तेमाल करें,sheet metal,
+Unfold All Bends,सभी बेंड अनफ़ोल्ड करें,sheet metal,
+Along Edge,एज के साथ,rip,
+Between Points,पॉइंट के बीच,rip,
+Dominant Edge,डॉमिनेंट एज,corner closure,Submissive Edge: सबमिसिव एज
+Template Rule,टेम्पलेट रूल,sheet metal,
+Convert Splines to Polylines,स्प्लाइन को पॉलीलाइन में कन्वर्ट करें,DXF,
+Lower,निचला,value,
+Upper,ऊपरी,value,
+Manual,मैनुअल,option beside Automatic,
+Interpolation,इंटरपोलेशन,connector type,
+Along Vector,वेक्टर की दिशा में,project,
+Single,एक,"slot, pattern",
+Distributed,बराबर फैले हुए,pattern,
+Diametral Pitch,डायमेट्रल पिच,gear,
+Root Fillet Radius,रूट फ़िलेट रेडियस,gear,
+Spur,स्पर,gear type,
+Rack,रैक,gear type,
+Split Faces Only,सिर्फ़ फ़ेस स्प्लिट करें,silhouette split,
+Principal Minimum,प्रिंसिपल न्यूनतम,curvature,Principal Maximum: प्रिंसिपल अधिकतम
+New Material,नया मटीरियल,button,
+Add Configurations,कॉन्फ़िगरेशन जोड़ें,button,
+Intersected,इंटरसेक्ट करने वाली,selection,
+Minimum Size,न्यूनतम साइज़,field,Maximum Size: अधिकतम साइज़
+Recovery copy every,रिकवरी कॉपी का अंतराल,preferences,
+Start from end of previous,पिछले के अंत से शुरू करें,animation,
+Clean,क्लीन,animation,
+Section Depth,सेक्शन की गहराई,drawing,
+Add Field,फ़ील्ड जोड़ें,title block,
+Stack,स्टैक,drawing,
+Sheets,शीट,drawing,feminine
+Export DXF instead,DXF एक्सपोर्ट करें,drawing,
+Basic,बेसिक,dimension,
+Reference,रेफ़रेंस,dimension; what is rebuilt,masculine
+finding,समस्या,"what a check found (ERC, DRC)",feminine
+verdict,निष्कर्ष,what a simulation says at the end,masculine
+stiffness,स्टिफ़नेस,"material, lattice",feminine
+damping,डैंपिंग,vibration,feminine
+Limit Target,लिमिट टारगेट,load: a circle of the face,
+safety factor target,सेफ़्टी फ़ैक्टर का लक्ष्य,a value to reach,target to pick is टारगेट
+Distribution,वितरण,lattice,masculine
+Even,एक जैसा,lattice: distribution,
+Compute Option,गणना का विकल्प,pattern,
+Identical,एक जैसे,pattern: Compute Option,
+Distance One,पहली दूरी,"sweep, ruled surface",Distance 1: दूरी 1
+Distance Two,दूसरी दूरी,"sweep, ruled surface",Distance 2: दूरी 2
+crest,क्रेस्ट,thread,
+root,रूट,"thread, gear",
+flank,फ़्लैंक,thread,a gear tooth's: दाँत की साइड
+Sharp,शार्प,option: corner,an edge that cuts: तीखा
+Rounded,राउंडेड,option: corner,in sentences: गोल
+Constant Diameter,एक जैसा डायमीटर,boss,
+Constant Thickness,एक जैसी मोटाई,boss,
+Unsuppressed,अनसप्रेस किया हुआ,configuration,
+Help,मदद,menu,
+fraction,भिन्न,inch fractions in a drawing,feminine
+Fix,फ़िक्स,constraint,
+Fix,ठीक करें,repairs what a check found,
+Rotate,रोटेशन,how a joint moves,the command: घुमाएँ
+Place,रखें,button,
+place,जगह,noun: where it stands,feminine
+Solid,पूरा जुड़ा,pads in a pour,
+Solid,पूरी लाइन,line without gaps,
+Solid,पूरा भरा,fill,a solid body: सॉलिड
+Internal,भीतरी,"component, energy",gear: इंटरनल
+Lead,सीसा,the metal,a part's leg: लीड
+curved,घुमावदार,"face, edge, wall, slot",a bend: मुड़ा हुआ
+scale about a point,पॉइंट को सेंटर मानकर स्केल करें,"sketch, bodies, form",
+Cut,कट करें,"clipboard, Ctrl+X",context: the boolean and the feature are काटें

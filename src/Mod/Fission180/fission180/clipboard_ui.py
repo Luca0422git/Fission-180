@@ -32,6 +32,7 @@ import FreeCADGui as Gui
 from . import busy, commands, components, doc_opened, instances, log, stray_tools, ui_icon_path, warn
 from . import transactions
 from .compat import QtCore
+from .i18n import tjoin, tr
 
 _CLIP = {"doc": None, "names": [], "cut": False}
 
@@ -86,14 +87,14 @@ def cut(objects=None):
     """Remember components / bodies to move with Paste. Returns how many."""
     doc = App.ActiveDocument
     if doc is None:
-        commands.tell("Open or start a design first.")
+        commands.tell(tr("Open or start a design first."))
         return 0
     objects = [o for o in (objects if objects is not None else _selected(doc)) if o is not None]
     if not objects:
-        commands.tell("Select a component or a body to cut (click it, or its browser row).")
+        commands.tell(tr("Select a component or a body to cut (click it, or its browser row)."))
         return 0
     if any(_is_mesh(o) for o in objects):
-        commands.tell("Cut moves solid bodies and components, not mesh bodies.")
+        commands.tell(tr("Cut moves solid bodies and components, not mesh bodies."))
         return 0
     for obj in objects:
         why = components.why_not_moved(obj)
@@ -102,8 +103,10 @@ def cut(objects=None):
             return 0
     _remember(doc, objects, True)
     commands.tell(
-        "Cut: %s. Right-click the component it goes into, then Paste."
-        % ", ".join(o.Label for o in objects)
+        tr(
+            "Cut: {names}. Right-click the component it goes into, then Paste.",
+            names=", ".join(o.Label for o in objects),
+        )
     )
     return len(objects)
 
@@ -112,11 +115,11 @@ def copy(objects=None):
     """Remember components / bodies for Paste. Returns how many."""
     doc = App.ActiveDocument
     if doc is None:
-        commands.tell("Open or start a design first.")
+        commands.tell(tr("Open or start a design first."))
         return 0
     objects = [o for o in (objects if objects is not None else _selected(doc)) if o is not None]
     if not objects:
-        commands.tell("Select a component or a body to copy (click it, or its browser row).")
+        commands.tell(tr("Select a component or a body to copy (click it, or its browser row)."))
         return 0
     _remember(doc, objects, False)
     log("copied: %s" % ", ".join(o.Label for o in objects))
@@ -165,30 +168,33 @@ def _target(doc, source, into):
     return target
 
 
-@busy.says("Pasting")
+@busy.says(tr("Pasting"))
 def paste(into=None, new=False):
     """Paste (or Paste New) what was copied; then Move/Copy opens on it. What was cut moves."""
     doc = App.ActiveDocument
     if doc is None:
-        commands.tell("Open or start a design first.")
+        commands.tell(tr("Open or start a design first."))
         return []
     found = _available(doc)
     if not found and _CLIP["doc"] and _CLIP["doc"] not in App.listDocuments():
         commands.tell(
-            "Nothing to paste: the design it was copied in is closed. Open it, copy again, then "
-            "paste here."
+            tr("Nothing to paste: the design it was copied in is closed. Open it, copy again, then "
+            "paste here.")
         )
         return []
     if not found:
-        commands.tell("Nothing to paste: select a component or a body and press Ctrl+C first.")
+        commands.tell(tr("Nothing to paste: select a component or a body and press Ctrl+C first."))
         return []
     if not commands.finish_open_dialog():
         return []
     other = source_design(doc)
     if _CLIP["cut"] and other is not None:  # (the cut stays: its own design can still take it)
         commands.tell(
-            "Cut moves things inside one design. To bring %s here, press Ctrl+C in %s, then paste."
-            % (", ".join(o.Label for o in found), other.Label)
+            tr(
+                "Cut moves things inside one design. To bring {names} here, press Ctrl+C in {design}, then paste.",
+                names=", ".join(o.Label for o in found),
+                design=other.Label,
+            )
         )
         return []
     if _CLIP["cut"]:
@@ -201,7 +207,7 @@ def paste(into=None, new=False):
     others = [o for o in found if not components.is_component(o)]
     made = []
     if parts:
-        doc.openTransaction("Paste New" if new else "Paste")
+        doc.openTransaction(tr("Paste New") if new else "Paste")
         try:
             with electronics_carry.together() as words:  # (a circuit board and its enclosure)
                 for part in parts:
@@ -220,19 +226,19 @@ def paste(into=None, new=False):
         except Exception as exc:
             transactions.close(doc, abort=True)
             doc.recompute()
-            commands.tell("Could not paste: %s" % exc)
+            commands.tell(tr("Could not paste: {error}", error=str(exc)))
             warn("paste: %s" % exc)
             return []
         transactions.close(doc)
         log("pasted %s" % ", ".join(p.Label for p in made))
         _refresh_browser()
         if words:
-            commands.tell(" ".join(words))
+            commands.tell(tjoin(" ", words))
         for said in [] if new else filter(None, map(instances.without_words, made)):
             commands.tell(said)
         for part, copy in zip(parts, made) if new else ():
             other_than_first(part, copy)
-        step = "Paste New" if new else "Paste"
+        step = tr("Paste New") if new else "Paste"
         QtCore.QTimer.singleShot(0, lambda: _move_after(doc.Name, [p.Name for p in made], step))
     elif others:
         bodies = [o for o in others if o.TypeId == "PartDesign::Body"]
@@ -253,11 +259,24 @@ def other_than_first(part, copy):
         warn("paste: is %s like its original: %s" % (copy.Label, exc))
         return
     if labels:
-        names = ", ".join(labels[:5]) + (" and %d more" % (len(labels) - 5) if len(labels) > 5 else "")
-        commands.tell(
-            "%s is not the same as %s: look at %s before you go on. Undo takes the copy away again."
-            % (copy.Label, part.Label, names)
-        )
+        names = ", ".join(labels[:5])
+        if len(labels) > 5:
+            said = tr(
+                "{copy} is not the same as {part}: look at {names} and {count} more before you go on. "
+                "Undo takes the copy away again.",
+                copy=copy.Label,
+                part=part.Label,
+                names=names,
+                count=len(labels) - 5,
+            )
+        else:
+            said = tr(
+                "{copy} is not the same as {part}: look at {names} before you go on. Undo takes the copy away again.",
+                copy=copy.Label,
+                part=part.Label,
+                names=names,
+            )
+        commands.tell(said)
 
 
 def _paste_cut(doc, found, into):
@@ -271,27 +290,35 @@ def _paste_cut(doc, found, into):
         return []
     before = _joined_now(doc)
     try:
-        moved = components_ui.move_objects(doc, found, target, title="Cut and Paste")
+        moved = components_ui.move_objects(doc, found, target, title="Cut and Paste")  # no-tr (the undo step)
     except Exception as exc:
-        commands.tell("Could not paste: %s" % exc)
+        commands.tell(tr("Could not paste: {error}", error=str(exc)))
         warn("paste: %s" % exc)
         return []
-    where = target.Label if target is not None else "the design's top level"
     names = ", ".join(o.Label for o in found)
     if not moved:
-        commands.tell("%s is in %s already." % (names, where))
+        commands.tell(
+            tr("{names} is in {component} already.", names=names, component=target.Label)
+            if target is not None
+            else tr("{names} is in the design's top level already.", names=names)
+        )
         return []
     forget()
     off = [j for j in before if j not in _joined_now(doc)]
     lost = [doc.getObject(n) for n in off]
     lost = [j.Label for j in lost if j is not None]
     if lost:
-        commands.tell(
-            "%s moved to %s. Switched off, because both sides are in one component now: %s."
-            % (names, where, ", ".join(lost))
+        moved_to = (
+            tr("{names} moved to {component}.", names=names, component=target.Label)
+            if target is not None
+            else tr("{names} moved to the design's top level.", names=names)
         )
+        off_now = tr(
+            "Switched off, because both sides are in one component now: {joints}.", joints=", ".join(lost)
+        )
+        commands.tell(tjoin(" ", [moved_to, off_now]))
     else:
-        log("cut and pasted: %s to %s" % (names, where))
+        log("cut and pasted: %s to %s" % (names, target.Label if target is not None else "the design's top level"))
     _refresh_browser()
     return found
 
@@ -312,10 +339,10 @@ def _paste_between(doc, found, into, new):
 
     if any(_is_mesh(o) for o in found):
         commands.tell(
-            "A mesh body is not pasted into another design: export it there, then Insert Mesh here."
+            tr("A mesh body is not pasted into another design: export it there, then Insert Mesh here.")
         )
         return []
-    step = "Paste New" if new else "Paste"
+    step = tr("Paste New") if new else "Paste"
     parts = [o for o in found if components.is_component(o)]
     if new and parts:
         found = parts  # (Paste New is of components)
@@ -332,7 +359,7 @@ def _paste_between(doc, found, into, new):
     except Exception as exc:
         transactions.close(doc, abort=True)
         doc.recompute()
-        commands.tell("Could not paste: %s" % exc)
+        commands.tell(tr("Could not paste: {error}", error=str(exc)))
         if not isinstance(exc, ValueError):
             warn("paste between designs: %s" % exc)
         return []
@@ -342,9 +369,17 @@ def _paste_between(doc, found, into, new):
 
     view_fit.bring_into_view(made)
     commands.tell(
-        "Pasted from %s: %s, an independent copy with its own features."
-        % (found[0].Document.Label, ", ".join(p.Label for p in made))
-        + "".join(" " + one for one in words)
+        tjoin(
+            " ",
+            [
+                tr(
+                    "Pasted from {design}: {names}, an independent copy with its own features.",
+                    design=found[0].Document.Label,
+                    names=", ".join(p.Label for p in made),
+                ),
+                *words,
+            ],
+        )
     )
     names = [p.Name for p in made if components.is_component(p)]
     others = [p.Name for p in made if not components.is_component(p)]
@@ -423,7 +458,7 @@ def _copy_mesh(doc_name, name):
             commands.tell(said)
 
         if body is None or not mesh_ui.body_end(body):
-            commands.tell("That mesh body has changed since it was copied: copy it again.")
+            commands.tell(tr("That mesh body has changed since it was copied: copy it again."))
             return
         panel = mesh_ui._open(mesh_move_ui.MeshMovePanel, body)
         if panel is not None:
@@ -463,8 +498,8 @@ def _refresh_browser():
 class CopyCommand:
     def GetResources(self):
         return {
-            "MenuText": "Copy",
-            "ToolTip": "Copy the selected component or body (Ctrl+C); paste it with Ctrl+V",
+            "MenuText": tr("Copy"),
+            "ToolTip": tr("Copy the selected component or body (Ctrl+C); paste it with Ctrl+V"),
             "Pixmap": ui_icon_path("new_component"),
         }
 
@@ -484,9 +519,9 @@ class CopyCommand:
 class CutCommand:
     def GetResources(self):
         return {
-            "MenuText": "Cut",
-            "ToolTip": "Cut the selected component or body (Ctrl+X); Paste then moves it into "
-            "another component",
+            "MenuText": tr("Cut", about="clipboard: cut and paste"),
+            "ToolTip": tr("Cut the selected component or body (Ctrl+X); Paste then moves it into "
+            "another component"),
             "Pixmap": ui_icon_path("new_component"),
         }
 
@@ -505,11 +540,11 @@ class CutCommand:
 
 class PasteCommand:
     new = False
-    text = "Paste"
+    text = tr("Paste")
     tip = (
-        "Paste the copied component as a linked instance (editing one changes both), or a "
+        tr("Paste the copied component as a linked instance (editing one changes both), or a "
         "copy of the copied body (Ctrl+V). Copied in another open design: an independent copy "
-        "with its features"
+        "with its features")
     )
 
     def GetResources(self):
@@ -536,8 +571,8 @@ class PasteCommand:
 
 class PasteNewCommand(PasteCommand):
     new = True
-    text = "Paste New"
-    tip = "Paste the copied component as an independent copy with its own features"
+    text = tr("Paste New")
+    tip = tr("Paste the copied component as an independent copy with its own features")
 
 
 COMMANDS = {

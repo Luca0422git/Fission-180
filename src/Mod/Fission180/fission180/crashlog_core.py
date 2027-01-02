@@ -354,10 +354,13 @@ def tail(path, lines=TAIL_LINES, max_bytes=400000):
 # What a report says for a session that ended badly and wrote nothing (Luca's report of
 # 2026-12-13: a session that froze and was closed, quoted as an unrelated older log).
 EMPTY_LOG_TEXT = (
+    # (it goes into a problem report, to whoever helps: English in every language)
+    # no-tr: begin
     "(the crash log is empty: Fission 180 wrote nothing when it stopped. A real crash writes its "
     "trace here, so it most likely froze and was closed, or was stopped from outside: the PC "
     "sleeping or shutting down, Task Manager. A freeze while VR runs writes every thread's place "
     "here after 30 seconds.)"
+    # no-tr: end
 )
 
 

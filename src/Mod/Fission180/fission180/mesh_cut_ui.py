@@ -17,6 +17,7 @@ from . import warn
 from . import mesh_core as core
 from .compat import QtCore
 from .neon_scene_core import Live
+from .i18n import tr, trn
 
 V = App.Vector
 # role -> (normal, x axis): FreeCAD's origin planes (the XZ plane faces -Y)
@@ -190,12 +191,12 @@ class PlaneRows:
         self.squares = None
         self.handles = {}
         self.look = None
-        self.plane_field = self.add_field("plane", "Plane", "Select a plane")
-        self.distance = self.number("Distance", 0.0, "mm", lambda: self.plane_changed())
+        self.plane_field = self.add_field("plane", tr("Plane"), tr("Select a plane"))
+        self.distance = self.number(tr("Distance"), 0.0, "mm", lambda: self.plane_changed())
         self.angle_x = self.angle_y = None
         if angles:
-            self.angle_x = self.number("X Angle", 0.0, "deg", lambda: self.plane_changed())
-            self.angle_y = self.number("Y Angle", 0.0, "deg", lambda: self.plane_changed())
+            self.angle_x = self.number(tr("{axis} Angle", axis="X"), 0.0, "deg", lambda: self.plane_changed())
+            self.angle_y = self.number(tr("{axis} Angle", axis="Y"), 0.0, "deg", lambda: self.plane_changed())
         self.value_boxes = taskui.ValueBoxes(self, default="distance")
 
     def plane_values(self):
@@ -279,8 +280,8 @@ class PlaneRows:
             return "%s %s" % (obj.Label, sub.split(".")[-1]) if sub else obj.Label
         for role in ORIGIN_PLANES:
             if self.frame is not None and self.frame.isSame(origin_frame(role), 1e-9):
-                return "%s plane" % role
-        return "Plane"
+                return tr("{name} plane", name=role)
+        return tr("Plane")
 
     def plane_changed(self):
         """Distance, an angle or the plane changed (a field, an arrow, a ball)."""
@@ -452,17 +453,17 @@ class PlaneCutPanel(PlaneRows, mesh_ui.MeshPanel):
     (Trim and Split Body) No Fill / Uniform / Minimal, Flip, and the plane's Distance and
     angles with their handles. Trim takes away the side the plane faces (Flip: the other)."""
 
-    title = "Plane Cut"
+    title = tr("Plane Cut")
     icon = "mesh_plane_cut"
     step_kind = "MeshPlaneCut"
     preview_box = False
-    wait_text = "Click the mesh body to cut, then a plane."
+    wait_text = tr("Click the mesh body to cut, then a plane.")
 
     def build(self):
         self.plane_rows()
-        self.cut_type = self.combo("Type", core.CUT_TYPES, "Trim", self.changed)
-        self.fill = self.combo("Fill Type", core.FILL_TYPES, core.DEFAULT_FILL, self.changed)
-        self.flip = self.check("Flip", False, self.changed)
+        self.cut_type = self.combo(tr("Type"), core.CUT_TYPES, "Trim", self.changed)
+        self.fill = self.combo(tr("Fill Type"), core.FILL_TYPES, core.DEFAULT_FILL, self.changed)
+        self.flip = self.check(tr("Flip"), False, self.changed)
         self._rows_for_type()
 
     def _rows_for_type(self):
@@ -488,7 +489,7 @@ class PlaneCutPanel(PlaneRows, mesh_ui.MeshPanel):
                 self.set_plane(mesh.frame_placement(origin, normal, u), ref)
             elif obj not in self.own_objects():
                 commands.tell(
-                    "Click an origin plane (the squares), a construction plane or a flat face."
+                    tr("Click an origin plane (the squares), a construction plane or a flat face.")
                 )
             return
         mesh_ui.MeshPanel.picked(self, obj, sub, point)
@@ -581,13 +582,13 @@ class PlaneCutPanel(PlaneRows, mesh_ui.MeshPanel):
         mesh_ui.MeshPanel.report(self)
         if self.step is not None and self.frame is None:
             self.say(
-                "Click a plane to cut along: an origin plane (the squares), a construction "
-                "plane or a flat face."
+                tr("Click a plane to cut along: an origin plane (the squares), a construction "
+                "plane or a flat face.")
             )
 
     def _accept(self):
         if self.step is not None and self.frame is None:
-            self.message.setText("⚠ Click a plane to cut along first.")
+            self.message.setText(tr("⚠ Click a plane to cut along first."))
             return False
         return mesh_ui.MeshPanel._accept(self)
 
@@ -602,11 +603,11 @@ class SectionSketchPanel(PlaneRows, mesh_ui.MeshPanel):
     makes a sketch on that plane with the line where the plane cuts the mesh (fixed lines,
     green, like an inserted drawing: trace over them or extrude a closed one)."""
 
-    title = "Create Mesh Section Sketch"
+    title = tr("Create Mesh Section Sketch")
     icon = "mesh_section"
     step_kind = None
     preview_box = False
-    wait_text = "Click the mesh body, then the plane to cut it with."
+    wait_text = tr("Click the mesh body, then the plane to cut it with.")
 
     def build(self):
         self.plane_rows(angles=False)
@@ -669,18 +670,18 @@ class SectionSketchPanel(PlaneRows, mesh_ui.MeshPanel):
             lines = None
         self.lines = lines
         if lines is None:
-            self.say(self.wait_text if self.body is None else "Click a plane to cut along.")
+            self.say(self.wait_text if self.body is None else tr("Click a plane to cut along."))
             self.message.setText("")
             self._draw([])
             return
         if not lines:
-            self.message.setText("⚠ The plane does not cut the body: move it onto the body.")
+            self.message.setText(tr("⚠ The plane does not cut the body: move it onto the body."))
             self._draw([])
             return
         self.message.setText("")
         count = sum(len(line) - 1 for line in lines)
         self.say(
-            "%d section line%s, %d segments" % (len(lines), "" if len(lines) == 1 else "s", count)
+            trn("{n} section line, {count} segments", "{n} section lines, {count} segments", len(lines), count="%d" % (count,))
         )
         self._draw(lines)
 
@@ -700,16 +701,16 @@ class SectionSketchPanel(PlaneRows, mesh_ui.MeshPanel):
             self.message.setText("⚠ " + self.wait_text)
             return False
         if self.frame is None:
-            self.message.setText("⚠ Click a plane to cut along first.")
+            self.message.setText(tr("⚠ Click a plane to cut along first."))
             return False
         lines = self.section()
         if not lines:
-            self.message.setText("⚠ The plane does not cut the body: move it onto the body.")
+            self.message.setText(tr("⚠ The plane does not cut the body: move it onto the body."))
             return False
         try:
             sketch = make_section_sketch(self.doc, self.body, self.cut_frame(), self.reference)
         except core.MeshError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return False
         self.cleanup()
         taskui._end_transaction(self.doc)
@@ -783,21 +784,21 @@ def make_section_sketch(doc, body_obj, frame, reference):
     the same code as the AI's mesh_section_sketch)."""
     body = commands.find_body() or commands.ensure_body()
     if body is None:
-        raise core.MeshError("A sketch needs a body to belong to, and none could be made.")
+        raise core.MeshError(tr("A sketch needs a body to belong to, and none could be made."))
     return mesh.section_sketch(doc, body, body_obj, frame, reference)
 
 
 # ============================================================================ commands
 class PlaneCutCommand(mesh_ui._MeshCommand):
-    text = "Plane Cut"
-    tip = "Trim or split a mesh body with a plane, closing the cut"
+    text = tr("Plane Cut")
+    tip = tr("Trim or split a mesh body with a plane, closing the cut")
     icon = "mesh_plane_cut"
     panel = PlaneCutPanel
 
 
 class SectionSketchCommand(mesh_ui._MeshCommand):
-    text = "Create Mesh Section Sketch"
-    tip = "A sketch of where a plane cuts a mesh body"
+    text = tr("Create Mesh Section Sketch")
+    tip = tr("A sketch of where a plane cuts a mesh body")
     icon = "mesh_section"
     panel = SectionSketchPanel
 

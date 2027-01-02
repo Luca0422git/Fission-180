@@ -16,11 +16,12 @@ import time
 
 import FreeCADGui as Gui
 
-from . import commands, log, warn
+from . import commands, log, mirror, warn
 from . import manufacture_core as core
 from .compat import QtCore, QtWidgets
 from . import layout_items
 from .simulation_dialogs import FocusBack
+from .i18n import tjoin, tr, trn
 
 OPEN = {"player": None}
 PLAY_SECONDS = 20.0  # at speed 1 the whole program plays in about this long
@@ -47,11 +48,46 @@ def _alive(widget):
         return False
 
 
+def _first(crash):
+    return tr(
+        "First: {operation}, toolpath line {line}, {depth} mm deep at ({point}) mm.",
+        operation=crash["label"],
+        line=crash["line"],
+        depth=core.fmt(crash["depth"], 2),
+        point=", ".join(core.fmt(c, 1) for c in crash["point"]),
+    )
+
+
+def _times(part, count):
+    """`part`: which part of the tool went into the stock (manufacture_sim)."""
+    if part == "shoulder":
+        return trn(
+            "The tool's shoulder went into the stock {n} time (only the flutes cut: a crash on a "
+            "machine).",
+            "The tool's shoulder went into the stock {n} times (only the flutes cut: a crash on a "
+            "machine).",
+            count,
+        )
+    if part == "shaft":
+        return trn(
+            "The tool's shaft went into the stock {n} time (only the flutes cut: a crash on a "
+            "machine).",
+            "The tool's shaft went into the stock {n} times (only the flutes cut: a crash on a "
+            "machine).",
+            count,
+        )
+    return trn(
+        "The tool's holder went into the stock {n} time (only the flutes cut: a crash on a machine).",
+        "The tool's holder went into the stock {n} times (only the flutes cut: a crash on a machine).",
+        count,
+    )
+
+
 class Player(FocusBack, QtWidgets.QDialog):
     def __init__(self, doc, setup, playback, labels):
         super().__init__(Gui.getMainWindow())
         self.setObjectName("Fission180CamSimulate")
-        self.setWindowTitle("Simulate: %s" % setup.Label)
+        self.setWindowTitle(tr("Simulate: {setup}", setup=setup.Label))
         self.setWindowFlags(self.windowFlags() | QtCore.Qt.Tool)
         self.doc = doc
         self.setup = setup
@@ -63,18 +99,28 @@ class Player(FocusBack, QtWidgets.QDialog):
         self.gone = False  # its design was closed (design_gone)
         self.compared = None  # what the finished simulation left against the part (once)
         layout = QtWidgets.QVBoxLayout(self)
-        what = QtWidgets.QLabel("Operations: " + ", ".join(labels))
+        what = QtWidgets.QLabel(tr("Operations: {operations}", operations=", ".join(labels)))
         what.setWordWrap(True)
         layout.addWidget(what)
         row = QtWidgets.QHBoxLayout()
         layout_items.add_layout(layout, row)
         self.buttons = {}
         for key, text, tip, slot in (
-            ("restart", "Restart", "Back to the start: the whole stock again", self.restart),
-            ("play", "Play", "Play or pause", self.toggle),
-            ("step", "Next Move", "Play one move of the tool", self.step),
-            ("end", "To End", "Cut everything at once", self.to_end),
-            ("close", "Close", "Close the player: the see-through stock is back", self.reject),
+            (
+                "restart",
+                tr("Restart"),
+                tr("Back to the start: the whole stock again"),
+                self.restart,
+            ),
+            ("play", tr("Play"), tr("Play or pause"), self.toggle),
+            ("step", tr("Next Move"), tr("Play one move of the tool"), self.step),
+            ("end", tr("To End"), tr("Cut everything at once"), self.to_end),
+            (
+                "close",
+                tr("Close"),
+                tr("Close the player: the see-through stock is back"),
+                self.reject,
+            ),
         ):
             button = QtWidgets.QPushButton(text)
             button.setObjectName("Fission180CamSim_" + key)
@@ -84,19 +130,19 @@ class Player(FocusBack, QtWidgets.QDialog):
             self.buttons[key] = button
         form = QtWidgets.QFormLayout()
         layout_items.add_layout(layout, form)
-        self.position = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+        self.position = mirror.keep(QtWidgets.QSlider(QtCore.Qt.Horizontal))
         self.position.setObjectName("Fission180CamSim_position")
         self.position.setRange(0, 1000)
         self.position.sliderPressed.connect(self._drag_start)
         self.position.sliderReleased.connect(self._drag_end)
         self.position.valueChanged.connect(self._moved)
-        form.addRow("Position", self.position)
-        self.speed = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+        form.addRow(tr("Position"), self.position)
+        self.speed = mirror.keep(QtWidgets.QSlider(QtCore.Qt.Horizontal))
         self.speed.setObjectName("Fission180CamSim_speed")
         self.speed.setRange(1, 100)
         self.speed.setValue(10)
-        self.speed.setToolTip("Left: slow; right: fast")
-        form.addRow("Speed", self.speed)
+        self.speed.setToolTip(tr("Left: slow; right: fast"))
+        form.addRow(tr("Speed"), self.speed)
         self.stats = QtWidgets.QLabel("")
         self.stats.setObjectName("Fission180CamSim_stats")
         self.stats.setWordWrap(True)
@@ -120,7 +166,7 @@ class Player(FocusBack, QtWidgets.QDialog):
         if not self.playing and self.playback.done():
             self.playback.reset()  # (Play at the end starts over)
         self.playing = not self.playing
-        self.buttons["play"].setText("Pause" if self.playing else "Play")
+        self.buttons["play"].setText(tr("Pause") if self.playing else tr("Play"))
         self.last_tick = time.time()
         if self.playing:
             self.timer.start()
@@ -206,65 +252,47 @@ class Player(FocusBack, QtWidgets.QDialog):
         s = play.statistics()
         op = play.operations[min(play.operation, len(play.operations) - 1)]
         self.stats.setText(
-            "Machining time %s (played %s); now: %s\n"
-            "Cutting distance %s mm, rapid distance %s mm\n"
-            "Stock removed %s cm3 of %s cm3"
-            % (
-                core.time_text(s["time_s"]),
-                core.time_text(s["played_s"]),
-                op.get("label", ""),
-                core.fmt(s["cut_length"], 0),
-                core.fmt(s["rapid_length"], 0),
-                core.fmt(s["removed"] / 1000.0, 2),
-                core.fmt(s["start_volume"] / 1000.0, 2),
+            tr(
+                "Machining time {time} (played {played}); now: {operation}\n"
+                "Cutting distance {cut} mm, rapid distance {rapid} mm\n"
+                "Stock removed {removed} cm3 of {whole} cm3",
+                time=core.time_text(s["time_s"]),
+                played=core.time_text(s["played_s"]),
+                operation=op.get("label", ""),
+                cut=core.fmt(s["cut_length"], 0),
+                rapid=core.fmt(s["rapid_length"], 0),
+                removed=core.fmt(s["removed"] / 1000.0, 2),
+                whole=core.fmt(s["start_volume"] / 1000.0, 2),
             )
         )
         lines = []
         if play.collisions:
-            first = play.collisions[0]
-            lines.append(
-                "%d rapid move%s went into the stock (a crash on a machine). First: %s, toolpath "
-                "line %s, %s mm deep at (%s) mm."
-                % (
-                    len(play.collisions),
-                    "" if len(play.collisions) == 1 else "s",
-                    first["label"],
-                    first["line"],
-                    core.fmt(first["depth"], 2),
-                    ", ".join(core.fmt(c, 1) for c in first["point"]),
-                )
+            said = trn(
+                "{n} rapid move went into the stock (a crash on a machine).",
+                "{n} rapid moves went into the stock (a crash on a machine).",
+                len(play.collisions),
             )
+            lines.append(tjoin(" ", [said, _first(play.collisions[0])]))
         hits = getattr(play, "hits", [])
         if hits:
-            first = hits[0]
-            lines.append(
-                "The tool's %s went into the stock %d time%s (only the flutes cut: a crash on a "
-                "machine). First: %s, toolpath line %s, %s mm deep at (%s) mm. Use a longer tool, "
-                "Multiple Depths, or a holder that stays above the stock."
-                % (
-                    first["part"],
-                    len(hits),
-                    "" if len(hits) == 1 else "s",
-                    first["label"],
-                    first["line"],
-                    core.fmt(first["depth"], 2),
-                    ", ".join(core.fmt(c, 1) for c in first["point"]),
-                )
-            )
+            more = tr("Use a longer tool, Multiple Depths, or a holder that stays above the stock.")
+            lines.append(tjoin(" ", [_times(hits[0]["part"], len(hits)), _first(hits[0]), more]))
         gouge = self.part_check() if play.done() else None
         if gouge:
             lines.append(gouge)
         before = self.collisions.text()
         if lines:
             self.collisions.setStyleSheet("color: #ff8a80;")
-            self.collisions.setText("\n".join(lines))
+            self.collisions.setText(tjoin("\n", lines))
         else:
             self.collisions.setStyleSheet("color: #7bd88f;")
             self.collisions.setText(
-                "No rapid move into the stock, and no shoulder, shaft or holder in it, so far."
+                tr("No rapid move into the stock, and no shoulder, shaft or holder in it, so far.")
                 if not play.done()
-                else "No rapid move went into the stock, no shoulder, shaft or holder did, and "
-                "nothing was cut into the part."
+                else tr(
+                    "No rapid move went into the stock, no shoulder, shaft or holder did, and "
+                    "nothing was cut into the part."
+                )
             )
         if self.collisions.text() != before:
             # (a longer message: the player grows, the safety note under it is not cut off)
@@ -287,18 +315,19 @@ class Player(FocusBack, QtWidgets.QDialog):
                         op = self.doc.getObject(item.get("name") or "")
                         if op is not None and cam.is_op(op):
                             kinds.add(cam.op_data(op)["kind"])
-                    self.compared = (
-                        "The tool cut into the part: %s. Check the operations' picks, heights "
-                        "and stock to leave."
-                        % manufacture_check.cut_words(
+                    self.compared = tr(
+                        "The tool cut into the part: {how}. Check the operations' picks, heights "
+                        "and stock to leave.",
+                        how=manufacture_check.cut_words(
                             found["area_mm2"], found["deepest_mm"], found["at"]
-                        )
+                        ),
                     )
                     if kinds & set(cam.INTENDED_CUTS):
-                        self.compared += (
-                            " (2D Chamfer, Trace and Engrave cut the part's edges on purpose: "
-                            "that much of it is expected.)"
+                        more = tr(
+                            "(2D Chamfer, Trace and Engrave cut the part's edges on purpose: that "
+                            "much of it is expected.)"
                         )
+                        self.compared = tjoin(" ", [self.compared, more])
             except Exception as exc:
                 warn("simulate: comparing with the part: %s" % exc)
         return self.compared
@@ -344,7 +373,7 @@ def open_simulate(doc, setup=None, ops=None):
     ui = _ui()
     setup = setup or ui.active_setup(doc)
     if setup is None:
-        commands.tell("There is nothing to simulate yet: make a setup and an operation first.")
+        commands.tell(tr("There is nothing to simulate yet: make a setup and an operation first."))
         return None
     if ops is None:  # the rows picked in the browser, else the whole setup
         try:
@@ -357,23 +386,26 @@ def open_simulate(doc, setup=None, ops=None):
     chosen = cam.postable(setup, ops)
     if not chosen:
         commands.tell(
-            "%s has no operation to simulate: add one (2D, 3D or DRILLING), or unsuppress them."
-            % setup.Label
+            tr(
+                "{setup} has no operation to simulate: add one (2D, 3D or DRILLING), or unsuppress them.",
+                setup=setup.Label,
+            )
         )
         return None
     todo = [o for o in chosen if cam.state(o, setup) != "valid"]
     if todo:
         ui.generate(todo)
         if not ui.wait_generated():
-            commands.tell("The toolpaths are still being generated: try again in a moment.")
+            commands.tell(tr("The toolpaths are still being generated: try again in a moment."))
             return None
         failed = [o for o in todo if cam.state(o, setup) != "valid"]
         if failed:
             commands.tell(
-                "%s has no toolpath (%s): fix it first, or suppress it."
-                % (
-                    failed[0].Label,
-                    cam.result(failed[0]).get("error") or "it could not be generated",
+                tr(
+                    "{operation} has no toolpath ({reason}): fix it first, or suppress it.",
+                    operation=failed[0].Label,
+                    reason=core.kept_text(cam.result(failed[0]).get("error"))
+                    or tr("it could not be generated"),
                 )
             )
             return None
@@ -384,7 +416,7 @@ def open_simulate(doc, setup=None, ops=None):
         commands.tell(str(exc))
         return None
     if playback.total <= 0:
-        commands.tell("These toolpaths have no moves to play.")
+        commands.tell(tr("These toolpaths have no moves to play."))
         return None
     player = Player(doc, setup, playback, [o.Label for o in chosen])
     OPEN["player"] = player
@@ -392,7 +424,8 @@ def open_simulate(doc, setup=None, ops=None):
     player.show()
     try:  # at the bottom left of the 3D view, off the part
         main = Gui.getMainWindow()
-        corner = main.mapToGlobal(QtCore.QPoint(340, main.height() - player.height() - 70))
+        x = mirror.across(main.width(), 340, player.width())
+        corner = main.mapToGlobal(QtCore.QPoint(x, main.height() - player.height() - 70))
         player.move(corner)
     except Exception:
         pass

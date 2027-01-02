@@ -11,6 +11,9 @@ import os
 import re
 
 from . import simulation_core as core
+from . import typed_number
+from .i18n import Text, tjoin, tr, trn
+from .saved_words import known_words
 
 fmt = core.fmt
 SimulationError = core.SimulationError
@@ -22,14 +25,19 @@ CATEGORY = "preserve"  # (its Preserve Regions are study items of this category)
 GOALS = ("stiff", "light")  # the stiffest at a weight | the lightest with a safety factor
 MAKES = ("any", "print", "mill", "cut")
 MAKE_WORDS = {
-    "any": "Any way (3D printed with supports)",
-    "print": "3D printed without supports",
-    "mill": "Milled",
-    "cut": "Cut through (laser, water jet, 2D milling)",
+    "any": tr("Any way (3D printed with supports)"),
+    "print": tr("3D printed without supports"),
+    "mill": tr("Milled"),
+    "cut": tr("Cut through (laser, water jet, 2D milling)"),
+}
+MAKE_IN_LINE = {  # the same behind a comma
+    "print": tr("3D printed without supports"),
+    "mill": tr("milled"),
+    "cut": tr("cut through (laser, water jet, 2D milling)"),
 }
 SIDES = ("+x", "-x", "+y", "-y", "+z", "-z")
 DETAILS = {"coarse": 15000, "medium": 60000, "fine": 200000}  # about so many cubes of material
-DETAIL_WORDS = {"coarse": "Coarse", "medium": "Medium", "fine": "Fine"}
+DETAIL_WORDS = {"coarse": tr("Coarse"), "medium": tr("Medium"), "fine": tr("Fine")}
 MOST_CUBES = 1200000  # (of the box round the part: more does not fit a small computer)
 LEAST_ACROSS = 3  # cubes: a rib is about this thick at least when no thickness is asked for
 THIN_CUBES = 2  # cubes: the engine goes down to this when so little may stay that thicker ribs cannot carry it (and says so)
@@ -86,7 +94,7 @@ def options(data=None):
     return out
 
 
-SAFETY_WISH = "The safety factor wanted: more than 0, %s at most (a check counts no further)." % fmt(core.SAFETY_CAP)
+SAFETY_WISH = tr("The safety factor wanted: more than 0, {most} at most (a check counts no further).", most=fmt(core.SAFETY_CAP))
 
 
 def problems(opts, part_mass=None, imperial=False):
@@ -94,10 +102,9 @@ def problems(opts, part_mass=None, imperial=False):
     out = []
     if opts["goal"] == "stiff" and opts["target"] == "mass":
         if opts["mass"] <= 0:
-            out.append("Type the target weight (Shape Criteria), or use a percentage.")
+            out.append(tr("Type the target weight (Shape Criteria), or use a percentage."))
         elif part_mass and opts["mass"] >= part_mass:
-            out.append("The target weight is not less than the part weighs now (%s): make it smaller."
-                       % weight_text(part_mass, imperial))
+            out.append(tr("The target weight is not less than the part weighs now ({weight}): make it smaller.", weight=weight_text(part_mass, imperial)))
     return out
 
 
@@ -147,18 +154,18 @@ def words(opts, weight=None, length=None):
     weight = weight or (lambda kg: "%s g" % fmt(kg * 1000.0, 3))
     length = length or (lambda mm: "%s mm" % fmt(mm, 3))
     if opts["goal"] == "light":
-        out = "Lightest with a safety factor of %s" % fmt(opts["safety"], 3)
+        out = tr("Lightest with a safety factor of {safety}", safety=fmt(opts["safety"], 3))
     elif opts["target"] == "mass":
-        out = "Stiffest at %s" % weight(opts["mass"])
+        out = tr("Stiffest at {weight}", weight=weight(opts["mass"]))
     else:
-        out = "Stiffest at %s %% of the weight" % fmt(opts["percent"], 3)
+        out = tr("Stiffest at {percent} % of the weight", percent=fmt(opts["percent"], 3))
     if opts["movement"] > 0:
-        out += ", moving %s at most" % length(opts["movement"])
+        out = tjoin(", ", [out, tr("moving {length} at most", length=length(opts["movement"]))])
     if opts["make"] != "any":
-        out += ", " + MAKE_WORDS[opts["make"]].lower().replace("3d", "3D")
+        out = tjoin(", ", [out, MAKE_IN_LINE[opts["make"]]])
     planes = [a.upper() for a, on in zip("xyz", opts["mirror"]) if on]
     if planes:
-        out += ", same on both sides in " + " and ".join(planes)
+        out = tjoin(", ", [out, tr("same on both sides in {axes}", axes=core.both(planes))])
     return out
 
 
@@ -170,26 +177,27 @@ SHAPES = ("faces", "box", "cylinder", "sphere")
 def region_problems(opts, picks):
     """Sentences for a Preserve Region that cannot be. picks: [(element kind, surface)]."""
     if opts.get("shape") not in SHAPES:
-        return ["Preserve Region: the shape is one of faces, box, cylinder, sphere."]
+        return [tr("Preserve Region: the shape is one of faces, box, cylinder, sphere.")]
     if opts["shape"] == "faces" and any(kind != "faces" for kind, _s in picks):
-        return ["Preserve Region: pick faces, or choose Box, Cylinder or Sphere for an edge or a corner."]
+        return [tr("Preserve Region: pick faces, or choose Box, Cylinder or Sphere for an edge or a corner.")]
     sizes = [opts["depth"], opts["radius"], opts["length"]] + list(opts["sizes"])
     if any(not core._number_ok(s) or s < 0 for s in sizes):
-        return ["Preserve Region: its sizes are numbers of 0 or more."]
+        return [tr("Preserve Region: its sizes are numbers of 0 or more.")]
     return []
 
 
 def describe_region(opts, length=None):
     length = length or (lambda mm: "%s mm" % fmt(mm, 3))
     if opts["shape"] == "faces":
-        return "Stays: these faces, %s deep" % (length(opts["depth"]) if opts["depth"] else "two cubes")
+        return tr("Stays: these faces, {depth} deep", depth=length(opts["depth"])) if opts["depth"] else tr("Stays: these faces, two cubes deep")
     if opts["shape"] == "box":
-        sizes = [length(s) if s else "auto" for s in opts["sizes"]]
-        return "Stays: a box of " + " x ".join(sizes)
-    out = "Stays: a %s, radius %s" % (opts["shape"], length(opts["radius"]) if opts["radius"] else "from the pick")
+        sizes = [length(s) if s else tr("auto", about="a size nobody typed") for s in opts["sizes"]]
+        return tr("Stays: a box of {sizes}", sizes=tjoin(" x ", sizes))
+    out = [tr("Stays: a cylinder") if opts["shape"] == "cylinder" else tr("Stays: a sphere"),
+           tr("radius {length}", length=length(opts["radius"])) if opts["radius"] else tr("radius from the pick")]
     if opts["shape"] == "cylinder" and opts["length"]:
-        out += ", %s long" % length(opts["length"])
-    return out
+        out.append(tr("{length} long", length=length(opts["length"])))
+    return tjoin(", ", out)
 
 
 # -- the cubes -----------------------------------------------------------------------------------------
@@ -220,8 +228,8 @@ def too_coarse(volume, area, h):
     if wall >= 3.0 * h:
         return ""
     return (
-        "The part is thin (about %s mm) for cubes of %s mm: the shape may be rough or break up. Choose Fine, or a smaller "
-        "cube, in Shape Criteria." % (fmt(wall, 2), fmt(h, 2))
+        tr("The part is thin (about {wall} mm) for cubes of {size} mm: the shape may be rough or break up. Choose Fine, or a smaller "
+        "cube, in Shape Criteria.", wall=fmt(wall, 2), size=fmt(h, 2))
     )
 
 
@@ -268,18 +276,17 @@ def least_share(problem, thinnest=0.0):
 
 
 def all_kept(depth, finer_=None):
-    return (
-        "Nothing is left to take away: the Preserve Regions and what is held or loaded (%s mm deep) cover the whole part. "
-        "Make a region smaller%s." % (fmt(depth, 2), ", or choose Detail: %s" % finer_.capitalize() if finer_ else ""))
+    return tjoin(" ", [
+        tr("Nothing is left to take away: the Preserve Regions and what is held or loaded ({depth} mm deep) cover the whole part.", depth=fmt(depth, 2)),
+        tr("Make a region smaller, or choose Detail: {detail}.", detail=DETAIL_WORDS[finer_]) if finer_ else tr("Make a region smaller.")])
 
 
 def too_little(asked, least, h, finer_=None, thinnest=0.0):
     """The sentence for a target under least_share()."""
-    return (
-        "%s %% of the weight is too little for cubes of %s mm: what has to stay and one rib of %s mm to the loads take at "
-        "least %d %%. Let more stay%s." % (
-            fmt(asked * 100.0, 3), fmt(h, 2), fmt(max(thinnest, THIN_CUBES * h), 2), math.ceil(least * 100.0),
-            ", keep less, or choose Detail: %s" % finer_.capitalize() if finer_ else " or keep less"))
+    return tjoin(" ", [
+        tr("{percent} % of the weight is too little for cubes of {size} mm: what has to stay and one rib of {thickness} mm to the loads take at "
+           "least {least} %.", percent=fmt(asked * 100.0, 3), size=fmt(h, 2), thickness=fmt(max(thinnest, THIN_CUBES * h), 2), least="%d" % (math.ceil(least * 100.0),)),
+        tr("Let more stay, keep less, or choose Detail: {detail}.", detail=DETAIL_WORDS[finer_]) if finer_ else tr("Let more stay or keep less.")])
 
 
 # -- from the true faces to the cubes (NumPy, SciPy) -----------------------------------------------------
@@ -354,7 +361,7 @@ class Snapper:
 
         self.grid = grid
         if not solid.any():
-            raise SimulationError("The part is thinner than the cubes: choose a finer detail in Shape Criteria.")
+            raise SimulationError(tr("The part is thinner than the cubes: choose a finer detail in Shape Criteria."))
         self._cells = np.argwhere(_outside_cells(solid))
         self._cell_tree = cKDTree(grid.origin + grid.step * (self._cells + 0.5))
         self._nodes = surface_nodes(grid, solid)
@@ -431,9 +438,14 @@ def turning(places, weights, moment):
     return weights[:, None] * np.cross(turn, arms)
 
 
-THIN_KEEP = "%s: %s mm deep is less than a cube, so one layer of cubes stays: %s mm."
-SMALL_KEEP = "%s is smaller than a cube, so it keeps whole cubes: about %s mm."
-EMPTY_KEEP = "%s keeps nothing: there is no material of the part in it."
+def fill(text, **places):
+    """One of the texts below with its {places} filled."""
+    return tr(text, **places)  # no-tr (marked where it is written)
+
+
+THIN_KEEP = tr("{item}: {depth} mm deep is less than a cube, so one layer of cubes stays: {cube} mm.")
+SMALL_KEEP = tr("{item} is smaller than a cube, so it keeps whole cubes: about {cube} mm.")
+EMPTY_KEEP = tr("{item} keeps nothing: there is no material of the part in it.")
 
 
 def at_least_a_cube(region, step):
@@ -490,17 +502,14 @@ def cells_in(grid, solid, region):
 # -- the verdict ---------------------------------------------------------------------------------------
 GOOD, WEAK, UNKNOWN = "good", "weak", "unknown"
 MOVEMENT_APART, SAFETY_APART = 1.5, 2.0  # times
-HOLLOW = (
-    "There is %s inside the part: a mill cannot reach it, and a resin or powder printer leaves its material in it. A smaller weight "
-    "or a finer Detail often opens it.")
-NOT_MET = "The shape is not all it was to be, the notes say why. %s"
-POOR_SHAPE = "This shape is poor: the same weight could do much more, the notes say how. %s"
+NOT_MET = tr("The shape is not all it was to be, the notes say why.")
+POOR_SHAPE = tr("This shape is poor: the same weight could do much more, the notes say how.")
 
 
 def not_met(text, notes):
     """The verdict's text for a body that is strong enough but not what was asked of the engine (Result.met is False): that comes
     first. notes: the engine's."""
-    return (POOR_SHAPE if any(n.startswith(POOR_SHAPE[:18]) for n in notes) else NOT_MET) % text
+    return tjoin(" ", [POOR_SHAPE if any(n.startswith(POOR_SHAPE[:18]) for n in notes) else NOT_MET, text])
 
 
 def shown(value, wanted):
@@ -533,47 +542,47 @@ def verdict(found, wanted, movement=0.0):
     """(state, sentence) of the check of the new body. found: {"safety", "movement"} of the Static Stress study (or
     None: it could not be solved)."""
     if not found:
-        return UNKNOWN, "The new body has not been checked: do not rely on it."
+        return UNKNOWN, tr("The new body has not been checked: do not rely on it.")
     safety, moved = found.get("safety"), found.get("movement")
     if safety is None:
         return UNKNOWN, (
-            "Its material has no strength to compare with, so nobody can say how strong the new body is. Choose another in Study "
-            "Materials.")
+            tr("Its material has no strength to compare with, so nobody can say how strong the new body is. Choose another in Study "
+            "Materials."))
     if only_by_a_bound(found, wanted, movement):
-        return UNKNOWN, DOUBT % (shown(safety, wanted), shown(found["surely"], wanted), fmt(wanted, 3), found["open"])
+        return UNKNOWN, fill(DOUBT, safety=shown(safety, wanted), surely=shown(found["surely"], wanted), wanted=fmt(wanted, 3), reason=known_words(found["open"]))
     surely = max(safety, found.get("surely") or 0.0)  # (what is certain: without the careful bound of a place nobody can judge)
     if surely < 1.0:
-        return WEAK, "Too weak: it bends for good or breaks under these loads (safety factor %s)." % _missed(surely, 1.0)
+        return WEAK, tr("Too weak: it bends for good or breaks under these loads (safety factor {surely}).", surely=_missed(surely, 1.0))
     if surely < wanted * (1.0 - 1e-6):
         if surely > safety * 1.001:
-            return WEAK, "Weaker than you asked for: the safety factor is between %s and %s, wanted %s." % (shown(safety, wanted), _missed(surely, wanted), fmt(wanted, 3))
-        return WEAK, "Weaker than you asked for: safety factor %s, wanted %s." % (_missed(safety, wanted), fmt(wanted, 3))
+            return WEAK, tr("Weaker than you asked for: the safety factor is between {safety} and {surely}, wanted {wanted}.", safety=shown(safety, wanted), surely=_missed(surely, wanted), wanted=fmt(wanted, 3))
+        return WEAK, tr("Weaker than you asked for: safety factor {safety}, wanted {wanted}.", safety=_missed(safety, wanted), wanted=fmt(wanted, 3))
     if movement and moved is not None and moved > movement * (1.0 + 1e-6):
-        return WEAK, "It moves too far: %s mm, allowed %s mm." % (_missed(moved, movement), fmt(movement, 3))
+        return WEAK, tr("It moves too far: {moved} mm, allowed {movement} mm.", moved=_missed(moved, movement), movement=fmt(movement, 3))
     unjudged = found.get("unjudged")  # ("safety": the least it can be, by the highest single point there)
     if unjudged and unjudged["safety"] < wanted:
-        return UNKNOWN, UNJUDGED % (shown(safety, wanted), fmt(wanted, 3), _place(unjudged["at"]))
+        return UNKNOWN, fill(UNJUDGED, safety=shown(safety, wanted), wanted=fmt(wanted, 3), at=_place(unjudged["at"]))
     if found.get("unseen"):  # (together(): all the rest is settled; "once": why there was no finer look at that corner)
-        return UNKNOWN, UNSEEN % (shown(safety, wanted), fmt(wanted, 3), ": " + found["once"] if found.get("once") else ".")
+        return UNKNOWN, fill(UNSEEN, safety=shown(safety, wanted), wanted=fmt(wanted, 3), reason=": " + known_words(found["once"]) if found.get("once") else ".")
     if found.get("once") is not None:  # (a narrow pass whose second check failed: why it failed)
-        return UNKNOWN, ONCE % (shown(safety, wanted), fmt(wanted, 3), ": " + found["once"] if found["once"] else ".")
+        return UNKNOWN, fill(ONCE, safety=shown(safety, wanted), wanted=fmt(wanted, 3), reason=": " + known_words(found["once"]) if found["once"] else ".")
     if found.get("coarse"):  # (mm, the thinnest rib of a part whose ribs came out thinner than usual: generative.py)
-        return UNKNOWN, COARSE % (shown(safety, wanted), fmt(wanted, 3), found["coarse"])
+        return UNKNOWN, fill(COARSE, safety=shown(safety, wanted), wanted=fmt(wanted, 3), thickness=found["coarse"])
     if found.get("rising"):  # (it had not settled on the finest mesh: together())
-        return UNKNOWN, RISING % (shown(safety, wanted), fmt(wanted, 3), found["rising"])
+        return UNKNOWN, fill(RISING, safety=shown(safety, wanted), wanted=fmt(wanted, 3), percent=found["rising"])
     sharp = found.get("sharp")
     if sharp and sharp["safety"] < ROUGH * wanted:  # (two meshes that agree there prove nothing: both were too coarse, 2.91, 2.88, then 2.21, 0.90)
-        return UNKNOWN, SHARP % (shown(sharp["safety"], wanted), fmt(wanted, 3), _place(sharp["at"]), FILLET)
+        return UNKNOWN, fill(SHARP, safety=shown(sharp["safety"], wanted), wanted=fmt(wanted, 3), at=_place(sharp["at"]), reason=FILLET)
     own = found.get("own")
     if own and own["safety"] < ROUGH * wanted:  # (not the highest stress yet)
-        return UNKNOWN, OWN % (_place(own["at"]), shown(own["safety"], wanted), fmt(wanted, 3), FILLET)
+        return UNKNOWN, fill(OWN, at=_place(own["at"]), safety=shown(own["safety"], wanted), wanted=fmt(wanted, 3), reason=FILLET)
     cut = found.get("cut")
     if cut and cut["safety"] < ROUGH * wanted:
-        return UNKNOWN, CUT % (_place(cut["at"]), shown(cut["safety"], wanted), fmt(wanted, 3), CUT_FILLET)
+        return UNKNOWN, fill(CUT, at=_place(cut["at"]), safety=shown(cut["safety"], wanted), wanted=fmt(wanted, 3), reason=CUT_FILLET)
     met = found.get("round")  # (where the new skin runs into a round face)
     if met and met["safety"] < ROUGH * wanted:
-        return UNKNOWN, MET % (_place(met["at"]), shown(met["safety"], wanted), fmt(wanted, 3), MET_FILLET)
-    return GOOD, "Strong enough: safety factor %s, wanted %s." % (fmt(safety, 3), fmt(wanted, 3))
+        return UNKNOWN, fill(MET, at=_place(met["at"]), safety=shown(met["safety"], wanted), wanted=fmt(wanted, 3), reason=MET_FILLET)
+    return GOOD, tr("Strong enough: safety factor {safety}, wanted {wanted}.", safety=fmt(safety, 3), wanted=fmt(wanted, 3))
 
 
 NEAR = 1.25  # times the wanted safety factor: under it a pass is checked again with elements FINER times as big (2026-12-23, a
@@ -586,22 +595,24 @@ WATCH = 2.2  # ... and under it the next mesh gets shorter ones there: a crease 
 FINER = 0.6  # bracket: 2.00 of 2 wanted, and 1.80 on the finer mesh)
 
 
-RISING = "Close to the limit: safety factor %s, wanted %s, and it still got worse with every finer mesh (the last time by %s %%)."
-DOUBT = "Close to the limit: the safety factor is somewhere between %s and %s, wanted %s. The stress there has no settled value: %s."
-UNJUDGED = "Safety factor %s, wanted %s, but nobody can judge the stress in one inside corner of the new skin%s: its faces are too different in size there."
-COARSE = "Safety factor %s, wanted %s, but its thinnest rib, %s mm, has less than two elements of the finest mesh across, so nobody can rely on it."
-SHARP = "Close to the limit: safety factor %s, wanted %s, at a sharp inside corner of the part itself%s: %s"
-OWN = "Close to the limit: a sharp inside corner of the part itself%s may be the weakest place (safety factor %s there with this mesh, wanted %s): %s"
+# ({at}: "" or where, in brackets; {reason} of ONCE and UNSEEN: a full stop, or why behind a colon)
+RISING = tr("Close to the limit: safety factor {safety}, wanted {wanted}, and it still got worse with every finer mesh (the last time by {percent} %).")
+DOUBT = tr("Close to the limit: the safety factor is somewhere between {safety} and {surely}, wanted {wanted}. The stress there has no settled value: {reason}.")
+UNJUDGED = tr("Safety factor {safety}, wanted {wanted}, but nobody can judge the stress in one inside corner of the new skin{at}: its faces are too different in size there.")
+COARSE = tr("Safety factor {safety}, wanted {wanted}, but its thinnest rib, {thickness} mm, has less than two elements of the finest mesh across, so nobody can rely on it.")
+SHARP = tr("Close to the limit: safety factor {safety}, wanted {wanted}, at a sharp inside corner of the part itself{at}: {reason}")
+OWN = tr("Close to the limit: a sharp inside corner of the part itself{at} may be the weakest place (safety factor {safety} there with this mesh, wanted {wanted}): {reason}")
 CUT = (
-    "Close to the limit: a sharp inside corner%s, cut into the part by a body to be kept free or by the edge of the space, may be the "
-    "weakest place (safety factor %s there with this mesh, wanted %s): %s")
+    tr("Close to the limit: a sharp inside corner{at}, cut into the part by a body to be kept free or by the edge of the space, may be the "
+    "weakest place (safety factor {safety} there with this mesh, wanted {wanted}): {reason}"))
 MET = (
-    "Close to the limit: the sharp inside corner where the new skin runs into a round face%s may be the weakest place (safety factor %s "
-    "there with this mesh, wanted %s): %s")
-ONCE = "Close to the limit: safety factor %s, wanted %s, and it could not be checked on a finer mesh%s"
+    tr("Close to the limit: the sharp inside corner where the new skin runs into a round face{at} may be the weakest place (safety factor {safety} "
+    "there with this mesh, wanted {wanted}): {reason}"))
+NOT_FINER = "it could not be checked on a finer mesh"  # no-tr (by which ONCE is known again)
+ONCE = tr("Close to the limit: safety factor {safety}, wanted {wanted}, and it could not be checked on a finer mesh{reason}")
 
 
-PASSED, TOO_WEAK, MOVES, NOT_KNOWN, POOR, NOT_ASKED = "good", "too weak", "moves too far", "not known", "poor shape", "not as asked"
+PASSED, TOO_WEAK, MOVES, NOT_KNOWN, POOR, NOT_ASKED = "good", tr("too weak"), tr("moves too far"), tr("not known"), tr("poor shape"), tr("not as asked")
 
 
 def outcome(shape):
@@ -625,7 +636,7 @@ def tone(shape):
     return "green" if outcome(shape) == PASSED else "amber"
 
 
-ORIGINAL_UNCHECKED = "The part as it is could not be checked, so there is nothing to compare the new one with: %s"
+ORIGINAL_UNCHECKED = tr("The part as it is could not be checked, so there is nothing to compare the new one with: {reason}")
 
 
 # How many times its mean a crease of the skin counts with (shape_study_creases): (degrees it turns, times), straight lines between. ROW: above
@@ -713,14 +724,18 @@ def _still_rough(answers, wanted, movement):
     return len(answers) > 1 and verdict(answers[-1], wanted, movement)[0] == GOOD and _too_long(answers[-1], "long", wanted)
 
 
-UNSEEN = "The check is settled at safety factor %s (wanted %s), but a small inside corner elsewhere is still measured too coarsely to rule it out%s"
-STILL_ROUGH = "The elements at the highest stress stayed too long for the small faces there."
+UNSEEN = tr("The check is settled at safety factor {safety} (wanted {wanted}), but a small inside corner elsewhere is still measured too coarsely to rule it out{reason}")
+STILL_ROUGH = tr("The elements at the highest stress stayed too long for the small faces there.")
 
 
 OVER_NODES = 200000  # no bigger mesh is solved
-TOO_MANY = "a mesh with small enough elements would be bigger than this check makes ({:,} nodes at most).".format(OVER_NODES)
-NO_ROOM = "this computer hasn't enough free memory for a finer look (it needs about %s GB, %s GB are free). Close other programs and solve again."
-RAN_OUT = "this computer hasn't enough free memory to solve it (it ran out with a mesh of %d nodes). Close other programs and solve again."
+TOO_MANY = trn(
+    "a mesh with small enough elements would be bigger than this check makes ({n} node at most).",
+    "a mesh with small enough elements would be bigger than this check makes ({n} nodes at most).",
+    OVER_NODES, n=typed_number.counted(OVER_NODES),
+)
+NO_ROOM = tr("this computer hasn't enough free memory for a finer look (it needs about {needed} GB, {free} GB are free). Close other programs and solve again.")
+RAN_OUT = tr("this computer hasn't enough free memory to solve it (it ran out with a mesh of {count} nodes). Close other programs and solve again.")
 
 
 def memory_for(nodes):
@@ -777,9 +792,12 @@ def together(answers, wanted, movement=0.0, failed=None):
     out["unjudged"] = answers[-1].get("unjudged")
     if len(answers) > 1:
         numbers = [shown(a["safety"], wanted) for a in answers]
-        said = "The check was made twice: safety factor %s, and %s with a finer mesh. The lower one counts." % tuple(
-            numbers) if len(answers) == 2 else "The check was made %d times, each time with a finer mesh: safety factor " \
-            "%s and %s. The lowest one counts." % (len(answers), ", ".join(numbers[:-1]), numbers[-1])
+        said = tr("The check was made twice: safety factor {first}, and {second} with a finer mesh. The lower one counts.", first=numbers[0], second=numbers[1]) if len(
+            answers) == 2 else trn(
+                "The check was made {n} time, each time with a finer mesh: safety factor {numbers} and {last}. The lowest one counts.",
+                "The check was made {n} times, each time with a finer mesh: safety factor {numbers} and {last}. The lowest one counts.",
+                len(answers), numbers=", ".join(numbers[:-1]), last=numbers[-1],
+            )
         out["notes"] = [said] + list(out.get("notes") or [])
     if len(answers) > 1 and _only_unseen(answers, wanted, movement):
         out["unseen"], out["once"] = True, failed or ""
@@ -838,8 +856,8 @@ def between(tried, part, found, wanted, movement=0.0):
     percent = 5 * math.ceil((low["part"] + (1.1 - spare(low)) / (spare(high) - spare(low)) * (high["part"] - low["part"])) * 20.0 - 1e-6)
     if not low["part"] * 100.0 + 2.0 < percent < high["part"] * 100.0 - 2.0:
         return None
-    return {"percent": percent, "text": "Try %d %% of the weight: %s %% was too little, %s %% is stronger than it has to be." % (
-        percent, fmt(low["part"] * 100.0, 2), fmt(high["part"] * 100.0, 2))}
+    return {"percent": percent, "text": tr("Try {percent} % of the weight: {less} % was too little, {more} % is stronger than it has to be.",
+        percent="%d" % (percent,), less=fmt(low["part"] * 100.0, 2), more=fmt(high["part"] * 100.0, 2))}
 
 
 def _apart(found, estimate, key, most):
@@ -853,18 +871,18 @@ def damaged(found, estimate):
 
 
 def _place(at):
-    return " (at %s mm)" % ", ".join(fmt(v, 3) for v in at) if at else ""
+    return " " + tr("(at {place} mm)", place=", ".join(fmt(v, 3) for v in at)) if at else ""
 
 
-FILLET = "the stress there has no final value, every finer mesh finds a higher one. A fillet there makes the part stronger and gives a number to rely on."
+FILLET = tr("the stress there has no final value, every finer mesh finds a higher one. A fillet there makes the part stronger and gives a number to rely on.")
 
 
-CUT_FILLET = "the stress there has no final value, every finer mesh finds a higher one. The part cannot fill that corner by itself: put a fillet on " \
-    "the body to be kept free."
+CUT_FILLET = tr("the stress there has no final value, every finer mesh finds a higher one. The part cannot fill that corner by itself: put a fillet on " \
+    "the body to be kept free.")
 
 
-MET_FILLET = "the stress there has no final value, every finer mesh finds a higher one. Let more material stay, or put a fillet on that corner " \
-    "of the new body and check it again."
+MET_FILLET = tr("the stress there has no final value, every finer mesh finds a higher one. Let more material stay, or put a fillet on that corner " \
+    "of the new body and check it again.")
 
 
 def not_twice(notes, text):
@@ -879,7 +897,7 @@ def at_cut(result):
         return []  # (at_crease() says it)
     if not cut or not result.get("safety") or cut["safety"] > ROUGH * result["safety"]:
         return []
-    return ["A sharp inside corner%s was cut into the part by a body to be kept free or by the edge of the space: %s" % (_place(cut["at"]), CUT_FILLET)]
+    return [tr("A sharp inside corner{at} was cut into the part by a body to be kept free or by the edge of the space: {reason}", at=_place(cut["at"]), reason=CUT_FILLET)]
 
 
 def at_met(result):
@@ -887,11 +905,11 @@ def at_met(result):
     met = result.get("round")
     if not met or not result.get("safety") or met["safety"] > ROUGH * result["safety"]:
         return []
-    return ["The new skin runs into a round face in a sharp inside corner%s: %s" % (_place(met["at"]), MET_FILLET)]
+    return [tr("The new skin runs into a round face in a sharp inside corner{at}: {reason}", at=_place(met["at"]), reason=MET_FILLET)]
 
 
 def at_corner(at):
-    return "The highest stress is at a sharp inside corner of the part itself%s: %s" % (_place(at), FILLET)
+    return tr("The highest stress is at a sharp inside corner of the part itself{at}: {reason}", at=_place(at), reason=FILLET)
 
 
 def at_crease(result):
@@ -900,14 +918,13 @@ def at_crease(result):
     if top is None or result["safety"] >= core.SAFETY_CAP:
         return []
     if top.get("cut"):
-        return ["The highest stress is in a sharp inside corner%s that a body to be kept free, or the edge of the space, cut into the part: %s" % (
-            _place(top["at"]), CUT_FILLET)]
-    where = "The highest stress is in a crease between two flat faces of the new skin%s." % _place(top["at"])
+        return [tr("The highest stress is in a sharp inside corner{at} that a body to be kept free, or the edge of the space, cut into the part: {reason}",
+            at=_place(top["at"]), reason=CUT_FILLET)]
     if top.get("open"):
-        return ["The highest stress%s has no settled value: %s. So it counts with a careful number, %s MPa. A fillet there helps." % (
-            _place(top["at"]), top["open"], fmt(top["stress"], 3))]
-    return ["%s One point there says %s MPa, but the finer the mesh, the higher that number: the shape is rounder than its flat faces. So the mean "
-            "around that place counts, %s MPa. That is cautious: up to a quarter too high." % (where, fmt(top["peak"], 3), fmt(top["stress"], 3))]
+        return [tr("The highest stress{at} has no settled value: {reason}. So it counts with a careful number, {stress} MPa. A fillet there helps.",
+            at=_place(top["at"]), reason=known_words(top["open"]), stress=fmt(top["stress"], 3))]
+    return [tr("The highest stress is in a crease between two flat faces of the new skin{at}. One point there says {peak} MPa, but the finer the mesh, the higher that number: the shape is rounder than its flat faces. So the mean "
+            "around that place counts, {stress} MPa. That is cautious: up to a quarter too high.", at=_place(top["at"]), peak=fmt(top["peak"], 3), stress=fmt(top["stress"], 3))]
 
 
 def at_rims(rims, result, wanted=None):
@@ -917,18 +934,24 @@ def at_rims(rims, result, wanted=None):
     if lowest is None or not rims:
         return []
     worst = min(rims, key=lambda r: r["safety"])
-    where = "Right at the edge of what %s holds%s" % (worst["label"], _place(worst["at"]))
+    item, at = worst["label"], _place(worst["at"])
     if worst["share"] == 1.0:
         if worst["times"] or worst["safety"] > lowest * (1.0 + 1e-9) or lowest >= core.SAFETY_CAP:
             return []  # (it settled: a number like any other)
-        return ["%s the stress is highest. It could not be compared with a second mesh, so it counts." % where]
+        return [tr("Right at the edge of what {item} holds{at} the stress is highest. It could not be compared with a second mesh, so it counts.", item=item, at=at)]
     if worst["safety"] >= 0.98 * lowest:
         return []
-    much = "with up to a tenth on top of the highest stress beside it" if worst["share"] == 0 else "only partly"
-    more = " (further away than usual: the held edges are too long for finer elements)" if worst["coarser"] > 1.01 else ""
-    return ["%s the calculated safety factor is %s, but that number depends on the mesh: a real bolt or wall gives a little, the "
-            "calculated one does not. So this edge is counted %s%s: %s. Check the bolt and what it presses on separately." % (
-                where, shown(worst["safety"], wanted), much, more, shown(lowest, wanted))]
+    counts, further = shown(lowest, wanted), worst["coarser"] > 1.01
+    if worst["share"] == 0:
+        so = (tr("So this edge is counted with up to a tenth on top of the highest stress beside it (further away than usual: the held edges are too long for finer elements): {safety}.", safety=counts)
+              if further else tr("So this edge is counted with up to a tenth on top of the highest stress beside it: {safety}.", safety=counts))
+    else:
+        so = (tr("So this edge is counted only partly (further away than usual: the held edges are too long for finer elements): {safety}.", safety=counts)
+              if further else tr("So this edge is counted only partly: {safety}.", safety=counts))
+    return [tjoin(" ", [
+        tr("Right at the edge of what {item} holds{at} the calculated safety factor is {safety}, but that number depends on the mesh: a real bolt or wall gives a little, the "
+           "calculated one does not.", item=item, at=at, safety=shown(worst["safety"], wanted)),
+        so, tr("Check the bolt and what it presses on separately.")])]
 
 
 def disagree(found, estimate, corner=False):
@@ -938,8 +961,8 @@ def disagree(found, estimate, corner=False):
     corner or a narrow spot the cubes are too big to see (corner: it is a sharp inside corner of the original). The careful bound of
     a crease is not in the estimate: the number without it is compared (0.93, without it 1.83, estimated 2.14, 2026-12-24)."""
     if damaged(found, estimate):
-        return ("The check does not agree with the estimate the shape was worked out by (movement %s mm, estimated %s mm). Do not "
-                "rely on this body: a rib may be nearly cut through." % (fmt(found["movement"], 3), fmt(estimate["movement"], 3)))
+        return (tr("The check does not agree with the estimate the shape was worked out by (movement {found} mm, estimated {estimate} mm). Do not "
+                "rely on this body: a rib may be nearly cut through.", found=fmt(found["movement"], 3), estimate=fmt(estimate["movement"], 3)))
     if (estimate or {}).get("safety"):  # (the check stops counting at 15)
         estimate = dict(estimate, safety=min(estimate["safety"], core.SAFETY_CAP))
     if found and found.get("safety"):
@@ -948,21 +971,22 @@ def disagree(found, estimate, corner=False):
         return ""
     at = found.get("at")
     if found["safety"] > estimate["safety"]:
-        return "The check finds the body stronger than estimated: safety factor %s, estimated %s. The check counts." % (
-            fmt(found["safety"], 3), fmt(estimate["safety"], 3))
-    apart = "(safety factor %s, estimated %s)" % (fmt(found["safety"], 3), fmt(estimate["safety"], 3))
+        return tr("The check finds the body stronger than estimated: safety factor {found}, estimated {estimate}. The check counts.", 
+            found=fmt(found["safety"], 3), estimate=fmt(estimate["safety"], 3))
+    numbers = {"found": fmt(found["safety"], 3), "estimate": fmt(estimate["safety"], 3)}
     if corner:
-        return "The body as a whole is as stiff as worked out. The highest stress %s is at a sharp inside corner of the part itself%s: %s" % (
-            apart, _place(at), FILLET)
-    return "The body as a whole is as stiff as worked out, but one small place%s works much harder than estimated %s. The check counts." % (_place(at), apart)
+        return tr("The body as a whole is as stiff as worked out. The highest stress (safety factor {found}, estimated {estimate}) is at a sharp inside corner of the part itself{at}: {reason}",
+                  at=_place(at), reason=FILLET, **numbers)
+    return tr("The body as a whole is as stiff as worked out, but one small place{at} works much harder than estimated (safety factor {found}, estimated {estimate}). The check counts.",
+              at=_place(at), **numbers)
 
 
 def too_thin(thinnest, at, wanted):
     """A sentence when the body's thinnest place is much thinner than the ribs asked for or promised by the dialog."""
     if not thinnest or not wanted or thinnest >= 0.6 * wanted:
         return ""
-    return "The thinnest place is only %s mm (at %s mm), the ribs were to be %s mm: too little weight for cubes this big." % (
-        fmt(thinnest, 2), ", ".join(fmt(v, 3) for v in at), fmt(wanted, 2))
+    return tr("The thinnest place is only {thickness} mm (at {place} mm), the ribs were to be {wanted} mm: too little weight for cubes this big.",
+        thickness=fmt(thinnest, 2), place=", ".join(fmt(v, 3) for v in at), wanted=fmt(wanted, 2))
 
 
 def finer(opts):
@@ -991,19 +1015,19 @@ def advice(part, found, original, wanted, goal="stiff", detail=None, movement=0.
     if whole is not None and whole < wanted:
         return {
             "percent": None,
-            "text": "The part is too weak as it is (safety factor %s, wanted %s): taking material away cannot help. Use a "
-            "stronger material, make the part bigger, or ask for less." % (fmt(whole, 2), fmt(wanted, 3)),
+            "text": tr("The part is too weak as it is (safety factor {safety}, wanted {wanted}): taking material away cannot help. Use a "
+            "stronger material, make the part bigger, or ask for less.", safety=fmt(whole, 2), wanted=fmt(wanted, 3)),
         }
     moved, still = (found or {}).get("movement"), (original or {}).get("movement")
     far = bool(movement and moved and moved > movement)
     if far and still and still > movement:
         return {
             "percent": None,
-            "text": "The part moves too far as it is (%s mm, allowed %s mm): make it bigger, use a stiffer material, or allow more "
-            "movement." % (fmt(still, 3), fmt(movement, 3)),
+            "text": tr("The part moves too far as it is ({moved} mm, allowed {movement} mm): make it bigger, use a stiffer material, or allow more "
+            "movement.", moved=fmt(still, 3), movement=fmt(movement, 3)),
         }
     if detail:
-        return {"percent": None, "detail": detail, "text": "Try again with Detail: %s." % detail.capitalize()}
+        return {"percent": None, "detail": detail, "text": tr("Try again with Detail: {detail}.", detail=DETAIL_WORDS[detail])}
 
     def enough(have, want, all_):
         """The percentage for a strength (or 1 / movement): `have` now, `want`ed, `all_` with the whole part."""
@@ -1017,9 +1041,10 @@ def advice(part, found, original, wanted, goal="stiff", detail=None, movement=0.
     if far:
         percent = max(percent, enough(1.0 / moved, 1.0 / movement, 1.0 / still if still else 0.0))
     if percent >= 100:
-        return {"percent": None, "text": "There is next to nothing to take away here: the part needs almost all its material."}
-    text = "Try again with %d %% of the weight." if goal == "stiff" else "Try the stiffest part at %d %% of the weight instead."
-    return {"percent": percent, "text": text % percent}
+        return {"percent": None, "text": tr("There is next to nothing to take away here: the part needs almost all its material.")}
+    text = (tr("Try again with {percent} % of the weight.", percent="%d" % percent) if goal == "stiff"
+            else tr("Try the stiffest part at {percent} % of the weight instead.", percent="%d" % percent))
+    return {"percent": percent, "text": text}
 
 
 # -- "Lightest": shapes until the check says one is strong enough
@@ -1102,7 +1127,7 @@ def said_of(found):
     sure = found.get("surely")
     if not found.get("safety"):
         return "unknown"
-    return fmt(found["safety"], 3) + (" (%s without its careful bound)" % fmt(sure, 3) if sure and sure > found["safety"] * 1.001 else "")
+    return fmt(found["safety"], 3) + (" (%s without its careful bound)" % fmt(sure, 3) if sure and sure > found["safety"] * 1.001 else "")  # no-tr
 
 
 def none_enough(tries, part, found, original, opts):
@@ -1110,10 +1135,13 @@ def none_enough(tries, part, found, original, opts):
     left = min(_spare(found, opts), 1.0) or 1.0
     percent = heavier(part, left * opts["safety"], opts["safety"])
     typed = math.ceil(opts["safety"] / left * 11.0 - 1e-9) / 10.0
-    ways = ["the stiffest part at %d %% of the weight" % percent] if percent < 100 else []
+    ways = [tr("the stiffest part at {percent} % of the weight", percent="%d" % (percent),)] if percent < 100 else []
     if left >= LITTLE and typed <= core.SAFETY_CAP and typed < ((original or {}).get("safety") or math.inf):
-        ways.append("a safety factor of %s typed in Shape Criteria" % fmt(typed, 3))
-    return "This is the best of %d tries.%s" % (tries, " Most likely enough: %s." % " or ".join(ways) if ways else "")
+        ways.append(tr("a safety factor of {safety} typed in Shape Criteria", safety=fmt(typed, 3)))
+    said = tr("This is the best of {count} tries.", count="%d" % (tries,))
+    if not ways:
+        return said
+    return tjoin(" ", [said, tr("Most likely enough: {way}.", way=core.either(ways))])
 
 
 def compare(original, target, new):
@@ -1199,7 +1227,7 @@ def unpack_mesh(text):
         points = (np.stack(columns[:3], axis=1) + np.asarray(head["o"])) * GRAIN
         return points, np.stack(columns[3:], axis=1), np.frombuffer(raw, "<f2", n, at).astype(np.float32)
     except Exception as exc:
-        raise SimulationError("The kept shape is damaged (%s): solve again." % exc)
+        raise SimulationError(tr("The kept shape is damaged ({error}): solve again.", error=exc))
 
 
 def at_points(grid, values, points):
@@ -1217,32 +1245,32 @@ def at_points(grid, values, points):
 
 
 # -- what the simulation's shared code asks (simulation_own.py) -------------------------------------------
-FAMILIES = {CATEGORY: "Preserve Region is for a Shape Optimization study (New Simulation Study)."}
+FAMILIES = {CATEGORY: tr("Preserve Region is for a Shape Optimization study (New Simulation Study).")}
 GROUPS = ("sim_shape", "simr_shape")
 NO_ROWS = ("sim_contacts", "sim_mesh")
 NO_GROUPS = ("sim_contacts", "simr_tools", "simr_deformation", "simr_display", "simr_inspect")
 COMMANDS = {
-    name: "For a Shape Optimization study (New Simulation Study)."
+    name: tr("For a Shape Optimization study (New Simulation Study).")
     for name in ("Fission180_SimPreserveRegion", "Fission180_SimShapeSymmetry", "Fission180_SimShapeCriteria",
                  "Fission180_SimShapeCreate", "Fission180_SimShapeCreateMesh")
 }
 _NOT_HERE = {
-    "ThermalLoads": "A shape is worked out for forces, not for heat.",
-    "BoltConnector": "Connectors join bodies, and a shape is worked out for one.",
-    "RigidConnector": "Connectors join bodies, and a shape is worked out for one.",
-    "AngularLoad": "A turning part loads itself by where its material is, which is not worked out yet.",
-    "PointMassAuto": "Point masses are not worked out yet: use a Remote Force of their weight.",
-    "PointMassManual": "Point masses are not worked out yet: use a Remote Force of their weight.",
-    "AutoContacts": "One body: nothing touches.",
-    "ManualContacts": "One body: nothing touches.",
-    "ContactManager": "One body: nothing touches.",
-    "LocalMesh": "This study has a grid of cubes: how fine is in Shape Criteria.",
-    "GenerateMesh": "This study makes its own grid when it solves: use Solve.",
-    "ShowMesh": "This study has a grid of cubes, not a mesh.",
-    "SolveConfigurations": "Not for a Shape Optimization study yet: activate one configuration at a time and solve.",
-    "Simplify": "The shape is worked out for the part as it is.",
-    "Primitives": "The shape is worked out for the part as it is.",
-    "ReplacePrimitives": "The shape is worked out for the part as it is.",
+    "ThermalLoads": tr("A shape is worked out for forces, not for heat."),
+    "BoltConnector": tr("Connectors join bodies, and a shape is worked out for one."),
+    "RigidConnector": tr("Connectors join bodies, and a shape is worked out for one."),
+    "AngularLoad": tr("A turning part loads itself by where its material is, which is not worked out yet."),
+    "PointMassAuto": tr("Point masses are not worked out yet: use a Remote Force of their weight."),
+    "PointMassManual": tr("Point masses are not worked out yet: use a Remote Force of their weight."),
+    "AutoContacts": tr("One body: nothing touches."),
+    "ManualContacts": tr("One body: nothing touches."),
+    "ContactManager": tr("One body: nothing touches."),
+    "LocalMesh": tr("This study has a grid of cubes: how fine is in Shape Criteria."),
+    "GenerateMesh": tr("This study makes its own grid when it solves: use Solve."),
+    "ShowMesh": tr("This study has a grid of cubes, not a mesh."),
+    "SolveConfigurations": tr("Not for a Shape Optimization study yet: activate one configuration at a time and solve."),
+    "Simplify": tr("The shape is worked out for the part as it is."),
+    "Primitives": tr("The shape is worked out for the part as it is."),
+    "ReplacePrimitives": tr("The shape is worked out for the part as it is."),
 }
 
 
@@ -1258,19 +1286,19 @@ def refused_item(category, family, item=""):
 
 
 def no_adaptive(over_time=False):
-    return "A Shape Optimization study makes the mesh of its check finer by itself where the stress decides."
+    return tr("A Shape Optimization study makes the mesh of its check finer by itself where the stress decides.")
 
 
 def next_step(held, pushed, heated=False):
     if not held:
-        return "Next: CONSTRAINTS, to click where the part is held."
+        return tr("Next: CONSTRAINTS, to click where the part is held.")
     if not pushed:
-        return "Next: LOADS, to click where it is pushed or pulled."
-    return "Next: Shape Criteria, for the weight you want, and Preserve Region for what must stay. Then SOLVE."
+        return tr("Next: LOADS, to click where it is pushed or pulled.")
+    return tr("Next: Shape Criteria, for the weight you want, and Preserve Region for what must stay. Then SOLVE.")
 
 
 def no_rigid():
-    return "Every part of a Shape Optimization has to be held."
+    return tr("Every part of a Shape Optimization has to be held.")
 
 
 def results_of():
@@ -1294,9 +1322,9 @@ def headline(done):
     if not shape:
         return "none", "", []
     new, old = (weight_text(shape[k]["mass"], shape.get("imperial", False)) for k in ("new", "original"))
-    part = "The new body has %s %% of the weight (%s of %s)." % (fmt(shape["part"] * 100.0, 3), new, old)
-    rest = [part] + ([shape["advice"]["text"]] if shape.get("advice") else [])
-    return _state(shape), shape["text"], rest
+    part = tr("The new body has {percent} % of the weight ({new} of {old}).", percent=fmt(shape["part"] * 100.0, 3), new=new, old=old)
+    rest = [part] + ([known_words(shape["advice"]["text"])] if shape.get("advice") else [])
+    return _state(shape), known_words(shape["text"]), rest
 
 
 def short_headline(done):
@@ -1304,11 +1332,18 @@ def short_headline(done):
     if not shape:
         return "none", ""
     safety = shape["new"].get("safety")
-    words = "%s %% of the weight" % fmt(shape["part"] * 100.0, 3)
+    percent = fmt(shape["part"] * 100.0, 3)
     if safety is None:
-        return _state(shape), words + ", not checked"
-    said = {PASSED: "", POOR: ", but a poor shape", NOT_ASKED: ", but not all that was asked", TOO_WEAK: ": too weak", MOVES: ", but it moves too far", NOT_KNOWN: ": do not rely on it yet"}[outcome(shape)]
-    return _state(shape), "%s, safety factor %s%s" % (words, shown(safety, shape.get("wanted")), said)
+        return _state(shape), tr("{percent} % of the weight, not checked", percent=percent)
+    text = {
+        PASSED: tr("{percent} % of the weight, safety factor {safety}"),
+        POOR: tr("{percent} % of the weight, safety factor {safety}, but a poor shape"),
+        NOT_ASKED: tr("{percent} % of the weight, safety factor {safety}, but not all that was asked"),
+        TOO_WEAK: tr("{percent} % of the weight, safety factor {safety}: too weak"),
+        MOVES: tr("{percent} % of the weight, safety factor {safety}, but it moves too far"),
+        NOT_KNOWN: tr("{percent} % of the weight, safety factor {safety}: do not rely on it yet"),
+    }[outcome(shape)]
+    return _state(shape), fill(text, percent=percent, safety=shown(safety, shape.get("wanted")))
 
 
 # -- a weight as people read it --------------------------------------------------------------------------
@@ -1324,14 +1359,37 @@ _LENGTHS = re.compile(r"(%s(?:(?:, | and )%s)*) mm\b" % (_NUMBER, _NUMBER))
 
 def in_units(text, unit, factor):
     """`text` with its lengths ("20 mm", "5, 3.3 mm") in the design's unit; `factor`: mm in one of it."""
+    text = known_words(text)
     if not text or factor == 1.0:
         return text
-    return _LENGTHS.sub(lambda m: "%s %s" % (re.sub(_NUMBER, lambda n: fmt(float(n[0]) / factor, 3), m[1]), unit), text)
+
+    def changed(m):
+        return "%s %s" % (re.sub(_NUMBER, lambda n: fmt(float(n[0]) / factor, 3), m[1]), unit)
+
+    new = _LENGTHS.sub(changed, text)
+    if not isinstance(text, Text):
+        return new
+
+    def shown():
+        """The same numbers in the translation, whatever stands between them there."""
+        out = text.shown
+        for m in _LENGTHS.finditer(text.english):
+            between = r"(\D{1,8}?)".join(re.escape(n) for n in re.findall(_NUMBER, m[1]))
+            out = re.sub(r"(?<![\d.])%s(\s?)mm\b" % between, lambda one: re.sub(
+                _NUMBER, lambda n: fmt(float(n[0]) / factor, 3), one[0][:-2]) + unit, out, count=1)
+        return out
+
+    return Text(new, shown)
 
 
 def hollow(count):
     """The note for `count` closed hollows in the new body, "" for none."""
-    return HOLLOW % ("a closed hollow" if count == 1 else "%d closed hollows" % count) if count else ""
+    if not count:
+        return ""
+    return trn("There is a closed hollow inside the part: a mill cannot reach it, and a resin or powder printer leaves its material in it. A smaller weight "
+               "or a finer Detail often opens it.",
+               "There are {n} closed hollows inside the part: a mill cannot reach them, and a resin or powder printer leaves its material in them. A smaller weight "
+               "or a finer Detail often opens them.", count)
 
 
 def weight_text(kg, imperial=False, digits=3):

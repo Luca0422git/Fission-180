@@ -15,6 +15,7 @@ cube. Then nothing is sampled:
 import numpy as np
 
 from .voxel_core import Grid, VoxelError
+from .i18n import tr, trn
 
 AT_ONCE = 200000  # triangles cut in one go
 EXACT = 1e-9  # shares this near to 0 or 1 are 0 or 1 (what is left of the sums' rounding)
@@ -29,7 +30,7 @@ def voxelize(points, triangles, h, pad=0, origin=None):
     p, f = _mesh(points, triangles)
     h = float(h)
     if not (np.isfinite(h) and h > 0):
-        raise VoxelError("The cubes need a size of more than 0.")
+        raise VoxelError(tr("The cubes need a size of more than 0."))
     used = p[f.reshape(-1)]
     lo, hi = used.min(axis=0), used.max(axis=0)
     pad = int(pad)
@@ -40,11 +41,15 @@ def voxelize(points, triangles, h, pad=0, origin=None):
         origin = np.asarray(origin, dtype=float).reshape(3)
         n = np.maximum(1, np.ceil((hi - origin) / h - 1e-6)).astype(np.int64) + pad
     if float(n[0]) * float(n[1]) * float(n[2]) > 2e8:
-        raise VoxelError("That would be %.3g cubes. Make them bigger." % float(np.prod(n.astype(float))))
+        raise VoxelError(trn(
+            "That would be {n} cube. Make it bigger.",
+            "That would be {n} cubes. Make them bigger.",
+            float(np.prod(n.astype(float))), n="%.3g" % float(np.prod(n.astype(float))),
+        ))
     grid = Grid(origin, h, n)
     filled = fill(grid, p, f)
     if not filled.any():
-        raise VoxelError("The body has no volume.")
+        raise VoxelError(tr("The body has no volume."))
     return grid, filled
 
 
@@ -54,7 +59,7 @@ def step_for(points, cells):
     p = np.asarray(points, dtype=float).reshape(-1, 3)
     size = p.max(axis=0) - p.min(axis=0)
     if not size.min() > 0:
-        raise VoxelError("The body is flat: it has no volume.")
+        raise VoxelError(tr("The body is flat: it has no volume."))
     h = (float(np.prod(size)) / max(1.0, float(cells))) ** (1.0 / 3.0)
     return float(size.min() / max(1, round(float(size.min()) / h)))
 
@@ -85,7 +90,7 @@ def fill(grid, points, triangles):
         here += np.bincount((column * nz + k)[some], (up - k * flat)[some], nx * ny * nz)
     # (a closed body's surface looks up as much as it looks down in every column)
     if np.abs(beyond).max() > 1e-6:
-        raise VoxelError("The body's surface has a hole in it, so what is inside cannot be told. Repair it first.")
+        raise VoxelError(tr("The body's surface has a hole in it, so what is inside cannot be told. Repair it first."))
     over = np.cumsum(under.reshape(nx * ny, nz + 1)[:, ::-1], axis=1)[:, ::-1]
     filled = here.reshape(nx * ny, nz) + over[:, 1:]
     if filled.sum() < 0:
@@ -114,7 +119,7 @@ def face_nodes(grid, points, triangles, solid=None):
     middle, area, cell = np.concatenate(middles), np.concatenate(areas), np.concatenate(cells)
     whole = float(area.sum())
     if not whole > 0:
-        raise VoxelError("The face has no area.")
+        raise VoxelError(tr("The face has no area."))
     some = area > 1e-15 * whole
     middle, area, cell = middle[some], area[some], cell[some]
     shape = np.array(grid.shape)
@@ -122,7 +127,7 @@ def face_nodes(grid, points, triangles, solid=None):
     if solid is None:
         cell = np.clip(cell, 0, shape - 1)
         if (np.abs(middle - cell - 0.5).max(axis=1) > 1.51).any():
-            raise VoxelError("The face lies outside the cubes.")
+            raise VoxelError(tr("The face lies outside the cubes."))
     else:
         cell = _nearest_solid(middle, cell, np.asarray(solid, bool), area / whole)
     t = middle - cell
@@ -299,7 +304,7 @@ def _nearest_solid(middle, cell, solid, share):
         row = np.arange(len(k))
         best[part], to[part] = far[row, k], c[row, k]
     if float(share[~np.isfinite(best)].sum()) > 0:
-        raise VoxelError("There are no cubes of the part at a face. Take smaller cubes, or another face.")
+        raise VoxelError(tr("There are no cubes of the part at a face. Take smaller cubes, or another face."))
     found[other] = to
     return found
 
@@ -319,12 +324,12 @@ def _mesh(points, triangles):
     p = np.asarray(points, dtype=float).reshape(-1, 3)
     f = np.asarray(triangles, dtype=np.int64).reshape(-1, 3)
     if not len(f):
-        raise VoxelError("There are no faces.")
+        raise VoxelError(tr("There are no faces."))
     if not np.isfinite(p[f.reshape(-1)]).all():
-        raise VoxelError("The body has a corner at no place (not a number).")
+        raise VoxelError(tr("The body has a corner at no place (not a number)."))
     p, number = np.unique(p + 0.0, axis=0, return_inverse=True)
     f = number.reshape(-1)[f]
     f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])]
     if not len(f):
-        raise VoxelError("The faces have no area.")
+        raise VoxelError(tr("The faces have no area."))
     return p, f

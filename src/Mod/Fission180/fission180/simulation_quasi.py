@@ -15,6 +15,7 @@ from . import simulation_meeting_core as meets
 from . import simulation_motion
 from . import simulation_nonlinear as steps
 from . import simulation_nonlinear_core as nl
+from .i18n import tr
 
 
 class Quasi(simulation_motion.Moving):
@@ -116,11 +117,22 @@ class Quasi(simulation_motion.Moving):
         return max(speeds + [0.0])
 
     def watch(self):
+        looked = self._looked
         super().watch()
-        if self.tries:
-            head = self.job.message.split(" (second try")[0]
-            how = "shorter steps" if self.shorter else "a softer contact"
-            self.job.message = head + " (try %d, with %s)" % (len(self.tries) + 1, how)
+        if not self.tries or self._looked == looked:
+            return
+        reached, count = self._sta()
+        said = {"try": len(self.tries) + 1, "share": nl.share_text(reached / self.end), "count": count}
+        if not count:
+            self.job.message = (
+                tr("Step by step, once more (try {try}, with shorter steps)", **said)
+                if self.shorter
+                else tr("Step by step, once more (try {try}, with a softer contact)", **said)
+            )
+        elif self.shorter:
+            self.job.message = tr("Step by step: {share} of the way, {count} steps done (try {try}, with shorter steps)", **said)
+        else:
+            self.job.message = tr("Step by step: {share} of the way, {count} steps done (try {try}, with a softer contact)", **said)
 
     def stop_early(self):
         if self.stopped:
@@ -150,7 +162,7 @@ class Quasi(simulation_motion.Moving):
             "simulation: once more, %s, contact %.4g of the usual stiffness"
             % ("shorter steps" if self.shorter else "steps as before", self.softness)
         )
-        self.run(name, "Step by step, once more", self._write)
+        self.run(name, tr("Step by step, once more"), self._write)
         return True
 
     def solved(self):
@@ -178,7 +190,7 @@ class Quasi(simulation_motion.Moving):
         if not self.reached:
             raise core.SimulationError(steps.NO_START)
         self.job._background_call(self._read, "results")
-        self.job.message = "Reading the results"
+        self.job.message = tr("Reading the results")
         return True
 
     def _blocks(self, path, times):

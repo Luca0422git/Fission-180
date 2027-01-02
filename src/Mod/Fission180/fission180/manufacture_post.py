@@ -21,14 +21,15 @@ import math
 import re
 
 from . import manufacture_core as core
+from .i18n import tr
 
 # Fusion's Safe Retracts and Split File (its posts' own settings)
 SAFE_RETRACTS = (
-    ("clearance", "Clearance Height"),
-    ("G28", "G28 (the machine's stored position)"),
-    ("G53", "G53 (the machine's top)"),
+    ("clearance", tr("Clearance Height")),
+    ("G28", tr("G28 (the machine's stored position)")),
+    ("G53", tr("G53 (the machine's top)")),
 )
-SPLITS = (("none", "One file"), ("tool", "One file for each tool"))
+SPLITS = (("none", tr("One file")), ("tool", tr("One file for each tool")))
 READ_THROUGH = ("grbl", "linuxcnc", "mach3_mach4", "marlin")  # (what `dress` was checked with)
 SEMICOLON = ("marlin", "rrf", "smoothie", "snapmaker")  # comments after a ";"
 MARLIN_RAPID = 3000.0  # mm/min: Marlin slows each axis to its own limit
@@ -142,11 +143,19 @@ def by_tool(groups, tool_of):
 def retract_refusal(post, retract):
     """Why `post` cannot go up with `retract` between tools (None when it can)."""
     if retract not in [k for k, _t in SAFE_RETRACTS]:
-        return "Safe Retracts is Clearance Height, G28 or G53."
+        return tr("Safe Retracts is Clearance Height, G28 or G53.")
     if retract != "clearance" and post not in READ_THROUGH[:3]:
         return (
-            "%s goes up to the Clearance Height only%s: set Safe Retracts to Clearance Height."
-            % (core.post_title(post), " (its G28 homes the machine)" if post == "marlin" else "")
+            tr(
+                "{post} goes up to the Clearance Height only (its G28 homes the machine): set Safe "
+                "Retracts to Clearance Height.",
+                post=core.post_title(post),
+            )
+            if post == "marlin"
+            else tr(
+                "{post} goes up to the Clearance Height only: set Safe Retracts to Clearance Height.",
+                post=core.post_title(post),
+            )
         )
     return None
 
@@ -169,7 +178,8 @@ def dress(gcode, post, units="mm", names=None, retract="clearance", rapid=None):
         change = _CHANGE.match(line)
         if change:  # (Grbl, Marlin: the first tool; tool_change_stops made the others stops)
             number = int(change.group(1))
-            line = "(Put in T%d %s before you start)" % (number, _plain(names.get(number, "")))
+            name = _plain(names.get(number, ""))
+            line = "(Put in T%d %s before you start)" % (number, name)  # no-tr
             if line == (lines[-1] if lines else None):
                 continue
         lines.append(line)
@@ -250,7 +260,7 @@ def tool_lines(tools):
     """The header's list of tools: [(number, name, lowest Z in the program's unit or None)]."""
     out = []
     for number, name, low in tools:
-        down = "" if low is None else ", down to Z%s" % core.fmt(low)
+        down = "" if low is None else ", down to Z%s" % core.fmt(low)  # no-tr
         out.append("T%d %s%s" % (number, _plain(name), down))
     return out
 
@@ -260,15 +270,20 @@ def notes(post, tools, coolants, split="none"):
     out = []
     if post in core.NO_TOOL_CHANGE_POSTS and len(set(tools)) > 1 and split != "tool":
         out.append(
-            "The program stops (M0) for each tool, but %s does not know how long a tool is: the "
-            "next one must reach exactly as low as the one before. Easier: Split File > One file "
-            "for each tool, and set Z zero before each file." % core.post_title(post)
+            tr(
+                "The program stops (M0) for each tool, but {post} does not know how long a tool is: the "
+                "next one must reach exactly as low as the one before. Easier: Split File > One file "
+                "for each tool, and set Z zero before each file.",
+                post=core.post_title(post),
+            )
         )
     if post == "grbl" and "mist" in coolants:
         out.append(
-            "Grbl knows mist (M7) only when it was built with it, otherwise it stops there with "
-            "error 20: then set Coolant to Flood."
+            tr(
+                "Grbl knows mist (M7) only when it was built with it, otherwise it stops there with "
+                "error 20: then set Coolant to Flood."
+            )
         )
     if post == "marlin" and set(coolants) - {"disabled"}:
-        out.append("Marlin knows the coolant (M7, M8, M9) only when it was built with it.")
+        out.append(tr("Marlin knows the coolant (M7, M8, M9) only when it was built with it."))
     return out

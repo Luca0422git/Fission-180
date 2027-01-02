@@ -40,6 +40,7 @@ from . import edge_faces
 from . import kernel_offset
 from . import merge_faces
 from .piecewise import in_pieces
+from .i18n import tr, trn
 
 WALL_TOL = 1e-5  # |normal . pull| below this everywhere: the face runs along the pull
 TOL = 1e-7
@@ -197,7 +198,7 @@ class _Wall:
         self.size = size
         self.hmin, self.hmax = _heights(self.face, pull, origin)
         if self.hmax - self.hmin < 1e-6:
-            raise _err("%s has no height along the pull direction." % name)
+            raise _err(tr("{face} has no height along the pull direction.", face=name))
         # the cross-section: the face's surface (untrimmed) cut at mid height, moved to the plane
         hmid = 0.5 * (self.hmin + self.hmax)
         surface = self.face.Surface
@@ -242,7 +243,7 @@ class _Wall:
         cut = patch.section(_big_plane(self.origin + self.pull * hmid, self.pull, self.size))
         edges = [e for e in cut.Edges if e.Length > 1e-7]
         if not edges:
-            raise _err("The cross-section of %s could not be found." % self.name)
+            raise _err(tr("The cross-section of {face} could not be found.", face=self.name))
         if len(edges) > 1 or (
             edges[0].Curve.__class__.__name__ == "BSplineCurve"
             and edges[0].Curve.Continuity == "C0"
@@ -261,7 +262,7 @@ class _Wall:
                     curve.approximate(points, DegMin=3, DegMax=8, Tolerance=1e-6, Continuity="C2")
                 edges = [curve.toShape()]
             except Exception:
-                raise _err("The cross-section of %s could not be made smooth." % self.name)
+                raise _err(tr("The cross-section of {face} could not be made smooth.", face=self.name))
         edge = edges[0].copy()
         start = edge.valueAt(edge.FirstParameter)
         edge.translate(self.pull * (-(start - self.origin).dot(self.pull)))
@@ -415,8 +416,8 @@ class _Wall:
             r_hi = circle.Radius + sgn * self.shift(hi)
             if r_lo <= TOL or r_hi <= TOL:
                 raise _err(
-                    "%s is too small for this angle: the drafted wall would close up. Try a "
-                    "smaller angle." % self.name
+                    tr("{face} is too small for this angle: the drafted wall would close up. Try a "
+                    "smaller angle.", face=self.name)
                 )
             base = center + self.pull * lo
             if abs(r_lo - r_hi) < 1e-9:
@@ -448,7 +449,7 @@ class _Wall:
             outward = (self.curve.valueAt(self.u0) - center).dot(self.normal(self.u0)) > 0
             radius = circle.Radius + (d if outward else -d)
             if radius <= TOL:
-                raise _err("%s is too small for this angle. Try a smaller angle." % self.name)
+                raise _err(tr("{face} is too small for this angle. Try a smaller angle.", face=self.name))
             circle.Radius = radius
             edge = circle.toShape(self.u0, self.u1)
         else:
@@ -489,7 +490,7 @@ class _Wall:
             for (ha, bottom), (hb, top) in zip(zip(heights, rows), zip(heights[1:], rows[1:])):
                 face = Part.makeRuledSurface(bottom, top)
                 if face.isNull() or face.Area < TOL:
-                    raise _err("The drafted surface of %s could not be made." % self.name)
+                    raise _err(tr("The drafted surface of {face} could not be made.", face=self.name))
                 bands.append((ha, hb, face))
             cache[key] = bands
         return cache[key]
@@ -566,7 +567,7 @@ class _Wall:
         offset = depth if outward else -depth
         thick = kernel_offset.offset(self.face, offset, TOL, fill=True)
         if thick.isNull() or not thick.Solids:
-            raise _unfit("%s could not be thickened (offset %.3g)." % (self.name, depth))
+            raise _unfit(tr("{face} could not be thickened (offset {depth}).", face=self.name, depth="%.3g" % depth))
         thick = thick.Solids[0]
         # makeOffsetShape follows the face's own orientation: check the side
         um = 0.5 * (self.u0 + self.u1)
@@ -1052,7 +1053,7 @@ def _pieces(slab, tool):
     try:
         result, _map = slab.generalFuse(list(tool.Faces), 1e-6)
     except Exception as exc:
-        raise _unfit("The drafted wall could not be cut into the part: %s" % exc)
+        raise _unfit(tr("The drafted wall could not be cut into the part: {error}", error=str(exc)))
     solids = [s for s in result.Solids if s.Volume > 1e-12]
     return solids or [slab]
 
@@ -1264,8 +1265,8 @@ def _depth(go, radius):
 
 
 MISPLACED = (
-    "The drafted walls could not be fitted to the faces next to them. Try another angle, or "
-    "draft fewer faces at a time."
+    tr("The drafted walls could not be fitted to the faces next to them. Try another angle, or "
+    "draft fewer faces at a time.")
 )
 SPECK = 5e-3  # mm: an edge this short does not tell which way a face goes
 NEAR = 2e-3  # mm: how well a drafted free-form wall is met (its rows are approximations)
@@ -1358,11 +1359,18 @@ def _in_one_surface(shape, left, names):
     ]
     if not others:
         return MISPLACED
+    said = others[0]
+    for name in others[1:]:
+        said = tr("{names} and {last}", names=said, last=name)
     return (
-        "%s lies in one surface with %s, which %s not picked, and could not be tilted without %s. "
-        "Pick %s." % (
-            picked, " and ".join(others), "is" if len(others) == 1 else "are",
-            "it" if len(others) == 1 else "them", "both" if len(others) == 1 else "them all",
+        trn(
+            "{face} lies in one surface with {others}, which is not picked, and could not be tilted "
+            "without it. Pick both.",
+            "{face} lies in one surface with {others}, which are not picked, and could not be tilted "
+            "without them. Pick them all.",
+            len(others),
+            face=picked,
+            others=said,
         )
     )
 
@@ -1478,8 +1486,8 @@ def torn(shape, walls, names):
             for other in end["faces"]:
                 if other not in names and _tangent(shape, wall, end, other):
                     return (
-                        "%s goes on smoothly into %s, which is not picked, and would tear away from "
-                        "it. Pick both." % (wall.name, other)
+                        tr("{face} goes on smoothly into {other}, which is not picked, and would tear away from "
+                        "it. Pick both.", face=wall.name, other=other)
                     )
     return ""
 
@@ -1510,8 +1518,8 @@ def draft(shape, names, hinge, pull, angle, bent=False, whole=False):
     origin, normal = hinge
     if abs(_unit(normal).dot(pull)) < 1.0 - 1e-6:
         raise _err(
-            "These faces can only turn about a plane square to the pull direction. Pick a "
-            "fixed plane across the pull direction."
+            tr("These faces can only turn about a plane square to the pull direction. Pick a "
+            "fixed plane across the pull direction.")
         )
     tan_a = math.tan(math.radians(float(angle)))
     size = _size(shape)
@@ -1519,7 +1527,7 @@ def draft(shape, names, hinge, pull, angle, bent=False, whole=False):
     for name in names:
         face = shape.getElement(name)
         if not is_wall(face, pull):
-            raise _err("%s does not run along the pull direction." % name)
+            raise _err(tr("{face} does not run along the pull direction.", face=name))
         walls[name] = _wall(shape, name, origin, pull, tan_a, size)
         yield
     reach, go, banded = {}, {}, {}
@@ -1528,8 +1536,8 @@ def draft(shape, names, hinge, pull, angle, bent=False, whole=False):
         go_in, go_out = max(0.0, -min(shifts)), max(0.0, max(shifts))
         if go_in >= wall.r_in * (1.0 - 1e-6) or go_out >= wall.r_out * (1.0 - 1e-6):
             raise _err(
-                "%s bends too tightly for this angle over its height: the drafted wall would "
-                "fold over. Try a smaller angle." % name
+                tr("{face} bends too tightly for this angle over its height: the drafted wall would "
+                "fold over. Try a smaller angle.", face=name)
             )
         go[name] = (go_in, go_out)
         if bent and wall.end_info and wall.kind != "line":
@@ -1669,12 +1677,12 @@ def draft(shape, names, hinge, pull, angle, bent=False, whole=False):
         if adds:
             result = result.fuse(adds)
     except Exception as exc:
-        raise _unfit("The drafted walls could not be joined to the part: %s" % exc)
+        raise _unfit(tr("The drafted walls could not be joined to the part: {error}", error=str(exc)))
     solids = [s for s in result.Solids if s.Volume > 1e-9]
     if not solids:
-        raise _unfit("The draft leaves no solid.")
+        raise _unfit(tr("The draft leaves no solid."))
     if len(solids) > len(shape.Solids):
-        raise _unfit("This draft would cut the part into pieces. Try a smaller angle.")
+        raise _unfit(tr("This draft would cut the part into pieces. Try a smaller angle."))
     out = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
     if banded and _harmed(shape, out, names):
         raise _unfit(MISPLACED)
@@ -1697,7 +1705,7 @@ def draft(shape, names, hinge, pull, angle, bent=False, whole=False):
         out = out.copy()
         out.fix(1e-7, 1e-7, 1e-7)
         if not out.isValid():
-            raise _unfit("The drafted part is not a valid solid. Try a smaller angle.")
+            raise _unfit(tr("The drafted part is not a valid solid. Try a smaller angle."))
     yield
     left, collars = set(), []
     measured = [_measure(wall, *go[name]) for name, wall in walls.items()]

@@ -1,26 +1,17 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The appearance library, its patterns and where a pattern lands on a body (pure Python)."""
 
-import importlib.util
 import os
 import sys
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-PKG = os.path.join(HERE, "..", "..", "fission180")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
+from fission180 import appearance_library as library  # noqa: E402
+from fission180 import appearance_textures as textures  # noqa: E402
+from fission180 import appearance_mapping as mapping  # noqa: E402
 
-def _load(name):
-    spec = importlib.util.spec_from_file_location(name, os.path.join(PKG, name + ".py"))
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-library = _load("appearance_library")
-textures = _load("appearance_textures")
-mapping = _load("appearance_mapping")
+PKG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "fission180")
 
 # The looks of beta 3 (designs store their keys and names): never renamed, never dropped.
 BETA_3 = {
@@ -149,8 +140,12 @@ class MaterialLooks(unittest.TestCase):
     def lists(self):
         import ast
 
+        class English(ast.NodeTransformer):
+            def visit_Call(self, node):  # tr("Steel") -> "Steel"
+                return node.args[0] if getattr(node.func, "id", "") == "tr" else node
+
         with open(os.path.join(PKG, "material.py"), encoding="utf-8") as handle:
-            tree = ast.parse(handle.read())
+            tree = English().visit(ast.parse(handle.read()))
         found = {}
         for node in tree.body:
             if isinstance(node, ast.Assign) and len(node.targets) == 1:

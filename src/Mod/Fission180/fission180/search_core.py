@@ -1,13 +1,13 @@
 """Fuzzy ranking for the command search box, which commands each workspace's search lists, and
 why a listed command cannot run now. Pure Python, no FreeCAD/Qt."""
 
+from . import find_words
+from .find_words import starts_word as _starts_word
+from .i18n import Text, english, language, shown, tr
+
 
 def haystack(entry):
     return ("%s %s" % (entry.get("text", ""), entry.get("name", ""))).lower()
-
-
-def _starts_word(text, index):
-    return index == 0 or not text[index - 1].isalnum()
 
 
 def _find_word(token, text):
@@ -37,53 +37,105 @@ def _letters_in_order(token, label):
     return None
 
 
-def _score_token(token, entry):
-    """(points, True when the token is really there) for one word typed; None: no match. The
-    name a person sees counts most, then the words for what the command does (search_words),
-    then the command's own name."""
-    label = entry.get("text", "").lower()
+class _Said:
+    """What a row says, as it is compared, worked out once: a key typed looks through hundreds of rows. `labels`: the
+    name in English; `here`: the ways to type its translation (find_words), none in English; `words`: what the
+    command does (search_words)."""
+
+    __slots__ = ("text", "labels", "here", "words", "name", "size", "bonus")
+
+    def __init__(self, entry):
+        self.text, words = entry.get("text", ""), entry.get("words", "")
+        name = entry.get("name", "")
+        self.name = name.lower()
+        self.size = len(shown(self.text)) + 1 + len(name)
+        self.bonus = 30 if entry.get("ribbon") else 0  # Fission 180's menu entry before a FreeCAD command of the same words
+        self.here = ()
+        if language() == "en":
+            self.labels, self.words = (self.text.lower(),), (words,)
+            return
+        self.labels, self.words = (find_words.fold(english(self.text)),), (find_words.fold(english(words)),)
+        if isinstance(self.text, Text) and self.text.shown != self.text.english:
+            self.here = find_words.ways(self.text)
+        if isinstance(words, Text):
+            self.words += find_words.ways(words)
+
+
+def _said(entry):
+    said = entry.get("_said")
+    if said is None or said.text is not entry.get("text", ""):
+        said = entry["_said"] = _Said(entry)
+    return said
+
+
+def _tokens(query):
+    return query.lower().split() if language() == "en" else find_words.words(query)
+
+
+def _in_label(token, label):
+    """Points for a word typed that a name has."""
     index = _find_word(token, label)
-    if index >= 0 and _starts_word(label, index):
-        return 140 - min(index, 50), True
-    inside = index
-    words = entry.get("words", "")
+    if _starts_word(label, index):
+        return 140 - min(index, 50)
+    return 65 - min(index, 30)  # ("round" in Ground Plane: after Fillet)
+
+
+def _in_words(token, words):
     index = _find_word(token, words)
-    if index >= 0 and _starts_word(words, index):
-        end = index + len(token)
-        whole = end == len(words) or not words[end].isalnum()
-        return 70 + (15 if whole else 0), True
-    if inside >= 0:
-        return 65 - min(inside, 30), True  # ("round" in Ground Plane: after Fillet)
-    if token in entry.get("name", "").lower():
-        return 45, True
-    points = _letters_in_order(token, label)
-    return None if points is None else (points, False)
+    if not _starts_word(words, index):
+        return 0
+    end = index + len(token)
+    whole = end == len(words) or not words[end].isalnum()
+    return 70 + (15 if whole else 0)
 
 
-def _score(query, entry):
-    tokens = query.lower().split()
-    if not tokens:
-        return 0, True
-    total, real = 0, True
+def _score_token(token, said, loose):
+    """(points, True when the token is really there, True when the name as shown has it) for one word typed; None: no
+    match. The name a person sees counts most, then the words for what the command does (search_words), then the
+    command's own name; `loose`: at last its letters in order."""
+    here = 0
+    for label in said.here:
+        if token in label:
+            here = max(here, _in_label(token, label))
+    points = here
+    for label in said.labels:
+        if token in label:
+            points = max(points, _in_label(token, label))
+    for words in said.words:
+        if token in words:
+            points = max(points, _in_words(token, words))
+    if points:
+        return points, True, here > 0
+    if token in said.name:
+        return 45, True, False
+    for label in said.here[:1] + said.labels if loose else ():
+        points = _letters_in_order(token, label)
+        if points is not None:
+            return points, False, label in said.here
+    return None
+
+
+def _score(tokens, entry, loose=True):
+    """(points, True when every word typed is really there, True when the name as shown has them all), or None. In
+    another language than English each word typed may be that language's or the English one."""
+    said = _said(entry)
+    total, real, here = 0, True, True
     for token in tokens:
-        part = _score_token(token, entry)
+        part = _score_token(token, said, loose)
         if part is None:
             return None
         total += part[0]
-        real = real and part[1]
+        real, here = real and part[1], here and part[2]
     # the whole phrase as the user typed it, in the name they see: first (Luca, 2026-11-04:
     # "Control Point Spline" ran FreeCAD's "Toggle B-Spline Control Point Weight")
-    label = entry.get("text", "").lower()
-    phrase = " ".join(tokens)
-    if label == phrase:
+    labels, phrase = said.labels + said.here, " ".join(tokens)
+    if phrase in labels:
         total += 400
-    elif phrase in label and _starts_word(label, _find_word(phrase, label)):
+    elif any(phrase in label and _starts_word(label, _find_word(phrase, label)) for label in labels):
         total += 200
-    elif phrase in [w.strip() for w in entry.get("words", "").split(",")]:
+    elif any(phrase in [w.strip() for w in words.split(",")] for words in said.words):
         total += 120
-    if entry.get("ribbon"):
-        total += 30  # a Fission 180 menu entry before a FreeCAD command of the same words
-    return total, real
+    return total + said.bonus, real, here
 
 
 def _ours(entry):
@@ -93,39 +145,45 @@ def _ours(entry):
 
 
 def score(query, entry):
-    found = _score(query, entry)
+    tokens = _tokens(query)
+    found = _score(tokens, entry) if tokens else (0,)
     return None if found is None else found[0]
 
 
-def once(entries):
+def once(entries, limit=None):
     """The entries without the ones a person reads as a repeat: a command listed under its
     own name although one of Fission 180's menus lists it already (book parity report:
     "Change Parameters" twice), and a second row with the same words and the same key (the
-    first one stays: Fission 180's menu entries come first)."""
+    first one stays: Fission 180's menu entries come first). `limit`: no more than so many."""
     in_menus = {e.get("name") for e in entries if e.get("ribbon")}
     seen, kept = set(), []
     for entry in entries:
         if not entry.get("ribbon") and entry.get("name") in in_menus:
             continue
-        words = " ".join(entry.get("text", "").lower().split())
+        words = " ".join(_said(entry).labels[0].split())
         # (two of our menus' commands may have one name, a solid's Box and a form's: both stay)
         key = (words, entry.get("shortcut") or "", entry.get("name") if entry.get("place") else "")
         if key in seen or key[:2] in seen and not entry.get("place"):
             continue
         seen.update((key, key[:2]))
         kept.append(entry)
+        if len(kept) == limit:
+            break
     return kept
 
 
 def places(entries):
     """The entries with "where": the place in the menus (SOLID > CREATE), for those whose name another
-    one has too, and "" for the rest: two rows that read alike say which is which."""
-    names = {}
-    for entry in entries:
-        names.setdefault(" ".join(entry.get("text", "").lower().split()), set()).add(entry.get("name"))
-    for entry in entries:
-        same = names[" ".join(entry.get("text", "").lower().split())]
+    one has too, and "" for the rest: two rows that read alike say which is which (two commands with
+    one name in another language: their English too, "beside")."""
+    names, read = {}, [" ".join(shown(entry.get("text", "")).lower().split()) for entry in entries]
+    for entry, name in zip(entries, read):
+        names.setdefault(name, {})[entry.get("name")] = entry.get("text", "")
+    for entry, name in zip(entries, read):
+        same = names[name]
         entry["where"] = (entry.get("place") or "") if len(same) > 1 else ""
+        if len({text.lower() for text in same.values()}) > 1:
+            entry["beside"] = english(entry.get("text", ""))
     return entries
 
 
@@ -226,43 +284,43 @@ def for_workspace(entries, workspace):
 
 
 # -- why a command listed cannot run now -----------------------------------------------------------
-NO_DESIGN = "Open a design or start a new one first."
-SKETCH_ONLY = "Works inside a sketch: open a sketch, or start one with Create Sketch."
-RESULTS_ONLY = "Works on a solved study: Solve it first (SOLVE > Solve), then its results show."
-REBUILD_ONLY = "Only while a design is being rebuilt (UTILITIES > AI > Rebuild with Timeline (AI)...)."
-SELECTION = "Select a body, component or sketch first."
-TWO_PARTS = "Needs two bodies or components in the design."
-CONFIGURED = "Needs a configured design: start one with CONFIGURE > Create Configured Design."
-A_DRAWING = "Works in a drawing: open one, or make one with File > New Drawing."
-A_STUDY = "Works in SIMULATION: choose it in the workspace list, left of the toolbar."
-FINISH_RESULTS = "Works on the study's setup: click Finish Results first."
-DIRECT_EDIT = "Works while a mesh is edited: MESH > Direct Edit first."
-A_FORM = "Works on a form: SOLID > CREATE > Create Form first (or double-click a form in the timeline)."
-GENERIC = "Not available here now: it needs something selected first, or another kind of design."
+NO_DESIGN = tr("Open a design or start a new one first.")
+SKETCH_ONLY = tr("Works inside a sketch: open a sketch, or start one with Create Sketch.")
+RESULTS_ONLY = tr("Works on a solved study: Solve it first (SOLVE > Solve), then its results show.")
+REBUILD_ONLY = tr("Only while a design is being rebuilt (UTILITIES > AI > Rebuild with Timeline (AI)...).")
+SELECTION = tr("Select a body, component or sketch first.")
+TWO_PARTS = tr("Needs two bodies or components in the design.")
+CONFIGURED = tr("Needs a configured design: start one with CONFIGURE > Create Configured Design.")
+A_DRAWING = tr("Works in a drawing: open one, or make one with File > New Drawing.")
+A_STUDY = tr("Works in SIMULATION: choose it in the workspace list, left of the toolbar.")
+FINISH_RESULTS = tr("Works on the study's setup: click Finish Results first.")
+DIRECT_EDIT = tr("Works while a mesh is edited: MESH > Direct Edit first.")
+A_FORM = tr("Works on a form: SOLID > CREATE > Create Form first (or double-click a form in the timeline).")
+GENERIC = tr("Not available here now: it needs something selected first, or another kind of design.")
 # Fission 180's commands that are often greyed, and what they wait for (their IsActive)
 WHY = {
-    "Fission180_DriveJoints": "Needs a joint that moves (not Rigid): add one with ASSEMBLE > Joint.",
-    "Fission180_MotionStudy": "Needs a joint that moves (not Rigid): add one with ASSEMBLE > Joint.",
-    "Fission180_MotionLink": "Needs two joints that move (not Rigid): add them with ASSEMBLE > Joint.",
-    "Fission180_CapturePosition": "Nothing has moved since the last position (or there are no joints yet).",
-    "Fission180_RevertPosition": "Nothing has moved since the last position (or there are no joints yet).",
+    "Fission180_DriveJoints": tr("Needs a joint that moves (not Rigid): add one with ASSEMBLE > Joint."),
+    "Fission180_MotionStudy": tr("Needs a joint that moves (not Rigid): add one with ASSEMBLE > Joint."),
+    "Fission180_MotionLink": tr("Needs two joints that move (not Rigid): add them with ASSEMBLE > Joint."),
+    "Fission180_CapturePosition": tr("Nothing has moved since the last position (or there are no joints yet)."),
+    "Fission180_RevertPosition": tr("Nothing has moved since the last position (or there are no joints yet)."),
     "Fission180_Joint": TWO_PARTS,
     "Fission180_AsBuiltJoint": TWO_PARTS,
     "Fission180_RigidGroup": TWO_PARTS,
     "Fission180_TangentRelationship": TWO_PARTS,
     "Fission180_NewContactSet": TWO_PARTS,
-    "Fission180_JointOrigin": "Needs a body or component in the design to put it on.",
+    "Fission180_JointOrigin": tr("Needs a body or component in the design to put it on."),
     "Fission180_ConfigurationTable": CONFIGURED,
     "Fission180_ExportConfigurations": CONFIGURED,
-    "Fission180_CreateForm": "A form is open already: FINISH FORM first, or Cancel Form.",
+    "Fission180_CreateForm": tr("A form is open already: FINISH FORM first, or Cancel Form."),
     "Fission180_FindInBrowser": SELECTION,
     "Fission180_FindInWindow": SELECTION,
     "Fission180_CompareReference": REBUILD_ONLY,
     "Fission180_FinishRebuild": REBUILD_ONLY,
     "Fission180_StopRebuild": REBUILD_ONLY,
-    "Fission180_FinishBaseFeature": "Only while a base feature is open (Create Base Feature).",
+    "Fission180_FinishBaseFeature": tr("Only while a base feature is open (Create Base Feature)."),
     "Std_HideSelection": SELECTION,
-    "Fission180_VR": "This copy of Fission 180 was built without VR.",
+    "Fission180_VR": tr("This copy of Fission 180 was built without VR."),
 }
 # a menu entry's note that says when it works ("Only for a study solved with ..."): its reason
 CONDITION_STARTS = ("only ", "needs ", "works ")
@@ -289,7 +347,7 @@ NEVER_HERE = {
 NEVER_HERE.update(
     ("Fission180_Gen" + name, ("generative_ui", "not_ready"))
     for name in (
-        "Workspace NewStudy Keep Avoid Start Symmetry PreviewSpace Constraints Loads LoadCase Gravity Objective Ways "
+        "Workspace NewStudy Keep Avoid Start Symmetry PreviewSpace Constraints Loads LoadCase Gravity Objective Ways "  # no-tr
         "Materials Settings Precheck Generate Explore"
     ).split()
 )
@@ -363,10 +421,11 @@ def why_greyed(name, note="", facts=None):
 # Tools that take a click on something. In a design with nothing in it yet their dialog opens and
 # waits, as every tool's (Fusion), and says what to make first: it asked for clicks where there was
 # nothing to click. (Extrude, Revolve, Hole... say it themselves.)
-A_BODY = "Make a body first (Create Sketch, then Extrude)."
-TWO_BODIES = "Make two bodies first (Create Sketch, then Extrude)."
-A_SKETCH = "Create a sketch first (Create Sketch)."
-A_SURFACE = "Make a surface first (SURFACE > Create)."
+A_BODY = tr("Make a body first (Create Sketch, then Extrude).")
+TWO_BODIES = tr("Make two bodies first (Create Sketch, then Extrude).")
+A_SKETCH = tr("Create a sketch first (Create Sketch).")
+A_SURFACE = tr("Make a surface first (SURFACE > Create).")
+# no-tr: begin
 FIRST = {A_BODY: "Move Align OffsetFace ReplaceFace SplitFace SplitBody SilhouetteSplit Remove "
                  "Thicken BoundaryFill SurfaceOffset "
                  "Construct_TangentPlane Construct_PlaneAtPoint Construct_AxisCylinder Construct_AxisNormal "
@@ -374,22 +433,31 @@ FIRST = {A_BODY: "Move Align OffsetFace ReplaceFace SplitFace SplitBody Silhouet
          TWO_BODIES: "Combine Interference",
          A_SKETCH: "SurfaceExtrude SurfaceRevolve SurfaceSweep SurfaceLoft Patch Ruled Flange Pipe",
          A_SURFACE: "Trim Untrim SurfaceExtend Stitch Unstitch ReverseNormal"}
+# no-tr: end
 NEEDS_FIRST = {"Fission180_" + n: words for words, names in FIRST.items() for n in names.split()}
 
 
 def rank(query, entries, limit=30):
     """Best matches first, each row once. An empty query returns entries alphabetically. Rows
     that only have the letters in order ("flt") are for when nothing has the words: "weight"
-    listed Warm Light."""
-    if not query.strip():
-        return once(sorted(entries, key=lambda e: e.get("text", "").lower()))[:limit]
+    listed Warm Light. "beside" of a row: its English name, when what is typed is in that and not
+    in the name as shown ("" otherwise)."""
+    tokens = _tokens(query)
+    if not tokens:
+        found = once(sorted(entries, key=lambda e: find_words.sort_key(e.get("text", ""))), limit)
+        for entry in found:
+            entry["beside"] = ""
+        return found
     scored = []
-    for entry in entries:
-        found = _score(query, entry)
-        if found is not None:
-            first = 0 if found[1] and _ours(entry) else 1
-            scored.append((first, -found[0], len(haystack(entry)), entry, found[1]))
-    if any(row[4] for row in scored):
-        scored = [row for row in scored if row[4]]
+    for loose in (False, True):
+        for entry in entries:
+            found = _score(tokens, entry, loose)
+            if found is not None:
+                first = 0 if found[1] and _ours(entry) else 1
+                said = _said(entry)
+                scored.append((first, -found[0], said.size, entry))
+                entry["beside"] = english(entry["text"]) if said.here and not found[2] else ""
+        if scored:
+            break
     scored.sort(key=lambda t: t[:3])
-    return once([row[3] for row in scored])[:limit]
+    return once([row[3] for row in scored], limit)

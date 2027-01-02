@@ -21,6 +21,7 @@ import FreeCAD as App
 
 from . import drawing, drawing_added, log, warn
 from . import drawing_core as core
+from .i18n import tr
 
 V = App.Vector
 PICK_BALLOON = 8.0  # mm on the paper round a balloon's middle that count as a click on it
@@ -314,7 +315,7 @@ def pattern_points(view, edge_names):
     for name in edge_names:
         info = drawing.edge_info(view, name)
         if info is None or info["kind"] not in ("circle", "arc"):
-            raise drawing.DrawingError("A centre mark pattern takes circles: click round edges.")
+            raise drawing.DrawingError(tr("A centre mark pattern takes circles: click round edges."))
         p = (info["center"][0], info["center"][1], info["radius"])
         if all(math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-6 for q in points):
             points.append(p)
@@ -327,11 +328,11 @@ def add_mark_pattern(view, edge_names):
     the circle's own centre mark). Raises DrawingError when the holes are no pattern."""
     points = pattern_points(view, edge_names)
     if len(points) < 2:
-        raise drawing.DrawingError("Click at least two holes of the pattern.")
+        raise drawing.DrawingError(tr("Click at least two holes of the pattern."))
     if core.pattern_shape([(p[0], p[1]) for p in points]) is None:
         raise drawing.DrawingError(
-            "These holes lie neither on one line nor on one circle: click the holes of one "
-            "pattern (three or more for a circle)."
+            tr("These holes lie neither on one line nor on one circle: click the holes of one "
+            "pattern (three or more for a circle).")
         )
     have = [(m["c"][0], m["c"][1]) for m in drawing.center_marks(view)]
     for cx, cy, r in points:
@@ -446,17 +447,17 @@ def renumber(page, balloon, number):
     rows shows its row's new number. Returns (old, new)."""
     table = drawing.parts_list_of(page)
     if table is None:
-        raise drawing.DrawingError("There is no parts list to renumber.")
+        raise drawing.DrawingError(tr("There is no parts list to renumber."))
     text = str(balloon.Text).strip()
     if not text.isdigit():
-        raise drawing.DrawingError("That balloon numbers no parts-list row.")
+        raise drawing.DrawingError(tr("That balloon numbers no parts-list row."))
     old = int(text)
     rows = drawing.table_rows(table)
     items = {_row_key(r): int(r["Item"]) for r in rows}
     if old not in items.values():
-        raise drawing.DrawingError("Balloon %d has no row in the parts list." % old)
+        raise drawing.DrawingError(tr("Balloon {old} has no row in the parts list.", old="%d" % (old),))
     if number < 1:
-        raise drawing.DrawingError("Item numbers start at 1.")
+        raise drawing.DrawingError(tr("Item numbers start at 1."))
     new_items = core.renumbered(items, old, int(number))
     swap = {old: int(number)}
     if int(number) in items.values():

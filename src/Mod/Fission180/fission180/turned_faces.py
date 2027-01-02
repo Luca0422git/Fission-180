@@ -7,10 +7,11 @@ back. Kept with what picks.py remembers of the face ("over": the drawing of then
 
 import json
 import zlib
+from .i18n import tr
 
 SAYS = (
-    "The face it is on faces the other way now, and the sketch turned over with it: its drawing is "
-    "mirrored. Check where it lies, and move it if it should be elsewhere."
+    tr("The face it is on faces the other way now, and the sketch turned over with it: its drawing is "
+    "mirrored. Check where it lies, and move it if it should be elsewhere.")
 )
 
 

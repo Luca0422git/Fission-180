@@ -26,6 +26,7 @@ import FreeCADGui as Gui
 from . import log, warn
 from . import transactions
 from .compat import QtCore
+from .i18n import tr
 
 CLICK_PIXELS = 4  # a press and release further apart were a drag, not a click
 SAMPLES = 24  # points along a curve to measure the pointer's distance to it
@@ -301,7 +302,7 @@ def delete_selected(sketch):
         return 0, True
     doc = sketch.Document
     gone = 0
-    doc.openTransaction("Delete Sketch Curves")
+    doc.openTransaction(tr("Delete Sketch Curves"))
     try:
         for obj, picks in included_picks(sketch).items():
             gone += sketch_include3d.remove_pieces(sketch, obj, picks)
@@ -380,7 +381,7 @@ def break_selected(sketch):
         return 0
     doc = sketch.Document
     made = 0
-    doc.openTransaction("Break Link")
+    doc.openTransaction(tr("Break Link"))
     try:
         for obj, chosen in picks.items():
             made += sketch_include3d.break_links(sketch, obj, chosen)

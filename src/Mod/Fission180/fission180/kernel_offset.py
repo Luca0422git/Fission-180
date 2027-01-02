@@ -64,7 +64,7 @@ def sharp(piece, depth):
     if not any(abs(apart + 2.0 * depth) <= 1e-5 for apart in flats(piece)):
         return work()
     if not tries_outside.there_is():
-        raise tries_outside.Fatal("no program to try it in")
+        raise tries_outside.Fatal("no program to try it in")  # no-tr
     question = ["fission180.kernel_offset", "sharp_made", [piece], [depth]]
     return tries_outside.vetted("offset " + named(piece, depth), question, work, SOON_S[0])
 

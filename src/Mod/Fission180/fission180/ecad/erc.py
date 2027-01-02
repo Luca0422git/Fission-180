@@ -18,6 +18,7 @@ from fnmatch import fnmatchcase
 from . import netlist, sync, textvars
 from . import model as m
 from .finding import Finding, sort
+from ..i18n import tr, trn
 
 ERROR, WARNING, IGNORE = "error", "warning", "ignore"
 
@@ -70,7 +71,30 @@ SEVERITIES = {
 }
 OURS = ("line_on_pin", "pin_on_wire")
 
-# KiCad's rules that we do not check, and why
+# what the errors among them are called where they are counted (fab.py)
+RULE_NAMES = {
+    "bus_definition_conflict": tr("bus definition conflict"),
+    "bus_to_net_conflict": tr("bus to net conflict"),
+    "different_unit_footprint": tr("different unit footprint"),
+    "different_unit_net": tr("different unit net"),
+    "duplicate_reference": tr("duplicate reference"),
+    "duplicate_sheet_names": tr("duplicate sheet names"),
+    "extra_units": tr("extra units"),
+    "hier_label_mismatch": tr("hier label mismatch"),
+    "label_dangling": tr("label dangling"),
+    "missing_power_pin": tr("missing power pin"),
+    "pin_not_connected": tr("pin not connected"),
+    "pin_not_driven": tr("pin not driven"),
+    "pin_to_pin": tr("pin to pin"),
+    "unannotated": tr("unannotated"),
+    "undefined_netclass": tr("undefined netclass"),
+    "unit_value_mismatch": tr("unit value mismatch"),
+    "unresolved_variable": tr("unresolved variable"),
+    "wire_dangling": tr("wire dangling"),
+}
+
+# KiCad's rules that we do not check, and why (for who works on the program)
+# no-tr: begin
 NOT_CHECKED = {
     "bus_entry_needed": "a wire that ends on a bus is reported as unconnected_wire_endpoint, as kicad-cli 10 does",
     "bus_label_syntax": "a bus name that cannot be read is reported as bus_to_net_conflict, as kicad-cli 10 does",
@@ -80,12 +104,14 @@ NOT_CHECKED = {
     "overlapping_rule_areas": "there are no rule areas on our schematics; one from a KiCad file is kept, not used",
     "simulation_model_issue": "the simulator says it when it reads the models",
 }
+# no-tr: end
 
 _BLANKS = re.compile("[\\s\u200b-\u200f\u2060\ufeff]+")
 KINDS = ("input", "output", "bidirectional", "tri_state", "passive", "free", "unspecified", "power_in", "power_out",
          "open_collector", "open_emitter", "no_connect")  # fmt: skip
-KIND_NAMES = ("input", "output", "bidirectional", "tri-state", "passive", "free", "unspecified", "power input", "power output",
-              "open collector", "open emitter", "not connected")  # fmt: skip
+KIND_NAMES = (tr("input", about="kind of a pin"), tr("output", about="kind of a pin"), tr("bidirectional", about="kind of a pin"), tr("tri-state", about="kind of a pin"), tr("passive", about="kind of a pin"),
+              tr("free", about="kind of a pin"), tr("unspecified", about="kind of a pin"), tr("power input"), tr("power output"),
+              tr("open collector"), tr("open emitter"), tr("not connected", about="kind of a pin"))  # fmt: skip
 # which kinds may meet on a net: 0 fine, 1 warning, 2 error (rows and columns as KINDS; what kicad-cli 10 said of each pair)
 PIN_MAP = [
     [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2],
@@ -211,8 +237,7 @@ class _Check:
             others = [pin for pin in group.pins if pin.kind != "no_connect"]
             if closed and (group.wires or len(group.pins) > 1):
                 for pin in closed:
-                    self.add("no_connect_connected", "%s must stay open (its kind is not connected), but something is joined to it."
-                             % _pin(pin), group.use, [pin] + _touching(group, pin), _at(pin))  # fmt: skip
+                    self.add("no_connect_connected", tr("{pin} must stay open (its kind is not connected), but something is joined to it.", pin=_pin(pin)), group.use, [pin] + _touching(group, pin), _at(pin))  # fmt: skip
             if len({(pin.symbol.uid, pin.x, pin.y) for pin in others}) != 1 or group.no_connects or group.sheet_pins or any(one.kind != "class" for one in group.labels):
                 continue
             pin = min(others, key=lambda pin: netlist.natural(pin.pin.number))  # (several at one place count as one)
@@ -221,7 +246,7 @@ class _Check:
                 continue
             if group.buses and group.entries and not group.net.startswith(("Net-(", "unconnected-(")):
                 continue
-            self.add("pin_not_connected", "%s is not connected." % _pin(pin), group.use, [pin], _at(pin))
+            self.add("pin_not_connected", tr("{pin} is not connected.", pin=_pin(pin)), group.use, [pin], _at(pin))
 
     def _pin_count(self, net):
         return len({(pin.symbol.uid, pin.pin.number, g.use.path) for g in self.by_net.get(net, ()) for pin in g.pins})
@@ -248,14 +273,14 @@ class _Check:
                 if "power_out" not in kinds:
                     pin = next(pin for pin in order if pin.kind == "power_in")
                     if len(pins) == 1 and net.startswith("unconnected-("):  # (a made-up name: the person has never seen it)
-                        words = "Nothing feeds %s: it is a supply pin and joined to nothing. Join it to the supply." % _low(_pin(pin))
+                        words = tr("Nothing feeds {pin}: it is a supply pin and joined to nothing. Join it to the supply.", pin=_pin(pin, inside=True))
                     else:
-                        words = "Nothing feeds the net %s: %s wants power. Join it to a power output, or put a power flag on the net " \
-                                "where the power comes in." % (net, _pin(pin))  # fmt: skip
+                        words = tr("Nothing feeds the net {net}: {pin} wants power. Join it to a power output, or put a power flag on the net "
+                                "where the power comes in.", net=net, pin=_pin(pin))  # fmt: skip
                     self.add("power_pin_not_driven", words, pin.use, [pin], _at(pin))
             elif "input" in kinds and not kinds & _DRIVES_AN_INPUT:
                 pin = next(pin for pin in order if pin.kind == "input")
-                self.add("pin_not_driven", "%s is an input, and no output drives it." % _pin(pin), pin.use, [pin], _at(pin))
+                self.add("pin_not_driven", tr("{pin} is an input, and no output drives it.", pin=_pin(pin)), pin.use, [pin], _at(pin))
 
     def _meet(self, net, pins, kinds):
         """The pairs of kinds that must not meet: each pin once, with the nearest one it must not meet."""
@@ -284,8 +309,7 @@ class _Check:
             if best:
                 _far, other, bad = best
                 names = [KIND_NAMES[numbers[pin.kind]] for pin in (one, other)]
-                self.add("pin_to_pin", "%s (%s) and %s (%s) should not be on one net (%s)."
-                         % (_pin(one), names[0], _pin(other), names[1], net), one.use, [one, other], _at(one),
+                self.add("pin_to_pin", tr("{pin} ({kind}) and {other} ({other_kind}) should not be on one net ({net}).", pin=_pin(one), kind=names[0], other=_pin(other), other_kind=names[1], net=net), one.use, [one, other], _at(one),
                          level=ERROR if bad == 2 else WARNING)  # fmt: skip
 
     def flags(self):
@@ -294,17 +318,15 @@ class _Check:
             for flag in group.no_connects:
                 spot = (flag.x, flag.y)
                 if group.bus or not (group.pins or group.sheet_pins or any(one.kind != "class" for one in group.labels)):
-                    self.add("no_connect_dangling", "This no-connect cross is on no pin.", group.use, [flag], spot)
+                    self.add("no_connect_dangling", tr("This no-connect cross is on no pin."), group.use, [flag], spot)
                     continue
                 on_it = [pin for pin in group.pins if _at(pin) == spot]
                 if on_it and len({(pin.symbol.uid, pin.x, pin.y) for pin in group.pins}) > 1:
                     pin = on_it[0]
-                    self.add("no_connect_connected", "A no-connect cross says that %s stays open, but something is joined to it."
-                             % _pin(pin).replace("Pin", "pin", 1), group.use, [pin, flag], spot)  # fmt: skip
+                    self.add("no_connect_connected", tr("A no-connect cross says that {pin} stays open, but something is joined to it.", pin=_pin(pin, inside=not pin.drawn.power)), group.use, [pin, flag], spot)  # fmt: skip
                 elif len({pin.symbol.uid for pin in group.pins if not pin.drawn.power}) > 1:
                     pin = min(reversed([pin for pin in group.pins if not pin.drawn.power]), key=lambda pin: abs(pin.x - flag.x) + abs(pin.y - flag.y))
-                    self.add("no_connect_connected", "A no-connect cross says that %s stays open, but something is joined to it."
-                             % _pin(pin).replace("Pin", "pin", 1), group.use, [pin, flag], spot)  # fmt: skip
+                    self.add("no_connect_connected", tr("A no-connect cross says that {pin} stays open, but something is joined to it.", pin=_pin(pin, inside=not pin.drawn.power)), group.use, [pin, flag], spot)  # fmt: skip
 
     # ------------------------------------------------------------------------------------------- labels, wires
     def labels(self):
@@ -322,20 +344,20 @@ class _Check:
                 around = here[group.use.path]  # (a name that joins nothing on its own sheet is as good as none)
                 lost = lost or not any(g.pins or g.sheet_pins or any(one.kind != "local" for one in g.labels) for g in around)
                 for one in texts if lost else ():
-                    self.add("label_dangling", 'The net name "%s" is on nothing.' % one.text, group.use, [one], (one.x, one.y))
+                    self.add("label_dangling", tr('The net name "{name}" is on nothing.', name=one.text), group.use, [one], (one.x, one.y))
             if count == 1 and not bare and not any(g.no_connects for g in groups):
                 for group in groups:
                     for one in group.labels:
                         if one.kind != "class":
-                            self.add("isolated_pin_label", 'The net "%s" goes to one pin only.' % one.text, group.use, [one],
+                            self.add("isolated_pin_label", tr('The net "{net}" goes to one pin only.', net=one.text), group.use, [one],
                                      (one.x, one.y))  # fmt: skip
         by_name = {}
         for group in self.nets.groups:
             if group.use.parent is None:
                 for one in group.labels:
                     if one.kind == "sheet":
-                        self.add("pin_not_connected", 'The sheet label "%s" is on the top sheet: there is no sheet above it that it '
-                                 "could go to." % one.text, group.use, [one], (one.x, one.y))  # fmt: skip
+                        self.add("pin_not_connected", tr('The sheet label "{label}" is on the top sheet: there is no sheet above it that it '
+                                 "could go to.", label=one.text), group.use, [one], (one.x, one.y))  # fmt: skip
             for one in group.labels:
                 if one.kind == "global":
                     by_name.setdefault(one.text, []).append((group.use, one))
@@ -346,11 +368,11 @@ class _Check:
                     if one.kind == "class" and _on_an_area(group.use.sheet, one):
                         continue
                     text = m.field_value(one, "Netclass") if one.kind == "class" else one.text
-                    self.add("label_dangling", 'The label "%s" is on nothing.' % text, group.use, [one], _spot(one))
+                    self.add("label_dangling", tr('The label "{label}" is on nothing.', label=text), group.use, [one], _spot(one))
         for text, many in by_name.items():
             if len(many) == 1:
                 use, one = many[0]
-                self.add("single_global_label", 'The global net name "%s" is there only once.' % text, use, [one], (one.x, one.y))
+                self.add("single_global_label", tr('The global net name "{name}" is there only once.', name=text), use, [one], (one.x, one.y))
         for use in self.nets.uses:
             lines = None
             for one in use.sheet.labels:
@@ -361,7 +383,7 @@ class _Check:
                 if len(through) > 1:
                     middle = [w for w in through if (one.x, one.y) not in (tuple(w.points[0]), tuple(w.points[-1]))]
                     if middle and not any((j.x, j.y) == (one.x, one.y) for j in use.sheet.junctions):
-                        self.add("label_multiple_wires", 'The net name "%s" sits where two wires cross: it joins them.' % one.text, use,
+                        self.add("label_multiple_wires", tr('The net name "{name}" sits where two wires cross: it joins them.', name=one.text), use,
                                  [one, middle[0]], (one.x, one.y))  # fmt: skip
 
     def wires(self):
@@ -373,7 +395,7 @@ class _Check:
             if not any(pin.kind != "no_connect" for pin in group.pins) and not any(one.kind != "class" for one in group.labels):
                 things = group.wires + group.entries
                 spot = tuple(things[0].points[0]) if group.wires else _spot(things[0])
-                self.add("wire_dangling", "This wire is joined to nothing.", group.use, things, spot)
+                self.add("wire_dangling", tr("This wire is joined to nothing."), group.use, things, spot)
         for use in self.nets.uses:
             pins = [(pin, group) for key, many in self.of_symbol.items() if key[0] == use.path for pin, group in many]
             self._ends(use, pins)
@@ -400,9 +422,9 @@ class _Check:
                 continue
             for which, spot in (("start", tuple(wire.points[0])), ("end", tuple(wire.points[-1]))):
                 if ends[spot] == 1 and spot not in there:
-                    text = "This wire's end is joined to nothing."
+                    text = tr("This wire's end is joined to nothing.")
                     if any(sheet.wires[n].bus for n in lines.at(*spot)):
-                        text = "This wire ends on a bus and is not joined to it: a bus entry goes between them."
+                        text = tr("This wire ends on a bus and is not joined to it: a bus entry goes between them.")
                     self.add("unconnected_wire_endpoint", text, use, [wire], spot, about=which)
         for entry in sheet.entries:
             on_bus, open_ends = False, []
@@ -414,10 +436,10 @@ class _Check:
             if not open_ends and not on_bus:
                 open_ends = [("start", _spot(entry))]
             for which, spot in open_ends:
-                self.add("unconnected_wire_endpoint", "This bus entry is not joined to a bus and a wire.", use, [entry], spot, about=which)
+                self.add("unconnected_wire_endpoint", tr("This bus entry is not joined to a bus and a wire."), use, [entry], spot, about=which)
         for dot in sheet.junctions:
             if len(lines.at(dot.x, dot.y)) >= 4:
-                self.add("four_way_junction", "Four wires meet here: easy to take for a crossing.", use, [dot], (dot.x, dot.y))
+                self.add("four_way_junction", tr("Four wires meet here: easy to take for a crossing."), use, [dot], (dot.x, dot.y))
 
     def _off_grid(self, use, pins, grid):
         def off(x, y):
@@ -426,16 +448,16 @@ class _Check:
         for wire in use.sheet.wires:
             spot = next((tuple(p) for p in (wire.points[0], wire.points[-1]) if off(*p)), None)
             if spot:
-                self.add("endpoint_off_grid", "This wire's end is off the grid: others will not meet it.", use, [wire], spot)
+                self.add("endpoint_off_grid", tr("This wire's end is off the grid: others will not meet it."), use, [wire], spot)
         for entry in use.sheet.entries:
             for spot in (_spot(entry), (entry.x + entry.dx, entry.y + entry.dy)):
                 if off(*spot):
-                    self.add("endpoint_off_grid", "This end of the bus entry is off the grid: wires will not meet it.", use, [entry], spot)
+                    self.add("endpoint_off_grid", tr("This end of the bus entry is off the grid: wires will not meet it."), use, [entry], spot)
         done = set()  # (once for each part)
         for pin, _group in sorted(pins, key=lambda one: one[0].pin.number):
             if off(pin.x, pin.y) and pin.symbol.uid not in done:
                 done.add(pin.symbol.uid)
-                self.add("endpoint_off_grid", "%s is off the grid: wires will not meet it." % _pin(pin), use, [pin], _at(pin))
+                self.add("endpoint_off_grid", tr("{pin} is off the grid: wires will not meet it.", pin=_pin(pin)), use, [pin], _at(pin))
 
     def _lines(self, use, pins):
         """Two beginner's mistakes: a drawn line taken for a wire, a pin lying on a wire without being joined."""
@@ -447,13 +469,13 @@ class _Check:
         lines = None
         for pin, group in pins:
             if _at(pin) in drawn:
-                self.add("line_on_pin", "The line at %s is only a drawing: it joins nothing. Use Net for a connection." % _pin(pin), use,
+                self.add("line_on_pin", tr("The line at {pin} is only a drawing: it joins nothing. Use Net for a connection.", pin=_pin(pin)), use,
                          [drawn[_at(pin)], pin], _at(pin))  # fmt: skip
             lines = lines or netlist.Lines([(n, w) for n, w in enumerate(use.sheet.wires) if not w.bus])
             for n in lines.at(pin.x, pin.y):
                 wire = use.sheet.wires[n]
                 if not any(wire is one for one in group.wires):
-                    self.add("pin_on_wire", "%s lies on a wire but is not joined to it: a junction there would join them." % _pin(pin), use,
+                    self.add("pin_on_wire", tr("{pin} lies on a wire but is not joined to it: a junction there would join them.", pin=_pin(pin)), use,
                              [pin, wire], _at(pin))  # fmt: skip
                     break
 
@@ -474,8 +496,7 @@ class _Check:
                 if many and text in everywhere:
                     _group, giver = many[0]
                     other_group, other = everywhere[text][0]
-                    self.add("same_local_global_label", '"%s" is there as a name for this sheet only and as one for the whole design.'
-                             % text, other_group.use, [other[3], giver[3]], _spot(other[3]))  # fmt: skip
+                    self.add("same_local_global_label", tr('"{name}" is there as a name for this sheet only and as one for the whole design.', name=text), other_group.use, [other[3], giver[3]], _spot(other[3]))  # fmt: skip
         self._similar(everywhere, by_text)
 
     def _two_names(self, group, givers):
@@ -485,8 +506,9 @@ class _Check:
         if len(texts) > 1:
             one = next(iter(texts.values()))
             two = next(giver for giver in givers if giver[1] != one[1])
-            self.add("multiple_net_names", '"%s" and "%s" are names of one %s; it is called %s.' % (one[1], two[1], "bus" if group.bus
-                     else "net", one[1] if group.bus else group.net), group.use, [one[3], two[3]], _spot(one[3]))  # fmt: skip
+            text = (tr('"{one}" and "{two}" are names of one bus; it is called {name}.', one=one[1], two=two[1], name=one[1]) if group.bus
+                    else tr('"{one}" and "{two}" are names of one net; it is called {name}.', one=one[1], two=two[1], name=group.net))
+            self.add("multiple_net_names", text, group.use, [one[3], two[3]], _spot(one[3]))  # fmt: skip
 
     def _similar(self, everywhere, by_text):
         """Names that look the same and are not: upper and lower case, blanks (a file may have them), signs that nobody sees."""
@@ -500,8 +522,11 @@ class _Check:
                 for other, (_group, first) in many[:index]:
                     power = [isinstance(one[3], netlist.PinAt) for one in (giver, first)]
                     rule = "similar_power" if all(power) else "similar_label_and_power" if any(power) else "similar_labels"
-                    what = "upper and lower case" if len(text) == len(other) and text.lower() == other.lower() else "blanks or signs that are not seen"
-                    self.add(rule, '"%s" and "%s" differ in %s only: they are two nets.' % (text, other, what), group.use,
+                    if len(text) == len(other) and text.lower() == other.lower():
+                        words = tr('"{one}" and "{two}" differ in upper and lower case only: they are two nets.', one=text, two=other)
+                    else:
+                        words = tr('"{one}" and "{two}" differ in blanks or signs that are not seen only: they are two nets.', one=text, two=other)
+                    self.add(rule, words, group.use,
                              [giver[3], first[3]], _spot(giver[3]))  # fmt: skip
 
     # ------------------------------------------------------------------------------------------ buses, sheets
@@ -523,14 +548,14 @@ class _Check:
                     if under:
                         told.add((group.net, bus.net))
                         number, spot = under[0]
-                        text = 'The net "%s" leaves a bus that has no net of that name.' % (texts[0] if texts else group.net)
+                        text = tr('The net "{net}" leaves a bus that has no net of that name.', net=texts[0] if texts else group.net)
                         self.add("net_not_bus_member", text, group.use, [entry, bus.wires[number]], spot)
         for use in self.nets.uses:
             lines = netlist.Lines(list(enumerate(use.sheet.wires)))
             for dot in use.sheet.junctions:
                 kinds = {use.sheet.wires[n].bus: use.sheet.wires[n] for n in lines.at(dot.x, dot.y)}
                 if len(kinds) == 2:
-                    self.add("bus_to_net_conflict", "A junction joins a wire and a bus: a wire leaves a bus by an entry.", use,
+                    self.add("bus_to_net_conflict", tr("A junction joins a wire and a bus: a wire leaves a bus by an entry."), use,
                              [kinds[False], kinds[True]], (dot.x, dot.y))  # fmt: skip
             marks = [(one, one.text) for one in use.sheet.labels if one.kind != "class"]
             marks += [(pin, pin.text) for box in use.sheet.sheets for pin in box.pins]
@@ -538,15 +563,16 @@ class _Check:
                 kinds = {use.sheet.wires[n].bus: use.sheet.wires[n] for n in lines.at(one.x, one.y)}
                 bus = netlist.is_bus(text, self.aliases)
                 if len(kinds) == 1 and bus not in kinds:
-                    words = '"%s" is the name of a bus, but it is on a wire.' if bus else '"%s" is the name of one net, but it is on a bus.'
-                    self.add("bus_to_net_conflict", words % text, use, [one, next(iter(kinds.values()))], _spot(one))
+                    words = (tr('"{name}" is the name of a bus, but it is on a wire.', name=text) if bus
+                             else tr('"{name}" is the name of one net, but it is on a bus.', name=text))
+                    self.add("bus_to_net_conflict", words, use, [one, next(iter(kinds.values()))], _spot(one))
         made = {}
         for file, sheet in self.schematic.sheets.items():
             for name, nets in sheet.bus_aliases.items():
                 if name in made and made[name][1] != list(nets):
                     use = next((one for one in self.nets.uses if one.file == file), None)
                     if use:
-                        self.add("bus_definition_conflict", 'The bus "%s" has other nets on this sheet than on %s.' % (name, made[name][0]),
+                        self.add("bus_definition_conflict", tr('The bus "{name}" has other nets on this sheet than on {file}.', name=name, file=made[name][0]),
                                  use, [], None, about=name)  # fmt: skip
                 made.setdefault(name, (file, list(nets)))
 
@@ -557,28 +583,26 @@ class _Check:
                 spot = (box.x, box.y)
                 other = names.setdefault(box.name.lower(), box)
                 if other is not box:
-                    self.add("duplicate_sheet_names", 'Two sheets are called "%s".' % box.name, use, [other, box], spot)
+                    self.add("duplicate_sheet_names", tr('Two sheets are called "{sheet}".', sheet=box.name), use, [other, box], spot)
                 inner = self.schematic.sheets.get(box.file)
                 if inner is None:
                     continue
                 labels = {one.text for one in inner.labels if one.kind == "sheet"}
                 for pin in box.pins:
                     if pin.text not in labels:
-                        self.add("hier_label_mismatch", 'The pin "%s" of the sheet "%s" has no sheet label of that name inside.'
-                                 % (pin.text, box.name), use, [pin], (pin.x, pin.y))  # fmt: skip
+                        self.add("hier_label_mismatch", tr('The pin "{pin}" of the sheet "{sheet}" has no sheet label of that name inside.', pin=pin.text, sheet=box.name), use, [pin], (pin.x, pin.y))  # fmt: skip
                 have = {pin.text for pin in box.pins}
                 below = next((one for one in self.nets.uses if one.path == use.path + "/" + box.uid), None)
                 for one in inner.labels if below else ():
                     if one.kind == "sheet" and one.text not in have:
                         have.add(one.text)
-                        self.add("hier_label_mismatch", 'The sheet label "%s" has no pin on the box of the sheet "%s".'
-                                 % (one.text, box.name), below, [one], (one.x, one.y))  # fmt: skip
+                        self.add("hier_label_mismatch", tr('The sheet label "{label}" has no pin on the box of the sheet "{sheet}".', label=one.text, sheet=box.name), below, [one], (one.x, one.y))  # fmt: skip
         for group in self.nets.groups:
             if group.sheet_pins and not (group.wires or group.pins or group.no_connects or group.labels or len(group.sheet_pins) > 1):
                 box, pin = group.sheet_pins[0]
                 if netlist.Lines(list(enumerate(group.use.sheet.wires))).at(pin.x, pin.y):
                     continue  # (a wire on a bus's pin, or the other way round: that is said above)
-                self.add("pin_not_connected", 'The pin "%s" of the sheet "%s" is not connected.' % (pin.text, box.name), group.use, [pin],
+                self.add("pin_not_connected", tr('The pin "{pin}" of the sheet "{sheet}" is not connected.', pin=pin.text, sheet=box.name), group.use, [pin],
                          (pin.x, pin.y))  # fmt: skip
 
     # ------------------------------------------------------------------------------------------------- parts
@@ -588,14 +612,13 @@ class _Check:
             for symbol in use.sheet.symbols:
                 drawn = netlist.drawing(self.schematic, symbol)
                 if drawn is None:
-                    self.add("lib_symbol_issues", "The symbol %s of %s is not in this design: its pins are unknown."
-                             % (symbol.symbol, netlist.reference_of(symbol, use.path)), use, [symbol], (symbol.x, symbol.y))  # fmt: skip
+                    self.add("lib_symbol_issues", tr("The symbol {symbol} of {part} is not in this design: its pins are unknown.", symbol=symbol.symbol, part=netlist.reference_of(symbol, use.path)), use, [symbol], (symbol.x, symbol.y))  # fmt: skip
                     continue
                 reference = netlist.reference_of(symbol, use.path)
                 if drawn.power or reference.startswith("#"):
                     continue
                 if reference.endswith("?") or not reference:
-                    self.add("unannotated", "%s has no number yet." % (reference or "A part"), use, [symbol], (symbol.x, symbol.y))
+                    self.add("unannotated", tr("{part} has no number yet.", part=reference) if reference else tr("A part has no number yet."), use, [symbol], (symbol.x, symbol.y))
                     continue
                 placed.setdefault(reference, []).append((use, symbol, netlist.unit_of(symbol, use.path), drawn))
         for reference, many in placed.items():
@@ -608,34 +631,36 @@ class _Check:
         for one in many:
             if one[2] in seen:
                 other = seen[one[2]]
-                self.add("duplicate_reference", "Two parts are called %s%s." % (reference, netlist.unit_letters(one[2]) if drawn.units > 1 else ""),
+                self.add("duplicate_reference", tr("Two parts are called {name}.", name=reference + (netlist.unit_letters(one[2]) if drawn.units > 1 else "")),
                          one[0], [other[1], one[1]], (one[1].x, one[1].y))  # fmt: skip
             else:
                 seen[one[2]] = one
             if one[2] > drawn.units:
-                self.add("extra_units", "%s has %d unit%s, but there is a unit %s of it." % (reference, drawn.units, "" if drawn.units == 1
-                         else "s", netlist.unit_letters(one[2])), one[0], [one[1]], (one[1].x, one[1].y))  # fmt: skip
+                self.add("extra_units", trn("{part} has {n} unit, but there is a unit {unit} of it.", "{part} has {n} units, but there is a unit {unit} of it.", drawn.units, part=reference, unit=netlist.unit_letters(one[2])), one[0], [one[1]], (one[1].x, one[1].y))  # fmt: skip
         first = {}
         for one in many:
             for rule, name in (("unit_value_mismatch", "Value"), ("different_unit_footprint", "Footprint")):
                 text = m.field_value(one[1], name)
                 if text and first.setdefault(name, (text, one))[0] != text:
                     other = first[name][1]
-                    self.add(rule, "The units of %s have two %ss: %s and %s." % (reference, name.lower(), first[name][0], text), one[0],
+                    words = (tr("The units of {part} have two values: {one} and {two}.", part=reference, one=first[name][0], two=text) if name == "Value"
+                             else tr("The units of {part} have two footprints: {one} and {two}.", part=reference, one=first[name][0], two=text))
+                    self.add(rule, words, one[0],
                              [other[1], one[1]], (other[1].x, other[1].y))  # fmt: skip
         if drawn.units > 1:
             self._shared(reference, many)
             missing = [unit for unit in range(1, drawn.units + 1) if unit not in seen]
-            for rule, kind, words in (
-                ("missing_unit", None, "is not on a sheet"),
-                ("missing_power_pin", "power_in", "has power pins and is not on a sheet"),
-                ("missing_input_pin", "input", "has inputs and is not on a sheet"),
-                ("missing_bidi_pin", "bidirectional", "has two-way pins and is not on a sheet"),
-            ):
+            for rule, kind in (("missing_unit", None), ("missing_power_pin", "power_in"), ("missing_input_pin", "input"), ("missing_bidi_pin", "bidirectional")):
                 those = [u for u in missing if kind is None or any(p.unit == u and p.kind == kind and p.body in (0, symbol.body) for p in drawn.pins)]
                 if those:
                     letters = ", ".join(netlist.unit_letters(u) for u in those)
-                    self.add(rule, "Unit %s of %s %s." % (letters, reference, words), use, [symbol], spot)
+                    text = {
+                        "missing_unit": tr("Unit {units} of {part} is not on a sheet.", units=letters, part=reference),
+                        "missing_power_pin": tr("Unit {units} of {part} has power pins and is not on a sheet.", units=letters, part=reference),
+                        "missing_input_pin": tr("Unit {units} of {part} has inputs and is not on a sheet.", units=letters, part=reference),
+                        "missing_bidi_pin": tr("Unit {units} of {part} has two-way pins and is not on a sheet.", units=letters, part=reference),
+                    }[rule]
+                    self.add(rule, text, use, [symbol], spot)
 
     def _shared(self, reference, many):
         """A pin that all units share must be on one net."""
@@ -646,8 +671,7 @@ class _Check:
                     continue
                 net, other = nets.setdefault(pin.pin.number, (group.net, pin))
                 if net != group.net and not all(n.startswith("unconnected-(") for n in (net, group.net)):
-                    self.add("different_unit_net", "Pin %s belongs to all units of %s but is on two nets: %s and %s."
-                             % (pin.pin.number, reference, net, group.net), use, [other, pin], _at(pin))  # fmt: skip
+                    self.add("different_unit_net", tr("Pin {number} belongs to all units of {part} but is on two nets: {one} and {two}.", number=pin.pin.number, part=reference, one=net, two=group.net), use, [other, pin], _at(pin))  # fmt: skip
 
     def fields(self):
         """Texts of the parts, footprints, net classes."""
@@ -666,14 +690,14 @@ class _Check:
                 for pin, _group in self.of_symbol.get((use.path, symbol.uid), ()):
                     number = pin.pin.number
                     if ("[" in number or "]" in number) and not (number.startswith("[") and number.endswith("]")):
-                        self.add("stacked_pin_name", "The number of %s looks like one for several pins, but a bracket is missing." % _pin(pin),
+                        self.add("stacked_pin_name", tr("The number of {pin} looks like one for several pins, but a bracket is missing.", pin=_pin(pin)),
                                  use, [pin], _at(pin))  # fmt: skip
         for use in self.nets.uses:
             for one in use.sheet.graphics:
                 left = self._unknown(one.text) if one.kind in ("text", "textbox") else ""
                 if left:
                     spot = tuple(one.points[0]) if one.points else None
-                    self.add("unresolved_variable", 'Nothing is known under the name "%s" (in a text on the sheet).' % left, use, [one], spot)
+                    self.add("unresolved_variable", tr('Nothing is known under the name "{name}" (in a text on the sheet).', name=left), use, [one], spot)
         for group in self.nets.groups:
             for one in group.labels:
                 if one.kind != "class":
@@ -681,19 +705,18 @@ class _Check:
                 for each in one.fields:
                     if each.name.lower().replace(" ", "") == "netclass" and each.value:
                         if each.value not in classes:
-                            self.add("undefined_netclass", 'There is no net class "%s".' % each.value, group.use, [one], (one.x, one.y))
+                            self.add("undefined_netclass", tr('There is no net class "{class_name}".', class_name=each.value), group.use, [one], (one.x, one.y))
                         given.setdefault(group.net, {}).setdefault(each.value, (group, one))
 
     def _texts(self, use, symbol, spot):
         for one in symbol.fields:
             if one.name != one.name.strip():
-                self.add("field_name_whitespace", 'The field "%s" has a space before or after its name.' % one.name, use, [symbol], spot,
+                self.add("field_name_whitespace", tr('The field "{field}" has a space before or after its name.', field=one.name), use, [symbol], spot,
                          about=one.name)  # fmt: skip
         for one in symbol.fields:
             left = self._unknown(one.value, symbol)
             if left:
-                self.add("unresolved_variable", 'Nothing is known under the name "%s" (in the field %s of %s).'
-                         % (left, one.name, netlist.reference_of(symbol, use.path)), use, [symbol], spot)  # fmt: skip
+                self.add("unresolved_variable", tr('Nothing is known under the name "{name}" (in the field {field} of {part}).', name=left, field=one.name, part=netlist.reference_of(symbol, use.path)), use, [symbol], spot)  # fmt: skip
                 break
 
     def _unknown(self, text, symbol=None):
@@ -711,13 +734,12 @@ class _Check:
         if self.find and name not in self.footprints:
             self.footprints[name] = self.find(name) is not None
         if not self.footprints.get(name, True) and reference not in self.on_board:
-            self.add("footprint_link_issues", "The footprint %s of %s is in no library here: it cannot go on the board." % (name, reference),
+            self.add("footprint_link_issues", tr("The footprint {footprint} of {part} is in no library here: it cannot go on the board.", footprint=name, part=reference),
                      use, [symbol], spot)  # fmt: skip
         filters = m.field_value(drawn, "ki_fp_filters").split()
         bare = name.split(":", 1)[-1]
         if filters and not any(fnmatchcase((name if ":" in one else bare).lower(), one.lower()) for one in filters):
-            self.add("footprint_filter", "The footprint %s of %s is none of those its symbol names (%s)."
-                     % (name, reference, " ".join(filters)), use, [symbol], spot)  # fmt: skip
+            self.add("footprint_filter", tr("The footprint {footprint} of {part} is none of those its symbol names ({filters}).", footprint=name, part=reference, filters=" ".join(filters)), use, [symbol], spot)  # fmt: skip
 
     def _ground(self, use, symbol):
         """A supply pin called GND on another net, while the part has a ground net."""
@@ -726,7 +748,7 @@ class _Check:
             return
         for pin, group in pins:
             if pin.kind == "power_in" and _GROUND.search(pin.name) and not _GROUND.search(group.net):
-                self.add("ground_pin_not_ground", "%s is a ground pin, but its net is %s." % (_pin(pin), group.net), use, [pin], _at(pin))
+                self.add("ground_pin_not_ground", tr("{pin} is a ground pin, but its net is {net}.", pin=_pin(pin), net=group.net), use, [pin], _at(pin))
 
 
 def _givers(group):
@@ -769,15 +791,16 @@ def _called(pin):
     return "%s.%s" % (pin.reference, pin.pin.number)
 
 
-def _pin(pin):
-    """ "Pin 3 (OUT) of U1"."""
+def _pin(pin, inside=False):
+    """ "Pin 3 (OUT) of U1"; `inside` a sentence "pin 3 (OUT) of U1"."""
+    number, part = pin.pin.number, pin.reference
     if pin.drawn.power:
-        return "The %s symbol" % m.field_value(pin.symbol, "Value")
-    return "Pin %s%s of %s" % (pin.pin.number, " (%s)" % pin.name if pin.named else "", pin.reference)
-
-
-def _low(words):
-    return words[:1].lower() + words[1:]
+        name = m.field_value(pin.symbol, "Value")
+        return tr("the {symbol} symbol", symbol=name) if inside else tr("The {symbol} symbol", symbol=name)
+    if pin.named:
+        return (tr("pin {number} ({name}) of {part}", number=number, name=pin.name, part=part) if inside
+                else tr("Pin {number} ({name}) of {part}", number=number, name=pin.name, part=part))
+    return tr("pin {number} of {part}", number=number, part=part) if inside else tr("Pin {number} of {part}", number=number, part=part)
 
 
 def _at(pin):

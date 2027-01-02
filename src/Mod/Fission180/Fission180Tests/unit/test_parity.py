@@ -325,7 +325,7 @@ class TestRealMenus(unittest.TestCase):
 
         config = os.path.join(REPO, "src", "Mod", "Fission180", "fission180", "ribbon_config.py")
         with open(config, encoding="utf-8") as handle:
-            greyed = re.findall(r'\bitem\(\s*"([^"]+)",\s*None\s*[,)]', handle.read())
+            greyed = re.findall(r'\bitem\(\s*(?:tr\()?"([^"]+)"\)?,\s*None\s*[,)]', handle.read())
         for label in greyed[:5]:
             self.assertTrue(any(e.label == label and not e.available for e in self.entries), label)
         self.assertTrue(self.has("tab:drawing", "Export DWG", available=True))

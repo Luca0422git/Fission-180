@@ -28,6 +28,7 @@ import getpass
 import json
 import math
 import os
+import re
 
 import FreeCAD as App
 
@@ -37,6 +38,7 @@ from . import drawing_dims_core as dims_core
 from . import drawing_light
 from . import drawing_sight
 from . import log, warn
+from .i18n import tr, trn
 
 V = App.Vector
 TYPE = "Drawing"
@@ -420,12 +422,12 @@ def sources_for(doc, contents, chosen=None):
         found = design_bodies(doc)
     if not found:
         if contents == "Select":
-            raise DrawingError("Pick the bodies or components to draw (tick them in the list).")
+            raise DrawingError(tr("Pick the bodies or components to draw (tick them in the list)."))
         if contents == "Visible Only":
-            raise DrawingError("Nothing is shown: show a body, or choose Full Assembly.")
+            raise DrawingError(tr("Nothing is shown: show a body, or choose Full Assembly."))
         raise DrawingError(
-            "There is nothing to draw yet: the design has no solid bodies. Make a body "
-            "first, then make the drawing."
+            tr("There is nothing to draw yet: the design has no solid bodies. Make a body "
+            "first, then make the drawing.")
         )
     return found
 
@@ -606,7 +608,7 @@ def template_file(standard, sheet, title_block=True, layout=None, projection=Non
 
 
 def next_drawing_label(doc):
-    base = "%s Drawing" % doc.Label
+    base = "%s Drawing" % doc.Label  # no-tr
     labels = {p.Label for p in drawings(doc)}
     if base not in labels:
         return base
@@ -640,13 +642,13 @@ def create_drawing(
     )
     projection = settings["projection"] or core.projection_of(standard)
     if standard not in core.STANDARDS:
-        raise DrawingError("Choose ASME or ISO.")
+        raise DrawingError(tr("Choose ASME or ISO."))
     if units not in core.UNITS:
-        raise DrawingError("Choose mm or in.")
+        raise DrawingError(tr("Choose mm or in."))
     sheet = sheet if sheet in core.sheet_names(standard) else core.DEFAULT_SHEET[standard]
     sources = [s for s in sources if alive(s)]
     if not sources and not empty:  # (empty: a sheet to lay out a title block on)
-        raise DrawingError("There is nothing to draw: pick at least one body.")
+        raise DrawingError(tr("There is nothing to draw: pick at least one body."))
     import TechDraw  # noqa: F401  (registers the types)
 
     page = doc.addObject(PAGE, "Drawing")
@@ -904,7 +906,7 @@ def cosmetic_line(view, start, end, style, weight):
 
 
 # ------------------------------------------------------------------ views
-def _style(view, style, tangent="Full Length"):
+def _style(view, style, tangent="Full Length"):  # no-tr
     hidden = style in ("Visible and Hidden Edges", "Shaded with Hidden Edges")
     view.HardHidden = hidden
     view.SmoothHidden = hidden and tangent != "Off"
@@ -942,13 +944,13 @@ def _quick_lines(view):
 
 def style_of(view):
     return _get(view, "Fission180Style", "") or (
-        "Visible and Hidden Edges" if _get(view, "HardHidden", False) else "Visible Edges"
+        "Visible and Hidden Edges" if _get(view, "HardHidden", False) else "Visible Edges"  # no-tr
     )
 
 
 def tangent_of(view):
     return _get(view, "Fission180Tangent", "") or (
-        "Full Length" if _get(view, "SmoothVisible", True) else "Off"
+        "Full Length" if _get(view, "SmoothVisible", True) else "Off"  # no-tr
     )
 
 
@@ -1045,7 +1047,7 @@ def add_automatic_views(page, sources, storyboard="", configuration="", part=Non
 def plain_isometric(view):
     """A new isometric view shows visible edges only: with the hidden ones nobody can read it."""
     if is_isometric(view) and style_of(view) == "Visible and Hidden Edges":
-        set_view_style(view, "Visible Edges")
+        set_view_style(view, "Visible Edges")  # no-tr
 
 
 def set_place(view, x, y):
@@ -1146,8 +1148,8 @@ def add_base_view(
     doc = page.Document
     if sources and all(kind(s) == "FlatPattern" for s in sources) and orientation == "Front":
         orientation = "Top"  # a flat pattern lies on XY: drawn from the top (sm-flat)
-    style = style or "Visible and Hidden Edges"
-    tangent = tangent or "Full Length"
+    style = style or "Visible and Hidden Edges"  # no-tr
+    tangent = tangent or "Full Length"  # no-tr
     if scale is None:
         scale = automatic_scale(page, sources, orientation)
     turn = part.getGlobalPlacement().Rotation if part is not None else None
@@ -1378,14 +1380,16 @@ def _turn_annotation(obj, view, now, degrees):
     return 0 if show else 1
 
 
-TURN_HIDDEN = (
-    "%d dimension%s measured straight across the view cannot be shown at this angle: hidden "
-    "until the view is turned by a multiple of 90 degrees again."
-)
-
-
 def turn_message(hidden):
-    return TURN_HIDDEN % (hidden, "" if hidden == 1 else "s") if hidden else ""
+    if not hidden:
+        return ""
+    return trn(
+        "{n} dimension measured straight across the view cannot be shown at this angle: hidden "
+        "until the view is turned by a multiple of 90 degrees again.",
+        "{n} dimensions measured straight across the view cannot be shown at this angle: hidden "
+        "until the view is turned by a multiple of 90 degrees again.",
+        hidden,
+    )
 
 
 def _runs_along(dim):
@@ -1448,7 +1452,7 @@ def set_scale(view, scale):
     """Scale of a view; its projected views follow, except those whose scale was set on
     them (Fusion's Drawing View dialog has Scale for a projected view too)."""
     if not scale > 0:
-        raise DrawingError("The scale of a view must be more than 0.")
+        raise DrawingError(tr("The scale of a view must be more than 0."))
     _set_own(view, OWN_SCALE)
     for target in _family(view, OWN_SCALE):
         _keep_apart(target, scale)
@@ -1465,7 +1469,7 @@ def add_projected(parent, kind_name, x, y):
     doc = parent.Document
     existing = [v for v in children_of(parent) if _get(v, "Fission180Kind", "") == kind_name]
     if existing:
-        raise DrawingError("There is already a %s view of that view." % _kind_label(kind_name))
+        raise DrawingError(tr("There is already a {side} view of that view.", side=_kind_label(kind_name)))
     direction, xdir = core.projected_axes(axes_of(parent), kind_name)
     view = doc.addObject(PART_VIEW, "ProjectedView")
     view.Source = _view_sources(parent)  # (not a breakout's trimmed copy)
@@ -1520,7 +1524,7 @@ def _auxiliary_info(parent, line):
     face's true shape only with the view across the parent)."""
     if line is None:
         return None
-    return core.section_line(line[0], line[1], line[2], "Third angle")
+    return core.section_line(line[0], line[1], line[2], "Third angle")  # no-tr
 
 
 def add_auxiliary(parent, p1, p2, place):
@@ -1534,16 +1538,16 @@ def add_auxiliary(parent, p1, p2, place):
     doc = parent.Document
     if parent.TypeId not in (PART_VIEW, ITEM) or is_isometric(parent):
         raise DrawingError(
-            "Pick an edge of a base, projected or auxiliary view seen square (not an "
-            "isometric, section or detail view)."
+            tr("Pick an edge of a base, projected or auxiliary view seen square (not an "
+            "isometric, section or detail view).")
         )
     side = page_to_local(parent, place)
     info = _auxiliary_info(parent, (p1, p2, side))
     if info is None:
-        raise DrawingError("Pick a straight edge of the view (the line has no length).")
+        raise DrawingError(tr("Pick a straight edge of the view (the line has no length)."))
     reach = (side[0] - info["mid"][0]) * info["n"][0] + (side[1] - info["mid"][1]) * info["n"][1]
     if abs(reach) < 1e-6:
-        raise DrawingError("Move off the edge to the side the view should stand on, then click.")
+        raise DrawingError(tr("Move off the edge to the side the view should stand on, then click."))
     direction, xdir, _normal = core.section_axes(axes_of(parent), info)
     view = doc.addObject(PART_VIEW, "AuxiliaryView")
     view.Source = _view_sources(parent)
@@ -1655,7 +1659,7 @@ def _axis_of(view):
         parent = parent_of(view)
         line = auxiliary_line_of(view)
         if parent is not None and line is not None:
-            info = core.section_line(line[0], line[1], line[2], "Third angle")
+            info = core.section_line(line[0], line[1], line[2], "Third angle")  # no-tr
             if info is not None:
                 return _page_dir(parent, info["n"])
         return None
@@ -1663,7 +1667,7 @@ def _axis_of(view):
         line = section_line_of(view)
         parent = parent_of(view)
         if line is not None and parent is not None:
-            info = core.section_line(line[0], line[1], line[2], "Third angle")
+            info = core.section_line(line[0], line[1], line[2], "Third angle")  # no-tr
             if info is not None:
                 return info["n"]
     return None
@@ -1719,10 +1723,14 @@ def keep_aligned(page):
 
 def _kind_label(kind):
     names = {
-        "FrontTopRight": "Isometric (top right)",
-        "FrontTopLeft": "Isometric (top left)",
-        "FrontBottomRight": "Isometric (bottom right)",
-        "FrontBottomLeft": "Isometric (bottom left)",
+        "FrontTopRight": tr("Isometric (top right)"),
+        "FrontTopLeft": tr("Isometric (top left)"),
+        "FrontBottomRight": tr("Isometric (bottom right)"),
+        "FrontBottomLeft": tr("Isometric (bottom left)"),
+        "Top": tr("Top", about="view"),
+        "Bottom": tr("Bottom", about="view"),
+        "Left": tr("Left", about="view"),
+        "Right": tr("Right", about="view"),
     }
     return names.get(kind, kind)
 
@@ -1758,7 +1766,7 @@ def _free_label(page, label=None):
         return core.next_label(used_labels(page))
     owner = label_owner(page, label)
     if owner:
-        raise DrawingError("%s already has the letter %s: choose another." % (owner, label))
+        raise DrawingError(tr("{view} already has the letter {letter}: choose another.", view=owner, letter=label))
     return str(label).strip().upper()
 
 
@@ -1788,14 +1796,14 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
     projection = page.ProjectionType
     pts = core.simplify_line([tuple(p) for p in (points or [p1, p2])])
     if len(pts) < 2:
-        raise DrawingError("Click at least two points for the cut line.")
+        raise DrawingError(tr("Click at least two points for the cut line."))
     p1, p2 = pts[0], pts[1]
     line = core.section_line(p1, p2, side, projection)
     if line is None or math.hypot(p2[0] - p1[0], p2[1] - p1[1]) < 1e-3:
-        raise DrawingError("The section line has no length: click two different points.")
+        raise DrawingError(tr("The section line has no length: click two different points."))
     section_kind = core.section_kind(pts)
     if section_kind is None:
-        raise DrawingError("Two points of the cut line are the same: click different points.")
+        raise DrawingError(tr("Two points of the cut line are the same: click different points."))
     axes = axes_of(parent)
     direction, xdir, normal = core.section_axes(axes, line)
     mid = line["mid"]
@@ -1804,17 +1812,17 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
     if not _line_cuts(parent, pts, axes, middle):
         # (an empty section view was made: TechDraw had nothing to draw)
         raise DrawingError(
-            "The cut line does not cross the part: draw it across the part (a section view "
-            "shows what the line cuts)."
+            tr("The cut line does not cross the part: draw it across the part (a section view "
+            "shows what the line cuts).")
         )
     label = _free_label(page, label)
     complex_cut = len(pts) > 2
     if depth is not None and depth[0] != "Full":
         # (refused before anything is made)
         if depth[0] not in DEPTH_MODES:
-            raise DrawingError("Choose Full, Slice or Distance.")
+            raise DrawingError(tr("Choose Full, Slice or Distance."))
         if depth[0] == "Distance" and (depth[1] if len(depth) > 1 else 0.0) <= 0:
-            raise DrawingError("Type how far behind the cut the section shows (more than 0).")
+            raise DrawingError(tr("Type how far behind the cut the section shows (more than 0)."))
     section = doc.addObject(COMPLEX if complex_cut else SECTION, "Section")
     section.Source = _view_sources(parent)
     section.Direction = V(*direction)
@@ -1843,7 +1851,7 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
         section, "App::PropertyFloatList", "Fission180Offset", [position[0] - px, position[1] - py]
     )
     # Fusion's section views show no hidden edges by default
-    style = {"Visible and Hidden Edges": "Visible Edges", "Shaded with Hidden Edges": "Shaded"}
+    style = {"Visible and Hidden Edges": "Visible Edges", "Shaded with Hidden Edges": "Shaded"}  # no-tr
     _style(section, style.get(style_of(parent), style_of(parent)), tangent_of(parent))
     section.Label = section_caption(label)
     apply_caption(section)  # written under the view, also in the PDF
@@ -1957,7 +1965,7 @@ def _plane_sketch(view, name, segments, fission180_type):
 
 
 # ------------------------------------------------------------------ section depth
-DEPTH_MODES = ("Full", "Slice", "Distance")
+DEPTH_MODES = (tr("Full", about="section view"), tr("Slice", about="section view"), tr("Distance"))
 SLICE_DEPTH = 0.01  # mm behind the cut a Slice keeps (only the cut faces show)
 
 
@@ -1980,9 +1988,9 @@ def set_section_depth(section, mode, value=0.0):
     from . import drawing_depth
 
     if mode not in DEPTH_MODES:
-        raise DrawingError("Choose Full, Slice or Distance.")
+        raise DrawingError(tr("Choose Full, Slice or Distance."))
     if mode == "Distance" and value <= 0:
-        raise DrawingError("Type how far behind the cut the section shows (more than 0).")
+        raise DrawingError(tr("Type how far behind the cut the section shows (more than 0)."))
     _add(
         section,
         "App::PropertyString",
@@ -2076,7 +2084,7 @@ CUT_OFF = "Fission180CutOff"  # (on a section: its cut line lies off the part no
 def apply_caption(view):
     want = view_label(view) if label_shown(view) else ""
     if _get(view, CUT_OFF, False):
-        want = "%s (cut line off the part)" % view_label(view)
+        want = "%s (cut line off the part)" % view_label(view)  # no-tr (written on the sheet)
     wrong = _wrong_configuration(view)
     if wrong:
         want = "%s (%s)" % (view_label(view), wrong)
@@ -2108,10 +2116,10 @@ def add_detail(parent, centre, radius, position, label=None, scale=None):
     page = page_of(parent)
     doc = parent.Document
     if radius <= 1e-6:
-        raise DrawingError("Make the circle bigger: drag away from its centre.")
+        raise DrawingError(tr("Make the circle bigger: drag away from its centre."))
     if not _circle_shows_part(parent, centre, radius):
         # (TechDraw made an invalid detail view: an error in the Report view, a red view)
-        raise DrawingError("The circle shows nothing of the part: put it over the part's lines.")
+        raise DrawingError(tr("The circle shows nothing of the part: put it over the part's lines."))
     label = _free_label(page, label)
     detail = doc.addObject(DETAIL, "Detail")
     detail.Source = _view_sources(parent)
@@ -2175,24 +2183,24 @@ def add_break(view, a, b, gap=None):
     page = page_of(view)
     doc = view.Document
     if view.TypeId == BROKEN:
-        raise DrawingError("This view is already broken: remove its break first (Delete).")
+        raise DrawingError(tr("This view is already broken: remove its break first (Delete)."))
     if view.TypeId in (DETAIL,):
-        raise DrawingError("A detail view cannot be broken: break its parent instead.")
+        raise DrawingError(tr("A detail view cannot be broken: break its parent instead."))
     du, dv = b[0] - a[0], b[1] - a[1]
     horizontal = abs(du) >= abs(dv)
     if (abs(du) if horizontal else abs(dv)) < 1e-3:
-        raise DrawingError("Click two different points along the view to break it.")
+        raise DrawingError(tr("Click two different points along the view to break it."))
     from . import drawing_carry
 
     if drawing_carry.stand_in(view) is not None:
-        raise DrawingError("This view is already broken: remove its break first (Delete).")
+        raise DrawingError(tr("This view is already broken: remove its break first (Delete)."))
     span = _part_span(view, 0 if horizontal else 1)
     ends = sorted((a[0], b[0]) if horizontal else (a[1], b[1]))
     if span is not None and not (span[0] < ends[0] and ends[1] < span[1]):
         # (a break over the whole part left nothing: an invalid view with no lines)
         raise DrawingError(
-            "Click both points on the part: the break takes out what lies between them, and "
-            "both ends of the part stay."
+            tr("Click both points on the part: the break takes out what lies between them, and "
+            "both ends of the part stay.")
         )
     # TechDraw's break object: a sketch with two lines across the view at the break's
     # ends, in the view's own plane (an edge object failed in the GUI: "TopoDS::Edge")
@@ -2348,11 +2356,11 @@ def _check_picks(view, refs, dim_type):
     such a dimension on the sheet and reports an error on it at every update."""
     infos = [edge_info(view, name) for name in refs]
     if not infos or None in infos:
-        raise DrawingError("That edge or point is not on the view any more: click it again.")
+        raise DrawingError(tr("That edge or point is not on the view any more: click it again."))
     if len(set(refs)) != len(refs):
-        raise DrawingError("Click two different edges or points: that was the same one twice.")
+        raise DrawingError(tr("Click two different edges or points: that was the same one twice."))
     if dim_type in ("Radius", "Diameter") and infos[0]["kind"] not in ("circle", "arc"):
-        raise DrawingError("A radius or a diameter is measured on a circle or an arc.")
+        raise DrawingError(tr("A radius or a diameter is measured on a circle or an arc."))
 
 
 def add_dimension(view, refs, dim_type, position):
@@ -2422,7 +2430,7 @@ def add_center_mark(view, edge_name):
     centre, a little past the circle."""
     info = edge_info(view, edge_name)
     if info is None or info["kind"] not in ("circle", "arc"):
-        raise DrawingError("Click a circle or an arc for a centre mark.")
+        raise DrawingError(tr("Click a circle or an arc for a centre mark."))
     return _make_mark(view, info["center"], info["radius"])
 
 
@@ -2657,23 +2665,23 @@ def add_centerline(view, first, second):
     """Fusion's Centerline: the line midway between two parallel edges."""
     a, b = edge_info(view, first), edge_info(view, second)
     if not a or not b or a["kind"] != "line" or b["kind"] != "line":
-        raise DrawingError("Click two straight edges that run side by side.")
+        raise DrawingError(tr("Click two straight edges that run side by side."))
     da = (a["p2"][0] - a["p1"][0], a["p2"][1] - a["p1"][1])
     db = (b["p2"][0] - b["p1"][0], b["p2"][1] - b["p1"][1])
     cross = da[0] * db[1] - da[1] * db[0]
     norm = math.hypot(*da) * math.hypot(*db)
     if norm < 1e-12 or abs(cross / norm) > math.sin(math.radians(1.0)):
         raise DrawingError(
-            "These edges are not parallel: a centreline goes between two edges that run "
-            "side by side."
+            tr("These edges are not parallel: a centreline goes between two edges that run "
+            "side by side.")
         )
     if first == second:
-        raise DrawingError("Click two different edges: that was the same edge twice.")
+        raise DrawingError(tr("Click two different edges: that was the same edge twice."))
     apart = da[0] * (b["p1"][1] - a["p1"][1]) - da[1] * (b["p1"][0] - a["p1"][0])
     if abs(apart) / math.hypot(*da) < 1e-6:
         raise DrawingError(
-            "These two edges lie on the same line, so there is no middle between them: click "
-            "two edges that run side by side."
+            tr("These two edges lie on the same line, so there is no middle between them: click "
+            "two edges that run side by side.")
         )
     if abs(da[0]) < 1e-9:
         mode = 0  # vertical
@@ -3114,15 +3122,15 @@ def add_edge_extension(view, first, second):
     (a filleted or chamfered corner's sharp corner), with a point there."""
     a, b = edge_info(view, first), edge_info(view, second)
     if not a or not b or a["kind"] != "line" or b["kind"] != "line":
-        raise DrawingError("Click two straight edges.")
+        raise DrawingError(tr("Click two straight edges."))
     sig_a = [a["p1"][0], a["p1"][1], a["p2"][0], a["p2"][1]]
     sig_b = [b["p1"][0], b["p1"][1], b["p2"][0], b["p2"][1]]
     if _intersection((a["p1"], a["p2"]), (b["p1"], b["p2"])) is None:
         raise DrawingError(
-            "These edges are parallel: they never meet. Click two edges at an angle."
+            tr("These edges are parallel: they never meet. Click two edges at an angle.")
         )
     if not has_geometry(view):
-        raise DrawingError("The view is still being drawn: try again in a moment.")
+        raise DrawingError(tr("The view is still being drawn: try again in a moment."))
     from . import drawing_track
 
     srcs = [drawing_track.source_of(view, name) for name in (first, second)]
@@ -3220,12 +3228,12 @@ def add_text(page, lines, position, size=None, width=None):
         size = drawing_settings.text_height(page)
     lines = [str(line) for line in (lines or [])]
     if not "".join(lines).strip():
-        raise DrawingError("Type some text: a text note cannot be empty.")
+        raise DrawingError(tr("Type some text: a text note cannot be empty."))
     if not size > 0:
-        raise DrawingError("The text size must be more than 0.")
+        raise DrawingError(tr("The text size must be more than 0."))
     doc = page.Document
     note = doc.addObject(ANNOTATION, "Text")
-    note.Text = lines
+    note.Text = [core.note_line(line) for line in lines]
     note.TextSize = size
     if width:
         try:
@@ -3283,7 +3291,7 @@ def add_balloon(view, origin, position, text):
     balloon.Y = position[1] - y
     balloon.Text = str(text)
     balloon.BubbleShape = "Circular"
-    balloon.EndType = "Filled arrow"
+    balloon.EndType = "Filled arrow"  # no-tr
     page.addView(balloon)
     _mark(balloon, "Balloon")
     if not waiting and "Touched" in getattr(view, "State", []):
@@ -3650,11 +3658,11 @@ def add_parts_list(page, view, top_left, balloons=True, on=None, found=None):
     at `top_left`; balloons on the view for every row (Fusion adds them too). on: another view
     of the same parts for the balloons, found: balloon_anchors of it."""
     if parts_list_of(page) is not None:
-        raise DrawingError("This drawing already has a parts list.")
+        raise DrawingError(tr("This drawing already has a parts list."))
     doc = page.Document
     rows = parts_rows_for(view)
     if not rows:
-        raise DrawingError("The view shows no components.")
+        raise DrawingError(tr("The view shows no components."))
     table = doc.addObject(SYMBOL, "PartsList")
     _mark(table, "PartsList")
     _add(table, "App::PropertyLink", "Fission180View", view)
@@ -4221,7 +4229,7 @@ def _lines_key(view):
     from . import drawing_drawn
 
     drawn = drawing_drawn.of(view)
-    return work() if drawn is None else drawn.keep("where they are", work)
+    return work() if drawn is None else drawn.keep("where they are", work)  # no-tr
 
 
 def _techdraw_busy():
@@ -4730,7 +4738,7 @@ def print_pdf(page, path):
         os.makedirs(folder, exist_ok=True)
     TechDrawGui.exportPageAsPdf(page, path)
     if not os.path.isfile(path) or os.path.getsize(path) == 0:
-        raise DrawingError("The PDF could not be written to %s." % path)
+        raise DrawingError(tr("The PDF could not be written to {path}.", path=path))
     return path
 
 
@@ -5067,7 +5075,7 @@ def dxf_object(dxf, obj):
     if obj.TypeId == DIMENSION:
         _dxf_dimension(dxf, obj)
     elif obj.TypeId == ANNOTATION:
-        lines = list(obj.Text)
+        lines = [core.said_line(line) for line in obj.Text]
         size = _value(obj.TextSize)
         x, y = _value(obj.X), _value(obj.Y)
         room = _value(_get(obj, "MaxWidth", 0.0))
@@ -5238,7 +5246,7 @@ def _dxf_view(dxf, view):
 def dxf_view_notes(dxf, view):
     """What a view writes round itself and on its parent: its caption, a section's cut line
     with its letters, a detail's circle with its letter."""
-    label = _get(view, "Caption", "") or ""
+    label = _get(view, "Caption", "") or ""  # no-tr
     if label:
         ox, oy = view_position(view)
         half_h = view_extent(view)[1]
@@ -5416,13 +5424,26 @@ def text_width(text, high):
             _LETTERS["font"] = None
     font = _LETTERS["font"]
     if font is None:
-        return NOTE_CHAR * high * len(text)
-    return font.width(text) / 1000.0 * high * core.FONT_SIZE
+        return NOTE_CHAR * high * core.letter_count(text)
+    if not core.foreign(text):
+        return font.width(text) / 1000.0 * high * core.FONT_SIZE
+    # (Chinese, Arabic...: letters osifont lacks are about as wide as letter_count says)
+    own = "".join(c for c in text if font.covers(c))
+    strange = "".join(c for c in text if not font.covers(c))
+    return font.width(own) / 1000.0 * high * core.FONT_SIZE + core.TABLE_CHAR * high * core.letter_count(strange)
 
 
 def _wrapped(line, high, room):
     """A line of a note cut at its spaces into lines no wider than `room` mm."""
     out = [""]
+    if any(core.wide(c) for c in line):
+        # (Chinese, Japanese and Korean have a break between any two letters)
+        for word in re.findall(r" |[^ \u1100-\uffef]+|.", line):
+            if out[-1] and text_width(out[-1] + word, high) > room:
+                out.append("" if word == " " else word)
+            else:
+                out[-1] += word
+        return out
     for word in line.split(" "):
         longer = word if not out[-1] else out[-1] + " " + word
         if out[-1] and text_width(longer, high) > room:
@@ -5519,7 +5540,7 @@ def _dxf_level(dxf, dim, origin, middle, high, text):
     """A dimension laid out the ASME way (Y14.5): its text level, in a gap of its line, or at the
     level end of a round one's leader. False for an angle (written as ISO's)."""
     layer = "DIMENSIONS"
-    wide = high * (NOTE_CHAR * len(text) + 0.8)  # (the text and a little air)
+    wide = high * (NOTE_CHAR * core.letter_count(text) + 0.8)  # (the text and a little air)
     tall = high * 1.8
     lx, ly = middle
     view = dim.References2D[0][0]

@@ -13,32 +13,38 @@ from . import simulation_event_core as event
 from . import simulation_nonlinear_core as nl
 from . import simulation_results_core as rcore
 from . import simulation_setup_core as score
+from .i18n import pair, shown, tfmt, tjoin, tr
 
 FOLLOWS, OWN = "study", "own"
-CURVE_CHOICES = ((FOLLOWS, "Follows the study"), (OWN, "Own table"))
+CURVE_CHOICES = ((FOLLOWS, tr("Follows the study")), (OWN, tr("Own table")))
 # The columns of a load curve's table: (title, family of simulation_setup_core.QUANTITIES, unit shown)
-CURVE_COLUMNS = (("Time (0 to 1)", "number", None), ("Share (1 = all)", "number", None))
+CURVE_COLUMNS = ((tr("Time (0 to 1)"), "number", None), (tr("Share (1 = all)"), "number", None))
 MODEL_TIPS = {
-    "auto": "What its data allows: a rubber stretches as rubber, a material with a yield strength yields, "
-    "any other one stays elastic",
-    "elastic": "It springs back whatever the stress is",
-    "plastic": "It springs back up to its yield strength and stays bent past it",
-    "curve": "It springs back up to the table's first stress and then follows the table",
-    "neo_hooke": "A rubber in its simplest form: good up to about 50 % of stretch",
-    "mooney": "A rubber described by two numbers from its data sheet: good up to about 100 % of stretch",
+    "auto": tr("What its data allows: a rubber stretches as rubber, a material with a yield strength yields, "
+    "any other one stays elastic"),
+    "elastic": tr("It springs back whatever the stress is"),
+    "plastic": tr("It springs back up to its yield strength and stays bent past it"),
+    "curve": tr("It springs back up to the table's first stress and then follows the table"),
+    "neo_hooke": tr("A rubber in its simplest form: good up to about 50 % of stretch"),
+    "mooney": tr("A rubber described by two numbers from its data sheet: good up to about 100 % of stretch"),
 }
 NUMBER_TIPS = {
-    "yield": "The stress at which it starts to stay bent",
-    "tangent": "How fast the stress still rises past the yield point, over the whole strain. 0: it "
-    "stretches at the yield stress",
-    "c10": "The first stiffness of the rubber's data sheet: half its shear modulus (Neo-Hookean)",
-    "c01": "The second stiffness of the rubber's data sheet",
-    "d1": "How easily it changes volume: 2 / bulk modulus. Fusion's D1 is the bulk modulus / 2: enter "
-    "1 / that number here. Empty: from the material's Poisson's ratio",
+    "yield": tr("The stress at which it starts to stay bent"),
+    "tangent": tr("How fast the stress still rises past the yield point, over the whole strain. 0: it "
+    "stretches at the yield stress"),
+    "c10": tr("The first stiffness of the rubber's data sheet: half its shear modulus (Neo-Hookean)"),
+    "c01": tr("The second stiffness of the rubber's data sheet"),
+    "d1": tr("How easily it changes volume: 2 / bulk modulus. Fusion's D1 is the bulk modulus / 2: enter "
+    "1 / that number here. Empty: from the material's Poisson's ratio"),
 }
 
 
 # -- a table typed by hand -------------------------------------------------------------------------
+def _heading(title):
+    """A column's name without what stands behind it in brackets."""
+    return pair(title.split(" (")[0], shown(title).split(" (")[0])
+
+
 def table_rows(texts, columns):
     """([[number, ...], ...], what is wrong or "") of a table's cells: texts one list per row, columns
     as CURVE_COLUMNS. A cell nobody typed in is given as its number, exactly. The numbers are in the
@@ -48,14 +54,14 @@ def table_rows(texts, columns):
         if not any(str("" if t is None else t).strip() for t in row):
             continue
         values = []
-        for text, (title, family, shown) in zip(row, columns):
+        for text, (title, family, unit) in zip(row, columns):
             if isinstance(text, float):
                 values.append(text)
                 continue
             try:
-                values.append(score.parse_quantity(text, family, shown))
+                values.append(score.parse_quantity(text, family, unit))
             except core.SimulationError as exc:
-                return out, "Row %d, %s: %s" % (number, title.split(" (")[0], exc)
+                return out, tr("Row {number}, {column}: {error}", number=number, column=_heading(title), error=str(exc))
         out.append(values)
     return out, ""
 
@@ -76,7 +82,7 @@ def next_row(rows):
 
 def stress_columns(unit):
     """The columns of a stress-strain table in a design that shows stress in `unit`."""
-    return (("True Stress (%s)" % unit, "pressure", unit), ("Plastic Strain", "number", None))
+    return ((tr("True Stress ({unit})", unit=unit), "pressure", unit), (tr("Plastic Strain"), "number", None))
 
 
 def next_stress_row(rows):
@@ -101,14 +107,14 @@ def own_curve(category, kind):
 def curve_form(study_points, moves):
     """What the Load Curve row of a dialog shows in a study with a load curve of its own
     (simulation_steps_settings.CurveRows). moves: it is a movement, not a load."""
-    what = "movement" if moves else "load"
     return {
-        "title": "Load Curve",
+        "title": tr("Load Curve"),
         "follows": dict(CURVE_CHOICES)[FOLLOWS],
-        "tip": "How it comes on: along the load curve of the Study Settings, or along a table of its own",
+        "tip": tr("How it comes on: along the load curve of the Study Settings, or along a table of its own"),
         "columns": CURVE_COLUMNS,
-        "table_tip": "Time: 0 is the start of the study, 1 its end. Share: 1 is the whole %s, 0.5 half of "
-        "it" % what,
+        "table_tip": tr("Time: 0 is the start of the study, 1 its end. Share: 1 is the whole movement, 0.5 half of it")
+        if moves
+        else tr("Time: 0 is the start of the study, 1 its end. Share: 1 is the whole load, 0.5 half of it"),
         "starting": study_points,
         "next_row": next_row,
         "problem": nl.curve_problem,
@@ -152,7 +158,7 @@ def read_number(text, field):
             return score.parse_quantity(text, family, shown), ""
         return score.parse_quantity(text, "number") / score.unit_factor("pressure", shown[2:]), ""
     except core.SimulationError as exc:
-        return None, "%s: %s" % (title, exc)
+        return None, tfmt("{number}: {error}", number=title, error=str(exc))
 
 
 def from_material(model, props):
@@ -180,7 +186,7 @@ def said(name, props, choice, unit):
     if wrong:
         return "", wrong
     made = nl.behaviour(name, props, choice, stress)
-    return made["said"] or "%s stays elastic: it springs back whatever the stress is." % name, ""
+    return made["said"] or tr("{material} stays elastic: it springs back whatever the stress is.", material=name), ""
 
 
 def starting_table(props):
@@ -200,7 +206,7 @@ def short_model(props, choice):
     model = (choice or {}).get("model", "auto")
     if model != "auto":
         return titles[model]
-    return "%s (%s)" % (titles["auto"], titles[nl.model_of(props, choice)].lower())
+    return tfmt("{choice} ({model})", choice=titles["auto"], model=titles[nl.model_of(props, choice)].lower())
 
 
 # -- the results -----------------------------------------------------------------------------------
@@ -217,7 +223,7 @@ def verdict(kind, done, length="mm", stress="MPa"):
     mm, mpa = writers(length, stress)
     state = nl.short(kind, done, mm)[0]
     words = nl.sentences(kind, done, mm, mpa)
-    return state, (words[0] if words else "No results."), words[1:]
+    return state, (words[0] if words else tr("No results.")), words[1:]
 
 
 def largest(done, key="displacement"):
@@ -230,8 +236,8 @@ def largest(done, key="displacement"):
     return max(rows) if rows else None
 
 
-SPEED_HEAD = "Highest speed (%s)"
-MOMENT_HEADS = ("Moment", "Largest movement (%s)", "Highest stress (%s)", "Permanent strain (%)")
+SPEED_HEAD = tr("Highest speed (%s)")
+MOMENT_HEADS = (tr("Moment", about="a point in time"), tr("Largest movement (%s)"), tr("Highest stress (%s)"), tr("Permanent strain (%)"))
 
 
 def moment_table(kind, done, length="mm", stress="MPa", speed="m/s"):
@@ -264,37 +270,37 @@ def moment_table(kind, done, length="mm", stress="MPa", speed="m/s"):
 def curve_words(kind, data):
     """What the lists say of an item (its data) that comes on along a curve of its own ("" for one that
     follows the study's)."""
-    return ", own load curve" if nl.stepped(kind) and data.get("curve") else ""
+    return tr(", own load curve", about="behind the name of a load in a list") if nl.stepped(kind) and data.get("curve") else ""
 
 
 def setting_rows(kind, opts):
     """[(name, value)] of the settings only these studies have, for the report."""
     if kind == nl.QUASI:
         return [
-            ("Result intervals per step", core.fmt(opts["step_intervals"])),
-            ("Friction", core.fmt(opts["friction"])),
+            (tr("Result intervals per step"), core.fmt(opts["step_intervals"])),
+            (tr("Friction"), core.fmt(opts["friction"])),
         ]
     if kind == nl.EVENT:
-        damping = "none"
+        damping = tr("none")
         if opts["rayleigh"]:
-            damping = "Rayleigh, alpha %s 1/s, beta %s s" % (
-                core.fmt(opts["rayleigh_alpha"]),
-                core.fmt(opts["rayleigh_beta"]),
+            damping = tr(
+                "Rayleigh, alpha {alpha} 1/s, beta {beta} s",
+                alpha=core.fmt(opts["rayleigh_alpha"]),
+                beta=core.fmt(opts["rayleigh_beta"]),
             )
         return [
-            ("Total event duration", event.time_text(opts["event_duration"])),
-            ("Result intervals", core.fmt(opts["event_intervals"])),
-            ("Friction", core.fmt(opts["friction"])),
-            ("Damping", damping),
+            (tr("Total event duration"), event.time_text(opts["event_duration"])),
+            (tr("Result intervals"), core.fmt(opts["event_intervals"])),
+            (tr("Friction"), core.fmt(opts["friction"])),
+            (tr("Damping"), damping),
         ]
     if kind != nl.NONLINEAR:
         return []
     said = curve_title(opts["load_curve"])
     if opts["load_curve"] == "table":
-        said += ": " + ", ".join(
-            "%s at %s" % (nl.share_text(m), core.fmt(t)) for t, m in opts["load_table"]
-        )
-    return [("Number of steps", core.fmt(opts["steps"])), ("Load curve", said)]
+        points = [tr("{share} at {time}", share=nl.share_text(m), time=core.fmt(t)) for t, m in opts["load_table"]]
+        said = tfmt("{curve}: {points}", curve=said, points=tjoin(", ", points))
+    return [(tr("Number of steps"), core.fmt(opts["steps"])), (tr("Load curve"), said)]
 
 
 AXES = ("X", "Y", "Z")
@@ -341,10 +347,10 @@ def highest_force(done, name):
 
 
 # -- the energies of an event ----------------------------------------------------------------------
-ENERGY = "Energy"
+ENERGY = "Energy"  # no-tr (what the curve shows, compared with a constraint's name)
 ENERGY_NOTE = (
-    "What moves has kinetic energy, what is bent or squeezed has internal energy; friction and damping "
-    "take some for good. Without loads their sum stays as it was at the start."
+    tr("What moves has kinetic energy, what is bent or squeezed has internal energy; friction and damping "
+    "take some for good. Without loads their sum stays as it was at the start.")
 )
 
 
@@ -373,20 +379,19 @@ def energy_lines(done):
     taken = [abs(r.get("friction") or 0.0) + abs(r.get("damping") or 0.0) for r in rows]
     kinetic = [r["kinetic"] for r in rows]
     internal = [r["internal"] + (r.get("contact") or 0.0) for r in rows]
-    out = [("Kinetic", kinetic), ("Internal", internal)]
+    out = [(tr("Kinetic"), kinetic), (tr("Internal", about="energy"), internal)]
     if max(taken, default=0.0) > 1e-3 * max(kinetic + internal, default=0.0):
-        out.append(("Lost", taken))
+        out.append((tr("Lost"), taken))
     else:
         taken = [0.0] * len(rows)
-    return out + [("Sum", [sum(v) for v in zip(kinetic, internal, taken)])]
+    return out + [(tr("Sum"), [sum(v) for v in zip(kinetic, internal, taken)])]
 
 
 def energy_said(done):
     """How far the solve can be trusted, by its energy."""
     found = done.get("energy") or {}
     return event.energy_sentence(found.get("drift", 0.0), found.get("at", 0.0), found.get("rubs")) or (
-        "The energy adds up within %s %%: the time steps are short enough."
-        % core.fmt(100.0 * event.DRIFT_SAID)
+        tr("The energy adds up within {percent} %: the time steps are short enough.", percent=core.fmt(100.0 * event.DRIFT_SAID))
     )
 
 
@@ -399,14 +404,14 @@ def reaction_lines(found):
         for name, values in zip(AXES, found[1:])
         if max((abs(v) for v in values), default=0.0) > 0.01 * most
     ]
-    return axes if len(axes) == 1 else [("Total", found[0])] + axes
+    return axes if len(axes) == 1 else [(tr("Total"), found[0])] + axes
 
 
 def x_text(kind, rows):
     """A function that names the moment nearest to a time."""
 
     if kind == nl.EVENT:  # (its curves have more places than there are moments)
-        return lambda time: "The start" if time <= 0 else event.time_text(time)
+        return lambda time: tr("The start", about="the first moment of an event") if time <= 0 else event.time_text(time)
 
     def said(time):
         row = min(rows, key=lambda r: abs(r["seconds"] - time))
@@ -418,18 +423,13 @@ def x_text(kind, rows):
 TIME_UNITS = (("s", 1.0), ("ms", 1e-3), ("µs", 1e-6))  # an event's
 
 
-def over(kind):
-    """What a curve of a study runs over, in a sentence."""
-    return "the time" if kind == nl.EVENT else "the steps"
-
-
 def x_unit(kind, rows):
     """(name under the curve's bottom axis, its size in the moments' unit)."""
     if kind == nl.NONLINEAR:
         even = all(abs(r.get("share", r["seconds"]) - r["seconds"]) < 1e-6 for r in rows)
-        return ("% of the load" if even else "% of the way through the study"), 0.01
+        return (tr("% of the load") if even else tr("% of the way through the study")), 0.01
     if kind == nl.QUASI:
-        return "Step", 1.0
+        return tr("Step", about="one step of a solution, in which the load changes"), 1.0
     end = rows[-1]["seconds"]
     return next((u for u in TIME_UNITS if end >= 2 * u[1]), TIME_UNITS[-1])
 
@@ -451,5 +451,5 @@ def curve_highest(name, times, values, unit, kind, rows):
     """ "The most of the whole part: 12 MPa at 40 % of the load."; values already in `unit`."""
     k = max(range(len(values)), key=lambda i: values[i])
     where = x_text(kind, rows)(times[k])
-    where = where[:1].lower() + where[1:]
-    return "%s: %s (%s)." % (name, rcore.with_unit(values[k], unit), where)
+    where = pair(where[:1].lower() + where[1:], shown(where))  # stays-english
+    return tfmt("{curve}: {value} ({moment}).", curve=name, value=rcore.with_unit(values[k], unit), moment=where)

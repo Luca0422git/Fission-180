@@ -6,10 +6,11 @@ undo step, Cancel puts every value back."""
 from . import drawing, drawing_arrange, drawing_ui, drawing_tools_ui
 from . import drawing_arrange_core as core
 from .compat import QtWidgets
+from .i18n import tr
 
 
 class ArrangePanel(drawing_ui.DrawingPanel):
-    title = "Arrange Dimensions"
+    title = tr("Arrange Dimensions")
     icon = "dw_dimension"
     last = None
 
@@ -25,13 +26,13 @@ class ArrangePanel(drawing_ui.DrawingPanel):
         self.arranged = False
         self.type = QtWidgets.QComboBox()
         self.type.setObjectName("Fission180DrawingArrangeType")
-        self.type.addItem("Stack", "stack")
-        self.type.addItem("Align", "align")
+        self.type.addItem(tr("Stack"), "stack")
+        self.type.addItem(tr("Align"), "align")
         self.spacing = drawing_ui.LengthBox(page, 1.0, 100.0, drawing_arrange.SPACING)
         self.spacing.setKeyboardTracking(False)
         self.spacing.setObjectName("Fission180DrawingArrangeSpacing")
-        self.layout.addRow("Type", self.type)
-        self.layout.addRow("Spacing", self.spacing)
+        self.layout.addRow(tr("Type"), self.type)
+        self.layout.addRow(tr("Spacing"), self.spacing)
         self.type.currentIndexChanged.connect(self._changed)
         self.spacing.valueChanged.connect(self._changed)
         self.finish_layout()
@@ -47,11 +48,11 @@ class ArrangePanel(drawing_ui.DrawingPanel):
 
     def _say(self):
         if self.base is None:
-            self.say("Click the base dimension: the one that stays where it is.")
+            self.say(tr("Click the base dimension: the one that stays where it is."))
         elif not self.picked:
-            self.say("Click the dimensions to arrange with it.")
+            self.say(tr("Click the dimensions to arrange with it."))
         else:
-            self.say("%d arranged. Click more, or one again to let it go." % len(self.picked))
+            self.say(tr("{count} arranged. Click more, or one again to let it go.", count="%d" % (len(self.picked)),))
 
     def _back(self):
         """Every value where it was before the dialog."""
@@ -92,7 +93,7 @@ class ArrangePanel(drawing_ui.DrawingPanel):
             return True
         dim = drawing_arrange.dimension_at(self.page, point)
         if dim is None:
-            self.message.setText("Click a length or an angle dimension.")
+            self.message.setText(tr("Click a length or an angle dimension."))
             return True
         if drawing.same(dim, self.base):
             self._back()
@@ -123,7 +124,7 @@ class ArrangePanel(drawing_ui.DrawingPanel):
     def accept(self):
         if not self.arranged:
             if not self.message.text():
-                self.message.setText("Click a base dimension, then the ones to arrange with it.")
+                self.message.setText(tr("Click a base dimension, then the ones to arrange with it."))
             return False
         return super().accept()
 
@@ -135,8 +136,8 @@ def _text_at(dim):
 
 
 class ArrangeCommand(drawing_ui._Base):
-    title = "Arrange Dimensions"
-    tip = "Space dimensions evenly from a base dimension, or put them on one line"
+    title = tr("Arrange Dimensions")
+    tip = tr("Space dimensions evenly from a base dimension, or put them on one line")
     icon = "dw_dimension"
 
     def run(self):

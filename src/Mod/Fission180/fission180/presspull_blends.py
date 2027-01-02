@@ -23,6 +23,7 @@ Press Pull moves the faces as before.
 
 import math
 from . import blend_beside, merge_faces, shape_id
+from .i18n import tr
 
 TOL = 1e-6
 ANGLE = math.radians(2.0)  # two faces this close in direction meet smoothly
@@ -642,8 +643,8 @@ def change_radius(base, faces, distance, refine=True):
         # only the balls where rounds meet at corners: moved alone they leave steps around
         # them (and took seconds to fail); they follow the rounds next to them
         raise core.PressPullError(
-            "This face is where rounds meet at a corner. Pick the rounds next to it to "
-            "change their radius."
+            tr("This face is where rounds meet at a corner. Pick the rounds next to it to "
+            "change their radius.")
         )
     radii = {round(new_radius(index.faces[i], distance), 9) for i in rounds}
     if len(radii) != 1:
@@ -651,8 +652,8 @@ def change_radius(base, faces, distance, refine=True):
     rad = radii.pop()
     if rad <= 1e-3:
         raise core.PressPullError(
-            "Pulling this round by %g mm would make its radius %g mm: it would disappear. "
-            "Use a smaller distance." % (distance, rad)
+            tr("Pulling this round by {distance} mm would make its radius {radius} mm: it would disappear. "
+            "Use a smaller distance.", distance="%g" % (distance,), radius="%g" % (rad,))
         )
     # the corner balls and rounds joined smoothly to the picked ones go and come back too
     blends = list(picked)
@@ -699,7 +700,7 @@ def change_radius(base, faces, distance, refine=True):
             shape = blend_beside.round_edges(shape, edges, groups[key][0][0])
         except Exception:
             raise core.PressPullError(
-                "A round of %g mm does not fit here. Use a smaller distance." % groups[key][0][0]
+                tr("A round of {radius} mm does not fit here. Use a smaller distance.", radius="%g" % groups[key][0][0])
             )
         if shape.isNull() or not shape.isValid():
             return None

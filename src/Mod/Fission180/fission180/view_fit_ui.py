@@ -5,13 +5,14 @@ Std_ViewFitAll framed the grids too and zoomed in on a point in an empty design.
 import FreeCADGui as Gui
 
 from . import commands, log, ui_icon_path, view_fit, warn
+from .i18n import tr
 
 
 class FitCommand:
     def GetResources(self):
         return {
-            "MenuText": "Fit",
-            "ToolTip": "Fit the design (or the sketch being edited) to the view",
+            "MenuText": tr("Fit"),
+            "ToolTip": tr("Fit the design (or the sketch being edited) to the view"),
         }
 
     def IsActive(self):
@@ -28,7 +29,7 @@ class FitCommand:
                     view_fit.show_in_vr(view_fit.shown_box())
                 log("fit")
             else:
-                commands.tell("There is no 3D view to fit.")
+                commands.tell(tr("There is no 3D view to fit."))
         except Exception as exc:
             warn("Fit failed: %s" % exc)
 
@@ -60,6 +61,6 @@ def _zoom(text, tip, closer):
 
 COMMANDS = {
     "Fission180_Fit": FitCommand,
-    "Fission180_ZoomIn": _zoom("Zoom In", "Come closer to the middle of the view (Ctrl++)", True),
-    "Fission180_ZoomOut": _zoom("Zoom Out", "Go back from the middle of the view (Ctrl+-)", False),
+    "Fission180_ZoomIn": _zoom(tr("Zoom In"), tr("Come closer to the middle of the view (Ctrl++)"), True),
+    "Fission180_ZoomOut": _zoom(tr("Zoom Out"), tr("Go back from the middle of the view (Ctrl+-)"), False),
 }

@@ -1,0 +1,4508 @@
+# Fission 180 in Japanese (日本語): sheetmetal-plastic.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/flat_mode.py
+msgid "VR is off on this phone or tablet: Fission runs flat here, and VR never starts in this run (one 3D drawing at a time)"
+msgstr "このスマートフォンまたはタブレットではVRはオフです。Fissionは通常の画面で動作し、今回の実行中にVRが起動することはありません（3Dの描画先は一度に1つだけです）"
+
+#: fission180/flat_mode_core.py
+msgid "Capture Image does not work on a phone or tablet: here the 3D view can only draw on the screen, not into a picture file. To keep a picture of your design, take a screenshot (on most phones and tablets: hold the power and volume-down buttons together), or open the design on a computer and use Capture Image there."
+msgstr "「画像をキャプチャ」は、スマートフォンやタブレットでは使えません。ここでは3Dビューを画面に描画することしかできず、画像ファイルには描画できません。デザインの画像を残すには、スクリーンショットを撮るか（多くの機種では、電源ボタンと音量を下げるボタンを同時に長押しします）、パソコンでデザインを開いて「画像をキャプチャ」を使ってください。"
+
+#: fission180/flat_mode_core.py
+msgid "Press Back again to quit Fission 180"
+msgstr "Fission 180 を終了するには、もう一度「戻る」を押してください"
+
+#: fission180/flat_mode_core.py
+msgid "Publishing a video does not work on a phone or tablet: here the 3D view can only draw on the screen, not into a video file. To make the video, open the design on a computer and publish it there."
+msgstr "動画の出力は、スマートフォンやタブレットでは使えません。ここでは3Dビューを画面に描画することしかできず、動画ファイルには描画できません。動画を作成するには、パソコンでデザインを開いて出力してください。"
+
+#: fission180/flat_mode_core.py
+msgid "Saving a simulation's animation does not work on a phone or tablet: here the 3D view can only draw on the screen, not into an animation file. To save it, open the design on a computer and save the animation there."
+msgstr "シミュレーションのアニメーションの保存は、スマートフォンやタブレットでは使えません。ここでは3Dビューを画面に描画することしかできず、アニメーションファイルには描画できません。保存するには、パソコンでデザインを開いてアニメーションを保存してください。"
+
+#: fission180/flatpattern.py
+msgid "a flat pattern is made of a sheet metal body: use Convert to Sheet Metal first"
+msgstr "フラットパターンはシートメタルのボディから作成します。先に「シートメタルに変換」を使ってください"
+
+#: fission180/flatpattern.py
+msgid "the flat pattern has no shape: it could not be computed"
+msgstr "フラットパターンに形状がありません。計算できませんでした"
+
+#: fission180/flatpattern.py
+msgid "the flat pattern has no solid to export"
+msgstr "フラットパターンに、エクスポートするソリッドがありません"
+
+#: fission180/flatpattern.py
+msgid "the flat pattern has no top face"
+msgstr "フラットパターンに上面がありません"
+
+#: fission180/flatpattern.py
+msgid "the flat pattern's body is gone"
+msgstr "フラットパターンのボディがなくなりました"
+
+#: fission180/flatpattern.py
+msgid "the stationary face is gone after an edit: lay the flat pattern from another top or bottom face (right-click it in the browser > Edit Flat Pattern)"
+msgstr "編集後に固定面がなくなりました。別の上面または下面を基準にフラットパターンを展開してください（ブラウザーで右クリック > 「フラットパターンを編集」）"
+
+#: fission180/flatpattern.py
+msgid "this component already has a flat pattern ({other}): Fusion keeps one per component; delete it to make a new one"
+msgstr "このコンポーネントにはすでにフラットパターン（{other}）があります。Fusionと同じく、コンポーネントごとに1つだけです。新しく作成するには、既存のものを削除してください"
+
+#: fission180/flatpattern.py
+msgid "{body} has no solid to lay flat"
+msgstr "「{body}」には展開するソリッドがありません"
+
+#: fission180/flatpattern.py
+msgid "{body} is unfolded ({unfold}): Refold it first, a flat pattern is made of the folded part"
+msgstr "「{body}」は展開されています（{unfold}）。フラットパターンは曲げた状態の部品から作成するため、先に「曲げ戻し」を使ってください"
+
+#: fission180/flatpattern.py
+msgid "{flat} cannot be computed: it has no shape."
+msgstr "「{flat}」を計算できません。形状がありません。"
+
+#: fission180/flatpattern.py
+msgid "{flat} cannot be computed: {error}."
+msgstr "「{flat}」を計算できません：{error}。"
+
+#: fission180/flatpattern.py
+msgid "{flat} is laid flat without {steps}, which fails: put that right before you cut it out."
+msgid_plural "{flat} is laid flat without {steps}, which fail: put that right before you cut it out."
+msgstr[0] "「{flat}」は、失敗しているステップ（{steps}）を除いて展開されています。切り出す前に修正してください。"
+
+#: fission180/flatpattern_drawing.py
+#: fission180/flatpattern_drawing_ui.py
+msgid "Click a bend centre line of a flat pattern view."
+msgstr "フラットパターンビューの曲げ中心線をクリックしてください。"
+
+#: fission180/flatpattern_drawing.py
+msgid "Pick a view of a flat pattern (it shows its bends)."
+msgstr "フラットパターンのビュー（曲げが表示されているもの）を選択してください。"
+
+#: fission180/flatpattern_drawing.py
+msgid "That bend has its note already."
+msgstr "この曲げにはすでに注記があります。"
+
+#: fission180/flatpattern_drawing.py
+msgid "That flat pattern has no bends."
+msgstr "このフラットパターンには曲げがありません。"
+
+#: fission180/flatpattern_drawing.py
+msgid "That flat pattern has no such bend."
+msgstr "このフラットパターンにその曲げはありません。"
+
+#: fission180/flatpattern_drawing.py
+msgid "This drawing already has a bend table."
+msgstr "この図面にはすでに曲げ表があります。"
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "A bend table needs a view of a flat pattern: make a drawing of the flat pattern (New Drawing > Contents Select > Flat Pattern)."
+msgstr "曲げ表にはフラットパターンのビューが必要です。フラットパターンの図面を作成してください（「新規図面」の「内容」 > 「選択」 > 「フラットパターン」）。"
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "A table of a flat pattern view's bends, with their identifiers"
+msgstr "フラットパターンビューの曲げを、識別記号とともに表にします"
+
+#: fission180/flatpattern_drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Bend Note"
+msgstr "曲げ注記"
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "Bend notes go on a view of a flat pattern: make a drawing of the flat pattern (New Drawing > Contents Select > Flat Pattern)."
+msgstr "曲げ注記はフラットパターンのビューに付けます。フラットパターンの図面を作成してください（「新規図面」の「内容」 > 「選択」 > 「フラットパターン」）。"
+
+#: fission180/flatpattern_drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Bend Table"
+msgstr "曲げ表"
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "Click a bend centre line of the flat pattern view."
+msgstr "フラットパターンビューの曲げ中心線をクリックしてください。"
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "Click bend centre lines of a flat pattern view: each gets its direction, angle and radius"
+msgstr "フラットパターンビューの曲げ中心線をクリックすると、それぞれに方向、角度、半径が付きます"
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "Open a drawing first."
+msgstr "先に図面を開いてください。"
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "That is not a bend centre line: click the dash-dot line."
+msgstr "これは曲げ中心線ではありません。一点鎖線をクリックしてください。"
+
+#: fission180/flatpattern_drawing_ui.py
+msgid "{count} bend note(s). Click more bend centre lines, then OK."
+msgstr "曲げ注記{count}個。さらに曲げ中心線をクリックするか、「OK」をクリックしてください。"
+
+#: fission180/flatpattern_ui.py
+msgid "A flat pattern is made of a sheet metal body: make a Flange or use Convert to Sheet Metal first."
+msgstr "フラットパターンはシートメタルのボディから作成します。先に「フランジ」を作成するか、「シートメタルに変換」を使ってください。"
+
+#: fission180/flatpattern_ui.py
+msgid "Back to the folded part"
+msgstr "曲げた状態の部品に戻ります"
+
+#: fission180/flatpattern_ui.py
+msgid "Convert Splines to Polylines"
+msgstr "スプラインをポリラインに変換"
+
+#: fission180/flatpattern_ui.py
+#: fission180/ribbon_config.py
+msgid "Create Flat Pattern"
+msgstr "フラットパターンを作成"
+
+#: fission180/flatpattern_ui.py
+msgid "DXF (*.dxf)"
+msgstr "DXF (*.dxf)"
+
+#: fission180/flatpattern_ui.py
+msgid "Export bend center lines"
+msgstr "曲げ中心線をエクスポート"
+
+#: fission180/flatpattern_ui.py
+msgid "Export bend extent lines"
+msgstr "曲げ範囲線をエクスポート"
+
+#: fission180/flatpattern_ui.py
+#: fission180/ribbon_config.py
+msgid "Export STEP"
+msgstr "STEPをエクスポート"
+
+#: fission180/flatpattern_ui.py
+#: fission180/insert_ui.py
+#: fission180/manufacture_post_ui.py
+#: fission180/prefs_core.py
+msgid "File"
+msgstr "ファイル"
+
+#: fission180/flatpattern_ui.py
+#: fission180/ribbon_config.py
+msgid "Finish Flat Pattern"
+msgstr "フラットパターンを終了"
+
+#: fission180/flatpattern_ui.py
+msgid "Flat pattern saved as {file}"
+msgstr "フラットパターンを{file}として保存しました"
+
+#: fission180/flatpattern_ui.py
+msgid "Flat: {size}, {bends}, thickness {thickness}."
+msgstr "フラットパターン：{size}、{bends}、厚さ {thickness}。"
+
+#: fission180/flatpattern_ui.py
+msgid "Lay the open flat pattern from another top or bottom face"
+msgstr "開いているフラットパターンを、別の上面または下面を基準に展開します"
+
+#: fission180/flatpattern_ui.py
+msgid "Lay the sheet metal part flat from a top or bottom face"
+msgstr "上面または下面を基準に、シートメタルの部品を平らに展開します"
+
+#: fission180/flatpattern_ui.py
+msgid "Open a flat pattern first (double-click it in the browser)."
+msgstr "先にフラットパターンを開いてください（ブラウザーでダブルクリックします）。"
+
+#: fission180/flatpattern_ui.py
+msgid "Open a flat pattern first: double-click it in the browser."
+msgstr "先にフラットパターンを開いてください。ブラウザーでダブルクリックします。"
+
+#: fission180/flatpattern_ui.py
+msgid "Pick a flat top or bottom face of a wall: it lies on XY."
+msgstr "壁の平らな上面または下面を選択してください。その面がXY平面に置かれます。"
+
+#: fission180/flatpattern_ui.py
+msgid "Pick the stationary face first."
+msgstr "先に固定面を選択してください。"
+
+#: fission180/flatpattern_ui.py
+msgid "Stationary Face"
+msgstr "固定面"
+
+#: fission180/flatpattern_ui.py
+msgid "STEP (*.step *.stp)"
+msgstr "STEP (*.step *.stp)"
+
+#: fission180/flatpattern_ui.py
+msgid "The flat solid at full size, for CAM or a cutting shop's CAD."
+msgstr "CAMや切断業者のCAD用に、平らなソリッドを実寸で書き出します。"
+
+#: fission180/flatpattern_ui.py
+msgid "The open flat pattern as a STEP solid, at full size"
+msgstr "開いているフラットパターンを、実寸のSTEPソリッドで書き出します"
+
+#: fission180/flatpattern_ui.py
+msgid "The open flat pattern as DXF, bend lines on their own layers"
+msgstr "開いているフラットパターンをDXFで書き出します。曲げ線は専用のレイヤーに入ります"
+
+#: fission180/flatpattern_ui.py
+msgid "{n} bend ({up} up, {down} down)"
+msgid_plural "{n} bends ({up} up, {down} down)"
+msgstr[0] "曲げ{n}か所（上曲げ{up}、下曲げ{down}）"
+
+#: fission180/flatpattern_ui.py
+msgid "{n} bend down"
+msgid_plural "{n} bends down"
+msgstr[0] "下曲げ{n}か所"
+
+#: fission180/flatpattern_ui.py
+msgid "{n} bend up"
+msgid_plural "{n} bends up"
+msgstr[0] "上曲げ{n}か所"
+
+#: fission180/flatpattern_ui.py
+msgid "⚠ Give the file a name."
+msgstr "⚠ ファイルに名前を付けてください。"
+
+#: fission180/flatpattern_ui.py
+msgid "⚠ The DXF could not be written: {error}"
+msgstr "⚠ DXFを書き出せませんでした。{error}"
+
+#: fission180/flatpattern_ui.py
+msgid "⚠ The part of this flat pattern is gone."
+msgstr "⚠ このフラットパターンの部品がなくなりました。"
+
+#: fission180/flatpattern_ui.py
+msgid "⚠ The STEP file could not be written: {error}"
+msgstr "⚠ STEPファイルを書き出せませんでした。{error}"
+
+#: fission180/flatpattern_ui.py
+msgid "⚠ This component already has a flat pattern (Fusion keeps one per component): double-click it in the browser to open it, or right-click it > Edit Flat Pattern to lay it from another face."
+msgstr "⚠ このコンポーネントにはすでにフラットパターンがあります（Fusionと同じく、コンポーネントごとに1つだけです）。開くにはブラウザーでダブルクリックし、別の面を基準に展開するには右クリックして「フラットパターンを編集」を選択してください。"
+
+#: fission180/flatpattern_ui.py
+msgid "⚠ {file} exists: OK again replaces it."
+msgstr "⚠ {file}はすでに存在します。もう一度「OK」をクリックすると置き換えます。"
+
+#: fission180/plastic.py
+msgid "'{name}' is assigned to {components}; assign another rule first"
+msgstr "「{name}」は{components}に割り当てられています。先に別のルールを割り当ててください"
+
+#: fission180/plastic.py
+msgid "'{name}' is one of Fission 180's own library rules: it cannot be deleted"
+msgstr "「{name}」はFission 180 に組み込みのライブラリルールのため、削除できません"
+
+#: fission180/plastic.py
+msgid "'{name}' is the default rule: set another rule as default first"
+msgstr "「{name}」は既定のルールです。先に別のルールを既定に設定してください"
+
+#: fission180/plastic.py
+msgid "no library rule named '{name}'"
+msgstr "「{name}」という名前のルールはライブラリにありません"
+
+#: fission180/plastic.py
+msgid "no plastic rule named '{name}' (there are: {rules})"
+msgstr "「{name}」という名前のプラスチックルールはありません（使用できるルール：{rules}）"
+
+#: fission180/plastic_advice.py
+msgid "Cancelled: the bodies were not checked. Change a setting to check them."
+msgstr "キャンセルしました。ボディは確認されていません。確認するには、いずれかの設定を変更してください。"
+
+#: fission180/plastic_advice.py
+msgid "Checking {n} body against the plastic rules."
+msgid_plural "Checking {n} bodies against the plastic rules."
+msgstr[0] "{n}個のボディをプラスチックルールと照合しています。"
+
+#: fission180/plastic_advice.py
+msgid "Design Advice could not check this design."
+msgstr "「デザインアドバイス」でこのデザインを確認できませんでした。"
+
+#: fission180/plastic_advice.py
+msgid "Looking which bodies have changed."
+msgstr "変更されたボディを調べています。"
+
+#: fission180/plastic_advice.py
+msgid "Pick the bodies to check (bodies of components with a plastic rule)."
+msgstr "確認するボディを選択してください（プラスチックルールのあるコンポーネントのボディ）。"
+
+#: fission180/plastic_advice_core.py
+msgid "Draft {angle} deg"
+msgstr "抜き勾配 {angle}°"
+
+#: fission180/plastic_advice_core.py
+msgid "Issues: {issues}"
+msgstr "問題：{issues}"
+
+#: fission180/plastic_advice_core.py
+msgid "Knife edge"
+msgstr "ナイフエッジ"
+
+#: fission180/plastic_advice_core.py
+msgid "Knife edge: {angle} deg"
+msgstr "ナイフエッジ：{angle}°"
+
+#: fission180/plastic_advice_core.py
+msgid "Knife Edges"
+msgstr "ナイフエッジ"
+
+#: fission180/plastic_advice_core.py
+msgid "No issues: the design follows its plastic rule."
+msgstr "問題はありません。デザインはプラスチックルールに従っています。"
+
+#: fission180/plastic_advice_core.py
+msgid "Thickness Variation"
+msgstr "肉厚のばらつき"
+
+#: fission180/plastic_advice_core.py
+msgid "Thickness varies: {thickness} mm"
+msgstr "肉厚が不均一です：{thickness} mm"
+
+#: fission180/plastic_advice_core.py
+msgid "Too thick: {thickness} mm"
+msgstr "厚すぎます：{thickness} mm"
+
+#: fission180/plastic_advice_core.py
+msgid "Too thin: {thickness} mm"
+msgstr "薄すぎます：{thickness} mm"
+
+#: fission180/plastic_advice_core.py
+msgid "Undercut"
+msgstr "アンダーカット"
+
+#: fission180/plastic_advice_core.py
+msgid "Undercuts"
+msgstr "アンダーカット"
+
+#: fission180/plastic_advice_ui.py
+msgid "Check plastic parts against their plastic rule: wall thickness, draft, knife edges and undercuts"
+msgstr "プラスチック部品をプラスチックルールと照合し、肉厚、抜き勾配、ナイフエッジ、アンダーカットを確認します"
+
+#: fission180/plastic_advice_ui.py
+msgid "Checks"
+msgstr "チェック項目"
+
+#: fission180/plastic_advice_ui.py
+#: fission180/ribbon_config.py
+msgid "Design Advice"
+msgstr "デザインアドバイス"
+
+#: fission180/plastic_advice_ui.py
+msgid "Design Advice checks solid bodies: make a part first."
+msgstr "「デザインアドバイス」はソリッドボディを確認します。先に部品を作成してください。"
+
+#: fission180/plastic_advice_ui.py
+msgctxt "table column: what exactly is wrong, in words"
+msgid "Detail"
+msgstr "詳細"
+
+#: fission180/plastic_advice_ui.py
+msgid "Issues"
+msgstr "問題"
+
+#: fission180/plastic_advice_ui.py
+msgid "Plastic rules: {rules}"
+msgstr "プラスチックルール：{rules}"
+
+#: fission180/plastic_advice_ui.py
+msgctxt "where on the part"
+msgid "Where"
+msgstr "位置"
+
+#: fission180/plastic_advice_ui.py
+msgid "Z (default)"
+msgstr "Z（既定）"
+
+#: fission180/plastic_advice_ui.py
+msgid "⚠ Click a solid body to check it."
+msgstr "⚠ 確認するソリッドボディをクリックしてください。"
+
+#: fission180/plastic_advice_ui.py
+msgid "⚠ Pick a plane, a flat face, a straight edge or an axis for the pull."
+msgstr "⚠ 引き抜き方向に使う平面、平らな面、直線のエッジ、または軸を選択してください。"
+
+#: fission180/plastic_advice_ui.py
+msgid "⚠ Pick the bodies to check."
+msgstr "⚠ 確認するボディを選択してください。"
+
+#: fission180/plastic_boss.py
+msgid "A boss needs a body to join: make the part first."
+msgstr "ボスには結合先のボディが必要です。先に部品を作成してください。"
+
+#: fission180/plastic_boss.py
+msgid "No body found on either side of the sketch: draw the boss points on the parting plane between the two halves (or on a face of the part)."
+msgstr "スケッチのどちら側にもボディが見つかりません。ケースの2つの部品の間にあるパーティング平面（または部品の面）にボスの点を描いてください。"
+
+#: fission180/plastic_boss.py
+msgid "Pick points of a sketch drawn on the parting plane."
+msgstr "パーティング平面に描いたスケッチの点を選択してください。"
+
+#: fission180/plastic_boss.py
+msgid "Pick sketch points (not lines or faces)."
+msgstr "スケッチ点を選択してください（線や面は使えません）。"
+
+#: fission180/plastic_boss.py
+msgid "Select sketch points: one boss at each point."
+msgstr "スケッチ点を選択してください。各点にボスが1つ作成されます。"
+
+#: fission180/plastic_boss.py
+#: fission180/plastic_boss_core.py
+#: fission180/plastic_boss_fastener.py
+#: fission180/plastic_boss_ui.py
+msgid "Side {side}"
+msgstr "側{side}"
+
+#: fission180/plastic_boss.py
+msgid "The boss lost its settings: edit it and press OK."
+msgstr "ボスの設定が失われました。編集して「OK」をクリックしてください。"
+
+#: fission180/plastic_boss.py
+msgid "The boss point {sketch}.{point} is gone: pick the points again."
+msgstr "ボスの点「{sketch}.{point}」がなくなりました。点を選択し直してください。"
+
+#: fission180/plastic_boss.py
+msgid "The boss points must all be in one sketch."
+msgstr "ボスの点は、すべて1つのスケッチ内にある必要があります。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: a countersink has no floor to round: set the counterbore root radius to 0."
+msgstr "{label}：皿穴には丸める底面がありません。ざぐりの根元半径を0に設定してください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: a rib could not be made; check its sizes."
+msgstr "{label}：リブを作成できませんでした。サイズを確認してください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: no body found for the boss point at ({x}, {y}, {z}): put the sketch on the parting plane between the two halves."
+msgstr "{label}：ボスの点（{x}, {y}, {z}）の位置にボディが見つかりません。ケースの2つの部品の間にあるパーティング平面にスケッチを配置してください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the alignment recess is deeper than the boss."
+msgstr "{label}：位置決めの凹部がボスより深くなっています。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the alignment root radius ({radius} mm) could not be made: {error}. Use a smaller radius."
+msgstr "{label}：位置決めの根元半径（{radius} mm）を作成できませんでした：{error}。半径を小さくしてください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the alignment root radius is too big for the step."
+msgstr "{label}：位置決めの根元半径が段差に対して大きすぎます。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the alignment root radius needs a spigot narrower than the boss's tip: set it to 0."
+msgstr "{label}：位置決めの根元半径を付けるには、凸部をボスの先端より細くする必要があります。半径を0にしてください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the alignment tip radius ({radius} mm) could not be made: {error}. Use a smaller radius."
+msgstr "{label}：位置決めの先端半径（{radius} mm）を作成できませんでした：{error}。半径を小さくしてください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the alignment tip radius is too big for the step."
+msgstr "{label}：位置決めの先端半径が段差に対して大きすぎます。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the boss could not be joined to the body."
+msgstr "{label}：ボスをボディに結合できませんでした。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the clearance pulls the boss tip out of the body. Make the clearance smaller."
+msgstr "{label}：クリアランスが大きいため、ボスの先端がボディから離れてしまいます。クリアランスを小さくしてください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore is deeper than the hole."
+msgstr "{label}：ざぐりが穴より深くなっています。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore leaves no material under the screw head: make its Major Depth smaller than {depth} mm."
+msgstr "{label}：ざぐりが深すぎて、ねじの頭の下に材料が残りません。「大径部の深さ」を{depth} mmより小さくしてください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore radii need a counterbore (the hole is simple). Set them to 0."
+msgstr "{label}：ざぐりの半径にはざぐり穴が必要です（現在は単純穴です）。半径を0に設定してください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore root radius ({radius} mm) could not be made: {error}. Use a smaller radius."
+msgstr "{label}：ざぐりの根元半径（{radius} mm）を作成できませんでした：{error}。半径を小さくしてください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore root radius ({radius} mm) is wider than its floor."
+msgstr "{label}：ざぐりの根元半径（{radius} mm）が、ざぐりの底の幅を超えています。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore tip radius ({radius} mm) could not be made on this sloped or curved wall: make it smaller or 0."
+msgstr "{label}：傾いた壁や曲がった壁では、ざぐりの先端半径（{radius} mm）を作成できませんでした。小さくするか、0にしてください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore tip radius ({radius} mm) is wider than the wall around it."
+msgstr "{label}：ざぐりの先端半径（{radius} mm）が、周りの壁の幅を超えています。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the counterbore tip radius rounds a counterbore without draft: set the Major Draft Angle or the Major Tip Radius to 0."
+msgstr "{label}：ざぐりの先端半径は、抜き勾配のないざぐりにしか使えません。「大径部の抜き勾配角度」または「大径部の先端半径」を0に設定してください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the countersink is deeper than the boss."
+msgstr "{label}：皿穴がボスより深くなっています。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the countersink is deeper than the hole."
+msgstr "{label}：皿穴が穴より深くなっています。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the countersink's mouth is not rounded here: set the counterbore tip radius to 0."
+msgstr "{label}：皿穴の口はここでは丸められません。ざぐりの先端半径を0にしてください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the floor ({floor} mm) leaves no hole: make it thinner."
+msgstr "{label}：底の厚さ（{floor} mm）が大きすぎて穴が残りません。薄くしてください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole depth ({depth} mm) reaches through the part: use Through or a smaller depth."
+msgstr "{label}：穴の深さ（{depth} mm）では部品を突き抜けます。「貫通」を使うか、深さを小さくしてください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole draft closes the hole. Use a smaller angle."
+msgstr "{label}：抜き勾配によって穴がふさがってしまいます。角度を小さくしてください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole end radius ({radius} mm) could not be made: {error}. Use a smaller radius."
+msgstr "{label}：穴の終了半径（{radius} mm）を作成できませんでした：{error}。半径を小さくしてください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole end radius must be smaller than the hole's radius."
+msgstr "{label}：穴の終了半径は、穴の半径より小さくしてください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole start radius ({radius} mm) is wider than the wall around the hole."
+msgstr "{label}：穴の開始半径（{radius} mm）が、穴の周りの壁の幅を超えています。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole start radius rounds a simple hole's mouth: this side's hole starts with its counterbore. Set the radius to 0."
+msgstr "{label}：穴の開始半径は、単純な穴の口を丸めるものです。この側の穴はざぐりから始まるため、半径を0にしてください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the hole start radius rounds a simple hole's mouth: this side's hole starts with its countersink. Set the radius to 0."
+msgstr "{label}：穴の開始半径は、単純な穴の口を丸めるものです。この側の穴は皿穴から始まるため、半径を0にしてください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the rib at {angle} degrees finds no wall to run to: use a length."
+msgstr "{label}：{angle}度のリブの先に届く壁がありません。長さを指定してください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the ribs' step offset is taller than the boss. Lower the step offset."
+msgstr "{label}：リブの段差オフセットがボスの高さを超えています。段差オフセットを小さくしてください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the root radius ({radius} mm) could not be made where the boss meets the body. Make the root radius smaller or 0, move the boss away from the wall, or keep the ribs clear of the walls (rib length, rotation, or To Next)."
+msgstr "{label}：ボスとボディの接合部に根元半径（{radius} mm）を作成できませんでした。根元半径を小さくするか0にする、ボスを壁から離す、またはリブが壁に当たらないようにしてください（リブの長さ、回転、「次の面まで」）。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: the tip radius ({radius} mm) could not be made: {error}. Use a smaller radius."
+msgstr "{label}：先端半径（{radius} mm）を作成できませんでした：{error}。半径を小さくしてください。"
+
+#: fission180/plastic_boss.py
+msgid "{label}: {n} rib end next to a wall is left square: the {radius} mm root radius does not fit there (shorten the ribs, turn them, or run them To Next to round them)"
+msgid_plural "{label}: {n} rib ends next to a wall are left square: the {radius} mm root radius does not fit there (shorten the ribs, turn them, or run them To Next to round them)"
+msgstr[0] "{label}：壁の隣にあるリブの端{n}か所は、{radius} mmの根元半径が収まらないため、丸めずに角のまま残しました（丸めるには、リブを短くするか、向きを変えるか、「次の面まで」延ばしてください）"
+
+#: fission180/plastic_boss_core.py
+msgid "Alignment Depth"
+msgstr "位置決めの深さ"
+
+#: fission180/plastic_boss_core.py
+msgid "Alignment Diameter"
+msgstr "位置決めの直径"
+
+#: fission180/plastic_boss_core.py
+msgid "Alignment Draft Angle"
+msgstr "位置決めの抜き勾配角度"
+
+#: fission180/plastic_boss_core.py
+msgid "Alignment Root Radius"
+msgstr "位置決めの根元半径"
+
+#: fission180/plastic_boss_core.py
+msgid "Alignment Tip Radius"
+msgstr "位置決めの先端半径"
+
+#: fission180/plastic_boss_core.py
+msgid "Chamfer Angle"
+msgstr "面取り角度"
+
+#: fission180/plastic_boss_core.py
+msgid "Cut Size"
+msgstr "切り落としサイズ"
+
+#: fission180/plastic_boss_core.py
+#: fission180/plastic_core.py
+#: fission180/plastic_rest_ui.py
+#: fission180/plastic_snap_core.py
+msgid "Draft Angle"
+msgstr "抜き勾配角度"
+
+#: fission180/plastic_boss_core.py
+msgid "Fastener: a Flat (countersunk) head needs a countersink: set Side 1's Hole Type to Countersink, or pick another head type."
+msgstr "締結部品：皿頭には皿穴が必要です。側1の「穴タイプ」を「皿穴」にするか、別の頭の形状を選択してください。"
+
+#: fission180/plastic_boss_core.py
+msgid "Fastener: Side 1 is blank (no hole), there is no screw to place."
+msgstr "締結部品：側1がブランク（穴なし）のため、配置するねじがありません。"
+
+#: fission180/plastic_boss_core.py
+msgid "Fastener: the length cannot be negative (0 = auto)."
+msgstr "締結部品：長さを負の値にはできません（0 = 自動）。"
+
+#: fission180/plastic_boss_core.py
+msgid "Fastener: the length must be a number (0 = auto)."
+msgstr "締結部品：長さは数値で入力してください（0 = 自動）。"
+
+#: fission180/plastic_boss_core.py
+#: fission180/plastic_boss_ui.py
+msgid "Hole Depth"
+msgstr "穴の深さ"
+
+#: fission180/plastic_boss_core.py
+msgid "Hole Draft Angle"
+msgstr "穴の抜き勾配角度"
+
+#: fission180/plastic_boss_core.py
+msgid "Hole End Radius"
+msgstr "穴の終了半径"
+
+#: fission180/plastic_boss_core.py
+msgid "Hole Start Radius"
+msgstr "穴の開始半径"
+
+#: fission180/plastic_boss_core.py
+msgid "Major Depth"
+msgstr "大径部の深さ"
+
+#: fission180/plastic_boss_core.py
+msgid "Major Diameter"
+msgstr "大径部の直径"
+
+#: fission180/plastic_boss_core.py
+msgid "Major Draft Angle"
+msgstr "大径部の抜き勾配角度"
+
+#: fission180/plastic_boss_core.py
+msgid "Major Root Radius"
+msgstr "大径部の根元半径"
+
+#: fission180/plastic_boss_core.py
+msgid "Major Tip Radius"
+msgstr "大径部の先端半径"
+
+#: fission180/plastic_boss_core.py
+msgid "Offset Clearance"
+msgstr "オフセットクリアランス"
+
+#: fission180/plastic_boss_core.py
+msgid "Outer Diameter"
+msgstr "外径"
+
+#: fission180/plastic_boss_core.py
+msgid "Outer Draft Angle"
+msgstr "外側の抜き勾配角度"
+
+#: fission180/plastic_boss_core.py
+msgid "Rib Length"
+msgstr "リブの長さ"
+
+#: fission180/plastic_boss_core.py
+#: fission180/plastic_lip_core.py
+msgid "Root Radius"
+msgstr "根元半径"
+
+#: fission180/plastic_boss_core.py
+msgid "Side {side}: {option} must be a number"
+msgstr "側{side}：「{option}」は数値で入力してください"
+
+#: fission180/plastic_boss_core.py
+msgid "Step Offset"
+msgstr "段差オフセット"
+
+#: fission180/plastic_boss_core.py
+#: fission180/plastic_lip_core.py
+msgid "Tip Radius"
+msgstr "先端半径"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: draft angles must be 0-30 degrees."
+msgstr "{name}：抜き勾配角度は0～30度にしてください。"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: every rib is suppressed: switch the ribs off."
+msgstr "{name}：すべてのリブが抑制されています。リブをオフにしてください。"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: rib sizes cannot be negative."
+msgstr "{name}：リブのサイズを負の値にはできません。"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the alignment recess must be narrower than the boss ({recess} mm across, the boss {boss} mm): make the Alignment Diameter smaller or set the Step Type to None."
+msgstr "{name}：位置決めの凹部はボスより細くする必要があります（凹部の幅 {recess} mm、ボス {boss} mm）。「位置決めの直径」を小さくするか、「段差タイプ」を「なし」にしてください。"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the alignment recess must be wider than the hole."
+msgstr "{name}：位置決めの凹部は穴より広くしてください。"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the alignment spigot must be wider than the hole."
+msgstr "{name}：位置決めの凸部は穴より広くしてください。"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the alignment step needs a diameter and a depth."
+msgstr "{name}：位置決めの段差には直径と深さが必要です。"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the counterbore diameter must be larger than the hole diameter."
+msgstr "{name}：ざぐり径は穴径より大きくしてください。"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the countersink angle must be 10-170 degrees."
+msgstr "{name}：皿角度は10～170度にしてください。"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the countersink diameter must be larger than the hole diameter."
+msgstr "{name}：皿径は穴径より大きくしてください。"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the hole ({hole} mm) must be smaller than the outer diameter ({diameter} mm)."
+msgstr "{name}：穴（{hole} mm）は外径（{diameter} mm）より小さくしてください。"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the hole diameter must be more than 0."
+msgstr "{name}：穴径は0より大きくしてください。"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the outer diameter must be more than 0."
+msgstr "{name}：外径は0より大きくしてください。"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the rib length (from the boss axis) must reach past the boss (more than {radius} mm)."
+msgstr "{name}：リブの長さ（ボスの軸から）は、ボスの外側まで届く必要があります（{radius} mmより大きい値）。"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the rib thickness must be more than 0."
+msgstr "{name}：リブの厚さは0より大きくしてください。"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the ribs need a quantity of 1 or more."
+msgstr "{name}：リブの数量は1以上にしてください。"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: the ribs' total angle must be 0-360 degrees."
+msgstr "{name}：リブの合計角度は0～360度にしてください。"
+
+#: fission180/plastic_boss_core.py
+msgid "{name}: {option} cannot be negative."
+msgstr "{name}：「{option}」を負の値にはできません。"
+
+#: fission180/plastic_boss_fastener.py
+msgid "A fastener needs the head side (Side 1) of the boss."
+msgstr "締結部品には、ボスの頭側（側1）が必要です。"
+
+#: fission180/plastic_boss_fastener.py
+msgid "Side 1 is blank (no hole): there is no screw to place."
+msgstr "側1がブランク（穴なし）のため、配置するねじがありません。"
+
+#: fission180/plastic_boss_fastener.py
+msgid "The boss of this fastener is gone."
+msgstr "この締結部品のボスがなくなりました。"
+
+#: fission180/plastic_boss_fastener.py
+msgid "The fastener has no length: type a Length."
+msgstr "締結部品の長さがありません。「長さ」を入力してください。"
+
+#: fission180/plastic_boss_fastener.py
+msgid "The fastener is shorter than its head: make it longer."
+msgstr "締結部品が頭の高さより短くなっています。長くしてください。"
+
+#: fission180/plastic_boss_fastener.py
+msgid "The fastener length cannot be negative (0 = auto)."
+msgstr "締結部品の長さを負の値にはできません（0 = 自動）。"
+
+#: fission180/plastic_boss_ui.py
+msgid "A simple screw at every boss, in a new component"
+msgstr "すべてのボスに単純な形のねじを、新規コンポーネントとして作成します"
+
+#: fission180/plastic_boss_ui.py
+msgid "Blank (no hole)"
+msgstr "ブランク（穴なし）"
+
+#: fission180/plastic_boss_ui.py
+#: fission180/ribbon_config.py
+msgid "Boss"
+msgstr "ボス"
+
+#: fission180/plastic_boss_ui.py
+msgid "Boss needs a part: make the enclosure (and its lid) first."
+msgstr "ボスには部品が必要です。先に筐体（とふた）を作成してください。"
+
+#: fission180/plastic_boss_ui.py
+msgid "By Length"
+msgstr "長さ指定"
+
+#: fission180/plastic_boss_ui.py
+msgid "Click the body Side {side} joins."
+msgstr "側{side}を結合するボディをクリックしてください。"
+
+#: fission180/plastic_boss_ui.py
+msgid "Constant Diameter"
+msgstr "直径一定"
+
+#: fission180/plastic_boss_ui.py
+msgid "Constant Thickness (Fission 180 extra)"
+msgstr "厚さ一定（Fission 180 独自の機能）"
+
+#: fission180/plastic_boss_ui.py
+msgid "Create Component (screws)"
+msgstr "コンポーネントを作成（ねじ）"
+
+#: fission180/plastic_boss_ui.py
+msgid "Each Rib"
+msgstr "リブごと"
+
+#: fission180/plastic_boss_ui.py
+msgid "Edit the ribs of"
+msgstr "編集するリブ"
+
+#: fission180/plastic_boss_ui.py
+msgid "Fastener"
+msgstr "締結部品"
+
+#: fission180/plastic_boss_ui.py
+msgid "Flat (countersunk)"
+msgstr "皿"
+
+#: fission180/plastic_boss_ui.py
+msgid "Floor Thickness"
+msgstr "底の厚さ"
+
+#: fission180/plastic_boss_ui.py
+msgid "From Bottom"
+msgstr "下面から"
+
+#: fission180/plastic_boss_ui.py
+msgid "From Top"
+msgstr "上面から"
+
+#: fission180/plastic_boss_ui.py
+msgid "Head Type"
+msgstr "頭の形状"
+
+#: fission180/plastic_boss_ui.py
+msgctxt "a screw's head"
+msgid "Hex"
+msgstr "六角"
+
+#: fission180/plastic_boss_ui.py
+msgid "Hex Washer"
+msgstr "ワッシャー付き六角"
+
+#: fission180/plastic_boss_ui.py
+msgid "Hole Extent"
+msgstr "穴の範囲"
+
+#: fission180/plastic_boss_ui.py
+msgctxt "a boss's alignment step: a recess in its tip"
+msgid "In"
+msgstr "凹"
+
+#: fission180/plastic_boss_ui.py
+msgid "Length (0 = Auto)"
+msgstr "長さ（0 = 自動）"
+
+#: fission180/plastic_boss_ui.py
+msgid "Make the part first, then sketch points on its parting plane."
+msgstr "先に部品を作成し、そのパーティング平面に点をスケッチしてください。"
+
+#: fission180/plastic_boss_ui.py
+msgid "Make this side"
+msgstr "この側を作成"
+
+#: fission180/plastic_boss_ui.py
+msgid "Material Under Head"
+msgstr "頭の下の肉厚"
+
+#: fission180/plastic_boss_ui.py
+msgid "no body"
+msgstr "ボディなし"
+
+#: fission180/plastic_boss_ui.py
+msgid "Offset Position"
+msgstr "オフセット位置"
+
+#: fission180/plastic_boss_ui.py
+#: fission180/plastic_rest_ui.py
+#: fission180/plastic_rules_ui.py
+#: fission180/sheetmetal_flange_ui.py
+msgid "Open or create a design first."
+msgstr "先にデザインを開くか作成してください。"
+
+#: fission180/plastic_boss_ui.py
+msgctxt "a boss's alignment step: a spigot on its tip"
+msgid "Out"
+msgstr "凸"
+
+#: fission180/plastic_boss_ui.py
+msgctxt "a screw's head"
+msgid "Pan"
+msgstr "なべ"
+
+#: fission180/plastic_boss_ui.py
+msgid "Pick the boss points."
+msgstr "ボスの点を選択してください。"
+
+#: fission180/plastic_boss_ui.py
+#: fission180/plastic_rest_ui.py
+msgid "Plastic rule: {rule}"
+msgstr "プラスチックルール：{rule}"
+
+#: fission180/plastic_boss_ui.py
+#: fission180/plastic_rest_ui.py
+#: fission180/ribbon_config.py
+msgid "Rest"
+msgstr "受け座"
+
+#: fission180/plastic_boss_ui.py
+msgid "Rib {number}"
+msgstr "リブ{number}"
+
+#: fission180/plastic_boss_ui.py
+msgid "Ribs"
+msgstr "リブ"
+
+#: fission180/plastic_boss_ui.py
+msgid "Ribs on"
+msgstr "リブを付ける側"
+
+#: fission180/plastic_boss_ui.py
+msgctxt "a screw's head"
+msgid "Round"
+msgstr "丸"
+
+#: fission180/plastic_boss_ui.py
+msgid "Screw bosses at sketch points on the parting plane: the head side, the thread side, holes, alignment and ribs"
+msgstr "パーティング平面上のスケッチ点に、ねじ用のボスを作成します。頭側、ねじ山側、穴、位置決め、リブを設定できます"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side 1 (Head)"
+msgstr "側1（頭側）"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side 1 (head): {body}"
+msgstr "側1（頭側）：{body}"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side 2 (Thread)"
+msgstr "側2（ねじ山側）"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side 2 (thread): {body}"
+msgstr "側2（ねじ山側）：{body}"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side {side} Body"
+msgstr "側{side}のボディ"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side {side} {option}"
+msgstr "側{side} {option}"
+
+#: fission180/plastic_boss_ui.py
+msgid "Side {side}: {rule}"
+msgstr "側{side}：{rule}"
+
+#: fission180/plastic_boss_ui.py
+msgid "Step Type"
+msgstr "段差タイプ"
+
+#: fission180/plastic_boss_ui.py
+msgid "Swap the head side and the thread side"
+msgstr "頭側とねじ山側を入れ替えます"
+
+#: fission180/plastic_boss_ui.py
+msgid "The body this side joins: Auto finds the nearest one; click here, then a body"
+msgstr "この側を結合するボディです。「自動」では最も近いボディが使われます。変更するには、ここをクリックしてからボディをクリックします"
+
+#: fission180/plastic_boss_ui.py
+msgid "The boss of these screws is gone."
+msgstr "これらのねじのボスがなくなりました。"
+
+#: fission180/plastic_boss_ui.py
+msgid "The screw's length; 0 = to 0.5 mm above the hole's bottom"
+msgstr "ねじの長さです。0にすると、穴の底から0.5 mm上までになります"
+
+#: fission180/plastic_boss_ui.py
+msgid "The screw's nominal diameter: sets the hole and boss sizes of both sides"
+msgstr "ねじの呼び径です。両側の穴とボスのサイズが決まります"
+
+#: fission180/plastic_boss_ui.py
+msgid "This boss cannot be built: {error}"
+msgstr "このボスは作成できません。{error}"
+
+#: fission180/plastic_boss_ui.py
+msgid "Thread Diameter"
+msgstr "ねじ径"
+
+#: fission180/plastic_boss_ui.py
+msgid "Through"
+msgstr "貫通"
+
+#: fission180/plastic_boss_ui.py
+#: fission180/plastic_snap_core.py
+#: fission180/rib_ui.py
+msgid "To Next"
+msgstr "次の面まで"
+
+#: fission180/plastic_boss_ui.py
+#: fission180/plastic_rest_ui.py
+msgid "{rule} (default; no rule assigned)"
+msgstr "{rule}（既定、ルールの割り当てなし）"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ A boss on a face needs a flat face (or sketch points)."
+msgstr "⚠ 面にボスを配置するには、平らな面（またはスケッチ点）が必要です。"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ A boss sits on sketch points: draw points on the parting plane and click them."
+msgstr "⚠ ボスはスケッチ点に配置します。パーティング平面に点を描き、クリックしてください。"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ Click a face of a part's body."
+msgstr "⚠ 部品のボディの面をクリックしてください。"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ Click a sketch point (not a line)."
+msgstr "⚠ スケッチ点をクリックしてください（線は使えません）。"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ Click a solid body for Side {side}."
+msgstr "⚠ 側{side}のソリッドボディをクリックしてください。"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ Pick the boss points first (sketch points)."
+msgstr "⚠ 先にボスの点（スケッチ点）を選択してください。"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ The points must be in one sketch. Clear the box to start with another one."
+msgstr "⚠ 点は1つのスケッチにまとまっている必要があります。別のスケッチを使うには、欄をクリアしてください。"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ The points of one boss must lie on one face."
+msgstr "⚠ 1つのボスの点は、すべて同じ面の上にある必要があります。"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ The thread diameter must be more than 0.1 mm."
+msgstr "⚠ ねじ径は0.1 mmより大きくしてください。"
+
+#: fission180/plastic_boss_ui.py
+msgid "⚠ This boss cannot be built."
+msgstr "⚠ このボスは作成できません。"
+
+#: fission180/plastic_core.py
+msgid "Acetal"
+msgstr "アセタール"
+
+#: fission180/plastic_core.py
+msgid "Acrylic"
+msgstr "アクリル"
+
+#: fission180/plastic_core.py
+msgid "Default (in)"
+msgstr "既定（in）"
+
+#: fission180/plastic_core.py
+msgid "Default (mm)"
+msgstr "既定（mm）"
+
+#: fission180/plastic_core.py
+msgid "draft angles must be under 45 degrees"
+msgstr "抜き勾配角度は45度未満にしてください"
+
+#: fission180/plastic_core.py
+msgid "Knife Edge Threshold"
+msgstr "ナイフエッジのしきい値"
+
+#: fission180/plastic_core.py
+msgid "Maximum Thickness"
+msgstr "最大の厚さ"
+
+#: fission180/plastic_core.py
+msgid "Minimum Draft Angle"
+msgstr "最小抜き勾配角度"
+
+#: fission180/plastic_core.py
+msgid "Minimum Thickness"
+msgstr "最小の厚さ"
+
+#: fission180/plastic_core.py
+msgid "Nominal Radius"
+msgstr "基準半径"
+
+#: fission180/plastic_core.py
+msgid "Nylon 6/6"
+msgstr "ナイロン6/6"
+
+#: fission180/plastic_core.py
+msgid "Polyethylene HD"
+msgstr "ポリエチレンHD"
+
+#: fission180/plastic_core.py
+msgid "Polystyrene (HI)"
+msgstr "ポリスチレン（HI）"
+
+#: fission180/plastic_core.py
+msgid "Reveal Height"
+msgstr "リビール高さ"
+
+#: fission180/plastic_core.py
+msgid "the thickness range's minimum is above its maximum"
+msgstr "厚さの範囲の最小値が最大値を超えています"
+
+#: fission180/plastic_core.py
+msgid "Thickness cannot use Thickness: type a number, such as 2"
+msgstr "「厚さ」の中で「厚さ」は使えません。2などの数値を入力してください"
+
+#: fission180/plastic_core.py
+#: fission180/sheetmetal_core.py
+msgid "Thickness must be more than 0"
+msgstr "厚さは0より大きくしてください"
+
+#: fission180/plastic_core.py
+msgid "Thickness must lie within the thickness range"
+msgstr "厚さは、厚さの範囲内にしてください"
+
+#: fission180/plastic_core.py
+msgid "Thickness Variation (%)"
+msgstr "厚さのばらつき（%）"
+
+#: fission180/plastic_core.py
+#: fission180/sheetmetal_core.py
+msgid "Thickness: {error}"
+msgstr "厚さ：{error}"
+
+#: fission180/plastic_core.py
+msgid "units must be mm or in"
+msgstr "単位はmmまたはinにしてください"
+
+#: fission180/plastic_core.py
+msgid "{angle} deg"
+msgstr "{angle}°"
+
+#: fission180/plastic_core.py
+msgid "{label} cannot be negative"
+msgstr "「{label}」を負の値にはできません"
+
+#: fission180/plastic_lip.py
+msgid "A Lip needs a part: make the part first."
+msgstr "リップには部品が必要です。先に部品を作成してください。"
+
+#: fission180/plastic_lip.py
+msgid "Drafts on an open chain could not be built ({error}): set the drafts to 0 or pick the whole loop."
+msgstr "開いたチェーンに抜き勾配を付けられませんでした（{error}）。抜き勾配を0にするか、ループ全体を選択してください。"
+
+#: fission180/plastic_lip.py
+msgid "Edge {edge} is gone after an earlier change: edit the Lip and pick the edges again."
+msgstr "以前のステップの変更により、エッジ「{edge}」がなくなりました。リップを編集し、エッジを選択し直してください。"
+
+#: fission180/plastic_lip.py
+msgid "Face Guide follows the wall beside the edges, and these walls lean by different angles ({least} to {most} degrees): use Pull Direction, or pick edges along walls of one draft."
+msgstr "「面ガイド」はエッジの横の壁に沿いますが、これらの壁は傾きの角度が異なります（{least}～{most}度）。「引き抜き方向」を使うか、抜き勾配が同じ壁に沿ったエッジを選択してください。"
+
+#: fission180/plastic_lip.py
+msgid "Face Guide needs the wall beside the edges: use Pull Direction."
+msgstr "「面ガイド」には、エッジの横の壁が必要です。「引き抜き方向」を使ってください。"
+
+#: fission180/plastic_lip.py
+msgid "Groove Width ({width} mm) must be less than the wall ({wall} mm) at the selected edges."
+msgstr "溝の幅（{width} mm）は、選択したエッジの肉厚（{wall} mm）より小さくしてください。"
+
+#: fission180/plastic_lip.py
+msgid "Groove Width ({width} mm) must be less than the wall at the selected edges."
+msgstr "溝の幅（{width} mm）は、選択したエッジの肉厚より小さくしてください。"
+
+#: fission180/plastic_lip.py
+msgid "Lip And Groove needs the other half touching the rim along the selected edges: no body touches it there (or use Lip alone)."
+msgstr "「リップと溝」では、選択したエッジに沿って、もう一方の部品が縁に接している必要があります。接しているボディがありません（または「リップ」だけを使ってください）。"
+
+#: fission180/plastic_lip.py
+#: fission180/plastic_lip_core.py
+msgid "Lip Width ({width} mm) must be less than the wall ({wall} mm) at the selected edges."
+msgstr "リップ幅（{width} mm）は、選択したエッジの肉厚（{wall} mm）より小さくしてください。"
+
+#: fission180/plastic_lip.py
+msgid "Lip Width ({width} mm) must be less than the wall at the selected edges."
+msgstr "リップ幅（{width} mm）は、選択したエッジの肉厚より小さくしてください。"
+
+#: fission180/plastic_lip.py
+msgid "Pick the edges of the rim where the two halves meet."
+msgstr "ケースの2つの部品が合わさる縁のエッジを選択してください。"
+
+#: fission180/plastic_lip.py
+msgid "The drafted section could not be built here ({error}): set the drafts to 0."
+msgstr "ここでは抜き勾配付きの断面を作成できませんでした（{error}）。抜き勾配を0にしてください。"
+
+#: fission180/plastic_lip.py
+msgid "The edges do not all lie on the flat face that is to carry the lip."
+msgstr "リップを付ける平らな面の上にないエッジがあります。"
+
+#: fission180/plastic_lip.py
+msgid "The edges must all lie on the flat rim of the body (where the two halves meet), in one plane. Pick the inside edges of the rim."
+msgstr "エッジはすべて、ボディの平らな縁（ケースの2つの部品が合わさる部分）の同じ平面上にある必要があります。縁の内側のエッジを選択してください。"
+
+#: fission180/plastic_lip.py
+msgid "The edges must belong to a body."
+msgstr "エッジは、ボディのエッジである必要があります。"
+
+#: fission180/plastic_lip.py
+msgid "The face that carries the lip is gone after an earlier change: edit the Lip and pick the edges again."
+msgstr "以前のステップの変更により、リップを付ける面がなくなりました。リップを編集し、エッジを選択し直してください。"
+
+#: fission180/plastic_lip.py
+msgid "The groove is as wide as the other body's wall (Lip Width and Clearance, {width} mm together): make one of them smaller."
+msgstr "溝の幅が、もう一方のボディの肉厚と同じかそれ以上です（リップ幅とクリアランスの合計 {width} mm）。どちらかを小さくしてください。"
+
+#: fission180/plastic_lip.py
+msgid "The groove would go right through the other body: make Lip Height smaller."
+msgstr "溝がもう一方のボディを突き抜けます。「リップ高さ」を小さくしてください。"
+
+#: fission180/plastic_lip.py
+msgid "The groove would go right through the part: make Groove Depth smaller."
+msgstr "溝が部品を突き抜けます。「溝の深さ」を小さくしてください。"
+
+#: fission180/plastic_lip.py
+msgid "the groove's mouth could not be rounded: try a smaller Root Radius"
+msgstr "溝の口を丸められませんでした。「根元半径」を小さくしてみてください"
+
+#: fission180/plastic_lip.py
+msgid "The lip could not be joined to the part."
+msgstr "リップを部品に結合できませんでした。"
+
+#: fission180/plastic_lip.py
+msgid "The Lip's edges are gone: edit the Lip and pick the rim's edges again."
+msgstr "リップのエッジがなくなりました。リップを編集し、縁のエッジを選択し直してください。"
+
+#: fission180/plastic_lip.py
+msgid "The picked edges must join end to end into one chain."
+msgstr "選択したエッジは、端と端がつながった1つのチェーンになっている必要があります。"
+
+#: fission180/plastic_lip.py
+msgid "The picked edges must join end to end into one chain: these make {n} separate one (of {sizes} edges). Pick the outer or the inner outline."
+msgid_plural "The picked edges must join end to end into one chain: these make {n} separate ones (of {sizes} edges). Pick the outer or the inner outline."
+msgstr[0] "選択したエッジは、端と端がつながった1つのチェーンになっている必要があります。現在は{n}個に分かれています（エッジ数：{sizes}）。外側か内側のどちらかの外形を選択してください。"
+
+#: fission180/plastic_lip.py
+msgid "The pull direction runs along the rim: pick a plane across it."
+msgstr "引き抜き方向が縁に沿っています。縁と交わる向きの平面を選択してください。"
+
+#: fission180/plastic_lip.py
+msgid "the root radius could not be rounded: try a smaller Root Radius"
+msgstr "根元を丸められませんでした。「根元半径」を小さくしてみてください"
+
+#: fission180/plastic_lip.py
+msgid "the tip radius could not be made: try a smaller one"
+msgstr "先端半径を作成できませんでした。小さくしてみてください"
+
+#: fission180/plastic_lip.py
+msgid "These edges give no flat band: pick edges of the flat rim."
+msgstr "これらのエッジからは平らな帯状の面が得られません。平らな縁のエッジを選択してください。"
+
+#: fission180/plastic_lip_core.py
+msgid "Choose Lip, Groove or Lip And Groove."
+msgstr "「リップ」、「溝」、「リップと溝」のどれかを選択してください。"
+
+#: fission180/plastic_lip_core.py
+msgctxt "lip: how far down the free room goes"
+msgid "Clearance Height"
+msgstr "クリアランス高さ"
+
+#: fission180/plastic_lip_core.py
+msgid "Face Guide"
+msgstr "面ガイド"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_snap_ui.py
+msgid "Groove"
+msgstr "溝"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_lip_ui.py
+#: fission180/thread_ui.py
+msgid "Groove Depth"
+msgstr "溝の深さ"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_lip_ui.py
+msgid "Groove Width"
+msgstr "溝の幅"
+
+#: fission180/plastic_lip_core.py
+msgid "Inner Draft"
+msgstr "内側の抜き勾配"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_lip_ui.py
+#: fission180/ribbon_config.py
+msgid "Lip"
+msgstr "リップ"
+
+#: fission180/plastic_lip_core.py
+msgid "Lip And Groove"
+msgstr "リップと溝"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_lip_ui.py
+msgid "Lip Height"
+msgstr "リップ高さ"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_lip_ui.py
+msgid "Lip Width"
+msgstr "リップ幅"
+
+#: fission180/plastic_lip_core.py
+msgid "Outer Draft"
+msgstr "外側の抜き勾配"
+
+#: fission180/plastic_lip_core.py
+msgid "Root Radius and Tip Radius together must be less than Lip Height."
+msgstr "「根元半径」と「先端半径」の合計は、「リップ高さ」より小さくしてください。"
+
+#: fission180/plastic_lip_core.py
+msgid "The drafts close the groove before its bottom: lower them."
+msgstr "抜き勾配が大きく、溝が底に届く前に閉じてしまいます。抜き勾配を小さくしてください。"
+
+#: fission180/plastic_lip_core.py
+msgid "The drafts close the lip before its top: lower them or the Lip Height."
+msgstr "抜き勾配が大きく、リップが上端に届く前に閉じてしまいます。抜き勾配か「リップ高さ」を小さくしてください。"
+
+#: fission180/plastic_lip_core.py
+msgid "Tip Radius must be less than half the lip's top width."
+msgstr "「先端半径」は、リップの上端の幅の半分より小さくしてください。"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_snap_core.py
+msgid "{field} cannot be negative."
+msgstr "「{field}」を負の値にはできません。"
+
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_snap_core.py
+msgid "{field} must be more than 0."
+msgstr "「{field}」は0より大きくしてください。"
+
+#: fission180/plastic_lip_core.py
+msgid "{field} must lie between 0 and 30 degrees."
+msgstr "「{field}」は0～30度にしてください。"
+
+#: fission180/plastic_lip_curved.py
+msgid "No lip could be made on this parting line."
+msgstr "このパーティングラインにはリップを作成できませんでした。"
+
+#: fission180/plastic_lip_curved.py
+msgid "The clearance does not fit round a corner of these edges: make it smaller."
+msgstr "これらのエッジの角の周りにクリアランスが収まりません。小さくしてください。"
+
+#: fission180/plastic_lip_curved.py
+msgid "The drafted section could not be built along this parting line: set the drafts to 0."
+msgstr "このパーティングラインに沿って抜き勾配付きの断面を作成できませんでした。抜き勾配を0にしてください。"
+
+#: fission180/plastic_lip_curved.py
+msgid "These edges are on no face of the part: pick them again."
+msgstr "これらのエッジは部品のどの面にもありません。選択し直してください。"
+
+#: fission180/plastic_lip_curved.py
+msgid "These edges give no band on the rim: pick other edges."
+msgstr "これらのエッジからは、縁の上に帯状の面が得られません。別のエッジを選択してください。"
+
+#: fission180/plastic_lip_curved.py
+msgid "This parting line runs straight up beside some of the edges, along the direction the parts come apart: no lip fits there. Make a Lip on each side of it, or pick another Direction."
+msgstr "このパーティングラインには、部品が分かれる方向に沿ってまっすぐ立ち上がる部分があり、そこにはリップを作成できません。その両側にリップを1つずつ作成するか、別の「方向」を選択してください。"
+
+#: fission180/plastic_lip_ui.py
+msgid "A Lip goes on the rim of a solid body: make the enclosure first."
+msgstr "リップはソリッドボディの縁に付けます。先に筐体を作成してください。"
+
+#: fission180/plastic_lip_ui.py
+msgid "A lip, a groove, or a lip and its matching groove where the two halves of an enclosure meet"
+msgstr "筐体の2つの部品が合わさる位置に、リップ、溝、またはリップとそれに合う溝を作成します"
+
+#: fission180/plastic_lip_ui.py
+msgid "Click the inside edges of the rim where the halves meet (or the rim's face)."
+msgstr "ケースの2つの部品が合わさる縁の内側のエッジ（または縁の面）をクリックしてください。"
+
+#: fission180/plastic_lip_ui.py
+#: fission180/plastic_snap_ui.py
+msgid "Found"
+msgstr "自動検出"
+
+#: fission180/plastic_lip_ui.py
+msgid "Lip And Groove: the lip on the other body, the groove on this one"
+msgstr "リップと溝：リップをもう一方のボディに、溝をこのボディに作成します"
+
+#: fission180/plastic_lip_ui.py
+#: fission180/plastic_snap_ui.py
+msgid "Note: {notes}"
+msgstr "注：{notes}"
+
+#: fission180/plastic_lip_ui.py
+msgid "Other Body"
+msgstr "他のボディ"
+
+#: fission180/plastic_lip_ui.py
+msgid "Pick the rim's edges."
+msgstr "縁のエッジを選択してください。"
+
+#: fission180/plastic_lip_ui.py
+msgid "Picked direction"
+msgstr "選択した方向"
+
+#: fission180/plastic_lip_ui.py
+#: fission180/plastic_snap_ui.py
+msgid "Plastic rule: {rule} ({material})"
+msgstr "プラスチックルール：{rule}（{material}）"
+
+#: fission180/plastic_lip_ui.py
+msgid "Rim normal"
+msgstr "縁の法線"
+
+#: fission180/plastic_lip_ui.py
+msgid "Swap Lip and Groove"
+msgstr "リップと溝を入れ替え"
+
+#: fission180/plastic_lip_ui.py
+msgid "This lip cannot be built: {error}"
+msgstr "このリップは作成できません。{error}"
+
+#: fission180/plastic_lip_ui.py
+msgid "Wall at the edges: {wall} mm"
+msgstr "エッジの肉厚：{wall} mm"
+
+#: fission180/plastic_lip_ui.py
+msgid "Wall at the edges: {wall} mm; shoulder beside the lip: {shoulder} mm"
+msgstr "エッジの肉厚：{wall} mm、リップの横に残る段の幅：{shoulder} mm"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ A lip runs along edges: click the rim's inside edges."
+msgstr "⚠ リップはエッジに沿って作成します。縁の内側のエッジをクリックしてください。"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ Click an edge of a body."
+msgstr "⚠ ボディのエッジをクリックしてください。"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ Click the rim's face (a face with an inside edge) or the inside edges."
+msgstr "⚠ 縁の面（内側のエッジがある面）または内側のエッジをクリックしてください。"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ Click the solid body that touches the rim."
+msgstr "⚠ 縁に接しているソリッドボディをクリックしてください。"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ Make the enclosure first: a Lip goes on a solid body's rim."
+msgstr "⚠ 先に筐体を作成してください。リップはソリッドボディの縁に付けます。"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ Pick a plane, a flat face or a straight edge for the pull."
+msgstr "⚠ 引き抜き方向にする平面、平らな面、またはまっすぐなエッジを選択してください。"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ Pick the rim's edges first."
+msgstr "⚠ 先に縁のエッジを選択してください。"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ That edge was made by the Lip itself: click the rim's edges."
+msgstr "⚠ それはリップ自体が作成したエッジです。縁のエッジをクリックしてください。"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ The edges must lie on one body (the Lip's)."
+msgstr "⚠ エッジはすべて、リップを付ける1つのボディの上にある必要があります。"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ The edges must lie on one body: clear the box to start on another."
+msgstr "⚠ エッジはすべて1つのボディの上にある必要があります。別のボディを使うには、欄をクリアしてください。"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ The other body cannot be the one the edges are on."
+msgstr "⚠ エッジのあるボディ自体を、もう一方のボディにはできません。"
+
+#: fission180/plastic_lip_ui.py
+msgid "⚠ This lip cannot be built."
+msgstr "⚠ このリップは作成できません。"
+
+#: fission180/plastic_rest.py
+msgid "A drafted rest needs a profile without holes: set the draft to 0."
+msgstr "抜き勾配付きの受け座には、穴のないプロファイルが必要です。抜き勾配を0にしてください。"
+
+#: fission180/plastic_rest.py
+msgid "A rest needs a body with a solid: make the part first."
+msgstr "受け座にはソリッドのあるボディが必要です。先に部品を作成してください。"
+
+#: fission180/plastic_rest.py
+msgid "A rest needs a body: make the part first."
+msgstr "受け座にはボディが必要です。先に部品を作成してください。"
+
+#: fission180/plastic_rest.py
+msgid "Pick a closed profile of a sketch."
+msgstr "スケッチの閉じたプロファイルを選択してください。"
+
+#: fission180/plastic_rest.py
+msgid "Select a closed sketch profile for the rest."
+msgstr "受け座にする、スケッチの閉じたプロファイルを選択してください。"
+
+#: fission180/plastic_rest.py
+msgid "The draft angle must be 0-30 degrees."
+msgstr "抜き勾配角度は0～30度にしてください。"
+
+#: fission180/plastic_rest.py
+msgid "The draft could not be applied to this profile ({error})."
+msgstr "このプロファイルには抜き勾配を適用できませんでした（{error}）。"
+
+#: fission180/plastic_rest.py
+msgid "The draft could not be applied to this profile: set it to 0."
+msgstr "このプロファイルには抜き勾配を適用できませんでした。0にしてください。"
+
+#: fission180/plastic_rest.py
+msgid "The profile does not lie over the body: draw it on a plane that cuts the part (or flip the side)."
+msgstr "プロファイルがボディに重なっていません。部品を横切る平面に描いてください（または側を反転してください）。"
+
+#: fission180/plastic_rest.py
+msgid "The profile is not closed: a rest needs a closed sketch profile."
+msgstr "プロファイルが閉じていません。受け座には、スケッチの閉じたプロファイルが必要です。"
+
+#: fission180/plastic_rest.py
+msgid "The profile is too small for this thickness ({error})."
+msgstr "この厚さに対してプロファイルが小さすぎます（{error}）。"
+
+#: fission180/plastic_rest.py
+msgid "The profile is too small for this thickness."
+msgstr "この厚さに対してプロファイルが小さすぎます。"
+
+#: fission180/plastic_rest.py
+msgid "The profiles of a rest must be in one sketch."
+msgstr "受け座のプロファイルは、1つのスケッチにまとまっている必要があります。"
+
+#: fission180/plastic_rest.py
+msgid "The rest could not be joined to the body."
+msgstr "受け座をボディに結合できませんでした。"
+
+#: fission180/plastic_rest.py
+msgid "Thickness and draft must be numbers."
+msgstr "厚さと抜き勾配は数値で入力してください。"
+
+#: fission180/plastic_rest_ui.py
+msgid "A flat landing on a curved wall from a closed sketch profile: cuts where the part bulges past the plane, fills where it lies below"
+msgstr "スケッチの閉じたプロファイルから、曲がった壁の上に平らな受け座を作成します。平面より出ている部分は切り取り、平面より低い部分は埋めます"
+
+#: fission180/plastic_rest_ui.py
+msgid "An existing rest stays in its body: clear the Body box, or make a new rest."
+msgstr "既存の受け座は、元のボディから移せません。「ボディ」欄をクリアするか、新しい受け座を作成してください。"
+
+#: fission180/plastic_rest_ui.py
+msgid "Builds in"
+msgstr "作成先"
+
+#: fission180/plastic_rest_ui.py
+msgid "Click the body the rest goes on."
+msgstr "受け座を付けるボディをクリックしてください。"
+
+#: fission180/plastic_rest_ui.py
+msgid "Pick the rest's profile."
+msgstr "受け座のプロファイルを選択してください。"
+
+#: fission180/plastic_rest_ui.py
+msgctxt "the step the Rest tool makes, inside a sentence"
+msgid "rest"
+msgstr "受け座"
+
+#: fission180/plastic_rest_ui.py
+msgid "Rest needs a part: make the part first, then sketch the profile."
+msgstr "受け座には部品が必要です。先に部品を作成し、次にプロファイルをスケッチしてください。"
+
+#: fission180/plastic_rest_ui.py
+#: fission180/sweep_ui.py
+msgid "Select profile"
+msgstr "プロファイルを選択"
+
+#: fission180/plastic_rest_ui.py
+msgid "The other side of the sketch plane is the inside of the part"
+msgstr "スケッチ平面の反対側を部品の内側にします"
+
+#: fission180/plastic_rest_ui.py
+msgid "The profile does not lie over a body."
+msgstr "プロファイルがボディに重なっていません。"
+
+#: fission180/plastic_rest_ui.py
+msgid "This rest cannot be built: {error}"
+msgstr "この受け座は作成できません。{error}"
+
+#: fission180/plastic_rest_ui.py
+msgid "⚠ A rest needs a closed sketch profile."
+msgstr "⚠ 受け座には、スケッチの閉じたプロファイルが必要です。"
+
+#: fission180/plastic_rest_ui.py
+msgid "⚠ Click a solid body for the rest."
+msgstr "⚠ 受け座を付けるソリッドボディをクリックしてください。"
+
+#: fission180/plastic_rest_ui.py
+msgid "⚠ Pick a closed sketch profile first."
+msgstr "⚠ 先にスケッチの閉じたプロファイルを選択してください。"
+
+#: fission180/plastic_rest_ui.py
+msgid "⚠ The profiles must be in one sketch. Clear the box to start with another one."
+msgstr "⚠ プロファイルは1つのスケッチにまとまっている必要があります。別のスケッチを使うには、欄をクリアしてください。"
+
+#: fission180/plastic_rules_ui.py
+msgid "Assigned now: none"
+msgstr "現在の割り当て：なし"
+
+#: fission180/plastic_rules_ui.py
+msgid "Assigned now: {rule}"
+msgstr "現在の割り当て：{rule}"
+
+#: fission180/plastic_rules_ui.py
+msgid "Click a component (or one of its bodies) to pick it. Rules are assigned to components, never to single bodies."
+msgstr "コンポーネント（またはそのボディの1つ）をクリックして選択してください。ルールはコンポーネントに割り当てます。個々のボディには割り当てられません。"
+
+#: fission180/plastic_rules_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Copy to Design"
+msgstr "デザインにコピー"
+
+#: fission180/plastic_rules_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Copy to Library"
+msgstr "ライブラリにコピー"
+
+#: fission180/plastic_rules_ui.py
+msgid "default"
+msgstr "既定"
+
+#: fission180/plastic_rules_ui.py
+#: fission180/qt_words.py
+msgid "Discard"
+msgstr "破棄"
+
+#: fission180/plastic_rules_ui.py
+msgid "Edit Plastic Rule"
+msgstr "プラスチックルールを編集"
+
+#: fission180/plastic_rules_ui.py
+msgid "Edit Plastic Rule ({place})"
+msgstr "プラスチックルールを編集（{place}）"
+
+#: fission180/plastic_rules_ui.py
+msgid "Fission 180 has no physical material for {material} yet: the bodies keep theirs."
+msgstr "Fission 180 には{material}の物理材料がまだありません。ボディの材料は変わりません。"
+
+#: fission180/plastic_rules_ui.py
+msgid "Give a component a plastic rule: its wall thickness, draft, radius and material become the defaults of the plastic tools"
+msgstr "コンポーネントにプラスチックルールを割り当てます。肉厚、抜き勾配、半径、材料が、プラスチックツールの既定値になります"
+
+#: fission180/plastic_rules_ui.py
+msgid "in use"
+msgstr "使用中"
+
+#: fission180/plastic_rules_ui.py
+msgid "Make, edit, copy and delete plastic rules, in this design and in your library"
+msgstr "このデザインとライブラリのプラスチックルールを作成、編集、コピー、削除します"
+
+#: fission180/plastic_rules_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgctxt "a new rule"
+msgid "New"
+msgstr "新規作成"
+
+#: fission180/plastic_rules_ui.py
+msgid "New Plastic Rule ({place})"
+msgstr "新規プラスチックルール（{place}）"
+
+#: fission180/plastic_rules_ui.py
+msgid "Round every edge of the picked faces or features (or only the edges between two sets), with the plastic rule's nominal radius"
+msgstr "選択した面またはフィーチャーのすべてのエッジ（または2つのセットの間のエッジだけ）を、プラスチックルールの基準半径で丸めます"
+
+#: fission180/plastic_rules_ui.py
+msgid "Save Rule"
+msgstr "ルールを保存"
+
+#: fission180/plastic_rules_ui.py
+msgid "Set As Default"
+msgstr "既定に設定"
+
+#: fission180/plastic_rules_ui.py
+msgid "The bodies of this component take {material}."
+msgstr "このコンポーネントのボディの材料は{material}になります。"
+
+#: fission180/plastic_rules_ui.py
+msgid "This design has its own '{name}': the component takes the design's values."
+msgstr "このデザインには独自の「{name}」があります。コンポーネントにはデザイン側の値が使われます。"
+
+#: fission180/plastic_rules_ui.py
+msgid "⚠ A rule named '{name}' exists already."
+msgstr "⚠ 「{name}」という名前のルールはすでにあります。"
+
+#: fission180/plastic_rules_ui.py
+msgid "⚠ Pick a rule from In This Design or the Library."
+msgstr "⚠ 「このデザイン内」または「ライブラリ」からルールを選択してください。"
+
+#: fission180/plastic_rules_ui.py
+msgid "⚠ The rule needs a name."
+msgstr "⚠ ルールに名前を付けてください。"
+
+#: fission180/plastic_snap.py
+msgid "a hook does not touch the part"
+msgstr "部品に接していないフックがあります"
+
+#: fission180/plastic_snap.py
+msgid "A Snap Fit needs a part to hold the hook: make the part first."
+msgstr "スナップフィットには、フックを支える部品が必要です。先に部品を作成してください。"
+
+#: fission180/plastic_snap.py
+msgid "No body lies behind the first point to hold the hook: put the sketch on the parting plane against the hook body (or use Flip)."
+msgstr "1つ目の点の後ろに、フックを支えるボディがありません。フック側のボディに接するパーティング平面にスケッチを置いてください（または「反転」を使ってください）。"
+
+#: fission180/plastic_snap.py
+msgid "Pick a sketch with points on the parting plane."
+msgstr "パーティング平面上に点があるスケッチを選択してください。"
+
+#: fission180/plastic_snap.py
+msgid "Snap fit {number}: no part behind the sketch point to hold the hook. Put the point against the hook body, or use Flip or a Distance extent."
+msgstr "スナップフィット{number}：スケッチ点の後ろに、フックを支える部品がありません。点をフック側のボディに接する位置に置くか、「反転」または範囲の「距離」を使ってください。"
+
+#: fission180/plastic_snap.py
+msgid "snap fit {which} left out: no part behind its point"
+msgid_plural "snap fit {which} left out: no part behind their point"
+msgstr[0] "スナップフィット{which}を省きました。点の後ろに部品がありません"
+
+#: fission180/plastic_snap.py
+msgid "the base fillet ({radius} mm) could not be made there: try a smaller radius"
+msgstr "根元フィレット（{radius} mm）を作成できませんでした。半径を小さくしてみてください"
+
+#: fission180/plastic_snap.py
+msgid "the catch of snap fit {which} does not hold: it reaches {reach} mm into the wall, not its {depth}. Move the point {move} mm toward the wall (a point is the middle of the beam's catch side)"
+msgstr "スナップフィット{which}が引っ掛かりません。壁に入る量が{reach} mmで、設定した{depth}に足りません。点を壁のほうへ{move} mm動かしてください（点は、ビームの引っ掛かり側の中央を表します）"
+
+#: fission180/plastic_snap.py
+msgid "the hook of snap fit {which} runs into this body: shorten Beam Length or move the point"
+msgstr "スナップフィット{which}のフックがこのボディに食い込みます。「ビーム長さ」を短くするか、点を動かしてください"
+
+#: fission180/plastic_snap.py
+msgid "The hooks could not be joined to the part."
+msgstr "フックを部品に結合できませんでした。"
+
+#: fission180/plastic_snap.py
+msgid "The points picked for this Snap Fit are gone from {sketch}: edit the Snap Fit and pick points."
+msgstr "このスナップフィット用に選択した点が「{sketch}」からなくなりました。スナップフィットを編集し、点を選択してください。"
+
+#: fission180/plastic_snap.py
+msgid "The sketch has no points: add sketch points where the snap fits go."
+msgstr "スケッチに点がありません。スナップフィットを置く位置にスケッチ点を追加してください。"
+
+#: fission180/plastic_snap.py
+msgid "The Snap Fit's sketch is gone: edit the Snap Fit and pick a sketch."
+msgstr "スナップフィットのスケッチがなくなりました。スナップフィットを編集し、スケッチを選択してください。"
+
+#: fission180/plastic_snap.py
+msgid "{label} has no solid here for the step to act on."
+msgstr "「{label}」のこの位置には、ステップの対象になるソリッドがありません。"
+
+#: fission180/plastic_snap.py
+msgid "{lead} cannot be applied to {label}: {error}"
+msgstr "「{lead}」を「{label}」に適用できません。{error}"
+
+#: fission180/plastic_snap.py
+msgid "{missed} of {count} snap fits found nothing of this body to cut the groove in"
+msgstr "スナップフィット{count}個のうち{missed}個は、溝を切る位置にこのボディがありません"
+
+#: fission180/plastic_snap.py
+msgid "{missed} of {count} snap fits found nothing of this body to stand the loop on"
+msgstr "スナップフィット{count}個のうち{missed}個は、ループを立てる位置にこのボディがありません"
+
+#: fission180/plastic_snap_core.py
+msgctxt "how a snap fit is turned: all the same way"
+msgid "Aligned"
+msgstr "整列"
+
+#: fission180/plastic_snap_core.py
+msgid "Base Fillet Radius"
+msgstr "根元フィレット半径"
+
+#: fission180/plastic_snap_core.py
+#: fission180/plastic_snap_ui.py
+msgid "Beam Length"
+msgstr "ビーム長さ"
+
+#: fission180/plastic_snap_core.py
+#: fission180/plastic_snap_ui.py
+msgid "Beam Width"
+msgstr "ビーム幅"
+
+#: fission180/plastic_snap_core.py
+#: fission180/plastic_snap_ui.py
+msgid "Catch Depth"
+msgstr "引っ掛かり深さ"
+
+#: fission180/plastic_snap_core.py
+msgid "Catch Length"
+msgstr "引っ掛かり長さ"
+
+#: fission180/plastic_snap_core.py
+msgid "Catch Length ({length} mm) is shorter than the lead-in ramp ({ramp} mm at {angle} degrees): make the catch longer or raise the Insertion Angle."
+msgstr "「引っ掛かり長さ」（{length} mm）が、挿入側の斜面（{angle}度で{ramp} mm）より短くなっています。引っ掛かりを長くするか、「挿入角度」を大きくしてください。"
+
+#: fission180/plastic_snap_core.py
+msgid "Choose a snap fit type."
+msgstr "スナップフィットのタイプを選択してください。"
+
+#: fission180/plastic_snap_core.py
+msgid "Distance must be more than 0 for a Distance extent."
+msgstr "範囲が「距離」のときは、「距離」を0より大きくしてください。"
+
+#: fission180/plastic_snap_core.py
+msgid "Draft Angle must lie between 0 and 30 degrees."
+msgstr "「抜き勾配角度」は0～30度にしてください。"
+
+#: fission180/plastic_snap_core.py
+msgid "Hook and Loop"
+msgstr "フックとループ"
+
+#: fission180/plastic_snap_core.py
+msgid "Independent"
+msgstr "個別"
+
+#: fission180/plastic_snap_core.py
+msgid "Insertion Angle"
+msgstr "挿入角度"
+
+#: fission180/plastic_snap_core.py
+msgid "Insertion Angle must lie between 0 and 90 degrees."
+msgstr "「挿入角度」は0～90度にしてください。"
+
+#: fission180/plastic_snap_core.py
+msgid "Loop Thickness"
+msgstr "ループの厚さ"
+
+#: fission180/plastic_snap_core.py
+#: fission180/surface_core.py
+msgid "Manual"
+msgstr "手動"
+
+#: fission180/plastic_snap_core.py
+msgid "Parallel Hook and Groove"
+msgstr "平行フックと溝"
+
+#: fission180/plastic_snap_core.py
+msgid "Perpendicular Hook and Groove"
+msgstr "直交フックと溝"
+
+#: fission180/plastic_snap_core.py
+msgid "Retention Angle"
+msgstr "保持角度"
+
+#: fission180/plastic_snap_core.py
+msgid "Retention Angle must be more than 0 and at most 90 degrees."
+msgstr "「保持角度」は0度より大きく、90度以下にしてください。"
+
+#: fission180/plastic_snap_core.py
+msgid "Strain at the root {strain} % is above the {allowable} % {material} allows: make the beam longer or thinner, or the catch shallower."
+msgstr "根元のひずみ {strain}% が、{material}の許容値 {allowable}% を超えています。ビームを長くするか薄くする、または引っ掛かりを浅くしてください。"
+
+#: fission180/plastic_snap_core.py
+msgid "Strain at the root: {strain} %"
+msgstr "根元のひずみ：{strain}%"
+
+#: fission180/plastic_snap_core.py
+msgid "Strain at the root: {strain} % ({material} allows {allowable} %)"
+msgstr "根元のひずみ：{strain}%（{material}の許容値：{allowable}%）"
+
+#: fission180/plastic_snap_core.py
+msgid "The catch does not fit on the beam: make Beam Length longer than Catch Length ({length} mm with the retention face)."
+msgstr "引っ掛かりがビームに収まりません。「ビーム長さ」を「引っ掛かり長さ」（保持面を含めて{length} mm）より長くしてください。"
+
+#: fission180/plastic_snap_core.py
+msgid "The Draft Angle narrows the beam to nothing: lower it or widen the beam."
+msgstr "「抜き勾配角度」が大きく、ビームの幅がなくなってしまいます。角度を小さくするか、ビームの幅を広げてください。"
+
+#: fission180/plastic_snap_core.py
+msgid "Thickness at Catch"
+msgstr "引っ掛かり部の厚さ"
+
+#: fission180/plastic_snap_core.py
+#: fission180/plastic_snap_ui.py
+msgid "Thickness at Root"
+msgstr "根元の厚さ"
+
+#: fission180/plastic_snap_ui.py
+msgid "(none found)"
+msgstr "（見つかりません）"
+
+#: fission180/plastic_snap_ui.py
+msgid "(off)"
+msgstr "（オフ）"
+
+#: fission180/plastic_snap_ui.py
+msgid "Align To"
+msgstr "向きの基準"
+
+#: fission180/plastic_snap_ui.py
+msgid "Aligned: the catches face the middle of the points"
+msgstr "整列：引っ掛かりを点の中央に向けます"
+
+#: fission180/plastic_snap_ui.py
+msgid "Angles"
+msgstr "角度"
+
+#: fission180/plastic_snap_ui.py
+msgid "Cantilever snap fits at sketch points between two bodies: the hook on one, the groove, slot or loop it catches on the other"
+msgstr "2つのボディの間のスケッチ点に、片持ちのスナップフィットを作成します。一方にフックを、もう一方にフックが掛かる溝、スロット、またはループを作成します"
+
+#: fission180/plastic_snap_ui.py
+msgid "Click a sketch with points on the parting plane (Manual: click the points)."
+msgstr "パーティング平面上に点があるスケッチをクリックしてください（「手動」：点をクリックします）。"
+
+#: fission180/plastic_snap_ui.py
+msgid "Face In"
+msgstr "内向き"
+
+#: fission180/plastic_snap_ui.py
+msgid "Hide Other Body"
+msgstr "他のボディを非表示"
+
+#: fission180/plastic_snap_ui.py
+msgid "Hook"
+msgstr "フック"
+
+#: fission180/plastic_snap_ui.py
+msgid "Hook Body"
+msgstr "フック側のボディ"
+
+#: fission180/plastic_snap_ui.py
+msgid "Hook Undercut"
+msgstr "フックのアンダーカット"
+
+#: fission180/plastic_snap_ui.py
+msgid "Independent: one angle per snap fit, in order (degrees)"
+msgstr "個別：スナップフィットごとの角度を順に入力します（度）"
+
+#: fission180/plastic_snap_ui.py
+msgctxt "a snap fit's frame"
+msgid "Loop"
+msgstr "ループ"
+
+#: fission180/plastic_snap_ui.py
+msgid "Manual: click the sketch's points one by one."
+msgstr "手動：スケッチの点を1つずつクリックしてください。"
+
+#: fission180/plastic_snap_ui.py
+msgid "Middle of the points"
+msgstr "点の中央"
+
+#: fission180/plastic_snap_ui.py
+msgid "no body found in front of the catches for the groove: click it in the Body box, or use Flip"
+msgstr "引っ掛かりの前に、溝を作成するボディが見つかりません。「ボディ」欄でボディをクリックするか、「反転」を使ってください"
+
+#: fission180/plastic_snap_ui.py
+msgid "no body found in front of the catches for the hook undercut: click it in the Body box, or use Flip"
+msgstr "引っ掛かりの前に、フックのアンダーカットを作成するボディが見つかりません。「ボディ」欄でボディをクリックするか、「反転」を使ってください"
+
+#: fission180/plastic_snap_ui.py
+msgid "no body found in front of the catches for the loop: click it in the Body box, or use Flip"
+msgstr "引っ掛かりの前に、ループを作成するボディが見つかりません。「ボディ」欄でボディをクリックするか、「反転」を使ってください"
+
+#: fission180/plastic_snap_ui.py
+msgid "Pick the snap fits' points."
+msgstr "スナップフィットの点を選択してください。"
+
+#: fission180/plastic_snap_ui.py
+msgid "Picked point"
+msgstr "選択した点"
+
+#: fission180/plastic_snap_ui.py
+msgid "Rotation Type"
+msgstr "回転タイプ"
+
+#: fission180/plastic_snap_ui.py
+msgid "See the hooks: the other body hidden while the dialog is open"
+msgstr "フックが見えるように、ダイアログを開いている間、他のボディを非表示にします"
+
+#: fission180/plastic_snap_ui.py
+msgid "Selection Mode"
+msgstr "選択モード"
+
+#: fission180/plastic_snap_ui.py
+#: fission180/ribbon_config.py
+msgid "Snap Fit"
+msgstr "スナップフィット"
+
+#: fission180/plastic_snap_ui.py
+msgid "Snap Fit joins two solid bodies: make the two halves first."
+msgstr "スナップフィットは2つのソリッドボディをつなぎます。先にケースの2つの部品を作成してください。"
+
+#: fission180/plastic_snap_ui.py
+msgid "The hook on the other side of the sketch plane"
+msgstr "フックをスケッチ平面の反対側に作成します"
+
+#: fission180/plastic_snap_ui.py
+msgid "This snap fit cannot be built: {error}"
+msgstr "このスナップフィットは作成できません。{error}"
+
+#: fission180/plastic_snap_ui.py
+msgid "{n} point ({sketch})"
+msgid_plural "{n} points ({sketch})"
+msgstr[0] "{n}個の点（{sketch}）"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Angles, for example 0, 90, 180: {error}"
+msgstr "⚠ 角度（例：0, 90, 180）：{error}"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Click a solid body for the groove, slot or loop."
+msgstr "⚠ 溝、スロット、またはループを作成するソリッドボディをクリックしてください。"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Click a solid body for the hooks."
+msgstr "⚠ フックを付けるソリッドボディをクリックしてください。"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Make the two halves first: Snap Fit joins two solid bodies."
+msgstr "⚠ 先にケースの2つの部品を作成してください。スナップフィットは2つのソリッドボディをつなぎます。"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Pick a point, an edge or a face to align to: {error}"
+msgstr "⚠ 向きの基準にする点、エッジ、または面を選択してください。{error}"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Pick a sketch with points first."
+msgstr "⚠ 先に、点のあるスケッチを選択してください。"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ Snap fits go at sketch points: click a sketch with points on the parting plane."
+msgstr "⚠ スナップフィットはスケッチ点に配置します。パーティング平面上に点があるスケッチをクリックしてください。"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ That is not a sketch point: click a point."
+msgstr "⚠ それはスケッチ点ではありません。点をクリックしてください。"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ The hooks cannot go on the body that takes the grooves."
+msgstr "⚠ 溝を作成するボディにはフックを付けられません。"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ The other body cannot be the hook's own body."
+msgstr "⚠ フックのあるボディ自体を、もう一方のボディにはできません。"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ This snap fit cannot be built."
+msgstr "⚠ このスナップフィットは作成できません。"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ This snap fit's hooks stay on {target}: to put them on {body}, delete this Snap Fit and make a new one (Hook Body)."
+msgstr "⚠ このスナップフィットのフックは「{target}」から移せません。「{body}」に付けるには、このスナップフィットを削除し、新しく作成してください（「フック側のボディ」）。"
+
+#: fission180/plastic_snap_ui.py
+msgid "⚠ {obj} has no points: sketch points where the snap fits go."
+msgstr "⚠ 「{obj}」に点がありません。スナップフィットを置く位置に点をスケッチしてください。"
+
+#: fission180/rip.py
+msgid "a rip point is a vertex or an edge (with an offset)"
+msgstr "切り裂きの点には、頂点またはエッジ（オフセット付き）を指定します"
+
+#: fission180/rip.py
+msgid "Along Edge"
+msgstr "エッジに沿って"
+
+#: fission180/rip.py
+msgid "Along Edge rips a straight edge where two walls meet"
+msgstr "「エッジに沿って」では、2つの壁が接するまっすぐなエッジを切り裂きます"
+
+#: fission180/rip.py
+msgid "Between Points"
+msgstr "点間"
+
+#: fission180/rip.py
+msgid "pick the edge to rip along"
+msgstr "切り裂くエッジを選択してください"
+
+#: fission180/rip.py
+msgid "pick the face to rip away"
+msgstr "切り裂いて取り除く面を選択してください"
+
+#: fission180/rip.py
+msgid "pick two points on one face (vertices, or edges with offsets)"
+msgstr "1つの面上の2点を選択してください（頂点、またはオフセット付きのエッジ）"
+
+#: fission180/rip.py
+msgid "point 2 is not on the same face as point 1"
+msgstr "点2が点1と同じ面にありません"
+
+#: fission180/rip.py
+msgid "Rip needs a sheet metal body before it in the timeline"
+msgstr "「切り裂き」には、タイムラインでそれより前にシートメタルボディが必要です"
+
+#: fission180/rip.py
+msgid "Rip needs one sheet metal solid"
+msgstr "「切り裂き」にはシートメタルのソリッドが1つ必要です"
+
+#: fission180/rip.py
+msgid "Rip works on sheet metal: use Convert to Sheet Metal first"
+msgstr "「切り裂き」はシートメタルに使います。先に「シートメタルに変換」を使ってください"
+
+#: fission180/rip.py
+msgid "that edge is not where two faces meet"
+msgstr "そのエッジは2つの面が接する位置にありません"
+
+#: fission180/rip.py
+msgid "that face could not be ripped: {error}"
+msgstr "その面を切り裂けませんでした：{error}"
+
+#: fission180/rip.py
+msgid "the gap must be more than 0"
+msgstr "ギャップは0より大きくしてください"
+
+#: fission180/rip.py
+msgid "the offset {offset} mm is off {name} ({length} mm long)"
+msgstr "オフセット {offset} mm が「{name}」（長さ {length} mm）の範囲を超えています"
+
+#: fission180/rip.py
+msgid "the rip along that fold could not be made"
+msgstr "その折り目に沿った切り裂きを作成できませんでした"
+
+#: fission180/rip.py
+msgid "the rip cuts nothing there"
+msgstr "切り裂きの位置に切り取るものがありません"
+
+#: fission180/rip.py
+msgid "the rip line runs into the sheet; pick points on its face"
+msgstr "切り裂きの線がシートの内部に入り込んでいます。シートの面上の点を選択してください"
+
+#: fission180/rip.py
+msgid "the rip removes the whole body"
+msgstr "切り裂きによってボディ全体がなくなります"
+
+#: fission180/rip.py
+msgid "the rip would cut the body in {n} piece: a rip only opens a closed shape"
+msgid_plural "the rip would cut the body in {n} pieces: a rip only opens a closed shape"
+msgstr[0] "切り裂きによってボディが{n}個に分かれます。「切り裂き」は閉じた形状を開くだけのものです"
+
+#: fission180/rip.py
+msgid "the two rip points are the same point"
+msgstr "切り裂きの2点が同じ点です"
+
+#: fission180/rip.py
+msgid "{gone} is not on the body any more: pick it again"
+msgstr "「{gone}」はもうボディにありません。選択し直してください"
+
+#: fission180/rip.py
+msgid "{name} is not on the body any more: pick it again"
+msgstr "「{name}」はもうボディにありません。選択し直してください"
+
+#: fission180/rip_ui.py
+msgid "Edit Rip"
+msgstr "切り裂きを編集"
+
+#: fission180/rip_ui.py
+msgid "Finish the picks first."
+msgstr "先に選択を完了してください。"
+
+#: fission180/rip_ui.py
+msgid "Gap Distance"
+msgstr "ギャップ距離"
+
+#: fission180/rip_ui.py
+#: fission180/sheetmetal_flange_ui.py
+msgid "Offset 1"
+msgstr "オフセット1"
+
+#: fission180/rip_ui.py
+#: fission180/sheetmetal_flange_ui.py
+msgid "Offset 2"
+msgstr "オフセット2"
+
+#: fission180/rip_ui.py
+msgid "Open a closed sheet (a tube, a box) along a face, an edge or a line"
+msgstr "閉じたシート（管、箱）を、面、エッジ、または線に沿って切り開きます"
+
+#: fission180/rip_ui.py
+msgid "Pick a straight edge where two walls meet."
+msgstr "2つの壁が接するまっすぐなエッジを選択してください。"
+
+#: fission180/rip_ui.py
+msgid "Pick the face to rip away (a bend or a corner face)."
+msgstr "切り裂いて取り除く面（曲げの面または角の面）を選択してください。"
+
+#: fission180/rip_ui.py
+msgid "Pick two points on one face (vertices or edges)."
+msgstr "1つの面上の2点（頂点またはエッジ）を選択してください。"
+
+#: fission180/rip_ui.py
+msgid "Rip works on sheet metal: make a Flange or use Convert to Sheet Metal first."
+msgstr "「切り裂き」はシートメタルに使います。先に「フランジ」を作成するか、「シートメタルに変換」を使ってください。"
+
+#: fission180/sheetmetal.py
+msgid "'{name}' is used by {bodies}; give those bodies another rule first"
+msgstr "「{name}」は{bodies}で使われています。先にそれらのボディに別のルールを割り当ててください"
+
+#: fission180/sheetmetal.py
+msgid "no sheet metal rule named '{name}'"
+msgstr "「{name}」という名前のシートメタルルールはありません"
+
+#: fission180/sheetmetal_bend.py
+msgid "A bend line has no length."
+msgstr "長さのない曲げ線があります。"
+
+#: fission180/sheetmetal_bend.py
+msgid "A bend line is gone from its sketch; pick it again."
+msgstr "曲げ線がスケッチからなくなりました。選択し直してください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "A bend line is not parallel to the stationary face; sketch the bend lines on that face."
+msgstr "固定面に平行でない曲げ線があります。曲げ線は固定面の上にスケッチしてください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "a full circle in a strip"
+msgstr "帯の中に完全な円があります"
+
+#: fission180/sheetmetal_bend.py
+msgid "A hole or notch in the bend zone could not be bent."
+msgstr "曲げ部の穴または切り欠きを曲げられませんでした。"
+
+#: fission180/sheetmetal_bend.py
+msgid "Bend lines must be straight sketch lines."
+msgstr "曲げ線には、スケッチの直線を使ってください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "Nothing moves: the bend line is at (or past) the end of the sheet. Move the line or click the stationary face on the other side."
+msgstr "動く部分がありません。曲げ線がシートの端、またはその外側にあります。線を移動するか、線の反対側の面を固定面としてクリックしてください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "Nothing stays: click the stationary face on the side to keep."
+msgstr "残る部分がありません。残す側の面を固定面としてクリックしてください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "Pick a straight edge (curved edges cannot be used here)."
+msgstr "まっすぐなエッジを選択してください（曲線エッジはここでは使えません）。"
+
+#: fission180/sheetmetal_bend.py
+msgid "Pick a top or bottom face of the sheet (a face with the sheet's thickness behind it) as the stationary side."
+msgstr "固定側として、シートの上面または下面（裏側との間がシートの厚さになっている面）を選択してください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "Pick an edge between a top or bottom face and a side face."
+msgstr "上面または下面と側面の間のエッジを選択してください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "Pick an edge where the sheet's face meets its side at 90°."
+msgstr "シートの面と側面が90°で接するエッジを選択してください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "Pick one or more sketch lines to bend along."
+msgstr "曲げる位置のスケッチ線を1本以上選択してください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "Pick the stationary face (a top or bottom face of the sheet)."
+msgstr "固定面（シートの上面または下面）を選択してください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "That edge is not on a side as thick as the sheet ({thickness} mm); pick an edge of the sheet's outline."
+msgstr "そのエッジの側面はシートの厚さ（{thickness} mm）と一致しません。シートの外形のエッジを選択してください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "The bend zone crosses something that is not flat sheet (a flange, another bend or a wall). Move the bend line onto a flat part of the sheet."
+msgstr "曲げ部が、平らなシートではない部分（フランジ、別の曲げ、壁）を横切っています。曲げ線をシートの平らな部分に移動してください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "The bend zone holds an island inside a hole; move the line."
+msgstr "曲げ部の中に、穴に囲まれた島があります。線を移動してください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "The rule's bend relief width must be more than 0."
+msgstr "ルールの曲げ逃げの幅は0より大きくしてください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "The stationary face is gone; pick a top or bottom face again."
+msgstr "固定面がなくなりました。上面または下面を選択し直してください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "The stationary face must be flat (a top or bottom face)."
+msgstr "固定面は平らな面（上面または下面）にしてください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "The stationary side is on the bend line; click the face on one side of it."
+msgstr "固定側が曲げ線の上にあります。線のどちらか一方の側の面をクリックしてください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "the strip's outline does not close"
+msgstr "帯の外形が閉じていません"
+
+#: fission180/sheetmetal_bend.py
+msgid "There is no sheet to bend before this step."
+msgstr "このステップより前に、曲げるシートがありません。"
+
+#: fission180/sheetmetal_bend.py
+msgid "This bend"
+msgstr "この曲げ"
+
+#: fission180/sheetmetal_bend.py
+msgid "This bend is narrower than the sheet it crosses (it bends a tab): turn on Bend Relief so the rule's relief is cut at its ends."
+msgstr "この曲げは、横切るシートより幅が狭くなっています（タブの曲げ）。「曲げ逃げ」をオンにして、曲げの両端にルールの逃げを作成してください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "This bend would run the sheet into itself, or it could not be built cleanly here: check the angle, the bend line and its Bend Line position."
+msgstr "この曲げではシートがそれ自体にぶつかるか、ここでは正しく作成できません。角度、曲げ線、「曲げ線」の位置を確認してください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "This body is not sheet metal. Make it with Flange (SHEET METAL tab) or Convert to Sheet Metal first."
+msgstr "このボディはシートメタルではありません。先に「フランジ」（「シートメタル」タブ）で作成するか、「シートメタルに変換」を使ってください。"
+
+#: fission180/sheetmetal_bend.py
+#: fission180/sheetmetal_corner.py
+msgid "{edge} is not an edge of the body any more."
+msgstr "エッジ「{edge}」はもうボディにありません。"
+
+#: fission180/sheetmetal_bend.py
+msgid "{step} gives a broken solid here; try other values."
+msgstr "{step}を適用すると、ここでは壊れたソリッドになります。別の値を試してください。"
+
+#: fission180/sheetmetal_bend.py
+msgid "{step} would split the body into {count} pieces; check where it is placed."
+msgstr "{step}によってボディが{count}個に分かれます。配置する位置を確認してください。"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "A roll this far needs a Radius of at least the thickness."
+msgstr "ここまで巻くには、「半径」を厚さ以上にする必要があります。"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_hem_ui.py
+msgid "Adjacent"
+msgstr "隣接"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Angle must be more than 0° and less than 360°."
+msgstr "「角度」は0°より大きく、360°より小さくしてください。"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Arc Weld"
+msgstr "円弧溶接"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Brake Form"
+msgstr "ブレーキ成形"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "where the line is on the bend"
+msgid "Center"
+msgstr "中央"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Chord Tolerance"
+msgstr "弦公差"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Chord Tolerance must be more than 0."
+msgstr "「弦公差」は0より大きくしてください。"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Die Form"
+msgstr "ダイ成形"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "hem type"
+msgid "Double"
+msgstr "ダブル"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "where the line is on the bend"
+msgid "End"
+msgstr "終了"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Face Number"
+msgstr "面数"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Facet Angle"
+msgstr "ファセット角度"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Facet Angle must be more than 0."
+msgstr "「ファセット角度」は0より大きくしてください。"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Facet Distance"
+msgstr "ファセット距離"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Facet Distance must be more than 0."
+msgstr "「ファセット距離」は0より大きくしてください。"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "hem type"
+msgid "Flat"
+msgstr "フラット"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_hem_ui.py
+#: fission180/unfold_ui.py
+msgid "Gap"
+msgstr "ギャップ"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Gap must be less than twice the Radius (the drop's width)."
+msgstr "「ギャップ」は「半径」の2倍（ティアドロップの幅）より小さくしてください。"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Gap must be less than twice the Radius (the rope's size)."
+msgstr "「ギャップ」は「半径」の2倍（ロープの大きさ）より小さくしてください。"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Gap must be more than 0 (a closed hem is the Flat type)."
+msgstr "「ギャップ」は0より大きくしてください（閉じたヘムは「フラット」タイプです）。"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Intersection"
+msgstr "交点"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Laser Weld"
+msgstr "レーザー溶接"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Length is too short to come back down to the Gap; make it longer."
+msgstr "「長さ」が短すぎて、「ギャップ」の位置まで戻れません。長くしてください。"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Length must be more than 0."
+msgstr "「長さ」は0より大きくしてください。"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Length must be more than {length} mm (the fold itself takes that much)."
+msgstr "「長さ」は {length} mm より大きくしてください（折り返し自体にその長さが必要です）。"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Linear Weld"
+msgstr "直線溶接"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "hem type"
+msgid "Open"
+msgstr "オープン"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+msgid "Overlap"
+msgstr "オーバーラップ"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Overlap must be between 0 and 1."
+msgstr "「オーバーラップ」は0から1までにしてください。"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Radius must be more than 0."
+msgstr "「半径」は0より大きくしてください。"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "hem type"
+msgid "Rolled"
+msgstr "ロール"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "hem type"
+msgid "Rope"
+msgstr "ロープ"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgctxt "shape of a cut-out at a bend"
+msgid "Round"
+msgstr "円形"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_hem_ui.py
+msgctxt "hem: how far the second run stops short"
+msgid "Setback"
+msgstr "セットバック"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "Setback must be less than Length."
+msgstr "「セットバック」は「長さ」より小さくしてください。"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgctxt "shape of a cut-out at a bend"
+msgid "Square"
+msgstr "正方形"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "where the line is on the bend"
+msgid "Start"
+msgstr "開始"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+msgid "Symmetric Gap"
+msgstr "対称ギャップ"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner.py
+#: fission180/sheetmetal_corner_ui.py
+msgid "Tangent placement is for a Round relief only; use Intersection or Vertex."
+msgstr "「正接」の配置は「円形」の逃げだけで使えます。「交点」または「頂点」を使ってください。"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgctxt "relief shape: no cut, the sheet tears"
+msgid "Tear"
+msgstr "裂け目"
+
+#: fission180/sheetmetal_bend_core.py
+msgctxt "hem type"
+msgid "Teardrop"
+msgstr "ティアドロップ"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "The bend angle must be more than 0° and at most 180°."
+msgstr "曲げ角度は0°より大きく、180°以下にしてください。"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_form.py
+msgid "The bend radius cannot be negative."
+msgstr "曲げ半径を負の値にはできません。"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "The gap cannot be negative."
+msgstr "ギャップを負の値にはできません。"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "The Radius is too small for this Gap; make the Radius larger."
+msgstr "この「ギャップ」に対して「半径」が小さすぎます。「半径」を大きくしてください。"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "The sheet has no thickness."
+msgstr "シートに厚さがありません。"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "The two bends are parallel: they do not meet at a corner."
+msgstr "2つの曲げが平行なため、角で接しません。"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_bend_join.py
+msgid "The two sheets are parallel: no bend can join them."
+msgstr "2枚のシートが平行なため、曲げで結合できません。"
+
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Trim To Bend"
+msgstr "曲げまでトリム"
+
+#: fission180/sheetmetal_bend_core.py
+msgid "{name} cannot be negative."
+msgstr "「{name}」を負の値にはできません。"
+
+#: fission180/sheetmetal_bend_join.py
+msgid "From this edge the bend would cut away the whole plate: pick the edges where the two plates come closest to each other."
+msgstr "このエッジからでは、曲げによってプレート全体が切り取られてしまいます。2枚のプレートが最も近づく位置のエッジを選択してください。"
+
+#: fission180/sheetmetal_bend_join.py
+msgid "Pick the First Edge and the Second Edge."
+msgstr "「第1エッジ」と「第2エッジ」を選択してください。"
+
+#: fission180/sheetmetal_bend_join.py
+msgid "The edges must run along the line where the two sheets would meet (parallel to each other and to both sheets)."
+msgstr "エッジは、2枚のシートが交わる線に沿っている必要があります（エッジどうしが平行で、両方のシートにも平行）。"
+
+#: fission180/sheetmetal_bend_join.py
+msgid "The Second Edge must be on another sheet metal body."
+msgstr "「第2エッジ」は別のシートメタルボディのエッジにしてください。"
+
+#: fission180/sheetmetal_bend_join.py
+msgid "The sheets are in line: they need no bend to join."
+msgstr "シートが同じ平面上に並んでいるため、結合に曲げは必要ありません。"
+
+#: fission180/sheetmetal_bend_join.py
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "The two bodies have different thicknesses ({mine} and {theirs} mm): Join by Bend needs sheets of the same thickness."
+msgstr "2つのボディの厚さが異なります（{mine} mm と {theirs} mm）。「曲げで結合」には同じ厚さのシートが必要です。"
+
+#: fission180/sheetmetal_bend_join.py
+msgid "The two edges do not overlap along the bend; line them up."
+msgstr "2本のエッジが曲げに沿って重なっていません。位置を揃えてください。"
+
+#: fission180/sheetmetal_bend_join.py
+msgid "The two sheets are parallel: no bend can join them. Pick edges of sheets that meet at an angle."
+msgstr "2枚のシートが平行なため、曲げで結合できません。角度を付けて交わるシートのエッジを選択してください。"
+
+#: fission180/sheetmetal_bend_join.py
+#: fission180/sheetmetal_corner.py
+#: fission180/sheetmetal_corner_round.py
+msgid "There is no sheet before this step."
+msgstr "このステップより前にシートがありません。"
+
+#: fission180/sheetmetal_bend_join_ui.py
+#: fission180/sheetmetal_bend_ui.py
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_hem_ui.py
+msgid "Bend Radius"
+msgstr "曲げ半径"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Click an edge of the other sheet metal body to join."
+msgstr "結合するもう一方のシートメタルボディのエッジをクリックしてください。"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Click an edge of this sheet metal body where the bend should start."
+msgstr "このシートメタルボディで、曲げを開始するエッジをクリックしてください。"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Deleted body (kept)"
+msgstr "削除されたボディ（保持）"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Edit Join by Bend"
+msgstr "曲げで結合を編集"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "First Edge"
+msgstr "第1エッジ"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Inner radius of the joining bend"
+msgstr "結合する曲げの内側半径"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Join two sheet metal bodies of the same thickness with one bend"
+msgstr "同じ厚さの2つのシートメタルボディを、1つの曲げで結合します"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Second Edge"
+msgstr "第2エッジ"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "The joining bend takes the sheet metal rule's radius"
+msgstr "結合する曲げに、シートメタルルールの半径を使います"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "The other body was deleted: the step joins it as it was. Click an edge of another sheet metal body to join that one instead."
+msgstr "もう一方のボディは削除されました。このステップでは、削除前の形状で結合しています。別のボディと結合するには、そのシートメタルボディのエッジをクリックしてください。"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "The two plates are joined by one bend. OK to keep it."
+msgstr "2枚のプレートは1つの曲げで結合されています。保存するには「OK」をクリックしてください。"
+
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Use Rule Bend Radius"
+msgstr "ルールの曲げ半径を使用"
+
+#: fission180/sheetmetal_bend_panel.py
+msgid "Edit Sheet Metal"
+msgstr "シートメタルを編集"
+
+#: fission180/sheetmetal_bend_panel.py
+msgid "Pick what the boxes ask for first."
+msgstr "先に、各欄で求められているものを選択してください。"
+
+#: fission180/sheetmetal_bend_panel.py
+msgid "{command} needs a sheet metal body: make one with Flange first (SHEET METAL tab)."
+msgstr "「{command}」にはシートメタルボディが必要です。先に「フランジ」（「シートメタル」タブ）で作成してください。"
+
+#: fission180/sheetmetal_bend_panel.py
+msgid "⚠ {command} needs a sheet metal body: make one with Flange first (SHEET METAL tab)."
+msgstr "⚠ 「{command}」にはシートメタルボディが必要です。先に「フランジ」（「シートメタル」タブ）で作成してください。"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "All lines"
+msgstr "すべての線"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Bend a flat sheet metal body along sketch lines: pick the face that stays, then the lines; angle, bend line position and flip"
+msgstr "平らなシートメタルボディをスケッチ線に沿って曲げます。固定する面、線の順に選択し、角度、曲げ線の位置、反転を設定します"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Bend Line"
+msgstr "曲げ線"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Bend Lines"
+msgstr "曲げ線"
+
+#: fission180/sheetmetal_bend_ui.py
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Bend Relief"
+msgstr "曲げ逃げ"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Bend the other way (down instead of up)"
+msgstr "逆向きに曲げます（上ではなく下へ）"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Click more lines, or a picked one to drop it. Drag the round handle for the angle."
+msgstr "さらに線をクリックしてください。選択済みの線をもう一度クリックすると外れます。角度は丸いハンドルをドラッグして変更します。"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Click the face that stays where it is (top or bottom of the sheet)."
+msgstr "動かさない面（シートの上面または下面）をクリックしてください。"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Click the sketch lines to bend along (draw them on that face first)."
+msgstr "曲げる位置のスケッチ線をクリックしてください（先に固定面の上に描いてください）。"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Corner Relief"
+msgstr "コーナー逃げ"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Cut the rule's bend relief where a bend ends beside sheet that stays (a tab)"
+msgstr "曲げの端が、残るシートの横で終わる位置（タブ）に、ルールの曲げ逃げを作成します"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Edit Bend"
+msgstr "曲げを編集"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Fusion's row per bend line: pick a line here to give it its own angle, position, flip and Bend Relief"
+msgstr "曲げ線ごとの設定です（Fusionの行に相当）。ここで線を選択すると、角度、位置、反転、「曲げ逃げ」を個別に設定できます"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "How far the sheet is bent (90° = square)"
+msgstr "シートを曲げる角度（90° = 直角）"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Inner bend radius"
+msgstr "曲げの内側半径"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Line {number}"
+msgstr "線{number}"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Not available yet in Fission 180: bend lines whose bend zones meet are refused (use Bend Line Start or End). docs/fission180/parity/sheet-metal-more.md"
+msgstr "Fission 180 ではまだ使えません。曲げ部どうしが接する曲げ線は受け付けられません（「曲げ線」の「開始」または「終了」を使ってください）。docs/fission180/parity/sheet-metal-more.md"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Override Bend Radius"
+msgstr "曲げ半径を上書き"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Select lines"
+msgstr "線を選択"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Stationary Side"
+msgstr "固定側"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "The line is the middle of the bend"
+msgstr "線を曲げの中央にします"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "The line is where the bend ends (moving side)"
+msgstr "線を曲げの終了位置にします（動く側）"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "The line is where the bend starts (stationary side)"
+msgstr "線を曲げの開始位置にします（固定側）"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Use this radius instead of the sheet metal rule's"
+msgstr "シートメタルルールの半径の代わりに、この半径を使います"
+
+#: fission180/sheetmetal_bend_ui.py
+msgid "Where the sketch line sits on the bend zone in the flat sheet"
+msgstr "平らなシートの曲げ部に対するスケッチ線の位置"
+
+#: fission180/sheetmetal_component.py
+#: fission180/sheetmetal_flange.py
+msgid "There is no sheet metal rule named '{name}'."
+msgstr "「{name}」という名前のシートメタルルールはありません。"
+
+#: fission180/sheetmetal_component.py
+#: fission180/sheetmetal_flange_ui.py
+msgid "{name} (Library)"
+msgstr "{name}（ライブラリ）"
+
+#: fission180/sheetmetal_core.py
+msgid "'{text}' divides by zero"
+msgstr "「{text}」で0による除算が発生します"
+
+#: fission180/sheetmetal_core.py
+msgid "'{text}' is not a number or an expression in Thickness"
+msgstr "「{text}」は数値でも、Thicknessを使った数式でもありません"
+
+#: fission180/sheetmetal_core.py
+msgid "a 180 degree flange has no corner to measure from: use Height Datum Tangent To Bend"
+msgstr "180度のフランジには測る基準になる角がありません。「高さの基準」を「曲げに正接」にしてください"
+
+#: fission180/sheetmetal_core.py
+msgid "A rule needs a name."
+msgstr "ルールには名前が必要です。"
+
+#: fission180/sheetmetal_core.py
+msgid "Aluminum (in)"
+msgstr "アルミニウム（in）"
+
+#: fission180/sheetmetal_core.py
+msgid "Aluminum (mm)"
+msgstr "アルミニウム（mm）"
+
+#: fission180/sheetmetal_core.py
+msgid "at 180 degrees the faces never meet: use Bend Position Adjacent or Tangent"
+msgstr "180度では面が交わりません。「曲げ位置」を「隣接」または「正接」にしてください"
+
+#: fission180/sheetmetal_core.py
+msgid "Copper (in)"
+msgstr "銅（in）"
+
+#: fission180/sheetmetal_core.py
+msgid "Copper (mm)"
+msgstr "銅（mm）"
+
+#: fission180/sheetmetal_core.py
+msgid "empty value"
+msgstr "値が空です"
+
+#: fission180/sheetmetal_core.py
+msgid "K-factor must be a number"
+msgstr "K係数は数値で入力してください"
+
+#: fission180/sheetmetal_core.py
+msgid "K-factor must be between 0 and 1"
+msgstr "K係数は0から1までにしてください"
+
+#: fission180/sheetmetal_core.py
+msgid "not a number or an expression in Thickness"
+msgstr "数値でも、Thicknessを使った数式でもありません"
+
+#: fission180/sheetmetal_core.py
+msgid "Stainless Steel (in)"
+msgstr "ステンレス鋼（in）"
+
+#: fission180/sheetmetal_core.py
+msgid "Stainless Steel (mm)"
+msgstr "ステンレス鋼（mm）"
+
+#: fission180/sheetmetal_core.py
+msgid "Steel (in)"
+msgstr "鋼（in）"
+
+#: fission180/sheetmetal_core.py
+msgid "Steel (mm)"
+msgstr "鋼（mm）"
+
+#: fission180/sheetmetal_core.py
+msgid "the flange width must be more than 0"
+msgstr "フランジの幅は0より大きくしてください"
+
+#: fission180/sheetmetal_core.py
+msgid "the height must reach past the bend: more than {length} mm"
+msgstr "高さは曲げを超える必要があります。{length} mm より大きくしてください"
+
+#: fission180/sheetmetal_core.py
+msgid "the offsets leave no width between the two references"
+msgstr "オフセットによって、2つの基準の間の幅がなくなります"
+
+#: fission180/sheetmetal_core.py
+msgid "There is already a rule named '{name}': names are unique in a list."
+msgstr "「{name}」という名前のルールはすでにあります。一覧の中で同じ名前は使えません。"
+
+#: fission180/sheetmetal_core.py
+msgid "this rule is in {units} (units are fixed when a rule is made)"
+msgstr "このルールの単位は{units}です（単位はルールの作成時に決まり、変更できません）"
+
+#: fission180/sheetmetal_core.py
+msgid "unknown name '{name}' (use Thickness)"
+msgstr "不明な名前「{name}」（Thicknessを使ってください）"
+
+#: fission180/sheetmetal_core.py
+msgid "{key} cannot be negative"
+msgstr "「{key}」を負の値にはできません"
+
+#: fission180/sheetmetal_corner.py
+msgid "A Round or Square relief can be cut only where both flanges stand square (90°) on one flat sheet: use Trim To Bend or Tear at this corner."
+msgstr "「円形」または「正方形」の逃げを作成できるのは、両方のフランジが1枚の平らなシートに直角（90°）に立っている場合だけです。この角では「曲げまでトリム」または「裂け目」を使ってください。"
+
+#: fission180/sheetmetal_corner.py
+#: fission180/sheetmetal_corner_ui.py
+msgid "An overlapped corner lies over itself when laid flat, so a {relief} relief cannot be cut there: use Trim To Bend, Tear or Arc Weld, or Symmetric Gap."
+msgstr "オーバーラップした角は平らに展開すると重なるため、そこに「{relief}」の逃げを作成できません。「曲げまでトリム」、「裂け目」、「円弧溶接」のいずれか、または「対称ギャップ」を使ってください。"
+
+#: fission180/sheetmetal_corner.py
+msgid "Both edges are on the same flange end; pick one on each flange."
+msgstr "両方のエッジが同じフランジの端にあります。各フランジから1本ずつ選択してください。"
+
+#: fission180/sheetmetal_corner.py
+msgid "No bend was found at the end of a flange at this corner: nothing to trim to."
+msgstr "この角のフランジの端に曲げが見つかりませんでした。トリムする基準がありません。"
+
+#: fission180/sheetmetal_corner.py
+msgid "no flat sheet left"
+msgstr "平らなシートが残りません"
+
+#: fission180/sheetmetal_corner.py
+msgid "Pick a straight edge at the end of a flange."
+msgstr "フランジの端にあるまっすぐなエッジを選択してください。"
+
+#: fission180/sheetmetal_corner.py
+msgid "Pick an edge at the end of a flange, where its face meets its end."
+msgstr "フランジの端で、面と端面が接するエッジを選択してください。"
+
+#: fission180/sheetmetal_corner.py
+msgid "Pick an edge running across the flange's end."
+msgstr "フランジの端を横切るエッジを選択してください。"
+
+#: fission180/sheetmetal_corner.py
+msgid "Pick the Dominant Edge and the Submissive Edge."
+msgstr "「優先エッジ」と「従属エッジ」を選択してください。"
+
+#: fission180/sheetmetal_corner.py
+msgid "Pick the edges at the corner, on the ends of the two flanges that face each other."
+msgstr "角にある、向かい合う2つのフランジの端のエッジを選択してください。"
+
+#: fission180/sheetmetal_corner.py
+msgid "Pick two different edges, one on each flange."
+msgstr "2つのフランジから1本ずつ、異なるエッジを選択してください。"
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner could not be trimmed to the bends here ({error})."
+msgstr "ここでは、角を曲げまでトリムできませんでした（{error}）。"
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner is already closed this far; nothing to add."
+msgstr "角はすでにここまで閉じています。追加するものはありません。"
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner relief could not be cut cleanly at this placement: try another Relief Placement or Relief Size."
+msgstr "この配置では、コーナー逃げを正しく作成できませんでした。「逃げ配置」または「逃げサイズ」を変更してください。"
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner relief could not be cut here ({error}): try another Relief Placement or a different Relief Size."
+msgstr "ここでは、コーナー逃げを作成できませんでした（{error}）。「逃げ配置」または「逃げサイズ」を変更してください。"
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner relief could not be folded back here ({error}): try another Relief Placement or a different Relief Size."
+msgstr "ここでは、コーナー逃げを曲げ戻せませんでした（{error}）。「逃げ配置」または「逃げサイズ」を変更してください。"
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner relief could not be folded back: {error}"
+msgstr "コーナー逃げを曲げ戻せませんでした：{error}"
+
+#: fission180/sheetmetal_corner.py
+msgid "The corner relief needs the part laid flat: {error}"
+msgstr "コーナー逃げを作成するには、部品を平らに展開する必要があります：{error}"
+
+#: fission180/sheetmetal_corner.py
+msgid "The relief size must be more than 0."
+msgstr "逃げのサイズは0より大きくしてください。"
+
+#: fission180/sheetmetal_corner.py
+msgid "The two flanges are parallel: there is no corner to close."
+msgstr "2つのフランジが平行なため、閉じる角がありません。"
+
+#: fission180/sheetmetal_corner.py
+msgid "The two flanges' bends do not meet at this corner."
+msgstr "2つのフランジの曲げが、この角で接していません。"
+
+#: fission180/sheetmetal_corner.py
+msgid "The {relief} seam could not be cut here ({error}): try Arc Weld or Tear."
+msgstr "ここでは、「{relief}」のシームを作成できませんでした（{error}）。「円弧溶接」または「裂け目」を試してください。"
+
+#: fission180/sheetmetal_corner.py
+msgid "This corner closure"
+msgstr "このコーナークローズ"
+
+#: fission180/sheetmetal_corner.py
+msgid "This corner relief"
+msgstr "このコーナー逃げ"
+
+#: fission180/sheetmetal_corner.py
+msgid "This corner relief would split the body into {count} pieces here: try another Relief Placement or a smaller Relief Size."
+msgstr "ここでは、このコーナー逃げによってボディが{count}個に分かれます。「逃げ配置」を変更するか、「逃げサイズ」を小さくしてください。"
+
+#: fission180/sheetmetal_corner.py
+msgid "Trimming this corner to the bends"
+msgstr "このコーナーの曲げまでのトリム"
+
+#: fission180/sheetmetal_corner.py
+msgid "With Extend Aligned off these flange ends would meet their flanges in a sharp fold, which cannot be laid flat: turn Extend Aligned on."
+msgstr "「揃えて延長」がオフの場合、フランジの端が鋭い折り目で自身のフランジと接するため、平らに展開できません。「揃えて延長」をオンにしてください。"
+
+#: fission180/sheetmetal_corner.py
+msgid "With this relief the corner could not be laid flat any more ({reason}): try another Relief Placement or Relief Size."
+msgstr "この逃げでは、角を平らに展開できなくなります（{reason}）。「逃げ配置」または「逃げサイズ」を変更してください。"
+
+#: fission180/sheetmetal_corner.py
+msgid "{relief} corner relief is not available yet in Fission 180; use Trim To Bend or Tear."
+msgstr "コーナー逃げの「{relief}」は、Fission 180 ではまだ使えません。「曲げまでトリム」または「裂け目」を使ってください。"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "A corner it should round or bevel is gone: an earlier step cut that corner off or changed it. Edit this step and pick its corner edges again, or undo that change."
+msgstr "丸みまたは面取りを付ける角がなくなりました。以前のステップで角が切り取られたか、変更されました。このステップを編集して角のエッジを選択し直すか、その変更を元に戻してください。"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Each distance must be more than 0."
+msgstr "距離はすべて0より大きくしてください。"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Each radius must be more than 0."
+msgstr "半径はすべて0より大きくしてください。"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Only the edges through the sheet's thickness (the corners of a plate) can be rounded or chamfered in sheet metal."
+msgstr "シートメタルで丸みや面取りを付けられるのは、シートの厚さ方向のエッジ（プレートの角）だけです。"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Only the edges through the sheet's thickness can be rounded (this one is curved)."
+msgstr "丸められるのは、シートの厚さ方向のエッジだけです（このエッジは曲線です）。"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Pick the corner edges to chamfer."
+msgstr "面取りする角のエッジを選択してください。"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Pick the corner edges to round."
+msgstr "丸める角のエッジを選択してください。"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "That edge has no length."
+msgstr "そのエッジには長さがありません。"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "This chamfer"
+msgstr "この面取り"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "This distance is too big for the corner; make it smaller."
+msgstr "この距離は角に対して大きすぎます。小さくしてください。"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "This fillet"
+msgstr "このフィレット"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "This radius is too big for the corner; make it smaller."
+msgstr "この半径は角に対して大きすぎます。小さくしてください。"
+
+#: fission180/sheetmetal_corner_round.py
+msgid "Two corners are too close together for these sizes."
+msgstr "このサイズに対して、2つの角が近すぎます。"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "+ New Set"
+msgstr "+ 新規セット"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Chamfer the corners of sheet metal plates (only the edges through the thickness); on a solid body, the SOLID Chamfer"
+msgstr "シートメタルのプレートの角を面取りします（厚さ方向のエッジのみ）。ソリッドボディでは「ソリッド」の「面取り」になります"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Click more corners, or a picked one to drop it."
+msgstr "さらに角をクリックしてください。選択済みの角をもう一度クリックすると外れます。"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Click the plate's corners (the short edges through the sheet's thickness)."
+msgstr "プレートの角（シートの厚さ方向の短いエッジ）をクリックしてください。"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Distance of the corners in this set"
+msgstr "このセットの角の距離"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Edit Sheet Metal Chamfer"
+msgstr "シートメタル面取りを編集"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Edit Sheet Metal Fillet"
+msgstr "シートメタルフィレットを編集"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Keep these corners with their radius and pick another set"
+msgstr "これらの角を現在の半径のまま残し、別のセットを選択します"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Radius of the corners in this set"
+msgstr "このセットの角の半径"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Round the corners of sheet metal plates (only the edges through the thickness, so the part still lays flat); on a solid body, the SOLID Fillet"
+msgstr "シートメタルのプレートの角を丸めます（厚さ方向のエッジだけなので、部品は平らに展開できます）。ソリッドボディでは「ソリッド」の「フィレット」になります"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Select corners"
+msgstr "角を選択"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Set {number}: being picked"
+msgstr "セット{number}：選択中"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Set {number}: {n} corner, {size} mm"
+msgid_plural "Set {number}: {n} corners, {size} mm"
+msgstr[0] "セット{number}：角{n}個、{size} mm"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Sheet Metal Chamfer"
+msgstr "シートメタル面取り"
+
+#: fission180/sheetmetal_corner_round_ui.py
+msgid "Sheet Metal Fillet"
+msgstr "シートメタルフィレット"
+
+#: fission180/sheetmetal_corner_round_ui.py
+#: fission180/sketch_fillet_core.py
+#: fission180/sketch_fillet_tool.py
+msgid "The radius must be more than 0."
+msgstr "半径は0より大きくしてください。"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "0 = none, 1 = the full thickness"
+msgstr "0 = なし、1 = 厚さ全体"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "A round hole where the two bends meet (Size: its diameter)"
+msgstr "2つの曲げが接する位置の円形の穴（サイズ：直径）"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "A square hole where the two bends meet (Size: its side)"
+msgstr "2つの曲げが接する位置の正方形の穴（サイズ：一辺）"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Alignment"
+msgstr "位置合わせ"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Bend Transition"
+msgstr "曲げの移行"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Both flanges close to the corner, the gap between"
+msgstr "両方のフランジが、ギャップを残して角まで閉じます"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Centred where both bends start (the inner corner)"
+msgstr "両方の曲げが始まる点（内側の角）を中心にします"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Centred where the two bends' centre lines cross"
+msgstr "2つの曲げの中心線が交わる点を中心にします"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Click an edge at the end of the first flange, at the corner."
+msgstr "1つ目のフランジの端で、角にあるエッジをクリックしてください。"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Click an edge at the end of the other flange, at the same corner."
+msgstr "もう一方のフランジの端で、同じ角にあるエッジをクリックしてください。"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Close the corner where two flanges meet: symmetric gap or overlap"
+msgstr "2つのフランジが合わさる角を、対称ギャップまたはオーバーラップで閉じます"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Closed for welding: the bends meet on the corner's mitre"
+msgstr "溶接用に閉じます：曲げが角のマイター上で接します"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Closed for welding: the bends meet, their seam straight when laid flat"
+msgstr "溶接用に閉じます：曲げが接し、平らに展開するとシームが直線になります"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Corner relief"
+msgstr "コーナー逃げ"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Dominant Edge"
+msgstr "優先エッジ"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Each bend stops where the other one starts"
+msgstr "各曲げは、もう一方の曲げが始まる位置で止まります"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Edit Corner Closure"
+msgstr "コーナークローズを編集"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Extend Aligned"
+msgstr "揃えて延長"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Flip Overlap"
+msgstr "オーバーラップを反転"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "How the bend zones end at the corner"
+msgstr "角での曲げ部の終わり方"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Like Linear Weld, the seam ending in a round of the gap's size"
+msgstr "「直線溶接」と同様ですが、シームの端がギャップの大きさの丸みになります"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "No cut: the bends meet at the corner, the gap between them"
+msgstr "切り取りなし：曲げが角で接し、間にギャップが残ります"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Not available yet in Fission 180 (docs/fission180/parity/sheet-metal-more.md)"
+msgstr "Fission 180 ではまだ使えません（docs/fission180/parity/sheet-metal-more.md）"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "On: in line with the flanges; off: square toward the other flange"
+msgstr "オン：フランジと一直線に揃えます。オフ：もう一方のフランジに直交させます"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "One flange runs over the other's end"
+msgstr "一方のフランジが、もう一方の端にかぶさります"
+
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Placement"
+msgstr "逃げ配置"
+
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Shape"
+msgstr "逃げ形状"
+
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Size"
+msgstr "逃げサイズ"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Round only: touches the far side of both bends"
+msgstr "「円形」のみ：両方の曲げの遠い側に接します"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Round: diameter, Square: side"
+msgstr "「円形」：直径、「正方形」：一辺"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Rule Gap"
+msgstr "ルールのギャップ"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Rule Relief Size"
+msgstr "ルールの逃げサイズ"
+
+#: fission180/sheetmetal_corner_ui.py
+msgctxt "bend transition"
+msgid "Smooth"
+msgstr "滑らか"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Space left at the corner"
+msgstr "角に残すすき間"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Straight Line"
+msgstr "直線"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Submissive Edge"
+msgstr "従属エッジ"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "The bends end where they are at the corner"
+msgstr "曲げは、角の現在の位置で終わります"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "The corner is closed. Change the alignment or the gap, then OK."
+msgstr "角が閉じました。位置合わせまたはギャップを変更し、「OK」をクリックしてください。"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "The other flange runs over"
+msgstr "もう一方のフランジを上にかぶせます"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "The relief's shape, size and placement are the sheet metal rule's 2-bend corner relief"
+msgstr "逃げの形状、サイズ、配置に、シートメタルルールの「コーナー逃げ（2つの曲げ）」を使います"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Use Rule Defaults"
+msgstr "ルールの既定値を使用"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Use the rule's 2-bend relief size"
+msgstr "ルールの「コーナー逃げ（2つの曲げ）」のサイズを使います"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Use the rule's Miter/Rip/Seam gap"
+msgstr "ルールの「マイター/切り裂き/シームギャップ」を使います"
+
+#: fission180/sheetmetal_corner_ui.py
+msgid "Where the relief sits"
+msgstr "逃げを配置する位置"
+
+#: fission180/sheetmetal_flange.py
+msgid "A flange must be in a body."
+msgstr "フランジはボディの中に作成する必要があります。"
+
+#: fission180/sheetmetal_flange.py
+msgid "A profile of {sketch} is gone: pick the profile again."
+msgstr "「{sketch}」のプロファイルがなくなりました。プロファイルを選択し直してください。"
+
+#: fission180/sheetmetal_flange.py
+msgid "An edge flange goes on a sheet metal body: pick an edge of one (make it with a base flange first)."
+msgstr "エッジフランジはシートメタルボディに作成します。そのエッジを選択してください（ボディは先にベースフランジで作成します）。"
+
+#: fission180/sheetmetal_flange.py
+msgid "An edge flange needs a sheet metal body: make a base flange first."
+msgstr "エッジフランジにはシートメタルボディが必要です。先にベースフランジを作成してください。"
+
+#: fission180/sheetmetal_flange.py
+msgid "Centered"
+msgstr "中央"
+
+#: fission180/sheetmetal_flange.py
+msgid "Full Edge"
+msgstr "エッジ全体"
+
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Full Round"
+msgstr "フルラウンド"
+
+#: fission180/sheetmetal_flange.py
+msgid "Inner Faces"
+msgstr "内側の面"
+
+#: fission180/sheetmetal_flange.py
+msgid "Join adds the flange to a sheet metal body: pick or make one first."
+msgstr "「結合」は、フランジをシートメタルボディに追加します。先にボディを選択または作成してください。"
+
+#: fission180/sheetmetal_flange.py
+msgid "New Body takes one edge: pick a single edge, or use Join for several."
+msgstr "「新規ボディ」で使えるエッジは1本だけです。エッジを1本だけ選択するか、複数の場合は「結合」を使ってください。"
+
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "No Replacement"
+msgstr "置換なし"
+
+#: fission180/sheetmetal_flange.py
+msgid "Outer Faces"
+msgstr "外側の面"
+
+#: fission180/sheetmetal_flange.py
+#: fission180/surface.py
+msgid "Pick a flat face or a plane."
+msgstr "平らな面または平面を選択してください。"
+
+#: fission180/sheetmetal_flange.py
+msgid "Pick a sketch profile for the flange."
+msgstr "フランジにするスケッチプロファイルを選択してください。"
+
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Round With Radius"
+msgstr "ラウンド（半径指定）"
+
+#: fission180/sheetmetal_flange.py
+#: fission180/sheetmetal_rules_ui.py
+msgctxt "shape of a cut-out at a bend"
+msgid "Straight"
+msgstr "直線"
+
+#: fission180/sheetmetal_flange.py
+msgid "Tangent To Bend"
+msgstr "曲げに正接"
+
+#: fission180/sheetmetal_flange.py
+msgid "The body the flange starts from has no solid any more."
+msgstr "フランジの元になるボディに、ソリッドがなくなりました。"
+
+#: fission180/sheetmetal_flange.py
+msgid "The contour flange does not carry on a sheet of the body in its own plane: a corner between two sheets needs a bend. Draw the line from the end of a sheet edge (or in the sheet's plane against its edge), or make it a New Body."
+msgstr "輪郭フランジが、ボディのシートと同じ平面でつながっていません。2枚のシートの間の角には曲げが必要です。シートのエッジの端から（またはシートの平面上でエッジに接するように）線を描くか、「新規ボディ」にしてください。"
+
+#: fission180/sheetmetal_flange.py
+msgid "The flange cannot be made a body of its own here: use Join."
+msgstr "ここでは、フランジを独立したボディにできません。「結合」を使ってください。"
+
+#: fission180/sheetmetal_flange.py
+msgid "The flange could not be computed."
+msgstr "フランジを計算できませんでした。"
+
+#: fission180/sheetmetal_flange.py
+msgid "The flange made no solid."
+msgstr "フランジがソリッドになりませんでした。"
+
+#: fission180/sheetmetal_flange.py
+msgid "The new sheet does not lie in the plane of the body's sheet: a corner between two sheets needs a bend. Draw the profile in the sheet's plane, against one of its edges, or use an edge or contour flange."
+msgstr "新しいシートがボディのシートと同じ平面にありません。2枚のシートの間の角には曲げが必要です。プロファイルをシートの平面上に、シートのエッジに接するように描くか、エッジフランジまたは輪郭フランジを使ってください。"
+
+#: fission180/sheetmetal_flange.py
+msgid "The new sheet does not touch the sheet metal body: draw it against an edge of the body, or make it a New Body."
+msgstr "新しいシートがシートメタルボディに接していません。ボディのエッジに接するように描くか、「新規ボディ」にしてください。"
+
+#: fission180/sheetmetal_flange.py
+msgid "The new sheet lies on the body's sheet (that would double its thickness): draw the profile beside it, against one of its edges."
+msgstr "新しいシートがボディのシートに重なっています（厚さが2倍になります）。プロファイルをその横に、シートのエッジに接するように描いてください。"
+
+#: fission180/sheetmetal_flange.py
+msgid "These profiles make separate plates, and a body holds one solid: pick profiles that touch each other, or make the plates one at a time."
+msgstr "これらのプロファイルは別々のプレートになりますが、1つのボディに含められるソリッドは1つです。互いに接するプロファイルを選択するか、プレートを1枚ずつ作成してください。"
+
+#: fission180/sheetmetal_flange.py
+msgid "Two Offsets"
+msgstr "2つのオフセット"
+
+#: fission180/sheetmetal_flange.py
+msgid "Two Offsets: pick the second face or plane."
+msgstr "2つのオフセット：2つ目の面または平面を選択してください。"
+
+#: fission180/sheetmetal_flange.py
+msgid "{shape} corner relief: {error}. Try a smaller size, another placement or another corner relief."
+msgstr "コーナー逃げ（{shape}）：{error}。サイズを小さくするか、別の配置または別のコーナー逃げを試してください。"
+
+#: fission180/sheetmetal_flange.py
+msgid "{shape} corner relief: {error}. Try Arc Weld, or another corner relief."
+msgstr "コーナー逃げ（{shape}）：{error}。「円弧溶接」または別のコーナー逃げを試してください。"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Base flange: a plate of the rule's thickness."
+msgstr "ベースフランジ：ルールの厚さのプレートです。"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Base flange: a plate, {thickness} thick by the rule."
+msgstr "ベースフランジ：プレート、ルールによる厚さ {thickness}。"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_hem_ui.py
+msgid "Bend Position"
+msgstr "曲げ位置"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Click a closed sketch profile (base flange), an open sketch line (contour flange) or edges of a sheet metal body (edge flange)."
+msgstr "閉じたスケッチプロファイル（ベースフランジ）、開いたスケッチ線（輪郭フランジ）、またはシートメタルボディのエッジ（エッジフランジ）をクリックしてください。"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Click the face or plane the flange runs to."
+msgstr "フランジを伸ばす先の面または平面をクリックしてください。"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Click the two faces or planes the width runs between (none: the offsets count from the edge's ends)."
+msgstr "幅の両端になる2つの面または平面をクリックしてください（指定しない場合、オフセットはエッジの両端から測ります）。"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Contour flange on the edge of the body: it runs along the edge (the Width you choose), bent out of the sheet."
+msgstr "ボディのエッジ上の輪郭フランジ：エッジに沿って（指定した「幅」で）伸び、シートから曲げられます。"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Contour flange on the edge of {body}: it runs along the edge (the Width you choose), bent out of the sheet."
+msgstr "ボディ「{body}」のエッジ上の輪郭フランジ：エッジに沿って（指定した「幅」で）伸び、シートから曲げられます。"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Contour flange: the line's sharp corners become bends of the rule's radius."
+msgstr "輪郭フランジ：線の鋭い角が、ルールの半径の曲げになります。"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Corner Relief (2 bends)"
+msgstr "コーナー逃げ（2つの曲げ）"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Corner Relief (3 bends)"
+msgstr "コーナー逃げ（3つの曲げ）"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Corner Shape"
+msgstr "コーナー形状"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Edge flange: a bend and a wall on each picked edge. The wall goes to the side of the sheet you picked the edge on (Flip: the other side)."
+msgstr "エッジフランジ：選択した各エッジに曲げと壁を作成します。壁は、エッジを選択した側に立ちます（「反転」：反対側）。"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Edit Flange"
+msgstr "フランジを編集"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Height Datum"
+msgstr "高さの基準"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Height Extent"
+msgstr "高さの範囲"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Measured on the flat pattern; for Round, the relief's diameter (Fission 180's choice)"
+msgstr "フラットパターン上で測ります。「円形」では逃げの直径です（Fission 180 の仕様）"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Offset Object {number}"
+msgstr "オフセットオブジェクト{number}"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Pick a profile or edges."
+msgstr "プロファイルまたはエッジを選択してください。"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Depth"
+msgstr "逃げ深さ"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Radius"
+msgstr "逃げ半径"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Remnant"
+msgstr "逃げの残り幅"
+
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Relief Width"
+msgstr "逃げ幅"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Select face or plane"
+msgstr "面または平面を選択"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Select profile or edges"
+msgstr "プロファイルまたはエッジを選択"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "Sheet metal from a closed profile (a plate), an open line (bent with the rule's radius) or edges of a sheet metal body (a bend and a wall)"
+msgstr "閉じたプロファイル（プレート）、開いた線（ルールの半径で曲げ）、またはシートメタルボディのエッジ（曲げと壁）からシートメタルを作成します"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "This flange cannot be built: {error}"
+msgstr "このフランジを作成できません：{error}"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ An edge flange goes on a sheet metal body: pick an edge of one, or a sketch profile to start one."
+msgstr "⚠ エッジフランジはシートメタルボディに作成します。そのエッジを選択するか、新しく始めるにはスケッチプロファイルを選択してください。"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ That edge belongs to the flange being made: OK this one first, then flange its edges with a new Flange."
+msgstr "⚠ そのエッジは作成中のフランジの一部です。先に「OK」でこのフランジを完了し、そのエッジには新しい「フランジ」を使ってください。"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ That edge is made by a later step: pick an edge of the part as it is before this flange."
+msgstr "⚠ そのエッジは後のステップで作成されたものです。このフランジより前の部品にあるエッジを選択してください。"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ That face belongs to the flange being made: pick a face of the part, of another body or a plane."
+msgstr "⚠ その面は作成中のフランジの一部です。部品の面、別のボディの面、または平面を選択してください。"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ That line closes a profile: click inside it for a base flange (a plate)."
+msgstr "⚠ その線はプロファイルを閉じています。ベースフランジ（プレート）にするには、その内側をクリックしてください。"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ The edges must be on one sheet metal body."
+msgstr "⚠ エッジは1つのシートメタルボディから選択してください。"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ This flange cannot be built."
+msgstr "⚠ このフランジを作成できません。"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ This flange is a base flange: pick closed sketch profiles."
+msgstr "⚠ このフランジはベースフランジです。閉じたスケッチプロファイルを選択してください。"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ This flange is a contour flange: pick an open sketch line."
+msgstr "⚠ このフランジは輪郭フランジです。開いたスケッチ線を選択してください。"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ This flange is an edge flange: pick edges of its sheet metal body."
+msgstr "⚠ このフランジはエッジフランジです。そのシートメタルボディのエッジを選択してください。"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ To Object: pick a flat face or a plane."
+msgstr "⚠ オブジェクトまで：平らな面または平面を選択してください。"
+
+#: fission180/sheetmetal_flange_ui.py
+msgid "⚠ Two Offsets: pick a flat face or a plane."
+msgstr "⚠ 2つのオフセット：平らな面または平面を選択してください。"
+
+#: fission180/sheetmetal_flat.py
+msgid "Nothing is left after the Refold."
+msgstr "「曲げ戻し」の後に何も残りません。"
+
+#: fission180/sheetmetal_flat.py
+#: fission180/unfold_ui.py
+msgid "Pick the bends to unfold, or tick Unfold All Bends."
+msgstr "展開する曲げを選択するか、「すべての曲げを展開」にチェックを入れてください。"
+
+#: fission180/sheetmetal_flat.py
+msgid "Pick the stationary face: a flat top or bottom face of a wall."
+msgstr "固定面として、壁の平らな上面または下面を選択してください。"
+
+#: fission180/sheetmetal_flat.py
+msgid "Refold needs the unfolded body before it."
+msgstr "「曲げ戻し」には、それより前に展開したボディが必要です。"
+
+#: fission180/sheetmetal_flat.py
+msgid "The unfolded body fell apart into {count} pieces"
+msgstr "展開したボディが{count}個に分かれました"
+
+#: fission180/sheetmetal_flat.py
+msgid "There is no body to unfold."
+msgstr "展開するボディがありません。"
+
+#: fission180/sheetmetal_flat.py
+msgid "There is nothing to refold: Unfold first."
+msgstr "曲げ戻すものがありません。先に「展開」を使ってください。"
+
+#: fission180/sheetmetal_flat.py
+msgid "This body is already unfolded: Refold it first."
+msgstr "このボディはすでに展開されています。先に「曲げ戻し」を使ってください。"
+
+#: fission180/sheetmetal_flat.py
+msgid "This Refold has lost its Unfold."
+msgstr "この「曲げ戻し」に対応する「展開」がなくなりました。"
+
+#: fission180/sheetmetal_flat.py
+msgid "Unfold needs a sheet metal body before it in the timeline."
+msgstr "「展開」には、タイムラインでそれより前にシートメタルボディが必要です。"
+
+#: fission180/sheetmetal_flat.py
+msgid "{body} is not sheet metal: use Convert to Sheet Metal first (MODIFY menu)"
+msgstr "ボディ「{body}」はシートメタルではありません。先に「シートメタルに変換」（「修正」メニュー）を使ってください"
+
+#: fission180/sheetmetal_flat.py
+msgid "{step} is formed by a die (curved in two directions): it cannot be laid flat. Use Brake Form for a lofted flange that unfolds"
+msgstr "「{step}」はダイで成形されているため（2方向に湾曲）、平らに展開できません。展開できるロフトフランジにするには「ブレーキ成形」を使ってください"
+
+#: fission180/sheetmetal_foldback.py
+msgid "bent up, {count} of its flange ends would run into another flange at a corner. Give the corner more room (a bigger miter gap or corner relief)"
+msgstr "曲げると、フランジの端{count}か所が角で別のフランジにぶつかります。角の余裕を大きくしてください（マイターギャップまたはコーナー逃げを大きくします）"
+
+#: fission180/sheetmetal_foldback.py
+msgid "whether its flanges would run into each other when it is bent up could not be checked: {error}"
+msgstr "曲げたときにフランジどうしがぶつかるかどうかを確認できませんでした：{error}"
+
+#: fission180/sheetmetal_form.py
+msgid "a contour flange takes lines and arcs: a {curve} cannot be bent to the rule's radius"
+msgstr "輪郭フランジに使えるのは直線と円弧です。{curve}はルールの半径で曲げられません"
+
+#: fission180/sheetmetal_form.py
+msgid "A corner next to an arc must be tangent: draw the arc tangent or use lines."
+msgstr "円弧の隣の角は正接にする必要があります。円弧を正接に描くか、直線を使ってください。"
+
+#: fission180/sheetmetal_form.py
+msgid "a curve of the profile has no length"
+msgstr "プロファイルに長さのない曲線があります"
+
+#: fission180/sheetmetal_form.py
+msgid "A line folds straight back on itself: use a Hem for a 180 degree fold."
+msgstr "線が真後ろに折り返しています。180度の折り返しには「ヘム」を使ってください。"
+
+#: fission180/sheetmetal_form.py
+msgid "A line of {length} mm is too short for its bends (they need {needed} mm): draw it longer or use a smaller bend radius."
+msgstr "長さ {length} mm の線は、曲げに必要な長さ（{needed} mm）より短くなっています。線を長くするか、曲げ半径を小さくしてください。"
+
+#: fission180/sheetmetal_form.py
+msgid "a profile could not be thickened ({error})"
+msgstr "プロファイルに厚みを付けられませんでした（{error}）"
+
+#: fission180/sheetmetal_form.py
+msgid "a reference runs along the edge and never crosses it"
+msgstr "基準がエッジに沿っていて、エッジと交わりません"
+
+#: fission180/sheetmetal_form.py
+msgid "an arc of radius {radius} mm is tighter than the sheet: draw it larger"
+msgstr "半径 {radius} mm の円弧はシートに対して小さすぎます。大きく描いてください"
+
+#: fission180/sheetmetal_form.py
+msgid "an arc of the profile is not in the sketch's plane"
+msgstr "プロファイルの円弧がスケッチの平面上にありません"
+
+#: fission180/sheetmetal_form.py
+msgid "Bend Position: {error}."
+msgstr "曲げ位置：{error}。"
+
+#: fission180/sheetmetal_form.py
+msgid "Height: {error}."
+msgstr "高さ：{error}。"
+
+#: fission180/sheetmetal_form.py
+msgid "Pick a closed profile of a sketch for the plate."
+msgstr "プレートにするスケッチの閉じたプロファイルを選択してください。"
+
+#: fission180/sheetmetal_form.py
+msgid "Pick an open sketch line (or a chain of lines and arcs)."
+msgstr "開いたスケッチ線（または直線と円弧のつながり）を選択してください。"
+
+#: fission180/sheetmetal_form.py
+msgid "Pick one connected chain of lines and arcs (this one has a branch or gap)."
+msgstr "ひと続きにつながった直線と円弧を選択してください（選択したものには分岐または途切れがあります）。"
+
+#: fission180/sheetmetal_form.py
+msgid "Pick one connected chain of lines and arcs."
+msgstr "ひと続きにつながった直線と円弧を選択してください。"
+
+#: fission180/sheetmetal_form.py
+msgid "Pick one or more edges of a sheet metal body."
+msgstr "シートメタルボディのエッジを1本以上選択してください。"
+
+#: fission180/sheetmetal_form.py
+msgid "That face is behind the bend: pick a face the flange runs towards."
+msgstr "その面は曲げの後ろ側にあります。フランジが伸びる方向にある面を選択してください。"
+
+#: fission180/sheetmetal_form.py
+msgid "The angle must be more than 0 and at most 180 degrees."
+msgstr "角度は0度より大きく、180度以下にしてください。"
+
+#: fission180/sheetmetal_form.py
+msgid "The contour flange does not join the sheet at its edge."
+msgstr "輪郭フランジが、シートのエッジでつながっていません。"
+
+#: fission180/sheetmetal_form.py
+msgid "The contour flange would run into the part: draw it away from the sheet, or flip the line's direction."
+msgstr "輪郭フランジが部品にぶつかります。シートから離れる向きに描くか、線の向きを反転してください。"
+
+#: fission180/sheetmetal_form.py
+msgid "The contour runs back along the sheet: draw it out from the edge."
+msgstr "輪郭がシートに沿って戻っています。エッジから外側に向かって描いてください。"
+
+#: fission180/sheetmetal_form.py
+msgid "The edges must be on a sheet metal body with a solid."
+msgstr "エッジは、ソリッドのあるシートメタルボディから選択してください。"
+
+#: fission180/sheetmetal_form.py
+msgid "The flange does not join the part (it would make a separate piece)."
+msgstr "フランジが部品とつながっていません（別の部分になってしまいます）。"
+
+#: fission180/sheetmetal_form.py
+msgid "The flange on {edge} would run into the part: change the side (Flip), the height or the bend position."
+msgstr "エッジ「{edge}」のフランジが部品にぶつかります。向き（「反転」）、高さ、または曲げ位置を変更してください。"
+
+#: fission180/sheetmetal_form.py
+msgid "The flange runs parallel to that face and never reaches it."
+msgstr "フランジがその面と平行なため、面に届きません。"
+
+#: fission180/sheetmetal_form.py
+msgid "The flange width must be more than 0."
+msgstr "フランジの幅は0より大きくしてください。"
+
+#: fission180/sheetmetal_form.py
+msgid "The flange's wall must be longer than 0."
+msgstr "フランジの壁の長さは0より大きくしてください。"
+
+#: fission180/sheetmetal_form.py
+msgid "The flanges on {edge} and {other} overlap: pick edges that meet at a corner of the same face, or make them one at a time."
+msgstr "エッジ「{edge}」と「{other}」のフランジが重なっています。同じ面の角で接するエッジを選択するか、1つずつ作成してください。"
+
+#: fission180/sheetmetal_form.py
+msgid "The profile is closed: a closed profile makes a base flange (a plate)."
+msgstr "プロファイルが閉じています。閉じたプロファイルはベースフランジ（プレート）になります。"
+
+#: fission180/sheetmetal_form.py
+msgid "The rule's thickness must be more than 0."
+msgstr "ルールの厚さは0より大きくしてください。"
+
+#: fission180/sheetmetal_form.py
+msgid "The sheet would run into itself: draw a profile that does not cross itself, with room for the sheet's thickness between its walls."
+msgstr "シートがそれ自体にぶつかります。自己交差せず、壁の間にシートの厚さ分の余裕があるプロファイルを描いてください。"
+
+#: fission180/sheetmetal_form.py
+msgid "the sheet's cross-section could not be made ({error})"
+msgstr "シートの断面を作成できませんでした（{error}）"
+
+#: fission180/sheetmetal_form.py
+msgid "the sheet's cross-section does not close"
+msgstr "シートの断面が閉じていません"
+
+#: fission180/sheetmetal_form.py
+msgid "To Object works with one edge: pick a single edge."
+msgstr "「オブジェクトまで」で使えるエッジは1本です。エッジを1本だけ選択してください。"
+
+#: fission180/sheetmetal_form.py
+msgid "To Object: pick the face or plane the flange runs to."
+msgstr "オブジェクトまで：フランジを伸ばす先の面または平面を選択してください。"
+
+#: fission180/sheetmetal_form.py
+msgid "Width: the flange runs past the ends of the edge; make it narrower."
+msgstr "幅：フランジがエッジの端からはみ出しています。幅を狭くしてください。"
+
+#: fission180/sheetmetal_form.py
+msgid "Width: {error}."
+msgstr "幅：{error}。"
+
+#: fission180/sheetmetal_form.py
+msgid "{edge} is curved: a flange is bent along a straight edge (use a contour flange with arcs for a rounded shape)."
+msgstr "エッジ「{edge}」は曲線です。フランジはまっすぐなエッジに沿って曲げます（丸い形状には円弧を使った輪郭フランジを使ってください）。"
+
+#: fission180/sheetmetal_form.py
+msgid "{edge} is gone: pick the edge again."
+msgstr "エッジ「{edge}」がなくなりました。エッジを選択し直してください。"
+
+#: fission180/sheetmetal_form.py
+msgid "{edge} is not a sheet edge: pick an edge where the flat top or bottom face meets a side face."
+msgstr "エッジ「{edge}」はシートのエッジではありません。平らな上面または下面が側面と接するエッジを選択してください。"
+
+#: fission180/sheetmetal_form.py
+msgid "{edge} is not on the sheet's {thickness} mm thickness: pick a long edge of the top or bottom face, not an edge across the thickness."
+msgstr "エッジ「{edge}」はシートの厚さ {thickness} mm の側面にありません。厚さ方向のエッジではなく、上面または下面の長いエッジを選択してください。"
+
+#: fission180/sheetmetal_form.py
+msgid "{edge}: the side face must be square to the sheet."
+msgstr "エッジ「{edge}」：側面はシートに直交している必要があります。"
+
+#: fission180/sheetmetal_formulas.py
+msgid "'{formula}' has both Thickness and a parameter: use one of them in a formula (a parameter for the thickness works in both)"
+msgstr "「{formula}」にThicknessとパラメーターの両方が含まれています。数式ではどちらか一方を使ってください（厚さ用のパラメーターはどちらの場所でも使えます）"
+
+#: fission180/sheetmetal_hem.py
+msgid "Pick one or more edges of the sheet to hem."
+msgstr "ヘムを付けるシートのエッジを1本以上選択してください。"
+
+#: fission180/sheetmetal_hem.py
+msgid "There is no sheet to hem before this step."
+msgstr "このステップより前に、ヘムを付けるシートがありません。"
+
+#: fission180/sheetmetal_hem.py
+msgid "This hem"
+msgstr "このヘム"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Bend radius instead of the rule's"
+msgstr "ルールの代わりに使う曲げ半径"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Click more edges, or a picked one to drop it. Drag the arrow for the Length."
+msgstr "さらにエッジをクリックしてください。選択済みのエッジをもう一度クリックすると外れます。「長さ」は矢印をドラッグして変更します。"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Click the edges to hem (where the sheet's face meets its side)."
+msgstr "ヘムを付けるエッジ（シートの面と側面の境目）をクリックしてください。"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Double: how far the second run stops short"
+msgstr "ダブル：2段目の折り返しを手前で止める長さ"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Edit Hem"
+msgstr "ヘムを編集"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Fold sheet metal edges back on themselves: Flat, Open, Rolled, Teardrop, Rope or Double"
+msgstr "シートメタルのエッジを折り返します：フラット、オープン、ロール、ティアドロップ、ロープ、ダブル"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "From the hem's outside back over the sheet"
+msgstr "ヘムの外側からシート側へ折り返す長さ"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Hem to the other side of the sheet"
+msgstr "シートの反対側にヘムを付けます"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "How far a Rolled hem rolls"
+msgstr "「ロール」のヘムを巻く角度"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Inner radius of the roll"
+msgstr "ロールの内側半径"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Miter Corners"
+msgstr "コーナーをマイター"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Miter where two hemmed edges meet"
+msgstr "ヘムを付けた2本のエッジが出会う角をマイターにします"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Override Rules"
+msgstr "ルールを上書き"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Space between the sheet and the hem"
+msgstr "シートとヘムのすき間"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "The fold is tangent to the edge's side face"
+msgstr "折り返しがエッジの側面に正接します"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "The fold starts at the edge"
+msgstr "折り返しがエッジから始まります"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "The fold's inside is at the edge"
+msgstr "折り返しの内側をエッジの位置に合わせます"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "The hem's outside stays at the edge (the part keeps its size)"
+msgstr "ヘムの外側をエッジの位置に合わせます（部品の大きさは変わりません）"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "The hem's shape"
+msgstr "ヘムの形状"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Use your own bend radius (Rope)"
+msgstr "独自の曲げ半径を使用します（ロープ）"
+
+#: fission180/sheetmetal_hem_ui.py
+msgid "Where the fold sits"
+msgstr "折り目の位置"
+
+#: fission180/sheetmetal_lofted.py
+msgid "A profile edge is gone; pick the profile again."
+msgstr "プロファイルのエッジがなくなりました。プロファイルを選択し直してください。"
+
+#: fission180/sheetmetal_lofted.py
+msgid "A profile is empty."
+msgstr "空のプロファイルがあります。"
+
+#: fission180/sheetmetal_lofted.py
+msgid "A profile must be one connected chain of lines and arcs."
+msgstr "プロファイルは、1本につながった直線と円弧にしてください。"
+
+#: fission180/sheetmetal_lofted.py
+msgid "Both profiles must be open, or both closed."
+msgstr "プロファイルは、両方とも開いた形状か、両方とも閉じた形状にしてください。"
+
+#: fission180/sheetmetal_lofted.py
+msgid "Lofted flange profiles may hold only lines and arcs."
+msgstr "ロフトフランジのプロファイルに使えるのは直線と円弧だけです。"
+
+#: fission180/sheetmetal_lofted.py
+msgid "The die-formed flange could not be made here ({error})."
+msgstr "ここではダイ成形のフランジを作成できませんでした（{error}）。"
+
+#: fission180/sheetmetal_lofted.py
+msgid "The facets could not be closed into a sheet."
+msgstr "ファセットをつなげて1枚のシートにできませんでした。"
+
+#: fission180/sheetmetal_lofted.py
+msgid "The flange could not be made this thick here."
+msgstr "ここでは、この厚さのフランジを作成できませんでした。"
+
+#: fission180/sheetmetal_lofted.py
+msgid "The profiles give no facets."
+msgstr "このプロファイルからはファセットを作成できません。"
+
+#: fission180/sheetmetal_lofted.py
+msgid "The two profiles lie in one plane; put them on separate planes."
+msgstr "2つのプロファイルが同じ平面にあります。別々の平面に置いてください。"
+
+#: fission180/sheetmetal_lofted.py
+msgid "The two profiles touch; they must be on separate planes."
+msgstr "2つのプロファイルが接しています。別々の平面に置いてください。"
+
+#: fission180/sheetmetal_lofted.py
+msgid "This lofted flange"
+msgstr "このロフトフランジ"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "A new sheet metal body with the active rule"
+msgstr "アクティブなルールで新しいシートメタルボディを作成します"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "A sheet metal flange lofted between two profiles on separate planes: Brake Form (flat facets) or Die Form (smooth)"
+msgstr "別々の平面にある2つのプロファイルをロフトでつなぐシートメタルフランジを作成します：ブレーキ成形（平らなファセット）またはダイ成形（滑らか）"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Choose Brake Form or Die Form, then OK."
+msgstr "「ブレーキ成形」または「ダイ成形」を選択し、「OK」をクリックしてください。"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Click a curve of the first profile (its whole chain of lines and arcs)."
+msgstr "1つ目のプロファイルの曲線をクリックしてください（つながった直線と円弧がすべて選択されます）。"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Click a curve of the second profile, on another plane."
+msgstr "別の平面にある2つ目のプロファイルの曲線をクリックしてください。"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Edit Lofted Flange"
+msgstr "ロフトフランジを編集"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Facet Control"
+msgstr "ファセット制御"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Facet Value"
+msgstr "ファセットの値"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Facets per arc"
+msgstr "円弧ごとのファセット数"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Flat facets joined by folds: a press-brake part"
+msgstr "折り目でつながる平らなファセット：プレスブレーキで曲げる部品"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Forming Type"
+msgstr "成形タイプ"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Into the active sheet metal body"
+msgstr "アクティブなシートメタルボディに結合します"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Largest angle (°) between a facet and the arc"
+msgstr "ファセットと円弧の最大角度（°）"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Largest gap between a facet and the arc"
+msgstr "ファセットと円弧の最大すき間"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "No sheet metal body to join"
+msgstr "結合できるシートメタルボディがありません"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "One smooth surface: a stamped part (cannot be laid flat exactly)"
+msgstr "1つの滑らかなサーフェス：プレス成形の部品（正確に平らには展開できません）"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Profile 1"
+msgstr "プロファイル1"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Profile 2"
+msgstr "プロファイル2"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Select a profile"
+msgstr "プロファイルを選択"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "The Operation cannot be changed in an edit: delete the Lofted Flange and make it again with the other Operation."
+msgstr "編集では「操作」を変更できません。ロフトフランジを削除し、別の「操作」で作成し直してください。"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "The sheet metal rule of the new body (thickness, bend radius)"
+msgstr "新しいボディのシートメタルルール（厚さ、曲げ半径）"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "What the Facet Control asks for: a length, an angle (°) or a count"
+msgstr "「ファセット制御」で指定する値：長さ、角度（°）、または数"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Which side of the profiles the thickness goes"
+msgstr "プロファイルのどちら側に厚さを付けるか"
+
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Widest facet"
+msgstr "ファセットの最大幅"
+
+#: fission180/sheetmetal_pockets.py
+msgid "a pocket in it cannot be cut"
+msgstr "ポケットを切り取れません"
+
+#: fission180/sheetmetal_relief.py
+msgid "the corner relief could not be cut ({error})"
+msgstr "コーナー逃げを切り取れませんでした（{error}）"
+
+#: fission180/sheetmetal_relief.py
+msgid "the corner relief would split the part into {count} pieces"
+msgstr "コーナー逃げによって、部品が{count}個に分かれてしまいます"
+
+#: fission180/sheetmetal_relief.py
+msgid "the two bends do not cross on the flat"
+msgstr "2つの曲げが平らな状態で交差しません"
+
+#: fission180/sheetmetal_relief.py
+#: fission180/sheetmetal_weld.py
+msgid "the two bends nearest the corner are parallel"
+msgstr "コーナーに最も近い2つの曲げが平行です"
+
+#: fission180/sheetmetal_relief.py
+#: fission180/sheetmetal_weld.py
+msgid "the two bends of the corner were not found"
+msgstr "コーナーの2つの曲げが見つかりませんでした"
+
+#: fission180/sheetmetal_rules.py
+msgid "'{name}' is one of Fission 180's built-in rules and cannot be deleted"
+msgstr "「{name}」はFission 180 の組み込みルールのため、削除できません"
+
+#: fission180/sheetmetal_rules.py
+msgid "'{name}' is one of Fission 180's built-in rules: copy it (New) to make your own"
+msgstr "「{name}」はFission 180 の組み込みルールです。独自のルールにするには、「新規作成」でコピーしてください"
+
+#: fission180/sheetmetal_rules.py
+msgid "'{name}' is the active rule of {components}: make another rule active there first."
+msgstr "「{name}」は{components}のアクティブなルールです。先にそこで別のルールをアクティブにしてください。"
+
+#: fission180/sheetmetal_rules.py
+msgid "'{name}' is the active rule: make another rule active first."
+msgstr "「{name}」はアクティブなルールです。先に別のルールをアクティブにしてください。"
+
+#: fission180/sheetmetal_rules.py
+msgid "'{name}' is used by {bodies}: give those bodies another rule first"
+msgstr "「{name}」は{bodies}で使われています。先にこれらのボディに別のルールを割り当ててください"
+
+#: fission180/sheetmetal_rules.py
+msgid "A design keeps at least one rule."
+msgstr "デザインには、少なくとも1つのルールが必要です。"
+
+#: fission180/sheetmetal_rules.py
+msgid "No library rule named '{name}'."
+msgstr "「{name}」という名前のルールはライブラリにありません。"
+
+#: fission180/sheetmetal_rules.py
+msgid "No rule named '{name}' in this design."
+msgstr "「{name}」という名前のルールはこのデザインにありません。"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "'{name}' copied into this design as '{new_name}'."
+msgstr "「{name}」を「{new_name}」としてこのデザインにコピーしました。"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "'{name}' copied to the library as '{new_name}'."
+msgstr "「{name}」を「{new_name}」としてライブラリにコピーしました。"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "'{name}' is one of Fission 180's built-in rules: use New to make your own copy."
+msgstr "「{name}」はFission 180 の組み込みルールです。「新規作成」で独自のコピーを作成してください。"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "A number in the rule's units, a formula in Thickness (Thickness * 2), or a parameter of the design"
+msgstr "ルールの単位での数値、Thicknessを使った式（Thickness * 2）、またはデザインのパラメーター"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "A rule's units are fixed when it is made"
+msgstr "ルールの単位は、作成時に決まり、後から変更できません"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "Click a rule in the list first."
+msgstr "先に一覧のルールをクリックしてください。"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "K = where the neutral layer lies: its offset ÷ thickness"
+msgstr "K = 中立面の位置：内側からの距離 ÷ 厚さ"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "K Factor"
+msgstr "K係数"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "Miter/Rip/Seam Gap"
+msgstr "マイター/切り裂き/シームギャップ"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "Set Active"
+msgstr "アクティブに設定"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "Sheet Metal Rules - New Rule"
+msgstr "シートメタルルール - 新規ルール"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "Sheet Metal Rules - {name}"
+msgstr "シートメタルルール - {name}"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "The sheet metal rules of this design and of your library: thickness, bend radius, K factor, reliefs"
+msgstr "このデザインとライブラリのシートメタルルール：厚さ、曲げ半径、K係数、逃げ"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "Thickness {thickness}, bend radius {radius}, K {factor}"
+msgstr "厚さ {thickness}、曲げ半径 {radius}、K {factor}"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "{name} (active)"
+msgstr "{name}（アクティブ）"
+
+#: fission180/sheetmetal_rules_ui.py
+msgid "{name} (Default)"
+msgstr "{name}（既定）"
+
+#: fission180/sheetmetal_since.py
+msgid "{names}: made by an earlier version, it stays as it was. The reliefs are a little better now (free of the sheet beside a bend, no small teeth in a corner). To get them, edit it and press OK."
+msgid_plural "{names}: made by an earlier version, they stay as they were. The reliefs are a little better now (free of the sheet beside a bend, no small teeth in a corner). To get them, edit each and press OK."
+msgstr[0] "{names}：以前のバージョンで作成されたため、元の形のままです。現在は逃げが少し改良されています（曲げの横のシートに干渉せず、コーナーに小さな突起が残りません）。新しい逃げにするには、それぞれを編集して「OK」をクリックしてください。"
+
+#: fission180/sheetmetal_unfold.py
+msgid "edge {edge} is a sharp corner between two walls, not a bend: fillet it (inside with the bend radius, outside with radius + thickness) or Rip it"
+msgstr "エッジ{edge}は曲げではなく、2つの壁の間の鋭い角です。フィレットを付けるか（内側は曲げ半径、外側は半径 + 厚さ）、「切り裂き」を使ってください"
+
+#: fission180/sheetmetal_unfold.py
+msgid "face {number} is curved in two directions (not a bend): sheet metal is made of flat walls and round bends only"
+msgstr "面{number}は2方向に曲がっています（曲げではありません）。シートメタルは、平らな壁と丸い曲げだけでできています"
+
+#: fission180/sheetmetal_unfold.py
+msgid "Face{number} could not be laid flat ({error}): the faces next to it may be cut in a way the unfolder cannot follow"
+msgstr "Face{number}を平らにできませんでした（{error}）。隣の面が、展開で対応できない形に切り取られている可能性があります"
+
+#: fission180/sheetmetal_unfold.py
+msgid "Face{number} is a round of radius {radius} mm on a sheet {thickness} mm thick: a rounded edge of the sheet, or a bend too tight for it. Take the rounding off, or give the outside of the bend its inside radius + the thickness"
+msgstr "Face{number}は、厚さ{thickness} mmのシートにある半径{radius} mmの丸みです。シートの端の丸みか、シートに対してきつすぎる曲げです。丸みを取り除くか、曲げの外側を「内側の半径 + 厚さ」にしてください"
+
+#: fission180/sheetmetal_unfold.py
+msgid "material added across the bend at Face{number} in the unfolded state cannot be folded back: add it after the Refold"
+msgstr "展開した状態でFace{number}の曲げをまたいで追加した材料は、折り戻せません。「曲げ戻し」の後に追加してください"
+
+#: fission180/sheetmetal_unfold.py
+msgid "no bends"
+msgstr "曲げなし"
+
+#: fission180/sheetmetal_unfold.py
+msgid "something stands on the sheet at Face{number} (a boss, a rib): a sheet has the same thickness everywhere. Suppress that step, or make it a body of its own"
+msgstr "Face{number}の位置で、シートの上に何かが立っています（ボス、リブなど）。シートはどこも同じ厚さにする必要があります。そのステップを抑制するか、別のボディにしてください"
+
+#: fission180/sheetmetal_unfold.py
+msgid "that is an edge face of the sheet: pick a wide top or bottom face of a wall"
+msgstr "これはシートの端面です。壁の広い上面または下面を選択してください"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the bend at Face{number} could not be developed"
+msgstr "Face{number}の曲げを展開できませんでした"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the bend at Face{number} could not be kept folded"
+msgstr "Face{number}の曲げを、折り曲げたままにできませんでした"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the bend at Face{number} has no length laid flat, because its bend radius and the K factor are both 0: give the sheet metal rule a K factor above 0 (0.44 is usual)"
+msgstr "Face{number}の曲げは、曲げ半径とK係数がどちらも0のため、平らにすると長さがなくなります。シートメタルルールのK係数を0より大きくしてください（一般的な値は0.44）"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the bend at Face{number} has no radius"
+msgstr "Face{number}の曲げに半径がありません"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the body is in {n} separate piece (a cut left loose ones, like the middle of a letter O): join them or remove the loose ones first"
+msgid_plural "the body is in {n} separate pieces (a cut left loose ones, like the middle of a letter O): join them or remove the loose ones first"
+msgstr[0] "ボディが{n}個に分かれています（文字Oの中央のように、切り取りで離れた部分が残っています）。先に結合するか、離れた部分を除去してください"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the body is not one sheet of even thickness {thickness} mm (the walls and bends found from that face hold {found} of its {volume} mm3)"
+msgstr "ボディが、均一な厚さ{thickness} mmの1枚のシートではありません（この面から見つかった壁と曲げは、全体{volume} mm3のうち{found} mm3です）"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the body is not one sheet of even thickness {thickness} mm (the walls found from that face hold {found} of its {volume} mm3)"
+msgstr "ボディが、均一な厚さ{thickness} mmの1枚のシートではありません（この面から見つかった壁は、全体{volume} mm3のうち{found} mm3です）"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the body is not one sheet of even thickness: the wall at {face} is {thickness} mm thick, the picked one {picked} mm"
+msgstr "ボディが均一な厚さの1枚のシートではありません。{face}の壁は厚さ{thickness} mmですが、選択した壁は{picked} mmです"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the body must be one solid (it has none)"
+msgstr "ボディは1つのソリッドにしてください（ソリッドがありません）"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the cut across the bend at Face{number} could not be folded into a clean solid"
+msgstr "Face{number}の曲げをまたぐ切り取りを、正しいソリッドに折り戻せませんでした"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the cut across the bend at Face{number} could not be folded: {error}"
+msgstr "Face{number}の曲げをまたぐ切り取りを折り戻せませんでした：{error}"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the cut could not be folded back onto the part (the boolean failed)"
+msgstr "切り取りを部品に折り戻せませんでした（ブール演算に失敗しました）"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the cut's outline is too small"
+msgstr "切り取りの外形が小さすぎます"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the flat shape overlaps itself ({volume} mm3 counted twice): add a Rip or change the stationary face"
+msgstr "平らにした形状が重なっています（{volume} mm3が二重になっています）。「切り裂き」を追加するか、固定面を変更してください"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the laid-flat pieces could not be joined ({error})"
+msgstr "平らにした部分を結合できませんでした（{error}）"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the pockets in Face{number} could not be read ({error})"
+msgstr "Face{number}のポケットを読み取れませんでした（{error}）"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the sheet closes on itself (a closed loop, like a tube or a box): add a Rip to open it, then unfold"
+msgstr "シートが閉じています（筒や箱のような輪になっています）。「切り裂き」を追加して開いてから、展開してください"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the sheet has no thickness at that face"
+msgstr "この面ではシートに厚さがありません"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the stationary face must be a flat face of a wall (a top or bottom face)"
+msgstr "固定面は、壁の平らな面（上面または下面）にしてください"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the thickness could not be measured at that face"
+msgstr "この面では厚さを測定できませんでした"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the thickness could not be measured: {error}"
+msgstr "厚さを測定できませんでした：{error}"
+
+#: fission180/sheetmetal_unfold.py
+msgid "the unfolded shape falls apart into {count} pieces"
+msgstr "展開した形状が{count}個に分かれてしまいます"
+
+#: fission180/sheetmetal_unfold.py
+msgid "there is no solid to unfold"
+msgstr "展開するソリッドがありません"
+
+#: fission180/sheetmetal_unfold.py
+msgid "{face} does not exist any more"
+msgstr "{face}はなくなりました"
+
+#: fission180/sheetmetal_unfold.py
+msgid "{name} is not a face"
+msgstr "{name}は面ではありません"
+
+#: fission180/sheetmetal_unfold.py
+msgid "{n} bend"
+msgid_plural "{n} bends"
+msgstr[0] "{n}か所の曲げ"
+
+#: fission180/sheetmetal_weld.py
+msgid "the bend at the corner does not start from the sheet"
+msgstr "コーナーの曲げがシートから始まっていません"
+
+#: fission180/sheetmetal_weld.py
+msgid "the bend at the corner has no angle"
+msgstr "コーナーの曲げに角度がありません"
+
+#: fission180/sheetmetal_weld.py
+msgid "the bend's end at the corner was not found"
+msgstr "コーナーにある曲げの端が見つかりませんでした"
+
+#: fission180/sheetmetal_weld.py
+msgid "the bend's end runs along the bend"
+msgstr "曲げの端が曲げに沿っています"
+
+#: fission180/sheetmetal_weld.py
+msgid "the seam could not be cut (nothing was taken)"
+msgstr "シームを切り取れませんでした（何も取り除かれませんでした）"
+
+#: fission180/sheetmetal_weld.py
+msgid "the seam could not be cut ({error})"
+msgstr "シームを切り取れませんでした（{error}）"
+
+#: fission180/sheetmetal_weld.py
+msgid "the seam lies beyond the middle of the gap"
+msgstr "シームがすき間の中央を越えています"
+
+#: fission180/sheetmetal_weld.py
+msgid "the seam would split the part into {count} pieces"
+msgstr "シームによって、部品が{count}個に分かれてしまいます"
+
+#: fission180/unfold_panel.py
+msgid "Click to clear"
+msgstr "クリックして解除"
+
+#: fission180/unfold_panel.py
+msgid "{count} selected  ✕"
+msgstr "{count}個を選択中  ✕"
+
+#: fission180/unfold_panel.py
+msgid "⚠ There is no sheet metal body: use Convert to Sheet Metal (MODIFY) first."
+msgstr "⚠ シートメタルボディがありません。先に「シートメタルに変換」（「修正」）を使ってください。"
+
+#: fission180/unfold_ui.py
+msgid "Bends"
+msgstr "曲げ"
+
+#: fission180/unfold_ui.py
+msgid "Convert to Sheet Metal is one way (as in Fusion): change the rule in Sheet Metal Rules, or delete the step."
+msgstr "「シートメタルに変換」は一方向です（Fusionと同じ）。「シートメタルルール」でルールを変更するか、ステップを削除してください。"
+
+#: fission180/unfold_ui.py
+msgid "Edit Refold"
+msgstr "曲げ戻しを編集"
+
+#: fission180/unfold_ui.py
+msgid "Edit Unfold"
+msgstr "展開を編集"
+
+#: fission180/unfold_ui.py
+msgid "Fold the bends of the open Unfold back, with the cuts made meanwhile"
+msgstr "開いている「展開」の曲げを、その間に行った切り取りとともに折り戻します"
+
+#: fission180/unfold_ui.py
+msgid "Folds the bends of {step} back ({bends}); cuts made while they were flat follow them."
+msgstr "{step}の曲げ（{bends}）を折り戻します。平らな間に行った切り取りも曲げに沿って曲がります。"
+
+#: fission180/unfold_ui.py
+msgid "Lay some or all bends of a sheet metal body flat, to cut across them"
+msgstr "シートメタルボディの曲げの一部またはすべてを平らにし、曲げをまたいで切り取れるようにします"
+
+#: fission180/unfold_ui.py
+msgid "no bends laid flat."
+msgstr "平らにした曲げはありません。"
+
+#: fission180/unfold_ui.py
+msgid "Pick a flat face that stays put, then the bends to lay flat."
+msgstr "動かさない平らな面を選択し、次に平らにする曲げを選択してください。"
+
+#: fission180/unfold_ui.py
+msgid "Pick the Stationary Entity: a flat top or bottom face of a wall."
+msgstr "「固定要素」として、壁の平らな上面または下面を選択してください。"
+
+#: fission180/unfold_ui.py
+msgid "Pick the stationary face and the bends (or Unfold All Bends) first."
+msgstr "先に固定面と曲げを選択してください（または「すべての曲げを展開」を使ってください）。"
+
+#: fission180/unfold_ui.py
+msgid "Stationary Entity"
+msgstr "固定要素"
+
+#: fission180/unfold_ui.py
+msgid "There is no bend to unfold: the body is flat already."
+msgstr "展開する曲げがありません。ボディはすでに平らです。"
+
+#: fission180/unfold_ui.py
+msgid "There is nothing to refold: Unfold some bends first."
+msgstr "曲げ戻すものがありません。先に「展開」で曲げを平らにしてください。"
+
+#: fission180/unfold_ui.py
+msgid "Unfold All Bends"
+msgstr "すべての曲げを展開"
+
+#: fission180/unfold_ui.py
+msgid "Unfold works on sheet metal: make a Flange or use Convert to Sheet Metal first."
+msgstr "「展開」はシートメタルに使います。先に「フランジ」を作成するか、「シートメタルに変換」を使ってください。"
+
+#: fission180/unfold_ui.py
+msgid "{body} is already unfolded: Refold it first."
+msgstr "「{body}」はすでに展開されています。先に「曲げ戻し」を使ってください。"
+
+#: fission180/unfold_ui.py
+msgid "{n} bend laid flat."
+msgid_plural "{n} bends laid flat."
+msgstr[0] "{n}か所の曲げを平らにしました。"
+
+#: fission180/unfold_ui.py
+msgid "⚠ There is nothing to refold."
+msgstr "⚠ 曲げ戻すものがありません。"

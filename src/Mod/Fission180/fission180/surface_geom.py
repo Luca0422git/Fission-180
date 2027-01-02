@@ -20,6 +20,7 @@ from . import kernel_offset, runs_through, thick_rim, tries_outside
 from . import surface_core as core
 from .surface_core import NeedsPick, SurfaceError
 from . import merge_faces
+from .i18n import known_text, tr
 
 TOL = 1e-6
 SAME = 1e-4  # mm: two points closer than this are one point
@@ -36,7 +37,7 @@ def vec(value):
 def unit(v):
     v = App.Vector(v)
     if v.Length < 1e-12:
-        raise SurfaceError("A direction of zero length.")
+        raise SurfaceError(tr("A direction of zero length."))
     v.normalize()
     return v
 
@@ -357,7 +358,7 @@ def shells_or_faces(shape):
 def surface_result(shape):
     """A surface result: faces only, at least one, valid."""
     if shape is None or shape.isNull() or not shape.Faces:
-        raise SurfaceError("The result has no surface. Check the picks and the values.")
+        raise SurfaceError(tr("The result has no surface. Check the picks and the values."))
     return shape
 
 
@@ -379,7 +380,7 @@ def extrude_curves(edges, normal, options, to_object=None, start=None, through=N
     n = unit(normal)
     wires = wires_of(edges)
     if not wires:
-        raise NeedsPick("Select the profile: sketch curves or edges of a body.")
+        raise NeedsPick(tr("Select the profile: sketch curves or edges of a body."))
     flat = plane_of(wires)
     if flat is not None and abs(abs(flat[1].dot(n)) - 1.0) > 1e-6:
         flat = None  # curves in a plane not square to the direction: still fine
@@ -388,7 +389,7 @@ def extrude_curves(edges, normal, options, to_object=None, start=None, through=N
     height = lift
     if o["start"] == "object":
         if start is None:
-            raise NeedsPick("Select where the extrusion starts: a plane, a face or a point.")
+            raise NeedsPick(tr("Select where the extrusion starts: a plane, a face or a point."))
         level = _start_height(start, n, origin)
         if level is None:
             face = _start_face(start, n, lift, wires)
@@ -397,7 +398,7 @@ def extrude_curves(edges, normal, options, to_object=None, start=None, through=N
     shift = n * height
     if o["extent"] == "to_object":
         if to_object is None:
-            raise NeedsPick("Select the object to extrude to: a plane, a face, a body or a point.")
+            raise NeedsPick(tr("Select the object to extrude to: a plane, a face, a body or a point."))
         if to_object[0] == "plane":
             return _extrude_to_plane(wires, n, shift, (to_object[1], to_object[2]))
         if to_object[0] == "point":
@@ -456,7 +457,7 @@ def _start_face(start, n, lift, wires):
     else:
         shape = start[1]
         if shape.Solids or not shape.Faces:
-            raise SurfaceError("Start from a plane, a face or a point (not a whole body).")
+            raise SurfaceError(tr("Start from a plane, a face or a point (not a whole body)."))
         face = compound([f.copy() for f in shape.Faces])
     if abs(lift) > 1e-12:
         face = face.copy()
@@ -500,7 +501,7 @@ def _split_band(faces, cutters):
     try:
         _result, pieces_map = args[0].generalFuse(args[1:])
     except Exception as exc:
-        raise SurfaceError("The extrusion cannot be cut at the object (%s)." % exc)
+        raise SurfaceError(tr("The extrusion cannot be cut at the object ({error}).", error=str(exc)))
     pieces = []
     for i, face in enumerate(faces):
         found = [f for shape in (pieces_map[i] if i < len(pieces_map) else []) for f in shape.Faces]
@@ -524,7 +525,7 @@ def _ruled_band(wires, n, origin, cutters, keep, size):
         if keep(q - n * t, t):
             kept.append(piece)
     if not kept:
-        raise SurfaceError("Nothing is left between the start and the end. Check the picks.")
+        raise SurfaceError(tr("Nothing is left between the start and the end. Check the picks."))
     return surface_result(sew(kept))
 
 
@@ -547,8 +548,8 @@ def _extrude_from_face(wires, n, origin, start, o, target, through):
     for p in _samples(wires):
         if _nearest_hit(start, p, n, size) is None:
             raise SurfaceError(
-                "The start object does not lie across the whole profile along the extrusion: "
-                "part of it would start nowhere. Pick a bigger face or a plane."
+                tr("The start object does not lie across the whole profile along the extrusion: "
+                "part of it would start nowhere. Pick a bigger face or a plane.")
             )
 
     def start_of(foot):
@@ -574,7 +575,7 @@ def _extrude_from_face(wires, n, origin, start, o, target, through):
         return _ruled_band(wires, n, origin, cutters, keep, size)
     if o["extent"] == "to_object":
         if target is None:
-            raise NeedsPick("Select the object to extrude to: a plane, a face, a body or a point.")
+            raise NeedsPick(tr("Select the object to extrude to: a plane, a face, a body or a point."))
         end = _target_shape(target, n, size)
         side = _side_towards(wires, end, start_of, n, size)
 
@@ -649,7 +650,7 @@ def _side_towards(wires, end, start_of, n, size):
             votes -= 1.0
     if votes == 0.0:
         raise SurfaceError(
-            "The extrusion never reaches that object. Pick one the profile's lines run into."
+            tr("The extrusion never reaches that object. Pick one the profile's lines run into.")
         )
     return 1.0 if votes > 0 else -1.0
 
@@ -676,8 +677,8 @@ def _extrude_to_shape(wires, n, origin, height, shape):
             continue
         if not all(_reaches(end, p, n, size, height, side) for p in _samples(wires)):
             problem = SurfaceError(
-                "Part of the profile never reaches that object along the extrusion. Pick a "
-                "bigger face, a body that covers the whole profile, or a plane."
+                tr("Part of the profile never reaches that object along the extrusion. Pick a "
+                "bigger face, a body that covers the whole profile, or a plane.")
             )
             continue
 
@@ -723,7 +724,7 @@ def _reach_of(shapes, point, n):
     shapes = [s for s in shapes or [] if s is not None and not s.isNull()]
     if not shapes:
         raise SurfaceError(
-            "There is no visible body for All to extrude through. Show one, or use Distance."
+            tr("There is no visible body for All to extrude through. Show one, or use Distance.")
         )
     size = reach(shapes, (point - bound_box(shapes).Center).Length)
     found = []
@@ -746,7 +747,7 @@ def _levels(shapes, n):
     shapes = [s for s in shapes or [] if s is not None and not s.isNull()]
     if not shapes:
         raise SurfaceError(
-            "There is no visible body for All to extrude through. Show one, or use Distance."
+            tr("There is no visible body for All to extrude through. Show one, or use Distance.")
         )
     up, down = _reach_of(shapes, App.Vector(0, 0, 0), n)
     return up, -down
@@ -777,8 +778,8 @@ def _offset_in_plane(wire, n, delta):
                 return out.Wires[0]
         except Exception as exc:
             raise SurfaceError(
-                "The taper shrinks the profile to nothing (%s). Use a smaller angle or "
-                "distance." % exc
+                tr("The taper shrinks the profile to nothing ({error}). Use a smaller angle or "
+                "distance.", error=str(exc))
             )
     edges = [_offset_edge(e, n, delta) for e in wire.OrderedEdges]
     return Part.Wire(edges) if _joined(edges) else Part.Wire(edges[:1])
@@ -810,17 +811,18 @@ def _offset_edge(edge, n, delta):
     return spline.toShape()
 
 
-TAPER_PAST_CENTRE = (
-    "The taper shrinks a curve of the profile past its centre (its radius is %.4g mm, the "
-    "taper takes it in by %.4g mm). Use a smaller angle or distance."
-)
-RULED_PAST_CENTRE = (
-    "The band would run through the centre of a curve it leaves and fold over itself (its "
-    "radius is %.4g mm, the band goes in by %.4g mm). Use a smaller distance."
-)
+def _taper_past_centre(radius, depth):
+    return tr("The taper shrinks a curve of the profile past its centre (its radius is {radius} mm, the "
+    "taper takes it in by {depth} mm). Use a smaller angle or distance.", radius="%.4g" % radius, depth="%.4g" % depth)
 
 
-def _check_past_centre(edge, u, move, words=TAPER_PAST_CENTRE):
+def _ruled_past_centre(radius, depth):
+    return tr("The band would run through the centre of a curve it leaves and fold over itself (its "
+    "radius is {radius} mm, the band goes in by {depth} mm). Use a smaller distance.",
+    radius="%.4g" % radius, depth="%.4g" % depth)
+
+
+def _check_past_centre(edge, u, move, words=_taper_past_centre):
     """Refuse moving a bent curve towards its centre of curvature by its radius or more: it
     would pass through the centre and come out the other side, folded. Measured (FreeCAD
     1.1.4, "valid" results): an open arc of radius 10 tapered 60 degrees over 20 mm came out as
@@ -837,15 +839,15 @@ def _check_past_centre(edge, u, move, words=TAPER_PAST_CENTRE):
         return
     inward = move.dot(towards)
     if inward > 0 and inward >= 1.0 / k - 1e-7:
-        raise SurfaceError(words % (1.0 / k, inward))
+        raise SurfaceError(words(1.0 / k, inward))
 
 
 def _extrude_to_plane(wires, n, shift, target):
     point, normal = vec(target[0]), unit(target[1])
     if abs(normal.dot(n)) < 1e-6:
         raise SurfaceError(
-            "The object is parallel to the extrude direction, so the extrusion never "
-            "reaches it. Pick a plane or face across the direction."
+            tr("The object is parallel to the extrude direction, so the extrusion never "
+            "reaches it. Pick a plane or face across the direction.")
         )
     faces = []
     for wire in wires:
@@ -855,9 +857,9 @@ def _extrude_to_plane(wires, n, shift, target):
         if not heights:
             continue
         if all(abs(h) < 1e-7 for h in heights):
-            raise SurfaceError("The profile already lies on that object. Pick another one.")
+            raise SurfaceError(tr("The profile already lies on that object. Pick another one."))
         if max(heights) > 1e-7 and min(heights) < -1e-7:
-            raise SurfaceError("The object crosses the profile. Pick one beside the profile.")
+            raise SurfaceError(tr("The object crosses the profile. Pick one beside the profile."))
         flat = max(abs(h) for h in heights) - min(abs(h) for h in heights) < 1e-7
         if flat:
             faces.extend(base.extrude(n * heights[0]).Faces)
@@ -892,8 +894,8 @@ def project_axis(edges, center, axis, plane=None):
     along = a - n * a.dot(n)
     if along.Length < 1e-7:
         raise SurfaceError(
-            "The axis stands square to the profile's plane, so it cannot be projected onto "
-            "it. Clear Project Axis, or pick an axis beside the profile."
+            tr("The axis stands square to the profile's plane, so it cannot be projected onto "
+            "it. Clear Project Axis, or pick an axis beside the profile.")
         )
     return c - n * (c - origin).dot(n), unit(along)
 
@@ -907,21 +909,21 @@ def revolve_curves(edges, center, axis, options, to_directions=None, second=None
     core.check_values("revolve", o)
     wires = wires_of(edges)
     if not wires:
-        raise NeedsPick("Select the profile: sketch curves or edges of a body.")
+        raise NeedsPick(tr("Select the profile: sketch curves or edges of a body."))
     a = unit(axis)
     c = vec(center)
     _check_axis(wires, c, a)
     if o["type"] == "to":
         if not to_directions:
             raise NeedsPick(
-                "Select the object to revolve to: a plane or flat face through the axis, an "
-                "edge or a point."
+                tr("Select the object to revolve to: a plane or flat face through the axis, an "
+                "edge or a point.")
             )
         start_dir = _radial_of(wires, c, a)
         first = [tuple(unit(w)) for w in to_directions]
         if o["direction"] == "two_sides":
             if not second:
-                raise NeedsPick("Select the object the second side revolves to.")
+                raise NeedsPick(tr("Select the object the second side revolves to."))
             start, sweep = core.two_sided_to(
                 tuple(start_dir), first, [tuple(unit(w)) for w in second], tuple(a)
             )
@@ -938,7 +940,7 @@ def revolve_curves(edges, center, axis, options, to_directions=None, second=None
         try:
             faces.extend(base.revolve(c, a, sweep).Faces)
         except Exception as exc:
-            raise SurfaceError("The curves cannot be turned about that axis (%s)." % exc)
+            raise SurfaceError(tr("The curves cannot be turned about that axis ({error}).", error=str(exc)))
     return surface_result(sew(faces))
 
 
@@ -963,7 +965,7 @@ def _radial_of(wires, c, a):
             if best is None or q.Length > best.Length:
                 best = q
     if best is None or best.Length <= SAME:
-        raise SurfaceError("The profile lies on the axis: there is nothing to revolve.")
+        raise SurfaceError(tr("The profile lies on the axis: there is nothing to revolve."))
     return unit(best)
 
 
@@ -985,8 +987,8 @@ def _check_axis(wires, c, a):
                 radial.append(r)
         if any(r1.dot(r2) < 0 for r1 in radial for r2 in radial[:8]):
             raise SurfaceError(
-                "The axis crosses the profile, so the surface would cut through itself. "
-                "Pick an axis beside the profile."
+                tr("The axis crosses the profile, so the surface would cut through itself. "
+                "Pick an axis beside the profile.")
             )
 
 
@@ -1006,7 +1008,7 @@ def sweep_curves(profile_edges, path, options, rail=None, guide=None):
     core.check_values("sweep", o)
     wires = wires_of(profile_edges)
     if not wires:
-        raise NeedsPick("Select the profile: sketch curves or edges of a body.")
+        raise NeedsPick(tr("Select the profile: sketch curves or edges of a body."))
     centre = bound_box(wires).Center
     try:
         point = path.wire().distToShape(Part.Vertex(centre))[1][0][0]
@@ -1016,11 +1018,11 @@ def sweep_curves(profile_edges, path, options, rail=None, guide=None):
     with_rail = o["type"] == "rail"
     with_surface = o["type"] == "surface"
     if with_rail and rail is None:
-        raise NeedsPick("Select the guide rail: sketch curves or edges of a body.")
+        raise NeedsPick(tr("Select the guide rail: sketch curves or edges of a body."))
     if with_surface and not guide:
-        raise NeedsPick("Select the guide surface: faces the path runs along.")
+        raise NeedsPick(tr("Select the guide surface: faces the path runs along."))
     if with_rail and rail.closed != path.closed:
-        raise SurfaceError("The guide rail must be open or closed like the path.")
+        raise SurfaceError(tr("The guide rail must be open or closed like the path."))
     if with_rail:
         path, rail = rail_extent(path, rail, o, at_end=s_p > 0.5 * path.length)
         try:
@@ -1097,7 +1099,7 @@ def rail_extent(path, rail, o, at_end=False):
         return back_path.reversed(), back_rail.reversed()
     share = float(o.get("rail_distance", 1.0))
     if share < 1e-6:
-        raise SurfaceError("Guide Rail Distance is 0: type a share of the rail above 0.")
+        raise SurfaceError(tr("Guide Rail Distance is 0: type a share of the rail above 0."))
     if path.closed:
         return path, rail
     if share < 1.0 - 1e-9:
@@ -1229,15 +1231,15 @@ def _pipe_try(spine, sections, orientation, aux=None):
         for section in sections:
             mk.add(section, False, False)
         if not mk.isReady():
-            raise SurfaceError("The sweep cannot be set up with this profile and path.")
+            raise SurfaceError(tr("The sweep cannot be set up with this profile and path."))
         mk.build()
         return mk.shape()
     except SurfaceError:
         raise
     except Exception as exc:
         raise SurfaceError(
-            "The profile cannot follow this path (%s). A path that turns sharper than the "
-            "profile is wide often causes this." % (str(exc) or type(exc).__name__)
+            tr("The profile cannot follow this path ({error}). A path that turns sharper than the "
+            "profile is wide often causes this.", error=str(exc) or type(exc).__name__)
         )
 
 
@@ -1252,21 +1254,21 @@ def loft_sections(sections, closed=False):
 
 def _check_loft_items(items, closed):
     if len(items) < 2:
-        raise NeedsPick("Select at least two profiles, in loft order.")
+        raise NeedsPick(tr("Select at least two profiles, in loft order."))
     kinds = set()
     for i, s in enumerate(items):
         if s.ShapeType == "Vertex":
             if 0 < i < len(items) - 1:
-                raise SurfaceError("A point can only be the first or the last profile.")
+                raise SurfaceError(tr("A point can only be the first or the last profile."))
             continue
         kinds.add(s.isClosed())
     if len(kinds) > 1:
         raise SurfaceError(
-            "Some profiles are closed and some are open. Loft open curves with open curves, "
-            "closed with closed."
+            tr("Some profiles are closed and some are open. Loft open curves with open curves, "
+            "closed with closed.")
         )
     if closed and len(items) < 3:
-        raise SurfaceError("A closed loft needs at least three profiles.")
+        raise SurfaceError(tr("A closed loft needs at least three profiles."))
 
 
 def loft_surface(items, options, rails=None, centerline=None, profiles=None):
@@ -1306,7 +1308,7 @@ def loft_surface(items, options, rails=None, centerline=None, profiles=None):
     ends = loft_ends.active(o)
     if ends:
         if profiles is None or len(profiles) != len(items):
-            raise SurfaceError("internal: the end conditions need the profiles")
+            raise SurfaceError("internal: the end conditions need the profiles")  # no-tr
         try:
             loft_ends.check(profiles, o, closed=closed)
         except loft_ends.EndError as exc:
@@ -1357,7 +1359,7 @@ def _loft_skin(items, o, rails, centerline, profiles):
     try:
         if loft_ends.active(o):
             if profiles is None or len(profiles) != len(items):
-                raise SurfaceError("internal: the end conditions need the profiles")
+                raise SurfaceError("internal: the end conditions need the profiles")  # no-tr
             loft_ends.check(profiles, o, closed=closed)
             first = loft_ends._end_rule(profiles[0], profiles[1], o, "start")
             last = first if closed else loft_ends._end_rule(profiles[-1], profiles[-2], o, "end")
@@ -1468,8 +1470,8 @@ def _thru_shell(items, closed):
         return Part.makeLoft(list(items), False, False, bool(closed))
     except Exception as exc:
         raise SurfaceError(
-            "The profiles cannot be lofted (%s). Check their order and that each is one "
-            "connected curve." % exc
+            tr("The profiles cannot be lofted ({error}). Check their order and that each is one "
+            "connected curve.", error=str(exc))
         )
 
 
@@ -1515,12 +1517,12 @@ def _loft_centerline(items, centerline, o, profiles, ends):
         for item in items:
             mk.add(item, False, False)
         if not mk.isReady():
-            raise SurfaceError("The loft cannot follow this centerline.")
+            raise SurfaceError(tr("The loft cannot follow this centerline."))
         if ends:
             count = RAIL_STATIONS * (len(items) - 1) + len(items)
             stations = loft_ends.simulated(mk, count)
             if len(stations) < 2:
-                raise SurfaceError("The loft cannot follow this centerline.")
+                raise SurfaceError(tr("The loft cannot follow this centerline."))
             kinds = [None] * len(stations)
             stations[0], stations[-1] = items[0], items[-1]
             kinds[0], kinds[-1] = 0, len(items) - 1
@@ -1531,8 +1533,8 @@ def _loft_centerline(items, centerline, o, profiles, ends):
         raise
     except Exception as exc:
         raise SurfaceError(
-            "The profiles cannot follow this centerline (%s). The centerline must run through "
-            "the profiles in their order." % (str(exc) or type(exc).__name__)
+            tr("The profiles cannot follow this centerline ({error}). The centerline must run through "
+            "the profiles in their order.", error=str(exc) or type(exc).__name__)
         )
 
 
@@ -1544,11 +1546,11 @@ def _rail_stations(items, rails):
     from . import curves
 
     if any(s.ShapeType == "Vertex" for s in items):
-        raise SurfaceError("Rails need curves as profiles at both ends, not points.")
+        raise SurfaceError(tr("Rails need curves as profiles at both ends, not points."))
     base = _thru_shell(items, False)
     faces = list(base.Faces)
     if not faces:
-        raise SurfaceError("The profiles cannot be lofted.")
+        raise SurfaceError(tr("The profiles cannot be lofted."))
     closed = items[0].isClosed()
     vs = [_profile_params(face, items) for face in faces]
     contacts = []  # contacts[j][i] = (share along profile i, length along rail j)
@@ -1562,8 +1564,7 @@ def _rail_stations(items, rails):
             size = max(1.0, wire.BoundBox.DiagonalLength)
             if gap > 1e-3 * size or not pairs:
                 raise SurfaceError(
-                    "Rail %d does not touch profile %d. A rail must run through every profile."
-                    % (j + 1, i + 1)
+                    tr("Rail {rail} does not touch profile {profile}. A rail must run through every profile.", rail=j + 1, profile=i + 1)
                 )
             point = pairs[0][1]
             path = _anchored(curves, _station(faces, [v[i] for v in vs]), faces, [v[i] for v in vs])
@@ -1572,8 +1573,7 @@ def _rail_stations(items, rails):
         steps = [b - a for a, b in zip(lengths, lengths[1:])]
         if any(d <= 1e-9 for d in steps):
             raise SurfaceError(
-                "Rail %d must run from the first profile to the last, through them in order."
-                % (j + 1)
+                tr("Rail {rail} must run from the first profile to the last, through them in order.", rail=j + 1)
             )
         contacts.append(row)
     out, kinds = [], []
@@ -1643,7 +1643,7 @@ def _station(faces, vs):
         edges.append(face.Surface.vIso(v).toShape(u0, u1))
     groups = Part.sortEdges(edges, 1e-5)
     if len(groups) != 1:
-        raise SurfaceError("internal: a section of the loft falls apart")
+        raise SurfaceError("internal: a section of the loft falls apart")  # no-tr
     return Part.Wire(groups[0])
 
 
@@ -1681,12 +1681,12 @@ def patch(
     edges = [e for e, _f, _o in boundary]
     wires = wires_of(edges)
     if not wires:
-        raise NeedsPick("Select the boundary: edges of a body or sketch curves.")
+        raise NeedsPick(tr("Select the boundary: edges of a body or sketch curves."))
     open_wires = [w for w in wires if not w.isClosed()]
     if open_wires:
         raise SurfaceError(
-            "The boundary is not closed: %d of its curves do not meet another one at both "
-            "ends. Pick curves that form a closed loop." % len(open_wires[0].Edges)
+            tr("The boundary is not closed: {count} of its curves do not meet another one at both "
+            "ends. Pick curves that form a closed loop.", count=len(open_wires[0].Edges))
         )
     supports = [(e, f) for e, f, o in boundary if f is not None and o > 0]
     flat = plane_of(wires)
@@ -1846,8 +1846,8 @@ def _missed(face, interior, points):
 def _filled(wire, boundary, order, interior, points, way=None):
     if any(o >= 2 and f is not None for _e, f, o in boundary) and not g2_available():
         raise SurfaceError(
-            "Curvature continuity cannot be reached along these edges: this program passes it to "
-            "OpenCASCADE as a setting OpenCASCADE ignores. Use Continuity Tangent."
+            tr("Curvature continuity cannot be reached along these edges: this program passes it to "
+            "OpenCASCADE as a setting OpenCASCADE ignores. Use Continuity Tangent.")
         )
     mk = Part.BRepOffsetAPI.MakeFilling(**(way or {}))
     for edge in wire.OrderedEdges:
@@ -1870,19 +1870,23 @@ def _filled(wire, boundary, order, interior, points, way=None):
     except Exception as exc:
         if order > 0:
             raise SurfaceError(
-                "A patch %s to the faces around these edges cannot be built here (%s). Try "
-                "Continuity Connected, or patch a smaller opening."
-                % ("tangent" if order == 1 else "curvature-continuous", exc)
+                tr("A patch tangent to the faces around these edges cannot be built here ({error}). Try "
+                "Continuity Connected, or patch a smaller opening.", error=str(exc))
+                if order == 1
+                else tr("A patch curvature-continuous to the faces around these edges cannot be built here ({error}). Try "
+                "Continuity Connected, or patch a smaller opening.", error=str(exc))
             )
-        raise PatchBroken("The boundary cannot be patched (%s)." % exc)
+        raise PatchBroken(tr("The boundary cannot be patched ({error}).", error=str(exc)))
     face = shape.Faces[0] if shape.Faces else None
     if face is None or not face.isValid():
         if order == 0:
             raise PatchBroken(
-                "The patch came out broken: this boundary%s cannot be filled with one smooth "
-                "surface." % (" with its inner curves and points" if interior or points else "")
+                tr("The patch came out broken: this boundary with its inner curves and points cannot be "
+                "filled with one smooth surface.")
+                if interior or points
+                else tr("The patch came out broken: this boundary cannot be filled with one smooth surface.")
             )
-        raise PatchBroken("The patch came out broken. Try Continuity Connected.")
+        raise PatchBroken(tr("The patch came out broken. Try Continuity Connected."))
     if order > 0 and any(f is not None and o > 0 for _e, f, o in boundary):
         # OpenCASCADE's patch bends a flat sheet along its normal: it cannot turn to meet
         # walls that rise square to it (a cylinder's rim), and then silently stays flat.
@@ -1895,16 +1899,16 @@ def _filled(wire, boundary, order, interior, points, way=None):
             # back over a long stretch of the Tangent edge (QA measured 19 degrees off a third
             # of the way along it on 45 degree walls), so it is the mix, not the slope alone
             raise SurfaceError(
-                "Tangent continuity cannot be reached along these edges (off by %.0f degrees): "
+                tr("Tangent continuity cannot be reached along these edges (off by {angle} degrees): "
                 "where a Connected edge meets a Tangent one, OpenCASCADE's patch bends away "
                 "from the walls for a long way. Make the edges next to it Tangent too, use "
-                "Connected for all, or patch an opening whose walls slope less." % math.degrees(off)
+                "Connected for all, or patch an opening whose walls slope less.", angle="%.0f" % math.degrees(off))
             )
         if off > TANGENCY_TOLERANCE:
             raise SurfaceError(
-                "Tangent continuity cannot be reached along these edges (off by %.0f degrees): "
+                tr("Tangent continuity cannot be reached along these edges (off by {angle} degrees): "
                 "OpenCASCADE's patch cannot turn to meet walls this steep. Use Continuity "
-                "Connected, or patch an opening whose walls slope less." % math.degrees(off)
+                "Connected, or patch an opening whose walls slope less.", angle="%.0f" % math.degrees(off))
             )
         # OpenCASCADE's filling takes Curvature and mostly does not reach it, without a word: on
         # the opening of a ball it bulged to twice its height, bent not at all like the ball at
@@ -1912,8 +1916,8 @@ def _filled(wire, boundary, order, interior, points, way=None):
         off = _bend_off(face, [(e, f) for e, f, o in boundary if o > 1])
         if off > BEND_TOLERANCE:
             raise SurfaceError(
-                "Curvature continuity cannot be reached along these edges: OpenCASCADE's patch "
-                "bends there otherwise than the faces round it. Use Continuity Tangent."
+                tr("Curvature continuity cannot be reached along these edges: OpenCASCADE's patch "
+                "bends there otherwise than the faces round it. Use Continuity Tangent.")
             )
     return face
 
@@ -1997,7 +2001,7 @@ def _weighed(face, off, wire, boundary, weights, order, interior=(), points=(), 
         fine = False
     if not fine:
         raise SurfaceError(
-            "The patch cannot take this Tangency Weight here. Use a weight nearer to 0.5."
+            tr("The patch cannot take this Tangency Weight here. Use a weight nearer to 0.5.")
         )
     return made, off
 
@@ -2029,10 +2033,10 @@ def ruled(items, ruled_type, distance, angle=0.0, direction=None, mitered=False)
     for a sketch curve or None, alternate)]: a body edge rules from its face (with
     `alternate`, its other face), a sketch curve from its sketch plane."""
     if not items:
-        raise NeedsPick("Select edges of a body or sketch curves.")
+        raise NeedsPick(tr("Select edges of a body or sketch curves."))
     d = float(distance)
     if abs(d) < 1e-7:
-        raise NeedsPick("Drag the arrow or type a distance.")
+        raise NeedsPick(tr("Drag the arrow or type a distance."))
     faces = []
     ends = []  # one record per edge end: (point, ruling there, direction into that end)
     rules = []
@@ -2056,8 +2060,8 @@ def _ruling(edge, face, plane_normal, ruled_type, angle, direction):
         plane_normal = flat[1] if flat is not None else None
         if plane_normal is None and ruled_type != "direction":
             raise SurfaceError(
-                "This curve is not flat, so it has no face or plane to rule from. Pick an edge "
-                "of a body, or use Ruled Type Direction."
+                tr("This curve is not flat, so it has no face or plane to rule from. Pick an edge "
+                "of a body, or use Ruled Type Direction.")
             )
     dvec = tuple(unit(direction)) if direction is not None else None
 
@@ -2088,7 +2092,7 @@ def _ruled_face(edge, rule, d):
     count = SAMPLES if curve.TypeId not in ("Part::GeomLine",) else 8
     for i in range(count + 1):
         u = a + (b - a) * i / float(count)
-        _check_past_centre(edge, u, rule(u) * d, RULED_PAST_CENTRE)
+        _check_past_centre(edge, u, rule(u) * d, _ruled_past_centre)
         points.append(edge.valueAt(u) + rule(u) * d)
     if edge.isClosed() and (points[0] - points[-1]).Length < SAME:
         points = points[:-1]
@@ -2100,7 +2104,7 @@ def _ruled_face(edge, rule, d):
     try:
         return Part.makeRuledSurface(edge, spline.toShape())
     except Exception as exc:
-        raise SurfaceError("The ruled surface cannot be built along that edge (%s)." % exc)
+        raise SurfaceError(tr("The ruled surface cannot be built along that edge ({error}).", error=str(exc)))
 
 
 def _is_line(edge):
@@ -2137,9 +2141,8 @@ def _inside_corners(edges, rules, ends, d):
         q1 = far.get((index, 1), p1 + rule(b) * d)
         if (q1 - q0).dot(unit(p1 - p0)) < 1e-6:
             raise SurfaceError(
-                "The new faces would run through each other at the inside corners: an edge "
-                "%.2f mm long is too short for %.2f mm. Use a smaller distance."
-                % (edge.Length, abs(d))
+                tr("The new faces would run through each other at the inside corners: an edge "
+                "{length} mm long is too short for {distance} mm. Use a smaller distance.", length="%.2f" % edge.Length, distance="%.2f" % abs(d))
             )
         bands[index] = Part.Face(Part.makePolygon([p0, p1, q1, q0, p0]))
     return bands
@@ -2218,10 +2221,10 @@ def offset_faces(faces, distance, offset_type="sharp", doubts=None):
     `doubts`: a list, for a step of a design from before: it is made as it was then, and what is wrong with it goes
     in there, in words, where it is refused else."""
     if not faces:
-        raise NeedsPick("Select the faces to offset.")
+        raise NeedsPick(tr("Select the faces to offset."))
     d = float(distance)
     if abs(d) < 1e-7:
-        raise NeedsPick("Drag the arrow or type a distance.")
+        raise NeedsPick(tr("Drag the arrow or type a distance."))
     join = 2 if offset_type == "sharp" else 0
     out = []
     for piece in shells_or_faces(sew(faces)):
@@ -2231,50 +2234,48 @@ def offset_faces(faces, distance, offset_type="sharp", doubts=None):
             else:
                 result = kernel_offset.offset(piece, d, 1e-6, False, False, 0, join, False)
             if join == 2 and (result.isNull() or not result.Faces or not result.isValid()):
-                raise ValueError("the sharp corners do not close")
+                raise ValueError(tr("the sharp corners do not close"))
             if join == 2 and _runaway(piece, result, d):
-                raise ValueError("OpenCASCADE could not close the sharp corners")
+                raise ValueError(tr("OpenCASCADE could not close the sharp corners"))
             folded = _folded(piece, result, d)
             if folded:
                 raise SurfaceError(
-                    "These faces cannot be offset by %g mm: %s. Use a smaller distance."
-                    % (d, folded)
+                    tr("These faces cannot be offset by {distance} mm: {reason}. Use a smaller distance.", distance="%g" % d, reason=folded)
                 )
             result = _corners_right(piece, result, d, join, doubts)
         except SurfaceError:
             raise
         except tries_outside.Fatal:
-            raise SurfaceError(NEVER_ENDS % ("offset", d, "distance"))
+            raise SurfaceError(
+                tr("These faces cannot be offset by {distance} mm: FreeCAD's geometry kernel never ends on that. "
+                "Take a distance a little smaller or larger, or do a few faces at a time.", distance="%g" % d)
+            )
         except Exception as exc:
             probe = math.copysign(min(OFFSET_PROBE, abs(d) / 2.0), d)
             if not _offsets_at(piece, probe, join) and not _offsets_at(piece, probe, 2 - join):
                 # (not the distance: OpenCASCADE gives up on these faces at any distance, a
                 # display-stack envelope's spline sides cut by flat faces, 2026-12-20)
                 raise SurfaceError(
-                    "FreeCAD's geometry kernel cannot offset these faces: it gives up even at "
-                    "%g mm, with sharp or rounded corners, so no distance works here. It "
+                    tr("FreeCAD's geometry kernel cannot offset these faces: it gives up even at "
+                    "{distance} mm, with sharp or rounded corners, so no distance works here. It "
                     "happens where flat faces meet a curved face at a corner, as an Intersect "
                     "or a cut across a curved side leaves them. Offset the faces before that "
-                    "step, or a few faces at a time." % abs(probe)
+                    "step, or a few faces at a time.", distance="%g" % abs(probe))
                 )
             if join == 2:
                 raise SurfaceError(
-                    "These faces cannot be offset by %g mm with sharp corners (%s). Try "
-                    "Offset Type Rounded Offset, or a smaller distance." % (d, exc)
+                    tr("These faces cannot be offset by {distance} mm with sharp corners ({error}). Try "
+                    "Offset Type Rounded Offset, or a smaller distance.", distance="%g" % d, error=str(exc))
                 )
             raise SurfaceError(
-                "These faces cannot be offset by %g mm (%s). A curved face whose radius is "
-                "smaller than the distance often causes this." % (d, exc)
+                tr("These faces cannot be offset by {distance} mm ({error}). A curved face whose radius is "
+                "smaller than the distance often causes this.", distance="%g" % d, error=str(exc))
             )
         out.extend(result.Faces)
     return surface_result(sew(out))
 
 
 BESIDE = 0.02  # mm: a corner that may be farther from where it belongs is not left without a word
-BESIDE_ITS_PLACE = (
-    "One corner of the %s would be up to %.2g mm beside its place: FreeCAD's geometry kernel cannot join these faces "
-    "there. %s"
-)
 
 
 def _corners_right(piece, result, d, join, doubts):
@@ -2291,8 +2292,15 @@ def _corners_right(piece, result, d, join, doubts):
         except Exception:
             pass  # (as it is, then)
     if off > BESIDE:
-        other = "Try Offset Type Rounded Offset, or offset" if join == 2 else "Offset"
-        _doubt(doubts, BESIDE_ITS_PLACE % ("offset surface", off, other + " the faces one by one."))
+        gap = "%.2g" % off
+        words = (
+            tr("One corner of the offset surface would be up to {gap} mm beside its place: FreeCAD's geometry kernel "
+            "cannot join these faces there. Try Offset Type Rounded Offset, or offset the faces one by one.", gap=gap)
+            if join == 2
+            else tr("One corner of the offset surface would be up to {gap} mm beside its place: FreeCAD's geometry "
+            "kernel cannot join these faces there. Offset the faces one by one.", gap=gap)
+        )
+        _doubt(doubts, words)
     return result
 
 
@@ -2322,11 +2330,6 @@ def _sharp_offset(piece, d):
     return kernel_offset.sharp(piece, d)
 
 
-NEVER_ENDS = (
-    "These faces cannot be %s by %g mm: FreeCAD's geometry kernel never ends on that. Take a %s a little smaller or "
-    "larger, or do a few faces at a time."
-)
-
 OFFSET_PROBE = 0.01  # mm: the shortest offset asked, to tell the distance from the faces
 
 
@@ -2354,12 +2357,12 @@ def _folded(piece, result, d):
         size = max(abs(d), 1.0)
         for face in result.Faces:
             if face.Area <= 1e-9 * max(piece.Area, 1.0):
-                return "a curved face would shrink to nothing (its radius is the distance)"
+                return tr("a curved face would shrink to nothing (its radius is the distance)")
             gap = distance(piece, face_point(face))
             if gap < abs(d) - 1e-4 * size:
                 return (
-                    "a curved face would be turned inside out (its radius is smaller than "
-                    "the distance)"
+                    tr("a curved face would be turned inside out (its radius is smaller than "
+                    "the distance)")
                 )
     except Exception:
         return ""
@@ -2390,10 +2393,10 @@ def thicken(faces, thickness, direction="one_side", thicken_type="sharp", own=Tr
     faces). Sharp corners meet in an edge, Rounded ones in an arc of the thickness (half of
     it for Symmetric) about the corner. `own`: see thick_rim.between. `doubts`: see offset_faces."""
     if not faces:
-        raise NeedsPick("Select the faces (or a surface body) to thicken.")
+        raise NeedsPick(tr("Select the faces (or a surface body) to thicken."))
     t = float(thickness)
     if abs(t) < 1e-7:
-        raise NeedsPick("Drag the arrow or type a thickness.")
+        raise NeedsPick(tr("Drag the arrow or type a thickness."))
     solids = []
     for piece in shells_or_faces(sew(faces)):
         if piece.ShapeType == "Face" and not free_edges(piece):
@@ -2405,8 +2408,8 @@ def thicken(faces, thickness, direction="one_side", thicken_type="sharp", own=Tr
                 # OpenCASCADE builds a "valid" solid through the axis (a round wall of radius
                 # 10 thickened 50 inward came out 47124 mm3): refuse it, as a limit
                 raise SurfaceError(
-                    "The thickness is too big for these faces: a curved face (radius %.4g mm) "
-                    "would fold over itself. Use a smaller thickness." % radius
+                    tr("The thickness is too big for these faces: a curved face (radius {radius} mm) "
+                    "would fold over itself. Use a smaller thickness.", radius="%.4g" % radius)
                 )
         try:
             if piece.ShapeType == "Shell" and piece.isClosed():
@@ -2421,12 +2424,15 @@ def thicken(faces, thickness, direction="one_side", thicken_type="sharp", own=Tr
         except SurfaceError:
             raise
         except tries_outside.Fatal:
-            raise SurfaceError(NEVER_ENDS % ("thickened", t, "thickness"))
+            raise SurfaceError(
+                tr("These faces cannot be thickened by {thickness} mm: FreeCAD's geometry kernel never ends on that. "
+                "Take a thickness a little smaller or larger, or do a few faces at a time.", thickness="%g" % t)
+            )
         except Exception as exc:
             raise SurfaceError(
-                "These faces cannot be thickened by %g mm. Use a smaller thickness: a "
+                tr("These faces cannot be thickened by {thickness} mm. Use a smaller thickness: a "
                 "curved face whose radius is smaller than the thickness cannot thicken "
-                "inwards." % t
+                "inwards.", thickness="%g" % t)
             ) from exc
         for s in solid.Solids:
             if s.Volume < 0:
@@ -2434,18 +2440,18 @@ def thicken(faces, thickness, direction="one_side", thicken_type="sharp", own=Tr
                 s.reverse()
             if not s.isValid() or s.Volume < 1e-9:
                 raise SurfaceError(
-                    "The thickened shape is broken: the thickness is too big for these faces. "
-                    "Use a smaller thickness."
+                    tr("The thickened shape is broken: the thickness is too big for these faces. "
+                    "Use a smaller thickness.")
                 )
             solids.append(_sound(piece, s, t, thicken_type, doubts))
     if not solids:
-        raise SurfaceError("Nothing could be thickened. Check the faces.")
+        raise SurfaceError(tr("Nothing could be thickened. Check the faces."))
     return compound(solids)
 
 
-THROUGH_ITSELF = (
-    "The walls would run through each other: %g mm is too big for the gap between these faces. Use a smaller thickness."
-)
+def _through_itself(t):
+    return tr("The walls would run through each other: {thickness} mm is too big for the gap between these faces. "
+    "Use a smaller thickness.", thickness="%g" % abs(t))
 
 
 def _sound(piece, solid, t, thicken_type, doubts):
@@ -2453,10 +2459,17 @@ def _sound(piece, solid, t, thicken_type, doubts):
     and corners beside their edges."""
     solid, off = _tightened(piece, solid)
     if off > BESIDE:
-        other = "Try Thicken Type Sharp, or thicken" if thicken_type == "rounded" else "Thicken"
-        _doubt(doubts, BESIDE_ITS_PLACE % ("thickened body", off, other + " the faces one by one."))
+        gap = "%.2g" % off
+        words = (
+            tr("One corner of the thickened body would be up to {gap} mm beside its place: FreeCAD's geometry kernel "
+            "cannot join these faces there. Try Thicken Type Sharp, or thicken the faces one by one.", gap=gap)
+            if thicken_type == "rounded"
+            else tr("One corner of the thickened body would be up to {gap} mm beside its place: FreeCAD's geometry "
+            "kernel cannot join these faces there. Thicken the faces one by one.", gap=gap)
+        )
+        _doubt(doubts, words)
     if not runs_through.cannot(piece) and runs_through.place(solid, t):
-        _doubt(doubts, THROUGH_ITSELF % abs(t))
+        _doubt(doubts, _through_itself(t))
     return solid
 
 
@@ -2535,7 +2548,7 @@ def _thick_closed(piece, t, direction, thicken_type):
     try:
         return shelling.build(solid_of(piece), [], options)
     except shelling.ShellError as exc:
-        raise SurfaceError(str(exc).replace("Shell Type", "Thicken Type"))
+        raise SurfaceError(str(exc).replace(tr("Shell Type"), tr("Thicken Type")))
 
 
 def _offset_solid(piece, depth, own):
@@ -2599,12 +2612,12 @@ def _tube(edge, radius):
     return Part.Wire([edge]).makePipeShell([circle], True, True)
 
 
-NOT_ROUNDED = "The corners could not be rounded: use Thicken Type Sharp."
+NOT_ROUNDED = tr("The corners could not be rounded: use Thicken Type Sharp.")
 
 
 def _not_rounded(sharp, t):
     """Why not: no boolean is right with a solid that runs through itself."""
-    return THROUGH_ITSELF % abs(t) if any(runs_through.place(s, t) for s in sharp.Solids) else NOT_ROUNDED
+    return _through_itself(t) if any(runs_through.place(s, t) for s in sharp.Solids) else NOT_ROUNDED
 
 
 def _rounded(piece, sharp, t, direction, before):
@@ -2613,11 +2626,11 @@ def _rounded(piece, sharp, t, direction, before):
     if slow_to_round(piece.Faces):
         try:
             both = Part.makeCompound([piece, sharp])  # (one shape: what they have in common stays so on the way)
-            key = "round %s %d %s %s" % (direction, before, kernel_offset.named(piece, t), kernel_offset.named(sharp, t))
+            key = "round %s %d %s %s" % (direction, before, kernel_offset.named(piece, t), kernel_offset.named(sharp, t))  # no-tr
             names = [dict(piece.ElementMap), dict(sharp.ElementMap)]
             found = tries_outside.made(key, ["fission180.surface_geom", "rounded_there", [both], names + [t, direction, before]])
         except tries_outside.NotMade as exc:
-            raise SurfaceError(str(exc))
+            raise SurfaceError(known_text(str(exc)))  # (the other program sends it in English)
         if found is not None:
             return found
     return _round_corners(piece, sharp, t, direction, before)
@@ -2744,7 +2757,7 @@ def cells_for_trim(target, cutter):
     try:
         _result, pieces_map = args[0].generalFuse(args[1:])
     except Exception as exc:
-        raise SurfaceError("The trim tool cannot cut this surface (%s)." % exc)
+        raise SurfaceError(tr("The trim tool cannot cut this surface ({error}).", error=str(exc)))
     pieces = []
     for i, face in enumerate(faces):
         found = [f for shape in (pieces_map[i] if i < len(pieces_map) else []) for f in shape.Faces]
@@ -2812,18 +2825,18 @@ def trim(target, cutter, points):
     cells = cells_for_trim(target, cutter)
     if len(cells) < 2:
         raise SurfaceError(
-            "The trim tool does not cut this surface into pieces. Pick a tool that crosses it "
-            "(a surface, a plane, a sketch curve or a body)."
+            tr("The trim tool does not cut this surface into pieces. Pick a tool that crosses it "
+            "(a surface, a plane, a sketch curve or a body).")
         )
     chosen, lost = match_cells(cells, points)
     if lost and not chosen:
         raise SurfaceError(
-            "The pieces picked to remove are not there any more (an earlier step changed "
-            "them). Edit the Trim and pick them again."
+            tr("The pieces picked to remove are not there any more (an earlier step changed "
+            "them). Edit the Trim and pick them again.")
         )
     keep = [c for i, c in enumerate(cells) if i not in chosen]
     if not keep:
-        raise SurfaceError("That would remove all of the surface. Keep at least one piece.")
+        raise SurfaceError(tr("That would remove all of the surface. Keep at least one piece."))
     faces = [f for c in keep for f in c["faces"]]
     return surface_result(sew(faces))
 
@@ -2845,7 +2858,7 @@ def boundary_cells(tools):
     try:
         _result, pieces_map = big.generalFuse(real)
     except Exception as exc:
-        raise SurfaceError("The tools cannot be intersected (%s)." % exc)
+        raise SurfaceError(tr("The tools cannot be intersected ({error}).", error=str(exc)))
     outer = big.BoundBox
     cells = []
     for shape in pieces_map[0] if pieces_map else []:
@@ -2871,16 +2884,16 @@ def fill_cells(tools, points):
     cells = boundary_cells(tools)
     if not cells:
         raise SurfaceError(
-            "The tools do not enclose any closed volume. Pick bodies, surfaces and planes that "
-            "close a space on every side."
+            tr("The tools do not enclose any closed volume. Pick bodies, surfaces and planes that "
+            "close a space on every side.")
         )
     if not points:
-        raise NeedsPick("Select the cells to fill (click them, or tick them in the list).")
+        raise NeedsPick(tr("Select the cells to fill (click them, or tick them in the list)."))
     chosen, lost = match_cells(cells, points, solid=True)
     if not chosen:
         raise SurfaceError(
-            "The cells picked are not there any more (an earlier step changed the tools). "
-            "Edit the Boundary Fill and pick the cells again."
+            tr("The cells picked are not there any more (an earlier step changed the tools). "
+            "Edit the Boundary Fill and pick the cells again.")
         )
     solids = [cells[i]["solid"] for i in chosen]
     shape = solids[0] if len(solids) == 1 else solids[0].fuse(solids[1:])
@@ -2897,7 +2910,7 @@ def untrim(target, faces, loop_type="all", extend=0.0):
     (Internal: holes; External: the outer boundary, back to the surface's own; All: both),
     the outer boundary pushed out by `extend` where the surface allows."""
     if not faces:
-        raise NeedsPick("Select the faces to untrim.")
+        raise NeedsPick(tr("Select the faces to untrim."))
     free = free_edges(target)
     replaced = []
     changed = 0
@@ -2913,8 +2926,8 @@ def untrim(target, faces, loop_type="all", extend=0.0):
         replaced.append(new)
     if not changed:
         raise SurfaceError(
-            "There is no loop to remove: only loops of a face that touch no other face can be "
-            "untrimmed. Pick a face with a hole or a free outer edge."
+            tr("There is no loop to remove: only loops of a face that touch no other face can be "
+            "untrimmed. Pick a face with a hole or a free outer edge.")
         )
     return surface_result(sew(replaced))
 
@@ -2924,19 +2937,19 @@ def untrim_loops(target, loops, extend=0.0):
     faces; the outer one goes back to the face's own surface, pushed out by `extend`. A loop
     that touches another face cannot be removed (the API's rule)."""
     if not loops:
-        raise NeedsPick("Select the loops to remove: click an edge of each.")
+        raise NeedsPick(tr("Select the loops to remove: click an edge of each."))
     free = free_edges(target)
     picked = {}
     for edge in loops:
         owners = faces_of_edge(target, edge)
         if not owners:
-            raise SurfaceError("An edge picked has no face.")
+            raise SurfaceError(tr("An edge picked has no face."))
         face = owners[0]
         wire = next((w for w in face.Wires if any(e.isSame(edge) for e in w.Edges)), None)
         if wire is None or not _free_wire(wire, free):
             raise SurfaceError(
-                "That loop touches another face, so it cannot be untrimmed: only loops whose "
-                "edges belong to one face can be removed. Unstitch the face first."
+                tr("That loop touches another face, so it cannot be untrimmed: only loops whose "
+                "edges belong to one face can be removed. Unstitch the face first.")
             )
         key = face.hashCode()
         picked.setdefault(key, (face, []))[1].append(wire)
@@ -3004,7 +3017,7 @@ def _natural_face(face, extend):
             a, b = 0.0, 2 * math.pi
         if extend and _past_the_axis(surface, u0, 0.5 * (v0 + v1), (v0 - extend, v1 + extend)):
             raise SurfaceError(
-                "The extension would run past the face's tip. Use a smaller distance."
+                tr("The extension would run past the face's tip. Use a smaller distance.")
             )
         return surface.toShape(a, b, v0 - extend, v1 + extend)
     try:
@@ -3021,16 +3034,16 @@ def extend(target, edges, distance, extend_type="natural", alignment="free"):
     (Natural): the extension's sides carry on the neighbouring outside edges (G1) instead of
     leaving square to the extended edge."""
     if not edges:
-        raise NeedsPick("Select edges on the outside of a surface body.")
+        raise NeedsPick(tr("Select edges on the outside of a surface body."))
     d = float(distance)
     if abs(d) < 1e-7:
-        raise NeedsPick("Drag the arrow or type a distance.")
+        raise NeedsPick(tr("Drag the arrow or type a distance."))
     free = free_edges(target)
     for edge in edges:
         if not any(edge.isSame(f) for f in free):
             raise SurfaceError(
-                "Only edges on the outside of a surface (that touch one face) can be extended. "
-                "Pick a free edge."
+                tr("Only edges on the outside of a surface (that touch one face) can be extended. "
+                "Pick a free edge.")
             )
     if extend_type == "natural":
         # a face that is its surface's parameter rectangle carries itself on: its sides are
@@ -3047,7 +3060,7 @@ def extend(target, edges, distance, extend_type="natural", alignment="free"):
     for edge in edges:
         owners = faces_of_edge(target, edge)
         if not owners:
-            raise SurfaceError("An edge picked has no face to extend.")
+            raise SurfaceError(tr("An edge picked has no face to extend."))
         items.append((edge, owners[0], None, False))
     bands = ruled(items, ruled_type, d, 0.0, None, mitered=extend_type != "perpendicular")
     joined = sew(list(target.Faces) + list(bands.Faces))
@@ -3091,7 +3104,7 @@ def _aligned_extend(target, edges, d, free):
     for edge in edges:
         owners = faces_of_edge(target, edge)
         if not owners:
-            raise SurfaceError("An edge picked has no face to extend.")
+            raise SurfaceError(tr("An edge picked has no face to extend."))
         face = owners[0]
         a, b = edge.FirstParameter, edge.LastParameter
         ends = []
@@ -3114,8 +3127,8 @@ def _aligned_extend(target, edges, d, free):
             k = r.dot(away)
             if k < 0.2:
                 raise SurfaceError(
-                    "The neighbouring edges turn back too sharply to align the extension. "
-                    "Use Free Edges."
+                    tr("The neighbouring edges turn back too sharply to align the extension. "
+                    "Use Free Edges.")
                 )
             return r * (1.0 / k)
 
@@ -3305,17 +3318,17 @@ def _grow_rectangle(face, picked, d):
     a, b, c_, e = u0 - grow[0], u1 + grow[1], v0 - grow[2], v1 + grow[3]
     if kind in _ANGLE_IN_U and b - a > 2 * math.pi + 1e-9:
         raise SurfaceError(
-            "The extension would wrap the curved face round onto itself. Use a smaller distance."
+            tr("The extension would wrap the curved face round onto itself. Use a smaller distance.")
         )
     if kind == "Part::GeomSphere" and (c_ < -math.pi / 2 - 1e-9 or e > math.pi / 2 + 1e-9):
         raise SurfaceError(
-            "The extension would run past the sphere's pole. Use a smaller distance."
+            tr("The extension would run past the sphere's pole. Use a smaller distance.")
         )
     if _past_the_axis(surface, um, vm, (c_, e)):
-        raise SurfaceError("The extension would run past the face's tip. Use a smaller distance.")
+        raise SurfaceError(tr("The extension would run past the face's tip. Use a smaller distance."))
     if kind == "Part::GeomToroid" and e - c_ > 2 * math.pi + 1e-9:
         raise SurfaceError(
-            "The extension would wrap the torus round onto itself. Use a smaller distance."
+            tr("The extension would wrap the torus round onto itself. Use a smaller distance.")
         )
     bounded = _bounded_params(surface)
     if kind in _OPEN_SURFACES and not _outside(bounded, (a, b, c_, e)):
@@ -3374,9 +3387,9 @@ def _refit(surface, rect, _middle):
         fitted.interpolate(grid)
         face = fitted.toShape()
     except Exception as exc:
-        raise SurfaceError("This face cannot be carried on naturally (%s). Try Tangent." % exc)
+        raise SurfaceError(tr("This face cannot be carried on naturally ({error}). Try Tangent.", error=str(exc)))
     if not face.isValid():
-        raise SurfaceError("This face cannot be carried on naturally. Try Tangent.")
+        raise SurfaceError(tr("This face cannot be carried on naturally. Try Tangent."))
     return face
 
 
@@ -3418,7 +3431,7 @@ def stitch(shapes, tolerance=core.STITCH_TOLERANCE, close_gaps=True):
     2026-12-23 keep theirs open)."""
     faces = [f for s in shapes for f in s.Faces]
     if len(faces) < 2:
-        raise NeedsPick("Select the surface bodies to stitch (at least two faces).")
+        raise NeedsPick(tr("Select the surface bodies to stitch (at least two faces)."))
     if close_gaps and float(tolerance) > SEEN_GAP:
         try:
             strips = _gap_strips(faces, float(tolerance))
@@ -3458,12 +3471,12 @@ def stitched_operation(base, stitched, operation):
     solids = list(stitched.Solids)
     if not solids:
         raise SurfaceError(
-            "The surfaces do not close into a solid, so the stitch cannot %s. Close the gaps "
-            "(a bigger tolerance or more surfaces), or use New Body." % operation.capitalize()
+            tr("The surfaces do not close into a solid, so the stitch cannot {operation}. Close the gaps "
+            "(a bigger tolerance or more surfaces), or use New Body.", operation=core.OPERATION_LABELS[operation])
         )
     tool = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
     if base is None or base.isNull() or not base.Solids:
-        raise SurfaceError("Join, Cut and Intersect need a solid body to act on.")
+        raise SurfaceError(tr("Join, Cut and Intersect need a solid body to act on."))
     return thicken_cut(base, tool, operation)
 
 
@@ -3471,7 +3484,7 @@ def unstitch(target, faces):
     """Fusion's Unstitch: the picked faces leave the body, each a surface of its own.
     Returns (what stays in the body or None, [each picked face])."""
     if not faces:
-        raise NeedsPick("Select the faces (or bodies) to unstitch.")
+        raise NeedsPick(tr("Select the faces (or bodies) to unstitch."))
     taken, rest = [], []
     picked = {}
     for face in faces:
@@ -3482,9 +3495,9 @@ def unstitch(target, faces):
         else:
             rest.append(face.copy())
     if not taken:
-        raise SurfaceError("None of the picked faces belongs to that body.")
+        raise SurfaceError(tr("None of the picked faces belongs to that body."))
     if not rest and len(taken) == 1:
-        raise SurfaceError("That body has a single face already: there is nothing to unstitch.")
+        raise SurfaceError(tr("That body has a single face already: there is nothing to unstitch."))
     stay = sew(rest) if rest else None
     return stay, taken
 
@@ -3493,7 +3506,7 @@ def reverse(target):
     """Fusion's Reverse Normal: every face of a surface turned over."""
     if target.Solids:
         raise SurfaceError(
-            "Reverse Normal works on surface bodies: a solid's faces always point out of it."
+            tr("Reverse Normal works on surface bodies: a solid's faces always point out of it.")
         )
     out = target.copy()
     out.reverse()
@@ -3510,12 +3523,12 @@ def thicken_cut(base, tool, operation):
         else:
             result = base.common(tool)
     except Exception as exc:
-        raise SurfaceError("The result cannot be combined with the body (%s)." % exc)
+        raise SurfaceError(tr("The result cannot be combined with the body ({error}).", error=str(exc)))
     solids = list(result.Solids)
     if not solids:
         if operation == "intersect":
-            raise SurfaceError("It does not overlap the body, so Intersect leaves nothing.")
-        raise SurfaceError("That would leave nothing of the body.")
+            raise SurfaceError(tr("It does not overlap the body, so Intersect leaves nothing."))
+        raise SurfaceError(tr("That would leave nothing of the body."))
     shape = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
     try:
         shape = merge_faces.refined(shape)

@@ -31,6 +31,7 @@ import Part
 
 from . import bodies, modify_bodies
 from . import merge_faces, stood
+from .i18n import tr
 
 PLANES = ("App::Plane", "PartDesign::Plane")
 COMPUTE = ("optimized", "identical", "adjust")
@@ -235,7 +236,7 @@ def adjusted_tool(spec_tuple, move, reach):
     except prism.PrismError as exc:
         raise AdjustError(str(exc))
     except Exception as exc:
-        raise AdjustError(str(exc) or "the geometry kernel failed")
+        raise AdjustError(str(exc) or tr("the geometry kernel failed"))
 
 
 # -- a hole to a face, a revolve to an object ---------------------------------------------------
@@ -290,7 +291,7 @@ def _hole_at(feature, spec, move):
         return moved
     cut = head + 0.25 * (min(depth, now) - head)  # (through the straight part, near the head)
     if cut <= head or now - head < 1e-6:
-        raise AdjustError("The face is nearer than the hole's head is deep.")
+        raise AdjustError(tr("The face is nearer than the hole's head is deep."))
     size = 4.0 * (moved.BoundBox.DiagonalLength + abs(longer) + 1.0)
 
     def below(at):
@@ -400,7 +401,7 @@ def adjusted_tools(feature, moves, base_shape):
         try:
             out.append((tool(move, reach), how))
         except AdjustError as exc:
-            raise AdjustError("Copy %d of %s: %s" % (index, feature.Label, exc))
+            raise AdjustError(tr("Copy {number} of {step}: {error}", number=index, step=feature.Label, error=str(exc)))
     return out
 
 
@@ -471,8 +472,7 @@ def blended(shape, base_shape, blend_step, plan, copies):
             tool = copies[run][number]
             if (len(tool.Edges), len(tool.Faces)) != counts[run]:
                 raise AdjustError(
-                    "Copy %d of %s: it ends another way there, so its edges cannot be told."
-                    % (number + 1, blend_step.Label)
+                    tr("Copy {number} of {step}: it ends another way there, so its edges cannot be told.", number=number + 1, step=blend_step.Label)
                 )
             if kind == "own":
                 own = tool.Edges[k]
@@ -488,7 +488,7 @@ def blended(shape, base_shape, blend_step, plan, copies):
                 ]
             if not found:
                 raise AdjustError(
-                    "Copy %d of %s: its edge is not there." % (number + 1, blend_step.Label)
+                    tr("Copy {number} of {step}: its edge is not there.", number=number + 1, step=blend_step.Label)
                 )
             edges += [e for e in found if not any(e.isSame(one) for one in edges)]
     make, size = _plain_size(blend_step)
@@ -497,7 +497,7 @@ def blended(shape, base_shape, blend_step, plan, copies):
     except Exception:
         result = None
     if result is None or result.isNull() or not result.isValid():
-        raise AdjustError("%s does not fit on every copy." % blend_step.Label)
+        raise AdjustError(tr("{step} does not fit on every copy.", step=blend_step.Label))
     return result
 
 
@@ -628,7 +628,7 @@ def follower_result(obj, lead, base_shape):
                 try:
                     tool = adjusted_tool(spec_tuple, move, reach)
                 except AdjustError as exc:
-                    raise AdjustError("Copy %d of %s: %s" % (index, original.Label, exc))
+                    raise AdjustError(tr("Copy {number} of {step}: {error}", number=index, step=original.Label, error=str(exc)))
                 cuts.append(modify_bodies.shape_between(tool, original, obj))
             continue
         # The extrusion as it cut this body (design coordinates), copied to every copy. The tool is worked out
@@ -654,5 +654,9 @@ def follower_result(obj, lead, base_shape):
     result = base_shape.cut(cuts)
     solids = bodies.solids_of(result)
     if not solids:
-        raise AdjustError("The copies would take all of %s." % (body.Label if body else "it"))
+        raise AdjustError(
+            tr("The copies would take all of {body}.", body=body.Label)
+            if body
+            else tr("The copies would take all of it.")
+        )
     return bodies.as_result(solids, refine=False)

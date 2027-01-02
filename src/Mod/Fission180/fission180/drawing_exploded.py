@@ -47,9 +47,10 @@ import json
 import FreeCAD as App
 
 from . import drawing, drawing_added, log, warn
+from .i18n import tfmt, tr
 
 MODULE = "fission180.animation"
-MODEL = "Model"  # the Representation that is no storyboard: the design as it is
+MODEL = tr("Model", about="the design as it is, in a list of storyboards")  # the Representation that is no storyboard: the design as it is
 # A test's stand-in for the Animation workspace (an object with the contract's functions):
 # the scenario book_drawings_exploded sets it, so it tests the drawing side alone.
 STAND_IN = None
@@ -112,18 +113,25 @@ def front_storyboard(doc):
     return names[0]
 
 
-def why_none(doc):
-    """Why no exploded view can be made now, as a sentence with what to do (or "")."""
+def why_none(doc, for_drawing=False):
+    """Why no exploded view can be made now, as a sentence with what to do (or ""). for_drawing: a whole drawing
+    of a storyboard was asked for, not a view."""
     if animation() is None:
         return (
-            "An exploded view is drawn from a storyboard of the Animation workspace, and "
-            "this version of Fission 180 has no Animation workspace yet."
+            tr("An exploded view is drawn from a storyboard of the Animation workspace, and "
+            "this version of Fission 180 has no Animation workspace yet.")
         )
     if not storyboards(doc):
+        if for_drawing:
+            return tr(
+                "This design has no storyboard yet. Open the Animation workspace (the "
+                "workspace button > Animation), move the components apart there (Auto "
+                "Explode), then come back and make the drawing."
+            )
         return (
-            "This design has no storyboard yet. Open the Animation workspace (the "
+            tr("This design has no storyboard yet. Open the Animation workspace (the "
             "workspace button > Animation), move the components apart there (Auto "
-            "Explode), then come back and choose Exploded View."
+            "Explode), then come back and choose Exploded View.")
         )
     return ""
 
@@ -144,8 +152,8 @@ def global_placements(doc, name, t=None):
         raise ExplodedError(why_none(doc))
     if name not in storyboards(doc):
         raise ExplodedError(
-            'This design has no storyboard named "%s" (any more). Choose another one, or '
-            "Model, in the view's dialog." % name
+            tr('This design has no storyboard named "{name}" (any more). Choose another one, or '
+            "Model, in the view's dialog.", name=name)
         )
     local = module.placements_at(doc, name, t)
     out = {}
@@ -325,12 +333,12 @@ class ExplodedCopy:
             if name not in obj.PropertiesList:
                 obj.addProperty(kind, name, "Exploded", doc, 4)
 
-        add("App::PropertyLinkListGlobal", "Parts", "The parts the view shows")
-        add("App::PropertyString", "Storyboard", "The storyboard the view shows the end of")
-        add("App::PropertyString", "OfConfiguration", "The configuration the storyboard is of")
-        add("App::PropertyString", "Moves", "{body: pose} from the design to the storyboard")
-        add("App::PropertyStringList", "HiddenParts", "Bodies the storyboard hides")
-        add("App::PropertyString", "Trails", "[[x, y, z]...] trail lines, design coordinates")
+        add("App::PropertyLinkListGlobal", "Parts", "The parts the view shows")  # no-tr
+        add("App::PropertyString", "Storyboard", "The storyboard the view shows the end of")  # no-tr
+        add("App::PropertyString", "OfConfiguration", "The configuration the storyboard is of")  # no-tr
+        add("App::PropertyString", "Moves", "{body: pose} from the design to the storyboard")  # no-tr
+        add("App::PropertyStringList", "HiddenParts", "Bodies the storyboard hides")  # no-tr
+        add("App::PropertyString", "Trails", "[[x, y, z]...] trail lines, design coordinates")  # no-tr
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
@@ -389,7 +397,11 @@ def shown_name(view):
     table = configurations.stored(view.Document)
     rows = table["rows"] if table is not None else []
     names = [r["name"] for r in rows if r["id"] == whose or (not whose and r is rows[0])]
-    return "%s (%s)" % (copy.Storyboard, names[0] if names else "deleted configuration")
+    return tfmt(
+        "{storyboard} ({configuration})",
+        storyboard=copy.Storyboard,
+        configuration=names[0] if names else tr("deleted configuration"),
+    )
 
 
 _MOVES = {}  # (document, copy name) -> (the Moves text, what it says): read once
@@ -489,21 +501,21 @@ def add_exploded(view, name):
     """Make `view` (a base view) show the storyboard `name` at its end. Its projected
     views follow (they show what their parent shows)."""
     if view.TypeId not in (drawing.PART_VIEW, drawing.ITEM):
-        raise ExplodedError("An exploded view is a base view (not a section or a detail).")
+        raise ExplodedError(tr("An exploded view is a base view (not a section or a detail)."))
     if drawing.has_breakout(view):
         raise ExplodedError(
-            "This view has a breakout: remove it first (double-click inside it), then "
-            "choose the storyboard."
+            tr("This view has a breakout: remove it first (double-click inside it), then "
+            "choose the storyboard.")
         )
     doc = view.Document
     sources = drawing._view_sources(view)
     if not sources:
-        raise ExplodedError("The view shows no parts.")
+        raise ExplodedError(tr("The view shows no parts."))
     moves, hidden = moves_for(doc, sources, name)  # (raises with the reason)
     if len(hidden) >= len(sources):  # (an empty view, with no word: drawing hunt 2026-12-22)
         raise ExplodedError(
-            "%s hides every part this view shows, so there is nothing to draw. Show the "
-            "components again (the eye in the Browser), or choose another storyboard." % name
+            tr("{name} hides every part this view shows, so there is nothing to draw. Show the "
+            "components again (the eye in the Browser), or choose another storyboard.", name=name)
         )
     if getattr(copy_of(view), "Configuration", ""):
         remove_exploded(view)  # (it showed one configuration: a storyboard shows the design)

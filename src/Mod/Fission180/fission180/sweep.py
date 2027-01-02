@@ -48,10 +48,11 @@ import FreeCAD as App
 from . import curves, extrude, stood
 from . import mass_exact, merge_faces
 from .bodies import has_result, opened, set_shape
+from .i18n import tfmt, tr
 
 TYPES = ("single", "rail", "surface")
 RAIL_EXTENTS = ("perpendicular", "full")
-RAIL_EXTENT_NAMES = {"perpendicular": "Perpendicular to Path", "full": "Full Extents"}
+RAIL_EXTENT_NAMES = {"perpendicular": tr("Perpendicular to Path"), "full": tr("Full Extents")}
 ORIENTATIONS = ("perpendicular", "parallel")
 SCALINGS = ("scale", "stretch", "none")
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
@@ -104,7 +105,7 @@ def options_with_defaults(options):
         ("operation", OPERATIONS),
     ):
         if merged[name] not in allowed:
-            raise SweepError("unknown %s %r" % (name, merged[name]))
+            raise SweepError("unknown %s %r" % (name, merged[name]))  # no-tr
     for name in ("distance", "distance2", "taper", "twist"):
         merged[name] = float(merged[name])
     merged["chain"] = bool(merged["chain"])
@@ -119,10 +120,10 @@ def options_with_defaults(options):
 # -- formulas ------------------------------------------------------------------------------------
 # field -> (property of Fission 180's sweep, the field's unit for extrude.evaluate, its name)
 FORMULAS = {
-    "distance": ("Distance", "", "Distance"),
-    "distance2": ("Distance2", "", "Distance Two"),
-    "taper": ("TaperAngle", "deg", "Taper Angle"),
-    "twist": ("TwistAngle", "deg", "Twist Angle"),
+    "distance": ("Distance", "", tr("Distance")),
+    "distance2": ("Distance2", "", tr("Distance Two")),
+    "taper": ("TaperAngle", "deg", tr("Taper Angle")),
+    "twist": ("TwistAngle", "deg", tr("Twist Angle")),
 }
 
 
@@ -148,7 +149,7 @@ def evaluate_formulas(doc, options):
         try:
             options[key] = extrude.evaluate(doc, text, unit)
         except extrude.ExtrudeError as exc:
-            raise SweepError("%s: %s" % (words, exc))
+            raise SweepError(tfmt("{name}: {error}", name=words, error=str(exc)))
     return options
 
 
@@ -175,14 +176,14 @@ def formulas_of(feature):
 
 
 def check_options(options):
-    for name, words in (("distance", "Distance"), ("distance2", "Distance Two")):
+    for name, words in (("distance", tr("Distance")), ("distance2", tr("Distance Two"))):
         value = options[name]
         if value < -1e-9 or value > 1.0 + 1e-9:
-            raise SweepError("%s goes from 0 to 1 (the whole path)." % words)
+            raise SweepError(tr("{name} goes from 0 to 1 (the whole path).", name=words))
     if abs(options["taper"]) >= 89.0:
-        raise SweepError("The taper angle must be between -89 and 89 degrees.")
+        raise SweepError(tr("The taper angle must be between -89 and 89 degrees."))
     if abs(options["twist"]) > 3600.0 + 1e-9:
-        raise SweepError("The twist angle can be at most 10 turns (3600 degrees).")
+        raise SweepError(tr("The twist angle can be at most 10 turns (3600 degrees)."))
 
 
 def single(options):
@@ -193,7 +194,7 @@ def single(options):
 def check_profiles(profiles):
     profiles = extrude.settle_whole(normalize(profiles))
     if not profiles:
-        raise SweepError("Select a profile: click inside a sketch area or on a flat face.")
+        raise SweepError(tr("Select a profile: click inside a sketch area or on a flat face."))
     for obj, sub in profiles:
         faces = extrude.local_faces(obj, sub)
         if not faces:
@@ -202,7 +203,7 @@ def check_profiles(profiles):
             raise SweepError(no_area(obj, "sweep"))
         for face in faces:
             if face.Surface.TypeId != "Part::GeomPlane":
-                raise SweepError("Only flat faces can be swept. Pick a flat face or a sketch.")
+                raise SweepError(tr("Only flat faces can be swept. Pick a flat face or a sketch."))
     return profiles
 
 
@@ -217,7 +218,7 @@ def _profile_normal(face):
 # -- the path ---------------------------------------------------------------------------------
 def make_path(refs, start_near=None):
     if not curves.normalize(refs):
-        raise SweepError("Select a path: click a sketch line or an edge of the part.")
+        raise SweepError(tr("Select a path: click a sketch line or an edge of the part."))
     try:
         return curves.Path(curves.refs_edges(refs), start_near=start_near)
     except curves.CurveError as exc:
@@ -279,7 +280,7 @@ class Plan:
             self.side1 = d1 * (path.length - s_p)
             self.side2 = d2 * s_p if single(options) else s_p
         if self.side1 + self.side2 < 1e-6:
-            raise SweepError("The distance is 0: nothing would be swept. Make it bigger.")
+            raise SweepError(tr("The distance is 0: nothing would be swept. Make it bigger."))
 
     def forward(self):
         """The path running from the profile along side one."""
@@ -332,8 +333,8 @@ def _check_crossing(path, s_p, faces):
         return
     if along < 1e-3:
         raise SweepError(
-            "The path lies in the profile's plane, so nothing would be swept. Draw the path "
-            "in a sketch on another plane, so that it runs through the profile."
+            tr("The path lies in the profile's plane, so nothing would be swept. Draw the path "
+            "in a sketch on another plane, so that it runs through the profile.")
         )
 
 
@@ -352,13 +353,13 @@ def plan(profiles, path_refs, options, rail_refs=()):
 
 def _rail_path(rail_refs, path):
     if not curves.normalize(rail_refs):
-        raise SweepError("Select a guide rail: click a sketch line or an edge of the part.")
+        raise SweepError(tr("Select a guide rail: click a sketch line or an edge of the part."))
     try:
         rail = curves.Path(curves.refs_edges(rail_refs), start_near=path.start)
     except curves.CurveError as exc:
-        raise SweepError("Guide rail: %s" % exc)
+        raise SweepError(tr("Guide rail: {error}", error=str(exc)))
     if rail.closed != path.closed:
-        raise SweepError("The guide rail must be open or closed like the path.")
+        raise SweepError(tr("The guide rail must be open or closed like the path."))
     return rail
 
 
@@ -423,7 +424,7 @@ def _solid(shape):
             # pass every except clause.
             solids = [Part.makeSolid(Part.makeShell(shape.Faces))]
         except Exception:
-            raise SweepError("The sweep does not close into a solid. Check the profile.")
+            raise SweepError(tr("The sweep does not close into a solid. Check the profile."))
     solid = solids[0]
     if solid.Volume < 0:
         solid = solid.copy()
@@ -455,20 +456,20 @@ def _pipe(spine, sections, orientation, aux=None):
 
 ROUND_CUTS = ((2, 0.0), (4, 0.125), (2, 0.25), (4, 0.0), (2, 0.125), (3, 0.0))
 CORNER = (
-    "The profile cannot be carried round a sharp corner of this path. Round that corner in the "
-    "sketch (Fillet), or pick the curves up to the corner only (Chain Selection off)."
+    tr("The profile cannot be carried round a sharp corner of this path. Round that corner in the "
+    "sketch (Fillet), or pick the curves up to the corner only (Chain Selection off).")
 )
 
 
 SHRUNK = (
-    "The taper angle shrinks the profile to nothing before the end of the path. "
-    "Use a smaller angle or a shorter distance."
+    tr("The taper angle shrinks the profile to nothing before the end of the path. "
+    "Use a smaller angle or a shorter distance.")
 )
 
 
 TOUCHES = (
-    "The guide rail meets the path, where the profile would shrink to nothing. "
-    "Shorten the distance or use Profile Scaling None."
+    tr("The guide rail meets the path, where the profile would shrink to nothing. "
+    "Shorten the distance or use Profile Scaling None.")
 )
 
 
@@ -533,17 +534,17 @@ def _pipe_try(spine, sections, orientation, aux=None):
         for section in sections:
             mk.add(section, False, False)
         if not mk.isReady():
-            raise SweepError("The sweep cannot be set up with this profile and path.")
+            raise SweepError(tr("The sweep cannot be set up with this profile and path."))
         mk.build()
         if not mk.makeSolid():
-            raise SweepError("The sweep does not close into a solid. Check the profile.")
+            raise SweepError(tr("The sweep does not close into a solid. Check the profile."))
         return _solid(mk.shape())
     except SweepError:
         raise
     except Exception as exc:
         raise SweepError(
-            "The profile cannot follow this path (%s). A path that turns sharper than the "
-            "profile is wide often causes this." % (str(exc) or type(exc).__name__)
+            tr("The profile cannot follow this path ({error}). A path that turns sharper than the "
+            "profile is wide often causes this.", error=str(exc) or type(exc).__name__)
         )
 
 
@@ -564,7 +565,7 @@ def _transported(spine, wire, orientation, aux, count):
         mk.add(wire, False, False)
         return list(mk.simulate(count))
     except Exception as exc:
-        raise SweepError("The profile cannot follow this path (%s)." % exc)
+        raise SweepError(tr("The profile cannot follow this path ({error}).", error=str(exc)))
 
 
 def _wires_of(face):
@@ -646,7 +647,7 @@ def _mitre(point, before, after):
     n = before + after
     along = n.dot(before)
     if along < 1e-3:
-        raise SweepError("The path turns straight back on itself. Draw a wider turn.")
+        raise SweepError(tr("The path turns straight back on itself. Draw a wider turn."))
     return lambda q: q - before * (n.dot(q - point) / along)
 
 
@@ -715,8 +716,8 @@ def check_bends(faces, spine, options, turn):
                 pairs = zip(before[0], cut) if line else zip(before[1], square)
                 if min((b - a).dot(way) for a, b in pairs) + step < -1e-6 * (1.0 + size):
                     raise SweepError(
-                        "The path bends tighter than the profile is wide, so the sweep would run "
-                        "through itself. Make the bend wider or the profile smaller."
+                        tr("The path bends tighter than the profile is wide, so the sweep would run "
+                        "through itself. Make the bend wider or the profile smaller.")
                     )
         before = (cut, leaving)
 
@@ -726,8 +727,8 @@ def check_sound(tool):
     then failed or gave wrong volumes)."""
     if tool.isNull() or not tool.isValid():
         raise SweepError(
-            "The sweep runs into itself or does not close. Round the path's corners (Fillet in "
-            "its sketch), or make the profile smaller."
+            tr("The sweep runs into itself or does not close. Round the path's corners (Fillet in "
+            "its sketch), or make the profile smaller.")
         )
 
 
@@ -831,8 +832,8 @@ def _rail_sections(spine, rail, orientation, mode, count, square=None):
     d0 = (q0 - p0) - t0 * (q0 - p0).dot(t0)
     if d0.Length < 1e-6:
         raise SweepError(
-            "The guide rail touches the path at the profile, so the profile cannot be scaled "
-            "to it. Use Profile Scaling None, or move the rail."
+            tr("The guide rail touches the path at the profile, so the profile cannot be scaled "
+            "to it. Use Profile Scaling None, or move the rail.")
         )
     factors = []
     if square is None:
@@ -925,15 +926,15 @@ def _check_corners(faces, spine, options, turn, guide):
             if all(abs(edge.tangentAt(a + (b - a) * k / 8.0).dot(normal)) < 1e-6
                    for k in range(9)):  # fmt: skip
                 raise SweepError(
-                    "With Orientation Parallel the profile does not turn, so it cannot follow the "
+                    tr("With Orientation Parallel the profile does not turn, so it cannot follow the "
                     "part of the path that runs in the profile's own plane. Use Orientation "
-                    "Perpendicular, or leave that part of the path out."
+                    "Perpendicular, or leave that part of the path out.")
                 )
     if abs(turn) > 1e-9 or (guide is not None and _turned_by(spine, guide)):
         raise SweepError(
-            "The profile cannot be turned (by a twist, a guide rail or a guide surface) on a path "
+            tr("The profile cannot be turned (by a twist, a guide rail or a guide surface) on a path "
             "with a sharp corner. Round the corner in the sketch (Fillet), or sweep along the "
-            "path alone."
+            "path alone.")
         )
 
 
@@ -992,12 +993,20 @@ def check_folds(spine, wires, turn=0.0):
                 here = [_turned(p, t, math.radians(turn) * share) for p in points]
             reach = max(p.dot(inward) for p in here)
             if reach * bend > 1.0 + 1e-3:
-                raise FoldError(
-                    "The path bends tighter than the profile is wide: its radius is %.2f mm "
-                    "there and the profile reaches %.2f mm to the inside of the bend, so the "
+                sizes = {"radius": "%.2f" % (1.0 / bend), "reach": "%.2f" % reach}
+                error = FoldError(
+                    tr("The path bends tighter than the profile is wide: its radius is {radius} mm "
+                    "there and the profile reaches {reach} mm to the inside of the bend, so the "
                     "sweep would run through itself. Make the bend rounder or the profile "
-                    "smaller." % (1.0 / bend, reach)
+                    "smaller.", **sizes)
                 )
+                error.of_a_step = tr(
+                    "The path bends tighter than the profile is wide: its radius is {radius} mm "
+                    "there and the profile reaches {reach} mm to the inside of the bend, so the "
+                    "sweep now runs through itself. Make the bend rounder or the profile "
+                    "smaller.", **sizes
+                )
+                raise error
         done += edge.Length
 
 
@@ -1026,7 +1035,7 @@ def folded(feature):
         layout, faces = _layout(profiles, path_refs, options)
         _check_sides(faces, layout, options)
     except FoldError as exc:
-        return str(exc).replace("the sweep would run", "the sweep now runs")
+        return exc.of_a_step
     except Exception:
         return ""  # (what else is wrong is the step's own error)
     return ""
@@ -1174,7 +1183,7 @@ def _side_solid(faces, spine, options, turn, rail=None, surface=None, square=Non
 
 def _fuse(solids):
     if not solids:
-        raise SweepError("The sweep is empty.")
+        raise SweepError(tr("The sweep is empty."))
     if len(solids) == 1:
         return solids[0]
     result = solids[0].multiFuse(solids[1:])
@@ -1237,9 +1246,9 @@ def guide_faces(refs):
         try:
             found.append(curves.to_global(obj.Shape.getElement(sub), obj))
         except Exception:
-            raise SweepError("A face of the guide surface is gone. Pick the surface again.")
+            raise SweepError(tr("A face of the guide surface is gone. Pick the surface again."))
     if not found:
-        raise SweepError("Select a guide surface: click the Guide Surface box, then a face.")
+        raise SweepError(tr("Select a guide surface: click the Guide Surface box, then a face."))
     return found
 
 
@@ -1256,7 +1265,7 @@ def _surface_aux(spine, guide, size):
         n = n - t * n.dot(t)
         if n.Length < 1e-9:
             raise SweepError(
-                "The path runs square into the guide surface. The path must run along it."
+                tr("The path runs square into the guide surface. The path must run along it.")
             )
         n.normalize()
         points.append(x + n * size)
@@ -1414,6 +1423,7 @@ class SweepFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkSubListGlobal", "Profiles", "The profiles that are swept")
         add("App::PropertyLinkSubListGlobal", "Path", "The curves the profiles follow")
         add("App::PropertyLinkSubListGlobal", "GuideRail", "Path + Guide Rail: the rail")
@@ -1445,6 +1455,7 @@ class SweepFeature:
         # (the same: tool_shape's `follow`)
         if add("App::PropertyBool", "FollowsRail", "The guide rail is met square to the path"):
             obj.setEditorMode("FollowsRail", 2)
+        # no-tr: end
         if "Fission180Type" not in obj.PropertiesList:
             obj.addProperty("App::PropertyString", "Fission180Type", "Base", "", 4)
             obj.Fission180Type = "Sweep"
@@ -1463,10 +1474,9 @@ class SweepFeature:
         )
         operation = obj.Operation
         if not has_base and operation != "Join":
-            raise SweepError(
-                "%s needs a solid before it in the timeline."
-                % ("Cut" if operation == "Cut" else "Intersect")
-            )
+            if operation == "Cut":
+                raise SweepError(tr("Cut needs a solid before it in the timeline."))
+            raise SweepError(tr("Intersect needs a solid before it in the timeline."))
         options = fp_options(obj)
         curves.refind(obj, LINKS)  # a picked edge / face of the part FreeCAD lost
         profiles = _links(obj.Profiles)
@@ -1496,14 +1506,14 @@ class SweepFeature:
                 pass
         if result.isNull() or not result.Solids or result.Volume < TOL:
             if operation == "Cut":
-                raise SweepError("This cut would remove the whole body.")
+                raise SweepError(tr("This cut would remove the whole body."))
             if operation == "Intersect":
                 raise SweepError(
-                    "The sweep does not overlap the body, so Intersect would leave nothing."
+                    tr("The sweep does not overlap the body, so Intersect would leave nothing.")
                 )
-            raise SweepError("The sweep has no volume. Check that the path crosses the profile.")
+            raise SweepError(tr("The sweep has no volume. Check that the path crosses the profile."))
         if operation == "Cut" and abs(result.Volume - base.Shape.Volume) < 1e-9:
-            raise SweepError("The cut does not touch the body. Move the profile or the path.")
+            raise SweepError(tr("The cut does not touch the body. Move the profile or the path."))
         set_shape(obj, result.Solids[0] if len(result.Solids) == 1 else result)
         curves.remember(obj, LINKS)
 
@@ -1519,9 +1529,9 @@ class SweepFeature:
 
 LINKS = ("Profiles", "Path", "GuideRail")
 TYPE_NAMES = {
-    "single": "Single Path",
-    "rail": "Path + Guide Rail",
-    "surface": "Path + Guide Surface",
+    "single": tr("Single Path"),
+    "rail": tr("Path + Guide Rail"),
+    "surface": tr("Path + Guide Surface"),
 }
 
 
@@ -1651,7 +1661,7 @@ def _insert(body, type_id, name, before=None):
 def _source_body(profiles):
     body = owner_body(profiles[0][0])
     if body is None:
-        raise SweepError("The profile must belong to a body. Use Create Sketch first.")
+        raise SweepError(tr("The profile must belong to a body. Use Create Sketch first."))
     return body
 
 
@@ -1776,8 +1786,8 @@ def build(profiles, path_refs, rail_refs, options, name="Sweep", feature=None, h
         blocking = [] if owner_body(feature) is target else extrude.dependents(feature)
         if blocking:
             raise SweepError(
-                "%s is used by %s, so it cannot move to a new body. Use Join, or make a new "
-                "sweep." % (feature.Label, ", ".join(o.Label for o in blocking))
+                tr("{feature} is used by {names}, so it cannot move to a new body. Use Join, or make a new "
+                "sweep.", feature=feature.Label, names=", ".join(o.Label for o in blocking))
             )
     old_meta = load_meta(feature) if feature is not None else {}
     created = None
@@ -1854,7 +1864,7 @@ def _update(feature, profiles, path_refs, rail_refs, options, hide=True):
         profile = _native_profile(profiles, body)
         spine = _native_curves(path_refs, body)
         if profile is None or spine is None:
-            raise SweepError("internal: these picks need Fission 180's own sweep")
+            raise SweepError("internal: these picks need Fission 180's own sweep")  # no-tr
         if feature.Profile != (profile if isinstance(profile, tuple) else (profile, [""])):
             feature.Profile = profile
         feature.Spine = spine
@@ -1863,7 +1873,7 @@ def _update(feature, profiles, path_refs, rail_refs, options, hide=True):
         if feature.Mode != mode:
             feature.Mode = mode
         if feature.Transition != "Right corner":
-            feature.Transition = "Right corner"
+            feature.Transition = "Right corner"  # no-tr
         if feature.Transformation != "Constant":
             feature.Transformation = "Constant"
         feature.Refine = True

@@ -20,6 +20,7 @@ import math
 from dataclasses import dataclass, field
 
 from . import packages as p
+from ...i18n import tr
 
 BLACK, GREY, WHITE, TIN, GOLD, COPPER = "#262626", "#8a8a8a", "#f2f2f0", "#c9ccd0", "#d8b04a", "#c98a5a"
 LED_COLORS = {"red": "#e0202a", "green": "#25c04a", "blue": "#2a62e8", "yellow": "#f2c31b", "white": "#f4f4ee"}
@@ -60,7 +61,7 @@ def solids(recipe):
     """The shapes of a recipe ("fission:..."); ValueError with a sentence when there is no such one."""
     kind, values = p.read_recipe(recipe)
     if kind.name not in SHAPES:
-        raise ValueError("%s has no 3D shape" % kind.title)
+        raise ValueError(tr("{kind} has no 3D shape", kind=kind.title))
     return SHAPES[kind.name](values)
 
 
@@ -816,6 +817,6 @@ def loose_feet(footprint, shapes=None):
                     inside &= abs(x) <= w + 1e-6 and abs(y) <= h + 1e-6
             good |= inside
         if not good:
-            wrong.append("%s: the lead of pin %s is not on its pad" % (footprint.name, one.pad))
-    wrong += ["%s: pad %s has no lead" % (footprint.name, number) for number in pads if number and number not in seen]
+            wrong.append(tr("{footprint}: the lead of pin {pad} is not on its pad", footprint=footprint.name, pad=one.pad))
+    wrong += [tr("{footprint}: pad {number} has no lead", footprint=footprint.name, number=number) for number in pads if number and number not in seen]
     return wrong

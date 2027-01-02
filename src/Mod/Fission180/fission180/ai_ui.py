@@ -21,14 +21,15 @@ from . import commands, log, ui_icon_path, warn
 from .ai import bridge, bridge_core, installers
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
+from .i18n import tfmt, tjoin, tr
 
 OPEN_FILE = None  # tests: a function(path) instead of opening a file with its app
 PYTHON = None  # tests: the Python the MCP server runs with
 
 APPS = [
-    ("claude", "Claude Desktop"),
+    ("claude", "Claude Desktop"),  # no-tr
     ("gemini", "Gemini CLI"),
-    ("other", "Another app (Claude Code, Codex, ...)"),
+    ("other", tr("Another app (Claude Code, Codex, ...)")),
 ]
 
 
@@ -100,7 +101,7 @@ def set_up(app):
         raise ValueError(app)
     if not bridge.allowed():
         bridge.set_allowed(True)
-        text += " AI control is now on (Preferences > AI)."
+        text = tjoin(" ", [text, tr("AI control is now on (Preferences > AI).")])
     log("AI: set up in %s" % app)
     _refresh_home()
     return text
@@ -180,10 +181,10 @@ def _refresh_home():
 def status_words():
     """Home's AI column: AI control on / off and when last used (the AIs added are listed
     under it with their badges)."""
-    lines = ["AI control: %s" % ("on" if bridge.allowed() else "off")]
+    lines = [tr("AI control: on") if bridge.allowed() else tr("AI control: off")]
     used = bridge.last_used()
     if used:
-        lines.append("Last used %s" % time.strftime("%H:%M", time.localtime(used)))
+        lines.append(tr("Last used {time}", time=time.strftime("%H:%M", time.localtime(used))))
     return lines
 
 
@@ -192,16 +193,16 @@ class AddAIDialog(QtWidgets.QDialog):
     def __init__(self, parent=None):
         super().__init__(parent or Gui.getMainWindow())
         self.setObjectName("Fission180AddAIDialog")
-        self.setWindowTitle("Add an AI app")
+        self.setWindowTitle(tr("Add an AI app"))
         column = QtWidgets.QVBoxLayout(self)
         intro = QtWidgets.QLabel(
-            "An AI app you chat with (Claude Desktop, Gemini CLI...) can build in Fission 180: "
+            tr("An AI app you chat with (Claude Desktop, Gemini CLI...) can build in Fission 180: "
             "every step it makes is in the timeline and can be undone. Nothing happens unless "
-            "AI control is on, and Fission 180 asks you the first time in each session."
+            "AI control is on, and Fission 180 asks you the first time in each session.")
         )
         intro.setWordWrap(True)
         column.addWidget(intro)
-        self.allow = QtWidgets.QCheckBox("Allow AI apps to control Fission 180")
+        self.allow = QtWidgets.QCheckBox(tr("Allow AI apps to control Fission 180"))
         self.allow.setObjectName("Fission180AddAIAllow")
         self.allow.setChecked(bridge.allowed())
         self.allow.toggled.connect(self._allow)
@@ -221,32 +222,32 @@ class AddAIDialog(QtWidgets.QDialog):
         self.text.setMinimumHeight(110)
         column.addWidget(self.text)
         row = QtWidgets.QHBoxLayout()
-        self.set_up_button = QtWidgets.QPushButton("Set up")
+        self.set_up_button = QtWidgets.QPushButton(tr("Set up"))
         self.set_up_button.setObjectName("Fission180AddAISetUp")
         self.set_up_button.clicked.connect(self._set_up)
         row.addWidget(self.set_up_button)
-        self.remove_button = QtWidgets.QPushButton("Remove")
+        self.remove_button = QtWidgets.QPushButton(tr("Remove"))
         self.remove_button.setObjectName("Fission180AddAIRemove")
         self.remove_button.clicked.connect(self._remove)
         row.addWidget(self.remove_button)
-        self.extension_button = QtWidgets.QPushButton("Install as Claude extension...")
+        self.extension_button = QtWidgets.QPushButton(tr("Install as Claude extension..."))
         self.extension_button.setObjectName("Fission180AddAIExtension")
         self.extension_button.clicked.connect(self._extension)
         row.addWidget(self.extension_button)
-        self.handbook_button = QtWidgets.QPushButton("Save AI handbook...")
+        self.handbook_button = QtWidgets.QPushButton(tr("Save AI handbook..."))
         self.handbook_button.setObjectName("Fission180AddAIHandbook")
         self.handbook_button.setToolTip(
-            "Write Fission 180's documentation for AI models into a file, for AI apps that "
-            "load files (for example a Claude Desktop project)."
+            tr("Write Fission 180's documentation for AI models into a file, for AI apps that "
+            "load files (for example a Claude Desktop project).")
         )
         self.handbook_button.clicked.connect(self._handbook)
         row.addWidget(self.handbook_button)
-        self.copy_button = QtWidgets.QPushButton("Copy")
+        self.copy_button = QtWidgets.QPushButton(tr("Copy"))
         self.copy_button.setObjectName("Fission180AddAICopy")
         self.copy_button.clicked.connect(self._copy)
         row.addWidget(self.copy_button)
         row.addStretch(1)
-        close = QtWidgets.QPushButton("Close")
+        close = QtWidgets.QPushButton(tr("Close"))
         close.clicked.connect(self.accept)
         row.addWidget(close)
         layout_items.add_layout(column, row)
@@ -272,26 +273,34 @@ class AddAIDialog(QtWidgets.QDialog):
             self.copy_button.setVisible(other)
             command, args = server_command()
             if app == "claude":
-                self.note.setText(
-                    "Set up adds Fission 180 to Claude Desktop's settings (a backup of the file is "
-                    "kept). Then quit Claude Desktop completely and start it again; Fission 180's "
-                    "tools show in its tools menu. Or install it as an extension file."
-                    + ("\n\nFission180 is set up in Claude Desktop." if done else "")
-                )
+                words = [
+                    tr(
+                        "Set up adds Fission 180 to Claude Desktop's settings (a backup of the file is "
+                        "kept). Then quit Claude Desktop completely and start it again; Fission 180's "
+                        "tools show in its tools menu. Or install it as an extension file."
+                    )
+                ]
+                if done:
+                    words.append(tr("Fission 180 is set up in Claude Desktop."))
+                self.note.setText(tjoin("\n\n", words))
                 self.text.setPlainText(installers.claude_desktop_config_path())
             elif app == "gemini":
-                self.note.setText(
-                    "Set up adds Fission 180 to Gemini CLI's settings (~/.gemini/settings.json, a "
-                    "backup kept). Start Gemini CLI again and type /mcp to see Fission 180 listed."
-                    + ("\n\nFission180 is set up in Gemini CLI." if done else "")
-                )
+                words = [
+                    tr(
+                        "Set up adds Fission 180 to Gemini CLI's settings (~/.gemini/settings.json, a "
+                        "backup kept). Start Gemini CLI again and type /mcp to see Fission 180 listed."
+                    )
+                ]
+                if done:
+                    words.append(tr("Fission 180 is set up in Gemini CLI."))
+                self.note.setText(tjoin("\n\n", words))
                 self.text.setPlainText(installers.gemini_settings_path())
             else:
-                self.note.setText('Copy this into the app\'s MCP settings (a "stdio" server):')
+                self.note.setText(tr('Copy this into the app\'s MCP settings (a "stdio" server):'))
                 self.text.setPlainText(installers.other_app_text(command, args))
         except Exception as exc:
             warn("AI: %s" % exc)
-            self.note.setText("Could not read the app's settings: %s" % exc)
+            self.note.setText(tr("Could not read the app's settings: {error}", error=str(exc)))
 
     def _set_up(self):
         try:
@@ -303,7 +312,7 @@ class AddAIDialog(QtWidgets.QDialog):
             self.text.setPlainText(text)
         except Exception as exc:
             warn("AI: set up: %s" % exc)
-            self.text.setPlainText("Not set up: %s" % exc)
+            self.text.setPlainText(tr("Not set up: {error}", error=str(exc)))
 
     def _remove(self):
         try:
@@ -312,7 +321,7 @@ class AddAIDialog(QtWidgets.QDialog):
             self.text.setPlainText(text)
         except Exception as exc:
             warn("AI: remove: %s" % exc)
-            self.text.setPlainText("Not removed: %s" % exc)
+            self.text.setPlainText(tr("Not removed: {error}", error=str(exc)))
 
     def _extension(self):
         try:
@@ -321,23 +330,23 @@ class AddAIDialog(QtWidgets.QDialog):
                 bridge.set_allowed(True)
                 self.allow.setChecked(True)
             text = (
-                "The extension file is %s. It opens in Claude Desktop now: click Install there."
-                % path
+                tr("The extension file is {path}. It opens in Claude Desktop now: click Install there.", path=path)
             )
             if configured().get("claude"):
                 # (one connection only: Luca had both, "Fission 180" and "fission180", and the
                 # extension's stopped answering, 2026-11-13)
                 removed = installers.remove_from_claude_desktop()
                 log("AI: extension chosen, settings-file entry removed")
-                text += (
-                    " Fission 180 was also set up in Claude Desktop's settings file; that entry "
-                    "is removed so Claude has one connection to Fission 180. " + removed
+                also = tr(
+                    "Fission 180 was also set up in Claude Desktop's settings file; that entry "
+                    "is removed so Claude has one connection to Fission 180."
                 )
+                text = tjoin(" ", [text, also, removed])
             self.text.setPlainText(text)
             _open_file(path)
         except Exception as exc:
             warn("AI: extension: %s" % exc)
-            self.text.setPlainText("The extension could not be made: %s" % exc)
+            self.text.setPlainText(tr("The extension could not be made: {error}", error=str(exc)))
 
     def _handbook(self):
         try:
@@ -345,27 +354,26 @@ class AddAIDialog(QtWidgets.QDialog):
 
             (path, size), (big, big_size) = save_handbook()
             self.text.setPlainText(
-                "The AI handbook is %s (about %s tokens, the measure AI apps count in). Add "
+                tr("The AI handbook is {path} (about {size} tokens, the measure AI apps count in). Add "
                 "it to your AI app's project or knowledge files.\n\n"
-                "Next to it, %s (about %s tokens) also has the page of every tool. Use it only "
+                "Next to it, {big} (about {big_size} tokens) also has the page of every tool. Use it only "
                 "with an AI app that takes very large files: it would fill most of a 200,000 "
                 "token project, and small models cannot read it at all.\n\n"
-                "AI apps connected through MCP read the same documents by themselves."
-                % (
-                    path,
-                    docs_core.tokens_text(size),
-                    os.path.basename(big),
-                    docs_core.tokens_text(big_size),
+                "AI apps connected through MCP read the same documents by themselves.",
+                    path=path,
+                    size=docs_core.tokens_text(size),
+                    big=os.path.basename(big),
+                    big_size=docs_core.tokens_text(big_size),
                 )
             )
             _open_file(os.path.dirname(path))
         except Exception as exc:
             warn("AI: handbook: %s" % exc)
-            self.text.setPlainText("The handbook could not be written: %s" % exc)
+            self.text.setPlainText(tr("The handbook could not be written: {error}", error=str(exc)))
 
     def _copy(self):
         QtWidgets.QApplication.clipboard().setText(self.text.toPlainText())
-        commands.tell("Copied.")
+        commands.tell(tr("Copied."))
 
 
 def add_ai():
@@ -389,14 +397,14 @@ class ActivityPanel(QtWidgets.QWidget):
         self.list.setWordWrap(True)
         column.addWidget(self.list, 1)
         row = QtWidgets.QHBoxLayout()
-        self.undo_button = QtWidgets.QPushButton("Undo last AI step")
+        self.undo_button = QtWidgets.QPushButton(tr("Undo last AI step"))
         self.undo_button.setObjectName("Fission180AIUndo")
         self.undo_button.clicked.connect(undo_last)
         row.addWidget(self.undo_button)
         # (wave 8, ai-speed) the call running now can be stopped here too (ai/alive.py)
-        self.stop_button = QtWidgets.QPushButton("Stop")
+        self.stop_button = QtWidgets.QPushButton(tr("Stop"))
         self.stop_button.setObjectName("Fission180AIActivityStop")
-        self.stop_button.setToolTip("Stop the AI's call at its next safe point")
+        self.stop_button.setToolTip(tr("Stop the AI's call at its next safe point"))
         self.stop_button.setEnabled(False)
         self.stop_button.clicked.connect(self._stop)
         row.addWidget(self.stop_button)
@@ -416,22 +424,23 @@ class ActivityPanel(QtWidgets.QWidget):
         try:
             self.working = text or ""
             self.stop_button.setEnabled(bool(text) and bool(can_stop))
-            self.state.setText(self.working or "What the AIs did here, newest first:")
+            self.state.setText(self.working or tr("What the AIs did here, newest first:"))
         except RuntimeError:
             pass
 
     def refresh(self):
         try:
-            self.state.setText(self.working or "What the AIs did here, newest first:")
+            self.state.setText(self.working or tr("What the AIs did here, newest first:"))
             self.list.clear()
             kept, self._short = self._short, {}
             for entry in reversed(bridge.activity()):
                 stamp, tool, text, is_error = entry
                 short = self._one_line(entry, text, kept)
-                line = "%s  %s: %s" % (
-                    time.strftime("%H:%M:%S", time.localtime(stamp)),
-                    tool,
-                    short if len(short) < 160 else short[:157] + "...",
+                line = tfmt(
+                    "{time}  {tool}: {text}",
+                    time=time.strftime("%H:%M:%S", time.localtime(stamp)),
+                    tool=tool,
+                    text=short if len(short) < 160 else short[:157] + "...",
                 )
                 item = QtWidgets.QListWidgetItem(line)
                 item.setToolTip(text[:2000])
@@ -486,7 +495,7 @@ def undo_last():
         doc = App.ActiveDocument
         names = doc.UndoNames if doc is not None else []
         if not names or not names[0].startswith("AI:"):
-            commands.tell("The last step was not made by an AI app.")
+            commands.tell(tr("The last step was not made by an AI app."))
             return False
         from . import undo_groups
 
@@ -507,7 +516,7 @@ def stop():
     try:
         bridge.set_allowed(False)
         _refresh_home()
-        commands.tell("AI control is off. Switch it on again in the AI panel or Preferences > AI.")
+        commands.tell(tr("AI control is off. Switch it on again in the AI panel or Preferences > AI."))
     except Exception as exc:
         warn("AI: stop: %s" % exc)
 
@@ -541,8 +550,8 @@ def disable():
 class AddAICommand:
     def GetResources(self):
         return {
-            "MenuText": "Add an AI App",
-            "ToolTip": "Let Claude Desktop, Gemini CLI or another AI app build in Fission 180",
+            "MenuText": tr("Add an AI App"),
+            "ToolTip": tr("Let Claude Desktop, Gemini CLI or another AI app build in Fission 180"),
             "Pixmap": ui_icon_path("ai"),
         }
 
@@ -559,8 +568,8 @@ class AddAICommand:
 class ActivityCommand:
     def GetResources(self):
         return {
-            "MenuText": "AI Activity",
-            "ToolTip": "What AI apps did in Fission 180; Undo the last AI step (the AI panel)",
+            "MenuText": tr("AI Activity"),
+            "ToolTip": tr("What AI apps did in Fission 180; Undo the last AI step (the AI panel)"),
             "Pixmap": ui_icon_path("ai"),
         }
 
@@ -577,9 +586,9 @@ class ActivityCommand:
 class ChatCommand:
     def GetResources(self):
         return {
-            "MenuText": "AI Chat",
-            "ToolTip": "Chat with an AI (Claude, ChatGPT, Gemini or a local model) that builds "
-            "in Fission 180, with your own key",
+            "MenuText": tr("AI Chat"),
+            "ToolTip": tr("Chat with an AI (Claude, ChatGPT, Gemini or a local model) that builds "
+            "in Fission 180, with your own key"),
             "Pixmap": ui_icon_path("ai"),
         }
 

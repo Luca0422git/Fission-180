@@ -10,13 +10,14 @@ keeps running (nothing is lost)."""
 import FreeCAD as App
 
 from . import commands, sketch_mode, ui_icon_path, warn
+from .i18n import tr
 
 
 class SketchMoveCommand:
-    title = "Move/Copy"
+    title = tr("Move/Copy")
     tip = (
-        "Move or copy sketch curves: pick them (click, or drag a box), then drag the arrows "
-        "or the turn handle, or type X / Y Distance and Angle; OK (M)"
+        tr("Move or copy sketch curves: pick them (click, or drag a box), then drag the arrows "
+        "or the turn handle, or type X / Y Distance and Angle; OK (M)")
     )
     icon = "sk_move"
 
@@ -38,14 +39,13 @@ class SketchMoveCommand:
             sketch = sketch_mode.editing_sketch()
             if sketch is None:
                 commands.tell(
-                    "%s works inside a sketch: click Create Sketch (or edit a sketch) first."
-                    % self.title
+                    tr("{command} works inside a sketch: click Create Sketch (or edit a sketch) first.", command=self.title)
                 )
                 return
             cls = self.tool_class()
             running = sketch_draw.current_tool()
             if isinstance(running, cls):
-                running.say("%s is running: %s" % (self.title, running.prompt()))
+                running.say(tr("{tool} is running: {next}", tool=self.title, next=running.prompt()))
                 return
             sketch_draw.run(cls)
         except Exception as exc:
@@ -61,10 +61,10 @@ class SketchRotateCommand(SketchMoveCommand):
     by itself and Ctrl lets it turn freely, like every turn handle of Fission 180
     (protractor.snap_angle). Not on the ribbon: Fusion's MODIFY menu has no Rotate."""
 
-    title = "Rotate (Move/Copy)"
+    title = tr("Rotate (Move/Copy)")
     tip = (
-        "Turn sketch curves about their middle: Move/Copy on its Rotate type. Drag the turn "
-        "handle (it snaps to 45-degree steps; hold Ctrl to turn freely) or type the Angle; OK"
+        tr("Turn sketch curves about their middle: Move/Copy on its Rotate type. Drag the turn "
+        "handle (it snaps to 45-degree steps; hold Ctrl to turn freely) or type the Angle; OK")
     )
 
     def Activated(self):

@@ -10,6 +10,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from fission180 import design_units_core as core  # noqa: E402
+from fission180 import i18n  # noqa: E402
 from fission180 import nav_core  # noqa: E402
 from fission180 import value_limits  # noqa: E402
 
@@ -91,6 +92,17 @@ class MessageLengths(unittest.TestCase):
         )
         for plain in ("Draft 0.50 deg", "M3 screws", "M3x10mm", "Body2 (12mm)", "1e-3 mm", ""):
             self.assertEqual(core.mm_texts_in(plain, "in"), plain)
+
+    def test_a_translated_message(self):
+        """Its translation gets the same lengths; one it cannot follow stays in millimetres."""
+        for english, shown, inches in (
+            ("a 25.4 mm hole", "Bohrung von 25.4 mm", "Bohrung von 1 in"),
+            ("0.5 to 2 mm wide", "0.5 bis 2 mm breit", "0.02 bis 0.079 in breit"),
+            ("0.5 to 2 mm wide", "2 mm breit", "2 mm breit"),
+        ):
+            text = core.mm_texts_in(i18n.pair(english, shown), "in")
+            self.assertEqual(str(text), core.mm_texts_in(english, "in"))
+            self.assertEqual(text.shown, inches)
 
     def test_a_size(self):
         self.assertEqual(core.size_in(130.79, 20, "mm"), "130.79 x 20.00 mm")

@@ -6,6 +6,7 @@ not iterable" (the AI sketch hunt, 2026-12-21), which says nothing about what to
 Pure Python, unit tested."""
 
 import re
+# no-tr: begin (an AI reads what follows, always in English)
 
 KNOWN = (
     (

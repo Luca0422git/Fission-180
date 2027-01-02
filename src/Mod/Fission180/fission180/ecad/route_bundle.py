@@ -22,10 +22,11 @@ from dataclasses import dataclass, field
 from . import board_ops, geom, model, place
 from .geom import Shape
 from .netrules import pair_partner
-from .route import RouteError, World
+from .route import RouteError, World, big
 from .route_field import Field, legs, tidy
+from ..i18n import tr
 
-SWAPPED = "The traces would arrive in the other order there: turn that part, or swap the two signals."
+SWAPPED = tr("The traces would arrive in the other order there: turn that part, or swap the two signals.")
 LEADS = (250_000, 500_000, 800_000, 1_200_000, 1_800_000, 2_600_000)  # how far from the pads the traces run together
 WAYS = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
 
@@ -70,13 +71,15 @@ def pair(design, x, y, layer=None, reach=0, state=None):
     layer = layer or world.copper[0]
     fp, pad = _pad_there(world, x, y, layer, reach)
     if pad is None:
-        raise RouteError("Start on a pad of a differential pair.")
+        raise RouteError(tr("Start on a pad of a differential pair."))
     partner = pair_partner(pad.net) if pad.net else ""
     if not partner:
-        raise RouteError("%s is not one of a pair: the two signals are named alike but for P and N, or + and -, at the end." % (pad.net or "A pad without a net"))
+        if not pad.net:
+            raise RouteError(tr("A pad without a net is not one of a pair: the two signals are named alike but for P and N, or + and -, at the end."))
+        raise RouteError(tr("{net} is not one of a pair: the two signals are named alike but for P and N, or + and -, at the end.", net=pad.net))
     other = _nearest(world, partner, place.pad_position(fp, pad), layer, ())
     if other is None:
-        raise RouteError("There is no pad of %s on this layer." % partner)
+        raise RouteError(tr("There is no pad of {net} on this layer.", net=partner))
     width, gap, _via = world.rules.pair(pad.net)
     return Bundle(design, [(fp, pad), other], layer, width, gap, world=world)
 
@@ -137,22 +140,22 @@ class Bundle:
         self.nets = [pad.net for _fp, pad in self.pads]
         self.first_layer = layer
         if len(self.pads) < 2:
-            raise RouteError("A bundle has two traces or more.")
+            raise RouteError(tr("A bundle has two traces or more."))
         if "" in self.nets or len(set(self.nets)) < len(self.nets):
-            raise RouteError("Each trace of a bundle is of a net of its own.")
+            raise RouteError(tr("Each trace of a bundle is of a net of its own."))
         for fp, pad in self.pads:
             if layer not in board_ops.pad_layers(pad, self.world.copper):
-                raise RouteError("Pad %s of %s is not on this layer." % (pad.number, fp.reference))
+                raise RouteError(tr("Pad {number} of {part} is not on this layer.", number=pad.number, part=fp.reference))
         self.set_sizes(width, gap)
 
     def set_sizes(self, width=0, gap=0):
         """0: the net classes' own."""
         rules, least = self.world.rules, self.design.rules.track
         if width and width < least:
-            raise RouteError("The rules ask for traces of %.4g mm or more." % (least / 1e6))
+            raise RouteError(tr("The rules ask for traces of {width} mm or more.", width="%.4g" % (least / 1e6)))
         needed = max(rules.clearance(a, b) for n, a in enumerate(self.nets) for b in self.nets[:n])
         if gap and gap < needed:
-            raise RouteError("The rules ask for %.4g mm or more between these." % (needed / 1e6))
+            raise RouteError(tr("The rules ask for {gap} mm or more between these.", gap="%.4g" % (needed / 1e6)))
         self.typed = width, gap
         self.width = int(width or max(rules.width(net) for net in self.nets))
         self.gap = int(gap or needed)
@@ -201,13 +204,13 @@ class Bundle:
         shapes = [Shape(line, (self.width + 1) // 2) for line in lines]
         for net, shape in zip(self.nets, shapes):
             for block in self.world.near_shape(shape, self.layer, net):
-                return "%s is in the way." % _big(self._name(block.item))
+                return tr("{item} is in the way.", item=big(self._name(block.item)))
         for n, one in enumerate(shapes):
             for m, other in enumerate(shapes[:n]):
                 if geom.closer(one, other, self.world.rules.clearance(self.nets[n], self.nets[m])) is not None:
-                    return "The traces would come too near to each other."
+                    return tr("The traces would come too near to each other.")
             if any(m != n and there in (None, self.layer) and geom.closer(one, shape, gap) is not None for there, m, shape, gap in self.laid):
-                return "The traces would come too near to each other."
+                return tr("The traces would come too near to each other.")
         return ""
 
     def _name(self, item):
@@ -283,11 +286,11 @@ class Bundle:
             ends = self._ends[key]
         starts = [self.lead] if self.lead is not None else self._leads
         if not starts:
-            self.proposal = Proposal(legal=False, why="There is no room to bring the traces together before these pads: a smaller width or gap may help.")
+            self.proposal = Proposal(legal=False, why=tr("There is no room to bring the traces together before these pads: a smaller width or gap may help."))
             return self.proposal
         best, why, swapped = None, "", False
         if there is not None and not ends:
-            why = "There is no room to bring the traces together before those pads: a smaller width or gap may help."
+            why = tr("There is no room to bring the traces together before those pads: a smaller width or gap may help.")
         for start in starts:
             if ends:
                 for end in ends:
@@ -306,7 +309,7 @@ class Bundle:
         if best is None and swapped:
             why = SWAPPED
         self.swapped = best is None and swapped and len(self.nets) == 2
-        self.proposal = best or Proposal(legal=False, why=why or "There is no way there.")
+        self.proposal = best or Proposal(legal=False, why=why or tr("There is no way there."))
         return self.proposal
 
     @staticmethod
@@ -336,7 +339,7 @@ class Bundle:
             plain = legs(at, to)
             bad = field_.soften(at, to)
             if bad and (end is not None or any(b in bad for b in field_.exact([at]))):
-                return Proposal(legal=False, why="%s is in the way." % _big(self._name(bad[0].item)))
+                return Proposal(legal=False, why=tr("{item} is in the way.", item=big(self._name(bad[0].item))))
             points, reached = None, False
             for turned in (False, True):
                 plain = legs(at, to, turned)
@@ -352,7 +355,7 @@ class Bundle:
                         if arrived:
                             break
             if points is None or end is not None and not reached:
-                return Proposal(legal=False, why="There is no way there for the whole bundle.")
+                return Proposal(legal=False, why=tr("There is no way there for the whole bundle."))
         whole = middle + list(points[1:])
         if end is not None:
             whole = whole + [end.middle]
@@ -374,7 +377,7 @@ class Bundle:
             by = (start.order.index(i) - (count - 1) / 2) * self.step
             line = beside(middle, by)
             if line is None:
-                return Proposal(legal=False, why="A piece of the way is too short for the whole bundle.")
+                return Proposal(legal=False, why=tr("A piece of the way is too short for the whole bundle."))
             line = start.lines[i][:-1] + line
             if end is not None:
                 line = line[:-1] + end.lines[i][::-1]
@@ -532,9 +535,9 @@ class Bundle:
         """What is proposed stays; each trace gets a via at its end (or near it), and all go on on `layer` (None: the next one)."""
         copper = self.world.copper
         if len(copper) < 2:
-            raise RouteError("The board has one copper layer.")
+            raise RouteError(tr("The board has one copper layer."))
         if cross and len(self.nets) != 2:
-            raise RouteError("Only the two traces of a pair can cross at their vias.")
+            raise RouteError(tr("Only the two traces of a pair can cross at their vias."))
         if layer is None:
             layer = copper[(copper.index(self.layer) + 1) % len(copper)]
         board_ops.need_layer(self.design.board, layer, copper=True)
@@ -553,7 +556,7 @@ class Bundle:
             at = made.middle[-1] if made.legal and made.middle and not made.reached else self.goal[:2] if self.goal else self.fixed[-1] if self.fixed else None
         found = self._vias(*map(int, at), layer, cross) if at is not None and (self.lead or self._leads) else None
         if found is None:
-            raise RouteError("There is no room for the vias here.")
+            raise RouteError(tr("There is no room for the vias here."))
         made, spots, exits = found
         (size, drill), laid = self.via, len(self.laid)
         vias = [model.Via(*spot, size, drill, [copper[0], copper[-1]], "through", net) for spot, net in zip(spots, self.nets)]
@@ -605,7 +608,7 @@ class Bundle:
                     self._undo_part()
         self._until, self._stopped = math.inf, None
         self.move(x, y, reach)
-        raise RouteError("The traces would arrive in the other order there, and there is no room for vias to cross them: turn that part, or swap the two signals.")
+        raise RouteError(tr("The traces would arrive in the other order there, and there is no room for vias to cross them: turn that part, or swap the two signals."))
 
     def _undo_part(self):
         part = self.done.pop()
@@ -683,7 +686,3 @@ def _cost(made):
     """The longest of its traces, and the skew on top."""
     long = [sum(math.dist(p, q) for p, q in zip(line, line[1:])) for line in made.lines]
     return 2 * max(long) - min(long)
-
-
-def _big(text):
-    return text[:1].upper() + text[1:]

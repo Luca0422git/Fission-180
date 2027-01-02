@@ -22,11 +22,13 @@ import FreeCADGui as Gui
 
 from . import commands, components, log, plastic, plastic_core as core, ui_icon_path, warn
 from . import sheetmetal_formulas as formulas
+from . import typed_number
 from .compat import QtCore, QtWidgets
 from .taskui import Panel
+from .i18n import tjoin, tr
 
-DESIGN = "In This Design"
-LIBRARY = "Library"
+DESIGN = tr("In This Design")
+LIBRARY = tr("Library")
 
 
 def _component_label(doc, component):
@@ -67,10 +69,10 @@ class RuleTree:
             for rule in rules:
                 note = ""
                 if where == "library" and rule["name"] == default:
-                    note = "default"
+                    note = tr("default")
                 elif where == "design" and plastic.is_used(doc, rule["name"]):
-                    note = "in use"
-                row = QtWidgets.QTreeWidgetItem([rule["name"], note])
+                    note = tr("in use")
+                row = QtWidgets.QTreeWidgetItem([core.rule_label(rule["name"]), note])
                 row.setData(0, QtCore.Qt.UserRole, (where, rule["name"]))
                 for label, text in core.describe(rule):
                     child = QtWidgets.QTreeWidgetItem([label, text])
@@ -113,12 +115,12 @@ class RuleTree:
 
 # -- Assign Plastic Rule ---------------------------------------------------------------------------
 class AssignPanel(Panel):
-    title = "Assign Plastic Rule"
+    title = tr("Assign Plastic Rule")
     icon = "pl_assign"
     last = None
 
     def __init__(self, doc):
-        super().__init__(doc, "Assign Plastic Rule")
+        super().__init__(doc, tr("Assign Plastic Rule"))
         AssignPanel.last = self
         from . import preview
 
@@ -135,10 +137,10 @@ class AssignPanel(Panel):
         for c in self.components:
             self.combo.addItem(_component_label(doc, c))
         self.combo.setCurrentIndex(self._index(self.component))
-        form.addRow("Component", self.combo)
+        form.addRow(tr("Component"), self.combo)
         self.hint = QtWidgets.QLabel(
-            "Click a component (or one of its bodies) to pick it. Rules are assigned to "
-            "components, never to single bodies."
+            tr("Click a component (or one of its bodies) to pick it. Rules are assigned to "
+            "components, never to single bodies.")
         )
         self.hint.setWordWrap(True)
         form.addRow(self.hint)
@@ -176,7 +178,9 @@ class AssignPanel(Panel):
     def _show_info(self):
         where, name = self.rules.current()
         now = plastic.assigned_rule_name(self.doc, self.component)
-        lines = ["Assigned now: %s" % (now or "none")]
+        lines = [
+            tr("Assigned now: {rule}", rule=core.rule_label(now)) if now else tr("Assigned now: none")
+        ]
         if name:
             rule = plastic.find_rule(self.doc, name) if where == "design" else None
             if where == "library" and plastic.find_rule(self.doc, name) is not None:
@@ -184,19 +188,22 @@ class AssignPanel(Panel):
                 # design silently): say so rather than show the library's values only
                 rule = plastic.find_rule(self.doc, name)
                 lines.append(
-                    "This design has its own '%s': the component takes the design's values." % name
+                    tr("This design has its own '{name}': the component takes the design's values.", name=core.rule_label(name))
                 )
             rule = rule or plastic.library_rule(name)
             if rule is not None:
                 key = plastic.material_key(rule)
                 if key:
-                    lines.append("The bodies of this component take %s." % rule["material"])
+                    material = core.material_label(rule["material"])
+                    lines.append(tr("The bodies of this component take {material}.", material=material))
                 else:
                     lines.append(
-                        "Fission 180 has no physical material for %s yet: the bodies keep theirs."
-                        % rule.get("material", "")
+                        tr(
+                            "Fission 180 has no physical material for {material} yet: the bodies keep theirs.",
+                            material=core.material_label(rule.get("material", "")),
+                        )
                     )
-        self.info.setText("\n".join(lines))
+        self.info.setText(tjoin("\n", lines))
 
     # picking a component in the canvas / browser
     def _watch(self):
@@ -237,7 +244,7 @@ class AssignPanel(Panel):
         try:
             where, name = self.rules.current()
             if not name:
-                self.message.setText("⚠ Pick a rule from In This Design or the Library.")
+                self.message.setText(tr("⚠ Pick a rule from In This Design or the Library."))
                 return False
             # A library rule is copied into the design; when the design holds a rule of
             # that name already, the component takes the design's copy (a library edit
@@ -250,7 +257,7 @@ class AssignPanel(Panel):
                 % (name, _component_label(self.doc, self.component))
             )
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
         return super().accept()
 
@@ -274,12 +281,12 @@ class AssignPanel(Panel):
 
 # -- Manage Plastic Rules --------------------------------------------------------------------------
 class ManagePanel(Panel):
-    title = "Manage Plastic Rules"
+    title = tr("Manage Plastic Rules")
     icon = "pl_manage"
     last = None
 
     def __init__(self, doc):
-        super().__init__(doc, "Manage Plastic Rules")
+        super().__init__(doc, tr("Manage Plastic Rules"))
         ManagePanel.last = self
         from . import preview
 
@@ -295,13 +302,13 @@ class ManagePanel(Panel):
         self.buttons = {}
         for i, (key, text) in enumerate(
             (
-                ("new", "New"),
-                ("edit", "Edit"),
-                ("copy", "Copy"),
-                ("delete", "Delete"),
-                ("to_library", "Copy to Library"),
-                ("to_design", "Copy to Design"),
-                ("default", "Set As Default"),
+                ("new", tr("New", about="a new rule")),
+                ("edit", tr("Edit")),
+                ("copy", tr("Copy")),
+                ("delete", tr("Delete")),
+                ("to_library", tr("Copy to Library")),
+                ("to_design", tr("Copy to Design")),
+                ("default", tr("Set As Default")),
             )
         ):
             button = QtWidgets.QPushButton(text)
@@ -315,7 +322,7 @@ class ManagePanel(Panel):
                 buttons.addWidget(button, 1 + (i - 4) // 2, 2 * (i % 2), 1, 2)
             self.buttons[key] = button
         form.addRow(row)
-        self.editor = QtWidgets.QGroupBox("Edit Plastic Rule")
+        self.editor = QtWidgets.QGroupBox(tr("Edit Plastic Rule"))
         self.editor.setObjectName("Fission180Plastic_editor")
         grid = QtWidgets.QFormLayout(self.editor)
         self.fields = {}
@@ -335,10 +342,10 @@ class ManagePanel(Panel):
         actions = QtWidgets.QWidget()
         lay = QtWidgets.QHBoxLayout(actions)
         lay.setContentsMargins(0, 0, 0, 0)
-        self.save_button = QtWidgets.QPushButton("Save Rule")
+        self.save_button = QtWidgets.QPushButton(tr("Save Rule"))
         self.save_button.setObjectName("Fission180Plastic_save")
         self.save_button.clicked.connect(lambda: self._save())
-        self.discard_button = QtWidgets.QPushButton("Discard")
+        self.discard_button = QtWidgets.QPushButton(tr("Discard"))
         self.discard_button.setObjectName("Fission180Plastic_discard")
         self.discard_button.clicked.connect(lambda: self._close_editor())
         lay.addWidget(self.save_button)
@@ -380,7 +387,7 @@ class ManagePanel(Panel):
                     else plastic.library_rule(plastic.default_rule_name(self.doc))
                 )
                 rule = dict(base)
-                rule["name"] = plastic.unique_name(self.doc, "New rule", where == "library")
+                rule["name"] = plastic.unique_name(self.doc, "New rule", where == "library")  # no-tr
                 self._open_editor(where or "design", None, rule)
             elif key == "edit" and name:
                 self._open_editor(where, name, self._rule(where, name))
@@ -411,7 +418,7 @@ class ManagePanel(Panel):
                 self.rules.fill(self.doc, name, "library")
             self._enable()
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
 
     def _store(self, where, rule):
         if where == "design":
@@ -423,9 +430,9 @@ class ManagePanel(Panel):
     def _open_editor(self, where, old, rule):
         self.editing = (where, old)
         self._loading = True
+        place = DESIGN if where == "design" else LIBRARY
         self.editor.setTitle(
-            "%s Plastic Rule (%s)"
-            % ("Edit" if old else "New", DESIGN if where == "design" else LIBRARY)
+            tr("Edit Plastic Rule ({place})", place=place) if old else tr("New Plastic Rule ({place})", place=place)
         )
         typed = formulas.of(rule)  # (the lengths that follow a parameter)
         for key, widget in self.fields.items():
@@ -457,7 +464,7 @@ class ManagePanel(Panel):
             for key in core.LENGTH_FIELDS:
                 widget = self.fields[key]
                 try:
-                    value = float(widget.text())
+                    value = typed_number.plain(widget.text())
                 except ValueError:
                     continue
                 widget.setText("%g" % round(value * factor, 4))
@@ -490,7 +497,7 @@ class ManagePanel(Panel):
                 self.message.setText("⚠ " + problems[0])
                 return
             if not rule["name"]:
-                self.message.setText("⚠ The rule needs a name.")
+                self.message.setText(tr("⚠ The rule needs a name."))
                 return
             taken = {
                 r["name"]
@@ -499,7 +506,7 @@ class ManagePanel(Panel):
                 )
             }
             if rule["name"] != old and rule["name"] in taken:
-                self.message.setText("⚠ A rule named '%s' exists already." % rule["name"])
+                self.message.setText(tr("⚠ A rule named '{name}' exists already.", name=rule["name"]))
                 return
             if where == "design":
                 plastic.save_rule(self.doc, rule)
@@ -521,7 +528,7 @@ class ManagePanel(Panel):
             self._enable()
             log("plastic rule '%s' saved (%s)" % (rule["name"], where))
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
 
     def accept(self):
         if self._closed:
@@ -548,7 +555,7 @@ def _start(cls, what):
             return
         doc = App.ActiveDocument
         if doc is None:
-            commands.tell("Open or create a design first.")
+            commands.tell(tr("Open or create a design first."))
             return
         Gui.Control.showDialog(cls(doc))
         log("%s started" % what)
@@ -559,9 +566,9 @@ def _start(cls, what):
 class AssignCommand:
     def GetResources(self):
         return {
-            "MenuText": "Assign Plastic Rule",
-            "ToolTip": "Give a component a plastic rule: its wall thickness, draft, radius and "
-            "material become the defaults of the plastic tools",
+            "MenuText": tr("Assign Plastic Rule"),
+            "ToolTip": tr("Give a component a plastic rule: its wall thickness, draft, radius and "
+            "material become the defaults of the plastic tools"),
             "Pixmap": ui_icon_path("pl_assign"),
         }
 
@@ -569,15 +576,15 @@ class AssignCommand:
         return App.ActiveDocument is not None
 
     def Activated(self):
-        _start(AssignPanel, "Assign Plastic Rule")
+        _start(AssignPanel, tr("Assign Plastic Rule"))
 
 
 class ManageCommand:
     def GetResources(self):
         return {
-            "MenuText": "Manage Plastic Rules",
-            "ToolTip": "Make, edit, copy and delete plastic rules, in this design and in your "
-            "library",
+            "MenuText": tr("Manage Plastic Rules"),
+            "ToolTip": tr("Make, edit, copy and delete plastic rules, in this design and in your "
+            "library"),
             "Pixmap": ui_icon_path("pl_manage"),
         }
 
@@ -585,7 +592,7 @@ class ManageCommand:
         return App.ActiveDocument is not None
 
     def Activated(self):
-        _start(ManagePanel, "Manage Plastic Rules")
+        _start(ManagePanel, tr("Manage Plastic Rules"))
 
 
 def start_rule_fillet():
@@ -618,9 +625,9 @@ def start_rule_fillet():
 class RuleFilletCommand:
     def GetResources(self):
         return {
-            "MenuText": "Rule Fillet",
-            "ToolTip": "Round every edge of the picked faces or features (or only the edges "
-            "between two sets), with the plastic rule's nominal radius",
+            "MenuText": tr("Rule Fillet"),
+            "ToolTip": tr("Round every edge of the picked faces or features (or only the edges "
+            "between two sets), with the plastic rule's nominal radius"),
             "Pixmap": ui_icon_path("pl_rule_fillet"),
         }
 

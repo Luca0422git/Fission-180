@@ -18,6 +18,7 @@ from ..units import mm_text
 from . import pieces, sexpr, sym
 from .pieces import KiCadFileError, at, keep, kept, kept_one, on, q
 from .sexpr import nm, word
+from ...i18n import tfmt, tr, trn
 
 MOST_SHEETS = 5000  # places in the hierarchy
 _LABELS = {"label": "local", "global_label": "global", "hierarchical_label": "sheet", "netclass_flag": "class",
@@ -34,7 +35,7 @@ def read(texts, root, project="", notes=None):
     root = clean(root)
     text = texts.get(root)
     if text is None:
-        raise KiCadFileError("the schematic %s is not there" % root)
+        raise KiCadFileError(tr("the schematic {file} is not there", file=root))
     schematic = model.Schematic(root=root, project=project)
     old = {}  # what KiCad 6 filed in the root: references and pages
     renamed = set()
@@ -46,11 +47,11 @@ def read(texts, root, project="", notes=None):
             if box.file and box.file not in schematic.sheets and box.file not in [one[0] for one in waiting]:
                 text = texts.get(box.file)
                 if text is None:
-                    notes.append('The file %s of the sheet "%s" is missing: the sheet is empty.' % (box.file, box.name))
+                    notes.append(tr('The file {file} of the sheet "{sheet}" is missing: the sheet is empty.', file=box.file, sheet=box.name))
                 else:
                     waiting.append((box.file, text))
     for value, name in sorted(renamed):
-        notes.append('Power symbols "%s" are named %s now, after the net they are on (since KiCad 8 the name decides).' % (value, name))
+        notes.append(tr('Power symbols "{old}" are named {name} now, after the net they are on (since KiCad 8 the name decides).', old=value, name=name))
     where = paths(schematic)
     _own_instances(schematic, where)
     _from_kicad_6(schematic, old, where)
@@ -80,10 +81,10 @@ def paths(schematic):
 
     def go(path, file, names, above):
         if file in above:
-            raise KiCadFileError("the sheet %s is inside itself (%s)" % (file, " > ".join(above + (file,))))
+            raise KiCadFileError(tr("the sheet {file} is inside itself ({sheets})", file=file, sheets=" > ".join(above + (file,))))
         found.append((path, file, "/".join(names) + "/"))
         if len(found) > MOST_SHEETS:
-            raise KiCadFileError("the sheets are used inside each other more than %d times" % MOST_SHEETS)
+            raise KiCadFileError(tr("the sheets are used inside each other more than {count} times", count="%d" % MOST_SHEETS))
         sheet = schematic.sheets.get(file)
         for box in sheet.sheets if sheet else ():
             if box.file in schematic.sheets:
@@ -97,12 +98,12 @@ def _read_file(text, name, schematic, old, renamed):
     try:
         return _read_tree(sexpr.parse(text), name, schematic, old, renamed)
     except sexpr.SexprError as problem:
-        raise KiCadFileError("%s: %s" % (name, problem)) from problem
+        raise KiCadFileError(tfmt("{file}: {problem}", file=name, problem=str(problem))) from problem
 
 
 def _read_tree(tree, name, schematic, old, renamed):
     if sexpr.name(tree) != "kicad_sch":
-        raise KiCadFileError("this is no schematic of KiCad 6 or newer: it starts with (%s" % sexpr.name(tree))
+        raise KiCadFileError(tr("this is no schematic of KiCad 6 or newer: it starts with ({word}", word=sexpr.name(tree)))
     sheet = model.Sheet(uid="")
     keys = {}  # a symbol's name in this file -> its key in schematic.symbols
     unused = set()
@@ -179,7 +180,7 @@ def _read_item(node, sheet, file, old):
     elif tag:
         keep(sheet.extra, node)
     elif node != "kicad_sch":
-        raise ValueError("a word outside of all brackets")
+        raise ValueError(tr("a word outside of all brackets"))
 
 
 def _simple(node, one, known=()):
@@ -205,7 +206,7 @@ def _wire(node, sheet, file):
     points = [sexpr.point(p) for p in sexpr.children(sexpr.child(node, "pts"), "xy")]
     first = _simple(node, model.Wire(uid="", bus=node[0] == "bus"), {"pts": lambda part: None})
     if len(points) < 2:
-        raise ValueError("a wire has two ends")
+        raise ValueError(tr("a wire has two ends"))
     for start, end in zip(points, points[1:], strict=False):
         one = first if start is points[0] else first.copy(fresh=True)
         one.points = [start, end]
@@ -325,7 +326,7 @@ def _box(node, sheet, file):
             line = model.Graphic()
             pieces.read_stroke(part, line)
             one.line_width, one.color = line.width, line.color
-            one.extra += line.extra + ([] if line.line in ("", "solid") else ["(stroke (type %s))" % line.line])
+            one.extra += line.extra + ([] if line.line in ("", "solid") else ["(stroke (type %s))" % line.line])  # no-tr
         elif tag == "fill":
             area = model.Graphic()
             pieces.read_fill(part, area)
@@ -492,7 +493,8 @@ def write(schematic, version=0, notes=None):
         out[name] = pieces.written(build, version or sheet.version, name, notes)
     locked = sum(one.locked for sheet in schematic.sheets.values() for one in sheet.symbols)
     if locked:
-        notes.append("%d parts are locked in the schematic: KiCad has no such lock, there they can be moved." % locked)
+        notes.append(trn("{n} part is locked in the schematic: KiCad has no such lock, there it can be moved.",
+                         "{n} parts are locked in the schematic: KiCad has no such lock, there they can be moved.", locked))
     return out
 
 
@@ -563,7 +565,7 @@ def _broken(sheet):
 
 
 _ORDER = {}  # kind of drawing or label: (group, place in it)
-for _group, _names in enumerate(("rect circle arc curve text textbox", "line polyline poly", "image other", "rule_area")):
+for _group, _names in enumerate(("rect circle arc curve text textbox", "line polyline poly", "image other", "rule_area")):  # no-tr
     _ORDER.update((_name, (_group, _place)) for _place, _name in enumerate(_names.split()))
 for _place, _name in enumerate(("local", "global", "sheet")):
     _ORDER[_name] = (0, _place)
@@ -643,7 +645,7 @@ def _symbol_node(schematic, one, drawn, how):
     if how.ten:
         out.append(pieces.yes_no("in_pos_files", one.in_positions))
     elif not one.in_positions:
-        how.needs_10("parts that are left out of the place files")
+        how.needs_10(tr("parts that are left out of the place files"))
     out.append(pieces.yes_no("dnp", not one.fitted))
     out += kept(one.extra, without=("instances", "pin"))
     out.append(_uid(one))

@@ -59,28 +59,29 @@ from . import (
 from . import plastic  # plastic rule defaults (plastic-1)
 from .compat import QtCore, QtWidgets
 from .taskui import DistanceField, ValueBoxes
+from .i18n import tfmt, tjoin, tr, trn
 
 PLANE_HELP = (
-    "Pull Direction: click a flat face or an origin plane. The faces turn about it; the "
-    "arrow shows which way the part is pulled out (click it to flip)."
+    tr("Pull Direction: click a flat face or an origin plane. The faces turn about it; the "
+    "arrow shows which way the part is pulled out (click it to flip).")
 )
 PULL_HELP = (
-    "Pull Direction: click a flat face or an origin plane; the arrow shows which way the "
-    "part is pulled out (click it to flip)."
+    tr("Pull Direction: click a flat face or an origin plane; the arrow shows which way the "
+    "part is pulled out (click it to flip).")
 )
 PARTING_HELP = (
-    "Parting Tool: click an origin plane, a flat face, edges of the part or sketch curves "
-    "(a whole sketch in the browser). The faces turn about where they meet it."
+    tr("Parting Tool: click an origin plane, a flat face, edges of the part or sketch curves "
+    "(a whole sketch in the browser). The faces turn about where they meet it.")
 )
-FACES_HELP = "Click the faces to draft (click one again to drop it), also of other bodies."
-SEARCHING = "Finding the steepest angle that fits…"
-WORKING = "Working out the drafted walls…"
-CLOSING = "Working out the drafted walls. The dialog closes when they are done."
+FACES_HELP = tr("Click the faces to draft (click one again to drop it), also of other bodies.")
+SEARCHING = tr("Finding the steepest angle that fits…")
+WORKING = tr("Working out the drafted walls…")
+CLOSING = tr("Working out the drafted walls. The dialog closes when they are done.")
 AT_ONCE = 0.1  # seconds: a draft that takes longer is made piece by piece, a little in each turn
 LONG_COST = 0.3  # seconds: what a draft made in pieces counts as (0.45 s of rest while held)
 NO_MOVE = (
-    "Not available yet: moving the parting line needs a step face where the two sides meet, "
-    "which OpenCASCADE's draft does not make. Use Fix Parting Line."
+    tr("Not available yet: moving the parting line needs a step face where the two sides meet, "
+    "which OpenCASCADE's draft does not make. Use Fix Parting Line.")
 )
 
 
@@ -120,8 +121,8 @@ class ViewProviderDraft:
 
 
 PULL_KEPT = (
-    "That face is the pull direction: it stays, and is not drafted. To change the pull "
-    "direction, click the Pull Direction box (or its x) first."
+    tr("That face is the pull direction: it stays, and is not drafted. To change the pull "
+    "direction, click the Pull Direction box (or its x) first.")
 )
 
 
@@ -150,26 +151,26 @@ class PullArrow(pickpanel.Arrow):
 
 
 TYPE_ITEMS = [
-    ("Fixed Plane", "fixed", True, "The faces turn about the plane you pick"),
-    ("Parting Line", "parting", True, "The faces turn about a parting line or plane"),
+    (tr("Fixed Plane"), "fixed", True, tr("The faces turn about the plane you pick")),
+    (tr("Parting Line"), "parting", True, tr("The faces turn about a parting line or plane")),
 ]
 SIDE_ITEMS = [
-    ("One Side", "one", True, "Every picked face turns the same way"),
-    ("Two Side", "two", True, "The faces are split at the plane or line; each side has its angle"),
-    ("Symmetric", "symmetric", True, "Both sides tilt away from the plane or line by one angle"),
+    (tr("One Side"), "one", True, tr("Every picked face turns the same way")),
+    (tr("Two Side"), "two", True, tr("The faces are split at the plane or line; each side has its angle")),
+    (tr("Symmetric"), "symmetric", True, tr("Both sides tilt away from the plane or line by one angle")),
 ]
 ANGLE_ITEMS = [
-    ("Relative", "relative", True, "The angle is added to how each face leans now"),
+    (tr("Relative"), "relative", True, tr("The angle is added to how each face leans now")),
     (
-        "Absolute",
+        tr("Absolute"),
         "absolute",
         True,
-        "The angle is measured from the pull direction, however the face leans now",
+        tr("The angle is measured from the pull direction, however the face leans now"),
     ),
 ]
 MODE_ITEMS = [
-    ("Fix Parting Line", "fix", True, "The parting line stays where it is"),
-    ("Move Parting Line", "move", False, NO_MOVE),
+    (tr("Fix Parting Line"), "fix", True, tr("The parting line stays where it is")),
+    (tr("Move Parting Line"), "move", False, NO_MOVE),
 ]
 
 
@@ -185,7 +186,7 @@ def _as_it_stood(method):
 
 
 class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
-    title = "Draft"
+    title = tr("Draft")
     icon = "draft"
     last = None  # the most recent panel (tests and diagnostics)
     # the live picture follows every change at once (draft_live); the exact solid is built
@@ -198,7 +199,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
     LIMIT_BUDGET = value_limits.BUDGET  # (every search is exact now: value_limits)
 
     def __init__(self, doc, feature=None, picks=None, body=None):
-        super().__init__(doc, "Draft" if feature is None else "Edit Draft")
+        super().__init__(doc, "Draft" if feature is None else "Edit Draft")  # no-tr (the undo step)
         DraftPanel.last = self
         try:
             drafting.BUSY.add(doc.Name)  # its steps are this dialog's to switch (drafting.mend)
@@ -271,63 +272,63 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         try:
             self._start(picks or [])
         except Exception as exc:  # never leave a half-open dialog without a reason
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
             warn("Draft could not start picking: %s" % exc)
 
     # -- layout -------------------------------------------------------------------------
     def _build(self):
         self.type = pickpanel.combo(TYPE_ITEMS, self.options.get("draft_type", "fixed"))
         self.type.currentIndexChanged.connect(self._type_changed)
-        self.layout.addRow("Type", self.type)
+        self.layout.addRow(tr("Type"), self.type)
         row = QtWidgets.QWidget()
         line = QtWidgets.QHBoxLayout(row)
         line.setContentsMargins(0, 0, 0, 0)
         line.setSpacing(4)
-        self.plane_box = hole_common.SelectionField(self, "plane", "Select")
+        self.plane_box = hole_common.SelectionField(self, "plane", tr("Select"))
         self.flip = QtWidgets.QToolButton()
         self.flip.setText("⇅")
         self.flip.setCheckable(True)
         self.flip.setChecked(bool(self.options.get("flip")))
-        self.flip.setToolTip("Flip the pull direction")
+        self.flip.setToolTip(tr("Flip the pull direction"))
         self.flip.toggled.connect(self._flipped)
         line.addWidget(self.plane_box.widget, 1)
         line.addWidget(self.flip)
-        self.layout.addRow("Pull Direction", row)
-        self.parting_box = hole_common.SelectionField(self, "parting", "Select")
-        self.parting_label = QtWidgets.QLabel("Parting Tool")
+        self.layout.addRow(tr("Pull Direction"), row)
+        self.parting_box = hole_common.SelectionField(self, "parting", tr("Select"))
+        self.parting_label = QtWidgets.QLabel(tr("Parting Tool"))
         self.layout.addRow(self.parting_label, self.parting_box.widget)
-        self.faces_box = hole_common.SelectionField(self, "faces", "Select")
-        self.layout.addRow("Faces", self.faces_box.widget)
+        self.faces_box = hole_common.SelectionField(self, "faces", tr("Select"))
+        self.layout.addRow(tr("Faces"), self.faces_box.widget)
         self.help = QtWidgets.QLabel(PLANE_HELP)
         self.help.setWordWrap(True)
         self.help.setStyleSheet("color: #9aa4b1;")
         self.layout.addRow(self.help)
         self.tangent = QtWidgets.QCheckBox()
         self.tangent.setChecked(bool(self.options.get("tangent", True)))
-        self.tangent.setToolTip("Also draft the faces that continue a picked face smoothly")
+        self.tangent.setToolTip(tr("Also draft the faces that continue a picked face smoothly"))
         self.tangent.toggled.connect(self._tangent_toggled)
-        self.layout.addRow("Tangent Chain", self.tangent)
+        self.layout.addRow(tr("Tangent Chain"), self.tangent)
         self.mode = pickpanel.combo(MODE_ITEMS, "fix")
-        self.mode_label = QtWidgets.QLabel("Parting Line Type")
+        self.mode_label = QtWidgets.QLabel(tr("Parting Line Type"))
         self.layout.addRow(self.mode_label, self.mode)
         self.sides = pickpanel.combo(SIDE_ITEMS, self.options.get("sides", "one"))
         self.sides.currentIndexChanged.connect(self._sides_changed)
-        self.layout.addRow("Draft Sides", self.sides)
+        self.layout.addRow(tr("Draft Sides"), self.sides)
         self.angle_mode = pickpanel.combo(ANGLE_ITEMS, self.options.get("angle_mode", "relative"))
         self.angle_mode.currentIndexChanged.connect(self._angle_mode_changed)
-        self.angle_mode_label = QtWidgets.QLabel("Angle Mode")
+        self.angle_mode_label = QtWidgets.QLabel(tr("Angle Mode"))
         self.layout.addRow(self.angle_mode_label, self.angle_mode)
         self.angle = DistanceField(self.options["angle"], unit="deg", on_change=self._typed)
         self.angle.widget.setProperty("minimum", -89.9)
         self.angle.widget.setProperty("maximum", 89.9)
-        self.angle_label = QtWidgets.QLabel("Angle")
+        self.angle_label = QtWidgets.QLabel(tr("Angle"))
         self.layout.addRow(self.angle_label, self.angle.widget)
         self.angle2 = DistanceField(
             self.options.get("angle2", self.options["angle"]), unit="deg", on_change=self._typed2
         )
         self.angle2.widget.setProperty("minimum", -89.9)
         self.angle2.widget.setProperty("maximum", 89.9)
-        self.angle2_label = QtWidgets.QLabel("Angle 2")
+        self.angle2_label = QtWidgets.QLabel(tr("Angle 2"))
         self.layout.addRow(self.angle2_label, self.angle2.widget)
         self.formula_label = QtWidgets.QLabel("")
         self.formula_label.setWordWrap(True)
@@ -348,12 +349,12 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             widget.setVisible(not parting)
         for widget in (self.angle2_label, self.angle2.widget):
             widget.setVisible(two)
-        self.angle_label.setText("Angle 1" if two else "Angle")
+        self.angle_label.setText(tr("Angle 1") if two else tr("Angle"))
 
     # -- starting -----------------------------------------------------------------------
     def _start(self, picks):
         if self.base is None:
-            self.say("⚠ Make a solid first (Create Sketch, then Extrude).")
+            self.say(tr("⚠ Make a solid first (Create Sketch, then Extrude)."))
             return
         planes = [(o, s) for o, s in picks if not s and drafting.is_plane_object(o)]
         faces = [(o, s) for o, s in picks if s.startswith("Face")]
@@ -787,9 +788,10 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             self.plane_box.set_text("")
         self.parting_box.set_text(drafting.parting_label(self.parting))
         count = len(self.names()) + sum(len(self.member_names(m)) for m in self.members)
-        text = "%d face%s" % (count, "" if count == 1 else "s") if count else ""
+        text = trn("{n} face", "{n} faces", count) if count else ""
         if self.members:
-            text += " (%d bodies)" % (len(self.members) + 1)
+            here = trn("{n} body", "{n} bodies", len(self.members) + 1)
+            text = tfmt("{faces} ({bodies})", faces=text, bodies=here)
         self.faces_box.set_text(text)
         self._update_handles()
         if schedule:
@@ -964,7 +966,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
 
     def limit_name(self, what):
         """What the note calls an angle held when it names it (both sides held at once)."""
-        return "Angle 2" if what == "angle2" else "Angle"
+        return tr("Angle 2") if what == "angle2" else tr("Angle")
 
     def limit_in_use(self, what):
         """The second angle counts only in a Two Side draft."""
@@ -1026,10 +1028,10 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
     def _show_formula(self):
         rows = []
         if self.formula:
-            rows.append("Angle = %s" % self.formula)
+            rows.append(tr("Angle = {formula}", formula=self.formula))
         if self.formula2:
-            rows.append("Angle 2 = %s" % self.formula2)
-        self.formula_label.setText("\n".join(rows))
+            rows.append(tr("Angle 2 = {formula}", formula=self.formula2))
+        self.formula_label.setText(tjoin("\n", rows))
 
     # -- handles ----------------------------------------------------------------------------
     def _remove_handles(self):
@@ -1170,11 +1172,11 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
     def _ready(self):
         """What is still missing before a preview can be made ('' when nothing)."""
         if self.plane_ref is None:
-            return "Pick the pull direction first: a flat face or an origin plane."
+            return tr("Pick the pull direction first: a flat face or an origin plane.")
         if self.type.currentData() == "parting" and not self.parting:
-            return "Pick the parting tool: a plane, a flat face, edges or sketch curves."
+            return tr("Pick the parting tool: a plane, a flat face, edges or sketch curves.")
         if not self.names():
-            return "Pick the faces to draft."
+            return tr("Pick the faces to draft.")
         return ""
 
     def _preview(self):
@@ -1246,7 +1248,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             steep = "between -89.9 and 89.9" in reason
             held = None
             if steep:
-                held = self._limit_refuse("too steep: " + reason)
+                held = self._limit_refuse("too steep: " + reason)  # no-tr (what the search knows)
             if held == "again":
                 return self._build_preview()
             if held == "later":
@@ -1298,7 +1300,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         if not self.error:
             for member in self.members:
                 if member.target is not None and _failed(member.target):
-                    self.error = "%s: %s" % (member.body.Label, _status(member.target))
+                    self.error = tfmt("{body}: {problem}", body=member.body.Label, problem=_status(member.target))
                     break
         held = self._limit_refuse(self.error) if self.error else None
         if held == "again":
@@ -1421,7 +1423,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         )
         self._long = True
         self._work.start()
-        self._work_line = busy.aside("Draft: working out the walls")
+        self._work_line = busy.aside(tr("Draft: working out the walls"))
         self.error = None
         self.limits.note = WORKING
         self.say("")
@@ -1536,8 +1538,9 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         left = drafting.undrafted(self.base.Shape, self.target.Shape, names)
         if left:
             return (
-                "%s could not be tilted with this plane and angle. Drop %s or try "
-                "another angle." % (", ".join(left), "it" if len(left) == 1 else "them")
+                trn("{faces} could not be tilted with this plane and angle. Drop it or try "
+                "another angle.", "{faces} could not be tilted with this plane and angle. Drop them or try "
+                "another angle.", len(left), faces=", ".join(left))
             )
         if drafting.past_point(self.target.Shape) is not None:
             # a round face drafted in past its point: an hourglass OpenCASCADE calls valid
@@ -1675,7 +1678,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             self.say("⚠ " + self.formula_error)
             return
         if self.base is None:
-            self.say("⚠ Make a solid first (Create Sketch, then Extrude).")
+            self.say(tr("⚠ Make a solid first (Create Sketch, then Extrude)."))
             return
         if self.error:
             self.say("⚠ " + self.error)
@@ -1685,7 +1688,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             return
         broken = self.later_broken()
         if broken:
-            self.say("⚠ Later steps no longer work: %s" % ", ".join(broken))
+            self.say(tr("⚠ Later steps no longer work: {steps}", steps=", ".join(broken)))
             return
         self.say("")
 
@@ -1852,7 +1855,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         try:
             self._timer.stop()
             if self.base is None:
-                self.say("⚠ Make a solid first (Create Sketch, then Extrude).")
+                self.say(tr("⚠ Make a solid first (Create Sketch, then Extrude)."))
                 return False
             missing = self._ready()
             if missing:
@@ -1890,7 +1893,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             plastic.remember_links(obj, "draft", self.body)  # plastic-1: rule links
             return self.finish_ok()
         except Exception as exc:
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
             return False
 
     def cleanup(self):
@@ -1950,9 +1953,9 @@ def _status(obj):
 class DraftCommand:
     def GetResources(self):
         return {
-            "MenuText": "Draft",
-            "ToolTip": "Tilt faces so a mould can be pulled off: pick the pull direction (and a "
-            "parting line), then the faces, drag or type the angle, with a live preview",
+            "MenuText": tr("Draft"),
+            "ToolTip": tr("Tilt faces so a mould can be pulled off: pick the pull direction (and a "
+            "parting line), then the faces, drag or type the angle, with a live preview"),
             "Pixmap": ui_icon_path("draft"),
         }
 
@@ -1980,7 +1983,7 @@ def start():
 
     body, base = shell_ui.start_body(picked_body)
     if base is None:
-        commands.tell("Draft needs a solid: make one first (Create Sketch, then Extrude).")
+        commands.tell(tr("Draft needs a solid: make one first (Create Sketch, then Extrude)."))
         return None
     pickpanel.activate(body)
     pickpanel.reselect(selection)

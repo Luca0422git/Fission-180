@@ -43,7 +43,7 @@ import urllib.parse
 from . import _common, _stream
 
 NAME = "gemini"
-DISPLAY_NAME = "Gemini (Google)"
+DISPLAY_NAME = "Gemini (Google)"  # no-tr
 NEEDS_KEY = True
 BASE_URL = "https://generativelanguage.googleapis.com"
 DEFAULT_MODEL = "gemini-flash-latest"  # Google's alias for the current Flash model
@@ -97,10 +97,10 @@ def gemini_schema(schema):
         elif key == "type" and isinstance(value, list):
             out["anyOf"] = [{"type": kind} for kind in value]
         elif key == "exclusiveMinimum":
-            notes.append("must be above %s" % _fmt(value))
+            notes.append("must be above %s" % _fmt(value))  # no-tr: (told to the model)
             out.setdefault("minimum", value)
         elif key == "default":
-            notes.append("default %s" % _fmt(value))
+            notes.append("default %s" % _fmt(value))  # no-tr
         elif key in SCHEMA_KEYS:
             out[key] = copy.deepcopy(value)
     if "type" not in out and "anyOf" not in out and "oneOf" not in out:
@@ -195,7 +195,7 @@ class Adapter:
                 args = fc.get("args")
                 call["args"] = args if isinstance(args, dict) else {}
                 if args is not None and not isinstance(args, dict):
-                    call["bad_args"] = "the arguments must be a JSON object"
+                    call["bad_args"] = "the arguments must be a JSON object"  # no-tr
                 calls.append(call)
             elif part.get("text"):
                 (progress if part.get("thought") else texts).append(part["text"])

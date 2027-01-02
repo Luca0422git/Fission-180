@@ -37,6 +37,7 @@ import FreeCAD as App
 from . import primitives, stood
 from . import primitives_core as core
 from .primitives import PrimitiveError
+from .i18n import tr
 
 TYPES = core.COIL_TYPES
 SECTIONS = core.COIL_SECTIONS
@@ -291,6 +292,7 @@ class CoilSection:
                 return True
             return False
 
+        # no-tr: begin
         if add("App::PropertyEnumeration", "Section", "Shape of the section"):
             obj.Section = list(SECTIONS)
         if add("App::PropertyEnumeration", "SectionPosition", "Against the diameter"):
@@ -308,6 +310,7 @@ class CoilSection:
         add("App::PropertyBool", "LeftHanded", "Counterclockwise coil")
         add("App::PropertyBool", "RoundWire", "Round square to the wire, not upright")
         if add("App::PropertyPlacement", "BaseOffset", "Where the coil starts on its plane"):
+            # no-tr: end
             obj.setEditorMode("BaseOffset", 2)
             if "AttachmentOffset" in obj.PropertiesList:
                 obj.BaseOffset = obj.AttachmentOffset  # a coil saved before this existed
@@ -435,7 +438,7 @@ def build(ref, options, feature=None, name="Coil"):
     ref = primitives.check_ref(ref)
     src = primitives.work_body(primitives.owner_body(ref[0]), options, ref[0].Document)
     if feature is not None and ref[0] is feature:
-        raise PrimitiveError("That face belongs to this coil itself. Pick another plane.")
+        raise PrimitiveError(tr("That face belongs to this coil itself. Pick another plane."))
     src, found, options = primitives.bodies_for(feature, src, options, None, META, "coil")
     if (
         options["operation"] == "join"

@@ -12,6 +12,9 @@ Nothing about the bodies is changed: section_ui.py clips their display and draws
 faces (the "caps") from cap_faces(). Saved documents store "fission180.section.SectionAnalysis":
 keep the name stable.
 """
+
+from .i18n import known_text, tr
+
 try:
     import FreeCAD as App
 
@@ -22,7 +25,7 @@ except ImportError:
 from . import change_log, flat_faces, labels  # noqa: E402
 
 KIND = "SectionAnalysis"
-COLOR_MODES = ["From Body", "Custom"]
+COLOR_MODES = [tr("From Body"), tr("Custom")]
 
 
 class SectionError(ValueError):
@@ -248,6 +251,7 @@ class SectionAnalysis:
     @staticmethod
     def ensure_properties(obj):
         props = obj.PropertiesList
+        # no-tr: begin (property descriptions stay English)
         add = [
             ("App::PropertyString", "Fission180Type", "Fission180", "Kind of Fission 180 object"),
             ("App::PropertyLinkSubGlobal", "Plane", "Section", "Plane or flat face"),
@@ -263,6 +267,7 @@ class SectionAnalysis:
             ("App::PropertyPlacement", "CutPlacement", "Section", "The cut (worked out)"),
             ("App::PropertyString", "Problem", "Section", "Why the cut stays where it was"),
         ]
+        # no-tr: end
         for kind, name, group, doc in add:
             if name not in props:
                 obj.addProperty(kind, name, group, doc)
@@ -313,7 +318,7 @@ class SectionAnalysis:
     __setstate__ = loads
 
 
-GONE = "The plane or face of this section is gone. Edit it and pick one."
+GONE = tr("The plane or face of this section is gone. Edit it and pick one.")
 
 
 def cut_of(obj):
@@ -361,7 +366,7 @@ def follow(doc):
 
 def problem(obj):
     """Why a section analysis keeps its old cut, or ''."""
-    return getattr(obj, "Problem", "") or ""
+    return known_text(getattr(obj, "Problem", "") or "")
 
 
 def next_label(doc, base="Section"):

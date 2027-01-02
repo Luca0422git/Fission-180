@@ -37,16 +37,17 @@ import unicodedata
 FONTS_FOLDER = "fonts"  # (in the fission180 package)
 # (file, family, licence file): the order Qt tries them in when the interface font lacks a character
 FALLBACK = (
-    ("DejaVuSans.ttf", "DejaVu Sans", "LICENSE-DejaVu.txt"),
-    ("NotoSansSymbols-Regular.ttf", "Noto Sans Symbols", "OFL-NotoSansSymbols.txt"),
-    ("NotoSansSymbols2-Regular.ttf", "Noto Sans Symbols 2", "OFL-NotoSansSymbols.txt"),
-    ("NotoSansMath-Regular.ttf", "Noto Sans Math", "OFL-NotoSansMath.txt"),
+    ("DejaVuSans.ttf", "DejaVu Sans", "LICENSE-DejaVu.txt"),  # no-tr
+    ("NotoSansSymbols-Regular.ttf", "Noto Sans Symbols", "OFL-NotoSansSymbols.txt"),  # no-tr
+    ("NotoSansSymbols2-Regular.ttf", "Noto Sans Symbols 2", "OFL-NotoSansSymbols.txt"),  # no-tr
+    ("NotoSansMath-Regular.ttf", "Noto Sans Math", "OFL-NotoSansMath.txt"),  # no-tr
 )
 LICENCES = tuple(sorted(set(entry[2] for entry in FALLBACK)))
 # Unicode categories that are never drawn as a glyph (a byte-order mark, controls)
 NOT_DRAWN = ("Cc", "Cf", "Cs", "Co", "Cn")
-DATA_FILES = (".ui", ".qss", ".json")
+DATA_FILES = (".ui", ".qss", ".json", ".po")  # (.po: the languages' texts, languages/)
 SKIP_FOLDERS = ("Fission180Tests", "__pycache__")
+SKIP_FILES = ("find_words.py", "i18n_bidi.py")  # (letters that are compared, never drawn)
 
 
 def font_paths(package_root):
@@ -61,9 +62,9 @@ def families():
 
 # Qt's Android fallback lists: the environment variables and what Qt's Java loader sets them to
 FALLBACK_VARIABLES = (
-    ("QT_ANDROID_FONTS", "Roboto;Droid Sans;Droid Sans Fallback"),
-    ("QT_ANDROID_FONTS_MONOSPACE", "Droid Sans Mono;Droid Sans;Droid Sans Fallback"),
-    ("QT_ANDROID_FONTS_SERIF", "Droid Serif"),
+    ("QT_ANDROID_FONTS", "Roboto;Droid Sans;Droid Sans Fallback"),  # no-tr
+    ("QT_ANDROID_FONTS_MONOSPACE", "Droid Sans Mono;Droid Sans;Droid Sans Fallback"),  # no-tr
+    ("QT_ANDROID_FONTS_SERIF", "Droid Serif"),  # no-tr
 )
 
 
@@ -84,9 +85,9 @@ def fallback_environment(environ, ours):
 # -- what the fonts have ---------------------------------------------------------------------------
 def _tables(data):
     if data[:4] == b"ttcf":
-        raise ValueError("a font collection (.ttc): one font file is expected")
+        raise ValueError("a font collection (.ttc): one font file is expected")  # no-tr
     if data[:4] not in (b"\x00\x01\x00\x00", b"OTTO", b"true"):
-        raise ValueError("not a TrueType/OpenType font")
+        raise ValueError("not a TrueType/OpenType font")  # no-tr
     count = struct.unpack_from(">H", data, 4)[0]
     tables = {}
     for i in range(count):
@@ -135,7 +136,7 @@ def code_points(path):
     try:
         tables = _tables(data)
         if b"cmap" not in tables:
-            raise ValueError("no cmap table")
+            raise ValueError("no cmap table")  # no-tr
         base = tables[b"cmap"][0]
         count = struct.unpack_from(">H", data, base + 2)[0]
         points = set()
@@ -151,7 +152,7 @@ def code_points(path):
                 _format12(data, sub, points)
         return points
     except struct.error as exc:
-        raise ValueError("a damaged font file: %s" % exc)
+        raise ValueError("a damaged font file: %s" % exc)  # no-tr
 
 
 # -- what Fission shows ----------------------------------------------------------------------------
@@ -191,11 +192,11 @@ def python_characters(source):
 
 def ui_characters(module_root):
     """{character: [files that have it]} for MODULE_ROOT (src/Mod/Fission180): its Python strings
-    and its .ui, .qss and .json files, Fission180Tests left out. Paths are relative, with "/"."""
+    and its .ui, .qss, .json and .po files, Fission180Tests left out. Paths are relative, with "/"."""
     found = {}
     for folder, dirs, files in os.walk(module_root):
         dirs[:] = sorted(d for d in dirs if d not in SKIP_FOLDERS)
-        for name in sorted(files):
+        for name in sorted(set(files) - set(SKIP_FILES)):
             path = os.path.join(folder, name)
             rel = os.path.relpath(path, module_root).replace(os.sep, "/")
             if name.endswith(".py"):
@@ -203,7 +204,7 @@ def ui_characters(module_root):
                     chars = python_characters(handle.read())
             elif name.endswith(DATA_FILES):
                 with open(path, "r", encoding="utf-8") as handle:
-                    chars = set(c for c in handle.read() if drawn(c))
+                    chars = set(c for c in set(handle.read()) if drawn(c))
             else:
                 continue
             for char in chars:
@@ -211,10 +212,25 @@ def ui_characters(module_root):
     return found
 
 
+# The letters of whole languages (Hindi; Chinese, Japanese and Korean with their punctuation): Android itself
+# has a font for each of them, under a name of its own, so Qt finds it. Fission brings symbols, not alphabets
+# (the Chinese one alone is 15 MB). Arabic and Cyrillic letters are in DejaVu Sans.
+DEVICE_SCRIPTS = (
+    (0x0900, 0x097F), (0x1100, 0x11FF), (0x3000, 0x30FF), (0x3130, 0x318F), (0x3400, 0x4DBF), (0x4E00, 0x9FFF),
+    (0xAC00, 0xD7AF), (0xFF00, 0xFFEF),
+)
+
+
+def device_draws(char):
+    """True for a letter Android's own fonts draw (DEVICE_SCRIPTS)."""
+    return any(first <= ord(char) <= last for first, last in DEVICE_SCRIPTS)
+
+
 def missing(characters, fonts):
     """The characters of CHARACTERS (an iterable) that no font of FONTS ({name: set of code
-    points}) has, sorted."""
-    return sorted((c for c in set(characters) if not any(ord(c) in points for points in fonts.values())), key=ord)
+    points}) has, sorted; without those the device's own fonts draw (device_draws)."""
+    return sorted((c for c in set(characters) if not device_draws(c)
+                   and not any(ord(c) in points for points in fonts.values())), key=ord)
 
 
 def describe(char):

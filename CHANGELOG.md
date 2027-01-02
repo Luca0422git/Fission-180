@@ -8,6 +8,36 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.9
+
+**Fission 180 speaks 12 more languages:** Español, Português (Brasil), Français, Deutsch, Italiano, 简体中文, 日本語, 한국어, Русский, हिन्दी,
+Bahasa Indonesia and العربية, beside English. The toolbar, the dialogs, the messages, the help on hover, Home and the Windows installer.
+
+### New: your language
+
+- **It starts in your computer's language** when that is one of the 13. Another one: **Preferences > General > User Language**, from the next start on.
+- **The translations are made by AI** and say so in the list: "translated by AI, not yet checked by a native speaker". Some sentences will be stiff and a few
+  wrong. Anyone can correct them, without knowing how to code:
+  [how to correct a translation](https://github.com/Luca0422git/Fission-180/blob/Release/docs/fission180/languages.md). What has no translation is shown in English.
+- **Your designs do not depend on it.** A design made in German opens and rebuilds the same in Japanese. The names in it (Body1, Sketch1, your own), parameters,
+  scripts and the tools of AI apps are the same in every language.
+- **The command search finds a command by both names,** the translated one and the English one, so a tutorial in English still helps. The English name stands beside it.
+- **Arabic goes from right to left,** with the window mirrored.
+- **Drawings take every script,** Chinese, Japanese, Korean, Hindi and Arabic too, and the PDF keeps the words as text that can be searched.
+- Some of FreeCAD's own commands stay English in Hindi and Arabic, and a few long labels are cut off; nearly all of those show the whole text when the mouse is on them.
+
+### Improved
+
+- **Numbers with a comma or a point, in every box.** 12,5 and 12.5 are the same size everywhere, whatever the language. Fission shows a point, and writes big
+  counts with a space (1 377), as a comma there could be read either way.
+
+### Fixed
+
+- **Enter held down in the command search** could press OK in the dialog it had just opened.
+- **A dialog that FreeCAD or a script takes away** ends as with Cancel. The next clicks could report "already deleted", and a step of Undo stayed open.
+- **A name in the browser that is cut off** shows all of it when the mouse is on it.
+- About 80 sentences in English that were unclear or wrong.
+
 ## 0.1.0-beta.8
 
 **The headset gets the rest of the program, and Fission 180 a new face.** A Home page, drawings, electronics, animation and Manufacture work on the

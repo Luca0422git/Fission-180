@@ -17,19 +17,20 @@ from . import bodies, design_units, sheetmetal, sheetmetal_bend as sb, sheetmeta
 from . import sheetmetal_lofted as sl
 from . import length_spin, ui_icon_path
 from . import sheetmetal_bend_panel as smp
+from .i18n import tr
 
 FORMING_ITEMS = [
-    ("Brake Form", "brake", True, "Flat facets joined by folds: a press-brake part"),
-    ("Die Form", "die", True, "One smooth surface: a stamped part (cannot be laid flat exactly)"),
+    (tr("Brake Form"), "brake", True, tr("Flat facets joined by folds: a press-brake part")),
+    (tr("Die Form"), "die", True, tr("One smooth surface: a stamped part (cannot be laid flat exactly)")),
 ]
 CONTROL_ITEMS = [
-    ("Chord Tolerance", "chord_tolerance", True, "Largest gap between a facet and the arc"),
-    ("Facet Angle", "facet_angle", True, "Largest angle (°) between a facet and the arc"),
-    ("Facet Distance", "facet_distance", True, "Widest facet"),
-    ("Face Number", "facet_number", True, "Facets per arc"),
+    (tr("Chord Tolerance"), "chord_tolerance", True, tr("Largest gap between a facet and the arc")),
+    (tr("Facet Angle"), "facet_angle", True, tr("Largest angle (°) between a facet and the arc")),
+    (tr("Facet Distance"), "facet_distance", True, tr("Widest facet")),
+    (tr("Face Number"), "facet_number", True, tr("Facets per arc")),
 ]
 LENGTH_CONTROLS = ("chord_tolerance", "facet_distance")
-ORIENT_ITEMS = [("Side 1", "side1"), ("Side 2", "side2"), ("Center", "center")]
+ORIENT_ITEMS = [(tr("Side 1"), "side1"), (tr("Side 2"), "side2"), (tr("Center"), "center")]
 
 
 def chain(sketch, short):
@@ -53,13 +54,14 @@ def chain(sketch, short):
 
 
 class LoftedPanel(smp.SmPanel):
-    title = "Lofted Flange"
+    title = tr("Lofted Flange")
+    edit_title = tr("Edit Lofted Flange")
     icon = "sm_lofted_flange"
     NEEDS_BASE = False
     SKETCH_BOXES = ("profile1", "profile2")
     BOXES = [
-        ("profile1", "Profile 1", "Select a profile", False),
-        ("profile2", "Profile 2", "Select a profile", False),
+        ("profile1", tr("Profile 1"), tr("Select a profile"), False),
+        ("profile2", tr("Profile 2"), tr("Select a profile"), False),
     ]
     last = None
 
@@ -70,12 +72,12 @@ class LoftedPanel(smp.SmPanel):
         return opts
 
     def build_fields(self):
-        self.add_combo("forming", "Forming Type", FORMING_ITEMS)
-        self.add_combo("control", "Facet Control", CONTROL_ITEMS)
+        self.add_combo("forming", tr("Forming Type"), FORMING_ITEMS)
+        self.add_combo("control", tr("Facet Control"), CONTROL_ITEMS)
         self.add_number(
             "value",
-            "Value",
-            "What the Facet Control asks for: a length, an angle (°) or a count",
+            tr("Value"),
+            tr("What the Facet Control asks for: a length, an angle (°) or a count"),
             0.001,
             1000.0,
             6,
@@ -83,24 +85,24 @@ class LoftedPanel(smp.SmPanel):
         )
         self.add_combo(
             "orientation",
-            "Orientation",
+            tr("Orientation"),
             ORIENT_ITEMS,
-            "Which side of the profiles the thickness goes",
+            tr("Which side of the profiles the thickness goes"),
         )
         join_ok = getattr(self, "join_body", None) is not None
         self.add_combo(
             "operation",
-            "Operation",
+            tr("Operation"),
             [
-                ("New Body", "new_body", True, "A new sheet metal body with the active rule"),
+                (tr("New Body"), "new_body", True, tr("A new sheet metal body with the active rule")),
                 (
-                    "Join",
+                    tr("Join"),
                     "join",
                     join_ok,
                     (
-                        "Into the active sheet metal body"
+                        tr("Into the active sheet metal body")
                         if join_ok
-                        else "No sheet metal body to join"
+                        else tr("No sheet metal body to join")
                     ),
                 ),
             ],
@@ -111,14 +113,14 @@ class LoftedPanel(smp.SmPanel):
             # silently stay a body of its own
             self.fields["operation"].setEnabled(False)
             self.fields["operation"].setToolTip(
-                "The Operation cannot be changed in an edit: delete the Lofted Flange and make "
-                "it again with the other Operation."
+                tr("The Operation cannot be changed in an edit: delete the Lofted Flange and make "
+                "it again with the other Operation.")
             )
         self.add_combo(
             "rule",
-            "Rule",
+            tr("Rule"),
             self._rule_items(),
-            "The sheet metal rule of the new body (thickness, bend radius)",
+            tr("The sheet metal rule of the new body (thickness, bend radius)"),
         )
         self.fields_changed("forming")
 
@@ -138,7 +140,7 @@ class LoftedPanel(smp.SmPanel):
         names.sort(key=lambda n: n != active)
         if self.options.get("rule") is None:
             self.options["rule"] = active
-        return [(n, n) for n in names]
+        return [(sheetmetal_core.rule_label(n), n) for n in names]
 
     def fields_changed(self, key):
         brake = self.value("forming") == "brake"
@@ -169,10 +171,10 @@ class LoftedPanel(smp.SmPanel):
 
     def hint(self):
         if not self.picks["profile1"]:
-            return "Click a curve of the first profile (its whole chain of lines and arcs)."
+            return tr("Click a curve of the first profile (its whole chain of lines and arcs).")
         if not self.picks["profile2"]:
-            return "Click a curve of the second profile, on another plane."
-        return "Choose Brake Form or Die Form, then OK."
+            return tr("Click a curve of the second profile, on another plane.")
+        return tr("Choose Brake Form or Die Form, then OK.")
 
     def accept_pick(self, box, obj, short):
         if obj.TypeId != "Sketcher::SketchObject" or not short.startswith("Edge"):
@@ -272,9 +274,9 @@ def edit(obj):
 class LoftedCommand:
     def GetResources(self):
         return {
-            "MenuText": "Lofted Flange",
-            "ToolTip": "A sheet metal flange lofted between two profiles on separate planes: "
-            "Brake Form (flat facets) or Die Form (smooth)",
+            "MenuText": tr("Lofted Flange"),
+            "ToolTip": tr("A sheet metal flange lofted between two profiles on separate planes: "
+            "Brake Form (flat facets) or Die Form (smooth)"),
             "Pixmap": ui_icon_path("sm_lofted_flange"),
         }
 
@@ -288,5 +290,5 @@ class LoftedCommand:
 COMMANDS = {"Fission180_SheetMetalLoftedFlange": LoftedCommand}
 EDITORS = {"Fission180::" + sl.KIND: edit}
 smp.register_kinds(
-    {sl.KIND: ("Lofted Flange", "sm_lofted_flange")}, {sl.KIND: [("FacetValue", "Facet Value")]}
+    {sl.KIND: (tr("Lofted Flange"), "sm_lofted_flange")}, {sl.KIND: [("FacetValue", tr("Facet Value"))]}
 )

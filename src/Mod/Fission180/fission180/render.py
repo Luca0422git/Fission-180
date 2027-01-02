@@ -32,12 +32,13 @@ import FreeCAD as App
 from . import appearance, bodies, busy, log, os_files, warn
 from . import render_core as core
 from . import render_images as images
+from .i18n import tr, trn
 
 RenderError = core.RenderError
 STORE_TYPE = "RenderScene"
 PROP = "Fission180RenderScene"
 PICTURE_PROP = "Fission180RenderPicture"  # the design's own surroundings, an OpenEXR file kept in it
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Render"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Render"  # no-tr
 FOLDER = "fission180-renderer"
 TEXTURE_SIZE = 512
 DECAL_SIZE = 4096  # pixels: a decal's picture is taken at most this big
@@ -124,7 +125,7 @@ def read_picture(path, folder):
     kind = os.path.splitext(path)[1].lower()
     try:
         if not os.path.isfile(path):
-            raise RenderError('There is no file "%s".' % path)
+            raise RenderError(tr('There is no file "{path}".', path=path))
         if kind in (".hdr", ".pic"):
             with open(path, "rb") as handle:
                 pixels = light.read_hdr(handle.read())
@@ -140,9 +141,9 @@ def read_picture(path, folder):
     except OSError as exc:
         raise RenderError(os_files.problem(exc))
     except MemoryError:
-        raise RenderError("The picture is too big for this computer's memory.")
+        raise RenderError(tr("The picture is too big for this computer's memory."))
     except Exception as exc:  # (damaged in a way nobody thought of: said, not lost in the report)
-        raise RenderError("This picture cannot be read (%s)." % exc)
+        raise RenderError(tr("This picture cannot be read ({error}).", error=str(exc)))
     out = os.path.join(folder, "surroundings%d.exr" % (time.time_ns() % 10**12))
     images.write_exr(out, around)
     return out, {"name": os.path.basename(path), "show": show}
@@ -164,7 +165,7 @@ def _ordinary(path):
         reader.setScaledSize(size.scaled(light.READ_WIDTH, light.READ_WIDTH, QtCore.Qt.KeepAspectRatio))
     image = reader.read()
     if image.isNull():
-        raise images.PictureError("This picture cannot be read: %s." % (reader.errorString() or "unknown kind"))
+        raise images.PictureError(tr("This picture cannot be read: {reason}.", reason=(reader.errorString() or tr("unknown kind"))))
     image = image.convertToFormat(QtGui.QImage.Format_RGB888)
     data = np.frombuffer(bytes(image.constBits()), dtype=np.uint8).reshape(image.height(), image.bytesPerLine())
     curve = images.to_linear(np.arange(256) / 255.0).astype(np.float32)
@@ -178,12 +179,12 @@ def _exr_of_any_kind(path, folder):
 
     with open(path, "rb") as handle:
         if handle.read(4) != images.EXR_MAGIC:
-            raise images.PictureError("The picture is not an OpenEXR (.exr) file.")
+            raise images.PictureError(tr("The picture is not an OpenEXR (.exr) file."))
     try:
         return images.read_exr(path, light.READ_WIDTH)
     except images.PictureError as exc:
         if program() is None:
-            raise images.PictureError(str(exc).replace("The renderer's picture", "The picture"))
+            raise images.PictureError(str(exc).replace(tr("The renderer's picture"), tr("The picture")))
     names = ("source.exr", "source.xml", "round.exr")
     source, scene, made = (os.path.join(folder, n) for n in names)
     shutil.copyfile(path, source)
@@ -199,24 +200,24 @@ def _exr_of_any_kind(path, folder):
             raise images.PictureError("pink")
         return seen
     except (subprocess.TimeoutExpired, OSError, images.PictureError):
-        raise images.PictureError("This OpenEXR picture is damaged, or of a kind that is not read here: save it as .hdr.")
+        raise images.PictureError(tr("This OpenEXR picture is damaged, or of a kind that is not read here: save it as .hdr."))
     finally:
         for name in (source, scene, made):
             if os.path.isfile(name):
                 os.remove(name)
 
 
-@busy.says("Changing the scene")
-def change_scene(doc, changes, step="Scene Settings", picture=None):
+@busy.says(tr("Changing the scene"))
+def change_scene(doc, changes, step="Scene Settings", picture=None):  # no-tr
     """Change Scene Settings in one undo step (step None: the caller has one open). picture: the
     file read_picture made, to be kept in the design (changes then has its "picture"). Returns
     them all. RenderError: what is wrong, and nothing is changed."""
     if doc is None:
-        raise RenderError("Open a design first.")
+        raise RenderError(tr("Open a design first."))
     before = scene_settings(doc)
     after = core.changed(before, changes)
     if after["environment"] == core.OWN_PICTURE and picture is None and picture_file(doc) is None:
-        raise RenderError("The design has no picture of its own yet: choose one for its surroundings first.")
+        raise RenderError(tr("The design has no picture of its own yet: choose one for its surroundings first."))
     if after == before and picture is None:
         return after
     text = json.dumps(after, sort_keys=True)
@@ -279,7 +280,7 @@ def _runnable(path):
     try:
         os.chmod(path, os.stat(path).st_mode | 0o111)
     except OSError as exc:
-        raise RenderError("The renderer %s may not be started: %s" % (path, os_files.problem(exc)))
+        raise RenderError(tr("The renderer {path} may not be started: {error}", path=path, error=os_files.problem(exc)))
 
 
 def problem():
@@ -289,20 +290,20 @@ def problem():
 
         if quest_android.on_android():
             return (
-                "Rendering needs a computer: there is no renderer for the headset or a phone. "
-                "Open the design on a PC to render it."
+                tr("Rendering needs a computer: there is no renderer for the headset or a phone. "
+                "Open the design on a PC to render it.")
             )
     except Exception:
         pass
     if program() is None:
         return (
-            "This build of Fission 180 has no renderer yet. One can be unzipped into %s "
-            "(where to get it: docs/fission180/render.md)." % os.path.dirname(user_folder())
+            tr("This build of Fission 180 has no renderer yet. One can be unzipped into {user_folder} "
+            "(where to get it: docs/fission180/render.md).", user_folder=os.path.dirname(user_folder()))
         )
     try:
         import numpy  # noqa: F401
     except ImportError:
-        return "Rendering needs numpy, which this Fission 180's Python does not have."
+        return tr("Rendering needs numpy, which this Fission 180's Python does not have.")
     return None
 
 
@@ -329,7 +330,7 @@ def standard_camera(low, high, view="iso", kind="orthographic", shape=(4, 3)):
 
     if isinstance(view, str):
         if view not in views.VIEWS:
-            raise RenderError("There is no view called %s: %s." % (view, ", ".join(views.VIEW_NAMES)))
+            raise RenderError(tr("There is no view called {view}: {names}.", view=view, names=", ".join(views.VIEW_NAMES)))
         view = views.VIEWS[view]
     away, up = view
     low, high = App.Vector(*low), App.Vector(*high)
@@ -916,7 +917,7 @@ def light_around(scene, picture=None):
     key = scene["environment"]
     if key == core.OWN_PICTURE:
         if picture is None or not os.path.isfile(picture):
-            raise RenderError("The picture of the design's surroundings is gone: choose one in Scene Settings.")
+            raise RenderError(tr("The picture of the design's surroundings is gone: choose one in Scene Settings."))
         facts = os.stat(picture)
         key = (picture, facts.st_mtime_ns, facts.st_size)
     light = _SKIES.get(key)
@@ -958,7 +959,7 @@ def with_ending(path):
     v1.2" has none). RenderError: it ends like a picture of a kind that is not written here."""
     ending = os.path.splitext(path)[1].lower()
     if ending in OTHER_KINDS:
-        raise RenderError("A picture is saved as PNG or JPEG, not as %s: end the name in .png or .jpg." % ending)
+        raise RenderError(tr("A picture is saved as PNG or JPEG, not as {ending}: end the name in .png or .jpg.", ending=ending))
     return path if ending == ".png" or ending in JPEGS else path + ".png"
 
 
@@ -975,29 +976,29 @@ def picture_bytes(pixels, path):
     buffer = QtCore.QBuffer(data)
     buffer.open(QtCore.QIODevice.WriteOnly)
     if not image.save(buffer, "JPEG", 95):
-        raise RenderError("The JPEG picture could not be made: save it as .png.")
+        raise RenderError(tr("The JPEG picture could not be made: save it as .png."))
     return bytes(data.data())
 
 
 def checked_path(path):
     path = str(path or "").strip()
     if not path:
-        raise RenderError("Say where to save the picture.")
+        raise RenderError(tr("Say where to save the picture."))
     path = with_ending(os.path.abspath(os.path.expanduser(path)))
     folder = os.path.dirname(path)
     if not os.path.isdir(folder):
-        raise RenderError('The folder "%s" does not exist.' % folder)
+        raise RenderError(tr('The folder "{folder}" does not exist.', folder=folder))
     if not os.access(folder, os.W_OK):
-        raise RenderError('The folder "%s" cannot be written to.' % folder)
+        raise RenderError(tr('The folder "{folder}" cannot be written to.', folder=folder))
     return path
 
 
 def _words(exc):
     """What to tell a person about a file that could not be written."""
     if getattr(exc, "errno", None) == errno.ENOSPC:
-        return "There is no space left on the disk."
+        return tr("There is no space left on the disk.")
     if isinstance(exc, PermissionError) and not os.path.isfile(str(getattr(exc, "filename", ""))):
-        return "Your computer does not let Fission 180 write there."
+        return tr("Your computer does not let Fission 180 write there.")
     return os_files.problem(exc)
 
 
@@ -1017,7 +1018,7 @@ def _try_place(path):
         if isinstance(exc, PermissionError) and os.path.isfile(path):
             raise RenderError(os_files.held_text(path))
         raise RenderError(
-            'No picture can be saved in the folder "%s": %s' % (os.path.dirname(path), _words(exc))
+            tr('No picture can be saved in the folder "{folder}": {error}', folder=os.path.dirname(path), error=_words(exc))
         )
 
 
@@ -1031,9 +1032,8 @@ def _room_for(folder, size):
         return
     if free < need:
         raise RenderError(
-            'There is too little space on the disk for the temporary files of this picture (%d MB '
-            'free, about %d MB needed in "%s"). Make space, or make the picture smaller.'
-            % (free // 1000000, need // 1000000 + 1, folder)
+            tr('There is too little space on the disk for the temporary files of this picture ({free} MB '
+            'free, about {needed} MB needed in "{folder}"). Make space, or make the picture smaller.', free="%d" % (free // 1000000,), needed="%d" % (need // 1000000 + 1,), folder=folder)
         )
 
 
@@ -1080,11 +1080,11 @@ class Job:
     are in `pixels` when it is done. "parts": the bodies as an earlier job read them (its
     `parts`), so that they are read once. "without": names of bodies that are left out."""
 
-    STOPPED = "Stopped: no picture was saved."
+    STOPPED = tr("Stopped: no picture was saved.")
 
     def __init__(self, doc, options):
         if doc is None:
-            raise RenderError("Open a design first.")
+            raise RenderError(tr("Open a design first."))
         reason = problem()
         if reason is not None:
             raise RenderError(reason)
@@ -1100,11 +1100,11 @@ class Job:
         core.samples(self.quality)
         if self.path:
             if being_made(self.path):
-                raise RenderError("A picture with this name is being made now: choose another name.")
+                raise RenderError(tr("A picture with this name is being made now: choose another name."))
             _try_place(self.path)
         self.transparent = bool(options.get("transparent"))
         if self.transparent and self.path and os.path.splitext(self.path)[1].lower() in JPEGS:
-            raise RenderError("A JPEG picture cannot have a transparent background: end the name in .png.")
+            raise RenderError(tr("A JPEG picture cannot have a transparent background: end the name in .png."))
         self.denoise = bool(options.get("denoise", True))
         self.scene = core.settings(options.get("scene") or scene_settings(doc))
         without = options.get("without") or ()
@@ -1112,13 +1112,13 @@ class Job:
         self.waiting = visible(doc, without)
         box = box_of(self.waiting)
         if box is None:
-            raise RenderError("There is nothing to render: no body of the design is visible.")
+            raise RenderError(tr("There is nothing to render: no body of the design is visible."))
         self.waiting += [d for d in shown_decals(doc) if d.Body.Name not in without]
         self.cuts = shown_cuts(doc)
         self.made = core.Scene(*box)
         view = options.get("camera")
         if view is None:
-            raise RenderError("Say where the picture is taken from.")
+            raise RenderError(tr("Say where the picture is taken from."))
         self.camera = view.changed(
             self.scene["camera"], self.scene["focal_length"], self.made.middle, box, self.size
         )
@@ -1128,7 +1128,7 @@ class Job:
         if self.parts:
             self.waiting = []
         self.total = len(self.waiting)
-        self.state, self.stage, self.message = "running", "model", "Reading the design"
+        self.state, self.stage, self.message = "running", "model", tr("Reading the design")
         self.started = time.time()
         self.timings = {}
         self.error = None
@@ -1149,7 +1149,7 @@ class Job:
         try:
             self.folder = tempfile.mkdtemp(prefix=TEMPORARY)
         except OSError as exc:
-            raise RenderError("The picture's temporary files cannot be written: %s" % _words(exc))
+            raise RenderError(tr("The picture's temporary files cannot be written: {error}", error=_words(exc)))
         _LIVE.append(self)
 
     def _tolerance(self):
@@ -1219,7 +1219,7 @@ class Job:
             thread.join()
             self._end("cancelled", self.STOPPED)
 
-        self._leaving = threading.Thread(target=ended, name="Fission 180 render, stopped", daemon=True)
+        self._leaving = threading.Thread(target=ended, name="Fission 180 render, stopped", daemon=True)  # no-tr
         self._leaving.start()
 
     def poll(self):
@@ -1238,7 +1238,7 @@ class Job:
             if self._cancel:
                 return self._end("cancelled", self.STOPPED)
             if App.listDocuments().get(self.doc_name) is not self.made_of:
-                return self._end("cancelled", "The design was closed: no picture was saved.")
+                return self._end("cancelled", tr("The design was closed: no picture was saved."))
             if self.waiting:
                 if self._reads_ahead():
                     return False
@@ -1246,13 +1246,13 @@ class Job:
                 return False
             if self._ahead is not None:
                 self._ahead.close()  # (all of it was taken)
-            return self._start("scene", self._write_scene, "Preparing the scene")
+            return self._start("scene", self._write_scene, tr("Preparing the scene"))
         except RenderError as exc:
             return self._end("failed", str(exc))
         except OSError as exc:
             return self._end("failed", _words(exc))
         except Exception as exc:
-            return self._end("failed", "The picture could not be made (%s)." % exc)
+            return self._end("failed", tr("The picture could not be made ({error}).", error=str(exc)))
 
     # -- its stages
     def _reads_ahead(self):
@@ -1263,7 +1263,7 @@ class Job:
             self._ahead = render_ahead.Ahead(self.waiting, self.tolerance)
         if not self._ahead.busy():
             return False
-        self.message = "Reading %d bodies" % self.total
+        self.message = trn("Reading {n} bodies", "Reading {n} bodies", self.total)
         return True
 
     def _read(self, body):
@@ -1271,13 +1271,13 @@ class Job:
         if bodies.alive(body):
             from . import decal
 
-            self.message = "Reading %s" % body.Label
+            self.message = tr("Reading {body}", body=body.Label)
             part = (Decal_ if decal.is_decal(body) else Part_)(body, self.tolerance, self.cuts)
             self.parts.append(part)
             if sum(p.triangles for p in self.parts) > MAX_TRIANGLES:
                 raise RenderError(
-                    "The visible bodies have more than %d million triangles: hide some, or reduce "
-                    "the mesh bodies (MESH > Reduce)." % (MAX_TRIANGLES // 1000000)
+                    tr("The visible bodies have more than {count} million triangles: hide some, or reduce "
+                    "the mesh bodies (MESH > Reduce).", count="%d" % ((MAX_TRIANGLES // 1000000,)))
                 )
         self.timings["model"] = self.timings.get("model", 0.0) + time.time() - t
 
@@ -1293,7 +1293,7 @@ class Job:
             finally:
                 self.timings[stage] = time.time() - began
 
-        self._thread = threading.Thread(target=run, name="Fission 180 render", daemon=True)
+        self._thread = threading.Thread(target=run, name="Fission 180 render", daemon=True)  # no-tr
         self._thread.start()
         return False
 
@@ -1301,15 +1301,15 @@ class Job:
         if self._cancel:
             return self._end("cancelled", self.STOPPED)
         if self.stage == "scene":
-            return self._start("render", self._run, "Rendering")
+            return self._start("render", self._run, tr("Rendering"))
         if self.stage == "render":
-            return self._start("picture", self._develop, "Saving the picture")
-        return self._end("done", "Done" if self.preview else self.note or "Saved %s" % self.path)
+            return self._start("picture", self._develop, tr("Saving the picture"))
+        return self._end("done", tr("Done") if self.preview else self.note or tr("Saved {path}", path=self.path))
 
     def _file(self, name):
         return os.path.join(self.folder, name)
 
-    @busy.says("Getting the design ready to render")
+    @busy.says(tr("Getting the design ready to render"))
     def _write_scene(self):
         if not self._fill():
             return
@@ -1357,7 +1357,7 @@ class Job:
                 if self._cancel:
                     return False
         if not self.made.triangles:
-            raise RenderError("There is nothing to render: the visible bodies are empty.")
+            raise RenderError(tr("There is nothing to render: the visible bodies are empty."))
         return True
 
     def _fit_camera(self, zoom):
@@ -1439,13 +1439,13 @@ class Job:
 
         image = QtGui.QImage(look["decal"])
         if image.isNull():
-            raise RenderError("A decal's picture cannot be read.")
+            raise RenderError(tr("A decal's picture cannot be read."))
         if max(image.width(), image.height()) > DECAL_SIZE:
             image = image.scaled(
                 DECAL_SIZE, DECAL_SIZE, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation
             )
         if not image.convertToFormat(QtGui.QImage.Format_ARGB32).save(self._file(name + ".png"), "PNG"):
-            raise RenderError("A decal's picture could not be prepared.")
+            raise RenderError(tr("A decal's picture could not be prepared."))
         return name + ".png"
 
     def _run(self):
@@ -1493,8 +1493,9 @@ class Job:
         if code != 0 or not os.path.isfile(self._file("picture.exr")):
             said = core.complaint(tail)
             raise RenderError(
-                "The renderer stopped without a picture%s"
-                % (": %s" % said if said else " (exit code %s)." % code)
+                tr("The renderer stopped without a picture: {message}", message=said)
+                if said
+                else tr("The renderer stopped without a picture (exit code {code}).", code=code)
             )
 
     def _develop(self):
@@ -1506,7 +1507,7 @@ class Job:
             _room_for(self.folder, self.size)  # (full by now: that is the reason)
             raise RenderError(str(exc))
         if light.shape[:2] != (self.size[1], self.size[0]):
-            raise RenderError("The renderer gave a picture of another size.")
+            raise RenderError(tr("The renderer gave a picture of another size."))
         width, height = self.size
         rows = []
         far = core.far_blur(self.camera, self.scene, self.made.middle, self.size)
@@ -1556,8 +1557,8 @@ class Job:
                 self._save(data, path)
             except OSError:
                 continue
-            self.note = "The picture could not be saved as %s (%s). It is here instead: %s" % (
-                self.path, _words(why).rstrip("."), path,
+            self.note = tr("The picture could not be saved as {path} ({reason}). It is here instead: {other_path}", 
+                path=self.path, reason=_words(why).rstrip("."), other_path=path,
             )
             self.path = path
             return
@@ -1579,7 +1580,7 @@ class Job:
         if self in _LIVE:
             _LIVE.remove(self)
         if not self.preview or state == "failed":
-            text = "render %s after %.1f s: %s" % (state, self.elapsed, message)
+            text = "render %s after %.1f s: %s" % (state, self.elapsed, message)  # no-tr
             (warn if state == "failed" else log)(text)
         return True
 
@@ -1635,7 +1636,7 @@ def leashed(process, kernel):
     done = kernel.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits))
     if not done or not kernel.AssignProcessToJobObject(job, int(process._handle)):
         kernel.CloseHandle(job)
-        raise OSError("SetInformationJobObject or AssignProcessToJobObject")
+        raise OSError("SetInformationJobObject or AssignProcessToJobObject")  # no-tr
     return lambda: kernel.CloseHandle(job)
 
 

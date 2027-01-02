@@ -36,41 +36,42 @@ from . import shape_id, transactions
 from . import preview, ui_icon_path, warn
 from . import hole_common as common
 from . import edge_kind, profile_pick, selection_ui, surface_analysis
+from . import typed_number
 from .compat import QtCore, QtGui, QtWidgets
 from .pattern_core import PatternError, default_distance
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
 from .neon_scene_core import Live
 from . import curve_pick
+from .i18n import known_text, shown, tfmt, tjoin, tr, trn
 
 PATTERN_TYPES = [
-    ("Faces", "faces"),
-    ("Bodies", "bodies"),
-    ("Features", "features"),
-    ("Components", "components"),
-    ("Construction Geometry", "construction"),
+    (tr("Faces"), "faces"),
+    (tr("Bodies"), "bodies"),
+    (tr("Features"), "features"),
+    (tr("Components"), "components"),
+    (tr("Construction Geometry"), "construction"),
 ]
 DEFAULT_TYPE = "bodies"  # a new pattern / mirror starts with Bodies (Luca, 2026-11-09)
-DISTRIBUTIONS = [("Extent", "extent"), ("Spacing", "spacing")]
+DISTRIBUTIONS = [(tr("Extent"), "extent"), (tr("Spacing"), "spacing")]
 # Pattern on Path also: a copy at every point of the path (its points say how many and where)
-PATH_DISTRIBUTIONS = DISTRIBUTIONS + [("Path Points", "points")]
-DIRECTION_TYPES = [("One Direction", "one"), ("Symmetric", "symmetric")]
-CIRCULAR_TYPES = [("Full", "full"), ("Angle", "angle"), ("Symmetric", "symmetric")]
-ORIENTATIONS = [("Identical", "identical"), ("Path Direction", "path")]
-OPERATIONS = [("Join", "join"), ("New Body", "new_body")]
-COMPUTE = [("Optimized", "optimized"), ("Identical", "identical"), ("Adjust", "adjust")]
+PATH_DISTRIBUTIONS = DISTRIBUTIONS + [(tr("Path Points"), "points")]
+DIRECTION_TYPES = [(tr("One Direction"), "one"), (tr("Symmetric"), "symmetric")]
+CIRCULAR_TYPES = [(tr("Full", about="extent type: a full turn"), "full"), (tr("Angle"), "angle"), (tr("Symmetric"), "symmetric")]
+ORIENTATIONS = [(tr("Identical", about="copies that all stand the same way"), "identical"), (tr("Path Direction"), "path")]
+OPERATIONS = [(tr("Join"), "join"), (tr("New Body"), "new_body")]
+COMPUTE = [(tr("Optimized"), "optimized"), (tr("Identical"), "identical"), (tr("Adjust"), "adjust")]
 COMPUTE_TIPS = {
-    "optimized": "Identical copies, fastest",
-    "identical": "Identical copies of the feature's result",
-    "adjust": "Every copy computed again where it lands (an extrude, a hole or a "
-    "revolve To Object ends on the object at every copy, its rounds go with it); slowest",
+    "optimized": tr("Identical copies, fastest"),
+    "identical": tr("Identical copies of the feature's result"),
+    "adjust": tr("Every copy computed again where it lands (an extrude, a hole or a "
+    "revolve To Object ends on the object at every copy, its rounds go with it); slowest"),
 }
 AXES = ("X_Axis", "Y_Axis", "Z_Axis")
 AXIS_COLORS = {key: origin_look.axis_colour(key) for key in AXES}  # X red, Y green, Z blue
 PICKED = Live((0.12, 0.53, 0.90), "pick")
 REF = Live((1.0, 0.62, 0.15), "rail")  # the picked direction / axis, drawn orange over the part
 OVERLAY_CLICK_S = 0.6  # a click the axis/plane overlay took: the selection it makes is ignored
-LIGHT_NOTE = "Preview: %d %s. Built when you press OK."
-CROWDED_NOTE = "They lie over each other: building them can take minutes."
+CROWDED_NOTE = tr("They lie over each other: building them can take minutes.")
 
 pattern_progress.install()  # a long build of copies shows its progress
 
@@ -561,7 +562,7 @@ class CountBox(QtWidgets.QSpinBox):
 
     def valueFromText(self, text):
         try:
-            return max(self.minimum(), min(self.maximum(), int(round(float(text)))))
+            return max(self.minimum(), min(self.maximum(), int(round(typed_number.plain(text)))))
         except (TypeError, ValueError):
             return self.value()  # a formula: FormulaInput puts its value in
 
@@ -698,7 +699,7 @@ class PatternPanel(Panel):
         self.kind = kind or self.kind
         self.title = pattern.TITLES[self.kind]
         self.icon = ICONS[self.kind]
-        super().__init__(doc, self.title if feature is None else "Edit " + self.title)
+        super().__init__(doc, self.title if feature is None else tr("Edit {title}", title=self.title))
         PatternPanel.last = self
         self.target = feature
         self.editing = feature is not None
@@ -796,8 +797,8 @@ class PatternPanel(Panel):
         self.captions = {}
         # (wave 7) Mirror takes components too: component_pattern.py
         self.pattern_type = _combo(PATTERN_TYPES, self.options["pattern_type"])
-        form.addRow("Pattern Type", self.pattern_type)
-        self._selection("objects", "Select", "Objects")
+        form.addRow(tr("Pattern Type"), self.pattern_type)
+        self._selection("objects", tr("Select"), tr("Objects"))
         self.objects_label = QtWidgets.QLabel("")
         self.objects_label.setWordWrap(True)
         self.objects_label.setStyleSheet("color: #b8c7d9;")
@@ -805,10 +806,10 @@ class PatternPanel(Panel):
         self._kind_fields()
         self.compute = _combo(COMPUTE, self.options.get("compute", "optimized"))
         for i in range(self.compute.count()):
-            tip = COMPUTE_TIPS.get(self.compute.itemData(i), "")
+            tip = shown(COMPUTE_TIPS.get(self.compute.itemData(i), ""))
             self.compute.setItemData(i, tip, QtCore.Qt.ToolTipRole)
         self.compute.currentIndexChanged.connect(self._typed)
-        self.compute_label = QtWidgets.QLabel("Compute Option")
+        self.compute_label = QtWidgets.QLabel(tr("Compute Option"))
         form.addRow(self.compute_label, self.compute)
         self.info = QtWidgets.QLabel("")  # what the dialog waits for (not a problem)
         self.info.setWordWrap(True)
@@ -846,10 +847,10 @@ class PatternPanel(Panel):
         box = QtWidgets.QCheckBox()
         box.setChecked(bool(self.options.get("suppressed")))
         box.setToolTip(
-            "Show a dot on every copy: click a dot to leave that copy out, again to put it back"
+            tr("Show a dot on every copy: click a dot to leave that copy out, again to put it back")
         )
         box.toggled.connect(self._suppression_toggled)
-        self.layout.addRow("Suppression", box)
+        self.layout.addRow(tr("Suppression"), box)
         return box
 
     def _quantity(self, value, on_change):
@@ -883,79 +884,79 @@ class PatternPanel(Panel):
         form = self.layout
         if self.kind == "rectangular":
             self.distribution = _combo(DISTRIBUTIONS, self.options["distribution"])
-            form.addRow("Distance Type", self.distribution)  # Fusion's name (as the sketch's)
+            form.addRow(tr("Distance Type"), self.distribution)  # Fusion's name (as the sketch's)
             self.suppression = self._suppression()
-            form.addRow(_bold("Direction 1"))
-            self._selection("direction", "Select", "Direction")
+            form.addRow(_bold(tr("Direction 1")))
+            self._selection("direction", tr("Select"), tr("Direction"))
             self.quantity = self._quantity(self.options["quantity"], self._typed)
-            form.addRow("Quantity", self.quantity)
+            form.addRow(tr("Quantity"), self.quantity)
             self.distance_field = DistanceField(
                 self.options["distance"], on_change=self._distance_typed
             )
-            form.addRow("Distance", self.distance_field.widget)
+            form.addRow(tr("Distance"), self.distance_field.widget)
             self.direction_type = _combo(DIRECTION_TYPES, self.options["direction_type"])
-            form.addRow("Direction Type", self.direction_type)
-            form.addRow(_bold("Direction 2"))
-            self._selection("direction2", "Select", "Direction")
+            form.addRow(tr("Direction Type"), self.direction_type)
+            form.addRow(_bold(tr("Direction 2")))
+            self._selection("direction2", tr("Select"), tr("Direction"))
             self.quantity2 = self._quantity(self.options["quantity2"], self._typed)
-            form.addRow("Quantity", self.quantity2)
+            form.addRow(tr("Quantity"), self.quantity2)
             self.distance2_field = DistanceField(
                 self.options["distance2"], on_change=self._distance2_typed
             )
-            form.addRow("Distance", self.distance2_field.widget)
+            form.addRow(tr("Distance"), self.distance2_field.widget)
             self.direction_type2 = _combo(DIRECTION_TYPES, self.options["direction_type2"])
-            form.addRow("Direction Type", self.direction_type2)
+            form.addRow(tr("Direction Type"), self.direction_type2)
             for box in (self.distribution, self.direction_type, self.direction_type2):
                 box.currentIndexChanged.connect(self._typed)
         elif self.kind == "circular":
-            self._selection("axis", "Select", "Axis")
+            self._selection("axis", tr("Select"), tr("Axis"))
             self.circular_type = _combo(CIRCULAR_TYPES, self.options["circular_type"])
-            form.addRow("Type", self.circular_type)
+            form.addRow(tr("Type"), self.circular_type)
             self.quantity = self._quantity(self.options["quantity"], self._typed)
-            form.addRow("Quantity", self.quantity)
+            form.addRow(tr("Quantity"), self.quantity)
             self.angle_field = DistanceField(
                 self.options["angle"], unit="deg", on_change=self._angle_typed
             )
-            self.angle_label = QtWidgets.QLabel("Total Angle")
+            self.angle_label = QtWidgets.QLabel(tr("Total Angle"))
             form.addRow(self.angle_label, self.angle_field.widget)
             self.suppression = self._suppression()
             self.circular_type.currentIndexChanged.connect(self._circular_type_changed)
         elif self.kind == "path":
-            self._selection("path", "Select", "Path")
+            self._selection("path", tr("Select"), tr("Path"))
             # (a parameter or a formula too: "share / 2")
             self.start_point = curve_pick.RatioBox(0.0, formulas=True)
             self.start_point.setToolTip(
-                "Where along the path the distance is counted from: 0 is the path's start, 1 "
-                "its end (it starts at the point nearest the objects)"
+                tr("Where along the path the distance is counted from: 0 is the path's start, 1 "
+                "its end (it starts at the point nearest the objects)")
             )
             self.start_point.valueChanged.connect(self._start_point_typed)
-            form.addRow("Start Point", self.start_point)
+            form.addRow(tr("Start Point"), self.start_point)
             self.distance_field = DistanceField(
                 self.options["distance"], on_change=self._distance_typed
             )
-            form.addRow("Distance", self.distance_field.widget)
+            form.addRow(tr("Distance"), self.distance_field.widget)
             self.quantity = self._quantity(self.options["quantity"], self._typed)
-            form.addRow("Quantity", self.quantity)
+            form.addRow(tr("Quantity"), self.quantity)
             self.distribution = _combo(PATH_DISTRIBUTIONS, self.options["distribution"])
-            form.addRow("Distance Type", self.distribution)  # Fusion's name (as the sketch's)
+            form.addRow(tr("Distance Type"), self.distribution)  # Fusion's name (as the sketch's)
             self.direction_type = _combo(DIRECTION_TYPES, self.options["direction_type"])
-            form.addRow("Direction Type", self.direction_type)
+            form.addRow(tr("Direction Type"), self.direction_type)
             self.orientation = _combo(ORIENTATIONS, self.options["orientation"])
-            form.addRow("Orientation", self.orientation)
+            form.addRow(tr("Orientation"), self.orientation)
             self.suppression = self._suppression()
             for box in (self.distribution, self.direction_type, self.orientation):
                 box.currentIndexChanged.connect(self._typed)
         elif self.kind == "mirror":
-            self._selection("plane", "Select", "Mirror Plane")
+            self._selection("plane", tr("Select"), tr("Mirror Plane"))
             self.operation = _combo(OPERATIONS, self.options["operation"])
-            self.operation_label = QtWidgets.QLabel("Operation")
+            self.operation_label = QtWidgets.QLabel(tr("Operation"))
             form.addRow(self.operation_label, self.operation)
             self.operation.currentIndexChanged.connect(self._typed)
             # Join of a surface body stitches the copy to it (Fusion's Stitch Tolerance)
             self.stitch_field = DistanceField(
                 self.options.get("stitch_tolerance", 1.0), on_change=lambda v: self._typed()
             )
-            self.stitch_label = QtWidgets.QLabel("Stitch Tolerance")
+            self.stitch_label = QtWidgets.QLabel(tr("Stitch Tolerance"))
             form.addRow(self.stitch_label, self.stitch_field.widget)
 
     def _show_options(self):
@@ -1064,21 +1065,21 @@ class PatternPanel(Panel):
 
     # -- formulas (preview.FormulaInput calls these) --------------------------------------------
     NAMES = {
-        "distance": "Distance",
-        "distance2": "Distance (direction 2)",
-        "angle": "Total Angle",
-        "quantity": "Quantity",
-        "quantity2": "Quantity (direction 2)",
-        "start_point": "Start Point",
+        "distance": tr("Distance"),
+        "distance2": tr("Distance (direction 2)"),
+        "angle": tr("Total Angle"),
+        "quantity": tr("Quantity"),
+        "quantity2": tr("Quantity (direction 2)"),
+        "start_point": tr("Start Point"),
     }
 
     def show_formulas(self):
         rows = [
-            "%s = %s" % (self.NAMES.get(k, k), v)
+            tfmt("{name} = {value}", name=self.NAMES.get(k, k), value=v)
             for k, v in sorted(self.options.get("expressions", {}).items())
             if v
         ]
-        self.formulas.setText("\n".join(rows))
+        self.formulas.setText(tjoin("\n", rows))
 
     def _forget_formula(self, key):
         """Drop the formula of a field without rebuilding (the new value rebuilds)."""
@@ -1105,7 +1106,7 @@ class PatternPanel(Panel):
         if key.startswith("quantity"):
             problem = ""
             if value < 0.5:
-                problem = "'%s' is less than 1: the quantity must be 1 or more." % text
+                problem = tr("'{typed}' is less than 1: the quantity must be 1 or more.", typed=text)
             if problem:
                 _CountAdapter(getattr(self, key)).set_value(self.options[key])  # as it was
                 self.formula_failed(key, problem)
@@ -1249,7 +1250,7 @@ class PatternPanel(Panel):
                 self._quiet = False
                 self._update_visibility()
         elif self.body is None or self.base is None or self.base.Shape.isNull():
-            self.message.setText("⚠ Make a solid first (Create Sketch, then Extrude).")
+            self.message.setText(tr("⚠ Make a solid first (Create Sketch, then Extrude)."))
             return
         if objects:
             self.options["pattern_type"] = ptype
@@ -1333,23 +1334,23 @@ class PatternPanel(Panel):
     def _hint(self):
         ptype = self.options["pattern_type"]
         if ptype == "features":
-            return "Click the features to repeat in the timeline (or a face they made)."
+            return tr("Click the features to repeat in the timeline (or a face they made).")
         if ptype == "faces":
-            return "Click the faces to repeat: every face of a hole, a pocket or a boss."
+            return tr("Click the faces to repeat: every face of a hole, a pocket or a boss.")
         if ptype == "components":
-            return "Click the component to repeat (in the window, or its browser row)."
+            return tr("Click the component to repeat (in the window, or its browser row).")
         if ptype == "construction":
-            return "Click the construction planes, axes or points to %s." % (
-                "mirror" if self.kind == "mirror" else "repeat"
-            )
+            if self.kind == "mirror":
+                return tr("Click the construction planes, axes or points to mirror.")
+            return tr("Click the construction planes, axes or points to repeat.")
         if self.kind == "mirror":
             return (
-                "Click the bodies to mirror (on the part, or in the browser; a box takes "
-                "several). To mirror features instead, click them in the timeline."
+                tr("Click the bodies to mirror (on the part, or in the browser; a box takes "
+                "several). To mirror features instead, click them in the timeline.")
             )
         return (
-            "Click the bodies to repeat (a box takes several): each copy becomes a new body. "
-            "To repeat features instead, click them in the timeline."
+            tr("Click the bodies to repeat (a box takes several): each copy becomes a new body. "
+            "To repeat features instead, click them in the timeline.")
         )
 
     # -- watching clicks ----------------------------------------------------------------------------
@@ -1566,13 +1567,13 @@ class PatternPanel(Panel):
             if obj.TypeId == "Sketcher::SketchObject" and not short:
                 # a sketch's row in the timeline is no pick of the body it is in
                 self.message.setText(
-                    "⚠ A sketch cannot be patterned here: click the body, or the feature "
-                    "made from the sketch in the timeline."
+                    tr("⚠ A sketch cannot be patterned here: click the body, or the feature "
+                    "made from the sketch in the timeline.")
                 )
                 return
             body = pattern.owner_body(obj)
             if body is None:
-                self.message.setText("⚠ Pick a body.")
+                self.message.setText(tr("⚠ Pick a body."))
                 return
             base_feature = getattr(body, "BaseFeature", None)
             if (
@@ -1580,7 +1581,7 @@ class PatternPanel(Panel):
                 and pattern.is_body_copy(base_feature)
                 and base_feature.Pattern is self.target
             ):
-                self.message.setText("⚠ %s is a copy made by this pattern." % body.Label)
+                self.message.setText(tr("⚠ {name} is a copy made by this pattern.", name=body.Label))
                 return
             # Several bodies (Fusion): a click adds a body, a click on a picked one drops it
             picked = [o for o, _s in self.options.get("objects") or [] if o is not None]
@@ -1601,15 +1602,16 @@ class PatternPanel(Panel):
             if not short:
                 if obj.TypeId == "Sketcher::SketchObject":
                     self.message.setText(
-                        "⚠ A sketch cannot be patterned here: pick the feature made from it."
+                        tr("⚠ A sketch cannot be patterned here: pick the feature made from it.")
                     )
                     return
                 if not self._adopt_body(obj):
                     return
                 if not self._usable_feature(obj):
                     self.message.setText(
-                        "⚠ Pick a feature of %s that comes before this pattern."
-                        % (self.body.Label if self.body else "the body")
+                        tr("⚠ Pick a feature of {body} that comes before this pattern.", body=self.body.Label)
+                        if self.body
+                        else tr("⚠ Pick a feature of the body that comes before this pattern.")
                     )
                     return
                 feature = obj
@@ -1619,7 +1621,7 @@ class PatternPanel(Panel):
                 feature = self._feature_of_face(obj, short)
                 if feature is None:
                     self.message.setText(
-                        "⚠ No feature to repeat made that face. Click a feature in the timeline."
+                        tr("⚠ No feature to repeat made that face. Click a feature in the timeline.")
                     )
                     return
             else:
@@ -1629,13 +1631,13 @@ class PatternPanel(Panel):
         if ptype == "faces":
             if not short.startswith("Face"):
                 if not short:
-                    self.message.setText("⚠ Pattern Type is Faces: click faces of the part.")
+                    self.message.setText(tr("⚠ Pattern Type is Faces: click faces of the part."))
                 return
             if not self._adopt_body(obj):
                 return
             ref = self._base_face(obj, short)
             if ref is None:
-                self.message.setText("⚠ That face is one of the copies. Click an original face.")
+                self.message.setText(tr("⚠ That face is one of the copies. Click an original face."))
                 return
             self._toggle(ref)
 
@@ -1701,10 +1703,10 @@ class PatternPanel(Panel):
 
         datum = _construction(obj, short)
         if datum is None:
-            self.message.setText("⚠ Click a construction plane, axis or point.")
+            self.message.setText(tr("⚠ Click a construction plane, axis or point."))
             return
         if self.target is not None and construct_pattern.step_of(datum) is self.target:
-            self.message.setText("⚠ %s is a copy made by this pattern." % datum.Label)
+            self.message.setText(tr("⚠ {name} is a copy made by this pattern.", name=datum.Label))
             return
         self._use_design_frame()
         self._toggle((datum, ""))
@@ -1723,18 +1725,25 @@ class PatternPanel(Panel):
             part = self.doc.getObject(name) if name else None
         if part is None:
             self.message.setText(
-                "⚠ That is in no component. Pick a component, or Pattern Type Bodies."
+                tr("⚠ That is in no component. Pick a component, or Pattern Type Bodies.")
             )
             return
         pattern_step = instances.pattern_of(part)
         if pattern_step is not None and pattern_step is self.target:
-            self.message.setText("⚠ %s is a copy made by this pattern." % part.Label)
+            self.message.setText(tr("⚠ {name} is a copy made by this pattern.", name=part.Label))
             return
         if instances.is_instance(part):
             source = instances.source_of(part)
             self.message.setText(
-                "⚠ %s is a copy of %s: pick the original component."
-                % (part.Label, source.Label if source is not None else "another component")
+                tr(
+                    "⚠ {part} is a copy of {source}: pick the original component.",
+                    part=part.Label,
+                    source=source.Label,
+                )
+                if source is not None
+                else tr(
+                    "⚠ {part} is a copy of another component: pick the original component.", part=part.Label
+                )
             )
             return
         self.message.setText("")
@@ -1752,18 +1761,18 @@ class PatternPanel(Panel):
             return True
         if self.editing and self.body is not None:
             self.message.setText(
-                "⚠ This pattern is in %s: pick features of %s." % (self.body.Label, self.body.Label)
+                tr("⚠ This pattern is in {body}: pick features of {body}.", body=self.body.Label)
             )
             return False
         if self.options["objects"]:
             self.message.setText(
-                "⚠ One body per pattern: features of %s are picked already. Clear the Objects "
-                "box (x) to pattern %s instead." % (self.body.Label, body.Label)
+                tr("⚠ One body per pattern: features of {body} are picked already. Clear the Objects "
+                "box (x) to pattern {other} instead.", body=self.body.Label, other=body.Label)
             )
             return False
         tip = body.Tip
         if tip is None or tip.Shape.isNull():
-            self.message.setText("⚠ %s has no solid to pattern yet." % body.Label)
+            self.message.setText(tr("⚠ {body} has no solid to pattern yet.", body=body.Label))
             return False
         old = self.body
         self.body = body
@@ -1863,10 +1872,10 @@ class PatternPanel(Panel):
         if obj.TypeId in pattern.LINE_TYPES + pattern.PLANE_TYPES:
             short = ""  # a datum axis or plane is used whole, wherever it was clicked
         if short.startswith("Vertex"):
-            self.message.setText("⚠ Pick an edge, a face or an axis, not a point.")
+            self.message.setText(tr("⚠ Pick an edge, a face or an axis, not a point."))
             return
         if obj.TypeId == "PartDesign::Body" and not short:
-            self.message.setText("⚠ Pick an edge, a face, an axis or a plane, not a whole body.")
+            self.message.setText(tr("⚠ Pick an edge, a face, an axis or a plane, not a whole body."))
             return
         ref = self._base_ref(obj, short)
         if ref is None:
@@ -1874,12 +1883,11 @@ class PatternPanel(Panel):
                 # the copies are of the body as it stands at the pattern (Fusion): an edge a
                 # later step made or moved (a Move of the original) did not exist there
                 self.message.setText(
-                    "⚠ That was made after this pattern: the copies are of %s as it was here. "
-                    "Pick an origin axis or plane, or an edge that was there already."
-                    % self.body.Label
+                    tr("⚠ That was made after this pattern: the copies are of {body} as it was here. "
+                    "Pick an origin axis or plane, or an edge that was there already.", body=self.body.Label)
                 )
                 return
-            self.message.setText("⚠ That belongs to the copies. Pick an edge of the original part.")
+            self.message.setText(tr("⚠ That belongs to the copies. Pick an edge of the original part."))
             return
         try:
             if name in ("direction", "direction2"):
@@ -1893,7 +1901,7 @@ class PatternPanel(Panel):
                     ref = (ref[0], short)
                 pattern.path_edges(ref)
         except PatternError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return
         self.options[name] = ref
         self.message.setText("")
@@ -2271,7 +2279,7 @@ class PatternPanel(Panel):
                 self._make_handles()
             self._update_dots()
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
 
     def _apply(self):
         self.waiting = ""
@@ -2294,7 +2302,7 @@ class PatternPanel(Panel):
         except PatternError as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "This pattern cannot be built: %s" % exc
+            self.error = tr("This pattern cannot be built: {error}", error=str(exc))
         if before is not None and before is not self.target:
             try:
                 pattern.set_light(before, False)  # replaced by another kind of step
@@ -2412,10 +2420,14 @@ class PatternPanel(Panel):
         light = ""
         if self.light and not self.waiting:
             copies = self._copies()
-            light = LIGHT_NOTE % (copies, "copy" if copies == 1 else "copies")
+            light = trn(
+                "Preview: {n} copy. Built when you press OK.",
+                "Preview: {n} copies. Built when you press OK.",
+                copies,
+            )
             if self.crowded:
                 light += "\n" + CROWDED_NOTE
-        self.info.setText("\n".join(t for t in (self.waiting, taken, light) if t))
+        self.info.setText(tjoin("\n", [t for t in (self.waiting, taken, light) if t]))
         if self.formula_error:
             self.message.setText("⚠ " + self.formula_error)
             return
@@ -2435,16 +2447,19 @@ class PatternPanel(Panel):
         objects = [ref for ref in self.options["objects"] if pattern.alive(ref[0])]
         self.options["objects"] = objects
         count = len(objects)
-        self.fields["objects"].set_text("%d selected" % count if count else "")
+        self.fields["objects"].set_text(tr("{count} selected", count=count) if count else "")
         names = []
         refs = [self.options.get(n) for n in ("direction", "direction2", "axis", "plane", "path")]
         titles = self._titles() if objects or any(refs) else {}
         for obj, sub in self._listed(objects):
             title = titles.get(obj.Name, obj.Label)
-            text = title if not sub else "%s of %s" % (sub.rstrip("0123456789"), title)
+            text = title
+            if sub:
+                element = known_text(sub.rstrip("0123456789"))
+                text = tr("{element} of {name}", element=element, name=title)
             if text not in names:
                 names.append(text)
-        self.objects_label.setText(", ".join(names[:6]) + (" ..." if len(names) > 6 else ""))
+        self.objects_label.setText(tjoin(", ", names[:6]) + (" ..." if len(names) > 6 else ""))
         for name in ("direction", "direction2", "axis", "plane", "path"):
             if name in self.fields:
                 self.fields[name].set_text(self._ref_text(self.options.get(name), titles))
@@ -2476,7 +2491,8 @@ class PatternPanel(Panel):
         if not ref[1]:
             return title or text  # a whole sketch as the path: "Sketch 3", as in the browser
         if title:
-            return "%s of %s" % (ref[1].rstrip("0123456789") or ref[1], title)
+            element = known_text(ref[1].rstrip("0123456789") or ref[1])
+            return tr("{element} of {name}", element=element, name=title)
         return text
 
     def _titles(self):
@@ -2728,7 +2744,7 @@ class PatternPanel(Panel):
         self.dirty = False
         self._apply()
         if self.waiting or self.target is None:
-            self.message.setText("⚠ " + (self.waiting or "Select what to pattern first."))
+            self.message.setText("⚠ " + (self.waiting or tr("Select what to pattern first.")))
             self.info.setText("")
             return False
         if self.error:
@@ -2813,12 +2829,12 @@ def _plain_formula_error(text):
     low = why.lower()
     if "not found" in low:
         return (
-            "%s is not a number or a parameter name. Type a number, a parameter "
-            "(Change Parameters) or a formula." % typed
+            tr("{typed} is not a number or a parameter name. Type a number, a parameter "
+            "(Change Parameters) or a formula.", typed=typed)
         )
     if "unit" in low:
-        return "%s has the wrong unit for this field." % typed
-    return "%s is not a number or a formula that can be worked out." % typed
+        return tr("{typed} has the wrong unit for this field.", typed=typed)
+    return tr("{typed} is not a number or a formula that can be worked out.", typed=typed)
 
 
 # -- commands ---------------------------------------------------------------------------------------
@@ -2873,7 +2889,7 @@ def start(kind, panel_class=None):
         return None
     doc = App.ActiveDocument
     if doc is None:
-        commands.tell("Open or start a design first.")
+        commands.tell(tr("Open or start a design first."))
         return None
     body = _selected_body(selection)
     if body is not None and body is not commands.active_body():
@@ -2895,8 +2911,7 @@ def start(kind, panel_class=None):
     no_solid = tip is None or tip.Shape.isNull() or not tip.Shape.Solids
     if surface is None and no_solid and not has_parts:
         commands.tell(
-            "%s needs a solid to repeat: make one first (Create Sketch, then Extrude)."
-            % pattern.TITLES[kind]
+            tr("{command} needs a solid to repeat: make one first (Create Sketch, then Extrude).", command=pattern.TITLES[kind])
         )
         return None
     panel = None
@@ -2938,19 +2953,19 @@ class _PatternCommand:
 class RectangularPatternCommand(_PatternCommand):
     kind = "rectangular"
     tip = (
-        "Repeat features, faces or a body in rows and columns: quantity and distance in one "
-        "or two directions, with a live preview and drag arrows"
+        tr("Repeat features, faces or a body in rows and columns: quantity and distance in one "
+        "or two directions, with a live preview and drag arrows")
     )
 
 
 class CircularPatternCommand(_PatternCommand):
     kind = "circular"
-    tip = "Repeat features, faces or a body around an axis: full circle, an angle or symmetric"
+    tip = tr("Repeat features, faces or a body around an axis: full circle, an angle or symmetric")
 
 
 class PatternOnPathCommand(_PatternCommand):
     kind = "path"
-    tip = "Repeat features, faces or a body along an edge or a sketch curve"
+    tip = tr("Repeat features, faces or a body along an edge or a sketch curve")
 
 
 def edit(feature):
@@ -3004,7 +3019,7 @@ def _remove_orphans(doc_name):
         doc = App.getDocument(doc_name)
         if not pattern.orphan_copies(doc):
             return  # an undo took the copies away with their pattern
-        doc.openTransaction("Delete pattern copies")
+        doc.openTransaction("Delete pattern copies")  # no-tr
         try:
             pattern.remove_orphans(doc)
         except Exception:

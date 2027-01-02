@@ -47,6 +47,7 @@ import importlib.util
 import os
 import re
 import sys
+import types
 from collections import OrderedDict, namedtuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -181,11 +182,18 @@ def alias_targets(item, aliases):
 
 # ------------------------------------------------------------------------------ Fission 180's menus
 def _load_ribbon_config(package):
-    """ribbon_config.py as a module of its own (it imports nothing, so no FreeCAD needed)."""
+    """ribbon_config.py of that package (it imports only i18n.py, so no FreeCAD needed)."""
+    parent = types.ModuleType("fission180_parity")
+    parent.__path__ = [package]
     path = os.path.join(package, "ribbon_config.py")
-    spec = importlib.util.spec_from_file_location("fission180_parity_ribbon_config", path)
+    spec = importlib.util.spec_from_file_location("fission180_parity.ribbon_config", path)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    sys.modules[parent.__name__] = parent
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        for name in [n for n in sys.modules if n.split(".")[0] == parent.__name__]:
+            del sys.modules[name]
     return module
 
 
@@ -200,9 +208,19 @@ def _walk(entries, scope, path):
             yield Entry(scope, path + (label,), label, entry.get("command") is not None)
 
 
+class _Untranslated(ast.NodeTransformer):
+    """tr("Text") read as "Text" (fission180/i18n.py); one with {places} is no fixed text, and stays."""
+
+    def visit_Call(self, node):
+        self.generic_visit(node)
+        if isinstance(node.func, ast.Name) and node.func.id == "tr" and node.args:
+            return node if any(k.arg != "about" for k in node.keywords) else node.args[0]
+        return node
+
+
 def _parse(package, filename):
     with open(os.path.join(package, filename), encoding="utf-8") as handle:
-        return ast.parse(handle.read(), filename)
+        return _Untranslated().visit(ast.parse(handle.read(), filename))
 
 
 def _module_value(tree, name):

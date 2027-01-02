@@ -24,6 +24,8 @@ from . import model as m
 from .board_ops import natural
 from .parts import draft
 from .sch_ops import Did, NotPossible
+from .. import find_words
+from ..i18n import tfmt, tjoin, tr, trn
 
 OWN = "Design"
 FISSION = parts.LIBRARY
@@ -72,12 +74,12 @@ def _said(one):
         texts += [f.value for f in one.fields]
     else:
         texts += [one.description, one.tags]
-    return " ".join(texts).lower()
+    return find_words.hay(*[find_words.known(text) for text in texts])
 
 
 def entries(design, text="", category=None):
     """[Entry]: the design's own first (group "In this design"), then Fission 180's by category."""
-    words, out = text.lower().split(), []
+    words, out = find_words.words(text), []
 
     def fits(one):
         said = _said(one)
@@ -86,11 +88,11 @@ def entries(design, text="", category=None):
     library = design.library
     if category in (None, "", "In this design"):
         own = [part for part in library.parts if is_own(design, part)]
-        out += [Entry("part", one.name, "In this design", one, True, gaps(design, one)) for one in own if fits(one)]
+        out += [Entry("part", one.name, tr("In this design"), one, True, gaps(design, one)) for one in own if fits(one)]
         used = {part.symbol for part in library.parts} | {part.footprint for part in library.parts}
         for kind, many in (("symbol", library.symbols), ("footprint", library.footprints)):
             out += [
-                Entry(kind, one.id, "In this design", one, True) for one in many
+                Entry(kind, one.id, tr("In this design"), one, True) for one in many
                 if one.id not in used and one.library != FISSION and not getattr(one, "power", "") and fits(one)
             ]
     if category != "In this design":
@@ -100,7 +102,7 @@ def entries(design, text="", category=None):
 
 
 def categories(design):
-    return (["In this design"] if any(one.own for one in entries(design, "", "In this design")) else []) + parts.categories()
+    return ([tr("In this design")] if any(one.own for one in entries(design, "", tr("In this design"))) else []) + parts.categories()
 
 
 def find(design, name):
@@ -112,14 +114,14 @@ def find(design, name):
             for one in shelf.parts:
                 if same(one.name):
                     return one
-    raise NotPossible("There is no part %s in the libraries." % name)
+    raise NotPossible(tr("There is no part {name} in the libraries.", name=name))
 
 
 def own(design, name):
     """The design's own Part of that name, to change; NotPossible for one of Fission 180's."""
     part = find(design, name)
     if not is_own(design, part):
-        raise NotPossible("%s is one of Fission 180's own parts: they stay as they are. Edit a copy of it." % part.name)
+        raise NotPossible(tr("{part} is one of Fission 180's own parts: they stay as they are. Edit a copy of it.", part=part.name))
     return part
 
 
@@ -168,11 +170,11 @@ def _free(name, taken):
 def _new_name(design, name, but=None):
     name = str(name or "").strip()
     if not name or not clean(name).strip("_"):
-        raise NotPossible("A part needs a name.")
+        raise NotPossible(tr("A part needs a name."))
     for shelf in shelves(design):
         for one in shelf.parts:
             if one is not but and one.name.lower() == name.lower():
-                raise NotPossible("There is a part %s already: give this one another name." % one.name)
+                raise NotPossible(tr("There is a part {name} already: give this one another name.", name=one.name))
     return name
 
 
@@ -185,7 +187,7 @@ def _footprint_name(design, name):
 
 
 # ----------------------------------------------------------------------------------------------- whole parts
-def new_part(design, name, prefix="U", description="", category="Own parts"):
+def new_part(design, name, prefix="U", description="", category=tr("Own parts")):
     """A part with an empty drawing and no package yet."""
     name = _new_name(design, name)
     symbol = m.Symbol(name=_symbol_name(design, name), library=OWN)
@@ -202,7 +204,7 @@ def new_part(design, name, prefix="U", description="", category="Own parts"):
 def _prefix(text):
     text = str(text or "").strip().rstrip("?")
     if not text or text[-1].isdigit() or any(c.isspace() for c in text):
-        raise NotPossible("The prefix is the letters before the number: R, U, J...")
+        raise NotPossible(tr("The prefix is the letters before the number: R, U, J..."))
     return text
 
 
@@ -210,23 +212,23 @@ def _copied(thing_, words):
     """What the copy of a thing says of where it is from."""
     license_, source = thing_.origin.get("license", ""), thing_.origin.get("source", "")
     if getattr(thing_, "library", "") == FISSION:
-        license_, source = parts.LICENSE, "Fission 180's own %s" % thing_.name
-    said = {"license": license_, "source": "copy of %s" % source if source and not source.startswith("copy of ") else source or words}
+        license_, source = parts.LICENSE, tr("Fission 180's own {name}", name=thing_.name)
+    said = {"license": license_, "source": tr("copy of {source}", source=source) if source and not source.startswith("copy of ") else source or words}
     return {key: value for key, value in said.items() if value}
 
 
 def copy_part(design, name, new_name=""):
     """A copy with a symbol and a footprint of its own, to edit: Did.thing is the new Part."""
     old = find(design, name)
-    new_name = _new_name(design, new_name or _free("%s copy" % old.name, {one.name for shelf in shelves(design) for one in shelf.parts}))
+    new_name = _new_name(design, new_name or _free("%s copy" % old.name, {one.name for shelf in shelves(design) for one in shelf.parts}))  # no-tr
     symbol, footprint = symbol_of(design, old), footprint_of(design, old)
     if symbol is None:
-        raise NotPossible("The part %s has the symbol %s, which is in no library here." % (old.name, old.symbol))
+        raise NotPossible(tr("The part {part} has the symbol {symbol}, which is in no library here.", part=old.name, symbol=old.symbol))
     part = old.copy()
     part.name = new_name
-    part.category = "Own parts" if not is_own(design, old) else old.category
+    part.category = tr("Own parts") if not is_own(design, old) else old.category
     if not is_own(design, old):
-        part.origin = {"license": parts.LICENSE, "source": "copy of Fission 180's own %s" % old.name}
+        part.origin = {"license": parts.LICENSE, "source": tr("copy of Fission 180's own {name}", name=old.name)}
     if part.value == old.name:
         part.value = new_name
     made = symbol.copy()
@@ -278,7 +280,7 @@ def delete_part(design, name):
     _tidy(design, part)
     count = len(_placed(design, part))
     if count:
-        did.notes.append(m.Fact("%s is out of the library. The %s in the schematic stay%s." % (part.name, "one" if count == 1 else "%d" % count, "s" if count == 1 else "")))
+        did.notes.append(m.Fact(trn("{part} is out of the library. The one in the schematic stays.", "{part} is out of the library. The {n} in the schematic stay.", count, part=part.name)))
     return did
 
 
@@ -287,10 +289,12 @@ def delete_drawing(design, kind, name):
     many = design.library.symbols if kind == "symbol" else design.library.footprints
     one = next((one for one in many if one.id == name), None)
     if one is None:
-        raise NotPossible("There is no %s %s in this design's library." % (kind, name))
+        if kind == "symbol":
+            raise NotPossible(tr("There is no symbol {name} in this design's library.", name=name))
+        raise NotPossible(tr("There is no footprint {name} in this design's library.", name=name))
     user = next((part.name for part in design.library.parts if name in (part.symbol, part.footprint)), None)
     if user:
-        raise NotPossible("The part %s uses it." % user)
+        raise NotPossible(tr("The part {part} uses it.", part=user))
     many.remove(one)
     return Did(removed=[one])
 
@@ -318,7 +322,7 @@ def own_symbol(design, name, did=None):
     part = own(design, name)
     symbol, library = sch_ops.find_symbol(shelves(design), part.symbol)
     if symbol is None:
-        raise NotPossible("The part %s has the symbol %s, which is in no library here." % (part.name, part.symbol))
+        raise NotPossible(tr("The part {part} has the symbol {symbol}, which is in no library here.", part=part.name, symbol=part.symbol))
     if library is design.library and symbol.library != FISSION:
         if symbol.extends:
             whole = sch_ops.flat(symbol, library)
@@ -331,7 +335,7 @@ def own_symbol(design, name, did=None):
     design.library.symbols.append(made)
     part.symbol = made.id
     if did is not None:
-        did.notes.append(m.Fact("%s has a symbol of its own now: Fission 180's %s stays as it is." % (part.name, symbol.name)))
+        did.notes.append(m.Fact(tr("{part} has a symbol of its own now: Fission 180's {symbol} stays as it is.", part=part.name, symbol=symbol.name)))
     return made
 
 
@@ -343,7 +347,7 @@ def own_footprint(design, name, did=None):
         return old
     if old is None:
         if part.footprint:
-            raise NotPossible("The footprint %s is in no library here: choose another one." % part.footprint)
+            raise NotPossible(tr("The footprint {footprint} is in no library here: choose another one.", footprint=part.footprint))
         made = m.Footprint(kind="smd")
         style = m.TextStyle(height=1_000_000, width=1_000_000, thickness=150_000)
         made.fields = [
@@ -354,7 +358,7 @@ def own_footprint(design, name, did=None):
         made = old.copy()
         made.origin = _copied(old, "")
         if did is not None:
-            did.notes.append(m.Fact("%s has a footprint of its own now: Fission 180's %s stays as it is." % (part.name, old.name)))
+            did.notes.append(m.Fact(tr("{part} has a footprint of its own now: Fission 180's {footprint} stays as it is.", part=part.name, footprint=old.name)))
     made.name, made.library = _footprint_name(design, part.name), OWN
     design.library.footprints.append(made)
     part.footprint = made.id
@@ -463,20 +467,20 @@ def _fill(pin, values):
     if "number" in values:
         number = str(values["number"]).strip()
         if not number or any(c.isspace() for c in number):
-            raise NotPossible("A pin needs a number without spaces: 1, A3...")
+            raise NotPossible(tr("A pin needs a number without spaces: 1, A3..."))
         pin.number = number
     if "name" in values:
         pin.name = str(values["name"] or "").strip() or "~"
     if values.get("kind"):
         if values["kind"] not in m.PIN_KINDS:
-            raise NotPossible("A pin cannot be “%s”: %s." % (values["kind"], ", ".join(m.PIN_KINDS)))
+            raise NotPossible(tr("A pin cannot be “{kind}”: {kinds}.", kind=values["kind"], kinds=", ".join(m.PIN_KINDS)))
         pin.kind = values["kind"]
     if values.get("shape"):
         if values["shape"] not in m.PIN_SHAPES:
-            raise NotPossible("A pin cannot be drawn as “%s”: %s." % (values["shape"], ", ".join(m.PIN_SHAPES)))
+            raise NotPossible(tr("A pin cannot be drawn as “{shape}”: {shapes}.", shape=values["shape"], shapes=", ".join(m.PIN_SHAPES)))
         pin.shape = values["shape"]
     if "length" in values:
-        pin.length = _whole(values["length"], "The pin's length", 0, 50_800_000)
+        pin.length = _whole(values["length"], tr("The pin's length"), 0, 50_800_000)
     if "hidden" in values:
         pin.hidden = bool(values["hidden"])
 
@@ -484,7 +488,7 @@ def _fill(pin, values):
 def _whole(value, what, low, high):
     value = int(round(value))
     if not low <= value <= high:
-        raise NotPossible("%s is between %g and %g mm." % (what, low / 1e6, high / 1e6))
+        raise NotPossible(tr("{what} is between {low} and {high} mm.", what=what, low="%g" % (low / 1e6), high="%g" % (high / 1e6)))
     return value
 
 
@@ -493,11 +497,11 @@ def set_pins(design, name, rows):
     did = Did()
     symbol = own_symbol(design, name, did)
     if symbol.units > 1:
-        raise NotPossible("%s has %d units: change its pins one by one." % (symbol.name, symbol.units))
+        raise NotPossible(tr("{symbol} has {units} units: change its pins one by one.", symbol=symbol.name, units=symbol.units))
     names = [str(row.get("number", "")).strip() for row in rows]
     twice = next((n for k, n in enumerate(names) if n in names[:k]), None)
     if twice:
-        raise NotPossible("Pin %s is there twice." % twice)
+        raise NotPossible(tr("Pin {number} is there twice.", number=twice))
     draw_box(symbol, rows)
     _forget_pins(design, name, symbol)
     did.changed.append(symbol)
@@ -530,7 +534,7 @@ def add_pin(design, name, number="", label="", kind="passive", side="", at=None,
     symbol = own_symbol(design, name, did)
     number = str(number).strip() or next_number(p.number for p in symbol.pins)
     if any(p.number == number for p in symbol.pins):
-        raise NotPossible("Pin %s is there already." % number)
+        raise NotPossible(tr("Pin {number} is there already.", number=number))
     pin = m.Pin()
     _fill(pin, {"number": number, "name": label, "kind": kind, "length": length, "shape": shape})
     pin.unit = unit if symbol.units > 1 else 0
@@ -582,7 +586,7 @@ def set_pin(design, name, index, /, **values):
         if "number" in values:
             new = str(values["number"]).strip()
             if any(one.number == new for k, one in enumerate(symbol.pins) if k != n):
-                raise NotPossible("Pin %s is there already." % new)
+                raise NotPossible(tr("Pin {number} is there already.", number=new))
             renamed[pin.number] = new
         inner = _inner(pin)
         _fill(pin, values)
@@ -658,12 +662,12 @@ def read_pins(text):
             elif low in auto_symbol.SIDES:
                 row["side"] = low
             elif low:
-                raise NotPossible("Line %d: “%s” is no kind of pin (input, output, power_in, passive...) and no side." % (count, cell))
+                raise NotPossible(tr("Line {line}: “{word}” is no kind of pin (input, output, power_in, passive...) and no side.", line=count, word=cell))
         if not row["number"]:
-            raise NotPossible("Line %d has no pin number." % count)
+            raise NotPossible(tr("Line {line} has no pin number.", line=count))
         rows.append(row)
     if not rows:
-        raise NotPossible("There are no pins in that text.")
+        raise NotPossible(tr("There are no pins in that text."))
     return rows
 
 
@@ -672,9 +676,9 @@ def redraw_box(design, name):
     did = Did()
     symbol = own_symbol(design, name, did)
     if symbol.units > 1:
-        raise NotPossible("%s has %d units: only a symbol of one unit draws itself." % (symbol.name, symbol.units))
+        raise NotPossible(tr("{symbol} has {units} units: only a symbol of one unit draws itself.", symbol=symbol.name, units=symbol.units))
     if not symbol.pins:
-        raise NotPossible("There are no pins yet.")
+        raise NotPossible(tr("There are no pins yet."))
     box = next((one for one in symbol.graphics if one.kind == "rect"), None)
     symbol.graphics = [one for one in symbol.graphics if one is not box]
     draw_box(symbol)
@@ -685,7 +689,7 @@ def redraw_box(design, name):
 # ----------------------------------------------------------------------------------------------- the footprint
 def footprint_names(design, text=""):
     """[(id, description)] of all footprints that fit the words."""
-    words = text.lower().split()
+    words = find_words.words(text)
     seen, out = set(), []
     for shelf in shelves(design):
         for one in shelf.footprints:
@@ -702,7 +706,7 @@ def use_footprint(design, name, footprint):
     if footprint:
         found = sch_ops.find_footprint(shelves(design), footprint)
         if found is None:
-            raise NotPossible("There is no footprint %s in the libraries." % footprint)
+            raise NotPossible(tr("There is no footprint {footprint} in the libraries.", footprint=footprint))
         footprint = found.id
     did = Did(changed=[part])
     part.footprint = footprint
@@ -726,8 +730,8 @@ def use_family(design, name, family, values=None):
     old, part.footprint = part.footprint, ""
     _tidy_footprint(design, old)
     made.library, made.name = OWN, _footprint_name(design, made.name or part.name)
-    words = ", ".join("%s %s" % (one.label.lower(), said[one.key]) for one in maker.fields)
-    made.origin = {"source": "made in this design by Fission 180's package generator: %s (%s)" % (maker.title, words)}
+    words = tjoin(", ", [tfmt("{label} {value}", label=one.label.lower(), value=said[one.key]) for one in maker.fields])
+    made.origin = {"source": tr("made in this design by Fission 180's package generator: {package} ({sizes})", package=maker.title, sizes=words)}
     design.library.footprints.append(made)
     part.footprint, part.pads = made.id, {}
     did = Did(changed=[part], added=[made])
@@ -740,7 +744,7 @@ def parts_family(name):
 
     found = packages.FAMILIES.get(name) or next((one for one in packages.FAMILIES.values() if one.title.lower() == str(name).lower()), None)
     if found is None:
-        raise NotPossible("There is no package family %s." % name)
+        raise NotPossible(tr("There is no package family {family}.", family=name))
     return found
 
 
@@ -750,23 +754,23 @@ def _kind(footprint):
 
 def _pad(kind, number, x, y, width, height, drill, shape, slot, angle, back=False):
     if kind not in ("smd", "thru", "npth"):
-        raise NotPossible("A pad is smd, thru or npth (a hole without copper).")
-    drill = _whole(drill or 0, "The hole", 0, 100_000_000)
-    slot = _whole(slot or 0, "The slot", 0, 100_000_000)
+        raise NotPossible(tr("A pad is smd, thru or npth (a hole without copper)."))
+    drill = _whole(drill or 0, tr("The hole"), 0, 100_000_000)
+    slot = _whole(slot or 0, tr("The slot"), 0, 100_000_000)
     if kind == "npth":
         width = height = 0
         if not drill:
-            raise NotPossible("A hole needs its diameter.")
+            raise NotPossible(tr("A hole needs its diameter."))
         width, height, shape, number = drill, slot or drill, "oval" if slot and slot != drill else "circle", ""
-    width = _whole(width, "The pad's width", 10_000, 200_000_000)
-    height = _whole(height or width, "The pad's height", 10_000, 200_000_000)
+    width = _whole(width, tr("The pad's width"), 10_000, 200_000_000)
+    height = _whole(height or width, tr("The pad's height"), 10_000, 200_000_000)
     if kind == "thru":
         if not drill:
-            raise NotPossible("A PTH pad needs a hole.")
+            raise NotPossible(tr("A PTH pad needs a hole."))
         if drill >= width or (slot or drill) >= height:
-            raise NotPossible("The hole is as wide as the pad: no copper would be left.")
+            raise NotPossible(tr("The hole is as wide as the pad: no copper would be left."))
     if shape not in ("circle", "rect", "oval", "roundrect"):
-        raise NotPossible("A pad is a circle, rect, oval or roundrect.")
+        raise NotPossible(tr("A pad is a circle, rect, oval or roundrect."))
     layers = draft.THRU if kind != "smd" else [one.replace("F.", "B.") for one in draft.FRONT] if back else draft.FRONT
     if shape == "circle":
         height = width
@@ -799,13 +803,13 @@ def pad_row(design, name, count, pitch, x=0, y=0, rows=1, row_gap=0, order="roun
     "round" goes down the first and up the second (an IC), "zigzag" goes from row to row (a header)."""
     count, rows = int(count), int(rows)
     if not 1 <= count <= 500:
-        raise NotPossible("A row has between 1 and 500 pads.")
+        raise NotPossible(tr("A row has between 1 and 500 pads."))
     if rows not in (1, 2):
-        raise NotPossible("One or two rows.")
+        raise NotPossible(tr("One or two rows."))
     if order not in ORDERS:
-        raise NotPossible("The order is round or zigzag.")
-    pitch = _whole(pitch, "The pitch", 50_000, 100_000_000) if count > 1 else 0
-    row_gap = _whole(row_gap, "The distance of the rows", 50_000, 300_000_000) if rows == 2 else 0
+        raise NotPossible(tr("The order is round or zigzag."))
+    pitch = _whole(pitch, tr("The pitch"), 50_000, 100_000_000) if count > 1 else 0
+    row_gap = _whole(row_gap, tr("The distance of the rows"), 50_000, 300_000_000) if rows == 2 else 0
     along = [-(count - 1) * pitch // 2 + n * pitch for n in range(count)]
     places = [(-row_gap // 2, a) for a in along]
     if rows == 2 and order == "round":
@@ -823,7 +827,7 @@ def pad_row(design, name, count, pitch, x=0, y=0, rows=1, row_gap=0, order="roun
         dx, dy = (across, a) if down else (a, -across)
         label = "%s%d" % (letters, first + n)
         if label in have:
-            raise NotPossible("Pad %s is there already." % label)
+            raise NotPossible(tr("Pad {number} is there already.", number=label))
         did.added += add_pad(design, name, x + dx, y + dy, number=label, **pad).added
     return did
 
@@ -835,7 +839,7 @@ def set_pad(design, name, index, /, **values):
     for n in [index] if isinstance(index, int) else list(index):
         old = footprint.pads[n]
         if old.shape in ("custom", "trapezoid") and {"width", "height", "shape", "kind", "drill"} & set(values):
-            raise NotPossible("Pad %s has a shape of its own: it can be moved, turned and numbered, not resized." % old.number)
+            raise NotPossible(tr("Pad {number} has a shape of its own: it can be moved, turned and numbered, not resized.", number=old.number))
         now = {
             "kind": old.kind if old.kind in ("smd", "thru", "npth") else "smd", "number": old.number, "x": old.x, "y": old.y, "width": old.width,
             "height": old.height, "drill": old.drill, "shape": old.shape, "slot": old.drill_height, "angle": old.angle, "back": "B.Cu" in old.layers and "F.Cu" not in old.layers,
@@ -887,9 +891,9 @@ def draw_outline(design, name, width, length, yard=250_000, silk=True):
     footprint = own_footprint(design, name, did)
     box = pads_box(footprint)
     if box is None:
-        raise NotPossible("There are no pads yet: put them first.")
-    width, length = _whole(width, "The body's width", 100_000, 300_000_000), _whole(length, "The body's length", 100_000, 300_000_000)
-    drawn = draft.Draft(footprint.name, excess=_whole(yard, "The courtyard's distance", 0, 20_000_000) / 1e6)
+        raise NotPossible(tr("There are no pads yet: put them first."))
+    width, length = _whole(width, tr("The body's width"), 100_000, 300_000_000), _whole(length, tr("The body's length"), 100_000, 300_000_000)
+    drawn = draft.Draft(footprint.name, excess=_whole(yard, tr("The courtyard's distance"), 0, 20_000_000) / 1e6)
     drawn.made.pads = footprint.pads
     x, y, w, h = (box[0] + box[2]) / 2e6, (box[1] + box[3]) / 2e6, width / 2e6, length / 2e6
     drawn.body(x - w, y - h, x + w, y + h, silk=silk)
@@ -914,7 +918,7 @@ def draw_outline(design, name, width, length, yard=250_000, silk=True):
             old.x, old.y, old.layer = new.x, new.y, old.layer or new.layer
     did.changed.append(footprint)
     if gone:
-        did.notes.append(m.Fact("The outline, silkscreen and courtyard that were there are replaced."))
+        did.notes.append(m.Fact(tr("The outline, silkscreen and courtyard that were there are replaced.")))
     return did
 
 
@@ -927,8 +931,8 @@ def draw_courtyard(design, name, away=250_000):
     boxes = [pads_box(footprint)] + [board_ops.graphic_box(one, texts=False) for one in footprint.graphics if one.layer in ("F.Fab", "F.SilkS") and one.kind not in ("text", "textbox")]
     boxes = [box for box in boxes if box]
     if not boxes:
-        raise NotPossible("There are no pads and no outline yet.")
-    step, away = 10_000, _whole(away, "The courtyard's distance", 0, 20_000_000)
+        raise NotPossible(tr("There are no pads and no outline yet."))
+    step, away = 10_000, _whole(away, tr("The courtyard's distance"), 0, 20_000_000)
     low = [(min(box[k] for box in boxes) - away) // step * step for k in (0, 1)]
     high = [-((-max(box[k] for box in boxes) - away) // step * step) for k in (2, 3)]
     footprint.graphics = [one for one in footprint.graphics if one.layer != "F.CrtYd"]
@@ -941,7 +945,7 @@ def draw_courtyard(design, name, away=250_000):
 # ----------------------------------------------------------------------------------------------- drawings, moving, deleting
 def _side(design, name, side, did):
     if side not in ("symbol", "footprint"):
-        raise NotPossible("There is nothing to draw on here.")
+        raise NotPossible(tr("There is nothing to draw on here."))
     return own_symbol(design, name, did) if side == "symbol" else own_footprint(design, name, did)
 
 
@@ -964,7 +968,7 @@ def set_graphic(design, name, side, index, **values):
     for n in [index] if isinstance(index, int) else list(index):
         for key, value in values.items():
             if key not in ("points", "width", "fill", "layer", "text", "angle", "style"):
-                raise NotPossible("A drawing has no %s." % key)
+                raise NotPossible(tr("A drawing has no {key}.", key=key))
             setattr(owner.graphics[n], key, value)
         did.changed.append(owner.graphics[n])
     return did
@@ -1012,7 +1016,7 @@ def move_things(owner, keys, dx=0, dy=0, turns=0, flip=False, about=None):
                 one.angle = (one.angle + 90 * turns) % 360
             continue
         if isinstance(one, m.Pad) and flip and (one.shape in ("custom", "trapezoid") or one.chamfers):
-            raise NotPossible("Pad %s has a shape of its own: it cannot be turned over here." % one.number)
+            raise NotPossible(tr("Pad {number} has a shape of its own: it cannot be turned over here.", number=one.number))
         one.x, one.y = put(one.x, one.y)
         if isinstance(one, m.Pin):
             one.angle = ((180 - one.angle if flip else one.angle) + 90 * turns) % 360
@@ -1031,7 +1035,7 @@ def delete(design, name, side, keys):
     itself = side == "symbol" and draws_itself(owner)
     gone = [one for one in (thing(owner, key) for key in keys if key[0] != "field") if one is not None]
     if not gone and any(key[0] == "field" for key in keys):
-        raise NotPossible("The name and the value belong to every part: they can be moved, not deleted.")
+        raise NotPossible(tr("The name and the value belong to every part: they can be moved, not deleted."))
     marks = {id(one) for one in gone}
     kept = [one for one in owner.graphics if id(one) not in marks]
     if side == "symbol":
@@ -1074,18 +1078,18 @@ def gaps(design, name):
     except NotPossible as exc:
         return [(True, str(exc))]
     if symbol is None:
-        return [(True, "The symbol %s is in no library here." % part.symbol)]
+        return [(True, tr("The symbol {symbol} is in no library here.", symbol=part.symbol))]
     out = []
     if not symbol.pins:
-        out.append((not symbol.graphics, "The symbol has no pins%s." % ("" if symbol.graphics else " yet")))
+        out.append((not symbol.graphics, tr("The symbol has no pins.") if symbol.graphics else tr("The symbol has no pins yet.")))
     numbers = [pin.number for pin in symbol.pins]
     for number in sorted({n for k, n in enumerate(numbers) if n in numbers[:k] and symbol.units == 1 and symbol.bodies == 1}, key=natural):
-        out.append((True, "Two pins have the number %s." % number))
+        out.append((True, tr("Two pins have the number {number}.", number=number)))
     if not part.footprint:
-        return out + [(False, "It has no footprint: it can stand in the schematic, not on the board.")]
+        return out + [(False, tr("It has no footprint: it can stand in the schematic, not on the board."))]
     footprint = footprint_of(design, part)
     if footprint is None:
-        return out + [(True, "The footprint %s is in no library here." % part.footprint)]
+        return out + [(True, tr("The footprint {footprint} is in no library here.", footprint=part.footprint))]
     return out + _pad_gaps(part, symbol, footprint)
 
 
@@ -1093,7 +1097,7 @@ def _pad_gaps(part, symbol, footprint):
     out = []
     pads = {p.number for p in footprint.pads if p.number}
     if not pads:
-        return [(True, "The footprint has no pads yet.")] if symbol.pins else []
+        return [(True, tr("The footprint has no pads yet."))] if symbol.pins else []
     joined, open_, lost = {}, [], []
     kinds = {}
     for pin in symbol.pins:
@@ -1101,37 +1105,32 @@ def _pad_gaps(part, symbol, footprint):
     for pin, many in connections(part, symbol, footprint).items():
         words = pin if kinds[pin].name in ("~", "", pin) else "%s (%s)" % (pin, kinds[pin].name)
         there = [p for p in many if p in pads]
-        lost += ["%s to pad %s" % (words, p) for p in many if p not in pads]
+        lost += [tr("{pin} to pad {pad}", pin=words, pad=p) for p in many if p not in pads]
         if not there:
             open_.append((words, kinds[pin].kind == "no_connect"))
         for pad in there:
             joined.setdefault(pad, []).append(words)
     must = [words for words, free in open_ if not free]
     if must:
-        out.append((True, "%s %s no pad." % (_listed("Pin", must), "has" if len(must) == 1 else "have")))
+        out.append((True, trn("Pin {pins} has no pad.", "Pins {pins} have no pad.", len(must), pins=m.some(must, 8))))
     free = [words for words, free in open_ if free]
     if free:
-        out.append((False, "%s without a pad, and not to be connected." % _listed("Pin", free)))
+        out.append((False, trn("Pin {pins} without a pad, and not to be connected.", "Pins {pins} without a pad, and not to be connected.", len(free), pins=m.some(free, 8))))
     if lost:
-        out.append((True, "Connected with pads that are not there: %s." % ", ".join(lost[:6])))
+        out.append((True, tr("Connected with pads that are not there: {pads}.", pads=tjoin(", ", lost[:6]))))
     for pad, pins in sorted(joined.items(), key=lambda one: natural(one[0])):
         if len(pins) > 1:
-            out.append((True, "Pad %s is connected with the pins %s." % (pad, " and ".join(pins))))
+            out.append((True, tr("Pad {pad} is connected with the pins {pins}.", pad=pad, pins=m.and_all(pins))))
     alone = sorted(pads - set(joined), key=natural)
     if alone:
-        out.append((False, "%s %s no pin: no net will reach %s." % (_listed("Pad", alone), "has" if len(alone) == 1 else "have", "it" if len(alone) == 1 else "them")))
+        out.append((False, trn("Pad {pads} has no pin: no net will reach it.", "Pads {pads} have no pin: no net will reach them.", len(alone), pads=m.some(alone, 8))))
     return out
-
-
-def _listed(word, names):
-    text = ", ".join(names[:8]) + (" and %d more" % (len(names) - 8) if len(names) > 8 else "")
-    return "%s%s %s" % (word, "" if len(names) == 1 else "s", text)
 
 
 def why_not(design, name):
     """Why a part cannot be placed, "" when it can."""
     serious = [text for bad, text in gaps(design, name) if bad]
-    return "" if not serious else "%s is not finished: %s" % (find(design, name).name, " ".join(serious))
+    return "" if not serious else tr("{part} is not finished: {problems}", part=find(design, name).name, problems=tjoin(" ", serious))
 
 
 def unfinished(part, symbol, footprint):
@@ -1139,10 +1138,10 @@ def unfinished(part, symbol, footprint):
     theirs = _theirs(part.name)
     if theirs is not None and theirs.to_dict() == part.to_dict():
         return ""
-    serious = [] if symbol.pins or symbol.graphics else ["The symbol has no pins yet."]
+    serious = [] if symbol.pins or symbol.graphics else [tr("The symbol has no pins yet.")]
     if footprint is not None:
         serious += [text for bad, text in _pad_gaps(part, symbol, footprint) if bad]
-    return "" if not serious else "%s is not finished: %s" % (part.name, " ".join(serious))
+    return "" if not serious else tr("{part} is not finished: {problems}", part=part.name, problems=tjoin(" ", serious))
 
 
 def connect(design, name, pin, pads):
@@ -1150,21 +1149,21 @@ def connect(design, name, pin, pads):
     part = own(design, name)
     symbol, footprint = symbol_of(design, part), footprint_of(design, part)
     if footprint is None:
-        raise NotPossible("%s has no footprint yet." % part.name)
+        raise NotPossible(tr("{part} has no footprint yet.", part=part.name))
     pin, pads = str(pin), [str(p) for p in ([pads] if isinstance(pads, str) else pads)]
     now = connections(part, symbol, footprint)
     if pin not in now:
-        raise NotPossible("There is no pin %s." % pin)
+        raise NotPossible(tr("There is no pin {pin}.", pin=pin))
     there = {p.number for p in footprint.pads if p.number}
     missing = [p for p in pads if p not in there]
     if missing:
-        raise NotPossible("There is no pad %s." % ", ".join(missing))
+        raise NotPossible(tr("There is no pad {pads}.", pads=", ".join(missing)))
     did = Did(changed=[part])
     for other, many in now.items():
         taken = [p for p in many if p in pads]
         if other != pin and taken:
             _join(part, other, [p for p in many if p not in pads])
-            did.notes.append("Pad %s was connected with pin %s." % (", ".join(taken), other))
+            did.notes.append(tr("Pad {pad} was connected with pin {pin}.", pad=", ".join(taken), pin=other))
     _join(part, pin, list(dict.fromkeys(pads)))
     return did
 
@@ -1174,7 +1173,7 @@ def connect_by_name(design, name):
     part = own(design, name)
     symbol, footprint = symbol_of(design, part), footprint_of(design, part)
     if footprint is None:
-        raise NotPossible("%s has no footprint yet." % part.name)
+        raise NotPossible(tr("{part} has no footprint yet.", part=part.name))
     pads = {p.number for p in footprint.pads if p.number}
     part.pads = {}
     taken = set()
@@ -1211,7 +1210,7 @@ def set_info(design, name, key, value):
     elif key.strip() and key.lower() not in [one.lower() for one in STANDARD]:
         part.fields = {k: v for k, v in dict(part.fields, **{key.strip(): value}).items() if v}
     else:
-        raise NotPossible("There is no field %s." % key)
+        raise NotPossible(tr("There is no field {field}.", field=key))
     did.changed.append(part)
     return did
 
@@ -1223,24 +1222,24 @@ def set_spice(design, name, device, pins=(), model="", card=""):
         part.spice = {}
         return Did(changed=[part])
     if device not in DEVICES:
-        raise NotPossible("SPICE's letter is one of %s." % ", ".join(DEVICES))
+        raise NotPossible(tr("SPICE's letter is one of {letters}.", letters=", ".join(DEVICES)))
     symbol = symbol_of(design, part)
     there = {pin.number for pin in symbol.pins}
     pins = [str(p).strip() for p in (pins.replace(",", " ").split() if isinstance(pins, str) else pins)] or sorted(there, key=natural)
     lost = [p for p in pins if p not in there]
     if lost:
-        raise NotPossible("There is no pin %s." % ", ".join(lost))
+        raise NotPossible(tr("There is no pin {pins}.", pins=", ".join(lost)))
     if len(set(pins)) != len(pins):
-        raise NotPossible("A pin is there twice.")
+        raise NotPossible(tr("A pin is there twice."))
     if len(pins) < (DEVICES[device] or 1) or DEVICES[device] == 2 and len(pins) != 2:
-        raise NotPossible("A %s has %d nodes: name that many pins, in their order." % (device, DEVICES[device] or 1))
+        raise NotPossible(trn("A {device} has {n} node: name that many pins, in their order.", "A {device} has {n} nodes: name that many pins, in their order.", DEVICES[device] or 1, device=device))
     said = {"device": device, "pins": pins}
     if device not in "RCL":
         model, card = str(model).strip(), str(card).strip()
         if not model:
-            raise NotPossible("The model's name is missing.")
+            raise NotPossible(tr("The model's name is missing."))
         if card and model.lower() not in [w.lower() for line in card.splitlines() for w in line.replace("(", " ").split()[1:2]]:
-            raise NotPossible("The model text does not define %s: it needs a line .model %s ... or .subckt %s ..." % (model, model, model))
+            raise NotPossible(tr("The model text does not define {model}: it needs a line .model {model} ... or .subckt {model} ...", model=model))
         said["model"] = model
         if card:
             said["card"] = card
@@ -1257,14 +1256,14 @@ def set_model(design, name, path=None, offset=None, rotate=None, scale=None, ind
         footprint.models.append(m.Model3D())
         index = len(footprint.models) - 1
     if index >= len(footprint.models):
-        raise NotPossible("It has no 3D model yet.")
+        raise NotPossible(tr("It has no 3D model yet."))
     one = footprint.models[index]
     if path is not None:
         one.path = path
     for key, value in (("offset", offset), ("rotate", rotate), ("scale", scale)):
         if value is not None:
             if len(value) != 3 or any(abs(float(v)) > 1e4 for v in value) or key == "scale" and any(float(v) <= 0 for v in value):
-                raise NotPossible("The %s is three numbers: x, y, z." % key)
+                raise NotPossible(tr("The {key} is three numbers: x, y, z.", key=key))
             setattr(one, key, [round(float(v), 6) for v in value])
     did.changed.append(footprint)
     return did
@@ -1274,7 +1273,7 @@ def remove_model(design, name, index=0):
     did = Did()
     footprint = own_footprint(design, name, did)
     if index >= len(footprint.models):
-        raise NotPossible("It has no 3D model.")
+        raise NotPossible(tr("It has no 3D model."))
     did.removed.append(footprint.models.pop(index))
     return did
 
@@ -1360,20 +1359,25 @@ def update_placed(design, names=None):
             if any(two is one for two in untouched):  # (a hand put none of its texts elsewhere: they go with the new drawing)
                 sch_ops.place_fields(design, one)
         now = {(id(one), pin.number): (x, y) for _file, one in placed for pin, x, y in sch_ops.pin_places(design, one)}
-        moved += ["%s pin %s" % (m.field_value(one, "Reference"), number) for (one, number, spot) in before if now.get((id(one), number)) != spot]
+        moved += [tr("{part} pin {number}", part=m.field_value(one, "Reference"), number=number) for (one, number, spot) in before if now.get((id(one), number)) != spot]  # no-tr
     count = _update_board(design, references, did, sync)
     if design.board.footprints and references:
         did.board = sync.follow(design)
         did.notes += did.board.notes
     if not did.changed:
-        did.notes.append(m.Fact("None of them is placed."))
+        did.notes.append(m.Fact(tr("None of them is placed.")))
         return did
-    did.notes.insert(0, m.Fact("%d placed part%s brought up to date%s." % (len(references), "" if len(references) == 1 else "s", ", %d package%s on the board changed" % (count, "" if count == 1 else "s") if count else "")))
+    if not count:
+        words = trn("{n} placed part brought up to date.", "{n} placed parts brought up to date.", len(references))
+    elif count == 1:
+        words = trn("{n} placed part brought up to date, 1 package on the board changed.", "{n} placed parts brought up to date, 1 package on the board changed.", len(references))
+    else:
+        words = trn("{n} placed part brought up to date, {count} packages on the board changed.", "{n} placed parts brought up to date, {count} packages on the board changed.", len(references), count=count)
+    did.notes.insert(0, m.Fact(words))
     if moved:
-        words = ", ".join(moved[:6]) + (" and %d more" % (len(moved) - 6) if len(moved) > 6 else "")
-        did.notes.append("%s: at another place now, the net did not follow. Draw it anew, then run the ERC." % words)
+        did.notes.append(tr("{pins}: at another place now, the net did not follow. Draw it anew, then run the ERC.", pins=m.some(moved)))
     if count:
-        did.notes.append("Traces stay where they are: look at them, or run the DRC.")
+        did.notes.append(tr("Traces stay where they are: look at them, or run the DRC."))
     return did
 
 
@@ -1468,7 +1472,7 @@ def take_in(design, library, names=None, license="", source="", replace=False):
     chosen = lambda one: names is None or one.id in names  # noqa: E731
     symbols, footprints = [one for one in library.symbols if chosen(one)], [one for one in library.footprints if chosen(one)]
     if not symbols and not footprints:
-        raise NotPossible("Nothing was chosen.")
+        raise NotPossible(tr("Nothing was chosen."))
     clash, same, drawn_as = [], 0, 0
 
     mixed = {field: len(_states(library, field)) > 1 for field in ("License", "Source")}
@@ -1531,7 +1535,7 @@ def take_in(design, library, names=None, license="", source="", replace=False):
                     own_.parts.append(part)
                 did.added.append(part)
                 if given.footprint and not part.footprint:
-                    did.notes.append("%s: its footprint %s is in no library here: choose one." % (part.name, given.footprint))
+                    did.notes.append(tr("{part}: its footprint {footprint} is in no library here: choose one.", part=part.name, footprint=given.footprint))
             continue
         part = part_of(made)
         part.name, part.footprint = old.name if old else name, _there(design, part.footprint)
@@ -1542,19 +1546,19 @@ def take_in(design, library, names=None, license="", source="", replace=False):
         did.added.append(part)
         wanted = m.field_value(made, "Footprint")
         if wanted and not part.footprint:
-            did.notes.append("%s: its footprint %s is in no library here: choose one." % (part.name, wanted))
+            did.notes.append(tr("{part}: its footprint {footprint} is in no library here: choose one.", part=part.name, footprint=wanted))
     if len(did.notes) > 6:
-        did.notes[5:] = ["%d more parts have a footprint that is in no library here." % (len(did.notes) - 5)]
+        did.notes[5:] = [trn("{n} more part has a footprint that is in no library here.", "{n} more parts have a footprint that is in no library here.", len(did.notes) - 5)]
     count = [sum(isinstance(one, kind) for one in did.added) for kind in (m.Symbol, m.Footprint)]
-    did.notes.insert(0, m.Fact("Taken in: %d symbol%s, %d footprint%s." % (count[0], "" if count[0] == 1 else "s", count[1], "" if count[1] == 1 else "s")))
+    did.notes.insert(0, m.Fact(tr("Taken in: {symbols}, {footprints}.", symbols=trn("{n} symbol", "{n} symbols", count[0]), footprints=trn("{n} footprint", "{n} footprints", count[1]))))
     if drawn_as:
-        did.notes.append(m.Fact("%d symbol%s drawn as another one %s a drawing of %s own now." % (drawn_as, "" if drawn_as == 1 else "s", "has" if drawn_as == 1 else "have", "its" if drawn_as == 1 else "their")))
+        did.notes.append(m.Fact(trn("{n} symbol drawn as another one has a drawing of its own now.", "{n} symbols drawn as another one have a drawing of their own now.", drawn_as)))
     if same:
-        did.notes.append(m.Fact("%d were here already, just the same." % same))
+        did.notes.append(m.Fact(tr("{count} were here already, just the same.", count=same)))
     if clash:
-        did.notes.append("Here already and different, left as %s: %s." % ("it is" if len(clash) == 1 else "they are", ", ".join(clash[:6]) + (" and %d more" % (len(clash) - 6) if len(clash) > 6 else "")))
+        did.notes.append(trn("Here already and different, left as it is: {names}.", "Here already and different, left as they are: {names}.", len(clash), names=m.some(clash)))
     if not license:
-        did.notes.append("Their license is not stated: the parts show that.")
+        did.notes.append(tr("Their license is not stated: the parts show that."))
     return did
 
 
@@ -1667,7 +1671,7 @@ def models_of(design, part):
 
 def _from(one, loan):
     if not one.origin.get("source"):
-        one.origin = dict(one.origin, source="%s, library %s" % (loan.title, loan.id.split(":")[0]))
+        one.origin = dict(one.origin, source=tr("{source}, library {library}", source=loan.title, library=loan.id.split(":")[0]))
 
 
 def came_ids(design):
@@ -1706,9 +1710,9 @@ def renew(design, loans):
         part.came = _came(design, part, loan)
         did.changed.append(part)
     if did.changed:
-        did.notes.append(m.Fact("New from the libraries: %s." % _some([one.name for one in did.changed])))
+        did.notes.append(m.Fact(tr("New from the libraries: {parts}.", parts=m.some([one.name for one in did.changed]))))
     if kept:
-        did.notes.append("Changed in this design, left as %s: %s." % ("it is" if len(kept) == 1 else "they are", _some(kept)))
+        did.notes.append(trn("Changed in this design, left as it is: {names}.", "Changed in this design, left as they are: {names}.", len(kept), names=m.some(kept)))
     return did
 
 
@@ -1716,10 +1720,6 @@ def _from_loan(one, loan):
     made = one.copy()
     _from(made, loan)
     return made
-
-
-def _some(names, most=6):
-    return ", ".join(names[:most]) + (" and %d more" % (len(names) - most) if len(names) > most else "")
 
 
 def _there(design, name):
@@ -1739,7 +1739,7 @@ def to_write(design, names, nickname=""):
         part = find(design, name)
         symbol, footprint = symbol_of(design, part), footprint_of(design, part)
         if symbol is None:
-            raise NotPossible("The part %s has the symbol %s, which is in no library here." % (part.name, part.symbol))
+            raise NotPossible(tr("The part {part} has the symbol {symbol}, which is in no library here.", part=part.name, symbol=part.symbol))
         made, _changed = sch_ops._with_pads(symbol.copy(), part.pads, part.name)
         made.library, made.name = out.name, _free(clean(part.name), seen)
         seen.add(made.name)

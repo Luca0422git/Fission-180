@@ -22,10 +22,11 @@ import FreeCAD as App
 
 from . import bodies, configurations as conf, design_save, export, log, material, os_files, warn
 from . import configurations_core as core
+from .i18n import known_text, tr, trn
 
 HERE = [False]  # (tests: True never starts a second program)
 ENV = "FISSION180_ROWS_JOB"
-BROKE_OFF = "The program broke off while it built this configuration."
+BROKE_OFF = tr("The program broke off while it built this configuration.")
 
 
 # -- one row -----------------------------------------------------------------------------------
@@ -140,7 +141,7 @@ class Check:
                 pass
             if os.path.isfile(self._copy):
                 return
-        raise conf.Error("A copy of the design could not be written to check it.")
+        raise conf.Error(tr("A copy of the design could not be written to check it."))
 
     def _start(self, command, rows):
         self._command = command
@@ -180,10 +181,11 @@ class Check:
         if "begin" in line:
             self.now = line["begin"]
         elif "id" in line:
-            self.results[line["id"]] = line
+            # (the other program tells the reason in English)
+            self.results[line["id"]] = dict(line, why=known_text(line.get("why", "")))
             self.now = None
         elif "error" in line:
-            self.error = line["error"]
+            self.error = known_text(line["error"])
             self.stop()
         elif line.get("end"):
             self.stop()
@@ -195,7 +197,7 @@ class Check:
         if not over or not self.running:
             return
         if self.now is None and not self.results:
-            self.error = "The check could not start (%s)." % self._last_words()
+            self.error = tr("The check could not start ({error}).", error=self._last_words())
             self.stop()
             return
         if self.now is not None:  # the program itself broke in this one
@@ -210,9 +212,9 @@ class Check:
         try:
             with open(os.path.join(self._folder, "worker.log"), "r", errors="replace") as handle:
                 lines = [line.strip() for line in handle.read().splitlines() if line.strip()]
-            return lines[-1][:200] if lines else "it said nothing"
+            return lines[-1][:200] if lines else tr("it said nothing")
         except OSError:
-            return "it said nothing"
+            return tr("it said nothing")
 
     # -- here ----------------------------------------------------------------------------------
     def _poll_here(self):
@@ -273,11 +275,14 @@ class Check:
     def words(self):
         done, bad = len(self.results), len([r for r in self.results.values() if not r["ok"]])
         if self.error:
-            return "The check did not finish: %s" % self.error
+            return tr("The check did not finish: {error}", error=self.error)
         if self.running:
-            now = " (%s)" % self.names[self.now] if self.now in self.names else ""
-            return "%d of %d checked%s" % (done, len(self.rows), now)
-        said = "%d of %d configurations can be built." % (done - bad, len(self.rows))
+            if self.now in self.names:
+                name = self.names[self.now]
+                return tr("{done} of {count} checked ({configuration})", done=done, count=len(self.rows), configuration=name)
+            return tr("{done} of {count} checked", done=done, count=len(self.rows))
+        said = tr("{good} of {count} configurations can be built.", good=done - bad, count=len(self.rows))
         if done < len(self.rows):
-            said += " Stopped: %d not checked." % (len(self.rows) - done)
+            left = len(self.rows) - done
+            said += " " + trn("Stopped: {n} not checked.", "Stopped: {n} not checked.", left)
         return said

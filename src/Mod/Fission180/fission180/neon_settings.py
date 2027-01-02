@@ -10,7 +10,7 @@ import shutil
 
 from . import neon_palette
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Neon"
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Neon"  # no-tr
 
 DEFAULTS = {
     "Preset": "v",
@@ -82,10 +82,10 @@ def custom():
 def set_custom(role, colour):
     """Set one role's colour ("" puts the preset's back). ValueError on a bad role or colour."""
     if role not in neon_palette.ROLES:
-        raise ValueError("Unknown colour %r" % role)
+        raise ValueError("Unknown colour %r" % role)  # no-tr
     colour = (colour or "").strip()
     if colour and not neon_palette.valid_hex(colour):
-        raise ValueError("%r is not a colour like #ff003c" % colour)
+        raise ValueError("%r is not a colour like #ff003c" % colour)  # no-tr
     if colour:
         _params().SetString(_CUSTOM + role, colour.lower())
     else:
@@ -124,7 +124,7 @@ def save_set(name):
     has_set())."""
     name = (name or "").strip()
     if not name:
-        raise ValueError("A colour set needs a name")
+        raise ValueError("A colour set needs a name")  # no-tr
     sets = [s for s in saved_sets() if s["name"] != name]
     sets.append({"name": name, "preset": get("Preset"), "custom": custom()})
     _write_sets(sets)

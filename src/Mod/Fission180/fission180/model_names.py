@@ -29,6 +29,7 @@ import contextlib
 
 from . import change_log, doc_opened
 from . import sketch_dimension_names as sdn
+from .i18n import tr
 
 PROP = sdn.PROP
 # Designs whose names are not kept for now: a test makes a design as a version before this
@@ -224,15 +225,15 @@ def rename(doc, row, new):
     new = (new or "").strip()
     core.check_name(new)
     if new in core.FREECAD_WORDS:
-        raise core.ParameterError("'%s' is a unit name for FreeCAD; pick another name." % new)
+        raise core.ParameterError(tr("'{name}' is a unit name for FreeCAD; pick another name.", name=new))
     if new in parameters.user_names(doc):
         raise core.ParameterError(
-            "'%s' is the name of a user parameter already; pick another name." % new
+            tr("'{name}' is the name of a user parameter already; pick another name.", name=new)
         )
     keep_all(doc)
     obj = doc.getObject(row["object"])
     if obj is None:
-        raise core.ParameterError("This parameter's step is gone.")
+        raise core.ParameterError(tr("This parameter's step is gone."))
     path = row["path"]
     index = None
     if path.startswith(".Constraints["):
@@ -245,8 +246,7 @@ def rename(doc, row, new):
         )
         if entry["name"] == new and not mine:
             raise core.ParameterError(
-                "'%s' is the name of another model parameter (%s); pick another name."
-                % (new, entry["where"][0])
+                tr("'{name}' is the name of another model parameter ({place}); pick another name.", name=new, place=entry["where"][0])
             )
     if index is None:
         _write(obj, dict(stored(obj), **{path: new}))
@@ -257,7 +257,7 @@ def rename(doc, row, new):
         return
     keys = dict(sdn._keys(obj))
     if index not in keys:
-        raise core.ParameterError("This dimension cannot be renamed.")
+        raise core.ParameterError(tr("This dimension cannot be renamed."))
     mapping = sdn._stored(obj) or {}
     mapping[keys[index]] = new
     if PROP not in obj.PropertiesList:

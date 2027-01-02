@@ -7,6 +7,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, log, sketch_plane, sketch_ui, timeline_ops, ui_icon_path, warn
+from .i18n import tjoin, tr, trn
 
 
 class PlaneRedefiner(sketch_ui.SketchPicker):
@@ -16,7 +17,7 @@ class PlaneRedefiner(sketch_ui.SketchPicker):
         self.sketch = sketch
         super().__init__(body, title=sketch_plane.TITLE)
         self.label.setText(
-            "Click the new plane or flat face for %s." % timeline_ops.shown_label(sketch)
+            tr("Click the new plane or flat face for {sketch}.", sketch=timeline_ops.shown_label(sketch))
         )
         if self.view_widget is not None:
             self.view_widget.setFocus()  # (started from the browser or timeline: Esc cancels)
@@ -42,12 +43,17 @@ def run(sketch, target):
         return False
     except Exception as exc:
         warn("%s: %s" % (sketch_plane.TITLE, exc))
-        commands.tell("The sketch could not go there: %s. Try another face or plane." % exc)
+        commands.tell(tr("The sketch could not go there: {error}. Try another face or plane.", error=str(exc)))
         return False
     if failed:
         commands.tell(
-            "%s moved, but %s cannot be made there. Edit %s, or press Ctrl+Z to go back."
-            % (timeline_ops.shown_label(sketch), ", ".join(failed), "it" if len(failed) == 1 else "them")
+            trn(
+                "{sketch} moved, but {steps} cannot be made there. Edit it, or press Ctrl+Z to go back.",
+                "{sketch} moved, but {steps} cannot be made there. Edit them, or press Ctrl+Z to go back.",
+                len(failed),
+                sketch=timeline_ops.shown_label(sketch),
+                steps=tjoin(", ", failed),
+            )
         )
     return True
 
@@ -62,7 +68,7 @@ def start(sketch):
         return None
     body = timeline_ops.body_of(sketch)
     if body is None:
-        commands.tell("This sketch is in no body, so its plane cannot be changed.")
+        commands.tell(tr("This sketch is in no body, so its plane cannot be changed."))
         return None
     picker = PlaneRedefiner(sketch, body)
     Gui.Control.showDialog(picker)
@@ -86,8 +92,8 @@ class RedefineSketchPlaneCommand:
     def GetResources(self):
         return {
             "MenuText": sketch_plane.TITLE,
-            "ToolTip": "Move the selected sketch to another plane or flat face; what was made "
-            "from it follows",
+            "ToolTip": tr("Move the selected sketch to another plane or flat face; what was made "
+            "from it follows"),
             "Pixmap": ui_icon_path("sketch_create"),
         }
 
@@ -109,7 +115,7 @@ COMMANDS = {"Fission180_RedefineSketchPlane": RedefineSketchPlaneCommand}
 MENU_EXTRAS = {
     "Sketcher::SketchObject": [
         (
-            "Redefine Sketch Plane",
+            tr("Redefine Sketch Plane"),
             start,
             lambda sketch: not sketch_plane.why_not(sketch),
         )

@@ -14,14 +14,16 @@ import FreeCAD as App
 from . import bodies, sheetmetal, sheetmetal_bend as sb, sheetmetal_bend_join as sj
 from . import ui_icon_path
 from . import sheetmetal_bend_panel as smp
+from .i18n import tr
 
 
 class JoinBendPanel(smp.SmPanel):
-    title = "Join by Bend"
+    title = tr("Join by Bend")
+    edit_title = tr("Edit Join by Bend")
     icon = "sm_join_bend"
     BOXES = [
-        ("first", "First Edge", "Select an edge", False),
-        ("second", "Second Edge", "Select an edge", False),
+        ("first", tr("First Edge"), tr("Select an edge"), False),
+        ("second", tr("Second Edge"), tr("Select an edge"), False),
     ]
     last = None
 
@@ -36,10 +38,10 @@ class JoinBendPanel(smp.SmPanel):
     def build_fields(self):
         self.add_check(
             "use_rule_radius",
-            "Use Rule Bend Radius",
-            "The joining bend takes the sheet metal rule's radius",
+            tr("Use Rule Bend Radius"),
+            tr("The joining bend takes the sheet metal rule's radius"),
         )
-        self.add_length("radius", "Bend Radius", "Inner radius of the joining bend")
+        self.add_length("radius", tr("Bend Radius"), tr("Inner radius of the joining bend"))
         self.fields_changed("use_rule_radius")
 
     def fields_changed(self, key):
@@ -61,19 +63,19 @@ class JoinBendPanel(smp.SmPanel):
     def _refresh_boxes(self):
         super()._refresh_boxes()
         if self._kept() and "second" in self.boxes:
-            self.boxes["second"].set_text("Deleted body (kept)")
+            self.boxes["second"].set_text(tr("Deleted body (kept)"))
 
     def hint(self):
         if not self.picks["first"]:
-            return "Click an edge of this sheet metal body where the bend should start."
+            return tr("Click an edge of this sheet metal body where the bend should start.")
         if self._kept():
             return (
-                "The other body was deleted: the step joins it as it was. Click an edge of "
-                "another sheet metal body to join that one instead."
+                tr("The other body was deleted: the step joins it as it was. Click an edge of "
+                "another sheet metal body to join that one instead.")
             )
         if not self.picks["second"]:
-            return "Click an edge of the other sheet metal body to join."
-        return "The two plates are joined by one bend. OK to keep it."
+            return tr("Click an edge of the other sheet metal body to join.")
+        return tr("The two plates are joined by one bend. OK to keep it.")
 
     def _other_body(self, obj):
         body = bodies.body_of(obj)
@@ -109,8 +111,8 @@ class JoinBendPanel(smp.SmPanel):
         theirs = sb.rule_values(other)[0]
         if abs(mine - theirs) > 1e-6:
             raise sb.SheetMetalError(
-                "The two bodies have different thicknesses (%.4g and %.4g mm): Join by Bend "
-                "needs sheets of the same thickness." % (mine, theirs)
+                tr("The two bodies have different thicknesses ({mine} and {theirs} mm): Join by Bend "
+                "needs sheets of the same thickness.", mine="%.4g" % mine, theirs="%.4g" % theirs)
             )
 
     def _refs(self):
@@ -159,8 +161,8 @@ def edit(obj):
 class JoinBendCommand:
     def GetResources(self):
         return {
-            "MenuText": "Join by Bend",
-            "ToolTip": "Join two sheet metal bodies of the same thickness with one bend",
+            "MenuText": tr("Join by Bend"),
+            "ToolTip": tr("Join two sheet metal bodies of the same thickness with one bend"),
             "Pixmap": ui_icon_path("sm_join_bend"),
         }
 
@@ -174,5 +176,5 @@ class JoinBendCommand:
 COMMANDS = {"Fission180_SheetMetalJoinBend": JoinBendCommand}
 EDITORS = {"Fission180::" + sj.KIND: edit}
 smp.register_kinds(
-    {sj.KIND: ("Join by Bend", "sm_join_bend")}, {sj.KIND: [("BendRadius", "Bend Radius")]}
+    {sj.KIND: (tr("Join by Bend"), "sm_join_bend")}, {sj.KIND: [("BendRadius", tr("Bend Radius"))]}
 )

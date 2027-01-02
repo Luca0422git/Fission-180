@@ -15,6 +15,7 @@ what: a Refined keeps them, so moving a point draws again without working out th
 import numpy as np
 
 from . import form_cage as fc
+from .i18n import tr
 
 
 class Weights:
@@ -359,7 +360,7 @@ def refine(cage):
     the cage's own points in their order, then one for each edge (in cage.edges() order), then one
     for each face. A cage with T points: of the cage form_knots.plain() makes of it."""
     if cage.tees:
-        raise fc.FormError("A form with T points is made plain first (form_knots.plain).")
+        raise fc.FormError("A form with T points is made plain first (form_knots.plain).")  # no-tr
     net = Net.of(cage)
     finer, weights, source = net.step()
     names, count = list(cage.edges()), len(cage.points)
@@ -400,7 +401,7 @@ class Refined:
         from . import form_knots
 
         if not cage.faces:
-            raise fc.FormError("The form has no faces.")
+            raise fc.FormError(tr("The form has no faces."))
         plain = form_knots.plain(cage)
         self.levels, self._steps = max(1, int(levels)), list(plain.weights)
         net, source, chains = Net.of(plain.cage), plain.source, plain.lines

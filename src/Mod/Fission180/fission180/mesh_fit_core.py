@@ -653,7 +653,7 @@ class Grower:
         if self.progress is not None and now - self._ticked > 0.1:
             self._ticked = now
             if self.progress(done) is False:
-                raise Cancelled("Convert Mesh was cancelled")
+                raise Cancelled("Convert Mesh was cancelled")  # no-tr
 
     # points and normals of atoms
     def _data(self, atoms):
@@ -1310,7 +1310,7 @@ def free_form_atoms(mesh, tol, progress=None):
             if trial.owner[seed] < 0:
                 trial.grow(int(seed))
             if progress is not None and progress(0.0) is False:
-                raise Cancelled("Convert Mesh was cancelled")
+                raise Cancelled("Convert Mesh was cancelled")  # no-tr
         covered = float(mesh.atom_area[members[trial.owner[members] >= 0]].sum())
         if covered < FREE_COVERED * whole:
             out[members] = True
@@ -1337,7 +1337,7 @@ def segment(points, facets, tolerance=None, progress=None, atoms=None, organic=F
         if grower.owner[seed] >= 0 or skip[seed]:
             continue
         if progress is not None and k % 20 == 0 and progress(0.8 * k / total) is False:
-            raise Cancelled("Convert Mesh was cancelled")
+            raise Cancelled("Convert Mesh was cancelled")  # no-tr
         if grower.grow(seed) is None and (organic or grower.smooth_failure):
             # a seed nothing fits, in a neighbourhood that turns smoothly all round (Organic:
             # any), is in a free-form area: its neighbours are not tried as seeds (a surface
@@ -1367,7 +1367,7 @@ def segment(points, facets, tolerance=None, progress=None, atoms=None, organic=F
     _absorb_folds(grower)
     _refine_borders(grower)
     if progress is not None and progress(0.85) is False:
-        raise Cancelled("Convert Mesh was cancelled")
+        raise Cancelled("Convert Mesh was cancelled")  # no-tr
     # the answer: fitted regions; atoms left alone keep their own (flat) region
     region_of_atom = np.full(len(mesh.atoms), -1, int)
     models = []
@@ -2184,7 +2184,7 @@ def _outline_once(mesh, region, models, tol):
             try:
                 nb = [int(region[owner[(loop[(k + 1) % n], loop[k])]]) for k in range(n)]
             except KeyError:
-                raise OutlineError("the mesh is not closed")
+                raise OutlineError("the mesh is not closed")  # no-tr
             corners = [k for k in range(n) if nb[k - 1] != nb[k]]
             runs = []
             if not corners:
@@ -2204,7 +2204,7 @@ def _outline_once(mesh, region, models, tol):
                     if len(ch["edges"]) != len(edges) or any(
                         chain_of.get((b, a)) != (c, fwd) for a, b in edges
                     ):
-                        raise OutlineError("two faces see their shared edge differently")
+                        raise OutlineError("two faces see their shared edge differently")  # no-tr
                     items.append((c, not fwd))
                     continue
                 c = len(chains)

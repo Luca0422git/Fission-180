@@ -7,7 +7,8 @@ import FreeCADGui as Gui
 
 from . import busy, log, neon_shell_paint as neon_paint, registry, ribbon_config as cfg, ui_icon, warn
 from .compat import QtCore, QtGui, QtWidgets
-from . import layout_items
+from . import layout_items, mirror
+from .i18n import tjoin, tr
 
 BIG = 36  # ribbon icon size (Fusion: about 36-40 px at 100% scaling)
 SMALL = 18  # menu / quick-access icon size
@@ -31,13 +32,14 @@ ELECTRONICS_TABS = ("elec_schematic", "elec_pcb", "elec_pcb3d", "elec_library")
 CONTEXTUAL += ELECTRONICS_TABS
 # The workspace button: its fixed size and every text it shows (each must fit it in every look)
 WORKSPACE_SIZE = (136, 74)
-WORKSPACE_LABELS = ("DESIGN ▾", "DRAWING ▾", "SIMULATION ▾", "MANUFACTURE ▾", "ANIMATION ▾")
-WORKSPACE_LABELS += ("RENDER ▾",)  # (track F)
+MOST_ASKED = 1100  # px: the widest the ribbon may ask the program's window to be
+WORKSPACE_LABELS = (tr("DESIGN ▾"), tr("DRAWING ▾"), tr("SIMULATION ▾"), tr("MANUFACTURE ▾"), tr("ANIMATION ▾"))
+WORKSPACE_LABELS += (tr("RENDER ▾"),)  # (track F)
 # The GENERATIVE DESIGN workspace's tab (generative_ui): shown instead of the design's.
 GENERATIVE_TABS = ("gen_design",)
 CONTEXTUAL += GENERATIVE_TABS
-WORKSPACE_LABELS += ("GENERATIVE ▾",)
-WORKSPACE_LABELS += ("ELECTRONICS ▾",)
+WORKSPACE_LABELS += (tr("GENERATIVE ▾"),)
+WORKSPACE_LABELS += (tr("ELECTRONICS ▾"),)
 # PHONE HOOK (fission180/quest_shell.py sets it to quest_shell_core.PHONE on a phone or tablet,
 # flat mode; None on a PC, and on the Quest, whose VR reads this ribbon only as data): what the
 # phone cannot do is not offered: its workspaces are not in the workspace menu (one line there says
@@ -54,14 +56,14 @@ ELSEWHERE = None
 # what choosing each runs, in order: (module of fission180, function). The VR menu (vr_menus)
 # offers the same through switch_workspace.
 WORKSPACES = (
-    ("design", "Design"),
-    ("generative", "Generative Design"),
-    ("render", "Render"),
-    ("animation", "Animation"),
-    ("simulation", "Simulation"),
-    ("manufacture", "Manufacture"),
-    ("electronics", "Electronics"),
-    ("view", "View"),
+    ("design", tr("Design", about="the workspace")),
+    ("generative", tr("Generative Design")),
+    ("render", tr("Render", about="the workspace")),
+    ("animation", tr("Animation")),
+    ("simulation", tr("Simulation")),
+    ("manufacture", tr("Manufacture")),
+    ("electronics", tr("Electronics")),
+    ("view", tr("View", about="the workspace")),
 )
 WORKSPACE_STEPS = {
     # Design: every other workspace left (Manufacture first, so the others find the design's
@@ -107,10 +109,16 @@ def refused(name):
         return generative_ui.not_ready()
     except Exception as exc:
         warn("workspace menu: %s" % exc)
-        return "It could not be loaded."
+        return tr("It could not be loaded.")
 
 
-@busy.says(lambda name: "Opening %s" % name.capitalize())
+def _opening(name):
+    """What the busy line says while the workspace `name` opens."""
+    names = dict(WORKSPACES, generative=tr("Generative"))
+    return tr("Opening {workspace}", workspace=names.get(name, name.capitalize()))
+
+
+@busy.says(_opening)
 def switch_workspace(name):
     """The workspace menu's choice `name` (WORKSPACES): its steps, each on its own (one that
     fails is reported and the others still run, as the menu always did)."""
@@ -199,14 +207,14 @@ def _menu_text(entry):
     return entry["label"] + ("\t" + key if key else "")
 
 
-def _is_freecad_file_menu(action):
-    """True for FreeCAD's own File menu in its (hidden) menu bar: MenuManager names a menu after
-    its command, "&File"; its text is the translated "&File"."""
+def _is_freecad_menu(action, name):
+    """True for FreeCAD's own File or Help menu in its (hidden) menu bar: MenuManager names a menu after
+    its command, "&File"; its text is the translated "&File" ("&Datei")."""
     try:
         menu = action.menu()
         if menu is None:
             return False
-        return menu.objectName() == "&File" or action.text().replace("&", "").strip() == "File"
+        return menu.objectName() == "&" + name or action.text().replace("&", "").strip() == name
     except Exception:
         return False
 
@@ -225,7 +233,7 @@ class _MenuOptions(QtCore.QObject):
         self.button.setObjectName("Fission180MenuOptions")
         self.button.setText("\u22ee")  # vertical ellipsis
         self.button.setAutoRaise(True)
-        self.button.setToolTip("Options: Pin to Toolbar, Change Keyboard Shortcut")
+        self.button.setToolTip(tr("Options: Pin to Toolbar, Change Keyboard Shortcut"))
         self.button.setCursor(QtCore.Qt.PointingHandCursor)
         self.button.hide()
         self.button.clicked.connect(self._button_clicked)
@@ -284,7 +292,8 @@ class _MenuOptions(QtCore.QObject):
         rect = self.menu.actionGeometry(action)
         size = max(14, rect.height() - 4)
         self.button.setFixedSize(size, size)
-        self.button.move(rect.right() - size - 2, rect.top() + (rect.height() - size) // 2)
+        spot = QtCore.QRect(rect.right() - size - 2, rect.top() + (rect.height() - size) // 2, size, size)
+        self.button.move(mirror.rect(self.menu, spot, rect).topLeft())
         self.button.show()
         self.button.raise_()
 
@@ -301,7 +310,7 @@ class _MenuOptions(QtCore.QObject):
         QtCore.QTimer.singleShot(0, lambda: _safely(self.open_options, at))
 
     def _button_clicked(self):
-        self.open_options(self.button.mapToGlobal(QtCore.QPoint(self.button.width(), 0)))
+        self.open_options(self.button.mapToGlobal(QtCore.QPoint(0 if mirror.on() else self.button.width(), 0)))
 
     def open_options(self, at):
         entry = self.entries.get(self.current)
@@ -310,6 +319,8 @@ class _MenuOptions(QtCore.QObject):
         from . import command_options
 
         options = command_options.options_menu(self.menu, entry, self.context)
+        if mirror.on():  # (from there to the left)
+            at = at - QtCore.QPoint(options.sizeHint().width(), 0)
         chosen = options.exec_(at)
         if chosen is not None:
             self.menu.close()  # Fusion closes the drop-down after an option
@@ -382,7 +393,7 @@ def build_menu(parent, entries, available, context=None):
             checks.append((action, resolved, entry.get("checked") or entry.get("toggle")))
         else:
             action.setEnabled(False)
-            action.setToolTip(entry.get("note") or "Not available in Fission 180 yet")
+            action.setToolTip(entry.get("note") or tr("Not available in Fission 180 yet"))
 
     def refresh():
         busy = _command_running()
@@ -455,7 +466,7 @@ class _GroupLabel(QtWidgets.QToolButton):
         try:
             narrow = self._narrow()
         except Exception as exc:
-            _neon_warn("group name", exc)
+            _neon_warn("group name", exc)  # no-tr
         if not narrow:
             super().paintEvent(event)
         if not neon_paint.on():
@@ -482,7 +493,7 @@ class _GroupLabel(QtWidgets.QToolButton):
             finally:
                 painter.end()
         except Exception as exc:
-            _neon_warn("group label", exc)
+            _neon_warn("group label", exc)  # no-tr
 
 
 _NEON_WARNED = set()
@@ -626,7 +637,7 @@ class GroupWidget(QtWidgets.QWidget):
         from . import command_options
 
         menu = command_options.options_menu(button, entry, self.context())
-        menu.exec_(button.mapToGlobal(QtCore.QPoint(0, button.height())))
+        menu.exec_(mirror.below(button, menu))
 
     def _big_button(self, entry, available):
         button = QtWidgets.QToolButton()
@@ -643,7 +654,7 @@ class GroupWidget(QtWidgets.QWidget):
             button.setToolTip(tip + ("\n" + entry["note"] if entry.get("note") else ""))
         else:
             button.setEnabled(False)
-            button.setToolTip(tip + "\n" + (entry.get("note") or "Not available in Fission 180 yet"))
+            button.setToolTip(tip + "\n" + (entry.get("note") or tr("Not available in Fission 180 yet")))
         button.setObjectName("Fission180Big_" + entry["label"].replace(" ", "_"))
         button.setProperty("fission180Command", resolved[0] if resolved else "")
         _fusion_tooltip(None, button, entry)  # (wave 8, tips-ui: tips_ui.py)
@@ -659,7 +670,7 @@ class GroupWidget(QtWidgets.QWidget):
         self.label.setProperty("open", "true")
         self.label.style().polish(self.label)
         try:  # (the menu is built here the first time: a failure stays in the log)
-            self.menu.exec_(self.label.mapToGlobal(QtCore.QPoint(0, self.label.height())))
+            self.menu.exec_(mirror.below(self.label, self.menu))
         except Exception as exc:
             warn("ribbon menu %s: %s" % (self.group.get("title"), exc))
         self.label.setProperty("open", "false")
@@ -699,6 +710,18 @@ def _separator():
     line.setFixedWidth(1)
     line.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Expanding)
     return line
+
+
+class _WorkspaceButton(QtWidgets.QToolButton):
+    """The workspace switcher: as wide as its longest English word, wider where a translation is longer."""
+
+    def sizeHint(self):
+        text = self.text()
+        need = self.fontMetrics().horizontalAdvance(str.__str__(getattr(text, "shown", text)))
+        return QtCore.QSize(max(WORKSPACE_SIZE[0], need + 26), WORKSPACE_SIZE[1])
+
+    def minimumSizeHint(self):
+        return self.sizeHint()
 
 
 class RibbonWidget(QtWidgets.QWidget):
@@ -880,9 +903,9 @@ class RibbonWidget(QtWidgets.QWidget):
         self.new_tab.setProperty("fission180Icon", "qa_plus")
         self.new_tab.setIconSize(QtCore.QSize(SMALL - 4, SMALL - 4))
         self.new_tab.setAutoRaise(True)
-        self.new_tab.setToolTip("New Design  (Ctrl+N)")
+        self.new_tab.setToolTip(tr("New Design  (Ctrl+N)"))
         new_design = resolve(("Fission180_NewDesign", "Std_New"), available)
-        self.new_tab.clicked.connect(lambda _=False, r=new_design: run(r, "New Design"))
+        self.new_tab.clicked.connect(lambda _=False, r=new_design: run(r, tr("New Design")))
         row.addWidget(self.new_tab)
         self.title = QtWidgets.QLabel("")  # (the active document's name; the tabs show it)
         self.title.setProperty("role", "document")
@@ -893,7 +916,7 @@ class RibbonWidget(QtWidgets.QWidget):
         self.out_of_date = QtWidgets.QToolButton()
         self.out_of_date.setObjectName("Fission180OutOfDate")
         self.out_of_date.setAutoRaise(True)
-        self.out_of_date.setToolTip("Out of date: a newer version exists. Click for Get Latest")
+        self.out_of_date.setToolTip(tr("Out of date: a newer version exists. Click for Get Latest"))
         self.out_of_date.clicked.connect(self._out_of_date_menu)
         self.out_of_date.hide()
         self._out_of_date_ticks = 0
@@ -915,8 +938,8 @@ class RibbonWidget(QtWidgets.QWidget):
         search.setProperty("fission180Icon", "nav_zoom")
         search.setIconSize(QtCore.QSize(SMALL, SMALL))
         search.setAutoRaise(True)
-        search.setToolTip("Search commands  (S)")
-        search.clicked.connect(lambda: run(("Fission180_CommandSearch", None), "Search"))
+        search.setToolTip(tr("Search commands  (S)"))
+        search.clicked.connect(lambda: run(("Fission180_CommandSearch", None), tr("Search")))
         row.addWidget(search)
         # Fusion's profile button at the far right: its menu is where Preferences live
         # (no account here; wave 7: Preferences were only on Home and in UTILITIES)
@@ -926,7 +949,7 @@ class RibbonWidget(QtWidgets.QWidget):
         self.profile.setProperty("fission180Icon", "qa_profile")
         self.profile.setIconSize(QtCore.QSize(SMALL, SMALL))
         self.profile.setAutoRaise(True)
-        self.profile.setToolTip("Preferences")
+        self.profile.setToolTip(tr("Preferences"))
         self.profile.clicked.connect(self._profile_menu)
         row.addWidget(self.profile)
         self.refresh_update()
@@ -938,10 +961,10 @@ class RibbonWidget(QtWidgets.QWidget):
             menu.setObjectName("Fission180ProfileMenu")
             available = set(Gui.listCommands())
             prefs = resolve(("Fission180_Preferences", None), available)
-            action = menu.addAction("Preferences")
+            action = menu.addAction(tr("Preferences"))
             action.setEnabled(bool(prefs))
-            action.triggered.connect(lambda _=False, r=prefs: run(r, "Preferences"))
-            menu.exec_(self.profile.mapToGlobal(QtCore.QPoint(0, self.profile.height())))
+            action.triggered.connect(lambda _=False, r=prefs: run(r, tr("Preferences")))
+            menu.exec_(mirror.below(self.profile, menu))
         except Exception as exc:
             warn("profile menu: %s" % exc)
 
@@ -952,7 +975,7 @@ class RibbonWidget(QtWidgets.QWidget):
 
             version = update_ui.pending()
             self.update_icon.setToolTip(
-                "%s is available. Click to update." % update_ui.offer_name(version) if version else ""
+                tr("{version} is available. Click to update.", version=update_ui.offer_name(version)) if version else ""
             )
             self.update_icon.setVisible(bool(version))
         except Exception as exc:
@@ -968,23 +991,22 @@ class RibbonWidget(QtWidgets.QWidget):
                 return
             menu = QtWidgets.QMenu(self.update_icon)
             menu.setObjectName("Fission180UpdateMenu")
-            title = menu.addAction("%s is available" % update_ui.offer_name(version))
+            title = menu.addAction(tr("{version} is available", version=update_ui.offer_name(version)))
             title.setEnabled(False)
             menu.addSeparator()
-            menu.addAction("Update now", lambda: QtCore.QTimer.singleShot(0, update_ui.install_now))
+            menu.addAction(tr("Update now"), lambda: QtCore.QTimer.singleShot(0, update_ui.install_now))
             menu.addAction(
-                "What's new",
+                tr("What's new"),
                 lambda: QtCore.QTimer.singleShot(0, lambda: update_ui.whats_new(version)),
             )
-            menu.exec_(self.update_icon.mapToGlobal(QtCore.QPoint(0, self.update_icon.height())))
+            menu.exec_(mirror.below(self.update_icon, menu))
         except Exception as exc:
             warn("update icon: %s" % exc)
 
     def _workspace_button(self):
-        button = QtWidgets.QToolButton()
+        button = _WorkspaceButton()
         button.setProperty("role", "workspace")
-        button.setText("DESIGN ▾")
-        button.setFixedSize(*WORKSPACE_SIZE)
+        button.setText(tr("DESIGN ▾"))
         self.workspace = button
         button.clicked.connect(lambda: self._workspace_menu(button))
         return button
@@ -995,23 +1017,23 @@ class RibbonWidget(QtWidgets.QWidget):
         menu = QtWidgets.QMenu(button)
         menu.setObjectName("Fission180WorkspaceMenu")
         menu.setToolTipsVisible(True)
-        design = menu.addAction(ui_icon("workspace_design"), "Design")
+        design = menu.addAction(ui_icon("workspace_design"), tr("Design", about="the workspace"))
         design.setCheckable(True)
         design.setChecked(not self._drawing_mode and not self._sim_mode and not self._cam_mode)
-        simulation = menu.addAction(ui_icon("workspace_simulation"), "Simulation")
+        simulation = menu.addAction(ui_icon("workspace_simulation"), tr("Simulation"))
         simulation.setObjectName("Fission180WorkspaceSimulation")
         simulation.setCheckable(True)
         simulation.setChecked(self._sim_mode and not self._drawing_mode)
         # Fusion's MANUFACTURE workspace (wave 7 cam, manufacture_ui). Its leaving runs
         # first (WORKSPACE_STEPS), so Design / Simulation find the design's own tabs.
-        manufacture = menu.addAction(ui_icon("workspace_manufacture"), "Manufacture")
+        manufacture = menu.addAction(ui_icon("workspace_manufacture"), tr("Manufacture"))
         manufacture.setObjectName("Fission180WorkspaceManufacture")
         manufacture.setCheckable(True)
         manufacture.setChecked(self._cam_mode and not self._drawing_mode)
         # Fusion's ANIMATION workspace (wave 7 animation, animation_ui): before Simulation in
         # the list, as in Fusion. Picking another workspace leaves it (animation_ui also
         # notices one entered some other way).
-        animation = menu.addAction(ui_icon("workspace_animation"), "Animation")
+        animation = menu.addAction(ui_icon("workspace_animation"), tr("Animation"))
         animation.setObjectName("Fission180WorkspaceAnimation")
         animation.setCheckable(True)
         animation.setChecked(getattr(self, "_anim_mode", False) and not self._drawing_mode)
@@ -1019,7 +1041,7 @@ class RibbonWidget(QtWidgets.QWidget):
         menu.removeAction(animation)
         menu.insertAction(simulation, animation)
         # Fusion's RENDER workspace (track F, render_ui): after Design in the list, as in Fusion.
-        rendering = menu.addAction(ui_icon("workspace_render"), "Render")
+        rendering = menu.addAction(ui_icon("workspace_render"), tr("Render", about="the workspace"))
         rendering.setObjectName("Fission180WorkspaceRender")
         rendering.setCheckable(True)
         rendering.setChecked(getattr(self, "_render_mode", False) and not self._drawing_mode)
@@ -1029,7 +1051,7 @@ class RibbonWidget(QtWidgets.QWidget):
         menu.insertAction(animation, rendering)
         rendering.triggered.connect(lambda *_a: switch_workspace("render"))
         # Fusion's GENERATIVE DESIGN workspace (generative_ui): after Design; greyed with the reason.
-        generative = menu.addAction(ui_icon("workspace_generative"), "Generative Design")
+        generative = menu.addAction(ui_icon("workspace_generative"), tr("Generative Design"))
         generative.setObjectName("Fission180WorkspaceGenerative")
         generative.setCheckable(True)
         generative.setChecked(getattr(self, "_generative_mode", False) and not self._drawing_mode)
@@ -1043,19 +1065,19 @@ class RibbonWidget(QtWidgets.QWidget):
 
             reason = generative_ui.not_ready()
             generative.setEnabled(not reason)
-            generative.setToolTip(reason or "Parts worked out from what they must hold and carry")
+            generative.setToolTip(reason or tr("Parts worked out from what they must hold and carry"))
         except Exception as exc:
             generative.setEnabled(False)
             warn("workspace menu: %s" % exc)
         # Fusion's Electronics (electronics_ui): after Manufacture.
-        electronics = menu.addAction(ui_icon("workspace_electronics"), "Electronics")
+        electronics = menu.addAction(ui_icon("workspace_electronics"), tr("Electronics"))
         electronics.setObjectName("Fission180WorkspaceElectronics")
         electronics.setCheckable(True)
         electronics.setChecked(bool(getattr(self, "_elec_mode", None)) and not self._drawing_mode)
         electronics.setProperty("fission180Icon", "workspace_electronics")
         design.setChecked(design.isChecked() and not electronics.isChecked())
         electronics.triggered.connect(lambda *_a: switch_workspace("electronics"))
-        drawings = menu.addMenu(ui_icon("dw_base_view"), "Drawing")
+        drawings = menu.addMenu(ui_icon("dw_base_view"), tr("Drawing"))
         try:
             from . import drawing_ui
 
@@ -1065,7 +1087,7 @@ class RibbonWidget(QtWidgets.QWidget):
         # Fission 180's own VIEW workspace (view_ui: nothing but the visible bodies on black,
         # for see-through XR glasses). Design and a drawing picked leave it; Animation,
         # Simulation and Manufacture leave it themselves (workspace_switch.leave_others).
-        view = menu.addAction(ui_icon("workspace_view"), "View")
+        view = menu.addAction(ui_icon("workspace_view"), tr("View", about="the workspace"))
         view.setObjectName("Fission180WorkspaceView")
         view.setCheckable(True)
         try:
@@ -1105,7 +1127,7 @@ class RibbonWidget(QtWidgets.QWidget):
             (view, "workspace_view"),
         ):
             action.setProperty("fission180Icon", icon)  # (redrawn for a new look)
-        menu.exec_(button.mapToGlobal(QtCore.QPoint(0, button.height())))
+        menu.exec_(mirror.below(button, menu))
 
     def _show_app_menu(self, button):
         """Fusion's File menu (ribbon_config.FILE_MENU) on top, then FreeCAD's other menus,
@@ -1118,7 +1140,7 @@ class RibbonWidget(QtWidgets.QWidget):
         menu.setObjectName("Fission180AppMenu")
         own_file = False
         try:
-            file_menu = menu.addMenu(ui_icon("document"), "File")
+            file_menu = menu.addMenu(ui_icon("document"), tr("File"))
             file_menu.menuAction().setProperty("fission180Icon", "document")
             self._fill_file_menu(file_menu)
             own_file = True
@@ -1129,17 +1151,17 @@ class RibbonWidget(QtWidgets.QWidget):
         except Exception as exc:
             warn("file menu: %s" % exc)
         for action in Gui.getMainWindow().menuBar().actions():
-            if own_file and _is_freecad_file_menu(action):
+            if own_file and _is_freecad_menu(action, "File"):
                 continue
             if action.menu() is not None and action.text():
-                if action.text().replace("&", "").strip() == "Help":
+                if _is_freecad_menu(action, "Help"):
                     try:  # Help > Report a Problem... (report_ui)
                         __import__("fission180.report_ui").report_ui.add_help_entry(action.menu())
                         __import__("fission180.update_ui").update_ui.add_help_entry(action.menu())
                     except Exception as exc:
                         warn("help menu: %s" % exc)
                 menu.addMenu(self._without_freecad_preferences(menu, action.menu()))
-        menu.exec_(button.mapToGlobal(QtCore.QPoint(0, button.height())))
+        menu.exec_(mirror.below(button, menu))
 
     def _without_freecad_preferences(self, parent, source):
         """A FreeCAD menu as the application menu shows it: "Preferences..." there opens
@@ -1155,11 +1177,11 @@ class RibbonWidget(QtWidgets.QWidget):
             copy.setObjectName("Fission180" + (source.objectName() or "Menu").replace("&", ""))
             for action in source.actions():
                 if action in found:
-                    own = copy.addAction(ui_icon("tl_settings"), "Preferences")
+                    own = copy.addAction(ui_icon("tl_settings"), tr("Preferences"))
                     own.setProperty("fission180Icon", "tl_settings")
                     own.setObjectName("Fission180_Preferences")
                     own.triggered.connect(
-                        lambda _=False: run(("Fission180_Preferences", None), "Preferences")
+                        lambda _=False: run(("Fission180_Preferences", None), tr("Preferences"))
                     )
                 else:
                     copy.addAction(action)
@@ -1240,7 +1262,7 @@ class RibbonWidget(QtWidgets.QWidget):
         try:
             menu = QtWidgets.QMenu(self)
             menu.setObjectName("Fission180RibbonMenu")
-            reset = menu.addAction("Reset All Toolbar Customization")
+            reset = menu.addAction(tr("Reset All Toolbar Customization"))
             from . import command_options
 
             reset.triggered.connect(lambda: command_options.reset_all_toolbar(self))
@@ -1248,6 +1270,12 @@ class RibbonWidget(QtWidgets.QWidget):
             event.accept()
         except Exception as exc:
             warn("ribbon menu: %s" % exc)
+
+    def minimumSizeHint(self):
+        """Entering a workspace has the tabs of several in the row for a moment: the window grew to 1950 px for them
+        (2300 in a longer language) and stayed so, its right side off a smaller screen."""
+        hint = super().minimumSizeHint()
+        return QtCore.QSize(min(hint.width(), MOST_ASKED), hint.height())
 
     # -- behaviour ------------------------------------------------------
     def select_tab(self, tab_id, user=False):
@@ -1343,9 +1371,9 @@ class RibbonWidget(QtWidgets.QWidget):
                     not on and not getattr(self, "_flat_mode", False) and not sim and not cam
                 )
         self.workspace.setText(
-            "DRAWING ▾"
+            tr("DRAWING ▾")
             if on
-            else ("SIMULATION ▾" if sim else ("MANUFACTURE ▾" if cam else "DESIGN ▾"))
+            else (tr("SIMULATION ▾") if sim else (tr("MANUFACTURE ▾") if cam else tr("DESIGN ▾")))
         )
         if on:
             self.select_tab("drawing")
@@ -1420,7 +1448,7 @@ class RibbonWidget(QtWidgets.QWidget):
         log("ribbon: simulation mode %s" % ("on" if on else "off"))
         if drawing:
             return
-        self.workspace.setText("SIMULATION ▾" if on else "DESIGN ▾")
+        self.workspace.setText(tr("SIMULATION ▾") if on else tr("DESIGN ▾"))
         if on:
             self.select_tab(tab if tab in SIMULATION_TABS else "sim_setup")
         elif flat:
@@ -1458,7 +1486,7 @@ class RibbonWidget(QtWidgets.QWidget):
         if drawing:
             return
         self.workspace.setText(
-            "MANUFACTURE ▾" if on else ("SIMULATION ▾" if sim else "DESIGN ▾")
+            tr("MANUFACTURE ▾") if on else (tr("SIMULATION ▾") if sim else tr("DESIGN ▾"))
         )
         if on:
             self.select_tab(MANUFACTURE_TABS[0])
@@ -1509,7 +1537,7 @@ class RibbonWidget(QtWidgets.QWidget):
                     button.setVisible(self._sketch_mode)
                 else:
                     button.setVisible(tid not in CONTEXTUAL)
-            self.workspace.setText("DESIGN ▾")
+            self.workspace.setText(tr("DESIGN ▾"))
             back = self._user_tab if self._user_tab in self.page_index else "solid"
             self.select_tab("sketch" if self._sketch_mode else back)
         self._keep_form_tab()
@@ -1533,7 +1561,7 @@ class RibbonWidget(QtWidgets.QWidget):
         for tid, button in self.tab_buttons.items():
             if tid not in ANIMATION_TABS:
                 button.setVisible(False)
-        self.workspace.setText("ANIMATION ▾")
+        self.workspace.setText(tr("ANIMATION ▾"))
         self.select_tab(ANIMATION_TABS[0])
 
     def set_render_mode(self, on):
@@ -1568,7 +1596,7 @@ class RibbonWidget(QtWidgets.QWidget):
             elif on:
                 button.setVisible(False)
         if on and GENERATIVE_TABS[0] in self.tab_buttons:
-            self.workspace.setText("GENERATIVE ▾")
+            self.workspace.setText(tr("GENERATIVE ▾"))
             self.select_tab(GENERATIVE_TABS[0])
 
     def _keep_render_tabs(self):
@@ -1581,7 +1609,7 @@ class RibbonWidget(QtWidgets.QWidget):
             elif on:
                 button.setVisible(False)
         if on and RENDER_TABS[0] in self.tab_buttons:
-            self.workspace.setText("RENDER ▾")
+            self.workspace.setText(tr("RENDER ▾"))
             self.select_tab(RENDER_TABS[0])
         self._keep_electronics_tabs()
 
@@ -1610,7 +1638,7 @@ class RibbonWidget(QtWidgets.QWidget):
             elif on:
                 button.setVisible(tid == "sketch" and sketch)
         if on:
-            self.workspace.setText("ELECTRONICS ▾")
+            self.workspace.setText(tr("ELECTRONICS ▾"))
             self.select_tab("sketch" if sketch else on)
 
     def current_tab(self):
@@ -1683,7 +1711,7 @@ class RibbonWidget(QtWidgets.QWidget):
             if items and self.out_of_date.icon().isNull():
                 self.out_of_date.setIcon(versions_ui.out_of_date_icon())
             self.out_of_date.setToolTip(
-                "Out of date: %s. Click for Get Latest." % "; ".join(w for _k, _n, w in items)
+                tr("Out of date: {changes}. Click for Get Latest.", changes=tjoin("; ", [w for _k, _n, w in items]))
                 if items
                 else ""
             )
@@ -1709,7 +1737,7 @@ class RibbonWidget(QtWidgets.QWidget):
             menu = QtWidgets.QMenu(self.out_of_date)
             menu.setObjectName("Fission180OutOfDateMenu")
             versions_ui.out_of_date_menu(menu, App.ActiveDocument)
-            menu.exec_(self.out_of_date.mapToGlobal(QtCore.QPoint(0, self.out_of_date.height())))
+            menu.exec_(mirror.below(self.out_of_date, menu))
             self.refresh_out_of_date()
         except Exception as exc:
             warn("out of date: %s" % exc)

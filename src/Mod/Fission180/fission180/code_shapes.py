@@ -14,17 +14,16 @@ import difflib
 import math
 
 from . import code_words as words
-from .code_lang import Arc, CodeError
+from .code_lang import SHAPE_KINDS, Arc, CodeError
 from .code_parts import Parts
+from .i18n import Text, tfmt, tr, trn
 
 TOL = 1e-6  # mm: two points nearer than this are one
 AT = 1e-5  # mm: "on top", "z=10"
-TOO_THICK = ".sweep: the shape is too thick for a bend of the path. Use a larger round, or a thinner shape."
-THROUGH = (".sweep: the part runs through itself, where the path crosses itself or bends more sharply than the shape is "
-           "thick. Use a larger round or a thinner shape, or sweep the path in two pieces and join them.")
-COILS = (".sweep: the turns of the coil touch each other: each lies %s above the last, and the shape is %s high. Make "
-         "the pitch (the second number of helix) larger than that, or the shape smaller.")
-WORDS = {"solid": "a solid", "flat": "a flat shape", "path": "a path"}
+TOO_THICK = tr(".sweep: the shape is too thick for a bend of the path. Use a larger round, or a thinner shape.")
+THROUGH = (tr(".sweep: the part runs through itself, where the path crosses itself or bends more sharply than the shape is "
+           "thick. Use a larger round or a thinner shape, or sweep the path in two pieces and join them."))
+
 SIDES = 3000  # of one outline: the kernel's check of a face takes the square of it (6,000: 5 s, and 17 s extruded)
 AT_ONCE = 500  # faces in one calculation in the window's process: about 4 s on a computer
 TOGETHER = 8  # so many shapes are joined or cut in one go whether they meet or not
@@ -47,7 +46,7 @@ class Thing:
 
     @property
     def words(self):
-        return WORDS[self.kind]
+        return SHAPE_KINDS[self.kind]
 
     def shape(self):
         if self._more:
@@ -193,10 +192,13 @@ def _right(made, sign, base, others, kind):
             except Exception:
                 pass
     if made is None:
-        raise CodeError("%s did not work on these shapes. Move one of them a little (0.01) or change a size."
-                        % ("Joining" if sign == "+" else "Cutting"))
-    raise CodeError("%s gives a wrong shape here. Move one of the shapes a little (0.01), or change a size a little."
-                    % ("Joining these" if sign == "+" else "Cutting this"))
+        raise CodeError(
+            tr("Joining did not work on these shapes. Move one of them a little (0.01) or change a size.") if sign == "+"
+            else tr("Cutting did not work on these shapes. Move one of them a little (0.01) or change a size."))
+    raise CodeError(
+        tr("Joining these gives a wrong shape here. Move one of the shapes a little (0.01), or change a size a little.")
+        if sign == "+" else
+        tr("Cutting this gives a wrong shape here. Move one of the shapes a little (0.01), or change a size a little."))
 
 
 def _together(sign, base, others):
@@ -226,18 +228,18 @@ def _boolean(sign, base, others, kind):
         made = _together(sign, base, others)
     except Exception:
         if sign == "&":
-            raise CodeError("The common part did not work on these shapes. Move one of them a little (0.01) or change a size.")
+            raise CodeError(tr("The common part did not work on these shapes. Move one of them a little (0.01) or change a size."))
         made = None
     if sign != "&":
         made = _right(made, sign, base, list(others), kind)
     if _empty(made, kind):
         if sign == "&":
-            raise CodeError("These shapes have nothing in common, so nothing is left.")
+            raise CodeError(tr("These shapes have nothing in common, so nothing is left."))
         if sign == "-":
-            raise CodeError("Nothing is left: the cut takes the whole shape away.")
-        raise CodeError("Joining these shapes gave nothing.")
+            raise CodeError(tr("Nothing is left: the cut takes the whole shape away."))
+        raise CodeError(tr("Joining these shapes gave nothing."))
     if kind == "solid" and any(solid.Volume < 0 for solid in made.Solids):
-        raise CodeError("This gives a shape turned inside out. Move one of them a little (0.01).")
+        raise CodeError(tr("This gives a shape turned inside out. Move one of them a little (0.01)."))
     return made
 
 
@@ -258,8 +260,11 @@ class Shapes(Parts):
 
     def _heavy(self, count):
         if self.inside and count > AT_ONCE:
-            raise CodeError("This is too much for one calculation on this device (%d faces or sides, at most %d): the "
-                            "window would stand still. Use fewer, or make it on a computer." % (count, AT_ONCE))
+            raise CodeError(trn(
+                "This is too much for one calculation on this device ({n} face or side, at most {most}): the window would stand still. Use fewer, or make it on a computer.",
+                "This is too much for one calculation on this device ({n} faces or sides, at most {most}): the window would stand still. Use fewer, or make it on a computer.",
+                count, most=AT_ONCE,
+            ))
 
     def told(self, value):
         """A length in mm as the program counts it."""
@@ -269,6 +274,8 @@ class Shapes(Parts):
         """What another tool of Fission 180 says in mm, in the program's unit."""
         import re
 
+        if isinstance(text, Text):
+            return Text(self._in_unit(text.english), lambda: self._in_unit(text.shown))
         return text if self.unit == 1.0 else re.sub(
             r"(?<![\w.])(\d+(?:\.\d+)?) mm\b", lambda found: self.told(float(found.group(1))), text)
 
@@ -283,7 +290,7 @@ class Shapes(Parts):
     def told_as(self, thing):
         low, high = self._box(thing)
         size = ["%.4g" % ((b - a) / self.unit) for a, b in zip(low, high)]
-        return "%s, %s %s" % (thing.words, " x ".join(size), self.unit_name)
+        return tfmt("{kind}, {size}", kind=thing.words, size="%s %s" % (" x ".join(size), self.unit_name))
 
     def call(self, name, given):
         self.count += 1
@@ -302,20 +309,23 @@ class Shapes(Parts):
             raise
         except Exception as exc:
             said = " ".join(str(exc).split())[:120]
-            raise CodeError("%s did not work with these values%s." % (name, " (%s)" % said if said else ""))
+            raise CodeError(tr("{name} did not work with these values ({error}).", name=name, error=said) if said
+                            else tr("{name} did not work with these values.", name=name))
         if isinstance(found, Thing) and found._shape.isNull():
-            raise CodeError("%s gave nothing with these values." % name)
+            raise CodeError(tr("{name} gave nothing with these values.", name=name))
         return found
 
     def binary(self, sign, a, others):
         self.count += 1
         for b in others:
             if a.kind == "path" or b.kind == "path":
-                raise CodeError("A path cannot be joined or cut. Send a flat shape along it with .sweep(path), or "
-                                "make a strip of it with .thicken(3).")
+                raise CodeError(tr("A path cannot be joined or cut. Send a flat shape along it with .sweep(path), or "
+                                "make a strip of it with .thicken(3)."))
             if a.kind != b.kind:
-                raise CodeError("%s and %s cannot be joined or cut. Make the flat one solid first: .extrude(5)."
-                                % (a.words.capitalize(), b.words))
+                raise CodeError(
+                    tr("A solid and a flat shape cannot be joined or cut. Make the flat one solid first: .extrude(5).")
+                    if a.kind == "solid" else
+                    tr("A flat shape and a solid cannot be joined or cut. Make the flat one solid first: .extrude(5)."))
             if a.kind == "flat":
                 self._same_plane(a, b)
         if sign == "&":
@@ -335,17 +345,17 @@ class Shapes(Parts):
         shape = thing.whole()
         solids = [s for s in shape.Solids if s.Volume > 1e-9]
         if not solids:
-            raise CodeError("The part has no volume.")
+            raise CodeError(tr("The part has no volume."))
         if not all(one.isValid() for one in solids):
-            raise CodeError("The part came out damaged. Change a size a little, or leave out the last fillet.")
+            raise CodeError(tr("The part came out damaged. Change a size a little, or leave out the last fillet."))
         return solids[0] if len(solids) == 1 else self.Part.makeCompound(solids)
 
     def _same_plane(self, a, b):
         up = a.frame.Rotation.multVec(self.V(0, 0, 1))
         other = b.frame.Rotation.multVec(self.V(0, 0, 1))
         if up.cross(other).Length > 1e-7 or abs((b.frame.Base - a.frame.Base).dot(up)) > AT:
-            raise CodeError("These flat shapes do not lie on the same level, so they cannot be joined or cut. "
-                            "Extrude them first, or move them to one height.")
+            raise CodeError(tr("These flat shapes do not lie on the same level, so they cannot be joined or cut. "
+                            "Extrude them first, or move them to one height."))
 
     # -- helpers -------------------------------------------------------------------------------------
     def _solid(self, shape, clean=True):
@@ -363,7 +373,7 @@ class Shapes(Parts):
     def _face(self, edges, what):
         wire = self.Part.Wire(self.Part.__sortEdges__(edges))
         if not wire.isClosed():
-            raise CodeError("%s: the outline does not close." % what)
+            raise CodeError(tr("{word}: the outline does not close.", word=what))
         return self.Part.Face(wire)
 
     def _exact(self, shape):
@@ -409,7 +419,7 @@ class Shapes(Parts):
 
     def w_cone(self, bottom, top, height):
         if bottom < 0 or top < 0 or bottom + top < 1e-4:
-            raise CodeError("cone: a diameter is below 0, or both are 0.")
+            raise CodeError(tr("cone: a diameter is below 0, or both are 0."))
         if abs(bottom - top) < 1e-7:
             return self.w_cylinder(bottom, height)
         return self._solid(self.Part.makeCone(bottom / 2.0, top / 2.0, height))
@@ -419,14 +429,14 @@ class Shapes(Parts):
 
     def w_torus(self, diameter, thickness):
         if thickness >= diameter:
-            raise CodeError("torus: the thickness must be smaller than the diameter, or the ring has no hole.")
+            raise CodeError(tr("torus: the thickness must be smaller than the diameter, or the ring has no hole."))
         return self._solid(self.Part.makeTorus(diameter / 2.0, thickness / 2.0))
 
     # -- flat shapes ---------------------------------------------------------------------------------
     def w_rectangle(self, width, depth, round):  # noqa: A002
         x, y = width / 2.0, depth / 2.0
         if round < 0 or round > min(x, y) + 1e-9:
-            raise CodeError("rectangle: round must be between 0 and half the short side (%s)." % self.told(min(x, y)))
+            raise CodeError(tr("rectangle: round must be between 0 and half the short side ({length}).", length=self.told(min(x, y))))
         if round > 1e-7 and abs(round - min(x, y)) <= 1e-9:
             if abs(x - y) < 1e-9:
                 return self.w_circle(width)
@@ -450,7 +460,7 @@ class Shapes(Parts):
 
     def w_slot(self, length, width):
         if length < width - 1e-9:
-            raise CodeError("slot: the length (over all) must be at least the width.")
+            raise CodeError(tr("slot: the length (over all) must be at least the width."))
         if length < width + 1e-7:
             return self.w_circle(width)
         a, r = (length - width) / 2.0, width / 2.0
@@ -461,7 +471,7 @@ class Shapes(Parts):
 
     def w_regular_polygon(self, sides, diameter, flats):
         if not 3 <= sides <= 1000:
-            raise CodeError("regular_polygon: from 3 to 1000 sides.")
+            raise CodeError(tr("regular_polygon: from 3 to 1000 sides."))
         r = diameter / 2.0
         if flats:
             r /= math.cos(math.pi / sides)
@@ -473,12 +483,12 @@ class Shapes(Parts):
         for one in points:
             ends = [one.through, one.to] if isinstance(one, Arc) else [one]
             if any(abs(p[2]) > TOL for p in ends):
-                raise CodeError("polygon: its points are (x, y); it lies on z = 0. Move it afterwards.")
+                raise CodeError(tr("polygon: its points are (x, y); it lies on z = 0. Move it afterwards."))
         edges = self._smooth(points, True, "polygon") if smooth else self._edges(points, True, round, "polygon")
         self._crossing(edges, "polygon")
         face = self._face(edges, "polygon")
         if face.Area < 1e-8 or not face.isValid():
-            raise CodeError("polygon: these points enclose no area, or the outline crosses itself.")
+            raise CodeError(tr("polygon: these points enclose no area, or the outline crosses itself."))
         return self._flat(face)
 
     def w_text(self, words, size, font, bold):
@@ -487,13 +497,13 @@ class Shapes(Parts):
         from . import fonts, text, text_core
 
         if not words.strip():
-            raise CodeError("text: there are no letters.")
+            raise CodeError(tr("text: there are no letters."))
         if len(words) > 500:
-            raise CodeError("text: at most 500 letters.")
+            raise CodeError(tr("text: at most 500 letters."))
         self._heavy(10 * len(words))
         file = FONTS.get((font.strip().lower(), bold))
         if file is None:
-            raise CodeError('text: the fonts are "plain" and "tech".')
+            raise CodeError(tr('text: the fonts are "plain" and "tech".'))
         info = fonts.read_info(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", file))
         height = size * info.units_per_em / float(info.cap_height or 0.7 * info.units_per_em)
         thick = bold and font.strip().lower() == "plain"  # (the bundled plain font has no bold of its own)
@@ -504,7 +514,7 @@ class Shapes(Parts):
         drawn = {}  # letter -> its faces, in their size, at (0, 0)
         for glyph in glyphs:
             if not glyph.char.isspace() and not info.has_char(glyph.char):
-                raise CodeError("text: the font has no letter %s." % glyph.char)
+                raise CodeError(tr("text: the font has no letter {letter}.", letter=glyph.char))
             if glyph.char not in drawn:
                 self.look()
                 drawn[glyph.char] = letter = []
@@ -517,7 +527,7 @@ class Shapes(Parts):
                 copy.translate(self.V(glyph.x, glyph.y - base, 0))
                 faces.append(copy)
         if not faces:
-            raise CodeError("text: there are no letters.")
+            raise CodeError(tr("text: there are no letters."))
         return Thing("flat", faces[0] if len(faces) == 1 else self.Part.makeCompound(faces), self.App.Placement())
 
     def _thicker(self, letter, by, size):
@@ -576,21 +586,21 @@ class Shapes(Parts):
 
     def w_helix(self, diameter, pitch, height, top, left):
         if height / pitch > 500:
-            raise CodeError("helix: more than 500 turns.")
+            raise CodeError(tr("helix: more than 500 turns."))
         slope = 0.0
         if top is not None:
             if top <= 0:
-                raise CodeError("helix: top must be larger than 0.")
+                raise CodeError(tr("helix: top must be larger than 0."))
             slope = math.degrees(math.atan((top - diameter) / 2.0 / height))
         wire = self.Part.makeLongHelix(pitch, height, diameter / 2.0, slope, left)
         return Thing("path", self.Part.Wire(wire.Edges), self.App.Placement(), pitch=pitch)
 
     def _smooth(self, points, closed, what):
         if any(isinstance(one, Arc) for one in points):
-            raise CodeError("%s: smooth and arc(...) do not go together." % what)
+            raise CodeError(tr("{word}: smooth and arc(...) do not go together.", word=what))
         found = _apart([self.V(*one) for one in points], closed)
         if len(found) < (3 if closed else 2):
-            raise CodeError("%s: too few different points." % what)
+            raise CodeError(tr("{word}: too few different points.", word=what))
         if len(found) == 2:
             return [self.Part.makeLine(*found)]
         curve = self.Part.BSplineCurve()
@@ -601,9 +611,9 @@ class Shapes(Parts):
         """The lines and arcs through the points, their corners rounded."""
         V, Part = self.V, self.Part
         if radius < 0:
-            raise CodeError("%s: round must not be below 0." % what)
+            raise CodeError(tr("{word}: round must not be below 0.", word=what))
         if isinstance(points[0], Arc):
-            raise CodeError("%s: the first point is (x, y); arc(...) goes on from a point." % what)
+            raise CodeError(tr("{word}: the first point is (x, y); arc(...) goes on from a point.", word=what))
         nodes, bends = [V(*points[0])], [None]  # bends[i]: the point an arc to nodes[i] goes through
         for one in points[1:]:
             to = V(*(one.to if isinstance(one, Arc) else one))
@@ -617,7 +627,7 @@ class Shapes(Parts):
                 nodes.pop()
                 bends.pop()
         if len(nodes) < 2 or closed and len(nodes) < 3 and not any(bends):
-            raise CodeError("%s: too few different points." % what)
+            raise CodeError(tr("{word}: too few different points.", word=what))
         count = len(nodes)
         last = count if closed else count - 1  # the number of sides; side i runs from node i to node i + 1
         ends = {}  # node -> (where its round starts, its middle, where it ends)
@@ -633,13 +643,14 @@ class Shapes(Parts):
             if angle > math.pi - 1e-6:
                 continue
             if angle < 1e-6:
-                raise CodeError("%s: the line turns straight back at %s." % (what, self.told_point(nodes[i])))
+                raise CodeError(tr("{word}: the line turns straight back at {point}.",
+                                   word=what, point=self.told_point(nodes[i])))
             cut = radius / math.tan(angle / 2.0)
             for side, room in (((i - 1) % count, (before - nodes[i]).Length), (i, (after - nodes[i]).Length)):
                 used[side] = used.get(side, 0.0) + cut
                 if used[side] > room + 1e-9:
-                    raise CodeError("%s: round=%s is too large for the corner at %s."
-                                    % (what, self.told(radius), self.told_point(nodes[i])))
+                    raise CodeError(tr("{word}: round={radius} is too large for the corner at {point}.",
+                                       word=what, radius=self.told(radius), point=self.told_point(nodes[i])))
             middle = (u + w).normalize()
             centre = nodes[i] + middle * (radius / math.sin(angle / 2.0))
             ends[i] = (nodes[i] + u * cut, centre - middle * radius, nodes[i] + w * cut)
@@ -657,7 +668,7 @@ class Shapes(Parts):
 
     def _arc_edge(self, start, through, stop, what):
         if (stop - start).Length < TOL or (through - start).cross(stop - start).Length < 1e-9:
-            raise CodeError("%s: an arc needs three points that are not in one line." % what)
+            raise CodeError(tr("{word}: an arc needs three points that are not in one line.", word=what))
         return self.Part.Arc(start, through, stop).toShape()
 
     def _crossing(self, edges, what):
@@ -666,8 +677,11 @@ class Shapes(Parts):
 
         count = len(edges)
         if count > SIDES:
-            raise CodeError("%s: %d sides are too many (at most %d). Take fewer points, or smooth=True for a curve "
-                            "through them." % (what, count, SIDES))
+            raise CodeError(trn(
+                "{word}: {n} side is too many (at most {most}). Take fewer points, or smooth=True for a curve through them.",
+                "{word}: {n} sides are too many (at most {most}). Take fewer points, or smooth=True for a curve through them.",
+                count, word=what, most=SIDES,
+            ))
         self._heavy(count)
         if count < 2:
             return
@@ -704,8 +718,8 @@ class Shapes(Parts):
                     if j - i in (1, count - 1) and count > 2:
                         # neighbours share an end; they lie on each other when the outline turns straight back
                         if abs(c1) < TOL and abs(d1) < TOL and (along[i] * along[j]).sum() < 0:
-                            raise CodeError("%s: the outline turns straight back at %s." % (
-                                what, self.told_point(self.V(*(b[i] if j == i + 1 else a[i]), 0))))
+                            raise CodeError(tr("{word}: the outline turns straight back at {point}.", word=what,
+                                               point=self.told_point(self.V(*(b[i] if j == i + 1 else a[i]), 0))))
                     elif cross(c1, d1) and cross(e1, f1):
                         part = c1 / (c1 - d1) if abs(c1 - d1) > 1e-12 else float(
                             not numpy.all((a[j] >= low[i]) & (a[j] <= high[i])))  # (in one line: the end that touches)
@@ -723,34 +737,35 @@ class Shapes(Parts):
                         self._crosses(what, p)
 
     def _crosses(self, what, point):
-        raise CodeError("%s: the outline crosses or touches itself at %s." % (what, self.told_point(point)))
+        raise CodeError(tr("{word}: the outline crosses or touches itself at {point}.",
+                           word=what, point=self.told_point(point)))
 
     # -- flat to solid -------------------------------------------------------------------------------
     def w_loft(self, shapes, straight):
         if len(shapes) < 2:
-            raise CodeError("loft: at least two flat shapes.")
+            raise CodeError(tr("loft: at least two flat shapes."))
         wires = []
         for one in shapes:
             if one.kind != "flat":
-                raise CodeError("loft: the shapes must be flat, and one is %s." % one.words)
+                raise CodeError(tr("loft: the shapes must be flat, and one is {kind}.", kind=one.words))
             faces = one.whole().Faces
             if len(faces) != 1 or len(faces[0].Wires) != 1:
-                raise CodeError("loft: each shape must be one outline without holes. Loft the hole on its own and cut "
-                                "it: outside - inside.")
+                raise CodeError(tr("loft: each shape must be one outline without holes. Loft the hole on its own and cut "
+                                "it: outside - inside."))
             wires.append(faces[0].OuterWire)
         self._heavy(2 * sum(len(wire.Edges) for wire in wires))
         for a, b in zip(shapes, shapes[1:]):
             up = a.frame.Rotation.multVec(self.V(0, 0, 1))
             if (b.frame.Base - a.frame.Base).Length < TOL and up.cross(
                     b.frame.Rotation.multVec(self.V(0, 0, 1))).Length < 1e-9:
-                raise CodeError("loft: two of the shapes lie on the same level. Move them up first: .move(z=20).")
+                raise CodeError(tr("loft: two of the shapes lie on the same level. Move them up first: .move(z=20)."))
         return self._solid(_sound(self.Part.makeLoft(wires, True, straight), "loft"))
 
     def m_extrude(self, flat, height, taper, twist, both):
         if abs(height) < 1e-6:
-            raise CodeError(".extrude: the height must not be 0.")
+            raise CodeError(tr(".extrude: the height must not be 0."))
         if abs(twist) > 1e-9 and abs(taper) > 1e-9:
-            raise CodeError(".extrude: taper and twist do not go together. Use loft with turned shapes.")
+            raise CodeError(tr(".extrude: taper and twist do not go together. Use loft with turned shapes."))
         up = flat.frame.Rotation.multVec(self.V(0, 0, 1))
         shape = flat.whole()
         if both:
@@ -759,12 +774,12 @@ class Shapes(Parts):
         way = up * height
         if abs(twist) > 1e-9:
             if abs(twist) > 14400:  # (more: a minute, then the kernel gives up)
-                raise CodeError(".extrude: twist is more than 40 turns.")
+                raise CodeError(tr(".extrude: twist is more than 40 turns."))
             self._heavy(shape.countSubElements("Edge") * max(1.0, abs(twist) / 360.0))
             solids = [self._twisted(face, way, twist) for face in shape.Faces]
         elif abs(taper) > 1e-9:
             if abs(taper) > 80:
-                raise CodeError(".extrude: taper must be between -80 and 80 degrees.")
+                raise CodeError(tr(".extrude: taper must be between -80 and 80 degrees."))
             solids = [self._tapered(face, way, taper) for face in shape.Faces]
         else:
             solids = [face.extrude(way) for face in shape.Faces]
@@ -772,7 +787,7 @@ class Shapes(Parts):
 
     def _solids(self, solids, what):
         if not solids:
-            raise CodeError("%s: the flat shape is empty." % what)
+            raise CodeError(tr("{word}: the flat shape is empty.", word=what))
         made = Thing("solid", solids[0], None, "+", solids[1:]) if len(solids) > 1 else self._solid(solids[0])
         _sound(made.shape(), what)
         return made
@@ -783,7 +798,7 @@ class Shapes(Parts):
         try:
             return extrude_prism.tapered(face, way, taper, holes="fusion")
         except extrude_prism.PrismError as exc:
-            raise CodeError(".extrude: %s" % self._in_unit(str(exc)))
+            raise CodeError(tr(".extrude: {error}", error=self._in_unit(str(exc))))
 
     def _twisted(self, face, way, twist):
         """Every outline pushed up along the axis while a helix turns it; the holes the same way, cut out."""
@@ -818,17 +833,17 @@ class Shapes(Parts):
     def _on_ground(self, flat, what):
         up = flat.frame.Rotation.multVec(self.V(0, 0, 1))
         if abs(up.z - 1.0) > 1e-9 or abs(flat.frame.Base.z) > AT:
-            raise CodeError("%s takes a flat shape that still lies on z = 0 (moved in x and y only)." % what)
+            raise CodeError(tr("{word} takes a flat shape that still lies on z = 0 (moved in x and y only).", word=what))
 
     def m_revolve(self, flat, angle):
         self._on_ground(flat, ".revolve")
         if not 0 < abs(angle) <= 360:
-            raise CodeError(".revolve: the angle must be between 0 and 360.")
+            raise CodeError(tr(".revolve: the angle must be between 0 and 360."))
         shape = flat.whole()
         low, high = self._exact(shape)
         if low[0] < -AT:
-            raise CodeError(".revolve: the flat shape reaches over the axis (its lowest x is %s; x is the distance from "
-                            "the axis). Move it: .move(x=...)." % self.told(low[0]))
+            raise CodeError(tr(".revolve: the flat shape reaches over the axis (its lowest x is {low}; x is the distance from "
+                            "the axis). Move it: .move(x=...).", low=self.told(low[0])))
         stood = shape.copy()
         stood.rotate(self.V(), self.V(1, 0, 0), 90)
         solids = []
@@ -905,7 +920,10 @@ class Shapes(Parts):
         except Exception as exc:
             if "SelfIntersect" not in str(exc):
                 return
-            raise CodeError(COILS % (self.told(pitch), self.told(max(along) - min(along))) if pitch else THROUGH)
+            raise CodeError(tr(
+                ".sweep: the turns of the coil touch each other: each lies {pitch} above the last, and the shape is "
+                "{height} high. Make the pitch (the second number of helix) larger than that, or the shape smaller.",
+                pitch=self.told(pitch), height=self.told(max(along) - min(along))) if pitch else THROUGH)
 
     def m_offset(self, flat, distance, round):  # noqa: A002
         if abs(distance) < 1e-7:
@@ -922,7 +940,7 @@ class Shapes(Parts):
                 except Exception:
                     made = None
             if made is None or not made.Faces or made.Area < 1e-9:
-                raise CodeError(".offset: %s is too much for this shape: nothing is left." % self.told(distance))
+                raise CodeError(tr(".offset: {distance} is too much for this shape: nothing is left.", distance=self.told(distance)))
             faces += made.Faces
         if distance > 0:
             return Thing("flat", faces[0], flat.frame, "+", faces[1:]) if len(faces) > 1 \
@@ -935,7 +953,7 @@ class Shapes(Parts):
         wire = path.shape()
         level = path.frame.Base.dot(up)
         if any(abs(p.dot(up) - level) > AT for e in wire.Edges for p in e.discretize(9)):
-            raise CodeError(".thicken: the path does not lie flat. Use circle(3).sweep(path).")
+            raise CodeError(tr(".thicken: the path does not lie flat. Use circle(3).sweep(path)."))
         r, faces = width / 2.0, []
         for edge in wire.Edges:
             curve = type(edge.Curve).__name__
@@ -960,7 +978,7 @@ class Shapes(Parts):
                     made = Part.Wire(edge).makeOffset2D(r, 0, False, False, False)
                     faces += made.Faces or [Part.Face(w) for w in made.Wires]
                 except Exception:
-                    raise CodeError(".thicken: the strip is too wide for a bend of the path.")
+                    raise CodeError(tr(".thicken: the strip is too wide for a bend of the path."))
         for vertex in wire.Vertexes:
             faces.append(Part.Face(Part.Wire(Part.makeCircle(r, vertex.Point, up))))
         return Thing("flat", faces[0], path.frame, "+", faces[1:])
@@ -1005,7 +1023,7 @@ class Shapes(Parts):
     def m_scale(self, thing, x, y, z):
         y, z = x if y is None else y, x if z is None else z
         if min(abs(x), abs(y), abs(z)) < 1e-6 or min(x, y, z) < 0 or max(x, y, z) > 1e6:
-            raise CodeError(".scale: the numbers must be above 0. To flip a shape use .mirror.")
+            raise CodeError(tr(".scale: the numbers must be above 0. To flip a shape use .mirror."))
         shape = thing.shape()
         frame = thing.frame
         if abs(x - y) < 1e-12 and abs(x - z) < 1e-12:
@@ -1016,7 +1034,7 @@ class Shapes(Parts):
             m.scale(self.V(x, y, z))
             shape = shape.transformGeometry(m)
             if frame is not None and (abs(abs(frame.Rotation.multVec(self.V(0, 0, 1)).z) - 1.0) > 1e-9):
-                raise CodeError(".scale: a flat shape is scaled before it is turned.")
+                raise CodeError(tr(".scale: a flat shape is scaled before it is turned."))
         if frame is not None:
             b = frame.Base
             frame = self.App.Placement(self.V(b.x * x, b.y * y, b.z * z), frame.Rotation)
@@ -1034,17 +1052,17 @@ class Shapes(Parts):
 
     def m_repeat(self, thing, count, x, y, z):
         if count > 1 and max(abs(x), abs(y), abs(z)) < 1e-7:
-            raise CodeError(".repeat: say how far from one to the next: .repeat(5, x=10).")
+            raise CodeError(tr(".repeat: say how far from one to the next: .repeat(5, x=10)."))
         return self._copies(thing, [
             self.App.Placement(self.V(x * i, y * i, z * i), self.App.Rotation()) for i in range(count)])
 
     def m_repeat_round(self, thing, count, angle, axis, about):
         if thing.kind == "flat" and abs(abs(self.V(*axis).dot(
                 thing.frame.Rotation.multVec(self.V(0, 0, 1)))) - 1.0) > 1e-9:
-            raise CodeError(".repeat_round: a flat shape can only be repeated round the axis it faces. Extrude it "
-                            "first.")
+            raise CodeError(tr(".repeat_round: a flat shape can only be repeated round the axis it faces. Extrude it "
+                            "first."))
         if not 0 < abs(angle) <= 360:
-            raise CodeError(".repeat_round: the angle must be between 0 and 360.")
+            raise CodeError(tr(".repeat_round: the angle must be between 0 and 360."))
         step = angle / count if abs(abs(angle) - 360.0) < 1e-9 else angle / max(1, count - 1)
         return self._copies(thing, [self._turn_place(step * i, axis, about) for i in range(count)])
 
@@ -1090,19 +1108,29 @@ class Shapes(Parts):
                 low = works = half
             else:
                 high = half
-        name = "radius" if what == "fillet" else "size"
+        many = len(picked)
         if works is None:
-            raise CodeError(".%s: these %d edges cannot take one at this place. Choose other edges, or make it before "
-                            "the cuts beside them." % (what, len(picked)))
-        raise CodeError(".%s: %s %s is too large for the %d edges chosen; about %.3g %s works." % (
-            what, name, self.told(size), len(picked), works / self.unit, self.unit_name))
+            raise CodeError(trn(
+                ".{word}: these {n} edges cannot take one at this place. Choose other edges, or make it before the cuts "
+                "beside them.",
+                ".{word}: these {n} edges cannot take one at this place. Choose other edges, or make it before the cuts "
+                "beside them.", many, word=what))
+        size, works = self.told(size), "%.3g %s" % (works / self.unit, self.unit_name)
+        raise CodeError(
+            trn(".fillet: radius {size} is too large for the {n} edges chosen; about {works} works.",
+                ".fillet: radius {size} is too large for the {n} edges chosen; about {works} works.",
+                many, size=size, works=works) if what == "fillet" else
+            trn(".chamfer: size {size} is too large for the {n} edges chosen; about {works} works.",
+                ".chamfer: size {size} is too large for the {n} edges chosen; about {works} works.",
+                many, size=size, works=works))
 
     def m_shell(self, thing, wall, open, near):  # noqa: A002
         from . import shelling
 
         shape = thing.whole()
         if len(shape.Solids) != 1:
-            raise CodeError(".shell: the shape is in %d pieces." % len(shape.Solids))
+            raise CodeError(trn(".shell: the shape is in {n} pieces.", ".shell: the shape is in {n} pieces.",
+                                len(shape.Solids)))
         solid = shape.Solids[0]
         self._heavy(shape.countSubElements("Face"))
         names = []
@@ -1112,7 +1140,7 @@ class Shapes(Parts):
         try:
             made = shelling.build(solid, names, {"inside": wall, "direction": "inside"})
         except shelling.ShellError as exc:
-            raise CodeError(".shell: %s" % self._in_unit(str(exc)))
+            raise CodeError(tr(".shell: {error}", error=self._in_unit(str(exc))))
         return self._solid(made, clean=False)
 
     # -- measure -------------------------------------------------------------------------------------
@@ -1146,7 +1174,7 @@ class Shapes(Parts):
 
 def _sound(shape, what):
     if shape.isNull() or not shape.Solids or shape.Volume < 1e-9:
-        raise CodeError("%s: nothing solid comes out of this." % what)
+        raise CodeError(tr("{word}: nothing solid comes out of this.", word=what))
     return shape
 
 
@@ -1225,13 +1253,17 @@ class Picker:
         ways = [_terms(part, what, self.shapes.unit) for part in text.split(",")] if text.strip() else [[]]
         found = [e for e in elements if any(all(self._fits(e, t, kind) for t in way) for way in ways)]
         if not found:
-            raise CodeError('%s: no %s fits "%s". %s' % (what, kind, text.strip(), self._there(elements, kind)))
+            told = tr('{word}: no edge fits "{words}".', word=what, words=text.strip()) if kind == "edge" \
+                else tr('{word}: no face fits "{words}".', word=what, words=text.strip())
+            raise CodeError(told + " " + self._there(elements, kind))
         if near is not None:
             point = self.shapes.Part.Vertex(self.shapes.V(*near))
             by = sorted(((e.distToShape(point)[0], i) for i, e in enumerate(found)))
             if len(by) > 1 and by[1][0] - by[0][0] < 1e-6:
-                raise CodeError("%s: two %ss are equally near to that point. Give a point on the one you mean."
-                                % (what, kind))
+                raise CodeError(
+                    tr("{word}: two edges are equally near to that point. Give a point on the one you mean.", word=what)
+                    if kind == "edge" else
+                    tr("{word}: two faces are equally near to that point. Give a point on the one you mean.", word=what))
             found = [found[by[0][1]]]
         return found
 
@@ -1242,7 +1274,13 @@ class Picker:
             count = sum(1 for e in elements if self._fits(e, (False, word, None, None), kind))
             if count:
                 counts.append("%s %d" % (word, count))
-        return "There are %d %ss: %s." % (len(elements), kind, ", ".join(counts) or "none of the named sides")
+        many, sides = len(elements), ", ".join(counts)
+        if not counts:
+            return trn("There are {n} edges: none of the named sides.", "There are {n} edges: none of the named sides.",
+                       many) if kind == "edge" else \
+                trn("There are {n} faces: none of the named sides.", "There are {n} faces: none of the named sides.", many)
+        return trn("There are {n} edges: {sides}.", "There are {n} edges: {sides}.", many, sides=sides) \
+            if kind == "edge" else trn("There are {n} faces: {sides}.", "There are {n} faces: {sides}.", many, sides=sides)
 
     def _spread(self, element):
         """Its reach along x, y and z."""
@@ -1295,9 +1333,9 @@ class Picker:
             return not _straight(element) if kind == "edge" else shape_of != "Plane"
         if word in ("outside", "inside"):
             if kind == "face":
-                raise CodeError('"%s" is a word for edges, not for faces.' % word)
+                raise CodeError(tr('"{word}" is a word for edges, not for faces.', word=word))
             return self._bend(element) == word
-        raise CodeError("%s is not known." % word)
+        raise CodeError(tr("{word} is not known.", word=word))
 
     def _bend(self, edge):
         """"outside" for an edge that sticks out, "inside" for one in a corner, "" for a smooth one or a seam."""
@@ -1362,7 +1400,7 @@ def _terms(text, what, unit=1.0):
     text = re.sub(r"\s*([=<>])\s*", r"\1", text.strip().lower())
     pieces = text.split()
     if not pieces:
-        raise CodeError('%s: a word is missing beside the comma in the choice of edges.' % what)
+        raise CodeError(tr('{word}: a word is missing beside the comma in the choice of edges.', word=what))
     known = ["all", "along", "not", "upright", "level", "straight", "round", "curved", "outside", "inside"] + list(
         words.SIDES)
     at = 0
@@ -1371,7 +1409,7 @@ def _terms(text, what, unit=1.0):
         at += 1
         if not piece:  # ("top edges")
             if len(pieces) == 1:
-                raise CodeError('%s: say which: "top", "upright", or "all".' % what)
+                raise CodeError(tr('{word}: say which: "top", "upright", or "all".', word=what))
             continue
         if piece == "not":
             turned = not turned
@@ -1382,16 +1420,18 @@ def _terms(text, what, unit=1.0):
                           float(place.group(3)) * unit))
         elif piece == "along":
             if at >= len(pieces) or pieces[at] not in ("x", "y", "z"):
-                raise CodeError('%s: along x, along y or along z.' % what)
+                raise CodeError(tr('{word}: along x, along y or along z.', word=what))
             found.append((turned, "along", "xyz".index(pieces[at]), None))
             at += 1
         elif piece in known:
             found.append((turned, piece, None, None))
         else:
             near = difflib.get_close_matches(piece[:30], list(known), 1, 0.6)
-            raise CodeError('%s: the word "%s" is not known.%s Known are: %s, z=10, x>5.' % (
-                what, piece[:30], ' Did you mean "%s"?' % near[0] if near else "", ", ".join(known)))
+            told = tr('{word}: the word "{typed}" is not known.', word=what, typed=piece[:30])
+            if near:
+                told += " " + tr('Did you mean "{name}"?', name=near[0])
+            raise CodeError(told + " " + tr("Known are: {directions}, z=10, x>5.", directions=", ".join(known)))
         turned = False
     if turned:
-        raise CodeError('%s: a word is missing after "not".' % what)
+        raise CodeError(tr('{word}: a word is missing after "not".', word=what))
     return found

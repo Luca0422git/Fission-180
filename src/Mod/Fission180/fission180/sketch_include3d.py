@@ -39,12 +39,13 @@ import FreeCAD as App
 
 from . import log, warn
 from . import sketch3d_core as core
+from .i18n import tr
 
 KIND = "ProjectedCurves"  # (Fusion draws included geometry as projected: linked, purple)
-LABEL = "Included Curves"
+LABEL = "Included Curves"  # no-tr
 PURPLE = (0.75, 0.52, 0.99)  # the sketch's projected purple (sketch_project.py)
 SAMPLES = 9  # points along an edge to tell whether it lies in the sketch plane
-TITLE = "Include 3D Geometry"
+TITLE = tr("Include 3D Geometry")
 
 
 def _tuple(v):
@@ -588,29 +589,31 @@ def include(sketch, obj, sub):
     from . import sketch_companions, sketch_external, sketch_places
 
     if obj is None or obj is sketch or sketch_companions.owner(obj) is sketch:
-        raise ValueError("that is in this sketch already.")
+        raise ValueError(tr("that is in this sketch already."))
     if getattr(obj, "TypeId", "") in PLANE_TYPES:
-        raise ValueError("it takes edges, corners, faces, points and axes, not planes.")
+        raise ValueError(tr("it takes edges, corners, faces, points and axes, not planes."))
     if is_work_geometry(obj):
         sub = ""  # (a point or an axis is linked whole)
         if sketch_external.later(sketch, obj):
             raise sketch_external.NotYet(
-                "%s is made after this sketch in the timeline, so it does not exist yet "
-                "where the sketch is." % obj.Label
+                tr("{feature} is made after this sketch in the timeline, so it does not exist yet "
+                "where the sketch is.", feature=obj.Label)
             )
     else:
         kind = "".join(c for c in (sub or "") if c.isalpha())
         if kind not in ("Face", "Edge", "Vertex"):
-            raise ValueError("it takes edges, corners, faces, points and axes.")
+            raise ValueError(tr("it takes edges, corners, faces, points and axes."))
         # Fusion rolls the timeline back to a sketch edited from it: the element as it is
         # at the sketch's place (sketch_external.NotYet, a ValueError, when it is not there)
         obj, sub = sketch_external.at_sketch(sketch, obj, sub)
     shape = element(obj, sub, size_step(sketch, obj) if is_axis(obj) else None)
     if shape is None:
-        raise ValueError("%s has no %s any more." % (obj.Label, sub or "shape"))
+        if not sub:
+            raise ValueError(tr("{body} has no shape any more.", body=obj.Label))
+        raise ValueError(tr("{body} has no {element} any more.", body=obj.Label, element=sub))
     brought = pieces(shape)
     if not brought:
-        raise ValueError("%s of %s has no edge to bring in." % (sub, obj.Label))
+        raise ValueError(tr("{element} of {body} has no edge to bring in.", element=sub, body=obj.Label))
     found = curves_of(sketch)
     if found is not None and _has(found, obj, sub):
         if not sketch_places.picked(found, obj, sub):
@@ -644,7 +647,7 @@ def include(sketch, obj, sub):
     if found.Shape.isNull() or "Invalid" in found.State:
         found.Elements = before  # (the caller's undo step goes too)
         found.recompute()
-        raise ValueError("%s of %s could not be brought in." % (sub, obj.Label))
+        raise ValueError(tr("{element} of {body} could not be brought in.", element=sub, body=obj.Label))
     log(
         "Include 3D Geometry: %s.%s in %s at its place in space (%d %s)"
         % (

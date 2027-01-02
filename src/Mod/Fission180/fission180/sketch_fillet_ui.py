@@ -8,13 +8,14 @@ or FreeCAD's), corners selected then are taken. Clicked again while it runs, it 
 (the corners picked are not lost), as Move/Copy."""
 
 from . import sketch_move_ui
+from .i18n import tr
 
 
 class SketchFilletCommand(sketch_move_ui.SketchMoveCommand):
-    title = "Fillet"
+    title = tr("Fillet")
     tip = (
-        "Round corners with arcs: click the corners (or two curves; again to drop one), then "
-        "drag the arrow or type the Radius; OK"
+        tr("Round corners with arcs: click the corners (or two curves; again to drop one), then "
+        "drag the arrow or type the Radius; OK")
     )
     icon = "sk_fillet"
 

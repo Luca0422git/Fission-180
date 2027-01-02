@@ -20,13 +20,14 @@ in the end (one undo step). Library looks are never changed: only the design's c
 
 import math
 
-from . import appearance, appearance_textures, layout_items, warn
+from . import appearance, appearance_library, appearance_textures, layout_items, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .number_box import NumberBox, WholeBox
+from .i18n import tr
 
 WHEEL = 150
 RENDER_ONLY = (
-    "Only a renderer shows this; the 3D view shows colour, shine, see-through, glow and pattern."
+    tr("Only a renderer shows this; the 3D view shows colour, shine, see-through, glow and pattern.")
 )
 
 
@@ -136,16 +137,16 @@ class LookEditor(QtWidgets.QDialog):
         self._loading = False
         self._done = False
         self.setObjectName("Fission180LookEditor")
-        self.setWindowTitle("Edit Appearance")
+        self.setWindowTitle(tr("Edit Appearance"))
         self.setWindowFlags(self.windowFlags() | QtCore.Qt.Tool)
         self.setAttribute(QtCore.Qt.WA_DeleteOnClose, False)
         outer = QtWidgets.QVBoxLayout(self)
         form = QtWidgets.QFormLayout()
         layout_items.add_layout(outer, form)
-        self.name = QtWidgets.QLineEdit(look["label"])
+        self.name = QtWidgets.QLineEdit(appearance_library.name_of(look))
         self.name.setObjectName("Fission180LookName")
         self.name.editingFinished.connect(lambda: self._guarded(self._name_typed))
-        form.addRow("Name", self.name)
+        form.addRow(tr("Name"), self.name)
         # -- colour
         row = QtWidgets.QHBoxLayout()
         self.wheel = ColourWheel()
@@ -173,20 +174,20 @@ class LookEditor(QtWidgets.QDialog):
         layout_items.add_layout(row, side)
         holder = QtWidgets.QWidget()
         holder.setLayout(row)
-        form.addRow("Colour", holder)
+        form.addRow(tr("Colour"), holder)
         self.brightness = QtWidgets.QSlider(QtCore.Qt.Horizontal)
         self.brightness.setObjectName("Fission180LookBrightness")
         self.brightness.setRange(0, 100)
         self.brightness.valueChanged.connect(lambda *_: self._guarded(self._brightness_moved))
-        form.addRow("Brightness", self.brightness)
+        form.addRow(tr("Brightness"), self.brightness)
         # -- pattern
         self.pattern = QtWidgets.QComboBox()
         self.pattern.setObjectName("Fission180LookPattern")
-        self.pattern.addItem("None", "")
+        self.pattern.addItem(tr("None"), "")
         for name in sorted(appearance_textures.names(), key=appearance_textures.label):
             self.pattern.addItem(appearance_textures.label(name), name)
         self.pattern.currentIndexChanged.connect(lambda *_: self._guarded(self._changed))
-        form.addRow("Pattern", self.pattern)
+        form.addRow(tr("Pattern", about="a picture that repeats on a surface"), self.pattern)
         self.scale = NumberBox()
         self.scale.setObjectName("Fission180LookScale")
         self.scale.setRange(1.0, 10000.0)
@@ -194,7 +195,7 @@ class LookEditor(QtWidgets.QDialog):
         self.scale.setSuffix(" %")
         self.scale.setKeyboardTracking(False)
         self.scale.valueChanged.connect(lambda *_: self._guarded(self._changed))
-        form.addRow("Scale", self.scale)
+        form.addRow(tr("Scale", about="how large the picture on a surface is"), self.scale)
         self.rotation = NumberBox()
         self.rotation.setObjectName("Fission180LookRotation")
         self.rotation.setRange(-360.0, 360.0)
@@ -202,36 +203,36 @@ class LookEditor(QtWidgets.QDialog):
         self.rotation.setSuffix(" °")
         self.rotation.setKeyboardTracking(False)
         self.rotation.valueChanged.connect(lambda *_: self._guarded(self._changed))
-        form.addRow("Rotation", self.rotation)
+        form.addRow(tr("Rotation"), self.rotation)
         self.ink = QtWidgets.QLineEdit()
         self.ink.setObjectName("Fission180LookPatternColour")
-        self.ink.setPlaceholderText("Automatic (a shade of the colour)")
+        self.ink.setPlaceholderText(tr("Automatic (a shade of the colour)"))
         self.ink.setToolTip(
-            "#RRGGBB: the colour of the pattern's dark parts. Empty: a deeper shade of the "
-            "look's own colour."
+            tr("#RRGGBB: the colour of the pattern's dark parts. Empty: a deeper shade of the "
+            "look's own colour.")
         )
         self.ink.editingFinished.connect(lambda: self._guarded(self._ink_typed))
-        form.addRow("Pattern colour", self.ink)
+        form.addRow(tr("Pattern colour"), self.ink)
         self.pattern_note = QtWidgets.QLabel("")
         self.pattern_note.setWordWrap(True)
         self.pattern_note.setStyleSheet("color: #b8c7d9;")
         form.addRow(self.pattern_note)
         # -- advanced
-        self.advanced = QtWidgets.QGroupBox("Advanced")
+        self.advanced = QtWidgets.QGroupBox(tr("Advanced"))
         self.advanced.setObjectName("Fission180LookAdvanced")
         self.advanced.setCheckable(True)
         self.advanced.setChecked(False)
         adv = QtWidgets.QFormLayout(self.advanced)
         self.shine = self._slider("Fission180LookShine")
-        adv.addRow("Shine", self.shine)
+        adv.addRow(tr("Shine"), self.shine)
         self.clear = self._slider("Fission180LookSeeThrough")
-        adv.addRow("See-through", self.clear)
+        adv.addRow(tr("See-through"), self.clear)
         self.glow = self._slider("Fission180LookGlow")
-        adv.addRow("Glow", self.glow)
+        adv.addRow(tr("Glow"), self.glow)
         self.render_only = []
-        for label in ("Relief pattern (bump)", "Roughness map", "Cut-outs"):
+        for label in (tr("Relief pattern (bump)"), tr("Roughness map"), tr("Cut-outs")):
             field = QtWidgets.QLineEdit()
-            field.setPlaceholderText("renderer only")
+            field.setPlaceholderText(tr("renderer only"))
             field.setEnabled(False)
             field.setToolTip(RENDER_ONLY)
             adv.addRow(label, field)
@@ -291,7 +292,7 @@ class LookEditor(QtWidgets.QDialog):
         self._loading = True
         try:
             look = self.look
-            self.name.setText(look["label"])
+            self.name.setText(appearance_library.name_of(look))
             self._show_colour(look["color"])
             index = self.pattern.findData(look.get("texture") or "")
             self.pattern.setCurrentIndex(max(0, index))
@@ -336,7 +337,7 @@ class LookEditor(QtWidgets.QDialog):
         self.rotation.setEnabled(has)
         self.ink.setEnabled(has)
         self.pattern_note.setText(
-            "" if has else "Scale and Rotation turn and size a pattern: this look has none."
+            "" if has else tr("Scale and Rotation turn and size a pattern: this look has none.")
         )
 
     def colour(self):
@@ -390,7 +391,7 @@ class LookEditor(QtWidgets.QDialog):
                 raise ValueError
             values = [int(text[i : i + 2], 16) / 255.0 for i in (0, 2, 4)]
         except ValueError:
-            self.message.setText("Type a colour as #RRGGBB (for example #FF6FB5).")
+            self.message.setText(tr("Type a colour as #RRGGBB (for example #FF6FB5)."))
             return
         self.message.setText("")
         self._take_colour(values)
@@ -398,7 +399,7 @@ class LookEditor(QtWidgets.QDialog):
     def _name_typed(self):
         text = self.name.text().strip()
         if not text:
-            self.message.setText("Give the look a name.")
+            self.message.setText(tr("Give the look a name."))
             return False
         taken = {
             look["label"]
@@ -406,7 +407,7 @@ class LookEditor(QtWidgets.QDialog):
             if look.get("key") != self.key
         }
         if text in taken:
-            self.message.setText("Another look of this design is called %s already." % text)
+            self.message.setText(tr("Another look of this design is called {name} already.", name=text))
             return False
         self.message.setText("")
         if text != self.look["label"]:
@@ -431,7 +432,7 @@ class LookEditor(QtWidgets.QDialog):
             color = [round(int(code[i : i + 2], 16) / 255.0, 4) for i in (0, 2, 4)]
         except ValueError:
             self.ink.setText("")
-            self.ink.setPlaceholderText("#RRGGBB, or empty for automatic")
+            self.ink.setPlaceholderText(tr("#RRGGBB, or empty for automatic"))
             return
         self.ink.setText("#" + code.upper())
         if self.look.get("pattern_color") != color:

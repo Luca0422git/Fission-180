@@ -36,8 +36,9 @@ time you start it, but treat that as a safety net, not a plan.
   files the common part is read; what is not (hull, minkowski, included files) is listed with its line.
 - **A configuration table as CSV** loses what a spreadsheet changes by itself: the part number 007 comes back as 7 (the list
   before the import shows it). *Workaround:* use the Excel file (.xlsx).
-- **English only.** Fission 180's own screens, menus and messages are in English; there are no
-  translations yet.
+- **The translations are made by AI** and nobody who grew up with the languages has read them all yet: some sentences are stiff or
+  wrong. Anyone can correct them, without knowing how to code: [languages.md](languages.md). FreeCAD's own windows are translated by
+  FreeCAD (not into Hindi: they stay English there), and the documentation is in English.
 - **The SHEET METAL and PLASTIC tabs** are still the least used so far. A few of Fusion's options
   are not there yet (for example Corner Closure's Smooth and Straight Line bend transitions
   and 3-bend corners, and a closed Brake Form lofted flange needs a Rip before it lays flat; a

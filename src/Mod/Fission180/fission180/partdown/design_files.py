@@ -10,6 +10,7 @@ import re
 import typing
 
 from . import build, build_import, finished, values
+from ..i18n import tr, trn
 
 FROM = "Fission180PartdownFile"  # on the object that holds a file's shape: [the file, its stamp, solid, named]
 HOLDS = "#file"  # behind the name of a file: the hidden body with its shape
@@ -42,7 +43,7 @@ def load(row):
             with open(path, "rb") as opened:
                 titles = set(step_names.product_names(opened.read()))
     except (exchange_core.ExchangeError, finished.NotFound, OSError) as exc:
-        row["broken"] = "%s could not be used: %s" % (row["name"], str(exc).rstrip(".") + ".")
+        row["broken"] = tr("{file} could not be used: {reason}", file=row["name"], reason=str(exc).rstrip(".") + ".")
         return row["broken"]
     row["solids"], row["tree"], first = [], [], {}
     for one in finished._all(nodes):
@@ -79,20 +80,30 @@ def _hex(colors):
 def pick(found, name, solid=None, named=None):
     """The one shape that a line asks for, of the solids of a file."""
     if not found:
-        raise build.Cannot("%s has no solid in it, only surfaces." % name)
+        raise build.Cannot(tr("{file} has no solid in it, only surfaces.", file=name))
     if named is not None:
         mine = [row for row in found if row.name == named] or [row for row in found if row.part == named]
         if not mine:
             known = sorted({row.name or row.part for row in found} - {""})
-            raise build.Cannot('%s has no solid "%s". Its solids: %s.' % (name, named, ", ".join(known[:12]) or "without names"))
+            raise build.Cannot(tr('{file} has no solid "{name}". Its solids: {solids}.', file=name, name=named, solids=", ".join(known[:12]) or tr("without names")))
         first = mine[0].shape
         if any(not row.shape.isPartner(first) and not _alike(row.shape, first) for row in mine[1:]):
-            raise build.Cannot('%s has %d different solids named "%s": take one by its number, with solid:.' % (name, len(mine), named))
+            raise build.Cannot(trn(
+                '{file} has {n} solid named "{name}": take one by its number, with solid:.',
+                '{file} has {n} different solids named "{name}": take one by its number, with solid:.',
+                len(mine),
+                file=name,
+                name=named,
+            ))
         return first
     if solid is not None:
         which = int(values.number(solid))
         if not 0 <= which < len(found):
-            raise build.Cannot("%s has %d solids, so there is no solid %d (the first one is 0)." % (name, len(found), which))
+            raise build.Cannot(trn(
+                "{file} has {n} solid, so there is no solid {number} (the first one is 0).",
+                "{file} has {n} solids, so there is no solid {number} (the first one is 0).",
+                len(found), file=name, number=which,
+            ))
         return found[which].shape
     shapes = [row.shape for row in found]
     return shapes[0] if len(shapes) == 1 else shapes[0].multiFuse(shapes[1:])
@@ -141,7 +152,7 @@ class Files:
     def _solids_of(self, name):
         row = self.steps.get(name)
         if row is None or "path" not in row and "solids" not in row:
-            raise build.Cannot("%s is needed again and did not come along this time: bring it in together with that STEP file." % name)
+            raise build.Cannot(tr("{file} is needed again and did not come along this time: bring it in together with that STEP file.", file=name))
         why = load(row)
         if why:
             raise build.Cannot(why)
@@ -166,8 +177,8 @@ class Files:
                         setattr(base, FROM, tag)
                         self.doc.recompute([body])
                     return body
-            what = told.get("named") or ("solid %d" % self._tag(told)[2] if told.get("solid") is not None else "")
-            body = components.new_body_in(self.doc, self._tool_home(), "%s of %s" % (what, name) if what else name)
+            what = told.get("named") or ("solid %d" % self._tag(told)[2] if told.get("solid") is not None else "")  # no-tr
+            body = components.new_body_in(self.doc, self._tool_home(), "%s of %s" % (what, name) if what else name)  # no-tr
             build.mark(body, mark)
         base = step_import.base_of(self.doc, components.component_of(body), body, shape)
         note(base, FROM, tag)
@@ -187,7 +198,7 @@ class Files:
         for known in (o for key, o in self.ours() if key == mark):
             if getattr(known, HOW, "") == how:
                 return known
-        body = components.new_body_in(self.doc, self._tool_home(), "%s, moved" % source.Label)
+        body = components.new_body_in(self.doc, self._tool_home(), "%s, moved" % source.Label)  # no-tr
         try:
             first = move.build({"bodies": [source], "move_type": "free", "copy": True, "into": body}, name="copy")[0]
             build.mark(first, mark + ".copy")
@@ -195,7 +206,7 @@ class Files:
             for obj, suffix, _words in build_import.put(body, told, names, "placed"):
                 build.mark(obj, mark + suffix)
             if not body.Shape.Solids:
-                raise build.Cannot("%s cannot be moved or resized like this." % source.Label)
+                raise build.Cannot(tr("{body} cannot be moved or resized like this.", body=source.Label))
         except Exception:
             hidden_out(body)
             raise

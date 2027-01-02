@@ -21,17 +21,20 @@ from .ecad.model import Fact
 from .electronics_draw import Item
 from .electronics_plot import Curve, Plot
 from .electronics_sch_panels import _Wrapped
+from .i18n import tfmt, tjoin, tr
 
 KIND = "elec_schematic"
 ROLE = QtCore.Qt.UserRole
 TONE = ROLE + 1  # (the name of a line's colour)
 _BEHIND = ("frame", "fill", "marks", "values")  # (layers a voltage may stand on)
+# no-tr: begin (the parameters)
 MODELS = [  # what a part can be: (words, Sim.Device, its ends, what the parameters look like)
-    ("Resistor", "R", ("+", "-"), "r=1k"), ("Capacitor", "C", ("+", "-"), "c=100n"), ("Coil", "L", ("+", "-"), "l=10u"),
-    ("Diode, LED", "D", ("A", "K"), "is=1e-14 n=1.8 rs=2"), ("NPN transistor", "NPN", ("C", "B", "E"), "is=1e-14 bf=200"),
-    ("PNP transistor", "PNP", ("C", "B", "E"), "is=1e-14 bf=200"), ("N-channel MOSFET", "NMOS", ("D", "G", "S"), "vto=2 kp=0.5"),
-    ("P-channel MOSFET", "PMOS", ("D", "G", "S"), "vto=-2 kp=0.5"), ("SPICE subcircuit", "SUBCKT", (), ""),
+    (tr("Resistor"), "R", ("+", "-"), "r=1k"), (tr("Capacitor"), "C", ("+", "-"), "c=100n"), (tr("Coil", about="the electronic part, an inductor"), "L", ("+", "-"), "l=10u"),
+    (tr("Diode, LED"), "D", ("A", "K"), "is=1e-14 n=1.8 rs=2"), (tr("NPN transistor"), "NPN", ("C", "B", "E"), "is=1e-14 bf=200"),
+    (tr("PNP transistor"), "PNP", ("C", "B", "E"), "is=1e-14 bf=200"), (tr("N-channel MOSFET"), "NMOS", ("D", "G", "S"), "vto=2 kp=0.5"),
+    (tr("P-channel MOSFET"), "PMOS", ("D", "G", "S"), "vto=-2 kp=0.5"), (tr("SPICE subcircuit"), "SUBCKT", (), ""),
 ]
+# no-tr: end
 
 
 def _label(text="", quiet=False, head=False):
@@ -66,7 +69,7 @@ class Work:
         except spice.Problem as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "The simulation failed: %s" % exc
+            self.error = tr("The simulation failed: {error}", error=str(exc))
 
     def stop(self):
         self._stop = True
@@ -96,8 +99,8 @@ class ResultPane(QtWidgets.QWidget):
         top.addStretch(1)
         self.buttons = {}
         for name, tip, run in (
-            ("Fit", "Show the whole axis (F6, double click)", lambda: self.plot.show_all()), ("Save...", "Write the values to a file", panel.save_table),
-            ("Close", "Close the results", self.close_),
+            (tr("Fit"), tr("Show the whole axis (F6, double click)"), lambda: self.plot.show_all()), (tr("Save..."), tr("Write the values to a file"), panel.save_table),
+            (tr("Close"), tr("Close the results"), self.close_),
         ):
             button = QtWidgets.QToolButton()
             button.setText(name)
@@ -116,7 +119,7 @@ class ResultPane(QtWidgets.QWidget):
         self.table = QtWidgets.QTreeWidget()
         self.table.setObjectName("Fission180ElecSimValues")
         self.table.setRootIsDecorated(False)
-        self.table.setHeaderLabels(["Voltage or current", "Value"])
+        self.table.setHeaderLabels([tr("Voltage or current"), tr("Value")])
         self.stack.addWidget(self.plot)
         self.stack.addWidget(self.table)
         over.addWidget(self.stack, 1)
@@ -147,7 +150,7 @@ class ResultPane(QtWidgets.QWidget):
             chip.setText(one.name)
             chip.setCheckable(True)
             chip.setChecked(one.shown)
-            chip.setToolTip("Click: off and on. Right click: more")
+            chip.setToolTip(tr("Click: off and on. Right click: more"))
             chip.setStyleSheet(
                 "QToolButton { border: 1px solid #5a6270; border-radius: 3px; padding: 1px 6px; color: #8a94a3; background: transparent; }"
                 " QToolButton:checked { color: %s; border-color: %s; }" % (theme.TEXT or "palette(text)", self.plot.colour(one).name())
@@ -167,7 +170,7 @@ class ResultPane(QtWidgets.QWidget):
         from .electronics_canvas import fill_menu
 
         menu = QtWidgets.QMenu(self)
-        fill_menu(menu, [("Remove %s" % curve.name, lambda: self.panel.probe(curve.name, on=False)), ("Show the Net", lambda: self.panel.show_net(curve.name))])
+        fill_menu(menu, [(tr("Remove {curve}", curve=curve.name), lambda: self.panel.probe(curve.name, on=False)), (tr("Show the Net"), lambda: self.panel.show_net(curve.name))])
         menu.popup(at)
 
     def show_values(self, rows):
@@ -207,7 +210,7 @@ class SimPanel(QtWidgets.QScrollArea):
         self.form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
         layout_items.add_layout(over, self.form)
         row = QtWidgets.QHBoxLayout()
-        self.run_button, self.stop_button = QtWidgets.QPushButton("Simulate"), QtWidgets.QPushButton("Stop")
+        self.run_button, self.stop_button = QtWidgets.QPushButton(tr("Simulate")), QtWidgets.QPushButton(tr("Stop"))
         self.run_button.setObjectName("Fission180ElecSimRun")
         self.stop_button.setObjectName("Fission180ElecSimStop")
         self.stop_button.setEnabled(False)
@@ -229,7 +232,7 @@ class SimPanel(QtWidgets.QScrollArea):
         self.lines.setWordWrap(True)
         self.lines.setItemDelegate(_Wrapped(self.lines))
         self.lines.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
-        self.lines.setToolTip("Click a line: the part or the finding it is about shows on the sheet")
+        self.lines.setToolTip(tr("Click a line: the part or the finding it is about shows on the sheet"))
         self.lines.itemClicked.connect(lambda item, _c: self._guard(self._line_clicked, item.data(0, ROLE)))
         for item in (self.lines.itemExpanded, self.lines.itemCollapsed):
             item.connect(lambda *_: self._fit())
@@ -238,17 +241,17 @@ class SimPanel(QtWidgets.QScrollArea):
         self.verdict_head.hide()
         self.lines.hide()
         over.addWidget(self.said)
-        self.switch_head = _label("Switches", head=True)
+        self.switch_head = _label(tr("Switches"), head=True)
         self.switch_form = QtWidgets.QFormLayout()
         self.switch_form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
         self.switch_rows = {}
         over.addWidget(self.switch_head)
         layout_items.add_layout(over, self.switch_form)
-        over.addWidget(_label("Supplies", head=True))
+        over.addWidget(_label(tr("Supplies"), head=True))
         self.supplies = QtWidgets.QTreeWidget()
         self.supplies.setObjectName("Fission180ElecSimSupplies")
         self.supplies.setRootIsDecorated(False)
-        self.supplies.setHeaderLabels(["Net", "Source"])
+        self.supplies.setHeaderLabels([tr("Net"), tr("Source", about="a voltage or current source of a circuit")])
         self.supplies.setFixedHeight(110)
         self.supplies.itemClicked.connect(lambda item, _c: self.edit_supply(item.data(0, ROLE)))
         over.addWidget(self.supplies)
@@ -258,18 +261,18 @@ class SimPanel(QtWidgets.QScrollArea):
         self.source_form = QtWidgets.QFormLayout()
         self.source_form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
         layout_items.add_layout(over, self.source_form)
-        self.out_head = _label("Not simulated", head=True)
+        self.out_head = _label(tr("Not simulated"), head=True)
         self.out = QtWidgets.QListWidget()
         self.out.setObjectName("Fission180ElecSimLeftOut")
         self.out.setWordWrap(True)
         self.out.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
         self.out.setResizeMode(QtWidgets.QListView.Adjust)
         self.out.setFixedHeight(96)
-        self.out.setToolTip("Click a part to say what it does (Add Model)")
+        self.out.setToolTip(tr("Click a part to say what it does (Add Model)"))
         self.out.itemClicked.connect(lambda item: self._out_clicked(item.data(ROLE)))
         over.addWidget(self.out_head)
         over.addWidget(self.out)
-        self.model_head = _label("Model", head=True)
+        self.model_head = _label(tr("Model"), head=True)
         self.model_form = QtWidgets.QFormLayout()
         self.model_form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
         over.addWidget(self.model_head)
@@ -298,7 +301,7 @@ class SimPanel(QtWidgets.QScrollArea):
             design.simulation = sim_setup.kept(design, setup)
             return sch_ops.Did(self.page.sheet)
 
-        self.page.do("Simulation Settings", work)
+        self.page.do(tr("Simulation Settings"), work)
         self.refresh()
 
     @staticmethod
@@ -344,7 +347,7 @@ class SimPanel(QtWidgets.QScrollArea):
             self._shown = state
             if self.verdict is not None and self._asked(setup) != self._asked(self.ready.setup):
                 self._no_verdict()
-                self._say("The settings have changed since: simulate again.")
+                self._say(tr("The settings have changed since: simulate again."))
             self._switches(switches)
             self.kind.setCurrentIndex(max(self.kind.findData(setup["kind"]), 0))
             self._fields(setup, names)
@@ -356,7 +359,7 @@ class SimPanel(QtWidgets.QScrollArea):
                 self.supplies.addTopLevelItem(item)
                 item.setSelected(net == self.net)
             self.add.clear()
-            self.add.addItem("Add a supply at...", "")
+            self.add.addItem(tr("Add a supply at..."), "")
             for net in sorted((one for one in names if one not in given and not one.startswith("unconnected-")), key=lambda one: (not sim_setup._plain(one), netlist.natural(one))):
                 self.add.addItem(net.strip("/"), net)
             self._source(given)
@@ -384,19 +387,19 @@ class SimPanel(QtWidgets.QScrollArea):
             return lambda text: self._set(lambda made: made[kind].__setitem__(name, text.strip() if isinstance(text, str) else text))
 
         if kind == "tran":
-            self._line(self.form, self.rows, "stop", "Length", setup["tran"]["stop"], put("stop"), "5 ms")
-            self._line(self.form, self.rows, "step", "Step", setup["tran"]["step"], put("step"), "by itself")
+            self._line(self.form, self.rows, "stop", tr("Length", about="how much time is simulated"), setup["tran"]["stop"], put("stop"), "5 ms")
+            self._line(self.form, self.rows, "step", tr("Step", about="from one simulated point to the next"), setup["tran"]["step"], put("step"), tr("by itself"))
         elif kind == "ac":
-            self.form.addRow("Signal at", self._nets_box("net", setup["ac"]["net"], put("net"), "the first supply"))
-            self._line(self.form, self.rows, "from", "From", setup["ac"]["from"], put("from"), "10 Hz")
-            self._line(self.form, self.rows, "to", "To", setup["ac"]["to"], put("to"), "1 MHz")
-            self._line(self.form, self.rows, "points", "Points a decade", setup["ac"]["points"], put("points"), "20")
+            self.form.addRow(tr("Signal at"), self._nets_box("net", setup["ac"]["net"], put("net"), tr("the first supply")))
+            self._line(self.form, self.rows, "from", tr("From", about="where a range begins"), setup["ac"]["from"], put("from"), "10 Hz")
+            self._line(self.form, self.rows, "to", tr("To", about="where a range ends"), setup["ac"]["to"], put("to"), "1 MHz")
+            self._line(self.form, self.rows, "points", tr("Points a decade"), setup["ac"]["points"], put("points"), "20")
         elif kind == "dc":
-            self.form.addRow("Supply at", self._nets_box("net", setup["dc"]["net"], put("net"), "the first supply"))
-            self._line(self.form, self.rows, "from", "From", setup["dc"]["from"], put("from"), "0")
-            self._line(self.form, self.rows, "to", "To", setup["dc"]["to"], put("to"), "5")
-            self._line(self.form, self.rows, "step", "Step", setup["dc"]["step"], put("step"), "0.1")
-        self.form.addRow("0 V is", self._nets_box("ground", setup["ground"], lambda net: self._set(lambda made: made.update(ground=net)), "GND"))
+            self.form.addRow(tr("Supply at"), self._nets_box("net", setup["dc"]["net"], put("net"), tr("the first supply")))
+            self._line(self.form, self.rows, "from", tr("From", about="where a range begins"), setup["dc"]["from"], put("from"), "0")
+            self._line(self.form, self.rows, "to", tr("To", about="where a range ends"), setup["dc"]["to"], put("to"), "5")
+            self._line(self.form, self.rows, "step", tr("Step", about="from one simulated point to the next"), setup["dc"]["step"], put("step"), "0.1")
+        self.form.addRow(tr("0 V is"), self._nets_box("ground", setup["ground"], lambda net: self._set(lambda made: made.update(ground=net)), "GND"))  # no-tr (a net)
 
     # -- the switches
     def _switches(self, switches):
@@ -407,7 +410,7 @@ class SimPanel(QtWidgets.QScrollArea):
         for reference, (now, ways) in switches.items():
             box = _combo("switch_" + reference)
             for way in ways:
-                box.addItem(way.capitalize() if way in ("open", "closed") else "At pin %s" % way, way)
+                box.addItem({"open": tr("Open", about="state: not closed"), "closed": tr("Closed")}.get(way) or tr("At pin {way}", way=way), way)
             box.setCurrentIndex(box.findData(now))
             box.activated.connect(lambda n, reference=reference, box=box: QtCore.QTimer.singleShot(0, lambda: self._guard(lambda way: self.set_switch(reference, way), box.itemData(n))))
             self.switch_form.addRow(reference, box)
@@ -450,13 +453,13 @@ class SimPanel(QtWidgets.QScrollArea):
             return
         net, source = self.net, given[self.net]
         kind = _combo("source")
-        for key, words in list(sim_setup.SOURCES.items()) + [("", "None")]:
+        for key, words in list(sim_setup.SOURCES.items()) + [("", tr("None", about="no supply at a net"))]:
             kind.addItem(words, key)
         kind.setCurrentIndex(max(kind.findData(source.get("kind", "dc") if source else ""), 0))
         kind.activated.connect(
             lambda n: QtCore.QTimer.singleShot(0, lambda: self._guard(lambda key: self._set(lambda setup: setup["supplies"].__setitem__(net, dict(sim_setup.FIRST[key]) if key else None)), kind.itemData(n)))
         )
-        self.source_form.addRow("%s gets" % net.strip("/"), kind)
+        self.source_form.addRow(tr("{net} gets", about="label before a choice of supplies for a net", net=net.strip("/")), kind)
         self.source_rows["kind"] = kind
         if source is None:
             return
@@ -468,7 +471,7 @@ class SimPanel(QtWidgets.QScrollArea):
             def take(text, name=name):
                 self._set(lambda setup: setup["supplies"].__setitem__(net, {**source, name: text.strip()}))
 
-            self._line(self.source_form, self.source_rows, name, "%s (%s)" % (words, unit) if unit else words, source.get(name, usual), take, usual)
+            self._line(self.source_form, self.source_rows, name, tfmt("{name} ({unit})", name=words, unit=unit) if unit else words, source.get(name, usual), take, usual)
 
     # -- a part's model
     def _model_part(self):
@@ -492,16 +495,16 @@ class SimPanel(QtWidgets.QScrollArea):
         if one is None:
             return
         get = lambda name: m.field_value(one, name)  # noqa: E731
-        self.model_head.setText("Model of %s" % netlist.reference_of(one, self.page.path))
+        self.model_head.setText(tr("Model of {part}", part=netlist.reference_of(one, self.page.path)))
         kind = _combo("model")
-        kind.addItem("By itself", "")
+        kind.addItem(tr("By itself"), "")
         for words, device, _ends, _hint in MODELS:
             kind.addItem(words, device)
-        kind.addItem("Leave it out", "-")
+        kind.addItem(tr("Leave it out"), "-")
         now = "-" if not one.in_simulation else get("Sim.Device").upper()
         kind.setCurrentIndex(max(kind.findData(now), 0))
         kind.activated.connect(lambda n: QtCore.QTimer.singleShot(0, lambda: self._guard(lambda key: self._put_model({"device": key}), kind.itemData(n))))
-        self.model_form.addRow("It is a", kind)
+        self.model_form.addRow(tr("It is a"), kind)
         self.model_rows["model"] = kind
         entry = next((e for e in MODELS if e[1] == now), None)
         if entry is None:
@@ -512,14 +515,14 @@ class SimPanel(QtWidgets.QScrollArea):
         named = {n: pin.name for pin in (drawn.pins if drawn else ()) for n in netlist.pin_numbers(pin.number)}
         pins = dict(pair.split("=", 1)[::-1] for pair in get("Sim.Pins").split() if "=" in pair)
         if device == "SUBCKT":
-            self._line(self.model_form, self.model_rows, "name", "Name", get("Sim.Name"), lambda text: self._put_model({"name": text.strip()}), "as in .subckt")
+            self._line(self.model_form, self.model_rows, "name", tr("Name"), get("Sim.Name"), lambda text: self._put_model({"name": text.strip()}), tr("as in .subckt"))
             box = QtWidgets.QPlainTextEdit(get("Sim.Text"))
             box.setObjectName("Fission180ElecSim_text")
-            box.setPlaceholderText(".subckt NAME 1 2 3\n...\n.ends")
+            box.setPlaceholderText(".subckt NAME 1 2 3\n...\n.ends")  # no-tr
             box.setMaximumHeight(120)
             self.model_form.addRow(box)
             self.model_rows["text"] = box
-            button = QtWidgets.QPushButton("Use This Text")
+            button = QtWidgets.QPushButton(tr("Use This Text"))
             button.clicked.connect(lambda *_: self._guard(lambda _v: self._subcircuit(box.toPlainText()), None))
             self.model_form.addRow(button)
             ends = tuple(str(n) for n in range(1, len(self._ends_of(get("Sim.Text"), get("Sim.Name"))) + 1))
@@ -533,10 +536,10 @@ class SimPanel(QtWidgets.QScrollArea):
                 box.addItem("%s  %s" % (number, name) if name not in ("", "~", number) else number, number)
             box.setCurrentIndex(box.findData(pins.get(end, "")))
             box.activated.connect(lambda n, end=end, box=box: QtCore.QTimer.singleShot(0, lambda: self._guard(lambda number: self._put_model({"pin": (end, number)}), box.itemData(n))))
-            self.model_form.addRow("%s is pin" % words, box)
+            self.model_form.addRow(tr("{end} is pin", about="label before a choice of pins", end=words), box)
             self.model_rows["pin_" + end] = box
         if device != "SUBCKT":
-            self._line(self.model_form, self.model_rows, "params", "Parameters", get("Sim.Params"), lambda text: self._put_model({"params": text.strip()}), hint)
+            self._line(self.model_form, self.model_rows, "params", tr("Parameters"), get("Sim.Params"), lambda text: self._put_model({"params": text.strip()}), hint)
 
     @staticmethod
     def _ends_of(text, name):
@@ -550,7 +553,7 @@ class SimPanel(QtWidgets.QScrollArea):
     def _subcircuit(self, text):
         found = next((line.split() for line in text.splitlines() if line.lower().startswith(".subckt")), None)
         if found is None or len(found) < 3:
-            self.page.tell("The text needs a line that begins with .subckt, a name and the nodes.")
+            self.page.tell(tr("The text needs a line that begins with .subckt, a name and the nodes."))
             return
         self._put_model({"text": text, "name": found[1]})
 
@@ -592,7 +595,7 @@ class SimPanel(QtWidgets.QScrollArea):
                 m.set_field(one, "Sim.Name", change["name"])
             return did
 
-        self.page.do("Add Model", work)
+        self.page.do(tr("Add Model"), work)
         self.refresh()
 
     # -- running
@@ -611,21 +614,21 @@ class SimPanel(QtWidgets.QScrollArea):
             return False
         except Exception as exc:
             warn("simulation: %s" % exc)
-            self._say("The simulation could not start: %s" % exc)
+            self._say(tr("The simulation could not start: {error}", error=str(exc)))
             return False
         self._no_verdict()
         self._left_out(self.ready.deck.left_out)
         self.work = Work(self.ready)
         self.run_button.setEnabled(False)
         self.stop_button.setEnabled(True)
-        self._say("Working...")
+        self._say(tr("Working..."))
         self.poll.start()
         return True
 
     def stop(self):
         if self.work is not None:
             self.work.stop()
-            self._say("Stopping...")
+            self._say(tr("Stopping..."))
 
     def _say(self, words):
         self.said.setText(words)
@@ -638,7 +641,7 @@ class SimPanel(QtWidgets.QScrollArea):
         if not work.done():
             seconds = time.monotonic() - work.began
             if seconds > 1 and not work._stop:
-                self._say("Working for %d s..." % seconds)
+                self._say(tr("Working for {seconds} s...", seconds="%d" % seconds))
             return
         self.poll.stop()
         self.work = None
@@ -646,15 +649,15 @@ class SimPanel(QtWidgets.QScrollArea):
         self.stop_button.setEnabled(False)
         try:
             if work.error or work.result is None:
-                self._say(work.error or "There is no result.")
+                self._say(work.error or tr("There is no result."))
                 return
             self.result = work.result
             notes = [note for note in work.result.notes if "takes no part" not in note]
             if work.ready.lost:
-                notes.append("No longer in the drawing: %s." % ", ".join(work.ready.lost))
+                notes.append(tr("No longer in the drawing: {nets}.", nets=", ".join(work.ready.lost)))
             if work.old:
-                notes = ["The schematic has changed since: simulate again."]
-            self._say(" ".join(notes) or "Done.")
+                notes = [tr("The schematic has changed since: simulate again.")]
+            self._say(tjoin(" ", notes) or tr("Done."))
             self.show_result()
             if not work.old:
                 self.judge()
@@ -664,7 +667,7 @@ class SimPanel(QtWidgets.QScrollArea):
     def _left_out(self, many):
         self.out.clear()
         for reference, why in many:
-            item = QtWidgets.QListWidgetItem("%s: %s" % (reference, why))
+            item = QtWidgets.QListWidgetItem(tfmt("{part}: {reason}", part=reference, reason=why))
             item.setToolTip(item.text())
             item.setData(ROLE, reference)
             self.out.addItem(item)
@@ -748,7 +751,7 @@ class SimPanel(QtWidgets.QScrollArea):
         if kind == "finding":
             self.page.check()  # (of the drawing as it is now)
             if not self.page.errors.open(which):
-                self.page.tell(Fact("The check does not find that any more."))
+                self.page.tell(Fact(tr("The check does not find that any more.")))
             return
         line = self.verdict.lines[which]
         if line.offer:  # (this run cannot show it: the one that does)
@@ -796,7 +799,7 @@ class SimPanel(QtWidgets.QScrollArea):
                 except KeyError:
                     continue
                 curves.append(Curve(name, unit, values, n))
-            axis = {"time": ("Time", "s"), "frequency": ("Frequency", "Hz")}.get(result.axis, ("Supply", "V"))
+            axis = {"time": (tr("Time"), "s"), "frequency": (tr("Frequency"), "Hz")}.get(result.axis, (tr("Supply"), "V"))
             pane.show_curves(curves, result.x, axis, result.axis == "frequency", keep)
         pane.show()
 
@@ -805,7 +808,7 @@ class SimPanel(QtWidgets.QScrollArea):
         nets = list(self.ready.deck.supplies)
         for number, net in enumerate(nets, 1):
             if name == "I(Vsupply%d)" % number:
-                return "I(supply of %s)" % net.strip("/")
+                return tr("I(supply of {net})", net=net.strip("/"))
         return name
 
     def stale(self):
@@ -814,7 +817,7 @@ class SimPanel(QtWidgets.QScrollArea):
             self.work.old = True
         if self.result is not None and self.ready is not None:
             self._no_verdict()
-            self._say("The schematic has changed since: simulate again.")
+            self._say(tr("The schematic has changed since: simulate again."))
             if not self.page.net_values:
                 return
             self.page.show_net_values({}, draw=False)
@@ -842,7 +845,7 @@ class SimPanel(QtWidgets.QScrollArea):
     def save_table(self):
         if self.result is None:
             return
-        path, _kind = QtWidgets.QFileDialog.getSaveFileName(self, "Save the Values", "simulation.csv", "Table (*.csv);;Text with tabs (*.txt)")
+        path, _kind = QtWidgets.QFileDialog.getSaveFileName(self, tr("Save the Values"), "simulation.csv", tr("Table (*.csv);;Text with tabs (*.txt)"))
         if path:
             self.write_table(path)
 
@@ -852,9 +855,9 @@ class SimPanel(QtWidgets.QScrollArea):
         try:
             text = text.replace("\t", ",") if path.lower().endswith(".csv") else text
             together.write({path: text.replace("\n", os.linesep).encode("utf-8")})
-            self.page.tell(Fact("Saved: %s" % path))
+            self.page.tell(Fact(tr("Saved: {path}", path=path)))
         except OSError as exc:
-            self.page.tell("It could not be saved: %s" % exc)
+            self.page.tell(tr("It could not be saved: {error}", error=str(exc)))
 
     def closing(self):
         self.poll.stop()
@@ -907,7 +910,7 @@ def value_items(page, values):
         ring = [(left, top), (right, top), (right, bottom), (left, bottom)]
         items.append(Item(("value", name), "values", [
             ("area", [ring], "probe"), ("text", (left + right) // 2, (top + bottom) // 2, words, size, "#1f2329", 0, "middle", "middle"),
-        ], tip="%s at rest: %s" % (name.strip("/"), words)))
+        ], tip=tr("{net} at rest: {voltage}", net=name.strip("/"), voltage=words)))
     return items
 
 
@@ -922,8 +925,8 @@ class _Command(electronics_ui.Command):
 
 
 class SimulateCommand(_Command):
-    label, icon = "Simulate", "elec_simulate"
-    tip = "Work the circuit out: at rest, over time, over frequency, or while a supply is swept"
+    label, icon = tr("Simulate"), "elec_simulate"
+    tip = tr("Work the circuit out: at rest, over time, over frequency, or while a supply is swept")
 
     def act(self, page):
         first = page.sim is None
@@ -934,8 +937,8 @@ class SimulateCommand(_Command):
 
 
 class ProbeCommand(_Command):
-    label, icon = "Voltage Probe", "elec_probe_v"
-    tip = "Click nets whose voltage you want to see, or parts for their current"
+    label, icon = tr("Voltage Probe"), "elec_probe_v"
+    tip = tr("Click nets whose voltage you want to see, or parts for their current")
     phase = False
 
     def act(self, page):
@@ -943,14 +946,14 @@ class ProbeCommand(_Command):
 
 
 class PhaseCommand(ProbeCommand):
-    label, icon = "Phase Probe", "elec_probe_phase"
-    tip = "Click nets whose phase you want to see (over frequency)"
+    label, icon = tr("Phase Probe"), "elec_probe_phase"
+    tip = tr("Click nets whose phase you want to see (over frequency)")
     phase = True
 
 
 class SourceCommand(_Command):
-    label, icon = "Source Setup", "elec_source"
-    tip = "What supplies the circuit: steady, sine, square or your own SPICE text at a net"
+    label, icon = tr("Source Setup"), "elec_source"
+    tip = tr("What supplies the circuit: steady, sine, square or your own SPICE text at a net")
 
     def act(self, page):
         panel = page.simulation()
@@ -959,8 +962,8 @@ class SourceCommand(_Command):
 
 
 class ModelCommand(_Command):
-    label, icon = "Add Model", "elec_model"
-    tip = "Say what a part does in the simulation: a kind with its parameters, or a SPICE subcircuit"
+    label, icon = tr("Add Model"), "elec_model"
+    tip = tr("Say what a part does in the simulation: a kind with its parameters, or a SPICE subcircuit")
 
     def act(self, page):
         page.model_tool()

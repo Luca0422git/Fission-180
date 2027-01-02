@@ -1,72 +1,53 @@
 ﻿/*
 FreeCAD Installer Language File
 Language: Spanish
+
+FISSION180: Fission 180's own texts (docs/fission180/core-patches.md #13).
 */
 
 !insertmacro LANGFILE_EXT "Spanish"
 
-${LangFileString} TEXT_INSTALL_CURRENTUSER "(Instalado para el actual usuario)"
+${LangFileString} TEXT_INSTALL_CURRENTUSER "(instalado para el usuario actual)"
+${LangFileString} TEXT_WELCOME "Este asistente le guiará en la instalación de $(^NameDA).$\r$\n$\r$\n$_CLICK"
+${LangFileString} TEXT_FINISH_WEBSITE "Abrir la página de ${APP_DISPLAY_NAME} en GitHub"
 
-${LangFileString} TEXT_WELCOME "Este programa instalará FreeCAD en su ordenador.$\r$\n\
-				$\r$\n\
-				$_CLICK"
+${LangFileString} SecFileAssocTitle "Asociación de archivos"
+${LangFileString} SecDesktopTitle "Icono en el escritorio"
+${LangFileString} SecCoreDescription "Los archivos de ${APP_DISPLAY_NAME}."
+${LangFileString} SecFileAssocDescription "Los archivos con la extensión .FCStd se abrirán en ${APP_DISPLAY_NAME} al hacer doble clic en ellos. Desactivado de forma predeterminada: déjelo así si FreeCAD debe seguir abriéndolos."
+${LangFileString} SecDesktopDescription "Un icono de ${APP_DISPLAY_NAME} en el escritorio."
 
-#${LangFileString} TEXT_CONFIGURE_PYTHON "Compilando guiones Python..."
+${LangFileString} AlreadyInstalled "${APP_DISPLAY_NAME} ${APP_SERIES_KEY2} ya está instalado.$\r$\n¿Desea instalar ${APP_DISPLAY_NAME} de todos modos sobre la versión existente?"
+${LangFileString} NewerInstalled "Está intentando instalar una versión de ${APP_DISPLAY_NAME} más antigua que la que ya tiene.$\r$\nSi realmente lo desea, desinstale antes ${APP_DISPLAY_NAME} $OldVersionNumber."
+${LangFileString} NeedsWindows "${APP_DISPLAY_NAME} ${APP_VERSION} necesita Windows 10 o posterior."
+${LangFileString} CheckingSystem "Comprobando el sistema"
+${LangFileString} DirNotEmptyWarning "La carpeta seleccionada «$INSTDIR» no está vacía.$\r$\nEl instalador eliminará todo su contenido antes de instalar. ¿Desea continuar?"
+${LangFileString} FinishPageRun "Iniciar ${APP_DISPLAY_NAME}"
 
-${LangFileString} TEXT_FINISH_DESKTOP "Crear acceso directo en el escritorio"
-${LangFileString} TEXT_FINISH_WEBSITE "Visite freecad.org para últimas noticias, ayuda y consejos"
+${LangFileString} ShortcutInfo "${APP_DISPLAY_NAME}: CAD paramétrico con el flujo de trabajo de Fusion"
+${LangFileString} WebpageLinkName "${APP_DISPLAY_NAME} en GitHub"
+${LangFileString} ProblemLinkName "Informar de un problema de ${APP_DISPLAY_NAME}"
+${LangFileString} DocumentType "Documento de ${APP_DISPLAY_NAME}"
 
-#${LangFileString} FileTypeTitle "Documento FreeCAD"
+${LangFileString} CleaningFolder "Vaciando la carpeta de instalación"
+${LangFileString} ExtractingFiles "Extrayendo archivos"
+${LangFileString} WritingUninstaller "Creando el desinstalador"
+${LangFileString} RemovingFiles "Desinstalando archivos"
 
-#${LangFileString} SecAllUsersTitle "Instalar para todos los usuarios"
-${LangFileString} SecFileAssocTitle "Asociar ficheros"
-${LangFileString} SecDesktopTitle "Icono de escritorio"
+${LangFileString} ConnectorRunning "El conector de IA de ${APP_DISPLAY_NAME} está en marcha: una aplicación de IA que usted conectó a ${APP_DISPLAY_NAME} (Claude Desktop, Gemini CLI o Claude Code) mantiene abierto el python.exe de ${APP_DISPLAY_NAME}, por lo que no se pueden reemplazar sus archivos.$\r$\n$\r$\nHaga clic en Aceptar para detener el conector y continuar (la aplicación de IA lo iniciará de nuevo la próxima vez que se abra), o en Cancelar para no seguir.$\r$\n$\r$\nTodavía no se ha cambiado nada."
+${LangFileString} ConnectorName "python.exe (el conector de IA de ${APP_DISPLAY_NAME}: cierre Claude Desktop desde su icono junto al reloj, o cierre Gemini CLI o Claude Code)"
+${LangFileString} StillRunning "Todavía en ejecución desde «$INSTDIR»: $R0.$\r$\n$\r$\nCiérrelo (guarde antes su trabajo) y haga clic en Reintentar.$\r$\n$\r$\nTodavía no se ha cambiado nada: el ${APP_DISPLAY_NAME} que tiene sigue funcionando."
+${LangFileString} FolderInUse "Un archivo de «$INSTDIR» sigue abierto (una ventana del Explorador o un símbolo del sistema en esa carpeta, un programa iniciado desde ella o un análisis antivirus), por lo que Windows no permite reemplazar el ${APP_DISPLAY_NAME} anterior.$\r$\n$\r$\nCiérrelo y haga clic en Reintentar.$\r$\n$\r$\nTodavía no se ha cambiado nada: el ${APP_DISPLAY_NAME} que tiene sigue funcionando."
+${LangFileString} RemovingOldVersion "Eliminando la versión anterior (movida a «$R1»)"
+${LangFileString} OldFilesStay "Algunos archivos de la versión anterior quedan en «$R1» (en uso); la próxima actualización los eliminará."
+${LangFileString} SciForgeRunning "SciForge (el nombre anterior de ${APP_DISPLAY_NAME}) sigue abierto, por lo que no se puede eliminar.$\r$\n$\r$\nCiérrelo y haga clic en Aceptar. Con Cancelar, SciForge sigue instalado junto a ${APP_DISPLAY_NAME} (puede desinstalarlo más tarde en Configuración > Aplicaciones)."
+${LangFileString} RemovingSciForge "Eliminando SciForge, el nombre anterior de ${APP_DISPLAY_NAME} («$R3»); sus ajustes se conservan"
 
-${LangFileString} SecCoreDescription "Los ficheros de FreeCAD."
-#${LangFileString} SecAllUsersDescription "Instalar FreeCAD para todos los usuarios o sólo para el usuario actual."
-${LangFileString} SecFileAssocDescription "Asociar la extensión .FCStd con FreeCAD."
-${LangFileString} SecDesktopDescription "Crear un icono de FreeCAD en el escritorio."
-#${LangFileString} SecDictionaries "Diccionarios"
-#${LangFileString} SecDictionariesDescription "Diccionarios de revisión ortográfica que se pueden descargar e instalar."
-
-#${LangFileString} PathName 'Ruta al fichero $\"xxx.exe$\"'
-#${LangFileString} InvalidFolder 'Imposible encontrar $\"xxx.exe$\".'
-
-#${LangFileString} DictionariesFailed 'La descarga del diccionario para el idioma $\"$R3$\" ha fallado.'
-
-#${LangFileString} ConfigInfo "La siguiente configuración de FreeCAD va a tardar un poco."
-
-#${LangFileString} RunConfigureFailed "Error al intentar ejecutar el programa de configuración"
-${LangFileString} InstallRunning "El instalador ya está siendo ejecutado!"
-${LangFileString} AlreadyInstalled "¡FreeCAD ${APP_SERIES_KEY2} ya está instalado!$\r$\n\
-				Aún así, ¿quiere instalar FreeCAD sobre la versión existente?"
-${LangFileString} NewerInstalled "Está tratando de instalar una versión de FreeCAD más antigua que la que tiene instalada.$\r$\n\
-				  Si realmente lo desea, debe desinstalar antes la versión de FreeCAD instalada $OldVersionNumber."
-
-#${LangFileString} FinishPageMessage "¡Enhorabuena! FreeCAD ha sido instalado con éxito.$\r$\n\
-#					$\r$\n\
-#					(El primer arranque de FreeCAD puede tardar algunos segundos.)"
-${LangFileString} FinishPageRun "Ejecutar FreeCAD"
-
-${LangFileString} UnNotInRegistryLabel "Imposible encontrar FreeCAD en el registro.$\r$\n\
-					Los accesos rápidos del escritorio y del Menú de Inicio no serán eliminados."
-${LangFileString} UnInstallRunning "Antes cierre FreeCAD!"
-${LangFileString} UnNotAdminLabel "Necesita privilegios de administrador para desinstalar FreeCAD!"
-${LangFileString} UnReallyRemoveLabel "¿Está seguro de que desea eliminar completamente FreeCAD y todos sus componentes?"
-${LangFileString} UnFreeCADPreferencesTitle 'Preferencias de usuario de FreeCAD'
-
-#${LangFileString} SecUnProgDescription "Desinstala xxx."
-${LangFileString} SecUnPreferencesDescription 'Elimina las carpetas de configuración de FreeCAD$\r$\n\
-						$\"$AppPre\username\$\r$\n\
-						$AppSuff\$\r$\n\
-						${APP_DIR_USERDATA}$\")$\r$\n\
-						de todos los usuarios.'
-${LangFileString} DialogUnPreferences 'Eligió eliminar la configuración de usuario de FreeCAD.$\r$\n\
-						Esto también eliminará todos los addons de FreeCAD instalados.$\r$\n\
-						¿Está de acuerdo con esto?'
-${LangFileString} SecUnProgramFilesDescription "Desinstala FreeCAD y todos sus componentes."
-
-${LangFileString} DirNotEmptyWarning "La carpeta seleccionada '$INSTDIR' no está vacia.$\r$\n\
-                        El instalador eliminará todo su contenido antes de instalar. ¿Continuar?"
-${LangFileString} RMInstDirFailed "No se ha podido eliminar '$INSTDIR'.$\r$\n\
-                        Asegúrese de tener suficientes permisos y que ningún archivo esté en use."
+${LangFileString} UnNotInRegistryLabel "No se encuentra ${APP_DISPLAY_NAME} en el Registro.$\r$\nNo se eliminarán los accesos directos del escritorio ni del menú Inicio."
+${LangFileString} UnInstallRunning "Cierre primero ${APP_DISPLAY_NAME}."
+${LangFileString} UnNotAdminLabel "Necesita permisos de administrador para desinstalar ${APP_DISPLAY_NAME}."
+${LangFileString} UnReallyRemoveLabel "¿Seguro que desea eliminar por completo ${APP_DISPLAY_NAME} y todos sus componentes?"
+${LangFileString} UnFreeCADPreferencesTitle "Preferencias de usuario de ${APP_DISPLAY_NAME}"
+${LangFileString} SecUnPreferencesDescription "Elimina la configuración de ${APP_DISPLAY_NAME}$\r$\n(carpeta$\r$\n$\"$AppPre\username\$\r$\n$AppSuff\$\r$\n${APP_DIR_USERDATA}$\"$\r$\n)$\r$\npara usted o para todos los usuarios (si es administrador)."
+${LangFileString} DialogUnPreferences "Ha elegido eliminar la configuración de usuario de ${APP_DISPLAY_NAME}$\r$\n(la carpeta ${APP_DIR_USERDATA}, con sus complementos y ajustes).$\r$\nLos ajustes propios de FreeCAD no se modifican.$\r$\n¿Seguro que desea continuar?"
+${LangFileString} SecUnProgramFilesDescription "Desinstala ${APP_DISPLAY_NAME} y todos sus componentes."

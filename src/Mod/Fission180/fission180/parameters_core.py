@@ -20,6 +20,7 @@ import re
 import unicodedata
 
 from . import parameters_logic, typed_number
+from .i18n import tjoin, tr, trn
 
 CONTAINER = "Parameters"
 _IDENT = re.compile(r"[^\W\d]\w*")  # (any language's letters: Gr\u00f6\u00dfe, \u00c9paisseur)
@@ -49,11 +50,13 @@ ANGLE_UNITS = {"deg": 1.0, "\u00b0": 1.0, "rad": 57.29577951308232, "gon": 0.9}
 # parse), so a parameter called W, H, T, t, h, g, s... is kept under another property name
 # (prop_name) and the person never sees it.
 FREECAD_WORDS = set(
+    # no-tr: begin
     """nm um mm cm dm m km l ml Hz kHz MHz GHz THz ug mg g kg t s min h A mA kA MA K mK uK mol
     mmol cd in ft thou mil yd mi mph sqft cft lb lbm oz st cwt lbf N mN kN MN Pa kPa MPa GPa
     bar mbar Torr mTorr uTorr psi ksi Mpsi W mW kW VA V kV mV MS kS S mS uS Ohm kOhm MOhm C T
     G Wb F mF uF nF pF H mH uH nH J mJ kJ Nm VAs CV Ws kWh eV keV MeV cal kcal deg rad gon M
     AS pi e None True true False false""".split()
+    # no-tr: end
 )
 MANGLE = "F180_"  # the property of a parameter whose name FreeCAD reads as a unit
 
@@ -107,6 +110,7 @@ RESERVED = UNIT_NAMES | FUNCTIONS | set(parameters_logic.LOGIC) | {"ln", "random
 # a parameter with one of these names would hide it (2026-12-21 hunt: one called Document or
 # addProperty left the design with no parameters that could be listed or changed).
 OBJECT_WORDS = set(
+    # no-tr: begin
     """Document ExpressionEngine FullName InList Label Label2 Name OutList PropertiesList Proxy State
     TypeId ViewObject Visibility addExtension addProperty adjustRelativeLinks clearExpression
     dumpContent dumpPropertyContent evalExpression getAllDerivedFrom getDocumentationOfProperty
@@ -119,6 +123,7 @@ OBJECT_WORDS = set(
     restoreContent restorePropertyContent setDocumentationOfProperty setEditorMode
     setElementVisible setExpression setGroupOfProperty setPropertyStatus supportedProperties
     touch""".split()
+    # no-tr: end
 )
 
 
@@ -164,17 +169,17 @@ def sorted_rows(rows, column, down=False):
 def check_name(name, existing=()):
     """Raise ParameterError unless `name` can be a parameter name."""
     if not name:
-        raise ParameterError("Give the parameter a name.")
+        raise ParameterError(tr("Give the parameter a name."))
     if not _IDENT.fullmatch(name) or "\u00b5" in name:
         raise ParameterError(
-            "'%s' is not a valid name: use letters, digits and _, not a digit first." % name
+            tr("'{name}' is not a valid name: use letters, digits and _, not a digit first.", name=name)
         )
     if keyword.iskeyword(name) or name in RESERVED or name.startswith(MANGLE):
-        raise ParameterError("'%s' is a unit or function name; pick another name." % name)
+        raise ParameterError(tr("'{name}' is a unit or function name; pick another name.", name=name))
     if name in OBJECT_WORDS or name.startswith(("__", "Fission180")):
-        raise ParameterError("'%s' is a word Fission 180 needs itself; pick another name." % name)
+        raise ParameterError(tr("'{name}' is a word Fission 180 needs itself; pick another name.", name=name))
     if name in existing:
-        raise ParameterError("A parameter named '%s' already exists." % name)
+        raise ParameterError(tr("A parameter named '{name}' already exists.", name=name))
     return name
 
 
@@ -422,6 +427,14 @@ def names_a_dimension(text, known=None):
     return False
 
 
+def either(names):
+    """"d6 (Sketch 1) or d6 (Sketch 2)"."""
+    said = ""
+    for name in names:
+        said = tr("{names} or {last}", names=said, last=name) if said else name
+    return said
+
+
 def with_dimensions(text, dimensions, own=()):
     """(text, {name: kind}, {name: FreeCAD spelling}) for a formula that may name sketch
     dimensions. `dimensions`: [{"name", "where": [what qualifies it], "kind", "spelled",
@@ -445,8 +458,12 @@ def with_dimensions(text, dimensions, own=()):
                 return token
         if found and name not in FUNCTIONS:
             raise ParameterError(
-                "%s is not a dimension of %s: type %s."
-                % (name, where, " or ".join("%s (%s)" % (name, e["where"][0]) for e in found))
+                tr(
+                    "{name} is not a dimension of {where}: type {choices}.",
+                    name=name,
+                    where=where,
+                    choices=either("%s (%s)" % (name, e["where"][0]) for e in found),
+                )
             )
         return match.group(0)
 
@@ -456,10 +473,13 @@ def with_dimensions(text, dimensions, own=()):
         if name in own:
             continue
         if len(entries) > 1:
-            choices = " or ".join("%s (%s)" % (name, e["where"][0]) for e in entries)
+            choices = either("%s (%s)" % (name, e["where"][0]) for e in entries)
             raise ParameterError(
-                "%s is the name of a dimension in %d sketches: type %s."
-                % (name, len(entries), choices)
+                trn(
+                    "{name} is the name of a dimension in {n} sketch: type {choices}.",
+                    "{name} is the name of a dimension in {n} sketches: type {choices}.",
+                    len(entries), name=name, choices=choices,
+                )
             )
         kinds[name] = entries[0]["kind"]
         spelled[name] = entries[0]["spelled"]
@@ -488,15 +508,28 @@ KIND_TYPES = {
 # what a field's unit ("mm", "deg", "") or a kind name means
 KIND_OF = {"mm": "length", "deg": "angle", "": "number", None: None}
 KIND_OF.update({k: k for k in ("length", "angle", "number")})
-KIND_WORDS = {"length": "a length", "angle": "an angle", "number": "a number without a unit"}
+KIND_WORDS = {"length": tr("a length"), "angle": tr("an angle"), "number": tr("a number without a unit")}
 KIND_EXAMPLES = {"length": "25", "angle": "30", "number": "3"}
+
+
+def other_kind(text, found, wanted):
+    """What to say when `text` is `found` ("an angle") and the box takes a `wanted` ("length")."""
+    said = {"text": text, "found": found, "example": KIND_EXAMPLES[wanted]}
+    if wanted == "length":
+        return tr("'{text}' is {found}, not a length. Type a length, for example {example}.", **said)
+    if wanted == "angle":
+        return tr("'{text}' is {found}, not an angle. Type an angle, for example {example}.", **said)
+    return tr(
+        "'{text}' is {found}, not a number without a unit. Type a number without a unit, for example {example}.",
+        **said,
+    )
 
 
 def property_type(unit):
     """The property type of a new parameter with this unit (see PARAMETER_UNITS)."""
     if unit not in PARAMETER_UNITS:
         raise ParameterError(
-            "Unit must be one of: mm, cm, m, in, ft, deg, rad, or empty (no unit)."
+            tr("Unit must be one of: mm, cm, m, in, ft, deg, rad, or empty (no unit).")
         )
     return KIND_TYPES[PARAMETER_UNITS[unit]]
 
@@ -537,6 +570,11 @@ _NUMBER = re.compile(r"(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?")
 _NUMBER_COMMA = re.compile(r"(\d+,\d+|,\d+)([eE][-+]?\d+)?")
 # "1,000", "12,500": one comma before exactly three digits
 _THOUSANDS = re.compile(r"[1-9]\d{0,2},\d{3}(?![\d.,])")
+# (their one argument has no comma to separate anything: "sqrt(2,5)" is the root of two and a half)
+_ONE_ARGUMENT = {
+    "abs", "acos", "asin", "atan", "ceil", "cos", "cosh", "exp", "floor", "ln", "log", "log10", "not", "round",
+    "sign", "sin", "sinh", "sqrt", "tan", "tanh", "trunc",
+}  # fmt: skip
 _OPS = ("==", "!=", "<=", ">=", "<", ">", "+", "-", "*", "/", "^", "%", "(", ")", ";", ",")
 _OPS += ("?", ":", ".", "[", "]")
 _UNIT_SIGNS = ("µm", "°", '"', "'")
@@ -565,7 +603,7 @@ def _tokens(text):
     out = []
     i = 0
     n = len(text)
-    calls = []  # for each open bracket: True when it is a function's, and has no ';'
+    calls = []  # for each open bracket: True when it is a function's of several values, and has no ';'
     while i < n:
         ch = text[i]
         if ch.isspace():
@@ -574,7 +612,7 @@ def _tokens(text):
         if text.startswith("<<", i):
             end = text.find(">>", i + 2)
             if end < 0:
-                raise ParameterError("The text after << is never closed with >>.")
+                raise ParameterError(tr("The text after << is never closed with >>."))
             out.append(_Token("string", text[i : end + 2], i, end + 2))
             i = end + 2
             continue
@@ -589,7 +627,7 @@ def _tokens(text):
             match = typed_number.GROUPED.match(text, i) or _NUMBER_COMMA.match(text, i)
         match = match or _NUMBER.match(text, i)
         if match and not (calls and calls[-1]) and re.match(r"[.,]\d", text[match.end() :]):
-            raise DoubtfulNumber("'%s' is not a number." % text.strip())  # ("1,5,5", "1.5,5")
+            raise DoubtfulNumber(tr("'{text}' is not a number.", text=text.strip()))  # ("1,5,5", "1.5,5")
         if match:
             out.append(_Token("number", match.group(0), i, match.end()))
             i = match.end()
@@ -604,7 +642,10 @@ def _tokens(text):
                 if text.startswith(op, i):
                     if op == "(":
                         is_call = bool(out) and out[-1].kind == "name"
-                        calls.append(is_call and not _has_semicolon(text, i))
+                        several = is_call and out[-1].text not in _ONE_ARGUMENT
+                        calls.append(several and not _has_semicolon(text, i))
+                        if calls[-1]:
+                            _refuse_mixed_commas(text, i)
                     elif op == ")" and calls:
                         calls.pop()
                     out.append(_Token("op", op, i, i + len(op)))
@@ -613,13 +654,30 @@ def _tokens(text):
             else:
                 if ch == "=":
                     raise ParameterError(
-                        "'=' can only start a formula or follow a new parameter's name "
-                        "(Name = value)."
+                        tr("'=' can only start a formula or follow a new parameter's name "
+                        "(Name = value).")
                     )
                 # ('#' is FreeCAD's: another design's object, Design#Pad.Length)
                 kind = ParameterError if ch == "#" else UnknownSign
-                raise kind("'%s' cannot be part of a value." % ch)
+                raise kind(tr("'{sign}' cannot be part of a value.", sign=ch))
     return out
+
+
+def _refuse_mixed_commas(text, open_at):
+    """"max(2,5, 3)": 2.5 and 3 for one person, 2, 5 and 3 for the next (it gave 5 without a word)."""
+    level, close, spots = 0, len(text), []
+    for j in range(open_at, len(text)):
+        level += (text[j] == "(") - (text[j] == ")")
+        if level == 0:
+            close = j
+            break
+        if text[j] == "," and level == 1:
+            spots.append(re.match(r"\d,\d", text[j - 1 : j + 2]) is not None)
+    if len(set(spots)) > 1:
+        raise DoubtfulNumber(
+            tr("The commas in '{formula}' can be decimal signs or separate the values: write ; between the values, "
+            "for example max(2.5; 3).", formula=text[open_at + 1 : close].strip())
+        )
 
 
 def _has_semicolon(text, open_at):
@@ -672,25 +730,30 @@ class _Parser:
     def expect(self, op):
         if not self.at(op):
             tok = self.peek()
-            found = "'%s'" % tok.text if tok is not None else "the end"
+            text = self.text.strip()
             raise ParameterError(
-                "'%s' is not a value: '%s' is missing before %s." % (self.text.strip(), op, found)
+                tr("'{text}' is not a value: '{sign}' is missing before the end.", text=text, sign=op)
+                if tok is None
+                else tr("'{text}' is not a value: '{sign}' is missing before '{next}'.", text=text, sign=op, next=tok.text)
             )
         return self.take()
 
     def parse(self):
         if not self.tokens:
-            raise ParameterError("Type a value.")
+            raise ParameterError(tr("Type a value."))
         node = self.cond()
         tok = self.peek()
         if tok is not None:
             if tok.kind == "name" and not _is_unit(tok.text):
                 raise ParameterError(
-                    "'%s' is not a value: something is missing before '%s' (a * or a +?)."
-                    % (self.text.strip(), tok.text)
+                    tr(
+                        "'{text}' is not a value: something is missing before '{name}' (a * or a +?).",
+                        text=self.text.strip(),
+                        name=tok.text,
+                    )
                 )
             raise ParameterError(
-                "'%s' is not a value: '%s' does not belong there." % (self.text.strip(), tok.text)
+                tr("'{text}' is not a value: '{sign}' does not belong there.", text=self.text.strip(), sign=tok.text)
             )
         return node
 
@@ -746,7 +809,7 @@ class _Parser:
     def primary(self):
         tok = self.peek()
         if tok is None:
-            raise ParameterError("'%s' is not a value: it ends too early." % self.text.strip())
+            raise ParameterError(tr("'{text}' is not a value: it ends too early.", text=self.text.strip()))
         if tok.kind == "number":
             self.take()
             node = _Node("number", tok.start, tok.end, text=tok.text)
@@ -785,7 +848,7 @@ class _Parser:
             close = self.expect(")")
             return _Node("paren", tok.start, close.end, parts=[inner])
         raise ParameterError(
-            "'%s' is not a value: '%s' does not belong there." % (self.text.strip(), tok.text)
+            tr("'{text}' is not a value: '{sign}' does not belong there.", text=self.text.strip(), sign=tok.text)
         )
 
     def reference(self, start, first=None):
@@ -798,7 +861,7 @@ class _Parser:
             if tok.text == ".":
                 part = self.peek()
                 if part is None or part.kind not in ("name", "number"):
-                    raise ParameterError("'%s' is not a value." % self.text.strip())
+                    raise ParameterError(tr("'{text}' is not a value.", text=self.text.strip()))
                 self.take()
                 names.append(part.text)
                 end = part.end
@@ -838,7 +901,7 @@ NONE = (0, 0)
 LENGTH = (1, 0)
 ANGLE = (0, 1)
 _KIND_DIM = {"length": LENGTH, "angle": ANGLE, "number": NONE}
-_DIM_WORDS = {LENGTH: "a length", ANGLE: "an angle", NONE: "a number without a unit"}
+_DIM_WORDS = {LENGTH: tr("a length"), ANGLE: tr("an angle"), NONE: tr("a number without a unit")}
 _SAME_UNIT = {"min", "max", "hypot", "cath", "atan2", "mod"}  # arguments of one kind
 _KEEP = {"abs", "round", "ceil", "floor", "trunc"}  # the result is of the argument's kind
 _PLAIN = {"sin", "cos", "tan", "sinh", "cosh", "tanh", "exp", "log", "log10"}
@@ -902,7 +965,7 @@ class _Reader:
             return NONE
         if kind == "cond":
             self.dim(node.parts[0])
-            return self._same(node.parts[1:], "chooses between")
+            return self._same(node.parts[1:], "chooses between")  # no-tr
         if kind == "call":
             return self._call(node)
         return None
@@ -937,8 +1000,10 @@ class _Reader:
             lowered = {p.lower(): p for p in self.params}
             if name.lower() in lowered:
                 close = [lowered[name.lower()]]
-        hint = " Did you mean %s?" % close[0] if close else ""
-        return "There is no parameter named '%s'.%s" % (name, hint)
+        said = [tr("There is no parameter named '{name}'.", name=name)]
+        if close:
+            said.append(tr("Did you mean {name}?", name=close[0]))
+        return tjoin(" ", said)
 
     def _bin(self, node):
         left, right = node.parts
@@ -972,12 +1037,11 @@ class _Reader:
         for d in known:
             if d != want:
                 raise ParameterError(
-                    "'%s' %s %s and %s: give both the same kind of unit."
-                    % (
-                        self.text.strip(),
+                    self._two_kinds(
                         verb,
-                        _DIM_WORDS.get(want, "a value with one unit"),
-                        _DIM_WORDS.get(d, "a value with another unit"),
+                        text=self.text.strip(),
+                        first=_DIM_WORDS.get(want, tr("a value with one unit")),
+                        second=_DIM_WORDS.get(d, tr("a value with another unit")),
                     )
                 )
         if want in (LENGTH, ANGLE):
@@ -985,6 +1049,18 @@ class _Reader:
                 if d == NONE:
                     self.coerce(node, want)
         return want
+
+    @staticmethod
+    def _two_kinds(verb, **said):
+        if verb == "adds":
+            return tr("'{text}' adds {first} and {second}: give both the same kind of unit.", **said)
+        if verb == "subtracts":
+            return tr("'{text}' subtracts {first} and {second}: give both the same kind of unit.", **said)
+        if verb == "chooses between":
+            return tr("'{text}' chooses between {first} and {second}: give both the same kind of unit.", **said)
+        if verb == "combines":
+            return tr("'{text}' combines {first} and {second}: give both the same kind of unit.", **said)
+        return tr("'{text}' compares {first} and {second}: give both the same kind of unit.", **said)
 
     def _call(self, node):
         name = node.name
@@ -1018,8 +1094,7 @@ class _Reader:
             return (dims[0][0] * power, dims[0][1] * power)
         if name not in FUNCTIONS and self.strict:
             raise ParameterError(
-                "'%s' is not a function Fission 180 knows (if, min, max, abs, round, sqrt, sin...)."
-                % name
+                tr("'{name}' is not a function Fission 180 knows (if, min, max, abs, round, sqrt, sin...).", name=name)
             )
         return None
 
@@ -1153,7 +1228,7 @@ class Read:
         self.names = []  # the parameters it names
 
     def __repr__(self):
-        return "Read(plain=%r, value=%r, formula=%r, kind=%r)" % (
+        return "Read(plain=%r, value=%r, formula=%r, kind=%r)" % (  # no-tr
             self.plain,
             self.value,
             self.formula,
@@ -1168,7 +1243,7 @@ _ASSIGN = re.compile(r"^\s*([^\W\d]\w*)\s*=(?!=)\s*(.*)$", re.S)
 def split_assignment(text):
     """'Thickness = -2.5 mm' -> ('Thickness', '-2.5 mm'): Fusion's way to make a parameter
     while typing a value. (None, text without a leading '=') when it is no assignment."""
-    text = (text or "").strip()
+    text = typed_number.western(text).strip()
     while text.startswith("=") and not text.startswith("=="):
         text = text[1:].strip()  # ("=Width = 5": a leading = means "a formula follows")
     match = _ASSIGN.match(text)
@@ -1209,15 +1284,15 @@ _WORDED = re.compile(
     % "|".join(sorted(_UNIT_IN_WORDS, key=len, reverse=True))
 )
 _FEET_INCHES = re.compile(
-    r"""(?<![\w.)])(\d+(?:\.\d+)?)\s*(?:'|ft(?![A-Za-z0-9_]))\s*"""
-    r"""(\d+(?:\.\d+)?)\s*(?:"|in(?![A-Za-z0-9_]))"""
+    r"""(?<![\w.,)])(\d+(?:[.,]\d+)?)\s*(?:'|ft(?![A-Za-z0-9_]))\s*"""
+    r"""(\d+(?:[.,]\d+)?)\s*(?:"|in(?![A-Za-z0-9_]))"""
 )
 
 
 def _as_typed_by_people(text):
     """The plain signs for the ones pasted from a web page or a drawing (a minus, a times, an
     inch mark, "1\u00bd"), and a unit written out after a number ("5 inches")."""
-    text = unicodedata.normalize("NFC", text).translate(_SIGNS)
+    text = typed_number.western(unicodedata.normalize("NFC", text)).translate(_SIGNS)
 
     def fraction(match):
         top, bottom = _FRACTION_SIGNS[match.group(2)].split("/")
@@ -1245,7 +1320,7 @@ def fractions(text):
         return _FRACTION_UNIT.sub(simple, _MIXED.sub(mixed, text))
     text = _FRACTION_UNIT.sub(simple, _MIXED.sub(mixed, _as_typed_by_people(text)))
     return _FEET_INCHES.sub(
-        lambda m: _number(float(m.group(1)) * 12 + float(m.group(2))) + " in", text
+        lambda m: _number(typed_number.number(m.group(1)) * 12 + typed_number.number(m.group(2))) + " in", text
     )
 
 
@@ -1286,19 +1361,19 @@ def read(
     `spelled`: {name: FreeCAD text} of names that are no parameter (a sketch dimension's
     d6: Sketch.Constraints[4], with_dimensions)."""
     expect = KIND_OF.get(expect, expect)
-    text = (text or "").strip()
+    text = typed_number.western(text).strip()
     while text.startswith("="):
         text = text[1:].strip()
     if not text:
-        raise ParameterError("Type a value.")
+        raise ParameterError(tr("Type a value."))
     text = fractions(text)  # ("1 1/2", "3/4 in": numbers, as an inch design types them)
     text = _bracket_units(text)
     text = parameters_logic.to_plain(text, lambda t: _Parser(t).parse(), ParameterError)
     tree = _Parser(text).parse()
     if parameters_logic.if_in_condition(tree):
         raise ParameterError(
-            "An if inside the condition of another if cannot be kept: give it a parameter of its "
-            "own, or join the conditions with and(...) or or(...)."
+            tr("An if inside the condition of another if cannot be kept: give it a parameter of its "
+            "own, or join the conditions with and(...) or or(...).")
         )
     reader = _Reader(text, dict(params or {}), unit, strict, resolve, angle_unit)
     reader.spelled = dict(spelled or {})
@@ -1309,16 +1384,7 @@ def read(
             reader.coerce(tree, want)
             dim = want
         else:
-            raise ParameterError(
-                "'%s' is %s, not %s. Type %s, for example %s."
-                % (
-                    text,
-                    _DIM_WORDS.get(dim, "a value with another unit"),
-                    KIND_WORDS[expect],
-                    KIND_WORDS[expect],
-                    KIND_EXAMPLES[expect],
-                )
-            )
+            raise ParameterError(other_kind(text, _DIM_WORDS.get(dim, tr("a value with another unit")), expect))
     out = Read()
     out.kind = _DIM_KIND.get(dim)
     out.names = list(reader.used)
@@ -1354,16 +1420,16 @@ def refuse_endless(text, value, kind=None):
         return
     if not math.isfinite(value):
         if "/" in text:
-            why = "a division by 0"
+            why = tr("a division by 0")
         elif value != value:
-            why = "it cannot be worked out (the root of a negative number?)"
+            why = tr("it cannot be worked out (the root of a negative number?)")
         else:
-            why = "the number is too big"
-        raise ParameterError("'%s' has no finite value: %s." % (text, why))
+            why = tr("the number is too big")
+        raise ParameterError(tr("'{text}' has no finite value: {reason}.", text=text, reason=why))
     if kind == "length" and abs(value) > MOST_LENGTH:
-        raise ParameterError("'%s' is too big a length (more than 1000 km)." % text)
+        raise ParameterError(tr("'{text}' is too big a length (more than 1000 km).", text=text))
     if kind == "angle" and abs(value) > MOST_LENGTH:
-        raise ParameterError("'%s' is too big an angle: check the number and its unit." % text)
+        raise ParameterError(tr("'{text}' is too big an angle: check the number and its unit.", text=text))
 
 
 # A formula typed for a value whose FreeCAD property holds it with another sign or doubled (a

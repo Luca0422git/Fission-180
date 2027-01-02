@@ -22,6 +22,7 @@ the same order, the old curves are deleted, and Auto project's record of its cur
 import collections
 
 from . import log, warn
+from .i18n import tr
 
 
 def is_sketch(obj):
@@ -278,13 +279,13 @@ def project_across(sketch, obj, sub, defining=True, intersection=False):
     from . import components
 
     if not is_sketch(sketch):
-        raise ValueError("Open a sketch first.")
+        raise ValueError(tr("Open a sketch first."))
     body = components.body_of(sketch)
     if body is None:
-        raise ValueError("This sketch is in no body, so it cannot reference another component.")
+        raise ValueError(tr("This sketch is in no body, so it cannot reference another component."))
     kind = "".join(c for c in (sub or "") if c.isalpha())
     if kind not in ("Face", "Edge", "Vertex"):
-        raise ValueError("Project takes faces, edges and corners.")
+        raise ValueError(tr("Project takes faces, edges and corners."))
     if built_on(obj, sketch):
         # (the reference would be made, then FreeCAD refuses it with "Reference is not
         # allowed as external geometry of this sketch": the same cycle, in other words)
@@ -292,7 +293,7 @@ def project_across(sketch, obj, sub, defining=True, intersection=False):
     try:
         obj.Shape.getElement(sub)
     except Exception:
-        raise ValueError("%s has no %s any more." % (obj.Label, sub))
+        raise ValueError(tr("{body} has no {element} any more.", body=obj.Label, element=sub))
     name = kind + "1"
     binder = components.find_reference(body, obj, [sub])
     if binder is not None and _projects(sketch, binder, name):
@@ -307,14 +308,14 @@ def project_across(sketch, obj, sub, defining=True, intersection=False):
             raise ValueError("empty")
         binder.Shape.getElement(name)
     except Exception:
-        raise ValueError("%s of %s could not be referenced." % (sub, obj.Label))
+        raise ValueError(tr("{element} of {body} could not be referenced.", element=sub, body=obj.Label))
     if _projects(sketch, binder, name):
         return 0
     before = len(sketch.ExternalGeo)
     try:
         sketch.addExternal(binder.Name, name, bool(defining), bool(intersection))
     except Exception as exc:
-        raise ValueError("%s of %s cannot be projected here: %s" % (sub, obj.Label, exc))
+        raise ValueError(tr("{element} of {body} cannot be projected here: {error}", element=sub, body=obj.Label, error=str(exc)))
     added = len(sketch.ExternalGeo) - before
     log(
         "sketch %s: %d curve(s) projected from %s.%s through %s"
@@ -603,8 +604,8 @@ class NotYet(ValueError):
 def made_after(obj):
     """The sentence for `obj` that uses the sketch (built_on): it is not there yet."""
     return (
-        "%s is made after this sketch in the timeline (it uses the sketch), so it does not "
-        "exist yet where the sketch is." % getattr(obj, "Label", "?")
+        tr("{feature} is made after this sketch in the timeline (it uses the sketch), so it does not "
+        "exist yet where the sketch is.", feature=getattr(obj, "Label", "?"))
     )
 
 
@@ -649,8 +650,8 @@ def at_sketch(sketch, obj, sub):
             raise NotYet(made_after(obj))
         if place.after(obj):
             raise NotYet(
-                "%s is made after this sketch in the timeline, so it does not exist yet where "
-                "the sketch is." % label
+                tr("{feature} is made after this sketch in the timeline, so it does not exist yet where "
+                "the sketch is.", feature=label)
             )
         return obj, sub
     _body, step = design_step(sketch, body, place)
@@ -659,7 +660,7 @@ def at_sketch(sketch, obj, sub):
     if source.Name not in later and not built_on(source, sketch):
         return source, sub
     if step is None:
-        raise NotYet("Nothing of %s exists yet where this sketch is in the timeline." % label)
+        raise NotYet(tr("Nothing of {body} exists yet where this sketch is in the timeline.", body=label))
     kind = "".join(c for c in (sub or "") if c.isalpha())
     try:
         element = source.Shape.getElement(sub)
@@ -668,8 +669,8 @@ def at_sketch(sketch, obj, sub):
     name = same_element(step.Shape, element, kind) if element is not None else ""
     if not name:
         raise NotYet(
-            "%s of %s is made or changed after this sketch in the timeline, so it does not "
-            "exist yet where the sketch is." % (sub, label)
+            tr("{element} of {body} is made or changed after this sketch in the timeline, so it does not "
+            "exist yet where the sketch is.", element=sub, body=label)
         )
     log(
         "sketch %s: %s.%s taken from %s (the part where the sketch is in the timeline)"

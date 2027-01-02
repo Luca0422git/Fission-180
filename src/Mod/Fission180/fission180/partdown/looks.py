@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The materials and colours of a Partdown file as Fission's (no Qt)."""
 
+from ..i18n import tr
+
 # words of a material's name -> a row of Fission's library
-SAME = [
+SAME = [  # no-tr: begin
     ("stainless", "stainless"), ("304", "stainless"), ("316", "stainless"),
     ("6061", "aluminium_6061"), ("7075", "aluminium_7075"), ("5052", "aluminium_almg3"),
     ("aluminium", "aluminium"), ("aluminum", "aluminium"), ("cast iron", "cast_iron"), ("iron", "iron"),
@@ -12,7 +14,7 @@ SAME = [
     ("delrin", "acetal"), ("polypropylene", "polypropylene"), ("ptfe", "ptfe"), ("peek", "peek"), ("pvc", "pvc"),
     ("nylon", "nylon"), ("pa6", "nylon"), ("glass", "glass"), ("rubber", "rubber"), ("wood", "wood"),
     ("oak", "oak"), ("pine", "pine"), ("walnut", "walnut"), ("concrete", "concrete"),
-]  # fmt: skip
+]  # fmt: skip  # no-tr: end
 # materials Fission has no row for: a material of the person's own is made from its nearest one
 # (typical densities, g/cm3)
 MADE = [("tpu", "TPU", "rubber", 1.21), ("fr4", "FR4", "fibreglass", 1.85), ("pa12", "PA12", "nylon", 1.01),
@@ -65,7 +67,7 @@ def material_key(name, density=None):
         if stated is None or (have and abs(have - stated) <= CLOSE * stated):
             return base, None
     if stated is None and make is None:
-        return None, "Fission has no material for this name; the part keeps the default one (Steel)."
+        return None, tr("Fission has no material for this name; the part keeps the default one (Steel).")
     label = make[0] if make else name[:60]
     label = "".join(c for c in label if c not in '\\/:*?"<>|').strip().capitalize() if not make else label
     weight = stated or make[1]

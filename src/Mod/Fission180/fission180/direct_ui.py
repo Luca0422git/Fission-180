@@ -24,6 +24,7 @@ import FreeCADGui as Gui
 from . import commands, direct, log, theme, ui_icon, ui_icon_path, warn
 from . import direct_core as core
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 _DEFERRED = {}  # document name -> the transaction (name, id) whose commit waits for a bake
 
@@ -168,8 +169,8 @@ class CaptureHistoryCommand:
     def GetResources(self):
         return {
             "MenuText": core.CAPTURE_ON,
-            "ToolTip": "Record the design's history in the timeline again: the bodies as they "
-            "are become base features at its start",
+            "ToolTip": tr("Record the design's history in the timeline again: the bodies as they "
+            "are become base features at its start"),
             "Pixmap": ui_icon_path("document"),
         }
 
@@ -187,7 +188,7 @@ class CaptureHistoryCommand:
             flush_deferred()
             direct.history_on(doc)
             _refresh_panels()
-            commands.tell("Design history is captured: the timeline is back.")
+            commands.tell(tr("Design history is captured: the timeline is back."))
         except Exception as exc:
             warn("Capture Design History failed: %s" % exc)
 
@@ -198,8 +199,8 @@ class DoNotCaptureHistoryCommand:
     def GetResources(self):
         return {
             "MenuText": core.CAPTURE_OFF,
-            "ToolTip": "Stop recording history: every step is baked into its body, the "
-            "timeline goes away and every change is made directly (asks first)",
+            "ToolTip": tr("Stop recording history: every step is baked into its body, the "
+            "timeline goes away and every change is made directly (asks first)"),
             "Pixmap": ui_icon_path("document"),
         }
 
@@ -213,7 +214,7 @@ class DoNotCaptureHistoryCommand:
             if doc is None or direct.is_direct(doc):
                 return
             if direct.session(doc) is not None:
-                commands.tell("Finish the base feature first (Finish Base Feature).")
+                commands.tell(tr("Finish the base feature first (Finish Base Feature)."))
                 return
             if not commands.finish_open_dialog():
                 return
@@ -234,21 +235,21 @@ class HistoryOffDialog(QtWidgets.QDialog):
         self.doc_name = doc.Name
         layout = QtWidgets.QVBoxLayout(self)
         text = QtWidgets.QLabel(
-            "Stop recording the design's history?\n\n"
+            tr("Stop recording the design's history?\n\n"
             "Every step in the timeline is baked into its body and the timeline goes away: "
             "the bodies keep their shape, but their steps can no longer be edited. Bodies a "
             "Combine or a Remove took out of the design are deleted. Sketches and "
             "construction planes stay. From now on every command changes the bodies "
             "directly.\n\n"
             "Ctrl+Z brings the history back. Capture Design History starts a new timeline "
-            "with the bodies as base features."
+            "with the bodies as base features.")
         )
         text.setWordWrap(True)
         text.setMinimumWidth(420)
         layout.addWidget(text)
         buttons = QtWidgets.QDialogButtonBox()
         self.remove_button = buttons.addButton(
-            "Remove History", QtWidgets.QDialogButtonBox.AcceptRole
+            tr("Remove History"), QtWidgets.QDialogButtonBox.AcceptRole
         )
         self.remove_button.setObjectName("Fission180HistoryOffRemove")
         cancel = buttons.addButton(QtWidgets.QDialogButtonBox.Cancel)
@@ -291,7 +292,7 @@ def _history_off(name):
         doc = App.getDocument(name)
         direct.history_off(doc)
         _refresh_panels()
-        commands.tell("Design history is off: changes are made directly to the bodies.")
+        commands.tell(tr("Design history is off: changes are made directly to the bodies."))
     except direct.DirectError as exc:
         commands.tell(str(exc))
     except Exception as exc:
@@ -338,9 +339,9 @@ def _refresh_panels():
 class CreateBaseFeatureCommand:
     def GetResources(self):
         return {
-            "MenuText": "Create Base Feature",
-            "ToolTip": "Make or change bodies directly, without single steps in the timeline: "
-            "everything until Finish Base Feature is one base feature per body",
+            "MenuText": tr("Create Base Feature"),
+            "ToolTip": tr("Make or change bodies directly, without single steps in the timeline: "
+            "everything until Finish Base Feature is one base feature per body"),
             "Pixmap": ui_icon_path("base_feature"),
         }
 
@@ -355,18 +356,18 @@ class CreateBaseFeatureCommand:
                 return
             if direct.is_direct(doc):
                 commands.tell(
-                    "This design does not capture history: every change is already direct."
+                    tr("This design does not capture history: every change is already direct.")
                 )
                 return
             if direct.session(doc) is not None:
-                commands.tell("A base feature is open: finish it first (Finish Base Feature).")
+                commands.tell(tr("A base feature is open: finish it first (Finish Base Feature)."))
                 return
             if not commands.finish_open_dialog():
                 return
             flush_deferred()
             direct.start_base_feature(doc)
             show_bar()
-            commands.tell("Base feature: what you make now is not recorded step by step.")
+            commands.tell(tr("Base feature: what you make now is not recorded step by step."))
         except direct.DirectError as exc:
             commands.tell(str(exc))
         except Exception as exc:
@@ -376,8 +377,8 @@ class CreateBaseFeatureCommand:
 class FinishBaseFeatureCommand:
     def GetResources(self):
         return {
-            "MenuText": "Finish Base Feature",
-            "ToolTip": "Back to the design's history: the base feature is one step per body",
+            "MenuText": tr("Finish Base Feature"),
+            "ToolTip": tr("Back to the design's history: the base feature is one step per body"),
             "Pixmap": ui_icon_path("finish_sketch"),
         }
 
@@ -412,10 +413,10 @@ def edit(step):
         doc = step.Document
         current = direct.session(doc)
         if current is not None:
-            commands.tell("A base feature is open: finish it first (Finish Base Feature).")
+            commands.tell(tr("A base feature is open: finish it first (Finish Base Feature)."))
             return
         if direct.is_direct(doc):
-            commands.tell("This design does not capture history: change the bodies directly.")
+            commands.tell(tr("This design does not capture history: change the bodies directly."))
             return
         if not commands.finish_open_dialog():
             return
@@ -450,15 +451,19 @@ class FinishBar(theme.OwnBackground, QtWidgets.QFrame):
         row.setSpacing(10)
         self.label = QtWidgets.QLabel("")
         row.addWidget(self.label)
-        self.button = QtWidgets.QPushButton(ui_icon("finish_sketch"), "Finish Base Feature")
+        self.button = QtWidgets.QPushButton(ui_icon("finish_sketch"), tr("Finish Base Feature"))
         self.button.setObjectName("Fission180FinishBaseFeature")
         self.button.clicked.connect(lambda: QtCore.QTimer.singleShot(0, finish_base_feature))
         row.addWidget(self.button)
 
     def update_for(self, doc, s):
-        what = "Editing %s" % s.label if s.editing and s.label else "Base feature"
         self.label.setText(
-            "%s: changes go into its bodies, not into the timeline step by step." % what
+            tr(
+                "Editing {step}: changes go into its bodies, not into the timeline step by step.",
+                step=s.label,
+            )
+            if s.editing and s.label
+            else tr("Base feature: changes go into its bodies, not into the timeline step by step.")
         )
         self.adjustSize()
         parent = self.parentWidget()

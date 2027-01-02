@@ -10,6 +10,7 @@ else (route.World) and touches no pad, trace or via of the net itself: those are
 from . import board_ops, geom, model, poly
 from .netrules import NetRules
 from .route import World
+from ..i18n import tr
 
 MOST = 20_000  # places looked at
 
@@ -17,7 +18,7 @@ MOST = 20_000  # places looked at
 def spots(design, net, pitch=2_540_000, size=0, drill=0, cancel=None):
     size, drill = _sizes(design, net, size, drill)
     if pitch < size:
-        raise board_ops.BoardError("The vias would touch each other: the distance is less than their diameter.")
+        raise board_ops.BoardError(tr("The vias would touch each other: the distance is less than their diameter."))
     pours = {}
     for zone in design.board.zones:
         if zone.net == net and zone.keepout is None:
@@ -25,11 +26,14 @@ def spots(design, net, pitch=2_540_000, size=0, drill=0, cancel=None):
                 pours.setdefault(layer, []).extend(polygons)
     pours = {layer: polygons for layer, polygons in pours.items() if polygons}
     if len(pours) < 2:
-        raise board_ops.BoardError("%s has filled pours on %s: stitching vias need two." % (net or "No net", "one layer only" if pours else "no layer"))
+        named = net or tr("No net")
+        raise board_ops.BoardError(
+            tr("{net} has filled pours on one layer only: stitching vias need two.", net=named) if pours
+            else tr("{net} has filled pours on no layer: stitching vias need two.", net=named))
     boxes = [poly.bounds(polygons) for polygons in pours.values()]
     x1, y1, x2, y2 = min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)
     if ((x2 - x1) // pitch + 1) * ((y2 - y1) // pitch + 1) > MOST:
-        raise board_ops.BoardError("That would be more than %d places: take a larger distance." % MOST)
+        raise board_ops.BoardError(tr("That would be more than {count} places: take a larger distance.", count=MOST))
     inside = {layer: poly.offset(polygons, -(size // 2)) for layer, polygons in pours.items()}  # where a via's middle may be
     world, out = World(design), []
     y = -(-y1 // pitch) * pitch
@@ -49,7 +53,7 @@ def _sizes(design, net, size, drill):
     own = NetRules(design.rules).via(net)
     size, drill = int(size or own[0]), int(drill or own[1])
     if drill >= size:
-        raise board_ops.BoardError("A via's hole is smaller than the via.")
+        raise board_ops.BoardError(tr("A via's hole is smaller than the via."))
     return size, drill
 
 
@@ -66,7 +70,7 @@ def stitch(design, net, pitch=2_540_000, size=0, drill=0, cancel=None):
     size, drill = _sizes(design, net, size, drill)
     found = spots(design, net, pitch, size, drill, cancel)
     if not found and not (cancel is not None and cancel()):
-        raise board_ops.BoardError("There is no free place for a stitching via of %s: try a smaller distance or a smaller via." % net)
+        raise board_ops.BoardError(tr("There is no free place for a stitching via of {net}: try a smaller distance or a smaller via.", net=net))
     made = []
     for x, y in found:
         via = model.Via(x, y, size, drill, net=net, uid=model.new_uid())

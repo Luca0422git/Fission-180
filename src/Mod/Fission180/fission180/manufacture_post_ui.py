@@ -25,6 +25,7 @@ from . import manufacture_post
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items, transactions
 from .simulation_dialogs import FocusBack
+from .i18n import tfmt, tjoin, tr, trn
 
 OPEN = {"dialog": None}
 LAST = {"posted": None, "sheet": None, "opened": []}  # what was written last (tests read it)
@@ -32,7 +33,7 @@ OPEN_FILES = True  # False: "open after" only records the file (tests)
 # QUEST HOOK, PHONE HOOK (fission180/quest_shell.py sets it False there; True on a PC): Android has no editor to open
 # the written file in; the box for it is unticked and hidden, the dialog says where the file is.
 EDITOR = True
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Manufacture"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Manufacture"  # no-tr
 
 
 def _cam():
@@ -80,15 +81,23 @@ class Checked:
         wrong, self.told = manufacture_check.before_posting(groups)
         if not wrong:
             self.warned = None
-            self.go.setText("Post")
+            self.go.setText(tr("Post", about="write the program for the machine"))
             return True
         if self.warned == wrong:
             return True  # (Post Anyway)
         self.warned = wrong
-        self.go.setText("Post Anyway")
+        self.go.setText(tr("Post Anyway"))
         self._say(
-            " ".join(wrong) + " Nothing was written. Change the operation, or press Post Anyway "
-            "if this is what you want.",
+            tjoin(
+                " ",
+                list(wrong)
+                + [
+                    tr(
+                        "Nothing was written. Change the operation, or press Post Anyway if this "
+                        "is what you want."
+                    )
+                ],
+            ),
             error=True,
         )
         return False
@@ -98,11 +107,11 @@ class Checked:
         problems = (self.warned or []) + list(check["problems"])
         if self.warned:
             self.warned = None
-            self.go.setText("Post")
+            self.go.setText(tr("Post", about="write the program for the machine"))
         if problems:
-            return " Checked: " + " ".join(problems), True
+            return tr("Checked: {problems}", problems=tjoin(" ", problems)), True
         notes = list(check["notes"]) + list(self.told)
-        return " Checked: nothing found." + "".join("\n" + n for n in notes), False
+        return tjoin("\n", [tr("Checked: nothing found.")] + notes), False
 
 
 STEP = "NC Program"  # the NC Program dialog's undo step
@@ -135,8 +144,10 @@ def _split_box(name, value):
         name,
         manufacture_post.SPLITS,
         value,
-        "One file for each tool: put the tool in, set Z zero, run its file, then the next one.\n"
-        "For machines that cannot measure a tool's length (most hobby routers).",
+        tr(
+            "One file for each tool: put the tool in, set Z zero, run its file, then the next one.\n"
+            "For machines that cannot measure a tool's length (most hobby routers)."
+        ),
     )
 
 
@@ -145,8 +156,10 @@ def _retract_box(name, value):
         name,
         manufacture_post.SAFE_RETRACTS,
         value,
-        "How far the tool goes up at the start, before a tool change and at the end.\n"
-        "G28 and G53 need a machine that has been homed.",
+        tr(
+            "How far the tool goes up at the start, before a tool change and at the end.\n"
+            "G28 and G53 need a machine that has been homed."
+        ),
     )
 
 
@@ -161,19 +174,29 @@ def _fit_retract(box, post):
 def _wrote(posted):
     """What was written, in a sentence."""
     check = posted["check"]
-    about = "(%d lines, %s)" % (check["lines"], core.post_title(posted["post"]))
+    post = core.post_title(posted["post"])
     files = posted.get("files") or [posted["file"]]
     if len(files) == 1:
-        return "Wrote %s %s." % (files[0], about)
+        return trn(
+            "Wrote {file} ({n} line, {post}).",
+            "Wrote {file} ({n} lines, {post}).",
+            check["lines"],
+            file=files[0],
+            post=post,
+        )
     names = ", ".join(os.path.basename(f) for f in files)
-    return "Wrote %d files to %s: %s %s." % (len(files), os.path.dirname(files[0]), names, about)
+    return trn(
+        "Wrote {n} file to {folder}: {names} ({lines} lines, {post}).",
+        "Wrote {n} files to {folder}: {names} ({lines} lines, {post}).",
+        len(files), folder=os.path.dirname(files[0]), names=names, lines=check["lines"], post=post,
+    )
 
 
 class PostDialog(Checked, FocusBack, QtWidgets.QDialog):
     def __init__(self, doc, setup, ops=None, sheet=False):
         super().__init__(Gui.getMainWindow())
         self.setObjectName("Fission180CamPost")
-        self.setWindowTitle("Setup Sheet" if sheet else "Post Process")
+        self.setWindowTitle(tr("Setup Sheet") if sheet else tr("Post Process"))
         self.setWindowModality(QtCore.Qt.ApplicationModal)
         self.doc = doc
         self.setup = setup
@@ -185,7 +208,11 @@ class PostDialog(Checked, FocusBack, QtWidgets.QDialog):
         layout = QtWidgets.QVBoxLayout(self)
         chosen = cam.postable(setup, ops)
         what = QtWidgets.QLabel(
-            "%s: %s" % (setup.Label, ", ".join(o.Label for o in chosen) or "no operations")
+            tfmt(
+                "{setup}: {operations}",
+                setup=setup.Label,
+                operations=", ".join(o.Label for o in chosen) or tr("no operations"),
+            )
         )
         what.setObjectName("Fission180CamPost_what")
         what.setWordWrap(True)
@@ -206,7 +233,7 @@ class PostDialog(Checked, FocusBack, QtWidgets.QDialog):
         self.folder.setObjectName("Fission180CamPost_folder")
         browse = QtWidgets.QPushButton("...")
         browse.setObjectName("Fission180CamPost_browse")
-        browse.setToolTip("Choose the folder")
+        browse.setToolTip(tr("Choose the folder"))
         browse.setFixedWidth(46)  # (the theme's room beside the text left one of the dots)
         browse.clicked.connect(self._browse)
         line = QtWidgets.QWidget()
@@ -230,22 +257,22 @@ class PostDialog(Checked, FocusBack, QtWidgets.QDialog):
             "Fission180CamPost_retract", prefs.GetString("Retract", "clearance")
         )
         self.open_after = QtWidgets.QCheckBox(
-            "Open the file when done" if sheet else "Open NC file in editor"
+            tr("Open the file when done") if sheet else tr("Open NC file in editor")
         )
         self.open_after.setObjectName("Fission180CamPost_open")
         self.open_after.setChecked(EDITOR and prefs.GetBool("OpenAfter", True))
         if not sheet:
-            form.addRow("Post", self.post)
-        form.addRow("Output Folder", line)
+            form.addRow(tr("Post"), self.post)
+        form.addRow(tr("Output Folder"), line)
         if not sheet:
-            form.addRow("Program Name/Number", self.program)
-            form.addRow("Program Comment", self.comment)
-            form.addRow("Unit", self.units)
-            form.addRow("Split File", self.split)
-            form.addRow("Safe Retracts", self.retract)
+            form.addRow(tr("Program Name/Number"), self.program)
+            form.addRow(tr("Program Comment"), self.comment)
+            form.addRow(tr("Unit"), self.units)
+            form.addRow(tr("Split File"), self.split)
+            form.addRow(tr("Safe Retracts"), self.retract)
         self.file_label = QtWidgets.QLabel("")
         self.file_label.setObjectName("Fission180CamPost_file")
-        form.addRow("File", self.file_label)
+        form.addRow(tr("File"), self.file_label)
         form.addRow(self.open_after)
         form.setRowVisible(self.open_after, EDITOR)
         self.result = QtWidgets.QLabel("")
@@ -261,12 +288,14 @@ class PostDialog(Checked, FocusBack, QtWidgets.QDialog):
         buttons = QtWidgets.QHBoxLayout()
         layout_items.add_layout(layout, buttons)
         buttons.addStretch(1)
-        self.go = QtWidgets.QPushButton("Create" if sheet else "Post")
+        self.go = QtWidgets.QPushButton(
+            tr("Create") if sheet else tr("Post", about="write the program for the machine")
+        )
         self.go.setObjectName("Fission180CamPost_go")
         self.go.setDefault(True)
         self.go.clicked.connect(self.run)
         buttons.addWidget(self.go)
-        close = QtWidgets.QPushButton("Close")
+        close = QtWidgets.QPushButton(tr("Close"))
         close.setObjectName("Fission180CamPost_close")
         close.clicked.connect(self.reject)
         buttons.addWidget(close)
@@ -275,7 +304,7 @@ class PostDialog(Checked, FocusBack, QtWidgets.QDialog):
 
     def _browse(self):
         folder = QtWidgets.QFileDialog.getExistingDirectory(
-            self, "Output Folder", self.folder.text()
+            self, tr("Output Folder"), self.folder.text()
         )
         if folder:
             self.folder.setText(folder)
@@ -285,7 +314,7 @@ class PostDialog(Checked, FocusBack, QtWidgets.QDialog):
             safe = "".join(
                 c if c.isalnum() or c in " _-." else "_" for c in self.setup.Label
             ).strip()
-            return "%s setup sheet.html" % (safe or "Setup")
+            return "%s setup sheet.html" % (safe or "Setup")  # no-tr (a file name)
         return core.post_file_name(self.program.text(), self.post.currentData())
 
     def _name_shown(self, *_a):
@@ -295,14 +324,14 @@ class PostDialog(Checked, FocusBack, QtWidgets.QDialog):
     def _say(self, text, error=False):
         _tell(self, self.result, text, error)
 
-    @busy.says("Writing the machine's program")
+    @busy.says(tr("Writing the machine's program"))
     def run(self):
         """Post (or make the sheet); the dialog stays open and says what happened."""
         cam = _cam()
         folder = self.folder.text().strip()
         if not folder or not os.path.isdir(folder):
             self._say(
-                "The output folder does not exist: choose one with the ... button.", error=True
+                tr("The output folder does not exist: choose one with the ... button."), error=True
             )
             return None
         path = os.path.join(folder, self.file_name())
@@ -318,19 +347,23 @@ class PostDialog(Checked, FocusBack, QtWidgets.QDialog):
             ]
             if todo:
                 self._say(
-                    "Generating %d toolpath%s first..." % (len(todo), "" if len(todo) == 1 else "s")
+                    trn(
+                        "Generating {n} toolpath first...",
+                        "Generating {n} toolpaths first...",
+                        len(todo),
+                    )
                 )
                 ui.generate(todo)
                 if not ui.wait_generated():
                     self._say(
-                        "The toolpaths are still being generated: try again in a moment.",
+                        tr("The toolpaths are still being generated: try again in a moment."),
                         error=True,
                     )
                     return None
             if self.sheet:
                 cam.setup_sheet(self.setup, path)
                 LAST["sheet"] = path
-                self._say("Wrote %s." % path)
+                self._say(tr("Wrote {file}.", file=path))
                 if self.open_after.isChecked():
                     _open_file(path)
                 return path
@@ -358,14 +391,16 @@ class PostDialog(Checked, FocusBack, QtWidgets.QDialog):
             return None
         except Exception as exc:
             warn("post process: %s" % exc)
-            self._say("It could not be written: %s" % os_files.problem(exc), error=True)
+            self._say(
+                tr("It could not be written: {error}", error=os_files.problem(exc)), error=True
+            )
             return None
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
         LAST["posted"] = posted
         check = posted["check"]
         found, bad = self._found(check)
-        self._say(_wrote(posted) + found, error=bad)
+        self._say(tjoin(" ", [_wrote(posted), found]), error=bad)
         if self.open_after.isChecked():
             _open_file(posted["file"])
         return posted
@@ -381,7 +416,7 @@ class PostDialog(Checked, FocusBack, QtWidgets.QDialog):
         )
         if new == opts:
             return
-        name = "Program %s" % new["program"]
+        name = tr("Program {name}", name=new["program"])
         transactions.step(self.doc, name, cam.update_setup, self.setup, {"post": new})
 
 
@@ -391,12 +426,23 @@ def open_post(doc, setup=None, ops=None, sheet=False):
     cam = _cam()
     setup = setup or _ui().active_setup(doc)
     if setup is None:
-        commands.tell("There is no setup yet: SETUP > New Setup, then add operations.")
+        commands.tell(tr("There is no setup yet: SETUP > New Setup, then add operations."))
         return None
     if not cam.postable(setup, ops):
         commands.tell(
-            "%s has no operation to %s: add one from 2D, 3D or DRILLING first (or unsuppress them)."
-            % (setup.Label, "list" if sheet else "post")
+            (
+                tr(
+                    "{setup} has no operation to list: add one from 2D, 3D or DRILLING first (or "
+                    "unsuppress them).",
+                    setup=setup.Label,
+                )
+                if sheet
+                else tr(
+                    "{setup} has no operation to post: add one from 2D, 3D or DRILLING first (or "
+                    "unsuppress them).",
+                    setup=setup.Label,
+                )
+            )
         )
         return None
     close()
@@ -422,7 +468,7 @@ class NCProgramDialog(Checked, FocusBack, QtWidgets.QDialog):
     def __init__(self, doc, obj=None):
         super().__init__(Gui.getMainWindow())
         self.setObjectName("Fission180CamNCProgram")
-        self.setWindowTitle("NC Program")
+        self.setWindowTitle(tr("NC Program"))
         self.setWindowModality(QtCore.Qt.ApplicationModal)
         self.doc = doc
         self.obj = obj
@@ -455,7 +501,7 @@ class NCProgramDialog(Checked, FocusBack, QtWidgets.QDialog):
         layout.addWidget(tabs, 1)
         page = QtWidgets.QWidget()
         form = QtWidgets.QFormLayout(page)
-        tabs.addTab(page, "Settings")
+        tabs.addTab(page, tr("Settings"))
         self.name = QtWidgets.QLineEdit(opts["name"])
         self.name.setObjectName("Fission180CamNCProgram_name")
         self.name.textChanged.connect(self._name_shown)
@@ -477,7 +523,7 @@ class NCProgramDialog(Checked, FocusBack, QtWidgets.QDialog):
         self.folder.setObjectName("Fission180CamNCProgram_folder")
         browse = QtWidgets.QPushButton("...")
         browse.setObjectName("Fission180CamNCProgram_browse")
-        browse.setToolTip("Choose the folder")
+        browse.setToolTip(tr("Choose the folder"))
         browse.setFixedWidth(46)
         browse.clicked.connect(self._browse)
         line = QtWidgets.QWidget()
@@ -488,19 +534,19 @@ class NCProgramDialog(Checked, FocusBack, QtWidgets.QDialog):
         self.file = QtWidgets.QLineEdit(opts["file"])
         self.file.setObjectName("Fission180CamNCProgram_file")
         self.file.textChanged.connect(self._name_shown)
-        form.addRow("Name/Number", self.name)
-        form.addRow("Comment", self.comment)
-        form.addRow("Post", self.post)
-        form.addRow("Unit", self.units)
+        form.addRow(tr("Name/Number"), self.name)
+        form.addRow(tr("Comment"), self.comment)
+        form.addRow(tr("Post"), self.post)
+        form.addRow(tr("Unit"), self.units)
         self.split = _split_box("Fission180CamNCProgram_split", opts["split"])
         self.retract = _retract_box("Fission180CamNCProgram_retract", opts["retract"])
-        form.addRow("Split File", self.split)
-        form.addRow("Safe Retracts", self.retract)
-        form.addRow("Output Folder", line)
-        form.addRow("File Name", self.file)
+        form.addRow(tr("Split File"), self.split)
+        form.addRow(tr("Safe Retracts"), self.retract)
+        form.addRow(tr("Output Folder"), line)
+        form.addRow(tr("File Name"), self.file)
         page = QtWidgets.QWidget()
         box = QtWidgets.QVBoxLayout(page)
-        tabs.addTab(page, "Operations")
+        tabs.addTab(page, tr("Operations"))
         self.tree = QtWidgets.QTreeWidget()
         self.tree.setObjectName("Fission180CamNCProgram_operations")
         self.tree.setHeaderHidden(True)
@@ -521,8 +567,10 @@ class NCProgramDialog(Checked, FocusBack, QtWidgets.QDialog):
             parent.setExpanded(True)
         box.addWidget(self.tree, 1)
         hint = QtWidgets.QLabel(
-            "Each setup's operations run in its own work offset (WCS Offset). Where two setups "
-            "share one, the program stops (M0) between them so the part can be turned."
+            tr(
+                "Each setup's operations run in its own work offset (WCS Offset). Where two setups "
+                "share one, the program stops (M0) between them so the part can be turned."
+            )
         )
         hint.setWordWrap(True)
         box.addWidget(hint)
@@ -541,16 +589,16 @@ class NCProgramDialog(Checked, FocusBack, QtWidgets.QDialog):
         self.file_label.setObjectName("Fission180CamNCProgram_file_shown")
         buttons.addWidget(self.file_label)
         buttons.addStretch(1)
-        self.go = QtWidgets.QPushButton("Post")
+        self.go = QtWidgets.QPushButton(tr("Post", about="write the program for the machine"))
         self.go.setObjectName("Fission180CamNCProgram_post_now")
         self.go.clicked.connect(self.post_now)
         buttons.addWidget(self.go)
-        ok = QtWidgets.QPushButton("OK")
+        ok = QtWidgets.QPushButton(tr("OK"))
         ok.setObjectName("Fission180CamNCProgram_ok")
         ok.setDefault(True)
         ok.clicked.connect(self.ok)
         buttons.addWidget(ok)
-        cancel = QtWidgets.QPushButton("Cancel")
+        cancel = QtWidgets.QPushButton(tr("Cancel"))
         cancel.setObjectName("Fission180CamNCProgram_cancel")
         cancel.clicked.connect(self.reject)
         buttons.addWidget(cancel)
@@ -588,7 +636,7 @@ class NCProgramDialog(Checked, FocusBack, QtWidgets.QDialog):
 
     def _browse(self):
         folder = QtWidgets.QFileDialog.getExistingDirectory(
-            self, "Output Folder", self.folder.text()
+            self, tr("Output Folder"), self.folder.text()
         )
         if folder:
             self.folder.setText(folder)
@@ -612,7 +660,7 @@ class NCProgramDialog(Checked, FocusBack, QtWidgets.QDialog):
             opts = core.nc_options(self.options())
             ops = self.ticked()
             if not ops:
-                raise core.CamError("Tick at least one operation (Operations tab).")
+                raise core.CamError(tr("Tick at least one operation (Operations tab)."))
             if self.obj is None or not cam.is_nc_program(self.obj):
                 self.obj = transactions.step(
                     self.doc, STEP, cam.create_nc_program, self.doc, opts, ops
@@ -632,7 +680,7 @@ class NCProgramDialog(Checked, FocusBack, QtWidgets.QDialog):
             self._say(str(exc), error=True)
         except Exception as exc:
             warn("NC program: %s" % exc)
-            self._say("It could not be kept: %s" % exc, error=True)
+            self._say(tr("It could not be kept: {error}", error=exc), error=True)
         return None
 
     def ok(self):
@@ -650,7 +698,7 @@ class NCProgramDialog(Checked, FocusBack, QtWidgets.QDialog):
             warn("NC program: cancelling its undo step: %s" % exc)
         super().reject()
 
-    @busy.says("Writing the machine's program")
+    @busy.says(tr("Writing the machine's program"))
     def post_now(self):
         """Keep it, then post it; the dialog stays open and says what happened."""
         obj = self.keep()
@@ -662,11 +710,11 @@ class NCProgramDialog(Checked, FocusBack, QtWidgets.QDialog):
             ui = _ui()
             todo = [o for st, ops in cam.nc_groups(obj) for o in ops if cam.state(o, st) != "valid"]
             if todo:
-                self._say("Generating %d toolpath(s) first..." % len(todo))
+                self._say(tr("Generating {count} toolpath(s) first...", count=len(todo)))
                 ui.generate(todo)
                 if not ui.wait_generated():
                     self._say(
-                        "The toolpaths are still being generated: try again in a moment.",
+                        tr("The toolpaths are still being generated: try again in a moment."),
                         error=True,
                     )
                     return None
@@ -678,14 +726,16 @@ class NCProgramDialog(Checked, FocusBack, QtWidgets.QDialog):
             return None
         except Exception as exc:
             warn("NC program: %s" % exc)
-            self._say("It could not be written: %s" % os_files.problem(exc), error=True)
+            self._say(
+                tr("It could not be written: {error}", error=os_files.problem(exc)), error=True
+            )
             return None
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
         LAST["posted"] = posted
         check = posted["check"]
         found, bad = self._found(check)
-        self._say(_wrote(posted) + found, error=bad)
+        self._say(tjoin(" ", [_wrote(posted), found]), error=bad)
         return posted
 
 
@@ -701,7 +751,9 @@ def open_nc_program(doc, obj=None, post_now=False):
     if doc is None:
         return None
     if not any(cam.postable(st) for st in cam.setups(doc)):
-        commands.tell("There is no operation to post yet: SETUP > New Setup, then add operations.")
+        commands.tell(
+            tr("There is no operation to post yet: SETUP > New Setup, then add operations.")
+        )
         return None
     close()
     found = NCProgramDialog(doc, obj)

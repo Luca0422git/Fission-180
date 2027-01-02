@@ -19,6 +19,7 @@ import FreeCAD as App
 
 from . import bodies, log, sheetmetal, sheetmetal_core, some_picks, warn
 from . import sheetmetal_unfold as unfolder
+from .i18n import tr
 
 UNFOLD_TYPE = "Unfold"
 REFOLD_TYPE = "Refold"
@@ -77,8 +78,8 @@ def why_not_flat(body, reason):
         try:
             if "Developable" in obj.PropertiesList and not obj.Developable:
                 return (
-                    "%s is formed by a die (curved in two directions): it cannot be laid flat. "
-                    "Use Brake Form for a lofted flange that unfolds" % obj.Label
+                    tr("{step} is formed by a die (curved in two directions): it cannot be laid flat. "
+                    "Use Brake Form for a lofted flange that unfolds", step=obj.Label)
                 )
         except Exception:
             continue
@@ -136,10 +137,10 @@ def run_unfold(step, check=True):
     """The unfold result of an Unfold step from its BaseFeature (sheetmetal_unfold.Result)."""
     base = step.BaseFeature
     if base is None or base.Shape.isNull() or not base.Shape.Solids:
-        raise FlatError("Unfold needs a sheet metal body before it in the timeline.")
+        raise FlatError(tr("Unfold needs a sheet metal body before it in the timeline."))
     _obj, face = _face_of(step.Stationary)
     if not face or some_picks.lost_pick(step, "Stationary"):
-        raise FlatError("Pick the stationary face: a flat top or bottom face of a wall.")
+        raise FlatError(tr("Pick the stationary face: a flat top or bottom face of a wall."))
     body = bodies.body_of(step)
     if step.UnfoldAll:
         keys = None
@@ -150,7 +151,7 @@ def run_unfold(step, check=True):
             there = [s for _o, subs in step.Bends for s in ([subs] if isinstance(subs, str) else subs) if s not in gone]
             keys = bend_keys(base.Shape, [s.lstrip("?") for s in there])
         if not keys:
-            raise FlatError("Pick the bends to unfold, or tick Unfold All Bends.")
+            raise FlatError(tr("Pick the bends to unfold, or tick Unfold All Bends."))
     try:
         return unfolder.unfold(
             base.Shape,
@@ -179,11 +180,13 @@ class UnfoldFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkSub", "Stationary", "The face that stays put")
         add("App::PropertyLinkSubList", "Bends", "The bends to unfold")
         add("App::PropertyBool", "UnfoldAll", "Unfold every bend")
         if add("App::PropertyInteger", "BendCount", "Bends unfolded (read only)"):
             obj.setEditorMode("BendCount", 1)
+        # no-tr: end
         bodies.mark(obj, UNFOLD_TYPE)
 
     def onDocumentRestored(self, obj):
@@ -246,22 +249,22 @@ class RefoldFeature:
 def refold_shape(step):
     unfold = step.Unfold
     if unfold is None or not bodies.alive(unfold):
-        raise FlatError("This Refold has lost its Unfold.")
+        raise FlatError(tr("This Refold has lost its Unfold."))
     base = step.BaseFeature
     if base is None or base.Shape.isNull() or not base.Shape.Solids:
-        raise FlatError("Refold needs the unfolded body before it.")
+        raise FlatError(tr("Refold needs the unfolded body before it."))
     result = run_unfold(unfold, check=False)
     folded = unfold.BaseFeature.Shape
     flat_after = base.Shape
     if len(flat_after.Solids) != 1:
-        raise FlatError("The unfolded body fell apart into %d pieces" % len(flat_after.Solids))
+        raise FlatError(tr("The unfolded body fell apart into {count} pieces", count=len(flat_after.Solids)))
     try:
         out = unfolder.refold(folded, result, flat_after.Solids[0])
     except unfolder.UnfoldError as exc:
         raise FlatError(str(exc))
     solids = out.Solids
     if not solids:
-        raise FlatError("Nothing is left after the Refold.")
+        raise FlatError(tr("Nothing is left after the Refold."))
     return solids[0] if len(solids) == 1 else out
 
 
@@ -278,10 +281,10 @@ def _view_provider(obj, kind):
 
 def _check_body(body):
     if body is None:
-        raise FlatError("There is no body to unfold.")
+        raise FlatError(tr("There is no body to unfold."))
     if not sheetmetal.is_sheet_metal_body(body):
         raise FlatError(
-            "%s is not sheet metal: use Convert to Sheet Metal first (MODIFY menu)" % body.Label
+            tr("{body} is not sheet metal: use Convert to Sheet Metal first (MODIFY menu)", body=body.Label)
         )
 
 
@@ -290,7 +293,7 @@ def make_unfold(body, base, face, bends=None, unfold_all=False, name="Unfold"):
     (inner or outer). Recomputes; raises FlatError (and removes the step) when it fails."""
     _check_body(body)
     if open_unfold(body) is not None:
-        raise FlatError("This body is already unfolded: Refold it first.")
+        raise FlatError(tr("This body is already unfolded: Refold it first."))
     step = bodies.insert_after_tip(body, FP_TYPE, name)
     UnfoldFeature(step)
     step.BaseFeature = base
@@ -310,7 +313,7 @@ def make_refold(body, unfold=None, name="Refold"):
     """A Refold at the marker that closes unfold (default: the open one). Groups the pair."""
     unfold = unfold or open_unfold(body)
     if unfold is None:
-        raise FlatError("There is nothing to refold: Unfold first.")
+        raise FlatError(tr("There is nothing to refold: Unfold first."))
     step = bodies.insert_after_tip(body, FP_TYPE, name)
     RefoldFeature(step)
     step.Unfold = unfold

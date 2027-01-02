@@ -1,0 +1,751 @@
+# Fission 180 in Hindi (हिन्दी): ai.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: hi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/ai/alive.py
+msgid "(busy with the AI's call: wait, or press Stop or Undo)"
+msgstr "(AI की कॉल चल रही है: इंतज़ार करें, या “रोकें” या “पूर्ववत करें” दबाएँ)"
+
+#: fission180/ai/alive.py
+#: fission180/ai/chat_ui.py
+#: fission180/ai_ui.py
+#: fission180/configurations_rows_ui.py
+msgid "Stop"
+msgstr "रोकें"
+
+#: fission180/ai/alive.py
+msgid "Stop the AI's call at its next safe point; what it did is taken back"
+msgstr "AI की कॉल को अगली सुरक्षित जगह पर रोकें; उसने जो किया वह वापस ले लिया जाता है"
+
+#: fission180/ai/alive.py
+msgid "Undone: the AI's step ({tool}) was stopped."
+msgstr "पूर्ववत किया गया: AI का चरण ({tool}) रोक दिया गया।"
+
+#: fission180/ai/bridge.py
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+msgid "AI control"
+msgstr "AI कंट्रोल"
+
+#: fission180/ai/bridge.py
+msgid "Allow"
+msgstr "अनुमति दें"
+
+#: fission180/ai/bridge.py
+msgid ""
+"An AI app wants to control Fission 180 (build, change and save designs). Every step it makes can be undone and is listed in the AI activity panel.\n"
+"\n"
+"Allow it for this session?"
+msgstr ""
+"एक AI ऐप Fission 180 को कंट्रोल करना चाहता है (डिज़ाइन बनाना, बदलना और सेव करना)। उसका हर चरण पूर्ववत किया जा सकता है और AI गतिविधि पैनल की सूची में आता है।\n"
+"\n"
+"इस सेशन के लिए अनुमति दें?"
+
+#: fission180/ai/bridge.py
+msgid "Deny"
+msgstr "मना करें"
+
+#: fission180/ai/bridge.py
+msgid "Not answered within {time}: Deny."
+msgstr "{time} में जवाब न मिलने पर: “मना करें”।"
+
+#: fission180/ai/bridge.py
+msgid "Saved by an AI app"
+msgstr "AI ऐप ने सेव किया"
+
+#: fission180/ai/bridge_core.py
+msgid "An AI's step is still being calculated: {what}."
+msgstr "AI के एक चरण की गणना अभी चल रही है: {what}।"
+
+#: fission180/ai/bridge_core.py
+msgid "Fission 180's window answers again when it is done."
+msgstr "गणना पूरी होने पर Fission 180 की विंडो फिर से जवाब देने लगती है।"
+
+#: fission180/ai/bridge_core.py
+msgid "Fission 180's window cannot answer until it is done. Stop it: Fission 180 starts again with your designs as before this step."
+msgstr "गणना पूरी होने तक Fission 180 की विंडो जवाब नहीं दे सकती। इसे रोकें: Fission 180 फिर से शुरू होता है और आपके डिज़ाइन वैसे ही होते हैं जैसे इस चरण से पहले थे।"
+
+#: fission180/ai/bridge_core.py
+#: fission180/ai/progress.py
+#: fission180/busy_core.py
+msgid "{minutes} min"
+msgstr "{minutes} मिनट"
+
+#: fission180/ai/bridge_core.py
+#: fission180/ai/progress.py
+#: fission180/busy_core.py
+msgid "{minutes} min {seconds} s"
+msgstr "{minutes} मिनट {seconds} सेकंड"
+
+#: fission180/ai/bridge_core.py
+#: fission180/ai/progress.py
+#: fission180/busy_core.py
+msgid "{seconds} s"
+msgstr "{seconds} सेकंड"
+
+#: fission180/ai/bridge_core.py
+msgid "{tool} has been calculating for {time}"
+msgstr "{tool} की गणना {time} से चल रही है"
+
+#: fission180/ai/bridge_core.py
+msgid "{tool} has been calculating for {time} on '{design}'"
+msgstr "{tool} की गणना {time} से चल रही है, डिज़ाइन: “{design}”"
+
+#: fission180/ai/chat_core.py
+msgid "(The AI gave no answer.)"
+msgstr "(AI ने कोई जवाब नहीं दिया।)"
+
+#: fission180/ai/chat_core.py
+#: fission180/ai/chat_ui.py
+msgid "(The answer was cut off because it got too long.)"
+msgstr "(जवाब बहुत लंबा हो गया, इसलिए बीच में ही कट गया।)"
+
+#: fission180/ai/chat_core.py
+msgid "Add a key for {provider} first (AI settings)."
+msgstr "पहले {provider} के लिए कुंजी जोड़ें (AI सेटिंग्स)।"
+
+#: fission180/ai/chat_core.py
+msgid "Could not reach {who}. Check the internet connection ({reason})."
+msgstr "{who} तक पहुँचा नहीं जा सका। इंटरनेट कनेक्शन जाँचें ({reason})।"
+
+#: fission180/ai/chat_core.py
+msgid "Could not reach {who}: the connection was refused."
+msgstr "{who} तक पहुँचा नहीं जा सका: कनेक्शन अस्वीकार कर दिया गया।"
+
+#: fission180/ai/chat_core.py
+msgid "it ended early"
+msgstr "वह समय से पहले खत्म हो गया"
+
+#: fission180/ai/chat_core.py
+msgid "no detail"
+msgstr "कोई विवरण नहीं"
+
+#: fission180/ai/chat_core.py
+msgid "not found"
+msgstr "नहीं मिला"
+
+#: fission180/ai/chat_core.py
+msgid "Nothing answered at {address}. Is Ollama / LM Studio running (and is its server switched on)?"
+msgstr "{address} पर किसी ने जवाब नहीं दिया। क्या Ollama / LM Studio चल रहा है (और उसका सर्वर चालू है)?"
+
+#: fission180/ai/chat_core.py
+msgid "nothing more arrived for minutes"
+msgstr "कई मिनट तक और कुछ नहीं आया"
+
+#: fission180/ai/chat_core.py
+msgid "Pick a model first."
+msgstr "पहले कोई मॉडल चुनें।"
+
+#: fission180/ai/chat_core.py
+msgid "Something went wrong in the chat: {error}"
+msgstr "चैट में कुछ गड़बड़ हुई: {error}"
+
+#: fission180/ai/chat_core.py
+msgid "Stopped after {n} step without a final answer. Say \"go on\" to let the AI continue, or ask in smaller steps."
+msgid_plural "Stopped after {n} steps without a final answer. Say \"go on\" to let the AI continue, or ask in smaller steps."
+msgstr[0] "{n} चरण के बाद अंतिम जवाब के बिना रोक दिया गया। AI को आगे बढ़ने देने के लिए “जारी रखें” लिखें, या छोटे-छोटे चरणों में माँगें।"
+msgstr[1] "{n} चरणों के बाद अंतिम जवाब के बिना रोक दिया गया। AI को आगे बढ़ने देने के लिए “जारी रखें” लिखें, या छोटे-छोटे चरणों में माँगें।"
+
+#: fission180/ai/chat_core.py
+msgid "Stopped. The steps already made stay in the design's timeline; Undo takes them back."
+msgstr "रोक दिया गया। जो चरण बन चुके हैं वे डिज़ाइन की टाइमलाइन में रहते हैं; “पूर्ववत करें” उन्हें वापस लेता है।"
+
+#: fission180/ai/chat_core.py
+msgid "The AI is still working."
+msgstr "AI अब भी काम कर रहा है।"
+
+#: fission180/ai/chat_core.py
+msgid "The AI provider"
+msgstr "AI प्रोवाइडर"
+
+#: fission180/ai/chat_core.py
+msgid "The connection to {who} was lost before the answer was complete ({reason}). Try again."
+msgstr "जवाब पूरा होने से पहले {who} से कनेक्शन टूट गया ({reason})। फिर से कोशिश करें।"
+
+#: fission180/ai/chat_core.py
+msgid "The key was refused by {who}. Check it in the AI settings: it may be mistyped, revoked, or for another account."
+msgstr "{who} ने कुंजी अस्वीकार कर दी। उसे AI सेटिंग्स में जाँचें: हो सकता है वह गलत लिखी हो, रद्द हो चुकी हो या किसी और खाते की हो।"
+
+#: fission180/ai/chat_core.py
+msgid "There is no message to send."
+msgstr "भेजने के लिए कोई मैसेज नहीं है।"
+
+#: fission180/ai/chat_core.py
+msgid "Using an AI through its API is billed by that provider for each use, separately from any chat subscription (such as Claude Pro or ChatGPT Plus). The design's data and the screenshots the AI takes are sent to that provider. The local option (Ollama or LM Studio on this computer) is free and private: nothing leaves your computer."
+msgstr "API के ज़रिए AI इस्तेमाल करने पर वह प्रोवाइडर हर इस्तेमाल का पैसा लेता है, चैट के किसी सब्सक्रिप्शन (जैसे Claude Pro या ChatGPT Plus) से अलग। डिज़ाइन का डेटा और AI के लिए हुए स्क्रीनशॉट उस प्रोवाइडर को भेजे जाते हैं। लोकल विकल्प (इस कंप्यूटर पर Ollama या LM Studio) मुफ़्त और निजी है: आपके कंप्यूटर से कुछ भी बाहर नहीं जाता।"
+
+#: fission180/ai/chat_core.py
+#: fission180/ai/chat_ui.py
+msgid "{provider} declined this request."
+msgstr "{provider} ने यह अनुरोध पूरा करने से मना कर दिया।"
+
+#: fission180/ai/chat_core.py
+msgid "{provider} sent an answer Fission 180 could not read."
+msgstr "{provider} ने ऐसा जवाब भेजा जिसे Fission 180 पढ़ नहीं सका।"
+
+#: fission180/ai/chat_core.py
+msgid "{who} did not accept the request (error {number}): {reason}"
+msgstr "{who} ने अनुरोध स्वीकार नहीं किया (त्रुटि {number}): {reason}"
+
+#: fission180/ai/chat_core.py
+msgid "{who} did not answer in time. Try again in a moment."
+msgstr "{who} ने समय पर जवाब नहीं दिया। थोड़ी देर में फिर से कोशिश करें।"
+
+#: fission180/ai/chat_core.py
+msgid "{who} does not offer the model {model} ({reason}). Pick another model."
+msgstr "{who} के पास मॉडल {model} नहीं है ({reason})। कोई दूसरा मॉडल चुनें।"
+
+#: fission180/ai/chat_core.py
+msgid "{who} had a problem (error {number}). Try again in a moment."
+msgstr "{who} के यहाँ कोई समस्या हुई (त्रुटि {number})। थोड़ी देर में फिर से कोशिश करें।"
+
+#: fission180/ai/chat_core.py
+msgid "{who} says there were too many requests or no credit is left. Wait a minute and try again, or check your plan and billing on the provider's website."
+msgstr "{who} के मुताबिक बहुत ज़्यादा अनुरोध भेजे गए या क्रेडिट खत्म हो गया है। एक मिनट रुककर फिर से कोशिश करें, या प्रोवाइडर की वेबसाइट पर अपना प्लान और बिलिंग जाँचें।"
+
+#: fission180/ai/chat_ui.py
+#: fission180/hardware_catalog_ui.py
+msgid "Address"
+msgstr "एड्रेस"
+
+#: fission180/ai/chat_ui.py
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+#: fission180/prefs_core.py
+msgid "AI"
+msgstr "AI"
+
+#: fission180/ai/chat_ui.py
+msgid "AI (thinking):"
+msgstr "AI (सोच रहा है):"
+
+#: fission180/ai/chat_ui.py
+msgid "AI:"
+msgstr "AI:"
+
+#: fission180/ai/chat_ui.py
+msgid "Ask the AI to build something, e.g. a 40 x 30 x 10 box"
+msgstr "AI से कुछ बनाने को कहें, जैसे 40 x 30 x 10 का बॉक्स"
+
+#: fission180/ai/chat_ui.py
+msgid "Ask the provider which models this key can use"
+msgstr "प्रोवाइडर से पूछें कि इस कुंजी से कौन से मॉडल इस्तेमाल हो सकते हैं"
+
+#: fission180/ai/chat_ui.py
+msgctxt "the secret key of an AI provider"
+msgid "Key"
+msgstr "कुंजी"
+
+#: fission180/ai/chat_ui.py
+msgid "Key kept for {name}."
+msgstr "{name} के लिए कुंजी सेव कर ली गई।"
+
+#: fission180/ai/chat_ui.py
+msgid "Key removed."
+msgstr "कुंजी निकाल दी गई।"
+
+#: fission180/ai/chat_ui.py
+msgctxt "verb: list the models of an AI provider"
+msgid "List"
+msgstr "मॉडल दिखाएँ"
+
+#: fission180/ai/chat_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_sim_ui.py
+#: fission180/manufacture_setup_ui.py
+msgid "Model"
+msgstr "मॉडल"
+
+#: fission180/ai/chat_ui.py
+msgid "New chat"
+msgstr "नई चैट"
+
+#: fission180/ai/chat_ui.py
+msgid "No key was kept."
+msgstr "कोई कुंजी सेव नहीं थी।"
+
+#: fission180/ai/chat_ui.py
+msgid "Paste your API key"
+msgstr "अपनी API कुंजी पेस्ट करें"
+
+#: fission180/ai/chat_ui.py
+msgid "Paste your {provider} API key first (Save key keeps it)."
+msgstr "पहले अपनी {provider} API कुंजी पेस्ट करें (“कुंजी सेव करें” उसे रखता है)।"
+
+#: fission180/ai/chat_ui.py
+msgid "Save key"
+msgstr "कुंजी सेव करें"
+
+#: fission180/ai/chat_ui.py
+msgid "Send"
+msgstr "भेजें"
+
+#: fission180/ai/chat_ui.py
+msgid "Stop the chat first."
+msgstr "पहले चैट रोकें।"
+
+#: fission180/ai/chat_ui.py
+msgid "Stopping after the current step..."
+msgstr "मौजूदा चरण के बाद रोका जा रहा है..."
+
+#: fission180/ai/chat_ui.py
+msgid "The chat stopped: {error}"
+msgstr "चैट रुक गई: {error}"
+
+#: fission180/ai/chat_ui.py
+msgid "The key could not be kept."
+msgstr "कुंजी को सेव नहीं किया जा सका।"
+
+#: fission180/ai/chat_ui.py
+msgid "The provider listed no models (check the key or the address)."
+msgstr "प्रोवाइडर ने कोई मॉडल नहीं बताया (कुंजी या एड्रेस जाँचें)।"
+
+#: fission180/ai/chat_ui.py
+msgid "Tool:"
+msgstr "टूल:"
+
+#: fission180/ai/chat_ui.py
+msgid "You:"
+msgstr "आप:"
+
+#: fission180/ai/installers.py
+msgid "Added Fission 180 to {path}."
+msgstr "Fission 180 को {path} में जोड़ा गया।"
+
+#: fission180/ai/installers.py
+msgid "arguments: {arguments}"
+msgstr "आर्ग्युमेंट: {arguments}"
+
+#: fission180/ai/installers.py
+msgid "command: {command}"
+msgstr "कमांड: {command}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not back up {path}, so it did not change it: {error}"
+msgstr "Fission 180 {path} का बैकअप नहीं ले सका, इसलिए उसे नहीं बदला: {error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not find {path} to put into the extension."
+msgstr "एक्सटेंशन में डालने के लिए Fission 180 को {path} नहीं मिला।"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not read {path}: {error}"
+msgstr "Fission 180 {path} को पढ़ नहीं सका: {error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not write the extension {path}: {error}"
+msgstr "Fission 180 एक्सटेंशन {path} को लिख नहीं सका: {error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not write {path}: {error}"
+msgstr "Fission 180 {path} को लिख नहीं सका: {error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 did not change {path} because it is not valid JSON ({error}). Fix or remove the file, then try again."
+msgstr "Fission 180 ने {path} को नहीं बदला, क्योंकि वह सही JSON नहीं है ({error})। फ़ाइल ठीक करें या हटाएँ, फिर दोबारा कोशिश करें।"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 did not change {path}: it does not hold a JSON object."
+msgstr "Fission 180 ने {path} को नहीं बदला: उसमें JSON ऑब्जेक्ट नहीं है।"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 did not change {path}: its \"mcpServers\" is not an object."
+msgstr "Fission 180 ने {path} को नहीं बदला: उसका \"mcpServers\" ऑब्जेक्ट नहीं है।"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 was already set up in {path}; nothing changed."
+msgstr "{path} में Fission 180 पहले से सेट अप था; कुछ भी नहीं बदला गया।"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 was not set up in {path}; nothing changed."
+msgstr "{path} में Fission 180 सेट अप नहीं था; कुछ भी नहीं बदला गया।"
+
+#: fission180/ai/installers.py
+msgid "If Claude Desktop also lists Fission 180 as an extension (Settings > Extensions), remove that one: two connections to the same Fission 180 send it the same work twice, and an extension keeps the connector of the Fission 180 it was made with, also after an update."
+msgstr "अगर Claude Desktop में Fission 180 एक्सटेंशन के रूप में भी दिखता है (Settings > Extensions), तो उसे निकाल दें: एक ही Fission 180 से दो कनेक्शन हों तो उसे हर काम दो बार मिलता है, और एक्सटेंशन अपडेट के बाद भी उसी Fission 180 का कनेक्टर रखता है जिससे वह बनाया गया था।"
+
+#: fission180/ai/installers.py
+msgid "Other MCP apps (stdio server):"
+msgstr "दूसरे MCP ऐप (stdio सर्वर):"
+
+#: fission180/ai/installers.py
+msgid "Quit Claude Desktop completely (also from the tray) and start it again."
+msgstr "Claude Desktop को पूरी तरह बंद करें (सिस्टम ट्रे से भी) और फिर से शुरू करें।"
+
+#: fission180/ai/installers.py
+msgid "Removed Fission 180 from {path}. The previous file was kept as {backup}."
+msgstr "Fission 180 को {path} से निकाल दिया गया। पिछली फ़ाइल {backup} के रूप में रखी गई है।"
+
+#: fission180/ai/installers.py
+msgid "Start Gemini CLI again and type /mcp to check that Fission 180 is listed."
+msgstr "Gemini CLI फिर से शुरू करें और /mcp लिखकर देखें कि Fission 180 सूची में है।"
+
+#: fission180/ai/installers.py
+msgid "the extension needs a version like 1.2.3, got {version}"
+msgstr "एक्सटेंशन को 1.2.3 जैसा वर्शन चाहिए, मिला {version}"
+
+#: fission180/ai/installers.py
+msgid "The previous file was kept as {backup}."
+msgstr "पिछली फ़ाइल {backup} के रूप में रखी गई है।"
+
+#: fission180/ai/installers.py
+msgid "Updated Fission 180's entry in {path}."
+msgstr "{path} में Fission 180 की एंट्री अपडेट की गई।"
+
+#: fission180/ai/installers.py
+msgid "{name} cannot go into the extension"
+msgstr "{name} को एक्सटेंशन में नहीं डाला जा सकता"
+
+#: fission180/ai/journal.py
+msgid "Not everything came back: it stopped at {step}."
+msgstr "सब कुछ वापस नहीं आया: {step} पर रुक गया।"
+
+#: fission180/ai/journal.py
+msgid "The open designs did not come back: there are no whole copies of them from before that step. Look what is open now before going on."
+msgstr "खुले डिज़ाइन वापस नहीं आए: उस चरण से पहले की उनकी पूरी कॉपी मौजूद नहीं हैं। आगे बढ़ने से पहले देखें कि अभी क्या खुला है।"
+
+#: fission180/ai/nurse.py
+msgid "Stop it"
+msgstr "इसे रोकें"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping a call ({time})"
+msgstr "AI: एक कॉल को रोका जा रहा है ({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping a call for Undo ({time})"
+msgstr "AI: “पूर्ववत करें” के लिए एक कॉल को रोका जा रहा है ({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping {tool} ({time})"
+msgstr "AI: {tool} को रोका जा रहा है ({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping {tool} for Undo ({time})"
+msgstr "AI: “पूर्ववत करें” के लिए {tool} को रोका जा रहा है ({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: working on a call ({time})"
+msgstr "AI: एक कॉल पर काम चल रहा है ({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: working on {tool} ({time})"
+msgstr "AI: {tool} पर काम चल रहा है ({time})"
+
+#: fission180/ai/progress.py
+#: fission180/rebuild_ui.py
+#: fission180/update_ui.py
+msgid "{done} of {total}"
+msgstr "{total} में से {done}"
+
+#: fission180/ai/progress.py
+msgid "{what} {done} of {total}"
+msgstr "{what}: {total} में से {done}"
+
+#: fission180/ai/providers/_common.py
+msgid "[key hidden]"
+msgstr "[कुंजी छिपाई गई]"
+
+#: fission180/ai/providers/openai.py
+msgid "the answer failed"
+msgstr "जवाब नहीं मिल सका"
+
+#: fission180/ai/providers/openai_compat.py
+msgid "Local or other (OpenAI-compatible: Ollama, LM Studio)"
+msgstr "लोकल या अन्य (OpenAI के अनुकूल: Ollama, LM Studio)"
+
+#: fission180/ai/recorder.py
+msgid "{tool} (step {n} of {count})"
+msgstr "{tool} (चरण {n}/{count})"
+
+#: fission180/ai/window_safe.py
+msgid "Fission 180 ended by itself while an AI did {tool}: {designs} is back as before it."
+msgid_plural "Fission 180 ended by itself while an AI did {tool}: {designs} are back as before it."
+msgstr[0] "AI के {tool} चलाते समय Fission 180 अपने आप बंद हो गया: {designs} उसी हाल में वापस है जैसा इससे पहले था।"
+msgstr[1] "AI के {tool} चलाते समय Fission 180 अपने आप बंद हो गया: {designs} उसी हाल में वापस हैं जैसे इससे पहले थे।"
+
+#: fission180/ai/window_safe.py
+msgid "Fission 180 was started again: {designs} is back as before it."
+msgid_plural "Fission 180 was started again: {designs} are back as before it."
+msgstr[0] "Fission 180 फिर से शुरू किया गया: {designs} उसी हाल में वापस है जैसा इससे पहले था।"
+msgstr[1] "Fission 180 फिर से शुरू किया गया: {designs} उसी हाल में वापस हैं जैसे इससे पहले थे।"
+
+#: fission180/ai/window_safe.py
+msgid "saving copies of the open designs"
+msgstr "खुले डिज़ाइन की कॉपी सेव की जा रही हैं"
+
+#: fission180/ai/window_safe.py
+#: fission180/components.py
+msgid "the design"
+msgstr "डिज़ाइन"
+
+#: fission180/ai/window_safe.py
+msgid "Undo goes back only to the AI's steps since your last change."
+msgstr "“पूर्ववत करें” सिर्फ़ आपके आखिरी बदलाव के बाद के AI के चरणों तक वापस जाता है।"
+
+#: fission180/ai/window_safe.py
+msgid "{tool} was stopped inside a long geometry calculation: {designs} is back as before it."
+msgid_plural "{tool} was stopped inside a long geometry calculation: {designs} are back as before it."
+msgstr[0] "{tool} को ज्योमेट्री की लंबी गणना के बीच रोका गया: {designs} उसी हाल में वापस है जैसा इससे पहले था।"
+msgstr[1] "{tool} को ज्योमेट्री की लंबी गणना के बीच रोका गया: {designs} उसी हाल में वापस हैं जैसे इससे पहले थे।"
+
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+msgid "+ Add an AI"
+msgstr "+ AI जोड़ें"
+
+#: fission180/ai_panel_ui.py
+msgid "Activity"
+msgstr "गतिविधि"
+
+#: fission180/ai_panel_ui.py
+msgid "AI app on this computer"
+msgstr "इस कंप्यूटर का AI ऐप"
+
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+msgid "Allow AI apps (Claude Desktop, Gemini CLI...) to control Fission 180. The same switch as Preferences > AI."
+msgstr "AI ऐप (Claude Desktop, Gemini CLI...) को Fission 180 कंट्रोल करने की अनुमति दें। यह वही स्विच है जो प्राथमिकताएँ > AI में है।"
+
+#: fission180/ai_panel_ui.py
+msgid "Chat"
+msgstr "चैट"
+
+#: fission180/ai_panel_ui.py
+msgid "Chat here, your key"
+msgstr "यहाँ चैट, आपकी कुंजी से"
+
+#: fission180/ai_panel_ui.py
+msgid "Chat here, {address}"
+msgstr "यहाँ चैट, {address}"
+
+#: fission180/ai_panel_ui.py
+msgid "Claude Desktop, Gemini CLI, or a chat AI with your own key"
+msgstr "Claude Desktop, Gemini CLI, या आपकी अपनी कुंजी वाला चैट AI"
+
+#: fission180/ai_panel_ui.py
+msgid "Close the AI panel (UTILITIES > AI opens it again)"
+msgstr "AI पैनल बंद करें (यूटिलिटीज़ > AI से यह फिर से खुलता है)"
+
+#: fission180/ai_panel_ui.py
+msgid "Double-click: chat with it here"
+msgstr "डबल-क्लिक करें: इसके साथ यहीं चैट करें"
+
+#: fission180/ai_panel_ui.py
+msgid "Double-click: set up again, or remove"
+msgstr "डबल-क्लिक करें: फिर से सेट अप करें या निकालें"
+
+#: fission180/ai_panel_ui.py
+msgid "Local model"
+msgstr "लोकल मॉडल"
+
+#: fission180/ai_panel_ui.py
+msgid "No AI added yet: + Add an AI"
+msgstr "अभी कोई AI नहीं जोड़ा गया: + AI जोड़ें"
+
+#: fission180/ai_panel_ui.py
+msgid "Off: AI apps cannot touch Fission 180. The chat below still works."
+msgstr "बंद: AI ऐप Fission 180 में कुछ नहीं कर सकते। नीचे की चैट फिर भी काम करती है।"
+
+#: fission180/ai_panel_ui.py
+msgid "On: the AI apps you added can build in Fission 180 (it asks once per session)."
+msgstr "चालू: आपके जोड़े हुए AI ऐप Fission 180 में डिज़ाइन बना सकते हैं (हर सेशन में एक बार पूछा जाता है)।"
+
+#: fission180/ai_panel_ui.py
+msgid "The AI panel: chat with an AI that builds here, the AI apps you added, AI control on or off, what the AIs did"
+msgstr "AI पैनल: यहीं डिज़ाइन बनाने वाले AI के साथ चैट, आपके जोड़े हुए AI ऐप, AI कंट्रोल चालू या बंद, AI ने क्या-क्या किया"
+
+#: fission180/ai_panel_ui.py
+msgid "YOUR AIs"
+msgstr "आपके AI"
+
+#: fission180/ai_ui.py
+msgid "Add an AI app"
+msgstr "AI ऐप जोड़ें"
+
+#: fission180/ai_ui.py
+#: fission180/ribbon_config.py
+msgid "Add an AI App"
+msgstr "AI ऐप जोड़ें"
+
+#: fission180/ai_ui.py
+#: fission180/ribbon_config.py
+msgid "AI Activity"
+msgstr "AI गतिविधि"
+
+#: fission180/ai_ui.py
+#: fission180/ribbon_config.py
+msgid "AI Chat"
+msgstr "AI चैट"
+
+#: fission180/ai_ui.py
+msgid "AI control is now on (Preferences > AI)."
+msgstr "AI कंट्रोल अब चालू है (प्राथमिकताएँ > AI)।"
+
+#: fission180/ai_ui.py
+msgid "AI control is off. Switch it on again in the AI panel or Preferences > AI."
+msgstr "AI कंट्रोल बंद है। इसे AI पैनल में या प्राथमिकताएँ > AI में फिर से चालू करें।"
+
+#: fission180/ai_ui.py
+msgid "AI control: off"
+msgstr "AI कंट्रोल: बंद"
+
+#: fission180/ai_ui.py
+msgid "AI control: on"
+msgstr "AI कंट्रोल: चालू"
+
+#: fission180/ai_ui.py
+#: fission180/prefs_core.py
+msgid "Allow AI apps to control Fission 180"
+msgstr "AI ऐप को Fission 180 कंट्रोल करने दें"
+
+#: fission180/ai_ui.py
+msgid "An AI app you chat with (Claude Desktop, Gemini CLI...) can build in Fission 180: every step it makes is in the timeline and can be undone. Nothing happens unless AI control is on, and Fission 180 asks you the first time in each session."
+msgstr "जिस AI ऐप से आप चैट करते हैं (Claude Desktop, Gemini CLI...) वह Fission 180 में डिज़ाइन बना सकता है: उसका हर चरण टाइमलाइन में आता है और पूर्ववत किया जा सकता है। AI कंट्रोल चालू न हो तो कुछ नहीं होता, और हर सेशन में पहली बार Fission 180 आपसे पूछता है।"
+
+#: fission180/ai_ui.py
+msgid "Another app (Claude Code, Codex, ...)"
+msgstr "कोई और ऐप (Claude Code, Codex, ...)"
+
+#: fission180/ai_ui.py
+msgid "Chat with an AI (Claude, ChatGPT, Gemini or a local model) that builds in Fission 180, with your own key"
+msgstr "अपनी कुंजी से उस AI (Claude, ChatGPT, Gemini या लोकल मॉडल) के साथ चैट करें जो Fission 180 में डिज़ाइन बनाता है"
+
+#: fission180/ai_ui.py
+#: fission180/compute_ui.py
+#: fission180/doc_tabs.py
+#: fission180/electronics_fab_ui.py
+msgid "Close"
+msgstr "बंद करें"
+
+#: fission180/ai_ui.py
+msgid "Copied."
+msgstr "कॉपी किया गया।"
+
+#: fission180/ai_ui.py
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/browser_core.py
+msgid "Copy"
+msgstr "कॉपी करें"
+
+#: fission180/ai_ui.py
+msgid "Copy this into the app's MCP settings (a \"stdio\" server):"
+msgstr "इसे ऐप की MCP सेटिंग्स में कॉपी करें (\"stdio\" सर्वर):"
+
+#: fission180/ai_ui.py
+msgid "Could not read the app's settings: {error}"
+msgstr "ऐप की सेटिंग्स को पढ़ा नहीं जा सका: {error}"
+
+#: fission180/ai_ui.py
+msgid "Fission 180 is set up in Claude Desktop."
+msgstr "Claude Desktop में Fission 180 सेट अप है।"
+
+#: fission180/ai_ui.py
+msgid "Fission 180 is set up in Gemini CLI."
+msgstr "Gemini CLI में Fission 180 सेट अप है।"
+
+#: fission180/ai_ui.py
+msgid "Fission 180 was also set up in Claude Desktop's settings file; that entry is removed so Claude has one connection to Fission 180."
+msgstr "Fission 180 Claude Desktop की सेटिंग्स फ़ाइल में भी सेट अप था; वह एंट्री निकाल दी गई है, ताकि Claude का Fission 180 से एक ही कनेक्शन रहे।"
+
+#: fission180/ai_ui.py
+msgid "Install as Claude extension..."
+msgstr "Claude एक्सटेंशन के रूप में इंस्टॉल करें..."
+
+#: fission180/ai_ui.py
+msgid "Last used {time}"
+msgstr "पिछली बार इस्तेमाल: {time}"
+
+#: fission180/ai_ui.py
+msgid "Let Claude Desktop, Gemini CLI or another AI app build in Fission 180"
+msgstr "Claude Desktop, Gemini CLI या किसी और AI ऐप को Fission 180 में डिज़ाइन बनाने दें"
+
+#: fission180/ai_ui.py
+msgid "Not removed: {error}"
+msgstr "निकाला नहीं गया: {error}"
+
+#: fission180/ai_ui.py
+msgid "Not set up: {error}"
+msgstr "सेट अप नहीं हुआ: {error}"
+
+#: fission180/ai_ui.py
+#: fission180/appearance_ui.py
+#: fission180/drawing_ui.py
+#: fission180/my_library_ui.py
+msgid "Remove"
+msgstr "निकालें"
+
+#: fission180/ai_ui.py
+msgid "Save AI handbook..."
+msgstr "AI हैंडबुक सेव करें..."
+
+#: fission180/ai_ui.py
+msgid "Set up"
+msgstr "सेट अप करें"
+
+#: fission180/ai_ui.py
+msgid "Set up adds Fission 180 to Claude Desktop's settings (a backup of the file is kept). Then quit Claude Desktop completely and start it again; Fission 180's tools show in its tools menu. Or install it as an extension file."
+msgstr "“सेट अप करें” Fission 180 को Claude Desktop की सेटिंग्स में जोड़ता है (फ़ाइल का बैकअप रखा जाता है)। फिर Claude Desktop को पूरी तरह बंद करके दोबारा शुरू करें; Fission 180 के टूल उसके टूल मेन्यू में दिखते हैं। या इसे एक्सटेंशन फ़ाइल के रूप में इंस्टॉल करें।"
+
+#: fission180/ai_ui.py
+msgid "Set up adds Fission 180 to Gemini CLI's settings (~/.gemini/settings.json, a backup kept). Start Gemini CLI again and type /mcp to see Fission 180 listed."
+msgstr "“सेट अप करें” Fission 180 को Gemini CLI की सेटिंग्स (~/.gemini/settings.json, बैकअप रखा जाता है) में जोड़ता है। Gemini CLI फिर से शुरू करें और सूची में Fission 180 देखने के लिए /mcp लिखें।"
+
+#: fission180/ai_ui.py
+msgid "Stop the AI's call at its next safe point"
+msgstr "AI की कॉल को अगली सुरक्षित जगह पर रोकें"
+
+#: fission180/ai_ui.py
+msgid ""
+"The AI handbook is {path} (about {size} tokens, the measure AI apps count in). Add it to your AI app's project or knowledge files.\n"
+"\n"
+"Next to it, {big} (about {big_size} tokens) also has the page of every tool. Use it only with an AI app that takes very large files: it would fill most of a 200,000 token project, and small models cannot read it at all.\n"
+"\n"
+"AI apps connected through MCP read the same documents by themselves."
+msgstr ""
+"AI हैंडबुक {path} है (लगभग {size} टोकन; AI ऐप इसी माप में गिनते हैं)। इसे अपने AI ऐप के प्रोजेक्ट या नॉलेज फ़ाइलों में जोड़ें।\n"
+"\n"
+"इसके पास {big} (लगभग {big_size} टोकन) में हर टूल का पेज भी है। इसे सिर्फ़ उस AI ऐप के साथ इस्तेमाल करें जो बहुत बड़ी फ़ाइलें लेता है: 200,000 टोकन वाले प्रोजेक्ट का ज़्यादातर हिस्सा इसी से भर जाएगा, और छोटे मॉडल इसे पढ़ ही नहीं सकते।\n"
+"\n"
+"MCP से जुड़े AI ऐप यही डॉक्यूमेंट खुद पढ़ लेते हैं।"
+
+#: fission180/ai_ui.py
+msgid "The extension could not be made: {error}"
+msgstr "एक्सटेंशन नहीं बन सका: {error}"
+
+#: fission180/ai_ui.py
+msgid "The extension file is {path}. It opens in Claude Desktop now: click Install there."
+msgstr "एक्सटेंशन फ़ाइल {path} है। वह अब Claude Desktop में खुलती है: वहाँ “Install” पर क्लिक करें।"
+
+#: fission180/ai_ui.py
+msgid "The handbook could not be written: {error}"
+msgstr "हैंडबुक को लिखा नहीं जा सका: {error}"
+
+#: fission180/ai_ui.py
+msgid "The last step was not made by an AI app."
+msgstr "आखिरी चरण किसी AI ऐप ने नहीं बनाया था।"
+
+#: fission180/ai_ui.py
+msgid "Undo last AI step"
+msgstr "AI का आखिरी चरण पूर्ववत करें"
+
+#: fission180/ai_ui.py
+msgid "What AI apps did in Fission 180; Undo the last AI step (the AI panel)"
+msgstr "AI ऐप ने Fission 180 में क्या किया; AI का आखिरी चरण पूर्ववत करें (AI पैनल)"
+
+#: fission180/ai_ui.py
+msgid "What the AIs did here, newest first:"
+msgstr "AI ने यहाँ क्या किया, सबसे नया सबसे ऊपर:"
+
+#: fission180/ai_ui.py
+msgid "Write Fission 180's documentation for AI models into a file, for AI apps that load files (for example a Claude Desktop project)."
+msgstr "AI मॉडल के लिए Fission 180 का डॉक्यूमेंटेशन एक फ़ाइल में लिखें, उन AI ऐप के लिए जो फ़ाइलें लोड करते हैं (जैसे Claude Desktop का कोई प्रोजेक्ट)।"

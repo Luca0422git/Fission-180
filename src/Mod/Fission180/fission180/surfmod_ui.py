@@ -27,18 +27,19 @@ from . import design_units
 from . import surfmod_core as core
 from .compat import QtCore, QtWidgets
 from .taskui import DistanceField, ValueBoxes
+from .i18n import tfmt, tjoin, tr, trn
 
 PICKS_EDGES = ("surface_fillet", "surface_chamfer")
 # value field -> the step's property it drives (a parameter or formula typed goes on it)
 PROPS = {"radius": "Radius", "radius2": "Radius2", "distance": "Distance", "distance2": "Distance2"}
 PROPS["angle"] = "Angle"
 HINTS = {
-    "surface_fillet": "Click edges of a surface body (between two of its faces) to round.",
-    "surface_chamfer": "Click edges of a surface body (between two of its faces) to bevel.",
-    "surface_delete_face": "Click the faces to delete: they go, the hole stays open.",
-    "surface_merge": "Click two or more faces next to each other on one surface body.",
-    "surface_press_pull": "Click a face of a surface body; drag the arrow or type a "
-    "distance (+ along the face's normal, - against it).",
+    "surface_fillet": tr("Click edges of a surface body (between two of its faces) to round."),
+    "surface_chamfer": tr("Click edges of a surface body (between two of its faces) to bevel."),
+    "surface_delete_face": tr("Click the faces to delete: they go, the hole stays open."),
+    "surface_merge": tr("Click two or more faces next to each other on one surface body."),
+    "surface_press_pull": tr("Click a face of a surface body; drag the arrow or type a "
+    "distance (+ along the face's normal, - against it)."),
 }
 
 
@@ -54,12 +55,12 @@ def _register():
     try:
         from . import parameters
 
-        parameters.FISSION180_PROPS.setdefault("SurfaceFillet", [("Radius", "Radius"), ("Radius2", "End Radius")])
+        parameters.FISSION180_PROPS.setdefault("SurfaceFillet", [("Radius", tr("Radius")), ("Radius2", tr("End Radius"))])
         parameters.FISSION180_PROPS.setdefault(
             "SurfaceChamfer",
-            [("Distance", "Distance"), ("Distance2", "Distance 2"), ("Angle", "Angle")],
+            [("Distance", tr("Distance")), ("Distance2", tr("Distance 2")), ("Angle", tr("Angle"))],
         )
-        parameters.FISSION180_PROPS.setdefault("SurfacePressPull", [("Distance", "Distance")])
+        parameters.FISSION180_PROPS.setdefault("SurfacePressPull", [("Distance", tr("Distance"))])
     except Exception as exc:
         warn("surface modify: Change Parameters entries unavailable: %s" % exc)
 
@@ -126,7 +127,7 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
         self.kind = kind
         self.title = core.TITLES[kind]
         self.icon = core.DIALOG_ICONS[kind]
-        super().__init__(doc, self.title if feature is None else "Edit %s" % self.title)
+        super().__init__(doc, self.title if feature is None else tr("Edit {title}", title=self.title))
         SurfaceModifyPanel.last = self
         self.target = feature
         self.editing = feature is not None
@@ -156,13 +157,13 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
         try:
             self._start(picks or [])
         except Exception as exc:
-            self.say("⚠ %s" % exc)
+            self.say("⚠ " + str(exc))
             warn("%s could not start picking: %s" % (self.title, exc))
 
     # -- layout ------------------------------------------------------------------------------
     def _build(self):
-        what = "Edges" if self.kind in PICKS_EDGES else "Faces"
-        self.selection = pickpanel.hole_common.SelectionField(self, "picks", "Select")
+        what = tr("Edges") if self.kind in PICKS_EDGES else tr("Faces")
+        self.selection = pickpanel.hole_common.SelectionField(self, "picks", tr("Select"))
         self.selection.set_active(True)
         self.layout.addRow(what, self.selection.widget)
         self.help = QtWidgets.QLabel(HINTS[self.kind])
@@ -174,18 +175,18 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
         if self.kind in PICKS_EDGES:
             self.tangent = QtWidgets.QCheckBox()
             self.tangent.setChecked(bool(self.options.get("tangent_chain", True)))
-            self.tangent.setToolTip("Also round the edges that continue a picked edge smoothly")
+            self.tangent.setToolTip(tr("Also round the edges that continue a picked edge smoothly"))
             self.tangent.toggled.connect(lambda *_: self._changed())
-            self.layout.addRow("Tangent Chain", self.tangent)
+            self.layout.addRow(tr("Tangent Chain"), self.tangent)
         if self.kind == "surface_fillet":
             self.radius_type = pickpanel.combo(
                 [(core.RADIUS_LABELS[k], k) for k in core.RADIUS_TYPES],
                 self.options.get("radius_type", "constant"),
             )
             self.radius_type.currentIndexChanged.connect(lambda *_: self._radius_type_changed())
-            self.layout.addRow("Radius Type", self.radius_type)
-            self._field("radius", "Radius", minimum=0.0)
-            self._field("radius2", "End Radius", minimum=0.0)
+            self.layout.addRow(tr("Radius Type"), self.radius_type)
+            self._field("radius", tr("Radius"), minimum=0.0)
+            self._field("radius2", tr("End Radius"), minimum=0.0)
             self._radius_rows()
         if self.kind == "surface_chamfer":
             self.chamfer_type = pickpanel.combo(
@@ -193,19 +194,19 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
                 self.options["chamfer_type"],
             )
             self.chamfer_type.currentIndexChanged.connect(lambda *_: self._type_changed())
-            self.layout.addRow("Chamfer Type", self.chamfer_type)
-            self._field("distance", "Distance", minimum=0.0)
-            self._field("distance2", "Distance 2", minimum=0.0)
-            self._field("angle", "Angle", minimum=0.1, unit="deg")
+            self.layout.addRow(tr("Chamfer Type"), self.chamfer_type)
+            self._field("distance", tr("Distance"), minimum=0.0)
+            self._field("distance2", tr("Distance 2"), minimum=0.0)
+            self._field("angle", tr("Angle"), minimum=0.1, unit="deg")
             self.fields["angle"][0].widget.setProperty("maximum", 89.9)
             self.flip = QtWidgets.QCheckBox()
             self.flip.setChecked(bool(self.options["flip"]))
             self.flip.toggled.connect(lambda *_: self._changed())
-            self.flip_label = QtWidgets.QLabel("Flip")
+            self.flip_label = QtWidgets.QLabel(tr("Flip"))
             self.layout.addRow(self.flip_label, self.flip)
             self._chamfer_rows()
         if self.kind == "surface_press_pull":
-            self._field("distance", "Distance")
+            self._field("distance", tr("Distance"))
         self.formula_label = QtWidgets.QLabel("")
         self.formula_label.setWordWrap(True)
         self.formula_label.setStyleSheet("color: #b8c7d9;")
@@ -238,8 +239,8 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
         rows = []
         for key, (_field, caption) in self.fields.items():
             if self.formulas.get(key):
-                rows.append("%s = %s" % (caption.text(), self.formulas[key]))
-        self.formula_label.setText("\n".join(rows))
+                rows.append(tfmt("{name} = {formula}", name=caption.text(), formula=self.formulas[key]))
+        self.formula_label.setText(tjoin("\n", rows))
 
     def _apply_formulas(self):
         if self.target is None:
@@ -281,7 +282,7 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
         for widget in (field.widget, caption):
             widget.setVisible(variable)
         chord = self.radius_type.currentData() == "chord"
-        caption = "Start Radius" if variable else ("Chord Length" if chord else "Radius")
+        caption = tr("Start Radius") if variable else (tr("Chord Length") if chord else tr("Radius"))
         self.fields["radius"][1].setText(caption)
 
     def _radius_type_changed(self):
@@ -308,7 +309,7 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
             self.schedule()
 
     def _no_body(self):
-        return "Make a surface body first (SURFACE > CREATE: Extrude, Patch, Loft...)."
+        return tr("Make a surface body first (SURFACE > CREATE: Extrude, Patch, Loft...).")
 
     # -- picking (PickPanel calls these) -----------------------------------------------------
     def wanted(self):
@@ -373,7 +374,7 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
             return False
         if body is not self.body:
             if self.picked or self.editing or not self._usable_body(body):
-                self.help.setText("This %s works on %s." % (self.title, self.body.Label))
+                self.help.setText(tr("This {command} works on {body}.", command=self.title, body=self.body.Label))
                 return False
             if self.target is not None:
                 # the last pick was dropped a moment ago and the preview has not removed the
@@ -383,7 +384,7 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
             pickpanel.activate(body)
         name = self._name_on_base(obj, short)
         if not name:
-            self.help.setText("That is not on %s before this step." % self.body.Label)
+            self.help.setText(tr("That is not on {body} before this step.", body=self.body.Label))
             return False
         if name in self.picked:
             self.picked.remove(name)  # clicked again: dropped
@@ -446,12 +447,14 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
 
     def _picks_updated(self, schedule=True):
         count = len(self.picked)
-        what = "edge" if self.kind in PICKS_EDGES else "face"
-        self.selection.set_text(
-            "%d %s%s" % (count, what, "" if count == 1 else "s") if count else ""
-        )
+        if not count:
+            self.selection.set_text("")
+        elif self.kind in PICKS_EDGES:
+            self.selection.set_text(trn("{n} edge", "{n} edges", count))
+        else:
+            self.selection.set_text(trn("{n} face", "{n} faces", count))
         self.help.setText(
-            HINTS[self.kind] if not count else "Click more to add, or a picked one to drop it."
+            HINTS[self.kind] if not count else tr("Click more to add, or a picked one to drop it.")
         )
         self._update_arrow()
         if schedule:
@@ -629,7 +632,7 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
             return
         broken = self.later_broken()
         if broken:
-            self.say("⚠ Later steps no longer work: %s" % ", ".join(broken))
+            self.say(tr("⚠ Later steps no longer work: {steps}", steps=", ".join(broken)))
             return
         self.say(self.message_text if self.kind == "surface_merge" else "")
 
@@ -654,7 +657,7 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
                 return False
             return self.finish_ok()
         except Exception as exc:
-            self.say("⚠ %s" % exc)
+            self.say("⚠ " + str(exc))
             return False
 
     def cleanup(self):
@@ -686,8 +689,8 @@ def open_panel(kind, body=None, picks=None, doc=None):
         body = shown_surface_body(doc)
     if body is None:
         commands.tell(
-            "%s works on surface bodies here: make one first (SURFACE > CREATE: Extrude, "
-            "Patch, Loft...)." % core.TITLES[kind]
+            tr("{command} works on surface bodies here: make one first (SURFACE > CREATE: Extrude, "
+            "Patch, Loft...).", command=core.TITLES[kind])
         )
         return None
     pickpanel.activate(body)
@@ -817,9 +820,9 @@ class ViewProviderSurfaceModify:
 class MergeCommand:
     def GetResources(self):
         return {
-            "MenuText": "Merge",
-            "ToolTip": "Merge faces next to each other on one surface body into one face "
-            "(faces that lie on one surface, like the pieces Split Face leaves)",
+            "MenuText": tr("Merge"),
+            "ToolTip": tr("Merge faces next to each other on one surface body into one face "
+            "(faces that lie on one surface, like the pieces Split Face leaves)"),
             "Pixmap": ui_icon_path("surfmod_merge"),
         }
 

@@ -1,0 +1,3380 @@
+# Fission 180 in Korean (한국어): drawing.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/drawing.py
+msgid "A detail view cannot be broken: break its parent instead."
+msgstr "상세 뷰는 파단할 수 없습니다. 대신 상위 뷰를 파단하세요."
+
+#: fission180/drawing.py
+msgid "A radius or a diameter is measured on a circle or an arc."
+msgstr "반지름이나 지름은 원 또는 호에서 잽니다."
+
+#: fission180/drawing.py
+#: fission180/drawing_core.py
+msgctxt "view"
+msgid "Bottom"
+msgstr "아랫면"
+
+#: fission180/drawing.py
+#: fission180/drawing_sheets.py
+msgid "Choose ASME or ISO."
+msgstr "ASME 또는 ISO를 선택하세요."
+
+#: fission180/drawing.py
+msgid "Choose Full, Slice or Distance."
+msgstr "전체, 절단 또는 거리를 선택하세요."
+
+#: fission180/drawing.py
+msgid "Choose mm or in."
+msgstr "mm 또는 in을 선택하세요."
+
+#: fission180/drawing.py
+msgid "Click a circle or an arc for a centre mark."
+msgstr "중심 표시를 넣을 원이나 호를 클릭하세요."
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "Click at least two points for the cut line."
+msgstr "절단선의 점을 두 개 이상 클릭하세요."
+
+#: fission180/drawing.py
+msgid "Click both points on the part: the break takes out what lies between them, and both ends of the part stay."
+msgstr "두 점 모두 부품 위에서 클릭하세요. 두 점 사이는 생략되고 부품의 양 끝은 남습니다."
+
+#: fission180/drawing.py
+msgid "Click two different edges or points: that was the same one twice."
+msgstr "서로 다른 모서리나 점 두 개를 클릭하세요. 같은 것을 두 번 클릭했습니다."
+
+#: fission180/drawing.py
+msgid "Click two different edges: that was the same edge twice."
+msgstr "서로 다른 모서리 두 개를 클릭하세요. 같은 모서리를 두 번 클릭했습니다."
+
+#: fission180/drawing.py
+msgid "Click two different points along the view to break it."
+msgstr "뷰를 파단하려면 뷰를 따라 서로 다른 점 두 개를 클릭하세요."
+
+#: fission180/drawing.py
+msgid "Click two straight edges that run side by side."
+msgstr "나란한 직선 모서리 두 개를 클릭하세요."
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "Click two straight edges."
+msgstr "직선 모서리 두 개를 클릭하세요."
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Full"
+msgstr "전체"
+
+#: fission180/drawing.py
+msgid "Isometric (bottom left)"
+msgstr "등각(왼쪽 아래)"
+
+#: fission180/drawing.py
+msgid "Isometric (bottom right)"
+msgstr "등각(오른쪽 아래)"
+
+#: fission180/drawing.py
+msgid "Isometric (top left)"
+msgstr "등각(왼쪽 위)"
+
+#: fission180/drawing.py
+msgid "Isometric (top right)"
+msgstr "등각(오른쪽 위)"
+
+#: fission180/drawing.py
+#: fission180/drawing_core.py
+msgctxt "view"
+msgid "Left"
+msgstr "좌측면"
+
+#: fission180/drawing.py
+msgid "Make the circle bigger: drag away from its centre."
+msgstr "원을 더 크게 만드세요. 중심에서 바깥쪽으로 끌어 놓으세요."
+
+#: fission180/drawing.py
+msgid "Move off the edge to the side the view should stand on, then click."
+msgstr "모서리에서 뷰를 놓을 쪽으로 옮긴 다음 클릭하세요."
+
+#: fission180/drawing.py
+msgid "Nothing is shown: show a body, or choose Full Assembly."
+msgstr "표시된 항목이 없습니다. 바디를 표시하거나 전체 조립품을 선택하세요."
+
+#: fission180/drawing.py
+msgid "Pick a straight edge of the view (the line has no length)."
+msgstr "뷰의 직선 모서리를 선택하세요(선의 길이가 0입니다)."
+
+#: fission180/drawing.py
+msgid "Pick an edge of a base, projected or auxiliary view seen square (not an isometric, section or detail view)."
+msgstr "면을 똑바로 보는 기준 뷰, 투영 뷰 또는 보조 투상도의 모서리를 선택하세요(등각 뷰, 단면 뷰, 상세 뷰 제외)."
+
+#: fission180/drawing.py
+msgid "Pick the bodies or components to draw (tick them in the list)."
+msgstr "그릴 바디나 구성요소를 선택하세요(목록에서 체크하세요)."
+
+#: fission180/drawing.py
+msgctxt "section view"
+msgid "Slice"
+msgstr "절단"
+
+#: fission180/drawing.py
+msgid "That edge or point is not on the view any more: click it again."
+msgstr "그 모서리나 점은 더 이상 뷰에 없습니다. 다시 클릭하세요."
+
+#: fission180/drawing.py
+msgid "The circle shows nothing of the part: put it over the part's lines."
+msgstr "원 안에 부품이 보이지 않습니다. 원을 부품의 선 위에 놓으세요."
+
+#: fission180/drawing.py
+msgid "The cut line does not cross the part: draw it across the part (a section view shows what the line cuts)."
+msgstr "절단선이 부품을 지나지 않습니다. 부품을 가로질러 그리세요(단면 뷰에는 선이 자르는 부분이 표시됩니다)."
+
+#: fission180/drawing.py
+#: fission180/drawing_pdf_export.py
+msgid "The PDF could not be written to {path}."
+msgstr "PDF를 {path}에 저장하지 못했습니다."
+
+#: fission180/drawing.py
+msgid "The scale of a view must be more than 0."
+msgstr "뷰의 척도는 0보다 커야 합니다."
+
+#: fission180/drawing.py
+msgid "The section line has no length: click two different points."
+msgstr "절단선의 길이가 0입니다. 서로 다른 점 두 개를 클릭하세요."
+
+#: fission180/drawing.py
+msgid "The text size must be more than 0."
+msgstr "텍스트 크기는 0보다 커야 합니다."
+
+#: fission180/drawing.py
+msgid "The view is still being drawn: try again in a moment."
+msgstr "뷰를 아직 그리는 중입니다. 잠시 후 다시 시도하세요."
+
+#: fission180/drawing.py
+msgid "The view shows no components."
+msgstr "뷰에 구성요소가 보이지 않습니다."
+
+#: fission180/drawing.py
+msgid "There is already a {side} view of that view."
+msgstr "그 뷰에는 이미 {side} 뷰가 있습니다."
+
+#: fission180/drawing.py
+msgid "There is nothing to draw yet: the design has no solid bodies. Make a body first, then make the drawing."
+msgstr "아직 그릴 것이 없습니다. 디자인에 솔리드 바디가 없습니다. 먼저 바디를 만든 다음 도면을 만드세요."
+
+#: fission180/drawing.py
+msgid "There is nothing to draw: pick at least one body."
+msgstr "그릴 것이 없습니다. 바디를 하나 이상 선택하세요."
+
+#: fission180/drawing.py
+msgid "These edges are not parallel: a centreline goes between two edges that run side by side."
+msgstr "두 모서리가 평행하지 않습니다. 중심선은 나란한 두 모서리 사이에 놓입니다."
+
+#: fission180/drawing.py
+msgid "These edges are parallel: they never meet. Click two edges at an angle."
+msgstr "두 모서리가 평행하여 만나지 않습니다. 서로 기울어진 모서리 두 개를 클릭하세요."
+
+#: fission180/drawing.py
+msgid "These two edges lie on the same line, so there is no middle between them: click two edges that run side by side."
+msgstr "두 모서리가 같은 선 위에 있어 중간 위치를 정할 수 없습니다. 나란한 모서리 두 개를 클릭하세요."
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "This drawing already has a parts list."
+msgstr "이 도면에는 이미 부품 목록이 있습니다."
+
+#: fission180/drawing.py
+msgid "This view is already broken: remove its break first (Delete)."
+msgstr "이 뷰는 이미 파단되어 있습니다. 먼저 파단을 제거하세요(삭제)."
+
+#: fission180/drawing.py
+msgid "Two points of the cut line are the same: click different points."
+msgstr "절단선의 두 점이 같습니다. 서로 다른 점을 클릭하세요."
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "Type how far behind the cut the section shows (more than 0)."
+msgstr "절단면 뒤로 얼마나 깊이 표시할지 입력하세요(0보다 커야 함)."
+
+#: fission180/drawing.py
+msgid "Type some text: a text note cannot be empty."
+msgstr "텍스트를 입력하세요. 노트는 비워 둘 수 없습니다."
+
+#: fission180/drawing.py
+msgid "{n} dimension measured straight across the view cannot be shown at this angle: hidden until the view is turned by a multiple of 90 degrees again."
+msgid_plural "{n} dimensions measured straight across the view cannot be shown at this angle: hidden until the view is turned by a multiple of 90 degrees again."
+msgstr[0] "뷰를 가로질러 똑바로 잰 치수 {n}개는 이 각도에서 표시할 수 없습니다. 뷰를 다시 90도의 배수로 돌릴 때까지 숨깁니다."
+
+#: fission180/drawing.py
+#: fission180/drawing_ui.py
+msgid "{view} already has the letter {letter}: choose another."
+msgstr "“{view}” 뷰에서 이미 문자 {letter}을(를) 사용합니다. 다른 문자를 선택하세요."
+
+#: fission180/drawing_annot.py
+msgid "Arc Length"
+msgstr "호 길이"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Datum"
+msgstr "데이텀"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Feature Control Frame"
+msgstr "기하공차 기입틀"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Hole and Thread Note"
+msgstr "구멍 및 나사산 노트"
+
+#: fission180/drawing_annot.py
+msgid "Hole Tags"
+msgstr "구멍 태그"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Leader"
+msgstr "지시선"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Ordinate Dimension"
+msgstr "좌표 치수"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Revision Cloud"
+msgstr "리비전 구름"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Revision Marker"
+msgstr "리비전 표시"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_pcb_ui.py
+#: fission180/prefs_core.py
+msgid "Sketch"
+msgstr "스케치"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Surface Texture"
+msgstr "표면 결"
+
+#: fission180/drawing_annot.py
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Welding Symbol"
+msgstr "용접 기호"
+
+#: fission180/drawing_annot_core.py
+msgid "Angularity"
+msgstr "경사도"
+
+#: fission180/drawing_annot_core.py
+msgid "Arrow side"
+msgstr "화살표 쪽"
+
+#: fission180/drawing_annot_core.py
+msgctxt "surface texture symbol"
+msgid "Basic"
+msgstr "기본"
+
+#: fission180/drawing_annot_core.py
+msgid "Bevel groove"
+msgstr "베벨형 그루브"
+
+#: fission180/drawing_annot_core.py
+msgid "Both sides"
+msgstr "양쪽"
+
+#: fission180/drawing_annot_core.py
+msgid "Circular Runout"
+msgstr "원주 흔들림"
+
+#: fission180/drawing_annot_core.py
+msgid "Circularity"
+msgstr "진원도"
+
+#: fission180/drawing_annot_core.py
+msgid "Concentricity"
+msgstr "동심도"
+
+#: fission180/drawing_annot_core.py
+msgid "Cylindricity"
+msgstr "원통도"
+
+#: fission180/drawing_annot_core.py
+msgctxt "kind of weld"
+msgid "Fillet"
+msgstr "필릿"
+
+#: fission180/drawing_annot_core.py
+msgid "Flatness"
+msgstr "평면도"
+
+#: fission180/drawing_annot_core.py
+msgid "Least material (L)"
+msgstr "최소 실체(L)"
+
+#: fission180/drawing_annot_core.py
+msgid "Material removal prohibited"
+msgstr "제거 가공 금지"
+
+#: fission180/drawing_annot_core.py
+msgid "Material removal required"
+msgstr "제거 가공 필요"
+
+#: fission180/drawing_annot_core.py
+msgid "Maximum material (M)"
+msgstr "최대 실체(M)"
+
+#: fission180/drawing_annot_core.py
+msgid "Other side"
+msgstr "반대쪽"
+
+#: fission180/drawing_annot_core.py
+msgid "Parallelism"
+msgstr "평행도"
+
+#: fission180/drawing_annot_core.py
+msgid "Perpendicularity"
+msgstr "직각도"
+
+#: fission180/drawing_annot_core.py
+msgid "Plug / slot"
+msgstr "플러그 / 슬롯"
+
+#: fission180/drawing_annot_core.py
+msgctxt "geometric tolerance"
+msgid "Position"
+msgstr "위치도"
+
+#: fission180/drawing_annot_core.py
+msgid "Profile of a Line"
+msgstr "선의 윤곽도"
+
+#: fission180/drawing_annot_core.py
+msgid "Profile of a Surface"
+msgstr "면의 윤곽도"
+
+#: fission180/drawing_annot_core.py
+msgctxt "kind of weld"
+msgid "Spot"
+msgstr "점 용접"
+
+#: fission180/drawing_annot_core.py
+msgid "Square groove"
+msgstr "I형 그루브"
+
+#: fission180/drawing_annot_core.py
+msgid "Straightness"
+msgstr "진직도"
+
+#: fission180/drawing_annot_core.py
+#: fission180/form_entries.py
+#: fission180/generative_panels.py
+#: fission180/generative_ui.py
+msgid "Symmetry"
+msgstr "대칭"
+
+#: fission180/drawing_annot_core.py
+msgid "Total Runout"
+msgstr "온 흔들림"
+
+#: fission180/drawing_annot_core.py
+msgid "U groove"
+msgstr "U형 그루브"
+
+#: fission180/drawing_annot_core.py
+msgid "V groove"
+msgstr "V형 그루브"
+
+#: fission180/drawing_annot_ui.py
+msgid "(the measured value)"
+msgstr "(측정값)"
+
+#: fission180/drawing_annot_ui.py
+msgid "A cloud round what changed, with its revision's letter"
+msgstr "변경된 곳을 둘러싸는 구름과 해당 리비전 문자"
+
+#: fission180/drawing_annot_ui.py
+msgid "A datum is named with letters (A, B, C...)."
+msgstr "데이텀 이름에는 문자를 사용합니다(A, B, C...)."
+
+#: fission180/drawing_annot_ui.py
+msgid "A datum letter on a feature's edge"
+msgstr "피처의 모서리에 붙이는 데이텀 문자"
+
+#: fission180/drawing_annot_ui.py
+msgid "A geometric tolerance (GD&T) with its datums"
+msgstr "데이텀이 있는 기하공차(GD&T)"
+
+#: fission180/drawing_annot_ui.py
+msgid "A surface finish symbol (roughness, lay)"
+msgstr "표면 거칠기 기호(거칠기, 줄무늬 방향)"
+
+#: fission180/drawing_annot_ui.py
+msgid "A triangle with a revision letter next to what changed"
+msgstr "변경된 곳 옆에 놓는 리비전 문자가 든 삼각형"
+
+#: fission180/drawing_annot_ui.py
+msgid "A weld's type, side, size and length on its joint"
+msgstr "이음에 용접의 유형, 쪽, 크기, 길이를 표시합니다"
+
+#: fission180/drawing_annot_ui.py
+msgid "All around"
+msgstr "온둘레"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_settings_ui.py
+msgid "Alternate precision"
+msgstr "대체 단위 정밀도"
+
+#: fission180/drawing_annot_ui.py
+msgid "Alternate units ({other})"
+msgstr "대체 단위({other})"
+
+#: fission180/drawing_annot_ui.py
+msgid "An arrow on an edge and a note"
+msgstr "모서리를 가리키는 화살표와 노트"
+
+#: fission180/drawing_annot_ui.py
+msgid "An isometric view cannot be dimensioned."
+msgstr "등각 뷰에는 치수를 넣을 수 없습니다."
+
+#: fission180/drawing_annot_ui.py
+msgid "An isometric view cannot be dimensioned: pick a front, top or side view."
+msgstr "등각 뷰에는 치수를 넣을 수 없습니다. 정면, 윗면 또는 옆면 뷰를 선택하세요."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_menu_ui.py
+msgid "Annotation"
+msgstr "주석"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Arc Length Dimension"
+msgstr "호 길이 치수"
+
+#: fission180/drawing_annot_ui.py
+msgid "As the drawing (hidden)"
+msgstr "도면 설정에 따름(숨김)"
+
+#: fission180/drawing_annot_ui.py
+msgid "As the drawing (shown)"
+msgstr "도면 설정에 따름(표시)"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Baseline Dimension"
+msgstr "기준선 치수"
+
+#: fission180/drawing_annot_ui.py
+msgid "Basic (in a box, no tolerance)"
+msgstr "기본(상자 안, 공차 없음)"
+
+#: fission180/drawing_annot_ui.py
+msgid "Basis"
+msgstr "기준"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Chain Dimension"
+msgstr "연속 치수"
+
+#: fission180/drawing_annot_ui.py
+msgid "Change the dimension's text and tolerance; it shows on the sheet. OK keeps it."
+msgstr "치수의 텍스트와 공차를 변경하세요. 시트에 바로 표시됩니다. 유지하려면 확인을 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Change the fields, then OK."
+msgstr "필드를 변경한 다음 확인을 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Change the fields, then OK. Drag it on the sheet to move it."
+msgstr "필드를 변경한 다음 확인을 클릭하세요. 이동하려면 시트에서 끌어서 옮기세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Characteristic"
+msgstr "특성"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Choose the revision, then OK."
+msgstr "리비전을 선택한 다음 확인을 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "clearance fit"
+msgstr "헐거운 끼워맞춤"
+
+#: fission180/drawing_annot_ui.py
+msgid "clearance {least} to {most}"
+msgstr "틈새 {least}~{most}"
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner or a circle (its centre is used)."
+msgstr "꼭짓점이나 원을 클릭하세요(원은 중심을 사용합니다)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner, an edge or a circle of a view."
+msgstr "뷰의 꼭짓점, 모서리 또는 원을 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner, an edge or a circle of the same view."
+msgstr "같은 뷰의 꼭짓점, 모서리 또는 원을 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a corner, an edge's end or a circle of the same view."
+msgstr "같은 뷰의 꼭짓점, 모서리의 끝 또는 원을 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a horizontal or vertical dimension (make one with Dimension first)."
+msgstr "수평 또는 수직 치수를 클릭하세요(먼저 치수 명령으로 만드세요)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a point other than the one the dimension starts from."
+msgstr "치수가 시작되는 점이 아닌 다른 점을 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click a point to dimension from the origin."
+msgstr "원점에서 치수를 잴 점을 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_ui.py
+msgid "Click a straight edge."
+msgstr "직선 모서리를 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an arc (part of a circle): a whole circle takes a diameter."
+msgstr "호(원의 일부)를 클릭하세요. 완전한 원에는 지름 치수를 사용합니다."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an arc of a view."
+msgstr "뷰의 호를 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an edge of a view for the leader (or empty paper for a frame alone)."
+msgstr "지시선을 붙일 뷰의 모서리를 클릭하세요(기입틀만 놓으려면 빈 곳을 클릭하세요)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an edge of a view."
+msgstr "뷰의 모서리를 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an edge, then where it goes, first."
+msgstr "먼저 모서리를 클릭한 다음 놓을 위치를 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click an existing linear dimension, near the end to start from."
+msgstr "기존 선형 치수에서 시작할 끝 가까이를 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click on an edge of a view (the {title} attaches to it)."
+msgstr "뷰의 모서리를 클릭하세요(여기에 붙일 항목: {title})."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click one corner of the area that changed."
+msgstr "변경된 영역의 한쪽 꼭짓점을 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the edge of a hole (a circle) on a view."
+msgstr "뷰에서 구멍의 모서리(원)를 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the edge of the joint (the arrow points at it)."
+msgstr "이음의 모서리를 클릭하세요(화살표가 이 모서리를 가리킵니다)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the first of two straight edges."
+msgstr "직선 모서리 두 개 중 첫 번째를 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the next point to dimension; Enter or Esc when done."
+msgstr "치수를 넣을 다음 점을 클릭하세요. 끝나면 Enter 또는 Esc 키를 누르세요."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_sketch_core.py
+msgid "Click the opposite corner a little further away."
+msgstr "반대쪽 꼭짓점을 조금 더 먼 곳에서 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the opposite corner."
+msgstr "반대쪽 꼭짓점을 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click the origin: a corner, an edge's end or a circle's centre of a view."
+msgstr "원점을 클릭하세요: 뷰의 꼭짓점, 모서리의 끝 또는 원의 중심."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+#: fission180/tips/solid.py
+msgid "Click the second edge."
+msgstr "두 번째 모서리를 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_sketch_ui.py
+#: fission180/tips/electronics.py
+msgid "Click where it goes."
+msgstr "놓을 위치를 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the datum's box goes."
+msgstr "데이텀 상자를 놓을 위치를 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the frame goes."
+msgstr "기입틀을 놓을 위치를 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the marker goes (next to what changed)."
+msgstr "표시를 놓을 위치를 클릭하세요(변경된 곳 옆)."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click where the note goes."
+msgstr "노트를 놓을 위치를 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/tips/drawing.py
+msgid "Click where the reference line starts."
+msgstr "기준선의 시작점을 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the symbol goes (on the edge, or away from it for a leader)."
+msgstr "기호를 놓을 위치를 클릭하세요(모서리 위, 또는 지시선을 쓰려면 떨어진 곳)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Click where the text goes, then type it."
+msgstr "텍스트를 놓을 위치를 클릭한 다음 입력하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Composite (a second row)"
+msgstr "복합(두 번째 행)"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Datum Identifier"
+msgstr "데이텀 기호"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_ui.py
+#: fission180/electronics_pcb_dimension.py
+#: fission180/electronics_pcb_ui.py
+msgid "Dimension"
+msgstr "치수"
+
+#: fission180/drawing_annot_ui.py
+msgid "Dimensions from one end of an existing dimension, stacked"
+msgstr "기존 치수의 한쪽 끝에서 잰 치수를 쌓아서 추가합니다"
+
+#: fission180/drawing_annot_ui.py
+msgid "Dimensions one after the other, on the line of an existing dimension"
+msgstr "기존 치수의 선을 따라 치수를 차례로 이어서 추가합니다"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/plastic_advice_ui.py
+msgid "Display"
+msgstr "표시"
+
+#: fission180/drawing_annot_ui.py
+msgid "Distances from one origin, each value at the end of a leader"
+msgstr "한 원점에서 잰 거리를 각각 지시선 끝에 표시합니다"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/ribbon_config.py
+msgid "Edge Extension"
+msgstr "모서리 연장"
+
+#: fission180/drawing_annot_ui.py
+msgid "Edges extended. Click two more edges, or Enter / Esc."
+msgstr "모서리를 연장했습니다. 모서리 두 개를 더 클릭하거나 Enter 또는 Esc 키를 누르세요."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_menu_ui.py
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_marks.py
+msgid "Edit Dimension"
+msgstr "치수 편집"
+
+#: fission180/drawing_annot_ui.py
+msgid "Extend two edges to where they meet (a rounded corner's sharp corner)"
+msgstr "두 모서리를 서로 만나는 곳(둥근 코너의 원래 꼭짓점)까지 연장합니다"
+
+#: fission180/drawing_annot_ui.py
+msgid "Field weld"
+msgstr "현장 용접"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_dims_core.py
+#: fission180/hardware_ui.py
+#: fission180/hole_ui.py
+msgctxt "fit of a hole and a shaft"
+msgid "Fit"
+msgstr "끼워맞춤"
+
+#: fission180/drawing_annot_ui.py
+msgid "Fit type"
+msgstr "끼워맞춤 유형"
+
+#: fission180/drawing_annot_ui.py
+msgid "Hole class"
+msgstr "구멍 등급"
+
+#: fission180/drawing_annot_ui.py
+msgid "Insert the {name} sign"
+msgstr "{name} 기호 삽입"
+
+#: fission180/drawing_annot_ui.py
+msgid "interference fit"
+msgstr "억지 끼워맞춤"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "surface texture: the direction of the tool marks"
+msgid "Lay"
+msgstr "줄무늬 방향"
+
+#: fission180/drawing_annot_ui.py
+msgid "Leading zeros"
+msgstr "앞의 0"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_pcb_editor.py
+#: fission180/electronics_pcb_tools.py
+msgid "Length"
+msgstr "길이"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "tolerance"
+msgid "Lower"
+msgstr "하한"
+
+#: fission180/drawing_annot_ui.py
+msgid "Material condition"
+msgstr "실체 조건"
+
+#: fission180/drawing_annot_ui.py
+msgid "Measured"
+msgstr "측정값"
+
+#: fission180/drawing_annot_ui.py
+msgid "Move out and click where the dimension goes."
+msgstr "바깥쪽으로 옮기고 치수를 놓을 위치를 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Move up or down (x) or sideways (y) and click where the value goes."
+msgstr "위나 아래(X) 또는 옆(Y)으로 옮기고 값을 놓을 위치를 클릭하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Note"
+msgstr "노트"
+
+#: fission180/drawing_annot_ui.py
+msgid "Override value"
+msgstr "재정의 값"
+
+#: fission180/drawing_annot_ui.py
+msgid "Pick from the same view as the origin."
+msgstr "원점과 같은 뷰에서 선택하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Placed. Click another arc, or Enter / Esc."
+msgstr "배치했습니다. 다른 호를 클릭하거나 Enter 또는 Esc 키를 누르세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Placed. Click the next point; Enter or Esc when done."
+msgstr "배치했습니다. 다음 점을 클릭하세요. 끝나면 Enter 또는 Esc 키를 누르세요."
+
+#: fission180/drawing_annot_ui.py
+#: fission180/measure_ui.py
+#: fission180/prefs_core.py
+msgid "Precision"
+msgstr "정밀도"
+
+#: fission180/drawing_annot_ui.py
+msgid "Primary datum"
+msgstr "1차 데이텀"
+
+#: fission180/drawing_annot_ui.py
+msgid "Reference (in parentheses)"
+msgstr "참조(괄호 안)"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_core.py
+#: fission180/electronics_sch_panels.py
+#: fission180/simulation_results_core.py
+msgid "Revision"
+msgstr "리비전"
+
+#: fission180/drawing_annot_ui.py
+msgid "Roughness"
+msgstr "거칠기"
+
+#: fission180/drawing_annot_ui.py
+msgid "Secondary datum"
+msgstr "2차 데이텀"
+
+#: fission180/drawing_annot_ui.py
+msgid "Select one dimension on the sheet (or double-click it)."
+msgstr "시트에서 치수 하나를 선택하세요(또는 치수를 더블클릭하세요)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Shaft class"
+msgstr "축 등급"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+msgid "Side"
+msgstr "쪽"
+
+#: fission180/drawing_annot_ui.py
+msgid "Symbol"
+msgstr "기호"
+
+#: fission180/drawing_annot_ui.py
+msgid "Symbols"
+msgstr "기호"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "welding symbol: the note at its end"
+msgid "Tail"
+msgstr "꼬리"
+
+#: fission180/drawing_annot_ui.py
+msgid "Tertiary datum"
+msgstr "3차 데이텀"
+
+#: fission180/drawing_annot_ui.py
+msgid "Text after"
+msgstr "뒤 텍스트"
+
+#: fission180/drawing_annot_ui.py
+msgid "Text before"
+msgstr "앞 텍스트"
+
+#: fission180/drawing_annot_ui.py
+msgid "That dimension's end is not a point Fission 180 can measure from."
+msgstr "그 치수의 끝은 Fission 180이 기준으로 잴 수 있는 점이 아닙니다."
+
+#: fission180/drawing_annot_ui.py
+msgid "The Dimension dialog of the selected dimension (or double-click it)"
+msgstr "선택한 치수의 치수 대화상자를 엽니다(또는 치수를 더블클릭)"
+
+#: fission180/drawing_annot_ui.py
+msgid "The length along an arc"
+msgstr "호를 따라 잰 길이"
+
+#: fission180/drawing_annot_ui.py
+msgid "The note is placed. Click the next hole, or Enter / Esc to finish."
+msgstr "노트를 배치했습니다. 다음 구멍을 클릭하거나, 완료하려면 Enter 또는 Esc 키를 누르세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "This dimension follows its points by itself: drag it to move its value, Delete to remove it."
+msgstr "이 치수는 자동으로 점을 따라갑니다. 값을 이동하려면 끌어서 옮기고, 제거하려면 Del 키를 누르세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "This dimension is the"
+msgstr "이 치수의 대상"
+
+#: fission180/drawing_annot_ui.py
+#: fission180/flatpattern_ui.py
+#: fission180/form_entries.py
+#: fission180/form_modify.py
+msgid "Tolerance"
+msgstr "공차"
+
+#: fission180/drawing_annot_ui.py
+msgid "Tolerance precision"
+msgstr "공차 정밀도"
+
+#: fission180/drawing_annot_ui.py
+msgid "Trailing zeros"
+msgstr "뒤의 0"
+
+#: fission180/drawing_annot_ui.py
+msgid "transition fit"
+msgstr "중간 끼워맞춤"
+
+#: fission180/drawing_annot_ui.py
+msgid "Type a number for the lower tolerance (like 0.1 or -0.05)."
+msgstr "하한 공차에 숫자를 입력하세요(예: 0.1 또는 -0.05)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Type a number for the upper tolerance (like 0.1 or -0.05)."
+msgstr "상한 공차에 숫자를 입력하세요(예: 0.1 또는 -0.05)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the datum's letter."
+msgstr "데이텀 문자를 입력하세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the leader's text (or Cancel)."
+msgstr "지시선의 텍스트를 입력하세요(또는 취소)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the tolerance as a number (like 0.1) in row 2."
+msgstr "2행의 공차를 숫자로 입력하세요(예: 0.1)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Type the tolerance as a number (like 0.1)."
+msgstr "공차를 숫자로 입력하세요(예: 0.1)."
+
+#: fission180/drawing_annot_ui.py
+msgid "Units ({unit})"
+msgstr "단위({unit})"
+
+#: fission180/drawing_annot_ui.py
+msgctxt "tolerance"
+msgid "Upper"
+msgstr "상한"
+
+#: fission180/drawing_annot_ui.py
+msgid "Weld"
+msgstr "용접"
+
+#: fission180/drawing_annot_ui.py
+msgid "What a hole or thread is (size, depth, thread, count), on its edge"
+msgstr "구멍이나 나사산의 정보(크기, 깊이, 나사산, 개수)를 모서리에 표시합니다"
+
+#: fission180/drawing_annot_ui.py
+msgid "{dimension} placed. Click the next point, or Enter / Esc."
+msgstr "{dimension} 배치됨. 다음 점을 클릭하거나 Enter 또는 Esc 키를 누르세요."
+
+#: fission180/drawing_annot_ui.py
+msgid "{field} (row 2)"
+msgstr "{field}(2행)"
+
+#: fission180/drawing_annot_ui.py
+msgid "{hole}/{shaft} at {size}: hole {hole_min} to {hole_max}, shaft {shaft_min} to {shaft_max}"
+msgstr "{hole}/{shaft}, 크기 {size}: 구멍 {hole_min}~{hole_max}, 축 {shaft_min}~{shaft_max}"
+
+#: fission180/drawing_annot_ui.py
+msgid "⌀ (a round zone)"
+msgstr "⌀(원형 공차역)"
+
+#: fission180/drawing_arrange.py
+msgid "Choose Stack or Align."
+msgstr "쌓기 또는 정렬을 선택하세요."
+
+#: fission180/drawing_arrange.py
+msgid "Closer than {least} mm the values would touch the lines: type more."
+msgstr "간격이 {least} mm보다 좁으면 값이 선에 닿습니다. 더 큰 값을 입력하세요."
+
+#: fission180/drawing_arrange.py
+msgid "it has no dimension line to move"
+msgstr "이동할 치수선이 없습니다"
+
+#: fission180/drawing_arrange.py
+msgid "The base must be a length or an angle (not a radius or diameter)."
+msgstr "기준 치수는 길이나 각도여야 합니다(반지름이나 지름 제외)."
+
+#: fission180/drawing_arrange_core.py
+msgid "an angle and a length cannot be arranged together"
+msgstr "각도와 길이는 함께 정리할 수 없습니다"
+
+#: fission180/drawing_arrange_core.py
+msgid "it is not about the same corner as the base dimension"
+msgstr "기준 치수와 같은 꼭짓점의 각도가 아닙니다"
+
+#: fission180/drawing_arrange_core.py
+msgid "it is not parallel to the base dimension"
+msgstr "기준 치수와 평행하지 않습니다"
+
+#: fission180/drawing_arrange_core.py
+msgid "These dimensions overlap along the line, so they cannot stand on one line: choose Stack, or leave out the ones that overlap."
+msgstr "이 치수들은 선을 따라 서로 겹치므로 한 선에 놓을 수 없습니다. 쌓기를 선택하거나 겹치는 치수를 빼세요."
+
+#: fission180/drawing_arrange_ui.py
+#: fission180/ribbon_config.py
+msgid "Arrange Dimensions"
+msgstr "치수 정리"
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click a base dimension, then the ones to arrange with it."
+msgstr "기준 치수를 클릭한 다음 함께 정리할 치수를 클릭하세요."
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click a length or an angle dimension."
+msgstr "길이나 각도 치수를 클릭하세요."
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click the base dimension: the one that stays where it is."
+msgstr "그대로 둘 기준 치수를 클릭하세요."
+
+#: fission180/drawing_arrange_ui.py
+msgid "Click the dimensions to arrange with it."
+msgstr "함께 정리할 치수를 클릭하세요."
+
+#: fission180/drawing_arrange_ui.py
+msgid "Space dimensions evenly from a base dimension, or put them on one line"
+msgstr "기준 치수에서 고른 간격으로 치수를 띄우거나 한 선에 놓습니다"
+
+#: fission180/drawing_arrange_ui.py
+#: fission180/form_entries.py
+#: fission180/parameters.py
+#: fission180/pattern_sizes.py
+msgid "Spacing"
+msgstr "간격"
+
+#: fission180/drawing_arrange_ui.py
+msgid "Stack"
+msgstr "쌓기"
+
+#: fission180/drawing_arrange_ui.py
+msgid "{count} arranged. Click more, or one again to let it go."
+msgstr "{count}개를 정리했습니다. 더 클릭하거나, 선택을 해제하려면 다시 클릭하세요."
+
+#: fission180/drawing_breakout.py
+msgid "A breakout goes on a base or projected view (not on a section, detail or broken view)."
+msgstr "부분 단면은 기준 뷰나 투영 뷰에 넣습니다(단면 뷰, 상세 뷰, 파단 뷰 제외)."
+
+#: fission180/drawing_breakout.py
+msgid "A breakout needs a view seen square on (front, top, side), not an isometric one."
+msgstr "부분 단면에는 등각 뷰가 아니라 면을 똑바로 보는 뷰(정면, 윗면, 옆면)가 필요합니다."
+
+#: fission180/drawing_breakout.py
+msgid "An exploded view takes no breakout: make the breakout on a view of the design as it is (Representation: Model)."
+msgstr "분해도에는 부분 단면을 넣을 수 없습니다. 디자인을 그대로 표시하는 뷰(표현: 모델)에 부분 단면을 만드세요."
+
+#: fission180/drawing_breakout.py
+msgid "Click at least three points around the area to break out."
+msgstr "부분 단면을 만들 영역 둘레에 점을 세 개 이상 클릭하세요."
+
+#: fission180/drawing_breakout.py
+#: fission180/drawing_exploded.py
+msgid "The view shows no parts."
+msgstr "뷰에 부품이 보이지 않습니다."
+
+#: fission180/drawing_breakout.py
+msgid "This view has a breakout already: double-click it to change or remove it."
+msgstr "이 뷰에는 이미 부분 단면이 있습니다. 변경하거나 제거하려면 더블클릭하세요."
+
+#: fission180/drawing_breakout.py
+#: fission180/drawing_breakout_ui.py
+msgid "Type how deep the breakout goes (more than 0)."
+msgstr "부분 단면의 깊이를 입력하세요(0보다 커야 함)."
+
+#: fission180/drawing_breakout_ui.py
+msgid "A breakout needs a front, top or side view."
+msgstr "부분 단면에는 정면, 윗면 또는 옆면 뷰가 필요합니다."
+
+#: fission180/drawing_breakout_ui.py
+#: fission180/ribbon_config.py
+msgid "Breakout Section View"
+msgstr "부분 단면 뷰"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Change the depth, then OK."
+msgstr "깊이를 변경한 다음 확인을 클릭하세요."
+
+#: fission180/drawing_breakout_ui.py
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+msgid "Click a base or projected view."
+msgstr "기준 뷰나 투영 뷰를 클릭하세요."
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click at least three points around the area."
+msgstr "영역 둘레에 점을 세 개 이상 클릭하세요."
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click more points, or the first point again (or Enter) to close it."
+msgstr "점을 더 클릭하거나, 경계를 닫으려면 첫 점을 다시 클릭하세요(또는 Enter)."
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click the points of a boundary around what should show inside."
+msgstr "안쪽을 보여 줄 부분 둘레에 경계의 점을 클릭하세요."
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click the view and a closed boundary first."
+msgstr "먼저 뷰를 클릭하고 닫힌 경계를 그리세요."
+
+#: fission180/drawing_breakout_ui.py
+msgid "Click the view to break out."
+msgstr "부분 단면을 만들 뷰를 클릭하세요."
+
+#: fission180/drawing_breakout_ui.py
+#: fission180/drawing_dims_core.py
+msgid "Default"
+msgstr "기본값"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Depth ({unit})"
+msgstr "깊이({unit})"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Edit Breakout"
+msgstr "부분 단면 편집"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Half the depth of the parts the view shows"
+msgstr "뷰에 보이는 부품 깊이의 절반"
+
+#: fission180/drawing_breakout_ui.py
+msgid "How deep the cut goes from the front of the parts"
+msgstr "부품의 앞쪽에서부터 잘라내는 깊이"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Remove Breakout"
+msgstr "부분 단면 제거"
+
+#: fission180/drawing_breakout_ui.py
+msgid "Take material away inside a boundary on a view, to show what lies inside"
+msgstr "뷰의 경계 안쪽을 걷어 내어 안에 있는 것을 보여 줍니다"
+
+#: fission180/drawing_breakout_ui.py
+msgid "This view has a breakout already: double-click it to change it."
+msgstr "이 뷰에는 이미 부분 단면이 있습니다. 변경하려면 더블클릭하세요."
+
+#: fission180/drawing_configtable.py
+msgid "The design has no configured column {columns}."
+msgstr "디자인에 다음 구성 열이 없습니다: {columns}."
+
+#: fission180/drawing_configtable.py
+msgid "This design has no configurations: CONFIGURE > Create Configured Design makes them."
+msgstr "이 디자인에는 구성이 없습니다. 구성 > 구성 디자인 만들기에서 만드세요."
+
+#: fission180/drawing_configtable_ui.py
+msgid "A row for each configuration of the design, with the columns you pick"
+msgstr "디자인의 구성마다 행 하나, 열은 직접 선택합니다"
+
+#: fission180/drawing_configtable_ui.py
+msgid "Change the columns, then OK."
+msgstr "열을 변경한 다음 확인을 클릭하세요."
+
+#: fission180/drawing_configtable_ui.py
+#: fission180/drawing_ui.py
+msgid "Click where the table goes first."
+msgstr "먼저 표를 놓을 위치를 클릭하세요."
+
+#: fission180/drawing_configtable_ui.py
+#: fission180/drawing_holetable_ui.py
+msgid "Click where the table's top left corner goes."
+msgstr "표의 왼쪽 위 꼭짓점을 놓을 위치를 클릭하세요."
+
+#: fission180/drawing_configtable_ui.py
+msgid "Tick what the table shows; drag a line to change the order"
+msgstr "표에 표시할 항목을 체크하세요. 순서를 변경하려면 줄을 끌어서 옮기세요"
+
+#: fission180/drawing_configuration.py
+msgid "Choose the configuration on the base view."
+msgstr "기준 뷰에서 구성을 선택하세요."
+
+#: fission180/drawing_configuration.py
+msgid "This view has a breakout: remove it first (double-click inside it), then choose the configuration."
+msgstr "이 뷰에는 부분 단면이 있습니다. 먼저 부분 단면을 제거한 다음(안쪽을 더블클릭) 구성을 선택하세요."
+
+#: fission180/drawing_core.py
+msgid "A field needs a name, a caption, X, Y, width, height and text size."
+msgstr "필드에는 이름, 캡션, X, Y, 너비, 높이, 텍스트 크기가 필요합니다."
+
+#: fission180/drawing_core.py
+msgid "A field's name has letters, digits and _ only: \"{key}\"."
+msgstr "필드 이름에는 영문자, 숫자, _만 사용할 수 있습니다: “{key}”."
+
+#: fission180/drawing_core.py
+msgid "A logo is a PNG or JPEG picture."
+msgstr "로고는 PNG 또는 JPEG 이미지여야 합니다."
+
+#: fission180/drawing_core.py
+msgctxt "title block: who approved the drawing"
+msgid "Approved"
+msgstr "승인"
+
+#: fission180/drawing_core.py
+msgctxt "view"
+msgid "Back"
+msgstr "뒷면"
+
+#: fission180/drawing_core.py
+msgid "Both picks are at the same point: pick two different places."
+msgstr "선택한 두 점이 같은 위치에 있습니다. 서로 다른 위치 두 곳을 선택하세요."
+
+#: fission180/drawing_core.py
+msgctxt "title block: who checked the drawing"
+msgid "Checked"
+msgstr "검토"
+
+#: fission180/drawing_core.py
+#: fission180/electronics_sch_panels.py
+#: fission180/versions_ui.py
+msgid "Date"
+msgstr "날짜"
+
+#: fission180/drawing_core.py
+msgid "Drawn By"
+msgstr "작성자"
+
+#: fission180/drawing_core.py
+msgid "Every field needs a name."
+msgstr "모든 필드에 이름이 필요합니다."
+
+#: fission180/drawing_core.py
+#: fission180/thread_ui.py
+msgid "Full Length"
+msgstr "전체 길이"
+
+#: fission180/drawing_core.py
+#: fission180/electronics_pcb_dialogs.py
+#: fission180/generative_explore.py
+#: fission180/generative_panels.py
+msgid "Material"
+msgstr "재질"
+
+#: fission180/drawing_core.py
+msgctxt "tangent edges: not drawn"
+msgid "Off"
+msgstr "꺼짐"
+
+#: fission180/drawing_core.py
+msgid "One of the lines has no length."
+msgstr "길이가 0인 선이 있습니다."
+
+#: fission180/drawing_core.py
+msgid "Pick one or two things for a dimension."
+msgstr "치수를 넣을 항목을 하나 또는 두 개 선택하세요."
+
+#: fission180/drawing_core.py
+#: fission180/drawing_ui.py
+msgctxt "of a drawing, like 1:2"
+msgid "Scale"
+msgstr "척도"
+
+#: fission180/drawing_core.py
+msgctxt "of a drawing"
+msgid "Sheet"
+msgstr "시트"
+
+#: fission180/drawing_core.py
+msgid "That picture is too big for a title block: use one under 1.5 MB."
+msgstr "이미지가 표제란에 넣기에는 너무 큽니다. 1.5 MB보다 작은 이미지를 사용하세요."
+
+#: fission180/drawing_core.py
+msgid "The field \"{key}\" needs numbers for X, Y, width, height, size."
+msgstr "“{key}” 필드의 X, Y, 너비, 높이, 크기는 숫자여야 합니다."
+
+#: fission180/drawing_core.py
+msgid "The field \"{key}\" reaches outside the title block ({width} x {height} mm)."
+msgstr "“{key}” 필드가 표제란({width} x {height} mm) 밖으로 나갑니다."
+
+#: fission180/drawing_core.py
+msgid "The logo is not a PNG or JPEG picture."
+msgstr "로고가 PNG 또는 JPEG 이미지가 아닙니다."
+
+#: fission180/drawing_core.py
+msgid "The title block's width and height are numbers of millimetres."
+msgstr "표제란의 너비와 높이는 밀리미터 단위의 숫자여야 합니다."
+
+#: fission180/drawing_core.py
+msgid "This curve has no simple size: pick its end points instead."
+msgstr "이 곡선은 크기를 간단히 나타낼 수 없습니다. 대신 양 끝점을 선택하세요."
+
+#: fission180/drawing_core.py
+#: fission180/electronics_sch_panels.py
+#: fission180/simulation_results_panels.py
+msgid "Title"
+msgstr "제목"
+
+#: fission180/drawing_core.py
+msgid "Two fields are named \"{key}\": give each its own name."
+msgstr "이름이 “{key}”인 필드가 두 개 있습니다. 서로 다른 이름을 지정하세요."
+
+#: fission180/drawing_core.py
+#: fission180/drawing_ui.py
+#: fission180/hardware_ui.py
+#: fission180/insert_ui.py
+msgid "Units"
+msgstr "단위"
+
+#: fission180/drawing_core.py
+msgid "Visible and Hidden Edges"
+msgstr "외형선 및 은선"
+
+#: fission180/drawing_core.py
+msgid "Visible Edges"
+msgstr "외형선"
+
+#: fission180/drawing_cut.py
+msgid "Leave at least one part ticked: the section cuts it."
+msgstr "부품을 하나 이상 체크된 상태로 두세요. 단면이 그 부품을 자릅니다."
+
+#: fission180/drawing_dims_core.py
+msgid "A symmetric tolerance is the same size both ways (±): give it as a positive number ({size} gives ±{size}), or use Deviation for a lower tolerance of its own."
+msgstr "대칭 공차는 양쪽의 크기가 같습니다(±). 양수로 입력하세요({size}을(를) 입력하면 ±{size}). 하한 공차를 따로 지정하려면 편차를 사용하세요."
+
+#: fission180/drawing_dims_core.py
+msgid "An angle has no ISO fit: choose another tolerance."
+msgstr "각도에는 ISO 끼워맞춤이 없습니다. 다른 공차를 선택하세요."
+
+#: fission180/drawing_dims_core.py
+msgid "Arc length"
+msgstr "호 길이"
+
+#: fission180/drawing_dims_core.py
+#: fission180/hole_ui.py
+#: fission180/thread_ui.py
+msgctxt "tolerance class, like H7"
+msgid "Class"
+msgstr "등급"
+
+#: fission180/drawing_dims_core.py
+msgid "Class and tolerances"
+msgstr "등급 및 공차"
+
+#: fission180/drawing_dims_core.py
+#: fission180/hole_ui.py
+#: fission180/plastic_boss_ui.py
+msgid "Counterbore"
+msgstr "카운터보어"
+
+#: fission180/drawing_dims_core.py
+#: fission180/hole_ui.py
+#: fission180/plastic_boss_ui.py
+msgid "Countersink"
+msgstr "카운터싱크"
+
+#: fission180/drawing_dims_core.py
+msgid "Degree"
+msgstr "도"
+
+#: fission180/drawing_dims_core.py
+#: fission180/emboss_ui.py
+#: fission180/hole_ui.py
+#: fission180/parameters.py
+msgid "Depth"
+msgstr "깊이"
+
+#: fission180/drawing_dims_core.py
+msgid "Deviation"
+msgstr "편차"
+
+#: fission180/drawing_dims_core.py
+#: fission180/drawing_fits.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_library_ui.py
+msgid "Hole"
+msgstr "구멍"
+
+#: fission180/drawing_dims_core.py
+msgid "Limits"
+msgstr "한계"
+
+#: fission180/drawing_dims_core.py
+msgid "Plus / minus"
+msgstr "플러스 / 마이너스"
+
+#: fission180/drawing_dims_core.py
+#: fission180/fillet_ui.py
+#: fission180/measure.py
+#: fission180/parameters.py
+msgid "Radius"
+msgstr "반지름"
+
+#: fission180/drawing_dims_core.py
+#: fission180/drawing_fits.py
+msgid "Shaft"
+msgstr "축"
+
+#: fission180/drawing_dims_core.py
+msgctxt "the square sign of a drawing dimension"
+msgid "Square"
+msgstr "정사각형"
+
+#: fission180/drawing_dims_core.py
+msgid "The upper tolerance must be above the lower one."
+msgstr "상한 공차는 하한 공차보다 커야 합니다."
+
+#: fission180/drawing_dims_core.py
+msgid "Type the tolerance (the value after ±)."
+msgstr "공차(± 뒤의 값)를 입력하세요."
+
+#: fission180/drawing_exploded.py
+msgid "An exploded view is a base view (not a section or a detail)."
+msgstr "분해도는 기준 뷰여야 합니다(단면 뷰나 상세 뷰는 사용할 수 없음)."
+
+#: fission180/drawing_exploded.py
+msgid "An exploded view is drawn from a storyboard of the Animation workspace, and this version of Fission 180 has no Animation workspace yet."
+msgstr "분해도는 애니메이션 작업공간의 스토리보드로 그리는데, 이 버전의 Fission 180에는 아직 애니메이션 작업공간이 없습니다."
+
+#: fission180/drawing_exploded.py
+msgid "deleted configuration"
+msgstr "삭제된 구성"
+
+#: fission180/drawing_exploded.py
+msgctxt "the design as it is, in a list of storyboards"
+msgid "Model"
+msgstr "모델"
+
+#: fission180/drawing_exploded.py
+msgid "This design has no storyboard named \"{name}\" (any more). Choose another one, or Model, in the view's dialog."
+msgstr "이 디자인에서 “{name}” 스토리보드를 찾을 수 없습니다. 뷰의 대화상자에서 다른 스토리보드나 모델을 선택하세요."
+
+#: fission180/drawing_exploded.py
+msgid "This design has no storyboard yet. Open the Animation workspace (the workspace button > Animation), move the components apart there (Auto Explode), then come back and choose Exploded View."
+msgstr "이 디자인에는 아직 스토리보드가 없습니다. 애니메이션 작업공간을 열고(작업공간 버튼 > 애니메이션) 구성요소를 서로 떨어뜨린 다음(자동 분해), 돌아와서 분해도를 선택하세요."
+
+#: fission180/drawing_exploded.py
+msgid "This design has no storyboard yet. Open the Animation workspace (the workspace button > Animation), move the components apart there (Auto Explode), then come back and make the drawing."
+msgstr "이 디자인에는 아직 스토리보드가 없습니다. 애니메이션 작업공간을 열고(작업공간 버튼 > 애니메이션) 구성요소를 서로 떨어뜨린 다음(자동 분해), 돌아와서 도면을 만드세요."
+
+#: fission180/drawing_exploded.py
+msgid "This view has a breakout: remove it first (double-click inside it), then choose the storyboard."
+msgstr "이 뷰에는 부분 단면이 있습니다. 먼저 부분 단면을 제거한 다음(안쪽을 더블클릭) 스토리보드를 선택하세요."
+
+#: fission180/drawing_exploded.py
+msgid "{name} hides every part this view shows, so there is nothing to draw. Show the components again (the eye in the Browser), or choose another storyboard."
+msgstr "“{name}” 스토리보드에서 이 뷰에 보이는 부품이 모두 숨겨져 그릴 것이 없습니다. 구성요소를 다시 표시하거나(브라우저의 눈 아이콘) 다른 스토리보드를 선택하세요."
+
+#: fission180/drawing_export.py
+msgid "A DWG file can only be written by a converter program, and none is installed on this computer: LibreDWG (dxf2dwg), the ODA File Converter or QCAD. Fission 180 writes a DXF instead: AutoCAD and every other DWG program open it. To get DWG files, install one of the three (FreeCAD's Preferences > Import-Export > DWG names its place) and export again."
+msgstr "DWG 파일은 변환 프로그램으로만 저장할 수 있는데, 이 컴퓨터에는 LibreDWG(dxf2dwg), ODA File Converter, QCAD 중 어느 것도 설치되어 있지 않습니다. Fission 180은 대신 DXF로 저장합니다. AutoCAD를 비롯한 모든 DWG 프로그램에서 열 수 있습니다. DWG 파일이 필요하면 셋 중 하나를 설치하고(FreeCAD의 환경설정 > 가져오기-내보내기 > DWG에서 위치 지정) 다시 내보내세요."
+
+#: fission180/drawing_export.py
+msgid "Export DXF instead."
+msgstr "대신 DXF로 내보내세요."
+
+#: fission180/drawing_export.py
+msgid "That is not a table of this drawing."
+msgstr "이 도면의 표가 아닙니다."
+
+#: fission180/drawing_export_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_configurations_ui.py
+msgid "Export CSV"
+msgstr "CSV 내보내기"
+
+#: fission180/drawing_export_ui.py
+#: fission180/ribbon_config.py
+msgid "Export DWG"
+msgstr "DWG 내보내기"
+
+#: fission180/drawing_export_ui.py
+msgid "Export DXF instead"
+msgstr "대신 DXF 내보내기"
+
+#: fission180/drawing_export_ui.py
+#: fission180/drawing_ui.py
+#: fission180/generative_explore.py
+#: fission180/ribbon_config.py
+msgid "Table"
+msgstr "표"
+
+#: fission180/drawing_export_ui.py
+msgid "That table is no longer on the drawing."
+msgstr "그 표는 더 이상 도면에 없습니다."
+
+#: fission180/drawing_export_ui.py
+msgid "The parts list (or a bend table) as a CSV file for a spreadsheet"
+msgstr "부품 목록(또는 굽힘 표)을 스프레드시트용 CSV 파일로 저장합니다"
+
+#: fission180/drawing_export_ui.py
+msgid "The sheet as a DWG file (needs a DWG converter program; a DXF otherwise)"
+msgstr "시트를 DWG 파일로 저장합니다(DWG 변환 프로그램 필요, 없으면 DXF)"
+
+#: fission180/drawing_export_ui.py
+msgid "This drawing has no table to export: make the parts list first (TABLES > Parts List), then Export CSV."
+msgstr "이 도면에는 내보낼 표가 없습니다. 먼저 부품 목록을 만든 다음(표 > 부품 목록) CSV 내보내기를 사용하세요."
+
+#: fission180/drawing_fits.py
+msgid "A fit ends with the shaft's class (small letter), like H7/g6."
+msgstr "끼워맞춤은 H7/g6처럼 축 등급(소문자)으로 끝납니다."
+
+#: fission180/drawing_fits.py
+msgid "A fit starts with the hole's class (capital letter), like H7/g6."
+msgstr "끼워맞춤은 H7/g6처럼 구멍 등급(대문자)으로 시작합니다."
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Clearance"
+msgstr "헐거움"
+
+#: fission180/drawing_fits.py
+msgid "Close running"
+msgstr "정밀 회전"
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Force"
+msgstr "강압입"
+
+#: fission180/drawing_fits.py
+msgid "Free running"
+msgstr "자유 회전"
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Interference"
+msgstr "억지"
+
+#: fission180/drawing_fits.py
+msgid "ISO fits are tabled for sizes from 0 to {max_size} mm: this size is {size}."
+msgstr "ISO 끼워맞춤 표는 0~{max_size} mm 크기까지 있습니다. 이 크기: {size}."
+
+#: fission180/drawing_fits.py
+msgid "IT{grade} is not a grade Fission 180 knows (1 to 16)."
+msgstr "IT{grade}: Fission 180에서 알 수 없는 등급입니다(1~16)."
+
+#: fission180/drawing_fits.py
+msgid "IT{grade} is not a grade Fission 180 knows (IT1 to IT16)."
+msgstr "IT{grade}: Fission 180에서 알 수 없는 등급입니다(IT1~IT16)."
+
+#: fission180/drawing_fits.py
+msgid "Locational clearance"
+msgstr "위치 결정 헐거움"
+
+#: fission180/drawing_fits.py
+msgid "Locational interference"
+msgstr "위치 결정 억지"
+
+#: fission180/drawing_fits.py
+msgid "Locational transition"
+msgstr "위치 결정 중간"
+
+#: fission180/drawing_fits.py
+msgid "Locational transition (tighter)"
+msgstr "위치 결정 중간(더 빡빡함)"
+
+#: fission180/drawing_fits.py
+msgid "Loose running"
+msgstr "느슨한 회전"
+
+#: fission180/drawing_fits.py
+msgid "Medium drive"
+msgstr "중간 압입"
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Sliding"
+msgstr "미끄럼"
+
+#: fission180/drawing_fits.py
+msgid "The {letter} deviation starts above 24 mm (ISO 286): this size is {size}."
+msgstr "{letter} 편차는 24 mm를 넘는 크기부터 있습니다(ISO 286). 이 크기: {size}."
+
+#: fission180/drawing_fits.py
+msgctxt "fit of a hole and a shaft"
+msgid "Transition"
+msgstr "중간"
+
+#: fission180/drawing_fits.py
+msgid "Type a fit like H7/g6 (hole class / shaft class)."
+msgstr "H7/g6 같은 끼워맞춤을 입력하세요(구멍 등급 / 축 등급)."
+
+#: fission180/drawing_fits.py
+msgid "Type a tolerance class like H7 (hole) or g6 (shaft)."
+msgstr "H7(구멍)이나 g6(축) 같은 공차 등급을 입력하세요."
+
+#: fission180/drawing_fits.py
+msgid "unknown"
+msgstr "알 수 없음"
+
+#: fission180/drawing_fits.py
+msgid "{letter} is not a shaft letter Fission 180 knows."
+msgstr "{letter}: Fission 180에서 알 수 없는 축 문자입니다."
+
+#: fission180/drawing_fits.py
+msgid "{letter} is not a tolerance letter Fission 180 knows (holes {holes}, shafts {shafts})."
+msgstr "{letter}: Fission 180에서 알 수 없는 공차 문자입니다(구멍 {holes}, 축 {shafts})."
+
+#: fission180/drawing_holenote.py
+msgid "That circle is no hole or thread: click the edge of a hole (a circle) on a view, where you look straight into the hole."
+msgstr "그 원은 구멍이나 나사산이 아닙니다. 구멍을 똑바로 들여다보는 뷰에서 구멍의 모서리(원)를 클릭하세요."
+
+#: fission180/drawing_holetable.py
+msgid "This view shows no hole end on: use a view that looks straight into the holes (the Top view of a plate)."
+msgstr "이 뷰에는 정면으로 보이는 구멍이 없습니다. 구멍을 똑바로 들여다보는 뷰를 사용하세요(판의 윗면 뷰)."
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click a corner (or any point) of the same view."
+msgstr "같은 뷰의 꼭짓점(또는 아무 점)을 클릭하세요."
+
+#: fission180/drawing_holetable_ui.py
+#: fission180/drawing_ui.py
+msgid "Click on a view."
+msgstr "뷰를 클릭하세요."
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click the origin: the corner X and Y are measured from."
+msgstr "원점을 클릭하세요: X와 Y를 재는 기준 꼭짓점입니다."
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click the view whose holes the table lists (it looks straight into them)."
+msgstr "표에 넣을 구멍이 있는 뷰를 클릭하세요(구멍을 똑바로 들여다보는 뷰)."
+
+#: fission180/drawing_holetable_ui.py
+msgid "Click the view, the origin and where the table goes first."
+msgstr "먼저 뷰, 원점, 표를 놓을 위치를 클릭하세요."
+
+#: fission180/drawing_holetable_ui.py
+#: fission180/ribbon_config.py
+msgid "Hole Table"
+msgstr "구멍 표"
+
+#: fission180/drawing_holetable_ui.py
+msgid "Hole table with {n} hole. OK to finish."
+msgid_plural "Hole table with {n} holes. OK to finish."
+msgstr[0] "구멍 {n}개가 있는 구멍 표입니다. 완료하려면 확인을 클릭하세요."
+
+#: fission180/drawing_holetable_ui.py
+msgid "Place a view first: the hole table lists its holes."
+msgstr "먼저 뷰를 배치하세요. 구멍 표에는 뷰의 구멍이 나열됩니다."
+
+#: fission180/drawing_holetable_ui.py
+msgid "The holes of a view: tags, X and Y from an origin, size and thread"
+msgstr "뷰의 구멍: 태그, 원점에서 잰 X와 Y, 크기, 나사산"
+
+#: fission180/drawing_holetable_ui.py
+msgid "This view shows no hole end on: click a view that looks straight into the holes."
+msgstr "이 뷰에는 정면으로 보이는 구멍이 없습니다. 구멍을 똑바로 들여다보는 뷰를 클릭하세요."
+
+#: fission180/drawing_late.py
+msgid "Drawing {page}, which follows the design..."
+msgstr "디자인을 따라가는 {page} 도면 그리는 중..."
+
+#: fission180/drawing_late.py
+msgid "Stopped: {page} was not drawn to the end, so nothing was written."
+msgstr "중지했습니다. {page} 도면을 끝까지 그리지 못하여 아무것도 저장하지 않았습니다."
+
+#: fission180/drawing_menu_ui.py
+#: fission180/drawing_ui.py
+msgid "Edit Title Block"
+msgstr "표제란 편집"
+
+#: fission180/drawing_menu_ui.py
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Edit View"
+msgstr "뷰 편집"
+
+#: fission180/drawing_menu_ui.py
+msgid "Edit {kind}"
+msgstr "{kind} 편집"
+
+#: fission180/drawing_menu_ui.py
+msgid "Open the dialog of what was right-clicked on the sheet"
+msgstr "시트에서 마우스 오른쪽 버튼으로 클릭한 항목의 대화상자를 엽니다"
+
+#: fission180/drawing_pdf.py
+msgid "No PDF to merge."
+msgstr "병합할 PDF가 없습니다."
+
+#: fission180/drawing_pdf.py
+msgid "Object {number} has no end."
+msgstr "객체 {number}: 끝이 없습니다."
+
+#: fission180/drawing_pdf.py
+msgid "Object {number} is not where the PDF's table says."
+msgstr "객체 {number}: PDF의 표에 있는 위치에 없습니다."
+
+#: fission180/drawing_pdf.py
+msgid "PDF {number} has no page tree."
+msgstr "PDF {number}: 페이지 트리가 없습니다."
+
+#: fission180/drawing_pdf.py
+msgid "This PDF has no cross-reference table (startxref missing)."
+msgstr "이 PDF에는 상호 참조 표가 없습니다(startxref 없음)."
+
+#: fission180/drawing_pdf.py
+msgid "This PDF uses a cross-reference stream: it cannot be merged here."
+msgstr "이 PDF는 상호 참조 스트림을 사용하므로 여기서 병합할 수 없습니다."
+
+#: fission180/drawing_pdf.py
+msgid "This PDF's cross-reference table could not be read."
+msgstr "이 PDF의 상호 참조 표를 읽지 못했습니다."
+
+#: fission180/drawing_pdf_export.py
+msgid "cut off"
+msgstr "파일이 중간에 잘림"
+
+#: fission180/drawing_pdf_export.py
+msgid "Stopped: no PDF was written."
+msgstr "중지했습니다. PDF를 저장하지 않았습니다."
+
+#: fission180/drawing_pdf_export.py
+msgid "There is no sheet to export."
+msgstr "내보낼 시트가 없습니다."
+
+#: fission180/drawing_pdf_export.py
+msgid "Writing the PDF..."
+msgstr "PDF 저장 중..."
+
+#: fission180/drawing_print_ui.py
+msgctxt "make the sheet smaller, to the paper"
+msgid "Fit"
+msgstr "맞춤"
+
+#: fission180/drawing_print_ui.py
+msgid "Fit makes the sheet smaller: nothing can be measured on the paper at its scale then. 1:1 keeps the size and leaves out what does not fit."
+msgstr "맞춤은 시트를 작게 만들므로 종이에서 척도대로 잴 수 없습니다. 1:1은 크기를 유지하며 용지를 벗어나는 부분은 인쇄하지 않습니다."
+
+#: fission180/drawing_print_ui.py
+#: fission180/ribbon_config.py
+msgid "Print"
+msgstr "인쇄"
+
+#: fission180/drawing_print_ui.py
+msgid "Print the drawing's sheets at their real size (Ctrl+P)"
+msgstr "도면의 시트를 실제 크기로 인쇄합니다(Ctrl+P)"
+
+#: fission180/drawing_print_ui.py
+msgid "Sent {n} sheet to the printer, made smaller to fit ({percent} %)."
+msgid_plural "Sent {n} sheets to the printer, made smaller to fit ({percent} %)."
+msgstr[0] "시트 {n}개를 용지에 맞게 줄여서({percent}%) 프린터로 보냈습니다."
+
+#: fission180/drawing_print_ui.py
+msgid "Sent {n} sheet to the printer."
+msgid_plural "Sent {n} sheets to the printer."
+msgstr[0] "시트 {n}개를 프린터로 보냈습니다."
+
+#: fission180/drawing_print_ui.py
+msgid "The drawing could not be printed: {error}"
+msgstr "도면을 인쇄하지 못했습니다: {error}"
+
+#: fission180/drawing_print_ui.py
+msgid "The drawing opens in your PDF viewer: press Ctrl+P there and choose Actual size (100 %) to print it 1:1."
+msgstr "도면이 PDF 뷰어에서 열립니다. 1:1로 인쇄하려면 그곳에서 Ctrl+P를 누르고 실제 크기(100%)를 선택하세요."
+
+#: fission180/drawing_print_ui.py
+msgid "The printer cannot be used now: look whether it is on and connected, or choose another."
+msgstr "지금은 프린터를 사용할 수 없습니다. 프린터가 켜져 있고 연결되어 있는지 확인하거나 다른 프린터를 선택하세요."
+
+#: fission180/drawing_print_ui.py
+msgid "The printer stopped after {n} sheet."
+msgid_plural "The printer stopped after {n} sheets."
+msgstr[0] "시트 {n}개를 인쇄한 뒤 프린터가 중지되었습니다."
+
+#: fission180/drawing_print_ui.py
+msgid "The sheet is {width} x {height} mm, the paper {paper_width} x {paper_height} mm."
+msgstr "시트는 {width} x {height} mm, 용지는 {paper_width} x {paper_height} mm입니다."
+
+#: fission180/drawing_print_ui.py
+msgid "There is no such sheet to print: look at the page range."
+msgstr "해당하는 시트가 없어 인쇄할 수 없습니다. 페이지 범위를 확인하세요."
+
+#: fission180/drawing_print_ui.py
+msgid "{sheet} cannot be drawn: open it once."
+msgstr "“{sheet}” 시트를 그릴 수 없습니다. 시트를 한 번 여세요."
+
+#: fission180/drawing_revisions.py
+msgid "This sheet already has a revision table: double-click it to edit."
+msgstr "이 시트에는 이미 리비전 표가 있습니다. 편집하려면 더블클릭하세요."
+
+#: fission180/drawing_revisions_ui.py
+msgid "Add Revision"
+msgstr "리비전 추가"
+
+#: fission180/drawing_revisions_ui.py
+msgctxt "who made the revision, a table's heading"
+msgid "BY"
+msgstr "작성자"
+
+#: fission180/drawing_revisions_ui.py
+msgid "Click a row first."
+msgstr "먼저 행을 클릭하세요."
+
+#: fission180/drawing_revisions_ui.py
+msgid "DATE"
+msgstr "날짜"
+
+#: fission180/drawing_revisions_ui.py
+msgid "Delete Row"
+msgstr "행 삭제"
+
+#: fission180/drawing_revisions_ui.py
+msgid "DESCRIPTION"
+msgstr "설명"
+
+#: fission180/drawing_revisions_ui.py
+msgctxt "revision, a table's heading"
+msgid "REV"
+msgstr "REV"
+
+#: fission180/drawing_revisions_ui.py
+#: fission180/ribbon_config.py
+msgid "Revision Table"
+msgstr "리비전 표"
+
+#: fission180/drawing_revisions_ui.py
+msgid "The sheet's revisions: what changed, when and by whom"
+msgstr "시트의 리비전: 무엇을, 언제, 누가 변경했는지 기록합니다"
+
+#: fission180/drawing_revisions_ui.py
+msgid "Type into the rows; Add Revision for a new one. OK keeps the table."
+msgstr "행에 입력하세요. 새 리비전은 리비전 추가를 클릭하세요. 표를 유지하려면 확인을 클릭하세요."
+
+#: fission180/drawing_settings.py
+msgid "Choose a line width between {low} and {high} mm (it is measured on the paper)."
+msgstr "선 굵기를 {low}~{high} mm 범위에서 선택하세요(종이 위에서 잰 값)."
+
+#: fission180/drawing_settings.py
+msgid "Choose a text height between {low} and {high} mm (it is measured on the paper)."
+msgstr "텍스트 높이를 {low}~{high} mm 범위에서 선택하세요(종이 위에서 잰 값)."
+
+#: fission180/drawing_settings.py
+msgid "Choose first angle or third angle."
+msgstr "제1각법 또는 제3각법을 선택하세요."
+
+#: fission180/drawing_settings.py
+msgid "First angle"
+msgstr "제1각법"
+
+#: fission180/drawing_settings.py
+msgid "Lay dimensions out by the standard, Aligned or Level."
+msgstr "치수 배치 방식을 표준에 따름, 정렬 또는 수평 중에서 선택하세요."
+
+#: fission180/drawing_settings.py
+msgid "The line width is a number of millimetres."
+msgstr "선 굵기는 밀리미터 단위의 숫자여야 합니다."
+
+#: fission180/drawing_settings.py
+msgid "The text height is a number of millimetres."
+msgstr "텍스트 높이는 밀리미터 단위의 숫자여야 합니다."
+
+#: fission180/drawing_settings.py
+msgid "Third angle"
+msgstr "제3각법"
+
+#: fission180/drawing_settings.py
+msgid "{given} is no fraction of an inch: choose one of {fractions}."
+msgstr "{given}: 인치의 분수가 아닙니다. 다음 중에서 선택하세요: {fractions}."
+
+#: fission180/drawing_settings.py
+msgid "{given} is no precision: choose one of {precisions}."
+msgstr "{given}: 사용할 수 있는 정밀도가 아닙니다. 다음 중에서 선택하세요: {precisions}."
+
+#: fission180/drawing_settings_ui.py
+msgid "1 3/8 instead of 1.375. A dimension's own precision goes first."
+msgstr "1.375 대신 1 3/8로 표시합니다. 치수에 자체 정밀도가 있으면 그 설정이 우선합니다."
+
+#: fission180/drawing_settings_ui.py
+msgid "Aligned with the line (ISO)"
+msgstr "선에 맞춰 정렬(ISO)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Alternate units in brackets ({other})"
+msgstr "괄호 안에 대체 단위 표시({other})"
+
+#: fission180/drawing_settings_ui.py
+#: fission180/prefs_core.py
+msgid "Angular precision"
+msgstr "각도 정밀도"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (aligned)"
+msgstr "표준에 따름(정렬)"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (first angle)"
+msgstr "표준에 따름(제1각법)"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (level)"
+msgstr "표준에 따름(수평)"
+
+#: fission180/drawing_settings_ui.py
+msgid "By the standard (third angle)"
+msgstr "표준에 따름(제3각법)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Chosen when the drawing was made. A sheet's standard and size: right-click the sheet's tab > Sheet Settings."
+msgstr "도면을 만들 때 선택한 설정입니다. 시트의 표준과 크기를 변경하려면 시트 탭을 마우스 오른쪽 버튼으로 클릭 > 시트 설정을 선택하세요."
+
+#: fission180/drawing_settings_ui.py
+msgid "Decimal"
+msgstr "소수"
+
+#: fission180/drawing_settings_ui.py
+msgid "Default (up to {count} decimals)"
+msgstr "기본값(소수점 아래 최대 {count}자리)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Dimension text"
+msgstr "치수 텍스트"
+
+#: fission180/drawing_settings_ui.py
+msgid "For every sheet of this drawing. A dimension's own settings go first."
+msgstr "이 도면의 모든 시트에 적용됩니다. 치수에 자체 설정이 있으면 그 설정이 우선합니다."
+
+#: fission180/drawing_settings_ui.py
+msgid "Fractions to {fraction}"
+msgstr "분수({fraction}까지)"
+
+#: fission180/drawing_settings_ui.py
+#: fission180/electronics_fab_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Inches"
+msgstr "인치"
+
+#: fission180/drawing_settings_ui.py
+msgid "Large (5 mm)"
+msgstr "크게(5 mm)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Leading zeros (0.5)"
+msgstr "앞의 0(0.5)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Level, in the line (ASME)"
+msgstr "수평, 선 중간에(ASME)"
+
+#: fission180/drawing_settings_ui.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+msgid "Line width"
+msgstr "선 굵기"
+
+#: fission180/drawing_settings_ui.py
+msgid "Linear precision"
+msgstr "선형 정밀도"
+
+#: fission180/drawing_settings_ui.py
+msgid "Medium (3.5 mm)"
+msgstr "중간(3.5 mm)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Of visible edges; hidden and other thin lines are half as wide."
+msgstr "외형선의 굵기입니다. 은선과 다른 가는 선의 굵기는 그 절반입니다."
+
+#: fission180/drawing_settings_ui.py
+msgid "Small (2.5 mm)"
+msgstr "작게(2.5 mm)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Standard, units"
+msgstr "표준, 단위"
+
+#: fission180/drawing_settings_ui.py
+msgid "Text height"
+msgstr "텍스트 높이"
+
+#: fission180/drawing_settings_ui.py
+msgid "Text height, decimals, units and line widths of the whole drawing"
+msgstr "도면 전체의 텍스트 높이, 소수 자릿수, 단위, 선 굵기를 설정합니다"
+
+#: fission180/drawing_settings_ui.py
+msgid "Trailing zeros (2.50)"
+msgstr "뒤의 0(2.50)"
+
+#: fission180/drawing_settings_ui.py
+msgid "Units after the value (12 {units})"
+msgstr "값 뒤에 단위 표시(12 {units})"
+
+#: fission180/drawing_settings_ui.py
+msgid "Use these for new drawings too"
+msgstr "새 도면에도 이 설정 사용"
+
+#: fission180/drawing_sheets.py
+#: fission180/drawing_sheets_ui.py
+msgid "A drawing keeps at least one sheet: delete the whole drawing in the browser (Drawings folder) instead."
+msgstr "도면에는 시트가 하나 이상 있어야 합니다. 대신 브라우저(도면 폴더)에서 도면 전체를 삭제하세요."
+
+#: fission180/drawing_sheets.py
+msgid "Another sheet of this drawing is called {name}."
+msgstr "이 도면에 이름이 “{name}”인 다른 시트가 있습니다."
+
+#: fission180/drawing_sheets.py
+msgid "Give the sheet a name."
+msgstr "시트의 이름을 지정하세요."
+
+#: fission180/drawing_sheets.py
+msgid "That file is not a picture that can be read: {reason}"
+msgstr "읽을 수 있는 이미지 파일이 아닙니다: {reason}"
+
+#: fission180/drawing_sheets.py
+msgid "{standard} has no {sheet} sheet: choose one of {sizes}."
+msgstr "{standard} 표준에는 {sheet} 시트가 없습니다. 다음 중에서 선택하세요: {sizes}."
+
+#: fission180/drawing_sheets_ui.py
+msgid "A new empty sheet in this drawing (also the + of the sheet bar)"
+msgstr "이 도면에 빈 시트를 새로 추가합니다(시트 막대의 +와 같음)"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+#: fission180/electronics_sch_ui.py
+msgid "Delete Sheet"
+msgstr "시트 삭제"
+
+#: fission180/drawing_sheets_ui.py
+msgid "Delete the active sheet and everything on it"
+msgstr "활성 시트와 그 위의 모든 항목을 삭제합니다"
+
+#: fission180/drawing_sheets_ui.py
+msgid "Document Settings..."
+msgstr "문서 설정..."
+
+#: fission180/drawing_sheets_ui.py
+msgid "Move Sheet"
+msgstr "시트 이동"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+#: fission180/electronics_sch_ui.py
+msgid "New Sheet"
+msgstr "새 시트"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+#: fission180/electronics_sch_ui.py
+msgid "Rename Sheet"
+msgstr "시트 이름 바꾸기"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/electronics_sch_panels.py
+msgid "Sheet Settings"
+msgstr "시트 설정"
+
+#: fission180/drawing_sheets_ui.py
+msgid "Sheet Settings..."
+msgstr "시트 설정..."
+
+#: fission180/drawing_sheets_ui.py
+msgid "Sheet {number}: right-click for more"
+msgstr "시트 {number}: 더 많은 기능을 보려면 마우스 오른쪽 버튼으로 클릭하세요"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/drawing_ui.py
+#: fission180/electronics_sch_ui.py
+msgid "Sheets"
+msgstr "시트"
+
+#: fission180/drawing_sheets_ui.py
+#: fission180/drawing_ui.py
+#: fission180/gear_ui.py
+#: fission180/hardware_ui.py
+msgctxt "a norm, like ISO or ASME"
+msgid "Standard"
+msgstr "표준"
+
+#: fission180/drawing_sheets_ui.py
+msgid "The sheet is smaller now: move {objects} onto it (MODIFY > Move)."
+msgstr "시트가 작아졌습니다. 다음 항목을 시트 안으로 이동하세요(수정 > 이동): {objects}."
+
+#: fission180/drawing_sheets_ui.py
+msgid "{name} ({w} x {h} mm)"
+msgstr "{name}({w} x {h} mm)"
+
+#: fission180/drawing_sketch_core.py
+msgid "The circle's radius must be more than 0."
+msgstr "원의 반지름은 0보다 커야 합니다."
+
+#: fission180/drawing_sketch_core.py
+msgid "The line's two ends are the same point."
+msgstr "선의 양 끝이 같은 점입니다."
+
+#: fission180/drawing_sketch_core.py
+msgid "The text height is between 0.5 and 100 mm."
+msgstr "텍스트 높이는 0.5~100 mm여야 합니다."
+
+#: fission180/drawing_sketch_core.py
+msgid "Type the text first."
+msgstr "먼저 텍스트를 입력하세요."
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+#: fission180/electronics_pcb_ui.py
+msgid "Circle"
+msgstr "원"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click a point of the circle or type its diameter."
+msgstr "원 위의 점을 클릭하거나 지름을 입력하세요."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click a shape to take it away"
+msgstr "없앨 도형을 클릭하세요"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click a shape, then where that point of it goes"
+msgstr "도형을 클릭한 다음 클릭한 점을 옮길 위치를 클릭하세요"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click its next point or type its length. Enter or Esc ends the line."
+msgstr "다음 점을 클릭하거나 길이를 입력하세요. 선을 끝내려면 Enter 또는 Esc 키를 누르세요."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click on a shape of this sketch."
+msgstr "이 스케치의 도형을 클릭하세요."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click one corner of the rectangle."
+msgstr "직사각형의 한쪽 꼭짓점을 클릭하세요."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the centre of the circle."
+msgstr "원의 중심을 클릭하세요."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the centre, then a point of the circle"
+msgstr "중심을 클릭한 다음 원 위의 점을 클릭하세요"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the opposite corner, or type the width, Tab, the height."
+msgstr "반대쪽 꼭짓점을 클릭하거나 너비, Tab, 높이 순서로 입력하세요."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the points of a line one after the other; Enter or Esc ends it"
+msgstr "선의 점을 차례로 클릭하세요. 끝내려면 Enter 또는 Esc 키를 누르세요"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the shape to move."
+msgstr "이동할 도형을 클릭하세요."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click the shape to take away."
+msgstr "없앨 도형을 클릭하세요."
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the view to draw on, or an empty place of the sheet."
+msgstr "스케치를 그릴 뷰 또는 시트의 빈 곳을 클릭하세요."
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_sch_tools.py
+msgid "Click two opposite corners"
+msgstr "마주 보는 두 꼭짓점을 클릭하세요"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Click where the line starts."
+msgstr "선의 시작점을 클릭하세요."
+
+#: fission180/drawing_sketch_ui.py
+msgid "Draw lines, rectangles, circles and texts on the sheet or on a view"
+msgstr "시트나 뷰에 선, 직사각형, 원, 텍스트를 그립니다"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Nothing is drawn yet: draw something, or Cancel."
+msgstr "아직 그린 것이 없습니다. 무언가를 그리거나 취소를 클릭하세요."
+
+#: fission180/drawing_sketch_ui.py
+msgid "OK keeps the sketch, Cancel throws the changes away."
+msgstr "확인을 클릭하면 스케치가 유지되고, 취소를 클릭하면 변경한 내용을 버립니다."
+
+#: fission180/drawing_sketch_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+msgid "Rectangle"
+msgstr "직사각형"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Type the text below, then click where it starts"
+msgstr "아래에 텍스트를 입력한 다음 시작할 위치를 클릭하세요"
+
+#: fission180/drawing_sketch_ui.py
+msgid "Type the text, then click where it starts."
+msgstr "텍스트를 입력한 다음 시작할 위치를 클릭하세요."
+
+#: fission180/drawing_templates.py
+msgid "A template's name cannot have {signs} in it."
+msgstr "템플릿 이름에는 다음 문자를 사용할 수 없습니다: {signs}"
+
+#: fission180/drawing_templates.py
+msgid "Blank sheet (frame only)"
+msgstr "빈 시트(테두리만)"
+
+#: fission180/drawing_templates.py
+msgid "Fission 180 title block"
+msgstr "Fission 180 표제란"
+
+#: fission180/drawing_templates.py
+msgid "Give the template a name of its own."
+msgstr "템플릿에 고유한 이름을 지정하세요."
+
+#: fission180/drawing_templates.py
+msgid "The template {name} cannot be read: {error}"
+msgstr "“{name}” 템플릿을 읽을 수 없습니다: {error}"
+
+#: fission180/drawing_templates_ui.py
+msgid "A name for this template"
+msgstr "이 템플릿의 이름"
+
+#: fission180/drawing_templates_ui.py
+msgid "Add Field"
+msgstr "필드 추가"
+
+#: fission180/drawing_templates_ui.py
+msgid "Caption"
+msgstr "캡션"
+
+#: fission180/drawing_templates_ui.py
+msgid "Click a field first."
+msgstr "먼저 필드를 클릭하세요."
+
+#: fission180/drawing_templates_ui.py
+msgid "Delete Field"
+msgstr "필드 삭제"
+
+#: fission180/drawing_templates_ui.py
+msgctxt "of a title block"
+msgid "Field"
+msgstr "필드"
+
+#: fission180/drawing_templates_ui.py
+msgid "Fission 180's"
+msgstr "Fission 180 기본값"
+
+#: fission180/drawing_templates_ui.py
+msgid "Lay out a title block of your own and save it as a template for new drawings"
+msgstr "나만의 표제란을 배치하고 새 도면에 사용할 템플릿으로 저장합니다"
+
+#: fission180/drawing_templates_ui.py
+msgid "Lay out the title block's fields; save it as a template for new drawings"
+msgstr "표제란의 필드를 배치하고 새 도면에 사용할 템플릿으로 저장합니다"
+
+#: fission180/drawing_templates_ui.py
+#: fission180/ribbon_config.py
+msgid "New Drawing Template"
+msgstr "새 도면 템플릿"
+
+#: fission180/drawing_templates_ui.py
+#: fission180/manufacture_templates_ui.py
+msgid "Save as Template"
+msgstr "템플릿으로 저장"
+
+#: fission180/drawing_templates_ui.py
+msgid "Saved: Create Drawing's Template list offers {name}."
+msgstr "저장했습니다. 도면 만들기의 템플릿 목록에서 “{name}” 템플릿을 선택할 수 있습니다."
+
+#: fission180/drawing_templates_ui.py
+msgctxt "how high a field's letters are"
+msgid "Text"
+msgstr "텍스트"
+
+#: fission180/drawing_templates_ui.py
+msgid "This sheet has no title block (a blank sheet): make the drawing with a title block to lay one out."
+msgstr "이 시트에는 표제란이 없습니다(빈 시트). 표제란을 배치하려면 표제란이 있는 도면을 만드세요."
+
+#: fission180/drawing_templates_ui.py
+#: fission180/ribbon_config.py
+msgid "Title Block Layout"
+msgstr "표제란 레이아웃"
+
+#: fission180/drawing_templates_ui.py
+msgid "Type into the fields: the title block follows. OK keeps it."
+msgstr "필드에 입력하면 표제란에 반영됩니다. 유지하려면 확인을 클릭하세요."
+
+#: fission180/drawing_tools.py
+msgid "A centre mark pattern takes circles: click round edges."
+msgstr "중심 표시 패턴에는 원이 필요합니다. 둥근 모서리를 클릭하세요."
+
+#: fission180/drawing_tools.py
+msgid "Balloon {old} has no row in the parts list."
+msgstr "품번 기호 {old}: 부품 목록에 행이 없습니다."
+
+#: fission180/drawing_tools.py
+msgid "Click at least two holes of the pattern."
+msgstr "패턴의 구멍을 두 개 이상 클릭하세요."
+
+#: fission180/drawing_tools.py
+msgid "Item numbers start at 1."
+msgstr "품번은 1부터 시작합니다."
+
+#: fission180/drawing_tools.py
+msgid "That balloon numbers no parts-list row."
+msgstr "이 품번 기호의 번호는 부품 목록에 있는 행이 아닙니다."
+
+#: fission180/drawing_tools.py
+msgid "There is no parts list to renumber."
+msgstr "번호를 다시 매길 부품 목록이 없습니다."
+
+#: fission180/drawing_tools.py
+msgid "These holes lie neither on one line nor on one circle: click the holes of one pattern (three or more for a circle)."
+msgstr "이 구멍들은 한 선이나 한 원 위에 있지 않습니다. 한 패턴의 구멍을 클릭하세요(원은 세 개 이상)."
+
+#: fission180/drawing_tools_ui.py
+msgid "A pattern is in one view: click holes of the same view."
+msgstr "패턴은 한 뷰 안에 있어야 합니다. 같은 뷰의 구멍을 클릭하세요."
+
+#: fission180/drawing_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "Align Balloons"
+msgstr "품번 기호 정렬"
+
+#: fission180/drawing_tools_ui.py
+msgid "Balloon {old} is {new} now. Click the balloon that gets number {number}; Enter or Esc when done."
+msgstr "품번 기호 {old}의 번호를 {new}(으)로 변경했습니다. 번호 {number}을(를) 붙일 품번 기호를 클릭하세요. 끝나면 Enter 또는 Esc 키를 누르세요."
+
+#: fission180/drawing_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "Center Mark Pattern"
+msgstr "중심 표시 패턴"
+
+#: fission180/drawing_tools_ui.py
+msgid "Centre marks on the holes of a pattern and the line or circle through them"
+msgstr "패턴의 구멍에 중심 표시를 하고 그 중심을 지나는 선이나 원을 그립니다"
+
+#: fission180/drawing_tools_ui.py
+msgid "Click a view to turn first."
+msgstr "먼저 돌릴 뷰를 클릭하세요."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click a view, a table, a text note or a balloon."
+msgstr "뷰, 표, 노트 또는 품번 기호를 클릭하세요."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click at least two balloons first."
+msgstr "먼저 품번 기호를 두 개 이상 클릭하세요."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click at least two holes of the pattern first."
+msgstr "먼저 패턴의 구멍을 두 개 이상 클릭하세요."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click on a balloon."
+msgstr "품번 기호를 클릭하세요."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click on a round edge (a hole)."
+msgstr "둥근 모서리(구멍)를 클릭하세요."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the balloon that gets number {number}; Enter or Esc when done."
+msgstr "번호 {number}을(를) 붙일 품번 기호를 클릭하세요. 끝나면 Enter 또는 Esc 키를 누르세요."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the balloons to line up, then press Enter."
+msgstr "정렬할 품번 기호를 클릭한 다음 Enter 키를 누르세요."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the holes of one pattern (round edges), then Enter."
+msgstr "한 패턴의 구멍(둥근 모서리)을 클릭한 다음 Enter 키를 누르세요."
+
+#: fission180/drawing_tools_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the point to move from."
+msgstr "이동의 기준점을 클릭하세요."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click the views to turn, then type the angle (counter-clockwise)."
+msgstr "돌릴 뷰를 클릭한 다음 각도를 입력하세요(시계 반대 방향)."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click what to move first."
+msgstr "먼저 이동할 항목을 클릭하세요."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click what to move: views, the parts list, text or balloons."
+msgstr "이동할 항목을 클릭하세요: 뷰, 부품 목록, 텍스트 또는 품번 기호."
+
+#: fission180/drawing_tools_ui.py
+msgid "Click where that point goes."
+msgstr "그 점을 놓을 위치를 클릭하세요."
+
+#: fission180/drawing_tools_ui.py
+msgid "Give balloons other item numbers; the parts list sorts to them"
+msgstr "품번 기호에 다른 품번을 지정하고 부품 목록을 그에 맞게 정렬합니다"
+
+#: fission180/drawing_tools_ui.py
+msgid "Line balloons up on one level or upright line"
+msgstr "품번 기호를 한 가로줄이나 세로줄에 맞춥니다"
+
+#: fission180/drawing_tools_ui.py
+msgid "Lined up (horizontal). OK keeps it."
+msgstr "가로로 정렬했습니다. 유지하려면 확인을 클릭하세요."
+
+#: fission180/drawing_tools_ui.py
+msgid "Lined up (vertical). OK keeps it."
+msgstr "세로로 정렬했습니다. 유지하려면 확인을 클릭하세요."
+
+#: fission180/drawing_tools_ui.py
+msgid "Move to where their line goes and click."
+msgstr "정렬할 선의 위치로 옮긴 다음 클릭하세요."
+
+#: fission180/drawing_tools_ui.py
+msgid "Move views, the parts list, text or balloons by two clicks or typed distances"
+msgstr "두 번 클릭하거나 거리를 입력하여 뷰, 부품 목록, 텍스트, 품번 기호를 이동합니다"
+
+#: fission180/drawing_tools_ui.py
+msgid "Moved. OK keeps it; type other distances to change it."
+msgstr "이동했습니다. 유지하려면 확인을 클릭하고, 변경하려면 다른 거리를 입력하세요."
+
+#: fission180/drawing_tools_ui.py
+msgid "Nothing is lined up yet: click two or more balloons, press Enter, then click where their line goes."
+msgstr "아직 정렬한 항목이 없습니다. 품번 기호를 두 개 이상 클릭하고 Enter 키를 누른 다음 정렬할 선의 위치를 클릭하세요."
+
+#: fission180/drawing_tools_ui.py
+msgid "Nothing was moved yet: press Enter and click two points, or type the distances."
+msgstr "아직 이동한 항목이 없습니다. Enter 키를 누르고 두 점을 클릭하거나 거리를 입력하세요."
+
+#: fission180/drawing_tools_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "Number"
+msgstr "번호"
+
+#: fission180/drawing_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "Renumber"
+msgstr "번호 다시 매기기"
+
+#: fission180/drawing_tools_ui.py
+msgid "Renumber changes the parts list's item numbers: make the parts list first (TABLES > Parts List)."
+msgstr "번호 다시 매기기는 부품 목록의 품번을 변경합니다. 먼저 부품 목록을 만드세요(표 > 부품 목록)."
+
+#: fission180/drawing_tools_ui.py
+msgid "Rotate turns views: click a view."
+msgstr "돌리기는 뷰에 사용합니다. 뷰를 클릭하세요."
+
+#: fission180/drawing_tools_ui.py
+msgid "There are no balloons on this sheet yet (TABLES > Parts List adds them)."
+msgstr "이 시트에는 아직 품번 기호가 없습니다(표 > 부품 목록에서 추가)."
+
+#: fission180/drawing_tools_ui.py
+msgid "Turn views on the sheet by an angle"
+msgstr "시트의 뷰를 지정한 각도만큼 돌립니다"
+
+#: fission180/drawing_tools_ui.py
+msgid "{count} picked. Click more holes, then Enter."
+msgstr "{count}개를 선택했습니다. 구멍을 더 클릭한 다음 Enter 키를 누르세요."
+
+#: fission180/drawing_tools_ui.py
+msgid "{count} picked. Click more, or press Enter and click the point to move from (or type the distances)."
+msgstr "{count}개를 선택했습니다. 더 클릭하거나, Enter 키를 누르고 이동의 기준점을 클릭하세요(또는 거리를 입력하세요)."
+
+#: fission180/drawing_tools_ui.py
+msgid "{count} picked. Click more, then press Enter."
+msgstr "{count}개를 선택했습니다. 더 클릭한 다음 Enter 키를 누르세요."
+
+#: fission180/drawing_track.py
+msgid "A dimension on {sheets} is hidden: what it measured is gone from the part. Undo brings it back."
+msgid_plural "{n} dimensions on {sheets} are hidden: what they measured is gone from the part. Undo brings them back."
+msgstr[0] "{sheets}의 치수 {n}개를 숨겼습니다. 치수로 재던 부분이 부품에서 없어졌습니다. 실행 취소하면 되돌아옵니다."
+
+#: fission180/drawing_track.py
+msgid "A view on {sheets} is hidden: the part it showed was deleted. Undo brings it back."
+msgid_plural "{n} views on {sheets} are hidden: the part they showed was deleted. Undo brings them back."
+msgstr[0] "{sheets}의 뷰 {n}개를 숨겼습니다. 뷰에 표시되던 부품이 삭제되었습니다. 실행 취소하면 되돌아옵니다."
+
+#: fission180/drawing_ui.py
+msgid "A centre line midway between two parallel edges"
+msgstr "평행한 두 모서리의 한가운데에 놓는 중심선"
+
+#: fission180/drawing_ui.py
+msgid "A circle of a view, drawn larger"
+msgstr "뷰의 원 안쪽을 더 크게 그립니다"
+
+#: fission180/drawing_ui.py
+msgid "A dimension measures within one view: pick from the same view."
+msgstr "치수는 한 뷰 안에서 잽니다. 같은 뷰에서 선택하세요."
+
+#: fission180/drawing_ui.py
+msgid "A distance along the picked edge or points"
+msgstr "선택한 모서리나 점을 따라 잰 거리"
+
+#: fission180/drawing_ui.py
+msgid "A drawing of this design: views, dimensions and a title block on a sheet"
+msgstr "이 디자인의 도면: 시트 하나에 뷰, 치수, 표제란을 넣습니다"
+
+#: fission180/drawing_ui.py
+msgid "A horizontal or vertical distance"
+msgstr "수평 또는 수직 거리"
+
+#: fission180/drawing_ui.py
+msgid "A note on the sheet: click two corners, then type"
+msgstr "시트에 쓰는 노트입니다. 두 꼭짓점을 클릭한 다음 입력하세요"
+
+#: fission180/drawing_ui.py
+msgid "A numbered balloon pointing at a component (needs the parts list)"
+msgstr "구성요소를 가리키는 품번 기호(부품 목록 필요)"
+
+#: fission180/drawing_ui.py
+msgid "A parts list of the components a view shows, with balloons"
+msgstr "뷰에 보이는 구성요소의 부품 목록과 품번 기호"
+
+#: fission180/drawing_ui.py
+msgid "A picture of your own in the title block (PNG, JPEG...)"
+msgstr "표제란에 넣을 사용자 이미지(PNG, JPEG...)"
+
+#: fission180/drawing_ui.py
+msgid "A view of the design taken apart: an animation storyboard's end"
+msgstr "분해된 디자인의 뷰: 애니메이션 스토리보드의 끝 장면"
+
+#: fission180/drawing_ui.py
+msgid "A view square to a slanted edge: its face's true shape"
+msgstr "기울어진 모서리에 직각인 뷰: 면의 실제 모양을 보여 줍니다"
+
+#: fission180/drawing_ui.py
+msgid "Active (follows the design)"
+msgstr "활성(디자인을 따라감)"
+
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Aligned"
+msgstr "정렬 단면"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+#: fission180/sketch_tools_ui.py
+msgid "Aligned Dimension"
+msgstr "정렬 치수"
+
+#: fission180/drawing_ui.py
+msgid "All Sheets"
+msgstr "모든 시트"
+
+#: fission180/drawing_ui.py
+msgid "An exploded drawing: the design as a storyboard of the Animation workspace ends"
+msgstr "분해 도면: 애니메이션 작업공간의 스토리보드가 끝난 상태의 디자인을 그립니다"
+
+#: fission180/drawing_ui.py
+msgid "An isometric view cannot be dimensioned: its lengths are drawn shorter than they are. Dimension a front, top or side view."
+msgstr "등각 뷰에는 치수를 넣을 수 없습니다. 길이가 실제보다 짧게 그려지기 때문입니다. 정면, 윗면 또는 옆면 뷰에 치수를 넣으세요."
+
+#: fission180/drawing_ui.py
+#: fission180/parameters.py
+#: fission180/ribbon_config.py
+msgid "Angular Dimension"
+msgstr "각도 치수"
+
+#: fission180/drawing_ui.py
+msgid "Automatic (base, projected, iso)"
+msgstr "자동(기준, 투영, 등각)"
+
+#: fission180/drawing_ui.py
+msgid "Automatic Views"
+msgstr "자동 뷰"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Auxiliary View"
+msgstr "보조 투상도"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Balloon"
+msgstr "품번 기호"
+
+#: fission180/drawing_ui.py
+msgid "Balloon {item} placed. Click the next component, or Enter / Esc."
+msgstr "품번 기호 {item} 배치됨. 다음 구성요소를 클릭하거나 Enter 또는 Esc 키를 누르세요."
+
+#: fission180/drawing_ui.py
+msgid "Balloons number the parts list's rows: make the parts list first (TABLES > Parts List)."
+msgstr "품번 기호는 부품 목록의 행 번호를 표시합니다. 먼저 부품 목록을 만드세요(표 > 부품 목록)."
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Base View"
+msgstr "기준 뷰"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Break View"
+msgstr "파단 뷰"
+
+#: fission180/drawing_ui.py
+msgid "By the standard"
+msgstr "표준에 따름"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Center Mark"
+msgstr "중심 표시"
+
+#: fission180/drawing_ui.py
+msgid "Center marks"
+msgstr "중심 표시"
+
+#: fission180/drawing_ui.py
+#: fission180/loft_ui.py
+#: fission180/ribbon_config.py
+#: fission180/surface_ui.py
+msgid "Centerline"
+msgstr "중심선"
+
+#: fission180/drawing_ui.py
+msgid "Centreline added. Click two more edges, or Enter / Esc."
+msgstr "중심선을 추가했습니다. 모서리 두 개를 더 클릭하거나 Enter 또는 Esc 키를 누르세요."
+
+#: fission180/drawing_ui.py
+msgid "Change the gap, then OK."
+msgstr "간격을 변경한 다음 확인을 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Change the options, then OK."
+msgstr "옵션을 변경한 다음 확인을 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Change the selected view (or double-click a view)"
+msgstr "선택한 뷰를 변경합니다(또는 뷰를 더블클릭)"
+
+#: fission180/drawing_ui.py
+msgid "Change the text, then OK."
+msgstr "텍스트를 변경한 다음 확인을 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Choose where the file goes."
+msgstr "파일을 저장할 위치를 선택하세요."
+
+#: fission180/drawing_ui.py
+#: fission180/electronics_board3d_ui.py
+#: fission180/render_panels.py
+msgid "Choose..."
+msgstr "선택..."
+
+#: fission180/drawing_ui.py
+msgid "Click a circle or an arc."
+msgstr "원이나 호를 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click a second point away from the first one."
+msgstr "첫 번째 점에서 떨어진 두 번째 점을 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click a straight edge of a view."
+msgstr "뷰의 직선 모서리를 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click a straight edge of a view: the new view looks square to it."
+msgstr "뷰의 직선 모서리를 클릭하세요. 새 뷰는 그 모서리에 직각으로 봅니다."
+
+#: fission180/drawing_ui.py
+msgid "Click a straight edge, then click where the view goes."
+msgstr "직선 모서리를 클릭한 다음 뷰를 놓을 위치를 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click an arc or a circle."
+msgstr "호나 원을 클릭하세요."
+
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+msgid "Click an edge of a component on a view."
+msgstr "뷰에서 구성요소의 모서리를 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click an edge, a circle, or a point; Esc when done."
+msgstr "모서리, 원 또는 점을 클릭하세요. 끝나면 Esc 키를 누르세요."
+
+#: fission180/drawing_ui.py
+msgid "Click circles or arcs on the views; Enter or Esc when done."
+msgstr "뷰에서 원이나 호를 클릭하세요. 끝나면 Enter 또는 Esc 키를 누르세요."
+
+#: fission180/drawing_ui.py
+msgid "Click more points to bend the line, or Enter (or move away from the view) and click to place the section view."
+msgstr "선을 꺾으려면 점을 더 클릭하세요. 또는 Enter 키를 누르고(또는 뷰에서 멀리 옮기고) 클릭하여 단면 뷰를 배치하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click on a circle or an arc."
+msgstr "원이나 호를 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click on an edge of a component."
+msgstr "구성요소의 모서리를 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click on an edge, a circle or a point of a view."
+msgstr "뷰의 모서리, 원 또는 점을 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click the centre of the detail circle."
+msgstr "상세 원의 중심을 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click the circle's centre and size, then place the detail."
+msgstr "원의 중심과 크기를 클릭한 다음 상세 뷰를 배치하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click the first corner of the text box."
+msgstr "텍스트 상자의 첫 번째 꼭짓점을 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click the first of two edges that run side by side."
+msgstr "나란한 두 모서리 중 첫 번째를 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click the opposite corner (or drag to it)."
+msgstr "반대쪽 꼭짓점을 클릭하세요(또는 그곳까지 끌어 놓으세요)."
+
+#: fission180/drawing_ui.py
+msgid "Click the second point or edge."
+msgstr "두 번째 점이나 모서리를 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click the view and the two ends of the break first."
+msgstr "먼저 뷰와 파단의 양 끝을 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click the view to break."
+msgstr "파단할 뷰를 클릭하세요."
+
+#: fission180/drawing_ui.py
+#: fission180/tips/drawing.py
+msgid "Click the view to cut."
+msgstr "자를 뷰를 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click the view to project from."
+msgstr "투영할 뷰를 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click the view to take the detail from."
+msgstr "상세 뷰를 만들 뷰를 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click the view whose components the table lists."
+msgstr "표에 넣을 구성요소가 있는 뷰를 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click two corners of the text box first."
+msgstr "먼저 텍스트 상자의 두 꼭짓점을 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click where balloon {item} goes."
+msgstr "품번 기호 {item}을(를) 놓을 위치를 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click where the break ends."
+msgstr "파단이 끝나는 위치를 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click where the break starts."
+msgstr "파단이 시작되는 위치를 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click where the cut line ends."
+msgstr "절단선의 끝점을 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Click where the cut line starts (it snaps to points, centres and middles)."
+msgstr "절단선의 시작점을 클릭하세요(점, 중심, 중간점에 스냅됩니다)."
+
+#: fission180/drawing_ui.py
+msgid "Contents"
+msgstr "내용"
+
+#: fission180/drawing_ui.py
+msgid "Could not export: {error}"
+msgstr "내보내지 못했습니다: {error}"
+
+#: fission180/drawing_ui.py
+msgid "Could not find that circle's centre point: pick its edge instead."
+msgstr "그 원의 중심점을 찾지 못했습니다. 대신 원의 모서리를 선택하세요."
+
+#: fission180/drawing_ui.py
+msgid "Cross lines at the centre of circles and arcs"
+msgstr "원과 호의 중심에 십자선을 그립니다"
+
+#: fission180/drawing_ui.py
+msgid "Current Sheet"
+msgstr "현재 시트"
+
+#: fission180/drawing_ui.py
+msgid "Cut a view along a line and show the cut"
+msgstr "선을 따라 뷰를 자르고 절단면을 보여 줍니다"
+
+#: fission180/drawing_ui.py
+msgid "Delete what is selected on the sheet (a view takes its dimensions along) (Del)"
+msgstr "시트에서 선택한 항목을 삭제합니다. 뷰는 치수도 함께 삭제됩니다(Del)"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Detail View"
+msgstr "상세 뷰"
+
+#: fission180/drawing_ui.py
+#: fission180/parameters.py
+#: fission180/ribbon_config.py
+msgid "Diameter Dimension"
+msgstr "지름 치수"
+
+#: fission180/drawing_ui.py
+msgid "Distance ({unit})"
+msgstr "거리({unit})"
+
+#: fission180/drawing_ui.py
+msgid "Draw the cut line and place the section view first."
+msgstr "먼저 절단선을 그리고 단면 뷰를 배치하세요."
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_ui.py
+msgid "Drawing"
+msgstr "도면"
+
+#: fission180/drawing_ui.py
+#: fission180/text_ui.py
+msgid "Edit Text"
+msgstr "텍스트 편집"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Exploded View"
+msgstr "분해도"
+
+#: fission180/drawing_ui.py
+#: fission180/export_ui.py
+#: fission180/parameters_ui.py
+#: fission180/ribbon_config.py
+msgid "Export"
+msgstr "내보내기"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Export PDF"
+msgstr "PDF 내보내기"
+
+#: fission180/drawing_ui.py
+msgid "Export {format}"
+msgstr "{format} 내보내기"
+
+#: fission180/drawing_ui.py
+#: fission180/export_report_ui.py
+msgid "Exported {file}"
+msgstr "내보냄: {file}"
+
+#: fission180/drawing_ui.py
+msgid "Fill in the title block (or double-click it)"
+msgstr "표제란을 채웁니다(또는 표제란을 더블클릭)"
+
+#: fission180/drawing_ui.py
+msgid "Flat Pattern / {body}"
+msgstr "전개도 / {body}"
+
+#: fission180/drawing_ui.py
+msgid "From Animation..."
+msgstr "애니메이션에서..."
+
+#: fission180/drawing_ui.py
+msgid "From Design..."
+msgstr "디자인에서..."
+
+#: fission180/drawing_ui.py
+msgid "Full Assembly"
+msgstr "전체 조립품"
+
+#: fission180/drawing_ui.py
+msgctxt "between the two halves of a broken view"
+msgid "Gap"
+msgstr "간격"
+
+#: fission180/drawing_ui.py
+msgid "Give the file a name."
+msgstr "파일 이름을 지정하세요."
+
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Half"
+msgstr "반단면"
+
+#: fission180/drawing_ui.py
+msgid "Hatch the cut faces"
+msgstr "절단면 해칭"
+
+#: fission180/drawing_ui.py
+#: fission180/ecad/fab.py
+#: fission180/ecad/fab_view.py
+#: fission180/electronics_pcb_dialogs.py
+msgid "Holes"
+msgstr "구멍"
+
+#: fission180/drawing_ui.py
+msgctxt "the text at a view"
+msgid "Label"
+msgstr "레이블"
+
+#: fission180/drawing_ui.py
+msgid "Leave out the middle of a long view"
+msgstr "긴 뷰의 가운데를 생략합니다"
+
+#: fission180/drawing_ui.py
+msgid "Lengths, distances, angles, radii and diameters: the kind follows what you pick (D)"
+msgstr "길이, 거리, 각도, 반지름, 지름: 선택한 항목에 따라 종류가 정해집니다(D)"
+
+#: fission180/drawing_ui.py
+#: fission180/parameters.py
+#: fission180/ribbon_config.py
+msgid "Linear Dimension"
+msgstr "선형 치수"
+
+#: fission180/drawing_ui.py
+#: fission180/simulation_results_panels.py
+msgid "Logo"
+msgstr "로고"
+
+#: fission180/drawing_ui.py
+msgid "Manual (place the base view)"
+msgstr "수동(기준 뷰 직접 배치)"
+
+#: fission180/drawing_ui.py
+msgid "Move away from the centre to give the circle a size."
+msgstr "원의 크기를 정하려면 중심에서 멀리 옮기세요."
+
+#: fission180/drawing_ui.py
+msgid "Move away from the edge to the side to look from, then click."
+msgstr "모서리에서 바라볼 쪽으로 옮긴 다음 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Move away from the edge, then click to place the dimension."
+msgstr "모서리에서 멀리 옮긴 다음 클릭하여 치수를 배치하세요."
+
+#: fission180/drawing_ui.py
+msgid "Move off the edge to the side to look from, then click."
+msgstr "모서리에서 바라볼 쪽으로 옮긴 다음 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Move off the view to the side (or the corner) the new view should stand on, then click."
+msgstr "뷰에서 새 뷰를 놓을 쪽(또는 대각선 방향)으로 옮긴 다음 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Move out and click to set the size of the circle."
+msgstr "바깥쪽으로 옮긴 다음 클릭하여 원의 크기를 설정하세요."
+
+#: fission180/drawing_ui.py
+msgid "Move round the view and click to place a projected view; Enter or Esc when done."
+msgstr "뷰 둘레로 포인터를 옮긴 다음 클릭하여 투영 뷰를 배치하세요. 끝나면 Enter 또는 Esc 키를 누르세요."
+
+#: fission180/drawing_ui.py
+msgid "Move the detail view where you want it and click to place it."
+msgstr "상세 뷰를 원하는 위치로 옮긴 다음 클릭하여 배치하세요."
+
+#: fission180/drawing_ui.py
+msgid "Move the dimension where you want it and click to place it (or click a second edge)."
+msgstr "치수를 원하는 위치로 옮긴 다음 클릭하여 배치하세요(또는 두 번째 모서리를 클릭하세요)."
+
+#: fission180/drawing_ui.py
+msgid "Move the table where you want it and click to place its top left corner."
+msgstr "표를 원하는 위치로 옮긴 다음 클릭하여 왼쪽 위 꼭짓점을 놓으세요."
+
+#: fission180/drawing_ui.py
+msgid "Move the view where you want it and click to place it."
+msgstr "뷰를 원하는 위치로 옮긴 다음 클릭하여 배치하세요."
+
+#: fission180/drawing_ui.py
+msgid "Move to the side the section view goes and click to place it."
+msgstr "단면 뷰를 놓을 쪽으로 옮긴 다음 클릭하여 배치하세요."
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "New Drawing"
+msgstr "새 도면"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "New Drawing From Animation"
+msgstr "애니메이션에서 새 도면"
+
+#: fission180/drawing_ui.py
+msgid "No balloon for {parts}: this view does not show it (hidden behind other parts). Use TABLES > Balloon on a view that does."
+msgid_plural "No balloon for {parts}: this view does not show them (hidden behind other parts). Use TABLES > Balloon on a view that does."
+msgstr[0] "품번 기호를 붙이지 않은 부품: {parts}. 이 뷰에서는 다른 부품 뒤에 숨어 보이지 않습니다. 부품이 보이는 뷰에서 표 > 품번 기호를 사용하세요."
+
+#: fission180/drawing_ui.py
+msgid "Objects to Cut"
+msgstr "자를 객체"
+
+#: fission180/drawing_ui.py
+msgctxt "section view"
+msgid "Offset"
+msgstr "계단 단면"
+
+#: fission180/drawing_ui.py
+msgid "Open a drawing first: File > New Drawing, or double-click one in the browser."
+msgstr "먼저 도면을 여세요: 파일 > 새 도면을 선택하거나 브라우저에서 도면을 더블클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Open or make a design first."
+msgstr "먼저 디자인을 열거나 만드세요."
+
+#: fission180/drawing_ui.py
+msgid "Open the {format} afterwards"
+msgstr "완료 후 {format} 열기"
+
+#: fission180/drawing_ui.py
+#: fission180/form_entries.py
+#: fission180/manufacture_setup_ui.py
+#: fission180/pattern_ui.py
+msgid "Orientation"
+msgstr "배치 방향"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+#: fission180/search_ui.py
+msgid "Parts List"
+msgstr "부품 목록"
+
+#: fission180/drawing_ui.py
+msgid "Parts list with {n} row and {balloons}. OK to finish."
+msgid_plural "Parts list with {n} rows and {balloons}. OK to finish."
+msgstr[0] "행 {n}개, {balloons}가 있는 부품 목록입니다. 완료하려면 확인을 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Parts without a tick are drawn whole (screws, pins, shafts)"
+msgstr "체크하지 않은 부품은 자르지 않고 그대로 그립니다(나사, 핀, 축)"
+
+#: fission180/drawing_ui.py
+msgid "Pick a base, projected or section view (not a detail view)."
+msgstr "기준 뷰, 투영 뷰 또는 단면 뷰를 선택하세요(상세 뷰 제외)."
+
+#: fission180/drawing_ui.py
+msgid "Pick a base, projected or section view."
+msgstr "기준 뷰, 투영 뷰 또는 단면 뷰를 선택하세요."
+
+#: fission180/drawing_ui.py
+msgid "Pick an edge of a view seen square (an isometric view's edges are foreshortened)."
+msgstr "면을 똑바로 보는 뷰의 모서리를 선택하세요(등각 뷰의 모서리는 실제보다 짧게 보입니다)."
+
+#: fission180/drawing_ui.py
+msgid "Pictures (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.svg *.webp)"
+msgstr "이미지 (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.svg *.webp)"
+
+#: fission180/drawing_ui.py
+msgid "Place a base view first (CREATE > Base View)."
+msgstr "먼저 기준 뷰를 배치하세요(만들기 > 기준 뷰)."
+
+#: fission180/drawing_ui.py
+msgid "Place a base view first: the parts list lists what it shows."
+msgstr "먼저 기준 뷰를 배치하세요. 부품 목록에는 그 뷰에 보이는 항목이 나열됩니다."
+
+#: fission180/drawing_ui.py
+msgid "Placed."
+msgstr "배치했습니다."
+
+#: fission180/drawing_ui.py
+msgid "Placed. Change Style or Scale later by double-clicking the view; OK."
+msgstr "배치했습니다. 스타일이나 척도는 나중에 뷰를 더블클릭하여 변경할 수 있습니다. 확인을 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Placed. Click to place another one; Enter or Esc when done."
+msgstr "배치했습니다. 다른 뷰를 배치하려면 클릭하세요. 끝나면 Enter 또는 Esc 키를 누르세요."
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Projected View"
+msgstr "투영 뷰"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Radius Dimension"
+msgstr "반지름 치수"
+
+#: fission180/drawing_ui.py
+msgid "Representation"
+msgstr "표현"
+
+#: fission180/drawing_ui.py
+msgid "Round Cuts"
+msgstr "둥근 잘라내기"
+
+#: fission180/drawing_ui.py
+msgid "Round Extrudes"
+msgstr "둥근 돌출"
+
+#: fission180/drawing_ui.py
+msgid "Scope"
+msgstr "적용 범위"
+
+#: fission180/drawing_ui.py
+msgid "Section Depth"
+msgstr "단면 깊이"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Section View"
+msgstr "단면 뷰"
+
+#: fission180/drawing_ui.py
+msgid "Select one view on the sheet (or double-click it)."
+msgstr "시트에서 뷰 하나를 선택하세요(또는 뷰를 더블클릭하세요)."
+
+#: fission180/drawing_ui.py
+msgid "Select views, dimensions, text or balloons on the sheet, then Delete."
+msgstr "시트에서 뷰, 치수, 텍스트 또는 품번 기호를 선택한 다음 삭제를 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Sheet Size"
+msgstr "시트 크기"
+
+#: fission180/drawing_ui.py
+msgid "Show the view label"
+msgstr "뷰 레이블 표시"
+
+#: fission180/drawing_ui.py
+#: fission180/simulation_results_panels.py
+msgid "Style"
+msgstr "스타일"
+
+#: fission180/drawing_ui.py
+msgid "Tangent Edges"
+msgstr "접선 모서리"
+
+#: fission180/drawing_ui.py
+msgid "Template"
+msgstr "템플릿"
+
+#: fission180/drawing_ui.py
+msgid "That circle already has a centre mark."
+msgstr "그 원에는 이미 중심 표시가 있습니다."
+
+#: fission180/drawing_ui.py
+msgid "That is not one of the parts list's components."
+msgstr "부품 목록에 있는 구성요소가 아닙니다."
+
+#: fission180/drawing_ui.py
+msgid "That is not something a diameter dimension measures."
+msgstr "지름 치수로 잴 수 없는 항목입니다."
+
+#: fission180/drawing_ui.py
+msgid "That is not something a linear dimension measures."
+msgstr "선형 치수로 잴 수 없는 항목입니다."
+
+#: fission180/drawing_ui.py
+msgid "That is not something a radius dimension measures."
+msgstr "반지름 치수로 잴 수 없는 항목입니다."
+
+#: fission180/drawing_ui.py
+msgid "That is not something an aligned dimension measures."
+msgstr "정렬 치수로 잴 수 없는 항목입니다."
+
+#: fission180/drawing_ui.py
+msgid "That is not something an angular dimension measures."
+msgstr "각도 치수로 잴 수 없는 항목입니다."
+
+#: fission180/drawing_ui.py
+msgid "The angle between two edges"
+msgstr "두 모서리 사이의 각도"
+
+#: fission180/drawing_ui.py
+msgid "The automatic views could not be made ({error}). Place them yourself: CREATE > Base View, then Projected View."
+msgstr "자동 뷰를 만들지 못했습니다({error}). 직접 배치하세요: 만들기 > 기준 뷰, 그다음 투영 뷰."
+
+#: fission180/drawing_ui.py
+msgid "The circle shows nothing of the part: click its centre again, over the part's lines."
+msgstr "원 안에 부품이 보이지 않습니다. 부품의 선 위에서 원의 중심을 다시 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "The components a view shows, listed with item numbers, and a balloon on each"
+msgstr "뷰에 보이는 구성요소를 품번과 함께 나열하고 각각 품번 기호를 붙입니다"
+
+#: fission180/drawing_ui.py
+msgid "The configuration could not be shown: {error}"
+msgstr "구성을 표시하지 못했습니다: {error}"
+
+#: fission180/drawing_ui.py
+msgid "The design has no solid bodies to draw."
+msgstr "디자인에 그릴 솔리드 바디가 없습니다."
+
+#: fission180/drawing_ui.py
+msgid "The design has no storyboard named \"{storyboard}\": the view shows the design as it is."
+msgstr "디자인에 이름이 “{storyboard}”인 스토리보드가 없습니다. 뷰에는 디자인이 있는 그대로 표시됩니다."
+
+#: fission180/drawing_ui.py
+msgid "The design is too big for this sheet even at the smallest scale: the views overlap. Choose a bigger sheet, or scale the base view down (double-click it)."
+msgstr "디자인이 이 시트에 비해 너무 커서 가장 작은 척도에서도 뷰가 겹칩니다. 더 큰 시트를 선택하거나 기준 뷰의 척도를 줄이세요(뷰를 더블클릭)."
+
+#: fission180/drawing_ui.py
+msgid "The diameter of a circle or arc"
+msgstr "원이나 호의 지름"
+
+#: fission180/drawing_ui.py
+msgid "The first view of the design on the sheet"
+msgstr "시트에 놓는 디자인의 첫 뷰"
+
+#: fission180/drawing_ui.py
+msgid "The logo could not be used: {error}"
+msgstr "로고를 사용하지 못했습니다: {error}"
+
+#: fission180/drawing_ui.py
+msgid "The radius of an arc or circle"
+msgstr "호나 원의 반지름"
+
+#: fission180/drawing_ui.py
+msgid "The sheet as a DXF file (for CAD and laser cutters)"
+msgstr "시트를 DXF 파일로 저장합니다(CAD 및 레이저 절단기용)"
+
+#: fission180/drawing_ui.py
+msgid "The sheet as a PDF file"
+msgstr "시트를 PDF 파일로 저장합니다"
+
+#: fission180/drawing_ui.py
+msgid "The storyboard could not be shown: {error}"
+msgstr "스토리보드를 표시하지 못했습니다: {error}"
+
+#: fission180/drawing_ui.py
+msgid "There is no folder {folder}: choose one that exists (Browse...)."
+msgstr "{folder} 폴더가 없습니다. 있는 폴더를 선택하세요(찾아보기...)."
+
+#: fission180/drawing_ui.py
+msgid "There is nothing to draw yet: the design has no solid bodies. Make a body first, then File > New Drawing."
+msgstr "아직 그릴 것이 없습니다. 디자인에 솔리드 바디가 없습니다. 먼저 바디를 만든 다음 파일 > 새 도면을 선택하세요."
+
+#: fission180/drawing_ui.py
+msgid "This sheet has no title block."
+msgstr "이 시트에는 표제란이 없습니다."
+
+#: fission180/drawing_ui.py
+msgid "This view already has a {side} view. Move to another side or to a corner (an isometric view)."
+msgstr "이 뷰에는 이미 {side} 뷰가 있습니다. 다른 쪽이나 대각선 방향(등각 뷰)으로 옮기세요."
+
+#: fission180/drawing_ui.py
+msgid "Thread Edges"
+msgstr "나사산 모서리"
+
+#: fission180/drawing_ui.py
+#: fission180/ribbon_config.py
+msgid "Title Block"
+msgstr "표제란"
+
+#: fission180/drawing_ui.py
+msgid "Two points of the cut line are the same: click again."
+msgstr "절단선의 두 점이 같습니다. 다시 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Type a scale like 1:2 or 2:1."
+msgstr "1:2 또는 2:1 같은 척도를 입력하세요."
+
+#: fission180/drawing_ui.py
+msgid "Type into the fields; OK keeps them."
+msgstr "필드에 입력하세요. 유지하려면 확인을 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "Type some text (or Cancel)."
+msgstr "텍스트를 입력하세요(또는 취소)."
+
+#: fission180/drawing_ui.py
+msgid "Type the text, then OK."
+msgstr "텍스트를 입력한 다음 확인을 클릭하세요."
+
+#: fission180/drawing_ui.py
+msgid "View label"
+msgstr "뷰 레이블"
+
+#: fission180/drawing_ui.py
+msgid "View Set"
+msgstr "뷰 세트"
+
+#: fission180/drawing_ui.py
+msgid "Views"
+msgstr "뷰"
+
+#: fission180/drawing_ui.py
+msgid "Views made from the base view: move round it and click"
+msgstr "기준 뷰에서 만드는 뷰입니다. 기준 뷰 둘레로 포인터를 옮겨 클릭하세요"
+
+#: fission180/drawing_ui.py
+msgid "Visible Only"
+msgstr "보이는 항목만"
+
+#: fission180/drawing_ui.py
+msgid "{component} has no solid body to draw yet. Make a body in it first, or choose File > New Drawing for the whole design."
+msgstr "“{component}” 구성요소에 아직 그릴 솔리드 바디가 없습니다. 먼저 구성요소 안에 바디를 만들거나, 전체 디자인의 도면을 만들려면 파일 > 새 도면을 선택하세요."
+
+#: fission180/drawing_ui.py
+msgid "{n} balloon"
+msgid_plural "{n} balloons"
+msgstr[0] "품번 기호 {n}개"
+
+#: fission180/drawing_ui.py
+msgid "{n} centre mark. Click more, or Enter / Esc."
+msgid_plural "{n} centre marks. Click more, or Enter / Esc."
+msgstr[0] "중심 표시 {n}개. 더 클릭하거나 Enter 또는 Esc 키를 누르세요."
+
+#: fission180/drawing_wait.py
+msgid "What takes long: the modeled thread of a part. With Modeled off (double-click the Thread step) a thread is drawn at once, as thin lines."
+msgid_plural "What takes long: the modeled threads of {n} parts. With Modeled off (double-click the Thread step) a thread is drawn at once, as thin lines."
+msgstr[0] "오래 걸리는 이유: 부품 {n}개의 모델링된 나사산. 모델링됨을 끄면(나사산 단계를 더블클릭) 나사산이 가는 선으로 바로 그려집니다."
+
+#: fission180/drawing_wait.py
+msgid "Working out the lines of this drawing, {seconds} s so far. You can go on meanwhile."
+msgstr "이 도면의 선을 계산하는 중입니다. 지금까지 {seconds}초 걸렸습니다. 그동안 다른 작업을 계속할 수 있습니다."
+
+#: fission180/sheet_files.py
+msgid "it is a formula whose result is not in the file: open the file in the spreadsheet program and save it once"
+msgstr "결과가 파일에 들어 있지 않은 수식입니다. 스프레드시트 프로그램에서 파일을 열고 한 번 저장하세요"
+
+#: fission180/sheet_files.py
+msgid "it is merged with {cell} ({content}): split the cells and fill each one"
+msgstr "{cell} 셀({content})과 병합되어 있습니다. 셀 병합을 해제하고 각 셀을 채우세요"
+
+#: fission180/sheet_files.py
+msgid "The file could not be read: {error} (is it open in the spreadsheet program? Close it there first)"
+msgstr "파일을 읽지 못했습니다: {error} (스프레드시트 프로그램에서 열려 있나요? 먼저 거기서 닫으세요)"
+
+#: fission180/sheet_files.py
+msgid "The file could not be written: {error} (is it open in the spreadsheet program?)"
+msgstr "파일을 쓰지 못했습니다: {error} (스프레드시트 프로그램에서 열려 있나요?)"
+
+#: fission180/sheet_files.py
+msgid "The file has no sheet."
+msgstr "파일에 시트가 없습니다."
+
+#: fission180/sheet_files.py
+msgid "the file is damaged there"
+msgstr "파일의 이 부분이 손상되었습니다"
+
+#: fission180/sheet_files.py
+msgid "The file is damaged, or no XLSX file."
+msgstr "파일이 손상되었거나 XLSX 파일이 아닙니다."
+
+#: fission180/sheet_files.py
+msgid "The file is damaged, or no XLSX file: {error}"
+msgstr "파일이 손상되었거나 XLSX 파일이 아닙니다: {error}"
+
+#: fission180/sheet_files.py
+msgid "The file is damaged: {error}"
+msgstr "파일이 손상되었습니다: {error}"
+
+#: fission180/sheet_files.py
+msgid "The file is not a plain XLSX file."
+msgstr "일반 XLSX 파일이 아닙니다."
+
+#: fission180/sheet_files.py
+msgid "The file is too big to be a configuration table."
+msgstr "구성 표로 쓰기에는 파일이 너무 큽니다."
+
+#: fission180/sheet_files.py
+msgid "The sheet '{name}' is read, not {others}, which has a table too."
+msgstr "“{name}” 시트를 읽습니다. 표가 있는 다른 시트({others})는 읽지 않습니다."
+
+#: fission180/sheet_files.py
+msgid "the spreadsheet made a date of it: format the cell as Text and type it again"
+msgstr "스프레드시트가 날짜로 바꾸었습니다. 셀 서식을 텍스트로 지정하고 다시 입력하세요"
+
+#: fission180/sheet_files.py
+msgid "the spreadsheet says {error} there"
+msgstr "스프레드시트의 이 셀에 {error} 오류가 있습니다"
+
+#: fission180/sheet_files.py
+msgid "The table in the file is too big (over {max_lines} lines or {max_columns} columns)."
+msgstr "파일의 표가 너무 큽니다({max_lines}행 또는 {max_columns}열 초과)."
+
+#: fission180/sheet_files.py
+msgid "This is an old Excel file (.xls) or one with a password: save it as XLSX without one."
+msgstr "이전 형식의 Excel 파일(.xls)이거나 암호가 있는 파일입니다. 암호 없이 XLSX로 저장하세요."
+
+#: fission180/sheet_files.py
+msgid "This is no CSV file: save the table as CSV or as XLSX first."
+msgstr "CSV 파일이 아닙니다. 먼저 표를 CSV 또는 XLSX로 저장하세요."
+
+#: fission180/sheet_files.py
+msgid "This is no XLSX file: save the table as XLSX or as CSV first."
+msgstr "XLSX 파일이 아닙니다. 먼저 표를 XLSX 또는 CSV로 저장하세요."

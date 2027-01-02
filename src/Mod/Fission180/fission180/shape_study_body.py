@@ -12,12 +12,14 @@ from . import shape_setup, shape_study, shape_study_check
 from . import shape_study_core as score
 from . import simulation as sim
 from . import simulation_core as core
+from .i18n import tr
 
 SimulationError = core.SimulationError
 TYPE = "ShapeOptimized"  # Fission180Type of the step
 KINDS = ("solid", "mesh")
-NOT_FINISHED = {score.TOO_WEAK: " (too weak)", score.MOVES: " (moves too far)", score.NOT_KNOWN: " (not checked)", score.POOR: " (poor shape)",
-                score.NOT_ASKED: " (not as asked)"}
+# (behind the name of the new body, which the design keeps)
+NOT_FINISHED = {score.TOO_WEAK: " (too weak)", score.MOVES: " (moves too far)", score.NOT_KNOWN: " (not checked)", score.POOR: " (poor shape)",  # no-tr
+                score.NOT_ASKED: " (not as asked)"}  # no-tr
 STUDY_LINK = "Fission180ShapeStudy"  # on the step: the study it came from
 SAFETY_PROP = "Fission180ShapeSafety"  # on the step: the safety factor it was made for
 
@@ -101,7 +103,7 @@ def _mesh_body(doc, mesh, label, container):
     import numpy as np
 
     if mesh is None:
-        raise SimulationError("There is no surface to make a mesh of.")
+        raise SimulationError(tr("There is no surface to make a mesh of."))
     points, triangles = np.asarray(mesh[0], float), np.asarray(mesh[1], int)
     made = Mesh.Mesh(points[triangles].reshape(-1, 3).tolist())
     place = container.getGlobalPlacement() if container is not None else None
@@ -112,7 +114,7 @@ def _mesh_body(doc, mesh, label, container):
 
 def create(study, kind="solid", check=True):
     """`put` as one undo step."""
-    made = transactions.step(study.Document, "Create Optimized Body", put, study, kind, check)
+    made = transactions.step(study.Document, tr("Create Optimized Body"), put, study, kind, check)
     log("%s: %s made" % (study.Label, made[0].Label))
     return made
 
@@ -122,9 +124,9 @@ def put(study, kind="solid", check=True):
     with a solid, also the Static Stress study (made and set up; the caller solves it)."""
     solid = shape_study.solid_of(study)
     if kind not in KINDS:
-        raise SimulationError("A body is one of solid, mesh.")
+        raise SimulationError("A body is one of solid, mesh.")  # no-tr
     if solid is None:
-        raise SimulationError("Solve the study first: there is no new shape yet.")
+        raise SimulationError(tr("Solve the study first: there is no new shape yet."))
     doc = study.Document
     original = doc.getObject(shape_study.found(study).get("body") or "")
     original = original if original is not None and bodies.is_body(original) else None
@@ -144,7 +146,7 @@ def put(study, kind="solid", check=True):
         size = float((shape_study.found(study).get("new") or {}).get("element") or 0.0)  # (the mesh its numbers come from)
         there = {s.Name for s in sim.studies(doc)}
         try:
-            checked, _notes = shape_study_check.make_study(doc, body, setup, "Check of %s" % body.Label, element_size=size)
+            checked, _notes = shape_study_check.make_study(doc, body, setup, "Check of %s" % body.Label, element_size=size)  # no-tr (a name that the design keeps)
         except SimulationError as exc:
             if state != score.UNKNOWN:
                 raise

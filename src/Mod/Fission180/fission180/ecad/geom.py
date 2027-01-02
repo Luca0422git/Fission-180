@@ -28,7 +28,7 @@ class Shape:
     def __init__(self, points, radius=0, filled=False, holes=()):
         points = tuple(points)
         if not points:
-            raise ValueError("a shape needs a point")
+            raise ValueError("a shape needs a point")  # no-tr
         if filled:
             if len(points) > 1 and points[0] == points[-1]:
                 points = points[:-1]
@@ -43,7 +43,7 @@ class Shape:
     def __repr__(self):
         shown = ", ".join("(%s, %s)" % p for p in self.points[:4]) + (", ..." if len(self.points) > 4 else "")
         return "Shape([%s], %s%s%s)" % (
-            shown, self.radius, ", filled" if self.filled else "", ", %d holes" % len(self.holes) if self.holes else "")
+            shown, self.radius, ", filled" if self.filled else "", ", %d holes" % len(self.holes) if self.holes else "")  # no-tr
 
     def __eq__(self, other):
         return isinstance(other, Shape) and self._all() == other._all()

@@ -40,6 +40,7 @@ import FreeCAD as App
 
 from . import bodies, curves, extrude, stood
 from . import blend_beside, merge_faces
+from .i18n import tjoin, tr
 
 KINDS = ("rib", "web")
 SIDES = ("symmetric", "one_side")
@@ -85,7 +86,7 @@ def options_with_defaults(options):
         ("thickness_at", THICKNESS_AT),
     ):
         if merged[name] not in allowed:
-            raise RibError("unknown %s %r" % (name, merged[name]))
+            raise RibError("unknown %s %r" % (name, merged[name]))  # no-tr
     for name in ("thickness", "depth", "draft_angle", "fillet"):
         merged[name] = float(merged[name])
     for name in ("flip_side", "flip", "extend", "chain", "flip_pull"):
@@ -95,17 +96,18 @@ def options_with_defaults(options):
 
 def check_options(options):
     if options["thickness"] <= 1e-6:
-        raise RibError("The thickness must be more than 0.")
+        raise RibError(tr("The thickness must be more than 0."))
     if options["depth_type"] == "depth" and options["depth"] <= 1e-6:
-        raise RibError("The depth must be more than 0.")
+        raise RibError(tr("The depth must be more than 0."))
     if not -1e-9 <= options["draft_angle"] <= MAX_DRAFT:
-        raise RibError("The draft angle must be from 0 to %g degrees." % MAX_DRAFT)
+        raise RibError(tr("The draft angle must be from 0 to {angle} degrees.", angle="%g" % MAX_DRAFT))
     if options["fillet"] < -1e-9:
-        raise RibError("The fillet radius cannot be less than 0.")
+        raise RibError(tr("The fillet radius cannot be less than 0."))
 
 
-def word(options):
-    return "web" if options["kind"] == "web" else "rib"
+def _which(options, of_rib, of_web):
+    """The text for a rib or the one for a web (whole sentences: languages bend both words)."""
+    return of_web if options["kind"] == "web" else of_rib
 
 
 # -- the curves and their plane ------------------------------------------------------------------
@@ -113,13 +115,13 @@ def sketch_of(refs):
     """The one sketch all curves belong to (its plane is the rib's plane)."""
     refs = curves.normalize(refs)
     if not refs:
-        raise RibError("Select a curve: click an open sketch line or arc.")
+        raise RibError(tr("Select a curve: click an open sketch line or arc."))
     objs = {obj.Name: obj for obj, _ in refs}
     if len(objs) != 1:
-        raise RibError("Pick curves of one sketch: they must lie in one plane.")
+        raise RibError(tr("Pick curves of one sketch: they must lie in one plane."))
     obj = list(objs.values())[0]
     if not is_sketch(obj):
-        raise RibError("Pick sketch curves: a rib is drawn as an open line in a sketch.")
+        raise RibError(tr("Pick sketch curves: a rib is drawn as an open line in a sketch."))
     return obj
 
 
@@ -272,7 +274,7 @@ def _stub(point, direction, length):
     return Part.LineSegment(point, point + direction * length).toShape()
 
 
-def _keep_touching(pieces, touch, far, word_):
+def _keep_touching(pieces, touch, far, options):
     """Pieces of (region - part) that touch the curve; refuse ones that run off to the far
     end (nothing stopped them: To Next found no face)."""
     kept = []
@@ -286,8 +288,11 @@ def _keep_touching(pieces, touch, far, word_):
             try:
                 if piece.distToShape(far)[0] < 1e-5:
                     raise RibError(
-                        "The %s does not reach a face of the part in this direction. Flip it, "
-                        "or use Depth." % word_
+                        _which(
+                            options,
+                            tr("The rib does not reach a face of the part in this direction. Flip it, or use Depth."),
+                            tr("The web does not reach a face of the part in this direction. Flip it, or use Depth."),
+                        )
                     )
             except RibError:
                 raise
@@ -306,12 +311,12 @@ def _rib_tool(refs, options, base):
     try:
         path = curves.Path(curves.refs_edges(refs))
     except curves.CurveError as exc:
-        raise RibError("Rib curve: %s" % exc)
+        raise RibError(tr("Rib curve: {error}", error=str(exc)))
     if path.closed:
-        raise RibError("A rib curve must be open (a line or an arc, not a closed loop).")
+        raise RibError(tr("A rib curve must be open (a line or an arc, not a closed loop)."))
     chord = path.end - path.start
     if chord.Length < TOL:
-        raise RibError("The rib curve starts and ends at the same point. Draw an open curve.")
+        raise RibError(tr("The rib curve starts and ends at the same point. Draw an open curve."))
     chord.normalize()
     side = normal.cross(chord)
     side.normalize()
@@ -354,27 +359,27 @@ def _rib_tool(refs, options, base):
         )
         face = Part.Face(loop)
     except Exception as exc:
-        raise RibError("The rib's outline cannot be made from this curve (%s)." % exc)
+        raise RibError(tr("The rib's outline cannot be made from this curve ({error}).", error=str(exc)))
     touch = curves.Path(path.edges).wire()
     if options["depth_type"] == "to_next":
         # Like Fusion, the outline is found in the sketch plane: the band from the curve up to
         # where the plane cuts the part. (Cutting the thickened band by the part instead left
         # the rib unbounded wherever its thickness reached past the part's side.)
         if base is None:
-            raise RibError("To Next needs a part to grow to. Use Depth, or make the part first.")
+            raise RibError(tr("To Next needs a part to grow to. Use Depth, or make the part first."))
         section = _plane_section(base, origin, normal, reach)
         if section is None:
             raise RibError(
-                "The sketch plane does not cut the part, so there is nothing for the rib to "
-                "reach. Draw the rib on a plane through the part, or use Depth."
+                tr("The sketch plane does not cut the part, so there is nothing for the rib to "
+                "reach. Draw the rib on a plane through the part, or use Depth.")
             )
         try:
             pieces = face.cut(section).Faces
         except Exception as exc:
-            raise RibError("The rib's outline cannot be found (%s)." % exc)
-        kept = _keep_touching(pieces, touch, far, "rib")
+            raise RibError(tr("The rib's outline cannot be found ({error}).", error=str(exc)))
+        kept = _keep_touching(pieces, touch, far, options)
         if not kept:
-            raise RibError("The rib curve lies inside the part: there is nothing to fill. Flip it.")
+            raise RibError(tr("The rib curve lies inside the part: there is nothing to fill. Flip it."))
         kept = _to_both_sides(base, origin, normal, reach, options, face, section, touch, far, kept)
         face = kept[0] if len(kept) == 1 else kept[0].fuse(kept[1:])
     if _drafted(options):
@@ -384,7 +389,7 @@ def _rib_tool(refs, options, base):
         slab = _thicken(face, normal, options)
     if options["depth_type"] == "depth" and base is not None:
         if slab.distToShape(base)[0] > 1e-5:
-            raise RibError("The rib does not touch the part. Move the curve onto the part.")
+            raise RibError(tr("The rib does not touch the part. Move the curve onto the part."))
     return slab
 
 
@@ -411,7 +416,7 @@ def _to_both_sides(base, origin, normal, reach, options, face, section, touch, f
             common = common.common(side)
         if not common.Faces:
             return kept
-        wider = _keep_touching(face.cut(common).Faces, touch, far, "rib")
+        wider = _keep_touching(face.cut(common).Faces, touch, far, options)
         before = Part.Compound(kept)
         grown = sum(f.Area for f in wider) - before.Area
         # (a thin rim round the outline, not a way out through the part)
@@ -456,7 +461,7 @@ def _thicken(face, normal, options):
         solid = face.extrude(normal * (t * sign))
     solids = solid.Solids
     if not solids:
-        raise RibError("The rib cannot be made this thick.")
+        raise RibError(tr("The rib cannot be made this thick."))
     return _fuse(solids)
 
 
@@ -475,7 +480,7 @@ def _pull(options, default, sketch):
         try:
             pull = drafting.pull_direction(tuple(ref))
         except drafting.DraftError as exc:
-            raise RibError("Pull direction: %s" % exc)
+            raise RibError(tr("Pull direction: {error}", error=str(exc)))
         body = owner_body(sketch)
         if body is not None:
             pull = stood.place_of(body).Rotation.multVec(pull)
@@ -495,7 +500,7 @@ def _h_range(shape, origin, d):
             points = [v.Point for v in edge.Vertexes]
         values.extend((p - origin).dot(d) for p in points)
     if not values:
-        raise RibError("The rib's outline is empty.")
+        raise RibError(tr("The rib's outline is empty."))
     return min(values), max(values)
 
 
@@ -513,19 +518,33 @@ def _widths(options, low, high, part_low):
         return t - slope * (h - ref)
 
     if width(high) <= 0.02 * t:
-        raise RibError(
-            "With a %g degree draft the %s would come to an edge before its end (%.2f mm "
-            "high, %.2f mm thick at the %s). Use a smaller draft angle, a thicker %s, or "
-            "measure the thickness at the other end."
-            % (
-                options["draft_angle"],
-                word(options),
-                high - low,
-                t,
-                "bottom" if at_part else "top",
-                word(options),
+        given = {
+            "angle": "%g" % options["draft_angle"],
+            "height": "%.2f" % (high - low),
+            "thickness": "%.2f" % t,
+        }
+        if at_part:
+            why = _which(
+                options,
+                tr("With a {angle} degree draft the rib would come to an edge before its end ({height} mm "
+                   "high, {thickness} mm thick at the bottom).", **given),
+                tr("With a {angle} degree draft the web would come to an edge before its end ({height} mm "
+                   "high, {thickness} mm thick at the bottom).", **given),
             )
+        else:
+            why = _which(
+                options,
+                tr("With a {angle} degree draft the rib would come to an edge before its end ({height} mm "
+                   "high, {thickness} mm thick at the top).", **given),
+                tr("With a {angle} degree draft the web would come to an edge before its end ({height} mm "
+                   "high, {thickness} mm thick at the top).", **given),
+            )
+        advice = _which(
+            options,
+            tr("Use a smaller draft angle, a thicker rib, or measure the thickness at the other end."),
+            tr("Use a smaller draft angle, a thicker web, or measure the thickness at the other end."),
         )
+        raise RibError(tjoin(" ", [why, advice]))
     return width
 
 
@@ -546,9 +565,9 @@ def _drafted_rib(face, normal, origin, pull, options, toward):
     d = pull - normal * pull.dot(normal)
     if d.Length < 0.2:
         raise RibError(
-            "The pull direction runs across the rib's sketch plane: a rib's sides can only be "
+            tr("The pull direction runs across the rib's sketch plane: a rib's sides can only be "
             "drafted along it. Pick a plane or face square to the sketch plane, or set the "
-            "draft to 0."
+            "draft to 0.")
         )
     d.normalize()
     low, high = _h_range(face, origin, d)
@@ -573,9 +592,9 @@ def _drafted_rib(face, normal, origin, pull, options, toward):
     try:
         solid = slab.common(wedge)
     except Exception as exc:
-        raise RibError("The drafted rib cannot be made (%s)." % exc)
+        raise RibError(tr("The drafted rib cannot be made ({error}).", error=str(exc)))
     if not solid.Solids:
-        raise RibError("The drafted rib cannot be made: try a smaller draft angle.")
+        raise RibError(tr("The drafted rib cannot be made: try a smaller draft angle."))
     return _fuse(solid.Solids)
 
 
@@ -623,7 +642,7 @@ def _band(edge, normal, left, right):
         r_left = r + left if outward else r - left
         r_right = r - right if outward else r + right
         if r_left <= 1e-6 or r_right <= 1e-6:
-            raise RibError("The thickness is bigger than an arc's radius. Make it thinner.")
+            raise RibError(tr("The thickness is bigger than an arc's radius. Make it thinner."))
         u0, u1 = edge.FirstParameter, edge.LastParameter
         inner = Part.Circle(center, axis, min(r_left, r_right))
         outer = Part.Circle(center, axis, max(r_left, r_right))
@@ -635,11 +654,11 @@ def _band(edge, normal, left, right):
         ]
         return Part.Face(Part.Wire(Part.__sortEdges__([e_in, e_out] + caps)))
     if abs(left - right) > 1e-9:
-        raise RibError("One Side works with lines and arcs. Use Symmetric for this curve.")
+        raise RibError(tr("One Side works with lines and arcs. Use Symmetric for this curve."))
     shape = Part.Wire([edge]).makeOffset2D(left, 2, True, True)
     faces = shape.Faces
     if not faces:
-        raise RibError("This curve cannot be thickened. Use lines and arcs.")
+        raise RibError(tr("This curve cannot be thickened. Use lines and arcs."))
     return faces[0]
 
 
@@ -675,13 +694,13 @@ def _drafted_web(refs, options, base, pieces, normal, direction, length, sketch)
     along = pull.dot(normal)
     if abs(along) < 0.2:
         raise RibError(
-            "The pull direction runs along the web's sketch plane: a web's sides can only be "
+            tr("The pull direction runs along the web's sketch plane: a web's sides can only be "
             "drafted across it. Pick a plane or face parallel to the sketch plane, or set the "
-            "draft to 0."
+            "draft to 0.")
         )
     for edge in pieces:
         if edge.Curve.TypeId not in ("Part::GeomLine", "Part::GeomLineSegment", "Part::GeomCircle"):
-            raise RibError("A drafted web takes lines and arcs only. Set the draft to 0.")
+            raise RibError(tr("A drafted web takes lines and arcs only. Set the draft to 0."))
     d = normal * (1.0 if along > 0 else -1.0)  # heights are measured square to the plane
     plain = dict(options, draft_angle=0.0)
     undrafted = _web_tool(refs, plain, base)
@@ -707,11 +726,11 @@ def _drafted_web(refs, options, base, pieces, normal, direction, length, sketch)
         try:
             loft = Part.makeLoft([near.OuterWire, end.OuterWire], True, True)
         except Exception as exc:
-            raise RibError("The drafted web cannot be made (%s)." % exc)
+            raise RibError(tr("The drafted web cannot be made ({error}).", error=str(exc)))
         solids.extend(loft.Solids)
         far.append(end)
     if not solids:
-        raise RibError("The drafted web cannot be made: try a smaller draft angle.")
+        raise RibError(tr("The drafted web cannot be made: try a smaller draft angle."))
     return _fuse(solids), Part.Compound(far)
 
 
@@ -723,7 +742,7 @@ def _web_tool(refs, options, base):
     edges = curves.refs_edges(refs)
     for edge in edges:
         if edge.isClosed():
-            raise RibError("Web curves must be open lines or arcs, not closed loops.")
+            raise RibError(tr("Web curves must be open lines or arcs, not closed loops."))
     reach = _reach(base, edges)
     center = App.Vector()
     for e in edges:
@@ -775,21 +794,21 @@ def _web_tool(refs, options, base):
     else:
         prism = region.extrude(direction * length)
     if not prism.Solids:
-        raise RibError("The web cannot be made from these curves.")
+        raise RibError(tr("The web cannot be made from these curves."))
     if options["depth_type"] == "depth":
         tool = _fuse(prism.Solids)
         if base is not None and tool.distToShape(base)[0] > 1e-5:
-            raise RibError("The web does not touch the part. Move the curves onto the part.")
+            raise RibError(tr("The web does not touch the part. Move the curves onto the part."))
         return _without_ends_behind(tool, base, edges, bands, direction * length)
     if base is None:
-        raise RibError("To Next needs a part to grow to. Use Depth, or make the part first.")
+        raise RibError(tr("To Next needs a part to grow to. Use Depth, or make the part first."))
     start = Part.Compound([_band(e, normal, left, right) for e in edges])
     if far is None:
         far = region.copy()
         far.translate(direction * length)
-    kept = _keep_touching(prism.cut(base).Solids, start, far, "web")
+    kept = _keep_touching(prism.cut(base).Solids, start, far, options)
     if not kept:
-        raise RibError("The web curves lie inside the part: there is nothing to fill. Flip it.")
+        raise RibError(tr("The web curves lie inside the part: there is nothing to fill. Flip it."))
     return _fuse(kept)
 
 
@@ -863,16 +882,28 @@ def join(base, tool, options, refine=True):
     if radius > 1e-9:
         edges = junction_edges(result, base, tool)
         if not edges:
-            raise RibError("The %s meets the part nowhere a fillet can go." % word(options))
+            raise RibError(
+                _which(
+                    options,
+                    tr("The rib meets the part nowhere a fillet can go."),
+                    tr("The web meets the part nowhere a fillet can go."),
+                )
+            )
         try:
             rounded = blend_beside.round_edges(result, edges, radius)
             ok = rounded.isValid() and rounded.Solids and rounded.Volume > result.Volume - 1e-9
         except Exception:
             ok = False
         if not ok:
+            size = "%g" % radius
             raise RibError(
-                "The %g mm fillet where the %s meets the part cannot be made: make it smaller "
-                "(or 0)." % (radius, word(options))
+                _which(
+                    options,
+                    tr("The {radius} mm fillet where the rib meets the part cannot be made: make it smaller "
+                       "(or 0).", radius=size),
+                    tr("The {radius} mm fillet where the web meets the part cannot be made: make it smaller "
+                       "(or 0).", radius=size),
+                )
             )
         result = rounded
     return result
@@ -887,8 +918,13 @@ def _check_joins(base, tool, options):
         return
     if len(joined.Solids) > len(base.Solids):
         raise RibError(
-            "The %s only touches the part along an edge, so it would be a separate piece. "
-            "Change Flip Side or Symmetric, or draw it on a plane through the part." % word(options)
+            _which(
+                options,
+                tr("The rib only touches the part along an edge, so it would be a separate piece. "
+                   "Change Flip Side or Symmetric, or draw it on a plane through the part."),
+                tr("The web only touches the part along an edge, so it would be a separate piece. "
+                   "Change Flip Side or Symmetric, or draw it on a plane through the part."),
+            )
         )
 
 
@@ -934,6 +970,7 @@ class RibFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkSubListGlobal", "Curves", "The sketch curves")
         if add("App::PropertyLength", "Thickness", "How thick"):
             obj.Thickness = DEFAULTS["thickness"]
@@ -955,6 +992,7 @@ class RibFeature:
         if add("App::PropertyEnumeration", "ThicknessAt", "Where the thickness is measured"):
             obj.ThicknessAt = ["Bottom", "Top"]
         add("App::PropertyLength", "FilletRadius", "Round where it meets the part (0 = none)")
+        # no-tr: end
         if "Fission180Type" not in obj.PropertiesList:
             obj.addProperty("App::PropertyString", "Fission180Type", "Base", "", 4)
             obj.Fission180Type = "Web" if kind == "web" else "Rib"
@@ -971,7 +1009,13 @@ class RibFeature:
                 base = curves.to_global(base_feature.Shape, base_feature)
         options = fp_options(obj)
         if base is None:
-            raise RibError("A %s needs a part to join. Make the part first." % word(options))
+            raise RibError(
+                _which(
+                    options,
+                    tr("A rib needs a part to join. Make the part first."),
+                    tr("A web needs a part to join. Make the part first."),
+                )
+            )
         refs = _links(obj.Curves)
         options["pull"] = _pull_ref(obj)
         tool = tool_shape(refs, options, base)
@@ -983,7 +1027,13 @@ class RibFeature:
                 result = result.copy()
                 result.transformShape(inverse.toMatrix(), True)
         if result.isNull() or not result.Solids:
-            raise RibError("The %s could not be joined to the part." % word(options))
+            raise RibError(
+                _which(
+                    options,
+                    tr("The rib could not be joined to the part."),
+                    tr("The web could not be joined to the part."),
+                )
+            )
         bodies.set_shape(obj, result.Solids[0] if len(result.Solids) == 1 else result)
 
     def dumps(self):
@@ -1053,16 +1103,28 @@ def build(refs, options, name=None, feature=None, hide=True):
     sketch = sketch_of(refs)
     body = owner_body(sketch)
     if body is None:
-        raise RibError("The curve's sketch must belong to a body.")
+        raise RibError(tr("The curve's sketch must belong to a body."))
     before = feature.BaseFeature if feature is not None else body.Tip
     base = None
     if before is not None and not before.Shape.isNull() and before.Shape.Solids:
         base = curves.to_global(before.Shape, before)
     if base is None:
-        raise RibError("A %s needs a part to join: make the part first (Extrude)." % word(options))
+        raise RibError(
+            _which(
+                options,
+                tr("A rib needs a part to join: make the part first (Extrude)."),
+                tr("A web needs a part to join: make the part first (Extrude)."),
+            )
+        )
     join(base, tool_shape(refs, options, base), options)  # fails early with the reason
     if feature is not None and owner_body(feature) is not body:
-        raise RibError("The curves must be in the body of the %s." % word(options))
+        raise RibError(
+            _which(
+                options,
+                tr("The curves must be in the body of the rib."),
+                tr("The curves must be in the body of the web."),
+            )
+        )
     if feature is None:
         feature = body.newObject(FP_TYPE, name or ("Web" if options["kind"] == "web" else "Rib"))
         RibFeature(feature, options["kind"])
@@ -1075,12 +1137,12 @@ def build(refs, options, name=None, feature=None, hide=True):
 def _update(feature, refs, options, hide=True):
     feature.Curves = [(obj, [sub]) for obj, sub in refs]
     feature.Thickness = options["thickness"]
-    side = "Symmetric" if options["thickness_side"] == "symmetric" else "One Side"
+    side = "Symmetric" if options["thickness_side"] == "symmetric" else "One Side"  # no-tr
     if feature.ThicknessOptions != side:
         feature.ThicknessOptions = side
     if feature.FlipSide != options["flip_side"]:
         feature.FlipSide = options["flip_side"]
-    depth = "To Next" if options["depth_type"] == "to_next" else "Depth"
+    depth = "To Next" if options["depth_type"] == "to_next" else "Depth"  # no-tr
     if feature.DepthOptions != depth:
         feature.DepthOptions = depth
     feature.Depth = options["depth"]

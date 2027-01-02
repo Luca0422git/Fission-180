@@ -25,7 +25,7 @@ import time
 from . import log, warn
 
 ENTRY = "thumbnails/Thumbnail.png"  # where FreeCAD keeps a design's picture in its file
-SETTINGS = "User parameter:BaseApp/Preferences/Document"
+SETTINGS = "User parameter:BaseApp/Preferences/Document"  # no-tr
 TAKE_S = 1.0  # longer than that a save does not wait for the scene to be read: no new picture then (2 ms a body on a PC)
 MOST_TRIANGLES = 3000000  # (more are not drawn: the picture before stays)
 MOST_LINES = 400000  # pieces of edges: without them beyond that, the faces alone
@@ -251,7 +251,7 @@ def _read(doc, look, until):
 
 def _in_time(until):
     if time.perf_counter() > until:
-        raise TimeoutError("the design is too big to read its picture in %.1f s; the one before stays" % TAKE_S)
+        raise TimeoutError("the design is too big to read its picture in %.1f s; the one before stays" % TAKE_S)  # no-tr
 
 
 def _paths(coin, root, kind=None, name=None):

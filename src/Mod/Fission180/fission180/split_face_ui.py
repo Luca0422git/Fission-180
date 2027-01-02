@@ -18,12 +18,13 @@ import FreeCADGui as Gui
 from . import bodies, modify_common as mc, split_face, ui_icon_path, warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
 from . import pointer
+from .i18n import tr, trn
 
 TYPES = [(split_face.SPLIT_TYPE_LABELS[k], k) for k in split_face.SPLIT_TYPES]
 
 
 class SplitFacePanel(BodyPanel):
-    title = "Split Face"
+    title = tr("Split Face")
     icon = "split_face"
     needs_pick = (split_face.NeedsPick,)
 
@@ -37,7 +38,7 @@ class SplitFacePanel(BodyPanel):
         self._adopted = []
         self.squares = None
         super().__init__(
-            doc, "Split Face" if feature is None else "Edit Split Face", feature is not None
+            doc, tr("Split Face") if feature is None else tr("Edit Split Face"), feature is not None
         )
         self.target = feature
         self.squares = mc.PlaneSquares(self, self._take_plane)
@@ -54,19 +55,19 @@ class SplitFacePanel(BodyPanel):
 
     # -- form ----------------------------------------------------------------------------------
     def build_form(self):
-        self.selection_box("faces", "Faces to Split")
-        self.selection_box("tool", "Splitting Tool")
+        self.selection_box("faces", tr("Faces to Split"))
+        self.selection_box("tool", tr("Splitting Tool"))
         self.split_type, _ = self.combo(
-            "Split Type", TYPES, self.options["split_type"], self._typed
+            tr("Split Type"), TYPES, self.options["split_type"], self._typed
         )
         self.extend, self.extend_caption = self.check_box(
-            "Extend Splitting Tool",
+            tr("Extend Splitting Tool"),
             self.options["extend"],
             self._typed,
-            "Extend the tool so it crosses the whole face (a flat face as its plane, a round "
-            "face as its cylinder)",
+            tr("Extend the tool so it crosses the whole face (a flat face as its plane, a round "
+            "face as its cylinder)"),
         )
-        self.selection_box("direction", "Direction")
+        self.selection_box("direction", tr("Direction"))
 
     def _typed(self):
         self.options["split_type"] = self.split_type.currentData()
@@ -115,7 +116,7 @@ class SplitFacePanel(BodyPanel):
         elif self.active == "direction":
             ref = (obj, short)
             if split_face.direction_of(ref) is None:
-                self.message.setText("Pick a straight edge, a flat face, a plane or an axis.")
+                self.message.setText(tr("Pick a straight edge, a flat face, a plane or an axis."))
                 return
             self.options["direction"] = ref
             self._after_pick()
@@ -156,7 +157,7 @@ class SplitFacePanel(BodyPanel):
         if not short.startswith("Face"):
             behind = self._behind_glyph(obj, point)
             if behind is None:
-                self.message.setText("Click faces of a body.")
+                self.message.setText(tr("Click faces of a body."))
                 return
             obj, short = behind
         body = mc.body_of_pick(self, obj)
@@ -167,13 +168,13 @@ class SplitFacePanel(BodyPanel):
         ref = mc.face_on_base(obj, short, self.target)
         if ref is None:
             self.message.setText(
-                "That face was made by this split. Pick one of the faces it splits."
+                tr("That face was made by this split. Pick one of the faces it splits.")
             )
             return
         source, name = ref
         faces = self.options["faces"]
         if faces and bodies.body_of(faces[0]) is not body:
-            self.message.setText("The faces to split must all be on one body.")
+            self.message.setText(tr("The faces to split must all be on one body."))
             return
         names = list(faces[1]) if faces and faces[0] is source else []
         if name in names:
@@ -193,7 +194,7 @@ class SplitFacePanel(BodyPanel):
         elif short.startswith("Face"):
             ref = mc.face_on_base(obj, short, self.target)
             if ref is None:
-                self.message.setText("Pick the splitting tool itself, not a face this split made.")
+                self.message.setText(tr("Pick the splitting tool itself, not a face this split made."))
                 return
             self.options["tool"] = ref
         elif short.startswith("Edge") and self.options["split_type"] != "surface":
@@ -201,11 +202,11 @@ class SplitFacePanel(BodyPanel):
         elif bodies.is_body(obj) and not short:
             faces = self.options["faces"]
             if faces and bodies.body_of(faces[0]) is obj:
-                self.message.setText("A body cannot split its own faces with itself.")
+                self.message.setText(tr("A body cannot split its own faces with itself."))
                 return
             self.options["tool"] = (obj, "")
         else:
-            self.message.setText("Split with a sketch, a plane, a face or another body.")
+            self.message.setText(tr("Split with a sketch, a plane, a face or another body."))
             return
         self._after_pick()
 
@@ -246,7 +247,7 @@ class SplitFacePanel(BodyPanel):
                 # counted, no lists of faces made (two per preview, for a note)
                 extra = self.target.Shape.countElement("Face") - base.Shape.countElement("Face")
                 self.note.setText(
-                    "%d more face%s" % (extra, "" if extra == 1 else "s") if extra > 0 else ""
+                    trn("{n} more face", "{n} more faces", extra) if extra > 0 else ""
                 )
 
     def preview_steps(self):
@@ -258,7 +259,7 @@ class SplitFacePanel(BodyPanel):
                 split_face.check(self.options)
             except split_face.SplitFaceError as exc:
                 return str(exc)
-            return self.error or "Pick the faces to split and the splitting tool."
+            return self.error or tr("Pick the faces to split and the splitting tool.")
         return ""
 
     def remove_handles(self):
@@ -275,9 +276,9 @@ class SplitFacePanel(BodyPanel):
 class SplitFaceCommand:
     def GetResources(self):
         return {
-            "MenuText": "Split Face",
-            "ToolTip": "Divide faces of a body along a sketch, a plane, a face or a body (the "
-            "body stays one body)",
+            "MenuText": tr("Split Face"),
+            "ToolTip": tr("Divide faces of a body along a sketch, a plane, a face or a body (the "
+            "body stays one body)"),
             "Pixmap": ui_icon_path("split_face"),
         }
 

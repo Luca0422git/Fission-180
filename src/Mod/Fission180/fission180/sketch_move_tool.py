@@ -43,15 +43,17 @@ from . import log, sketch_panel_buttons, theme, ui_icon, warn
 from . import transactions
 from . import sketch_draw as draw
 from . import sketch_move_core as core
+from . import typed_number
 from .compat import QtCore, QtGui, QtWidgets
+from .i18n import tr
 
 OBJECTS, FROM, TO, POINT = "objects", "from", "to", "point"
 FREE, TRANSLATE, ROTATE, POINT_TO_POINT = "free", "translate", "rotate", "point_to_point"
 MOVE_TYPES = (
-    ("Free Move", FREE),
-    ("Translate", TRANSLATE),
-    ("Rotate", ROTATE),
-    ("Point to Point", POINT_TO_POINT),
+    (tr("Free Move"), FREE),
+    (tr("Translate"), TRANSLATE),
+    (tr("Rotate"), ROTATE),
+    (tr("Point to Point"), POINT_TO_POINT),
 )
 GEOM_POINT = "Part::GeomPoint"
 BOX_PIXELS = 4  # a drag further than this from a press on empty space is a box
@@ -303,19 +305,21 @@ def _verify(sketch, before, changes, code, was_conflicting=(), was_redundant=0):
 
     conflicting = set(sketch.ConflictingConstraints)
     if conflicting - set(was_conflicting) and conflicting:
-        raise RuntimeError("conflicting constraints %s" % sorted(conflicting))
+        raise RuntimeError(tr("conflicting constraints {numbers}", numbers=sorted(conflicting)))
     if len(sketch.RedundantConstraints) > was_redundant:
-        raise RuntimeError("redundant constraints %s" % list(sketch.RedundantConstraints))
+        raise RuntimeError(
+            tr("redundant constraints {numbers}", numbers=list(sketch.RedundantConstraints))
+        )
     if code != 0 and not was_conflicting and not was_redundant:
-        raise RuntimeError("the sketch does not solve afterwards (code %s)" % code)
+        raise RuntimeError(tr("the sketch does not solve afterwards (code {code})", code=code))
     then = sketch_geometry.curves(before)
     now = sketch.Geometry
     if len(now) != len(then):
-        raise RuntimeError("the number of curves changed")
+        raise RuntimeError(tr("the number of curves changed"))
     for i, g in enumerate(now):
         want = changes.get(i, then[i])
         if not sketch_geometry.same_curve(g, want, 1e-6):
-            raise RuntimeError("curve %d did not stay where it was put" % (i + 1))
+            raise RuntimeError(tr("curve {number} did not stay where it was put", number=i + 1))
 
 
 def _poly(sketch, geo):
@@ -346,7 +350,7 @@ class ObjectsTool(draw.DrawTool):
     toggle them, a box picks many, a selection made before the command is taken."""
 
     repeat = False  # Fusion's Move/Copy and Scale end with OK
-    noun = "move"
+    click_one = tr("click a curve or a point of the sketch to move it.")  # (a click beside them)
 
     @property
     def snap_dot(self):
@@ -656,7 +660,7 @@ class ObjectsTool(draw.DrawTool):
             return
         hit, self._press_hit = self._press_hit, None
         if hit is None:
-            self.say("click a curve or a point of the sketch to %s it." % self.noun)
+            self.say(self.click_one)
             return
         self.toggle(hit)
 
@@ -692,7 +696,7 @@ class ObjectsTool(draw.DrawTool):
         try:
             text = event.text()
             mods = event.modifiers() & ~(QtCore.Qt.KeypadModifier | QtCore.Qt.ShiftModifier)
-            if mods != QtCore.Qt.NoModifier or not text or not (text.isdigit() or text in ".,-"):
+            if mods != QtCore.Qt.NoModifier or not typed_number.begins_value(text, ".,-"):
                 return False
             if self.panel is None or not self.objects:
                 return False
@@ -741,9 +745,8 @@ class ObjectsTool(draw.DrawTool):
 
 # -- Move/Copy ---------------------------------------------------------------------------------
 class SketchMove(ObjectsTool):
-    title = "Move/Copy"
+    title = tr("Move/Copy")
     command = "Fission180_SketchMove"
-    noun = "move"
 
     def __init__(self, session):
         super().__init__(session)
@@ -779,16 +782,16 @@ class SketchMove(ObjectsTool):
 
     def prompt(self):
         if not self.objects:
-            return "click the curves and points to move, or drag a box round them."
+            return tr("click the curves and points to move, or drag a box round them.")
         if self.mode == POINT_TO_POINT:
             if self.from_point is not None and self.to_point is not None:
-                return "OK or Enter moves them (a click on another point changes it)."
+                return tr("OK or Enter moves them (a click on another point changes it).")
             if self.field == FROM or (self.field == OBJECTS and self.from_point is None):
-                return "click the point to move from (From Point in the panel)."
-            return "click the point to move to."
+                return tr("click the point to move from (From Point in the panel).")
+            return tr("click the point to move to.")
         if self.mode == ROTATE:
-            return "drag the turn handle or type the Angle; OK or Enter moves them."
-        return "drag the arrows (or the ball) or type the distances; OK or Enter moves them."
+            return tr("drag the turn handle or type the Angle; OK or Enter moves them.")
+        return tr("drag the arrows (or the ball) or type the distances; OK or Enter moves them.")
 
     def ready(self):
         if not self.objects:
@@ -967,7 +970,7 @@ class SketchMove(ObjectsTool):
     def pick_point(self, field, snap):
         p = self.point_from(snap)
         if p is None:
-            self.say("click a point of the sketch (an end, a middle, a centre, a point).")
+            self.say(tr("click a point of the sketch (an end, a middle, a centre, a point)."))
             return
         if field == FROM:
             self.from_point = p
@@ -1005,12 +1008,12 @@ class SketchMove(ObjectsTool):
     # -- making it -----------------------------------------------------------------------------
     def accept(self):
         if not self.objects:
-            self.say("click the curves and points to move first.")
+            self.say(tr("click the curves and points to move first."))
             return
         if self.panel is not None:
             self.panel.take_typed()
         if not self.ready():
-            self.say("pick the point to move from and the point to move to first.")
+            self.say(tr("pick the point to move from and the point to move to first."))
             return
         dx, dy, angle = self.offset()
         if (
@@ -1043,7 +1046,7 @@ class SketchMove(ObjectsTool):
                 pass
             self._geometry = None
             self._polys = {}
-            self.note = "Could not move them: %s" % exc
+            self.note = tr("Could not move them: {error}", error=str(exc))
             warn("Move/Copy: %s" % exc)
             self._changed()
             return False
@@ -1101,7 +1104,7 @@ class SketchMove(ObjectsTool):
         sketch.addCopy(ids, App.Vector(dx, dy, 0), False)
         new = list(range(count, len(sketch.Geometry)))
         if not new:
-            raise RuntimeError("the sketch made no copy")
+            raise RuntimeError(tr("the sketch made no copy"))
         for index in range(first, len(sketch.Constraints)):
             if sketch.Constraints[index].Name in taken:
                 sketch.renameConstraint(index, "")  # FreeCAD copies the names: one each
@@ -1118,7 +1121,7 @@ class SketchMove(ObjectsTool):
         else:
             code = sketch.solve()
             if code != 0:
-                raise RuntimeError("the sketch does not solve with the copies (code %s)" % code)
+                raise RuntimeError(tr("the sketch does not solve with the copies (code {code})", code=code))
         self.made = new
         return out
 
@@ -1143,7 +1146,7 @@ class SketchMove(ObjectsTool):
 
 # -- the panels --------------------------------------------------------------------------------
 _ACTIVE = (
-    "QPushButton { background: #1f6fbf; color: white; border: 1px solid #5aa0e6;"
+    "QPushButton { background: #1f6fbf; color: white; border: 1px solid #5aa0e6;"  # no-tr
     " padding: 2px 8px; }"
 )
 
@@ -1173,7 +1176,7 @@ class ToolPanel(theme.OwnBackground, QtWidgets.QFrame):
 
         panel = sketch_palette.sketch_panel()
         if panel is None or panel.layout() is None:
-            raise RuntimeError("the sketch panel is not there: no %s panel" % self.TITLE)
+            raise RuntimeError("the sketch panel is not there: no %s panel" % self.TITLE)  # no-tr
         super().__init__(panel)
         self.tool = tool
         self.setObjectName(self.NAME)
@@ -1191,10 +1194,10 @@ class ToolPanel(theme.OwnBackground, QtWidgets.QFrame):
         self.message.setWordWrap(True)
         self.message.setStyleSheet("color: #9fd2ff;")
         self.form.addRow(self.message)
-        self.ok = QtWidgets.QPushButton("OK")
+        self.ok = QtWidgets.QPushButton(tr("OK"))
         self.ok.setObjectName(self.NAME + "OK")
         self.ok.clicked.connect(lambda *_: self._later(self.tool.accept))
-        cancel = QtWidgets.QPushButton("Cancel")
+        cancel = QtWidgets.QPushButton(tr("Cancel"))
         cancel.setObjectName(self.NAME + "Cancel")
         cancel.clicked.connect(lambda *_: self._later(self.tool.stop))
         buttons = sketch_panel_buttons.box(self.ok, cancel)
@@ -1216,7 +1219,7 @@ class ToolPanel(theme.OwnBackground, QtWidgets.QFrame):
         line = QtWidgets.QHBoxLayout(row)
         line.setContentsMargins(0, 0, 0, 0)
         line.setSpacing(4)
-        button = QtWidgets.QPushButton("Select")
+        button = QtWidgets.QPushButton(tr("Select"))
         button.setIcon(ui_icon("select"))
         button.setObjectName(name)
         button.setToolTip(tip)
@@ -1224,7 +1227,7 @@ class ToolPanel(theme.OwnBackground, QtWidgets.QFrame):
         drop = QtWidgets.QToolButton()
         drop.setObjectName(name + "Clear")
         drop.setIcon(ui_icon("panel_close"))
-        drop.setToolTip("Drop the selection")
+        drop.setToolTip(tr("Drop the selection"))
         drop.clicked.connect(lambda *_: self._later(clear))
         line.addWidget(button, 1)
         line.addWidget(drop)
@@ -1310,7 +1313,7 @@ class MovePanel(ToolPanel):
     """Fusion's MOVE/COPY panel: Move Type, Objects, From / To Point (Point to Point), X / Y
     Distance, Angle, Create Copy, OK (greyed until there is something to move), Cancel."""
 
-    TITLE = "MOVE/COPY"
+    TITLE = tr("MOVE/COPY")
     NAME = "Fission180SketchMovePanel"
 
     def build(self):
@@ -1323,54 +1326,54 @@ class MovePanel(ToolPanel):
             self.kind.addItem(label, key)
         self.kind.setCurrentIndex([k for _l, k in MOVE_TYPES].index(tool.mode))
         self.kind.setToolTip(
-            "Free Move: drag the arrows, the turn handle or the ball. Translate: the arrows. "
-            "Rotate: the turn handle. Point to Point: from one point to another."
+            tr("Free Move: drag the arrows, the turn handle or the ball. Translate: the arrows. "
+            "Rotate: the turn handle. Point to Point: from one point to another.")
         )
         self.kind.currentIndexChanged.connect(
             lambda i: self._guarded(tool.set_mode, self.kind.itemData(i))
         )
-        self.form.addRow("Move Type", self.kind)
+        self.form.addRow(tr("Move Type"), self.kind)
         self.objects, self.clear_objects, _row = self.selector(
-            "Objects",
+            tr("Objects"),
             "Fission180SketchMoveObjects",
-            "Click the curves and points to move, or drag a box; a click on a picked one drops it",
+            tr("Click the curves and points to move, or drag a box; a click on a picked one drops it"),
             lambda: tool.set_field(OBJECTS),
             tool.clear_objects,
         )
         self.from_button, self.clear_from, self.from_row = self.selector(
-            "From Point",
+            tr("From Point"),
             "Fission180SketchMoveFrom",
-            "Click here, then the point to move from",
+            tr("Click here, then the point to move from"),
             lambda: tool.set_field(FROM),
             lambda: tool.clear_point(FROM),
         )
         self.to_button, self.clear_to, self.to_row = self.selector(
-            "To Point",
+            tr("To Point"),
             "Fission180SketchMoveTo",
-            "Click here, then the point to move to",
+            tr("Click here, then the point to move to"),
             lambda: tool.set_field(TO),
             lambda: tool.clear_point(TO),
         )
         self.x = DistanceField(0.0, on_change=lambda v: self._typed("x", v))
         self.x.widget.setObjectName("Fission180SketchMoveX")
-        self.x.widget.setToolTip("How far along the sketch's X (or drag the red arrow)")
-        self.form.addRow("X Distance", self.x.widget)
+        self.x.widget.setToolTip(tr("How far along the sketch's X (or drag the red arrow)"))
+        self.form.addRow(tr("X Distance"), self.x.widget)
         self.y = DistanceField(0.0, on_change=lambda v: self._typed("y", v))
         self.y.widget.setObjectName("Fission180SketchMoveY")
-        self.y.widget.setToolTip("How far along the sketch's Y (or drag the green arrow)")
-        self.form.addRow("Y Distance", self.y.widget)
+        self.y.widget.setToolTip(tr("How far along the sketch's Y (or drag the green arrow)"))
+        self.form.addRow(tr("Y Distance"), self.y.widget)
         self.angle = DistanceField(0.0, unit="deg", on_change=lambda v: self._typed("turn", v))
         self.angle.widget.setObjectName("Fission180SketchMoveAngle")
         self.angle.widget.setToolTip(
-            "How far to turn, counter-clockwise, about the manipulator's middle (or drag the "
-            "turn handle)"
+            tr("How far to turn, counter-clockwise, about the manipulator's middle (or drag the "
+            "turn handle)")
         )
-        self.form.addRow("Angle", self.angle.widget)
+        self.form.addRow(tr("Angle"), self.angle.widget)
         self.copy = QtWidgets.QCheckBox()
         self.copy.setObjectName("Fission180SketchMoveCopy")
-        self.copy.setToolTip("Keep the originals and move copies")
+        self.copy.setToolTip(tr("Keep the originals and move copies"))
         self.copy.toggled.connect(lambda on: self._guarded(tool.set_copy, on))
-        self.form.addRow("Create Copy", self.copy)
+        self.form.addRow(tr("Create Copy"), self.copy)
         self.fields = {"x": self.x, "y": self.y, "turn": self.angle}
 
     def _typed(self, which, value):
@@ -1417,7 +1420,7 @@ class MovePanel(ToolPanel):
         try:
             tool = self.tool
             count = len(tool.objects)
-            self.objects.setText("%d selected" % count if count else "Select")
+            self.objects.setText(tr("{count} selected", count=count) if count else tr("Select"))
             self.clear_objects.setVisible(bool(count))
             theme.set_style(self.objects, _ACTIVE if tool.field == OBJECTS else "")
             p2p = tool.mode == POINT_TO_POINT
@@ -1427,7 +1430,7 @@ class MovePanel(ToolPanel):
             ):
                 row.setVisible(p2p)
                 self.form.labelForField(row).setVisible(p2p)
-                button.setText("1 selected" if point is not None else "Select")
+                button.setText(tr("1 selected") if point is not None else tr("Select"))
                 drop.setVisible(point is not None)
                 theme.set_style(button, _ACTIVE if tool.field == field else "")
             for which, field in self.fields.items():
@@ -1455,7 +1458,7 @@ class MovePanel(ToolPanel):
             self.ok.setEnabled(tool.ready())
             text = tool.note
             if not text and count and p2p and tool.from_point is None and tool.field == OBJECTS:
-                text = "Next: From Point, then click the point to move from."
+                text = tr("Next: From Point, then click the point to move from.")
             self.message.setText(text)
             self.message.setVisible(bool(text))
         except RuntimeError:

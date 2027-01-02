@@ -24,6 +24,7 @@ import tempfile
 import time
 
 from . import log, os_files
+from .i18n import tr
 
 BIG_FACES = 1000  # faces from which a call goes outside (isValid of 1,700 faces: 5 s)
 TIMEOUT_S = 3600.0
@@ -152,7 +153,7 @@ def _outside(op, shapes, what, fuzzy=0.0):
             os_files.drop_folder(folder)
 
 
-def is_valid(shape, what="checking that the solid is valid (OpenCASCADE)"):
+def is_valid(shape, what=tr("checking that the solid is valid (OpenCASCADE)")):
     """shape.isValid(), outside for a big shape during an AI call in the window."""
     if _outside_wanted(shape):
         found = _outside("is_valid", [shape], what)
@@ -164,7 +165,7 @@ def is_valid(shape, what="checking that the solid is valid (OpenCASCADE)"):
     return bool(shape.isValid())
 
 
-def general_fuse(a, b, fuzzy=0.0, what="splitting both solids by each other (OpenCASCADE)"):
+def general_fuse(a, b, fuzzy=0.0, what=tr("splitting both solids by each other (OpenCASCADE)")):
     """The pieces of a.generalFuse([b], fuzzy) (the first of the two answers), outside for
     big shapes during an AI call in the window."""
     if _outside_wanted(a, b):

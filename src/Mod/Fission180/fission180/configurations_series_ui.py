@@ -8,6 +8,7 @@ from . import configurations_core as core
 from . import layout_items, parameters_complete, ui_icon, warn
 from .compat import QtCore, QtWidgets
 from .parameters_ui import ERROR_STYLE
+from .i18n import tjoin, tr, trn
 
 RANGE, LIST = 0, 1
 
@@ -24,29 +25,29 @@ class _Slot(QtWidgets.QGroupBox):
         form = QtWidgets.QFormLayout(self)
         self.column = QtWidgets.QComboBox()
         if optional:
-            self.column.addItem("None", None)
+            self.column.addItem(tr("None", about="no column, rule, symmetry, tolerance or material condition"), None)
         for column in columns:
             self.column.addItem(column.label, column.id)
-        form.addRow("Column", self.column)
+        form.addRow(tr("Column"), self.column)
         self.how = QtWidgets.QComboBox()
-        self.how.addItems(["From, to, step", "A list of values"])
-        form.addRow("Values", self.how)
+        self.how.addItems([tr("From, to, step"), tr("A list of values")])
+        form.addRow(tr("Values"), self.how)
         self.first, self.last, self.step = (QtWidgets.QLineEdit() for _i in range(3))
         for box, name in ((self.first, "First"), (self.last, "Last"), (self.step, "Step")):
             box.setObjectName("Fission180Series" + name)
             parameters_complete.mark(box)
-            form.addRow({"First": "From", "Last": "To", "Step": "Step"}[name], box)
+            form.addRow({"First": tr("From", about="where a range begins"), "Last": tr("To", about="where a range ends"), "Step": tr("Step", about="from one simulated point to the next")}[name], box)
             box.textChanged.connect(lambda *_: self.changed.emit())
         self.typed = QtWidgets.QLineEdit()
         self.typed.setObjectName("Fission180SeriesList")
         self.typed.setPlaceholderText("50; 75; 120")
         self.typed.textChanged.connect(lambda *_: self.changed.emit())
-        form.addRow("List", self.typed)
+        form.addRow(tr("List"), self.typed)
         self.ticks = QtWidgets.QListWidget()
         self.ticks.setObjectName("Fission180SeriesTicks")
         self.ticks.setMaximumHeight(150)
         self.ticks.itemChanged.connect(lambda *_: self.changed.emit())
-        form.addRow("Values", self.ticks)
+        form.addRow(tr("Values"), self.ticks)
         self.form = form
         self.column.currentIndexChanged.connect(lambda *_: self._picked())
         self.how.currentIndexChanged.connect(lambda *_: self._show())
@@ -108,7 +109,7 @@ class _Slot(QtWidgets.QGroupBox):
             items = [self.ticks.item(i) for i in range(self.ticks.count())]
             found = [i.data(QtCore.Qt.UserRole) for i in items if i.checkState() == QtCore.Qt.Checked]
             if not found:
-                raise cs.Error("Tick the values of %s." % column.label)
+                raise cs.Error(tr("Tick the values of {column}.", column=column.label))
             return (column, found), ""
         if column.size and self.how.currentIndex() == RANGE:
             values, note = cs.ranged(column, self.first.text(), self.last.text(), self.step.text())
@@ -121,15 +122,15 @@ class SeriesDialog(QtWidgets.QDialog):
         super().__init__(table)
         self.table, self.plan = table, None
         self.setObjectName("Fission180AddSeries")
-        self.setWindowTitle("Add Series")
+        self.setWindowTitle(tr("Add Series"))
         self.setWindowIcon(ui_icon("configuration_table"))
         self.setModal(True)
         self.resize(620, 620)
         layout = QtWidgets.QVBoxLayout(self)
         self.columns = cs.fields(table.doc)
         self.slots = [
-            _Slot("First column", self.columns, False),
-            _Slot("Combined with", self.columns, True),
+            _Slot(tr("First column"), self.columns, False),
+            _Slot(tr("Combined with"), self.columns, True),
         ]
         for slot in self.slots:
             layout.addWidget(slot)
@@ -137,12 +138,18 @@ class SeriesDialog(QtWidgets.QDialog):
         self.pattern = QtWidgets.QLineEdit()
         self.pattern.setObjectName("Fission180SeriesName")
         self.pattern.setToolTip(
-            "What stands in braces is replaced by the value of that column, {n} by the number"
+            tr(
+                "What stands in braces is replaced by the value of that column, {number} by the number",
+                number="{n}",
+            )
         )
-        form.addRow("Name", self.pattern)
+        form.addRow(tr("Name"), self.pattern)
         self.hint = QtWidgets.QLabel(
-            "%s in the name writes the value of that column, {n} counts 1, 2, 3."
-            % " or ".join("{%s}" % c.word for c in self.columns)
+            tr(
+                "{columns} in the name writes the value of that column, {number} counts 1, 2, 3.",
+                columns=tjoin(tr(" or ", about="between the names of a list"), ["{%s}" % c.word for c in self.columns]),
+                number="{n}",
+            )
         )
         self.hint.setTextFormat(QtCore.Qt.PlainText)
         self.hint.setWordWrap(True)
@@ -156,7 +163,7 @@ class SeriesDialog(QtWidgets.QDialog):
         self.list = QtWidgets.QTreeWidget()
         self.list.setObjectName("Fission180SeriesPreview")
         self.list.setRootIsDecorated(False)
-        self.list.setHeaderLabels(["Configuration"])
+        self.list.setHeaderLabels([tr("Configuration")])
         layout.addWidget(self.list, 1)
         self.message = QtWidgets.QLabel("")
         self.message.setTextFormat(QtCore.Qt.PlainText)
@@ -205,13 +212,13 @@ class SeriesDialog(QtWidgets.QDialog):
         rows = self.plan.rows if self.plan is not None else []
         self.summary.setText(self.plan.words() if self.plan is not None else "")
         if self.plan is not None:
-            self.list.setHeaderLabels(["Configuration"] + [c.label for c in self.plan.columns])
+            self.list.setHeaderLabels([tr("Configuration")] + [c.label for c in self.plan.columns])
             self.list.addTopLevelItems([QtWidgets.QTreeWidgetItem([r["name"]] + r["words"]) for r in rows])
             for c in range(self.list.columnCount()):
                 self.list.resizeColumnToContents(c)
         ok = self.buttons.button(QtWidgets.QDialogButtonBox.Ok)
         ok.setEnabled(bool(rows))
-        ok.setText("Add %d" % len(rows) if rows else "Add")
+        ok.setText(tr("Add {count}", count=len(rows)) if rows else tr("Add"))
 
     def accept(self):
         self.refresh()  # (what is typed now, not what was a moment ago)
@@ -225,7 +232,7 @@ class SeriesDialog(QtWidgets.QDialog):
             return
         super().accept()
         self.table.say("")
-        self.table.tell("%d configuration%s added." % (len(names), "" if len(names) == 1 else "s"))
+        self.table.tell(trn("{n} configuration added.", "{n} configurations added.", len(names)))
         QtCore.QTimer.singleShot(0, self.table._reload_later)
 
 

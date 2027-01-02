@@ -7,8 +7,9 @@ import numpy as np
 from . import render, warn
 from . import render_images as images
 from .compat import QtCore, QtGui, QtWidgets
+from .i18n import tr
 
-FILTER = "Pictures (*.hdr *.exr *.jpg *.jpeg *.png *.tif *.tiff *.webp *.bmp);;All files (*)"
+FILTER = tr("Pictures (*.hdr *.exr *.jpg *.jpeg *.png *.tif *.tiff *.webp *.bmp);;All files (*)")
 WIDTH, HEIGHT = 300, 90  # pixels; from 60 degrees above the horizon to 48 below
 
 
@@ -21,7 +22,7 @@ class Strip(QtWidgets.QWidget):
         self.setFixedHeight(HEIGHT)
         self.setMinimumWidth(WIDTH // 2)
         self.setCursor(QtCore.Qt.OpenHandCursor)
-        self.setToolTip("What is around the design. Drag it left or right to turn it")
+        self.setToolTip(tr("What is around the design. Drag it left or right to turn it"))
         self.image, self.angle = None, 0.0
         self._shown = None
         self._from = None

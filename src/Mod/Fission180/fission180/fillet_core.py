@@ -35,20 +35,21 @@ The step's settings ("spec") are a plain dict, saved as JSON on the step:
 
 import json
 import math
+from .i18n import tr
 
 KINDS = ("fillet", "chamfer")
 MODES = (
-    ("fillet", "Fillet"),
-    ("rule", "Rule Fillet"),
-    ("full_round", "Full Round Fillet"),
+    ("fillet", tr("Fillet")),
+    ("rule", tr("Rule Fillet")),
+    ("full_round", tr("Full Round Fillet")),
 )
 RADIUS_TYPES = (
-    ("constant", "Constant"),
-    ("chord", "Chord Length"),
-    ("variable", "Variable"),
-    ("asymmetric", "Asymmetric"),
+    ("constant", tr("Constant")),
+    ("chord", tr("Chord Length")),
+    ("variable", tr("Variable")),
+    ("asymmetric", tr("Asymmetric")),
 )
-RULES = (("all", "All Edges"), ("between", "Between Faces/Features"))
+RULES = (("all", tr("All Edges")), ("between", tr("Between Faces/Features")))
 CHAMFER_TYPES = ("equal", "two", "angle")
 TINY = 1e-9
 POINT_GAP = 1e-3  # two radius points closer than this (of the edge's length) are one point
@@ -68,10 +69,10 @@ def chord_radius(chord, turn):
     "Chord Length") is 2 R sin(turn / 2)."""
     chord = float(chord)
     if chord <= 0:
-        raise SetError("The chord length must be more than 0 mm.")
+        raise SetError(tr("The chord length must be more than 0 mm."))
     half = math.sin(float(turn) / 2.0)
     if half < 1e-6:
-        raise SetError("The faces at this edge are tangent: there is nothing to round.")
+        raise SetError(tr("The faces at this edge are tangent: there is nothing to round."))
     return chord / (2.0 * half)
 
 
@@ -91,27 +92,26 @@ def variable_points(start, end, mids=()):
     for position, radius in inner:
         if not 0.0 < position < 1.0:
             raise SetError(
-                "A radius point's position must be between 0 (start) and 1 (end); "
-                "%g is not." % position
+                tr("A radius point's position must be between 0 (start) and 1 (end); "
+                "{position} is not.", position="%g" % (position),)
             )
         if position - points[-1][0] < POINT_GAP:
             raise SetError(
-                "Two radius points are at the same place (position %g). Move or remove one."
-                % position
+                tr("Two radius points are at the same place (position {position}). Move or remove one.", position="%g" % (position),)
             )
         points.append((position, radius))
     if 1.0 - points[-1][0] < POINT_GAP:
-        raise SetError("A radius point sits on the end of the edge. Move it or remove it.")
+        raise SetError(tr("A radius point sits on the end of the edge. Move it or remove it."))
     points.append((1.0, float(end)))
     for position, radius in points:
         if radius <= 0:
             if position == 0.0:
-                where = "start radius"
-            elif position == 1.0:
-                where = "end radius"
-            else:
-                where = "radius at position %g" % position
-            raise SetError("The %s must be more than 0 mm." % where)
+                raise SetError(tr("The start radius must be more than 0 mm."))
+            if position == 1.0:
+                raise SetError(tr("The end radius must be more than 0 mm."))
+            raise SetError(
+                tr("The radius at position {position} must be more than 0 mm.", position="%g" % position)
+            )
     return points
 
 
@@ -138,7 +138,7 @@ def split_plan(lengths, points):
               start / end position on the chain (0..1) and the radius there."""
     total = float(sum(lengths))
     if total <= TINY:
-        raise SetError("The edge has no length.")
+        raise SetError(tr("The edge has no length."))
     bounds = [0.0]
     for length in lengths:
         bounds.append(bounds[-1] + float(length) / total)
@@ -243,7 +243,7 @@ def runs(edges):
             vertices.append(a if reverse else b)
         total = float(sum(edges[i][2] for i, _r in path))
         if total <= TINY:
-            raise SetError("The edge has no length.")
+            raise SetError(tr("The edge has no length."))
         bounds, at_length = [0.0], 0.0
         for i, _reverse in path:
             at_length += float(edges[i][2])
@@ -262,10 +262,10 @@ def runs(edges):
 
 
 SMOOTH_LOOP = (
-    "These edges run all the way round smoothly (a closed loop with no corner "
+    tr("These edges run all the way round smoothly (a closed loop with no corner "
     "where it starts): its start and end are one spot, so the Start and End "
     "Radius must be the same. Make them equal (radius points can still change "
-    "the radius along it), or start at a corner."
+    "the radius along it), or start at a corner.")
 )
 
 
@@ -568,12 +568,11 @@ def angle_distance2(distance, angle, gamma):
     and the two lines the bevel ends on (law of sines): d2 = d1 sin(a) / sin(gamma + a)."""
     a = math.radians(float(angle))
     if not 0.0 < a < math.pi:
-        raise SetError("The angle must be between 0° and 180°.")
+        raise SetError(tr("The angle must be between 0° and 180°."))
     if a + float(gamma) >= math.pi - 1e-9:
         raise SetError(
-            "At %g° the bevel never reaches the face on the other side of the edge. "
-            "Use an angle below %g° here."
-            % (float(angle), round(180.0 - math.degrees(float(gamma)), 2))
+            tr("At {angle}° the bevel never reaches the face on the other side of the edge. "
+            "Use an angle below {most}° here.", angle="%g" % float(angle), most="%g" % round(180.0 - math.degrees(float(gamma)), 2))
         )
     return float(distance) * math.sin(a) / math.sin(float(gamma) + a)
 
@@ -582,7 +581,7 @@ def angle_distance2(distance, angle, gamma):
 def full_round_radius(width):
     """A full round between two parallel side faces `width` apart is a half circle."""
     if width <= TINY:
-        raise SetError("The side faces touch: there is no centre face to round.")
+        raise SetError(tr("The side faces touch: there is no centre face to round."))
     return float(width) / 2.0
 
 
@@ -606,9 +605,9 @@ def section(kind, gamma, size1, size2=None):
     size1 = float(size1)
     size2 = size1 if size2 is None else float(size2)
     if not TINY < gamma < math.pi - TINY:
-        raise SetError("The two faces do not meet at a corner here.")
+        raise SetError(tr("The two faces do not meet at a corner here."))
     if size1 <= 0 or size2 <= 0:
-        raise SetError("The size must be more than 0 mm.")
+        raise SetError(tr("The size must be more than 0 mm."))
     across = (math.cos(gamma), math.sin(gamma))
     if kind == "conic":
         return conic(gamma, size1, size2)
@@ -650,9 +649,9 @@ def conic(gamma, d1, d2):
     d1 = d2 = d stretched by d1 d2 / d^2; (1 - pi/4) d1 d2 on a box edge}."""
     gamma, d1, d2 = float(gamma), float(d1), float(d2)
     if not TINY < gamma < math.pi - TINY:
-        raise SetError("The two faces do not meet at a corner here.")
+        raise SetError(tr("The two faces do not meet at a corner here."))
     if d1 <= 0 or d2 <= 0:
-        raise SetError("A distance must be more than 0 mm.")
+        raise SetError(tr("A distance must be more than 0 mm."))
     weight = math.sin(gamma / 2.0)
     p1 = (d1, 0.0)
     p2 = (d2 * math.cos(gamma), d2 * math.sin(gamma))
@@ -673,7 +672,7 @@ def equal_distance_radius(distance, gamma):
     degree edge)."""
     gamma = float(gamma)
     if not TINY < gamma < math.pi - TINY:
-        raise SetError("The two faces do not meet at a corner here.")
+        raise SetError(tr("The two faces do not meet at a corner here."))
     return float(distance) * math.tan(gamma / 2.0)
 
 
@@ -802,6 +801,7 @@ def check_spec(spec):
     """Raise SetError when the settings are not usable (unknown names, counts that do not add
     up to the picks): a hand-edited or damaged file, never the dialog's own settings."""
     kind = spec.get("kind")
+    # no-tr: begin
     if kind not in KINDS:
         raise SetError("Unknown blend %r." % (kind,))
     mode = spec.get("mode", "fillet")
@@ -820,6 +820,7 @@ def check_spec(spec):
         elif mode == "fillet":
             if row.get("radius_type", "constant") not in [t for t, _l in RADIUS_TYPES]:
                 raise SetError("Unknown radius type %r." % (row.get("radius_type"),))
+    # no-tr: end
     return spec
 
 

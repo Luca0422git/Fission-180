@@ -23,12 +23,13 @@ import FreeCAD as App
 
 from . import bodies, commands, cut_preview, split, ui_icon_path, warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
+from .i18n import tr, trn
 
 OVERLAY_CLICK_S = 0.8
 
 
 class SplitPanel(BodyPanel):
-    title = "Split Body"
+    title = tr("Split Body")
     icon = "split_body"
     needs_pick = (split.NeedsPick,)
     body_boxes = ("body",)  # Body to Split: the body under the pointer lights up whole
@@ -52,7 +53,7 @@ class SplitPanel(BodyPanel):
         self._outer = {}  # (step, face) -> _cannot_split_at's answer
         self.tool_view = None  # the red splitting tool (cut_preview.CutPreview)
         super().__init__(
-            doc, "Split Body" if feature is None else "Edit Split Body", feature is not None
+            doc, tr("Split Body") if feature is None else tr("Edit Split Body"), feature is not None
         )
         self.target = feature
         self._show_picks()
@@ -76,13 +77,13 @@ class SplitPanel(BodyPanel):
 
     # -- form ----------------------------------------------------------------------------------------
     def build_form(self):
-        self.selection_box("body", "Body to Split")
-        self.selection_box("tool", "Splitting Tool(s)")
+        self.selection_box("body", tr("Body to Split"))
+        self.selection_box("tool", tr("Splitting Tool(s)"))
         self.extend, _ = self.check_box(
-            "Extend Splitting Tool",
+            tr("Extend Splitting Tool"),
             self.options["extend"],
             self._typed,
-            "Take a face's whole plane (or cylinder), so it cuts right through the body",
+            tr("Take a face's whole plane (or cylinder), so it cuts right through the body"),
         )
 
     def _typed(self):
@@ -94,7 +95,7 @@ class SplitPanel(BodyPanel):
         self.fields["body"].set_text(body.Label if body is not None else "")
         tools = self.options.get("tools") or []
         if len(tools) > 1:
-            self.fields["tool"].set_text("%d tools" % len(tools))
+            self.fields["tool"].set_text(trn("{n} tool", "{n} tools", len(tools)))
         else:
             self.fields["tool"].set_text(_tool_text(self.options["tool"]))
 
@@ -203,12 +204,12 @@ class SplitPanel(BodyPanel):
         if body is not None and not short:
             if body is self.options["body"]:
                 self.message.setText(
-                    "A body cannot split itself. Pick a plane, a face or another body."
+                    tr("A body cannot split itself. Pick a plane, a face or another body.")
                 )
                 return
             self._take_tool((body, ""))
             return
-        self.message.setText("Split with a plane, a face, a body or a sketch curve.")
+        self.message.setText(tr("Split with a plane, a face, a body or a sketch curve."))
 
     def _surface_tool(self, obj):
         """A face of a surface body (not the one to split) picks that whole body as the
@@ -239,7 +240,7 @@ class SplitPanel(BodyPanel):
         if not name:
             # A face the split itself made (the cut): take its plane from the tool instead.
             self.message.setText(
-                "That face was made by this split. Pick the splitting tool itself."
+                tr("That face was made by this split. Pick the splitting tool itself.")
             )
             return None
         return (base, name)
@@ -295,7 +296,7 @@ class SplitPanel(BodyPanel):
             if feature is not None and bodies.alive(feature)
             else 0
         )
-        self.note.setText("%d bodies" % count if count else "")
+        self.note.setText(trn("{n} body", "{n} bodies", count) if count else "")
         self._update_tool_preview()
 
     def _update_tool_preview(self):
@@ -331,7 +332,7 @@ class SplitPanel(BodyPanel):
                 split.check(self.options)
             except split.SplitError as exc:
                 return str(exc)
-            return self.error or "Pick the body to split and the splitting tool."
+            return self.error or tr("Pick the body to split and the splitting tool.")
         return ""
 
     def remove_handles(self):
@@ -360,18 +361,24 @@ def _tool_text(tool):
     body = bodies.body_of(obj)
     where = body.Label if body is not None else obj.Label
     if obj.TypeId == "Sketcher::SketchObject":
-        return "Curve of %s" % obj.Label
+        return tr("Curve of {sketch}", sketch=obj.Label)
     if sub:
-        return "%s of %s" % (sub.rstrip("0123456789"), where)
+        kinds = {
+            "Face": tr("Face of {name}", name=where),
+            "Edge": tr("Edge of {name}", name=where),
+            "Vertex": tr("Vertex of {name}", name=where),
+        }
+        kind = sub.rstrip("0123456789")
+        return kinds.get(kind) or "%s of %s" % (kind, where)  # no-tr
     return where
 
 
 class SplitBodyCommand:
     def GetResources(self):
         return {
-            "MenuText": "Split Body",
-            "ToolTip": "Split a body in two (or more) with a plane, a face or another body; "
-            "every piece becomes a body",
+            "MenuText": tr("Split Body"),
+            "ToolTip": tr("Split a body in two (or more) with a plane, a face or another body; "
+            "every piece becomes a body"),
             "Pixmap": ui_icon_path("split_body"),
         }
 

@@ -1,0 +1,4399 @@
+# Fission 180 in Spanish (Español): assembly.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/align.py
+#: fission180/modify_common.py
+#: fission180/revolve.py
+#: fission180/split_ui.py
+msgid "Edge of {name}"
+msgstr "Arista de «{name}»"
+
+#: fission180/align.py
+#: fission180/modify_common.py
+#: fission180/revolve.py
+#: fission180/split_ui.py
+msgid "Face of {name}"
+msgstr "Cara de «{name}»"
+
+#: fission180/align.py
+msgid "Pick Bodies or Components."
+msgstr "Seleccione cuerpos o componentes."
+
+#: fission180/align.py
+msgid "Select the From geometry: a corner, an edge, a face or a plane of what moves."
+msgstr "Seleccione la geometría Desde: una esquina, una arista, una cara o un plano de lo que se mueve."
+
+#: fission180/align.py
+msgid "Select the To geometry it goes to."
+msgstr "Seleccione la geometría Hasta, a la que va."
+
+#: fission180/align.py
+msgid "The From geometry must be on a body (or, with Components, inside a component)."
+msgstr "La geometría Desde debe estar en un cuerpo (o, con Componentes, dentro de un componente)."
+
+#: fission180/align.py
+msgid "The To geometry is on what moves. Pick it on another body or a plane."
+msgstr "La geometría Hasta está en lo que se mueve. Selecciónela en otro cuerpo o en un plano."
+
+#: fission180/align.py
+#: fission180/move.py
+msgid "There is nothing before this step to move."
+msgstr "No hay nada que mover antes de este paso."
+
+#: fission180/align.py
+#: fission180/modify_common.py
+#: fission180/split_ui.py
+msgid "Vertex of {name}"
+msgstr "Vértice de «{name}»"
+
+#: fission180/align.py
+#: fission180/move.py
+msgid "{body} has nothing to move yet."
+msgstr "«{body}» todavía no tiene nada que mover."
+
+#: fission180/align_core.py
+msgid "a direction of no length"
+msgstr "una dirección sin longitud"
+
+#: fission180/align_core.py
+msgid "flipped"
+msgstr "invertido"
+
+#: fission180/align_core.py
+msgid "turned {angle} degrees"
+msgstr "girado {angle} grados"
+
+#: fission180/align_ui.py
+#: fission180/drawing_arrange_ui.py
+#: fission180/electronics_pcb_editor.py
+#: fission180/electronics_sch_ui.py
+msgid "Align"
+msgstr "Alinear"
+
+#: fission180/align_ui.py
+#: fission180/animation_panels.py
+#: fission180/coil_ui.py
+#: fission180/configurations_more.py
+msgid "Angle"
+msgstr "Ángulo"
+
+#: fission180/align_ui.py
+#: fission180/browser_core.py
+#: fission180/derive_core.py
+#: fission180/export_ui.py
+msgid "Bodies"
+msgstr "Cuerpos"
+
+#: fission180/align_ui.py
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/derive_core.py
+msgid "Components"
+msgstr "Componentes"
+
+#: fission180/align_ui.py
+msgid "Edit Align"
+msgstr "Editar alineación"
+
+#: fission180/align_ui.py
+#: fission180/extrude_ui.py
+#: fission180/fillet_ui.py
+#: fission180/form_modify.py
+msgid "Flip"
+msgstr "Invertir"
+
+#: fission180/align_ui.py
+msgid "From"
+msgstr "Desde"
+
+#: fission180/align_ui.py
+msgid "Move a body or component so that a face, edge or point of it goes onto another (Flip turns it over, Angle turns it 90 degrees)"
+msgstr "Mover un cuerpo o componente para que una cara, arista o punto suyo quede sobre otro (Invertir le da la vuelta, Ángulo lo gira 90 grados)"
+
+#: fission180/align_ui.py
+#: fission180/move_ui.py
+#: fission180/pattern_ui.py
+#: fission180/remove_ui.py
+msgid "Objects"
+msgstr "Objetos"
+
+#: fission180/align_ui.py
+msgid "Pick a corner, an edge, a face or a plane of what moves."
+msgstr "Seleccione una esquina, una arista, una cara o un plano de lo que se mueve."
+
+#: fission180/align_ui.py
+msgid "Pick a corner, an edge, a face, a plane or an axis."
+msgstr "Seleccione una esquina, una arista, una cara, un plano o un eje."
+
+#: fission180/align_ui.py
+msgid "Pick the From and the To geometry."
+msgstr "Seleccione la geometría Desde y la geometría Hasta."
+
+#: fission180/align_ui.py
+#: fission180/appearance_map_ui.py
+#: fission180/bodies_panel.py
+#: fission180/bodypick.py
+msgid "Select"
+msgstr "Seleccionar"
+
+#: fission180/align_ui.py
+msgid "That is not on a body in a component."
+msgstr "Eso no está en un cuerpo de un componente."
+
+#: fission180/align_ui.py
+msgid "That is not on a body."
+msgstr "Eso no está en un cuerpo."
+
+#: fission180/align_ui.py
+msgid "That is on what moves. Pick the geometry it goes to."
+msgstr "Eso está en lo que se mueve. Seleccione la geometría a la que va."
+
+#: fission180/align_ui.py
+msgid "To"
+msgstr "Hasta"
+
+#: fission180/align_ui.py
+msgid "Turn the result 90 degrees about the To geometry"
+msgstr "Girar el resultado 90 grados alrededor de la geometría Hasta"
+
+#: fission180/align_ui.py
+msgid "Turn the result over (180 degrees)"
+msgstr "Dar la vuelta al resultado (180 grados)"
+
+#: fission180/animation.py
+msgid "Already home: the storyboard has not moved that here."
+msgstr "Ya está en su posición inicial: el guion gráfico no lo ha movido aquí."
+
+#: fission180/animation.py
+msgid "An animation moves components (as in Fusion), and this design has no components, only one body. Create Components from Bodies puts each body in a component of its own, where it is: one step in the design's timeline (in Design, Undo takes it back)."
+msgid_plural "An animation moves components (as in Fusion), and this design has no components, only {n} bodies. Create Components from Bodies puts each body in a component of its own, where it is: one step in the design's timeline (in Design, Undo takes it back)."
+msgstr[0] "Una animación mueve componentes (como en Fusion), y este diseño no tiene componentes, solo un cuerpo. Crear componentes a partir de cuerpos pone cada cuerpo en un componente propio, en el mismo lugar: un solo paso en la línea de tiempo del diseño (en Diseño, Deshacer lo revierte)."
+msgstr[1] "Una animación mueve componentes (como en Fusion), y este diseño no tiene componentes, solo {n} cuerpos. Crear componentes a partir de cuerpos pone cada cuerpo en un componente propio, en el mismo lugar: un solo paso en la línea de tiempo del diseño (en Diseño, Deshacer lo revierte)."
+
+#: fission180/animation.py
+msgid "An animation moves components, and this design has none (and no bodies to make them from). Model something in Design first."
+msgstr "Una animación mueve componentes, y este diseño no tiene ninguno (ni cuerpos con los que crearlos). Modele algo primero en Diseño."
+
+#: fission180/animation.py
+#: fission180/animation_panels.py
+msgid "Auto Explode"
+msgstr "Explosionado automático"
+
+#: fission180/animation.py
+msgid "Copy a storyboard first."
+msgstr "Copie primero un guion gráfico."
+
+#: fission180/animation.py
+msgid "Copy actions of the timeline first."
+msgstr "Copie primero acciones de la línea de tiempo."
+
+#: fission180/animation.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Create Callout"
+msgstr "Crear llamada"
+
+#: fission180/animation.py
+msgid "Delete Storyboard"
+msgstr "Eliminar guion gráfico"
+
+#: fission180/animation.py
+msgid "Duplicate Storyboard"
+msgstr "Duplicar guion gráfico"
+
+#: fission180/animation.py
+msgid "It would not move at all: give it a distance, or delete the action (Del in the timeline)."
+msgstr "No se movería nada: indique una distancia o elimine la acción (Supr en la línea de tiempo)."
+
+#: fission180/animation.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Manual Explode"
+msgstr "Explosionado manual"
+
+#: fission180/animation.py
+msgid "Move Storyboard"
+msgstr "Mover guion gráfico"
+
+#: fission180/animation.py
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "New Storyboard"
+msgstr "Nuevo guion gráfico"
+
+#: fission180/animation.py
+msgid "Nothing to explode here: the components sit on top of each other or there is only one."
+msgstr "Aquí no hay nada que explosionar: los componentes están unos sobre otros o solo hay uno."
+
+#: fission180/animation.py
+msgid "Only a move or a turn of a component has a distance or an angle."
+msgstr "Solo un movimiento o un giro de un componente tiene una distancia o un ángulo."
+
+#: fission180/animation.py
+#: fission180/animation_ui.py
+#: fission180/generative.py
+#: fission180/manufacture.py
+msgid "Open a design first."
+msgstr "Abra primero un diseño."
+
+#: fission180/animation.py
+#: fission180/animation_browser.py
+msgid "Paste Actions"
+msgstr "Pegar acciones"
+
+#: fission180/animation.py
+msgid "Paste Storyboard"
+msgstr "Pegar guion gráfico"
+
+#: fission180/animation.py
+msgid "Pick a component and its axis, and a distance above 0."
+msgstr "Seleccione un componente y su eje, y una distancia mayor que 0."
+
+#: fission180/animation.py
+msgid "Pick the axis {component} explodes along."
+msgstr "Seleccione el eje en el que se explosiona el componente «{component}»."
+
+#: fission180/animation.py
+msgid "Pick the components to send home first."
+msgstr "Seleccione primero los componentes que deben volver a su posición inicial."
+
+#: fission180/animation.py
+msgid "Pick the components to show or hide first."
+msgstr "Seleccione primero los componentes que desea mostrar u ocultar."
+
+#: fission180/animation.py
+msgid "Pick the components to transform first."
+msgstr "Seleccione primero los componentes que desea transformar."
+
+#: fission180/animation.py
+#: fission180/animation_timeline_ui.py
+msgid "Rename Storyboard"
+msgstr "Renombrar guion gráfico"
+
+#: fission180/animation.py
+#: fission180/animation_browser.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Restore Home"
+msgstr "Restaurar posición inicial"
+
+#: fission180/animation.py
+msgid "Reverse Storyboard"
+msgstr "Invertir guion gráfico"
+
+#: fission180/animation.py
+msgid "The components of the copied actions are not in the design any more."
+msgstr "Los componentes de las acciones copiadas ya no están en el diseño."
+
+#: fission180/animation.py
+msgid "There is nothing to explode: pick a component that holds parts."
+msgstr "No hay nada que explosionar: seleccione un componente que contenga piezas."
+
+#: fission180/animation.py
+msgid "This design has no storyboard named \"{name}\"."
+msgstr "Este diseño no tiene ningún guion gráfico llamado «{name}»."
+
+#: fission180/animation.py
+msgid "What was copied is of another design: its components are not in this one."
+msgstr "Lo que se copió es de otro diseño: sus componentes no están en este."
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/components_ui.py
+#: fission180/configurations_ui.py
+msgid "Activate"
+msgstr "Activar"
+
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Auto Explode: All Levels"
+msgstr "Explosionado automático: todos los niveles"
+
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Auto Explode: One Level"
+msgstr "Explosionado automático: un nivel"
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/generative_browser.py
+#: fission180/manufacture_core.py
+msgid "Click to change the units of this design"
+msgstr "Haga clic para cambiar las unidades de este diseño"
+
+#: fission180/animation_browser.py
+msgid "Click to select; the eye shows or hides it at the playhead, in this storyboard only (the design keeps its own eye)"
+msgstr "Haga clic para seleccionar; el ojo lo muestra u oculta en el cabezal de reproducción, solo en este guion gráfico (el diseño conserva su propio ojo)"
+
+#: fission180/animation_browser.py
+#: fission180/render_panels.py
+msgid "Configurations"
+msgstr "Configuraciones"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/appearance_ui.py
+#: fission180/browser_core.py
+msgid "Delete"
+msgstr "Eliminar"
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/drawing_settings_ui.py
+#: fission180/generative_browser.py
+msgid "Document Settings"
+msgstr "Ajustes del documento"
+
+#: fission180/animation_browser.py
+msgid "Double-click to make the design this configuration: each has its own storyboards"
+msgstr "Haga doble clic para que el diseño tome esta configuración: cada una tiene sus propios guiones gráficos"
+
+#: fission180/animation_browser.py
+msgid "Double-click to show this storyboard"
+msgstr "Haga doble clic para mostrar este guion gráfico"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/appearance_ui.py
+#: fission180/configurations_ui.py
+msgid "Duplicate"
+msgstr "Duplicar"
+
+#: fission180/animation_browser.py
+msgid "Hidden in the design: this storyboard starts with it hidden"
+msgstr "Oculto en el diseño: este guion gráfico empieza con él oculto"
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/generative_browser.py
+#: fission180/manufacture_core.py
+msgid "Named Views"
+msgstr "Vistas con nombre"
+
+#: fission180/animation_browser.py
+msgid "Not drawn now: it is inside {component}, hidden at the playhead"
+msgstr "No se dibuja ahora: está dentro del componente «{component}», oculto en el cabezal de reproducción"
+
+#: fission180/animation_browser.py
+msgid "Nothing of the design is deleted from the Animation workspace: go back to Design for that. (A storyboard's row or an action's bar can be deleted.)"
+msgstr "Desde el espacio de trabajo Animación no se elimina nada del diseño: vuelva a Diseño para eso. (La fila de un guion gráfico o la barra de una acción sí se pueden eliminar.)"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/browser_core.py
+#: fission180/clipboard_ui.py
+msgid "Paste"
+msgstr "Pegar"
+
+#: fission180/animation_browser.py
+msgid "Paste Actions Reversed"
+msgstr "Pegar acciones invertidas"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/appearance_ui.py
+#: fission180/browser_core.py
+msgid "Rename"
+msgstr "Renombrar"
+
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+msgid "Reverse"
+msgstr "Invertir"
+
+#: fission180/animation_browser.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_setup_core.py
+msgid "Show/Hide"
+msgstr "Mostrar/ocultar"
+
+#: fission180/animation_browser.py
+msgid "Storyboards"
+msgstr "Guiones gráficos"
+
+#: fission180/animation_browser.py
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Transform Components"
+msgstr "Transformar componentes"
+
+#: fission180/animation_browser.py
+#: fission180/browser_core.py
+#: fission180/generative_browser.py
+#: fission180/manufacture_core.py
+msgid "Units: {units}"
+msgstr "Unidades: {units}"
+
+#: fission180/animation_core.py
+#: fission180/animation_panels.py
+msgid "A storyboard needs a name."
+msgstr "Un guion gráfico necesita un nombre."
+
+#: fission180/animation_core.py
+msgid "A trail line can be made longer, not shorter than the move."
+msgstr "Una línea de recorrido se puede alargar, pero no puede ser más corta que el movimiento."
+
+#: fission180/animation_core.py
+msgid "Actions of one component can be pasted onto another; these are of several (or of none)."
+msgstr "Las acciones de un componente se pueden pegar en otro; estas son de varios (o de ninguno)."
+
+#: fission180/animation_core.py
+msgid "An action cannot end before it starts."
+msgstr "Una acción no puede terminar antes de empezar."
+
+#: fission180/animation_core.py
+msgid "An action cannot start before 0 seconds."
+msgstr "Una acción no puede empezar antes de 0 segundos."
+
+#: fission180/animation_core.py
+msgid "Callout"
+msgstr "Llamada"
+
+#: fission180/animation_core.py
+msgid "Click the actions to copy in the timeline first."
+msgstr "Haga clic primero en las acciones de la línea de tiempo que desea copiar."
+
+#: fission180/animation_core.py
+#: fission180/browser_ui.py
+#: fission180/drawing_dims_core.py
+#: fission180/electronics_sch_ui.py
+msgid "Hide"
+msgstr "Ocultar"
+
+#: fission180/animation_core.py
+#: fission180/drawing_sketch_ui.py
+#: fission180/drawing_tools_ui.py
+#: fission180/electronics_library_tools.py
+msgid "Move"
+msgstr "Mover"
+
+#: fission180/animation_core.py
+msgid "Only a move or a turn has a trail line."
+msgstr "Solo un movimiento o un giro tiene línea de recorrido."
+
+#: fission180/animation_core.py
+#: fission180/drawing_tools_ui.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_editor.py
+msgid "Rotate"
+msgstr "Rotar"
+
+#: fission180/animation_core.py
+#: fission180/browser_ui.py
+#: fission180/drawing_dims_core.py
+#: fission180/electronics_board3d_ui.py
+msgid "Show"
+msgstr "Mostrar"
+
+#: fission180/animation_core.py
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "That action is gone."
+msgstr "Esa acción ya no existe."
+
+#: fission180/animation_core.py
+msgid "There is already a storyboard named \"{name}\"."
+msgstr "Ya hay un guion gráfico llamado «{name}»."
+
+#: fission180/animation_core.py
+msgid "Transform"
+msgstr "Transformar"
+
+#: fission180/animation_core.py
+#: fission180/animation_panels.py
+msgid "Type the callout's text first."
+msgstr "Escriba primero el texto de la llamada."
+
+#: fission180/animation_core.py
+#: fission180/animation_timeline_ui.py
+#: fission180/animation_ui.py
+msgctxt "noun: how the model is looked at"
+msgid "View"
+msgstr "Vista"
+
+#: fission180/animation_core.py
+msgid "{action} needs at least {seconds} s: make the end later."
+msgstr "La acción «{action}» necesita al menos {seconds} s: ponga el fin más tarde."
+
+#: fission180/animation_panels.py
+msgid "A storyboard is one animation. A design can have several: each has its own tab under the timeline."
+msgstr "Un guion gráfico es una animación. Un diseño puede tener varios: cada uno tiene su propia pestaña debajo de la línea de tiempo."
+
+#: fission180/animation_panels.py
+msgid "Action"
+msgstr "Acción"
+
+#: fission180/animation_panels.py
+msgid "Action: {start} to the end."
+msgstr "Acción: de {start} hasta el final."
+
+#: fission180/animation_panels.py
+msgid "Action: {start} to {end}."
+msgstr "Acción: de {start} a {end}."
+
+#: fission180/animation_panels.py
+msgid "All Storyboards"
+msgstr "Todos los guiones gráficos"
+
+#: fission180/animation_panels.py
+#: fission180/appearance_map_ui.py
+#: fission180/form_entries.py
+#: fission180/form_modify.py
+msgid "Axis"
+msgstr "Eje"
+
+#: fission180/animation_panels.py
+#: fission180/configurations_ui.py
+#: fission180/drawing_ui.py
+#: fission180/electronics_fab_ui.py
+msgid "Browse..."
+msgstr "Examinar..."
+
+#: fission180/animation_panels.py
+msgid "Callout \"{text}\" added."
+msgstr "Se añadió la llamada «{text}»."
+
+#: fission180/animation_panels.py
+msgid "Clean"
+msgstr "Limpio"
+
+#: fission180/animation_panels.py
+msgid "Clean: the components where the design has them. Start from end of previous: where the storyboard shown now leaves them."
+msgstr "Limpio: los componentes donde los tiene el diseño. Empezar desde el final del anterior: donde los deja el guion gráfico que se muestra ahora."
+
+#: fission180/animation_panels.py
+msgid "Click a component, then the axis it goes along (an arrow on it, or the Axis list). Repeat for each component."
+msgstr "Haga clic en un componente y luego en el eje en el que se mueve (una flecha en él o la lista Eje). Repita con cada componente."
+
+#: fission180/animation_panels.py
+msgid "Click a point on the model"
+msgstr "Haga clic en un punto del modelo"
+
+#: fission180/animation_panels.py
+msgid "Click another point on the model to move the callout there"
+msgstr "Haga clic en otro punto del modelo para mover la llamada allí"
+
+#: fission180/animation_panels.py
+msgid "Click the point on the model the callout points to."
+msgstr "Haga clic en el punto del modelo al que apunta la llamada."
+
+#: fission180/animation_panels.py
+msgid "Click the point on the model the manipulator should stand on."
+msgstr "Haga clic en el punto del modelo en el que debe colocarse el manipulador."
+
+#: fission180/animation_panels.py
+msgid "Click where the callout points to, then type its text. On a component the pin is green and follows it; elsewhere it is red and stays in space. It shows from the playhead (the start) on; drag its bar in the timeline to change that."
+msgstr "Haga clic donde apunta la llamada y luego escriba su texto. En un componente, el marcador es verde y lo sigue; en otro lugar es rojo y permanece en el espacio. Se muestra desde el cabezal de reproducción (el inicio); arrastre su barra en la línea de tiempo para cambiarlo."
+
+#: fission180/animation_panels.py
+msgid "Click where the callout points to, then type its text. On a component the pin is green and follows it; elsewhere it is red and stays in space. It shows from the playhead ({time}) on; drag its bar in the timeline to change that."
+msgstr "Haga clic donde apunta la llamada y luego escriba su texto. En un componente, el marcador es verde y lo sigue; en otro lugar es rojo y permanece en el espacio. Se muestra desde el cabezal de reproducción ({time}); arrastre su barra en la línea de tiempo para cambiarlo."
+
+#: fission180/animation_panels.py
+msgid "Current Document Window Size"
+msgstr "Tamaño de la ventana del documento actual"
+
+#: fission180/animation_panels.py
+msgid "Current Storyboard"
+msgstr "Guion gráfico actual"
+
+#: fission180/animation_panels.py
+#: fission180/appearance.py
+#: fission180/capture_ui.py
+#: fission180/drawing_annot_ui.py
+msgid "Custom"
+msgstr "Personalizado"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/construct_ui.py
+#: fission180/drawing.py
+msgid "Distance"
+msgstr "Distancia"
+
+#: fission180/animation_panels.py
+msgid "Draw the path of each component as a line"
+msgstr "Dibujar la trayectoria de cada componente como una línea"
+
+#: fission180/animation_panels.py
+msgid "Draw the path of the components as a line"
+msgstr "Dibujar la trayectoria de los componentes como una línea"
+
+#: fission180/animation_panels.py
+#: fission180/simulation_time_core.py
+#: fission180/simulation_time_settings.py
+msgid "Duration"
+msgstr "Duración"
+
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "Edit Action"
+msgstr "Editar acción"
+
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "Edit Start/End"
+msgstr "Editar inicio/fin"
+
+#: fission180/animation_panels.py
+msgid "End"
+msgstr "Fin"
+
+#: fission180/animation_panels.py
+msgid "Explode"
+msgstr "Explosionar"
+
+#: fission180/animation_panels.py
+msgid "Explosion Scale"
+msgstr "Escala de explosionado"
+
+#: fission180/animation_panels.py
+msgid "File Type"
+msgstr "Tipo de archivo"
+
+#: fission180/animation_panels.py
+msgid "Frame Rate"
+msgstr "Velocidad de fotogramas"
+
+#: fission180/animation_panels.py
+#: fission180/capture_ui.py
+#: fission180/coil_ui.py
+#: fission180/drawing_settings_ui.py
+msgid "Height"
+msgstr "Altura"
+
+#: fission180/animation_panels.py
+msgid "How far it turns, about the axis it was given"
+msgstr "Cuánto gira, alrededor del eje que se le dio"
+
+#: fission180/animation_panels.py
+msgid "How far the trail line runs on past the component (drag its blue arrow)"
+msgstr "Cuánto se prolonga la línea de recorrido más allá del componente (arrastre su flecha azul)"
+
+#: fission180/animation_panels.py
+msgid "How long it takes: another duration moves the end"
+msgstr "Cuánto tarda: otra duración mueve el fin"
+
+#: fission180/animation_panels.py
+msgid "In space"
+msgstr "En el espacio"
+
+#: fission180/animation_panels.py
+msgid "In space (not on a component)"
+msgstr "En el espacio (no en un componente)"
+
+#: fission180/animation_panels.py
+msgid "In the scratch zone: {name} starts exploded."
+msgstr "En la zona de preparación: «{name}» empieza explosionado."
+
+#: fission180/animation_panels.py
+msgid "In the scratch zone: {name} starts with that."
+msgstr "En la zona de preparación: «{name}» empieza así."
+
+#: fission180/animation_panels.py
+msgid "Instant"
+msgstr "Instantánea"
+
+#: fission180/animation_panels.py
+msgid "Instant: shown or hidden at once. Duration: it fades between Start and End."
+msgstr "Instantánea: se muestra u oculta de golpe. Duración: se funde entre Inicio y Fin."
+
+#: fission180/animation_panels.py
+msgid "Left: closer together. Right: further apart."
+msgstr "Izquierda: más juntos. Derecha: más separados."
+
+#: fission180/animation_panels.py
+#: fission180/render_panels.py
+msgid "Lock Aspect Ratio"
+msgstr "Bloquear relación de aspecto"
+
+#: fission180/animation_panels.py
+msgid "Longer Trail Line"
+msgstr "Línea de recorrido más larga"
+
+#: fission180/animation_panels.py
+#: fission180/appearance_edit_ui.py
+#: fission180/components_ui.py
+#: fission180/configurations_series_ui.py
+msgid "Name"
+msgstr "Nombre"
+
+#: fission180/animation_panels.py
+msgid "Nothing moved yet: drag an arrow or a turn handle, or type a distance or an angle."
+msgstr "Aún no se movió nada: arrastre una flecha o un manipulador de giro, o escriba una distancia o un ángulo."
+
+#: fission180/animation_panels.py
+msgid "Nothing moves at this scale."
+msgstr "Con esta escala no se mueve nada."
+
+#: fission180/animation_panels.py
+msgid "Nothing to explode here: there is only one component, or they sit on the same spot. Pick an assembly with several parts, or use Manual Explode."
+msgstr "Aquí no hay nada que explosionar: solo hay un componente o están en el mismo lugar. Seleccione un ensamblaje con varias piezas o use Explosionado manual."
+
+#: fission180/animation_panels.py
+msgid "On {component}"
+msgstr "En el componente «{component}»"
+
+#: fission180/animation_panels.py
+msgid "One-Step Explosion"
+msgstr "Explosionado en un paso"
+
+#: fission180/animation_panels.py
+msgid "One-Step: every component moves at the same time. Sequential: one after another, the outermost first."
+msgstr "En un paso: todos los componentes se mueven a la vez. Secuencial: uno tras otro, primero los más exteriores."
+
+#: fission180/animation_panels.py
+msgid "Pick a component first: click it in the view or in the browser."
+msgstr "Seleccione primero un componente: haga clic en él en la vista o en el navegador."
+
+#: fission180/animation_panels.py
+msgid "Pick an axis"
+msgstr "Seleccione un eje"
+
+#: fission180/animation_panels.py
+msgid "pick its axis"
+msgstr "seleccione su eje"
+
+#: fission180/animation_panels.py
+msgid "Pick the axis {component} explodes along: click one of its arrows, or choose it in the Axis list."
+msgstr "Seleccione el eje en el que se explosiona el componente «{component}»: haga clic en una de sus flechas o elíjalo en la lista Eje."
+
+#: fission180/animation_panels.py
+msgid "Pick the components to transform first: click them in the view or in the browser."
+msgstr "Seleccione primero los componentes que desea transformar: haga clic en ellos en la vista o en el navegador."
+
+#: fission180/animation_panels.py
+#: fission180/move_ui.py
+msgid "Pivot"
+msgstr "Pivote"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/measure.py
+#: fission180/move_ui.py
+msgid "Point"
+msgstr "Punto"
+
+#: fission180/animation_panels.py
+#: fission180/animation_ui.py
+#: fission180/ribbon_config.py
+msgid "Publish Video"
+msgstr "Publicar video"
+
+#: fission180/animation_panels.py
+msgid "Recorded on {name} as an action that ends at the playhead ({time})."
+msgstr "Grabado en «{name}» como una acción que termina en el cabezal de reproducción ({time})."
+
+#: fission180/animation_panels.py
+msgid "Rendering... (Cancel stops it)"
+msgstr "Renderizando... (Cancelar lo detiene)"
+
+#: fission180/animation_panels.py
+#: fission180/qt_words.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+msgid "Save As"
+msgstr "Guardar como"
+
+#: fission180/animation_panels.py
+msgid "Select components"
+msgstr "Seleccione componentes"
+
+#: fission180/animation_panels.py
+msgid "Sequence"
+msgstr "Secuencia"
+
+#: fission180/animation_panels.py
+msgid "Sequential Explosion"
+msgstr "Explosionado secuencial"
+
+#: fission180/animation_panels.py
+#: fission180/move_ui.py
+msgid "Set Pivot"
+msgstr "Definir pivote"
+
+#: fission180/animation_panels.py
+msgid "Shown until the storyboard ends"
+msgstr "Se muestra hasta que termina el guion gráfico"
+
+#: fission180/animation_panels.py
+#: fission180/extrude_ui.py
+#: fission180/simulation_nonlinear_core.py
+#: fission180/simulation_time_core.py
+msgid "Start"
+msgstr "Inicio"
+
+#: fission180/animation_panels.py
+msgid "Start from end of previous"
+msgstr "Empezar desde el final del anterior"
+
+#: fission180/animation_panels.py
+msgid "Storyboard Type"
+msgstr "Tipo de guion gráfico"
+
+#: fission180/animation_panels.py
+#: fission180/drawing_annot_ui.py
+#: fission180/drawing_sketch_ui.py
+#: fission180/drawing_ui.py
+msgid "Text"
+msgstr "Texto"
+
+#: fission180/animation_panels.py
+msgid "That is not in a component: an animation moves components (in Design: right-click the body > Create Components from Bodies)."
+msgstr "Eso no está en un componente: una animación mueve componentes (en Diseño: haga clic con el botón derecho en el cuerpo > Crear componentes a partir de cuerpos)."
+
+#: fission180/animation_panels.py
+msgid "The direction the component picked in the list goes (or click one of the six arrows on it in the view)"
+msgstr "La dirección en la que va el componente seleccionado en la lista (o haga clic en una de sus seis flechas en la vista)"
+
+#: fission180/animation_panels.py
+msgid "The distance is 0: type a distance, or move the scale."
+msgstr "La distancia es 0: escriba una distancia o mueva la escala."
+
+#: fission180/animation_panels.py
+msgid "The playhead is in the scratch zone: this sets how {name} starts, nothing is recorded as an action."
+msgstr "El cabezal de reproducción está en la zona de preparación: esto define cómo empieza «{name}»; no se graba nada como acción."
+
+#: fission180/animation_panels.py
+msgid "The video goes on being written; you are told when it is saved."
+msgstr "El video se sigue escribiendo; se le avisará cuando esté guardado."
+
+#: fission180/animation_panels.py
+msgid "The video was not saved: {error}"
+msgstr "No se guardó el video: {error}"
+
+#: fission180/animation_panels.py
+msgid "The whole design"
+msgstr "Todo el diseño"
+
+#: fission180/animation_panels.py
+msgid "Then click a point on the model: the manipulator moves there and turns go about it"
+msgstr "Después haga clic en un punto del modelo: el manipulador se mueve allí y los giros se hacen alrededor de él"
+
+#: fission180/animation_panels.py
+msgid "There is nothing to publish yet: no storyboard has an action. Move the playhead past 0 and transform or explode a component first."
+msgstr "Aún no hay nada que publicar: ningún guion gráfico tiene una acción. Mueva el cabezal de reproducción más allá de 0 y transforme o explosione primero un componente."
+
+#: fission180/animation_panels.py
+msgid "To the end"
+msgstr "Hasta el final"
+
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "Trail Line Visibility"
+msgstr "Visibilidad de la línea de recorrido"
+
+#: fission180/animation_panels.py
+msgid "Transition"
+msgstr "Transición"
+
+#: fission180/animation_panels.py
+msgid "Video Resolution"
+msgstr "Resolución de video"
+
+#: fission180/animation_panels.py
+msgid "Video saved: {path}"
+msgstr "Video guardado: {path}"
+
+#: fission180/animation_panels.py
+msgid "Video Scope"
+msgstr "Alcance del video"
+
+#: fission180/animation_panels.py
+msgid "What the callout says"
+msgstr "Lo que dice la llamada"
+
+#: fission180/animation_panels.py
+#: fission180/capture_ui.py
+#: fission180/drawing_templates_ui.py
+#: fission180/electronics_library_panels.py
+msgid "Width"
+msgstr "Ancho"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/insert_ui.py
+#: fission180/move_ui.py
+msgid "X Angle"
+msgstr "Ángulo X"
+
+#: fission180/animation_panels.py
+#: fission180/decal_ui.py
+#: fission180/drawing_tools_ui.py
+#: fission180/insert_ui.py
+msgid "X Distance"
+msgstr "Distancia X"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/insert_ui.py
+#: fission180/move_ui.py
+msgid "Y Angle"
+msgstr "Ángulo Y"
+
+#: fission180/animation_panels.py
+#: fission180/decal_ui.py
+#: fission180/drawing_tools_ui.py
+#: fission180/insert_ui.py
+msgid "Y Distance"
+msgstr "Distancia Y"
+
+#: fission180/animation_panels.py
+#: fission180/construct.py
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Z Angle"
+msgstr "Ángulo Z"
+
+#: fission180/animation_panels.py
+#: fission180/insert_ui.py
+#: fission180/move_ui.py
+#: fission180/parameters.py
+msgid "Z Distance"
+msgstr "Distancia Z"
+
+#: fission180/animation_panels.py
+#: fission180/animation_timeline_ui.py
+msgid "{action} of {component}"
+msgstr "{action}: {component}"
+
+#: fission180/animation_panels.py
+msgid "{body} is not in a component: an animation moves components (in Design: right-click the body > Create Components from Bodies)."
+msgstr "El cuerpo «{body}» no está en un componente: una animación mueve componentes (en Diseño: haga clic con el botón derecho en el cuerpo > Crear componentes a partir de cuerpos)."
+
+#: fission180/animation_panels.py
+msgid "{component} is picked (with everything in it). Click the same part again for {inner}, the component inside it."
+msgstr "Se seleccionó el componente «{component}» (con todo lo que contiene). Haga clic de nuevo en la misma pieza para tomar «{inner}», el componente que está dentro."
+
+#: fission180/animation_panels.py
+msgid "{name} made."
+msgstr "Se creó «{name}»."
+
+#: fission180/animation_panels.py
+msgid "{n} action recorded, ending at {time}."
+msgid_plural "{n} actions recorded, ending at {time}."
+msgstr[0] "Se grabó {n} acción; termina en {time}."
+msgstr[1] "Se grabaron {n} acciones; terminan en {time}."
+
+#: fission180/animation_panels.py
+#: fission180/component_move_ui.py
+#: fission180/derive_core.py
+#: fission180/electronics_sch_panels.py
+msgid "{n} component"
+msgid_plural "{n} components"
+msgstr[0] "{n} componente"
+msgstr[1] "{n} componentes"
+
+#: fission180/animation_panels.py
+msgid "{n} component exploded (scratch zone: the storyboard starts that way)."
+msgid_plural "{n} components exploded (scratch zone: the storyboard starts that way)."
+msgstr[0] "Se explosionó {n} componente (zona de preparación: el guion gráfico empieza así)."
+msgstr[1] "Se explosionaron {n} componentes (zona de preparación: el guion gráfico empieza así)."
+
+#: fission180/animation_panels.py
+msgid "{n} component exploded, ending at {time}."
+msgid_plural "{n} components exploded, ending at {time}."
+msgstr[0] "Se explosionó {n} componente; termina en {time}."
+msgstr[1] "Se explosionaron {n} componentes; terminan en {time}."
+
+#: fission180/animation_panels.py
+msgid "{n} component move."
+msgid_plural "{n} components move."
+msgstr[0] "Se mueve {n} componente."
+msgstr[1] "Se mueven {n} componentes."
+
+#: fission180/animation_panels.py
+msgid "{n} frame a second"
+msgid_plural "{n} frames a second"
+msgstr[0] "{n} fotograma por segundo"
+msgstr[1] "{n} fotogramas por segundo"
+
+#: fission180/animation_panels.py
+msgid "{n} move action recorded, ending at {time}."
+msgid_plural "{n} move actions recorded, ending at {time}."
+msgstr[0] "Se grabó {n} acción de movimiento; termina en {time}."
+msgstr[1] "Se grabaron {n} acciones de movimiento; terminan en {time}."
+
+#: fission180/animation_panels.py
+msgid "{time}, {n} frames, {width} x {height}. {note}"
+msgid_plural "{time}, {n} frames, {width} x {height}. {note}"
+msgstr[0] "{time}, {n} fotograma, {width} x {height}. {note}"
+msgstr[1] "{time}, {n} fotogramas, {width} x {height}. {note}"
+
+#: fission180/animation_timeline_ui.py
+msgid "Action copied. Move the playhead, then Ctrl+V."
+msgid_plural "{n} actions copied. Move the playhead, then Ctrl+V."
+msgstr[0] "Acción copiada. Mueva el cabezal de reproducción y luego presione Ctrl+V."
+msgstr[1] "{n} acciones copiadas. Mueva el cabezal de reproducción y luego presione Ctrl+V."
+
+#: fission180/animation_timeline_ui.py
+msgid "Along the ruler (Ctrl+wheel over it zooms, Shift+wheel moves)"
+msgstr "A lo largo de la regla (Ctrl+rueda sobre ella hace zoom, Mayús+rueda la desplaza)"
+
+#: fission180/animation_timeline_ui.py
+msgid "ANIMATION TIMELINE"
+msgstr "LÍNEA DE TIEMPO DE ANIMACIÓN"
+
+#: fission180/animation_timeline_ui.py
+msgid "Animation Timeline"
+msgstr "Línea de tiempo de animación"
+
+#: fission180/animation_timeline_ui.py
+msgid "Callouts"
+msgstr "Llamadas"
+
+#: fission180/animation_timeline_ui.py
+msgid "Change Action Length"
+msgstr "Cambiar duración de la acción"
+
+#: fission180/animation_timeline_ui.py
+msgid "Click an action's bar first, then press Ctrl+C."
+msgstr "Haga clic primero en la barra de una acción y luego presione Ctrl+C."
+
+#: fission180/animation_timeline_ui.py
+msgid "Click an action's bar first, then press Del."
+msgstr "Haga clic primero en la barra de una acción y luego presione Supr."
+
+#: fission180/animation_timeline_ui.py
+msgid "Copy Actions"
+msgstr "Copiar acciones"
+
+#: fission180/animation_timeline_ui.py
+#: fission180/browser_core.py
+#: fission180/components_ui.py
+msgid "Create Components from Bodies"
+msgstr "Crear componentes a partir de cuerpos"
+
+#: fission180/animation_timeline_ui.py
+msgid "Delete Action"
+msgstr "Eliminar acción"
+
+#: fission180/animation_timeline_ui.py
+msgid "Delete Actions"
+msgstr "Eliminar acciones"
+
+#: fission180/animation_timeline_ui.py
+msgid "Delete Actions of This Row"
+msgstr "Eliminar acciones de esta fila"
+
+#: fission180/animation_timeline_ui.py
+msgid "Drag the playhead past 0, then transform or explode components: each change becomes a bar here."
+msgstr "Arrastre el cabezal de reproducción más allá de 0 y luego transforme o explosione componentes: cada cambio se convierte aquí en una barra."
+
+#: fission180/animation_timeline_ui.py
+msgid "Finish the open command first (OK or Cancel), then move the playhead or a bar."
+msgstr "Termine primero el comando abierto (Aceptar o Cancelar) y luego mueva el cabezal de reproducción o una barra."
+
+#: fission180/animation_timeline_ui.py
+msgid "Go to the end of the storyboard"
+msgstr "Ir al final del guion gráfico"
+
+#: fission180/animation_timeline_ui.py
+msgid "Go to the start of the storyboard"
+msgstr "Ir al inicio del guion gráfico"
+
+#: fission180/animation_timeline_ui.py
+msgid "Loop: play again from the start at the end"
+msgstr "Bucle: al llegar al final, reproducir de nuevo desde el inicio"
+
+#: fission180/animation_timeline_ui.py
+msgid "Move Action"
+msgstr "Mover acción"
+
+#: fission180/animation_timeline_ui.py
+msgid "Move Actions"
+msgstr "Mover acciones"
+
+#: fission180/animation_timeline_ui.py
+msgid "Move Actions: {n} action earlier by {time}."
+msgid_plural "Move Actions: {n} actions earlier by {time}."
+msgstr[0] "Mover acciones: {n} acción, {time} antes."
+msgstr[1] "Mover acciones: {n} acciones, {time} antes."
+
+#: fission180/animation_timeline_ui.py
+msgid "Move Actions: {n} action later by {time}."
+msgid_plural "Move Actions: {n} actions later by {time}."
+msgstr[0] "Mover acciones: {n} acción, {time} más tarde."
+msgstr[1] "Mover acciones: {n} acciones, {time} más tarde."
+
+#: fission180/animation_timeline_ui.py
+msgid "Next action"
+msgstr "Acción siguiente"
+
+#: fission180/animation_timeline_ui.py
+msgid "Paste onto {component}"
+msgstr "Pegar en «{component}»"
+
+#: fission180/animation_timeline_ui.py
+msgid "Paste Reversed"
+msgstr "Pegar invertido"
+
+#: fission180/animation_timeline_ui.py
+msgid "Paste Reversed onto {component}"
+msgstr "Pegar invertido en «{component}»"
+
+#: fission180/animation_timeline_ui.py
+msgid "Play / pause (Space)"
+msgstr "Reproducir / pausar (barra espaciadora)"
+
+#: fission180/animation_timeline_ui.py
+msgid "Playback speed (a published video is always real time)"
+msgstr "Velocidad de reproducción (un video publicado siempre va en tiempo real)"
+
+#: fission180/animation_timeline_ui.py
+msgid "Previous action"
+msgstr "Acción anterior"
+
+#: fission180/animation_timeline_ui.py
+msgid "scratch zone"
+msgstr "zona de preparación"
+
+#: fission180/animation_timeline_ui.py
+msgid "Trail Line"
+msgstr "Línea de recorrido"
+
+#: fission180/animation_timeline_ui.py
+msgid "View: off"
+msgstr "Vista: desactivada"
+
+#: fission180/animation_timeline_ui.py
+msgid "View: recording"
+msgstr "Vista: grabando"
+
+#: fission180/animation_timeline_ui.py
+msgid "{action}: {when}. Drag to move, drag an end to change its length, double-click to type the times."
+msgstr "{action}: {when}. Arrastre para moverla, arrastre un extremo para cambiar la duración, haga doble clic para escribir los tiempos."
+
+#: fission180/animation_timeline_ui.py
+msgid "{copy} is a copy of {name}."
+msgstr "«{copy}» es una copia de «{name}»."
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} copied: right-click a storyboard's tab > Paste."
+msgstr "Se copió «{name}»: haga clic con el botón derecho en la pestaña de un guion gráfico > Pegar."
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} deleted (Ctrl+Z brings it back)."
+msgstr "Se eliminó «{name}» (Ctrl+Z lo recupera)."
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} has no actions to reverse yet."
+msgstr "«{name}» aún no tiene acciones que invertir."
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} is still empty: record something on it first (it is made in the design with its first action)."
+msgstr "«{name}» aún está vacío: grabe algo en él primero (se crea en el diseño con su primera acción)."
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} is still empty: there is nothing to copy."
+msgstr "«{name}» aún está vacío: no hay nada que copiar."
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} now plays backwards."
+msgstr "«{name}» ahora se reproduce al revés."
+
+#: fission180/animation_timeline_ui.py
+msgid "{name} pasted."
+msgstr "Se pegó «{name}»."
+
+#: fission180/animation_timeline_ui.py
+msgid "{n} action deleted."
+msgid_plural "{n} actions deleted."
+msgstr[0] "Se eliminó {n} acción."
+msgstr[1] "Se eliminaron {n} acciones."
+
+#: fission180/animation_timeline_ui.py
+msgid "{n} action pasted at {time}."
+msgid_plural "{n} actions pasted at {time}."
+msgstr[0] "Se pegó {n} acción en {time}."
+msgstr[1] "Se pegaron {n} acciones en {time}."
+
+#: fission180/animation_timeline_ui.py
+msgid "{n} action pasted reversed at {time}."
+msgid_plural "{n} actions pasted reversed at {time}."
+msgstr[0] "Se pegó invertida {n} acción en {time}."
+msgstr[1] "Se pegaron invertidas {n} acciones en {time}."
+
+#: fission180/animation_timeline_ui.py
+msgid "{n} action takes {percent} % of the time it took."
+msgid_plural "{n} actions take {percent} % of the time they took."
+msgstr[0] "{n} acción tarda el {percent} % del tiempo que tardaba."
+msgstr[1] "{n} acciones tardan el {percent} % del tiempo que tardaban."
+
+#: fission180/animation_timeline_ui.py
+msgid "{start} to the end"
+msgstr "de {start} hasta el final"
+
+#: fission180/animation_timeline_ui.py
+msgid "{start} to {end}"
+msgstr "de {start} a {end}"
+
+#: fission180/animation_ui.py
+msgid "A text note pinned to a point of a component, shown from the playhead on"
+msgstr "Una nota de texto sujeta a un punto de un componente, visible desde el cabezal de reproducción"
+
+#: fission180/animation_ui.py
+msgid "Add a storyboard: a clean one, or one that starts where the previous one ends"
+msgstr "Añadir un guion gráfico: uno limpio o uno que empieza donde termina el anterior"
+
+#: fission180/animation_ui.py
+#: fission180/ribbon_ui.py
+msgid "Animation"
+msgstr "Animación"
+
+#: fission180/animation_ui.py
+msgid "In the headset your head is the view, so nothing of it is recorded: View actions are made in Fission's window on a PC."
+msgstr "En el visor, su cabeza es la vista, así que no se graba nada de ella: las acciones de vista se crean en la ventana de Fission en un PC."
+
+#: fission180/animation_ui.py
+msgid "In the scratch zone: the storyboard starts with that shown / hidden."
+msgstr "En la zona de preparación: el guion gráfico empieza con eso visible / oculto."
+
+#: fission180/animation_ui.py
+msgid "Its button is on the animation's timeline: X on the left controller."
+msgstr "Su botón está en la línea de tiempo de la animación: X en el mando izquierdo."
+
+#: fission180/animation_ui.py
+msgid "Move or turn components; past the scratch zone it is recorded at the playhead"
+msgstr "Mover o girar componentes; más allá de la zona de preparación se graba en el cabezal de reproducción"
+
+#: fission180/animation_ui.py
+msgid "Move the components apart, and the parts of every subassembly too"
+msgstr "Separar los componentes y también las piezas de cada subensamblaje"
+
+#: fission180/animation_ui.py
+msgid "Move the components of the selected assembly apart (subassemblies stay whole)"
+msgstr "Separar los componentes del ensamblaje seleccionado (los subensamblajes quedan enteros)"
+
+#: fission180/animation_ui.py
+msgid "Nothing more of the animation to undo. The next step back is the design's (\"{step}\"): go to the Design workspace to undo it."
+msgstr "No queda nada de la animación que deshacer. El siguiente paso atrás es del diseño («{step}»): vaya al espacio de trabajo Diseño para deshacerlo."
+
+#: fission180/animation_ui.py
+msgid "Nothing to change: already that way at this time."
+msgstr "Nada que cambiar: ya está así en este momento."
+
+#: fission180/animation_ui.py
+msgid "On: view changes are recorded as View actions. Off: nothing of the view is recorded"
+msgstr "Activado: los cambios de vista se graban como acciones de vista. Desactivado: no se graba nada de la vista"
+
+#: fission180/animation_ui.py
+msgid "Open a design first: the Animation workspace works on a design."
+msgstr "Abra primero un diseño: el espacio de trabajo Animación trabaja con un diseño."
+
+#: fission180/animation_ui.py
+msgid "Pick components and the axis each explodes along"
+msgstr "Seleccionar componentes y el eje en el que se explosiona cada uno"
+
+#: fission180/animation_ui.py
+msgid "Play Storyboard"
+msgstr "Reproducir guion gráfico"
+
+#: fission180/animation_ui.py
+msgid "Play the storyboard from the playhead, or pause it"
+msgstr "Reproducir el guion gráfico desde el cabezal de reproducción, o pausarlo"
+
+#: fission180/animation_ui.py
+msgid "Save the storyboard (or all of them) as a video file"
+msgstr "Guardar el guion gráfico (o todos) como archivo de video"
+
+#: fission180/animation_ui.py
+msgid "Select the components to send home first (click them in the view or in the browser), then Restore Home."
+msgstr "Seleccione primero los componentes que deben volver a su posición inicial (haga clic en ellos en la vista o en el navegador) y luego haga clic en Restaurar posición inicial."
+
+#: fission180/animation_ui.py
+msgid "Select the components to show or hide first (click them in the view or in the browser), then Show/Hide."
+msgstr "Seleccione primero los componentes que desea mostrar u ocultar (haga clic en ellos en la vista o en el navegador) y luego haga clic en Mostrar/ocultar."
+
+#: fission180/animation_ui.py
+msgid "Send the selected components back to where the design has them"
+msgstr "Devolver los componentes seleccionados al lugar donde los tiene el diseño"
+
+#: fission180/animation_ui.py
+msgid "Show or hide the selected components at the playhead"
+msgstr "Mostrar u ocultar los componentes seleccionados en el cabezal de reproducción"
+
+#: fission180/animation_ui.py
+msgid "Switch to the Animation workspace: exploded views and assembly animations"
+msgstr "Cambiar al espacio de trabajo Animación: vistas explosionadas y animaciones de ensamblaje"
+
+#: fission180/animation_ui.py
+msgid "There is nothing to play yet: move the playhead past 0 and transform or explode a component."
+msgstr "Aún no hay nada que reproducir: mueva el cabezal de reproducción más allá de 0 y transforme o explosione un componente."
+
+#: fission180/animation_ui.py
+msgid "View is off: orbit, pan and zoom freely, nothing is recorded."
+msgstr "Vista está desactivada: orbite, desplace la vista y haga zoom libremente; no se graba nada."
+
+#: fission180/animation_ui.py
+msgid "View is on: changes of the view are recorded as View actions (past the scratch zone)."
+msgstr "Vista está activada: los cambios de la vista se graban como acciones de vista (más allá de la zona de preparación)."
+
+#: fission180/animation_ui.py
+msgid "X on the left controller shows the animation's timeline: Play, the playhead and the storyboards."
+msgstr "X en el mando izquierdo muestra la línea de tiempo de la animación: Reproducir, el cabezal de reproducción y los guiones gráficos."
+
+#: fission180/animation_ui.py
+msgid "{components} back home (in the scratch zone: the storyboard starts that way)."
+msgstr "De vuelta en su posición inicial: {components} (en la zona de preparación: el guion gráfico empieza así)."
+
+#: fission180/animation_ui.py
+msgid "{components} back home."
+msgstr "De vuelta en su posición inicial: {components}."
+
+#: fission180/animation_ui.py
+msgid "{n} action of deleted components left out (Undo the deletion to get them back; the next change drops them for good)."
+msgid_plural "{n} actions of deleted components left out (Undo the deletion to get them back; the next change drops them for good)."
+msgstr[0] "Se omitió {n} acción de componentes eliminados (deshaga la eliminación para recuperarla; el próximo cambio la descarta definitivamente)."
+msgstr[1] "Se omitieron {n} acciones de componentes eliminados (deshaga la eliminación para recuperarlas; el próximo cambio las descarta definitivamente)."
+
+#: fission180/animation_ui.py
+msgid "{n} component made: select it and animate."
+msgid_plural "{n} components made: select them and animate."
+msgstr[0] "Se creó {n} componente: selecciónelo y anímelo."
+msgstr[1] "Se crearon {n} componentes: selecciónelos y anímelos."
+
+#: fission180/animation_ui.py
+msgid "{n} visibility action at {time}."
+msgid_plural "{n} visibility actions at {time}."
+msgstr[0] "{n} acción de visibilidad en {time}."
+msgstr[1] "{n} acciones de visibilidad en {time}."
+
+#: fission180/animation_video.py
+msgid "A folder of numbered pictures"
+msgstr "Una carpeta de imágenes numeradas"
+
+#: fission180/animation_video.py
+msgid "A video is being published already: wait for it or cancel it."
+msgstr "Ya se está publicando un video: espere a que termine o cancélelo."
+
+#: fission180/animation_video.py
+msgid "An MP4 can be at most {width} x {height} pixels (larger ones do not play in Windows' players): make it smaller, or choose AVI or PNG."
+msgstr "Un MP4 puede tener como máximo {width} x {height} píxeles (los más grandes no se reproducen en los reproductores de Windows): redúzcalo o elija AVI o PNG."
+
+#: fission180/animation_video.py
+msgid "AVI video (Motion JPEG)"
+msgstr "Video AVI (Motion JPEG)"
+
+#: fission180/animation_video.py
+msgid "Choose a file type."
+msgstr "Elija un tipo de archivo."
+
+#: fission180/animation_video.py
+msgid "Choose AVI instead."
+msgstr "Elija AVI en su lugar."
+
+#: fission180/animation_video.py
+msgid "Choose between 1 and 120 frames a second."
+msgstr "Elija entre 1 y 120 fotogramas por segundo."
+
+#: fission180/animation_video.py
+msgid "could not start"
+msgstr "no se pudo iniciar"
+
+#: fission180/animation_video.py
+msgid "Fission 180 writes the video itself: MP4 (H.264) and AVI need nothing installed."
+msgstr "Fission 180 escribe el video por sí mismo: MP4 (H.264) y AVI no necesitan instalar nada."
+
+#: fission180/animation_video.py
+msgid "frame {number} could not be made a JPEG"
+msgstr "no se pudo convertir el fotograma {number} en JPEG"
+
+#: fission180/animation_video.py
+msgid "frame {number} could not be written"
+msgstr "no se pudo escribir el fotograma {number}"
+
+#: fission180/animation_video.py
+msgid "MP4 needs the numpy module of FreeCAD's Python, which is missing here ({error})."
+msgstr "MP4 necesita el módulo numpy del Python de FreeCAD, que falta aquí ({error})."
+
+#: fission180/animation_video.py
+msgid "MP4 video (H.264)"
+msgstr "Video MP4 (H.264)"
+
+#: fission180/animation_video.py
+msgid "no view"
+msgstr "no hay vista"
+
+#: fission180/animation_video.py
+msgid "PNG images (one per frame)"
+msgstr "Imágenes PNG (una por fotograma)"
+
+#: fission180/animation_video.py
+msgid "Publishing a video needs the program's window: it renders the 3D view."
+msgstr "Publicar un video necesita la ventana del programa: renderiza la vista 3D."
+
+#: fission180/animation_video.py
+msgid "Say where to save the video (Save As)."
+msgstr "Indique dónde guardar el video (Guardar como)."
+
+#: fission180/animation_video.py
+msgid "That folder cannot be written to: choose another place to save the video."
+msgstr "No se puede escribir en esa carpeta: elija otro lugar para guardar el video."
+
+#: fission180/animation_video.py
+msgid "the 3D view gave no picture for frame {number}"
+msgstr "la vista 3D no dio ninguna imagen para el fotograma {number}"
+
+#: fission180/animation_video.py
+msgid "the design was closed"
+msgstr "se cerró el diseño"
+
+#: fission180/animation_video.py
+#: fission180/render_canvas.py
+#: fission180/render_panels.py
+msgid "The design's 3D view is not open."
+msgstr "La vista 3D del diseño no está abierta."
+
+#: fission180/animation_video.py
+msgid "The disk is full: free some space, or save the video in another place, and try again. Nothing was saved."
+msgstr "El disco está lleno: libere espacio o guarde el video en otro lugar e inténtelo de nuevo. No se guardó nada."
+
+#: fission180/animation_video.py
+#: fission180/render.py
+#: fission180/render_turntable.py
+msgid "The folder \"{folder}\" cannot be written to."
+msgstr "No se puede escribir en la carpeta «{folder}»."
+
+#: fission180/animation_video.py
+#: fission180/render.py
+#: fission180/render_turntable.py
+msgid "The folder \"{folder}\" does not exist."
+msgstr "La carpeta «{folder}» no existe."
+
+#: fission180/animation_video.py
+msgid "The video could not be written ({reason}). Nothing was saved."
+msgstr "No se pudo escribir el video ({reason}). No se guardó nada."
+
+#: fission180/animation_video.py
+msgid "The video could not be written: {error}"
+msgstr "No se pudo escribir el video: {error}"
+
+#: fission180/animation_video.py
+msgid "The video's size must be between 16 and 8192 pixels a side."
+msgstr "El tamaño del video debe estar entre 16 y 8192 píxeles por lado."
+
+#: fission180/animation_video.py
+msgid "There is nothing to publish: the storyboard has no action yet. Move the playhead past 0 and transform or explode a component first."
+msgstr "No hay nada que publicar: el guion gráfico aún no tiene ninguna acción. Mueva el cabezal de reproducción más allá de 0 y transforme o explosione primero un componente."
+
+#: fission180/animation_video.py
+msgid "Written by Fission 180 itself, nothing to install: plays in Windows' Media Player and Photos, phones, browsers and VLC (at most {width} x {height} pixels)"
+msgstr "Escrito por el propio Fission 180, sin instalar nada: se reproduce en el Reproductor multimedia y Fotos de Windows, teléfonos, navegadores web y VLC (como máximo {width} x {height} píxeles)"
+
+#: fission180/animation_video.py
+msgid "Written by Fission 180 itself: plays in VLC, mpv and Windows' players"
+msgstr "Escrito por el propio Fission 180: se reproduce en VLC, mpv y los reproductores de Windows"
+
+#: fission180/animation_video_core.py
+msgid "A frame is not a JPEG picture."
+msgstr "Un fotograma no es una imagen JPEG."
+
+#: fission180/animation_video_core.py
+msgid "A video needs a width and a height."
+msgstr "Un video necesita un ancho y una altura."
+
+#: fission180/animation_video_core.py
+#: fission180/mp4_h264_core.py
+msgid "A video needs at least one frame a second."
+msgstr "Un video necesita al menos un fotograma por segundo."
+
+#: fission180/animation_video_core.py
+#: fission180/mp4_h264_core.py
+msgid "The video is already finished."
+msgstr "El video ya está terminado."
+
+#: fission180/animation_video_core.py
+msgid "{path} is not an AVI file."
+msgstr "{path} no es un archivo AVI."
+
+#: fission180/component_colors_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_ui.py
+msgid "Component Color Swatch"
+msgstr "Muestra de color del componente"
+
+#: fission180/component_colors_ui.py
+msgid "Component Color Swatch is on. This design has no components yet: the colour marks show in the browser and the timeline once it has one (ASSEMBLE > New Component)."
+msgstr "Muestra de color del componente está activada. Este diseño aún no tiene componentes: las marcas de color aparecen en el navegador y en la línea de tiempo cuando tenga uno (ENSAMBLAR > Nuevo componente)."
+
+#: fission180/component_colors_ui.py
+msgid "Component colours are off. Turn on INSPECT > Display Component Colors (Shift+N) or Component Color Swatch first."
+msgstr "Los colores de componentes están desactivados. Active primero INSPECCIONAR > Mostrar colores de componentes (Mayús+N) o Muestra de color del componente."
+
+#: fission180/component_colors_ui.py
+#: fission180/ribbon_config.py
+msgid "Display Component Colors"
+msgstr "Mostrar colores de componentes"
+
+#: fission180/component_colors_ui.py
+msgid "Draw every component in a colour of its own (again: back to normal)"
+msgstr "Dibujar cada componente con un color propio (otra vez: volver a lo normal)"
+
+#: fission180/component_colors_ui.py
+msgid "Give the selected component the next colour"
+msgstr "Dar al componente seleccionado el color siguiente"
+
+#: fission180/component_colors_ui.py
+msgid "Mark each component's colour on its browser row and its timeline steps (again: hide the marks)"
+msgstr "Marcar el color de cada componente en su fila del navegador y en sus pasos de la línea de tiempo (otra vez: ocultar las marcas)"
+
+#: fission180/component_colors_ui.py
+msgid "Right-click a component in the browser and choose Cycle Component Color."
+msgstr "Haga clic con el botón derecho en un componente en el navegador y elija Alternar color de componente."
+
+#: fission180/component_move.py
+msgid "Pick a component."
+msgstr "Seleccione un componente."
+
+#: fission180/component_move.py
+#: fission180/component_move_ui.py
+msgid "Select the components to move."
+msgstr "Seleccione los componentes que desea mover."
+
+#: fission180/component_move.py
+msgid "{part} is a copy placed by {pattern}: edit the pattern to move it, or move the original."
+msgstr "El componente «{part}» es una copia colocada por «{pattern}»: edite el patrón para moverlo o mueva el original."
+
+#: fission180/component_move.py
+msgid "{part} is part of {copy}, which a pattern places: move it in the original (every copy follows)."
+msgstr "El componente «{part}» forma parte de «{copy}», una copia colocada por un patrón: muévalo en el original (todas las copias lo siguen)."
+
+#: fission180/component_move.py
+msgid "{part} is part of {copy}, which a pattern places: move {original} in the original (every copy follows)."
+msgstr "El componente «{part}» forma parte de «{copy}», una copia colocada por un patrón: mueva «{original}» en el original (todas las copias lo siguen)."
+
+#: fission180/component_move.py
+msgid "{part} is part of {linked}, which is linked to another design: move {linked} as a whole, or open that design to move it there."
+msgstr "El componente «{part}» forma parte de «{linked}», que está vinculado a otro diseño: mueva «{linked}» completo o abra ese diseño para moverlo allí."
+
+#: fission180/component_move_ui.py
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+msgid "Capture Position"
+msgstr "Capturar posición"
+
+#: fission180/component_move_ui.py
+#: fission180/move_ui.py
+msgid "Pick a point: a corner, an edge or a round edge's centre."
+msgstr "Seleccione un punto: una esquina, una arista o el centro de una arista redonda."
+
+#: fission180/component_move_ui.py
+#: fission180/move_ui.py
+msgid "Pick an axis: an origin axis, a straight edge or a round edge or face."
+msgstr "Seleccione un eje: un eje del origen, una arista recta o una arista o cara redonda."
+
+#: fission180/component_move_ui.py
+msgid "Record the move in the timeline (a Move step you can edit and roll back); off, the component just stands where you put it"
+msgstr "Registrar el movimiento en la línea de tiempo (un paso Mover que puede editar o hacer retroceder); sin marcar, el componente simplemente queda donde lo ponga"
+
+#: fission180/component_move_ui.py
+msgid "That body is in no component. Pick a component, or set Move Object to Bodies to move the body."
+msgstr "Ese cuerpo no está en ningún componente. Seleccione un componente o defina Objeto a mover como Cuerpos para mover el cuerpo."
+
+#: fission180/component_move_ui.py
+msgid "{step} cancelled: the copy was removed."
+msgstr "Se canceló {step}: se quitó la copia."
+
+#: fission180/component_pattern.py
+msgid "A pattern of components can be rectangular, circular or on a path."
+msgstr "Un patrón de componentes puede ser rectangular, circular o en trayectoria."
+
+#: fission180/component_pattern.py
+msgid "Select one component: each component gets its own mirror."
+msgstr "Seleccione un solo componente: cada componente tiene su propio reflejo."
+
+#: fission180/component_pattern.py
+msgid "Select one component: each component gets its own pattern."
+msgstr "Seleccione un solo componente: cada componente tiene su propio patrón."
+
+#: fission180/component_pattern.py
+msgid "Select the component to mirror."
+msgstr "Seleccione el componente que desea reflejar."
+
+#: fission180/component_pattern.py
+msgid "Select the component to pattern."
+msgstr "Seleccione el componente que desea repetir en el patrón."
+
+#: fission180/component_pattern.py
+#: fission180/pattern.py
+msgid "Select the mirror plane: a plane or a flat face."
+msgstr "Seleccione el plano de simetría: un plano o una cara plana."
+
+#: fission180/component_pattern.py
+msgid "The component it repeated was deleted; its copies stay as they are. Delete this step, or undo the delete."
+msgstr "Se eliminó el componente que repetía; sus copias quedan como están. Elimine este paso o deshaga la eliminación."
+
+#: fission180/component_pattern.py
+msgid "{component} has no body to repeat yet."
+msgstr "El componente «{component}» aún no tiene ningún cuerpo que repetir."
+
+#: fission180/component_pattern.py
+msgid "{part} is a copy of {original}: pattern the original component."
+msgstr "El componente «{part}» es una copia de «{original}»: cree el patrón a partir del componente original."
+
+#: fission180/component_pattern.py
+msgid "{part} is part of a copy: mirror the original's {original}."
+msgstr "El componente «{part}» forma parte de una copia: refleje «{original}» en el original."
+
+#: fission180/component_pattern.py
+msgid "{part} is part of a copy: pattern the original's {original}."
+msgstr "El componente «{part}» forma parte de una copia: cree el patrón con «{original}» en el original."
+
+#: fission180/component_pattern.py
+msgid "{part} is part of {linked}, which is linked to another design: mirror the whole {linked}."
+msgstr "El componente «{part}» forma parte de «{linked}», que está vinculado a otro diseño: refleje «{linked}» completo."
+
+#: fission180/component_pattern.py
+msgid "{part} is part of {linked}, which is linked to another design: pattern the whole {linked}."
+msgstr "El componente «{part}» forma parte de «{linked}», que está vinculado a otro diseño: cree el patrón con «{linked}» completo."
+
+#: fission180/components.py
+msgid "Delete {component}"
+msgstr "Eliminar «{component}»"
+
+#: fission180/components.py
+msgid "it is a copy that follows {body} itself, so {body} cannot follow it back; use the original"
+msgstr "es una copia que sigue al propio cuerpo «{body}», así que ese cuerpo no puede seguirla a su vez; use el original"
+
+#: fission180/components.py
+msgid "step"
+msgstr "paso"
+
+#: fission180/components.py
+msgid "The new body {body} is in the design, beside the body it was made from (not in the active component {active})."
+msgstr "El cuerpo nuevo «{body}» está en el diseño, junto al cuerpo a partir del cual se creó (no en el componente activo «{active}»)."
+
+#: fission180/components.py
+msgid "The new body {body} is in {component}, beside the body it was made from (not in the active component {active})."
+msgstr "El cuerpo nuevo «{body}» está en «{component}», junto al cuerpo a partir del cual se creó (no en el componente activo «{active}»)."
+
+#: fission180/components.py
+msgid "{body} is in the design, not in the active component {active}: the {step} changes it there."
+msgstr "El cuerpo «{body}» está en el diseño, no en el componente activo «{active}»: {step} lo cambia allí."
+
+#: fission180/components.py
+msgid "{body} is in {component}, not in the active component {active}: the {step} changes it there."
+msgstr "El cuerpo «{body}» está en «{component}», no en el componente activo «{active}»: {step} lo cambia allí."
+
+#: fission180/components.py
+msgid "{component} cannot go into itself: pick another component."
+msgstr "El componente «{component}» no puede ir dentro de sí mismo: seleccione otro componente."
+
+#: fission180/components.py
+msgid "{component} is a linked copy: what is in it follows the original. Do this on the original, or use Paste New for a copy of its own."
+msgstr "El componente «{component}» es una copia vinculada: su contenido sigue al original. Haga esto en el original o use Pegar nuevo para obtener una copia independiente."
+
+#: fission180/components.py
+msgid "{component} is a linked copy: what is in it follows the original. Paste into the original."
+msgstr "El componente «{component}» es una copia vinculada: su contenido sigue al original. Pegue en el original."
+
+#: fission180/components.py
+msgid "{component} is edited in place: what is in it belongs to its own design, so {part} cannot go in or out."
+msgstr "El componente «{component}» se edita in situ: su contenido pertenece a su propio diseño, así que «{part}» no puede entrar ni salir."
+
+#: fission180/components.py
+#: fission180/components_ui.py
+msgid "{design} (root)"
+msgstr "{design} (raíz)"
+
+#: fission180/components.py
+msgid "{part} has a copy of {component} in it, or takes a shape from it, so it cannot go into it."
+msgstr "El componente «{part}» contiene una copia de «{component}» o toma una forma de él, así que no puede ir dentro de él."
+
+#: fission180/components_ui.py
+msgid "Activate Component"
+msgstr "Activar componente"
+
+#: fission180/components_ui.py
+msgid "Click the bodies (in the window or the browser)."
+msgstr "Haga clic en los cuerpos (en la ventana o en el navegador)."
+
+#: fission180/components_ui.py
+msgid "Create a component: a container for bodies, sketches and more components"
+msgstr "Crear un componente: un contenedor para cuerpos, croquis y más componentes"
+
+#: fission180/components_ui.py
+msgid "Delete {components}"
+msgstr "Eliminar {components}"
+
+#: fission180/components_ui.py
+msgid "External"
+msgstr "Externo"
+
+#: fission180/components_ui.py
+msgid "External: a component saved as a design of its own that this design refers to. Not built: Fission 180 keeps one design per file. Make the component Internal; to use a part in several designs, save it as a design of its own and bring it in with INSERT > Insert into Current Design (it comes in linked; Break Link to change it here)."
+msgstr "Externo: un componente guardado como diseño propio al que este diseño hace referencia. No disponible: Fission 180 guarda un diseño por archivo. Defina el componente como Interno; para usar una pieza en varios diseños, guárdela como diseño propio e insértela con INSERTAR > Insertar en el diseño actual (entra vinculada; Romper vínculo permite cambiarla aquí)."
+
+#: fission180/components_ui.py
+msgid "From Bodies"
+msgstr "Desde cuerpos"
+
+#: fission180/components_ui.py
+msgid "Internal"
+msgstr "Interno"
+
+#: fission180/components_ui.py
+msgid "Into"
+msgstr "Destino"
+
+#: fission180/components_ui.py
+msgid "Make the selected component the active one (new work goes there)"
+msgstr "Activar el componente seleccionado (el trabajo nuevo va allí)"
+
+#: fission180/components_ui.py
+msgid "Move the selected bodies or components into another component"
+msgstr "Mover los cuerpos o componentes seleccionados a otro componente"
+
+#: fission180/components_ui.py
+msgid "Move to the root"
+msgstr "Mover a la raíz"
+
+#: fission180/components_ui.py
+msgid "Move to {component}"
+msgstr "Mover a «{component}»"
+
+#: fission180/components_ui.py
+msgid "Moving"
+msgstr "A mover"
+
+#: fission180/components_ui.py
+msgid "Parent"
+msgstr "Componente superior"
+
+#: fission180/components_ui.py
+msgid "Pick one or more bodies first (in the browser or the window)."
+msgstr "Seleccione primero uno o más cuerpos (en el navegador o en la ventana)."
+
+#: fission180/components_ui.py
+msgid "Put each selected body into a component of its own"
+msgstr "Poner cada cuerpo seleccionado en un componente propio"
+
+#: fission180/components_ui.py
+#: fission180/fillet_ui.py
+#: fission180/sheetmetal_flange_ui.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Rule"
+msgstr "Regla"
+
+#: fission180/components_ui.py
+msgid "Saved"
+msgstr "Guardado"
+
+#: fission180/components_ui.py
+msgid "Select a body or a component to isolate it."
+msgstr "Seleccione un cuerpo o un componente para aislarlo."
+
+#: fission180/components_ui.py
+msgid "Select a component (or a body in it) to activate it."
+msgstr "Seleccione un componente (o un cuerpo que contenga) para activarlo."
+
+#: fission180/components_ui.py
+msgid "Select the bodies or components to move first."
+msgstr "Seleccione primero los cuerpos o componentes que desea mover."
+
+#: fission180/components_ui.py
+#: fission180/sheetmetal_bend_panel.py
+#: fission180/unfold_panel.py
+msgid "Sheet Metal"
+msgstr "Chapa metálica"
+
+#: fission180/components_ui.py
+msgid "Show again what Isolate hid"
+msgstr "Volver a mostrar lo que ocultó Aislar"
+
+#: fission180/components_ui.py
+msgid "Show only the selected body or component"
+msgstr "Mostrar solo el cuerpo o componente seleccionado"
+
+#: fission180/components_ui.py
+#: fission180/generative_core.py
+#: fission180/generative_panels.py
+#: fission180/touchpad_core.py
+msgid "Standard"
+msgstr "Estándar"
+
+#: fission180/components_ui.py
+msgid "The component is kept inside this design."
+msgstr "El componente se guarda dentro de este diseño."
+
+#: fission180/components_ui.py
+msgid "{n} body will move into the new component: {names}. Click a body to add or drop it."
+msgid_plural "{n} bodies will move into the new component: {names}. Click a body to add or drop it."
+msgstr[0] "{n} cuerpo pasará al nuevo componente: {names}. Haga clic en un cuerpo para añadirlo o quitarlo."
+msgstr[1] "{n} cuerpos pasarán al nuevo componente: {names}. Haga clic en un cuerpo para añadirlo o quitarlo."
+
+#: fission180/components_ui.py
+msgid "⚠ Click at least one body, or untick From Bodies."
+msgstr "⚠ Haga clic en al menos un cuerpo o desmarque «Desde cuerpos»."
+
+#: fission180/components_ui.py
+msgid "⚠ There is no component to move this into."
+msgstr "⚠ No hay ningún componente al que mover esto."
+
+#: fission180/components_ui.py
+msgid "⚠ Type a name for the component."
+msgstr "⚠ Escriba un nombre para el componente."
+
+#: fission180/hardware.py
+#: fission180/versions_ui.py
+msgid "Delete {name}"
+msgstr "Eliminar «{name}»"
+
+#: fission180/hardware.py
+msgid "No face of {body} there to make the hole in."
+msgstr "El cuerpo «{body}» no tiene ahí ninguna cara en la que crear el agujero."
+
+#: fission180/hardware.py
+msgid "The face it was placed on is gone. Click a new place."
+msgstr "La cara en la que se colocó ya no existe. Haga clic en otro lugar."
+
+#: fission180/hardware.py
+msgid "There is no flat face here to make the hole in. Untick Make the hole too, or click a flat face."
+msgstr "Aquí no hay ninguna cara plana en la que crear el agujero. Desmarque «Crear también el agujero» o haga clic en una cara plana."
+
+#: fission180/hardware.py
+msgid "{body} has no solid to make the hole in."
+msgstr "El cuerpo «{body}» no tiene ningún sólido en el que crear el agujero."
+
+#: fission180/hardware_catalog.py
+msgid "A web address has no spaces."
+msgstr "Una dirección web no lleva espacios."
+
+#: fission180/hardware_catalog.py
+msgid "Give the supplier's web address (https://...)."
+msgstr "Indique la dirección web del proveedor (https://...)."
+
+#: fission180/hardware_catalog.py
+msgid "Only a web address (https://...) can be opened."
+msgstr "Solo se puede abrir una dirección web (https://...)."
+
+#: fission180/hardware_catalog.py
+msgid "The catalogue is the supplier's own website: find the part there, download its 3D model as STEP, then insert the file here."
+msgstr "El catálogo es el sitio web del propio proveedor: busque allí la pieza, descargue su modelo 3D como STEP y luego inserte aquí el archivo."
+
+#: fission180/hardware_catalog.py
+msgid "{count} h ago"
+msgstr "hace {count} h"
+
+#: fission180/hardware_catalog.py
+msgid "{count} min ago"
+msgstr "hace {count} min"
+
+#: fission180/hardware_catalog_ui.py
+msgid "A part from a supplier's online catalogue (McMaster-Carr and others): open the supplier's website in your web browser, download the part as STEP, and insert the downloaded file as a component"
+msgstr "Una pieza del catálogo en línea de un proveedor (McMaster-Carr y otros): abra el sitio web del proveedor en su navegador web, descargue la pieza como STEP e inserte el archivo descargado como componente"
+
+#: fission180/hardware_catalog_ui.py
+msgid "A part number or what you look for (optional)"
+msgstr "Un número de pieza o lo que busca (opcional)"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Add a supplier of your own: type its name and web address below"
+msgstr "Añadir un proveedor propio: escriba abajo su nombre y su dirección web"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Downloaded file"
+msgstr "Archivo descargado"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Insert Catalogue Part"
+msgstr "Insertar pieza de catálogo"
+
+#: fission180/hardware_catalog_ui.py
+#: fission180/ribbon_config.py
+msgid "Insert Catalogue Part..."
+msgstr "Insertar pieza de catálogo..."
+
+#: fission180/hardware_catalog_ui.py
+msgid "Insert the file I downloaded"
+msgstr "Insertar el archivo que descargué"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Inserted {part}."
+msgstr "Se insertó «{part}»."
+
+#: fission180/hardware_catalog_ui.py
+msgid "Inserted, but not kept in My Library: {error}"
+msgstr "Insertada, pero no guardada en Mi biblioteca: {error}"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Keep in My Library"
+msgstr "Guardar en Mi biblioteca"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Looking in {folder}"
+msgstr "Buscando en «{folder}»"
+
+#: fission180/hardware_catalog_ui.py
+msgid "No STEP or IGES file in {folder} yet."
+msgstr "Aún no hay ningún archivo STEP ni IGES en «{folder}»."
+
+#: fission180/hardware_catalog_ui.py
+msgid "Open in my web browser"
+msgstr "Abrir en mi navegador web"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Opened {address} in your web browser. Download the part as STEP; it shows up here."
+msgstr "Se abrió {address} en su navegador web. Descargue la pieza como STEP; aparecerá aquí."
+
+#: fission180/hardware_catalog_ui.py
+msgid "Take this supplier off the list"
+msgstr "Quitar este proveedor de la lista"
+
+#: fission180/hardware_catalog_ui.py
+msgid "The part is there for your other designs too: INSERT > My Library"
+msgstr "La pieza queda disponible también para sus otros diseños: INSERTAR > Mi biblioteca"
+
+#: fission180/hardware_catalog_ui.py
+msgid "The supplier's name"
+msgstr "El nombre del proveedor"
+
+#: fission180/hardware_catalog_ui.py
+msgid "The supplier's web address. Put {} where a part number or search words go"
+msgstr "La dirección web del proveedor. Ponga {} donde va un número de pieza o las palabras de búsqueda"
+
+#: fission180/hardware_catalog_ui.py
+msgid "Type the new supplier's name and web address, then + again."
+msgstr "Escriba el nombre y la dirección web del nuevo proveedor y luego haga clic de nuevo en +."
+
+#: fission180/hardware_catalog_ui.py
+msgid "Where in My Library: choose one or type a new one"
+msgstr "En qué lugar de Mi biblioteca: elija uno o escriba uno nuevo"
+
+#: fission180/hardware_catalog_ui.py
+msgid "{file} could not be inserted: {error}"
+msgstr "No se pudo insertar «{file}»: {error}"
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ Give the new supplier a name."
+msgstr "⚠ Dé un nombre al nuevo proveedor."
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ No downloaded file yet. In the supplier's page download the part's 3D model as STEP, then pick it here (or Browse)."
+msgstr "⚠ Aún no hay ningún archivo descargado. En la página del proveedor, descargue el modelo 3D de la pieza como STEP y luego elíjalo aquí (o con Examinar)."
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ Pick a STEP or IGES file (.step, .stp, .iges, .igs)."
+msgstr "⚠ Elija un archivo STEP o IGES (.step, .stp, .iges, .igs)."
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ The last supplier stays: change its address instead."
+msgstr "⚠ El último proveedor no se puede quitar: cambie su dirección."
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ The web browser could not be started. Open {address} yourself."
+msgstr "⚠ No se pudo iniciar el navegador web. Abra usted {address}."
+
+#: fission180/hardware_catalog_ui.py
+msgid "⚠ There is already a supplier called {name}."
+msgstr "⚠ Ya hay un proveedor llamado «{name}»."
+
+#: fission180/hardware_core.py
+msgid "A countersunk head sits in its countersink: no washer goes under it. Put the washer at the end (On the screw: At the end)."
+msgstr "Una cabeza avellanada se asienta en su avellanado: debajo no va ninguna arandela. Ponga la arandela en el extremo (En el tornillo: En el extremo)."
+
+#: fission180/hardware_core.py
+msgid "A countersunk screw's length counts its head: make it longer."
+msgstr "La longitud de un tornillo de cabeza avellanada incluye su cabeza: hágalo más largo."
+
+#: fission180/hardware_core.py
+msgid "A key with round ends cannot be shorter than it is wide."
+msgstr "Una chaveta con extremos redondos no puede ser más corta que su ancho."
+
+#: fission180/hardware_core.py
+msgid "A nut or a washer goes onto a screw with a head."
+msgstr "Una tuerca o una arandela va en un tornillo con cabeza."
+
+#: fission180/hardware_core.py
+msgid "Ball Bearing"
+msgstr "Rodamiento de bolas"
+
+#: fission180/hardware_core.py
+msgid "Ball bearing"
+msgstr "Rodamiento de bolas"
+
+#: fission180/hardware_core.py
+msgid "Ball bearing, inch R series"
+msgstr "Rodamiento de bolas, serie R en pulgadas"
+
+#: fission180/hardware_core.py
+msgid "Button Head Screw"
+msgstr "Tornillo de cabeza de botón"
+
+#: fission180/hardware_core.py
+msgid "Button head screw (ASME B18.3)"
+msgstr "Tornillo de cabeza de botón (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Button head screw (ISO 7380)"
+msgstr "Tornillo de cabeza de botón (ISO 7380)"
+
+#: fission180/hardware_core.py
+#: fission180/hole_ui.py
+msgctxt "how tight a screw sits in its hole"
+msgid "Close"
+msgstr "Ajustado"
+
+#: fission180/hardware_core.py
+msgid "Cone Point Set Screw"
+msgstr "Tornillo prisionero de punta cónica"
+
+#: fission180/hardware_core.py
+msgid "Cone point set screw (ASME B18.3)"
+msgstr "Tornillo prisionero de punta cónica (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Cone point set screw (ISO 4027)"
+msgstr "Tornillo prisionero de punta cónica (ISO 4027)"
+
+#: fission180/hardware_core.py
+msgid "Countersunk Screw"
+msgstr "Tornillo de cabeza avellanada"
+
+#: fission180/hardware_core.py
+msgid "Countersunk screw (ISO 10642)"
+msgstr "Tornillo de cabeza avellanada (ISO 10642)"
+
+#: fission180/hardware_core.py
+msgid "Cup Point Set Screw"
+msgstr "Tornillo prisionero de punta de copa"
+
+#: fission180/hardware_core.py
+msgid "Cup point set screw (ASME B18.3)"
+msgstr "Tornillo prisionero de punta de copa (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Cup point set screw (ISO 4029)"
+msgstr "Tornillo prisionero de punta de copa (ISO 4029)"
+
+#: fission180/hardware_core.py
+msgid "Deep groove ball bearing (ISO 15)"
+msgstr "Rodamiento rígido de bolas (ISO 15)"
+
+#: fission180/hardware_core.py
+msgid "Dog Point Set Screw"
+msgstr "Tornillo prisionero de punta de tetón"
+
+#: fission180/hardware_core.py
+msgid "Dog point set screw (ISO 4028)"
+msgstr "Tornillo prisionero de punta de tetón (ISO 4028)"
+
+#: fission180/hardware_core.py
+msgid "Dowel Pin"
+msgstr "Pasador cilíndrico"
+
+#: fission180/hardware_core.py
+msgid "Dowel pin"
+msgstr "Pasador cilíndrico"
+
+#: fission180/hardware_core.py
+msgid "Dowel pin (ASME B18.8.2)"
+msgstr "Pasador cilíndrico (ASME B18.8.2)"
+
+#: fission180/hardware_core.py
+msgid "Dowel pin (ISO 2338)"
+msgstr "Pasador cilíndrico (ISO 2338)"
+
+#: fission180/hardware_core.py
+msgid "External Retaining Ring"
+msgstr "Anillo de retención exterior"
+
+#: fission180/hardware_core.py
+msgid "External retaining ring (ASME B18.27.1)"
+msgstr "Anillo de retención exterior (ASME B18.27.1)"
+
+#: fission180/hardware_core.py
+msgid "External retaining ring (DIN 471)"
+msgstr "Anillo de retención exterior (DIN 471)"
+
+#: fission180/hardware_core.py
+msgid "Flat Head Screw"
+msgstr "Tornillo de cabeza avellanada"
+
+#: fission180/hardware_core.py
+msgid "Flat head screw (ASME B18.3)"
+msgstr "Tornillo de cabeza avellanada (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Flat Point Set Screw"
+msgstr "Tornillo prisionero de punta plana"
+
+#: fission180/hardware_core.py
+msgid "Flat point set screw (ASME B18.3)"
+msgstr "Tornillo prisionero de punta plana (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Flat point set screw (ISO 4026)"
+msgstr "Tornillo prisionero de punta plana (ISO 4026)"
+
+#: fission180/hardware_core.py
+msgid "Flat Washer"
+msgstr "Arandela plana"
+
+#: fission180/hardware_core.py
+msgid "Flat Washer (SAE)"
+msgstr "Arandela plana (SAE)"
+
+#: fission180/hardware_core.py
+msgid "Flat Washer (USS)"
+msgstr "Arandela plana (USS)"
+
+#: fission180/hardware_core.py
+msgid "Flat washer, SAE (ASME B18.21.1)"
+msgstr "Arandela plana, SAE (ASME B18.21.1)"
+
+#: fission180/hardware_core.py
+msgid "Flat washer, USS (ASME B18.21.1)"
+msgstr "Arandela plana, USS (ASME B18.21.1)"
+
+#: fission180/hardware_core.py
+msgid "Half Dog Point Set Screw"
+msgstr "Tornillo prisionero de punta de medio tetón"
+
+#: fission180/hardware_core.py
+msgid "Half dog point set screw (ASME B18.3)"
+msgstr "Tornillo prisionero de punta de medio tetón (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Heat-Set Insert"
+msgstr "Inserto roscado térmico"
+
+#: fission180/hardware_core.py
+msgid "Heat-set insert"
+msgstr "Inserto roscado térmico"
+
+#: fission180/hardware_core.py
+msgid "Heat-set insert (3D printing)"
+msgstr "Inserto roscado térmico (impresión 3D)"
+
+#: fission180/hardware_core.py
+msgid "Hex Cap Screw"
+msgstr "Tornillo de cabeza hexagonal"
+
+#: fission180/hardware_core.py
+msgid "Hex cap screw (ASME B18.2.1)"
+msgstr "Tornillo de cabeza hexagonal (ASME B18.2.1)"
+
+#: fission180/hardware_core.py
+msgid "Hex Head Screw"
+msgstr "Tornillo de cabeza hexagonal"
+
+#: fission180/hardware_core.py
+msgid "Hex head screw (ISO 4017)"
+msgstr "Tornillo de cabeza hexagonal (ISO 4017)"
+
+#: fission180/hardware_core.py
+msgid "Hex Nut"
+msgstr "Tuerca hexagonal"
+
+#: fission180/hardware_core.py
+msgid "Hex nut (ASME B18.2.2)"
+msgstr "Tuerca hexagonal (ASME B18.2.2)"
+
+#: fission180/hardware_core.py
+msgid "Hex nut (ISO 4032)"
+msgstr "Tuerca hexagonal (ISO 4032)"
+
+#: fission180/hardware_core.py
+msgid "Hex Standoff"
+msgstr "Separador hexagonal"
+
+#: fission180/hardware_core.py
+msgid "Hex standoff, threaded through"
+msgstr "Separador hexagonal, con rosca pasante"
+
+#: fission180/hardware_core.py
+msgid "Internal Retaining Ring"
+msgstr "Anillo de retención interior"
+
+#: fission180/hardware_core.py
+msgid "Internal retaining ring (ASME B18.27.1)"
+msgstr "Anillo de retención interior (ASME B18.27.1)"
+
+#: fission180/hardware_core.py
+msgid "Internal retaining ring (DIN 472)"
+msgstr "Anillo de retención interior (DIN 472)"
+
+#: fission180/hardware_core.py
+msgid "Jam Nut"
+msgstr "Contratuerca"
+
+#: fission180/hardware_core.py
+msgid "Jam nut (ASME B18.2.2)"
+msgstr "Contratuerca (ASME B18.2.2)"
+
+#: fission180/hardware_core.py
+msgctxt "the part between a shaft and its wheel"
+msgid "Key"
+msgstr "Chaveta"
+
+#: fission180/hardware_core.py
+#: fission180/hole_ui.py
+msgctxt "how tight a screw sits in its hole"
+msgid "Loose"
+msgstr "Holgado"
+
+#: fission180/hardware_core.py
+msgid "Low Head Cap Screw"
+msgstr "Tornillo de cabeza cilíndrica baja"
+
+#: fission180/hardware_core.py
+msgid "Low head socket cap screw (ASME B18.3)"
+msgstr "Tornillo de cabeza cilíndrica baja con hueco hexagonal (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Low head socket cap screw (DIN 7984)"
+msgstr "Tornillo de cabeza cilíndrica baja con hueco hexagonal (DIN 7984)"
+
+#: fission180/hardware_core.py
+msgid "Magnet"
+msgstr "Imán"
+
+#: fission180/hardware_core.py
+msgid "No thread is known for this size: untick Modeled threads."
+msgstr "No se conoce ninguna rosca para este tamaño: desmarque «Roscas modeladas»."
+
+#: fission180/hardware_core.py
+msgid "No {part} fits a {size} screw: pick another kind."
+msgstr "Ningún tamaño de este tipo de pieza ({part}) sirve para un tornillo {size}: seleccione otro tipo."
+
+#: fission180/hardware_core.py
+#: fission180/hole_ui.py
+msgctxt "how tight a screw sits in its hole"
+msgid "Normal"
+msgstr "Normal"
+
+#: fission180/hardware_core.py
+#: fission180/simulation_extras_ui.py
+msgid "Nut"
+msgstr "Tuerca"
+
+#: fission180/hardware_core.py
+msgid "Nylon insert lock nut (ASME B18.16.6)"
+msgstr "Tuerca autoblocante con anillo de nailon (ASME B18.16.6)"
+
+#: fission180/hardware_core.py
+msgid "Nylon insert lock nut (ISO 7040)"
+msgstr "Tuerca autoblocante con anillo de nailon (ISO 7040)"
+
+#: fission180/hardware_core.py
+msgid "Nylon Lock Nut"
+msgstr "Tuerca autoblocante de nailon"
+
+#: fission180/hardware_core.py
+msgid "O-Ring"
+msgstr "Junta tórica"
+
+#: fission180/hardware_core.py
+msgid "O-ring"
+msgstr "Junta tórica"
+
+#: fission180/hardware_core.py
+msgid "O-ring, dash number (AS568)"
+msgstr "Junta tórica, número de guion (AS568)"
+
+#: fission180/hardware_core.py
+msgid "O-ring, metric (inside x section)"
+msgstr "Junta tórica, métrica (interior x sección)"
+
+#: fission180/hardware_core.py
+msgid "Only a nut or a washer goes onto a screw. Click a hole, a round edge or a face for a {part}."
+msgstr "Solo una tuerca o una arandela va en un tornillo. Haga clic en un agujero, una arista redonda o una cara para esta pieza: {part}."
+
+#: fission180/hardware_core.py
+msgctxt "a bearing without seals"
+msgid "Open"
+msgstr "Abierto"
+
+#: fission180/hardware_core.py
+msgid "Pan head screw, Phillips (ASME B18.6.3)"
+msgstr "Tornillo Phillips de cabeza alomada (ASME B18.6.3)"
+
+#: fission180/hardware_core.py
+msgid "Pan head screw, Phillips (ISO 7045)"
+msgstr "Tornillo Phillips de cabeza alomada (ISO 7045)"
+
+#: fission180/hardware_core.py
+msgid "Pan head screw, slotted (ASME B18.6.3)"
+msgstr "Tornillo de cabeza alomada ranurada (ASME B18.6.3)"
+
+#: fission180/hardware_core.py
+msgid "Pan head screw, slotted (ISO 1580)"
+msgstr "Tornillo de cabeza alomada ranurada (ISO 1580)"
+
+#: fission180/hardware_core.py
+msgid "Parallel key (DIN 6885 A)"
+msgstr "Chaveta paralela (DIN 6885 A)"
+
+#: fission180/hardware_core.py
+msgid "Phillips Pan Head Screw"
+msgstr "Tornillo Phillips de cabeza alomada"
+
+#: fission180/hardware_core.py
+msgid "Plain washer (ISO 7089)"
+msgstr "Arandela plana (ISO 7089)"
+
+#: fission180/hardware_core.py
+msgid "Retaining ring"
+msgstr "Anillo de retención"
+
+#: fission180/hardware_core.py
+msgid "Round magnet"
+msgstr "Imán redondo"
+
+#: fission180/hardware_core.py
+msgid "Round Spacer"
+msgstr "Casquillo separador redondo"
+
+#: fission180/hardware_core.py
+msgid "Round spacer, unthreaded"
+msgstr "Casquillo separador redondo, sin rosca"
+
+#: fission180/hardware_core.py
+msgid "Screw"
+msgstr "Tornillo"
+
+#: fission180/hardware_core.py
+msgid "Screw length"
+msgstr "Longitud del tornillo"
+
+#: fission180/hardware_core.py
+msgid "Sealed (2RS)"
+msgstr "Con sellos (2RS)"
+
+#: fission180/hardware_core.py
+msgid "Set screw"
+msgstr "Tornillo prisionero"
+
+#: fission180/hardware_core.py
+msgid "Shielded (ZZ)"
+msgstr "Con tapas metálicas (ZZ)"
+
+#: fission180/hardware_core.py
+msgid "Shoulder Screw"
+msgstr "Tornillo con hombro"
+
+#: fission180/hardware_core.py
+msgid "Shoulder screw"
+msgstr "Tornillo con hombro"
+
+#: fission180/hardware_core.py
+msgid "Shoulder screw (ASME B18.3)"
+msgstr "Tornillo con hombro (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Shoulder screw (ISO 7379)"
+msgstr "Tornillo con hombro (ISO 7379)"
+
+#: fission180/hardware_core.py
+msgid "Slotted Pan Head Screw"
+msgstr "Tornillo de cabeza alomada ranurada"
+
+#: fission180/hardware_core.py
+msgid "Socket Head Cap Screw"
+msgstr "Tornillo de cabeza cilíndrica con hueco hexagonal"
+
+#: fission180/hardware_core.py
+msgid "Socket head cap screw (ASME B18.3)"
+msgstr "Tornillo de cabeza cilíndrica con hueco hexagonal (ASME B18.3)"
+
+#: fission180/hardware_core.py
+msgid "Socket head cap screw (ISO 4762)"
+msgstr "Tornillo de cabeza cilíndrica con hueco hexagonal (ISO 4762)"
+
+#: fission180/hardware_core.py
+msgid "Split Lock Washer"
+msgstr "Arandela elástica partida"
+
+#: fission180/hardware_core.py
+msgid "Split lock washer (ASME B18.21.1)"
+msgstr "Arandela elástica partida (ASME B18.21.1)"
+
+#: fission180/hardware_core.py
+msgid "Split lock washer (DIN 127)"
+msgstr "Arandela elástica partida (DIN 127)"
+
+#: fission180/hardware_core.py
+msgid "Square key (ASME B17.1)"
+msgstr "Chaveta cuadrada (ASME B17.1)"
+
+#: fission180/hardware_core.py
+msgid "Standoff / spacer"
+msgstr "Separador / casquillo"
+
+#: fission180/hardware_core.py
+msgid "That pin is too short: make it longer."
+msgstr "Ese pasador es demasiado corto: hágalo más largo."
+
+#: fission180/hardware_core.py
+msgid "That set screw is too short for its point: make it longer."
+msgstr "Ese tornillo prisionero es demasiado corto para su punta: hágalo más largo."
+
+#: fission180/hardware_core.py
+msgid "The fit must be Close, Normal or Loose."
+msgstr "El ajuste debe ser Ajustado, Normal u Holgado."
+
+#: fission180/hardware_core.py
+msgid "The hole depth must be Through All or Screw length."
+msgstr "La profundidad del agujero debe ser A través de todo o Longitud del tornillo."
+
+#: fission180/hardware_core.py
+msgid "The length must be more than 0."
+msgstr "La longitud debe ser mayor que 0."
+
+#: fission180/hardware_core.py
+msgid "The magnet's clearance must be between 0 and 5 mm."
+msgstr "La holgura del imán debe estar entre 0 y 5 mm."
+
+#: fission180/hardware_core.py
+msgid "Thin Hex Nut"
+msgstr "Tuerca hexagonal baja"
+
+#: fission180/hardware_core.py
+msgid "Thin hex nut / jam nut (ISO 4035)"
+msgstr "Tuerca hexagonal baja / contratuerca (ISO 4035)"
+
+#: fission180/hardware_core.py
+msgid "Through All"
+msgstr "A través de todo"
+
+#: fission180/hardware_core.py
+msgid "Unknown hardware standard {standard}."
+msgstr "Norma de pieza estándar desconocida: {standard}."
+
+#: fission180/hardware_core.py
+msgid "Washer"
+msgstr "Arandela"
+
+#: fission180/hardware_core.py
+msgid "{standard} has no size {size}. Pick one of: {sizes}."
+msgstr "{standard} no tiene el tamaño {size}. Seleccione uno de estos: {sizes}."
+
+#: fission180/hardware_place.py
+msgid "A nut or a washer goes onto a screw: click a screw."
+msgstr "Una tuerca o una arandela va en un tornillo: haga clic en un tornillo."
+
+#: fission180/hardware_place.py
+msgid "Click a hole (its rim, its wall or its countersink), a round edge, a shaft, a flat face of the part or a sketch point (a nut or a washer: a screw)."
+msgstr "Haga clic en un agujero (su borde, su pared o su avellanado), una arista redonda, un eje, una cara plana de la pieza o un punto de croquis (una tuerca o una arandela: un tornillo)."
+
+#: fission180/hardware_place.py
+msgid "Click a hole, a round edge or a flat face of a solid body."
+msgstr "Haga clic en un agujero, una arista redonda o una cara plana de un cuerpo sólido."
+
+#: fission180/hardware_place.py
+msgid "Click a round edge, a hole or the side of a round shaft."
+msgstr "Haga clic en una arista redonda, un agujero o el lateral de un eje redondo."
+
+#: fission180/hardware_place.py
+msgid "That cone is not a hole's countersink. Click a hole, a round edge or a flat face."
+msgstr "Ese cono no es el avellanado de un agujero. Haga clic en un agujero, una arista redonda o una cara plana."
+
+#: fission180/hardware_place.py
+msgid "That edge is not round. Click a hole, a round edge or a flat face."
+msgstr "Esa arista no es redonda. Haga clic en un agujero, una arista redonda o una cara plana."
+
+#: fission180/hardware_place.py
+msgid "That edge or face is gone. Click the part again."
+msgstr "Esa arista o cara ya no existe. Haga clic de nuevo en la pieza."
+
+#: fission180/hardware_place.py
+msgid "That face is curved. Click a hole, a round edge or a flat face."
+msgstr "Esa cara es curva. Haga clic en un agujero, una arista redonda o una cara plana."
+
+#: fission180/hardware_place.py
+msgid "That hole could not be read. Click its rim on a flat face."
+msgstr "No se pudo leer ese agujero. Haga clic en su borde en una cara plana."
+
+#: fission180/hardware_place.py
+msgid "That hole is closed at both ends: nothing can be put into it."
+msgstr "Ese agujero está cerrado en ambos extremos: no se puede poner nada en él."
+
+#: fission180/hardware_place.py
+msgid "That sketch point is gone. Click the point again."
+msgstr "Ese punto de croquis ya no existe. Haga clic de nuevo en el punto."
+
+#: fission180/hardware_shapes.py
+msgid "The thread could not be modeled ({error}). Untick Modeled threads."
+msgstr "No se pudo modelar la rosca ({error}). Desmarque «Roscas modeladas»."
+
+#: fission180/hardware_ui.py
+msgid "All holes like it"
+msgstr "Todos los agujeros iguales"
+
+#: fission180/hardware_ui.py
+msgid "At the end"
+msgstr "En el extremo"
+
+#: fission180/hardware_ui.py
+#: fission180/plastic_core.py
+#: fission180/plastic_lip_core.py
+#: fission180/plastic_lip_ui.py
+msgctxt "free room between two parts that fit together"
+msgid "Clearance"
+msgstr "Holgura"
+
+#: fission180/hardware_ui.py
+msgid "Clearance {diameter} mm"
+msgstr "Con holgura, {diameter} mm"
+
+#: fission180/hardware_ui.py
+msgid "Click a new place for it (a hole, an edge or a face)."
+msgstr "Haga clic en otro lugar para ella (un agujero, una arista o una cara)."
+
+#: fission180/hardware_ui.py
+msgid "counterbore {diameter} x {depth} mm"
+msgstr "cajeado de {diameter} x {depth} mm"
+
+#: fission180/hardware_ui.py
+msgid "countersink {diameter} mm x {angle}°"
+msgstr "avellanado de {diameter} mm x {angle}°"
+
+#: fission180/hardware_ui.py
+msgid "Cut the real thread (slower). Off: a plain cylinder at the thread's size, like a cosmetic thread"
+msgstr "Cortar la rosca real (más lento). Sin marcar: un cilindro liso del tamaño de la rosca, como una rosca cosmética"
+
+#: fission180/hardware_ui.py
+msgid "Drill the hole this part needs as a Hole step in the part you clicked"
+msgstr "Taladrar el agujero que necesita esta pieza como un paso Agujero en la pieza en la que hizo clic"
+
+#: fission180/hardware_ui.py
+msgid "Edit Hardware"
+msgstr "Editar pieza estándar"
+
+#: fission180/hardware_ui.py
+msgid "Fill every hole of the same size that opens on the same face"
+msgstr "Llenar todos los agujeros del mismo tamaño que se abren en la misma cara"
+
+#: fission180/hardware_ui.py
+#: fission180/timeline_core.py
+msgid "Hardware"
+msgstr "Piezas estándar"
+
+#: fission180/hardware_ui.py
+#: fission180/ribbon_config.py
+msgid "Hardware..."
+msgstr "Piezas estándar..."
+
+#: fission180/hardware_ui.py
+msgid "Head sunk in"
+msgstr "Cabeza embutida"
+
+#: fission180/hardware_ui.py
+msgid "Hold the part to the component it was put on, so it moves with it (an as-built rigid joint)"
+msgstr "Sujetar la pieza al componente en el que se puso, para que se mueva con él (una articulación rígida en posición actual)"
+
+#: fission180/hardware_ui.py
+msgid "Hole ({body})"
+msgstr "Agujero («{body}»)"
+
+#: fission180/hardware_ui.py
+msgid "Hole depth"
+msgstr "Profundidad del agujero"
+
+#: fission180/hardware_ui.py
+msgid "How much wider than the magnet its pocket is"
+msgstr "Cuánto más ancho que el imán es su alojamiento"
+
+#: fission180/hardware_ui.py
+msgid "Insert a standard part as its own component: screws, set screws, nuts, washers, O-rings, ball bearings, retaining rings, pins, keys, standoffs, heat-set inserts and magnets, metric or inch, on a hole, a shaft or a face, with the hole it needs"
+msgstr "Insertar una pieza estándar como componente propio: tornillos, tornillos prisioneros, tuercas, arandelas, juntas tóricas, rodamientos de bolas, anillos de retención, pasadores, chavetas, separadores, insertos roscados térmicos e imanes, en métrico o pulgadas, en un agujero, un eje o una cara, con el agujero que necesita"
+
+#: fission180/hardware_ui.py
+msgid "Insert Hardware"
+msgstr "Insertar pieza estándar"
+
+#: fission180/hardware_ui.py
+msgid "Make the hole too"
+msgstr "Crear también el agujero"
+
+#: fission180/hardware_ui.py
+msgid "Modeled threads"
+msgstr "Roscas modeladas"
+
+#: fission180/hardware_ui.py
+msgid "No {part} size fits this {diameter} mm hole: the size stays {size}. Pick the size."
+msgstr "Ningún tamaño de esta pieza sirve para este agujero de {diameter} mm ({part}): el tamaño sigue siendo {size}. Seleccione el tamaño."
+
+#: fission180/hardware_ui.py
+msgid "No {part} size fits this {diameter} mm shaft: the size stays {size}. Pick the size."
+msgstr "Ningún tamaño de esta pieza sirve para este eje de {diameter} mm ({part}): el tamaño sigue siendo {size}. Seleccione el tamaño."
+
+#: fission180/hardware_ui.py
+msgid "Nothing clicked yet: OK puts it at the origin and opens Move."
+msgstr "Aún no ha hecho clic en nada: Aceptar pone la pieza en el origen y abre Mover."
+
+#: fission180/hardware_ui.py
+msgid "Nothing found for “{search}”. Try the kind of part and a size: set screw m3, bearing 608, o-ring 012."
+msgstr "No se encontró nada para «{search}». Pruebe con el tipo de pieza en inglés y un tamaño: set screw m3, bearing 608, o-ring 012."
+
+#: fission180/hardware_ui.py
+msgid "On the screw"
+msgstr "En el tornillo"
+
+#: fission180/hardware_ui.py
+msgid "Only a nut or a washer goes onto a screw: pick Nut or Washer, or click another place."
+msgstr "Solo una tuerca o una arandela va en un tornillo: seleccione Tuerca o Arandela, o haga clic en otro lugar."
+
+#: fission180/hardware_ui.py
+msgid "Place on"
+msgstr "Colocar en"
+
+#: fission180/hardware_ui.py
+msgid "Rigid joint to what it is placed on"
+msgstr "Articulación rígida con aquello en lo que se coloca"
+
+#: fission180/hardware_ui.py
+msgid "Round edge ({body})"
+msgstr "Arista redonda («{body}»)"
+
+#: fission180/hardware_ui.py
+msgid "Screw ({component})"
+msgstr "Tornillo («{component}»)"
+
+#: fission180/hardware_ui.py
+msgid "Seals"
+msgstr "Sellos"
+
+#: fission180/hardware_ui.py
+msgid "Select a hole, an edge or a face"
+msgstr "Seleccione un agujero, una arista o una cara"
+
+#: fission180/hardware_ui.py
+msgid "set screw m3, 6202, o-ring 012, 1/4-20 pan ..."
+msgstr "set screw m3, 6202, o-ring 012, 1/4-20 pan ..."
+
+#: fission180/hardware_ui.py
+msgid "Sketch point ({sketch})"
+msgstr "Punto de croquis («{sketch}»)"
+
+#: fission180/hardware_ui.py
+msgid "Slide the part along its axis: out of the part is plus (an O-ring down into its groove: minus)"
+msgstr "Deslizar la pieza a lo largo de su eje: hacia fuera de la pieza es positivo (una junta tórica hacia dentro de su acanaladura: negativo)"
+
+#: fission180/hardware_ui.py
+msgid "Tapped {thread}, {depth} mm deep"
+msgstr "Roscado {thread}, {depth} mm de profundidad"
+
+#: fission180/hardware_ui.py
+msgid "The head goes into a counterbore (socket, button, pan and hexagon heads) or a countersink (countersunk heads)"
+msgstr "La cabeza entra en un cajeado (cabezas cilíndricas, de botón, alomadas y hexagonales) o en un avellanado (cabezas avellanadas)"
+
+#: fission180/hardware_ui.py
+msgid "The hole misses the part: click a face of the part."
+msgstr "El agujero no toca la pieza: haga clic en una cara de la pieza."
+
+#: fission180/hardware_ui.py
+msgid "The part cannot go there: {error}"
+msgstr "La pieza no puede ir ahí: {error}"
+
+#: fission180/hardware_ui.py
+msgid "The screw is too short for the parts it holds: it ends before this."
+msgstr "El tornillo es demasiado corto para las piezas que sujeta: termina antes."
+
+#: fission180/hardware_ui.py
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "Thread"
+msgstr "Rosca"
+
+#: fission180/hardware_ui.py
+msgid "through all"
+msgstr "a través de todo"
+
+#: fission180/hardware_ui.py
+msgid "Turn the part round on its axis"
+msgstr "Girar la pieza sobre su eje"
+
+#: fission180/hardware_ui.py
+msgid "Under the head"
+msgstr "Bajo la cabeza"
+
+#: fission180/hardware_ui.py
+msgid "Where on the screw the washer goes: under its head (the screw moves out by the washer's thickness) or at its end, past the parts it holds"
+msgstr "En qué lugar del tornillo va la arandela: bajo su cabeza (el tornillo sale el espesor de la arandela) o en su extremo, más allá de las piezas que sujeta"
+
+#: fission180/hardware_ui.py
+msgid "Words and a size: the kind of part, then M3, 1/4-20, #10, a bearing's number, an O-ring's dash number; a length as x20 or 3/4\""
+msgstr "Palabras en inglés y un tamaño: el tipo de pieza y luego M3, 1/4-20, #10, el número de un rodamiento o el número de guion de una junta tórica; una longitud como x20 o 3/4\""
+
+#: fission180/hardware_ui.py
+msgid "{depth} mm deep"
+msgstr "{depth} mm de profundidad"
+
+#: fission180/hardware_ui.py
+msgid "{diameter} mm, {depth} mm deep, flat bottom"
+msgstr "{diameter} mm, {depth} mm de profundidad, fondo plano"
+
+#: fission180/hardware_ui.py
+msgid "{n} hole ({body})"
+msgid_plural "{n} holes ({body})"
+msgstr[0] "{n} agujero («{body}»)"
+msgstr[1] "{n} agujeros («{body}»)"
+
+#: fission180/hardware_ui.py
+msgid "{n} hole is filled. Click a hole to fill it too, one of the parts to take it away, or the x beside Place on to start over."
+msgid_plural "{n} holes are filled. Click a hole to fill it too, one of the parts to take it away, or the x beside Place on to start over."
+msgstr[0] "Se llenó {n} agujero. Haga clic en otro agujero para llenarlo también, en una de las piezas para quitarla o en la x junto a Colocar en para empezar de nuevo."
+msgstr[1] "Se llenaron {n} agujeros. Haga clic en otro agujero para llenarlo también, en una de las piezas para quitarla o en la x junto a Colocar en para empezar de nuevo."
+
+#: fission180/hardware_ui.py
+msgid "{n} screw"
+msgid_plural "{n} screws"
+msgstr[0] "{n} tornillo"
+msgstr[1] "{n} tornillos"
+
+#: fission180/instances.py
+msgid "That component's original was deleted: it cannot be copied."
+msgstr "Se eliminó el original de ese componente: no se puede copiar."
+
+#: fission180/instances.py
+msgid "That component's original was deleted: Paste New cannot copy it."
+msgstr "Se eliminó el original de ese componente: Pegar nuevo no puede copiarlo."
+
+#: fission180/instances.py
+msgid "{copy} is a linked copy: this is done on the original, {original}, and every copy gets it."
+msgstr "El componente «{copy}» es una copia vinculada: esto se hace en el original, «{original}», y lo reciben todas las copias."
+
+#: fission180/instances.py
+msgid "{part} is without the mesh body {names} of its original: Paste New copies it."
+msgid_plural "{part} is without the mesh bodies {names} of its original: Paste New copies them."
+msgstr[0] "Al componente «{part}» le falta el cuerpo de malla {names} de su original: Pegar nuevo lo copia."
+msgstr[1] "Al componente «{part}» le faltan los cuerpos de malla {names} de su original: Pegar nuevo los copia."
+
+#: fission180/interference_ui.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_motion_ui.py
+msgid "Body 1"
+msgstr "Cuerpo 1"
+
+#: fission180/interference_ui.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_motion_ui.py
+msgid "Body 2"
+msgstr "Cuerpo 2"
+
+#: fission180/interference_ui.py
+msgid "But {bodies} have a red step: compared without that step."
+msgstr "Pero hay un paso con error en estos cuerpos: {bodies}. Se compararon sin ese paso."
+
+#: fission180/interference_ui.py
+msgid "But {body} has a red step: compared without that step."
+msgstr "Pero el cuerpo «{body}» tiene un paso con error: se comparó sin ese paso."
+
+#: fission180/interference_ui.py
+msgid "Click the bodies or components to compare (two bodies or more)"
+msgstr "Haga clic en los cuerpos o componentes que desea comparar (dos o más cuerpos)"
+
+#: fission180/interference_ui.py
+msgid "Click two or more bodies, then Compute."
+msgstr "Haga clic en dos o más cuerpos y luego en Calcular."
+
+#: fission180/interference_ui.py
+msgid "Compute"
+msgstr "Calcular"
+
+#: fission180/interference_ui.py
+msgid "Create Bodies From Interferences"
+msgstr "Crear cuerpos a partir de interferencias"
+
+#: fission180/interference_ui.py
+#: fission180/ribbon_config.py
+#: fission180/shape_study_ui.py
+#: fission180/shape_study_view.py
+msgid "Create Body"
+msgstr "Crear cuerpo"
+
+#: fission180/interference_ui.py
+#: fission180/my_library_ui.py
+msgid "Edit {name}"
+msgstr "Editar «{name}»"
+
+#: fission180/interference_ui.py
+msgid "Find where the bodies you pick overlap"
+msgstr "Encontrar dónde se solapan los cuerpos que seleccione"
+
+#: fission180/interference_ui.py
+msgid "Include Coincident Faces"
+msgstr "Incluir caras coincidentes"
+
+#: fission180/interference_ui.py
+#: fission180/ribbon_config.py
+msgid "Interference"
+msgstr "Interferencia"
+
+#: fission180/interference_ui.py
+msgid "Looking for parts that overlap"
+msgstr "Buscando piezas que se solapan"
+
+#: fission180/interference_ui.py
+msgid "No interference: the bodies do not overlap."
+msgstr "Sin interferencias: los cuerpos no se solapan."
+
+#: fission180/interference_ui.py
+msgid "OK makes {n} body of the shared volume."
+msgid_plural "OK makes {n} bodies of the shared volume."
+msgstr[0] "Aceptar crea {n} cuerpo con el volumen compartido."
+msgstr[1] "Aceptar crea {n} cuerpos con el volumen compartido."
+
+#: fission180/interference_ui.py
+msgid "On OK, each ticked overlap becomes a new body (a body without history)"
+msgstr "Al hacer clic en Aceptar, cada solapamiento marcado se convierte en un cuerpo nuevo (un cuerpo sin historial)"
+
+#: fission180/interference_ui.py
+msgid "Press Compute to look for overlaps."
+msgstr "Presione Calcular para buscar solapamientos."
+
+#: fission180/interference_ui.py
+msgid "The bodies were not compared. Mend the red step in {bodies} first."
+msgstr "No se compararon los cuerpos. Corrija primero el paso con error en: {bodies}."
+
+#: fission180/interference_ui.py
+msgid "The bodies were not compared. Press Compute again."
+msgstr "No se compararon los cuerpos. Presione Calcular de nuevo."
+
+#: fission180/interference_ui.py
+msgctxt "two bodies that touch without overlap"
+msgid "touching"
+msgstr "en contacto"
+
+#: fission180/interference_ui.py
+msgid "{n} interference found."
+msgid_plural "{n} interferences found."
+msgstr[0] "Se encontró {n} interferencia."
+msgstr[1] "Se encontraron {n} interferencias."
+
+#: fission180/joints.py
+msgid "A component in it is pinned, so {part} around it cannot move. Unpin it first."
+msgstr "Contiene un componente fijado, así que el componente «{part}» que lo rodea no puede moverse. Libérelo primero."
+
+#: fission180/joints.py
+msgid "A motion link needs two plain numbers."
+msgstr "Un vínculo de movimiento necesita dos números simples."
+
+#: fission180/joints.py
+msgid "Between Two Faces needs flat faces: pick a flat face."
+msgstr "Entre dos caras necesita caras planas: seleccione una cara plana."
+
+#: fission180/joints.py
+msgid "Between Two Faces needs two faces."
+msgstr "Entre dos caras necesita dos caras."
+
+#: fission180/joints.py
+#: fission180/joints_ui.py
+msgid "Both picks are on {part}. Pick a point on another component."
+msgstr "Ambas selecciones están en el componente «{part}». Seleccione un punto en otro componente."
+
+#: fission180/joints.py
+msgid "Both picks are on {part}. Pick two different components."
+msgstr "Ambas selecciones están en el componente «{part}». Seleccione dos componentes distintos."
+
+#: fission180/joints.py
+msgid "FreeCAD's Assembly workbench is missing: joints cannot be made."
+msgstr "Falta el banco de trabajo Assembly de FreeCAD: no se pueden crear articulaciones."
+
+#: fission180/joints.py
+msgid "Link the joint's turn with its slide (two different motions)."
+msgstr "Vincule el giro de la articulación con su deslizamiento (dos movimientos distintos)."
+
+#: fission180/joints.py
+msgid "No component is grounded, so nothing holds the assembly: ground one (right-click a body in the browser)."
+msgstr "Ningún componente está anclado, así que nada sujeta el ensamblaje: ancle uno (haga clic con el botón derecho en un cuerpo en el navegador)."
+
+#: fission180/joints.py
+#: fission180/joints_ui.py
+msgid "Nothing to capture: there are no joints yet."
+msgstr "No hay nada que capturar: aún no hay articulaciones."
+
+#: fission180/joints.py
+msgid "Nothing to revert to: no position was captured."
+msgstr "No hay nada a lo que revertir: no se capturó ninguna posición."
+
+#: fission180/joints.py
+msgid "Pick a point on each of two components."
+msgstr "Seleccione un punto en cada uno de dos componentes."
+
+#: fission180/joints.py
+msgid "Pick a snap point on a component."
+msgstr "Seleccione un punto de enganche en un componente."
+
+#: fission180/joints.py
+msgid "Pick a snap point: the joint origin goes there, between the faces."
+msgstr "Seleccione un punto de enganche: el origen de articulación va allí, entre las caras."
+
+#: fission180/joints.py
+msgid "Pick both on one body ({body})."
+msgstr "Seleccione ambas en un mismo cuerpo («{body}»)."
+
+#: fission180/joints.py
+msgid "Pick the joint's position (a snap point) on one of the components."
+msgstr "Seleccione la posición de la articulación (un punto de enganche) en uno de los componentes."
+
+#: fission180/joints.py
+#: fission180/joints_ui.py
+msgid "Pick the snap point on {body}, where the two faces are."
+msgstr "Seleccione el punto de enganche en el cuerpo «{body}», donde están las dos caras."
+
+#: fission180/joints.py
+#: fission180/joints_ui.py
+msgid "Pick two components."
+msgstr "Seleccione dos componentes."
+
+#: fission180/joints.py
+msgid "Pick two different edges."
+msgstr "Seleccione dos aristas distintas."
+
+#: fission180/joints.py
+msgid "Pick two different faces."
+msgstr "Seleccione dos caras distintas."
+
+#: fission180/joints.py
+msgid "Pick two edges."
+msgstr "Seleccione dos aristas."
+
+#: fission180/joints.py
+msgid "Pick two faces."
+msgstr "Seleccione dos caras."
+
+#: fission180/joints.py
+msgid "Pick two joints to link."
+msgstr "Seleccione dos articulaciones para vincularlas."
+
+#: fission180/joints.py
+msgid "Pick two or more components for a contact set."
+msgstr "Seleccione dos o más componentes para un conjunto de contacto."
+
+#: fission180/joints.py
+msgid "Pick two or more components for a rigid group."
+msgstr "Seleccione dos o más componentes para un grupo rígido."
+
+#: fission180/joints.py
+msgid "The joint's position is gone from {part}. Pick it again."
+msgstr "La posición de la articulación ya no existe en el componente «{part}». Selecciónela de nuevo."
+
+#: fission180/joints.py
+msgid "The joints cannot all be satisfied together (one of them fights another). Undo the last change or suppress a joint."
+msgstr "No se pueden cumplir todas las articulaciones a la vez (una de ellas entra en conflicto con otra). Deshaga el último cambio o desactive una articulación."
+
+#: fission180/joints.py
+msgid "The other joints let {joint} go no further than {reached}: it stops there."
+msgstr "Las demás articulaciones no dejan que la articulación «{joint}» pase de {reached}: se detiene ahí."
+
+#: fission180/joints.py
+msgid "The solver could not place the components (code {code})."
+msgstr "El solucionador no pudo colocar los componentes (código {code})."
+
+#: fission180/joints.py
+#: fission180/joints_core.py
+msgid "The two edges are parallel: they never meet. Pick two edges that do."
+msgstr "Las dos aristas son paralelas: nunca se cortan. Seleccione dos aristas que se corten."
+
+#: fission180/joints.py
+msgid "Two Edge Intersection needs two edges."
+msgstr "Intersección de dos aristas necesita dos aristas."
+
+#: fission180/joints.py
+msgid "Two Edge Intersection needs two edges: pick an edge."
+msgstr "Intersección de dos aristas necesita dos aristas: seleccione una arista."
+
+#: fission180/joints.py
+msgid "Two Edge Intersection takes straight edges or arcs."
+msgstr "Intersección de dos aristas admite aristas rectas o arcos."
+
+#: fission180/joints.py
+msgid "Unknown axis {name}."
+msgstr "Eje desconocido: {name}."
+
+#: fission180/joints.py
+msgid "Unknown contact mode {mode}."
+msgstr "Modo de contacto desconocido: {mode}."
+
+#: fission180/joints.py
+msgid "Unknown joint type {kind}."
+msgstr "Tipo de articulación desconocido: {kind}."
+
+#: fission180/joints.py
+msgid "Unknown offset {name}."
+msgstr "Desfase desconocido: {name}."
+
+#: fission180/joints.py
+msgid "{component} is pinned, so {part} around it cannot move. Unpin it first."
+msgstr "El componente «{component}» está fijado, así que el componente «{part}» que lo rodea no puede moverse. Libérelo primero."
+
+#: fission180/joints.py
+msgid "{first} and {second} are both grounded, so the joint can move neither. Right-click one in the browser > Unground From Parent."
+msgstr "Los componentes «{first}» y «{second}» están anclados, así que la articulación no puede mover ninguno. Haga clic con el botón derecho en uno en el navegador > Desanclar del componente superior."
+
+#: fission180/joints.py
+msgid "{first} and {second} are both grounded: unground one to drive {joint}."
+msgstr "Los componentes «{first}» y «{second}» están anclados: desancle uno para accionar la articulación «{joint}»."
+
+#: fission180/joints.py
+msgid "{joint} (locked)"
+msgstr "{joint} (bloqueada)"
+
+#: fission180/joints.py
+msgid "{joint} cannot slide."
+msgstr "La articulación «{joint}» no puede deslizarse."
+
+#: fission180/joints.py
+msgid "{joint} cannot turn."
+msgstr "La articulación «{joint}» no puede girar."
+
+#: fission180/joints.py
+msgid "{joint} has no axis to turn over."
+msgstr "La articulación «{joint}» no tiene ningún eje que invertir."
+
+#: fission180/joints.py
+#: fission180/joints_motion_ui.py
+msgid "{joint} has one motion only: Link with Same Joint needs a joint that both turns and slides (Cylindrical, Pin-Slot)."
+msgstr "La articulación «{joint}» solo tiene un movimiento: «Vincular con la misma articulación» necesita una que gire y se deslice (Cilíndrica, Pasador-ranura)."
+
+#: fission180/joints.py
+msgid "{joint} is locked: right-click it in the browser > Unlock to move it."
+msgstr "La articulación «{joint}» está bloqueada: haga clic con el botón derecho en ella en el navegador > Desbloquear para moverla."
+
+#: fission180/joints.py
+#: fission180/joints_motion_ui.py
+msgid "{joint} is rigid: it has no motion to link."
+msgstr "La articulación «{joint}» es rígida: no tiene ningún movimiento que vincular."
+
+#: fission180/joints.py
+msgid "{joint} is rigid: it has no motion to lock."
+msgstr "La articulación «{joint}» es rígida: no tiene ningún movimiento que bloquear."
+
+#: fission180/joints.py
+msgid "{joint} lost the face or edge it was made on (on a component): a later change removed it. Its components stay where they are. Click its position again (a snap point on one of the two components)."
+msgstr "La articulación «{joint}» perdió la cara o arista en la que se creó (en un componente): un cambio posterior la quitó. Sus componentes siguen donde están. Haga clic de nuevo en su posición (un punto de enganche en uno de los dos componentes)."
+
+#: fission180/joints.py
+msgid "{joint} lost the face or edge it was made on (on a component): a later change removed it. Its components stay where they are. Right-click it > Edit Joint and pick that side again."
+msgstr "La articulación «{joint}» perdió la cara o arista en la que se creó (en un componente): un cambio posterior la quitó. Sus componentes siguen donde están. Haga clic con el botón derecho en ella > Editar articulación y seleccione de nuevo ese lado."
+
+#: fission180/joints.py
+msgid "{joint} lost the face or edge it was made on (on {components}): a later change removed it. Its components stay where they are. Click its position again (a snap point on one of the two components)."
+msgstr "La articulación «{joint}» perdió la cara o arista en la que se creó (en {components}): un cambio posterior la quitó. Sus componentes siguen donde están. Haga clic de nuevo en su posición (un punto de enganche en uno de los dos componentes)."
+
+#: fission180/joints.py
+msgid "{joint} lost the face or edge it was made on (on {components}): a later change removed it. Its components stay where they are. Right-click it > Edit Joint and pick that side again."
+msgstr "La articulación «{joint}» perdió la cara o arista en la que se creó (en {components}): un cambio posterior la quitó. Sus componentes siguen donde están. Haga clic con el botón derecho en ella > Editar articulación y seleccione de nuevo ese lado."
+
+#: fission180/joints.py
+msgid "{kind} (locked)"
+msgstr "{kind} (bloqueada)"
+
+#: fission180/joints.py
+msgid "{kind} joint: {components}"
+msgstr "Articulación {kind}: {components}"
+
+#: fission180/joints.py
+msgid "{kind} joint: {components} (locked)"
+msgstr "Articulación {kind}: {components} (bloqueada)"
+
+#: fission180/joints.py
+msgid "{part} has no flat face: a Planar or Pin-Slot joint needs one on each component."
+msgstr "El componente «{part}» no tiene ninguna cara plana: una articulación Planar o Pasador-ranura necesita una en cada componente."
+
+#: fission180/joints.py
+msgid "{part} has no geometry to joint."
+msgstr "El componente «{part}» no tiene geometría que articular."
+
+#: fission180/joints.py
+msgid "{part} is grounded to its parent, so it cannot move. Right-click it in the browser > Unground From Parent."
+msgstr "El componente «{part}» está anclado al componente superior, así que no puede moverse. Haga clic con el botón derecho en él en el navegador > Desanclar del componente superior."
+
+#: fission180/joints.py
+msgid "{part} is held by rigid joints to a grounded component: it does not move."
+msgstr "El componente «{part}» está sujeto a un componente anclado mediante articulaciones rígidas: no se mueve."
+
+#: fission180/joints.py
+msgid "{part} is not a component or body that joints can move."
+msgstr "«{part}» no es un componente ni un cuerpo que las articulaciones puedan mover."
+
+#: fission180/joints.py
+msgid "{part} is pinned, so it cannot move. Right-click it in the browser > Unpin."
+msgstr "El componente «{part}» está fijado, así que no puede moverse. Haga clic con el botón derecho en él en el navegador > Dejar de fijar."
+
+#: fission180/joints_core.py
+#: fission180/mesh_core.py
+#: fission180/surface_core.py
+#: fission180/surface_geom.py
+msgid "A direction of zero length."
+msgstr "Una dirección de longitud cero."
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Ball"
+msgstr "Esférica"
+
+#: fission180/joints_core.py
+#: fission180/joints_ui.py
+msgid "Between Two Faces"
+msgstr "Entre dos caras"
+
+#: fission180/joints_core.py
+msgid "Change it, suppress a joint, or Cancel."
+msgstr "Cámbiela, desactive una articulación o haga clic en Cancelar."
+
+#: fission180/joints_core.py
+msgid "Change one of them, suppress a joint, or Cancel."
+msgstr "Cambie una de ellas, desactive una articulación o haga clic en Cancelar."
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Cylindrical"
+msgstr "Cilíndrica"
+
+#: fission180/joints_core.py
+msgid "Flip {joint} and it holds; or change one of them, suppress a joint, or Cancel."
+msgstr "Invierta la articulación «{joint}» y se cumplirá; o cambie una de ellas, desactive una articulación o haga clic en Cancelar."
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Pin-Slot"
+msgstr "Pasador-ranura"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Planar"
+msgstr "Planar"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Revolute"
+msgstr "De revolución"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Rigid"
+msgstr "Rígida"
+
+#: fission180/joints_core.py
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgctxt "how a joint moves"
+msgid "Rotate"
+msgstr "Giro"
+
+#: fission180/joints_core.py
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgctxt "how a joint moves"
+msgid "Slide"
+msgstr "Deslizamiento"
+
+#: fission180/joints_core.py
+msgctxt "a kind of joint"
+msgid "Slider"
+msgstr "Deslizante"
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: a joint fights the others."
+msgstr "No se pueden cumplir todas las articulaciones a la vez: una articulación entra en conflicto con las demás."
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: a joint fights {others}."
+msgstr "No se pueden cumplir todas las articulaciones a la vez: una articulación entra en conflicto con {others}."
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: {joints} fight the others."
+msgstr "No se pueden cumplir todas las articulaciones a la vez: {joints} entran en conflicto con las demás."
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: {joints} fight {others}."
+msgstr "No se pueden cumplir todas las articulaciones a la vez: {joints} entran en conflicto con {others}."
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: {joint} fights the others."
+msgstr "No se pueden cumplir todas las articulaciones a la vez: la articulación «{joint}» entra en conflicto con las demás."
+
+#: fission180/joints_core.py
+msgid "The joints cannot all be satisfied together: {joint} fights {others}."
+msgstr "No se pueden cumplir todas las articulaciones a la vez: la articulación «{joint}» entra en conflicto con {others}."
+
+#: fission180/joints_core.py
+msgid "The rest position must lie between the minimum and the maximum."
+msgstr "La posición de reposo debe estar entre el mínimo y el máximo."
+
+#: fission180/joints_core.py
+msgid "The two faces lie in one plane: there is nothing between them. Pick two faces that face each other (or meet at an angle)."
+msgstr "Las dos caras están en un mismo plano: no hay nada entre ellas. Seleccione dos caras enfrentadas (o que formen un ángulo)."
+
+#: fission180/joints_core.py
+#: fission180/joints_ui.py
+msgid "Two Edge Intersection"
+msgstr "Intersección de dos aristas"
+
+#: fission180/joints_core.py
+msgid "Unknown axis {axis}."
+msgstr "Eje desconocido: {axis}."
+
+#: fission180/joints_core.py
+#: fission180/manufacture_setup_ui.py
+#: fission180/pattern.py
+#: fission180/sketch_pattern_tool.py
+msgid "Y Axis"
+msgstr "Eje Y"
+
+#: fission180/joints_core.py
+msgid "{angle} degrees"
+msgstr "{angle} grados"
+
+#: fission180/joints_core.py
+msgid "{asked} is past the joint's Maximum limit ({limit}): it stops there."
+msgstr "{asked} sobrepasa el límite Máximo de la articulación ({limit}): se detiene ahí."
+
+#: fission180/joints_core.py
+msgid "{asked} is past the joint's Minimum limit ({limit}): it stops there."
+msgstr "{asked} sobrepasa el límite Mínimo de la articulación ({limit}): se detiene ahí."
+
+#: fission180/joints_core.py
+msgid "{asked} is too far for {joint}, which a motion link takes along: it is at its limit at {limit}, and the motion stops there."
+msgstr "{asked} es demasiado para la articulación «{joint}», que se mueve con ella por un vínculo de movimiento: llega a su límite en {limit} y el movimiento se detiene ahí."
+
+#: fission180/joints_drag.py
+msgid "Drag {part}"
+msgstr "Arrastrar «{part}»"
+
+#: fission180/joints_drag.py
+msgid "Getting the parts ready to move"
+msgstr "Preparando las piezas para moverlas"
+
+#: fission180/joints_motion_ui.py
+msgid "A contact set needs two components or bodies in the design."
+msgstr "Un conjunto de contacto necesita dos componentes o cuerpos en el diseño."
+
+#: fission180/joints_motion_ui.py
+msgid "A motion link needs two joints with a motion (Revolute, Slider...)."
+msgstr "Un vínculo de movimiento necesita dos articulaciones con movimiento (De revolución, Deslizante...)."
+
+#: fission180/joints_motion_ui.py
+msgid "A motion link ties two joints; clear one first."
+msgstr "Un vínculo de movimiento liga dos articulaciones; anule primero la selección de una."
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Animate"
+msgstr "Animar"
+
+#: fission180/joints_motion_ui.py
+msgid "Click a joint's line at a step, type its value there and press Enter (a key point); the line shows the joint's value over the steps. Drag a point to move it, right-click it to delete it"
+msgstr "Haga clic en la línea de una articulación en un paso, escriba allí su valor y presione Entrar (un punto clave); la línea muestra el valor de la articulación a lo largo de los pasos. Arrastre un punto para moverlo; haga clic con el botón derecho en él para eliminarlo"
+
+#: fission180/joints_motion_ui.py
+msgid "Click a point in the list first."
+msgstr "Haga clic primero en un punto de la lista."
+
+#: fission180/joints_motion_ui.py
+msgid "Click the joints to move (their rows in the browser or timeline, or a jointed component), then set their values at the steps."
+msgstr "Haga clic en las articulaciones que desea mover (sus filas en el navegador o en la línea de tiempo, o un componente articulado) y luego defina sus valores en los pasos."
+
+#: fission180/joints_motion_ui.py
+msgid "Click two joints (their rows in the browser or timeline, or a jointed component): when the first moves, the second follows. For a screw, click one joint that turns and slides and tick Link with Same Joint."
+msgstr "Haga clic en dos articulaciones (sus filas en el navegador o en la línea de tiempo, o un componente articulado): cuando la primera se mueve, la segunda la sigue. Para un tornillo, haga clic en una articulación que gire y se deslice y marque «Vincular con la misma articulación»."
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgid "Click two or more components (in the view or the browser)."
+msgstr "Haga clic en dos o más componentes (en la vista o en el navegador)."
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Component Drag"
+msgstr "Arrastrar componentes"
+
+#: fission180/joints_motion_ui.py
+msgid "Components move through each other (the default)."
+msgstr "Los componentes se atraviesan al moverse (lo predeterminado)."
+
+#: fission180/joints_motion_ui.py
+msgid "Components that stop where they touch while contact sets are on."
+msgstr "Componentes que se detienen donde se tocan mientras los conjuntos de contacto están habilitados."
+
+#: fission180/joints_motion_ui.py
+msgid "Contact is off: turn on ASSEMBLE > Enable Contact Sets for the set to stop the motion."
+msgstr "El contacto está deshabilitado: active ENSAMBLAR > Habilitar conjuntos de contacto para que el conjunto detenga el movimiento."
+
+#: fission180/joints_motion_ui.py
+msgid "Delete Point"
+msgstr "Eliminar punto"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Disable Contact"
+msgstr "Deshabilitar contacto"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Enable All Contact"
+msgstr "Habilitar todos los contactos"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Enable Contact Sets"
+msgstr "Habilitar conjuntos de contacto"
+
+#: fission180/joints_motion_ui.py
+msgid "Every component stops where it touches another when moved (slower)."
+msgstr "Cada componente se detiene donde toca a otro al moverlo (más lento)."
+
+#: fission180/joints_motion_ui.py
+msgid "it was cancelled"
+msgstr "se canceló"
+
+#: fission180/joints_motion_ui.py
+msgid "Joint 2 moves the other way"
+msgstr "La articulación 2 se mueve en sentido contrario"
+
+#: fission180/joints_motion_ui.py
+msgid "Joint {number} = {formula}"
+msgstr "Articulación {number} = {formula}"
+
+#: fission180/joints_motion_ui.py
+msgid "Joint {number}: {joint}"
+msgstr "Articulación {number}: {joint}"
+
+#: fission180/joints_motion_ui.py
+msgid "Link with Same Joint"
+msgstr "Vincular con la misma articulación"
+
+#: fission180/joints_motion_ui.py
+msgid "Link with Same Joint is ticked: untick it to link two joints, or clear the joint to pick another."
+msgstr "«Vincular con la misma articulación» está marcado: desmárquelo para vincular dos articulaciones, o anule la selección de la articulación para seleccionar otra."
+
+#: fission180/joints_motion_ui.py
+msgid "Link with Same Joint needs one joint that both turns and slides (Cylindrical, Pin-Slot): click it first."
+msgstr "«Vincular con la misma articulación» necesita una articulación que gire y se deslice (Cilíndrica, Pasador-ranura): haga clic en ella primero."
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgid "Make a joint with a motion (Revolute, Slider...) first."
+msgstr "Cree primero una articulación con movimiento (De revolución, Deslizante...)."
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgid "Motion"
+msgstr "Movimiento"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Motion Link"
+msgstr "Vínculo de movimiento"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "Motion Study"
+msgstr "Estudio de movimiento"
+
+#: fission180/joints_motion_ui.py
+msgid "MP4 video (*.mp4);;AVI video (*.avi)"
+msgstr "Video MP4 (*.mp4);;Video AVI (*.avi)"
+
+#: fission180/joints_motion_ui.py
+#: fission180/ribbon_config.py
+msgid "New Contact Set"
+msgstr "Nuevo conjunto de contacto"
+
+#: fission180/joints_motion_ui.py
+msgid "Pick a joint first."
+msgstr "Seleccione primero una articulación."
+
+#: fission180/joints_motion_ui.py
+msgid "Pick the joints to move first."
+msgstr "Seleccione primero las articulaciones que desea mover."
+
+#: fission180/joints_motion_ui.py
+msgid "Pick the joints to move."
+msgstr "Seleccione las articulaciones que desea mover."
+
+#: fission180/joints_motion_ui.py
+msgid "Pick two joints."
+msgstr "Seleccione dos articulaciones."
+
+#: fission180/joints_motion_ui.py
+#: fission180/joints_ui.py
+msgid "Pick two or more components."
+msgstr "Seleccione dos o más componentes."
+
+#: fission180/joints_motion_ui.py
+#: fission180/manufacture_simulate_ui.py
+#: fission180/simulation_results_view.py
+#: fission180/simulation_time_ui.py
+msgid "Play"
+msgstr "Reproducir"
+
+#: fission180/joints_motion_ui.py
+msgid "Playhead"
+msgstr "Cabezal de reproducción"
+
+#: fission180/joints_motion_ui.py
+msgctxt "tick box: the other way round"
+msgid "Reverse"
+msgstr "Invertir"
+
+#: fission180/joints_motion_ui.py
+msgid "Save the study, played once at its speed, as a video (MP4, or AVI by the name)"
+msgstr "Guardar el estudio, reproducido una vez a su velocidad, como video (MP4, o AVI según el nombre)"
+
+#: fission180/joints_motion_ui.py
+msgid "Save Video"
+msgstr "Guardar video"
+
+#: fission180/joints_motion_ui.py
+msgid "Save Video..."
+msgstr "Guardar video..."
+
+#: fission180/joints_motion_ui.py
+msgid "Saved {file}."
+msgstr "Se guardó «{file}»."
+
+#: fission180/joints_motion_ui.py
+msgid "Saving the video: {done} of {n} frame."
+msgid_plural "Saving the video: {done} of {n} frames."
+msgstr[0] "Guardando el video: {done} de {n} fotograma."
+msgstr[1] "Guardando el video: {done} de {n} fotogramas."
+
+#: fission180/joints_motion_ui.py
+msgid "Set joint values at steps and play them back (once, in a loop or back and forth)."
+msgstr "Definir valores de las articulaciones en pasos y reproducirlos (una vez, en bucle o de ida y vuelta)."
+
+#: fission180/joints_motion_ui.py
+msgid "Set Point"
+msgstr "Definir punto"
+
+#: fission180/joints_motion_ui.py
+#: fission180/manufacture_simulate_ui.py
+msgid "Speed"
+msgstr "Velocidad"
+
+#: fission180/joints_motion_ui.py
+msgctxt "a place on the bar of a motion study, 0 to 100"
+msgid "Step"
+msgstr "Paso"
+
+#: fission180/joints_motion_ui.py
+msgid "The components of each contact set stop where they touch when moved."
+msgstr "Los componentes de cada conjunto de contacto se detienen donde se tocan al moverlos."
+
+#: fission180/joints_motion_ui.py
+#: fission180/motion_core.py
+msgid "The first joint's value cannot be 0: type how far it moves."
+msgstr "El valor de la primera articulación no puede ser 0: escriba cuánto se mueve."
+
+#: fission180/joints_motion_ui.py
+msgid "The joint takes this value at this step"
+msgstr "La articulación toma este valor en este paso"
+
+#: fission180/joints_motion_ui.py
+msgid "the Motion Study was closed"
+msgstr "se cerró el Estudio de movimiento"
+
+#: fission180/joints_motion_ui.py
+msgid "Tie one joint's rotation to its own slide (a screw): pick a joint that both turns and slides (Cylindrical, Pin-Slot)"
+msgstr "Ligar el giro de una articulación a su propio deslizamiento (un tornillo): seleccione una articulación que gire y se deslice (Cilíndrica, Pasador-ranura)"
+
+#: fission180/joints_motion_ui.py
+msgid "Tie two joints' motion: when one moves, the other follows by a ratio (a gear and a rack, two gears)."
+msgstr "Ligar el movimiento de dos articulaciones: cuando una se mueve, la otra la sigue según una relación (un engranaje y una cremallera, dos engranajes)."
+
+#: fission180/joints_motion_ui.py
+msgid "When ticked, dragging a component with the mouse moves it along its joints; untick it to draw a selection box from a component instead."
+msgstr "Si está marcado, al arrastrar un componente con el ratón se mueve según sus articulaciones; desmárquelo para trazar un recuadro de selección desde un componente."
+
+#: fission180/joints_motion_ui.py
+msgid "{first} and {second} touch: the motion stops there (contact is on)."
+msgstr "«{first}» y «{second}» se tocan: el movimiento se detiene ahí (el contacto está habilitado)."
+
+#: fission180/joints_motion_ui.py
+msgid "{joint} is rigid: it has no motion to study."
+msgstr "La articulación «{joint}» es rígida: no tiene ningún movimiento que estudiar."
+
+#: fission180/joints_motion_ui.py
+msgid "{joint}: its rotation"
+msgstr "{joint}: su giro"
+
+#: fission180/joints_motion_ui.py
+msgid "{joint}: its slide"
+msgstr "{joint}: su deslizamiento"
+
+#: fission180/joints_motion_ui.py
+msgid "{part} has no joint with a motion."
+msgstr "El componente «{part}» no tiene ninguna articulación con movimiento."
+
+#: fission180/joints_motion_ui.py
+msgid "⚠ The video was not saved: {error}"
+msgstr "⚠ No se guardó el video: {error}"
+
+#: fission180/joints_ui.py
+msgid "A joint needs two bodies or components in the design."
+msgstr "Una articulación necesita dos cuerpos o componentes en el diseño."
+
+#: fission180/joints_ui.py
+msgid "A rigid group needs two bodies or components in the design."
+msgstr "Un grupo rígido necesita dos cuerpos o componentes en el diseño."
+
+#: fission180/joints_ui.py
+msgid "A rigid joint has no motion to animate."
+msgstr "Una articulación rígida no tiene ningún movimiento que animar."
+
+#: fission180/joints_ui.py
+msgid "An as-built joint needs two bodies or components in the design."
+msgstr "Una articulación en posición actual necesita dos cuerpos o componentes en el diseño."
+
+#: fission180/joints_ui.py
+msgid "An as-built joint takes two components; clear one first."
+msgstr "Una articulación en posición actual admite dos componentes; anule antes la selección de uno."
+
+#: fission180/joints_ui.py
+msgid "Angle limits"
+msgstr "Límites de ángulo"
+
+#: fission180/joints_ui.py
+msgid "angle {angle}°"
+msgstr "ángulo {angle}°"
+
+#: fission180/joints_ui.py
+#: fission180/timeline_core.py
+msgid "As-Built Joint"
+msgstr "Articulación en posición actual"
+
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+msgid "As-built Joint"
+msgstr "Articulación en posición actual"
+
+#: fission180/joints_ui.py
+msgid "between two faces"
+msgstr "entre dos caras"
+
+#: fission180/joints_ui.py
+msgid "Between Two Faces needs a flat face: click one."
+msgstr "Entre dos caras necesita una cara plana: haga clic en una."
+
+#: fission180/joints_ui.py
+msgid "centre"
+msgstr "centro"
+
+#: fission180/joints_ui.py
+msgid "circle centre"
+msgstr "centro de círculo"
+
+#: fission180/joints_ui.py
+msgid "Click a face, edge or corner of the component (a snap point)."
+msgstr "Haga clic en una cara, una arista o una esquina del componente (un punto de enganche)."
+
+#: fission180/joints_ui.py
+msgid "Click a joint (in the browser or the timeline), or a jointed component."
+msgstr "Haga clic en una articulación (en el navegador o en la línea de tiempo) o en un componente articulado."
+
+#: fission180/joints_ui.py
+msgid "Click a snap point on a component: the joint origin goes there."
+msgstr "Haga clic en un punto de enganche de un componente: el origen de articulación se sitúa ahí."
+
+#: fission180/joints_ui.py
+msgid "Click a snap point on the first component (the one that will move)."
+msgstr "Haga clic en un punto de enganche del primer componente (el que se moverá)."
+
+#: fission180/joints_ui.py
+msgid "Click a snap point on the second component."
+msgstr "Haga clic en un punto de enganche del segundo componente."
+
+#: fission180/joints_ui.py
+msgid "Click a snap point: it is brought onto the plane between the two faces."
+msgstr "Haga clic en un punto de enganche: se lleva al plano situado entre las dos caras."
+
+#: fission180/joints_ui.py
+msgid "Click two components (in the view or the browser)."
+msgstr "Haga clic en dos componentes (en la vista o en el navegador)."
+
+#: fission180/joints_ui.py
+msgid "Click two edges of the first component (the one that will move): the joint origin goes where they meet."
+msgstr "Haga clic en dos aristas del primer componente (el que se moverá): el origen de articulación se sitúa donde se encuentran."
+
+#: fission180/joints_ui.py
+msgid "Click two edges of the second component: the joint origin goes where they meet."
+msgstr "Haga clic en dos aristas del segundo componente: el origen de articulación se sitúa donde se encuentran."
+
+#: fission180/joints_ui.py
+msgid "Click two edges: the joint origin goes where they meet."
+msgstr "Haga clic en dos aristas: el origen de articulación se sitúa donde se encuentran."
+
+#: fission180/joints_ui.py
+msgid "Click two flat faces (Plane 1, Plane 2), then a snap point: the joint origin goes between the faces."
+msgstr "Haga clic en dos caras planas (Plano 1, Plano 2) y luego en un punto de enganche: el origen de articulación se sitúa entre las caras."
+
+#: fission180/joints_ui.py
+msgid "Click two flat faces of the first component (the one that will move) (Plane 1, Plane 2): the joint origin goes halfway between them."
+msgstr "Haga clic en dos caras planas del primer componente (el que se moverá) (Plano 1, Plano 2): el origen de articulación se sitúa a medio camino entre ellas."
+
+#: fission180/joints_ui.py
+msgid "Click two flat faces of the second component (Plane 1, Plane 2): the joint origin goes halfway between them."
+msgstr "Haga clic en dos caras planas del segundo componente (Plano 1, Plano 2): el origen de articulación se sitúa a medio camino entre ellas."
+
+#: fission180/joints_ui.py
+#: fission180/tangent_ui.py
+msgid "Component 1"
+msgstr "Componente 1"
+
+#: fission180/joints_ui.py
+#: fission180/tangent_ui.py
+msgid "Component 2"
+msgstr "Componente 2"
+
+#: fission180/joints_ui.py
+msgid "Components inside the picked components are locked in too"
+msgstr "Los componentes que están dentro de los seleccionados también se bloquean"
+
+#: fission180/joints_ui.py
+msgid "Components moved"
+msgstr "Componentes movidos"
+
+#: fission180/joints_ui.py
+#: fission180/partdown/merge.py
+msgid "corner"
+msgstr "esquina"
+
+#: fission180/joints_ui.py
+msgid "edge intersection"
+msgstr "intersección de aristas"
+
+#: fission180/joints_ui.py
+msgid "Edit As-Built Joint"
+msgstr "Editar articulación en posición actual"
+
+#: fission180/joints_ui.py
+msgid "Fix the selected component where it is in this design (or free it again)."
+msgstr "Fijar el componente seleccionado donde está en este diseño (o liberarlo de nuevo)."
+
+#: fission180/joints_ui.py
+msgid "Flip the limits to the other side of the joint's zero (Minimum and Maximum change places)"
+msgstr "Invertir los límites al otro lado del cero de la articulación (Mínimo y Máximo se intercambian)"
+
+#: fission180/joints_ui.py
+msgid "Go to {step}"
+msgstr "Ir a «{step}»"
+
+#: fission180/joints_ui.py
+msgid "Ground / Unground"
+msgstr "Anclar / desanclar"
+
+#: fission180/joints_ui.py
+msgid "Ground {part}"
+msgstr "Anclar «{part}»"
+
+#: fission180/joints_ui.py
+msgid "Hold the selected body or component in place (or free it again)."
+msgstr "Mantener en su lugar el cuerpo o componente seleccionado (o liberarlo de nuevo)."
+
+#: fission180/joints_ui.py
+msgid "Include Child Components"
+msgstr "Incluir componentes secundarios"
+
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Joint Origin"
+msgstr "Origen de articulación"
+
+#: fission180/joints_ui.py
+msgid "Joint two components where they stand (nothing moves): pick them, the type and, for a moving joint, the position of its axis."
+msgstr "Articular dos componentes donde están (no se mueve nada): selecciónelos, elija el tipo y, para una articulación móvil, seleccione la posición de su eje."
+
+#: fission180/joints_ui.py
+msgid "Joint two components: click a snap point on each (J). Rigid, Revolute, Slider, Cylindrical, Pin-Slot, Planar or Ball, with offsets, limits and an animated preview."
+msgstr "Articular dos componentes: haga clic en un punto de enganche de cada uno (J). Rígida, De revolución, Deslizante, Cilíndrica, Pasador-ranura, Planar o Esférica, con desfases, límites y una vista previa animada."
+
+#: fission180/joints_ui.py
+msgid "Lock two or more components together where they stand."
+msgstr "Bloquear dos o más componentes entre sí donde están."
+
+#: fission180/joints_ui.py
+msgid "Lock {joint}"
+msgstr "Bloquear «{joint}»"
+
+#: fission180/joints_ui.py
+msgid "Maximum"
+msgstr "Máximo"
+
+#: fission180/joints_ui.py
+msgid "midpoint"
+msgstr "punto medio"
+
+#: fission180/joints_ui.py
+msgid "Minimum"
+msgstr "Mínimo"
+
+#: fission180/joints_ui.py
+msgid "Move a joint to an angle or a distance, with a slider and Animate."
+msgstr "Llevar una articulación a un ángulo o una distancia, con un control deslizante y Animar."
+
+#: fission180/joints_ui.py
+msgid "No snap point there; try a face, an edge or a corner."
+msgstr "Ahí no hay ningún punto de enganche; pruebe con una cara, una arista o una esquina."
+
+#: fission180/joints_ui.py
+msgid "Nothing moved since the last position: nothing to capture."
+msgstr "No se ha movido nada desde la última posición: no hay nada que capturar."
+
+#: fission180/joints_ui.py
+msgid "Nothing moved since the last position: nothing to revert."
+msgstr "No se ha movido nada desde la última posición: no hay nada que revertir."
+
+#: fission180/joints_ui.py
+msgid "Nothing to revert: there are no joints yet."
+msgstr "No hay nada que revertir: aún no hay articulaciones."
+
+#: fission180/joints_ui.py
+msgid "Now: {values}."
+msgstr "Ahora: {values}."
+
+#: fission180/joints_ui.py
+msgid "Pick a body or component to ground."
+msgstr "Seleccione el cuerpo o componente que quiere anclar."
+
+#: fission180/joints_ui.py
+msgid "Pick a body or component to pin."
+msgstr "Seleccione el cuerpo o componente que quiere fijar."
+
+#: fission180/joints_ui.py
+msgid "Pick a different edge."
+msgstr "Seleccione otra arista."
+
+#: fission180/joints_ui.py
+msgid "Pick a different face."
+msgstr "Seleccione otra cara."
+
+#: fission180/joints_ui.py
+msgid "Pick a joint to drive."
+msgstr "Seleccione la articulación que quiere accionar."
+
+#: fission180/joints_ui.py
+msgid "Pick a snap point on each of two components."
+msgstr "Seleccione un punto de enganche en cada uno de los dos componentes."
+
+#: fission180/joints_ui.py
+msgid "Pick a snap point."
+msgstr "Seleccione un punto de enganche."
+
+#: fission180/joints_ui.py
+msgid "Pick both on {body}."
+msgstr "Seleccione ambas en «{body}»."
+
+#: fission180/joints_ui.py
+msgid "Pick the joint's components (and its position) first."
+msgstr "Seleccione primero los componentes de la articulación (y su posición)."
+
+#: fission180/joints_ui.py
+msgid "Pick the position on one of the two components."
+msgstr "Seleccione la posición en uno de los dos componentes."
+
+#: fission180/joints_ui.py
+msgid "Pick the two faces first (Plane 1 and Plane 2)."
+msgstr "Seleccione primero las dos caras (Plano 1 y Plano 2)."
+
+#: fission180/joints_ui.py
+msgid "Pin / Unpin"
+msgstr "Fijar / dejar de fijar"
+
+#: fission180/joints_ui.py
+msgid "Pin {part}"
+msgstr "Fijar «{part}»"
+
+#: fission180/joints_ui.py
+msgid "Play the joint with all its motions and limits, and everything tied to it"
+msgstr "Reproducir la articulación con todos sus movimientos y límites, y todo lo que está ligado a ella"
+
+#: fission180/joints_ui.py
+msgid "Play the joint's motion (press again or Esc to stop)"
+msgstr "Reproducir el movimiento de la articulación (presione de nuevo o Esc para detenerlo)"
+
+#: fission180/joints_ui.py
+msgid "Play this motion between its limits (press again or Esc to stop). Alone: nothing else holds the component back."
+msgstr "Reproducir este movimiento entre sus límites (presione de nuevo o Esc para detenerlo). Por sí solo: ninguna otra cosa retiene el componente."
+
+#: fission180/joints_ui.py
+msgid "Preview Motion"
+msgstr "Vista previa del movimiento"
+
+#: fission180/joints_ui.py
+msgid "Put a joint origin on a component at a snap point, with offsets, angle and flip; joints can snap to it."
+msgstr "Poner un origen de articulación en un punto de enganche de un componente, con desfases, ángulo e inversión; las articulaciones pueden engancharse a él."
+
+#: fission180/joints_ui.py
+msgid "Put the components back where the last captured position (or the joints) left them."
+msgstr "Devolver los componentes a donde los dejaron la última posición capturada (o las articulaciones)."
+
+#: fission180/joints_ui.py
+msgid "Record where the components stand now as a step in the timeline."
+msgstr "Registrar dónde están ahora los componentes como un paso en la línea de tiempo."
+
+#: fission180/joints_ui.py
+msgid "Remove joints of deleted components"
+msgstr "Quitar articulaciones de componentes eliminados"
+
+#: fission180/joints_ui.py
+msgctxt "where a joint stands when nothing moves it"
+msgid "Rest"
+msgstr "Reposo"
+
+#: fission180/joints_ui.py
+msgid "Revert"
+msgstr "Revertir"
+
+#: fission180/joints_ui.py
+#: fission180/ribbon_config.py
+msgid "Revert Position"
+msgstr "Revertir posición"
+
+#: fission180/joints_ui.py
+msgid "Select a body or component first (click it, or its browser row)."
+msgstr "Seleccione primero un cuerpo o componente (haga clic en él o en su fila del navegador)."
+
+#: fission180/joints_ui.py
+msgid "Select snap"
+msgstr "Seleccione un enganche"
+
+#: fission180/joints_ui.py
+msgid "Slide limits"
+msgstr "Límites de deslizamiento"
+
+#: fission180/joints_ui.py
+msgid "slide {slide} mm"
+msgstr "deslizamiento {slide} mm"
+
+#: fission180/joints_ui.py
+msgctxt "noun: the point a joint sits on"
+msgid "Snap"
+msgstr "Enganche"
+
+#: fission180/joints_ui.py
+msgid ""
+"Some components were moved since the last captured position.\n"
+"\n"
+"Capture Position keeps them where they are (a Position step in the timeline); Revert puts them back where they were."
+msgstr ""
+"Algunos componentes se movieron desde la última posición capturada.\n"
+"\n"
+"Capturar posición los mantiene donde están (un paso Posición en la línea de tiempo); Revertir los devuelve a donde estaban."
+
+#: fission180/joints_ui.py
+msgid "Turn component 1 over the joint origin"
+msgstr "Dar la vuelta al componente 1 sobre el origen de articulación"
+
+#: fission180/joints_ui.py
+msgid "Two Edge Intersection needs an edge: click one."
+msgstr "Intersección de dos aristas necesita una arista: haga clic en una."
+
+#: fission180/joints_ui.py
+msgid "Unground {part}"
+msgstr "Desanclar «{part}»"
+
+#: fission180/joints_ui.py
+msgid "Unlock {joint}"
+msgstr "Desbloquear «{joint}»"
+
+#: fission180/joints_ui.py
+msgid "Unpin {part}"
+msgstr "Dejar de fijar «{part}»"
+
+#: fission180/joints_ui.py
+msgid "With All Limits"
+msgstr "Con todos los límites"
+
+#: fission180/joints_ui.py
+msgid "{command} is not finished: {reason}"
+msgstr "{command}: sin terminar. {reason}"
+
+#: fission180/joints_ui.py
+msgid "{command} was cancelled (it was not finished)."
+msgstr "Se canceló {command} (no se había terminado)."
+
+#: fission180/joints_ui.py
+msgid "{command} was cancelled: {reason}"
+msgstr "Se canceló {command}: {reason}"
+
+#: fission180/joints_ui.py
+msgid "{first} and {second} touch: the motion stops there (contact sets are on)."
+msgstr "«{first}» y «{second}» se tocan: el movimiento se detiene ahí (los conjuntos de contacto están habilitados)."
+
+#: fission180/joints_ui.py
+msgid "{joint} cannot move now: it lost the face or edge it was made on (Edit Joint, pick it again)."
+msgstr "La articulación «{joint}» no se puede mover ahora: perdió la cara o la arista en la que se creó (use Editar articulación y selecciónela de nuevo)."
+
+#: fission180/joints_ui.py
+msgid "{joint} cannot move now: the history marker stands before it."
+msgstr "La articulación «{joint}» no se puede mover ahora: el marcador del historial está antes de ella."
+
+#: fission180/joints_ui.py
+msgid "{joint} is rigid: it has no motion to drive."
+msgstr "La articulación «{joint}» es rígida: no tiene ningún movimiento que accionar."
+
+#: fission180/joints_ui.py
+msgid "{joint} needs a position: click a snap point on one of the two components (the joint's axis goes through it)."
+msgstr "La articulación «{joint}» necesita una posición: haga clic en un punto de enganche de uno de los dos componentes (el eje de la articulación pasa por él)."
+
+#: fission180/joints_ui.py
+msgid "{part} has no joint with a motion to drive."
+msgstr "«{part}» no tiene ninguna articulación con un movimiento que accionar."
+
+#: fission180/joints_ui.py
+msgid "{part} was grounded to its parent: it is ungrounded so that it can move onto {target} (the first component picked is the one that moves)."
+msgstr "«{part}» tenía un anclaje a su componente superior: se quita para poder llevarlo hasta «{target}» (se mueve el primer componente seleccionado)."
+
+#: fission180/motion_core.py
+msgctxt "play it over and over"
+msgid "Loop"
+msgstr "Bucle"
+
+#: fission180/motion_core.py
+msgctxt "play it forth and back"
+msgid "Ping-Pong"
+msgstr "Ida y vuelta"
+
+#: fission180/motion_core.py
+#: fission180/simulation_results_core.py
+msgid "Play Once"
+msgstr "Reproducir una vez"
+
+#: fission180/motion_core.py
+msgid "{joint} slides {turn} {unit} for each turn ({amount} {unit} for each degree it turns)."
+msgstr "La articulación «{joint}» se desliza {turn} {unit} por cada vuelta ({amount} {unit} por cada grado que gira)."
+
+#: fission180/motion_core.py
+msgid "{joint} turns {amount} deg for each {unit} it slides."
+msgstr "La articulación «{joint}» gira {amount} grados por cada {unit} que se desliza."
+
+#: fission180/motion_core.py
+msgid "{second} moves {amount} {second_unit} for each {first_unit} {first} moves."
+msgstr "«{second}» se mueve {amount} {second_unit} por cada {first_unit} que se mueve «{first}»."
+
+#: fission180/my_library.py
+msgid "A part cannot be inserted into itself."
+msgstr "Una pieza no se puede insertar en sí misma."
+
+#: fission180/my_library.py
+msgid "Choose a component or a body."
+msgstr "Seleccione un componente o un cuerpo."
+
+#: fission180/my_library.py
+msgid "Fission 180, from the public standards"
+msgstr "Fission 180, a partir de las normas públicas"
+
+#: fission180/my_library.py
+msgid "It is linked to another design ({files}) and would not open without it. Use Break Link on it first."
+msgstr "Está vinculada a otro diseño ({files}) y no se abriría sin él. Use primero Romper vínculo con ella."
+
+#: fission180/my_library.py
+msgid "My Library's folder %s cannot be reached now: connect its drive. If the folder was deleted, make an empty one there."
+msgstr "Ahora no se puede acceder a la carpeta %s de Mi biblioteca: conecte su unidad. Si la carpeta se eliminó, cree ahí una vacía."
+
+#: fission180/my_library.py
+msgid "Search for {part} again."
+msgstr "Busque «{part}» de nuevo."
+
+#: fission180/my_library.py
+msgid "Standard Hardware"
+msgstr "Piezas estándar"
+
+#: fission180/my_library.py
+msgid "The design cannot be opened ({error})."
+msgstr "No se puede abrir el diseño ({error})."
+
+#: fission180/my_library.py
+msgid "The file is not there any more."
+msgstr "El archivo ya no está ahí."
+
+#: fission180/my_library.py
+msgid "The part was written to {file} but cannot be read there."
+msgstr "La pieza se escribió en «{file}», pero no se puede leer ahí."
+
+#: fission180/my_library.py
+msgid "There is no solid in it."
+msgstr "No contiene ningún sólido."
+
+#: fission180/my_library.py
+msgid "{design} is open in a tab. Close it first."
+msgstr "El diseño «{design}» está abierto en una pestaña. Ciérrelo primero."
+
+#: fission180/my_library.py
+msgid "{part} cannot be changed here."
+msgstr "«{part}» no se puede cambiar aquí."
+
+#: fission180/my_library.py
+msgid "{part} holds a linked design and would not open without it. Use Break Link on it first."
+msgstr "«{part}» contiene un diseño vinculado y no se abriría sin él. Use primero Romper vínculo."
+
+#: fission180/my_library.py
+msgid "{part} is linked to a design that is not there. Find it, or use Break Link, first."
+msgstr "«{part}» tiene un vínculo a un diseño que no está ahí. Búsquelo o use primero Romper vínculo."
+
+#: fission180/my_library.py
+msgid "{part} is not in My Library's folder now."
+msgstr "«{part}» ya no está en la carpeta de Mi biblioteca."
+
+#: fission180/my_library.py
+msgid "{part} was in My Library already."
+msgstr "«{part}» ya estaba en Mi biblioteca."
+
+#: fission180/my_library_core.py
+msgid "Bearings"
+msgstr "Rodamientos"
+
+#: fission180/my_library_core.py
+msgid "Fasteners"
+msgstr "Fijaciones"
+
+#: fission180/my_library_core.py
+msgid "Fission 180 cannot write in {folder}."
+msgstr "Fission 180 no puede escribir en «{folder}»."
+
+#: fission180/my_library_core.py
+msgid "Gears, Belts and Chains"
+msgstr "Engranajes, correas y cadenas"
+
+#: fission180/my_library_core.py
+#: fission180/my_library_ui.py
+msgid "Give the part a name."
+msgstr "Dé un nombre a la pieza."
+
+#: fission180/my_library_core.py
+msgid "Handles and Hinges"
+msgstr "Asas y bisagras"
+
+#: fission180/my_library_core.py
+msgid "It changed while it was written: try again."
+msgstr "Cambió mientras se escribía: inténtelo de nuevo."
+
+#: fission180/my_library_core.py
+msgid "It is not a design of Fission 180."
+msgstr "No es un diseño de Fission 180."
+
+#: fission180/my_library_core.py
+msgid "Motors and Actuators"
+msgstr "Motores y actuadores"
+
+#: fission180/my_library_core.py
+msgid "My Library takes STEP and IGES files, Fission 180 designs, and KiCad or EAGLE parts"
+msgstr "Mi biblioteca admite archivos STEP e IGES, diseños de Fission 180 y piezas de KiCad o EAGLE"
+
+#: fission180/my_library_core.py
+msgid "My Library's folder cannot be reached now."
+msgstr "Ahora no se puede acceder a la carpeta de Mi biblioteca."
+
+#: fission180/my_library_core.py
+msgid "Nothing was added."
+msgstr "No se añadió nada."
+
+#: fission180/my_library_core.py
+msgid "Pneumatics and Fluids"
+msgstr "Neumática y fluidos"
+
+#: fission180/my_library_core.py
+msgid "Profiles and Brackets"
+msgstr "Perfiles y soportes"
+
+#: fission180/my_library_core.py
+msgctxt "rings that keep oil or water in"
+msgid "Seals"
+msgstr "Juntas y retenes"
+
+#: fission180/my_library_core.py
+msgid "Sensors and Switches"
+msgstr "Sensores e interruptores"
+
+#: fission180/my_library_core.py
+msgid "Shafts and Couplings"
+msgstr "Ejes y acoplamientos"
+
+#: fission180/my_library_core.py
+msgid "Springs"
+msgstr "Resortes"
+
+#: fission180/my_library_core.py
+msgid "The file cannot be read ({error})."
+msgstr "No se puede leer el archivo ({error})."
+
+#: fission180/my_library_core.py
+msgid "The part is not in My Library any more."
+msgstr "La pieza ya no está en Mi biblioteca."
+
+#: fission180/my_library_core.py
+msgid "There is already a part called {part} in {category}."
+msgstr "Ya hay una pieza llamada «{part}» en «{category}»."
+
+#: fission180/my_library_core.py
+msgid "There is no such part in My Library."
+msgstr "No hay ninguna pieza así en Mi biblioteca."
+
+#: fission180/my_library_core.py
+msgid "{file} could not be changed: {error}"
+msgstr "No se pudo cambiar «{file}»: {error}"
+
+#: fission180/my_library_core.py
+msgid "{file} was not added: {why}"
+msgstr "No se añadió «{file}»: {why}"
+
+#: fission180/my_library_core.py
+msgid "{folder} is a file, not a folder."
+msgstr "«{folder}» es un archivo, no una carpeta."
+
+#: fission180/my_library_core.py
+msgid "{part} cannot be used on this computer."
+msgstr "«{part}» no se puede usar en este equipo."
+
+#: fission180/my_library_core.py
+msgid "{part} could not be moved: {error}"
+msgstr "No se pudo mover «{part}»: {error}"
+
+#: fission180/my_library_core.py
+msgid "{part} could not be removed: {error}"
+msgstr "No se pudo quitar «{part}»: {error}"
+
+#: fission180/my_library_ui.py
+msgid "A web page starts with https:// (or leave it empty)."
+msgstr "Una página web empieza por https:// (o deje el campo vacío)."
+
+#: fission180/my_library_ui.py
+msgctxt "when it was added"
+msgid "Added"
+msgstr "Añadida"
+
+#: fission180/my_library_ui.py
+msgid "Adding ..."
+msgstr "Añadiendo ..."
+
+#: fission180/my_library_ui.py
+msgid "All parts"
+msgstr "Todas las piezas"
+
+#: fission180/my_library_ui.py
+msgid "Category: {category}"
+msgstr "Categoría: {category}"
+
+#: fission180/my_library_ui.py
+msgid "Choose a part to see what is known about it."
+msgstr "Elija una pieza para ver lo que se sabe de ella."
+
+#: fission180/my_library_ui.py
+msgid "Choose one or type a new one. A / makes one inside another: Fasteners/Metric"
+msgstr "Elija una o escriba una nueva. Una / crea una dentro de otra: Fijaciones/Métricas"
+
+#: fission180/my_library_ui.py
+msgid "Electronic"
+msgstr "Electrónicas"
+
+#: fission180/my_library_ui.py
+msgid "Fission 180's own part"
+msgstr "Pieza propia de Fission 180"
+
+#: fission180/my_library_ui.py
+msgid "From the library {library}"
+msgstr "De la biblioteca «{library}»"
+
+#: fission180/my_library_ui.py
+msgid "https://... (optional)"
+msgstr "https://... (opcional)"
+
+#: fission180/my_library_ui.py
+msgid "Inserted {part} from My Library: place it, then OK."
+msgstr "Se insertó «{part}» desde Mi biblioteca: colóquela y haga clic en Aceptar."
+
+#: fission180/my_library_ui.py
+msgid "It was deleted before it could be added."
+msgstr "Se eliminó antes de poder añadirla."
+
+#: fission180/my_library_ui.py
+msgid "Its name, category, supplier, part number ..."
+msgstr "Su nombre, categoría, proveedor, número de pieza ..."
+
+#: fission180/my_library_ui.py
+msgid "Keep a copy of the selected component or body in My Library, for other designs"
+msgstr "Guardar una copia del componente o cuerpo seleccionado en Mi biblioteca, para otros diseños"
+
+#: fission180/my_library_ui.py
+msgid "Keep a STEP or IGES file you downloaded, a design, or a KiCad or EAGLE part. You can also drop files on this window"
+msgstr "Guardar un archivo STEP o IGES que haya descargado, un diseño o una pieza de KiCad o EAGLE. También puede soltar archivos en esta ventana"
+
+#: fission180/my_library_ui.py
+msgid "Kept in {folder}"
+msgstr "Se guarda en {folder}"
+
+#: fission180/my_library_ui.py
+msgid "Looking ..."
+msgstr "Buscando ..."
+
+#: fission180/my_library_ui.py
+msgid "Made from"
+msgstr "Creada a partir de"
+
+#: fission180/my_library_ui.py
+msgid "Mechanical"
+msgstr "Mecánicas"
+
+#: fission180/my_library_ui.py
+msgid "More words to find it by (optional)"
+msgstr "Más palabras para encontrarla (opcional)"
+
+#: fission180/my_library_ui.py
+#: fission180/ribbon_config.py
+msgid "My Library..."
+msgstr "Mi biblioteca..."
+
+#: fission180/my_library_ui.py
+msgid "Nothing found for “{search}”. Try fewer words, a size (M5) or a part number."
+msgstr "No se encontró nada para «{search}». Pruebe con menos palabras, un tamaño (M5) o un número de pieza."
+
+#: fission180/my_library_ui.py
+msgctxt "said about the parts of a library that is still empty"
+msgid "of your own (a search finds the standard ones too)"
+msgstr "Aún no hay piezas propias (una búsqueda encuentra también las estándar)"
+
+#: fission180/my_library_ui.py
+msgid "Open the Folder"
+msgstr "Abrir la carpeta"
+
+#: fission180/my_library_ui.py
+msgid "Open Web Page"
+msgstr "Abrir página web"
+
+#: fission180/my_library_ui.py
+msgctxt "the supplier's number of a bought part"
+msgid "Part number"
+msgstr "Número de pieza"
+
+#: fission180/my_library_ui.py
+msgid "Parts (*.step *.stp *.iges *.igs *.FCStd *.kicad_sym *.kicad_mod *.lbr *.zip *.STEP *.STP *.IGES *.IGS *.ZIP);;All files (*)"
+msgstr "Piezas (*.step *.stp *.iges *.igs *.FCStd *.kicad_sym *.kicad_mod *.lbr *.zip *.STEP *.STP *.IGES *.IGS *.ZIP);;Todos los archivos (*)"
+
+#: fission180/my_library_ui.py
+msgid "Put a copy into the design; then place it with the arrows (or double-click the card)"
+msgstr "Poner una copia en el diseño; después, colóquela con las flechas (o haga doble clic en la tarjeta)"
+
+#: fission180/my_library_ui.py
+msgid "Reading the library"
+msgstr "Leyendo la biblioteca"
+
+#: fission180/my_library_ui.py
+msgid "Search words"
+msgstr "Palabras de búsqueda"
+
+#: fission180/my_library_ui.py
+msgid "Search: a name, a size, a part number ..."
+msgstr "Buscar: un nombre, un tamaño, un número de pieza ..."
+
+#: fission180/my_library_ui.py
+msgid "Select a component or a body first: Add to My Library keeps a copy of it."
+msgstr "Seleccione primero un componente o un cuerpo: «Añadir a Mi biblioteca» guarda una copia de él."
+
+#: fission180/my_library_ui.py
+msgid "Take it out of My Library. It goes to the library's trash folder; designs that use it keep their copy"
+msgstr "Quitarla de Mi biblioteca. Pasa a la carpeta de la papelera de la biblioteca; los diseños que la usan conservan su copia"
+
+#: fission180/my_library_ui.py
+msgid ""
+"Take {part} out of My Library?\n"
+"\n"
+"It goes to the library's trash folder. Designs that use it keep their own copy."
+msgstr ""
+"¿Quitar «{part}» de Mi biblioteca?\n"
+"\n"
+"Pasa a la carpeta de la papelera de la biblioteca. Los diseños que la usan conservan su propia copia."
+
+#: fission180/my_library_ui.py
+msgid "The first {n} part: type a word to find the others"
+msgid_plural "The first {n} parts: type a word to find the others"
+msgstr[0] "La primera pieza ({n}): escriba una palabra para encontrar las demás"
+msgstr[1] "Las primeras {n} piezas: escriba una palabra para encontrar las demás"
+
+#: fission180/my_library_ui.py
+msgid "The folder My Library is kept in"
+msgstr "La carpeta donde se guarda Mi biblioteca"
+
+#: fission180/my_library_ui.py
+msgid "The supplier's page, in your own web browser"
+msgstr "La página del proveedor, en su propio navegador web"
+
+#: fission180/my_library_ui.py
+msgid "The supplier's part number (optional)"
+msgstr "El número de pieza del proveedor (opcional)"
+
+#: fission180/my_library_ui.py
+msgid ""
+"There is nothing here yet.\n"
+"\n"
+"Drop a STEP file from a supplier on this window, or click Add File. In a design, right-click a component in the browser and choose Add to My Library."
+msgstr ""
+"Aquí aún no hay nada.\n"
+"\n"
+"Suelte en esta ventana un archivo STEP de un proveedor o haga clic en Añadir archivo. En un diseño, haga clic con el botón derecho en un componente en el navegador y elija «Añadir a Mi biblioteca»."
+
+#: fission180/my_library_ui.py
+msgid "Use the Standard Folder"
+msgstr "Usar la carpeta estándar"
+
+#: fission180/my_library_ui.py
+msgid "Web page"
+msgstr "Página web"
+
+#: fission180/my_library_ui.py
+msgid "What its maker allows, if you know it (optional)"
+msgstr "Lo que permite su fabricante, si lo sabe (opcional)"
+
+#: fission180/my_library_ui.py
+msgid "Where My Library is kept"
+msgstr "Dónde se guarda Mi biblioteca"
+
+#: fission180/my_library_ui.py
+msgid "Who sells it (optional)"
+msgstr "Quién la vende (opcional)"
+
+#: fission180/my_library_ui.py
+msgid "Your own parts, for every design: keep the STEP files you download and the components you make, find them by name, size or part number, and insert a copy"
+msgstr "Sus propias piezas, para todos los diseños: guarde los archivos STEP que descargue y los componentes que cree, encuéntrelos por nombre, tamaño o número de pieza e inserte una copia"
+
+#: fission180/my_library_ui.py
+msgid "{name}: not stated"
+msgstr "{name}: no se indica"
+
+#: fission180/my_library_ui.py
+msgid "{n} part of your own (a search finds the standard ones too)"
+msgid_plural "{n} parts of your own (a search finds the standard ones too)"
+msgstr[0] "{n} pieza propia (una búsqueda encuentra también las estándar)"
+msgstr[1] "{n} piezas propias (una búsqueda encuentra también las estándar)"
+
+#: fission180/my_library_ui.py
+msgid "{n} part, {mine} of them yours"
+msgid_plural "{n} parts, {mine} of them yours"
+msgstr[0] "{n} pieza (propias: {mine})"
+msgstr[1] "{n} piezas (propias: {mine})"
+
+#: fission180/my_library_ui.py
+msgid "{part} was not inserted: {error}"
+msgstr "No se insertó «{part}»: {error}"
+
+#: fission180/my_library_ui.py
+msgid "{part} was removed: it is in the library's trash folder."
+msgstr "Se quitó «{part}»: está en la carpeta de la papelera de la biblioteca."

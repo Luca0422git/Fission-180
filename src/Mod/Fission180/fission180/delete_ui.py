@@ -26,14 +26,15 @@ import FreeCADGui as Gui
 
 from . import bodies, bodies_gui, commands, delete, deleted_need, in_pieces_ui, log, ui_icon_path, warn
 from .bodies_panel import BodyPanel, edit as _edit
+from .i18n import english, tjoin, tr, trn
 
 
 class DeleteCommand:
     def GetResources(self):
         return {
-            "MenuText": "Delete",
-            "ToolTip": "Delete the selected bodies, steps, sketches or faces; later steps keep "
-            "working where they can (Del)",
+            "MenuText": tr("Delete"),
+            "ToolTip": tr("Delete the selected bodies, steps, sketches or faces; later steps keep "
+            "working where they can (Del)"),
             "Pixmap": ui_icon_path("delete"),
         }
 
@@ -61,25 +62,25 @@ def run():
         return
     entries = [(o, short) for o, short, _p in bodies_gui.selection_entries() if o.Document is doc]
     if Gui.Control.activeDialog():
-        commands.tell("Finish the open command first (OK or Cancel), then delete.")
+        commands.tell(tr("Finish the open command first (OK or Cancel), then delete."))
         return
     if not entries:
         commands.tell(
-            "Select what to delete: a body or sketch in the browser, a step in the "
-            "timeline, or faces of a body."
+            tr("Select what to delete: a body or sketch in the browser, a step in the "
+            "timeline, or faces of a body.")
         )
         return
     found = delete.plan(entries)
     if delete.is_empty(found):
-        commands.tell(found["refused"] or "That cannot be deleted.")
+        commands.tell(found["refused"] or tr("That cannot be deleted."))
         return
     bodies_gui.clear_selection()
     try:
         with deleted_need.watch(doc):
             title = _title(found)
-            words = title.replace("Delete", "Deleting", 1)
+            words = tr("Deleting {what}", what=_what(found))
             made = in_pieces_ui.operate(
-                doc, words, lambda: delete.run(doc, found, title, heal=_heals()), button="Cancel"
+                doc, words, lambda: delete.run(doc, found, title, heal=_heals()), button=tr("Cancel")
             )
     except delete.DeleteError as exc:
         commands.tell(str(exc))
@@ -108,15 +109,20 @@ def _heals():
 
 
 def _title(found):
+    """The undo step's name."""
+    return "Delete %s" % english(_what(found))  # no-tr
+
+
+def _what(found):
     parts = [c.Label for c in found["components"]] + [b.Label for b in found["bodies"]]
     parts += [s.Label for s in found["steps"]]
     if found["faces"]:
         count = sum(len(v) for v in found["faces"].values())
-        parts.append("%d face%s" % (count, "" if count == 1 else "s"))
+        parts.append(trn("{n} face", "{n} faces", count))
     if found["curves"]:
         count = sum(len(v) for v in found["curves"].values())
-        parts.append("%d sketch curve%s" % (count, "" if count == 1 else "s"))
-    return "Delete " + ", ".join(parts[:3]) + ("..." if len(parts) > 3 else "")
+        parts.append(trn("{n} sketch curve", "{n} sketch curves", count))
+    return tjoin(", ", parts[:3]) + ("..." if len(parts) > 3 else "")
 
 
 def _in_sketch():
@@ -133,7 +139,7 @@ class DeleteFacePanel(BodyPanel):
     """Change the faces a Delete Face step removes: click a face to add it, a picked one to
     drop it (the faces are those of the body before this step)."""
 
-    title = "Delete Face"
+    title = tr("Delete Face")
     icon = "delete"
     needs_pick = ()
 
@@ -142,18 +148,18 @@ class DeleteFacePanel(BodyPanel):
         link = feature.Faces
         self.base = link[0] if link else feature.BaseFeature
         self.names = list(link[1]) if link else []
-        super().__init__(doc, "Edit Delete Face", True)
+        super().__init__(doc, tr("Edit Delete Face"), True)
         self.target = feature
         self.activate("faces")
         self._show()
 
     def build_form(self):
-        self.selection_box("faces", "Faces")
+        self.selection_box("faces", tr("Faces"))
 
     def _show(self):
         count = len(self.names)
         self.fields["faces"].set_text(
-            "%d face%s" % (count, "" if count == 1 else "s") if count else ""
+            trn("{n} face", "{n} faces", count) if count else ""
         )
 
     def cleared(self, name):
@@ -168,7 +174,7 @@ class DeleteFacePanel(BodyPanel):
         face = profile_pick.global_face(obj, short)
         name = profile_pick.face_name_in(self.base, face) if face is not None else None
         if not name:
-            self.message.setText("Pick a face the body had before this step.")
+            self.message.setText(tr("Pick a face the body had before this step."))
             return
         if name in self.names:
             self.names.remove(name)
@@ -179,7 +185,7 @@ class DeleteFacePanel(BodyPanel):
 
     def apply(self):
         if not self.names:
-            raise delete.DeleteError("Pick the faces to delete.")
+            raise delete.DeleteError(tr("Pick the faces to delete."))
         faces = [self.base.Shape.getElement(n) for n in self.names]
         delete.heal(self.base.Shape, faces)  # the reason, before anything changes
         self.feature_step.Faces = (self.base, list(self.names))

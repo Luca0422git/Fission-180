@@ -12,6 +12,7 @@ import FreeCAD as App
 
 from . import curves
 from . import presspull_core as core
+from .i18n import known_text, tjoin, tr
 
 TYPE = "PartDesign::FeaturePython"
 
@@ -54,13 +55,13 @@ class PressPullFeature:
         self.tool = None  # the material taken away, for the dialog's red preview
         base_obj = obj.BaseFeature
         if base_obj is None or base_obj.Shape.isNull():
-            raise core.PressPullError("Press Pull needs a solid before it in the timeline.")
+            raise core.PressPullError(tr("Press Pull needs a solid before it in the timeline."))
         # A face FreeCAD lost (reopened design, an earlier Extrude edited, a sweep or loft in
         # between: "?Face3") is found again where it was (sweep / loft QA).
         curves.refind(obj, ("Faces",))
         link = obj.Faces
         if not link or not link[1]:
-            raise core.PressPullError("Select one or more faces to push or pull.")
+            raise core.PressPullError(tr("Select one or more faces to push or pull."))
         source, names = link[0], link[1]
         faces = []
         for name in names:
@@ -68,8 +69,8 @@ class PressPullFeature:
                 faces.append(source.Shape.getElement(name))
             except Exception:
                 raise core.PressPullError(
-                    "The face %s no longer exists (an earlier step changed the model). "
-                    "Edit this Press Pull and select the face again." % name
+                    tr("The face {name} no longer exists (an earlier step changed the model). "
+                    "Edit this Press Pull and select the face again.", name=name)
                 )
         notes = []
         pieces = []
@@ -90,7 +91,7 @@ class PressPullFeature:
             self.tool = pieces[0]  # body coordinates; not saved (dumps() keeps nothing)
         curves.remember(obj, ("Faces",))
         # Shown by the dialog: e.g. neighbours that could not be extended.
-        self.note = " ".join(notes)
+        self.note = tjoin(" ", notes)
 
     # FreeCAD saves the proxy with the document; nothing extra to store.
     def dumps(self):
@@ -128,21 +129,27 @@ def _press_pull(base, faces, distance, refine, notes, pieces):
                 "press_pull",
                 [base] + list(faces),
                 {"distance": distance, "refine": bool(refine)},
-                "Moving the faces. This shape takes the geometry kernel a while.",
+                tr("Moving the faces. This shape takes the geometry kernel a while."),
             )
         except kernel_limit.Cancelled:
             raise core.PressPullError(
-                "Cancelled: the faces were not moved. Change the distance or the faces, or "
-                "press OK to work it out again."
+                tr("Cancelled: the faces were not moved. Change the distance or the faces, or "
+                "press OK to work it out again.")
             )
         except kernel_limit.TooLong:
-            last["error"] = _TOO_LONG % kernel_limit.LIMIT_S[0]
+            last["error"] = tr(
+                "The geometry kernel did not get these faces moved within {seconds} seconds, so nothing was "
+                "changed. Change the step that made these faces instead. If they are a thread: a thread made with "
+                "the Thread tool (Modeled) can be offset; for a tapped hole, drill it plain at the tap "
+                "drill size and put a modeled Thread on it.",
+                seconds="%.0f" % kernel_limit.LIMIT_S[0],
+            )
         except kernel_limit.Refused as exc:
-            last["error"] = str(exc) or _GAVE_UP
+            last["error"] = known_text(str(exc)) or _GAVE_UP
         else:
             if got is None:  # no other program: here, as it always was
                 return core.press_pull(base, faces, distance, refine, notes, pieces)
-            last["notes"], last["shapes"] = got[0].get("notes") or [], got[1]
+            last["notes"], last["shapes"] = [known_text(n) for n in got[0].get("notes") or []], got[1]
         _LAST["job"] = last
     if last["error"]:
         raise core.PressPullError(last["error"])
@@ -151,16 +158,12 @@ def _press_pull(base, faces, distance, refine, notes, pieces):
     return last["shapes"][0].copy()
 
 
-_WHAT_TO_DO = (
-    " Change the step that made these faces instead. If they are a thread: a thread made with "
+_GAVE_UP = tr(
+    "The geometry kernel could not move these faces, so nothing was changed. "
+    "Change the step that made these faces instead. If they are a thread: a thread made with "
     "the Thread tool (Modeled) can be offset; for a tapped hole, drill it plain at the tap "
     "drill size and put a modeled Thread on it."
 )
-_TOO_LONG = (
-    "The geometry kernel did not get these faces moved within %.0f seconds, so nothing was "
-    "changed." + _WHAT_TO_DO
-)
-_GAVE_UP = "The geometry kernel could not move these faces, so nothing was changed." + _WHAT_TO_DO
 
 
 KINDS = ("PressPull", "OffsetFace")  # Offset Face (Modify menu) is the same step

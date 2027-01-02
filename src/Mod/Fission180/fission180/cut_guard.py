@@ -50,8 +50,8 @@ A_WAY = 30  # ... this (about 15 seconds in all; a part of thirty faces that cam
 SPEND_S = 120.0  # seconds, the last resort: nothing else is begun after that
 MOST_LOOKED = 150  # new faces of a step that are looked at (a third of a millisecond each), for each of two questions
 MIDDLES = ((0.5, 0.5), (0.3, 0.6), (0.7, 0.2), (0.15, 0.15), (0.85, 0.85), (0.2, 0.8), (0.8, 0.3))  # of a face, tried in turn
-ONE_BY_ONE, HALVES = "with the tools one by one", "with its tool in halves"
-FREE_FORM = "with its tool's cones as free-form faces"  # (OpenCASCADE misses where two cones of parallel axes meet)
+ONE_BY_ONE, HALVES = "with the tools one by one", "with its tool in halves"  # no-tr
+FREE_FORM = "with its tool's cones as free-form faces"  # (OpenCASCADE misses where two cones of parallel axes meet)  # no-tr
 _busy = set()
 _LEFT = {}  # (design, step): how roughly its corners were known when it was made
 
@@ -221,7 +221,7 @@ def _again(obj, base, tools, box, cut, wrong, bad):
             obj.FuzzyTolerance = value
             obj.recompute()
             if "Invalid" not in obj.State and _right(obj.Shape, base, tools, box, cut, did):
-                return "with a tolerance of %g mm" % value
+                return "with a tolerance of %g mm" % value  # no-tr
         if tried:
             obj.FuzzyTolerance = fuzzy
             obj.recompute()

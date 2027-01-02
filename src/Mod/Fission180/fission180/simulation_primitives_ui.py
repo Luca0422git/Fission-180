@@ -12,11 +12,12 @@ from . import simulation_panels as panels
 from . import simulation_primitives as primitives
 from . import simulation_simplify as simplify
 from .compat import QtWidgets
+from .i18n import tr, trn
 
 
 class ReplacePanel(pickpanel.PickPanel):
     simulation_dialog = True
-    title = "Replace with Primitives"
+    title = tr("Replace with Primitives")
     icon = "sim_primitives"
     last = None
 
@@ -29,28 +30,28 @@ class ReplacePanel(pickpanel.PickPanel):
         self.known = {b.Name for b in sim.chosen_bodies(study)}
         self.old = None  # the replacement being edited (its bodies' names)
         self.picks = []
-        self.field = hole_common.SelectionField(self, "bodies", "Click bodies to replace")
+        self.field = hole_common.SelectionField(self, "bodies", tr("Click bodies to replace"))
         self.field.button.setObjectName("Fission180Sim_pick_bodies")
-        self.layout.addRow("Bodies", self.field.widget)
+        self.layout.addRow(tr("Bodies"), self.field.widget)
         self.shape = self._combo("shape", primitives.SHAPES)
-        self.layout.addRow("Shape", self.shape)
+        self.layout.addRow(tr("Shape"), self.shape)
         self.axis = self._combo("axis", primitives.AXES)
-        self.axis.setToolTip("Which way the cylinder stands")
-        self.layout.addRow("Axis", self.axis)
+        self.axis.setToolTip(tr("Which way the cylinder stands"))
+        self.layout.addRow(tr("Axis"), self.axis)
         unit = panels.doc_units(doc).get("length")
         self.sizes = []
         for i in range(3):
             one = panels._number_field("size%d" % (i + 1), 1.0, "length", "", unit)
-            one.setToolTip("As big as the bodies until you type another size")
+            one.setToolTip(tr("As big as the bodies until you type another size"))
             one.textChanged.connect(self.schedule)
-            self.layout.addRow("Size", one)
+            self.layout.addRow(tr("Size"), one)
             self.sizes.append(one)
-        self.reset = QtWidgets.QPushButton("Fit to Bodies")
+        self.reset = QtWidgets.QPushButton(tr("Fit to Bodies"))
         self.reset.setObjectName("Fission180Sim_fit")
-        self.reset.setToolTip("The sizes from the bodies again")
+        self.reset.setToolTip(tr("The sizes from the bodies again"))
         self.reset.clicked.connect(self._fit_again)
         self.layout.addRow("", self.reset)
-        note = QtWidgets.QLabel("Only this study has it: the design keeps the bodies.")
+        note = QtWidgets.QLabel(tr("Only this study has it: the design keeps the bodies."))
         note.setWordWrap(True)
         note.setStyleSheet(panels.HINT_STYLE)
         self.layout.addRow(note)
@@ -140,7 +141,7 @@ class ReplacePanel(pickpanel.PickPanel):
                 continue
             value = panels._value(one)
             if value < primitives.MIN_SIZE:
-                raise core.SimulationError("The sizes must be more than 0.")
+                raise core.SimulationError(tr("The sizes must be more than 0."))
             out.append(value)
         return out
 
@@ -212,7 +213,7 @@ class ReplacePanel(pickpanel.PickPanel):
 
     def problem(self):
         if not self.picks:
-            return "" if self.old else "Click a body to replace."
+            return "" if self.old else tr("Click a body to replace.")
         try:
             self._typed()
         except core.SimulationError as exc:
@@ -228,23 +229,34 @@ class ReplacePanel(pickpanel.PickPanel):
                 self.say(found, bool(self.picks))
                 return
             if row is None:
-                self.say("OK takes the replacement out again.")
+                self.say(tr("OK takes the replacement out again."))
                 return
             before = sum(b.Shape.Volume for b in self.picks)
             after = simplify.primitive(self.doc, row).Volume
             times = core.fmt(after / before, 3)
-            self.say(
-                "The %s has %s times the volume of the %s: in the study it weighs %s times as much."
-                % (
-                    dict(primitives.SHAPES)[row["shape"]].lower(),
-                    times,
-                    "body" if len(self.picks) == 1 else "bodies",
-                    times,
-                )
-            )
+            count = len(self.picks)
+            if row["shape"] == "box":
+                said = trn(
+                    "The box has {times} times the volume of the body: in the study it weighs {times} times as much.",
+                    "The box has {times} times the volume of the bodies: in the study it weighs {times} times as much.",
+                    count, times=times,
+                )  # fmt: skip
+            elif row["shape"] == "cylinder":
+                said = trn(
+                    "The cylinder has {times} times the volume of the body: in the study it weighs {times} times as much.",
+                    "The cylinder has {times} times the volume of the bodies: in the study it weighs {times} times as much.",
+                    count, times=times,
+                )  # fmt: skip
+            else:
+                said = trn(
+                    "The sphere has {times} times the volume of the body: in the study it weighs {times} times as much.",
+                    "The sphere has {times} times the volume of the bodies: in the study it weighs {times} times as much.",
+                    count, times=times,
+                )  # fmt: skip
+            self.say(said)
         except Exception as exc:
             warn("Replace with Primitives: %s" % exc)
-            self.say("This shape cannot be made: %s" % exc, True)
+            self.say(tr("This shape cannot be made: {error}", error=exc), True)
 
     def say(self, text, error=False):
         try:
@@ -262,7 +274,7 @@ class ReplacePanel(pickpanel.PickPanel):
         panels._flush_picks(self)
         try:
             if not bodies.alive(self.study):
-                self.say("The study is gone (undone or deleted).", True)
+                self.say(tr("The study is gone (undone or deleted)."), True)
                 return False
             found = self.problem()
             if found:
@@ -276,10 +288,10 @@ class ReplacePanel(pickpanel.PickPanel):
             return False
         except Exception as exc:
             warn("Replace with Primitives: %s" % exc)
-            self.say("It could not be kept: %s" % exc, True)
+            self.say(tr("It could not be kept: {error}", error=exc), True)
             return False
         self.finish_ok()
-        said = simplify.words_of(self.doc, row) if row else "a replacement taken out"
+        said = simplify.words_of(self.doc, row) if row else "a replacement taken out"  # no-tr
         log("simulation: %s: %s" % (self.study.Label, said))
         panels._ui().refresh()
         return True

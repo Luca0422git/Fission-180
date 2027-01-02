@@ -22,6 +22,7 @@ import FreeCAD as App
 from . import drawing
 from . import drawing_core as core
 
+# no-tr: begin (what the AI tools read)
 V = App.Vector
 NEAR = 0.01  # mm: the same place (a note is rounded to that)
 MOST_FACES = 600  # a part with more (a modeled thread, a scan) is asked its overall sizes only
@@ -457,3 +458,4 @@ def missing(pages):
             sign = core.DIAMETER_SIGN if d in whole else "R"
             out.append(sign + core.format_value(d if d in whole else d / 2.0, units))
     return out
+# no-tr: end

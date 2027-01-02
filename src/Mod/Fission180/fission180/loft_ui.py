@@ -33,22 +33,23 @@ from . import layout_items
 from .hole_common import SelectionField
 from .taskui import DistanceField, Panel
 from . import pointer
+from .i18n import known_text, tfmt, tr
 
 safe = curve_pick.safe("loft")
 
-GUIDE_LABELS = [("Rails", "rails"), ("Centerline", "centerline")]
+GUIDE_LABELS = [(tr("Rails"), "rails"), (tr("Centerline"), "centerline")]
 OPERATION_LABELS = [
-    ("Join", "join"),
-    ("Cut", "cut"),
-    ("Intersect", "intersect"),
-    ("New Body", "new_body"),
-    ("New Component", "new_component"),
+    (tr("Join"), "join"),
+    (tr("Cut"), "cut"),
+    (tr("Intersect"), "intersect"),
+    (tr("New Body"), "new_body"),
+    (tr("New Component"), "new_component"),
 ]
-END_TITLES = (("start", "First Profile"), ("end", "Last Profile"))
+END_TITLES = (("start", tr("First Profile")), ("end", tr("Last Profile")))
 MERGE_TIP = (
-    "Profile curves joined smoothly (a slot's lines and arcs) loft into one smooth side face; "
+    tr("Profile curves joined smoothly (a slot's lines and arcs) loft into one smooth side face; "
     "off: one face per curve. Inspect's volume of a merged spline side can be a few % off "
-    "(OpenCASCADE's measurement)."
+    "(OpenCASCADE's measurement).")
 )
 
 
@@ -71,14 +72,14 @@ def profile_text(index, profile):
     obj, sub = profile
     name = shown_label(obj)
     if loft.is_point_object(obj):
-        what = "%s (point)" % name
+        what = tr("{name} (point)", name=name)
     elif sub.startswith("Vertex"):
-        what = "point of %s" % name
+        what = tr("point of {name}", name=name)
     elif extrude.is_sketch(obj):
-        what = "%s (area)" % name if sub else "%s (whole sketch)" % name
+        what = tr("{name} (area)", name=name) if sub else tr("{name} (whole sketch)", name=name)
     else:
-        what = "face of %s" % name
-    return "%d   %s" % (index + 1, what)
+        what = tr("face of {name}", name=name)
+    return tfmt("{number}   {profile}", number=index + 1, profile=what)
 
 
 def selected():
@@ -118,7 +119,7 @@ def _picked_points():
 
 
 class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
-    title = "Loft"
+    title = tr("Loft")
     icon = "loft"
     last = None
 
@@ -131,7 +132,7 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
                 extra = []
         body = commands.find_body() if feature is None else loft.owner_body(feature)
         curve_pick.prepare_regions(body, extra)  # before the undo step opens
-        super().__init__(doc, "Loft" if feature is None else "Edit Loft")
+        super().__init__(doc, tr("Loft") if feature is None else tr("Edit Loft"))
         LoftPanel.last = self
         self.escape = preview.EscapeCancels(self)
         self.undo_guard = preview.UndoCancels(self)
@@ -213,14 +214,14 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
     def _build_form(self):
         form = self.layout
         self.fields = {
-            "profiles": SelectionField(self, "profiles", "Select profiles"),
-            "rails": SelectionField(self, "rails", "Select rails"),
-            "centerline": SelectionField(self, "centerline", "Select centerline"),
+            "profiles": SelectionField(self, "profiles", tr("Select profiles")),
+            "rails": SelectionField(self, "rails", tr("Select rails")),
+            "centerline": SelectionField(self, "centerline", tr("Select centerline")),
         }
         for name, field in self.fields.items():
             field.button.setObjectName("Fission180Loft_" + name)
             field.clear.setObjectName("Fission180Loft_clear_" + name)
-        form.addRow("Profiles", self.fields["profiles"].widget)
+        form.addRow(tr("Profiles"), self.fields["profiles"].widget)
         row = QtWidgets.QWidget()
         box = QtWidgets.QHBoxLayout(row)
         box.setContentsMargins(0, 0, 0, 0)
@@ -232,15 +233,15 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         buttons = QtWidgets.QVBoxLayout()
         self.up = QtWidgets.QToolButton()
         self.up.setText("▲")
-        self.up.setToolTip("Move the profile earlier in the loft")
+        self.up.setToolTip(tr("Move the profile earlier in the loft"))
         self.up.setObjectName("Fission180Loft_up")
         self.down = QtWidgets.QToolButton()
         self.down.setText("▼")
-        self.down.setToolTip("Move the profile later in the loft")
+        self.down.setToolTip(tr("Move the profile later in the loft"))
         self.down.setObjectName("Fission180Loft_down")
         self.remove = QtWidgets.QToolButton()
         self.remove.setText("✕")
-        self.remove.setToolTip("Take the profile out of the loft")
+        self.remove.setToolTip(tr("Take the profile out of the loft"))
         self.remove.setObjectName("Fission180Loft_remove")
         for widget in (self.up, self.down, self.remove):
             buttons.addWidget(widget)
@@ -249,32 +250,32 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         form.addRow(row)
         self.guide = curve_pick.combo(GUIDE_LABELS, self.options["guide"])
         self.guide.setObjectName("Fission180Loft_guide")
-        form.addRow("Guide Type", self.guide)
-        self.rails_label = QtWidgets.QLabel("Rails")
+        form.addRow(tr("Guide Type"), self.guide)
+        self.rails_label = QtWidgets.QLabel(tr("Rails"))
         form.addRow(self.rails_label, self.fields["rails"].widget)
-        self.centerline_label = QtWidgets.QLabel("Centerline")
+        self.centerline_label = QtWidgets.QLabel(tr("Centerline"))
         form.addRow(self.centerline_label, self.fields["centerline"].widget)
-        self.chain = curve_pick.checkbox("Chain Selection", self.options["chain"])
+        self.chain = curve_pick.checkbox(tr("Chain Selection"), self.options["chain"])
         self.chain.setObjectName("Fission180Loft_chain")
         form.addRow("", self.chain)
         self.hint = QtWidgets.QLabel(
-            "Click the profiles in loft order: sketch areas (shaded blue), flat faces or a "
-            "sketch point at an end."
+            tr("Click the profiles in loft order: sketch areas (shaded blue), flat faces or a "
+            "sketch point at an end.")
         )
         self.hint.setWordWrap(True)
         form.addRow(self.hint)
-        self.closed = curve_pick.checkbox("Closed", self.options["closed"])
+        self.closed = curve_pick.checkbox(tr("Closed"), self.options["closed"])
         self.closed.setObjectName("Fission180Loft_closed")
         form.addRow("", self.closed)
-        self.merge = curve_pick.checkbox("Tangent Edges Merge", self.options.get("merge", False))
+        self.merge = curve_pick.checkbox(tr("Tangent Edges Merge"), self.options.get("merge", False))
         self.merge.setObjectName("Fission180Loft_merge")
         self.merge.setToolTip(MERGE_TIP)
         form.addRow("", self.merge)
-        self.reset_starts = QtWidgets.QPushButton("Reset Start Points")
+        self.reset_starts = QtWidgets.QPushButton(tr("Reset Start Points"))
         self.reset_starts.setObjectName("Fission180Loft_reset_starts")
         self.reset_starts.setToolTip(
-            "Every profile starts where Fission 180 puts it again. (Drag the balls on the "
-            "profiles to choose which places loft to each other.)"
+            tr("Every profile starts where Fission 180 puts it again. (Drag the balls on the "
+            "profiles to choose which places loft to each other.)")
         )
         self.reset_starts.clicked.connect(self._reset_starts)
         form.addRow("", self.reset_starts)
@@ -289,12 +290,12 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
                 self.options[end + "_weight"], unit="", on_change=self._end_value_changed
             )
             row["weight"].widget.setObjectName("Fission180Loft_%s_weight" % end)
-            row["weight_label"] = QtWidgets.QLabel("Takeoff Weight")
+            row["weight_label"] = QtWidgets.QLabel(tr("Takeoff Weight"))
             row["angle"] = DistanceField(
                 self.options[end + "_angle"], unit="deg", on_change=self._end_value_changed
             )
             row["angle"].widget.setObjectName("Fission180Loft_%s_angle" % end)
-            row["angle_label"] = QtWidgets.QLabel("Takeoff Angle")
+            row["angle_label"] = QtWidgets.QLabel(tr("Takeoff Angle"))
             form.addRow(row["label"], row["combo"])
             form.addRow(row["weight_label"], row["weight"].widget)
             form.addRow(row["angle_label"], row["angle"].widget)
@@ -307,9 +308,9 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
                 self.formula_inputs[key] = preview.FormulaInput(self, key, row[name])
         self.operation = curve_pick.combo(OPERATION_LABELS, self.options["operation"])
         self.operation.setObjectName("Fission180Loft_operation")
-        form.addRow("Operation", self.operation)
+        form.addRow(tr("Operation"), self.operation)
         # Fusion's Objects To Cut: the bodies a Join / Cut / Intersect acts on
-        self.fields["bodies"] = SelectionField(self, "bodies", "No bodies")
+        self.fields["bodies"] = SelectionField(self, "bodies", tr("No bodies"))
         self.fields["bodies"].button.setObjectName("Fission180Loft_bodies")
         self.fields["bodies"].clear.setObjectName("Fission180Loft_clear_bodies")
         self.bodies_row = bodies_row_ui.BodiesRow(self, form, self.fields["bodies"], "loft")
@@ -402,7 +403,7 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
             combo.setVisible(shown)
             condition = combo.currentData() if possible else "free"
             row["weight_label"].setText(
-                "Takeoff Weight" if condition == "direction" else "Tangency Weight"
+                tr("Takeoff Weight") if condition == "direction" else tr("Tangency Weight")
             )
             for widget in (row["weight_label"], row["weight"].widget):
                 widget.setVisible(shown and condition not in (None, "free"))
@@ -549,7 +550,7 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
     # -- start -----------------------------------------------------------------------------------------
     def _start(self):
         if commands.nothing_to_use():
-            self.message.setText("Create a sketch first (Create Sketch).")
+            self.message.setText(tr("Create a sketch first (Create Sketch)."))
             return
         self.profiles = selected()
         try:
@@ -707,7 +708,7 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         if loft.is_point_object(obj):
             # the origin point or a construction point: a point to loft to (Fusion)
             if self.active in ("rails", "centerline"):
-                self.message.setText("⚠ A rail or centerline is a curve. Click a line or an edge.")
+                self.message.setText(tr("⚠ A rail or centerline is a curve. Click a line or an edge."))
                 return
             self._toggle_profile((obj, ""))
             return
@@ -717,8 +718,8 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
             found = self._behind(obj)
             if found is None:
                 self.message.setText(
-                    "⚠ %s is no profile. Click a sketch area, a flat face or a point; hide "
-                    "the plane if it is in the way." % shown_label(obj)
+                    tr("⚠ {name} is no profile. Click a sketch area, a flat face or a point; hide "
+                    "the plane if it is in the way.", name=shown_label(obj))
                 )
                 return
             obj, short = found
@@ -728,7 +729,7 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
                 # an edge of the loft's own body: as it is before the loft
                 ref = curve_pick.base_element(base, obj, short)
                 if ref is None:
-                    self.message.setText("⚠ That edge is made by this loft. Pick another one.")
+                    self.message.setText(tr("⚠ That edge is made by this loft. Pick another one."))
                     return
             box = self.active if self.active in ("rails", "centerline") else self._guide_box()
             self._toggle_curve(box, ref)
@@ -755,11 +756,11 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
                     return
             ref = curve_pick.base_element(base, obj, short)
             if ref is None:
-                self.message.setText("⚠ That face belongs to this loft itself.")
+                self.message.setText(tr("⚠ That face belongs to this loft itself."))
                 return
             face = ref[0].Shape.getElement(ref[1])
             if face.Surface.TypeId != "Part::GeomPlane":
-                self.message.setText("⚠ Only flat faces can be lofted. Pick a flat face.")
+                self.message.setText(tr("⚠ Only flat faces can be lofted. Pick a flat face."))
                 return
             self._toggle_profile(ref)
 
@@ -895,7 +896,7 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         finally:
             self.list.blockSignals(False)
         count = len(self.profiles)
-        self.fields["profiles"].set_text("%d selected" % count if count else "")
+        self.fields["profiles"].set_text(tr("{count} selected", count="%d" % (count),) if count else "")
         self.fields["rails"].set_text(curves.label(self.rails))
         self.fields["centerline"].set_text(curves.label(self.centerline))
         if self.picker is not None:
@@ -948,7 +949,7 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
 
     def _waiting_for(self):
         if len(self.profiles) < 2:
-            return "Pick at least two profiles, in the order the loft goes through them."
+            return tr("Pick at least two profiles, in the order the loft goes through them.")
         return ""
 
     def _picks_changed(self):
@@ -1036,7 +1037,7 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
             self._sync_dots()
             self.show_status()
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
 
     def _apply(self):
         """The change worked in: the operation proposed for it, then the step."""
@@ -1068,7 +1069,7 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         except (loft.LoftError, curves.CurveError, ValueError) as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "This loft cannot be built: %s" % exc
+            self.error = tr("This loft cannot be built: {error}", error=exc)
         self.bodies_row.built(self.target)
         self.bodies_row.show_cut(self.options["operation"], bool(self.error))
         self._show_bodies_row()
@@ -1094,18 +1095,20 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
             return self.bodies_row.problem
         base = self._base_feature()
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
-            return "There is no part to %s yet." % self.options["operation"]
+            if self.options["operation"] == "cut":
+                return tr("There is no part to cut yet.")
+            return tr("There is no part to intersect yet.")
         try:
             tool = self._tool()
             inside = curves.to_global(base.Shape, base).common(tool).Volume
         except Exception:
             return ""
         if inside < 1e-6:
-            return (
-                "The loft does not reach into the part, so %s would change nothing. Move the "
-                "profiles or use Join."
-                % ("Cut" if self.options["operation"] == "cut" else "Intersect")
-            )
+            if self.options["operation"] == "cut":
+                return tr("The loft does not reach into the part, so Cut would change nothing. Move the "
+                          "profiles or use Join.")
+            return tr("The loft does not reach into the part, so Intersect would change nothing. Move the "
+                      "profiles or use Join.")
         return ""
 
     def picks_sketch_areas(self):
@@ -1132,7 +1135,7 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
             return self._accept()
         except Exception as exc:
             warn("Loft OK: %s" % exc)
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return False
 
     def _accept(self):
@@ -1149,9 +1152,9 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
             self.message.setText("⚠ " + self.error)
             return False
         if self.target is None:
-            self.message.setText("⚠ This loft cannot be built.")
+            self.message.setText(tr("⚠ This loft cannot be built."))
             return False
-        if not self._others_now("Computing the loft"):
+        if not self._others_now(tr("Computing the loft")):
             self.message.setText("⚠ " + proposed_operation.STOPPED)
             return False
         preview.recompute(self.doc)
@@ -1209,12 +1212,21 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
 
 PLAIN = (
     (
-        "multiple solids",
-        "This would make separate solids. Loft profiles that touch the part, or use New Body.",
+        "multiple solids",  # no-tr
+        tr("This would make separate solids. Loft profiles that touch the part, or use New Body."),
     ),
-    ("At least one section", "Pick at least two profiles."),
-    ("same amount of wires", "Every profile needs the same number of holes."),
-    ("not a solid", "Nothing is left: the loft does not touch the body here."),
+    (
+        "At least one section",  # no-tr
+        tr("Pick at least two profiles."),
+    ),
+    (
+        "same amount of wires",  # no-tr
+        tr("Every profile needs the same number of holes."),
+    ),
+    (
+        "not a solid",  # no-tr
+        tr("Nothing is left: the loft does not touch the body here."),
+    ),
 )
 
 
@@ -1222,7 +1234,7 @@ def _plain(text):
     for needle, said in PLAIN:
         if needle.lower() in (text or "").lower():
             return said
-    return text
+    return known_text(text)
 
 
 class ViewProviderLoft:
@@ -1263,9 +1275,9 @@ class ViewProviderLoft:
 class LoftCommand:
     def GetResources(self):
         return {
-            "MenuText": "Loft",
-            "ToolTip": "Blend through profiles in order (with rails or a centerline); join, "
-            "cut, intersect or new body",
+            "MenuText": tr("Loft"),
+            "ToolTip": tr("Blend through profiles in order (with rails or a centerline); join, "
+            "cut, intersect or new body"),
             "Pixmap": ui_icon_path("loft"),
         }
 

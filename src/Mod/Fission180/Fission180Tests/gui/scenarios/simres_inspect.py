@@ -31,6 +31,7 @@ from PySide import QtCore, QtWidgets
 from Fission180Tests.gui import dialog_input as ui
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import simres_steps as s
+from fission180.typed_number import counted
 
 V = App.Vector
 state = {}
@@ -83,12 +84,12 @@ def a_solver_check():
     got = rows.get("Mesh", {})
     h.check(
         "the solve's nodes and elements",
-        got.get("Nodes") == "{:,}".format(nodes) and got.get("Elements") == "{:,}".format(elements),
+        got.get("Nodes") == counted(nodes) and got.get("Elements") == counted(elements),
         (got, nodes, elements),
     )
     h.check(
         "degrees of freedom: 3 per node",
-        got.get("Degrees of freedom") == "{:,}".format(3 * nodes),
+        got.get("Degrees of freedom") == counted(3 * nodes),
         got.get("Degrees of freedom"),
     )
     h.check(
@@ -110,7 +111,7 @@ def a_solver_check():
 def a_copy_check():
     text = QtWidgets.QApplication.clipboard().text()
     nodes = int(s.summary().get("mesh", {}).get("nodes", 0))
-    h.check("Copy: the data as text", "Nodes: {:,}".format(nodes) in text, text[:200])
+    h.check("Copy: the data as text", "Nodes: " + counted(nodes) in text, text[:200])
     dialog = s.dialog("Fission180SimSolverData")
     s.click_widget(dialog.findChild(QtWidgets.QPushButton, "Fission180SimSolverClose"))
 

@@ -17,6 +17,7 @@ import time
 
 from . import busy, log, stood, typed_ahead
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 
 _UP = []  # the work going on now (ProgressWindows not closed yet), also before its window shows
@@ -100,7 +101,7 @@ class ProgressWindow:
     """`cancel`: the button's text, None: it cannot be stopped. `after_ms`: how long the work may
     take before the window shows (0: at once). `undo`: called when Ctrl+Z stops the work too."""
 
-    def __init__(self, text, cancel="Cancel", name="Fission180Progress", after_ms=0, width=0, undo=None):
+    def __init__(self, text, cancel=tr("Cancel"), name="Fission180Progress", after_ms=0, width=0, undo=None):
         import FreeCADGui as Gui
 
         self.main = Gui.getMainWindow()
@@ -108,7 +109,7 @@ class ProgressWindow:
         self.can_cancel = cancel is not None
         dialog = QtWidgets.QProgressDialog(self.main)
         dialog.setObjectName(name)
-        dialog.setWindowTitle("Fission 180")
+        dialog.setWindowTitle("Fission 180")  # no-tr
         dialog.setLabelText(text)
         if self.can_cancel:
             dialog.setCancelButtonText(cancel)

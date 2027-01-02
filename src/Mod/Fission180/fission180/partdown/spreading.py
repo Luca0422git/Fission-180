@@ -11,11 +11,12 @@ from .grammar import Node, Statement
 from .sketching import Sketch
 from .text import Trouble
 from .values import MAX_COUNT, length, plain, times
+from ..i18n import tr, trn
 
 ROOM = 1e-4  # mm: a point that lies this much too close to an edge still counts as far enough
 MAX_TRIED = 100_000
-STAGGERED = "Which rows of a spread() with stagger: are shifted is not written down: here every other one, not the middle one."
-NOT_WRITTEN = "%s of a spread() is not converted: the language does not say exactly where its points go."
+STAGGERED = tr("Which rows of a spread() with stagger: are shifted is not written down: here every other one, not the middle one.")
+NOT_WRITTEN = tr("jitter: of a spread() is not converted: the language does not say exactly where its points go.")
 
 
 def points(reader, node):
@@ -23,12 +24,12 @@ def points(reader, node):
     options = reader.options(node, ["shape"], ["step", "margin", "center", "stagger", "jitter"])
     stagger = "stagger" in options and reader.read("yes", options["stagger"])
     if "jitter" in options and reader.number(options["jitter"]).value:
-        raise Trouble(NOT_WRITTEN % "jitter:", node.line)
+        raise Trouble(NOT_WRITTEN, node.line)
     step = reader.need(options, "step", node)
     steps = reader.pair(step) if step.kind == "list" else [step, step]
     steps = [reader.is_length(reader.number(n), n) for n in steps]
     if min(s.value for s in steps) <= 0:
-        raise Trouble("The step of a spread() has to be larger than 0.", node.line)
+        raise Trouble(tr("The step of a spread() has to be larger than 0."), node.line)
     if stagger:
         if step.kind != "list":  # (all neighbours equally far apart: the rows lie closer)
             steps[1] = times(steps[1], math.sqrt(3.0) / 2.0)
@@ -42,10 +43,15 @@ def points(reader, node):
     except Trouble as trouble:
         raise trouble.at(node.line)
     if not found:
-        raise Trouble("No point of this spread() lies in its shape, that far from its edges.", node.line)
+        raise Trouble(tr("No point of this spread() lies in its shape, that far from its edges."), node.line)
     if follows or not all(q.fixed for q in steps + [margin] + list(center or [])):
         reader.remark(
-            node.line, "The %d points of this spread() are worked out once: they stay when a param changes." % len(found)
+            node.line,
+            trn(
+                "The {n} points of this spread() are worked out once: they stay when a param changes.",
+                "The {n} points of this spread() are worked out once: they stay when a param changes.",
+                len(found),
+            ),
         )
     return Points(Points([length(x), length(y)]) for x, y in found)
 
@@ -101,13 +107,13 @@ def _inside(reader, whole, steps, margin, center, node, stagger=False):
         first = math.ceil((box[k] - middle[k] - ROOM) / steps[k])
         last = math.floor((box[k + 2] - middle[k] + ROOM) / steps[k])
         if last - first > MAX_TRIED:
-            raise Trouble("The step of this spread() is too small for its shape.")
+            raise Trouble(tr("The step of this spread() is too small for its shape."))
         if stagger and not k:
             first -= 1  # (a shifted row may begin half a step further left)
         lines.append([(i, middle[k] + i * steps[k]) for i in range(first, last + 1)])
     many = len(lines[0]) * len(lines[1])
     if many > MAX_TRIED:
-        raise Trouble("The step of this spread() is too small for its shape.")
+        raise Trouble(tr("The step of this spread() is too small for its shape."))
     reader.pay(many)
     room = whole.grown(ROOM - margin)
     out = []
@@ -115,5 +121,9 @@ def _inside(reader, whole, steps, margin, center, node, stagger=False):
         aside = steps[0] / 2.0 if stagger and row % 2 else 0.0
         out += [(x + aside + 0.0, y + 0.0) for _i, x in lines[0] if room.inside(x + aside, y)]
     if len(out) > MAX_COUNT:
-        raise Trouble("This spread() has %d points; %d is the most." % (len(out), MAX_COUNT))
+        raise Trouble(trn(
+            "This spread() has {n} point; {most} is the most.",
+            "This spread() has {n} points; {most} is the most.",
+            len(out), most=MAX_COUNT,
+        ))
     return out

@@ -31,6 +31,7 @@ from . import flatpattern_dxf as fdxf
 from . import sheetmetal, sheetmetal_flat, sheetmetal_pockets
 from . import sheetmetal_unfold as unfolder
 from . import merge_faces
+from .i18n import known_text, tfmt, tjoin, tr, trn
 
 FP_KIND = "FlatPattern"
 FINE = 1e-3  # mm: how close a DXF curve stays when no conversion to polylines is asked for
@@ -94,8 +95,8 @@ def refind(shape, name, memo):
             pass
     if best is None:
         raise FlatPatternError(
-            "the stationary face is gone after an edit: lay the flat pattern from another top or "
-            "bottom face (right-click it in the browser > Edit Flat Pattern)"
+            tr("the stationary face is gone after an edit: lay the flat pattern from another top or "
+            "bottom face (right-click it in the browser > Edit Flat Pattern)")
         )
     return best[1]
 
@@ -144,6 +145,7 @@ class FlatPatternFeature:
 
     @staticmethod
     def ensure_properties(obj):
+        # no-tr: begin (property descriptions stay English)
         def add(kind, name, doc, mode=0, group="Flat Pattern"):
             if name not in obj.PropertiesList:
                 obj.addProperty(kind, name, group, doc, mode)
@@ -173,6 +175,7 @@ class FlatPatternFeature:
             if add("App::PropertyLength", name, doc):
                 obj.setEditorMode(name, 1)
         if add("App::PropertyFloat", "KFactor", "K-factor used"):
+        # no-tr: end
             obj.setEditorMode("KFactor", 1)
         if add("App::PropertyInteger", "BendCount", "Bends"):
             obj.setEditorMode("BendCount", 1)
@@ -185,10 +188,10 @@ class FlatPatternFeature:
     def execute(self, obj):
         body = obj.Body
         if body is None or not bodies.alive(body):
-            raise FlatPatternError("the flat pattern's body is gone")
+            raise FlatPatternError(tr("the flat pattern's body is gone"))
         shape = folded_shape(body)
         if shape.isNull() or not shape.Solids:
-            raise FlatPatternError("%s has no solid to lay flat" % body.Label)
+            raise FlatPatternError(tr("{body} has no solid to lay flat", body=body.Label))
         memo = json.loads(obj.FaceMemo or "{}")
         name = refind(shape, obj.Face, memo)
         if name != obj.Face:
@@ -417,18 +420,26 @@ def failed_steps(body):
 def trouble(fp):
     """What is wrong with a flat pattern, a sentence; "" when it can be cut out and bent up."""
     if "Invalid" in list(fp.State) or not fp.Shape.Solids:
-        reason = why(fp).replace("Exception: ", "").strip().rstrip(".")
-        return "%s cannot be computed: %s." % (fp.Label, reason or "it has no shape")
+        reason = known_text(why(fp).replace("Exception: ", "").strip()).rstrip(".")
+        if not reason:
+            return tr("{flat} cannot be computed: it has no shape.", flat=fp.Label)
+        return tr("{flat} cannot be computed: {error}.", flat=fp.Label, error=reason)
     said = []
     red = failed_steps(fp.Body) if bodies.alive(fp.Body) else []
     if red:
         said.append(
-            "%s is laid flat without %s, which fail%s: put that right before you cut it out."
-            % (fp.Label, ", ".join(s.Label for s in red), "s" if len(red) == 1 else "")
+            trn(
+                "{flat} is laid flat without {steps}, which fails: put that right before you cut it out.",
+                "{flat} is laid flat without {steps}, which fail: put that right before you cut it out.",
+                len(red),
+                flat=fp.Label,
+                steps=", ".join(s.Label for s in red),
+            )
         )
     if getattr(fp, "FoldBack", ""):
-        said.append("%s: %s." % (fp.Label, fp.FoldBack.rstrip(".")))
-    return " ".join(said)
+        clash = known_text(fp.FoldBack).rstrip(".")
+        said.append(tfmt("{flat}: {error}.", flat=fp.Label, error=clash))
+    return tjoin(" ", said)
 
 
 def of_component(doc, component):
@@ -482,8 +493,11 @@ def check_folded(body):
     unfold = sheetmetal_flat.open_unfold(body)
     if unfold is not None:
         raise FlatPatternError(
-            "%s is unfolded (%s): Refold it first, a flat pattern is made of the folded part"
-            % (body.Label, unfold.Label)
+            tr(
+                "{body} is unfolded ({unfold}): Refold it first, a flat pattern is made of the folded part",
+                body=body.Label,
+                unfold=unfold.Label,
+            )
         )
 
 
@@ -491,7 +505,7 @@ def check_face(body, face):
     """Raise FlatPatternError when face cannot be the stationary face of body's flat."""
     if body is None or not sheetmetal.is_sheet_metal_body(body):
         raise FlatPatternError(
-            "a flat pattern is made of a sheet metal body: use Convert to Sheet Metal first"
+            tr("a flat pattern is made of a sheet metal body: use Convert to Sheet Metal first")
         )
     check_folded(body)
     try:
@@ -508,8 +522,8 @@ def create(body, face, name="FlatPattern"):
     other = of_component(doc, component)
     if other is not None:
         raise FlatPatternError(
-            "this component already has a flat pattern (%s): Fusion keeps one per component; "
-            "delete it to make a new one" % other.Label
+            tr("this component already has a flat pattern ({other}): Fusion keeps one per component; "
+            "delete it to make a new one", other=other.Label)
         )
     check_face(body, face)
     obj = doc.addObject("Part::FeaturePython", name)
@@ -636,10 +650,10 @@ def dxf_profiles(fp, options=None):
     opts = dict(fdxf.DEFAULT_OPTIONS, **(options or {}))
     solid = flat_solid(fp)
     if solid is None:
-        raise FlatPatternError("the flat pattern has no shape: it could not be computed")
+        raise FlatPatternError(tr("the flat pattern has no shape: it could not be computed"))
     top = unfolder.flat_top_face(solid)
     if top is None:
-        raise FlatPatternError("the flat pattern has no top face")
+        raise FlatPatternError(tr("the flat pattern has no top face"))
     through, up, down = hole_wires(solid, float(fp.Thickness))
 
     def entities(wires):
@@ -670,7 +684,7 @@ def export_step(fp, path):
         path += ".step"
     solids = fp.Shape.Solids if fp is not None and not fp.Shape.isNull() else []
     if len(solids) != 1:
-        raise FlatPatternError("the flat pattern has no solid to export")
+        raise FlatPatternError(tr("the flat pattern has no solid to export"))
     solid = solids[0].copy()
     from . import export
 

@@ -18,17 +18,13 @@ import FreeCAD as App
 
 from . import bodies, lattice_stiffness, log, shape_print, warn
 from .simulation_core import SimulationError
+from .i18n import known_text, tfmt, tjoin, tr, trn
 
-INSTEAD = " Or suppress it in the timeline and solve the solid part: that is heavier and stiffer."
-TOO_FEW = ("%s: most of its inside is only %.2g cells thick, and a study can work out %s from %g cell%s on: with fewer, "
-           "the skin holds the lattice stiffer than that. Smaller cells%s will do." + INSTEAD)
-TOO_LIGHT = ("%s: more than half of the lattice's material is in the rounds of its Blend Distance, so its walls are thin "
-             "in the middle, and a study would call it stiffer than it is. A smaller Blend Distance or a higher Solidity "
-             "will do." + INSTEAD)
-STATIC_ONLY = ("%s: a lattice can be in a Static Stress study only. Or suppress it in the timeline and solve "
-               "the solid part: that is heavier and stiffer.")
-PRINTED = ("%s: 3D-printed in Study Materials makes the body one with a printer's own infill, and a lattice "
-           "is one already: a study takes one of the two. Untick 3D-printed there.")
+INSTEAD = tr("Or suppress it in the timeline and solve the solid part: that is heavier and stiffer.")
+STATIC_ONLY = (tr("%s: a lattice can be in a Static Stress study only. Or suppress it in the timeline and solve "
+               "the solid part: that is heavier and stiffer."))
+PRINTED = (tr("%s: 3D-printed in Study Materials makes the body one with a printer's own infill, and a lattice "
+           "is one already: a study takes one of the two. Untick 3D-printed there."))
 LEAST_SKIN = 10  # (a skin of a tenth of a cell: thinner ones were up to 16 % off)
 # How many cells the inside must be thick, for most of it. A strut that ends in a skin nearby cannot turn there, so
 # in a flat block it is stiffer than in a lattice without end, and the whole block with it: with 1 cell of Cross 20 %,
@@ -41,7 +37,7 @@ MOST_BLEND = 8  # (a Blend Distance of an eighth of a cell; larger ones: 18 % of
 # a study says, the more so the less is left. Schwarz D, 30 % filled, cells turned by 45 degrees, an eighth of a cell: 29 %
 # left, 26 % off; 20 % filled, not turned: 27 % left, 20 % off. With 48 % and more left: 14.5 % at most (own_walls).
 LEAST_WALLS = 0.45
-MARGIN = "about 15 %"  # how far the movement was from really meshed lattices (docs: tracks/together.md)
+MARGIN = tr("about 15 %")  # how far the movement was from really meshed lattices (docs: tracks/together.md)
 # A wall that bends by itself wants elements twice as long as it is thick (simulation_core.thin_wall_sizes);
 # a skin leans on the lattice behind it and may have this many times that. Measured on a beam with a
 # skin of 0.4 mm: from 0.8 to 4 mm long elements changed how far it moves by 0.2 %, and 48,000 nodes
@@ -93,30 +89,30 @@ def problem(step):
 
     try:
         if "Invalid" in step.State or not step.Mesh.CountFacets:
-            return "its step could not be made"
+            return tr("its step could not be made")
         if not bodies.is_body(step.Source):
-            return "it was made in a mesh body, which has no faces to hold or load"
+            return tr("it was made in a mesh body, which has no faces to hold or load")
         if lattice.fills_hollow(step):
-            return "it fills a closed hollow (only a lattice in the whole body is worked out)"
+            return tr("it fills a closed hollow (only a lattice in the whole body is worked out)")
         if step.SkinOn == lattice.OPEN:
-            return "some of its faces are open (only a skin on All Faces is worked out)"
+            return tr("some of its faces are open (only a skin on All Faces is worked out)")
         if step.SkinOn == lattice.BARE or not skin_of(step) > 0:
-            return ("it has no skin, and cells that are cut off at a bare face are up to 40 % stiffer or softer "
-                    "than the ones inside (only a skin on All Faces is worked out)")
+            return (tr("it has no skin, and cells that are cut off at a bare face are up to 40 % stiffer or softer "
+                    "than the ones inside (only a skin on All Faces is worked out)"))
         first, last = lattice.values_of(step)
         if step.Grading != lattice.EVEN and first != last:
-            return "its solidity changes through the body (Even is worked out)"
+            return tr("its solidity changes through the body (Even is worked out)")
         size = lattice.cell_size(step)
         if max(size) > min(size) * (1 + 1e-9):
-            return "its cells are not the same size along X, Y and Z (Uniform is worked out)"
+            return tr("its cells are not the same size along X, Y and Z (Uniform is worked out)")
         if skin_of(step) < min(size) / LEAST_SKIN * (1 - 1e-9):
-            return "its skin is thinner than a tenth of a cell (a thicker skin or smaller cells will do)"
+            return tr("its skin is thinner than a tenth of a cell (a thicker skin or smaller cells will do)")
         blend = lattice.blend_of(step)
         if blend > 0 and step.CellShape == "Cross":
-            return ("it has a Blend Distance, and Cross struts with one are up to a fifth stiffer than a study "
-                    "says (a Blend Distance of 0 or another Cell Shape will do)")
+            return (tr("it has a Blend Distance, and Cross struts with one are up to a fifth stiffer than a study "
+                    "says (a Blend Distance of 0 or another Cell Shape will do)"))
         if blend > min(size) / MOST_BLEND * (1 + 1e-9):
-            return "its Blend Distance is more than an eighth of a cell (a smaller one or bigger cells will do)"
+            return tr("its Blend Distance is more than an eighth of a cell (a smaller one or bigger cells will do)")
     except Exception as exc:
         return str(exc)
     return ""
@@ -132,13 +128,43 @@ def solid_bodies(doc, shown=False):
     return sorted(found + more, key=lambda b: b.ID) if more else found
 
 
-REFUSED = "%s cannot be in a study: %s.%s"
+def _refused(step, why, then):
+    return tjoin(" ", [tr("{body} cannot be in a study: {reason}.", body=step.Label, reason=why), then])
+
+
+def too_few(step, cells, least):
+    """Why a lattice with so few cells across cannot be solved."""
+    said = trn(
+        "{body}: most of its inside is only {cells} cells thick, and a study can work out {shape} from {least} cell "
+        "on: with fewer, the skin holds the lattice stiffer than that.",
+        "{body}: most of its inside is only {cells} cells thick, and a study can work out {shape} from {least} cells "
+        "on: with fewer, the skin holds the lattice stiffer than that.",
+        1 if least <= 1 else least,
+        body=step.Label,
+        cells="%.2g" % cells,
+        shape=known_text(step.CellShape),
+        least="%g" % least,
+    )
+    if step.CellShape in LEAST_CELLS:
+        cure = tr("Smaller cells, or Gyroid as the Cell Shape, will do.")
+    else:
+        cure = tr("Smaller cells will do.")
+    return tjoin(" ", [said, cure, INSTEAD])
+
+
+def too_light(step):
+    return tjoin(" ", [
+        tr("{body}: more than half of the lattice's material is in the rounds of its Blend Distance, so its walls are "
+           "thin in the middle, and a study would call it stiffer than it is. A smaller Blend Distance or a higher "
+           "Solidity will do.", body=step.Label),
+        INSTEAD,
+    ])
 
 
 def refused(doc):
     """Why the design's lattices cannot be in a study, in sentences ("" when each of them can)."""
     whys = ((step, problem(step)) for _body, step in of_design(doc))
-    return " ".join(REFUSED % (step.Label, why, INSTEAD) for step, why in whys if why)
+    return tjoin(" ", [_refused(step, why, INSTEAD) for step, why in whys if why])
 
 
 def checks(study, found):
@@ -155,7 +181,7 @@ def checks(study, found):
         if why:
             asked = body.Name in names or not found
             out.append(("error" if asked else "warning",
-                        REFUSED % (step.Label, why, INSTEAD if asked else " It is left out of this one.")))
+                        _refused(step, why, INSTEAD if asked else tr("It is left out of this study."))))
             continue
         if body.Name not in names:
             continue
@@ -176,12 +202,15 @@ def checks(study, found):
 
 def said(step, facts):
     """What a person must know about the numbers of a study with this lattice."""
-    return (
-        "%s is solved as a softer solid with the stiffness of its cells: how far it moves is right "
-        "to %s, but the stress in the lattice's own walls or struts is not worked out."
-        % (step.Label, MARGIN)
-    ) + (" Its drain holes are not in the study: the skin is weaker beside them than the colors show."
-         if facts["drained"] else "")
+    text = (
+        tr("{step} is solved as a softer solid with the stiffness of its cells: how far it moves is right "
+        "to {margin}, but the stress in the lattice's own walls or struts is not worked out.", step=step.Label, margin=MARGIN)
+    )
+    if not facts["drained"]:
+        return text
+    return tjoin(" ", [
+        text, tr("Its drain holes are not in the study: the skin is weaker beside them than the colors show.")
+    ])
 
 
 # -- the inside ------------------------------------------------------------------------------------
@@ -222,8 +251,8 @@ def room(study, body, step):
         _KEPT[key] = made
     if made is None:
         raise SimulationError(
-            "%s: the study cannot tell its skin from its inside. That comes from places thinner than "
-            "two skins, or from faces that cannot be moved inward. A thinner skin may do it." % step.Label
+            tr("{step}: the study cannot tell its skin from its inside. That comes from places thinner than "
+            "two skins, or from faces that cannot be moved inward. A thinner skin may do it.", step=step.Label)
         )
     return made
 
@@ -291,7 +320,7 @@ def _without_skin(solid, skin):
     found = moved.Solids or [Part.Solid(shell) for shell in moved.Shells]
     volume = sum(s.Volume for s in found)
     if not found or not all(s.isValid() for s in found) or not 0 < volume < solid.Volume:
-        raise ValueError("no closed solid came out")
+        raise ValueError("no closed solid came out")  # no-tr (for the log)
     # (a look from outside: points all over the body are in it just when they are that deep)
     box = solid.BoundBox
     border = Part.makeCompound(solid.Shells)
@@ -306,7 +335,7 @@ def _without_skin(solid, skin):
         if abs(deep - skin) < 0.05 * skin:
             continue
         if any(s.isInside(at, 1e-7, False) for s in found) != (deep > skin):
-            raise ValueError("a point %.3f mm deep is on the wrong side" % deep)
+            raise ValueError("a point %.3f mm deep is on the wrong side" % deep)  # no-tr (for the log)
         looked += 1
         if looked >= 120:
             break
@@ -374,7 +403,7 @@ def inside(study, body, step=None):
     except SimulationError:
         raise
     except Exception as exc:
-        raise SimulationError("%s: %s" % (step.Label, exc))
+        raise SimulationError(tfmt("{step}: {error}", step=step.Label, error=str(exc)))
     young = float(props["youngs_mpa"])
     turn = mesh.container_placement(step).Rotation
     own = lattice.pattern_of(step).turn
@@ -384,10 +413,9 @@ def inside(study, body, step=None):
     if lattice.blend_of(step) > 0:
         least = max(least, 1.0)
     if cells < 0.96 * least:  # (cells_across is right to 4 %)
-        raise SimulationError(TOO_FEW % (step.Label, cells, step.CellShape, least, "s" if least > 1 else "",
-                                         "" if step.CellShape not in LEAST_CELLS else ", or Gyroid as the Cell Shape,"))
+        raise SimulationError(too_few(step, cells, least))
     if lattice.blend_of(step) > 0 and own_walls(study, body, step) < LEAST_WALLS * share:
-        raise SimulationError(TOO_LIGHT % step.Label)
+        raise SimulationError(too_light(step))
     density = props.get("density")
     return dict(
         lattice_stiffness.constants(numbers, young),

@@ -18,7 +18,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 
-from fission180 import update_core as uc  # noqa: E402
+from fission180 import i18n, update_core as uc  # noqa: E402
 
 
 def sha(data):
@@ -419,6 +419,27 @@ class Timing(unittest.TestCase):
             ["-File", "C:\\u\\install_update.ps1", "-Target", "C:\\Program Files\\Fission180",
              "-WaitPid", "4321", "-Restart", "-Quiet"],
         )  # fmt: skip
+
+    def test_the_failure_box_speaks_the_windows_language(self):
+        """install_update.ps1 shows it when the window has gone: the words come with the environment."""
+        try:
+            i18n.use("xx")
+            texts = uc.failure_texts()
+        finally:
+            i18n.use(None)
+        for text in texts.values():
+            self.assertIs(type(text), str)
+            self.assertTrue(text.startswith("["), text)
+        failed = texts["FISSION180_UPDATE_FAILED"]
+        self.assertIn("{message}", failed)
+        self.assertIn("{log}", failed)
+        script = os.path.join(ROOT, *[".."] * 3, "tools", "fission180", "install_update.ps1")
+        if os.path.isfile(script):
+            with open(script, encoding="utf-8") as handle:
+                said = handle.read()
+            for name in texts:
+                self.assertIn("$env:" + name, said)
+            self.assertTrue(said.isascii())  # (PowerShell 5.1 reads a file without a mark in the old letters)
 
     def test_handover_for_the_installer_quotes_the_path(self):
         argv = uc.handover_argv("installer", 77, installer="C:\\Users\\O'Neil\\u\\Fission180-installer.exe")

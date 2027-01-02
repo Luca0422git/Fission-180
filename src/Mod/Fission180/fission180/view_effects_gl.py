@@ -23,6 +23,7 @@ import ctypes
 import time
 
 from . import effects_core, lighting_core
+from .i18n import tr
 
 CLOCK = time.perf_counter  # (tests drive their own)
 
@@ -186,7 +187,7 @@ def inverse(m):
     for col in range(4):
         pivot = max(range(col, 4), key=lambda r: abs(a[r][col]))
         if abs(a[pivot][col]) < 1e-30:
-            raise Unavailable("the camera's matrix has no inverse")
+            raise Unavailable(tr("the camera's matrix has no inverse"))
         a[col], a[pivot] = a[pivot], a[col]
         k = a[col][col]
         a[col] = [v / k for v in a[col]]
@@ -336,15 +337,15 @@ class Program:
             if not ok[0]:
                 text = ctypes.create_string_buffer(1000)
                 gl.glGetShaderInfoLog(shader, 999, None, text)
-                _quietly("effects: the %s shader: %s" % (name, text.value.decode("utf-8", "replace")))
-                raise Unavailable("the graphics driver does not take its shader")
+                _quietly("effects: the %s shader: %s" % (name, text.value.decode("utf-8", "replace")))  # no-tr
+                raise Unavailable(tr("the graphics driver does not take its shader"))
             gl.glAttachShader(self.number, shader)
             gl.glDeleteShader(shader)  # (goes with the program)
         gl.glLinkProgram(self.number)
         ok = (_i * 1)()
         gl.glGetProgramiv(self.number, LINK_OK, ok)
         if not ok[0]:
-            raise Unavailable("the graphics driver cannot put its shader together (%s)" % name)
+            raise Unavailable(tr("the graphics driver cannot put its shader together ({name})", name=name))
 
     def use(self, **values):
         gl = self.gl
@@ -396,7 +397,7 @@ class Target:
                 self.depth = self._texture(*self.depth_form, NEAREST)
             status = gl.glCheckFramebufferStatus(FRAMEBUFFER)
             if status != FB_COMPLETE:
-                raise Unavailable("the graphics card refuses a %d x %d buffer (0x%x)" % (width, height, status))
+                raise Unavailable(tr("the graphics card refuses a {width} x {height} buffer (0x{code})", width="%d" % (width,), height="%d" % (height,), code="%x" % (status,)))
         finally:
             gl.glBindFramebuffer(FRAMEBUFFER, held)
 
@@ -529,7 +530,7 @@ class Painter:
                 self.costs[effects[-1]] = self.costs.get(effects[-1], 0.0) + took
             wrong = self.gl.errors() if checking else []
             if wrong:
-                raise Unavailable("the graphics driver reports error 0x%x" % wrong[0])
+                raise Unavailable(tr("the graphics driver reports error 0x{code}", code="%x" % (wrong[0]),))
             return True
         except Exception as exc:
             for effect in effects:
@@ -593,11 +594,15 @@ class Painter:
         seen = self._seen(x, y)
         wrong = self.gl.errors()
         if wrong:
-            raise Unavailable("the graphics driver reports error 0x%x in a trial picture" % wrong[0])
+            raise Unavailable(tr("the graphics driver reports error 0x{code} in a trial picture", code="%x" % (wrong[0]),))
         if max(abs(a - b) for a, b in zip(seen, colour)) > 0.08:
             raise Unavailable(
-                "a trial picture came out wrong (%s: %s, not %s)"
-                % (what, *("%.2f %.2f %.2f" % c for c in (seen, colour)))
+                tr(
+                    "a trial picture came out wrong ({place}: {seen}, not {expected})",
+                    place=what,
+                    seen="%.2f %.2f %.2f" % seen,
+                    expected="%.2f %.2f %.2f" % colour,
+                )
             )
 
     def _trial_shade(self, shadow):
@@ -614,8 +619,8 @@ class Painter:
         self._shade(dict(want, key=(0.0, 0.0, -1.0), ball=((0.0, 0.0, 0.0), 1.0)), light)
         gl.glBindFramebuffer(FRAMEBUFFER, stage.number)
         left = 1.0 - (SHADOW if shadow else 0.0)
-        self._expect("the background", TRIAL // 4, TRIAL // 2, (1.0, 1.0, 1.0))
-        self._expect("a face", TRIAL * 3 // 4, TRIAL // 2, (left, left, left))
+        self._expect(tr("the background"), TRIAL // 4, TRIAL // 2, (1.0, 1.0, 1.0))
+        self._expect(tr("a face"), TRIAL * 3 // 4, TRIAL // 2, (left, left, left))
 
     def _trial_shadow(self, _want):
         self._trial_shade(True)
@@ -633,7 +638,7 @@ class Painter:
         self._stage(half=False)
         self._mirror({"ball": ((0.0, 0.0, 0.0), 1.0), "ground": 0.0})
         rest = 1.0 - REFLECTION
-        self._expect("the ground", TRIAL // 2, TRIAL // 2, (1.0, rest, rest))
+        self._expect(tr("the ground"), TRIAL // 2, TRIAL // 2, (1.0, rest, rest))
 
     def _trial_samples(self, want):
         gl = self.gl
@@ -928,7 +933,7 @@ class Painter:
             if self.depth_form or not gl.glGetError():
                 self.depth_form = form
                 return target
-        raise Unavailable("the view's depth cannot be read")
+        raise Unavailable(tr("the view's depth cannot be read"))
 
     def _mirror(self, want):
         gl = self.gl

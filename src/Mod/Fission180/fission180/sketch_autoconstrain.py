@@ -22,6 +22,7 @@ import time
 
 from . import log, warn
 from . import sketch_autoconstrain_core as core
+from .i18n import tr
 
 EXACT = 1e-3  # mm: what the drawing looks like already, without Modify Geometry
 BUDGET = 9.0  # seconds: a sketch of hundreds of curves gives what was found by then
@@ -353,10 +354,10 @@ def _search(doc, sketch, style, datum, tol, reach, deadline, fix=False):
         search = _Search(trial, reach, deadline)
         if not search.ok:
             raise AutoConstrainError(
-                "the sketch's own constraints do not fit together: fix those shown in red first"
+                tr("the sketch's own constraints do not fit together: fix those shown in red first")
             )
         if search.left == 0:  # (asked here: the open sketch's own DoF can be an old answer)
-            raise AutoConstrainError("the sketch is fully constrained already: nothing is missing")
+            raise AutoConstrainError(tr("the sketch is fully constrained already: nothing is missing"))
         search.take(core.relations(drawing, style))
         entries, late = trial.entries, search.late
         if style == core.SYMMETRIC and not any(
@@ -445,11 +446,11 @@ def propose(sketch, datum=core.ORIGIN, tolerance=0.0, styles=core.STYLES, fix_sp
     from . import preview
 
     if not sketch.GeometryCount:
-        raise AutoConstrainError("the sketch is empty: draw something first")
+        raise AutoConstrainError(tr("the sketch is empty: draw something first"))
     if tolerance < 0 or tolerance > MAX_TOLERANCE:
-        raise AutoConstrainError("the tolerance goes from 0 to %g mm" % MAX_TOLERANCE)
+        raise AutoConstrainError(tr("the tolerance goes from 0 to {most} mm", most="%g" % MAX_TOLERANCE))
     if datum != core.ORIGIN and datum not in read(sketch).points:
-        raise AutoConstrainError("the datum is a point of the sketch or its origin")
+        raise AutoConstrainError(tr("the datum is a point of the sketch or its origin"))
     tol = max(EXACT, float(tolerance))
     reach = 10 * EXACT if tolerance <= 0 else 3 * tol
     doc = _open_scratch()
@@ -475,7 +476,7 @@ def propose(sketch, datum=core.ORIGIN, tolerance=0.0, styles=core.STYLES, fix_sp
     if reason is not None:
         raise reason
     if not results:
-        raise AutoConstrainError("nothing was found to add")
+        raise AutoConstrainError(tr("nothing was found to add"))
     results.sort(key=lambda r: (r.left, core.counts(r.accepted)[1]))
     log(
         "AutoConstrain: %d result(s) for %s in %.1f s: %s"
@@ -529,7 +530,7 @@ def apply(sketch, result):
     first = len(sketch.Constraints)
     sketch.addConstraint([_constraint(args) for args in result.accepted])
     if sketch.solve() != 0 or sketch.ConflictingConstraints or sketch.RedundantConstraints:
-        raise AutoConstrainError("the sketch does not solve with this result")
+        raise AutoConstrainError(tr("the sketch does not solve with this result"))
     new = list(range(first, len(sketch.Constraints)))
     try:
         place_labels(sketch, first, result)
@@ -649,7 +650,7 @@ def curve_words(sketch, curves, limit=4):
     from . import sketch_explain, sketch_explain_core
 
     if not curves:
-        return "a curve"  # (FreeCAD did not say which)
+        return tr("a curve")  # (FreeCAD did not say which)
     names, _kinds = sketch_explain.names(sketch)
     return sketch_explain_core.join_list(
         [sketch_explain_core.curve_name(g, names) for g in curves], limit

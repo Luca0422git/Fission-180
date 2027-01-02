@@ -14,15 +14,11 @@ it in its dialog brings it up to date.
 import FreeCAD as App
 
 from . import log
+from .i18n import trn
 
 PROP = "Fission180SheetRules"
 OLD, TOLD, NOW = 0, 1, 2  # as it was, the person knows / with both
 _pending = {}  # {design: [labels]} said together, a moment after the recompute
-
-TEXT = (
-    "%s: made by an earlier version, %s stay%s as %s. The reliefs are a little better now (free of "
-    "the sheet beside a bend, no small teeth in a corner). To get them, edit %s and press OK."
-)
 
 
 def _set(obj, value):
@@ -75,9 +71,14 @@ def say(doc_name):
     labels = _pending.pop(doc_name, [])
     if not labels:
         return
-    one = len(labels) == 1
-    words = ("it", "s", "it was", "it") if one else ("they", "", "they were", "each")
-    text = TEXT % ((", ".join(labels),) + words)
+    text = trn(
+        "{names}: made by an earlier version, it stays as it was. The reliefs are a little better now (free of "
+        "the sheet beside a bend, no small teeth in a corner). To get them, edit it and press OK.",
+        "{names}: made by an earlier version, they stay as they were. The reliefs are a little better now (free of "
+        "the sheet beside a bend, no small teeth in a corner). To get them, edit each and press OK.",
+        len(labels),
+        names=", ".join(labels),
+    )
     try:
         if App.GuiUp:
             from .commands import tell

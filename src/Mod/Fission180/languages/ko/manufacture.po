@@ -1,0 +1,4412 @@
+# Fission 180 in Korean (한국어): manufacture.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "(FreeCAD says: {messages})"
+msgstr "(FreeCAD 메시지: {messages})"
+
+#: fission180/manufacture.py
+msgid "(no tool)"
+msgstr "(공구 없음)"
+
+#: fission180/manufacture.py
+msgid "2D Chamfer cannot follow {edges}: that is an inside corner (where a floor meets a wall), and a chamfer mill there would cut into the wall. Pick the top edge of the pocket or the outside edge you want chamfered."
+msgid_plural "2D Chamfer cannot follow {edges}: those are an inside corner (where a floor meets a wall), and a chamfer mill there would cut into the wall. Pick the top edge of the pocket or the outside edge you want chamfered."
+msgstr[0] "2D 모따기가 따라갈 수 없는 모서리: {edges}. 바닥과 벽이 만나는 안쪽 코너이므로 모따기 밀이 벽을 깎게 됩니다. 포켓의 위쪽 모서리나 모따기할 바깥쪽 모서리를 선택하세요."
+
+#: fission180/manufacture.py
+msgid "A spot drill only marks where a hole begins: pick a drill for a hole {depth} mm deep (Tool tab), or raise the Bottom Height."
+msgstr "스폿 드릴은 구멍이 시작되는 위치만 표시합니다. {depth} mm 깊이의 구멍에는 드릴을 선택하거나(공구 탭) 하단 높이를 올리세요."
+
+#: fission180/manufacture.py
+msgid "A thread mill cuts only the thread: make the hole (Drill, Bore), or clear round the boss, with an operation before this one."
+msgstr "나사산 밀은 나사산만 깎습니다. 이 가공 작업 앞에 구멍을 만들거나(드릴, 보링) 보스 둘레를 깎아 내는 가공 작업을 추가하세요."
+
+#: fission180/manufacture.py
+msgid "A {before} mm tool leaves nothing there that this tool could take: there is no rest to machine."
+msgstr "{before} mm 공구를 사용한 뒤에는 이 공구로 깎을 부분이 남지 않습니다. 잔삭할 소재가 없습니다."
+
+#: fission180/manufacture.py
+msgid "Custom thread"
+msgstr "사용자 지정 나사산"
+
+#: fission180/manufacture.py
+msgid "Entry position {number} is not on the picked contour (it is {distance} mm away): click on the contour's edge, or take the positions away with the X of Entry Positions."
+msgstr "진입 위치 {number}번이 선택한 윤곽 위에 있지 않습니다({distance} mm 떨어짐). 윤곽의 모서리를 클릭하거나 진입 위치의 X로 위치를 지우세요."
+
+#: fission180/manufacture.py
+msgid "Fission 180 could not find its command-line program (FreeCADCmd), which makes the toolpaths. Reinstall Fission 180."
+msgstr "공구경로를 만드는 Fission 180의 명령줄 프로그램(FreeCADCmd)을 찾지 못했습니다. Fission 180을 다시 설치하세요."
+
+#: fission180/manufacture.py
+msgid "FreeCAD's toolpath engine failed: {reason}"
+msgstr "FreeCAD의 공구경로 엔진이 실패했습니다: {reason}"
+
+#: fission180/manufacture.py
+msgid "FreeCAD's toolpath engine stopped without a result (it may have crashed on this shape)."
+msgstr "FreeCAD의 공구경로 엔진이 결과 없이 중지되었습니다(이 형상에서 비정상 종료되었을 수 있습니다)."
+
+#: fission180/manufacture.py
+msgid "Generating"
+msgstr "생성하는 중"
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "Generating the toolpath..."
+msgstr "공구경로를 생성하는 중..."
+
+#: fission180/manufacture.py
+msgid "G{number}, origin: {origin}"
+msgstr "G{number}, 원점: {origin}"
+
+#: fission180/manufacture.py
+msgid "Machine the Other Side puts the tool on the part's side of the picked loop: it would cut into the part. Fission 180 already keeps the tool on the waste side (outside an outline, inside a hole or pocket): untick Machine the Other Side."
+msgstr "반대쪽 가공을 사용하면 공구가 선택한 루프에서 부품 쪽에 놓여 부품을 깎게 됩니다. Fission 180은 이미 공구를 버리는 쪽(외형의 바깥쪽, 구멍이나 포켓의 안쪽)에 둡니다. 반대쪽 가공을 체크 해제하세요."
+
+#: fission180/manufacture.py
+msgid "Needs regenerating"
+msgstr "다시 생성해야 함"
+
+#: fission180/manufacture.py
+msgid "No cut of this operation lies inside its Machining Boundary: make it bigger, or look at the Bottom Height."
+msgstr "이 가공 작업에서 가공 경계 안에 있는 절삭이 없습니다. 경계를 더 크게 하거나 하단 높이를 확인하세요."
+
+#: fission180/manufacture.py
+#: fission180/simulation.py
+#: fission180/surfmod.py
+msgid "no reason given"
+msgstr "알려진 이유 없음"
+
+#: fission180/manufacture.py
+msgid "No room for this tool inside the Machining Boundary: make the boundary bigger (Additional Offset), let the tool stand outside it, or take a smaller tool."
+msgstr "가공 경계 안에 이 공구가 들어갈 공간이 없습니다. 경계를 더 크게 하거나(추가 오프셋), 공구가 경계 바깥에 놓이게 하거나, 더 작은 공구를 사용하세요."
+
+#: fission180/manufacture.py
+msgid "No toolpath yet"
+msgstr "아직 공구경로 없음"
+
+#: fission180/manufacture.py
+msgid "Nothing is left there that this tool could take: there is no rest to machine."
+msgstr "이 공구로 깎을 부분이 남아 있지 않습니다. 잔삭할 소재가 없습니다."
+
+#: fission180/manufacture.py
+msgid "Nothing of the part lies below the Top Height: raise it (Heights tab)."
+msgstr "상단 높이 아래에 부품이 없습니다. 상단 높이를 올리세요(높이 탭)."
+
+#: fission180/manufacture.py
+msgid "Nothing usable is selected."
+msgstr "사용할 수 있는 선택 항목이 없습니다."
+
+#: fission180/manufacture.py
+msgid "Origin Selected point: click a corner, an edge or a face for the origin."
+msgstr "원점 “선택한 점”: 원점으로 사용할 꼭짓점, 모서리 또는 면을 클릭하세요."
+
+#: fission180/manufacture.py
+msgid "Pick a face or a straight edge for the direction."
+msgstr "방향으로 사용할 면이나 직선 모서리를 선택하세요."
+
+#: fission180/manufacture.py
+msgid "Preparing"
+msgstr "준비하는 중"
+
+#: fission180/manufacture.py
+msgid "Rest Machining From Operations Before: there is no operation before this one. Pick From Tool (Geometry tab), or move it down in the browser."
+msgstr "잔삭 가공 “앞 가공 작업 기준”: 이 가공 작업 앞에 다른 가공 작업이 없습니다. “공구 기준”을 선택하거나(형상 탭) 브라우저에서 이 가공 작업을 아래로 이동하세요."
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "Rest Machining is for a smaller tool than the one before: that was {before} mm and this one is {now} mm (Geometry tab)."
+msgstr "잔삭 가공은 앞의 공구보다 작은 공구에 사용합니다. 앞의 공구는 {before} mm, 이 공구는 {now} mm입니다(형상 탭)."
+
+#: fission180/manufacture.py
+msgid "Some strokes are wider than this tool cuts at the Bottom Height: their sides are carved and the middle is left standing. Clear it with a 2D Pocket, lower the Bottom Height or take a bigger chamfer mill."
+msgstr "일부 획이 하단 높이에서 이 공구가 깎는 너비보다 넓습니다. 획의 양옆만 깎이고 가운데는 남습니다. 2D 포켓으로 가운데를 가공하거나, 하단 높이를 낮추거나, 더 큰 모따기 밀을 사용하세요."
+
+#: fission180/manufacture.py
+msgid "Stock From preceding setup: the setups take their stock in a circle."
+msgstr "소재 모드 “이전 셋업에서”: 셋업들이 서로의 소재를 순환하여 사용합니다."
+
+#: fission180/manufacture.py
+msgid "Stock From preceding setup: this is the first setup, there is none before it. Pick another stock mode, or make the first setup first."
+msgstr "소재 모드 “이전 셋업에서”: 첫 번째 셋업이므로 이전 셋업이 없습니다. 다른 소재 모드를 선택하거나 먼저 첫 셋업을 만드세요."
+
+#: fission180/manufacture.py
+msgid "Stock From preceding setup: {note}"
+msgstr "소재 모드 “이전 셋업에서”: {note}"
+
+#: fission180/manufacture.py
+msgid "Stock From solid: pick the body that is the stock."
+msgstr "소재 모드 “솔리드에서”: 소재로 사용할 바디를 선택하세요."
+
+#: fission180/manufacture.py
+msgid "suppressed"
+msgstr "억제됨"
+
+#: fission180/manufacture.py
+msgid "Tab position {number} is not on the picked contour (it is {distance} mm away): click on the contour's edge, or take the positions away with the X of Tab Positions."
+msgstr "고정 탭 위치 {number}번이 선택한 윤곽 위에 있지 않습니다({distance} mm 떨어짐). 윤곽의 모서리를 클릭하거나 고정 탭 위치의 X로 위치를 지우세요."
+
+#: fission180/manufacture.py
+msgid "The Bottom Height is {depth} mm below the stock: the tool would cut into what the stock lies on."
+msgstr "하단 높이가 소재보다 {depth} mm 아래에 있습니다. 공구가 소재 아래의 받침을 깎게 됩니다."
+
+#: fission180/manufacture.py
+msgid "The cut is {depth} mm deep but the tool's flutes are {length} mm long."
+msgstr "절삭 깊이는 {depth} mm인데 공구의 날 길이는 {length} mm입니다."
+
+#: fission180/manufacture.py
+msgid "The drill ({drill} mm) is wider than the {hole} mm hole: it would make the hole {drill} mm wide. Pick a drill of {hole} mm or less."
+msgstr "드릴({drill} mm)이 {hole} mm 구멍보다 넓어 구멍이 {drill} mm로 커집니다. {hole} mm 이하의 드릴을 선택하세요."
+
+#: fission180/manufacture.py
+msgid "The drill goes {depth} mm deep into material but its flutes are {length} mm long: chips cannot get out and its shank rubs the hole. Pick a longer drill."
+msgstr "드릴이 소재 안으로 {depth} mm 들어가는데 날 길이는 {length} mm입니다. 칩이 빠져나오지 못하고 섕크가 구멍에 쓸립니다. 더 긴 드릴을 선택하세요."
+
+#: fission180/manufacture.py
+msgid "the edges of {face}"
+msgstr "{face}의 모서리"
+
+#: fission180/manufacture.py
+msgid "The engine's result could not be read: {error}"
+msgstr "엔진의 결과를 읽지 못했습니다. {error}"
+
+#: fission180/manufacture.py
+msgid "The Feed Height ({height} mm) is inside the stock (its top is at {top} mm): each hole is drilled from {start} mm, so the drill does not go down into material at rapid speed. Face the stock first and lower the Feed Height to drill faster."
+msgstr "이송 높이({height} mm)가 소재 안에 있습니다(소재 상단: {top} mm). 드릴이 급속 이송으로 소재에 들어가지 않도록 각 구멍을 {start} mm부터 뚫습니다. 더 빨리 뚫으려면 먼저 소재를 면삭하고 이송 높이를 낮추세요."
+
+#: fission180/manufacture.py
+msgid "The Machining Boundary has no room for this tool: make it bigger, or set the Tool Containment to Tool Center On It."
+msgstr "가공 경계 안에 이 공구가 들어갈 공간이 없습니다. 경계를 더 크게 하거나 공구 제한을 “공구 중심을 경계에”로 설정하세요."
+
+#: fission180/manufacture.py
+msgid "The model reaches into the tube's bore ({volume} mm3 of it): make the Inner Diameter smaller."
+msgstr "모델이 튜브 구멍 안으로 들어갑니다(들어간 부피 {volume} mm3). 안지름을 더 작게 하세요."
+
+#: fission180/manufacture.py
+msgid "The model touches the tube's bore: nothing is left there to machine. Make the Inner Diameter a little smaller."
+msgstr "모델이 튜브 구멍에 닿아 있어 그곳에는 가공할 소재가 없습니다. 안지름을 조금 더 작게 하세요."
+
+#: fission180/manufacture.py
+msgid "The operation has no setup any more."
+msgstr "이 가공 작업이 속한 셋업이 더 이상 없습니다."
+
+#: fission180/manufacture.py
+msgid "The output folder does not exist: {folder}"
+msgstr "출력 폴더가 없습니다: {folder}"
+
+#: fission180/manufacture.py
+msgid "The output folder of {program} does not exist: choose one."
+msgstr "“{program}” 프로그램의 출력 폴더가 없습니다. 폴더를 선택하세요."
+
+#: fission180/manufacture.py
+msgid "The part is wider just above the {diameter} mm boss ({face}): the tool cannot reach it from this side. Machine it in a setup from the other side (Setup > Flip Z)."
+msgstr "{diameter} mm 보스({face}) 바로 위에서 부품이 더 넓어지므로 이쪽에서는 공구가 닿을 수 없습니다. 반대쪽에서 가공하는 셋업을 사용하세요(셋업 > Z 반전)."
+
+#: fission180/manufacture.py
+msgid "The picked edges are not a whole loop, and FreeCAD's 2D Contour follows an open edge only down from it: set the Bottom Height lower than the edge (Heights tab: Selected contour(s) with an offset of, say, -2 mm), or pick the whole loop (one click on an edge takes its loop)."
+msgstr "선택한 모서리가 전체 루프가 아닙니다. FreeCAD의 2D 윤곽은 열린 모서리를 그 모서리보다 아래에서만 따라갑니다. 하단 높이를 모서리보다 낮게 설정하거나(높이 탭: 선택한 윤곽, 오프셋은 예를 들어 -2 mm) 루프 전체를 선택하세요(모서리를 한 번 클릭하면 루프가 선택됩니다)."
+
+#: fission180/manufacture.py
+msgid "The post processor gave nothing back."
+msgstr "포스트 프로세서가 아무 결과도 내보내지 않았습니다."
+
+#: fission180/manufacture.py
+msgid "The setup could not be prepared: {error}"
+msgstr "셋업을 준비하지 못했습니다. {error}"
+
+#: fission180/manufacture.py
+msgid "The spot drill ({drill} mm) is wider than the {hole} mm hole and goes {depth} mm into it: past its {point} mm point it cuts the hole {drill} mm wide. A spot drill only marks where the hole starts: set the Bottom Height from the Hole top, about {down} mm down (Heights tab), or pick a narrower spot drill."
+msgstr "스폿 드릴({drill} mm)이 {hole} mm 구멍보다 넓고 {depth} mm까지 들어갑니다. {point} mm 길이의 뾰족한 끝을 지나면 구멍이 {drill} mm 너비로 깎입니다. 스폿 드릴은 구멍이 시작되는 위치만 표시합니다. 하단 높이를 구멍 상단에서 약 {down} mm 아래로 설정하거나(높이 탭) 더 좁은 스폿 드릴을 선택하세요."
+
+#: fission180/manufacture.py
+msgid "The tap goes {depth} mm deep into material but its flutes are {length} mm long: chips cannot get out and its shank rubs the hole. Pick a longer tap."
+msgstr "탭이 소재 안으로 {depth} mm 들어가는데 날 길이는 {length} mm입니다. 칩이 빠져나오지 못하고 섕크가 구멍에 쓸립니다. 더 긴 탭을 선택하세요."
+
+#: fission180/manufacture.py
+msgid "The tool ({tool} mm) does not fit into the {hole} mm hole: pick a smaller tool."
+msgstr "공구({tool} mm)가 {hole} mm 구멍에 들어가지 않습니다. 더 작은 공구를 선택하세요."
+
+#: fission180/manufacture.py
+msgid "The tool does not fit beside a picked curve on this side: use the other side or a smaller tool."
+msgstr "선택한 곡선의 이쪽 옆에는 공구가 들어가지 않습니다. 반대쪽을 사용하거나 더 작은 공구를 사용하세요."
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "The toolpath could not be made"
+msgstr "공구경로를 만들지 못함"
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "The toolpath could not be made: {reason}"
+msgstr "공구경로를 만들지 못했습니다: {reason}"
+
+#: fission180/manufacture.py
+msgid "The toolpath engine could not start: {error}"
+msgstr "공구경로 엔진을 시작하지 못했습니다. {error}"
+
+#: fission180/manufacture.py
+msgid "The toolpath engine did not finish in {minutes} minutes and was stopped."
+msgstr "공구경로 엔진이 {minutes}분 안에 끝나지 않아 중지되었습니다."
+
+#: fission180/manufacture.py
+msgid "The {diameter} mm hole ({face}) opens on the other side of the part: from this setup's side the tool would go through the part to reach it. Machine it in a setup from that side (Setup > Flip Z)."
+msgstr "{diameter} mm 구멍({face})은 부품의 반대쪽으로 열려 있습니다. 이 셋업의 방향에서는 공구가 부품을 뚫고 지나가야 닿을 수 있습니다. 반대쪽에서 가공하는 셋업을 사용하세요(셋업 > Z 반전)."
+
+#: fission180/manufacture.py
+msgid "The {post} post processor failed: {reason}"
+msgstr "{post} 포스트 프로세서가 실패했습니다: {reason}"
+
+#: fission180/manufacture.py
+msgid "There is no operation to post: add one to {setup} first (or unsuppress them)."
+msgstr "포스트 출력할 가공 작업이 없습니다. 먼저 “{setup}” 셋업에 가공 작업을 추가하세요(또는 억제를 해제하세요)."
+
+#: fission180/manufacture.py
+msgid "There is no operation to post: pick at least one."
+msgstr "포스트 출력할 가공 작업이 없습니다. 하나 이상 선택하세요."
+
+#: fission180/manufacture.py
+msgid "There is no operation to simulate in {setup}."
+msgstr "“{setup}” 셋업에 시뮬레이션할 가공 작업이 없습니다."
+
+#: fission180/manufacture.py
+msgid "There is no solid body to machine: model the part first."
+msgstr "가공할 솔리드 바디가 없습니다. 먼저 부품을 모델링하세요."
+
+#: fission180/manufacture.py
+msgid "Unknown operation."
+msgstr "알 수 없는 가공 작업입니다."
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "Unknown post processor {name}."
+msgstr "알 수 없는 포스트 프로세서: {name}."
+
+#: fission180/manufacture.py
+msgid "V-Carve needs closed outlines, and the picked curves close none: close them in the sketch, or untick V-Carve (Passes tab) to follow the lines as they are."
+msgstr "V 카빙에는 닫힌 외형이 필요하지만 선택한 곡선은 닫혀 있지 않습니다. 스케치에서 곡선을 닫거나, 선을 그대로 따라가려면 V 카빙을 체크 해제하세요(패스 탭)."
+
+#: fission180/manufacture.py
+msgid "What was picked for the setup's orientation is gone (the design changed): edit the setup and pick it again."
+msgstr "셋업의 방향으로 선택한 항목이 없어졌습니다(디자인이 변경됨). 셋업을 편집하여 다시 선택하세요."
+
+#: fission180/manufacture.py
+msgid "What was picked for the setup's origin is gone (the design changed): edit the setup and pick it again."
+msgstr "셋업의 원점으로 선택한 항목이 없어졌습니다(디자인이 변경됨). 셋업을 편집하여 다시 선택하세요."
+
+#: fission180/manufacture.py
+msgid "What was picked for this operation is gone (the design changed): pick again on the Geometry tab."
+msgstr "이 가공 작업에 선택한 항목이 없어졌습니다(디자인이 변경됨). 형상 탭에서 다시 선택하세요."
+
+#: fission180/manufacture.py
+msgid "{edges} is no closed loop: click the pocket's floor, or one edge of its outline (the click takes the whole loop)."
+msgid_plural "{edges} are no closed loop: click the pocket's floor, or one edge of its outline (the click takes the whole loop)."
+msgstr[0] "{edges}: 닫힌 루프가 아닙니다. 포켓의 바닥이나 외형의 모서리 하나를 클릭하세요(클릭하면 루프 전체가 선택됩니다)."
+
+#: fission180/manufacture.py
+msgid "{face} faces away from the tool (it is seen from below in this setup): {operation} cannot reach it from this side. Pick a floor that faces up, or machine it in a setup from the other side (Setup > Flip Z)."
+msgstr "{face}: 공구의 반대쪽을 향하고 있습니다(이 셋업에서는 아래쪽을 봅니다). {operation} 작업이 이쪽에서 닿을 수 없습니다. 위를 향한 바닥을 선택하거나 반대쪽에서 가공하는 셋업을 사용하세요(셋업 > Z 반전)."
+
+#: fission180/manufacture.py
+msgid "{face} is not a flat face at right angles to the tool: for a contour pick a flat face or the edges to follow."
+msgstr "{face}: 공구에 직각인 평평한 면이 아닙니다. 윤곽에는 평평한 면이나 따라갈 모서리를 선택하세요."
+
+#: fission180/manufacture.py
+msgid "{face} is not a flat face at right angles to the tool: pick the pocket's floor or its top edge."
+msgstr "{face}: 공구에 직각인 평평한 면이 아닙니다. 포켓의 바닥이나 위쪽 모서리를 선택하세요."
+
+#: fission180/manufacture.py
+msgid "{n} of the picked sketch curves is gone (the sketch changed): pick again on the Geometry tab."
+msgid_plural "{n} of the picked sketch curves are gone (the sketch changed): pick again on the Geometry tab."
+msgstr[0] "선택한 스케치 곡선 중 {n}개가 없어졌습니다(스케치가 변경됨). 형상 탭에서 다시 선택하세요."
+
+#: fission180/manufacture.py
+msgid "{n} of the picks is gone (the design changed): pick again on the Geometry tab."
+msgid_plural "{n} of the picks are gone (the design changed): pick again on the Geometry tab."
+msgstr[0] "선택한 항목 중 {n}개가 없어졌습니다(디자인이 변경됨). 형상 탭에서 다시 선택하세요."
+
+#: fission180/manufacture.py
+msgid "{n} of the picks is no round hole along the tool axis and is left out."
+msgid_plural "{n} of the picks are no round hole along the tool axis and are left out."
+msgstr[0] "선택한 항목 중 {n}개는 공구 축 방향의 둥근 구멍이 아니므로 제외됩니다."
+
+#: fission180/manufacture.py
+msgid "{n} thread side by side, custom"
+msgid_plural "{n} threads side by side, custom"
+msgstr[0] "{n}줄 나사, 사용자 지정"
+
+#: fission180/manufacture.py
+msgid "{n} thread side by side, {thread}"
+msgid_plural "{n} threads side by side, {thread}"
+msgstr[0] "{n}줄 나사, {thread}"
+
+#: fission180/manufacture.py
+msgid "{operations} has no up-to-date toolpath: generate it first."
+msgid_plural "{operations} have no up-to-date toolpath: generate them first."
+msgstr[0] "{operations}: 최신 공구경로가 없습니다. 먼저 생성하세요."
+
+#: fission180/manufacture.py
+msgid "{operations} taps, but {reason}. Post it with Fanuc, Centroid or LinuxCNC (which taps with G33.1)."
+msgid_plural "{operations} tap, but {reason}. Post it with Fanuc, Centroid or LinuxCNC (which taps with G33.1)."
+msgstr[0] "{operations}: 탭 가공을 사용하지만 {reason}. Fanuc, Centroid 또는 LinuxCNC(G33.1로 탭 가공)로 포스트 출력하세요."
+
+#: fission180/manufacture.py
+msgid "{operations} uses cutter compensation in the control (G41 / G42), but {reason}. Post it with LinuxCNC, Mach3 / Mach4 or Fanuc, or set its Compensation Type to In computer."
+msgid_plural "{operations} use cutter compensation in the control (G41 / G42), but {reason}. Post it with LinuxCNC, Mach3 / Mach4 or Fanuc, or set its Compensation Type to In computer."
+msgstr[0] "{operations}: 컨트롤러의 공구경 보정(G41 / G42)을 사용하지만 {reason}. LinuxCNC, Mach3 / Mach4 또는 Fanuc으로 포스트 출력하거나 보정 유형을 컴퓨터 보정으로 설정하세요."
+
+#: fission180/manufacture.py
+msgid "{operation} does not take sketch curves: pick faces of the part."
+msgstr "{operation}: 스케치 곡선을 사용할 수 없습니다. 부품의 면을 선택하세요."
+
+#: fission180/manufacture.py
+msgid "{operation} does not take sketch curves: pick holes of the part."
+msgstr "{operation}: 스케치 곡선을 사용할 수 없습니다. 부품의 구멍을 선택하세요."
+
+#: fission180/manufacture.py
+msgid "{operation} has no toolpath: {reason}"
+msgstr "{operation}: 공구경로가 없습니다. {reason}"
+
+#: fission180/manufacture.py
+#: fission180/manufacture_templates.py
+msgid "{operation} is not available. {reason}"
+msgstr "{operation}: 사용할 수 없습니다. {reason}"
+
+#: fission180/manufacture.py
+msgid "{pick} is not level (at right angles to the tool): V-Carve needs a flat area."
+msgstr "{pick}: 수평이 아닙니다(공구에 직각이어야 합니다). V 카빙에는 평평한 영역이 필요합니다."
+
+#: fission180/manufacture.py
+msgid "{program} has no operation to post: pick some in its Operations tab (suppressed ones are left out)."
+msgstr "“{program}” 프로그램에 포스트 출력할 가공 작업이 없습니다. 가공 작업 탭에서 선택하세요(억제된 가공 작업은 제외됩니다)."
+
+#: fission180/manufacture.py
+msgid "{setup} cuts its whole stock away, so its whole stock is used."
+msgstr "“{setup}” 셋업이 소재를 모두 깎아 없애므로 소재 전체를 사용합니다."
+
+#: fission180/manufacture.py
+msgid "{setup} has no operation yet, so its whole stock is used."
+msgstr "“{setup}” 셋업에 아직 가공 작업이 없으므로 소재 전체를 사용합니다."
+
+#: fission180/manufacture.py
+msgid "{setup}'s toolpaths are not all up to date ({operations}), so its whole stock is used: generate them to start from what they leave."
+msgstr "“{setup}” 셋업에 최신이 아닌 공구경로가 있어({operations}) 소재 전체를 사용합니다. 그 셋업에서 남긴 소재로 시작하려면 공구경로를 생성하세요."
+
+#: fission180/manufacture.py
+msgid "{thread}: pitch {pitch} mm, left hand, {depth} mm deep, {length} mm long."
+msgstr "{thread}: 피치 {pitch} mm, 왼나사, 깊이 {depth} mm, 길이 {length} mm."
+
+#: fission180/manufacture.py
+msgid "{thread}: pitch {pitch} mm, right hand, {depth} mm deep, {length} mm long."
+msgstr "{thread}: 피치 {pitch} mm, 오른나사, 깊이 {depth} mm, 길이 {length} mm."
+
+#: fission180/manufacture_browser.py
+msgid "Double-click to edit the setup"
+msgstr "셋업을 편집하려면 더블클릭하세요"
+
+#: fission180/manufacture_browser.py
+msgid "Duplicate {name}"
+msgstr "{name} 복제"
+
+#: fission180/manufacture_browser.py
+msgid "Every toolpath is up to date."
+msgstr "모든 공구경로가 최신입니다."
+
+#: fission180/manufacture_browser.py
+msgid "Move {name} Down"
+msgstr "{name} 아래로 이동"
+
+#: fission180/manufacture_browser.py
+msgid "Move {name} Up"
+msgstr "{name} 위로 이동"
+
+#: fission180/manufacture_browser.py
+msgid "Suppress {name}"
+msgstr "{name} 억제"
+
+#: fission180/manufacture_browser.py
+msgid "The active setup: new operations go into it."
+msgstr "활성 셋업입니다. 새 가공 작업은 여기에 추가됩니다."
+
+#: fission180/manufacture_browser.py
+msgid "There is nothing to generate: every operation here is suppressed."
+msgstr "생성할 항목이 없습니다. 여기의 모든 가공 작업이 억제되어 있습니다."
+
+#: fission180/manufacture_browser.py
+msgid "Unsuppress {name}"
+msgstr "{name} 억제 해제"
+
+#: fission180/manufacture_browser.py
+msgid "{file}, {post}: {n} operation. Double-click to edit, right-click to post"
+msgid_plural "{file}, {post}: {n} operations. Double-click to edit, right-click to post"
+msgstr[0] "{file}, {post}: 가공 작업 {n}개. 편집하려면 더블클릭, 포스트 출력하려면 마우스 오른쪽 버튼으로 클릭하세요"
+
+#: fission180/manufacture_browser.py
+msgid "{name} (generating...)"
+msgstr "{name}(생성 중...)"
+
+#: fission180/manufacture_browser.py
+msgid "{name} is already first."
+msgstr "{name}: 이미 맨 처음입니다."
+
+#: fission180/manufacture_browser.py
+msgid "{name} is already last."
+msgstr "{name}: 이미 맨 마지막입니다."
+
+#: fission180/manufacture_browser.py
+msgid "{operation}. Machining time {time}, cutting distance {distance} mm"
+msgstr "{operation}. 가공 시간 {time}, 절삭 거리 {distance} mm"
+
+#: fission180/manufacture_check.py
+msgid "Check its picks, heights, tool and stock to leave."
+msgstr "선택 항목, 높이, 공구, 가공 여유를 확인하세요."
+
+#: fission180/manufacture_check.py
+msgid "Right only if that mark is meant and is not drawn in the model; else raise its Bottom Height or pick a smaller tool."
+msgstr "일부러 만든 자국이고 모델에 그려져 있지 않을 때만 올바릅니다. 그렇지 않으면 하단 높이를 올리거나 더 작은 공구를 선택하세요."
+
+#: fission180/manufacture_check.py
+msgid "simulating {operation}"
+msgstr "{operation} 시뮬레이션 중"
+
+#: fission180/manufacture_check.py
+msgid "up to {deepest} mm deep over {area} mm2, the deepest at ({point})"
+msgstr "최대 깊이 {deepest} mm, 면적 {area} mm2, 가장 깊은 위치 ({point})"
+
+#: fission180/manufacture_check.py
+msgid "{operation} cuts into the part: {how}."
+msgstr "{operation}: 부품을 깎습니다. {how}."
+
+#: fission180/manufacture_check.py
+msgid "{operation} cuts {depth} mm deep and {width} mm wide in one pass at ({point}), and its tool is {diameter} mm wide: it may break. Take the material away first (Face, 2D or 3D Adaptive Clearing) or cut in steps."
+msgstr "{operation}: ({point}) 위치에서 한 패스에 깊이 {depth} mm, 너비 {width} mm로 깎는데 공구의 지름은 {diameter} mm입니다. 공구가 부러질 수 있습니다. 먼저 소재를 제거하거나(면삭, 2D 또는 3D 적응형 황삭) 여러 단계로 나누어 깎으세요."
+
+#: fission180/manufacture_check.py
+msgid "{operation} cuts {depth} mm deep in one pass and its tool's stepdown is {step} mm: Multiple Depths (Passes tab) takes it in steps."
+msgstr "{operation}: 한 패스에 {depth} mm 깊이로 깎지만 공구의 스텝다운은 {step} mm입니다. 다중 깊이(패스 탭)를 사용하면 여러 단계로 나누어 깎습니다."
+
+#: fission180/manufacture_check.py
+msgid "{operation} goes straight down {depth} mm into solid material, and its tool is {diameter} mm wide: an end mill cuts badly downwards and breaks. Take the stock above away first (Face), use Multiple Depths, or a Helix ramp."
+msgstr "{operation}: 속이 찬 소재 안으로 {depth} mm를 똑바로 내려가는데 공구의 지름은 {diameter} mm입니다. 엔드밀은 아래 방향으로 잘 깎지 못해 부러집니다. 먼저 위쪽 소재를 제거하거나(면삭) 다중 깊이 또는 헬릭스 경사 진입을 사용하세요."
+
+#: fission180/manufacture_check.py
+msgid "{operation} goes {depth} mm below the stock: keep that clear (a board under it, no vise parallels there)."
+msgstr "{operation}: 소재보다 {depth} mm 아래까지 내려갑니다. 그 공간을 비워 두세요(아래에 판을 받치고, 그 위치에 바이스 평행대를 두지 마세요)."
+
+#: fission180/manufacture_check.py
+msgid "{operation} moves into the stock at rapid speed ({depth} mm deep at {point}): raise its Retract / Feed Height or change the order."
+msgstr "{operation}: 급속 이송으로 소재 안으로 들어갑니다({point} 위치에서 {depth} mm 깊이). 후퇴 높이 / 이송 높이를 올리거나 순서를 변경하세요."
+
+#: fission180/manufacture_check.py
+msgid "{operation} runs into solid material: its hole is not drilled as wide or as deep before it (a tap breaks). Drill it first, deeper than the tap goes."
+msgstr "{operation}: 속이 찬 소재에 부딪힙니다. 앞에서 뚫은 구멍의 너비나 깊이가 부족합니다(탭이 부러집니다). 먼저 탭이 들어가는 깊이보다 깊게 구멍을 뚫으세요."
+
+#: fission180/manufacture_check.py
+msgid "{operation}: the tool's holder runs into the stock, {depth} mm deep at {point} (only the flutes cut): use a longer tool, or clear the stock above first."
+msgstr "{operation}: 공구 홀더가 {point} 위치에서 소재에 {depth} mm 깊이로 부딪힙니다(날만 절삭할 수 있습니다). 더 긴 공구를 사용하거나 먼저 위쪽 소재를 제거하세요."
+
+#: fission180/manufacture_check.py
+msgid "{operation}: the tool's shaft runs into the stock, {depth} mm deep at {point} (only the flutes cut): use a longer tool, or clear the stock above first."
+msgstr "{operation}: 공구 섕크가 {point} 위치에서 소재에 {depth} mm 깊이로 부딪힙니다(날만 절삭할 수 있습니다). 더 긴 공구를 사용하거나 먼저 위쪽 소재를 제거하세요."
+
+#: fission180/manufacture_check.py
+msgid "{operation}: the tool's shoulder runs into the stock, {depth} mm deep at {point} (only the flutes cut): use a longer tool, or clear the stock above first."
+msgstr "{operation}: 공구 숄더가 {point} 위치에서 소재에 {depth} mm 깊이로 부딪힙니다(날만 절삭할 수 있습니다). 더 긴 공구를 사용하거나 먼저 위쪽 소재를 제거하세요."
+
+#: fission180/manufacture_check.py
+msgid "{setup} was not compared with the part: Simulate does that."
+msgstr "“{setup}” 셋업을 부품과 비교하지 않았습니다. 비교하려면 가공 시뮬레이션을 사용하세요."
+
+#: fission180/manufacture_core.py
+msgid "(Keep Tool Down is on: it crosses what is already cut.)"
+msgstr "(공구 내린 상태 유지가 켜져 있어 이미 깎은 곳을 가로지릅니다.)"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "2D Adaptive Clearing"
+msgstr "2D 적응형 황삭"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "2D Chamfer"
+msgstr "2D 모따기"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "2D Contour"
+msgstr "2D 윤곽"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "2D Pocket"
+msgstr "2D 포켓"
+
+#: fission180/manufacture_core.py
+msgid "3D Adaptive Clearing is made by a FreeCAD feature that FreeCAD itself calls experimental: run Simulate (ACTIONS > Simulate) and check for rapid moves into the stock and cuts into the part before you machine it."
+msgstr "3D 적응형 황삭은 FreeCAD에서도 실험적이라고 밝힌 기능으로 만듭니다. 가공하기 전에 가공 시뮬레이션(실행 > 가공 시뮬레이션)을 실행하여 소재로 들어가는 급속 이송과 부품을 깎는 부분이 없는지 확인하세요."
+
+#: fission180/manufacture_core.py
+msgid "3D printing goes through File > 3D Print (your slicer)."
+msgstr "3D 프린트는 파일 > 3D 프린트(사용 중인 슬라이서)를 사용하세요."
+
+#: fission180/manufacture_core.py
+msgid "3D-printer boards used as routers (Marlin firmware)"
+msgstr "라우터로 사용하는 3D 프린터 보드(Marlin 펌웨어)"
+
+#: fission180/manufacture_core.py
+msgid "A box needs six numbers."
+msgstr "상자에는 숫자 여섯 개가 필요합니다."
+
+#: fission180/manufacture_core.py
+msgid "A feedrate ({feed} mm/min) is more than the setup's machine reaches ({most} mm/min)."
+msgstr "이송 속도({feed} mm/min)가 셋업에 지정한 기계의 최댓값({most} mm/min)보다 높습니다."
+
+#: fission180/manufacture_core.py
+msgid "A Fusion extension; FreeCAD's engine has none."
+msgstr "Fusion의 확장 기능입니다. FreeCAD의 엔진에는 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "A tab position is a point [x, y, z]."
+msgstr "고정 탭 위치는 점 [x, y, z]로 지정합니다."
+
+#: fission180/manufacture_core.py
+msgid "A tab's width and height must be more than 0."
+msgstr "고정 탭의 너비와 높이는 0보다 커야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "A tap does not go through the bottom: untick Drill Tip Through Bottom."
+msgstr "탭 공구는 바닥을 관통하지 않습니다. 드릴 끝 바닥 관통을 체크 해제하세요."
+
+#: fission180/manufacture_core.py
+msgid "A tap is right hand or left hand."
+msgstr "탭은 오른나사 또는 왼나사여야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "A tap needs its pitch (mm a turn), more than 0 and at most half its diameter."
+msgstr "탭에는 피치(한 바퀴에 이동하는 mm)가 필요합니다. 0보다 크고 지름의 절반 이하여야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "A tap only taps: set the Cycle Type to Tapping (Passes tab)."
+msgstr "탭 공구로는 탭 가공만 할 수 있습니다. 사이클 유형을 탭 가공으로 설정하세요(패스 탭)."
+
+#: fission180/manufacture_core.py
+msgid "A tool has at least one flute."
+msgstr "공구에는 날이 하나 이상 있어야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "A tube's inner diameter is more than 0 and less than its diameter."
+msgstr "튜브의 안지름은 0보다 크고 바깥지름보다 작아야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "Acrylic and plastics"
+msgstr "아크릴 및 플라스틱"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Adaptive Clearing"
+msgstr "적응형 황삭"
+
+#: fission180/manufacture_core.py
+msgid "Add stock to all sides"
+msgstr "모든 면에 소재 추가"
+
+#: fission180/manufacture_core.py
+msgid "Add stock to sides and top-bottom"
+msgstr "옆면과 위아래에 소재 추가"
+
+#: fission180/manufacture_core.py
+msgid "Additive"
+msgstr "적층"
+
+#: fission180/manufacture_core.py
+#: fission180/simulation_core.py
+msgid "Aluminum"
+msgstr "알루미늄"
+
+#: fission180/manufacture_core.py
+msgid "At least one tab."
+msgstr "고정 탭이 하나 이상 필요합니다."
+
+#: fission180/manufacture_core.py
+msgid "At points"
+msgstr "지정한 점"
+
+#: fission180/manufacture_core.py
+msgid "Ball end mill"
+msgstr "볼 엔드밀"
+
+#: fission180/manufacture_core.py
+msgid "body length"
+msgstr "몸체 길이"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Bore"
+msgstr "보링"
+
+#: fission180/manufacture_core.py
+msgid "Boring - dwell and feed out"
+msgstr "보링 - 일시 정지 후 이송 후퇴"
+
+#: fission180/manufacture_core.py
+msgid "Bottom Height"
+msgstr "하단 높이"
+
+#: fission180/manufacture_core.py
+msgid "Bottom height"
+msgstr "하단 높이"
+
+#: fission180/manufacture_core.py
+msgid "Bottom Height ({bottom} mm) is above Top Height ({top} mm): there is nothing to cut."
+msgstr "하단 높이({bottom} mm)가 상단 높이({top} mm)보다 위에 있어 깎을 부분이 없습니다."
+
+#: fission180/manufacture_core.py
+#: fission180/properties_core.py
+msgid "Bounding Box"
+msgstr "경계 상자"
+
+#: fission180/manufacture_core.py
+msgid "Bull nose end mill"
+msgstr "불노즈 엔드밀"
+
+#: fission180/manufacture_core.py
+msgid "By distance"
+msgstr "거리 기준"
+
+#: fission180/manufacture_core.py
+msgid "Carbide"
+msgstr "초경"
+
+#: fission180/manufacture_core.py
+msgid "Centroid CNC controls"
+msgstr "Centroid CNC 컨트롤러"
+
+#: fission180/manufacture_core.py
+msgid "Chamfer mill"
+msgstr "모따기 밀"
+
+#: fission180/manufacture_core.py
+msgid "Check every program before it runs on a machine: simulate it, read the G-code, and make the first run above the part with a hand on the stop button. Fission 180 cannot know your machine, clamps or tool lengths."
+msgstr "기계에서 실행하기 전에 모든 프로그램을 확인하세요. 시뮬레이션하고, G코드를 읽어 보고, 첫 실행은 정지 버튼에 손을 올린 채 부품 위쪽 공중에서 하세요. Fission 180은 기계, 클램프, 공구 길이를 알 수 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "Chip breaking - partial retract"
+msgstr "칩 브레이킹 - 부분 후퇴"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Circular"
+msgstr "원형"
+
+#: fission180/manufacture_core.py
+msgid "Circular Face Selection"
+msgstr "원형 면 선택"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post.py
+msgid "Clearance Height"
+msgstr "안전 높이"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_tools_ui.py
+#: fission180/parameters_ui.py
+msgid "Comment"
+msgstr "주석"
+
+#: fission180/manufacture_core.py
+msgid "Compensation In control needs a Lead Radius larger than the tool's radius ({radius} mm): the machine's own arc is that much smaller."
+msgstr "컨트롤러 보정을 사용하려면 리드 반지름이 공구 반지름({radius} mm)보다 커야 합니다. 기계가 실제로 그리는 호는 그만큼 작아집니다."
+
+#: fission180/manufacture_core.py
+msgid "Compensation {type} is for 2D Contour; pick In computer or Off."
+msgstr "{type} 유형은 2D 윤곽에만 사용할 수 있습니다. 컴퓨터 보정 또는 꺼짐을 선택하세요."
+
+#: fission180/manufacture_core.py
+msgid "Compensation {type} needs a Linear Lead-In Distance of at least the tool's radius ({radius} mm): the machine moves the tool out along it."
+msgstr "{type} 유형을 사용하려면 리드인 직선 거리가 공구 반지름({radius} mm) 이상이어야 합니다. 기계가 이 거리를 따라 공구를 바깥쪽으로 이동합니다."
+
+#: fission180/manufacture_core.py
+msgid "Compensation {type} needs Lead-In and Lead-Out on (Linking tab): the machine turns its compensation on along the lead-in and off along the lead-out."
+msgstr "{type} 유형을 사용하려면 리드인과 리드아웃을 켜야 합니다(연결 탭). 기계는 리드인을 따라 보정을 켜고 리드아웃을 따라 보정을 끕니다."
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Contour"
+msgstr "윤곽"
+
+#: fission180/manufacture_core.py
+msgid "Contour Selection"
+msgstr "윤곽 선택"
+
+#: fission180/manufacture_core.py
+msgid "corner radius"
+msgstr "코너 반지름"
+
+#: fission180/manufacture_core.py
+msgid "Counterboring - dwell and rapid out"
+msgstr "카운터보링 - 일시 정지 후 급속 후퇴"
+
+#: fission180/manufacture_core.py
+msgid "Curve Selection"
+msgstr "곡선 선택"
+
+#: fission180/manufacture_core.py
+msgid "Cusp Height needs a ball or bull nose end mill: a flat one leaves steps. Set the Stepover instead."
+msgstr "커스프 높이에는 볼 엔드밀이나 불노즈 엔드밀이 필요합니다. 평 엔드밀은 단을 남깁니다. 대신 스텝오버를 설정하세요."
+
+#: fission180/manufacture_core.py
+msgid "Cutting distance"
+msgstr "절삭 거리"
+
+#: fission180/manufacture_core.py
+msgid "Deep drilling - full retract"
+msgstr "심공 드릴 가공 - 완전 후퇴"
+
+#: fission180/manufacture_core.py
+#: fission180/partdown/merge.py
+#: fission180/sketch_explain_core.py
+msgid "diameter"
+msgstr "지름"
+
+#: fission180/manufacture_core.py
+#: fission180/simulation_results_core.py
+msgid "Diameter (mm)"
+msgstr "지름(mm)"
+
+#: fission180/manufacture_core.py
+msgctxt "coolant"
+msgid "Disabled"
+msgstr "사용 안 함"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Drill"
+msgstr "드릴"
+
+#: fission180/manufacture_core.py
+msgctxt "the cutting tool"
+msgid "Drill"
+msgstr "드릴"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "DRILLING"
+msgstr "드릴 가공"
+
+#: fission180/manufacture_core.py
+msgid "Drilling - rapid out"
+msgstr "드릴 가공 - 급속 후퇴"
+
+#: fission180/manufacture_core.py
+msgid "Duet boards running RepRapFirmware"
+msgstr "RepRapFirmware를 실행하는 Duet 보드"
+
+#: fission180/manufacture_core.py
+msgid "Each NC program posts the operations it holds into one file"
+msgstr "NC 프로그램마다 포함된 가공 작업을 파일 하나로 포스트 출력합니다"
+
+#: fission180/manufacture_core.py
+msgid "Each setup holds the part one way on the machine; its operations run in order"
+msgstr "셋업마다 부품을 기계에 한 가지 방향으로 고정하며, 셋업의 가공 작업은 순서대로 실행됩니다"
+
+#: fission180/manufacture_core.py
+msgid "ends FreeCAD without writing a program"
+msgstr "프로그램을 작성하지 않고 FreeCAD를 종료시킵니다"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Engrave"
+msgstr "조각"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Face"
+msgstr "면삭"
+
+#: fission180/manufacture_core.py
+msgid "Face mill"
+msgstr "페이스 밀"
+
+#: fission180/manufacture_core.py
+msgid "fails in FreeCAD 1.1.4 itself (it looks for an operation type that is gone)"
+msgstr "FreeCAD 1.1.4 자체에서 실패합니다(없어진 가공 작업 유형을 찾습니다)"
+
+#: fission180/manufacture_core.py
+msgid "Fanuc-style industrial controls (also Haas-like dialects)"
+msgstr "Fanuc 방식의 산업용 컨트롤러(Haas 계열 방언 포함)"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "Feed (mm/min)"
+msgstr "이송(mm/min)"
+
+#: fission180/manufacture_core.py
+msgid "Feed Height"
+msgstr "이송 높이"
+
+#: fission180/manufacture_core.py
+msgid "Feed height"
+msgstr "이송 높이"
+
+#: fission180/manufacture_core.py
+msgid "Fission 180 has no tool type for FreeCAD's {name}."
+msgstr "Fission 180에는 FreeCAD의 “{name}”에 해당하는 공구 유형이 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "Fixed size box"
+msgstr "고정 크기 상자"
+
+#: fission180/manufacture_core.py
+msgid "Fixed size cylinder"
+msgstr "고정 크기 원통"
+
+#: fission180/manufacture_core.py
+msgid "Fixed size tube"
+msgstr "고정 크기 튜브"
+
+#: fission180/manufacture_core.py
+msgid "Flat end mill"
+msgstr "평 엔드밀"
+
+#: fission180/manufacture_core.py
+msgctxt "coolant"
+msgid "Flood"
+msgstr "플러드"
+
+#: fission180/manufacture_core.py
+msgid "flute length"
+msgstr "날 길이"
+
+#: fission180/manufacture_core.py
+msgid "Flute length (mm)"
+msgstr "날 길이(mm)"
+
+#: fission180/manufacture_core.py
+msgid "flutes"
+msgstr "날 수"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "Flutes"
+msgstr "날 수"
+
+#: fission180/manufacture_core.py
+msgid "Foam and wax"
+msgstr "발포재 및 왁스"
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's drilling has no dwell before feeding out (G89)."
+msgstr "FreeCAD의 드릴 가공에는 이송 후퇴 전 일시 정지(G89)가 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's drilling has no such cycle."
+msgstr "FreeCAD의 드릴 가공에는 이 사이클이 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's Mach3 / Mach4 post has no tapping of its own and Mach3 / Mach4's G84 depends on how the machine is set up"
+msgstr "FreeCAD의 Mach3 / Mach4 포스트에는 자체 탭 가공이 없으며 Mach3 / Mach4의 G84는 기계 설정에 따라 다릅니다"
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's Masso G3 post has no tapping of its own and Masso's G84 could not be confirmed"
+msgstr "FreeCAD의 Masso G3 포스트에는 자체 탭 가공이 없으며 Masso의 G84는 확인하지 못했습니다"
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's {post} post writes millimetres only (G21): pick Millimeters, or another post for inches."
+msgstr "FreeCAD의 {post} 포스트는 밀리미터(G21)로만 작성합니다. 밀리미터를 선택하거나, 인치를 사용하려면 다른 포스트를 선택하세요."
+
+#: fission180/manufacture_core.py
+msgid "From Operations Before"
+msgstr "앞 가공 작업 기준"
+
+#: fission180/manufacture_core.py
+msgid "From preceding setup"
+msgstr "이전 셋업에서"
+
+#: fission180/manufacture_core.py
+msgid "From solid"
+msgstr "솔리드에서"
+
+#: fission180/manufacture_core.py
+msgid "From Tool"
+msgstr "공구 기준"
+
+#: fission180/manufacture_core.py
+msgid "Generate All"
+msgstr "모두 생성"
+
+#: fission180/manufacture_core.py
+msgid "Give the NC program a name or number."
+msgstr "NC 프로그램의 이름이나 번호를 입력하세요."
+
+#: fission180/manufacture_core.py
+msgid "Give the preset a name, for example the material you cut."
+msgstr "프리셋의 이름을 입력하세요. 예: 깎을 재질."
+
+#: fission180/manufacture_core.py
+msgid "Grbl cannot tap (no spindle-synchronised feed)"
+msgstr "Grbl은 탭 가공을 할 수 없습니다(주축 동기 이송 없음)"
+
+#: fission180/manufacture_core.py
+msgctxt "right or left hand thread"
+msgid "hand"
+msgstr "나사 방향"
+
+#: fission180/manufacture_core.py
+msgid "Hardwood"
+msgstr "하드우드"
+
+#: fission180/manufacture_core.py
+msgid "Helix"
+msgstr "헬릭스"
+
+#: fission180/manufacture_core.py
+msgid "Hobby router"
+msgstr "취미용 라우터"
+
+#: fission180/manufacture_core.py
+msgid "Hobby routers and mills running Grbl (Shapeoko, X-Carve, 3018...)"
+msgstr "Grbl을 사용하는 취미용 라우터와 밀링 머신(Shapeoko, X-Carve, 3018 등)"
+
+#: fission180/manufacture_core.py
+msgid "Hole bottom"
+msgstr "구멍 하단"
+
+#: fission180/manufacture_core.py
+msgid "Hole Faces"
+msgstr "구멍 면"
+
+#: fission180/manufacture_core.py
+msgid "Hole top"
+msgstr "구멍 상단"
+
+#: fission180/manufacture_core.py
+msgid "Ignore Less Than (Rest Machining, Geometry tab) cannot be less than 0."
+msgstr "“다음보다 작으면 무시” 값(잔삭 가공, 형상 탭)은 0보다 작을 수 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "In computer"
+msgstr "컴퓨터 보정"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_leads.py
+msgid "In control"
+msgstr "컨트롤러 보정"
+
+#: fission180/manufacture_core.py
+msgid "Inches (G20)"
+msgstr "인치(G20)"
+
+#: fission180/manufacture_core.py
+msgid "Inside Out"
+msgstr "안에서 바깥으로"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_leads.py
+msgid "Inverse wear"
+msgstr "역마모"
+
+#: fission180/manufacture_core.py
+msgid "Laser, plasma and waterjet cutting are not built yet."
+msgstr "레이저, 플라스마, 워터젯 절단은 아직 지원하지 않습니다."
+
+#: fission180/manufacture_core.py
+msgctxt "right or left hand thread"
+msgid "left"
+msgstr "왼나사"
+
+#: fission180/manufacture_core.py
+msgid "Left (climb milling)"
+msgstr "왼쪽(하향 절삭)"
+
+#: fission180/manufacture_core.py
+msgid "Line {line} cuts before a feedrate (F) is set."
+msgstr "{line}행에서 이송 속도(F)를 설정하기 전에 절삭합니다."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} cuts before the spindle is turned on (M3 with a speed)."
+msgstr "{line}행에서 주축을 켜기 전에(회전수를 지정한 M3) 절삭합니다."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} moves before the units are set (G20 or G21)."
+msgstr "{line}행에서 단위를 설정하기 전에(G20 또는 G21) 이동합니다."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} moves sideways at rapid speed at Z {z}, below the top of the stock ({top})."
+msgstr "{line}행에서 소재 윗면({top})보다 낮은 Z {z}에서 급속으로 옆으로 이동합니다."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps (G33.1) without the thread's pitch (K)."
+msgstr "{line}행에서 나사산 피치(K) 없이 탭 가공(G33.1)을 합니다."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps at F{feed} with the spindle at {speed} rpm: {turn} a turn is no tap's pitch (the feed must be the pitch times the spindle speed)."
+msgstr "{line}행에서 F{feed}, 주축 {speed} rpm으로 탭 가공을 합니다. 한 바퀴에 {turn}만큼 이동하는 피치의 탭은 없습니다(이송은 피치에 주축 회전수를 곱한 값이어야 합니다)."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps before the spindle is turned on (M3 with a speed)."
+msgstr "{line}행에서 주축을 켜기 전에(회전수를 지정한 M3) 탭 가공을 합니다."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps left hand (G74) with the spindle turning forward (M3): the tap would be driven the wrong way."
+msgstr "{line}행에서 주축이 정회전(M3)하는 상태로 왼나사 탭 가공(G74)을 합니다. 탭이 반대 방향으로 돌게 됩니다."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps right hand (G84) with the spindle turning reverse (M4): the tap would be driven the wrong way."
+msgstr "{line}행에서 주축이 역회전(M4)하는 상태로 오른나사 탭 가공(G84)을 합니다. 탭이 반대 방향으로 돌게 됩니다."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} turns the spindle on without a speed (S)."
+msgstr "{line}행에서 회전수(S) 없이 주축을 켭니다."
+
+#: fission180/manufacture_core.py
+msgid "Lowest Z (mm)"
+msgstr "최저 Z(mm)"
+
+#: fission180/manufacture_core.py
+msgid "Mach3 / Mach4 Mill"
+msgstr ""
+
+#: fission180/manufacture_core.py
+msgid "Machines controlled by LinuxCNC"
+msgstr "LinuxCNC로 제어하는 기계"
+
+#: fission180/manufacture_core.py
+msgid "Machines controlled by Mach3 or Mach4"
+msgstr "Mach3 또는 Mach4로 제어하는 기계"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_op_ui.py
+msgid "Machining Boundary"
+msgstr "가공 경계"
+
+#: fission180/manufacture_core.py
+msgid "Machining center"
+msgstr "머시닝 센터"
+
+#: fission180/manufacture_core.py
+msgid "Machining time"
+msgstr "가공 시간"
+
+#: fission180/manufacture_core.py
+msgid "Marlin cannot tap (no spindle-synchronised feed)"
+msgstr "Marlin은 탭 가공을 할 수 없습니다(주축 동기 이송 없음)"
+
+#: fission180/manufacture_core.py
+msgid "Masso G3 controllers"
+msgstr "Masso G3 컨트롤러"
+
+#: fission180/manufacture_core.py
+msgid "Mild steel"
+msgstr "연강"
+
+#: fission180/manufacture_core.py
+msgid "Millimeters (G21)"
+msgstr "밀리미터(G21)"
+
+#: fission180/manufacture_core.py
+msgctxt "coolant"
+msgid "Mist"
+msgstr "미스트"
+
+#: fission180/manufacture_core.py
+msgid "Model bottom"
+msgstr "모델 하단"
+
+#: fission180/manufacture_core.py
+msgid "Model box point"
+msgstr "모델 상자 점"
+
+#: fission180/manufacture_core.py
+msgid "Model orientation"
+msgstr "모델 방향"
+
+#: fission180/manufacture_core.py
+msgid "Model origin"
+msgstr "모델 원점"
+
+#: fission180/manufacture_core.py
+msgid "Model top"
+msgstr "모델 상단"
+
+#: fission180/manufacture_core.py
+msgid "Models"
+msgstr "모델"
+
+#: fission180/manufacture_core.py
+msgid "NC Programs"
+msgstr "NC 프로그램"
+
+#: fission180/manufacture_core.py
+msgid "neck diameter"
+msgstr "목 지름"
+
+#: fission180/manufacture_core.py
+msgid "Needs regenerating: the design, the setup or the operation changed (right-click: Generate)"
+msgstr "다시 생성해야 합니다. 디자인, 셋업 또는 가공 작업이 변경되었습니다(마우스 오른쪽 버튼으로 클릭: 생성)"
+
+#: fission180/manufacture_core.py
+msgid "never states the units (G20 / G21)"
+msgstr "단위(G20 / G21)를 지정하지 않습니다"
+
+#: fission180/manufacture_core.py
+msgid "New from Template..."
+msgstr "템플릿에서 새로 만들기..."
+
+#: fission180/manufacture_core.py
+msgid "New NC Program"
+msgstr "새 NC 프로그램"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_setup_ui.py
+#: fission180/manufacture_ui.py
+#: fission180/ribbon_config.py
+msgid "New Setup"
+msgstr "새 셋업"
+
+#: fission180/manufacture_core.py
+msgid "No additional stock"
+msgstr "추가 소재 없음"
+
+#: fission180/manufacture_core.py
+msgid "No tab position yet: click on the contour where each tab goes (Geometry tab > Tab Positions)."
+msgstr "아직 고정 탭 위치가 없습니다. 윤곽에서 고정 탭을 놓을 위치를 각각 클릭하세요(형상 탭 > 고정 탭 위치)."
+
+#: fission180/manufacture_core.py
+msgid "No toolpath yet (right-click: Generate)"
+msgstr "아직 공구경로가 없습니다(마우스 오른쪽 버튼으로 클릭: 생성)"
+
+#: fission180/manufacture_core.py
+msgid "Not set"
+msgstr "설정 안 함"
+
+#: fission180/manufacture_core.py
+msgid "Not used here: this operation follows the picked edges and circles exactly."
+msgstr "여기에서는 사용하지 않습니다. 이 가공 작업은 선택한 모서리와 원을 정확히 따라갑니다."
+
+#: fission180/manufacture_core.py
+msgid "Not used here: this operation has no lead-in."
+msgstr "여기에서는 사용하지 않습니다. 이 가공 작업에는 리드인이 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "Not used here: this operation has no ramp, the tool goes down at the Plunge Feedrate."
+msgstr "여기에서는 사용하지 않습니다. 이 가공 작업에는 경사 진입이 없으며 공구가 플런지 이송 속도로 내려갑니다."
+
+#: fission180/manufacture_core.py
+msgid "Not used: Lead-In is off (Linking tab)."
+msgstr "사용하지 않음: 리드인이 꺼져 있습니다(연결 탭)."
+
+#: fission180/manufacture_core.py
+msgid "Not used: Ramp Type is Plunge (Linking tab), the tool goes straight down at the Plunge Feedrate."
+msgstr "사용하지 않음: 경사 진입 유형이 플런지이므로(연결 탭) 공구가 플런지 이송 속도로 똑바로 내려갑니다."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected for the Machining Boundary: click a flat face, the edges round an area or a closed sketch curve (Geometry tab)."
+msgstr "가공 경계로 선택한 항목이 없습니다. 평평한 면, 영역을 둘러싼 모서리 또는 닫힌 스케치 곡선을 클릭하세요(형상 탭)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click a face (Geometry tab)."
+msgstr "선택한 항목이 없습니다. 면을 클릭하세요(형상 탭)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click a face or an edge of the contour (Geometry tab)."
+msgstr "선택한 항목이 없습니다. 윤곽의 면이나 모서리를 클릭하세요(형상 탭)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click an edge of the contour (Geometry tab)."
+msgstr "선택한 항목이 없습니다. 윤곽의 모서리를 클릭하세요(형상 탭)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click an edge of the contour or a face (Geometry tab)."
+msgstr "선택한 항목이 없습니다. 윤곽의 모서리나 면을 클릭하세요(형상 탭)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click the floor of the pocket (Geometry tab)."
+msgstr "선택한 항목이 없습니다. 포켓의 바닥을 클릭하세요(형상 탭)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click the floor of the pocket or its edge (Geometry tab)."
+msgstr "선택한 항목이 없습니다. 포켓의 바닥이나 그 모서리를 클릭하세요(형상 탭)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click the round face of a hole or a boss (Geometry tab)."
+msgstr "선택한 항목이 없습니다. 구멍이나 보스의 둥근 면을 클릭하세요(형상 탭)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click the round faces of the holes (Geometry tab)."
+msgstr "선택한 항목이 없습니다. 구멍의 둥근 면을 클릭하세요(형상 탭)."
+
+#: fission180/manufacture_core.py
+msgid "Number of tabs"
+msgstr "고정 탭 수"
+
+#: fission180/manufacture_core.py
+msgid "Offset from the + side"
+msgstr "+ 쪽 오프셋"
+
+#: fission180/manufacture_core.py
+msgid "Offset from the - side"
+msgstr "- 쪽 오프셋"
+
+#: fission180/manufacture_core.py
+msgid "Only milling setups are in Fission 180."
+msgstr "Fission 180에는 밀링 셋업만 있습니다."
+
+#: fission180/manufacture_core.py
+msgctxt "one step of machining"
+msgid "Operation"
+msgstr "가공 작업"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+msgid "Operations"
+msgstr "가공 작업"
+
+#: fission180/manufacture_core.py
+msgid "Order is outside_in or inside_out."
+msgstr "순서는 outside_in 또는 inside_out이어야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "Origin (absolute)"
+msgstr "원점(절대)"
+
+#: fission180/manufacture_core.py
+msgid "Outside In"
+msgstr "바깥에서 안으로"
+
+#: fission180/manufacture_core.py
+msgid "overall length"
+msgstr "전체 길이"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Parallel"
+msgstr "평행"
+
+#: fission180/manufacture_core.py
+msgid "Part (X x Y x Z)"
+msgstr "부품(X x Y x Z)"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Pencil"
+msgstr "펜슬"
+
+#: fission180/manufacture_core.py
+msgid "Pick a preset of your own first."
+msgstr "먼저 직접 만든 프리셋을 선택하세요."
+
+#: fission180/manufacture_core.py
+msgid "Pick a tool first (Tool tab > Select)."
+msgstr "먼저 공구를 선택하세요(공구 탭 > 선택)."
+
+#: fission180/manufacture_core.py
+msgid "Pick a tool: Tool tab > Select."
+msgstr "공구를 선택하세요: 공구 탭 > 선택."
+
+#: fission180/manufacture_core.py
+#: fission180/partdown/merge.py
+msgid "pitch"
+msgstr "피치"
+
+#: fission180/manufacture_core.py
+msgid "Plunge"
+msgstr "플런지"
+
+#: fission180/manufacture_core.py
+msgid "Plunge (mm/min)"
+msgstr "플런지(mm/min)"
+
+#: fission180/manufacture_core.py
+msgid "Plywood and MDF"
+msgstr "합판 및 MDF"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Pocket Clearing"
+msgstr "포켓 황삭"
+
+#: fission180/manufacture_core.py
+msgid "Pocket Faces"
+msgstr "포켓 면"
+
+#: fission180/manufacture_core.py
+msgid "Pocket Selection"
+msgstr "포켓 선택"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+msgctxt "write the program for the machine"
+msgid "Post"
+msgstr "포스트 출력"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_setup_ui.py
+#: fission180/manufacture_ui.py
+msgid "Post Process"
+msgstr "포스트 처리"
+
+#: fission180/manufacture_core.py
+msgctxt "ramp type: down along the contour"
+msgid "Profile"
+msgstr "윤곽 따라"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Radial"
+msgstr "방사형"
+
+#: fission180/manufacture_core.py
+msgid "Reaming - feed out"
+msgstr "리밍 - 이송 후퇴"
+
+#: fission180/manufacture_core.py
+msgid "Rectangular"
+msgstr "직사각형"
+
+#: fission180/manufacture_core.py
+msgid "refuses any program with more than one tool"
+msgstr "공구가 두 개 이상인 프로그램을 거부합니다"
+
+#: fission180/manufacture_core.py
+msgid "Relative size box"
+msgstr "상대 크기 상자"
+
+#: fission180/manufacture_core.py
+msgid "Relative size cylinder"
+msgstr "상대 크기 원통"
+
+#: fission180/manufacture_core.py
+msgid "RepRapFirmware (Duet)"
+msgstr "RepRapFirmware (Duet)"
+
+#: fission180/manufacture_core.py
+msgid "RepRapFirmware cannot tap (no spindle-synchronised feed)"
+msgstr "RepRapFirmware는 탭 가공을 할 수 없습니다(주축 동기 이송 없음)"
+
+#: fission180/manufacture_core.py
+msgid "Rest Machining source"
+msgstr "잔삭 가공 기준"
+
+#: fission180/manufacture_core.py
+msgid "Retract Height"
+msgstr "후퇴 높이"
+
+#: fission180/manufacture_core.py
+msgid "Retract height"
+msgstr "후퇴 높이"
+
+#: fission180/manufacture_core.py
+msgctxt "right or left hand thread"
+msgid "right"
+msgstr "오른나사"
+
+#: fission180/manufacture_core.py
+msgid "Right (conventional milling)"
+msgstr "오른쪽(상향 절삭)"
+
+#: fission180/manufacture_core.py
+msgid "Round stock lies along X, Y or Z."
+msgstr "둥근 소재는 X, Y 또는 Z 방향으로 놓입니다."
+
+#: fission180/manufacture_core.py
+msgid "Router with a spindle"
+msgstr "주축 장착 라우터"
+
+#: fission180/manufacture_core.py
+msgid "Save as Template..."
+msgstr "템플릿으로 저장..."
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Scallop"
+msgstr "스캘럽"
+
+#: fission180/manufacture_core.py
+msgid "Select X & Y axes"
+msgstr "X축 및 Y축 선택"
+
+#: fission180/manufacture_core.py
+msgid "Select Z axis/plane & X axis"
+msgstr "Z축/평면 및 X축 선택"
+
+#: fission180/manufacture_core.py
+msgid "Select Z axis/plane & Y axis"
+msgstr "Z축/평면 및 Y축 선택"
+
+#: fission180/manufacture_core.py
+msgid "Selected contour(s)"
+msgstr "선택한 윤곽"
+
+#: fission180/manufacture_core.py
+msgid "Selected point"
+msgstr "선택한 점"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_ui.py
+#: fission180/ribbon_config.py
+msgid "Setup Sheet"
+msgstr "셋업 시트"
+
+#: fission180/manufacture_core.py
+msgid "Setup Sheet - {setup}"
+msgstr "셋업 시트 - {setup}"
+
+#: fission180/manufacture_core.py
+msgid "Setup Sheet: {setup}"
+msgstr "셋업 시트: {setup}"
+
+#: fission180/manufacture_core.py
+msgid "Setups"
+msgstr "셋업"
+
+#: fission180/manufacture_core.py
+msgid "shaft diameter"
+msgstr "섕크 지름"
+
+#: fission180/manufacture_core.py
+msgid "shoulder length"
+msgstr "숄더 길이"
+
+#: fission180/manufacture_core.py
+msgid "Sideways Compensation is center, left or right."
+msgstr "측면 보정은 center, left 또는 right여야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "Silhouette"
+msgstr "실루엣"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Slot"
+msgstr "슬롯"
+
+#: fission180/manufacture_core.py
+msgid "Slot Selection"
+msgstr "슬롯 선택"
+
+#: fission180/manufacture_core.py
+msgid "Small engraver"
+msgstr "소형 조각기"
+
+#: fission180/manufacture_core.py
+msgid "Small milling machine"
+msgstr "소형 밀링 머신"
+
+#: fission180/manufacture_core.py
+msgid "Smoothieboard controllers"
+msgstr "Smoothieboard 컨트롤러"
+
+#: fission180/manufacture_core.py
+msgid "Smoothieware cannot tap (no spindle-synchronised feed)"
+msgstr "Smoothieware는 탭 가공을 할 수 없습니다(주축 동기 이송 없음)"
+
+#: fission180/manufacture_core.py
+msgid "Softwood"
+msgstr "소프트우드"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "Spindle (rpm)"
+msgstr "주축(rpm)"
+
+#: fission180/manufacture_core.py
+msgid "Split File is none or tool."
+msgstr "파일 분할은 none 또는 tool이어야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "Spot drill"
+msgstr "스폿 드릴"
+
+#: fission180/manufacture_core.py
+msgid "State"
+msgstr "상태"
+
+#: fission180/manufacture_core.py
+msgid "Steep and Shallow"
+msgstr "급경사 및 완경사"
+
+#: fission180/manufacture_core.py
+msgid "Stepdown (mm)"
+msgstr "스텝다운(mm)"
+
+#: fission180/manufacture_core.py
+msgid "Stepover (mm)"
+msgstr "스텝오버(mm)"
+
+#: fission180/manufacture_core.py
+msgid "Stock (X x Y x Z)"
+msgstr "소재(X x Y x Z)"
+
+#: fission180/manufacture_core.py
+msgid "Stock bottom"
+msgstr "소재 하단"
+
+#: fission180/manufacture_core.py
+msgid "Stock box point"
+msgstr "소재 상자 점"
+
+#: fission180/manufacture_core.py
+msgid "Stock Contours"
+msgstr "소재 윤곽"
+
+#: fission180/manufacture_core.py
+msgid "Stock top"
+msgstr "소재 상단"
+
+#: fission180/manufacture_core.py
+msgid "Strategy"
+msgstr "가공 방식"
+
+#: fission180/manufacture_core.py
+msgid "Suppressed: left out of Generate, Simulate and Post Process"
+msgstr "억제됨: 생성, 가공 시뮬레이션, 포스트 처리에서 제외됩니다"
+
+#: fission180/manufacture_core.py
+msgid "Tab positions are a list of points [x, y, z]."
+msgstr "고정 탭 위치는 점 [x, y, z]의 목록입니다."
+
+#: fission180/manufacture_core.py
+msgid "Tabs hold a part that is cut free all the way round: untick Tabs, a picked sketch curve does not close."
+msgstr "고정 탭은 둘레 전체를 잘라 내는 부품을 고정합니다. 선택한 스케치 곡선 중 닫히지 않은 것이 있으므로 고정 탭을 체크 해제하세요."
+
+#: fission180/manufacture_core.py
+msgctxt "the cutting tool that makes threads"
+msgid "Tap"
+msgstr "탭"
+
+#: fission180/manufacture_core.py
+msgid "taper angle"
+msgstr "테이퍼 각도"
+
+#: fission180/manufacture_core.py
+msgid "Tapping"
+msgstr "탭 가공"
+
+#: fission180/manufacture_core.py
+msgid "Tapping needs a tap: pick one in the Tool tab (a Tool Library tap)."
+msgstr "탭 가공에는 탭이 필요합니다. 공구 탭에서 선택하세요(공구 라이브러리의 탭 공구)."
+
+#: fission180/manufacture_core.py
+msgid "That is not a tool file."
+msgstr "공구 파일이 아닙니다."
+
+#: fission180/manufacture_core.py
+msgid "That stock mode has no box of its own."
+msgstr "이 소재 모드에는 자체 상자가 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "That stock mode is not in Fission 180. {reason}"
+msgstr "이 소재 모드는 Fission 180에 없습니다. {reason}"
+
+#: fission180/manufacture_core.py
+msgid "That tool file's parameters are not readable."
+msgstr "이 공구 파일의 매개변수를 읽을 수 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "The Angular Step is between 0.05 and 90 degrees (Passes tab)."
+msgstr "각도 간격은 0.05도에서 90도 사이입니다(패스 탭)."
+
+#: fission180/manufacture_core.py
+msgid "The Bitangency Angle is between 1 and 90 degrees (Passes tab)."
+msgstr "이중 접선 각도는 1~90° 사이여야 합니다(패스 탭)."
+
+#: fission180/manufacture_core.py
+msgid "The Break-Through Depth cannot be less than 0."
+msgstr "관통 깊이는 0보다 작을 수 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "The center is one point [x, y, z]."
+msgstr "중심은 점 [x, y, z] 하나입니다."
+
+#: fission180/manufacture_core.py
+msgid "The Chamfer Tip Offset cannot be less than 0."
+msgstr "모따기 끝 오프셋은 0보다 작을 수 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "The Chamfer Width must be more than 0."
+msgstr "모따기 너비는 0보다 커야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The corner radius must be between 0 and half the diameter."
+msgstr "코너 반지름은 0에서 지름의 절반 사이여야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The Corner Radius of the tool before is between 0 and half its diameter ({radius} mm; a ball end mill's)."
+msgstr "이전 공구의 코너 반지름은 0과 공구 지름의 절반({radius} mm, 볼 엔드밀의 값) 사이여야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The Cusp Height is between 0 and the tool's corner radius ({radius} mm)."
+msgstr "커스프 높이는 0에서 공구의 코너 반지름({radius} mm) 사이입니다."
+
+#: fission180/manufacture_core.py
+msgid "The cut direction is climb or conventional."
+msgstr "절삭 방향은 climb 또는 conventional이어야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The cutting and plunge feedrates must be more than 0."
+msgstr "절삭 이송 속도와 플런지 이송 속도는 0보다 커야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The design: click an eye to show a body, or a sketch whose curves you want to machine"
+msgstr "디자인: 바디나 가공할 곡선이 있는 스케치를 표시하려면 눈 아이콘을 클릭하세요"
+
+#: fission180/manufacture_core.py
+msgid "The distance between tabs must be more than a tab's width."
+msgstr "고정 탭 사이의 거리는 고정 탭 너비보다 커야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The Dwelling Period cannot be less than 0 seconds."
+msgstr "일시 정지 시간은 0초보다 작을 수 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "The Finishing Stepover is between 0 and the tool's diameter ({diameter} mm)."
+msgstr "정삭 스텝오버는 0과 공구 지름({diameter} mm) 사이여야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The flute length must be more than 0."
+msgstr "날 길이는 0보다 커야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The Helical Ramp Diameter cannot be less than 0 (0: no limit)."
+msgstr "헬릭스 진입 지름은 0보다 작을 수 없습니다(0: 제한 없음)."
+
+#: fission180/manufacture_core.py
+msgid "The Helical Ramp Diameter must be more than 0 (Linking tab)."
+msgstr "헬릭스 진입 지름은 0보다 커야 합니다(연결 탭)."
+
+#: fission180/manufacture_core.py
+msgid "The Inner and the Outer Limit cannot be less than 0 (Passes tab)."
+msgstr "안쪽 한계와 바깥쪽 한계는 0보다 작을 수 없습니다(패스 탭)."
+
+#: fission180/manufacture_core.py
+msgid "The Lead Radius must be more than 0."
+msgstr "리드 반지름은 0보다 커야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The Lead Sweep is between 1 and 180 degrees."
+msgstr "리드 호 각도는 1~180° 사이여야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The Lead-In Feedrate must be more than 0."
+msgstr "리드인 이송 속도는 0보다 커야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The Linear Lead-In Distance cannot be less than 0."
+msgstr "리드인 직선 거리는 0보다 작을 수 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "The machine's fastest spindle speed is less than its slowest."
+msgstr "기계의 최고 주축 회전수가 최저 주축 회전수보다 낮습니다."
+
+#: fission180/manufacture_core.py
+msgid "The maximum stepdown must be more than 0."
+msgstr "최대 스텝다운은 0보다 커야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The model sticks out of the stock by {over} mm at the bottom."
+msgstr "모델이 소재 아래쪽으로 {over} mm 튀어나와 있습니다."
+
+#: fission180/manufacture_core.py
+msgid "The model sticks out of the stock by {over} mm at the top."
+msgstr "모델이 소재 위쪽으로 {over} mm 튀어나와 있습니다."
+
+#: fission180/manufacture_core.py
+msgid "The model sticks out of the stock by {over} mm at {side}."
+msgstr "모델이 소재의 {side} 쪽으로 {over} mm 튀어나와 있습니다."
+
+#: fission180/manufacture_core.py
+msgid "The neck of a thread mill must be thinner than its diameter."
+msgstr "나사산 밀의 목은 공구 지름보다 가늘어야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The number of finishing passes cannot be less than 0."
+msgstr "정삭 패스 수는 0보다 작을 수 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "The Number of Passes is between 1 and {most}."
+msgstr "패스 수는 1에서 {most} 사이입니다."
+
+#: fission180/manufacture_core.py
+msgid "The Number of Stepovers is between 0 and 20 (Passes tab)."
+msgstr "스텝오버 수는 0~20 사이여야 합니다(패스 탭)."
+
+#: fission180/manufacture_core.py
+msgid "The Number of Threads is between 2 and {most}."
+msgstr "나사산 줄 수는 2에서 {most} 사이입니다."
+
+#: fission180/manufacture_core.py
+msgid "The Optimal Load is between 0 and the tool's diameter ({diameter} mm)."
+msgstr "최적 부하는 0과 공구 지름({diameter} mm) 사이여야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The Outer Limit must be bigger than the Inner Limit (Passes tab)."
+msgstr "바깥쪽 한계는 안쪽 한계보다 커야 합니다(패스 탭)."
+
+#: fission180/manufacture_core.py
+msgid "The overall length is shorter than the flute length."
+msgstr "전체 길이가 날 길이보다 짧습니다."
+
+#: fission180/manufacture_core.py
+msgid "The Overthickness is between 0 and {most} mm (Passes tab)."
+msgstr "추가 두께는 0~{most} mm 사이여야 합니다(패스 탭)."
+
+#: fission180/manufacture_core.py
+msgid "The Pass Extension cannot be less than 0: the stock's edge would be left."
+msgstr "패스 연장은 0보다 작을 수 없습니다. 0보다 작으면 소재의 가장자리가 남습니다."
+
+#: fission180/manufacture_core.py
+msgid "The Pecking Depth must be more than 0."
+msgstr "펙 깊이는 0보다 커야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The Pitch (how far down each turn) must be more than 0."
+msgstr "피치(한 바퀴마다 내려가는 거리)는 0보다 커야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The pitch and the tip width cannot be less than 0."
+msgstr "피치와 끝 너비는 0보다 작을 수 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "The program goes down to Z {z}, below the lowest height asked for ({lowest})."
+msgstr "프로그램이 Z {z}까지 내려갑니다. 요청한 가장 낮은 높이({lowest})보다 낮습니다."
+
+#: fission180/manufacture_core.py
+msgid "The program has no end word (M2 or M30); some controllers want one."
+msgstr "프로그램에 종료 코드(M2 또는 M30)가 없습니다. 일부 컨트롤러에는 필요합니다."
+
+#: fission180/manufacture_core.py
+msgid "The program has no moves."
+msgstr "프로그램에 이동이 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "The program is in {units} but {wanted} was asked for."
+msgstr "프로그램의 단위는 {units}이지만 요청한 단위는 {wanted}입니다."
+
+#: fission180/manufacture_core.py
+msgid "The program moves outside the area asked for: X {x_from} to {x_to}, Y {y_from} to {y_to}."
+msgstr "프로그램이 요청한 영역을 벗어납니다: X {x_from}~{x_to}, Y {y_from}~{y_to}."
+
+#: fission180/manufacture_core.py
+msgid "The Ramp Feedrate must be more than 0."
+msgstr "경사 진입 이송 속도는 0보다 커야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The Ramping Angle is between 0.5 and 89 degrees (Linking tab)."
+msgstr "경사 진입 각도는 0.5~89° 사이여야 합니다(연결 탭)."
+
+#: fission180/manufacture_core.py
+msgid "The spindle is never stopped (M5) at the end."
+msgstr "프로그램 끝에서 주축을 정지하지 않습니다(M5)."
+
+#: fission180/manufacture_core.py
+msgid "The spindle speed ({speed} rpm) is less than the setup's machine can run ({least} rpm)."
+msgstr "주축 회전수({speed} rpm)가 셋업에 지정한 기계의 최솟값({least} rpm)보다 낮습니다."
+
+#: fission180/manufacture_core.py
+msgid "The spindle speed ({speed} rpm) is more than the setup's machine reaches ({most} rpm)."
+msgstr "주축 회전수({speed} rpm)가 셋업에 지정한 기계의 최댓값({most} rpm)보다 높습니다."
+
+#: fission180/manufacture_core.py
+msgid "The spindle speed and the feedrates must be more than 0."
+msgstr "주축 회전수와 이송 속도는 0보다 커야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The spindle speed must be more than 0."
+msgstr "주축 회전수는 0보다 커야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The Stepover cannot be less than 0."
+msgstr "스텝오버는 0보다 작을 수 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "The Stepover is between 0 and the tool's diameter ({diameter} mm)."
+msgstr "스텝오버는 0과 공구 지름({diameter} mm) 사이여야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The stepover is between 0 and the tool's diameter ({diameter} mm)."
+msgstr "스텝오버는 0과 공구 지름({diameter} mm) 사이여야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The stock offsets leave no stock: make them less negative."
+msgstr "소재 오프셋을 적용하면 소재가 남지 않습니다. 음수 값을 0에 가깝게 하세요."
+
+#: fission180/manufacture_core.py
+msgid "The stock's depth must be more than 0."
+msgstr "소재의 깊이는 0보다 커야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The stock's diameter must be more than 0."
+msgstr "소재의 지름은 0보다 커야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The stock's height must be more than 0."
+msgstr "소재의 높이는 0보다 커야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The stock's width must be more than 0."
+msgstr "소재의 너비는 0보다 커야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The tap has no pitch: give it one in the Tool Library (Cutter tab)."
+msgstr "탭 공구에 피치가 없습니다. 공구 라이브러리에서 입력하세요(커터 탭)."
+
+#: fission180/manufacture_core.py
+msgid "The taper angle is between 5 and 85 degrees."
+msgstr "테이퍼 각도는 5도에서 85도 사이입니다."
+
+#: fission180/manufacture_core.py
+msgid "The tip angle is between 30 and 180 degrees."
+msgstr "끝 각도는 30도에서 180도 사이입니다."
+
+#: fission180/manufacture_core.py
+msgid "The tip diameter must be smaller than the diameter."
+msgstr "끝 지름은 지름보다 작아야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The Tolerance is between {least} and {most} mm."
+msgstr "공차는 {least}~{most} mm 사이여야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The tool number and the number of flutes are whole numbers."
+msgstr "공구 번호와 날 수는 정수여야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The tool number is between 0 and 9999."
+msgstr "공구 번호는 0에서 9999 사이입니다."
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "The tool's own"
+msgstr "공구 자체 값"
+
+#: fission180/manufacture_core.py
+msgid "The toolpath is up to date"
+msgstr "공구경로가 최신입니다"
+
+#: fission180/manufacture_core.py
+msgid "The unit is mm or in."
+msgstr "단위는 mm 또는 in이어야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "The units (line {line}) are set after the first move (line {first})."
+msgstr "단위 설정({line}행)이 첫 이동({first}행)보다 뒤에 있습니다."
+
+#: fission180/manufacture_core.py
+msgid "The X and Y picks point the same way: pick two different directions."
+msgstr "X와 Y로 선택한 항목의 방향이 같습니다. 서로 다른 두 방향을 선택하세요."
+
+#: fission180/manufacture_core.py
+msgid "The X direction is along Z: pick another edge."
+msgstr "X 방향이 Z와 나란합니다. 다른 모서리를 선택하세요."
+
+#: fission180/manufacture_core.py
+msgid "The X pick is along Z: pick an edge across it."
+msgstr "X로 선택한 항목이 Z 방향입니다. Z를 가로지르는 모서리를 선택하세요."
+
+#: fission180/manufacture_core.py
+msgid "The Y pick is along Z: pick an edge across it."
+msgstr "Y로 선택한 항목이 Z 방향입니다. Z를 가로지르는 모서리를 선택하세요."
+
+#: fission180/manufacture_core.py
+msgid "The Z pick has no direction."
+msgstr "Z로 선택한 항목에 방향이 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "The {heights} is inside the stock (its top is at {top} mm): the tool goes there at rapid speed and can break, unless an operation before took that material away. Raise it over the stock (Heights tab)."
+msgid_plural "The {heights} are inside the stock (its top is at {top} mm): the tool goes there at rapid speed and can break, unless an operation before took that material away. Raise them over the stock (Heights tab)."
+msgstr[0] "{heights}: 소재 안에 있습니다(소재 상단: {top} mm). 앞의 가공 작업에서 그 소재를 제거하지 않았다면 공구가 급속 이송으로 들어가 부러질 수 있습니다. 소재보다 위로 올리세요(높이 탭)."
+
+#: fission180/manufacture_core.py
+msgid "the {tool} ({operations})"
+msgstr "{tool}({operations})"
+
+#: fission180/manufacture_core.py
+msgid "this post processor was not checked with tapping"
+msgstr "이 포스트 프로세서는 탭 가공으로 검사하지 않았습니다"
+
+#: fission180/manufacture_core.py
+msgid "This strategy needs the OpenCAMLib library, which this FreeCAD build does not include."
+msgstr "이 가공 방식에는 OpenCAMLib 라이브러리가 필요하지만 이 FreeCAD 빌드에는 없습니다."
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "This tool has a preset called {name} already."
+msgstr "이 공구에 “{name}” 프리셋이 이미 있습니다."
+
+#: fission180/manufacture_core.py
+msgid "This tool has no preset {name}."
+msgstr "이 공구에는 “{name}” 프리셋이 없습니다."
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Thread"
+msgstr "나사산"
+
+#: fission180/manufacture_core.py
+msgid "Thread mill"
+msgstr "나사산 밀"
+
+#: fission180/manufacture_core.py
+msgid "tip angle"
+msgstr "끝 각도"
+
+#: fission180/manufacture_core.py
+msgid "tip diameter"
+msgstr "끝 지름"
+
+#: fission180/manufacture_core.py
+msgid "tip width"
+msgstr "끝 너비"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_op_ui.py
+msgid "Tool"
+msgstr "공구"
+
+#: fission180/manufacture_core.py
+msgid "Tool Center On It"
+msgstr "공구 중심을 경계에"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_op_ui.py
+msgid "Tool Containment"
+msgstr "공구 제한"
+
+#: fission180/manufacture_core.py
+msgid "Tool Inside"
+msgstr "공구 안쪽"
+
+#: fission180/manufacture_core.py
+msgid "Tool Outside"
+msgstr "공구 바깥쪽"
+
+#: fission180/manufacture_core.py
+msgid "Tools"
+msgstr "공구"
+
+#: fission180/manufacture_core.py
+msgid "Top Height"
+msgstr "상단 높이"
+
+#: fission180/manufacture_core.py
+msgid "Top height"
+msgstr "상단 높이"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Trace"
+msgstr "곡선 추적"
+
+#: fission180/manufacture_core.py
+msgid "Triangular"
+msgstr "삼각형"
+
+#: fission180/manufacture_core.py
+msgid "Turning is not in Fission 180: FreeCAD has no lathe engine."
+msgstr "Fission 180에는 선삭이 없습니다. FreeCAD에 선반 엔진이 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "Turning or mill/turn"
+msgstr "선삭 또는 밀/턴"
+
+#: fission180/manufacture_core.py
+msgid "type"
+msgstr "유형"
+
+#: fission180/manufacture_core.py
+msgid "T{number} is {tools}: give each its own number (Tool Library > Edit > Post Processor)."
+msgstr "T{number} 번호를 여러 공구가 사용합니다: {tools}. 공구마다 다른 번호를 지정하세요(공구 라이브러리 > 편집 > 포스트 프로세서)."
+
+#: fission180/manufacture_core.py
+msgid "Unknown compensation type {name}."
+msgstr "알 수 없는 보정 유형: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown drilling cycle {name}."
+msgstr "알 수 없는 드릴 사이클: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown machine {name}."
+msgstr "알 수 없는 기계: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown operation {name}."
+msgstr "알 수 없는 가공 작업: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown orientation {name}."
+msgstr "알 수 없는 방향: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown origin {name}."
+msgstr "알 수 없는 원점: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown preset {name}."
+msgstr "알 수 없는 프리셋: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown ramp type {name}."
+msgstr "알 수 없는 경사 진입 유형: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown stock mode {name}."
+msgstr "알 수 없는 소재 모드: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown tab positioning {name}."
+msgstr "알 수 없는 고정 탭 위치 지정 방식: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown tool type {name}."
+msgstr "알 수 없는 공구 유형: {name}."
+
+#: fission180/manufacture_core.py
+msgid "Unknown {option} {name}: {choices}."
+msgstr "알 수 없는 {option}: {name}. 선택 가능: {choices}."
+
+#: fission180/manufacture_core.py
+msgid "V-Carve needs a chamfer mill (a V bit): pick one on the Tool tab, or untick V-Carve (Passes tab) to follow the lines with this tool."
+msgstr "V 카빙에는 모따기 밀(V 비트)이 필요합니다. 공구 탭에서 선택하거나, 이 공구로 선을 따라가려면 V 카빙을 체크 해제하세요(패스 탭)."
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_leads.py
+msgctxt "cutter compensation type"
+msgid "Wear"
+msgstr "마모"
+
+#: fission180/manufacture_core.py
+msgid "Work coordinate system"
+msgstr "작업 좌표계"
+
+#: fission180/manufacture_core.py
+msgid "writes an empty program"
+msgstr "빈 프로그램을 작성합니다"
+
+#: fission180/manufacture_core.py
+msgid "Zig-zag"
+msgstr "지그재그"
+
+#: fission180/manufacture_core.py
+msgid "{cycle} is not in Fission 180 yet: {reason}"
+msgstr "{cycle} 사이클은 아직 Fission 180에 없습니다: {reason}"
+
+#: fission180/manufacture_core.py
+msgid "{field} is a whole number."
+msgstr "{field}: 정수를 입력해야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "{field} needs a number."
+msgstr "{field}: 숫자를 입력해야 합니다."
+
+#: fission180/manufacture_core.py
+msgid "{group} is a group of options."
+msgstr "{group} 항목은 옵션 그룹입니다."
+
+#: fission180/manufacture_core.py
+msgid "{heights} are measured from each other in a circle: measure one from the stock or the model."
+msgstr "{heights}: 서로를 기준으로 순환하여 측정됩니다. 하나는 소재나 모델을 기준으로 설정하세요."
+
+#: fission180/manufacture_core.py
+msgid "{height} cannot be measured from itself."
+msgstr "{height}: 자기 자신을 기준으로 잴 수 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "{height} cannot be measured from {name}."
+msgstr "{height}: “{name}” 기준으로는 잴 수 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "{height}: unknown reference {name}."
+msgstr "{height}: 알 수 없는 기준: {name}."
+
+#: fission180/manufacture_core.py
+msgid "{name} is one of Fission 180's own presets: choose another name."
+msgstr "“{name}” 프리셋은 Fission 180에 기본으로 들어 있습니다. 다른 이름을 선택하세요."
+
+#: fission180/manufacture_core.py
+msgid "{operation} cannot cut with a {tool}: pick a {tools}."
+msgstr "{operation} 작업에는 다음 공구를 사용할 수 없습니다: {tool}. 사용 가능한 공구를 선택하세요: {tools}."
+
+#: fission180/manufacture_core.py
+msgid "{operation} has no engine yet."
+msgstr "{operation} 작업의 엔진이 아직 없습니다."
+
+#: fission180/manufacture_core.py
+msgid "{operation} is not in Fission 180. {reason}"
+msgstr "{operation} 작업은 Fission 180에 없습니다. {reason}"
+
+#: fission180/manufacture_core.py
+msgid "{operation} with {tool}, {speed} rpm, {feed} mm/min"
+msgstr "{operation}, 공구 {tool}, {speed} rpm, {feed} mm/min"
+
+#: fission180/manufacture_core.py
+msgid "{operation}: no tool yet"
+msgstr "{operation}: 아직 공구 없음"
+
+#: fission180/manufacture_core.py
+msgid "{thread} tap"
+msgstr "{thread} 탭"
+
+#: fission180/manufacture_core.py
+msgid "{upper} ({upper_z} mm) is below {lower} ({lower_z} mm): raise it."
+msgstr "{upper}({upper_z} mm) 값이 {lower}({lower_z} mm)보다 낮습니다. 더 높게 설정하세요."
+
+#: fission180/manufacture_curves.py
+msgid "One of the picked curves makes no closed loop, and {operation} needs the area inside one: close it in the sketch, or follow it with Trace."
+msgid_plural "{n} of the picked curves make no closed loop, and {operation} needs the area inside one: close it in the sketch, or follow it with Trace."
+msgstr[0] "선택한 곡선 {n}개가 닫힌 루프를 만들지 않습니다. {operation} 작업에는 루프 안쪽 영역이 필요합니다. 스케치에서 닫거나 곡선 추적으로 따라가세요."
+
+#: fission180/manufacture_curves.py
+msgid "{operation} goes up or down along the picked edges, and Sideways Compensation is for level ones: set it to Center (Passes tab), or pick edges at one height."
+msgstr "{operation} 작업은 선택한 모서리를 따라 오르내리지만, 측면 보정은 수평인 모서리에만 사용할 수 있습니다. 측면 보정을 중심으로 설정하거나(패스 탭) 높이가 같은 모서리를 선택하세요."
+
+#: fission180/manufacture_curves.py
+msgid "{sketch} does not lie level in this setup (at right angles to the tool), so {operation} cannot follow it: turn the setup (Setup > Orientation), or draw the curves on a level plane."
+msgstr "“{sketch}” 스케치가 이 셋업에서 수평(공구에 직각)이 아니므로 {operation} 작업이 따라갈 수 없습니다. 셋업의 방향을 바꾸거나(셋업 > 방향) 수평인 평면에 곡선을 그리세요."
+
+#: fission180/manufacture_engine.py
+msgid "FreeCAD has no post processor named {post}"
+msgstr "FreeCAD에 “{post}” 포스트 프로세서가 없습니다"
+
+#: fission180/manufacture_engine.py
+msgid "FreeCAD's CAM could not compute it"
+msgstr "FreeCAD의 CAM이 계산하지 못했습니다"
+
+#: fission180/manufacture_engine.py
+msgid "FreeCAD's {post} post processor refused its options ({options})."
+msgstr "FreeCAD의 {post} 포스트 프로세서가 옵션을 거부했습니다({options})."
+
+#: fission180/manufacture_engine.py
+msgid "no tab position was given"
+msgstr "고정 탭 위치가 지정되지 않았습니다"
+
+#: fission180/manufacture_engine.py
+msgid "no toolpath came out for this selection"
+msgstr "이 선택 항목에서는 공구경로가 나오지 않았습니다"
+
+#: fission180/manufacture_engine.py
+msgid "tab position {number} is not on this contour (it is {distance} mm from the toolpath): click on the contour's edge"
+msgstr "고정 탭 위치 {number}번이 이 윤곽 위에 있지 않습니다(공구경로에서 {distance} mm 떨어짐). 윤곽의 모서리를 클릭하세요"
+
+#: fission180/manufacture_engine.py
+msgid "the post processor wrote nothing"
+msgstr "포스트 프로세서가 아무것도 쓰지 않았습니다"
+
+#: fission180/manufacture_engine.py
+msgid "the tabs could not be placed on this contour ({error})"
+msgstr "이 윤곽에 고정 탭을 배치하지 못했습니다({error})"
+
+#: fission180/manufacture_engine.py
+msgid "{count} of the tabs overlap another tab or the start of the cut: put them further apart"
+msgstr "고정 탭 {count}개가 다른 고정 탭이나 절삭 시작 위치와 겹칩니다. 간격을 더 넓히세요"
+
+#: fission180/manufacture_engine.py
+msgid "{pick} is not on the model any more"
+msgstr "“{pick}” 항목이 더 이상 모델에 없습니다"
+
+#: fission180/manufacture_leads.py
+msgid "a corner of the contour could not be found again"
+msgstr "윤곽의 코너 하나를 다시 찾지 못했습니다"
+
+#: fission180/manufacture_leads.py
+msgid "a curve of the contour is tighter than the tool: In control cannot be written for it"
+msgstr "윤곽에 공구보다 급하게 굽은 곡선이 있어 컨트롤러 보정을 출력할 수 없습니다"
+
+#: fission180/manufacture_leads.py
+msgid "A pass that does not close has no lead-in or lead-out."
+msgstr "닫히지 않은 패스에는 리드인과 리드아웃이 없습니다."
+
+#: fission180/manufacture_leads.py
+msgid "compensation {type} needs a Linear Lead-In Distance (Linking tab): the machine turns it on along a straight move"
+msgstr "{type} 유형에는 리드인 직선 거리가 필요합니다(연결 탭). 기계가 직선 이동 중에 보정을 켭니다"
+
+#: fission180/manufacture_leads.py
+msgid "compensation {type} needs both the Lead-In and the Lead-Out (Linking tab): the machine turns it on along the lead-in and off along the lead-out"
+msgstr "{type} 유형에는 리드인과 리드아웃이 모두 필요합니다(연결 탭). 기계가 리드인에서 보정을 켜고 리드아웃에서 끕니다"
+
+#: fission180/manufacture_leads.py
+msgid "Cutter compensation turned on at line {line} is never turned off (G40)."
+msgstr "{line}행에서 켠 공구경 보정을 끄지 않습니다(G40)."
+
+#: fission180/manufacture_leads.py
+msgid "FreeCAD's Centroid post processor leaves out the D register of G41 / G42"
+msgstr "FreeCAD의 Centroid 포스트 프로세서는 G41 / G42의 D 레지스터를 빠뜨립니다"
+
+#: fission180/manufacture_leads.py
+msgid "FreeCAD's Masso G3 post processor leaves out the D register of G41 / G42"
+msgstr "FreeCAD의 Masso G3 포스트 프로세서는 G41 / G42의 D 레지스터를 빠뜨립니다"
+
+#: fission180/manufacture_leads.py
+msgid "Grbl has no cutter compensation (G41 / G42)"
+msgstr "Grbl에는 공구경 보정(G41 / G42)이 없습니다"
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} changes the tool or ends the program with cutter compensation on."
+msgstr "{line}행에서 공구경 보정을 켠 채 공구를 교환하거나 프로그램을 종료합니다."
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} drills with cutter compensation on."
+msgstr "{line}행에서 공구경 보정을 켠 채 드릴 가공을 합니다."
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} moves at rapid speed with cutter compensation on."
+msgstr "{line}행에서 공구경 보정을 켠 채 급속으로 이동합니다."
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} turns cutter compensation off without a straight move (G1) in X or Y."
+msgstr "{line}행에서 X 또는 Y 방향의 직선 이동(G1) 없이 공구경 보정을 끕니다."
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} turns cutter compensation on ({command}) without a D register."
+msgstr "{line}행에서 D 레지스터 없이 공구경 보정을 켭니다({command})."
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} turns cutter compensation on again before it was turned off (G40)."
+msgstr "{line}행에서 공구경 보정을 끄기 전에(G40) 다시 켭니다."
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} turns cutter compensation on without a straight move (G1) in X or Y."
+msgstr "{line}행에서 X 또는 Y 방향의 직선 이동(G1) 없이 공구경 보정을 켭니다."
+
+#: fission180/manufacture_leads.py
+msgid "Marlin has no cutter compensation (G41 / G42)"
+msgstr "Marlin에는 공구경 보정(G41 / G42)이 없습니다"
+
+#: fission180/manufacture_leads.py
+msgid "no contour pass was found to put the compensation on"
+msgstr "보정을 적용할 윤곽 패스를 찾지 못했습니다"
+
+#: fission180/manufacture_leads.py
+msgid "RepRapFirmware has no cutter compensation (G41 / G42)"
+msgstr "RepRapFirmware에는 공구경 보정(G41 / G42)이 없습니다"
+
+#: fission180/manufacture_leads.py
+msgid "Smoothieware has no cutter compensation (G41 / G42)"
+msgstr "Smoothieware에는 공구경 보정(G41 / G42)이 없습니다"
+
+#: fission180/manufacture_leads.py
+msgid "the contour does not close, and compensation {type} is for a closed one: use Compensation Type In computer (Passes tab)"
+msgstr "윤곽이 닫혀 있지 않습니다. {type} 유형은 닫힌 윤곽에만 사용할 수 있습니다. 보정 유형을 컴퓨터 보정으로 설정하세요(패스 탭)"
+
+#: fission180/manufacture_leads.py
+msgid "the contour for the machine's compensation could not be checked against the toolpath; use compensation In computer"
+msgstr "기계 보정용 윤곽을 공구경로와 대조하여 확인하지 못했습니다. 컴퓨터 보정을 사용하세요"
+
+#: fission180/manufacture_leads.py
+msgid "the contour has a sharp corner beside a curve, which In control cannot be written for yet"
+msgstr "윤곽에서 곡선 옆에 날카로운 코너가 있습니다. 이런 윤곽에는 아직 컨트롤러 보정을 출력할 수 없습니다"
+
+#: fission180/manufacture_leads.py
+msgid "The lead-in and lead-out do not fit beside this contour: they were left out."
+msgstr "리드인과 리드아웃이 이 윤곽 옆에 들어가지 않아 제외했습니다."
+
+#: fission180/manufacture_leads.py
+msgid "the lead-in or lead-out does not fit beside this contour (Lead Radius {radius} mm, Linear {linear} mm): make them smaller, or use compensation In computer"
+msgstr "리드인 또는 리드아웃이 이 윤곽 옆에 들어가지 않습니다(리드 반지름 {radius} mm, 직선 {linear} mm). 값을 줄이거나 컴퓨터 보정을 사용하세요"
+
+#: fission180/manufacture_leads.py
+msgid "The leads were made smaller (radius {radius} mm) to fit beside this contour."
+msgstr "이 윤곽 옆에 들어가도록 리드인과 리드아웃을 줄였습니다(반지름 {radius} mm)."
+
+#: fission180/manufacture_leads.py
+msgid "The leads were made smaller to fit beside this contour."
+msgstr "이 윤곽 옆에 들어가도록 리드인과 리드아웃을 줄였습니다."
+
+#: fission180/manufacture_leads.py
+msgid "The ramp does not fit beside this contour: the tool goes straight down there."
+msgstr "경사 진입이 이 윤곽 옆에 들어가지 않습니다. 공구가 그곳에서 수직으로 내려갑니다."
+
+#: fission180/manufacture_leads.py
+msgid "this post processor was not checked with cutter compensation"
+msgstr "이 포스트 프로세서는 공구경 보정을 사용하여 검증하지 않았습니다"
+
+#: fission180/manufacture_leads.py
+msgid "two straight moves of the contour do not meet"
+msgstr "윤곽의 두 직선 이동이 서로 만나지 않습니다"
+
+#: fission180/manufacture_ocl.py
+msgid "3D Parallel and 3D Contour cut with a flat, bull nose or ball end mill"
+msgstr "3D 평행과 3D 윤곽은 평 엔드밀, 불노즈 엔드밀 또는 볼 엔드밀로 가공합니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "A straight move before the lead-in arc and after the lead-out arc (with compensation in the control the machine moves the tool out along it: at least the tool's radius)"
+msgstr "리드인 호 앞과 리드아웃 호 뒤의 직선 이동(컨트롤러 보정에서는 기계가 이 거리를 따라 공구를 바깥쪽으로 이동하므로 공구 반지름 이상이어야 합니다)"
+
+#: fission180/manufacture_op_ui.py
+msgid "Additional Offset"
+msgstr "추가 오프셋"
+
+#: fission180/manufacture_op_ui.py
+msgid "Angular Step"
+msgstr "각도 간격"
+
+#: fission180/manufacture_op_ui.py
+msgid "Axial Stock to Leave"
+msgstr "축 방향 가공 여유"
+
+#: fission180/manufacture_op_ui.py
+msgid "Bitangency Angle"
+msgstr "이중 접선 각도"
+
+#: fission180/manufacture_op_ui.py
+msgid "Both Ways"
+msgstr "양방향"
+
+#: fission180/manufacture_op_ui.py
+msgid "Boundary Selection"
+msgstr "경계 선택"
+
+#: fission180/manufacture_op_ui.py
+msgid "Break-Through Depth"
+msgstr "관통 깊이"
+
+#: fission180/manufacture_op_ui.py
+msgid "Carve the areas inside the picked outlines with a chamfer mill: deep where they are wide, up to the surface in sharp corners. Off: the tip follows the lines at the Bottom Height"
+msgstr "선택한 외형의 안쪽 영역을 모따기 밀로 조각합니다. 넓은 곳은 깊게, 날카로운 코너에서는 표면까지 올라옵니다. 끄면 공구 끝이 하단 높이에서 선을 따라갑니다"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/sketch_pattern_tool.py
+msgid "Center Point"
+msgstr "중심점"
+
+#: fission180/manufacture_op_ui.py
+msgid "Center: the tool's middle runs on the curve. Left or Right: the tool runs beside it, touching it, seen along the cut"
+msgstr "중심: 공구의 가운데가 곡선 위를 지나갑니다. 왼쪽 또는 오른쪽: 절삭 방향으로 볼 때 공구가 곡선의 그쪽 옆에 닿은 채 지나갑니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "Chamfer Tip Offset"
+msgstr "모따기 끝 오프셋"
+
+#: fission180/manufacture_op_ui.py
+msgid "Chamfer Width"
+msgstr "모따기 너비"
+
+#: fission180/manufacture_op_ui.py
+msgid "Click on the contour"
+msgstr "윤곽을 클릭하세요"
+
+#: fission180/manufacture_op_ui.py
+msgid "Click on the picked contour where each tab goes; the X takes them all away"
+msgstr "선택한 윤곽에서 고정 탭을 놓을 위치를 각각 클릭하세요. X를 클릭하면 모두 없어집니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "Click on the picked contour where the tool comes onto it (one place a contour); the X takes them all away. Without one, each pass starts in the middle of its longest straight side"
+msgstr "선택한 윤곽에서 공구가 진입할 위치를 클릭하세요(윤곽마다 하나). X를 클릭하면 모두 없어집니다. 지정하지 않으면 각 패스는 가장 긴 직선 변의 가운데에서 시작합니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "Click where the middle of the passes is. On a circle or a round face: its center. The X goes back to the middle of the part"
+msgstr "패스의 중심을 놓을 위치를 클릭하세요. 원이나 둥근 면을 클릭하면 그 중심을 사용합니다. X를 클릭하면 부품의 가운데로 돌아갑니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "Climb milling is the usual choice on a CNC machine"
+msgstr "CNC 기계에서는 보통 하향 절삭을 선택합니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "Come onto the contour along an arc"
+msgstr "호를 따라 윤곽에 진입"
+
+#: fission180/manufacture_op_ui.py
+msgid "Compensation Type"
+msgstr "보정 유형"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Coolant"
+msgstr "절삭유"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Corner Radius"
+msgstr "코너 반지름"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cross what is already cut without retracting (faster; watch the first run)"
+msgstr "공구를 올리지 않고 이미 깎은 곳을 가로지르기(더 빠름, 처음 가공할 때는 지켜보세요)"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cusp Height"
+msgstr "커스프 높이"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cut down in several steps"
+msgstr "여러 단계로 나누어 깎아 내려가기"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cut in both directions (zig-zag)"
+msgstr "양방향으로 절삭(지그재그)"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cut on the other side of the picked contours"
+msgstr "선택한 윤곽의 반대쪽을 절삭"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cut on the other side of the picked sketch curves"
+msgstr "선택한 스케치 곡선의 반대쪽을 절삭"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Cutting Feedrate"
+msgstr "절삭 이송 속도"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cycle Type"
+msgstr "사이클 유형"
+
+#: fission180/manufacture_op_ui.py
+msgid "Do Multiple Threads"
+msgstr "여러 줄 나사산 가공"
+
+#: fission180/manufacture_op_ui.py
+msgid "Drill Tip Through Bottom"
+msgstr "드릴 끝 바닥 관통"
+
+#: fission180/manufacture_op_ui.py
+msgid "Dwelling Period"
+msgstr "일시 정지 시간"
+
+#: fission180/manufacture_op_ui.py
+msgid "Edges or sketch curves"
+msgstr "모서리 또는 스케치 곡선"
+
+#: fission180/manufacture_op_ui.py
+msgid "Edit {operation}"
+msgstr "{operation} 편집"
+
+#: fission180/manufacture_op_ui.py
+msgid "Entry Positions"
+msgstr "진입 위치"
+
+#: fission180/manufacture_op_ui.py
+msgid "Every hole of the same diameter as a picked one is machined too"
+msgstr "선택한 구멍과 지름이 같은 모든 구멍도 가공합니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "Extra passes along the contour, each closer"
+msgstr "윤곽을 따라 점점 가까워지는 추가 패스"
+
+#: fission180/manufacture_op_ui.py
+msgid "Faces or sketch curves"
+msgstr "면 또는 스케치 곡선"
+
+#: fission180/manufacture_op_ui.py
+msgid "Faces, edges or sketches"
+msgstr "면, 모서리 또는 스케치"
+
+#: fission180/manufacture_op_ui.py
+msgid "Feed & Speed"
+msgstr "이송 및 속도"
+
+#: fission180/manufacture_op_ui.py
+msgid "Finish Only at Final Depth"
+msgstr "최종 깊이에서만 정삭"
+
+#: fission180/manufacture_op_ui.py
+msgid "Finishing Stepover"
+msgstr "정삭 스텝오버"
+
+#: fission180/manufacture_op_ui.py
+msgid "From one turn of the thread to the next"
+msgstr "나사산 한 바퀴에서 다음 바퀴까지의 거리"
+
+#: fission180/manufacture_op_ui.py
+msgid "From Tool: what a tool of this size cannot reach. From Operations Before: what the operations before this one in the setup really leave"
+msgstr "공구 기준: 이 크기의 공구가 닿지 못하는 부분. 앞 가공 작업 기준: 셋업에서 이 작업보다 앞선 가공 작업이 실제로 남긴 부분"
+
+#: fission180/manufacture_op_ui.py
+msgid "Geometry"
+msgstr "형상"
+
+#: fission180/manufacture_op_ui.py
+msgid "Go deep enough for the full diameter to come out"
+msgstr "드릴의 전체 지름이 바닥을 뚫고 나올 때까지 깊게 가공"
+
+#: fission180/manufacture_op_ui.py
+msgid "Go round once more at full depth: takes off what a bending tool left"
+msgstr "전체 깊이에서 한 번 더 돌기. 공구가 휘어 남은 부분을 깎아 냅니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "Heights"
+msgstr "높이"
+
+#: fission180/manufacture_op_ui.py
+msgid "Helical Ramp Diameter"
+msgstr "헬릭스 진입 지름"
+
+#: fission180/manufacture_op_ui.py
+msgid "Holes or sketch curves"
+msgstr "구멍 또는 스케치 곡선"
+
+#: fission180/manufacture_op_ui.py
+msgid "How closely the toolpath follows the model: curves are cut as short moves that stay within this distance (smaller: smoother, more moves, slower to compute)"
+msgstr "공구경로가 모델을 따라가는 정밀도. 곡선은 이 거리를 벗어나지 않는 짧은 이동으로 나누어 절삭합니다(작을수록 매끄럽지만 이동이 많아지고 계산이 느려집니다)"
+
+#: fission180/manufacture_op_ui.py
+msgid "How deep each peck goes"
+msgstr "펙 한 번의 깊이"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far past the bottom"
+msgstr "바닥을 지나 더 내려가는 거리"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far round the lead arcs turn (90: a quarter circle)"
+msgstr "리드인과 리드아웃 호가 도는 각도(90: 사분원)"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the helix goes down in one turn"
+msgstr "헬릭스가 한 바퀴에 내려가는 거리"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the passes are apart"
+msgstr "패스 사이의 거리"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the passes run past the stock"
+msgstr "패스가 소재 밖으로 나가는 거리"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the roughing passes are apart"
+msgstr "황삭 패스 사이의 거리"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the tool goes at the boundary: all of it stays inside, its middle goes up to the boundary, or it goes just past it"
+msgstr "공구가 경계에서 나갈 수 있는 거리: 공구 전체가 안쪽에 머물거나, 공구의 가운데가 경계까지 가거나, 경계를 살짝 넘어갑니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the tool's tip goes below the chamfer"
+msgstr "공구 끝이 모따기 아래로 내려가는 거리"
+
+#: fission180/manufacture_op_ui.py
+msgid "How high the ridges between the passes may be. It goes with the Maximum Stepover: change one and the other follows"
+msgstr "패스 사이에 남는 산의 허용 높이. 최대 스텝오버와 연동되어 하나를 변경하면 다른 하나도 바뀝니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "How long the tool waits at the bottom"
+msgstr "공구가 바닥에서 멈춰 있는 시간"
+
+#: fission180/manufacture_op_ui.py
+msgid "How many roughing passes further off"
+msgstr "더 바깥쪽에 추가할 황삭 패스 수"
+
+#: fission180/manufacture_op_ui.py
+msgid "How many. Each turn climbs the pitch times this number"
+msgstr "줄의 개수. 한 바퀴에 피치 x 줄 수만큼 올라갑니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "How much deeper each pass goes than the one before. 0: every pass takes the same amount"
+msgstr "패스마다 이전보다 더 깊이 들어가는 양. 0: 모든 패스가 같은 양을 깎습니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "How much further out the tool goes (with Tool Inside: how much further in it stays)"
+msgstr "공구가 바깥쪽으로 더 나가는 거리(공구 안쪽에서는 안쪽으로 더 들어와 머무는 거리)"
+
+#: fission180/manufacture_op_ui.py
+msgid "How sharp a corner must be to be cut: the angle between the two sides the tool touches. Smaller: shallower corners too"
+msgstr "깎을 코너의 날카로운 정도. 공구가 닿는 두 면 사이의 각도입니다. 작을수록 완만한 코너도 깎습니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "How steep the ramp or helix is"
+msgstr "경사 또는 헬릭스의 기울기"
+
+#: fission180/manufacture_op_ui.py
+msgid "How the drill goes in and out"
+msgstr "드릴이 들어가고 나오는 방식"
+
+#: fission180/manufacture_op_ui.py
+msgid "How the tool goes down into the material"
+msgstr "공구가 소재 안으로 내려가는 방식"
+
+#: fission180/manufacture_op_ui.py
+msgid "Ignore Less Than"
+msgstr "다음보다 작으면 무시"
+
+#: fission180/manufacture_op_ui.py
+msgid "In computer: the toolpath is already moved by the tool's radius. In control: the program follows the part's edge and the machine moves the tool out by the radius in its D register (G41 / G42; LinuxCNC, Mach3 / Mach4, Fanuc). Wear / Inverse wear: the toolpath is moved by the radius and the machine takes off only the wear in its D register"
+msgstr "컴퓨터 보정: 공구경로가 이미 공구 반지름만큼 이동되어 있습니다. 컨트롤러 보정: 프로그램은 부품의 모서리를 따라가고, 기계가 D 레지스터의 반지름만큼 공구를 바깥쪽으로 이동합니다(G41 / G42, LinuxCNC, Mach3 / Mach4, Fanuc). 마모 / 역마모: 공구경로는 반지름만큼 이동되어 있고, 기계는 D 레지스터의 마모량만 보정합니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "Inner Limit"
+msgstr "안쪽 한계"
+
+#: fission180/manufacture_op_ui.py
+msgid "Keep the speeds, feeds, stepdown and stepover of this operation as a preset of the tool, to pick them again"
+msgstr "이 가공 작업의 회전수, 이송, 스텝다운, 스텝오버를 공구의 프리셋으로 보관하여 다시 선택할 수 있습니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "Keep Tool Down"
+msgstr "공구 내린 상태 유지"
+
+#: fission180/manufacture_op_ui.py
+msgid "Lead Radius"
+msgstr "리드 반지름"
+
+#: fission180/manufacture_op_ui.py
+msgid "Lead Sweep"
+msgstr "리드 호 각도"
+
+#: fission180/manufacture_op_ui.py
+msgid "Lead-In (Entry)"
+msgstr "리드인(진입)"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Lead-In Feedrate"
+msgstr "리드인 이송 속도"
+
+#: fission180/manufacture_op_ui.py
+msgid "Lead-Out (Exit)"
+msgstr "리드아웃(이탈)"
+
+#: fission180/manufacture_op_ui.py
+msgid "Leave material for a finishing operation"
+msgstr "정삭 작업을 위해 소재 남기기"
+
+#: fission180/manufacture_op_ui.py
+msgid "Leave small bridges that hold the part in the stock"
+msgstr "부품을 소재에 고정하는 작은 연결부 남기기"
+
+#: fission180/manufacture_op_ui.py
+msgid "Leave the contour along an arc"
+msgstr "호를 따라 윤곽에서 이탈"
+
+#: fission180/manufacture_op_ui.py
+msgid "Left on the floor"
+msgstr "바닥에 남기는 양"
+
+#: fission180/manufacture_op_ui.py
+msgid "Left on the walls"
+msgstr "벽에 남기는 양"
+
+#: fission180/manufacture_op_ui.py
+msgid "Linear Lead-In Distance"
+msgstr "리드인 직선 거리"
+
+#: fission180/manufacture_op_ui.py
+msgid "Linking"
+msgstr "연결"
+
+#: fission180/manufacture_op_ui.py
+msgid "Look for corners with a tool this much thicker: finds the rounded corners the tool just fits into"
+msgstr "이만큼 더 굵은 공구로 코너를 찾습니다. 공구가 꼭 맞게 들어가는 둥근 코너를 찾을 수 있습니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "Machine the Other Side"
+msgstr "반대쪽 가공"
+
+#: fission180/manufacture_op_ui.py
+msgid "Maximum Roughing Stepdown"
+msgstr "최대 황삭 스텝다운"
+
+#: fission180/manufacture_op_ui.py
+msgid "Maximum Stepover"
+msgstr "최대 스텝오버"
+
+#: fission180/manufacture_op_ui.py
+msgid "Multiple Depths"
+msgstr "다중 깊이"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Name of the preset (for example the material)"
+msgstr "프리셋 이름(예: 재질)"
+
+#: fission180/manufacture_op_ui.py
+msgid "No tool yet: click Select to pick one from the Tool Library."
+msgstr "아직 공구가 없습니다. 공구 라이브러리에서 공구를 선택하려면 선택을 클릭하세요."
+
+#: fission180/manufacture_op_ui.py
+msgid "Not in Fission 180: FreeCAD's engine cannot do it"
+msgstr "Fission 180에 없음: FreeCAD의 엔진이 지원하지 않습니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "Nothing is cut further from the center than this. 0: as far as the part goes"
+msgstr "중심에서 이 거리보다 먼 곳은 깎지 않습니다. 0: 부품 끝까지"
+
+#: fission180/manufacture_op_ui.py
+msgid "Nothing is cut nearer to the center than this. Close to it the passes run into each other"
+msgstr "중심에서 이 거리보다 가까운 곳은 깎지 않습니다. 중심 근처에서는 패스가 서로 겹칩니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "Nothing picked: the whole top of the stock is faced."
+msgstr "선택한 항목 없음: 소재 윗면 전체를 면삭합니다."
+
+#: fission180/manufacture_op_ui.py
+msgid "Number of Finishing Passes"
+msgstr "정삭 패스 수"
+
+#: fission180/manufacture_op_ui.py
+msgid "Number of Passes"
+msgstr "패스 수"
+
+#: fission180/manufacture_op_ui.py
+msgid "Number of Stepovers"
+msgstr "스텝오버 수"
+
+#: fission180/manufacture_op_ui.py
+msgid "Number of Threads"
+msgstr "나사산 줄 수"
+
+#: fission180/manufacture_op_ui.py
+msgid "Only what a bigger tool before this one left: the corners and the narrow places it did not get into"
+msgstr "앞서 사용한 더 큰 공구가 남긴 부분만 가공. 공구가 들어가지 못한 코너와 좁은 곳입니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "Optimal Load"
+msgstr "최적 부하"
+
+#: fission180/manufacture_op_ui.py
+msgid "Order"
+msgstr "순서"
+
+#: fission180/manufacture_op_ui.py
+msgid "Outer Limit"
+msgstr "바깥쪽 한계"
+
+#: fission180/manufacture_op_ui.py
+msgid "Outside In: from the edge to the middle. Inside Out: from the middle to the edge"
+msgstr "바깥에서 안으로: 가장자리에서 가운데로. 안에서 바깥으로: 가운데에서 가장자리로"
+
+#: fission180/manufacture_op_ui.py
+msgid "Overthickness"
+msgstr "추가 두께"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pass Direction"
+msgstr "패스 방향"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pass Extension"
+msgstr "패스 연장"
+
+#: fission180/manufacture_op_ui.py
+msgid "Passes"
+msgstr "패스"
+
+#: fission180/manufacture_op_ui.py
+msgid "Passes beside the corner on each side, the furthest first"
+msgstr "코너 양쪽에 추가하는 패스. 가장 먼 패스부터 가공합니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "Passes further off the contour, cut first: a wider slot, or more stock taken away"
+msgstr "윤곽에서 더 떨어진 곳을 먼저 깎는 패스. 슬롯을 넓히거나 소재를 더 많이 제거합니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pecking Depth"
+msgstr "펙 깊이"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pick a tool first (Select...)."
+msgstr "먼저 공구를 선택하세요(선택...)."
+
+#: fission180/manufacture_op_ui.py
+msgid "Pick the tool from the Tool Library"
+msgstr "공구 라이브러리에서 공구 선택"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pitch Diameter Offset"
+msgstr "피치 지름 오프셋"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Plunge Feedrate"
+msgstr "플런지 이송 속도"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Preset"
+msgstr "프리셋"
+
+#: fission180/manufacture_op_ui.py
+msgid "Preset {name} kept with the tool, in the Document list of this design."
+msgstr "“{name}” 프리셋을 공구와 함께 이 디자인의 문서 목록에 보관했습니다."
+
+#: fission180/manufacture_op_ui.py
+msgid "Preset {name} kept with the tool, in the library {library}."
+msgstr "“{name}” 프리셋을 공구와 함께 “{library}” 라이브러리에 보관했습니다."
+
+#: fission180/manufacture_op_ui.py
+msgid "Radial Stock to Leave"
+msgstr "반경 방향 가공 여유"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Ramp Feedrate"
+msgstr "경사 진입 이송 속도"
+
+#: fission180/manufacture_op_ui.py
+msgid "Ramp Type"
+msgstr "경사 진입 유형"
+
+#: fission180/manufacture_op_ui.py
+msgid "Ramping Angle"
+msgstr "경사 진입 각도"
+
+#: fission180/manufacture_op_ui.py
+msgid "Repeat Finishing Pass"
+msgstr "정삭 패스 반복"
+
+#: fission180/manufacture_op_ui.py
+msgid "Rest Machining"
+msgstr "잔삭 가공"
+
+#: fission180/manufacture_op_ui.py
+msgid "Right hand: the usual thread"
+msgstr "오른나사: 일반적인 나사산"
+
+#: fission180/manufacture_op_ui.py
+msgid "Roughing Passes"
+msgstr "황삭 패스"
+
+#: fission180/manufacture_op_ui.py
+msgid "Save Preset"
+msgstr "프리셋 저장"
+
+#: fission180/manufacture_op_ui.py
+msgid "Select holes"
+msgstr "구멍을 선택하세요"
+
+#: fission180/manufacture_op_ui.py
+msgid "Select holes or bosses"
+msgstr "구멍 또는 보스를 선택하세요"
+
+#: fission180/manufacture_op_ui.py
+msgid "Select Same Diameter"
+msgstr "같은 지름 선택"
+
+#: fission180/manufacture_op_ui.py
+msgid "Select..."
+msgstr "선택..."
+
+#: fission180/manufacture_op_ui.py
+msgid "Several threads side by side: a nut moves further with each turn"
+msgstr "나란히 있는 여러 줄의 나사산. 너트가 한 바퀴에 더 많이 이동합니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "Sideways Compensation"
+msgstr "측면 보정"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Spindle Speed"
+msgstr "주축 회전수"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Stepover"
+msgstr "스텝오버"
+
+#: fission180/manufacture_op_ui.py
+msgid "Steps of one depth, none thinner at the end"
+msgstr "모든 단계의 깊이를 같게 하여 마지막 단계가 얇아지지 않음"
+
+#: fission180/manufacture_op_ui.py
+msgid "Stock to Leave"
+msgstr "가공 여유"
+
+#: fission180/manufacture_op_ui.py
+msgid "Surface speed {speed} {unit}, feed per tooth {feed} mm"
+msgstr "절삭 속도 {speed} {unit}, 날당 이송 {feed} mm"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Distance"
+msgstr "고정 탭 거리"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Height"
+msgstr "고정 탭 높이"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Positioning"
+msgstr "고정 탭 위치 지정 방식"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Positions"
+msgstr "고정 탭 위치"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Shape"
+msgstr "고정 탭 모양"
+
+#: fission180/manufacture_op_ui.py
+msgctxt "a small bridge that holds the part while it is milled"
+msgid "Tab Width"
+msgstr "고정 탭 너비"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tabs"
+msgstr "고정 탭"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tabs per Contour"
+msgstr "윤곽당 고정 탭 수"
+
+#: fission180/manufacture_op_ui.py
+msgid "That operation has no setup any more."
+msgstr "이 가공 작업이 속한 셋업이 더 이상 없습니다."
+
+#: fission180/manufacture_op_ui.py
+msgid "That tool's corner radius (a ball end mill: half its diameter)"
+msgstr "그 공구의 코너 반지름(볼 엔드밀: 지름의 절반)"
+
+#: fission180/manufacture_op_ui.py
+msgid "The angle from one pass to the next"
+msgstr "한 패스에서 다음 패스까지의 각도"
+
+#: fission180/manufacture_op_ui.py
+msgid "The angle of the passes from the X axis"
+msgstr "X축을 기준으로 한 패스의 각도"
+
+#: fission180/manufacture_op_ui.py
+msgid "The deepest one step goes"
+msgstr "한 단계의 최대 깊이"
+
+#: fission180/manufacture_op_ui.py
+msgid "The diameter of the tool that cut there before"
+msgstr "그곳을 먼저 깎은 공구의 지름"
+
+#: fission180/manufacture_op_ui.py
+msgid "The operation is gone (undone or deleted)."
+msgstr "가공 작업이 없어졌습니다(실행 취소되었거나 삭제됨)."
+
+#: fission180/manufacture_op_ui.py
+msgid "The part's middle"
+msgstr "부품의 가운데"
+
+#: fission180/manufacture_op_ui.py
+msgid "The radius of the lead arcs"
+msgstr "리드인과 리드아웃 호의 반지름"
+
+#: fission180/manufacture_op_ui.py
+msgid "The steps leave the Finishing Stepover on the wall; then the finishing pass goes round once at the full depth: no lines on the wall. The tool's flutes must reach that deep"
+msgstr "각 단계에서 벽에 정삭 스텝오버만큼 남긴 다음, 정삭 패스가 전체 깊이에서 한 번 돌아 벽에 줄무늬가 남지 않습니다. 공구의 날이 그 깊이까지 닿아야 합니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "The thread to cut. From the hole or boss: the standard thread whose tap drill the hole is, or whose diameter the boss has"
+msgstr "가공할 나사산. 구멍 또는 보스에서: 구멍 지름이 탭 드릴 지름과 같거나 보스 지름이 나사산 지름과 같은 표준 나사산을 사용합니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "The thread's major diameter less its minor diameter: twice how deep the tool cuts into the picked face"
+msgstr "나사산의 바깥지름에서 골지름을 뺀 값. 공구가 선택한 면을 깎는 깊이의 두 배입니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "The widest helix the tool may make going down"
+msgstr "공구가 내려가면서 그릴 수 있는 가장 넓은 헬릭스"
+
+#: fission180/manufacture_op_ui.py
+msgid "The width of cut the adaptive passes keep"
+msgstr "적응형 패스가 유지하는 절삭 너비"
+
+#: fission180/manufacture_op_ui.py
+msgid "The width of the chamfer that is cut"
+msgstr "깎아 낼 모따기의 너비"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_setup_ui.py
+msgid "There is no solid body to machine yet: model the part in Design first."
+msgstr "아직 가공할 솔리드 바디가 없습니다. 먼저 디자인에서 부품을 모델링하세요."
+
+#: fission180/manufacture_op_ui.py
+msgid "Thinner material than this is left where it is, like the ridges between the passes of a ball end mill. 0: all of it is cut"
+msgstr "볼 엔드밀의 패스 사이에 남는 산처럼 이보다 얇은 재료는 그대로 둡니다. 0: 모두 깎습니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "This operation links its passes by itself."
+msgstr "이 가공 작업은 패스를 자동으로 연결합니다."
+
+#: fission180/manufacture_op_ui.py
+msgid "Thread Pitch"
+msgstr "나사산 피치"
+
+#: fission180/manufacture_op_ui.py
+msgid "Threading Hand"
+msgstr "나사산 방향"
+
+#: fission180/manufacture_op_ui.py
+msgid "Times round, each a little deeper"
+msgstr "도는 횟수. 돌 때마다 조금씩 깊어집니다"
+
+#: fission180/manufacture_op_ui.py
+msgid "Use Even Stepdowns"
+msgstr "균등 스텝다운 사용"
+
+#: fission180/manufacture_op_ui.py
+msgid "V-Carve"
+msgstr "V 카빙"
+
+#: fission180/manufacture_op_ui.py
+msgid "What each finishing pass takes off"
+msgstr "정삭 패스마다 깎아 내는 양"
+
+#: fission180/manufacture_op_ui.py
+msgid "What is being cut: fills the speeds, feeds, stepdown and stepover for this tool, as far as the setup's machine reaches. Starting values, on the careful side: listen to the first cut"
+msgstr "깎을 재질. 이 공구의 회전수, 이송, 스텝다운, 스텝오버를 셋업의 기계가 낼 수 있는 범위에서 채웁니다. 조심스럽게 잡은 시작값이므로 처음 깎을 때 소리를 잘 들어 보세요"
+
+#: fission180/manufacture_op_ui.py
+msgid "Where this operation cuts. None: everywhere in the stock. Silhouette: inside the part's outline seen from above. Selection: inside the faces, edges or sketch curves you click"
+msgstr "이 가공 작업이 깎는 영역. 없음: 소재 전체. 실루엣: 위에서 본 부품 외형의 안쪽. 선택: 클릭한 면, 모서리 또는 스케치 곡선의 안쪽"
+
+#: fission180/manufacture_op_ui.py
+msgid "Z {height} mm"
+msgstr "Z {height} mm"
+
+#: fission180/manufacture_op_ui.py
+msgid "{setup} is suppressed: unsuppress it first (right-click in the browser)."
+msgstr "“{setup}” 셋업이 억제되어 있습니다. 먼저 억제를 해제하세요(브라우저에서 마우스 오른쪽 버튼으로 클릭)."
+
+#: fission180/manufacture_op_ui.py
+msgid "{type}, {n} flute, {material}; flute length {length}"
+msgid_plural "{type}, {n} flutes, {material}; flute length {length}"
+msgstr[0] "{type}, 날 {n}개, {material}, 날 길이 {length}"
+
+#: fission180/manufacture_panels.py
+#: fission180/simulation_extras_ui.py
+#: fission180/simulation_panels.py
+#: fission180/simulation_results.py
+msgid "{n} corner"
+msgid_plural "{n} corners"
+msgstr[0] "코너 {n}개"
+
+#: fission180/manufacture_post.py
+msgid "G28 (the machine's stored position)"
+msgstr "G28(기계에 저장된 위치)"
+
+#: fission180/manufacture_post.py
+msgid "G53 (the machine's top)"
+msgstr "G53(기계의 맨 위)"
+
+#: fission180/manufacture_post.py
+msgid "Grbl knows mist (M7) only when it was built with it, otherwise it stops there with error 20: then set Coolant to Flood."
+msgstr "Grbl은 미스트(M7)를 지원하도록 빌드된 경우에만 미스트를 인식하며, 그렇지 않으면 오류 20으로 정지합니다. 이 경우 절삭유를 플러드로 설정하세요."
+
+#: fission180/manufacture_post.py
+msgid "Marlin knows the coolant (M7, M8, M9) only when it was built with it."
+msgstr "Marlin은 절삭유(M7, M8, M9)를 지원하도록 빌드된 경우에만 절삭유를 인식합니다."
+
+#: fission180/manufacture_post.py
+msgid "One file"
+msgstr "파일 하나"
+
+#: fission180/manufacture_post.py
+msgid "One file for each tool"
+msgstr "공구마다 파일 하나"
+
+#: fission180/manufacture_post.py
+msgid "Safe Retracts is Clearance Height, G28 or G53."
+msgstr "안전 후퇴는 안전 높이, G28 또는 G53이어야 합니다."
+
+#: fission180/manufacture_post.py
+msgid "The program stops (M0) for each tool, but {post} does not know how long a tool is: the next one must reach exactly as low as the one before. Easier: Split File > One file for each tool, and set Z zero before each file."
+msgstr "프로그램이 공구마다 정지하지만(M0) {post} 포스트 프로세서는 공구의 길이를 알지 못합니다. 다음 공구의 끝이 이전 공구와 정확히 같은 높이에 있어야 합니다. 더 쉬운 방법: 파일 분할 > 공구마다 파일 하나를 선택하고 파일마다 먼저 Z 영점을 맞추세요."
+
+#: fission180/manufacture_post.py
+msgid "{post} goes up to the Clearance Height only (its G28 homes the machine): set Safe Retracts to Clearance Height."
+msgstr "{post} 포스트 프로세서는 안전 높이까지만 올라갑니다(G28은 기계를 원점 복귀시킵니다). 안전 후퇴를 안전 높이로 설정하세요."
+
+#: fission180/manufacture_post.py
+msgid "{post} goes up to the Clearance Height only: set Safe Retracts to Clearance Height."
+msgstr "{post} 포스트 프로세서는 안전 높이까지만 올라갑니다. 안전 후퇴를 안전 높이로 설정하세요."
+
+#: fission180/manufacture_post_ui.py
+msgid "Checked: nothing found."
+msgstr "검사 결과: 문제가 없습니다."
+
+#: fission180/manufacture_post_ui.py
+msgid "Checked: {problems}"
+msgstr "검사 결과: {problems}"
+
+#: fission180/manufacture_post_ui.py
+msgid "Choose the folder"
+msgstr "폴더를 선택하세요"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/material_ui.py
+#: fission180/materials_ui.py
+#: fission180/scripts_ui.py
+msgid "Create"
+msgstr "만들기"
+
+#: fission180/manufacture_post_ui.py
+msgid "Each setup's operations run in its own work offset (WCS Offset). Where two setups share one, the program stops (M0) between them so the part can be turned."
+msgstr "각 셋업의 가공 작업은 셋업 자체의 공작물 오프셋(WCS 오프셋)에서 실행됩니다. 두 셋업이 같은 오프셋을 사용하면 부품을 돌릴 수 있도록 그 사이에 프로그램이 정지합니다(M0)."
+
+#: fission180/manufacture_post_ui.py
+msgid "File Name"
+msgstr "파일 이름"
+
+#: fission180/manufacture_post_ui.py
+msgid "Generating {count} toolpath(s) first..."
+msgstr "먼저 공구경로 {count}개를 생성하는 중..."
+
+#: fission180/manufacture_post_ui.py
+msgid "Generating {n} toolpath first..."
+msgid_plural "Generating {n} toolpaths first..."
+msgstr[0] "먼저 공구경로 {n}개를 생성하는 중..."
+
+#: fission180/manufacture_post_ui.py
+msgid ""
+"How far the tool goes up at the start, before a tool change and at the end.\n"
+"G28 and G53 need a machine that has been homed."
+msgstr ""
+"시작할 때, 공구를 교환하기 전, 끝날 때 공구가 올라가는 높이.\n"
+"G28과 G53은 원점 복귀를 마친 기계에서만 사용할 수 있습니다."
+
+#: fission180/manufacture_post_ui.py
+#: fission180/shape_study_ui.py
+#: fission180/simulation_extras_ui.py
+#: fission180/simulation_molding_ui.py
+msgid "It could not be kept: {error}"
+msgstr "보관하지 못했습니다: {error}"
+
+#: fission180/manufacture_post_ui.py
+msgid "It could not be written: {error}"
+msgstr "파일을 쓰지 못했습니다: {error}"
+
+#: fission180/manufacture_post_ui.py
+msgid "Name/Number"
+msgstr "이름/번호"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_ui.py
+#: fission180/ribbon_config.py
+msgid "NC Program"
+msgstr "NC 프로그램"
+
+#: fission180/manufacture_post_ui.py
+msgid "no operations"
+msgstr "가공 작업 없음"
+
+#: fission180/manufacture_post_ui.py
+msgid "Nothing was written. Change the operation, or press Post Anyway if this is what you want."
+msgstr "아무것도 쓰지 않았습니다. 가공 작업을 변경하거나, 이대로 진행하려면 “그래도 포스트 출력”을 클릭하세요."
+
+#: fission180/manufacture_post_ui.py
+msgid ""
+"One file for each tool: put the tool in, set Z zero, run its file, then the next one.\n"
+"For machines that cannot measure a tool's length (most hobby routers)."
+msgstr ""
+"공구마다 파일 하나: 공구를 끼우고 Z 영점을 맞춘 다음 해당 파일을 실행하고, 다음 공구로 넘어갑니다.\n"
+"공구 길이를 측정할 수 없는 기계(대부분의 취미용 라우터)에 사용하세요."
+
+#: fission180/manufacture_post_ui.py
+msgid "Open NC file in editor"
+msgstr "편집기에서 NC 파일 열기"
+
+#: fission180/manufacture_post_ui.py
+msgid "Open the file when done"
+msgstr "완료되면 파일 열기"
+
+#: fission180/manufacture_post_ui.py
+msgid "Output Folder"
+msgstr "출력 폴더"
+
+#: fission180/manufacture_post_ui.py
+msgid "Post"
+msgstr "포스트"
+
+#: fission180/manufacture_post_ui.py
+msgid "Post Anyway"
+msgstr "그래도 포스트 출력"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_setup_ui.py
+msgid "Program Comment"
+msgstr "프로그램 주석"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_setup_ui.py
+msgid "Program Name/Number"
+msgstr "프로그램 이름/번호"
+
+#: fission180/manufacture_post_ui.py
+msgid "Program {name}"
+msgstr "프로그램 {name}"
+
+#: fission180/manufacture_post_ui.py
+msgid "Safe Retracts"
+msgstr "안전 후퇴"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Settings"
+msgstr "설정"
+
+#: fission180/manufacture_post_ui.py
+msgid "Split File"
+msgstr "파일 분할"
+
+#: fission180/manufacture_post_ui.py
+msgid "The output folder does not exist: choose one with the ... button."
+msgstr "출력 폴더가 없습니다. ... 버튼으로 폴더를 선택하세요."
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_simulate_ui.py
+msgid "The toolpaths are still being generated: try again in a moment."
+msgstr "공구경로를 아직 생성하고 있습니다. 잠시 후 다시 시도하세요."
+
+#: fission180/manufacture_post_ui.py
+msgid "There is no operation to post yet: SETUP > New Setup, then add operations."
+msgstr "아직 포스트 출력할 가공 작업이 없습니다. 셋업 > 새 셋업을 클릭한 다음 가공 작업을 추가하세요."
+
+#: fission180/manufacture_post_ui.py
+msgid "There is no setup yet: SETUP > New Setup, then add operations."
+msgstr "아직 셋업이 없습니다. 셋업 > 새 셋업을 클릭한 다음 가공 작업을 추가하세요."
+
+#: fission180/manufacture_post_ui.py
+msgid "Tick at least one operation (Operations tab)."
+msgstr "가공 작업을 하나 이상 체크하세요(가공 작업 탭)."
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_tools_ui.py
+#: fission180/parameters_ui.py
+#: fission180/simulation_results_core.py
+msgid "Unit"
+msgstr "단위"
+
+#: fission180/manufacture_post_ui.py
+msgid "Writing the machine's program"
+msgstr "기계용 프로그램 쓰는 중"
+
+#: fission180/manufacture_post_ui.py
+msgid "Wrote {file} ({n} line, {post})."
+msgid_plural "Wrote {file} ({n} lines, {post})."
+msgstr[0] "{file} 파일을 썼습니다({n}행, {post})."
+
+#: fission180/manufacture_post_ui.py
+msgid "Wrote {file}."
+msgstr "{file} 파일을 썼습니다."
+
+#: fission180/manufacture_post_ui.py
+msgid "Wrote {n} file to {folder}: {names} ({lines} lines, {post})."
+msgid_plural "Wrote {n} files to {folder}: {names} ({lines} lines, {post})."
+msgstr[0] "{folder}에 파일 {n}개를 썼습니다: {names}({lines}행, {post})."
+
+#: fission180/manufacture_post_ui.py
+msgid "{setup} has no operation to list: add one from 2D, 3D or DRILLING first (or unsuppress them)."
+msgstr "“{setup}” 셋업에 나열할 가공 작업이 없습니다. 먼저 2D, 3D 또는 드릴 가공에서 추가하세요(또는 억제를 해제하세요)."
+
+#: fission180/manufacture_post_ui.py
+msgid "{setup} has no operation to post: add one from 2D, 3D or DRILLING first (or unsuppress them)."
+msgstr "“{setup}” 셋업에 포스트 출력할 가공 작업이 없습니다. 먼저 2D, 3D 또는 드릴 가공에서 추가하세요(또는 억제를 해제하세요)."
+
+#: fission180/manufacture_regions.py
+msgid "A sketch curve picked for the Machining Boundary does not close: close it in the sketch, or pick another."
+msgstr "가공 경계로 선택한 스케치 곡선이 닫혀 있지 않습니다. 스케치에서 닫거나 다른 곡선을 선택하세요."
+
+#: fission180/manufacture_regions.py
+msgid "The edges picked for the Machining Boundary do not close: pick the whole way round the area."
+msgstr "가공 경계로 선택한 모서리가 닫혀 있지 않습니다. 영역의 둘레 전체를 선택하세요."
+
+#: fission180/manufacture_regions.py
+msgid "The picked Machining Boundary has no area seen from above."
+msgstr "선택한 가공 경계는 위에서 볼 때 영역이 없습니다."
+
+#: fission180/manufacture_regions.py
+msgid "{face} stands upright, so it is no area seen from above: click a flat face, or the edges round the area (Machining Boundary)."
+msgstr "“{face}” 면은 수직으로 서 있어 위에서 볼 때 영역이 없습니다. 평평한 면이나 영역을 둘러싼 모서리를 클릭하세요(가공 경계)."
+
+#: fission180/manufacture_setup_ui.py
+msgid "0: no limit"
+msgstr "0: 제한 없음"
+
+#: fission180/manufacture_setup_ui.py
+msgid "0: no rounding"
+msgstr "0: 올림 없음"
+
+#: fission180/manufacture_setup_ui.py
+msgid "1 is G54, 2 is G55... 6 is G59"
+msgstr "1은 G54, 2는 G55 ... 6은 G59"
+
+#: fission180/manufacture_setup_ui.py
+msgid "A round stock's axis is the setup's Z"
+msgstr "둥근 소재의 축은 셋업의 Z입니다"
+
+#: fission180/manufacture_setup_ui.py
+msgid "All bodies"
+msgstr "모든 바디"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Back (+Y)"
+msgstr "뒤쪽(+Y)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Bottom (-Z)"
+msgstr "아래쪽(-Z)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Box Point {axis}"
+msgstr "상자 점 {axis}"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Click on the model for the box that is blue."
+msgstr "파란색 상자에 넣을 항목을 모델에서 클릭하세요."
+
+#: fission180/manufacture_setup_ui.py
+msgid "Depth (Y)"
+msgstr "깊이(Y)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Edit {setup}"
+msgstr "{setup} 편집"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Fastest Feedrate"
+msgstr "최고 이송 속도"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Fastest Spindle Speed"
+msgstr "최고 주축 회전수"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Flip X Axis"
+msgstr "X축 반전"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Flip Z Axis"
+msgstr "Z축 반전"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Front (-Y)"
+msgstr "앞쪽(-Y)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Height (Z) / Length"
+msgstr "높이(Z) / 길이"
+
+#: fission180/manufacture_setup_ui.py
+#: fission180/primitive_sizes.py
+#: fission180/primitives_core.py
+#: fission180/primitives_ui.py
+msgid "Inner Diameter"
+msgstr "안지름"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Left (-X)"
+msgstr "왼쪽(-X)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Machine"
+msgstr "기계"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Model Position {axis}"
+msgstr "모델 위치 {axis}"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Offset {axis}"
+msgstr "오프셋 {axis}"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Operation Type"
+msgstr "가공 작업 유형"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Or click one of the white dots on the box"
+msgstr "또는 상자의 흰색 점 중 하나를 클릭하세요"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Origin Point"
+msgstr "원점"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Right (+X)"
+msgstr "오른쪽(+X)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Round Up to Nearest"
+msgstr "올림 단위"
+
+#: fission180/manufacture_setup_ui.py
+#: fission180/mesh_ui.py
+msgid "Select a body"
+msgstr "바디를 선택하세요"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Select a point"
+msgstr "점을 선택하세요"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Setup"
+msgstr "셋업"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Slowest Spindle Speed"
+msgstr "최저 주축 회전수"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock"
+msgstr "소재"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Bottom Offset"
+msgstr "소재 아래쪽 오프셋"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Offset Mode"
+msgstr "소재 오프셋 방식"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock round along {axis}, {across} mm across and {length} mm long"
+msgstr "{axis} 방향 둥근 소재, 지름 {across} mm, 길이 {length} mm"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock round, {across} mm across and {height} mm high"
+msgstr "둥근 소재, 지름 {across} mm, 높이 {height} mm"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Side Offset"
+msgstr "소재 측면 오프셋"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Solid"
+msgstr "소재 솔리드"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Top Offset"
+msgstr "소재 위쪽 오프셋"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock tube along {axis}, {across} mm across and {length} mm long (bore {bore} mm)"
+msgstr "{axis} 방향 튜브 소재, 지름 {across} mm, 길이 {length} mm(안지름 {bore} mm)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock tube, {across} mm across and {height} mm high (bore {bore} mm)"
+msgstr "튜브 소재, 지름 {across} mm, 높이 {height} mm(안지름 {bore} mm)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock {side} Offset"
+msgstr "소재 오프셋: {side}"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock {x} x {y} x {z} mm"
+msgstr "소재 {x} x {y} x {z} mm"
+
+#: fission180/manufacture_setup_ui.py
+msgid "The fastest it moves while cutting; 0: no limit"
+msgstr "절삭 중 최고 이동 속도. 0: 제한 없음"
+
+#: fission180/manufacture_setup_ui.py
+msgid "The machine this setup runs on: the speeds of the tools you pick stay in its reach, and an operation that asks for more says so"
+msgstr "이 셋업을 실행할 기계. 선택하는 공구의 회전수와 이송이 기계의 범위 안으로 제한되고, 범위를 넘는 가공 작업에는 안내가 표시됩니다"
+
+#: fission180/manufacture_setup_ui.py
+msgid "The setup is gone (undone or deleted)."
+msgstr "셋업이 없어졌습니다(실행 취소되었거나 삭제됨)."
+
+#: fission180/manufacture_setup_ui.py
+msgid "The tube's bore"
+msgstr "튜브의 안쪽 구멍"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Top (+Z)"
+msgstr "위쪽(+Z)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "WCS Offset"
+msgstr "WCS 오프셋"
+
+#: fission180/manufacture_setup_ui.py
+msgid "What the setup before this one leaves of its stock, as it lies now (turn the part with the Setup tab's orientation): its simulation, never less material than there is. Until that setup's toolpaths are all generated and up to date, its whole stock is used."
+msgstr "이전 셋업이 소재에서 남긴 부분을 현재 놓인 상태로 사용합니다(부품은 셋업 탭의 방향으로 돌리세요). 이전 셋업의 시뮬레이션 결과이며, 실제보다 적게 표시되지 않습니다. 이전 셋업의 공구경로가 모두 생성되어 최신 상태가 될 때까지는 소재 전체를 사용합니다."
+
+#: fission180/manufacture_setup_ui.py
+msgid "Width (X)"
+msgstr "너비(X)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Work Coordinate System (WCS)"
+msgstr "작업 좌표계(WCS)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "{stock}; origin at ({point}) in the design"
+msgstr "{stock}, 디자인에서의 원점 위치: ({point})"
+
+#: fission180/manufacture_sim.py
+msgid "Simulate needs numpy, which this FreeCAD does not have."
+msgstr "가공 시뮬레이션에는 numpy가 필요하지만 이 FreeCAD에는 없습니다."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "(2D Chamfer, Trace and Engrave cut the part's edges on purpose: that much of it is expected.)"
+msgstr "(2D 모따기, 곡선 추적, 조각은 부품의 모서리를 일부러 깎으므로 그만큼은 정상입니다.)"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Back to the start: the whole stock again"
+msgstr "처음으로 돌아가 소재 전체를 다시 표시"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Close the player: the see-through stock is back"
+msgstr "플레이어 닫기. 반투명 소재가 다시 표시됩니다"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Cut everything at once"
+msgstr "한 번에 모두 깎기"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "First: {operation}, toolpath line {line}, {depth} mm deep at ({point}) mm."
+msgstr "첫 위치: {operation}, 공구경로 {line}행, 깊이 {depth} mm, 좌표 ({point}) mm."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "it could not be generated"
+msgstr "생성하지 못했습니다"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Left: slow; right: fast"
+msgstr "왼쪽: 느리게, 오른쪽: 빠르게"
+
+#: fission180/manufacture_simulate_ui.py
+msgid ""
+"Machining time {time} (played {played}); now: {operation}\n"
+"Cutting distance {cut} mm, rapid distance {rapid} mm\n"
+"Stock removed {removed} cm3 of {whole} cm3"
+msgstr ""
+"가공 시간 {time}(재생됨 {played}), 현재: {operation}\n"
+"절삭 거리 {cut} mm, 급속 이송 거리 {rapid} mm\n"
+"제거한 소재: {whole} cm3 중 {removed} cm3"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Next Move"
+msgstr "다음 이동"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "No rapid move into the stock, and no shoulder, shaft or holder in it, so far."
+msgstr "지금까지 소재에 들어간 급속 이송이 없고, 숄더, 섕크, 홀더도 소재에 닿지 않았습니다."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "No rapid move went into the stock, no shoulder, shaft or holder did, and nothing was cut into the part."
+msgstr "소재에 들어간 급속 이송이 없고, 숄더, 섕크, 홀더도 소재에 닿지 않았으며, 부품을 파고든 곳도 없습니다."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Operations: {operations}"
+msgstr "가공 작업: {operations}"
+
+#: fission180/manufacture_simulate_ui.py
+#: fission180/render_canvas.py
+msgid "Pause"
+msgstr "일시 정지"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Play one move of the tool"
+msgstr "공구의 이동 하나 재생"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Play or pause"
+msgstr "재생 또는 일시 정지"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Restart"
+msgstr "처음부터"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Simulate: {setup}"
+msgstr "가공 시뮬레이션: {setup}"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "The tool cut into the part: {how}. Check the operations' picks, heights and stock to leave."
+msgstr "공구가 부품을 파고들었습니다: {how}. 가공 작업의 선택 항목, 높이, 가공 여유를 확인하세요."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "The tool's holder went into the stock {n} time (only the flutes cut: a crash on a machine)."
+msgid_plural "The tool's holder went into the stock {n} times (only the flutes cut: a crash on a machine)."
+msgstr[0] "공구의 홀더가 소재에 {n}번 들어갔습니다(절삭은 날에서만 하므로 실제 기계에서는 충돌입니다)."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "The tool's shaft went into the stock {n} time (only the flutes cut: a crash on a machine)."
+msgid_plural "The tool's shaft went into the stock {n} times (only the flutes cut: a crash on a machine)."
+msgstr[0] "공구의 섕크가 소재에 {n}번 들어갔습니다(절삭은 날에서만 하므로 실제 기계에서는 충돌입니다)."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "The tool's shoulder went into the stock {n} time (only the flutes cut: a crash on a machine)."
+msgid_plural "The tool's shoulder went into the stock {n} times (only the flutes cut: a crash on a machine)."
+msgstr[0] "공구의 숄더가 소재에 {n}번 들어갔습니다(절삭은 날에서만 하므로 실제 기계에서는 충돌입니다)."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "There is nothing to simulate yet: make a setup and an operation first."
+msgstr "아직 시뮬레이션할 항목이 없습니다. 먼저 셋업과 가공 작업을 만드세요."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "These toolpaths have no moves to play."
+msgstr "이 공구경로에는 재생할 이동이 없습니다."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "To End"
+msgstr "끝까지"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Use a longer tool, Multiple Depths, or a holder that stays above the stock."
+msgstr "더 긴 공구나 다중 깊이를 사용하거나, 소재보다 위에 머무는 홀더를 사용하세요."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "{n} rapid move went into the stock (a crash on a machine)."
+msgid_plural "{n} rapid moves went into the stock (a crash on a machine)."
+msgstr[0] "급속 이송이 소재에 {n}번 들어갔습니다(실제 기계에서는 충돌입니다)."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "{operation} has no toolpath ({reason}): fix it first, or suppress it."
+msgstr "{operation}: 공구경로가 없습니다({reason}). 먼저 문제를 해결하거나 억제하세요."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "{setup} has no operation to simulate: add one (2D, 3D or DRILLING), or unsuppress them."
+msgstr "“{setup}” 셋업에 시뮬레이션할 가공 작업이 없습니다. 추가하거나(2D, 3D 또는 드릴 가공) 억제를 해제하세요."
+
+#: fission180/manufacture_surface.py
+msgid "The Outer Limit is no bigger than the Inner Limit (Passes tab)."
+msgstr "바깥쪽 한계가 안쪽 한계보다 크지 않습니다(패스 탭)."
+
+#: fission180/manufacture_surface.py
+msgid "The tool touches nothing of the part there: look at the Machining Boundary (Geometry tab) and at the Bottom Height (Heights tab)."
+msgstr "그곳에서 공구가 부품에 닿지 않습니다. 가공 경계(형상 탭)와 하단 높이(높이 탭)를 확인하세요."
+
+#: fission180/manufacture_surface.py
+msgid "This path has too many passes: use a bigger Angular Step."
+msgstr "이 경로에는 패스가 너무 많습니다. 각도 간격을 늘리세요."
+
+#: fission180/manufacture_surface.py
+msgid "This path has too many passes: use a bigger Stepover."
+msgstr "이 경로에는 패스가 너무 많습니다. 스텝오버를 늘리세요."
+
+#: fission180/manufacture_surface.py
+msgid "This strategy needs numpy, which this FreeCAD does not have."
+msgstr "이 가공 방식에는 numpy가 필요하지만 이 FreeCAD에는 없습니다."
+
+#: fission180/manufacture_surface.py
+msgid "This tool touches the part on two sides nowhere: there is no inner corner for it. Try a bigger tool, more Overthickness or a smaller Bitangency Angle (Passes tab)."
+msgstr "이 공구가 부품의 양쪽에 동시에 닿는 곳이 없습니다. 이 공구로 가공할 안쪽 코너가 없습니다. 더 큰 공구를 사용하거나, 추가 두께를 늘리거나, 이중 접선 각도를 줄여 보세요(패스 탭)."
+
+#: fission180/manufacture_templates.py
+msgid "Give the template a name (letters, digits, spaces)."
+msgstr "템플릿 이름을 입력하세요(문자, 숫자, 공백)."
+
+#: fission180/manufacture_templates.py
+msgid "no tool"
+msgstr "공구 없음"
+
+#: fission180/manufacture_templates.py
+msgid "Pick the operations of the template first."
+msgstr "먼저 템플릿에 넣을 가공 작업을 선택하세요."
+
+#: fission180/manufacture_templates.py
+msgid "The template could not be deleted: {error}"
+msgstr "템플릿을 삭제하지 못했습니다: {error}"
+
+#: fission180/manufacture_templates.py
+msgid "The template could not be kept: {error}"
+msgstr "템플릿을 보관하지 못했습니다: {error}"
+
+#: fission180/manufacture_templates.py
+msgid "The template could not be renamed: {error}"
+msgstr "템플릿 이름을 바꾸지 못했습니다: {error}"
+
+#: fission180/manufacture_templates.py
+msgid "The template {name} could not be read ({error})."
+msgstr "“{name}” 템플릿을 읽지 못했습니다({error})."
+
+#: fission180/manufacture_templates.py
+msgid "The template {name} holds no operation."
+msgstr "“{name}” 템플릿에 가공 작업이 없습니다."
+
+#: fission180/manufacture_templates.py
+msgid "There is a template called {path} already."
+msgstr "“{path}” 템플릿이 이미 있습니다."
+
+#: fission180/manufacture_templates_ui.py
+msgid "Add to {setup}"
+msgstr "{setup}에 추가"
+
+#: fission180/manufacture_templates_ui.py
+msgid "Delete Template"
+msgstr "템플릿 삭제"
+
+#: fission180/manufacture_templates_ui.py
+msgid "Delete the template {name}? This cannot be undone."
+msgstr "“{name}” 템플릿을 삭제할까요? 이 작업은 실행 취소할 수 없습니다."
+
+#: fission180/manufacture_templates_ui.py
+msgid ""
+"Keeps the tool and all settings of this {n} operation, not what was picked.\n"
+"Name of the template:"
+msgid_plural ""
+"Keeps the tool and all settings of these {n} operations, not what was picked.\n"
+"Name of the template:"
+msgstr[0] ""
+"이 가공 작업 {n}개의 공구와 모든 설정을 보관합니다. 선택한 형상은 보관하지 않습니다.\n"
+"템플릿 이름:"
+
+#: fission180/manufacture_templates_ui.py
+msgid ""
+"Keeps the tool and all settings of {operation}, not what was picked.\n"
+"Name of the template:"
+msgstr ""
+"{operation}의 공구와 모든 설정을 보관합니다. 선택한 형상은 보관하지 않습니다.\n"
+"템플릿 이름:"
+
+#: fission180/manufacture_templates_ui.py
+msgid "New from Template"
+msgstr "템플릿에서 새로 만들기"
+
+#: fission180/manufacture_templates_ui.py
+msgid "New from Template {name}"
+msgstr "템플릿에서 새로 만들기: {name}"
+
+#: fission180/manufacture_templates_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "New name"
+msgstr "새 이름"
+
+#: fission180/manufacture_templates_ui.py
+msgid "No template yet. Right-click an operation in the browser and pick Save as Template... to keep its tool and settings for another part."
+msgstr "아직 템플릿이 없습니다. 공구와 설정을 다른 부품에도 사용하도록 보관하려면 브라우저에서 가공 작업을 마우스 오른쪽 버튼으로 클릭하고 템플릿으로 저장...을 선택하세요."
+
+#: fission180/manufacture_templates_ui.py
+msgid "Rename Template"
+msgstr "템플릿 이름 바꾸기"
+
+#: fission180/manufacture_templates_ui.py
+msgid "Replace the template {name}?"
+msgstr "“{name}” 템플릿을 교체할까요?"
+
+#: fission180/manufacture_templates_ui.py
+msgid "Template {name} kept. To use it: right-click a setup in the browser > New from Template..."
+msgstr "“{name}” 템플릿을 보관했습니다. 사용하려면 브라우저에서 셋업을 마우스 오른쪽 버튼으로 클릭하고 템플릿에서 새로 만들기...를 선택하세요."
+
+#: fission180/manufacture_templates_ui.py
+msgid "Then edit each operation and pick its geometry on this part."
+msgstr "그런 다음 가공 작업을 각각 편집하여 이 부품에서 형상을 선택하세요."
+
+#: fission180/manufacture_thread.py
+#: fission180/thread_tables.py
+msgctxt "a thread with its own sizes"
+msgid "Custom"
+msgstr "사용자 지정"
+
+#: fission180/manufacture_thread.py
+msgid "Fission 180 knows no thread called {name}."
+msgstr "Fission 180에 “{name}” 나사산이 없습니다."
+
+#: fission180/manufacture_thread.py
+msgid "From the hole or boss"
+msgstr "구멍 또는 보스에서"
+
+#: fission180/manufacture_thread.py
+msgid "The Pitch Diameter Offset must be more than 0."
+msgstr "피치 지름 오프셋은 0보다 커야 합니다."
+
+#: fission180/manufacture_thread.py
+msgid "The thread is {depth} mm deep, but the thread mill's teeth stand out only {teeth} mm from its neck: pick one with a thinner neck."
+msgstr "나사산의 깊이는 {depth} mm이지만 나사산 밀의 날은 목에서 {teeth} mm만 튀어나와 있습니다. 목이 더 가는 공구를 선택하세요."
+
+#: fission180/manufacture_thread.py
+msgid "The thread is {length} mm long, but the thread mill's neck reaches only {reach} mm: its shank would hit the part."
+msgstr "나사산의 길이는 {length} mm이지만 나사산 밀의 목은 {reach} mm까지만 닿습니다. 섕크가 부품에 부딪힙니다."
+
+#: fission180/manufacture_thread.py
+msgid "The thread mill ({size} mm) does not fit into the {diameter} mm hole: pick a smaller one."
+msgstr "나사산 밀({size} mm)이 {diameter} mm 구멍에 들어가지 않습니다. 더 작은 공구를 선택하세요."
+
+#: fission180/manufacture_thread.py
+msgid "The thread mill's tip is wider than the pitch: pick a finer one."
+msgstr "나사산 밀의 끝이 피치보다 넓습니다. 끝이 더 좁은 공구를 선택하세요."
+
+#: fission180/manufacture_thread.py
+msgid "The thread mill's tip is {width} mm wide: {thread} needs one of at most {most} mm."
+msgstr "나사산 밀의 끝 너비가 {width} mm입니다. {thread} 나사산에는 {most} mm 이하인 공구가 필요합니다."
+
+#: fission180/manufacture_thread.py
+msgid "The Thread Pitch must be more than 0."
+msgstr "나사산 피치는 0보다 커야 합니다."
+
+#: fission180/manufacture_thread.py
+msgid "The {diameter} mm boss is ready for no standard thread: a boss has the thread's own diameter. Or choose the thread, or Custom, on the Passes tab."
+msgstr "{diameter} mm 보스에 맞는 표준 나사산이 없습니다. 보스의 지름은 나사산의 지름과 같아야 합니다. 또는 패스 탭에서 나사산이나 사용자 지정을 선택하세요."
+
+#: fission180/manufacture_thread.py
+msgid "The {diameter} mm hole is ready for no standard thread: drill it to a thread's tap drill size. Or choose the thread, or Custom, on the Passes tab."
+msgstr "{diameter} mm 구멍에 맞는 표준 나사산이 없습니다. 나사산의 탭 드릴 크기로 구멍을 뚫으세요. 또는 패스 탭에서 나사산이나 사용자 지정을 선택하세요."
+
+#: fission180/manufacture_thread.py
+msgid "This thread mill cuts a pitch of {pitch} mm only, the thread has {wanted} mm: pick another one."
+msgstr "이 나사산 밀은 피치 {pitch} mm만 가공할 수 있지만 나사산의 피치는 {wanted} mm입니다. 다른 공구를 선택하세요."
+
+#: fission180/manufacture_thread.py
+msgid "{n} pass {step} mm apart starts outside the face: the thread is only {depth} mm deep. Use fewer passes or a smaller Stepover."
+msgid_plural "{n} passes {step} mm apart start outside the face: the thread is only {depth} mm deep. Use fewer passes or a smaller Stepover."
+msgstr[0] "{step} mm 간격의 패스 {n}개는 면 바깥에서 시작합니다. 나사산의 깊이가 {depth} mm뿐입니다. 패스 수나 스텝오버를 줄이세요."
+
+#: fission180/manufacture_thread.py
+msgid "{thread} needs a boss of {wanted} mm; the picked one is {diameter} mm."
+msgstr "{thread} 나사산에는 {wanted} mm 보스가 필요하지만 선택한 보스는 {diameter} mm입니다."
+
+#: fission180/manufacture_thread.py
+msgid "{thread} needs a hole of {drill} mm (its tap drill); the picked one is {diameter} mm."
+msgstr "{thread} 나사산에는 {drill} mm 구멍(탭 드릴 지름)이 필요하지만 선택한 구멍은 {diameter} mm입니다."
+
+#: fission180/manufacture_tools.py
+msgid "A design's own tools are the ones its operations use: give the operation another tool instead."
+msgstr "디자인 자체의 공구는 가공 작업에서 사용하는 공구입니다. 대신 가공 작업에 다른 공구를 지정하세요."
+
+#: fission180/manufacture_tools.py
+msgid "A design's own tools are the ones its operations use: pick the tool in an operation."
+msgstr "디자인 자체의 공구는 가공 작업에서 사용하는 공구입니다. 가공 작업에서 공구를 선택하세요."
+
+#: fission180/manufacture_tools.py
+msgid "Document"
+msgstr "문서"
+
+#: fission180/manufacture_tools.py
+msgid "Document: {name}"
+msgstr "문서: {name}"
+
+#: fission180/manufacture_tools.py
+msgid "Fission 180 Library"
+msgstr "Fission 180 라이브러리"
+
+#: fission180/manufacture_tools.py
+msgid "Fission 180 Samples (Inch)"
+msgstr "Fission 180 샘플(인치)"
+
+#: fission180/manufacture_tools.py
+msgid "Fission 180 Samples (Metric)"
+msgstr "Fission 180 샘플(미터계)"
+
+#: fission180/manufacture_tools.py
+msgid "Give the library a name (letters, digits, spaces)."
+msgstr "라이브러리 이름을 입력하세요(문자, 숫자, 공백)."
+
+#: fission180/manufacture_tools.py
+msgid "Local"
+msgstr "로컬"
+
+#: fission180/manufacture_tools.py
+msgid "No operation of this design uses that tool."
+msgstr "이 디자인에는 그 공구를 사용하는 가공 작업이 없습니다."
+
+#: fission180/manufacture_tools.py
+#: fission180/manufacture_tools_ui.py
+msgid "Only libraries of your own can be deleted."
+msgstr "직접 만든 라이브러리만 삭제할 수 있습니다."
+
+#: fission180/manufacture_tools.py
+#: fission180/manufacture_tools_ui.py
+msgid "Only libraries of your own can be renamed."
+msgstr "직접 만든 라이브러리만 이름을 바꿀 수 있습니다."
+
+#: fission180/manufacture_tools.py
+msgid "That file could not be read as a FreeCAD tool: {error}"
+msgstr "그 파일을 FreeCAD 공구로 읽지 못했습니다: {error}"
+
+#: fission180/manufacture_tools.py
+msgid "That library has no tool to export."
+msgstr "그 라이브러리에는 내보낼 공구가 없습니다."
+
+#: fission180/manufacture_tools.py
+msgid "The library could not be written to {file}: {error}"
+msgstr "라이브러리를 “{file}” 파일에 쓰지 못했습니다: {error}"
+
+#: fission180/manufacture_tools.py
+msgid "The library file {file} could not be read: {error}"
+msgstr "“{file}” 라이브러리 파일을 읽지 못했습니다: {error}"
+
+#: fission180/manufacture_tools.py
+msgid "The sample library cannot be changed."
+msgstr "샘플 라이브러리는 변경할 수 없습니다."
+
+#: fission180/manufacture_tools.py
+msgid "The sample library cannot be changed: copy the tool into a library of your own."
+msgstr "샘플 라이브러리는 변경할 수 없습니다. 공구를 직접 만든 라이브러리로 복사하세요."
+
+#: fission180/manufacture_tools.py
+msgid "There is already a library named {name}."
+msgstr "“{name}” 라이브러리가 이미 있습니다."
+
+#: fission180/manufacture_tools.py
+msgid "Tools are copied into a library of your own (Local)."
+msgstr "공구는 직접 만든 라이브러리(로컬)로 복사됩니다."
+
+#: fission180/manufacture_tools.py
+msgid "Unknown tool library {key}."
+msgstr "알 수 없는 공구 라이브러리: {key}."
+
+#: fission180/manufacture_tools.py
+msgid "{file} could not be read as a tool library: {error}"
+msgstr "“{file}” 파일을 공구 라이브러리로 읽지 못했습니다: {error}"
+
+#: fission180/manufacture_tools.py
+msgid "{file} holds no tool Fission 180 can read."
+msgstr "“{file}” 파일에 Fission 180이 읽을 수 있는 공구가 없습니다."
+
+#: fission180/manufacture_tools_ui.py
+msgid "A new library of your own"
+msgstr "직접 사용할 새 라이브러리"
+
+#: fission180/manufacture_tools_ui.py
+msgid "A new library of your own from a file (a Fission 180 library, a FreeCAD .fctl library or .fctb tool)"
+msgstr "파일에서 직접 사용할 새 라이브러리 만들기(Fission 180 라이브러리, FreeCAD .fctl 라이브러리 또는 .fctb 공구)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "A new tool of the type on the left, in your own library"
+msgstr "왼쪽에서 선택한 유형의 새 공구를 직접 만든 라이브러리에 추가"
+
+#: fission180/manufacture_tools_ui.py
+msgid "All types"
+msgstr "모든 유형"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Aluminum and hard woods"
+msgstr "알루미늄 및 경질 목재"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Change the selected tool"
+msgstr "선택한 공구 변경"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Copied {tool} to {library}."
+msgstr "“{tool}” 공구를 “{library}” 라이브러리로 복사했습니다."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Copy the selected tool into your own library"
+msgstr "선택한 공구를 직접 만든 라이브러리로 복사"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Copy To Local"
+msgstr "로컬로 복사"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Cutter"
+msgstr "커터"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Cutting Data"
+msgstr "절삭 데이터"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Delete Library"
+msgstr "라이브러리 삭제"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Delete the library {library} and its {count} tool(s)? Operations that use them keep their own copy."
+msgstr "“{library}” 라이브러리와 그 안의 공구 {count}개를 삭제할까요? 이 공구를 사용하는 가공 작업에는 복사본이 유지됩니다."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Delete the selected library of your own"
+msgstr "선택한 직접 만든 라이브러리 삭제"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Delete the selected tool from your library"
+msgstr "선택한 공구를 직접 만든 라이브러리에서 삭제"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Deleted the library {library}."
+msgstr "“{library}” 라이브러리를 삭제했습니다."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Deleted {tool}."
+msgstr "“{tool}” 공구를 삭제했습니다."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Edit Tool"
+msgstr "공구 편집"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Export Tool Library"
+msgstr "공구 라이브러리 내보내기"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Exported {count} tool(s) to {file}."
+msgstr "공구 {count}개를 “{file}” 파일로 내보냈습니다."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Fits this operation"
+msgstr "이 가공 작업에 맞는 공구"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Flute Length"
+msgstr "날 길이"
+
+#: fission180/manufacture_tools_ui.py
+#: fission180/prefs_core.py
+#: fission180/properties_ui.py
+#: fission180/simulation_dialogs.py
+msgid "General"
+msgstr "일반"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Give the selected library of your own another name"
+msgstr "선택한 직접 만든 라이브러리의 이름 바꾸기"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Give this preset another name"
+msgstr "이 프리셋의 이름 바꾸기"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Hand"
+msgstr "나사 방향"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Holder"
+msgstr "홀더"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Holder Diameter"
+msgstr "홀더 지름"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Holder Length"
+msgstr "홀더 길이"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Hole making"
+msgstr "구멍 가공"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Import Tool Library"
+msgstr "공구 라이브러리 가져오기"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Import..."
+msgstr "가져오기..."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Imported {count} tool(s) as the library {library}."
+msgstr "공구 {count}개를 “{library}” 라이브러리로 가져왔습니다."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Keep the values below as a preset of its own"
+msgstr "아래 값을 별도의 프리셋으로 보관"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Left hand (G74, spindle reversed)"
+msgstr "왼나사(G74, 주축 역회전)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Length Below Holder"
+msgstr "홀더 아래 길이"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Millimeters"
+msgstr "밀리미터"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Name of the library"
+msgstr "라이브러리 이름"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Neck Diameter"
+msgstr "목 지름"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New Library"
+msgstr "새 라이브러리"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New name of the library"
+msgstr "라이브러리의 새 이름"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New Preset"
+msgstr "새 프리셋"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New Tool"
+msgstr "새 공구"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New..."
+msgstr "새로 만들기..."
+
+#: fission180/manufacture_tools_ui.py
+msgid "No tool here fits: pick another library on the left, or All types at the top."
+msgstr "여기에는 맞는 공구가 없습니다. 왼쪽에서 다른 라이브러리를 선택하거나 위쪽에서 모든 유형을 선택하세요."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Number of Flutes"
+msgstr "날 수"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Overall Length"
+msgstr "전체 길이"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Post Processor"
+msgstr "포스트 프로세서"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Product ID"
+msgstr "제품 ID"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Read only: copy a tool into a library of your own to change it"
+msgstr "읽기 전용: 변경하려면 공구를 직접 만든 라이브러리로 복사하세요"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Rename Library"
+msgstr "라이브러리 이름 바꾸기"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Rename Preset"
+msgstr "프리셋 이름 바꾸기"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Renamed {old} to {new}."
+msgstr "“{old}” 라이브러리의 이름을 바꿨습니다: {new}."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Right hand (G84, spindle forward)"
+msgstr "오른나사(G84, 주축 정회전)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Search (name, diameter...)"
+msgstr "검색(이름, 지름...)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Select a tool first."
+msgstr "먼저 공구를 선택하세요."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Select Tool"
+msgstr "공구 선택"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Shaft Diameter"
+msgstr "섕크 지름"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Shoulder Length"
+msgstr "숄더 길이"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Simulate checks that the holder (and the shoulder and shaft above the flutes) never goes into the stock: its diameter and the Length Below Holder (Cutter tab) say where it is. Without a diameter the holder is not checked."
+msgstr "가공 시뮬레이션은 홀더(그리고 날 위의 숄더와 섕크)가 소재에 들어가지 않는지 검사합니다. 홀더의 위치는 홀더 지름과 홀더 아래 길이(커터 탭)로 정해집니다. 지름이 없으면 홀더를 검사하지 않습니다."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Starting values for that material from the tool's size (the usual formulas; check your tool maker's table)"
+msgstr "공구 크기에 따른 해당 재질의 시작값(일반적인 공식으로 계산하므로 공구 제조업체의 표를 확인하세요)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Stepdown"
+msgstr "스텝다운"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Suggest"
+msgstr "제안"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Take this preset away"
+msgstr "이 프리셋 삭제"
+
+#: fission180/manufacture_tools_ui.py
+msgid "The sample library cannot be changed: Copy To Local first, then edit the copy."
+msgstr "샘플 라이브러리는 변경할 수 없습니다. 먼저 로컬로 복사한 다음 복사본을 편집하세요."
+
+#: fission180/manufacture_tools_ui.py
+msgid "The thread the tap cuts, by name; its Pitch is what the machine follows"
+msgstr "탭으로 가공할 나사산의 이름. 기계는 피치 값을 따릅니다"
+
+#: fission180/manufacture_tools_ui.py
+msgid "The tool could not be kept: {error}"
+msgstr "공구를 보관하지 못했습니다: {error}"
+
+#: fission180/manufacture_tools_ui.py
+msgid "The tool number the program calls (T1, T2...)."
+msgstr "프로그램이 호출하는 공구 번호(T1, T2...)."
+
+#: fission180/manufacture_tools_ui.py
+msgid "The tools this design uses already. More are in the libraries on the left."
+msgstr "이 디자인에서 이미 사용하는 공구입니다. 왼쪽의 라이브러리에 더 많은 공구가 있습니다."
+
+#: fission180/manufacture_tools_ui.py
+msgid "The values below belong to this one. Operations pick it on their Tool tab"
+msgstr "아래 값은 이 프리셋의 값입니다. 가공 작업에서는 공구 탭에서 프리셋을 선택합니다"
+
+#: fission180/manufacture_tools_ui.py
+msgid "This design uses no tools yet: a tool comes here when an operation uses it."
+msgstr "이 디자인에서 아직 사용하는 공구가 없습니다. 가공 작업에서 공구를 사용하면 여기에 표시됩니다."
+
+#: fission180/manufacture_tools_ui.py
+msgid "This operation cannot cut with a {tool}: pick a {tools}."
+msgstr "이 가공 작업에는 다음 공구를 사용할 수 없습니다: {tool}. 사용 가능한 공구를 선택하세요: {tools}."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Tip Diameter"
+msgstr "끝 지름"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Tip Width"
+msgstr "끝 너비"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Tool libraries (*.json *.fctl *.fctb);;All files (*)"
+msgstr "공구 라이브러리 (*.json *.fctl *.fctb);;모든 파일 (*)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Tool libraries (*.json)"
+msgstr "공구 라이브러리 (*.json)"
+
+#: fission180/manufacture_tools_ui.py
+#: fission180/manufacture_ui.py
+#: fission180/ribbon_config.py
+msgid "Tool Library"
+msgstr "공구 라이브러리"
+
+#: fission180/manufacture_tools_ui.py
+#: fission180/sheetmetal_bend_ui.py
+msgid "Values For"
+msgstr "값 적용 대상"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Vendor"
+msgstr "공급업체"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Write the selected library's tools to a file"
+msgstr "선택한 라이브러리의 공구를 파일에 쓰기"
+
+#: fission180/manufacture_ui.py
+msgid "A page for the machine: the tools, the operations, their times and the stock"
+msgstr "기계 옆에 두고 보는 문서: 공구, 가공 작업, 가공 시간, 소재"
+
+#: fission180/manufacture_ui.py
+msgid "A program of the operations of one or more setups, kept in the browser with its post, folder and file: post it again whenever the toolpaths change"
+msgstr "하나 이상의 셋업에 있는 가공 작업으로 만든 프로그램. 포스트, 폴더, 파일과 함께 브라우저에 보관되므로 공구경로가 바뀔 때마다 다시 포스트 출력할 수 있습니다"
+
+#: fission180/manufacture_ui.py
+msgid "Break edges with a chamfer mill"
+msgstr "모따기 밀로 모서리 다듬기"
+
+#: fission180/manufacture_ui.py
+msgid "Clean the inside corners of a 3D shape with a pass along each one"
+msgstr "3D 형상의 안쪽 코너를 코너마다 패스 하나로 정리"
+
+#: fission180/manufacture_ui.py
+msgid "Clear 3D pockets level by level"
+msgstr "3D 포켓을 층별로 파내기"
+
+#: fission180/manufacture_ui.py
+msgid "Clear a pocket with curved passes that keep an even load on the tool"
+msgstr "공구에 걸리는 부하를 고르게 유지하는 곡선 패스로 포켓 파내기"
+
+#: fission180/manufacture_ui.py
+msgid "Clear a pocket with passes that follow its outline"
+msgstr "외형을 따라가는 패스로 포켓 파내기"
+
+#: fission180/manufacture_ui.py
+msgid "Cut along an outline, with holding tabs if wanted"
+msgstr "외형을 따라 절삭. 필요하면 고정 탭 사용"
+
+#: fission180/manufacture_ui.py
+msgid "Drill holes, with pecking if wanted"
+msgstr "구멍 드릴 가공. 필요하면 펙 드릴 사용"
+
+#: fission180/manufacture_ui.py
+msgid "Engrave along edges with a chamfer mill"
+msgstr "모따기 밀로 모서리를 따라 조각"
+
+#: fission180/manufacture_ui.py
+msgid "Every toolpath of {setup} is up to date."
+msgstr "“{setup}” 셋업의 모든 공구경로가 최신 상태입니다."
+
+#: fission180/manufacture_ui.py
+msgid "Finish a 3D shape with parallel passes"
+msgstr "평행한 패스로 3D 형상 정삭"
+
+#: fission180/manufacture_ui.py
+msgid "Finish a 3D shape with passes the same distance apart all over its surface"
+msgstr "표면 전체에서 간격이 일정한 패스로 3D 형상 정삭"
+
+#: fission180/manufacture_ui.py
+msgid "Finish a round 3D shape along one spiral, without stops"
+msgstr "나선 하나를 따라 멈추지 않고 둥근 3D 형상 정삭"
+
+#: fission180/manufacture_ui.py
+msgid "Finish a round 3D shape with passes like the spokes of a wheel"
+msgstr "바큇살 모양의 패스로 둥근 3D 형상 정삭"
+
+#: fission180/manufacture_ui.py
+msgid "Finish steep walls with passes at constant heights"
+msgstr "일정한 높이의 패스로 가파른 벽 정삭"
+
+#: fission180/manufacture_ui.py
+msgid "Follow curves with the tool's centre"
+msgstr "공구의 중심으로 곡선 따라가기"
+
+#: fission180/manufacture_ui.py
+msgid "Make the toolpaths that are missing or out of date (of the picked operations, or the active setup)"
+msgstr "없거나 최신이 아닌 공구경로 생성(선택한 가공 작업 또는 활성 셋업)"
+
+#: fission180/manufacture_ui.py
+msgid "Mill a hole to size with a helix"
+msgstr "헬릭스로 구멍을 정확한 크기로 밀링"
+
+#: fission180/manufacture_ui.py
+msgid "Mill a round pocket or hole"
+msgstr "둥근 포켓 또는 구멍 밀링"
+
+#: fission180/manufacture_ui.py
+msgid "Mill a thread into a hole or onto a boss"
+msgstr "구멍 안이나 보스 바깥에 나사산 밀링"
+
+#: fission180/manufacture_ui.py
+msgid "Mill along the middle of a slot"
+msgstr "슬롯의 가운데를 따라 밀링"
+
+#: fission180/manufacture_ui.py
+msgid "Mill the top of the stock flat, down to the top of the part"
+msgstr "소재 윗면을 부품 윗면까지 평평하게 밀링"
+
+#: fission180/manufacture_ui.py
+msgid "Open a design first: the Manufacture workspace works on a design."
+msgstr "먼저 디자인을 여세요. 제조 작업공간은 디자인에서 작동합니다."
+
+#: fission180/manufacture_ui.py
+msgid "Rough a 3D shape out of the stock in level steps"
+msgstr "소재에서 3D 형상을 수평 단계로 황삭"
+
+#: fission180/manufacture_ui.py
+msgid "Say how the part sits on the machine: the origin, the directions and the stock it is cut from"
+msgstr "부품을 기계에 놓는 방법 지정: 원점, 방향, 깎아 낼 소재"
+
+#: fission180/manufacture_ui.py
+msgid "The tools of this design, your own libraries and Fission 180's samples"
+msgstr "이 디자인의 공구, 직접 만든 라이브러리, Fission 180의 샘플"
+
+#: fission180/manufacture_ui.py
+msgid "There is no setup yet: SETUP > New Setup."
+msgstr "아직 셋업이 없습니다. 셋업 > 새 셋업을 클릭하세요."
+
+#: fission180/manufacture_ui.py
+msgid "Watch the tool cut the stock, with the machining time and any rapid move into material"
+msgstr "공구가 소재를 깎는 모습을 가공 시간 및 소재에 들어간 급속 이송과 함께 보기"
+
+#: fission180/manufacture_ui.py
+msgid "Write the G-code program for your machine's controller"
+msgstr "기계의 컨트롤러에 맞는 G코드 프로그램 쓰기"
+
+#: fission180/manufacture_ui.py
+msgid "{n} toolpath failed. {reason}"
+msgid_plural "{n} toolpaths failed. {reason}"
+msgstr[0] "공구경로 {n}개를 생성하지 못했습니다. {reason}"
+
+#: fission180/manufacture_ui.py
+msgid "{operation} is not available here. {reason}"
+msgstr "여기에서는 {operation} 명령을 사용할 수 없습니다. {reason}"
+
+#: fission180/manufacture_ui.py
+msgid "{setup} has no operations yet: add one from 2D, 3D or DRILLING."
+msgstr "“{setup}” 셋업에 아직 가공 작업이 없습니다. 2D, 3D 또는 드릴 가공에서 추가하세요."

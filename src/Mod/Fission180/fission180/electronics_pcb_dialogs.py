@@ -11,8 +11,9 @@ from .ecad import board_ops, drc, model, tidy
 from .ecad.model import Fact
 from .electronics_canvas import length_text, read_length
 from .electronics_pcb_draw import title
-from .electronics_pcb_panels import Inspector, Row
+from .electronics_pcb_panels import Inspector, Row, rule_name
 from .progress_window import ProgressWindow
+from .i18n import pair, shown, tfmt, tjoin, tr, trn
 
 MM = 1_000_000
 
@@ -20,7 +21,7 @@ MM = 1_000_000
 class Window(QtWidgets.QDialog):
     """OK takes it, Cancel leaves everything as it was."""
 
-    def __init__(self, editor, name, words, ok="OK"):
+    def __init__(self, editor, name, words, ok=tr("OK")):
         super().__init__(editor.window())
         self.editor = editor
         self.setObjectName(name)
@@ -54,7 +55,7 @@ class Window(QtWidgets.QDialog):
             return
         except Exception as exc:
             warn("electronics, %s: %s" % (self.windowTitle(), exc))
-            self.say_wrong("That did not go: %s" % exc)
+            self.say_wrong(tr("That did not go: {error}", error=str(exc)))
             return
         self.accept()
 
@@ -76,7 +77,7 @@ class Window(QtWidgets.QDialog):
 class Form(Window):
     """Rows (electronics_pcb_panels.Row) and OK: `rows()` gives them anew after each change; `done()` does it."""
 
-    def __init__(self, editor, name, words, rows, done, ok="OK"):
+    def __init__(self, editor, name, words, rows, done, ok=tr("OK")):
         super().__init__(editor, name, words, ok)
         self.rows, self.do_it = rows, done  # (`done` is Qt's own)
         self.box = Inspector(self)
@@ -150,27 +151,27 @@ def pour_form(editor, zone=None, from_outline=False):
         return put
 
     def rows():
-        out = [Row("Signal", "choice", how["net"], _setter(how, "net"), [("", "none: it joins nothing")] + [(n, n) for n in names])]
+        out = [Row(tr("Signal"), "choice", how["net"], _setter(how, "net"), [("", tr("none: it joins nothing"))] + [(n, n) for n in names])]
         out += [Row(title(board, n), "bool", n in how["layers"], layer(n)) for n in board.copper]
         if zone is None:
-            out.append(Row("As large as the board", "bool", how["outline"], _setter(how, "outline"), hint="Else you draw its corners"))
+            out.append(Row(tr("As large as the board"), "bool", how["outline"], _setter(how, "outline"), hint=tr("Else you draw its corners")))
         out += [
-            Row("Rank", "choice", how["rank"], _setter(how, "rank"), [(n, "%d%s" % (n, " (the strongest)" if n == 1 else "")) for n in range(1, 7)],
-                "Where pours overlap the one with the low rank has the copper"),
-            Row("Isolate", "length", how["clearance"], _setter(how, "clearance"), hint="The least distance to other copper. 0: what the rules ask for"),
-            Row("Width", "length", how["min_width"], _setter(how, "min_width"), hint="Nothing thinner than this is filled"),
-            Row("Pads", "choice", how["connect"], _setter(how, "connect"),
-                [("thermal", "Thermals"), ("thru_thermal", "Thermals for holes, SMD solid"), ("solid", "Solid"), ("none", "Not joined")]),
+            Row(tr("Rank"), "choice", how["rank"], _setter(how, "rank"), [(n, tr("1 (the strongest)") if n == 1 else str(n)) for n in range(1, 7)],
+                tr("Where pours overlap the one with the low rank has the copper")),
+            Row(tr("Isolate", about="free room round a copper pour"), "length", how["clearance"], _setter(how, "clearance"), hint=tr("The least distance to other copper. 0: what the rules ask for")),
+            Row(tr("Width"), "length", how["min_width"], _setter(how, "min_width"), hint=tr("Nothing thinner than this is filled")),
+            Row(tr("Pads"), "choice", how["connect"], _setter(how, "connect"),
+                [("thermal", tr("Thermals")), ("thru_thermal", tr("Thermals for holes, SMD solid")), ("solid", tr("Solid", about="pads joined to a pour all round")), ("none", tr("Not joined"))]),
         ]
         if how["connect"] in ("thermal", "thru_thermal"):
-            out += [Row("Thermal gap", "length", how["thermal_gap"], _setter(how, "thermal_gap")),
-                    Row("Thermal spokes", "length", how["thermal_width"], _setter(how, "thermal_width"))]
-        out.append(Row("Orphans", "bool", how["orphans"], _setter(how, "orphans"), hint="Keep pieces of copper that reach no pad"))
+            out += [Row(tr("Thermal gap"), "length", how["thermal_gap"], _setter(how, "thermal_gap")),
+                    Row(tr("Thermal spokes"), "length", how["thermal_width"], _setter(how, "thermal_width"))]
+        out.append(Row(tr("Orphans"), "bool", how["orphans"], _setter(how, "orphans"), hint=tr("Keep pieces of copper that reach no pad")))
         return out
 
     def settings():
         if not how["layers"]:
-            raise ValueError("Choose a copper layer.")
+            raise ValueError(tr("Choose a copper layer."))
         return dict(
             layers=[n for n in board.copper if n in how["layers"]], net=how["net"], priority=board_ops.priority_of(how["rank"]),
             clearance=how["clearance"], min_width=how["min_width"], connect=how["connect"], thermal_gap=how["thermal_gap"],
@@ -180,16 +181,16 @@ def pour_form(editor, zone=None, from_outline=False):
     def done():
         put = settings()
         if zone is not None:
-            window.change("Copper Pour", lambda design: board_ops.set_zone(design, zone.uid, **put), None)
+            window.change(tr("Copper Pour"), lambda design: board_ops.set_zone(design, zone.uid, **put), None)
             editor.poured()
         elif how["outline"]:
             layers, net = put.pop("layers"), put.pop("net")
-            window.change("Copper Pour", lambda design: board_ops.pour_from_outline(design, layers, net, **put), None)
+            window.change(tr("Copper Pour"), lambda design: board_ops.pour_from_outline(design, layers, net, **put), None)
             editor.poured()
         else:
             window.then = lambda: editor.start_pour(put)
 
-    window = Form(editor, "Fission180ElecPour", "Copper Pour", rows, done)
+    window = Form(editor, "Fission180ElecPour", tr("Copper Pour"), rows, done)
     window.then = None
     return window
 
@@ -202,19 +203,19 @@ def keepout_form(editor):
         how["layers"] = [n for n in board.copper if (n in how["layers"] or n == name) and (on or n != name)]
 
     def rows():
-        out = [Row("On these layers", "head")] + [Row(title(board, n), "bool", n in how["layers"], lambda on, n=n: layer(n, on)) for n in board.copper]
-        out.append(Row("Not allowed there", "head"))
-        for key, words in (("tracks", "Traces"), ("vias", "Vias"), ("pour", "Copper pours"), ("pads", "Pads"), ("footprints", "Parts")):
+        out = [Row(tr("On these layers"), "head")] + [Row(title(board, n), "bool", n in how["layers"], lambda on, n=n: layer(n, on)) for n in board.copper]
+        out.append(Row(tr("Not allowed there"), "head"))
+        for key, words in (("tracks", tr("Traces")), ("vias", tr("Vias")), ("pour", tr("Copper pours")), ("pads", tr("Pads")), ("footprints", tr("Parts"))):
             out.append(Row(words, "bool", how["no"][key], lambda on, key=key: how["no"].__setitem__(key, on)))
         return out
 
     def done():
         no = tuple(key for key, on in how["no"].items() if on)
         if not how["layers"] or not no:
-            raise ValueError("Choose a layer and what is not allowed there.")
+            raise ValueError(tr("Choose a layer and what is not allowed there."))
         window.then = lambda: editor.start_pour({"layers": how["layers"]}, no)
 
-    window = Form(editor, "Fission180ElecKeepout", "Keep-out Area", rows, done)
+    window = Form(editor, "Fission180ElecKeepout", tr("Keep-out Area"), rows, done)
     window.then = None
     return window
 
@@ -227,28 +228,28 @@ def array_form(editor, uids):
         how["x"], how["y"] = editor.shown_place((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
 
     def rows():
-        out = [Row("Kind", "choice", how["round"], _setter(how, "round"), [(False, "Rows and columns"), (True, "Round")])]
+        out = [Row(tr("Kind"), "choice", how["round"], _setter(how, "round"), [(False, tr("Rows and columns")), (True, tr("Round", about="copies round a point"))])]
         if how["round"]:
-            return out + [Row("Quantity", "number", how["count"], _setter(how, "count")), Row("Total angle", "angle", how["degrees"], _setter(how, "degrees")),
-                          Row("Middle X", "length", how["x"], _setter(how, "x")), Row("Middle Y", "length", how["y"], _setter(how, "y"))]
-        return out + [Row("Columns", "number", how["columns"], _setter(how, "columns")), Row("Distance across", "length", how["dx"], _setter(how, "dx")),
-                      Row("Rows", "number", how["rows"], _setter(how, "rows")), Row("Distance down", "length", how["dy"], _setter(how, "dy"))]
+            return out + [Row(tr("Quantity"), "number", how["count"], _setter(how, "count")), Row(tr("Total angle"), "angle", how["degrees"], _setter(how, "degrees")),
+                          Row(tr("Middle X"), "length", how["x"], _setter(how, "x")), Row(tr("Middle Y"), "length", how["y"], _setter(how, "y"))]
+        return out + [Row(tr("Columns"), "number", how["columns"], _setter(how, "columns")), Row(tr("Distance across"), "length", how["dx"], _setter(how, "dx")),
+                      Row(tr("Rows"), "number", how["rows"], _setter(how, "rows")), Row(tr("Distance down"), "length", how["dy"], _setter(how, "dy"))]
 
     def whole(name):
         if how[name] != int(how[name]):
-            raise ValueError("Type a whole number.")
+            raise ValueError(tr("Type a whole number."))
         return int(how[name])
 
     def done():
         if how["round"]:
             x, y = editor.real_place(how["x"], how["y"])
             count = whole("count")
-            window.change("Array", lambda design: board_ops.array_round(design, uids, count, x, y, how["degrees"]))
+            window.change(tr("Array"), lambda design: board_ops.array_round(design, uids, count, x, y, how["degrees"]))
         else:
             columns, rows_ = whole("columns"), whole("rows")
-            window.change("Array", lambda design: board_ops.array(design, uids, columns, rows_, how["dx"], how["dy"]))
+            window.change(tr("Array"), lambda design: board_ops.array(design, uids, columns, rows_, how["dx"], how["dy"]))
 
-    window = Form(editor, "Fission180ElecArray", "Array", rows, done)
+    window = Form(editor, "Fission180ElecArray", tr("Array"), rows, done)
     return window
 
 
@@ -257,21 +258,21 @@ def fanout_form(editor, uids=None):
     design = editor.design
     nets = sorted({pad.net for _fp, pad in tidy.pads_of(design)}, key=board_ops.natural)
     if not nets:
-        raise ValueError("Fanout gives surface pads a via: there is none with a signal on this board.")
+        raise ValueError(tr("Fanout gives surface pads a via: there is none with a signal on this board."))
     chosen = [net for net in editor._nets_chosen() if net in nets]
     how = {"net": (chosen or nets)[0], "far": 2_500_000}
 
     def rows():
         count = len(tidy.pads_of(design, uids, None if uids else how["net"]))
-        first = Row("Parts", "info", board_ops._and([board_ops.title(*board_ops.find(design, uid)) for uid in uids])) if uids else (
-            Row("Signal", "choice", how["net"], _setter(how, "net"), [(n, n) for n in nets]))
-        return [first, Row("Surface pads", "info", str(count)),
-                Row("No farther than", "length", how["far"], _setter(how, "far"), hint="From the pad's edge to the via")]
+        first = Row(tr("Parts"), "info", board_ops._and([board_ops.title(*board_ops.find(design, uid)) for uid in uids])) if uids else (
+            Row(tr("Signal"), "choice", how["net"], _setter(how, "net"), [(n, n) for n in nets]))
+        return [first, Row(tr("Surface pads"), "info", str(count)),
+                Row(tr("No farther than"), "length", how["far"], _setter(how, "far"), hint=tr("From the pad's edge to the via"))]
 
     def done():
         if how["far"] <= 0:
-            raise ValueError("The distance is more than 0.")
-        wait, told = ProgressWindow("Placing vias...", cancel="Stop", name="Fission180ElecFanning", after_ms=400), []
+            raise ValueError(tr("The distance is more than 0."))
+        wait, told = ProgressWindow(tr("Placing vias..."), cancel=tr("Stop"), name="Fission180ElecFanning", after_ms=400), []
 
         def tell(part):
             wait.set(part)
@@ -286,49 +287,49 @@ def fanout_form(editor, uids=None):
             return made.uids
 
         try:
-            window.change("Fanout", change)
+            window.change(tr("Fanout"), change)
         finally:
             wait.close()
         editor.say(told[-1])
 
-    window = Form(editor, "Fission180ElecFanout", "Fanout", rows, done)
+    window = Form(editor, "Fission180ElecFanout", tr("Fanout"), rows, done)
     return window
 
 
 def stitch_form(editor, zone=None):
     nets = sorted({one.net for one in editor.design.board.zones if one.net and not one.keepout}, key=board_ops.natural)
     if not nets:
-        raise ValueError("Stitching vias join the pours of a net on two layers: make the pours first.")
+        raise ValueError(tr("Stitching vias join the pours of a net on two layers: make the pours first."))
     how = {"net": zone.net if zone is not None and zone.net in nets else nets[0], "pitch": 2_540_000, "size": 0, "drill": 0}
 
     def rows():
         size, drill = editor.nets.via(how["net"])
-        return [Row("Signal", "choice", how["net"], _setter(how, "net"), [(n, n) for n in nets]),
-                Row("Distance", "length", how["pitch"], _setter(how, "pitch")),
-                Row("Diameter", "length", how["size"] or size, _setter(how, "size")), Row("Hole", "length", how["drill"] or drill, _setter(how, "drill"))]
+        return [Row(tr("Signal"), "choice", how["net"], _setter(how, "net"), [(n, n) for n in nets]),
+                Row(tr("Distance"), "length", how["pitch"], _setter(how, "pitch")),
+                Row(tr("Diameter"), "length", how["size"] or size, _setter(how, "size")), Row(tr("Hole"), "length", how["drill"] or drill, _setter(how, "drill"))]
 
     def done():
         from .ecad import stitch
 
-        got = window.change("Via Stitching", lambda design: stitch.stitch(design, how["net"], how["pitch"], how["size"], how["drill"]))
-        editor.say(Fact("%d via%s joined the pours of %s." % (len(got), "" if len(got) == 1 else "s", how["net"])))
+        got = window.change(tr("Via Stitching"), lambda design: stitch.stitch(design, how["net"], how["pitch"], how["size"], how["drill"]))
+        editor.say(Fact(trn("{n} via joined the pours of {net}.", "{n} vias joined the pours of {net}.", len(got), net=how["net"])))
         editor.poured()
 
-    window = Form(editor, "Fission180ElecStitch", "Via Stitching", rows, done)
+    window = Form(editor, "Fission180ElecStitch", tr("Via Stitching"), rows, done)
     return window
 
 
 # ------------------------------------------------------------------------------------------------- rules and classes
 RULES = (
-    ("Copper", (("clearance", "Least distance between nets"), ("track", "Least width of a trace"), ("edge_clearance", "Copper to the board's edge"),
-                ("connection", "Least width where a pour narrows"))),
-    ("Holes", (("drill", "Smallest hole"), ("via", "Smallest via"), ("annular", "Least ring of copper round a hole"),
-               ("hole_to_hole", "Hole to hole"), ("hole_clearance", "Copper to a hole of another net"))),
-    ("Silkscreen", (("silk_clearance", "Silkscreen to the solder mask"), ("text_height", "Least height of a text"),
-                    ("text_thickness", "Least thickness of its lines"))),
+    (tr("Copper"), (("clearance", tr("Least distance between nets")), ("track", tr("Least width of a trace")), ("edge_clearance", tr("Copper to the board's edge")),
+                ("connection", tr("Least width where a pour narrows")))),
+    (tr("Holes"), (("drill", tr("Smallest hole")), ("via", tr("Smallest via")), ("annular", tr("Least ring of copper round a hole")),
+               ("hole_to_hole", tr("Hole to hole")), ("hole_clearance", tr("Copper to a hole of another net")))),
+    (tr("Silkscreen"), (("silk_clearance", tr("Silkscreen to the solder mask")), ("text_height", tr("Least height of a text")),
+                    ("text_thickness", tr("Least thickness of its lines")))),
 )
-CLASS_COLUMNS = (("name", "Name"), ("clearance", "Clearance"), ("track", "Trace width"), ("via", "Via"), ("via_drill", "Via hole"),
-                 ("pair_width", "Pair width"), ("pair_gap", "Pair gap"))
+CLASS_COLUMNS = (("name", tr("Name")), ("clearance", tr("Clearance")), ("track", tr("Trace width")), ("via", tr("Via")), ("via_drill", tr("Via hole")),
+                 ("pair_width", tr("Pair width")), ("pair_gap", tr("Pair gap")))
 
 
 class LengthItem(QtWidgets.QTableWidgetItem):
@@ -339,14 +340,14 @@ class RulesWindow(Window):
     """Design Rules: what the board's maker can do, the net classes, and what the check reports."""
 
     def __init__(self, editor, tab=0):
-        super().__init__(editor, "Fission180ElecRules", "Design Rules")
+        super().__init__(editor, "Fission180ElecRules", tr("Design Rules"))
         rules = editor.design.rules
         self.tabs = QtWidgets.QTabWidget()
         self.over.addWidget(self.tabs, 1)
         self.values = {}
         first = QtWidgets.QWidget()
         form = QtWidgets.QFormLayout(first)
-        words = QtWidgets.QLabel("What the board's maker can make. A finding is an error below these.")
+        words = QtWidgets.QLabel(tr("What the board's maker can make. A finding is an error below these."))
         words.setWordWrap(True)
         form.addRow(words)
         for head, those in RULES:
@@ -358,7 +359,7 @@ class RulesWindow(Window):
                 box.setObjectName("Fission180ElecRule_" + key)
                 self.values[key] = (box, box.text())
                 form.addRow(text, box)
-        self.tabs.addTab(first, "Rules")
+        self.tabs.addTab(first, tr("Rules"))
         self._classes(rules)
         self._reports(rules)
         self.tabs.setCurrentIndex(tab)
@@ -378,26 +379,26 @@ class RulesWindow(Window):
         self.classes.setMinimumHeight(150)
         over.addWidget(self.classes)
         line = QtWidgets.QHBoxLayout()
-        plus = QtWidgets.QPushButton("New Class")
+        plus = QtWidgets.QPushButton(tr("New Class"))
         plus.setObjectName("Fission180ElecClassNew")
         plus.clicked.connect(lambda: self.new_class())
-        minus = QtWidgets.QPushButton("Remove Class")
+        minus = QtWidgets.QPushButton(tr("Remove Class"))
         minus.setObjectName("Fission180ElecClassRemove")
         minus.clicked.connect(lambda: self.remove_class())
         line.addWidget(plus)
         line.addWidget(minus)
         line.addStretch(1)
         layout_items.add_layout(over, line)
-        words = QtWidgets.QLabel("Each net is in one class; the first one is for all the others.")
+        words = QtWidgets.QLabel(tr("Each net is in one class; the first one is for all the others."))
         over.addWidget(words)
         self.nets = QtWidgets.QTableWidget(0, 2)
         self.nets.setObjectName("Fission180ElecNets")
-        self.nets.setHorizontalHeaderLabels(["Net", "Class"])
+        self.nets.setHorizontalHeaderLabels([tr("Net"), tr("Class", about="net class")])
         self.nets.verticalHeader().hide()
         self.nets.horizontalHeader().setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
         self.nets.setColumnWidth(1, 170)
         over.addWidget(self.nets, 1)
-        self.tabs.addTab(page, "Net Classes")
+        self.tabs.addTab(page, tr("Net Classes"))
         self.before = [one.name for one in rules.classes]  # row -> the name it had
         for one in rules.classes:
             self._class_row(one)
@@ -449,7 +450,7 @@ class RulesWindow(Window):
 
     def new_class(self, name=None):
         names = self._names()
-        name = name or next("Class %d" % n for n in range(1, 999) if "Class %d" % n not in names)
+        name = name or next("Class %d" % n for n in range(1, 999) if "Class %d" % n not in names)  # no-tr (a name in the design)
         base = self.editor.design.rules.classes[0]
         made = base.copy()
         made.name = name
@@ -461,7 +462,7 @@ class RulesWindow(Window):
     def remove_class(self):
         row = self.classes.currentRow()
         if row <= 0:
-            self.say_wrong("The first class stays: nets without another one are in it." if row == 0 else "Choose a class first.")
+            self.say_wrong(tr("The first class stays: nets without another one are in it.") if row == 0 else tr("Choose a class first."))
             return
         self.say_wrong("")
         gone = self._names()[row]
@@ -477,31 +478,31 @@ class RulesWindow(Window):
     def _reports(self, rules):
         self.levels = QtWidgets.QTableWidget(len(drc.SEVERITIES), 2)
         self.levels.setObjectName("Fission180ElecSeverities")
-        self.levels.setHorizontalHeaderLabels(["Finding", "Report it as"])
+        self.levels.setHorizontalHeaderLabels([tr("Finding"), tr("Report it as")])
         self.levels.verticalHeader().hide()
         self.levels.horizontalHeader().setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
         self.levels.setColumnWidth(1, 170)
         self.level_was = {}
         for row, rule in enumerate(sorted(drc.SEVERITIES)):
-            item = QtWidgets.QTableWidgetItem(rule.replace("_", " ").capitalize())
+            item = QtWidgets.QTableWidgetItem(rule_name(rule, heading=True))
             item.setFlags(QtCore.Qt.ItemIsEnabled)
             item.setData(QtCore.Qt.UserRole, rule)
             self.levels.setItem(row, 0, item)
             box = QtWidgets.QComboBox()
-            for value, text in (("error", "Error"), ("warning", "Warning"), ("ignore", "Nothing")):
+            for value, text in (("error", tr("Error")), ("warning", tr("Warning")), ("ignore", tr("Nothing", about="a finding is not reported"))):
                 box.addItem(text, value)
             now = drc.severity(rules, rule)
             box.setCurrentIndex(max(0, box.findData(now)))
             self.level_was[rule] = now
             self.levels.setCellWidget(row, 1, box)
-        self.tabs.addTab(self.levels, "Findings")
+        self.tabs.addTab(self.levels, tr("Findings"))
 
     # -- OK
     def _read(self, text, what):
         try:
             value = read_length(text, self.editor.unit)
         except ValueError as exc:
-            raise ValueError("%s: %s" % (what, exc))
+            raise ValueError(tfmt("{what}: {error}", what=what, error=str(exc)))
         return value
 
     def take(self):
@@ -510,7 +511,7 @@ class RulesWindow(Window):
         values = {key: self._read(box.text(), words[key]) for key, (box, was) in self.values.items() if box.text() != was}
         names = self._names()
         if "" in names or len(set(names)) != len(names):
-            raise ValueError("Each net class needs a name of its own.")
+            raise ValueError(tr("Each net class needs a name of its own."))
         table = []
         shown = {one.name: one for one in rules.classes}
         for row, name in enumerate(names):
@@ -520,7 +521,7 @@ class RulesWindow(Window):
                 typed = self.classes.item(row, column).text().strip()
                 was = length_text(getattr(old, key), self.editor.unit) if old is not None and getattr(old, key) is not None else None
                 if typed and typed != was:
-                    these[key] = self._read(typed, "%s of %s" % (text, name))
+                    these[key] = self._read(typed, tr("{what} of {net_class}", what=text, net_class=name))
             table.append((self.before[row], name, these))
         gone = [name for name in shown if name not in [before for before, _n, _v in table]]
         nets = {self.nets.item(row, 0).text(): self.nets.cellWidget(row, 1).currentText() for row in range(self.nets.rowCount())}
@@ -552,28 +553,28 @@ class RulesWindow(Window):
             return []
 
         if values or gone or nets or levels or any(before != name or these for before, name, these in table):
-            self.change("Design Rules", change)
+            self.change(tr("Design Rules"), change)
 
 
 # ------------------------------------------------------------------------------------------------- the layer stack
 class StackWindow(Window):
     """Layer Stack Manager: how many copper layers, what lies between, how thick it all is."""
 
-    COLUMNS = ("Layer", "Kind", "Thickness", "Material")
+    COLUMNS = (tr("Layer"), tr("Kind"), tr("Thickness"), tr("Material"))
 
     def __init__(self, editor):
-        super().__init__(editor, "Fission180ElecStack", "Layer Stack Manager")
+        super().__init__(editor, "Fission180ElecStack", tr("Layer Stack Manager"))
         board = editor.design.board
         line = QtWidgets.QHBoxLayout()
         self.count = QtWidgets.QComboBox()
         self.count.setObjectName("Fission180ElecLayerCount")
         for n in sorted({2, 4, 6, 8, len(board.copper)}):
-            self.count.addItem("%d copper layers" % n, n)
+            self.count.addItem(trn("{n} copper layer", "{n} copper layers", n), n)
         self.count.setCurrentIndex(self.count.findData(len(board.copper)))
         self.count.activated.connect(lambda _n: self._other_count())
         line.addWidget(self.count)
         line.addStretch(1)
-        line.addWidget(QtWidgets.QLabel("Whole thickness"))
+        line.addWidget(QtWidgets.QLabel(tr("Whole thickness")))
         self.total = QtWidgets.QLineEdit()
         self.total.setObjectName("Fission180ElecThickness")
         self.total.setMaximumWidth(110)
@@ -597,8 +598,11 @@ class StackWindow(Window):
         self.table.blockSignals(True)
         self.table.setRowCount(len(self.stack))
         for row, one in enumerate(self.stack):
-            kind = {"copper": "Copper", "core": "Core", "prepreg": "Prepreg"}.get(one.kind, one.kind)
+            kind = {"copper": tr("Copper"), "core": tr("Core", about="layer of a circuit board"), "prepreg": tr("Prepreg")}.get(one.kind, one.kind)
+            kind = pair(kind, shown(tr("Solder mask"))) if kind.endswith("Solder Mask") else kind  # (KiCad's name for it)
             name = title(self.editor.design.board, one.name) if "." in one.name else one.name.capitalize()
+            if name.startswith("Dielectric "):
+                name = tr("Dielectric {number}", number=name.partition(" ")[2])  # stays-english
             for column, text in enumerate((name, kind, length_text(one.thickness, "mm") if one.thickness else "", one.material)):
                 item = QtWidgets.QTableWidgetItem(text)
                 if column < 2:
@@ -615,7 +619,7 @@ class StackWindow(Window):
         try:
             value = read_length(item.text(), "mm")
             if value <= 0:
-                raise ValueError("Every layer has a thickness of more than 0.")
+                raise ValueError(tr("Every layer has a thickness of more than 0."))
             one.thickness = value
             self.say_wrong("")
         except ValueError as exc:
@@ -655,20 +659,20 @@ class StackWindow(Window):
             board_ops.set_stack(design, stack)
             return []
 
-        self.change("Layer Stack", change)
+        self.change(tr("Layer Stack"), change)
 
 
 # ------------------------------------------------------------------------------------------------- from the schematic
 class UpdateWindow(Window):
     """What the schematic has that the board has not yet: a list to look at, then OK."""
 
-    WORDS = {"add": "New parts", "remove": "Parts that are gone", "replace": "Another package", "rename": "Names", "value": "Values",
-             "fields": "Other texts", "nets": "Nets", "problem": "Cannot be done"}
+    WORDS = {"add": tr("New parts"), "remove": tr("Parts that are gone"), "replace": tr("Another package"), "rename": tr("Names"), "value": tr("Values"),
+             "fields": tr("Other texts"), "nets": tr("Nets"), "problem": tr("Cannot be done")}
 
     def __init__(self, editor, changes):
-        super().__init__(editor, "Fission180ElecUpdate", "Update from Schematic", "Update")
+        super().__init__(editor, "Fission180ElecUpdate", tr("Update from Schematic"), tr("Update"))
         self.changes = changes
-        words = QtWidgets.QLabel("This changes on the board. What you placed and routed stays where it is.")
+        words = QtWidgets.QLabel(tr("This changes on the board. What you placed and routed stays where it is."))
         words.setWordWrap(True)
         self.over.addWidget(words)
         self.list = QtWidgets.QTreeWidget()
@@ -679,7 +683,7 @@ class UpdateWindow(Window):
         for one in changes.changes:
             groups.setdefault(one.kind, []).append(one)
         for kind, those in groups.items():
-            head = QtWidgets.QTreeWidgetItem(["%s (%d)" % (self.WORDS.get(kind, kind), len(those))])
+            head = QtWidgets.QTreeWidgetItem([tfmt("{group} ({count})", group=self.WORDS.get(kind, kind), count=len(those))])
             self.list.addTopLevelItem(head)
             for one in those:
                 head.addChild(QtWidgets.QTreeWidgetItem([one.text]))
@@ -700,7 +704,7 @@ def update(editor, window=None):
         editor.updated = done
         return [getattr(one, "uid", "") for one in list(done.added) + list(done.changed) + list(done.removed)]
 
-    got = editor.edit("Update from Schematic", change, None, quiet=window is not None)
+    got = editor.edit(tr("Update from Schematic"), change, None, quiet=window is not None)
     if got is None and window is not None:
         raise ValueError(editor.refused)
     return got
@@ -724,7 +728,7 @@ class Work(threading.Thread):
         try:
             self.made = autoroute.propose(self.design, stopped=self.enough.is_set, progress=self._tell, **self.how)
             if self.made.runs and any(zone.keepout is None for zone in self.design.board.zones):
-                self._tell(1.0, "Filling the copper pours...")
+                self._tell(1.0, tr("Filling the copper pours..."))
                 self.made.apply(self.design)  # (this thread's own copy)
                 if not pour.fill(self.design, cancel=self.dropped.is_set).stopped:
                     self.filled = {zone.uid: zone.filled for zone in self.design.board.zones if zone.fresh}
@@ -740,29 +744,30 @@ class AutorouterWindow(Window):
     says which, and what may help; a click on one goes there."""
 
     def __init__(self, editor, nets=(), ends=None, at_once=False):
-        super().__init__(editor, "Fission180ElecAutorouter", "Autorouter", "Route")
+        super().__init__(editor, "Fission180ElecAutorouter", tr("Autorouter"), tr("Route"))
         self.ends, self.work, self.dropped = ends, None, False
         board = editor.design.board
         self.which = QtWidgets.QComboBox()
         self.which.setObjectName("Fission180ElecAutorouterNets")
-        self.which.addItem("Everything that is open (%d)" % editor.open_count, None)
+        self.which.addItem(tr("Everything that is open ({count})", count=editor.open_count), None)
         if nets:
-            self.which.addItem("Only %s" % (", ".join(nets[:3]) + (" and %d more" % (len(nets) - 3) if len(nets) > 3 else "")), list(nets))
+            some = ", ".join(nets[:3])
+            self.which.addItem(tr("Only {nets} and {count} more", nets=some, count=len(nets) - 3) if len(nets) > 3 else tr("Only {nets}", nets=some), list(nets))
             self.which.setCurrentIndex(1)
         form = QtWidgets.QFormLayout()
-        form.addRow("Signals", self.which)
+        form.addRow(tr("Signals"), self.which)
         layout_items.add_layout(self.over, form)
         self.layers = {}
         for name in board.copper:
             box = QtWidgets.QCheckBox(title(board, name))
             box.setChecked(True)
             self.layers[name] = box
-            form.addRow("Layers" if name == board.copper[0] else "", box)
+            form.addRow(tr("Layers") if name == board.copper[0] else "", box)
         self.bar = QtWidgets.QProgressBar()
         self.bar.setObjectName("Fission180ElecAutorouterBar")
         self.bar.setRange(0, 1000)
         self.bar.hide()
-        self.said = QtWidgets.QLabel("Traces and vias that are there stay as they are.")
+        self.said = QtWidgets.QLabel(tr("Traces and vias that are there stay as they are."))
         self.said.setWordWrap(True)
         self.over.addWidget(self.said)
         self.over.addWidget(self.bar)
@@ -792,11 +797,11 @@ class AutorouterWindow(Window):
         if self.work is not None:
             self.work.enough.set()
             self.ok.setEnabled(False)
-            self.said.setText("Stopping...")
+            self.said.setText(tr("Stopping..."))
             return
         layers = [name for name, box in self.layers.items() if box.isChecked()]
         if not layers:
-            self.say_wrong("Choose a layer.")
+            self.say_wrong(tr("Choose a layer."))
             return
         self.say_wrong("")
         how = {"layers": layers if len(layers) < len(self.layers) else None}
@@ -808,10 +813,10 @@ class AutorouterWindow(Window):
             one.setEnabled(False)
         for one in (self.rest, self.tips):
             one.hide()
-        self.ok.setText("Stop")
-        self.ok.setToolTip("Keep what is found so far")
+        self.ok.setText(tr("Stop"))
+        self.ok.setToolTip(tr("Keep what is found so far"))
         self.bar.show()
-        self.said.setText("Looking for ways...")
+        self.said.setText(tr("Looking for ways..."))
         self.work = Work(self.editor.design.copy(), **how)
         self.work.start()
         self.timer.start()
@@ -840,7 +845,7 @@ class AutorouterWindow(Window):
                 raise work.error
             made = work.made
             if made.runs:
-                self.change("Autorouter", self._lay, None)
+                self.change(tr("Autorouter"), self._lay, None)
                 if not work.filled:
                     self.editor.poured()
             self.editor.say(made.words())
@@ -850,9 +855,9 @@ class AutorouterWindow(Window):
                 self.accept()
         except Exception as exc:
             self.timer.stop()
-            self._ready("Route")
+            self._ready(tr("Route"))
             self.said.setText("")
-            self.say_wrong(str(exc) if isinstance(exc, ValueError) else "That did not go: %s" % exc)
+            self.say_wrong(str(exc) if isinstance(exc, ValueError) else tr("That did not go: {error}", error=str(exc)))
             if not isinstance(exc, ValueError):
                 warn("electronics, the autorouter: %s" % exc)
 
@@ -868,25 +873,29 @@ class AutorouterWindow(Window):
 
     def _rest(self, made):
         """What is routed is on the board; what is not: a list, and what to try."""
-        self._ready("Route Again")
-        self.buttons.button(QtWidgets.QDialogButtonBox.Cancel).setText("Close")
-        self.which.setItemText(0, "Everything that is open (%d)" % self.editor.open_count)
-        self.said.setText("%d of %d connections are routed. Still open (click one to see it):" % (made.joined, made.asked))
+        self._ready(tr("Route Again"))
+        self.buttons.button(QtWidgets.QDialogButtonBox.Cancel).setText(tr("Close"))
+        self.which.setItemText(0, tr("Everything that is open ({count})", count=self.editor.open_count))
+        self.said.setText(tr("{joined} of {asked} connections are routed. Still open (click one to see it):", joined=made.joined, asked=made.asked))
         self.rest.clear()
         for (net, *names), spots in zip(made.left, made.spots):
             ends = [self._place(*spot) if name.startswith("copper at") else name for name, spot in zip(names, spots)]
             shut = [name for name in names if name in made.closed]
-            item = QtWidgets.QListWidgetItem("%s: %s to %s%s" % (net, *ends, "   (no way out of %s)" % " and ".join(shut) if shut else ""))
+            text = tr("{net}: {start} to {end}", net=net, start=ends[0], end=ends[1])
+            if shut:
+                shut = tr("{first} and {second}", first=shut[0], second=shut[1]) if len(shut) > 1 else shut[0]
+                text = tr("{net}: {start} to {end}   (no way out of {pads})", net=net, start=ends[0], end=ends[1], pads=shut)
+            item = QtWidgets.QListWidgetItem(text)
             item.setData(QtCore.Qt.UserRole, [float(v) for spot in spots for v in spot])
             self.rest.addItem(item)
-        self.tips.setText("\n".join(["What to try:"] + ["\u2022 " + tip for tip in made.tips]))
+        self.tips.setText(tjoin("\n", [tr("What to try:")] + ["\u2022 " + tip for tip in made.tips]))
         for one in (self.rest, self.tips):
             one.show()
         self.resize(max(self.width(), 460), max(self.height(), 520))
 
     def _place(self, x, y):
         x, y = self.editor.shown_place(x, y)
-        return "the copper at %s, %s" % (length_text(x, self.editor.unit, False), length_text(y, self.editor.unit))
+        return tr("the copper at {x}, {y}", x=length_text(x, self.editor.unit, False), y=length_text(y, self.editor.unit))
 
     def _go(self, item):
         try:
@@ -911,4 +920,4 @@ class AutorouterWindow(Window):
         self.dropped = True
         self.work.dropped.set()
         self.work.enough.set()
-        self.said.setText("Stopping...")
+        self.said.setText(tr("Stopping..."))

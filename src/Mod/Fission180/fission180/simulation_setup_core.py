@@ -19,58 +19,59 @@ from . import browser_core as bcore
 from . import simulation_core as core
 from . import simulation_studies_core as rules
 from . import typed_number
+from .i18n import tfmt, tjoin, tr, trn
 
 # -- New Study -------------------------------------------------------------------------------
 # One line per study type for the New Study dialog (Fission 180's own words; Fusion shows a
 # description of the type picked, research 2.1).
 STUDY_TEXT = {
     "static_stress": (
-        "How a part bends and how close it comes to breaking under loads that do not change: "
-        "displacement, stress and safety factor. Solved on this computer."
+        tr("How a part bends and how close it comes to breaking under loads that do not change: "
+        "displacement, stress and safety factor. Solved on this computer.")
     ),
     "modal": (
-        "The frequencies a part vibrates at by itself, and how it moves at each: keep motors and "
+        tr("The frequencies a part vibrates at by itself, and how it moves at each: keep motors and "
         "shaking away from them. It needs no loads, and a part held by nothing works too. Solved "
-        "on this computer."
+        "on this computer.")
     ),
     "thermal": (
-        "The temperatures the parts settle at and how heat flows through them: heated or cooled "
-        "faces, air that takes heat away, heat made inside. Solved on this computer."
+        tr("The temperatures the parts settle at and how heat flows through them: heated or cooled "
+        "faces, air that takes heat away, heat made inside. Solved on this computer.")
     ),
     "thermal_stress": (
-        "The stress and the movement heating and cooling cause, with forces and pressures on top "
-        "if you like. It finds the temperatures first. Solved on this computer."
+        tr("The stress and the movement heating and cooling cause, with forces and pressures on top "
+        "if you like. It finds the temperatures first. Solved on this computer.")
     ),
     "buckling": (
-        "How many times its loads a slender or thin part carries before it suddenly gives way "
-        "sideways, and how it does. Solved on this computer."
+        tr("How many times its loads a slender or thin part carries before it suddenly gives way "
+        "sideways, and how it does. Solved on this computer.")
     ),
     "nonlinear_static": (
-        "Follows the parts step by step while the load comes on: large movements, material that yields "
+        tr("Follows the parts step by step while the load comes on: large movements, material that yields "
         "and stays bent, rubber, contacts that open and close. "
-        "Slower than Static Stress. Solved on this computer."
+        "Slower than Static Stress. Solved on this computer.")
     ),
-    "event": "Short events with speed and mass: a drop, a blow.",
+    "event": tr("Short events with speed and mass: a drop, a blow."),
     "quasi_static": (
-        "Parts that move and meet, slowly: a snap fit pushed in and out, a pin pressed into a hole. How "
+        tr("Parts that move and meet, slowly: a snap fit pushed in and out, a pin pressed into a hole. How "
         "they bend, where they touch and the force it takes at every step. It takes minutes. Solved on "
-        "this computer."
+        "this computer.")
     ),
-    "shape_optimization": "Removes material where a part does not need it.",
+    "shape_optimization": tr("Removes material where a part does not need it."),
     "electronics_cooling": (
-        "How hot the chips in a case get with the air moving round them, by itself or with fans, and "
-        "whether they stay cool enough. Solved on this computer."
+        tr("How hot the chips in a case get with the air moving round them, by itself or with fans, and "
+        "whether they stay cool enough. Solved on this computer.")
     ),
     "injection_molding": (
-        "How molten plastic fills a part in its mold: whether it fills, the pressure and the force it "
+        tr("How molten plastic fills a part in its mold: whether it fills, the pressure and the force it "
         "takes, weld lines, shut-in air and how long it cools. A quick estimate, not a full mold "
-        "simulation. Worked out on this computer."
+        "simulation. Worked out on this computer.")
     ),
 }
 LIMITS = (
-    "Static Stress here is linear: small movements, the material stays elastic and is the same "
+    tr("Static Stress here is linear: small movements, the material stays elastic and is the same "
     "in every direction (for a print tick 3D-printed in Study Materials), loads do not change. "
-    "Treat the results as a guide, not a guarantee."
+    "Treat the results as a guide, not a guarantee.")
 )
 
 
@@ -87,7 +88,7 @@ def study_rows():
         text = STUDY_TEXT.get(key, "")
         if not available:
             text = (text + " " if text else "") + core.NOT_AVAILABLE_BY_TYPE.get(
-                key, "Not in Fission 180 yet."
+                key, tr("Not in Fission 180 yet.")
             )
         rows.append((key, title, available, text))
     return rows
@@ -102,10 +103,10 @@ LIGHT_ICONS = {
     None: "sim_precheck",
 }
 LIGHT_TEXT = {
-    "green": "Ready to solve.",
-    "yellow": "It can solve, but check these first:",
-    "red": "It cannot solve yet:",
-    None: "No study: make one with New Simulation Study.",
+    "green": tr("Ready to solve."),
+    "yellow": tr("It can solve, but check these first:"),
+    "red": tr("It cannot solve yet:"),
+    None: tr("No study: make one with New Simulation Study."),
 }
 
 
@@ -136,19 +137,19 @@ def ordered_checks(checks):
 
 # -- solving ---------------------------------------------------------------------------------
 STAGE_WORDS = (
-    ("model", "Preparing the model"),
-    ("mesh", "Meshing"),
-    ("input", "Writing the solver input"),
-    ("solve", "Solving"),
-    ("results", "Reading the results"),
+    ("model", tr("Preparing the model")),
+    ("mesh", tr("Meshing")),
+    ("input", tr("Writing the solver input")),
+    ("solve", tr("Solving")),
+    ("results", tr("Reading the results")),
 )
 STATE_WORDS = {
-    "running": "Running",
-    "done": "Done",
-    "failed": "Stopped",
-    "cancelled": "Cancelled",
-    "waiting": "Waiting",
-    "suspect": "Not held enough",
+    "running": tr("Running"),
+    "done": tr("Done"),
+    "failed": tr("Stopped"),
+    "cancelled": tr("Cancelled"),
+    "waiting": tr("Waiting"),
+    "suspect": tr("Not held enough"),
 }
 
 
@@ -192,8 +193,8 @@ def elapsed_text(seconds):
 def solve_button_text(count):
     """Fusion's button names the count: "Solve 1 Study", "Solve 2 Studies"."""
     if count <= 0:
-        return "Solve"
-    return "Solve %d %s" % (count, "Study" if count == 1 else "Studies")
+        return tr("Solve")
+    return trn("Solve {n} Study", "Solve {n} Studies", count)
 
 
 def repair_step(info):
@@ -212,14 +213,14 @@ def repair_step(info):
         return (
             "precheck",
             None,
-            "The study has no solid body to simulate: add one in Design (or tick one In Study).",
+            tr("The study has no solid body to simulate: add one in Design (or tick one In Study)."),
         )
     lost = info.get("lost") or []
     if lost:
         return (
             "edit",
             lost[0],
-            "%s lost what it was on (the design changed): pick it again and press OK." % lost[0],
+            tr("{item} lost what it was on (the design changed): pick it again and press OK.", item=lost[0]),
         )
     if info.get("no_flow"):  # (Injection Molding)
         return "materials", info["no_flow"][0], info["no_flow"][1]
@@ -231,38 +232,32 @@ def repair_step(info):
             return (
                 "constraints",
                 None,
-                "Nothing holds the model: %s %s suppressed (right-click > Unsuppress), or pick "
-                "where it is held for a new one and press OK."
-                % (", ".join(off), "is" if len(off) == 1 else "are"),
+                trn("Nothing holds the model: {names} is suppressed (right-click > Unsuppress), or pick "
+                "where it is held for a new one and press OK.", "Nothing holds the model: {names} are suppressed (right-click > Unsuppress), or pick "
+                "where it is held for a new one and press OK.", len(off), names=", ".join(off)),
             )
         return (
             "constraints",
             None,
-            "Nothing holds the model: pick where it is held (a Fixed face is the simplest) and "
-            "press OK.",
+            tr("Nothing holds the model: pick where it is held (a Fixed face is the simplest) and "
+            "press OK."),
         )
     loose = info.get("loose") or []
     if loose and not info.get("remove_rigid") and not info.get("free"):
         return (
             "dof",
             loose[0],
-            "%s %s not held: DOF View shows how %s can move; add a constraint on %s, or leave "
-            "%s out of the study."
-            % (
-                ", ".join(loose),
-                "is" if len(loose) == 1 else "are",
-                "it" if len(loose) == 1 else "they",
-                "it" if len(loose) == 1 else "them",
-                "it" if len(loose) == 1 else "them",
-            ),
+            trn("{names} is not held: DOF View shows how it can move; add a constraint on it, or leave "
+            "it out of the study.", "{names} are not held: DOF View shows how they can move; add a constraint on them, or leave "
+            "them out of the study.", len(loose), names=", ".join(loose)),
         )
     materials = info.get("materials") or []
     if materials:
         return (
             "materials",
             materials[0],
-            "%s: its study material lacks a value the solve needs: choose another material for "
-            "it." % materials[0],
+            tr("{body}: its study material lacks a value the solve needs: choose another material for "
+            "it.", body=materials[0]),
         )
     outside = info.get("outside") or []
     if outside:
@@ -270,10 +265,9 @@ def repair_step(info):
         return (
             "materials",
             body,
-            "%s is on %s, which the study leaves out: tick %s In Study (or suppress %s)."
-            % (item, body, body, item),
+            tr("{item} is on {body}, which the study leaves out: tick {body} In Study (or suppress {item}).", item=item, body=body),
         )
-    return "precheck", None, "The pre-check lists what stops the study from solving."
+    return "precheck", None, tr("The pre-check lists what stops the study from solving.")
 
 
 # -- forces typed as components (Fusion's Vector direction: Fx, Fy, Fz) ----------------------
@@ -282,7 +276,7 @@ def force_from_components(fx, fy, fz):
     parts = [float(fx), float(fy), float(fz)]
     size = math.sqrt(sum(p * p for p in parts))
     if size <= 1e-12:
-        raise core.SimulationError("A force of 0 does nothing: type a value in X, Y or Z.")
+        raise core.SimulationError(tr("A force of 0 does nothing: type a value in X, Y or Z."))
     return size, [p / size for p in parts]
 
 
@@ -384,14 +378,14 @@ def _item_node(study_name, item):
     tips = [item.get("describe") or ""]
     if item.get("suppressed"):
         node["status"] = "suppressed"
-        tips.append("Suppressed: left out of the solve")
+        tips.append(tr("Suppressed: left out of the solve"))
     elif item.get("lost"):
         node["status"] = "error"
-        tips.append("Lost what it was on: edit it and pick again")
+        tips.append(tr("Lost what it was on: edit it and pick again"))
     elif item.get("unbuilt"):
         node["status"] = "warning"
-        tips.append("Not in Fission 180 yet: suppress or delete it")
-    node["tip"] = "; ".join(t for t in tips if t)
+        tips.append(tr("Not in Fission 180 yet: suppress or delete it"))
+    node["tip"] = tjoin("; ", [t for t in tips if t])
     return node
 
 
@@ -405,7 +399,7 @@ def _case_node(study, name, case, first, count):
         loads.append(
             bcore._node(
                 "sim_gravity:" + name + suffix,
-                "Gravity",
+                tr("Gravity"),
                 "sim_gravity",
                 "sim_gravity",
                 name,
@@ -413,7 +407,7 @@ def _case_node(study, name, case, first, count):
                 study=name,
                 tip=case.get(
                     "gravity_text",
-                    study.get("gravity_text", "Gravity on: every body weighs on the model"),
+                    study.get("gravity_text", tr("Gravity on: every body weighs on the model")),
                 ),
             )
         )
@@ -421,18 +415,18 @@ def _case_node(study, name, case, first, count):
     children = [
         bcore._node(
             "sim_constraints:" + name + suffix,
-            "Constraints",
+            tr("Constraints"),
             "folder",
             "sim_folder",
             None,
             None,
             children=constraints,
             study=name,
-            tip="Where the model is held",
+            tip=tr("Where the model is held"),
         ),
         bcore._node(
             "sim_loads:" + name + suffix,
-            "Loads",
+            tr("Loads"),
             "folder",
             "sim_folder",
             None,
@@ -440,11 +434,11 @@ def _case_node(study, name, case, first, count):
             children=loads,
             study=name,
             tip=(
-                "What heats and cools the model"
+                tr("What heats and cools the model")
                 if study.get("type") in rules.HEAT_ONLY
-                else "Where the plastic comes in"
+                else tr("Where the plastic comes in")
                 if study.get("type") == rules.MOLDING
-                else "What pushes on the model"
+                else tr("What pushes on the model")
             ),
         ),
     ]
@@ -461,16 +455,11 @@ def _case_node(study, name, case, first, count):
         study=name,
         object_label=case["label"],
         tip=(
-            "The constraints and loads solved together"
-            + (
-                ""
-                if count == 1
-                else (
-                    " (active: the SETUP commands add to it)"
-                    if case.get("active")
-                    else "; double-click to make it the active load case"
-                )
-            )
+            tr("The constraints and loads solved together")
+            if count == 1
+            else tr("The constraints and loads solved together (active: the SETUP commands add to it)")
+            if case.get("active")
+            else tr("The constraints and loads solved together; double-click to make it the active load case")
         ),
     )
     node["case"] = case["id"]
@@ -488,9 +477,9 @@ def _rigid_nodes(study):
     row = lambda key, label, kids: bcore._node(  # noqa: E731
         "sim_rigid:%s%s" % (study["name"], key), label, "sim_rigid_bodies", "sim_rigid", study["name"],
         None, children=kids, study=study["name"],
-        tip="They move and turn but do not bend (double-click to change them)",
+        tip=tr("They move and turn but do not bend (double-click to change them)"),
     )  # fmt: skip
-    return [row("", "Rigid Bodies", [row(":%d" % k, label, []) for k, label in enumerate(names)])]
+    return [row("", tr("Rigid Bodies"), [row(":%d" % k, label, []) for k, label in enumerate(names)])]
 
 
 def study_node(study, active):
@@ -502,7 +491,7 @@ def study_node(study, active):
     cases = study.get("cases") or [
         {
             "id": "1",
-            "label": "Load Case 1",
+            "label": tr("Load Case 1"),
             "active": True,
             "constraints": study.get("constraints", []),
             "loads": study.get("loads", []),
@@ -512,37 +501,37 @@ def study_node(study, active):
     mesh_children = [_item_node(name, i) for i in study.get("local", [])]
     mesh = bcore._node(
         "sim_mesh:" + name,
-        "Mesh",
+        tr("Mesh"),
         "sim_mesh",
         "sim_mesh",
         name,
         None,
         children=mesh_children,
         study=name,
-        tip=study.get("mesh_text") or "Made when the study solves (right-click: Generate Mesh)",
+        tip=study.get("mesh_text") or tr("Made when the study solves (right-click: Generate Mesh)"),
     )
     children = [
         bcore._node(
             "sim_materials:" + name,
-            "Study Materials",
+            tr("Study Materials"),
             "sim_materials",
             "sim_materials",
             name,
             None,
             study=name,
-            tip=study.get("materials_text", "The material of each body in this study"),
+            tip=study.get("materials_text", tr("The material of each body in this study")),
         ),
     ] + _rigid_nodes(study) + [_item_node(name, i) for i in study.get("simplify", [])] + case_nodes + [
         bcore._node(
             "sim_contacts:" + name,
-            "Contacts",
+            tr("Contacts"),
             "sim_contacts",
             "sim_contacts",
             name,
             None,
             study=name,
             tip=study.get(
-                "contacts_text", "Bodies that touch are bonded (glued) automatically when it solves"
+                "contacts_text", tr("Bodies that touch are bonded (glued) automatically when it solves")
             ),
         ),
         mesh,
@@ -550,33 +539,33 @@ def study_node(study, active):
     if study.get("type") == rules.MOLDING:  # (one part: no contacts)
         children[-2] = bcore._node(
             "sim_process:" + name,
-            "Process Settings",
+            tr("Process Settings"),
             "sim_process",
             "sim_process",
             name,
             None,
             study=name,
-            tip="Injection time, temperatures and the machine's highest pressure",
+            tip=tr("Injection time, temperatures and the machine's highest pressure"),
         )
     if study.get("own_rows") or study.get("own_without"):  # (a solver of its own: no elements, no touching bodies)
         children = [c for c in children if c["kind"] not in study.get("own_without", ())] + list(study.get("own_rows") or [])
     if study.get("solved"):
         results = bcore._node(
             "sim_results:" + name,
-            "Results",
+            tr("Results"),
             "sim_results",
             "sim_results",
             name,
             None,
             study=name,
-            tip=study.get("results_text", "Double-click to show the results"),
+            tip=study.get("results_text", tr("Double-click to show the results")),
         )
         if study.get("out_of_date"):
             results["status"] = "warning"
-            results["label"] = "Results (out of date)"
+            results["label"] = tr("Results (out of date)")
             results["tip"] = (
-                "The design or the study changed after the solve: solve again for results "
-                "that match it"
+                tr("The design or the study changed after the solve: solve again for results "
+                "that match it")
             )
         children.append(results)
     node = bcore._node(
@@ -591,9 +580,9 @@ def study_node(study, active):
     )
     node["active"] = bool(active)
     node["tip"] = (
-        "Active study: the SETUP commands work on it"
+        tr("Active study: the SETUP commands work on it")
         if active
-        else "Double-click to make it the active study"
+        else tr("Double-click to make it the active study")
     )
     return node
 
@@ -605,16 +594,16 @@ def tree(doc_label, units, studies, active, model_bodies, views=()):
     [{"name", "label", "visible", "in_study"}]."""
     settings = bcore._node(
         "settings",
-        "Document Settings",
+        tr("Document Settings"),
         "tl_settings",
         "settings",
         children=[
             bcore._node(
                 "settings:units",
-                "Units: %s" % units,
+                tr("Units: {units}", units=units),
                 "units",
                 "units",
-                tip="Click to change the units of this design",
+                tip=tr("Click to change the units of this design"),
             )
         ],
     )
@@ -636,21 +625,21 @@ def tree(doc_label, units, studies, active, model_bodies, views=()):
         )
         if not body.get("in_study", True):
             row["status"] = "suppressed"
-            row["tip"] = "Left out of the active study (right-click: Include in Study)"
+            row["tip"] = tr("Left out of the active study (right-click: Include in Study)")
         rows.append(row)
     model_children = []
     if rows:
-        model_children.append(bcore._folder("sim_bodies", "Bodies", rows))
+        model_children.append(bcore._folder("sim_bodies", tr("Bodies"), rows))
     model_children += [study_node(s, s["name"] == active) for s in studies or []]
     model = bcore._node(
         "sim_model",
-        "Simulation Model",
+        tr("Simulation Model"),
         "workspace_simulation",
         "sim_model",
         children=model_children,
-        tip="The design as it is now: every study uses its bodies",
+        tip=tr("The design as it is now: every study uses its bodies"),
     )
-    children = [settings, bcore._node("views", "Named Views", "folder", "views", children=named)]
+    children = [settings, bcore._node("views", tr("Named Views"), "folder", "views", children=named)]
     children.append(model)
     return bcore._node("document", doc_label, "document", "sim_document", children=children)
 
@@ -663,43 +652,43 @@ OPEN_PREFIXES = ("sim_loadcase:", "sim_constraints:", "sim_loads:", "sim_mesh:")
 # entries that do not apply to a row are left out by simulation_browser).
 MENUS = {
     "sim_study": [
-        "Activate",
-        "Settings",
-        "Clone Study",
+        tr("Activate"),
+        tr("Settings"),
+        tr("Clone Study"),
         "-",
-        "Rename",
-        "Delete",
+        tr("Rename"),
+        tr("Delete"),
     ],
-    "sim_materials": ["Study Materials"],
-    "sim_shape_criteria": ["Shape Criteria", "Symmetry"],
-    "sim_shape_regions": ["Preserve Region"],
+    "sim_materials": [tr("Study Materials")],
+    "sim_shape_criteria": [tr("Shape Criteria"), tr("Symmetry")],
+    "sim_shape_regions": [tr("Preserve Region")],
     "sim_loadcase": [
-        "Activate Load Case",
-        "Load Case Attributes",
+        tr("Activate Load Case"),
+        tr("Load Case Attributes"),
         "-",
-        "Structural Constraints",
-        "Structural Loads",
-        "Thermal Loads",
-        "Cooling",
-        "Airflow Settings",
-        "Injection Locations",
+        tr("Structural Constraints"),
+        tr("Structural Loads"),
+        tr("Thermal Loads"),
+        tr("Cooling"),
+        tr("Airflow Settings"),
+        tr("Injection Locations"),
         "-",
-        "New Load Case",
-        "Clone Load Case",
+        tr("New Load Case"),
+        tr("Clone Load Case"),
         "-",
-        "Rename",
-        "Delete Load Case",
+        tr("Rename"),
+        tr("Delete Load Case"),
     ],
     "sim_folder": [],
-    "sim_item": ["Edit", "-", "Suppress", "-", "Rename", "Delete"],
-    "sim_gravity": ["Edit Gravity", "-", "Toggle Gravity Off"],
-    "sim_process": ["Process Settings", "Setup Summary"],
-    "sim_contacts": ["Automatic Contacts", "Manual Contacts", "Contact Manager"],
-    "sim_mesh": ["Generate Mesh", "Mesh Settings", "Local Mesh Control"],
-    "sim_results": ["Show Results", "-", "Solve"],
-    "sim_body": ["Show/Hide", "-", "Exclude from Study"],
+    "sim_item": [tr("Edit"), "-", tr("Suppress"), "-", tr("Rename"), tr("Delete")],
+    "sim_gravity": [tr("Edit Gravity"), "-", tr("Toggle Gravity Off")],
+    "sim_process": [tr("Process Settings"), tr("Setup Summary")],
+    "sim_contacts": [tr("Automatic Contacts"), tr("Manual Contacts"), tr("Contact Manager")],
+    "sim_mesh": [tr("Generate Mesh"), tr("Mesh Settings"), tr("Local Mesh Control")],
+    "sim_results": [tr("Show Results"), "-", tr("Solve")],
+    "sim_body": [tr("Show/Hide"), "-", tr("Exclude from Study")],
     "sim_model": [],
-    "sim_document": ["Rename"],
+    "sim_document": [tr("Rename")],
 }
 
 
@@ -729,16 +718,16 @@ def menu_for(node):
         while entries and entries[-1] == "-":
             entries.pop()
     if node.get("kind") == "sim_body" and node.get("status") == "suppressed":
-        entries = ["Include in Study" if e == "Exclude from Study" else e for e in entries]
+        entries = [tr("Include in Study") if e == "Exclude from Study" else e for e in entries]
     if node.get("kind") == "sim_item" and node.get("status") == "suppressed":
-        entries = ["Unsuppress" if e == "Suppress" else e for e in entries]
+        entries = [tr("Unsuppress") if e == "Suppress" else e for e in entries]
     if node.get("kind") == "sim_item":
-        what = "Load" if node.get("category") == "load" else "Constraint"
-        if node.get("category") == "mesh":
-            what = "Local Mesh Control"
-        if node.get("category") == "preserve":
-            what = "Preserve Region"
-        entries = [("Edit %s" % what) if e == "Edit" else e for e in entries]
+        edit = {
+            "load": tr("Edit Load"),
+            "mesh": tr("Edit Local Mesh Control"),
+            "preserve": tr("Edit Preserve Region"),
+        }.get(node.get("category"), tr("Edit Constraint"))
+        entries = [edit if e == "Edit" else e for e in entries]
     return entries
 
 
@@ -918,13 +907,13 @@ def parse_quantity(text, family, shown=None):
     engine works in for `family` (QUANTITIES). A bare number is in `shown`, the unit the field
     shows (the engine's when None). Raises SimulationError with a sentence."""
     unit, factors = QUANTITIES.get(family, ("", {}))
-    raw = str(text or "").strip()
+    raw = typed_number.western(text).strip()
     if not raw:
-        raise core.SimulationError("Type a value.")
+        raise core.SimulationError(tr("Type a value."))
     found = re.match(r"(?:%s|[-+*/()\s])*" % typed_number.NUMBER.pattern, raw)
     typed, rest = raw[: found.end()], raw[found.end() :].strip()
     if not typed.strip():
-        raise core.SimulationError("%r is not a number." % raw)
+        raise core.SimulationError(tr("{typed} is not a number.", typed=repr(raw)))
     try:
         value = typed_number.worked_out(typed)
     except ValueError as exc:
@@ -940,10 +929,10 @@ def parse_quantity(text, family, shown=None):
     if cased is not None and cased[0] == family:
         return value * cased[1]
     if rest == "mPa":
-        raise core.SimulationError("mPa is a millionth of a kPa: MPa (newton per mm²) is meant.")
+        raise core.SimulationError(tr("mPa is a millionth of a kPa: MPa (newton per mm²) is meant."))
     if family == "force" and key in ("kg", "g"):
         raise core.SimulationError(
-            "kg is a mass, not a force: %s kgf is what it weighs, or type newtons." % typed.strip()
+            tr("kg is a mass, not a force: {typed} kgf is what it weighs, or type newtons.", typed=typed.strip())
         )
     if key in factors:
         return value * factors[key]
@@ -951,7 +940,9 @@ def parse_quantity(text, family, shown=None):
         return value
     known = ", ".join(sorted({k for k in factors if k not in ('"',)}))
     raise core.SimulationError(
-        "%s is not a unit this field takes%s." % (rest, (" (" + known + ")") if known else "")
+        tr("{unit} is not a unit this field takes ({units}).", unit=rest, units=known)
+        if known
+        else tr("{unit} is not a unit this field takes.", unit=rest)
     )
 
 
@@ -1008,7 +999,7 @@ UNIT_SETS = {
     "in": {
         "force": "lbf",
         "pressure": "psi",
-        "moment": "lbf in",
+        "moment": "lbf in",  # no-tr
         "length": "in",
         "acceleration": "in/s^2",
         "density": "lb/ft^3",
@@ -1017,7 +1008,7 @@ UNIT_SETS = {
     "ft": {
         "force": "lbf",
         "pressure": "psi",
-        "moment": "lbf ft",
+        "moment": "lbf ft",  # no-tr
         "length": "ft",
         "acceleration": "ft/s^2",
         "density": "lb/ft^3",
@@ -1036,32 +1027,32 @@ for _length, _set in UNIT_SETS.items():
 # The values of the thermal loads, for the dialog and the browser: (option, label, family, tip)
 THERMAL_VALUES = {
     "applied_temperature": (
-        ("temperature", "Temperature", "temperature", "What the picks are kept at"),
+        ("temperature", tr("Temperature"), "temperature", tr("What the picks are kept at")),
     ),
     "heat_source": (
-        ("magnitude", "Heat", "power", "Heat into the picks (below 0: out of them)"),
-        ("flux", "Heat per area", "heat flux", "Heat into every picked face, per area"),
+        ("magnitude", tr("Heat"), "power", tr("Heat into the picks (below 0: out of them)")),
+        ("flux", tr("Heat per area"), "heat flux", tr("Heat into every picked face, per area")),  # no-tr (the family)
     ),
     "convection": (
         (
             "film",
-            "Convection Value",
+            tr("Convection Value"),
             "convection",
-            "How well the air or liquid takes heat: still air 5 to 10 W/(m² K), a fan 25 to 100, "
-            "water 500 and more",
+            tr("How well the air or liquid takes heat: still air 5 to 10 W/(m² K), a fan 25 to 100, "
+            "water 500 and more"),
         ),
-        ("ambient", "Ambient Temperature", "temperature", "The air's or liquid's temperature"),
+        ("ambient", tr("Ambient Temperature"), "temperature", tr("The air's or liquid's temperature")),
     ),
     "radiation": (
         (
             "emissivity",
-            "Emissivity",
+            tr("Emissivity"),
             "number",
-            "From 0 to 1: polished metal 0.05, oxidised metal 0.6, paint and plastic 0.9",
+            tr("From 0 to 1: polished metal 0.05, oxidised metal 0.6, paint and plastic 0.9"),
         ),
-        ("ambient", "Ambient Temperature", "temperature", "What is around the part"),
+        ("ambient", tr("Ambient Temperature"), "temperature", tr("What is around the part")),
     ),
-    "internal_heat": (("magnitude", "Heat", "power", "The heat made inside the bodies"),),
+    "internal_heat": (("magnitude", tr("Heat"), "power", tr("The heat made inside the bodies")),),
 }
 MAGNITUDE_FAMILY = {  # (the other loads: force)
     "pressure": "pressure",
@@ -1086,7 +1077,7 @@ def describe(category, kind, opts, units=None):
         opts = core.options(category, kind, opts)
         title = core.kind_info(category, kind)["title"]
         if category == "load" and kind == "point_mass":
-            return "%s %s" % (title, format_quantity(opts["mass"], "mass", 4, units.get("mass")))
+            return tfmt("{load} {value}", load=title, value=format_quantity(opts["mass"], "mass", 4, units.get("mass")))
         if kind in core.cooling_core.KINDS:
             return core.cooling_core.describe(kind, opts, units)
         from . import simulation_motion_ui_core
@@ -1101,7 +1092,7 @@ def describe(category, kind, opts, units=None):
                 for key, _label, family, _tip in THERMAL_VALUES[kind]
                 if key not in ("magnitude", "flux") or (key == "flux") == area
             ]
-            return "%s %s" % (title, ", ".join(shown))
+            return tfmt("{load} {value}", load=title, value=", ".join(shown))
         if category == "load" and "magnitude" not in opts:
             return text  # (rad/s: the same in every design)
         if category == "constraint" and kind == "bolt_connector":
@@ -1109,25 +1100,26 @@ def describe(category, kind, opts, units=None):
             if family is None:
                 return title
             value = opts["force"] if family == "force" else opts["torque"]
-            return "%s (%s %s)" % (
-                title,
-                "preload" if family == "force" else "tightened with",
-                format_quantity(value, family, 4, units.get(family)),
-            )
+            value = format_quantity(value, family, 4, units.get(family))
+            if family == "force":
+                return tr("{connector} (preload {value})", connector=title, value=value)
+            return tr("{connector} (tightened with {value})", connector=title, value=value)
         if category == "load":
             family = MAGNITUDE_FAMILY.get(kind, "force")
-            return "%s %s" % (
-                title,
-                format_quantity(opts.get("magnitude", 0.0), family, 4, units.get(family)),
+            return tfmt(
+                "{load} {value}",
+                load=title,
+                value=format_quantity(opts.get("magnitude", 0.0), family, 4, units.get(family)),
             )
         if category == "preserve":
             return core._shape_rules().describe_region(
                 opts, lambda mm: format_quantity(mm, "length", 4, units.get("length"))
             )
         if category == "mesh":
-            return "%s %s" % (
-                title,
-                format_quantity(opts.get("size", 0.0), "length", 4, units.get("length")),
+            return tfmt(
+                "{control} {size}",
+                control=title,
+                size=format_quantity(opts.get("size", 0.0), "length", 4, units.get("length")),
             )
         if category == "constraint" and kind == "displacement":
             parts = [
@@ -1135,7 +1127,7 @@ def describe(category, kind, opts, units=None):
                 for a in ("x", "y", "z")
                 if opts.get(a) is not None
             ]
-            return "%s (%s)" % (title, ", ".join(parts))
+            return tfmt("{constraint} ({parts})", constraint=title, parts=", ".join(parts))
     except Exception:
         pass
     return text

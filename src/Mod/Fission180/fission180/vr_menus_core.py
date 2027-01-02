@@ -74,6 +74,7 @@ import math
 from . import ribbon_pins
 from . import vr_math as vm
 from . import vr_settings_core
+from .i18n import shown, tjoin, tr
 
 PX_PER_M = 1600  # the panels' pixels per metre (vr_panels.Panel's default)
 
@@ -128,11 +129,11 @@ MENU_TOP = 0.10  # the menu's top edge above the controller
 
 # quick access: labels of ribbon_config.QUICK_ACCESS, and File (the desktop's quick-access Menu
 # button holds it; here it opens the File page)
-QUICK = ("Home", "File", "New", "Open", "Save", "Undo", "Redo")
+QUICK = (tr("Home"), tr("File"), tr("New"), tr("Open"), tr("Save"), tr("Undo"), tr("Redo"))
 # the AI panel's row (Luca, 2026-12-14: "I'd like to be able to open the AI tab and see the AI
 # working in real time in VR"): ticked while the desktop's AI panel shows (VR shows it too, vr_ai)
-AI_LABEL = "AI panel"
-FILE = "File"
+AI_LABEL = tr("AI panel")
+FILE = tr("File")
 # QUEST HOOK (fission180/quest_mode.py sets it to "Quit Fission 180"; None on a PC): on the Quest
 # VR is the only screen, so Close VR becomes this button (the menu's last one). The action stays
 # ("close_vr",): Quest mode's wrapper of vr_view.Context.close_vr quits Fission.
@@ -145,11 +146,11 @@ FILE_COLUMNS = 3
 # FreeCAD's Std_DrawStyle entries (CommandView.cpp: 0 As Is, 2 Wireframe, 3 Hidden Line,
 # 5 Shaded, 6 Flat Lines): (name, what the menu says, the command's index)
 DRAW_STYLES = (
-    ("as_is", "As is", 0),
-    ("shaded", "Shaded", 5),
-    ("wireframe", "Wireframe", 2),
-    ("flat_lines", "Flat lines", 6),
-    ("hidden_line", "Hidden line", 3),
+    ("as_is", tr("As is"), 0),
+    ("shaded", tr("Shaded"), 5),
+    ("wireframe", tr("Wireframe"), 2),
+    ("flat_lines", tr("Flat lines"), 6),
+    ("hidden_line", tr("Hidden line"), 3),
 )
 
 # -- arcs ----------------------------------------------------------------------------------------
@@ -229,7 +230,7 @@ class Layout:
 GUESTS = {"configure": "assemble"}
 # Pinned in the ribbon, not on the ring (it stays in its group's drop-down): Create Form would be the
 # 29th tool of SOLID and shrink every icon, and the FORM workspace has no VR hands yet.
-NOT_PINNED = {"Create Form"}  # (labels)
+NOT_PINNED = {"Create Form"}  # (labels)  # no-tr
 
 
 def with_guests(groups):
@@ -823,29 +824,29 @@ class Menu:
             action = ("file_menu",) if label == FILE else ("quick", label)
             self._add((PAD + k * (width + GAP), y, width, QUICK_H), action, label, "quick")
         y += QUICK_H + PAD
-        self.headers.append(((PAD, y, WORKSPACE_M if note else inner, HEAD_M), "WORKSPACE"))
+        self.headers.append(((PAD, y, WORKSPACE_M if note else inner, HEAD_M), tr("WORKSPACE")))
         if note:
             self.notes.append(((PAD + WORKSPACE_M, y, inner - WORKSPACE_M, HEAD_M), str(note)))
         y = self._row(y + HEAD_M, [(("workspace", w), label, "choice", w == current_workspace)
                                    for w, label in workspaces], MENU_COLUMNS) + PAD
-        self.headers.append(((PAD, y, inner, HEAD_M), "TOOLBAR"))
+        self.headers.append(((PAD, y, inner, HEAD_M), tr("TOOLBAR")))
         y += HEAD_M
         left = iter(tabs)
-        for places in strip_rows([len(title) * TAB_CHAR_M + 2 * TAB_EDGE_M for _t, title in tabs], inner):
+        for places in strip_rows([len(shown(title)) * TAB_CHAR_M + 2 * TAB_EDGE_M for _t, title in tabs], inner):
             for (x, width), (t, title) in zip(places, left):
                 self._add((PAD + x, y, width, ROW_M), ("tab", t), title, "choice", t == current_tab)
             y += ROW_M + GAP
         y += 2 * PAD - GAP
         # what VR is switched with, then the pages and the way out
-        switches = [(("reset",), "Reset to true size", "action", False)]
+        switches = [(("reset",), tr("Reset to true size"), "action", False)]
         if passthrough is not None:  # (only where the headset can show the real room)
             switches.append((("passthrough",), PASSTHROUGH_SHORT, "toggle", bool(passthrough)))
-        switches.append((("hologram",), "Hologram", "toggle", bool(hologram)))
+        switches.append((("hologram",), tr("Hologram"), "toggle", bool(hologram)))
         switches.append((("ai_panel",), AI_LABEL, "toggle", bool(ai)))  # (as UTILITIES > AI does)
         y = self._row(y, switches, len(switches)) + GAP
         pages = [(("view_page",), VIEW_LABEL, "sub", False), (("vr_page",), VR_PAGE_LABEL, "page", False),
                  (("messages_page",), MESSAGES_LABEL, "sub", False),
-                 (("close_vr",), QUIT_LABEL or "Close VR", "action", False)]  # (QUIT_LABEL: a QUEST HOOK)
+                 (("close_vr",), QUIT_LABEL or tr("Close VR"), "action", False)]  # (QUIT_LABEL: a QUEST HOOK)
         y = self._row(y, pages, len(pages)) + PAD
         self.find(("vr_page",)).value = clean_rgb(key)
         self.height = y
@@ -879,7 +880,7 @@ def page_top(inner, title):
     """A page's first row: Back (as wide as a cell of three to a row) and the page's name. Returns (buttons, headers,
     where the page goes on)."""
     back = (inner - (COLUMNS - 1) * GAP) / COLUMNS
-    return ([Button((PAD, PAD, back, ROW_M), ("back",), "‹ Back", "action")],
+    return ([Button((PAD, PAD, back, ROW_M), ("back",), tr("‹ Back"), "action")],
             [((PAD + back + GAP, PAD, inner - back - GAP, ROW_M), title)], PAD + ROW_M + PAD)
 
 
@@ -897,7 +898,7 @@ class FileMenu:
         self.doc_rows = 0
         self.scroll = self.scroll_limit = 0
         inner = FILE_W - 2 * PAD
-        self.buttons, self.headers, y = page_top(inner, "FILE")
+        self.buttons, self.headers, y = page_top(inner, tr("FILE"))
         blocks, index = [("", [])], 0
         for entry in entries:
             if entry is None:
@@ -928,14 +929,14 @@ class FileMenu:
 
 # -- the ≡ menu's Messages page: what VR's message line said, and Fission's report ----------------
 
-MESSAGES_LABEL = "Messages"
+MESSAGES_LABEL = tr("Messages")
 MESSAGES_W = FILE_W  # (the File page's width: about 88 characters a line)
 MESSAGE_ROWS = 14  # lines shown at once (the right stick over the page scrolls the others)
 MESSAGE_LINE_M = 0.014  # a line of the list (SMALL_TEXT_PX, with room between lines)
 STAMP_M = 0.052  # the time column ("12:34:56")
 MESSAGE_LINES = 3  # lines one message takes at most
 SCROLL_LINES = 3  # lines the stick scrolls a step
-EMPTY_MESSAGES = "Nothing yet: refusals, tool prompts and problems are listed here."
+EMPTY_MESSAGES = tr("Nothing yet: refusals, tool prompts and problems are listed here.")
 
 
 def message_chars(width_m=MESSAGES_W):
@@ -990,8 +991,8 @@ class MessagesMenu:
 
 # -- the ≡ menu's View page: the desktop's navigation bar ----------------------------------------
 
-VIEW_LABEL = "Display & grid"  # the ≡ menu's button that opens the View page
-VIEW_TITLE = "DISPLAY & GRID"
+VIEW_LABEL = tr("Display & grid")  # the ≡ menu's button that opens the View page
+VIEW_TITLE = tr("DISPLAY & GRID")
 VIEW_W = 0.42  # three to a row, or two where a name is long ("Wireframe with Visible Edges Only" beside its icon)
 VIEW_COLUMNS = 3
 VIEW_MAX_H = 0.55  # a page taller than this with its sub-menus in place opens them as pages
@@ -1076,14 +1077,14 @@ class ViewMenu:
         for i in self.path:
             names.append(here[i][1])
             here = here[i][2]
-        self.title = " › ".join([VIEW_TITLE] + [name.upper() for name in names])
+        self.title = tjoin(" › ", [VIEW_TITLE] + [name.upper() for name in names])
         self.width = VIEW_W
         self.doc_rows = 0
         self.scroll = self.scroll_limit = 0
         self.inline = True
         styles = []
         if style is not None and not self.path:
-            styles = [("DRAW STYLE", [(("style", name), label, "nav", True, name == style, "choice")
+            styles = [(tr("DRAW STYLE"), [(("style", name), label, "nav", True, name == style, "choice")
                                       for name, label, _index in DRAW_STYLES])]
         self._build(level, styles)
         if self.height > VIEW_MAX_H:
@@ -1095,7 +1096,7 @@ class ViewMenu:
         self.buttons, self.headers, y = page_top(inner, self.title)
         blocks = self._blocks(level, self.path) + styles
         cells = [cell for _heading, cells in blocks for cell in cells]
-        letters = max([len(label) + (2 if kind == "sub" or value == "toggle" else 0)
+        letters = max([len(shown(label)) + (2 if kind == "sub" or value == "toggle" else 0)
                        for _action, label, kind, _enabled, _checked, value in cells] or [0])
         columns = VIEW_COLUMNS
         if letters > name_letters((inner - (columns - 1) * GAP) / columns):
@@ -1138,21 +1139,21 @@ class ViewMenu:
 # -- the ≡ menu's VR page: the green screen, the skybox, smoothing --------------------------------
 
 VR_COLUMN_W = 0.238  # the VR page's two columns, each room for KEEP_MOVING_LABEL
-VR_PAGE_LABEL = "VR settings"  # (its page: the green screen, the skybox, smoothing, the controllers)
+VR_PAGE_LABEL = tr("VR settings")  # (its page: the green screen, the skybox, smoothing, the controllers)
 # Virtual Desktop keys out one colour (its "green screen"); the presets (name, label, colour)
 KEY_PRESETS = (
-    ("green", "Green", (0, 255, 0)),
-    ("blue", "Blue", (0, 0, 255)),
-    ("magenta", "Magenta", (255, 0, 255)),
-    ("black", "Black", (0, 0, 0)),
+    ("green", tr("Green"), (0, 255, 0)),
+    ("blue", tr("Blue"), (0, 0, 255)),
+    ("magenta", tr("Magenta"), (255, 0, 255)),
+    ("black", tr("Black"), (0, 0, 0)),
 )
 CHANNELS = ("R", "G", "B")
 DEFAULT_KEY = (0, 0, 0)  # (vr_settings' own default, black, when it cannot be read)
 DARK_VOID = (0.03, 0.03, 0.04)  # keying off: a plain dark void (0..1)
 # (name, label) of what vr_settings offers, when it does not say (the round-2 plan)
-SKYBOXES = (("off", "Off"), ("gradient", "Gradient"), ("vaporwave", "Vaporwave"), ("matrix", "Matrix"),
-            ("city", "City"))
-SMOOTHINGS = (("off", "Off"), ("normal", "Normal"), ("strong", "Strong"))
+SKYBOXES = (("off", tr("Off")), ("gradient", tr("Gradient")), ("vaporwave", "Vaporwave"), ("matrix", "Matrix"),
+            ("city", tr("City")))
+SMOOTHINGS = (("off", tr("Off")), ("normal", tr("Normal", about="strength")), ("strong", tr("Strong", about="strength")))
 # the drawn controllers' size (Luca, 2026-12-13: "a tad bit small"): vr_settings_core's choices
 CONTROLLER_SIZES = vr_settings_core.CONTROLLER_SIZES
 DEFAULT_CONTROLLER_SIZE = vr_settings_core.DEFAULT_CONTROLLER_SIZE
@@ -1163,15 +1164,15 @@ SWATCH_M = 0.036  # the colour, beside the three sliders
 KNOB_R = 0.005  # the knob's radius (its middle never leaves the slider)
 NOTE_M = 0.018  # the line under the sliders: the warning, or what the numbers are for
 
-NOTE_MATCH = "Set Virtual Desktop's green screen to these numbers"
-NOTE_OFF = "Keying off: a plain dark void"
-NOTE_PASSTHROUGH_ON = "Keying off: passthrough shows your room"
-KEEP_MOVING_LABEL = "Keep the picture moving while Fission computes"
+NOTE_MATCH = tr("Set Virtual Desktop's green screen to these numbers")
+NOTE_OFF = tr("Keying off: a plain dark void")
+NOTE_PASSTHROUGH_ON = tr("Keying off: passthrough shows your room")
+KEEP_MOVING_LABEL = tr("Keep the picture moving while Fission computes")
 
 # Passthrough (where the headset can show the real room: the Quest running Fission itself): the ≡
 # menu's row and the VR page's switch (plain words for a beginner)
-PASSTHROUGH_LABEL = "Passthrough: see your room"
-PASSTHROUGH_SHORT = "Passthrough"  # (the ≡ menu's button)
+PASSTHROUGH_LABEL = tr("Passthrough: see your room")
+PASSTHROUGH_SHORT = tr("Passthrough")  # (the ≡ menu's button)
 
 # the left stick left / right nudges the highlighted slider by 1; held, again and again
 NUDGE_AT = 0.6
@@ -1217,7 +1218,7 @@ def warning_text(conflicts):
     if not names:
         return ""
     more = "…" if len(names) > 3 else ""
-    return "⚠ Near the key in this look: %s%s" % (", ".join(names[:3]), more)
+    return tr("⚠ Near the key in this look: {colours}", colours=tjoin(", ", names[:3]) + more)
 
 
 def _label(name):
@@ -1295,21 +1296,21 @@ class VrMenu:
         inner = VR_COLUMN_W
         cell = (inner - (COLUMNS - 1) * GAP) / COLUMNS
         y = PAD
-        self.buttons.append(Button((PAD, y, cell, ROW_M), ("back",), "‹ Back", "action"))
+        self.buttons.append(Button((PAD, y, cell, ROW_M), ("back",), tr("‹ Back"), "action"))
         self.headers.append(((PAD + cell + GAP, y, inner - cell - GAP, ROW_M), VR_PAGE_LABEL.upper()))
         y += ROW_M + PAD
         start = y
         # the real room (only where the headset can show it)
         if self.passthrough is not None:
-            self.headers.append(((PAD, y, inner, HEAD_M), "YOUR ROOM"))
+            self.headers.append(((PAD, y, inner, HEAD_M), tr("YOUR ROOM")))
             y += HEAD_M
             self.buttons.append(Button((PAD, y, inner, ROW_M), ("passthrough",), PASSTHROUGH_LABEL, "toggle",
                                        self.passthrough))
             y += ROW_M + PAD
         # the green screen
-        self.headers.append(((PAD, y, inner, HEAD_M), "GREEN SCREEN"))
+        self.headers.append(((PAD, y, inner, HEAD_M), tr("GREEN SCREEN")))
         y += HEAD_M
-        self.buttons.append(Button((PAD, y, cell, ROW_M), ("keying",), "Keying", "toggle", self.keying))
+        self.buttons.append(Button((PAD, y, cell, ROW_M), ("keying",), tr("Keying", about="green screen: the headset makes the chosen colour see-through"), "toggle", self.keying))
         room = inner - cell - GAP
         width = (room - (len(KEY_PRESETS) - 1) * GAP) / len(KEY_PRESETS)
         for k, (name, label, colour) in enumerate(KEY_PRESETS):
@@ -1334,17 +1335,17 @@ class VrMenu:
             off = NOTE_PASSTHROUGH_ON if self.passthrough else NOTE_OFF
             self.note = ((PAD, y, inner, NOTE_M), NOTE_MATCH if self.keying else off, False)
         y += NOTE_M + PAD
-        y = self._grid(y, "SKYBOX", [(("skybox", name), label, name == skybox) for name, label in skyboxes])
+        y = self._grid(y, tr("SKYBOX"), [(("skybox", name), label, name == skybox) for name, label in skyboxes])
         end, y = y, start  # (the second column)
         self._left = PAD + inner + 2 * PAD
-        y = self._grid(y, "SMOOTHING", [(("smoothing", name), label, name == smoothing) for name, label in smoothings])
+        y = self._grid(y, tr("SMOOTHING", about="against the hand's shaking"), [(("smoothing", name), label, name == smoothing) for name, label in smoothings])
         if self.keep_moving is not None:
-            self.headers.append(((self._left, y, inner, HEAD_M), "PICTURE"))
+            self.headers.append(((self._left, y, inner, HEAD_M), tr("PICTURE")))
             y += HEAD_M
             self.buttons.append(Button((self._left, y, inner, ROW_M), ("keep_moving",), KEEP_MOVING_LABEL, "toggle",
                                        self.keep_moving))
             y += ROW_M + PAD
-        y = self._grid(y, "CONTROLLER SIZE", [(("controller_size", size), label, abs(size - controller_size) < 1e-9)
+        y = self._grid(y, tr("CONTROLLER SIZE"), [(("controller_size", size), label, abs(size - controller_size) < 1e-9)
                                               for size, label in CONTROLLER_SIZES], 4)
         self.controller_size = controller_size
         y = self._fit_rows(y, vr_settings_core.clean_controller_fit(controller_fit))
@@ -1356,10 +1357,12 @@ class VrMenu:
         of the runtime's own fix (vr_settings_core.controller_fit_m); the middle button shows how
         far and puts it back to 0."""
         up, forward = fit
-        rows = (("up", ("Lower", "Up %+.1f cm" % up if up else "Up 0.0 cm", "Higher")),
-                ("forward", ("Back", "Fwd %+.1f cm" % forward if forward else "Fwd 0.0 cm", "Forward")))
+        up_cm, forward_cm = ("%+.1f" % cm if cm else "0.0" for cm in (up, forward))
+        rows = (("up", (tr("Lower", about="move down"), tr("Up {distance} cm", distance=up_cm), tr("Higher", about="move up"))),
+                ("forward", (tr("Back", about="move backwards"), tr("Fwd {distance} cm", distance=forward_cm),
+                             tr("Forward", about="move forwards"))))
         inner = VR_COLUMN_W
-        self.headers.append(((self._left, y, inner, HEAD_M), "CONTROLLER POSITION"))
+        self.headers.append(((self._left, y, inner, HEAD_M), tr("CONTROLLER POSITION")))
         y += HEAD_M
         cell = (inner - (COLUMNS - 1) * GAP) / COLUMNS
         for axis, labels in rows:

@@ -130,7 +130,7 @@ def _offset_pieces(section, points):
         way = _unit(z - a)
         if abs(way.dot(b)) < 0.5:  # a run square to the view
             if way.dot(t) < 0.0:
-                raise NotFound("the cut line runs back over itself")
+                raise NotFound("the cut line runs back over itself")  # no-tr
             pieces.append(
                 _Piece(
                     t, p, b, a.dot(b),
@@ -208,7 +208,7 @@ def _lay_out(section, pieces, lines):
             _place(piece, along, up, -(left + right) / 2.0, lift)
         return along, up
     if min(abs(along[0]), abs(along[1])) > AXIS:
-        raise NotFound("its first run is slanted on the sheet")
+        raise NotFound("its first run is slanted on the sheet")  # no-tr
     # TechDraw keeps an aligned section's height above the model's origin: the lines say where
     middles = []
     for _i, edge in lines:
@@ -337,7 +337,7 @@ def hidden_lines(section, lines, whole, mode, value):
     flip = depth._flip(lines, every)
     found = sum(1 for _i, e in lines if depth._covered(e, every, flip))
     if found < ENOUGH * len(lines):
-        raise NotFound("%d of its %d lines found again" % (found, len(lines)))
+        raise NotFound("%d of its %d lines found again" % (found, len(lines)))  # no-tr
     hidden = {}
     if mode != "Full":
         deep = drawing.SLICE_DEPTH if mode == "Slice" else max(value, drawing.SLICE_DEPTH)
@@ -352,7 +352,7 @@ def hidden_lines(section, lines, whole, mode, value):
         if len(deeper) < len(lines):
             hidden.update(deeper)
         else:
-            raise NotFound("no line lies within the depth")
+            raise NotFound("no line lies within the depth")  # no-tr
     seams, others = [], []
     for piece in pieces:
         if piece.solids:

@@ -25,6 +25,7 @@ import re
 import FreeCAD as App
 
 from . import bodies, warn
+from .i18n import tr
 
 RECORDS = "Fission180DirectFeatures"
 DIGITS = 5  # mm (and for directions): surfaces equal to this many decimals are one surface
@@ -373,10 +374,10 @@ def _heal_step(body, names):
 def _own_faces(body, ident):
     found = record(body, ident)
     if found is None:
-        raise FeatureError("This feature is no longer in the design.")
+        raise FeatureError(tr("This feature is no longer in the design."))
     names = faces_of(found, body.Tip.Shape)
     if not names:
-        raise FeatureError("%s: none of its faces is left." % found["title"])
+        raise FeatureError(tr("{feature}: none of its faces is left.", feature=found["title"]))
     return found, names
 
 
@@ -388,8 +389,8 @@ def prepare_edit(body, ident):
     found, names = _own_faces(body, ident)
     if not found.get("edit"):
         raise FeatureError(
-            "%s cannot be edited in a design without history (Fusion edits fillets, chamfers and "
-            "holes there). Push its faces with Press Pull, or delete it." % found["title"]
+            tr("{feature} cannot be edited in a design without history (Fusion edits fillets, chamfers and "
+            "holes there). Push its faces with Press Pull, or delete it.", feature=found["title"])
         )
     everyone = records(body)
     for one in everyone:
@@ -401,8 +402,7 @@ def prepare_edit(body, ident):
         healed = _heal_step(body, names)
     except delete.DeleteError as exc:
         raise FeatureError(
-            "%s cannot be taken off to edit it: a later change goes through it. (%s)"
-            % (found["title"], exc)
+            tr("{feature} cannot be taken off to edit it: a later change goes through it. ({error})", feature=found["title"], error=str(exc))
         )
     body.Document.recompute()
     if found["kind"] == "hole":
@@ -442,7 +442,7 @@ def _blend_again(body, base, found):
                 group.append(name)
         groups.append(group)
     if not any(groups):
-        raise FeatureError("The edges of %s did not come back." % found["title"])
+        raise FeatureError(tr("The edges of {feature} did not come back.", feature=found["title"]))
     for row, group in zip(spec["sets"], groups):
         row["count"] = len(group)
         if len(row.get("here") or ()) != len(group):  # (some_picks: which of its edges it had)
@@ -464,11 +464,11 @@ def _hole_again(body, base, found):
     if options.get("placement") == "sketch" and sketch is not None:
         return hole.make_from_sketch(body, sketch, edit.get("subs"), options)
     if options.get("placement") == "sketch":
-        raise FeatureError("The sketch of %s was deleted." % found["title"])
+        raise FeatureError(tr("The sketch of {feature} was deleted.", feature=found["title"]))
     point = App.Vector(*edit["centres"][0])
     face = _face_under(base.Shape, point)
     if face is None:
-        raise FeatureError("The face %s was drilled in did not come back." % found["title"])
+        raise FeatureError(tr("The face {feature} was drilled in did not come back.", feature=found["title"]))
     return hole.make_single(body, base, face, point, options)
 
 
@@ -487,7 +487,7 @@ def remove(body, ident):
     try:
         return _heal_step(body, names)
     except delete.DeleteError as exc:
-        raise FeatureError("%s cannot be deleted: %s" % (found["title"], exc))
+        raise FeatureError(tr("{feature} cannot be deleted: {error}", feature=found["title"], error=str(exc)))
 
 
 def dissolve(body, ident):

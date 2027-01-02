@@ -54,6 +54,7 @@ import math
 
 from . import log, sketch_split
 from . import sketch_solved
+from .i18n import known_text, tjoin, tr
 
 UNDEF = -2000  # FreeCAD's GeoUndef
 H, V = "Horizontal", "Vertical"
@@ -134,18 +135,18 @@ def stand_ins(leg, constraints, kinds, avoid=()):
 
 
 WHY = {
-    "Parallel": "it is parallel to curve %s",
-    "Perpendicular": "it is perpendicular to curve %s",
-    "Equal": "it is equal to curve %s",
-    "Angle": "an angle to curve %s is measured from it",
-    "Tangent": "curve %s is tangent to it",
-    "Symmetric": "points are symmetric about it",
-    "Distance": "a distance is measured to it",
-    "DistanceX": "a distance is measured to it",
-    "DistanceY": "a distance is measured to it",
-    "Block": "it is blocked",
-    "InternalAlignment": "it is part of a shape (an axis of an ellipse or a spline's frame)",
-    "PointOnObject": "a point lies on it",
+    "Parallel": tr("it is parallel to curve {curve}"),
+    "Perpendicular": tr("it is perpendicular to curve {curve}"),
+    "Equal": tr("it is equal to curve {curve}"),
+    "Angle": tr("an angle to curve {curve} is measured from it"),
+    "Tangent": tr("curve {curve} is tangent to it"),
+    "Symmetric": tr("points are symmetric about it"),
+    "Distance": tr("a distance is measured to it"),
+    "DistanceX": tr("a distance is measured to it"),
+    "DistanceY": tr("a distance is measured to it"),
+    "Block": tr("it is blocked"),
+    "InternalAlignment": tr("it is part of a shape (an axis of an ellipse or a spline's frame)"),
+    "PointOnObject": tr("a point lies on it"),
 }
 
 
@@ -153,10 +154,8 @@ def why(c, leg):
     """Why the line `leg` must stay for constraint `c`, in words (curves numbered as get_sketch
     numbers them, from 0)."""
     others = [g for g, _p in refs(c) if g != leg]
-    text = WHY.get(c[0], "its %s constraint needs it" % c[0])
-    if "%s" in text:
-        text = text % (others[0] if others else "?")
-    return text
+    text = WHY.get(c[0], tr("its {kind} constraint needs it", kind=known_text(c[0])))
+    return text.replace("{curve}", str(others[0]) if others else "?")  # no-tr
 
 
 def plan(leg, constraints, kinds, avoid=(), onto=None, onto_ends=None, construction=None,
@@ -285,14 +284,14 @@ def plan_why(leg, constraints, kinds, avoid=(), onto=None, onto_ends=None, const
         if kind in LENGTHS and own:
             # the line's own length: between its stand-ins
             if rep[1] is None or rep[2] is None:
-                return None, "its length is measured from an end nothing else is joined to"
+                return None, tr("its length is measured from an end nothing else is joined to")
             change[i] = _spec(kind, rep[1], rep[2], value=c[7])
             carried.update((rep[1], rep[2]))
             continue
         if kind == "Tangent" and len(named) == 2 and all(p in (1, 2) for _g, p in named):
             (_lg, lp), other = (named[0], named[1]) if named[0][0] == leg else (named[1], named[0])
             if other[0] == leg:
-                return None, "it is tangent to itself"
+                return None, tr("it is tangent to itself")
             drop.append(i)
             here = rep[lp]
             what = kinds.get(other[0])
@@ -319,7 +318,7 @@ def plan_why(leg, constraints, kinds, avoid=(), onto=None, onto_ends=None, const
                     add.append(_spec("Coincident", here, other))
                 add.append(_spec(direction, (other[0], 0)))
             elif what == "line":
-                return None, "line %d runs on from it in line (collinear)" % other[0]
+                return None, tr("line {number} runs on from it in line (collinear)", number=other[0])
             else:
                 return None, why(c, leg)
             continue
@@ -372,7 +371,7 @@ def plan_why(leg, constraints, kinds, avoid=(), onto=None, onto_ends=None, const
             return None, why(c, leg)  # parallel, perpendicular, an angle to it: it stays
         new = swap(c)
         if new is None:
-            return None, "a constraint holds an end of it that nothing else is joined to"
+            return None, tr("a constraint holds an end of it that nothing else is joined to")
         points = refs(new)
         if kind in ("Coincident", H, V) and len(points) == 2 and points[0] == points[1]:
             drop.append(i)  # it joined the stand-in to the line: nothing left to say
@@ -387,7 +386,7 @@ def plan_why(leg, constraints, kinds, avoid=(), onto=None, onto_ends=None, const
             return None, reason
         named = [g for spec in add + list(change.values()) for g, _p in refs(spec)]
         if any(g in gone for g in named):
-            return None, "an old corner point it holds in line is joined to another curve"
+            return None, tr("an old corner point it holds in line is joined to another curve")
     if onto is not None:
         for end in (1, 2):
             if rep[end] is None or rep[end][0] == onto:
@@ -412,7 +411,7 @@ def _free_points(leg, rep, first_arc, on_line, carried, constraints, kinds, cons
     line keeps in line (a point on it; the stand-in at its other end) must be an old corner
     point that only marks where it crossed the next curve (bare): it goes with the line."""
     if len(first_arc) == 2:
-        return [], "the arcs at both its ends run along it (only the line keeps them in line)"
+        return [], tr("the arcs at both its ends run along it (only the line keeps them in line)")
     need = list(on_line)
     if first_arc:
         (end,) = first_arc
@@ -423,15 +422,18 @@ def _free_points(leg, rep, first_arc, on_line, carried, constraints, kinds, cons
     gone = []
     for point in need:
         if point in carried:
-            return [], "a dimension measures from its end at an old corner point that only it " \
-                "keeps in line"
+            return [], tr("a dimension measures from its end at an old corner point that only it "
+                          "keeps in line")
         if not bare(point, leg, constraints, kinds, construction, keep, avoid):
             if kinds.get(point[0]) == "point":
                 return [], (
-                    "only it keeps the old corner point %d where its sides met, and %s"
-                    % (point[0], _what_holds(point, leg, constraints))
+                    tr(
+                        "only it keeps the old corner point {number} where its sides met, and {reason}",
+                        number=point[0],
+                        reason=_what_holds(point, leg, constraints),
+                    )
                 )
-            return [], "only it keeps the end of curve %d in line with it" % point[0]
+            return [], tr("only it keeps the end of curve {number} in line with it", number=point[0])
         gone.append(point[0])
     return gone, ""
 
@@ -448,17 +450,21 @@ def _what_holds(point, leg, constraints):
         if not others and c[0] in ("Coincident", "PointOnObject"):
             continue  # its tie to the line itself
         if c[0] in DIMENSIONS:
-            return "a dimension measures from it"
+            return tr("a dimension measures from it")
         if c[0] == "PointOnObject" and c[1] == geo and c[4] == 0:
             on.append(c[3])
             continue
         if c[0] == "Coincident" and others:
-            return "curve %d is joined to it" % others[0]
+            return tr("curve {number} is joined to it", number=others[0])
         if c[0] not in ("Coincident", "PointOnObject"):
-            return "its %s constraint holds it" % c[0]
+            return tr("its {kind} constraint holds it", kind=known_text(c[0]))
     if len(on) > 1:
-        return "it lies on curves %s" % " and ".join(str(g) for g in on)
-    return "it is not one of Fission's own corner points"
+        return tr(
+            "it lies on curves {first} and {second}",
+            first=tjoin(tr(" and ", about="between the names of a list"), [str(g) for g in on[:-1]]),
+            second=on[-1],
+        )
+    return tr("it is not one of Fission's own corner points")
 
 
 def covers(edge, line, tol=ON):
@@ -712,15 +718,18 @@ def _apply(sketch, leg, steps):
     return reps
 
 
-def where(sketch, leg):
-    """The line `leg` in words for a message: "the line from [24, 222] to [24, 224]"."""
+def _stays(sketch, leg, reason):
+    """The sentence that says why the used-up line `leg` stays."""
     try:
         g = sketch.Geometry[leg]
-        return "the line from %s to %s" % (
-            _xy_words((g.StartPoint.x, g.StartPoint.y)), _xy_words((g.EndPoint.x, g.EndPoint.y))
+        return tr(
+            "The line from {start} to {end} stays as a construction line: {reason}.",
+            start=_xy_words((g.StartPoint.x, g.StartPoint.y)),
+            end=_xy_words((g.EndPoint.x, g.EndPoint.y)),
+            reason=reason,
         )
     except Exception:
-        return "line %d" % leg
+        return tr("Line {number} stays as a construction line: {reason}.", number=leg, reason=reason)
 
 
 def dissolve(sketch, leg, avoid=(), keep=(), stayed=None):
@@ -742,8 +751,7 @@ def dissolve(sketch, leg, avoid=(), keep=(), stayed=None):
         construction=construction, keep=set(keep),
     )
     if steps is None:
-        text = "%s stays as a construction line: %s." % (where(sketch, leg), reason)
-        text = text[0].upper() + text[1:]
+        text = _stays(sketch, leg, reason)
         if stayed is not None:
             stayed.append(text)
         else:
@@ -1096,8 +1104,8 @@ def merge(sketch, new, guides_too=False):
                     % (n + 1, e + 1))
                 continue
             steps.append((n, _apply(sketch, n, step)))
-            words.append(
-                "The new line %d lay on line %d: that line is the edge there, not a second "
+            words.append(  # (the sentences are for the AI)
+                "The new line %d lay on line %d: that line is the edge there, not a second "  # no-tr
                 "line on top of it." % (n, e)
             )
             log("sketch: the new line %d lay on line %d: that line is the edge now"
@@ -1131,12 +1139,12 @@ def merge(sketch, new, guides_too=False):
             count = sketch.GeometryCount
             sketch_split.split(sketch, n, far)
             if sketch.GeometryCount != count + 1:
-                raise MergeRefused("FreeCAD could not split the new line %d" % n)
+                raise MergeRefused("FreeCAD could not split the new line %d" % n)  # no-tr
             piece = count
             for geo in (n, piece):
                 rank[_gid(sketch, geo)] = rank[gid]
             if cut.cut_back_drops(sketch, n, 2, near):
-                raise MergeRefused("the new line %d would lose a dimension" % n)
+                raise MergeRefused("the new line %d would lose a dimension" % n)  # no-tr
             cut.cut_back(sketch, n, 2, near)
             ties = [(n, 2, near), (piece, 1, far)]
         made = []
@@ -1152,19 +1160,22 @@ def merge(sketch, new, guides_too=False):
             rank[_gid(sketch, geo)] = rank[gid]
             queue.insert(0, _gid(sketch, geo))  # (it may run along another line too)
         words.append(
+            # no-tr: begin
             "The new line %d ran along line %d from %s to %s: that stretch is line %d's, the new "
-            "line %s." % (
+            "line %s."
+            % (
                 n, e, _xy_words(shared[0]), _xy_words(shared[1]), e,
                 "is the two pieces on either side of it" if what[0] == "middle"
                 else "stops at its end",
             )
+            # no-tr: end
         )
         log("sketch: the new line %d gave up %s-%s, which line %d holds"
             % (n + 1, _xy_words(shared[0]), _xy_words(shared[1]), e + 1))
     code = sketch_solved.solve(sketch)
     if (code != 0 and code0 == 0) or len(_bad(sketch)) > bad0:
-        raise MergeRefused("it would leave a redundant or conflicting constraint")
+        raise MergeRefused("it would leave a redundant or conflicting constraint")  # no-tr
     moved = cut.moved_curves(sketch, others)
     if moved:
-        raise MergeRefused("it would move %d other curve(s)" % moved)
+        raise MergeRefused("it would move %d other curve(s)" % moved)  # no-tr
     return _follower(steps), words

@@ -10,6 +10,7 @@ from . import simulation_nonlinear_core as nl
 from . import simulation_steps_core as steps_core
 from . import layout_items, warn
 from .simulation_dialogs import ERROR_STYLE, NOTE_STYLE, _note, _spin
+from .i18n import tfmt, tr
 
 CHART_HEIGHT = 158
 CHART_MARGINS = (58, 24, 40, 40)  # (room for "% of the load" above the topmost number)
@@ -52,12 +53,12 @@ class TableEditor(QtWidgets.QWidget):
         self.table.itemChanged.connect(self._typed)
         box.addWidget(self.table)
         line = QtWidgets.QHBoxLayout()
-        self.add = QtWidgets.QPushButton("Add Row")
+        self.add = QtWidgets.QPushButton(tr("Add Row"))
         self.add.setObjectName(name + "Add")
         self.add.clicked.connect(self.add_row)
-        self.drop = QtWidgets.QPushButton("Remove Row")
+        self.drop = QtWidgets.QPushButton(tr("Remove Row"))
         self.drop.setObjectName(name + "Remove")
-        self.drop.setToolTip("Remove the row of the chosen cell (the last one when none is)")
+        self.drop.setToolTip(tr("Remove the row of the chosen cell (the last one when none is)"))
         self.drop.clicked.connect(self.remove_row)
         line.addWidget(self.add)
         line.addWidget(self.drop)
@@ -145,14 +146,14 @@ def _curve_chart(parent=None):
     return chart
 
 
-def chart_data(points, end=1.0, axis="Time", unit="% of the load"):
+def chart_data(points, end=1.0, axis=tr("Time"), unit=tr("% of the load")):
     """What the picture draws: the share of the load from the start to the end of the study."""
     from . import simulation_time_ui
 
     times = sorted({0.0, float(end)} | {float(t) for t, _m in points if 0 <= t <= end})
     return {
         "x": times,
-        "x_text": lambda t: "At %s" % core.fmt(t),
+        "x_text": lambda t: tr("At {time}", time=core.fmt(t)),
         "x_unit": (axis, 1.0),
         "unit": unit,
         "band": None,
@@ -174,26 +175,26 @@ class StepRows:
         self.base, self._changed = base, changed
         self.count = _spin(
             "Fission180SimSteps", nl.LEAST_RESULTS, nl.MOST_RESULTS, base["steps"], 0, "", 1.0,
-            "At how many steps, evenly spread, the results are kept: more make the curves finer and the "
-            "file larger. The solver takes smaller steps in between where it needs them",
+            tr("At how many steps, evenly spread, the results are kept: more make the curves finer and the "
+            "file larger. The solver takes smaller steps in between where it needs them"),
         )  # fmt: skip
-        form.addRow("Number of Steps", self.count)
+        form.addRow(tr("Number of Steps"), self.count)
         self.curve = _combo(
             "Fission180SimLoadCurve",
             [(key, title) for key, title, _p in nl.CURVES],
             base["load_curve"],
-            "How the loads come on. A load or a Prescribed Displacement can have a table of its own in "
-            "its dialog",
+            tr("How the loads come on. A load or a Prescribed Displacement can have a table of its own in "
+            "its dialog"),
         )
-        form.addRow("Load Curve", self.curve)
+        form.addRow(tr("Load Curve"), self.curve)
         self.chart = _curve_chart()
         form.addRow(self.chart)
         self.table = TableEditor(
             "Fission180SimLoadTable",
             steps_core.CURVE_COLUMNS,
             base["load_table"],
-            tip="Time: 0 is the start of the study, 1 its end. Share: 1 is the whole load, 0.5 half of "
-            "it, -1 the whole load the other way",
+            tip=tr("Time: 0 is the start of the study, 1 its end. Share: 1 is the whole load, 0.5 half of "
+            "it, -1 the whole load the other way"),
         )
         form.addRow(self.table)
         self.wrong = _note("", ERROR_STYLE, tall=True)
@@ -241,7 +242,7 @@ class CurveRows:
         self.look = look
         self.choice = _combo(
             "Fission180SimItemCurve",
-            ((steps_core.FOLLOWS, look["follows"]), (steps_core.OWN, "Own table")),
+            ((steps_core.FOLLOWS, look["follows"]), (steps_core.OWN, tr("Own table"))),
             steps_core.OWN if points else steps_core.FOLLOWS,
             look["tip"],
         )
@@ -281,7 +282,7 @@ class CurveRows:
             self.chart.setVisible(own and not wrong)
             if own and not wrong:
                 self.chart.set_data(
-                    chart_data(rows, self.look["end"](rows), self.look["axis"], "% of the value")
+                    chart_data(rows, self.look["end"](rows), self.look["axis"], tr("% of the value"))
                 )
         except Exception as exc:
             warn("curve: %s" % exc)
@@ -325,7 +326,7 @@ def no_prints(prints, form):
     the reason, and its rows hidden; a body that is set so already can be unticked."""
     printed = any(prints.all.values())
     prints.on.setEnabled(printed)
-    prints.on.setToolTip("This study takes solid material only, not printed layers and infill")
+    prints.on.setToolTip(tr("This study takes solid material only, not printed layers and infill"))
     if printed:
         return
     for field in (prints.infill, prints.walls.parentWidget(), prints.layers.parentWidget(), prints.along):
@@ -349,7 +350,7 @@ class BehaviourRows:
         self.model = _combo("Fission180SimBehaviour", nl.MODELS, "auto")
         for k, (key, _title) in enumerate(nl.MODELS):
             self.model.setItemData(k, steps_core.MODEL_TIPS[key], QtCore.Qt.ToolTipRole)
-        form.addRow("Advanced Properties", self.model)
+        form.addRow(tr("Advanced Properties"), self.model)
         self.fields = {}  # key -> (its row's label, the field)
         for model in nl.NUMBERS:
             for field in steps_core.number_fields(model, unit):
@@ -360,8 +361,8 @@ class BehaviourRows:
             steps_core.stress_columns(unit),
             (),
             steps_core.next_stress_row,
-            "True stress: the force over the area as it is now. Plastic strain: what stays after the "
-            "stress is gone (0.01 is 1 %). The first row is where yielding begins, at plastic strain 0",
+            tr("True stress: the force over the area as it is now. Plastic strain: what stays after the "
+            "stress is gone (0.01 is 1 %). The first row is where yielding begins, at plastic strain 0"),
         )
         form.addRow(self.table)
         self.said = _note("", NOTE_STYLE, tall=True)
@@ -372,7 +373,7 @@ class BehaviourRows:
 
     def _number(self, form, field):
         key, title, _family, shown = field
-        label = QtWidgets.QLabel("%s (%s)" % (title, shown))
+        label = QtWidgets.QLabel(tfmt("{number} ({unit})", number=title, unit=shown))
         edit = QtWidgets.QLineEdit()
         edit.setObjectName("Fission180SimBehaviour_%s" % key)
         edit.setToolTip(steps_core.NUMBER_TIPS[key])
@@ -480,7 +481,7 @@ class BehaviourRows:
                 text = steps_core.number_text(given[key], field) if key in given else ""
                 edit.setText(typed[key][0] if key in typed else text)
                 edit.setPlaceholderText(
-                    "%s, from the material" % steps_core.number_text(known[key], field, 4)
+                    tr("{number}, from the material", number=steps_core.number_text(known[key], field, 4))
                     if key in known
                     else ""
                 )

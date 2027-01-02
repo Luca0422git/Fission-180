@@ -18,22 +18,91 @@ starts (the profile plane, moved by a start offset). Points and normals are (x, 
 tuples, or anything with x, y, z (FreeCAD vectors).
 """
 
+from .i18n import tr
+
 PARALLEL = 1e-6  # 1 - |cos| below this: the face is parallel to the profile
 ACROSS = 1e-6  # |cos| below this: the face runs along the extrusion (cannot end on it)
 FLAT = 1e-4  # mm: a face (or point) this close to a profile's plane lies in that plane
 
-# How each kind of target is named in the dialog's words.
-WHAT = {
-    "face": "the face",
-    "point": "the point",
-    "plane": "the plane",
-    "curved": "the curved face",
-    "sloped": "the sloped face",
-    "edge": "the edge",
-    "middle": "the middle of the edge",
-    "sketch point": "the sketch point",
-    "sketch line": "the sketch line",
+# What the dialog says of each kind of target ({distance}: length_text).
+UP_TO = {
+    "face": tr("Up to the face: {distance}"),
+    "point": tr("Up to the point: {distance}"),
+    "plane": tr("Up to the plane: {distance}"),
+    "curved": tr("Up to the curved face: {distance}"),
+    "sloped": tr("Up to the sloped face: {distance}"),
+    "edge": tr("Up to the edge: {distance}"),
+    "middle": tr("Up to the middle of the edge: {distance}"),
+    "sketch point": tr("Up to the sketch point: {distance}"),
+    "sketch line": tr("Up to the sketch line: {distance}"),
 }
+# ({side}: "Side One" or "Side Two")
+SIDE_UP_TO = {
+    "face": tr("{side} up to the face: {distance}"),
+    "point": tr("{side} up to the point: {distance}"),
+    "plane": tr("{side} up to the plane: {distance}"),
+    "curved": tr("{side} up to the curved face: {distance}"),
+    "sloped": tr("{side} up to the sloped face: {distance}"),
+    "edge": tr("{side} up to the edge: {distance}"),
+    "middle": tr("{side} up to the middle of the edge: {distance}"),
+    "sketch point": tr("{side} up to the sketch point: {distance}"),
+    "sketch line": tr("{side} up to the sketch line: {distance}"),
+}
+ENDS_ON = {
+    "face": tr("Ends on the face (To Object)"),
+    "point": tr("Ends on the point (To Object)"),
+    "plane": tr("Ends on the plane (To Object)"),
+    "curved": tr("Ends on the curved face (To Object)"),
+    "sloped": tr("Ends on the sloped face (To Object)"),
+}
+SIDE_ENDS_ON = {
+    "face": tr("{side} ends on the face (To Object)"),
+    "point": tr("{side} ends on the point (To Object)"),
+    "plane": tr("{side} ends on the plane (To Object)"),
+    "curved": tr("{side} ends on the curved face (To Object)"),
+    "sloped": tr("{side} ends on the sloped face (To Object)"),
+}
+RUNS_ALONG = {
+    "face": tr(
+        "That face runs along the extrusion, so the extrusion cannot end on it. "
+        "Click a face across its path."
+    ),
+    "plane": tr(
+        "That plane runs along the extrusion, so the extrusion cannot end on it. "
+        "Click a face across its path."
+    ),
+}
+STARTS_THERE = {
+    "face": tr("That face is where the extrusion starts, so it cannot end there."),
+    "point": tr("That point is where the extrusion starts, so it cannot end there."),
+    "plane": tr("That plane is where the extrusion starts, so it cannot end there."),
+}
+SYMMETRIC = {
+    "face": tr(
+        "A symmetric extrude goes the same distance each way, so it cannot end on the face. Click a "
+        "flat face parallel to the profile, or choose One Side to extrude To Object."
+    ),
+    "plane": tr(
+        "A symmetric extrude goes the same distance each way, so it cannot end on the plane. Click a "
+        "flat face parallel to the profile, or choose One Side to extrude To Object."
+    ),
+    "curved": tr(
+        "A symmetric extrude goes the same distance each way, so it cannot end on the curved face. Click a "
+        "flat face parallel to the profile, or choose One Side to extrude To Object."
+    ),
+    "sloped": tr(
+        "A symmetric extrude goes the same distance each way, so it cannot end on the sloped face. Click a "
+        "flat face parallel to the profile, or choose One Side to extrude To Object."
+    ),
+}
+
+
+def said(table, what, **values):
+    """The words for this kind of target, their {places} filled."""
+    text = table.get(what, table["face"])
+    for name, value in values.items():
+        text = text.replace("{%s}" % name, value)
+    return text
 
 
 def _xyz(v):
@@ -74,7 +143,7 @@ def kind_of(shape, face_normal, normal):
 
 
 def what_of(shape, kind):
-    """The word key for the target (WHAT): face, point, plane, curved or sloped."""
+    """The word key for the target (UP_TO): face, point, plane, curved or sloped."""
     if shape == "vertex":
         return "point"
     if shape == "plane":
@@ -117,21 +186,18 @@ def plan(kind, level, options, what="face", tol=FLAT):
                    "extent" "distance"), "note" says it in the dialog;
       "to_object": end the side ("side": 1 or 2) on the target, Extent To Object, "note";
       "refuse":    nothing changes, "message" says why."""
-    words = WHAT.get(what, "the face")
     direction = options.get("direction", "one_side")
     measurement = options.get("measurement", "half")
     if kind == "along":
         return {
             "action": "refuse",
-            "message": "%s runs along the extrusion, so the extrusion cannot end on it. "
-            "Click a face across its path." % _cap(_that(words)),
+            "message": said(RUNS_ALONG, what),
         }
     if kind == "height":
         if abs(level) <= tol:
             return {
                 "action": "refuse",
-                "message": "%s is where the extrusion starts, so it cannot end there."
-                % _cap(_that(words)),
+                "message": said(STARTS_THERE, what),
             }
         if direction == "symmetric":
             each = abs(level)
@@ -144,7 +210,7 @@ def plan(kind, level, options, what="face", tol=FLAT):
         if extent == "to_object" and what in ("face", "plane", "point"):
             # To Object chosen: the click picks its object (it stays parametric; Fusion: "To
             # Object supports only Face, Body and Vertex").
-            return _to_object(side, direction, words)
+            return _to_object(side, direction, what)
         key = "distance" if side == 1 else "distance2"
         value = level if side == 1 else abs(level)
         return _distance(key, value, snap_note(key, value, direction, measurement, what))
@@ -152,30 +218,26 @@ def plan(kind, level, options, what="face", tol=FLAT):
     if direction == "symmetric":
         return {
             "action": "refuse",
-            "message": "A symmetric extrude goes the same distance each way, so it cannot end "
-            "on %s. Click a flat face parallel to the profile, or choose One Side to extrude To "
-            "Object." % words,
+            "message": said(SYMMETRIC, what),
         }
     side = side_for(level, direction, options.get("distance", 0.0)) if abs(level) > tol else 1
-    return _to_object(side, direction, words)
+    return _to_object(side, direction, what)
 
 
 def snap_note(key, value, direction, measurement="half", what="face"):
     """The dialog's words for a distance set by a click or a snap: "Up to the face: 12.5 mm"
     (Two Sides: "Side Two up to the face: 8 mm"; Symmetric: "... on each side")."""
-    words = WHAT.get(what, "the face")
+    distance = length_text(value)
     if direction == "symmetric" and key == "distance":
         if measurement == "whole":
-            return "Up to %s: %s in all (%s on each side)" % (
-                words,
-                length_text(value),
-                length_text(value / 2.0),
-            )
-        return "Up to %s: %s on each side" % (words, length_text(value))
-    if direction == "two_sides":
-        side = "Side One" if key == "distance" else "Side Two"
-        return "%s up to %s: %s" % (side, words, length_text(value))
-    return "Up to %s: %s" % (words, length_text(value))
+            each = length_text(value / 2.0)
+            distance = tr("{distance} in all ({half} on each side)", distance=distance, half=each)
+        else:
+            distance = tr("{distance} on each side", distance=distance)
+    elif direction == "two_sides":
+        side = tr("Side One") if key == "distance" else tr("Side Two")
+        return said(SIDE_UP_TO, what, side=side, distance=distance)
+    return said(UP_TO, what, distance=distance)
 
 
 def drag_value(key, level, direction, measurement, tol=FLAT):
@@ -202,18 +264,9 @@ def _distance(key, value, note):
     }
 
 
-def _to_object(side, direction, words):
+def _to_object(side, direction, what):
     if direction == "two_sides":
-        note = "Side %s ends on %s (To Object)" % ("One" if side == 1 else "Two", words)
+        note = said(SIDE_ENDS_ON, what, side=tr("Side One") if side == 1 else tr("Side Two"))
     else:
-        note = "Ends on %s (To Object)" % words
+        note = said(ENDS_ON, what)
     return {"action": "to_object", "side": side, "note": note}
-
-
-def _that(words):
-    """ "the face" -> "that face" (said of a target that was just clicked)."""
-    return "that " + words[4:] if words.startswith("the ") else words
-
-
-def _cap(text):
-    return text[:1].upper() + text[1:]

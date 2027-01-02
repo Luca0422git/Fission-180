@@ -13,6 +13,7 @@ import struct
 import numpy as np
 
 from .mesh_files_core import FileError
+from .i18n import tr
 
 MAGIC = b"PXR-USDC"
 _ARRAY, _INLINED, _COMPRESSED = 1 << 63, 1 << 62, 1 << 61
@@ -67,7 +68,7 @@ def _unpack_block(data, limit):
         count += 4
         start = len(out) - back
         if back == 0 or start < 0 or len(out) + count > limit:
-            raise FileError("the file is damaged (a packed block)")
+            raise FileError(tr("the file is damaged (a packed block)"))
         if back >= count:
             out += out[start : start + count]
         else:
@@ -79,7 +80,7 @@ def _unpack_block(data, limit):
 def unpack(data, limit):
     """What was packed: one LZ4 block, or several, each with its length before it."""
     if limit > BIGGEST:
-        raise FileError("it is too big to be read")
+        raise FileError(tr("it is too big to be read"))
     chunks, data = data[0], memoryview(data)[1:]
     if chunks == 0:
         return _unpack_block(data, limit)
@@ -106,7 +107,7 @@ def unpack_numbers(data, count, wide=False):
     length = np.array([0, sizes[1], sizes[2], sizes[3]], dtype=np.int64)[codes]
     where = at + np.concatenate([[0], np.cumsum(length)[:-1]])
     if at + int(length.sum()) > len(raw):
-        raise FileError("the file is damaged (a packed list of numbers)")
+        raise FileError(tr("the file is damaged (a packed list of numbers)"))
     steps = np.full(count, common, dtype=np.int64)
     whole = np.frombuffer(raw, dtype=np.uint8)
     for code in (1, 2, 3):
@@ -121,13 +122,15 @@ def unpack_numbers(data, count, wide=False):
 class Crate:
     def __init__(self, data):
         if data[:8] != MAGIC or len(data) < 88:
-            raise FileError("this is not a USD file")
+            raise FileError(tr("this is not a USD file"))
         self.data = data
         self.version = tuple(data[8:11])
         if self.version[0] != 0:
-            raise FileError("it is a newer USD file than can be read (%d.%d)" % self.version[:2])
+            raise FileError(
+                tr("it is a newer USD file than can be read ({version})", version="%d.%d" % self.version[:2])
+            )
         if self.version < (0, 4, 0):
-            raise FileError("it is a very old USD file (%d.%d.%d)" % self.version)
+            raise FileError(tr("it is a very old USD file ({version})", version="%d.%d.%d" % self.version))
         toc = struct.unpack_from("<q", data, 16)[0]
         count = struct.unpack_from("<Q", data, toc)[0]
         self.sections = {}
@@ -138,7 +141,7 @@ class Crate:
 
     def _part(self, name):
         if name not in self.sections:
-            raise FileError("the file is damaged (no %s in it)" % name)
+            raise FileError(tr("the file is damaged (no {part} in it)", part=name))
         return self.sections[name][0]
 
     def _u64(self, pos):
@@ -188,7 +191,7 @@ class Crate:
             at, parent = waiting.pop()
             while True:
                 if at >= count or paths[index[at]] is not None:
-                    raise FileError("the file is damaged (its paths)")
+                    raise FileError(tr("the file is damaged (its paths)"))
                 if parent is None:
                     path = "/"
                 else:
@@ -282,7 +285,7 @@ class Crate:
         else:
             count, pos = self._u64(pos), pos + 8
         if count > BIGGEST:
-            raise FileError("the file is damaged (a list without an end)")
+            raise FileError(tr("the file is damaged (a list without an end)"))
         if kind in (_TOKEN, _ASSET, _STRING):
             found = np.frombuffer(self.data, "<u4", count, pos).tolist()
             return [self._string(i) if kind == _STRING else self.tokens[i] for i in found]
@@ -296,7 +299,7 @@ class Crate:
             if how == b"i":
                 return self._list(pos, count)[0].astype(float)
             if how != b"t":
-                raise FileError("the file is damaged (a packed list of numbers)")
+                raise FileError(tr("the file is damaged (a packed list of numbers)"))
             size = struct.unpack_from("<I", self.data, pos)[0]
             table = np.frombuffer(self.data, code, size, pos + 4)
             return table[self._list(pos + 4 + table.nbytes, count)[0]]
@@ -371,4 +374,4 @@ def read_layer(data):
     except FileError:
         raise
     except (struct.error, IndexError, ValueError, TypeError, OverflowError) as exc:
-        raise FileError("the file is damaged (%s)" % exc)
+        raise FileError(tr("the file is damaged ({error})", error=str(exc)))

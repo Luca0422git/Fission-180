@@ -44,6 +44,10 @@ import FreeCADGui as Gui
 from .. import commands, crashlog, log, warn
 from ..compat import QtCore, QtWidgets
 from . import bridge_core, leash, progress
+from ..i18n import tr
+from ..i18n_qt import menu_text
+
+# no-tr: begin (what an AI is answered stays English)
 
 # The tool catalogue and the executor (and GuiHost, made on them) are imported when the bridge
 # starts or the first call comes (_load), not with this module: ai_ui imports this module at
@@ -520,6 +524,7 @@ def _pump():
     _answer(job, answer)
 
 
+# no-tr: end
 def ask(title, text, wait=None):
     """A yes / no question to the person in Fission 180: True = yes, False = no, None = nobody
     answered within `wait` seconds (ASK_WAIT), which counts as no. An AI run nobody watches
@@ -533,9 +538,9 @@ def ask(title, text, wait=None):
     box.setObjectName("Fission180AIQuestion")
     box.setWindowTitle(title)
     box.setText(text)
-    box.setInformativeText("Not answered within %s: Deny." % bridge_core.duration_words(wait))
-    yes = box.addButton("Allow", QtWidgets.QMessageBox.AcceptRole)
-    no = box.addButton("Deny", QtWidgets.QMessageBox.RejectRole)
+    box.setInformativeText(tr("Not answered within {time}: Deny.", time=bridge_core.duration_words(wait)))
+    yes = box.addButton(tr("Allow"), QtWidgets.QMessageBox.AcceptRole)
+    no = box.addButton(tr("Deny"), QtWidgets.QMessageBox.RejectRole)
     yes.setObjectName("Fission180AIAllow")
     no.setObjectName("Fission180AIDeny")
     box.setDefaultButton(no)
@@ -557,6 +562,7 @@ def ask(title, text, wait=None):
     return box.clickedButton() is yes
 
 
+# no-tr: begin (an AI's answers)
 SKETCH_PANEL = "SketcherGui::TaskSketcherMessages"  # only in FreeCAD's sketch edit panel
 SKETCH_TOOL_PANEL = "SketcherGui::TaskSketcherTool"  # shown only while a tool with values runs
 
@@ -663,7 +669,7 @@ def _freecad_tool_words():
 
         name = recent.running_tool()
         if name:
-            text = Gui.Command.get(name).getInfo().get("menuText", "")
+            text = menu_text(name, Gui.Command.get(name).getInfo().get("menuText", ""))
             text = text.replace("&", "").strip()
             if text:
                 return "a sketch tool (%s)" % text
@@ -726,13 +732,15 @@ def call(tool, args, from_chat=False, call_id=None):
     _read, problems = catalog.spellings.check(tool, args, catalog.validate)  # ("Top" is XY)
     if problems:
         return bridge_core.error_result("Not done: " + "; ".join(problems) + ".")
+    # no-tr: end
     if not from_chat and _state["consent"] is None:
         answer = ask(
-            "AI control",
-            "An AI app wants to control Fission 180 (build, change and save designs). Every step "
+            tr("AI control"),
+            tr("An AI app wants to control Fission 180 (build, change and save designs). Every step "
             "it makes can be undone and is listed in the AI activity panel.\n\nAllow it for "
-            "this session?",
+            "this session?"),
         )
+        # no-tr: begin (an AI's answers)
         if answer is None:  # (nobody there: asked again at the next call)
             return _record(
                 tool,
@@ -824,7 +832,7 @@ class _GuiHost:
                 raise executor.UserError(
                     "%s was not saved: %s. Save it under another path." % (doc.Label, why)
                 )
-            saved = versions_ui._save_version(doc.Name, "Saved by an AI app")
+            saved = versions_ui._save_version(doc.Name, tr("Saved by an AI app"))
         else:
             saved = versions_ui._first_save(doc.Name, path, save_as=bool(doc.FileName))
         if not saved:

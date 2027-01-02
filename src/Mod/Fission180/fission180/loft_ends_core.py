@@ -19,6 +19,7 @@ End conditions for `interpolate` (one per end), values are flat rows (one number
 """
 
 import math
+from .i18n import tjoin, tr
 
 DEGREE = 3
 
@@ -27,13 +28,13 @@ SKETCH_CONDITIONS = ("free", "direction")
 FACE_CONDITIONS = ("free", "tangent", "curvature")
 POINT_CONDITIONS = ("free", "point_tangent")
 LABELS = {
-    "sketch": [("Connected", "free"), ("Direction", "direction")],
+    "sketch": [(tr("Connected"), "free"), (tr("Direction"), "direction")],
     "face": [
-        ("Connected (G0)", "free"),
-        ("Tangent (G1)", "tangent"),
-        ("Curvature (G2)", "curvature"),
+        (tr("Connected (G0)"), "free"),
+        (tr("Tangent (G1)"), "tangent"),
+        (tr("Curvature (G2)"), "curvature"),
     ],
-    "point": [("Sharp", "free"), ("Point Tangent", "point_tangent")],
+    "point": [(tr("Sharp", about="a loft that ends in a pointed tip"), "free"), (tr("Point Tangent"), "point_tangent")],
 }
 DEFAULT_WEIGHT = 1.0
 DEFAULT_ANGLE = 0.0
@@ -52,17 +53,20 @@ def allowed(kind):
 def check(condition, kind, weight, angle=0.0):
     """Refuse an end condition the profile cannot take, or values out of range."""
     if condition not in CONDITIONS:
-        raise EndError("unknown end condition %r" % (condition,))
+        raise EndError("unknown end condition %r" % (condition,))  # no-tr
     if condition not in allowed(kind):
-        what = {"sketch": "a sketch profile", "face": "a face", "point": "a point"}[kind]
-        names = ", ".join(label for label, _key in LABELS[kind])
-        raise EndError("%s can only end %s." % (what.capitalize(), names))
+        ways = tjoin(", ", [label for label, _key in LABELS[kind]])
+        if kind == "sketch":
+            raise EndError(tr("A sketch profile can only end {ways}.", ways=ways))
+        if kind == "face":
+            raise EndError(tr("A face can only end {ways}.", ways=ways))
+        raise EndError(tr("A point can only end {ways}.", ways=ways))
     if condition == "free":
         return
     if not (0.0 < float(weight) <= MAX_WEIGHT):
-        raise EndError("The weight must be more than 0 and at most %g." % MAX_WEIGHT)
+        raise EndError(tr("The weight must be more than 0 and at most {most}.", most="%g" % MAX_WEIGHT))
     if condition == "direction" and not (-89.0 <= float(angle) <= 89.0):
-        raise EndError("The takeoff angle must be between -89 and 89 degrees.")
+        raise EndError(tr("The takeoff angle must be between -89 and 89 degrees."))
 
 
 # -- small linear algebra (no numpy in Fission 180) ---------------------------------------------
@@ -75,7 +79,7 @@ def solve(matrix, rhs):
     for col in range(n):
         pivot = max(range(col, n), key=lambda r: abs(a[r][col]))
         if abs(a[pivot][col]) < 1e-14:
-            raise EndError("The loft's end conditions give a singular system.")
+            raise EndError(tr("The loft's end conditions give a singular system."))
         a[col], a[pivot] = a[pivot], a[col]
         lead = a[col][col]
         row = [x / lead for x in a[col]]
@@ -178,7 +182,7 @@ def _conditions(end):
         return [(1, end[1])]
     if kind == "d2":
         return [(1, end[1]), (2, end[2])]
-    raise EndError("unknown end %r" % (kind,))
+    raise EndError("unknown end %r" % (kind,))  # no-tr
 
 
 def interpolate(params, rows, start=("free",), end=("free",)):
@@ -186,16 +190,16 @@ def interpolate(params, rows, start=("free",), end=("free",)):
     Returns (knots, controls): the full knot vector and one row of numbers per control
     point. The derivative rows of `start` / `end` are given in the same columns."""
     if len(params) != len(rows) or len(params) < 2:
-        raise EndError("interpolate needs at least two rows, one per parameter")
+        raise EndError("interpolate needs at least two rows, one per parameter")  # no-tr
     if any(b <= a for a, b in zip(params, params[1:])):
-        raise EndError("the parameters must increase")
+        raise EndError("the parameters must increase")  # no-tr
     width = len(rows[0])
     first = _conditions(start)
     last = _conditions(end)
     knots = knot_vector(params, len(first) - 1, len(last) - 1)
     count = len(knots) - DEGREE - 1
     if count != len(rows) + len(first) + len(last):
-        raise EndError("internal: %d controls for %d conditions" % (count, len(rows)))
+        raise EndError("internal: %d controls for %d conditions" % (count, len(rows)))  # no-tr
     matrix, rhs = [], []
 
     def row_at(t, order):

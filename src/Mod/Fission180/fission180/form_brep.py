@@ -11,6 +11,7 @@ import numpy as np
 
 from . import form_cage as fc
 from . import form_patches as fp
+from .i18n import tr
 
 TOLERANCE = 1e-7  # mm, of every edge and corner (the kernel's own smallest)
 
@@ -39,11 +40,11 @@ class Text:
         return "%s%d 0" % ("+" if along else "-", len(self.shapes) - number)
 
     def write(self, root):
-        out = ["DBRep_DrawableShape", "", "CASCADE Topology V1, (c) Matra-Datavision", "Locations 0"]
+        out = ["DBRep_DrawableShape", "", "CASCADE Topology V1, (c) Matra-Datavision", "Locations 0"]  # no-tr
         for title, rows in (("Curve2ds", self.curves2), ("Curves", self.curves)):
             out.append("%s %d" % (title, len(rows)))
             out += rows
-        out += ["Polygon3D 0", "PolygonOnTriangulations 0", "Surfaces %d" % len(self.surfaces)]
+        out += ["Polygon3D 0", "PolygonOnTriangulations 0", "Surfaces %d" % len(self.surfaces)]  # no-tr
         out += self.surfaces
         out += ["Triangulations 0", "", "TShapes %d" % len(self.shapes)]
         for name, (head, flags, children) in self.shapes:
@@ -231,12 +232,12 @@ def build(cage, levels=fp.LEVELS, solid=True):
     if wrong:
         raise fc.FormError(wrong[0])
     if not cage.faces:
-        raise fc.FormError("The form has no faces.")
+        raise fc.FormError(tr("The form has no faces."))
     builder = Builder(_outward(cage), levels)
     made = Part.Shape()
     made.importBrepFromString(builder.finish(solid))
     if made.isNull():
-        raise fc.FormError("The form could not be turned into a body.")
+        raise fc.FormError(tr("The form could not be turned into a body."))
     return Made(made, builder.names())
 
 

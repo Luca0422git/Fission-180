@@ -23,6 +23,7 @@ import FreeCAD as App
 
 from . import drawing, drawing_settings, drawing_tools, flatpattern
 from . import drawing_core as core
+from .i18n import tr
 
 TYPE = "BendTable"
 NOTE_TYPE = "BendNote"
@@ -141,12 +142,12 @@ def add_bend_table(page, view, top_left):
     Raises drawing.DrawingError."""
     fp = flat_of(view)
     if fp is None:
-        raise drawing.DrawingError("Pick a view of a flat pattern (it shows its bends).")
+        raise drawing.DrawingError(tr("Pick a view of a flat pattern (it shows its bends)."))
     if bend_table_of(page) is not None:
-        raise drawing.DrawingError("This drawing already has a bend table.")
+        raise drawing.DrawingError(tr("This drawing already has a bend table."))
     rows = bend_rows(fp, drawing.units_of(page))
     if not rows:
-        raise drawing.DrawingError("That flat pattern has no bends.")
+        raise drawing.DrawingError(tr("That flat pattern has no bends."))
     doc = page.Document
     table = doc.addObject(drawing.SYMBOL, "BendTable")
     drawing._mark(table, TYPE)
@@ -266,13 +267,13 @@ def add_bend_note(page, view, index):
     Raises drawing.DrawingError."""
     fp = flat_of(view)
     if fp is None:
-        raise drawing.DrawingError("Click a bend centre line of a flat pattern view.")
+        raise drawing.DrawingError(tr("Click a bend centre line of a flat pattern view."))
     bends = _ordered(fp)
     if not 0 <= index < len(bends):
-        raise drawing.DrawingError("That flat pattern has no such bend.")
+        raise drawing.DrawingError(tr("That flat pattern has no such bend."))
     for note in bend_notes_of(page, view):
         if int(getattr(note, "Fission180Bend", -1)) == index:
-            raise drawing.DrawingError("That bend has its note already.")
+            raise drawing.DrawingError(tr("That bend has its note already."))
     bend = bends[index]
     x, y, angle = note_place(view, fp, bend)
     note = drawing.add_text(page, [note_text(bend, drawing.units_of(page))], (x, y), size=NOTE_SIZE)

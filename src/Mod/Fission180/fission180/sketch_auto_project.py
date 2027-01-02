@@ -13,8 +13,9 @@ import FreeCAD as App
 
 from . import log
 from . import transactions
+from .i18n import trn
 
-PARAM = ("User parameter:BaseApp/Preferences/Mod/Fission180/SketchInference", "AutoProject")
+PARAM = ("User parameter:BaseApp/Preferences/Mod/Fission180/SketchInference", "AutoProject")  # no-tr
 
 
 def enabled():
@@ -961,10 +962,12 @@ def sizes_gone(sketch):
     if not text or len(sketch.Constraints) != int(text.split()[1]):
         return ""
     many = _lost_sizes(sketch)
-    return (
-        "%s went with an edge of the part that is gone: what was placed by %s stays where it was. "
-        "Edit the sketch and give the size again."
-        % (("A size or tie", "it") if many == 1 else ("%d sizes or ties" % many, "them"))
+    return trn(
+        "A size or tie went with an edge of the part that is gone: what was placed by it stays where it was. "
+        "Edit the sketch and give the size again.",
+        "{n} sizes or ties went with an edge of the part that is gone: what was placed by them stays where it "
+        "was. Edit the sketch and give the size again.",
+        many,
     )
 
 

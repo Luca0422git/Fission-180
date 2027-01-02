@@ -27,6 +27,7 @@ import json
 
 import FreeCAD as App
 from . import change_log, log, merge_faces, stood
+from .i18n import tr, trn
 
 BODY = "PartDesign::Body"
 TOL = 1e-7
@@ -116,7 +117,7 @@ def named(doc, text, editing=None):
     those other steps used up are not."""
     text = str(text or "").strip()
     if doc is None or not text:
-        return [], "No body is named."
+        return [], tr("No body is named.")
     users = consumers(doc)
     own = getattr(editing, "Name", None)
     gone = {name: step for name, step in users.items() if step.Name != own}
@@ -137,32 +138,44 @@ def named(doc, text, editing=None):
         used = [b for b in used if b is not None and text in (clear_name(b), b.Label)]
         if len(used) == 1:
             return [], used_up_text(used[0], gone[used[0].Name])
-        return [], "There is no body called %s. The bodies are: %s." % (
-            text,
-            ", ".join(clear_name(b) for b in everyone) or "none",
+        if not everyone:
+            return [], tr("There is no body called {name}. The bodies are: none.", name=text)
+        return [], tr(
+            "There is no body called {name}. The bodies are: {bodies}.",
+            name=text,
+            bodies=", ".join(clear_name(b) for b in everyone),
         )
-    return labelled, "%d bodies are called %s: write it with its component, %s." % (
-        len(labelled),
-        text,
-        " or ".join(_told_apart(labelled)),
+    either = ""
+    for name in _told_apart(labelled):
+        either = tr("{names} or {last}", names=either, last=name) if either else name
+    return labelled, trn(
+        "{n} body is called {name}: write it with its component, {names}.",
+        "{n} bodies are called {name}: write it with its component, {names}.",
+        len(labelled), name=text, names=either,
     )
 
 
 def used_up_text(body, step):
     """Why a body that a step used up cannot be named: it is not in the design any more."""
-    what = getattr(step, "Label", "") or "a step"
+    what = getattr(step, "Label", "") or tr("a step")
     if kind(step) in MAKERS:
         if is_suppressed(step):
-            return "%s is not in the design now: %s, which made it, is suppressed." % (
-                clear_name(body),
-                what,
+            return tr(
+                "{body} is not in the design now: {step}, which made it, is suppressed.", body=clear_name(body), step=what
             )
-        return "%s is not in the design now: %s does not make it any more." % (clear_name(body), what)
+        return tr("{body} is not in the design now: {step} does not make it any more.", body=clear_name(body), step=what)
     if kind(step) == "Combine":
-        back = "edit %s (Keep Tools, or its Tool Bodies) to bring it back" % what
-    else:
-        back = "delete or suppress %s to bring it back" % what
-    return "%s is not in the design any more: %s used it up; %s." % (clear_name(body), what, back)
+        return tr(
+            "{body} is not in the design any more: {step} used it up; edit {step} (Keep Tools, or its Tool Bodies) "
+            "to bring it back.",
+            body=clear_name(body),
+            step=what,
+        )
+    return tr(
+        "{body} is not in the design any more: {step} used it up; delete or suppress {step} to bring it back.",
+        body=clear_name(body),
+        step=what,
+    )
 
 
 def used_up_by(body):
@@ -438,8 +451,8 @@ def baked(shape):
 AT_ORIGIN = "Fission180AtOrigin"  # hidden number of a step whose part can jump to its origin (set_shape)
 RIGHT, OLDER, AWAY = 0, 1, 2  # this program's / an older one's / and its part stands somewhere else because of that
 AT_ORIGIN_TEXT = (
-    "Made with an earlier version, which put the part at its origin. It stays there, for what was made on it since. "
-    "To put it right, delete this step and make it again."
+    tr("Made with an earlier version, which put the part at its origin. It stays there, for what was made on it since. "
+    "To put it right, delete this step and make it again.")
 )
 
 

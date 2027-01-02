@@ -29,6 +29,7 @@ import urllib.request
 import zipfile
 
 from . import os_files, version_core
+from .i18n import shown, tr, trn
 
 REPO = "Luca0422git/Fission-180"
 # Test seam: the scenarios set this to a local fake GitHub (FISSION180_UPDATE_API does the same
@@ -112,7 +113,7 @@ def _open(request, timeout):
     GitHub on 127.0.0.1), and never online in a test run."""
     host = _host(request.full_url)
     if blocked(request.full_url):
-        raise UpdateError("offline", "Could not reach GitHub (this is a test run: no internet).")
+        raise UpdateError("offline", "Could not reach GitHub (this is a test run: no internet).")  # no-tr
     if host in _LOCAL_HOSTS:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         return opener.open(request, timeout=timeout)
@@ -123,26 +124,31 @@ def _explain(exc):
     """An UpdateError for what urllib raised."""
     if isinstance(exc, urllib.error.HTTPError):
         if exc.code in (403, 429):
-            return UpdateError("rate", "GitHub is limiting requests right now (HTTP %d)." % exc.code)
-        return UpdateError("http", "GitHub answered HTTP %d." % exc.code)
-    return UpdateError("offline", "Could not reach GitHub (%s)." % _short(exc))
+            return UpdateError("rate", tr("GitHub is limiting requests right now (HTTP {code}).", code=exc.code))
+        return UpdateError("http", tr("GitHub answered HTTP {code}.", code=exc.code))
+    return UpdateError("offline", tr("Could not reach GitHub ({error}).", error=_short(exc)))
 
 
 def _short(exc):
     reason = getattr(exc, "reason", None) or exc
-    text = str(reason).strip() or exc.__class__.__name__
-    return text[:120]
+    return cut(str(reason).strip() or exc.__class__.__name__, 120)
+
+
+def cut(text, limit):
+    """The first `limit` letters of an error's text (a short one whole, so that it keeps its translation)."""
+    text = str(text)
+    return text if len(text) <= limit else text[:limit]
 
 
 def http_get(url, timeout=TIMEOUT, version="", limit=MAX_JSON_BYTES):
     """The body of ``url`` (bytes, at most ``limit``). Raises UpdateError."""
     if not is_web_url(url):
-        raise UpdateError("data", "Not a web address: %s" % str(url)[:80])
+        raise UpdateError("data", tr("Not a web address: {url}", url=str(url)[:80]))
     request = urllib.request.Request(
         url,
         headers={
             "User-Agent": user_agent(version),
-            "Accept": "application/vnd.github+json, application/json, */*",
+            "Accept": "application/vnd.github+json, application/json, */*",  # no-tr
         },
     )
     try:
@@ -153,7 +159,7 @@ def http_get(url, timeout=TIMEOUT, version="", limit=MAX_JSON_BYTES):
     except Exception as exc:  # urllib's own errors, timeouts, resets, bad status lines
         raise _explain(exc)
     if len(body) > limit:
-        raise UpdateError("data", "The answer from GitHub is too big.")
+        raise UpdateError("data", tr("The answer from GitHub is too big."))
     return body
 
 
@@ -320,9 +326,9 @@ def check(installed_version, channel, get=None, line=version_core.MAIN, installe
     except UpdateError:
         raise
     except Exception:
-        raise UpdateError("data", "GitHub's answer could not be read.")
+        raise UpdateError("data", tr("GitHub's answer could not be read."))
     if not isinstance(data, list):
-        raise UpdateError("data", "GitHub's answer was not a list of releases.")
+        raise UpdateError("data", tr("GitHub's answer was not a list of releases."))
     release = choose(
         parse_releases(data, line), installed_version, clean_channel(channel, installed_version), switch
     )
@@ -405,17 +411,19 @@ def plan(installed, release, layout):
 
     if layout.get("os") != "windows":
         if layout.get("kind") != "appimage":
-            out["reason"] = "Download the new version from the release page."
+            out["reason"] = tr("Download the new version from the release page.")
             return out
         if manifest is None:
-            out["reason"] = "This release has no checksum file, so it is not installed from here."
+            out["reason"] = tr("This release has no checksum file, so it is not installed from here.")
             return out
         if not layout.get("writable", True):
-            folder = os.path.dirname(layout.get("target", "")) or "its folder"
+            folder = os.path.dirname(layout.get("target", ""))
             out["reason"] = (
-                "Fission 180 cannot change %s (no permission there). Move the AppImage into a "
-                "folder of your own, such as ~/Applications, and Update now works from then on."
-                % folder
+                tr("Fission 180 cannot change {folder} (no permission there). Move the AppImage into a "
+                   "folder of your own, such as ~/Applications, and Update now works from then on.", folder=folder)
+                if folder
+                else tr("Fission 180 cannot change its folder (no permission there). Move the AppImage into a "
+                        "folder of your own, such as ~/Applications, and Update now works from then on.")
             )
             return out
         found = pick("appimage")
@@ -423,29 +431,29 @@ def plan(installed, release, layout):
             out.update(
                 found,
                 kind="appimage",
-                reason="The new AppImage is put in place of this one, then Fission 180 starts again.",
+                reason=tr("The new AppImage is put in place of this one, then Fission 180 starts again."),
             )
             return out
-        out["reason"] = "This release has no AppImage, so it is not installed from here."
+        out["reason"] = tr("This release has no AppImage, so it is not installed from here.")
         return out
     if manifest is None:
-        out["reason"] = "This release has no checksum file, so it is not installed from here."
+        out["reason"] = tr("This release has no checksum file, so it is not installed from here.")
         return out
     same_line = version_core.clean_line(installed.get("line")) == version_core.clean_line(release.get("line"))
     same_core = same_line and bool(installed.get("core")) and installed.get("core") == manifest.get("core")
     if same_core and layout.get("kind") in ("installed", "portable"):
         found = pick("module")
         if found:
-            out.update(found, kind="module", reason="Only Fission 180's own files changed: a small update.")
+            out.update(found, kind="module", reason=tr("Only Fission 180's own files changed: a small update."))
             return out
     found = pick("installer")
     if found:
-        why = "The program itself changed: the full installer."
+        why = tr("The program itself changed: the full installer.")
         if same_core:
-            why = "This release has no small update: the full installer."
+            why = tr("This release has no small update: the full installer.")
         out.update(found, kind="installer", reason=why)
         return out
-    out["reason"] = "This release has no installer for Windows, so it is not installed from here."
+    out["reason"] = tr("This release has no installer for Windows, so it is not installed from here.")
     return out
 
 
@@ -484,7 +492,7 @@ def download(url, dest, expected, progress=None, cancelled=None, version=""):
     if verify(dest, expected):
         return "ok", dest
     if not is_web_url(url):
-        return "error", "Not a web address."
+        return "error", tr("Not a web address.")
     part = dest + ".part"
     try:
         os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -512,10 +520,10 @@ def download(url, dest, expected, progress=None, cancelled=None, version=""):
                         progress(done, total)
         if total and done != total:
             _remove(part)
-            return "error", "The download ended early (%d of %d bytes)." % (done, total)
+            return "error", tr("The download ended early ({done} of {total} bytes).", done=done, total=total)
         if digest.hexdigest() != str(expected).lower():
             _remove(part)
-            return "mismatch", "The file's checksum does not match."
+            return "mismatch", tr("The file's checksum does not match.")
         os_files.replace_file(part, dest)  # (an antivirus reads a new .exe first)
         return "ok", dest
     except Exception as exc:
@@ -523,8 +531,8 @@ def download(url, dest, expected, progress=None, cancelled=None, version=""):
         if isinstance(exc, (urllib.error.URLError, OSError)) and not isinstance(
             exc, urllib.error.HTTPError
         ):
-            return "offline", "Could not reach GitHub (%s)." % _short(exc)
-        return "error", _explain(exc).text if isinstance(exc, urllib.error.HTTPError) else str(exc)[:200]
+            return "offline", tr("Could not reach GitHub ({error}).", error=_short(exc))
+        return "error", _explain(exc).text if isinstance(exc, urllib.error.HTTPError) else cut(exc, 200)
 
 
 def _remove(path):
@@ -547,7 +555,7 @@ def safe_extract(zip_path, dest):
         for member in archive.infolist():
             target = os.path.realpath(os.path.join(root, member.filename))
             if target != root and not target.startswith(root + os.sep):
-                raise ValueError("The update file is not what Fission 180 expected (%s)." % member.filename)
+                raise ValueError(tr("The update file is not what Fission 180 expected ({file}).", file=member.filename))
         for member in archive.infolist():
             archive.extract(member, root)
             if not member.is_dir():
@@ -574,7 +582,7 @@ def handover_argv(kind, pid, target="", script="", installer=""):
             "-File", script, "-Target", target, "-WaitPid", str(int(pid)), "-Restart", "-Quiet",
         ]  # fmt: skip
     command = (
-        "try { Wait-Process -Id %d -Timeout 900 -ErrorAction SilentlyContinue } catch { }; "
+        "try { Wait-Process -Id %d -Timeout 900 -ErrorAction SilentlyContinue } catch { }; "  # no-tr
         "Start-Process -FilePath %s" % (int(pid), _ps_quote(installer))
     )
     return common + ["-Command", command]
@@ -591,16 +599,31 @@ def appimage_download_path(target):
 # process to end (15 minutes at most), puts the new AppImage in place of the old one (a
 # rename: the running program keeps reading the old file until it has ended) and starts it.
 # The paths are arguments, never part of the script: nothing in them is ever run.
-APPIMAGE_HANDOVER = (
+APPIMAGE_HANDOVER = (  # no-tr: begin
     'pid="$1"; new="$2"; target="$3"; n=0; '
     'while kill -0 "$pid" 2>/dev/null && [ "$n" -lt 3000 ]; do sleep 0.3; n=$((n+1)); done; '
     'chmod 755 "$new" && mv -f "$new" "$target" && exec "$target"'
-)
+)  # no-tr: end
 
 
 def appimage_handover_argv(pid, new, target):
     """The command that replaces the AppImage after Fission 180 quits and starts it again."""
     return ["/bin/sh", "-c", APPIMAGE_HANDOVER, "fission180-update", str(int(pid)), new, target]
+
+
+def failure_texts():
+    """What install_update.ps1 reads from its environment for its one message box (a failure), in the
+    window's language: it runs when the window has gone."""
+    return {
+        "FISSION180_UPDATE_TITLE": shown(tr("Fission 180 update")),
+        "FISSION180_UPDATE_FAILED": shown(
+            tr(
+                "Fission 180 could not be updated. Your old version was put back.\n\n{message}\n\nDetails: {log}",
+                message="{message}",  # no-tr (the script fills these two)
+                log="{log}",  # no-tr
+            )
+        ),
+    }
 
 
 # What the AppImage's runtime and its AppRun set for this run (they point into this run's
@@ -672,6 +695,6 @@ def format_size(count):
         return ""
     for unit in ("bytes", "KB", "MB", "GB"):
         if count < 1024 or unit == "GB":
-            return ("%d %s" % (count, unit)) if unit == "bytes" else ("%.1f %s" % (count, unit))
+            return trn("{n} byte", "{n} bytes", int(count)) if unit == "bytes" else ("%.1f %s" % (count, unit))
         count /= 1024.0
     return ""

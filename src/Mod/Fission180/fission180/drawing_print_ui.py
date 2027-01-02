@@ -15,6 +15,7 @@ import tempfile
 from . import commands, drawing, drawing_sheets, drawing_ui, log, warn
 from . import drawing_pdf_export as pdf
 from .compat import QtCore, QtGui, QtWidgets
+from .i18n import tr, trn
 
 SLACK = 1.0  # mm a paper may be smaller than the sheet and still count as its size
 # (tests: "dialog" and "small" answer instead of a person; None: ask)
@@ -56,8 +57,8 @@ def print_by_viewer(page):
     drawing_sheets.export_pdf(page, path)
     drawing_ui.OPENER["open"](path)
     commands.tell(
-        "The drawing opens in your PDF viewer: press Ctrl+P there and choose Actual size (100 %) "
-        "to print it 1:1."
+        tr("The drawing opens in your PDF viewer: press Ctrl+P there and choose Actual size (100 %) "
+        "to print it 1:1.")
     )
     return path
 
@@ -119,10 +120,12 @@ def print_sheets(printer, sheets, fit=False, own_paper=True):
     paper is made smaller, in the middle; without it everything is 1:1, a bigger sheet cut off.
     Returns the scales used."""
     if not sheets:
-        raise drawing.DrawingError("There is no such sheet to print: look at the page range.")
-    from . import drawing_sheets
+        raise drawing.DrawingError(tr("There is no such sheet to print: look at the page range."))
+    from . import drawing_sheets, sheet_letters
 
     drawing_sheets.caught_up(sheets)
+    for sheet in sheets:
+        sheet_letters.ready(pdf.foreign_texts(sheet))
     painter = QtGui.QPainter()
     scales = []
     try:
@@ -136,15 +139,15 @@ def print_sheets(printer, sheets, fit=False, own_paper=True):
             if i == 0:
                 if not painter.begin(printer):
                     raise drawing.DrawingError(
-                        "The printer cannot be used now: look whether it is on and connected, "
-                        "or choose another."
+                        tr("The printer cannot be used now: look whether it is on and connected, "
+                        "or choose another.")
                     )
             elif not printer.newPage():
-                raise drawing.DrawingError("The printer stopped after %d sheets." % i)
+                raise drawing.DrawingError(trn("The printer stopped after {n} sheet.", "The printer stopped after {n} sheets.", i))
             with pdf._opened(sheet):
                 scene = pdf.scene_of(sheet)
                 if scene is None:
-                    raise drawing.DrawingError("%s cannot be drawn: open it once." % sheet.Label)
+                    raise drawing.DrawingError(tr("{sheet} cannot be drawn: open it once.", sheet=sheet.Label))
                 scale = 1.0
                 paper = _paper(printer)
                 if fit:
@@ -179,16 +182,15 @@ def _ask_small(sheet, paper):
     width, height = drawing.sheet_size_of(sheet)
     box = QtWidgets.QMessageBox(main_window())
     box.setObjectName("Fission180PrintSmall")
-    box.setWindowTitle("Print")
+    box.setWindowTitle(tr("Print"))
     box.setText(
-        "The sheet is %g x %g mm, the paper %g x %g mm."
-        % (width, height, round(paper[0]), round(paper[1]))
+        tr("The sheet is {width} x {height} mm, the paper {paper_width} x {paper_height} mm.", width="%g" % width, height="%g" % height, paper_width="%g" % round(paper[0]), paper_height="%g" % round(paper[1]))
     )
     box.setInformativeText(
-        "Fit makes the sheet smaller: nothing can be measured on the paper at its scale then. "
-        "1:1 keeps the size and leaves out what does not fit."
+        tr("Fit makes the sheet smaller: nothing can be measured on the paper at its scale then. "
+        "1:1 keeps the size and leaves out what does not fit.")
     )
-    fit = box.addButton("Fit", QtWidgets.QMessageBox.AcceptRole)
+    fit = box.addButton(tr("Fit", about="make the sheet smaller, to the paper"), QtWidgets.QMessageBox.AcceptRole)
     actual = box.addButton("1:1", QtWidgets.QMessageBox.ActionRole)
     box.addButton(QtWidgets.QMessageBox.Cancel)
     box.setDefaultButton(fit)
@@ -212,14 +214,14 @@ def run(page):
         try:
             return bool(print_by_viewer(page))
         except Exception as exc:
-            commands.tell("The drawing could not be printed: %s" % exc)
+            commands.tell(tr("The drawing could not be printed: {error}", error=str(exc)))
             warn("print: %s" % exc)
             return False
     order = drawing_sheets.sheets(page)
     printer = make_printer(page)
     printer.setFromTo(1, len(order))
     dialog = support.QPrintDialog(printer, main_window())
-    dialog.setWindowTitle("Print")
+    dialog.setWindowTitle(tr("Print"))
     dialog.setOption(support.QAbstractPrintDialog.PrintPageRange, len(order) > 1)
     dialog.setOption(support.QAbstractPrintDialog.PrintCurrentPage, len(order) > 1)
     dialog.setMinMax(1, len(order))
@@ -242,26 +244,28 @@ def run(page):
                 fit = answer == "fit"
         scales = print_sheets(printer, sheets, fit, own)
         small = min(scales)
-        commands.tell(
-            "Sent %d sheet%s to the printer%s."
-            % (
+        if small == 1.0:
+            sent = trn("Sent {n} sheet to the printer.", "Sent {n} sheets to the printer.", len(sheets))
+        else:
+            sent = trn(
+                "Sent {n} sheet to the printer, made smaller to fit ({percent} %).",
+                "Sent {n} sheets to the printer, made smaller to fit ({percent} %).",
                 len(sheets),
-                "" if len(sheets) == 1 else "s",
-                "" if small == 1.0 else ", made smaller to fit (%d %%)" % round(small * 100),
+                percent="%d" % round(small * 100),
             )
-        )
+        commands.tell(sent)
         return True
     except drawing.DrawingError as exc:
         commands.tell(str(exc))
     except Exception as exc:
-        commands.tell("The drawing could not be printed: %s" % exc)
+        commands.tell(tr("The drawing could not be printed: {error}", error=str(exc)))
         warn("print: %s" % exc)
     return False
 
 
 class PrintCommand(drawing_ui._Base):
-    title = "Print"
-    tip = "Print the drawing's sheets at their real size (Ctrl+P)"
+    title = tr("Print")
+    tip = tr("Print the drawing's sheets at their real size (Ctrl+P)")
     icon = "dw_print"
 
     def run(self):

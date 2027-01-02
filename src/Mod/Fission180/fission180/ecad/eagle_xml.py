@@ -11,16 +11,12 @@ from dataclasses import dataclass, field
 from xml.parsers import expat
 
 from .units import INCH, MIL, MM, angle
+from ..i18n import tjoin, tr
 
 MOST_BYTES = 200_000_000
 MOST_NODES = 8_000_000
 MOST_DEPTH = 60
 MOST_LENGTH = 20_000 * MM  # (20 m: a coordinate beyond it is damage)
-
-OLD = (
-    "%s is a file of EAGLE 5 or older (a binary file), which cannot be read here. Open it once in EAGLE 6 or newer, or in "
-    "Fusion (File > Open, or Upload in the Data Panel), and save it there: then the new file can be opened here."
-)
 
 
 class EagleFileError(ValueError):
@@ -38,7 +34,7 @@ class Report:
     counts: dict = field(default_factory=dict)
 
     def text(self):
-        return "\n".join(self.notes)
+        return tjoin("\n", self.notes)
 
     def say(self, text):
         if text not in self.notes:
@@ -90,7 +86,7 @@ class Node:
         text = self.attributes.get(name)
         if text is None or text == "":
             if default is None:
-                raise EagleFileError("Line %d: a <%s> has no %s." % (self.line, self.tag, name))
+                raise EagleFileError(tr("Line {line}: a <{tag}> has no {name}.", line="%d" % (self.line,), tag=self.tag, name=name))
             return default
         return int(math.floor(self._number(name, text) * MM + 0.5))
 
@@ -104,7 +100,7 @@ class Node:
         except ValueError:
             value = math.nan
         if not math.isfinite(value) or abs(value) * MM > MOST_LENGTH:
-            raise EagleFileError('Line %d: the %s of a <%s> is "%s": that is no usable number.' % (self.line, name, self.tag, text[:40]))
+            raise EagleFileError(tr('Line {line}: the {name} of a <{tag}> is "{found}": that is no usable number.', line="%d" % (self.line,), name=name, tag=self.tag, found=text[:40]))
         return value
 
     def point(self, x="x", y="y"):
@@ -114,32 +110,34 @@ class Node:
         return (self.nm("x1"), self.nm("y1")), (self.nm("x2"), self.nm("y2"))
 
 
-def parse(data, name="The file"):
+def parse(data, name=tr("The file")):
     """The root <eagle> Node of a file's bytes."""
     if len(data) > MOST_BYTES:
-        raise EagleFileError("%s is larger than %d MB: that is no EAGLE file." % (name, MOST_BYTES // 1_000_000))
+        raise EagleFileError(tr("{file} is larger than {size} MB: that is no EAGLE file.", file=name, size="%d" % (MOST_BYTES // 1_000_000,)))
     start = data[:400].lstrip(b"\xef\xbb\xbf \t\r\n")
     if not start:
-        raise EagleFileError("%s is empty." % name)
+        raise EagleFileError(tr("{file} is empty.", file=name))
     if data[:1] == b"\x10" and data[1:2] in (b"\x00", b"\x80"):
-        raise EagleFileError(OLD % name)
+        raise EagleFileError(tr(
+            "{file} is a file of EAGLE 5 or older (a binary file), which cannot be read here. Open it once in EAGLE 6 or newer, or in "
+            "Fusion (File > Open, or Upload in the Data Panel), and save it there: then the new file can be opened here.", file=name))
     if start.startswith((b"(kicad", b"EESchema", b"PCBNEW", b"(module", b"(footprint")):
-        raise EagleFileError("%s is a file of KiCad, not of EAGLE." % name)
+        raise EagleFileError(tr("{file} is a file of KiCad, not of EAGLE.", file=name))
     utf16 = start[:2] in (b"\xff\xfe", b"\xfe\xff")
     if not start.startswith(b"<") and not utf16:
-        raise EagleFileError("%s is no EAGLE file (EAGLE 6 and newer write XML)." % name)
+        raise EagleFileError(tr("{file} is no EAGLE file (EAGLE 6 and newer write XML).", file=name))
     reader = _Reader(name)
     try:
         reader.parser.Parse(data, True)
     except expat.ExpatError as problem:
-        raise EagleFileError("%s is damaged: line %d, %s." % (name, problem.lineno, expat.errors.messages.get(problem.code, problem))) from problem
+        raise EagleFileError(tr("{file} is damaged: line {line}, {problem}.", file=name, line="%d" % problem.lineno, problem=expat.errors.messages.get(problem.code, problem))) from problem
     except EagleFileError:
         raise
     except (LookupError, ValueError) as problem:  # (an encoding that there is none of, or that expat does not take)
-        raise EagleFileError("%s cannot be read: %s." % (name, problem)) from problem
+        raise EagleFileError(tr("{file} cannot be read: {problem}.", file=name, problem=str(problem))) from problem
     root = reader.root
     if root is None or root.tag != "eagle":
-        raise EagleFileError("%s is no EAGLE file: it is XML, but its first element is not <eagle>." % name)
+        raise EagleFileError(tr("{file} is no EAGLE file: it is XML, but its first element is not <eagle>.", file=name))
     return root
 
 
@@ -160,10 +158,10 @@ class _Reader:
         node = Node(tag, attributes, self.parser.CurrentLineNumber)
         self.count += 1
         if self.count > MOST_NODES:
-            raise EagleFileError("%s has more than %d elements: it is not read." % (self.name, MOST_NODES))
+            raise EagleFileError(tr("{file} has more than {count} elements: it is not read.", file=self.name, count="%d" % MOST_NODES))
         if self.stack:
             if len(self.stack) > MOST_DEPTH:
-                raise EagleFileError("%s is nested too deep: that is no EAGLE file." % self.name)
+                raise EagleFileError(tr("{file} is nested too deep: that is no EAGLE file.", file=self.name))
             self.stack[-1].children.append(node)
         elif self.root is None:
             self.root = node
@@ -177,14 +175,14 @@ class _Reader:
             self.stack[-1].text += text
 
     def entity(self, name, *_more):
-        raise EagleFileError("%s declares an entity (%s) of its own. EAGLE's files have none; for safety it is not read." % (self.name, name[:40]))
+        raise EagleFileError(tr("{file} declares an entity ({entity}) of its own. EAGLE's files have none; for safety it is not read.", file=self.name, entity=name[:40]))
 
     def outside(self, *_more):
-        raise EagleFileError("%s wants to read another file. EAGLE's files do not; for safety it is not read." % self.name)
+        raise EagleFileError(tr("{file} wants to read another file. EAGLE's files do not; for safety it is not read.", file=self.name))
 
     def skipped(self, name, parameter):
         if not parameter:
-            raise EagleFileError("%s uses the entity &%s;, which is not declared: it is damaged." % (self.name, name[:40]))
+            raise EagleFileError(tr("{file} uses the entity &{entity};, which is not declared: it is damaged.", file=self.name, entity=name[:40]))
 
 
 _WITH_TEXT = {"text", "description", "note", "setting"}
@@ -229,7 +227,7 @@ def turn_of(node, name="rot"):
         return Turn()
     found = _ROT.match(text)
     if not found:
-        raise EagleFileError('Line %d: the turn "%s" is not understood.' % (node.line, text[:20]))
+        raise EagleFileError(tr('Line {line}: the turn "{found}" is not understood.', line="%d" % (node.line,), found=text[:20]))
     return Turn(angle(float(found.group(2))), "M" in found.group(1), "S" in found.group(1))
 
 
@@ -294,12 +292,8 @@ def plain(text):
     return "\n".join(line for line in lines if line).strip()
 
 
-def number_of(count, one, many=None):
-    """"1 part", "3 parts"."""
-    return "%d %s" % (count, one if count == 1 else many or one + "s")
-
-
 def some(names, most=6):
     """"A, B, C and 4 more"."""
     names = list(names)
-    return ", ".join(names[:most]) + (" and %d more" % (len(names) - most) if len(names) > most else "")
+    said = tjoin(", ", names[:most])
+    return tr("{names} and {count} more", names=said, count="%d" % (len(names) - most)) if len(names) > most else said

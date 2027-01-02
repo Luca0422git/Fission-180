@@ -26,6 +26,7 @@ import FreeCAD as App
 from . import bodies
 from . import failed_steps
 from . import merge_faces, stood
+from .i18n import known_text, tr
 
 ROLE_PROP = "Fission180Role"
 ROLE = "ModifyFollower"
@@ -93,10 +94,10 @@ def follower_problem(lead):
                 text = failed_steps.why(obj)
             except Exception:
                 text = ""
-            return "error", text or ("%s could not be changed." % where)
+            return "error", known_text(text) or tr("{body} could not be changed.", body=where)
         note = getattr(obj, WARNING, "")
         if note:
-            return "warning", note
+            return "warning", known_text(note)
     return "", ""
 
 
@@ -164,7 +165,7 @@ def add(body, lead, proxy, name):
     recomputed. Raises FollowerError when the body has no solid at the lead's place."""
     place = _place(body, lead)
     if place is None or place.Shape.isNull() or not place.Shape.Solids:
-        raise FollowerError("%s has no solid at this point of the timeline." % body.Label)
+        raise FollowerError(tr("{body} has no solid at this point of the timeline.", body=body.Label))
     doc = lead.Document
     if place is body.Tip:
         obj = bodies.insert_after_tip(body, TYPE, name)
@@ -352,10 +353,10 @@ class _Follower:
     def execute(self, obj):
         base = obj.BaseFeature
         body = bodies.body_of(obj)
-        label = body.Label if body is not None else "this body"
+        label = body.Label if body is not None else tr("this body", about="in place of a body's name")
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
             bodies.pass_through(obj)
-            raise FollowerError("%s has no solid here for the step to act on." % label)
+            raise FollowerError(tr("{body} has no solid here for the step to act on.", body=label))
         lead = lead_of(obj)
         if lead is None or getattr(obj, "Suppressed", False):
             obj.Shape = base.Shape.copy()  # no lead any more: the body stays as it was
@@ -364,7 +365,7 @@ class _Follower:
             shape = self.build(obj, lead, base.Shape.copy())
         except Exception as exc:
             bodies.pass_through(obj)
-            raise FollowerError("%s cannot be applied to %s: %s" % (lead.Label, label, exc))
+            raise FollowerError(tr("{step} cannot be applied to {body}: {error}", step=lead.Label, body=label, error=exc))
         if bool(getattr(obj, "Refine", True)):
             try:
                 shape = merge_faces.refined(shape)
@@ -489,7 +490,7 @@ class ScaleCopyFollower(ScaleFollower):
 
         point, factors = scale.spec_of(lead)
         if max(factors) - min(factors) > 1e-12:
-            raise FollowerError("a component with linked copies in it scales Uniform only")
+            raise FollowerError(tr("a component with linked copies in it scales Uniform only"))
         shift = (obj.Frame.multVec(point) - obj.Carried.multVec(point)) * (1.0 - factors[0])
         move = App.Matrix()
         move.move(shift)
@@ -510,7 +511,7 @@ class MirrorFollower(_Follower):
 
         link = getattr(lead, "MirrorPlane", None)
         if not link or link[0] is None:
-            raise FollowerError("the mirror plane is missing")
+            raise FollowerError(tr("the mirror plane is missing"))
         ref = (link[0], (list(link[1]) or [""])[0])
         if (pattern.load_meta(lead).get("frames") or {}).get("plane"):
             # a plane of another component: where it stood when it was picked, as the lead

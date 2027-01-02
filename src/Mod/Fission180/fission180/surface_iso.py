@@ -19,9 +19,10 @@ import FreeCAD as App
 
 from . import log, warn
 from . import surface_core as core
+from .i18n import tr
 
 DIRECTIONS = ("U", "V")
-MODES = ("Single", "Distributed")
+MODES = (tr("Single"), tr("Distributed"))
 SAMPLES = 256  # points along the face where a distance is measured
 
 
@@ -35,8 +36,8 @@ def _face_of(obj, sub, owner=None):
         face = sketch_places.element(owner, obj, sub)
     if face is None or face.isNull() or face.ShapeType != "Face":
         raise core.SurfaceError(
-            "The face of these isoparametric curves is gone. Delete them and pick the face "
-            "again."
+            tr("The face of these isoparametric curves is gone. Delete them and pick the face "
+            "again.")
         )
     return face
 
@@ -107,7 +108,7 @@ def iso_pieces(face, direction, values):
             curve = surface.uIso(param) if direction == "U" else surface.vIso(param)
             edge = curve.toShape(c, d)
         except Exception as exc:
-            raise core.SurfaceError("This face has no %s curve there (%s)." % (direction, exc))
+            raise core.SurfaceError(tr("This face has no {direction} curve there ({error}).", direction=direction, error=str(exc)))
         pieces = []
         try:
             pieces = list(edge.common(face).Edges)
@@ -120,7 +121,7 @@ def iso_pieces(face, direction, values):
                 pieces = [edge]
         edges.append([p for p in pieces if p.Length > 1e-7])
     if not any(edges):
-        raise core.SurfaceError("No curve lands on the face there. Pick another place or face.")
+        raise core.SurfaceError(tr("No curve lands on the face there. Pick another place or face."))
     return edges
 
 
@@ -138,13 +139,13 @@ class IsoparametricCurves:
                 return True
             return False
 
-        add("App::PropertyLinkSubGlobal", "Face", "The face whose curves these are")
-        if add("App::PropertyEnumeration", "Direction", "U curves or V curves"):
+        add("App::PropertyLinkSubGlobal", "Face", "The face whose curves these are")  # no-tr
+        if add("App::PropertyEnumeration", "Direction", "U curves or V curves"):  # no-tr
             obj.Direction = list(DIRECTIONS)
-        if add("App::PropertyEnumeration", "Mode", "One curve, or several spread evenly"):
+        if add("App::PropertyEnumeration", "Mode", "One curve, or several spread evenly"):  # no-tr
             obj.Mode = list(MODES)
-        add("App::PropertyLength", "Distance", "Single: from the face's first edge")
-        if add("App::PropertyInteger", "Count", "Distributed: how many curves"):
+        add("App::PropertyLength", "Distance", "Single: from the face's first edge")  # no-tr
+        if add("App::PropertyInteger", "Count", "Distributed: how many curves"):  # no-tr
             obj.Count = 3
         try:
             obj.setEditorMode("Placement", 2)
@@ -152,7 +153,7 @@ class IsoparametricCurves:
             pass
         from . import sketch_surface_curves
 
-        sketch_surface_curves.setup(obj, "Isoparametric Curve")
+        sketch_surface_curves.setup(obj, "Isoparametric Curve")  # no-tr
 
     def onDocumentRestored(self, obj):
         self.setup(obj)
@@ -177,7 +178,7 @@ class IsoparametricCurves:
 
         link = obj.Face
         if not link or link[0] is None or not link[1]:
-            raise core.SurfaceError("Pick the face of the isoparametric curves.")
+            raise core.SurfaceError(tr("Pick the face of the isoparametric curves."))
         from . import curves, sketch_places, sketch_surface_curves
 
         curves.refind(obj, ("Face",))  # (a face FreeCAD lost is found again where it was)
@@ -245,7 +246,7 @@ def make(sketch, face_ref, direction="U", mode="Single", distance=0.0, count=3):
     obj.recompute()
     if "Invalid" in obj.State or obj.Shape.isNull() or not obj.Shape.Edges:
         doc.removeObject(obj.Name)
-        raise core.SurfaceError("No curve lands on the face there.")
+        raise core.SurfaceError(tr("No curve lands on the face there."))
     log(
         "Isoparametric Curve: %d %s curve(s) on %s"
         % (len(obj.Shape.Edges), direction, face_ref[0].Label)

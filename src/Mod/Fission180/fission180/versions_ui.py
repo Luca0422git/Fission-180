@@ -43,15 +43,16 @@ from . import (
 )  # fmt: skip
 from . import versions as core
 from .compat import QtCore, QtGui, QtWidgets
-from . import layout_items
+from . import layout_items, mirror
 from .number_box import WholeBox
+from .i18n import tfmt, tjoin, tr, trn
 
 # Tests put a function() -> path here instead of the Data Panel's Upload file dialog.
 UPLOAD_PICKER = None
 
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Files"
-FREECAD_DOC_PREFS = "User parameter:BaseApp/Preferences/Document"
-BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/FilesBackup"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Files"  # no-tr
+FREECAD_DOC_PREFS = "User parameter:BaseApp/Preferences/Document"  # no-tr
+BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/FilesBackup"  # no-tr
 # FreeCAD's own autosave is off while Fission 180 is on: Fission 180's recovery copies replace it
 # (two autosavers would write every design twice and show two recovery dialogs after a
 # crash). The user's own value comes back when Fission 180 is off (theme.keep_and_set).
@@ -64,7 +65,7 @@ FREECAD_SETTINGS = [
     (FREECAD_DOC_PREFS, "Bool", "AutoSaveEnabled", False),
     (FREECAD_DOC_PREFS, "Bool", "RecoveryEnabled", False),
 ]
-RECOVERED_DESCRIPTION = "Recovered after a crash"
+RECOVERED_DESCRIPTION = tr("Recovered after a crash")
 
 _state = {
     "on": False,
@@ -235,7 +236,7 @@ def store_of(path):
         # FISSION180 places (M2): a cloud app syncing a .git folder breaks the repository
         git = locations_ui.git_allowed(path)
         if not git:
-            notes.append("%s is in a folder a cloud app syncs: versions kept as copies" % path)
+            notes.append("%s is in a folder a cloud app syncs: versions kept as copies" % path)  # no-tr (the log)
     store = core.store_for(
         path, project_folder(), git, os.path.join(user_dir(), "Fission180", "versions"), notes
     )
@@ -354,7 +355,7 @@ class SaveDialog(QtWidgets.QDialog):
     def __init__(self, doc, save_as=False):
         super().__init__(_main())
         self.setObjectName("Fission180SaveDialog")
-        self.setWindowTitle("Save As" if save_as else "Save")
+        self.setWindowTitle(tr("Save As") if save_as else tr("Save"))
         self.setModal(True)
         self.setMinimumWidth(460)
         self.doc_name = doc.Name
@@ -363,29 +364,29 @@ class SaveDialog(QtWidgets.QDialog):
         form = QtWidgets.QFormLayout()
         self.name = QtWidgets.QLineEdit()
         self.name.setObjectName("Fission180SaveName")
-        self.name.setPlaceholderText("Name of the design")
-        form.addRow("Name", self.name)
+        self.name.setPlaceholderText(tr("Name of the design"))
+        form.addRow(tr("Name"), self.name)
         # FISSION180 places (M2): This computer, the clouds and NAS connected; picking one puts
         # its folder in Location
         self.place = QtWidgets.QComboBox()
         self.place.setObjectName("Fission180SavePlace")
-        form.addRow("Place", self.place)
+        form.addRow(tr("Place", about="noun: where files are kept, this computer or a cloud"), self.place)
         row = QtWidgets.QHBoxLayout()
         self.location = QtWidgets.QLineEdit()
         self.location.setObjectName("Fission180SaveLocation")
-        self.location.setPlaceholderText("Folder")
+        self.location.setPlaceholderText(tr("Folder"))
         browse = QtWidgets.QToolButton()
         browse.setText("...")
-        browse.setToolTip("Choose another folder")
+        browse.setToolTip(tr("Choose another folder"))
         browse.clicked.connect(self._pick_location)
-        self.new_folder = QtWidgets.QPushButton("New Folder")
+        self.new_folder = QtWidgets.QPushButton(tr("New Folder"))
         self.new_folder.setObjectName("Fission180SaveNewFolder")
-        self.new_folder.setToolTip("Make a new folder inside the location and save there")
+        self.new_folder.setToolTip(tr("Make a new folder inside the location and save there"))
         self.new_folder.clicked.connect(self._new_folder)
         row.addWidget(self.location, 1)
         row.addWidget(browse)
         row.addWidget(self.new_folder)
-        form.addRow("Location", row)
+        form.addRow(tr("Location"), row)
         layout_items.add_layout(layout, form)
         # (wave 7) Fusion's Save shows the projects and folders in the dialog itself: click
         # one and the design is saved there (the "..." chooser is for a folder elsewhere)
@@ -393,7 +394,7 @@ class SaveDialog(QtWidgets.QDialog):
         self.tree.setObjectName("Fission180SaveFolders")
         self.tree.setHeaderHidden(True)
         self.tree.setMinimumHeight(170)
-        self.tree.setToolTip("The projects and folders of this place: click where to save")
+        self.tree.setToolTip(tr("The projects and folders of this place: click where to save"))
         self.tree.itemExpanded.connect(self._fill_children)
         self.tree.currentItemChanged.connect(self._tree_chosen)
         self.tree.itemChanged.connect(self._tree_renamed)
@@ -404,7 +405,7 @@ class SaveDialog(QtWidgets.QDialog):
         self.message.setStyleSheet("color: #ff8a80;")
         layout.addWidget(self.message)
         buttons = QtWidgets.QDialogButtonBox()
-        self.save = buttons.addButton("Save", QtWidgets.QDialogButtonBox.AcceptRole)
+        self.save = buttons.addButton(tr("Save"), QtWidgets.QDialogButtonBox.AcceptRole)
         self.save.setObjectName("Fission180SaveButton")
         buttons.addButton(QtWidgets.QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.accept)
@@ -508,8 +509,7 @@ class SaveDialog(QtWidgets.QDialog):
                 self.tree.clear()
                 self._tree_root = None
                 self.message.setText(
-                    "%s is not reachable now (is the NAS on, this computer on its network?)."
-                    % root
+                    tr("{root} is not reachable now (is the NAS on, this computer on its network?).", root=root)
                 )
                 return
             self.tree.blockSignals(True)
@@ -517,7 +517,7 @@ class SaveDialog(QtWidgets.QDialog):
                 if self._tree_root is None or not core.same_path(root, self._tree_root):
                     self.tree.clear()
                     self._tree_root = root
-                    top = self._folder_item(self.tree, "Project", root, root=True)
+                    top = self._folder_item(self.tree, tr("Project"), root, root=True)
                     self._fill_children(top)
                     top.setExpanded(True)
                 item = self._tree_item(folder) if folder and os.path.isdir(folder) else None
@@ -570,7 +570,7 @@ class SaveDialog(QtWidgets.QDialog):
                 panel_.refresh()
         except Exception as exc:
             item.setText(0, os.path.basename(item.data(0, QtCore.Qt.UserRole) or ""))
-            self.message.setText("The folder could not be renamed: %s" % exc)
+            self.message.setText(tr("The folder could not be renamed: {error}", error=str(exc)))
 
     def _fill_places(self, folder):
         try:
@@ -579,7 +579,7 @@ class SaveDialog(QtWidgets.QDialog):
             for place in locations_ui.all_places():
                 status = locations_ui.status(place)
                 offline = place["kind"] != "local" and status == locations_core.OFFLINE
-                label = place["name"] + (" (offline)" if offline else "")
+                label = tr("{place} (offline)", place=place["name"]) if offline else place["name"]
                 self.place.addItem(label, place["root"])
             self._match_place(folder)
         except Exception as exc:
@@ -604,7 +604,7 @@ class SaveDialog(QtWidgets.QDialog):
     def _pick_location(self):
         try:
             start = self.location.text() or project_folder()
-            path = QtWidgets.QFileDialog.getExistingDirectory(self, "Location", start)
+            path = QtWidgets.QFileDialog.getExistingDirectory(self, tr("Location"), start)
             if path:
                 self.location.setText(path)
         except Exception as exc:
@@ -628,21 +628,21 @@ class SaveDialog(QtWidgets.QDialog):
                 self.tree.setCurrentItem(item)
                 self.tree.editItem(item, 0)
         except Exception as exc:
-            self.message.setText("The folder could not be made: %s" % exc)
+            self.message.setText(tr("The folder could not be made: {error}", error=str(exc)))
 
     def accept(self):
         try:
             name = core.typed_name(self.name.text())
             folder = self.location.text().strip()
             if not name:
-                self.message.setText("Give the design a name.")
+                self.message.setText(tr("Give the design a name."))
                 return
             if not folder:
-                self.message.setText("Choose a folder to save in.")
+                self.message.setText(tr("Choose a folder to save in."))
                 return
             if not core.writable_folder(folder):
                 self.message.setText(
-                    "The folder %s cannot be written. Choose another one." % folder
+                    tr("The folder {folder} cannot be written. Choose another one.", folder=folder)
                 )
                 return
             long = os_files.too_long(folder, name, core.DESIGN_SUFFIX)
@@ -655,8 +655,7 @@ class SaveDialog(QtWidgets.QDialog):
                 doc is not None and core.same_path(path, doc.FileName)
             ):
                 self.message.setText(
-                    "There is already a design called %s in this folder. Choose another name."
-                    % name
+                    tr("There is already a design called {name} in this folder. Choose another name.", name=name)
                 )
                 return
             self.result_path = path
@@ -682,25 +681,25 @@ class VersionDialog(QtWidgets.QDialog):
             label = QtWidgets.QLabel(note)
             label.setWordWrap(True)
             layout.addWidget(label)
-        layout.addWidget(QtWidgets.QLabel("Version Description"))
+        layout.addWidget(QtWidgets.QLabel(tr("Version Description")))
         self.description = QtWidgets.QLineEdit(default)
         self.description.setObjectName("Fission180VersionDescription")
         self.description.setPlaceholderText(
-            placeholder or "What changed in this version (optional). Enter saves."
+            placeholder or tr("What changed in this version (optional). Enter saves.")
         )
         self.description.returnPressed.connect(self.accept)
         layout.addWidget(self.description)
         self.milestone = None
         if milestone:
             # Fusion's save dialog: Milestone marks an important version (a release, a print)
-            self.milestone = QtWidgets.QCheckBox("Milestone")
+            self.milestone = QtWidgets.QCheckBox(tr("Milestone"))
             self.milestone.setObjectName("Fission180VersionMilestone")
             self.milestone.setToolTip(
-                "Mark this version as a milestone: Version History can list only those"
+                tr("Mark this version as a milestone: Version History can list only those")
             )
             layout.addWidget(self.milestone)
         buttons = QtWidgets.QDialogButtonBox()
-        self.save = buttons.addButton("Save", QtWidgets.QDialogButtonBox.AcceptRole)
+        self.save = buttons.addButton(tr("Save"), QtWidgets.QDialogButtonBox.AcceptRole)
         self.save.setObjectName("Fission180VersionSave")
         buttons.addButton(QtWidgets.QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.accept)
@@ -723,21 +722,21 @@ class OlderVersionDialog(QtWidgets.QDialog):
     def __init__(self, doc, path, number):
         super().__init__(_main())
         self.setObjectName("Fission180OlderVersionDialog")
-        self.setWindowTitle("Save")
+        self.setWindowTitle(tr("Save"))
         self.setModal(True)
         self.choice = None
         layout = QtWidgets.QVBoxLayout(self)
         text = QtWidgets.QLabel(
-            "This is v%d of %s, opened read-only. A newer version exists.\n\n"
-            "Make this version the newest (Save As Latest), or save it as a new design."
-            % (number, core.design_name(path))
+            tr("This is v{number} of {design}, opened read-only. A newer version exists.\n\n"
+            "Make this version the newest (Save As Latest), or save it as a new design.", number=number,
+            design=core.design_name(path))
         )
         text.setWordWrap(True)
         layout.addWidget(text)
         buttons = QtWidgets.QDialogButtonBox()
-        latest = buttons.addButton("Save As Latest", QtWidgets.QDialogButtonBox.AcceptRole)
+        latest = buttons.addButton(tr("Save As Latest"), QtWidgets.QDialogButtonBox.AcceptRole)
         latest.setObjectName("Fission180OlderSaveAsLatest")
-        copy = buttons.addButton("Save As New Design", QtWidgets.QDialogButtonBox.ActionRole)
+        copy = buttons.addButton(tr("Save As New Design"), QtWidgets.QDialogButtonBox.ActionRole)
         copy.setObjectName("Fission180OlderSaveAs")
         buttons.addButton(QtWidgets.QDialogButtonBox.Cancel)
         latest.clicked.connect(lambda: self._pick("latest"))
@@ -758,22 +757,22 @@ class DamagedDialog(QtWidgets.QDialog):
     def __init__(self, path, what, opened, versions):
         super().__init__(_main())
         self.setObjectName("Fission180DamagedDialog")
-        self.setWindowTitle("Damaged design")
+        self.setWindowTitle(tr("Damaged design"))
         self.setModal(True)
         self.setMinimumWidth(460)
         self.choice = None
-        words = ["%s is damaged: %s." % (core.design_name(path), what), ""]
+        words = [tr("{design} is damaged: {what}.", design=core.design_name(path), what=what), ""]
         if opened:
             words.append(
-                "What could be read is open, but parts of the design may be missing or empty. "
-                "The file is left as it is: saving asks for a new name."
+                tr("What could be read is open, but parts of the design may be missing or empty. "
+                "The file is left as it is: saving asks for a new name.")
             )
         else:
-            words.append("It could not be opened. The file is left as it is.")
+            words.append(tr("It could not be opened. The file is left as it is."))
         if versions:
-            words += ["", "Version History has %d saved version%s of it." % (versions, "" if versions == 1 else "s")]
+            words += ["", trn("Version History has {n} saved version of it.", "Version History has {n} saved versions of it.", versions)]
         layout = QtWidgets.QVBoxLayout(self)
-        text = QtWidgets.QLabel("\n".join(words))
+        text = QtWidgets.QLabel(tjoin("\n", words))
         text.setWordWrap(True)
         layout.addWidget(text)
         buttons = QtWidgets.QDialogButtonBox()
@@ -781,7 +780,7 @@ class DamagedDialog(QtWidgets.QDialog):
         buttons.rejected.connect(self.reject)
         self.history = None
         if versions:
-            self.history = buttons.addButton("Version History", QtWidgets.QDialogButtonBox.ActionRole)
+            self.history = buttons.addButton(tr("Version History"), QtWidgets.QDialogButtonBox.ActionRole)
             self.history.setObjectName("Fission180DamagedHistory")
             self.history.clicked.connect(self._history)
         layout.addWidget(buttons)
@@ -873,22 +872,22 @@ def must_ask(doc):
     from . import locations_ui
 
     if doc.Name in _damaged:
-        return "it was opened from a damaged file"
+        return tr("it was opened from a damaged file")
     if locations_ui.is_read_only(doc):
-        return "it was opened read-only"
+        return tr("it was opened read-only")
     if locations_ui.changed_elsewhere(doc):
-        return "its file was saved by somebody else since it was opened"
+        return tr("its file was saved by somebody else since it was opened")
     return ""
 
 
 # -- saving ----
-@busy.says(lambda doc, after=None: "Saving %s" % doc.Label)
+@busy.says(lambda doc, after=None: tr("Saving {design}", design=doc.Label))
 def save_design(doc, after=None):
     """Fusion's Save for `doc`: Name + Location for a design without a file, the Version
     Description for a saved one; every save records a version. `after()` runs once the
     save is done (used by Insert Design, which needs a saved owner)."""
     if doc is None:
-        commands.tell("Nothing to save: no design is open.")
+        commands.tell(tr("Nothing to save: no design is open."))
         return
     try:  # a component edited in place: its changes go to its own design first (Fusion)
         from . import edit_in_place_ui
@@ -913,7 +912,7 @@ def save_design(doc, after=None):
         return
     if doc.Name in _damaged:
         commands.tell(
-            "%s was opened from a damaged file: it is saved as a new design." % doc.Label
+            tr("{design} was opened from a damaged file: it is saved as a new design.", design=doc.Label)
         )
         save_design_as(doc, after)
         return
@@ -932,7 +931,7 @@ def save_design(doc, after=None):
     elif ask_description():
         # A recovered design: the description says so unless the user writes another.
         default = RECOVERED_DESCRIPTION if name in _recovered else ""
-        dialog = VersionDialog("Save", default=default, milestone=True)
+        dialog = VersionDialog(tr("Save"), default=default, milestone=True)
         dialog.accepted.connect(
             lambda: _save_version(name, dialog.text(), after, dialog.is_milestone())
         )
@@ -941,11 +940,11 @@ def save_design(doc, after=None):
         _save_version(name, "", after)
 
 
-@busy.says(lambda doc, after=None: "Saving %s" % doc.Label)
+@busy.says(lambda doc, after=None: tr("Saving {design}", design=doc.Label))
 def save_design_as(doc, after=None):
     """Save As: a new design (v1) in the chosen folder; the open design becomes that file."""
     if doc is None:
-        commands.tell("Nothing to save: no design is open.")
+        commands.tell(tr("Nothing to save: no design is open."))
         return
     name = doc.Name  # taken now: the design may be closed while the dialog is open
     dialog = SaveDialog(doc, save_as=True)
@@ -964,7 +963,7 @@ def _mtime(path):
         return 0.0
 
 
-DOC_PARAMS = "User parameter:BaseApp/Preferences/Document"
+DOC_PARAMS = "User parameter:BaseApp/Preferences/Document"  # no-tr
 _direct = set()  # folders where renames are refused: FreeCAD writes the design itself
 
 
@@ -987,7 +986,7 @@ def _renames_refused(folder):
     second = first + "-done"
     try:
         with open(first, "w") as handle:
-            handle.write("Fission 180 checks that files can be renamed here.")
+            handle.write("Fission 180 checks that files can be renamed here.")  # no-tr
         try:
             os.replace(first, second)
         except OSError as exc:
@@ -1018,7 +1017,7 @@ def _write_design(doc, path=None, note=None):
     turns.finish()  # (before it is asked whether the design is as it was saved)
     target = path or doc.FileName
     folder = os.path.dirname(os.path.abspath(target))
-    note = note or "Saving %s…" % core.design_name(target)
+    note = note or tr("Saving {design}…", design=core.design_name(target))
     remote = locations_ui.is_remote(folder)
     if os.path.isdir(folder):
         _renames_refused(folder)
@@ -1026,8 +1025,8 @@ def _write_design(doc, path=None, note=None):
         big = os.path.getsize(doc.FileName) > save_progress.BIG
     except OSError:
         big = False
-    line = "Saving %s" % core.design_name(target)
-    text = "%s to %s" % (line, folder)
+    line = tr("Saving {design}", design=core.design_name(target))
+    text = tr("Saving {design} to {folder}", design=core.design_name(target), folder=folder)
     changed = is_modified(doc)
     if os.path.isfile(target):
         _keep_what_is_there(target, remote)
@@ -1113,30 +1112,32 @@ class SaveFailedDialog(QtWidgets.QDialog):
     def __init__(self, label, path, reason, kept=False):
         super().__init__(_main())
         self.setObjectName("Fission180SaveFailedDialog")
-        self.setWindowTitle("Not saved")
+        self.setWindowTitle(tr("Not saved"))
         self.setModal(True)
         self.setMinimumWidth(460)
         self.choice = None
         layout = QtWidgets.QVBoxLayout(self)
         words = [
-            "%s was NOT saved: %s." % (label, str(reason).rstrip(". ")),
+            tr("{design} was NOT saved: {reason}.", design=label, reason=str(reason).rstrip(". ")),
             "",
-            "Place: %s" % path,
+            tr("Place: {path}", path=path),
             "",
-            "Nothing is lost: your work is still open here"
-            + (", and Fission 180 kept a recovery copy of it on this computer" if kept else "")
-            + ". What was saved there before is unchanged. Make room or check the place and try "
-            "again, or save somewhere else.",
+            tr("Nothing is lost: your work is still open here, and Fission 180 kept a recovery copy of it on this "
+               "computer. What was saved there before is unchanged. Make room or check the place and try again, or "
+               "save somewhere else.")
+            if kept
+            else tr("Nothing is lost: your work is still open here. What was saved there before is unchanged. Make "
+                    "room or check the place and try again, or save somewhere else."),
         ]
-        text = QtWidgets.QLabel("\n".join(words))
+        text = QtWidgets.QLabel(tjoin("\n", words))
         text.setObjectName("Fission180SaveFailedText")
         text.setWordWrap(True)
         layout.addWidget(text)
         buttons = QtWidgets.QDialogButtonBox()
-        again = buttons.addButton("Try Again", QtWidgets.QDialogButtonBox.AcceptRole)
+        again = buttons.addButton(tr("Try Again"), QtWidgets.QDialogButtonBox.AcceptRole)
         again.setObjectName("Fission180SaveFailedAgain")
         again.clicked.connect(lambda: self._pick("again"))
-        other = buttons.addButton("Save Somewhere Else...", QtWidgets.QDialogButtonBox.ActionRole)
+        other = buttons.addButton(tr("Save Somewhere Else..."), QtWidgets.QDialogButtonBox.ActionRole)
         other.setObjectName("Fission180SaveFailedElsewhere")
         other.clicked.connect(lambda: self._pick("elsewhere"))
         buttons.addButton(QtWidgets.QDialogButtonBox.Close)
@@ -1220,16 +1221,16 @@ def _first_save(doc_name, path, after=None, save_as=False):
     when it was saved."""
     doc = _document(doc_name)
     if doc is None or not path:
-        commands.tell("The design was closed before it could be saved.")
+        commands.tell(tr("The design was closed before it could be saved."))
         return False
     was_version = _version_docs.pop(doc_name, None)
     try:
         _pending[doc_name] = (
-            "Saved as a new design from %s" % core.design_name(was_version[0])
+            tr("Saved as a new design from {design}", design=core.design_name(was_version[0]))
             if was_version
             else ""
         )
-        _write_design(doc, path, "Saving %s…" % doc.Label)
+        _write_design(doc, path, tr("Saving {design}…", design=doc.Label))
         _free_now(doc_name)
         _recovered.pop(doc_name, None)
         log("%s %s" % ("saved as a copy:" if save_as else "saved:", path))
@@ -1248,13 +1249,13 @@ def _save_version(doc_name, description, after=None, milestone=False):
     """Save a design where it is, as its next version. True when it was saved."""
     doc = _document(doc_name)
     if doc is None:
-        commands.tell("The design was closed before it could be saved.")
+        commands.tell(tr("The design was closed before it could be saved."))
         return False
     path = doc.FileName
     try:
         _pending[doc_name] = description or ""
         _pending_milestone[doc_name] = bool(milestone)
-        _write_design(doc, None, "Saving a version of %s…" % doc.Label)
+        _write_design(doc, None, tr("Saving a version of {design}…", design=doc.Label))
         if after is not None:
             QtCore.QTimer.singleShot(0, after)
         return True
@@ -1277,7 +1278,7 @@ def save_version_now(doc, description=""):
     _record_now.add(name)
     _pending[name] = description or ""
     try:
-        _write_design(doc, None, "Saving a version of %s…" % doc.Label)
+        _write_design(doc, None, tr("Saving a version of {design}…", design=doc.Label))
     except Exception as exc:
         _not_saved(doc, path, exc, lambda: save_design(_document(name)))
         return False
@@ -1297,10 +1298,10 @@ def save_hidden(doc, path, description=""):
     _record_now.add(name)
     _pending[name] = description
     try:
-        _write_design(doc, path, "Saving %s…" % core.design_name(path))
+        _write_design(doc, path, tr("Saving {design}…", design=core.design_name(path)))
     except Exception as exc:
         warn("saving %s: %s" % (path, exc))
-        commands.tell("%s could not be saved: %s" % (core.design_name(path), exc))
+        commands.tell(tr("{design} could not be saved: {error}", design=core.design_name(path), error=str(exc)))
         return False
     finally:
         _record_now.discard(name)
@@ -1336,7 +1337,7 @@ class _Watch:
                 _not_saved(
                     doc,
                     filename,
-                    design_save.SaveError("the file was cut off (is the disk full?)"),
+                    design_save.SaveError(tr("the file was cut off (is the disk full?)")),
                     lambda name=doc.Name: save_design(_document(name)),
                 )
                 return
@@ -1410,11 +1411,15 @@ def _record(doc_name, label, path, description, milestone=False):
                 store.backend,
             )
         )
-        commands.tell("Saved %s (%s%s)" % (label, info.label, ", milestone" if milestone else ""))
+        commands.tell(
+            tr("Saved {design} ({version}, milestone)", design=label, version=info.label)
+            if milestone
+            else tr("Saved {design} ({version})", design=label, version=info.label)
+        )
         _refresh_views(path)
     except Exception as exc:
         warn("the save worked but its version could not be recorded: %s" % exc)
-        commands.tell("Saved, but the version could not be recorded: %s" % exc)
+        commands.tell(tr("Saved, but the version could not be recorded: {error}", error=str(exc)))
     finally:
         if saved is not None:
             saved.done()
@@ -1427,7 +1432,7 @@ def _record_in(store, label, path, description, milestone, saved):
 
     source = saved.source if saved is not None else None
     sha1 = saved.sha1 if saved is not None else None
-    with save_progress.Window("Keeping this version of %s" % label) as window:
+    with save_progress.Window(tr("Keeping this version of {design}", design=label)) as window:
         return window.run(
             lambda report, _stopped: store.record(
                 description, milestone=milestone, source=source, sha1=sha1, report=report
@@ -1472,8 +1477,8 @@ def _check_links(doc_name):
             return
         if broken:
             commands.tell(
-                "%d linked design(s) were not found (%s). Right-click it in the browser > Find "
-                "Design to say where it is now." % (len(broken), ", ".join(broken))
+                tr("{count} linked design(s) were not found ({names}). Right-click it in the browser > Find "
+                "Design to say where it is now.", count=len(broken), names=", ".join(broken))
             )
     except Exception as exc:
         warn("checking links: %s" % exc)
@@ -1487,7 +1492,7 @@ def number_to_info(path, number):
     return None
 
 
-MILESTONE_MARK = "\u2691 Milestone"  # a flag: Fusion marks milestones in the version list
+MILESTONE_MARK = "\u2691 " + tr("Milestone")  # a flag: Fusion marks milestones in the version list
 
 
 class HistoryDialog(QtWidgets.QDialog):
@@ -1499,13 +1504,13 @@ class HistoryDialog(QtWidgets.QDialog):
         super().__init__(_main())
         self.setObjectName("Fission180HistoryDialog")
         self.path = path
-        self.setWindowTitle("Version History: %s" % core.design_name(path))
+        self.setWindowTitle(tr("Version History: {design}", design=core.design_name(path)))
         self.resize(640, 360)
         layout = QtWidgets.QVBoxLayout(self)
         self.table = QtWidgets.QTableWidget(0, 5)
         self.table.setObjectName("Fission180HistoryTable")
         self.table.setHorizontalHeaderLabels(
-            ["Version", "Date", "Description", "Size", "Milestone"]
+            [tr("Version"), tr("Date"), tr("Description"), tr("Size", about="of a file, in bytes"), tr("Milestone")]
         )
         self.table.horizontalHeader().setStretchLastSection(False)
         self.table.horizontalHeader().setSectionResizeMode(2, QtWidgets.QHeaderView.Stretch)
@@ -1516,29 +1521,29 @@ class HistoryDialog(QtWidgets.QDialog):
         self.table.itemDoubleClicked.connect(lambda _item: self.open_selected())
         self.table.itemSelectionChanged.connect(self._selection_changed)
         layout.addWidget(self.table)
-        self.only = QtWidgets.QCheckBox("Milestones only")
+        self.only = QtWidgets.QCheckBox(tr("Milestones only"))
         self.only.setObjectName("Fission180HistoryMilestonesOnly")
-        self.only.setToolTip("List only the versions marked as milestones")
+        self.only.setToolTip(tr("List only the versions marked as milestones"))
         self.only.toggled.connect(lambda _on: self.refresh())
         layout.addWidget(self.only)
         self.note = QtWidgets.QLabel("")
         self.note.setWordWrap(True)
         layout.addWidget(self.note)
         buttons = QtWidgets.QDialogButtonBox()
-        self.open_button = buttons.addButton("Open", QtWidgets.QDialogButtonBox.ActionRole)
+        self.open_button = buttons.addButton(tr("Open"), QtWidgets.QDialogButtonBox.ActionRole)
         self.open_button.setObjectName("Fission180HistoryOpen")
-        self.open_button.setToolTip("Open this version read-only, in its own tab")
-        self.promote_button = buttons.addButton("Promote", QtWidgets.QDialogButtonBox.ActionRole)
+        self.open_button.setToolTip(tr("Open this version read-only, in its own tab"))
+        self.promote_button = buttons.addButton(tr("Promote"), QtWidgets.QDialogButtonBox.ActionRole)
         self.promote_button.setObjectName("Fission180HistoryPromote")
-        self.promote_button.setToolTip("Make this version the newest (Save As Latest)")
-        self.compare_button = buttons.addButton("Compare", QtWidgets.QDialogButtonBox.ActionRole)
+        self.promote_button.setToolTip(tr("Make this version the newest (Save As Latest)"))
+        self.compare_button = buttons.addButton(tr("Compare"), QtWidgets.QDialogButtonBox.ActionRole)
         self.compare_button.setObjectName("Fission180HistoryCompare")
-        self.compare_button.setToolTip("What differs between this version and the newest")
+        self.compare_button.setToolTip(tr("What differs between this version and the newest"))
         self.milestone_button = buttons.addButton(
-            "Mark as Milestone", QtWidgets.QDialogButtonBox.ActionRole
+            tr("Mark as Milestone"), QtWidgets.QDialogButtonBox.ActionRole
         )
         self.milestone_button.setObjectName("Fission180HistoryMilestone")
-        self.milestone_button.setToolTip("Mark this version as a milestone, or take the mark off")
+        self.milestone_button.setToolTip(tr("Mark this version as a milestone, or take the mark off"))
         self.milestone_button.clicked.connect(self.toggle_milestone)
         buttons.addButton(QtWidgets.QDialogButtonBox.Close)
         self.open_button.clicked.connect(self.open_selected)
@@ -1559,17 +1564,17 @@ class HistoryDialog(QtWidgets.QDialog):
                 v for v in self.all_versions if v.milestone or not self.only.isChecked()
             ]
             where = (
-                "Versions are git commits in the project folder."
+                tr("Versions are git commits in the project folder.")
                 if store.backend == "git"
-                else "Versions are copies in %s." % store.folder
+                else tr("Versions are copies in {folder}.", folder=store.folder)
             )
         except Exception as exc:
             self.versions = self.all_versions = []
-            where = "The versions could not be read: %s" % exc
+            where = tr("The versions could not be read: {error}", error=str(exc))
         self.table.setRowCount(len(self.versions))
         for row, info in enumerate(self.versions):
             cells = [
-                info.label + ("  (current)" if info.current else ""),
+                tr("{version}  (current)", version=info.label) if info.current else info.label,
                 core.pretty_time(info.time),
                 info.description,
                 core.human_size(info.size),
@@ -1589,29 +1594,33 @@ class HistoryDialog(QtWidgets.QDialog):
             if keep is None or not self.select_version(keep.number):
                 self.table.selectRow(0)
             self.note.setText(
-                "%d version(s), %d milestone(s). %s%s"
-                % (len(self.all_versions), marked, where, self._also_kept(store))
+                tjoin(
+                    " ",
+                    [
+                        tr("{count} version(s), {marked} milestone(s).", count=len(self.all_versions), marked=marked),
+                        where,
+                        *self._also_kept(store),
+                    ],
+                )
             )
         elif self.all_versions:
             self.note.setText(
-                "No milestones yet: select a version and Mark as Milestone (or tick Milestone "
-                "when saving)."
+                tr("No milestones yet: select a version and Mark as Milestone (or tick Milestone "
+                "when saving).")
             )
         else:
-            self.note.setText("No versions yet: the first save makes v1. %s" % where)
+            self.note.setText(tjoin(" ", [tr("No versions yet: the first save makes v1."), where]))
         self._selection_changed()
 
     def _also_kept(self, store):
-        """Versions git could not take were kept as copies beside the design: say where."""
+        """[a sentence]: versions git could not take were kept as copies beside the design, and where. Or []."""
         if store.backend != "git":
-            return ""
+            return []
         copies = core.PlainStore(self.path)
         found = copies.count() if os.path.isdir(copies.folder) else 0
-        return (
-            (" %d more, that git could not take, are copies in %s." % (found, copies.folder))
-            if found
-            else ""
-        )
+        if not found:
+            return []
+        return [tr("{count} more, that git could not take, are copies in {folder}.", count=found, folder=copies.folder)]
 
     def selected(self):
         rows = {i.row() for i in self.table.selectedIndexes()}
@@ -1634,7 +1643,7 @@ class HistoryDialog(QtWidgets.QDialog):
         self.compare_button.setEnabled(info is not None and len(self.all_versions) > 1)
         self.milestone_button.setEnabled(info is not None)
         self.milestone_button.setText(
-            "Remove Milestone" if info is not None and info.milestone else "Mark as Milestone"
+            tr("Remove Milestone") if info is not None and info.milestone else tr("Mark as Milestone")
         )
 
     def toggle_milestone(self):
@@ -1666,7 +1675,7 @@ class HistoryDialog(QtWidgets.QDialog):
 
 def show_history(path, milestones_only=False):
     if not path:
-        commands.tell("Save the design first: its version history starts with the first save.")
+        commands.tell(tr("Save the design first: its version history starts with the first save."))
         return None
     dialog = _show(HistoryDialog(path), "history:" + path)
     if milestones_only and dialog is not None:
@@ -1684,18 +1693,15 @@ def set_milestone(path, info, on=True):
             % (info.label, core.design_name(path), "is a milestone" if on else "is no milestone")
         )
         commands.tell(
-            "%s of %s %s."
-            % (
-                info.label,
-                core.design_name(path),
-                "marked as a milestone" if on else "is no longer a milestone",
-            )
+            tr("{version} of {design} marked as a milestone.", version=info.label, design=core.design_name(path))
+            if on
+            else tr("{version} of {design} is no longer a milestone.", version=info.label, design=core.design_name(path))
         )
         _refresh_views(path)
         return True
     except Exception as exc:
         warn("milestone: %s" % exc)
-        commands.tell("The milestone could not be set: %s" % exc)
+        commands.tell(tr("The milestone could not be set: {error}", error=str(exc)))
         return False
 
 
@@ -1725,7 +1731,7 @@ def open_version(path, info):
             ):
                 App.setActiveDocument(name)
                 commands.tell(
-                    "%s of %s is already open (read-only)." % (info.label, core.design_name(path))
+                    tr("{version} of {design} is already open (read-only).", version=info.label, design=core.design_name(path))
                 )
                 return App.getDocument(name)
         name = "%s %s%s" % (core.design_name(path), info.label, core.DESIGN_SUFFIX)
@@ -1741,13 +1747,13 @@ def open_version(path, info):
             pass
         log("opened %s of %s read-only (%s)" % (info.label, core.design_name(path), file))
         commands.tell(
-            "%s opened read-only. Save is blocked here: use Promote to make it the newest "
-            "version, or Save As for a new design." % info.label
+            tr("{version} opened read-only. Save is blocked here: use Promote to make it the newest "
+            "version, or Save As for a new design.", version=info.label)
         )
         return doc
     except Exception as exc:
         warn("could not open %s: %s" % (info.label, exc))
-        commands.tell("The version could not be opened: %s" % exc)
+        commands.tell(tr("The version could not be opened: {error}", error=str(exc)))
         return None
 
 
@@ -1755,21 +1761,21 @@ def promote(path, info, from_doc=None):
     """Fusion's Save As Latest: ask for a description, then make `info` the newest version
     (recorded as a new number; the later versions stay). The open design is reloaded."""
     if info is None:
-        commands.tell("That version was not found.")
+        commands.tell(tr("That version was not found."))
         return
     name = core.design_name(path)
     current = doc_for_file(path)
     if current is not None and is_modified(current):
         commands.tell(
-            "%s has unsaved changes. Save them first (Ctrl+S, they become a version), or "
-            "close it without saving, then promote." % name
+            tr("{design} has unsaved changes. Save them first (Ctrl+S, they become a version), or "
+            "close it without saving, then promote.", design=name)
         )
         return
     dialog = VersionDialog(
-        "Save As Latest",
-        note="You are saving %s of %s as the latest version. The later versions stay in "
-        "the history." % (info.label, name),
-        default="Promoted %s" % info.label,
+        tr("Save As Latest"),
+        note=tr("You are saving {version} of {design} as the latest version. The later versions stay in "
+        "the history.", version=info.label, design=name),
+        default=tr("Promoted {version}", version=info.label),
     )
     dialog.accepted.connect(lambda: _promote_now(path, info, dialog.text(), from_doc))
     _show(dialog, "promote:" + path)
@@ -1780,7 +1786,7 @@ def _promote_now(path, info, description, from_doc=None):
         current = doc_for_file(path)
         if current is not None:
             if is_modified(current):
-                commands.tell("Save or close %s first." % current.Label)
+                commands.tell(tr("Save or close {design} first.", design=current.Label))
                 return
             App.closeDocument(current.Name)
         new = store_of(path).promote(info, description)
@@ -1796,11 +1802,11 @@ def _promote_now(path, info, description, from_doc=None):
         except Exception:
             pass
         log("promoted %s of %s: now %s" % (info.label, core.design_name(path), new.label))
-        commands.tell("%s is now the newest version (%s)." % (info.label, new.label))
+        commands.tell(tr("{version} is now the newest version ({new}).", version=info.label, new=new.label))
         _refresh_views(path)
     except Exception as exc:
         warn("promote failed: %s" % exc)
-        commands.tell("The version could not be promoted: %s" % exc)
+        commands.tell(tr("The version could not be promoted: {error}", error=str(exc)))
 
 
 # -- comparing two versions ----
@@ -1893,7 +1899,7 @@ class CompareDialog(QtWidgets.QDialog):
     def __init__(self, path, a, b):
         super().__init__(_main())
         self.setObjectName("Fission180CompareDialog")
-        self.setWindowTitle("Compare %s and %s" % (a.label, b.label))
+        self.setWindowTitle(tr("Compare {first} and {second}", first=a.label, second=b.label))
         self.resize(520, 300)
         layout = QtWidgets.QVBoxLayout(self)
         self.table = QtWidgets.QTableWidget(0, 3)
@@ -1944,7 +1950,7 @@ class CompareDialog(QtWidgets.QDialog):
             return rows
         except Exception as exc:
             warn("compare: %s" % exc)
-            return [("Could not compare", str(exc), "", False)]
+            return [(tr("Could not compare"), str(exc), "", False)]
 
     def _show_rows(self):
         self.table.setRowCount(len(self.rows))
@@ -1961,9 +1967,9 @@ class CompareDialog(QtWidgets.QDialog):
             changed += 1 if differs else 0
         self.table.resizeColumnsToContents()
         self.note.setText(
-            "%d of %d rows differ." % (changed, len(self.rows))
+            tr("{changed} of {count} rows differ.", changed=changed, count=len(self.rows))
             if self.rows
-            else "Nothing to compare."
+            else tr("Nothing to compare.")
         )
 
 
@@ -1992,7 +1998,7 @@ class CompareFilesDialog(CompareDialog):
             return _compared(*summaries)
         except Exception as exc:
             warn("compare: %s" % exc)
-            return [("Could not compare", str(exc), "", False)]
+            return [(tr("Could not compare"), str(exc), "", False)]
 
 
 def _compared(first, second):
@@ -2160,7 +2166,7 @@ class Recovery:
         )
 
     def _work_ended(self):
-        turns.soon(lambda: self.moment(True), key="recovery copy", shows=True)  # (its picture and what follows it first)
+        turns.soon(lambda: self.moment(True), key="recovery copy", shows=True)  # no-tr (its picture and what follows it first)
 
     def _state_changed(self, state):
         if state != QtCore.Qt.ApplicationActive:
@@ -2343,8 +2349,8 @@ class Recovery:
             self.told.add(name)
             why = design_save.words(exc) if isinstance(exc, OSError) else exc
             commands.tell(
-                "No recovery copy of %s could be kept (%s): save it yourself (Ctrl+S)."
-                % (label, str(why).rstrip(". "))
+                tr("No recovery copy of {design} could be kept ({reason}): save it yourself (Ctrl+S).", design=label,
+                   reason=str(why).rstrip(". "))
             )
         try:
             os.remove(tmp)
@@ -2453,8 +2459,8 @@ def _interval_words(ms):
     seconds = int(round(ms / 1000.0))
     if seconds % 60 == 0:
         minutes = seconds // 60
-        return "%d minute%s" % (minutes, "" if minutes == 1 else "s")
-    return "%d seconds" % seconds
+        return "%d minute%s" % (minutes, "" if minutes == 1 else "s")  # no-tr
+    return "%d seconds" % seconds  # no-tr
 
 
 def _saved_since(entry):
@@ -2483,31 +2489,31 @@ class RecoverDialog(QtWidgets.QDialog):
     def __init__(self, entries):
         super().__init__(_main())
         self.setObjectName("Fission180RecoverDialog")
-        self.setWindowTitle("Recover unsaved work?")
+        self.setWindowTitle(tr("Recover unsaved work?"))
         self.setModal(True)
         self.resize(560, 320)
         self.entries = entries
         layout = QtWidgets.QVBoxLayout(self)
         text = QtWidgets.QLabel(
-            "Fission 180 did not close properly last time. These designs had unsaved changes; "
-            "a recovery copy of each was kept. Tick the ones to open."
+            tr("Fission 180 did not close properly last time. These designs had unsaved changes; "
+            "a recovery copy of each was kept. Tick the ones to open.")
         )
         text.setWordWrap(True)
         layout.addWidget(text)
         self.list = QtWidgets.QListWidget()
         self.list.setObjectName("Fission180RecoverList")
         for entry in entries:
-            where = entry["file_name"] or "never saved"
+            notes = [entry["file_name"] or tr("never saved")]
             if entry.get("live"):
-                where += "; open in another Fission 180 window now"
+                notes.append(tr("open in another Fission 180 window now"))
             if not entry.get("whole", True):
-                where += "; damaged, only a part can be read"
+                notes.append(tr("damaged, only a part can be read"))
             if entry.get("newer"):
-                where += "; the design was saved again after this copy, on %s" % time.strftime(
-                    "%Y-%m-%d %H:%M", time.localtime(_mtime(entry["file_name"]))
-                )
+                again = time.strftime("%Y-%m-%d %H:%M", time.localtime(_mtime(entry["file_name"])))
+                notes.append(tr("the design was saved again after this copy, on {date}", date=again))
             item = QtWidgets.QListWidgetItem(
-                "%s    (%s, %s)" % (entry["label"], core.pretty_time(entry["saved"]), where)
+                tfmt("{design}    ({date}, {notes})", design=entry["label"], date=core.pretty_time(entry["saved"]),
+                     notes=tjoin("; ", notes))
             )
             item.setFlags(item.flags() | QtCore.Qt.ItemIsUserCheckable)
             item.setCheckState(
@@ -2520,14 +2526,14 @@ class RecoverDialog(QtWidgets.QDialog):
             self.list.addItem(item)
         layout.addWidget(self.list)
         buttons = QtWidgets.QDialogButtonBox()
-        self.recover = buttons.addButton("Recover", QtWidgets.QDialogButtonBox.AcceptRole)
+        self.recover = buttons.addButton(tr("Recover"), QtWidgets.QDialogButtonBox.AcceptRole)
         self.recover.setObjectName("Fission180RecoverOpen")
-        self.delete = buttons.addButton("Delete", QtWidgets.QDialogButtonBox.DestructiveRole)
+        self.delete = buttons.addButton(tr("Delete"), QtWidgets.QDialogButtonBox.DestructiveRole)
         self.delete.setObjectName("Fission180RecoverDelete")
-        self.delete.setToolTip("Throw the ticked recovery copies away")
-        later = buttons.addButton("Later", QtWidgets.QDialogButtonBox.RejectRole)
+        self.delete.setToolTip(tr("Throw the ticked recovery copies away"))
+        later = buttons.addButton(tr("Later"), QtWidgets.QDialogButtonBox.RejectRole)
         later.setObjectName("Fission180RecoverLater")
-        later.setToolTip("Keep the copies; File menu > Recover Documents shows them again")
+        later.setToolTip(tr("Keep the copies; File menu > Recover Documents shows them again"))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         self.delete.clicked.connect(self._delete)
@@ -2632,14 +2638,16 @@ def recover_entry(entry):
 
         # (the designs linked in it are as their files say, before a first save of it, and in one message with this one)
         linked = design_insert.bring_up(doc)
-        commands.tell(
-            "%s recovered. Press Ctrl+S to save it%s.%s"
-            % (doc.Label, " back into its file" if original else "", " " + linked if linked else "")
+        said = (
+            tr("{design} recovered. Press Ctrl+S to save it back into its file.", design=doc.Label)
+            if original
+            else tr("{design} recovered. Press Ctrl+S to save it.", design=doc.Label)
         )
+        commands.tell(tjoin(" ", [said, linked]) if linked else said)
         return doc
     except Exception as exc:
         warn("could not recover %s: %s" % (entry.get("label"), exc))
-        commands.tell("The recovery copy could not be opened: %s" % exc)
+        commands.tell(tr("The recovery copy could not be opened: {error}", error=str(exc)))
         return None
 
 
@@ -2702,7 +2710,7 @@ def recover_documents():
     recovery = _state["recovery"]
     entries = recovery.leftovers() if recovery is not None else []
     if not entries:
-        commands.tell("No unsaved work to recover: every design was saved or closed properly.")
+        commands.tell(tr("No unsaved work to recover: every design was saved or closed properly."))
         return None
     return _show(RecoverDialog(entries), "recover")
 
@@ -2718,25 +2726,24 @@ class MoveCopyDialog(QtWidgets.QDialog):
         self.path = path
         self.is_folder = os.path.isdir(path)  # (wave 7: a folder moves or copies whole)
         self.setObjectName("Fission180MoveCopyDialog")
-        verb = "Move" if kind == "move" else "Copy"
         name = (
             os.path.basename(os.path.normpath(path)) if self.is_folder else core.design_name(path)
         )
-        self.setWindowTitle("%s %s" % (verb, name))
+        self.setWindowTitle(tr("Move {name}", name=name) if kind == "move" else tr("Copy {name}", name=name))
         self.setModal(True)
         self.setMinimumWidth(420)
         layout = QtWidgets.QVBoxLayout(self)
         if self.is_folder:
             words = (
-                "Move the folder %s and everything in it to:" % name
+                tr("Move the folder {name} and everything in it to:", name=name)
                 if kind == "move"
-                else "Copy the folder %s to (its designs become separate designs, v1):" % name
+                else tr("Copy the folder {name} to (its designs become separate designs, v1):", name=name)
             )
         else:
             words = (
-                "Move %s and its versions to:" % name
+                tr("Move {name} and its versions to:", name=name)
                 if kind == "move"
-                else "Copy %s to (the copy is a separate design, v1):" % name
+                else tr("Copy {name} to (the copy is a separate design, v1):", name=name)
             )
         text = QtWidgets.QLabel(words)
         text.setWordWrap(True)
@@ -2745,14 +2752,14 @@ class MoveCopyDialog(QtWidgets.QDialog):
         self.list.setObjectName("Fission180MoveCopyFolders")
         layout.addWidget(self.list)
         row = QtWidgets.QHBoxLayout()
-        self.new_folder = QtWidgets.QPushButton("New Folder")
+        self.new_folder = QtWidgets.QPushButton(tr("New Folder"))
         self.new_folder.setObjectName("Fission180MoveCopyNewFolder")
         self.new_folder.clicked.connect(self._make_folder)
         row.addWidget(self.new_folder)
         row.addStretch(1)
         layout_items.add_layout(layout, row)
         buttons = QtWidgets.QDialogButtonBox()
-        self.ok = buttons.addButton(verb, QtWidgets.QDialogButtonBox.AcceptRole)
+        self.ok = buttons.addButton(tr("Move") if kind == "move" else tr("Copy"), QtWidgets.QDialogButtonBox.AcceptRole)
         self.ok.setObjectName("Fission180MoveCopyOk")
         buttons.addButton(QtWidgets.QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.accept)
@@ -2773,7 +2780,7 @@ class MoveCopyDialog(QtWidgets.QDialog):
             item = QtWidgets.QListWidgetItem(ui_icon("folder"), label)
             item.setData(QtCore.Qt.UserRole, folder)
             if self.kind == "move" and core.same_path(folder, here):
-                item.setText(label + "  (here now)")
+                item.setText(tr("{folder}  (here now)", folder=label))
             self.list.addItem(item)
             if select and core.same_path(folder, select):
                 self.list.setCurrentItem(item)
@@ -2803,7 +2810,7 @@ class MoveCopyDialog(QtWidgets.QDialog):
                 panel_.refresh()
         except Exception as exc:
             warn("new folder: %s" % exc)
-            commands.tell("The folder could not be made: %s" % exc)
+            commands.tell(tr("The folder could not be made: {error}", error=str(exc)))
 
 
 def _has_views(doc):
@@ -2850,8 +2857,8 @@ def _users_text(path):
         name = core.design_name(other)
         if name not in names:
             names.append(name)
-    shown = ", ".join(names[:6])
-    return names, shown + (" and %d more" % (len(names) - 6) if len(names) > 6 else "")
+    first = ", ".join(names[:6])
+    return names, tr("{names} and {count} more", names=first, count=len(names) - 6) if len(names) > 6 else first
 
 
 def _open_referrers(path):
@@ -2884,18 +2891,13 @@ def move_design(path, folder):
             if not _has_views(loaded) and not is_modified(loaded):
                 App.closeDocument(loaded.Name)  # read for a link that is gone: not in use
             else:
-                commands.tell("Close %s before moving it." % name)
+                commands.tell(tr("Close {name} before moving it.", name=name))
                 return None
         if users:
             commands.tell(
-                "Close %s first: %s use%s %s, and %s pointed at its new place."
-                % (
-                    ", ".join(users),
-                    "they" if len(users) > 1 else "it",
-                    "" if len(users) > 1 else "s",
-                    name,
-                    "they are" if len(users) > 1 else "it is",
-                )
+                trn("Close {names} first: it uses {design}, and it is pointed at its new place.",
+                    "Close {names} first: they use {design}, and they are pointed at its new place.",
+                    len(users), names=", ".join(users), design=name)
             )
             return None
         new, updated = core.move_design(
@@ -2911,32 +2913,21 @@ def move_design(path, folder):
             "moved %s to %s%s" % (path, new, ("; updated " + ", ".join(updated)) if updated else "")
         )
         commands.tell(
-            "%s moved to %s with its versions%s."
-            % (
-                name,
-                where,
-                (
-                    (
-                        " (%s now point%s there)"
-                        % (
-                            ", ".join(core.design_name(u) for u in updated),
-                            "" if len(updated) > 1 else "s",
-                        )
-                    )
-                    if updated
-                    else ""
-                ),
-            )
+            trn("{design} moved to {folder} with its versions ({names} now points there).",
+                "{design} moved to {folder} with its versions ({names} now point there).",
+                len(updated), design=name, folder=where, names=", ".join(core.design_name(u) for u in updated))
+            if updated
+            else tr("{design} moved to {folder} with its versions.", design=name, folder=where)
         )
         _refresh_views(new)
         return new
     except core.StoreError as exc:  # refused with the reason (a name taken, the same folder)
         log("move refused: %s" % exc)
-        commands.tell("Could not move: %s" % exc)
+        commands.tell(tr("Could not move: {error}", error=str(exc)))
         return None
     except Exception as exc:
         warn("move: %s" % exc)
-        commands.tell("Could not move: %s" % exc)
+        commands.tell(tr("Could not move: {error}", error=str(exc)))
         return None
 
 
@@ -2963,7 +2954,7 @@ def copy_design(path, folder):
         source = doc_for_file(path)
         if source is not None and is_modified(source):
             commands.tell(
-                "%s has unsaved changes: only its saved file is copied." % core.design_name(path)
+                tr("{design} has unsaved changes: only its saved file is copied.", design=core.design_name(path))
             )
         new = core.copy_design(path, folder)
         info = None
@@ -2971,30 +2962,38 @@ def copy_design(path, folder):
             listed = store_of(path).versions()
             number = listed[-1].number if listed else 0
             info = store_of(new).record(
-                "Copy of %s%s" % (core.design_name(path), (" v%d" % number) if number else "")
+                tr("Copy of {design} v{number}", design=core.design_name(path), number=number)
+                if number
+                else tr("Copy of {design}", design=core.design_name(path))
             )
         except Exception as exc:
             warn("the copy's first version could not be recorded: %s" % exc)
         log("copied %s to %s" % (path, new))
+        name, made = core.design_name(path), core.design_name(new)
+        where = os.path.basename(os.path.normpath(folder)) or folder
         commands.tell(
-            "%s copied to %s as %s%s."
-            % (
-                core.design_name(path),
-                os.path.basename(os.path.normpath(folder)) or folder,
-                core.design_name(new),
-                " (%s)" % info.label if info is not None else "",
-            )
+            tr("{design} copied to {folder} as {copy} ({version}).", design=name, folder=where, copy=made,
+               version=info.label)
+            if info is not None
+            else tr("{design} copied to {folder} as {copy}.", design=name, folder=where, copy=made)
         )
         _refresh_views(new)
         return new
     except core.StoreError as exc:
         log("copy refused: %s" % exc)
-        commands.tell("Could not copy: %s" % exc)
+        commands.tell(tr("Could not copy: {error}", error=str(exc)))
         return None
     except Exception as exc:
         warn("copy: %s" % exc)
-        commands.tell("Could not copy: %s" % exc)
+        commands.tell(tr("Could not copy: {error}", error=str(exc)))
         return None
+
+
+def _gone(path):
+    """The words for a design whose file is no longer where it was."""
+    if not path:
+        return tr("The design is not there any more.")
+    return tr("{file} is not there any more.", file=os.path.basename(path))
 
 
 def delete_design(path, root=None, parent=None):
@@ -3008,7 +3007,7 @@ def delete_design(path, root=None, parent=None):
     in the trash folder, or None."""
     try:
         if not path or not os.path.exists(path):
-            commands.tell("%s is not there any more." % os.path.basename(path or "The design"))
+            commands.tell(_gone(path))
             return None
         cad = core.is_cad_file(path)
         name = os.path.basename(path) if cad else core.design_name(path)
@@ -3020,20 +3019,24 @@ def delete_design(path, root=None, parent=None):
         using, using_text = ([], "") if cad else _users_text(path)
         shown = doc is not None and _has_views(doc)
         lines = [
-            "Move %s to the trash folder?" % name,
+            tr("Move {name} to the trash folder?", name=name),
             "",
-            "It goes to %s, where you can take it back with the file manager." % trash,
+            tr("It goes to {trash}, where you can take it back with the file manager.", trash=trash),
         ]
         if shown:
-            lost = " and its unsaved changes are lost" if is_modified(doc) else ""
-            lines += ["", "It is open: its tab will be closed%s." % lost]
+            lines += [
+                "",
+                tr("It is open: its tab will be closed and its unsaved changes are lost.")
+                if is_modified(doc)
+                else tr("It is open: its tab will be closed."),
+            ]
         if using:
             lines += [
                 "",
-                "%s use%s it: %s link to it will be broken."
-                % (using_text, "" if len(using) > 1 else "s", "their" if len(using) > 1 else "its"),
+                trn("{names} uses it: its link to it will be broken.",
+                    "{names} use it: their link to it will be broken.", len(using), names=using_text),
             ]
-        if not _ask_delete(parent, name, "\n".join(lines)):
+        if not _ask_delete(parent, name, tjoin("\n", lines)):
             return None
         if doc is not None and (shown or not users):
             close_without_asking(doc)  # (a design read only for another one's link stays)
@@ -3045,12 +3048,12 @@ def delete_design(path, root=None, parent=None):
             home_ui.forget_file(path)
         except Exception as exc:
             warn("home: %s" % exc)
-        commands.tell("%s is in the trash folder (%s)." % (name, trash))
+        commands.tell(tr("{name} is in the trash folder ({trash}).", name=name, trash=trash))
         _refresh_views()
         return target
     except Exception as exc:
         warn("delete: %s" % exc)
-        commands.tell("Could not delete: %s" % exc)
+        commands.tell(tr("Could not delete: {error}", error=str(exc)))
         return None
 
 
@@ -3074,19 +3077,22 @@ def _folder_refusal(folder, verb):
             (opened if _has_views(doc) or is_modified(doc) else unseen).append(doc)
     if opened:
         labels = [doc.Label for doc in opened]
-        return "Close %s first: %s in %s." % (
-            ", ".join(labels),
-            "it is" if len(labels) == 1 else "they are",
-            name,
-        )
+        return trn("Close {names} first: it is in {folder}.", "Close {names} first: they are in {folder}.",
+                   len(labels), names=", ".join(labels), folder=name)
     users = _open_referrers(folder)
     if users:
-        return "Close %s first: %s designs of %s, and %s needs them where they are." % (
-            ", ".join(users),
-            "it uses" if len(users) == 1 else "they use",
-            name,
-            verb,
-        )
+        named = {"names": ", ".join(users), "folder": name}
+        if verb == "renaming":
+            return trn("Close {names} first: it uses designs of {folder}, and renaming needs them where they are.",
+                       "Close {names} first: they use designs of {folder}, and renaming needs them where they are.",
+                       len(users), **named)
+        if verb == "moving":
+            return trn("Close {names} first: it uses designs of {folder}, and moving needs them where they are.",
+                       "Close {names} first: they use designs of {folder}, and moving needs them where they are.",
+                       len(users), **named)
+        return trn("Close {names} first: it uses designs of {folder}, and deleting needs them where they are.",
+                   "Close {names} first: they use designs of {folder}, and deleting needs them where they are.",
+                   len(users), **named)
     for doc in unseen:  # (read for the links of a design that is closed by now: not in use)
         App.closeDocument(doc.Name)
     return ""
@@ -3102,13 +3108,8 @@ def rename_folder(folder, target):
     log("renamed the folder %s to %s" % (folder, target))
     if updated:
         commands.tell(
-            "%s: %d other design%s now point%s to it."
-            % (
-                os.path.basename(target),
-                len(updated),
-                "" if len(updated) == 1 else "s",
-                "s" if len(updated) == 1 else "",
-            )
+            trn("{folder}: {n} other design now points to it.", "{folder}: {n} other designs now point to it.",
+                len(updated), folder=os.path.basename(target))
         )
 
 
@@ -3133,7 +3134,7 @@ def move_folder(folder, target_parent):
         name = os.path.basename(os.path.normpath(folder))
         refusal = dp.folder_refusal(folder, target_parent, "move")
         if refusal:
-            commands.tell("Could not move: %s" % refusal)
+            commands.tell(tr("Could not move: {error}", error=refusal))
             return None
         if _folder_in_use(folder, "moving"):
             return None
@@ -3142,24 +3143,22 @@ def move_folder(folder, target_parent):
         log("moved the folder %s to %s" % (folder, target))
         where = os.path.basename(os.path.normpath(target_parent)) or target_parent
         commands.tell(
-            "%s moved to %s with %d design%s%s."
-            % (
-                name,
-                where,
-                len(moved),
-                "" if len(moved) == 1 else "s",
-                (" (%d other designs now point there)" % len(updated)) if updated else "",
-            )
+            trn("{name} moved to {folder} with {n} design ({others} other designs now point there).",
+                "{name} moved to {folder} with {n} designs ({others} other designs now point there).",
+                len(moved), name=name, folder=where, others=len(updated))
+            if updated
+            else trn("{name} moved to {folder} with {n} design.", "{name} moved to {folder} with {n} designs.",
+                     len(moved), name=name, folder=where)
         )
         _refresh_views()
         return target
     except core.StoreError as exc:
         log("folder move refused: %s" % exc)
-        commands.tell("Could not move: %s" % exc)
+        commands.tell(tr("Could not move: {error}", error=str(exc)))
         return None
     except Exception as exc:
         warn("folder move: %s" % exc)
-        commands.tell("Could not move: %s" % exc)
+        commands.tell(tr("Could not move: {error}", error=str(exc)))
         return None
 
 
@@ -3172,7 +3171,7 @@ def copy_folder(folder, target_parent):
         name = os.path.basename(os.path.normpath(folder))
         refusal = dp.folder_refusal(folder, target_parent, "copy")
         if refusal:
-            commands.tell("Could not copy: %s" % refusal)
+            commands.tell(tr("Could not copy: {error}", error=refusal))
             return None
         os.makedirs(target_parent, exist_ok=True)
         new_name = core.unique_name(target_parent, name)
@@ -3183,27 +3182,23 @@ def copy_folder(folder, target_parent):
         for design, there in plan["designs"]:
             new = core.copy_design(design, there)
             try:
-                store_of(new).record("Copy of %s" % core.design_name(design))
+                store_of(new).record(tr("Copy of {design}", design=core.design_name(design)))
             except Exception as exc:
                 warn("the copy's first version could not be recorded: %s" % exc)
         for source, target in plan["files"]:
             shutil.copy2(source, target)
         log("copied the folder %s to %s" % (folder, plan["root"]))
         commands.tell(
-            "%s copied to %s as %s (%d design%s, each a separate design)."
-            % (
-                name,
-                os.path.basename(os.path.normpath(target_parent)) or target_parent,
-                new_name,
-                len(plan["designs"]),
-                "" if len(plan["designs"]) == 1 else "s",
-            )
+            trn("{name} copied to {folder} as {copy} ({n} design, each a separate design).",
+                "{name} copied to {folder} as {copy} ({n} designs, each a separate design).",
+                len(plan["designs"]), name=name, copy=new_name,
+                folder=os.path.basename(os.path.normpath(target_parent)) or target_parent)
         )
         _refresh_views()
         return plan["root"]
     except Exception as exc:
         warn("folder copy: %s" % exc)
-        commands.tell("Could not copy: %s" % exc)
+        commands.tell(tr("Could not copy: {error}", error=str(exc)))
         return None
 
 
@@ -3230,40 +3225,39 @@ def delete_folder(folder, root=None, parent=None):
 
     try:
         if not folder or not os.path.isdir(folder):
-            commands.tell("%s is not there any more." % os.path.basename(folder or "The folder"))
+            commands.tell(
+                tr("{file} is not there any more.", file=os.path.basename(folder))
+                if folder
+                else tr("The folder is not there any more.")
+            )
             return False
         name = os.path.basename(os.path.normpath(folder))
         if _folder_in_use(folder, "deleting"):
             return False
         designs = dp.designs_under(folder)
         count = len(designs)
-        text = "Move the folder %s to the trash?" % name
+        text = [tr("Move the folder {name} to the trash?", name=name)]
         if count:
-            text += "\n\n%d design%s in it go%s with it." % (
-                count,
-                "" if count == 1 else "s",
-                "es" if count == 1 else "",
-            )
+            text.append(trn("{n} design in it goes with it.", "{n} designs in it go with it.", count))
         using, using_text = _users_text(folder)
         if using:
-            text += "\n\n%s use%s designs of it: %s links to them will be broken." % (
-                using_text,
-                "" if len(using) > 1 else "s",
-                "their" if len(using) > 1 else "its",
+            text.append(
+                trn("{names} uses designs of it: its links to them will be broken.",
+                    "{names} use designs of it: their links to them will be broken.", len(using), names=using_text)
             )
-        text += "\n\nYou can take it back from the trash of your computer."
-        if not _ask_delete(parent, name, text):
+        text.append(tr("You can take it back from the trash of your computer."))
+        if not _ask_delete(parent, name, tjoin("\n\n", text)):
             return False
         root = root or project_folder()
         if _to_system_trash(folder):
-            where = "the trash of your computer"
+            said = tr("{name} is in the trash of your computer.", name=name)
         else:
             trash_root = root if core.inside(root, folder) else os.path.dirname(folder)
             trash = os.path.join(trash_root, core.TRASH_FOLDER)
             os.makedirs(trash, exist_ok=True)
             os_files.move_path(folder, os.path.join(trash, core.unique_name(trash, name)))
-            where = "the trash folder (%s)" % trash
-        log("deleted the folder %s: moved to %s" % (folder, where))
+            said = tr("{name} is in the trash folder ({trash}).", name=name, trash=trash)
+        log("deleted the folder %s: %s" % (folder, said))
         try:
             from . import home_ui
 
@@ -3271,12 +3265,12 @@ def delete_folder(folder, root=None, parent=None):
                 home_ui.forget_file(design)
         except Exception as exc:
             warn("home: %s" % exc)
-        commands.tell("%s is in %s." % (name, where))
+        commands.tell(said)
         _refresh_views()
         return True
     except Exception as exc:
         warn("delete folder: %s" % exc)
-        commands.tell("Could not delete: %s" % exc)
+        commands.tell(tr("Could not delete: {error}", error=str(exc)))
         return False
 
 
@@ -3285,9 +3279,9 @@ def _ask_delete(parent, name, text):
     box = QtWidgets.QMessageBox(parent or _main())
     box.setObjectName("Fission180DeleteQuestion")
     box.setIcon(QtWidgets.QMessageBox.Question)
-    box.setWindowTitle("Delete %s" % name)
+    box.setWindowTitle(tr("Delete {name}", name=name))
     box.setText(text)
-    yes = box.addButton("Move to Trash", QtWidgets.QMessageBox.AcceptRole)
+    yes = box.addButton(tr("Move to Trash"), QtWidgets.QMessageBox.AcceptRole)
     yes.setObjectName("Fission180DeleteYes")
     no = box.addButton(QtWidgets.QMessageBox.Cancel)
     no.setObjectName("Fission180DeleteCancel")
@@ -3303,19 +3297,19 @@ def keep_conflict_copy(copy, original, root=None):
     try:
         for path in (copy, original):
             if doc_for_file(path) is not None:
-                raise core.StoreError("Close %s first." % core.design_name(path))
+                raise core.StoreError(tr("Close {design} first.", design=core.design_name(path)))
         if os.path.exists(original):
             core.trash_design(original, root or project_folder())
         os_files.replace_file(copy, original)
         log("kept %s as %s (the other one is in the trash folder)" % (copy, original))
         commands.tell(
-            "%s is the design now; the other one is in the %s folder."
-            % (core.design_name(original), core.TRASH_FOLDER)
+            tr("{design} is the design now; the other one is in the {folder} folder.",
+               design=core.design_name(original), folder=core.TRASH_FOLDER)
         )
         return original
     except Exception as exc:
         warn("keep this one: %s" % exc)
-        commands.tell("Could not keep this one: %s" % exc)
+        commands.tell(tr("Could not keep this one: {error}", error=str(exc)))
         return None
 
 
@@ -3355,7 +3349,7 @@ def _to_front(name):
         warn("could not bring %s to the front: %s" % (name, exc))
 
 
-@busy.says(lambda path: "Opening %s" % core.design_name(path))
+@busy.says(lambda path: tr("Opening {design}", design=core.design_name(path)))
 def open_design(path):
     """Open a design from the Data Panel (bring it to the front if it is open already). A
     STEP / IGES file opens as a new design with its components (Fusion opens an uploaded
@@ -3369,7 +3363,7 @@ def open_design(path):
             commands.tell(str(exc))
         except Exception as exc:
             warn("could not open %s: %s" % (path, exc))
-            commands.tell("The file could not be opened: %s" % exc)
+            commands.tell(tr("The file could not be opened: {error}", error=str(exc)))
         return None
     try:
         existing = doc_for_file(path)
@@ -3378,7 +3372,7 @@ def open_design(path):
             _to_front(existing.Name)  # (its view gets the keyboard: drawing_ui.show_design)
             return existing
         if not os.path.isfile(path):
-            commands.tell("%s is not there any more." % os.path.basename(path or "The design"))
+            commands.tell(_gone(path))
             return None
         from . import save_progress, vr_feedback
 
@@ -3388,7 +3382,7 @@ def open_design(path):
             big = False
         # (FreeCAD reads it on the window's own thread: a big design on a network drive took
         # minutes in which nothing was seen to happen)
-        words = "Opening %s" % core.design_name(path)
+        words = tr("Opening {design}", design=core.design_name(path))
         with vr_feedback.busy(words + "\u2026"), save_progress.Window(words, big, stop=False):
             doc = App.openDocument(path)
         try:
@@ -3403,7 +3397,7 @@ def open_design(path):
             _say_damaged(path, what, False)
         else:
             warn("could not open %s: %s" % (path, exc))
-            commands.tell("The design could not be opened: %s" % exc)
+            commands.tell(tr("The design could not be opened: {error}", error=str(exc)))
         return None
 
 
@@ -3416,7 +3410,7 @@ def _insert_cad(path):
         commands.tell(str(exc))
     except Exception as exc:
         warn("insert: %s" % exc)
-        commands.tell("The file could not be inserted: %s" % exc)
+        commands.tell(tr("The file could not be inserted: {error}", error=str(exc)))
 
 
 def _ensure_dock():
@@ -3428,7 +3422,7 @@ def _ensure_dock():
         except RuntimeError:
             pass
     main = _main()
-    dock = QtWidgets.QDockWidget("DATA PANEL", main)
+    dock = QtWidgets.QDockWidget(tr("DATA PANEL"), main)
     dock.setObjectName("Fission180DataPanelDock")
     dock.toggleViewAction().setVisible(False)
     from . import data_panel_ui
@@ -3436,7 +3430,7 @@ def _ensure_dock():
     panel = data_panel_ui.DataPanel()
     dock.setWidget(panel)
     dock.setTitleBarWidget(_panel_title(dock))
-    main.addDockWidget(QtCore.Qt.LeftDockWidgetArea, dock)
+    main.addDockWidget(mirror.side(QtCore.Qt.LeftDockWidgetArea), dock)
     _state["dock"], _state["panel"] = dock, panel
     _state["beside"] = _panel_beside_browser(main, dock)
     return dock
@@ -3452,13 +3446,13 @@ def _panel_title(dock):
     bar.setObjectName("Fission180DataPanelTitle")
     row = QtWidgets.QHBoxLayout(bar)
     row.setContentsMargins(8, 4, 4, 2)
-    label = QtWidgets.QLabel("DATA PANEL")
+    label = QtWidgets.QLabel(tr("DATA PANEL"))
     row.addWidget(label, 1)
     close = QtWidgets.QToolButton()
     close.setObjectName("Fission180DataPanelClose")
     close.setText("\u2715")
     close.setAutoRaise(True)
-    close.setToolTip("Close the Data Panel  (Ctrl+Alt+P)")
+    close.setToolTip(tr("Close the Data Panel  (Ctrl+Alt+P)"))
     font = close.font()
     font.setPointSizeF(font.pointSizeF() * 1.25)
     close.setFont(font)
@@ -3479,14 +3473,14 @@ def _panel_beside_browser(main, dock):
         browser = browser_ui._state.get("dock")
         if browser is None or browser.isFloating() or not browser.isVisible():
             return False  # (Home is in front: tried again the next time the panel shows)
-        if dock.isFloating() or main.dockWidgetArea(dock) != QtCore.Qt.LeftDockWidgetArea:
+        if dock.isFloating() or main.dockWidgetArea(dock) != mirror.side(QtCore.Qt.LeftDockWidgetArea):
             return True  # the person moved the panel: theirs
-        if main.dockWidgetArea(browser) != QtCore.Qt.LeftDockWidgetArea:
+        if main.dockWidgetArea(browser) != mirror.side(QtCore.Qt.LeftDockWidgetArea):
             return True
         if browser_ui._in_overlay(browser):
             return False
         wide = max(browser.width(), 200)  # the browser keeps the width it had
-        main.splitDockWidget(dock, browser, QtCore.Qt.Horizontal)
+        main.splitDockWidget(*mirror.in_order(dock, browser), QtCore.Qt.Horizontal)
         # Qt shares the browser's old width between the two unless each has a least width
         # (the browser came out 64 pixels wide): the 3D view gives the room
         if not _state.get("browser_min"):
@@ -3622,16 +3616,16 @@ def insert_design(path=None, configuration=None):
     if doc is None:
         doc = App.newDocument("Design")
     if version_of(doc):
-        commands.tell("This is an older version opened read-only: nothing can be inserted here.")
+        commands.tell(tr("This is an older version opened read-only: nothing can be inserted here."))
         return
     if not doc.FileName:
-        commands.tell("Save the design first: a linked design is stored relative to this file.")
+        commands.tell(tr("Save the design first: a linked design is stored relative to this file."))
         save_design(doc, after=lambda: insert_design(path, configuration))
         return
     if path is None:
         try:
             path, _filter = QtWidgets.QFileDialog.getOpenFileName(
-                _main(), "Insert Design", project_folder(), "Designs (*.FCStd)"
+                _main(), tr("Insert Design"), project_folder(), tr("Designs (*.FCStd)")
             )
         except Exception as exc:
             warn("insert design: %s" % exc)
@@ -3639,10 +3633,10 @@ def insert_design(path=None, configuration=None):
         if not path:
             return
     if core.same_path(path, doc.FileName):
-        commands.tell("A design cannot be inserted into itself.")
+        commands.tell(tr("A design cannot be inserted into itself."))
         return
     if not os.path.isfile(path):
-        commands.tell("The design %s was not found." % path)
+        commands.tell(tr("The design {path} was not found.", path=path))
         return
     opened = ""
     try:
@@ -3673,7 +3667,7 @@ def insert_design(path=None, configuration=None):
         # its Initial Position dialog places it.
         from . import components, design_insert, exchange_ui
 
-        doc.openTransaction("Insert Design")
+        doc.openTransaction(tr("Insert Design"))
         try:
             made = [
                 design_insert.insert_linked(
@@ -3693,8 +3687,7 @@ def insert_design(path=None, configuration=None):
         rel = core.relative_path(doc.FileName, path)
         log("inserted %s, linked by the relative path %s" % (core.design_name(path), rel))
         commands.tell(
-            "Inserted %s as a component linked to its file: place it, then OK."
-            % core.design_name(path)
+            tr("Inserted {design} as a component linked to its file: place it, then OK.", design=core.design_name(path))
         )
         exchange_ui.place_after(doc.Name, made[0].Name)
         return made
@@ -3706,7 +3699,7 @@ def insert_design(path=None, configuration=None):
         except Exception:
             pass
         warn("insert design failed: %s" % exc)
-        commands.tell("The design could not be inserted: %s" % exc)
+        commands.tell(tr("The design could not be inserted: {error}", error=str(exc)))
         return None
 
 
@@ -3720,10 +3713,10 @@ def insert_designs(paths):
         return insert_design(*paths) if paths else None
     doc = _active_doc() or App.newDocument("Design")
     if version_of(doc):
-        commands.tell("This is an older version opened read-only: nothing can be inserted here.")
+        commands.tell(tr("This is an older version opened read-only: nothing can be inserted here."))
         return None
     if not doc.FileName:
-        commands.tell("Save the design first: a linked design is stored relative to this file.")
+        commands.tell(tr("Save the design first: a linked design is stored relative to this file."))
         save_design(doc, after=lambda: insert_designs(paths))
         return None
     if not commands.finish_open_dialog():
@@ -3735,9 +3728,9 @@ def insert_designs(paths):
         name = core.design_name(path)
         try:
             if core.same_path(path, doc.FileName):
-                raise ValueError("a design cannot be inserted into itself")
+                raise ValueError(tr("a design cannot be inserted into itself"))
             if not os.path.isfile(path):
-                raise ValueError("its file was not found")
+                raise ValueError(tr("its file was not found"))
             other = next(
                 (d for d in App.listDocuments().values() if core.same_path(d.FileName, path)), None
             )
@@ -3746,16 +3739,16 @@ def insert_designs(paths):
                 _restore_active(doc.Name)
             others.append((name, other.Name))
         except Exception as exc:
-            refused.append("%s: %s" % (name, exc))
+            refused.append(tfmt("{design}: {error}", design=name, error=str(exc)))
     made = []
     try:
-        doc.openTransaction("Insert Designs")
+        doc.openTransaction(tr("Insert Designs"))
         parent = components.active_component(doc)
         for name, other in others:
             try:
                 made.append(design_insert.insert_linked(doc, App.getDocument(other), parent))
             except ValueError as exc:
-                refused.append("%s: %s" % (name, exc))
+                refused.append(tfmt("{design}: {error}", design=name, error=str(exc)))
         doc.recompute()
         exchange_ui.lay_side_by_side(made)
         transactions.close(doc, abort=not made)
@@ -3766,11 +3759,17 @@ def insert_designs(paths):
         except Exception:
             pass
         warn("insert designs failed: %s" % exc)
-        commands.tell("The designs could not be inserted: %s" % exc)
+        commands.tell(tr("The designs could not be inserted: {error}", error=str(exc)))
         return None
     log("inserted %d linked designs, %d refused" % (len(made), len(refused)))
-    text = "Inserted %d designs, each linked to its file: place them, then OK." % len(made)
-    commands.tell(" ".join(([text] if made else []) + ["Not inserted: %s." % r for r in refused]))
+    text = trn(
+        "Inserted {n} design, linked to its file: place it, then OK.",
+        "Inserted {n} designs, each linked to its file: place them, then OK.",
+        len(made),
+    )
+    commands.tell(
+        tjoin(" ", ([text] if made else []) + [tr("Not inserted: {reason}.", reason=r) for r in refused])
+    )
     if made:
         exchange_ui.place_after(doc.Name, [c.Name for c in made])
     return made
@@ -3793,16 +3792,16 @@ def insert_copy(path, doc=None, parent=ACTIVE, place=True):
     if doc is None:
         doc = App.newDocument("Untitled")
     if version_of(doc):
-        commands.tell("This is an older version opened read-only: nothing can be inserted here.")
+        commands.tell(tr("This is an older version opened read-only: nothing can be inserted here."))
         return None
     if not path or not os.path.isfile(path):
-        commands.tell("The design %s was not found." % (path or ""))
+        commands.tell(tr("The design {path} was not found.", path=path or ""))
         return None
     if not core.is_design(path):
-        commands.tell("Only designs (.FCStd) can be dragged into a design.")
+        commands.tell(tr("Only designs (.FCStd) can be dragged into a design."))
         return None
     if doc.FileName and core.same_path(path, doc.FileName):
-        commands.tell("A design cannot be inserted into itself.")
+        commands.tell(tr("A design cannot be inserted into itself."))
         return None
     if not commands.finish_open_dialog():
         return None
@@ -3810,8 +3809,7 @@ def insert_copy(path, doc=None, parent=ACTIVE, place=True):
     opened = other is None
     if other is not None and is_modified(other):
         commands.tell(
-            "%s is open with unsaved changes: the copy is of what is open now."
-            % core.design_name(path)
+            tr("{design} is open with unsaved changes: the copy is of what is open now.", design=core.design_name(path))
         )
     try:
         if opened:
@@ -3829,7 +3827,7 @@ def insert_copy(path, doc=None, parent=ACTIVE, place=True):
 
         if parent is ACTIVE:
             parent = components.active_component(doc)
-        doc.openTransaction("Insert Copy")
+        doc.openTransaction(tr("Insert Copy"))
         try:
             comp = design_insert.insert_copy(doc, other, parent)
         except ValueError as exc:
@@ -3845,8 +3843,7 @@ def insert_copy(path, doc=None, parent=ACTIVE, place=True):
         log("inserted a copy of %s into %s" % (core.design_name(path), doc.Label))
         if place:
             commands.tell(
-                "Inserted a copy of %s (not linked to its file): place it, then OK."
-                % core.design_name(path)
+                tr("Inserted a copy of {design} (not linked to its file): place it, then OK.", design=core.design_name(path))
             )
             exchange_ui.place_after(doc.Name, comp.Name)
         return comp
@@ -3858,7 +3855,7 @@ def insert_copy(path, doc=None, parent=ACTIVE, place=True):
         except Exception:
             pass
         warn("insert copy failed: %s" % exc)
-        commands.tell("The design could not be inserted: %s" % exc)
+        commands.tell(tr("The design could not be inserted: {error}", error=str(exc)))
         return None
     finally:
         if opened and other is not None:
@@ -3889,7 +3886,7 @@ class CloseDialog(QtWidgets.QDialog):
     def __init__(self, doc):
         super().__init__(_main())
         self.setObjectName("Fission180CloseDialog")
-        self.setWindowTitle("Close %s" % doc.Label)
+        self.setWindowTitle(tr("Close {design}", design=doc.Label))
         self.setModal(True)
         self.setMinimumWidth(460)
         self.choice = None
@@ -3906,38 +3903,41 @@ class CloseDialog(QtWidgets.QDialog):
         layout = QtWidgets.QVBoxLayout(self)
         if self.kind == "older":
             words = (
-                "This is v%d of %s, opened read-only, and it was changed. The changes are "
+                tr("This is v{number} of {design}, opened read-only, and it was changed. The changes are "
                 "lost when it closes; to keep them, Cancel and press Save (Save As Latest or "
-                "Save As New Design)." % (older[1], core.design_name(older[0]))
+                "Save As New Design).", number=older[1], design=core.design_name(older[0]))
             )
         elif self.kind == "read_only":
             words = (
-                "%s was changed here, but %s. Save your changes as a new design before it "
-                "closes?" % (doc.Label, must_ask(doc))
+                tr("{design} was changed here, but it was opened from a damaged file. Save your changes as a new "
+                   "design before it closes?", design=doc.Label)
+                if doc.Name in _damaged
+                else tr("{design} was changed here, but it was opened read-only. Save your changes as a new design "
+                        "before it closes?", design=doc.Label)
             )
         elif self.kind == "changed":
             words = (
-                "%s has changes that are not saved, and its file was saved by somebody else (or "
+                tr("{design} has changes that are not saved, and its file was saved by somebody else (or "
                 "another window) since you opened it. Save yours before it closes? You are asked "
-                "how." % doc.Label
+                "how.", design=doc.Label)
             )
         elif self.kind == "saved":
             words = (
-                "%s has changes that are not saved. Save them as a new version before it "
-                "closes?" % doc.Label
+                tr("{design} has changes that are not saved. Save them as a new version before it "
+                "closes?", design=doc.Label)
             )
         else:
-            words = "%s has never been saved. Save it before it closes?" % doc.Label
+            words = tr("{design} has never been saved. Save it before it closes?", design=doc.Label)
         text = QtWidgets.QLabel(words)
         text.setWordWrap(True)
         layout.addWidget(text)
         self.description = None
         if self.kind == "saved":
-            layout.addWidget(QtWidgets.QLabel("Version Description"))
+            layout.addWidget(QtWidgets.QLabel(tr("Version Description")))
             self.description = QtWidgets.QLineEdit("")
             self.description.setObjectName("Fission180CloseDescription")
             self.description.setPlaceholderText(
-                "What changed in this version (optional). Enter saves."
+                tr("What changed in this version (optional). Enter saves.")
             )
             self.description.returnPressed.connect(lambda: self._pick("save"))
             layout.addWidget(self.description)
@@ -3945,11 +3945,11 @@ class CloseDialog(QtWidgets.QDialog):
         self.save = None
         if self.kind != "older":
             self.save = buttons.addButton(
-                "Save" if self.kind == "saved" else "Save...", QtWidgets.QDialogButtonBox.AcceptRole
+                tr("Save") if self.kind == "saved" else tr("Save..."), QtWidgets.QDialogButtonBox.AcceptRole
             )
             self.save.setObjectName("Fission180CloseSave")
             self.save.clicked.connect(lambda: self._pick("save"))
-        discard = buttons.addButton("Don't Save", QtWidgets.QDialogButtonBox.DestructiveRole)
+        discard = buttons.addButton(tr("Don't Save"), QtWidgets.QDialogButtonBox.DestructiveRole)
         discard.setObjectName("Fission180CloseDiscard")
         discard.clicked.connect(lambda: self._pick("discard"))
         cancel = buttons.addButton(QtWidgets.QDialogButtonBox.Cancel)
@@ -4182,7 +4182,7 @@ def _ask_in_turn(names, then=None):
         if closed:
             _ask_in_turn(names[1:], then)
         else:
-            what = "quit" if then is None else "closing the designs"
+            what = "quit" if then is None else "closing the designs"  # no-tr
             log("%s cancelled: %s stays open" % (what, names[0]))
 
     ask_before_close(_document(names[0]), after)
@@ -4201,7 +4201,7 @@ def close_all(keep=None):
         if n != keep and _document(n) is not None and _has_views(_document(n))
     ]
     if not names:
-        commands.tell("No other design is open." if keep else "No design is open.")
+        commands.tell(tr("No other design is open.") if keep else tr("No design is open."))
         return
     ask = [n for n in names if not closing(_document(n))]
 
@@ -4370,8 +4370,8 @@ def out_of_date(doc):
             (
                 "version",
                 doc.Name,
-                "This is v%d of %s; a newer version exists"
-                % (older[1], core.design_name(older[0])),
+                tr("This is v{number} of {design}; a newer version exists", number=older[1],
+                   design=core.design_name(older[0])),
             )
         )
     for other in linked_documents(doc):
@@ -4382,7 +4382,7 @@ def out_of_date(doc):
             loaded = getattr(other, "LastModifiedDate", "")
             if saved and loaded and saved != loaded:
                 found.append(
-                    ("link", other.Name, "%s was saved again" % core.design_name(other.FileName))
+                    ("link", other.Name, tr("{design} was saved again", design=core.design_name(other.FileName)))
                 )
         except Exception:
             continue
@@ -4396,7 +4396,7 @@ def out_of_date(doc):
                     (
                         "derive",
                         master.Name,
-                        "%s: %s was saved again" % (master.Label, master.SourceName),
+                        tr("{derive}: {design} was saved again", derive=master.Label, design=master.SourceName),
                     )
                 )
     except Exception as exc:
@@ -4435,7 +4435,7 @@ def _linked_changed(doc, named):
                 continue
             named.add(other.Name)
             found.append(
-                ("link", other.Name, "%s was saved again" % core.design_name(other.FileName))
+                ("link", other.Name, tr("{design} was saved again", design=core.design_name(other.FileName)))
             )
     except Exception as exc:
         warn("out of date: %s" % exc)
@@ -4503,7 +4503,7 @@ def get_latest(doc, kinds=("link", "derive"), only=None):
             doc.recompute()
         except Exception as exc:
             warn("Get Latest: %s" % exc)
-        commands.tell("Got the latest of %d design%s." % (count, "" if count == 1 else "s"))
+        commands.tell(trn("Got the latest of {n} design.", "Got the latest of {n} designs.", count))
     return count
 
 
@@ -4568,17 +4568,17 @@ def out_of_date_menu(menu, doc):
     takeable = [(kind, name) for kind, name, _w in items if kind in ("link", "derive")]
     if len(takeable) > 1:  # each by itself, then all of them (Fusion's Get All Latest)
         for kind, name in takeable:
-            one = menu.addAction("Get Latest: %s" % _reference_name(doc, kind, name))
+            one = menu.addAction(tr("Get Latest: {design}", design=_reference_name(doc, kind, name)))
             one.setObjectName("Fission180GetLatestOne")
             one.triggered.connect(
                 lambda _=False, ref=(kind, name): _safe(lambda: get_latest(doc, only=ref))()
             )
     if takeable:
-        latest = menu.addAction("Get All Latest" if len(takeable) > 1 else "Get Latest")
+        latest = menu.addAction(tr("Get All Latest") if len(takeable) > 1 else tr("Get Latest"))
         latest.setObjectName("Fission180GetLatest")
         latest.triggered.connect(lambda: _safe(lambda: get_latest(doc))())
     if any(kind == "version" for kind, _n, _w in items):
-        newest = menu.addAction("Open the Newest Version")
+        newest = menu.addAction(tr("Open the Newest Version"))
         newest.triggered.connect(lambda: _safe(lambda: open_newest(doc))())
     return items
 
@@ -4590,7 +4590,7 @@ class SettingsDialog(QtWidgets.QDialog):
     def __init__(self):
         super().__init__(_main())
         self.setObjectName("Fission180FilesSettings")
-        self.setWindowTitle("Project and Recovery Settings")
+        self.setWindowTitle(tr("Project and Recovery Settings"))
         self.setModal(True)
         self.setMinimumWidth(480)
         layout = QtWidgets.QVBoxLayout(self)
@@ -4603,20 +4603,21 @@ class SettingsDialog(QtWidgets.QDialog):
         browse.clicked.connect(self._browse)
         row.addWidget(self.folder, 1)
         row.addWidget(browse)
-        form.addRow("Project folder", row)
+        form.addRow(tr("Project folder"), row)
         self.minutes = WholeBox()
         self.minutes.setObjectName("Fission180SettingsMinutes")
         self.minutes.setRange(core.MIN_AUTOSAVE_MINUTES, core.MAX_AUTOSAVE_MINUTES)
         self.minutes.setValue(autosave_minutes())
-        self.minutes.setSuffix(" minutes")
-        form.addRow("Recovery copy every", self.minutes)
-        self.ask = QtWidgets.QCheckBox("Ask for a version description on every save (Fusion)")
+        self.minutes.setSuffix(tjoin(" ", ["", tr("minutes", about="after a number: every 5 minutes")]))
+        form.addRow(tr("Recovery copy every"), self.minutes)
+        self.ask = QtWidgets.QCheckBox(tr("Ask for a version description on every save (Fusion)"))
         self.ask.setObjectName("Fission180SettingsAsk")
         self.ask.setChecked(ask_description())
         form.addRow("", self.ask)
         self.git = QtWidgets.QCheckBox(
-            "Keep versions with git in the project folder (%s)"
-            % ("git found" if core.git_available() else "git is not installed: copies are used")
+            tr("Keep versions with git in the project folder (git found)")
+            if core.git_available()
+            else tr("Keep versions with git in the project folder (git is not installed: copies are used)")
         )
         self.git.setObjectName("Fission180SettingsGit")
         self.git.setChecked(use_git())
@@ -4624,8 +4625,8 @@ class SettingsDialog(QtWidgets.QDialog):
         form.addRow("", self.git)
         layout_items.add_layout(layout, form)
         note = QtWidgets.QLabel(
-            "Outside the project folder, versions are kept as copies in a <Design>.versions "
-            "folder beside the design. Recovery copies go to %s." % recovery_folder()
+            tr("Outside the project folder, versions are kept as copies in a <Design>.versions "
+            "folder beside the design. Recovery copies go to {folder}.", folder=recovery_folder())
         )
         note.setWordWrap(True)
         note.setStyleSheet("color: #c3cad4;")
@@ -4639,7 +4640,7 @@ class SettingsDialog(QtWidgets.QDialog):
 
     def _browse(self):
         path = QtWidgets.QFileDialog.getExistingDirectory(
-            self, "Project folder", self.folder.text()
+            self, tr("Project folder"), self.folder.text()
         )
         if path:
             self.folder.setText(path)
@@ -4821,15 +4822,15 @@ class _Command:
             self.run()
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
-            commands.tell("%s did not work: %s" % (self.title, exc))
+            commands.tell(tr("{command} did not work: {error}", command=self.title, error=str(exc)))
 
     def run(self):
         raise NotImplementedError
 
 
 class CloseAllCommand(_Command):
-    title = "Close All"
-    tip = "Close every open design; changes are kept as versions, or you are asked"
+    title = tr("Close All")
+    tip = tr("Close every open design; changes are kept as versions, or you are asked")
     icon = "document"
 
     def IsActive(self):
@@ -4840,14 +4841,14 @@ class CloseAllCommand(_Command):
 
 
 class SaveCommand(_Command):
-    title = "Save"
-    tip = "Save the design as the next version (Ctrl+S)"
+    title = tr("Save")
+    tip = tr("Save the design as the next version (Ctrl+S)")
     icon = "qa_save"
 
     def run(self):
         doc = _active_doc()
         if doc is None:
-            commands.tell("Nothing to save: no design is open.")
+            commands.tell(tr("Nothing to save: no design is open."))
             return
         back = _back_to_sketch()
         if not commands.finish_open_dialog():
@@ -4895,14 +4896,14 @@ def _back_to_sketch():
 
 
 class SaveAsCommand(_Command):
-    title = "Save As"
-    tip = "Save the design as a new design in another place (v1 there)"
+    title = tr("Save As")
+    tip = tr("Save the design as a new design in another place (v1 there)")
     icon = "qa_save"
 
     def run(self):
         doc = _active_doc()
         if doc is None:
-            commands.tell("Nothing to save: no design is open.")
+            commands.tell(tr("Nothing to save: no design is open."))
             return
         if not commands.finish_open_dialog():
             return
@@ -4910,60 +4911,60 @@ class SaveAsCommand(_Command):
 
 
 class RecoverySaveNowCommand(_Command):
-    title = "Write Recovery Copies Now"
-    tip = "Write a recovery copy of every open design now (Ctrl+Shift+S); no version is made"
+    title = tr("Write Recovery Copies Now")
+    tip = tr("Write a recovery copy of every open design now (Ctrl+Shift+S); no version is made")
 
     def run(self):
         recovery = _state["recovery"]
         if recovery is None:
-            commands.tell("Recovery copies are only written while Fission 180 is on.")
+            commands.tell(tr("Recovery copies are only written while Fission 180 is on."))
             return
         count = recovery.save_all(forced=True)
         if count < 0:
-            commands.tell("Finish the open command first, then the recovery copies are written.")
+            commands.tell(tr("Finish the open command first, then the recovery copies are written."))
         else:
-            commands.tell("Recovery cop%s written (%d)." % ("y" if count == 1 else "ies", count))
+            commands.tell(trn("Recovery copy written ({n}).", "Recovery copies written ({n}).", count))
 
 
 class VersionHistoryCommand(_Command):
-    title = "Version History"
-    tip = "The saved versions of this design: open one read-only, promote, compare"
+    title = tr("Version History")
+    tip = tr("The saved versions of this design: open one read-only, promote, compare")
     icon = "tl_settings"
 
     def run(self):
         doc = _active_doc()
         if doc is None:
-            commands.tell("Open a design first.")
+            commands.tell(tr("Open a design first."))
             return
         older = version_of(doc)
         show_history(older[0] if older else doc.FileName)
 
 
 class RecoverDocumentsCommand(_Command):
-    title = "Recover Documents"
-    tip = "Open the recovery copies kept from a session that did not close properly"
+    title = tr("Recover Documents")
+    tip = tr("Open the recovery copies kept from a session that did not close properly")
 
     def run(self):
         recover_documents()
 
 
 class FindDesignCommand(_Command):
-    title = "Find Design"
-    tip = "Designs this one uses that are not where they were: say where they are now"
+    title = tr("Find Design")
+    tip = tr("Designs this one uses that are not where they were: say where they are now")
 
     def run(self):
         from . import find_design_ui
 
         doc = _active_doc()
         if doc is None:
-            commands.tell("Open a design first.")
+            commands.tell(tr("Open a design first."))
             return
         find_design_ui.offer(doc, always=True)
 
 
 class DataPanelCommand(_Command):
-    title = "Data Panel"
-    tip = "Show or hide the project folder's designs (Ctrl+Alt+P)"
+    title = tr("Data Panel")
+    tip = tr("Show or hide the project folder's designs (Ctrl+Alt+P)")
     icon = "folder"
 
     def run(self):
@@ -4971,8 +4972,8 @@ class DataPanelCommand(_Command):
 
 
 class InsertDesignCommand(_Command):
-    title = "Insert Design"
-    tip = "Insert another design's bodies, linked to its file by a relative path"
+    title = tr("Insert Design")
+    tip = tr("Insert another design's bodies, linked to its file by a relative path")
     icon = "insert_component"
 
     def run(self):
@@ -4982,8 +4983,8 @@ class InsertDesignCommand(_Command):
 
 
 class FilesSettingsCommand(_Command):
-    title = "Project and Recovery Settings"
-    tip = "The project folder, how often recovery copies are written, the description prompt"
+    title = tr("Project and Recovery Settings")
+    tip = tr("The project folder, how often recovery copies are written, the description prompt")
     icon = "tl_settings"
 
     def run(self):

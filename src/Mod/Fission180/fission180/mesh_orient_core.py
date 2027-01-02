@@ -6,6 +6,7 @@ turns that lay it on the ground or turn it square. Numpy only: no FreeCAD, no Qt
 import math
 
 import numpy as np
+from .i18n import tr
 
 
 class OrientError(ValueError):
@@ -88,6 +89,6 @@ def square_up(normal):
     """The smallest turn about Z that makes a side facing `normal` face X or Y (3 x 3)."""
     n = np.asarray(normal, dtype=float)
     if math.hypot(n[0], n[1]) < 0.2 * float(np.linalg.norm(n)):
-        raise OrientError("That face lies flat: click a side of the body, one that stands up.")
+        raise OrientError(tr("That face lies flat: click a side of the body, one that stands up."))
     angle = math.degrees(math.atan2(n[1], n[0]))
     return turn_matrix((0, 0, 1), round(angle / 90.0) * 90.0 - angle)

@@ -59,12 +59,14 @@ FAR_AWAY = 1e100  # (no part is there)
 OTHERS = 400  # alike elements remembered with an element at most (beyond: counted only)
 COPIES = 24  # places of others with the same origins remembered at most (its mirror image)
 VERSION = 3  # (3: the origins of 2026-12-23, lineage.py; those of an older record are not used)
+# no-tr: begin (why an element was taken: logged and compared, never shown)
 TOGETHER = "moved with the others like it"
 MADE = "made by the same sketch curves"
 TURNED = "the same circle's arc, turned about its axis"
 SAME = "in the same place"  # (Found.why: the alike element at the same place, of the same size)
 STAYED = "in the same place, of another size"
 ANEW = "its curve was drawn anew, and its number is the same"
+# no-tr: end
 SURE = (SAME, STAYED, MADE)  # (nothing had to be guessed: also during a timeline operation)
 
 LINE_TYPES = ("Part::GeomLine", "Part::GeomLineSegment")
@@ -315,7 +317,7 @@ class Pool:
             for way in lineage.ways(made) if made else ():
                 index.setdefault(way, []).append(i)
                 bare = lineage.without_side(way)
-                index.setdefault(("either side",) + bare, []).append(i)
+                index.setdefault(("either side",) + bare, []).append(i)  # no-tr
         self._by_origins[(kind, rec.get("t"))] = index  # (once for the shape: a hundred rims each looked through all)
 
     def made_by(self, kind, rec):
@@ -344,7 +346,7 @@ class Pool:
         if not found and "" not in wanted:
             # a Shell turned from Inside to Outside: what was the outside of the wall is its inside
             # now, and the other side of it faces the way the outside did
-            found = hits([("either side",) + lineage.without_side(way) for way in ways])
+            found = hits([("either side",) + lineage.without_side(way) for way in ways])  # no-tr
         if len(found) > 1:  # (two edges between the same two faces: the one facing as it did)
             close = [
                 i
@@ -1159,6 +1161,7 @@ def _whole_again(pool, kind, rec, scale):
     return "%s%d" % (kind, made[0]) if _itself(pool, kind, made[0], rec) is not False else None
 
 
+# no-tr: begin (why an element was taken: logged and compared, never shown)
 def _by_origin(pool, kind, rec, taken, scale):
     """Found for the element made by the same sketch curves, or None (not known by them, or one
     of several that were alike before: told by place and size)."""
@@ -1355,6 +1358,7 @@ def find_again(pool, rec, taken=()):
         return Found(None, "gone: what is like it now was another one before", len(alike))
     why = "the only one like it" if len(alike) == 1 else "the nearest of %d like it" % len(alike)
     return Found("%s%d" % (kind, best), why, len(alike))
+# no-tr: end
 
 
 def clear_best(scored, margin=MARGIN):

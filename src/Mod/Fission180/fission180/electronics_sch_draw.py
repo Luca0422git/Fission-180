@@ -16,6 +16,7 @@ from .ecad import drawings, geom, netlist, place, sch_ops, textvars
 from .ecad import model as m
 from .ecad.kicad import pieces
 from .electronics_draw import Item, Layer, Scene
+from .i18n import known_text, tjoin, tr
 
 MM = 1_000_000
 WIRE, BUS, BODY, FRAME = 152_400, 304_800, 152_400, 150_000
@@ -281,7 +282,7 @@ class Sheet:
             size = 2_540_000
             ring = [(x - size, y - size), (x + size, y - size), (x + size, y + size), (x - size, y + size)]
             lines = [("line", ring + ring[:1], BODY, "error", "dash"), ("line", [ring[0], ring[2]], BODY, "error")]
-            items.append(Item(one.uid, "symbols", lines, 2, ring, "The drawing of %s is not in this design" % one.symbol))
+            items.append(Item(one.uid, "symbols", lines, 2, ring, tr("The drawing of {symbol} is not in this design", symbol=one.symbol)))
         else:
             behind, front, texts, zone, notes, _drawn = self._shape(drawn, one)
             moved = draw.shifted
@@ -312,8 +313,8 @@ class Sheet:
         return items + self._fields(one, reference, drawn)
 
     def _tip(self, one, drawn, reference):
-        words = ["" if drawn.power else reference, m.field_value(one, "Value"), m.field_value(one, "Description")]
-        return "  ".join(dict.fromkeys(word for word in words if word))
+        words = ["" if drawn.power else reference, m.field_value(one, "Value"), known_text(m.field_value(one, "Description"))]
+        return tjoin("  ", dict.fromkeys(word for word in words if word))
 
     def _below(self, box):
         """What counts on the sheet under a box: its texts say that."""
@@ -373,7 +374,7 @@ class Sheet:
     def _noconnect(self, one):
         x, y, s = one.x, one.y, 635_000
         lines = [("line", [(x - s, y - s), (x + s, y + s)], BODY, "no_connect"), ("line", [(x - s, y + s), (x + s, y - s)], BODY, "no_connect")]
-        return [Item(one.uid, "joints", lines, 5, tip="Left open on purpose")]
+        return [Item(one.uid, "joints", lines, 5, tip=tr("Left open on purpose"))]
 
     def _label(self, one):
         if one.kind == "class":
@@ -402,7 +403,7 @@ class Sheet:
         start = points[1]
         chain = [at(a, u) for a, u in points[0]]
         prims = [("line", chain + chain[:1], WIRE, role), draw.text_of(words, *at(start, 0), style, role, angle)]
-        return [Item(one.uid, "texts", prims, 5, chain, "Net %s" % words)] + self._fields(one)
+        return [Item(one.uid, "texts", prims, 5, chain, tr("Net {net}", net=words))] + self._fields(one)
 
     def _class_label(self, one):
         turn_ = place.turn(one.angle, one.x, one.y)
@@ -411,7 +412,7 @@ class Sheet:
         mark = ("disc" if one.shape == "dot" else "ring", *top, 500_000)
         prims = [("line", [(one.x, one.y), top], WIRE, "label_class"), mark + (("label_class",) if mark[0] == "disc" else (WIRE, "label_class"))]
         words = m.field_value(one, "Netclass") or one.text
-        out = [Item(one.uid, "texts", prims, 5, tip="Net class %s" % words)]
+        out = [Item(one.uid, "texts", prims, 5, tip=tr("Net class {name}", name=words))]
         shown = [f for f in one.fields if not f.hidden and f.value]
         if not shown and words:
             style = m.TextStyle(justify="left")
@@ -424,9 +425,9 @@ class Sheet:
         role = _colour(one.color, "sheet")
         items = [
             Item(one.uid, "fill", [("area", [ring], _colour(one.fill_color, "sheet_fill"))]),
-            Item(one.uid, "boxes", [("line", ring + ring[:1], one.line_width or BODY, role)], 1, ring, "Sheet %s: double click to open it" % one.name),
+            Item(one.uid, "boxes", [("line", ring + ring[:1], one.line_width or BODY, role)], 1, ring, tr("Sheet {sheet}: double click to open it", sheet=one.name)),
         ]
-        if m.find_field(one, "Sheetname") is None and m.find_field(one, "Sheet name") is None:
+        if m.find_field(one, "Sheetname") is None and m.find_field(one, "Sheet name") is None:  # no-tr (KiCad's names)
             style = m.TextStyle(justify="left", vertical="bottom")
             items.append(Item(("field", one.uid, "Sheetname"), "texts", [draw.text_of(one.name, x1, y1 - GAP, style, "sheet")], 5))
         for pin in one.pins:
@@ -445,7 +446,7 @@ class Sheet:
         style = one.style.copy()
         style.justify, style.vertical = justify, ""
         prims = [("line", chain + chain[:1], WIRE, "label_sheet"), draw.text_of(one.text, *place.apply(turn_, int(start), 0), style, "label_sheet", angle)]
-        items = [Item(one.uid, "texts", prims, 5, tip="Pin %s of the sheet" % one.text)]
+        items = [Item(one.uid, "texts", prims, 5, tip=tr("Pin {pin} of the sheet", pin=one.text))]
         if self.ends is not None and len(self.ends.get((one.x, one.y), ())) < 2:
             items.append(Item(one.uid, "joints", [("ring", one.x, one.y, OPEN, 80_000, "label_sheet")], 5))
         return items
@@ -499,9 +500,9 @@ class Sheet:
         prims += [box(left, top, x2, y2), ("line", [(left, top + row), (x2, top + row)], FRAME, "frame"), ("line", [(left, top + 2 * row), (x2, top + 2 * row)], FRAME, "frame")]
         cells = [
             (left, top, name, 2_200_000, "text_dim"), (left, top + row, known.get("COMPANY", ""), 1_700_000, "text_dim"),
-            (left, top + 2 * row, ("Date %s" % known["ISSUE_DATE"]) if known.get("ISSUE_DATE") else "", 1_500_000, "text_dim"),
-            (left + 45 * MM, top + 2 * row, ("Rev %s" % known["REVISION"]) if known.get("REVISION") else "", 1_500_000, "text_dim"),
-            (left + 72 * MM, top + 2 * row, "Sheet %s of %d" % ((use.page if use is not None else "") or number, max(1, len(uses))), 1_500_000, "text_dim"),
+            (left, top + 2 * row, tr("Date {date}", date=known["ISSUE_DATE"]) if known.get("ISSUE_DATE") else "", 1_500_000, "text_dim"),
+            (left + 45 * MM, top + 2 * row, tr("Rev {revision}", revision=known["REVISION"]) if known.get("REVISION") else "", 1_500_000, "text_dim"),
+            (left + 72 * MM, top + 2 * row, tr("Sheet {number} of {count}", number=(use.page if use is not None else "") or number, count=max(1, len(uses))), 1_500_000, "text_dim"),
         ]
         for x, y, text, size, role in cells:
             if text:

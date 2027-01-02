@@ -31,6 +31,7 @@ from . import bodies
 from . import configurations as conf
 from . import configurations_core as core
 from . import drawing, drawing_exploded, log, shape_print, warn
+from .i18n import tr
 
 
 class ConfigurationCopy(drawing_exploded.ExplodedCopy):
@@ -44,10 +45,10 @@ class ConfigurationCopy(drawing_exploded.ExplodedCopy):
             if name not in obj.PropertiesList:
                 obj.addProperty(kind, name, "Configuration", doc, 4)
 
-        add("App::PropertyString", "Configuration", "The configuration's row in the table")
-        add("App::PropertyStringList", "Bodies", "The bodies whose solids this holds, in order")
-        add("App::PropertyString", "Seen", "The states of the design this is right for")
-        add("App::PropertyString", "Wrong", "Why it is not what the table says now")
+        add("App::PropertyString", "Configuration", "The configuration's row in the table")  # no-tr
+        add("App::PropertyStringList", "Bodies", "The bodies whose solids this holds, in order")  # no-tr
+        add("App::PropertyString", "Seen", "The states of the design this is right for")  # no-tr
+        add("App::PropertyString", "Wrong", "Why it is not what the table says now")  # no-tr
 
     def __init__(self, obj):
         obj.Proxy = self
@@ -138,7 +139,7 @@ def _set_wrong(copy, words):
 
 
 def _unbuilt(copy):
-    return "%s cannot be built" % dict(choices(copy.Document)).get(copy.Configuration, "it")
+    return "%s cannot be built" % dict(choices(copy.Document)).get(copy.Configuration, "it")  # no-tr
 
 
 def _state(copy):
@@ -173,11 +174,11 @@ def set_configuration(view, row_id):
     if configuration_of(view) == row_id:
         return False
     if view.TypeId not in (drawing.PART_VIEW, drawing.ITEM):
-        raise drawing.DrawingError("Choose the configuration on the base view.")
+        raise drawing.DrawingError(tr("Choose the configuration on the base view."))
     if drawing.has_breakout(view):
         raise drawing.DrawingError(
-            "This view has a breakout: remove it first (double-click inside it), then choose "
-            "the configuration."
+            tr("This view has a breakout: remove it first (double-click inside it), then choose "
+            "the configuration.")
         )
     doc = view.Document
     copy = copy_of(view)
@@ -292,7 +293,7 @@ def _refresh_copy(copy, view):
     doc = copy.Document
     active = conf.stored(doc)["active"]
     if copy.Configuration not in [row_id for row_id, _name in choices(doc)]:
-        _set_wrong(copy, "its configuration was deleted")  # (the view keeps what it shows)
+        _set_wrong(copy, "its configuration was deleted")  # (the view keeps what it shows)  # no-tr
         if copy.Seen:
             copy.Seen = ""  # (Undo may bring it back)
         return False

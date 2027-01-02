@@ -12,9 +12,10 @@ from . import opacity_core as core
 from .compat import QtCore, QtWidgets
 from . import layout_items
 from .number_box import WholeBox
+from .i18n import tr
 
-MENU_TEXT = "Opacity Control"
-CUSTOM_TEXT = "Custom Opacity..."
+MENU_TEXT = tr("Opacity Control")
+CUSTOM_TEXT = tr("Custom Opacity...")
 _DIALOG = {"open": None}
 
 
@@ -45,11 +46,11 @@ def set_now(objects, value):
         changed = opacity.set_opacity(objects, value)
         if changed:
             commands.tell(
-                "%s at %s opacity." % (", ".join(o.Label for o in changed), core.label(value))
+                tr("{names} at {percent} opacity.", names=", ".join(o.Label for o in changed), percent=core.label(value))
             )
     except Exception as exc:
         warn("opacity: %s" % exc)
-        commands.tell("The opacity could not be changed: %s" % exc)
+        commands.tell(tr("The opacity could not be changed: {error}", error=str(exc)))
 
 
 def open_custom(objects):
@@ -86,10 +87,10 @@ class CustomOpacityDialog(QtWidgets.QDialog):
         self.objects = list(objects)
         self.doc = self.objects[0].Document if self.objects else None
         names = ", ".join(o.Label for o in self.objects)
-        self.setWindowTitle("Custom Opacity")
+        self.setWindowTitle(tr("Custom Opacity"))
         self.setAttribute(QtCore.Qt.WA_DeleteOnClose, False)
         layout = QtWidgets.QVBoxLayout(self)
-        text = QtWidgets.QLabel("Opacity of %s" % names)
+        text = QtWidgets.QLabel(tr("Opacity of {names}", names=names))
         text.setWordWrap(True)
         layout.addWidget(text)
         row = QtWidgets.QHBoxLayout()
@@ -146,7 +147,7 @@ class CustomOpacityDialog(QtWidgets.QDialog):
             log("custom opacity %s" % core.label(value))
         except Exception as exc:
             warn("opacity: %s" % exc)
-            commands.tell("The opacity could not be changed: %s" % exc)
+            commands.tell(tr("The opacity could not be changed: {error}", error=str(exc)))
 
     def reject(self):
         super().reject()

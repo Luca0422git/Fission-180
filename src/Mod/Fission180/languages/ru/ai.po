@@ -1,0 +1,755 @@
+# Fission 180 in Russian (Русский): ai.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/ai/alive.py
+msgid "(busy with the AI's call: wait, or press Stop or Undo)"
+msgstr "(выполняется вызов ИИ: подождите либо нажмите «Остановить» или «Отменить»)"
+
+#: fission180/ai/alive.py
+#: fission180/ai/chat_ui.py
+#: fission180/ai_ui.py
+#: fission180/configurations_rows_ui.py
+msgid "Stop"
+msgstr "Остановить"
+
+#: fission180/ai/alive.py
+msgid "Stop the AI's call at its next safe point; what it did is taken back"
+msgstr "Останавливает вызов ИИ в ближайшей безопасной точке; то, что он успел сделать, отменяется"
+
+#: fission180/ai/alive.py
+msgid "Undone: the AI's step ({tool}) was stopped."
+msgstr "Отменено: шаг ИИ ({tool}) остановлен."
+
+#: fission180/ai/bridge.py
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+msgid "AI control"
+msgstr "Управление со стороны ИИ"
+
+#: fission180/ai/bridge.py
+msgid "Allow"
+msgstr "Разрешить"
+
+#: fission180/ai/bridge.py
+msgid ""
+"An AI app wants to control Fission 180 (build, change and save designs). Every step it makes can be undone and is listed in the AI activity panel.\n"
+"\n"
+"Allow it for this session?"
+msgstr ""
+"Приложение ИИ хочет управлять Fission 180 (создавать, изменять и сохранять проекты). Каждый его шаг можно отменить, все шаги перечислены на панели «Действия ИИ».\n"
+"\n"
+"Разрешить это на текущий сеанс?"
+
+#: fission180/ai/bridge.py
+msgid "Deny"
+msgstr "Запретить"
+
+#: fission180/ai/bridge.py
+msgid "Not answered within {time}: Deny."
+msgstr "Если не ответить за {time}: «Запретить»."
+
+#: fission180/ai/bridge.py
+msgid "Saved by an AI app"
+msgstr "Сохранено приложением ИИ"
+
+#: fission180/ai/bridge_core.py
+msgid "An AI's step is still being calculated: {what}."
+msgstr "Шаг ИИ ещё рассчитывается: {what}."
+
+#: fission180/ai/bridge_core.py
+msgid "Fission 180's window answers again when it is done."
+msgstr "Окно Fission 180 снова начнёт отвечать, когда расчёт закончится."
+
+#: fission180/ai/bridge_core.py
+msgid "Fission 180's window cannot answer until it is done. Stop it: Fission 180 starts again with your designs as before this step."
+msgstr "До конца расчёта окно Fission 180 не отвечает. Если остановить расчёт, Fission 180 запустится снова, а проекты будут такими, как до этого шага."
+
+#: fission180/ai/bridge_core.py
+#: fission180/ai/progress.py
+#: fission180/busy_core.py
+msgid "{minutes} min"
+msgstr "{minutes} мин"
+
+#: fission180/ai/bridge_core.py
+#: fission180/ai/progress.py
+#: fission180/busy_core.py
+msgid "{minutes} min {seconds} s"
+msgstr "{minutes} мин {seconds} с"
+
+#: fission180/ai/bridge_core.py
+#: fission180/ai/progress.py
+#: fission180/busy_core.py
+msgid "{seconds} s"
+msgstr "{seconds} с"
+
+#: fission180/ai/bridge_core.py
+msgid "{tool} has been calculating for {time}"
+msgstr "{tool}: расчёт идёт уже {time}"
+
+#: fission180/ai/bridge_core.py
+msgid "{tool} has been calculating for {time} on '{design}'"
+msgstr "{tool}: расчёт идёт уже {time}, проект «{design}»"
+
+#: fission180/ai/chat_core.py
+msgid "(The AI gave no answer.)"
+msgstr "(ИИ не дал ответа.)"
+
+#: fission180/ai/chat_core.py
+#: fission180/ai/chat_ui.py
+msgid "(The answer was cut off because it got too long.)"
+msgstr "(Ответ обрезан, потому что стал слишком длинным.)"
+
+#: fission180/ai/chat_core.py
+msgid "Add a key for {provider} first (AI settings)."
+msgstr "Сначала добавьте ключ для {provider} (настройки ИИ)."
+
+#: fission180/ai/chat_core.py
+msgid "Could not reach {who}. Check the internet connection ({reason})."
+msgstr "{who}: не удалось связаться. Проверьте подключение к интернету ({reason})."
+
+#: fission180/ai/chat_core.py
+msgid "Could not reach {who}: the connection was refused."
+msgstr "{who}: не удалось связаться, в соединении отказано."
+
+#: fission180/ai/chat_core.py
+msgid "it ended early"
+msgstr "ответ закончился раньше времени"
+
+#: fission180/ai/chat_core.py
+msgid "no detail"
+msgstr "без подробностей"
+
+#: fission180/ai/chat_core.py
+msgid "not found"
+msgstr "не найдено"
+
+#: fission180/ai/chat_core.py
+msgid "Nothing answered at {address}. Is Ollama / LM Studio running (and is its server switched on)?"
+msgstr "По адресу {address} никто не отвечает. Запущена ли программа Ollama / LM Studio (и включён ли её сервер)?"
+
+#: fission180/ai/chat_core.py
+msgid "nothing more arrived for minutes"
+msgstr "несколько минут ничего не поступало"
+
+#: fission180/ai/chat_core.py
+msgid "Pick a model first."
+msgstr "Сначала выберите модель."
+
+#: fission180/ai/chat_core.py
+msgid "Something went wrong in the chat: {error}"
+msgstr "Ошибка в чате: {error}"
+
+#: fission180/ai/chat_core.py
+msgid "Stopped after {n} step without a final answer. Say \"go on\" to let the AI continue, or ask in smaller steps."
+msgid_plural "Stopped after {n} steps without a final answer. Say \"go on\" to let the AI continue, or ask in smaller steps."
+msgstr[0] "Остановлено после {n} шага без окончательного ответа. Напишите «продолжай», чтобы ИИ продолжил, или разбейте задачу на части поменьше."
+msgstr[1] "Остановлено после {n} шагов без окончательного ответа. Напишите «продолжай», чтобы ИИ продолжил, или разбейте задачу на части поменьше."
+msgstr[2] "Остановлено после {n} шагов без окончательного ответа. Напишите «продолжай», чтобы ИИ продолжил, или разбейте задачу на части поменьше."
+
+#: fission180/ai/chat_core.py
+msgid "Stopped. The steps already made stay in the design's timeline; Undo takes them back."
+msgstr "Остановлено. Уже сделанные шаги остаются в истории построения проекта; их можно убрать командой «Отменить»."
+
+#: fission180/ai/chat_core.py
+msgid "The AI is still working."
+msgstr "ИИ ещё работает."
+
+#: fission180/ai/chat_core.py
+msgid "The AI provider"
+msgstr "Поставщик ИИ"
+
+#: fission180/ai/chat_core.py
+msgid "The connection to {who} was lost before the answer was complete ({reason}). Try again."
+msgstr "{who}: соединение потеряно до конца ответа ({reason}). Повторите попытку."
+
+#: fission180/ai/chat_core.py
+msgid "The key was refused by {who}. Check it in the AI settings: it may be mistyped, revoked, or for another account."
+msgstr "{who} не принимает ключ. Проверьте его в настройках ИИ: возможно, в нём опечатка, он отозван или относится к другой учётной записи."
+
+#: fission180/ai/chat_core.py
+msgid "There is no message to send."
+msgstr "Нет сообщения для отправки."
+
+#: fission180/ai/chat_core.py
+msgid "Using an AI through its API is billed by that provider for each use, separately from any chat subscription (such as Claude Pro or ChatGPT Plus). The design's data and the screenshots the AI takes are sent to that provider. The local option (Ollama or LM Studio on this computer) is free and private: nothing leaves your computer."
+msgstr "Использование ИИ через API оплачивается поставщику за каждое обращение, отдельно от подписки на чат (например, Claude Pro или ChatGPT Plus). Данные проекта и снимки экрана, которые делает ИИ, отправляются этому поставщику. Локальный вариант (Ollama или LM Studio на этом компьютере) бесплатный и конфиденциальный: ничто не покидает ваш компьютер."
+
+#: fission180/ai/chat_core.py
+#: fission180/ai/chat_ui.py
+msgid "{provider} declined this request."
+msgstr "{provider} отклоняет этот запрос."
+
+#: fission180/ai/chat_core.py
+msgid "{provider} sent an answer Fission 180 could not read."
+msgstr "Не удалось прочитать ответ, который прислал поставщик {provider}."
+
+#: fission180/ai/chat_core.py
+msgid "{who} did not accept the request (error {number}): {reason}"
+msgstr "{who} отклоняет запрос (ошибка {number}): {reason}"
+
+#: fission180/ai/chat_core.py
+msgid "{who} did not answer in time. Try again in a moment."
+msgstr "{who} не отвечает вовремя. Повторите попытку чуть позже."
+
+#: fission180/ai/chat_core.py
+msgid "{who} does not offer the model {model} ({reason}). Pick another model."
+msgstr "{who} не предлагает модель {model} ({reason}). Выберите другую модель."
+
+#: fission180/ai/chat_core.py
+msgid "{who} had a problem (error {number}). Try again in a moment."
+msgstr "{who}: сбой на стороне поставщика (ошибка {number}). Повторите попытку чуть позже."
+
+#: fission180/ai/chat_core.py
+msgid "{who} says there were too many requests or no credit is left. Wait a minute and try again, or check your plan and billing on the provider's website."
+msgstr "{who} сообщает: слишком много запросов или закончились средства. Подождите минуту и повторите попытку либо проверьте тариф и оплату на сайте поставщика."
+
+#: fission180/ai/chat_ui.py
+#: fission180/hardware_catalog_ui.py
+msgid "Address"
+msgstr "Адрес"
+
+#: fission180/ai/chat_ui.py
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+#: fission180/prefs_core.py
+msgid "AI"
+msgstr "ИИ"
+
+#: fission180/ai/chat_ui.py
+msgid "AI (thinking):"
+msgstr "ИИ (думает):"
+
+#: fission180/ai/chat_ui.py
+msgid "AI:"
+msgstr "ИИ:"
+
+#: fission180/ai/chat_ui.py
+msgid "Ask the AI to build something, e.g. a 40 x 30 x 10 box"
+msgstr "Попросите ИИ что-нибудь построить, например параллелепипед 40 x 30 x 10"
+
+#: fission180/ai/chat_ui.py
+msgid "Ask the provider which models this key can use"
+msgstr "Запрашивает у поставщика, какие модели доступны с этим ключом"
+
+#: fission180/ai/chat_ui.py
+msgctxt "the secret key of an AI provider"
+msgid "Key"
+msgstr "Ключ"
+
+#: fission180/ai/chat_ui.py
+msgid "Key kept for {name}."
+msgstr "Ключ для {name} сохранён."
+
+#: fission180/ai/chat_ui.py
+msgid "Key removed."
+msgstr "Ключ убран."
+
+#: fission180/ai/chat_ui.py
+msgctxt "verb: list the models of an AI provider"
+msgid "List"
+msgstr "Список"
+
+#: fission180/ai/chat_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/electronics_sim_ui.py
+#: fission180/manufacture_setup_ui.py
+msgid "Model"
+msgstr "Модель"
+
+#: fission180/ai/chat_ui.py
+msgid "New chat"
+msgstr "Новый чат"
+
+#: fission180/ai/chat_ui.py
+msgid "No key was kept."
+msgstr "Сохранённого ключа не было."
+
+#: fission180/ai/chat_ui.py
+msgid "Paste your API key"
+msgstr "Вставьте ключ API"
+
+#: fission180/ai/chat_ui.py
+msgid "Paste your {provider} API key first (Save key keeps it)."
+msgstr "Сначала вставьте ключ API для {provider} («Сохранить ключ» запомнит его)."
+
+#: fission180/ai/chat_ui.py
+msgid "Save key"
+msgstr "Сохранить ключ"
+
+#: fission180/ai/chat_ui.py
+msgid "Send"
+msgstr "Отправить"
+
+#: fission180/ai/chat_ui.py
+msgid "Stop the chat first."
+msgstr "Сначала остановите чат."
+
+#: fission180/ai/chat_ui.py
+msgid "Stopping after the current step..."
+msgstr "Остановка после текущего шага…"
+
+#: fission180/ai/chat_ui.py
+msgid "The chat stopped: {error}"
+msgstr "Чат остановлен: {error}"
+
+#: fission180/ai/chat_ui.py
+msgid "The key could not be kept."
+msgstr "Не удалось сохранить ключ."
+
+#: fission180/ai/chat_ui.py
+msgid "The provider listed no models (check the key or the address)."
+msgstr "Поставщик не сообщил ни одной модели (проверьте ключ или адрес)."
+
+#: fission180/ai/chat_ui.py
+msgid "Tool:"
+msgstr "Инструмент:"
+
+#: fission180/ai/chat_ui.py
+msgid "You:"
+msgstr "Вы:"
+
+#: fission180/ai/installers.py
+msgid "Added Fission 180 to {path}."
+msgstr "Fission 180 добавлен в {path}."
+
+#: fission180/ai/installers.py
+msgid "arguments: {arguments}"
+msgstr "аргументы: {arguments}"
+
+#: fission180/ai/installers.py
+msgid "command: {command}"
+msgstr "команда: {command}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not back up {path}, so it did not change it: {error}"
+msgstr "Не удалось создать резервную копию {path}, поэтому файл не изменён: {error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not find {path} to put into the extension."
+msgstr "Не найден файл {path}, который нужно включить в расширение."
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not read {path}: {error}"
+msgstr "Не удалось прочитать {path}: {error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not write the extension {path}: {error}"
+msgstr "Не удалось записать расширение {path}: {error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 could not write {path}: {error}"
+msgstr "Не удалось записать {path}: {error}"
+
+#: fission180/ai/installers.py
+msgid "Fission 180 did not change {path} because it is not valid JSON ({error}). Fix or remove the file, then try again."
+msgstr "Файл {path} не изменён, потому что это недопустимый JSON ({error}). Исправьте или удалите файл и повторите попытку."
+
+#: fission180/ai/installers.py
+msgid "Fission 180 did not change {path}: it does not hold a JSON object."
+msgstr "Файл {path} не изменён: в нём нет объекта JSON."
+
+#: fission180/ai/installers.py
+msgid "Fission 180 did not change {path}: its \"mcpServers\" is not an object."
+msgstr "Файл {path} не изменён: «mcpServers» в нём — не объект."
+
+#: fission180/ai/installers.py
+msgid "Fission 180 was already set up in {path}; nothing changed."
+msgstr "Fission 180 уже настроен в {path}; ничего не изменено."
+
+#: fission180/ai/installers.py
+msgid "Fission 180 was not set up in {path}; nothing changed."
+msgstr "Fission 180 не был настроен в {path}; ничего не изменено."
+
+#: fission180/ai/installers.py
+msgid "If Claude Desktop also lists Fission 180 as an extension (Settings > Extensions), remove that one: two connections to the same Fission 180 send it the same work twice, and an extension keeps the connector of the Fission 180 it was made with, also after an update."
+msgstr "Если в Claude Desktop Fission 180 есть ещё и среди расширений (Settings > Extensions), удалите это расширение: при двух подключениях к одному Fission 180 одна и та же работа отправляется дважды, а в расширении и после обновления остаётся коннектор той версии Fission 180, из которой оно создано."
+
+#: fission180/ai/installers.py
+msgid "Other MCP apps (stdio server):"
+msgstr "Другие приложения MCP (сервер stdio):"
+
+#: fission180/ai/installers.py
+msgid "Quit Claude Desktop completely (also from the tray) and start it again."
+msgstr "Полностью закройте Claude Desktop (в том числе в области уведомлений) и запустите снова."
+
+#: fission180/ai/installers.py
+msgid "Removed Fission 180 from {path}. The previous file was kept as {backup}."
+msgstr "Запись Fission 180 убрана из {path}. Прежний файл сохранён как {backup}."
+
+#: fission180/ai/installers.py
+msgid "Start Gemini CLI again and type /mcp to check that Fission 180 is listed."
+msgstr "Запустите Gemini CLI снова и введите /mcp, чтобы проверить, есть ли в списке Fission 180."
+
+#: fission180/ai/installers.py
+msgid "the extension needs a version like 1.2.3, got {version}"
+msgstr "расширению нужна версия вида 1.2.3, а получено {version}"
+
+#: fission180/ai/installers.py
+msgid "The previous file was kept as {backup}."
+msgstr "Прежний файл сохранён как {backup}."
+
+#: fission180/ai/installers.py
+msgid "Updated Fission 180's entry in {path}."
+msgstr "Запись Fission 180 в {path} обновлена."
+
+#: fission180/ai/installers.py
+msgid "{name} cannot go into the extension"
+msgstr "{name} нельзя включить в расширение"
+
+#: fission180/ai/journal.py
+msgid "Not everything came back: it stopped at {step}."
+msgstr "Вернулось не всё: восстановление остановилось на шаге {step}."
+
+#: fission180/ai/journal.py
+msgid "The open designs did not come back: there are no whole copies of them from before that step. Look what is open now before going on."
+msgstr "Открытые проекты не вернулись: нет их полных копий до этого шага. Прежде чем продолжать, посмотрите, что сейчас открыто."
+
+#: fission180/ai/nurse.py
+msgid "Stop it"
+msgstr "Остановить"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping a call ({time})"
+msgstr "ИИ: остановка вызова ({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping a call for Undo ({time})"
+msgstr "ИИ: остановка вызова для отмены ({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping {tool} ({time})"
+msgstr "ИИ: остановка {tool} ({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: stopping {tool} for Undo ({time})"
+msgstr "ИИ: остановка {tool} для отмены ({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: working on a call ({time})"
+msgstr "ИИ: выполняется вызов ({time})"
+
+#: fission180/ai/progress.py
+msgid "AI: working on {tool} ({time})"
+msgstr "ИИ: выполняется {tool} ({time})"
+
+#: fission180/ai/progress.py
+#: fission180/rebuild_ui.py
+#: fission180/update_ui.py
+msgid "{done} of {total}"
+msgstr "{done} из {total}"
+
+#: fission180/ai/progress.py
+msgid "{what} {done} of {total}"
+msgstr "{what}: {done} из {total}"
+
+#: fission180/ai/providers/_common.py
+msgid "[key hidden]"
+msgstr "[ключ скрыт]"
+
+#: fission180/ai/providers/openai.py
+msgid "the answer failed"
+msgstr "ответ завершился ошибкой"
+
+#: fission180/ai/providers/openai_compat.py
+msgid "Local or other (OpenAI-compatible: Ollama, LM Studio)"
+msgstr "Локальный или другой (совместимый с OpenAI: Ollama, LM Studio)"
+
+#: fission180/ai/recorder.py
+msgid "{tool} (step {n} of {count})"
+msgstr "{tool} (шаг {n} из {count})"
+
+#: fission180/ai/window_safe.py
+msgid "Fission 180 ended by itself while an AI did {tool}: {designs} is back as before it."
+msgid_plural "Fission 180 ended by itself while an AI did {tool}: {designs} are back as before it."
+msgstr[0] "Fission 180 завершил работу сам, пока ИИ выполнял {tool}. Восстановлено состояние до этого шага: {designs}."
+msgstr[1] "Fission 180 завершил работу сам, пока ИИ выполнял {tool}. Восстановлено состояние до этого шага: {designs}."
+msgstr[2] "Fission 180 завершил работу сам, пока ИИ выполнял {tool}. Восстановлено состояние до этого шага: {designs}."
+
+#: fission180/ai/window_safe.py
+msgid "Fission 180 was started again: {designs} is back as before it."
+msgid_plural "Fission 180 was started again: {designs} are back as before it."
+msgstr[0] "Fission 180 запущен заново. Восстановлено состояние до этого шага: {designs}."
+msgstr[1] "Fission 180 запущен заново. Восстановлено состояние до этого шага: {designs}."
+msgstr[2] "Fission 180 запущен заново. Восстановлено состояние до этого шага: {designs}."
+
+#: fission180/ai/window_safe.py
+msgid "saving copies of the open designs"
+msgstr "сохранение копий открытых проектов"
+
+#: fission180/ai/window_safe.py
+#: fission180/components.py
+msgid "the design"
+msgstr "проект"
+
+#: fission180/ai/window_safe.py
+msgid "Undo goes back only to the AI's steps since your last change."
+msgstr "Отменить можно только шаги ИИ, сделанные после вашего последнего изменения."
+
+#: fission180/ai/window_safe.py
+msgid "{tool} was stopped inside a long geometry calculation: {designs} is back as before it."
+msgid_plural "{tool} was stopped inside a long geometry calculation: {designs} are back as before it."
+msgstr[0] "{tool}: остановлено во время долгого расчёта геометрии. Восстановлено состояние до этого шага: {designs}."
+msgstr[1] "{tool}: остановлено во время долгого расчёта геометрии. Восстановлено состояние до этого шага: {designs}."
+msgstr[2] "{tool}: остановлено во время долгого расчёта геометрии. Восстановлено состояние до этого шага: {designs}."
+
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+msgid "+ Add an AI"
+msgstr "+ Добавить ИИ"
+
+#: fission180/ai_panel_ui.py
+msgid "Activity"
+msgstr "Действия"
+
+#: fission180/ai_panel_ui.py
+msgid "AI app on this computer"
+msgstr "Приложение ИИ на этом компьютере"
+
+#: fission180/ai_panel_ui.py
+#: fission180/home_ui.py
+msgid "Allow AI apps (Claude Desktop, Gemini CLI...) to control Fission 180. The same switch as Preferences > AI."
+msgstr "Разрешает приложениям ИИ (Claude Desktop, Gemini CLI…) управлять Fission 180. Тот же переключатель, что и в окне «Настройки программы > ИИ»."
+
+#: fission180/ai_panel_ui.py
+msgid "Chat"
+msgstr "Чат"
+
+#: fission180/ai_panel_ui.py
+msgid "Chat here, your key"
+msgstr "Чат здесь, ваш ключ"
+
+#: fission180/ai_panel_ui.py
+msgid "Chat here, {address}"
+msgstr "Чат здесь, {address}"
+
+#: fission180/ai_panel_ui.py
+msgid "Claude Desktop, Gemini CLI, or a chat AI with your own key"
+msgstr "Claude Desktop, Gemini CLI или чат с ИИ по вашему собственному ключу"
+
+#: fission180/ai_panel_ui.py
+msgid "Close the AI panel (UTILITIES > AI opens it again)"
+msgstr "Закрывает панель ИИ («УТИЛИТЫ > ИИ» открывает её снова)"
+
+#: fission180/ai_panel_ui.py
+msgid "Double-click: chat with it here"
+msgstr "Двойной щелчок: открыть чат здесь"
+
+#: fission180/ai_panel_ui.py
+msgid "Double-click: set up again, or remove"
+msgstr "Двойной щелчок: настроить заново или убрать"
+
+#: fission180/ai_panel_ui.py
+msgid "Local model"
+msgstr "Локальная модель"
+
+#: fission180/ai_panel_ui.py
+msgid "No AI added yet: + Add an AI"
+msgstr "ИИ ещё не добавлен: «+ Добавить ИИ»"
+
+#: fission180/ai_panel_ui.py
+msgid "Off: AI apps cannot touch Fission 180. The chat below still works."
+msgstr "Отключено: приложения ИИ не могут ничего менять в Fission 180. Чат ниже продолжает работать."
+
+#: fission180/ai_panel_ui.py
+msgid "On: the AI apps you added can build in Fission 180 (it asks once per session)."
+msgstr "Включено: добавленные приложения ИИ могут строить в Fission 180 (разрешение запрашивается один раз за сеанс)."
+
+#: fission180/ai_panel_ui.py
+msgid "The AI panel: chat with an AI that builds here, the AI apps you added, AI control on or off, what the AIs did"
+msgstr "Панель ИИ: чат с ИИ, который строит прямо здесь, добавленные приложения ИИ, управление со стороны ИИ вкл/выкл, действия ИИ"
+
+#: fission180/ai_panel_ui.py
+msgid "YOUR AIs"
+msgstr "ВАШИ ИИ"
+
+#: fission180/ai_ui.py
+msgid "Add an AI app"
+msgstr "Добавить приложение ИИ"
+
+#: fission180/ai_ui.py
+#: fission180/ribbon_config.py
+msgid "Add an AI App"
+msgstr "Добавить приложение ИИ"
+
+#: fission180/ai_ui.py
+#: fission180/ribbon_config.py
+msgid "AI Activity"
+msgstr "Действия ИИ"
+
+#: fission180/ai_ui.py
+#: fission180/ribbon_config.py
+msgid "AI Chat"
+msgstr "Чат с ИИ"
+
+#: fission180/ai_ui.py
+msgid "AI control is now on (Preferences > AI)."
+msgstr "Управление со стороны ИИ теперь включено («Настройки программы > ИИ»)."
+
+#: fission180/ai_ui.py
+msgid "AI control is off. Switch it on again in the AI panel or Preferences > AI."
+msgstr "Управление со стороны ИИ отключено. Включите его снова на панели ИИ или в окне «Настройки программы > ИИ»."
+
+#: fission180/ai_ui.py
+msgid "AI control: off"
+msgstr "Управление со стороны ИИ: отключено"
+
+#: fission180/ai_ui.py
+msgid "AI control: on"
+msgstr "Управление со стороны ИИ: включено"
+
+#: fission180/ai_ui.py
+#: fission180/prefs_core.py
+msgid "Allow AI apps to control Fission 180"
+msgstr "Разрешить приложениям ИИ управлять Fission 180"
+
+#: fission180/ai_ui.py
+msgid "An AI app you chat with (Claude Desktop, Gemini CLI...) can build in Fission 180: every step it makes is in the timeline and can be undone. Nothing happens unless AI control is on, and Fission 180 asks you the first time in each session."
+msgstr "Приложение ИИ, с которым вы общаетесь (Claude Desktop, Gemini CLI…), может строить в Fission 180: каждый его шаг попадает в историю построения, и его можно отменить. Без включённого управления со стороны ИИ ничего не происходит, а в каждом сеансе Fission 180 сначала спрашивает разрешение."
+
+#: fission180/ai_ui.py
+msgid "Another app (Claude Code, Codex, ...)"
+msgstr "Другое приложение (Claude Code, Codex…)"
+
+#: fission180/ai_ui.py
+msgid "Chat with an AI (Claude, ChatGPT, Gemini or a local model) that builds in Fission 180, with your own key"
+msgstr "Открывает чат с ИИ (Claude, ChatGPT, Gemini или локальная модель), который строит в Fission 180, по вашему собственному ключу"
+
+#: fission180/ai_ui.py
+#: fission180/compute_ui.py
+#: fission180/doc_tabs.py
+#: fission180/electronics_fab_ui.py
+msgid "Close"
+msgstr "Закрыть"
+
+#: fission180/ai_ui.py
+msgid "Copied."
+msgstr "Скопировано."
+
+#: fission180/ai_ui.py
+#: fission180/animation_browser.py
+#: fission180/animation_timeline_ui.py
+#: fission180/browser_core.py
+msgid "Copy"
+msgstr "Копировать"
+
+#: fission180/ai_ui.py
+msgid "Copy this into the app's MCP settings (a \"stdio\" server):"
+msgstr "Скопируйте это в настройки MCP приложения (сервер «stdio»):"
+
+#: fission180/ai_ui.py
+msgid "Could not read the app's settings: {error}"
+msgstr "Не удалось прочитать настройки приложения: {error}"
+
+#: fission180/ai_ui.py
+msgid "Fission 180 is set up in Claude Desktop."
+msgstr "Fission 180 настроен в Claude Desktop."
+
+#: fission180/ai_ui.py
+msgid "Fission 180 is set up in Gemini CLI."
+msgstr "Fission 180 настроен в Gemini CLI."
+
+#: fission180/ai_ui.py
+msgid "Fission 180 was also set up in Claude Desktop's settings file; that entry is removed so Claude has one connection to Fission 180."
+msgstr "Fission 180 был настроен ещё и в файле настроек Claude Desktop; эта запись убрана, чтобы у Claude было одно подключение к Fission 180."
+
+#: fission180/ai_ui.py
+msgid "Install as Claude extension..."
+msgstr "Установить как расширение Claude…"
+
+#: fission180/ai_ui.py
+msgid "Last used {time}"
+msgstr "Последнее использование: {time}"
+
+#: fission180/ai_ui.py
+msgid "Let Claude Desktop, Gemini CLI or another AI app build in Fission 180"
+msgstr "Позволяет Claude Desktop, Gemini CLI или другому приложению ИИ строить в Fission 180"
+
+#: fission180/ai_ui.py
+msgid "Not removed: {error}"
+msgstr "Не убрано: {error}"
+
+#: fission180/ai_ui.py
+msgid "Not set up: {error}"
+msgstr "Не настроено: {error}"
+
+#: fission180/ai_ui.py
+#: fission180/appearance_ui.py
+#: fission180/drawing_ui.py
+#: fission180/my_library_ui.py
+msgid "Remove"
+msgstr "Убрать"
+
+#: fission180/ai_ui.py
+msgid "Save AI handbook..."
+msgstr "Сохранить справочник для ИИ…"
+
+#: fission180/ai_ui.py
+msgid "Set up"
+msgstr "Настроить"
+
+#: fission180/ai_ui.py
+msgid "Set up adds Fission 180 to Claude Desktop's settings (a backup of the file is kept). Then quit Claude Desktop completely and start it again; Fission 180's tools show in its tools menu. Or install it as an extension file."
+msgstr "«Настроить» добавляет Fission 180 в настройки Claude Desktop (резервная копия файла сохраняется). После этого полностью закройте Claude Desktop и запустите снова: инструменты Fission 180 появятся в его меню инструментов. Или установите его как файл расширения."
+
+#: fission180/ai_ui.py
+msgid "Set up adds Fission 180 to Gemini CLI's settings (~/.gemini/settings.json, a backup kept). Start Gemini CLI again and type /mcp to see Fission 180 listed."
+msgstr "«Настроить» добавляет Fission 180 в настройки Gemini CLI (~/.gemini/settings.json, резервная копия сохраняется). Запустите Gemini CLI снова и введите /mcp: Fission 180 будет в списке."
+
+#: fission180/ai_ui.py
+msgid "Stop the AI's call at its next safe point"
+msgstr "Останавливает вызов ИИ в ближайшей безопасной точке"
+
+#: fission180/ai_ui.py
+msgid ""
+"The AI handbook is {path} (about {size} tokens, the measure AI apps count in). Add it to your AI app's project or knowledge files.\n"
+"\n"
+"Next to it, {big} (about {big_size} tokens) also has the page of every tool. Use it only with an AI app that takes very large files: it would fill most of a 200,000 token project, and small models cannot read it at all.\n"
+"\n"
+"AI apps connected through MCP read the same documents by themselves."
+msgstr ""
+"Справочник для ИИ: {path} (около {size} токенов — в этих единицах считают приложения ИИ). Добавьте его в проект или файлы знаний своего приложения ИИ.\n"
+"\n"
+"Рядом лежит {big} (около {big_size} токенов), где есть ещё и страница каждого инструмента. Используйте его только с приложением ИИ, которое принимает очень большие файлы: он займёт большую часть проекта на 200 000 токенов, а небольшие модели вообще не смогут его прочитать.\n"
+"\n"
+"Приложения ИИ, подключённые через MCP, читают те же документы сами."
+
+#: fission180/ai_ui.py
+msgid "The extension could not be made: {error}"
+msgstr "Не удалось создать расширение: {error}"
+
+#: fission180/ai_ui.py
+msgid "The extension file is {path}. It opens in Claude Desktop now: click Install there."
+msgstr "Файл расширения: {path}. Сейчас он откроется в Claude Desktop: нажмите там Install."
+
+#: fission180/ai_ui.py
+msgid "The handbook could not be written: {error}"
+msgstr "Не удалось записать справочник: {error}"
+
+#: fission180/ai_ui.py
+msgid "The last step was not made by an AI app."
+msgstr "Последний шаг сделан не приложением ИИ."
+
+#: fission180/ai_ui.py
+msgid "Undo last AI step"
+msgstr "Отменить последний шаг ИИ"
+
+#: fission180/ai_ui.py
+msgid "What AI apps did in Fission 180; Undo the last AI step (the AI panel)"
+msgstr "Показывает, что приложения ИИ сделали в Fission 180, и позволяет отменить последний шаг ИИ (панель ИИ)"
+
+#: fission180/ai_ui.py
+msgid "What the AIs did here, newest first:"
+msgstr "Что здесь сделали ИИ, начиная с последнего:"
+
+#: fission180/ai_ui.py
+msgid "Write Fission 180's documentation for AI models into a file, for AI apps that load files (for example a Claude Desktop project)."
+msgstr "Записывает документацию Fission 180 для моделей ИИ в файл — для приложений ИИ, которые загружают файлы (например, для проекта в Claude Desktop)."

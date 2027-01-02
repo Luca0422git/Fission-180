@@ -28,6 +28,7 @@ import time
 from collections import OrderedDict
 
 from . import busy as working_line, gc_main_thread
+from .i18n import Text, english, tfmt, tjoin, tr
 
 # The search ends by itself: it halves the gap between a value that works and one that does
 # not until the gap is under the box's step (0.01 mm: about 12 builds from 30 mm), so a slow
@@ -63,14 +64,15 @@ STEP_DOWN = (1, 2, 3, 4, 5, 10, 20, 50)
 # dialog's whole preview twice as long as before (CI timed out at 30 s). Counted, not timed:
 # a slow computer stops at the same value as a fast one (Limiter.gap_refusals sets it).
 GAP_REFUSALS = 3
-SEARCHING_VALUE = "Finding the largest value that fits…"
-SEARCHING_ANGLE = "Finding the largest angle that fits…"
-TRYING = "Trying this size…"  # (in the program beside this one, before it is made here)
+SEARCHING_VALUE = tr("Finding the largest value that fits…")
+SEARCHING_ANGLE = tr("Finding the largest angle that fits…")
+TRYING = tr("Trying this size…")  # (in the program beside this one, before it is made here)
 NOTE_STYLE = "color: #8cc4ff;"  # the note is information, not an error (theme.py swaps it)
 
 # Words of the "this value is too big here" refusals (fillet, chamfer, shell, draft, press pull,
 # thicken...). Other refusals (a face that cannot be drafted at any angle, a missing pick) are
 # not limits: a smaller value would not help, so they stay errors.
+# no-tr: begin (parts of the English refusals)
 LIMIT_WORDS = (
     "too big",
     "too thick",
@@ -103,6 +105,7 @@ LIMIT_WORDS = (
     "shorter than",
     "narrows",
 )
+# no-tr: end
 
 
 def is_limit_error(text):
@@ -198,24 +201,26 @@ def fmt_typed(value, unit="mm", design=None):
 def note_reached(limit, side, unit="mm", step=None, rough=False):
     """The note shown while a dragged value sits at its limit. `rough`: the search for it
     was stopped by its time guard (a little more may fit): "about"."""
+    at = fmt(limit, unit, step)
     if side == "hi":
-        word = "Largest"
-    elif limit > 0:
-        word = "Smallest"  # a value that must not get smaller (a pipe's section size)
-    else:
-        word = "Furthest"  # a push into the part, -30 deg...
-    if rough:
-        return "%s found that fits here: about %s" % (word, fmt(limit, unit, step))
-    return "%s that fits here: %s" % (word, fmt(limit, unit, step))
+        if rough:
+            return tr("Largest found that fits here: about {limit}", limit=at)
+        return tr("Largest that fits here: {limit}", limit=at)
+    if limit > 0:  # a value that must not get smaller (a pipe's section size)
+        if rough:
+            return tr("Smallest found that fits here: about {limit}", limit=at)
+        return tr("Smallest that fits here: {limit}", limit=at)
+    if rough:  # a push into the part, -30 deg...
+        return tr("Furthest found that fits here: about {limit}", limit=at)
+    return tr("Furthest that fits here: {limit}", limit=at)
 
 
 def note_typed(typed, limit, unit="mm", step=None, rough=False):
     """The note shown when a typed value was set to the limit (`rough`: see note_reached)."""
-    return "%s does not fit: limited to %s%s" % (
-        fmt_typed(typed, unit),
-        "about " if rough else "",
-        fmt(limit, unit, step),
-    )
+    size, at = fmt_typed(typed, unit), fmt(limit, unit, step)
+    if rough:
+        return tr("{size} does not fit: limited to about {limit}", size=size, limit=at)
+    return tr("{size} does not fit: limited to {limit}", size=size, limit=at)
 
 
 def hint(limit, side, unit="mm", step=None):
@@ -229,6 +234,7 @@ def hint(limit, side, unit="mm", step=None):
 # either: a modeled thread's end before fillet_robust built through it, the independent
 # verifier, 2026-12-16), the dialog's red text and its greyed OK's tooltip said "use a smaller
 # size" all the same. no_smaller() takes that advice out and says that nothing smaller fits.
+# no-tr: begin (patterns for the English refusals)
 _ADVICE = (
     # (pattern, replacement), in this order
     (r"\buse a smaller size, or (leave)", r"\1"),
@@ -249,12 +255,13 @@ _ADVICE = (
     (r"\bis too big here\b", "does not fit here"),
     (r"\bare too big here\b", "do not fit here"),
 )
+# no-tr: end
 
 
 _NO_SMALLER = re.compile(r"No smaller [\w ]+ fits either")
 
 
-def no_smaller(text, words="size", smallest=None, unit="mm"):
+def no_smaller(text, words=tr("size"), smallest=None, unit="mm"):
     """`text` (a refusal of a value as too big) for a value no smaller value fixes: its advice
     to use a smaller one taken out, and a sentence that says so ("No smaller radius fits
     either: Fission 180 tried down to 0.01 mm.")."""
@@ -266,10 +273,20 @@ def no_smaller(text, words="size", smallest=None, unit="mm"):
     out = out.rstrip()
     if out and not out.endswith("."):
         out += "."
-    tried = ""
     if smallest is not None:
-        tried = ": Fission 180 tried down to %s" % fmt_typed(smallest, unit)
-    return (out + " No smaller %s fits either%s." % (words, tried)).strip()
+        none_fits = tr(
+            "No smaller {size_name} fits either: Fission 180 tried down to {smallest}.",
+            size_name=words,
+            smallest=fmt_typed(smallest, unit),
+        )
+    else:
+        none_fits = tr("No smaller {size_name} fits either.", size_name=words)
+    if not out:
+        return none_fits
+    if isinstance(text, Text):  # (the advice is found in the English alone: a translation keeps it)
+        said, plain = text, english(out)
+        out = Text(plain, lambda: plain if said.shown == said.english else said.shown)
+    return tjoin(" ", [out, none_fits])
 
 
 # -- the search -----------------------------------------------------------------------------------
@@ -943,14 +960,16 @@ def compose_note(items):
         return ""
     if len(items) == 1 and items[0][2]:
         return items[0][1]
-    return "\n".join("%s: %s" % (name, note) if name else note for name, note, _last in items)
+    return tjoin(
+        "\n", [tfmt("{size}: {note}", size=name, note=note) if name else note for name, note, _last in items]
+    )
 
 
 class _WaitCursor:
     """A wait cursor while a search runs at once (OK pressed during a search)."""
 
     def __enter__(self):
-        self.job = working_line.begin("Looking for the largest size that fits")
+        self.job = working_line.begin(tr("Looking for the largest size that fits"))
         self.on = False
         try:
             from .compat import QtCore, QtWidgets
@@ -2125,7 +2144,7 @@ class LimitedValues:
             if limit is None:
                 return error
             side = "hi" if value > limit else "lo"
-            return "%s\n%s" % (error, hint(limit, side, self.limit_unit(what)))
+            return tjoin("\n", [error, hint(limit, side, self.limit_unit(what))])
         except Exception:
             return error
         finally:
@@ -2161,7 +2180,7 @@ class LimitedValues:
         def ended(limit):
             self._limit_hint_job = None
             if limit is not None and key == self.limit_key(what):
-                say("%s\n%s" % (error, hint(limit, "hi" if value > limit else "lo", unit)))
+                say(tjoin("\n", [error, hint(limit, "hi" if value > limit else "lo", unit)]))
 
         job = self._limit_hint_job = Background(steps, ended, key, self._limit_paused, outside, True)
         job.answers = answers

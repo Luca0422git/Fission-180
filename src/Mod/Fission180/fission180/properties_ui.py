@@ -35,10 +35,11 @@ from . import transactions
 from . import properties_core as core
 from .compat import QtCore, QtWidgets
 from . import layout_items
+from .i18n import known_text, shown, tfmt, tr, trn
 
 _STATE = {"dialog": None}
 NUMBER_PROP = "Fission180PartNumber"  # on a component: its Part Number ("" = its name)
-FIELDS = (("number", "Part Number"), ("name", "Part Name"), ("description", "Description"))
+FIELDS = (("number", tr("Part Number")), ("name", tr("Part Name")), ("description", tr("Description")))
 
 
 def subject_of_selection(doc):
@@ -110,12 +111,12 @@ def set_general(part, key, text):
     doc = part.Document
     now = general_of(part)
     if key not in now:
-        raise ValueError("Unknown property %r." % (key,))
+        raise ValueError("Unknown property %r." % (key,))  # no-tr
     if text == now[key]:
         return now[key]
     if key == "name":
         if not text:
-            raise ValueError("A component needs a name: the old one is kept.")
+            raise ValueError(tr("A component needs a name: the old one is kept."))
         components.rename(doc, part, text)
         return general_of(part)[key]
     doc.openTransaction("Properties")
@@ -171,7 +172,7 @@ def targets_of_selection(doc):
                 found.append(body)
     if not names:
         return doc.Label, list(bodies.present_bodies(doc))
-    title = names[0] if len(names) == 1 else "%s and %d more" % (names[0], len(names) - 1)
+    title = names[0] if len(names) == 1 else tr("{name} and {count} more", name=names[0], count=len(names) - 1)
     return title, found
 
 
@@ -211,8 +212,12 @@ def mesh_analysis(obj):
     info = mesh.analyze(obj.Mesh)
     closed = bool(info.get("closed"))
     good = closed and not info.get("inside_out") and not info.get("flat")
-    answers = (("Closed", closed), ("Oriented", not info.get("flipped")), ("Positive Volume", good))
-    return [("Mesh Analysis", [(name, "Yes" if yes else "No") for name, yes in answers])]
+    answers = (
+        (tr("Closed", about="a mesh without holes"), closed),
+        (tr("Oriented", about="a mesh whose faces all look the same way"), not info.get("flipped")),
+        (tr("Positive Volume"), good),
+    )
+    return [(tr("Mesh Analysis"), [(name, tr("Yes") if yes else tr("No")) for name, yes in answers])]
 
 
 _MEASURED = {}  # (design, body) -> (the body where it stands, its solids without a mass)
@@ -299,7 +304,7 @@ def _one(values):
     values = [v for v in values if v]
     if not values:
         return ""
-    return values[0] if len(set(values)) == 1 else "Various"
+    return known_text(values[0]) if len(set(values)) == 1 else tr("Various")
 
 
 def _used_up(doc):
@@ -361,7 +366,7 @@ class PropertiesDialog(QtWidgets.QDialog):
     def __init__(self, doc):
         super().__init__(Gui.getMainWindow())
         self.setObjectName("Fission180Properties")
-        self.setWindowTitle("Properties")
+        self.setWindowTitle(tr("Properties"))
         self.setWindowFlags(self.windowFlags() | QtCore.Qt.Tool)
         self.doc = doc
         self.values = {}  # (section, name) -> the text shown (tests)
@@ -374,7 +379,7 @@ class PropertiesDialog(QtWidgets.QDialog):
         self.title.setObjectName("Fission180PropertiesTitle")
         layout.addWidget(self.title)
         self.subject = None  # the one component the General fields are about
-        self.general = QtWidgets.QGroupBox("General")
+        self.general = QtWidgets.QGroupBox(tr("General"))
         self.general.setObjectName("Fission180PropertiesGeneral")
         form = QtWidgets.QFormLayout(self.general)
         self.fields = {}
@@ -398,14 +403,14 @@ class PropertiesDialog(QtWidgets.QDialog):
         self.message.setStyleSheet("color: #b8c7d9;")
         layout.addWidget(self.message)
         row = QtWidgets.QHBoxLayout()
-        self.copy = QtWidgets.QPushButton("Copy to Clipboard")
+        self.copy = QtWidgets.QPushButton(tr("Copy to Clipboard"))
         # (Enter in a General field commits that field: it must not press a button too)
         self.copy.setAutoDefault(False)
         self.copy.setObjectName("Fission180PropertiesCopy")
         self.copy.clicked.connect(lambda *_: self._guarded(self.copy_text))
         row.addWidget(self.copy)
         row.addStretch(1)
-        close = QtWidgets.QPushButton("Close")
+        close = QtWidgets.QPushButton(tr("Close"))
         close.setAutoDefault(False)
         close.setObjectName("Fission180PropertiesClose")
         close.clicked.connect(self.close)
@@ -524,7 +529,7 @@ class PropertiesDialog(QtWidgets.QDialog):
             self._measurer.start()
 
     def _tell_how_far(self):
-        self.message.setText("Measuring: %d of %d bodies." % (self._begun - len(self._waiting), self._begun))
+        self.message.setText(tr("Measuring: {done} of {count} bodies.", done=self._begun - len(self._waiting), count=self._begun))
 
     def complete(self):
         """Measures what is still missing and shows it, however long it takes."""
@@ -554,7 +559,7 @@ class PropertiesDialog(QtWidgets.QDialog):
         count = len(counted)
         self.name = title
         self.title.setText(
-            "<b>%s</b> &nbsp; %d bod%s" % (title, count, "y" if count == 1 else "ies")
+            trn("<b>{title}</b> &nbsp; {n} body", "<b>{title}</b> &nbsp; {n} bodies", count, title=title)
         )
         self.values = {}
         self.tree.clear()
@@ -566,26 +571,32 @@ class PropertiesDialog(QtWidgets.QDialog):
             font.setBold(True)
             top.setFont(0, font)
             for name, text in entries:
-                QtWidgets.QTreeWidgetItem(top, [name, core.pretty(text)])
+                row = QtWidgets.QTreeWidgetItem(top, [name, core.pretty(text)])
+                row.setToolTip(1, core.pretty(text))  # (a long name of a material)
                 self.values[(section.split(" (")[0], name)] = text
         self.tree.expandAll()
         self.tree.resizeColumnToContents(0)
+        need = self.tree.columnWidth(0) + self.tree.sizeHintForColumn(1) + 24
+        self.tree.setMinimumWidth(max(420, min(need, 640)))  # (a material's name in full)
         if only is not None and not counted:
             self.message.setText(
-                "This mesh is open, so it holds no volume. MESH > Repair closes its holes."
+                tr("This mesh is open, so it holds no volume. MESH > Repair closes its holes.")
             )
         elif not counted:
             self.message.setText(
-                "Nothing here has a solid yet. Select a body or a component with a solid body "
-                "(in the browser or the 3D view): the list follows the selection."
+                tr("Nothing here has a solid yet. Select a body or a component with a solid body "
+                "(in the browser or the 3D view): the list follows the selection.")
             )
         elif result["mass"] is None:
-            self.message.setText("A body's material has no density: no mass can be given.")
+            self.message.setText(tr("A body's material has no density: no mass can be given."))
         else:
             names = ", ".join(_name(b) for b in counted[:6])
             if len(counted) > 6:
-                names += " and %d more" % (len(counted) - 6)
-            self.message.setText("Counted: %s." % names)
+                self.message.setText(
+                    tr("Counted: {names} and {count} more.", names=names, count=len(counted) - 6)
+                )
+            else:
+                self.message.setText(tr("Counted: {names}.", names=names))
         if not self._said:
             self._said = True
             log("Properties of %s: %d bodies" % (title, count))
@@ -597,10 +608,10 @@ class PropertiesDialog(QtWidgets.QDialog):
         part = self.subject = subject_of_selection(doc)
         if part is not None:
             shown = general_of(part)
-            tip = "Type and press Enter: stored on the component %s" % part.Label
+            tip = tr("Type and press Enter: stored on the component {name}", name=part.Label)
         else:
             shown = {"number": title, "name": title, "description": ""}
-            tip = "Select one component (in the browser) to give it a part number or a description"
+            tip = tr("Select one component (in the browser) to give it a part number or a description")
         self.general_values = dict(shown)
         for key, _label in FIELDS:
             edit = self.fields[key]
@@ -613,7 +624,7 @@ class PropertiesDialog(QtWidgets.QDialog):
             finally:
                 edit.blockSignals(False)
         if part is not None and listed:
-            self.sections = [("General", [(label, shown[key]) for key, label in FIELDS])] + list(
+            self.sections = [(tr("General"), [(label, shown[key]) for key, label in FIELDS])] + list(
                 self.sections
             )
 
@@ -634,12 +645,12 @@ class PropertiesDialog(QtWidgets.QDialog):
             now = set_general(part, key, text)
         except ValueError as exc:
             edit.setText(general_of(part)[key])
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return
         edit.setText(now)
         log("Properties: %s of %s is %s" % (label, part.Label, now or "(empty)"))
         self.fill()
-        self.message.setText("%s: %s." % (label, now or "(empty)"))
+        self.message.setText(tfmt("{name}: {value}.", name=label, value=now or tr("(empty)")))
 
     def value(self, section, name):
         if section == "General":
@@ -648,9 +659,9 @@ class PropertiesDialog(QtWidgets.QDialog):
         return self.values.get((section, name))
 
     def copy_text(self):
-        text = core.as_text("Properties of %s" % self.name, self.sections)
-        QtWidgets.QApplication.clipboard().setText(text)
-        self.message.setText("Copied to the clipboard.")
+        text = core.as_text(tr("Properties of {name}", name=self.name), self.sections)
+        QtWidgets.QApplication.clipboard().setText(shown(text))
+        self.message.setText(tr("Copied to the clipboard."))
         return text
 
     def closeEvent(self, event):
@@ -692,7 +703,7 @@ def dialog():
 def show():
     doc = App.ActiveDocument
     if doc is None:
-        commands.tell("Open or start a design first: Properties measures its bodies.")
+        commands.tell(tr("Open or start a design first: Properties measures its bodies."))
         return None
     old = dialog()
     if old is not None:
@@ -711,9 +722,9 @@ def show():
 class PropertiesCommand:
     def GetResources(self):
         return {
-            "MenuText": "Properties",
-            "ToolTip": "Mass, volume, area, density, centre of mass and size of the selected "
-            "bodies and components (the whole design when nothing is selected)",
+            "MenuText": tr("Properties"),
+            "ToolTip": tr("Mass, volume, area, density, centre of mass and size of the selected "
+            "bodies and components (the whole design when nothing is selected)"),
             "Pixmap": ui_icon_path("material"),
         }
 
@@ -725,7 +736,7 @@ class PropertiesCommand:
             show()
         except Exception as exc:
             warn("Properties: %s" % exc)
-            commands.tell("Properties could not open: %s" % exc)
+            commands.tell(tr("Properties could not open: {error}", error=str(exc)))
 
 
 COMMANDS = {"Fission180_Properties": PropertiesCommand}

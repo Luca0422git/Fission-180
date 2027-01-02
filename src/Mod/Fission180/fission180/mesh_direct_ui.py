@@ -38,12 +38,13 @@ from .compat import QtCore, QtGui, QtWidgets
 from .mesh_near_core import Faces, of_groups
 from . import pointer
 from .number_box import NumberBox
+from .i18n import tfmt, tr, trn
 
 V = App.Vector
 LEFT = QtCore.Qt.LeftButton
 CTRL = QtCore.Qt.ControlModifier
 CLICK_SLOP = 5  # pixels: moving further is a drag (a box, a lasso, a paint stroke)
-GROUP_STYLE = "QGroupBox { font-weight: bold; margin-top: 6px; }"
+GROUP_STYLE = "QGroupBox { font-weight: bold; margin-top: 6px; }"  # no-tr
 
 
 def _view_for(gl):
@@ -262,11 +263,11 @@ class _Keys(QtCore.QObject):
 class DirectEditPanel(mesh_ui.MeshPanel):
     """Fusion's Direct Edit of a mesh body: the Mesh Selection Palette and the tools."""
 
-    title = "Direct Edit"
+    title = tr("Direct Edit")
     icon = "mesh_direct_edit"
     step_kind = "MeshDirectEdit"
     preview_box = False
-    wait_text = "Click the mesh body to edit directly."
+    wait_text = tr("Click the mesh body to edit directly.")
 
     # -- rows ---------------------------------------------------------------------------
     def build(self):
@@ -283,41 +284,41 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         self.value_boxes = taskui.ValueBoxes(self, default="move")
 
         # The Mesh Selection Palette
-        palette = self._group("Selection")
+        palette = self._group(tr("Selection"))
         form = palette.layout()
         self.selection = QtWidgets.QComboBox()
         self.selection.setObjectName("Fission180DirectEdit_selection")
         self.selection.addItems(ec.SELECTION_TYPES)
         self.selection.setCurrentText(ec.DEFAULT_SELECTION)
         self.selection.currentIndexChanged.connect(lambda *_: self.guarded(self._mode_changed))
-        form.addRow("Selection", self.selection)
+        form.addRow(tr("Selection"), self.selection)
         self.brush = taskui.DistanceField(2.0, "mm", lambda _v: None)
         self.brush.widget.setObjectName("Fission180DirectEdit_brush")
-        form.addRow("Brush Size", self.brush.widget)
+        form.addRow(tr("Brush Size"), self.brush.widget)
         self.select_filter = QtWidgets.QComboBox()
         self.select_filter.setObjectName("Fission180DirectEdit_filter")
         self.select_filter.addItems(ec.SELECT_FILTERS)
         self.select_filter.currentIndexChanged.connect(
             lambda *_: self.guarded(self._filter_changed)
         )
-        form.addRow("Select", self.select_filter)
-        self.back_faces = QtWidgets.QCheckBox("Select Back Faces")
+        form.addRow(tr("Select"), self.select_filter)
+        self.back_faces = QtWidgets.QCheckBox(tr("Select Back Faces"))
         self.back_faces.setObjectName("Fission180DirectEdit_back_faces")
         form.addRow(self.back_faces)
         self.layout.addRow(palette)
-        self.faces_field = self.add_field("faces", "Faces", "Select faces")
+        self.faces_field = self.add_field("faces", tr("Faces"), tr("Select faces"))
         self.faces_field.button.setObjectName("Fission180DirectEdit_faces")
         self._buttons(
-            ("Grow", "grow", "Shift+Up"),
-            ("Shrink", "shrink", "Shift+Down"),
-            ("Invert", "invert", "Alt+N"),
-            ("Clear", "clear", ""),
-            ("Expand To Face Group", "expand_groups", "Alt+G"),
-            ("Expand To Connected", "expand_connected", "Alt+C"),
+            (tr("Grow"), "grow", "Shift+Up"),
+            (tr("Shrink"), "shrink", "Shift+Down"),
+            (tr("Invert"), "invert", "Alt+N"),
+            (tr("Clear", about="empty a selection box"), "clear", ""),
+            (tr("Expand To Face Group"), "expand_groups", "Alt+G"),
+            (tr("Expand To Connected"), "expand_connected", "Alt+C"),
         )
 
         # The environment's tools
-        tools = self._group("Edit")
+        tools = self._group(tr("Edit"))
         form = tools.layout()
         row = QtWidgets.QWidget()
         box = QtWidgets.QGridLayout(row)
@@ -325,10 +326,10 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         self.tool_buttons = {}
         for n, (text, name, tip) in enumerate(
             (
-                ("Delete", "delete", "Delete the picked faces (Del); the hole stays open"),
-                ("Erase and Fill", "erase_fill", "Erase the picked faces and fill the gap"),
-                ("Create Face Group", "group", "Make the picked faces one face group"),
-                ("Reverse Normal", "reverse", "Turn the picked faces over"),
+                (tr("Delete"), "delete", tr("Delete the picked faces (Del); the hole stays open")),
+                (tr("Erase and Fill"), "erase_fill", tr("Erase the picked faces and fill the gap")),
+                (tr("Create Face Group"), "group", tr("Make the picked faces one face group")),
+                (tr("Reverse Normal"), "reverse", tr("Turn the picked faces over")),
             )
         ):
             button = QtWidgets.QPushButton(text)
@@ -342,18 +343,18 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         self.fill.setObjectName("Fission180DirectEdit_fill")
         self.fill.addItems(core.ERASE_FILL_TYPES)
         self.fill.currentIndexChanged.connect(lambda *_: self.guarded(self._fill_changed))
-        form.addRow("Erase and Fill Type", self.fill)
+        form.addRow(tr("Erase and Fill Type"), self.fill)
         self.density = NumberBox()
         self.density.setObjectName("Fission180DirectEdit_density")
         self.density.setRange(0.0, 1.0)
         self.density.setSingleStep(0.05)
         self.density.setValue(core.ERASE_DENSITY)
-        form.addRow("Density", self.density)
+        form.addRow(tr("Density", about="how fine a mesh is"), self.density)
         # Move
-        self.move_button = QtWidgets.QPushButton("Move")
+        self.move_button = QtWidgets.QPushButton(tr("Move"))
         self.move_button.setObjectName("Fission180DirectEdit_move")
         self.move_button.setCheckable(True)
-        self.move_button.setToolTip("Move or turn the picked faces: drag a handle or type a value")
+        self.move_button.setToolTip(tr("Move or turn the picked faces: drag a handle or type a value"))
         self.move_button.clicked.connect(lambda on=False: self.guarded(self.set_move, bool(on)))
         form.addRow(self.move_button)
         self.move_form = form
@@ -361,7 +362,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         self.direction.setObjectName("Fission180DirectEdit_direction")
         self.direction.addItems(ec.MOVE_DIRECTIONS)
         self.direction.currentIndexChanged.connect(lambda *_: self.guarded(self._direction_changed))
-        form.addRow("Move Type", self.direction)
+        form.addRow(tr("Move Type"), self.direction)
         # Free Move's six fields, one per handle of the triad
         self.free_fields = {}
         for kind, what, unit in (("move", "Distance", "mm"), ("turn", "Angle", "deg")):
@@ -369,14 +370,15 @@ class DirectEditPanel(mesh_ui.MeshPanel):
                 field = taskui.DistanceField(0.0, unit, lambda _v: self.guarded(self._free_changed))
                 name = "%s_%s" % (axis.lower(), what.lower())
                 field.widget.setObjectName("Fission180DirectEdit_" + name)
-                form.addRow("%s %s" % (axis, what), field.widget)
+                label = tr("{axis} Distance", axis=axis) if kind == "move" else tr("{axis} Angle", axis=axis)
+                form.addRow(label, field.widget)
                 self.free_fields[kind, index] = field
         self.distance = taskui.DistanceField(
             0.0, "mm", lambda _v: self.guarded(self._distance_changed)
         )
         self.distance.widget.setObjectName("Fission180DirectEdit_distance")
-        form.addRow("Distance", self.distance.widget)
-        self.apply_move = QtWidgets.QPushButton("Apply Move")
+        form.addRow(tr("Distance"), self.distance.widget)
+        self.apply_move = QtWidgets.QPushButton(tr("Apply Move"))
         self.apply_move.setObjectName("Fission180DirectEdit_apply_move")
         self.apply_move.clicked.connect(lambda _=False: self.guarded(self.commit_move))
         form.addRow(self.apply_move)
@@ -387,27 +389,27 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         self.smoothness.setDecimals(2)
         self.smoothness.setSingleStep(0.05)
         self.smoothness.setValue(ec.DEFAULT_SMOOTHNESS)
-        form.addRow("Smoothness", self.smoothness)
-        self.smooth_button = QtWidgets.QPushButton("Smooth")
+        form.addRow(tr("Smoothness"), self.smoothness)
+        self.smooth_button = QtWidgets.QPushButton(tr("Smooth"))
         self.smooth_button.setObjectName("Fission180DirectEdit_smooth")
-        self.smooth_button.setToolTip("Smooth the picked faces (their rim stays where it is)")
+        self.smooth_button.setToolTip(tr("Smooth the picked faces (their rim stays where it is)"))
         self.smooth_button.clicked.connect(lambda _=False: self.guarded(self.do_edit, "smooth"))
         form.addRow(self.smooth_button)
         self.layout.addRow(tools)
 
         # The edits made so far
-        done = self._group("Edits")
+        done = self._group(tr("Edits"))
         form = done.layout()
         self.edit_list = QtWidgets.QListWidget()
         self.edit_list.setObjectName("Fission180DirectEdit_edits")
         self.edit_list.setMinimumHeight(70)
         form.addRow(self.edit_list)
-        self.undo_button = QtWidgets.QPushButton("Remove Last Edit")
+        self.undo_button = QtWidgets.QPushButton(tr("Remove Last Edit"))
         self.undo_button.setObjectName("Fission180DirectEdit_remove_last")
         self.undo_button.clicked.connect(lambda _=False: self.guarded(self.remove_last))
         form.addRow(self.undo_button)
         self.layout.addRow(done)
-        self.finish_button = QtWidgets.QPushButton("Finish Direct Editing")
+        self.finish_button = QtWidgets.QPushButton(tr("Finish Direct Editing"))
         self.finish_button.setObjectName("Fission180DirectEdit_finish")
         self.finish_button.clicked.connect(
             lambda _=False: QtCore.QTimer.singleShot(0, self._finish)
@@ -431,7 +433,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
             button = QtWidgets.QPushButton(text)
             button.setObjectName("Fission180DirectEdit_" + name)
             if key:
-                button.setToolTip("%s (%s)" % (text, key))
+                button.setToolTip(tfmt("{name} ({key})", name=text, key=key))
             button.clicked.connect(lambda _=False, n=name: self.guarded(self.key_action, n))
             box.addWidget(button, place // 2, place % 2)
         self.layout.addRow(row)
@@ -562,7 +564,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
             look, eye = self._camera(view)
             found = near.facing(found, look, eye)
             found = self._long(
-                "Looking for the faces in view...",
+                tr("Looking for the faces in view..."),
                 lambda report: near.in_view(found, look, eye, tick=report),
             )
             if found is None:
@@ -581,7 +583,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         try:
             return run.run(work)
         except Cancelled:
-            self.message.setText("Cancelled.")
+            self.message.setText(tr("Cancelled."))
             return None
         finally:
             run.close()
@@ -598,7 +600,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         same = faces is self.selected  # (a paint move over faces that are picked already)
         self.selected = faces
         count = len(faces)
-        self.faces_field.set_text("%d face%s" % (count, "" if count == 1 else "s") if count else "")
+        self.faces_field.set_text(trn("{n} face", "{n} faces", count) if count else "")
         if not same:
             self.draw_marks()
         if not quiet:
@@ -628,7 +630,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         if name == "invert":
             found = near.others(self.selected)
         elif not self.selected:
-            self.message.setText("⚠ Pick faces first (click or paint them on the body).")
+            self.message.setText(tr("⚠ Pick faces first (click or paint them on the body)."))
             return
         elif name == "grow":
             found = near.grow(self.selected)
@@ -637,14 +639,14 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         elif name == "expand_groups":
             if core.group_count(self._groups()) < 2:
                 self.message.setText(
-                    "⚠ The body has no face groups yet: Create Face Group, or PREPARE > "
-                    "Generate Face Groups."
+                    tr("⚠ The body has no face groups yet: Create Face Group, or PREPARE > "
+                    "Generate Face Groups.")
                 )
                 return
             found = of_groups(self._groups(), self.selected.array)
         elif name == "expand_connected":
             found = self._long(
-                "Looking for the joined faces...",
+                tr("Looking for the joined faces..."),
                 lambda _report: near.connected(self.selected),
             )
             if found is None:
@@ -683,7 +685,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
             self.commit_move()
         if not self.selected:
             self.message.setText(
-                "⚠ Pick the faces first: paint over them, or drag a box (Selection Window)."
+                tr("⚠ Pick the faces first: paint over them, or drag a box (Selection Window).")
             )
             return
         params = {}
@@ -702,7 +704,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         try:
             mesh.try_edit(self.step, edit)
         except core.MeshError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return False
         return True
 
@@ -731,7 +733,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         if self._move_on:
             self.set_move(False)
         if not self.edits:
-            self.message.setText("⚠ There is no edit to take back.")
+            self.message.setText(tr("⚠ There is no edit to take back."))
             return
         gone = self.edits.pop()
         self.selected = Faces()
@@ -745,7 +747,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         self.edit_list.clear()
         for n, edit in enumerate(self.edits, start=1):
             text = ec.describe(edit, design_units.length_unit(self.doc))
-            self.edit_list.addItem("%d  %s" % (n, text))
+            self.edit_list.addItem(tfmt("{n}  {edit}", n=n, edit=text))
         self.undo_button.setEnabled(bool(self.edits))
 
     def _fill_changed(self):
@@ -791,7 +793,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         fields; off: the move not applied yet is dropped."""
         if on and not self.selected:
             self.move_button.setChecked(False)
-            self.message.setText("⚠ Pick the faces to move first.")
+            self.message.setText(tr("⚠ Pick the faces to move first."))
             return
         if not on and self._move_on:
             self._drop_pending()
@@ -837,7 +839,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         direction = self._direction_vector(self._base_normal)
         if direction is None or self._base_centre is None:
             self.message.setText(
-                "⚠ The picked faces have no common direction: move them along X, Y or Z."
+                tr("⚠ The picked faces have no common direction: move them along X, Y or Z.")
             )
             return
         from . import handles3d
@@ -904,7 +906,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
             field.take(field.parse(text.strip().lstrip("=")))
             self.message.setText("")
         except ValueError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
 
     def _triad_dragged(self, kind, index, value):
         if getattr(self, "_closed", False) or not self._move_on:
@@ -984,7 +986,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
             self._preview_move()
             return True
         except ValueError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return False
         except Exception as exc:
             warn("Direct Edit: %s" % exc)
@@ -1084,7 +1086,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
             self.commit_move()
         if self.step is not None and not self.edits:
             self.message.setText(
-                "⚠ No edit yet: pick faces and Delete, Move, Smooth... them (or Cancel)."
+                tr("⚠ No edit yet: pick faces and Delete, Move, Smooth... them (or Cancel).")
             )
             return False
         return mesh_ui.MeshPanel._accept(self)
@@ -1093,8 +1095,8 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         mesh_ui.MeshPanel.report(self)
         if self.step is not None and not self.edits and not self.selected:
             self.say(
-                "Paint over the faces to edit (Selection: Window to drag a box, Free Form "
-                "to draw round them), then Delete, Move, Smooth..."
+                tr("Paint over the faces to edit (Selection: Window to drag a box, Free Form "
+                "to draw round them), then Delete, Move, Smooth...")
             )
 
     def result_health(self):
@@ -1166,7 +1168,7 @@ def _tool(name, text, tip, icon, act):
             try:
                 panel = open_panel()
                 if panel is None:
-                    commands.tell("Open MESH > MODIFY > Direct Edit on a mesh body first.")
+                    commands.tell(tr("Open MESH > MODIFY > Direct Edit on a mesh body first."))
                     return
                 panel.guarded(act, panel)
             except Exception as exc:
@@ -1185,35 +1187,35 @@ def _palette(name):
 
 
 TOOLS = {
-    "Delete": ("Delete", "Delete the picked faces (Del); the hole stays open", "mesh_delete_faces",
+    "Delete": (tr("Delete"), tr("Delete the picked faces (Del); the hole stays open"), "mesh_delete_faces",
                _edit_tool("delete")),
-    "EraseFill": ("Erase And Fill", "Erase the picked faces and fill the gap", "mesh_erase_fill",
+    "EraseFill": (tr("Erase And Fill"), tr("Erase the picked faces and fill the gap"), "mesh_erase_fill",
                   _edit_tool("erase_fill")),
-    "Group": ("Create Face Group", "Make the picked faces one face group", "mesh_create_group",
+    "Group": (tr("Create Face Group"), tr("Make the picked faces one face group"), "mesh_create_group",
               _edit_tool("group")),
-    "Reverse": ("Reverse Normal", "Turn the picked faces over", "mesh_reverse_normal",
+    "Reverse": (tr("Reverse Normal"), tr("Turn the picked faces over"), "mesh_reverse_normal",
                 _edit_tool("reverse")),
-    "Smooth": ("Smooth", "Smooth the picked faces (their rim stays where it is)", "mesh_smooth",
+    "Smooth": (tr("Smooth"), tr("Smooth the picked faces (their rim stays where it is)"), "mesh_smooth",
                _edit_tool("smooth")),
-    "Move": ("Move", "Move or turn the picked faces with arrows and turn handles", "move",
+    "Move": (tr("Move"), tr("Move or turn the picked faces with arrows and turn handles"), "move",
              lambda panel: panel.set_move(not panel._move_on)),
-    "Grow": ("Grow", "The faces around the picked ones too (Shift+Up)", "select", _palette("grow")),
-    "Shrink": ("Shrink", "Without the outermost picked faces (Shift+Down)", "select",
+    "Grow": (tr("Grow"), tr("The faces around the picked ones too (Shift+Up)"), "select", _palette("grow")),
+    "Shrink": (tr("Shrink"), tr("Without the outermost picked faces (Shift+Down)"), "select",
                _palette("shrink")),
-    "Invert": ("Invert", "The faces not picked instead (Alt+N)", "select", _palette("invert")),
-    "ExpandGroups": ("Expand To Face Group", "The whole face groups of the picked faces (Alt+G)",
+    "Invert": (tr("Invert"), tr("The faces not picked instead (Alt+N)"), "select", _palette("invert")),
+    "ExpandGroups": (tr("Expand To Face Group"), tr("The whole face groups of the picked faces (Alt+G)"),
                      "mesh_face_groups", _palette("expand_groups")),
-    "ExpandConnected": ("Expand To Connected", "Every face joined to the picked ones (Alt+C)",
+    "ExpandConnected": (tr("Expand To Connected"), tr("Every face joined to the picked ones (Alt+C)"),
                         "select", _palette("expand_connected")),
-    "Clear": ("Clear Selection", "Pick nothing", "select", _palette("clear")),
-    "Finish": ("Finish Direct Editing", "Keep the edits as one step in the timeline",
+    "Clear": (tr("Clear Selection"), tr("Pick nothing"), "select", _palette("clear")),
+    "Finish": (tr("Finish Direct Editing"), tr("Keep the edits as one step in the timeline"),
                "finish_sketch", lambda panel: QtCore.QTimer.singleShot(0, panel._finish)),
 }
 
 
 class DirectEditCommand(mesh_ui._MeshCommand):
-    text = "Direct Edit"
-    tip = "Edit the faces of a mesh body directly: delete, fill, group, turn, move, smooth"
+    text = tr("Direct Edit")
+    tip = tr("Edit the faces of a mesh body directly: delete, fill, group, turn, move, smooth")
     icon = "mesh_direct_edit"
     panel = DirectEditPanel
 

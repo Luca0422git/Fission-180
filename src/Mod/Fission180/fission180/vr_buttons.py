@@ -261,7 +261,7 @@ class Layer:
         self._warned = set()
 
     def _warn_once(self, what, exc):
-        text = "VR buttons: %s: %s" % (what, exc)
+        text = "VR buttons: %s: %s" % (what, exc)  # no-tr
         if text not in self._warned:
             self._warned.add(text)
             warn(text)

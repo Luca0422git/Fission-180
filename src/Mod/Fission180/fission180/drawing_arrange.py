@@ -7,6 +7,7 @@ import math
 
 from . import drawing, drawing_annot
 from . import drawing_arrange_core as core
+from .i18n import tfmt, tr
 
 SPACING = 8.0  # mm: Baseline's (drawing_annot_ui.STACK_SPACING)
 TYPES = ("stack", "align")
@@ -47,22 +48,22 @@ def least_spacing(dims):
 def places(base, others, mode="stack", spacing=SPACING):
     """[(dimension, its text's new place on the page)]; ArrangeError says why not."""
     if mode not in TYPES:
-        raise core.ArrangeError("Choose Stack or Align.")
+        raise core.ArrangeError(tr("Choose Stack or Align."))
     if mode == "stack":
         least = least_spacing([base] + list(others))
         if spacing < least - 1e-9:
             raise core.ArrangeError(
-                "Closer than %g mm the values would touch the lines: type more." % least
+                tr("Closer than {least} mm the values would touch the lines: type more.", least="%g" % least)
             )
     first = row(base)
     if first is None:
-        raise core.ArrangeError("The base must be a length or an angle (not a radius or diameter).")
+        raise core.ArrangeError(tr("The base must be a length or an angle (not a radius or diameter)."))
     rows = []
     for dim in others:
         found = row(dim)
-        why = core.fits(first, found) if found else "it has no dimension line to move"
+        why = core.fits(first, found) if found else tr("it has no dimension line to move")
         if why:
-            raise core.ArrangeError("%s: %s." % (dim.Label, why))
+            raise core.ArrangeError(tfmt("{dimension}: {why}.", dimension=dim.Label, why=why))
         rows.append(found)
     return list(zip(others, core.arrange(first, rows, mode, spacing)))
 

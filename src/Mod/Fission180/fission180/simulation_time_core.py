@@ -12,6 +12,7 @@ an array with a row per moment and a column per place."""
 import math
 
 from . import simulation_core as core
+from .i18n import tr, trn
 
 fmt = core.fmt
 
@@ -62,14 +63,15 @@ def time_text(seconds):
     else:
         whole = int(round(s / 3600.0))
         big, small = whole // 24, whole % 24
-        names = ("day" if big == 1 else "days", "h")
+        days = trn("{n} day", "{n} days", big)
+        return days + " %d h" % small if small else days
     text = "%d %s" % (big, names[0])
     return "%s %d %s" % (text, small, names[1]) if small else text
 
 
 def moment_label(row):
     """A moment as the lists name it: "Start", "2 min 30 s"."""
-    return "Start" if not row["seconds"] else time_text(row["seconds"])
+    return tr("Start") if not row["seconds"] else time_text(row["seconds"])
 
 
 def nearest(rows, seconds):
@@ -179,35 +181,40 @@ def reached(times, values, asked):
     }
 
 
-def reached_sentence(found, asked, unit="°C", what="The part"):
+def reached_sentence(found, asked, unit="°C"):
     """found: reached()."""
     from . import simulation_studies_core as rules
 
-    said = rules.degrees(asked, unit)
+    said = {"temperature": rules.degrees(asked, unit)}
     if found["first"] is None:
-        return "%s does not reach %s in %s: the %s it gets is %s." % (
-            what,
-            said,
-            time_text(found["end"]),
-            "hottest" if found["rising"] else "coldest",
-            rules.degrees(found["most"], unit),
-        )
-    first = _when(found["first"])
+        said.update(duration=time_text(found["end"]), most=rules.degrees(found["most"], unit))
+        if found["rising"]:
+            return tr("The part does not reach {temperature} in {duration}: the hottest it gets is {most}.", **said)
+        return tr("The part does not reach {temperature} in {duration}: the coldest it gets is {most}.", **said)
+    later = found["first"] > 0
+    if later:
+        said["time"] = time_text(found["first"])
     if found["everywhere"] is None:
-        return "The first place reaches %s %s, but not all of it does in %s: the %s place is at %s then." % (
-            said,
-            first,
-            time_text(found["end"]),
-            "coldest" if found["rising"] else "hottest",
-            rules.degrees(found["last"], unit),
-        )
+        said.update(duration=time_text(found["end"]), last=rules.degrees(found["last"], unit))
+        if found["rising"]:
+            if later:
+                return tr("The first place reaches {temperature} after {time}, but not all of it does in {duration}: "
+                "the coldest place is at {last} then.", **said)
+            return tr("The first place reaches {temperature} at once, but not all of it does in {duration}: "
+            "the coldest place is at {last} then.", **said)
+        if later:
+            return tr("The first place reaches {temperature} after {time}, but not all of it does in {duration}: "
+            "the hottest place is at {last} then.", **said)
+        return tr("The first place reaches {temperature} at once, but not all of it does in {duration}: "
+        "the hottest place is at {last} then.", **said)
     if found["everywhere"] - found["first"] < 1e-3 * found["end"]:
-        return "%s reaches %s %s." % (what, said, first)
-    return "The first place reaches %s %s, all of it %s." % (
-        said,
-        first,
-        _when(found["everywhere"]),
-    )
+        if later:
+            return tr("The part reaches {temperature} after {time}.", **said)
+        return tr("The part reaches {temperature} at once.", **said)
+    said["last"] = time_text(found["everywhere"])
+    if later:
+        return tr("The first place reaches {temperature} after {time}, all of it after {last}.", **said)
+    return tr("The first place reaches {temperature} at once, all of it after {last}.", **said)
 
 
 def point_sentence(name, seconds, asked, values, end, unit="°C"):
@@ -217,17 +224,16 @@ def point_sentence(name, seconds, asked, values, end, unit="°C"):
     said = rules.degrees(asked, unit)
     if seconds is None or seconds != seconds:
         most = max(values) if values[0] < asked else min(values)
-        return "%s does not reach %s in %s (it gets to %s)." % (
-            name,
-            said,
-            time_text(end),
-            rules.degrees(most, unit),
+        return tr(
+            "{probe} does not reach {temperature} in {duration} (it gets to {most}).",
+            probe=name,
+            temperature=said,
+            duration=time_text(end),
+            most=rules.degrees(most, unit),
         )
-    return "%s reaches %s %s." % (name, said, _when(seconds))
-
-
-def _when(seconds):
-    return "after %s" % time_text(seconds) if seconds > 0 else "at once"
+    if seconds > 0:
+        return tr("{probe} reaches {temperature} after {time}.", probe=name, temperature=said, time=time_text(seconds))
+    return tr("{probe} reaches {temperature} at once.", probe=name, temperature=said)
 
 
 # -- at the end ------------------------------------------------------------------------------------
@@ -281,27 +287,29 @@ def outside(fields, low, high, times):
 
 # -- the sentences ---------------------------------------------------------------------------------
 NEEDS_LOADS = (
-    "Nothing heats or cools the model: add a load (LOADS > Thermal Loads), or it stays at its start "
-    "temperature."
+    tr("Nothing heats or cools the model: add a load (LOADS > Thermal Loads), or it stays at its start "
+    "temperature.")
 )
 SAME_AS_START = (
-    "Everything around the model is at %s, its start temperature, and nothing adds heat: nothing "
-    "will change. Change the Start Temperature in Study Settings, or a load."
+    tr("Everything around the model is at %s, its start temperature, and nothing adds heat: nothing "
+    "will change. Change the Start Temperature in Study Settings, or a load.")
 )
 STEPS_COARSE = (
-    "The temperatures change fast compared with the time between two moments: they can be off by "
-    "about %s. Ask for more moments or a shorter time (Study Settings)."
-)
-MESH_COARSE = (
-    "Up to %s some places are %s beyond what heats or cools the model, which cannot be: the mesh is "
-    "too coarse for such a sudden start. Make the Average Element Size smaller if the first "
-    "moments matter."
+    tr("The temperatures change fast compared with the time between two moments: they can be off by "
+    "about %s. Ask for more moments or a shorter time (Study Settings).")
 )
 LIMITS = (
-    "Heat over time: loads that stay the same from the start on, and values of the materials that do not "
+    tr("Heat over time: loads that stay the same from the start on, and values of the materials that do not "
     "change with temperature. Parts that touch pass heat freely. Results are a guide, not a "
-    "guarantee."
+    "guarantee.")
 )
+
+
+def mesh_coarse(until, off):
+    """The places that are off °C beyond what heats or cools the model until a time (s)."""
+    return tr("Up to {time} some places are {temperature} beyond what heats or cools the model, which cannot be: the "
+    "mesh is too coarse for such a sudden start. Make the Average Element Size smaller if the first "
+    "moments matter.", time=time_text(until), temperature=change_text(off))
 
 
 def joules(value, unit="°C"):
@@ -327,13 +335,18 @@ def sentences(done, unit="°C"):
     span = (done.get("stats") or {}).get("temperature") or {}
     shown = next((r for r in rows if r["number"] == done.get("moment")), last)
     if span.get("min") is not None:
-        head = "At the start" if not shown["seconds"] else "After %s" % time_text(shown["seconds"])
+        low, high, when = rules.degrees(span["min"], unit), rules.degrees(span["max"], unit), time_text(shown["seconds"])
         if span["max"] - span["min"] < 0.005:
-            out.append("%s the whole model is at %s." % (head, rules.degrees(span["max"], unit)))
+            out.append(
+                tr("After {time} the whole model is at {temperature}.", time=when, temperature=high)
+                if shown["seconds"]
+                else tr("At the start the whole model is at {temperature}.", temperature=high)
+            )
         else:
             out.append(
-                "%s the temperatures go from %s to %s."
-                % (head, rules.degrees(span["min"], unit), rules.degrees(span["max"], unit))
+                tr("After {time} the temperatures go from {lowest} to {highest}.", time=when, lowest=low, highest=high)
+                if shown["seconds"]
+                else tr("At the start the temperatures go from {lowest} to {highest}.", lowest=low, highest=high)
             )
     hottest = max(rows, key=lambda r: r["max"])
     if hottest["max"] > rules.HOTTEST:
@@ -341,23 +354,31 @@ def sentences(done, unit="°C"):
     settle = done.get("settling") or {}
     if settle.get("settled"):
         if settle.get("after") is not None and settle["after"] < last["seconds"]:
-            out.append("It has settled after about %s." % time_text(settle["after"]))
+            out.append(tr("It has settled after about {time}.", time=time_text(settle["after"])))
         else:
-            out.append("It has settled at the end.")
+            out.append(tr("It has settled at the end."))
     elif settle:
         rate = settle["rate"] * 60.0
-        text = "It is still %s at the end (%s a minute)" % (
-            "warming up" if rate > 0 else "cooling down",
-            _change(abs(rate), unit),
-        )
+        said = {"change": _change(abs(rate), unit)}
         if settle.get("after") is not None:
-            text += "; it settles after about %s" % time_text(settle["after"])
-        out.append(text + ".")
+            said["time"] = time_text(settle["after"])
+            out.append(
+                tr("It is still warming up at the end ({change} a minute); it settles after about {time}.", **said)
+                if rate > 0
+                else tr("It is still cooling down at the end ({change} a minute); it settles after about {time}.", **said)
+            )
+        else:
+            out.append(
+                tr("It is still warming up at the end ({change} a minute).", **said)
+                if rate > 0
+                else tr("It is still cooling down at the end ({change} a minute).", **said)
+            )
     heat = shown.get("energy") or 0.0
     if abs(heat) > 1e-9 and shown["seconds"]:
         out.append(
-            "Since the start it has %s %s of heat."
-            % ("taken up" if heat > 0 else "given off", joules(abs(heat), unit))
+            tr("Since the start it has taken up {heat} of heat.", heat=joules(heat, unit))
+            if heat > 0
+            else tr("Since the start it has given off {heat} of heat.", heat=joules(abs(heat), unit))
         )
     return out
 
@@ -380,26 +401,27 @@ def short(done, unit="°C"):
     shown = next((r for r in rows if r["number"] == done.get("moment")), None)
     if shown is None or span.get("max") is None:
         return ""
-    return "%s: %s to %s" % (
-        moment_label(shown),
-        rules.degrees(span["min"], unit),
-        rules.degrees(span["max"], unit),
+    return tr(
+        "{moment}: {lowest} to {highest}",
+        moment=moment_label(shown),
+        lowest=rules.degrees(span["min"], unit),
+        highest=rules.degrees(span["max"], unit),
     )
 
 
 def setting_rows(opts, degrees):
     """[(name, value)] for the report; degrees: a function °C -> text."""
     return [
-        ("Heat over time", "Yes"),
-        ("Start temperature", degrees(opts["start_temperature"])),
-        ("Duration", time_text(opts["duration"])),
-        ("Moments", str(int(opts["moments"]))),
+        (tr("Heat over time"), tr("Yes")),
+        (tr("Start temperature"), degrees(opts["start_temperature"])),
+        (tr("Duration"), time_text(opts["duration"])),
+        (tr("Moments"), str(int(opts["moments"]))),
     ]
 
 
 def moment_rows(rows, degrees):
     """[[text]] of the list of moments; header first."""
-    out = [["Moment", "Lowest", "Highest"]]
+    out = [[tr("Moment", about="a point in time"), tr("Lowest"), tr("Highest")]]
     for r in rows:
         out.append([moment_label(r), degrees(r["min"]), degrees(r["max"])])
     return out

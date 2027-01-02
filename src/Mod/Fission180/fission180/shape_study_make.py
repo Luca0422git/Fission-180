@@ -14,6 +14,8 @@ import time
 
 from . import log, own_process
 from .simulation_core import SimulationError
+from .i18n import tr
+from .saved_words import known_words
 
 SCRIPT = """# -*- coding: utf-8 -*-
 import sys
@@ -53,9 +55,9 @@ def made(folder, grid, density, shape, keep=(), volume=None, known=None, tell=No
     else:
         _run(folder, command, tell)
     if os.path.exists(os.path.join(folder, "failed.txt")):
-        raise SimulationError(_read(folder, "failed.txt").strip() or "The body could not be made.")
+        raise SimulationError(known_words(_read(folder, "failed.txt").strip()) or tr("The body could not be made."))
     if not os.path.exists(os.path.join(folder, "out.json")):
-        raise SimulationError("The body could not be made: the program that makes it stopped.")
+        raise SimulationError(tr("The body could not be made: the program that makes it stopped."))
     with np.load(os.path.join(folder, "out.npz")) as data:
         points, triangles = data["points"], data["triangles"]
         free = (data["free_points"], data["free_triangles"])
@@ -106,7 +108,7 @@ def _run(folder, command, tell, code=SCRIPT):
 def _progress(folder):
     try:
         share, words = _read(folder, "progress.txt").split("\t", 1)
-        return float(share), words
+        return float(share), known_words(words)
     except (OSError, ValueError):
         return None, None
 
@@ -121,7 +123,7 @@ def work(folder, tell=None):
             return tell(share, words)
         part = os.path.join(folder, "progress.part")
         with open(part, "w", encoding="utf-8") as handle:
-            handle.write("%.4f\t%s" % (float(share or 0.0), words or "Making the body"))
+            handle.write("%.4f\t%s" % (float(share or 0.0), words or tr("Making the body")))  # stays-english (_progress reads it)
         try:
             os.replace(part, os.path.join(folder, "progress.txt"))
         except OSError:
@@ -158,4 +160,4 @@ def work(folder, tell=None):
         import traceback
 
         print(traceback.format_exc(), flush=True)
-        _write(folder, "failed.txt", str(exc) if isinstance(exc, ValueError) else "The body could not be made (%s)." % exc)
+        _write(folder, "failed.txt", str(exc) if isinstance(exc, ValueError) else tr("The body could not be made ({error}).", error=exc))

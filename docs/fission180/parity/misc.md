@@ -160,7 +160,7 @@ mouse are applied while Fission 180 is on; the user's own FreeCAD values come ba
 
 | Page: option (Fusion) | Fission 180 (where it is kept) | Source |
 |---|---|---|
-| General: User Language (restart) | FreeCAD's language (its own windows; Fission 180's words stay English), restart said | Autodesk |
+| General: User Language (restart) | The computer's language first, then the 13 Fission 180 has, each by its own name; FreeCAD's own windows get the same one (Hindi: English); restart said in both languages | Autodesk |
 | General: Pan, Zoom, Orbit Shortcuts: Fusion (default), SolidWorks, Inventor, Tinkercad, Alias, PowerMill | **Fusion** (middle pans, Shift+middle orbits, wheel zooms; Fission 180's own middle-button handling) and **SolidWorks** (middle orbits, Ctrl+middle pans: FreeCAD's SolidWorks style). Greyed: Inventor (F2/F3/F4 not built), Tinkercad (right-drag orbit clashes with the marking menu), Alias, PowerMill | Autodesk blog |
 | General: Reverse zoom direction | Same (off: rolling the wheel away zooms in) | Autodesk (which way is default: Guess) |
 | General: default orbit type | Constrained Orbit / Free Orbit (the navigation bar's choice) | Forum |

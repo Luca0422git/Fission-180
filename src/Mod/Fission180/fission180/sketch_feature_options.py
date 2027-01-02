@@ -14,7 +14,34 @@ the palette always agree). Pure functions (no FreeCAD, no Qt), unit tested; the 
 section is sketch_palette.FeatureOptions.
 """
 
+from .i18n import english, tr
+
 FAMILIES = ("Rectangle", "Circle", "Arc", "Polygon", "Slot", "Spline")
+
+
+# the types' names without their family's (a translation cannot be cut the English way)
+SHORT = {
+    str(name): name
+    for name in (
+        tr("2-Point", about="a way to draw a rectangle or circle"),
+        tr("3-Point", about="a way to draw a rectangle, circle or arc"),
+        tr("Center", about="a way to draw a rectangle"),
+        tr("Center Diameter", about="a way to draw a circle"),
+        tr("2-Tangent", about="a way to draw a circle"),
+        tr("3-Tangent", about="a way to draw a circle"),
+        tr("Center Point", about="a way to draw an arc or slot"),
+        tr("Tangent", about="a way to draw an arc"),
+        tr("Circumscribed", about="a way to draw a polygon"),
+        tr("Inscribed", about="a way to draw a polygon"),
+        tr("Edge", about="a way to draw a polygon"),
+        tr("Center to Center", about="a way to draw a slot"),
+        tr("Overall", about="a way to draw a slot"),
+        tr("Three Point Arc", about="a way to draw a slot"),
+        tr("Center Point Arc", about="a way to draw a slot"),
+        tr("Fit Point", about="a way to draw a spline"),
+        tr("Control Point", about="a way to draw a spline"),
+    )
+}
 
 
 def _names(command):
@@ -46,9 +73,10 @@ def families(create_items):
 
 def short(label, family):
     """The type's name without the family's ("2-Point Rectangle" -> "2-Point")."""
-    words = label.split()
+    words = english(label).split()
     if words and words[-1].lower() == family.lower() and len(words) > 1:
-        return " ".join(words[:-1])
+        cut = " ".join(words[:-1])
+        return SHORT.get(cut, cut)
     return label
 
 

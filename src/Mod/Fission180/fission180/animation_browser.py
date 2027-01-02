@@ -18,6 +18,7 @@ SIMULATION workspace's rows use):
 from . import animation, animation_ui as ui, animation_view, commands, components, ui_icon, warn
 from . import animation_core as core
 from .compat import QtCore, QtWidgets
+from .i18n import tjoin, tr
 
 DOCUMENT = "sim_anim_document"
 STORYBOARDS = "sim_anim_storyboards"
@@ -58,12 +59,12 @@ def _configurations(doc, node):
             None,
             None,
             configuration=item["id"],
-            tip="Double-click to make the design this configuration: each has its own storyboards",
+            tip=tr("Double-click to make the design this configuration: each has its own storyboards"),
         )
         row["active"] = item["id"] == table["active"]
         found.append(row)
     folder = node(
-        CONFIGURATIONS, "Configurations", "folder", CONFIGURATIONS, children=found
+        CONFIGURATIONS, tr("Configurations"), "folder", CONFIGURATIONS, children=found
     )
     return [folder]
 
@@ -99,7 +100,7 @@ def tree(doc):
             None,
             None,
             storyboard=name,
-            tip="Double-click to show this storyboard",
+            tip=tr("Double-click to show this storyboard"),
         )
         row["active"] = name == shown
         boards.append(row)
@@ -117,17 +118,22 @@ def tree(doc):
                 continue
             value = opacity.get(comp.Name, 1.0)
             visible = value > 0.0
-            tip = (
-                "Click to select; the eye shows or hides it at the playhead, in this "
-                "storyboard only (the design keeps its own eye)"
-            )
+            tip = [
+                tr("Click to select; the eye shows or hides it at the playhead, in this "
+                "storyboard only (the design keeps its own eye)")
+            ]
             if not eyes.get(comp.Name, True):
-                tip += ". Hidden in the design: this storyboard starts with it hidden"
+                tip.append(tr("Hidden in the design: this storyboard starts with it hidden"))
             covered = [
                 p for p in components.ancestors(comp) if opacity.get(p.Name, 1.0) <= 0.0
             ]
             if covered:
-                tip += ". Not drawn now: it is inside %s, hidden at the playhead" % covered[0].Label
+                tip.append(
+                    tr(
+                        "Not drawn now: it is inside {component}, hidden at the playhead",
+                        component=covered[0].Label,
+                    )
+                )
             out.append(
                 node(
                     "%s:%s" % (COMPONENT, comp.Name),
@@ -138,23 +144,23 @@ def tree(doc):
                     visible,
                     children=rows(comp),
                     object_label=comp.Label,
-                    tip=tip,
+                    tip=tjoin(". ", tip),
                 )
             )
         return out
 
     settings = node(
         "settings",
-        "Document Settings",
+        tr("Document Settings"),
         "tl_settings",
         "settings",
         children=[
             node(
                 "settings:units",
-                "Units: %s" % browser_ui.units(doc),
+                tr("Units: {units}", units=browser_ui.units(doc)),
                 "units",
                 "units",
-                tip="Click to change the units of this design",
+                tip=tr("Click to change the units of this design"),
             )
         ],
     )
@@ -173,12 +179,12 @@ def tree(doc):
         DOCUMENT,
         children=[
             settings,
-            node("views", "Named Views", "folder", "folder", children=named),
+            node("views", tr("Named Views"), "folder", "folder", children=named),
         ]
         + _configurations(doc, node)
         + [
-            node(STORYBOARDS, "Storyboards", "folder", STORYBOARDS, children=boards),
-            node(COMPONENTS, "Components", "folder", COMPONENTS, children=rows(None)),
+            node(STORYBOARDS, tr("Storyboards"), "folder", STORYBOARDS, children=boards),
+            node(COMPONENTS, tr("Components"), "folder", COMPONENTS, children=rows(None)),
         ],
     )
 
@@ -249,8 +255,8 @@ def delete(widget, nodes):
             _later(panel._delete, node.get("storyboard"))
             return
     commands.tell(
-        "Nothing of the design is deleted from the Animation workspace: go back to Design "
-        "for that. (A storyboard's row or an action's bar can be deleted.)"
+        tr("Nothing of the design is deleted from the Animation workspace: go back to Design "
+        "for that. (A storyboard's row or an action's bar can be deleted.)")
     )
 
 
@@ -271,41 +277,41 @@ def build_menu(widget, item, node):
 
     if kind == STORYBOARD and panel is not None:
         name = node.get("storyboard")
-        add("Activate", lambda: ui.set_current(name))
-        add("Rename", lambda key=node["key"]: widget._rename_key(key))
-        add("Copy", lambda: animation_timeline_ui.copy_storyboard(name))
+        add(tr("Activate"), lambda: ui.set_current(name))
+        add(tr("Rename"), lambda key=node["key"]: widget._rename_key(key))
+        add(tr("Copy"), lambda: animation_timeline_ui.copy_storyboard(name))
         if animation.can_paste(doc, "storyboard"):
-            add("Paste", animation_timeline_ui.paste_storyboard)
-        add("Duplicate", lambda: panel._duplicate(name))
-        add("Reverse", lambda: panel._reverse(name))
+            add(tr("Paste"), animation_timeline_ui.paste_storyboard)
+        add(tr("Duplicate"), lambda: panel._duplicate(name))
+        add(tr("Reverse"), lambda: panel._reverse(name))
         menu.addSeparator()
-        add("Delete", lambda: panel._delete(name), "delete")
+        add(tr("Delete"), lambda: panel._delete(name), "delete")
         menu.addSeparator()
-        add("New Storyboard", ui.new_storyboard_command)
+        add(tr("New Storyboard"), ui.new_storyboard_command)
     elif kind in (STORYBOARDS, DOCUMENT):
-        add("New Storyboard", ui.new_storyboard_command)
+        add(tr("New Storyboard"), ui.new_storyboard_command)
         if animation.can_paste(doc, "storyboard"):
-            add("Paste", animation_timeline_ui.paste_storyboard)
+            add(tr("Paste"), animation_timeline_ui.paste_storyboard)
         if kind == DOCUMENT:
-            add("Auto Explode: One Level", lambda: ui.explode_command("one"))
-            add("Auto Explode: All Levels", lambda: ui.explode_command("all"))
+            add(tr("Auto Explode: One Level"), lambda: ui.explode_command("one"))
+            add(tr("Auto Explode: All Levels"), lambda: ui.explode_command("all"))
     elif kind == CONFIGURATION:
-        add("Activate", lambda: _activate_configuration(doc, node.get("configuration")))
+        add(tr("Activate"), lambda: _activate_configuration(doc, node.get("configuration")))
     elif kind == COMPONENT:
         comp = _component(doc, node)
         if comp is None:
             return None
-        add("Transform Components", ui.transform_command)
-        add("Show/Hide", lambda: ui.show_hide(doc, [comp], None))
-        add("Restore Home", ui.restore_home_command)
+        add(tr("Transform Components"), ui.transform_command)
+        add(tr("Show/Hide"), lambda: ui.show_hide(doc, [comp], None))
+        add(tr("Restore Home"), ui.restore_home_command)
         if animation.can_paste(doc, "actions"):
             menu.addSeparator()
-            for text, backwards in (("Paste Actions", False), ("Paste Actions Reversed", True)):
+            for text, backwards in ((tr("Paste Actions"), False), (tr("Paste Actions Reversed"), True)):
                 add(text, lambda b=backwards: animation_timeline_ui.paste_actions(b, comp.Name))
         if components.components_in(doc, comp):
             menu.addSeparator()
-            add("Auto Explode: One Level", lambda: ui.explode_command("one"))
-            add("Auto Explode: All Levels", lambda: ui.explode_command("all"))
+            add(tr("Auto Explode: One Level"), lambda: ui.explode_command("one"))
+            add(tr("Auto Explode: All Levels"), lambda: ui.explode_command("all"))
     else:
         return None
     return menu

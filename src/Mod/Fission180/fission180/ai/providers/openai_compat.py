@@ -28,9 +28,10 @@ import copy
 import json
 
 from . import _common, _stream
+from ...i18n import tr
 
 NAME = "openai_compat"
-DISPLAY_NAME = "Local or other (OpenAI-compatible: Ollama, LM Studio)"
+DISPLAY_NAME = tr("Local or other (OpenAI-compatible: Ollama, LM Studio)")
 NEEDS_KEY = False
 BASE_URL = "http://localhost:11434/v1"
 LM_STUDIO_URL = "http://localhost:1234/v1"

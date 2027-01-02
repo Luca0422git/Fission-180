@@ -10,6 +10,7 @@ import json
 from .. import warn
 from . import drawings, drawn
 from .text import Trouble
+from ..i18n import tr, trn
 
 NEAR = 1e-7  # mm: a face is still the same one
 STILL = ("sketch", "frame", "datum", "tolerance")  # lines that change no solid
@@ -48,13 +49,17 @@ def again(sketch, step):
 
 def one_piece(names):
     if len(names) > 1:
-        raise Trouble("outline() is the edge of one face, and this sketch lies on %d faces in one plane." % len(names))
+        raise Trouble(trn(
+            "outline() is the edge of one face, and this sketch lies on {n} face in one plane.",
+            "outline() is the edge of one face, and this sketch lies on {n} faces in one plane.",
+            len(names),
+        ))
 
 
 def outlines(shape):
     """[one closed outline, [Line | Arc | Cubic, ...]], the area on the left of each."""
     if "rim" not in shape:
-        raise Trouble("outline() is known only when the face is there.")
+        raise Trouble(tr("outline() is known only when the face is there."))
     return [drawn.unpacked(row) for row in json.loads(shape["rim"])]
 
 
@@ -83,7 +88,7 @@ def _face_of(sketch):
     face.Placement = sketch.Placement.inverse().multiply(face.Placement)
     high = max(abs(v) for v in (face.BoundBox.ZMin, face.BoundBox.ZMax))
     if high > 1e-5:
-        raise Trouble("the sketch does not lie in its face any more (%.4g mm off)." % high)
+        raise Trouble(tr("the sketch does not lie in its face any more ({distance} mm off).", distance="%.4g" % (high),))
     lines, corners = [], drawings.Known()
     for wire in face.Wires:
         lines += [row[1:] for row in drawings.along_wire(wire, drawings.Known(), corners)]
@@ -91,14 +96,14 @@ def _face_of(sketch):
         lines = [(b, a, [drawings.turned(piece) for piece in reversed(row)]) for a, b, row in lines]
     rows = [_from_corner(row) for row in drawn.around(lines)]
     if not rows:
-        raise Trouble("the edge of this face could not be read.")
+        raise Trouble(tr("the edge of this face could not be read."))
     return json.dumps([drawn.packed(row) for row in rows], separators=(",", ":"))
 
 
 def _support(sketch):
     found = [(obj, name) for obj, names in sketch.AttachmentSupport for name in names if name.startswith("Face")]
     if len(found) != 1:
-        raise Trouble("the face that the sketch lies on is not there any more.")
+        raise Trouble(tr("the face that the sketch lies on is not there any more."))
     return found[0]
 
 

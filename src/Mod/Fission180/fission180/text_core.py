@@ -24,6 +24,8 @@ An affine transform is a tuple (a, b, c, d, e, f): x' = a x + b y + e, y' = c x 
 
 import math
 import re
+from . import typed_number
+from .i18n import tr, trn
 
 TYPE_TEXT = "text"
 TYPE_PATH = "path"
@@ -71,7 +73,7 @@ def _tokens(expr):
             out = []
             while True:
                 if i >= n:
-                    raise TextError("A quote is not closed: end the text with ' (a single quote).")
+                    raise TextError(tr("A quote is not closed: end the text with ' (a single quote)."))
                 c = expr[i]
                 if c == "\\" and i + 1 < n:
                     out.append(expr[i + 1])
@@ -89,15 +91,20 @@ def _tokens(expr):
                 j += 1
             tokens.append(("name", expr[i:j]))
             i = j
-        elif ch.isdigit() or (ch in ".-" and i + 1 < n and expr[i + 1].isdigit()):
-            j = i + 1
-            while j < n and (expr[j].isdigit() or expr[j] == "."):
-                j += 1
+        elif ch.isdigit() or (ch in ".,-" and i + 1 < n and expr[i + 1].isdigit()):
+            j = typed_number.NUMBER.match(expr, i + (ch == "-")).end()
             tokens.append(("num", expr[i:j]))
             i = j
         else:
-            raise TextError("'%s' cannot be read here." % ch)
+            raise TextError(tr("'{letter}' cannot be read here.", letter=ch))
     return tokens
+
+
+def _plain(text):
+    try:
+        return typed_number.plain(text)
+    except ValueError as exc:
+        raise TextError(str(exc))
 
 
 def format_value(value):
@@ -142,25 +149,25 @@ def evaluate(expr, lookup=None):
             if kind == "str":
                 parts.append(text)
             elif kind == "num":
-                parts.append(format_value(float(text)))
+                parts.append(format_value(_plain(text)))
             elif kind == "name":
                 if lookup is None:
-                    raise TextError("'%s' is not a parameter." % text)
+                    raise TextError(tr("'{name}' is not a parameter.", name=text))
                 try:
                     parts.append(format_value(lookup(text)))
                 except KeyError:
                     raise TextError(
-                        "'%s' is not a parameter. Put text in single quotes: '%s'." % (text, text)
+                        tr("'{name}' is not a parameter. Put text in single quotes: '{name}'.", name=text)
                     )
             else:
-                raise TextError("A + needs text or a parameter on both sides.")
+                raise TextError(tr("A + needs text or a parameter on both sides."))
             want_term = False
         else:
             if kind != "plus":
-                raise TextError("Join text and parameters with +, e.g. 'Rev ' + version.")
+                raise TextError(tr("Join text and parameters with +, e.g. 'Rev ' + version."))
             want_term = True
     if want_term:
-        raise TextError("A + needs text or a parameter on both sides.")
+        raise TextError(tr("A + needs text or a parameter on both sides."))
     return "".join(parts)
 
 
@@ -184,7 +191,7 @@ def _choices(expr, lookup):
             continue
         parts, end = _arguments(expr, found.end())
         if len(parts) != 3:
-            raise TextError("if is written like this: if(Width > 30 mm; 'wide'; 'narrow').")
+            raise TextError(tr("if is written like this: if(Width > 30 mm; 'wide'; 'narrow')."))
         chosen = parts[1] if _holds(parts[0], lookup) else parts[2]
         said = literal(evaluate(chosen.strip(), lookup))
         expr = expr[:i] + said + expr[end:]
@@ -217,7 +224,7 @@ def _arguments(expr, i):
             parts.append(expr[start:i])
             start = i + 1
         i += 1
-    raise TextError("A bracket is not closed: if(Width > 30 mm; 'wide'; 'narrow').")
+    raise TextError(tr("A bracket is not closed: if(Width > 30 mm; 'wide'; 'narrow')."))
 
 
 def _holds(condition, lookup):
@@ -234,10 +241,10 @@ def _holds(condition, lookup):
                 )
                 return same if sign.group() in ("=", "==") else not same
             i += 1
-        raise TextError("A condition compares two things, for example Material == 'Steel'.")
+        raise TextError(tr("A condition compares two things, for example Material == 'Steel'."))
     test = getattr(lookup, "test", None)
     if test is None:
-        raise TextError("The condition '%s' cannot be worked out here." % condition.strip())
+        raise TextError(tr("The condition '{condition}' cannot be worked out here.", condition=condition.strip()))
     return test(condition.strip())
 
 
@@ -296,22 +303,36 @@ def literal(text):
 def check_text(text):
     """Raise TextError unless the text has something to draw."""
     if text is None or not text.strip():
-        raise TextError("Type some text first: an empty text makes no profile.")
+        raise TextError(tr("Type some text first: an empty text makes no profile."))
     if len(text) > MAX_CHARS:
         raise TextError(
-            "That is too much text (%d characters, at most %d)." % (len(text), MAX_CHARS)
+            trn(
+                "That is too much text ({n} character, at most {most}).",
+                "That is too much text ({n} characters, at most {most}).",
+                len(text), most=MAX_CHARS,
+            )
         )
 
 
 def check_height(height):
     if height is None or not (MIN_HEIGHT <= float(height) <= MAX_HEIGHT):
-        raise TextError("The height must be between %g and %g mm." % (MIN_HEIGHT, MAX_HEIGHT))
+        raise TextError(
+            tr(
+                "The height must be between {least} and {most} mm.",
+                least="%g" % MIN_HEIGHT,
+                most="%g" % MAX_HEIGHT,
+            )
+        )
 
 
 def check_spacing(spacing):
     if not (MIN_SPACING <= float(spacing) <= MAX_SPACING):
         raise TextError(
-            "Character Spacing must be between %g %% and %g %%." % (MIN_SPACING, MAX_SPACING)
+            tr(
+                "Character Spacing must be between {least} % and {most} %.",
+                least="%g" % MIN_SPACING,
+                most="%g" % MAX_SPACING,
+            )
         )
 
 
@@ -375,7 +396,7 @@ def inverse(t):
     a, b, c, d, e, f = t
     det = a * d - b * c
     if abs(det) < 1e-15:
-        raise TextError("A text transform collapsed to nothing.")
+        raise TextError("A text transform collapsed to nothing.")  # no-tr
     ia, ib, ic, id_ = d / det, -b / det, -c / det, a / det
     return (ia, ib, ic, id_, -(ia * e + ib * f), -(ic * e + id_ * f))
 
@@ -513,9 +534,9 @@ def block(
     the width go on the next line (wrapped_rows). Returns (glyphs, lines) where
     lines = [(x0, x1, baseline y)] per line (for the underline)."""
     if h_align not in H_ALIGNS:
-        raise TextError("Unknown horizontal alignment %r." % h_align)
+        raise TextError("Unknown horizontal alignment %r." % h_align)  # no-tr
     if v_align not in V_ALIGNS:
-        raise TextError("Unknown vertical alignment %r." % v_align)
+        raise TextError("Unknown vertical alignment %r." % v_align)  # no-tr
     scale = em_scale(font, height)
     extra = BOLD_EXTRA * font.units_per_em if bold else 0.0
     if wrap:
@@ -726,7 +747,7 @@ def path_slots(glyphs, line_width, path_length, align="left", fit=False, closed=
     elif align == "right":
         start = path_length - line_width
     else:
-        raise TextError("Unknown alignment %r." % align)
+        raise TextError("Unknown alignment %r." % align)  # no-tr
     return [(g, start + m) for g, m in zip(glyphs, mids)]
 
 

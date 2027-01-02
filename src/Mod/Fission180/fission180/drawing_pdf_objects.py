@@ -13,6 +13,7 @@ cross-reference stream from another writer) raises PdfError with a sentence that
 why, and the caller keeps the file TechDraw wrote.
 """
 
+# no-tr: begin (said in the log and to the AI tools only)
 import re
 import zlib
 
@@ -635,3 +636,4 @@ def read(data):
                 stop -= 1
         streams[num] = data[begin:stop]
     return Document(objects, streams, trailer, version)
+# no-tr: end

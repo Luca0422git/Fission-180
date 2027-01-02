@@ -40,15 +40,17 @@ from . import sketch_cursor, sketch_geometry, sketch_point_first, sketch_rings, 
 from . import transactions
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
+from .i18n import tfmt, tr
+from .i18n_qt import menu_text
 
-SKETCHER = "User parameter:BaseApp/Preferences/Mod/Sketcher"
+SKETCHER = "User parameter:BaseApp/Preferences/Mod/Sketcher"  # no-tr
 SKETCHER_GENERAL = SKETCHER + "/General"
 SNAP = SKETCHER + "/Snap"
 SOLVER_ADVANCED = SKETCHER + "/SolverAdvanced"
 LEAST_NORM_STEP = 1  # FreeCAD's DogLeg Gauss step choices: 0 FullPivLU, 1 LeastNorm-FullPivLU
-VIEW = "User parameter:BaseApp/Preferences/View"
-PALETTE_PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/SketchPalette"
-NOTIFICATIONS = "User parameter:BaseApp/Preferences/NotificationArea"
+VIEW = "User parameter:BaseApp/Preferences/View"  # no-tr
+PALETTE_PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/SketchPalette"  # no-tr
+NOTIFICATIONS = "User parameter:BaseApp/Preferences/NotificationArea"  # no-tr
 
 
 def _rgba(hex_color):
@@ -184,7 +186,7 @@ PALETTE_DEFAULTS = {
     "projected": True,
 }
 
-DRAG_STEPS = ("Drag Curve", "Drag Point", "Drag geometries")  # FreeCAD's undo steps
+DRAG_STEPS = ("Drag Curve", "Drag Point", "Drag geometries")  # no-tr (FreeCAD's undo steps)
 DIMENSIONAL = ("Distance", "DistanceX", "DistanceY", "Radius", "Diameter", "Angle")
 # Tools where Enter after one typed value draws the shape (the pointer gives the rest).
 ENTER_FINISHES = {
@@ -214,29 +216,29 @@ SPLINE_COMMANDS = (
     "Sketcher_CreatePeriodicBSplineByInterpolation",
     "Sketcher_CompCreateBSpline",
 )
-SPLINE_STEP = "Add Sketch B-Spline"
-ELLIPSE_STEP = "Add sketch ellipse"  # FreeCAD's Ellipse tool's undo step
+SPLINE_STEP = "Add Sketch B-Spline"  # no-tr
+ELLIPSE_STEP = "Add sketch ellipse"  # no-tr (FreeCAD's Ellipse tool's undo step)
 SIZE_BESIDE_PX = 30  # how far beyond its circle the text of a typed size is written
-LINE_STEP = "Add sketch line"  # ...and its Line tool's
-RECTANGLE_STEP = "Add sketch box"  # ...and its rectangle tools'
+LINE_STEP = "Add sketch line"  # no-tr (...and its Line tool's)
+RECTANGLE_STEP = "Add sketch box"  # no-tr (...and its rectangle tools')
 SLIVER_PIXELS = 2.5  # a rectangle thinner than this on the screen, not typed so, is none
-ARC_SLOT_STEP = "Add sketch arc slot"  # ...and its Center Point Arc Slot tool's
+ARC_SLOT_STEP = "Add sketch arc slot"  # no-tr (...and its Center Point Arc Slot tool's)
 # how Ctrl+Z names the half drawn shape it takes back (take_back_click), by sketch_infer's kinds
 SAME_SPOT_PX = 2  # two clicks this near are one spot
 ELLIPSE_COMMANDS = ("Sketcher_CreateEllipseByCenter", "Sketcher_CreateEllipseBy3Points")
 SHAPE_WORDS = {
-    "line": "Line",
-    "rect": "Rectangle",
-    "rect_center": "Rectangle",
-    "circle": "Circle",
-    "circle3": "Circle",
-    "arc": "Arc",
-    "arc3": "Arc",
-    "slot": "Slot",
-    "polygon": "Polygon",
-    "Sketcher_CreateEllipseByCenter": "Ellipse",
-    "Sketcher_CreateEllipseBy3Points": "Ellipse",
-    "Sketcher_CreateArcSlot": "Slot",
+    "line": tr("Line"),
+    "rect": tr("Rectangle"),
+    "rect_center": tr("Rectangle"),
+    "circle": tr("Circle"),
+    "circle3": tr("Circle"),
+    "arc": tr("Arc"),
+    "arc3": tr("Arc"),
+    "slot": tr("Slot"),
+    "polygon": tr("Polygon"),
+    "Sketcher_CreateEllipseByCenter": tr("Ellipse"),
+    "Sketcher_CreateEllipseBy3Points": tr("Ellipse"),
+    "Sketcher_CreateArcSlot": tr("Slot"),
 }
 # FreeCAD's drawing tools an Undo or Redo starts again (SketchSession.restart_tool): the
 # polygons by Fission 180's own commands, the Line tool by its chain (sketch_infer.line_undone)
@@ -367,14 +369,14 @@ def toggle_centerline():
                         others += 1
         if not geos:
             if others:
-                commands.tell("Only lines can be centerlines: select a line.")
+                commands.tell(tr("Only lines can be centerlines: select a line."))
                 return
             _state["centerline"] = not centerline_mode()
             commands.tell(
-                "New lines are centerlines (dashed: a dimension to one is a diameter, "
-                "Revolve takes it as its axis). Click Centerline again for normal lines."
+                tr("New lines are centerlines (dashed: a dimension to one is a diameter, "
+                "Revolve takes it as its axis). Click Centerline again for normal lines.")
                 if _state["centerline"]
-                else "New lines are normal lines again."
+                else tr("New lines are normal lines again.")
             )
             return
         now = set(sketch_centerline.lines(sketch))
@@ -500,7 +502,7 @@ def disable():
 # FreeCAD's preferences, not in memory: FreeCAD saves its preferences when it quits, so
 # after quitting with Fission 180 on, memory alone took Fission 180's values for the user's next
 # time (FreeCAD's "make sketch areas" stayed on with Fission 180 off; CI run #95).
-BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/SketchBackup"
+BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/SketchBackup"  # no-tr
 
 
 # The light look (theme.py): the colours made for the dark 3D view that would vanish on a
@@ -801,11 +803,11 @@ class _AppObserver:
 # profile: only the features after it). In Fusion one Ctrl+Z takes back the last sketch
 # change with its effect on the part, so that step is undone/redone together with the
 # sketch change before it.
-RECOMPUTE_STEP = "Sketch recompute"
+RECOMPUTE_STEP = "Sketch recompute"  # no-tr
 # Steps undone and redone together with the step before them: FreeCAD's recompute on
 # closing a sketch, and the constraints Fission 180 adds right after a click
 # (sketch_infer.py: Fusion adds them with the line itself).
-INFER_STEP = "Inferred Constraints"
+INFER_STEP = "Inferred Constraints"  # no-tr
 GLUED_STEPS = (RECOMPUTE_STEP, INFER_STEP)
 # FreeCAD's drawing tools record the constraints of the points they were clicked on as a
 # step of its own after the shape ("Add Auto-Constraints"): one Ctrl+Z took only those back
@@ -813,7 +815,7 @@ GLUED_STEPS = (RECOMPUTE_STEP, INFER_STEP)
 # shape's step before it: the spline's since 3.2.1, every tool's since wave 7 (the book
 # parity report: "Ctrl+Z after drawing a polyline only removed its auto-constraints, not
 # the lines", with Fission 180's own inferred constraints glued in front of them).
-AUTO_STEP = "Add Auto-Constraints"
+AUTO_STEP = "Add Auto-Constraints"  # no-tr
 _merging = {"busy": False}
 
 
@@ -971,7 +973,7 @@ def _computed_after(doc_name):
 
 
 NO_MORE_UNDO = (
-    "Nothing more to undo in this sketch. Finish Sketch first to undo what came before it."
+    tr("Nothing more to undo in this sketch. Finish Sketch first to undo what came before it.")
 )
 
 
@@ -1675,8 +1677,11 @@ class SketchSession:
                 self.restart_tool()
         from . import commands
 
-        what = "what you had picked is let go" if picked else "the shape you had begun is gone"
-        commands.tell("%s%s. Click where to start." % (title and title + ": ", what))
+        if picked:
+            said = tr("what you had picked is let go. Click where to start.")
+        else:
+            said = tr("the shape you had begun is gone. Click where to start.")
+        commands.tell(tfmt("{tool}: {said}", tool=title, said=said) if title else said)
         return True
 
     def _loose_click(self):
@@ -1703,14 +1708,14 @@ class SketchSession:
                 return
             if clicks and (clicks[-1] - position).manhattanLength() <= SAME_SPOT_PX:
                 self._loose_clicks = clicks
-                self._loose_said = "that is the spot clicked before: click further away."
+                self._loose_said = tr("that is the spot clicked before: click further away.")
                 return
             self._loose_clicks = clicks + [QtCore.QPointF(position)]
             self._loose_said = ""
             if now[0] in ELLIPSE_COMMANDS and len(self._loose_clicks) >= 3:
                 self._loose_said = (
-                    "no ellipse comes of that point: it is on the first axis or its middle. "
-                    "Click beside the axis."
+                    tr("no ellipse comes of that point: it is on the first axis or its middle. "
+                    "Click beside the axis.")
                 )
         except Exception as exc:
             warn("sketch click: %s" % exc)
@@ -1725,8 +1730,8 @@ class SketchSession:
                 return  # (it drew something, or it is another tool's click by now)
             from . import commands
 
-            title = SHAPE_WORDS.get(self.infer.loose[0], "Sketch")
-            commands.tell("%s: %s" % (title, said))
+            title = SHAPE_WORDS.get(self.infer.loose[0], tr("Sketch"))
+            commands.tell(tfmt("{tool}: {said}", tool=title, said=said))
         except Exception as exc:
             warn("sketch click: %s" % exc)
 
@@ -1784,19 +1789,19 @@ class SketchSession:
                 arcs = [g for g in new if g.TypeId == "Part::GeomArcOfCircle" and g.Radius > 1e-6]
                 if not new or len(arcs) >= 4:
                     return
-                title = "Center Point Arc Slot"
+                title = tr("Center Point Arc Slot")
                 said = (
-                    "the slot is too wide for its arc. Nothing was added: draw it again with a "
-                    "smaller width."
+                    tr("the slot is too wide for its arc. Nothing was added: draw it again with a "
+                    "smaller width.")
                 )
             else:
                 ellipses = [g for g in new if g.TypeId == "Part::GeomEllipse"]
                 if not any(g.MajorRadius > 1e5 * g.MinorRadius for g in ellipses):
                     return
-                title = "Ellipse"
+                title = tr("Ellipse")
                 said = (
-                    "no ellipse goes through that point. Nothing was added: draw it again and "
-                    "click the third point nearer the middle."
+                    tr("no ellipse goes through that point. Nothing was added: draw it again and "
+                    "click the third point nearer the middle.")
                 )
             count = len(names)
         except Exception as exc:
@@ -1823,7 +1828,7 @@ class SketchSession:
             self.infer.pending = []
         title = SHAPE_WORDS.get(name) or SHAPE_WORDS.get(getattr(self.infer, "kind", None))
         said = sketch_twice.SAID
-        QtCore.QTimer.singleShot(0, lambda: self._no_shape(step, count, said, title or "Sketch"))
+        QtCore.QTimer.singleShot(0, lambda: self._no_shape(step, count, said, title or tr("Sketch")))
         return True
 
     def _refuse_sliver(self, step, count, typed):
@@ -1841,8 +1846,8 @@ class SketchSession:
         if thin >= SLIVER_PIXELS * self._mm_per_pixel():
             return
         said = (
-            "it would have no height or no width. Nothing was added: click the second corner "
-            "further up or down, and further to the side."
+            tr("it would have no height or no width. Nothing was added: click the second corner "
+            "further up or down, and further to the side.")
         )
 
         def later():
@@ -1852,7 +1857,7 @@ class SketchSession:
                 if c.Type in ("Distance", "DistanceX", "DistanceY"):
                     if abs(abs(c.Value) - thin) < 1e-6:
                         return
-            self._no_shape(step, count, said, "Rectangle")
+            self._no_shape(step, count, said, tr("Rectangle"))
 
         if not typed and self.infer is not None:
             self.infer.pending = []  # (nothing to make exact in a shape taken back)
@@ -1949,7 +1954,8 @@ class SketchSession:
         finally:
             _merging["busy"] = False
         self._uses = self._dimension_uses()
-        commands.tell_before_restart("%s: %s" % (title or step, said))  # (restart_tool, from the Undo)
+        # (restart_tool, from the Undo)
+        commands.tell_before_restart(tfmt("{tool}: {said}", tool=title or step, said=said))
 
     def _count_undo(self, kind):
         """How many steps of the design's undo list were made in this sketch since it
@@ -2130,8 +2136,8 @@ class SketchSession:
             from . import commands
 
             commands.tell(
-                "Undo changed the sketch while the dimension box was open: the value "
-                "was not set."
+                tr("Undo changed the sketch while the dimension box was open: the value "
+                "was not set.")
             )
 
     def _empty_drag(self):
@@ -2160,7 +2166,7 @@ class SketchSession:
 
             if not sketch_fix.bad_coincidences(self.sketch):
                 return
-            self.doc.openTransaction("Repair Trim")
+            self.doc.openTransaction(tr("Repair Trim"))
             try:
                 fixed = sketch_fix.repair(self.sketch)
                 self.sketch.solve()
@@ -2209,7 +2215,7 @@ class SketchSession:
             return False
         explain.log_finding("dimension", sketch, finding)
         doc = self.doc
-        doc.openTransaction("Driven Dimension")
+        doc.openTransaction(tr("Driven Dimension"))
         try:
             sketch.setDriving(index, False)
             sketch.solve()
@@ -2395,7 +2401,7 @@ class SketchSession:
                 if reason:
                     from . import commands
 
-                    commands.tell("The dimension was not changed: %s" % reason)
+                    commands.tell(tr("The dimension was not changed: {reason}", reason=reason))
         except Exception as exc:
             warn("dimension box: %s" % exc)
             editor.discard()
@@ -2614,7 +2620,7 @@ class SketchSession:
 
                 doc = self.doc
                 transactions.step(
-                    doc, "Cancel Spline", sketch_spline.remove_points, self.sketch, points
+                    doc, tr("Cancel Spline"), sketch_spline.remove_points, self.sketch, points
                 )
             self._spline_from = None
         except Exception as exc:
@@ -2662,7 +2668,7 @@ class SketchSession:
         from . import commands
 
         if not missing:
-            commands.tell("Project: %s is in the sketch already (projected)." % sub)
+            commands.tell(tr("Project: {edge} is in the sketch already (projected).", edge=sub))
             log("project: %s.%s is projected already; click ignored" % (obj.Label, sub))
             return True
         sketch = self.sketch
@@ -2721,11 +2727,13 @@ class SketchSession:
                 else:
                     wanted.append(name)
             names = wanted
-        title = "Intersect" if intersect else ("Include" if include else "Project")
+        title = tr("Project", about="sketch: project geometry")
+        if intersect or include:
+            title = tr("Intersect", about="sketch: the curves where the sketch plane cuts the part") if intersect else tr("Include")
         if not names:
             from . import commands
 
-            commands.tell("%s: that face is in the sketch already (projected)." % title)
+            commands.tell(tr("{tool}: that face is in the sketch already (projected).", tool=title))
             return True
 
         def add():
@@ -2832,7 +2840,7 @@ class SketchSession:
                 self._drop_spline()
                 from . import commands
 
-                commands.tell("Spline: click at least two different points.")
+                commands.tell(tr("Spline: click at least two different points."))
             self._spline_from = None
             return made
         splines = _count_splines(sketch)
@@ -2924,7 +2932,7 @@ class SketchSession:
                 left = self._spline_points()
                 if left:
                     doc = self.doc
-                    doc.openTransaction("Cancel Spline")
+                    doc.openTransaction(tr("Cancel Spline"))
                     try:
                         sketch_spline.remove_points(self.sketch, left)
                     except Exception:
@@ -3129,6 +3137,7 @@ class SketchSession:
             return False
         mods = event.modifiers() & ~(QtCore.Qt.ShiftModifier | QtCore.Qt.KeypadModifier)
         letter = event.text()[:1].isalpha() and mods == QtCore.Qt.NoModifier
+        # no-tr: begin (last_letter is for reports)
         if letter:
             self.last_letter = "%s: %s" % (
                 event.text()[:1],
@@ -3153,6 +3162,7 @@ class SketchSession:
                 QtCore.QTimer.singleShot(0, lambda: _run_shortcut(name))
                 return True
             self.last_letter += " no tool has this key"
+        # no-tr: end
         return False
 
     def _finishes_on_enter(self):
@@ -3235,8 +3245,8 @@ class SketchSession:
                         from . import commands
 
                         commands.tell(
-                            "A driven dimension only shows the size: change the dimensions "
-                            "that set it."
+                            tr("A driven dimension only shows the size: change the dimensions "
+                            "that set it.")
                         )
                         return True
                     QtCore.QTimer.singleShot(0, lambda: self.edit_dimension(index, pos))
@@ -3695,7 +3705,7 @@ SKETCH_KEYS = {
 }
 
 
-LABELS = {"Fission180_SketchMove": "Move/Copy"}
+LABELS = {"Fission180_SketchMove": tr("Move/Copy")}
 NEEDS_CURVES = {"Sketcher_CopyClipboard": "Ctrl+C", "Sketcher_Cut": "Ctrl+X"}
 
 
@@ -3751,7 +3761,7 @@ def _run_shortcut(name):
             return
         label = name
         try:
-            label = (cmd.getInfo().get("menuText") or name).replace("&", "")
+            label = menu_text(name, cmd.getInfo().get("menuText") or name).replace("&", "")
         except Exception:
             pass
         recent.record(name, label)
@@ -3770,7 +3780,7 @@ def _run(command):
         if command in NEEDS_CURVES:
             sketch = editing_sketch()
             if sketch is None or not _selected_curves(sketch):
-                commands.tell("Select sketch curves first, then %s." % NEEDS_CURVES[command])
+                commands.tell(tr("Select sketch curves first, then {keys}.", keys=NEEDS_CURVES[command]))
                 return
         if command in LABELS:
             recent.record(command, LABELS[command])
@@ -3794,7 +3804,7 @@ def delete_in_sketch():
         if refused:
             from . import commands
 
-            commands.tell("Delete: %s" % refused)
+            commands.tell(tr("Delete: {reason}", reason=refused))
             return
         sketch = editing_sketch()
         if sketch is not None:
@@ -3809,14 +3819,14 @@ def delete_in_sketch():
         if _only_the_origin():
             from . import commands
 
-            commands.tell("Delete: the origin and the axes of a sketch are always there.")
+            commands.tell(tr("Delete: the origin and the axes of a sketch are always there."))
             return
         if _delete_projected():
             return  # (projected curves were selected: they and the rest are gone)
         if _only_held_points():
             from . import commands
 
-            commands.tell("A curve's own point goes with its curve: click the curve, then Delete.")
+            commands.tell(tr("A curve's own point goes with its curve: click the curve, then Delete."))
             return
         if _delete_in_big():
             return
@@ -4029,7 +4039,7 @@ def _delete_projected():
             continue
     doc = sketch.Document
     Gui.Selection.clearSelection()  # (its names stop being right as things go)
-    doc.openTransaction("Delete" if others else "Delete Projected Curves")
+    doc.openTransaction(tr("Delete") if others else tr("Delete Projected Curves"))
     try:
         wanted |= _delete_rest(sketch, others)
         sketch_auto_project.delete_projected(sketch, wanted)
@@ -4086,7 +4096,7 @@ def paste():
     Gui.runCommand("Sketcher_Paste")
     new = list(range(before, len(sketch.Geometry)))
     if not new:
-        commands.tell("Nothing to paste: select sketch curves and press Ctrl+C first.")
+        commands.tell(tr("Nothing to paste: select sketch curves and press Ctrl+C first."))
         return
     Gui.Selection.clearSelection()
     for index in new:
@@ -4098,7 +4108,7 @@ def paste():
         QtCore.QTimer.singleShot(
             150,
             lambda: commands.tell(
-                "Pasted: drag the arrows (or type X / Y Distance) to place it, then OK."
+                tr("Pasted: drag the arrows (or type X / Y Distance) to place it, then OK.")
             ),
         )
 
@@ -4268,8 +4278,8 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
         from . import commands
 
         commands.tell(
-            "The whole sketch was scaled to this first dimension (Preferences > Design > "
-            "Scale entire sketch at first dimension)."
+            tr("The whole sketch was scaled to this first dimension (Preferences > Design > "
+            "Scale entire sketch at first dimension).")
         )
         return True
 
@@ -4290,8 +4300,11 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 unit = browser_core.doc_length_unit(self.sketch.Document)
                 now = value_text(abs(q.getValueAs("mm").Value), unit)
             self.hint.setText(
-                "%s = %s. This dimension is %s: type a number to change %s."
-                % (name, now, name, name)
+                tr(
+                    "{name} = {value}. This dimension is {name}: type a number to change {name}.",
+                    name=name,
+                    value=now,
+                )
             )
             self.hint.show()
         except Exception as exc:
@@ -4387,23 +4400,23 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
 
     def _check_formula(self, sign, words):
         """A formula's value is checked like a typed one: no size of 0 or less (measured in
-        the dimension's direction `sign`), no angle of a whole turn. `words`: "the formula gives %s"."""
+        the dimension's direction `sign`), no angle of a whole turn. `words`: what says it with the value in it."""
         q = self.sketch.getDatum(self.index)
         if self.is_angle():
             got = sign * q.getValueAs("deg").Value
-            shown = words % ("%g deg" % round(got, 6))
+            said = words("%g deg" % round(got, 6))
             if got <= 1e-7:
-                raise ValueError("The angle must be more than 0 (%s)." % shown)
+                raise ValueError(tr("The angle must be more than 0 ({reason}).", reason=said))
             if got >= 360.0:
-                raise ValueError("The angle must be less than 360 deg (%s)." % shown)
+                raise ValueError(tr("The angle must be less than 360 deg ({reason}).", reason=said))
             return
         from . import sketch_explain_core as explain_core
         from .design_units import in_design_units
 
         got = sign * q.getValueAs("mm").Value
         if got <= 1e-7:
-            shown = words % ("%s mm" % explain_core._number(got))
-            said = "The value must be more than 0 (%s)." % shown
+            said = words("%s mm" % explain_core._number(got))
+            said = tr("The value must be more than 0 ({reason}).", reason=said)
             raise ValueError(in_design_units(said, self.sketch.Document))
 
     def _walk(self, target):
@@ -4511,11 +4524,11 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
         # solver then fails and the sketch breaks).
         if value <= 1e-7:
             raise ValueError(
-                "The value must be more than 0. To make two things meet use Coincident; to "
-                "line them up, Horizontal/Vertical or Collinear."
+                tr("The value must be more than 0. To make two things meet use Coincident; to "
+                "line them up, Horizontal/Vertical or Collinear.")
             )
         if angle and value >= 360.0:
-            raise ValueError("The angle must be less than 360 deg.")
+            raise ValueError(tr("The angle must be less than 360 deg."))
         value *= self._sign()  # FreeCAD keeps the direction in the sign; a person types the size
         return App.Units.Quantity("%r %s" % (value, "deg" if angle else "mm")), None
 
@@ -4564,8 +4577,8 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                     from . import commands
 
                     commands.tell(
-                        "The sketch changed while the dimension box was open: "
-                        "the value was not set."
+                        tr("The sketch changed while the dimension box was open: "
+                        "the value was not set.")
                     )
                 except Exception:
                     pass
@@ -4579,11 +4592,11 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
         try:
             q, expression = self._value(text)
         except Exception as exc:
-            self._error(str(exc) if isinstance(exc, ValueError) else "Not a value: %s" % text)
+            self._error(str(exc) if isinstance(exc, ValueError) else tr("Not a value: {typed}", typed=text))
             return False
         if not self._constraint().Driving:
             self._error(
-                "A driven dimension only shows the size: change the dimensions that set it."
+                tr("A driven dimension only shows the size: change the dimensions that set it.")
             )
             return False
         from . import preview
@@ -4607,7 +4620,7 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
         sizes = ctools._sizes(self.sketch)
         silence = preview.quiet()  # FreeCAD's own report of a value that does not fit: the box
         silence.__enter__()  # says what it means
-        doc.openTransaction("Edit Dimension")
+        doc.openTransaction(tr("Edit Dimension"))
         try:
             other = None
             if self._other_side is not None:
@@ -4633,7 +4646,9 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 if holder is not None:
                     holder.recompute()
                 self.sketch.recompute()
-                self._check_formula(sign, "%s would be %%s" % owner)
+                self._check_formula(
+                    sign, lambda value: tr("{name} would be {value}", name=owner, value=value)
+                )
                 log("dimension: %s is now %s" % (owner, text.strip()))
             elif expression is not None:
                 from . import parameters
@@ -4663,7 +4678,7 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 path = ".Constraints[%d]" % self.index
                 parameters.set_expression(self.sketch, path, formula)
                 self.sketch.recompute()
-                self._check_formula(sign, "the formula gives %s")
+                self._check_formula(sign, lambda value: tr("the formula gives {value}", value=value))
                 q_new = self.sketch.getDatum(self.index)
                 if self.sketch.solve() != 0 and not list(self.sketch.ConflictingConstraints):
                     # too far for the solver in one go: there in steps, then the formula again
@@ -4697,7 +4712,7 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 gone = ctools.vanished(self.sketch, sizes)
                 if gone:
                     raise _InTheWay(
-                        "That value does not fit: %s." % ctools.shrink_words(self.sketch, gone)
+                        tr("That value does not fit: {reason}.", reason=ctools.shrink_words(self.sketch, gone))
                     )
         except Exception as exc:
             # FreeCAD's failed solve still knows what fought the value (the value itself is
@@ -4758,23 +4773,27 @@ def _broken_state(obj):
 
 
 def _short(exc):
-    text = str(exc).strip().splitlines()[0] if str(exc).strip() else exc.__class__.__name__
-    return text[:160]
+    text = str(exc).strip()
+    short = text.splitlines()[0][:160] if text else exc.__class__.__name__
+    return text if text == short else short  # (a whole text keeps its translation)
 
 
 WALK_SECONDS = 1.0  # at most, to reach a value in small steps (each is a solve)
-CONFLICT = "That value does not fit the other dimensions and constraints of the sketch."
+CONFLICT = tr("That value does not fit the other dimensions and constraints of the sketch.")
 
 # FreeCAD's solver texts, said the way a Fusion user needs them. FreeCAD 1.1.4's setDatum says
 # "Negative datum values are not valid" for any over-constrained result (its error code -4),
 # also for a positive value: sizes of 0 or less never get that far (DimensionEditor._value).
 PLAIN = (
     ("conflicting", CONFLICT),
-    ("Negative datum", CONFLICT),
+    ("Negative datum", CONFLICT),  # no-tr
     # setDatum's words for a solve that found no solution (its code -1); the index is valid
-    ("Invalid constraint index", CONFLICT),
-    ("is invalid", "That value is not possible here."),
-    ("redundant", "That size is already set by other dimensions."),
+    ("Invalid constraint index", CONFLICT),  # no-tr
+    (
+        "is invalid",  # no-tr
+        tr("That value is not possible here."),
+    ),
+    ("redundant", tr("That size is already set by other dimensions.")),
 )
 
 
@@ -4823,7 +4842,7 @@ class FilletRadius:
                 return
             arc = arcs[0]
             doc = session.doc
-            doc.openTransaction("Fillet Radius")
+            doc.openTransaction(tr("Fillet Radius"))
             try:
                 index = sketch.addConstraint(
                     Sketcher.Constraint("Radius", arc, sketch.Geometry[arc].Radius)
@@ -5316,7 +5335,7 @@ def _sides_label():
     return None
 
 
-@busy.says("Finishing the sketch")
+@busy.says(tr("Finishing the sketch"))
 def finish_sketch():
     """Fusion's Finish Sketch: works with a drawing tool running or a value being typed
     (the typed value is kept). False when no sketch is open."""
@@ -5396,8 +5415,8 @@ def _tell_broken_features(sketch):
             from . import commands
 
             commands.tell(
-                "%s cannot be rebuilt from %s any more (its profile is open or gone). "
-                "Edit the sketch again, or press Ctrl+Z." % (", ".join(broken), sketch.Label)
+                tr("{steps} cannot be rebuilt from {sketch} any more (its profile is open or gone). "
+                "Edit the sketch again, or press Ctrl+Z.", steps=", ".join(broken), sketch=sketch.Label)
             )
     except Exception as exc:
         warn("finish sketch: %s" % exc)

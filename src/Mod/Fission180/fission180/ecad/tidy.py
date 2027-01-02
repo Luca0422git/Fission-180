@@ -18,6 +18,7 @@ from . import model as m
 from .board_ops import BoardError
 from .geom import Shape
 from .route import World
+from ..i18n import tjoin, tr, trn
 
 ALL_ROUND = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
 
@@ -71,16 +72,16 @@ def _bend(spot, one, two):
 
 def miter(design, x, y, size, rounded=False, reach=500_000):
     if size <= 0:
-        raise BoardError("The size of the corner is more than 0.")
+        raise BoardError(tr("The size of the corner is more than 0."))
     found = corners(design, x, y, reach)
     if not found:
-        raise BoardError("There is no corner of a trace there. Click where two straight pieces of the same width meet.")
+        raise BoardError(tr("There is no corner of a trace there. Click where two straight pieces of the same width meet."))
     _far, spot, (one, two) = found[0]
     board_ops._unlocked([("track", one), ("track", two)])
     _ea, ax, ay, la = _away(spot, one)
     _eb, bx, by, lb = _away(spot, two)
     if size >= min(la, lb):
-        raise BoardError("The corner is too large: the shorter piece there is only %.3g mm long." % (min(la, lb) / 1e6))
+        raise BoardError(tr("The corner is too large: the shorter piece there is only {length} mm long.", length="%.3g" % (min(la, lb) / 1e6)))
     p = round(spot[0] + ax * size), round(spot[1] + ay * size)
     q = round(spot[0] + bx * size), round(spot[1] + by * size)
     new = one.copy(fresh=True)
@@ -97,7 +98,7 @@ def miter(design, x, y, size, rounded=False, reach=500_000):
     shape = Shape(board_ops.track_points(new, 1000), new.width // 2)
     near = World(design).near_shape(shape, new.layer, new.net, (one.uid, two.uid))
     if near:
-        raise BoardError("The new corner would be too near to something else. Take a smaller one.")
+        raise BoardError(tr("The new corner would be too near to something else. Take a smaller one."))
     for track, to in ((one, p), (two, q)):
         if (track.x1, track.y1) == spot[:2]:
             track.x1, track.y1 = to
@@ -115,7 +116,7 @@ def optimize(design, uids=None):
     board, before = design.board, len(design.board.tracks)
     chosen = None if uids is None else {t.uid for k, t in board_ops.named(design, uids) if k == "track"}
     if chosen is not None and not chosen:
-        raise BoardError("Choose traces first, or nothing for all of them.")
+        raise BoardError(tr("Choose traces first, or nothing for all of them."))
 
     def may(track):
         return not track.locked and not track.mid and (chosen is None or track.uid in chosen)
@@ -165,17 +166,14 @@ class Fanned:
     alone: list = field(default_factory=list)  # pads whose net has no other pad: a via would lead nowhere
 
     def words(self):
-        def many(n):
-            return "1 pad" if n == 1 else "%d pads" % n
-
-        out = ["%s got a via." % many(len(self.done)).capitalize() if self.done else "No pad got a via."]
+        out = [trn("{n} pad got a via.", "{n} pads got a via.", len(self.done)) if self.done else tr("No pad got a via.")]
         if self.joined:
-            out.append("%s had one already." % many(len(self.joined)).capitalize())
+            out.append(trn("{n} pad had one already.", "{n} pads had one already.", len(self.joined)))
         if self.alone:
-            out.append("%s joined to nothing else on the schematic: no via." % ("1 pad is" if len(self.alone) == 1 else "%d pads are" % len(self.alone)))
+            out.append(trn("{n} pad is joined to nothing else on the schematic: no via.", "{n} pads are joined to nothing else on the schematic: no via.", len(self.alone)))
         if self.left:
-            out.append("No room for %s: %s." % (many(len(self.left)), board_ops._and(self.left)))
-        words = " ".join(out)
+            out.append(trn("No room for {n} pad: {names}.", "No room for {n} pads: {names}.", len(self.left), names=board_ops._and(self.left)))
+        words = tjoin(" ", out)
         return m.Fact(words) if self.done and not self.left else words
 
 
@@ -224,9 +222,9 @@ def cut(design, a, b, gap=0, layers=None):
     """A trace cut without a gap stays joined: it is two pieces that can go their own ways. With a gap an airwire shows what is
     open. Pieces under a micrometre are not made. `layers`: only traces on these."""
     if gap < 0:
-        raise BoardError("The gap is 0 or more.")
+        raise BoardError(tr("The gap is 0 or more."))
     if tuple(a) == tuple(b):
-        raise BoardError("Draw the line across a trace.")
+        raise BoardError(tr("Draw the line across a trace."))
     small, found = 1_000, []
     for one in design.board.tracks:
         if layers is None or one.layer in layers:
@@ -235,7 +233,7 @@ def cut(design, a, b, gap=0, layers=None):
             if places:
                 found.append((one, long, places))
     if not found:
-        raise BoardError("The line crosses no trace.")
+        raise BoardError(tr("The line crosses no trace."))
     board_ops._unlocked([("track", one) for one, _long, _places in found], "cut")
     uids, instead = [], {}
     for one, long, places in found:
@@ -273,9 +271,9 @@ def fanout(design, pads, far=2_500_000, progress=None):
     """`pads`: pads_of(...). A via goes to the nearest free place, away from the part's middle where there is a choice.
     Pads whose copper reaches a via or a hole already are left as they are. progress(0..1) True: stop there."""
     if len(design.board.copper) < 2:
-        raise BoardError("The board has one copper layer: a via would lead nowhere.")
+        raise BoardError(tr("The board has one copper layer: a via would lead nowhere."))
     if not pads:
-        raise BoardError("There is no surface pad with a net there.")
+        raise BoardError(tr("There is no surface pad with a net there."))
     world, out = World(design), Fanned()
     wires = connect.Connections(design.board, world.items)
     count = Counter(pad.net for fp in design.board.footprints for pad in fp.pads)

@@ -103,10 +103,10 @@ class ImpossibleValues(unittest.TestCase):
         )
         self.assertRefused("Pitch", _problems("bore", self.FLAT, passes={"pitch": 0}))
         self.assertRefused(
-            "Ramp Angle",
+            "Ramping Angle",
             _problems("pocket2d", self.FLAT, linking={"ramp": "helix", "ramp_angle": 0}),
         )
-        self.assertRefused("Ramp Angle", _problems("adaptive2d", self.FLAT, linking={"ramp_angle": 95}))
+        self.assertRefused("Ramping Angle", _problems("adaptive2d", self.FLAT, linking={"ramp_angle": 95}))
         self.assertRefused("Optimal Load", _problems("adaptive2d", self.FLAT, passes={"optimal_load": 0}))
         self.assertRefused("Tolerance", _problems("pocket2d", self.FLAT, passes={"tolerance": 0}))
         self.assertRefused(

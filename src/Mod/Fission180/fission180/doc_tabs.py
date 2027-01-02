@@ -14,6 +14,7 @@ import re
 
 from . import log, main_window, warn
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 _state = {"hidden": None, "filter": None}
 
@@ -190,11 +191,11 @@ class DocumentTabs(QtWidgets.QTabBar):
             event.accept()
             menu = QtWidgets.QMenu(self)
             menu.setObjectName("Fission180TabMenu")
-            menu.addAction("Close").triggered.connect(lambda _=False: self._close(index))
-            others = menu.addAction("Close Others")
+            menu.addAction(tr("Close")).triggered.connect(lambda _=False: self._close(index))
+            others = menu.addAction(tr("Close Others"))
             others.setEnabled(self.count() > 1)
             others.triggered.connect(lambda _=False: self._close_all(index))
-            menu.addAction("Close All").triggered.connect(lambda _=False: self._close_all())
+            menu.addAction(tr("Close All")).triggered.connect(lambda _=False: self._close_all())
             menu.exec_(event.globalPos())
         except Exception as exc:
             warn("document tab menu: %s" % exc)

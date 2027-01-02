@@ -36,7 +36,7 @@ import json
 from . import _common, _stream
 
 NAME = "anthropic"
-DISPLAY_NAME = "Claude (Anthropic)"
+DISPLAY_NAME = "Claude (Anthropic)"  # no-tr
 NEEDS_KEY = True
 BASE_URL = "https://api.anthropic.com"
 DEFAULT_MODEL = "claude-opus-5-5"
@@ -153,7 +153,7 @@ class Adapter:
                 if isinstance(args, dict):
                     call["args"] = args
                 else:
-                    call["args"], call["bad_args"] = {}, "the arguments must be a JSON object"
+                    call["args"], call["bad_args"] = {}, "the arguments must be a JSON object"  # no-tr
                 calls.append(call)
         usage = data.get("usage") or {}
         stop = _STOPS.get(data.get("stop_reason"), data.get("stop_reason") or "end")

@@ -68,7 +68,7 @@ def _red(shell):
     from fission180 import shell_rescue, timeline_ops
 
     kind, why = timeline_ops.problem(shell)
-    return kind == "error" and why == shell_rescue.BROKEN_WALL % (2, "inside")
+    return kind == "error" and why == shell_rescue.broken_wall(2, True)
 
 
 def said_at_the_step():

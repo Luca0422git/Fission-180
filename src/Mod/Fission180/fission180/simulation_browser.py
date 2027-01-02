@@ -25,6 +25,7 @@ from . import simulation_nonlinear_core as nl
 from . import simulation_setup_core as score
 from . import simulation_steps_core as steps_core
 from . import simulation_studies_core as rules
+from .i18n import tr
 
 SimulationError = core.SimulationError
 from .compat import QtCore, QtWidgets
@@ -81,9 +82,9 @@ def _item_row(item, lost, units=None, kind="static_stress"):
 
 
 def _gravity_text(gravity, units):
-    return "Gravity %s along (%s)" % (
-        score.format_quantity(gravity["g"], "acceleration", 4, units["acceleration"]),
-        ", ".join(core.fmt(c, 3) for c in gravity.get("direction") or []),
+    return tr("Gravity {size} along ({direction})",
+        size=score.format_quantity(gravity["g"], "acceleration", 4, units["acceleration"]),
+        direction=", ".join(core.fmt(c, 3) for c in gravity.get("direction") or []),
     )
 
 
@@ -137,36 +138,39 @@ def _study_row(study, units=None):
     else:
         kept = solved and sim.result_object(study) is not None
     mesh = settings["mesh"]
-    mesh_text = "Average element size %s %% of the model size, %s elements; made when it solves" % (
-        core.fmt(mesh["size_pct"]),
-        mesh["order"],
-    )
+    percent = core.fmt(mesh["size_pct"])
+    if mesh["order"] == "parabolic":
+        mesh_text = tr("Average element size {percent} % of the model size, parabolic elements; made when it solves",
+                       percent=percent)
+    else:
+        mesh_text = tr("Average element size {percent} % of the model size, linear elements; made when it solves",
+                       percent=percent)
     try:
         made = sim.mesh_summary(study)
     except Exception:
         made = {}
     if made.get("nodes"):
-        mesh_text = "%s nodes, %s elements%s" % (
-            made.get("nodes"),
-            made.get("elements"),
-            " (out of date: the design or the mesh settings changed)" if made.get("stale") else "",
+        many = {"nodes": made.get("nodes"), "elements": made.get("elements")}
+        mesh_text = (
+            tr("{nodes} nodes, {elements} elements (out of date: the design or the mesh settings changed)", **many)
+            if made.get("stale")
+            else tr("{nodes} nodes, {elements} elements", **many)
         )
-    results_text = "Double-click to show the results"
+    results_text = tr("Double-click to show the results")
     stats = (summary or {}).get("stats") or {}
     if stats.get("safety", {}).get("min") is not None:
-        results_text = "Lowest safety factor %s; double-click to show the results" % core.fmt(
+        results_text = tr("Lowest safety factor {factor}; double-click to show the results", factor=core.fmt(
             stats["safety"]["min"], 3
-        )
+        ))
     if solved and (nl.stepped(kind) or not rules.has_safety(kind)):
         from . import simulation_results
 
-        results_text = "%s; double-click to show the results" % (
-            simulation_results.short_verdict(study, None, None)[1]
-        )
+        results_text = tr("{verdict}; double-click to show the results", verdict=(simulation_results.short_verdict(study, None, None)[1]
+        ))
     if solved and not kept:
         results_text = (
-            "Only the summary of the last solve is kept in the file (Study Settings > General): "
-            "solve again to see the coloured results"
+            tr("Only the summary of the last solve is kept in the file (Study Settings > General): "
+            "solve again to see the coloured results")
         )
     return {
         "name": study.Name,
@@ -176,10 +180,9 @@ def _study_row(study, units=None):
         "loads": loads,
         "cases": cases,
         "gravity": bool(gravity.get("on")),
-        "gravity_text": "Gravity %s along (%s)"
-        % (
-            score.format_quantity(gravity["g"], "acceleration", 4, units["acceleration"]),
-            ", ".join(core.fmt(c, 3) for c in gravity.get("direction") or []),
+        "gravity_text": tr("Gravity {size} along ({direction})",
+            size=score.format_quantity(gravity["g"], "acceleration", 4, units["acceleration"]),
+            direction=", ".join(core.fmt(c, 3) for c in gravity.get("direction") or []),
         ),
         "mesh_text": mesh_text,
         "local": local,
@@ -190,10 +193,9 @@ def _study_row(study, units=None):
         "rigid": _rigid_labels(study, kind),
         "contacts_text": motion_text.contacts_text(len(sim.study_bodies(study)), settings["friction"])
         if motion.moving(kind)
-        else "Bodies closer than %s touch: %s (Contact Manager: a type per pair)"
-        % (
-            score.format_quantity(settings["contact_tolerance"], "length", 4, units["length"]),
-            core.contact_title(settings.get("contacts", "bonded")),
+        else tr("Bodies closer than {distance} touch: {contact} (Contact Manager: a type per pair)",
+            distance=score.format_quantity(settings["contact_tolerance"], "length", 4, units["length"]),
+            contact=core.contact_title(settings.get("contacts", "bonded")),
         ),
     }
 
@@ -457,7 +459,7 @@ def delete(widget, nodes):
             else:
                 sim.delete_item(obj)
 
-    _transaction(doc, "Delete %s" % names if len(targets) == 1 else "Delete", change)
+    _transaction(doc, "Delete %s" % names if len(targets) == 1 else "Delete", change)  # no-tr
     log("deleted %s" % names)
     _ui().refresh()
 
@@ -497,7 +499,7 @@ def load_case(doc, study, action, case=None):
             sim.set_active_case(study, case)
         elif action == "delete":
             label = sim.case_label(study, case)
-            _transaction(doc, "Delete %s" % label, lambda: sim.delete_load_case(study, case))
+            _transaction(doc, "Delete %s" % label, lambda: sim.delete_load_case(study, case))  # no-tr
         else:
             made = {}
 
@@ -506,7 +508,7 @@ def load_case(doc, study, action, case=None):
                     study, copy_from=case if action == "clone" else None
                 )
 
-            _transaction(doc, "Clone Load Case" if action == "clone" else "New Load Case", change)
+            _transaction(doc, "Clone Load Case" if action == "clone" else "New Load Case", change)  # no-tr
     except SimulationError as exc:
         commands.tell(str(exc))
     if _ui().active_study(doc) is not study:
@@ -532,7 +534,7 @@ def clone_study(doc, study):
         sim = _sim()
         made["study"] = sim.clone_study(study)
 
-    _transaction(doc, "Clone Study", change)
+    _transaction(doc, "Clone Study", change)  # no-tr
     log("cloned %s as %s" % (study.Label, made["study"].Label))
     _ui().set_active_study(made["study"])
     return made["study"]
@@ -553,7 +555,7 @@ def set_in_study(doc, body, include):
     else:
         current = [b for b in current if b is not body]
         if not current:
-            commands.tell("Keep at least one body in the study.")
+            commands.tell(tr("Keep at least one body in the study."))
             return
     _transaction(
         doc,
@@ -682,7 +684,7 @@ def build_menu(widget, item, node):
         if entry == "Show/Hide":
             if node.get("visible") is None:
                 continue
-            text = "Hide" if node["visible"] else "Show"
+            text = tr("Hide") if node["visible"] else tr("Show")
         action = (
             menu.addAction(ui_icon("delete"), text) if entry == "Delete" else menu.addAction(text)
         )

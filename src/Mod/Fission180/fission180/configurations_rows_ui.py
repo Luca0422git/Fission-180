@@ -9,6 +9,7 @@ from . import configurations_rows as cr
 from . import design_units, layout_items, properties_core, ui_icon, warn
 from .compat import QtCore, QtWidgets
 from .parameters_ui import ERROR_STYLE
+from .i18n import tr, trn
 
 ROW = QtCore.Qt.UserRole
 
@@ -18,7 +19,7 @@ class CheckWindow(QtWidgets.QDialog):
         super().__init__(table)
         self.table, self.check, self._shown = table, None, None
         self.setObjectName("Fission180CheckConfigurations")
-        self.setWindowTitle("Check All Configurations")
+        self.setWindowTitle(tr("Check All Configurations"))
         self.setWindowIcon(ui_icon("configuration_table"))
         self.setAttribute(QtCore.Qt.WA_DeleteOnClose)
         self.resize(720, 360)
@@ -34,8 +35,8 @@ class CheckWindow(QtWidgets.QDialog):
         self.list = QtWidgets.QTreeWidget()
         self.list.setObjectName("Fission180CheckConfigurationsList")
         self.list.setRootIsDecorated(False)
-        self.list.setHeaderLabels(["Configuration", "Volume", "Mass", "Size", "What fails"])
-        self.list.setToolTip("Double-click a configuration to make it the active one")
+        self.list.setHeaderLabels([tr("Configuration"), tr("Volume"), tr("Mass"), tr("Size"), tr("What fails")])
+        self.list.setToolTip(tr("Double-click a configuration to make it the active one"))
         self.list.itemDoubleClicked.connect(lambda item, _c: self._activate(item.data(0, ROW)))
         self.list.currentItemChanged.connect(lambda *_: self._tell())
         layout.addWidget(self.list, 1)
@@ -45,7 +46,7 @@ class CheckWindow(QtWidgets.QDialog):
         self.message.setStyleSheet(ERROR_STYLE)
         layout.addWidget(self.message)
         foot = QtWidgets.QHBoxLayout()
-        self.again = QtWidgets.QPushButton("Stop")
+        self.again = QtWidgets.QPushButton(tr("Stop"))
         self.again.setObjectName("Fission180CheckConfigurationsAgain")
         self.again.setAutoDefault(False)
         self.again.clicked.connect(lambda *_: self.stop() if self._running() else self.start())
@@ -72,7 +73,7 @@ class CheckWindow(QtWidgets.QDialog):
         except Exception as exc:
             warn("configurations: Check All: %s" % exc)
             self.check = None
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
         self._shown = None
         self.show_results()
         self.timer.start()
@@ -99,7 +100,7 @@ class CheckWindow(QtWidgets.QDialog):
     def show_results(self):
         check = self.check
         running = self._running()
-        self.again.setText("Stop" if running else "Check Again")
+        self.again.setText(tr("Stop") if running else tr("Check Again"))
         self.bar.setVisible(running)
         if check is None:
             self.summary.setText("")
@@ -114,10 +115,10 @@ class CheckWindow(QtWidgets.QDialog):
         self.bar.setValue(len(check.results))
         said = check.words()
         if old:
-            said += (
-                " The design has changed since: check again."
+            said += " " + (
+                tr("The design has changed since: check again.")
                 if len(old) == len(check.rows)
-                else " %d changed since: check again." % len(old)
+                else trn("{n} changed since: check again.", "{n} changed since: check again.", len(old))
             )
         self.summary.setText(said)
         unit = design_units.length_unit(self.table.doc)
@@ -134,7 +135,7 @@ class CheckWindow(QtWidgets.QDialog):
                 item.setIcon(0, warning_icon(self))
             if row_id in old:
                 item.setDisabled(True)
-                item.setToolTip(0, "Changed since it was checked")
+                item.setToolTip(0, tr("Changed since it was checked"))
         for c in range(4):
             self.list.resizeColumnToContents(c)
         self._tell()
@@ -155,7 +156,7 @@ class CheckWindow(QtWidgets.QDialog):
         if not got["ok"]:
             return ["", "", "", got["why"]]
         if not got["bodies"]:
-            return ["", "", "", "Nothing is shown in it."]
+            return ["", "", "", tr("Nothing is shown in it.")]
         factor = properties_core.MM_PER_UNIT.get(unit, 1.0)
         size = " x ".join(properties_core.number(v / factor) for v in got["size"])
         return [

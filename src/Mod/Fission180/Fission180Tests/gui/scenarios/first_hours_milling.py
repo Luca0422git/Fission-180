@@ -20,6 +20,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtWidgets
 
+from fission180 import i18n
 from Fission180Tests.gui import beginner_input as b
 from Fission180Tests.gui import cam_steps as cam
 from Fission180Tests.gui import harness as h
@@ -44,14 +45,19 @@ b.click_widget, x.click = _counted(b.click_widget), _counted(x.click)
 
 
 def fits(where):
-    """The open dialog lies in the window, its last tab too."""
+    """The open dialog lies in the window, its last tab too (in a language with longer words: or arrows lead to it)."""
     window = Gui.getMainWindow()
     form, bar = cam.panel().form, cam.panel().tabs.tabBar()
-    right = form.mapToGlobal(QtCore.QPoint(form.width(), 0)).x()
     edge = window.mapToGlobal(QtCore.QPoint(window.width(), 0)).x()
-    h.check("%s: the dialog lies in the window" % where, right <= edge, (right, edge))
+
+    def right():
+        return form.mapToGlobal(QtCore.QPoint(form.width(), 0)).x()
+
+    h.wait_for(lambda: right() <= edge, "%s: the dialog lies in the window" % where)  # (it moves in when it grew)
     last = bar.tabRect(bar.count() - 1).right()
-    h.check("%s: all five tabs show" % where, last <= bar.width(), (last, bar.width()))
+    arrows = [b for b in bar.findChildren(QtWidgets.QToolButton) if b.isVisible()]
+    longer = i18n.language() != "en"
+    h.check("%s: all five tabs show" % where, last <= bar.width() or (longer and arrows), (last, bar.width()))
 
 
 def tab(title):

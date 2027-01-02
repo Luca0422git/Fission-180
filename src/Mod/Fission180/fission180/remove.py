@@ -18,6 +18,7 @@ bodies (all levels); the steps share a RemoveId and are named after the componen
 import FreeCAD as App
 
 from . import bodies
+from .i18n import tr
 
 TYPE = "PartDesign::FeaturePython"
 FISSION180_TYPE = "Remove"
@@ -118,7 +119,7 @@ def make(targets, components_removed=(), remove_id=None):
     import uuid
 
     if not targets:
-        raise RemoveError("Select the bodies or components to remove.")
+        raise RemoveError(tr("Select the bodies or components to remove."))
     remove_id = remove_id or uuid.uuid4().hex[:12]
     names = {}
     for part in components_removed:
@@ -139,7 +140,7 @@ def make(targets, components_removed=(), remove_id=None):
         _attach_view_provider(step)
         made.append(step)
     if not made:
-        raise RemoveError("Those bodies are removed already (or have no solid).")
+        raise RemoveError(tr("Those bodies are removed already (or have no solid)."))
     return made
 
 

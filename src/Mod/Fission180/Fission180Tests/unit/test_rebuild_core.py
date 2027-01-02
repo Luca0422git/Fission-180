@@ -340,6 +340,22 @@ class Groups(unittest.TestCase):
         self.assertIn("1 face of the original is not matched yet", text)
         self.assertIn("a round hole face 6 mm across", text)
 
+    def test_the_verdict_for_a_person_is_the_one_for_an_ai_without_the_tools(self):
+        # (its own whole sentences, so that they can be translated: they must say the same)
+        groups = core.group_regions(self.regions(), reference_volume=22791.77)
+        faces = {"reference": 14, "matched": 9, "unmatched_reference": [{"describe": "a flat face"}]}
+        for result in (
+            {"empty": True, "faces": {}},
+            {"match": 1.0, "done": True, "faces": {"reference": 14}},
+            {"match": 1.0, "done": True, "faces": {"reference": 14, "matched": 12}},
+            {"match": 0.9, "faces": faces, "groups": groups, "size_notes": ["it is 2 mm taller"]},
+            {"match": 0.99999, "faces": faces, "groups": []},
+            {"match": 0.9, "faces": faces, "groups": [], "method": "sampled"},
+            {"match": 0.9, "faces": {"reference": 14, "matched": 14}, "groups": []},
+        ):
+            text = core.verdict(result, limit=1)
+            self.assertEqual(core.person_words(text), core.person_words("%s" % text[:]))
+
     def test_the_verdict_for_a_person(self):
         groups = core.group_regions(self.regions(), reference_volume=22791.77)
         groups[1]["fix_at"] = 1

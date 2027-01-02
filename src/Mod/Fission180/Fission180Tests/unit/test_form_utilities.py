@@ -55,7 +55,7 @@ class Repair(unittest.TestCase):
         self.assertEqual(base.unsound(out), [])
         self.assertTrue(out.is_closed())
         self.assertEqual((len(out.points), len(out.faces)), (26, 24))
-        self.assertIn("1 empty or doubled faces were taken out.", said)
+        self.assertIn("1 empty or doubled face was taken out.", said)
 
     def test_parts_that_only_touch(self):
         one = create.plane(10, 10, (1, 1))

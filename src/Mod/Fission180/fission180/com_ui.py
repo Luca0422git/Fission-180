@@ -15,6 +15,7 @@ import FreeCADGui as Gui
 from . import analysis, bodypick, busy, commands, hole_common, log, measure, preview, turns, warn
 from . import ui_icon_path
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 
 def _units(doc):
@@ -72,7 +73,7 @@ def _follow_on(name, steps, seconds=PIECE_S):
     elif _read_on(steps, seconds) is None:
         analysis.follow(App.getDocument(name))
     else:
-        turns.soon(lambda: _follow_on(name, steps), key=("center of mass", name), doc=name)
+        turns.soon(lambda: _follow_on(name, steps), key=("center of mass", name), doc=name)  # no-tr
 
 
 def _follow_later(doc):
@@ -257,12 +258,12 @@ def make_view(obj):
 
 
 class CenterOfMassPanel(bodypick.BodyPickPanel):
-    title = "Center of Mass"
+    title = tr("Center of Mass")
     icon = "center_of_mass"
     last = None
 
     def __init__(self, doc, target=None, initial=()):
-        name = ("Edit %s" % target.Label) if target is not None else self.title
+        name = tr("Edit {title}", title=target.Label) if target is not None else self.title
         super().__init__(doc, name)
         CenterOfMassPanel.last = self
         self.target = target
@@ -276,11 +277,11 @@ class CenterOfMassPanel(bodypick.BodyPickPanel):
                 for body in bodypick.bodies_of_pick(obj):
                     if body not in self.picked:
                         self.picked.append(body)
-        self.box = hole_common.SelectionField(self, 0, "All visible bodies")
+        self.box = hole_common.SelectionField(self, 0, tr("All visible bodies"))
         self.box.button.setObjectName("Fission180COM_bodies")
-        self.box.button.setToolTip("Click the bodies to measure (none: all visible bodies)")
+        self.box.button.setToolTip(tr("Click the bodies to measure (none: all visible bodies)"))
         self.box.clear.setObjectName("Fission180COM_clear")
-        self.layout.addRow("Selection", self.box.widget)
+        self.layout.addRow(tr("Selection"), self.box.widget)
         self.coords = {}
         for axis in ("X", "Y", "Z"):
             label = QtWidgets.QLabel("")
@@ -306,7 +307,7 @@ class CenterOfMassPanel(bodypick.BodyPickPanel):
             warn("Center of Mass: %s" % exc)
 
     def bodies_changed(self):
-        self.box.set_text(self.picked_text("All visible bodies"))
+        self.box.set_text(self.picked_text(tr("All visible bodies")))
 
     def schedule(self):
         if not self._closed:
@@ -320,7 +321,7 @@ class CenterOfMassPanel(bodypick.BodyPickPanel):
         if self._closed:
             return
         try:
-            self.box.set_text(self.picked_text("All visible bodies"))
+            self.box.set_text(self.picked_text(tr("All visible bodies")))
             targets = self.picked or analysis.visible_bodies(self.doc)
             made = self.target if hole_common.alive(self.target) else None
             self._ahead, self._count = analysis.measure_ahead(targets, made), len(targets)
@@ -339,8 +340,8 @@ class CenterOfMassPanel(bodypick.BodyPickPanel):
             return
         for label in self.coords.values():
             label.setText("")  # (what stood there was measured for something else)
-        self.hint("Measuring: %d of %d bodies." % (done, self._count))
-        turns.soon(self._measure_on, key=("center of mass", id(self)), shows=True, doc=self.doc.Name)
+        self.hint(tr("Measuring: {done} of {count} bodies.", done=done, count=self._count))
+        turns.soon(self._measure_on, key=("center of mass", id(self)), shows=True, doc=self.doc.Name)  # no-tr
 
     def _show(self):
         try:
@@ -372,12 +373,12 @@ class CenterOfMassPanel(bodypick.BodyPickPanel):
             return True
         try:
             self._timer.stop()
-            with busy.doing("Measuring"):
+            with busy.doing(tr("Measuring")):
                 self._apply_now(whole=True)
             problem = (
                 (analysis.problem(self.target) or preview.failure(self.target))
                 if self.target is not None
-                else "Nothing to measure."
+                else tr("Nothing to measure.")
             )
             if problem:
                 self.say(problem)
@@ -405,7 +406,7 @@ def start():
     if not commands.finish_open_dialog():
         return None
     if App.ActiveDocument is None:
-        commands.tell("Open or start a design first.")
+        commands.tell(tr("Open or start a design first."))
         return None
     if chosen is not None:
         return edit(chosen)
@@ -431,8 +432,8 @@ def edit(target):
 class CenterOfMassCommand:
     def GetResources(self):
         return {
-            "MenuText": "Center of Mass",
-            "ToolTip": "Mark the centre of mass of the bodies you pick",
+            "MenuText": tr("Center of Mass"),
+            "ToolTip": tr("Mark the centre of mass of the bodies you pick"),
             "Pixmap": ui_icon_path("center_of_mass"),
         }
 

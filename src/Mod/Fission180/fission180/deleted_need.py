@@ -9,6 +9,7 @@ the browser)."""
 import contextlib
 
 from . import warn
+from .i18n import tjoin, tr, trn
 
 
 def sentence(names, steps):
@@ -16,18 +17,26 @@ def sentence(names, steps):
     them), or ""."""
     if not steps:
         return ""
+    gone = names[0] if len(names) == 1 else tr("what was deleted")
     if len(steps) == 1:
-        what = "%s cannot" % steps[0]
+        said = tr("{step} cannot be built without {gone} (red in the timeline).", step=steps[0], gone=gone)
     elif len(steps) == 2:
-        what = "%s and %s cannot" % tuple(steps)
+        said = tr(
+            "{step} and {other} cannot be built without {gone} (red in the timeline).",
+            step=steps[0],
+            other=steps[1],
+            gone=gone,
+        )
     else:
-        what = "%s and %d more steps cannot" % (steps[0], len(steps) - 1)
-    gone = names[0] if len(names) == 1 else "what was deleted"
-    return "%s be built without %s (red in the timeline). Ctrl+Z brings %s back." % (
-        what,
-        gone,
-        "it" if len(names) == 1 else "everything",
-    )
+        said = trn(
+            "{step} and {n} more step cannot be built without {gone} (red in the timeline).",
+            "{step} and {n} more steps cannot be built without {gone} (red in the timeline).",
+            len(steps) - 1,
+            step=steps[0],
+            gone=gone,
+        )
+    back = tr("Ctrl+Z brings it back.") if len(names) == 1 else tr("Ctrl+Z brings everything back.")
+    return tjoin(" ", [said, back])
 
 
 def _steps(doc):

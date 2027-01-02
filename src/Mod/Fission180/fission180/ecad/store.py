@@ -6,10 +6,12 @@ and not the whole library, and the undo step holds only that."""
 
 import copy
 import contextlib
+import functools
 import gc
 import json
 
 from . import model
+from ..i18n import tr
 
 # section -> the path of the lists it holds; what is in no other section is in the first one of its owner
 SECTIONS = (
@@ -27,9 +29,9 @@ SECTIONS = (
 )
 NAMES = tuple(name for name, _path in SECTIONS)
 LISTS = {name for name, path in SECTIONS if len(path) == 2 and path != ("schematic", "symbols")}
-WORDS = {"design": "its settings", "schematic": "the schematic", "schematic_symbols": "the schematic's symbols", "rules": "the rules",
-         "library": "its library", "board": "the board", "board_footprints": "the board's parts", "board_tracks": "the traces",
-         "board_vias": "the vias", "board_zones": "the copper pours", "board_graphics": "the board's outline and drawing"}  # fmt: skip
+WORDS = {"design": tr("its settings"), "schematic": tr("the schematic"), "schematic_symbols": tr("the schematic's symbols"), "rules": tr("the rules"),
+         "library": tr("its library"), "board": tr("the board"), "board_footprints": tr("the board's parts"), "board_tracks": tr("the traces"),
+         "board_vias": tr("the vias"), "board_zones": tr("the copper pours"), "board_graphics": tr("the board's outline and drawing")}  # fmt: skip
 
 
 class Damaged(ValueError):
@@ -37,7 +39,8 @@ class Damaged(ValueError):
 
     def __init__(self, sections):
         self.sections = sections
-        super().__init__("%s cannot be read" % " and ".join(WORDS[one] for one in sections))
+        things = functools.reduce(lambda one, two: tr("{one} and {two}", one=one, two=two), [WORDS[one] for one in sections])
+        super().__init__(tr("{things} cannot be read", things=things))
 
 
 def _parsed(texts):
@@ -78,7 +81,7 @@ def dump(design, only=None):
     want = set(only if only is not None else NAMES)
     unknown = want - set(NAMES)
     if unknown:
-        raise ValueError("no such section: %s" % ", ".join(sorted(unknown)))
+        raise ValueError("no such section: %s" % ", ".join(sorted(unknown)))  # no-tr
     for name, path in SECTIONS:
         if name not in want:
             continue
@@ -138,8 +141,7 @@ def load(texts, held=None):
             into[path[-1]] = data[name]
     if whole.get("format", 1) > model.FORMAT:
         raise ValueError(
-            "This electronics design was made with a newer Fission 180 (format %s). Update Fission 180 to open it."
-            % whole["format"]
+            tr("This electronics design was made with a newer Fission 180 (format {number}). Update Fission 180 to open it.", number=whole["format"])
         )
     try:
         return model.Design.from_dict(whole)

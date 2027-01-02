@@ -18,6 +18,7 @@ import math
 import FreeCAD as App
 
 from .shape_study_core import times
+from .i18n import tr
 
 REACH = 0.2  # of a facet's width, away from the crease: the skin that counts with its mean
 LEAST = 0.1  # of a cube: no mean reaches less far, and a face narrower than that is no face of the form but a splinter: _over()
@@ -38,14 +39,18 @@ BOUND_JOINT = 1.5  # between the skin and a face that stays: a real corner, that
 BOUND = 2.0  # where nothing was measured
 END = 2.0  # times the mean of a crease that runs into a round face: what a node there counts with at most
 OPEN = {
-    "steep": "two faces of the new skin meet there in an inside corner of %.0f degrees",
-    "cut": "a body to be kept free, or the edge of the space, cut an inside corner of %.0f degrees into the part there; a fillet on that body helps",
-    "joint": "the new skin meets a face that stays there in an inside corner of %.0f degrees",
-    "long": "the faces of the new skin are wide there against the thickness of the part",
-    "round": "the new skin meets a round face there in an inside corner of %.0f degrees",
-    "end": "an edge of the new skin runs into a round face there",
-    "narrow": "a face of the new skin there is only %.2g mm wide",
+    "steep": tr("two faces of the new skin meet there in an inside corner of {degrees} degrees"),
+    "cut": tr("a body to be kept free, or the edge of the space, cut an inside corner of {degrees} degrees into the part there; a fillet on that body helps"),
+    "joint": tr("the new skin meets a face that stays there in an inside corner of {degrees} degrees"),
+    "long": tr("the faces of the new skin are wide there against the thickness of the part"),
+    "round": tr("the new skin meets a round face there in an inside corner of {degrees} degrees"),
+    "end": tr("an edge of the new skin runs into a round face there"),
+    "narrow": tr("a face of the new skin there is only {width} mm wide"),
 }
+
+
+def _why(name, inside):
+    return tr(OPEN[name], degrees="%.0f" % inside)  # no-tr (marked above)
 
 
 def finish(steps):
@@ -1025,17 +1030,17 @@ class Skin:
         """(why the mean of a crease does not settle its stress, or "", how many times the mean it counts)."""
         inside = 180.0 - crease.turn
         if self._joint(crease):
-            return OPEN["joint"] % inside, BOUND_JOINT
+            return _why("joint", inside), BOUND_JOINT
         if crease.round:
             bound = times(crease.turn)
-            return "" if bound <= SURE else OPEN["round"] % inside, bound
+            return "" if bound <= SURE else _why("round", inside), bound
         narrow = min(crease.widths)
         if 0.3 * narrow < 0.05:
-            return OPEN["narrow"] % narrow, max(times(crease.turn), BOUND)
+            return tr(OPEN["narrow"], width="%.2g" % narrow), max(times(crease.turn), BOUND)  # no-tr
         alone = self.alone(crease)
         turned, both = times(crease.turn, 0.0, alone), times(crease.turn, self._wide(crease), alone)
         if both <= SURE:
             return "", both
         if self.is_cut(crease):
-            return OPEN["cut"] % inside, both
-        return OPEN["steep"] % inside if turned - 1.0 >= both - turned else OPEN["long"], both
+            return _why("cut", inside), both
+        return _why("steep", inside) if turned - 1.0 >= both - turned else OPEN["long"], both

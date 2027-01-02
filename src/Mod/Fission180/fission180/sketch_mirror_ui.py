@@ -7,13 +7,14 @@ Mirror again while it runs ends it without making anything, like another sketch 
 import FreeCAD as App
 
 from . import commands, sketch_mode, ui_icon_path, warn
+from .i18n import tr
 
 
 class SketchMirrorCommand:
-    title = "Mirror"
+    title = tr("Mirror")
     tip = (
-        "Mirror curves about a line: pick the Objects, then Mirror Line's Select and the "
-        "line; OK. The copies stay symmetric to the originals"
+        tr("Mirror curves about a line: pick the Objects, then Mirror Line's Select and the "
+        "line; OK. The copies stay symmetric to the originals")
     )
     icon = "sk_mirror"
 
@@ -33,10 +34,10 @@ class SketchMirrorCommand:
                 return
             sketch = sketch_mode.editing_sketch()
             if sketch is None:
-                commands.tell("Mirror works inside a sketch: click Create Sketch (or edit a sketch) first.")
+                commands.tell(tr("Mirror works inside a sketch: click Create Sketch (or edit a sketch) first."))
                 return
             if not sketch.Geometry:
-                commands.tell("Mirror: draw some curves first.")
+                commands.tell(tr("Mirror: draw some curves first."))
                 return
             sketch_draw.run(sketch_mirror_tool.SketchMirror)
         except Exception as exc:

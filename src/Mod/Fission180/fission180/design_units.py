@@ -30,6 +30,7 @@ Other builders: `design_is_inch(doc)` (Thread's default standard, ANSI in an inc
 """
 
 import FreeCAD as App
+from .i18n import tr
 
 _units = {}  # document name -> the unit schema (index) the design was made with or given
 _state = {"installed": False, "observer": None, "put_back": 0, "resync": False, "said": set()}
@@ -41,6 +42,32 @@ def schema_of(doc):
         return list(doc.getEnumerationsOfProperty("UnitSystem")).index(doc.UnitSystem)
     except Exception:
         return None
+
+
+def same_units(scratch, design):
+    """A throw-away document takes a design's units. By their place in the list, not by name: a design from a
+    FreeCAD in German has the names in German, and this one would refuse them."""
+    schema = schema_of(design)
+    if schema is not None and schema != schema_of(scratch):
+        scratch.UnitSystem = list(scratch.getEnumerationsOfProperty("UnitSystem"))[schema]
+
+
+def neutral_text(quantity):
+    """A size as FreeCAD writes it for people, always as in English ("12.50 mm", never "12,50 mm" or Arabic
+    digits): for an AI, a script and a file."""
+    text = quantity.UserString
+    try:
+        from PySide import QtCore
+
+        locale = QtCore.QLocale()
+        point, zero = str(locale.decimalPoint()), str(locale.zeroDigit())
+    except Exception:  # (no Qt: nothing was translated)
+        return text
+    if point != ".":
+        text = text.replace(point, ".")
+    if zero != "0":
+        text = text.translate({ord(zero) + n: str(n) for n in range(10)})
+    return text
 
 
 def length_unit(doc=None):
@@ -70,10 +97,10 @@ def length_text(mm, doc=None, digits=None):
 def hint(doc=None, kind="length"):
     """What a value box's tooltip says: the unit a plain number is read in."""
     if kind == "angle":
-        return "Type a value (deg), a parameter or a formula"
+        return tr("Type a value (deg), a parameter or a formula")
     if kind == "number":
-        return "Type a number, a parameter or a formula"
-    return "Type a value (%s), a parameter or a formula" % length_unit(doc)
+        return tr("Type a number, a parameter or a formula")
+    return tr("Type a value ({unit}), a parameter or a formula", unit=length_unit(doc))
 
 
 def start_values(defaults, lengths, doc=None, remembered=None):

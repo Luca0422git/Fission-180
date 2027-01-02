@@ -7,9 +7,10 @@ import Part
 from .. import bodies
 from . import faces, values
 from .now import KEY
+from ..i18n import tr
 
 # why no surface through points is made
-BETWEEN = "the file gives points of the surface, not how it runs between them, and Fission's could run another way there."
+BETWEEN = tr("the file gives points of the surface, not how it runs between them, and Fission's could run another way there.")
 
 
 class Cannot(ValueError):

@@ -25,6 +25,7 @@ import FreeCAD as App
 
 from . import align_core as core
 from . import bodies, stood
+from .i18n import tr
 
 TYPE = "PartDesign::FeaturePython"
 COMPONENT_TYPE = "App::FeaturePython"
@@ -245,7 +246,12 @@ def describe_pick(pick):
         return obj.Label
     body = bodies.body_of(obj)
     where = body.Label if body is not None else obj.Label
-    return "%s of %s" % (sub.rstrip("0123456789"), where)
+    kind = sub.rstrip("0123456789")
+    return {
+        "Face": tr("Face of {name}", name=where),
+        "Edge": tr("Edge of {name}", name=where),
+        "Vertex": tr("Vertex of {name}", name=where),
+    }.get(kind) or "%s of %s" % (kind, where)  # no-tr
 
 
 def is_origin_feature(obj):
@@ -286,10 +292,10 @@ def placement(options):
     dst = options.get("to_frame") or frame_of(*_pick3(options["to_pick"]))
     if src is None:
         raise NeedsPick(
-            "Select the From geometry: a corner, an edge, a face or a plane of what moves."
+            tr("Select the From geometry: a corner, an edge, a face or a plane of what moves.")
         )
     if dst is None:
-        raise NeedsPick("Select the To geometry it goes to.")
+        raise NeedsPick(tr("Select the To geometry it goes to."))
     rotation, translation = core.movement(src, dst, bool(options["flip"]), int(options["turns"]))
     return App.Placement(App.Vector(*translation), App.Rotation(*rotation))
 
@@ -308,8 +314,8 @@ def _properties(obj):
         if name not in obj.PropertiesList:
             obj.addProperty(kind, name, "Align", doc)
 
-    add("App::PropertyPlacement", "Movement", "The movement, in design coordinates")
-    add("App::PropertyString", "AlignId", "Steps made by one Align share this")
+    add("App::PropertyPlacement", "Movement", "The movement, in design coordinates")  # no-tr
+    add("App::PropertyString", "AlignId", "Steps made by one Align share this")  # no-tr
     bodies.mark(obj, FISSION180_TYPE)
 
 
@@ -331,7 +337,7 @@ class AlignFeature:
             base = obj.BaseFeature
             if base is None or base.Shape.isNull() or not base.Shape.Faces:
                 # (a surface body aligns too: SURFACE > MODIFY > Align, surface-4)
-                raise AlignError("There is nothing before this step to move.")
+                raise AlignError(tr("There is nothing before this step to move."))
             body = bodies.body_of(obj)
             moved = bodies.baked(bodies.global_shape(base))
             if not _identity(obj.Movement):
@@ -437,13 +443,13 @@ def new_id():
 
 def check(options):
     if options["objects"] not in ("bodies", "components"):
-        raise AlignError("Pick Bodies or Components.")
+        raise AlignError(tr("Pick Bodies or Components."))
     if not options["from_pick"] and not options.get("from_frame"):
         raise NeedsPick(
-            "Select the From geometry: a corner, an edge, a face or a plane of what moves."
+            tr("Select the From geometry: a corner, an edge, a face or a plane of what moves.")
         )
     if not options["to_pick"] and not options.get("to_frame"):
-        raise NeedsPick("Select the To geometry it goes to.")
+        raise NeedsPick(tr("Select the To geometry it goes to."))
 
 
 def build(options, steps=None, align_id=None, target=None):
@@ -454,11 +460,11 @@ def build(options, steps=None, align_id=None, target=None):
     thing = target if target is not None else moving(options["from_pick"], options["objects"])
     if thing is None:
         raise AlignError(
-            "The From geometry must be on a body (or, with Components, inside a component)."
+            tr("The From geometry must be on a body (or, with Components, inside a component).")
         )
     to_thing = moving(options["to_pick"], options["objects"]) if options["to_pick"] else None
     if to_thing is not None and to_thing is thing:
-        raise AlignError("The To geometry is on what moves. Pick it on another body or a plane.")
+        raise AlignError(tr("The To geometry is on what moves. Pick it on another body or a plane."))
     place = placement(options)
     meta = _meta(options)
     steps = [s for s in (steps or []) if bodies.alive(s)]
@@ -485,7 +491,7 @@ def build(options, steps=None, align_id=None, target=None):
     from . import surfmod
 
     if not surfmod.body_has_faces(thing):  # a solid or a surface body (surface-4)
-        raise AlignError("%s has nothing to move yet." % thing.Label)
+        raise AlignError(tr("{body} has nothing to move yet.", body=thing.Label))
     step = None
     for other in steps:
         if is_component_step(other) or bodies.body_of(other) is not thing:

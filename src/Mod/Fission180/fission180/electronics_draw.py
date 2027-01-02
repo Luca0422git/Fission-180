@@ -58,8 +58,8 @@ DARK = dict(
     board="#2d323a", paper="#23262b", grid="#525a66", grid_major="#737d8b", frame="#5f6875", text="#e8ebef", text_dim="#a9b1bd",
     wire="#4fc47f", bus="#5a9bf0", junction="#4fc47f", symbol="#e08a7a", symbol_fill="#2f333a", pin="#e08a7a",
     pin_name="#8fc7d9", pin_number="#c39a92", pin_open="#e08a7a", reference="#e8ebef", value="#cfd6df", field="#97a1af",
-    label="#e8ebef", label_global="#f0a35c", label_sheet="#c8b45a", label_class="#8fc7d9", power="#e08a7a", sheet="#c98fe0",
-    sheet_fill="#2d2a36", note="#8fa3c4", no_connect="#6fa3f2", select="#3fa9f5", hover="#9fd4ff", window="#3fa9f5",
+    label="#e8ebef", label_global="#f0a35c", label_sheet="#c8b45a", label_class="#8fc7d9", power="#e08a7a", sheet="#c98fe0",  # no-tr
+    sheet_fill="#2d2a36", note="#8fa3c4", no_connect="#6fa3f2", select="#3fa9f5", hover="#9fd4ff", window="#3fa9f5",  # no-tr
     crossing="#4fc47f", cursor="#c3cad4", ghost="#9fd4ff",
 )
 LIGHT = dict(

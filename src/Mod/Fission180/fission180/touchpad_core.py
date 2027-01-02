@@ -36,12 +36,13 @@ the mouse wheel).
 """
 
 import math
+from .i18n import tr
 
 AUTO, OFF, ON = "auto", "off", "on"
 MODES = (AUTO, OFF, ON)
 DEFAULT_MODE = AUTO
 # (value, label) for Preferences
-CHOICES = [(AUTO, "Auto"), (OFF, "Off"), (ON, "On")]
+CHOICES = [(AUTO, tr("Auto")), (OFF, tr("Off")), (ON, tr("On"))]
 
 NOTCH = 120  # Qt's angleDelta for one click of a mouse wheel
 # The steps of high-resolution wheels: a notch in 8, 6 or 5 (every other whole part of a
@@ -134,7 +135,7 @@ def action(mode, seen, kind, ctrl=False, buttons=False, shift=False):
 # is backwards when revolving using shift and two fingers"): Standard is the other way.
 ORBIT_STANDARD, ORBIT_REVERSED = "standard", "reversed"
 ORBIT_DEFAULT = ORBIT_STANDARD
-ORBIT_CHOICES = [(ORBIT_STANDARD, "Standard"), (ORBIT_REVERSED, "Reversed")]
+ORBIT_CHOICES = [(ORBIT_STANDARD, tr("Standard")), (ORBIT_REVERSED, tr("Reversed"))]
 
 
 def orbit_drag(dx, dy, direction):

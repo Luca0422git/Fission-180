@@ -14,6 +14,7 @@ import Part
 
 from .. import log
 from . import values
+from ..i18n import tr
 
 HAIR = 1e-3  # mm
 TOUCHES = 1e-5  # mm: solids this near touch
@@ -29,18 +30,21 @@ def look(builder, step, obj, before):
     old, new = _parted(before, after)
     if not any(_touch(a, b) for a in new for b in old):
         return False
-    said = "%s only touches the solid at a point or along a line" % step["id"]
+    name = step["id"]
     if joins(after):
         builder.loose = builder.loose or step
-        builder.findings.append((step, said + ": they stay two solids. Let them overlap in the file if they are to be one."))
+        builder.findings.append((step, tr("{step} only touches the solid at a point or along a line: they stay two solids. Let them "
+                                          "overlap in the file if they are to be one.", step=name)))  # fmt: skip
         return False
     way = _way(before, new, len(before.Solids), after)
     if way is not None and _move(builder, step, obj, way, len(before.Solids)):
-        builder.findings.append((step, said + ", and FreeCAD cannot join anything more to such a body. It was moved by "
-                                       "%s mm so that they are one solid." % values.digits(HAIR)))  # fmt: skip
+        builder.findings.append((step, tr("{step} only touches the solid at a point or along a line, and FreeCAD cannot join anything "
+                                          "more to such a body. It was moved by {distance} mm so that they are one solid.",
+                                          step=name, distance=values.digits(HAIR))))  # fmt: skip
         return True
     builder.loose = builder.loose or step
-    builder.findings.append((step, said + ": they stay two solids, and a later step may fail because of it. Let them overlap in the file."))
+    builder.findings.append((step, tr("{step} only touches the solid at a point or along a line: they stay two solids, and a later step "
+                                      "may fail because of it. Let them overlap in the file.", step=name)))  # fmt: skip
     return False
 
 

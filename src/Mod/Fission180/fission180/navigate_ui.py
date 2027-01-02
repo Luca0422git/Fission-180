@@ -17,12 +17,13 @@ import FreeCADGui as Gui
 from . import commands, log, nav_core, warn
 from . import ui_icon_path
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 _STATE = {"mode": None, "widgets": [], "filter": None, "view": None, "gl": None, "dialog": None}
 HINTS = {
-    "pan": "Drag to pan. Esc ends.",
-    "zoom": "Drag up to zoom in, down to zoom out. Esc ends.",
-    "window": "Drag a box round what should fill the view.",
+    "pan": tr("Drag to pan. Esc ends."),
+    "zoom": tr("Drag up to zoom in, down to zoom out. Esc ends."),
+    "window": tr("Drag a box round what should fill the view."),
 }
 CURSORS = {
     "pan": QtCore.Qt.OpenHandCursor,
@@ -247,7 +248,7 @@ def start(which):
     stop()
     view, gl, viewer = _view_parts()
     if view is None or gl is None:
-        commands.tell("Open or start a design first.")
+        commands.tell(tr("Open or start a design first."))
         return False
     _STATE["filter"] = _Filter()
     _STATE["widgets"] = [w for w in (gl, viewer) if w is not None]
@@ -312,9 +313,9 @@ def _command(text, tip, icon, which):
 
 
 COMMANDS = {
-    "Fission180_Pan": _command("Pan", "Drag to move the view (Esc ends)", "nav_pan", "pan"),
-    "Fission180_Zoom": _command("Zoom", "Drag up or down to zoom (Esc ends)", "nav_zoom", "zoom"),
+    "Fission180_Pan": _command(tr("Pan"), tr("Drag to move the view (Esc ends)"), "nav_pan", "pan"),
+    "Fission180_Zoom": _command(tr("Zoom"), tr("Drag up or down to zoom (Esc ends)"), "nav_zoom", "zoom"),
     "Fission180_ZoomWindow": _command(
-        "Zoom Window", "Drag a box: it fills the view", "nav_zoom_window", "window"
+        tr("Zoom Window"), tr("Drag a box: it fills the view"), "nav_zoom_window", "window"
     ),
 }

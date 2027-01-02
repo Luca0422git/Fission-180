@@ -89,6 +89,7 @@ import json
 import FreeCAD as App
 from . import merge_faces, stood
 from .bodies import has_result, opened, set_shape
+from .i18n import known_text, tfmt, tjoin, tr, trn
 
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
 DIRECTIONS = ("one_side", "two_sides", "symmetric")
@@ -775,7 +776,7 @@ def profile_point(profiles):
     if wires:
         edge = wires[0].OrderedEdges[0]
         return edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
-    raise ExtrudeError("The profile has no closed area to extrude.")
+    raise ExtrudeError(tr("The profile has no closed area to extrude."))
 
 
 def face_normal(face):
@@ -983,7 +984,7 @@ def profile_normal(profiles, local=False):
     normal of a picked body face. Global unless local=True (body coordinates)."""
     profiles = normalize(profiles)
     if not profiles:
-        raise ExtrudeError("Select a profile first.")
+        raise ExtrudeError(tr("Select a profile first."))
     obj, sub = profiles[0]
     if is_sketch(obj) or is_text(obj):
         placement = obj.Placement if local else stood.place_of(obj)
@@ -992,7 +993,7 @@ def profile_normal(profiles, local=False):
         return normal * side if side < 0 else normal
     faces = local_faces(obj, sub)
     if not faces:
-        raise ExtrudeError("The picked face no longer exists. Pick the profile again.")
+        raise ExtrudeError(tr("The picked face no longer exists. Pick the profile again."))
     normal = face_normal(faces[0])
     if not local:
         body = owner_body(obj)
@@ -1011,7 +1012,7 @@ def check_profiles(profiles, thin=False):
     takes sketch curves (open profiles)."""
     profiles = normalize(profiles)
     if not profiles:
-        raise ExtrudeError("Select a profile: click inside a sketch area or on a flat face.")
+        raise ExtrudeError(tr("Select a profile: click inside a sketch area or on a flat face."))
     if not thin:
         profiles = settle_whole(profiles)
     normal = profile_normal(profiles)
@@ -1019,15 +1020,15 @@ def check_profiles(profiles, thin=False):
         if is_curve((obj, sub)):
             if not thin:
                 raise ExtrudeError(
-                    "A sketch curve is a profile of a thin extrude only. Choose Thin Extrude, "
-                    "or click inside a closed area."
+                    tr("A sketch curve is a profile of a thin extrude only. Choose Thin Extrude, "
+                    "or click inside a closed area.")
                 )
             if not local_curves(obj, sub):
-                raise ExtrudeError("A curve picked from %s is gone. Pick it again." % obj.Label)
+                raise ExtrudeError(tr("A curve picked from {sketch} is gone. Pick it again.", sketch=obj.Label))
             own = stood.place_of(obj).Rotation.multVec(Z)
             if abs(abs(own.dot(normal)) - 1.0) > 1e-6:
                 raise ExtrudeError(
-                    "All profiles must lie in parallel planes. Extrude the others separately."
+                    tr("All profiles must lie in parallel planes. Extrude the others separately.")
                 )
             continue
         faces = local_faces(obj, sub)
@@ -1037,11 +1038,11 @@ def check_profiles(profiles, thin=False):
             raise ExtrudeError(no_area(obj, "extrude"))
         for face in faces:
             if face.Surface.TypeId != "Part::GeomPlane":
-                raise ExtrudeError("Only flat faces can be extruded. Pick a flat face or a sketch.")
+                raise ExtrudeError(tr("Only flat faces can be extruded. Pick a flat face or a sketch."))
             n = _to_global(face, obj)
             if abs(abs(face_normal(n).dot(normal)) - 1.0) > 1e-6:
                 raise ExtrudeError(
-                    "All profiles must lie in parallel planes. Extrude the others separately."
+                    tr("All profiles must lie in parallel planes. Extrude the others separately.")
                 )
     return profiles
 
@@ -1088,28 +1089,28 @@ def profile_label(profiles):
 
     profiles = normalize(profiles)
     if not profiles:
-        return "Nothing selected"
+        return tr("Nothing selected")
     curves = [p for p in profiles if is_curve(p)]
     if curves:
         names = sorted({shown_label(obj) for obj, _ in profiles})
         areas = len(profiles) - len(curves)
-        text = "%d curve%s" % (len(curves), "" if len(curves) == 1 else "s")
+        text = trn("{n} curve", "{n} curves", len(curves))
         if areas:
-            text += " + %d profile%s" % (areas, "" if areas == 1 else "s")
-        return "%s (%s)" % (text, ", ".join(names))
+            text = tjoin(" + ", [text, trn("{n} profile", "{n} profiles", areas)])
+        return tfmt("{picked} ({names})", picked=text, names=", ".join(names))
     if len(profiles) == 1:
         obj, sub = profiles[0]
         if is_sketch(obj):
             return (
-                "%s (whole sketch)" % shown_label(obj)
+                tr("{sketch} (whole sketch)", sketch=shown_label(obj))
                 if not sub
-                else "1 profile of %s" % shown_label(obj)
+                else tr("1 profile of {sketch}", sketch=shown_label(obj))
             )
         if is_text(obj):
-            return "%s (text)" % shown_label(obj)
-        return "1 face of %s" % shown_label(obj)
+            return tr("{name} (text)", name=shown_label(obj))
+        return tr("1 face of {body}", body=shown_label(obj))
     names = sorted({shown_label(obj) for obj, _ in profiles})
-    return "%d profiles (%s)" % (len(profiles), ", ".join(names))
+    return trn("{n} profile ({names})", "{n} profiles ({names})", len(profiles), names=", ".join(names))
 
 
 # -- options ----------------------------------------------------------------------------
@@ -1117,30 +1118,30 @@ def options_with_defaults(options):
     merged = dict(DEFAULTS)
     merged.update({k: v for k, v in (options or {}).items() if v is not None or k in merged})
     if merged["operation"] not in OPERATIONS:
-        raise ExtrudeError("unknown operation %r" % merged["operation"])
+        raise ExtrudeError("unknown operation %r" % (merged["operation"],))  # no-tr
     if merged["direction"] not in DIRECTIONS:
-        raise ExtrudeError("unknown direction %r" % merged["direction"])
+        raise ExtrudeError("unknown direction %r" % (merged["direction"],))  # no-tr
     for name in ("extent", "extent2"):
         if merged[name] == "through_all":
             merged[name] = "all"
         if merged[name] not in EXTENTS:
-            raise ExtrudeError("unknown extent %r" % merged[name])
+            raise ExtrudeError("unknown extent %r" % (merged[name],))  # no-tr
     if merged["start"] not in STARTS:
-        raise ExtrudeError("unknown start %r" % merged["start"])
+        raise ExtrudeError("unknown start %r" % (merged["start"],))  # no-tr
     if merged["measurement"] not in MEASUREMENTS:
-        raise ExtrudeError("unknown measurement %r" % merged["measurement"])
+        raise ExtrudeError("unknown measurement %r" % (merged["measurement"],))  # no-tr
     merged["thin"] = bool(merged.get("thin"))
     for name in ("wall_location", "wall_location2"):
         if merged[name] not in WALL_LOCATIONS:
-            raise ExtrudeError("unknown wall location %r" % merged[name])
+            raise ExtrudeError("unknown wall location %r" % (merged[name],))  # no-tr
     for name in ("extend", "extend2"):
         merged[name] = merged.get(name) or ""
         if merged[name] and merged[name] not in EXTENDS:
-            raise ExtrudeError("unknown extend %r" % merged[name])
+            raise ExtrudeError("unknown extend %r" % (merged[name],))  # no-tr
     for name in ("object_offset", "object_offset2"):
         merged[name] = float(merged.get(name) or 0.0)
     if merged.get("hole_taper") not in HOLE_TAPERS:
-        raise ExtrudeError("unknown hole_taper %r" % merged.get("hole_taper"))
+        raise ExtrudeError("unknown hole_taper %r" % (merged.get("hole_taper"),))  # no-tr
     return merged
 
 
@@ -1393,33 +1394,43 @@ def curved_elsewhere(options, target):
 
 def check_options(options):
     """Raise ExtrudeError for values Fusion's dialog would reject."""
-    sides = [("extent", "distance", "extent_object", "taper", "")]
+    sides = [("extent", "distance", "extent_object", "taper", False)]
     if options["direction"] == "two_sides":
-        sides.append(("extent2", "distance2", "extent_object2", "taper2", " (side two)"))
-    for extent, distance, target, taper, where in sides:
+        sides.append(("extent2", "distance2", "extent_object2", "taper2", True))
+    for extent, distance, target, taper, second in sides:
         if options[extent] == "distance" and abs(float(options[distance])) < 1e-6:
-            raise ExtrudeError("The distance%s must not be zero." % where)
+            raise ExtrudeError(
+                tr("The distance (side two) must not be zero.")
+                if second
+                else tr("The distance must not be zero.")
+            )
         if options[extent] == "to_object" and options.get(target) is None:
-            raise NeedsPick("Click the face, plane or body to extrude to%s." % where)
+            raise NeedsPick(
+                tr("Click the face, plane or body to extrude to (side two).")
+                if second
+                else tr("Click the face, plane or body to extrude to.")
+            )
         if abs(float(options[taper])) >= 89.9:
-            raise ExtrudeError("The taper angle%s must be between -89.9 and 89.9 degrees." % where)
+            raise ExtrudeError(
+                tr("The taper angle (side two) must be between -89.9 and 89.9 degrees.")
+                if second
+                else tr("The taper angle must be between -89.9 and 89.9 degrees.")
+            )
     if options["extent"] == "distance" and side_two_within(options):
         if abs(float(options["distance"]) + float(options["distance2"])) < 1e-6:
             raise ExtrudeError(
-                "Both sides end in the same place, so nothing is left between them. Change one "
-                "of the distances."
+                tr("Both sides end in the same place, so nothing is left between them. Change one "
+                "of the distances.")
             )
     if options.get("thin"):
-        walls = [("wall_thickness", "")]
-        if options["direction"] == "two_sides":
-            walls.append(("wall_thickness2", " (side two)"))
-        for key, where in walls:
-            if float(options[key]) < 1e-6:
-                raise ExtrudeError("The wall thickness%s must be more than zero." % where)
+        if float(options["wall_thickness"]) < 1e-6:
+            raise ExtrudeError(tr("The wall thickness must be more than zero."))
+        if options["direction"] == "two_sides" and float(options["wall_thickness2"]) < 1e-6:
+            raise ExtrudeError(tr("The wall thickness (side two) must be more than zero."))
     if options["direction"] == "symmetric" and options["extent"] == "to_object":
-        raise ExtrudeError("Symmetric extrudes go a distance or through all.")
+        raise ExtrudeError(tr("Symmetric extrudes go a distance or through all."))
     if options["start"] == "object" and options.get("start_object") is None:
-        raise NeedsPick("Click the face or plane the extrusion starts from.")
+        raise NeedsPick(tr("Click the face or plane the extrusion starts from."))
 
 
 def feature_type(operation, options=None):
@@ -1475,15 +1486,15 @@ def start_offset_of(profiles, options):
         return float(options["start_offset"])
     if options["start"] == "object":
         if not options.get("start_object"):
-            raise NeedsPick("Click the face or plane the extrusion starts from.")
+            raise NeedsPick(tr("Click the face or plane the extrusion starts from."))
         plane = _plane_of_ref(options["start_object"])
         if plane is None:
-            raise ExtrudeError("Start from a flat face or a plane.")
+            raise ExtrudeError(tr("Start from a flat face or a plane."))
         point, normal = plane
         n = profile_normal(profiles)
         if abs(abs(normal.dot(n)) - 1.0) > 1e-6:
             raise ExtrudeError(
-                "The start face must be parallel to the profile. Pick a parallel face or plane."
+                tr("The start face must be parallel to the profile. Pick a parallel face or plane.")
             )
         origin = profile_point(profiles)
         return (point - origin).dot(n)
@@ -1632,6 +1643,7 @@ class ExtrudeStart:
             if name not in obj.PropertiesList:
                 obj.addProperty(kind, name, "Extrude Start", doc)
 
+        # no-tr: begin
         add("App::PropertyLinkSubListGlobal", "Profiles", "The profiles that are extruded")
         add(
             "App::PropertyLinkSubGlobal", "StartObject", "The face or plane the extrusion starts on"
@@ -1639,6 +1651,7 @@ class ExtrudeStart:
         add("App::PropertyDistance", "Offset", "From the profile to the object (worked out)")
         add("App::PropertyPlacement", "Shift", "The profile moved onto the object (body coords)")
         add("App::PropertyDistance", "Typed", "Start: Offset that follows a formula")
+        # no-tr: end
         for name in ("Offset", "Shift"):
             try:
                 obj.setPropertyStatus(name, "Output")
@@ -1661,7 +1674,7 @@ class ExtrudeStart:
             offset = obj.Typed.Value
         else:
             if not profiles or not link or link[0] is None:
-                raise ExtrudeError("The extrusion's start object is gone. Edit it and pick one.")
+                raise ExtrudeError(tr("The extrusion's start object is gone. Edit it and pick one."))
             ref = (link[0], (list(link[1]) or [""])[0])
             offset = start_offset_of(profiles, {"start": "object", "start_object": ref})
         if abs(obj.Offset.Value - offset) > 1e-12:
@@ -1765,6 +1778,7 @@ class ExtrudeFeature:
                 return True
             return False
 
+        # no-tr: begin
         add("App::PropertyLinkSubList", "Profiles", "The profiles that are extruded")
         if add("App::PropertyEnumeration", "Operation", "Intersect, join or cut"):
             obj.Operation = ["Intersect", "Join", "Cut"]
@@ -1809,6 +1823,7 @@ class ExtrudeFeature:
             "HoleTaper",
             "How a taper moves the profile's holes (Fusion: against the outline)",
         ):
+        # no-tr: end
             obj.HoleTaper = [HOLE_TAPER_NAMES[k] for k in ("legacy", "fusion")]
             obj.setEditorMode("HoleTaper", 2)  # (hidden: the dialog's rule, not a choice)
         if "Fission180Type" not in obj.PropertiesList:
@@ -1828,8 +1843,9 @@ class ExtrudeFeature:
         operation = getattr(obj, "Operation", "Intersect")
         if not has_base and operation != "Join":
             raise ExtrudeError(
-                "%s needs a solid before it in the timeline."
-                % ("Cut" if operation == "Cut" else "Intersect")
+                tr("Cut needs a solid before it in the timeline.")
+                if operation == "Cut"
+                else tr("Intersect needs a solid before it in the timeline.")
             )
         thin = bool(getattr(obj, "Thin", False))
         faces, curves = [], []
@@ -1840,7 +1856,7 @@ class ExtrudeFeature:
                     curves += local_curves(linked, sub)
         wires = chain_wires(curves)
         if not faces and not wires:
-            raise ExtrudeError("Select a profile to extrude.")
+            raise ExtrudeError(tr("Select a profile to extrude."))
         profiles = [(linked, (subs or [""])[0]) for linked, subs in obj.Profiles]
         normal = _profile_normal_in_body(profiles, obj)
 
@@ -1933,17 +1949,23 @@ class ExtrudeFeature:
             raise ExtrudeError(str(exc))
         if result.isNull() or not result.Solids or result.Volume < TOL:
             if operation == "Cut":
-                raise ExtrudeError("This cut would remove the whole body.")
+                raise ExtrudeError(tr("This cut would remove the whole body."))
             raise ExtrudeError(
-                "The extrusion does not overlap the body, so Intersect would leave nothing."
+                tr("The extrusion does not overlap the body, so Intersect would leave nothing.")
             )
         if len(result.Solids) > 1 and not _allows_pieces(obj):
             raise ExtrudeError(
-                "%s would leave %d separate pieces; a body holds one solid. "
-                "Change the profile or the distance." % (operation, len(result.Solids))
+                trn(
+                    "{operation} would leave {n} separate piece; a body holds one solid. "
+                    "Change the profile or the distance.",
+                    "{operation} would leave {n} separate pieces; a body holds one solid. "
+                    "Change the profile or the distance.",
+                    len(result.Solids),
+                    operation=known_text(operation),
+                )
             )
         if operation == "Cut" and abs(result.Volume - base.Shape.Volume) < 1e-9:
-            raise ExtrudeError("The cut does not touch the body. Flip it or pick another object.")
+            raise ExtrudeError(tr("The cut does not touch the body. Flip it or pick another object."))
         if len(result.Solids) == 1:
             set_shape(obj, result.Solids[0])
         else:
@@ -2076,7 +2098,7 @@ def _base_object(obj):
 def _source_body(profiles):
     body = owner_body(profiles[0][0])
     if body is None:
-        raise ExtrudeError("The profile must belong to a body. Use Create Sketch first.")
+        raise ExtrudeError(tr("The profile must belong to a body. Use Create Sketch first."))
     return body
 
 
@@ -2345,7 +2367,7 @@ def _local_ref(body, feature, ref, helpers, old_refs, extend="", profiles=()):
         return (obj, "")
     if owner_body(obj) is body:
         if obj is body:
-            raise ExtrudeError("Pick a face of the body, a plane, or another body to extrude to.")
+            raise ExtrudeError(tr("Pick a face of the body, a plane, or another body to extrude to."))
         return (obj, sub)
     existing = old_refs.pop(0) if old_refs else None
     sources = [ref]
@@ -2413,8 +2435,8 @@ def _side_props(feature, suffix, extent, length, taper, ref, cut, toward=None):
             names = facing_faces(obj.Shape, toward) if toward is not None else []
             if not names:
                 raise ExtrudeError(
-                    "Nothing of %s faces the extrusion in this direction. Flip it, or pick a "
-                    "face of it." % obj.Label
+                    tr("Nothing of {body} faces the extrusion in this direction. Flip it, or pick a "
+                    "face of it.", body=obj.Label)
                 )
             setattr(feature, "Type" + suffix, "UpToShape")
             setattr(feature, "UpToShape" + suffix, [(obj, names)])
@@ -2434,7 +2456,7 @@ def _apply(feature, body, profiles, options, refs):
         length = abs(distance) if options["measurement"] == "whole" else 2.0 * abs(distance)
     else:
         length = abs(distance)
-    side_type = {"one_side": "One side", "two_sides": "Two sides", "symmetric": "Symmetric"}[
+    side_type = {"one_side": "One side", "two_sides": "Two sides", "symmetric": "Symmetric"}[  # no-tr
         direction
     ]
     if is_intersect(feature):
@@ -2622,8 +2644,16 @@ def _apply_expressions(feature, options):
             feature.setExpression(prop, None)
 
 
-# What a field takes (its DistanceField unit) -> (what it is called, an example).
-FIELD_KINDS = {"mm": ("a length", "25"), "deg": ("an angle", "30"), "": ("a number", "3")}
+# FreeCAD's name of a kind of quantity -> what a refusal calls it (others: "a density", in English).
+_KINDS = {
+    "length": tr("a length"),
+    "angle": tr("an angle"),
+    "area": tr("an area"),
+    "volume": tr("a volume"),
+    "mass": tr("a mass"),
+    "force": tr("a force"),
+    "pressure": tr("a pressure"),
+}
 
 
 def _article(word):
@@ -2635,7 +2665,7 @@ def check_kind(value, unit, text):
     ("width", "width / 2") in an angle field, an angle in a distance field or a length in a
     count is refused (FreeCAD would take the bare number: 40 mm read as 40 degrees). A
     formula without a unit counts in the field's unit. Raises ExtrudeError with the reason."""
-    if unit not in FIELD_KINDS:
+    if unit not in ("mm", "deg", ""):  # (a DistanceField's units)
         return
     found = getattr(value, "Unit", None)
     if found is None or found == App.Units.Unit():
@@ -2644,10 +2674,17 @@ def check_kind(value, unit, text):
     if found == wanted:
         return
     kind = (getattr(found, "Type", "") or "").lower()
-    what, example = FIELD_KINDS[unit]
+    kind = _KINDS.get(kind) or (_article(kind) if kind else tr("a value with a unit"))
+    if unit == "mm":
+        raise ExtrudeError(
+            tr("'{formula}' is {kind}, not a length. Type a length, for example 25.", formula=text, kind=kind)
+        )
+    if unit == "deg":
+        raise ExtrudeError(
+            tr("'{formula}' is {kind}, not an angle. Type an angle, for example 30.", formula=text, kind=kind)
+        )
     raise ExtrudeError(
-        "'%s' is %s, not %s. Type %s, for example %s."
-        % (text, _article(kind) if kind else "a value with a unit", what, what, example)
+        tr("'{formula}' is {kind}, not a number. Type a number, for example 3.", formula=text, kind=kind)
     )
 
 
@@ -2796,9 +2833,8 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
         blocking = [] if owner_body(feature) is target else dependents(feature)
         if blocking:
             raise ExtrudeError(
-                "%s is used by %s, and this change moves it to another body, where they "
-                "cannot follow it. Make a new extrude instead."
-                % (feature.Label, ", ".join(o.Label for o in blocking))
+                tr("{step} is used by {steps}, and this change moves it to another body, where they "
+                "cannot follow it. Make a new extrude instead.", step=feature.Label, steps=", ".join(o.Label for o in blocking))
             )
     old_meta = load_meta(feature) if feature is not None else {}
     created = None
@@ -2995,7 +3031,7 @@ def take_timeline_place(new, place):
 
         key, gid, group = place
         rank = timeline_ops.RANK
-        timeline_ops._add_prop(new, "App::PropertyFloat", rank, "Place in the design timeline")
+        timeline_ops._add_prop(new, "App::PropertyFloat", rank, "Place in the design timeline")  # no-tr
         setattr(new, rank, key)
         if gid:
             timeline_ops._set_group(new, gid, group)
@@ -3182,7 +3218,7 @@ def make(body, profile, options, name="Extrude"):
     when the profile does not say (kept for callers of the first version)."""
     profiles = normalize(profile)
     if not profiles:
-        raise ExtrudeError("Select a profile first.")
+        raise ExtrudeError(tr("Select a profile first."))
     feature = build(profiles, options, name)
     return feature
 

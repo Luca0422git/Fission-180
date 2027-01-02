@@ -11,21 +11,23 @@ at the next start. A QT_SCALE_FACTOR the person set themselves is left alone.
 Pure functions first (unit tested), at_start() reads the setting through FreeCAD.
 """
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+from .i18n import tr
+
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 KEY = "InterfaceSize"
 DEFAULT = "100"
 # (value, label) for the Preferences window
 # (50 and 60: a phone, whose own scaling is made for fingers: Luca's Moto G, 2026-12-14, "the ui
 #  is actually too big"; on a PC, more room on a small or very sharp screen)
 CHOICES = [
-    ("50", "50 % (smallest)"),
+    ("50", tr("50 % (smallest)")),
     ("60", "60 %"),
     ("75", "75 %"),
     ("85", "85 %"),
-    ("100", "100 % (the system's size)"),
+    ("100", tr("100 % (the system's size)")),
     ("115", "115 %"),
     ("125", "125 %"),
-    ("150", "150 % (largest)"),
+    ("150", tr("150 % (largest)")),
 ]
 LOWEST, HIGHEST = 50, 200  # percent: anything outside is a typing slip in the settings
 

@@ -17,6 +17,7 @@ import zipfile
 from collections import namedtuple
 from xml.etree import ElementTree
 from xml.sax.saxutils import escape
+from .i18n import tr
 
 MAX_BYTES = 20_000_000
 MAX_PART = 100_000_000  # one part of an XLSX once unpacked
@@ -80,7 +81,7 @@ def _delimiter(text):
 
 def read_csv(data):
     if b"\x00" in data and not data.startswith((b"\xff\xfe", b"\xfe\xff")):
-        raise SheetError("This is no CSV file: save the table as CSV or as XLSX first.")
+        raise SheetError(tr("This is no CSV file: save the table as CSV or as XLSX first."))
     text = _decoded(data)
     delimiter = _delimiter(text)
     lines = []
@@ -90,7 +91,7 @@ def read_csv(data):
             cells = [c.strip() for c in line]
             lines.append([Cell(c[1:] if _GUARDED.match(c) else c) for c in cells])
     except csv.Error as exc:
-        raise SheetError("The file could not be read: %s" % exc)
+        raise SheetError(tr("The file could not be read: {error}", error=str(exc)))
     return Sheet(lines, delimiter == ";" or _has_decimal_commas(lines))
 
 
@@ -108,7 +109,7 @@ def _has_decimal_commas(lines):
 
 def _check_size(line, columns):
     if line > MAX_LINES or columns > MAX_COLUMNS:
-        raise SheetError("The table in the file is too big (over %d lines or %d columns)." % (MAX_LINES, MAX_COLUMNS))
+        raise SheetError(tr("The table in the file is too big (over {max_lines} lines or {max_columns} columns).", max_lines="%d" % (MAX_LINES,), max_columns="%d" % (MAX_COLUMNS,)))
 
 
 # -- XLSX, written -----------------------------------------------------------------------------
@@ -238,10 +239,10 @@ def _part(pack, name):
     except KeyError:
         return None
     if info.file_size > MAX_PART:
-        raise SheetError("The file is too big to be a configuration table.")
+        raise SheetError(tr("The file is too big to be a configuration table."))
     data = pack.read(info)
     if b"<!DOCTYPE" in data or b"<!ENTITY" in data:  # (no spreadsheet program writes one)
-        raise SheetError("The file is not a plain XLSX file.")
+        raise SheetError(tr("The file is not a plain XLSX file."))
     return ElementTree.fromstring(data)
 
 
@@ -318,19 +319,19 @@ def _cell(node, strings, dates, from_1904):
     value = _kid(node, "v")
     text = (value.text or "") if value is not None else ""
     if not text and _kid(node, "f") is not None and kind != "str":
-        return Cell("", None, "it is a formula whose result is not in the file: open the file in the "
-                    "spreadsheet program and save it once")  # fmt: skip
+        return Cell("", None, tr("it is a formula whose result is not in the file: open the file in the "
+                    "spreadsheet program and save it once"))  # fmt: skip
     if kind == "s":
         try:
             return Cell(strings[int(text)].strip())
         except (ValueError, IndexError):
-            return Cell("", None, "the file is damaged there")
+            return Cell("", None, tr("the file is damaged there"))
     if kind == "e":
-        return Cell(text, None, "the spreadsheet says %s there" % text)
+        return Cell(text, None, tr("the spreadsheet says {error} there", error=text))
     if kind == "b":
         return Cell("TRUE" if text.strip() == "1" else "FALSE")
     if kind == "d":
-        return Cell(text, None, "the spreadsheet made a date of it: format the cell as Text and type it again")
+        return Cell(text, None, tr("the spreadsheet made a date of it: format the cell as Text and type it again"))
     if kind == "str" or not text.strip():
         return Cell(text.strip())
     try:
@@ -342,7 +343,7 @@ def _cell(node, strings, dates, from_1904):
         return Cell(
             _date_words(number, from_1904),
             None,
-            "the spreadsheet made a date of it: format the cell as Text and type it again",
+            tr("the spreadsheet made a date of it: format the cell as Text and type it again"),
         )
     return Cell(number_words(number), number)
 
@@ -391,7 +392,7 @@ def _mark_merged(root, lines):
                     line[column] = Cell(
                         "",
                         None,
-                        "it is merged with %s (%s): split the cells and fill each one" % (ends[0], first.text),
+                        tr("it is merged with {cell} ({content}): split the cells and fill each one", cell=ends[0], content=first.text),
                     )
 
 
@@ -419,12 +420,12 @@ def read_xlsx(data, wanted=None):
     """The first sheet for which wanted(lines) is true, else the first one. When more than one is, the
     note says which one it is."""
     if data.startswith(b"\xd0\xcf\x11\xe0"):
-        raise SheetError("This is an old Excel file (.xls) or one with a password: save it as XLSX without one.")
+        raise SheetError(tr("This is an old Excel file (.xls) or one with a password: save it as XLSX without one."))
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as pack:
             book = _part(pack, "xl/workbook.xml")
             if book is None:
-                raise SheetError("This is no XLSX file: save the table as XLSX or as CSV first.")
+                raise SheetError(tr("This is no XLSX file: save the table as XLSX or as CSV first."))
             strings = [_words(s) for s in _kids(_part(pack, "xl/sharedStrings.xml"), "si")]
             dates = _date_styles(_part(pack, "xl/styles.xml"))
             props = _kid(book, "workbookPr")
@@ -442,17 +443,17 @@ def read_xlsx(data, wanted=None):
                     hits.append((name, lines))
             if hits:
                 (name, lines), more = hits[0], ", ".join("'%s'" % n for n, _l in hits[1:])
-                note = "The sheet '%s' is read, not %s, which has a table too." % (name, more) if more else ""
+                note = tr("The sheet '{name}' is read, not {others}, which has a table too.", name=name, others=more) if more else ""
                 return Sheet(lines, _has_decimal_commas(lines), note)
     except SheetError:
         raise
     except (zipfile.BadZipFile, ElementTree.ParseError, NotImplementedError, RuntimeError, OSError, EOFError,
             ValueError) as exc:  # fmt: skip
-        raise SheetError("The file is damaged, or no XLSX file: %s" % exc)
+        raise SheetError(tr("The file is damaged, or no XLSX file: {error}", error=str(exc)))
     except Exception as exc:  # (zlib.error)
-        raise SheetError("The file is damaged: %s" % exc)
+        raise SheetError(tr("The file is damaged: {error}", error=str(exc)))
     if first is None:
-        raise SheetError("The file has no sheet.")
+        raise SheetError(tr("The file has no sheet."))
     return Sheet(first, False)
 
 
@@ -460,18 +461,18 @@ def read_xlsx(data, wanted=None):
 def read_file(path, wanted=None):
     try:
         if os.path.getsize(path) > MAX_BYTES:
-            raise SheetError("The file is too big to be a configuration table.")
+            raise SheetError(tr("The file is too big to be a configuration table."))
         with open(path, "rb") as handle:
             data = handle.read()
     except OSError as exc:
-        words = exc.strerror or str(exc)
+        why = exc.strerror or str(exc)
         if isinstance(exc, PermissionError):
-            words += " (is it open in the spreadsheet program? Close it there first)"
-        raise SheetError("The file could not be read: %s" % words)
+            raise SheetError(tr("The file could not be read: {error} (is it open in the spreadsheet program? Close it there first)", error=why))
+        raise SheetError(tr("The file could not be read: {error}", error=why))
     if data.startswith((b"PK", b"\xd0\xcf\x11\xe0")):  # (whatever it is called)
         return read_xlsx(data, wanted)
     if path.lower().endswith(".xlsx"):
-        raise SheetError("The file is damaged, or no XLSX file.")
+        raise SheetError(tr("The file is damaged, or no XLSX file."))
     return read_csv(data)
 
 
@@ -491,7 +492,7 @@ def write_file(path, lines, title="Sheet", choices=None, texts=()):
             os.remove(part)
         except OSError:
             pass
-        words = exc.strerror or str(exc)
+        why = exc.strerror or str(exc)
         if isinstance(exc, PermissionError):
-            words += " (is it open in the spreadsheet program?)"
-        raise SheetError("The file could not be written: %s" % words)
+            raise SheetError(tr("The file could not be written: {error} (is it open in the spreadsheet program?)", error=why))
+        raise SheetError(tr("The file could not be written: {error}", error=why))

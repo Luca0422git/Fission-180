@@ -12,8 +12,9 @@ import FreeCAD as App
 
 from .. import failed_steps, warn
 from . import build, design_files, finished, jointing, larger, now, placing, sets, store, values
+from ..i18n import tr
 
-TOOLS = "Construction shapes"
+TOOLS = "Construction shapes"  # no-tr (a name in the design)
 BY = "Fission180PartdownBy"  # on a larger copy: by how much
 GAP = "Fission180PartdownGap"  # on a larger copy made of the same steps: by how much, and whose names that has
 _placement = jointing.placement
@@ -95,8 +96,17 @@ class Design(jointing.Joints, design_files.Files):
                 continue
             said.add((step["file"], step["line"]))
             why = failed_steps.why(obj).strip()
-            self.finding(step, "%s: the step %s is in error%s. The part is not whole: open that step, or change the line." % (
-                part["title"], obj.Label, ": " + why if why not in ("", "Valid", "Touched") else ""))  # fmt: skip
+            said = {"part": part["title"], "step": obj.Label}
+            self.finding(
+                step,
+                tr("{part}: the step {step} is in error. The part is not whole: open that step, or change the line.", **said)
+                if why in ("", "Valid", "Touched")
+                else tr(
+                    "{part}: the step {step} is in error: {reason}. The part is not whole: open that step, or change the line.",
+                    reason=why,
+                    **said,
+                ),
+            )
 
     def _say(self, text, steps=1):
         self.done += steps
@@ -261,7 +271,7 @@ class Design(jointing.Joints, design_files.Files):
             step, reason = builder.failed
             self.finding(step, reason)
             self.unfinished.append(name)
-            body.Label2 = "unfinished: stops before line %s" % step["line"]
+            body.Label2 = "unfinished: stops before line %d" % step["line"]  # no-tr
         self._sound(part, body)
         done = [o for o in self.doc.Objects if "Touched" not in o.State]
         self._look(part, body)
@@ -276,7 +286,7 @@ class Design(jointing.Joints, design_files.Files):
         steps = [(made[getattr(o, build.KEY)], o) for o in body.Group
                  if getattr(o, build.KEY, "") in made and o.isDerivedFrom("PartDesign::Feature")]  # fmt: skip
         first = next((step for step, o in steps if o.Shape.Solids and not o.Shape.isValid()), part["steps"][-1])
-        self.finding(first, "FreeCAD made a solid with a fault in it here: check %s before you make it." % part["title"])
+        self.finding(first, tr("FreeCAD made a solid with a fault in it here: check {part} before you make it.", part=part["title"]))
 
     def _stand_in(self, part):
         """A part that could not be built to its end: its finished shape, when a STEP file of the design came along."""
@@ -290,9 +300,9 @@ class Design(jointing.Joints, design_files.Files):
                 return
             use, solids = found
             place = placing.STILL if use is None else self._place_of(use)
-            made = finished.put(self, part, solids, _placement(place), "%s (no timeline)" % part["title"])
+            made = finished.put(self, part, solids, _placement(place), "%s (no timeline)" % part["title"])  # no-tr
         except finished.NotFound as why:
-            self.finding(step, "%s stays unfinished: %s." % (part["title"], why), "note")
+            self.finding(step, tr("{part} stays unfinished: {why}.", part=part["title"], why=why), "note")
             return
         for new in made:
             build.mark(new, name + finished.MARK)
@@ -302,9 +312,9 @@ class Design(jointing.Joints, design_files.Files):
         for sketch in (o for o in body.Group if o.isDerivedFrom("Sketcher::SketchObject")):  # (one that no step took yet)
             bodies.set_shown(sketch, False)
         self.stood_in.append(name)
-        body.Label2 += "; its finished shape, without a timeline, is beside it"
-        self.finding(step, "%s has its finished shape from the STEP file instead. That one has no timeline: its steps cannot "
-                     "be edited. What could be built of it is hidden beside it." % part["title"], "note")  # fmt: skip
+        body.Label2 += "; its finished shape, without a timeline, is beside it"  # no-tr
+        self.finding(step, tr("{part} has its finished shape from the STEP file instead. That one has no timeline: its steps cannot "
+                     "be edited. What could be built of it is hidden beside it.", part=part["title"]), "note")  # fmt: skip
 
     def _copies_shown(self, body, shown):
         """The bodies in the linked copies of a component that show this one."""
@@ -327,7 +337,7 @@ class Design(jointing.Joints, design_files.Files):
         if place is not None:
             return (place[0:4], place[4:8], place[8:12])
         if "." in use:
-            raise finished.NotFound("where it stands is not known before it is built")
+            raise finished.NotFound(tr("where it stands is not known before it is built"))
         return placing.STILL
 
     def _source(self, name):
@@ -364,7 +374,7 @@ class Design(jointing.Joints, design_files.Files):
 
     def _larger_title(self, source, size):
         named = self.things.get(getattr(source, build.KEY, ""), {}).get("title") or source.Label
-        return "%s, %s by %s" % (named, "smaller" if size.startswith("-") else "larger", size.lstrip("-"))
+        return "%s, %s by %s" % (named, "smaller" if size.startswith("-") else "larger", size.lstrip("-"))  # no-tr
 
     def _same_steps_larger(self, source, body, gap, names):
         """The steps of the part again, each a little larger (larger.py). False when that is not needed or not so."""
@@ -376,9 +386,8 @@ class Design(jointing.Joints, design_files.Files):
         # (update.py makes it again with its part)
         _note(body, GAP, json.dumps({"gap": gap, "rename": names.rename, "units": names.units}))
         self.finding(dict(part["steps"][0], id=None),
-                     "%s has curved walls, which FreeCAD cannot move together. Its copy \"%s\" is made of the same steps "
-                     "with other numbers: it follows the parameters, not what you change in %s by hand."
-                     % (part["title"], body.Label, part["title"]), "note")  # fmt: skip
+                     tr("{part} has curved walls, which FreeCAD cannot move together. Its copy \"{body}\" is made of the same steps "
+                     "with other numbers: it follows the parameters, not what you change in {part} by hand.", part=part["title"], body=body.Label), "note")  # fmt: skip
         return True
 
     def _steps_larger(self, part, body, gap, names):
@@ -395,7 +404,7 @@ class Design(jointing.Joints, design_files.Files):
                               stopped=lambda exc: exc is self.stopped)  # fmt: skip
         builder.run()
         if builder.failed:
-            raise build.Cannot("%s cannot be made: %s" % (body.Label, builder.failed[1]))
+            raise build.Cannot(tr("{body} cannot be made: {reason}", body=body.Label, reason=builder.failed[1]))
         return True
 
     def _faces_moved(self, source, body, by, formula):
@@ -413,8 +422,7 @@ class Design(jointing.Joints, design_files.Files):
             parameters.set_expression(step, "Distance", parameters_core.to_freecad(formula, parameters.user_names(self.doc)))  # fmt: skip
         self.doc.recompute([body])
         if "Invalid" in step.State or not step.Shape.Solids:
-            raise build.Cannot("%s cannot be made larger by %s mm: %s"
-                               % (source.Label, values.digits(by), step.getStatusString()))  # fmt: skip
+            raise build.Cannot(tr("{body} cannot be made larger by {size} mm: {reason}", body=source.Label, size=values.digits(by), reason=step.getStatusString()))  # fmt: skip
 
     def _look(self, part, body):
         """The material and the colour of a part."""
@@ -454,12 +462,12 @@ class Design(jointing.Joints, design_files.Files):
         for use in assembly["uses"]:
             if use.get("off"):
                 continue
-            self._say("%s is put in its place" % use["title"])
+            self._say(tr("{part} is put in its place", part=use["title"]))
             name = use.get("part") or use.get("assembly")
             home, mirror = self.homes.get(name), use["mirror"]
             place = hung.get(use["id"])
             if place is None:
-                self.finding(use, "where it stands follows from a face; it was put at the origin.")  # (why: _built_frame)
+                self.finding(use, tr("where it stands follows from a face; it was put at the origin."))  # (why: _built_frame)
                 place = placing.STILL
             place = _placement(place)
             if not mirror and getattr(home, build.KEY, "") == use["key"]:
@@ -474,7 +482,7 @@ class Design(jointing.Joints, design_files.Files):
             self.used[path + use["id"]] = part
 
 
-def bring_in(doc, source, result, parent=None, tell=None, expected=None, solids=None, undo="Import Partdown", whole=None):
+def bring_in(doc, source, result, parent=None, tell=None, expected=None, solids=None, undo=tr("Import Partdown"), whole=None):
     """The one call for whoever imports (the AI tool, Open, Insert): builds the plan in `doc` and says what came of it.
 
     source: what files.read() gave; result: plan.make(source). parent: the component it goes into (None: the design's
@@ -517,7 +525,7 @@ def _brought_in(doc, source, result, parent, tell, expected, solids, whole):
             "id": part["id"], "title": part["title"], "role": part["role"], "of": len(steps),
             "steps": sum(1 for s in steps if builder is not None and s["id"] in builder.made),
             "finished": builder is not None and builder.failed is None})  # fmt: skip
-    rows = check.compare(sets.by_number(made.everywhere(), expected), expected, solids, lambda name: made._say("%s is compared" % name)) if expected else []
+    rows = check.compare(sets.by_number(made.everywhere(), expected), expected, solids, lambda name: made._say(tr("{name} is compared", name=name))) if expected else []
     return {
         "title": result["title"], "main": result["main"], "parts": parts, "components": len(made.in_place()),
         "joints": len(made.joints), "failed": failed, "findings": findings, "planned": planned, "checked": rows,

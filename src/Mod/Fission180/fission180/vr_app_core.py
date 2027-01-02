@@ -25,6 +25,7 @@ No Qt, no FreeCAD: unit tested in Fission180Tests/unit/test_vr_app_core.py.
 from collections import deque
 
 from .vr_input import SHIFT
+from .i18n import tr
 
 MENU_TAP_S = 0.6  # ≡ held shorter than this is a tap (ours); longer is Virtual Desktop's
 PANELS = ("x", "y", "menu")
@@ -234,6 +235,9 @@ def start_problem(message):
     text = str(message or "").strip()
     if "xrCreateInstance" in text and "failed" in text:
         code = text.rsplit("failed:", 1)[-1].strip().rstrip(".")
-        return ("your headset's program did not answer%s. Start Virtual Desktop's streamer, SteamVR or Meta's PC app, "
-                "put the headset on, and try again." % (" (%s)" % code if code else ""))
+        if code:
+            return tr("your headset's program did not answer ({code}). Start Virtual Desktop's streamer, SteamVR or "
+                      "Meta's PC app, put the headset on, and try again.", code=code)
+        return tr("your headset's program did not answer. Start Virtual Desktop's streamer, SteamVR or Meta's PC app, "
+                  "put the headset on, and try again.")
     return text

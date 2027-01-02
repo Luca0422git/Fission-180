@@ -5,6 +5,7 @@
 as a design export's expected.json has it. `solids`: the bodies of its STEP file, matched by their boxes and volumes."""
 
 import json
+from ..i18n import tr
 
 BOX = 0.01  # mm
 VOLUME = 0.05  # percent
@@ -21,9 +22,9 @@ def read_expected(text):
     try:
         told = json.loads(text) if isinstance(text, str) else text
     except ValueError as exc:
-        raise CheckError("The expected values are not valid JSON: %s" % exc)
+        raise CheckError(tr("The expected values are not valid JSON: {error}", error=str(exc)))
     if not isinstance(told, dict):
-        raise CheckError("The expected values must be a list of parts by name.")
+        raise CheckError(tr("The expected values must be a list of parts by name."))
     out = {}
     for name, row in told.items():
         try:
@@ -32,7 +33,7 @@ def read_expected(text):
             if len(box) != 6:
                 raise ValueError
         except (KeyError, TypeError, ValueError):
-            raise CheckError("The expected values of %s need volume_mm3 and six numbers in bbox_mm." % name)
+            raise CheckError(tr("The expected values of {name} need volume_mm3 and six numbers in bbox_mm.", name=name))
     return out
 
 
@@ -67,11 +68,11 @@ def compare(used, expected=None, solids=None, tell=None):
         row = {"use": name, "ok": False, "volume": 0.0, "volume_off": None, "box_off": None, "shape_off": None}
         rows.append(row)
         if part is None:
-            row["say"] = "%s is not in the design." % name
+            row["say"] = tr("{name} is not in the design.", name=name)
             continue
         shape, volume, box = measured(part)
         if shape is None:
-            row["say"] = "%s has no solid." % part.Label
+            row["say"] = tr("{part} has no solid.", part=part.Label)
             continue
         row["volume"] = volume
         row["volume_off"] = 100.0 * (volume / want["volume_mm3"] - 1.0) if want["volume_mm3"] else 0.0
@@ -82,9 +83,13 @@ def compare(used, expected=None, solids=None, tell=None):
             row["shape_off"] = apart(shape, other) if other is not None else None
             if row["shape_off"] is not None and row["shape_off"] > SHAPE:
                 row["ok"] = False
-        row["say"] = "%s: volume %+.4f %%, size within %.4f mm%s" % (
-            part.Label, row["volume_off"], row["box_off"],
-            "" if row["shape_off"] is None else ", faces within %.4f mm" % row["shape_off"])  # fmt: skip
+        said = {"part": part.Label, "volume": "%+.4f" % row["volume_off"], "size": "%.4f" % row["box_off"]}
+        if row["shape_off"] is None:
+            row["say"] = tr("{part}: volume {volume} %, size within {size} mm", **said)
+        else:
+            row["say"] = tr(
+                "{part}: volume {volume} %, size within {size} mm, faces within {faces} mm", faces="%.4f" % row["shape_off"], **said
+            )
     return rows
 
 

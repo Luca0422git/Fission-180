@@ -13,6 +13,7 @@ import math
 from dataclasses import dataclass, field
 
 from . import board_ops, geom, place
+from ..i18n import tr
 
 EDGE = "Edge.Cuts"
 TOLERANCE = 10_000  # nm: ends this near are one corner (KiCad's own drawings are off by a few nm)
@@ -209,9 +210,9 @@ def problem(board):
     gaps = [one for one in found if not one.closed]
     if gaps:
         a, b = gaps[0].pieces[0][1], gaps[0].pieces[-1][-1]
-        return "The board's outline is open between %s and %s." % (_spot(a), _spot(b))
+        return tr("The board's outline is open between {start} and {end}.", start=_spot(a), end=_spot(b))
     if not found:
-        return "The board has no outline yet: draw it on the layer Edge.Cuts (Board Shape)."
+        return tr("The board has no outline yet: draw it on the layer Edge.Cuts (Board Shape).")
     return ""
 
 

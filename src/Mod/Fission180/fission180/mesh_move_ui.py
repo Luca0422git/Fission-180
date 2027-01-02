@@ -14,33 +14,33 @@ coordinates; the fields are read from them."""
 import FreeCAD as App
 
 from . import commands, insert, log, mesh, mesh_orient_core, mesh_ui, taskui, warn
+from .i18n import tr, trn
 
 V = App.Vector
 
 
 class MeshMovePanel(mesh_ui.MeshPanel):
-    title = "Move/Copy"
+    title = tr("Move/Copy")
     icon = "move"
     step_kind = "MeshMove"
     preview_box = False
-    wait_text = "Click the mesh body to move."
+    wait_text = tr("Click the mesh body to move.")
 
     def build(self):
         self.triad = None
         self._drag_from = None
         self._topology = None
         self.pivot = V()
-        self.add_field("flat", "Flat Face", "Lies on the ground")
-        self.add_field("side", "Side Face", "Turns square")
+        self.add_field("flat", tr("Flat Face"), tr("Lies on the ground"))
+        self.add_field("side", tr("Side Face"), tr("Turns square"))
         self.free_fields = {}
-        for kind, what, unit in (("move", "Distance", "mm"), ("turn", "Angle", "deg")):
+        for kind, unit in (("move", "mm"), ("turn", "deg")):
             for index, axis in enumerate("XYZ"):
-                self.free_fields[kind, index] = self.number(
-                    "%s %s" % (axis, what), 0.0, unit, self._typed
-                )
-        self.button_row(("Center", self.center), ("Move to Ground", self.move_to_ground))
-        self.button_row(("Reset", self.reset))
-        self.copy = self.check("Create Copy", False, self._copy_changed)
+                label = tr("{axis} Distance", axis=axis) if kind == "move" else tr("{axis} Angle", axis=axis)
+                self.free_fields[kind, index] = self.number(label, 0.0, unit, self._typed)
+        self.button_row((tr("Center", about="verb: put in the middle"), self.center), (tr("Move to Ground"), self.move_to_ground))
+        self.button_row((tr("Reset"), self.reset))
+        self.copy = self.check(tr("Create Copy"), False, self._copy_changed)
 
     # -- the values --------------------------------------------------------------------------
     def movement(self):
@@ -107,7 +107,7 @@ class MeshMovePanel(mesh_ui.MeshPanel):
         if self.active in ("flat", "side") and (obj is self.body or obj in self.own_objects()):
             name = self.active
             if point is None:
-                commands.tell("Click the face on the body in the view.")
+                commands.tell(tr("Click the face on the body in the view."))
                 return
             index = mesh_ui.facet_at(obj, point)
             if index is None:
@@ -125,10 +125,10 @@ class MeshMovePanel(mesh_ui.MeshPanel):
             place, normal, area = mesh_orient_core.flat_at(*self._topology, index)
             found = mesh.stand(self.movement(), self.pivot, name, place, normal)
         except mesh_orient_core.OrientError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return
         self.message.setText("")
-        self.fields[name].set_text("1 face")
+        self.fields[name].set_text(trn("{n} face", "{n} faces", 1))
         self.set_active(None)
         self.set_movement(found)
         log("Move/Copy: %s face of %.4g mm2" % (name, area))
@@ -214,7 +214,7 @@ class MeshMovePanel(mesh_ui.MeshPanel):
         try:
             value = field.parse(text.strip().lstrip("="))
         except ValueError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return
         self.message.setText("")
         field.take(value)
@@ -254,8 +254,8 @@ class MeshMovePanel(mesh_ui.MeshPanel):
 
 
 class MeshMoveCommand(mesh_ui._MeshCommand):
-    text = "Move/Copy"
-    tip = "Move, turn or copy a mesh body, or stand a scan square on the ground"
+    text = tr("Move/Copy")
+    tip = tr("Move, turn or copy a mesh body, or stand a scan square on the ground")
     icon = "move"
     panel = MeshMovePanel
 

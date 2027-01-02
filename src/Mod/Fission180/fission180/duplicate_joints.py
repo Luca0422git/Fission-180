@@ -29,6 +29,7 @@ copies, where they stand.
 import FreeCAD as App
 
 from . import components, instances, joints, log
+from .i18n import tr
 
 
 class DuplicateError(ValueError):
@@ -83,19 +84,18 @@ def _record(joint, side):
 def check(members, joint, side):
     """'' when the open joint can be duplicated, else why not."""
     if not members:
-        return "Pick the jointed components to duplicate (a screw, or a screw and its nut)."
+        return tr("Pick the jointed components to duplicate (a screw, or a screw and its nut).")
     if joint is None:
-        return "%s has no joint to a component outside the selection." % ", ".join(
+        return tr("{components} has no joint to a component outside the selection.", components=", ".join(
             m.Label for m in members
-        )
+        ))
     record = _record(joint, side)
     if record.get("kind") == "asbuilt" and _on_geometry(_record(joint, 1 - side)):
         return ""  # placed where it stands against a face or an edge (a Hardware part)
     if record.get("kind") in ("asbuilt", "origin") or not record:
         return (
-            "%s is not made on a face, an edge or a corner of %s (an as-built joint or a "
-            "joint origin): Duplicate With Joints needs one that is."
-            % (joint.Label, _part(joint, side).Label)
+            tr("{joint} is not made on a face, an edge or a corner of {component} (an as-built joint or a "
+            "joint origin): Duplicate With Joints needs one that is.", joint=joint.Label, component=_part(joint, side).Label)
         )
     return ""
 
@@ -135,16 +135,16 @@ def _moved_pick(joint, side, copies):
     part = ref[0]
     copy = copies.get(part.Name)
     if copy is None:
-        raise DuplicateError("%s is not among the components to duplicate." % part.Label)
+        raise DuplicateError(tr("{component} is not among the components to duplicate.", component=part.Label))
     obj = joints.shape_owner(ref)
     if obj is None or not hasattr(obj, "Shape"):
-        raise DuplicateError("%s's joint is not on a body." % part.Label)
+        raise DuplicateError(tr("{component}'s joint is not on a body.", component=part.Label))
     body = obj if obj.TypeId == "PartDesign::Body" else None
     if body is None:
-        raise DuplicateError("%s's joint is not on a body: it cannot be duplicated." % part.Label)
+        raise DuplicateError(tr("{component}'s joint is not on a body: it cannot be duplicated.", component=part.Label))
     made = _copy_body(copy, body)
     if made is None:
-        raise DuplicateError("%s has no copy of %s." % (copy.Label, body.Label))
+        raise DuplicateError(tr("{component} has no copy of {body}.", component=copy.Label, body=body.Label))
     element = record.get("element") or joints.element_name(ref[1][0])
     pick = joints.Pick(copy, made, element)
     snap = {"kind": record.get("kind"), "at": record.get("at", ""), "oriented": True}
@@ -180,10 +180,10 @@ def duplicate(doc, members, joint, side, pick, snap):
     if why:
         raise DuplicateError(why)
     if pick is None or snap is None:
-        raise DuplicateError("Click a snap point where the copy goes (a hole's centre...).")
+        raise DuplicateError(tr("Click a snap point where the copy goes (a hole's centre...)."))
     if any(pick.part is m for m in members):
         raise DuplicateError(
-            "Click where the copy goes on another component, not on %s." % pick.part.Label
+            tr("Click where the copy goes on another component, not on {component}.", component=pick.part.Label)
         )
     copies, made = {}, []
     try:

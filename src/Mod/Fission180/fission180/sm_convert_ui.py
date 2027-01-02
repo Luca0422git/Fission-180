@@ -13,34 +13,34 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, design_units, log, sm_convert, ui_icon_path, warn
-from . import sheetmetal_unfold as unfolder
 from .compat import QtWidgets
 from .unfold_panel import SheetPanel, planar_face
+from .i18n import tr, trn
 
 
 class ConvertPanel(SheetPanel):
-    title = "Convert to Sheet Metal"
+    title = tr("Convert to Sheet Metal")
     icon = "sm_convert"
     SHEET_METAL = False
-    SLOTS = (("face", "Face", planar_face, False),)
+    SLOTS = (("face", tr("Face"), planar_face, False),)
 
     def __init__(self, doc):
         self.info_data = None
         self.made = None
-        super().__init__(doc, "Convert to Sheet Metal")
+        super().__init__(doc, tr("Convert to Sheet Metal"))
 
     def no_body_text(self):
-        return "⚠ There is no solid body to convert: make a part first."
+        return tr("⚠ There is no solid body to convert: make a part first.")
 
     def build_fields(self):
         self.add_slot_rows()
         self.thickness = QtWidgets.QLabel("-")
         self.thickness.setObjectName("Fission180ConvertThickness")
-        self.layout.addRow("Thickness", self.thickness)
+        self.layout.addRow(tr("Thickness"), self.thickness)
         self.rule = QtWidgets.QComboBox()
         self.rule.setObjectName("Fission180ConvertRule")
-        self.layout.addRow("Rule", self.rule)
-        self.matching = QtWidgets.QCheckBox("Show rules with matching thickness only")
+        self.layout.addRow(tr("Rule"), self.rule)
+        self.matching = QtWidgets.QCheckBox(tr("Show rules with matching thickness only"))
         self.matching.setChecked(True)
         self.matching.toggled.connect(lambda _on: self._fill_rules())
         self.layout.addRow(self.matching)
@@ -64,41 +64,42 @@ class ConvertPanel(SheetPanel):
         try:
             self._update()
         except Exception as exc:
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
 
     def _update(self):
         face = self.pick("face")
         self.info_data = None
         if not face:
             self.thickness.setText("-")
-            self.say("Pick a wide flat face of the part.")
+            self.say(tr("Pick a wide flat face of the part."))
             self._fill_rules()
             return
         from . import sheetmetal
 
         if sheetmetal.is_sheet_metal_body(self.body):
             self.thickness.setText("-")
-            self.say("⚠ %s is sheet metal already." % self.body.Label)
+            self.say(tr("⚠ {body} is sheet metal already.", body=self.body.Label))
             self._fill_rules()
             return
         try:
             self.info_data = sm_convert.detect(self.base.Shape, face)
         except sm_convert.ConvertError as exc:
             self.thickness.setText("-")
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
             self._fill_rules()
             return
         data = self.info_data
         self.thickness.setText(design_units.in_design_units("%.3f mm" % data["thickness"]))
         self._fill_rules()
-        self.say(unfolder.bends_text(data["bends"]) + " found.")
+        n = data["bends"]
+        self.say(trn("{n} bend found.", "{n} bends found.", n) if n else tr("no bends found."))
 
     def ready(self):
         face = self.pick("face")
         if not face:
-            return "Pick a wide flat face first."
+            return tr("Pick a wide flat face first.")
         if self.info_data is None:
-            return "That face cannot be converted (see above)."
+            return tr("That face cannot be converted (see above).")
         try:
             self.made = sm_convert.make(
                 self.body, self.base, face, self.rule.currentData() or sm_convert.TEMPLATE
@@ -127,8 +128,8 @@ def _start():
 class ConvertCommand:
     def GetResources(self):
         return {
-            "MenuText": "Convert to Sheet Metal",
-            "ToolTip": "Make a solid of even thickness a sheet metal body",
+            "MenuText": tr("Convert to Sheet Metal"),
+            "ToolTip": tr("Make a solid of even thickness a sheet metal body"),
             "Pixmap": ui_icon_path("sm_convert"),
         }
 

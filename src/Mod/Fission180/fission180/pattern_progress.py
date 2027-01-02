@@ -29,6 +29,7 @@ from .compat import QtWidgets
 from . import log, os_files, warn
 from .pattern import Cancelled
 from .progress_window import ProgressWindow
+from .i18n import tr, trn
 
 TIMEOUT_S = 3600.0
 STATE = {"open": None, "runs": 0, "cancelled": 0, "last_s": 0.0}  # what the tests look at
@@ -62,14 +63,18 @@ class _Window:
         self.copies = copies
         # (how far a boolean is cannot be known: a busy bar)
         self.window = ProgressWindow(
-            self._words(0.0), "Cancel" if can_cancel else None, "Fission180PatternProgress"
+            self._words(0.0), tr("Cancel") if can_cancel else None, "Fission180PatternProgress"
         )
         self.dialog = self.window.dialog
         self.can_cancel = can_cancel
 
     def _words(self, seconds):
-        return "Building %s: %d %s ... %d s" % (
-            self.title, self.copies, "copy" if self.copies == 1 else "copies", int(seconds)
+        return trn(
+            "Building {title}: {n} copy ... {seconds} s",
+            "Building {title}: {n} copies ... {seconds} s",
+            self.copies,
+            title=self.title,
+            seconds=int(seconds),
         )
 
     def tell(self, seconds):
@@ -132,7 +137,7 @@ def build_outside(base_shape, adds, cuts, refine, title, can_cancel):
             window.window.pump()
             if window.cancelled():
                 STATE["cancelled"] += 1
-                raise Cancelled("Cancelled: the copies were not built. Press OK to build them.")
+                raise Cancelled(tr("Cancelled: the copies were not built. Press OK to build them."))
             time.sleep(0.05)  # on purpose: the pace of looking whether the other program is done
         with open(done, "r", encoding="utf-8") as handle:
             answer = json.load(handle)

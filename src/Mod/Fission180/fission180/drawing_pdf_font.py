@@ -14,6 +14,7 @@ A font's licence is respected: its OS/2 fsType says whether it may be embedded a
 cut down to a subset (no subsetting: the whole font is embedded).
 """
 
+# no-tr: begin (said in the log only)
 import hashlib
 import struct
 import zlib
@@ -415,7 +416,7 @@ def _assemble(tables):
 
 
 # ------------------------------------------------------------------ PDF objects
-def _to_unicode(pairs):
+def _to_unicode(pairs, one_byte=False):
     """A ToUnicode CMap for [(gid, text)]."""
     lines = [
         b"/CIDInit /ProcSet findresource begin",
@@ -425,15 +426,16 @@ def _to_unicode(pairs):
         b"/CMapName /Adobe-Identity-UCS def",
         b"/CMapType 2 def",
         b"1 begincodespacerange",
-        b"<0000> <FFFF>",
+        b"<00> <FF>" if one_byte else b"<0000> <FFFF>",
         b"endcodespacerange",
     ]
+    code = b"<%02X> <%s>" if one_byte else b"<%04X> <%s>"
     for start in range(0, len(pairs), 100):
         chunk = pairs[start : start + 100]
         lines.append(b"%d beginbfchar" % len(chunk))
         for gid, text in chunk:
             lines.append(
-                b"<%04X> <%s>" % (gid, text.encode("utf-16-be").hex().upper().encode("ascii"))
+                code % (gid, text.encode("utf-16-be").hex().upper().encode("ascii"))
             )
         lines.append(b"endbfchar")
     lines += [b"endcmap", b"CMapName currentdict /CMapResource defineresource pop", b"end", b"end"]
@@ -541,6 +543,84 @@ class EmbeddedFont:
                 b"ToUnicode": to_unicode,
             }
         )
+
+
+class DrawnLetters:
+    """Letters osifont lacks, as outlines (sheet_letters.Shape), in fonts of the PDF made of just these (Type 3: a
+    letter is a small drawing; 256 letters a font). Each letter says what it stands for, so the text is searched and
+    copied as any other, and only the letters used are in the file, whatever font they are from.
+    drawn=False: the same without the outlines, for a text that is drawn already (drawing_pdf_core.overlay)."""
+
+    def __init__(self, prefix="FL", drawn=True):
+        self.prefix, self.drawn = prefix, drawn
+        self.letters = []  # the letters, 256 a font
+        self._places = {}
+
+    def _place(self, letter):
+        key = (letter.text, letter.wide, letter.path if self.drawn else ())
+        if key not in self._places:
+            self._places[key] = divmod(len(self.letters), 256)
+            self.letters.append(letter)
+        return self._places[key]
+
+    def show(self, letters, size):
+        """The operators that write these letters one after another (inside BT ... ET)."""
+        out, font, codes = [], None, bytearray()
+        for letter in letters:
+            number, code = self._place(letter)
+            if number != font:
+                if codes:
+                    out.append(b"<%s> Tj" % codes.hex().encode("ascii"))
+                    codes = bytearray()
+                font = number
+                out.append(b"/%s%d %.3f Tf" % (self.prefix.encode("ascii"), number, size))
+            codes.append(code)
+        if codes:
+            out.append(b"<%s> Tj" % codes.hex().encode("ascii"))
+        return b" ".join(out)
+
+    def objects(self, document):
+        """{name: Ref} of the fonts for a page's resources."""
+        out = {}
+        for start in range(0, len(self.letters), 256):
+            some = self.letters[start : start + 256]
+            drawings, box = {}, [0.0, 0.0, 0.0, 0.0]
+            for code, letter in enumerate(some):
+                path = letter.path if self.drawn else ()
+                spots = [step[i : i + 2] for step in path for i in range(1, len(step), 2)]
+                xs, ys = [p[0] for p in spots] or [0.0], [p[1] for p in spots] or [0.0]
+                own = (min(xs), min(ys), max(xs), max(ys))
+                box = [min(box[0], own[0]), min(box[1], own[1]), max(box[2], own[2]), max(box[3], own[3])]
+                steps = ["%.1f 0 %.1f %.1f %.1f %.1f d1" % ((letter.wide,) + own)]
+                for step in path:
+                    if step[0] == "m" and len(steps) > 1:
+                        steps.append("h")
+                    steps.append(" ".join("%g" % v for v in step[1:]) + " " + step[0])
+                if path:
+                    steps.append("h f")
+                drawings[b"g%d" % code] = document.add(
+                    {b"Filter": Name(b"FlateDecode")}, zlib.compress("\n".join(steps).encode("ascii"))
+                )
+            cmap = _to_unicode([(code, one.text) for code, one in enumerate(some) if one.text], True)
+            out[b"%s%d" % (self.prefix.encode("ascii"), start // 256)] = document.add(
+                {
+                    b"Type": Name(b"Font"),
+                    b"Subtype": Name(b"Type3"),
+                    b"FontBBox": [round(v, 1) for v in box],
+                    b"FontMatrix": [0.001, 0, 0, 0.001, 0, 0],
+                    b"CharProcs": drawings,
+                    b"Encoding": {
+                        b"Type": Name(b"Encoding"),
+                        b"Differences": [0] + [Name(b"g%d" % code) for code in range(len(some))],
+                    },
+                    b"FirstChar": 0,
+                    b"LastChar": len(some) - 1,
+                    b"Widths": [one.wide for one in some],
+                    b"Resources": {},
+                    b"ToUnicode": document.add({b"Filter": Name(b"FlateDecode")}, zlib.compress(cmap)),
+                }
+            )
+        return out
 
 
 class StandardFont:
@@ -686,3 +766,4 @@ def load(path):
         return EmbeddedFont(font), None
     except (OSError, FontError, struct.error, IndexError) as exc:
         return StandardFont(), str(exc)
+# no-tr: end

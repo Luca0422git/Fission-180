@@ -10,6 +10,7 @@ Units: °C, s, mm, MPa, N, g; viscosity in Pa s in the table and MPa s in the fl
 import math
 
 from . import simulation_core as core
+from .i18n import language, pair, tfmt, tjoin, tr, trn
 
 fmt = core.fmt
 
@@ -17,15 +18,15 @@ KIND = "injection_molding"
 FAMILY = "molding"
 LOCATION = "injection_location"
 
-ESTIMATE = "Estimate"
+ESTIMATE = tr("Estimate")
 LIMITS = (
-    "This is an estimate: a pressure or a cooling time can easily be off by 30 %. "
+    tr("This is an estimate: a pressure or a cooling time can easily be off by 30 %. "
     "It follows typical values of a kind of plastic, not of one grade, and leaves out the runner and the gate, "
-    "packing, shrinkage and warping. Ask the molder before a mold is made."
+    "packing, shrinkage and warping. Ask the molder before a mold is made.")
 )
 LEFT_OUT = (
-    "Runner, sprue and gate, packing, shrinkage, warping, fibres, jetting and cooling "
-    "channels are left out."
+    tr("Runner, sprue and gate, packing, shrinkage, warping, fibres, jetting and cooling "
+    "channels are left out.")
 )
 
 # -- the plastics ----------------------------------------------------------------------------------------
@@ -50,10 +51,10 @@ PLASTICS = {
         "dense": 927.0,
         "stress": 0.30,
         "rate": 50000.0,
-        "source": "viscosity: J. Polymers 2013, 720209; the rest: data sheet of Terluran GP-22; limits: Moldex3D",
+        "source": tr("viscosity: J. Polymers 2013, 720209; the rest: data sheet of Terluran GP-22; limits: Moldex3D"),
     },
     "polypropylene": {
-        "name": "Polypropylene",
+        "name": tr("Polypropylene"),
         "viscosity": (0.26, 34523.77, 5645.56, 497.53, 7.08, 249.86),
         "melt": (200.0, 280.0),
         "mold": (20.0, 80.0),
@@ -69,11 +70,11 @@ PLASTICS = {
         # (cools: 0.083 in engicalchub.com's cooling guide, 0.07 to 0.10 in calculatorlib.com's; eject: 80 to
         # 100 °C in both. The melt's own numbers and a filled grade's 108 °C gave 5.5 s for a 2 mm wall, less than
         # ABS; now 8.2 s)
-        "source": "viscosity: PP505P (a stiff-flowing grade), PAMM 2024, 202400101; sets at: a filled grade "
-        "(Isofil H 40 C2 F); cooling: engicalchub.com, calculatorlib.com; limits: Moldex3D",
+        "source": tr("viscosity: PP505P (a stiff-flowing grade), PAMM 2024, 202400101; sets at: a filled grade "
+        "(Isofil H 40 C2 F); cooling: engicalchub.com, calculatorlib.com; limits: Moldex3D"),
     },
     "polystyrene": {
-        "name": "Polystyrene",
+        "name": tr("Polystyrene"),
         "viscosity": (0.372, 21765.5, 4.325e10, 373.15, 25.245, 51.6),
         "melt": (180.0, 260.0),
         "mold": (20.0, 50.0),
@@ -84,24 +85,22 @@ PLASTICS = {
         "stress": 0.25,
         "rate": 40000.0,
         "grade": ("easy-flowing", 14.0, (4.0, 10.0)),
-        "source": "viscosity: Styron 615 (an easy-flowing grade), University of Michigan; the rest: data sheet of Styrolution PS 158N; "
-        "limits: Moldex3D",
+        "source": tr("viscosity: Styron 615 (an easy-flowing grade), University of Michigan; the rest: data sheet of Styrolution PS 158N; "
+        "limits: Moldex3D"),
     },
 }
 DEFAULT_PLASTIC = "abs"
-NO_DATA = (
-    "%s: how its melt flows is not known here, so its filling cannot be estimated. Choose %s in Study "
-    "Materials."
-)
-
 
 def plastic_names():
     names = [row["name"] for row in PLASTICS.values()]
-    return "%s or %s" % (", ".join(names[:-1]), names[-1])
+    return core.either([tjoin(", ", names[:-1]), names[-1]])
 
 
 def no_data(name):
-    return NO_DATA % (name, plastic_names())
+    return tr(
+        "{material}: how its melt flows is not known here, so its filling cannot be estimated. Choose {plastics} in "
+        "Study Materials.", material=name, plastics=plastic_names()
+    )
 
 
 def middle(span):
@@ -123,15 +122,12 @@ def grade_text(plastic):
     times = grade_times(plastic)
     if times is None:
         return ""
-    return (
-        "The numbers for %s follow %s %s grade; an ordinary one needs roughly %s times the pressure."
-        % (
-            plastic["name"].lower(),
-            "an" if plastic["grade"][0][0] in "aeiou" else "a",
-            plastic["grade"][0],
-            fmt(round(times, 1)),
-        )
-    )
+    what = {"plastic": plastic["name"].lower(), "times": fmt(round(times, 1))}
+    if plastic["grade"][0] == "easy-flowing":
+        return tr("The numbers for {plastic} follow an easy-flowing grade; an ordinary one needs roughly {times} times "
+                  "the pressure.", **what)
+    return tr("The numbers for {plastic} follow a stiff-flowing grade; an ordinary one needs roughly {times} times "
+              "the pressure.", **what)
 
 
 def spread(plastic):
@@ -199,12 +195,12 @@ def material_lines(key, name, say=None):
     if row is None:
         return [no_data(name)]
     return [
-        "Material: %s" % row["name"],
-        "Melt Temperature: usual " + _span(row["melt"], say),
-        "Mold Surface Temperature: usual " + _span(row["mold"], say),
-        "Stiff enough to push out below %s." % say(row["eject"]),
+        tr("Material: {name}", name=row["name"]),
+        tr("Melt Temperature: usual {least} to {most}.", **_span(row["melt"], say)),
+        tr("Mold Surface Temperature: usual {least} to {most}.", **_span(row["mold"], say)),
+        tr("Stiff enough to push out below {temperature}.", temperature=say(row["eject"])),
         *([grade_text(row)] if row.get("grade") else []),
-        "Typical values of this kind of plastic, not of one grade. From: %s." % row["source"],
+        tr("Typical values of this kind of plastic, not of one grade. From: {source}.", source=row["source"]),
     ]
 
 
@@ -212,7 +208,7 @@ def material_lines(key, name, say=None):
 # A study's "molding" settings (simulation_core.DEFAULT_SETTINGS); 0: what the plastic or the solver says
 SETTINGS = core.DEFAULT_SETTINGS["molding"]
 FLAT = "flat"  # (Automatic, of a part that is turned: square to its largest flat side)
-OPENINGS = (("auto", "Automatic"), ("x", "X"), ("y", "Y"), ("z", "Z"))
+OPENINGS = (("auto", tr("Automatic")), ("x", "X"), ("y", "Y"), ("z", "Z"))
 SHORTEST, LONGEST = 0.01, 600.0  # s
 MOST_PRESSURE = 500.0  # MPa: no machine gives more
 
@@ -261,21 +257,25 @@ def checks(opts, plastic, locations, bodies, degrees=None):
         out.append(
             (
                 "error",
-                "The mold is at %s, but %s only sets below %s, so it would never get stiff: make the Mold "
-                "Surface Temperature lower." % (say(now["mold"]), name, say(plastic["eject"])),
+                tr("The mold is at {temperature}, but {plastic} only sets below {limit}, so it would never get stiff: make the Mold "
+                "Surface Temperature lower.", temperature=say(now["mold"]), plastic=name, limit=say(plastic["eject"])),
             )
         )
     if now["melt"] <= max(plastic["eject"], plastic.get("sets", 0.0)):
         out.append(
             (
                 "error",
-                "%s does not flow at %s: make the Melt Temperature higher (usual: %s to %s)."
-                % (name, say(now["melt"]), say(plastic["melt"][0]), say(plastic["melt"][1])),
+                tr("{plastic} does not flow at {temperature}: make the Melt Temperature higher (usual: {least} to {most}).",
+                   plastic=name, temperature=say(now["melt"]), **_span(plastic["melt"], say)),
             )
         )
     elif not plastic["melt"][0] <= now["melt"] <= plastic["melt"][1]:
         out.append(
-            ("warning", UNUSUAL % ("Melt", say(now["melt"]), name) + _span(plastic["melt"], say))
+            (
+                "warning",
+                tr("A Melt Temperature of {temperature} is unusual for {plastic}; usual is {least} to {most}.",
+                   temperature=say(now["melt"]), plastic=name, **_span(plastic["melt"], say)),
+            )
         )
     if (
         now["mold"] < plastic["eject"]
@@ -284,41 +284,41 @@ def checks(opts, plastic, locations, bodies, degrees=None):
         out.append(
             (
                 "warning",
-                UNUSUAL % ("Mold Surface", say(now["mold"]), name) + _span(plastic["mold"], say),
+                tr("A Mold Surface Temperature of {temperature} is unusual for {plastic}; usual is {least} to {most}.",
+                   temperature=say(now["mold"]), plastic=name, **_span(plastic["mold"], say)),
             )
         )
     return out
 
 
 def _span(span, say):
-    return "%s to %s." % (say(span[0]), say(span[1]))
+    return {"least": say(span[0]), "most": say(span[1])}
 
 
 ONE_BODY = (
-    "An Injection Molding study is for one part, and this one has %d bodies: leave the others out (Study "
-    "Contents), or make a study for each."
+    tr("An Injection Molding study is for one part, and this one has %d bodies: leave the others out (Study "
+    "Materials > In Study), or make a study for each.")
 )
-NO_LOCATION = "The plastic has no way in: click where it comes in (Injection Locations)."
-UNUSUAL = "A %s Temperature of %s is unusual for %s; usual is "
+NO_LOCATION = tr("The plastic has no way in: click where it comes in (Injection Locations).")
 NO_LOADS = (
-    "Only molten plastic moves in an Injection Molding study: no forces, nothing to hold and no contacts. Use "
-    "Injection Locations and Process Settings."
+    tr("Only molten plastic moves in an Injection Molding study: no forces, nothing to hold and no contacts. Use "
+    "Injection Locations and Process Settings.")
 )
-NEXT_LOCATION = "Next: LOADS > Injection Locations, to click where the plastic comes in."
-NEXT_READY = "Ready: SOLVE estimates how it fills."
-LOCATIONS_FOR = "Injection Locations and Process Settings are for an Injection Molding study (New Simulation Study)."
+NEXT_LOCATION = tr("Next: LOADS > Injection Locations, to click where the plastic comes in.")
+NEXT_READY = tr("Ready: SOLVE estimates how it fills.")
+LOCATIONS_FOR = tr("Injection Locations and Process Settings are for an Injection Molding study (New Simulation Study).")
 NO_ADAPTIVE = (
-    "Adaptive refinement is not for Injection Molding studies. Make the Average Element Size smaller and "
-    "compare the pressures."
+    tr("Adaptive refinement is not for Injection Molding studies. Make the Average Element Size smaller and "
+    "compare the pressures.")
 )
 NO_WARP = (
-    "Warping and packing are not estimated: they need how the plastic shrinks under pressure, which this "
-    "estimate does not follow."
+    tr("Warping and packing are not estimated: they need how the plastic shrinks under pressure, which this "
+    "estimate does not follow.")
 )
-SETTINGS_ELSEWHERE = "Temperatures, time and the machine's pressure: MANAGE > Process Settings."
+SETTINGS_ELSEWHERE = tr("Temperatures, time and the machine's pressure: MANAGE > Process Settings.")
 NEEDS_SCIPY = (
-    "Injection Molding needs numpy and SciPy, which this installation does not have (they come with the "
-    "program on Windows and Linux)."
+    tr("Injection Molding needs numpy and SciPy, which this installation does not have (they come with the "
+    "program on Windows and Linux).")
 )
 
 # -- the results -----------------------------------------------------------------------------------------
@@ -326,17 +326,17 @@ RESULTS = core.MOLD_RESULTS
 KEYS = tuple(key for key, _title, _unit in RESULTS)
 # What each means, for the results list and the help
 MEANS = {
-    "fill_time": "When the melt gets to each place. Grey: it never does.",
-    "fill_confidence": "How surely each place fills: 100 % while the pressure stays under half of what the "
-    "machine can give, 0 % at all of it; less too where much of the wall sets.",
-    "fill_pressure": "The pressure in the melt when the machine stops pushing at a set speed.",
-    "solidified": "How much of the wall has set when the part is full.",
-    "eject_time": "How long until the middle of the wall is stiff enough to push the part out.",
-    "weld_lines": "Where melt that went round an opening, or came in at two places, meets again, by the angle "
-    "between the two: 180 is head-on. A weak and visible line. Fronts that close behind a thick rim are not told.",
-    "air_traps": "Coloured: places that fill later than everything around them. Air is shut in there unless "
-    "the mold has a gap.",
-    "wall_thickness": "The wall as the melt feels it. Even walls fill and cool evenly.",
+    "fill_time": tr("When the melt gets to each place. Grey: it never does."),
+    "fill_confidence": tr("How surely each place fills: 100 % while the pressure stays under half of what the "
+    "machine can give, 0 % at all of it; less too where much of the wall sets."),
+    "fill_pressure": tr("The pressure in the melt when the machine stops pushing at a set speed."),
+    "solidified": tr("How much of the wall has set when the part is full."),
+    "eject_time": tr("How long until the middle of the wall is stiff enough to push the part out."),
+    "weld_lines": tr("Where melt that went round an opening, or came in at two places, meets again, by the angle "
+    "between the two: 180 is head-on. A weak and visible line. Fronts that close behind a thick rim are not told."),
+    "air_traps": tr("Coloured: places that fill later than everything around them. Air is shut in there unless "
+    "the mold has a gap."),
+    "wall_thickness": tr("The wall as the melt feels it. Even walls fill and cool evenly."),
 }
 HALF = 0.5  # of the machine's pressure: Fusion's help asks to stay below it
 HARD = 0.8  # of it: difficult
@@ -355,10 +355,10 @@ def confidence(pressure_share, set_share):
 
 
 VERDICTS = {
-    "easy": ("above", "Fills easily"),
-    "hard": ("meets", "Fills, but it is difficult"),
-    "unlikely": ("meets", "Only just fills"),
-    "short": ("below", "Does not fill"),
+    "easy": ("above", tr("Fills easily")),
+    "hard": ("meets", tr("Fills, but it is difficult")),
+    "unlikely": ("meets", tr("Only just fills")),
+    "short": ("below", tr("Does not fill")),
 }
 
 
@@ -401,19 +401,19 @@ def most_pressure(fill):
 
 def pressure_text(fill, say):
     """The injection pressure, with "at least" where it is known to come out too low."""
-    return ("at least %s" if is_slow(fill) else "%s") % say(fill["pressure"])
+    pressure = say(fill["pressure"])
+    return tr("at least {pressure}", pressure=pressure) if is_slow(fill) else pressure
 
 
 def slow_text(fill, say):
     return (
-        "The injection time is %s times the Automatic one (%s). For a fill that slow this estimate comes out up "
-        "to about %d %% too low: the pressure is at least %s, and can be %s."
-        % (
-            fmt(fill["typed"] / fill["automatic"], 2),
-            seconds(fill["automatic"]),
-            round(100.0 * too_low(fill)),
-            say(fill["pressure"]),
-            say(most_pressure(fill)),
+        tr("The injection time is {times} times the Automatic one ({automatic}). For a fill that slow this estimate comes out up "
+        "to about {percent} % too low: the pressure is at least {least}, and can be {most}.",
+            times=fmt(fill["typed"] / fill["automatic"], 2),
+            automatic=seconds(fill["automatic"]),
+            percent="%d" % (round(100.0 * too_low(fill)),),
+            least=say(fill["pressure"]),
+            most=say(most_pressure(fill)),
         )
     )
 
@@ -444,7 +444,8 @@ def machine_force(fill):
 
 
 def machine_text(fill):
-    return "%s to %s" % tuple(force_text(f) for f in machine_force(fill))
+    least, most = machine_force(fill)
+    return tr("{least} to {most}", least=force_text(least), most=force_text(most))
 
 
 def grams(value):
@@ -469,21 +470,25 @@ def sentences(fill, stress=None, length=None):
     state = fill["verdict"]
     share = fill["pressure"] / fill["highest"]
     out = []
+    verdict = tfmt("{estimate}: {verdict}.", estimate=ESTIMATE, verdict=VERDICTS[state][1])
     if state == "short":
         out.append(
-            "%s: %s. About %s %% of the part fills, then the melt has set or the machine cannot push harder."
-            % (ESTIMATE, VERDICTS[state][1], fmt(100.0 * fill["filled"], 2))
+            tjoin(" ", [
+                verdict,
+                tr("About {percent} % of the part fills, then the melt has set or the machine cannot push harder.",
+                   percent=fmt(100.0 * fill["filled"], 2)),
+            ])
         )
     else:
         out.append(
-            "%s: %s. It takes about %s and %s at the injection location (%s %% of what the machine gives)."
-            % (
-                ESTIMATE,
-                VERDICTS[state][1],
-                seconds(fill["seconds"]),
-                pressure_text(fill, say),
-                fmt(100.0 * share, 2),
-            )
+            tjoin(" ", [
+                verdict,
+                tr("It takes about {time} and {pressure} at the injection location ({percent} % of what the machine "
+                   "gives).",
+                   time=seconds(fill["seconds"]),
+                   pressure=pressure_text(fill, say),
+                   percent=fmt(100.0 * share, 2)),
+            ])
         )
     if is_slow(fill):
         out.append(slow_text(fill, say))
@@ -492,35 +497,29 @@ def sentences(fill, stress=None, length=None):
         out.append(grade)
     if fill.get("limited") and state != "short":
         out.append(
-            "The machine reached its highest pressure after %s and filled slower from there."
-            % seconds(fill["limited"])
+            tr("The machine reached its highest pressure after {time} and filled slower from there.", time=seconds(fill["limited"]))
         )
     out.append(
-        "Cooling takes about %s more: the thickest wall (%s, near %s) decides."
-        % (
-            seconds(fill["cooling"]),
-            length(fill["thickest"]),
-            place_text(fill["thickest_at"], length),
+        tr("Cooling takes about {time} more: the thickest wall ({thickness}, near {place}) decides.",
+            time=seconds(fill["cooling"]),
+            thickness=length(fill["thickest"]),
+            place=place_text(fill["thickest_at"], length),
         )
     )
     if state == "short":
         out.append(
-            "As it does not fill, no clamp force can be told. The whole part would weigh %s."
-            % grams(fill["mass"])
+            tr("As it does not fill, no clamp force can be told. The whole part would weigh {mass}.", mass=grams(fill["mass"]))
         )
     else:
         out.append(
-            "While it fills, the melt presses the mold open with about %s. The packing after that presses much "
-            "harder and is not estimated%s. The part weighs %s."
-            % (
-                force_text(fill["clamp"]),
-                (
-                    ": by the molders' rule of thumb the machine has to hold %s" % machine_text(fill)
-                    if machine_force(fill)
-                    else ""
-                ),
-                grams(fill["mass"]),
-            )
+            tjoin(" ", [
+                tr("While it fills, the melt presses the mold open with about {force}.", force=force_text(fill["clamp"])),
+                tr("The packing after that presses much harder and is not estimated: by the molders' rule of thumb the "
+                   "machine has to hold {force}.", force=machine_text(fill))
+                if machine_force(fill)
+                else tr("The packing after that presses much harder and is not estimated."),
+                tr("The part weighs {mass}.", mass=grams(fill["mass"])),
+            ])
         )
     out += next_steps(fill, length)
     return out
@@ -534,73 +533,74 @@ def next_steps(fill, length=None):
     if state != "easy":
         cures = []
         if fill["locations"] == 1:
-            cures.append("move the injection location nearer to the middle of the part, or add one")
+            cures.append(tr("move the injection location nearer to the middle of the part, or add one"))
         else:
-            cures.append("move the injection locations so that every way is short")
-        cures.append("make the thin walls thicker")
+            cures.append(tr("move the injection locations so that every way is short"))
+        cures.append(tr("make the thin walls thicker"))
         if plastic and fill["melt"] < plastic["melt"][1] - 1.0:
-            cures.append("make the melt hotter")
+            cures.append(tr("make the melt hotter"))
         if is_slow(fill):
-            cures.append("fill faster (Automatic: %s)" % seconds(fill["automatic"]))
-        out.append("To fill it more easily: %s." % "; ".join(cures))
+            cures.append(tr("fill faster (Automatic: {time})", time=seconds(fill["automatic"])))
+        out.append(tr("To fill it more easily: {cures}.", cures=tjoin("; ", cures)))
     welds, traps = fill.get("welds") or [], fill.get("traps") or []
     if welds:
+        count = fill.get("weld_count") or len(welds)
         out.append(
-            "%s where fronts meet, the longest %s long near %s: weak, and often visible. Moving the "
-            "injection location moves them."
-            % (
-                _count(fill.get("weld_count") or len(welds), "weld line", "weld lines"),
-                (length or millimetres)(welds[0]["length"]),
-                place_text(welds[0]["place"], length),
-            )
+            trn("{count} weld line where fronts meet, the longest {length} long near {place}: weak, and often visible. "
+                "Moving the injection location moves it.",
+                "{count} weld lines where fronts meet, the longest {length} long near {place}: weak, and often visible. "
+                "Moving the injection location moves them.",
+                count,
+                count=_number_word(count),
+                length=(length or millimetres)(welds[0]["length"]),
+                place=place_text(welds[0]["place"], length))
         )
     else:
-        out.append("No weld lines found. " + WELDS_TOLD)
+        out.append(tjoin(" ", [tr("No weld lines found."), WELDS_TOLD]))
     if fill.get("last") and state != "short":
+        last = place_text(fill["last"]["place"], length)
         out.append(
-            "It fills last near %s: %s."
-            % (
-                place_text(fill["last"]["place"], length),
-                (
-                    "at the edge of the mold, where air can get out"
-                    if fill["last"]["edge"]
-                    else "inside the mold, so it needs a gap there for the air"
-                ),
-            )
+            tr("It fills last near {place}: at the edge of the mold, where air can get out.", place=last)
+            if fill["last"]["edge"]
+            else tr("It fills last near {place}: inside the mold, so it needs a gap there for the air.", place=last)
         )
     traps = [t for t in traps if t["place"] != (fill.get("last") or {}).get("place")]
     if traps and state != "short":
         out.append(
-            "%s more where air can be shut in: %s."
-            % (
-                _count(len(traps), "place", "places"),
-                "; ".join(place_text(t["place"], length) for t in traps[:3]),
-            )
+            trn("{count} more place where air can be shut in: {places}.",
+                "{count} more places where air can be shut in: {places}.",
+                len(traps),
+                count=_number_word(len(traps)),
+                places="; ".join(place_text(t["place"], length) for t in traps[:3]))
         )
     if fill.get("hollow"):
         out.append(
-            "It has a hollow that is closed all round: no mold can make that in one piece. Open it, or make the "
-            "part of two."
+            tr("It has a hollow that is closed all round: no mold can make that in one piece. Open it, or make the "
+            "part of two.")
         )
     if fill.get("chunky"):
         out.append(
-            "Parts of it are too thick for this estimate (it is made for walls at least 4 times as wide as "
-            "thick): take the numbers there as rough."
+            tr("Parts of it are too thick for this estimate (it is made for walls at least 4 times as wide as "
+            "thick): take the numbers there as rough.")
         )
     return out
 
 
-def _count(number, one, many):
-    words = ("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine")
-    head = words[number] if number < len(words) else str(number)
-    return "%s %s" % (head, one if number == 1 else many)
+def _number_word(number):
+    """A sentence's first number: written out in English, in figures in a translation."""
+    words = ("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine")  # no-tr
+    if number >= len(words):
+        return str(number)
+    return words[number] if language() == "en" else pair(words[number], str(number))
 
 
 def short(fill):
     """(state, a few words) for the legend."""
     state, words = VERDICTS[fill["verdict"]]
-    more = "; a slow fill, so pressures are at least what is shown" if is_slow(fill) else ""
-    return state, "%s: %s%s" % (ESTIMATE, words[0].lower() + words[1:], more)
+    words = core.after_colon(words)
+    if is_slow(fill):
+        words = tr("{verdict}; a slow fill, so pressures are at least what is shown", verdict=words)
+    return state, tfmt("{estimate}: {verdict}", estimate=ESTIMATE, verdict=words)
 
 
 def rows(fill, say=None, stress=None, length=None):
@@ -611,45 +611,47 @@ def rows(fill, say=None, stress=None, length=None):
     length = length or millimetres
     known = PLASTICS.get(fill.get("plastic")) or {}
     out = [
-        ("Material", known.get("name", fill.get("plastic", ""))),
-        ("Filled", "%s %%" % fmt(100.0 * fill["filled"], 3)),
-        ("Injection Pressure", pressure_text(fill, stress)),
+        (tr("Material"), known.get("name", fill.get("plastic", ""))),
+        (tr("Filled"), "%s %%" % fmt(100.0 * fill["filled"], 3)),
+        (tr("Injection Pressure"), pressure_text(fill, stress)),
         (
-            "Injection Time",
-            "%s%s" % (seconds(fill["seconds"]), "" if fill.get("typed") else " (Automatic)"),
+            tr("Injection Time"),
+            seconds(fill["seconds"])
+            if fill.get("typed")
+            else tr("{time} (Automatic)", time=seconds(fill["seconds"])),
         ),
-        ("Melt Temperature", say(fill["melt"])),
-        ("Mold Surface Temperature", say(fill["mold"])),
+        (tr("Melt Temperature"), say(fill["melt"])),
+        (tr("Mold Surface Temperature"), say(fill["mold"])),
         (
-            "Clamp Force",
+            tr("Clamp Force"),
             (
-                "not known: the part does not fill"
+                tr("not known: the part does not fill")
                 if fill["verdict"] == "short"
-                else "%s while it fills" % force_text(fill["clamp"])
+                else tr("{force} while it fills", force=force_text(fill["clamp"]))
             ),
         ),
         *(
-            [("Machine's Clamp Force", "%s (rule of thumb, with packing)" % machine_text(fill))]
+            [(tr("Machine's Clamp Force"), tr("{force} (rule of thumb, with packing)", force=machine_text(fill)))]
             if machine_force(fill)
             else []
         ),
         (
-            "Mold Opens Along",
-            "Square to its largest flat side" if fill["opening"] == FLAT else fill["opening"].upper(),
+            tr("Mold Opens Along"),
+            tr("Square to its largest flat side") if fill["opening"] == FLAT else fill["opening"].upper(),
         ),
-        ("Solidified Plastic", "%s %% of the wall on average" % fmt(100.0 * fill["set"], 2)),
-        ("Time to Ejection Temperature", seconds(fill["cooling"])),
-        ("Thickest Wall", length(fill["thickest"])),
-        ("Longest Way", length(fill["way"])),
-        ("Weight", grams(fill["mass"])),
+        (tr("Solidified Plastic"), tr("{percent} % of the wall on average", percent=fmt(100.0 * fill["set"], 2))),
+        (tr("Time to Ejection Temperature"), seconds(fill["cooling"])),
+        (tr("Thickest Wall"), length(fill["thickest"])),
+        (tr("Longest Way"), length(fill["way"])),
+        (tr("Weight"), grams(fill["mass"])),
     ]
     return out
 
 
 # -- one estimate ----------------------------------------------------------------------------------------
 WELDS_TOLD = (
-    "Only weld lines behind an opening or between two injection locations are told; fronts can also "
-    "close behind a thick rim."
+    tr("Only weld lines behind an opening or between two injection locations are told; fronts can also "
+    "close behind a thick rim.")
 )
 FAR = 6.0  # times the thickness: how far back the flows are followed that meet at a weld line
 PLACES = 12  # most weld lines and air traps that are listed
@@ -682,7 +684,7 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
     say = told or (lambda share, words: None)
     plastic = PLASTICS[key]
     now = process(opts, plastic)
-    say(0.0, "Measuring the walls")
+    say(0.0, tr("Measuring the walls"))
     cavity = flow.Cavity(points, tets, cancelled)
     gates = [cavity.gate(place) for place in places]
     if not gates:
@@ -691,10 +693,10 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
     far, _near = cavity.reach(sorted({p for g in gates for p in g}))
     if not np.isfinite(far[cavity.own > 0]).all():
         raise flow.FlowError(
-            "The part is in pieces that do not touch, and melt gets only into those with an injection location. "
-            "Join them, or make a study for each."
+            tr("The part is in pieces that do not touch, and melt gets only into those with an injection location. "
+            "Join them, or make a study for each.")
         )
-    say(0.02, "Looking for the best injection time")
+    say(0.02, tr("Looking for the best injection time"))
     automatic = flow.easiest_seconds(cavity, melt, far, plastic["rate"])[0]
     asked = now["seconds"] or automatic
     fill = flow.Fill(
@@ -704,9 +706,9 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
         asked,
         now["highest"],
         cancelled,
-        lambda share: say(0.05 + 0.9 * share, "Filling: %d %%" % round(100.0 * share)),
+        lambda share: say(0.05 + 0.9 * share, tr("Filling: {percent} %", percent="%d" % round(100.0 * share))),
     ).run()
-    say(0.96, "Looking for weld lines and shut-in air")
+    say(0.96, tr("Looking for weld lines and shut-in air"))
     here = cavity.own > 0
     got = np.isfinite(fill.times)
     times = np.where(got, fill.times, np.nan)

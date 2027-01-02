@@ -8,6 +8,7 @@ measures between (for an angle: a point on each side), "center": the angle's cor
 "direction": (x, y) of a line dimension's line, "text": its text's place}."""
 
 import math
+from .i18n import english, pair, shown, tr
 
 PARALLEL = 1e-3  # (sine of the angle two lines may differ by and still be parallel)
 SAME = 1e-6
@@ -30,15 +31,15 @@ def _unit(v):
 def fits(base, other):
     """None, or why `other` cannot be arranged with `base`."""
     if base["kind"] != other["kind"]:
-        return "an angle and a length cannot be arranged together"
+        return tr("an angle and a length cannot be arranged together")
     if base["kind"] == "angle":
         c, d = base["center"], other["center"]
         if math.hypot(c[0] - d[0], c[1] - d[1]) > SAME_CORNER:
-            return "it is not about the same corner as the base dimension"
+            return tr("it is not about the same corner as the base dimension")
         return None
     u, v = _unit(base["direction"]), _unit(other["direction"])
     if abs(u[0] * v[1] - u[1] * v[0]) > PARALLEL:
-        return "it is not parallel to the base dimension"
+        return tr("it is not parallel to the base dimension")
     return None
 
 
@@ -49,7 +50,7 @@ def arrange(base, others, mode="stack", spacing=8.0):
     for other in others:
         why = fits(base, other)
         if why:
-            raise ArrangeError(why[0].upper() + why[1:] + ".")
+            raise ArrangeError(pair(english(why)[0].upper() + english(why)[1:], shown(why)[0].upper() + shown(why)[1:]) + ".")
     if base["kind"] == "angle":
         return _angles(base, others, mode, spacing)
     u = _unit(base["direction"])
@@ -90,8 +91,8 @@ def _apart(spans):
     for (_a, end), (start, _b) in zip(sorted(spans), sorted(spans)[1:]):
         if start < end - max(SAME, 1e-4):
             raise ArrangeError(
-                "These dimensions overlap along the line, so they cannot stand on one line: "
-                "choose Stack, or leave out the ones that overlap."
+                tr("These dimensions overlap along the line, so they cannot stand on one line: "
+                "choose Stack, or leave out the ones that overlap.")
             )
 
 

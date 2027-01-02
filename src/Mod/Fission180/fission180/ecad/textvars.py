@@ -7,6 +7,7 @@ import datetime
 import re
 
 from .model import field_value
+from ..i18n import tr
 
 _VARIABLE = re.compile(r"\$\{([^${}]+)\}")
 _TITLE = {"TITLE": "title", "ISSUE_DATE": "date", "REVISION": "revision", "COMPANY": "company"}
@@ -105,4 +106,4 @@ def sheet_name(design, use):
     """What a sheet (netlist.Use) is called for people: the name on its box; the first one by its title, else "Sheet 1"."""
     known = of_sheet(design, use)
     words = known["TITLE"] if use.box is None else expand(use.box.name, design, sheet=known)
-    return " ".join(words.split()) or ("Sheet 1" if use.box is None else use.file)
+    return " ".join(words.split()) or (tr("Sheet 1") if use.box is None else use.file)

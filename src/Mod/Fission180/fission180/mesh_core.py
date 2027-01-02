@@ -12,24 +12,25 @@ docs/fission180/parity/mesh.md."""
 import math
 
 from . import mesh_fast_core as fast
+from .i18n import tr, trn
 
 # ----------------------------------------------------------------------------- choices
 # Repair (PREPARE > Repair): least to most invasive, Fusion's order. Fusion's API starts at
 # Stitch and Remove.
-REPAIR_TYPES = ["Close Holes", "Stitch and Remove", "Wrap", "Rebuild"]
-DEFAULT_REPAIR = "Stitch and Remove"
-REBUILD_TYPES = ["Fast", "Preserve Sharp Edges", "Accurate", "Blocky"]
+REPAIR_TYPES = [tr("Close Holes"), tr("Stitch and Remove"), tr("Wrap"), tr("Rebuild")]
+DEFAULT_REPAIR = REPAIR_TYPES[1]
+REBUILD_TYPES = [tr("Fast"), tr("Preserve Sharp Edges"), tr("Accurate"), tr("Blocky")]
 DEFAULT_REBUILD = "Fast"
 REBUILD_DENSITY = (8, 256, 128)  # (lowest, highest, Fusion's default): cells along the longest side
 
 # Remesh: Density 0..1 (0.25), Shape Preservation 0..1 (0.5, Adaptive only).
-REMESH_TYPES = ["Adaptive", "Uniform"]
+REMESH_TYPES = [tr("Adaptive"), tr("Uniform")]
 REMESH_DENSITY = 0.25
 SHAPE_PRESERVATION = 0.5
 
 # Reduce: the target, and how the faces are laid out (Proportion / Face Count only).
-REDUCE_TARGETS = ["Tolerance", "Proportion", "Face Count"]
-REDUCE_TYPES = ["Adaptive", "Uniform"]
+REDUCE_TARGETS = [tr("Tolerance"), tr("Proportion"), tr("Face Count")]
+REDUCE_TYPES = [tr("Adaptive"), tr("Uniform")]
 DEFAULT_TOLERANCE = 0.05  # mm (Fusion's API starts at 0, which reduces nothing: a guess)
 DEFAULT_PROPORTION = 50.0  # percent (a guess)
 
@@ -37,25 +38,25 @@ DEFAULT_PROPORTION = 50.0  # percent (a guess)
 DEFAULT_SMOOTHNESS = 0.02
 
 # Plane Cut
-CUT_TYPES = ["Trim", "Split Body", "Split Faces"]
-FILL_TYPES = ["No Fill", "Uniform", "Minimal"]
+CUT_TYPES = [tr("Trim"), tr("Split Body"), tr("Split Faces")]
+FILL_TYPES = [tr("No Fill"), tr("Uniform"), tr("Minimal")]
 DEFAULT_FILL = "Uniform"  # (a guess: Fusion's page does not say)
 
 # Separate, Combine, Erase and Fill, Generate Face Groups, Shell
-SEPARATE_TYPES = ["Mesh Shells", "All Face Groups", "Select Face Groups"]
-COMBINE_OPERATIONS = ["Join", "Cut", "Intersect", "Merge"]
-ERASE_FILL_TYPES = ["Uniform", "Minimal"]
+SEPARATE_TYPES = [tr("Mesh Shells"), tr("All Face Groups"), tr("Select Face Groups")]
+COMBINE_OPERATIONS = [tr("Join"), tr("Cut"), tr("Intersect"), tr("Merge")]
+ERASE_FILL_TYPES = [tr("Uniform"), tr("Minimal")]
 ERASE_DENSITY = 0.5
-FACE_GROUP_METHODS = ["Fast", "Accurate"]
+FACE_GROUP_METHODS = [tr("Fast"), tr("Accurate")]
 ANGLE_THRESHOLD = math.degrees(0.436)  # Fusion's API default 0.436 rad = 25 degrees
 MIN_GROUP_SIZE = 0.02  # fraction of the body's area
 BOUNDARY_TOLERANCE = 0.001  # fraction of the body's largest size
-SCALE_TYPES = ["Uniform", "Non Uniform"]
-SCALE_ABOUT = ["Middle of the body", "Middle of its bottom", "Origin"]  # what stays in place
+SCALE_TYPES = [tr("Uniform"), tr("Non Uniform")]
+SCALE_ABOUT = [tr("Middle of the body"), tr("Middle of its bottom"), tr("Origin")]  # what stays in place
 DEFAULT_SHELL = 2.0  # mm (a guess)
 
 # Tessellate: Fusion's refinement presets (the same as its Save As Mesh / 3D Print ones).
-TESSELLATE_REFINEMENTS = ["Low", "Medium", "High", "Custom"]
+TESSELLATE_REFINEMENTS = [tr("Low"), tr("Medium"), tr("High"), tr("Custom", about="how fine a mesh is: own numbers")]
 
 BIG_MESH = 250000  # facets: above this the dialogs say a step can take a while
 
@@ -92,7 +93,7 @@ def length(a):
 def unit(a):
     n = length(a)
     if n < 1e-300:
-        raise MeshError("A direction of zero length.")
+        raise MeshError(tr("A direction of zero length."))
     return (a[0] / n, a[1] / n, a[2] / n)
 
 
@@ -154,13 +155,12 @@ def reduce_target_count(current, target, proportion=DEFAULT_PROPORTION, face_cou
     elif target == "Face Count":
         wanted = int(face_count if face_count is not None else current // 2)
     else:
-        raise MeshError("Unknown Reduce target: %s" % target)
+        raise MeshError(tr("Unknown Reduce target: {target}", target=target))
     if wanted < 4:
-        raise MeshError("A closed mesh needs at least 4 faces: ask for more than %d." % wanted)
+        raise MeshError(tr("A closed mesh needs at least 4 faces: ask for more than {wanted}.", wanted="%d" % (wanted),))
     if wanted >= current:
         raise MeshError(
-            "The body has %d faces already: ask for fewer to reduce it (Remesh makes more)."
-            % current
+            tr("The body has {current} faces already: ask for fewer to reduce it (Remesh makes more).", current="%d" % (current),)
         )
     return wanted
 
@@ -170,7 +170,7 @@ def quadric_tolerance(deviation):
     Tolerance is a distance in mm."""
     deviation = float(deviation)
     if deviation <= 0:
-        raise MeshError("The tolerance must be more than 0 mm.")
+        raise MeshError(tr("The tolerance must be more than 0 mm."))
     return deviation * deviation
 
 
@@ -274,8 +274,8 @@ def _scaled_to_volume(p, f, before, measure, size):
         if (p.max(axis=0) - p.min(axis=0)).max() <= 2.0 * size:
             return p
     raise MeshError(
-        "The body has too few faces to smooth this much: Remesh it first (finer faces), or "
-        "use less Smoothness."
+        tr("The body has too few faces to smooth this much: Remesh it first (finer faces), or "
+        "use less Smoothness.")
     )
 
 
@@ -332,7 +332,7 @@ def rebuild_cell(size, density):
     lo, hi, _default = REBUILD_DENSITY
     density = int(clamp(int(round(density)), lo, hi))
     if size <= 0:
-        raise MeshError("The body has no size.")
+        raise MeshError(tr("The body has no size."))
     return size / float(density)
 
 
@@ -875,8 +875,8 @@ def touching(points_a, facets_a, points_b, facets_b, tolerance):
 def contact_words(kind):
     """The plain words for how two bodies touch (touching above)."""
     if kind == "plane":
-        return "the bodies share a flat face"
-    return "the bodies touch (a corner or an edge of one lies on the other)"
+        return tr("the bodies share a flat face")
+    return tr("the bodies touch (a corner or an edge of one lies on the other)")
 
 
 # ----------------------------------------------------------------------------- analysis
@@ -886,34 +886,38 @@ def analysis_lines(info):
     "shells", "degenerate", "duplicated", "inside_out"}."""
     lines = []
 
-    def say(key, one, many):
+    def say(key, found, counted):
         value = info.get(key)
         if value is True:  # found, not counted (a big mesh)
-            lines.append(many.replace("%d ", "", 1))
+            lines.append(found)
             return
         n = int(value or 0)
         if n:
-            lines.append((one if n == 1 else many) % n)
+            lines.append(counted(n))
 
-    say("holes", "%d hole", "%d holes")
-    say("flipped", "%d flipped face", "%d flipped faces")
-    say("non_manifold", "%d edge with more than two faces", "%d edges with more than two faces")
+    say("holes", tr("holes"), lambda n: trn("{n} hole", "{n} holes", n))
+    say("flipped", tr("flipped faces"), lambda n: trn("{n} flipped face", "{n} flipped faces", n))
+    say(
+        "non_manifold",
+        tr("edges with more than two faces"),
+        lambda n: trn("{n} edge with more than two faces", "{n} edges with more than two faces", n),
+    )
     say(
         "self_intersections",
-        "%d place where the mesh crosses itself",
-        "%d places where the mesh crosses itself",
+        tr("places where the mesh crosses itself"),
+        lambda n: trn("{n} place where the mesh crosses itself", "{n} places where the mesh crosses itself", n),
     )
-    say("degenerate", "%d face of no area", "%d faces of no area")
-    say("duplicated", "%d doubled face", "%d doubled faces")
+    say("degenerate", tr("faces of no area"), lambda n: trn("{n} face of no area", "{n} faces of no area", n))
+    say("duplicated", tr("doubled faces"), lambda n: trn("{n} doubled face", "{n} doubled faces", n))
     shells = int(info.get("shells") or 0) - int(info.get("hollows") or 0)
     if shells > 1:
-        lines.append("%d separate shells" % shells)
+        lines.append(trn("{n} separate shell", "{n} separate shells", shells))
     if info.get("inside_out"):
-        lines.append("inside out (the faces point inward)")
+        lines.append(tr("inside out (the faces point inward)"))
     turned = int(info.get("inside_out_parts") or 0)
     if turned:
         lines.append(
-            "%d of the separate shells inside out (the faces point inward)" % turned
+            tr("{count} of the separate shells inside out (the faces point inward)", count="%d" % (turned),)
         )
     return lines
 
@@ -922,21 +926,21 @@ def repair_advice(info, repair_type):
     """The plain sentence a Repair result ends with: closed, or what to try next."""
     if info.get("flat"):
         return (
-            "The mesh is closed but encloses no space: it is a flat sheet, not a solid part, so "
-            "it cannot be printed or converted."
+            tr("The mesh is closed but encloses no space: it is a flat sheet, not a solid part, so "
+            "it cannot be printed or converted.")
         )
     if info.get("closed"):
-        return "The mesh is closed (watertight): it can be printed or converted to a solid."
+        return tr("The mesh is closed (watertight): it can be printed or converted to a solid.")
     steps = REPAIR_TYPES.index(repair_type) if repair_type in REPAIR_TYPES else 0
     holes = int(info.get("holes") or 0)
-    left = "%d hole%s left" % (holes, "" if holes == 1 else "s") if holes else "still open"
+    left = trn("{n} hole left", "{n} holes left", holes) if holes else tr("still open")
     if steps < REPAIR_TYPES.index("Wrap"):
-        return "Not closed yet (%s): try Wrap or Rebuild." % left
+        return tr("Not closed yet ({left}): try Wrap or Rebuild.", left=left)
     if steps < REPAIR_TYPES.index("Rebuild"):
-        return "Not closed yet (%s): try Rebuild." % left
+        return tr("Not closed yet ({left}): try Rebuild.", left=left)
     return (
-        "This mesh cannot be repaired into a closed body (%s): it may be a surface with no "
-        "inside. Try a higher Density, or Plane Cut away the broken part." % left
+        tr("This mesh cannot be repaired into a closed body ({left}): it may be a surface with no "
+        "inside. Try a higher Density, or Plane Cut away the broken part.", left=left)
     )
 
 
@@ -1114,7 +1118,7 @@ def fan_split(facet, edge, extra):
         a, b, c = b, c, a
     else:
         if (a, b) != (u, v):
-            raise MeshError("The edge is not on that face.")
+            raise MeshError(tr("The edge is not on that face."))
     chain = [a] + list(extra) + [b]
     return [(chain[i], chain[i + 1], c) for i in range(len(chain) - 1)]
 
@@ -1323,7 +1327,7 @@ def fill_loop(points, loop):
     loop_points = [points[i] for i in loop]
     normal = newell_normal(loop_points)
     if length(normal) < 1e-300:
-        raise MeshError("The hole has no area to fill.")
+        raise MeshError(tr("The hole has no area to fill."))
     u, v = plane_basis(normal)
     origin = loop_points[0]
     poly = [to_2d(p, origin, u, v) for p in loop_points]
@@ -1591,7 +1595,7 @@ def split_long_edges(
         marks = [i in chosen for i in range(len(facets))]
     limit2 = float(max_length) ** 2
     if limit2 <= 0:
-        raise MeshError("The edge length must be more than 0.")
+        raise MeshError(tr("The edge length must be more than 0."))
     done = False
     for _round in range(passes):
         owners = edge_facets(facets)
@@ -1652,7 +1656,7 @@ def _split_many(points, facets, max_length, max_facets, passes, tags, only):
 
     limit2 = float(max_length) ** 2
     if limit2 <= 0:
-        raise MeshError("The edge length must be more than 0.")
+        raise MeshError(tr("The edge length must be more than 0."))
     p = np.array(points, dtype=float).reshape(-1, 3)
     f = np.array(facets, dtype=np.int64).reshape(-1, 3)
     tags = None if tags is None else np.array(tags)
@@ -2134,7 +2138,11 @@ def solid_cells(points, facets, grid, keep_rays=False):
     rays' crossings come back too (exact_crossings uses them)."""
     if grid.size > MAX_CELLS:
         raise MeshError(
-            "That Density makes %d million cells: use a lower Density." % (grid.size // 1000000)
+            trn(
+                "That Density makes {n} million cell: use a lower Density.",
+                "That Density makes {n} million cells: use a lower Density.",
+                grid.size // 1000000,
+            )
         )
     votes = []
     rays = []
@@ -2393,7 +2401,7 @@ def rebuild(points, facets, density, kind="Fast", join=True):
     Reduce take smaller cells instead."""
     facets = drop_degenerate(facets)  # a doubled face would be crossed twice
     if not facets:
-        raise MeshError("The body has no faces to rebuild from.")
+        raise MeshError(tr("The body has no faces to rebuild from."))
     lo, hi = bounds(points)
     size = max(hi[a] - lo[a] for a in range(3))
     grid = Grid(lo, hi, rebuild_cell(size, density))
@@ -2406,8 +2414,8 @@ def rebuild(points, facets, density, kind="Fast", join=True):
         inside, rays = solid_cells(points, facets, grid), None
     if inside.count(1) == 0:
         raise MeshError(
-            "No inside could be found: the mesh is a surface with no volume (or far too thin "
-            "for this Density). Try a higher Density."
+            tr("No inside could be found: the mesh is a surface with no volume (or far too thin "
+            "for this Density). Try a higher Density.")
         )
     crossings, normals = ({}, {})
     if exact:

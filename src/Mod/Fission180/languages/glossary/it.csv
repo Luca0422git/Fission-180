@@ -1,0 +1,1341 @@
+english,translation,meaning,note
+body,Corpo,general,masculine; plural corpi
+component,Componente,general,"masculine; a unit of an assembly. Not Parte (part), not Corpo (body)"
+assembly,Assieme,general,"masculine; the established CAD word, not ""assemblaggio"" (the act of assembling)"
+occurrence,Occorrenza,general,feminine; one placed copy of a component
+sketch,Schizzo,general,"masculine; never ""Disegno"" (drawing)"
+profile,Profilo,general,masculine
+feature,Funzione,general,"feminine; FreeCAD: Caratteristica. ""Funzione"" is what most Italian CAD users say; ""Lavorazione"" is avoided because it means machining"
+timeline,Cronologia,the row of steps at the bottom,"feminine; also used in ""Cronologia versioni"" (Version History)"
+step,Passaggio,in the timeline,"masculine; FreeCAD: Passo, which is kept for thread pitch and stepover"
+browser,Browser,the tree on the left,"masculine; the tree inside the program, not the web browser"
+ribbon,Barra multifunzione,general,feminine; the usual Italian name
+workspace,Area di lavoro,general,"feminine; not ""Ambiente"" (render environment)"
+tab,Scheda,a tab of the ribbon or a window,"feminine; same word as circuit board: write ""scheda PCB"" or ""scheda elettronica"" for the board"
+face,Faccia,general,feminine; plural facce
+edge,Bordo,edge of a body,"masculine; as FreeCAD. ""Spigolo"" is used only in ""Spigolo vivo"" (crease). Drawing border = Squadratura"
+vertex,Vertice,general,masculine; plural vertici
+loop,Contorno chiuso,general,masculine; closed run of edges or curves
+tangent chain,Catena tangente,general,feminine
+solid body,Corpo solido,general,
+surface body,Corpo di superficie,general,
+mesh body,Corpo mesh,general,plural corpi mesh
+construction plane,Piano di costruzione,general,masculine
+construction axis,Asse di costruzione,general,masculine
+construction point,Punto di costruzione,general,masculine
+origin,Origine,general,feminine
+axis,Asse,general,masculine; plural assi
+plane,Piano,general,masculine
+normal,Normale,direction square to a face,feminine as a noun (la normale)
+radius,Raggio,general,masculine
+diameter,Diametro,general,masculine
+angle,Angolo,general,masculine
+taper angle,Angolo di rastremazione,general,"FreeCAD: ""Angolo rastrematura""; rastremazione is the correct word. Not Sformo (draft)"
+draft angle,Angolo di sformo,general,
+distance,Distanza,general,feminine
+offset,Offset,general,"masculine, invariable"
+thickness,Spessore,general,masculine
+height,Altezza,general,feminine
+width,Larghezza,general,feminine
+depth,Profondità,general,"feminine, invariable"
+length,Lunghezza,general,feminine
+pitch,Passo,thread,masculine; only thread pitch and machining steps; a step of the timeline is Passaggio
+thread,Filettatura,general,"feminine; FreeCAD: Filetto. The feature on a part is ""filettatura""; ""filetto"" could be read as fillet"
+tapped hole,Foro filettato,general,masculine
+clearance hole,Foro di passaggio,general,"masculine; hole wider than the screw. Not ""foro passante"" (a hole that goes all the way through)"
+counterbore,Lamatura,general,"feminine; FreeCAD: Lamato (adjective). Adjective form: ""foro lamato"""
+countersink,Svasatura,general,"feminine; FreeCAD: Svasato (adjective). Adjective form: ""foro svasato"""
+through all,Attraverso tutto,general,
+symmetric,Simmetrico,general,agrees with its noun; alone in a list: masculine
+one side,Un lato,general,
+two sides,Due lati,general,
+To object,Fino all'oggetto,general,"extent choice, not ""to"" as a recipient"
+start,Inizio,general,"noun, masculine; as a command verb: Avvia"
+extent,Estensione,general,feminine; how far a feature goes. Extend (command) = Estendi
+direction,Direzione,general,feminine
+operation,Operazione,general,feminine
+New Body,Nuovo corpo,general,
+Join,Unisci,general,"FreeCAD: Giunzione / Unisci. Boolean operation; not Combina (Combine), Fondi (Merge), Cuci (Stitch)"
+Cut,Taglia,general,"FreeCAD: Taglio. Boolean operation (and clipboard); not Rifila (Trim), Dividi (Split)"
+Intersect,Interseca,general,
+New Component,Nuovo componente,general,
+constraint,Vincolo,general,masculine; plural vincoli; sketch and simulation
+dimension,Quota,sketch,"feminine; plural quote. FreeCAD mixes Quota and Dimensione; ""dimensioni"" only for overall size"
+driven dimension,Quota di riferimento,general,a dimension that only reports a value; normal Italian drafting term (quota guidata is also heard)
+fully constrained,Completamente vincolato,general,agrees with its noun
+over-constrained,Sovravincolato,general,agrees with its noun
+coincident,Coincidente,general,
+collinear,Collineare,general,
+concentric,Concentrico,general,agrees with its noun
+parallel,Parallelo,general,agrees with its noun
+perpendicular,Perpendicolare,general,
+tangent,Tangente,general,
+equal,Uguale,general,
+symmetry,Simmetria,general,feminine
+horizontal,Orizzontale,general,
+vertical,Verticale,general,
+midpoint,Punto medio,general,masculine
+fix / unfix,Fissa / Libera,general,"Lock = Blocca, ground = Fissa a terra"
+curvature,Curvatura,G2,feminine
+spline,Spline,general,"feminine, invariable"
+control point,Punto di controllo,general,masculine
+fit point,Punto di interpolazione,general,a point the spline goes through
+arc,Arco,general,masculine; plural archi
+circle,Cerchio,general,masculine
+ellipse,Ellisse,general,feminine (un'ellisse)
+slot,Asola,general,feminine; not Scanalatura (groove)
+polygon,Poligono,general,masculine
+construction line,Linea di costruzione,general,feminine
+centerline,Linea d'asse,general,"feminine; FreeCAD: Linea centrale. ""Linea d'asse"" is the term of technical drawing"
+trim,Rifila,cut away a piece of a sketch curve,"FreeCAD: Assetto, which is wrong (trim of an aircraft). FreeCAD's Sketcher says Rifila. Not Taglia (Cut)"
+extend,Estendi,general,
+break,Spezza,general,cut a curve in pieces at its crossings; Split = Dividi
+project,Proietta,geometry into a sketch,"verb; FreeCAD: Progetto (the noun), wrong here"
+parameter,Parametro,general,masculine
+user parameter,Parametro utente,general,
+formula / expression,Formula / espressione,general,feminine both
+unit,Unità,general,"feminine, invariable; full form ""unità di misura"""
+value,Valore,general,masculine
+selection,Selezione,general,feminine
+selection filter,Filtro di selezione,general,masculine
+preview,Anteprima,general,feminine
+suppress,Sopprimi,general,
+unsuppress,Annulla soppressione,general,
+rollback,Arretra,put the timeline's marker on an earlier step,"take the history marker back; not Ripristina (Redo, Revert)"
+roll history marker here,Porta qui l'indicatore della cronologia,general,
+recompute,Ricalcola,general,
+joint,Giunto,general,masculine; not Giunzione (Junction)
+rigid,Rigido,general,"joint type, agrees with ""giunto"""
+revolute,Rotazione,joint type,"FreeCAD: Di rotazione. In a sentence ""giunto di rotazione""; the command Revolve = Rivoluziona"
+slider,Scorrimento,joint,"in a sentence ""giunto di scorrimento"""
+cylindrical,Cilindrico,joint,
+pin-slot,Perno-asola,general,"in a sentence ""giunto perno-asola"""
+planar,Planare,joint,
+ball,Sferico,joint,"in a sentence ""giunto sferico"""
+as-built joint,Giunto in posizione,general,masculine; a joint made without moving the components
+motion,Movimento,general,masculine
+drive joints,Aziona giunti,general,
+contact,Contatto,general,masculine
+interference,Interferenza,general,feminine
+ground,Fissa a terra,a component,"verb; state: ""fissato a terra"". Not the electrical ground (massa)"
+gusset,Fazzoletto,general,masculine; the workshop word for a stiffening plate in a corner
+rib,Nervatura,general,feminine; one stiffening wall. Web = Rete di nervature
+web,Rete di nervature,crossing thin walls inside a part,feminine; several crossing ribs. Electrical net = Net
+boss,Borchia,general,feminine; screw post of a plastic part. Not Goffratura (emboss)
+snap fit,Incastro a scatto,general,masculine
+lip,Labbro,general,masculine
+groove,Scanalatura,of a lip and groove,"feminine; FreeCAD: Gola, which is a turned undercut on a shaft; this is the counterpart of the lip"
+rest,Appoggio,flat landing on a plastic wall,masculine
+flange,Flangia,general,feminine; plural flange. On sheet metal
+bend,Piega,general,feminine; plural pieghe
+bend radius,Raggio di piega,general,masculine
+bend relief,Scarico di piega,general,masculine
+corner relief,Scarico d'angolo,general,masculine
+hem,Orlo,general,masculine; folded-over edge
+unfold,Dispiega,general,
+refold,Ripiega,general,
+flat pattern,Sviluppo piano,general,"masculine; ""sviluppo"" is the sheet metal workshop's word. Not Serie (pattern)"
+rip,Strappo,general,masculine; thin gap that lets a closed sheet unfold
+sheet metal rule,Regola lamiera,general,feminine; plural regole lamiera
+K factor,Fattore K,general,masculine
+patch,Patch,general,"feminine, invariable; a surface that closes an opening. Was Toppa (a patch on cloth): the English word is what surface modellers say, as with Sweep and Loft. Fill Hole = Riempi foro"
+stitch,Cuci,general,surfaces along their edges; not Unisci (Join)
+unstitch,Scuci,general,
+thicken,Ispessisci,general,
+ruled surface,Superficie rigata,general,feminine
+trim,Rifila,surface,"same word as Trim in a sketch, on purpose. FreeCAD: Assetto, wrong"
+extrude,Estrudi,general,noun: estrusione
+revolve,Rivoluziona,general,noun: rivoluzione
+sweep,Sweep,general,"masculine, invariable; the English word is what Italian CAD users say"
+loft,Loft,general,"masculine, invariable; the English word is what Italian CAD users say"
+fillet,Raccordo,general,masculine; plural raccordi. Verb in a sentence: raccordare
+chamfer,Smusso,general,masculine; verb in a sentence: smussare
+shell,Guscio,general,masculine; hollow out a body
+draft,Sformo,general,"masculine; FreeCAD: Draft / Sformo. Never ""Bozza""; not Rastremazione (taper)"
+scale,Scala,general,feminine; command and drawing scale
+combine,Combina,general,"the command; its operations are Unisci, Taglia, Interseca"
+mirror,Specchia,general,"verb; FreeCAD: Specchio (noun, ""a mirror"")"
+pattern,Serie,general,"feminine, invariable; FreeCAD: Motivo here, but ""Serie lineare / Serie polare"" in Part Design. Array = Matrice"
+split,Dividi,general,
+press pull,Premi/Tira,general,
+move/copy,Sposta/Copia,general,
+align,Allinea,general,
+emboss,Goffratura,general,"feminine; raised or sunk shapes on a face. Not Borchia (boss), not Incisione (engrave)"
+coil,Elica,spring-shaped solid,"feminine; a solid helix. Not Filettatura (thread), not Spirale (the CAM Spiral)"
+torus,Toro,general,masculine
+knurl,Zigrinatura,general,feminine
+gear,Ingranaggio,general,masculine
+lattice,Reticolo,general,"masculine; FreeCAD uses Reticolo for Wireframe, here that is ""Fil di ferro"""
+gyroid,Giroide,general,feminine
+strut,Asta,general,feminine; one bar of a lattice
+infill,Riempimento,general,masculine
+form,Forma,sculpted body,"feminine; FreeCAD: Modulo (a paper form), wrong here"
+crease,Spigolo vivo,general,masculine; a sharp edge on a form. Not Piega (sheet metal bend)
+edge loop,Anello di bordi,general,masculine
+subdivide,Suddividi,general,Split = Dividi
+appearance,Aspetto,general,masculine
+material,Materiale,general,masculine
+physical material,Materiale fisico,general,masculine
+render,Rendering,general,"masculine noun, invariable; verb in a sentence: ""eseguire il rendering"""
+environment,Ambiente,general,masculine; the surroundings of a rendering
+scene,Scena,general,feminine
+ray tracing,Ray tracing,general,"masculine, invariable"
+denoise,Riduzione rumore,general,"feminine; in a sentence ""riduzione del rumore"""
+camera,Fotocamera,general,feminine
+exploded view,Vista esplosa,general,feminine
+storyboard,Storyboard,general,"masculine, invariable"
+transform,Trasforma,animation,
+trail line,Linea di esplosione,general,feminine; the line an exploded part moved along
+drawing,Disegno,general,masculine; the 2D sheet. Never for a sketch (Schizzo)
+drawing sheet,Foglio di disegno,general,masculine; short: Foglio
+title block,Cartiglio,general,masculine; the term of technical drawing
+border,Squadratura,frame of a drawing sheet,feminine; the frame of a drawing sheet. Not Bordo (edge)
+base view,Vista base,general,feminine
+projected view,Vista proiettata,general,feminine
+section view,Vista in sezione,general,feminine; FreeCAD: Vista sezione
+detail view,Vista di dettaglio,general,feminine; FreeCAD: Vista dettaglio
+break view,Vista interrotta,general,"feminine; as FreeCAD's ""Broken View"". Breakout section = Vista in sezione parziale"
+hidden lines,Linee nascoste,general,feminine plural
+center mark,Segno di centro,general,masculine
+bill of materials,Distinta materiali,BOM,"feminine; as FreeCAD (""distinta base"" is also heard). Abbreviation: BOM"
+balloon,Bolla,general,feminine; numbered circle on a drawing. As FreeCAD
+parts list,Elenco parti,general,masculine
+tolerance,Tolleranza,general,feminine
+surface finish,Finitura superficiale,general,feminine; not the machining Finitura (finishing)
+datum,Riferimento,reference for geometric tolerances,"masculine; FreeCAD: Dato (= a piece of data), wrong. Geometric tolerancing term"
+leader,Linea guida,line with an arrow on a drawing,feminine; FreeCAD: Direttrice / Linea guida. Direttrice also means the path of a sweep. A guide rail is Curva guida
+annotation,Annotazione,general,feminine
+simulation,Simulazione,general,feminine
+study,Studio,general,masculine
+static stress,Sollecitazione statica,general,feminine
+modal frequencies,Frequenze modali,general,feminine plural
+buckling,Instabilità,general,"feminine; first mention may say ""instabilità (carico di punta)"""
+thermal,Termico,general,"agrees with ""studio"""
+nonlinear,Non lineare,general,two words
+event simulation,Simulazione di eventi,general,feminine
+injection molding,Stampaggio a iniezione,general,masculine
+load,Carico,"force, pressure and so on","masculine; FreeCAD: Carica (= upload, load a file), wrong here"
+force,Forza,general,feminine
+pressure,Pressione,general,feminine
+moment,Momento,general,masculine
+bearing load,Carico da cuscinetto,general,masculine
+gravity,Gravità,general,feminine
+support / constraint,Vincolo,simulation,"masculine; same word as a sketch constraint: Italian has one word. In a study write ""vincolo strutturale"" where it could be mixed up"
+pinned,Incernierato,general,"agrees with ""vincolo"""
+frictionless,Senza attrito,general,
+mesh,Mesh,simulation,"feminine, invariable (la mesh, le mesh)"
+element,Elemento,general,masculine
+node,Nodo,general,masculine; junction of nets = Giunzione
+stress,Sollecitazione,general,"feminine; as FreeCAD. ""Tensione"" is kept for voltage"
+von Mises stress,Sollecitazione di von Mises,general,"feminine; ""von"" in lower case"
+strain,Deformazione,general,feminine; strain only. Results group DEFORMATION = DEFORMATA; displacement = Spostamento
+displacement,Spostamento,general,"masculine; FreeCAD: Dislocamento (of a ship), wrong"
+safety factor,Fattore di sicurezza,general,masculine
+reaction force,Forza di reazione,general,feminine
+yield strength,Limite di snervamento,general,"masculine; ""carico di snervamento"" and ""tensione di snervamento"" are also heard, but Carico is a load and Tensione voltage here"
+tensile strength,Resistenza a trazione,general,feminine
+Young's modulus,Modulo di Young,general,masculine
+Poisson's ratio,Coefficiente di Poisson,general,masculine
+density,Densità,general,"feminine, invariable"
+shape optimization,Ottimizzazione della forma,general,feminine
+generative design,Progettazione generativa,general,feminine
+preserve geometry,Geometria da preservare,general,feminine
+obstacle geometry,Geometria ostacolo,general,feminine
+manufacture,Produzione,the CAM workspace,feminine; the CAM workspace. MANUFACTURING (board files) = FABBRICAZIONE
+setup,Piazzamento,CAM: one clamping of the part on the machine,masculine; FreeCAD: Configurazione. The machinist's word for one clamping of the part. Settings = Impostazioni; configuration = Configurazione
+stock,Grezzo,general,masculine
+toolpath,Percorso utensile,general,masculine; plural percorsi utensile
+tool library,Libreria utensili,general,feminine
+end mill,Fresa a candela,general,feminine
+feed rate,Velocità di avanzamento,general,feminine; short in a table: Avanzamento
+spindle speed,Velocità mandrino,general,feminine
+stepover,Passo laterale,general,masculine
+stepdown,Passo in profondità,general,masculine
+roughing,Sgrossatura,general,feminine
+finishing,Finitura,general,feminine; the machining pass. The button Finish = Termina
+facing,Spianatura,general,feminine
+contour,Contorno,general,masculine
+pocket,Tasca,general,feminine; plural tasche
+drilling,Foratura,general,feminine
+post processor,Post-processore,general,masculine; FreeCAD: Post Processore
+G-code,G-code,general,masculine
+electronics,Elettronica,general,feminine
+schematic,Schema elettrico,general,"masculine; short, where clear: Schema"
+PCB / board,PCB / scheda,general,"PCB masculine, scheda feminine; say ""PCB"" where a tab (scheda) is near"
+netlist / net,Netlist / net,general,"netlist feminine, net feminine (la net), invariable"
+footprint,Impronta,general,feminine; as in KiCad's Italian
+symbol,Simbolo,schematic,masculine
+pad,Piazzola,copper pad of a footprint,"feminine; FreeCAD: Estrusione (Part Design's Pad), wrong here"
+via,Via,general,"masculine, invariable (il via, i via); in a sentence ""foro di via"" where it could be read as ""street"""
+trace / track,Pista,copper line on a board,feminine; one word for both. The CAM Trace = Tracciatura
+copper pour,Riempimento di rame,general,masculine
+airwire,Connessione aerea,general,feminine; a connection not yet routed
+silkscreen,Serigrafia,general,feminine
+solder mask,Maschera di saldatura,general,feminine
+design rule check,Controllo regole di progetto,DRC,masculine; abbreviation: DRC
+electrical rule check,Controllo regole elettriche,ERC,masculine; abbreviation: ERC
+bolt,Bullone,general,masculine
+screw,Vite,general,feminine; plural viti
+nut,Dado,general,masculine
+washer,Rondella,general,feminine
+insert,Inserto,threaded,"masculine; FreeCAD: Inserimento (the act), wrong here. In full: inserto filettato"
+nozzle,Ugello,general,masculine
+layer height,Altezza strato,general,feminine
+slicer,Slicer,general,"masculine, invariable"
+3D print,Stampa 3D,general,feminine; also the command
+export,Esporta,general,
+import,Importa,general,
+design,Progetto,a file,"masculine; the file a person works on. Never ""disegno"" (drawing). The verb project = Proietta"
+version,Versione,general,feminine
+save,Salva,general,
+recover,Recupera,general,not Ripristina
+autosave,Salvataggio automatico,general,masculine
+recent designs,Progetti recenti,general,
+project folder,Cartella dei progetti,general,"feminine; the folder the designs stand in, so that it is not read as the folder of one design"
+cloud place,Posizione cloud,general,feminine
+preferences,Preferenze,general,feminine plural; Settings = Impostazioni
+shortcut,Scorciatoia,general,feminine; FreeCAD: Scelta rapida. In full: scorciatoia da tastiera
+command,Comando,general,masculine
+search,Cerca,general,"verb; FreeCAD: Trova, which is kept for Find"
+tooltip,Suggerimento,general,masculine
+dialog,Finestra di dialogo,general,feminine; short: finestra
+OK,OK,general,
+Cancel,Annulla,general,"same word as Undo: normal in every Italian program (button in a dialog; Undo is a quick access button). Never ""Cancella"""
+Apply,Applica,general,
+Close,Chiudi,general,
+Delete,Elimina,general,"not Rimuovi (Remove), not Cancella (Erase)"
+Rename,Rinomina,general,
+Undo,Annulla,general,"same word as Cancel: normal in every Italian program. In a sentence: ""annullare l'ultima operazione"""
+Redo,Ripristina,general,"the normal pair of Annulla. Repeat = Ripeti, Reset = Reimposta, Recover = Recupera"
+Edit,Modifica,general,same word as the group MODIFY; Italian has one word. Fine: the group is only a title
+Show,Mostra,general,
+Hide,Nascondi,general,
+isolate,Isola,general,
+opacity,Opacità,general,feminine
+section analysis,Analisi di sezione,general,feminine
+measure,Misura,general,
+center of mass,Centro di massa,general,masculine; also called baricentro
+zebra analysis,Analisi zebra,general,feminine
+curvature comb,Pettine di curvatura,general,masculine
+draft analysis,Analisi dello sformo,general,feminine
+undercut,Sottosquadro,general,masculine; plural sottosquadri
+view cube,Cubo di navigazione,general,masculine; as FreeCAD
+orbit,Orbita,general,
+pan,Panoramica,general,
+zoom,Zoom,general,"masculine, invariable"
+fit,Adatta,general,show the whole design in the window
+grid,Griglia,general,feminine
+snap,Aggancio,general,"masculine; FreeCAD: Aggancia (verb). In a sentence ""agganciare alla griglia"""
+laser pointer,Puntatore laser,VR,masculine
+headset,Visore,general,masculine; VR headset
+controller,Controller,VR,"masculine, invariable"
+AI connector,Connettore IA,general,"masculine; AI = IA in Italian (""AI"" reads as the word ""ai"")"
+chat,Chat,general,"feminine, invariable"
+update,Aggiorna,general,"verb; the noun is ""aggiornamento"""
+installer,Programma di installazione,general,masculine
+error,Errore,general,masculine
+warning,Avviso,general,"masculine; FreeCAD: Attenzione. ""Attenzione"" may open a sentence, ""avviso"" is the thing that is counted"
+could not be computed,Impossibile calcolare,general,"in a sentence: ""Impossibile calcolare {name}.""; avoids gender agreement"
+self-intersecting,Autointersecante,general,
+watertight,A tenuta stagna,general,"closed mesh without gaps; invariable, so no agreement needed"
+boundary edge,Bordo libero,general,masculine; edge with a face on one side only
+triangle,Triangolo,general,masculine
+Create Callout,Crea didascalia,a text beside a part in an animation,
+Auto Explode: All Levels,Esplodi automaticamente: tutti i livelli,ANIM_MARKING_LIST,
+Manual Explode,Esplodi manualmente,ANIM_MARKING_LIST,
+New Storyboard,Nuovo storyboard,ANIM_MARKING_LIST,
+Look At,Vista perpendicolare,turn the view straight onto a face,"was Guarda, which does not say what happens: the view turns square to the face or sketch. FreeCAD: ""Cerca per"", wrong"
+Set Orbit Center,Imposta centro orbita,ANIM_MARKING_LIST,
+Reset Orbit Center,Reimposta centro orbita,ANIM_MARKING_LIST,
+Repeat,Ripeti,ANIM_MARKING_MENU,
+Transform Components,Trasforma componenti,ANIM_MARKING_MENU,
+Show/Hide,Mostra/Nascondi,ANIM_MARKING_MENU,
+Auto Explode: One Level,Esplodi automaticamente: un livello,ANIM_MARKING_MENU,
+Restore Home,Ripristina posizione iniziale,animation: the components go back to where they stood,
+Publish Video,Pubblica video,ANIM_MARKING_MENU,
+PUBLISH,PUBBLICA,ribbon group,
+VIEW,VISTA,ribbon group,
+ASSEMBLE,ASSEMBLA,ribbon group,
+Joint Origin,Origine giunto,menu ASSEMBLE,feminine
+Rigid Group,Gruppo rigido,menu ASSEMBLE,
+Tangent Relationship,Relazione di tangenza,menu ASSEMBLE,
+Duplicate With Joints,Duplica con giunti,menu ASSEMBLE,
+Motion Link,Collegamento di movimento,menu ASSEMBLE,
+Enable Contact Sets,Attiva gruppi di contatto,menu ASSEMBLE,set = gruppo here
+Enable All Contact,Attiva tutti i contatti,menu ASSEMBLE,
+Disable Contact,Disattiva contatto,menu ASSEMBLE,
+New Contact Set,Nuovo gruppo di contatto,menu ASSEMBLE,
+Motion Study,Studio di movimento,menu ASSEMBLE,
+Capture Position,Acquisisci posizione,menu ASSEMBLE,
+Revert Position,Ripristina posizione,menu ASSEMBLE,"with its object, so it is not Redo (Ripristina alone)"
+2D,2D,ribbon group,
+2D Adaptive Clearing,Sgrossatura adattiva 2D,menu 2D,
+2D Pocket,Tasca 2D,menu 2D,
+2D Contour,Contorno 2D,menu 2D,
+Trace,Tracciatura,CAM: the tool follows a curve,not Pista (copper trace)
+Bore,Fresatura elicoidale,CAM: a wide hole milled in a spiral,"was Alesatura, which is reaming (a drill cycle here); boring with a boring bar = Barenatura. This one mills a hole in a helix"
+Circular,Circolare,CAM: round pockets and bosses milled in circles,"FreeCAD: Cerchio (circle). CAM operation; in a sentence ""fresatura circolare"""
+Engrave,Incisione,menu 2D,CAM operations are nouns
+2D Chamfer,Smusso 2D,menu 2D,
+3D,3D,ribbon group,
+Adaptive Clearing,Sgrossatura adattiva,menu 3D,
+Pocket Clearing,Svuotamento tasca,menu 3D,
+Scallop,Cresta costante,CAM: finishing with an even distance over the surface,passes that leave ridges (creste) of the same height
+Pencil,Bitangenza,CAM: finishing along inner corners,"the CAM word for cleaning inner corners (""ripresa in bitangenza"")"
+Spiral,Spirale,CAM: finishing in a spiral,not Elica (coil)
+Radial,Radiale,menu 3D,
+ACTIONS,AZIONI,ribbon group,
+Generate,Genera,menu ACTIONS,
+Simulate,Simula,menu ACTIONS,
+Post Process,Post-elaborazione,menu ACTIONS,write the G-code
+NC Program,Programma CN,menu ACTIONS,CN = controllo numerico
+Setup Sheet,Scheda di piazzamento,menu ACTIONS,"FreeCAD: ""Configura Foglio"", wrong. Sheet of paper for the machinist"
+Drill,Foratura,menu DRILLING,same word as Drilling on purpose: the same operation
+MANAGE,GESTISCI,ribbon group,
+New Setup,Nuovo piazzamento,CAM_MARKING_MENU,
+CONFIGURE,CONFIGURA,ribbon group,
+Create Configured Design,Crea progetto configurato,menu CONFIGURE,
+Configuration Table,Tabella configurazioni,menu CONFIGURE,
+Export Configurations,Esporta configurazioni,menu CONFIGURE,
+CONSTRUCT,COSTRUISCI,ribbon group,
+User Coordinate System,Sistema di coordinate utente,menu CONSTRUCT,abbreviation: UCS
+Offset Plane,Piano di offset,menu CONSTRUCT,
+Plane at Angle,Piano ad angolo,menu CONSTRUCT,
+Tangent Plane,Piano tangente,menu CONSTRUCT,
+Midplane,Piano medio,menu CONSTRUCT,
+Plane Tangent to Face at Point,Piano tangente alla faccia in un punto,menu CONSTRUCT,
+Plane Through Two Edges,Piano per due bordi,menu CONSTRUCT,"""per"" = through, usual in geometry"
+Plane Through Three Points,Piano per tre punti,menu CONSTRUCT,
+Plane Along Path,Piano lungo percorso,menu CONSTRUCT,
+Axis Through Cylinder/Cone/Torus,Asse di cilindro/cono/toro,menu CONSTRUCT,
+Axis Perpendicular to Face at Point,Asse perpendicolare alla faccia in un punto,menu CONSTRUCT,
+Axis Through Two Planes,Asse per due piani,menu CONSTRUCT,
+Axis Through Two Points,Asse per due punti,menu CONSTRUCT,
+Axis Through Edge,Asse per un bordo,menu CONSTRUCT,
+Point at Vertex,Punto sul vertice,menu CONSTRUCT,
+Point Through Two Edges,Punto per due bordi,menu CONSTRUCT,
+Point Through Three Planes,Punto per tre piani,menu CONSTRUCT,
+Point at Center of Circle/Sphere/Torus,Punto al centro di cerchio/sfera/toro,menu CONSTRUCT,
+Point at Edge and Plane,Punto su bordo e piano,menu CONSTRUCT,
+Point Along Path,Punto lungo percorso,menu CONSTRUCT,
+CREATE,CREA,ribbon group,
+Auxiliary View,Vista ausiliaria,menu CREATE,
+Create Sketch,Crea schizzo,menu CREATE,
+Breakout Section View,Vista in sezione parziale,menu CREATE,not Vista interrotta (break view)
+DIMENSIONS,QUOTE,ribbon group,
+Linear Dimension,Quota lineare,menu DIMENSIONS,
+Aligned Dimension,Quota allineata,menu DIMENSIONS,
+Angular Dimension,Quota angolare,menu DIMENSIONS,
+Radius Dimension,Quota radiale,menu DIMENSIONS,FreeCAD: Quota del Raggio
+Diameter Dimension,Quota diametrale,menu DIMENSIONS,
+Arc Length Dimension,Quota lunghezza arco,menu DIMENSIONS,
+Ordinate Dimension,Quota a coordinate,menu DIMENSIONS,distances from one zero point
+Baseline Dimension,Quota da linea di base,menu DIMENSIONS,
+Chain Dimension,Quota a catena,menu DIMENSIONS,
+Arrange Dimensions,Disponi quote,menu DIMENSIONS,
+Edit Dimension,Modifica quota,menu DIMENSIONS,
+Print,Stampa,menu EXPORT,on paper
+Export PDF,Esporta PDF,menu EXPORT,
+Export DXF,Esporta DXF,menu EXPORT,
+Export DWG,Esporta DWG,menu EXPORT,
+Export CSV,Esporta CSV,menu EXPORT,
+GEOMETRY,GEOMETRIA,ribbon group,
+Center Mark Pattern,Serie di segni di centro,menu GEOMETRY,
+Edge Extension,Estensione bordi,drawing: two edges extended to where they meet,
+Move,Sposta,DRAWING_MARKING_LIST,
+Text,Testo,DRAWING_MARKING_MENU,
+MODIFY,MODIFICA,ribbon group,same word as Edit; see there
+Edit View,Modifica vista,menu MODIFY,
+Title Block Layout,Layout cartiglio,menu MODIFY,
+Document Settings,Impostazioni documento,menu MODIFY,
+Rotate,Ruota,menu MODIFY,
+SYMBOLS,SIMBOLI,ribbon group,
+Surface Texture,Rugosità,menu SYMBOLS,the symbol on a drawing; surface finish = Finitura superficiale
+Feature Control Frame,Tolleranza geometrica,menu SYMBOLS,"the box itself in a sentence: ""riquadro della tolleranza geometrica"""
+Datum Identifier,Identificatore di riferimento,menu SYMBOLS,
+Welding Symbol,Simbolo di saldatura,menu SYMBOLS,
+Revision Marker,Marcatore di revisione,menu SYMBOLS,
+Revision Cloud,Nuvola di revisione,menu SYMBOLS,
+TABLES,TABELLE,ribbon group,
+Table,Tabella,menu TABLES,
+Bend Table,Tabella pieghe,menu TABLES,
+Hole Table,Tabella fori,menu TABLES,
+Revision Table,Tabella revisioni,menu TABLES,
+Renumber,Rinumera,menu TABLES,
+Align Balloons,Allinea bolle,menu TABLES,
+Hole and Thread Note,Nota foro e filettatura,menu TEXT,
+Bend Note,Nota di piega,menu TEXT,
+PCB Hole,Foro PCB,menu CREATE,
+Create Enclosure from Board,Crea contenitore dal PCB,menu CREATE,enclosure = contenitore; the electronics Package = Package
+Move Component,Sposta componente,menu MODIFY,
+Flip Component,Capovolgi componente,menu MODIFY,
+PCB,PCB,ribbon group,
+New Electronics Design,Nuovo progetto elettronico,menu PCB,
+Import Electronics,Importa elettronica,menu PCB,
+Export KiCad Project,Esporta progetto KiCad,menu PCB,
+2D PCB,PCB 2D,menu PCB,
+Push to 2D PCB,Invia al PCB 2D,menu PCB,
+Link to 2D PCB,Collega al PCB 2D,menu PCB,
+3D PCB Settings,Impostazioni PCB 3D,menu PCB,
+Re-associate Derived Outline,Riassocia sagoma derivata,menu PCB,"outline = sagoma; profile = Profilo, contour = Contorno"
+CONNECT,COLLEGA,ribbon group,
+Add Part,Aggiungi parte,menu CONNECT,part = Parte (feminine); component = Componente
+New Variant,Nuova variante,menu CONNECT,
+Prefix,Prefisso,menu CONNECT,
+Attribute,Attributo,menu CONNECT,
+Create New Component,Crea nuovo componente,menu CREATE,
+Create New Symbol,Crea nuovo simbolo,menu CREATE,
+Create New Footprint,Crea nuova impronta,menu CREATE,
+Create New Package,Crea nuovo package,menu CREATE,
+Package Generator,Generatore di package,menu CREATE,
+SMD Pad,Piazzola SMD,menu FOOTPRINT,
+SMD Pad Array,Matrice di piazzole SMD,menu FOOTPRINT,
+PTH Pad,Piazzola PTH,menu FOOTPRINT,
+PTH Pad Array,Matrice di piazzole PTH,menu FOOTPRINT,
+Hole,Foro,menu FOOTPRINT,
+PACKAGE,PACKAGE,ribbon group,"masculine, invariable; the word used in Italian electronics"
+Align Package,Allinea package,menu PACKAGE,
+Finish,Termina,menu PACKAGE,verb; not Finitura (finishing)
+Pin,Pin,menu SYMBOL,"masculine, invariable"
+Pin Array,Matrice di pin,menu SYMBOL,
+DOCUMENT,DOCUMENTO,ribbon group,
+Line,Linea,menu DOCUMENT,feminine
+Rectangle,Rettangolo,menu DOCUMENT,
+Polygon Shape,Forma poligonale,menu DOCUMENT,sketch polygon = Poligono
+LIBRARY,LIBRERIA,ribbon group,
+Open Library Manager,Apri gestore librerie,menu LIBRARY,
+Update Design from All Libraries,Aggiorna progetto da tutte le librerie,menu LIBRARY,
+MANUFACTURING,FABBRICAZIONE,ribbon group,files for the board maker. The workspace Manufacture = Produzione
+CAM Preview,Anteprima CAM,menu MANUFACTURING,
+CAM Processor,Processore CAM,menu MANUFACTURING,
+"Export Gerber, NC Drill, Assembly and Drawing Outputs","Esporta file Gerber, NC Drill, assemblaggio e disegno",menu MANUFACTURING,here assembly = placing the parts on the board: assemblaggio
+Export ODB++,Esporta ODB++,menu MANUFACTURING,
+Pick-and-Place List,Elenco pick-and-place,menu MANUFACTURING,
+Flip,Capovolgi,menu MODIFY,FreeCAD: Invertita. To the other side; Invert = Inverti
+Align Left,Allinea a sinistra,menu MODIFY,
+Align Right,Allinea a destra,menu MODIFY,
+Align Top,Allinea in alto,menu MODIFY,
+Align Bottom,Allinea in basso,menu MODIFY,
+Align in a Column,Allinea in colonna,menu MODIFY,
+Align in a Row,Allinea in riga,menu MODIFY,
+Distribute Across,Distribuisci in orizzontale,menu MODIFY,
+Distribute Down,Distribuisci in verticale,menu MODIFY,
+Array,Matrice,menu MODIFY,feminine; FreeCAD: Serie ortogonale. Pattern = Serie
+Name,Nome,menu MODIFY,
+Replace,Sostituisci,menu MODIFY,
+Miter,Smussa angolo,menu MODIFY,FreeCAD: Mitra. Cuts the corner of a wire or trace; the Chamfer of a body = Smusso
+Optimize,Ottimizza,menu MODIFY,
+Slice,Seziona,PCB: a line drawn across traces cuts each in two,not Taglia (Cut) or Dividi (Split)
+PLACE,POSIZIONA,ribbon group,
+Board Shape,Sagoma PCB,menu PLACE,
+Lock,Blocca,menu PLACE,
+Lock All,Blocca tutto,menu PLACE,
+Copper Pour from Outline,Riempimento di rame da sagoma,menu COPPER POUR,
+Copper Pour Cutout,Ritaglio nel riempimento di rame,menu COPPER POUR,
+QUICK ROUTE,SBROGLIO RAPIDO,ribbon group,sbroglio is the Italian word for routing a board
+QuickRoute Airwire,Sbroglio rapido connessione aerea,menu QUICK ROUTE,
+QuickRoute Signal,Sbroglio rapido segnale,menu QUICK ROUTE,
+QuickRoute Multiple,Sbroglio rapido multiplo,menu QUICK ROUTE,
+QuickRoute Guided,Sbroglio rapido guidato,menu QUICK ROUTE,
+QuickRoute Smooth,Sbroglio rapido levigato,menu QUICK ROUTE,
+Autorouter,Sbroglio automatico,menu QUICK ROUTE,
+ROUTE,SBROGLIO,ribbon group,
+Route Manual,Sbroglio manuale,menu ROUTE,
+Route Differential Pair,Sbroglio coppia differenziale,menu ROUTE,
+Route Multiple,Sbroglio multiplo,menu ROUTE,
+Via Stitching,Via di cucitura,menu ROUTE,rows of vias that join two copper areas; not the surface command Cuci
+Fanout Device,Fanout componente,menu ROUTE,
+Fanout Signal,Fanout segnale,menu ROUTE,
+Meander,Serpentina,menu ROUTE,feminine
+Ratsnest,Aggiorna connessioni aeree,fills the pours again and counts what is still to be routed,says what the command does; there is no Italian word for ratsnest
+RULES,REGOLE,ribbon group,
+Design Rules,Regole di progetto,menu RULES,
+DRC,DRC,menu RULES,
+Errors,Errori,menu RULES,
+Net Classes,Classi di net,menu RULES,
+Layer Stack Manager,Gestore strati,menu RULES,PCB layer = Strato
+Design Preferences,Preferenze di progetto,menu RULES,
+SELECT,SELEZIONA,ribbon group,
+Info,Info,menu SELECT,
+Grid Settings,Impostazioni griglia,menu SELECT,
+Display Layers,Visualizza strati,menu SELECT,
+View from Below,Vista dal basso,menu SELECT,
+SWITCH,PASSA A,ribbon group,FreeCAD: Cambia
+Switch to Schematic Document,Passa allo schema elettrico,menu SWITCH,
+Push to 3D PCB,Invia al PCB 3D,menu SWITCH,
+Push to 3D PCB with Options,Invia al PCB 3D con opzioni,menu SWITCH,
+Update from Schematic,Aggiorna da schema elettrico,menu SWITCH,
+Reference a PCB,Fai riferimento a un PCB,menu SWITCH,
+UNROUTE,RIMUOVI SBROGLIO,ribbon group,"was DISFA SBROGLIO, too colloquial for a group title; its commands all begin with Rimuovi"
+Ripup,Rimuovi piste,menu UNROUTE,takes routed traces and vias back
+Ripup Connected,Rimuovi piste collegate,menu UNROUTE,
+Ripup Part to Part,Rimuovi piste tra parti,menu UNROUTE,
+Ripup All,Rimuovi tutte le piste,menu UNROUTE,
+AUTOMATE,AUTOMATIZZA,ribbon group,
+Run ULP,Esegui ULP,menu AUTOMATE,
+Run Script,Esegui script,menu AUTOMATE,
+Net,Net,menu CONNECT,"feminine, invariable (la net, le net)"
+Label,Etichetta,menu CONNECT,feminine
+Junction,Giunzione,menu CONNECT,feminine; where two nets meet. Mechanical joint = Giunto
+No Connect,Non connesso,menu CONNECT,mark on a pin left open on purpose
+Net Breakout,Diramazione net,menu CONNECT,
+Bus,Bus,menu CONNECT,"masculine, invariable"
+Bus Breakout,Diramazione bus,menu CONNECT,
+Module,Modulo,menu CONNECT,masculine; also the module of a gear
+Port,Porta,menu CONNECT,feminine; gate of a chip = Gate
+Pin Swap,Scambia pin,menu MODIFY,
+Gate Swap,Scambia gate,menu MODIFY,"""porta"" is kept for Port"
+Renumber Designators,Rinumera designatori,menu MODIFY,
+Place Component,Posiziona componente,menu PLACE,
+Insert Electronic Design,Inserisci progetto elettronico,menu PLACE,
+Add Model,Aggiungi modello,menu SIMULATE,circuit simulation model
+Voltage Probe,Sonda di tensione,menu SIMULATE,voltage = Tensione; stress = Sollecitazione
+Phase Probe,Sonda di fase,menu SIMULATE,
+Source Setup,Imposta sorgente,voltage or current source of a circuit simulation,not Piazzamento (CAM setup)
+Switch to PCB Document,Passa al PCB,menu SWITCH,
+3D PCB,PCB 3D,menu SWITCH,
+Reference a Schematic,Fai riferimento a uno schema elettrico,menu SWITCH,
+VALIDATE,CONVALIDA,ribbon group,
+ERC,ERC,menu VALIDATE,
+Class,Classe,menu VALIDATE,feminine
+Home,Home,FILE_MENU,feminine; the start page
+New Design,Nuovo progetto,FILE_MENU,
+New Drawing,Nuovo disegno,FILE_MENU,
+New Drawing From Animation,Nuovo disegno da animazione,FILE_MENU,
+New Drawing Template,Nuovo modello di disegno,FILE_MENU,template = modello
+Open,Apri,FILE_MENU,
+Upload,Carica,FILE_MENU,load (force) = Carico
+Recover Documents,Recupera documenti,FILE_MENU,
+Save As,Salva con nome,FILE_MENU,"FreeCAD: Salva come. ""Salva con nome"" is what Italian programs say"
+Save As Latest,Salva come più recente,an old version is saved as the newest one,
+Version History,Cronologia versioni,FILE_MENU,
+Export Everything,Esporta tutto,FILE_MENU,
+Capture Image,Acquisisci immagine,FILE_MENU,
+Insert Mesh,Inserisci mesh,FILE_MENU,
+Insert STEP,Inserisci STEP,FILE_MENU,
+Insert SVG,Inserisci SVG,FILE_MENU,
+Insert DXF,Inserisci DXF,FILE_MENU,
+Canvas,Immagine di riferimento,a picture laid on a plane to draw over,feminine; the English word says nothing in Italian
+Insert Design,Inserisci progetto,FILE_MENU,
+Project and Recovery Settings,Impostazioni cartella dei progetti e recupero,FILE_MENU,"""project"" is the project folder here"
+Connect a Cloud or NAS,Collega un cloud o un NAS,FILE_MENU,
+AI Panel,Pannello IA,FILE_MENU,
+Add an AI App,Aggiungi un'app IA,FILE_MENU,
+AI Activity,Attività IA,FILE_MENU,
+AI Chat,Chat IA,FILE_MENU,
+FreeCAD Tools,Strumenti FreeCAD,FILE_MENU,
+Show Data Panel,Mostra pannello dati,FILE_VIEW_MENU,
+Show Browser,Mostra browser,FILE_VIEW_MENU,
+Show Text Commands,Mostra comandi di testo,FILE_VIEW_MENU,
+Show Navigation Bar,Mostra barra di navigazione,FILE_VIEW_MENU,
+Show ViewCube,Mostra cubo di navigazione,FILE_VIEW_MENU,
+Show Timeline,Mostra cronologia,FILE_VIEW_MENU,
+Reset to Default Layout,Reimposta layout predefinito,FILE_VIEW_MENU,
+FINISH FLAT PATTERN,TERMINA SVILUPPO PIANO,ribbon group,
+FINISH SKETCH,TERMINA SCHIZZO,ribbon group,
+Finish with AutoConstrain,Termina con vincoli automatici,menu FINISH SKETCH,
+Toggle Construction,Attiva/disattiva costruzione,menu FINISH SKETCH,
+Export STEP,Esporta STEP,menu EXPORT,
+Edit Flat Pattern,Modifica sviluppo piano,menu MODIFY,
+Box,Parallelepipedo,menu CREATE,masculine
+Cylinder,Cilindro,menu CREATE,masculine
+Sphere,Sfera,menu CREATE,feminine
+Quadball,Sfera a quadrilateri,menu CREATE,
+Pipe,Tubo,menu CREATE,masculine
+Wrap Mesh,Avvolgi mesh,menu CREATE,
+FINISH FORM,TERMINA FORMA,ribbon group,
+Cancel Form,Annulla forma,menu FINISH FORM,
+Bridge,Ponte,FORM_MARKING_LIST,masculine
+Fill Hole,Riempi foro,FORM_MARKING_LIST,
+Show as Box,Mostra come blocco,FORM_MARKING_LIST,
+Show Control Frame,Mostra gabbia di controllo,FORM_MARKING_LIST,
+Show Smooth,Mostra levigata,FORM_MARKING_LIST,"agrees with ""forma"""
+Insert Edge,Inserisci bordo,FORM_MARKING_MENU,
+Edit Form,Modifica forma,FORM_MARKING_MENU,
+Sculpt,Scolpisci,menu MODIFY,
+Insert Point,Inserisci punto,menu MODIFY,
+Merge Edge,Fondi bordi,menu MODIFY,
+Erase And Fill,Cancella e riempi,menu MODIFY,the only use of Cancella
+Weld Vertices,Salda vertici,menu MODIFY,
+UnWeld Edges,Dissalda bordi,menu MODIFY,
+UnCrease,Rimuovi spigolo vivo,menu MODIFY,
+Bevel Edge,Smussa bordo,menu MODIFY,form tool; the Chamfer of a body = Smusso
+Slide Edge,Fai scorrere bordo,menu MODIFY,
+Smooth,Leviga,menu MODIFY,
+Cylindrify,Rendi cilindrico,menu MODIFY,
+Pull,Tira,form points pulled onto another body's surface,"FreeCAD keeps ""Pull"""
+Flatten,Appiattisci,menu MODIFY,
+Straighten,Raddrizza,menu MODIFY,
+Match,Abbina,form: an open rim laid onto a curve or edge,
+Interpolate,Interpola,menu MODIFY,
+Freeze,Congela,menu MODIFY,
+UnFreeze,Scongela,menu MODIFY,
+Mirror - Internal,Speculare - Interna,menu SYMMETRY,"agrees with ""simmetria"": was the noun Specchio with a masculine adjective, beside Circolare"
+Circular - Internal,Circolare - Interna,menu SYMMETRY,"agrees with ""simmetria"""
+Mirror - Duplicate,Speculare - Duplicata,menu SYMMETRY,"agrees with ""simmetria"""
+Circular - Duplicate,Circolare - Duplicata,menu SYMMETRY,"agrees with ""simmetria"""
+Clear Symmetry,Rimuovi simmetria,menu SYMMETRY,
+Isolate Symmetry,Isola dalla simmetria,menu SYMMETRY,the picked faces leave the symmetry
+UTILITIES,UTILITÀ,ribbon group,"same word as UTILITY; they are in different workspaces, never side by side"
+Display Mode,Modalità di visualizzazione,menu UTILITIES,
+Control Frame,Gabbia di controllo,menu UTILITIES,feminine
+Clay Analysis,Analisi della forma,menu UTILITIES,"clay = the form; ""argilla"" is not used"
+Repair Body,Ripara corpo,menu UTILITIES,
+Make Uniform,Rendi uniforme,menu UTILITIES,
+Convert,Converti,menu UTILITIES,
+Enable Better Performance,Attiva prestazioni migliori,menu UTILITIES,
+CONDITIONS,CONDIZIONI,ribbon group,
+Structural Constraints,Vincoli strutturali,menu CONDITIONS,
+Structural Loads,Carichi strutturali,menu CONDITIONS,
+New Load Case,Nuovo caso di carico,menu CONDITIONS,
+CRITERIA,CRITERI,ribbon group,
+Objective,Obiettivo,menu CRITERIA,
+Ways of Making,Metodi di produzione,menu CRITERIA,
+EXPLORE,ESPLORA,ribbon group,
+Pre-check,Verifica preliminare,menu GENERATE,
+Study Materials,Materiali dello studio,GEN_MARKING_LIST,
+Preview Space,Anteprima spazio,generative design: shows the room the part may use,
+Keep,Mantieni,GEN_MARKING_MENU,
+Avoid,Evita,GEN_MARKING_MENU,
+MATERIALS,MATERIALI,ribbon group,
+Manage Physical Materials,Gestisci materiali fisici,menu MATERIALS,
+DESIGN SPACE,SPAZIO DI PROGETTO,ribbon group,
+Starting Shape,Forma iniziale,menu DESIGN SPACE,
+New Study,Nuovo studio,menu STUDY,
+Study Settings,Impostazioni studio,menu STUDY,
+Decal,Decalcomania,menu INSERT,feminine; plural decalcomanie
+Insert Component,Inserisci componente,menu INSERT,
+Insert Derive,Inserisci derivato,menu INSERT,
+Hardware...,Minuteria...,menu INSERT,"screws, nuts and the like; ""hardware"" means computers in Italian"
+Insert Catalogue Part...,Inserisci parte da catalogo...,menu INSERT,
+My Library...,La mia libreria...,menu INSERT,
+INSPECT,ISPEZIONA,ribbon group,
+Curvature Comb Analysis,Analisi pettine di curvatura,menu INSPECT,
+Curvature Map Analysis,Analisi mappa di curvatura,menu INSPECT,
+Isocurve Analysis,Analisi isocurve,menu INSPECT,
+Accessibility Analysis,Analisi di accessibilità,where a tool can reach,
+Minimum Radius Analysis,Analisi raggio minimo,menu INSPECT,
+Environmental Map Analysis,Analisi mappa ambiente,menu INSPECT,
+Display Component Colors,Visualizza colori componenti,menu INSPECT,
+Component Color Swatch,Campione colore componente,menu INSPECT,
+Display Mesh Face Groups,Visualizza gruppi di facce mesh,menu INSPECT,
+Properties,Proprietà,menu INSPECT,"feminine, invariable"
+Show All,Mostra tutto,MARKING_LIST,
+Find in Browser,Trova nel browser,MARKING_LIST,
+Find in Window,Trova nella finestra,MARKING_LIST,
+Select Other,Seleziona altro,MARKING_LIST,
+Convert Mesh,Converti mesh,menu CONVERT,
+Tessellate,Tassella,menu CREATE,noun: tassellazione
+Create Mesh Section Sketch,Crea schizzo di sezione mesh,menu CREATE,
+FINISH DIRECT EDITING,TERMINA MODIFICA DIRETTA,ribbon group,
+Reverse Normal,Inverti normale,menu MODIFY,
+PREPARE,PREPARA,ribbon group,
+Create Face Group,Crea gruppo di facce,menu PREPARE,
+Grow,Allarga,menu SELECT,the selection by one ring
+Shrink,Restringi,menu SELECT,
+Invert,Inverti,menu SELECT,
+Expand To Face Group,Espandi al gruppo di facce,menu SELECT,
+Expand To Connected,Espandi alle facce collegate,menu SELECT,
+Clear Selection,Annulla selezione,menu SELECT,"not ""Cancella"", which reads as delete"
+Remesh,Ricrea mesh,menu MODIFY,Generate Mesh (simulation) = Genera mesh
+Reduce,Riduci,menu MODIFY,
+Plane Cut,Taglio con piano,menu MODIFY,
+Scale Mesh,Scala mesh,menu MODIFY,
+Separate,Separa,menu MODIFY,
+Direct Edit,Modifica diretta,menu MODIFY,
+Delete Faces,Elimina facce,menu MODIFY,
+Make Closed Mesh,Crea mesh chiusa,menu MODIFY,
+Generate Face Groups,Genera gruppi di facce,menu PREPARE,
+Combine Face Groups,Combina gruppi di facce,menu PREPARE,
+Repair,Ripara,menu PREPARE,
+Constrained Orbit,Orbita vincolata,NAV_BAR,
+Free Orbit,Orbita libera,NAV_BAR,
+Zoom Window,Zoom finestra,NAV_BAR,
+Display Settings,Impostazioni di visualizzazione,NAV_BAR,FreeCAD: Impostazioni Schermo
+Visual Style,Stile di visualizzazione,NAV_BAR,
+Shaded,Ombreggiato,NAV_BAR,
+Shaded with Hidden Edges,Ombreggiato con bordi nascosti,NAV_BAR,
+Shaded with Visible Edges Only,Ombreggiato solo con bordi visibili,NAV_BAR,
+Wireframe,Fil di ferro,NAV_BAR,"FreeCAD: Reticolo, which is Lattice here"
+Wireframe with Hidden Edges,Fil di ferro con bordi nascosti,NAV_BAR,
+Wireframe with Visible Edges Only,Fil di ferro solo con bordi visibili,NAV_BAR,
+Theme,Tema,NAV_BAR,masculine
+Photo Booth,Cabina fotografica,name of a render environment,
+River Rubicon,Fiume Rubicone,name of a render environment,
+Dark Sky,Cielo scuro,name of a render environment,
+Infinity Pool,Piscina a sfioro,name of a render environment,
+Grey Room,Stanza grigia,name of a render environment,
+Tranquility Blue,Blu tranquillità,name of a render environment,
+Cool Light,Luce fredda,name of a render environment,
+Rim Highlights,Luci di contorno,name of a render environment,
+Soft Light,Luce soffusa,name of a render environment,
+Sharp Highlights,Luci nette,name of a render environment,
+Warm Light,Luce calda,name of a render environment,
+Effects,Effetti,NAV_BAR,
+Ground Plane,Piano del suolo,floor under the model in the view,"not ""piano di massa"" (PCB) and not a construction plane"
+Ground Shadow,Ombra al suolo,NAV_BAR,
+Ground Reflection,Riflesso al suolo,NAV_BAR,
+Object Shadow,Ombra degli oggetti,NAV_BAR,
+Ambient Occlusion,Occlusione ambientale,NAV_BAR,
+Anti-Aliasing,Anti-aliasing,NAV_BAR,
+Object Visibility,Visibilità oggetti,NAV_BAR,
+Origins,Origini,NAV_BAR,
+Analysis,Analisi,NAV_BAR,"feminine, invariable"
+Joints,Giunti,NAV_BAR,
+Joint Origins,Origini giunto,NAV_BAR,
+Sketches,Schizzi,NAV_BAR,
+Construction Planes,Piani di costruzione,NAV_BAR,
+Construction Axes,Assi di costruzione,NAV_BAR,
+Construction Points,Punti di costruzione,NAV_BAR,
+Canvases,Immagini di riferimento,NAV_BAR,
+Mesh Bodies,Corpi mesh,NAV_BAR,
+Orthographic,Ortografica,NAV_BAR,"agrees with ""vista"""
+Perspective,Prospettica,NAV_BAR,"agrees with ""vista"""
+Perspective with Ortho Faces,Prospettica con facce ortografiche,NAV_BAR,
+Ground Plane Offset,Offset piano del suolo,NAV_BAR,
+Enter Full Screen,Passa a schermo intero,NAV_BAR,
+Grid and Snaps,Griglia e agganci,NAV_BAR,
+Layout Grid,Griglia di layout,NAV_BAR,
+Layout Grid Lock,Blocco griglia di layout,NAV_BAR,
+Snap to Grid,Aggancia alla griglia,NAV_BAR,
+Incremental Move,Spostamento incrementale,NAV_BAR,
+Set Increments,Imposta incrementi,NAV_BAR,
+Viewports,Finestre di visualizzazione,NAV_BAR,
+Single View,Vista singola,NAV_BAR,
+Two Views Horizontal,Due viste orizzontali,NAV_BAR,
+Two Views Vertical,Due viste verticali,NAV_BAR,
+Multiple Views,Viste multiple,NAV_BAR,
+Rectangular Pattern,Serie rettangolare,menu CREATE,
+Circular Pattern,Serie circolare,menu CREATE,
+Pattern on Path,Serie su percorso,menu CREATE,
+Design Advice,Consigli di progettazione,menu INSPECT,
+Rule Fillet,Raccordo con regola,menu MODIFY,
+Offset Face,Offset faccia,menu MODIFY,
+Replace Face,Sostituisci faccia,menu MODIFY,
+Split Face,Dividi faccia,menu MODIFY,
+Split Body,Dividi corpo,menu MODIFY,
+Silhouette Split,Dividi per silhouette,menu MODIFY,
+Manage Materials,Gestisci materiali,menu MODIFY,
+Change Parameters,Modifica parametri,menu MODIFY,
+Compute All,Ricalcola tutto,menu MODIFY,
+Assign Plastic Rule,Assegna regola plastica,menu SETUP,
+Manage Plastic Rules,Gestisci regole plastica,menu SETUP,
+Data Panel,Pannello dati,QUICK_ACCESS,
+Menu,Menu,QUICK_ACCESS,no accent
+New,Nuovo,QUICK_ACCESS,
+IN-CANVAS RENDER,RENDERING NELLA VISTA,ribbon group,
+Lamps,Lampade,RENDER_MARKING_LIST,
+Turntable,Piattaforma girevole,render: a video of the model turning,FreeCAD: Tavola girevole (rotary table of a machine)
+Texture Map Controls,Controlli mappa texture,RENDER_MARKING_LIST,
+Scene Settings,Impostazioni scena,RENDER_MARKING_MENU,
+Window Selection,Selezione a finestra,menu SELECT,
+Freeform Selection,Selezione a mano libera,menu SELECT,
+Paint Selection,Selezione a pennello,menu SELECT,
+Selection Filters,Filtri di selezione,menu SELECT,
+Select Through,Seleziona attraverso,also what lies behind is selected,
+Bodies,Corpi,menu SELECT,
+Body Faces,Facce dei corpi,menu SELECT,
+Body Edges,Bordi dei corpi,menu SELECT,
+Body Vertices,Vertici dei corpi,menu SELECT,
+Sketch Curves,Curve degli schizzi,menu SELECT,
+Sketch Points,Punti degli schizzi,menu SELECT,
+Work Geometry,Geometria di lavoro,"construction planes, axes and points",
+Components,Componenti,menu SELECT,
+Decals,Decalcomanie,menu SELECT,
+Selection Priority,Priorità di selezione,menu SELECT,
+Select Body Priority,Priorità ai corpi,menu SELECT,
+Select Face Priority,Priorità alle facce,menu SELECT,
+Select Edge Priority,Priorità ai bordi,menu SELECT,
+Select Component Priority,Priorità ai componenti,menu SELECT,
+Selection Tools,Strumenti di selezione,menu SELECT,
+Invert Selection,Inverti selezione,menu SELECT,
+Select By Size,Seleziona per dimensione,menu SELECT,
+Select By Boundary,Seleziona per contorno,menu SELECT,
+Select All,Seleziona tutto,menu SELECT,
+Component Drag,Trascinamento componenti,menu SELECT,
+Lofted Flange,Flangia loft,menu CREATE,
+Join by Bend,Unisci con piega,menu CREATE,
+Create Flat Pattern,Crea sviluppo piano,menu CREATE,
+Derive,Deriva,"linked copy of another design's bodies, sketches or parameters",
+Corner Closure,Chiusura d'angolo,menu MODIFY,
+Convert to Sheet Metal,Converti in lamiera,menu MODIFY,
+Sheet Metal Rules,Regole lamiera,menu MODIFY,
+COOLING,RAFFREDDAMENTO,ribbon group,
+Cooling Results,Risultati di raffreddamento,menu COOLING,
+DEFORMATION,DEFORMATA,ribbon group,the deformed shape; Deformazione is strain
+Undeformed,Non deformata,menu DEFORMATION,"agrees with ""deformata / forma"""
+Actual,Reale,menu DEFORMATION,"FreeCAD: Attuale (= current), wrong"
+Adjusted x 0.5,"Regolata x 0,5",menu DEFORMATION,decimal comma
+Adjusted,Regolata,menu DEFORMATION,drawn larger so that it can be seen
+Adjusted x 2,Regolata x 2,menu DEFORMATION,
+Adjusted x 5,Regolata x 5,menu DEFORMATION,
+DISPLAY,VISUALIZZAZIONE,ribbon group,
+Show Mesh,Mostra mesh,menu DISPLAY,
+Undeformed Model,Modello non deformato,menu DISPLAY,
+Loads and Constraints,Carichi e vincoli,menu DISPLAY,
+FINISH RESULTS,TERMINA RISULTATI,ribbon group,
+Surface Probes,Sonde di superficie,menu INSPECT,
+Show Min/Max,Mostra min/max,menu INSPECT,
+Slice Plane,Piano di sezione,cuts the result open to see inside,"was Piano di taglio, which in strength of materials is the shear plane; Slice = Seziona"
+Point Probes,Sonde puntuali,values inside the part,
+Iso-surface,Isosuperficie,menu INSPECT,feminine
+Heat Curve,Curva termica,temperature over time,
+Shake Curve,Curva di vibrazione,swing at every frequency,
+Step Curve,Curva per passo di carico,result over the steps of the solve,
+Solver Data,Dati del solutore,menu INSPECT,
+Animate,Anima,SIMR_MARKING_MENU,
+Results Details,Dettagli risultati,SIMR_MARKING_MENU,
+Report,Rapporto,SIMR_MARKING_MENU,masculine
+Create Body,Crea corpo,menu SHAPE OPTIMIZATION,
+Create Mesh Body,Crea corpo mesh,menu SHAPE OPTIMIZATION,
+Shape Criteria,Criteri di forma,menu SHAPE OPTIMIZATION,
+RESULT TOOLS,STRUMENTI RISULTATI,ribbon group,
+Convergence Plot,Grafico di convergenza,menu RESULT TOOLS,
+Legend Min/Max,Min/max legenda,menu RESULT TOOLS,
+Compare,Confronta,menu RESULT TOOLS,
+CONSTRAINTS,VINCOLI,ribbon group,
+Bolt Connector,Connettore a bullone,menu CONSTRAINTS,
+Rigid Body Connector,Connettore a corpo rigido,menu CONSTRAINTS,
+Rigid Bodies,Corpi rigidi,menu CONSTRAINTS,
+Prescribed Translation,Traslazione imposta,menu CONSTRAINTS,
+Prescribed Rotation,Rotazione imposta,menu CONSTRAINTS,
+CONTACTS,CONTATTI,ribbon group,
+Automatic Contacts,Contatti automatici,menu CONTACTS,
+Manual Contacts,Contatti manuali,menu CONTACTS,
+Contact Manager,Gestore contatti,menu CONTACTS,
+Airflow Settings,Impostazioni flusso d'aria,menu COOLING,
+DOF View,Vista gradi di libertà,menu DISPLAY,
+LOADS,CARICHI,ribbon group,"FreeCAD: Carica, wrong here"
+Thermal Loads,Carichi termici,menu LOADS,
+Injection Locations,Punti di iniezione,menu LOADS,
+Toggle Gravity On/Off,Attiva/disattiva gravità,menu LOADS,
+Linear Global Load,Carico globale lineare,menu LOADS,
+Angular Global Load,Carico globale angolare,menu LOADS,
+Point Mass (Auto),Massa puntiforme (automatica),menu LOADS,
+Point Mass (Manual),Massa puntiforme (manuale),menu LOADS,
+Initial Linear Velocity,Velocità lineare iniziale,menu LOADS,
+Initial Angular Velocity,Velocità angolare iniziale,menu LOADS,
+Drop Test,Prova di caduta,menu LOADS,
+Settings,Impostazioni,menu MANAGE,"feminine plural; CAM setup = Piazzamento, preferences = Preferenze"
+Local Mesh Control,Controllo mesh locale,menu MANAGE,
+Load Case Attributes,Attributi caso di carico,menu MANAGE,
+Process Settings,Impostazioni di processo,menu MANAGE,
+Generate Mesh,Genera mesh,SIM_MARKING_LIST,
+Solve,Risolvi,SIM_MARKING_MENU,
+Preserve Region,Regione da preservare,menu SHAPE OPTIMIZATION,
+SIMPLIFY,SEMPLIFICA,ribbon group,
+Replace with Primitives,Sostituisci con primitive,menu SIMPLIFY,
+Setup Summary,Riepilogo impostazioni,simulation: what was set for the study,"here setup = what was set for the study, not Piazzamento"
+Solve Configurations,Risolvi configurazioni,menu SOLVE,
+Job Status,Stato dei calcoli,simulation: the solves that are running,
+New Simulation Study,Nuovo studio di simulazione,menu STUDY,
+Fix/Unfix,Fissa/Libera,menu CONSTRAINTS,
+Horizontal/Vertical,Orizzontale/Verticale,menu CONSTRAINTS,
+AutoConstrain,Vincoli automatici,menu CONSTRAINTS,
+Midpoint Line,Linea da punto medio,menu CREATE,
+2-Point Rectangle,Rettangolo per 2 punti,menu CREATE,
+3-Point Rectangle,Rettangolo per 3 punti,menu CREATE,
+Center Rectangle,Rettangolo dal centro,menu CREATE,
+Center Diameter Circle,Cerchio centro e diametro,menu CREATE,
+2-Point Circle,Cerchio per 2 punti,menu CREATE,
+3-Point Circle,Cerchio per 3 punti,menu CREATE,
+2-Tangent Circle,Cerchio a 2 tangenti,menu CREATE,
+3-Tangent Circle,Cerchio a 3 tangenti,menu CREATE,
+3-Point Arc,Arco per 3 punti,menu CREATE,
+Center Point Arc,Arco dal centro,menu CREATE,
+Tangent Arc,Arco tangente,menu CREATE,
+Circumscribed Polygon,Poligono circoscritto,menu CREATE,
+Inscribed Polygon,Poligono inscritto,menu CREATE,
+Edge Polygon,Poligono da un lato,menu CREATE,a polygon's side = lato
+Center to Center Slot,Asola da centro a centro,menu CREATE,
+Overall Slot,Asola su lunghezza totale,menu CREATE,
+Center Point Slot,Asola dal centro,menu CREATE,
+Three Point Arc Slot,Asola ad arco per 3 punti,menu CREATE,
+Center Point Arc Slot,Asola ad arco dal centro,menu CREATE,
+Fit Point Spline,Spline per punti di interpolazione,menu CREATE,
+Control Point Spline,Spline per punti di controllo,menu CREATE,
+Conic Curve,Curva conica,menu CREATE,
+Point,Punto,menu CREATE,masculine
+Project / Include,Proietta / Includi,menu CREATE,
+Include 3D Geometry,Includi geometria 3D,menu CREATE,
+Project to Surface,Proietta su superficie,menu CREATE,
+Spun Profile,Profilo di rotazione,outline of a body spun about an axis,
+Isoparametric Curve,Curva isoparametrica,menu CREATE,
+Intersection Curve,Curva di intersezione,menu CREATE,
+Fit Curves to Mesh Section,Adatta curve a sezione mesh,menu CREATE,
+Sketch Dimension,Quota schizzo,menu CREATE,
+Sketch Scale,Scala schizzo,menu MODIFY,
+Create Form,Crea forma,menu CREATE,
+Code,Codice,menu CREATE,masculine; a part written as code
+Boundary Fill,Riempimento da contorni,cells enclosed by faces and planes become bodies,
+Create Base Feature,Crea funzione di base,menu CREATE,
+Finish Base Feature,Termina funzione di base,menu CREATE,
+Create PCB,Crea PCB,menu CREATE,
+Create Associative PCB,Crea PCB associativo,menu CREATE,
+Create Independent PCB,Crea PCB indipendente,menu CREATE,
+Volumetric Lattice,Reticolo volumetrico,menu MODIFY,
+Remove,Rimuovi,menu MODIFY,not Elimina (Delete)
+Ruled,Rigata,menu CREATE,"short for ""superficie rigata"""
+Untrim,Annulla rifilatura,menu MODIFY,
+Merge,Fondi,several faces become one,"FreeCAD: Unisci, which is Join here"
+SOLID,SOLIDO,ribbon group,
+SURFACE,SUPERFICIE,ribbon group,
+SHEET METAL,LAMIERA,ribbon group,
+PLASTIC,PLASTICA,ribbon group,
+MAKE,REALIZZA,ribbon group,
+ADD-INS,ADD-IN,ribbon group,"invariable; ""componenti aggiuntivi"" is too long and collides with Componente"
+Scripts and Add-Ins,Script e add-in,menu ADD-INS,
+Add-on Manager,Gestore add-on,menu ADD-INS,"was ""addon"": hyphen as in add-in"
+AI,IA,ribbon group,"intelligenza artificiale; ""AI"" in capitals reads as the word ""ai"""
+Rebuild with Timeline (AI)...,Ricostruisci con cronologia (IA)...,menu AI,
+Compare with Reference,Confronta con originale,the rebuilt body beside the one it copies,"""riferimento"" is Datum; here it is the body being rebuilt"
+Finish Rebuild,Termina ricostruzione,menu AI,
+Stop Rebuild...,Interrompi ricostruzione...,menu AI,
+FREECAD,FREECAD,ribbon group,
+UTILITY,UTILITÀ,ribbon group,"same word as UTILITIES; they are in different workspaces, never side by side"
+Find Design,Trova progetto,menu UTILITY,
+Fission 180 Diagnostics,Diagnostica di Fission 180,menu UTILITY,
+Report a Problem,Segnala un problema,menu UTILITY,
+Command Search,Ricerca comandi,menu UTILITY,
+VR (beta),VR (beta),menu UTILITY,
+DIRECT MESH EDITING,MODIFICA DIRETTA MESH,ribbon group,
+RESULTS,RISULTATI,ribbon group,
+MILLING,FRESATURA,ribbon group,
+ANIMATION,ANIMAZIONE,ribbon group,
+part,Parte,general,"feminine; the thing being designed, and an electronic part. In machining texts: Pezzo (see the ""context:"" row)"
+model,Modello,the 3D shape,"masculine; same word as template: write ""modello 3D"" where the two meet"
+machining,Lavorazione,general,feminine
+machining boundary,Contorno di lavorazione,CAM,masculine; limits where the tool may go
+clearance height,Altezza di sicurezza,CAM: the tool may move freely above it,"feminine; not Gioco (clearance, a gap)"
+retract height,Altezza di svincolo,CAM: the tool rises to it between passes,"feminine; ""retract"" = svincolo"
+rapid,Rapido,CAM: fast move without cutting,"""movimento in rapido"""
+lead-in,Entrata,CAM: how the tool enters the cut,feminine; FreeCAD: Entrata
+lead-out,Uscita,CAM: how the tool leaves the cut,feminine
+ramp,Rampa,CAM: the tool goes down on a slope,feminine
+plunge,Affondamento,CAM: the tool goes straight down,"masculine; ""in affondamento"""
+climb milling,Fresatura concorde,CAM,feminine; the workshop term
+conventional milling,Fresatura discorde,CAM,"feminine; the workshop term, never ""convenzionale"""
+coolant,Refrigerante,CAM,masculine
+tool compensation,Compensazione utensile,CAM,feminine
+reaming,Alesatura,drill cycle,feminine; Bore = Fresatura elicoidale
+boring,Barenatura,drill cycle,feminine
+tapping,Maschiatura,drill cycle,feminine; the tool (tap) = Maschio
+chip breaking,Rottura truciolo,drill cycle,"feminine; ""foratura con rottura truciolo""; rompitruciolo is the shape on an insert"
+ball end mill,Fresa sferica,general,feminine
+flute length,Lunghezza tagliente,general,feminine
+tip angle,Angolo di punta,"drill, screw",masculine
+steep and shallow,Ripide e piane,CAM: steep and flat areas in one operation,"feminine plural, with ""zone"""
+wall thickness,Spessore parete,general,masculine
+parting line,Linea di divisione,"mold, draft",feminine
+pull direction,Direzione di estrazione,"mold, draft",feminine; the way the part leaves the mold
+mold,Stampo,injection molding,masculine
+melt temperature,Temperatura del fuso,injection molding,feminine; il fuso = the molten plastic
+first angle,Primo diedro,drawing projection,"FreeCAD: Primo angolo, wrong. ""Metodo del primo diedro"" (European)"
+third angle,Terzo diedro,drawing projection,"FreeCAD: Terzo angolo, wrong. ""Metodo del terzo diedro"" (American)"
+part number,Numero parte,general,masculine; as FreeCAD
+quantity,Quantità,general,"feminine, invariable; short in a table: Q.tà"
+template,Modello,general,"masculine; as FreeCAD. In full: modello di disegno, modello di progetto"
+path,Percorso,"sweep, pipe, pattern",masculine; toolpath = Percorso utensile
+guide rail,Curva guida,"sweep, loft",feminine; plural curve guida. A leader on a drawing = Linea guida
+twist angle,Angolo di torsione,"sweep, coil",masculine
+target body,Corpo di destinazione,"combine, split",masculine
+tool body,Corpo utensile,"combine, split",masculine; the body that cuts or is added; plural corpi utensile
+flip direction,Inverti direzione,general,not Capovolgi (Flip a part to the other side)
+continuity,Continuità,"G0, G1, G2","feminine, invariable"
+spacing,Spaziatura,general,feminine
+stationary face,Faccia fissa,sheet metal: stays put while the rest folds,feminine
+break link,Interrompi collegamento,to another design,not Spezza (break a curve)
+Edit In Place,Modifica sul posto,general,
+handle,Maniglia,arrow or dot in the view to drag,feminine
+playhead,Indicatore di riproduzione,animation,masculine; the timeline's marker = indicatore della cronologia
+pivot,Centro di rotazione,point the parts turn about,masculine; not Perno (pin)
+bounding box,Riquadro di delimitazione,general,masculine; as FreeCAD
+mesh refinement,Infittimento della mesh,simulation,masculine; the FEM word; in an export dialog: Livello di dettaglio
+stiffness,Rigidezza,simulation,"feminine; never ""rigidità"" for a value"
+principal stress,Sollecitazione principale,simulation,feminine
+friction,Attrito,simulation,masculine
+thermal relief,Scarico termico,spokes that join a pad to a pour,masculine; the spokes = razze
+courtyard,Area di ingombro,room kept free round a footprint,feminine
+resistor,Resistore,electronics,masculine; the value is resistenza
+socket head cap screw,Vite a testa cilindrica con esagono incassato,hardware,feminine; short: Vite TCEI
+lock nut,Dado autobloccante,hardware,masculine
+retaining ring,Anello di arresto,hardware,"masculine; external = per albero, internal = per foro"
+dowel pin,Spina cilindrica,hardware,feminine; electronic pin = Pin
+number of teeth,Numero di denti,gear,masculine
+SKETCH PALETTE,TAVOLOZZA SCHIZZO,panel beside the view,feminine; Sketch Palette = Tavolozza schizzo
+workbench,Ambiente di lavoro,"a part of FreeCAD (Part Design, TechDraw)",masculine; not Area di lavoro (workspace)
+milestone,Traguardo,a version marked as important,"masculine; Mark as Milestone = Contrassegna come traguardo; not ""tappa"""
+Get Latest,Ottieni ultima versione,updates an inserted design to its newest version,"command name; in a sentence ""ottenere l'ultima versione"""
+Inspector,Ispettore,electronics: panel beside the sheet,masculine
+Makes,Crea,field of the Inspector: what a part makes (a voltage),third person
+Counts,Vale,field of the Inspector: what the text of a value counts as,third person
+Live,Dal vivo,field of the Inspector: values of the running simulation,invariable
+finding,Segnalazione,one entry of a rule or manufacturing check,"feminine; a problem report to the makers is a Segnalazione too, the report of a study = Rapporto"
+verdict,Esito,of a check,masculine
+outcome,Risultato,generative design: one shape the study made,masculine
+data sheet,Scheda tecnica,of an electronic component,feminine
+standoff,Distanziale,pillar that holds a board,masculine
+spokes,Razze,thermal relief,feminine plural
+layer,Strato,"of a PCB, of a 3D print","masculine; in a DXF, DWG or PDF file = Layer"
+true size,Grandezza reale,view and drawing,"feminine; ""a grandezza reale""; not grandezza naturale"
+item number,Numero di posizione,drawing: number in a balloon,masculine; part number = Numero parte
+Parent View,Vista principale,drawing: the view others are made from,feminine
+Basic,Quota teorica,drawing: boxed dimension,"feminine, as in the ISO GPS standard"
+Hatch,Tratteggio,drawing: lines on a cut face,masculine
+Linetype,Tipo di linea,field,masculine
+Typeface,Stile carattere,"bold, italic",masculine; Font = Carattere
+Clear All,Svuota tutto,button,empties a list; Clear Selection = Annulla selezione
+Pin to Toolbar,Fissa alla barra,menu,Unpin from Toolbar = Rimuovi dalla barra
+Search Commands,Cerca comandi,search field,as Command Search = Ricerca comandi
+Override,Sostituisci,puts another value in place of the computed one,also a result: Quota sostituita
+Next,Avanti,button,the next item = successivo
+Done,Fatto,button,"masculine, invariable"
+Trail Line Visibility,Visibilità linee di esplosione,animation,feminine
+Magnitude,Intensità,value of a load,feminine
+Prescribed Displacement,Spostamento imposto,simulation constraint,masculine
+Remote Force,Forza remota,simulation load,feminine
+Heat Source,Sorgente di calore,simulation load,feminine; not Fonte
+Applied Temperature,Temperatura applicata,simulation load,feminine
+Convection,Convezione,simulation load,feminine
+Radiation,Irraggiamento,simulation load,masculine
+Internal Heat,Calore interno,simulation load,masculine
+Preload,Precarico,bolt,masculine
+Multiplier Curve,Curva moltiplicatore,event simulation,feminine
+Bonded,Incollato,contact type,"agrees with ""contatto""; in a sentence ""corpi incollati"""
+Separation,Separazione,contact type,feminine
+Sliding,Scorrevole,contact type,"agrees with ""contatto"""
+Rough,Ruvido,contact type,"agrees with ""contatto"""
+No Contact,Nessun contatto,contact type,masculine
+Offset Bonded,Incollato con offset,contact type,"agrees with ""contatto"""
+Nonlinear Static Stress,Sollecitazione statica non lineare,study type,feminine
+Structural Buckling,Instabilità strutturale,study type,feminine
+Thermal Stress,Sollecitazione termica,study type,feminine
+Quasi-Static Event Simulation,Simulazione di eventi quasi statica,study type,feminine
+Electronics Cooling,Raffreddamento elettronica,study type,masculine
+Adaptive Mesh Refinement,Infittimento adattivo della mesh,simulation setting,masculine
+Average Element Size,Dimensione media elementi,simulation setting,feminine
+Refine Here,Infittisci qui,form command,short imperative
+Study Material,Materiale dello studio,simulation,masculine; Model Material = Materiale del modello
+Clone Study,Clona studio,command,Clone Load Case = Clona caso di carico
+Mirror Loop,Ciclo avanti e indietro,playing an animation,masculine
+Play Once,Riproduci una volta,playing an animation,imperative
+Vent,Presa d'aria,cooling: opening in the case,feminine; plural Prese d'aria
+Fan,Ventola,cooling,feminine
+Injection Location,Punto di iniezione,plastic: gate,masculine
+melt,Fuso,plastic in the mould,masculine
+weld line,Linea di giunzione,plastic: where two flows meet,feminine
+Detail,Dettaglio,generative study: how fine it computes,"masculine; Draft = Bozza, Coarse = Grossolano, Medium = Medio, Fine = Fine"
+Refinement,Livello di dettaglio,export and mesh dialogs,masculine; in simulation = Infittimento
+Fill Type,Tipo di riempimento,mesh dialog,masculine
+Smoothness,Levigatezza,mesh dialog,feminine
+Reduce Target,Obiettivo di riduzione,mesh dialog,masculine
+Faceted,Sfaccettato,Convert Mesh method,"agrees with ""metodo"""
+Prismatic,Prismatico,Convert Mesh method,"agrees with ""metodo"""
+Parametric,Parametrico,general,agrees with its noun
+Brush Size,Dimensione pennello,mesh and form brushes,feminine
+Grab,Afferra,sculpt brush,"Inflate = Gonfia, Smooth = Leviga, Flatten = Appiattisci, Pinch = Pizzica"
+Stays in Place,Resta fermo,dialog field,third person
+Scale Factor,Fattore di scala,field,masculine
+Miter Corners,Smussa angoli,sheet metal,imperative
+Miter/Rip/Seam Gap,Fessura angolo/strappo/giunzione,sheet metal rule,feminine
+Forming Type,Tipo di formatura,sheet metal: Lofted Flange,masculine
+Brake Form,Formatura con pressa piegatrice,sheet metal,feminine
+Die Form,Formatura con stampo,sheet metal,feminine
+Facet Control,Controllo sfaccettatura,sheet metal,masculine
+Dominant Edge,Bordo dominante,sheet metal corner,masculine; Submissive Edge = Bordo subordinato
+Stationary Side,Lato fisso,sheet metal,masculine; Stationary Entity = Entità fissa
+Bend Position,Posizione piega,sheet metal,feminine; Bend Line = Linea di piega
+Teardrop,A goccia,hem type,"Flat = Piatto, Open = Aperto, Rolled = Arrotolato, Rope = A cordone, Double = Doppio"
++ New Set,+ Nuovo gruppo,button of a list of selections,"a set of edges, of contacts = Gruppo"
+In This Design,In questo progetto,heading over materials and rules,no article
+Nominal Radius,Raggio nominale,plastic rule,masculine
+Beam Length,Lunghezza trave,snap fit,feminine
+Thickness at Root,Spessore alla base,snap fit,masculine
+Catch Depth,Profondità di aggancio,snap fit,feminine
+Issues,Problemi,heading of a check,masculine
+parting plane,Piano di divisione,mould,masculine
+pilot hole,Preforo,for a self-tapping screw,masculine
+Exposure,Esposizione,render,feminine
+Brightness,Luminosità,render,feminine
+Picture Size,Dimensioni immagine,render,feminine plural
+Soft Box,Softbox,render lamp,"masculine, invariable"
+Spot,Faretto,render lamp,masculine
+Transparent Background,Sfondo trasparente,render,masculine
+Focal Length,Lunghezza focale,render,feminine
+Dark Studio,Studio scuro,render environment,masculine
+Sunny Day,Giornata di sole,render environment,feminine; Cloudy Day = Giornata nuvolosa
+Save Picture,Salva immagine,render,image and picture are both Immagine
+Reveal Height,Altezza fuga,plastic: gap left between two lips,feminine
+Lip Height,Altezza labbro,plastic,feminine; Lip Width = Larghezza labbro
+Deboss,Incavo,"Emboss, the other way",masculine
+Optimal Load,Carico ottimale,adaptive milling,masculine
+Stock to Leave,Sovrametallo,machining,masculine; Radial/Axial Stock to Leave = Sovrametallo radiale/assiale
+Cusp Height,Altezza cresta,machining,feminine
+Overthickness,Sovraspessore,machining: Pencil,masculine
+Angular Step,Passo angolare,machining: Radial,masculine
+Multiple Depths,Profondità multiple,machining,feminine plural; Maximum Stepdown = Passo in profondità massimo
+Maximum Stepover,Passo laterale massimo,machining,masculine
+Machine the Other Side,Lavora l'altro lato,machining,imperative
+Heights,Altezze,tab of an operation,"feminine plural; Tool = Utensile, Geometry = Geometria, Passes = Passate, Linking = Collegamenti"
+Output Folder,Cartella di output,post processing,feminine
+Program Name,Nome programma,post processing,masculine; Program Number = Numero programma
+work offset,Offset di lavoro,G54 and so on,masculine
+bull nose end mill,Fresa torica,tool,feminine
+chamfer mill,Fresa per smussi,tool,feminine
+thread mill,Fresa per filettare,tool,feminine
+holder,Portautensile,tool,masculine
+Cutter,Fresa,tab of the tool window,feminine
+Cutting Data,Dati di taglio,tab of the tool window,masculine plural
+Chain Selection,Selezione a catena,option,feminine
+Mirror Line,Linea di simmetria,sketch,feminine; Mirror Plane = Piano di simmetria
+Center Point,Punto centrale,sketch,masculine
+Total Angle,Angolo totale,field,masculine
+Full,Completo,extent of a revolve or a pattern,agrees with its noun; a section view = Completa
+Partial,Parziale,extent of a revolve or a pattern,invariable
+Create Copy,Crea copia,option,Keep Copy = Mantieni copia
+Keep Tools,Mantieni utensili,Combine,imperative; Remove Tools = Rimuovi utensili
+Point to Point,Da punto a punto,move type,invariable
+Along Vector,Lungo vettore,projection type,invariable
+Fit Tolerance,Tolleranza di adattamento,sketch: fitting a curve,feminine
+Max Deviation,Scostamento massimo,sketch: fitting a curve,masculine
+Equal Distance,Distanza uguale,chamfer type,"feminine; Two Distances = Due distanze, Distance and Angle = Distanza e angolo"
+To Next,Fino al successivo,extent,"To = Fino a, To Object = Fino all'oggetto"
+Modeled,Modellata,thread,"agrees with ""filettatura""; the opposite, cosmetic = Cosmetica"
+Pattern Type,Tipo di serie,field,masculine
+Start Point,Punto iniziale,field,masculine
+Full Round Fillet,Raccordo completo,fillet type,masculine
+Chord Length,Lunghezza della corda,fillet type,feminine
+Solidity,Solidità,lattice: share of material,feminine
+skin,Pelle,lattice; surface,feminine
+cell,Cella,lattice; Boundary Fill,feminine
+Source Faces,Facce di origine,field,feminine plural; Target Faces = Facce di destinazione
+Splitting Tool,Strumento di divisione,field,masculine; tool body = Corpo utensile
+View Direction,Direzione di vista,field,feminine
+Backlash,Gioco,gear,masculine
+Pressure Angle,Angolo di pressione,gear,masculine
+Revolutions,Spire,coil: number of turns,feminine plural
+Hollow,Cavo,pipe,"agrees with ""tubo"""
+Sharp Offset,Offset ad angolo vivo,surface offset,masculine; Rounded Offset = Offset arrotondato
+follower,Punteria,of a cam,feminine; not cedente
+Finish Compare,Termina confronto,results,command name
+scan,Scansione,a mesh from a 3D scanner,feminine
+Soft Modification,Modifica morbida,form,feminine
+Make a Body of It,Trasforma in corpo,generative design,command name
+problem report,Segnalazione,sent to the makers,feminine; Report a Problem = Segnala un problema
+enclosure,Contenitore,box round a board,masculine; the case a board has to fit is a Contenitore too
+cut-out,Apertura,"in an enclosure, for a connector",feminine; in a board = Ritaglio
+corner,Angolo,"general; of a trace, a sheet, a table","masculine; a point to click on a body, a form or a sketch = Vertice"
+web browser,Browser web,the program for web pages,masculine; the tree of the design = Browser
+picture,Immagine,general,feminine; also image
+supplier,Fornitore,of parts,masculine; board maker = Produttore di PCB
+wire,Filo,schematic,masculine; plural fili
+jumper,Ponticello,electronics,masculine
+supply,Alimentazione,electronics: what feeds the circuit,feminine; power flag = Flag di alimentazione
+source,Sorgente,electronics: of a voltage or a signal,feminine
+cut line,Linea di sezione,drawing: where a section view cuts,feminine
+key point,Punto chiave,motion study,masculine
+snap point,Punto di aggancio,"joints, measure",masculine
+set,Gruppo,"of contacts, of edges with one size",masculine
+Size,Dimensione,field: how big,feminine
+Custom,Personalizzato,general,agrees with its noun; own table = Tabella personalizzata
+Default,Predefinito,general,agrees with its noun
+Favorites,Preferiti,general,masculine plural
+recovery copy,Copia di recupero,written while you work,feminine
+crash,Arresto anomalo,of the program,masculine
+backup,Copia di sicurezza,of a file,feminine
+out of date,Non aggiornato,"a version, a toolpath, a result",agrees with its noun
+history marker,Indicatore della cronologia,timeline,masculine
+cosmetic thread,Filettatura cosmetica,only drawn,feminine; Modeled = Modellata
+Non Uniform,Non uniforme,scale type,invariable; Uniform = Uniforme
+Inside,Interno,direction of a shell,"Outside = Esterno, Both = Entrambi; Inside Thickness = Spessore interno"
+Stack,Impila,"dimensions, parts on a sheet",the verb
+snap type,Tipo di incastro,plastic,masculine; not Aggancio (snap of the grid)
+hook,Gancio,"plastic, snap fit",masculine
+skeleton,Scheletro,form,masculine
+round face,Faccia curva,"cylinder, cone, ball","feminine; only a cylinder (bolts, bearings) = Faccia cilindrica"
+straight edge,Bordo rettilineo,general,masculine; round edge = Bordo circolare
+origin plane,Piano dell'origine,general,"masculine; Asse dell'origine, Quadrato dell'origine (the big squares)"
+CONSTRAINTS,VINCOLI,ribbon group in a sketch,context: geometric and dimensional constraints; the same word in both places
+CONSTRAINTS,VINCOLI,ribbon group in Simulation,"context: what holds the part; in a sentence ""vincoli strutturali"""
+SETUP,PIAZZAMENTO,ribbon group in Manufacture,context: a machining setup
+SETUP,IMPOSTAZIONE,tab in Simulation; ribbon group in Plastic and in Render,"context: getting the work ready; singular, so not Impostazioni (Settings)"
+DISPLAY,VISUALIZZAZIONE,ribbon group of results,"context: the noun; as a verb before an object (""Display Layers"") Visualizza"
+Draft,Bozza,"render quality ""Draft (quick)""",context: the only place where Bozza is right; elsewhere Sformo
+Project,Raccolta,"data panel: a folder of designs (""New Project"")","context: feminine; Progetto is one design, so ""Nuovo progetto"" would name two commands. The sketch command = Proietta; a KiCad project = progetto KiCad"
+part,Pezzo,machining: what is clamped and cut,context: masculine
+Face,Spianatura,milling operation in Manufacture,context: as facing; elsewhere Faccia
+Thread,Filettatura,milling operation in Manufacture,context: the same word as the thread on a part
+Slice,Sezione sottile,depth of a section view: Full / Slice / Distance,context: the PCB command = Seziona
+Tab,Linguetta,machining: small bridge that holds the part,"context: feminine; of the window = Scheda, key = Tab"
+Post,Post-elabora,button,"context: the verb, as Post-elaborazione"
+Post,Post-processore,field: which post processor,context: masculine
+Fit,Accoppiamento,drawing: hole and shaft tolerance (H7/g6),context: masculine; the view command = Adatta
+clearance,Gioco,"gap between two parts, fit",context: masculine
+clearance,Distanza di isolamento,PCB design rule,context: feminine; between two pieces of copper
+Ground,Massa,electronics: GND,"context: feminine; joints = Fissa a terra, render floor = suolo"
+lead,Terminale,leg of an electronic component,context: masculine; plural terminali; not the machining lead-in
+current,Corrente,electricity,"context: feminine; ""the current sheet"" = il foglio attuale"
+power,Alimentazione,supply of a circuit,context: feminine; watts = Potenza
+Home,Vista iniziale,the home view of the cube,context: feminine; the start page = Home
+Box,Blocco,display mode of a form,context: as Mostra come blocco; the solid = Parallelepipedo
+Smooth,Levigata,display mode of a form,"context: agrees with ""forma""; the command = Leviga"
+Clear,Svuota,button that empties a field or a list,context: of picks = Annulla selezione
+Open,Aperto,a state,context: agrees with its noun; the command = Apri
+Fixed,Fisso,"simulation constraint, a type","context: agrees with ""vincolo"""
+key,Tasto,on the keyboard,context: masculine; an API key = chiave API
+rest,Materiale residuo,machining: what an earlier tool left,context: masculine; in Plastic = Appoggio
+pass,Passata,machining: one run of the tool,context: feminine; a passed check = Superato
+Light,Chiaro,colour theme,"context: agrees with ""tema""; opposite Scuro"
+DESIGN,PROGETTAZIONE,workspace name,"context: feminine; in a sentence ""area di lavoro Progettazione""; the file = Progetto"
+Loop,Ciclo continuo,playing an animation,context: masculine; the edges round a face = Contorno chiuso
+solve,Calcolo,the noun: one run of the solver,"context: masculine; not ""soluzione""; the command Solve = Risolvi"
+Layer,Layer,"of a DXF, DWG or PDF file","context: masculine, invariable, as in CAD programs in Italian; of a PCB or a 3D print = Strato"
+handle,Manico,"of a cup, a tool: an object",context: masculine; plural manici; in the view = Maniglia
+gap,Distanza,between traces or pads,context: feminine
+Gap,Fessura,"sheet metal: at a corner, a rip, a seam",context: feminine
+Size,Misura,"field of a standard part: M3, M4",context: feminine
+pattern,Motivo,the drawing of a texture,context: masculine; copies in rows = Serie
+Paste New,Incolla come nuovo,"component: a copy of its own, not a linked one",not Incolla nuovo
+Outside,Esterno,"option of a selection, a shell, a position","context: the option; in a sentence ""all'esterno"", ""fuori"""
+Closest Point,Punto più vicino,projection type,
+Compute Option,Opzione di calcolo,pattern,"Optimized = Ottimizzato, Identical = Identico, Adjust = Adattato"
+Identical,Identico,pattern: compute option,agrees with the option; copies = copie identiche
+Element Order,Ordine elementi,mesh settings of a study,"Linear = Lineare, Parabolic = Parabolico"
+Total Event Duration,Durata totale evento,event study,feminine
+Stress-free Temperature,Temperatura senza sollecitazione,thermal stress study,feminine
+In Study,Nello studio,Study Materials: the body takes part,
+Compute Preloaded Modes,Calcola modi con precarico,Modal Frequencies study,
+Own table,Tabella personalizzata,multiplier curve of a load,feminine; not tabella propria
+Ground to Parent,Fissa al componente padre,component,
+Switch Configuration,Cambia configurazione,inserted design,
+Pin,Fissa in posizione,component: hold it where it is,context: Unpin = Libera; a pin of a chip = Pin
+Pin,Fissa,"a design in the list of recent ones, a command on the toolbar",context: Unpin = Non fissare più
+Pin,Incernierato,simulation constraint: holds a round hole,"context: agrees with ""vincolo"""
+boss,Perno,machining: a round post that gets a thread,context: masculine; on a plastic part = Borchia
+Corners,Vertici,form: the points of a new face,context: masculine; electronics and sketch fillets = Angoli
+None,Nessuna,lattice without a skin,"context: agrees with ""pelle""; the general option = Nessuno"
+New,Nuova,a new rule,"context: agrees with ""regola"""
+moment,Istante,a point in time,context: masculine; a turning force = Momento
+buckle,va in instabilità,a part that gives way sideways,context: the verb; buckling = Instabilità
+cube,Cubo,cell of a generative or shape study's grid,"masculine; not cubetto, only for ""small cubes"""
+scratch zone,Zona di prova,start of an animation's timeline,feminine
+frame,Terna,Partdown: a point with three axes,context: feminine; plural terne
+Fastener,Elemento di fissaggio,"plastic boss, library category",masculine
+Fastener Type,Tipo di vite,hole: the screw it is made for,masculine; the list holds only screws
+live preview,Anteprima dal vivo,general,feminine; not in tempo reale
+Check All,Verifica tutto,builds every configuration,Check Again = Verifica di nuovo
+Mark as Unused,Contrassegna come non utilizzato,schematic: a pin,
+fiducial,Marcatore fiduciale,PCB: mark for the placing machine,masculine
+crystal,Quarzo,electronic part,masculine; the material = Cristallo di quarzo
+pin header,Connettore a pin,electronic part,masculine; female header = Connettore femmina
+Display Through,Visibile attraverso,canvas,
+Calibrate,Calibra,canvas,
+Mitered,Ad angolo vivo,corner type of an extension,
+Full Length,A tutta lunghezza,thread; tangent edges in a drawing,invariable
+Split Shelled Body,Dividi corpo con guscio,Silhouette Split,
+multiple threads,Filetti multipli,threads side by side on one screw,"masculine; here filetto, not filettatura"
+Rolled,Arrotolato,hem type,"agrees with ""orlo"""
+Tear,A strappo,bend relief shape,
+Relief Remnant,Residuo scarico,sheet metal rule,masculine
+Flat Lines,Linee piatte,display mode of FreeCAD,feminine plural
+Next:,Ora:,hint: what to do now,"not Poi, Avanti, Prossimo passo"

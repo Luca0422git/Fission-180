@@ -25,6 +25,7 @@ Move of bodies (move.FORMULA_PROPS, move.follow_formulas).
 import FreeCAD as App
 
 from . import bodies, merge_faces, move, stood
+from .i18n import tjoin, tr
 
 TYPE = "PartDesign::FeaturePython"
 FISSION180_TYPE = "MoveFace"
@@ -118,16 +119,19 @@ def _still_joined(solid, moved, faces, place):
 
 
 def _one_solid(base, result, what, refine=True):
+    """`what` moved: "hole", "boss" or "faces"."""
     solids = bodies.solids_of(result)
     if not solids:
-        raise MoveFaceError("Moving the faces there would remove the whole body.")
+        raise MoveFaceError(tr("Moving the faces there would remove the whole body."))
     if len(solids) > max(1, len(bodies.solids_of(base))):
-        raise MoveFaceError(
-            "Moving %s there would leave the part in pieces. Move it less far." % what
-        )
+        if what == "hole":
+            raise MoveFaceError(tr("Moving the hole there would leave the part in pieces. Move it less far."))
+        if what == "boss":
+            raise MoveFaceError(tr("Moving the boss there would leave the part in pieces. Move it less far."))
+        raise MoveFaceError(tr("Moving the faces there would leave the part in pieces. Move it less far."))
     out = bodies.as_result(solids, refine=refine)
     if not out.isValid():
-        raise MoveFaceError("Moving the faces gave an invalid solid. Try another move.")
+        raise MoveFaceError(tr("Moving the faces gave an invalid solid. Try another move."))
     return out
 
 
@@ -153,7 +157,7 @@ def move_faces(shape, faces, place, report=None):
     from .pattern_core import PatternError
 
     if not faces:
-        raise MoveFaceError("Select the faces to move.")
+        raise MoveFaceError(tr("Select the faces to move."))
     if move.is_identity(place):
         return shape.copy()
     if not shape.Solids:
@@ -170,19 +174,19 @@ def move_faces(shape, faces, place, report=None):
         try:
             if how == "cut":  # a hole or a pocket: filled where it was, cut where it goes
                 result = shape.fuse(solid).cut(moved)
-                what = "the hole"
+                what = "hole"
             else:  # a boss: cut away where it was, joined where it goes
                 result = shape.cut(solid).fuse(moved)
-                what = "the boss"
+                what = "boss"
         except Exception as exc:
-            raise MoveFaceError("The kernel could not move the faces there: %s" % exc)
+            raise MoveFaceError(tr("The kernel could not move the faces there: {error}", error=exc))
         return _one_solid(shape, result, what)
     shape, faces = _on_planes(shape, faces)
     flat = [f for f in faces if f.Surface.TypeId == "Part::GeomPlane"]
     if len(flat) != len(faces):
         raise MoveFaceError(
-            "Only flat faces, or every face of a hole, a pocket or a boss, can be moved. Pick "
-            "all the faces of the feature, or flat faces."
+            tr("Only flat faces, or every face of a hole, a pocket or a boss, can be moved. Pick "
+            "all the faces of the feature, or flat faces.")
         )
     points = [_inner_point(f) for f in faces]
     result = shape
@@ -198,7 +202,7 @@ def move_faces(shape, faces, place, report=None):
         except replace_face.ReplaceFaceError as exc:
             raise MoveFaceError(str(exc))
     # (replace() merged the faces; merging again left the slanted end of a hole's wall broken)
-    return _one_solid(shape, result, "the faces", refine=False)
+    return _one_solid(shape, result, "faces", refine=False)
 
 
 def _move_open(shape, faces, place):
@@ -209,8 +213,8 @@ def _move_open(shape, faces, place):
 
     if any(f.Surface.TypeId != "Part::GeomPlane" for f in faces):
         raise MoveFaceError(
-            "On a surface body only flat faces can be moved this way. Move the whole body "
-            "(Move Object Bodies), or push a curved face with Press Pull."
+            tr("On a surface body only flat faces can be moved this way. Move the whole body "
+            "(Move Object Bodies), or push a curved face with Press Pull.")
         )
     points = [_inner_point(f) for f in faces]
     result = shape
@@ -246,9 +250,11 @@ class MoveFaceFeature:
                 return True
             return False
 
+        # no-tr: begin (what FreeCAD keeps with the property)
         add("App::PropertyLinkSub", "Faces", "The faces moved")
         add("App::PropertyPlacement", "Movement", "The movement, in design coordinates")
         if add("App::PropertyBool", "Refine", "Merge faces that end up in one plane"):
+        # no-tr: end
             obj.Refine = True
         bodies.mark(obj, FISSION180_TYPE)
 
@@ -269,14 +275,14 @@ class MoveFaceFeature:
         move.follow_formulas(obj)  # a value that follows a parameter: the movement again
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Faces:
-            raise MoveFaceError("There is no solid or surface before this step.")
+            raise MoveFaceError(tr("There is no solid or surface before this step."))
         try:
             curves.refind(obj, ("Faces",))
         except Exception:
             pass
         link = obj.Faces
         if not link or not link[1]:
-            raise MoveFaceError("Select the faces to move.")
+            raise MoveFaceError(tr("Select the faces to move."))
         source, names = link[0], list(link[1])  # ("?Face3": lost; not any face of that number)
         body = bodies.body_of(obj)
         shape = bodies.global_shape(base)
@@ -290,12 +296,12 @@ class MoveFaceFeature:
                     faces.append(_matching_face(shape, _global_face(source, name)))
             except Exception:
                 raise MoveFaceError(
-                    "The face %s no longer exists (an earlier step changed the part). Edit "
-                    "the Move and pick the faces again." % name.lstrip("?")
+                    tr("The face {face} no longer exists (an earlier step changed the part). Edit "
+                    "the Move and pick the faces again.", face=name.lstrip("?"))
                 )
         notes = []
         result = move_faces(shape, faces, stood.as_meant(obj.Movement), notes)
-        self.note = " ".join(notes)  # shown by the dialog
+        self.note = tjoin(" ", notes)  # shown by the dialog
         obj.Shape = bodies.to_local(result, body)
         try:
             curves.remember(obj, ("Faces",))
@@ -317,7 +323,7 @@ def _matching_face(shape, face):
     point = _inner_point(face)
     found = _face_at(shape, point)
     if found is None or found.Surface.TypeId != face.Surface.TypeId:
-        raise MoveFaceError("A picked face is not on the part before this step.")
+        raise MoveFaceError(tr("A picked face is not on the part before this step."))
     return found
 
 
@@ -366,7 +372,7 @@ def build_all(options, steps=None, name="Move"):
     for source, names in groups(options):
         body = bodies.body_of(source)
         if body is None:
-            raise MoveFaceError("The faces must be faces of a body.")
+            raise MoveFaceError(tr("The faces must be faces of a body."))
         one = dict(options, faces=(source, names), more_faces=[])
         result.append(build(one, have.pop(body.Name, None), name))
     for step in have.values():
@@ -393,7 +399,7 @@ def read_all(feature):
 def check(options):
     faces = options.get("faces")
     if not faces or not faces[1]:
-        raise move.NeedsPick("Select the faces to move.")
+        raise move.NeedsPick(tr("Select the faces to move."))
     move.transform(options)  # raises NeedsPick while an axis or a point is still missing
 
 
@@ -404,7 +410,7 @@ def build(options, feature=None, name="Move"):
     source, names = options["faces"]
     body = bodies.body_of(source)
     if body is None:
-        raise MoveFaceError("The faces must be faces of a body.")
+        raise MoveFaceError(tr("The faces must be faces of a body."))
     if feature is not None and bodies.alive(feature) and bodies.body_of(feature) is not body:
         bodies.remove_step(feature)
         feature = None

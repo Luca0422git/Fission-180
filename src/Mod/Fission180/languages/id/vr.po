@@ -1,0 +1,998 @@
+# Fission 180 in Indonesian (Bahasa Indonesia): vr.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/android_update.py
+#: fission180/command_options.py
+#: fission180/electronics_library_ui.py
+#: fission180/electronics_pcb_dialogs.py
+msgid "OK"
+msgstr "OK"
+
+#: fission180/android_update_core.py
+msgid "Could not reach GitHub, so Fission 180 could not look for updates. Check the internet connection."
+msgstr "Tidak dapat menghubungi GitHub, jadi Fission 180 tidak dapat memeriksa pembaruan. Periksa koneksi internet."
+
+#: fission180/android_update_core.py
+#: fission180/update_ui.py
+msgid "Could not read GitHub's answer, so Fission 180 could not look for updates. Try again later."
+msgstr "Jawaban GitHub tidak dapat dibaca, jadi Fission 180 tidak dapat memeriksa pembaruan. Coba lagi nanti."
+
+#: fission180/android_update_core.py
+#: fission180/update_ui.py
+msgid "Fission 180 is already checking. Wait a moment."
+msgstr "Fission 180 sedang memeriksa. Tunggu sebentar."
+
+#: fission180/android_update_core.py
+#: fission180/update_core.py
+msgid "Fission 180 update"
+msgstr "Pembaruan Fission 180"
+
+#: fission180/android_update_core.py
+msgid "Fission 180 {installed} is up to date."
+msgstr "Fission 180 {installed} sudah versi terbaru."
+
+#: fission180/android_update_core.py
+msgid "Fission 180 {version} is out."
+msgstr "Fission 180 {version} sudah dirilis."
+
+#: fission180/android_update_core.py
+msgid "GitHub is limiting requests right now, so Fission 180 could not look for updates. Try again in an hour."
+msgstr "GitHub sedang membatasi permintaan, jadi Fission 180 tidak dapat memeriksa pembaruan. Coba lagi satu jam lagi."
+
+#: fission180/android_update_core.py
+#: fission180/update_core.py
+msgid "GitHub's answer could not be read."
+msgstr "Jawaban GitHub tidak dapat dibaca."
+
+#: fission180/android_update_core.py
+#: fission180/update_core.py
+msgid "GitHub's answer was not a list of releases."
+msgstr "Jawaban GitHub bukan daftar rilis."
+
+#: fission180/android_update_core.py
+#: fission180/home_update_ui.py
+#: fission180/update_ui.py
+#: fission180/versions_ui.py
+msgid "Later"
+msgstr "Nanti"
+
+#: fission180/android_update_core.py
+msgid "The browser is downloading Fission 180 {version}: open the download to install it over this app. Your designs and settings stay."
+msgstr "Peramban sedang mengunduh Fission 180 {version}: buka hasil unduhan untuk menginstalnya menimpa aplikasi ini. Desain dan setelan Anda tetap ada."
+
+#: fission180/android_update_core.py
+#: fission180/home_update_ui.py
+#: fission180/ribbon_ui.py
+#: fission180/update_ui.py
+msgid "Update now"
+msgstr "Perbarui sekarang"
+
+#: fission180/android_update_core.py
+msgid "You have {installed}."
+msgstr "Anda memakai {installed}."
+
+#: fission180/neon_boot.py
+msgid "ARMED"
+msgstr "SIAGA"
+
+#: fission180/neon_boot.py
+msgid "CHARGED"
+msgstr "TERISI"
+
+#: fission180/neon_boot.py
+msgid "CLICK OR PRESS ANY KEY TO SKIP"
+msgstr "KLIK ATAU TEKAN TOMBOL APA SAJA UNTUK MELEWATI"
+
+#: fission180/neon_boot.py
+msgid "CONSTRAINT SOLVER"
+msgstr "SOLVER BATASAN"
+
+#: fission180/neon_boot.py
+msgid "FISSION//180 CORE"
+msgstr "INTI FISSION//180"
+
+#: fission180/neon_boot.py
+msgid "GEOMETRY KERNEL"
+msgstr "KERNEL GEOMETRI"
+
+#: fission180/neon_boot.py
+msgid "INITIALISING WORKSPACE"
+msgstr "MENYIAPKAN RUANG KERJA"
+
+#: fission180/neon_boot.py
+msgid "LINKED"
+msgstr "TERHUBUNG"
+
+#: fission180/neon_boot.py
+msgid "NEON LATTICE"
+msgstr "LATTICE NEON"
+
+#: fission180/neon_boot.py
+msgid "ONLINE"
+msgstr "ONLINE"
+
+#: fission180/neon_boot.py
+msgid "READY"
+msgstr "SIAP"
+
+#: fission180/neon_boot.py
+#: fission180/vr_menus_core.py
+msgid "WORKSPACE"
+msgstr "RUANG KERJA"
+
+#: fission180/neon_palette.py
+msgid "amber, after old amber terminals"
+msgstr "kuning ambar, seperti terminal ambar lama"
+
+#: fission180/neon_palette.py
+msgid "aqua and violet, after Ghost in the Shell"
+msgstr "akua dan ungu, terinspirasi Ghost in the Shell"
+
+#: fission180/neon_palette.py
+msgid "blood red and steel, after Cyberpunk 2077's corporation"
+msgstr "merah darah dan baja, terinspirasi korporasi di Cyberpunk 2077"
+
+#: fission180/neon_palette.py
+msgid "cyan and orange, after Tron: Legacy"
+msgstr "sian dan jingga, terinspirasi Tron: Legacy"
+
+#: fission180/neon_palette.py
+msgid "falling-code green, after The Matrix"
+msgstr "hijau hujan kode, terinspirasi The Matrix"
+
+#: fission180/neon_palette.py
+msgid "gold and orange, after Deus Ex"
+msgstr "emas dan jingga, terinspirasi Deus Ex"
+
+#: fission180/neon_palette.py
+msgid "hot pink and cyan, the classic cyberpunk pair"
+msgstr "merah muda terang dan sian, pasangan klasik cyberpunk"
+
+#: fission180/neon_palette.py
+msgid "magenta and sunset orange, synthwave"
+msgstr "magenta dan jingga senja, synthwave"
+
+#: fission180/neon_palette.py
+msgid "magenta and teal, after Judy of Cyberpunk 2077"
+msgstr "magenta dan toska, terinspirasi Judy dari Cyberpunk 2077"
+
+#: fission180/neon_palette.py
+msgid "neon red and cyan-blue, after V of Cyberpunk 2077"
+msgstr "merah neon dan biru sian, terinspirasi V dari Cyberpunk 2077"
+
+#: fission180/neon_palette.py
+msgid "Night City"
+msgstr "Night City"
+
+#: fission180/neon_palette.py
+msgid "orange haze and teal, after Blade Runner 2049"
+msgstr "kabut jingga dan toska, terinspirasi Blade Runner 2049"
+
+#: fission180/neon_palette.py
+msgid "phosphor green, after Fallout"
+msgstr "hijau fosfor, terinspirasi Fallout"
+
+#: fission180/neon_palette.py
+msgid "pink and aqua, after Hotline Miami"
+msgstr "merah muda dan akua, terinspirasi Hotline Miami"
+
+#: fission180/neon_palette.py
+msgid "pink and cyan, vaporwave"
+msgstr "merah muda dan sian, vaporwave"
+
+#: fission180/neon_palette.py
+msgid "red and blue, after Stranger Things"
+msgstr "merah dan biru, terinspirasi Stranger Things"
+
+#: fission180/neon_palette.py
+msgid "red and sky blue, after Akira"
+msgstr "merah dan biru langit, terinspirasi Akira"
+
+#: fission180/neon_palette.py
+msgid "Red Pill"
+msgstr "Pil Merah"
+
+#: fission180/neon_palette.py
+msgid "The Grid"
+msgstr "The Grid"
+
+#: fission180/neon_palette.py
+msgid "Upside Down"
+msgstr "Dunia Terbalik"
+
+#: fission180/neon_palette.py
+msgid "yellow and electric blue, after Johnny of Cyberpunk 2077"
+msgstr "kuning dan biru elektrik, terinspirasi Johnny dari Cyberpunk 2077"
+
+#: fission180/neon_prefs_core.py
+msgid "A colour set called {name} exists already."
+msgstr "Set warna bernama {name} sudah ada."
+
+#: fission180/neon_prefs_core.py
+msgid "A faint curved-screen shade at the window's edges."
+msgstr "Bayangan tipis seperti layar cembung di tepi jendela."
+
+#: fission180/neon_prefs_core.py
+msgid "A soft halo around frames, lines and the active controls."
+msgstr "Halo lembut di sekeliling bingkai, garis, dan kontrol yang aktif."
+
+#: fission180/neon_prefs_core.py
+msgid "Alert"
+msgstr "Peringatan"
+
+#: fission180/neon_prefs_core.py
+msgid "Choose the colour set to rename."
+msgstr "Pilih set warna yang akan diganti namanya."
+
+#: fission180/neon_prefs_core.py
+msgid "Custom (based on {name})"
+msgstr "Kustom (berdasarkan {name})"
+
+#: fission180/neon_prefs_core.py
+msgctxt "the window's look"
+msgid "Dark"
+msgstr "Gelap"
+
+#: fission180/neon_prefs_core.py
+msgid "Fine horizontal lines, like an old monitor."
+msgstr "Garis horizontal halus, seperti monitor lama."
+
+#: fission180/neon_prefs_core.py
+msgid "Glitch"
+msgstr "Glitch"
+
+#: fission180/neon_prefs_core.py
+msgctxt "a soft halo round lines on the screen"
+msgid "Glow"
+msgstr "Pendaran"
+
+#: fission180/neon_prefs_core.py
+msgctxt "the window's look"
+msgid "Light"
+msgstr "Terang"
+
+#: fission180/neon_prefs_core.py
+msgid "Now and then a short flicker; never while you drag, pick or type."
+msgstr "Sesekali berkedip singkat; tidak pernah saat Anda menyeret, memilih, atau mengetik."
+
+#: fission180/neon_prefs_core.py
+msgctxt "the lines along the edges of a body in the 3D view"
+msgid "Outline"
+msgstr "Garis Tepi"
+
+#: fission180/neon_prefs_core.py
+msgid "Primary"
+msgstr "Primer"
+
+#: fission180/neon_prefs_core.py
+msgid "Scan lines"
+msgstr "Garis pindai"
+
+#: fission180/neon_prefs_core.py
+msgid "Secondary"
+msgstr "Sekunder"
+
+#: fission180/neon_prefs_core.py
+msgid "The edges of bodies in the 3D view (the same as Primary until you set it)."
+msgstr "Tepi bodi di tampilan 3D (sama dengan Primer sampai Anda mengaturnya)."
+
+#: fission180/neon_prefs_core.py
+msgid "The main glow: frames, the active tab, the focused field, selected rows."
+msgstr "Cahaya utama: bingkai, tab aktif, isian yang sedang dipakai, baris terpilih."
+
+#: fission180/neon_prefs_core.py
+msgid "The near-black ground of the panels and the 3D view."
+msgstr "Dasar hampir hitam untuk panel dan tampilan 3D."
+
+#: fission180/neon_prefs_core.py
+msgid "The second accent: hover, icon accents, timeline markers, progress."
+msgstr "Aksen kedua: penunjuk di atas tombol, aksen ikon, penanda linimasa, kemajuan."
+
+#: fission180/neon_prefs_core.py
+msgid "The words. Kept readable on the background whatever you pick."
+msgstr "Tulisan. Dijaga tetap terbaca di atas latar belakang apa pun pilihan Anda."
+
+#: fission180/neon_prefs_core.py
+msgid "Type a colour like {example}."
+msgstr "Ketik warna seperti {example}."
+
+#: fission180/neon_prefs_core.py
+msgid "Type the new name first."
+msgstr "Ketik nama barunya dahulu."
+
+#: fission180/neon_prefs_core.py
+msgid "Warnings and errors: hazard stripes, error boxes."
+msgstr "Peringatan dan kesalahan: garis bahaya, kotak kesalahan."
+
+#: fission180/neon_prefs_core.py
+msgid "{typed} is not a colour: type # and six of 0-9 / a-f, like {example}."
+msgstr "{typed} bukan warna: ketik # dan enam karakter dari 0-9 / a-f, seperti {example}."
+
+#: fission180/neon_prefs_ui.py
+msgid "// colours: {name}"
+msgstr "// warna: {name}"
+
+#: fission180/neon_prefs_ui.py
+msgid "3D view"
+msgstr "Tampilan 3D"
+
+#: fission180/neon_prefs_ui.py
+msgid "A colour set called {name} exists already. Replace its colours with the ones in use?"
+msgstr "Set warna bernama {name} sudah ada. Ganti warnanya dengan warna yang sedang dipakai?"
+
+#: fission180/neon_prefs_ui.py
+msgid "A faint bright band that runs down the screen now and then."
+msgstr "Pita terang samar yang sesekali bergerak turun di layar."
+
+#: fission180/neon_prefs_ui.py
+msgid "A name for your colours"
+msgstr "Nama untuk warna Anda"
+
+#: fission180/neon_prefs_ui.py
+msgid "A short start-up animation when Fission 180 opens in Neon Lights (any key or click skips it)."
+msgstr "Animasi singkat saat Fission 180 dibuka dengan Lampu Neon (tombol apa saja atau klik melewatinya)."
+
+#: fission180/neon_prefs_ui.py
+msgid "All the effects below on or off at once."
+msgstr "Semua efek di bawah diaktifkan atau dinonaktifkan sekaligus."
+
+#: fission180/neon_prefs_ui.py
+msgid "Animated Home"
+msgstr "Beranda beranimasi"
+
+#: fission180/neon_prefs_ui.py
+msgid "Based on {preset}"
+msgstr "Berdasarkan {preset}"
+
+#: fission180/neon_prefs_ui.py
+msgid "Based on {preset} with your own colours"
+msgstr "Berdasarkan {preset} dengan warna Anda sendiri"
+
+#: fission180/neon_prefs_ui.py
+msgid "Bodies as see-through glowing wireframes, like a hologram (display only: nothing in the design changes)."
+msgstr "Bodi sebagai rangka kawat menyala yang tembus pandang, seperti hologram (hanya tampilan: tidak ada yang berubah pada desain)."
+
+#: fission180/neon_prefs_ui.py
+msgid "Boot-up sequence"
+msgstr "Animasi pembuka"
+
+#: fission180/neon_prefs_ui.py
+msgid "Choose the colour set to delete."
+msgstr "Pilih set warna yang akan dihapus."
+
+#: fission180/neon_prefs_ui.py
+msgid "Colours"
+msgstr "Warna"
+
+#: fission180/neon_prefs_ui.py
+msgid "Delete the colour set {name}? This cannot be undone."
+msgstr "Hapus set warna {name}? Tindakan ini tidak dapat diurungkan."
+
+#: fission180/neon_prefs_ui.py
+msgid "Effects over the 3D view"
+msgstr "Efek di atas tampilan 3D"
+
+#: fission180/neon_prefs_ui.py
+msgid "Extras"
+msgstr "Tambahan"
+
+#: fission180/neon_prefs_ui.py
+msgid "Hologram bodies"
+msgstr "Bodi hologram"
+
+#: fission180/neon_prefs_ui.py
+msgid "Home's background moves gently (the grid and scan lines)."
+msgstr "Latar belakang Beranda bergerak perlahan (kisi dan garis pindai)."
+
+#: fission180/neon_prefs_ui.py
+msgid "How strong the effects are over the 3D view, where you model (kept lower so fine edges stay clear)."
+msgstr "Seberapa kuat efek di atas tampilan 3D, tempat Anda membuat model (dijaga lebih rendah agar tepi halus tetap jelas)."
+
+#: fission180/neon_prefs_ui.py
+msgid "In use: {title}. Hover a preset to see what it is named after."
+msgstr "Dipakai: {title}. Arahkan penunjuk ke prasetel untuk melihat asal namanya."
+
+#: fission180/neon_prefs_ui.py
+msgid "Keep it"
+msgstr "Pertahankan"
+
+#: fission180/neon_prefs_ui.py
+msgid "Keep the colours in use under your own name, and come back to them with a click."
+msgstr "Simpan warna yang dipakai dengan nama Anda sendiri, dan kembali ke warna itu dengan sekali klik."
+
+#: fission180/neon_prefs_ui.py
+msgid "Moving scan band"
+msgstr "Pita pindai bergerak"
+
+#: fission180/neon_prefs_ui.py
+#: fission180/prefs_core.py
+msgid "Neon Lights"
+msgstr "Lampu Neon"
+
+#: fission180/neon_prefs_ui.py
+msgid "Over the 3D view"
+msgstr "Di atas tampilan 3D"
+
+#: fission180/neon_prefs_ui.py
+msgid "Pick a colour"
+msgstr "Pilih warna"
+
+#: fission180/neon_prefs_ui.py
+msgid "Pick the {name} colour. {tip}"
+msgstr "Pilih warna {name}. {tip}"
+
+#: fission180/neon_prefs_ui.py
+msgid "Presets"
+msgstr "Prasetel"
+
+#: fission180/neon_prefs_ui.py
+msgid "Reset to preset"
+msgstr "Reset ke prasetel"
+
+#: fission180/neon_prefs_ui.py
+#: fission180/qt_words.py
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Save"
+msgstr "Simpan"
+
+#: fission180/neon_prefs_ui.py
+msgid "Screen effects"
+msgstr "Efek layar"
+
+#: fission180/neon_prefs_ui.py
+msgid "Short soft sounds for clicks, opening panels and finishing commands."
+msgstr "Suara pendek dan lembut untuk klik, pembukaan panel, dan penyelesaian perintah."
+
+#: fission180/neon_prefs_ui.py
+msgid "Switch to Neon Lights"
+msgstr "Beralih ke Lampu Neon"
+
+#: fission180/neon_prefs_ui.py
+msgid "The chosen set gets the name typed on the left."
+msgstr "Set yang dipilih mendapat nama yang diketik di sebelah kiri."
+
+#: fission180/neon_prefs_ui.py
+msgid "The {name} colour as #rrggbb (Enter to use it)."
+msgstr "Warna {name} sebagai #rrggbb (Enter untuk memakainya)."
+
+#: fission180/neon_prefs_ui.py
+msgid "These settings are for the Neon Lights look (a cyberpunk window in colours you choose). The look in use now is {look}."
+msgstr "Setelan ini untuk tampilan Lampu Neon (jendela cyberpunk dengan warna pilihan Anda). Tampilan yang dipakai sekarang adalah {look}."
+
+#: fission180/neon_prefs_ui.py
+msgid "Type a name for your colours first."
+msgstr "Ketik nama untuk warna Anda dahulu."
+
+#: fission180/neon_prefs_ui.py
+msgid "UI sounds"
+msgstr "Suara antarmuka"
+
+#: fission180/neon_prefs_ui.py
+msgctxt "loudness"
+msgid "Volume"
+msgstr "Volume"
+
+#: fission180/neon_prefs_ui.py
+#: fission180/properties_ui.py
+#: fission180/simulation_results.py
+#: fission180/simulation_studies_core.py
+msgid "Yes"
+msgstr "Ya"
+
+#: fission180/neon_prefs_ui.py
+msgid "Your colour sets"
+msgstr "Set warna Anda"
+
+#: fission180/neon_prefs_ui.py
+msgid "Your own colours go; the preset's come back."
+msgstr "Warna Anda sendiri hilang; warna prasetel kembali."
+
+#: fission180/neon_prefs_ui.py
+msgid "Your Text colour is too faint on this Background: the look shows it a little brighter so words stay readable."
+msgstr "Warna Teks Anda terlalu samar di atas Latar Belakang ini: warnanya ditampilkan sedikit lebih terang agar tulisan tetap terbaca."
+
+#: fission180/neon_prefs_ui.py
+msgid "{effect} strength"
+msgstr "Kekuatan {effect}"
+
+#: fission180/neon_prefs_ui.py
+msgid "{name} colour"
+msgstr "Warna {name}"
+
+#: fission180/neon_prefs_ui.py
+msgid "▸ More"
+msgstr "▸ Lainnya"
+
+#: fission180/neon_prefs_ui.py
+msgid "▾ More"
+msgstr "▾ Lainnya"
+
+#: fission180/quest_android_core.py
+msgid "(VR said: {detail})"
+msgstr "(Pesan VR: {detail})"
+
+#: fission180/quest_android_core.py
+msgid "Designs are saved in Fission's own folder on this device, not in {folder} ({reason}). Android deletes that folder when Fission 180 is uninstalled. To keep designs in the shared Documents folder, turn on {setting}, then start Fission 180 again."
+msgstr "Desain disimpan di folder milik Fission sendiri di perangkat ini, bukan di {folder} ({reason}). Android menghapus folder itu saat Fission 180 dihapus instalannya. Untuk menyimpan desain di folder Documents bersama, aktifkan {setting}, lalu mulai ulang Fission 180."
+
+#: fission180/quest_android_core.py
+msgid "Designs: {folder}"
+msgstr "Desain: {folder}"
+
+#: fission180/quest_android_core.py
+msgid "Fission 180 has no all-files access"
+msgstr "Fission 180 tidak memiliki akses ke semua file"
+
+#: fission180/quest_android_core.py
+msgid "Fission 180 {version} is starting."
+msgstr "Fission 180 {version} sedang dimulai."
+
+#: fission180/quest_android_core.py
+msgid "Fission 180 {version} started."
+msgstr "Fission 180 {version} telah dimulai."
+
+#: fission180/quest_android_core.py
+msgid "On a phone or tablet Fission 180 opens its own window next (flat mode); on a headset it shows itself only in VR."
+msgstr "Di ponsel atau tablet, Fission 180 selanjutnya membuka jendelanya sendiri (mode datar); di headset, Fission 180 hanya tampil dalam VR."
+
+#: fission180/quest_android_core.py
+msgid "Settings > Apps > Fission 180 > All files access"
+msgstr "Setelan > Aplikasi > Fission 180 > Akses semua file"
+
+#: fission180/quest_android_core.py
+msgid "Start steps:"
+msgstr "Langkah mulai:"
+
+#: fission180/quest_android_core.py
+msgid "the shared Documents folder cannot be written"
+msgstr "folder Documents bersama tidak dapat ditulisi"
+
+#: fission180/quest_android_core.py
+msgid "the shared Documents folder cannot be written ({error})"
+msgstr "folder Documents bersama tidak dapat ditulisi ({error})"
+
+#: fission180/quest_android_core.py
+msgid "this build of Fission 180 has no VR module"
+msgstr "build Fission 180 ini tidak memiliki modul VR"
+
+#: fission180/quest_android_core.py
+msgid "this device has no VR runtime"
+msgstr "perangkat ini tidak memiliki runtime VR"
+
+#: fission180/quest_android_core.py
+msgid "this device has no VR runtime (it is not a VR headset)"
+msgstr "perangkat ini tidak memiliki runtime VR (bukan headset VR)"
+
+#: fission180/quest_android_core.py
+msgid "This device is not a VR headset: Fission 180 opens its own window when the start is done (flat mode)."
+msgstr "Perangkat ini bukan headset VR: Fission 180 membuka jendelanya sendiri setelah proses mulai selesai (mode datar)."
+
+#: fission180/quest_android_core.py
+msgid "VR could not start on this device: {problem}."
+msgstr "VR tidak dapat dimulai di perangkat ini: {problem}."
+
+#: fission180/quest_android_core.py
+msgid "VR did not say why"
+msgstr "VR tidak menyebutkan alasannya"
+
+#: fission180/quest_android_core.py
+msgid "{n} design saved earlier is still in Fission's own folder ({folder}), which Android deletes when Fission 180 is uninstalled: open it and save it into the shared Documents folder to keep it."
+msgid_plural "{n} designs saved earlier are still in Fission's own folder ({folder}), which Android deletes when Fission 180 is uninstalled: open each and save it into the shared Documents folder to keep it."
+msgstr[0] "{n} desain yang disimpan sebelumnya masih berada di folder milik Fission sendiri ({folder}), yang dihapus Android saat Fission 180 dihapus instalannya: buka setiap desain dan simpan ke folder Documents bersama agar tidak hilang."
+
+#: fission180/quest_mode_core.py
+msgid "Capture Image is not available on the Quest: {reason}, so the 3D view takes no pictures"
+msgstr "Ambil Gambar tidak tersedia di Quest: {reason}, jadi tampilan 3D tidak dapat mengambil gambar"
+
+#: fission180/quest_mode_core.py
+msgid "Esc in the View workspace"
+msgstr "Esc di ruang kerja Tampilan"
+
+#: fission180/quest_mode_core.py
+msgid "Export Everything writes no picture on the Quest ({reason}); the other files are written"
+msgstr "Ekspor Semua tidak menulis gambar di Quest ({reason}); berkas lainnya tetap ditulis"
+
+#: fission180/quest_mode_core.py
+msgid "on the Quest only VR may draw the design (one OpenGL context: VR's)"
+msgstr "di Quest hanya VR yang boleh menggambar desain (satu konteks OpenGL: milik VR)"
+
+#: fission180/quest_mode_core.py
+msgid "Publishing a video is not available on the Quest: {reason}, so the 3D view renders no frames"
+msgstr "Menerbitkan video tidak tersedia di Quest: {reason}, jadi tampilan 3D tidak me-render frame"
+
+#: fission180/quest_mode_core.py
+msgid "Quest: {what} does not end VR here (VR is the only screen on the Quest; ≡ > {command} ends Fission)"
+msgstr "Quest: {what} tidak mengakhiri VR di sini (VR adalah satu-satunya layar di Quest; ≡ > {command} mengakhiri Fission)"
+
+#: fission180/quest_mode_core.py
+msgid "Quit Fission 180"
+msgstr "Keluar dari Fission 180"
+
+#: fission180/quest_mode_core.py
+msgid "Saving a simulation animation is not available on the Quest: {reason}, so the 3D view renders no frames"
+msgstr "Menyimpan animasi simulasi tidak tersedia di Quest: {reason}, jadi tampilan 3D tidak me-render frame"
+
+#: fission180/quest_mode_core.py
+msgid "The simulation report has no pictures of the 3D view on the Quest ({reason})"
+msgstr "Laporan simulasi tidak memuat gambar tampilan 3D di Quest ({reason})"
+
+#: fission180/quest_mode_core.py
+msgid "the VR command or View's VR button"
+msgstr "perintah VR atau tombol VR di Tampilan"
+
+#: fission180/quest_mode_core.py
+msgid "{what}: not on the Quest ({reason})"
+msgstr "{what}: tidak tersedia di Quest ({reason})"
+
+#: fission180/quest_shell_core.py
+#: fission180/update_ui.py
+msgid "Check for Updates"
+msgstr "Periksa Pembaruan"
+
+#: fission180/quest_shell_core.py
+msgid "Fission 180 is updated with its new .apk: in the browser open {address}, download the newest .apk and open it to install it over this app. Your designs and settings stay."
+msgstr "Fission 180 diperbarui dengan .apk barunya: di peramban buka {address}, unduh .apk terbaru, lalu buka untuk menginstalnya menimpa aplikasi ini. Desain dan setelan Anda tetap ada."
+
+#: fission180/quest_shell_core.py
+msgid "On the Quest no folder window opens: it is in {folder}"
+msgstr "Di Quest tidak ada jendela folder yang terbuka: letaknya di {folder}"
+
+#: fission180/quest_shell_core.py
+msgid "On the Quest, Fission 180 is updated with its new .apk: in the headset's browser open {address}, download the newest .apk and open it to install it over this one. Your designs and settings stay."
+msgstr "Di Quest, Fission 180 diperbarui dengan .apk barunya: di peramban headset buka {address}, unduh .apk terbaru, lalu buka untuk menginstalnya menimpa versi ini. Desain dan setelan Anda tetap ada."
+
+#: fission180/quest_shell_core.py
+msgid "Simulation, Generative Design and Render are on the PC"
+msgstr "Simulasi, Desain Generatif, dan Render ada di PC"
+
+#: fission180/quest_shell_core.py
+msgid "Simulation, Generative Design and Render are on the PC: open this design there to use them (its studies and scene settings are kept)"
+msgstr "Simulasi, Desain Generatif, dan Render ada di PC: buka desain ini di sana untuk menggunakannya (studi dan setelan adegannya tetap tersimpan)"
+
+#: fission180/quest_shell_core.py
+msgid "≡  ›  Home, New or Open"
+msgstr "≡  ›  Beranda, Baru, atau Buka"
+
+#: fission180/quest_shell_core.py
+msgid "≡ is the menu button on your left controller"
+msgstr "≡ adalah tombol menu di kontroler kiri Anda"
+
+#: fission180/touchpad_core.py
+msgid "Reversed"
+msgstr "Terbalik"
+
+#: fission180/vr_ai_core.py
+#: fission180/vr_home.py
+msgid "Type it on the keyboard"
+msgstr "Ketik di keyboard"
+
+#: fission180/vr_app_core.py
+msgid "your headset's program did not answer ({code}). Start Virtual Desktop's streamer, SteamVR or Meta's PC app, put the headset on, and try again."
+msgstr "program headset Anda tidak menjawab ({code}). Jalankan Virtual Desktop Streamer, SteamVR, atau aplikasi PC Meta, kenakan headset, lalu coba lagi."
+
+#: fission180/vr_app_core.py
+msgid "your headset's program did not answer. Start Virtual Desktop's streamer, SteamVR or Meta's PC app, put the headset on, and try again."
+msgstr "program headset Anda tidak menjawab. Jalankan Virtual Desktop Streamer, SteamVR, atau aplikasi PC Meta, kenakan headset, lalu coba lagi."
+
+#: fission180/vr_beta.py
+msgid "Start VR"
+msgstr "Mulai VR"
+
+#: fission180/vr_beta.py
+msgid ""
+"VR shows your design in a VR headset at true size, with Fission 180's tools in your hands. It is a beta: it works, but it is not finished, and it has been tested on one setup only.\n"
+"\n"
+"Tested: a Meta Quest 3 through Virtual Desktop on Windows (Virtual Desktop's own OpenXR runtime, VDXR).\n"
+"Not tested yet: SteamVR, Quest Link and Windows Mixed Reality headsets. They may work; if yours does not, please tell us (Help > Report a Problem).\n"
+"Linux: only an X11 desktop works, not Wayland.\n"
+"\n"
+"Before you start: open your headset's PC app (for the Quest 3, the Virtual Desktop Streamer), put the headset on and connect it to this computer, then press Start VR."
+msgstr ""
+"VR menampilkan desain Anda di headset VR dengan ukuran sebenarnya, dengan alat Fission 180 di tangan Anda. Ini versi beta: berfungsi, tetapi belum selesai, dan baru diuji pada satu susunan perangkat.\n"
+"\n"
+"Diuji: Meta Quest 3 melalui Virtual Desktop di Windows (runtime OpenXR milik Virtual Desktop sendiri, VDXR).\n"
+"Belum diuji: SteamVR, Quest Link, dan headset Windows Mixed Reality. Semuanya mungkin berfungsi; jika headset Anda tidak, beri tahu kami (Bantuan > Laporkan Masalah).\n"
+"Linux: hanya desktop X11 yang berfungsi, bukan Wayland.\n"
+"\n"
+"Sebelum memulai: buka aplikasi PC headset Anda (untuk Quest 3, Virtual Desktop Streamer), kenakan headset dan hubungkan ke komputer ini, lalu tekan Mulai VR."
+
+#: fission180/vr_beta.py
+msgid "Your design in a VR headset, at true size; again to end VR. A beta: tested with a Meta Quest 3 through Virtual Desktop on Windows (start the Virtual Desktop Streamer first)."
+msgstr "Desain Anda di headset VR, dengan ukuran sebenarnya; klik lagi untuk mengakhiri VR. Versi beta: diuji dengan Meta Quest 3 melalui Virtual Desktop di Windows (jalankan Virtual Desktop Streamer dahulu)."
+
+#: fission180/vr_keyboard_core.py
+#: fission180/vr_keypad_core.py
+msgctxt "a key"
+msgid "Enter"
+msgstr "Enter"
+
+#: fission180/vr_keyboard_core.py
+msgctxt "a key"
+msgid "Esc"
+msgstr "Esc"
+
+#: fission180/vr_keyboard_core.py
+msgctxt "a key"
+msgid "Hide"
+msgstr "Sembunyikan"
+
+#: fission180/vr_keyboard_core.py
+#: fission180/vr_keypad_core.py
+msgctxt "a key"
+msgid "Next"
+msgstr "Berikutnya"
+
+#: fission180/vr_keypad_core.py
+msgctxt "a key"
+msgid "unit"
+msgstr "satuan"
+
+#: fission180/vr_menus.py
+msgid "Fission 180 is still working: wait for it, or press Cancel."
+msgstr "Fission 180 masih bekerja: tunggu sampai selesai, atau tekan Batal."
+
+#: fission180/vr_menus_core.py
+msgid "AI panel"
+msgstr "Panel AI"
+
+#: fission180/vr_menus_core.py
+msgid "As is"
+msgstr "Apa Adanya"
+
+#: fission180/vr_menus_core.py
+msgctxt "move backwards"
+msgid "Back"
+msgstr "Mundur"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgid "Black"
+msgstr "Hitam"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgid "Blue"
+msgstr "Biru"
+
+#: fission180/vr_menus_core.py
+msgid "City"
+msgstr "Kota"
+
+#: fission180/vr_menus_core.py
+msgid "Close VR"
+msgstr "Tutup VR"
+
+#: fission180/vr_menus_core.py
+msgid "CONTROLLER POSITION"
+msgstr "POSISI KONTROLER"
+
+#: fission180/vr_menus_core.py
+msgid "CONTROLLER SIZE"
+msgstr "UKURAN KONTROLER"
+
+#: fission180/vr_menus_core.py
+msgid "Display & grid"
+msgstr "Tampilan & kisi"
+
+#: fission180/vr_menus_core.py
+msgid "DISPLAY & GRID"
+msgstr "TAMPILAN & KISI"
+
+#: fission180/vr_menus_core.py
+msgid "DRAW STYLE"
+msgstr "GAYA GAMBAR"
+
+#: fission180/vr_menus_core.py
+msgid "FILE"
+msgstr "BERKAS"
+
+#: fission180/vr_menus_core.py
+msgid "Flat lines"
+msgstr "Flat Lines"
+
+#: fission180/vr_menus_core.py
+msgctxt "move forwards"
+msgid "Forward"
+msgstr "Maju"
+
+#: fission180/vr_menus_core.py
+msgid "Fwd {distance} cm"
+msgstr "Maju {distance} cm"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgid "Gradient"
+msgstr "Gradien"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgid "Green"
+msgstr "Hijau"
+
+#: fission180/vr_menus_core.py
+msgid "GREEN SCREEN"
+msgstr "LAYAR HIJAU"
+
+#: fission180/vr_menus_core.py
+msgid "Hidden line"
+msgstr "Garis Tersembunyi"
+
+#: fission180/vr_menus_core.py
+msgctxt "move up"
+msgid "Higher"
+msgstr "Naikkan"
+
+#: fission180/vr_menus_core.py
+msgid "Hologram"
+msgstr "Hologram"
+
+#: fission180/vr_menus_core.py
+msgid "Keep the picture moving while Fission computes"
+msgstr "Jaga gambar tetap bergerak selama Fission menghitung"
+
+#: fission180/vr_menus_core.py
+msgctxt "green screen: the headset makes the chosen colour see-through"
+msgid "Keying"
+msgstr "Keying"
+
+#: fission180/vr_menus_core.py
+msgid "Keying off: a plain dark void"
+msgstr "Keying nonaktif: ruang kosong gelap polos"
+
+#: fission180/vr_menus_core.py
+msgid "Keying off: passthrough shows your room"
+msgstr "Keying nonaktif: passthrough menampilkan ruangan Anda"
+
+#: fission180/vr_menus_core.py
+msgctxt "move down"
+msgid "Lower"
+msgstr "Turunkan"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgid "Magenta"
+msgstr "Magenta"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgctxt "strength"
+msgid "Normal"
+msgstr "Normal"
+
+#: fission180/vr_menus_core.py
+msgid "Nothing yet: refusals, tool prompts and problems are listed here."
+msgstr "Belum ada apa-apa: penolakan, petunjuk alat, dan masalah dicantumkan di sini."
+
+#: fission180/vr_menus_core.py
+msgid "Passthrough"
+msgstr "Passthrough"
+
+#: fission180/vr_menus_core.py
+msgid "Passthrough: see your room"
+msgstr "Passthrough: lihat ruangan Anda"
+
+#: fission180/vr_menus_core.py
+msgid "PICTURE"
+msgstr "GAMBAR"
+
+#: fission180/vr_menus_core.py
+msgid "Reset to true size"
+msgstr "Reset ke ukuran sebenarnya"
+
+#: fission180/vr_menus_core.py
+msgid "Set Virtual Desktop's green screen to these numbers"
+msgstr "Atur layar hijau Virtual Desktop ke nilai ini"
+
+#: fission180/vr_menus_core.py
+msgid "SKYBOX"
+msgstr "SKYBOX"
+
+#: fission180/vr_menus_core.py
+msgctxt "against the hand's shaking"
+msgid "SMOOTHING"
+msgstr "PENSTABILAN"
+
+#: fission180/vr_menus_core.py
+#: fission180/vr_settings_core.py
+msgctxt "strength"
+msgid "Strong"
+msgstr "Kuat"
+
+#: fission180/vr_menus_core.py
+msgid "TOOLBAR"
+msgstr "BILAH ALAT"
+
+#: fission180/vr_menus_core.py
+msgid "Up {distance} cm"
+msgstr "Naik {distance} cm"
+
+#: fission180/vr_menus_core.py
+msgid "VR settings"
+msgstr "Setelan VR"
+
+#: fission180/vr_menus_core.py
+msgid "YOUR ROOM"
+msgstr "RUANGAN ANDA"
+
+#: fission180/vr_menus_core.py
+msgid "‹ Back"
+msgstr "‹ Kembali"
+
+#: fission180/vr_menus_core.py
+msgid "⚠ Near the key in this look: {colours}"
+msgstr "⚠ Mendekati warna kunci pada tampilan ini: {colours}"
+
+#: fission180/vr_messages_core.py
+msgid "A step"
+msgstr "Sebuah langkah"
+
+#: fission180/vr_messages_core.py
+msgid "{n} more step failed too."
+msgid_plural "{n} more steps failed too."
+msgstr[0] "{n} langkah lain juga gagal."
+
+#: fission180/vr_messages_core.py
+msgid "{step} failed."
+msgstr "{step} gagal."
+
+#: fission180/vr_messages_core.py
+msgid "{step} failed: {reason}."
+msgstr "{step} gagal: {reason}."
+
+#: fission180/vr_settings_core.py
+msgid "Fission closed last time while it kept the picture moving. That is off now, until the next version or until you switch it on again on the VR page"
+msgstr "Terakhir kali Fission tertutup saat menjaga gambar tetap bergerak. Fitur itu sekarang nonaktif, sampai versi berikutnya atau sampai Anda mengaktifkannya lagi di halaman VR"
+
+#: fission180/vr_settings_core.py
+msgid "Geometric city"
+msgstr "Kota geometris"
+
+#: fission180/vr_settings_core.py
+msgid "Passthrough stopped: the headset cannot show your room right now"
+msgstr "Passthrough berhenti: headset tidak dapat menampilkan ruangan Anda saat ini"
+
+#: fission180/vr_settings_core.py
+msgid "The picture is kept moving from the next start of VR"
+msgstr "Gambar akan dijaga tetap bergerak mulai saat VR dijalankan berikutnya"
+
+#: fission180/vr_settings_core.py
+msgid "White"
+msgstr "Putih"
+
+#: fission180/vr_view.py
+msgid "Open a design first: VR shows the design in front."
+msgstr "Buka desain dahulu: VR menampilkan desain yang ada di depan."
+
+#: fission180/vr_view.py
+msgid "This build of Fission 180 has no VR support."
+msgstr "Build Fission 180 ini tidak memiliki dukungan VR."
+
+#: fission180/vr_view.py
+msgid "VR could not get OpenGL: {error}"
+msgstr "VR tidak dapat memperoleh OpenGL: {error}"
+
+#: fission180/vr_view.py
+msgid "VR did not start: {reason}"
+msgstr "VR tidak dimulai: {reason}"
+
+#: fission180/vr_windows.py
+msgid ""
+"Open a design to see\n"
+"its browser and timeline"
+msgstr ""
+"Buka desain untuk melihat\n"
+"penjelajah dan linimasanya"
+
+#: fission180/vr_windows.py
+msgid "Type the name on the keyboard"
+msgstr "Ketik nama di keyboard"

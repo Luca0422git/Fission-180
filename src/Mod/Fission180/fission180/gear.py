@@ -17,6 +17,7 @@ import FreeCAD as App
 from . import gear_core as core
 from . import primitives, stood
 from .primitives import PrimitiveError
+from .i18n import tr
 
 META = "Fission180Gear"
 KIND = "Gear"
@@ -60,6 +61,7 @@ class GearProfile:
                 return True
             return False
 
+        # no-tr: begin (what FreeCAD keeps with the property)
         if add("App::PropertyEnumeration", "GearType", "Spur, internal (ring) or rack"):
             obj.GearType = list(core.TYPES)
         if add("App::PropertyEnumeration", "Standard", "Metric (module) or English (DP)"):
@@ -82,6 +84,7 @@ class GearProfile:
         if add("App::PropertyLength", "RackLength", "The rack's length (size by length)"):
             obj.RackLength = core.DEFAULTS["rack_length"]
         if add("App::PropertyLength", "RackHeight", "Material under the rack's root"):
+        # no-tr: end
             obj.RackHeight = core.DEFAULTS["rack_height"]
 
     def onDocumentRestored(self, obj):
@@ -255,12 +258,12 @@ def build(ref, options, feature=None, name="Gear"):
     operation changed its kind)."""
     options = with_defaults(options)
     if options["operation"] not in OPERATIONS:
-        raise PrimitiveError("A gear can Join, Cut, make a New Body or a New Component.")
+        raise PrimitiveError(tr("A gear can Join, Cut, make a New Body or a New Component."))
     check(options)
     ref = primitives.check_ref(ref)
     src = primitives.work_body(primitives.owner_body(ref[0]), options, ref[0].Document)
     if feature is not None and ref[0] is feature:
-        raise PrimitiveError("That face belongs to this gear itself. Pick another plane.")
+        raise PrimitiveError(tr("That face belongs to this gear itself. Pick another plane."))
     src, found, options = primitives.bodies_for(
         feature, src, options, lambda: _tool_shape(ref, options), META, "gear"
     )
@@ -350,7 +353,7 @@ def _apply(feature, options, sign=1.0):
     t = float(options["thickness"]) * sign  # (along FreeCAD's normal of the plane)
     _set(feature, "Type", "Length")
     _set(feature, "Length", abs(t))
-    _set(feature, "SideType", "Symmetric" if options.get("symmetric") else "One side")
+    _set(feature, "SideType", "Symmetric" if options.get("symmetric") else "One side")  # no-tr
     if feature.TypeId == "PartDesign::Pocket":
         # A Pocket cuts against the profile's normal unless reversed; the thickness is
         # signed along the normal like Fusion's (into the part is negative).
@@ -411,7 +414,7 @@ def read(feature):
         options["operation"] = saved if saved in ("new_body", "new_component") else "join"
         sign = -1.0 if feature.Reversed else 1.0
     options["thickness"] = sign * feature.Length.Value * thickness_sign(ref, options)
-    options["symmetric"] = getattr(feature, "SideType", "One side") == "Symmetric"
+    options["symmetric"] = getattr(feature, "SideType", "One side") == "Symmetric"  # no-tr
     profile = profile_of(feature)
     if profile is not None:
         values = GearProfile.options(profile)

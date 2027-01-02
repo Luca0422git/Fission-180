@@ -38,6 +38,7 @@ import FreeCAD as App
 
 from . import components_core as core
 from . import log, stood, warn
+from .i18n import tfmt, tr
 
 PART = "App::Part"
 BODY = "PartDesign::Body"
@@ -614,12 +615,16 @@ def home_text(body, doc=None):
         if in_active(body, doc):
             return body.Label
         home = container_of(body)
-        return "%s (%s)" % (body.Label, home.Label if home is not None else "the design")
+        return tfmt(
+            "{body} ({where})",
+            body=body.Label,
+            where=home.Label if home is not None else tr("the design"),
+        )
     except Exception:
         return getattr(body, "Label", "")
 
 
-def outside_note(body, what="step", doc=None):
+def outside_note(body, what=tr("step"), doc=None):
     """What a dialog says when the body it is about to change is outside the active
     component (not in it, nor in a component inside it), or "" (wave 7, components-2).
     Fusion changes the body picked, whichever component is active (Hole, Cut, Fillet,
@@ -637,11 +642,19 @@ def outside_note(body, what="step", doc=None):
         home = container_of(body)
         if home is active or (home is not None and is_inside(home, active)):
             return ""
-        return "%s is in %s, not in the active component %s: the %s changes it there." % (
-            body.Label,
-            home.Label if home is not None else "the design",
-            active.Label,
-            what,
+        if home is None:
+            return tr(
+                "{body} is in the design, not in the active component {active}: the {step} changes it there.",
+                body=body.Label,
+                active=active.Label,
+                step=what,
+            )
+        return tr(
+            "{body} is in {component}, not in the active component {active}: the {step} changes it there.",
+            body=body.Label,
+            component=home.Label,
+            active=active.Label,
+            step=what,
         )
     except Exception:
         return ""
@@ -841,8 +854,10 @@ def reference_binder(body, obj, subs, before=None):
         return existing
     if follows(obj, body):
         raise RuntimeError(
-            "it is a copy that follows %s itself, so %s cannot follow it back; use the original"
-            % (body.Label, body.Label)
+            tr(
+                "it is a copy that follows {body} itself, so {body} cannot follow it back; use the original",
+                body=body.Label,
+            )
         )
     doc = body.Document
     around, holder = [], body
@@ -1017,7 +1032,7 @@ def remove(doc, component, _top=True, _leaving=None):
     if not is_component(component):
         return False
     if _top:
-        ops._transaction(doc, "Delete %s" % component.Label)
+        ops._transaction(doc, tr("Delete {component}", component=component.Label))
     leaving = component if _top else _leaving
     copies = _copies(doc) if _top else []
     try:
@@ -1350,11 +1365,20 @@ def settle_active(doc=None, say=False, before=None):
             home = container_of(body)
             active = active_component(doc)
             text = ""
-            if active is not None:
-                text = (
-                    "The new body %s is in %s, beside the body it was made from (not in "
-                    "the active component %s)."
-                    % (body.Label, home.Label if home is not None else "the design", active.Label)
+            if active is not None and home is None:
+                text = tr(
+                    "The new body {body} is in the design, beside the body it was made from (not in "
+                    "the active component {active}).",
+                    body=body.Label,
+                    active=active.Label,
+                )
+            elif active is not None:
+                text = tr(
+                    "The new body {body} is in {component}, beside the body it was made from (not in "
+                    "the active component {active}).",
+                    body=body.Label,
+                    component=home.Label,
+                    active=active.Label,
                 )
         else:
             # (assembly context) the step is listed in the active component's timeline, as
@@ -1622,9 +1646,10 @@ def why_not_moved(obj):
         if why:
             return why
         if instances.is_instance(around) or instances.instance_around(around) is not None:
-            return (
-                "%s is a linked copy: what is in it follows the original. Do this on the "
-                "original, or use Paste New for a copy of its own." % around.Label
+            return tr(
+                "{component} is a linked copy: what is in it follows the original. Do this on the "
+                "original, or use Paste New for a copy of its own.",
+                component=around.Label,
             )
     return ""
 
@@ -1639,9 +1664,11 @@ def why_not_into(component, moving=()):
     for obj in moving:
         home = design_insert.edited_around(obj)
         if home is not into:
-            return (
-                "%s is edited in place: what is in it belongs to its own design, so %s cannot "
-                "go in or out." % ((home or into).Label, obj.Label)
+            return tr(
+                "{component} is edited in place: what is in it belongs to its own design, so {part} cannot "
+                "go in or out.",
+                component=(home or into).Label,
+                part=obj.Label,
             )
     if component is None:
         return ""
@@ -1649,19 +1676,24 @@ def why_not_into(component, moving=()):
     if why:
         return why
     if instances.is_instance(component) or instances.instance_around(component) is not None:
-        return (
-            "%s is a linked copy: what is in it follows the original. Paste into the original."
-            % component.Label
+        return tr(
+            "{component} is a linked copy: what is in it follows the original. Paste into the original.",
+            component=component.Label,
         )
     for obj in moving:
         if obj is component or is_inside(component, obj):
-            return "%s cannot go into itself: pick another component." % obj.Label
+            return tr("{component} cannot go into itself: pick another component.", component=obj.Label)
         if made_from(obj, component):
-            return MADE_FROM % (obj.Label, component.Label)
+            return made_from_text(obj, component)
     return ""
 
 
-MADE_FROM = "%s has a copy of %s in it, or takes a shape from it, so it cannot go into it."
+def made_from_text(obj, component):
+    return tr(
+        "{part} has a copy of {component} in it, or takes a shape from it, so it cannot go into it.",
+        part=obj.Label,
+        component=component.Label,
+    )
 
 
 def made_from(obj, component):
@@ -1684,7 +1716,7 @@ def move_targets(doc, moving):
     found = []
     for name in names:
         if name is None:
-            found.append((doc.Label + " (root)", None))
+            found.append((tr("{design} (root)", design=doc.Label), None))
         else:
             obj = doc.getObject(name)
             if obj is not None and not why_not_into(obj):

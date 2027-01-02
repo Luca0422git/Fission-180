@@ -12,6 +12,7 @@ import tempfile
 import zipfile
 
 from . import files
+from ..i18n import tr
 
 COPY = re.compile(r"[:.]\d+|\d{3}")  # behind the name of a part that a STEP file has more than once
 MARK = "#step"  # behind the id of a part: its stand-in
@@ -39,7 +40,7 @@ class Finished:
         uses = [row for row in _uses(self.result) if row[1] == name]
         plain = [path for path, _name, mirrored in uses if not mirrored]
         if uses and not plain:
-            raise NotFound("only mirror images of it are in the STEP file")
+            raise NotFound(tr("only mirror images of it are in the STEP file"))
         if self.expected and self.solids:
             from . import check
 
@@ -56,9 +57,9 @@ class Finished:
         there = self._there(titles[name])
         rows = [row for row in _uses(self.result) if titles[row[1]] == titles[name]]
         if not there:
-            raise NotFound('the STEP file has no "%s"' % titles[name])
+            raise NotFound(tr('the STEP file has no "{part}"', part=titles[name]))
         if len(there) != max(1, len(rows)):
-            raise NotFound('the STEP file has %d of "%s", the design %d' % (len(there), titles[name], len(rows)))
+            raise NotFound(tr('the STEP file has {found} of "{part}", the design {wanted}', found=len(there), part=titles[name], wanted=len(rows)))
         for path in plain:
             return path, there[[row[0] for row in rows].index(path)]
         return None, there[0]
@@ -72,7 +73,7 @@ class Finished:
                 try:
                     self.nodes = step_import.read_tree(path)
                 except exchange_core.ExchangeError as exc:
-                    raise NotFound("the STEP file could not be used: %s" % exc)
+                    raise NotFound(tr("the STEP file could not be used: {error}", error=str(exc)))
         if not self.result["assemblies"]:  # (a design of one part: all that is in the file)
             found = [_solids(self.nodes)]
         else:
@@ -104,8 +105,8 @@ class Finished:
         own = {self.result["main"].rsplit("/", 1)[-1].rsplit(".", 1)[0].lower(), (self.result["title"] or "").lower()}
         named = [f for f in self.files if f["name"].rsplit("/", 1)[-1].rsplit(".", 1)[0].lower() in own]
         if len(named) != 1:
-            raise NotFound("of the %d STEP files that came along not one is named like the design" % len(self.files)
-                           if len(self.files) > 1 else "%s is not named like the design" % self.files[0]["name"])  # fmt: skip
+            raise NotFound(tr("of the {count} STEP files that came along not one is named like the design", count="%d" % (len(self.files)),)
+                           if len(self.files) > 1 else tr("{file} is not named like the design", file=self.files[0]["name"]))  # fmt: skip
         return named[0]
 
 
@@ -158,10 +159,10 @@ class on_disk:
                             return path
                         out.write(data)
                         left -= len(data)
-            raise NotFound("the STEP file in the zip is too large when it is unpacked")
+            raise NotFound(tr("the STEP file in the zip is too large when it is unpacked"))
         except (OSError, RuntimeError, NotImplementedError, KeyError, zipfile.BadZipFile) as exc:
             self.__exit__()
-            raise NotFound("the STEP file in the zip could not be read (%s)" % exc)
+            raise NotFound(tr("the STEP file in the zip could not be read ({error})", error=str(exc)))
         except NotFound:
             self.__exit__()
             raise

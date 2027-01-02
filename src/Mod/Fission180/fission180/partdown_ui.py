@@ -18,12 +18,13 @@ import FreeCADGui as Gui
 from . import commands, components, doc_epoch, exchange_core, export_report_ui, layout_items, log, progress_window, warn
 from .compat import QtCore, QtWidgets
 from .partdown import design, files, intake, telling
+from .i18n import tfmt, tjoin, tr
 
 mine = intake.mine
-UPDATE = "Update from Partdown"
+UPDATE = tr("Update from Partdown")
 FILE_PICKER = None  # tests: a function returning the file that File... picks
 FOLDER_PICKER = None  # tests: a function returning the folder that Folder... picks
-BUSY = "Fission 180 is still working on something else: open the Partdown design after that."
+BUSY = tr("Fission 180 is still working on something else: open the Partdown design after that.")
 
 
 class Findings(QtWidgets.QDialog):
@@ -44,7 +45,7 @@ class Findings(QtWidgets.QDialog):
         self.text = QtWidgets.QPlainTextEdit()  # (plain: a file's own line is never read as HTML)
         self.text.setObjectName("Fission180PartdownFindingsText")
         self.text.setReadOnly(True)
-        self.text.setPlainText("\n\n".join("%s:\n\n%s" % (head, "\n".join(lines)) for head, lines in sections))
+        self.text.setPlainText(_as_text(sections))
         layout.addWidget(self.text, 1)
         buttons = QtWidgets.QDialogButtonBox()
         buttons.addButton(QtWidgets.QDialogButtonBox.Ok)
@@ -52,6 +53,12 @@ class Findings(QtWidgets.QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+
+
+def _as_text(sections):
+    return tjoin(
+        "\n\n", [tfmt("{head}:\n\n{lines}", head=head, lines=tjoin("\n", lines)) for head, lines in sections]
+    )
 
 
 def _agreed(title, source, result):
@@ -85,7 +92,7 @@ def _build(doc, name, undo, source, result, **options):
     """intake.build() as one undo step, with the window that says how far it is."""
     from . import transactions
 
-    with _progress("Building %s" % name) as tell, transactions.undo_step(doc, undo):
+    with _progress(tr("Building {name}", name=name)) as tell, transactions.undo_step(doc, undo):
         return intake.build(doc, source, result, tell=tell, **options)
 
 
@@ -103,7 +110,7 @@ def _progress(what):
     def tell(text, done, of):
         start = time.monotonic()
         if start >= look_at[0]:
-            window.tell("%s\n%s" % (what, text))
+            window.tell(tjoin("\n", [what, text]))
             window.set(done / max(of, 1))
             window.pump()
             now = time.monotonic()  # (a look takes at most a tenth of the time, and Cancel waits at most a second)
@@ -121,7 +128,7 @@ def _progress(what):
         window.close()
 
 
-def _shown(result, report, verb, new=None):
+def _shown(result, report, inserted=False, new=None):
     """The design on the screen, and what is missing in it said (the log has all of it). new: the document made for it,
     which starts in its Home view, as New Design does."""
     from . import exchange_ui, view_fit
@@ -135,8 +142,12 @@ def _shown(result, report, verb, new=None):
     except Exception as exc:
         warn("partdown: the view: %s" % exc)
     exchange_ui._refresh_browser()
-    commands.tell("%s %s" % (verb, telling.done(report)))
-    _card("%s %s" % (verb, report["title"]), telling.after(result, report))
+    said, title = telling.done(report), report["title"]
+    commands.tell(tr("Inserted {design}", design=said) if inserted else tr("Opened {design}", design=said))
+    _card(
+        tr("Inserted {design}", design=title) if inserted else tr("Opened {design}", design=title),
+        telling.after(result, report),
+    )
 
 
 def _card(title, sections):
@@ -146,10 +157,10 @@ def _card(title, sections):
     for head, lines in sections:
         for line in lines:
             log("Partdown: %s: %s" % (head, line))
-    lines = ["%s: %s" % (head, line) for head, lines in sections for line in lines]
+    lines = [tfmt("{head}: {line}", head=head, line=line) for head, lines in sections for line in lines]
     if len(lines) > 6:
-        lines = lines[:5] + ["... and %d more (Report view)" % (len(lines) - 5)]
-    export_report_ui.show(title, "Look at these:", lines, "import")
+        lines = lines[:5] + [tr("... and {count} more (Report view)", count=len(lines) - 5)]
+    export_report_ui.show(title, tr("Look at these:"), lines, "import")
 
 
 def _close(doc_name):
@@ -169,23 +180,23 @@ def open_design(path):
         return None
     source, result = _look(path)
     name = result["title"] or intake.name_of(path)
-    if not _agreed("Open Partdown design", source, result):
+    if not _agreed(tr("Open Partdown design"), source, result):
         return None
     before = App.ActiveDocument.Name if App.ActiveDocument is not None else None
     doc = App.newDocument(exchange_ui._doc_name(name))
     doc.Label = name
     key = doc.Name
     try:
-        report, _made = _build(doc, name, "Open Partdown design", source, result)
+        report, _made = _build(doc, name, tr("Open Partdown design"), source, result)
     except BaseException as exc:
         _close(key)
         if before in App.listDocuments():
             App.setActiveDocument(before)
         if isinstance(exc, design.Cancelled):
-            commands.tell("Cancelled: %s was not opened." % name)
+            commands.tell(tr("Cancelled: {name} was not opened.", name=name))
             return None
         raise
-    _shown(result, report, "Opened", new=doc)
+    _shown(result, report, new=doc)
     return doc
 
 
@@ -196,7 +207,7 @@ def insert(path, parent=None):
         return []
     source, result = _look(path)
     name = result["title"] or intake.name_of(path)
-    if not _agreed("Insert Partdown design", source, result):
+    if not _agreed(tr("Insert Partdown design"), source, result):
         return []
     doc = App.ActiveDocument
     fresh = doc is None
@@ -206,17 +217,17 @@ def insert(path, parent=None):
     if parent is None:
         parent = components.active_component(doc)
     try:
-        report, made = _build(doc, name, "Insert Partdown design", source, result, insert=True, parent=parent)
+        report, made = _build(doc, name, tr("Insert Partdown design"), source, result, insert=True, parent=parent)
     except BaseException as exc:
         if fresh:
             _close(key)
         else:
             doc.recompute()
         if isinstance(exc, design.Cancelled):
-            commands.tell("Cancelled: %s was not inserted." % name)
+            commands.tell(tr("Cancelled: {name} was not inserted.", name=name))
             return []
         raise
-    _shown(result, report, "Inserted", new=doc if fresh else None)
+    _shown(result, report, inserted=True, new=doc if fresh else None)
     return made
 
 
@@ -234,22 +245,25 @@ class Source(QtWidgets.QDialog):
         self.path = ""
         layout = QtWidgets.QVBoxLayout(self)
         words = QtWidgets.QLabel(
-            "Choose the changed Partdown files of %s: the design's folder, its .zip, or one of its files. Before "
-            "anything changes you see what they do to this design." % title
+            tr("Choose the changed Partdown files of {design}: the design's folder, its .zip, or one of its files. Before "
+            "anything changes you see what they do to this design.", design=title)
+            if title
+            else tr("Choose the changed Partdown files of this design: the design's folder, its .zip, or one of its files. "
+            "Before anything changes you see what they do to this design.")
         )
         words.setTextFormat(QtCore.Qt.PlainText)
         words.setWordWrap(True)
         words.setMinimumWidth(420)
         layout.addWidget(words)
         row = QtWidgets.QHBoxLayout()
-        for text, name, pick in (("File or .zip...", "File", self._file), ("Folder...", "Folder", self._folder)):
+        for text, name, pick in ((tr("File or .zip..."), "File", self._file), (tr("Folder..."), "Folder", self._folder)):
             button = QtWidgets.QPushButton(text)
             button.setObjectName("Fission180PartdownPick" + name)
             button.setAutoDefault(name == "File")
             button.clicked.connect(lambda _checked=False, p=pick: self._chosen(p))
             row.addWidget(button)
         row.addStretch(1)
-        cancel = QtWidgets.QPushButton("Cancel")
+        cancel = QtWidgets.QPushButton(tr("Cancel"))
         cancel.setObjectName("Fission180PartdownPickCancel")
         cancel.setAutoDefault(False)
         cancel.clicked.connect(self.reject)
@@ -273,7 +287,7 @@ class Source(QtWidgets.QDialog):
     def _file(self):
         if FILE_PICKER is not None:
             return FILE_PICKER()
-        kinds = "Partdown (*.part *.asm *.part.txt *.asm.txt *.zip);;All files (*)"
+        kinds = tr("Partdown (*.part *.asm *.part.txt *.asm.txt *.zip);;All files (*)")
         path, _kind = QtWidgets.QFileDialog.getOpenFileName(self, UPDATE, self._start(), kinds)
         return self._kept(path, os.path.dirname(path))
 
@@ -313,17 +327,17 @@ class Changes(QtWidgets.QDialog):
             layout.addWidget(_words(kinds["conflict"][0] + ":", "Fission180PartdownAsked"))
             layout.addWidget(self._table(asked, "Fission180PartdownAskedTable"), 2)
         if kept:
-            layout.addWidget(_words("Changed by you alone. It stays, unless you choose the file's:", "Fission180PartdownKept"))
+            layout.addWidget(_words(tr("Changed by you alone. It stays, unless you choose the file's:"), "Fission180PartdownKept"))
             layout.addWidget(self._table(kept, "Fission180PartdownKeptTable"), 1)
         chosen = {id(c) for c in asked + kept}
         sections = [(head, [c["say"] for c in rows if id(c) not in chosen]) for _kind, (head, rows) in kinds.items()]
-        sections += [("Good to know", found["notes"])] + telling.before(found["result"])
+        sections += [(tr("Good to know"), found["notes"])] + telling.before(found["result"])
         sections = [(head, lines) for head, lines in sections if lines]
         if sections:
             self.text = QtWidgets.QPlainTextEdit()  # (plain: a file's own line is never read as HTML)
             self.text.setObjectName("Fission180PartdownChangesText")
             self.text.setReadOnly(True)
-            self.text.setPlainText("\n\n".join("%s:\n\n%s" % (head, "\n".join(lines)) for head, lines in sections))
+            self.text.setPlainText(_as_text(sections))
             layout.addWidget(self.text, 3)
         buttons = QtWidgets.QDialogButtonBox()
         buttons.addButton(QtWidgets.QDialogButtonBox.Ok)
@@ -336,7 +350,7 @@ class Changes(QtWidgets.QDialog):
         """A row for each: what it is of, and whose is to be in the design."""
         table = QtWidgets.QTableWidget(len(changes), 2)
         table.setObjectName(name)
-        table.setHorizontalHeaderLabels(["What", "In the design"])
+        table.setHorizontalHeaderLabels([tr("What"), tr("In the design")])
         table.verticalHeader().hide()
         table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
         table.setSelectionMode(QtWidgets.QAbstractItemView.NoSelection)
@@ -347,8 +361,8 @@ class Changes(QtWidgets.QDialog):
             table.setItem(row, 0, cell)
             box = QtWidgets.QComboBox()
             box.setObjectName("Fission180PartdownChoice")
-            box.addItem("Mine: %s" % change["held"], "mine")
-            box.addItem("The file's: %s" % change["says"], "file")
+            box.addItem(tr("Mine: {change}", change=change["held"]), "mine")
+            box.addItem(tr("The file's: {change}", change=change["says"]), "file")
             box.setToolTip(change["say"])
             table.setCellWidget(row, 1, box)
             self.boxes[telling.ident(change)] = box
@@ -394,19 +408,19 @@ def update_design(component=None, path=None):
     when there are several. Returns what update.apply() says, None when nothing was changed."""
     doc = component.Document if component is not None else App.ActiveDocument
     if doc is None or not can_update(doc, component):
-        commands.tell("Nothing here came from Partdown files. File > Open and INSERT > Insert STEP bring them in.")
+        commands.tell(tr("Nothing here came from Partdown files. File > Open and INSERT > Insert STEP bring them in."))
         return None
     if not _free():
         return None
     if path is None:
         known = intake.imports(doc)
         one = intake.at_component(doc, component, known) if component is not None else known[0] if len(known) == 1 else None
-        source = Source(one["title"] if one else "this design")
+        source = Source(one["title"] if one else "")
         if not _ran(source):
             return None
         path = source.path
     try:
-        with _progress("Comparing %s" % intake.name_of(path)) as tell:
+        with _progress(tr("Comparing {path}", path=intake.name_of(path))) as tell:
 
             def looks(text):
                 if tell(text, 0, 1) is False:
@@ -414,10 +428,10 @@ def update_design(component=None, path=None):
 
             found = intake.compare(doc, files.read(path), component, looks)
     except design.Cancelled:
-        commands.tell("Cancelled: nothing was changed.")
+        commands.tell(tr("Cancelled: nothing was changed."))
         return None
     except (intake.Refused, files.Refused) as exc:
-        commands.tell("Not updated: %s" % getattr(exc, "reason", exc))
+        commands.tell(tr("Not updated: {error}", error=str(getattr(exc, "reason", exc))))
         return None
     if not found["changes"]:
         commands.tell(telling.nothing(found))
@@ -435,18 +449,18 @@ def _updated(doc, found, choices):
     title = found["result"]["title"] or found["result"]["main"]
     try:
         Gui.Selection.clearSelection()
-        with _progress("Updating %s" % title) as tell, transactions.undo_step(doc, UPDATE):
+        with _progress(tr("Updating {title}", title=title)) as tell, transactions.undo_step(doc, UPDATE):
             report = intake.bring_up(doc, found, choices, tell)
     except BaseException as exc:
         doc.recompute()
         exchange_ui._refresh_browser()
         if isinstance(exc, design.Cancelled):
-            commands.tell("Cancelled: %s was not changed." % title)
+            commands.tell(tr("Cancelled: {title} was not changed.", title=title))
             return None
         raise
     exchange_ui._refresh_browser()
-    commands.tell("Updated %s" % telling.updated(report))
-    _card("Updated %s" % title, telling.after_update(report, found["result"]["findings"]))
+    commands.tell(tr("Updated {design}", design=telling.updated(report)))
+    _card(tr("Updated {design}", design=title), telling.after_update(report, found["result"]["findings"]))
     return report
 
 
@@ -456,7 +470,7 @@ class UpdateCommand:
 
         return {
             "MenuText": UPDATE + "...",
-            "ToolTip": "Bring changed Partdown files into the design they were imported to: what you changed stays",
+            "ToolTip": tr("Bring changed Partdown files into the design they were imported to: what you changed stays"),
             "Pixmap": ui_icon_path("update_available"),
         }
 
@@ -486,7 +500,7 @@ def update_now(component=None):
         import traceback
 
         log("partdown update: %s" % traceback.format_exc())
-        commands.tell("Not updated, the design is as it was: %s" % exc)
+        commands.tell(tr("Not updated, the design is as it was: {error}", error=str(exc)))
 
 
 COMMANDS = {"Fission180_UpdatePartdown": UpdateCommand}

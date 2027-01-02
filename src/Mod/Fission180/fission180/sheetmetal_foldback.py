@@ -20,15 +20,21 @@ import itertools
 
 import FreeCAD as App
 import Part
+from .i18n import tr
 
-RUN_IN = (
-    "bent up, %s of its flange ends would run into another flange at a corner. Give the corner "
-    "more room (a bigger miter gap or corner relief)"
-)
-UNSURE = "whether its flanges would run into each other when it is bent up could not be checked: %s"
 LEAN = 1e-4  # an end that leans less is square
 FACING = 10.0  # x thickness: the widest gap two ends face each other across
 V = App.Vector
+
+
+def runs_in(count):
+    return tr("bent up, {count} of its flange ends would run into another flange at a corner. Give the corner "
+              "more room (a bigger miter gap or corner relief)", count=count)
+
+
+def unsure(error):
+    return tr("whether its flanges would run into each other when it is bent up could not be checked: {error}",
+              error=str(error))
 
 
 class End:
@@ -310,7 +316,7 @@ def square_ends(solid, faces, adj, result, T):
                 kept += len(tools)  # (it would fall apart)
         out.append((fmap, slab))
     if kept:
-        result.clash = RUN_IN % kept
+        result.clash = runs_in(kept)
     return out
 
 

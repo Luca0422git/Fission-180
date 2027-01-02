@@ -11,6 +11,7 @@ recompute; the extrude ends on that face.
 import FreeCAD as App
 
 from . import stood, warn
+from .i18n import tr
 
 ROLE_NAME = "ExtrudeRef"  # (extrude.py's role of what an extrude ends on)
 REACH = 10.0  # mm: the helper's face reaches this many times past the profile (it is endless)
@@ -23,8 +24,8 @@ class PointLevel:
     def __init__(self, obj):
         obj.Proxy = self
         for kind, name, doc in (
-            ("App::PropertyLinkSubListGlobal", "Point", "The point the extrusion ends level with"),
-            ("App::PropertyLinkSubListGlobal", "Profiles", "The profiles that are extruded"),
+            ("App::PropertyLinkSubListGlobal", "Point", "The point the extrusion ends level with"),  # no-tr
+            ("App::PropertyLinkSubListGlobal", "Profiles", "The profiles that are extruded"),  # no-tr
         ):
             obj.addProperty(kind, name, "Extrude To Point", doc)
 
@@ -46,7 +47,7 @@ class PointLevel:
                 point = moved.multVec(point)  # (its part was moved since it was picked)
         if point is None or not profiles:
             raise extrude.ExtrudeError(
-                "The point the extrusion ends on is gone. Edit the extrude and pick one."
+                tr("The point the extrusion ends on is gone. Edit the extrude and pick one.")
             )
         normal = extrude.profile_normal(profiles)
         first = extrude.profile_point(profiles)
@@ -110,9 +111,9 @@ def level(body, feature, ref, profiles, existing=None):
 
     obj, sub = ref
     if obj is feature or feature in obj.OutListRecursive:
-        raise extrude.ExtrudeError("That point is made from this extrude itself. Pick another.")
+        raise extrude.ExtrudeError(tr("That point is made from this extrude itself. Pick another."))
     if where(obj, sub) is None:
-        raise extrude.ExtrudeError("That point is gone. Pick another one.")
+        raise extrude.ExtrudeError(tr("That point is gone. Pick another one."))
     helper = existing
     if helper is None:
         helper = body.Document.addObject(extrude.START_TYPE, "ExtrudePoint")
@@ -141,5 +142,5 @@ def level(body, feature, ref, profiles, existing=None):
     helper.Profiles = [(links[n][0], links[n][1] or [""]) for n in order]
     helper.recompute()
     if "Invalid" in helper.State:
-        raise extrude.ExtrudeError("The extrusion cannot end on that point.")
+        raise extrude.ExtrudeError(tr("The extrusion cannot end on that point."))
     return helper

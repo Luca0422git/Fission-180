@@ -29,6 +29,7 @@ import FreeCAD as App
 from . import kernel_offset
 from . import bodies, log, sheetmetal, sheetmetal_bend_core as core
 from . import merge_faces
+from .i18n import tr
 
 V = App.Vector
 TYPE = "PartDesign::FeaturePython"
@@ -46,7 +47,7 @@ def unit(vec):
     vec = V(vec)
     length = vec.Length
     if length < 1e-12:
-        raise SheetMetalError("a direction of zero length")
+        raise SheetMetalError("a direction of zero length")  # no-tr
     return vec * (1.0 / length)
 
 
@@ -96,11 +97,11 @@ def outline_wire(loop, origin, xdir, ydir):
             p1 = at(core.arc_point(piece, 0.5))
             p2 = at(core.arc_point(piece, 1.0))
             if abs(piece["sweep"]) >= 359.999:
-                raise SheetMetalError("a full circle in a strip")
+                raise SheetMetalError(tr("a full circle in a strip"))
             edges.append(Part.Arc(p0, p1, p2).toShape())
     wire = Part.Wire(Part.__sortEdges__(edges))
     if not wire.isClosed():
-        raise SheetMetalError("the strip's outline does not close")
+        raise SheetMetalError(tr("the strip's outline does not close"))
     return wire
 
 
@@ -137,8 +138,7 @@ def one_solid(shape, what):
     solids = list(shape.Solids) if not shape.isNull() else []
     if len(solids) != 1:
         raise SheetMetalError(
-            "%s would split the body into %d pieces; check where it is placed."
-            % (what, len(solids))
+            tr("{step} would split the body into {count} pieces; check where it is placed.", step=what, count=len(solids))
         )
     solid = solids[0]
     if not solid.isValid():
@@ -147,7 +147,7 @@ def one_solid(shape, what):
         except Exception:
             pass
     if not solid.isValid():
-        raise SheetMetalError("%s gives a broken solid here; try other values." % what)
+        raise SheetMetalError(tr("{step} gives a broken solid here; try other values.", step=what))
     return solid
 
 
@@ -155,8 +155,8 @@ def rule_values(body, override_radius=None):
     """(thickness, inner bend radius, K-factor, rule dict) of a sheet metal body."""
     if body is None or not sheetmetal.is_sheet_metal_body(body):
         raise SheetMetalError(
-            "This body is not sheet metal. Make it with Flange (SHEET METAL tab) or Convert to "
-            "Sheet Metal first."
+            tr("This body is not sheet metal. Make it with Flange (SHEET METAL tab) or Convert to "
+            "Sheet Metal first.")
         )
     rule = sheetmetal.rule_for_body(body)
     radius = rule["bend_radius"] if override_radius is None else float(override_radius)
@@ -192,17 +192,17 @@ def edge_frame(shape, edge_name, thickness, tol=1e-3):
     try:
         edge = shape.getElement(edge_name)
     except Exception:
-        raise SheetMetalError("%s is not an edge of the body any more." % edge_name)
+        raise SheetMetalError(tr("{edge} is not an edge of the body any more.", edge=edge_name))
     if not isinstance(edge.Curve, (Part.Line, Part.LineSegment)):
-        raise SheetMetalError("Pick a straight edge (curved edges cannot be used here).")
+        raise SheetMetalError(tr("Pick a straight edge (curved edges cannot be used here)."))
     faces = shape.ancestorsOfType(edge, Part.Face)
     planar = [f for f in faces if is_plane(f)]
     if len(planar) != 2:
-        raise SheetMetalError("Pick an edge between a top or bottom face and a side face.")
+        raise SheetMetalError(tr("Pick an edge between a top or bottom face and a side face."))
     a, b = planar
     na, nb = plane_normal(a), plane_normal(b)
     if abs(na.dot(nb)) > 1e-4:
-        raise SheetMetalError("Pick an edge where the sheet's face meets its side at 90°.")
+        raise SheetMetalError(tr("Pick an edge where the sheet's face meets its side at 90°."))
 
     def extent(face, direction):
         vals = [v.Point.dot(direction) for v in face.Vertexes]
@@ -249,8 +249,8 @@ def edge_frame(shape, edge_name, thickness, tol=1e-3):
         top, side = b, a
     else:
         raise SheetMetalError(
-            "That edge is not on a side as thick as the sheet (%.3g mm); pick an edge of the "
-            "sheet's outline." % thickness
+            tr("That edge is not on a side as thick as the sheet ({thickness} mm); pick an edge of the "
+            "sheet's outline.", thickness="%.3g" % (thickness),)
         )
     start = edge.Vertexes[0].Point
     end = edge.Vertexes[-1].Point
@@ -303,11 +303,11 @@ def bend_lines_on(face, lines):
         extra = line[2] if len(line) > 2 else {}
         d = b - a
         if d.Length < 1e-6:
-            raise SheetMetalError("A bend line has no length.")
+            raise SheetMetalError(tr("A bend line has no length."))
         if abs(unit(d).dot(n)) > 1e-4:
             raise SheetMetalError(
-                "A bend line is not parallel to the stationary face; sketch the bend lines on "
-                "that face."
+                tr("A bend line is not parallel to the stationary face; sketch the bend lines on "
+                "that face.")
             )
         out.append((_project(a, origin, n), _project(b, origin, n), extra))
     return out
@@ -482,14 +482,14 @@ def _bend_zone_solid(
     cutters = []
     for piece in pieces:
         if len(piece.Wires) != 1:
-            raise SheetMetalError("The bend zone holds an island inside a hole; move the line.")
+            raise SheetMetalError(tr("The bend zone holds an island inside a hole; move the line."))
         slid.clear()
         slid.update(pushed_corners(piece.OuterWire))
         edges = [_map_edge(e, to_uv, surface) for e in piece.OuterWire.OrderedEdges]
         mapped = Part.Face(surface, Part.Wire(edges))
         plug = kernel_offset.offset(mapped, reach, 1e-6, fill=True)
         if plug.isNull() or not plug.Solids:
-            raise SheetMetalError("A hole or notch in the bend zone could not be bent.")
+            raise SheetMetalError(tr("A hole or notch in the bend zone could not be bent."))
         cutters += list(plug.Solids)
     out = slab.cut(cutters)
     return list(out.Solids)
@@ -635,8 +635,8 @@ def _partial_zone(
         return stationary, zone
     if not values.get("bend_relief", True):
         raise SheetMetalError(
-            "This bend is narrower than the sheet it crosses (it bends a tab): turn on Bend "
-            "Relief so the rule's relief is cut at its ends."
+            tr("This bend is narrower than the sheet it crosses (it bends a tab): turn on Bend "
+            "Relief so the rule's relief is cut at its ends.")
         )
     relief = relief or {}
     shape = relief.get("shape", "round")
@@ -648,7 +648,7 @@ def _partial_zone(
         # the same 0.01 mm as the Flat hem's, across the bend zone only
         shape, width, depth = "straight", core.FLAT_GAP, 0.0
     if width <= 0:
-        raise SheetMetalError("The rule's bend relief width must be more than 0.")
+        raise SheetMetalError(tr("The rule's bend relief width must be more than 0."))
     slots = []
     for m0, m1 in spans:
         for a, b in ((m0 - width, m0), (m1, m1 + width)):
@@ -692,16 +692,16 @@ def fold(
     try:
         face = shape.getElement(face_name)
     except Exception:
-        raise SheetMetalError("The stationary face is gone; pick a top or bottom face again.")
+        raise SheetMetalError(tr("The stationary face is gone; pick a top or bottom face again."))
     if not is_plane(face):
-        raise SheetMetalError("The stationary face must be flat (a top or bottom face).")
+        raise SheetMetalError(tr("The stationary face must be flat (a top or bottom face)."))
     if not face_thickness(shape, face, thickness):
         raise SheetMetalError(
-            "Pick a top or bottom face of the sheet (a face with the sheet's thickness "
-            "behind it) as the stationary side."
+            tr("Pick a top or bottom face of the sheet (a face with the sheet's thickness "
+            "behind it) as the stationary side.")
         )
     if not lines:
-        raise SheetMetalError("Pick one or more sketch lines to bend along.")
+        raise SheetMetalError(tr("Pick one or more sketch lines to bend along."))
     normal = plane_normal(face)
     plane_point = face.Vertexes[0].Point
     rn = radius + k_factor * thickness
@@ -725,7 +725,7 @@ def fold(
         side = (point - a).dot(across)
         if abs(side) < 1e-6:
             raise SheetMetalError(
-                "The stationary side is on the bend line; click the face on one side of it."
+                tr("The stationary side is on the bend line; click the face on one side of it.")
             )
         if side > 0:  # the moving side is away from the click
             along = along * -1.0
@@ -740,11 +740,11 @@ def fold(
         moving = result.common(box(s1, big))
         if moving.isNull() or moving.Volume < 1e-9:
             raise SheetMetalError(
-                "Nothing moves: the bend line is at (or past) the end of the sheet. Move the "
-                "line or click the stationary face on the other side."
+                tr("Nothing moves: the bend line is at (or past) the end of the sheet. Move the "
+                "line or click the stationary face on the other side.")
             )
         if stationary.isNull() or stationary.Volume < 1e-9:
-            raise SheetMetalError("Nothing stays: click the stationary face on the side to keep.")
+            raise SheetMetalError(tr("Nothing stays: click the stationary face on the side to keep."))
         spans = _moving_spans(result, zone, origin, along, across, normal, s0, s1, thickness, big)
         if spans:
             stationary, zone = _partial_zone(
@@ -766,8 +766,8 @@ def fold(
         area = sum(f.Area for f in faces)
         if not faces or abs(zone.Volume - area * thickness) > 1e-3 * max(1.0, zone.Volume):
             raise SheetMetalError(
-                "The bend zone crosses something that is not flat sheet (a flange, another "
-                "bend or a wall). Move the bend line onto a flat part of the sheet."
+                tr("The bend zone crosses something that is not flat sheet (a flange, another "
+                "bend or a wall). Move the bend line onto a flat part of the sheet.")
             )
         if up:
             axis_pt = origin + across * s0 + normal * radius
@@ -794,7 +794,7 @@ def fold(
         moved.translate(across * (-ba))
         moved.rotate(axis_pt, along, angle if up else -angle)
         merged = fuse_all(stationary, bent_zone + [moved])
-        result = one_solid(merged, "This bend")
+        result = one_solid(merged, tr("This bend"))
         # the pieces must add up: the bent zone holds ((R + T)^2 - R^2) / (2 (R + K T) T) of its
         # flat volume at any angle; less means the sheet runs into itself, more a failed cut
         ratio = ((radius + thickness) ** 2 - radius**2) / (2.0 * rn * thickness)
@@ -806,8 +806,8 @@ def fold(
         if abs(result.Volume - want) > 1e-3 + 1e-6 * want + 0.2 * holes:
             log("bend volume check: %.6f made, %.6f expected" % (result.Volume, want))
             raise SheetMetalError(
-                "This bend would run the sheet into itself, or it could not be built cleanly "
-                "here: check the angle, the bend line and its Bend Line position."
+                tr("This bend would run the sheet into itself, or it could not be built cleanly "
+                "here: check the angle, the bend line and its Bend Line position.")
             )
     return result
 
@@ -834,6 +834,7 @@ class BendFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkSub", "StationaryFace", "The face that stays where it is")
         add("App::PropertyVector", "StationaryPoint", "Where the stationary face was clicked")
         add("App::PropertyLinkSubList", "BendLines", "The sketch lines bent along")
@@ -852,6 +853,7 @@ class BendFeature:
             obj.BendRadius = 1.0
         if add("App::PropertyBool", "Refine", "Merge faces that end up in one plane"):
             obj.Refine = True
+        # no-tr: end
         bodies.mark(obj, KIND)
 
     def onDocumentRestored(self, obj):
@@ -926,9 +928,9 @@ def line_points(links, values=None):
             try:
                 edge = owner.Shape.getElement(sub)
             except Exception:
-                raise SheetMetalError("A bend line is gone from its sketch; pick it again.")
+                raise SheetMetalError(tr("A bend line is gone from its sketch; pick it again."))
             if not isinstance(edge.Curve, (Part.Line, Part.LineSegment)):
-                raise SheetMetalError("Bend lines must be straight sketch lines.")
+                raise SheetMetalError(tr("Bend lines must be straight sketch lines."))
             own = values.get(line_key(owner, sub), {})
             out.append((edge.Vertexes[0].Point, edge.Vertexes[-1].Point, own))
     return out
@@ -937,7 +939,7 @@ def line_points(links, values=None):
 def build(obj):
     base = obj.BaseFeature
     if base is None or base.Shape.isNull() or not base.Shape.Solids:
-        raise SheetMetalError("There is no sheet to bend before this step.")
+        raise SheetMetalError(tr("There is no sheet to bend before this step."))
     body = bodies.body_of(obj)
     opts = options_of(obj)
     thickness, radius, k, rule = rule_values(
@@ -945,7 +947,7 @@ def build(obj):
     )
     link = obj.StationaryFace
     if not link or not link[1]:
-        raise SheetMetalError("Pick the stationary face (a top or bottom face of the sheet).")
+        raise SheetMetalError(tr("Pick the stationary face (a top or bottom face of the sheet)."))
     shape = bodies.shape_before(obj)
     result = fold(
         shape,

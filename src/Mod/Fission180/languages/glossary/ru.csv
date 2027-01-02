@@ -1,0 +1,1389 @@
+english,translation,meaning,note
+body,тело,general,
+component,компонент,general,
+assembly,сборка,general,
+occurrence,экземпляр,general,one placed copy of a component; not «вхождение»
+sketch,эскиз,general,never «чертёж» (drawing)
+profile,профиль,general,closed area of a sketch
+feature,элемент,general,FreeCAD «характеристика» is wrong here. FEA element = «конечный элемент»
+timeline,история построения,general,feminine. ANIMATION workspace only: «шкала времени» (it shows seconds there)
+step,шаг,in the timeline,step in the timeline: «шаг истории»; thread pitch = «шаг резьбы»
+browser,дерево модели,the tree on the left,"known from FreeCAD («дерево проекта»), T-FLEX, Creo; «браузер» only for the web browser"
+ribbon,лента,general,
+workspace,рабочее пространство,general,FreeCAD's own workbench = «верстак»
+tab,вкладка,general,ribbon tab; a tab of sheet metal = «язычок»
+face,грань,general,feminine
+edge,ребро,general,"neuter; stiffening rib = «ребро жёсткости», always with the second word"
+vertex,вершина,general,
+loop,замкнутый контур,general,CAM contour = «контур»; looped playback = «по кругу»
+tangent chain,цепочка по касательной,general,
+solid body,твёрдое тело,general,
+surface body,поверхностное тело,general,
+mesh body,сеточное тело,general,
+construction plane,вспомогательная плоскость,general,KOMPAS usage; FreeCAD's datum plane is «опорная плоскость»
+construction axis,вспомогательная ось,general,
+construction point,вспомогательная точка,general,
+origin,начало координат,general,
+axis,ось,general,feminine
+plane,плоскость,general,feminine
+normal,нормаль,general,feminine; FreeCAD «основная/обычный» is the other meaning (ordinary)
+radius,радиус,general,
+diameter,диаметр,general,
+angle,угол,general,
+taper angle,угол конусности,general,side walls of Extrude/Sweep; draft angle = «угол уклона»
+draft angle,угол уклона,general,
+distance,расстояние,general,
+offset,смещение,general,FEA displacement = «перемещение»
+thickness,толщина,general,
+height,высота,general,
+width,ширина,general,
+depth,глубина,general,
+length,длина,general,
+pitch,шаг резьбы,thread,coil: «шаг пружины»
+thread,резьба,general,
+tapped hole,резьбовое отверстие,general,
+clearance hole,проходное отверстие,general,lets the bolt pass with play; «сквозное» = goes right through
+counterbore,цековка,general,cylindrical recess; FreeCAD mixes it with «зенковка»
+countersink,зенковка,general,conical recess
+through all,насквозь,general,
+symmetric,симметрично,general,
+one side,в одну сторону,general,
+two sides,в две стороны,general,
+To object,До объекта,general,
+start,начало,general,where the feature starts; FreeCAD «запустить» is the verb
+extent,протяжённость,general,how far a feature goes
+direction,направление,general,
+operation,операция,general,
+New Body,Новое тело,general,
+Join,Объединение,general,"boolean result type; Combine = «Булева операция», Merge = «Слить», Stitch = «Сшить»"
+Cut,Вычитание,general,"boolean result type, pair of «Объединение»; in a sentence also «вырез». FreeCAD «обрезать» is Trim"
+Intersect,Пересечение,general,
+New Component,Новый компонент,general,
+constraint,ограничение,general,sketch; in simulation «закрепление»
+dimension,размер,sketch,
+driven dimension,справочный размер,general,GOST word; «управляемый размер» is easily read the other way round
+fully constrained,полностью определён,general,agrees with «эскиз» (m.); SolidWorks usage; FreeCAD «полностью ограничен» is a calque
+over-constrained,переопределён,general,agrees with «эскиз» (m.)
+coincident,совпадение,general,the sketch constraints are nouns
+collinear,коллинеарность,general,"noun, as all constraints"
+concentric,концентричность,general,"noun, as all constraints"
+parallel,параллельность,general,"noun, as all constraints; FreeCAD mixes adverb and adjective"
+perpendicular,перпендикулярность,general,"noun, as all constraints"
+tangent,касание,general,constraint; «касательная» is the tangent line
+equal,равенство,general,
+symmetry,симметрия,general,
+horizontal,горизонтальность,general,constraint; a direction = «по горизонтали»
+vertical,вертикальность,general,constraint; a direction = «по вертикали»
+midpoint,середина,general,
+fix / unfix,зафиксировать / освободить,general,"ground a component = «закрепить», lock = «заблокировать»"
+curvature,кривизна,G2,
+spline,сплайн,general,
+control point,управляющая точка,general,
+fit point,определяющая точка,general,AutoCAD usage: the curve goes through it
+arc,дуга,general,
+circle,окружность,general,not «круг» (a disc)
+ellipse,эллипс,general,
+slot,паз,general,lip/groove pair: groove = «канавка»
+polygon,многоугольник,general,«полигон» is a copper pour
+construction line,вспомогательная линия,general,
+centerline,осевая линия,general,
+trim,обрезать,general,"AutoCAD usage; FreeCAD «подрезать», but it also has «обрезать ребро»"
+extend,удлинить,general,
+break,разбить,general,"curve into pieces; Split = «Разделить», Rip = «Разрыв»"
+project,спроецировать,geometry into a sketch,FreeCAD «проект» is the noun and wrong here
+parameter,параметр,general,
+user parameter,пользовательский параметр,general,
+formula / expression,формула / выражение,general,
+unit,единица измерения,general,
+value,значение,general,
+selection,выбор,general,"«Выберите…», «Ничего не выбрано»; FreeCAD «выделение» would split select/pick in two"
+selection filter,фильтр выбора,general,follows selection = «выбор»
+preview,предварительный просмотр,general,short form on buttons and in tight places: «предпросмотр»
+suppress,подавить,general,
+unsuppress,снять подавление,general,not «восстановить» (Recover)
+rollback,откат,general,
+roll history marker here,переместить маркер истории сюда,general,
+recompute,пересчитать,general,
+joint,сопряжение,general,"neuter, FreeCAD and SolidWorks; Inventor uses it for a fillet: here a fillet is always «скругление»"
+rigid,жёсткое,general,joint types agree with «сопряжение» (n.); otherwise «жёсткий»
+revolute,вращательное,general,the term of mechanics; FreeCAD «поворотное»
+slider,поступательное,joint,the term of mechanics; FreeCAD «скользящее»
+cylindrical,цилиндрическое,joint,
+pin-slot,штифт в пазу,general,
+planar,плоское,joint,joint type; FreeCAD gives the masculine
+ball,шаровое,joint,
+as-built joint,сопряжение по месту,general,components stay where they are
+motion,движение,general,
+drive joints,привести сопряжения в движение,general,
+contact,контакт,general,
+interference,интерференция,general,components overlapping (SolidWorks usage); «пересечение» is Intersect
+ground,закрепить,a component,a component; sketch fix = «зафиксировать»
+gusset,косынка,general,
+rib,ребро жёсткости,general,always both words; «ребро» alone = edge
+web,перемычка,general,several crossing thin walls from an open sketch; Bridge = «Мост»
+boss,бобышка,general,
+snap fit,защёлка,general,
+lip,буртик,general,pair lip/groove = «буртик/канавка»
+groove,канавка,general,FreeCAD «проточка» is only a turned groove
+rest,опорная площадка,plastic,flat landing on a curved wall; simulation support = «опора»
+flange,фланец,general,
+bend,сгиб,general,
+bend radius,радиус сгиба,general,
+bend relief,освобождение сгиба,general,KOMPAS term
+corner relief,освобождение угла,general,KOMPAS term
+hem,подгиб кромки,general,
+unfold,разогнуть,general,"KOMPAS term, pair with «согнуть»"
+refold,согнуть,general,
+flat pattern,развёртка,general,
+rip,разрыв,general,
+sheet metal rule,правило листового металла,general,
+K factor,K-фактор,general,Latin K; position of the neutral layer
+patch,заплатка,general,KOMPAS term
+stitch,сшить,general,
+unstitch,расшить,general,
+thicken,утолщение,general,
+ruled surface,линейчатая поверхность,general,
+trim,обрезать,surface,the same word as in the sketch: same operation
+extrude,выдавливание,general,"noun, also names the step"
+revolve,вращение,general,noun; turning an object = «повернуть»
+sweep,по траектории,general,SolidWorks/KOMPAS label; in a sentence «элемент по траектории»
+loft,по сечениям,general,SolidWorks/KOMPAS label; in a sentence «элемент по сечениям»
+fillet,скругление,general,
+chamfer,фаска,general,
+shell,оболочка,general,
+draft,уклон,general,FreeCAD «набросок» (rough sketch) is wrong here
+scale,масштабировать,general,zoom of the view = «масштаб вида»
+combine,булева операция,general,"contains Join, Cut, Intersect; Join itself = «Объединение»"
+mirror,зеркальное отражение,general,FreeCAD «зеркально» is an adverb
+pattern,массив,general,FreeCAD «шаблон» (template) is wrong
+split,разделить,general,
+press pull,нажать/вытянуть,general,
+move/copy,переместить/копировать,general,
+align,выровнять,general,
+emboss,рельеф,general,"raised or sunk; Boss = «бобышка», Engrave = «гравировка»"
+coil,пружина,general,also for a helical body in general; «спираль» is the CAM operation Spiral
+torus,тор,general,
+knurl,накатка,general,
+gear,шестерня,general,usual with makers; strictly «зубчатое колесо»
+lattice,решётка,general,
+gyroid,гироид,general,
+strut,стержень,general,of a lattice
+infill,заполнение,general,
+form,форма,sculpted body,sculpted body
+crease,складка,general,
+edge loop,петля рёбер,general,
+subdivide,подразделить,general,
+appearance,внешний вид,general,
+material,материал,general,
+physical material,физический материал,general,
+render,визуализация,general,
+environment,окружение,general,
+scene,сцена,general,
+ray tracing,трассировка лучей,general,
+denoise,подавление шума,general,
+camera,камера,general,
+exploded view,разнесённый вид,general,
+storyboard,раскадровка,general,
+transform,преобразовать,animation,animation; Move = «переместить»
+trail line,линия разнесения,general,SolidWorks usage
+drawing,чертёж,general,
+drawing sheet,лист чертежа,general,sheet metal = «листовой металл»
+title block,основная надпись,general,GOST 2.104; «штамп» is colloquial
+border,рамка,general,of a drawing sheet
+base view,базовый вид,general,
+projected view,проекционный вид,general,
+section view,разрез,general,GOST 2.305: «сечение» shows only what lies in the cutting plane
+detail view,выносной элемент,general,GOST 2.305; FreeCAD «подробный вид»
+break view,вид с разрывом,general,
+hidden lines,невидимые линии,general,GOST wording; FreeCAD «скрытые» = hidden by the user
+center mark,обозначение центра,general,KOMPAS term
+bill of materials,спецификация,BOM,
+balloon,позиционная выноска,general,
+parts list,перечень деталей,general,BOM = «спецификация»
+tolerance,допуск,general,
+surface finish,шероховатость поверхности,general,the property; the symbol = «обозначение шероховатости»
+datum,база,general,GOST 2.308; FreeCAD «величина» is wrong
+leader,линия-выноска,general,GOST 2.316 and KOMPAS term; «выноска» alone is easily read as a balloon or callout
+annotation,аннотация,general,
+simulation,симуляция,general,as in FreeCAD; checking a toolpath = «имитация обработки»
+study,исследование,general,
+static stress,статический анализ прочности,general,short in a list: «статический»
+modal frequencies,собственные частоты,general,
+buckling,потеря устойчивости,general,
+thermal,тепловой,general,agrees with «анализ» (m.)
+nonlinear,нелинейный,general,agrees with «анализ» (m.)
+event simulation,симуляция событий,general,"impacts and drops, solved over time"
+injection molding,литьё под давлением,general,
+load,нагрузка,general,FreeCAD «загрузить» is load a file
+force,сила,general,
+pressure,давление,general,
+moment,момент,general,
+bearing load,подшипниковая нагрузка,general,ANSYS usage: a shaft or bolt pressing on the wall of a hole; «нагрузка на подшипник» would load a bearing
+gravity,сила тяжести,general,
+support / constraint,опора / закрепление,simulation,simulation; sketch constraint = «ограничение»
+pinned,шарнирное,general,agrees with «закрепление» (n.)
+frictionless,без трения,general,
+mesh,сетка,simulation,FreeCAD's «полигональная сетка» only where needed; the drawing grid is always «координатная сетка»
+element,конечный элемент,general,«элемент» alone = feature
+node,узел,general,
+stress,напряжение,general,voltage is the same word: write «механическое напряжение» if both can be meant
+von Mises stress,напряжение по Мизесу,general,usual engineering form; FreeCAD «фон Мизеса»
+strain,относительная деформация,general,«деформация» alone = deformation
+displacement,перемещение,general,FEA term; FreeCAD «смещение» is Offset here
+safety factor,коэффициент запаса,general,
+reaction force,сила реакции,general,
+yield strength,предел текучести,general,
+tensile strength,предел прочности,general,
+Young's modulus,модуль Юнга,general,
+Poisson's ratio,коэффициент Пуассона,general,
+density,плотность,general,
+shape optimization,оптимизация формы,general,
+generative design,генеративное проектирование,general,
+preserve geometry,сохраняемая геометрия,general,
+obstacle geometry,геометрия препятствий,general,
+manufacture,производство,general,the workspace; ribbon tab MANUFACTURING of the PCB = «ИЗГОТОВЛЕНИЕ»
+setup,установ,general,"machining term (GOST 3.1109), masculine: one clamping of the part. Not a typo for «установка»; settings = «настройки»"
+stock,заготовка,general,
+toolpath,траектория инструмента,general,
+tool library,библиотека инструментов,general,
+end mill,концевая фреза,general,
+feed rate,рабочая подача,general,
+spindle speed,обороты шпинделя,general,shop usage; formally «частота вращения шпинделя»
+stepover,боковой шаг,general,FreeCAD «переступить» is wrong
+stepdown,шаг по глубине,general,
+roughing,черновая обработка,general,
+finishing,чистовая обработка,general,
+facing,торцевание,general,
+contour,контур,general,
+pocket,карман,general,FreeCAD «вырезание» is its PartDesign Pocket
+drilling,сверление,general,
+post processor,постпроцессор,general,one word; FreeCAD has three spellings
+G-code,G-код,general,"settled Russian form, also FreeCAD"
+electronics,электроника,general,
+schematic,схема,general,in full «принципиальная схема»
+PCB / board,печатная плата / плата,general,
+netlist / net,список цепей / цепь,general,
+footprint,посадочное место,general,
+symbol,символ,schematic,of a part in the schematic; symbols on a drawing = «обозначения»
+pad,контактная площадка,general,FreeCAD «выдавливание» is its PartDesign Pad
+via,переходное отверстие,general,
+trace / track,дорожка,general,formally «проводник»
+copper pour,медный полигон,general,
+airwire,неразведённая связь,general,line for a connection not routed yet
+silkscreen,шелкография,general,
+solder mask,паяльная маска,general,
+design rule check,проверка правил проектирования,DRC,
+electrical rule check,проверка электрических правил,ERC,
+bolt,болт,general,
+screw,винт,general,
+nut,гайка,general,
+washer,шайба,general,
+insert,резьбовая вставка,threaded,the threaded part; the verb = «вставить»
+nozzle,сопло,general,
+layer height,высота слоя,general,
+slicer,слайсер,general,
+3D print,3D-печать,general,
+export,экспорт,general,noun as a label on its own; with an object the verb: «Экспортировать DXF»
+import,импорт,general,noun as a label on its own; with an object the verb
+design,проект,a file,a Fission file; «дизайн» is wrong
+version,версия,general,
+save,сохранить,general,
+recover,восстановить,general,a file after a crash; Repair = «Исправить»
+autosave,автосохранение,general,
+recent designs,недавние проекты,general,
+project folder,рабочая папка,general,holds all designs; «папка проекта» would read as the folder of one design
+cloud place,место в облаке,general,
+preferences,настройки программы,general,Settings = «Настройки»
+shortcut,сочетание клавиш,general,
+command,команда,general,
+search,поиск,general,
+tooltip,всплывающая подсказка,general,
+dialog,диалоговое окно,general,«диалог» is also a conversation (AI chat)
+OK,ОК,general,"Cyrillic letters, as in Windows; FreeCAD has Latin OK"
+Cancel,Отмена,general,leaves a dialog; Undo = «Отменить»
+Apply,Применить,general,
+Close,Закрыть,general,
+Delete,Удалить,general,
+Rename,Переименовать,general,
+Undo,Отменить,general,
+Redo,Вернуть,general,«Повторить» is Repeat; FreeCAD has both
+Edit,Редактировать,general,«Изменить» is Modify/Change
+Show,Показать,general,
+Hide,Скрыть,general,
+isolate,изолировать,general,show only this
+opacity,непрозрачность,general,100 % = solid; not «прозрачность»
+section analysis,анализ сечения,general,cut through the model on screen; drawing view = «разрез»
+measure,измерить,general,
+center of mass,центр масс,general,
+zebra analysis,анализ «зебра»,general,
+curvature comb,гребёнка кривизны,general,
+draft analysis,анализ уклонов,general,
+undercut,поднутрение,general,
+view cube,видовой куб,general,
+orbit,орбита,general,
+pan,панорамирование,general,FreeCAD «сдвиг» also means shear
+zoom,масштаб вида,general,Scale = «масштабировать»
+fit,вписать в окно,general,FreeCAD «посадка» is the fit of a shaft in a hole
+grid,координатная сетка,general,never «сетка» alone: that is a mesh
+snap,привязка,general,
+laser pointer,лазерная указка,VR,
+headset,шлем,general,
+controller,контроллер,VR,
+AI connector,ИИ-коннектор,general,
+chat,чат,general,
+update,обновление,general,noun; the button = «Обновить»
+installer,установщик,general,
+error,ошибка,general,
+warning,предупреждение,general,
+could not be computed,не удалось рассчитать,general,«Не удалось рассчитать элемент «{name}».»
+self-intersecting,самопересекающийся,general,
+watertight,герметичный,general,mesh without gaps: «герметичная сетка»
+boundary edge,граничное ребро,general,
+triangle,треугольник,general,
+Create Callout,Создать текстовую выноску,menu ANNOTATION,
+Auto Explode: All Levels,Авторазнесение: все уровни,ANIM_MARKING_LIST,
+Manual Explode,Ручное разнесение,ANIM_MARKING_LIST,
+New Storyboard,Новая раскадровка,ANIM_MARKING_LIST,
+Look At,Вид по нормали,turn the view square to a face,turns the view square to the face or sketch; «Смотреть прямо на» stops in mid-sentence; FreeCAD «искать в» is wrong
+Set Orbit Center,Задать центр орбиты,ANIM_MARKING_LIST,
+Reset Orbit Center,Сбросить центр орбиты,ANIM_MARKING_LIST,
+Repeat,Повторить,ANIM_MARKING_MENU,Redo = «Вернуть»
+Transform Components,Преобразовать компоненты,ANIM_MARKING_MENU,
+Show/Hide,Показать/Скрыть,ANIM_MARKING_MENU,
+Auto Explode: One Level,Авторазнесение: один уровень,ANIM_MARKING_MENU,
+Restore Home,Вернуть исходное положение,animation: components back to where they were,
+Publish Video,Опубликовать видео,ANIM_MARKING_MENU,
+PUBLISH,ПУБЛИКАЦИЯ,ribbon group,
+VIEW,ВИД,ribbon group,
+ASSEMBLE,СБОРКА,ribbon group,group of commands; the thing itself is also «сборка»
+Joint Origin,Точка сопряжения,menu ASSEMBLE,«начало сопряжения» would read as its start
+Rigid Group,Жёсткая группа,menu ASSEMBLE,
+Tangent Relationship,Связь по касанию,menu ASSEMBLE,
+Duplicate With Joints,Дублировать с сопряжениями,menu ASSEMBLE,
+Motion Link,Связь движений,menu ASSEMBLE,
+Enable Contact Sets,Включить наборы контактов,menu ASSEMBLE,
+Enable All Contact,Включить все контакты,menu ASSEMBLE,
+Disable Contact,Отключить контакты,menu ASSEMBLE,
+New Contact Set,Новый набор контактов,menu ASSEMBLE,
+Motion Study,Исследование движения,menu ASSEMBLE,
+Capture Position,Запомнить положение,menu ASSEMBLE,«зафиксировать» is Fix
+Revert Position,Вернуть положение,menu ASSEMBLE,
+2D,2D,ribbon group,stays Latin; compounds with a hyphen: «2D-контур»
+2D Adaptive Clearing,Адаптивная 2D-выборка,menu 2D,"2D goes with the noun, pair of «Адаптивная выборка»"
+2D Pocket,2D-карман,menu 2D,
+2D Contour,2D-контур,menu 2D,
+Trace,Обработка по кривой,2D milling along a curve,CAM: the tool follows a curve; PCB trace = «дорожка»
+Bore,Винтовое фрезерование,menu 2D,the tool goes down a hole in a helix with an end mill; «растачивание» is done with a boring bar
+Circular,Круговое фрезерование,2D milling of round pockets and bosses,CAM operation; as a shape: «круговой»
+Engrave,Гравировка,menu 2D,
+2D Chamfer,2D-фаска,menu 2D,
+3D,3D,ribbon group,
+Adaptive Clearing,Адаптивная выборка,menu 3D,
+Pocket Clearing,Выборка карманов,menu 3D,
+Scallop,Постоянный гребешок,"3D finishing, even distance over the surface",even distance over the surface
+Pencil,Карандашная обработка,3D finishing along inner corners,settled CAM term: along inner corners
+Spiral,Спиральная обработка,3D finishing along a spiral,coil = «пружина»
+Radial,Радиальная обработка,3D finishing in rays from a center,
+ACTIONS,ДЕЙСТВИЯ,ribbon group,
+Generate,Сгенерировать,toolpaths or generative results,
+Simulate,Имитация обработки,menu ACTIONS,CAM; the workspace Simulation = «симуляция»
+Post Process,Постпроцессирование,menu ACTIONS,makes the G-code
+NC Program,Управляющая программа,menu ACTIONS,"the usual term, short «УП»"
+Setup Sheet,Карта наладки,menu ACTIONS,shop term; FreeCAD «лист настроек» is a calque
+Drill,Сверление отверстий,CAM drilling operation,FreeCAD «сверло» is the tool
+MANAGE,УПРАВЛЕНИЕ,ribbon group,
+New Setup,Новый установ,CAM_MARKING_MENU,
+CONFIGURE,КОНФИГУРАЦИИ,ribbon group,
+Create Configured Design,Создать проект с конфигурациями,menu CONFIGURE,
+Configuration Table,Таблица конфигураций,menu CONFIGURE,
+Export Configurations,Экспортировать конфигурации,menu CONFIGURE,
+CONSTRUCT,ПОСТРОЕНИЕ,ribbon group,"planes, axes, points; CREATE = «СОЗДАНИЕ»"
+User Coordinate System,Пользовательская система координат,menu CONSTRUCT,short «ПСК»
+Offset Plane,Смещённая плоскость,menu CONSTRUCT,
+Plane at Angle,Плоскость под углом,menu CONSTRUCT,
+Tangent Plane,Касательная плоскость,menu CONSTRUCT,
+Midplane,Средняя плоскость,menu CONSTRUCT,
+Plane Tangent to Face at Point,"Плоскость, касательная к грани в точке",menu CONSTRUCT,
+Plane Through Two Edges,Плоскость через два ребра,menu CONSTRUCT,
+Plane Through Three Points,Плоскость через три точки,menu CONSTRUCT,
+Plane Along Path,Плоскость вдоль траектории,menu CONSTRUCT,
+Axis Through Cylinder/Cone/Torus,Ось цилиндра/конуса/тора,menu CONSTRUCT,
+Axis Perpendicular to Face at Point,"Ось, перпендикулярная грани в точке",menu CONSTRUCT,
+Axis Through Two Planes,Ось через две плоскости,menu CONSTRUCT,
+Axis Through Two Points,Ось через две точки,menu CONSTRUCT,
+Axis Through Edge,Ось через ребро,menu CONSTRUCT,
+Point at Vertex,Точка в вершине,menu CONSTRUCT,
+Point Through Two Edges,Точка на пересечении двух рёбер,menu CONSTRUCT,
+Point Through Three Planes,Точка на пересечении трёх плоскостей,menu CONSTRUCT,
+Point at Center of Circle/Sphere/Torus,Точка в центре окружности/сферы/тора,menu CONSTRUCT,
+Point at Edge and Plane,Точка на пересечении ребра и плоскости,menu CONSTRUCT,
+Point Along Path,Точка на траектории,menu CONSTRUCT,
+CREATE,СОЗДАНИЕ,ribbon group,group titles are nouns; FreeCAD has the verb
+Auxiliary View,Дополнительный вид,menu CREATE,GOST 2.305
+Create Sketch,Создать эскиз,menu CREATE,
+Breakout Section View,Местный разрез,menu CREATE,GOST 2.305
+DIMENSIONS,РАЗМЕРЫ,ribbon group,
+Linear Dimension,Линейный размер,menu DIMENSIONS,
+Aligned Dimension,Параллельный размер,menu DIMENSIONS,"AutoCAD/nanoCAD term, parallel to the measured edge; «выровненный» is a calque"
+Angular Dimension,Угловой размер,menu DIMENSIONS,
+Radius Dimension,Радиальный размер,menu DIMENSIONS,"KOMPAS/AutoCAD term, same form as «Линейный размер», «Угловой размер»"
+Diameter Dimension,Диаметральный размер,menu DIMENSIONS,"KOMPAS term, same form as «Линейный размер», «Угловой размер»"
+Arc Length Dimension,Размер длины дуги,menu DIMENSIONS,
+Ordinate Dimension,Ординатный размер,menu DIMENSIONS,
+Baseline Dimension,Размер от общей базы,menu DIMENSIONS,
+Chain Dimension,Цепной размер,menu DIMENSIONS,«размерная цепь» is a tolerance chain
+Arrange Dimensions,Упорядочить размеры,menu DIMENSIONS,
+Edit Dimension,Редактировать размер,menu DIMENSIONS,
+Print,Печать,menu EXPORT,on paper; 3D print = «3D-печать»
+Export PDF,Экспортировать PDF,menu EXPORT,
+Export DXF,Экспортировать DXF,menu EXPORT,
+Export DWG,Экспортировать DWG,menu EXPORT,
+Export CSV,Экспортировать CSV,menu EXPORT,
+GEOMETRY,ГЕОМЕТРИЯ,ribbon group,
+Center Mark Pattern,Массив обозначений центра,menu GEOMETRY,
+Edge Extension,Продолжение рёбер,drawing: lines to where two edges would meet,lines to where two edges would meet
+Move,Переместить,DRAWING_MARKING_LIST,
+Text,Текст,DRAWING_MARKING_MENU,
+MODIFY,ИЗМЕНЕНИЕ,ribbon group,group titles are nouns; Edit = «Редактировать»
+Edit View,Редактировать вид,menu MODIFY,
+Title Block Layout,Макет основной надписи,menu MODIFY,
+Document Settings,Настройки документа,menu MODIFY,
+Rotate,Повернуть,menu MODIFY,Revolve = «Вращение»
+SYMBOLS,ОБОЗНАЧЕНИЯ,ribbon group,on a drawing; FreeCAD «знаки»
+Surface Texture,Обозначение шероховатости,menu SYMBOLS,the symbol; surface finish = «шероховатость поверхности»
+Feature Control Frame,Допуск формы и расположения,menu SYMBOLS,GOST 2.308 / KOMPAS name of the frame
+Datum Identifier,Обозначение базы,menu SYMBOLS,
+Welding Symbol,Обозначение сварного шва,menu SYMBOLS,GOST wording; FreeCAD «знак сварного соединения»
+Revision Marker,Маркер изменения,menu SYMBOLS,"revision of a drawing = «изменение» (GOST 2.503), version of a file = «версия»"
+Revision Cloud,Облако изменения,menu SYMBOLS,
+TABLES,ТАБЛИЦЫ,ribbon group,
+Table,Таблица,menu TABLES,
+Bend Table,Таблица сгибов,menu TABLES,
+Hole Table,Таблица отверстий,menu TABLES,
+Revision Table,Таблица изменений,menu TABLES,
+Renumber,Перенумеровать,menu TABLES,
+Align Balloons,Выровнять позиционные выноски,menu TABLES,
+Hole and Thread Note,Обозначение отверстия и резьбы,menu TEXT,
+Bend Note,Обозначение сгиба,menu TEXT,
+PCB Hole,Отверстие в плате,menu CREATE,
+Create Enclosure from Board,Создать корпус прибора по плате,menu CREATE,enclosure = «корпус прибора»; «корпус» alone = package of a part
+Move Component,Переместить компонент,menu MODIFY,
+Flip Component,Перевернуть компонент,menu MODIFY,
+PCB,ПЕЧАТНАЯ ПЛАТА,ribbon tab,"ribbon tab, the same thing as «PCB / board»"
+New Electronics Design,Новый проект электроники,menu PCB,
+Import Electronics,Импортировать электронику,menu PCB,
+Export KiCad Project,Экспортировать проект KiCad,menu PCB,
+2D PCB,2D-плата,menu PCB,
+Push to 2D PCB,Передать в 2D-плату,menu PCB,
+Link to 2D PCB,Связать с 2D-платой,menu PCB,
+3D PCB Settings,Настройки 3D-платы,menu PCB,
+Re-associate Derived Outline,Заново связать производный контур,menu PCB,
+CONNECT,СОЕДИНЕНИЕ,ribbon group,FreeCAD «подключится» is misspelled
+Add Part,Добавить секцию,menu CONNECT,"library editor: a further symbol unit of the same component, as in Gate Swap («секции»); not «деталь»"
+New Variant,Новый вариант,menu CONNECT,
+Prefix,Префикс,menu CONNECT,
+Attribute,Атрибут,menu CONNECT,
+Create New Component,Создать новый компонент,menu CREATE,
+Create New Symbol,Создать новый символ,menu CREATE,
+Create New Footprint,Создать новое посадочное место,menu CREATE,
+Create New Package,Создать новый корпус,menu CREATE,
+Package Generator,Генератор корпусов,menu CREATE,
+SMD Pad,SMD-площадка,menu FOOTPRINT,
+SMD Pad Array,Массив SMD-площадок,menu FOOTPRINT,
+PTH Pad,PTH-площадка,menu FOOTPRINT,pad with a plated hole
+PTH Pad Array,Массив PTH-площадок,menu FOOTPRINT,
+Hole,Отверстие,menu FOOTPRINT,
+PACKAGE,КОРПУС,ribbon group: body of an electronic part,of an electronic part; an enclosure = «корпус прибора»
+Align Package,Выровнять корпус,menu PACKAGE,
+Finish,Завершить,end the package editing,
+Pin,Вывод,connection of an electronic part,"of an electronic part; pin a design on Home = «Закрепить», the simulation constraint = «Шарнир»"
+Pin Array,Массив выводов,menu SYMBOL,
+DOCUMENT,ДОКУМЕНТ,ribbon group,
+Line,Линия,menu DOCUMENT,
+Rectangle,Прямоугольник,menu DOCUMENT,
+Polygon Shape,Фигура-многоугольник,menu DOCUMENT,
+LIBRARY,БИБЛИОТЕКА,ribbon group,
+Open Library Manager,Открыть менеджер библиотек,menu LIBRARY,
+Update Design from All Libraries,Обновить проект из всех библиотек,menu LIBRARY,
+MANUFACTURING,ИЗГОТОВЛЕНИЕ,ribbon group,files for the board maker; the workspace Manufacture = «производство»
+CAM Preview,Предпросмотр CAM,menu MANUFACTURING,
+CAM Processor,CAM-процессор,menu MANUFACTURING,
+"Export Gerber, NC Drill, Assembly and Drawing Outputs","Экспортировать Gerber, NC Drill, сборочные файлы и чертежи",menu MANUFACTURING,
+Export ODB++,Экспортировать ODB++,menu MANUFACTURING,
+Pick-and-Place List,Список установки компонентов,menu MANUFACTURING,short for the pick-and-place machine
+Flip,Перевернуть,menu MODIFY,
+Align Left,Выровнять по левому краю,menu MODIFY,
+Align Right,Выровнять по правому краю,menu MODIFY,
+Align Top,Выровнять по верхнему краю,menu MODIFY,
+Align Bottom,Выровнять по нижнему краю,menu MODIFY,
+Align in a Column,Выровнять в столбец,menu MODIFY,
+Align in a Row,Выровнять в строку,menu MODIFY,
+Distribute Across,Распределить по горизонтали,menu MODIFY,
+Distribute Down,Распределить по вертикали,menu MODIFY,
+Array,Массив,PCB: copies in rows,"same word as Pattern: same operation, never on the same screen (PCB only)"
+Name,Имя,"name of a part, net or object","FreeCAD «название»; «имя» is usual for objects, files, nets, parameters"
+Replace,Заменить,one electronic part by another,
+Miter,Срезать угол,cut the corner of a wire or trace,cuts the corner of a wire or trace; Chamfer = «Фаска»
+Optimize,Оптимизировать,menu MODIFY,
+Slice,Разрезать,cut PCB traces in two,cuts traces in two; Split = «Разделить»
+PLACE,РАЗМЕЩЕНИЕ,ribbon group,
+Board Shape,Контур платы,menu PLACE,
+Lock,Заблокировать,menu PLACE,"Ground = «Закрепить», Fix = «Зафиксировать»"
+Lock All,Заблокировать всё,menu PLACE,
+Copper Pour from Outline,Медный полигон по контуру платы,menu COPPER POUR,
+Copper Pour Cutout,Вырез в медном полигоне,menu COPPER POUR,
+QUICK ROUTE,БЫСТРАЯ ТРАССИРОВКА,ribbon group,
+QuickRoute Airwire,Быстро развести связь,menu QUICK ROUTE,
+QuickRoute Signal,Быстро развести сигнал,menu QUICK ROUTE,
+QuickRoute Multiple,Быстро развести несколько,menu QUICK ROUTE,
+QuickRoute Guided,Быстро развести по направляющей,menu QUICK ROUTE,
+QuickRoute Smooth,Быстро развести плавно,menu QUICK ROUTE,
+Autorouter,Автотрассировщик,menu QUICK ROUTE,
+ROUTE,ТРАССИРОВКА,ribbon group,
+Route Manual,Ручная трассировка,menu ROUTE,
+Route Differential Pair,Трассировка дифференциальной пары,menu ROUTE,
+Route Multiple,Групповая трассировка,menu ROUTE,
+Via Stitching,Прошивка переходными отверстиями,menu ROUTE,not related to Stitch («Сшить») of surfaces
+Fanout Device,Фанаут компонента,menu ROUTE,short trace and via at every pad; the loan word is what PCB designers say
+Fanout Signal,Фанаут сигнала,menu ROUTE,
+Meander,Меандр,menu ROUTE,
+Ratsnest,Обновить связи,"refill the pours, count what is unrouted",fills the pours and counts what is unrouted
+RULES,ПРАВИЛА,ribbon group,
+Design Rules,Правила проектирования,menu RULES,
+DRC,DRC,menu RULES,
+Errors,Ошибки,menu RULES,
+Net Classes,Классы цепей,menu RULES,
+Layer Stack Manager,Менеджер структуры слоёв,menu RULES,
+Design Preferences,Настройки проекта,menu RULES,
+SELECT,ВЫБОР,ribbon group,group of commands; the same thing as selection
+Info,Сведения,details of what is chosen,
+Grid Settings,Настройки координатной сетки,menu SELECT,
+Display Layers,Отображаемые слои,menu SELECT,
+View from Below,Вид снизу,menu SELECT,
+SWITCH,ПЕРЕКЛЮЧЕНИЕ,ribbon group,
+Switch to Schematic Document,Перейти к схеме,menu SWITCH,
+Push to 3D PCB,Передать в 3D-плату,menu SWITCH,
+Push to 3D PCB with Options,Передать в 3D-плату с параметрами,menu SWITCH,
+Update from Schematic,Обновить по схеме,menu SWITCH,
+Reference a PCB,Указать связанную плату,menu SWITCH,
+UNROUTE,СНЯТИЕ ТРАССИРОВКИ,ribbon group,
+Ripup,Снять трассировку,menu UNROUTE,
+Ripup Connected,Снять трассировку цепи,menu UNROUTE,everything routed of one net
+Ripup Part to Part,Снять трассировку между компонентами,menu UNROUTE,"an electronic part is «компонент», never «деталь»"
+Ripup All,Снять всю трассировку,menu UNROUTE,
+AUTOMATE,АВТОМАТИЗАЦИЯ,ribbon group,
+Run ULP,Запустить ULP,menu AUTOMATE,
+Run Script,Запустить скрипт,menu AUTOMATE,
+Net,Цепь,menu CONNECT,not «сеть»
+Label,Метка,net name shown in the schematic,
+Junction,Точка соединения,menu CONNECT,«узел» is an FEA node
+No Connect,Не подключено,menu CONNECT,mark on a pin left open on purpose
+Net Breakout,Вывести цепи,menu CONNECT,
+Bus,Шина,menu CONNECT,
+Bus Breakout,Вывести цепи из шины,menu CONNECT,
+Module,Модуль,sheet block in the schematic,sheet block in the schematic; the module of a gear is the same word
+Port,Порт,connection of a schematic module,
+Pin Swap,Поменять выводы местами,menu MODIFY,
+Gate Swap,Поменять секции местами,menu MODIFY,
+Renumber Designators,Перенумеровать обозначения,menu MODIFY,"«позиционные обозначения»: R1, C3"
+Place Component,Разместить компонент,menu PLACE,
+Insert Electronic Design,Вставить проект электроники,menu PLACE,
+Add Model,Добавить модель,menu SIMULATE,
+Voltage Probe,Пробник напряжения,menu SIMULATE,
+Phase Probe,Пробник фазы,menu SIMULATE,
+Source Setup,Настройка источника,signal source of the circuit simulation,not «установ» (CAM setup)
+Switch to PCB Document,Перейти к печатной плате,menu SWITCH,
+3D PCB,3D-плата,menu SWITCH,
+Reference a Schematic,Указать связанную схему,menu SWITCH,
+VALIDATE,ПРОВЕРКА,ribbon group,INSPECT = «АНАЛИЗ»
+ERC,ERC,menu VALIDATE,
+Class,Класс,net class,net class; class of a thread or fit = «поле допуска»
+Home,Главная,start screen,the start screen; FreeCAD «домой»
+New Design,Новый проект,FILE_MENU,
+New Drawing,Новый чертёж,FILE_MENU,
+New Drawing From Animation,Новый чертёж из анимации,FILE_MENU,
+New Drawing Template,Новый шаблон чертежа,FILE_MENU,
+Open,Открыть,FILE_MENU,
+Upload,Добавить файлы,FILE_MENU,copies files into the open folder; «загрузить» also means download and load
+Recover Documents,Восстановить документы,FILE_MENU,
+Save As,Сохранить как,FILE_MENU,
+Save As Latest,Сохранить как последнюю версию,FILE_MENU,
+Version History,История версий,FILE_MENU,
+Export Everything,Экспортировать всё,FILE_MENU,
+Capture Image,Сохранить снимок вида,FILE_MENU,"picture of the 3D view, not of the screen"
+Insert Mesh,Вставить сетку,FILE_MENU,
+Insert STEP,Вставить STEP,FILE_MENU,
+Insert SVG,Вставить SVG,FILE_MENU,
+Insert DXF,Вставить DXF,FILE_MENU,
+Canvas,Подложка,picture laid under the sketch,a picture laid under the sketch
+Insert Design,Вставить проект,FILE_MENU,
+Project and Recovery Settings,Настройки рабочей папки и восстановления,FILE_MENU,
+Connect a Cloud or NAS,Подключить облако или NAS,FILE_MENU,
+AI Panel,Панель ИИ,FILE_MENU,
+Add an AI App,Добавить приложение ИИ,FILE_MENU,
+AI Activity,Действия ИИ,FILE_MENU,
+AI Chat,Чат с ИИ,FILE_MENU,
+FreeCAD Tools,Инструменты FreeCAD,FILE_MENU,
+Show Data Panel,Показать панель данных,FILE_VIEW_MENU,
+Show Browser,Показать дерево модели,FILE_VIEW_MENU,
+Show Text Commands,Показать текстовые команды,FILE_VIEW_MENU,
+Show Navigation Bar,Показать панель навигации,FILE_VIEW_MENU,
+Show ViewCube,Показать видовой куб,FILE_VIEW_MENU,
+Show Timeline,Показать историю построения,FILE_VIEW_MENU,
+Reset to Default Layout,Вернуть стандартное расположение,FILE_VIEW_MENU,
+FINISH FLAT PATTERN,ЗАВЕРШИТЬ РАЗВЁРТКУ,ribbon group,FINISH ... titles are buttons: verb
+FINISH SKETCH,ЗАВЕРШИТЬ ЭСКИЗ,ribbon group,
+Finish with AutoConstrain,Завершить с автоограничениями,menu FINISH SKETCH,
+Toggle Construction,Вспомогательная геометрия вкл/выкл,menu FINISH SKETCH,
+Export STEP,Экспортировать STEP,menu EXPORT,
+Edit Flat Pattern,Редактировать развёртку,menu MODIFY,
+Box,Параллелепипед,solid or form box,SolidWorks/KOMPAS; FreeCAD «куб» has equal sides
+Cylinder,Цилиндр,menu CREATE,
+Sphere,Сфера,menu CREATE,
+Quadball,Квадросфера,form ball made of four-cornered faces,ball made of four-cornered faces
+Pipe,Труба,menu CREATE,
+Wrap Mesh,Обернуть сетку,menu CREATE,
+FINISH FORM,ЗАВЕРШИТЬ ФОРМУ,ribbon group,
+Cancel Form,Отменить форму,menu FINISH FORM,
+Bridge,Мост,FORM_MARKING_LIST,Web = «Перемычка»
+Fill Hole,Заполнить отверстие,FORM_MARKING_LIST,
+Show as Box,Показать без сглаживания,FORM_MARKING_LIST,display mode Box: the blocky cage
+Show Control Frame,Показать управляющий каркас,FORM_MARKING_LIST,
+Show Smooth,Показать сглаженной,FORM_MARKING_LIST,
+Insert Edge,Вставить ребро,FORM_MARKING_MENU,
+Edit Form,Редактировать форму,FORM_MARKING_MENU,
+Sculpt,Лепка,menu MODIFY,
+Insert Point,Вставить точку,menu MODIFY,
+Merge Edge,Слить рёбра,menu MODIFY,
+Erase And Fill,Стереть и заполнить,menu MODIFY,
+Weld Vertices,Сварить вершины,menu MODIFY,
+UnWeld Edges,Разъединить рёбра,menu MODIFY,
+UnCrease,Убрать складку,menu MODIFY,
+Bevel Edge,Скосить ребро,menu MODIFY,
+Slide Edge,Сдвинуть ребро,menu MODIFY,
+Smooth,Сгладить,menu MODIFY,Anti-Aliasing = «Сглаживание»
+Cylindrify,Сделать цилиндрическим,menu MODIFY,
+Pull,Притянуть,form points onto another body,points onto another body; Press Pull = «Нажать/вытянуть»
+Flatten,Сделать плоским,menu MODIFY,FreeCAD «сплющить» = squash
+Straighten,Выпрямить,menu MODIFY,
+Match,Подогнать,open form rim onto a curve,
+Interpolate,Интерполировать,menu MODIFY,
+Freeze,Заморозить,menu MODIFY,
+UnFreeze,Разморозить,menu MODIFY,
+Mirror - Internal,Зеркальная — внутренняя,menu SYMMETRY,agrees with «симметрия» (f.)
+Circular - Internal,Круговая — внутренняя,menu SYMMETRY,
+Mirror - Duplicate,Зеркальная — с копией,menu SYMMETRY,
+Circular - Duplicate,Круговая — с копией,menu SYMMETRY,
+Clear Symmetry,Снять симметрию,menu SYMMETRY,
+Isolate Symmetry,Исключить из симметрии,menu SYMMETRY,
+UTILITIES,УТИЛИТЫ,ribbon tab and group in FORM,
+Display Mode,Режим отображения,menu UTILITIES,
+Control Frame,Управляющий каркас,menu UTILITIES,«каркас» alone = wireframe
+Clay Analysis,Анализ формы,menu UTILITIES,
+Repair Body,Исправить тело,menu UTILITIES,
+Make Uniform,Сделать равномерной,menu UTILITIES,
+Convert,Конвертировать,"faces or mesh to form, form to body",Transform = «Преобразовать»
+Enable Better Performance,Повысить быстродействие,menu UTILITIES,
+CONDITIONS,УСЛОВИЯ,ribbon group,
+Structural Constraints,Закрепления конструкции,menu CONDITIONS,simulation constraint = «закрепление»
+Structural Loads,Нагрузки на конструкцию,menu CONDITIONS,
+New Load Case,Новый вариант нагружения,menu CONDITIONS,
+CRITERIA,КРИТЕРИИ,ribbon group,
+Objective,Цель,menu CRITERIA,
+Ways of Making,Способы изготовления,menu CRITERIA,
+EXPLORE,ВАРИАНТЫ,ribbon group: look at generated results,view of the generated results; New Variant (PCB) = «Новый вариант»
+Pre-check,Предварительная проверка,menu GENERATE,
+Study Materials,Материалы исследования,GEN_MARKING_LIST,
+Preview Space,Просмотр области,GEN_MARKING_LIST,
+Keep,Оставить,generative design: bodies the part must have,role: bodies the part must have; not «сохранить» (Save)
+Avoid,Обойти,generative design: bodies the part must stay out of,role: bodies the part must stay out of
+MATERIALS,МАТЕРИАЛЫ,ribbon group,
+Manage Physical Materials,Управление физическими материалами,menu MATERIALS,
+DESIGN SPACE,ОБЛАСТЬ ПРОЕКТИРОВАНИЯ,ribbon group,
+Starting Shape,Исходная форма,menu DESIGN SPACE,
+New Study,Новое исследование,menu STUDY,
+Study Settings,Настройки исследования,menu STUDY,
+Decal,Наклейка,menu INSERT,
+Insert Component,Вставить компонент,menu INSERT,
+Insert Derive,Вставить производный элемент,menu INSERT,
+Hardware...,Крепёж…,menu INSERT,
+Insert Catalogue Part...,Вставить деталь из каталога…,menu INSERT,
+My Library...,Моя библиотека…,menu INSERT,
+INSPECT,АНАЛИЗ,ribbon group,VALIDATE = «ПРОВЕРКА»
+Curvature Comb Analysis,Анализ гребёнкой кривизны,menu INSPECT,
+Curvature Map Analysis,Анализ карты кривизны,menu INSPECT,
+Isocurve Analysis,Анализ изокривых,menu INSPECT,
+Accessibility Analysis,Анализ доступности,menu INSPECT,where a tool can reach
+Minimum Radius Analysis,Анализ минимального радиуса,menu INSPECT,
+Environmental Map Analysis,Анализ отражения окружения,menu INSPECT,
+Display Component Colors,Показать цвета компонентов,menu INSPECT,
+Component Color Swatch,Цветовые метки компонентов,menu INSPECT,
+Display Mesh Face Groups,Показать группы граней сетки,menu INSPECT,
+Properties,Свойства,menu INSPECT,
+Show All,Показать всё,MARKING_LIST,Fit = «Вписать в окно»
+Find in Browser,Найти в дереве модели,MARKING_LIST,
+Find in Window,Найти в окне,MARKING_LIST,
+Select Other,Выбрать другое,MARKING_LIST,
+Convert Mesh,Конвертировать сетку,menu CONVERT,
+Tessellate,Тесселяция,menu CREATE,body into triangles
+Create Mesh Section Sketch,Создать эскиз сечения сетки,menu CREATE,
+FINISH DIRECT EDITING,ЗАВЕРШИТЬ ПРАВКУ СЕТКИ,ribbon group,shortened: «прямое редактирование» is too long for the group
+Reverse Normal,Обратить нормаль,menu MODIFY,
+PREPARE,ПОДГОТОВКА,ribbon group,
+Create Face Group,Создать группу граней,menu PREPARE,
+Grow,Расширить выбор,mesh faces around the picked ones too,
+Shrink,Сузить выбор,mesh selection without its outermost faces,
+Invert,Инвертировать,menu SELECT,
+Expand To Face Group,Расширить до группы граней,menu SELECT,
+Expand To Connected,Расширить до связанных,menu SELECT,
+Clear Selection,Сбросить выбор,menu SELECT,
+Remesh,Перестроить сетку,menu MODIFY,
+Reduce,Проредить сетку,mesh with fewer triangles,fewer triangles; SIMPLIFY = «УПРОЩЕНИЕ»
+Plane Cut,Рассечь плоскостью,menu MODIFY,
+Scale Mesh,Масштабировать сетку,menu MODIFY,
+Separate,Отделить,mesh into its pieces,Split = «Разделить»
+Direct Edit,Прямое редактирование,menu MODIFY,
+Delete Faces,Удалить грани,menu MODIFY,
+Make Closed Mesh,Замкнуть сетку,menu MODIFY,
+Generate Face Groups,Сгенерировать группы граней,menu PREPARE,
+Combine Face Groups,Объединить группы граней,menu PREPARE,
+Repair,Исправить,menu PREPARE,Recover = «Восстановить»; FreeCAD uses that for both
+Constrained Orbit,Зависимая орбита,NAV_BAR,AutoCAD term
+Free Orbit,Свободная орбита,NAV_BAR,
+Zoom Window,Показать рамкой,NAV_BAR,
+Display Settings,Настройки отображения,NAV_BAR,
+Visual Style,Визуальный стиль,NAV_BAR,
+Shaded,Тонированный,NAV_BAR,agrees with «стиль»; AutoCAD/Inventor term; FreeCAD «затенённый» = lying in shadow
+Shaded with Hidden Edges,Тонированный с невидимыми рёбрами,NAV_BAR,
+Shaded with Visible Edges Only,Тонированный только с видимыми рёбрами,NAV_BAR,
+Wireframe,Каркас,NAV_BAR,
+Wireframe with Hidden Edges,Каркас с невидимыми рёбрами,NAV_BAR,
+Wireframe with Visible Edges Only,Каркас только с видимыми рёбрами,NAV_BAR,
+Theme,Тема,NAV_BAR,
+Photo Booth,Фотостудия,NAV_BAR,
+River Rubicon,Река Рубикон,NAV_BAR,
+Dark Sky,Тёмное небо,NAV_BAR,
+Infinity Pool,Панорамный бассейн,NAV_BAR,
+Grey Room,Серая комната,NAV_BAR,
+Tranquility Blue,Безмятежный синий,NAV_BAR,
+Cool Light,Холодный свет,NAV_BAR,
+Rim Highlights,Контурная подсветка,NAV_BAR,
+Soft Light,Мягкий свет,NAV_BAR,
+Sharp Highlights,Резкие блики,NAV_BAR,
+Warm Light,Тёплый свет,NAV_BAR,
+Effects,Эффекты,NAV_BAR,
+Ground Plane,Плоскость пола,NAV_BAR,
+Ground Shadow,Тень на полу,NAV_BAR,
+Ground Reflection,Отражение на полу,NAV_BAR,
+Object Shadow,Тени объектов,NAV_BAR,
+Ambient Occlusion,Фоновое затенение,NAV_BAR,
+Anti-Aliasing,Сглаживание,NAV_BAR,
+Object Visibility,Видимость объектов,NAV_BAR,
+Origins,Начала координат,NAV_BAR,
+Analysis,Анализы,NAV_BAR,list entry (show/hide the analyses); the group INSPECT = «АНАЛИЗ»
+Joints,Сопряжения,NAV_BAR,
+Joint Origins,Точки сопряжений,NAV_BAR,
+Sketches,Эскизы,NAV_BAR,
+Construction Planes,Вспомогательные плоскости,NAV_BAR,
+Construction Axes,Вспомогательные оси,NAV_BAR,
+Construction Points,Вспомогательные точки,NAV_BAR,
+Canvases,Подложки,NAV_BAR,
+Mesh Bodies,Сеточные тела,NAV_BAR,
+Orthographic,Ортогональная,NAV_BAR,agrees with «проекция» (f.)
+Perspective,Перспективная,NAV_BAR,"agrees with «проекция» (f.), pair of «Ортогональная»; noun in a sentence: «перспектива»"
+Perspective with Ortho Faces,Перспективная с ортогональными гранями,NAV_BAR,agrees with «проекция» (f.)
+Ground Plane Offset,Смещение плоскости пола,NAV_BAR,
+Enter Full Screen,Во весь экран,NAV_BAR,
+Grid and Snaps,Координатная сетка и привязки,NAV_BAR,
+Layout Grid,Разметочная сетка,NAV_BAR,
+Layout Grid Lock,Заблокировать разметочную сетку,NAV_BAR,
+Snap to Grid,Привязка к координатной сетке,NAV_BAR,
+Incremental Move,Перемещение с шагом,NAV_BAR,
+Set Increments,Задать шаг,NAV_BAR,
+Viewports,Видовые экраны,NAV_BAR,
+Single View,Один вид,NAV_BAR,
+Two Views Horizontal,Два вида по горизонтали,NAV_BAR,
+Two Views Vertical,Два вида по вертикали,NAV_BAR,
+Multiple Views,Несколько видов,NAV_BAR,
+Rectangular Pattern,Прямоугольный массив,menu CREATE,
+Circular Pattern,Круговой массив,menu CREATE,
+Pattern on Path,Массив по траектории,menu CREATE,
+Design Advice,Советы по конструкции,menu INSPECT,
+Rule Fillet,Скругление по правилу,menu MODIFY,
+Offset Face,Сместить грань,menu MODIFY,
+Replace Face,Заменить грань,menu MODIFY,
+Split Face,Разделить грань,menu MODIFY,
+Split Body,Разделить тело,menu MODIFY,
+Silhouette Split,Разделить по силуэту,menu MODIFY,
+Manage Materials,Управление материалами,menu MODIFY,
+Change Parameters,Изменить параметры,menu MODIFY,
+Compute All,Пересчитать всё,menu MODIFY,
+Assign Plastic Rule,Назначить правило пластика,menu SETUP,
+Manage Plastic Rules,Управление правилами пластика,menu SETUP,
+Data Panel,Панель данных,QUICK_ACCESS,
+Menu,Меню,QUICK_ACCESS,
+New,Создать,File > New,the File > New button; before a noun «Новый …»
+IN-CANVAS RENDER,ВИЗУАЛИЗАЦИЯ В ОКНЕ,ribbon group,"canvas here = the 3D window, not «подложка»"
+Lamps,Лампы,RENDER_MARKING_LIST,
+Turntable,Поворотный стол,RENDER_MARKING_LIST,
+Texture Map Controls,Наложение текстуры,RENDER_MARKING_LIST,
+Scene Settings,Настройки сцены,RENDER_MARKING_MENU,
+Window Selection,Выбор рамкой,menu SELECT,
+Freeform Selection,Выбор произвольной областью,menu SELECT,
+Paint Selection,Выбор кистью,menu SELECT,
+Selection Filters,Фильтры выбора,menu SELECT,
+Select Through,Выбирать насквозь,menu SELECT,
+Bodies,Тела,menu SELECT,
+Body Faces,Грани тел,menu SELECT,
+Body Edges,Рёбра тел,menu SELECT,
+Body Vertices,Вершины тел,menu SELECT,
+Sketch Curves,Кривые эскиза,menu SELECT,
+Sketch Points,Точки эскиза,menu SELECT,
+Work Geometry,Вспомогательная геометрия,menu SELECT,
+Components,Компоненты,menu SELECT,
+Decals,Наклейки,menu SELECT,
+Selection Priority,Приоритет выбора,menu SELECT,
+Select Body Priority,Приоритет: тела,menu SELECT,
+Select Face Priority,Приоритет: грани,menu SELECT,
+Select Edge Priority,Приоритет: рёбра,menu SELECT,
+Select Component Priority,Приоритет: компоненты,menu SELECT,
+Selection Tools,Инструменты выбора,menu SELECT,
+Invert Selection,Инвертировать выбор,menu SELECT,
+Select By Size,Выбрать по размеру,menu SELECT,
+Select By Boundary,Выбрать по границе,menu SELECT,
+Select All,Выбрать всё,menu SELECT,
+Component Drag,Перетаскивание компонентов,menu SELECT,
+Lofted Flange,Фланец по сечениям,menu CREATE,
+Join by Bend,Соединить сгибом,menu CREATE,
+Create Flat Pattern,Создать развёртку,menu CREATE,
+Derive,Производный элемент,menu CREATE,
+Corner Closure,Замыкание угла,menu MODIFY,KOMPAS term
+Convert to Sheet Metal,Конвертировать в листовой металл,menu MODIFY,
+Sheet Metal Rules,Правила листового металла,menu MODIFY,
+COOLING,ОХЛАЖДЕНИЕ,ribbon group,
+Cooling Results,Результаты охлаждения,menu COOLING,
+DEFORMATION,ДЕФОРМАЦИЯ,ribbon group,strain = «относительная деформация»
+Undeformed,Без деформации,menu DEFORMATION,
+Actual,Истинный масштаб,deformation drawn in true size,deformation drawn in true size; SolidWorks usage
+Adjusted x 0.5,"Автомасштаб × 0,5",menu DEFORMATION,"decimal comma; the scale the program chose, halved"
+Adjusted,Автомасштаб,deformation drawn enlarged,the program picks the scale so that the bend can be seen; «подобранная» did not say what was picked
+Adjusted x 2,Автомасштаб × 2,menu DEFORMATION,see Adjusted
+Adjusted x 5,Автомасштаб × 5,menu DEFORMATION,see Adjusted
+DISPLAY,ОТОБРАЖЕНИЕ,ribbon group,
+Show Mesh,Показать сетку,menu DISPLAY,
+Undeformed Model,Недеформированная модель,menu DISPLAY,
+Loads and Constraints,Нагрузки и закрепления,menu DISPLAY,
+FINISH RESULTS,ЗАКРЫТЬ РЕЗУЛЬТАТЫ,ribbon group,
+Surface Probes,Пробники на поверхности,menu INSPECT,
+Show Min/Max,Показать мин./макс.,menu INSPECT,
+Slice Plane,Секущая плоскость,menu INSPECT,
+Point Probes,Точечные пробники,menu INSPECT,
+Iso-surface,Изоповерхность,menu INSPECT,
+Heat Curve,График нагрева,menu INSPECT,over time
+Shake Curve,График вибрации,menu INSPECT,over frequency
+Step Curve,График по шагам,menu INSPECT,solver steps; not the STEP format
+Solver Data,Данные решателя,menu INSPECT,
+Animate,Анимировать,SIMR_MARKING_MENU,
+Results Details,Подробности результатов,SIMR_MARKING_MENU,
+Report,Отчёт,SIMR_MARKING_MENU,
+Create Body,Создать тело,menu SHAPE OPTIMIZATION,
+Create Mesh Body,Создать сеточное тело,menu SHAPE OPTIMIZATION,
+Shape Criteria,Критерии формы,menu SHAPE OPTIMIZATION,
+RESULT TOOLS,РАБОТА С РЕЗУЛЬТАТАМИ,ribbon group,
+Convergence Plot,График сходимости,menu RESULT TOOLS,
+Legend Min/Max,Мин./макс. легенды,menu RESULT TOOLS,
+Compare,Сравнить,menu RESULT TOOLS,
+CONSTRAINTS,ОГРАНИЧЕНИЯ,ribbon group,context: SKETCH tab; the SIMULATION group has its own row at the end
+Bolt Connector,Болтовое соединение,menu CONSTRAINTS,
+Rigid Body Connector,Жёсткая связь,menu CONSTRAINTS,
+Rigid Bodies,Жёсткие тела,menu CONSTRAINTS,
+Prescribed Translation,Заданное перемещение,menu CONSTRAINTS,
+Prescribed Rotation,Заданный поворот,menu CONSTRAINTS,
+CONTACTS,КОНТАКТЫ,ribbon group,
+Automatic Contacts,Автоматические контакты,menu CONTACTS,
+Manual Contacts,Контакты вручную,menu CONTACTS,
+Contact Manager,Менеджер контактов,menu CONTACTS,
+Airflow Settings,Настройки воздушного потока,menu COOLING,
+DOF View,Степени свободы,menu DISPLAY,
+LOADS,НАГРУЗКИ,ribbon group,FreeCAD «загрузить» is wrong
+Thermal Loads,Тепловые нагрузки,menu LOADS,
+Injection Locations,Точки впрыска,menu LOADS,
+Toggle Gravity On/Off,Сила тяжести вкл/выкл,menu LOADS,
+Linear Global Load,Линейная глобальная нагрузка,menu LOADS,the whole model speeds up in a straight line
+Angular Global Load,Угловая глобальная нагрузка,menu LOADS,the whole model turns
+Point Mass (Auto),Точечная масса (авто),menu LOADS,
+Point Mass (Manual),Точечная масса (вручную),menu LOADS,
+Initial Linear Velocity,Начальная линейная скорость,menu LOADS,
+Initial Angular Velocity,Начальная угловая скорость,menu LOADS,
+Drop Test,Испытание на падение,menu LOADS,
+Settings,Настройки,menu MANAGE,Preferences = «Настройки программы»; parameters = «параметры»
+Local Mesh Control,Локальная настройка сетки,menu MANAGE,
+Load Case Attributes,Атрибуты варианта нагружения,menu MANAGE,
+Process Settings,Настройки процесса,menu MANAGE,
+Generate Mesh,Сгенерировать сетку,SIM_MARKING_LIST,
+Solve,Рассчитать,SIM_MARKING_MENU,FreeCAD «расчитать» is misspelled; Recompute = «Пересчитать»
+Preserve Region,Сохраняемая область,menu SHAPE OPTIMIZATION,
+SIMPLIFY,УПРОЩЕНИЕ,ribbon group,
+Replace with Primitives,Заменить примитивами,menu SIMPLIFY,
+Setup Summary,Сводка исследования,what a simulation study holds,what the study holds; not «установ» (CAM setup)
+Solve Configurations,Рассчитать конфигурации,menu SOLVE,
+Job Status,Состояние расчётов,menu SOLVE,
+New Simulation Study,Новое исследование симуляции,menu STUDY,
+Fix/Unfix,Зафиксировать/Освободить,menu CONSTRAINTS,
+Horizontal/Vertical,Горизонтальность/Вертикальность,menu CONSTRAINTS,
+AutoConstrain,Автоограничения,menu CONSTRAINTS,
+Midpoint Line,Линия от середины,menu CREATE,
+2-Point Rectangle,Прямоугольник по 2 точкам,menu CREATE,
+3-Point Rectangle,Прямоугольник по 3 точкам,menu CREATE,
+Center Rectangle,Прямоугольник от центра,menu CREATE,
+Center Diameter Circle,Окружность по центру и диаметру,menu CREATE,
+2-Point Circle,Окружность по 2 точкам,menu CREATE,
+3-Point Circle,Окружность по 3 точкам,menu CREATE,
+2-Tangent Circle,Окружность по 2 касательным,menu CREATE,
+3-Tangent Circle,Окружность по 3 касательным,menu CREATE,
+3-Point Arc,Дуга по 3 точкам,menu CREATE,
+Center Point Arc,Дуга от центра,menu CREATE,
+Tangent Arc,Касательная дуга,menu CREATE,
+Circumscribed Polygon,Описанный многоугольник,menu CREATE,
+Inscribed Polygon,Вписанный многоугольник,menu CREATE,
+Edge Polygon,Многоугольник по стороне,menu CREATE,
+Center to Center Slot,Паз по центрам дуг,menu CREATE,
+Overall Slot,Паз по габариту,menu CREATE,
+Center Point Slot,Паз от центра,menu CREATE,
+Three Point Arc Slot,Дуговой паз по 3 точкам,menu CREATE,
+Center Point Arc Slot,Дуговой паз от центра,menu CREATE,
+Fit Point Spline,Сплайн по определяющим точкам,menu CREATE,
+Control Point Spline,Сплайн по управляющим точкам,menu CREATE,
+Conic Curve,Коническая кривая,menu CREATE,
+Point,Точка,menu CREATE,
+Project / Include,Спроецировать / Включить,menu CREATE,
+Include 3D Geometry,Включить 3D-геометрию,menu CREATE,
+Project to Surface,Спроецировать на поверхность,menu CREATE,
+Spun Profile,Профиль вращения,menu CREATE,
+Isoparametric Curve,Изопараметрическая кривая,menu CREATE,
+Intersection Curve,Кривая пересечения,menu CREATE,
+Fit Curves to Mesh Section,Вписать кривые в сечение сетки,menu CREATE,
+Sketch Dimension,Размер эскиза,menu CREATE,
+Sketch Scale,Масштабировать эскиз,menu MODIFY,
+Create Form,Создать форму,menu CREATE,
+Code,Код,part written as a program,
+Boundary Fill,Заполнение по границам,menu CREATE,
+Create Base Feature,Создать базовый элемент,menu CREATE,
+Finish Base Feature,Завершить базовый элемент,menu CREATE,
+Create PCB,Создать печатную плату,menu CREATE,
+Create Associative PCB,Создать связанную плату,menu CREATE,
+Create Independent PCB,Создать независимую плату,menu CREATE,
+Volumetric Lattice,Объёмная решётка,menu MODIFY,
+Remove,Убрать,menu MODIFY,"takes out of a list, a selection or the assembly; Delete = «Удалить»"
+Ruled,Линейчатая,menu CREATE,short for «линейчатая поверхность»
+Untrim,Снять обрезку,menu MODIFY,
+Merge,Слить,menu MODIFY,FreeCAD «объединить» is Join here
+SOLID,ТВЁРДОЕ ТЕЛО,ribbon group,ribbon tab; the same thing as solid body
+SURFACE,ПОВЕРХНОСТЬ,ribbon group,
+SHEET METAL,ЛИСТОВОЙ МЕТАЛЛ,ribbon group,
+PLASTIC,ПЛАСТИК,ribbon group,
+MAKE,ПЕЧАТЬ И ЭКСПОРТ,"ribbon group: 3D print, export",3D print and export; MANUFACTURING = «ИЗГОТОВЛЕНИЕ»
+ADD-INS,ДОПОЛНЕНИЯ,ribbon group,
+Scripts and Add-Ins,Скрипты и дополнения,menu ADD-INS,
+Add-on Manager,Менеджер дополнений,menu ADD-INS,add-in and add-on are both «дополнение»: one thing to the user
+AI,ИИ,ribbon group,
+Rebuild with Timeline (AI)...,Перестроить с историей (ИИ)…,menu AI,
+Compare with Reference,Сравнить с образцом,menu AI,
+Finish Rebuild,Завершить перестроение,menu AI,
+Stop Rebuild...,Остановить перестроение…,menu AI,
+FREECAD,FREECAD,ribbon group,
+UTILITY,СЕРВИС,ribbon group in the tab UTILITIES,inside the tab UTILITIES = «УТИЛИТЫ»
+Find Design,Найти проект,menu UTILITY,
+Fission 180 Diagnostics,Диагностика Fission 180,menu UTILITY,
+Report a Problem,Сообщить о проблеме,menu UTILITY,
+Command Search,Поиск команд,menu UTILITY,
+VR (beta),VR (бета),menu UTILITY,
+DIRECT MESH EDITING,ПРЯМОЕ РЕДАКТИРОВАНИЕ СЕТКИ,ribbon group,
+RESULTS,РЕЗУЛЬТАТЫ,ribbon group,
+MILLING,ФРЕЗЕРОВАНИЕ,ribbon group,
+ANIMATION,АНИМАЦИЯ,ribbon group,
+type,тип,"general, a label",«Type a value» is the verb: «Введите значение»
+wall,стенка,"of a part, a sheet, a hole",not «стена»
+wall thickness,толщина стенки,general,
+gap,зазор,"between two faces, flanges, letters",
+clearance,зазор,"between parts, traces, tool and stock",same word as gap: same meaning; the CAM height = «безопасная высота»
+corner,угол,where two edges meet,same word as angle; if both can be meant write «вершина угла»
+path,траектория,"curve that a sweep, pipe or pattern follows",CAM: «траектория инструмента»; a path to a file = «путь»
+guide rail,направляющая,curve that guides a loft or sweep,feminine; plural «направляющие»
+target body,целевое тело,the body that is cut or joined to,
+tool body,тело-инструмент,the body that cuts or is joined,CAM tool = «инструмент»
+splitting tool,секущий объект,plane or face that splits a body,not «инструмент» (CAM tool)
+twist angle,угол закручивания,"sweep, coil, extrude",
+scale factor,коэффициент масштаба,general,
+flip direction,сменить направление,button in a dialog,Reverse Normal = «Обратить нормаль»
+chain selection,выбор цепочкой,tick box: one click takes the joined curves,
+spacing,интервал,"distance between copies, rows, dimensions",thread pitch and pin pitch = «шаг»
+quantity,количество,general,
+degree of freedom,степень свободы,"joints, simulation",
+rebuild,перестроение,AI makes the part again with a timeline,noun; button «Перестроить». Recompute = «Пересчитать»
+configuration,конфигурация,variant of a design in the configuration table,settings = «настройки»
+linked design,связанный проект,a design placed in another one,
+Break Link,Разорвать связь,linked design becomes a plain component,
+Edit In Place,Редактировать на месте,edit a linked component inside the assembly,
+Get Latest,Обновить до последней версии,take the newest version of a linked design,
+out of date,устарело,results or a linked design,in a sentence it agrees: «Результаты устарели»
+selection set,набор выбора,saved selection in the browser,
+Named Views,Именованные виды,saved views in the browser,
+Find in Timeline,Найти в истории построения,menu of a feature,
+part number,обозначение детали,property of a component,"ESKD word; supplier's number = «артикул», electronics = «номер по каталогу»"
+fastener,крепёж,"bolt, screw, nut, washer",one piece: «крепёжное изделие»
+tap drill,сверло под резьбу,drill for the core hole of a thread,
+clearance fit / interference fit,посадка с зазором / посадка с натягом,shaft in a hole,«интерференция» is only the check in an assembly
+pull direction,направление извлечения,"draft, plastic parts: the way the mold opens",
+parting line,линия разъёма,"mold, draft",plane: «плоскость разъёма»
+mold,пресс-форма,injection molding,the FORM workspace = «форма»
+melt temperature,температура расплава,injection molding,
+stationary face,неподвижная грань,sheet metal: stays flat while the rest unfolds,
+cage,управляющий каркас,form: the blocky net round the smooth body,the same thing as Control Frame
+face group,группа граней,mesh,
+machine,станок,CNC machine,"3D printer = «принтер», injection molding = «термопластавтомат»"
+tool,инструмент,general and CAM,
+cutter compensation,коррекция на радиус инструмента,G41 / G42,
+lead-in / lead-out,подвод / отвод,move to and from the contour,Retract (up) = «подъём»
+clearance height,безопасная высота,CAM: the tool may travel freely above it,
+retract height,высота подъёма,CAM: height between two cuts,«отвод» is the lead-out
+machining boundary,граница обработки,CAM,
+climb / conventional milling,попутное / встречное фрезерование,CAM cut direction,
+solver,решатель,simulation,
+convergence,сходимость,simulation,
+mesh refinement,измельчение сетки,simulation: smaller elements where needed,adaptive: «адаптивное измельчение»
+load case,вариант нагружения,simulation,
+fixed,жёсткая заделка,kind of simulation constraint,sketch Fix = «зафиксировать»; rigid joint = «жёсткое»
+lattice cell,ячейка решётки,"lattice, infill",table cell = «ячейка»
+designator,позиционное обозначение,"R1, C3 in a schematic",
+wire,проводник,line of the schematic between pins,copper on the board = «дорожка»
+playhead,бегунок времени,animation timeline,
+handle,ручка,arrow or knob to drag in the 3D view,AutoCAD word; history marker = «маркер истории»
+tick / untick,установить / снять флажок,a tick box,"with a name: «Включите «Предпросмотр»», «Отключите …»"
+right-click / double-click,щёлкнуть правой кнопкой мыши / дважды щёлкнуть,mouse,request: «Щёлкните правой кнопкой мыши …»
+Favorites,Избранное,"own list of parts, materials, commands",
+workbench,верстак,a set of FreeCAD's own tools,FreeCAD's word; Fission 180's = «рабочее пространство»
+layer,слой,"copper, silkscreen, DXF",
+scan,скан,a mesh from a 3D scanner,
+milestone,веха,a marked version of a design,
+Mark as Milestone,Отметить как веху,version history,
+Milestones only,Только вехи,version history,
+Promote,Сделать последней,version history: an old version becomes the newest,agrees with «версия»
+workspace menu,меню рабочих пространств,top left,
+rim,край,open edge of a FORM body or a hole,«открытый край»; one line of it = «ребро»
+probe,пробник,"results, circuit",
+legend,легенда,colours of a result,
+subassembly,подсборка,a component with components in it,
+note,примечание,text on a drawing or in an animation,"hole / bend note = «обозначение», «подпись»"
+outcome,вариант,result of a generative study,
+soft box,софтбокс,lamp of a scene,
+spot,прожектор,lamp of a scene,a place = «место»
+cut face,грань среза,section of a part,on a drawing «срезанная грань»
+turn handle,ручка поворота,round handle in the 3D view,
+target body / tool bodies,целевое тело / тела-инструменты,Combine,
+snap point,точка привязки,"joints, sketch",
+bounding box,габаритный параллелепипед,size of a body,
+hover,навести указатель,mouse,request: «Наведите указатель на …»
+greyed out,показано серым,cannot be used now,
+feeds and speeds,подачи и обороты,CAM,tab Cutting Data = «Режимы резания»
+add-in,дополнение,a script that keeps running,add-on of FreeCAD = the same word
+script,скрипт,Python,
+plug-in,подключаемый модуль,other programs,only if the text itself says plug-in
+recovery copy,копия для восстановления,autosave,
+Pin to Toolbar,Закрепить на панели инструментов,right-click on a command,
+Unpin from Toolbar,Открепить от панели инструментов,right-click on a command,
+Pin to Shortcuts,Закрепить в быстром доступе,S key box,
+Unpin from Shortcuts,Открепить от быстрого доступа,S key box,
+Change Keyboard Shortcut,Изменить сочетание клавиш,right-click on a command,
+Keyboard Shortcuts,Сочетания клавиш,settings,
+Design workspace,рабочее пространство «Проектирование»,in a sentence,switch label DESIGN = «ПРОЕКТИРОВАНИЕ»
+GENERATIVE,ГЕНЕРАТИВНОЕ,workspace switch,long GENERATIVE DESIGN = «ГЕНЕРАТИВНОЕ ПРОЕКТИРОВАНИЕ»
+SKETCH PALETTE,ПАЛИТРА ЭСКИЗА,panel,
+AI control,управление со стороны ИИ,AI apps may work in Fission 180,never «управление от ИИ»
+Your AIs,Ваши ИИ,AI panel,
+Activity,Действия,tab of the AI panel,command AI Activity = «Действия ИИ»
+API key,ключ API,AI settings,
+Flip Side,Сменить сторону,tick box,
+Reveal Height,Высота зазора,Lip and Groove,gap that stays visible outside
+Nominal Radius,Номинальный радиус,plastic rule,
+Lip And Groove,Буртик и канавка,option and command,
+Lip Height,Высота буртика,Lip and Groove,
+Lip Width,Ширина буртика,Lip and Groove,
+Beam Length,Длина балки,Snap Fit,
+Thickness at Root,Толщина у основания,Snap Fit,
+Catch Depth,Глубина зацепления,Snap Fit,
+Thread Diameter,Диаметр резьбы,Boss,
+Prescribed Displacement,Предписанное перемещение,structural constraint: moves faces by a distance,the command Prescribed Translation = «Заданное перемещение»
+Bonded,Связанный,contact type,
+Offset Bonded,Связанный со смещением,contact type,
+Separation,С отрывом,contact type,
+Sliding,Скользящий,contact type,
+No Contact,Без контакта,contact type,
+Contact Type,Тип контакта,simulation,
+Thermal Stress,Термические напряжения,study type,
+Structural Buckling,Потеря устойчивости,study type,
+Quasi-Static,Квазистатический анализ,study type,
+Nonlinear Static Stress,Нелинейный статический анализ прочности,study type,
+Electronics Cooling,Охлаждение электроники,study type,
+Applied Temperature,Заданная температура,thermal load,
+Heat Source,Источник тепла,thermal load,
+Internal Heat,Внутреннее тепловыделение,thermal load,
+Convection,Конвекция,thermal load,
+Radiation,Излучение,thermal load,
+Remote Force,Удалённая сила,structural load,
+Magnitude,Величина,of a load,
+Multiplier Curve,Кривая множителя,load over the steps,
+Clone Study,Клонировать исследование,simulation,
+Clone Load Case,Клонировать вариант нагружения,simulation,
+Adaptive Mesh Refinement,Адаптивное измельчение сетки,study settings,
+Average Element Size,Средний размер элемента,study settings,
+Study Material,Материал исследования,simulation,
+Model Material,Материал модели,simulation,
+Ultimate Tensile Strength,Предел прочности,material,
+Heat over Time,Нагрев во времени,study settings,
+Shake at a Frequency,Вибрация на частоте,study settings,
+Slice alone,Только срез,Slice Plane,
+Remove Slice,Убрать срез,Slice Plane,
+Inspector,Инспектор,panel in electronics and FORM,
+Net Class,Класс цепей,electronics,
+Fan,Вентилятор,electronics cooling,
+Vent,Вентиляционное отверстие,"electronics cooling, enclosure",
+Grab,Захватить,sculpt brush,
+Inflate,Раздуть,sculpt brush,
+Pinch,Заострить,sculpt brush,
+Brush Size,Размер кисти,"sculpt, face groups",
+Soft Modification,Плавное изменение,Edit Form,
+Weld to Tolerance,Сварить по допуску,FORM,
+Detail,Детализация,field of quality,a detail view = «выносной элемент»
+Refinement,Детализация,field in Tessellate and export,mesh refinement in simulation = «измельчение сетки»
+Coarse,Грубая,"quality, mesh size",the word agrees with its field
+Medium,Средняя,quality,the word agrees with its field
+Low,Низкая,quality,
+High,Высокая,quality,
+Custom,Пользовательская,value of a list,the word agrees with its field; «Свой» for a masculine one
+Automatic,Автоматически,value of a list,
+Manual,Вручную,value of a list,
+Full,Полный,full turn,
+Partial,Частичный,less than a full turn,
+To Next,До следующего,extent,
+Total Angle,Общий угол,patterns,
+Pattern Type,Тип массива,patterns,
+Create Copy,Создать копию,"Move, Mirror",
+Keep Tools,Оставить инструменты,Combine,Keep = «Оставить» everywhere; only Keep in My Library = «Сохранить»
+Remove Tools,Убрать инструменты,Combine,
+Keep Body,Оставить тело,Convert Mesh,
+Keep Copy,Оставить копию,Untrim,
+Extend Curves,Удлинить кривые,"project, split",
+Extend Splitting Tool,Продолжить секущий объект,Split,
+Split Type,Тип разделения,Split,
+From / To,Откуда / Куда,Move point to point,
+Point to Point,От точки к точке,Move type,
+Move Type,Тип перемещения,Move,
+Set Pivot,Задать точку поворота,Move,
+Taper,Конусность,"Extrude, Sweep",draft = «уклон»
+Twist,Закручивание,Sweep,
+Path + Guide Rail,Траектория + направляющая,Sweep type,
+Path + Guide Surface,Траектория + направляющая поверхность,Sweep type,
+Rails,Направляющие,Loft,
+Closed,Замкнуто,Loft,
+Thin Extrude,Тонкостенное выдавливание,Extrude type,
+Hole Type,Тип отверстия,Hole,
+Hole Tap Type,Тип резьбы отверстия,Hole,
+Fastener Type,Тип крепежа,Hole,
+Drill Point,Форма дна,Hole,
+Modeled,Моделировать,tick box in Thread: real teeth,
+Full Length,На всю длину,tick box in Thread,
+Thread Type,Тип резьбы,Thread,
+Designation,Обозначение,size of a thread,
+Hollow,Полая,Pipe,
+Section Size,Размер сечения,Pipe,
+Section Thickness,Толщина сечения,Pipe,
+Number of Teeth,Число зубьев,Gear,
+Pressure Angle,Угол профиля,Gear,
+Backlash,Боковой зазор,Gear,
+Diametral Pitch,Диаметральный питч,Gear,
+Pitch Diameter,Делительный диаметр,Gear,
+Spur,Прямозубая,Gear type,
+Rack,Рейка,Gear type,
+Revolution and Pitch,Обороты и шаг,Coil type,
+Inside,Внутри,"position: thickness of Shell, pipe, flange, hem; picking by region","one word for all lists; «внутрь» only in «Толщина внутрь»; the fill of a shape = «Заливка»"
+Outside,Снаружи,"position: thickness of Shell, pipe, flange, hem; picking by region",one word for all lists; «наружу» only in «Толщина наружу»
+Inside Thickness,Толщина внутрь,Shell,
+Equal Distance,Равные расстояния,Chamfer,
+Two Distances,Два расстояния,Chamfer,
+Distance and Angle,Расстояние и угол,Chamfer,
+Chord Length,Длина хорды,Fillet,
+Solidity,Плотность заполнения,Volumetric Lattice,
+Density by,Задание плотности,Volumetric Lattice,which value sets the density
+Cell Size,Размер ячейки,Volumetric Lattice,
+Non Uniform,Неравномерно,Scale,
+Uniform,Равномерно,"Scale, Remesh",
+Adaptive,Адаптивно,Remesh,
+Stays in Place,Остаётся на месте,Scale,
+Unit Type,Тип единиц,"Insert Mesh, 3D Print",
+Move to Ground,Переместить на пол,Insert Mesh,
+Repair Type,Тип исправления,mesh,
+Remesh Type,Тип перестроения,mesh,
+Reduce Target,Цель прореживания,mesh,
+Separate Type,Тип отделения,mesh,
+Fill Type,Тип заполнения,mesh,
+Close Holes,Закрыть отверстия,mesh repair,
+Stitch and Remove,Сшить и удалить,mesh repair,
+Wrap,Обернуть,mesh repair,
+Mesh Shells,Оболочки сетки,Separate Type,
+All Face Groups,Все группы граней,Separate Type,
+Select Face Groups,Выбрать группы граней,Separate Type,
+Face Count,Число граней,Reduce Target,
+Proportion,Доля,Reduce Target,
+Smoothness,Гладкость,Smooth of a mesh,
+Fast,Быстро,value of Method,
+Accurate,Точно,value of Method,
+Prismatic,Призматический,Convert Mesh method,
+Faceted,Фасетный,Convert Mesh method,
+Parametric,Параметрическая,value of Operation,
+Base Feature,Базовый элемент,value of Operation; imported body in the history,
+Preserve Sharp Edges,Сохранять острые рёбра,Remesh,
+Fit Curve Type,Тип кривых,Fit Curves to Mesh Section,
+Fit Tolerance,Допуск вписывания,Fit Curves to Mesh Section,
+Max Deviation,Макс. отклонение,Fit Curves to Mesh Section,
+Optimal Load,Оптимальная нагрузка,CAM,
+Stock to Leave,Припуск,CAM,
+Maximum Stepover,Максимальный боковой шаг,CAM,
+Multiple Depths,Несколько проходов по глубине,CAM,
+Cusp Height,Высота гребешка,CAM,
+Passes,Проходы,CAM tab,
+Heights,Высоты,CAM tab,
+Cutter,Режущая часть,tool library tab,
+Cutting Data,Режимы резания,tool library tab,
+Additional Offset,Дополнительное смещение,CAM: moves the machining boundary,Overthickness = «Дополнительная толщина»
+Output Folder,Папка вывода,"NC Program, export",
+NC Programs,Управляющие программы,browser folder,
+Operations,Операции,tab and list,
+Bend Position,Положение сгиба,Flange,
+Bend Line,Линия сгиба,sheet metal,
+Miter/Rip/Seam Gap,Зазор угла/разрыва/шва,sheet metal rule,
+Rule Gap,Зазор из правила,Rip,
+Use Rule Bend Radius,Радиус сгиба из правила,tick box,
+Relief Shape,Форма освобождения,sheet metal,
+Symmetric Gap,Симметричный зазор,Corner Closure,
+Overlap,Нахлёст,Corner Closure,
+Stationary Entity,Неподвижный объект,Unfold,
+Stationary Side,Неподвижная сторона,Bend,
+Forming Type,Тип формовки,Lofted Flange,
+Brake Form,Гибка на прессе,Lofted Flange,
+Die Form,Штамповка,Lofted Flange,
+Facet Control,Управление фасетами,Lofted Flange,
+Along Edge,Вдоль ребра,Rip type,
+Between Points,Между точками,Rip type,
+Rolled,Закатанный,hem type,
+Teardrop,Каплевидный,hem type,
+Rope,Под трос,hem type,
+Double,Двойной,hem type,
+Continuity,Непрерывность,"Patch, Extend, Fillet",
+Natural,Естественное,extend type,
+Sharp Offset,Острые углы,surface Offset,
+Rounded Offset,Скруглённые углы,surface Offset,
+Extend Type,Тип удлинения,Extend,
+Position,Положение,tab of Joint,
+Activate,Активировать,"component, sheet, configuration",
+Set Active,Сделать активным,"setup, configuration",
+In This Design,В этом проекте,"materials, appearances",
+Brightness,Яркость,"scene, lamp",
+Exposure,Экспозиция,scene,
+Background,Фон,scene,
+Reflections,Отражения,scene,
+Focal Length,Фокусное расстояние,camera,
+Transparent Background,Прозрачный фон,render,
+Update Derive,Обновить производный элемент,derive,
+New Design / Existing Design,Новый проект / Существующий проект,where a derived part goes,
+Destination,Назначение,derive,
+Insert Mode,Режим вставки,DXF,
+Save As Template,Сохранить как шаблон,drawing,
+My Library,Моя библиотека,"catalogue, electronics",
+Keep in My Library,Сохранить в моей библиотеке,catalogue,
+Run on Startup,Запускать при старте,scripts and add-ins,
+Get Add-Ons,Получить дополнения,FreeCAD's Add-on Manager,
+Set As Default,Сделать стандартным,"rules, materials",
+Storyboard Type,Тип раскадровки,animation,
+Explosion Scale,Масштаб разнесения,animation,
+One-Step / Sequential,Одновременно / Последовательно,Auto Explode,
+Current Storyboard / All Storyboards,Текущая раскадровка / Все раскадровки,Publish Video,
+Approve / Disapprove,Одобрить / Отменить одобрение,electronics checks,
+CONSTRAINTS,ЗАКРЕПЛЕНИЯ,ribbon group in SIMULATION,context: simulation; in SKETCH «ОГРАНИЧЕНИЯ»
+SETUP,УСТАНОВ,ribbon group in MANUFACTURE (New Setup),"context: machining setup, the clamping of the part"
+SETUP,НАСТРОЙКА,ribbon tab of SIMULATION (next to RESULTS) and group in PLASTIC (plastic rules),context: simulation and plastic; never «УСТАНОВ» there
+Face,Торцевание,CAM operation in menu 2D,context: manufacture; a face of a body = «грань»
+Thread,Резьбофрезерование,CAM operation in menu 2D,context: manufacture; the feature = «Резьба»
+Contour,Контурная обработка,"CAM operation in menu 3D, level by level",context: manufacture 3D; the curve itself = «контур»
+Parallel,Параллельная обработка,"CAM operation in menu 3D, passes side by side",context: manufacture 3D; the sketch constraint = «параллельность»
+Post,Вывести УП,button: write the G-code file,context: manufacture; УП = управляющая программа
+Model,Модель,bodies to machine; electrical model of a part,context: the same word in both places
+Fit,Посадка,"clearance of a hole or fastener, tolerance H7/g6","context: hole, hardware, drawing tolerance; the view = «Вписать в окно»"
+Fit,По размеру бумаги,button when printing a drawing,"context: print, beside 1:1; the drawing sheet is made smaller to fit the paper"
+Class,Поле допуска,"hole or shaft class such as H7, thread class 6g","context: hole, thread, tolerance; net class = «Класс»"
+Part,Компонент,"a resistor, a chip",context: electronics; mechanical part = «Деталь»
+Body,Корпус,"the housing of an electronic part: Body Length (D), Body Width (E)",context: electronics packages; a solid = «Тело»
+Lead,Вывод,"metal leg of an electronic part: Lead Width, Lead Pitch",context: electronics; pitch = «шаг выводов»; the CAM move = «подвод/отвод»
+Pitch,Шаг,"coil, gear, pins, text","context: outside threads leave out «резьбы»: «шаг пружины», «шаг зубьев», «шаг выводов»"
+Ground,Земля,the net GND,context: electronics; ground a component = «Закрепить»
+Pin / Unpin,Закрепить / Открепить,"a design on the start screen, a command on the ribbon",context: Home and ribbon; a pin of a part = «Вывод»
+Scale,Масштаб,"field: scale of a drawing view, texture, sketch",context: drawing and fields (noun); the command = «Масштабировать»
+Pattern,Узор,repeating picture of an appearance,context: appearance; copies of a feature = «Массив»
+Tab,Лепесток,metal tab of an electronic package,"context: electronics; ribbon tab = «Вкладка», CAM holding tab = «Перемычка»"
+Draft,Уклон,"plastic, mould: the taper of a wall","context: the taper; as a quality level = «Черновая»; never «набросок»"
+DISPLAY,ОТОБРАЖЕНИЕ,ribbon group in SIMULATION; field Display in dialogs,context: one word fits everywhere
+part number,обозначение детали,field Part Number in properties and parts list,"context: own parts (ЕСКД); bought hardware from a supplier = «артикул», electronic part (MPN) = «номер по каталогу»"
+slider,ползунок,control to drag,context: a control; the joint type Slider = «Поступательное»
+gate,впускной литник,injection molding: the melt starts there,context: injection molding
+gate,логический элемент,"AND, OR, NOT of a chip",context: electronics; the command Gate Swap says «секции»
+DESIGN,ПРОЕКТИРОВАНИЕ,name of the workspace,context: workspace; a file = «проект»
+SOLVE,РАСЧЁТ,ribbon group in SIMULATION,context: group (noun); the command Solve = «Рассчитать»
+Reverse,Обратить,storyboard: play an action backwards,context: animation command
+Reverse,Обратное направление,tick box in dialogs,context: tick box
+Deboss,Вдавленный,value of Effect in Emboss,context: option; the feature = «Рельеф»
+Emboss,Выпуклый,value of Effect in Emboss,context: option; the feature = «Рельеф»
+Pin,Шарнир,structural constraint: a round hole may turn,context: simulation; electronics = «Вывод»
+Rough,Без проскальзывания,contact type,context: contact; a rough cut = «черновая»
+Simulate,Симуляция,electronics: run the circuit,context: electronics; CAM = «Имитация обработки»
+Place,Размещение,panel with the parts,context: name of the panel; the button = «Разместить»
+Smooth,Сглаженная,display mode of a FORM body,context: display mode; the command = «Сгладить»
+Box,Без сглаживания,display mode of a FORM body,context: display mode; the shape = «Параллелепипед»
+clay,форма,the FORM body in the tips,context: FORM; «глина» only in a comparison: «как из глины»
+Draft,Черновая,"quality, lowest level",context: quality; «Черновое» with «качество»; the taper = «Уклон»
+Fine,Точная,quality of a result or export,context: quality; mesh size = «Мелкая»
+Clearance,Проходное,value of Hole Tap Type,context: Hole; a gap = «зазор»
+Center,Центрировать,button in Insert Mesh,context: button; a point = «центр»
+Tabs,Перемычки,CAM holding tabs,context: manufacture; ribbon tab = «вкладка»
+Post,Постпроцессор,field: which post writes the file,context: field in NC Program; the button = «Вывести УП»
+Open,Открытый,hem type,context: Hem; a file = «Открыть»
+Flat,Плоский,hem type,context: Hem
+Connected,Соединение,G0,context: continuity
+Tangent,По касательной,G1; extend type,context: continuity and options; the sketch constraint = «Касание»
+Curvature,По кривизне,G2,context: continuity; an analysis = «кривизна»
+Perpendicular,Перпендикулярно,extend type,context: extend type; the sketch constraint = «Перпендикулярность»
+Preview,Предпросмотр,tick box,context: tick box and button; in a sentence «предварительный просмотр» or «предпросмотр»
+Overthickness,Дополнительная толщина,CAM: added to the tool radius,Additional Offset = «Дополнительное смещение»
+Both,С обеих сторон,side of a thickness or of a new edge,"context: Shell, Insert Edge; both names stay = «Оба»; CAM Both Ways = «В обе стороны»"
+Redefine Sketch Plane,Переназначить плоскость эскиза,"browser, right-click on a sketch",
+Paste New,Вставить как новый,browser: a copy of its own,
+Along Vector,Вдоль вектора,projection type,
+Switch Configuration,Переключить конфигурацию,"browser, right-click on a component",
+scratch zone,подготовительная зона,animation: before the start of the timeline,
+Pin / Unpin,Зафиксировать / Освободить,a component of an assembly,context: assembly; Ground = «Закрепить»; a design on the start screen = «Закрепить / Открепить»
+Mitered,На ус,corners of a surface offset,context: corner type
+load factor,коэффициент нагрузки,buckling: the load times this makes the part give way,
+Mode,Форма,one natural vibration or buckling shape,"context: simulation, «Форма 1», «собственная форма»; a way of working = «Режим»"
+Blend Distance,Длина перехода,Volumetric Lattice,
+Curvature Combs,Гребёнки кривизны,tick box,
+Lock Stripes,Зафиксировать полосы,Zebra Analysis,
+Plunge Feedrate,Подача врезания,CAM,the ramp type Plunge = «Вертикально»
+How far at,Амплитуда на частоте,Shake at a Frequency,how far something swings is «амплитуда»; «размах» only highest less lowest
+Identical,Одинаковые,compute option of a pattern,
+bus entry,отвод шины,schematic: short slanted wire from a bus,
+courtyard,зона размещения,footprint: free room round a part,
+land density,плотность площадок,IPC-7351B,context: levels most / nominal / least = «наибольшие / номинальные / наименьшие площадки»
+thermal via,тепловое переходное отверстие,via that leads heat away,
+drill file,файл сверловки,"NC Drill, board production",drilling in metal = «сверление»
+board maker,изготовитель плат,who makes the board,who makes a component = «производитель»
+parts list,перечень компонентов,electronics,context: electronics; in a drawing «перечень деталей»; BOM = «спецификация»
+Auto Timeline,Перестроить с историей (ИИ),another name of Rebuild with Timeline (AI),context: in a sentence «команда «Перестроить с историей (ИИ)…»»

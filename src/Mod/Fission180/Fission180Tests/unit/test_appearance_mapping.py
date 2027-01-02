@@ -4,26 +4,15 @@ Python): the handles move, turn and size the pattern exactly the way they are dr
 grain has no seam where two faces meet, a free-form face has none inside it, and patterns are
 drawn in their colours (appearance_textures.inks)."""
 
-import importlib.util
 import math
 import os
 import sys
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-PKG = os.path.join(HERE, "..", "..", "fission180")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-
-def _load(name):
-    spec = importlib.util.spec_from_file_location(name, os.path.join(PKG, name + ".py"))
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-textures = _load("appearance_textures")
-mapping = _load("appearance_mapping")
+from fission180 import appearance_textures as textures  # noqa: E402
+from fission180 import appearance_mapping as mapping  # noqa: E402
 
 MIDDLE = (20.0, 15.0, 5.0)  # a 40 x 30 x 10 box from the origin
 EXTENT = (40.0, 30.0, 10.0)

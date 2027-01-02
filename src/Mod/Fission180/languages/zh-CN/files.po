@@ -1,0 +1,4828 @@
+# Fission 180 in Chinese (Simplified) (简体中文): files.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: zh-CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/clipboard_ui.py
+msgid "A mesh body is not pasted into another design: export it there, then Insert Mesh here."
+msgstr "网格体无法粘贴到另一个设计中：请在原设计中将其导出，然后在此处使用“插入网格”。"
+
+#: fission180/clipboard_ui.py
+msgid "Copy the selected component or body (Ctrl+C); paste it with Ctrl+V"
+msgstr "复制所选零部件或实体（Ctrl+C）；用 Ctrl+V 粘贴"
+
+#: fission180/clipboard_ui.py
+msgid "Could not paste: {error}"
+msgstr "无法粘贴：{error}"
+
+#: fission180/clipboard_ui.py
+msgid "Cut moves solid bodies and components, not mesh bodies."
+msgstr "“剪切”可移动实心体和零部件，不能移动网格体。"
+
+#: fission180/clipboard_ui.py
+msgid "Cut moves things inside one design. To bring {names} here, press Ctrl+C in {design}, then paste."
+msgstr "“剪切”只能在同一设计内移动对象。要将 {names} 移到此处，请在“{design}”中按 Ctrl+C，然后粘贴。"
+
+#: fission180/clipboard_ui.py
+msgid "Cut the selected component or body (Ctrl+X); Paste then moves it into another component"
+msgstr "剪切所选零部件或实体（Ctrl+X）；然后用“粘贴”将其移到另一个零部件中"
+
+#: fission180/clipboard_ui.py
+msgid "Cut: {names}. Right-click the component it goes into, then Paste."
+msgstr "已剪切：{names}。右键单击要放入的零部件，然后选择“粘贴”。"
+
+#: fission180/clipboard_ui.py
+msgid "Nothing to paste: select a component or a body and press Ctrl+C first."
+msgstr "没有可粘贴的内容：请先选择零部件或实体，然后按 Ctrl+C。"
+
+#: fission180/clipboard_ui.py
+msgid "Nothing to paste: the design it was copied in is closed. Open it, copy again, then paste here."
+msgstr "没有可粘贴的内容：复制时所在的设计已关闭。请将其打开，重新复制，然后在此处粘贴。"
+
+#: fission180/clipboard_ui.py
+msgid "Paste the copied component as a linked instance (editing one changes both), or a copy of the copied body (Ctrl+V). Copied in another open design: an independent copy with its features"
+msgstr "将复制的零部件粘贴为链接实例（编辑其中一个会同时更改两者），或粘贴所复制实体的副本（Ctrl+V）。如果是在另一个打开的设计中复制的：粘贴为带有自身特征的独立副本"
+
+#: fission180/clipboard_ui.py
+msgid "Paste the copied component as an independent copy with its own features"
+msgstr "将复制的零部件粘贴为带有自身特征的独立副本"
+
+#: fission180/clipboard_ui.py
+msgid "Pasted from {design}: {names}, an independent copy with its own features."
+msgstr "已从“{design}”粘贴：{names}，带有自身特征的独立副本。"
+
+#: fission180/clipboard_ui.py
+msgid "Pasting"
+msgstr "正在粘贴"
+
+#: fission180/clipboard_ui.py
+msgid "Select a component or a body to copy (click it, or its browser row)."
+msgstr "请选择要复制的零部件或实体（单击它或其浏览器行）。"
+
+#: fission180/clipboard_ui.py
+msgid "Select a component or a body to cut (click it, or its browser row)."
+msgstr "请选择要剪切的零部件或实体（单击它或其浏览器行）。"
+
+#: fission180/clipboard_ui.py
+msgid "Switched off, because both sides are in one component now: {joints}."
+msgstr "已禁用，因为两侧现在位于同一零部件中：{joints}。"
+
+#: fission180/clipboard_ui.py
+msgid "That mesh body has changed since it was copied: copy it again."
+msgstr "该网格体在复制之后已更改：请重新复制。"
+
+#: fission180/clipboard_ui.py
+msgid "{copy} is not the same as {part}: look at {names} and {count} more before you go on. Undo takes the copy away again."
+msgstr "“{copy}”与“{part}”不同：继续之前，请查看 {names} 以及另外 {count} 个。“撤销”可移除该副本。"
+
+#: fission180/clipboard_ui.py
+msgid "{copy} is not the same as {part}: look at {names} before you go on. Undo takes the copy away again."
+msgstr "“{copy}”与“{part}”不同：继续之前，请查看 {names}。“撤销”可移除该副本。"
+
+#: fission180/clipboard_ui.py
+msgid "{names} is in the design's top level already."
+msgstr "{names} 已在设计的顶层。"
+
+#: fission180/clipboard_ui.py
+msgid "{names} is in {component} already."
+msgstr "{names} 已在零部件“{component}”中。"
+
+#: fission180/clipboard_ui.py
+msgid "{names} moved to the design's top level."
+msgstr "已将 {names} 移到设计的顶层。"
+
+#: fission180/clipboard_ui.py
+msgid "{names} moved to {component}."
+msgstr "已将 {names} 移到零部件“{component}”。"
+
+#: fission180/data_panel_core.py
+#: fission180/data_panel_ui.py
+msgid "(conflict)"
+msgstr "（冲突）"
+
+#: fission180/data_panel_core.py
+#: fission180/versions.py
+msgid "A folder called {name} is already in {folder}."
+msgstr "“{folder}”中已有名为“{name}”的文件夹。"
+
+#: fission180/data_panel_core.py
+msgid "A name cannot hold < > : \" / \\ | ? * or end with a dot."
+msgstr "名称不能包含 < > : \" / \\ | ? *，也不能以句点结尾。"
+
+#: fission180/data_panel_core.py
+msgid "in the top folder"
+msgstr "位于顶层文件夹中"
+
+#: fission180/data_panel_core.py
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+msgid "in {folder}"
+msgstr "位于“{folder}”中"
+
+#: fission180/data_panel_core.py
+#: fission180/hardware_catalog.py
+#: fission180/home_core.py
+msgid "just now"
+msgstr "刚刚"
+
+#: fission180/data_panel_core.py
+#: fission180/versions.py
+msgid "Last saved"
+msgstr "上次保存"
+
+#: fission180/data_panel_core.py
+msgid "Nothing called \"{query}\" in this place."
+msgstr "此位置没有名为“{query}”的内容。"
+
+#: fission180/data_panel_core.py
+#: fission180/qt_words.py
+#: fission180/versions_ui.py
+msgctxt "of a file, in bytes"
+msgid "Size"
+msgstr "大小"
+
+#: fission180/data_panel_core.py
+msgid "STEP / IGES file"
+msgstr "STEP / IGES 文件"
+
+#: fission180/data_panel_core.py
+msgid "Type a name."
+msgstr "请输入名称。"
+
+#: fission180/data_panel_core.py
+msgid "Windows keeps the name {name} for itself. Choose another name."
+msgstr "Windows 保留了名称“{name}”。请选择其他名称。"
+
+#: fission180/data_panel_core.py
+#: fission180/home_core.py
+msgid "yesterday"
+msgstr "昨天"
+
+#: fission180/data_panel_core.py
+msgid "{count} found for \"{query}\""
+msgstr "“{query}”：找到 {count} 项"
+
+#: fission180/data_panel_core.py
+msgid "{count} found for \"{query}\" (the first ones)"
+msgstr "“{query}”：找到 {count} 项（仅显示前几项）"
+
+#: fission180/data_panel_core.py
+#: fission180/home_core.py
+msgid "{hours} h ago"
+msgstr "{hours} 小时前"
+
+#: fission180/data_panel_core.py
+#: fission180/home_core.py
+msgid "{minutes} min ago"
+msgstr "{minutes} 分钟前"
+
+#: fission180/data_panel_core.py
+msgid "{name} cannot go into itself."
+msgstr "“{name}”不能移入自身。"
+
+#: fission180/data_panel_core.py
+msgid "{name} is in that folder already."
+msgstr "“{name}”已在该文件夹中。"
+
+#: fission180/data_panel_core.py
+msgid "{name} is there already. Choose another name."
+msgstr "“{name}”已存在。请选择其他名称。"
+
+#: fission180/data_panel_core.py
+#: fission180/hardware_catalog.py
+#: fission180/home_core.py
+msgid "{n} day ago"
+msgid_plural "{n} days ago"
+msgstr[0] "{n} 天前"
+
+#: fission180/data_panel_core.py
+msgid "{n} design"
+msgid_plural "{n} designs"
+msgstr[0] "{n} 个设计"
+
+#: fission180/data_panel_core.py
+msgid "{n} folder"
+msgid_plural "{n} folders"
+msgstr[0] "{n} 个文件夹"
+
+#: fission180/data_panel_core.py
+msgid "{size}, last saved {time}"
+msgstr "{size}，上次保存：{time}"
+
+#: fission180/data_panel_core.py
+msgid "{size}, last saved {time}, {n} version"
+msgid_plural "{size}, last saved {time}, {n} versions"
+msgstr[0] "{size}，上次保存：{time}，{n} 个版本"
+
+#: fission180/data_panel_ui.py
+msgid "(offline)"
+msgstr "（离线）"
+
+#: fission180/data_panel_ui.py
+msgid "A design called {name} is there already. Choose another name."
+msgstr "已有名为“{name}”的设计。请选择其他名称。"
+
+#: fission180/data_panel_ui.py
+msgid "An uploaded STEP, IGES or Partdown file keeps its name here."
+msgstr "上传的 STEP、IGES 或 Partdown 文件在此处保留其名称。"
+
+#: fission180/data_panel_ui.py
+msgid "Choose the project folder (your NAS folder)"
+msgstr "选择项目文件夹（NAS 文件夹）"
+
+#: fission180/data_panel_ui.py
+msgid "Close the design before renaming it."
+msgstr "请先关闭设计，再重命名。"
+
+#: fission180/data_panel_ui.py
+msgid "Close the details"
+msgstr "关闭详细信息"
+
+#: fission180/data_panel_ui.py
+msgid "Close {designs} first: it uses {name}."
+msgstr "请先关闭 {designs}：它使用了“{name}”。"
+
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+msgid "Compare with {name}"
+msgstr "与“{name}”比较"
+
+#: fission180/data_panel_ui.py
+msgid "Copy a design or a STEP / IGES file into this folder (or drop files on the panel)"
+msgstr "将设计或 STEP / IGES 文件复制到此文件夹（或将文件拖放到面板上）"
+
+#: fission180/data_panel_ui.py
+msgid "Copy..."
+msgstr "复制..."
+
+#: fission180/data_panel_ui.py
+#: fission180/versions_ui.py
+msgid "Could not move: {error}"
+msgstr "无法移动：{error}"
+
+#: fission180/data_panel_ui.py
+msgid "Could not rename: {error}"
+msgstr "无法重命名：{error}"
+
+#: fission180/data_panel_ui.py
+msgid "Designs and STEP / IGES files (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS);;Partdown designs (*.zip *.asm *.part *.asm.txt *.part.txt)"
+msgstr "设计和 STEP / IGES 文件 (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS);;Partdown 设计 (*.zip *.asm *.part *.asm.txt *.part.txt)"
+
+#: fission180/data_panel_ui.py
+msgid "Find designs and folders by name, in every folder of this place"
+msgstr "按名称在此位置的所有文件夹中查找设计和文件夹"
+
+#: fission180/data_panel_ui.py
+#: fission180/electronics_fab_ui.py
+#: fission180/locations_core.py
+#: fission180/locations_ui.py
+msgid "Folder"
+msgstr "文件夹"
+
+#: fission180/data_panel_ui.py
+msgid "Folder, in {folder}"
+msgstr "文件夹，位于“{folder}”中"
+
+#: fission180/data_panel_ui.py
+msgctxt "how files are shown"
+msgid "Grid"
+msgstr "平铺"
+
+#: fission180/data_panel_ui.py
+#: fission180/my_library_ui.py
+msgid "Insert"
+msgstr "插入"
+
+#: fission180/data_panel_ui.py
+msgid "Insert a Copy into Current Design"
+msgstr "将副本插入当前设计"
+
+#: fission180/data_panel_ui.py
+msgid "Insert into Current Design"
+msgstr "插入当前设计"
+
+#: fission180/data_panel_ui.py
+msgid "Insert into Current Design (linked)"
+msgstr "插入当前设计（链接）"
+
+#: fission180/data_panel_ui.py
+msgid "Insert into the open design (or drag the card into its 3D view: a copy goes in)"
+msgstr "插入到已打开的设计中（或将卡片拖到其 3D 视图中：会插入副本）"
+
+#: fission180/data_panel_ui.py
+msgid "It inserts no other design"
+msgstr "它未插入其他设计"
+
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+msgid "Keep This One"
+msgstr "保留这一个"
+
+#: fission180/data_panel_ui.py
+msgctxt "how files are shown"
+msgid "List"
+msgstr "列表"
+
+#: fission180/data_panel_ui.py
+msgid "List view / grid view"
+msgstr "列表视图/平铺视图"
+
+#: fission180/data_panel_ui.py
+msgid "Looking for {folder}..."
+msgstr "正在查找“{folder}”..."
+
+#: fission180/data_panel_ui.py
+msgid "Milestones"
+msgstr "里程碑"
+
+#: fission180/data_panel_ui.py
+msgid "Move it to the trash folder (after a question)"
+msgstr "将其移到回收站文件夹（会先询问）"
+
+#: fission180/data_panel_ui.py
+msgid "Move..."
+msgstr "移动..."
+
+#: fission180/data_panel_ui.py
+#: fission180/electronics_sch_panels.py
+#: fission180/my_library_core.py
+#: fission180/my_library_ui.py
+msgid "My Library"
+msgstr "我的库"
+
+#: fission180/data_panel_ui.py
+#: fission180/qt_words.py
+#: fission180/versions_ui.py
+msgid "New Folder"
+msgstr "新建文件夹"
+
+#: fission180/data_panel_ui.py
+msgid "New Folder in the folder shown; type its name"
+msgstr "在显示的文件夹中新建文件夹；请输入其名称"
+
+#: fission180/data_panel_ui.py
+msgid "New Project"
+msgstr "新建项目"
+
+#: fission180/data_panel_ui.py
+msgid "New Project: a new project (a folder at the top of this place); type its name"
+msgstr "新建项目：创建新项目（此位置顶层的文件夹）；请输入其名称"
+
+#: fission180/data_panel_ui.py
+msgid "No design of this place inserts it"
+msgstr "此位置没有设计插入它"
+
+#: fission180/data_panel_ui.py
+msgid "No versions saved yet"
+msgstr "尚未保存任何版本"
+
+#: fission180/data_panel_ui.py
+#: fission180/versions.py
+#: fission180/versions_ui.py
+msgid "Project"
+msgstr "项目"
+
+#: fission180/data_panel_ui.py
+msgid "Project folder (where your designs live)"
+msgstr "项目文件夹（设计所在的位置）"
+
+#: fission180/data_panel_ui.py
+msgid "Project, in {folder}"
+msgstr "项目，位于“{folder}”中"
+
+#: fission180/data_panel_ui.py
+#: fission180/versions_ui.py
+msgid "Promote"
+msgstr "提升"
+
+#: fission180/data_panel_ui.py
+msgid "Refresh"
+msgstr "刷新"
+
+#: fission180/data_panel_ui.py
+msgid "Search this place"
+msgstr "搜索此位置"
+
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+#: fission180/render_panels.py
+msgid "Show in Folder"
+msgstr "在文件夹中显示"
+
+#: fission180/data_panel_ui.py
+msgid "Sort the designs (folders stay first)"
+msgstr "对设计排序（文件夹始终在前）"
+
+#: fission180/data_panel_ui.py
+#: fission180/versions_ui.py
+msgid "The design could not be inserted: {error}"
+msgstr "无法插入设计：{error}"
+
+#: fission180/data_panel_ui.py
+msgid "The file could not be uploaded: {error}"
+msgstr "无法上传文件：{error}"
+
+#: fission180/data_panel_ui.py
+msgid "The files could not be inserted: {error}"
+msgstr "无法插入文件：{error}"
+
+#: fission180/data_panel_ui.py
+#: fission180/versions_ui.py
+msgid "The folder could not be made: {error}"
+msgstr "无法创建文件夹：{error}"
+
+#: fission180/data_panel_ui.py
+msgid "The folder could not be read: {error}"
+msgstr "无法读取文件夹：{error}"
+
+#: fission180/data_panel_ui.py
+msgid "The project could not be made: {error}"
+msgstr "无法创建项目：{error}"
+
+#: fission180/data_panel_ui.py
+msgid "The project folder {folder} is not there. Choose one with the ... button."
+msgstr "项目文件夹“{folder}”不存在。请用 ... 按钮选择一个。"
+
+#: fission180/data_panel_ui.py
+msgid "This place is offline: {folder} is not reachable now (is the cloud app running, the NAS on?)."
+msgstr "此位置已离线：目前无法访问“{folder}”（云端应用是否正在运行？NAS 是否已开机？）。"
+
+#: fission180/data_panel_ui.py
+#: fission180/surface_ui.py
+msgid "Up"
+msgstr "向上"
+
+#: fission180/data_panel_ui.py
+msgid "Up one folder (Backspace)"
+msgstr "上一级文件夹（Backspace）"
+
+#: fission180/data_panel_ui.py
+#: fission180/layout_ui.py
+#: fission180/ribbon_config.py
+msgid "Upload"
+msgstr "上传"
+
+#: fission180/data_panel_ui.py
+msgid "Upload takes designs (.FCStd), STEP (.step, .stp) or IGES (.iges, .igs) files and Partdown designs (a folder, .zip, .asm or .part)."
+msgstr "“上传”支持设计（.FCStd）、STEP（.step、.stp）或 IGES（.iges、.igs）文件以及 Partdown 设计（文件夹、.zip、.asm 或 .part）。"
+
+#: fission180/data_panel_ui.py
+msgid "Upload..."
+msgstr "上传..."
+
+#: fission180/data_panel_ui.py
+msgid "Used In"
+msgstr "被引用"
+
+#: fission180/data_panel_ui.py
+msgid "Uses"
+msgstr "引用"
+
+#: fission180/data_panel_ui.py
+msgid "Uses ({count})"
+msgstr "引用（{count}）"
+
+#: fission180/data_panel_ui.py
+#: fission180/home_ui.py
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Version History"
+msgstr "版本历史记录"
+
+#: fission180/data_panel_ui.py
+msgid "Versions"
+msgstr "版本"
+
+#: fission180/data_panel_ui.py
+msgid "Which place to show: this computer, a cloud or a NAS"
+msgstr "要显示的位置：此电脑、云盘或 NAS"
+
+#: fission180/data_panel_ui.py
+msgid "{file} is in the project: double-click it to open it."
+msgstr "“{file}”已在项目中：双击它即可打开。"
+
+#: fission180/design_insert.py
+msgid "A body"
+msgstr "实体"
+
+#: fission180/design_insert.py
+#: fission180/versions_ui.py
+msgid "A design cannot be inserted into itself."
+msgstr "设计不能插入到自身。"
+
+#: fission180/design_insert.py
+msgid "Brought up to date with the saved design: {names} (changed since this design was saved)."
+msgid_plural "Brought up to date with the saved designs: {names} (changed since this design was saved)."
+msgstr[0] "已更新为已保存设计的最新状态：{names}（自此设计保存后已更改）。"
+
+#: fission180/design_insert.py
+msgid "Found in another folder and connected again: {names}."
+msgstr "已在其他文件夹中找到并重新连接：{names}。"
+
+#: fission180/design_insert.py
+msgid "Shown as last saved in its own design: {names} (this design still held another shape of it)."
+msgid_plural "Shown as last saved in their own designs: {names} (this design still held another shape of them)."
+msgstr[0] "按其自身设计中上次保存的状态显示：{names}（此设计中仍保存着它们的其他形状）。"
+
+#: fission180/design_insert.py
+msgid "Some bodies of {component} are not found in its design {file}: Get Latest first."
+msgstr "在零部件“{component}”的设计“{file}”中未找到其部分实体：请先使用“获取最新版本”。"
+
+#: fission180/design_insert.py
+msgid "That configuration of {design} has no bodies to insert."
+msgstr "“{design}”的该配置中没有可插入的实体。"
+
+#: fission180/design_insert.py
+msgid "The design {design} is only partly open: open it, then Break Link."
+msgstr "设计“{design}”仅部分打开：请将其打开，然后使用“断开链接”。"
+
+#: fission180/design_insert.py
+msgid "{body} could not be copied from {design}."
+msgstr "无法从“{design}”复制实体“{body}”。"
+
+#: fission180/design_insert.py
+msgid "{body} of {design} is not found: Get Latest first."
+msgstr "未找到“{design}”的实体“{body}”：请先使用“获取最新版本”。"
+
+#: fission180/design_insert.py
+msgid "{component} has no body left, so there is nothing to save. Press Ctrl+Z to bring one back, or choose Discard Changes."
+msgstr "零部件“{component}”中已没有实体，因此没有可保存的内容。请按 Ctrl+Z 恢复一个实体，或选择“放弃更改”。"
+
+#: fission180/design_insert.py
+msgid "{component} is being edited in place: Finish Edit In Place first."
+msgstr "正在就地编辑零部件“{component}”：请先使用“完成就地编辑”。"
+
+#: fission180/design_insert.py
+msgid "{component} is edited in place: Finish Edit In Place first."
+msgstr "正在就地编辑零部件“{component}”：请先使用“完成就地编辑”。"
+
+#: fission180/design_insert.py
+msgid "{component} is linked to the design {file}: right-click {component} > Edit In Place (or open that design) to change it, or Break Link to make it part of this design."
+msgstr "零部件“{component}”链接到设计“{file}”：要更改它，请右键单击“{component}”并选择“就地编辑”（或打开该设计）；或使用“断开链接”使其成为此设计的一部分。"
+
+#: fission180/design_insert.py
+msgid "{component} is not edited in place."
+msgstr "零部件“{component}”未处于就地编辑状态。"
+
+#: fission180/design_insert.py
+msgid "{component} is not linked to another design."
+msgstr "零部件“{component}”未链接到其他设计。"
+
+#: fission180/design_insert.py
+msgid "{design} could not be written whole: it was left as it was."
+msgstr "无法完整写入“{design}”：已保持原样。"
+
+#: fission180/design_insert.py
+msgid "{design} has no bodies to insert."
+msgstr "“{design}”中没有可插入的实体。"
+
+#: fission180/design_insert.py
+msgid "{design} has no such configuration any more: right-click its component > Switch Configuration and pick another one."
+msgstr "“{design}”已没有该配置：请右键单击其零部件并选择“切换配置”，然后选择其他配置。"
+
+#: fission180/design_insert.py
+msgid "{design} is built with this design (it, or a design inserted in it, uses {this_design}), so it cannot be inserted here."
+msgstr "“{design}”是用此设计构建的（它或其中插入的设计使用了“{this_design}”），因此无法在此处插入。"
+
+#: fission180/design_insert.py
+msgid "{design} is not found ({file}): put it back in the project folder, or Break Link (the part stays as it is, without its features)."
+msgstr "未找到“{design}”（{file}）：请将其放回项目文件夹，或使用“断开链接”（零件保持原样，但不含其特征）。"
+
+#: fission180/design_insert.py
+msgid "{design} is not found: put it back in the project folder first."
+msgstr "未找到“{design}”：请先将其放回项目文件夹。"
+
+#: fission180/design_insert.py
+msgid "{design} is open with changes not saved: save it first (Get Latest takes the saved design)."
+msgstr "“{design}”已打开且有未保存的更改：请先保存（“获取最新版本”使用的是已保存的设计）。"
+
+#: fission180/design_insert.py
+msgid "{design} is open with changes not saved: save it first (its saved configurations are inserted)."
+msgstr "“{design}”已打开且有未保存的更改：请先保存（插入的是其已保存的配置）。"
+
+#: fission180/design_insert.py
+msgid "{design} is open with changes not saved: save it first."
+msgstr "“{design}”已打开且有未保存的更改：请先保存。"
+
+#: fission180/design_insert.py
+msgid "{design} was not saved whole: it was put back as it was."
+msgstr "“{design}”未能完整保存：已恢复为原来的状态。"
+
+#: fission180/design_insert.py
+msgid "{file} is read-only, so changes could not be saved to it."
+msgstr "“{file}”为只读，因此无法将更改保存到其中。"
+
+#: fission180/design_paste.py
+msgid "That is in this design already."
+msgstr "该对象已在此设计中。"
+
+#: fission180/design_paste.py
+msgid "The mirror plane of {part} is gone: it cannot be copied."
+msgstr "“{part}”的镜像平面已不存在：无法复制。"
+
+#: fission180/design_paste.py
+msgid "The original of {name} was deleted: it cannot be copied."
+msgstr "“{name}”的原件已被删除：无法复制。"
+
+#: fission180/design_paste.py
+msgid "The parameter {name} could not be copied."
+msgstr "无法复制参数“{name}”。"
+
+#: fission180/design_save.py
+msgid "a part of it cannot be read"
+msgstr "其中一部分无法读取"
+
+#: fission180/design_save.py
+msgid "a part of it is missing: it was cut off, or it is no design"
+msgstr "其中缺少一部分：文件不完整，或不是设计"
+
+#: fission180/design_save.py
+msgid "another save is still running"
+msgstr "另一次保存仍在进行"
+
+#: fission180/design_save.py
+msgid "Fission 180 may not write there, or another program holds the file"
+msgstr "Fission 180 没有在该处写入的权限，或文件被其他程序占用"
+
+#: fission180/design_save.py
+msgid "it could not be read ({error})"
+msgstr "无法读取（{error}）"
+
+#: fission180/design_save.py
+msgid "it could not be written whole: the disk is full, or the drive went away"
+msgstr "无法完整写入：磁盘已满，或驱动器已断开"
+
+#: fission180/design_save.py
+msgid "it is empty (0 bytes)"
+msgstr "它是空的（0 字节）"
+
+#: fission180/design_save.py
+msgid "it is not there any more"
+msgstr "它已不存在"
+
+#: fission180/design_save.py
+msgid "it was stopped"
+msgstr "已停止"
+
+#: fission180/design_save.py
+msgid "only a part of this design was read (for another design that uses it): open it from its file first"
+msgstr "仅读取了此设计的一部分（供使用它的其他设计使用）：请先从其文件打开它"
+
+#: fission180/design_save.py
+msgid "that place can only be read, not written to"
+msgstr "该位置只能读取，不能写入"
+
+#: fission180/design_save.py
+msgid "the design has no file yet"
+msgstr "设计还没有文件"
+
+#: fission180/design_save.py
+msgid "the disk is full"
+msgstr "磁盘已满"
+
+#: fission180/design_save.py
+msgid "the drive stopped answering (is the NAS or network still there?)"
+msgstr "驱动器停止响应（NAS 或网络是否仍可用？）"
+
+#: fission180/design_save.py
+msgid "the file is marked as read-only"
+msgstr "文件标记为只读"
+
+#: fission180/design_save.py
+msgid "the folder is not there"
+msgstr "文件夹不存在"
+
+#: fission180/design_save.py
+msgid "the folder is not there ({folder})"
+msgstr "文件夹不存在（{folder}）"
+
+#: fission180/design_save.py
+msgid "the name is too long"
+msgstr "名称过长"
+
+#: fission180/design_save.py
+msgid "{count} of its shapes are missing"
+msgstr "缺少其中 {count} 个形状"
+
+#: fission180/design_sync.py
+msgid "its steps could not all be copied"
+msgstr "无法复制其全部步骤"
+
+#: fission180/design_sync.py
+msgid "{bodies} did not come out the same there"
+msgstr "{bodies} 在该处的结果不同"
+
+#: fission180/design_units.py
+msgid "Type a number, a parameter or a formula"
+msgstr "输入数字、参数或公式"
+
+#: fission180/design_units.py
+msgid "Type a value (deg), a parameter or a formula"
+msgstr "输入值（度）、参数或公式"
+
+#: fission180/design_units.py
+msgid "Type a value ({unit}), a parameter or a formula"
+msgstr "输入值（{unit}）、参数或公式"
+
+#: fission180/exchange.py
+msgid "Drawing the sheets, which follow the design, for the file..."
+msgstr "正在为文件绘制随设计更新的图纸..."
+
+#: fission180/exchange.py
+#: fission180/export.py
+msgid "Exporting {file}"
+msgstr "正在导出 {file}"
+
+#: fission180/exchange.py
+msgid "Not a CAD type: {kind}"
+msgstr "不是 CAD 类型：{kind}"
+
+#: fission180/exchange.py
+#: fission180/export_ui.py
+msgid "Pick the component to export."
+msgstr "选择要导出的零部件。"
+
+#: fission180/exchange.py
+msgid "Stopped: its drawings were not drawn to the end, so nothing was written."
+msgstr "已停止：其工程图未绘制完成，因此未写入任何内容。"
+
+#: fission180/exchange.py
+msgid "The design could not be exported: {error}."
+msgstr "无法导出设计：{error}。"
+
+#: fission180/exchange.py
+msgid "The file could not be written: {file}"
+msgstr "无法写入文件：{file}"
+
+#: fission180/exchange.py
+msgid "the names of the bodies"
+msgstr "实体的名称"
+
+#: fission180/exchange.py
+msgid "There is no solid body to export (hidden bodies are left out)."
+msgstr "没有可导出的实心体（不包含隐藏的实体）。"
+
+#: fission180/exchange.py
+#: fission180/export.py
+msgid "writing the file"
+msgstr "正在写入文件"
+
+#: fission180/exchange.py
+msgid "{sketch} has no curves to save (construction lines are left out)."
+msgstr "草图“{sketch}”没有可保存的曲线（不包含构造线）。"
+
+#: fission180/exchange_core.py
+msgid "DWG is a drawing: use INSERT > Insert DXF, which takes DWG files too, in a new design."
+msgstr "DWG 是二维图形：请在新设计中使用“插入 > 插入 DXF”，它也支持 DWG 文件。"
+
+#: fission180/exchange_core.py
+msgid "DWG is AutoCAD's own format: a free program has to write it, and none is installed (the ODA File Converter, LibreDWG or QCAD). Get a DWG Converter helps you to one, or export DXF: AutoCAD and every other CAD program open DXF too."
+msgstr "DWG 是 AutoCAD 自有的格式：免费软件需借助转换程序才能写入，而此电脑上未安装任何转换程序（ODA File Converter、LibreDWG 或 QCAD）。“获取 DWG 转换程序”可帮助获取一个，或者导出 DXF：AutoCAD 和所有其他 CAD 程序也能打开 DXF。"
+
+#: fission180/exchange_core.py
+msgid "F3D is Fusion's own archive; export the design from Fusion as STEP."
+msgstr "F3D 是 Fusion 自有的归档格式；请从 Fusion 将设计导出为 STEP。"
+
+#: fission180/exchange_core.py
+msgid "Fission 180 opens designs (.FCStd), STEP (.step, .stp), IGES (.iges, .igs), SAT (.sat) and mesh (.stl, .obj, .3mf, .ply, .fbx, .usdz, .usda) files and KiCad projects (.kicad_pro), not {ending}."
+msgstr "Fission 180 可打开设计（.FCStd）、STEP（.step、.stp）、IGES（.iges、.igs）、SAT（.sat）和网格（.stl、.obj、.3mf、.ply、.fbx、.usdz、.usda）文件以及 KiCad 项目（.kicad_pro），不能打开 {ending}。"
+
+#: fission180/exchange_core.py
+msgid "Fission 180 opens designs (.FCStd), STEP (.step, .stp), IGES (.iges, .igs), SAT (.sat) and mesh (.stl, .obj, .3mf, .ply, .fbx, .usdz, .usda) files and KiCad projects (.kicad_pro)."
+msgstr "Fission 180 可打开设计（.FCStd）、STEP（.step、.stp）、IGES（.iges、.igs）、SAT（.sat）和网格（.stl、.obj、.3mf、.ply、.fbx、.usdz、.usda）文件以及 KiCad 项目（.kicad_pro）。"
+
+#: fission180/exchange_core.py
+msgid "SAB is the binary form of SAT (ACIS), which is not published. Save the part as STEP in the other program."
+msgstr "SAB 是 SAT（ACIS）的二进制形式，其格式未公开。请在另一个程序中将零件保存为 STEP。"
+
+#: fission180/exchange_core.py
+msgid "SMT is Autodesk's own format; save the part as STEP in the other program."
+msgstr "SMT 是 Autodesk 自有的格式；请在另一个程序中将零件保存为 STEP。"
+
+#: fission180/exchange_core.py
+msgid "Unknown type: {type}"
+msgstr "未知类型：{type}"
+
+#: fission180/exchange_core.py
+msgid "{n} copy"
+msgid_plural "{n} copies"
+msgstr[0] "{n} 个副本"
+
+#: fission180/exchange_ui.py
+msgid "A body or component as 3MF, STL or OBJ"
+msgstr "将实体或零部件保存为 3MF、STL 或 OBJ"
+
+#: fission180/exchange_ui.py
+msgid "Bring a component inserted from another design up to date with that design's saved file"
+msgstr "用源设计已保存的文件更新从该设计插入的零部件"
+
+#: fission180/exchange_ui.py
+msgid "Designs, CAD and mesh files (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat *.SAT *.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc *.USDC *.usd *.USD *.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd *.part *.asm *.part.txt *.asm.txt *.zip);;Designs (*.FCStd *.fcstd);;STEP files (*.step *.stp *.STEP *.STP);;IGES files (*.iges *.igs *.IGES *.IGS);;SAT files (*.sat *.SAT);;Mesh files (*.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc *.USDC *.usd *.USD);;KiCad and EAGLE designs (*.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd);;Partdown designs (*.part *.asm *.part.txt *.asm.txt *.zip);;All files (*)"
+msgstr "设计、CAD 和网格文件 (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat *.SAT *.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc *.USDC *.usd *.USD *.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd *.part *.asm *.part.txt *.asm.txt *.zip);;设计 (*.FCStd *.fcstd);;STEP 文件 (*.step *.stp *.STEP *.STP);;IGES 文件 (*.iges *.igs *.IGES *.IGS);;SAT 文件 (*.sat *.SAT);;网格文件 (*.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc *.USDC *.usd *.USD);;KiCad 和 EAGLE 设计 (*.kicad_pro *.kicad_sch *.kicad_pcb *.pro *.sch *.brd);;Partdown 设计 (*.part *.asm *.part.txt *.asm.txt *.zip);;所有文件 (*)"
+
+#: fission180/exchange_ui.py
+msgid "Inserted {n} file ({again} of them again: occurrences of parts already here). Place them with the arrows (or type the values), then OK."
+msgid_plural "Inserted {n} files ({again} of them again: occurrences of parts already here). Place them with the arrows (or type the values), then OK."
+msgstr[0] "已插入 {n} 个文件（其中 {again} 个为重复插入：已有零件的实例）。请用箭头放置（或输入值），然后单击“确定”。"
+
+#: fission180/exchange_ui.py
+msgid "Inserted {n} file. Place it with the arrows (or type the values), then OK."
+msgid_plural "Inserted {n} files. Place them with the arrows (or type the values), then OK."
+msgstr[0] "已插入 {n} 个文件。请用箭头放置（或输入值），然后单击“确定”。"
+
+#: fission180/exchange_ui.py
+msgid "Inserted {what}. Place it with the arrows (or type the values), then OK."
+msgstr "已插入 {what}。请用箭头放置（或输入值），然后单击“确定”。"
+
+#: fission180/exchange_ui.py
+msgid "Inserting"
+msgstr "正在插入"
+
+#: fission180/exchange_ui.py
+msgid "Inserting {file}"
+msgstr "正在插入 {file}"
+
+#: fission180/exchange_ui.py
+msgid "Inserting {n} file"
+msgid_plural "Inserting {n} files"
+msgstr[0] "正在插入 {n} 个文件"
+
+#: fission180/exchange_ui.py
+msgid "Make an inserted design independent: its features are copied in"
+msgstr "使插入的设计独立：将其特征复制到此设计中"
+
+#: fission180/exchange_ui.py
+msgid "making the parts"
+msgstr "正在创建零件"
+
+#: fission180/exchange_ui.py
+msgid "Not inserted: {files} ({why})."
+msgstr "未插入：{files}（{why}）。"
+
+#: fission180/exchange_ui.py
+#: fission180/step_import.py
+msgid "Nothing could be read from the file."
+msgstr "无法从文件中读取任何内容。"
+
+#: fission180/exchange_ui.py
+msgid "Open a design, a STEP / IGES / SAT file as a new design with its components, an STL / OBJ / 3MF / PLY / FBX / USD file as a new design with a mesh body, a KiCad or EAGLE design, or a Partdown design (.zip, .asm, .part) with its timeline"
+msgstr "打开设计；将 STEP / IGES / SAT 文件打开为包含其零部件的新设计；将 STL / OBJ / 3MF / PLY / FBX / USD 文件打开为包含网格体的新设计；或打开 KiCad 或 EAGLE 设计，或包含时间轴的 Partdown 设计（.zip、.asm、.part）"
+
+#: fission180/exchange_ui.py
+msgid "Opened {file}: a mesh body of {count} triangles ({unit})"
+msgstr "已打开 {file}：包含 {count} 个三角形的网格体（{unit}）"
+
+#: fission180/exchange_ui.py
+msgid "Opened {what}"
+msgstr "已打开 {what}"
+
+#: fission180/exchange_ui.py
+msgid "reading {file}"
+msgstr "正在读取 {file}"
+
+#: fission180/exchange_ui.py
+msgid "Saved {name} as {file}"
+msgstr "已将“{name}”保存为 {file}"
+
+#: fission180/exchange_ui.py
+msgid "Select a body or a component first, then Save As Mesh."
+msgstr "请先选择实体或零部件，然后选择“另存为网格”。"
+
+#: fission180/exchange_ui.py
+msgid "Select a component inserted from another design first."
+msgstr "请先选择一个从其他设计插入的零部件。"
+
+#: fission180/exchange_ui.py
+msgid "Select a sketch (or a flat face) first, then Save As DXF."
+msgstr "请先选择草图（或平整面），然后选择“另存为 DXF”。"
+
+#: fission180/exchange_ui.py
+msgid "Stopped: nothing was inserted."
+msgstr "已停止：未插入任何内容。"
+
+#: fission180/exchange_ui.py
+msgid "The DXF could not be saved: {error}"
+msgstr "无法保存 DXF：{error}"
+
+#: fission180/exchange_ui.py
+#: fission180/versions_ui.py
+msgid "The file could not be opened: {error}"
+msgstr "无法打开文件：{error}"
+
+#: fission180/exchange_ui.py
+#: fission180/insert.py
+#: fission180/step_import.py
+msgid "The file was not found: {file}"
+msgstr "未找到文件：{file}"
+
+#: fission180/exchange_ui.py
+msgid "The link could not be broken: {error}"
+msgstr "无法断开链接：{error}"
+
+#: fission180/exchange_ui.py
+msgid "The sketch's curves as a DXF file (for laser and plasma cutting)"
+msgstr "将草图的曲线保存为 DXF 文件（用于激光和等离子切割）"
+
+#: fission180/exchange_ui.py
+msgid "{component} could not be brought up to date: {error}"
+msgstr "无法更新零部件“{component}”：{error}"
+
+#: fission180/exchange_ui.py
+msgid "{component} is now part of this design as it stands. Its own design was not found, so it has no features: put that file back and press Ctrl+Z to link it again."
+msgstr "零部件“{component}”现已按当前状态成为此设计的一部分。未找到其自身的设计，因此它没有特征：请放回该文件，然后按 Ctrl+Z 重新链接。"
+
+#: fission180/exchange_ui.py
+msgid "{component} is now part of this design: its features can be edited here."
+msgstr "零部件“{component}”现已成为此设计的一部分：可在此处编辑其特征。"
+
+#: fission180/exchange_ui.py
+msgid "{component} is up to date with its design now."
+msgstr "零部件“{component}”现已与其设计保持一致。"
+
+#: fission180/exchange_ui.py
+msgid "{component} was up to date already."
+msgstr "零部件“{component}”已是最新。"
+
+#: fission180/exchange_ui.py
+msgid "{design} is not found ({file}): put it back in the project folder, or Break Link."
+msgstr "未找到设计“{design}”（{file}）：请将其放回项目文件夹，或使用“断开链接”。"
+
+#: fission180/exchange_ui.py
+msgid "{file} could not be opened: {error}"
+msgstr "无法打开 {file}：{error}"
+
+#: fission180/exchange_ui.py
+msgid "{file}: another occurrence ({component})"
+msgstr "{file}：新增一个实例（{component}）"
+
+#: fission180/export.py
+msgid "a picture of the design as it was on screen"
+msgstr "设计在屏幕上的图片"
+
+#: fission180/export.py
+msgid "all bodies as one triangle mesh (3MF, with the bodies' names); for slicers"
+msgstr "所有实体合为一个三角网格（3MF，包含实体名称）；用于切片软件"
+
+#: fission180/export.py
+msgid "all bodies as one triangle mesh (OBJ, named groups); for mesh and 3D tools"
+msgstr "所有实体合为一个三角网格（OBJ，包含命名组）；用于网格和 3D 工具"
+
+#: fission180/export.py
+msgid "all bodies as one triangle mesh (STL); for slicers and mesh tools"
+msgstr "所有实体合为一个三角网格（STL）；用于切片软件和网格工具"
+
+#: fission180/export.py
+msgid "Bodies: (none)"
+msgstr "实体：（无）"
+
+#: fission180/export.py
+msgid "Bodies: {bodies}"
+msgstr "实体：{bodies}"
+
+#: fission180/export.py
+msgid "Choose the slicer program first (its .exe or app)."
+msgstr "请先选择切片软件（其 .exe 或应用）。"
+
+#: fission180/export.py
+#: fission180/mesh_core.py
+msgctxt "how fine a mesh is: own numbers"
+msgid "Custom"
+msgstr "自定义"
+
+#: fission180/export.py
+msgid "Custom refinement needs a surface and a normal deviation."
+msgstr "自定义细化程度需要表面偏差和法向偏差。"
+
+#: fission180/export.py
+msgid "Every file here is an open format you can use in any other program:"
+msgstr "此处的所有文件均为开放格式，可在任何其他程序中使用："
+
+#: fission180/export.py
+msgid "Export of {design} (Fission 180)"
+msgstr "{design} 的导出文件（Fission 180）"
+
+#: fission180/export.py
+#: fission180/export_ui.py
+msgid "Exporting everything"
+msgstr "正在导出全部内容"
+
+#: fission180/export.py
+#: fission180/lattice.py
+#: fission180/mesh_core.py
+#: fission180/simulation_dialogs.py
+msgid "High"
+msgstr "高"
+
+#: fission180/export.py
+msgid "in its middle"
+msgstr "中部"
+
+#: fission180/export.py
+#: fission180/lattice.py
+#: fission180/mesh_core.py
+#: fission180/simulation_dialogs.py
+msgid "Low"
+msgstr "低"
+
+#: fission180/export.py
+#: fission180/lattice.py
+#: fission180/mesh_core.py
+#: fission180/shape_study_core.py
+msgid "Medium"
+msgstr "中"
+
+#: fission180/export.py
+msgid "Meshes use the Medium refinement ({deviation} mm surface deviation, {angle} degrees)."
+msgstr "网格使用“中”细化程度（表面偏差 {deviation} mm，角度 {angle} 度）。"
+
+#: fission180/export.py
+msgid "near its back"
+msgstr "后侧附近"
+
+#: fission180/export.py
+msgid "near its bottom"
+msgstr "底部附近"
+
+#: fission180/export.py
+msgid "near its front"
+msgstr "前侧附近"
+
+#: fission180/export.py
+msgid "near its left side"
+msgstr "左侧附近"
+
+#: fission180/export.py
+msgid "near its right side"
+msgstr "右侧附近"
+
+#: fission180/export.py
+msgid "near its top"
+msgstr "顶部附近"
+
+#: fission180/export.py
+msgid "Nothing solid to export: the body is empty."
+msgstr "没有可导出的实心内容：实体为空。"
+
+#: fission180/export.py
+msgid "One File"
+msgstr "一个文件"
+
+#: fission180/export.py
+msgid "One File Per Body"
+msgstr "每个实体一个文件"
+
+#: fission180/export.py
+msgid "Pick at least one body to export."
+msgstr "请至少选择一个要导出的实体。"
+
+#: fission180/export.py
+msgid "Surface and normal deviation must be more than 0."
+msgstr "表面偏差和法向偏差必须大于 0。"
+
+#: fission180/export.py
+msgid "That folder cannot be written to: choose another place."
+msgstr "无法写入该文件夹：请选择其他位置。"
+
+#: fission180/export.py
+msgid "That is a very big mesh; a lower refinement prints just as well."
+msgstr "该网格非常大；较低的细化程度打印效果同样良好。"
+
+#: fission180/export.py
+msgid "The disk is full: free some space, or export to another place, and try again. Nothing was saved."
+msgstr "磁盘已满：请释放一些空间或导出到其他位置，然后重试。未保存任何内容。"
+
+#: fission180/export.py
+msgid "the exact solids (STEP)"
+msgstr "精确的实心体（STEP）"
+
+#: fission180/export.py
+msgid "the exact solids with names and colours (STEP); for other CAD programs"
+msgstr "精确的实心体，包含名称和颜色（STEP）；用于其他 CAD 程序"
+
+#: fission180/export.py
+msgid "The export was stopped."
+msgstr "导出已停止。"
+
+#: fission180/export.py
+msgid "The file could not be written ({error}). Nothing was saved."
+msgstr "无法写入文件（{error}）。未保存任何内容。"
+
+#: fission180/export.py
+msgid "The file could not be written: nothing came out. Nothing was saved."
+msgstr "无法写入文件：未生成任何内容。未保存任何内容。"
+
+#: fission180/export.py
+#: fission180/export_ui.py
+msgid "There is no solid body or mesh body to export yet."
+msgstr "尚无可导出的实心体或网格体。"
+
+#: fission180/export.py
+#: fission180/sat_core.py
+msgid "There is nothing to export."
+msgstr "没有可导出的内容。"
+
+#: fission180/export.py
+msgid "triangles of {body}"
+msgstr "“{body}”的三角形"
+
+#: fission180/export.py
+msgid "Unknown format: {format}"
+msgstr "未知格式：{format}"
+
+#: fission180/export.py
+#: fission180/insert.py
+msgid "Unknown unit type: {unit}"
+msgstr "未知单位类型：{unit}"
+
+#: fission180/export.py
+msgid "Writing {n} triangle to the file..."
+msgid_plural "Writing {n} triangles to the file..."
+msgstr[0] "正在将 {n} 个三角形写入文件..."
+
+#: fission180/export.py
+msgid "{format} holds solid bodies only (IGES too), and {bodies} is filled with a lattice (triangles): export it as 3MF, STL or OBJ, or suppress the lattice step to export the solid part it was made of."
+msgstr "{format} 只能包含实心体（IGES 也是如此），而 {bodies} 填充了晶格（三角形）：请将其导出为 3MF、STL 或 OBJ，或抑制晶格步骤以导出生成晶格之前的实心零件。"
+
+#: fission180/export.py
+msgid "{format} holds solid bodies only (IGES too): convert the mesh bodies first (MESH > Convert Mesh), or export them as STL, 3MF or OBJ."
+msgstr "{format} 只能包含实心体（IGES 也是如此）：请先转换网格体（“网格 > 转换网格”），或将其导出为 STL、3MF 或 OBJ。"
+
+#: fission180/export.py
+msgid "{format} holds solid bodies only, and {bodies} is filled with a lattice (triangles): export it as 3MF, STL or OBJ, or suppress the lattice step to export the solid part it was made of."
+msgstr "{format} 只能包含实心体，而 {bodies} 填充了晶格（三角形）：请将其导出为 3MF、STL 或 OBJ，或抑制晶格步骤以导出生成晶格之前的实心零件。"
+
+#: fission180/export.py
+msgid "{format} holds solid bodies only: convert the mesh bodies first (MESH > Convert Mesh), or export them as STL, 3MF or OBJ."
+msgstr "{format} 只能包含实心体：请先转换网格体（“网格 > 转换网格”），或将其导出为 STL、3MF 或 OBJ。"
+
+#: fission180/export_report_core.py
+msgid "... and {count} more (see the Report view)"
+msgstr "... 以及另外 {count} 项（请参见“报告”视图）"
+
+#: fission180/export_report_core.py
+msgid "A slicer may complain; a finer refinement may close it"
+msgid_plural "A slicer may complain; a finer refinement may close them"
+msgstr[0] "切片软件可能会报错；提高细化程度或许可以消除缺口"
+
+#: fission180/export_report_core.py
+msgid "centimetres"
+msgstr "厘米"
+
+#: fission180/export_report_core.py
+msgid "exact curves: {n} curved face becomes small flat triangles"
+msgid_plural "exact curves: {n} curved faces become small flat triangles"
+msgstr[0] "精确曲线：{n} 个弯曲的面变为小的平面三角形"
+
+#: fission180/export_report_core.py
+msgid "exact curves: {n} curved face becomes small flat triangles (within {deviation} mm)"
+msgid_plural "exact curves: {n} curved faces become small flat triangles (within {deviation} mm)"
+msgstr[0] "精确曲线：{n} 个弯曲的面变为小的平面三角形（误差在 {deviation} mm 以内）"
+
+#: fission180/export_report_core.py
+msgid "feet"
+msgstr "英尺"
+
+#: fission180/export_report_core.py
+msgid "inches"
+msgstr "英寸"
+
+#: fission180/export_report_core.py
+msgid "metres"
+msgstr "米"
+
+#: fission180/export_report_core.py
+msgid "micrometres"
+msgstr "微米"
+
+#: fission180/export_report_core.py
+msgid "millimetres"
+msgstr "毫米"
+
+#: fission180/export_report_core.py
+msgid "see-through looks on {n} body (written as solid colours)"
+msgid_plural "see-through looks on {n} bodies (written as solid colours)"
+msgstr[0] "{n} 个实体的透明外观（以不透明颜色写入）"
+
+#: fission180/export_report_core.py
+msgid "the closed surface of {body}: a small gap in its triangles {where}."
+msgstr "“{body}”的封闭表面：其三角形之间存在一个小缺口（{where}）。"
+
+#: fission180/export_report_core.py
+msgid "the closed surface of {body}: a small gap in its triangles."
+msgstr "“{body}”的封闭表面：其三角形之间存在一个小缺口。"
+
+#: fission180/export_report_core.py
+msgid "the closed surface of {count} bodies: small gaps in their triangles ({bodies})."
+msgstr "{count} 个实体的封闭表面：其三角形之间存在小缺口（{bodies}）。"
+
+#: fission180/export_report_core.py
+msgid "the colours of {n} body (FreeCAD writes STEP colours only with the window open)"
+msgid_plural "the colours of {n} bodies (FreeCAD writes STEP colours only with the window open)"
+msgstr[0] "{n} 个实体的颜色（FreeCAD 仅在窗口打开时写入 STEP 颜色）"
+
+#: fission180/export_report_core.py
+msgid "the colours of {n} body (the file is written without colours)"
+msgid_plural "the colours of {n} bodies (the file is written without colours)"
+msgstr[0] "{n} 个实体的颜色（写入的文件不含颜色）"
+
+#: fission180/export_report_core.py
+msgid "the components ({count}): every body is written on its own, flat"
+msgstr "零部件（{count} 个）：每个实体单独写入，不含层级结构"
+
+#: fission180/export_report_core.py
+msgid "the file says its numbers are in {file_unit}; it came in as {unit}: change Unit Type if the size is wrong"
+msgstr "文件注明其数值单位为 {file_unit}，但已按 {unit} 导入：如果大小不正确，请更改“单位类型”"
+
+#: fission180/export_report_core.py
+msgid "the file says its numbers are in {file_unit}; it came in as {unit}: scale it by {factor} if the size is wrong (Unit Type has no {file_unit})"
+msgstr "文件注明其数值单位为 {file_unit}，但已按 {unit} 导入：如果大小不正确，请按 {factor} 缩放（“单位类型”中没有 {file_unit}）"
+
+#: fission180/export_report_core.py
+msgid "the file's colours (Insert Mesh takes the shape only)"
+msgstr "文件中的颜色（“插入网格”仅导入形状）"
+
+#: fission180/export_report_core.py
+msgid "the file's {n} object came in as one mesh body (its name is not kept)"
+msgid_plural "the file's {n} objects came in as one mesh body (their names are not kept)"
+msgstr[0] "文件中的 {n} 个对象已作为一个网格体导入（不保留其名称）"
+
+#: fission180/export_report_core.py
+msgid "the font of the text (the DXF names none: other programs use their own)"
+msgstr "文字的字体（DXF 未指定字体：其他程序使用各自的字体）"
+
+#: fission180/export_report_core.py
+msgid "the hatching of {n} section view as separate lines (no hatch area)"
+msgid_plural "the hatching of {n} section views as separate lines (no hatch area)"
+msgstr[0] "{n} 个剖视图的剖面线已变为单独的线条（无填充区域）"
+
+#: fission180/export_report_core.py
+msgid "the letters of \"{text}\": this computer has no font for them, so they are boxes in the PDF. Install a font for that language (Linux: the package {package}), then export again"
+msgstr "“{text}”中的文字：此计算机没有相应的字体，在 PDF 中显示为方框。请安装该语言的字体（Linux：软件包 {package}），然后重新导出"
+
+#: fission180/export_report_core.py
+msgid "the logo in the title block (the PDF has it)"
+msgstr "标题栏中的徽标（PDF 中包含）"
+
+#: fission180/export_report_core.py
+msgid "the mesh is not closed: {n} open edge (holes); it is not a watertight solid"
+msgid_plural "the mesh is not closed: {n} open edges (holes); it is not a watertight solid"
+msgstr[0] "网格未封闭：有 {n} 条开放边（孔洞）；不是水密的实心体"
+
+#: fission180/export_report_core.py
+msgid "the mesh is {n} separate piece in one body"
+msgid_plural "the mesh is {n} separate pieces in one body"
+msgstr[0] "该网格在一个实体中包含 {n} 个独立的部分"
+
+#: fission180/export_report_core.py
+msgid "the names of {n} body (they come back as Body1, Body2 ...)"
+msgid_plural "the names of {n} bodies (they come back as Body1, Body2 ...)"
+msgstr[0] "{n} 个实体的名称（再次打开时显示为 Body1、Body2 ...）"
+
+#: fission180/export_report_core.py
+msgid "the names of {n} body ({format} holds unnamed shapes)"
+msgid_plural "the names of {n} bodies ({format} holds unnamed shapes)"
+msgstr[0] "{n} 个实体的名称（{format} 中的形状没有名称）"
+
+#: fission180/export_report_core.py
+msgid "the names of {n} body when Fission 180 opens the file (they come back as Body1, Body2 ...; other programs read the names IGES keeps)"
+msgid_plural "the names of {n} bodies when Fission 180 opens the file (they come back as Body1, Body2 ...; other programs read the names IGES keeps)"
+msgstr[0] "Fission 180 打开文件时 {n} 个实体的名称（显示为 Body1、Body2 ...；其他程序可读取 IGES 保留的名称）"
+
+#: fission180/export_report_core.py
+msgid "the physical material of {n} body (mass and density)"
+msgid_plural "the physical material of {n} bodies (mass and density)"
+msgstr[0] "{n} 个实体的物理材料（质量和密度）"
+
+#: fission180/export_report_core.py
+msgid "the timeline ({n} step): the file holds the finished shapes only"
+msgid_plural "the timeline ({n} steps): the file holds the finished shapes only"
+msgstr[0] "时间轴（{n} 个步骤）：文件仅包含最终形状"
+
+#: fission180/export_report_core.py
+msgid "the unit: the numbers are in {unit}, but the file cannot say so (most programs read millimetres)"
+msgstr "单位：数值以 {unit} 为单位，但文件无法注明（大多数程序按毫米读取）"
+
+#: fission180/export_report_core.py
+msgid "Unknown export type: {type}"
+msgstr "未知导出类型：{type}"
+
+#: fission180/export_report_core.py
+msgid "what is printed on {n} circuit board (traces, pads, names): a picture, which only USDZ takes along"
+msgid_plural "what is printed on {n} circuit boards (traces, pads, names): a picture, which only USDZ takes along"
+msgstr[0] "{n} 块电路板上的印制内容（走线、焊盘、名称）：这是图片，只有 USDZ 会包含"
+
+#: fission180/export_report_core.py
+msgid "where the sketch sits in 3D (the file is flat, in the sketch's own X and Y)"
+msgstr "草图在 3D 空间中的位置（文件是平面的，采用草图自身的 X 和 Y）"
+
+#: fission180/export_report_core.py
+msgid "{n} 3D body"
+msgid_plural "{n} 3D bodies"
+msgstr[0] "{n} 个 3D 实体"
+
+#: fission180/export_report_core.py
+msgid "{n} 3D face"
+msgid_plural "{n} 3D faces"
+msgstr[0] "{n} 个 3D 面"
+
+#: fission180/export_report_core.py
+msgid "{n} 3D solid"
+msgid_plural "{n} 3D solids"
+msgstr[0] "{n} 个 3D 实心体"
+
+#: fission180/export_report_core.py
+msgid "{n} body becomes one mesh: no names, no separate parts"
+msgid_plural "{n} bodies become one mesh: no names, no separate parts"
+msgstr[0] "{n} 个实体合为一个网格：没有名称，也没有独立的零件"
+
+#: fission180/export_report_core.py
+msgid "{n} body hidden (only shown bodies are exported)"
+msgid_plural "{n} bodies hidden (only shown bodies are exported)"
+msgstr[0] "{n} 个实体处于隐藏状态（仅导出显示的实体）"
+
+#: fission180/export_report_core.py
+msgid "{n} body with geometry errors from the file: later steps on them may fail"
+msgid_plural "{n} bodies with geometry errors from the file: later steps on them may fail"
+msgstr[0] "{n} 个实体带有源自文件的几何错误：对其执行的后续步骤可能会失败"
+
+#: fission180/export_report_core.py
+msgid "{n} component hidden, with its bodies"
+msgid_plural "{n} components hidden, with their bodies"
+msgstr[0] "{n} 个零部件及其实体处于隐藏状态"
+
+#: fission180/export_report_core.py
+#: fission180/sketch_autoconstrain_core.py
+msgid "{n} constraint"
+msgid_plural "{n} constraints"
+msgstr[0] "{n} 个约束"
+
+#: fission180/export_report_core.py
+msgid "{n} construction curve (construction)"
+msgid_plural "{n} construction curves (construction)"
+msgstr[0] "{n} 条构造曲线（构造）"
+
+#: fission180/export_report_core.py
+msgid "{n} construction feature (planes, axes, points)"
+msgid_plural "{n} construction features (planes, axes, points)"
+msgstr[0] "{n} 个构造特征（平面、轴、点）"
+
+#: fission180/export_report_core.py
+msgid "{n} cosmetic thread (only Modeled threads are real shape)"
+msgid_plural "{n} cosmetic threads (only Modeled threads are real shape)"
+msgstr[0] "{n} 个装饰螺纹（只有“建模”螺纹才是真实形状）"
+
+#: fission180/export_report_core.py
+msgid "{n} curve a sketch cannot hold"
+msgid_plural "{n} curves a sketch cannot hold"
+msgstr[0] "{n} 条草图无法包含的曲线"
+
+#: fission180/export_report_core.py
+msgid "{n} curve not flat in the file, laid flat on the sketch"
+msgid_plural "{n} curves not flat in the file, laid flat on the sketch"
+msgstr[0] "{n} 条在文件中并非平面曲线的曲线，已平放到草图上"
+
+#: fission180/export_report_core.py
+msgid "{n} curve or point (only solids and surfaces are brought in)"
+msgid_plural "{n} curves and points (only solids and surfaces are brought in)"
+msgstr[0] "{n} 条曲线或点（仅导入实心体和曲面）"
+
+#: fission180/export_report_core.py
+msgid "{n} curved edge that is not a circle or an arc, as short straight lines"
+msgid_plural "{n} curved edges that are not circles or arcs, as short straight lines"
+msgstr[0] "{n} 条既非圆也非圆弧的弯曲边，已变为短直线段"
+
+#: fission180/export_report_core.py
+msgid "{n} decal or canvas"
+msgid_plural "{n} decals and canvases"
+msgstr[0] "{n} 个贴花或参考图像"
+
+#: fission180/export_report_core.py
+#: fission180/sketch_autoconstrain_core.py
+msgid "{n} dimension"
+msgid_plural "{n} dimensions"
+msgstr[0] "{n} 个尺寸"
+
+#: fission180/export_report_core.py
+msgid "{n} dimension as plain lines and text: it no longer measures the view"
+msgid_plural "{n} dimensions as plain lines and text: they no longer measure the views"
+msgstr[0] "{n} 个尺寸已变为普通线条和文字：不再测量视图"
+
+#: fission180/export_report_core.py
+msgid "{n} edge shared by more than two triangles"
+msgid_plural "{n} edges shared by more than two triangles"
+msgstr[0] "{n} 条边由两个以上的三角形共用"
+
+#: fission180/export_report_core.py
+msgid "{n} filled area"
+msgid_plural "{n} filled areas"
+msgstr[0] "{n} 个填充区域"
+
+#: fission180/export_report_core.py
+msgid "{n} hatch"
+msgid_plural "{n} hatches"
+msgstr[0] "{n} 个剖面线填充"
+
+#: fission180/export_report_core.py
+msgid "{n} hidden view"
+msgid_plural "{n} hidden views"
+msgstr[0] "{n} 个隐藏的视图"
+
+#: fission180/export_report_core.py
+msgid "{n} joint (the parts stay where they are now)"
+msgid_plural "{n} joints (the parts stay where they are now)"
+msgstr[0] "{n} 个联接（零件保持在当前位置）"
+
+#: fission180/export_report_core.py
+msgid "{n} loose face that is not part of a solid (only the solids of those parts came in)"
+msgid_plural "{n} loose faces that are not part of a solid (only the solids of those parts came in)"
+msgstr[0] "{n} 个不属于实心体的零散面（仅导入了这些零件的实心体）"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh"
+msgid_plural "{n} meshes"
+msgstr[0] "{n} 个网格"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh body ({format} holds exact solids only: export it as STL, 3MF or OBJ)"
+msgid_plural "{n} mesh bodies ({format} holds exact solids only: export them as STL, 3MF or OBJ)"
+msgstr[0] "{n} 个网格体（{format} 只能包含精确的实心体：请将其导出为 STL、3MF 或 OBJ）"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh body not closed (holes): a slicer may complain"
+msgid_plural "{n} mesh bodies not closed (holes): a slicer may complain"
+msgstr[0] "{n} 个网格体未封闭（有孔洞）：切片软件可能会报错"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh body not in the {formats} (exact solids only): it is in the {others}"
+msgid_plural "{n} mesh bodies not in the {formats} (exact solids only): they are in the {others}"
+msgstr[0] "{n} 个网格体未包含在 {formats} 中（仅限精确的实心体）：已包含在 {others} 中"
+
+#: fission180/export_report_core.py
+msgid "{n} mesh body of the originals that linked copies of components lack (Paste New copies them)"
+msgid_plural "{n} mesh bodies of the originals that linked copies of components lack (Paste New copies them)"
+msgstr[0] "原件中的 {n} 个网格体，零部件的链接副本不包含这些网格体（“粘贴为新对象”会复制它们）"
+
+#: fission180/export_report_core.py
+msgid "{n} other sheet (only the current sheet was exported)"
+msgid_plural "{n} other sheets (only the current sheet was exported)"
+msgstr[0] "{n} 张其他图纸（仅导出了当前图纸）"
+
+#: fission180/export_report_core.py
+msgid "{n} parameter (its value is built in)"
+msgid_plural "{n} parameters (their values are built in)"
+msgstr[0] "{n} 个参数（其值已固化在形状中）"
+
+#: fission180/export_report_core.py
+msgid "{n} parts list as plain lines and text"
+msgid_plural "{n} parts lists as plain lines and text"
+msgstr[0] "{n} 个明细栏已变为普通线条和文字"
+
+#: fission180/export_report_core.py
+msgid "{n} picture"
+msgid_plural "{n} pictures"
+msgstr[0] "{n} 张图片"
+
+#: fission180/export_report_core.py
+msgid "{n} point (only curves go into the sketch)"
+msgid_plural "{n} points (only curves go into the sketch)"
+msgstr[0] "{n} 个点（只有曲线会放入草图）"
+
+#: fission180/export_report_core.py
+msgid "{n} projected curve"
+msgid_plural "{n} projected curves"
+msgstr[0] "{n} 条投影曲线"
+
+#: fission180/export_report_core.py
+msgid "{n} region"
+msgid_plural "{n} regions"
+msgstr[0] "{n} 个面域"
+
+#: fission180/export_report_core.py
+msgid "{n} set of loose faces became surface bodies (they do not close into a solid)"
+msgid_plural "{n} sets of loose faces became surface bodies (they do not close into a solid)"
+msgstr[0] "{n} 组零散面已成为曲面体（无法封闭为实心体）"
+
+#: fission180/export_report_core.py
+msgid "{n} sketch point"
+msgid_plural "{n} sketch points"
+msgstr[0] "{n} 个草图点"
+
+#: fission180/export_report_core.py
+msgid "{n} step that could not be done, so the body is written without it: {steps}"
+msgid_plural "{n} steps that could not be done, so the body is written without them: {steps}"
+msgstr[0] "{n} 个步骤无法完成，因此写入的实体不包含这些步骤：{steps}"
+
+#: fission180/export_report_core.py
+msgid "{n} surface body (only solid bodies are exported)"
+msgid_plural "{n} surface bodies (only solid bodies are exported)"
+msgstr[0] "{n} 个曲面体（仅导出实心体）"
+
+#: fission180/export_report_core.py
+msgid "{n} symbol (GD&T, datums, surface finish, notes) as plain lines and text"
+msgid_plural "{n} symbols (GD&T, datums, surface finish, notes) as plain lines and text"
+msgstr[0] "{n} 个符号（几何公差、基准、表面粗糙度、注释）已变为普通线条和文字"
+
+#: fission180/export_report_core.py
+msgid "{n} text (only curves go into the sketch)"
+msgid_plural "{n} texts (only curves go into the sketch)"
+msgstr[0] "{n} 个文本（只有曲线会放入草图）"
+
+#: fission180/export_report_core.py
+msgid "{n} text or dimension (only curves go into the sketch)"
+msgid_plural "{n} texts and dimensions (only curves go into the sketch)"
+msgstr[0] "{n} 个文本或尺寸（只有曲线会放入草图）"
+
+#: fission180/export_report_core.py
+msgid "{n} triangle facing the wrong way"
+msgid_plural "{n} triangles facing the wrong way"
+msgstr[0] "{n} 个三角形朝向错误"
+
+#: fission180/export_report_core.py
+msgid "{n} wipeout"
+msgid_plural "{n} wipeouts"
+msgstr[0] "{n} 个区域覆盖对象"
+
+#: fission180/export_report_core.py
+msgid "{n} {entity} entity"
+msgid_plural "{n} {entity} entities"
+msgstr[0] "{n} 个 {entity} 图元"
+
+#: fission180/export_report_core.py
+msgid "{what} (FreeCAD cannot read it)"
+msgid_plural "{what} (FreeCAD cannot read them)"
+msgstr[0] "{what}（FreeCAD 无法读取）"
+
+#: fission180/export_report_ui.py
+msgid "Inserted {file}"
+msgstr "已插入 {file}"
+
+#: fission180/export_report_ui.py
+msgid "Not brought in, or changed:"
+msgstr "未导入或已更改的内容："
+
+#: fission180/export_report_ui.py
+msgid "Not kept in these files:"
+msgstr "这些文件中未保留的内容："
+
+#: fission180/export_report_ui.py
+msgid "Not kept in this file:"
+msgstr "此文件中未保留的内容："
+
+#: fission180/export_report_ui.py
+msgid "Opened {file}"
+msgstr "已打开 {file}"
+
+#: fission180/export_report_ui.py
+#: fission180/export_ui.py
+msgid "Saved {file}"
+msgstr "已保存 {file}"
+
+#: fission180/export_report_ui.py
+msgid "Sent {file}"
+msgstr "已发送 {file}"
+
+#: fission180/export_ui.py
+msgid "(pick a sketch or a flat face, then Use Selection)"
+msgstr "（选择草图或平整面，然后单击“使用所选对象”）"
+
+#: fission180/export_ui.py
+#: fission180/prefs_core.py
+#: fission180/ribbon_config.py
+msgid "3D Print"
+msgstr "3D 打印"
+
+#: fission180/export_ui.py
+msgid "A component"
+msgstr "一个零部件"
+
+#: fission180/export_ui.py
+msgid "A slicer always gets millimetres."
+msgstr "发送到切片软件时始终使用毫米。"
+
+#: fission180/export_ui.py
+msgid "All files (*)"
+msgstr "所有文件 (*)"
+
+#: fission180/export_ui.py
+#: fission180/prefs_core.py
+msgid "Also save a copy next to the design"
+msgstr "同时在设计旁保存一份副本"
+
+#: fission180/export_ui.py
+#: fission180/measure_ui.py
+#: fission180/plastic_rules_ui.py
+#: fission180/timeline_core.py
+msgid "Component"
+msgstr "零部件"
+
+#: fission180/export_ui.py
+msgid "DXF and DWG take a sketch or a flat face: pick one, then Use Selection."
+msgstr "DXF 和 DWG 需要草图或平整面：请选择一个，然后单击“使用所选对象”。"
+
+#: fission180/export_ui.py
+msgid "DXF writes the picked sketch's curves (or a flat face's edges) in 2D, in the design's units."
+msgstr "DXF 以设计的单位写入所选草图的 2D 曲线（或平整面的边）。"
+
+#: fission180/export_ui.py
+#: fission180/ribbon_config.py
+msgid "Export Everything"
+msgstr "导出全部内容"
+
+#: fission180/export_ui.py
+msgid "Export everything to"
+msgstr "导出全部内容到"
+
+#: fission180/export_ui.py
+msgid "Export to"
+msgstr "导出到"
+
+#: fission180/export_ui.py
+msgid "Exported {n} file to {folder}"
+msgid_plural "Exported {n} files to {folder}"
+msgstr[0] "已将 {n} 个文件导出到 {folder}"
+
+#: fission180/export_ui.py
+msgid "Exporting {path}"
+msgstr "正在导出 {path}"
+
+#: fission180/export_ui.py
+msgid "FBX (Blender, Unity, 3ds Max...): the bodies as meshes with their names and colours. The file says its unit and that Z is up."
+msgstr "FBX（Blender、Unity、3ds Max...）：将实体保存为带有名称和颜色的网格。文件会注明其单位以及 Z 轴向上。"
+
+#: fission180/export_ui.py
+#: fission180/prefs_core.py
+msgid "Format"
+msgstr "格式"
+
+#: fission180/export_ui.py
+msgid "Found on this computer: {names}."
+msgstr "在此电脑上找到：{names}。"
+
+#: fission180/export_ui.py
+msgid "Get a DWG Converter..."
+msgstr "获取 DWG 转换程序..."
+
+#: fission180/export_ui.py
+msgid "Hand the mesh to your slicer instead of saving a file (what 3D Print does)"
+msgstr "将网格交给切片软件而不保存文件（与“3D 打印”相同）"
+
+#: fission180/export_ui.py
+msgid "IGES keeps the solids, not the components."
+msgstr "IGES 会保留实心体，但不保留零部件。"
+
+#: fission180/export_ui.py
+#: fission180/mesh_ui.py
+msgid "Normal Deviation"
+msgstr "法向偏差"
+
+#: fission180/export_ui.py
+#: fission180/mesh_ui.py
+msgid "Number of Triangles"
+msgstr "三角形数量"
+
+#: fission180/export_ui.py
+msgid "Open the folder after saving"
+msgstr "保存后打开文件夹"
+
+#: fission180/export_ui.py
+msgid "Open the folder afterwards"
+msgstr "完成后打开文件夹"
+
+#: fission180/export_ui.py
+msgid "Pick a sketch (browser or window) or a flat face, then click"
+msgstr "选择草图（在浏览器或窗口中）或平整面，然后单击"
+
+#: fission180/export_ui.py
+msgid "Pick a sketch (in the browser or the window) or a flat face first."
+msgstr "请先选择草图（在浏览器或窗口中）或平整面。"
+
+#: fission180/export_ui.py
+msgid "Pick your slicer's program"
+msgstr "选择切片软件的程序"
+
+#: fission180/export_ui.py
+msgid "Print Utility"
+msgstr "打印实用程序"
+
+#: fission180/export_ui.py
+#: fission180/manufacture_core.py
+msgid "Program"
+msgstr "程序"
+
+#: fission180/export_ui.py
+msgid "Programs (*.exe *.lnk *.bat *.cmd);;All files (*)"
+msgstr "程序 (*.exe *.lnk *.bat *.cmd);;所有文件 (*)"
+
+#: fission180/export_ui.py
+msgid "SAT keeps the solids, not the components, and takes bodies with flat faces only (how curved ones are written is not published): for those export STEP."
+msgstr "SAT 会保留实心体，但不保留零部件，并且仅支持只含平整面的实体（弯曲面的写入格式未公开）：其他实体请导出 STEP。"
+
+#: fission180/export_ui.py
+msgid "Save for 3D printing"
+msgstr "保存用于 3D 打印"
+
+#: fission180/export_ui.py
+msgid "Selected bodies"
+msgstr "所选实体"
+
+#: fission180/export_ui.py
+msgid "Send the bodies to your slicer (PrusaSlicer, Bambu Studio, OrcaSlicer, Cura...)"
+msgstr "将实体发送到切片软件（PrusaSlicer、Bambu Studio、OrcaSlicer、Cura...）"
+
+#: fission180/export_ui.py
+#: fission180/prefs_core.py
+msgid "Send to"
+msgstr "发送到"
+
+#: fission180/export_ui.py
+msgid "Send to 3D Print Utility"
+msgstr "发送到 3D 打印实用程序"
+
+#: fission180/export_ui.py
+msgid "Sent to {program}: {file}"
+msgstr "已发送到 {program}：{file}"
+
+#: fission180/export_ui.py
+msgid "Sketch or face"
+msgstr "草图或面"
+
+#: fission180/export_ui.py
+msgid "STEP (with its components), IGES, STL, 3MF, OBJ, or a sketch as DXF"
+msgstr "STEP（包含零部件）、IGES、STL、3MF、OBJ，或将草图导出为 DXF"
+
+#: fission180/export_ui.py
+msgid "STEP keeps the components, their names and colours."
+msgstr "STEP 会保留零部件及其名称和颜色。"
+
+#: fission180/export_ui.py
+msgid "Structure"
+msgstr "结构"
+
+#: fission180/export_ui.py
+#: fission180/mesh_ui.py
+msgid "Surface Deviation"
+msgstr "表面偏差"
+
+#: fission180/export_ui.py
+msgid "The design has no components."
+msgstr "设计中没有零部件。"
+
+#: fission180/export_ui.py
+msgid "The export failed: {error}"
+msgstr "导出失败：{error}"
+
+#: fission180/export_ui.py
+msgid "The slicer could not be started: {program}"
+msgstr "无法启动切片软件：{program}"
+
+#: fission180/export_ui.py
+msgid "The slicer could not be started: {program} ({error})"
+msgstr "无法启动切片软件：{program}（{error}）"
+
+#: fission180/export_ui.py
+msgid "The unit the file counts in."
+msgstr "文件数值所用的单位。"
+
+#: fission180/export_ui.py
+msgid "The whole design as STEP + STL + 3MF + OBJ + a picture, in a folder beside it"
+msgstr "将整个设计导出为 STEP + STL + 3MF + OBJ + 图片，存放在设计旁的文件夹中"
+
+#: fission180/export_ui.py
+msgid "The whole design with its timeline, sketches, parameters and hidden bodies, as a file Fission 180 opens (like Fusion's archive)."
+msgstr "整个设计，包括时间轴、草图、参数和隐藏的实体，保存为 Fission 180 可打开的文件（类似 Fusion 的归档文件）。"
+
+#: fission180/export_ui.py
+msgid "There is no body to print yet."
+msgstr "尚无可打印的实体。"
+
+#: fission180/export_ui.py
+msgid "There is no body with a solid to export yet."
+msgstr "尚无包含实心体的可导出实体。"
+
+#: fission180/export_ui.py
+msgid "Tick at least one body (or switch to Whole design)."
+msgstr "请至少勾选一个实体（或切换到“整个设计”）。"
+
+#: fission180/export_ui.py
+msgid "Tick at least one body to print."
+msgstr "请至少勾选一个要打印的实体。"
+
+#: fission180/export_ui.py
+msgid "USDA is USD as text (Blender, Omniverse...): the bodies as meshes with their names and colours, in metres with Y up whatever the Unit Type."
+msgstr "USDA 是文本形式的 USD（Blender、Omniverse...）：将实体保存为带有名称和颜色的网格，无论“单位类型”为何，均以米为单位且 Y 轴向上。"
+
+#: fission180/export_ui.py
+msgid "USDZ is for AR viewers (a phone's AR view): the bodies as meshes with their colours, in metres with Y up whatever the Unit Type."
+msgstr "USDZ 用于 AR 查看器（手机的 AR 视图）：将实体保存为带颜色的网格，无论“单位类型”为何，均以米为单位且 Y 轴向上。"
+
+#: fission180/export_ui.py
+msgid "Use Selection"
+msgstr "使用所选对象"
+
+#: fission180/export_ui.py
+msgid "Whole design"
+msgstr "整个设计"
+
+#: fission180/export_ui.py
+msgid "Your slicer program"
+msgstr "切片软件"
+
+#: fission180/export_ui.py
+msgid "Your slicer's program (.exe, shortcut or AppImage)"
+msgstr "切片软件的程序（.exe、快捷方式或 AppImage）"
+
+#: fission180/export_ui.py
+msgid "{body} has no solid to save as a mesh yet."
+msgstr "“{body}”尚无可保存为网格的实心体。"
+
+#: fission180/export_ui.py
+msgid "{command} could not be done: {error}"
+msgstr "无法完成“{command}”：{error}"
+
+#: fission180/export_ui.py
+msgid "{count} and counting"
+msgstr "{count}，仍在计数"
+
+#: fission180/export_ui.py
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] "{n} 个文件"
+
+#: fission180/export_ui.py
+msgid "{n} file written to {folder}"
+msgid_plural "{n} files written to {folder}"
+msgstr[0] "已将 {n} 个文件写入 {folder}"
+
+#: fission180/export_usd.py
+msgid "A USDZ file needs its USD layer."
+msgstr "USDZ 文件需要 USD 层。"
+
+#: fission180/export_usd.py
+msgid "The first file of a USDZ must be its USD layer, not {file}."
+msgstr "USDZ 的第一个文件必须是其 USD 层，而不是 {file}。"
+
+#: fission180/export_usd.py
+#: fission180/fbx_core.py
+msgid "There is nothing to export: no body has a surface yet."
+msgstr "没有可导出的内容：所有实体都还没有表面。"
+
+#: fission180/export_usd.py
+#: fission180/fbx_core.py
+msgid "{body}: a triangle names a point that is not there."
+msgstr "“{body}”：有三角形引用了不存在的点。"
+
+#: fission180/export_usd.py
+msgid "{file} is not a USDZ file (no zip archive)."
+msgstr "{file} 不是 USDZ 文件（不是 zip 归档）。"
+
+#: fission180/file_drop.py
+msgid "... and {count} more."
+msgstr "... 以及另外 {count} 项。"
+
+#: fission180/file_drop.py
+msgid "INSERT > Canvas"
+msgstr "插入 > 参考图像"
+
+#: fission180/file_drop.py
+msgid "INSERT > Insert DXF"
+msgstr "插入 > 插入 DXF"
+
+#: fission180/file_drop.py
+msgid "INSERT > Insert SVG"
+msgstr "插入 > 插入 SVG"
+
+#: fission180/file_drop.py
+msgid "The files could not be opened: {error}"
+msgstr "无法打开文件：{error}"
+
+#: fission180/file_drop.py
+msgid "{file} goes into a design: open one, then {command}."
+msgstr "{file} 需要放入设计中：请先打开一个设计，然后使用“{command}”。"
+
+#: fission180/file_drop.py
+msgid "{name} is a folder: drop the files in it."
+msgstr "“{name}”是文件夹：请拖放其中的文件。"
+
+#: fission180/home_core.py
+msgid "edited {when}"
+msgstr "编辑于 {when}"
+
+#: fission180/home_core.py
+msgid "Not found"
+msgstr "未找到"
+
+#: fission180/home_core.py
+msgid "Online only"
+msgstr "仅在线"
+
+#: fission180/home_core.py
+msgid "{place}, online only"
+msgstr "{place}，仅在线"
+
+#: fission180/home_notices_ui.py
+msgid "Cheat sheet"
+msgstr "速查表"
+
+#: fission180/home_notices_ui.py
+#: fission180/home_update_ui.py
+msgid "Dismiss"
+msgstr "忽略"
+
+#: fission180/home_notices_ui.py
+msgid "Fission 180 cheat sheet"
+msgstr "Fission 180 速查表"
+
+#: fission180/home_notices_ui.py
+#: fission180/language_ui.py
+msgid "Hide this for good"
+msgstr "不再显示"
+
+#: fission180/home_notices_ui.py
+msgid "Open an example"
+msgstr "打开示例"
+
+#: fission180/home_notices_ui.py
+msgid "Report a problem"
+msgstr "报告问题"
+
+#: fission180/home_notices_ui.py
+msgid "Report it"
+msgstr "报告此问题"
+
+#: fission180/home_ui.py
+msgid "+ Connect a cloud or NAS"
+msgstr "+ 连接云盘或 NAS"
+
+#: fission180/home_ui.py
+msgid "A new design could not be started: {error}"
+msgstr "无法新建设计：{error}"
+
+#: fission180/home_ui.py
+#: fission180/my_library_ui.py
+msgid "Change Folder..."
+msgstr "更改文件夹..."
+
+#: fission180/home_ui.py
+msgid "Chat, your AIs, what they did (also UTILITIES > AI)"
+msgstr "聊天、我的 AI 及其执行的操作（也可使用“实用工具 > AI”）"
+
+#: fission180/home_ui.py
+msgid "Clear List"
+msgstr "清除列表"
+
+#: fission180/home_ui.py
+msgid "Conflict copy"
+msgstr "冲突副本"
+
+#: fission180/home_ui.py
+msgid "Conflict copy, {who}"
+msgstr "冲突副本，{who}"
+
+#: fission180/home_ui.py
+msgid "Disconnect"
+msgstr "断开连接"
+
+#: fission180/home_ui.py
+msgid "Elsewhere on this computer"
+msgstr "此电脑上的其他位置"
+
+#: fission180/home_ui.py
+msgid "Elsewhere on this device"
+msgstr "此设备上的其他位置"
+
+#: fission180/home_ui.py
+msgid "Elsewhere on this headset"
+msgstr "此头显上的其他位置"
+
+#: fission180/home_ui.py
+msgid "Fission 180 {version}"
+msgstr "Fission 180 {version}"
+
+#: fission180/home_ui.py
+msgid "Fission 180's Preferences: the look (dark or light), navigation, units, AI..."
+msgstr "Fission 180 的首选项：外观（深色或浅色）、导航、单位、AI..."
+
+#: fission180/home_ui.py
+#: fission180/ribbon_config.py
+#: fission180/vr_menus_core.py
+msgid "Home"
+msgstr "主页"
+
+#: fission180/home_ui.py
+msgid "Home: your recent designs, New design, Open"
+msgstr "主页：最近的设计、新建设计、打开"
+
+#: fission180/home_ui.py
+#: fission180/locations_ui.py
+#: fission180/ribbon_config.py
+msgid "Keep designs in your Dropbox, OneDrive, Google Drive or NAS folder"
+msgstr "将设计保存在 Dropbox、OneDrive、Google Drive 或 NAS 文件夹中"
+
+#: fission180/home_ui.py
+msgid "Let Claude Desktop, Gemini CLI or another AI app build here"
+msgstr "让 Claude Desktop、Gemini CLI 或其他 AI 应用在此处建模"
+
+#: fission180/home_ui.py
+msgid "Locate"
+msgstr "定位"
+
+#: fission180/home_ui.py
+msgid "Locate..."
+msgstr "定位..."
+
+#: fission180/home_ui.py
+msgid "looking for it..."
+msgstr "正在查找..."
+
+#: fission180/home_ui.py
+msgid "Looking for the network drive of {design} ({folder}). Try again in a moment."
+msgstr "正在查找设计“{design}”所在的网络驱动器（{folder}）。请稍后重试。"
+
+#: fission180/home_ui.py
+msgid "Looking for {place} ({folder})..."
+msgstr "正在查找 {place}（{folder}）..."
+
+#: fission180/home_ui.py
+msgid "New design"
+msgstr "新建设计"
+
+#: fission180/home_ui.py
+msgid "New Design: start a new design"
+msgstr "新建设计：开始一个新设计"
+
+#: fission180/home_ui.py
+msgid "No AI added yet"
+msgstr "尚未添加 AI"
+
+#: fission180/home_ui.py
+msgid "No designs here yet."
+msgstr "此处尚无设计。"
+
+#: fission180/home_ui.py
+msgid "No recent designs yet. Click New design to start one, or Open... to open a design. The designs you open and save show here."
+msgstr "尚无最近的设计。单击“新建设计”开始一个设计，或单击“打开...”打开设计。打开和保存的设计会显示在此处。"
+
+#: fission180/home_ui.py
+msgid ""
+"Not found: {file}\n"
+"Right-click it to Locate it or Remove it from the list."
+msgstr ""
+"未找到：{file}\n"
+"右键单击可选择“定位”，或将其从列表中移除。"
+
+#: fission180/home_ui.py
+msgid "Nothing here matches “{query}”."
+msgstr "此处没有与“{query}”匹配的内容。"
+
+#: fission180/home_ui.py
+msgid "offline"
+msgstr "离线"
+
+#: fission180/home_ui.py
+msgid "Offline"
+msgstr "离线"
+
+#: fission180/home_ui.py
+msgid "Open a design, a STEP / IGES file or an STL / OBJ / 3MF / PLY mesh (Ctrl+O)"
+msgstr "打开设计、STEP / IGES 文件或 STL / OBJ / 3MF / PLY 网格（Ctrl+O）"
+
+#: fission180/home_ui.py
+msgid "Open AI panel"
+msgstr "打开 AI 面板"
+
+#: fission180/home_ui.py
+msgid "Open..."
+msgstr "打开..."
+
+#: fission180/home_ui.py
+msgctxt "a design in a list"
+msgid "Pin"
+msgstr "固定"
+
+#: fission180/home_ui.py
+#: fission180/language_ui.py
+#: fission180/preferences_ui.py
+#: fission180/ribbon_config.py
+msgid "Preferences"
+msgstr "首选项"
+
+#: fission180/home_ui.py
+msgid "Recent"
+msgstr "最近"
+
+#: fission180/home_ui.py
+msgid "Recover..."
+msgstr "恢复..."
+
+#: fission180/home_ui.py
+msgid "Remove every design that is not pinned from Recent"
+msgstr "从“最近”中移除所有未固定的设计"
+
+#: fission180/home_ui.py
+msgid "Remove from List"
+msgstr "从列表中移除"
+
+#: fission180/home_ui.py
+msgid ""
+"Saved outside This computer's folder, in:\n"
+"{file}"
+msgstr ""
+"保存在“此电脑”的文件夹之外，位于：\n"
+"{file}"
+
+#: fission180/home_ui.py
+msgid ""
+"Saved outside This device's folder, in:\n"
+"{file}"
+msgstr ""
+"保存在“此设备”的文件夹之外，位于：\n"
+"{file}"
+
+#: fission180/home_ui.py
+msgid ""
+"Saved outside This headset's folder, in:\n"
+"{file}"
+msgstr ""
+"保存在“此头显”的文件夹之外，位于：\n"
+"{file}"
+
+#: fission180/home_ui.py
+msgid "Search designs"
+msgstr "搜索设计"
+
+#: fission180/home_ui.py
+msgid "Show in Folder, and more"
+msgstr "在文件夹中显示等更多操作"
+
+#: fission180/home_ui.py
+msgid "Start a new design (Ctrl+N)"
+msgstr "新建设计（Ctrl+N）"
+
+#: fission180/home_ui.py
+msgid "The AIs you added. Double-click one to use it."
+msgstr "已添加的 AI。双击其中一个即可使用。"
+
+#: fission180/home_ui.py
+msgid "The folder of {place} ({folder}) is not there. Choose another one in the ... menu (Change Folder...)."
+msgstr "{place} 的文件夹（{folder}）不存在。请在“...”菜单中选择其他文件夹（“更改文件夹...”）。"
+
+#: fission180/home_ui.py
+#: fission180/locations_core.py
+msgid "This computer"
+msgstr "此电脑"
+
+#: fission180/home_ui.py
+msgid "This device"
+msgstr "此设备"
+
+#: fission180/home_ui.py
+msgid "This headset"
+msgstr "此头显"
+
+#: fission180/home_ui.py
+msgctxt "a design in a list"
+msgid "Unpin"
+msgstr "取消固定"
+
+#: fission180/home_ui.py
+msgid "{design} is not at {file} any more. Right-click it to Locate it, or to Remove it from the list."
+msgstr "设计“{design}”已不在 {file}。右键单击可选择“定位”，或将其从列表中移除。"
+
+#: fission180/home_ui.py
+msgid "{design} is not there any more: right-click > Remove from List takes it off."
+msgstr "设计“{design}”已不存在：右键单击并选择“从列表中移除”可将其移除。"
+
+#: fission180/home_ui.py
+msgid "{design} is on a network drive that is not reachable now ({folder}). Is the NAS on, this computer on its network?"
+msgstr "设计“{design}”位于目前无法访问的网络驱动器上（{folder}）。NAS 是否已开机？此电脑是否已连接到其网络？"
+
+#: fission180/home_ui.py
+msgid ""
+"{file}\n"
+"Kept online only by your cloud app: it downloads when you open it."
+msgstr ""
+"{file}\n"
+"云盘应用仅将其保存在云端：打开时会下载。"
+
+#: fission180/home_ui.py
+msgid ""
+"{file}\n"
+"On a network drive that is being looked for."
+msgstr ""
+"{file}\n"
+"位于正在查找的网络驱动器上。"
+
+#: fission180/home_ui.py
+msgid ""
+"{file}\n"
+"On a network drive that is not reachable now."
+msgstr ""
+"{file}\n"
+"位于目前无法访问的网络驱动器上。"
+
+#: fission180/home_ui.py
+msgid ""
+"{file}\n"
+"Your cloud app made this copy: {original} was changed on two computers. Right-click: Compare, Keep This One."
+msgstr ""
+"{file}\n"
+"此副本由云盘应用创建：{original} 在两台电脑上都有更改。右键单击可选择“比较”或“保留这一个”。"
+
+#: fission180/home_ui.py
+msgid "{place} is offline: {folder} is not reachable now. Is the cloud app running, the NAS on? Its designs come back when it is."
+msgstr "{place} 处于离线状态：目前无法访问 {folder}。云盘应用是否正在运行？NAS 是否已开机？恢复连接后，其中的设计会重新显示。"
+
+#: fission180/home_ui.py
+msgid "{place}, offline"
+msgstr "{place}，离线"
+
+#: fission180/home_update_ui.py
+msgid "Updated to {version}."
+msgstr "已更新到 {version}。"
+
+#: fission180/home_update_ui.py
+#: fission180/ribbon_ui.py
+#: fission180/update_ui.py
+msgid "What's new"
+msgstr "新增功能"
+
+#: fission180/home_update_ui.py
+msgid "{version} is available."
+msgstr "{version} 可用。"
+
+#: fission180/insert.py
+#: fission180/timeline_core.py
+msgid "Base Feature"
+msgstr "基础特征"
+
+#: fission180/insert.py
+msgid "Choose a PNG, JPEG, BMP, GIF or TIFF image."
+msgstr "请选择 PNG、JPEG、BMP、GIF 或 TIFF 图像。"
+
+#: fission180/insert.py
+msgid "Choose an STL, OBJ, 3MF, PLY, FBX or USD file ({ending} is not one)."
+msgstr "请选择 STL、OBJ、3MF、PLY、FBX 或 USD 文件（{ending} 不受支持）。"
+
+#: fission180/insert.py
+msgid "Choose an SVG, DXF or DWG file."
+msgstr "请选择 SVG、DXF 或 DWG 文件。"
+
+#: fission180/insert.py
+msgid "Click two different points on the image."
+msgstr "单击图像上两个不同的点。"
+
+#: fission180/insert.py
+msgid "Faceted"
+msgstr "分面"
+
+#: fission180/insert.py
+msgid "Its faces could not be fitted."
+msgstr "无法拟合其面。"
+
+#: fission180/insert.py
+msgid "Its mesh body is gone (deleted?). Edit the step and pick one."
+msgstr "其网格体已不存在（可能已删除）。请编辑该步骤并选择一个网格体。"
+
+#: fission180/insert.py
+msgid "Its small rounded edges (radius about {radius} mm, {length} mm of them in all) were left sharp: put them back with Fillet."
+msgstr "其小圆角边（半径约 {radius} mm，总长 {length} mm）保留为锐边：可使用“圆角”重新添加。"
+
+#: fission180/insert.py
+msgid "Left out, because they are no meshes: {parts}."
+msgstr "已忽略以下非网格内容：{parts}。"
+
+#: fission180/insert.py
+msgid "no ending"
+msgstr "无扩展名"
+
+#: fission180/insert.py
+msgid "Organic"
+msgstr "有机"
+
+#: fission180/insert.py
+msgid "Parametric"
+msgstr "参数化"
+
+#: fission180/insert.py
+msgid "Parts of it are in other files that were not found: {files}."
+msgstr "其部分内容位于其他文件中，但未找到这些文件：{files}。"
+
+#: fission180/insert.py
+msgid "Prismatic"
+msgstr "棱柱形"
+
+#: fission180/insert.py
+msgid "Reading {file} ({size} MB)..."
+msgstr "正在读取 {file}（{size} MB）..."
+
+#: fission180/insert.py
+msgid "Stopped: nothing was converted. Method Faceted is the quickest, or make the mesh smaller first (MESH > MODIFY > Reduce)."
+msgstr "已停止：未转换任何内容。“分面”方法最快，也可先减少网格的三角形数量（“网格 > 修改 > 减面”）。"
+
+#: fission180/insert.py
+msgid "That is very big: if it should be smaller, choose another Unit Type."
+msgstr "尺寸非常大：如果应该更小，请选择其他“单位类型”。"
+
+#: fission180/insert.py
+msgid "That is very small: if it should be bigger, choose another Unit Type."
+msgstr "尺寸非常小：如果应该更大，请选择其他“单位类型”。"
+
+#: fission180/insert.py
+#: fission180/sheetmetal_corner_round_ui.py
+#: fission180/sheetmetal_form.py
+#: fission180/sketch_chamfer_core.py
+msgid "The distance must be more than 0."
+msgstr "距离必须大于 0。"
+
+#: fission180/insert.py
+msgid "The file could not be read as a mesh: {error}"
+msgstr "无法将文件读取为网格：{error}"
+
+#: fission180/insert.py
+msgid "The file could not be read: it is damaged, cut off or no {ext} file."
+msgstr "无法读取文件：文件已损坏、不完整或不是 {ext} 文件。"
+
+#: fission180/insert.py
+msgid "The file could not be read: {error}."
+msgstr "无法读取文件：{error}。"
+
+#: fission180/insert.py
+msgid "The file holds no meshes. {why}"
+msgstr "文件中没有网格。{why}"
+
+#: fission180/insert.py
+msgid "The file holds no triangles."
+msgstr "文件中没有三角形。"
+
+#: fission180/insert.py
+msgid "The file holds no usable triangles: their corners are not numbers."
+msgstr "文件中没有可用的三角形：其角点的数值无效。"
+
+#: fission180/insert.py
+msgid "The file holds only triangles with no area (all their corners on one line or in one point), so there is no shape to insert."
+msgstr "文件仅包含没有面积的三角形（所有角点位于一条线上或同一点），因此没有可插入的形状。"
+
+#: fission180/insert.py
+msgid "The file is cut short: it should hold {promised} triangles and holds {count} (a download that broke off?). Those were read; MESH > Repair can close the rest."
+msgstr "文件不完整：应包含 {promised} 个三角形，实际包含 {count} 个（可能是下载中断）。已读取这些三角形；“网格 > 修复”可封闭其余部分。"
+
+#: fission180/insert.py
+msgid "The mesh body has no triangles."
+msgstr "网格体没有三角形。"
+
+#: fission180/insert.py
+msgid "The mesh does not close into a solid."
+msgstr "网格无法封闭为实心体。"
+
+#: fission180/insert.py
+msgid "The mesh does not make a valid solid (its faces cross or fold). Repair it first (MESH tab > Repair, Rebuild)."
+msgstr "网格无法生成有效的实心体（其面相交或折叠）。请先修复（“网格 > 修复”，类型“重建”）。"
+
+#: fission180/insert.py
+msgid "The mesh encloses no space (it is a flat sheet), so it is no solid."
+msgstr "网格未围成任何空间（它是一张平片），因此不是实心体。"
+
+#: fission180/insert.py
+msgid "The mesh has %s triangles, too many to convert. Give it fewer first (MESH tab > Reduce or Remesh), then convert it."
+msgstr "网格有 %s 个三角形，数量过多，无法转换。请先减少三角形（“网格 > 减面”或“网格 > 重新划分网格”），然后再转换。"
+
+#: fission180/insert.py
+msgid "The mesh is not watertight (it has holes or loose triangles), so it cannot become a solid. Repair the mesh first (MESH tab > Repair)."
+msgstr "网格不是水密的（有孔洞或零散的三角形），因此无法转换为实心体。请先修复网格（“网格 > 修复”）。"
+
+#: fission180/insert.py
+msgid "The PLY file could not be read: {error}."
+msgstr "无法读取 PLY 文件：{error}。"
+
+#: fission180/insert.py
+msgid "The scan's noise (about {size} mm) was cleaned off."
+msgstr "已清除扫描数据的噪声（约 {size} mm）。"
+
+#: fission180/insert.py
+msgid "The solid would have %s flat faces, too many to work with. Give the mesh fewer faces first (MESH tab > Reduce or Remesh), then convert it."
+msgstr "实心体将有 %s 个平整面，数量过多，难以处理。请先减少网格的面数（“网格 > 减面”或“网格 > 重新划分网格”），然后再转换。"
+
+#: fission180/insert.py
+msgid "The triangles could not be sewn into faces."
+msgstr "无法将三角形缝合成面。"
+
+#: fission180/insert.py
+msgid "This is mostly a free-form body: where nothing flat or round fits, Prismatic makes one flat face per triangle. Method Organic makes smooth faces."
+msgstr "此实体大部分为自由曲面：在没有平整面或圆柱面可拟合的位置，“棱柱形”会为每个三角形生成一个平整面。“有机”方法会生成平滑的面。"
+
+#: fission180/insert.py
+msgid "This noisy scan is not made of flat and round faces alone, so the solid has one flat face per triangle. Method Organic makes smooth faces."
+msgstr "此扫描数据含有噪声，并非仅由平整面和圆柱面组成，因此实心体的每个三角形对应一个平整面。“有机”方法会生成平滑的面。"
+
+#: fission180/insert.py
+msgid "{n} triangle with corners that are not numbers was left out."
+msgid_plural "{n} triangles with corners that are not numbers were left out."
+msgstr[0] "已忽略 {n} 个角点数值无效的三角形。"
+
+#: fission180/insert_ui.py
+msgid "(mesh body)"
+msgstr "（网格体）"
+
+#: fission180/insert_ui.py
+msgid "A mesh body into a solid body (faceted or prismatic)"
+msgstr "将网格体转换为实心体（分面或棱柱形）"
+
+#: fission180/insert_ui.py
+msgid "A reference picture on a plane or a flat face"
+msgstr "在平面或平整面上放置参考图片"
+
+#: fission180/insert_ui.py
+msgid "An STL, OBJ, 3MF or PLY file as a mesh body"
+msgstr "将 STL、OBJ、3MF 或 PLY 文件插入为网格体"
+
+#: fission180/insert_ui.py
+msgid "As in the file"
+msgstr "与文件相同"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+msgid "Canvas"
+msgstr "参考图像"
+
+#: fission180/insert_ui.py
+msgid "Canvas Opacity"
+msgstr "参考图像不透明度"
+
+#: fission180/insert_ui.py
+#: fission180/mesh_move_ui.py
+msgctxt "verb: put in the middle"
+msgid "Center"
+msgstr "居中"
+
+#: fission180/insert_ui.py
+msgid "Click a flat face or one of the origin planes."
+msgstr "单击一个平整面或一个原点平面。"
+
+#: fission180/insert_ui.py
+msgid "Click a plane or a flat face"
+msgstr "单击一个平面或平整面"
+
+#: fission180/insert_ui.py
+msgid "Click a second, different point."
+msgstr "单击另一个不同的点作为第二点。"
+
+#: fission180/insert_ui.py
+msgid "Click on the image."
+msgstr "单击图像。"
+
+#: fission180/insert_ui.py
+msgid "Click the first point on the image."
+msgstr "单击图像上的第一个点。"
+
+#: fission180/insert_ui.py
+msgid "Click the mesh body to convert."
+msgstr "单击要转换的网格体。"
+
+#: fission180/insert_ui.py
+msgid "Click the second point on the image."
+msgstr "单击图像上的第二个点。"
+
+#: fission180/insert_ui.py
+msgid "Display Through"
+msgstr "穿透显示"
+
+#: fission180/insert_ui.py
+msgid "DXF and DWG files (*.dxf *.DXF *.dwg *.DWG);;All files (*)"
+msgstr "DXF 和 DWG 文件 (*.dxf *.DXF *.dwg *.DWG);;所有文件 (*)"
+
+#: fission180/insert_ui.py
+msgid "DXF Layers"
+msgstr "DXF 图层"
+
+#: fission180/insert_ui.py
+msgid "Edit Convert Mesh"
+msgstr "编辑转换网格"
+
+#: fission180/insert_ui.py
+msgid "Edit Insert Mesh"
+msgstr "编辑插入网格"
+
+#: fission180/insert_ui.py
+msgid "Flip Up Direction"
+msgstr "翻转向上方向"
+
+#: fission180/insert_ui.py
+msgid "Images (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff);;All files (*)"
+msgstr "图像 (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff);;所有文件 (*)"
+
+#: fission180/insert_ui.py
+msgid "Insert Canvas"
+msgstr "插入参考图像"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+msgid "Insert DXF"
+msgstr "插入 DXF"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Insert Mesh"
+msgstr "插入网格"
+
+#: fission180/insert_ui.py
+msgid "Insert Mode"
+msgstr "插入模式"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Insert STEP"
+msgstr "插入 STEP"
+
+#: fission180/insert_ui.py
+#: fission180/ribbon_config.py
+msgid "Insert SVG"
+msgstr "插入 SVG"
+
+#: fission180/insert_ui.py
+msgid "Mesh files (*.stl *.obj *.3mf *.ply *.fbx *.usdz *.usda *.usdc *.usd *.STL *.OBJ *.3MF *.PLY *.FBX *.USDZ *.USDA *.USDC *.USD);;All files (*)"
+msgstr "网格文件 (*.stl *.obj *.3mf *.ply *.fbx *.usdz *.usda *.usdc *.usd *.STL *.OBJ *.3MF *.PLY *.FBX *.USDZ *.USDA *.USDC *.USD);;所有文件 (*)"
+
+#: fission180/insert_ui.py
+#: fission180/mesh_ui.py
+msgid "Method"
+msgstr "方法"
+
+#: fission180/insert_ui.py
+#: fission180/mesh_move_ui.py
+msgid "Move to Ground"
+msgstr "移到地面"
+
+#: fission180/insert_ui.py
+msgid "not watertight: repair the mesh first (MESH tab > Repair)"
+msgstr "不是水密的：请先修复网格（“网格 > 修复”）"
+
+#: fission180/insert_ui.py
+msgid "One Sketch per Layer"
+msgstr "每个图层一个草图"
+
+#: fission180/insert_ui.py
+msgid "Opacity, Display Through, position and scale of a canvas"
+msgstr "参考图像的不透明度、穿透显示、位置和缩放"
+
+#: fission180/insert_ui.py
+msgid "Pick a canvas to calibrate (right-click it in the browser)."
+msgstr "选择要校准的参考图像（在浏览器中右键单击）。"
+
+#: fission180/insert_ui.py
+msgid "Pick the canvas first (right-click it in the browser > Calibrate)."
+msgstr "请先选择参考图像（在浏览器中右键单击并选择“校准”）。"
+
+#: fission180/insert_ui.py
+msgid "Pick the canvas first (right-click it in the browser > Edit Canvas)."
+msgstr "请先选择参考图像（在浏览器中右键单击并选择“编辑参考图像”）。"
+
+#: fission180/insert_ui.py
+msgid "Selectable"
+msgstr "可选"
+
+#: fission180/insert_ui.py
+msgid "Single Sketch"
+msgstr "单个草图"
+
+#: fission180/insert_ui.py
+msgid "Sketch: {name}"
+msgstr "草图：{name}"
+
+#: fission180/insert_ui.py
+msgid "STEP or IGES files as components: their parts, copies, names and colours (pick several at once; a part inserted again is another occurrence of it). Also Partdown designs, with their timeline"
+msgstr "将 STEP 或 IGES 文件插入为零部件：包括其零件、副本、名称和颜色（可一次选择多个；再次插入同一零件会成为它的另一个实例）。也支持包含时间轴的 Partdown 设计"
+
+#: fission180/insert_ui.py
+msgid "STEP, IGES and SAT files (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat *.SAT);;Partdown designs (*.zip *.asm *.part *.asm.txt *.part.txt);;All files (*)"
+msgstr "STEP、IGES 和 SAT 文件 (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat *.SAT);;Partdown 设计 (*.zip *.asm *.part *.asm.txt *.part.txt);;所有文件 (*)"
+
+#: fission180/insert_ui.py
+msgid "SVG files (*.svg *.SVG);;All files (*)"
+msgstr "SVG 文件 (*.svg *.SVG);;所有文件 (*)"
+
+#: fission180/insert_ui.py
+#: fission180/mesh_ui.py
+msgid "That is not a mesh body: click a mesh body (INSERT > Insert Mesh)."
+msgstr "该对象不是网格体：请单击网格体（“插入 > 插入网格”）。"
+
+#: fission180/insert_ui.py
+msgid "The curves of a DXF or DWG file into a sketch (layers kept apart if you like)"
+msgstr "将 DXF 或 DWG 文件的曲线插入草图（可按需保持图层分开）"
+
+#: fission180/insert_ui.py
+msgid "The curves of an SVG file into a sketch"
+msgstr "将 SVG 文件的曲线插入草图"
+
+#: fission180/insert_ui.py
+msgid "The file holds no curves that can go into a sketch."
+msgstr "文件中没有可放入草图的曲线。"
+
+#: fission180/insert_ui.py
+msgid "the mesh is not watertight (open edges)"
+msgstr "网格不是水密的（有开放边）"
+
+#: fission180/insert_ui.py
+msgid "The scale is a number, like 2 or 0.5."
+msgstr "缩放比例是一个数字，例如 2 或 0.5。"
+
+#: fission180/insert_ui.py
+msgid "There is no mesh body to convert yet (INSERT > Insert Mesh first)."
+msgstr "尚无可转换的网格体（请先使用“插入 > 插入网格”）。"
+
+#: fission180/insert_ui.py
+msgid "Two points on the canvas and their real distance size the picture"
+msgstr "用参考图像上的两点及其实际距离确定图片大小"
+
+#: fission180/insert_ui.py
+msgid "Type the real distance between the two points and press Enter."
+msgstr "输入两点之间的实际距离，然后按 Enter。"
+
+#: fission180/insert_ui.py
+msgid "{count} curves in {n} layer"
+msgid_plural "{count} curves in {n} layers"
+msgstr[0] "{n} 个图层中有 {count} 条曲线"
+
+#: fission180/insert_ui.py
+msgid "{layer} ({n} curve)"
+msgid_plural "{layer} ({n} curves)"
+msgstr[0] "{layer}（{n} 条曲线）"
+
+#: fission180/insert_ui.py
+msgid "{n} triangle"
+msgid_plural "{n} triangles"
+msgstr[0] "{n} 个三角形"
+
+#: fission180/insert_ui.py
+msgid "{n} triangle, {size}"
+msgid_plural "{n} triangles, {size}"
+msgstr[0] "{n} 个三角形，{size}"
+
+#: fission180/insert_ui.py
+msgid "{n} triangle: a big mesh, the conversion can take a while"
+msgid_plural "{n} triangles: a big mesh, the conversion can take a while"
+msgstr[0] "{n} 个三角形：网格较大，转换可能需要一些时间"
+
+#: fission180/insert_ui.py
+msgid "{width} x {height} pixels, {size}. Drag the arrows to move it, the curved handle to turn it, the right arrow to scale it."
+msgstr "{width} x {height} 像素，{size}。拖动箭头可移动，拖动弧形控制柄可旋转，拖动右侧箭头可缩放。"
+
+#: fission180/insert_ui.py
+msgid "{width} x {height} pixels, {size}. Drag the arrows to move it, the curved handle to turn it, the right arrow to scale it. To size it exactly: right-click the canvas in the browser > Calibrate."
+msgstr "{width} x {height} 像素，{size}。拖动箭头可移动，拖动弧形控制柄可旋转，拖动右侧箭头可缩放。要精确设定大小：在浏览器中右键单击参考图像并选择“校准”。"
+
+#: fission180/insert_ui.py
+msgid "⚠ Click a plane or a flat face first."
+msgstr "⚠ 请先单击平面或平整面。"
+
+#: fission180/insert_ui.py
+msgid "⚠ Click the mesh body to convert."
+msgstr "⚠ 单击要转换的网格体。"
+
+#: fission180/insert_ui.py
+msgid "⚠ Click two points on the image first."
+msgstr "⚠ 请先单击图像上的两个点。"
+
+#: fission180/insert_ui.py
+msgid "⚠ Nothing to insert: tick at least one layer."
+msgstr "⚠ 没有可插入的内容：请至少勾选一个图层。"
+
+#: fission180/insert_ui.py
+msgid "⚠ The scale must be more than 0."
+msgstr "⚠ 缩放比例必须大于 0。"
+
+#: fission180/locations_core.py
+msgid "Dropbox (work)"
+msgstr "Dropbox（工作）"
+
+#: fission180/locations_core.py
+#: fission180/locations_ui.py
+msgid "OneDrive (work)"
+msgstr "OneDrive（工作）"
+
+#: fission180/locations_core.py
+msgid "The place {place} ({place_folder}) is inside {folder}."
+msgstr "位置“{place}”（{place_folder}）位于 {folder} 内。"
+
+#: fission180/locations_core.py
+msgid "Unknown kind of place: {kind}"
+msgstr "未知的位置类型：{kind}"
+
+#: fission180/locations_core.py
+msgid "{folder} is already the place {place}."
+msgstr "{folder} 已经是位置“{place}”。"
+
+#: fission180/locations_core.py
+msgid "{folder} is inside the place {place} ({place_folder})."
+msgstr "{folder} 位于位置“{place}”（{place_folder}）内。"
+
+#: fission180/locations_core.py
+msgctxt "whose copy of a design it is"
+msgid "{name}'s"
+msgstr "{name} 的"
+
+#: fission180/locations_ui.py
+msgid "Another folder"
+msgstr "其他文件夹"
+
+#: fission180/locations_ui.py
+msgid "Changed since you opened it"
+msgstr "打开后已被更改"
+
+#: fission180/locations_ui.py
+msgid "Choose any folder for your designs."
+msgstr "选择任意文件夹来存放设计。"
+
+#: fission180/locations_ui.py
+msgid "Choose the folder: a mapped drive or a network path such as \\\\nas\\share\\Fission180. An offline NAS shows greyed, never an error."
+msgstr "选择文件夹：映射的驱动器或网络路径，例如 \\\\nas\\share\\Fission180。离线的 NAS 显示为灰色，不会报错。"
+
+#: fission180/locations_ui.py
+msgid "Connect a cloud or NAS"
+msgstr "连接云盘或 NAS"
+
+#: fission180/locations_ui.py
+#: fission180/ribbon_config.py
+msgid "Connect a Cloud or NAS"
+msgstr "连接云盘或 NAS"
+
+#: fission180/locations_ui.py
+msgid "Found {cloud} at {folder}. Fission 180 keeps your designs in a {subfolder} folder there; the {cloud} app keeps them in sync with your other computers."
+msgstr "在 {folder} 找到了 {cloud}。Fission 180 将设计保存在其中的 {subfolder} 文件夹内；{cloud} 应用会使其与您的其他电脑保持同步。"
+
+#: fission180/locations_ui.py
+msgid ""
+"If you change it here too, one of the two windows' work is overwritten (Fission 180 asks before saving).\n"
+"\n"
+"Open read-only to look at it, or Open anyway to work on it here."
+msgstr ""
+"如果在此处也进行更改，其中一个窗口的工作会被覆盖（Fission 180 会在保存前询问）。\n"
+"\n"
+"选择“以只读方式打开”可进行查看，选择“仍然打开”可在此处进行编辑。"
+
+#: fission180/locations_ui.py
+msgid "Keep both"
+msgstr "两者都保留"
+
+#: fission180/locations_ui.py
+msgid "Keep versions with git (only if no cloud app syncs it)"
+msgstr "用 git 保存版本（仅当没有云盘应用同步该文件夹时）"
+
+#: fission180/locations_ui.py
+msgid "NAS or network folder"
+msgstr "NAS 或网络文件夹"
+
+#: fission180/locations_ui.py
+msgid "Open anyway"
+msgstr "仍然打开"
+
+#: fission180/locations_ui.py
+msgctxt "the design is open there"
+msgid "Open in another Fission 180 window"
+msgstr "已在另一个 Fission 180 窗口中打开"
+
+#: fission180/locations_ui.py
+msgctxt "the design is open there"
+msgid "Open on another computer"
+msgstr "已在另一台电脑上打开"
+
+#: fission180/locations_ui.py
+msgid "Open read-only"
+msgstr "以只读方式打开"
+
+#: fission180/locations_ui.py
+msgid "Open theirs"
+msgstr "打开对方版本"
+
+#: fission180/locations_ui.py
+msgid "Replace theirs"
+msgstr "替换对方版本"
+
+#: fission180/locations_ui.py
+msgid "Saved yours as {file}. Theirs stays as {other}."
+msgstr "您的设计已保存为 {file}。对方的设计仍为 {other}。"
+
+#: fission180/locations_ui.py
+#: fission180/manufacture_templates_ui.py
+msgid "That did not work: {error}"
+msgstr "操作未成功：{error}"
+
+#: fission180/locations_ui.py
+msgid "The folder {folder} cannot be made: {error}"
+msgstr "无法创建文件夹 {folder}：{error}"
+
+#: fission180/locations_ui.py
+msgid "The place could not be connected: {error}"
+msgstr "无法连接该位置：{error}"
+
+#: fission180/locations_ui.py
+msgid "Where"
+msgstr "位置"
+
+#: fission180/locations_ui.py
+msgid "{cloud} was not found on this computer. Is its app installed and signed in? You can also choose its folder with Browse..."
+msgstr "未在此电脑上找到 {cloud}。其应用是否已安装并登录？也可以用“浏览...”选择其文件夹。"
+
+#: fission180/locations_ui.py
+msgid "{design} is open in another Fission 180 window on this computer since {time}."
+msgstr "设计“{design}”自 {time} 起已在此电脑的另一个 Fission 180 窗口中打开。"
+
+#: fission180/locations_ui.py
+msgid "{design} is open on {computer} ({user}) since {time}."
+msgstr "设计“{design}”自 {time} 起已在 {computer} 上打开（{user}）。"
+
+#: fission180/locations_ui.py
+msgid "{design} is open on {computer} since {time}."
+msgstr "设计“{design}”自 {time} 起已在 {computer} 上打开。"
+
+#: fission180/locations_ui.py
+msgid ""
+"{design} was changed at {time}, after you opened it here (on another computer, in another Fission 180 window or by another program). Saving now would overwrite that work.\n"
+"\n"
+"Keep both: your design is saved beside it as a copy. Replace theirs: your design overwrites it. Open theirs: their design opens read-only next to yours."
+msgstr ""
+"设计“{design}”在此处打开后，已于 {time} 被更改（在另一台电脑上、在另一个 Fission 180 窗口中或由其他程序更改）。现在保存会覆盖这些更改。\n"
+"\n"
+"两者都保留：将您的设计作为副本保存在旁边。替换对方版本：用您的设计将其覆盖。打开对方版本：以只读方式在您的设计旁打开对方的设计。"
+
+#: fission180/locations_ui.py
+msgid "{design} was opened read-only: it is open on another computer. Use Save As to keep your changes as a new design."
+msgstr "设计“{design}”已以只读方式打开：它正在另一台电脑上打开。请使用“另存为”将更改保存为新设计。"
+
+#: fission180/preferences_ui.py
+msgid "(Not available in Fission 180 yet.)"
+msgstr "（Fission 180 尚不提供。）"
+
+#: fission180/preferences_ui.py
+msgid "Change..."
+msgstr "更改..."
+
+#: fission180/preferences_ui.py
+msgid "Command"
+msgstr "命令"
+
+#: fission180/preferences_ui.py
+msgid "Defaults shown: OK or Apply keeps them."
+msgstr "已显示默认值：单击“确定”或“应用”即可保留。"
+
+#: fission180/preferences_ui.py
+msgid "Fission 180 sends nothing by itself except the update check: one request to GitHub that asks for the newest release (General > Updates switches it off). There is no account and no data collection. Besides that, only the Add-on Manager goes online, with these settings."
+msgstr "除检查更新外，Fission 180 不会自行发送任何内容：检查更新时会向 GitHub 发送一个请求，查询最新版本（可在“常规 > 更新”中关闭）。没有账户，也不收集数据。除此之外，只有插件管理器会使用这些设置联网。"
+
+#: fission180/preferences_ui.py
+msgid "Fission 180's preferences: navigation, units of new designs, design history, materials, graphics, network (Fusion's Preferences window)"
+msgstr "Fission 180 的首选项：导航、新设计的单位、设计历史、材料、图形、网络（相当于 Fusion 的“首选项”窗口）"
+
+#: fission180/preferences_ui.py
+msgid "Found on this computer: {programs}"
+msgstr "在此电脑上找到：{programs}"
+
+#: fission180/preferences_ui.py
+msgid "Give every command its default key back?"
+msgstr "将所有命令的快捷键恢复为默认值？"
+
+#: fission180/preferences_ui.py
+msgid "Key"
+msgstr "快捷键"
+
+#: fission180/preferences_ui.py
+msgid "Preferences could not open: {error}"
+msgstr "无法打开首选项：{error}"
+
+#: fission180/preferences_ui.py
+msgid "Reset All Shortcuts"
+msgstr "重置所有快捷键"
+
+#: fission180/preferences_ui.py
+msgid "Restart Fission 180 to see the new {options}."
+msgstr "重新启动 Fission 180 后，以下设置才会生效：{options}。"
+
+#: fission180/preferences_ui.py
+#: fission180/qt_words.py
+msgid "Restore Defaults"
+msgstr "恢复默认值"
+
+#: fission180/preferences_ui.py
+msgid "Search commands or keys"
+msgstr "搜索命令或快捷键"
+
+#: fission180/prefs_core.py
+msgid "3MF keeps every body as its own named object, in millimetres; STL is one mesh."
+msgstr "3MF 将每个实体保留为单独命名的对象，单位为毫米；STL 是一个整体网格。"
+
+#: fission180/prefs_core.py
+msgid "A body shows its material's look; a default look of its own is not built yet."
+msgstr "实体显示其材料的外观；尚未实现单独的默认外观。"
+
+#: fission180/prefs_core.py
+msgid "A design's own units: Document Settings > Units in its browser."
+msgstr "各设计自己的单位：浏览器中的“文档设置 > 单位”。"
+
+#: fission180/prefs_core.py
+msgid "A new sketch on a flat face of the part gets the face's edges as projected (purple) curves, so the shapes you draw against them make profiles. Delete them in the sketch if you do not want them: they stay deleted."
+msgstr "在零件的平整面上新建草图时，该面的边会作为投影曲线（紫色）加入草图，因此以这些边为界绘制的形状可构成截面轮廓。如果不需要，可在草图中将其删除：删除后不会再次出现。"
+
+#: fission180/prefs_core.py
+msgid "A program (VS Code, Notepad++...) that Edit opens scripts with; empty: FreeCAD's own editor."
+msgstr "“编辑”用来打开脚本的程序（VS Code、Notepad++...）；留空则使用 FreeCAD 自带的编辑器。"
+
+#: fission180/prefs_core.py
+msgid "Active component visibility"
+msgstr "当前零部件的可见性"
+
+#: fission180/prefs_core.py
+msgid "Add a constraint when a point is placed on a guide"
+msgstr "将点放在引导线上时添加约束"
+
+#: fission180/prefs_core.py
+msgid "Add-ins folder"
+msgstr "附加模块文件夹"
+
+#: fission180/prefs_core.py
+msgid "AI apps"
+msgstr "AI 应用"
+
+#: fission180/prefs_core.py
+msgid "Alias's Shift + Alt + mouse buttons are not built yet."
+msgstr "尚未实现 Alias 的 Shift + Alt + 鼠标按键操作。"
+
+#: fission180/prefs_core.py
+msgid "Angles are shown with the general precision."
+msgstr "角度按常规精度显示。"
+
+#: fission180/prefs_core.py
+msgid "Anti-aliasing"
+msgstr "抗锯齿"
+
+#: fission180/prefs_core.py
+msgid "Ask for a version description on every save"
+msgstr "每次保存时要求填写版本说明"
+
+#: fission180/prefs_core.py
+msgid "Auto project edges on reference"
+msgstr "引用时自动投影边"
+
+#: fission180/prefs_core.py
+msgid "Auto project geometry on active sketch plane"
+msgstr "自动将几何投影到当前草图平面"
+
+#: fission180/prefs_core.py
+msgid "Auto: on a laptop's touchpad, two fingers dragged pan the view (with Shift held they orbit it) and a pinch zooms about the pointer; a mouse wheel still zooms. Off: scrolling zooms, as with a mouse wheel (pick it if your mouse's wheel ever pans). On: scrolling always pans and a pinch or Ctrl + scroll zooms (for a touchpad Auto does not recognise; a mouse wheel then pans too)."
+msgstr "自动：在笔记本电脑的触摸板上，两指拖动可平移视图（按住 Shift 则为动态观察），两指捏合则以指针为中心缩放视图；鼠标滚轮仍用于缩放视图。关：滚动会缩放视图，与鼠标滚轮相同（如果鼠标滚轮有时会平移视图，请选择此项）。开：滚动始终平移视图，捏合或 Ctrl + 滚动可缩放视图（适用于“自动”无法识别的触摸板；此时鼠标滚轮也会平移视图）。"
+
+#: fission180/prefs_core.py
+#: fission180/versions.py
+msgid "Automatic version on close"
+msgstr "关闭时自动创建版本"
+
+#: fission180/prefs_core.py
+msgid "Betas too"
+msgstr "包括测试版"
+
+#: fission180/prefs_core.py
+msgid "Better display"
+msgstr "更佳显示"
+
+#: fission180/prefs_core.py
+msgid "Better performance"
+msgstr "更佳性能"
+
+#: fission180/prefs_core.py
+msgid "Capture design history"
+msgstr "记录设计历史"
+
+#: fission180/prefs_core.py
+msgid "Check for updates when Fission 180 starts"
+msgstr "Fission 180 启动时检查更新"
+
+#: fission180/prefs_core.py
+msgid "Constrained turns about the up axis and never rolls; Free tumbles."
+msgstr "“受约束的动态观察”绕竖直轴旋转，视图不会侧倾；“自由动态观察”可任意翻转。"
+
+#: fission180/prefs_core.py
+msgid "Dark (Fission 180's own)"
+msgstr "深色（Fission 180 自己的外观）"
+
+#: fission180/prefs_core.py
+msgid "Dashed guides from the points you hover, level / upright / perpendicular snaps."
+msgstr "从悬停过的点引出的虚线引导线，可捕捉水平、竖直和垂直方向。"
+
+#: fission180/prefs_core.py
+msgid "Decimal places shown in value boxes and measurements."
+msgstr "数值框和测量结果中显示的小数位数。"
+
+#: fission180/prefs_core.py
+msgid "decimals"
+msgstr "位小数"
+
+#: fission180/prefs_core.py
+msgid "Default appearance"
+msgstr "默认外观"
+
+#: fission180/prefs_core.py
+msgid "Default modeling orientation"
+msgstr "默认建模方向"
+
+#: fission180/prefs_core.py
+msgid "Default Orbit type"
+msgstr "默认动态观察类型"
+
+#: fission180/prefs_core.py
+msgid "Default physical material"
+msgstr "默认物理材料"
+
+#: fission180/prefs_core.py
+msgid "Default Units"
+msgstr "默认单位"
+
+#: fission180/prefs_core.py
+msgid "Default units for new designs"
+msgstr "新设计的默认单位"
+
+#: fission180/prefs_core.py
+#: fission180/ribbon_ui.py
+msgctxt "the workspace"
+msgid "Design"
+msgstr "设计"
+
+#: fission180/prefs_core.py
+msgid "Design History"
+msgstr "设计历史"
+
+#: fission180/prefs_core.py
+msgctxt "a group of settings: how the screen is drawn"
+msgid "Display"
+msgstr "显示"
+
+#: fission180/prefs_core.py
+msgid "Editor for Edit"
+msgstr "“编辑”所用的编辑器"
+
+#: fission180/prefs_core.py
+msgid "Expanded tooltip delay"
+msgstr "工具提示展开延迟"
+
+#: fission180/prefs_core.py
+msgid "First component Ground to Parent"
+msgstr "将首个零部件固定到父级"
+
+#: fission180/prefs_core.py
+msgid "Fission 180 always draws with OpenGL."
+msgstr "Fission 180 始终使用 OpenGL 绘制。"
+
+#: fission180/prefs_core.py
+msgid "Fission 180's colours. Dark: Fission 180's own look. Light: the white look of Fusion's default. Neon Lights: a cyberpunk look with glowing colours you choose (its own page in Preferences). The window changes at once; a few icons of FreeCAD's own menus change at the next start."
+msgstr "Fission 180 的颜色。深色：Fission 180 自己的外观。浅色：Fusion 默认的白色外观。霓虹灯：赛博朋克风格，发光颜色可自行选择（在首选项中有单独的页面）。窗口会立即更改；FreeCAD 自带菜单中的少数图标在下次启动时更改。"
+
+#: fission180/prefs_core.py
+msgid "Fission 180's views, ViewCube and sketches are made for Z up."
+msgstr "Fission 180 的视图、视图立方体和草图均按 Z 轴向上设计。"
+
+#: fission180/prefs_core.py
+msgid "Fission 180's: no title bar from the system (more room for the design); minimize, maximize and close sit at the right end of Fission 180's top row, drag an empty part of that row to move the window, double-click it to maximize, drag the window's edges to resize it. The system's: the usual title bar above Fission 180."
+msgstr "Fission 180 的标题栏：不使用系统标题栏（为设计留出更多空间）；最小化、最大化和关闭按钮位于 Fission 180 顶行的右端，拖动该行的空白处可移动窗口，双击可最大化，拖动窗口边缘可调整大小。系统标题栏：在 Fission 180 上方显示常规标题栏。"
+
+#: fission180/prefs_core.py
+msgid "Fission 180: the normal versions. A test line: builds of something still being tried, less tested than the normal ones. Switching offers the other one's newest version (the full installer); switch back the same way."
+msgstr "Fission 180：常规版本。测试分支：仍在试验中的版本，测试程度低于常规版本。切换后会提供另一分支的最新版本（完整安装程序）；可用同样的方法切换回来。"
+
+#: fission180/prefs_core.py
+msgid "For the Add-on Manager (Scripts and Add-Ins > Get Add-Ons). The check for updates goes through the system's own settings."
+msgstr "用于插件管理器（“脚本和附加模块 > 获取插件”）。检查更新使用系统自身的设置。"
+
+#: fission180/prefs_core.py
+msgid "Fusion always asks; Enter saves without a description."
+msgstr "Fusion 始终要求填写；按 Enter 可不填写说明直接保存。"
+
+#: fission180/prefs_core.py
+msgid "Fusion: middle button pans, Shift + middle orbits, the wheel zooms. SolidWorks: middle button orbits, Ctrl + middle pans."
+msgstr "Fusion：中键平移，Shift + 中键动态观察，滚轮缩放视图。SolidWorks：中键动态观察，Ctrl + 中键平移。"
+
+#: fission180/prefs_core.py
+msgid "General precision"
+msgstr "常规精度"
+
+#: fission180/prefs_core.py
+msgid "Graphics"
+msgstr "图形"
+
+#: fission180/prefs_core.py
+msgid "Graphics driver"
+msgstr "图形驱动程序"
+
+#: fission180/prefs_core.py
+msgid "How long the pointer stays still on a command before its expanded tooltip shows (1000 ms is one second)."
+msgstr "指针在命令上停留多久后显示展开的工具提示（1000 ms 为一秒）。"
+
+#: fission180/prefs_core.py
+msgid "How often a recovery copy of every changed design is written."
+msgstr "为每个已更改的设计写入恢复副本的频率。"
+
+#: fission180/prefs_core.py
+msgid "Interface size"
+msgstr "界面大小"
+
+#: fission180/prefs_core.py
+msgid "Inventor's F2 / F3 / F4 with the left button are not built in Fission 180 yet."
+msgstr "Fission 180 尚未实现 Inventor 的 F2 / F3 / F4 加左键操作。"
+
+#: fission180/prefs_core.py
+msgid "Keep versions with git in the project folder"
+msgstr "在项目文件夹中用 git 保存版本"
+
+#: fission180/prefs_core.py
+msgid "Keyboard Shortcuts"
+msgstr "快捷键"
+
+#: fission180/prefs_core.py
+msgid "Language"
+msgstr "语言"
+
+#: fission180/prefs_core.py
+msgid "Light (white, like Fusion's default)"
+msgstr "浅色（白色，与 Fusion 默认外观类似）"
+
+#: fission180/prefs_core.py
+msgid "Modeling"
+msgstr "建模"
+
+#: fission180/prefs_core.py
+msgid "Navigation"
+msgstr "导航"
+
+#: fission180/prefs_core.py
+msgid "Neon Lights (cyberpunk, your colours)"
+msgstr "霓虹灯（赛博朋克，自定义颜色）"
+
+#: fission180/prefs_core.py
+msgid "Network"
+msgstr "网络"
+
+#: fission180/prefs_core.py
+msgid "New designs record a timeline (parametric). Off: new designs start without history (direct modeling); a design's own setting is in its browser menu."
+msgstr "新设计记录时间轴（参数化）。关：新设计从一开始就没有历史（直接建模）；各设计自己的设置位于其浏览器菜单中。"
+
+#: fission180/prefs_core.py
+msgid "No proxy"
+msgstr "无代理"
+
+#: fission180/prefs_core.py
+msgid "Off: rolling the wheel away from you zooms in. On: it zooms out."
+msgstr "关：向前滚动滚轮可放大视图。开：向前滚动滚轮会缩小视图。"
+
+#: fission180/prefs_core.py
+msgid "On (Fusion's default): closing a saved design with changes saves them as a new version. Off: closing it asks whether to save a version first."
+msgstr "开（Fusion 的默认设置）：关闭已保存但有更改的设计时，将更改保存为新版本。关：关闭时先询问是否保存版本。"
+
+#: fission180/prefs_core.py
+msgid "On: an AI app set up with File > Add an AI App can build, change and save designs; Fission 180 asks you the first time in each session, and every step is one Undo. Off: nothing reaches Fission 180."
+msgstr "开：通过“文件 > 添加 AI 应用”设置的 AI 应用可以创建、更改和保存设计；Fission 180 会在每次会话中首次使用时询问，每一步都可单独撤销。关：任何 AI 应用都无法访问 Fission 180。"
+
+#: fission180/prefs_core.py
+msgid "On: Fission 180 opens on its Home tab (your recent designs, New design, Open), and closing the last design comes back to it. Off: an empty window, as before."
+msgstr "开：Fission 180 启动后显示“主页”选项卡（最近的设计、“新建设计”、“打开”），关闭最后一个设计后也会返回该选项卡。关：与以前一样显示空窗口。"
+
+#: fission180/prefs_core.py
+msgid "On: in the 3D view one finger dragged turns the view (while a command or a sketch is open it works like the mouse), two fingers pan, a pinch zooms, a tap clicks, and holding a finger still or tapping with two fingers right-clicks. Off: a finger works like the mouse everywhere."
+msgstr "开：在 3D 视图中，单指拖动可旋转视图（命令或草图打开时与鼠标作用相同），两指拖动可平移，两指捏合可缩放视图，点按相当于单击，单指长按或两指点按相当于右键单击。关：手指在任何位置都与鼠标作用相同。"
+
+#: fission180/prefs_core.py
+msgid "On: keep the pointer still on a ribbon command and its tooltip grows into a picture, what it does and the steps to use it. Off: only its name, one line and its key."
+msgstr "开：将指针停在功能区命令上不动，工具提示会展开，显示图片、命令的作用和使用步骤。关：仅显示名称、一行说明和快捷键。"
+
+#: fission180/prefs_core.py
+msgid "On: once a day Fission 180 asks GitHub whether a newer version exists (one request, nothing about you is sent) and says so on the Home tab. Off: only Help > Check for Updates asks. Nothing is ever installed without your click on Update now."
+msgstr "开：Fission 180 每天向 GitHub 查询一次是否有更新的版本（仅一个请求，不发送任何个人信息），并在“主页”选项卡上提示。关：仅在使用“帮助 > 检查更新”时查询。只有单击“立即更新”后才会安装。"
+
+#: fission180/prefs_core.py
+msgid "On: the program opens straight in Fission 180, without FreeCAD's Start page, from the next start. Off: FreeCAD's own start workbench and Start page as before."
+msgstr "开：从下次启动起，程序直接进入 Fission 180，不显示 FreeCAD 的起始页。关：与以前一样，使用 FreeCAD 自己的启动工作台和起始页。"
+
+#: fission180/prefs_core.py
+msgid "On: whenever something takes longer than about a second, a line over the 3D view says what it is and for how long (\"Opening Drone (12 s)\"), with a ring that turns, also while the window itself cannot answer. Off: no such line. (The windows with a Cancel button and the AI's line with Stop are always shown.)"
+msgstr "开：当某项操作耗时超过约一秒时，3D 视图上方会显示一行文字，说明正在执行的操作和已用时间（“正在打开 Drone（12 s）”），并带有旋转的圆环，窗口本身无法响应时也会显示。关：不显示该行。（带“取消”按钮的窗口和带“停止”的 AI 提示行始终显示。）"
+
+#: fission180/prefs_core.py
+msgid "Other (the program below)"
+msgstr "其他（下面的程序）"
+
+#: fission180/prefs_core.py
+msgid "Pan, Zoom, Orbit Shortcuts"
+msgstr "平移、视图缩放、动态观察快捷键"
+
+#: fission180/prefs_core.py
+msgid "PowerMill's orbit is not built yet."
+msgstr "尚未实现 PowerMill 的动态观察方式。"
+
+#: fission180/prefs_core.py
+msgid "Program (Other)"
+msgstr "程序（其他）"
+
+#: fission180/prefs_core.py
+#: fission180/versions_ui.py
+msgid "Project folder"
+msgstr "项目文件夹"
+
+#: fission180/prefs_core.py
+msgid "Proxy"
+msgstr "代理"
+
+#: fission180/prefs_core.py
+msgid "Proxy host"
+msgstr "代理主机"
+
+#: fission180/prefs_core.py
+msgid "Proxy port"
+msgstr "代理端口"
+
+#: fission180/prefs_core.py
+msgid "Proxy settings"
+msgstr "代理设置"
+
+#: fission180/prefs_core.py
+msgid "Recovery save time interval"
+msgstr "恢复副本保存间隔"
+
+#: fission180/prefs_core.py
+msgid "Reverse zoom direction"
+msgstr "反转视图缩放方向"
+
+#: fission180/prefs_core.py
+msgid "Same as the computer ({language})"
+msgstr "与电脑相同（{language}）"
+
+#: fission180/prefs_core.py
+msgid "Saving and Recovery"
+msgstr "保存和恢复"
+
+#: fission180/prefs_core.py
+msgid "Scale entire sketch at first dimension"
+msgstr "标注第一个尺寸时缩放整个草图"
+
+#: fission180/prefs_core.py
+#: fission180/ribbon_config.py
+#: fission180/scripts_ui.py
+msgid "Scripts and Add-Ins"
+msgstr "脚本和附加模块"
+
+#: fission180/prefs_core.py
+msgid "Scripts folder"
+msgstr "脚本文件夹"
+
+#: fission180/prefs_core.py
+msgid "Show expanded tooltips"
+msgstr "显示展开的工具提示"
+
+#: fission180/prefs_core.py
+msgid "Show frame rate"
+msgstr "显示帧率"
+
+#: fission180/prefs_core.py
+msgid "Show Home at start"
+msgstr "启动时显示主页"
+
+#: fission180/prefs_core.py
+msgid "Show inference guides while sketching"
+msgstr "绘制草图时显示推断引导线"
+
+#: fission180/prefs_core.py
+msgid "Show when Fission 180 is working"
+msgstr "显示 Fission 180 的忙碌状态"
+
+#: fission180/prefs_core.py
+msgid "Slicer"
+msgstr "切片软件"
+
+#: fission180/prefs_core.py
+msgid "Smoother edges (the same as Display Settings > Effects > Anti-Aliasing). On a slow graphics card they rest while the view turns."
+msgstr "使边更平滑（与“显示设置 > 效果 > 抗锯齿”相同）。显卡较慢时，视图旋转期间会暂停。"
+
+#: fission180/prefs_core.py
+msgid "Stable only"
+msgstr "仅稳定版"
+
+#: fission180/prefs_core.py
+msgid "Stable only: finished versions. Betas too: also the test versions that come before them. A beta starts with Betas too."
+msgstr "仅稳定版：已完成的版本。包括测试版：还包括正式版之前发布的测试版本。测试版的初始设置为“包括测试版”。"
+
+#: fission180/prefs_core.py
+msgid "Start in Fission 180"
+msgstr "启动时进入 Fission 180"
+
+#: fission180/prefs_core.py
+msgid "Startup"
+msgstr "启动"
+
+#: fission180/prefs_core.py
+msgid "The first component made at each level of a design is grounded: it stays put while the parts joined to it move. Right-click it > Unground From Parent to free it."
+msgstr "设计中每个层级创建的首个零部件会固定到父级：移动与其联接的零件时，它保持不动。右键单击它并选择“取消固定到父级”可将其释放。"
+
+#: fission180/prefs_core.py
+msgid "The first slicer found"
+msgstr "找到的第一个切片软件"
+
+#: fission180/prefs_core.py
+msgid "The folder the Data Panel shows (Fusion's project; your NAS folder)."
+msgstr "“数据面板”显示的文件夹（相当于 Fusion 的项目；例如 NAS 文件夹）。"
+
+#: fission180/prefs_core.py
+msgid "The language of Fission 180's windows, from the next start on. FreeCAD's own windows, under UTILITIES > FreeCAD Tools, get the same one, except Hindi, which FreeCAD does not have: they are in English then."
+msgstr "Fission 180 窗口的语言，从下次启动起生效。“实用工具 > FreeCAD 工具”下的 FreeCAD 自带窗口会使用相同的语言，但印地语除外，因为 FreeCAD 不提供该语言：此时这些窗口显示为英文。"
+
+#: fission180/prefs_core.py
+msgid "The toolbar, panels, text and icons smaller (more room for the 3D view) or bigger, on top of the system's own display scaling. Shows when Fission 180 starts again."
+msgstr "在系统显示缩放的基础上，缩小（为 3D 视图留出更多空间）或放大工具栏、面板、文字和图标。Fission 180 重新启动后生效。"
+
+#: fission180/prefs_core.py
+msgid "The value typed into the first dimension you place in a sketch scales everything drawn in it by the same factor, so a shape drawn by eye keeps its proportions. Not when something in the sketch is fixed or projected."
+msgstr "在草图中放置第一个尺寸时，输入的值会按相同系数缩放草图中的所有内容，因此凭目测绘制的形状可保持比例。草图中有固定或投影的对象时不缩放。"
+
+#: fission180/prefs_core.py
+msgid "Tinkercad orbits with the right button, which opens Fission 180's marking menu."
+msgstr "Tinkercad 用右键进行动态观察，而在 Fission 180 中右键会打开标记菜单。"
+
+#: fission180/prefs_core.py
+msgid "Title bar"
+msgstr "标题栏"
+
+#: fission180/prefs_core.py
+msgid "Tooltips"
+msgstr "工具提示"
+
+#: fission180/prefs_core.py
+msgid "Touchpad"
+msgstr "触摸板"
+
+#: fission180/prefs_core.py
+msgid "Touchpad orbit"
+msgstr "触摸板动态观察"
+
+#: fission180/prefs_core.py
+msgid "Touchscreen"
+msgstr "触摸屏"
+
+#: fission180/prefs_core.py
+msgid "Transparency effects"
+msgstr "透明效果"
+
+#: fission180/prefs_core.py
+msgid "Unit and Value Display"
+msgstr "单位和数值显示"
+
+#: fission180/prefs_core.py
+msgid "Updates"
+msgstr "更新"
+
+#: fission180/prefs_core.py
+msgid "Updates from"
+msgstr "更新来源"
+
+#: fission180/prefs_core.py
+msgid "Use the system's proxy settings"
+msgstr "使用系统的代理设置"
+
+#: fission180/prefs_core.py
+msgid "Use this proxy"
+msgstr "使用此代理"
+
+#: fission180/prefs_core.py
+msgid "User Language"
+msgstr "用户语言"
+
+#: fission180/prefs_core.py
+msgid "What a body counts as (its mass) until it is given a Physical Material."
+msgstr "为实体指定物理材料之前，计算其质量所用的材料。"
+
+#: fission180/prefs_core.py
+msgid "When sending to a slicer, a copy of the file goes beside the design file too."
+msgstr "发送到切片软件时，同时在设计文件旁保存一份文件副本。"
+
+#: fission180/prefs_core.py
+msgid "Where 3D Print sends the design: a slicer Fission 180 found on this computer, the program below, or only a saved file. The 3D Print dialog changes it too."
+msgstr "“3D 打印”将设计发送到何处：Fission 180 在此电脑上找到的切片软件、下面指定的程序，或仅保存文件。也可以在“3D 打印”对话框中更改。"
+
+#: fission180/prefs_core.py
+msgid "Where Scripts and Add-Ins finds and creates add-ins (one folder each)."
+msgstr "“脚本和附加模块”查找和创建附加模块的位置（每个模块一个文件夹）。"
+
+#: fission180/prefs_core.py
+msgid "Where Scripts and Add-Ins finds and creates your scripts (FreeCAD's macros)."
+msgstr "“脚本和附加模块”查找和创建脚本（即 FreeCAD 的宏）的位置。"
+
+#: fission180/prefs_core.py
+msgid "Which way the view turns when you hold Shift and drag two fingers on a touchpad. Pick Reversed if it turns the opposite way to what you expect."
+msgstr "按住 Shift 并在触摸板上用两指拖动时视图的旋转方向。如果旋转方向与预期相反，请选择“反向”。"
+
+#: fission180/prefs_core.py
+msgid "While a component is active, everything outside it is drawn see-through (it can still be picked). Off: everything stays as it is."
+msgstr "激活某个零部件时，其外部的所有内容以半透明方式显示（仍可选择）。关：所有内容保持原样。"
+
+#: fission180/prefs_core.py
+msgid "While you draw, constrain or dimension in a sketch, a click on an edge or corner of the model (also of another body or component) projects it into the sketch as a purple curve and snaps to it. Off: only what you project with Project (P) can be snapped to."
+msgstr "在草图中绘制、约束或标注尺寸时，单击模型的边或角点（也可以属于其他实体或零部件）会将其作为紫色曲线投影到草图中并捕捉到它。关：只能捕捉用“投影”（P）投影的内容。"
+
+#: fission180/prefs_core.py
+#: fission180/shape_study_ui.py
+msgid "Y up"
+msgstr "Y 轴向上"
+
+#: fission180/prefs_core.py
+msgid "Your slicer's program (its .exe, a shortcut to it, or an AppImage), for a slicer Fission 180 does not find by itself."
+msgstr "切片软件的程序（.exe、其快捷方式或 AppImage），用于 Fission 180 无法自动找到的切片软件。"
+
+#: fission180/prefs_core.py
+#: fission180/shape_study_ui.py
+msgid "Z up"
+msgstr "Z 轴向上"
+
+#: fission180/prefs_core.py
+msgid "{choice} is not available."
+msgstr "“{choice}”不可用。"
+
+#: fission180/prefs_core.py
+msgid "{option} needs a whole number."
+msgstr "“{option}”需要整数。"
+
+#: fission180/prefs_core.py
+msgid "{option}: {value} is not one of its choices."
+msgstr "“{option}”：{value} 不是可选项。"
+
+#: fission180/report_ui.py
+msgid "Copied. Paste it into an email or an issue."
+msgstr "已复制。请将其粘贴到电子邮件或 issue 中。"
+
+#: fission180/report_ui.py
+#: fission180/versions_ui.py
+msgid "Could not copy: {error}"
+msgstr "无法复制：{error}"
+
+#: fission180/report_ui.py
+msgid "Could not open GitHub: {error}"
+msgstr "无法打开 GitHub：{error}"
+
+#: fission180/report_ui.py
+msgid "Could not save the report: {error}"
+msgstr "无法保存报告：{error}"
+
+#: fission180/report_ui.py
+msgid "For example: I pressed Q on a face and Fission 180 closed."
+msgstr "例如：在面上按 Q 后，Fission 180 关闭了。"
+
+#: fission180/report_ui.py
+msgid "GitHub is opening in your browser with the form filled in. The whole report is on your clipboard too."
+msgstr "正在网页浏览器中打开已填好表单的 GitHub。完整报告也已放到剪贴板。"
+
+#: fission180/report_ui.py
+msgid "GitHub is opening in your browser. The log was too long for the address, so the whole report is on your clipboard: paste it (Ctrl+V) into the issue's Diagnostics box."
+msgstr "正在网页浏览器中打开 GitHub。日志过长，无法放入网址，因此完整报告已放到剪贴板：请将其粘贴（Ctrl+V）到 issue 的“Diagnostics”框中。"
+
+#: fission180/report_ui.py
+msgid "Include the last crash log"
+msgstr "包括上次崩溃日志"
+
+#: fission180/report_ui.py
+msgid "Include the last crash log (there is none)"
+msgstr "包括上次崩溃日志（没有日志）"
+
+#: fission180/report_ui.py
+msgid "Open on GitHub"
+msgstr "在 GitHub 上打开"
+
+#: fission180/report_ui.py
+#: fission180/ribbon_config.py
+msgid "Report a Problem"
+msgstr "报告问题"
+
+#: fission180/report_ui.py
+msgid "Report a Problem..."
+msgstr "报告问题..."
+
+#: fission180/report_ui.py
+msgid "Save report"
+msgstr "保存报告"
+
+#: fission180/report_ui.py
+msgid "Save report..."
+msgstr "保存报告..."
+
+#: fission180/report_ui.py
+msgid "Say what happened first."
+msgstr "请先说明发生了什么。"
+
+#: fission180/report_ui.py
+msgid "Tell us what went wrong. Below is everything a report holds, so you can see it first. Fission 180 sends nothing by itself: Open on GitHub opens your browser (you need a free GitHub account for that); Save or Copy work without one."
+msgstr "请说明出现了什么问题。下面列出了报告包含的全部内容，可以先行查看。Fission 180 不会自行发送任何内容：“在 GitHub 上打开”会打开网页浏览器（需要免费的 GitHub 账户）；“保存”和“复制”则不需要账户。"
+
+#: fission180/report_ui.py
+msgid "Tell us what went wrong: a report you see before anything is sent"
+msgstr "说明出现了什么问题：发送前可先查看报告"
+
+#: fission180/report_ui.py
+msgid "Text files (*.txt)"
+msgstr "文本文件 (*.txt)"
+
+#: fission180/report_ui.py
+msgid "The browser could not be opened. The report is on your clipboard: paste it into a new issue at {address}"
+msgstr "无法打开网页浏览器。报告已放到剪贴板：请将其粘贴到 {address} 的新 issue 中"
+
+#: fission180/report_ui.py
+msgid "The Report a Problem window could not be opened: {error}"
+msgstr "无法打开“报告问题”窗口：{error}"
+
+#: fission180/report_ui.py
+msgid "What did you expect? (optional)"
+msgstr "预期结果是什么？（可选）"
+
+#: fission180/report_ui.py
+msgid "What happened?"
+msgstr "发生了什么？"
+
+#: fission180/report_ui.py
+msgid "What will be included:"
+msgstr "将包含的内容："
+
+#: fission180/report_ui.py
+msgid "Write what happened above, then Open on GitHub, Save report and Copy are ready."
+msgstr "请在上方填写发生的情况，之后即可使用“在 GitHub 上打开”、“保存报告”和“复制”。"
+
+#: fission180/sat_core.py
+msgid "A face or edge has no size."
+msgstr "某个面或边的大小为零。"
+
+#: fission180/sat_core.py
+msgid "curved edges"
+msgstr "弯曲的边"
+
+#: fission180/sat_core.py
+msgid "cylinders or cones"
+msgstr "圆柱体或圆锥体"
+
+#: fission180/sat_core.py
+msgid "free forms"
+msgstr "自由曲面"
+
+#: fission180/sat_core.py
+msgid "It has curved faces ({what}). Only SAT bodies with flat faces can be read: how the others are written is not published. Save the part as STEP in the other program."
+msgstr "文件包含曲面（{what}）。只能读取仅有平整面的 SAT 实体：其他面的写入格式未公开。请在另一个程序中将零件保存为 STEP。"
+
+#: fission180/sat_core.py
+msgid "it holds no body with faces"
+msgstr "其中没有带面的实体"
+
+#: fission180/sat_core.py
+#: fission180/usd_crate_core.py
+msgid "it is too big to be read"
+msgstr "文件过大，无法读取"
+
+#: fission180/sat_core.py
+msgid "its faces are grouped in a way that is not published (subshells)"
+msgstr "其中的面以未公开的方式分组（subshell）"
+
+#: fission180/sat_core.py
+msgid "spheres"
+msgstr "球体"
+
+#: fission180/sat_core.py
+msgid "The body is not closed, or faces meet along one edge more than twice."
+msgstr "实体未封闭，或有两个以上的面在同一条边相接。"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (a body's place)"
+msgstr "文件已损坏（某个实体的位置）"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (a face's edges)"
+msgstr "文件已损坏（某个面的边）"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (a point)"
+msgstr "文件已损坏（某个点）"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (an empty record)"
+msgstr "文件已损坏（存在空记录）"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (its {records})"
+msgstr "文件已损坏（其 {records}）"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (record {number} names one that is not there)"
+msgstr "文件已损坏（记录 {number} 引用了不存在的记录）"
+
+#: fission180/sat_core.py
+msgid "the file is damaged (record {number})"
+msgstr "文件已损坏（记录 {number}）"
+
+#: fission180/sat_core.py
+msgid "this is not a SAT file"
+msgstr "这不是 SAT 文件"
+
+#: fission180/sat_core.py
+msgid "tori"
+msgstr "圆环体"
+
+#: fission180/sat_core.py
+msgid "{body} has curved faces or edges. SAT can only be written for bodies with flat faces: how the others are written is not published. Export STEP instead: it keeps the curves exact."
+msgstr "“{body}”包含弯曲的面或边。只有仅含平整面的实体才能写为 SAT：其他面的写入格式未公开。请改为导出 STEP：它可精确保留曲线。"
+
+#: fission180/sat_shapes.py
+msgid "A face has an edge that goes round."
+msgstr "某个面有一条首尾闭合的边。"
+
+#: fission180/sat_shapes.py
+msgid "a face of it is not flat ({error})"
+msgstr "其中一个面不平整（{error}）"
+
+#: fission180/sat_shapes.py
+msgid "it is a binary ACIS file (SAB), whose form is not published"
+msgstr "这是二进制 ACIS 文件（SAB），其格式未公开"
+
+#: fission180/sat_shapes.py
+msgid "its faces do not make a solid"
+msgstr "其中的面不能构成实心体"
+
+#: fission180/save_copy_ui.py
+msgid "It uses {names}: that came along, hidden."
+msgstr "它使用了 {names}：这些内容已一并保存并隐藏。"
+
+#: fission180/save_copy_ui.py
+msgid "Left out, as they go to something outside it: {names}."
+msgstr "以下内容因引用了外部对象而未包含：{names}。"
+
+#: fission180/save_copy_ui.py
+msgid "Make the older version that is open the newest one; the later versions stay in the history"
+msgstr "使打开的旧版本成为最新版本；之后的版本仍保留在历史记录中"
+
+#: fission180/save_copy_ui.py
+msgid "Save the selected component as a new design of its own"
+msgstr "将所选零部件保存为独立的新设计"
+
+#: fission180/save_copy_ui.py
+msgid "Saved as a copy of {component}"
+msgstr "已保存为零部件“{component}”的副本"
+
+#: fission180/save_copy_ui.py
+msgid "Select a component first."
+msgstr "请先选择一个零部件。"
+
+#: fission180/save_copy_ui.py
+msgid "Select a component first: {command} saves it as a design of its own."
+msgstr "请先选择一个零部件：“{command}”会将其保存为独立的设计。"
+
+#: fission180/save_copy_ui.py
+msgid "The component was deleted before it could be saved."
+msgstr "零部件在保存之前已被删除。"
+
+#: fission180/save_copy_ui.py
+msgid "The copy was not saved: {error}"
+msgstr "副本未保存：{error}"
+
+#: fission180/save_copy_ui.py
+msgid "This is the newest version already. To go back to an older one: File > Version History, Open it, then Save As Latest."
+msgstr "这已经是最新版本。要返回到较早的版本：使用“文件 > 版本历史记录”将其打开，然后使用“另存为最新版本”。"
+
+#: fission180/save_copy_ui.py
+msgid "{component} is empty: there is nothing to save."
+msgstr "零部件“{component}”为空：没有可保存的内容。"
+
+#: fission180/save_copy_ui.py
+msgid "{component} is saved as a design of its own."
+msgstr "零部件“{component}”已保存为独立的设计。"
+
+#: fission180/save_progress.py
+msgid "it was stopped (the drive did not answer)"
+msgstr "已停止（驱动器没有响应）"
+
+#: fission180/save_progress.py
+msgid "{done} of {total} MB"
+msgstr "{done} MB / {total} MB"
+
+#: fission180/update_core.py
+msgid "Could not reach GitHub ({error})."
+msgstr "无法访问 GitHub（{error}）。"
+
+#: fission180/update_core.py
+msgid "Download the new version from the release page."
+msgstr "请从发布页面下载新版本。"
+
+#: fission180/update_core.py
+msgid "Fission 180 cannot change its folder (no permission there). Move the AppImage into a folder of your own, such as ~/Applications, and Update now works from then on."
+msgstr "Fission 180 无法更改其所在文件夹（没有权限）。请将 AppImage 移到自己的文件夹中，例如 ~/Applications，之后即可使用“立即更新”。"
+
+#: fission180/update_core.py
+msgid "Fission 180 cannot change {folder} (no permission there). Move the AppImage into a folder of your own, such as ~/Applications, and Update now works from then on."
+msgstr "Fission 180 无法更改 {folder}（没有权限）。请将 AppImage 移到自己的文件夹中，例如 ~/Applications，之后即可使用“立即更新”。"
+
+#: fission180/update_core.py
+msgid ""
+"Fission 180 could not be updated. Your old version was put back.\n"
+"\n"
+"{message}\n"
+"\n"
+"Details: {log}"
+msgstr ""
+"无法更新 Fission 180。已恢复旧版本。\n"
+"\n"
+"{message}\n"
+"\n"
+"详细信息：{log}"
+
+#: fission180/update_core.py
+msgid "GitHub answered HTTP {code}."
+msgstr "GitHub 返回 HTTP {code}。"
+
+#: fission180/update_core.py
+msgid "GitHub is limiting requests right now (HTTP {code})."
+msgstr "GitHub 目前正在限制请求（HTTP {code}）。"
+
+#: fission180/update_core.py
+msgid "Not a web address."
+msgstr "不是网址。"
+
+#: fission180/update_core.py
+msgid "Not a web address: {url}"
+msgstr "不是网址：{url}"
+
+#: fission180/update_core.py
+msgid "Only Fission 180's own files changed: a small update."
+msgstr "仅 Fission 180 自己的文件有更改：小型更新。"
+
+#: fission180/update_core.py
+msgid "The answer from GitHub is too big."
+msgstr "GitHub 返回的数据过大。"
+
+#: fission180/update_core.py
+msgid "The download ended early ({done} of {total} bytes)."
+msgstr "下载提前结束（{done} / {total} 字节）。"
+
+#: fission180/update_core.py
+msgid "The file's checksum does not match."
+msgstr "文件的校验和不匹配。"
+
+#: fission180/update_core.py
+msgid "The new AppImage is put in place of this one, then Fission 180 starts again."
+msgstr "新的 AppImage 会替换当前文件，然后 Fission 180 重新启动。"
+
+#: fission180/update_core.py
+msgid "The program itself changed: the full installer."
+msgstr "程序本身已更改：需要完整安装程序。"
+
+#: fission180/update_core.py
+msgid "The update file is not what Fission 180 expected ({file})."
+msgstr "更新文件与 Fission 180 预期的不符（{file}）。"
+
+#: fission180/update_core.py
+msgid "This release has no AppImage, so it is not installed from here."
+msgstr "此版本没有 AppImage，因此无法从此处安装。"
+
+#: fission180/update_core.py
+msgid "This release has no checksum file, so it is not installed from here."
+msgstr "此版本没有校验和文件，因此无法从此处安装。"
+
+#: fission180/update_core.py
+msgid "This release has no installer for Windows, so it is not installed from here."
+msgstr "此版本没有 Windows 安装程序，因此无法从此处安装。"
+
+#: fission180/update_core.py
+msgid "This release has no small update: the full installer."
+msgstr "此版本没有小型更新：需要完整安装程序。"
+
+#: fission180/update_core.py
+#: fission180/update_ui.py
+msgid "{n} byte"
+msgid_plural "{n} bytes"
+msgstr[0] "{n} 字节"
+
+#: fission180/update_ui.py
+msgid "A command is open. Finish or cancel it, then click Update now again."
+msgstr "有命令处于打开状态。请完成或取消该命令，然后再次单击“立即更新”。"
+
+#: fission180/update_ui.py
+msgid "A command is still open. Finish it or cancel it, then click Update now again."
+msgstr "仍有命令处于打开状态。请完成或取消该命令，然后再次单击“立即更新”。"
+
+#: fission180/update_ui.py
+msgid "Ask GitHub whether a newer Fission 180 is available"
+msgstr "向 GitHub 查询是否有更新的 Fission 180"
+
+#: fission180/update_ui.py
+msgid "Cancelling..."
+msgstr "正在取消..."
+
+#: fission180/update_ui.py
+msgid "Check for Updates..."
+msgstr "检查更新..."
+
+#: fission180/update_ui.py
+msgid "Could not reach GitHub. Check your internet connection and try again."
+msgstr "无法访问 GitHub。请检查网络连接，然后重试。"
+
+#: fission180/update_ui.py
+msgid "Downloading Fission 180 {version}"
+msgstr "正在下载 Fission 180 {version}"
+
+#: fission180/update_ui.py
+msgid "Downloading Fission 180 {version} ({size})"
+msgstr "正在下载 Fission 180 {version}（{size}）"
+
+#: fission180/update_ui.py
+msgid "Fission 180 could not start the update ({error}). Nothing was changed."
+msgstr "Fission 180 无法启动更新（{error}）。未做任何更改。"
+
+#: fission180/update_ui.py
+msgid "Fission 180 {version} is available (you have {installed})."
+msgstr "Fission 180 {version} 可用（当前为 {installed}）。"
+
+#: fission180/update_ui.py
+msgid "Fission 180 {version}: the release page has the files."
+msgstr "Fission 180 {version}：文件位于发布页面。"
+
+#: fission180/update_ui.py
+msgid "GitHub is limiting requests from this computer right now, so Fission 180 could not look for updates. Try again in about an hour."
+msgstr "GitHub 目前正在限制来自此电脑的请求，因此 Fission 180 无法查询更新。请在约一小时后重试。"
+
+#: fission180/update_ui.py
+msgid "No {line} version is published yet."
+msgstr "尚未发布 {line} 版本。"
+
+#: fission180/update_ui.py
+msgid "Open the release page"
+msgstr "打开发布页面"
+
+#: fission180/update_ui.py
+msgid "Something went wrong before the download started. Nothing was changed."
+msgstr "下载开始前出现错误。未做任何更改。"
+
+#: fission180/update_ui.py
+msgid "Starting..."
+msgstr "正在启动..."
+
+#: fission180/update_ui.py
+msgid ""
+"The download did not finish: {reason}\n"
+"\n"
+"Nothing was changed."
+msgstr ""
+"下载未完成：{reason}\n"
+"\n"
+"未做任何更改。"
+
+#: fission180/update_ui.py
+msgid "The download is checked against its checksum, then Fission 180 closes (it asks about unsaved designs), puts the new AppImage in place of this one and starts again. Your menu entry and shortcuts keep working."
+msgstr "首先核对下载文件的校验和，然后 Fission 180 关闭（会询问如何处理未保存的设计），用新的 AppImage 替换当前文件并重新启动。菜单项和快捷方式仍可使用。"
+
+#: fission180/update_ui.py
+msgid "The download is checked against its checksum, then Fission 180 closes (it asks about unsaved designs), updates and starts again. Windows may ask for permission to change files."
+msgstr "首先核对下载文件的校验和，然后 Fission 180 关闭（会询问如何处理未保存的设计），更新并重新启动。Windows 可能会请求允许更改文件。"
+
+#: fission180/update_ui.py
+msgid "The downloaded file did not match its checksum, so Fission 180 deleted it and installed nothing. Try again; if it happens again, please report it (Help > Report a Problem)."
+msgstr "下载的文件与其校验和不匹配，因此 Fission 180 已将其删除，未安装任何内容。请重试；如果再次出现，请进行报告（“帮助 > 报告问题”）。"
+
+#: fission180/update_ui.py
+msgid "the new AppImage is not beside the running one"
+msgstr "新的 AppImage 不在正在运行的 AppImage 旁边"
+
+#: fission180/update_ui.py
+msgid "the update file is not what Fission 180 expected"
+msgstr "更新文件与 Fission 180 预期的不符"
+
+#: fission180/update_ui.py
+msgid "The update was stopped, Fission 180 stays open. Nothing was changed."
+msgstr "更新已停止，Fission 180 保持打开。未做任何更改。"
+
+#: fission180/update_ui.py
+msgid "There is not enough free space beside the AppImage for the new one ({need} needed, {free} free). Make some room, then click Update now again. Nothing was changed."
+msgstr "AppImage 所在位置没有足够的可用空间存放新文件（需要 {need}，可用 {free}）。请腾出一些空间，然后再次单击“立即更新”。未做任何更改。"
+
+#: fission180/update_ui.py
+msgid "Unexpected: {error}"
+msgstr "意外错误：{error}"
+
+#: fission180/update_ui.py
+msgid "Updating Fission 180"
+msgstr "正在更新 Fission 180"
+
+#: fission180/update_ui.py
+msgid "When the installer opens, Windows may say \"Windows protected your PC\" (Fission 180 is not signed with a paid certificate). Click More info, then Run anyway. The download is checked against its checksum first."
+msgstr "安装程序打开时，Windows 可能显示“Windows 已保护你的电脑”（Fission 180 未使用付费证书签名）。请单击“更多信息”，然后单击“仍要运行”。在此之前会先核对下载文件的校验和。"
+
+#: fission180/update_ui.py
+msgid "{program} is up to date."
+msgstr "{program} 已是最新版本。"
+
+#: fission180/update_ui.py
+msgid "{version} is available (you have {installed})."
+msgstr "{version} 可用（当前为 {installed}）。"
+
+#: fission180/update_ui.py
+msgid "{version} is available (you have {installed}). Update now installs it in place of this one."
+msgstr "{version} 可用（当前为 {installed}）。“立即更新”会将其安装并替换当前版本。"
+
+#: fission180/versions.py
+msgid "A design called {design} is already in {folder}."
+msgstr "“{folder}”中已有名为“{design}”的设计。"
+
+#: fission180/versions.py
+msgid "A design called {name} is already in this folder."
+msgstr "此文件夹中已有名为“{name}”的设计。"
+
+#: fission180/versions.py
+msgid "A name cannot hold < > : \" / \\ | ? *. Leave them out."
+msgstr "名称不能包含 < > : \" / \\ | ? *。请将其去掉。"
+
+#: fission180/versions.py
+msgid "File size"
+msgstr "文件大小"
+
+#: fission180/versions.py
+msgid "git could not run: {error}"
+msgstr "无法运行 git：{error}"
+
+#: fission180/versions.py
+msgid "git recorded nothing for {file}"
+msgstr "git 没有为 {file} 记录任何内容"
+
+#: fission180/versions.py
+msgid "git {command} failed: {error}"
+msgstr "git {command} 失败：{error}"
+
+#: fission180/versions.py
+#: fission180/versions_ui.py
+msgid "Give the design a name."
+msgstr "请为设计命名。"
+
+#: fission180/versions.py
+msgid "it is read-only"
+msgstr "文件为只读"
+
+#: fission180/versions.py
+msgid "Objects in the file"
+msgstr "文件中的对象"
+
+#: fission180/versions.py
+#: fission180/versions_ui.py
+msgid "Promoted {version}"
+msgstr "已提升 {version}"
+
+#: fission180/versions.py
+msgid "The copy of {version} is missing ({file})."
+msgstr "缺少 {version} 的副本（{file}）。"
+
+#: fission180/versions.py
+msgid "The design file {file} is not there to be versioned."
+msgstr "设计文件 {file} 不在该位置，无法创建版本。"
+
+#: fission180/versions.py
+msgid "The design {file} is not there."
+msgstr "设计 {file} 不在该位置。"
+
+#: fission180/versions.py
+msgid "The file as it was found"
+msgstr "文件被发现时的状态"
+
+#: fission180/versions.py
+msgid "The git program is not installed."
+msgstr "未安装 git 程序。"
+
+#: fission180/versions.py
+msgid "The links of {design} to other designs could not be kept ({reason})."
+msgstr "无法保留设计“{design}”与其他设计的链接（{reason}）。"
+
+#: fission180/versions.py
+msgid "Total volume ({unit}^3)"
+msgstr "总体积（{unit}^3）"
+
+#: fission180/versions.py
+msgid "{design} is in that folder already."
+msgstr "设计“{design}”已在该文件夹中。"
+
+#: fission180/versions.py
+msgid "{design} uses a design of {folder} and cannot be changed to find it again (it is read-only)."
+msgstr "设计“{design}”使用了“{folder}”中的设计，无法更改它以重新找到该设计（该设计为只读）。"
+
+#: fission180/versions.py
+msgid "{design} uses it and could not be changed to find it again ({reason})."
+msgstr "设计“{design}”使用了它，但无法更改该设计以重新找到它（{reason}）。"
+
+#: fission180/versions.py
+msgid "{design} uses other designs and cannot be changed to find them again (it is read-only)."
+msgstr "设计“{design}”使用了其他设计，无法更改它以重新找到这些设计（该设计为只读）。"
+
+#: fission180/versions.py
+msgid "{design} uses other designs and could not be changed to find them again ({reason}). Nothing was moved."
+msgstr "设计“{design}”使用了其他设计，无法更改它以重新找到这些设计（{reason}）。未移动任何内容。"
+
+#: fission180/versions.py
+msgid "{error} Nothing was moved."
+msgstr "{error} 未移动任何内容。"
+
+#: fission180/versions.py
+msgid "{error} Nothing was renamed."
+msgstr "{error} 未重命名任何内容。"
+
+#: fission180/versions.py
+msgid "{file} is not inside the repository {folder}"
+msgstr "{file} 不在存储库 {folder} 内"
+
+#: fission180/versions.py
+msgid "{version} was not found in the version list."
+msgstr "在版本列表中未找到 {version}。"
+
+#: fission180/versions_ui.py
+msgid "a design cannot be inserted into itself"
+msgstr "设计不能插入到自身"
+
+#: fission180/versions_ui.py
+msgid "Ask for a version description on every save (Fusion)"
+msgstr "每次保存时要求填写版本说明（Fusion）"
+
+#: fission180/versions_ui.py
+msgid "Choose a folder to save in."
+msgstr "请选择要保存到的文件夹。"
+
+#: fission180/versions_ui.py
+msgid "Choose another folder"
+msgstr "选择其他文件夹"
+
+#: fission180/versions_ui.py
+msgid "Close every open design; changes are kept as versions, or you are asked"
+msgstr "关闭所有打开的设计；更改会保存为版本，或会先询问"
+
+#: fission180/versions_ui.py
+msgid "Close the Data Panel  (Ctrl+Alt+P)"
+msgstr "关闭数据面板（Ctrl+Alt+P）"
+
+#: fission180/versions_ui.py
+msgid "Close {design}"
+msgstr "关闭设计“{design}”"
+
+#: fission180/versions_ui.py
+msgid "Close {design} first."
+msgstr "请先关闭设计“{design}”。"
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it is in {folder}."
+msgid_plural "Close {names} first: they are in {folder}."
+msgstr[0] "请先关闭 {names}：其位于“{folder}”中。"
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it uses designs of {folder}, and deleting needs them where they are."
+msgid_plural "Close {names} first: they use designs of {folder}, and deleting needs them where they are."
+msgstr[0] "请先关闭 {names}：其中使用了“{folder}”中的设计，删除时这些设计必须在原位置。"
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it uses designs of {folder}, and moving needs them where they are."
+msgid_plural "Close {names} first: they use designs of {folder}, and moving needs them where they are."
+msgstr[0] "请先关闭 {names}：其中使用了“{folder}”中的设计，移动时这些设计必须在原位置。"
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it uses designs of {folder}, and renaming needs them where they are."
+msgid_plural "Close {names} first: they use designs of {folder}, and renaming needs them where they are."
+msgstr[0] "请先关闭 {names}：其中使用了“{folder}”中的设计，重命名时这些设计必须在原位置。"
+
+#: fission180/versions_ui.py
+msgid "Close {names} first: it uses {design}, and it is pointed at its new place."
+msgid_plural "Close {names} first: they use {design}, and they are pointed at its new place."
+msgstr[0] "请先关闭 {names}：其中使用了设计“{design}”，需要将链接指向其新位置。"
+
+#: fission180/versions_ui.py
+msgid "Close {name} before moving it."
+msgstr "请先关闭“{name}”再移动。"
+
+#: fission180/versions_ui.py
+msgid "Compare {first} and {second}"
+msgstr "比较 {first} 和 {second}"
+
+#: fission180/versions_ui.py
+msgid "Copy of {design}"
+msgstr "设计“{design}”的副本"
+
+#: fission180/versions_ui.py
+msgid "Copy of {design} v{number}"
+msgstr "设计“{design}”v{number} 的副本"
+
+#: fission180/versions_ui.py
+msgid "Copy the folder {name} to (its designs become separate designs, v1):"
+msgstr "将文件夹“{name}”复制到（其中的设计将成为独立的设计，v1）："
+
+#: fission180/versions_ui.py
+msgid "Copy {name}"
+msgstr "复制“{name}”"
+
+#: fission180/versions_ui.py
+msgid "Copy {name} to (the copy is a separate design, v1):"
+msgstr "将“{name}”复制到（副本是独立的设计，v1）："
+
+#: fission180/versions_ui.py
+msgid "Could not compare"
+msgstr "无法比较"
+
+#: fission180/versions_ui.py
+msgid "Could not delete: {error}"
+msgstr "无法删除：{error}"
+
+#: fission180/versions_ui.py
+msgid "Could not keep this one: {error}"
+msgstr "无法保留此设计：{error}"
+
+#: fission180/versions_ui.py
+msgid "Damaged design"
+msgstr "设计已损坏"
+
+#: fission180/versions_ui.py
+msgid "damaged, only a part can be read"
+msgstr "已损坏，只能读取一部分"
+
+#: fission180/versions_ui.py
+msgid "DATA PANEL"
+msgstr "数据面板"
+
+#: fission180/versions_ui.py
+msgid "Designs (*.FCStd)"
+msgstr "设计 (*.FCStd)"
+
+#: fission180/versions_ui.py
+msgid "Designs this one uses that are not where they were: say where they are now"
+msgstr "此设计所使用但已不在原位置的设计：指定它们现在的位置"
+
+#: fission180/versions_ui.py
+msgid "Don't Save"
+msgstr "不保存"
+
+#: fission180/versions_ui.py
+msgid "Finish the open command first, then the recovery copies are written."
+msgstr "请先完成打开的命令，然后才会写入恢复副本。"
+
+#: fission180/versions_ui.py
+msgid "Fission 180 did not close properly last time. These designs had unsaved changes; a recovery copy of each was kept. Tick the ones to open."
+msgstr "Fission 180 上次未正常关闭。以下设计有未保存的更改，并各保留了一份恢复副本。请勾选要打开的设计。"
+
+#: fission180/versions_ui.py
+msgid "Get All Latest"
+msgstr "全部获取最新版本"
+
+#: fission180/versions_ui.py
+msgid "Get Latest: {design}"
+msgstr "获取最新版本：{design}"
+
+#: fission180/versions_ui.py
+msgid "Got the latest of {n} design."
+msgid_plural "Got the latest of {n} designs."
+msgstr[0] "已获取 {n} 个设计的最新版本。"
+
+#: fission180/versions_ui.py
+msgid "Insert another design's bodies, linked to its file by a relative path"
+msgstr "插入另一个设计的实体，并通过相对路径链接到其文件"
+
+#: fission180/versions_ui.py
+msgid "Insert Copy"
+msgstr "插入副本"
+
+#: fission180/versions_ui.py
+msgid "Insert Designs"
+msgstr "插入设计"
+
+#: fission180/versions_ui.py
+msgid "Inserted a copy of {design} (not linked to its file): place it, then OK."
+msgstr "已插入设计“{design}”的副本（未链接到其文件）：请放置它，然后单击“确定”。"
+
+#: fission180/versions_ui.py
+msgid "Inserted {design} as a component linked to its file: place it, then OK."
+msgstr "已将设计“{design}”作为零部件插入并链接到其文件：请放置它，然后单击“确定”。"
+
+#: fission180/versions_ui.py
+msgid "Inserted {n} design, linked to its file: place it, then OK."
+msgid_plural "Inserted {n} designs, each linked to its file: place them, then OK."
+msgstr[0] "已插入 {n} 个设计，每个均链接到其文件：请放置它们，然后单击“确定”。"
+
+#: fission180/versions_ui.py
+msgid "It could not be opened. The file is left as it is."
+msgstr "无法打开该设计。文件保持原样。"
+
+#: fission180/versions_ui.py
+msgid "It goes to {trash}, where you can take it back with the file manager."
+msgstr "它会移到 {trash}，可用文件管理器从中取回。"
+
+#: fission180/versions_ui.py
+msgid "It is open: its tab will be closed and its unsaved changes are lost."
+msgstr "该设计已打开：其选项卡将关闭，未保存的更改将丢失。"
+
+#: fission180/versions_ui.py
+msgid "It is open: its tab will be closed."
+msgstr "该设计已打开：其选项卡将关闭。"
+
+#: fission180/versions_ui.py
+msgid "it was opened from a damaged file"
+msgstr "它是从已损坏的文件打开的"
+
+#: fission180/versions_ui.py
+msgid "it was opened read-only"
+msgstr "它是以只读方式打开的"
+
+#: fission180/versions_ui.py
+msgid "its file was not found"
+msgstr "未找到其文件"
+
+#: fission180/versions_ui.py
+msgid "its file was saved by somebody else since it was opened"
+msgstr "打开后，其文件已被他人保存"
+
+#: fission180/versions_ui.py
+msgid "Keep the copies; File menu > Recover Documents shows them again"
+msgstr "保留副本；可通过“文件 > 恢复文档”再次显示"
+
+#: fission180/versions_ui.py
+msgid "Keep versions with git in the project folder (git found)"
+msgstr "在项目文件夹中用 git 保存版本（已找到 git）"
+
+#: fission180/versions_ui.py
+msgid "Keep versions with git in the project folder (git is not installed: copies are used)"
+msgstr "在项目文件夹中用 git 保存版本（未安装 git：将使用副本）"
+
+#: fission180/versions_ui.py
+msgid "Keeping this version of {design}"
+msgstr "正在保留设计“{design}”的此版本"
+
+#: fission180/versions_ui.py
+msgid "List only the versions marked as milestones"
+msgstr "仅列出标记为里程碑的版本"
+
+#: fission180/versions_ui.py
+msgid "Make a new folder inside the location and save there"
+msgstr "在该位置新建文件夹并保存到其中"
+
+#: fission180/versions_ui.py
+msgid "Make this version the newest (Save As Latest)"
+msgstr "使此版本成为最新版本（“另存为最新版本”）"
+
+#: fission180/versions_ui.py
+msgid "Mark as Milestone"
+msgstr "标记为里程碑"
+
+#: fission180/versions_ui.py
+msgid "Mark this version as a milestone, or take the mark off"
+msgstr "将此版本标记为里程碑，或移除标记"
+
+#: fission180/versions_ui.py
+msgid "Mark this version as a milestone: Version History can list only those"
+msgstr "将此版本标记为里程碑：“版本历史记录”可以仅列出里程碑"
+
+#: fission180/versions_ui.py
+msgid "Milestone"
+msgstr "里程碑"
+
+#: fission180/versions_ui.py
+msgid "Milestones only"
+msgstr "仅显示里程碑"
+
+#: fission180/versions_ui.py
+msgctxt "after a number: every 5 minutes"
+msgid "minutes"
+msgstr "分钟"
+
+#: fission180/versions_ui.py
+msgid "Move the folder {name} and everything in it to:"
+msgstr "将文件夹“{name}”及其全部内容移到："
+
+#: fission180/versions_ui.py
+msgid "Move the folder {name} to the trash?"
+msgstr "将文件夹“{name}”移到回收站？"
+
+#: fission180/versions_ui.py
+msgid "Move to Trash"
+msgstr "移到回收站"
+
+#: fission180/versions_ui.py
+msgid "Move {name}"
+msgstr "移动“{name}”"
+
+#: fission180/versions_ui.py
+msgid "Move {name} and its versions to:"
+msgstr "将“{name}”及其版本移到："
+
+#: fission180/versions_ui.py
+msgid "Move {name} to the trash folder?"
+msgstr "将“{name}”移到回收站文件夹？"
+
+#: fission180/versions_ui.py
+msgid "Name of the design"
+msgstr "设计的名称"
+
+#: fission180/versions_ui.py
+msgid "never saved"
+msgstr "从未保存"
+
+#: fission180/versions_ui.py
+msgid "No milestones yet: select a version and Mark as Milestone (or tick Milestone when saving)."
+msgstr "尚无里程碑：请选择一个版本并单击“标记为里程碑”（或在保存时勾选“里程碑”）。"
+
+#: fission180/versions_ui.py
+msgid "No other design is open."
+msgstr "没有打开其他设计。"
+
+#: fission180/versions_ui.py
+msgid "No recovery copy of {design} could be kept ({reason}): save it yourself (Ctrl+S)."
+msgstr "无法保留设计“{design}”的恢复副本（{reason}）：请自行保存（Ctrl+S）。"
+
+#: fission180/versions_ui.py
+msgid "No unsaved work to recover: every design was saved or closed properly."
+msgstr "没有需要恢复的未保存工作：所有设计均已保存或正常关闭。"
+
+#: fission180/versions_ui.py
+msgid "No versions yet: the first save makes v1."
+msgstr "尚无版本：首次保存将创建 v1。"
+
+#: fission180/versions_ui.py
+msgid "Not inserted: {reason}."
+msgstr "未插入：{reason}。"
+
+#: fission180/versions_ui.py
+msgid "Not saved"
+msgstr "未保存"
+
+#: fission180/versions_ui.py
+msgid "Nothing is lost: your work is still open here, and Fission 180 kept a recovery copy of it on this computer. What was saved there before is unchanged. Make room or check the place and try again, or save somewhere else."
+msgstr "没有任何内容丢失：您的工作仍在此处打开，Fission 180 也在此电脑上保留了一份恢复副本。之前保存在那里的内容未变。请腾出空间或检查该位置后重试，或保存到其他位置。"
+
+#: fission180/versions_ui.py
+msgid "Nothing is lost: your work is still open here. What was saved there before is unchanged. Make room or check the place and try again, or save somewhere else."
+msgstr "没有任何内容丢失：您的工作仍在此处打开。之前保存在那里的内容未变。请腾出空间或检查该位置后重试，或保存到其他位置。"
+
+#: fission180/versions_ui.py
+msgid "Nothing to compare."
+msgstr "没有可比较的内容。"
+
+#: fission180/versions_ui.py
+msgid "Nothing to save: no design is open."
+msgstr "没有可保存的内容：未打开任何设计。"
+
+#: fission180/versions_ui.py
+msgid "Only designs (.FCStd) can be dragged into a design."
+msgstr "只能将设计（.FCStd）拖入设计中。"
+
+#: fission180/versions_ui.py
+msgid "open in another Fission 180 window now"
+msgstr "目前已在另一个 Fission 180 窗口中打开"
+
+#: fission180/versions_ui.py
+msgid "Open the Newest Version"
+msgstr "打开最新版本"
+
+#: fission180/versions_ui.py
+msgid "Open the recovery copies kept from a session that did not close properly"
+msgstr "打开未正常关闭的会话所保留的恢复副本"
+
+#: fission180/versions_ui.py
+msgid "Open this version read-only, in its own tab"
+msgstr "在单独的选项卡中以只读方式打开此版本"
+
+#: fission180/versions_ui.py
+msgid "Outside the project folder, versions are kept as copies in a <Design>.versions folder beside the design. Recovery copies go to {folder}."
+msgstr "在项目文件夹之外，版本以副本形式保存在设计旁的 <Design>.versions 文件夹中。恢复副本保存在 {folder} 中。"
+
+#: fission180/versions_ui.py
+msgctxt "noun: where files are kept, this computer or a cloud"
+msgid "Place"
+msgstr "存储位置"
+
+#: fission180/versions_ui.py
+msgid "Place: {path}"
+msgstr "位置：{path}"
+
+#: fission180/versions_ui.py
+msgid "Recover"
+msgstr "恢复"
+
+#: fission180/versions_ui.py
+msgid "Recover unsaved work?"
+msgstr "恢复未保存的工作？"
+
+#: fission180/versions_ui.py
+msgid "Recovered after a crash"
+msgstr "崩溃后恢复"
+
+#: fission180/versions_ui.py
+msgid "Recovery copies are only written while Fission 180 is on."
+msgstr "仅在启用 Fission 180 时才会写入恢复副本。"
+
+#: fission180/versions_ui.py
+msgid "Recovery copy every"
+msgstr "恢复副本间隔"
+
+#: fission180/versions_ui.py
+msgid "Recovery copy written ({n})."
+msgid_plural "Recovery copies written ({n})."
+msgstr[0] "已写入恢复副本（{n} 份）。"
+
+#: fission180/versions_ui.py
+msgid "Remove Milestone"
+msgstr "移除里程碑"
+
+#: fission180/versions_ui.py
+msgid "Save As New Design"
+msgstr "另存为新设计"
+
+#: fission180/versions_ui.py
+msgid "Save or close {design} first."
+msgstr "请先保存或关闭设计“{design}”。"
+
+#: fission180/versions_ui.py
+msgid "Save Somewhere Else..."
+msgstr "保存到其他位置..."
+
+#: fission180/versions_ui.py
+msgid "Save the design as a new design in another place (v1 there)"
+msgstr "在其他位置将设计保存为新设计（在那里为 v1）"
+
+#: fission180/versions_ui.py
+msgid "Save the design as the next version (Ctrl+S)"
+msgstr "将设计保存为下一个版本（Ctrl+S）"
+
+#: fission180/versions_ui.py
+msgid "Save the design first: a linked design is stored relative to this file."
+msgstr "请先保存设计：链接的设计按相对于此文件的路径存储。"
+
+#: fission180/versions_ui.py
+msgid "Save the design first: its version history starts with the first save."
+msgstr "请先保存设计：版本历史记录从首次保存开始。"
+
+#: fission180/versions_ui.py
+msgid "Saved as a new design from {design}"
+msgstr "已从设计“{design}”保存为新设计"
+
+#: fission180/versions_ui.py
+msgid "Saved {design} ({version})"
+msgstr "已保存设计“{design}”（{version}）"
+
+#: fission180/versions_ui.py
+msgid "Saved {design} ({version}, milestone)"
+msgstr "已保存设计“{design}”（{version}，里程碑）"
+
+#: fission180/versions_ui.py
+msgid "Saved, but the version could not be recorded: {error}"
+msgstr "已保存，但无法记录版本：{error}"
+
+#: fission180/versions_ui.py
+msgid "Saving a version of {design}…"
+msgstr "正在保存设计“{design}”的版本…"
+
+#: fission180/versions_ui.py
+msgid "Saving {design} to {folder}"
+msgstr "正在将设计“{design}”保存到 {folder}"
+
+#: fission180/versions_ui.py
+msgid "Saving {design}…"
+msgstr "正在保存设计“{design}”…"
+
+#: fission180/versions_ui.py
+msgid "Show or hide the project folder's designs (Ctrl+Alt+P)"
+msgstr "显示或隐藏项目文件夹中的设计（Ctrl+Alt+P）"
+
+#: fission180/versions_ui.py
+msgid "That version was not found."
+msgstr "未找到该版本。"
+
+#: fission180/versions_ui.py
+msgid "The design could not be opened: {error}"
+msgstr "无法打开设计：{error}"
+
+#: fission180/versions_ui.py
+msgid "The design is not there any more."
+msgstr "该设计已不存在。"
+
+#: fission180/versions_ui.py
+msgid "The design was closed before it could be saved."
+msgstr "设计在保存之前已关闭。"
+
+#: fission180/versions_ui.py
+msgid "the design was saved again after this copy, on {date}"
+msgstr "在此副本之后，设计已于 {date} 再次保存"
+
+#: fission180/versions_ui.py
+msgid "The design {path} was not found."
+msgstr "未找到设计 {path}。"
+
+#: fission180/versions_ui.py
+msgid "The designs could not be inserted: {error}"
+msgstr "无法插入这些设计：{error}"
+
+#: fission180/versions_ui.py
+msgid "The file could not be inserted: {error}"
+msgstr "无法插入文件：{error}"
+
+#: fission180/versions_ui.py
+msgid "the file was cut off (is the disk full?)"
+msgstr "文件不完整（磁盘是否已满？）"
+
+#: fission180/versions_ui.py
+msgid "The folder could not be renamed: {error}"
+msgstr "无法重命名文件夹：{error}"
+
+#: fission180/versions_ui.py
+msgid "The folder is not there any more."
+msgstr "该文件夹已不存在。"
+
+#: fission180/versions_ui.py
+msgid "The folder {folder} cannot be written. Choose another one."
+msgstr "无法写入文件夹 {folder}。请选择其他文件夹。"
+
+#: fission180/versions_ui.py
+msgid "The milestone could not be set: {error}"
+msgstr "无法设置里程碑：{error}"
+
+#: fission180/versions_ui.py
+msgid "The project folder, how often recovery copies are written, the description prompt"
+msgstr "项目文件夹、写入恢复副本的频率、版本说明提示"
+
+#: fission180/versions_ui.py
+msgid "The projects and folders of this place: click where to save"
+msgstr "此位置的项目和文件夹：单击要保存到的位置"
+
+#: fission180/versions_ui.py
+msgid "The recovery copy could not be opened: {error}"
+msgstr "无法打开恢复副本：{error}"
+
+#: fission180/versions_ui.py
+msgid "The saved versions of this design: open one read-only, promote, compare"
+msgstr "此设计已保存的版本：以只读方式打开、提升、比较"
+
+#: fission180/versions_ui.py
+msgid "The version could not be opened: {error}"
+msgstr "无法打开该版本：{error}"
+
+#: fission180/versions_ui.py
+msgid "The version could not be promoted: {error}"
+msgstr "无法提升该版本：{error}"
+
+#: fission180/versions_ui.py
+msgid "The versions could not be read: {error}"
+msgstr "无法读取版本：{error}"
+
+#: fission180/versions_ui.py
+msgid "There is already a design called {name} in this folder. Choose another name."
+msgstr "此文件夹中已有名为“{name}”的设计。请选择其他名称。"
+
+#: fission180/versions_ui.py
+msgid "This is v{number} of {design}, opened read-only, and it was changed. The changes are lost when it closes; to keep them, Cancel and press Save (Save As Latest or Save As New Design)."
+msgstr "这是以只读方式打开的设计“{design}”的 v{number}，并且已被更改。关闭后更改将丢失；要保留更改，请单击“取消”，然后使用“保存”（“另存为最新版本”或“另存为新设计”）。"
+
+#: fission180/versions_ui.py
+msgid ""
+"This is v{number} of {design}, opened read-only. A newer version exists.\n"
+"\n"
+"Make this version the newest (Save As Latest), or save it as a new design."
+msgstr ""
+"这是以只读方式打开的设计“{design}”的 v{number}。存在更新的版本。\n"
+"\n"
+"请使此版本成为最新版本（“另存为最新版本”），或将其保存为新设计。"
+
+#: fission180/versions_ui.py
+msgid "This is v{number} of {design}; a newer version exists"
+msgstr "这是设计“{design}”的 v{number}；存在更新的版本"
+
+#: fission180/versions_ui.py
+msgid "Throw the ticked recovery copies away"
+msgstr "丢弃勾选的恢复副本"
+
+#: fission180/versions_ui.py
+msgid "Version Description"
+msgstr "版本说明"
+
+#: fission180/versions_ui.py
+msgid "Version History has {n} saved version of it."
+msgid_plural "Version History has {n} saved versions of it."
+msgstr[0] "“版本历史记录”中有该设计的 {n} 个已保存版本。"
+
+#: fission180/versions_ui.py
+msgid "Version History: {design}"
+msgstr "版本历史记录：{design}"
+
+#: fission180/versions_ui.py
+msgid "Versions are copies in {folder}."
+msgstr "版本以副本形式保存在 {folder} 中。"
+
+#: fission180/versions_ui.py
+msgid "Versions are git commits in the project folder."
+msgstr "版本以 git 提交的形式保存在项目文件夹中。"
+
+#: fission180/versions_ui.py
+msgid "What changed in this version (optional). Enter saves."
+msgstr "此版本中的更改（可选）。按 Enter 保存。"
+
+#: fission180/versions_ui.py
+msgid "What could be read is open, but parts of the design may be missing or empty. The file is left as it is: saving asks for a new name."
+msgstr "能够读取的内容已打开，但设计的某些部分可能缺失或为空。文件保持原样：保存时会要求输入新名称。"
+
+#: fission180/versions_ui.py
+msgid "What differs between this version and the newest"
+msgstr "此版本与最新版本之间的差异"
+
+#: fission180/versions_ui.py
+msgid "Write a recovery copy of every open design now (Ctrl+Shift+S); no version is made"
+msgstr "立即为每个打开的设计写入恢复副本（Ctrl+Shift+S）；不创建版本"
+
+#: fission180/versions_ui.py
+msgid "Write Recovery Copies Now"
+msgstr "立即写入恢复副本"
+
+#: fission180/versions_ui.py
+msgid "You are saving {version} of {design} as the latest version. The later versions stay in the history."
+msgstr "即将把设计“{design}”的 {version} 保存为最新版本。之后的版本仍保留在历史记录中。"
+
+#: fission180/versions_ui.py
+msgid "You can take it back from the trash of your computer."
+msgstr "可以从电脑的回收站中将其还原。"
+
+#: fission180/versions_ui.py
+msgid "{changed} of {count} rows differ."
+msgstr "{count} 行中有 {changed} 行不同。"
+
+#: fission180/versions_ui.py
+msgid "{count} linked design(s) were not found ({names}). Right-click it in the browser > Find Design to say where it is now."
+msgstr "未找到 {count} 个链接的设计（{names}）。请在浏览器中右键单击它并选择“查找设计”，以指定其当前位置。"
+
+#: fission180/versions_ui.py
+msgid "{count} more, that git could not take, are copies in {folder}."
+msgstr "另外 {count} 个版本无法由 git 保存，已作为副本存放在 {folder} 中。"
+
+#: fission180/versions_ui.py
+msgid "{count} version(s), {marked} milestone(s)."
+msgstr "{count} 个版本，{marked} 个里程碑。"
+
+#: fission180/versions_ui.py
+msgid "{derive}: {design} was saved again"
+msgstr "{derive}：设计“{design}”已再次保存"
+
+#: fission180/versions_ui.py
+msgid "{design} copied to {folder} as {copy} ({version})."
+msgstr "设计“{design}”已复制到“{folder}”，名称为“{copy}”（{version}）。"
+
+#: fission180/versions_ui.py
+msgid "{design} copied to {folder} as {copy}."
+msgstr "设计“{design}”已复制到“{folder}”，名称为“{copy}”。"
+
+#: fission180/versions_ui.py
+msgid "{design} could not be saved: {error}"
+msgstr "无法保存设计“{design}”：{error}"
+
+#: fission180/versions_ui.py
+msgid "{design} has changes that are not saved, and its file was saved by somebody else (or another window) since you opened it. Save yours before it closes? You are asked how."
+msgstr "设计“{design}”有未保存的更改，并且打开后其文件已被他人（或另一个窗口）保存。关闭前是否保存您的更改？接下来会询问保存方式。"
+
+#: fission180/versions_ui.py
+msgid "{design} has changes that are not saved. Save them as a new version before it closes?"
+msgstr "设计“{design}”有未保存的更改。关闭前是否将其保存为新版本？"
+
+#: fission180/versions_ui.py
+msgid "{design} has never been saved. Save it before it closes?"
+msgstr "设计“{design}”从未保存过。关闭前是否保存？"
+
+#: fission180/versions_ui.py
+msgid "{design} has unsaved changes. Save them first (Ctrl+S, they become a version), or close it without saving, then promote."
+msgstr "设计“{design}”有未保存的更改。请先保存（按 Ctrl+S，更改会成为一个版本），或不保存直接关闭，然后再提升。"
+
+#: fission180/versions_ui.py
+msgid "{design} has unsaved changes: only its saved file is copied."
+msgstr "设计“{design}”有未保存的更改：仅复制其已保存的文件。"
+
+#: fission180/versions_ui.py
+msgid "{design} is damaged: {what}."
+msgstr "设计“{design}”已损坏：{what}。"
+
+#: fission180/versions_ui.py
+msgid "{design} is open with unsaved changes: the copy is of what is open now."
+msgstr "设计“{design}”已打开且有未保存的更改：将复制当前打开的内容。"
+
+#: fission180/versions_ui.py
+msgid "{design} is the design now; the other one is in the {folder} folder."
+msgstr "现在使用的是设计“{design}”；另一个设计位于“{folder}”文件夹中。"
+
+#: fission180/versions_ui.py
+msgid "{design} moved to {folder} with its versions ({names} now points there)."
+msgid_plural "{design} moved to {folder} with its versions ({names} now point there)."
+msgstr[0] "设计“{design}”已连同其版本移到“{folder}”（{names} 现在指向该位置）。"
+
+#: fission180/versions_ui.py
+msgid "{design} moved to {folder} with its versions."
+msgstr "设计“{design}”已连同其版本移到“{folder}”。"
+
+#: fission180/versions_ui.py
+msgid "{design} recovered. Press Ctrl+S to save it back into its file."
+msgstr "设计“{design}”已恢复。按 Ctrl+S 可将其保存回原文件。"
+
+#: fission180/versions_ui.py
+msgid "{design} recovered. Press Ctrl+S to save it."
+msgstr "设计“{design}”已恢复。按 Ctrl+S 可进行保存。"
+
+#: fission180/versions_ui.py
+msgid "{design} was changed here, but it was opened from a damaged file. Save your changes as a new design before it closes?"
+msgstr "设计“{design}”在此处已更改，但它是从已损坏的文件打开的。关闭前是否将更改保存为新设计？"
+
+#: fission180/versions_ui.py
+msgid "{design} was changed here, but it was opened read-only. Save your changes as a new design before it closes?"
+msgstr "设计“{design}”在此处已更改，但它是以只读方式打开的。关闭前是否将更改保存为新设计？"
+
+#: fission180/versions_ui.py
+msgid "{design} was NOT saved: {reason}."
+msgstr "设计“{design}”未保存：{reason}。"
+
+#: fission180/versions_ui.py
+msgid "{design} was opened from a damaged file: it is saved as a new design."
+msgstr "设计“{design}”是从已损坏的文件打开的：将保存为新设计。"
+
+#: fission180/versions_ui.py
+msgid "{design} was saved again"
+msgstr "设计“{design}”已再次保存"
+
+#: fission180/versions_ui.py
+msgid "{file} is not there any more."
+msgstr "{file} 已不在该位置。"
+
+#: fission180/versions_ui.py
+msgid "{folder}  (here now)"
+msgstr "{folder}  （当前位置）"
+
+#: fission180/versions_ui.py
+msgid "{folder}: {n} other design now points to it."
+msgid_plural "{folder}: {n} other designs now point to it."
+msgstr[0] "“{folder}”：现在有另外 {n} 个设计指向它。"
+
+#: fission180/versions_ui.py
+msgid "{names} uses designs of it: its links to them will be broken."
+msgid_plural "{names} use designs of it: their links to them will be broken."
+msgstr[0] "{names} 使用了其中的设计：与这些设计的链接将断开。"
+
+#: fission180/versions_ui.py
+msgid "{names} uses it: its link to it will be broken."
+msgid_plural "{names} use it: their link to it will be broken."
+msgstr[0] "{names} 使用了该设计：与它的链接将断开。"
+
+#: fission180/versions_ui.py
+msgid "{name} copied to {folder} as {copy} ({n} design, each a separate design)."
+msgid_plural "{name} copied to {folder} as {copy} ({n} designs, each a separate design)."
+msgstr[0] "“{name}”已复制到“{folder}”，名称为“{copy}”（{n} 个设计，均为独立的设计）。"
+
+#: fission180/versions_ui.py
+msgid "{name} is in the trash folder ({trash})."
+msgstr "“{name}”已移到回收站文件夹（{trash}）。"
+
+#: fission180/versions_ui.py
+msgid "{name} is in the trash of your computer."
+msgstr "“{name}”已移到电脑的回收站。"
+
+#: fission180/versions_ui.py
+msgid "{name} moved to {folder} with {n} design ({others} other designs now point there)."
+msgid_plural "{name} moved to {folder} with {n} designs ({others} other designs now point there)."
+msgstr[0] "“{name}”已连同 {n} 个设计移到“{folder}”（另外 {others} 个设计现在指向该位置）。"
+
+#: fission180/versions_ui.py
+msgid "{name} moved to {folder} with {n} design."
+msgid_plural "{name} moved to {folder} with {n} designs."
+msgstr[0] "“{name}”已连同 {n} 个设计移到“{folder}”。"
+
+#: fission180/versions_ui.py
+msgid "{n} design in it goes with it."
+msgid_plural "{n} designs in it go with it."
+msgstr[0] "其中的 {n} 个设计将一并移走。"
+
+#: fission180/versions_ui.py
+msgid "{place} (offline)"
+msgstr "{place}（离线）"
+
+#: fission180/versions_ui.py
+msgid "{root} is not reachable now (is the NAS on, this computer on its network?)."
+msgstr "目前无法访问 {root}（NAS 是否已开机？此电脑是否已连接到其网络？）。"
+
+#: fission180/versions_ui.py
+msgid "{version}  (current)"
+msgstr "{version}  （当前）"
+
+#: fission180/versions_ui.py
+msgid "{version} is now the newest version ({new})."
+msgstr "{version} 现在是最新版本（{new}）。"
+
+#: fission180/versions_ui.py
+msgid "{version} of {design} is already open (read-only)."
+msgstr "设计“{design}”的 {version} 已打开（只读）。"
+
+#: fission180/versions_ui.py
+msgid "{version} of {design} is no longer a milestone."
+msgstr "设计“{design}”的 {version} 不再是里程碑。"
+
+#: fission180/versions_ui.py
+msgid "{version} of {design} marked as a milestone."
+msgstr "已将设计“{design}”的 {version} 标记为里程碑。"
+
+#: fission180/versions_ui.py
+msgid "{version} opened read-only. Save is blocked here: use Promote to make it the newest version, or Save As for a new design."
+msgstr "{version} 已以只读方式打开。此处无法保存：请使用“提升”使其成为最新版本，或使用“另存为”创建新设计。"

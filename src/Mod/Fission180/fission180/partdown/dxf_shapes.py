@@ -8,6 +8,7 @@ from .. import dxf_read_core as core
 from . import drawn
 from .shapes import Line, cubics
 from .text import Trouble
+from ..i18n import tr
 
 FLAT = 1e-6  # mm: a curve that leaves its height by more does not lie flat
 MOST = 60000  # lines and curves in one file
@@ -37,12 +38,12 @@ def read(data):
     try:
         drawing = core.read(data)
     except (core.DxfError, ValueError, OverflowError) as exc:
-        raise Trouble("it cannot be read (%s)" % str(exc)[:100])
+        raise Trouble(tr("it cannot be read ({error})", error=str(exc)[:100]))
     page = Page()
     page.unit = insert._dxf_unit_of(drawing) or (None if data.startswith(core.BINARY) else insert.dxf_head_unit(data[:200000]))
     scale = page.unit or 1.0
     if len(drawing.curves) > MOST:
-        raise Trouble("it has more than %d lines and curves" % MOST)
+        raise Trouble(tr("it has more than {most} lines and curves", most=MOST))
     for (layer, curve), line in zip(drawing.curves, drawing.lines):
         row = drawing.layers.get(layer.upper())
         if row is not None and (row.number(62) < 0 or row.flags(70) & 1):

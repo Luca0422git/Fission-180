@@ -25,13 +25,15 @@ from .compat import QtCore, QtGui, QtWidgets
 from .parameters_ui import ERROR_STYLE
 from .number_box import WholeBox
 from .progress_window import ProgressWindow
+from .find_words import fits
+from .i18n import shown, tfmt, tjoin, tr, trn
 
 ROW = QtCore.Qt.UserRole  # the row's id
 COLUMN = QtCore.Qt.UserRole + 1  # the column's id ("" for the name)
 VALUE = QtCore.Qt.UserRole + 2  # what the cell holds (its text may be a label)
 CHOICES = QtCore.Qt.UserRole + 3  # [(value, label)] of a cell picked from a list
 PLAIN = QtCore.Qt.UserRole + 4  # a text cell that is no size (a part number)
-OFF_ALONG = "Off along"  # a step that is on by itself and off with one it stands on
+OFF_ALONG = tr("Off along")  # a step that is on by itself and off with one it stands on
 ACTIVE_MARK = "●"
 AHEAD_MS, AHEAD_S = 20, 0.015  # how often and how long the table looks at the steps ahead (_look_ahead)
 _open = {"dialog": None, "configure": None, "select": None}
@@ -40,7 +42,7 @@ _open = {"dialog": None, "configure": None, "select": None}
 def _finish_open_command():
     """A command or sketch that is open is finished first: it holds an undo step."""
     if not commands.finish_open_dialog():
-        commands.tell("Finish the open command first (OK or Cancel in its panel).")
+        commands.tell(tr("Finish the open command first (OK or Cancel in its panel)."))
         return False
     return True
 
@@ -90,8 +92,10 @@ def _style(text):
 
 
 # (beside the last title was a white bar; an unticked box was black on black)
+# no-tr: begin
 HEADER_STYLE = "QHeaderView {{ background: {chrome}; border: none; }}"
 TICKS_STYLE = "QTreeView::indicator:unchecked {{ background: {check}; border: 1px solid {check_line}; }}"
+# no-tr: end
 
 
 class Grid(QtWidgets.QTableWidget):
@@ -138,10 +142,10 @@ class Grid(QtWidgets.QTableWidget):
             self.columns = [c["id"] for c in holder["columns"]]
             self._straighten()
             heads = [""] if self.theme_id is None else []
-            heads.append("Configuration" if self.theme_id is None else holder["name"])
+            heads.append(tr("Configuration") if self.theme_id is None else core.theme_name(holder))
             for column in holder["columns"]:
                 heads.append(
-                    core.theme(table, column["theme"])["name"]
+                    core.theme_name(core.theme(table, column["theme"]))
                     if column["kind"] == core.THEME
                     else conf.column_label(doc, column)
                 )
@@ -165,7 +169,7 @@ class Grid(QtWidgets.QTableWidget):
             used = item["id"] == table["active"]
             mark = self._cell(r, 0, ACTIVE_MARK if used else "", item["id"], None, edit=False)
             mark.setTextAlignment(QtCore.Qt.AlignCenter)
-            mark.setToolTip("The active configuration" if used else "Click to make it active")
+            mark.setToolTip(tr("The active configuration") if used else tr("Click to make it active"))
         name = self._cell(r, self.lead - 1, item["name"], item["id"], "")
         if used:
             font = name.font()
@@ -197,16 +201,21 @@ class Grid(QtWidgets.QTableWidget):
                 if value is not None and all(value != v for v, _words in choices):
                     # (not in the list: the editor showed the first entry, and leaving it took it)
                     choices = [(value, text)] + list(choices)
-                cell.setData(CHOICES, choices)
-                cell.setToolTip("%s\nDouble-click to pick another one" % item["name"])
+                # (Qt keeps plain texts only: these are for the list alone, their values are compared)
+                cell.setData(CHOICES, [(v, shown(words)) for v, words in choices])
+                cell.setToolTip(tr("{configuration}\nDouble-click to pick another one", configuration=item["name"]))
             if switch:
-                cell.setToolTip("%s\nClick to change it" % item["name"])
+                cell.setToolTip(tr("{configuration}\nClick to change it", configuration=item["name"]))
                 by = self.owner.along.get(item["id"], {}).get(column["id"])
                 if by and self.theme_id is None:
                     cell.setText(OFF_ALONG)
                     cell.setToolTip(
-                        "%s\nOff here because %s is suppressed. Its own cell says Unsuppressed, so it "
-                        "comes back with that one.\nClick to suppress it on its own" % (item["name"], by)
+                        tr(
+                            "{configuration}\nOff here because {step} is suppressed. Its own cell says Unsuppressed, so it "
+                            "comes back with that one.\nClick to suppress it on its own",
+                            configuration=item["name"],
+                            step=by,
+                        )
                     )
 
     def _cell(self, r, c, text, row_id, column_id, edit=True):
@@ -339,29 +348,29 @@ class Grid(QtWidgets.QTableWidget):
         one = len(picked) == 1
         if self.theme_id is not None:
             theme = self.theme_id
-            add("Rename", lambda: self.edit_name(row_id))
-            add("Duplicate", lambda: owner.run(lambda: conf.add_theme_row(doc, theme, row_id)))
+            add(tr("Rename"), lambda: self.edit_name(row_id))
+            add(tr("Duplicate"), lambda: owner.run(lambda: conf.add_theme_row(doc, theme, row_id)))
             add(
-                "Delete",
+                tr("Delete"),
                 lambda: owner.run(lambda: conf.delete_theme_row(doc, theme, row_id)),
                 icon="delete",
             )
             return menu
         ids = [r["id"] for r in table["rows"]]
         at = ids.index(row_id)
-        add("Activate", lambda: owner.activate(row_id), one and row_id != table["active"])
+        add(tr("Activate"), lambda: owner.activate(row_id), one and row_id != table["active"])
         menu.addSeparator()
-        add("Rename", lambda: self.edit_name(row_id), one)
-        add("Duplicate", lambda: owner.run(lambda: conf.copy_rows(doc, picked)))
-        add("Move Up", lambda: owner.run(lambda: conf.move_row(doc, row_id, at - 1)), one and at > 1)
+        add(tr("Rename"), lambda: self.edit_name(row_id), one)
+        add(tr("Duplicate"), lambda: owner.run(lambda: conf.copy_rows(doc, picked)))
+        add(tr("Move Up"), lambda: owner.run(lambda: conf.move_row(doc, row_id, at - 1)), one and at > 1)
         add(
-            "Move Down",
+            tr("Move Down"),
             lambda: owner.run(lambda: conf.move_row(doc, row_id, at + 1)),
             one and 0 < at < len(ids) - 1,
         )
         menu.addSeparator()
         add(
-            "Delete",
+            tr("Delete"),
             lambda: owner.run(lambda: conf.delete_rows(doc, picked)),
             ids[0] not in picked,
             "delete",
@@ -389,7 +398,7 @@ class Grid(QtWidgets.QTableWidget):
         menu = QtWidgets.QMenu(self)
         menu.setObjectName("Fission180ConfigurationColumnMenu")
         menu.setAttribute(QtCore.Qt.WA_DeleteOnClose)
-        rename = menu.addAction("Rename Theme Table...")
+        rename = menu.addAction(tr("Rename Theme Table..."))
         rename.triggered.connect(
             lambda *_: QtCore.QTimer.singleShot(0, lambda: self.owner.rename_theme(self.theme_id))
         )
@@ -412,28 +421,28 @@ class Grid(QtWidgets.QTableWidget):
             action.triggered.connect(lambda *_: QtCore.QTimer.singleShot(0, fn))
 
         words = {
-            "suppress": ("Suppress All", "Unsuppress All"),
-            "visible": ("Show All", "Hide All"),
+            "suppress": (tr("Suppress All"), tr("Unsuppress All")),
+            "visible": (tr("Show All"), tr("Hide All")),
         }.get(column["kind"])
         if words:
             add(words[0], lambda: owner.run(lambda: conf.set_column(doc, column_id, "on")))
             add(words[1], lambda: owner.run(lambda: conf.set_column(doc, column_id, "off")))
-            add("Invert", lambda: owner.run(lambda: conf.set_column(doc, column_id, "invert")))
+            add(tr("Invert", about="switches of a column: on becomes off, off becomes on"), lambda: owner.run(lambda: conf.set_column(doc, column_id, "invert")))
             menu.addSeparator()
-        add("Move Left", lambda: owner.run(lambda: conf.move_column(doc, column_id, at - 1)), at > 0)
+        add(tr("Move Left"), lambda: owner.run(lambda: conf.move_column(doc, column_id, at - 1)), at > 0)
         add(
-            "Move Right",
+            tr("Move Right"),
             lambda: owner.run(lambda: conf.move_column(doc, column_id, at + 1)),
             at < len(ids) - 1,
         )
         if column["kind"] == core.THEME:
-            add("Rename Theme Table...", lambda: owner.rename_theme(column["theme"]))
+            add(tr("Rename Theme Table..."), lambda: owner.rename_theme(column["theme"]))
         elif holder is None:
             picked = [i for i in self.columns_selected() if self._can_theme(table, i)]
             if column_id not in picked:
                 picked = [column_id]
-            to = menu.addMenu("Move to Theme Table")
-            add("New Theme Table", lambda: owner.run(lambda: conf.make_theme(doc, picked)), to=to)
+            to = menu.addMenu(tr("Move to Theme Table"))
+            add(tr("New Theme Table"), lambda: owner.run(lambda: conf.make_theme(doc, picked)), to=to)
             for other in table["themes"]:
                 if other["kind"] == core.CUSTOM:
                     add(
@@ -444,10 +453,10 @@ class Grid(QtWidgets.QTableWidget):
                         to=to,
                     )
         elif holder["kind"] == core.CUSTOM:
-            add("Move to Top Table", lambda: owner.run(lambda: conf.move_to_top(doc, column_id)))
+            add(tr("Move to Top Table"), lambda: owner.run(lambda: conf.move_to_top(doc, column_id)))
         menu.addSeparator()
         add(
-            "Remove Column",
+            tr("Remove Column"),
             lambda: owner.run(lambda: conf.remove_column(doc, column_id)),
             icon="delete",
         )
@@ -473,7 +482,7 @@ class ConfigurationTable(QtWidgets.QDialog):
         self.doc = doc
         self.doc_name = doc.Name
         self.setObjectName("Fission180ConfigurationDialog")
-        self.setWindowTitle("Configuration Table")
+        self.setWindowTitle(tr("Configuration Table"))
         self.setWindowIcon(ui_icon("configuration_table"))
         self.setAttribute(QtCore.Qt.WA_DeleteOnClose)
         self.resize(900, 420)
@@ -492,55 +501,63 @@ class ConfigurationTable(QtWidgets.QDialog):
         self.count = WholeBox()
         self.count.setObjectName("Fission180ConfigurationCount")
         self.count.setRange(1, 100)
-        self.count.setToolTip("How many configurations to add")
+        self.count.setToolTip(tr("How many configurations to add"))
         head.addWidget(self.count)
         self.add_button = self._button(
             head,
-            "Add Configurations",
-            "New configurations at the bottom, each a copy of the active one",
+            tr("Add Configurations"),
+            tr("New configurations at the bottom, each a copy of the active one"),
             lambda: self.run(lambda: conf.add_rows(self.doc, self.count.value())),
         )
         self.series_button = self._button(
             head,
-            "Add Series...",
-            "Many configurations in one go: a range of a size (50 to 200 in steps of 25), or every "
-            "combination of two columns",
+            tr("Add Series..."),
+            tr(
+                "Many configurations in one go: a range of a size (50 to 200 in steps of 25), or every "
+                "combination of two columns"
+            ),
             lambda: configurations_series_ui.open_series(self),
         )
         self.configure_button = self._button(
             head,
-            "Configure...",
-            "Pick what differs between the configurations: parameters, sizes, suppressed "
-            "features, what is shown, materials and appearances",
+            tr("Configure..."),
+            tr(
+                "Pick what differs between the configurations: parameters, sizes, suppressed "
+                "features, what is shown, materials and appearances"
+            ),
             lambda: open_configure(self.doc),
         )
         self.theme_button = self._button(
             head,
-            "Create Theme Table",
-            "Put the selected columns together into a table of their own: each configuration "
-            "then picks one of its rows",
+            tr("Create Theme Table"),
+            tr(
+                "Put the selected columns together into a table of their own: each configuration "
+                "then picks one of its rows"
+            ),
             self.make_theme,
         )
         self.sheet_button = self._button(
             head,
-            "Spreadsheet",
-            "Write this table to a spreadsheet (XLSX, CSV), change it there and read it back",
+            tr("Spreadsheet"),
+            tr("Write this table to a spreadsheet (XLSX, CSV), change it there and read it back"),
             lambda: None,
         )
         self.sheet_button.setMenu(configurations_sheet_ui.menu(self))
         self.check_button = self._button(
             head,
-            "Check All",
-            "Build every configuration aside, the design untouched: which ones have a step that "
-            "fails, and the volume, mass and size of the others",
+            tr("Check All"),
+            tr(
+                "Build every configuration aside, the design untouched: which ones have a step that "
+                "fails, and the volume, mass and size of the others"
+            ),
             lambda: configurations_rows_ui.open_check(self),
         )
         self.checker = None
         head.addStretch(1)
         self.export_button = self._button(
             head,
-            "Export...",
-            "Write the configurations you tick to a file each (STEP, STL, 3MF, OBJ, USDZ)",
+            tr("Export..."),
+            tr("Write the configurations you tick to a file each (STEP, STL, 3MF, OBJ, USDZ)"),
             lambda: open_export(self.doc),
         )
         layout_items.add_layout(layout, head)
@@ -654,7 +671,7 @@ class ConfigurationTable(QtWidgets.QDialog):
         self.along = conf.off_along(self.doc, table)
         if conf.behind_words(table):
             self.say(conf.behind_words(table))
-        self.setWindowTitle("Configuration Table: %s" % self.doc.Label)
+        self.setWindowTitle(tr("Configuration Table: {design}", design=self.doc.Label))
         self.marks = self.checker.marks() if self.checker is not None else {}
         self.top.fill(table)
         wanted = [t["id"] for t in table["themes"]]
@@ -668,20 +685,20 @@ class ConfigurationTable(QtWidgets.QDialog):
             if at in wanted:
                 self.themes.setCurrentIndex(wanted.index(at))
         for i, theme in enumerate(table["themes"]):
-            self.themes.setTabText(i, theme["name"].replace("&", "&&"))
+            self.themes.setTabText(i, core.theme_name(theme).replace("&", "&&"))
             self.themes.widget(i).fill(table)
         self.themes.setVisible(bool(wanted))
         self.theme_button.setEnabled(any(c["kind"] != core.THEME for c in table["columns"]))
         self.series_button.setEnabled(bool(core.places(table)))
         if not table["columns"]:
-            text = (
+            text = tr(
                 "Each row is one variant of this design. Now press Configure... and tick what "
                 "differs between them (a size, a step on or off, the material)."
             )
         elif len(table["rows"]) < 2:
-            text = "Now press Add Configurations for a second variant, and type its values in its row."
+            text = tr("Now press Add Configurations for a second variant, and type its values in its row.")
         else:
-            text = "Click in front of a row to make the design that variant."
+            text = tr("Click in front of a row to make the design that variant.")
         self.next.setText(text)
 
     def choices(self, column):
@@ -691,7 +708,7 @@ class ConfigurationTable(QtWidgets.QDialog):
             return conf.inserted_rows(self.doc.getObject(column["object"]))
         if kind in ("sheet_rule", "plastic_rule"):
             names = [(name, name) for name in conf.rule_names(self.doc, kind)]
-            return ([("", "None")] if kind == "plastic_rule" else []) + names
+            return ([("", tr("None", about="no column, rule, symmetry, tolerance or material condition"))] if kind == "plastic_rule" else []) + names
         if kind in more.KINDS:
             return more.choices(self.doc, column)
         if kind not in ("material", "appearance"):
@@ -700,7 +717,7 @@ class ConfigurationTable(QtWidgets.QDialog):
             if kind == "material":
                 found = [(row["key"], row["label"]) for row in material.available()]
             else:
-                found = [("", "From its material")]
+                found = [("", tr("From its material"))]
                 for look, _users in appearance.looks_in_design(self.doc):
                     if look["key"] != appearance.DEFAULT_KEY:
                         found.append((look["key"], look["label"]))
@@ -728,12 +745,12 @@ class ConfigurationTable(QtWidgets.QDialog):
         result = None
         try:
             if not _finish_open_command():
-                self.say("Finish the open command first (OK or Cancel in its panel).")
+                self.say(tr("Finish the open command first (OK or Cancel in its panel)."))
             else:
                 # (a design of 40 steps takes seconds to become another configuration)
                 QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
                 try:
-                    with busy.doing("Changing the configuration"):
+                    with busy.doing(tr("Changing the configuration")):
                         result = change()
                 finally:
                     QtWidgets.QApplication.restoreOverrideCursor()
@@ -762,7 +779,7 @@ class ConfigurationTable(QtWidgets.QDialog):
         table = conf.load(self.doc)
         picked = [i for i in self.top.columns_selected() if self.top._can_theme(table, i)]
         if not picked:
-            self.say("Select a cell in each column that goes into the theme table first.")
+            self.say(tr("Select a cell in each column that goes into the theme table first."))
             return
         self.run(lambda: conf.make_theme(self.doc, picked))
 
@@ -770,8 +787,8 @@ class ConfigurationTable(QtWidgets.QDialog):
         name = core.theme(conf.load(self.doc), theme_id)["name"]
         box = QtWidgets.QInputDialog(self)
         box.setObjectName("Fission180RenameThemeTable")
-        box.setWindowTitle("Rename Theme Table")
-        box.setLabelText("Name")
+        box.setWindowTitle(tr("Rename Theme Table"))
+        box.setLabelText(tr("Name"))
         box.setTextValue(name)
         box.textValueSelected.connect(
             lambda text: self.run(lambda: conf.rename_theme(self.doc, theme_id, text))
@@ -809,15 +826,15 @@ class ConfigureDialog(QtWidgets.QDialog):
         self.finished.connect(lambda *_a: _keys_back())
         self.doc = doc
         self.setObjectName("Fission180ConfigureDialog")
-        self.setWindowTitle("Configure")
+        self.setWindowTitle(tr("Configure"))
         self.setWindowIcon(ui_icon("configure"))
         self.setModal(True)
         self.resize(420, 520)
         layout = QtWidgets.QVBoxLayout(self)
-        layout.addWidget(QtWidgets.QLabel("Tick what differs between the configurations:"))
+        layout.addWidget(QtWidgets.QLabel(tr("Tick what differs between the configurations:")))
         self.filter = QtWidgets.QLineEdit()
         self.filter.setObjectName("Fission180ConfigureFilter")
-        self.filter.setPlaceholderText("Filter")
+        self.filter.setPlaceholderText(tr("Filter"))
         self.filter.setClearButtonEnabled(True)
         self.filter.textChanged.connect(self._filter)
         layout.addWidget(self.filter)
@@ -862,7 +879,7 @@ class ConfigureDialog(QtWidgets.QDialog):
         else:
             self.tree.topLevelItem(0).setExpanded(True)
         if not groups:
-            self.message.setText("There is nothing here that can be configured.")
+            self.message.setText(tr("There is nothing here that can be configured."))
 
     def items(self):
         for i in range(self.tree.topLevelItemCount()):
@@ -871,17 +888,17 @@ class ConfigureDialog(QtWidgets.QDialog):
                 yield group.child(j)
 
     def _filter(self, *_):
-        needle = self.filter.text().strip().lower()
+        typed = self.filter.text()
         for i in range(self.tree.topLevelItemCount()):
             group = self.tree.topLevelItem(i)
-            whole = needle in group.text(0).lower()
+            whole = fits(typed, group.text(0))
             any_shown = False
             for j in range(group.childCount()):
-                show = whole or needle in group.child(j).text(0).lower()
+                show = whole or fits(typed, group.child(j).text(0))
                 group.child(j).setHidden(not show)
                 any_shown = any_shown or show
             group.setHidden(not any_shown)
-            if needle and any_shown:
+            if typed.strip() and any_shown:
                 group.setExpanded(True)
 
     def accept(self):
@@ -897,7 +914,7 @@ class ConfigureDialog(QtWidgets.QDialog):
             if wanted or unwanted:
                 conf.configure(self.doc, wanted, unwanted)
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return
         super().accept()
         show_table(self.doc)
@@ -909,7 +926,7 @@ def open_configure(doc, only=None):
         if not _finish_open_command():
             return None
         if not conf.is_configured(doc):
-            commands.tell("Make the design a configured one first: CONFIGURE > Create Configured Design.")
+            commands.tell(tr("Make the design a configured one first: CONFIGURE > Create Configured Design."))
             return None
         _open["configure"] = ConfigureDialog(doc, only)
         _open["configure"].open()
@@ -945,7 +962,7 @@ class SelectDialog(QtWidgets.QDialog):
     """Which configuration of a configured design: its table to read, with a search over the
     names and values (Fusion: "Search for a configuration name, key parameter value")."""
 
-    def __init__(self, other, chosen, current=None, title="Select Configuration", many=False):
+    def __init__(self, other, chosen, current=None, title=tr("Select Configuration"), many=False):
         super().__init__(Gui.getMainWindow())
         self.chosen = chosen
         self.many = many
@@ -958,7 +975,7 @@ class SelectDialog(QtWidgets.QDialog):
         layout = QtWidgets.QVBoxLayout(self)
         self.search = QtWidgets.QLineEdit()
         self.search.setObjectName("Fission180SelectConfigurationSearch")
-        self.search.setPlaceholderText("Search names and values")
+        self.search.setPlaceholderText(tr("Search names and values"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._search)
         layout.addWidget(self.search)
@@ -980,7 +997,7 @@ class SelectDialog(QtWidgets.QDialog):
         table = conf.load(other)
         columns = [c for _theme, c in core.places(table)]
         self.list.setHeaderLabels(
-            ["Configuration"] + [conf.column_label(other, c) for c in columns]
+            [tr("Configuration")] + [conf.column_label(other, c) for c in columns]
         )
         current = current or table["active"]
         for item in table["rows"]:
@@ -1003,16 +1020,15 @@ class SelectDialog(QtWidgets.QDialog):
         return [self.list.topLevelItem(i) for i in range(self.list.topLevelItemCount())]
 
     def _search(self, *_):
-        needle = self.search.text().strip().lower()
-        shown = []
+        typed = self.search.text()
+        found = []
         for row in self.rows():
-            texts = [row.text(c).lower() for c in range(self.list.columnCount())]
-            row.setHidden(not any(needle in t for t in texts))
+            row.setHidden(not fits(typed, *[row.text(c) for c in range(self.list.columnCount())]))
             if not row.isHidden():
-                shown.append(row)
+                found.append(row)
         now = self.list.currentItem()
-        if not self.many and shown and (now is None or now.isHidden()):
-            self.list.setCurrentItem(shown[0])
+        if not self.many and found and (now is None or now.isHidden()):
+            self.list.setCurrentItem(found[0])
         self._state()
 
     def picked(self):
@@ -1037,7 +1053,7 @@ class ExportConfigurationsDialog(SelectDialog):
     """A file for each ticked configuration, all of them ticked at first."""
 
     def __init__(self, doc):
-        super().__init__(doc, None, title="Export Configurations", many=True)
+        super().__init__(doc, None, title=tr("Export Configurations"), many=True)
         from . import configurations_export as ce
         from . import export, export_ui
 
@@ -1050,26 +1066,26 @@ class ExportConfigurationsDialog(SelectDialog):
         self.type = QtWidgets.QComboBox()
         self.type.setObjectName("Fission180ExportConfigurationsType")
         self.type.addItems(ce.FORMATS)
-        form.addRow("Type", self.type)
+        form.addRow(tr("Type"), self.type)
         self.unit = QtWidgets.QComboBox()
         self.unit.addItems(export.UNIT_NAMES)
         export_ui._start_at_design_unit(self.unit, doc)
-        form.addRow("Unit Type", self.unit)
+        form.addRow(tr("Unit Type"), self.unit)
         self.level = QtWidgets.QComboBox()
         self.level.addItems([n for n in export.REFINEMENTS if n != "Custom"])
         self.level.setCurrentText(export.DEFAULT_REFINEMENT)
-        form.addRow("Refinement", self.level)
+        form.addRow(tr("Refinement"), self.level)
         place = QtWidgets.QWidget()
         row = QtWidgets.QHBoxLayout(place)
         row.setContentsMargins(0, 0, 0, 0)
         self.folder = QtWidgets.QLineEdit(export_ui._home(doc))
         self.folder.setObjectName("Fission180ExportConfigurationsFolder")
-        browse = QtWidgets.QPushButton("Browse...")
+        browse = QtWidgets.QPushButton(tr("Browse..."))
         browse.setAutoDefault(False)
         browse.clicked.connect(lambda *_: self._browse())
         row.addWidget(self.folder, 1)
         row.addWidget(browse)
-        form.addRow("Location", place)
+        form.addRow(tr("Location"), place)
         self.note = QtWidgets.QLabel("")
         self.note.setWordWrap(True)
         form.addRow(self.note)
@@ -1082,7 +1098,7 @@ class ExportConfigurationsDialog(SelectDialog):
     def _browse(self):
         from . import export_ui
 
-        folder = export_ui._folder_dialog("Export Configurations", self.folder.text())
+        folder = export_ui._folder_dialog(tr("Export Configurations"), self.folder.text())
         if folder:
             self.folder.setText(folder)
 
@@ -1104,8 +1120,7 @@ class ExportConfigurationsDialog(SelectDialog):
         self.note.setText(
             ""
             if not old
-            else "%d file%s there already will be replaced."
-            % (len(old), "" if len(old) == 1 else "s")
+            else trn("{n} file there already will be replaced.", "{n} files there already will be replaced.", len(old))
         )
 
     def accept(self):
@@ -1115,11 +1130,11 @@ class ExportConfigurationsDialog(SelectDialog):
         self.message.setText("")
         picked = self.picked()
         window = ProgressWindow(
-            "Making the configurations...", name="Fission180ExportConfigurationsProgress", after_ms=500
+            tr("Making the configurations..."), name="Fission180ExportConfigurationsProgress", after_ms=500
         )
 
         def progress(at, count, name):
-            window.tell("%s (%d of %d)" % (name, at + 1, count))
+            window.tell(tr("{configuration} ({at} of {count})", configuration=name, at=at + 1, count=count))
             window.set(at / count)
             window.pump()
             return not window.cancelled()
@@ -1135,7 +1150,7 @@ class ExportConfigurationsDialog(SelectDialog):
                 progress=progress,
             )
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
             return
         finally:
             stopped = window.cancelled()
@@ -1143,16 +1158,25 @@ class ExportConfigurationsDialog(SelectDialog):
         if stopped:
             self._state()
             self.message.setText(
-                "⚠ Stopped. Files written before that, in %s: %d.%s"
-                % (self.folder.text(), len(done["files"]), ce.gaps_said(done["gaps"]))
+                tr(
+                    "⚠ Stopped. Files written before that, in {folder}: {count}.",
+                    folder=self.folder.text(),
+                    count=len(done["files"]),
+                )
+                + ce.gaps_said(done["gaps"])
             )
             return
         if done["failed"]:
             self.message.setText(
-                "⚠ Not exported: %s"
-                % "; ".join(
-                    why if why.startswith(name) else "%s: %s" % (name, why)
-                    for name, why in done["failed"]
+                tr(
+                    "⚠ Not exported: {configurations}",
+                    configurations=tjoin(
+                        "; ",
+                        [
+                            why if why.startswith(name) else tfmt("{name}: {why}", name=name, why=why)
+                            for name, why in done["failed"]
+                        ],
+                    ),
                 )
                 + (("." + ce.gaps_said(done["gaps"])) if done["gaps"] else "")
             )
@@ -1161,8 +1185,13 @@ class ExportConfigurationsDialog(SelectDialog):
         export_ui._remember_folder(self.folder.text())
         QtWidgets.QDialog.accept(self)
         commands.tell(
-            "%d configuration%s exported to %s.%s"
-            % (len(done["files"]), "" if len(done["files"]) == 1 else "s", self.folder.text(), ce.gaps_said(done["gaps"]))
+            trn(
+                "{n} configuration exported to {folder}.",
+                "{n} configurations exported to {folder}.",
+                len(done["files"]),
+                folder=self.folder.text(),
+            )
+            + ce.gaps_said(done["gaps"])
         )
 
 
@@ -1195,7 +1224,7 @@ def switch_configuration(component):
         now = design_insert.configuration_of(component)
         path = design_insert.source_path(component)
         if now is None:
-            commands.tell("%s is not a configuration of another design." % component.Label)
+            commands.tell(tr("{component} is not a configuration of another design.", component=component.Label))
             return None
         other = design_insert.whole_source(path)
 
@@ -1206,17 +1235,17 @@ def switch_configuration(component):
                 commands.tell(str(exc))
             except Exception as exc:
                 warn("Switch Configuration: %s" % exc)
-                commands.tell("The configuration could not be switched: %s" % exc)
+                commands.tell(tr("The configuration could not be switched: {error}", error=str(exc)))
 
         if not conf.is_configured(other):
-            commands.tell("%s has no configurations any more." % design_insert.design_name(path))
+            commands.tell(tr("{design} has no configurations any more.", design=design_insert.design_name(path)))
             return None
         return select_configuration(other, switch, now[0])
     except ValueError as exc:
         commands.tell(str(exc))
     except Exception as exc:
         warn("Switch Configuration: %s" % exc)
-        commands.tell("The configurations could not be read: %s" % exc)
+        commands.tell(tr("The configurations could not be read: {error}", error=str(exc)))
     return None
 
 
@@ -1262,12 +1291,12 @@ class _Command:
             commands.tell(str(exc))
         except Exception as exc:
             warn("%s: %s" % (self.text, exc))
-            commands.tell("%s did not work: %s" % (self.text, exc))
+            commands.tell(tr("{command} did not work: {error}", command=self.text, error=str(exc)))
 
 
 class CreateCommand(_Command):
-    text = "Create Configured Design"
-    tip = "Turn the design into one with several variants (configurations), kept in a table"
+    text = tr("Create Configured Design")
+    tip = tr("Turn the design into one with several variants (configurations), kept in a table")
     icon = "configure"
 
     def run(self, doc):
@@ -1278,15 +1307,15 @@ class CreateCommand(_Command):
             return
         if conf.is_configured(doc):
             show_table(doc)
-            commands.tell("This design is a configured one already: here is its table.")
+            commands.tell(tr("This design is a configured one already: here is its table."))
             return
         conf.create(doc)
         show_table(doc)
 
 
 class TableCommand(_Command):
-    text = "Configuration Table"
-    tip = "The variants of this design: a row for each, a column for what differs"
+    text = tr("Configuration Table")
+    tip = tr("The variants of this design: a row for each, a column for what differs")
     icon = "configuration_table"
 
     def IsActive(self):
@@ -1301,8 +1330,8 @@ class TableCommand(_Command):
 
 
 class ExportConfigurationsCommand(TableCommand):
-    text = "Export Configurations"
-    tip = "Write the configurations you tick, or all of them, to a file each"
+    text = tr("Export Configurations")
+    tip = tr("Write the configurations you tick, or all of them, to a file each")
     icon = "export"
 
     def run(self, doc):

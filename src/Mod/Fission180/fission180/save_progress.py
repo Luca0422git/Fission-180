@@ -19,6 +19,7 @@ import time
 from . import busy, log
 from .compat import QtWidgets
 from .progress_window import ProgressWindow
+from .i18n import tfmt, tr
 
 SHOW_AFTER_S = 0.7
 LEAVE_AFTER_S = 2.0  # after Stop: how long a worker may take to notice before it is left alone
@@ -32,7 +33,7 @@ def clock():
 
 
 def megabytes(done, total):
-    return "%.0f of %.0f MB" % (done / 1e6, max(total / 1e6, 1.0))
+    return tr("{done} of {total} MB", done="%.0f" % (done / 1e6), total="%.0f" % max(total / 1e6, 1.0))
 
 
 class Window:
@@ -71,7 +72,7 @@ class Window:
             return
         try:
             self.window = ProgressWindow(
-                self.text + "...", "Stop" if self.stop else None, "Fission180SaveProgress", width=380
+                self.text + "...", tr("Stop") if self.stop else None, "Fission180SaveProgress", width=380
             )
             self.dialog = self.window.dialog
             STATE["open"] = self.dialog
@@ -116,7 +117,7 @@ class Window:
             done, total = state["done"]
             if total and stopped_at is None:
                 self.window.set(done / total)
-                label = "%s: %s" % (self.text, megabytes(done, total))
+                label = tfmt("{work}: {size}", work=self.text, size=megabytes(done, total))
                 self.window.tell(label)
                 STATE["labels"] = (STATE["labels"] + [label])[-200:]
             self._pump()
@@ -124,7 +125,7 @@ class Window:
                 stop.set()
                 stopped_at = clock()
             if stopped_at is not None and clock() - stopped_at > LEAVE_AFTER_S:
-                raise Stopped("it was stopped (the drive did not answer)")
+                raise Stopped(tr("it was stopped (the drive did not answer)"))
         if "error" in state:
             raise state["error"]
         return state["value"]

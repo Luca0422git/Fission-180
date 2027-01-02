@@ -21,7 +21,7 @@ Never lets an exception out (warn() and carry on).
 from . import warn
 
 SIGN = "⌀"  # the diameter sign FreeCAD itself writes on a circle's Diameter
-LABEL = "SoDatumLabel"
+LABEL = "SoDatumLabel"  # no-tr
 
 
 def with_sign(text):

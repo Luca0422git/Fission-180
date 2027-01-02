@@ -27,6 +27,7 @@ import math
 
 from . import handle_look_core as look
 from . import typed_number
+from .i18n import tr
 
 GEO_UNDEF = -2000
 H_AXIS, V_AXIS = -1, -2
@@ -200,7 +201,7 @@ def parse_factor(text):
     "x2" (times). ValueError says what to type instead."""
     raw = (text or "").strip().lower()
     if not raw:
-        raise ValueError("Type a scale factor, for example 2 or 50%.")
+        raise ValueError(tr("Type a scale factor, for example 2 or 50%."))
     percent = raw.endswith("%")
     raw = raw.rstrip("%")
     if raw.endswith("x") or raw.endswith("×"):
@@ -212,11 +213,11 @@ def parse_factor(text):
     except ValueError as exc:
         if "can mean" in str(exc):
             raise
-        raise ValueError("'%s' is not a scale factor: type for example 2, 0.5 or 50%%." % text)
+        raise ValueError(tr("'{typed}' is not a scale factor: type for example 2, 0.5 or 50%.", typed=text))
     if percent:
         value /= 100.0
     if not math.isfinite(value) or value <= 0:
-        raise ValueError("The scale factor must be more than 0.")
+        raise ValueError(tr("The scale factor must be more than 0."))
     return max(value, MIN_FACTOR)
 
 
@@ -228,9 +229,9 @@ def parse_percent(text):
     except ValueError as exc:
         if "can mean" in str(exc):
             raise
-        raise ValueError("'%s' is not a percentage: type for example 150 or 50." % text)
+        raise ValueError(tr("'{typed}' is not a percentage: type for example 150 or 50.", typed=text))
     if not math.isfinite(value) or value <= 0:
-        raise ValueError("The percentage must be more than 0.")
+        raise ValueError(tr("The percentage must be more than 0."))
     return max(value / 100.0, MIN_FACTOR)
 
 

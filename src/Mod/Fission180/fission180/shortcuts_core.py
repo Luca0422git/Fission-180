@@ -14,6 +14,8 @@ shortcuts.json; "" = no key), `preferred` {FreeCAD command: Fission 180 command}
 (config.PREFERRED: a key of the FreeCAD command runs Fission 180's version).
 """
 
+from .i18n import tr
+
 ALIASES = {
     "DEL": "DELETE",
     "ESC": "ESCAPE",
@@ -92,10 +94,10 @@ def assign(name, key, defaults, overrides, preferred, override=False):
     own = canonical(name, defaults, preferred)
     result = dict(overrides or {})
     if key and not is_single_key(key):
-        raise ValueError("One key, with Shift, Ctrl or Alt if you like (not %r)" % key)
+        raise ValueError(tr("One key, with Shift, Ctrl or Alt if you like (not {key})", key=repr(key)))
     taken = conflicts(name, key, defaults, overrides, preferred) if key else []
     if taken and not override:
-        raise ValueError("%s is already the key of %s" % (key, ", ".join(taken)))
+        raise ValueError(tr("{key} is already the key of {commands}", key=key, commands=", ".join(taken)))
     for other in taken:
         result[other] = ""
     if (key or "") == defaults.get(own, ""):

@@ -6,6 +6,7 @@ import FreeCAD as App
 from . import faces, values
 from .build_copies import Copies
 from .making import BETWEEN, Cannot
+from ..i18n import tr
 
 CONVERTED = ("delete", "move")
 AXES = {"x": ("XMin", "XMax"), "y": ("YMin", "YMax"), "z": ("ZMin", "ZMax")}
@@ -82,7 +83,7 @@ class FaceSteps(Copies):
             if all(self._within(box, axis, ends) for axis, ends in step["between"].items()):
                 found.append("Face%d" % i)
         if not found:
-            raise Cannot("no face of the part lies wholly within those bounds.")
+            raise Cannot(tr("no face of the part lies wholly within those bounds."))
         return found
 
     def _within(self, box, axis, ends):
@@ -106,7 +107,7 @@ class FaceSteps(Copies):
                 raise Cannot(str(exc))
         target = step["to"]
         if target.get("on") == "surface":
-            raise Cannot("move to a surface: " + BETWEEN)
+            raise Cannot(tr("move to a surface: {reason}", reason=BETWEEN))
         ref, _way = self._plane(step, target)
         try:
             return replace_face.build({"faces": (tip, names), "target": ref, "tangent_chain": False}, name=step["id"])

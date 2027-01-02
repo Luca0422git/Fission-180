@@ -7,6 +7,7 @@ from PySide import QtWidgets
 from . import simulation_core as core
 from . import simulation_results_core as rcore
 from . import simulation_time_core as time_core
+from .i18n import tr
 
 
 class TimeRows:
@@ -16,12 +17,12 @@ class TimeRows:
         from .simulation_dialogs import _note, _spin
 
         self.base, self.heat_unit = base, heat_unit
-        self.on = QtWidgets.QCheckBox("Heat over Time")
+        self.on = QtWidgets.QCheckBox(tr("Heat over Time"))
         self.on.setObjectName("Fission180SimOverTime")
         self.on.setChecked(bool(base["over_time"]))
         self.on.setToolTip(
-            "Off: the temperatures after a very long time. On: how they change from the start on, "
-            "with a time slider and a curve in the results (solves many times longer)"
+            tr("Off: the temperatures after a very long time. On: how they change from the start on, "
+            "with a time slider and a curve in the results (solves many times longer)")
         )
         form.addRow(self.on)
         self.start = _spin(
@@ -32,10 +33,10 @@ class TimeRows:
             1,
             " " + heat_unit,
             5.0,
-            "The whole model has this temperature when the time starts",
+            tr("The whole model has this temperature when the time starts"),
         )
         self._start_shown = self.start.value()
-        form.addRow("Start Temperature", self.start)
+        form.addRow(tr("Start Temperature"), self.start)
         name, size = time_core.unit_for(base["duration"])
         self.duration = _spin(
             "Fission180SimDuration",
@@ -45,7 +46,7 @@ class TimeRows:
             2,
             "",
             1.0,
-            "How long to follow the temperatures",
+            tr("How long to follow the temperatures"),
         )
         self.unit = QtWidgets.QComboBox()
         self.unit.setObjectName("Fission180SimDurationUnit")
@@ -59,7 +60,7 @@ class TimeRows:
         row.addWidget(self.unit)
         self._holder = QtWidgets.QWidget()
         self._holder.setLayout(row)
-        form.addRow("Duration", self._holder)
+        form.addRow(tr("Duration"), self._holder)
         self.moments = _spin(
             "Fission180SimMoments",
             time_core.LEAST_MOMENTS,
@@ -68,12 +69,12 @@ class TimeRows:
             0,
             "",
             1.0,
-            "At how many times, evenly spread over the duration, the temperatures are kept: more "
-            "make the curve finer and the file larger",
+            tr("At how many times, evenly spread over the duration, the temperatures are kept: more "
+            "make the curve finer and the file larger"),
         )
-        form.addRow("Number of Moments", self.moments)
+        form.addRow(tr("Number of Moments"), self.moments)
         self.note = _note(
-            "Fusion's Thermal study has no time: this is Fission 180's own."
+            tr("Fusion's Thermal study has no time: this is Fission 180's own.")
         )
         form.addRow(self.note)
         self.on.toggled.connect(self._toggled)

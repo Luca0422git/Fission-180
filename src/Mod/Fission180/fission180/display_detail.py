@@ -23,6 +23,7 @@ import FreeCAD as App
 
 from . import bodies, change_log, components, log, warn
 from . import transactions
+from .i18n import tr
 
 PROP = "Fission180Detail"
 ADAPTIVE = "adaptive"
@@ -82,7 +83,7 @@ def _ensure(obj):
             "App::PropertyString",
             PROP,
             "Fission180",
-            "Display Detail Control: adaptive, low, medium or high",
+            "Display Detail Control: adaptive, low, medium or high",  # no-tr
             4 | 8,  # hidden, and an output: how it is drawn never makes the design recompute
         )
 
@@ -90,7 +91,7 @@ def _ensure(obj):
 def set_detail(objects, level):
     """Draw bodies / components with a detail, one undo step. Returns the objects changed."""
     if level not in LEVELS:
-        raise ValueError("There is no detail '%s'." % level)
+        raise ValueError(tr("There is no detail '{level}'.", level=level))
     objects = [o for o in objects if bodies.alive(o) and supports(o)]
     if not objects:
         return []
@@ -103,7 +104,7 @@ def set_detail(objects, level):
             inside += [o for o in held if own(o) and o not in objects]
     changed = [o for o in objects if own(o) != level]
     if changed or inside:
-        doc.openTransaction("Display Detail")
+        doc.openTransaction("Display Detail")  # no-tr
         try:
             for obj in inside:
                 setattr(obj, PROP, "")

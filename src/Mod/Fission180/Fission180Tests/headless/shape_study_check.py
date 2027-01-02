@@ -48,7 +48,7 @@ def solve(study):
     job = sim.Job(study)
     job.wait(1500)
     notes = (sim.summary(study) or {}).get("notes") or []
-    other = shape_study_check.OTHER_SIZE.split("%s")[0]
+    other = shape_study_check.OTHER_SIZE.split("{size}")[0]
     if job.state != "done":
         keep_input(job, job.message)
     elif shape_study.found(study)["state"] == "unknown" or any(n.startswith(other) for n in notes):

@@ -1,0 +1,4077 @@
+# Fission 180 in Chinese (Simplified) (简体中文): looks.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: zh-CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/appearance.py
+#: fission180/appearance_library.py
+msgid "Custom {colour}"
+msgstr "自定义 {colour}"
+
+#: fission180/appearance.py
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "My Appearances"
+msgstr "我的外观"
+
+#: fission180/appearance.py
+msgid "This is the design's default look: bodies show it until they are given another. Edit it instead."
+msgstr "这是设计的默认外观：实体在指定其他外观之前显示此外观。请改为对其进行编辑。"
+
+#: fission180/appearance.py
+msgid "{bodies} shows this look because of its physical material. Give it another appearance or another material first."
+msgstr "{bodies} 因其物理材料而显示此外观。请先为其指定其他外观或其他材料。"
+
+#: fission180/appearance.py
+#: fission180/appearance_library.py
+msgid "{look} (default)"
+msgstr "{look}（默认）"
+
+#: fission180/appearance_edit_ui.py
+msgid "#RRGGBB, or empty for automatic"
+msgstr "#RRGGBB，留空则为自动"
+
+#: fission180/appearance_edit_ui.py
+msgid "#RRGGBB: the colour of the pattern's dark parts. Empty: a deeper shade of the look's own colour."
+msgstr "#RRGGBB：图案深色部分的颜色。留空：使用外观自身颜色的较深色调。"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/plastic_lip_ui.py
+msgid "Advanced"
+msgstr "高级"
+
+#: fission180/appearance_edit_ui.py
+msgid "Another look of this design is called {name} already."
+msgstr "此设计中已有另一个名为“{name}”的外观。"
+
+#: fission180/appearance_edit_ui.py
+msgid "Automatic (a shade of the colour)"
+msgstr "自动（颜色的深浅变化）"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/materials_ui.py
+#: fission180/render_core.py
+#: fission180/render_light.py
+msgid "Brightness"
+msgstr "亮度"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Colour"
+msgstr "颜色"
+
+#: fission180/appearance_edit_ui.py
+msgid "Cut-outs"
+msgstr "镂空"
+
+#: fission180/appearance_edit_ui.py
+msgid "Edit Appearance"
+msgstr "编辑外观"
+
+#: fission180/appearance_edit_ui.py
+msgid "Give the look a name."
+msgstr "请为外观命名。"
+
+#: fission180/appearance_edit_ui.py
+msgid "Glow"
+msgstr "发光"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/hardware_ui.py
+#: fission180/manufacture_core.py
+#: fission180/plastic_boss_ui.py
+msgid "None"
+msgstr "无"
+
+#: fission180/appearance_edit_ui.py
+msgid "Only a renderer shows this; the 3D view shows colour, shine, see-through, glow and pattern."
+msgstr "仅渲染器会显示此项；3D 视图显示颜色、光泽、透明、发光和图案。"
+
+#: fission180/appearance_edit_ui.py
+msgctxt "a picture that repeats on a surface"
+msgid "Pattern"
+msgstr "图案"
+
+#: fission180/appearance_edit_ui.py
+msgid "Pattern colour"
+msgstr "图案颜色"
+
+#: fission180/appearance_edit_ui.py
+msgid "Relief pattern (bump)"
+msgstr "浮雕图案（凹凸）"
+
+#: fission180/appearance_edit_ui.py
+msgid "renderer only"
+msgstr "仅渲染器"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/appearance_map_ui.py
+#: fission180/coil_ui.py
+#: fission180/form_edit_ui.py
+msgid "Rotation"
+msgstr "旋转"
+
+#: fission180/appearance_edit_ui.py
+msgid "Roughness map"
+msgstr "粗糙度贴图"
+
+#: fission180/appearance_edit_ui.py
+#: fission180/appearance_map_ui.py
+msgctxt "how large the picture on a surface is"
+msgid "Scale"
+msgstr "缩放"
+
+#: fission180/appearance_edit_ui.py
+msgid "Scale and Rotation turn and size a pattern: this look has none."
+msgstr "“缩放”和“旋转”用于调整图案的大小和角度：此外观没有图案。"
+
+#: fission180/appearance_edit_ui.py
+msgid "See-through"
+msgstr "透明度"
+
+#: fission180/appearance_edit_ui.py
+msgid "Shine"
+msgstr "光泽"
+
+#: fission180/appearance_edit_ui.py
+msgid "Type a colour as #RRGGBB (for example #FF6FB5)."
+msgstr "请以 #RRGGBB 形式输入颜色（例如 #FF6FB5）。"
+
+#: fission180/appearance_library.py
+msgid "ABS, black"
+msgstr "ABS（黑色）"
+
+#: fission180/appearance_library.py
+msgid "ABS, blue"
+msgstr "ABS（蓝色）"
+
+#: fission180/appearance_library.py
+msgid "ABS, green"
+msgstr "ABS（绿色）"
+
+#: fission180/appearance_library.py
+msgid "ABS, grey"
+msgstr "ABS（灰色）"
+
+#: fission180/appearance_library.py
+msgid "ABS, red"
+msgstr "ABS（红色）"
+
+#: fission180/appearance_library.py
+msgid "ABS, textured black"
+msgstr "ABS（黑色纹理）"
+
+#: fission180/appearance_library.py
+msgid "ABS, white"
+msgstr "ABS（白色）"
+
+#: fission180/appearance_library.py
+msgid "ABS, yellow"
+msgstr "ABS（黄色）"
+
+#: fission180/appearance_library.py
+msgid "Acetal, white"
+msgstr "聚甲醛（白色）"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, blue tint"
+msgstr "亚克力（透明蓝色）"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, clear"
+msgstr "亚克力（透明）"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, red tint"
+msgstr "亚克力（透明红色）"
+
+#: fission180/appearance_library.py
+msgid "Acrylic, smoke"
+msgstr "亚克力（烟灰色）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized black"
+msgstr "铝（黑色阳极氧化）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized blue"
+msgstr "铝（蓝色阳极氧化）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized clear"
+msgstr "铝（本色阳极氧化）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized gold"
+msgstr "铝（金色阳极氧化）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized green"
+msgstr "铝（绿色阳极氧化）"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, anodized orange"
+msgstr "铝（橙色阳极氧化）"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, anodized purple"
+msgstr "铝（紫色阳极氧化）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Aluminium, anodized red"
+msgstr "铝（红色阳极氧化）"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, brushed"
+msgstr "铝（拉丝）"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, cast"
+msgstr "铝（铸造）"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, polished"
+msgstr "铝（抛光）"
+
+#: fission180/appearance_library.py
+msgid "Aluminium, satin"
+msgstr "铝（缎面）"
+
+#: fission180/appearance_library.py
+msgctxt "the wood"
+msgid "Ash"
+msgstr "白蜡木"
+
+#: fission180/appearance_library.py
+msgid "Baked dough"
+msgstr "烤面团"
+
+#: fission180/appearance_library.py
+msgid "Bamboo"
+msgstr "竹"
+
+#: fission180/appearance_library.py
+msgid "Beech"
+msgstr "山毛榉木"
+
+#: fission180/appearance_library.py
+msgid "Birch"
+msgstr "桦木"
+
+#: fission180/appearance_library.py
+#: fission180/manufacture_core.py
+#: fission180/material.py
+msgid "Brass"
+msgstr "黄铜"
+
+#: fission180/appearance_library.py
+msgid "Brass, brushed"
+msgstr "黄铜（拉丝）"
+
+#: fission180/appearance_library.py
+msgid "Brass, polished"
+msgstr "黄铜（抛光）"
+
+#: fission180/appearance_library.py
+msgid "Brass, satin"
+msgstr "黄铜（缎面）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Bronze"
+msgstr "青铜"
+
+#: fission180/appearance_library.py
+msgid "Bronze, aged"
+msgstr "青铜（做旧）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Carbon Fibre"
+msgstr "碳纤维"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, forged"
+msgstr "碳纤维（锻造）"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, matte"
+msgstr "碳纤维（哑光）"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, plain weave"
+msgstr "碳纤维（平纹）"
+
+#: fission180/appearance_library.py
+msgid "Carbon fibre, twill"
+msgstr "碳纤维（斜纹）"
+
+#: fission180/appearance_library.py
+msgid "Cardboard"
+msgstr "纸板"
+
+#: fission180/appearance_library.py
+msgid "Ceramic"
+msgstr "陶瓷"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, black glazed"
+msgstr "陶瓷（黑釉）"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, blue glazed"
+msgstr "陶瓷（蓝釉）"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, matte white"
+msgstr "陶瓷（哑光白色）"
+
+#: fission180/appearance_library.py
+msgid "Ceramic, white glazed"
+msgstr "陶瓷（白釉）"
+
+#: fission180/appearance_library.py
+msgctxt "the wood"
+msgid "Cherry"
+msgstr "樱桃木"
+
+#: fission180/appearance_library.py
+msgid "Chrome"
+msgstr "铬"
+
+#: fission180/appearance_library.py
+msgid "Chrome, black"
+msgstr "铬（黑色）"
+
+#: fission180/appearance_library.py
+msgid "Clear plastic"
+msgstr "透明塑料"
+
+#: fission180/appearance_library.py
+msgid "Cloth, black"
+msgstr "织物（黑色）"
+
+#: fission180/appearance_library.py
+msgid "Cloth, blue"
+msgstr "织物（蓝色）"
+
+#: fission180/appearance_library.py
+msgid "Cloth, canvas"
+msgstr "织物（帆布）"
+
+#: fission180/appearance_library.py
+msgid "Cloth, denim"
+msgstr "织物（牛仔布）"
+
+#: fission180/appearance_library.py
+msgid "Cloth, grey"
+msgstr "织物（灰色）"
+
+#: fission180/appearance_library.py
+msgid "Cloth, red"
+msgstr "织物（红色）"
+
+#: fission180/appearance_library.py
+msgid "Cloth, white"
+msgstr "织物（白色）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Concrete"
+msgstr "混凝土"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgctxt "the metal"
+msgid "Copper"
+msgstr "铜"
+
+#: fission180/appearance_library.py
+msgid "Copper, patina"
+msgstr "铜（铜绿）"
+
+#: fission180/appearance_library.py
+msgid "Copper, polished"
+msgstr "铜（抛光）"
+
+#: fission180/appearance_library.py
+msgid "Cork"
+msgstr "软木"
+
+#: fission180/appearance_library.py
+msgid "Display, lit"
+msgstr "显示屏（点亮）"
+
+#: fission180/appearance_library.py
+msgid "Ebony"
+msgstr "乌木"
+
+#: fission180/appearance_library.py
+msgid "Emissive"
+msgstr "发光"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Fibreglass"
+msgstr "玻璃纤维"
+
+#: fission180/appearance_library.py
+msgid "Foam, black"
+msgstr "泡沫（黑色）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Glass"
+msgstr "玻璃"
+
+#: fission180/appearance_library.py
+msgid "Glass, amber"
+msgstr "玻璃（琥珀色）"
+
+#: fission180/appearance_library.py
+msgid "Glass, blue tint"
+msgstr "玻璃（透明蓝色）"
+
+#: fission180/appearance_library.py
+msgid "Glass, clear"
+msgstr "玻璃（透明）"
+
+#: fission180/appearance_library.py
+msgid "Glass, frosted"
+msgstr "玻璃（磨砂）"
+
+#: fission180/appearance_library.py
+msgid "Glass, green tint"
+msgstr "玻璃（透明绿色）"
+
+#: fission180/appearance_library.py
+msgid "Glass, red tint"
+msgstr "玻璃（透明红色）"
+
+#: fission180/appearance_library.py
+msgid "Glass, smoke"
+msgstr "玻璃（烟灰色）"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, black"
+msgstr "亮光塑料（黑色）"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, blue"
+msgstr "亮光塑料（蓝色）"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, brown"
+msgstr "亮光塑料（棕色）"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, green"
+msgstr "亮光塑料（绿色）"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, grey"
+msgstr "亮光塑料（灰色）"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, orange"
+msgstr "亮光塑料（橙色）"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, pink"
+msgstr "亮光塑料（粉色）"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, purple"
+msgstr "亮光塑料（紫色）"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, red"
+msgstr "亮光塑料（红色）"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, white"
+msgstr "亮光塑料（白色）"
+
+#: fission180/appearance_library.py
+msgid "Glossy plastic, yellow"
+msgstr "亮光塑料（黄色）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Gold"
+msgstr "金"
+
+#: fission180/appearance_library.py
+msgid "Gold, polished"
+msgstr "金（抛光）"
+
+#: fission180/appearance_library.py
+msgid "Gold, rose"
+msgstr "金（玫瑰金）"
+
+#: fission180/appearance_library.py
+msgid "Granite"
+msgstr "花岗岩"
+
+#: fission180/appearance_library.py
+msgid "Ice"
+msgstr "冰"
+
+#: fission180/appearance_library.py
+msgid "Icing, pink"
+msgstr "糖霜（粉色）"
+
+#: fission180/appearance_library.py
+msgid "Iron, cast"
+msgstr "铸铁"
+
+#: fission180/appearance_library.py
+msgid "Iron, wrought"
+msgstr "锻铁"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgctxt "the metal"
+msgid "Lead"
+msgstr "铅"
+
+#: fission180/appearance_library.py
+msgid "Leather and Cloth"
+msgstr "皮革和织物"
+
+#: fission180/appearance_library.py
+msgid "Leather, black"
+msgstr "皮革（黑色）"
+
+#: fission180/appearance_library.py
+msgid "Leather, brown"
+msgstr "皮革（棕色）"
+
+#: fission180/appearance_library.py
+msgid "Leather, pebbled brown"
+msgstr "皮革（棕色荔枝纹）"
+
+#: fission180/appearance_library.py
+msgid "Leather, red"
+msgstr "皮革（红色）"
+
+#: fission180/appearance_library.py
+msgid "Leather, tan"
+msgstr "皮革（棕褐色）"
+
+#: fission180/appearance_library.py
+msgid "Leather, white"
+msgstr "皮革（白色）"
+
+#: fission180/appearance_library.py
+msgid "LED, blue"
+msgstr "LED（蓝色）"
+
+#: fission180/appearance_library.py
+msgid "LED, green"
+msgstr "LED（绿色）"
+
+#: fission180/appearance_library.py
+msgid "LED, orange"
+msgstr "LED（橙色）"
+
+#: fission180/appearance_library.py
+msgid "LED, red"
+msgstr "LED（红色）"
+
+#: fission180/appearance_library.py
+msgid "LED, warm white"
+msgstr "LED（暖白色）"
+
+#: fission180/appearance_library.py
+msgid "LED, white"
+msgstr "LED（白色）"
+
+#: fission180/appearance_library.py
+msgid "LED, yellow"
+msgstr "LED（黄色）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Magnesium"
+msgstr "镁"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Mahogany"
+msgstr "桃花心木"
+
+#: fission180/appearance_library.py
+msgid "Maple"
+msgstr "枫木"
+
+#: fission180/appearance_library.py
+msgid "Marble, black"
+msgstr "大理石（黑色）"
+
+#: fission180/appearance_library.py
+msgid "Marble, white"
+msgstr "大理石（白色）"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, black"
+msgstr "哑光塑料（黑色）"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, blue"
+msgstr "哑光塑料（蓝色）"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, green"
+msgstr "哑光塑料（绿色）"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, grey"
+msgstr "哑光塑料（灰色）"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, orange"
+msgstr "哑光塑料（橙色）"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, red"
+msgstr "哑光塑料（红色）"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, white"
+msgstr "哑光塑料（白色）"
+
+#: fission180/appearance_library.py
+msgid "Matte plastic, yellow"
+msgstr "哑光塑料（黄色）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Metal"
+msgstr "金属"
+
+#: fission180/appearance_library.py
+msgid "Metal, knurled"
+msgstr "金属（滚花）"
+
+#: fission180/appearance_library.py
+msgid "Metal, tread plate"
+msgstr "金属（花纹板）"
+
+#: fission180/appearance_library.py
+msgctxt "a material: what a looking glass is made of"
+msgid "Mirror"
+msgstr "镜面玻璃"
+
+#: fission180/appearance_library.py
+msgid "Modelling clay, grey"
+msgstr "橡皮泥（灰色）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Nickel"
+msgstr "镍"
+
+#: fission180/appearance_library.py
+msgid "Nylon, black"
+msgstr "尼龙（黑色）"
+
+#: fission180/appearance_library.py
+msgid "Nylon, natural"
+msgstr "尼龙（本色）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Oak"
+msgstr "橡木"
+
+#: fission180/appearance_library.py
+msgid "Oak, dark stain"
+msgstr "橡木（深色染色）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+#: fission180/my_library_core.py
+msgid "Other"
+msgstr "其他"
+
+#: fission180/appearance_library.py
+msgid "Paint"
+msgstr "油漆"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss black"
+msgstr "油漆（亮光黑色）"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss blue"
+msgstr "油漆（亮光蓝色）"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss green"
+msgstr "油漆（亮光绿色）"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss orange"
+msgstr "油漆（亮光橙色）"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss red"
+msgstr "油漆（亮光红色）"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss white"
+msgstr "油漆（亮光白色）"
+
+#: fission180/appearance_library.py
+msgid "Paint, gloss yellow"
+msgstr "油漆（亮光黄色）"
+
+#: fission180/appearance_library.py
+msgid "Paint, matte black"
+msgstr "油漆（哑光黑色）"
+
+#: fission180/appearance_library.py
+msgid "Paint, matte grey"
+msgstr "油漆（哑光灰色）"
+
+#: fission180/appearance_library.py
+msgid "Paint, matte white"
+msgstr "油漆（哑光白色）"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic black"
+msgstr "油漆（金属黑色）"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic blue"
+msgstr "油漆（金属蓝色）"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic gold"
+msgstr "油漆（金属金色）"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic green"
+msgstr "油漆（金属绿色）"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic red"
+msgstr "油漆（金属红色）"
+
+#: fission180/appearance_library.py
+msgid "Paint, metallic silver"
+msgstr "油漆（金属银色）"
+
+#: fission180/appearance_library.py
+msgid "Paint, primer grey"
+msgstr "油漆（灰色底漆）"
+
+#: fission180/appearance_library.py
+msgid "Paper, white"
+msgstr "纸（白色）"
+
+#: fission180/appearance_library.py
+msgid "PEEK, natural"
+msgstr "PEEK（本色）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Pine"
+msgstr "松木"
+
+#: fission180/appearance_library.py
+msgid "PLA, grey"
+msgstr "PLA（灰色）"
+
+#: fission180/appearance_library.py
+msgid "PLA, white"
+msgstr "PLA（白色）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Plastic"
+msgstr "塑料"
+
+#: fission180/appearance_library.py
+msgid "Plywood"
+msgstr "胶合板"
+
+#: fission180/appearance_library.py
+msgid "Polycarbonate, clear"
+msgstr "聚碳酸酯（透明）"
+
+#: fission180/appearance_library.py
+msgid "Polystyrene foam"
+msgstr "聚苯乙烯泡沫"
+
+#: fission180/appearance_library.py
+msgid "Polystyrene foam, blue"
+msgstr "聚苯乙烯泡沫（蓝色）"
+
+#: fission180/appearance_library.py
+msgid "Porcelain"
+msgstr "瓷"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, black"
+msgstr "粉末涂层（黑色）"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, blue"
+msgstr "粉末涂层（蓝色）"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, green"
+msgstr "粉末涂层（绿色）"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, grey"
+msgstr "粉末涂层（灰色）"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, orange"
+msgstr "粉末涂层（橙色）"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, red"
+msgstr "粉末涂层（红色）"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, white"
+msgstr "粉末涂层（白色）"
+
+#: fission180/appearance_library.py
+msgid "Powder coat, yellow"
+msgstr "粉末涂层（黄色）"
+
+#: fission180/appearance_library.py
+msgid "PTFE, white"
+msgstr "PTFE（白色）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Rubber"
+msgstr "橡胶"
+
+#: fission180/appearance_library.py
+msgid "Rubber, black"
+msgstr "橡胶（黑色）"
+
+#: fission180/appearance_library.py
+msgid "Rubber, blue"
+msgstr "橡胶（蓝色）"
+
+#: fission180/appearance_library.py
+msgid "Rubber, grey"
+msgstr "橡胶（灰色）"
+
+#: fission180/appearance_library.py
+msgid "Rubber, hard"
+msgstr "橡胶（硬）"
+
+#: fission180/appearance_library.py
+msgid "Rubber, red"
+msgstr "橡胶（红色）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Rubber, soft"
+msgstr "橡胶（软）"
+
+#: fission180/appearance_library.py
+msgid "Rubber, textured"
+msgstr "橡胶（纹理）"
+
+#: fission180/appearance_library.py
+msgid "Rubber, white"
+msgstr "橡胶（白色）"
+
+#: fission180/appearance_library.py
+msgid "Sandstone"
+msgstr "砂岩"
+
+#: fission180/appearance_library.py
+msgid "Silicone, clear"
+msgstr "硅胶（透明）"
+
+#: fission180/appearance_library.py
+msgid "Silicone, red"
+msgstr "硅胶（红色）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Silver"
+msgstr "银"
+
+#: fission180/appearance_library.py
+msgid "Slate"
+msgstr "板岩"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel mesh, square large"
+msgstr "不锈钢网（大方孔）"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel mesh, square small"
+msgstr "不锈钢网（小方孔）"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, brushed"
+msgstr "不锈钢（拉丝）"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, brushed long"
+msgstr "不锈钢（长纹拉丝）"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, polished"
+msgstr "不锈钢（抛光）"
+
+#: fission180/appearance_library.py
+msgid "Stainless steel, satin"
+msgstr "不锈钢（缎面）"
+
+#: fission180/appearance_library.py
+msgid "Steel, black oxide"
+msgstr "钢（发黑）"
+
+#: fission180/appearance_library.py
+msgid "Steel, blued"
+msgstr "钢（发蓝）"
+
+#: fission180/appearance_library.py
+msgid "Steel, brushed"
+msgstr "钢（拉丝）"
+
+#: fission180/appearance_library.py
+msgid "Steel, galvanized"
+msgstr "钢（镀锌）"
+
+#: fission180/appearance_library.py
+msgid "Steel, polished"
+msgstr "钢（抛光）"
+
+#: fission180/appearance_library.py
+msgid "Steel, rusty"
+msgstr "钢（生锈）"
+
+#: fission180/appearance_library.py
+msgid "Steel, satin"
+msgstr "钢（缎面）"
+
+#: fission180/appearance_library.py
+msgid "Stone"
+msgstr "石材"
+
+#: fission180/appearance_library.py
+msgid "Teak"
+msgstr "柚木"
+
+#: fission180/appearance_library.py
+msgid "Terracotta"
+msgstr "赤陶"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+#: fission180/simulation_core.py
+msgid "Titanium"
+msgstr "钛"
+
+#: fission180/appearance_library.py
+msgid "Titanium, polished"
+msgstr "钛（抛光）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Tungsten"
+msgstr "钨"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgctxt "the wood"
+msgid "Walnut"
+msgstr "胡桃木"
+
+#: fission180/appearance_library.py
+msgid "Water"
+msgstr "水"
+
+#: fission180/appearance_library.py
+msgid "Wax"
+msgstr "蜡"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Wood"
+msgstr "木材"
+
+#: fission180/appearance_library.py
+msgid "Wood, dark"
+msgstr "木材（深色）"
+
+#: fission180/appearance_library.py
+msgid "Wood, light"
+msgstr "木材（浅色）"
+
+#: fission180/appearance_library.py
+#: fission180/material.py
+msgid "Zinc"
+msgstr "锌"
+
+#: fission180/appearance_map_ui.py
+msgid "Automatic and Box work out the direction of each face themselves"
+msgstr "“自动”和“长方体”会自行确定每个面的方向"
+
+#: fission180/appearance_map_ui.py
+msgid "Automatic, no offset, no turn, 100 %"
+msgstr "自动，无偏移，无旋转，100%"
+
+#: fission180/appearance_map_ui.py
+#: fission180/form_edit_ui.py
+#: fission180/insert_ui.py
+#: fission180/measure_ui.py
+msgid "Body"
+msgstr "实体"
+
+#: fission180/appearance_map_ui.py
+msgid "Click the body first."
+msgstr "请先单击实体。"
+
+#: fission180/appearance_map_ui.py
+msgid "Click the body whose pattern to place (or Cancel)."
+msgstr "单击要放置图案的实体（或“取消”）。"
+
+#: fission180/appearance_map_ui.py
+msgid "Click the body whose pattern to place."
+msgstr "单击要放置图案的实体。"
+
+#: fission180/appearance_map_ui.py
+msgid "Offset U"
+msgstr "偏移 U"
+
+#: fission180/appearance_map_ui.py
+msgid "Offset V"
+msgstr "偏移 V"
+
+#: fission180/appearance_map_ui.py
+msgid "Place the pattern of a textured look on a body: projection, axis, offset, rotation and scale"
+msgstr "在实体上放置带纹理外观的图案：投影、轴、偏移、旋转和缩放"
+
+#: fission180/appearance_map_ui.py
+#: fission180/drawing_settings_ui.py
+#: fission180/drawing_ui.py
+msgid "Projection"
+msgstr "投影"
+
+#: fission180/appearance_map_ui.py
+#: fission180/command_options.py
+#: fission180/insert_ui.py
+#: fission180/mesh_move_ui.py
+msgid "Reset"
+msgstr "重置"
+
+#: fission180/appearance_map_ui.py
+#: fission180/browser_core.py
+#: fission180/ribbon_config.py
+msgid "Texture Map Controls"
+msgstr "纹理贴图控制"
+
+#: fission180/appearance_map_ui.py
+msgid "The body is gone. Click the body whose pattern to place."
+msgstr "该实体已不存在。请单击要放置图案的实体。"
+
+#: fission180/appearance_map_ui.py
+msgid "{body}'s look has no pattern any more, so there is nothing to place."
+msgstr "“{body}”的外观已没有图案，因此没有可放置的内容。"
+
+#: fission180/appearance_map_ui.py
+msgid "{body}'s look has no pattern, so there is nothing to see yet. Give it a textured look first (Appearance: a wood, leather, brushed metal, carbon fibre...)."
+msgstr "“{body}”的外观没有图案，因此尚无可见效果。请先为其指定带纹理的外观（“外观”：木材、皮革、拉丝金属、碳纤维...）。"
+
+#: fission180/appearance_map_ui.py
+msgid "⚠ That is not a body: click a body."
+msgstr "⚠ 该对象不是实体：请单击实体。"
+
+#: fission180/appearance_mapping.py
+#: fission180/fillet_ui.py
+#: fission180/offset_type.py
+#: fission180/plastic_snap_core.py
+msgid "Automatic"
+msgstr "自动"
+
+#: fission180/appearance_mapping.py
+msgctxt "how a picture is laid on a body"
+msgid "Box"
+msgstr "长方体"
+
+#: fission180/appearance_mapping.py
+msgid "Cylindrical"
+msgstr "圆柱"
+
+#: fission180/appearance_mapping.py
+msgid "Planar"
+msgstr "平面"
+
+#: fission180/appearance_mapping.py
+msgid "Spherical"
+msgstr "球面"
+
+#: fission180/appearance_textures.py
+msgid "Brushed, long"
+msgstr "拉丝（长纹）"
+
+#: fission180/appearance_textures.py
+msgid "Brushed, short"
+msgstr "拉丝（短纹）"
+
+#: fission180/appearance_textures.py
+msgid "Carbon weave, plain"
+msgstr "碳纤维编织（平纹）"
+
+#: fission180/appearance_textures.py
+msgid "Carbon weave, twill"
+msgstr "碳纤维编织（斜纹）"
+
+#: fission180/appearance_textures.py
+msgid "Foam beads"
+msgstr "泡沫颗粒"
+
+#: fission180/appearance_textures.py
+msgid "Knurled"
+msgstr "滚花"
+
+#: fission180/appearance_textures.py
+msgid "Leather, fine"
+msgstr "皮革（细纹）"
+
+#: fission180/appearance_textures.py
+msgid "Leather, pebbled"
+msgstr "皮革（荔枝纹）"
+
+#: fission180/appearance_textures.py
+msgid "Mesh, large squares"
+msgstr "网（大方孔）"
+
+#: fission180/appearance_textures.py
+msgid "Mesh, small squares"
+msgstr "网（小方孔）"
+
+#: fission180/appearance_textures.py
+msgid "Metallic flake"
+msgstr "金属闪片"
+
+#: fission180/appearance_textures.py
+msgid "Mottled"
+msgstr "斑驳"
+
+#: fission180/appearance_textures.py
+msgid "Speckled"
+msgstr "斑点"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, fine"
+msgstr "木纹（细纹）"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, open"
+msgstr "木纹（粗纹）"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, softwood"
+msgstr "木纹（针叶木）"
+
+#: fission180/appearance_textures.py
+msgid "Wood grain, wavy"
+msgstr "木纹（波浪纹）"
+
+#: fission180/appearance_textures.py
+msgid "Woven cloth"
+msgstr "编织布"
+
+#: fission180/appearance_ui.py
+msgid "(remove)"
+msgstr "（移除）"
+
+#: fission180/appearance_ui.py
+msgid "<b>Custom</b>"
+msgstr "<b>自定义</b>"
+
+#: fission180/appearance_ui.py
+#: fission180/material_ui.py
+msgid "<b>In This Design</b>"
+msgstr "<b>此设计中</b>"
+
+#: fission180/appearance_ui.py
+msgid "<b>Keep</b>: those faces keep their looks over {look}. <b>Remove</b>: the whole body gets it."
+msgstr "<b>保留</b>：这些面保留其外观，不使用“{look}”。<b>移除</b>：整个实体使用该外观。"
+
+#: fission180/appearance_ui.py
+#: fission180/material_ui.py
+msgid "<b>Library</b>"
+msgstr "<b>库</b>"
+
+#: fission180/appearance_ui.py
+msgid "a face of {body}"
+msgstr "“{body}”的一个面"
+
+#: fission180/appearance_ui.py
+msgid "a face of {body}: its own look taken away"
+msgstr "“{body}”的一个面：已移除其自身的外观"
+
+#: fission180/appearance_ui.py
+msgid "a face of {body}: that face has no look of its own"
+msgstr "“{body}”的一个面：该面没有自己的外观"
+
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Add to Favorites"
+msgstr "添加到收藏夹"
+
+#: fission180/appearance_ui.py
+msgctxt "every look or material"
+msgid "All"
+msgstr "全部"
+
+#: fission180/appearance_ui.py
+msgid "Answer the question first: Keep (the faces keep their looks), Remove (the whole body gets the new look) or Cancel."
+msgstr "请先回答问题：“保留”（面保留其外观）、“移除”（整个实体使用新外观）或“取消”。"
+
+#: fission180/appearance_ui.py
+#: fission180/browser_core.py
+#: fission180/configurations.py
+#: fission180/materials_ui.py
+msgid "Appearance"
+msgstr "外观"
+
+#: fission180/appearance_ui.py
+msgid "Apply To"
+msgstr "应用到"
+
+#: fission180/appearance_ui.py
+msgid "Bodies/Components"
+msgstr "实体/零部件"
+
+#: fission180/appearance_ui.py
+#: fission180/browser_ui.py
+#: fission180/command_options.py
+#: fission180/delete_ui.py
+msgid "Cancel"
+msgstr "取消"
+
+#: fission180/appearance_ui.py
+msgid "Click a body to take its Appearance away (its material's look shows)."
+msgstr "单击实体以移除其外观（将显示其材料的外观）。"
+
+#: fission180/appearance_ui.py
+msgid "Click a face to take its own look away."
+msgstr "单击面以移除其自身的外观。"
+
+#: fission180/appearance_ui.py
+msgid "Click bodies (or faces) to give them this look."
+msgstr "单击实体（或面）以指定此外观。"
+
+#: fission180/appearance_ui.py
+#: fission180/drawing_menu_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/generative_browser.py
+msgid "Edit"
+msgstr "编辑"
+
+#: fission180/appearance_ui.py
+#: fission180/delete_ui.py
+#: fission180/draft_ui.py
+#: fission180/emboss_ui.py
+msgid "Faces"
+msgstr "面"
+
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Favorites"
+msgstr "收藏夹"
+
+#: fission180/appearance_ui.py
+msgid "Give bodies or faces a look: metals, plastics, woods, paints, glass, leather, carbon fibre or any colour"
+msgstr "为实体或面指定外观：金属、塑料、木材、油漆、玻璃、皮革、碳纤维或任意颜色"
+
+#: fission180/appearance_ui.py
+#: fission180/generative_browser.py
+#: fission180/generative_panels.py
+#: fission180/generative_ui.py
+msgid "Keep"
+msgstr "保留"
+
+#: fission180/appearance_ui.py
+#: fission180/prefs_core.py
+msgid "Look"
+msgstr "外观"
+
+#: fission180/appearance_ui.py
+msgid "No favourites yet: right-click a look > Add to Favorites."
+msgstr "尚无收藏：右键单击外观并选择“添加到收藏夹”。"
+
+#: fission180/appearance_ui.py
+msgid "No look called \"{name}\" in {category}. Try fewer letters, or All."
+msgstr "“{category}”中没有名为“{name}”的外观。请尝试输入较少的字符，或选择“全部”。"
+
+#: fission180/appearance_ui.py
+msgid "None yet: right-click a look of the design > Add to Favorites."
+msgstr "尚无收藏：右键单击设计中的外观并选择“添加到收藏夹”。"
+
+#: fission180/appearance_ui.py
+msgid "not on anything"
+msgstr "未使用"
+
+#: fission180/appearance_ui.py
+msgid "Nothing changes"
+msgstr "不做任何更改"
+
+#: fission180/appearance_ui.py
+msgid "Pick a look first (click one), then click."
+msgstr "请先选择外观（单击一个外观），然后再单击对象。"
+
+#: fission180/appearance_ui.py
+msgid "Pick a look for the selection."
+msgstr "为所选对象选择外观。"
+
+#: fission180/appearance_ui.py
+msgid "Pick a look, then click bodies (or faces) to give them that look (or drag it onto them)."
+msgstr "选择外观，然后单击实体（或面）以指定该外观（或将外观拖到其上）。"
+
+#: fission180/appearance_ui.py
+msgid "Pick a look, then click bodies (or faces)."
+msgstr "选择外观，然后单击实体（或面）。"
+
+#: fission180/appearance_ui.py
+msgid "Pick this colour as the look"
+msgstr "选择此颜色作为外观"
+
+#: fission180/appearance_ui.py
+msgctxt "answer to a question: the faces lose their own looks"
+msgid "Remove"
+msgstr "移除"
+
+#: fission180/appearance_ui.py
+#: fission180/materials_ui.py
+msgid "Remove from Favorites"
+msgstr "从收藏夹移除"
+
+#: fission180/appearance_ui.py
+#: fission180/electronics_library_panels.py
+#: fission180/hardware_ui.py
+#: fission180/material_ui.py
+msgid "Search"
+msgstr "搜索"
+
+#: fission180/appearance_ui.py
+msgid "Select Objects Applied To"
+msgstr "选择已应用的对象"
+
+#: fission180/appearance_ui.py
+msgid "Take a look away again: click a body to show its material's look, or (Apply To Faces) a face to show the body's look"
+msgstr "移除外观：单击实体以显示其材料的外观，或（“应用到”设为“面”时）单击面以显示实体的外观"
+
+#: fission180/appearance_ui.py
+msgid "the body"
+msgstr "实体"
+
+#: fission180/appearance_ui.py
+msgid "The looks in this design. Drag a look from the library onto one of them to replace it everywhere it is used."
+msgstr "此设计中的外观。将库中的外观拖到其中一个外观上，可在所有使用处将其替换。"
+
+#: fission180/appearance_ui.py
+msgid "The whole body gets the new look"
+msgstr "整个实体使用新外观"
+
+#: fission180/appearance_ui.py
+msgid "Those faces keep their looks over the new one"
+msgstr "这些面保留其外观，不使用新外观"
+
+#: fission180/appearance_ui.py
+msgid "Type a colour as #RRGGBB, then Enter"
+msgstr "以 #RRGGBB 形式输入颜色，然后按 Enter"
+
+#: fission180/appearance_ui.py
+msgid "Type part of a name (\"oak\", \"anod red\"): the list shows the matches"
+msgstr "输入名称的一部分（\"oak\"、\"anod red\"）：列表会显示匹配项"
+
+#: fission180/appearance_ui.py
+#: fission180/electronics_library_panels.py
+msgid "Use"
+msgstr "使用"
+
+#: fission180/appearance_ui.py
+msgid "{bodies}: nothing changed"
+msgstr "{bodies}：未做任何更改"
+
+#: fission180/appearance_ui.py
+msgid "{bodies}: {look} (the faces keep their looks)"
+msgstr "{bodies}：“{look}”（面保留其外观）"
+
+#: fission180/appearance_ui.py
+msgid "{body} has no Appearance of its own"
+msgstr "“{body}”没有自己的外观"
+
+#: fission180/appearance_ui.py
+msgid "{body} has {n} face with a look of its own."
+msgid_plural "{body} has {n} faces with a look of their own."
+msgstr[0] "“{body}”有 {n} 个面具有自己的外观。"
+
+#: fission180/appearance_ui.py
+msgid "{body}: Appearance taken away"
+msgstr "“{body}”：已移除外观"
+
+#: fission180/appearance_ui.py
+msgid "{component}: {look} on {n} body"
+msgid_plural "{component}: {look} on {n} bodies"
+msgstr[0] "零部件“{component}”：“{look}”已应用于 {n} 个实体"
+
+#: fission180/appearance_ui.py
+msgid "{look} deleted"
+msgstr "已删除“{look}”"
+
+#: fission180/appearance_ui.py
+msgid "{look} deleted (taken off {bodies})"
+msgstr "已删除“{look}”（已从 {bodies} 移除）"
+
+#: fission180/appearance_ui.py
+msgid "{look} is not on anything"
+msgstr "“{look}”未使用"
+
+#: fission180/appearance_ui.py
+msgid "{look} is on {bodies}"
+msgstr "“{look}”用于 {bodies}"
+
+#: fission180/appearance_ui.py
+msgid "{look} made: it is in In This Design"
+msgstr "已创建“{look}”：位于“此设计中”"
+
+#: fission180/appearance_ui.py
+msgid "{look} was not on anything: nothing to replace"
+msgstr "“{look}”未使用：没有可替换的内容"
+
+#: fission180/appearance_ui.py
+msgid "{look}: added to Favorites"
+msgstr "“{look}”：已添加到收藏夹"
+
+#: fission180/appearance_ui.py
+msgid "{look}: removed from Favorites"
+msgstr "“{look}”：已从收藏夹移除"
+
+#: fission180/appearance_ui.py
+msgid "{n} body ({bodies}) has faces with looks of its own."
+msgid_plural "{n} bodies ({bodies}) have faces with looks of their own."
+msgstr[0] "{n} 个实体（{bodies}）中有些面具有自己的外观。"
+
+#: fission180/appearance_ui.py
+#: fission180/delete_ui.py
+#: fission180/draft_ui.py
+#: fission180/form_edit_ui.py
+msgid "{n} face"
+msgid_plural "{n} faces"
+msgstr[0] "{n} 个面"
+
+#: fission180/appearance_ui.py
+msgid "{n} look"
+msgid_plural "{n} looks"
+msgstr[0] "{n} 个外观"
+
+#: fission180/appearance_ui.py
+msgid "{old} replaced by {new} on {n} body"
+msgid_plural "{old} replaced by {new} on {n} bodies"
+msgstr[0] "已在 {n} 个实体上将“{old}”替换为“{new}”"
+
+#: fission180/appearance_ui.py
+msgid "{old} replaced by {new} on {n} body ({faces})"
+msgid_plural "{old} replaced by {new} on {n} bodies ({faces})"
+msgstr[0] "已在 {n} 个实体（{faces}）上将“{old}”替换为“{new}”"
+
+#: fission180/appearance_ui.py
+msgid "⚠ Apply To is Faces: click a face in the 3D view, or set Apply To to Bodies/Components to give the whole body the look. No look was changed."
+msgstr "⚠ “应用到”设为“面”：请在 3D 视图中单击面，或将“应用到”设为“实体/零部件”以将外观应用于整个实体。未更改任何外观。"
+
+#: fission180/appearance_ui.py
+msgid "⚠ Apply To is Faces: drop the look on a face in the 3D view. A row of the browser is a whole body. No look was changed."
+msgstr "⚠ “应用到”设为“面”：请将外观拖放到 3D 视图中的面。浏览器中的一行代表整个实体。未更改任何外观。"
+
+#: fission180/appearance_ui.py
+msgid "⚠ Drop the look on a body or a face: nothing was there."
+msgstr "⚠ 请将外观拖放到实体或面上：该处没有任何对象。"
+
+#: fission180/appearance_ui.py
+msgid "⚠ Drop the look on a body's or a component's row (or on the part in the 3D view): that row has no body."
+msgstr "⚠ 请将外观拖放到实体或零部件所在的行（或 3D 视图中的零件）：该行没有实体。"
+
+#: fission180/appearance_ui.py
+msgid "⚠ Drop the look on a look under In This Design to replace that one everywhere."
+msgstr "⚠ 请将外观拖放到“此设计中”下的某个外观上，以在所有使用处将其替换。"
+
+#: fission180/appearance_ui.py
+msgid "⚠ That face is no longer on the body as it is now: click the body itself."
+msgstr "⚠ 该面已不在当前的实体上：请单击实体本身。"
+
+#: fission180/appearance_ui.py
+msgid "⚠ That is not a body: looks go on bodies and their faces. No look was changed."
+msgstr "⚠ 该对象不是实体：外观只能应用于实体及其面。未更改任何外观。"
+
+#: fission180/appearance_ui.py
+msgid "⚠ That is not a body: there is no look to take away."
+msgstr "⚠ 该对象不是实体：没有可移除的外观。"
+
+#: fission180/appearance_ui.py
+msgid "⚠ That landed on an edge, not on a face, and no look was changed. Drop (or click) inside the face; zoom in when the face is small."
+msgstr "⚠ 落点在边上，而不在面上，未更改任何外观。请拖放到面内（或在面内单击）；如果面较小，请放大视图。"
+
+#: fission180/appearance_ui.py
+msgid "⚠ Type a colour as #RRGGBB (for example #3366CC)."
+msgstr "⚠ 请以 #RRGGBB 形式输入颜色（例如 #3366CC）。"
+
+#: fission180/appearance_ui.py
+msgid "⚠ {obj} is not a body: looks go on bodies and their faces. No look was changed."
+msgstr "⚠ “{obj}”不是实体：外观只能应用于实体及其面。未更改任何外观。"
+
+#: fission180/appearance_ui.py
+msgid "⚠ {obj} is not a body: there is no look to take away."
+msgstr "⚠ “{obj}”不是实体：没有可移除的外观。"
+
+#: fission180/decal.py
+#: fission180/insert.py
+#: fission180/step_import.py
+msgid "(no file)"
+msgstr "（无文件）"
+
+#: fission180/decal.py
+msgid "Choose a PNG, JPEG, TIFF or BMP image."
+msgstr "请选择 PNG、JPEG、TIFF 或 BMP 图像。"
+
+#: fission180/decal.py
+#: fission180/hole_ui.py
+msgid "Click a face of a body."
+msgstr "单击实体的一个面。"
+
+#: fission180/decal.py
+msgid "The body of this decal is gone (deleted?). Delete the decal."
+msgstr "此贴花所在的实体已不存在（是否已删除？）。请删除该贴花。"
+
+#: fission180/decal.py
+msgid "The face this decal was on is gone (a step removed or replaced it). Double-click the decal and click a face to put it there, or delete it."
+msgstr "此贴花所在的面已不存在（已被某个步骤移除或替换）。请双击贴花并单击一个面以放置贴花，或将其删除。"
+
+#: fission180/decal.py
+#: fission180/insert.py
+msgid "The image was not found: {file}"
+msgstr "未找到图像：{file}"
+
+#: fission180/decal.py
+msgid "{body} has no faces to put the decal on."
+msgstr "“{body}”没有可放置贴花的面。"
+
+#: fission180/decal_core.py
+#: fission180/insert.py
+msgid "The image has no size."
+msgstr "图像没有尺寸。"
+
+#: fission180/decal_ui.py
+msgid "A decal goes on a face of a body: this design has no body yet."
+msgstr "贴花要放在实体的面上：此设计中还没有实体。"
+
+#: fission180/decal_ui.py
+msgid "A picture on a face of a body, flat or curved (labels, logos, markings)"
+msgstr "在实体的平整面或曲面上放置图片（标签、徽标、标记）"
+
+#: fission180/decal_ui.py
+#: fission180/surface_ui.py
+msgid "Chain Faces"
+msgstr "链接面"
+
+#: fission180/decal_ui.py
+msgid "Click a face of a body"
+msgstr "单击实体的一个面"
+
+#: fission180/decal_ui.py
+msgid "Click a face of a body (flat or curved)."
+msgstr "单击实体的一个面（平整面或曲面）。"
+
+#: fission180/decal_ui.py
+msgid "Click it, then a face: the decal goes there"
+msgstr "先单击此处，再单击一个面：贴花将放在该面上"
+
+#: fission180/decal_ui.py
+msgid "Click the face to put the picture on (flat or curved)."
+msgstr "单击要放置图片的面（平整面或曲面）。"
+
+#: fission180/decal_ui.py
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Decal"
+msgstr "贴花"
+
+#: fission180/decal_ui.py
+msgid "Drag the arrows to move it, the curved handle to turn it, the right arrow to scale it."
+msgstr "拖动箭头可移动，拖动弧形控制柄可旋转，拖动右侧箭头可缩放。"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Horizontal Flip"
+msgstr "水平翻转"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Image"
+msgstr "图像"
+
+#: fission180/decal_ui.py
+msgid "Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp);;All files (*)"
+msgstr "图像 (*.png *.jpg *.jpeg *.tif *.tiff *.bmp);;所有文件 (*)"
+
+#: fission180/decal_ui.py
+msgid "Insert Decal"
+msgstr "插入贴花"
+
+#: fission180/decal_ui.py
+#: fission180/surface_analysis_ui.py
+msgid "Opacity"
+msgstr "不透明度"
+
+#: fission180/decal_ui.py
+msgid "Opacity, position, angle and scale of a decal"
+msgstr "贴花的不透明度、位置、角度和缩放"
+
+#: fission180/decal_ui.py
+msgid "Open a design with a body first: a decal goes on a face of a body."
+msgstr "请先打开包含实体的设计：贴花要放在实体的面上。"
+
+#: fission180/decal_ui.py
+msgid "Pick the decal first (right-click it in the browser > Edit Decal)."
+msgstr "请先选择贴花（在浏览器中右键单击它并选择“编辑贴花”）。"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Scale Plane XY"
+msgstr "缩放平面 XY"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Scale X"
+msgstr "缩放 X"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Scale Y"
+msgstr "缩放 Y"
+
+#: fission180/decal_ui.py
+msgid "Select Face"
+msgstr "选择面"
+
+#: fission180/decal_ui.py
+msgid "The face this decal was on is gone. Click a face to put the picture there."
+msgstr "此贴花所在的面已不存在。单击一个面以放置图片。"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "The image could not be read: {file}"
+msgstr "无法读取图像：{file}"
+
+#: fission180/decal_ui.py
+msgid "The scale has to be between 0.001 and 10000."
+msgstr "缩放必须介于 0.001 和 10000 之间。"
+
+#: fission180/decal_ui.py
+#: fission180/insert_ui.py
+msgid "Vertical Flip"
+msgstr "竖直翻转"
+
+#: fission180/decal_ui.py
+msgid "{body} {face} (gone)"
+msgstr "{body} {face}（已不存在）"
+
+#: fission180/decal_ui.py
+msgid "{width} x {height} pixels, {size} on a curved face."
+msgstr "{width} x {height} 像素，在曲面上为 {size}。"
+
+#: fission180/decal_ui.py
+msgid "{width} x {height} pixels, {size} on a cylindrical face."
+msgstr "{width} x {height} 像素，在圆柱面上为 {size}。"
+
+#: fission180/decal_ui.py
+msgid "{width} x {height} pixels, {size} on a flat face."
+msgstr "{width} x {height} 像素，在平整面上为 {size}。"
+
+#: fission180/decal_ui.py
+msgid "⚠ Click a face of a body first."
+msgstr "⚠ 请先单击实体的一个面。"
+
+#: fission180/display_detail.py
+msgid "There is no detail '{level}'."
+msgstr "没有精细度“{level}”。"
+
+#: fission180/display_detail_ui.py
+#: fission180/mesh_core.py
+msgid "Adaptive"
+msgstr "自适应"
+
+#: fission180/display_detail_ui.py
+msgid "As fine as its size asks for"
+msgstr "精细程度取决于实体的大小"
+
+#: fission180/display_detail_ui.py
+msgid "Display detail of {bodies}: {detail}."
+msgstr "{bodies} 的显示精细度：{detail}。"
+
+#: fission180/display_detail_ui.py
+msgid "Far fewer triangles: a heavy part turns more smoothly"
+msgstr "三角形少得多：复杂零件旋转更流畅"
+
+#: fission180/display_detail_ui.py
+msgid "Finer than normal"
+msgstr "比正常更精细"
+
+#: fission180/display_detail_ui.py
+msgid "Fixed: High"
+msgstr "固定：高"
+
+#: fission180/display_detail_ui.py
+msgid "Fixed: Low"
+msgstr "固定：低"
+
+#: fission180/display_detail_ui.py
+msgid "Fixed: Medium"
+msgstr "固定：中"
+
+#: fission180/display_detail_ui.py
+msgid "Round circles from near; more work for the graphics card"
+msgstr "近看时圆形依然圆滑；显卡负担更大"
+
+#: fission180/display_detail_ui.py
+msgid "The display detail could not be changed: {error}"
+msgstr "无法更改显示精细度：{error}"
+
+#: fission180/display_detail_ui.py
+msgid "There is no body in it to draw"
+msgstr "其中没有可绘制的实体"
+
+#: fission180/display_ui.py
+msgid "Bodies cast shadows on each other"
+msgstr "实体之间相互投射阴影"
+
+#: fission180/display_ui.py
+msgid "Camera: {projection}"
+msgstr "相机：{projection}"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Construction Axes"
+msgstr "构造轴"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Construction Planes"
+msgstr "构造平面"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Construction Points"
+msgstr "构造点"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Cool Light"
+msgstr "冷光"
+
+#: fission180/display_ui.py
+msgid "Corners and narrow gaps are drawn darker"
+msgstr "角落和狭窄缝隙绘制得更暗"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Dark Sky"
+msgstr "暗夜天空"
+
+#: fission180/display_ui.py
+msgid "Draw edges and curves smoothly, without steps"
+msgstr "平滑绘制边和曲线，不出现锯齿"
+
+#: fission180/display_ui.py
+msgid "Environment: {environment} (the 3D view's background and lights)"
+msgstr "环境：{environment}（3D 视图的背景和光照）"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Grey Room"
+msgstr "灰色房间"
+
+#: fission180/display_ui.py
+#: fission180/render_core.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+msgid "Ground Plane"
+msgstr "地平面"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Ground Plane Offset"
+msgstr "地平面偏移"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Ground Shadow"
+msgstr "地面阴影"
+
+#: fission180/display_ui.py
+msgid "How far below the model the ground lies"
+msgstr "地面位于模型下方多远处"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Infinity Pool"
+msgstr "无边泳池"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Mesh Bodies"
+msgstr "网格体"
+
+#: fission180/display_ui.py
+msgid "Mirror the bodies in the ground plane"
+msgstr "在地平面上映出实体的倒影"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Origins"
+msgstr "原点"
+
+#: fission180/display_ui.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+#: fission180/viewcube_ui.py
+msgid "Orthographic"
+msgstr "正交"
+
+#: fission180/display_ui.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+#: fission180/viewcube_ui.py
+msgid "Perspective"
+msgstr "透视"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+#: fission180/viewcube_ui.py
+msgid "Perspective with Ortho Faces"
+msgstr "透视（正交面）"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Photo Booth"
+msgstr "摄影棚"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Rim Highlights"
+msgstr "边缘高光"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "River Rubicon"
+msgstr "卢比孔河"
+
+#: fission180/display_ui.py
+#: fission180/drawing_core.py
+#: fission180/ribbon_config.py
+#: fission180/vr_menus_core.py
+msgid "Shaded"
+msgstr "着色"
+
+#: fission180/display_ui.py
+#: fission180/drawing_core.py
+#: fission180/ribbon_config.py
+msgid "Shaded with Hidden Edges"
+msgstr "着色（含隐藏边）"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Shaded with Visible Edges Only"
+msgstr "着色（仅可见边）"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Sharp Highlights"
+msgstr "锐利高光"
+
+#: fission180/display_ui.py
+msgid "Show or hide every analysis in the 3D view"
+msgstr "在 3D 视图中显示或隐藏所有分析"
+
+#: fission180/display_ui.py
+msgid "Show or hide every canvases in the 3D view"
+msgstr "在 3D 视图中显示或隐藏所有参考图像"
+
+#: fission180/display_ui.py
+msgid "Show or hide every construction axes in the 3D view"
+msgstr "在 3D 视图中显示或隐藏所有构造轴"
+
+#: fission180/display_ui.py
+msgid "Show or hide every construction planes in the 3D view"
+msgstr "在 3D 视图中显示或隐藏所有构造平面"
+
+#: fission180/display_ui.py
+msgid "Show or hide every construction points in the 3D view"
+msgstr "在 3D 视图中显示或隐藏所有构造点"
+
+#: fission180/display_ui.py
+msgid "Show or hide every joint origins in the 3D view"
+msgstr "在 3D 视图中显示或隐藏所有联接原点"
+
+#: fission180/display_ui.py
+msgid "Show or hide every joints in the 3D view"
+msgstr "在 3D 视图中显示或隐藏所有联接"
+
+#: fission180/display_ui.py
+msgid "Show or hide every kind of object"
+msgstr "显示或隐藏所有类型的对象"
+
+#: fission180/display_ui.py
+msgid "Show or hide every mesh bodies in the 3D view"
+msgstr "在 3D 视图中显示或隐藏所有网格体"
+
+#: fission180/display_ui.py
+msgid "Show or hide every origins in the 3D view"
+msgstr "在 3D 视图中显示或隐藏所有原点"
+
+#: fission180/display_ui.py
+msgid "Show or hide every sketches in the 3D view"
+msgstr "在 3D 视图中显示或隐藏所有草图"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Soft Light"
+msgstr "柔光"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Theme"
+msgstr "主题"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Tranquility Blue"
+msgstr "宁静蓝"
+
+#: fission180/display_ui.py
+msgid "Visual style: {style}"
+msgstr "视觉样式：{style}"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Warm Light"
+msgstr "暖光"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/vr_menus_core.py
+msgid "Wireframe"
+msgstr "线框"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Wireframe with Hidden Edges"
+msgstr "线框（含隐藏边）"
+
+#: fission180/display_ui.py
+#: fission180/ribbon_config.py
+msgid "Wireframe with Visible Edges Only"
+msgstr "线框（仅可见边）"
+
+#: fission180/display_ui.py
+msgid "{effect} is not drawn here: {why}."
+msgstr "此处不绘制“{effect}”：{why}。"
+
+#: fission180/material.py
+msgid "A material's name cannot have \\ / : * ? \" < > |."
+msgstr "材料名称不能包含 \\ / : * ? \" < > |。"
+
+#: fission180/material.py
+msgid "ABS Plastic"
+msgstr "ABS 塑料"
+
+#: fission180/material.py
+msgid "Acetal (POM)"
+msgstr "聚甲醛（POM）"
+
+#: fission180/material.py
+msgid "Acrylic (PMMA)"
+msgstr "亚克力（PMMA）"
+
+#: fission180/material.py
+msgid "Aluminium"
+msgstr "铝"
+
+#: fission180/material.py
+msgid "Aluminium 6061"
+msgstr "铝 6061"
+
+#: fission180/material.py
+msgid "Aluminium 7075"
+msgstr "铝 7075"
+
+#: fission180/material.py
+msgid "Aluminium AlMg3 (5754)"
+msgstr "铝 AlMg3（5754）"
+
+#: fission180/material.py
+msgid "Cast Iron"
+msgstr "铸铁"
+
+#: fission180/material.py
+msgid "Composite"
+msgstr "复合材料"
+
+#: fission180/material.py
+msgid "FreeCAD's material library has no {material}."
+msgstr "FreeCAD 的材料库中没有“{material}”。"
+
+#: fission180/material.py
+msgid "Give the new material a name."
+msgstr "为新材料输入名称。"
+
+#: fission180/material.py
+msgid "Iron"
+msgstr "铁"
+
+#: fission180/material.py
+msgid "Leather"
+msgstr "皮革"
+
+#: fission180/material.py
+#: fission180/materials_ui.py
+msgid "My Materials"
+msgstr "我的材料"
+
+#: fission180/material.py
+msgid "Nylon 6"
+msgstr "尼龙 6"
+
+#: fission180/material.py
+msgid "Only a material of your own can be edited (make a copy first)."
+msgstr "只能编辑自己的材料（请先创建副本）。"
+
+#: fission180/material.py
+msgid "Pick the material it is based on."
+msgstr "选择作为基础的材料。"
+
+#: fission180/material.py
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Poisson's Ratio"
+msgstr "泊松比"
+
+#: fission180/material.py
+msgid "Poisson's Ratio is from 0 to 0.5."
+msgstr "泊松比介于 0 和 0.5 之间。"
+
+#: fission180/material.py
+#: fission180/plastic_core.py
+msgid "Polycarbonate"
+msgstr "聚碳酸酯"
+
+#: fission180/material.py
+msgid "Polyethylene (HDPE)"
+msgstr "聚乙烯（HDPE）"
+
+#: fission180/material.py
+#: fission180/plastic_core.py
+#: fission180/simulation_molding_core.py
+msgid "Polypropylene"
+msgstr "聚丙烯"
+
+#: fission180/material.py
+#: fission180/simulation_molding_core.py
+msgid "Polystyrene"
+msgstr "聚苯乙烯"
+
+#: fission180/material.py
+msgid "Polystyrene Foam"
+msgstr "聚苯乙烯泡沫"
+
+#: fission180/material.py
+msgid "Silicone Rubber"
+msgstr "硅橡胶"
+
+#: fission180/material.py
+msgid "Specific Heat (J/kg·K)"
+msgstr "比热容（J/kg·K）"
+
+#: fission180/material.py
+msgid "Stainless Steel"
+msgstr "不锈钢"
+
+#: fission180/material.py
+#: fission180/simulation_core.py
+msgid "Steel"
+msgstr "钢"
+
+#: fission180/material.py
+msgid "The density can be at most {max_density} g/cm³."
+msgstr "密度最大为 {max_density} g/cm³。"
+
+#: fission180/material.py
+msgid "The density is a number in g/cm³ ({error})"
+msgstr "密度是以 g/cm³ 为单位的数字（{error}）"
+
+#: fission180/material.py
+msgid "The density is a number in g/cm³."
+msgstr "密度是以 g/cm³ 为单位的数字。"
+
+#: fission180/material.py
+msgid "The density must be more than 0 g/cm³."
+msgstr "密度必须大于 0 g/cm³。"
+
+#: fission180/material.py
+msgid "There is already a material called {name}."
+msgstr "已有名为“{name}”的材料。"
+
+#: fission180/material.py
+msgid "Thermal Conductivity (W/m·K)"
+msgstr "导热系数（W/m·K）"
+
+#: fission180/material.py
+msgid "Thermal Expansion (µm/m·K)"
+msgstr "热膨胀系数（µm/m·K）"
+
+#: fission180/material.py
+msgid "Ultimate Tensile Strength (MPa)"
+msgstr "极限抗拉强度（MPa）"
+
+#: fission180/material.py
+#: fission180/shape_setup.py
+msgid "Unknown material {material}."
+msgstr "未知材料“{material}”。"
+
+#: fission180/material.py
+msgid "Yield Strength (MPa)"
+msgstr "屈服强度（MPa）"
+
+#: fission180/material.py
+msgid "Young's Modulus (GPa)"
+msgstr "杨氏模量（GPa）"
+
+#: fission180/material.py
+msgid "{label} is a number."
+msgstr "“{label}”必须是数字。"
+
+#: fission180/material.py
+msgid "{label} is from {low} to {high}."
+msgstr "“{label}”介于 {low} 和 {high} 之间。"
+
+#: fission180/material.py
+msgid "{label} must be more than 0 (at most {high})."
+msgstr "“{label}”必须大于 0（最大 {high}）。"
+
+#: fission180/material.py
+msgid "{material} (default)"
+msgstr "{material}（默认）"
+
+#: fission180/material.py
+msgid "{name} was saved but FreeCAD does not list it."
+msgstr "已保存“{name}”，但 FreeCAD 未将其列出。"
+
+#: fission180/material_ui.py
+msgid "Click bodies to make them of {material}."
+msgstr "单击实体，将其材料设为“{material}”。"
+
+#: fission180/material_ui.py
+msgid "Copy of"
+msgstr "源材料"
+
+#: fission180/material_ui.py
+#: fission180/materials_ui.py
+msgid "Density (g/cm³)"
+msgstr "密度（g/cm³）"
+
+#: fission180/material_ui.py
+msgid "Library materials cannot be changed. Give the copy a name, a density and, for Simulation, its stiffness, strength and thermal values, then Create."
+msgstr "库中的材料无法更改。为副本输入名称和密度；如需用于仿真，还要输入刚度、强度和热学数值，然后单击“创建”。"
+
+#: fission180/material_ui.py
+msgid "No material called \"{name}\". Try fewer letters."
+msgstr "没有名为“{name}”的材料。请尝试减少输入的字符。"
+
+#: fission180/material_ui.py
+msgid "Pick a material first, then click."
+msgstr "请先选择材料，然后单击。"
+
+#: fission180/material_ui.py
+msgid "Pick a material for the selected bodies."
+msgstr "为所选实体选择材料。"
+
+#: fission180/material_ui.py
+msgid "Pick a material, then click bodies to make them of it (or drag it onto them)."
+msgstr "选择一种材料，然后单击实体以指定该材料（或将其拖到实体上）。"
+
+#: fission180/material_ui.py
+msgid "Say what bodies are made of (steel, aluminium, plastics...): their mass and look follow"
+msgstr "指定实体的材料（钢、铝、塑料...）：质量和外观随之改变"
+
+#: fission180/material_ui.py
+msgid "{bodies} and {n} more"
+msgid_plural "{bodies} and {n} more"
+msgstr[0] "{bodies} 以及另外 {n} 个"
+
+#: fission180/material_ui.py
+msgid "{body}: {material} (it keeps its Appearance, {look})"
+msgstr "{body}：{material}（保留其外观“{look}”）"
+
+#: fission180/material_ui.py
+msgid "{component}: {material} on {n} body"
+msgid_plural "{component}: {material} on {n} bodies"
+msgstr[0] "{component}：{n} 个实体的材料为“{material}”"
+
+#: fission180/material_ui.py
+msgid "{material} ({group}). Double-click to make a copy of your own with another density."
+msgstr "{material}（{group}）。双击可创建自己的副本并设置其他密度。"
+
+#: fission180/material_ui.py
+msgid "{material} changed: {n} body made of it"
+msgid_plural "{material} changed: {n} bodies made of it"
+msgstr[0] "已更改“{material}”：{n} 个实体使用该材料"
+
+#: fission180/material_ui.py
+msgid "{material} is one of your own materials: what you change here changes on every body made of it (one undo step). Apply."
+msgstr "“{material}”是自行创建的材料：此处的更改会应用到所有使用该材料的实体（一次撤销即可恢复）。单击“应用”。"
+
+#: fission180/material_ui.py
+msgid "{material} made: it is under My Materials"
+msgstr "已创建“{material}”：位于“我的材料”下"
+
+#: fission180/material_ui.py
+msgid "{n} material"
+msgid_plural "{n} materials"
+msgstr[0] "{n} 种材料"
+
+#: fission180/material_ui.py
+msgid "{n} more: being worked out..."
+msgid_plural "{n} more: being worked out..."
+msgstr[0] "另有 {n} 个：正在计算..."
+
+#: fission180/material_ui.py
+msgid "⚠ Drop the material on a body's or a component's row (or on the part in the 3D view): that row has no body."
+msgstr "⚠ 请将材料拖放到实体或零部件的行上（或 3D 视图中的零件上）：该行没有实体。"
+
+#: fission180/material_ui.py
+msgid "⚠ Drop the material on a body: nothing was there."
+msgstr "⚠ 请将材料拖放到实体上：该处没有任何对象。"
+
+#: fission180/materials_ui.py
+msgid "Added to Favorites."
+msgstr "已添加到收藏夹。"
+
+#: fission180/materials_ui.py
+msgid "Assign to Selection"
+msgstr "指定给所选对象"
+
+#: fission180/materials_ui.py
+msgid "Based on"
+msgstr "基于"
+
+#: fission180/materials_ui.py
+#: fission180/properties_core.py
+#: fission180/simulation_dialogs.py
+msgid "Density"
+msgstr "密度"
+
+#: fission180/materials_ui.py
+msgid "Give the new appearance a name."
+msgstr "为新外观输入名称。"
+
+#: fission180/materials_ui.py
+#: fission180/plastic_rules_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "In This Design"
+msgstr "此设计中"
+
+#: fission180/materials_ui.py
+#: fission180/ribbon_config.py
+msgid "Manage Materials"
+msgstr "管理材料"
+
+#: fission180/materials_ui.py
+msgid "Manage Materials could not open: {error}"
+msgstr "无法打开“管理材料”：{error}"
+
+#: fission180/materials_ui.py
+msgid "Material Browser"
+msgstr "材料浏览器"
+
+#: fission180/materials_ui.py
+msgid "New Appearance"
+msgstr "新建外观"
+
+#: fission180/materials_ui.py
+msgid "New Material"
+msgstr "新建材料"
+
+#: fission180/materials_ui.py
+msgid "Only your own materials and appearances are deleted."
+msgstr "只能删除自己的材料和外观。"
+
+#: fission180/materials_ui.py
+#: fission180/properties_core.py
+msgid "Physical"
+msgstr "物理"
+
+#: fission180/materials_ui.py
+msgid "Pick a material first."
+msgstr "请先选择材料。"
+
+#: fission180/materials_ui.py
+msgid "pick it on the wheel, or type a code: #3a7bd5"
+msgstr "在色轮上选择，或输入代码：#3a7bd5"
+
+#: fission180/materials_ui.py
+msgid "Removed from Favorites."
+msgstr "已从收藏夹中移除。"
+
+#: fission180/materials_ui.py
+msgid "Select the bodies first (in the browser or the 3D view), then Assign."
+msgstr "请先选择实体（在浏览器或 3D 视图中），然后单击“指定”。"
+
+#: fission180/materials_ui.py
+msgid "Specific Heat"
+msgstr "比热容"
+
+#: fission180/materials_ui.py
+msgid "The colour is a hex code such as #3a7bd5."
+msgstr "颜色是十六进制代码，例如 #3a7bd5。"
+
+#: fission180/materials_ui.py
+msgid "The physical materials and appearances: In This Design, Favorites, the library and your own"
+msgstr "物理材料和外观：此设计中、收藏夹、库以及自己创建的内容"
+
+#: fission180/materials_ui.py
+msgid "There is already an appearance called {name}."
+msgstr "已有名为“{name}”的外观。"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Thermal Conductivity"
+msgstr "导热系数"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Ultimate Tensile Strength"
+msgstr "极限抗拉强度"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_nonlinear_core.py
+msgid "Yield Strength"
+msgstr "屈服强度"
+
+#: fission180/materials_ui.py
+#: fission180/simulation_dialogs.py
+msgid "Young's Modulus"
+msgstr "杨氏模量"
+
+#: fission180/materials_ui.py
+msgid "{name} deleted (bodies keep what they were given)."
+msgstr "已删除“{name}”（实体保留已指定的内容）。"
+
+#: fission180/materials_ui.py
+msgid "{name} made: it is in {group}."
+msgstr "已创建“{name}”：位于“{group}”中。"
+
+#: fission180/measure.py
+#: fission180/properties_core.py
+msgid "Area"
+msgstr "面积"
+
+#: fission180/measure.py
+msgid "Axis to Axis"
+msgstr "轴到轴"
+
+#: fission180/measure.py
+msgid "Center to Center"
+msgstr "中心到中心"
+
+#: fission180/measure.py
+msgid "Click a corner of {obj}, or use the Body filter."
+msgstr "单击“{obj}”的一个角点，或使用“实体”过滤器。"
+
+#: fission180/measure.py
+msgid "Could not measure between these."
+msgstr "无法测量两者之间的数值。"
+
+#: fission180/measure.py
+msgid "Could not measure between these: {error}"
+msgstr "无法测量两者之间的数值：{error}"
+
+#: fission180/measure.py
+msgid "Delta X"
+msgstr "X 增量"
+
+#: fission180/measure.py
+msgid "Delta Y"
+msgstr "Y 增量"
+
+#: fission180/measure.py
+msgid "Delta Z"
+msgstr "Z 增量"
+
+#: fission180/measure.py
+msgid "Half Angle"
+msgstr "半角"
+
+#: fission180/measure.py
+msgid "Large End Radius"
+msgstr "大端半径"
+
+#: fission180/measure.py
+#: fission180/properties_core.py
+msgid "Loop Length"
+msgstr "环长度"
+
+#: fission180/measure.py
+msgid "Small End Radius"
+msgstr "小端半径"
+
+#: fission180/measure.py
+msgid "That corner of {obj} is no longer there."
+msgstr "“{obj}”的该角点已不存在。"
+
+#: fission180/measure.py
+msgid "That sketch element is no longer there."
+msgstr "该草图元素已不存在。"
+
+#: fission180/measure.py
+msgid "That sketch point is no longer there."
+msgstr "该草图点已不存在。"
+
+#: fission180/measure.py
+msgid "{body} edge"
+msgstr "{body} 的边"
+
+#: fission180/measure.py
+msgid "{body} face"
+msgstr "{body} 的面"
+
+#: fission180/measure.py
+msgid "{body} has no solid or surface to measure."
+msgstr "“{body}”没有可测量的实心体或曲面。"
+
+#: fission180/measure.py
+msgid "{body} point"
+msgstr "{body} 的点"
+
+#: fission180/measure.py
+msgid "{body} {element} is no longer there."
+msgstr "{body} 的 {element} 已不存在。"
+
+#: fission180/measure.py
+msgid "{component} has no body to measure."
+msgstr "零部件“{component}”没有可测量的实体。"
+
+#: fission180/measure.py
+msgid "{name} cannot be measured."
+msgstr "无法测量“{name}”。"
+
+#: fission180/measure.py
+msgid "{obj} cannot be measured."
+msgstr "无法测量“{obj}”。"
+
+#: fission180/measure.py
+msgid "{obj} has no faces to measure."
+msgstr "“{obj}”没有可测量的面。"
+
+#: fission180/measure.py
+msgid "{obj} mesh corner"
+msgstr "{obj} 的网格角点"
+
+#: fission180/measure.py
+msgid "{sketch} curve"
+msgstr "{sketch} 的曲线"
+
+#: fission180/measure.py
+msgid "{sketch} horizontal axis"
+msgstr "{sketch} 的水平轴"
+
+#: fission180/measure.py
+msgid "{sketch} origin"
+msgstr "{sketch} 的原点"
+
+#: fission180/measure.py
+msgid "{sketch} point"
+msgstr "{sketch} 的点"
+
+#: fission180/measure.py
+msgid "{sketch} sketch curve"
+msgstr "{sketch} 的草图曲线"
+
+#: fission180/measure.py
+msgid "{sketch} sketch point"
+msgstr "{sketch} 的草图点"
+
+#: fission180/measure.py
+msgid "{sketch} vertical axis"
+msgstr "{sketch} 的竖直轴"
+
+#: fission180/measure_mesh.py
+msgid "the mesh has no faces"
+msgstr "网格没有面"
+
+#: fission180/measure_mesh.py
+msgid "The mesh has too many faces beside this one to measure to it whole. Pick a corner of the mesh (Selection Filter Face/Edge/Vertex), or Reduce the mesh."
+msgstr "此对象旁的网格面数过多，无法对整个网格进行测量。请选择网格的一个角点（选择过滤器“面/边/顶点”），或对网格使用“减面”。"
+
+#: fission180/measure_mesh.py
+msgid "These meshes have too many faces beside each other to measure whole. Pick a corner on each (Selection Filter Face/Edge/Vertex)."
+msgstr "这两个网格相邻处的面数过多，无法进行整体测量。请在每个网格上选择一个角点（选择过滤器“面/边/顶点”）。"
+
+#: fission180/measure_ui.py
+msgid "A click picks the whole component it lands on"
+msgstr "单击会选择所点中的整个零部件"
+
+#: fission180/measure_ui.py
+msgid "Click a face, an edge, a corner or a body to measure."
+msgstr "单击要测量的面、边、角点或实体。"
+
+#: fission180/measure_ui.py
+msgid "Click a second item to measure between the two."
+msgstr "单击第二个对象以测量两者之间的数值。"
+
+#: fission180/measure_ui.py
+msgid "Click a value to copy it"
+msgstr "单击数值可将其复制"
+
+#: fission180/measure_ui.py
+msgid "Copied {value}"
+msgstr "已复制 {value}"
+
+#: fission180/measure_ui.py
+msgid "End Measure (Esc); the sketch stays open"
+msgstr "结束测量（Esc）；草图保持打开"
+
+#: fission180/measure_ui.py
+msgid "Face/Edge/Vertex"
+msgstr "面/边/顶点"
+
+#: fission180/measure_ui.py
+msgid "Inside a sketch Measure picks its curves and points."
+msgstr "在草图中，“测量”可选择草图的曲线和点。"
+
+#: fission180/measure_ui.py
+msgid "MEASURE"
+msgstr "测量"
+
+#: fission180/measure_ui.py
+msgid "Measure lengths, areas, volumes, distances and angles (I)"
+msgstr "测量长度、面积、体积、距离和角度（I）"
+
+#: fission180/measure_ui.py
+msgid "Open or start a design to measure it."
+msgstr "打开或新建一个设计以进行测量。"
+
+#: fission180/measure_ui.py
+msgid "Restart Selection"
+msgstr "重新选择"
+
+#: fission180/measure_ui.py
+#: fission180/simulation_results_core.py
+#: fission180/simulation_setup_core.py
+msgid "Results"
+msgstr "结果"
+
+#: fission180/measure_ui.py
+msgid "Selection {number}"
+msgstr "选择 {number}"
+
+#: fission180/measure_ui.py
+msgid "Show Snap Points"
+msgstr "显示捕捉点"
+
+#: fission180/measure_ui.py
+msgid "Snap point"
+msgstr "捕捉点"
+
+#: fission180/measure_ui.py
+msgid "the sketch's panel is not there"
+msgstr "草图面板不存在"
+
+#: fission180/measure_ui.py
+msgid "{body} is not in a component (it is at the top of the design): pick a component's body, or use the Body filter."
+msgstr "实体“{body}”不在零部件中（位于设计的顶层）：请选择零部件的实体，或使用“实体”过滤器。"
+
+#: fission180/render.py
+msgid "A decal's picture cannot be read."
+msgstr "无法读取贴花的图片。"
+
+#: fission180/render.py
+msgid "A decal's picture could not be prepared."
+msgstr "无法准备贴花的图片。"
+
+#: fission180/render.py
+msgid "A JPEG picture cannot have a transparent background: end the name in .png."
+msgstr "JPEG 图片不能有透明背景：请以 .png 作为文件名结尾。"
+
+#: fission180/render.py
+msgid "A picture is saved as PNG or JPEG, not as {ending}: end the name in .png or .jpg."
+msgstr "图片可保存为 PNG 或 JPEG，不能保存为 {ending}：请以 .png 或 .jpg 作为文件名结尾。"
+
+#: fission180/render.py
+msgid "A picture with this name is being made now: choose another name."
+msgstr "正在生成同名图片：请选择其他名称。"
+
+#: fission180/render.py
+msgid "Changing the scene"
+msgstr "正在更改场景"
+
+#: fission180/render.py
+msgid "Getting the design ready to render"
+msgstr "正在准备渲染设计"
+
+#: fission180/render.py
+msgid "No picture can be saved in the folder \"{folder}\": {error}"
+msgstr "无法在文件夹“{folder}”中保存图片：{error}"
+
+#: fission180/render.py
+msgid "Preparing the scene"
+msgstr "正在准备场景"
+
+#: fission180/render.py
+msgid "Reading {body}"
+msgstr "正在读取“{body}”"
+
+#: fission180/render.py
+msgid "Reading {n} bodies"
+msgid_plural "Reading {n} bodies"
+msgstr[0] "正在读取 {n} 个实体"
+
+#: fission180/render.py
+msgid "Rendering"
+msgstr "正在渲染"
+
+#: fission180/render.py
+msgid "Rendering needs a computer: there is no renderer for the headset or a phone. Open the design on a PC to render it."
+msgstr "渲染需要电脑：头显和手机没有渲染器。请在电脑上打开设计进行渲染。"
+
+#: fission180/render.py
+msgid "Rendering needs numpy, which this Fission 180's Python does not have."
+msgstr "渲染需要 numpy，而此 Fission 180 的 Python 中没有 numpy。"
+
+#: fission180/render.py
+#: fission180/render_turntable.py
+msgid "Saved {path}"
+msgstr "已保存 {path}"
+
+#: fission180/render.py
+msgid "Saving the picture"
+msgstr "正在保存图片"
+
+#: fission180/render.py
+#: fission180/render_configurations.py
+msgid "Say where the picture is taken from."
+msgstr "指定图片的拍摄位置。"
+
+#: fission180/render.py
+msgid "Say where to save the picture."
+msgstr "指定图片的保存位置。"
+
+#: fission180/render.py
+#: fission180/render_configurations.py
+msgid "Stopped: no picture was saved."
+msgstr "已停止：未保存图片。"
+
+#: fission180/render.py
+msgid "The design has no picture of its own yet: choose one for its surroundings first."
+msgstr "设计还没有自己的图片：请先选择一张用作周围环境的图片。"
+
+#: fission180/render.py
+#: fission180/render_configurations.py
+msgid "The design was closed: no picture was saved."
+msgstr "设计已关闭：未保存图片。"
+
+#: fission180/render.py
+msgid "The JPEG picture could not be made: save it as .png."
+msgstr "无法生成 JPEG 图片：请保存为 .png。"
+
+#: fission180/render.py
+msgid "The picture"
+msgstr "图片"
+
+#: fission180/render.py
+#: fission180/render_live.py
+msgid "The picture could not be made ({error})."
+msgstr "无法生成图片（{error}）。"
+
+#: fission180/render.py
+msgid "The picture could not be saved as {path} ({reason}). It is here instead: {other_path}"
+msgstr "无法将图片保存为 {path}（{reason}）。图片已改存到：{other_path}"
+
+#: fission180/render.py
+msgid "The picture is not an OpenEXR (.exr) file."
+msgstr "该图片不是 OpenEXR（.exr）文件。"
+
+#: fission180/render.py
+msgid "The picture is too big for this computer's memory."
+msgstr "图片过大，此电脑的内存不足。"
+
+#: fission180/render.py
+msgid "The picture of the design's surroundings is gone: choose one in Scene Settings."
+msgstr "设计的周围环境图片已不存在：请在“场景设置”中选择一张。"
+
+#: fission180/render.py
+msgid "The picture's temporary files cannot be written: {error}"
+msgstr "无法写入图片的临时文件：{error}"
+
+#: fission180/render.py
+msgid "The renderer gave a picture of another size."
+msgstr "渲染器返回的图片大小不符。"
+
+#: fission180/render.py
+msgid "The renderer stopped without a picture (exit code {code})."
+msgstr "渲染器已停止，未生成图片（退出代码 {code}）。"
+
+#: fission180/render.py
+msgid "The renderer stopped without a picture: {message}"
+msgstr "渲染器已停止，未生成图片：{message}"
+
+#: fission180/render.py
+msgid "The renderer {path} may not be started: {error}"
+msgstr "无法启动渲染器 {path}：{error}"
+
+#: fission180/render.py
+msgid "The renderer's picture"
+msgstr "渲染器的图片"
+
+#: fission180/render.py
+#: fission180/render_live.py
+msgid "The visible bodies have more than {count} million triangles: hide some, or reduce the mesh bodies (MESH > Reduce)."
+msgstr "可见实体的三角形超过 {count} 百万个：请隐藏部分实体，或减少网格体的面数（“网格 > 减面”）。"
+
+#: fission180/render.py
+msgid "There is no file \"{path}\"."
+msgstr "没有文件“{path}”。"
+
+#: fission180/render.py
+msgid "There is no space left on the disk."
+msgstr "磁盘空间不足。"
+
+#: fission180/render.py
+msgid "There is no view called {view}: {names}."
+msgstr "没有名为“{view}”的视图：{names}。"
+
+#: fission180/render.py
+#: fission180/render_canvas.py
+#: fission180/render_configurations.py
+#: fission180/render_live.py
+msgid "There is nothing to render: no body of the design is visible."
+msgstr "没有可渲染的内容：设计中没有可见的实体。"
+
+#: fission180/render.py
+msgid "There is nothing to render: the visible bodies are empty."
+msgstr "没有可渲染的内容：可见实体为空。"
+
+#: fission180/render.py
+msgid "There is too little space on the disk for the temporary files of this picture ({free} MB free, about {needed} MB needed in \"{folder}\"). Make space, or make the picture smaller."
+msgstr "磁盘空间不足，无法存放此图片的临时文件（可用 {free} MB，“{folder}”中约需 {needed} MB）。请释放空间，或减小图片。"
+
+#: fission180/render.py
+msgid "This build of Fission 180 has no renderer yet. One can be unzipped into {user_folder} (where to get it: docs/fission180/render.md)."
+msgstr "此版本的 Fission 180 还没有渲染器。可将渲染器解压到 {user_folder}（获取位置见：docs/fission180/render.md）。"
+
+#: fission180/render.py
+msgid "This OpenEXR picture is damaged, or of a kind that is not read here: save it as .hdr."
+msgstr "此 OpenEXR 图片已损坏，或属于此处无法读取的类型：请保存为 .hdr。"
+
+#: fission180/render.py
+msgid "This picture cannot be read ({error})."
+msgstr "无法读取此图片（{error}）。"
+
+#: fission180/render.py
+msgid "This picture cannot be read: {reason}."
+msgstr "无法读取此图片：{reason}。"
+
+#: fission180/render.py
+msgid "unknown kind"
+msgstr "未知类型"
+
+#: fission180/render.py
+msgid "Your computer does not let Fission 180 write there."
+msgstr "电脑不允许 Fission 180 在该位置写入。"
+
+#: fission180/render_canvas.py
+msgid "a dialog is open"
+msgstr "有对话框处于打开状态"
+
+#: fission180/render_canvas.py
+msgid "a picture is being made"
+msgstr "正在生成图片"
+
+#: fission180/render_canvas.py
+msgid "another design shows"
+msgstr "当前显示的是其他设计"
+
+#: fission180/render_canvas.py
+msgid "Back to the ordinary 3D view"
+msgstr "返回普通 3D 视图"
+
+#: fission180/render_canvas.py
+msgid "Finished  {time}   {paths} of {limit} light paths"
+msgstr "已完成  {time}   {paths}/{limit} 条光线路径"
+
+#: fission180/render_canvas.py
+msgid "In-canvas Render paused"
+msgstr "视图内渲染已暂停"
+
+#: fission180/render_canvas.py
+msgid "In-canvas Render waits: {reason}"
+msgstr "视图内渲染正在等待：{reason}"
+
+#: fission180/render_canvas.py
+msgid "In-canvas Render: waits until the view rests"
+msgstr "视图内渲染：等待视图静止"
+
+#: fission180/render_canvas.py
+msgid "made at {width} x {height} pixels"
+msgstr "以 {width} x {height} 像素生成"
+
+#: fission180/render_canvas.py
+msgid "Paused  {time}   {paths} of {limit} light paths"
+msgstr "已暂停  {time}   {paths}/{limit} 条光线路径"
+
+#: fission180/render_canvas.py
+#: fission180/render_panels.py
+msgid "Picture saved: {path}"
+msgstr "已保存图片：{path}"
+
+#: fission180/render_canvas.py
+msgid "Rendering  {time}   {paths} of {limit} light paths"
+msgstr "正在渲染  {time}   {paths}/{limit} 条光线路径"
+
+#: fission180/render_canvas.py
+msgid "Resume"
+msgstr "继续"
+
+#: fission180/render_canvas.py
+msgid "Save Picture..."
+msgstr "保存图片..."
+
+#: fission180/render_canvas.py
+msgid "Save what the 3D view shows now as a file"
+msgstr "将 3D 视图当前显示的内容保存为文件"
+
+#: fission180/render_canvas.py
+msgid "Starting... {time}"
+msgstr "正在启动... {time}"
+
+#: fission180/render_canvas.py
+msgid "The processor is free; Resume goes on with the same picture"
+msgstr "处理器已释放；“继续”会接着渲染同一张图片"
+
+#: fission180/render_canvas.py
+msgid "the time of a turntable is being measured"
+msgstr "正在测算转盘所需的时间"
+
+#: fission180/render_canvas.py
+msgid "There is no picture in the 3D view yet."
+msgstr "3D 视图中还没有图片。"
+
+#: fission180/render_configurations.py
+msgid "A camera for each: the small ones are shown as big as the big ones"
+msgstr "每个配置各用一个相机：小的零件与大的零件显示得一样大"
+
+#: fission180/render_configurations.py
+#: fission180/render_panels.py
+msgid "As the 3D View"
+msgstr "与 3D 视图相同"
+
+#: fission180/render_configurations.py
+msgid "Choose at least one configuration to render."
+msgstr "请至少选择一个要渲染的配置。"
+
+#: fission180/render_configurations.py
+msgid "Each Fills Its Picture"
+msgstr "各自填满图片"
+
+#: fission180/render_configurations.py
+#: fission180/simulation_configurations.py
+msgid "Making a copy of the design"
+msgstr "正在创建设计的副本"
+
+#: fission180/render_configurations.py
+msgid "Not made: {configurations}"
+msgstr "未生成：{configurations}"
+
+#: fission180/render_configurations.py
+msgid "One camera for all: a part twice as long is twice as long in its picture"
+msgstr "所有配置共用一个相机：长一倍的零件在图片中也长一倍"
+
+#: fission180/render_configurations.py
+msgid "Reading {configuration}"
+msgstr "正在读取“{configuration}”"
+
+#: fission180/render_configurations.py
+msgid "Saved {n} picture"
+msgid_plural "Saved {n} pictures"
+msgstr[0] "已保存 {n} 张图片"
+
+#: fission180/render_configurations.py
+msgid "Stopped: {n} of {count} pictures was saved."
+msgid_plural "Stopped: {n} of {count} pictures were saved."
+msgstr[0] "已停止：已保存 {n} 张图片，共 {count} 张。"
+
+#: fission180/render_configurations.py
+msgid "The design was closed: {n} of {count} pictures was saved."
+msgid_plural "The design was closed: {n} of {count} pictures were saved."
+msgstr[0] "设计已关闭：已保存 {n} 张图片，共 {count} 张。"
+
+#: fission180/render_configurations.py
+msgid "The pictures could not be made ({error})."
+msgstr "无法生成图片（{error}）。"
+
+#: fission180/render_configurations.py
+msgid "The Same in All"
+msgstr "全部相同"
+
+#: fission180/render_configurations.py
+msgid "There is no scale called {scale}."
+msgstr "没有名为“{scale}”的比例。"
+
+#: fission180/render_configurations.py
+msgid "These configurations have more than {count} million triangles together: render fewer of them at a time."
+msgstr "这些配置的三角形合计超过 {count} 百万个：请减少一次渲染的配置数量。"
+
+#: fission180/render_configurations.py
+msgid "What the 3D view shows now, for all: what stands out of it is cut off"
+msgstr "所有配置都采用 3D 视图当前显示的范围：超出的部分会被裁掉"
+
+#: fission180/render_core.py
+msgid "(the f-number)"
+msgstr "（光圈值）"
+
+#: fission180/render_core.py
+msgid "A color is three numbers from 0 to 1 (red, green, blue), or #rrggbb."
+msgstr "颜色是三个介于 0 和 1 之间的数字（红、绿、蓝），或 #rrggbb。"
+
+#: fission180/render_core.py
+msgid "A color is written #rrggbb, for example #ffffff for white."
+msgstr "颜色写作 #rrggbb，例如白色为 #ffffff。"
+
+#: fission180/render_core.py
+msgid "as fine as {quality}"
+msgstr "与“{quality}”同样精细"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Aspect Ratio"
+msgstr "宽高比"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+msgid "Camera"
+msgstr "相机"
+
+#: fission180/render_core.py
+msgid "deg"
+msgstr "度"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Depth of Field"
+msgstr "景深"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "Draft"
+msgstr "草稿"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis_ui.py
+msgid "Environment"
+msgstr "环境"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Exposure"
+msgstr "曝光"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "F-Number"
+msgstr "光圈值"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "Final"
+msgstr "最终"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Focal Length"
+msgstr "焦距"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Focus"
+msgstr "对焦"
+
+#: fission180/render_core.py
+msgid "For a first look: seconds"
+msgstr "用于初步查看：只需几秒"
+
+#: fission180/render_core.py
+msgid "Good for most pictures"
+msgstr "适合大多数图片"
+
+#: fission180/render_core.py
+#: fission180/render_lamps_ui.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Lamps"
+msgstr "灯光"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Picture"
+msgstr "图片"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Reflections"
+msgstr "反射"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "rough"
+msgstr "粗略"
+
+#: fission180/render_core.py
+msgctxt "quality of a picture"
+msgid "Standard"
+msgstr "标准"
+
+#: fission180/render_core.py
+msgctxt "steps of brightness of a camera"
+msgid "stops"
+msgstr "档"
+
+#: fission180/render_core.py
+#: fission180/render_panels.py
+msgid "Surface Relief"
+msgstr "表面起伏"
+
+#: fission180/render_core.py
+msgid "The cleanest: glass and small lamps without specks"
+msgstr "最干净：玻璃和小灯光没有噪点"
+
+#: fission180/render_core.py
+msgid "The picture can be {min_pixels} to {max_pixels} pixels wide and high."
+msgstr "图片的宽度和高度可为 {min_pixels} 到 {max_pixels} 像素。"
+
+#: fission180/render_core.py
+msgid "The picture of the surroundings is said by its file."
+msgstr "周围环境的图片须通过其文件指定。"
+
+#: fission180/render_core.py
+msgid "The picture's width and height are numbers of pixels."
+msgstr "图片的宽度和高度是像素数。"
+
+#: fission180/render_core.py
+msgid "The point in focus is behind the camera: pick another one."
+msgstr "对焦点位于相机后方：请选择其他点。"
+
+#: fission180/render_core.py
+msgid "The point in focus is three numbers (x, y, z), or none for the design's middle."
+msgstr "对焦点是三个数字（x, y, z）；不指定则使用设计的中心。"
+
+#: fission180/render_core.py
+msgid "The view has no direction."
+msgstr "视图没有方向。"
+
+#: fission180/render_core.py
+msgid "The view shows nothing: it has no size."
+msgstr "视图没有显示任何内容：其大小为零。"
+
+#: fission180/render_core.py
+msgid "There is no quality called {quality}: choose {names}."
+msgstr "没有名为“{quality}”的质量：请选择 {names}。"
+
+#: fission180/render_core.py
+msgid "There is no scene setting called {key}: they are {names}."
+msgstr "没有名为“{key}”的场景设置：可用的有 {names}。"
+
+#: fission180/render_core.py
+#: fission180/render_light.py
+msgid "{name} is between {low} and {high} {unit}."
+msgstr "“{name}”介于 {low} 和 {high} {unit} 之间。"
+
+#: fission180/render_core.py
+msgid "{name} is on or off."
+msgstr "“{name}”只能是开或关。"
+
+#: fission180/render_core.py
+msgid "{name} is one of: {choices}."
+msgstr "“{name}”只能是以下之一：{choices}。"
+
+#: fission180/render_core.py
+msgid "{width} x {height} is more than {limit} million pixels: more memory than most computers have free. Make it smaller."
+msgstr "{width} x {height} 超过 {limit} 百万像素：所需内存超出大多数电脑的可用内存。请减小图片。"
+
+#: fission180/render_images.py
+msgid "A clear sky and the sun: hard shadows"
+msgstr "晴朗的天空和太阳：硬阴影"
+
+#: fission180/render_images.py
+msgid "A low, warm sun: long shadows"
+msgstr "低角度的暖色阳光：长阴影"
+
+#: fission180/render_images.py
+msgid "A white sky: soft shadows, true colours"
+msgstr "白色天空：柔和阴影，色彩真实"
+
+#: fission180/render_images.py
+msgid "Cloudy Day"
+msgstr "阴天"
+
+#: fission180/render_images.py
+msgid "Dark Studio"
+msgstr "暗色影棚"
+
+#: fission180/render_images.py
+msgid "Even White"
+msgstr "均匀白光"
+
+#: fission180/render_images.py
+msgid "Evening Sun"
+msgstr "傍晚阳光"
+
+#: fission180/render_images.py
+msgid "Light from behind in a dark room: bright edges"
+msgstr "暗室中来自后方的光：边缘明亮"
+
+#: fission180/render_images.py
+msgid "Light Tubes"
+msgstr "灯管"
+
+#: fission180/render_images.py
+msgid "Long lamps above: shows the shape of shiny parts"
+msgstr "上方的长条灯光：突出光亮零件的形状"
+
+#: fission180/render_images.py
+msgid "Soft lamps in a grey room: good for nearly everything"
+msgstr "灰色房间中的柔和灯光：几乎适合所有情况"
+
+#: fission180/render_images.py
+msgid "Studio Softboxes"
+msgstr "影棚柔光箱"
+
+#: fission180/render_images.py
+msgid "Sunny Day"
+msgstr "晴天"
+
+#: fission180/render_images.py
+msgid "The renderer's picture cannot be read ({error})."
+msgstr "无法读取渲染器的图片（{error}）。"
+
+#: fission180/render_images.py
+msgid "The renderer's picture has no sensible size."
+msgstr "渲染器的图片大小不合理。"
+
+#: fission180/render_images.py
+msgid "The renderer's picture is an OpenEXR file of a kind not read here."
+msgstr "渲染器的图片是此处无法读取的 OpenEXR 文件类型。"
+
+#: fission180/render_images.py
+msgid "The renderer's picture is cut off."
+msgstr "渲染器的图片不完整。"
+
+#: fission180/render_images.py
+msgid "The renderer's picture is not an OpenEXR file."
+msgstr "渲染器的图片不是 OpenEXR 文件。"
+
+#: fission180/render_images.py
+msgid "The renderer's picture is packed in a way not read here ({packing})."
+msgstr "渲染器的图片采用了此处无法读取的压缩方式（{packing}）。"
+
+#: fission180/render_images.py
+msgid "The same light from everywhere: no shadows to speak of"
+msgstr "各个方向的光照相同：几乎没有阴影"
+
+#: fission180/render_images.py
+msgid "There is no environment called {key}."
+msgstr "没有名为“{key}”的环境。"
+
+#: fission180/render_lamps_ui.py
+msgid "A large soft box gives soft shadows and a broad reflection"
+msgstr "大的柔光箱产生柔和的阴影和宽阔的反射"
+
+#: fission180/render_lamps_ui.py
+msgid "Add Soft Box"
+msgstr "添加柔光箱"
+
+#: fission180/render_lamps_ui.py
+msgid "Add Spot"
+msgstr "添加聚光灯"
+
+#: fission180/render_lamps_ui.py
+msgid "Aimed At"
+msgstr "照射点"
+
+#: fission180/render_lamps_ui.py
+msgid "Click a point of the design to aim the lamp at it. The Environment shines too: set its Brightness in Scene Settings."
+msgstr "单击设计上的一个点，使灯光照向该点。环境也会发光：请在“场景设置”中设置其“亮度”。"
+
+#: fission180/render_lamps_ui.py
+msgid "From the lamp to the point it is aimed at. Near: the light falls off fast"
+msgstr "从灯光到照射点的距离。距离近时，光线衰减很快"
+
+#: fission180/render_lamps_ui.py
+msgid "How big the spot's lamp is: small gives sharp shadows"
+msgstr "聚光灯的灯光大小：越小，阴影越清晰"
+
+#: fission180/render_lamps_ui.py
+msgid "How high it stands: 0 at the horizon, 90 straight above"
+msgstr "灯光的高低：0 为地平线，90 为正上方"
+
+#: fission180/render_lamps_ui.py
+msgid "Lamp"
+msgstr "灯光"
+
+#: fission180/render_lamps_ui.py
+msgid "No lamps yet: the light comes from the Environment alone. Add one."
+msgstr "还没有灯光：光照仅来自环境。请添加一个。"
+
+#: fission180/render_lamps_ui.py
+msgctxt "a lamp shines"
+msgid "On"
+msgstr "开"
+
+#: fission180/render_lamps_ui.py
+msgid "The Lamp's Color"
+msgstr "灯光的颜色"
+
+#: fission180/render_lamps_ui.py
+msgid "The spot's cone of light, from edge to edge"
+msgstr "聚光灯的光锥，从一侧边缘到另一侧边缘"
+
+#: fission180/render_lamps_ui.py
+msgid "Where the lamp is aimed: 100 % alone makes white paper white there"
+msgstr "灯光照射之处：单独使用 100% 时，白纸在该处呈白色"
+
+#: fission180/render_lamps_ui.py
+msgid "Where the lamp stands, from the design's front to the right: 90 is its right side, 180 behind"
+msgstr "灯光所在的方位，从设计的前方向右计算：90 为右侧，180 为后方"
+
+#: fission180/render_lamps_ui.py
+msgid "⚠ There is nothing to light: no body of the design is visible."
+msgstr "⚠ 没有可照亮的内容：设计中没有可见的实体。"
+
+#: fission180/render_light.py
+msgid "A lamp is a set of names and values."
+msgstr "灯光由一组名称和值构成。"
+
+#: fission180/render_light.py
+msgid "A lamp is one of: {kinds}."
+msgstr "灯光只能是以下之一：{kinds}。"
+
+#: fission180/render_light.py
+msgid "A scene can have {most} lamps."
+msgstr "一个场景最多可有 {most} 个灯光。"
+
+#: fission180/render_light.py
+msgid "Beam Angle"
+msgstr "光束角"
+
+#: fission180/render_light.py
+msgid "Height Angle"
+msgstr "高度角"
+
+#: fission180/render_light.py
+msgid "Lamp Size"
+msgstr "灯光大小"
+
+#: fission180/render_light.py
+msgid "Soft Box"
+msgstr "柔光箱"
+
+#: fission180/render_light.py
+msgctxt "a lamp with a cone of light"
+msgid "Spot"
+msgstr "聚光灯"
+
+#: fission180/render_light.py
+msgid "The .hdr picture has no sensible size."
+msgstr ".hdr 图片的大小不合理。"
+
+#: fission180/render_light.py
+msgid "The .hdr picture is cut off, or packed in the old way not read here."
+msgstr ".hdr 图片不完整，或采用了此处无法读取的旧压缩方式。"
+
+#: fission180/render_light.py
+msgid "The .hdr picture is cut off."
+msgstr ".hdr 图片不完整。"
+
+#: fission180/render_light.py
+msgid "The .hdr picture is damaged: its size cannot be read."
+msgstr ".hdr 图片已损坏：无法读取其大小。"
+
+#: fission180/render_light.py
+msgid "The lamps are a list."
+msgstr "灯光必须是一个列表。"
+
+#: fission180/render_light.py
+msgid "The picture gives no light: it is black in its upper half."
+msgstr "图片无法提供光照：其上半部分为黑色。"
+
+#: fission180/render_light.py
+msgid "The picture is not a Radiance (.hdr) file."
+msgstr "该图片不是 Radiance（.hdr）文件。"
+
+#: fission180/render_light.py
+msgid "The picture is too small."
+msgstr "图片过小。"
+
+#: fission180/render_light.py
+msgid "The point a lamp is aimed at is three numbers (x, y, z)."
+msgstr "灯光的照射点是三个数字（x, y, z）。"
+
+#: fission180/render_light.py
+msgid "There is no setting of a lamp called {key}: they are {names}."
+msgstr "灯光没有名为“{key}”的设置：可用的有 {names}。"
+
+#: fission180/render_light.py
+msgid "This .hdr picture holds XYZ colors, which are not read here: save it as RGB."
+msgstr "此 .hdr 图片包含 XYZ 颜色，此处无法读取：请保存为 RGB。"
+
+#: fission180/render_light.py
+msgid "This .hdr picture lies on its side, which is not read here."
+msgstr "此 .hdr 图片是横置的，此处无法读取。"
+
+#: fission180/render_panels.py
+msgid "A picture for each row of the table"
+msgstr "为表格的每一行生成一张图片"
+
+#: fission180/render_panels.py
+msgid "A picture of all that is around (.hdr, .exr), a panorama or a photo. It is kept in the design"
+msgstr "包含四周环境的图片（.hdr、.exr）、全景图或照片。图片保存在设计中"
+
+#: fission180/render_panels.py
+msgid "A thread that is not modeled looks smooth in it ({names}): to see the thread, edit its step and tick Modeled."
+msgstr "未建模的螺纹在图片中显示为光滑（{names}）：要显示螺纹，请编辑其步骤并勾选“建模”。"
+
+#: fission180/render_panels.py
+msgid "Active Only ({active})"
+msgstr "仅当前（{active}）"
+
+#: fission180/render_panels.py
+msgid "All ({count})"
+msgstr "全部（{count}）"
+
+#: fission180/render_panels.py
+msgid "Background Color"
+msgstr "背景颜色"
+
+#: fission180/render_panels.py
+msgid "Choose Picture..."
+msgstr "选择图片..."
+
+#: fission180/render_panels.py
+msgid "Click Generate Preview to see these settings on the design."
+msgstr "单击“生成预览”以在设计上查看这些设置的效果。"
+
+#: fission180/render_panels.py
+msgid "Configurations to Render"
+msgstr "要渲染的配置"
+
+#: fission180/render_panels.py
+msgid "Everything is sharp."
+msgstr "全部清晰。"
+
+#: fission180/render_panels.py
+msgid "Generate Preview"
+msgstr "生成预览"
+
+#: fission180/render_panels.py
+msgid "Large"
+msgstr "大"
+
+#: fission180/render_panels.py
+msgid "Light and surroundings from a picture of yours"
+msgstr "使用自己的图片提供光照和周围环境"
+
+#: fission180/render_panels.py
+msgid "Make a small picture of the design with these settings. A big design takes a while; you can go on meanwhile"
+msgstr "用这些设置生成设计的小图片。大型设计需要一些时间；期间可继续工作"
+
+#: fission180/render_panels.py
+msgctxt "size of a picture"
+msgid "Medium"
+msgstr "中"
+
+#: fission180/render_panels.py
+msgid "No preview yet"
+msgstr "还没有预览"
+
+#: fission180/render_panels.py
+msgid "One more: the picture is twice as bright"
+msgstr "增加一档：图片亮度加倍"
+
+#: fission180/render_panels.py
+msgid "One picture: the design as it is now"
+msgstr "一张图片：设计的当前状态"
+
+#: fission180/render_panels.py
+msgid "Only what is as far away as the point in focus is sharp"
+msgstr "只有与对焦点距离相同的内容才清晰"
+
+#: fission180/render_panels.py
+msgid "Own Picture"
+msgstr "自己的图片"
+
+#: fission180/render_panels.py
+msgid "Picture Size"
+msgstr "图片大小"
+
+#: fission180/render_panels.py
+msgid "PNG picture (*.png);;JPEG picture (*.jpg *.jpeg)"
+msgstr "PNG 图片 (*.png);;JPEG 图片 (*.jpg *.jpeg)"
+
+#: fission180/render_panels.py
+msgid "Quality"
+msgstr "质量"
+
+#: fission180/render_panels.py
+msgid "Reading the design for the picture"
+msgstr "正在为图片读取设计"
+
+#: fission180/render_panels.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Render"
+msgstr "渲染"
+
+#: fission180/render_panels.py
+#: fission180/simulation_molding_ui.py
+msgid "Reset to Default"
+msgstr "重置为默认值"
+
+#: fission180/render_panels.py
+msgid "Save the Picture"
+msgstr "保存图片"
+
+#: fission180/render_panels.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Scene Settings"
+msgstr "场景设置"
+
+#: fission180/render_panels.py
+msgid "Short: a wide angle, strong perspective. Long: a flat, calm picture"
+msgstr "短焦距：广角，透视强烈。长焦距：画面平缓、稳定"
+
+#: fission180/render_panels.py
+msgid "Size in the Pictures"
+msgstr "图片中的大小"
+
+#: fission180/render_panels.py
+msgid "Small"
+msgstr "小"
+
+#: fission180/render_panels.py
+msgid "Solid Color"
+msgstr "纯色"
+
+#: fission180/render_panels.py
+msgid "Square 1:1"
+msgstr "正方形 1:1"
+
+#: fission180/render_panels.py
+msgid "Stop making the picture: nothing is saved"
+msgstr "停止生成图片：不会保存任何内容"
+
+#: fission180/render_panels.py
+msgid "Stop making the small picture"
+msgstr "停止生成小图片"
+
+#: fission180/render_panels.py
+msgid "The 3D view shows these settings (In-canvas Render)."
+msgstr "3D 视图正在显示这些设置（视图内渲染）。"
+
+#: fission180/render_panels.py
+msgid "The background is left out: the picture can be laid on another one"
+msgstr "不包含背景：图片可叠放在其他图片上"
+
+#: fission180/render_panels.py
+msgid "The background's color"
+msgstr "背景的颜色"
+
+#: fission180/render_panels.py
+msgid "The design stands on a floor that shows its shadow"
+msgstr "设计放在能显示其阴影的地面上"
+
+#: fission180/render_panels.py
+msgid "The design stays on its configuration."
+msgstr "设计保持其当前配置。"
+
+#: fission180/render_panels.py
+msgid "The design's middle. Click a point of the design to focus on it."
+msgstr "设计的中心。单击设计上的一个点以对焦。"
+
+#: fission180/render_panels.py
+msgid "The Design's Surroundings"
+msgstr "设计的周围环境"
+
+#: fission180/render_panels.py
+msgid "The floor is polished: it mirrors the design"
+msgstr "地面经过抛光：会映出设计的倒影"
+
+#: fission180/render_panels.py
+msgid "The lens' opening: 2 blurs much, 16 little. A real lens: near and small things blur more"
+msgstr "镜头的开口：2 模糊较强，16 模糊较弱。与真实镜头相同：近处和小的物体更模糊"
+
+#: fission180/render_panels.py
+msgid "The picture goes on being made and is shown when it is saved."
+msgstr "图片会继续生成，并在保存后显示。"
+
+#: fission180/render_panels.py
+msgid "The picture goes on being made; you are told when it is saved."
+msgstr "图片会继续生成；保存后会收到通知。"
+
+#: fission180/render_panels.py
+msgid "The picture shows the bodies as the 3D view shows them now, with the light and background of Scene Settings ({scene})."
+msgstr "图片按 3D 视图当前的样子显示实体，并采用“场景设置”中的光照和背景（{scene}）。"
+
+#: fission180/render_panels.py
+msgid "The picture was not made: {message}"
+msgstr "未生成图片：{message}"
+
+#: fission180/render_panels.py
+msgid "The pictures were stopped before the first was made: another command was started."
+msgstr "生成第一张图片之前已停止：启动了其他命令。"
+
+#: fission180/render_panels.py
+msgid "Tick the rows a picture is made of"
+msgstr "勾选要生成图片的行"
+
+#: fission180/render_panels.py
+msgid "Transparent Background"
+msgstr "透明背景"
+
+#: fission180/render_panels.py
+msgid "Very Large (4K)"
+msgstr "超大（4K）"
+
+#: fission180/render_panels.py
+msgid "Wood, knurls, carbon, leather and brushed metal have real heights, not only colors"
+msgstr "木材、滚花、碳纤维、皮革和拉丝金属具有真实的高低起伏，而不仅仅是颜色"
+
+#: fission180/render_panels.py
+msgid "{n} of {count}..."
+msgstr "{n}/{count}..."
+
+#: fission180/render_panels.py
+msgid "{n} picture, {base}-<configuration>.png: exactly as the 3D view stands now."
+msgid_plural "{n} pictures, {base}-<configuration>.png: exactly as the 3D view stands now."
+msgstr[0] "{n} 张图片，{base}-<configuration>.png：与 3D 视图当前的状态完全相同。"
+
+#: fission180/render_panels.py
+msgid "{n} picture, {base}-<configuration>.png: from the side the 3D view shows now; the camera moves until each fills its picture."
+msgid_plural "{n} pictures, {base}-<configuration>.png: from the side the 3D view shows now; the camera moves until each fills its picture."
+msgstr[0] "{n} 张图片，{base}-<configuration>.png：采用 3D 视图当前显示的方向；相机会移动，使每个配置都填满图片。"
+
+#: fission180/render_panels.py
+msgid "{n} picture, {base}-<configuration>.png: from the side the 3D view shows now; the camera stands where all of them fit in, so a longer part is longer in its picture."
+msgid_plural "{n} pictures, {base}-<configuration>.png: from the side the 3D view shows now; the camera stands where all of them fit in, so a longer part is longer in its picture."
+msgstr[0] "{n} 张图片，{base}-<configuration>.png：采用 3D 视图当前显示的方向；相机放在能容纳所有配置的位置，因此较长的零件在图片中也较长。"
+
+#: fission180/render_panels.py
+msgid ""
+"{path}\n"
+"{width} x {height} pixels"
+msgstr ""
+"{path}\n"
+"{width} x {height} 像素"
+
+#: fission180/render_panels.py
+msgid "{point}. Click a point of the design to focus on it."
+msgstr "{point}。单击设计上的一个点以对焦。"
+
+#: fission180/render_panels.py
+msgid "⚠ Out of date: something was changed since. Click Generate Preview for a new one."
+msgstr "⚠ 已过期：之后有内容发生更改。单击“生成预览”以重新生成。"
+
+#: fission180/render_panels.py
+#: fission180/render_turntable_ui.py
+msgid "⚠ There is a file with this name already. Click OK again to replace it."
+msgstr "⚠ 已有同名文件。再次单击“确定”可替换该文件。"
+
+#: fission180/render_panels.py
+msgid "⚠ {n} file with this name is there already. Click OK again to replace it."
+msgid_plural "⚠ {n} files with these names are there already. Click OK again to replace them."
+msgstr[0] "⚠ 已有 {n} 个同名文件。再次单击“确定”可替换这些文件。"
+
+#: fission180/render_surroundings.py
+msgid "Pictures (*.hdr *.exr *.jpg *.jpeg *.png *.tif *.tiff *.webp *.bmp);;All files (*)"
+msgstr "图片 (*.hdr *.exr *.jpg *.jpeg *.png *.tif *.tiff *.webp *.bmp);;所有文件 (*)"
+
+#: fission180/render_surroundings.py
+msgid "What is around the design. Drag it left or right to turn it"
+msgstr "设计的周围环境。向左或向右拖动可旋转"
+
+#: fission180/render_turntable.py
+msgid "A turntable has {fewest} to {most} pictures."
+msgstr "转盘可有 {fewest} 到 {most} 张图片。"
+
+#: fission180/render_turntable.py
+msgid "A turntable is one of: {kinds}."
+msgstr "转盘只能是以下之一：{kinds}。"
+
+#: fission180/render_turntable.py
+msgid "A turntable with this name is being made now: choose another name."
+msgstr "正在生成同名转盘：请选择其他名称。"
+
+#: fission180/render_turntable.py
+msgid "A video can be at most {max_width} x {max_height} pixels (larger ones do not play in Windows' players)."
+msgstr "视频最大为 {max_width} x {max_height} 像素（更大的视频无法在 Windows 的播放器中播放）。"
+
+#: fission180/render_turntable.py
+msgid "A video shows 1 to 120 pictures a second."
+msgstr "视频每秒可显示 1 到 120 张图片。"
+
+#: fission180/render_turntable.py
+msgid "Pictures (PNG)"
+msgstr "图片（PNG）"
+
+#: fission180/render_turntable.py
+msgid "Rendering picture {number} of {count}"
+msgstr "正在渲染第 {number} 张图片，共 {count} 张"
+
+#: fission180/render_turntable.py
+msgid "Say where to save the turntable."
+msgstr "指定转盘的保存位置。"
+
+#: fission180/render_turntable.py
+#: fission180/simulation_setup_core.py
+msgid "Stopped"
+msgstr "已停止"
+
+#: fission180/render_turntable.py
+msgid "Stopped: nothing was saved."
+msgstr "已停止：未保存任何内容。"
+
+#: fission180/render_turntable.py
+msgid "The number of pictures is a whole number."
+msgstr "图片数量必须是整数。"
+
+#: fission180/render_turntable.py
+msgid "The turntable could not be started."
+msgstr "无法启动转盘。"
+
+#: fission180/render_turntable.py
+msgid "There is a file called \"{path}\": the pictures need a folder. Give another name."
+msgstr "已有名为“{path}”的文件：图片需要一个文件夹。请输入其他名称。"
+
+#: fission180/render_turntable.py
+msgid "Video (MP4)"
+msgstr "视频（MP4）"
+
+#: fission180/render_turntable_core.py
+msgid "{n} hour {minutes} minutes"
+msgid_plural "{n} hours {minutes} minutes"
+msgstr[0] "{n} 小时 {minutes} 分钟"
+
+#: fission180/render_turntable_core.py
+msgid "{n} second"
+msgid_plural "{n} seconds"
+msgstr[0] "{n} 秒"
+
+#: fission180/render_turntable_ui.py
+msgid "A Folder for the Pictures"
+msgstr "存放图片的文件夹"
+
+#: fission180/render_turntable_ui.py
+msgid "About {time}: {n} picture, {each} each"
+msgid_plural "About {time}: {n} pictures, {each} each"
+msgstr[0] "约 {time}：{n} 张图片，每张 {each}"
+
+#: fission180/render_turntable_ui.py
+msgctxt "how long it takes"
+msgid "Length"
+msgstr "时长"
+
+#: fission180/render_turntable_ui.py
+msgid "Making a small piece to see how long it takes..."
+msgstr "正在生成一小段以测算所需时间..."
+
+#: fission180/render_turntable_ui.py
+msgid "MP4 video (*.mp4)"
+msgstr "MP4 视频 (*.mp4)"
+
+#: fission180/render_turntable_ui.py
+msgid "Output"
+msgstr "输出"
+
+#: fission180/render_turntable_ui.py
+msgid "Save the Turntable"
+msgstr "保存转盘"
+
+#: fission180/render_turntable_ui.py
+msgid "The design turns once round; camera and light stand still, as the 3D view and Scene Settings have them."
+msgstr "设计旋转一整圈；相机和光照保持不动，与 3D 视图和“场景设置”一致。"
+
+#: fission180/render_turntable_ui.py
+msgid "The pictures go into a folder of this name."
+msgstr "图片将放入使用此名称的文件夹。"
+
+#: fission180/render_turntable_ui.py
+msgid "The video can be played round and round."
+msgstr "视频可以循环播放。"
+
+#: fission180/render_turntable_ui.py
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "Turntable"
+msgstr "转盘"
+
+#: fission180/render_turntable_ui.py
+msgid "{count} a second"
+msgstr "每秒 {count} 张"
+
+#: fission180/render_turntable_ui.py
+msgid ""
+"{path}\n"
+"{n} picture, {width} x {height} pixels"
+msgid_plural ""
+"{path}\n"
+"{n} pictures, {width} x {height} pixels"
+msgstr[0] ""
+"{path}\n"
+"{n} 张图片，{width} x {height} 像素"
+
+#: fission180/render_turntable_ui.py
+msgid "{time} left"
+msgstr "剩余 {time}"
+
+#: fission180/render_turntable_ui.py
+msgid "⚠ There is a turntable's pictures in this folder already. Click OK again to replace it."
+msgstr "⚠ 此文件夹中已有转盘图片。再次单击“确定”可替换。"
+
+#: fission180/render_ui.py
+#: fission180/ribbon_config.py
+msgid "In-canvas Render"
+msgstr "视图内渲染"
+
+#: fission180/render_ui.py
+msgid "Light, background, ground and camera of the design's pictures"
+msgstr "设计图片的光照、背景、地面和相机"
+
+#: fission180/render_ui.py
+msgid "Make a photo-like picture of the design as the 3D view shows it"
+msgstr "按 3D 视图的显示生成设计的照片级图片"
+
+#: fission180/render_ui.py
+msgid "Open a design first: the Render workspace works on a design."
+msgstr "请先打开设计：“渲染”工作空间需要设计。"
+
+#: fission180/render_ui.py
+msgid "Pictures or a video of the design turning once round"
+msgstr "设计旋转一圈的图片或视频"
+
+#: fission180/render_ui.py
+msgid "Render Workspace"
+msgstr "渲染工作空间"
+
+#: fission180/render_ui.py
+msgid "Show the photo-like picture in the 3D view itself, finer from second to second"
+msgstr "在 3D 视图中直接显示照片级图片，并逐秒变得更精细"
+
+#: fission180/render_ui.py
+msgid "Soft boxes and spots placed round the design"
+msgstr "放置在设计周围的柔光箱和聚光灯"
+
+#: fission180/render_ui.py
+msgid "Switch to the Render workspace: photo-like pictures of the design"
+msgstr "切换到“渲染”工作空间：生成设计的照片级图片"
+
+#: fission180/render_ui.py
+msgid "The picture is in the 3D view of Fission's window: the headset does not show it. Render makes one that it shows."
+msgstr "图片位于 Fission 窗口的 3D 视图中：头显不会显示它。使用“渲染”可生成头显能够显示的图片。"
+
+#: fission180/section.py
+#: fission180/section_ui.py
+msgid "From Body"
+msgstr "来自实体"
+
+#: fission180/section.py
+msgid "The plane or face of this section is gone. Edit it and pick one."
+msgstr "此剖面的平面或面已不存在。请编辑剖面并重新选择。"
+
+#: fission180/section_ui.py
+msgid "Click a plane or a flat face to cut along"
+msgstr "单击一个平面或平整面作为剖切位置"
+
+#: fission180/section_ui.py
+msgid "Click a plane or a flat face to cut along."
+msgstr "单击一个平面或平整面作为剖切位置。"
+
+#: fission180/section_ui.py
+msgid "Cut away the other side"
+msgstr "切除另一侧"
+
+#: fission180/section_ui.py
+#: fission180/surface_analysis_ui.py
+msgid "Edit {analysis}"
+msgstr "编辑“{analysis}”"
+
+#: fission180/section_ui.py
+msgid "Section Color"
+msgstr "剖面颜色"
+
+#: fission180/section_ui.py
+msgid "Show Hatch"
+msgstr "显示剖面线"
+
+#: fission180/section_ui.py
+msgid "Show the design cut along a plane (select an analysis first to edit it)"
+msgstr "显示沿平面剖切的设计（先选择一个分析可对其进行编辑）"
+
+#: fission180/view_edit_ui.py
+msgid "Edit the step that made the face or edge under the mouse, or the sketch: the design is rolled back to it while its dialog is open (a double-click on it does the same)"
+msgstr "编辑生成指针下的面或边的步骤，或编辑草图：对话框打开期间，设计会回退到该步骤（双击也有相同效果）"
+
+#: fission180/view_effects.py
+msgid "a phone's or tablet's graphics cannot draw it"
+msgstr "手机或平板电脑的图形处理器无法绘制"
+
+#: fission180/view_effects.py
+msgid "Fission 180 stopped while it was first drawn on this computer"
+msgstr "首次在此电脑上绘制时，Fission 180 停止了运行"
+
+#: fission180/view_effects.py
+msgid "the headset draws the design itself"
+msgstr "头显自行绘制设计"
+
+#: fission180/view_effects.py
+msgid "this graphics card takes {seconds} seconds for one picture of it"
+msgstr "此显卡绘制一张带此效果的画面需要 {seconds} 秒"
+
+#: fission180/view_effects_gl.py
+msgid "a trial picture came out wrong ({place}: {seen}, not {expected})"
+msgstr "试绘画面有误（{place}：{seen}，应为 {expected}）"
+
+#: fission180/view_effects_gl.py
+msgid "the background"
+msgstr "背景"
+
+#: fission180/view_effects_gl.py
+msgid "the camera's matrix has no inverse"
+msgstr "相机的矩阵不可逆"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics card refuses a {width} x {height} buffer (0x{code})"
+msgstr "显卡拒绝了 {width} x {height} 的缓冲区（0x{code}）"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver cannot put its shader together ({name})"
+msgstr "图形驱动程序无法链接此效果的着色器（{name}）"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver does not take its shader"
+msgstr "图形驱动程序不接受此效果的着色器"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver reports error 0x{code}"
+msgstr "图形驱动程序报告错误 0x{code}"
+
+#: fission180/view_effects_gl.py
+msgid "the graphics driver reports error 0x{code} in a trial picture"
+msgstr "图形驱动程序在试绘画面时报告错误 0x{code}"
+
+#: fission180/view_effects_gl.py
+msgid "the ground"
+msgstr "地面"
+
+#: fission180/view_effects_gl.py
+msgid "the view's depth cannot be read"
+msgstr "无法读取视图的深度"
+
+#: fission180/view_fit_ui.py
+msgid "Come closer to the middle of the view (Ctrl++)"
+msgstr "向视图中心靠近（Ctrl++）"
+
+#: fission180/view_fit_ui.py
+msgid "Fit the design (or the sketch being edited) to the view"
+msgstr "使设计（或正在编辑的草图）适合视图"
+
+#: fission180/view_fit_ui.py
+msgid "Go back from the middle of the view (Ctrl+-)"
+msgstr "从视图中心退远（Ctrl+-）"
+
+#: fission180/view_fit_ui.py
+msgid "There is no 3D view to fit."
+msgstr "没有可调整的 3D 视图。"
+
+#: fission180/view_fit_ui.py
+msgid "Zoom In"
+msgstr "放大"
+
+#: fission180/view_fit_ui.py
+msgid "Zoom Out"
+msgstr "缩小"
+
+#: fission180/view_ui.py
+msgid ""
+"Hologram\n"
+"Show the bodies as see-through holograms"
+msgstr ""
+"全息图\n"
+"将实体显示为透明的全息图"
+
+#: fission180/view_ui.py
+msgid "Open a design first: the View workspace shows a design's bodies."
+msgstr "请先打开设计：“视图”工作空间显示设计的实体。"
+
+#: fission180/view_ui.py
+msgid "VIEW ▾"
+msgstr "视图 ▾"
+
+#: fission180/view_ui.py
+#: fission180/vr_view.py
+msgid "VR"
+msgstr "VR"
+
+#: fission180/view_ui.py
+msgid ""
+"Workspace\n"
+"Go back to Design or another workspace (Esc: Design)"
+msgstr ""
+"工作空间\n"
+"返回“设计”或其他工作空间（Esc：设计）"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "BACK"
+msgstr "后"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "BOTTOM"
+msgstr "下"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "FRONT"
+msgstr "前"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "LEFT"
+msgstr "左"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "RIGHT"
+msgstr "右"
+
+#: fission180/viewcube.py
+msgctxt "face of the ViewCube"
+msgid "TOP"
+msgstr "上"
+
+#: fission180/viewcube_ui.py
+msgid "Fixed Distance"
+msgstr "固定距离"
+
+#: fission180/viewcube_ui.py
+msgid "Go Home"
+msgstr "转到初始视图"
+
+#: fission180/viewcube_ui.py
+msgid "Reset Front"
+msgstr "重置前视图"
+
+#: fission180/viewcube_ui.py
+msgid "Reset Home"
+msgstr "重置初始视图"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Back"
+msgstr "将当前视图设为后视图"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Bottom"
+msgstr "将当前视图设为仰视图"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Front"
+msgstr "将当前视图设为前视图"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Home"
+msgstr "将当前视图设为初始视图"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Left"
+msgstr "将当前视图设为左视图"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Right"
+msgstr "将当前视图设为右视图"
+
+#: fission180/viewcube_ui.py
+msgid "Set Current View as Top"
+msgstr "将当前视图设为俯视图"
+
+#: fission180/viewcube_ui.py
+msgid "Show or hide the ViewCube in the top-right corner of the view (Ctrl+Alt+V)"
+msgstr "显示或隐藏视图右上角的视图立方体（Ctrl+Alt+V）"
+
+#: fission180/viewcube_ui.py
+msgid "Show/Hide ViewCube"
+msgstr "显示/隐藏视图立方体"
+
+#: fission180/viewports_ui.py
+msgid "Click in the design's 3D view first."
+msgstr "请先在设计的 3D 视图中单击。"
+
+#: fission180/viewports_ui.py
+msgid "Four views: Top, Front, Right and 3D"
+msgstr "四个视图：俯视图、前视图、右视图和 3D"
+
+#: fission180/viewports_ui.py
+msgid "Multiple Views on / off"
+msgstr "打开/关闭多视图"
+
+#: fission180/viewports_ui.py
+msgid "One 3D view"
+msgstr "一个 3D 视图"
+
+#: fission180/viewports_ui.py
+msgid "Show the design in four views (Top, Front, Right, 3D), or one again"
+msgstr "以四个视图（俯视图、前视图、右视图、3D）显示设计，或恢复为一个视图"
+
+#: fission180/viewports_ui.py
+msgid "Two 3D views one above the other"
+msgstr "两个上下排列的 3D 视图"
+
+#: fission180/viewports_ui.py
+msgid "Two 3D views side by side"
+msgstr "两个左右并排的 3D 视图"

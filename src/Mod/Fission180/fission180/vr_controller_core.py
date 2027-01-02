@@ -155,13 +155,13 @@ def load(side, path=None):
     """The Model of one controller ("left" or "right"), read once (raises when the data is
     missing or broken: the caller falls back to no drawn controller)."""
     if side not in SIDES:
-        raise ValueError("no such controller: %r" % (side,))
+        raise ValueError("no such controller: %r" % (side,))  # no-tr
     key = path or side
     if key not in _CACHE:
         with open(path or asset_path(side), "r", encoding="utf-8") as handle:
             data = json.load(handle)
         if data.get("format") != FORMAT:
-            raise ValueError("controller data format %r, expected %r" % (data.get("format"), FORMAT))
+            raise ValueError("controller data format %r, expected %r" % (data.get("format"), FORMAT))  # no-tr
         _CACHE[key] = Model(data, os.path.dirname(os.path.abspath(path or asset_path(side))))
     return _CACHE[key]
 

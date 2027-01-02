@@ -27,11 +27,12 @@ from .compat import QtCore, QtWidgets
 from .surface_pick import RED, CellPicker, ShapeOverlay
 from .neon_scene_core import Live
 from .number_box import NumberBox
+from .i18n import english, pair as text_pair, shown, tjoin, tr, trn
 
 PICKED_COLOR = Live((0.12, 0.53, 0.90), "pick")
 GREEN = (0.20, 0.75, 0.35)
 
-DIRECTIONS = [("One Side", "one_side"), ("Two Sides", "two_sides"), ("Symmetric", "symmetric")]
+DIRECTIONS = [(tr("One Side"), "one_side"), (tr("Two Sides"), "two_sides"), (tr("Symmetric"), "symmetric")]
 
 
 def _pairs(labels, keys):
@@ -126,7 +127,7 @@ class SurfacePanel(BodyPanel):
     # Chain Selection on a profile or boundary takes every curve connected to the clicked
     # one (a rectangle's four sides); on a path, edges and faces only what joins smoothly.
     tangent_boxes = ("path", "edges")
-    chain_label = "Chain Selection"
+    chain_label = tr("Chain Selection")
     default_box = None  # the value box a number typed over the view goes to
     needs_pick = (core.NeedsPick,)
     last = None
@@ -156,7 +157,7 @@ class SurfacePanel(BodyPanel):
         if feature is not None:
             self._load(feature)
         super().__init__(
-            doc, ("Edit " if feature is not None else "") + self.title, feature is not None
+            doc, self.title if feature is None else tr("Edit {title}", title=self.title), feature is not None
         )
         type(self).last = self
         SurfacePanel.last = self
@@ -244,7 +245,7 @@ class SurfacePanel(BodyPanel):
         box = QtWidgets.QCheckBox()
         box.setChecked(bool(self.options.get("chain", True)))
         box.setObjectName("Fission180Surface_chain")
-        box.setToolTip("One click takes every curve or face joined smoothly to the clicked one")
+        box.setToolTip(tr("One click takes every curve or face joined smoothly to the clicked one"))
         box.toggled.connect(lambda *_: self._guarded(self._chain_toggled))
         caption = QtWidgets.QLabel(self.chain_label)
         self.layout.addRow(caption, box)
@@ -329,7 +330,7 @@ class SurfacePanel(BodyPanel):
         if not ops:
             return None
         pairs = [(core.OPERATION_LABELS[op], op) for op in ops]
-        return self.add_combo("operation", "Operation", pairs)
+        return self.add_combo("operation", tr("Operation"), pairs)
 
     def show_option(self, key, shown):
         row = self.rows.get(key)
@@ -422,7 +423,7 @@ class SurfacePanel(BodyPanel):
                 return obj.Label
             if noun == "sketch":
                 return obj.Label
-        return core.picked_text(len(picks), counts) or "%d selected" % len(picks)
+        return core.picked_text(len(picks), counts) or tr("{count} selected", count=len(picks))
 
     @staticmethod
     def _noun(obj, sub):
@@ -518,7 +519,7 @@ class SurfacePanel(BodyPanel):
             if ("curve" in accepts or "sketch_curve" in accepts) and point is not None:
                 near = self.sketch_curve_near(point)
             if near is None:
-                self.message.setText("⚠ That is what this dialog is making. Pick something else.")
+                self.message.setText(tr("⚠ That is what this dialog is making. Pick something else."))
                 return None
             obj, short = near
         if (
@@ -530,7 +531,7 @@ class SurfacePanel(BodyPanel):
             mapped = self.base_of_preview(obj, short)
             if mapped is None:
                 self.message.setText(
-                    "⚠ That is made by this step. Pick it as it was before (Ctrl+Z, then pick)."
+                    tr("⚠ That is made by this step. Pick it as it was before (Ctrl+Z, then pick).")
                 )
                 return None
             obj, short = mapped
@@ -610,20 +611,20 @@ class SurfacePanel(BodyPanel):
     def wrong_pick(self, name):
         _n, label, _role, accepts, _empty = self._box_spec(name)
         words = {
-            "curve": "sketch curves or edges",
-            "sketch_curve": "sketch curves",
-            "edge": "edges of a body",
-            "free_edge": "edges on the outside of a surface",
-            "face": "faces",
-            "planar_face": "flat faces",
-            "body": "bodies",
-            "plane": "planes or flat faces",
-            "axis": "a line, a straight edge or an axis",
-            "point": "points",
-            "sketch": "a sketch",
+            "curve": tr("sketch curves or edges"),
+            "sketch_curve": tr("sketch curves"),
+            "edge": tr("edges of a body"),
+            "free_edge": tr("edges on the outside of a surface"),
+            "face": tr("faces"),
+            "planar_face": tr("flat faces"),
+            "body": tr("bodies"),
+            "plane": tr("planes or flat faces"),
+            "axis": tr("a line, a straight edge or an axis"),
+            "point": tr("points"),
+            "sketch": tr("a sketch"),
         }
         allowed = [words[a] for a in accepts if a in words]
-        return "%s takes %s." % (label, ", ".join(dict.fromkeys(allowed)))
+        return tr("{label} takes {things}.", label=label, things=tjoin(", ", dict.fromkeys(allowed)))
 
     def tangent_chain(self, name):
         return name in self.tangent_boxes
@@ -697,7 +698,8 @@ class SurfacePanel(BodyPanel):
         """What still has to be picked ('' when the step can be built)."""
         for name, label, _role, _accepts, empty in self.required():
             if not self.picks.get(name):
-                return "Select %s." % label.lower()
+                # (a small first letter is English only: "Profil" stays "Profil")
+                return tr("Select {things}.", things=text_pair(english(label).lower(), shown(label)))
         return ""
 
     def required(self):
@@ -760,7 +762,7 @@ class SurfacePanel(BodyPanel):
             return
         # made, and yet there is something to know (the timeline shows it in yellow): OK takes it
         notes = [getattr(step, surface.WARNING, "") for step in self.preview_steps()]
-        self.message.setText(next(("Note: " + note for note in notes if note), ""))
+        self.message.setText(next((tr("Note: {note}", note=surface.known_note(n)) for n in notes if n), ""))
 
     def as_for_step(self):
         """In this block the other parts stand where they stood for the step that is edited: what the dialog works out
@@ -779,7 +781,7 @@ class SurfacePanel(BodyPanel):
 
     def can_finish(self):
         if self.step is None or not _alive(self.step):
-            return self.missing() or "Make the picks the dialog asks for first."
+            return self.missing() or tr("Make the picks the dialog asks for first.")
         return ""
 
     def after_recompute(self):
@@ -951,7 +953,7 @@ class SurfacePanel(BodyPanel):
         try:
             field.take(field.parse(text.strip().lstrip("=")))
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ " + str(exc))
 
     def _dragged(self, key, value):
         if self._closed:
@@ -1201,8 +1203,8 @@ def _centre(shapes):
 # -- CREATE: Extrude -------------------------------------------------------------------------------
 
 
-MAKING = "Working it out…"
-CLOSING = "Working it out. The dialog closes when it is done."
+MAKING = tr("Working it out…")
+CLOSING = tr("Working it out. The dialog closes when it is done.")
 
 
 class _HeldNumber(value_limits.LimitedValues):
@@ -1214,7 +1216,7 @@ class _HeldNumber(value_limits.LimitedValues):
 
     limited = "distance"  # the option held (or a tuple of them)
     limited_box = "faces"
-    limited_label = "Distance"  # (or {option: label})
+    limited_label = tr("Distance")  # (or {option: label})
     limited_units = {}  # {option: "deg"}; "mm" otherwise
     _beside = None  # (value_limits.Heard: what the program beside this one tries first)
     _asked = ()  # (what this build asked it: nothing is said about, or looked for after, a build that waits for it)
@@ -1428,8 +1430,9 @@ class _HeldNumber(value_limits.LimitedValues):
                 return
             text = self.message.text()
             if text.startswith("⚠ "):
-                hinted = self.limit_hint(text[2:])
-                if hinted != text[2:]:
+                said = text.replace("⚠ ", "", 1)
+                hinted = self.limit_hint(said)
+                if hinted != said:
                     self.message.setText("⚠ " + hinted)
             value_limits.show_note(
                 getattr(self, "limit_label", None), "" if text else self.limits.note
@@ -1451,7 +1454,7 @@ class ExtrudePanel(_HeldNumber, SurfacePanel):
     kind = "extrude"
     limited = ("taper", "taper2")
     limited_box = "profile"
-    limited_label = {"taper": "Taper Angle", "taper2": "Taper Angle Two"}
+    limited_label = {"taper": tr("Taper Angle"), "taper2": tr("Taper Angle Two")}
     limited_units = {"taper": "deg", "taper2": "deg"}
 
     def limit_works(self, what):
@@ -1466,15 +1469,15 @@ class ExtrudePanel(_HeldNumber, SurfacePanel):
         return works
 
     boxes = (
-        ("profile", "Profiles", "refs", ("curve", "sketch", "planar_face"), "Select profiles"),
+        ("profile", tr("Profiles"), "refs", ("curve", "sketch", "planar_face"), tr("Select profiles")),
         (
             "start_object",
-            "Start Object",
+            tr("Start Object"),
             "refs3",
             ("plane", "face", "point"),
-            "Select a plane, face or point",
+            tr("Select a plane, face or point"),
         ),
-        ("object", "Object", "refs2", ("plane", "face", "body", "point"), "Select an object"),
+        ("object", tr("Object"), "refs2", ("plane", "face", "body", "point"), tr("Select an object")),
     )
     single = ("object", "start_object")
     chain_boxes = ("profile",)
@@ -1489,35 +1492,35 @@ class ExtrudePanel(_HeldNumber, SurfacePanel):
         self.chain_row()
         self.add_combo(
             "start",
-            "Start",
-            [("Profile Plane", "profile"), ("Offset", "offset"), ("From Object", "object")],
+            tr("Start"),
+            [(tr("Profile Plane"), "profile"), (tr("Offset"), "offset"), (tr("From Object"), "object")],
         )
         self.box("start_object")
-        self.add_number("start_offset", "Offset")
-        self.add_combo("direction", "Direction", DIRECTIONS)
+        self.add_number("start_offset", tr("Offset"))
+        self.add_combo("direction", tr("Direction"), DIRECTIONS)
         self.add_combo(
             "extent",
-            "Extent",
-            [("Distance", "distance"), ("To Object", "to_object"), ("All", "all")],
+            tr("Extent"),
+            [(tr("Distance"), "distance"), (tr("To Object"), "to_object"), (tr("All", about="how far: through everything"), "all")],
         )
         self.box("object")
         self.add_combo(
             "chain_faces",
-            "Faces",
-            [("Chain Faces", True), ("Extend Faces", False)],
+            tr("Faces"),
+            [(tr("Chain Faces"), True), (tr("Extend Faces"), False)],
         )
         self.rows["chain_faces"][0].setToolTip(
-            "Chain Faces: the object face and the faces joined smoothly to it stop the "
-            "extrusion. Extend Faces: the face alone, carried on past its edges"
+            tr("Chain Faces: the object face and the faces joined smoothly to it stop the "
+            "extrusion. Extend Faces: the face alone, carried on past its edges")
         )
-        self.add_check("flip", "Flip", "All goes the other way, through what lies behind")
+        self.add_check("flip", tr("Flip"), tr("All goes the other way, through what lies behind"))
         self.add_combo(
-            "measurement", "Measurement", [("Half Length", "half"), ("Whole Length", "whole")]
+            "measurement", tr("Measurement"), [(tr("Half Length"), "half"), (tr("Whole Length"), "whole")]
         )
-        self.add_number("distance", "Distance")
-        self.add_number("taper", "Taper Angle", "deg")
-        self.add_number("distance2", "Distance Two")
-        self.add_number("taper2", "Taper Angle Two", "deg")
+        self.add_number("distance", tr("Distance"))
+        self.add_number("taper", tr("Taper Angle"), "deg")
+        self.add_number("distance2", tr("Distance Two"))
+        self.add_number("taper2", tr("Taper Angle Two"), "deg")
         self.add_operation()
 
     def update_visibility(self):
@@ -1585,7 +1588,7 @@ class ExtrudePanel(_HeldNumber, SurfacePanel):
     def check(self, options):
         if options["extent"] == "all" and not self.through_bodies():
             raise core.SurfaceError(
-                "There is no visible body for All to extrude through. Show one, or use Distance."
+                tr("There is no visible body for All to extrude through. Show one, or use Distance.")
             )
 
     def _start_point(self, centre, normal):
@@ -1666,21 +1669,21 @@ class ExtrudePanel(_HeldNumber, SurfacePanel):
 class RevolvePanel(SurfacePanel):
     kind = "revolve"
     boxes = (
-        ("profile", "Profile", "refs", ("curve", "sketch"), "Select curves"),
-        ("axis", "Axis", "refs2", ("axis",), "Select an axis"),
+        ("profile", tr("Profile"), "refs", ("curve", "sketch"), tr("Select curves")),
+        ("axis", tr("Axis"), "refs2", ("axis",), tr("Select an axis")),
         (
             "to_object",
-            "Object",
+            tr("Object"),
             "refs3",
             ("plane", "point", "curve"),
-            "Select a plane, an edge or a point",
+            tr("Select a plane, an edge or a point"),
         ),
         (
             "to_object2",
-            "Object Two",
+            tr("Object Two"),
             "refs3",
             ("plane", "point", "curve"),
-            "Select a plane, an edge or a point",
+            tr("Select a plane, an edge or a point"),
         ),
     )
     single = ("axis", "to_object", "to_object2")
@@ -1697,16 +1700,16 @@ class RevolvePanel(SurfacePanel):
         self.box("axis")
         self.add_check(
             "project_axis",
-            "Project Axis",
-            "Lay the axis into the profile's plane (off: the axis stays where it is)",
+            tr("Project Axis"),
+            tr("Lay the axis into the profile's plane (off: the axis stays where it is)"),
         )
         self.chain_row()
-        self.add_combo("type", "Type", _pairs(core.REVOLVE_LABELS, core.REVOLVE_TYPES))
+        self.add_combo("type", tr("Type"), _pairs(core.REVOLVE_LABELS, core.REVOLVE_TYPES))
         self.box("to_object")
-        self.add_combo("direction", "Direction", DIRECTIONS)
+        self.add_combo("direction", tr("Direction"), DIRECTIONS)
         self.box("to_object2")
-        self.add_number("angle", "Angle", "deg")
-        self.add_number("angle2", "Angle Two", "deg")
+        self.add_number("angle", tr("Angle"), "deg")
+        self.add_number("angle2", tr("Angle Two"), "deg")
         self.add_operation()
 
     def update_visibility(self):
@@ -1848,7 +1851,7 @@ class SweepPanel(_HeldNumber, SurfacePanel):
     kind = "sweep"
     limited = ("taper",)
     limited_box = "profile"
-    limited_label = {"taper": "Taper Angle"}
+    limited_label = {"taper": tr("Taper Angle")}
     limited_units = {"taper": "deg"}
 
     def limit_works(self, what):
@@ -1863,10 +1866,10 @@ class SweepPanel(_HeldNumber, SurfacePanel):
         return works
 
     boxes = (
-        ("profile", "Profile", "refs", ("curve", "sketch"), "Select curves"),
-        ("path", "Path", "refs2", ("curve", "sketch"), "Select the path"),
-        ("rail", "Guide Rail", "refs3", ("curve", "sketch"), "Select the guide rail"),
-        ("guide", "Guide Surface", "refs3", ("face",), "Select faces"),
+        ("profile", tr("Profile"), "refs", ("curve", "sketch"), tr("Select curves")),
+        ("path", tr("Path"), "refs2", ("curve", "sketch"), tr("Select the path")),
+        ("rail", tr("Guide Rail"), "refs3", ("curve", "sketch"), tr("Select the guide rail")),
+        ("guide", tr("Guide Surface"), "refs3", ("face",), tr("Select faces")),
     )
     chain_boxes = ("profile", "path", "rail", "guide")
     tangent_boxes = ("path", "rail", "edges")
@@ -1877,24 +1880,24 @@ class SweepPanel(_HeldNumber, SurfacePanel):
         self.picks["rail"] = [r for r in found if not r[1].startswith("Face")]
 
     def build_rows(self):
-        self.add_combo("type", "Type", _pairs(core.SWEEP_LABELS, core.SWEEP_TYPES))
+        self.add_combo("type", tr("Type"), _pairs(core.SWEEP_LABELS, core.SWEEP_TYPES))
         self.box("profile")
         self.box("path")
         self.box("rail")
         self.box("guide")
         self.chain_row()
-        self.add_combo("rail_extent", "Extent", _pairs(core.RAIL_EXTENT_LABELS, core.RAIL_EXTENTS))
-        self.add_ratio("distance", "Distance")
-        self.add_ratio("distance2", "Distance Two")
-        self.add_ratio("rail_distance", "Guide Rail Distance")
+        self.add_combo("rail_extent", tr("Extent"), _pairs(core.RAIL_EXTENT_LABELS, core.RAIL_EXTENTS))
+        self.add_ratio("distance", tr("Distance"))
+        self.add_ratio("distance2", tr("Distance Two"))
+        self.add_ratio("rail_distance", tr("Guide Rail Distance"))
         self.add_combo(
             "orientation",
-            "Orientation",
-            [("Perpendicular", "perpendicular"), ("Parallel", "parallel")],
+            tr("Orientation"),
+            [(tr("Perpendicular", about="how a profile stands while it follows a path"), "perpendicular"), (tr("Parallel", about="how a profile stands while it follows a path"), "parallel")],
         )
-        self.add_combo("scaling", "Profile Scaling", _pairs(core.SCALING_LABELS, core.SCALINGS))
-        self.add_number("taper", "Taper Angle", "deg")
-        self.add_number("twist", "Twist Angle", "deg")
+        self.add_combo("scaling", tr("Profile Scaling"), _pairs(core.SCALING_LABELS, core.SCALINGS))
+        self.add_number("taper", tr("Taper Angle"), "deg")
+        self.add_number("twist", tr("Twist Angle"), "deg")
         self.add_operation()
 
     def update_visibility(self):
@@ -1916,7 +1919,7 @@ class SweepPanel(_HeldNumber, SurfacePanel):
             if row is not None:
                 row[0].setEnabled(perpendicular)
                 row[0].setToolTip(
-                    "" if perpendicular else "Twist and taper need Orientation Perpendicular"
+                    "" if perpendicular else tr("Twist and taper need Orientation Perpendicular")
                 )
         if (self.active == "rail" and not rail) or (self.active == "guide" and not guided):
             self.activate("profile")
@@ -1973,15 +1976,15 @@ class SweepPanel(_HeldNumber, SurfacePanel):
 
 
 # -- CREATE: Loft ----------------------------------------------------------------------------------
-END_ROWS = (("start", "First Profile"), ("end", "Last Profile"))
+END_ROWS = (("start", tr("First Profile")), ("end", tr("Last Profile")))
 
 
 class LoftPanel(SurfacePanel):
     kind = "loft"
     boxes = (
-        ("sections", "Profiles", "refs", ("curve", "point", "sketch"), "Select profiles"),
-        ("rails", "Rails", "refs2", ("curve", "sketch"), "Select rails"),
-        ("centerline", "Centerline", "refs3", ("curve", "sketch"), "Select a centerline"),
+        ("sections", tr("Profiles"), "refs", ("curve", "point", "sketch"), tr("Select profiles")),
+        ("rails", tr("Rails"), "refs2", ("curve", "sketch"), tr("Select rails")),
+        ("centerline", tr("Centerline"), "refs3", ("curve", "sketch"), tr("Select a centerline")),
     )
     chain_boxes = ("sections", "rails", "centerline")
     tangent_boxes = ("rails", "centerline")
@@ -2008,52 +2011,52 @@ class LoftPanel(SurfacePanel):
         self.list.setMaximumHeight(110)
         self.layout.addRow(self.list)
         buttons = QtWidgets.QHBoxLayout()
-        for text, step in (("Up", -1), ("Down", 1)):
+        for text, step in ((tr("Up"), -1), (tr("Down"), 1)):
             b = QtWidgets.QPushButton(text)
             b.setObjectName("Fission180Surface_profile_" + text.lower())
             b.clicked.connect(lambda *_, s=step: self._guarded(lambda: self._move(s)))
             buttons.addWidget(b)
-        remove = QtWidgets.QPushButton("Remove")
+        remove = QtWidgets.QPushButton(tr("Remove"))
         remove.setObjectName("Fission180Surface_profile_remove")
         remove.clicked.connect(lambda *_: self._guarded(self._remove_selected))
         buttons.addWidget(remove)
         holder = QtWidgets.QWidget()
         holder.setLayout(buttons)
         self.layout.addRow(holder)
-        self.add_combo("guide", "Guide Type", [("Rails", "rails"), ("Centerline", "centerline")])
+        self.add_combo("guide", tr("Guide Type"), [(tr("Rails"), "rails"), (tr("Centerline"), "centerline")])
         self.box("rails")
         self.box("centerline")
         self.chain_row()
-        self.add_check("closed", "Closed", "The last profile lofts back to the first")
+        self.add_check("closed", tr("Closed"), tr("The last profile lofts back to the first"))
         self.add_check(
             "merge",
-            "Tangent Edges Merge",
-            "Profile curves joined smoothly loft into one side face (off: one face per curve)",
+            tr("Tangent Edges Merge"),
+            tr("Profile curves joined smoothly loft into one side face (off: one face per curve)"),
         )
-        reset = QtWidgets.QPushButton("Reset Start Points")
+        reset = QtWidgets.QPushButton(tr("Reset Start Points"))
         reset.setObjectName("Fission180Surface_reset_starts")
         reset.setToolTip(
-            "Every profile starts where Fission 180 puts it again. (Drag the balls on the "
-            "profiles to choose which places loft to each other.)"
+            tr("Every profile starts where Fission 180 puts it again. (Drag the balls on the "
+            "profiles to choose which places loft to each other.)")
         )
         reset.clicked.connect(lambda *_: self._guarded(self._reset_starts))
         self.layout.addRow("", reset)
         self.reset_starts = reset
         for end, title in END_ROWS:
             self.add_combo(end + "_condition", title, loft_ends_labels("sketch"))
-            self.add_number(end + "_weight", "Takeoff Weight", "")
-            self.add_number(end + "_angle", "Takeoff Angle", "deg")
+            self.add_number(end + "_weight", tr("Takeoff Weight"), "")
+            self.add_number(end + "_angle", tr("Takeoff Angle"), "deg")
         why = (
-            "Not in Fission 180 yet: OpenCASCADE's loft gives no control of the side curves' "
-            "direction at a profile's ends, so the sides leave the edge freely"
+            tr("Not in Fission 180 yet: OpenCASCADE's loft gives no control of the side curves' "
+            "direction at a profile's ends, so the sides leave the edge freely")
         )
         self.add_combo(
             "edge_alignment",
-            "Edge Alignment",
+            tr("Edge Alignment"),
             [
-                ("Free Edges", "free"),
-                ("Align Edges", "align", False, why),
-                ("Align to Surface", "surface", False, why),
+                (tr("Free Edges"), "free"),
+                (tr("Align Edges"), "align", False, why),
+                (tr("Align to Surface"), "surface", False, why),
             ],
         )
         self.add_operation()
@@ -2121,14 +2124,12 @@ class LoftPanel(SurfacePanel):
             self.list.clear()
             for i, group in enumerate(self.groups, 1):
                 obj, sub = group[0]
-                what = "point" if sub.startswith("Vertex") else "%d curves" % len(group)
-                if len(group) == 1 and not sub.startswith("Vertex"):
-                    what = "1 curve"
-                self.list.addItem("Profile %d: %s (%s)" % (i, obj.Label, what))
+                what = tr("point") if sub.startswith("Vertex") else core.count_label(len(group), "curve")
+                self.list.addItem(tr("Profile {number}: {object} ({picked})", number=i, object=obj.Label, picked=what))
         except Exception:
             pass
         self.fields["sections"].set_text(
-            core.count_label(len(self.groups), "profile") if self.groups else ""
+            core.count_label(len(self.groups), "profile")
         )
 
     def take(self, name, ref):
@@ -2192,7 +2193,7 @@ class LoftPanel(SurfacePanel):
 
     def missing(self):
         if len(self.groups) < 2:
-            return "Select at least two profiles, in loft order."
+            return tr("Select at least two profiles, in loft order.")
         return ""
 
     def refs(self):
@@ -2250,7 +2251,7 @@ class LoftPanel(SurfacePanel):
             self.show_option(end + "_weight", shown and condition != "free")
             self.show_option(end + "_angle", shown and condition == "direction")
             caption = self.rows[end + "_weight"][1]
-            caption.setText("Takeoff Weight" if condition == "direction" else "Tangency Weight")
+            caption.setText(tr("Takeoff Weight") if condition == "direction" else tr("Tangency Weight"))
         # Fusion: with a tangent or curvature end on an edge of a body
         smooth = any(
             self.options.get(end + "_condition", "free") in ("tangent", "curvature")
@@ -2289,19 +2290,19 @@ def loft_ends_labels(kind):
 
 # -- CREATE: Patch ---------------------------------------------------------------------------------
 WEIGHT_TIP = (
-    "How far the patch goes on the way the faces round it lean before it turns over: 0.1 (flat) "
-    "to 2 (full); 0.5 to start with. For Tangent and Curvature."
+    tr("How far the patch goes on the way the faces round it lean before it turns over: 0.1 (flat) "
+    "to 2 (full); 0.5 to start with. For Tangent and Curvature.")
 )
 
 
 class PatchPanel(SurfacePanel):
     kind = "patch"
     boxes = (
-        ("boundary", "Boundary Edges", "refs", ("curve", "sketch"), "Select edges"),
-        ("interior", "Interior Rails / Points", "refs2", ("curve", "point"), "Select"),
+        ("boundary", tr("Boundary Edges"), "refs", ("curve", "sketch"), tr("Select edges")),
+        ("interior", tr("Interior Rails / Points"), "refs2", ("curve", "point"), tr("Select")),
     )
     chain_boxes = ("boundary",)
-    chain_label = "Enable Chaining"
+    chain_label = tr("Enable Chaining")
 
     def __init__(self, doc, feature=None):
         super().__init__(doc, feature)
@@ -2313,29 +2314,29 @@ class PatchPanel(SurfacePanel):
         self.chain_row()
         self.add_check(
             "group_edges",
-            "Group Edges",
-            "On: one Continuity and one Tangency Weight for every edge. Off: each edge has its own",
+            tr("Group Edges"),
+            tr("On: one Continuity and one Tangency Weight for every edge. Off: each edge has its own"),
         )
         self.add_combo(
             "continuity",
-            "Continuity",
-            [("Connected", "connected"), ("Tangent", "tangent"), ("Curvature", "curvature")],
+            tr("Continuity"),
+            [(tr("Connected"), "connected"), (tr("Tangent"), "tangent"), (tr("Curvature"), "curvature")],
         )
         self.edge_rows = QtWidgets.QWidget()
         self.edge_rows.setObjectName("Fission180Surface_edge_rows")
         self.edge_form = QtWidgets.QFormLayout(self.edge_rows)
         self.edge_form.setContentsMargins(0, 0, 0, 0)
-        caption = QtWidgets.QLabel("Edge Continuity")
+        caption = QtWidgets.QLabel(tr("Edge Continuity"))
         self.layout.addRow(caption, self.edge_rows)
         self.rows["edge_rows"] = (self.edge_rows, caption)
         self.edge_combos = []
         self.edge_weights = []
-        weight = self.add_number("weight", "Tangency Weight", "")
+        weight = self.add_number("weight", tr("Tangency Weight"), "")
         weight.widget.setToolTip(WEIGHT_TIP)
-        self.add_check("reverse", "Reverse Normal", "The patch faces the other way")
-        flip = QtWidgets.QPushButton("Flip")
+        self.add_check("reverse", tr("Reverse Normal"), tr("The patch faces the other way"))
+        flip = QtWidgets.QPushButton(tr("Flip"))
         flip.setObjectName("Fission180Surface_flip")
-        flip.setToolTip("Turn the patch over (Reverse Normal)")
+        flip.setToolTip(tr("Turn the patch over (Reverse Normal)"))
         flip.clicked.connect(lambda *_: self._guarded(self._flip))
         self.layout.addRow(QtWidgets.QLabel(""), flip)
         self.rows["flip"] = (flip, None)
@@ -2393,8 +2394,9 @@ class PatchPanel(SurfacePanel):
             both.setContentsMargins(0, 0, 0, 0)
             both.addWidget(box, 1)
             both.addWidget(weight)
-            noun = "Curve" if curves.is_sketch(obj) else "Edge"
-            self.edge_form.addRow(QtWidgets.QLabel("%s %d" % (noun, index + 1)), row)
+            number = index + 1
+            name = tr("Curve {number}", number=number) if curves.is_sketch(obj) else tr("Edge {number}", number=number)
+            self.edge_form.addRow(QtWidgets.QLabel(name), row)
             self.edge_combos.append(box)
             self.edge_weights.append(weight)
 
@@ -2440,7 +2442,7 @@ class PatchPanel(SurfacePanel):
 
     def missing(self):
         if not self.picks.get("boundary"):
-            return "Select the boundary edges (a closed loop)."
+            return tr("Select the boundary edges (a closed loop).")
         return ""
 
 
@@ -2451,8 +2453,8 @@ class RuledPanel(_HeldNumber, SurfacePanel):
 
     kind = "ruled"
     boxes = (
-        ("edges", "Edges", "refs", ("curve", "sketch"), "Select edges"),
-        ("direction", "Direction", "refs2", ("axis", "plane"), "Select a direction"),
+        ("edges", tr("Edges"), "refs", ("curve", "sketch"), tr("Select edges")),
+        ("direction", tr("Direction"), "refs2", ("axis", "plane"), tr("Select a direction")),
     )
     single = ("direction",)
     chain_boxes = ("edges",)
@@ -2475,19 +2477,19 @@ class RuledPanel(_HeldNumber, SurfacePanel):
         self.chain_row()
         self.add_combo(
             "ruled_type",
-            "Ruled Type",
-            [("Tangent", "tangent"), ("Normal", "normal"), ("Direction", "direction")],
+            tr("Ruled Type"),
+            [(tr("Tangent"), "tangent"), (tr("Normal"), "normal"), (tr("Direction"), "direction")],
         )
         self.box("direction")
-        self.add_number("distance", "Distance")
-        self.add_number("angle", "Angle", "deg")
-        self.add_check("alternate", "Alternate Faces", "Rule from the edge's other face")
+        self.add_number("distance", tr("Distance"))
+        self.add_number("angle", tr("Angle"), "deg")
+        self.add_check("alternate", tr("Alternate Faces"), tr("Rule from the edge's other face"))
         self.options["corner_type"] = "mitered" if self.options.get("mitered") else "rounded"
         self.add_combo(
-            "corner_type", "Corner Type", [("Rounded", "rounded"), ("Mitered", "mitered")]
+            "corner_type", tr("Corner Type"), [(tr("Rounded"), "rounded"), (tr("Mitered"), "mitered")]
         )
         self.rows["corner_type"][0].setToolTip(
-            "How the bands of two picked edges meet round an outside corner"
+            tr("How the bands of two picked edges meet round an outside corner")
         )
         self.add_operation()
 
@@ -2568,7 +2570,7 @@ class OffsetPanel(_HeldNumber, SurfacePanel):
     centre past its radius) stops at the furthest one that works (_HeldNumber)."""
 
     kind = "offset"
-    boxes = (("faces", "Faces", "refs", ("face",), "Select faces"),)
+    boxes = (("faces", tr("Faces"), "refs", ("face",), tr("Select faces")),)
     chain_boxes = ("faces",)
     default_box = "distance"
 
@@ -2590,12 +2592,12 @@ class OffsetPanel(_HeldNumber, SurfacePanel):
     def build_rows(self):
         self.box("faces")
         self.chain_row()
-        self.add_combo("offset_type", "Offset Type", _pairs(core.OFFSET_LABELS, core.OFFSET_TYPES))
+        self.add_combo("offset_type", tr("Offset Type"), _pairs(core.OFFSET_LABELS, core.OFFSET_TYPES))
         self.rows["offset_type"][0].setToolTip(
-            "Sharp: the offset faces meet in sharp edges. Rounded: their outside corners "
-            "are rounded with the distance as radius"
+            tr("Sharp: the offset faces meet in sharp edges. Rounded: their outside corners "
+            "are rounded with the distance as radius")
         )
-        self.add_number("distance", "Distance")
+        self.add_number("distance", tr("Distance"))
         self.add_operation()
 
     def handle_specs(self):
@@ -2625,11 +2627,11 @@ class ThickenPanel(_HeldNumber, SurfacePanel):
     thickest one that works and the dialog says so (_HeldNumber)."""
 
     kind = "thicken"
-    boxes = (("faces", "Faces", "refs", ("face",), "Select faces"),)
+    boxes = (("faces", tr("Faces"), "refs", ("face",), tr("Select faces")),)
     chain_boxes = ("faces",)
     default_box = "thickness"
     limited = "thickness"
-    limited_label = "Thickness"
+    limited_label = tr("Thickness")
 
     def limit_works(self, what):
         from . import surface_geom as g
@@ -2653,11 +2655,11 @@ class ThickenPanel(_HeldNumber, SurfacePanel):
     def build_rows(self):
         self.box("faces")
         self.chain_row()
-        self.add_number("thickness", "Thickness")
+        self.add_number("thickness", tr("Thickness"))
         self.add_combo(
-            "direction", "Direction", [("One Side", "one_side"), ("Symmetric", "symmetric")]
+            "direction", tr("Direction"), [(tr("One Side"), "one_side"), (tr("Symmetric"), "symmetric")]
         )
-        self.add_combo("thicken_type", "Thicken Type", [("Sharp", "sharp"), ("Rounded", "rounded")])
+        self.add_combo("thicken_type", tr("Thicken Type"), [(tr("Sharp"), "sharp"), (tr("Rounded"), "rounded")])
         self.add_operation()
 
     def build_options(self):
@@ -2733,8 +2735,8 @@ class ThickenPanel(_HeldNumber, SurfacePanel):
 class UntrimPanel(SurfacePanel):
     kind = "untrim"
     boxes = (
-        ("faces", "Faces", "refs", ("face",), "Select faces"),
-        ("loops", "Loops", "refs", ("free_edge",), "Select loops"),
+        ("faces", tr("Faces"), "refs", ("face",), tr("Select faces")),
+        ("loops", tr("Loops"), "refs", ("free_edge",), tr("Select loops")),
     )
 
     def load_extra(self, feature, refs, options):
@@ -2745,13 +2747,13 @@ class UntrimPanel(SurfacePanel):
     def build_rows(self):
         self.box("faces")
         self.box("loops")
-        self.add_combo("loop_type", "Type", _pairs(core.LOOP_LABELS, core.LOOP_TYPES))
+        self.add_combo("loop_type", tr("Type"), _pairs(core.LOOP_LABELS, core.LOOP_TYPES))
         self.rows["loop_type"][0].setToolTip(
-            "Manual: click an edge of each loop to remove (a hole or the outer boundary)"
+            tr("Manual: click an edge of each loop to remove (a hole or the outer boundary)")
         )
-        self.add_check("extend", "Extend", "Push the untrimmed outer boundary out")
-        self.add_number("distance", "Extend Distance")
-        self.add_check("keep_copy", "Keep Copy", "Keep the surface as it was, as a body of its own")
+        self.add_check("extend", tr("Extend"), tr("Push the untrimmed outer boundary out"))
+        self.add_number("distance", tr("Extend Distance"))
+        self.add_check("keep_copy", tr("Keep Copy"), tr("Keep the surface as it was, as a body of its own"))
 
     def pick_text(self, name):
         if name == "loops":
@@ -2786,9 +2788,9 @@ class ExtendPanel(_HeldNumber, SurfacePanel):
     itself) stops at the furthest one that works (_HeldNumber)."""
 
     kind = "extend"
-    boxes = (("edges", "Edges", "refs", ("free_edge",), "Select edges"),)
+    boxes = (("edges", tr("Edges"), "refs", ("free_edge",), tr("Select edges")),)
     chain_boxes = ("edges",)
-    chain_label = "Enable Chaining"
+    chain_label = tr("Enable Chaining")
     default_box = "distance"
     limited_box = "edges"
 
@@ -2817,18 +2819,18 @@ class ExtendPanel(_HeldNumber, SurfacePanel):
     def build_rows(self):
         self.box("edges")
         self.chain_row()
-        self.add_number("distance", "Distance")
+        self.add_number("distance", tr("Distance"))
         self.add_combo(
             "extend_type",
-            "Extend Type",
-            [("Natural", "natural"), ("Perpendicular", "perpendicular"), ("Tangent", "tangent")],
+            tr("Extend Type"),
+            [(tr("Natural"), "natural"), (tr("Perpendicular", about="which way a surface is made longer"), "perpendicular"), (tr("Tangent"), "tangent")],
         )
         self.add_combo(
-            "alignment", "Edge Alignment", _pairs(core.ALIGNMENT_LABELS, core.ALIGNMENTS)
+            "alignment", tr("Edge Alignment"), _pairs(core.ALIGNMENT_LABELS, core.ALIGNMENTS)
         )
         self.rows["alignment"][0].setToolTip(
-            "Free Edges: the extension's sides leave square to the edge. Align Edges: they "
-            "carry on the outside edges that meet it"
+            tr("Free Edges: the extension's sides leave square to the edge. Align Edges: they "
+            "carry on the outside edges that meet it")
         )
 
     def update_visibility(self):
@@ -2869,11 +2871,11 @@ class ExtendPanel(_HeldNumber, SurfacePanel):
 # -- MODIFY: Stitch --------------------------------------------------------------------------------
 class StitchPanel(SurfacePanel):
     kind = "stitch"
-    boxes = (("bodies", "Stitched Surfaces", "refs", ("body",), "Select bodies"),)
+    boxes = (("bodies", tr("Stitched Surfaces"), "refs", ("body",), tr("Select bodies")),)
 
     def build_rows(self):
         self.box("bodies")
-        self.add_number("tolerance", "Tolerance")
+        self.add_number("tolerance", tr("Tolerance"))
         self.open_label = QtWidgets.QLabel("")
         self.open_label.setWordWrap(True)
         self.open_label.setObjectName("Fission180Surface_open_edges")
@@ -2883,7 +2885,7 @@ class StitchPanel(SurfacePanel):
 
     def missing(self):
         if len(self.picks.get("bodies") or []) < 2:
-            return "Select the surface bodies to stitch (two or more)."
+            return tr("Select the surface bodies to stitch (two or more).")
         return ""
 
     def build_options(self):
@@ -2941,18 +2943,18 @@ class StitchPanel(SurfacePanel):
             word = core.OPERATION_LABELS[operation]
             if not getattr(self, "closes", False):
                 raise core.SurfaceError(
-                    "The surfaces do not close into a solid, so the stitch cannot %s. Close the "
-                    "gaps (a bigger Tolerance or more surfaces), or use New Body." % word
+                    tr("The surfaces do not close into a solid, so the stitch cannot {operation}. Close the "
+                    "gaps (a bigger Tolerance or more surfaces), or use New Body.", operation=word)
                 )
             raise core.SurfaceError(
-                "No solid body touches the closed stitch, so there is nothing to %s it with. "
-                "Use New Body, or move it onto a solid." % word
+                tr("No solid body touches the closed stitch, so there is nothing to {operation} it with. "
+                "Use New Body, or move it onto a solid.", operation=word)
             )
         for obj, _sub in self.picks.get("bodies") or []:
             if bodies.has_solid(obj) and not self._mine(obj):
                 raise core.SurfaceError(
-                    "%s is a solid: Stitch joins surface bodies. Unstitch it first, or pick "
-                    "surfaces." % obj.Label
+                    tr("{body} is a solid: Stitch joins surface bodies. Unstitch it first, or pick "
+                    "surfaces.", body=obj.Label)
                 )
 
     def _mine(self, body):
@@ -2968,13 +2970,13 @@ class StitchPanel(SurfacePanel):
         ref = super().interpret(name, obj, short, point)
         if ref is not None and self._mine(ref[0]) and bodies.has_solid(ref[0]):
             if core.is_solid_operation(self.options.get("operation")):
-                self.message.setText("⚠ That is the solid the stitch acts on. Pick a surface.")
+                self.message.setText(tr("⚠ That is the solid the stitch acts on. Pick a surface."))
                 return None
         if ref is not None and bodies.has_solid(ref[0]) and not self._mine(ref[0]):
             # Fusion's Stitch selects surface bodies only
             self.message.setText(
-                "⚠ %s is a solid: Stitch joins surface bodies. Unstitch it first, or pick "
-                "surfaces." % ref[0].Label
+                tr("⚠ {body} is a solid: Stitch joins surface bodies. Unstitch it first, or pick "
+                "surfaces.", body=ref[0].Label)
             )
             return None
         return ref
@@ -3025,13 +3027,14 @@ class StitchPanel(SurfacePanel):
         self.stitched = self._stitched_edges(step, shape)
         if shape.Solids:
             self.open_label.setText(
-                "Closed: the stitched surfaces make a solid body (stitched edges drawn green)."
+                tr("Closed: the stitched surfaces make a solid body (stitched edges drawn green).")
             )
             self.open_label.setStyleSheet("color: #7fd38f;")
         else:
             self.open_label.setText(
-                "%s left open (drawn red), the stitched ones drawn green. Raise the tolerance "
-                "to close gaps up to it." % core.count_label(len(free), "edge")
+                trn("{n} edge left open (drawn red), the stitched ones drawn green. Raise the tolerance "
+                "to close gaps up to it.", "{n} edges left open (drawn red), the stitched ones drawn green. "
+                "Raise the tolerance to close gaps up to it.", len(free))
             )
             self.open_label.setStyleSheet("color: #ff8a80;")
         if self.overlay is not None:
@@ -3058,7 +3061,7 @@ class StitchPanel(SurfacePanel):
 # -- MODIFY: Unstitch ------------------------------------------------------------------------------
 class UnstitchPanel(SurfacePanel):
     kind = "unstitch"
-    boxes = (("faces", "Faces/Bodies", "refs", ("face",), "Select faces"),)
+    boxes = (("faces", tr("Faces/Bodies"), "refs", ("face",), tr("Select faces")),)
     chain_boxes = ("faces",)
     # Each face becomes a body of its own (with its origin and planes), and one click with Chain Selection on takes
     # every face of the part: hundreds take minutes. They are shown leaving the body while they are made in this many
@@ -3082,11 +3085,18 @@ class UnstitchPanel(SurfacePanel):
                 self._late = (count, exc.seconds)
         self._held = True
         self.drop_preview()
-        slow = "; this many can take minutes" if self._late[1] > self.SLOW_S else ""
         raise core.NeedsPick(
-            "%d faces are selected, and each becomes a body of its own. They are made when "
-            "you click OK%s. To take only the faces you click, "
-            "turn Chain Selection off and select again." % (count, slow)
+            trn(
+                "{n} face is selected, and it becomes a body of its own. It is made when you click OK; this many can take minutes. To take only the faces you click, turn Chain Selection off and select again.",
+                "{n} faces are selected, and each becomes a body of its own. They are made when you click OK; this many can take minutes. To take only the faces you click, turn Chain Selection off and select again.",
+                count,
+            )
+            if self._late[1] > self.SLOW_S
+            else trn(
+                "{n} face is selected, and it becomes a body of its own. It is made when you click OK. To take only the faces you click, turn Chain Selection off and select again.",
+                "{n} faces are selected, and each becomes a body of its own. They are made when you click OK. To take only the faces you click, turn Chain Selection off and select again.",
+                count,
+            )
         )
 
     def accept(self):
@@ -3118,7 +3128,7 @@ class UnstitchPanel(SurfacePanel):
 # -- MODIFY: Reverse Normal ------------------------------------------------------------------------
 class ReverseNormalPanel(SurfacePanel):
     kind = "reverse_normal"
-    boxes = (("bodies", "Surfaces", "bodies", ("body",), "Select surfaces"),)
+    boxes = (("bodies", tr("Surfaces"), "bodies", ("body",), tr("Select surfaces")),)
 
     def build_rows(self):
         self.box("bodies")
@@ -3128,8 +3138,8 @@ class ReverseNormalPanel(SurfacePanel):
         if ref is not None and bodies.has_solid(ref[0]) and not self._turned(ref[0]):
             # Fusion's Reverse Normal selects surface bodies only
             self.message.setText(
-                "⚠ %s is a solid: a solid's faces always point out of it. Pick a surface "
-                "body (in the browser when it lies on a solid's face)." % ref[0].Label
+                tr("⚠ {body} is a solid: a solid's faces always point out of it. Pick a surface "
+                "body (in the browser when it lies on a solid's face).", body=ref[0].Label)
             )
             return None
         return ref
@@ -3171,8 +3181,8 @@ class ReverseNormalPanel(SurfacePanel):
 class TrimPanel(SurfacePanel):
     kind = "trim"
     boxes = (
-        ("tool", "Trimming Tool", "refs", ("sketch_curve", "body", "plane"), "Select a tool"),
-        ("cells", "Remove", "cells", (), "Click pieces to remove"),
+        ("tool", tr("Trimming Tool"), "refs", ("sketch_curve", "body", "plane"), tr("Select a tool")),
+        ("cells", tr("Remove"), "cells", (), tr("Click pieces to remove")),
     )
     single = ("tool",)
 
@@ -3205,9 +3215,9 @@ class TrimPanel(SurfacePanel):
 
     def missing(self):
         if not self.picks.get("tool"):
-            return "Select the trimming tool: a surface, a plane, a sketch curve or a body."
+            return tr("Select the trimming tool: a surface, a plane, a sketch curve or a body.")
         if not self.removed:
-            return "Click the pieces to remove (they turn red)."
+            return tr("Click the pieces to remove (they turn red).")
         return ""
 
     def required(self):
@@ -3331,7 +3341,7 @@ class TrimPanel(SurfacePanel):
         try:
             cutter = surface.tool_cutter(self._tool_link(tool), around)
         except Exception as exc:
-            self.cells_note.setText("⚠ %s" % exc)
+            self.cells_note.setText("⚠ " + str(exc))
             return []
         for body in candidates:
             try:
@@ -3351,11 +3361,11 @@ class TrimPanel(SurfacePanel):
                 warn("trim cells: %s" % exc)
         if not cells:
             self.cells_note.setText(
-                "⚠ The tool does not cut any surface into pieces. Pick a tool that crosses a "
-                "surface body."
+                tr("⚠ The tool does not cut any surface into pieces. Pick a tool that crosses a "
+                "surface body.")
             )
         else:
-            self.cells_note.setText("Click the pieces to remove; click a red one to keep it.")
+            self.cells_note.setText(tr("Click the pieces to remove; click a red one to keep it."))
         return cells
 
     def _paint_cells(self):
@@ -3426,8 +3436,8 @@ def _union(shapes):
 class BoundaryFillPanel(SurfacePanel):
     kind = "boundary_fill"
     boxes = (
-        ("tools", "Tools", "refs", ("body", "plane"), "Select tools"),
-        ("cells", "Cells", "cells", (), "Select cells"),
+        ("tools", tr("Tools", about="bodies and planes that divide space into cells"), "refs", ("body", "plane"), tr("Select tools")),
+        ("cells", tr("Cells"), "cells", (), tr("Select cells")),
     )
 
     def __init__(self, doc, feature=None):
@@ -3445,14 +3455,14 @@ class BoundaryFillPanel(SurfacePanel):
         self.list.setMaximumHeight(120)
         self.list.itemChanged.connect(lambda item: self._guarded(lambda: self._ticked(item)))
         self.layout.addRow(self.list)
-        self.add_check("remove_tools", "Remove Tools", "The tool bodies are used up by the fill")
+        self.add_check("remove_tools", tr("Remove Tools"), tr("The tool bodies are used up by the fill"))
         self.add_operation()
 
     def missing(self):
         if not self.picks.get("tools"):
-            return "Select the tools: bodies, surfaces and planes that close a space."
+            return tr("Select the tools: bodies, surfaces and planes that close a space.")
         if not self.chosen:
-            return "Select the cells to fill (click them, or tick them in the list)."
+            return tr("Select the cells to fill (click them, or tick them in the list).")
         return ""
 
     def required(self):
@@ -3529,7 +3539,7 @@ class BoundaryFillPanel(SurfacePanel):
             try:
                 self.cell_data = g.boundary_cells(surface.tool_shapes(self._tool_refs()))
             except Exception as exc:
-                self.message.setText("⚠ %s" % exc)
+                self.message.setText("⚠ " + str(exc))
         # chosen cells that no longer exist are dropped
         self.chosen = [p for p in self.chosen if self._owner(p) is not None]
         self._fill_list()
@@ -3547,7 +3557,7 @@ class BoundaryFillPanel(SurfacePanel):
                 item.setCheckState(QtCore.Qt.Checked if self._is_chosen(i) else QtCore.Qt.Unchecked)
                 self.list.addItem(item)
             if not self.cell_data and self.picks.get("tools"):
-                self.list.addItem("No closed cell yet: add tools until a space is closed.")
+                self.list.addItem(tr("No closed cell yet: add tools until a space is closed."))
         finally:
             self.list.blockSignals(False)
 
@@ -3694,21 +3704,21 @@ PANELS = {
 }
 
 TIPS = {
-    "extrude": "A surface from sketch curves (open or closed) pushed out: no caps, no solid",
-    "revolve": "A surface from curves turned about an axis",
-    "sweep": "A surface from curves carried along a path",
-    "loft": "A surface through two or more curves, in order",
-    "patch": "A surface filling a closed loop of edges or curves (Connected, Tangent, Curvature)",
-    "ruled": "A band leaving edges at a distance and angle (Tangent, Normal, Direction)",
-    "offset": "A new surface at a distance from faces",
-    "boundary_fill": "A solid from the closed cells that bodies, surfaces and planes enclose",
-    "thicken": "A solid from faces or a surface given a thickness",
-    "trim": "Cut surfaces with a tool and remove the pieces you click",
-    "untrim": "Remove holes or the outer boundary of a surface's faces",
-    "extend": "Carry a surface on past its outside edges",
-    "stitch": "Join surface bodies at their edges; a closed result becomes a solid",
-    "unstitch": "Take faces out of a body, each a surface body of its own",
-    "reverse_normal": "Turn a surface over (its normal points the other way)",
+    "extrude": tr("A surface from sketch curves (open or closed) pushed out: no caps, no solid"),
+    "revolve": tr("A surface from curves turned about an axis"),
+    "sweep": tr("A surface from curves carried along a path"),
+    "loft": tr("A surface through two or more curves, in order"),
+    "patch": tr("A surface filling a closed loop of edges or curves (Connected, Tangent, Curvature)"),
+    "ruled": tr("A band leaving edges at a distance and angle (Tangent, Normal, Direction)"),
+    "offset": tr("A new surface at a distance from faces"),
+    "boundary_fill": tr("A solid from the closed cells that bodies, surfaces and planes enclose"),
+    "thicken": tr("A solid from faces or a surface given a thickness"),
+    "trim": tr("Cut surfaces with a tool and remove the pieces you click"),
+    "untrim": tr("Remove holes or the outer boundary of a surface's faces"),
+    "extend": tr("Carry a surface on past its outside edges"),
+    "stitch": tr("Join surface bodies at their edges; a closed result becomes a solid"),
+    "unstitch": tr("Take faces out of a body, each a surface body of its own"),
+    "reverse_normal": tr("Turn a surface over (its normal points the other way)"),
 }
 
 COMMAND_NAMES = {
@@ -3770,7 +3780,7 @@ def edit(feature):
         try:
             label = feature.Label
         except Exception:
-            label = "the step"
+            label = "the step"  # no-tr (the log)
         warn("could not edit %s: %s" % (label, exc))
 
 
@@ -3838,21 +3848,21 @@ except Exception as _exc:  # never let an import fail the commands
 
 # -- Change Parameters lists the surface steps' numbers -------------------------------------------
 PARAMETER_WORDS = {
-    "distance": "Distance",
-    "distance2": "Distance Two",
-    "start_offset": "Offset",
-    "taper": "Taper Angle",
-    "taper2": "Taper Angle Two",
-    "angle": "Angle",
-    "angle2": "Angle Two",
-    "twist": "Twist Angle",
-    "rail_distance": "Guide Rail Distance",
-    "start_weight": "First Profile Weight",
-    "end_weight": "Last Profile Weight",
-    "start_angle": "First Profile Takeoff Angle",
-    "end_angle": "Last Profile Takeoff Angle",
-    "thickness": "Thickness",
-    "tolerance": "Tolerance",
+    "distance": tr("Distance"),
+    "distance2": tr("Distance Two"),
+    "start_offset": tr("Offset"),
+    "taper": tr("Taper Angle"),
+    "taper2": tr("Taper Angle Two"),
+    "angle": tr("Angle"),
+    "angle2": tr("Angle Two"),
+    "twist": tr("Twist Angle"),
+    "rail_distance": tr("Guide Rail Distance"),
+    "start_weight": tr("First Profile Weight"),
+    "end_weight": tr("Last Profile Weight"),
+    "start_angle": tr("First Profile Takeoff Angle"),
+    "end_angle": tr("Last Profile Takeoff Angle"),
+    "thickness": tr("Thickness"),
+    "tolerance": tr("Tolerance"),
 }
 
 

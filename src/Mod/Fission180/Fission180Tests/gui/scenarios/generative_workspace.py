@@ -314,7 +314,7 @@ def which_first():
     gen().row_of = lambda obj: row if obj.Name == row["name"] else real(obj)
     try:
         # (the stand-in's form is weaker than the 3 asked for: here it gets the numbers of the solid that holds)
-        row.update(state="unchecked", why=score_core().DOUBT % ("1.95", "2.34", "2", "the faces are wide there"), form=dict(row["form"], **{k: row[k] for k in ("safety", "movement", "answers", "broke", "coarse")}))
+        row.update(state="unchecked", why=score_core().fill(score_core().DOUBT, safety="1.95", surely="2.34", wanted="2", reason="the faces are wide there"), form=dict(row["form"], **{k: row[k] for k in ("safety", "movement", "answers", "broke", "coarse")}))
         window._show_chosen()
         found = bodies_to_take(window)
         h.check("nobody can judge the solid, its form holds: the form stands out and is first", found == (["form"], [form, solid]), found)

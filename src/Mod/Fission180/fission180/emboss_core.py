@@ -21,6 +21,7 @@ face's parameter directions (around / along for a cylinder or cone).
 """
 
 import math
+from .i18n import tr
 
 EFFECTS = ("emboss", "deboss")
 KINDS = ("plane", "cylinder", "cone", "other")
@@ -49,7 +50,7 @@ def effect_of(depth, effect):
     """Fusion: a negative depth swaps Emboss and Deboss. Returns (depth > 0, effect)."""
     depth = float(depth)
     if effect not in EFFECTS:
-        raise EmbossError("Unknown effect %r." % effect)
+        raise EmbossError("Unknown effect %r." % (effect,))  # no-tr
     if depth < 0:
         return -depth, ("deboss" if effect == "emboss" else "emboss")
     return depth, effect
@@ -58,7 +59,7 @@ def effect_of(depth, effect):
 def check_depth(depth):
     if not (MIN_DEPTH <= float(depth) <= MAX_DEPTH):
         raise EmbossError(
-            "The depth must be between %g and %g mm (and not 0)." % (MIN_DEPTH, MAX_DEPTH)
+            tr("The depth must be between {least} and {most} mm (and not 0).", least="%g" % MIN_DEPTH, most="%g" % MAX_DEPTH)
         )
 
 
@@ -96,7 +97,7 @@ def cylinder_uv(a, b, radius, u0, v0):
     when the cylinder is rolled over that plane from the anchor (u0, v0): an arc of
     length a is a turn of a / radius."""
     if radius <= 0:
-        raise EmbossError("The cylinder has no radius.")
+        raise EmbossError(tr("The cylinder has no radius."))
     return (u0 + a / radius, v0 + b)
 
 
@@ -112,11 +113,11 @@ def cone_uv(a, b, radius, semi_angle, u0, v0):
     sign = 1.0 if s > 0 else -1.0
     rho0 = (radius + v0 * s) / k  # the anchor's distance from the apex
     if rho0 <= 1e-9:
-        raise EmbossError("The profile sits on the cone's tip: move it along the cone.")
+        raise EmbossError(tr("The profile sits on the cone's tip: move it along the cone."))
     x = rho0 + sign * b
     rho = math.hypot(x, a)
     if rho < 1e-9:
-        raise EmbossError("The profile reaches the cone's tip: move it or make it smaller.")
+        raise EmbossError(tr("The profile reaches the cone's tip: move it or make it smaller."))
     turn = math.atan2(a, x)
     return (u0 + turn / k, v0 + sign * (rho - rho0))
 
@@ -131,8 +132,8 @@ def check_deboss_depth(depth, kind, radius=None):
     """A deboss into a round part must stop before its axis."""
     if kind in ("cylinder", "cone") and radius is not None and depth >= radius:
         raise EmbossError(
-            "A deboss %g mm deep goes past the middle of this round face (radius %g mm). "
-            "Make it shallower." % (depth, radius)
+            tr("A deboss {depth} mm deep goes past the middle of this round face (radius {radius} mm). "
+            "Make it shallower.", depth="%g" % depth, radius="%g" % radius)
         )
 
 

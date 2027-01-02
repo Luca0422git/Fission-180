@@ -5,6 +5,7 @@ import os
 
 from . import commands, dwg, layout_items, warn
 from .compat import QtCore, QtGui, QtWidgets
+from .i18n import tjoin, tr
 
 PROGRAM_PICKER = None  # tests: a function returning the program's path
 
@@ -19,17 +20,28 @@ class ConverterDialog(QtWidgets.QDialog):
         super().__init__(versions_ui._main())
         self.after = after
         self.setObjectName("Fission180DwgDialog")
-        self.setWindowTitle("DWG needs a free program")
+        self.setWindowTitle(tr("DWG needs a free program"))
         self.setMinimumWidth(480)
         layout = QtWidgets.QVBoxLayout(self)
         words = QtWidgets.QLabel(
-            "%s\n\n"
-            "1. Get the ODA File Converter (free; Windows, Linux and Mac) and install it.\n"
-            "2. Come back here and click Try Again. Fission 180 finds it by itself.\n\n"
-            "LibreDWG (free, open source) works too: unpack it anywhere, then use Choose the "
-            "Program and pick dwg2dxf.\n\n"
-            "Without any of this: save the file as DXF in the program it comes from. DXF holds the "
-            "same drawing and needs nothing extra." % dwg.NEEDED
+            tjoin(
+                "\n\n",
+                [
+                    dwg.NEEDED,
+                    tr(
+                        "1. Get the ODA File Converter (free; Windows, Linux and Mac) and install it.\n"
+                        "2. Come back here and click Try Again. Fission 180 finds it by itself."
+                    ),
+                    tr(
+                        "LibreDWG (free, open source) works too: unpack it anywhere, then use Choose the "
+                        "Program and pick dwg2dxf."
+                    ),
+                    tr(
+                        "Without any of this: save the file as DXF in the program it comes from. DXF holds the "
+                        "same drawing and needs nothing extra."
+                    ),
+                ],
+            )
         )
         words.setObjectName("Fission180DwgWords")
         words.setWordWrap(True)
@@ -40,9 +52,9 @@ class ConverterDialog(QtWidgets.QDialog):
         layout.addWidget(self.message)
         row = QtWidgets.QHBoxLayout()
         for text, name, slot in (
-            ("Open ODA's Page", "Fission180DwgOda", lambda: self._page(dwg.ODA_PAGE)),
-            ("Open LibreDWG's Page", "Fission180DwgLibre", lambda: self._page(dwg.LIBRE_PAGE)),
-            ("Choose the Program...", "Fission180DwgChoose", self._choose),
+            (tr("Open ODA's Page"), "Fission180DwgOda", lambda: self._page(dwg.ODA_PAGE)),
+            (tr("Open LibreDWG's Page"), "Fission180DwgLibre", lambda: self._page(dwg.LIBRE_PAGE)),
+            (tr("Choose the Program..."), "Fission180DwgChoose", self._choose),
         ):
             button = QtWidgets.QPushButton(text)
             button.setObjectName(name)
@@ -51,7 +63,7 @@ class ConverterDialog(QtWidgets.QDialog):
             row.addWidget(button)
         layout_items.add_layout(layout, row)
         buttons = QtWidgets.QDialogButtonBox()
-        again = buttons.addButton("Try Again", QtWidgets.QDialogButtonBox.AcceptRole)
+        again = buttons.addButton(tr("Try Again"), QtWidgets.QDialogButtonBox.AcceptRole)
         again.setObjectName("Fission180DwgTry")
         again.setDefault(True)
         again.clicked.connect(lambda _=False: self._guarded(self._try))
@@ -70,21 +82,21 @@ class ConverterDialog(QtWidgets.QDialog):
 
     def _page(self, address):
         if not QtGui.QDesktopServices.openUrl(QtCore.QUrl(address)):
-            self.message.setText("The page could not be opened. Its address: %s" % address)
+            self.message.setText(tr("The page could not be opened. Its address: {address}", address=address))
 
     def _choose(self):
         if PROGRAM_PICKER is not None:
             path = PROGRAM_PICKER()
         else:
             path, _f = QtWidgets.QFileDialog.getOpenFileName(
-                self, "The DWG converter", os.path.expanduser("~")
+                self, tr("The DWG converter"), os.path.expanduser("~")
             )
         if not path:
             return
         if dwg.kind_of(path) is None:
             self.message.setText(
-                "%s is not one of the converters: pick ODAFileConverter, dwg2dxf (LibreDWG) or "
-                "dwg2dwg (QCAD)." % os.path.basename(path)
+                tr("{file} is not one of the converters: pick ODAFileConverter, dwg2dxf (LibreDWG) or "
+                "dwg2dwg (QCAD).", file=os.path.basename(path))
             )
             return
         dwg.set_program(path)
@@ -93,14 +105,13 @@ class ConverterDialog(QtWidgets.QDialog):
     def _try(self):
         if dwg.converter("dxf") is None and dwg.converter("dwg") is None:
             self.message.setText(
-                "No converter was found yet. Is it installed? If you unpacked it into a folder of "
-                "your own, use Choose the Program."
+                tr("No converter was found yet. Is it installed? If you unpacked it into a folder of "
+                "your own, use Choose the Program.")
             )
             return
         self.accept()
         commands.tell(
-            "%s is used for DWG files from now on."
-            % os.path.basename((dwg.converter("dxf") or dwg.converter("dwg"))[1])
+            tr("{program} is used for DWG files from now on.", program=os.path.basename((dwg.converter("dxf") or dwg.converter("dwg"))[1]))
         )
         if self.after is not None:
             QtCore.QTimer.singleShot(0, self.after)

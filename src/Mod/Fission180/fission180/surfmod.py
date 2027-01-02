@@ -25,6 +25,7 @@ from . import bodies, warn
 from . import surfmod_core as core
 from .surfmod_core import NeedsPick, SurfaceModifyError  # noqa: F401 (re-exported)
 from . import merge_faces as face_merge
+from .i18n import tr
 
 TYPE = "PartDesign::FeaturePython"
 META = "Fission180SurfaceModify"
@@ -78,7 +79,7 @@ def sew(faces, tolerance=0.0):
 
 def _result(shape, what):
     if shape is None or shape.isNull() or not shape.Faces:
-        raise SurfaceModifyError("%s leaves no face of the body." % what)
+        raise SurfaceModifyError(tr("{command} leaves no face of the body.", command=what))
     if not shape.isValid():
         fixed = shape.copy()
         try:
@@ -87,7 +88,7 @@ def _result(shape, what):
             pass
         if not fixed.isValid():
             raise SurfaceModifyError(
-                "%s makes a broken surface here. Try other values or other picks." % what
+                tr("{command} makes a broken surface here. Try other values or other picks.", command=what)
             )
         shape = fixed
     return shape
@@ -98,8 +99,8 @@ def element(shape, name):
         return shape.getElement(name)
     except Exception:
         raise SurfaceModifyError(
-            "%s no longer exists (an earlier step changed the body). Edit the step and pick "
-            "again." % name
+            tr("{element} no longer exists (an earlier step changed the body). Edit the step and pick "
+            "again.", element=name)
         )
 
 
@@ -171,15 +172,15 @@ def tangent_chain(shape, edges):
 def blend_edges(shape, names, tangent=True):
     """The edges (of `shape`) a surface fillet / chamfer rounds; refused with the reason."""
     if not names:
-        raise NeedsPick("Select edges of a surface body: each between two of its faces.")
+        raise NeedsPick(tr("Select edges of a surface body: each between two of its faces."))
     edges = [element(shape, n) for n in names]
     for edge in edges:
         owners = faces_of_edge(shape, edge)
         if len(owners) < 2:
             raise SurfaceModifyError(
-                "That edge is on the outside of the surface (it touches one face): there is "
+                tr("That edge is on the outside of the surface (it touches one face): there is "
                 "nothing to round. Fillet an edge between two faces of one body; two separate "
-                "surface bodies are stitched first (Stitch), as in Fusion."
+                "surface bodies are stitched first (Stitch), as in Fusion.")
             )
     if tangent:
         edges = tangent_chain(shape, edges)
@@ -218,15 +219,16 @@ def blend_shape(shape, names, kind, options):
         with kernel_blend.whole(shape):
             made = _blended(shape, edges, kind, options)
     except Exception as exc:
-        size = "radius" if kind == "surface_fillet" else "distance"
         warn("%s: the kernel refused it: %s" % (kind, _text(exc)))
         raise SurfaceModifyError(
-            "The %s is too big for the faces around the edge. Try a smaller %s." % (size, size)
+            tr("The radius is too big for the faces around the edge. Try a smaller radius.")
+            if kind == "surface_fillet"
+            else tr("The distance is too big for the faces around the edge. Try a smaller distance.")
         )
     if made.isNull() or not made.Faces:
-        raise SurfaceModifyError("The edges could not be rounded here. Try a smaller size.")
+        raise SurfaceModifyError(tr("The edges could not be rounded here. Try a smaller size."))
     if len(made.Faces) <= len(shape.Faces) - 1:
-        raise SurfaceModifyError("The size is too big: faces would disappear. Try smaller.")
+        raise SurfaceModifyError(tr("The size is too big: faces would disappear. Try smaller."))
     result = sew(made.Faces) if not made.Shells or made.ShapeType == "Compound" else made
     return _result(result, core.TITLES[kind])
 
@@ -248,7 +250,7 @@ def chord_radii(shape, edges, chord):
                 u, v = face.Surface.parameter(point)
                 normals.append(App.Vector(face.normalAt(u, v)))
             if len(normals) != 2:
-                raise SurfaceModifyError("Pick edges between two faces of the surface body.")
+                raise SurfaceModifyError(tr("Pick edges between two faces of the surface body."))
             ends.append(core.chord_radius(chord, normals[0].getAngle(normals[1])))
         radii.append(tuple(ends))
     first = radii[0]
@@ -257,14 +259,14 @@ def chord_radii(shape, edges, chord):
     if len(radii) == 1:
         return first
     raise SurfaceModifyError(
-        "With Chord Length the radius follows the angle between the faces, and these edges "
-        "meet their faces at different angles. Round them in separate fillets, or use Constant."
+        tr("With Chord Length the radius follows the angle between the faces, and these edges "
+        "meet their faces at different angles. Round them in separate fillets, or use Constant.")
     )
 
 
 def _text(exc):
     text = str(exc).strip()
-    return text if text and "unknown" not in text.lower() else "no reason given"
+    return text if text and "unknown" not in text.lower() else tr("no reason given")
 
 
 # -- Delete without healing ---------------------------------------------------------------------
@@ -272,17 +274,17 @@ def remove_faces(shape, names):
     """Fusion's Delete on the SURFACE tab: the faces go, the hole stays (a solid becomes an
     open surface). The faces left are sewn where they still meet."""
     if not names:
-        raise NeedsPick("Select the faces to delete.")
+        raise NeedsPick(tr("Select the faces to delete."))
     picked = [element(shape, n) for n in names]
     rest = [f.copy() for f in shape.Faces if not any(f.isSame(p) for p in picked)]
     if len(rest) == len(shape.Faces):
-        raise SurfaceModifyError("None of the picked faces is on the body.")
+        raise SurfaceModifyError(tr("None of the picked faces is on the body."))
     if not rest:
         raise SurfaceModifyError(
-            "That would delete every face of the body. Delete the body instead (select it in "
-            "the browser, then Delete)."
+            tr("That would delete every face of the body. Delete the body instead (select it in "
+            "the browser, then Delete).")
         )
-    return _result(sew(rest), "Delete Face")
+    return _result(sew(rest), tr("Delete Face"))
 
 
 # -- Merge -------------------------------------------------------------------------------------
@@ -298,12 +300,12 @@ def merge_faces(shape, names):
     lie on one surface. Returns (shape, the dialog's message)."""
     picked = [element(shape, n) for n in names]
     if len(picked) < 2:
-        raise NeedsPick("Select two or more faces next to each other on one surface body.")
+        raise NeedsPick(tr("Select two or more faces next to each other on one surface body."))
     from . import surface_geom
 
     group = sew(picked)
     if len(surface_geom.shells_or_faces(group)) > 1:
-        raise SurfaceModifyError("The picked faces must touch each other (share edges).")
+        raise SurfaceModifyError(tr("The picked faces must touch each other (share edges)."))
     merged = _unify(group)
     smooth = len(merged.Faces) >= len(picked) and _meet_smoothly(group)
     message = core.merge_outcome(len(picked), len(merged.Faces), smooth)
@@ -312,7 +314,7 @@ def merge_faces(shape, names):
         message = core.merge_refit_message(len(picked), deviation, group.BoundBox.DiagonalLength)
     rest = [f.copy() for f in shape.Faces if not any(f.isSame(p) for p in picked)]
     result = sew(rest + [f.copy() for f in merged.Faces])
-    return _result(result, "Merge"), message
+    return _result(result, tr("Merge")), message
 
 
 def _meet_smoothly(group, degrees=1.0):
@@ -362,11 +364,11 @@ def _refit(group):
         filled = surface_geom.patch([(e, None) for e in free], "connected", points=points)
     except Exception as exc:
         raise SurfaceModifyError(
-            "These faces cannot be refitted as one surface (%s). Merge fewer faces." % _text(exc)
+            tr("These faces cannot be refitted as one surface ({error}). Merge fewer faces.", error=_text(exc))
         )
     if len(filled.Faces) != 1:
         raise SurfaceModifyError(
-            "These faces have a hole between them: Merge them in pieces around it."
+            tr("These faces have a hole between them: Merge them in pieces around it.")
         )
     face = filled.Faces[0]
     deviation = 0.0
@@ -387,8 +389,8 @@ def _refit(group):
 def _plane_of(face):
     if not _is_flat(face):
         raise SurfaceModifyError(
-            "Fission 180 pushes or pulls flat faces of a surface body. For a curved face use "
-            "Offset (SURFACE > CREATE), or Move."
+            tr("Fission 180 pushes or pulls flat faces of a surface body. For a curved face use "
+            "Offset (SURFACE > CREATE), or Move.")
         )
     u0, u1, v0, v1 = face.ParameterRange
     normal = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
@@ -431,12 +433,12 @@ def _trim(face, origin, normal, sign, around):
     try:
         pieces = split_api.slice(face, [cutter], "Split").Faces
     except Exception as exc:
-        raise SurfaceModifyError("A face next to it cannot be cut back (%s)." % _text(exc))
+        raise SurfaceModifyError(tr("A face next to it cannot be cut back ({error}).", error=_text(exc)))
     kept = _keep_side(pieces, origin, normal, sign)
     if not kept:
         raise SurfaceModifyError(
-            "That is further than the faces next to it reach: they would disappear. Use a "
-            "smaller distance."
+            tr("That is further than the faces next to it reach: they would disappear. Use a "
+            "smaller distance.")
         )
     return kept
 
@@ -457,29 +459,29 @@ def press_pull(shape, names, distance):
     core.check_values("surface_press_pull", {"distance": distance})
     d = float(distance)
     if not names:
-        raise NeedsPick("Select a face of a surface body.")
+        raise NeedsPick(tr("Select a face of a surface body."))
     picked = [element(shape, n) for n in names]
     if any(not _is_flat(f) for f in picked):
         if len(picked) > 1:
-            raise SurfaceModifyError("Push or pull one curved face at a time.")
-        return _result(_offset_curved(shape, picked[0], d), "Press Pull")
+            raise SurfaceModifyError(tr("Push or pull one curved face at a time."))
+        return _result(_offset_curved(shape, picked[0], d), tr("Press Pull"))
     planes = [_plane_of(f) for f in picked]
     normal0 = planes[0][1]
     if any(n.getAngle(normal0) > 1e-6 for _o, n in planes[1:]):
         try:
-            return _result(_move_planes(shape, picked, planes, d), "Press Pull")
+            return _result(_move_planes(shape, picked, planes, d), tr("Press Pull"))
         except _NotPolygons:
             raise SurfaceModifyError(
-                "Faces that face different ways move together only among flat faces with "
-                "straight edges (like the walls of a box). Push or pull them one at a time."
+                tr("Faces that face different ways move together only among flat faces with "
+                "straight edges (like the walls of a box). Push or pull them one at a time.")
             )
     try:
-        return _result(_slide_corners(shape, picked, planes, d), "Press Pull")
+        return _result(_slide_corners(shape, picked, planes, d), tr("Press Pull"))
     except _NotPolygons:
         pass
     if len(picked) == 1 and _meets_at_angle(shape, picked[0], planes[0][1]):
         origin, n = planes[0]
-        return _result(_retrim(shape, picked[0], origin, n, d), "Press Pull")
+        return _result(_retrim(shape, picked[0], origin, n, d), tr("Press Pull"))
     moved = []
     for face, (_origin, n) in zip(picked, planes):
         copy = face.copy()
@@ -508,10 +510,10 @@ def press_pull(shape, names, distance):
                     uv = other.Surface.parameter(p)
                     if abs(App.Vector(other.normalAt(*uv)).dot(n)) > 1e-4:
                         raise SurfaceModifyError(
-                            "The faces around it do not run along the pull (they meet it at an "
+                            tr("The faces around it do not run along the pull (they meet it at an "
                             "angle). Fission 180 can push or pull a surface face when the faces "
                             "next to it run along the move, like the walls under a lid. Use "
-                            "Offset (SURFACE > CREATE) or Move instead."
+                            "Offset (SURFACE > CREATE) or Move instead.")
                         )
                 into = _into(other, edge, mid)
                 action = core.press_pull_action(into.dot(n), d)
@@ -540,9 +542,9 @@ def press_pull(shape, names, distance):
 
     if len(surface_geom.free_edges(result)) > len(surface_geom.free_edges(shape)) + 4 * len(picked):
         raise SurfaceModifyError(
-            "The moved face no longer meets the faces around it. Try a smaller distance."
+            tr("The moved face no longer meets the faces around it. Try a smaller distance.")
         )
-    return _result(result, "Press Pull")
+    return _result(result, tr("Press Pull"))
 
 
 class _NotPolygons(Exception):
@@ -605,13 +607,13 @@ def _slide_corners(shape, picked, planes, d):
                 t = (target - start).dot(n) / across
                 if t >= 1.0 - 1e-7:
                     raise SurfaceModifyError(
-                        "That is further than the faces next to it reach: they would "
-                        "disappear. Use a smaller distance."
+                        tr("That is further than the faces next to it reach: they would "
+                        "disappear. Use a smaller distance.")
                     )
                 new = start + along * t
             key = vertex.hashCode()
             if key in moved and (moved[key] - new).Length > 1e-7:
-                raise SurfaceModifyError("Two picked faces share a corner that cannot follow both.")
+                raise SurfaceModifyError(tr("Two picked faces share a corner that cannot follow both."))
             moved[key] = new
     faces = []
     for face in shape.Faces:
@@ -624,9 +626,9 @@ def _slide_corners(shape, picked, planes, d):
         try:
             new = Part.Face(Part.makePolygon(points + [points[0]]))
         except Exception:
-            raise SurfaceModifyError("A face around it would fold over. Use a smaller distance.")
+            raise SurfaceModifyError(tr("A face around it would fold over. Use a smaller distance."))
         if new.Area < 1e-9 or not new.isValid():
-            raise SurfaceModifyError("A face around it would vanish. Use a smaller distance.")
+            raise SurfaceModifyError(tr("A face around it would vanish. Use a smaller distance."))
         u0, u1, v0, v1 = face.ParameterRange
         before = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
         u0, u1, v0, v1 = new.ParameterRange
@@ -637,8 +639,8 @@ def _slide_corners(shape, picked, planes, d):
 
 
 TANGENT_NEIGHBOUR = (
-    "A face next to it meets it smoothly (tangent), so it cannot follow the move. "
-    "Change that face itself (a fillet: its radius), or use Offset (SURFACE > CREATE)."
+    tr("A face next to it meets it smoothly (tangent), so it cannot follow the move. "
+    "Change that face itself (a fillet: its radius), or use Offset (SURFACE > CREATE).")
 )
 
 
@@ -700,9 +702,9 @@ def _retrim(shape, face, origin, n, d):
             if _tangent_neighbour(shape, face, n):  # the real reason (QA: a wall by a fillet)
                 raise SurfaceModifyError(TANGENT_NEIGHBOUR)
             raise SurfaceModifyError(
-                "That face has an open edge, and the faces next to it meet it at an angle: "
+                tr("That face has an open edge, and the faces next to it meet it at an angle: "
                 "Fission 180 cannot tell where its open edge should go. Use Offset (SURFACE > "
-                "CREATE) or Move instead."
+                "CREATE) or Move instead.")
             )
         key = _index(shape.Faces, owners[0])
         neighbours.setdefault(key, (owners[0], []))[1].append(edge)
@@ -721,19 +723,19 @@ def _retrim(shape, face, origin, n, d):
                 grown = _carry_on(other, edges, reach)
             except Exception as exc:
                 raise SurfaceModifyError(
-                    "A face next to it cannot be carried on that far (%s)." % _text(exc)
+                    tr("A face next to it cannot be carried on that far ({error}).", error=_text(exc))
                 )
         try:
             pieces = open_pieces(split_api.slice(grown, [cutter], "Split"))
         except Exception as exc:
-            raise SurfaceModifyError("A face next to it cannot be cut (%s)." % _text(exc))
+            raise SurfaceModifyError(tr("A face next to it cannot be cut ({error}).", error=_text(exc)))
         # the neighbour keeps what lies on its own side of the moved plane (it runs from the
         # shared edge that way)
         kept = _keep_side(pieces, target, n, -1.0 if into.dot(n) < 0 else 1.0)
         if not kept:
             raise SurfaceModifyError(
-                "That is further than the faces next to it reach: they would disappear. Use a "
-                "smaller distance."
+                tr("That is further than the faces next to it reach: they would disappear. Use a "
+                "smaller distance.")
             )
         rebuilt[key] = [f for p in kept for f in p.Faces]
         for f in rebuilt[key]:
@@ -745,8 +747,8 @@ def _retrim(shape, face, origin, n, d):
         top = top.Faces[0]
     except Exception as exc:
         raise SurfaceModifyError(
-            "The faces next to it do not close round the moved face (%s). Try a smaller "
-            "distance." % _text(exc)
+            tr("The faces next to it do not close round the moved face ({error}). Try a smaller "
+            "distance.", error=_text(exc))
         )
     u0, u1, v0, v1 = top.ParameterRange
     if top.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0).dot(n) < 0:
@@ -762,7 +764,7 @@ def _retrim(shape, face, origin, n, d):
     result = sew(faces)
     if len(surface_geom.free_edges(result)) > len(surface_geom.free_edges(shape)):
         raise SurfaceModifyError(
-            "The moved face no longer meets the faces around it. Try a smaller distance."
+            tr("The moved face no longer meets the faces around it. Try a smaller distance.")
         )
     return result
 
@@ -779,7 +781,7 @@ def replace_open(shape, sources, target):
     import BOPTools.SplitAPI as split_api
 
     if not sources:
-        raise NeedsPick("Select the face to replace.")
+        raise NeedsPick(tr("Select the face to replace."))
     group = list(sources)
     face = group[0]
     neighbours = _ring(shape, group)
@@ -792,7 +794,7 @@ def replace_open(shape, sources, target):
     cutter = plane.toShape(u - size, u + size, v - size, v + size)
     if len(group) == 1 and _is_flat(face):
         if all(abs((p.Point - origin).dot(n)) < 1e-7 for p in face.Vertexes):
-            raise SurfaceModifyError("That face already lies on the target.")
+            raise SurfaceModifyError(tr("That face already lies on the target."))
     rebuilt, rim = {}, []
     for key, (other, edges) in neighbours.items():
         reach, crossing = 1.0, False
@@ -808,16 +810,16 @@ def replace_open(shape, sources, target):
                 reach = max(reach, abs((p - origin).dot(n)) / abs(into.dot(n)) * 1.5 + 1.0)
         if not crossing:
             raise SurfaceModifyError(
-                "A face next to it runs along the target (or meets the face smoothly), so it "
+                tr("A face next to it runs along the target (or meets the face smoothly), so it "
                 "can never meet the target. Pick a target across the faces round it, or the "
-                "smooth faces too (Tangent Chain)."
+                "smooth faces too (Tangent Chain).")
             )
         try:
             grown = _carry_on(other, edges, reach)
             pieces = open_pieces(split_api.slice(grown, [cutter], "Split"))
         except Exception as exc:
             raise SurfaceModifyError(
-                "A face next to it cannot be carried on to the target (%s)." % _text(exc)
+                tr("A face next to it cannot be carried on to the target ({error}).", error=_text(exc))
             )
         shared = [v for e in edges for v in e.Vertexes]
         far = [x.Point for x in other.Vertexes if not any(x.isSame(y) for y in shared)] or [
@@ -828,8 +830,8 @@ def replace_open(shape, sources, target):
         kept = _keep_side(pieces, origin, n, sign)
         if not kept:
             raise SurfaceModifyError(
-                "The target lies beyond the faces round it: they would disappear. Pick a "
-                "target nearer the face."
+                tr("The target lies beyond the faces round it: they would disappear. Pick a "
+                "target nearer the face.")
             )
         rebuilt[key] = [f for p in kept for f in p.Faces]
         for f in rebuilt[key]:
@@ -839,8 +841,8 @@ def replace_open(shape, sources, target):
         new = Part.makeFace(wires, "Part::FaceMakerBullseye").Faces[0]
     except Exception as exc:
         raise SurfaceModifyError(
-            "The faces round it do not close round a piece of the target (%s). Try another "
-            "target." % _text(exc)
+            tr("The faces round it do not close round a piece of the target ({error}). Try another "
+            "target.", error=_text(exc))
         )
     u0, u1, v0, v1 = face.ParameterRange
     before = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
@@ -862,15 +864,15 @@ def _ring(shape, group):
                 continue  # between two of the picked faces
             if len(owners) != 1:
                 raise SurfaceModifyError(
-                    "That face has an open edge: Fission 180 cannot tell where it should go on "
-                    "the target. Pick a face with faces all round it, or use Extend and Trim."
+                    tr("That face has an open edge: Fission 180 cannot tell where it should go on "
+                    "the target. Pick a face with faces all round it, or use Extend and Trim.")
                 )
             key = _index(shape.Faces, owners[0])
             entry = neighbours.setdefault(key, (owners[0], []))
             if not any(edge.isSame(e) for e in entry[1]):
                 entry[1].append(edge)
     if not neighbours:
-        raise SurfaceModifyError("Those faces have no faces round them to follow the target.")
+        raise SurfaceModifyError(tr("Those faces have no faces round them to follow the target."))
     return neighbours
 
 
@@ -888,7 +890,7 @@ def _rebuilt(shape, group, rebuilt, new):
     result = sew(faces)
     if len(surface_geom.free_edges(result)) > len(surface_geom.free_edges(shape)):
         raise SurfaceModifyError(
-            "The new face does not meet the faces round it. Try another target."
+            tr("The new face does not meet the faces round it. Try another target.")
         )
     return result
 
@@ -907,9 +909,9 @@ def _replace_curved(shape, group, target, neighbours):
     try:
         cutter = replace_face.target_surface(target, shape, size)
     except Exception as exc:
-        raise SurfaceModifyError("That target cannot be used (%s)." % _text(exc))
+        raise SurfaceModifyError(tr("That target cannot be used ({error}).", error=_text(exc)))
     if cutter is None or cutter.isNull():
-        raise SurfaceModifyError("That target cannot be carried on far enough. Pick another.")
+        raise SurfaceModifyError(tr("That target cannot be carried on far enough. Pick another."))
     rebuilt, kept_all = {}, []
     for key, (other, edges) in neighbours.items():
         gap = max(_gap(Part.Vertex(_edge_mid(e)), cutter) for e in edges)
@@ -920,18 +922,18 @@ def _replace_curved(shape, group, target, neighbours):
             pieces = open_pieces(split_api.slice(grown, [cutter], "Split"))
         except Exception as exc:
             raise SurfaceModifyError(
-                "A face next to it cannot be carried on to the target (%s)." % _text(exc)
+                tr("A face next to it cannot be carried on to the target ({error}).", error=_text(exc))
             )
         shared = [v for e in edges for v in e.Vertexes]
         far = [x for x in other.Vertexes if not any(x.isSame(y) for y in shared)]
         if not far:
-            raise SurfaceModifyError("A face next to it has no edge away from the face.")
+            raise SurfaceModifyError(tr("A face next to it has no edge away from the face."))
         anchor = max(far, key=lambda x: min(_gap(x, g) for g in group))
         kept = [p for p in pieces if _gap(anchor, p) < 1e-6]
         if not kept:
             raise SurfaceModifyError(
-                "The target lies beyond the faces round it: they would disappear. Pick a "
-                "target nearer the face."
+                tr("The target lies beyond the faces round it: they would disappear. Pick a "
+                "target nearer the face.")
             )
         rebuilt[key] = [f for p in kept for f in p.Faces]
         kept_all += rebuilt[key]
@@ -959,8 +961,8 @@ def _face_on(cutter, walls):
         groups = []
     if len(groups) != 1:
         raise SurfaceModifyError(
-            "The faces round it do not close round one piece of the target. Pick a target "
-            "that crosses all of them."
+            tr("The faces round it do not close round one piece of the target. Pick a target "
+            "that crosses all of them.")
         )
     wire = Part.Wire(groups[0])
     surface = cutter.Faces[0].Surface
@@ -973,7 +975,7 @@ def _face_on(cutter, walls):
         if made.isValid() and 1e-9 < made.Area < cutter.Area:
             return made
     raise SurfaceModifyError(
-        "No face can be made on the target round the faces next to it. Try another target."
+        tr("No face can be made on the target round the faces next to it. Try another target.")
     )
 
 
@@ -1003,7 +1005,7 @@ def _carry_on(face, edges, reach):
                     elif abs(v - v1) < 1e-7:
                         hi = v1 + reach
                     else:
-                        raise ValueError("not across")
+                        raise ValueError("not across")  # no-tr (caught here)
                 if surface.TypeId == "Part::GeomCone":
                     apex = -surface.Radius / math.sin(surface.SemiAngle)
                     if v0 > apex:
@@ -1089,16 +1091,16 @@ def _move_planes(shape, picked, planes, d):
             na, nb = (moved.get(v.hashCode(), v.Point) for v in edge.Vertexes)
             if (nb - na).Length < 1e-7 or (nb - na).dot(b - a) <= 0:
                 raise SurfaceModifyError(
-                    "That is further than the faces next to it reach: they would disappear. "
-                    "Use a smaller distance."
+                    tr("That is further than the faces next to it reach: they would disappear. "
+                    "Use a smaller distance.")
                 )
         points = [moved.get(v.hashCode(), v.Point) for v in face.OuterWire.OrderedVertexes]
         try:
             new = Part.Face(Part.makePolygon(points + [points[0]]))
         except Exception:
-            raise SurfaceModifyError("A face around it would fold over. Use a smaller distance.")
+            raise SurfaceModifyError(tr("A face around it would fold over. Use a smaller distance."))
         if new.Area < 1e-9 or not new.isValid():
-            raise SurfaceModifyError("A face around it would vanish. Use a smaller distance.")
+            raise SurfaceModifyError(tr("A face around it would vanish. Use a smaller distance."))
         u0, u1, v0, v1 = face.ParameterRange
         before = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
         u0, u1, v0, v1 = new.ParameterRange
@@ -1150,8 +1152,8 @@ def _offset_face(face, d):
         if gap < 1e-5 * max(1.0, abs(d)):
             return moved
     raise SurfaceModifyError(
-        "That curved face cannot be offset by this much (it would turn inside out). Try a "
-        "smaller distance."
+        tr("That curved face cannot be offset by this much (it would turn inside out). Try a "
+        "smaller distance.")
     )
 
 
@@ -1188,7 +1190,7 @@ def _offset_curved(shape, face, d):
         target = mid + App.Vector(face.normalAt(u, v)).normalize() * d
         new_edge = _matching_edge(moved.Edges, target)
         if new_edge is None:
-            raise SurfaceModifyError("The moved face lost an edge here. Try a smaller distance.")
+            raise SurfaceModifyError(tr("The moved face lost an edge here. Try a smaller distance."))
         for other in owners:
             key = _index(shape.Faces, other)
             current = changed.get(key) or [other.copy()]
@@ -1200,9 +1202,9 @@ def _offset_curved(shape, face, d):
                 off = 1.0
             if off > 1e-5 * max(1.0, abs(d)):
                 raise SurfaceModifyError(
-                    "A face next to it does not run along the move (it meets the face at an "
+                    tr("A face next to it does not run along the move (it meets the face at an "
                     "angle or touches it smoothly), so it cannot follow. Use Offset (SURFACE > "
-                    "CREATE) instead."
+                    "CREATE) instead.")
                 )
             inside = any(piece.isInside(_edge_mid(new_edge), 1e-6, True) for piece in current)
             if not inside:
@@ -1217,8 +1219,7 @@ def _offset_curved(shape, face, d):
                     )
                 except Exception as exc:
                     raise SurfaceModifyError(
-                        "The face next to it cannot be cut back to the moved face (%s)."
-                        % _text(exc)
+                        tr("The face next to it cannot be cut back to the moved face ({error}).", error=_text(exc))
                     )
                 current = _cut_back(current, grown, mid)
             changed[key] = current
@@ -1241,14 +1242,14 @@ def _cut_back(pieces, cutter, gone_point):
         try:
             parts = split_api.slice(piece, [cutter], "Split").Faces
         except Exception as exc:
-            raise SurfaceModifyError("A face next to it cannot be cut back (%s)." % _text(exc))
+            raise SurfaceModifyError(tr("A face next to it cannot be cut back ({error}).", error=_text(exc)))
         for part in parts:
             if part.distToShape(Part.Vertex(gone_point))[0] > 1e-6:
                 kept.append(part)
     if not kept:
         raise SurfaceModifyError(
-            "That is further than the faces next to it reach: they would disappear. Use a "
-            "smaller distance."
+            tr("That is further than the faces next to it reach: they would disappear. Use a "
+            "smaller distance.")
         )
     return kept
 
@@ -1324,6 +1325,7 @@ class SurfaceModifyFeature:
 
     @staticmethod
     def ensure_properties(obj, kind=None):
+        # no-tr: begin (property descriptions stay English)
         def add(kind_, name, doc, group="Surface Modify", mode=0):
             if name not in obj.PropertiesList:
                 obj.addProperty(kind_, name, group, doc, mode)
@@ -1358,6 +1360,7 @@ class SurfaceModifyFeature:
                 obj.TangentChain = True
         if kind == "surface_press_pull":
             add("App::PropertyDistance", "Distance", "Distance (+ along the face's normal)")
+        # no-tr: end
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
@@ -1384,7 +1387,7 @@ class SurfaceModifyFeature:
         try:
             base = effective_base(obj) or obj.BaseFeature
             if base is None or base.Shape.isNull() or not base.Shape.Faces:
-                raise SurfaceModifyError("There is no body before this step.")
+                raise SurfaceModifyError(tr("There is no body before this step."))
             # (the picks found once: compute changes neither them nor MEMORY, and finding them
             # on an earlier step's shape measures every face of the base for each pick)
             names = _names_on(obj, base.Shape)
@@ -1561,7 +1564,7 @@ def _names_on(obj, base_shape):
         try:
             elem = source.Shape.getElement(name)
         except Exception:
-            raise SurfaceModifyError("%s no longer exists (an earlier step changed it)." % name)
+            raise SurfaceModifyError(tr("{element} no longer exists (an earlier step changed it).", element=name))
         found.append(_same_place(base_shape, elem) or name)
     return found
 
@@ -1598,7 +1601,7 @@ def compute(obj, base_shape, names=None):
         return merge_faces(base_shape, names)[0]
     if kind == "surface_press_pull":
         return press_pull(base_shape, names, o["distance"])
-    raise SurfaceModifyError("Unknown step %r." % kind)
+    raise SurfaceModifyError("Unknown step %r." % (kind,))  # no-tr
 
 
 def check_picks(kind, base_shape, names):
@@ -1609,7 +1612,7 @@ def check_picks(kind, base_shape, names):
     elif kind == "surface_press_pull":
         faces = [element(base_shape, name) for name in names]
         if len(faces) > 1 and any(not _is_flat(f) for f in faces):
-            raise SurfaceModifyError("Push or pull one curved face at a time.")
+            raise SurfaceModifyError(tr("Push or pull one curved face at a time."))
 
 
 def preview(kind, base_shape, names, options):
@@ -1622,7 +1625,7 @@ def preview(kind, base_shape, names, options):
         return merge_faces(base_shape, names)[0]
     if kind == "surface_press_pull":
         return press_pull(base_shape, names, options.get("distance", 0.0))
-    raise SurfaceModifyError("Unknown step %r." % kind)
+    raise SurfaceModifyError("Unknown step %r." % (kind,))  # no-tr
 
 
 def apply(obj, base, names, options):
@@ -1673,7 +1676,7 @@ def make(kind, body, base, names, options, name=None, check=True):
     (the default) it is refused with the reason before anything is added."""
     options = core.with_defaults(kind, options)
     if base is None or not has_faces(base.Shape):
-        raise SurfaceModifyError("There is nothing in %s to work on yet." % body.Label)
+        raise SurfaceModifyError(tr("There is nothing in {body} to work on yet.", body=body.Label))
     if check:
         preview(kind, base.Shape, names, options)
     step = bodies.insert_after_tip(body, TYPE, name or core.TYPES[kind])

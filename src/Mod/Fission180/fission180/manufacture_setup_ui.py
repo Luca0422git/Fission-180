@@ -22,18 +22,19 @@ from . import bodies, commands, log, warn
 from . import manufacture_core as core
 from . import manufacture_panels as panels
 from .compat import QtWidgets
+from .i18n import tjoin, tr
 
 MODEL, ZPICK, XPICK, POINT, SOLID = range(5)
 AXIS_NAMES = (("x", "X"), ("y", "Y"), ("z", "Z"))
 POINT_WORDS = {
-    "x": ((-1, "Left (-X)"), (0, "Middle"), (1, "Right (+X)")),
-    "y": ((-1, "Front (-Y)"), (0, "Middle"), (1, "Back (+Y)")),
-    "z": ((-1, "Bottom (-Z)"), (0, "Middle"), (1, "Top (+Z)")),
+    "x": ((-1, tr("Left (-X)")), (0, tr("Middle")), (1, tr("Right (+X)"))),
+    "y": ((-1, tr("Front (-Y)")), (0, tr("Middle")), (1, tr("Back (+Y)"))),
+    "z": ((-1, tr("Bottom (-Z)")), (0, tr("Middle")), (1, tr("Top (+Z)"))),
 }
 PICK_TITLES = {
-    "z_x": ("Z Axis", "X Axis"),
-    "z_y": ("Z Axis", "Y Axis"),
-    "x_y": ("X Axis", "Y Axis"),
+    "z_x": (tr("Z Axis"), tr("X Axis")),
+    "z_y": (tr("Z Axis"), tr("Y Axis")),
+    "x_y": (tr("X Axis"), tr("Y Axis")),
 }
 
 
@@ -50,13 +51,15 @@ def _ui():
 
 
 class SetupPanel(panels.CamPanel):
-    title = "Setup"
+    title = tr("Setup")
     icon = "cam_setup"
     last = None
 
     def __init__(self, doc, setup=None):
         self.editing = setup is not None
-        super().__init__(doc, ("Edit %s" % setup.Label) if setup is not None else "New Setup")
+        super().__init__(
+            doc, (tr("Edit {setup}", setup=setup.Label)) if setup is not None else tr("New Setup")
+        )
         SetupPanel.last = self
         cam = _cam()
         self.editing = setup is not None
@@ -99,28 +102,30 @@ class SetupPanel(panels.CamPanel):
         return form
 
     def _setup_tab(self, opts):
-        form = self._page("Setup")
+        form = self._page(tr("Setup"))
         wcs = opts["wcs"]
         machine = opts["machine"]
         form.addRow(
-            "Machine",
+            tr("Machine"),
             self.choice(
                 "machine",
                 [(row[1], row[0]) for row in core.MACHINES],
                 machine["kind"],
-                "The machine this setup runs on: the speeds of the tools you pick stay in its "
-                "reach, and an operation that asks for more says so",
+                tr(
+                    "The machine this setup runs on: the speeds of the tools you pick stay in its "
+                    "reach, and an operation that asks for more says so"
+                ),
             ),
         )
         self.machine_rows = []
         for key, title, suffix, tip in (
-            ("min_spindle", "Slowest Spindle Speed", " rpm", "0: no limit"),
-            ("max_spindle", "Fastest Spindle Speed", " rpm", "0: no limit"),
+            ("min_spindle", tr("Slowest Spindle Speed"), " rpm", tr("0: no limit")),
+            ("max_spindle", tr("Fastest Spindle Speed"), " rpm", tr("0: no limit")),
             (
                 "max_feed",
-                "Fastest Feedrate",
+                tr("Fastest Feedrate"),
                 " mm/min",
-                "The fastest it moves while cutting; 0: no limit",
+                tr("The fastest it moves while cutting; 0: no limit"),
             ),
         ):
             label = QtWidgets.QLabel(title)
@@ -130,32 +135,32 @@ class SetupPanel(panels.CamPanel):
             form.addRow(label, field)
             self.machine_rows.append((label, field))
         form.addRow(
-            "Operation Type",
+            tr("Operation Type"),
             self.choice(
                 "operation_type", [(t, k, b, w) for k, t, b, w in core.OPERATION_TYPES], "milling"
             ),
         )
         form.addRow(
-            "Model",
-            self.selection_box(MODEL, "model", "All bodies", whole=True).widget,
+            tr("Model"),
+            self.selection_box(MODEL, "model", tr("All bodies"), whole=True).widget,
         )
-        form.addRow(QtWidgets.QLabel("Work Coordinate System (WCS)"))
+        form.addRow(QtWidgets.QLabel(tr("Work Coordinate System (WCS)")))
         form.addRow(
-            "Orientation",
+            tr("Orientation"),
             self.choice("orientation", [(t, k) for k, t in core.ORIENTATIONS], wcs["orientation"]),
         )
-        self.z_label = QtWidgets.QLabel("Z Axis")
-        self.x_label = QtWidgets.QLabel("X Axis")
-        z_box = self.selection_box(ZPICK, "z_pick", "Select", single=True)
-        x_box = self.selection_box(XPICK, "x_pick", "Select", single=True)
+        self.z_label = QtWidgets.QLabel(tr("Z Axis"))
+        self.x_label = QtWidgets.QLabel(tr("X Axis"))
+        z_box = self.selection_box(ZPICK, "z_pick", tr("Select"), single=True)
+        x_box = self.selection_box(XPICK, "x_pick", tr("Select"), single=True)
         form.addRow(self.z_label, z_box.widget)
-        self.flip_z = self.tick("flip_z", "Flip Z Axis", wcs["flip_z"])
+        self.flip_z = self.tick("flip_z", tr("Flip Z Axis"), wcs["flip_z"])
         form.addRow(self.flip_z)
         form.addRow(self.x_label, x_box.widget)
-        self.flip_x = self.tick("flip_x", "Flip X Axis", wcs["flip_x"])
+        self.flip_x = self.tick("flip_x", tr("Flip X Axis"), wcs["flip_x"])
         form.addRow(self.flip_x)
         form.addRow(
-            "Origin", self.choice("origin", [(t, k) for k, t in core.ORIGINS], wcs["origin"])
+            tr("Origin"), self.choice("origin", [(t, k) for k, t in core.ORIGINS], wcs["origin"])
         )
         self.point_rows = []
         for i, (axis, name) in enumerate(AXIS_NAMES):
@@ -163,26 +168,26 @@ class SetupPanel(panels.CamPanel):
                 "box_point_" + axis,
                 [(text, value) for value, text in POINT_WORDS[axis]],
                 wcs["box_point"][i],
-                "Or click one of the white dots on the box",
+                tr("Or click one of the white dots on the box"),
             )
-            label = QtWidgets.QLabel("Box Point %s" % name)
+            label = QtWidgets.QLabel(tr("Box Point {axis}", axis=name))
             form.addRow(label, box)
             self.point_rows.append((label, box))
-        self.point_label = QtWidgets.QLabel("Origin Point")
+        self.point_label = QtWidgets.QLabel(tr("Origin Point"))
         point_box = self.selection_box(
             POINT,
             "origin_point",
-            "Select a point",
+            tr("Select a point"),
             single=True,
             kinds=("faces", "edges", "vertices"),
         )
         form.addRow(self.point_label, point_box.widget)
 
     def _stock_tab(self, opts):
-        form = self._page("Stock")
+        form = self._page(tr("Stock"))
         stock = opts["stock"]
         form.addRow(
-            "Mode",
+            tr("Mode"),
             self.choice("mode", [(t, k, b, w) for k, t, b, w in core.STOCK_MODES], stock["mode"]),
         )
         self.stock_rows = {}
@@ -197,14 +202,14 @@ class SetupPanel(panels.CamPanel):
 
         row(
             "relative",
-            "Stock Offset Mode",
+            tr("Stock Offset Mode"),
             self.choice(
                 "offset_mode", [(t, k) for k, t in core.OFFSET_MODES], stock["offset_mode"]
             ),
         )
-        row("sides", "Stock Side Offset", self.number("side", stock["side"]).widget)
-        row("sides", "Stock Top Offset", self.number("top", stock["top"]).widget)
-        row("sides", "Stock Bottom Offset", self.number("bottom", stock["bottom"]).widget)
+        row("sides", tr("Stock Side Offset"), self.number("side", stock["side"]).widget)
+        row("sides", tr("Stock Top Offset"), self.number("top", stock["top"]).widget)
+        row("sides", tr("Stock Bottom Offset"), self.number("bottom", stock["bottom"]).widget)
         for key, label in (
             ("xp", "+X"),
             ("xn", "-X"),
@@ -215,38 +220,38 @@ class SetupPanel(panels.CamPanel):
         ):
             row(
                 "all",
-                "Stock %s Offset" % label,
+                tr("Stock {side} Offset", side=label),
                 self.number("all_" + key, stock["all"][key]).widget,
             )
         row(
             "relative",
-            "Round Up to Nearest",
-            self.number("round_up", stock["round_up"], "0: no rounding").widget,
+            tr("Round Up to Nearest"),
+            self.number("round_up", stock["round_up"], tr("0: no rounding")).widget,
         )
-        row("fixed", "Width (X)", self.number("width", stock["width"]).widget)
-        row("fixed", "Depth (Y)", self.number("depth", stock["depth"]).widget)
+        row("fixed", tr("Width (X)"), self.number("width", stock["width"]).widget)
+        row("fixed", tr("Depth (Y)"), self.number("depth", stock["depth"]).widget)
         row(
             "axis",
-            "Axis",
+            tr("Axis"),
             self.choice("axis", [("Z", "z"), ("X", "x"), ("Y", "y")], stock.get("axis", "z")),
         )
         row(
             "round",
-            "Diameter",
+            tr("Diameter"),
             self.number(
-                "diameter", stock["diameter"], "A round stock's axis is the setup's Z"
+                "diameter", stock["diameter"], tr("A round stock's axis is the setup's Z")
             ).widget,
         )
         row(
             "tube",
-            "Inner Diameter",
-            self.number("inner_diameter", stock["inner_diameter"], "The tube's bore").widget,
+            tr("Inner Diameter"),
+            self.number("inner_diameter", stock["inner_diameter"], tr("The tube's bore")).widget,
         )
-        row("height", "Height (Z) / Length", self.number("height", stock["height"]).widget)
+        row("height", tr("Height (Z) / Length"), self.number("height", stock["height"]).widget)
         for axis, name in AXIS_NAMES:
             row(
                 axis + "place",
-                "Model Position %s" % name,
+                tr("Model Position {axis}", axis=name),
                 self.choice(
                     axis + "_position",
                     [(t, k) for k, t in core.POSITIONS],
@@ -255,30 +260,34 @@ class SetupPanel(panels.CamPanel):
             )
             row(
                 axis + "place",
-                "Offset %s" % name,
+                tr("Offset {axis}", axis=name),
                 self.number(axis + "_offset", stock[axis + "_offset"]).widget,
             )
-        solid = self.selection_box(SOLID, "stock_solid", "Select a body", single=True, whole=True)
-        row("solid", "Stock Solid", solid.widget)
+        solid = self.selection_box(
+            SOLID, "stock_solid", tr("Select a body"), single=True, whole=True
+        )
+        row("solid", tr("Stock Solid"), solid.widget)
         note = QtWidgets.QLabel(
-            "What the setup before this one leaves of its stock, as it lies now (turn the "
-            "part with the Setup tab's orientation): its simulation, never less material than "
-            "there is. Until that setup's toolpaths are all generated and up to date, its "
-            "whole stock is used."
+            tr(
+                "What the setup before this one leaves of its stock, as it lies now (turn the "
+                "part with the Setup tab's orientation): its simulation, never less material than "
+                "there is. Until that setup's toolpaths are all generated and up to date, its "
+                "whole stock is used."
+            )
         )
         note.setWordWrap(True)
         note.setObjectName(panels.PREFIX + "preceding_note")
         row("preceding", "", note)
 
     def _post_tab(self, opts):
-        form = self._page("Post Process")
+        form = self._page(tr("Post Process"))
         post = opts["post"]
-        form.addRow("Program Name/Number", self.text("program", post["program"]))
-        form.addRow("Program Comment", self.text("comment", post["comment"]))
+        form.addRow(tr("Program Name/Number"), self.text("program", post["program"]))
+        form.addRow(tr("Program Comment"), self.text("comment", post["comment"]))
         form.addRow(
-            "WCS Offset",
+            tr("WCS Offset"),
             self.plain_number(
-                "wcs_offset", post["wcs_offset"], 1, 6, tip="1 is G54, 2 is G55... 6 is G59"
+                "wcs_offset", post["wcs_offset"], 1, 6, tip=tr("1 is G54, 2 is G55... 6 is G59")
             ),
         )
 
@@ -288,7 +297,7 @@ class SetupPanel(panels.CamPanel):
             field.setVisible(bool(self.value("machine")))
         orientation = self.value("orientation")
         picked = orientation != "model"
-        titles = PICK_TITLES.get(orientation, ("Z Axis", "X Axis"))
+        titles = PICK_TITLES.get(orientation, (tr("Z Axis"), tr("X Axis")))
         self.z_label.setText(titles[0])
         self.x_label.setText(titles[1])
         for widget in (
@@ -457,37 +466,55 @@ class SetupPanel(panels.CamPanel):
         if stock["mode"] in core.CYLINDER_MODES:
             a = core.AXES[stock.get("axis") or "z"]
             across = size[(a + 1) % 3]
-            kind = "tube" if stock["mode"] == "fix_tube" else "round"
+            bore = None
+            if stock["mode"] == "fix_tube":
+                bore = core.fmt(stock["inner_diameter"], 2)
             if a == 2:
-                what = "Stock %s, %s mm across and %s mm high" % (
-                    kind,
-                    core.fmt(across, 2),
-                    core.fmt(size[2], 2),
-                )
+                given = {"across": core.fmt(across, 2), "height": core.fmt(size[2], 2)}
+                if bore is None:
+                    what = tr("Stock round, {across} mm across and {height} mm high", **given)
+                else:
+                    what = tr(
+                        "Stock tube, {across} mm across and {height} mm high (bore {bore} mm)",
+                        bore=bore,
+                        **given
+                    )
             else:
-                what = "Stock %s along %s, %s mm across and %s mm long" % (
-                    kind,
-                    "XYZ"[a],
-                    core.fmt(across, 2),
-                    core.fmt(size[a], 2),
-                )
-            if kind == "tube":
-                what += " (bore %s mm)" % core.fmt(stock["inner_diameter"], 2)
+                given = {
+                    "axis": "XYZ"[a],
+                    "across": core.fmt(across, 2),
+                    "length": core.fmt(size[a], 2),
+                }
+                if bore is None:
+                    what = tr(
+                        "Stock round along {axis}, {across} mm across and {length} mm long", **given
+                    )
+                else:
+                    what = tr(
+                        "Stock tube along {axis}, {across} mm across and {length} mm long (bore "
+                        "{bore} mm)",
+                        bore=bore,
+                        **given
+                    )
         else:
-            what = "Stock %s x %s x %s mm" % (
-                core.fmt(size[0], 2),
-                core.fmt(size[1], 2),
-                core.fmt(size[2], 2),
+            what = tr(
+                "Stock {x} x {y} x {z} mm",
+                x=core.fmt(size[0], 2),
+                y=core.fmt(size[1], 2),
+                z=core.fmt(size[2], 2),
             )
         self.info.setText(
-            "%s; origin at (%s) in the design"
-            % (what, ", ".join(core.fmt(c, 2) for c in frame.placement.Base))
+            tr(
+                "{stock}; origin at ({point}) in the design",
+                stock=what,
+                point=", ".join(core.fmt(c, 2) for c in frame.placement.Base),
+            )
         )
         self._dots(frame)
         if frame.warnings:
-            self.say(" ".join(frame.warnings), error=True)
+            self.say(tjoin(" ", frame.warnings), error=True)
         elif self.active_box is not None:
-            self.say("Click on the model for the box that is blue.")
+            self.say(tr("Click on the model for the box that is blue."))
         else:
             self.say("")
 
@@ -564,7 +591,7 @@ class SetupPanel(panels.CamPanel):
             return True
         self.flush_picks()
         if not bodies.alive(self.setup):
-            self.say("The setup is gone (undone or deleted).", error=True)
+            self.say(tr("The setup is gone (undone or deleted)."), error=True)
             return False
         problem = self.apply()
         if problem:
@@ -602,7 +629,7 @@ def open_setup(doc, setup=None):
         return None
     cam = _cam()
     if setup is None and not cam.design_bodies(doc):
-        commands.tell("There is no solid body to machine yet: model the part in Design first.")
+        commands.tell(tr("There is no solid body to machine yet: model the part in Design first."))
         return None
     try:
         panel = SetupPanel(doc, setup)

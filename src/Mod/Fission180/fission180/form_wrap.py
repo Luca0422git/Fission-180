@@ -16,8 +16,9 @@ import numpy as np
 from . import form_cage as fc, form_check, form_create as create, form_subdiv as fs, mesh_distance_core
 from . import form_tools as ft
 from .form_tools import Need, Tool, check, choice, count, number
+from .i18n import tr, trn
 
-FACES, BOX, BALL = STARTS = ("Faces over the Mesh", "Box", "Ball")
+FACES, BOX, BALL = STARTS = (tr("Faces over the Mesh"), tr("Box"), tr("Ball"))
 SAMPLES = 20000  # places on the scan that are looked at
 LARGE = 60000  # triangles from which on a scan is asked another way
 SPREAD = 12  # rounds in which the points find their places
@@ -36,7 +37,7 @@ class Scan:
         points = np.asarray(points, dtype=float).reshape(-1, 3)
         triangles = np.asarray(triangles, dtype=np.int64).reshape(-1, 3)
         if not len(triangles) or not np.isfinite(points).all():
-            raise fc.FormError("The mesh has no faces.")
+            raise fc.FormError(tr("The mesh has no faces."))
         self.tris = points[triangles]
         a, b, c = self.tris[:, 0], self.tris[:, 1], self.tris[:, 2]
         flat = np.cross(b - a, c - a)
@@ -44,7 +45,7 @@ class Scan:
         keep = size > 1e-12 * max(size.max(), 1e-300)
         self.tris, flat, size = self.tris[keep], flat[keep], size[keep]
         if not len(self.tris):
-            raise fc.FormError("The mesh has no surface.")
+            raise fc.FormError(tr("The mesh has no surface."))
         self.area = float(size.sum() / 2)
         self.low, self.high = self.tris.min((0, 1)), self.tris.max((0, 1))
         self.size = float((self.high - self.low).max())
@@ -140,8 +141,8 @@ def faces_over(scan, faces):
             break
         edge *= (len(made.faces) / faces) ** 0.5
     if made is None:
-        raise fc.FormError("The mesh has no inside: it is open or very thin. Close it first (MESH > Repair), or start "
-                           "with Box or Ball.")  # fmt: skip
+        raise fc.FormError(tr("The mesh has no inside: it is open or very thin. Close it first (MESH > Repair), or start "
+                           "with Box or Ball."))  # fmt: skip
     return made
 
 
@@ -369,8 +370,8 @@ class Distance:
         np.maximum.at(self.face_far, source[nearest_of(middle, near[worst])], one[worst])
 
     def words(self, tolerance=None):
-        text = "The form lies %s mm from the mesh on average, %s mm at most, near (%s)." % (
-            _mm(self.average), _mm(self.largest), ", ".join("%.4g" % (round(float(x), 2) + 0.0) for x in self.at))  # fmt: skip
+        text = tr("The form lies {average} mm from the mesh on average, {largest} mm at most, near ({place}).",
+            average=_mm(self.average), largest=_mm(self.largest), place=", ".join("%.4g" % (round(float(x), 2) + 0.0) for x in self.at))  # fmt: skip
         return text
 
 
@@ -414,7 +415,7 @@ def _pulled(cage, scan, spread, tick):
         points = _spread(net, scan, points, spread, tick)
     points = _fit(net, scan, points, FITS, tick)
     if not np.isfinite(points).all():
-        raise fc.FormError("The form could not be pulled onto this mesh. Take another number of faces.")
+        raise fc.FormError(tr("The form could not be pulled onto this mesh. Take another number of faces."))
     return cage.copy(points)
 
 
@@ -444,7 +445,9 @@ def _finer(cage, far, tolerance):
 def _run(cage, picks, values, context):
     one = picks["models"][0]
     if not hasattr(one.shape, "Topology"):
-        raise fc.FormError("%s is no mesh. Convert takes a solid's faces." % (one.label or "That body"))
+        raise fc.FormError(
+            tr("{body} is no mesh. Convert takes a solid's faces.", body=one.label) if one.label else
+            tr("That body is no mesh. Convert takes a solid's faces."))
     kept = context.kept.setdefault("wrap", {})
     key = (one.name, one.shape.CountFacets, tuple(np.round(one.shape.BoundBox.Center, 6)), values["start"], values["faces"],
            values["fit"] and values["tolerance"])  # fmt: skip
@@ -463,10 +466,13 @@ def _run(cage, picks, values, context):
     new, far = kept["made"]
     note = far.words()
     if values["start"] != FACES and far.largest > 0.05 * kept["scan"].size:
-        note += " A hole through the mesh? Start with Faces over the Mesh, which follows it."
+        note += " " + tr("A hole through the mesh? Start with Faces over the Mesh, which follows it.")
     elif values["fit"] and far.largest > 1.05 * values["tolerance"]:
-        note += " Closer than that it does not come here%s." % (
-            ": it has as many faces as a form should" if len(new.faces) > 0.8 * MOST else ", as over sharp edges or noise")
+        note += " " + (
+            tr("Closer than that it does not come here: it has as many faces as a form should.")
+            if len(new.faces) > 0.8 * MOST
+            else tr("Closer than that it does not come here, as over sharp edges or noise.")
+        )
     first, scan = len(cage.faces), kept["scan"]
     mine = list(range(first, first + len(new.faces)))
 
@@ -477,7 +483,7 @@ def _run(cage, picks, values, context):
         far_off = np.linalg.norm(scan.nearest(places) - places, axis=1)
         return form_analysis.colours(form_analysis.DISTANCE, far_off, values["tolerance"])
 
-    return ft.join(cage, new), {"faces": mine, "paint": (paint, mine), "covers": [one.name], "note": "%d faces. %s" % (len(new.faces), note)}
+    return ft.join(cage, new), {"faces": mine, "paint": (paint, mine), "covers": [one.name], "note": trn("{n} face.", "{n} faces.", len(new.faces)) + " " + note}
 
 
 def _begin(cage, picks, context):
@@ -489,9 +495,9 @@ def _begin(cage, picks, context):
     return {"tolerance": max(0.001, float("%.1g" % size))}
 
 
-ft.TOOLS["WrapMesh"] = Tool("Wrap Mesh", [Need("models", "Mesh", "mesh", most=1, prompt="Select a mesh body")], [
-    choice("start", "Start With", STARTS, tip="Faces over the Mesh follows holes through it; Box and Ball close them"),
-    count("faces", "Faces", 200, 6, 2000, tip="About how many; few make a calm form"),
-    check("fit", "Refine Where Far", tip="More faces where the form lies further from the mesh than the tolerance"),
-    number("tolerance", "Tolerance", 0.5, low=0.001, shown=lambda v: v["fit"]),
-], _run, begin=_begin, needs_cage=False, symmetric=False, slow="Laying a form around the mesh...")  # fmt: skip
+ft.TOOLS["WrapMesh"] = Tool(tr("Wrap Mesh"), [Need("models", tr("Mesh"), "mesh", most=1, prompt=tr("Select a mesh body"))], [
+    choice("start", tr("Start With"), STARTS, tip=tr("Faces over the Mesh follows holes through it; Box and Ball close them")),
+    count("faces", tr("Faces"), 200, 6, 2000, tip=tr("About how many; few make a calm form")),
+    check("fit", tr("Refine Where Far"), tip=tr("More faces where the form lies further from the mesh than the tolerance")),
+    number("tolerance", tr("Tolerance"), 0.5, low=0.001, shown=lambda v: v["fit"]),
+], _run, begin=_begin, needs_cage=False, symmetric=False, slow=tr("Laying a form around the mesh..."))  # fmt: skip

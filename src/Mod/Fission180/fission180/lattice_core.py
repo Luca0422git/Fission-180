@@ -25,10 +25,11 @@ import math
 import numpy as np
 
 from .lattice_blend_core import Blend
+from .i18n import tr
 
 WALLS = ("Gyroid", "Schwarz P", "Schwarz D", "2.5D X-Cell")
 STRUTS = ("Cross", "X-Cell", "Octet")
-SHAPES = ("Gyroid", "Schwarz P", "Schwarz D", "Cross", "X-Cell", "2.5D X-Cell", "Octet")
+SHAPES = (tr("Gyroid"), "Schwarz P", "Schwarz D", tr("Cross"), tr("X-Cell"), tr("2.5D X-Cell"), tr("Octet"))
 SPACES = {"Gyroid": 2, "Schwarz P": 2, "Schwarz D": 2, "2.5D X-Cell": 4}  # (Pattern)
 BEND = {"Gyroid": 0.35, "Schwarz P": 0.1, "Schwarz D": 0.46}
 # how far the triangles may be from the true surface, in mm: what MESH > Tessellate means by the
@@ -61,6 +62,7 @@ EDGES = ((0, 1), (2, 3), (4, 5), (6, 7), (0, 2), (1, 3), (4, 6), (5, 7), (0, 4),
 # side see the same way, so the surface closes; and of all ways to cut the outlines into triangles
 # the one where, whatever the numbers at the corners, no two triangles cross and no cut lies in a side
 # of the cube. test_lattice_core.py checks both for all 256.
+# no-tr: begin
 TABLE = (
     "- 048 095 589485 1a4 81a018 0951a4 9a85a91a5 15b 04815b 19b091 948b4914b a5b45a a5b85a058 a9b49a094 "
     "a9b89a 286 246042 095286 495694296 1a4286 61a216012 0951a4286 2a69a25a91a5 15b286 24604215b "
@@ -92,6 +94,7 @@ TABLE = (
     "259652856058 426024 268 9ab8a9 b4a94b049 b8a58b085 5ab4a5 8b94b81b4 91b019 184b8158b085 1b5 "
     "859a5815a 5a19a594a049 18a081 14a 859458 059 084 - "
 )
+# no-tr: end
 
 
 def _table():
@@ -212,13 +215,13 @@ class Pattern:
 
     def __init__(self, shape, size, origin=(0.0, 0.0, 0.0), turn=None):
         if shape not in SHAPES:
-            raise LatticeError("There is no cell shape %s." % shape)
+            raise LatticeError("There is no cell shape %s." % shape)  # no-tr
         self.shape = shape
         self.walls = is_walls(shape)
         self.spaces = SPACES.get(shape, 1)
         self.size = tuple(float(s) for s in size)
         if not min(self.size) > 0:
-            raise LatticeError("The cell size must be more than 0.")
+            raise LatticeError(tr("The cell size must be more than 0."))
         self.origin = np.asarray(origin, dtype=float)
         self.turn = np.eye(3) if turn is None else np.asarray(turn, dtype=float)
 
@@ -642,9 +645,9 @@ class Along:
         d = np.asarray(direction, dtype=float)
         length = float(np.linalg.norm(d))
         if length < 1e-12:
-            raise LatticeError("The direction of the change has no length.")
+            raise LatticeError(tr("The direction of the change has no length."))
         if not end > begin:
-            raise LatticeError("The change of density needs some length to happen in.")
+            raise LatticeError(tr("The change of density needs some length to happen in."))
         self.direction, self.begin, self.end = d / length, float(begin), float(end)
 
     def layer(self, grid, k):
@@ -728,7 +731,7 @@ def distances(points, faces, step):
 def by_depth(points, faces, first, last, length, skin):
     """From `first` at the skin's inner side to `last` from `length` deeper on."""
     if not length > 0:
-        raise LatticeError("The distance over which the density changes must be more than 0.")
+        raise LatticeError(tr("The distance over which the density changes must be more than 0."))
     p = np.asarray(points, dtype=float)
     lo, hi = p.min(axis=0), p.max(axis=0)
     far = distances(p, faces, max(float((hi - lo).max()) / NODES, 1e-9))
@@ -754,12 +757,7 @@ def between_faces(one, other, first, last, lo, hi):
 
 # ------------------------------------------------------------------ all of it
 MOST = 12e6  # triangles: more of them hardly a slicer reads, and they take about 5 GB while they are made
-TOO_MANY = ("This lattice would have about %.0f million triangles, more than the %.0f million a body may "
-            "have here. Make the cells bigger, choose a coarser Refinement, or fill a smaller body.")
 MOST_MEMORY = 6.0  # GB: what the biggest lattices of 12 million triangles take, and a little more
-TOO_BIG = ("Working out this lattice would take about %.0f GB of memory, more than the %.0f GB it may take: the grid it "
-           "is worked out on goes through the whole box round the body, also where the body is not. Make the cells "
-           "bigger, choose a coarser Refinement, or turn the body so that it lies along X, Y or Z.")
 PHASE = (0.137, 0.291, 0.413)  # (the grid's points lie on none of the round numbers a part has)
 
 
@@ -769,7 +767,7 @@ def grid_step(pattern, refinement, thinnest, skin, blend=0.0):
     fine enough for the cell, for its thinnest strut (radius `thinnest`) or wall (twice that), for
     the skin and for the blend into it."""
     if refinement not in DEVIATION:
-        raise LatticeError("There is no refinement %s." % refinement)
+        raise LatticeError("There is no refinement %s." % refinement)  # no-tr
     small = min(pattern.size)
     off = DEVIATION[refinement]
     step = small / (FEWEST[refinement] * CURLY.get(pattern.shape, 1.0))
@@ -938,15 +936,15 @@ def _ended(points, faces, facts, drain, pattern, refinement, depth, look, progre
 
 def _check_density(density, thickness):
     if not thickness and not 0.0 < density.low <= density.high < 1.0:
-        raise LatticeError("The solidity must be more than 0 % and less than 100 %.")
+        raise LatticeError(tr("The solidity must be more than 0 % and less than 100 %."))
     if thickness and not density.low > 0:
-        raise LatticeError("The thickness must be more than 0.")
+        raise LatticeError(tr("The thickness must be more than 0."))
 
 
 def _check_blend(blend):
     blend = float(blend)
     if not 0.0 <= blend < math.inf:
-        raise LatticeError("The Blend Distance must be 0 or more.")
+        raise LatticeError(tr("The Blend Distance must be 0 or more."))
     return blend
 
 
@@ -961,9 +959,20 @@ def memory(points, triangles, pattern, cut):
 def too_big(points, triangles, pattern, cut):
     """Why a lattice of this size (estimate) is not begun; "" when it can be made."""
     if triangles > MOST:
-        return TOO_MANY % (triangles * 1e-6, MOST * 1e-6)
+        return tr(
+            "This lattice would have about {count} million triangles, more than the {most} million a body may "
+            "have here. Make the cells bigger, choose a coarser Refinement, or fill a smaller body.",
+            count="%.0f" % (triangles * 1e-6), most="%.0f" % (MOST * 1e-6),
+        )  # fmt: skip
     need = memory(points, triangles, pattern, cut)
-    return TOO_BIG % (need, MOST_MEMORY) if need > MOST_MEMORY else ""
+    if need <= MOST_MEMORY:
+        return ""
+    return tr(
+        "Working out this lattice would take about {memory} GB of memory, more than the {most} GB it may take: the grid it "
+        "is worked out on goes through the whole box round the body, also where the body is not. Make the cells "
+        "bigger, choose a coarser Refinement, or turn the body so that it lies along X, Y or Z.",
+        memory="%.0f" % need, most="%.0f" % MOST_MEMORY,
+    )  # fmt: skip
 
 
 def _check_size(points, triangles, pattern, cut):
@@ -1092,8 +1101,8 @@ def fill_hollows(points, faces, pattern, density, refinement="Medium", thickness
     raise LatticeError(cutting.NOT_CLEAN)
 
 
-NO_HOLLOW = ("This body has no closed hollow to fill. Shell with no face picked makes one; or let the lattice "
-             "make its own skin: Fill: Whole Body.")
+NO_HOLLOW = (tr("This body has no closed hollow to fill. Shell with no face picked makes one; or let the lattice "
+             "make its own skin: Fill: Whole Body."))
 
 
 LOOK = 400000  # triangles: of a lattice that has more, the quick look shows only a slice
@@ -1375,7 +1384,12 @@ class Own:
         self.guess, self.blend = False, blend
         if self.part < self.LEAST and more is None:
             alone = max(0.0, shares[-1] - self.slope * parts[-1])
-            raise LatticeError(BLEND_TOO_BIG % (100.0 * alone, 100.0 * self.slope_asked(density)))
+            raise LatticeError(tr(
+                "The blend at the skin alone fills about {filled} % of the inside, so too little of the {asked} % asked for "
+                "is left for the lattice. Make the Blend Distance smaller or the Solidity higher, or say the "
+                "thickness instead.",
+                filled="%.0f" % (100.0 * alone), asked="%.0f" % (100.0 * self.slope_asked(density)),
+            ))  # fmt: skip
 
     @staticmethod
     def slope_asked(density):
@@ -1430,9 +1444,6 @@ def part_left(pattern, low, high, skin, blend, volume, area, at, sides, hollow=F
 
 
 MOST_GUESSED = 1.5e6  # grid points of the first look (Own)
-BLEND_TOO_BIG = ("The blend at the skin alone fills about %.0f %% of the inside, so too little of the %.0f %% asked for "
-                 "is left for the lattice. Make the Blend Distance smaller or the Solidity higher, or say the "
-                 "thickness instead.")
 
 
 LOOSE = 0.5  # a piece that hangs on nothing is left out if it is smaller than this part of one cell's
@@ -1470,11 +1481,11 @@ def _without_loose(points, faces, small, pocket):
     return (points[used], number[f], pieces, loose, closed), left
 
 
-NOTHING_LEFT = ("Nothing of the lattice hangs together in this body: the cells are too big for it, or the "
-                "walls or struts too thin.")
-NO_HOLES = ("Nothing inside would be left empty: the walls or struts are too thick for these cells, or the "
-            "cells too big for this body. Make the walls thinner or the cells smaller.")
-NO_ROOM = ("The skin leaves no room for a lattice inside: make it thinner, or use it on a bigger body.")
+NOTHING_LEFT = (tr("Nothing of the lattice hangs together in this body: the cells are too big for it, or the "
+                "walls or struts too thin."))
+NO_HOLES = (tr("Nothing inside would be left empty: the walls or struts are too thick for these cells, or the "
+            "cells too big for this body. Make the walls thinner or the cells smaller."))
+NO_ROOM = (tr("The skin leaves no room for a lattice inside: make it thinner, or use it on a bigger body."))
 
 
 def _empty_spaces(pattern, density, levels, depth, own, progress):

@@ -17,13 +17,14 @@ plastic tool use the names below. Add to it; never rename or remove.
 """
 
 from .sheetmetal_core import MM_PER_UNIT, evaluate_expression
+from .i18n import tfmt, tr
 
 UNITS = ("mm", "in")
 
 # Field -> (kind, default). "length": a number or an expression in Thickness, in the rule's
 # units; "angle": degrees; "percent": a percentage; "text": free text.
 FIELDS = {
-    "name": ("text", "Default (mm)"),
+    "name": ("text", "Default (mm)"),  # no-tr
     "units": ("choice", "mm"),
     "material": ("text", "ABS"),
     "thickness": ("length", "2.0"),
@@ -48,7 +49,7 @@ def make_rule(name, **values):
     rule["name"] = name
     for key, value in values.items():
         if key not in FIELDS:
-            raise KeyError("unknown plastic rule field: %s" % key)
+            raise KeyError("unknown plastic rule field: %s" % key)  # no-tr
         rule[key] = value if isinstance(value, str) else repr(float(value))
     return rule
 
@@ -66,10 +67,11 @@ def _mm(name, material, thickness, lo, hi, draft, min_draft, clearance="0.1"):
     )
 
 
+# (the names as designs and settings store them; rule_label says them to people)
 LIBRARY = (
-    _mm("Default (mm)", "ABS", "2.0", "1.0", "4.0", "1.0", "0.5"),
+    _mm("Default (mm)", "ABS", "2.0", "1.0", "4.0", "1.0", "0.5"),  # no-tr
     make_rule(
-        "Default (in)",
+        "Default (in)",  # no-tr
         units="in",
         material="ABS",
         thickness="0.08",
@@ -94,19 +96,26 @@ LIBRARY = (
 )
 DEFAULT_RULE = LIBRARY[0]["name"]
 DEFAULT_RULE_INCH = LIBRARY[1]["name"]  # in a design in inches
+_NAMES = {text: text for text in (tr("Default (mm)"), tr("Default (in)"))}
+
+
+def rule_label(name):
+    """A rule's name for people: the default rules' in the window's language, any other as it was written."""
+    return _NAMES.get(name, name)
+
 
 # Allowable strain (%) for the snap fit check, typical published values (G).
 ALLOWABLE_STRAIN = {
     "ABS": 2.5,
-    "Polycarbonate": 4.0,
+    tr("Polycarbonate"): 4.0,
     "PC/ABS": 3.0,
-    "Polypropylene": 6.0,
-    "Nylon 6/6": 4.0,
-    "Acetal": 6.0,
-    "Polystyrene (HI)": 2.0,
-    "Polyethylene HD": 6.0,
+    tr("Polypropylene"): 6.0,
+    tr("Nylon 6/6"): 4.0,
+    tr("Acetal"): 6.0,
+    tr("Polystyrene (HI)"): 2.0,
+    tr("Polyethylene HD"): 6.0,
     "PBT": 4.0,
-    "Acrylic": 1.5,
+    tr("Acrylic"): 1.5,
     "TPE": 10.0,
     "PLA": 2.0,
     "PETG": 3.0,
@@ -126,20 +135,27 @@ MATERIAL_KEYS = {
     "PETG": "pet",
 }
 MATERIALS = tuple(ALLOWABLE_STRAIN)
+
+
+def material_label(name):
+    """A rule's material for people (a design stores its English)."""
+    return next((known for known in MATERIALS if known == name), name)
+
+
 LABELS = {
-    "name": "Name",
-    "units": "Units",
-    "material": "Material",
-    "thickness": "Thickness",
-    "draft_angle": "Draft Angle",
-    "nominal_radius": "Nominal Radius",
-    "reveal_height": "Reveal Height",
-    "clearance": "Clearance",
-    "minimum_thickness": "Minimum Thickness",
-    "maximum_thickness": "Maximum Thickness",
-    "thickness_variation": "Thickness Variation (%)",
-    "minimum_draft_angle": "Minimum Draft Angle",
-    "knife_edge_threshold": "Knife Edge Threshold",
+    "name": tr("Name"),
+    "units": tr("Units"),
+    "material": tr("Material"),
+    "thickness": tr("Thickness"),
+    "draft_angle": tr("Draft Angle"),
+    "nominal_radius": tr("Nominal Radius"),
+    "reveal_height": tr("Reveal Height"),
+    "clearance": tr("Clearance", about="free room between two parts that fit together"),
+    "minimum_thickness": tr("Minimum Thickness"),
+    "maximum_thickness": tr("Maximum Thickness"),
+    "thickness_variation": tr("Thickness Variation (%)"),
+    "minimum_draft_angle": tr("Minimum Draft Angle"),
+    "knife_edge_threshold": tr("Knife Edge Threshold"),
 }
 
 
@@ -155,13 +171,15 @@ def describe(rule):
         if kind == "length":
             try:
                 float(value)
-                value = "%s %s" % (value, unit)
+                value = tfmt("{value} {unit}", value=value, unit=unit)
             except ValueError:
                 pass
         elif kind == "angle":
-            value = "%s deg" % value
+            value = tr("{angle} deg", angle=value)
         elif kind == "percent":
             value = "%s %%" % value
+        elif key == "material":
+            value = material_label(value)
         rows.append((LABELS[key], value))
     return rows
 
@@ -183,37 +201,37 @@ def validate(rule):
     problems = []
     for key in FIELDS:
         if key not in rule:
-            problems.append("%s is missing" % key)
+            problems.append("%s is missing" % key)  # no-tr (a damaged rule)
     if problems:
         return problems
     if rule["units"] not in UNITS:
-        return ["units must be mm or in"]
+        return [tr("units must be mm or in")]
     try:
         thickness = evaluate_expression(rule["thickness"])
     except ValueError as exc:
         if "thickness" in str(rule["thickness"]).lower():
-            return ["Thickness cannot use Thickness: type a number, such as 2"]
-        return ["Thickness: %s" % exc]
+            return [tr("Thickness cannot use Thickness: type a number, such as 2")]
+        return [tr("Thickness: {error}", error=str(exc))]
     if thickness <= 0:
-        return ["Thickness must be more than 0"]
+        return [tr("Thickness must be more than 0")]
     values = {}
     for key in LENGTH_FIELDS + NUMBER_FIELDS:
         label = _label(key)  # the dialog's name of the field (plastic-1 QA)
         try:
             values[key] = evaluate_expression(rule[key], thickness)
         except ValueError as exc:
-            problems.append("%s: %s" % (label, exc))
+            problems.append(tfmt("{label}: {error}", label=label, error=str(exc)))
             continue
         if values[key] < 0:
-            problems.append("%s cannot be negative" % label)
+            problems.append(tr("{label} cannot be negative", label=label))
     if problems:
         return problems
     if values["minimum_thickness"] > values["maximum_thickness"]:
-        problems.append("the thickness range's minimum is above its maximum")
+        problems.append(tr("the thickness range's minimum is above its maximum"))
     elif not values["minimum_thickness"] <= thickness <= values["maximum_thickness"]:
-        problems.append("Thickness must lie within the thickness range")
+        problems.append(tr("Thickness must lie within the thickness range"))
     if values["draft_angle"] >= 45 or values["minimum_draft_angle"] >= 45:
-        problems.append("draft angles must be under 45 degrees")
+        problems.append(tr("draft angles must be under 45 degrees"))
     return problems
 
 

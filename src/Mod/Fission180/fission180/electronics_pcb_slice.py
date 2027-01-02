@@ -3,12 +3,13 @@
 
 from .ecad import tidy
 from .electronics_pcb_tools import MeasureTool
+from .i18n import tr
 
 
 class SliceTool(MeasureTool):
-    name = "Slice"
+    name = tr("Slice")
     command = "Fission180_ElecPcbSlice"
-    hint = "Click on one side of the traces"
+    hint = tr("Click on one side of the traces")
 
     def __init__(self, editor):
         super().__init__(editor)
@@ -21,13 +22,13 @@ class SliceTool(MeasureTool):
         spot = self._spot(x, y, mods)
         if self.first is None:
             self.first = spot
-            return self.say("Click on the other side: what the line crosses is cut")
+            return self.say(tr("Click on the other side: what the line crosses is cut"))
         editor, a, gap = self.editor, self.first, self.how["gap"]
         layers = [name for name in editor.board.copper if editor.look.shows(name)]
-        got = editor.edit("Slice", lambda design: tidy.cut(design, a, spot, gap, layers))
+        got = editor.edit(tr("Slice"), lambda design: tidy.cut(design, a, spot, gap, layers))
         if got is not None:
             self.first = None
-            self.say("Click on one side of the next traces, Esc ends")
+            self.say(tr("Click on one side of the next traces, Esc ends"))
 
     def _tell(self, to):
         pass
@@ -39,4 +40,4 @@ class SliceTool(MeasureTool):
             self.how["gap"] = value
             self.editor.options_changed()
 
-        return [Row("Gap", "length", self.how["gap"], put, hint="0: the traces stay joined and are two pieces from then on")]
+        return [Row(tr("Gap", about="free room between traces"), "length", self.how["gap"], put, hint=tr("0: the traces stay joined and are two pieces from then on"))]

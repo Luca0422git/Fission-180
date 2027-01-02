@@ -14,6 +14,7 @@ import re
 import FreeCAD as App
 
 from . import pattern
+from .i18n import tjoin, tr
 
 # the properties of FreeCAD's own pattern features (pattern.NATIVE) -> the dialog's field
 NATIVE_FIELDS = {
@@ -83,15 +84,16 @@ def rows(obj):
     else:
         count, count2, size, size2, angle = "Quantity", "Quantity2", "Distance", "Distance2", "Angle"
         spacing = pattern._enum_get(obj, "Distribution") == "spacing"
-    found = [(count, "Quantity")]
+    found = [(count, tr("Quantity"))]
     if kind == "circular":
-        return found + [(angle, "Angle")]
-    label = "Spacing" if spacing else "Distance"
+        return found + [(angle, tr("Angle"))]
+    label = tr("Spacing") if spacing else tr("Distance")
     found.append((size, label))
     if kind == "rectangular" and obj.Direction2 is not None:
-        found += [(count2, "Quantity 2"), (size2, label + " 2")]
+        label2 = tr("Spacing 2") if spacing else tr("Distance 2")
+        found += [(count2, tr("Quantity 2")), (size2, label2)]
     elif kind == "path" and float(getattr(obj, "StartPoint", -1.0)) >= 0.0:
-        found.append(("StartPoint", "Start Point"))
+        found.append(("StartPoint", tr("Start Point")))
     return found
 
 
@@ -213,7 +215,7 @@ def failure(obj, text):
                 continue  # (another size is the one that is 0)
             formula = parameters.core.from_freecad(unwrapped(engine[prop]))
             names = parameters.user_names(obj.Document)
-            return "%s %s" % (said, pattern.core.zero_from(formula, names))
+            return tjoin(" ", [said, pattern.core.zero_from(formula, names)])
     except Exception:
         pass
     return said
@@ -278,8 +280,8 @@ def put(obj, prop, number, text=""):
         ) == "symmetric"
         if text and symmetric:
             raise ParameterError(
-                "A symmetric pattern takes a formula for its quantity in its own dialog: "
-                "double-click the pattern in the timeline."
+                tr("A symmetric pattern takes a formula for its quantity in its own dialog: "
+                "double-click the pattern in the timeline.")
             )
         if text:
             from . import parameters, parameters_core
@@ -289,7 +291,7 @@ def put(obj, prop, number, text=""):
             return
         whole = int(round(number))
         if abs(whole - number) > 1e-9:  # (as parameters._set_whole)
-            raise ParameterError("%g is not a whole number: type one, for example %d." % (number, whole))
+            raise ParameterError(tr("{number} is not a whole number: type one, for example {whole}.", number="%g" % number, whole=whole))
         number = whole
     options[key] = number
     options["expressions"].pop(key, None)
@@ -344,7 +346,7 @@ def refuse_quantity(obj, prop, number):
     options[key] = int(round(number))
     try:
         if options[key] < 1:
-            raise pattern.PatternError("The quantity must be at least 1.")
+            raise pattern.PatternError(tr("The quantity must be at least 1."))
         pattern.core.check_total(pattern.total_instances(kind, options))
     except pattern.PatternError as exc:
         raise ParameterError(str(exc))

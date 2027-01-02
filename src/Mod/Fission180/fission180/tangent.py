@@ -15,6 +15,7 @@ import FreeCAD as App
 
 from . import kernel_offset
 from . import bodies, joints, joints_core as core, warn
+from .i18n import tr
 
 try:
     import numpy as np
@@ -22,7 +23,7 @@ except Exception:  # pragma: no cover (numpy comes with every FreeCAD build)
     np = None
 
 NAME = "Tangent"
-TITLE = "Tangent Relationship"
+TITLE = tr("Tangent Relationship")
 TOUCHING = 1e-4  # mm: as near as the joints' own check (joints.satisfied)
 
 
@@ -122,15 +123,15 @@ def active(doc):
 def _check(pick1, pick2):
     for pick in (pick1, pick2):
         if pick is None or not str(pick.element).startswith("Face"):
-            raise joints.JointError("Pick a face on each of two components.")
+            raise joints.JointError(tr("Pick a face on each of two components."))
     if pick1.part is pick2.part:
         raise joints.JointError(
-            "Both faces are on %s. Pick a face of another component." % pick1.part.Label
+            tr("Both faces are on {component}. Pick a face of another component.", component=pick1.part.Label)
         )
     if joints._related(pick1.part, pick2.part):
         inner = pick1.part if joints.part_within(pick1.part, pick2.part) else pick2.part
         raise joints.JointError(
-            "%s is inside the other component: pick faces of two separate components." % inner.Label
+            tr("{component} is inside the other component: pick faces of two separate components.", component=inner.Label)
         )
 
 
@@ -157,7 +158,7 @@ def set_sides(obj, pick1, pick2, flip=False):
 
 def describe(obj):
     names = [p.Label for p in (part(obj, 0), part(obj, 1)) if p is not None]
-    return "Tangent: %s" % " - ".join(names) if names else "Tangent"
+    return tr("Tangent: {components}", components=" - ".join(names)) if names else tr("Tangent")
 
 
 # -- the faces -----------------------------------------------------------------------------------
@@ -278,7 +279,7 @@ class Touch:
             except Exception:
                 pass
             margin *= 0.3
-        raise joints.JointError("These faces cannot be kept tangent: pick simpler ones.")
+        raise joints.JointError(tr("These faces cannot be kept tangent: pick simpler ones."))
 
     # -- the kernel's nearest points ------------------------------------------------------------
     def nearest(self, rel):
@@ -323,7 +324,7 @@ class Touch:
                 return got
         self.seed = None
         raise joints.JointError(
-            "These faces cannot touch from the other side: untick Flip, or pick others."
+            tr("These faces cannot touch from the other side: untick Flip, or pick others.")
         )
 
     def _first_normal(self, rel):
@@ -491,8 +492,11 @@ def bring_together(obj, points=(None, None)):
     one, other = part(obj, 0), part(obj, 1)
     if joints.is_grounded(one) and joints.is_grounded(other):
         raise joints.JointError(
-            "%s and %s are both grounded: unground one of them (right-click it in the browser)."
-            % (one.Label, other.Label)
+            tr(
+                "{component} and {other} are both grounded: unground one of them (right-click it in the browser).",
+                component=one.Label,
+                other=other.Label,
+            )
         )
     moving = 0 if _free(one, obj) else (1 if _free(other, obj) else None)
     if moving is not None:

@@ -251,8 +251,8 @@ class Reach(unittest.TestCase):
 
         # (wave 7: FreeCAD's cards, LIBRARY, and the materials material.py states itself, OWN)
         path = os.path.join(ROOT, "fission180", "material.py")
-        rows = ast.literal_eval(_literal(path, "LIBRARY")) + ast.literal_eval(_literal(path, "OWN"))
-        self.assertEqual(set(modify_tools.MATERIALS), {r[0] for r in rows})
+        rows = _literal(path, "LIBRARY").elts + _literal(path, "OWN").elts
+        self.assertEqual(set(modify_tools.MATERIALS), {r.elts[0].value for r in rows})
         self.assertEqual(len(modify_tools.MATERIALS), len(rows))
 
     def test_surface_kinds_are_surface_core_s(self):

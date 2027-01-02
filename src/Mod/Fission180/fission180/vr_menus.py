@@ -78,13 +78,14 @@ import time
 
 from . import log, ribbon_config as cfg, vr_menus_core as core, vr_paint, warn
 from .compat import QtCore, QtGui
+from .i18n import shown, tr
 
 PANELS = None  # tests: a module with a Panel class (contract C5); None: fission180.vr_panels
 
-PALETTE = "vr palette"
-PALETTE_FAN = "vr palette fan"
-PIN_MENU = "vr palette pin"
-MENU = "vr menu"
+PALETTE = "vr palette"  # no-tr
+PALETTE_FAN = "vr palette fan"  # no-tr
+PIN_MENU = "vr palette pin"  # no-tr
+MENU = "vr menu"  # no-tr
 REFRESH_S = 0.5  # how often an open menu re-reads what is greyed / ticked / open
 PAINT_EVERY_S = 0.04  # a panel is painted again at most this often (a stick or a drag moving)
 # The headset's frame waits while a picture is painted, and a whole palette with a long drop-down open takes
@@ -144,7 +145,7 @@ def _later(what, fn, *args):
         if progress_window.working():
             from . import commands
 
-            commands.tell("Fission 180 is still working: wait for it, or press Cancel.")
+            commands.tell(tr("Fission 180 is still working: wait for it, or press Cancel."))
             return
         QtCore.QTimer.singleShot(0, lambda: _safely(what, fn, *args))
     except Exception as exc:
@@ -247,7 +248,7 @@ def _colours():
 
         p = vr_look.palette_for_key(p, vr_look.key_rgb())
     except Exception as exc:
-        _warn_once("the menus' colours off the green-screen colour", exc)
+        _warn_once("the menus' colours off the green-screen colour", exc)  # no-tr
     return {k: QtGui.QColor(v) for k, v in p.items() if isinstance(v, str) and v.startswith("#")}
 
 
@@ -385,19 +386,19 @@ class MenusLayer:
         # group back (vr_view's OpenPanel asks before it closes the panel)
         register = getattr(getattr(ctx, "open_panel", None), "on_back", None)
         if callable(register):
-            _safely("the left trigger", register, "y", lambda: bool(_safely("palette", self.palette.back)))
+            _safely("the left trigger", register, "y", lambda: bool(_safely("palette", self.palette.back)))  # no-tr
             # ... and in the ≡ menu it goes back from its File page
-            _safely("the left trigger", register, "menu", lambda: bool(_safely("menu", self.menu.back)))
+            _safely("the left trigger", register, "menu", lambda: bool(_safely("menu", self.menu.back)))  # no-tr
 
     def update(self, ctx):
         self.ctx = ctx
-        look = _safely("the look", _look_key)
+        look = _safely("the look", _look_key)  # no-tr
         if look != self.look:
             # the look or the green-screen colour changed: painted again in the new colours
             self.look = look
             self.palette.new_colours()
             self.menu.dirty = True
-        which = _safely("which panel is open", _open_name, ctx)
+        which = _safely("which panel is open", _open_name, ctx)  # no-tr
         _safely("palette", self.palette.update, ctx, which == "y")
         _safely("menu", self.menu.update, ctx, which == "menu")
 
@@ -463,7 +464,7 @@ class PaletteUI:
         ribbon = _ribbon()
         tab_id = None
         if ribbon is not None:
-            tab_id = _safely("the active tab", ribbon.current_tab)
+            tab_id = _safely("the active tab", ribbon.current_tab)  # no-tr
         tabs = {t["id"]: t for t in cfg.TABS}
         if tab_id not in tabs or (LEAVE_OUT is not None and LEAVE_OUT.left_out_tab(tab_id)):
             tab_id = "solid"
@@ -534,10 +535,10 @@ class PaletteUI:
         model = core.PinMenu("", True, (0.0, 0.0))
         panel = module.Panel(PIN_MENU, model.width, model.height, parent, core.PX_PER_M)
         panel.visible = False
-        panel.on_hover = lambda x, y: _safely("pin menu", self._pin_hover, x, y)
-        panel.on_press = lambda b, x, y: _safely("pin menu", self._pin_press, b, x, y)
-        panel.on_release = lambda b, x, y: _safely("pin menu", self._pin_release, b, x, y)
-        panel.on_leave = lambda: _safely("pin menu", self._pin_leave)
+        panel.on_hover = lambda x, y: _safely("pin menu", self._pin_hover, x, y)  # no-tr
+        panel.on_press = lambda b, x, y: _safely("pin menu", self._pin_press, b, x, y)  # no-tr
+        panel.on_release = lambda b, x, y: _safely("pin menu", self._pin_release, b, x, y)  # no-tr
+        panel.on_leave = lambda: _safely("pin menu", self._pin_leave)  # no-tr
         panel.on_wheel = lambda steps: None
         return panel
 
@@ -1278,6 +1279,7 @@ def _name_lines(metrics, name, width):
     """A tool's name in one line, or in the two most even ones when it is wider than `width`
     ("Axis Through Two / Planes": cut to one line it read as "Axis Through Two / Points" did);
     a line still too wide is cut."""
+    name = shown(name)
     lines = [name]
     words = name.split(" ")
     if metrics.horizontalAdvance(name) > width and len(words) > 1:
@@ -1435,7 +1437,7 @@ class MenuUI:
             docs = [text for text, _icon in entries]
             icons = [icon for _text, icon in entries]
         except Exception as exc:
-            _warn_once("document tabs", exc)
+            _warn_once("document tabs", exc)  # no-tr
         workspace = "design"
         try:
             from . import workspace_switch
@@ -1468,7 +1470,7 @@ class MenuUI:
         passthrough = settings.passthrough_offer(_passthrough_available(ctx))
         self._report(settings)
         data = (tuple(docs), current, workspaces, workspace, tuple(tabs), tab, hologram, key,
-                note, bool(_safely("the AI panel", _ai_shown)), passthrough)
+                note, bool(_safely("the AI panel", _ai_shown)), passthrough)  # no-tr
         return data, icons
 
     def _settings(self, ctx):
@@ -1886,9 +1888,9 @@ class MenuUI:
         _buzz(ctx, 0.35)
         log("VR menus: %s" % (" ".join(str(a) for a in action),))
         if kind == "doc":
-            _later("document tab", _switch_document, action[1])
+            _later("document tab", _switch_document, action[1])  # no-tr
         elif kind == "doc_close":
-            _later("close the document", _close_document, action[1])
+            _later("close the document", _close_document, action[1])  # no-tr
         elif kind == "quick":
             _later(action[1], _quick, action[1])
         elif kind == "file_menu":
@@ -1914,7 +1916,7 @@ class MenuUI:
 
             _later("workspace", ribbon_ui.switch_workspace, action[1])
         elif kind == "tab":
-            _later("toolbar tab", _choose_tab, action[1])
+            _later("toolbar tab", _choose_tab, action[1])  # no-tr
         elif kind == "reset":
             _safely("reset", ctx.reset_world)
         elif kind == "close_vr":
@@ -1925,11 +1927,11 @@ class MenuUI:
             _later("Hologram", view_ui.toggle_hologram)
         elif kind == "style":
             self.style = action[1]
-            _later("draw style", _draw_style, action[1])
+            _later("draw style", _draw_style, action[1])  # no-tr
         elif kind == "ai_panel":
             from . import vr_ai
 
-            _later("the AI panel", vr_ai.toggle)  # (what UTILITIES > AI does; VR shows it: vr_ai)
+            _later("the AI panel", vr_ai.toggle)  # (what UTILITIES > AI does; VR shows it: vr_ai)  # no-tr
         elif kind in ("keying", "passthrough", "preset", "skybox", "smoothing", "keep_moving", "controller_size",
                       "controller_fit"):
             self._setting(ctx, action)
@@ -2240,7 +2242,7 @@ def _key_conflicts(rgb):
         fn = getattr(vr_look, "key_conflicts", None)
         return list(fn(tuple(rgb)) or []) if callable(fn) else []
     except Exception as exc:
-        _warn_once("the look's colours near the key", exc)
+        _warn_once("the look's colours near the key", exc)  # no-tr
         return []
 
 

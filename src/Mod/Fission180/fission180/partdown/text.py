@@ -10,10 +10,29 @@ import math
 import re
 
 from . import units
+from ..i18n import tjoin, tr, trn
 
 VERSIONS = ("2", "3")  # of the language, that are read here
 VERSION = VERSIONS[-1]
-FIRST_LINE = " or ".join('"partdown %s"' % v for v in VERSIONS)
+
+
+def either(names):
+    """'2 or 3'."""
+    said = ""
+    for name in names:
+        said = tr("{names} or {last}", names=said, last=name) if said else name
+    return said
+
+
+def together(names):
+    """'2 and 3'."""
+    said = ""
+    for name in names:
+        said = tr("{names} and {last}", names=said, last=name) if said else name
+    return said
+
+
+FIRST_LINE = either('"partdown %s"' % v for v in VERSIONS)  # no-tr
 MAX_TEXT = 2000000  # characters in one file (25,000 points of a skin are 0.6 million)
 MAX_WORDS = 400000  # words, numbers and signs in one file (those 25,000 points are 0.2 million)
 MAX_NESTING = 40  # brackets in brackets
@@ -140,11 +159,14 @@ def near(word, known):
     return found[0] if found else None
 
 
-def unknown(what, word, known, line=0, level="stop"):
-    """Trouble for a word that is not known: 'Unknown feature "filet". Did you mean "fillet"?'"""
+def unknown(said, word, known, line=0, level="stop"):
+    """Trouble for a word that is not known: 'Unknown feature "filet". Did you mean "fillet"?'
+    said: tr('Unknown feature "{word}".'); the word is put in here."""
     meant = near(word, known)
-    more = ' Did you mean "%s"?' % meant if meant else ""
-    return Trouble('Unknown %s "%s".%s' % (what, word[:60], more), line, level, meant)
+    said = said.replace("{word}", word[:60])
+    if meant:
+        said = tjoin(" ", [said, tr('Did you mean "{word}"?', word=meant)])
+    return Trouble(said, line, level, meant)
 
 
 class Word:
@@ -159,7 +181,7 @@ class Word:
         self.line, self.start, self.end, self.off = line, start, end, off
 
     def __repr__(self):
-        return "%s %r (line %d)" % (self.kind, self.value, self.line)
+        return "%s %r (line %d)" % (self.kind, self.value, self.line)  # no-tr
 
 
 class Text:
@@ -195,13 +217,17 @@ def clean(source):
     """The text with one kind of line end and no byte order mark; refuses what is no text."""
     if len(source) > MAX_TEXT:
         raise Trouble(
-            "This file is too long: %d characters; %d are the limit." % (len(source), MAX_TEXT),
+            trn(
+                "This file is too long: {n} character; {most} are the limit.",
+                "This file is too long: {n} characters; {most} are the limit.",
+                len(source), most=MAX_TEXT,
+            ),
             1,
             "refused",
         )
     if "\0" in source:
         line = source.count("\n", 0, source.index("\0")) + 1
-        raise Trouble("This is not a text file: there is a zero byte in it.", line, "refused")
+        raise Trouble(tr("This is not a text file: there is a zero byte in it."), line, "refused")
     return source.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
 
 
@@ -216,7 +242,7 @@ def words(source, said="2"):
     begins = True  # nothing but blanks stood on this line yet
     while at < length:
         if len(out.words) > MAX_WORDS:
-            raise Trouble("This file has more than %d words and numbers." % MAX_WORDS, line, "refused")
+            raise Trouble(tr("This file has more than {count} words and numbers.", count=MAX_WORDS), line, "refused")
         found = match(source, at)
         if found is None:
             raise _strange(source, at, line)
@@ -253,7 +279,7 @@ def words(source, said="2"):
                 open_.append(value)
                 if len(open_) > MAX_NESTING:
                     raise Trouble(
-                        "There are more than %d brackets inside brackets." % MAX_NESTING, line, "refused"
+                        tr("There are more than {count} brackets inside brackets.", count=MAX_NESTING), line, "refused"
                     )
             elif value in _CLOSES:
                 while value == "}" and open_ and open_[-1] != "{":
@@ -273,8 +299,8 @@ def words(source, said="2"):
 
 def _strange(source, at, line):
     if source[at] == '"':
-        return Trouble('This text has no closing ".', line, "refused")
-    return Trouble("This character means nothing here: %s" % source[at], line, "refused")
+        return Trouble(tr('This text has no closing ".'), line, "refused")
+    return Trouble(tr("This character means nothing here: {sign}", sign=source[at]), line, "refused")
 
 
 def version(source):

@@ -21,6 +21,7 @@ import FreeCADGui as Gui
 from . import body_visibility, busy, commands, flat_faces, log, pointer, taskui, ui_icon, warn
 from . import transactions
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 PLANE_TYPES = ("App::Plane", "PartDesign::Plane")
 # role -> (normal, in-plane u, in-plane v) in body coordinates
@@ -748,7 +749,7 @@ def sketch_target(selection=None):
     return None
 
 
-@busy.says("Creating the sketch")
+@busy.says(tr("Creating the sketch"))
 def create_sketch(body, target):
     """New sketch in `body` attached flat to `target` = (plane or feature, "" or "FaceN").
 
@@ -791,7 +792,7 @@ def create_sketch(body, target):
     target, shown = _earliest_both(target, point)
     doc = body.Document
     current = _up_to_date(doc)
-    doc.openTransaction("Create Sketch")
+    doc.openTransaction(tr("Create Sketch"))
     try:
         if _for_a_sketch_body(body, target):
             body, target = _sketch_body(body, target)
@@ -950,7 +951,7 @@ def _across(body, target, shown):
         binder = components.reference_binder(body, obj, [name])
         doc.recompute([binder])
         if binder.Shape.isNull() or not binder.Shape.Faces:
-            raise RuntimeError("the face of %s could not be referenced" % obj.Label)
+            raise RuntimeError(tr("the face of {step} could not be referenced", step=obj.Label))
         seen = (binder, "Face1")
         if shown != target:  # the face as a later step left it (a Draft, a fillet round it)
             other = components.reference_binder(body, shown[0], [shown[1]])
@@ -1048,7 +1049,7 @@ def _point_on(face):
     return None
 
 
-@busy.says(lambda sketch: "Opening %s" % sketch.Label)
+@busy.says(lambda sketch: tr("Opening {sketch}", sketch=sketch.Label))
 def open_sketch(sketch):
     Gui.Selection.clearSelection()
     try:  # (FreeCAD hides the sketch while it is open: sketch_mode._show_finished)
@@ -1319,7 +1320,7 @@ _SKETCH_CONTENT = (
     "ExpressionEngine",
     "Label",
 )
-_CLOSING_RECOMPUTE = "Sketch recompute"  # (the undo step FreeCAD records as a sketch closes)
+_CLOSING_RECOMPUTE = "Sketch recompute"  # no-tr (the undo step FreeCAD records as a sketch closes)
 
 
 def _design_state(sketch):
@@ -1477,7 +1478,7 @@ def shown_before_edit(doc_name, name):
     return _SHOWN_BEFORE.pop((doc_name, name), None)
 
 
-@busy.says(lambda sketch: "Opening %s" % sketch.Label)
+@busy.says(lambda sketch: tr("Opening {sketch}", sketch=sketch.Label))
 def edit_sketch(sketch):
     """Fusion: double-click a sketch in the browser or timeline to edit it. Its body is
     made active first (a sketch of another body would otherwise open in the wrong one)."""
@@ -1517,7 +1518,7 @@ class SketchPicker:
     """The waiting state of Create Sketch (a task dialog with only Cancel). `then(sketch)`
     runs once the sketch is open (SOLID > CREATE > Text opens the Text dialog there)."""
 
-    def __init__(self, body, then=None, title="Create Sketch"):
+    def __init__(self, body, then=None, title=tr("Create Sketch")):
         self.body = body
         self.then = then
         self.doc = body.Document
@@ -1526,7 +1527,7 @@ class SketchPicker:
         self.form.setWindowTitle(title)
         self.form.setWindowIcon(ui_icon("sketch_create"))
         layout = QtWidgets.QVBoxLayout(self.form)
-        self.label = QtWidgets.QLabel("Click a plane or a flat face to sketch on.")
+        self.label = QtWidgets.QLabel(tr("Click a plane or a flat face to sketch on."))
         self.label.setWordWrap(True)
         layout.addWidget(self.label)
         self.planes = None
@@ -1582,7 +1583,7 @@ class SketchPicker:
                 # there (it reaches further for one), and the click was refused
                 self._picked(face)
                 return
-            commands.tell("A sketch goes on a flat face or a plane: click one of those.")
+            commands.tell(tr("A sketch goes on a flat face or a plane: click one of those."))
 
     def _picked(self, target):
         if self._closed:
@@ -1601,7 +1602,7 @@ class SketchPicker:
         except Exception as exc:
             commands.drop_made_body()  # (wave 7, components-2) no sketch: no body for it
             warn("Create Sketch failed: %s" % exc)
-            commands.tell("The sketch could not be made here: %s. Try another face or plane." % exc)
+            commands.tell(tr("The sketch could not be made here: {error}. Try another face or plane.", error=str(exc)))
 
     def _cleanup(self):
         self._closed = True
@@ -1650,8 +1651,8 @@ def _then(then, sketch):
         warn("after Create Sketch: %s" % exc)
 
 
-@busy.says("Create Sketch")
-def start(then=None, title="Create Sketch"):
+@busy.says(tr("Create Sketch"))
+def start(then=None, title=tr("Create Sketch")):
     """Create Sketch: on the selected plane/face at once, else let the user click one.
     `then(sketch)` runs once the sketch is open."""
     body = commands.ensure_body()

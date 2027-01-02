@@ -23,6 +23,7 @@ Every cell array here is flat, with one extra layer of cells around the space (t
 
 import math
 from concurrent.futures import ThreadPoolExecutor
+from .i18n import tr
 
 try:
     import numpy as np
@@ -41,7 +42,7 @@ CHUNK = 16384  # cells worked on at a time, so that they stay in the processor's
 def available():
     """None, or why the solver cannot run here."""
     if np is None:
-        return "Electronics Cooling needs NumPy and SciPy, which this version of Fission 180 does not have."
+        return tr("Electronics Cooling needs NumPy and SciPy, which this version of Fission 180 does not have.")
     return None
 
 
@@ -81,7 +82,7 @@ class Space:
             for end in (0, 1):
                 side = case.side(ag.SIDES[2 * a + end])
                 if side.kind not in ("wall", "open", "slip"):
-                    raise ag.BadCase(f"Unknown kind of side: {side.kind!r}.")
+                    raise ag.BadCase(f"Unknown kind of side: {side.kind!r}.")  # no-tr
                 at = list(self.inner)
                 at[a] = self.layer(a, end)
                 if side.kind == "open":
@@ -747,8 +748,8 @@ class Flow:
         if (sums > 1e-6 * np.maximum(gross, 1e-30)).any():
             names = ", ".join(o.what.name for o, at, _ in self.places if o.fan and o.what.curve is None and len(at))
             raise ag.BadCase(
-                f"The air moved by {names} has nowhere to come from or to go to: "
-                "a fan needs a second opening (a vent or an open side)."
+                tr("The air moved by {fans} has nowhere to come from or to go to: "
+                   "a fan needs a second opening (a vent or an open side).", fans=names)
             )
 
     def level_out(self, b):

@@ -94,12 +94,12 @@ def solid(piece, depth):
     moved = kernel_offset.sharp(piece, depth)
     rings = _rings(piece, moved)
     if not rings:
-        raise Gone("no closed bounds")
+        raise Gone("no closed bounds")  # no-tr
     faces, corners, folded = _exact(piece, moved, rings)
     parts = [piece] + [_wall(a, b) for ring in rings for a, b in ring] + corners + faces
     found = _sewn(_once(parts) if folded else parts)
     if not found.Solids or not found.isValid() or any(v.Tolerance > LOOSE for v in found.Vertexes):
-        raise Unlike("the walls do not close")
+        raise Unlike("the walls do not close")  # no-tr
     return found
 
 
@@ -115,7 +115,7 @@ def opened(piece, depth):
     if len(moved.Faces) > 1:
         found.sewShape()
     if len(found.Faces) != len(moved.Faces) or len(found.Shells) > 1 or not found.isValid() or loose(found, piece):
-        raise Unlike("the moved faces do not hang together")
+        raise Unlike("the moved faces do not hang together")  # no-tr
     return found
 
 
@@ -146,7 +146,7 @@ def _rings(piece, moved):
             place = next(i for i, own in places[edge.hashCode()] if own.isSame(edge))
             images = became.get("Edge%d" % (place + 1), ())
             if len(images) != 1:
-                raise Gone("an edge of the rim is gone or parted there")
+                raise Gone("an edge of the rim is gone or parted there")  # no-tr
             ring.append([edge, edges[images[0]]])
         out.append(ring)
     return out
@@ -166,7 +166,7 @@ def _exact(piece, moved, rings):
     apart, folded = [], False
     for found in corners.values():
         if len(found) != 2 or not found[0][0].isSame(found[1][0]):
-            raise Unlike("a corner of more than two edges")
+            raise Unlike("a corner of more than two edges")  # no-tr
         gap = (found[0][2] - found[1][2]).Length > APART
         if gap:
             apart.append(found)
@@ -204,7 +204,7 @@ def _ends_of(edge, other):
         vertex = min(edge.Vertexes, key=lambda v: (v.Point - point).Length)
         out.append((vertex, moved, min(other.Vertexes, key=lambda v: (v.Point - moved).Length)))
     if out[0][0].isSame(out[1][0]) or out[0][2].isSame(out[1][2]):
-        raise Unlike("an edge as short as its corner")
+        raise Unlike("an edge as short as its corner")  # no-tr
     return out
 
 
@@ -251,7 +251,7 @@ def _between(moved, found, cuts):
         if not edge.isSame(one[1]) and not edge.isSame(other[1])
     ]
     if len(shared) != 1 or len(shared[0].Vertexes) != 2:
-        raise Unlike("a corner of more than two faces")
+        raise Unlike("a corner of more than two faces")  # no-tr
     shared = shared[0]
     tips = _tips(shared)
     far = min((min((tip - a).Length, (tip - b).Length), i) for i, tip in enumerate(tips))[1]
@@ -260,13 +260,13 @@ def _between(moved, found, cuts):
     elif (tips[far] - b).Length <= APART:
         near, short = a, one[1]
     else:
-        raise Unlike("the shared edge ends elsewhere")
+        raise Unlike("the shared edge ends elsewhere")  # no-tr
     first, last = shared.FirstParameter, shared.LastParameter
     t = shared.Curve.parameter(near)
     if shared.Curve.isPeriodic():
         t = first + (t - first) % shared.Curve.period()
     if (shared.Curve.value(t) - near).Length > APART or not first < t < last:
-        raise Unlike("the nearer end is not on the shared edge")
+        raise Unlike("the nearer end is not on the shared edge")  # no-tr
     cuts.setdefault(shared.hashCode(), []).append((shared, t, far, short))
     rest = shared.Curve.toShape(*((first, t) if far == 0 else (t, last)))
     sides = [Part.makeLine(vertex.Point, tips[far]), rest, Part.makeLine(near, vertex.Point)]
@@ -293,7 +293,7 @@ def _trimmed(face, cuts):
         edges = []
         for edge in wire.Edges:
             if edge.isSeam(face):
-                raise Unlike("a face closed in itself")
+                raise Unlike("a face closed in itself")  # no-tr
             first, last = edge.FirstParameter, edge.LastParameter
             stops = [first, last]
             for shared, t, far, short in cuts.get(edge.hashCode(), ()):
@@ -309,7 +309,7 @@ def _trimmed(face, cuts):
     made = Part.Face(face.Surface, wires if len(wires) > 1 else wires[0])
     made.validate()
     if not made.isValid() or abs(made.Length - sum(w.Length for w in wires)) > APART * len(made.Edges):
-        raise Unlike("the moved face runs over itself")  # (validate() cuts such a loop off)
+        raise Unlike("the moved face runs over itself")  # no-tr (validate() cuts such a loop off)
     return made
 
 

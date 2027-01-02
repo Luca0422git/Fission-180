@@ -19,6 +19,7 @@ from . import drawing_sketch_core as sketch
 from .compat import QtCore, QtWidgets
 from .drawing_ui import DrawingPanel, _combo, _later, pick_at, view_at
 from . import typed_number
+from .i18n import tfmt, tjoin, tr
 
 LINEAR = ("DistanceX", "DistanceY", "Distance")
 STACK_SPACING = 8.0  # mm between stacked baseline dimensions (on the paper)
@@ -129,8 +130,8 @@ def edit(obj):
             return panel(page, obj).show()
         if kind in ("ordinate", "arc"):
             commands.tell(
-                "This dimension follows its points by itself: drag it to move its value, "
-                "Delete to remove it."
+                tr("This dimension follows its points by itself: drag it to move its value, "
+                "Delete to remove it.")
             )
     except drawing.DrawingError as exc:
         commands.tell(str(exc))
@@ -148,6 +149,14 @@ def _float(text, default=None):
         return typed_number.plain(str(text).replace("±", ""))
     except (TypeError, ValueError):
         return default
+
+
+def _plain(text):
+    """The number of a field as it stands on the sheet: with a point, in western digits (another text as typed)."""
+    try:
+        return typed_number.dotted(text.strip())
+    except ValueError:
+        return text.strip()
 
 
 def _num(value):
@@ -177,7 +186,7 @@ class DimensionEditPanel(DrawingPanel):
     Limits, Fit with ISO 286 classes), Basic and Reference. Changes show live; Cancel puts
     the dimension back."""
 
-    title = "Dimension"
+    title = tr("Dimension")
     icon = "dw_dimension"
 
     def __init__(self, page, dim):
@@ -189,7 +198,7 @@ class DimensionEditPanel(DrawingPanel):
             QtWidgets.QApplication.processEvents()
         except Exception:
             pass
-        super().__init__(page, "Edit Dimension")
+        super().__init__(page, tr("Edit Dimension"))
         self.dim = dim
         data = drawing_annot.dimension_settings(dim)
         self.kind = drawing_annot.dimension_kind(dim)
@@ -202,17 +211,17 @@ class DimensionEditPanel(DrawingPanel):
             measured = dc.texts(value, self.kind, units, {}, shared)["main"]
         self.measured = QtWidgets.QLabel(measured)
         self.measured.setObjectName("Fission180DimMeasured")
-        self.layout.addRow("Measured", self.measured)
+        self.layout.addRow(tr("Measured"), self.measured)
         self.override = _line(data["override"])
         self.override.setObjectName("Fission180DimOverride")
-        self.override.setPlaceholderText("(the measured value)")
+        self.override.setPlaceholderText(tr("(the measured value)"))
         self.prefix = _line(data["prefix"])
         self.prefix.setObjectName("Fission180DimPrefix")
         self.suffix = _line(data["suffix"])
         self.suffix.setObjectName("Fission180DimSuffix")
-        self.layout.addRow("Text before", self.prefix)
-        self.layout.addRow("Override value", self.override)
-        self.layout.addRow("Text after", self.suffix)
+        self.layout.addRow(tr("Text before"), self.prefix)
+        self.layout.addRow(tr("Override value"), self.override)
+        self.layout.addRow(tr("Text after"), self.suffix)
         self.target = self.prefix
         symbols = QtWidgets.QWidget()
         row = QtWidgets.QHBoxLayout(symbols)
@@ -220,34 +229,34 @@ class DimensionEditPanel(DrawingPanel):
         for symbol, name in dc.SYMBOLS:
             button = QtWidgets.QToolButton()
             button.setText(symbol)
-            button.setToolTip("Insert the %s sign" % name.lower())
+            button.setToolTip(tr("Insert the {name} sign", name=name.lower()))
             button.setObjectName("Fission180DimSymbol_" + name.replace(" ", "").replace("/", ""))
             button.clicked.connect(lambda _c=False, t=symbol: self._insert(t))
             row.addWidget(button)
         row.addStretch(1)
-        self.layout.addRow("Symbols", symbols)
+        self.layout.addRow(tr("Symbols"), symbols)
         self._focus = _FocusTracker(self.prefix, self._focused)
         for field in (self.prefix, self.override, self.suffix):
             field.installEventFilter(self._focus)
         self.precision = _combo(dc.PRECISIONS, data["precision"])
         self.precision.setObjectName("Fission180DimPrecision")
-        self.layout.addRow("Precision", self.precision)
+        self.layout.addRow(tr("Precision"), self.precision)
         # Fusion's Zeros/Units and Alternate Units: as the drawing's Document Settings say, or
         # this dimension's own
         self.shares = {}
         if self.kind != "Angle":
             other = "mm" if units == "in" else "in"
             for key, caption in (
-                ("leading", "Leading zeros"),
-                ("trailing", "Trailing zeros"),
-                ("units_shown", "Units (%s)" % units),
-                ("alternate", "Alternate units (%s)" % other),
+                ("leading", tr("Leading zeros")),
+                ("trailing", tr("Trailing zeros")),
+                ("units_shown", tr("Units ({unit})", unit=units)),
+                ("alternate", tr("Alternate units ({other})", other=other)),
             ):
-                on = "shown" if shared[key] else "hidden"
+                default = tr("As the drawing (shown)") if shared[key] else tr("As the drawing (hidden)")
                 box = QtWidgets.QComboBox()
                 box.setObjectName("Fission180Dim_" + key)
                 for choice in dc.CHOICES:
-                    said = "As the drawing (%s)" % on if choice == "Default" else choice
+                    said = default if choice == "Default" else choice
                     box.addItem(said, choice)
                 box.setCurrentIndex(dc.CHOICES.index(data[key]))
                 box.currentIndexChanged.connect(self._changed)
@@ -257,16 +266,16 @@ class DimensionEditPanel(DrawingPanel):
             self.alt_precision = _combo(dc.PRECISIONS, data["alt_precision"])
             self.alt_precision.setObjectName("Fission180DimAltPrecision")
             self.alt_precision.currentTextChanged.connect(self._changed)
-            self.layout.addRow("Alternate precision", self.alt_precision)
+            self.layout.addRow(tr("Alternate precision"), self.alt_precision)
         self.tolerance = _combo(dc.TOLERANCES, data["tolerance"])
         self.tolerance.setObjectName("Fission180DimTolerance")
-        self.layout.addRow("Tolerance", self.tolerance)
+        self.layout.addRow(tr("Tolerance"), self.tolerance)
         self.upper = _line(_num(data["upper"]))
         self.upper.setObjectName("Fission180DimUpper")
         self.lower = _line(_num(data["lower"]))
         self.lower.setObjectName("Fission180DimLower")
-        self.layout.addRow("Upper", self.upper)
-        self.layout.addRow("Lower", self.lower)
+        self.layout.addRow(tr("Upper", about="tolerance"), self.upper)
+        self.layout.addRow(tr("Lower", about="tolerance"), self.lower)
         self.basis = _combo(fits.BASES, data["fit_basis"])
         self.basis.setObjectName("Fission180DimFitBasis")
         self.fit_type = _combo(fits.FIT_TYPES, self._type_of(data["fit"]))
@@ -284,21 +293,21 @@ class DimensionEditPanel(DrawingPanel):
         self.fit_info = QtWidgets.QLabel("")
         self.fit_info.setWordWrap(True)
         self.fit_info.setObjectName("Fission180DimFitInfo")
-        self.layout.addRow("Basis", self.basis)
-        self.layout.addRow("Fit type", self.fit_type)
-        self.layout.addRow("Fit", self.fit)
-        self.layout.addRow("Hole class", self.hole)
-        self.layout.addRow("Shaft class", self.shaft)
-        self.layout.addRow("This dimension is the", self.member)
-        self.layout.addRow("Display", self.display)
+        self.layout.addRow(tr("Basis"), self.basis)
+        self.layout.addRow(tr("Fit type"), self.fit_type)
+        self.layout.addRow(tr("Fit", about="fit of a hole and a shaft"), self.fit)
+        self.layout.addRow(tr("Hole class"), self.hole)
+        self.layout.addRow(tr("Shaft class"), self.shaft)
+        self.layout.addRow(tr("This dimension is the"), self.member)
+        self.layout.addRow(tr("Display"), self.display)
         self.layout.addRow(self.fit_info)
         self.tol_precision = _combo(dc.PRECISIONS, data["tol_precision"])
         self.tol_precision.setObjectName("Fission180DimTolPrecision")
-        self.layout.addRow("Tolerance precision", self.tol_precision)
-        self.basic = QtWidgets.QCheckBox("Basic (in a box, no tolerance)")
+        self.layout.addRow(tr("Tolerance precision"), self.tol_precision)
+        self.basic = QtWidgets.QCheckBox(tr("Basic (in a box, no tolerance)"))
         self.basic.setObjectName("Fission180DimBasic")
         self.basic.setChecked(data["basic"])
-        self.reference = QtWidgets.QCheckBox("Reference (in parentheses)")
+        self.reference = QtWidgets.QCheckBox(tr("Reference (in parentheses)"))
         self.reference.setObjectName("Fission180DimReference")
         self.reference.setChecked(data["reference"])
         self.layout.addRow(self.basic)
@@ -326,7 +335,7 @@ class DimensionEditPanel(DrawingPanel):
         self._rows()
         self.finish_layout()
         self._info()
-        self.say("Change the dimension's text and tolerance; it shows on the sheet. OK keeps it.")
+        self.say(tr("Change the dimension's text and tolerance; it shows on the sheet. OK keeps it."))
 
     # -- fields ------------------------------------------------------------------------
     def _focused(self, field):
@@ -358,7 +367,7 @@ class DimensionEditPanel(DrawingPanel):
         names = fits.preferred_fits(self.basis.currentText(), self.fit_type.currentText())
         self.fit.blockSignals(True)
         self.fit.clear()
-        self.fit.addItems(names + ["Custom"])
+        self.fit.addItems(names + [tr("Custom")])
         if current in names:
             self.fit.setCurrentText(current)
         elif current:
@@ -384,9 +393,10 @@ class DimensionEditPanel(DrawingPanel):
         self._fill_fits(self.fit.currentText() if self.fit.currentText() != "Custom" else None)
         self._changed()
 
-    def _fit_chosen(self, text):
+    def _fit_chosen(self, *_args):
         if self._closed or self._filling:
             return
+        text = self.fit.currentText()
         custom = text == "Custom"
         self.hole.setEnabled(custom)
         self.shaft.setEnabled(custom)
@@ -423,7 +433,7 @@ class DimensionEditPanel(DrawingPanel):
                 widget.setVisible(on)
         try:
             self.layout.labelForField(self.upper).setText(
-                "Tolerance" if tol == "Symmetric" else "Upper"
+                tr("Tolerance") if tol == "Symmetric" else tr("Upper", about="tolerance")
             )
         except Exception:
             pass
@@ -456,9 +466,12 @@ class DimensionEditPanel(DrawingPanel):
         )
 
     def _problem(self, data):
-        for field, name in ((self.upper, "upper"), (self.lower, "lower")):
+        for field, words in (
+            (self.upper, tr("Type a number for the upper tolerance (like 0.1 or -0.05).")),
+            (self.lower, tr("Type a number for the lower tolerance (like 0.1 or -0.05).")),
+        ):
             if field.isVisibleTo(self.form) and _float(field.text()) is None:
-                return "Type a number for the %s tolerance (like 0.1 or -0.05)." % name
+                return words
         return dc.validate(data, self.value, self.kind)
 
     def _changed(self, *_args):
@@ -485,25 +498,27 @@ class DimensionEditPanel(DrawingPanel):
             cmax, cmin = fits.clearance(hole, shaft, size)
             kind = fits.fit_type(hole, shaft, size)
             use = fits.fit_use("%s/%s" % (hole, shaft))
-            self.fit_info.setText(
-                "%s/%s at %s: hole %s to %s, shaft %s to %s; %s fit%s"
-                % (
-                    hole,
-                    shaft,
-                    dc.number(size),
-                    _num(hmin),
-                    _num(hmax),
-                    _num(smin),
-                    _num(smax),
-                    kind.lower(),
-                    (" (%s)" % use.lower()) if use else "",
-                )
-                + (
-                    "; clearance %s to %s" % (_num(cmin), _num(cmax))
-                    if kind != "Interference"
-                    else ""
-                )
-            )
+            fit = {
+                "Clearance": tr("clearance fit"),
+                "Transition": tr("transition fit"),
+                "Interference": tr("interference fit"),
+            }[kind]
+            said = [
+                tr(
+                    "{hole}/{shaft} at {size}: hole {hole_min} to {hole_max}, shaft {shaft_min} to {shaft_max}",
+                    hole=hole,
+                    shaft=shaft,
+                    size=dc.number(size),
+                    hole_min=_num(hmin),
+                    hole_max=_num(hmax),
+                    shaft_min=_num(smin),
+                    shaft_max=_num(smax),
+                ),
+                tfmt("{fit} ({use})", fit=fit, use=use.lower()) if use else fit,
+            ]
+            if kind != "Interference":
+                said.append(tr("clearance {least} to {most}", least=_num(cmin), most=_num(cmax)))
+            self.fit_info.setText(tjoin("; ", said))
         except fits.FitError as exc:
             self.fit_info.setText(str(exc))
 
@@ -535,29 +550,29 @@ class OrdinatePanel(DrawingPanel):
     a point to measure and where its value goes: up or down measures across (x),
     sideways measures up (y). The origin shows 0. More points follow; Esc ends."""
 
-    title = "Ordinate Dimension"
+    title = tr("Ordinate Dimension")
     icon = "dw_dimension"
 
     def __init__(self, page):
-        super().__init__(page, "Ordinate Dimension")
+        super().__init__(page, tr("Ordinate Dimension"))
         self.view = None
         self.origin = None
         self.measured_point = None
         self.made = []
         self.lines = {}  # axis -> the text line's page coordinate of the first one
         self.finish_layout()
-        self.say("Click the origin: a corner, an edge's end or a circle's centre of a view.")
+        self.say(tr("Click the origin: a corner, an edge's end or a circle's centre of a view."))
 
     def _anchor(self, point):
         view, name, local = _pick(self, point)
         if view is None or name is None:
             return None, None
         if self.view is not None and not drawing.same(view, self.view):
-            self.message.setText("Pick from the same view as the origin.")
+            self.message.setText(tr("Pick from the same view as the origin."))
             return None, None
         if drawing.is_isometric(view):
             self.message.setText(
-                "An isometric view cannot be dimensioned: pick a front, top or side view."
+                tr("An isometric view cannot be dimensioned: pick a front, top or side view.")
             )
             return None, None
         return view, drawing_annot.make_anchor(view, name, local)
@@ -567,21 +582,21 @@ class OrdinatePanel(DrawingPanel):
             view, anchor = self._anchor(point)
             if anchor is None:
                 if not self.message.text():
-                    self.message.setText("Click a corner, an edge or a circle of a view.")
+                    self.message.setText(tr("Click a corner, an edge or a circle of a view."))
                 return True
             self.view, self.origin = view, anchor
             self.message.setText("")
-            self.say("Click a point to dimension from the origin.")
+            self.say(tr("Click a point to dimension from the origin."))
             return True
         if self.measured_point is None:
             view, anchor = self._anchor(point)
             if anchor is None:
                 if not self.message.text():
-                    self.message.setText("Click a corner, an edge or a circle of the same view.")
+                    self.message.setText(tr("Click a corner, an edge or a circle of the same view."))
                 return True
             self.measured_point = anchor
             self.message.setText("")
-            self.say("Move up or down (x) or sideways (y) and click where the value goes.")
+            self.say(tr("Move up or down (x) or sideways (y) and click where the value goes."))
             return True
         self._place(point)
         return True
@@ -618,8 +633,8 @@ class OrdinatePanel(DrawingPanel):
         self.clear_overlay()
         self.doc.recompute()
         taskui._end_transaction(self.doc)
-        self.doc.openTransaction("Ordinate Dimension")
-        self.say("%s placed. Click the next point, or Enter / Esc." % obj.Label)
+        self.doc.openTransaction(tr("Ordinate Dimension"))
+        self.say(tr("{dimension} placed. Click the next point, or Enter / Esc.", dimension=obj.Label))
 
     def on_move(self, point, event):
         if self._closed or self.measured_point is None:
@@ -635,7 +650,7 @@ class OrdinatePanel(DrawingPanel):
         if self.measured_point is not None:
             self.measured_point = None
             self.clear_overlay()
-            self.say("Click a point to dimension from the origin.")
+            self.say(tr("Click a point to dimension from the origin."))
             return
         taskui.press_dialog_button("accept")
 
@@ -682,7 +697,7 @@ class StackPanel(DrawingPanel):
     from that start, stacked further out (Baseline), or from the point before, on one
     line (Chain). Esc or Enter ends."""
 
-    title = "Baseline Dimension"
+    title = tr("Baseline Dimension")
     icon = "dw_dimension"
     chain = False
 
@@ -693,20 +708,20 @@ class StackPanel(DrawingPanel):
         self.count = 0
         self.made = []
         self.finish_layout()
-        self.say("Click an existing linear dimension, near the end to start from.")
+        self.say(tr("Click an existing linear dimension, near the end to start from."))
 
     def on_press(self, point, event):
         if self.base is None:
             dim = linear_dimension_at(self.page, point)
             if dim is None:
                 self.message.setText(
-                    "Click a horizontal or vertical dimension (make one with Dimension first)."
+                    tr("Click a horizontal or vertical dimension (make one with Dimension first).")
                 )
                 return True
             name, end = drawing_annot.base_reference(dim, point)
             if name is None:
                 self.message.setText(
-                    "That dimension's end is not a point Fission 180 can measure from."
+                    tr("That dimension's end is not a point Fission 180 can measure from.")
                 )
                 return True
             view = dim.References2D[0][0]
@@ -714,21 +729,21 @@ class StackPanel(DrawingPanel):
             if self.chain:
                 self.previous = (name, end)  # the chain goes on from the end clicked
             self.message.setText("")
-            self.say("Click the next point to dimension; Enter or Esc when done.")
+            self.say(tr("Click the next point to dimension; Enter or Esc when done."))
             return True
         dim, view, base_name, base_page = self.base
         picked_view, name, local = _pick(self, point)
         if picked_view is None or name is None or not drawing.same(picked_view, view):
-            self.message.setText("Click a corner, an edge's end or a circle of the same view.")
+            self.message.setText(tr("Click a corner, an edge's end or a circle of the same view."))
             return True
         vertex = self._vertex(view, name, local)
         if vertex is None:
-            self.message.setText("Click a corner or a circle (its centre is used).")
+            self.message.setText(tr("Click a corner or a circle (its centre is used)."))
             return True
         target = drawing.local_to_page(view, vertex[1])
         start_name, start_page = self.previous if self.chain else (base_name, base_page)
         if start_name == vertex[0]:
-            self.message.setText("Click a point other than the one the dimension starts from.")
+            self.message.setText(tr("Click a point other than the one the dimension starts from."))
             return True
         self.count += 1
         text_at = self._text_at(dim, start_page, target)
@@ -740,7 +755,7 @@ class StackPanel(DrawingPanel):
         self.doc.recompute()
         taskui._end_transaction(self.doc)
         self.doc.openTransaction(self.title)
-        self.say("Placed. Click the next point; Enter or Esc when done.")
+        self.say(tr("Placed. Click the next point; Enter or Esc when done."))
         return True
 
     def _vertex(self, view, name, local):
@@ -784,12 +799,12 @@ def _chain_text(dim_type, base_text, start, target):
 
 
 class BaselinePanel(StackPanel):
-    title = "Baseline Dimension"
+    title = tr("Baseline Dimension")
     chain = False
 
 
 class ChainPanel(StackPanel):
-    title = "Chain Dimension"
+    title = tr("Chain Dimension")
     chain = True
 
 
@@ -797,16 +812,16 @@ class ChainPanel(StackPanel):
 class ArcLengthPanel(DrawingPanel):
     """An arc's length: click an arc, then where the dimension goes."""
 
-    title = "Arc Length Dimension"
+    title = tr("Arc Length Dimension")
     icon = "dw_dimension"
 
     def __init__(self, page):
-        super().__init__(page, "Arc Length Dimension")
+        super().__init__(page, tr("Arc Length Dimension"))
         self.view = None
         self.anchor = None
         self.made = []
         self.finish_layout()
-        self.say("Click an arc of a view.")
+        self.say(tr("Click an arc of a view."))
 
     def on_press(self, point, event):
         if self.anchor is None:
@@ -814,16 +829,16 @@ class ArcLengthPanel(DrawingPanel):
             info = drawing.edge_info(view, name) if view is not None and name else None
             if info is None or info["kind"] != "arc":
                 self.message.setText(
-                    "Click an arc (part of a circle): a whole circle takes a diameter."
+                    tr("Click an arc (part of a circle): a whole circle takes a diameter.")
                 )
                 return True
             if drawing.is_isometric(view):
-                self.message.setText("An isometric view cannot be dimensioned.")
+                self.message.setText(tr("An isometric view cannot be dimensioned."))
                 return True
             self.view = view
             self.anchor = drawing_annot.make_anchor(view, name, local)
             self.message.setText("")
-            self.say("Move out and click where the dimension goes.")
+            self.say(tr("Move out and click where the dimension goes."))
             return True
         base = drawing.view_position(self.view)
         data = {
@@ -837,8 +852,8 @@ class ArcLengthPanel(DrawingPanel):
         self.clear_overlay()
         self.doc.recompute()
         taskui._end_transaction(self.doc)
-        self.doc.openTransaction("Arc Length Dimension")
-        self.say("Placed. Click another arc, or Enter / Esc.")
+        self.doc.openTransaction(tr("Arc Length Dimension"))
+        self.say(tr("Placed. Click another arc, or Enter / Esc."))
         return True
 
     def on_move(self, point, event):
@@ -854,7 +869,7 @@ class ArcLengthPanel(DrawingPanel):
         if self.anchor is not None:
             self.anchor = None
             self.clear_overlay()
-            self.say("Click an arc of a view.")
+            self.say(tr("Click an arc of a view."))
             return
         taskui.press_dialog_button("accept")
 
@@ -865,14 +880,14 @@ class AnnotationPanel(DrawingPanel):
     text, frame or symbol goes; the fields change it live. Double-click it later to edit."""
 
     kind = ""
-    title = "Annotation"
+    title = tr("Annotation")
     icon = "dw_symbol"
     free = False  # may be put on empty paper without an edge
-    first_hint = "Click an edge of a view."
-    place_hint = "Click where it goes."
+    first_hint = tr("Click an edge of a view.")
+    place_hint = tr("Click where it goes.")
 
     def __init__(self, page, obj=None):
-        super().__init__(page, self.title if obj is None else "Edit %s" % self.title)
+        super().__init__(page, self.title if obj is None else tr("Edit {title}", title=self.title))
         self.obj = obj
         self.view = None
         self.anchor = None
@@ -882,7 +897,7 @@ class AnnotationPanel(DrawingPanel):
         if obj is not None:
             self.view = drawing_annot.annotation_view(obj, data)
             self.anchor = data.get("anchor")
-            self.say("Change the fields, then OK. Drag it on the sheet to move it.")
+            self.say(tr("Change the fields, then OK. Drag it on the sheet to move it."))
         else:
             self.say(self.first_hint)
 
@@ -906,7 +921,7 @@ class AnnotationPanel(DrawingPanel):
                 if self.free and view is None:
                     return self._create(None, None, point)
                 self.message.setText(
-                    "Click on an edge of a view (the %s attaches to it)." % self.title.lower()
+                    tr("Click on an edge of a view (the {title} attaches to it).", title=self.title.lower())
                 )
                 return True
             self.view = view
@@ -931,7 +946,7 @@ class AnnotationPanel(DrawingPanel):
         self.obj = drawing_annot.add_annotation(self.page, data, view)
         self.view = view
         self.clear_overlay()
-        self.say("Change the fields, then OK.")
+        self.say(tr("Change the fields, then OK."))
         self.schedule()
         return True
 
@@ -966,7 +981,7 @@ class AnnotationPanel(DrawingPanel):
 
     def accept(self):
         if self.obj is None:
-            self.message.setText("Click an edge, then where it goes, first.")
+            self.message.setText(tr("Click an edge, then where it goes, first."))
             return False
         problem = self.problem()
         if problem:
@@ -980,15 +995,15 @@ class LeaderPanel(AnnotationPanel):
     """Fusion's Leader: an arrow on an edge, a line to the text, the text typed in."""
 
     kind = "leader"
-    title = "Leader"
+    title = tr("Leader")
     icon = "dw_text"
-    place_hint = "Click where the text goes, then type it."
+    place_hint = tr("Click where the text goes, then type it.")
 
     def build(self, data):
         self.text = QtWidgets.QPlainTextEdit("\n".join(data.get("lines") or []))
         self.text.setObjectName("Fission180LeaderText")
         self.text.setMaximumHeight(80)
-        self.layout.addRow("Text", self.text)
+        self.layout.addRow(tr("Text"), self.text)
         self.text.textChanged.connect(self.changed)
 
     def fields(self):
@@ -1010,7 +1025,7 @@ class LeaderPanel(AnnotationPanel):
 
     def problem(self):
         if self.obj is not None and not self.text.toPlainText().strip():
-            return "Type the leader's text (or Cancel)."
+            return tr("Type the leader's text (or Cancel).")
         return ""
 
 
@@ -1020,10 +1035,10 @@ class FeatureControlPanel(AnnotationPanel):
     composite frame. Click an edge for its leader (or empty paper for none)."""
 
     kind = "fcf"
-    title = "Feature Control Frame"
+    title = tr("Feature Control Frame")
     free = True
-    first_hint = "Click an edge of a view for the leader (or empty paper for a frame alone)."
-    place_hint = "Click where the frame goes."
+    first_hint = tr("Click an edge of a view for the leader (or empty paper for a frame alone).")
+    place_hint = tr("Click where the frame goes.")
 
     def build(self, data):
         fcf = data.get("fcf") or {}
@@ -1033,12 +1048,12 @@ class FeatureControlPanel(AnnotationPanel):
         self.char.setObjectName("Fission180FcfCharacteristic")
         names = dict(ac.CHARACTERISTICS)
         self.char.setCurrentText(names.get(row1.get("char", "position"), "Position"))
-        self.layout.addRow("Characteristic", self.char)
+        self.layout.addRow(tr("Characteristic"), self.char)
         self.rows = []
         for index, row in ((1, row1), (2, row2)):
             widgets = self._row(index, row)
             self.rows.append(widgets)
-        self.composite = QtWidgets.QCheckBox("Composite (a second row)")
+        self.composite = QtWidgets.QCheckBox(tr("Composite (a second row)"))
         self.composite.setObjectName("Fission180FcfComposite")
         self.composite.setChecked(bool(fcf.get("composite")) and bool(row2))
         self.layout.addRow(self.composite)
@@ -1047,7 +1062,7 @@ class FeatureControlPanel(AnnotationPanel):
         self.composite.toggled.connect(self._composite)
 
     def _row(self, index, row):
-        dia = QtWidgets.QCheckBox("⌀ (a round zone)")
+        dia = QtWidgets.QCheckBox(tr("⌀ (a round zone)"))
         dia.setObjectName("Fission180FcfDiameter%d" % index)
         dia.setChecked(bool(row.get("dia", True)))  # (a position zone is round)
         tol = QtWidgets.QLineEdit(str(row.get("tol", "0.1" if index == 1 else "0.05")))
@@ -1070,17 +1085,21 @@ class FeatureControlPanel(AnnotationPanel):
             if d < len(given) and len(given[d]) > 1 and given[d][1] in [m[0] for m in ac.MODIFIERS]:
                 dmod.setCurrentIndex([m[0] for m in ac.MODIFIERS].index(given[d][1]))
             datums.append((letter, dmod))
-        suffix = "" if index == 1 else " (row 2)"
-        self.layout.addRow("Tolerance" + suffix, tol)
+
+        def caption(text):
+            return text if index == 1 else tr("{field} (row 2)", field=text)
+
+        self.layout.addRow(caption(tr("Tolerance")), tol)
         self.layout.addRow(dia)
-        self.layout.addRow("Material condition" + suffix, mod)
+        self.layout.addRow(caption(tr("Material condition")), mod)
         for d, (letter, dmod) in enumerate(datums):
             line = QtWidgets.QWidget()
             box = QtWidgets.QHBoxLayout(line)
             box.setContentsMargins(0, 0, 0, 0)
             box.addWidget(letter, 1)
             box.addWidget(dmod, 2)
-            self.layout.addRow(("Primary", "Secondary", "Tertiary")[d] + " datum" + suffix, line)
+            name = (tr("Primary datum"), tr("Secondary datum"), tr("Tertiary datum"))[d]
+            self.layout.addRow(caption(name), line)
             letter.textEdited.connect(self.changed)
             dmod.currentTextChanged.connect(self.changed)
         dia.toggled.connect(self.changed)
@@ -1115,7 +1134,7 @@ class FeatureControlPanel(AnnotationPanel):
         return {
             "char": names[self.char.currentIndex()],
             "dia": widgets["dia"].isChecked(),
-            "tol": widgets["tol"].text().strip(),
+            "tol": _plain(widgets["tol"].text()),
             "mod": mods[widgets["mod"].currentIndex()],
             "datums": datums,
         }
@@ -1132,9 +1151,9 @@ class FeatureControlPanel(AnnotationPanel):
         for index in rows:
             text = self.rows[index - 1]["tol"].text().strip()
             if _float(text) is None:
-                return "Type the tolerance as a number (like 0.1)%s." % (
-                    "" if index == 1 else " in row 2"
-                )
+                if index == 1:
+                    return tr("Type the tolerance as a number (like 0.1).")
+                return tr("Type the tolerance as a number (like 0.1) in row 2.")
         return ""
 
 
@@ -1143,15 +1162,15 @@ class DatumPanel(AnnotationPanel):
     edge."""
 
     kind = "datum"
-    title = "Datum Identifier"
-    place_hint = "Click where the datum's box goes."
+    title = tr("Datum Identifier")
+    place_hint = tr("Click where the datum's box goes.")
 
     def build(self, data):
         letter = data.get("letter") or drawing_annot.next_datum_letter(self.page)
         self.letter = QtWidgets.QLineEdit(letter)
         self.letter.setObjectName("Fission180DatumLetter")
         self.letter.setMaxLength(3)
-        self.layout.addRow("Datum", self.letter)
+        self.layout.addRow(tr("Datum"), self.letter)
         self.letter.textEdited.connect(self.changed)
 
     def fields(self):
@@ -1160,9 +1179,9 @@ class DatumPanel(AnnotationPanel):
     def problem(self):
         text = self.letter.text().strip()
         if not text:
-            return "Type the datum's letter."
+            return tr("Type the datum's letter.")
         if not text.isalpha():
-            return "A datum is named with letters (A, B, C...)."
+            return tr("A datum is named with letters (A, B, C...).")
         return ""
 
 
@@ -1172,8 +1191,8 @@ class SurfaceTexturePanel(AnnotationPanel):
     placed away from it."""
 
     kind = "texture"
-    title = "Surface Texture"
-    place_hint = "Click where the symbol goes (on the edge, or away from it for a leader)."
+    title = tr("Surface Texture")
+    place_hint = tr("Click where the symbol goes (on the edge, or away from it for a leader).")
 
     def build(self, data):
         texture = data.get("texture") or {}
@@ -1189,12 +1208,12 @@ class SurfaceTexturePanel(AnnotationPanel):
         self.value.setObjectName("Fission180TextureValue")
         self.lay = _combo(list(ac.LAYS), texture.get("lay", ""))
         self.lay.setObjectName("Fission180TextureLay")
-        self.around = QtWidgets.QCheckBox("All around")
+        self.around = QtWidgets.QCheckBox(tr("All around"))
         self.around.setObjectName("Fission180TextureAllAround")
         self.around.setChecked(bool(texture.get("all_around")))
-        self.layout.addRow("Symbol", self.kind_box)
-        self.layout.addRow("Roughness", self.value)
-        self.layout.addRow("Lay", self.lay)
+        self.layout.addRow(tr("Symbol"), self.kind_box)
+        self.layout.addRow(tr("Roughness"), self.value)
+        self.layout.addRow(tr("Lay", about="surface texture: the direction of the tool marks"), self.lay)
         self.layout.addRow(self.around)
         self.kind_box.currentTextChanged.connect(self.changed)
         self.value.textEdited.connect(self.changed)
@@ -1225,9 +1244,9 @@ class WeldPanel(AnnotationPanel):
     above, both), the size and length, All around, Field weld and a tail note."""
 
     kind = "weld"
-    title = "Welding Symbol"
-    first_hint = "Click the edge of the joint (the arrow points at it)."
-    place_hint = "Click where the reference line starts."
+    title = tr("Welding Symbol")
+    first_hint = tr("Click the edge of the joint (the arrow points at it).")
+    place_hint = tr("Click where the reference line starts.")
 
     def build(self, data):
         weld = data.get("weld") or {}
@@ -1243,21 +1262,21 @@ class WeldPanel(AnnotationPanel):
         self.size.setObjectName("Fission180WeldSize")
         self.length = QtWidgets.QLineEdit(weld.get("length", ""))
         self.length.setObjectName("Fission180WeldLength")
-        self.around = QtWidgets.QCheckBox("All around")
+        self.around = QtWidgets.QCheckBox(tr("All around"))
         self.around.setObjectName("Fission180WeldAllAround")
         self.around.setChecked(bool(weld.get("all_around")))
-        self.field = QtWidgets.QCheckBox("Field weld")
+        self.field = QtWidgets.QCheckBox(tr("Field weld"))
         self.field.setObjectName("Fission180WeldField")
         self.field.setChecked(bool(weld.get("field")))
         self.tail = QtWidgets.QLineEdit(weld.get("tail", ""))
         self.tail.setObjectName("Fission180WeldTail")
-        self.layout.addRow("Weld", self.type_box)
-        self.layout.addRow("Side", self.side_box)
-        self.layout.addRow("Size", self.size)
-        self.layout.addRow("Length", self.length)
+        self.layout.addRow(tr("Weld"), self.type_box)
+        self.layout.addRow(tr("Side"), self.side_box)
+        self.layout.addRow(tr("Size"), self.size)
+        self.layout.addRow(tr("Length"), self.length)
         self.layout.addRow(self.around)
         self.layout.addRow(self.field)
-        self.layout.addRow("Tail", self.tail)
+        self.layout.addRow(tr("Tail", about="welding symbol: the note at its end"), self.tail)
         self.type_box.currentTextChanged.connect(self.changed)
         self.side_box.currentTextChanged.connect(self.changed)
         for box in (self.size, self.length, self.tail):
@@ -1296,15 +1315,15 @@ class RevisionMarkerPanel(AnnotationPanel):
     on the sheet. The letter is one of the sheet's revision table (its newest by default)."""
 
     kind = "revmark"
-    title = "Revision Marker"
-    first_hint = "Click where the marker goes (next to what changed)."
+    title = tr("Revision Marker")
+    first_hint = tr("Click where the marker goes (next to what changed).")
 
     def build(self, data):
         revs = _revisions(self.page)
         self.rev = _combo(revs, data.get("rev") or revs[-1])
         self.rev.setObjectName("Fission180RevisionLetter")
         self.rev.setEditable(True)
-        self.layout.addRow("Revision", self.rev)
+        self.layout.addRow(tr("Revision"), self.rev)
         self.rev.currentTextChanged.connect(self.changed)
 
     def fields(self):
@@ -1322,9 +1341,9 @@ class RevisionCloudPanel(AnnotationPanel):
     revision's marker (a letter of the sheet's revision table)."""
 
     kind = "revcloud"
-    title = "Revision Cloud"
-    first_hint = "Click one corner of the area that changed."
-    place_hint = "Click the opposite corner."
+    title = tr("Revision Cloud")
+    first_hint = tr("Click one corner of the area that changed.")
+    place_hint = tr("Click the opposite corner.")
 
     def build(self, data):
         self.first = None
@@ -1332,7 +1351,7 @@ class RevisionCloudPanel(AnnotationPanel):
         self.rev = _combo(revs, data.get("rev") or revs[-1])
         self.rev.setObjectName("Fission180RevisionLetter")
         self.rev.setEditable(True)
-        self.layout.addRow("Revision", self.rev)
+        self.layout.addRow(tr("Revision"), self.rev)
         self.rev.currentTextChanged.connect(self.changed)
 
     def fields(self):
@@ -1348,7 +1367,7 @@ class RevisionCloudPanel(AnnotationPanel):
         x0, y0 = min(self.first[0], point[0]), min(self.first[1], point[1])
         w, h = abs(point[0] - self.first[0]), abs(point[1] - self.first[1])
         if w < 2.0 or h < 2.0:
-            self.message.setText("Click the opposite corner a little further away.")
+            self.message.setText(tr("Click the opposite corner a little further away."))
             return True
         # (round part of a view: it moves with the view; elsewhere it stays on the paper)
         view = view_at(self.page, self.first) or view_at(self.page, point)
@@ -1358,7 +1377,7 @@ class RevisionCloudPanel(AnnotationPanel):
         data.update(self.fields())
         self.obj = drawing_annot.add_annotation(self.page, data, view)
         self.clear_overlay()
-        self.say("Choose the revision, then OK.")
+        self.say(tr("Choose the revision, then OK."))
         self.schedule()
         return True
 
@@ -1388,17 +1407,17 @@ class HoleNotePanel(AnnotationPanel):
     does: Esc or OK keeps what was placed, Cancel takes it away."""
 
     kind = "holenote"
-    title = "Hole and Thread Note"
+    title = tr("Hole and Thread Note")
     icon = "dw_text"
-    first_hint = "Click the edge of a hole (a circle) on a view."
-    place_hint = "Click where the note goes."
+    first_hint = tr("Click the edge of a hole (a circle) on a view.")
+    place_hint = tr("Click where the note goes.")
 
     def build(self, data):
         self.made = 0
         self.shown = QtWidgets.QLabel("\n".join(data.get("text") or []))
         self.shown.setObjectName("Fission180HoleNoteText")
         self.shown.setWordWrap(True)
-        self.layout.addRow("Note", self.shown)
+        self.layout.addRow(tr("Note"), self.shown)
 
     def on_press(self, point, event):
         if self.obj is not None:
@@ -1437,7 +1456,7 @@ class HoleNotePanel(AnnotationPanel):
         self.message.setText("")
         self.clear_overlay()
         self.shown.setText("\n".join(drawing_annot.annotation_data(note).get("text") or []))
-        self.say("The note is placed. Click the next hole, or Enter / Esc to finish.")
+        self.say(tr("The note is placed. Click the next hole, or Enter / Esc to finish."))
         self.schedule()
         return True
 
@@ -1470,15 +1489,15 @@ class EdgeExtensionPanel(DrawingPanel):
     """Fusion's Edge Extension: click two straight edges; thin lines extend them to where
     they meet (a rounded corner's sharp corner) and a point there takes dimensions."""
 
-    title = "Edge Extension"
+    title = tr("Edge Extension")
     icon = "dw_centerline"
 
     def __init__(self, page):
-        super().__init__(page, "Edge Extension")
+        super().__init__(page, tr("Edge Extension"))
         self.first = None
         self.made = 0
         self.finish_layout()
-        self.say("Click the first of two straight edges.")
+        self.say(tr("Click the first of two straight edges."))
 
     def on_press(self, point, event):
         view, name, _local = pick_at(
@@ -1486,12 +1505,12 @@ class EdgeExtensionPanel(DrawingPanel):
         )
         info = drawing.edge_info(view, name) if view is not None and name else None
         if info is None or info["kind"] != "line":
-            self.message.setText("Click a straight edge.")
+            self.message.setText(tr("Click a straight edge."))
             return True
         self.message.setText("")
         if self.first is None or not drawing.same(self.first[0], view):
             self.first = (view, name)
-            self.say("Click the second edge.")
+            self.say(tr("Click the second edge."))
             return True
         try:
             drawing.add_edge_extension(view, self.first[1], name)
@@ -1502,7 +1521,7 @@ class EdgeExtensionPanel(DrawingPanel):
         self.made += 1
         view.requestPaint()
         self.schedule()
-        self.say("Edges extended. Click two more edges, or Enter / Esc.")
+        self.say(tr("Edges extended. Click two more edges, or Enter / Esc."))
         return True
 
     def escape(self):
@@ -1518,8 +1537,8 @@ class _Command(drawing_ui._Base):
 
 
 class EditDimensionCommand(drawing_ui._Base):
-    title = "Edit Dimension"
-    tip = "The Dimension dialog of the selected dimension (or double-click it)"
+    title = tr("Edit Dimension")
+    tip = tr("The Dimension dialog of the selected dimension (or double-click it)")
     icon = "dw_dimension"
 
     def run(self):
@@ -1528,98 +1547,98 @@ class EditDimensionCommand(drawing_ui._Base):
             return
         dims = [o for o in _selected_on(page) if o.TypeId == drawing.DIMENSION]
         if len(dims) != 1:
-            commands.tell("Select one dimension on the sheet (or double-click it).")
+            commands.tell(tr("Select one dimension on the sheet (or double-click it)."))
             return
         edit(dims[0])
 
 
 class OrdinateCommand(_Command):
-    title = "Ordinate Dimension"
-    tip = "Distances from one origin, each value at the end of a leader"
+    title = tr("Ordinate Dimension")
+    tip = tr("Distances from one origin, each value at the end of a leader")
     icon = "dw_dimension"
     panel = OrdinatePanel
 
 
 class BaselineCommand(_Command):
-    title = "Baseline Dimension"
-    tip = "Dimensions from one end of an existing dimension, stacked"
+    title = tr("Baseline Dimension")
+    tip = tr("Dimensions from one end of an existing dimension, stacked")
     icon = "dw_dimension"
     panel = BaselinePanel
 
 
 class ChainCommand(_Command):
-    title = "Chain Dimension"
-    tip = "Dimensions one after the other, on the line of an existing dimension"
+    title = tr("Chain Dimension")
+    tip = tr("Dimensions one after the other, on the line of an existing dimension")
     icon = "dw_dimension"
     panel = ChainPanel
 
 
 class ArcLengthCommand(_Command):
-    title = "Arc Length Dimension"
-    tip = "The length along an arc"
+    title = tr("Arc Length Dimension")
+    tip = tr("The length along an arc")
     icon = "dw_dimension"
     panel = ArcLengthPanel
 
 
 class LeaderCommand(_Command):
-    title = "Leader"
-    tip = "An arrow on an edge and a note"
+    title = tr("Leader")
+    tip = tr("An arrow on an edge and a note")
     icon = "dw_text"
     panel = LeaderPanel
 
 
 class WeldCommand(_Command):
-    title = "Welding Symbol"
-    tip = "A weld's type, side, size and length on its joint"
+    title = tr("Welding Symbol")
+    tip = tr("A weld's type, side, size and length on its joint")
     icon = "dw_symbol"
     panel = WeldPanel
 
 
 class RevisionMarkerCommand(_Command):
-    title = "Revision Marker"
-    tip = "A triangle with a revision letter next to what changed"
+    title = tr("Revision Marker")
+    tip = tr("A triangle with a revision letter next to what changed")
     icon = "dw_symbol"
     panel = RevisionMarkerPanel
 
 
 class RevisionCloudCommand(_Command):
-    title = "Revision Cloud"
-    tip = "A cloud round what changed, with its revision's letter"
+    title = tr("Revision Cloud")
+    tip = tr("A cloud round what changed, with its revision's letter")
     icon = "dw_symbol"
     panel = RevisionCloudPanel
 
 
 class HoleNoteCommand(_Command):
-    title = "Hole and Thread Note"
-    tip = "What a hole or thread is (size, depth, thread, count), on its edge"
+    title = tr("Hole and Thread Note")
+    tip = tr("What a hole or thread is (size, depth, thread, count), on its edge")
     icon = "dw_text"
     panel = HoleNotePanel
 
 
 class FeatureControlCommand(_Command):
-    title = "Feature Control Frame"
-    tip = "A geometric tolerance (GD&T) with its datums"
+    title = tr("Feature Control Frame")
+    tip = tr("A geometric tolerance (GD&T) with its datums")
     icon = "dw_symbol"
     panel = FeatureControlPanel
 
 
 class DatumCommand(_Command):
-    title = "Datum Identifier"
-    tip = "A datum letter on a feature's edge"
+    title = tr("Datum Identifier")
+    tip = tr("A datum letter on a feature's edge")
     icon = "dw_symbol"
     panel = DatumPanel
 
 
 class SurfaceTextureCommand(_Command):
-    title = "Surface Texture"
-    tip = "A surface finish symbol (roughness, lay)"
+    title = tr("Surface Texture")
+    tip = tr("A surface finish symbol (roughness, lay)")
     icon = "dw_symbol"
     panel = SurfaceTexturePanel
 
 
 class EdgeExtensionCommand(_Command):
-    title = "Edge Extension"
-    tip = "Extend two edges to where they meet (a rounded corner's sharp corner)"
+    title = tr("Edge Extension")
+    tip = tr("Extend two edges to where they meet (a rounded corner's sharp corner)")
     icon = "dw_centerline"
     panel = EdgeExtensionPanel
 

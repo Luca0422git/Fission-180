@@ -54,6 +54,7 @@ from .extrude import (
 )
 from . import change_log
 from .piecewise import in_pieces
+from .i18n import known_text, tjoin, tr
 
 WARNING = "Fission180Warning"  # timeline_ops.WARNING: the timeline shows it in yellow
 USED_UP = bodies.USED_UP  # a cut that takes all of a body: the body is used up (hidden)
@@ -197,7 +198,7 @@ def lead_tool(lead):
     if kind == "loft":
         profiles, rails, centerline, options = module.read(lead)
         return module.tool_shape(profiles, rails, centerline, options)
-    raise ExtrudeError("%s cannot act on other bodies." % lead.Label)
+    raise ExtrudeError(tr("{step} cannot act on other bodies.", step=lead.Label))
 
 
 def bodies_in_way(doc, tool, lead=None):
@@ -710,23 +711,27 @@ def left_in_component(body, meets, lead=None):
             return ""
         home = components.container_of(body)
         if home is None:
-            return "%s is in the design itself, outside the active component. Activate the design to join to it." % body.Label
-        return "%s is in the component %s. Activate it to join to it." % (body.Label, home.Label)
+            return tr("{body} is in the design itself, outside the active component. Activate the design to join to it.", body=body.Label)
+        return tr("{body} is in the component {component}. Activate it to join to it.", body=body.Label, component=home.Label)
     except Exception as exc:
         warn("the component of the face picked: %s" % exc)
         return ""
 
 
-def row_text(labels, operation, passes, elsewhere=""):
+def row_text(labels, operation, passes, elsewhere="", hidden=False):
     """The words under the row of bodies: their names, or that there is none (`passes`: what a Cut says then), and
-    left_in_component()'s sentence."""
+    left_in_component()'s sentence. `hidden`: it does reach hidden bodies."""
     from .extrude_bodies_core import names_text
 
     if labels:
         return names_text(labels) + ("\n" + elsewhere if elsewhere else "")
     if operation != "join":
         return passes
-    return elsewhere + " A new body is made." if elsewhere else "Touches no body: a new body is made."
+    if elsewhere:
+        return tjoin(" ", [elsewhere, tr("A new body is made.")])
+    if hidden:
+        return tr("Touches no shown body: a new body is made.")
+    return tr("Touches no body: a new body is made.")
 
 
 def participants_of(feature, doc, options, tool_fn):
@@ -813,6 +818,18 @@ def participants_for(feature, profiles, options):
     return sorted(result, key=lambda b: b.ID)
 
 
+# What a step is called in "The {what} does not go through any body" (the other shapes: their dialogs' titles).
+_WHAT = {
+    "extrusion": tr("extrusion"),
+    "revolve": tr("revolve", about="noun: the solid a Revolve makes"),
+    "sweep": tr("sweep", about="noun: the solid a Sweep makes"),
+    "loft": tr("loft", about="noun: the solid a Loft makes"),
+    "pipe": tr("pipe", about="noun: the solid a Pipe makes"),
+    "part": tr("part", about="noun: the solid a script makes"),
+    "shape": tr("shape", about="noun: the solid a step makes"),
+}
+
+
 def nothing_touched(options, what="extrusion", doc=None, hidden=None):
     """Why a Cut or Intersect that goes through no body is refused. `hidden`: the names of
     the hidden bodies the step reaches (hidden_reached); without it, with `doc`, every
@@ -822,6 +839,7 @@ def nothing_touched(options, what="extrusion", doc=None, hidden=None):
     right in it; Fusion also leaves hidden bodies out of the bodies to cut, Autodesk Extrude
     reference: "Auto-Select re-computes the bodies to cut based on the current visibility
     state")."""
+    what = _WHAT.get(what, what)
     if hidden is None:
         hidden = hidden_solids(doc) if doc is not None else []
     note = hidden_note(hidden, options["operation"])
@@ -830,10 +848,10 @@ def nothing_touched(options, what="extrusion", doc=None, hidden=None):
     # (fix-10) not "does not go through any body, change the profile": it may go right
     # through a hidden one, and showing that is the way out
     if options["operation"] == "intersect":
-        text = "The %s goes through no shown body, so Intersect would leave nothing." % what
+        text = tr("The {what} goes through no shown body, so Intersect would leave nothing.", what=what)
     else:
-        text = "The %s goes through no shown body, so it cuts nothing." % what
-    return "%s %s" % (text, note)
+        text = tr("The {what} goes through no shown body, so it cuts nothing.", what=what)
+    return tjoin(" ", [text, note])
 
 
 def hidden_note(names, operation):
@@ -891,19 +909,19 @@ def _nothing_touched(options, what="extrusion"):
         # a revolve, sweep or loft
         if options["operation"] == "intersect":
             return (
-                "The %s does not go through any body, so Intersect would leave nothing. "
-                "Change the profile or the operation." % what
+                tr("The {what} does not go through any body, so Intersect would leave nothing. "
+                "Change the profile or the operation.", what=what)
             )
         return (
-            "The %s does not go through any body, so it cuts nothing. Change the profile, "
-            "or use Join or New Body." % what
+            tr("The {what} does not go through any body, so it cuts nothing. Change the profile, "
+            "or use Join or New Body.", what=what)
         )
     if options["operation"] == "intersect":
         return (
-            "The extrusion does not go through any body, so Intersect would leave nothing. "
-            "Change the distance or the direction."
+            tr("The extrusion does not go through any body, so Intersect would leave nothing. "
+            "Change the distance or the direction.")
         )
-    return "The cut does not go through any body. Flip it, change the distance or the " "direction."
+    return tr("The cut does not go through any body. Flip it, change the distance or the direction.")
 
 
 def step_times(doc):
@@ -1674,7 +1692,7 @@ def tool_prism(profiles, options, reach=()):
     faces = global_faces(profiles)
     wires = global_wires(profiles) if options["thin"] else []
     if not faces and not wires:
-        raise ExtrudeError("The profile has no closed area to extrude.")
+        raise ExtrudeError(tr("The profile has no closed area to extrude."))
     normal = profile_normal(profiles)
     sign = _sign1(profiles, options)
     distance = float(options["distance"])
@@ -1705,7 +1723,7 @@ def tool_prism(profiles, options, reach=()):
         return None if found is None else tuple(_to_global(one, ref[0]) for one in found)
 
     spec = {
-        "side_type": {"one_side": "One side", "two_sides": "Two sides", "symmetric": "Symmetric"}[
+        "side_type": {"one_side": "One side", "two_sides": "Two sides", "symmetric": "Symmetric"}[  # no-tr
             options["direction"]
         ],
         "reversed": sign < 0,
@@ -2117,17 +2135,18 @@ class ExtrudeFollower:
             bodies.pass_through(obj)
             body = owner_body(obj)
             raise ExtrudeError(
-                "The extrude cannot be applied to %s: %s"
-                % (body.Label if body is not None else "this body", exc)
+                tr("The extrude cannot be applied to {body}: {error}", body=body.Label, error=str(exc))
+                if body is not None
+                else tr("The extrude cannot be applied to this body: {error}", error=str(exc))
             )
 
     def _build(self, obj):
         base = obj.BaseFeature
         body = owner_body(obj)
-        label = body.Label if body is not None else "this body"
+        label = body.Label if body is not None else tr("this body", about="in place of a body's name")
         _set_used_up(obj, False)
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
-            raise ExtrudeError("%s has no solid here for the extrude to act on." % label)
+            raise ExtrudeError(tr("{body} has no solid here for the extrude to act on.", body=label))
         lead = lead_of(obj)
         if lead is None or _off(lead) or _failed(lead) or getattr(obj, "Suppressed", False):
             # No lead any more (deleted), or it is off: the body stays as it was.
@@ -2139,8 +2158,7 @@ class ExtrudeFollower:
         if shape is None:
             if obj.Operation == "Intersect":
                 raise ExtrudeError(
-                    "%s does not overlap the extrusion, so Intersect would leave nothing of it."
-                    % label
+                    tr("{body} does not overlap the extrusion, so Intersect would leave nothing of it.", body=label)
                 )
             # The cut takes all of the body: it is used up, like a Combine's tool body
             # (hidden, out of the browser, back when the extrude is undone, suppressed or
@@ -2150,7 +2168,7 @@ class ExtrudeFollower:
             _set_note(obj, "")
             _set_used_up(obj, True)
             return
-        _set_note(obj, "" if reaches else "The extrusion no longer reaches %s; it stays as it was." % label)
+        _set_note(obj, "" if reaches else tr("The extrusion no longer reaches {body}; it stays as it was.", body=label))
         obj.Shape = bodies.to_local(shape, body)
 
     def dumps(self):
@@ -2499,7 +2517,7 @@ def sync_followers(lead, participants, options, old=None):
                 tools.append(body.Tip)
         if list(merge.Tools) != tools:
             merge.Tools = tools
-        label = "%s (merge)" % lead.Label
+        label = "%s (merge)" % lead.Label  # no-tr
         if merge.Label != label:
             merge.Label = label
     _save_bodies(lead, participants)
@@ -2549,10 +2567,10 @@ def follower_problem(lead):
             except Exception:
                 text = ""
             # The follower's own messages name the body already.
-            return "error", text or ("%s could not be changed." % where)
+            return "error", text or tr("{body} could not be changed.", body=where)
         note = getattr(obj, WARNING, "")
         if note:
-            return "warning", note
+            return "warning", known_text(note)
     return "", ""
 
 

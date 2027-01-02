@@ -31,6 +31,7 @@ start, feeds in mm/s).
 """
 
 import math
+from .i18n import tr
 
 EPS = 1e-6
 CLOSE = 1e-3  # mm: a loop ends where it began
@@ -492,8 +493,10 @@ def offset_back(loop, rt, free_left):
             rho = m.radius() + (rt if centre_free else -rt)
             if rho < -1e-4:
                 raise LeadError(
-                    "a curve of the contour is tighter than the tool: In control cannot be "
-                    "written for it"
+                    tr(
+                        "a curve of the contour is tighter than the tool: In control cannot be "
+                        "written for it"
+                    )
                 )
             if rho < 1e-4:
                 out.append(["corner", m])  # (a corner the centre path rounded)
@@ -521,18 +524,20 @@ def offset_back(loop, rt, free_left):
             ua, ub = a.tangent(), b.tangent()
             den = _cross(ua, ub)
             if abs(den) < 1e-9:
-                raise LeadError("two straight moves of the contour do not meet")
+                raise LeadError(tr("two straight moves of the contour do not meet"))
             w = _sub(b.start, a.start)
             ta = _cross(w, ub) / den
             meet = _add(a.start, ua, ta)
             if _len(_sub(meet, a.end)) > 4.0 * rt + 1.0:
-                raise LeadError("a corner of the contour could not be found again")
+                raise LeadError(tr("a corner of the contour could not be found again"))
             a.end = meet + (a.end[2],)
             b.start = meet + (b.start[2],)
             continue
         raise LeadError(
-            "the contour has a sharp corner beside a curve, which In control cannot be "
-            "written for yet"
+            tr(
+                "the contour has a sharp corner beside a curve, which In control cannot be "
+                "written for yet"
+            )
         )
     result = []
     here = None
@@ -592,19 +597,25 @@ def add_leads(gcode, spec):
     writes_comp = comp in COMP_TYPES
     if writes_comp and not (want_in and want_out):
         raise LeadError(
-            "compensation %s needs both the Lead-In and the Lead-Out (Linking tab): the "
-            "machine turns it on along the lead-in and off along the lead-out" % _comp_title(comp)
+            tr(
+                "compensation {type} needs both the Lead-In and the Lead-Out (Linking tab): the "
+                "machine turns it on along the lead-in and off along the lead-out",
+                type=_comp_title(comp),
+            )
         )
     if writes_comp and linear <= EPS:
         raise LeadError(
-            "compensation %s needs a Linear Lead-In Distance (Linking tab): the machine turns "
-            "it on along a straight move" % _comp_title(comp)
+            tr(
+                "compensation {type} needs a Linear Lead-In Distance (Linking tab): the machine turns "
+                "it on along a straight move",
+                type=_comp_title(comp),
+            )
         )
     items = read(gcode)
     found = passes(items)
     if not found or not (want_in or want_out):
         if writes_comp:
-            raise LeadError("no contour pass was found to put the compensation on")
+            raise LeadError(tr("no contour pass was found to put the compensation on"))
         return gcode, None, []
     warnings = []
     ramp_spec = spec.get("ramp")  # {"kind", "angle", "size", "feed"}: down by a ramp
@@ -625,8 +636,11 @@ def add_leads(gcode, spec):
         if not closed:
             if writes_comp:
                 raise LeadError(
-                    "the contour does not close, and compensation %s is for a closed one: use "
-                    "Compensation Type In computer (Passes tab)" % _comp_title(comp)
+                    tr(
+                        "the contour does not close, and compensation {type} is for a closed one: use "
+                        "Compensation Type In computer (Passes tab)",
+                        type=_comp_title(comp),
+                    )
                 )
             if spec.get("free") and all(isinstance(m, Move) for m in loop):
                 led, small = _open_leads(loop, spec, z)
@@ -635,7 +649,7 @@ def add_leads(gcode, spec):
                 if small and small not in warnings:
                     warnings.append(small)
                 continue
-            warnings.append("A pass that does not close has no lead-in or lead-out.")
+            warnings.append(tr("A pass that does not close has no lead-in or lead-out."))
             for seq in (path_out,) + ((prog_out,) if prog_out is not None else ()):
                 seq.extend(head + [plunge] + loop)
             continue
@@ -680,12 +694,15 @@ def add_leads(gcode, spec):
         if made is None:
             if writes_comp:
                 raise LeadError(
-                    "the lead-in or lead-out does not fit beside this contour (Lead Radius %s "
-                    "mm, Linear %s mm): make them smaller, or use compensation In computer"
-                    % (_short(radius), _short(linear))
+                    tr(
+                        "the lead-in or lead-out does not fit beside this contour (Lead Radius {radius} "
+                        "mm, Linear {linear} mm): make them smaller, or use compensation In computer",
+                        radius=_short(radius),
+                        linear=_short(linear),
+                    )
                 )
             warnings.append(
-                "The lead-in and lead-out do not fit beside this contour: they were left out."
+                tr("The lead-in and lead-out do not fit beside this contour: they were left out.")
             )
             lin, lout = [], []
             r_used = l_used = 0.0
@@ -693,8 +710,10 @@ def add_leads(gcode, spec):
             r_used, l_used, lin, lout = made
             if r_used < radius - EPS and number == 0:
                 warnings.append(
-                    "The leads were made smaller (radius %s mm) to fit beside this contour."
-                    % _short(r_used)
+                    tr(
+                        "The leads were made smaller (radius {radius} mm) to fit beside this contour.",
+                        radius=_short(r_used),
+                    )
                 )
         if not want_in:
             lin = []
@@ -722,8 +741,10 @@ def add_leads(gcode, spec):
             body = offset_back(loop, rt, free_left)
             if not check_offset(loop, body, rt):
                 raise LeadError(
-                    "the contour for the machine's compensation could not be checked "
-                    "against the toolpath; use compensation In computer"
+                    tr(
+                        "the contour for the machine's compensation could not be checked "
+                        "against the toolpath; use compensation In computer"
+                    )
                 )
             pin, pout = lead_moves(
                 body[0].start[:2], t, n, z, r_used, sweep, l_used, arc_cmd, lead_feed, out_feed
@@ -792,11 +813,13 @@ def _open_leads(path, spec, z):
             if radius > 0.05 and _on_free_side(made, path, left):
                 out = made + out if there else out + made
                 if attempt:
-                    said = "The leads were made smaller to fit beside this contour."
+                    said = tr("The leads were made smaller to fit beside this contour.")
                 break
             radius, linear = radius * 0.5, linear * 0.5
         else:
-            said = "The lead-in and lead-out do not fit beside this contour: they were left out."
+            said = tr(
+                "The lead-in and lead-out do not fit beside this contour: they were left out."
+            )
     return out, said
 
 
@@ -834,7 +857,9 @@ def _ramp_for(spec, lin, n, start, poly, free_inside, arc_cmd):
 
             return made, []
         size *= 0.5
-    return None, ["The ramp does not fit beside this contour: the tool goes straight down there."]
+    return None, [
+        tr("The ramp does not fit beside this contour: the tool goes straight down there.")
+    ]
 
 
 def _here(head, plunge, number, lift, done):
@@ -936,7 +961,11 @@ def _control_ends(lin, lout, p0, t, n, z, radius, sweep, linear, arc_cmd):
 
 
 def _comp_title(comp):
-    return {"control": "In control", "wear": "Wear", "inverse_wear": "Inverse wear"}.get(comp, comp)
+    return {
+        "control": tr("In control"),
+        "wear": tr("Wear", about="cutter compensation type"),
+        "inverse_wear": tr("Inverse wear"),
+    }.get(comp, comp)
 
 
 def _short(v):
@@ -951,12 +980,14 @@ def _short(v):
 # Marlin, Smoothieware, RepRapFirmware).
 COMP_POSTS = ("linuxcnc", "mach3_mach4", "fanuc")
 NO_COMP = {
-    "grbl": "Grbl has no cutter compensation (G41 / G42)",
-    "marlin": "Marlin has no cutter compensation (G41 / G42)",
-    "smoothie": "Smoothieware has no cutter compensation (G41 / G42)",
-    "rrf": "RepRapFirmware has no cutter compensation (G41 / G42)",
-    "centroid": "FreeCAD's Centroid post processor leaves out the D register of G41 / G42",
-    "refactored_masso_g3": "FreeCAD's Masso G3 post processor leaves out the D register of G41 / G42",
+    "grbl": tr("Grbl has no cutter compensation (G41 / G42)"),
+    "marlin": tr("Marlin has no cutter compensation (G41 / G42)"),
+    "smoothie": tr("Smoothieware has no cutter compensation (G41 / G42)"),
+    "rrf": tr("RepRapFirmware has no cutter compensation (G41 / G42)"),
+    "centroid": tr("FreeCAD's Centroid post processor leaves out the D register of G41 / G42"),
+    "refactored_masso_g3": tr(
+        "FreeCAD's Masso G3 post processor leaves out the D register of G41 / G42"
+    ),
 }
 
 
@@ -965,7 +996,7 @@ def post_refusal(post):
     control (None when it can)."""
     if post in COMP_POSTS:
         return None
-    return NO_COMP.get(post, "this post processor was not checked with cutter compensation")
+    return NO_COMP.get(post, tr("this post processor was not checked with cutter compensation"))
 
 
 def _code_words(line):
@@ -1030,40 +1061,56 @@ def check_comp(lines):
         if turn_on:
             if "D" not in params:
                 problems.append(
-                    "Line %d turns cutter compensation on (%s) without a D register."
-                    % (line, turn_on[0])
+                    tr(
+                        "Line {line} turns cutter compensation on ({command}) without a D register.",
+                        line=line,
+                        command=turn_on[0],
+                    )
                 )
             if motion != ["G1"] or not xy:
                 problems.append(
-                    "Line %d turns cutter compensation on without a straight move (G1) in X or Y."
-                    % line
+                    tr(
+                        "Line {line} turns cutter compensation on without a straight move (G1) in X or Y.",
+                        line=line,
+                    )
                 )
             if on is not None:
                 problems.append(
-                    "Line %d turns cutter compensation on again before it was turned off (G40)."
-                    % line
+                    tr(
+                        "Line {line} turns cutter compensation on again before it was turned off (G40).",
+                        line=line,
+                    )
                 )
             on = line
             continue
         if "G40" in codes:
             if on is not None and (motion != ["G1"] or not xy):
                 problems.append(
-                    "Line %d turns cutter compensation off without a straight move (G1) in X or Y."
-                    % line
+                    tr(
+                        "Line {line} turns cutter compensation off without a straight move (G1) in X or Y.",
+                        line=line,
+                    )
                 )
             on = None
             continue
         if on is None:
             continue
         if "G0" in motion and (xy or "Z" in params):
-            problems.append("Line %d moves at rapid speed with cutter compensation on." % line)
+            problems.append(
+                tr("Line {line} moves at rapid speed with cutter compensation on.", line=line)
+            )
         if any(c in ("G73", "G81", "G82", "G83", "G85") for c in codes):
-            problems.append("Line %d drills with cutter compensation on." % line)
+            problems.append(tr("Line {line} drills with cutter compensation on.", line=line))
         if any(c in ("M6", "M2", "M30") for c in codes):
             problems.append(
-                "Line %d changes the tool or ends the program with cutter compensation on." % line
+                tr(
+                    "Line {line} changes the tool or ends the program with cutter compensation on.",
+                    line=line,
+                )
             )
             on = None
     if on is not None:
-        problems.append("Cutter compensation turned on at line %d is never turned off (G40)." % on)
+        problems.append(
+            tr("Cutter compensation turned on at line {line} is never turned off (G40).", line=on)
+        )
     return problems

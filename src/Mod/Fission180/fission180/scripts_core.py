@@ -15,11 +15,13 @@ import importlib
 import os
 import re
 import sys
+from .find_words import fits
+from .i18n import tr
 
 SCRIPT_EXTENSIONS = (".FCMacro", ".py")
 SCRIPT = "script"
 ADDIN = "addin"
-KIND_TITLES = {SCRIPT: "Script", ADDIN: "Add-In"}
+KIND_TITLES = {SCRIPT: tr("Script"), ADDIN: tr("Add-In")}
 NAME_MAX = 60
 
 
@@ -119,21 +121,21 @@ def check_name(name, kind, taken=()):
     """The cleaned name of a new script or add-in; ScriptError says what is wrong."""
     name = (name or "").strip()
     if not name:
-        raise ScriptError("Give it a name.")
+        raise ScriptError(tr("Give it a name."))
     if len(name) > NAME_MAX:
-        raise ScriptError("The name is too long (at most %d characters)." % NAME_MAX)
+        raise ScriptError(tr("The name is too long (at most {count} characters).", count=NAME_MAX))
     if kind == ADDIN:
         if not re.match(r"^[A-Za-z][A-Za-z0-9_]*$", name):
             raise ScriptError(
-                "An add-in's name starts with a letter and has only letters, digits and _ "
-                "(it is a Python module)."
+                tr("An add-in's name starts with a letter and has only letters, digits and _ "
+                "(it is a Python module).")
             )
     elif not re.match(r"^[A-Za-z][A-Za-z0-9_ \-]*$", name):
         raise ScriptError(
-            "A script's name starts with a letter and has only letters, digits, spaces, - and _."
+            tr("A script's name starts with a letter and has only letters, digits, spaces, - and _.")
         )
     if name.lower() in {t.lower() for t in taken}:
-        raise ScriptError("There is already one called %s." % name)
+        raise ScriptError(tr("There is already one called {name}.", name=name))
     return name
 
 
@@ -214,13 +216,11 @@ def startup_order(entries, keys):
 
 def matches(entry, text):
     """The filter box: every word of `text` in the entry's name (case ignored)."""
-    words = (text or "").lower().split()
-    name = entry["name"].lower()
-    return all(w in name for w in words)
+    return fits(text or "", entry["name"])
 
 
 def short_error(exc_text, limit=300):
     """The last line of a traceback (what went wrong), shortened for the dialog."""
     lines = [line for line in (exc_text or "").strip().splitlines() if line.strip()]
-    text = lines[-1].strip() if lines else "unknown error"
-    return text if len(text) <= limit else text[: limit - 1] + "…"
+    text = lines[-1].strip() if lines else tr("unknown error")
+    return text if len(text) <= limit else text[: limit - 1] + "…"  # stays-english

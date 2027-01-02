@@ -24,27 +24,28 @@ from .neon_scene_core import Live
 from . import pointer
 from .number_box import NumberBox, WholeBox
 from . import typed_number
+from .i18n import known_text, tjoin, tr, trn
 
 # Tests put a function(kind) -> path here instead of the file dialog.
 FILE_PICKER = None
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 
 FILTERS = {
-    "mesh": "Mesh files (*.stl *.obj *.3mf *.ply *.fbx *.usdz *.usda *.usdc *.usd *.STL *.OBJ *.3MF "
-    "*.PLY *.FBX *.USDZ *.USDA *.USDC *.USD);;All files (*)",
-    "step": "STEP, IGES and SAT files (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat "
+    "mesh": tr("Mesh files (*.stl *.obj *.3mf *.ply *.fbx *.usdz *.usda *.usdc *.usd *.STL *.OBJ *.3MF "
+    "*.PLY *.FBX *.USDZ *.USDA *.USDC *.USD);;All files (*)"),
+    "step": tr("STEP, IGES and SAT files (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat "
     "*.SAT);;Partdown designs (*.zip *.asm *.part *.asm.txt *.part.txt);;"
-    "All files (*)",
-    "svg": "SVG files (*.svg *.SVG);;All files (*)",
-    "dxf": "DXF and DWG files (*.dxf *.DXF *.dwg *.DWG);;All files (*)",
-    "image": "Images (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff);;All files (*)",
+    "All files (*)"),
+    "svg": tr("SVG files (*.svg *.SVG);;All files (*)"),
+    "dxf": tr("DXF and DWG files (*.dxf *.DXF *.dwg *.DWG);;All files (*)"),
+    "image": tr("Images (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff);;All files (*)"),
 }
 TITLES = {
-    "mesh": "Insert Mesh",
-    "step": "Insert STEP",
-    "svg": "Insert SVG",
-    "dxf": "Insert DXF",
-    "image": "Insert Canvas",
+    "mesh": tr("Insert Mesh"),
+    "step": tr("Insert STEP"),
+    "svg": tr("Insert SVG"),
+    "dxf": tr("Insert DXF"),
+    "image": tr("Insert Canvas"),
 }
 INFO_STYLE = "color: #9fb3c8;"
 GUIDE = Live((0.98, 0.84, 0.25), "hot")  # Calibrate's line between the two points
@@ -210,7 +211,7 @@ class _InsertPanel(taskui.Panel):
         try:
             fn(*args)
         except insert.InsertError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
 
@@ -263,7 +264,7 @@ class _InsertPanel(taskui.Panel):
         if obj is None:
             return
         text = preview.failure(obj)
-        self.message.setText(("⚠ " + _plain(text)) if text else "")
+        self.message.setText(("⚠ " + known_text(_plain(text))) if text else "")
 
     def cleanup(self):
         for guard in self.guards:
@@ -329,7 +330,7 @@ class _PlanePick:
             self._picked(target)
         elif Gui.Selection.getSelectionEx():
             Gui.Selection.clearSelection()
-            commands.tell("Click a flat face or one of the origin planes.")
+            commands.tell(tr("Click a flat face or one of the origin planes."))
 
     def _picked(self, target):
         if self.done:
@@ -340,7 +341,7 @@ class _PlanePick:
         try:
             self.on_pick(target)
         except insert.InsertError as exc:
-            self.panel.message.setText("⚠ %s" % exc)
+            self.panel.message.setText("⚠ %s" % str(exc))
         except Exception as exc:
             warn("%s: %s" % (self.panel.title, exc))
 
@@ -521,11 +522,11 @@ class _PlaneHandles:
         except ValueError as exc:
             doubtful = "can mean" in str(exc)
             self.message.setText(
-                "⚠ %s" % (exc if doubtful else "The scale is a number, like 2 or 0.5.")
+                "⚠ %s" % (str(exc) if doubtful else tr("The scale is a number, like 2 or 0.5."))
             )
             return
         if value <= 0:
-            self.message.setText("⚠ The scale must be more than 0.")
+            self.message.setText(tr("⚠ The scale must be more than 0."))
             return
         now = self.scale_value()
         if now > 0:
@@ -566,7 +567,7 @@ class _PlaneHandles:
         try:
             self.handles_moved()
         except insert.InsertError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
         except Exception as exc:
             warn("%s drag: %s" % (self.title, exc))
 
@@ -615,11 +616,11 @@ class InsertMeshPanel(_InsertPanel):
     X / Y / Z distance and angle, a move manipulator (arrows and turn handles, with the
     value box of the one in use, as Move's), Reset."""
 
-    title = "Insert Mesh"
+    title = tr("Insert Mesh")
     icon = "insert_mesh"
 
     def __init__(self, doc, path=None, feature=None):
-        super().__init__(doc, "Edit Insert Mesh" if feature is not None else "Insert Mesh")
+        super().__init__(doc, tr("Edit Insert Mesh") if feature is not None else tr("Insert Mesh"))
         self.editing = feature is not None
         self.triad = None
         self._start = None
@@ -649,23 +650,23 @@ class InsertMeshPanel(_InsertPanel):
             getattr(self.obj, "UnitType", unit),
             bool(getattr(self.obj, "FlipUp", False)),
         )
-        name = QtWidgets.QLabel(os.path.basename(path) if path else "(mesh body)")
+        name = QtWidgets.QLabel(os.path.basename(path) if path else tr("(mesh body)"))
         name.setToolTip(path)
-        self.layout.addRow(QtWidgets.QLabel("File"), name)
-        self.unit = self.combo("Unit Type", insert.UNIT_NAMES, unit, self._unit_changed)
+        self.layout.addRow(QtWidgets.QLabel(tr("File")), name)
+        self.unit = self.combo(tr("Unit Type"), insert.UNIT_NAMES, unit, self._unit_changed)
         self.flip = self.check(
-            "Flip Up Direction", bool(getattr(self.obj, "FlipUp", False)), self._flip_changed
+            tr("Flip Up Direction"), bool(getattr(self.obj, "FlipUp", False)), self._flip_changed
         )
-        self.button_row(("Center", self.center), ("Move to Ground", self.move_to_ground))
+        self.button_row((tr("Center", about="verb: put in the middle"), self.center), (tr("Move to Ground"), self.move_to_ground))
         position = self.obj.Placement.Base
         angles = insert.angles_of(self.obj.Placement)
-        self.x = self.number("X Distance", position.x, "mm", self._fields_changed)
-        self.y = self.number("Y Distance", position.y, "mm", self._fields_changed)
-        self.z = self.number("Z Distance", position.z, "mm", self._fields_changed)
-        self.ax = self.number("X Angle", angles[0], "deg", self._fields_changed)
-        self.ay = self.number("Y Angle", angles[1], "deg", self._fields_changed)
-        self.az = self.number("Z Angle", angles[2], "deg", self._fields_changed)
-        self.button_row(("Reset", self.reset))
+        self.x = self.number(tr("X Distance"), position.x, "mm", self._fields_changed)
+        self.y = self.number(tr("Y Distance"), position.y, "mm", self._fields_changed)
+        self.z = self.number(tr("Z Distance"), position.z, "mm", self._fields_changed)
+        self.ax = self.number(tr("X Angle"), angles[0], "deg", self._fields_changed)
+        self.ay = self.number(tr("Y Angle"), angles[1], "deg", self._fields_changed)
+        self.az = self.number(tr("Z Angle"), angles[2], "deg", self._fields_changed)
+        self.button_row((tr("Reset"), self.reset))
         self.finish_layout()
         self._describe()
         self._make_triad()
@@ -686,17 +687,15 @@ class InsertMeshPanel(_InsertPanel):
         try:
             info = insert.mesh_info(insert.kernel_copy(self.obj), self.obj, self._checked)
             size = info["size"]
-            text = "%d triangles, %s x %s x %s%s" % (
-                info["facets"],
-                _length(size[0]),  # (wave 7: in the design's units)
-                _length(size[1]),
-                _length(size[2]),
-                "; the mesh is not watertight (open edges)" if info["solid"] is False else "",
+            # (wave 7: in the design's units)
+            text = trn(
+                "{n} triangle, {size}",
+                "{n} triangles, {size}",
+                info['facets'], size=" x ".join(map(_length, size)),
             )
-            for more in (self.read_note, insert.size_hint(size)):
-                if more:
-                    text += "\n" + more
-            self.say(text)
+            if info["solid"] is False:
+                text = tjoin("; ", [text, tr("the mesh is not watertight (open edges)")])
+            self.say(tjoin("\n", [t for t in (text, self.read_note, insert.size_hint(size)) if t]))
         except Exception:
             pass
 
@@ -814,7 +813,7 @@ class InsertMeshPanel(_InsertPanel):
         try:
             value = field.parse(text.strip().lstrip("="))
         except ValueError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return
         self.message.setText("")
         field.take(value)
@@ -956,28 +955,28 @@ class ConvertMeshPanel(_InsertPanel):
     """Fusion's Convert Mesh: Body (a mesh body), Operation Parametric / Base Feature, Method
     Faceted / Prismatic. The solid body is built live; OK keeps it, the mesh body is hidden."""
 
-    title = "Convert Mesh"
+    title = tr("Convert Mesh")
     icon = "convert_mesh"
 
     def __init__(self, doc, mesh_obj=None, feature=None):
-        super().__init__(doc, "Edit Convert Mesh" if feature is not None else "Convert Mesh")
+        super().__init__(doc, tr("Edit Convert Mesh") if feature is not None else tr("Convert Mesh"))
         self.editing = feature is not None
         self.step = feature
         self.body = bodies.body_of(feature) if feature is not None else None
         self.mesh_obj = feature.Source if feature is not None else mesh_obj
         self._hidden = None
         self.fields = {}
-        self.field = hole_common.SelectionField(self, "body", "Select a mesh body")
+        self.field = hole_common.SelectionField(self, "body", tr("Select a mesh body"))
         self.fields["body"] = self.field
-        self.layout.addRow(QtWidgets.QLabel("Body"), self.field.widget)
+        self.layout.addRow(QtWidgets.QLabel(tr("Body")), self.field.widget)
         self.operation = self.combo(
-            "Operation",
+            tr("Operation"),
             insert.OPERATIONS,
-            "Parametric" if feature is None or feature.Parametric else "Base Feature",
+            insert.OPERATIONS[0 if feature is None or feature.Parametric else 1],
             self._changed,
         )
         self.method = self.combo(
-            "Method",
+            tr("Method"),
             insert.METHODS,
             feature.Method if feature is not None else "Prismatic",
             self._changed,
@@ -995,7 +994,7 @@ class ConvertMeshPanel(_InsertPanel):
         if self.mesh_obj is not None:
             self._set_mesh(self.mesh_obj)
         else:
-            self.say("Click the mesh body to convert.")
+            self.say(tr("Click the mesh body to convert."))
         Gui.Selection.clearSelection()
 
     # -- picking ------------------------------------------------------------------------
@@ -1006,7 +1005,7 @@ class ConvertMeshPanel(_InsertPanel):
         self._drop_step()
         self.mesh_obj = None
         self.field.set_text("")
-        self.say("Click the mesh body to convert.")
+        self.say(tr("Click the mesh body to convert."))
         self.schedule()
 
     def _selection_changed(self):
@@ -1026,7 +1025,7 @@ class ConvertMeshPanel(_InsertPanel):
             if found is None:
                 if other is not None:
                     commands.tell(
-                        "That is not a mesh body: click a mesh body (INSERT > Insert Mesh)."
+                        tr("That is not a mesh body: click a mesh body (INSERT > Insert Mesh).")
                     )
                 return
             self._set_mesh(found)
@@ -1052,11 +1051,17 @@ class ConvertMeshPanel(_InsertPanel):
         """What the dialog says about the mesh body (whether a big one has open edges is looked
         at in the background: _checked)."""
         info = insert.mesh_info(self.mesh_obj.Mesh, self.mesh_obj, self._checked)
-        note = "%d triangles" % info["facets"]
+        count = info["facets"]
         if info["facets"] > insert.FACET_WARNING:
-            note += ": a big mesh, the conversion can take a while"
+            note = trn(
+                "{n} triangle: a big mesh, the conversion can take a while",
+                "{n} triangles: a big mesh, the conversion can take a while",
+                count,
+            )
+        else:
+            note = trn("{n} triangle", "{n} triangles", count)
         if info["solid"] is False:
-            note += "; not watertight: repair the mesh first (MESH tab > Repair)"
+            note = tjoin("; ", [note, tr("not watertight: repair the mesh first (MESH tab > Repair)")])
         self.say(note)
 
     def _checked(self):
@@ -1134,7 +1139,7 @@ class ConvertMeshPanel(_InsertPanel):
     # -- finishing ----------------------------------------------------------------------
     def accept(self):
         if self.step is None:
-            self.message.setText("⚠ Click the mesh body to convert.")
+            self.message.setText(tr("⚠ Click the mesh body to convert."))
             return False
         self.doc.recompute()
         if "Invalid" in list(self.step.State):
@@ -1179,7 +1184,7 @@ class InsertCurvesPanel(_PlaneHandles, _InsertPanel):
 
     def __init__(self, doc, kind, path=None, sketch=None):
         self.kind = kind
-        self.title = "Insert SVG" if kind == "svg" else "Insert DXF"
+        self.title = tr("Insert SVG") if kind == "svg" else tr("Insert DXF")
         self.icon = "insert_svg" if kind == "svg" else "insert_dxf"
         self.angle_sign = -1.0 if kind == "svg" else 1.0
         super().__init__(doc, self.title)
@@ -1197,7 +1202,7 @@ class InsertCurvesPanel(_PlaneHandles, _InsertPanel):
             sum(len(edges) for _name, edges in raw) - sum(len(geos) for _name, geos in self.layers),
         )
         if not self.layers:
-            raise insert.InsertError("The file holds no curves that can go into a sketch.")
+            raise insert.InsertError(tr("The file holds no curves that can go into a sketch."))
         self.path = path
         self.sketches = {}  # layer name (or "*") -> (sketch, [geometry ids])
         self.made = []  # sketches this dialog created
@@ -1208,9 +1213,9 @@ class InsertCurvesPanel(_PlaneHandles, _InsertPanel):
         self._pending = False
         name = QtWidgets.QLabel(os.path.basename(path))
         name.setToolTip(path)
-        self.layout.addRow(QtWidgets.QLabel("File"), name)
+        self.layout.addRow(QtWidgets.QLabel(tr("File")), name)
         self.plane_label = QtWidgets.QLabel("")
-        self.layout.addRow(QtWidgets.QLabel("Plane"), self.plane_label)
+        self.layout.addRow(QtWidgets.QLabel(tr("Plane")), self.plane_label)
         self.units = None
         self.mode = None
         self.layer_list = None
@@ -1218,35 +1223,43 @@ class InsertCurvesPanel(_PlaneHandles, _InsertPanel):
             file_unit = insert.dxf_file_unit(path)
             self.file_unit = file_unit
             self.units = self.combo(
-                "Units", ["As in the file"] + insert.UNIT_NAMES, "As in the file", self.rebuild
+                tr("Units"), [tr("As in the file")] + insert.UNIT_NAMES, tr("As in the file"), self.rebuild
             )
             self.mode = self.combo(
-                "Insert Mode",
-                ["Single Sketch", "One Sketch per Layer"],
-                "Single Sketch",
+                tr("Insert Mode"),
+                [tr("Single Sketch"), tr("One Sketch per Layer")],
+                tr("Single Sketch"),
                 self._mode_changed,
             )
             self.layer_list = QtWidgets.QListWidget()
             for layer, geos in self.layers:
-                item = QtWidgets.QListWidgetItem("%s (%d curves)" % (layer, len(geos)))
+                item = QtWidgets.QListWidgetItem(trn(
+                    "{layer} ({n} curve)",
+                    "{layer} ({n} curves)",
+                    len(geos), layer=layer,
+                ))
                 item.setData(QtCore.Qt.UserRole, layer)
                 item.setFlags(item.flags() | QtCore.Qt.ItemIsUserCheckable)
                 item.setCheckState(QtCore.Qt.Checked)
                 self.layer_list.addItem(item)
             self.layer_list.setMaximumHeight(90)
             self.layer_list.itemChanged.connect(lambda *_: self.guarded(self.rebuild))
-            self.layout.addRow(QtWidgets.QLabel("DXF Layers"), self.layer_list)
-        self.dx = self.number("X Distance", 0.0, "mm", self.rebuild)
-        self.dy = self.number("Y Distance", 0.0, "mm", self.rebuild)
-        self.angle = self.number("Z Angle", 0.0, "deg", self.rebuild)
-        self.scale = self.spin("Scale Plane XY", 1.0, 0.0001, 100000.0, self.rebuild, 4, 0.1)
-        self.flip_h = self.check("Horizontal Flip", False, self.rebuild)
-        self.flip_v = self.check("Vertical Flip", False, self.rebuild)
+            self.layout.addRow(QtWidgets.QLabel(tr("DXF Layers")), self.layer_list)
+        self.dx = self.number(tr("X Distance"), 0.0, "mm", self.rebuild)
+        self.dy = self.number(tr("Y Distance"), 0.0, "mm", self.rebuild)
+        self.angle = self.number(tr("Z Angle"), 0.0, "deg", self.rebuild)
+        self.scale = self.spin(tr("Scale Plane XY"), 1.0, 0.0001, 100000.0, self.rebuild, 4, 0.1)
+        self.flip_h = self.check(tr("Horizontal Flip"), False, self.rebuild)
+        self.flip_v = self.check(tr("Vertical Flip"), False, self.rebuild)
         self.finish_layout()
         total = sum(len(geos) for _l, geos in self.layers)
         self.say(
-            "%d curves in %d layer%s"
-            % (total, len(self.layers), "" if len(self.layers) == 1 else "s")
+            trn(
+                "{count} curves in {n} layer",
+                "{count} curves in {n} layers",
+                len(self.layers),
+                count="%d" % total,
+            )
         )
         edited = sketch if sketch is not None and bodies.alive(sketch) else _edited_sketch()
         if edited is not None:
@@ -1259,7 +1272,7 @@ class InsertCurvesPanel(_PlaneHandles, _InsertPanel):
             if target is not None:
                 self._plane_picked(target)
             else:
-                self.plane_label.setText("Click a plane or a flat face")
+                self.plane_label.setText(tr("Click a plane or a flat face"))
                 self.pick = _PlanePick(self, self._plane_picked)
         Gui.Selection.clearSelection()
 
@@ -1267,7 +1280,7 @@ class InsertCurvesPanel(_PlaneHandles, _InsertPanel):
     def _use_sketch(self, sketch):
         self.body = bodies.body_of(sketch)
         self.target = sketch
-        self.plane_label.setText("Sketch: %s" % sketch.Label)
+        self.plane_label.setText(tr("Sketch: {name}", name=sketch.Label))
         self.sketches = {"*": (sketch, [])}
         if self.mode is not None:
             self.mode.setEnabled(False)  # the curves go into the open sketch
@@ -1410,10 +1423,10 @@ class InsertCurvesPanel(_PlaneHandles, _InsertPanel):
     # -- finishing ----------------------------------------------------------------------
     def accept(self):
         if self.target is None:
-            self.message.setText("⚠ Click a plane or a flat face first.")
+            self.message.setText(tr("⚠ Click a plane or a flat face first."))
             return False
         if not any(ids for _s, ids in self.sketches.values()):
-            self.message.setText("⚠ Nothing to insert: tick at least one layer.")
+            self.message.setText(tr("⚠ Nothing to insert: tick at least one layer."))
             return False
         sketches = [s for s, _ids in self.sketches.values() if bodies.alive(s)]
         reopen = (
@@ -1473,7 +1486,7 @@ def image_pixels(path):
     allow_big_pictures()
     image = QtGui.QImage(path)
     if image.isNull():
-        raise insert.InsertError("The image could not be read: %s" % os.path.basename(path))
+        raise insert.InsertError(tr("The image could not be read: {file}", file=os.path.basename(path)))
     return (image.width(), image.height())
 
 
@@ -1532,11 +1545,11 @@ class CanvasPanel(_PlaneHandles, _InsertPanel):
     Scale X / Y / Plane XY, and the manipulator at the picture's middle (arrows, turn and
     scale handles with value boxes)."""
 
-    title = "Canvas"
+    title = tr("Canvas")
     icon = "canvas"
 
     def __init__(self, doc, path=None, feature=None):
-        super().__init__(doc, "Edit Canvas" if feature is not None else "Canvas")
+        super().__init__(doc, tr("Edit Canvas") if feature is not None else tr("Canvas"))
         self.init_handles()
         self.editing = feature is not None
         self.obj = feature
@@ -1546,7 +1559,7 @@ class CanvasPanel(_PlaneHandles, _InsertPanel):
         if feature is None:
             self.pixels = image_pixels(path)
         else:
-            self.title = "Edit Canvas"
+            self.title = tr("Edit Canvas")
             self.form.setWindowTitle(self.title)
         self._view_restore = None
         if feature is not None:
@@ -1573,51 +1586,50 @@ class CanvasPanel(_PlaneHandles, _InsertPanel):
             )
         )
         shown = os.path.basename(path or (getattr(feature, "ImageFile", "") or ""))
-        self.layout.addRow(QtWidgets.QLabel("Image"), QtWidgets.QLabel(shown))
+        self.layout.addRow(QtWidgets.QLabel(tr("Image")), QtWidgets.QLabel(shown))
         self.plane_label = QtWidgets.QLabel("")
         if feature is None:
-            self.layout.addRow(QtWidgets.QLabel("Face"), self.plane_label)
+            self.layout.addRow(QtWidgets.QLabel(tr("Face")), self.plane_label)
         self.opacity = WholeBox()
         self.opacity.setRange(0, 100)
         self.opacity.setSuffix(" %")
         self.opacity.setValue(options["opacity"])
         self.opacity.setKeyboardTracking(False)
         self.opacity.valueChanged.connect(lambda *_: self.guarded(self.apply))
-        self.layout.addRow(QtWidgets.QLabel("Canvas Opacity"), self.opacity)
-        self.through = self.check("Display Through", options["display_through"], self.apply)
+        self.layout.addRow(QtWidgets.QLabel(tr("Canvas Opacity")), self.opacity)
+        self.through = self.check(tr("Display Through"), options["display_through"], self.apply)
         selectable = True
         if feature is not None:
             try:
                 selectable = bool(feature.ViewObject.Selectable)
             except Exception:
                 pass
-        self.selectable = self.check("Selectable", selectable, self.apply)
-        self.flip_h = self.check("Horizontal Flip", options["flip_h"], self.apply)
-        self.flip_v = self.check("Vertical Flip", options["flip_v"], self.apply)
-        self.dx = self.number("X Distance", options["dx"], "mm", self.apply)
-        self.dy = self.number("Y Distance", options["dy"], "mm", self.apply)
-        self.angle = self.number("Z Angle", options["angle"], "deg", self.apply)
-        self.scale_x = self.spin("Scale X", options["scale_x"], 0.0001, 100000.0, self.apply, 4)
-        self.scale_y = self.spin("Scale Y", options["scale_y"], 0.0001, 100000.0, self.apply, 4)
-        self.scale_xy = self.spin("Scale Plane XY", 1.0, 0.0001, 100000.0, self._scale_both, 4)
+        self.selectable = self.check(tr("Selectable"), selectable, self.apply)
+        self.flip_h = self.check(tr("Horizontal Flip"), options["flip_h"], self.apply)
+        self.flip_v = self.check(tr("Vertical Flip"), options["flip_v"], self.apply)
+        self.dx = self.number(tr("X Distance"), options["dx"], "mm", self.apply)
+        self.dy = self.number(tr("Y Distance"), options["dy"], "mm", self.apply)
+        self.angle = self.number(tr("Z Angle"), options["angle"], "deg", self.apply)
+        self.scale_x = self.spin(tr("Scale X"), options["scale_x"], 0.0001, 100000.0, self.apply, 4)
+        self.scale_y = self.spin(tr("Scale Y"), options["scale_y"], 0.0001, 100000.0, self.apply, 4)
+        self.scale_xy = self.spin(tr("Scale Plane XY"), 1.0, 0.0001, 100000.0, self._scale_both, 4)
         self.finish_layout()
         if feature is None:
             target = _preselected_plane()
             if target is not None:
                 self._plane_picked(target)
             else:
-                self.plane_label.setText("Click a plane or a flat face")
+                self.plane_label.setText(tr("Click a plane or a flat face"))
                 self.pick = _PlanePick(self, self._plane_picked)
         else:
             self.target = feature
             self.say(
-                "%d x %d pixels, %s x %s. Drag the arrows to move it, the curved "
-                "handle to turn it, the right arrow to scale it."
-                % (
-                    feature.PixelWidth,
-                    feature.PixelHeight,
-                    _length(feature.XSize),
-                    _length(feature.YSize),
+                tr(
+                    "{width} x {height} pixels, {size}. Drag the arrows to move it, the curved "
+                    "handle to turn it, the right arrow to scale it.",
+                    width="%d" % feature.PixelWidth,
+                    height="%d" % feature.PixelHeight,
+                    size="%s x %s" % (_length(feature.XSize), _length(feature.YSize)),
                 )
             )
             self.make_handles()
@@ -1667,10 +1679,14 @@ class CanvasPanel(_PlaneHandles, _InsertPanel):
         self.plane_label.setText(label)
         self.apply()
         self.say(
-            "%d x %d pixels, %s x %s. Drag the arrows to move it, the curved handle "
-            "to turn it, the right arrow to scale it. To size it exactly: right-click the "
-            "canvas in the browser > Calibrate."
-            % (self.pixels[0], self.pixels[1], _length(size[0]), _length(size[1]))
+            tr(
+                "{width} x {height} pixels, {size}. Drag the arrows to move it, the curved handle "
+                "to turn it, the right arrow to scale it. To size it exactly: right-click the "
+                "canvas in the browser > Calibrate.",
+                width="%d" % self.pixels[0],
+                height="%d" % self.pixels[1],
+                size="%s x %s" % (_length(size[0]), _length(size[1])),
+            )
         )
         _refresh_browser()
         self.make_handles()
@@ -1708,7 +1724,7 @@ class CanvasPanel(_PlaneHandles, _InsertPanel):
 
     def accept(self):
         if self.obj is None:
-            self.message.setText("⚠ Click a plane or a flat face first.")
+            self.message.setText(tr("⚠ Click a plane or a flat face first."))
             return False
         if not super().accept():
             return False
@@ -1741,23 +1757,23 @@ class CalibratePanel(_InsertPanel):
     """Fusion's Calibrate: click two points on the canvas, type the distance between them,
     Enter: the image is scaled so they are that far apart."""
 
-    title = "Calibrate"
+    title = tr("Calibrate")
     icon = "calibrate"
 
     def __init__(self, doc, canvas):
-        super().__init__(doc, "Calibrate")
+        super().__init__(doc, tr("Calibrate"))
         if not insert.is_canvas(canvas):
-            raise insert.InsertError("Pick a canvas to calibrate (right-click it in the browser).")
+            raise insert.InsertError(tr("Pick a canvas to calibrate (right-click it in the browser)."))
         self.obj = canvas
         self.target = canvas
         self.points = []
         self.callback = None
         self.line = None
-        self.layout.addRow(QtWidgets.QLabel("Canvas"), QtWidgets.QLabel(canvas.Label))
-        self.distance = self.number("Distance", 10.0, "mm", lambda: None)
+        self.layout.addRow(QtWidgets.QLabel(tr("Canvas")), QtWidgets.QLabel(canvas.Label))
+        self.distance = self.number(tr("Distance"), 10.0, "mm", lambda: None)
         self.distance.widget.setEnabled(False)
         self.finish_layout()
-        self.say("Click the first point on the image.")
+        self.say(tr("Click the first point on the image."))
         if self.view is not None:
             try:
                 self.callback = self.view.addEventCallback("SoMouseButtonEvent", self._button)
@@ -1793,23 +1809,23 @@ class CalibratePanel(_InsertPanel):
             normal = placement.Rotation.multVec(App.Vector(0, 0, 1))
             hit = ray_plane(self.view, position, placement.Base, normal)
             if hit is None:
-                commands.tell("Click on the image.")
+                commands.tell(tr("Click on the image."))
                 return
             point = hit[0]
             self.points.append(point)
             if len(self.points) == 1:
-                self.say("Click the second point on the image.")
+                self.say(tr("Click the second point on the image."))
                 self._draw()
                 return
             length = (self.points[1] - self.points[0]).Length
             if length < 1e-6:
                 self.points.pop()
-                commands.tell("Click a second, different point.")
+                commands.tell(tr("Click a second, different point."))
                 return
             self.distance.widget.setEnabled(True)
             self.distance.set_value(length)
             self._draw()
-            self.say("Type the real distance between the two points and press Enter.")
+            self.say(tr("Type the real distance between the two points and press Enter."))
             try:
                 self.distance.widget.setFocus()
                 self.distance.widget.selectAll()
@@ -1850,14 +1866,14 @@ class CalibratePanel(_InsertPanel):
 
     def accept(self):
         if len(self.points) < 2:
-            self.message.setText("⚠ Click two points on the image first.")
+            self.message.setText(tr("⚠ Click two points on the image first."))
             return False
         try:
             factor = insert.calibrate_canvas(
                 self.obj, self.points[0], self.points[1], self.distance.value()
             )
         except insert.InsertError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
         log("Calibrate: %s scaled by %.4f" % (self.obj.Label, factor))
         return super().accept()
@@ -1961,8 +1977,8 @@ class _Command:
 
 
 class InsertMeshCommand(_Command):
-    text = "Insert Mesh"
-    tip = "An STL, OBJ, 3MF or PLY file as a mesh body"
+    text = tr("Insert Mesh")
+    tip = tr("An STL, OBJ, 3MF or PLY file as a mesh body")
     icon = "insert_mesh"
 
     def run(self):
@@ -1974,8 +1990,8 @@ class InsertMeshCommand(_Command):
 
 
 class ConvertMeshCommand(_Command):
-    text = "Convert Mesh"
-    tip = "A mesh body into a solid body (faceted or prismatic)"
+    text = tr("Convert Mesh")
+    tip = tr("A mesh body into a solid body (faceted or prismatic)")
     icon = "convert_mesh"
 
     def IsActive(self):
@@ -1984,7 +2000,7 @@ class ConvertMeshCommand(_Command):
     def run(self):
         doc = App.ActiveDocument
         if doc is None:
-            commands.tell("Open or start a design first.")
+            commands.tell(tr("Open or start a design first."))
             return
         chosen = None
         for sel in Gui.Selection.getSelectionEx():
@@ -1992,17 +2008,17 @@ class ConvertMeshCommand(_Command):
                 chosen = sel.Object
                 break
         if chosen is None and not insert.mesh_bodies(doc):
-            commands.tell("There is no mesh body to convert yet (INSERT > Insert Mesh first).")
+            commands.tell(tr("There is no mesh body to convert yet (INSERT > Insert Mesh first)."))
             return
         _open(ConvertMeshPanel, chosen)
 
 
 class InsertStepCommand(_Command):
-    text = "Insert STEP"
+    text = tr("Insert STEP")
     tip = (
-        "STEP or IGES files as components: their parts, copies, names and colours (pick "
+        tr("STEP or IGES files as components: their parts, copies, names and colours (pick "
         "several at once; a part inserted again is another occurrence of it). Also Partdown designs, "
-        "with their timeline"
+        "with their timeline")
     )
     icon = "insert_step"
 
@@ -2050,8 +2066,8 @@ def insert_curves_file(kind, path, sketch=None):
 
 
 class InsertSVGCommand(_Command):
-    text = "Insert SVG"
-    tip = "The curves of an SVG file into a sketch"
+    text = tr("Insert SVG")
+    tip = tr("The curves of an SVG file into a sketch")
     icon = "insert_svg"
     kind = "svg"
 
@@ -2067,15 +2083,15 @@ class InsertSVGCommand(_Command):
 
 
 class InsertDXFCommand(InsertSVGCommand):
-    text = "Insert DXF"
-    tip = "The curves of a DXF or DWG file into a sketch (layers kept apart if you like)"
+    text = tr("Insert DXF")
+    tip = tr("The curves of a DXF or DWG file into a sketch (layers kept apart if you like)")
     icon = "insert_dxf"
     kind = "dxf"
 
 
 class InsertCanvasCommand(_Command):
-    text = "Canvas"
-    tip = "A reference picture on a plane or a flat face"
+    text = tr("Canvas")
+    tip = tr("A reference picture on a plane or a flat face")
     icon = "canvas"
 
     def run(self):
@@ -2096,8 +2112,8 @@ def _selected_canvas():
 
 
 class CalibrateCommand(_Command):
-    text = "Calibrate"
-    tip = "Two points on the canvas and their real distance size the picture"
+    text = tr("Calibrate")
+    tip = tr("Two points on the canvas and their real distance size the picture")
     icon = "calibrate"
 
     def IsActive(self):
@@ -2106,7 +2122,7 @@ class CalibrateCommand(_Command):
     def run(self):
         canvas = _selected_canvas()
         if canvas is None:
-            commands.tell("Pick the canvas first (right-click it in the browser > Calibrate).")
+            commands.tell(tr("Pick the canvas first (right-click it in the browser > Calibrate)."))
             return
         if not commands.finish_open_dialog():
             return
@@ -2114,8 +2130,8 @@ class CalibrateCommand(_Command):
 
 
 class EditCanvasCommand(_Command):
-    text = "Edit Canvas"
-    tip = "Opacity, Display Through, position and scale of a canvas"
+    text = tr("Edit Canvas")
+    tip = tr("Opacity, Display Through, position and scale of a canvas")
     icon = "canvas"
 
     def IsActive(self):
@@ -2124,7 +2140,7 @@ class EditCanvasCommand(_Command):
     def run(self):
         canvas = _selected_canvas()
         if canvas is None:
-            commands.tell("Pick the canvas first (right-click it in the browser > Edit Canvas).")
+            commands.tell(tr("Pick the canvas first (right-click it in the browser > Edit Canvas)."))
             return
         _edit(CanvasPanel, canvas)
 

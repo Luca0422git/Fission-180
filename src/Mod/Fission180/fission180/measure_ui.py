@@ -21,11 +21,12 @@ from . import busy, commands, handles3d, hole_common, log, marker_core, measure,
 from . import neon_qss_panels, sketch_cursor, sketch_mode, sketch_panel_buttons, theme, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .neon_scene_core import Live
+from .i18n import shown, tr
 
 FILTERS = [
-    ("Face/Edge/Vertex", "sub", True, ""),
-    ("Body", "body", True, ""),
-    ("Component", "component", True, "A click picks the whole component it lands on"),
+    (tr("Face/Edge/Vertex"), "sub", True, ""),
+    (tr("Body"), "body", True, ""),
+    (tr("Component"), "component", True, tr("A click picks the whole component it lands on")),
 ]
 # The measured distance and its points, drawn over the part: a deep red-orange, the points
 # flat dots of one size on the screen with a light rim (marker_core; Luca 2026-11-20: they
@@ -39,12 +40,14 @@ GREEDY = 1
 NORMAL = 0
 # Results lists: light text on the dark panel like Fusion's (FreeCAD's task panel drew the
 # items in a dark grey that could hardly be read there).
+# no-tr: begin
 RESULTS_STYLE = (
-    "QTreeWidget { color: #f5f5f5; background: #2f3540; }"
+    ("QTreeWidget { color: #f5f5f5; background: #2f3540; }"
     " QTreeWidget::item { color: #f5f5f5; }"
     " QTreeWidget::item:selected { background: #56647a; color: #ffffff; }"
-    " QHeaderView::section { color: #c3cad4; }"
+    " QHeaderView::section { color: #c3cad4; }")
 )
+# no-tr: end
 IN_SKETCH_STYLE = """
 #Fission180MeasureInSketch { background: #3b4453; border: 1px solid #56606f; border-radius: 2px; }
 #Fission180MeasureInSketch QLabel[role="title"] { color: #f5f5f5; font-weight: bold;
@@ -184,7 +187,7 @@ def _rows(e):
 class MeasurePanel:
     """The Measure dialog (a task panel with Close only: nothing to keep or undo)."""
 
-    title = "Measure"
+    title = tr("Measure")
     last = None
 
     def __init__(self, doc, initial=(), sketch=None):
@@ -286,20 +289,20 @@ class MeasurePanel:
         host = sketch_palette.sketch_panel()
         if host is None:
             self.cleanup()
-            raise RuntimeError("the sketch's panel is not there")
+            raise RuntimeError(tr("the sketch's panel is not there"))
         frame = _InSketchFrame()  # opaque in FreeCAD's floating Tasks panel
         frame.setObjectName("Fission180MeasureInSketch")
         neon_qss_panels.style(frame, IN_SKETCH_STYLE, "measure_in_sketch")
         box = QtWidgets.QVBoxLayout(frame)
         box.setContentsMargins(0, 0, 0, 6)
         box.setSpacing(4)
-        title = QtWidgets.QLabel("MEASURE")
+        title = QtWidgets.QLabel(tr("MEASURE"))
         title.setProperty("role", "title")
         box.addWidget(title)
         box.addWidget(self.form)
-        close = QtWidgets.QPushButton("Close")
+        close = QtWidgets.QPushButton(tr("Close"))
         close.setObjectName("Fission180Measure_close")
-        close.setToolTip("End Measure (Esc); the sketch stays open")
+        close.setToolTip(tr("End Measure (Esc); the sketch stays open"))
         close.clicked.connect(self.close)
         buttons = sketch_panel_buttons.box(close)
         box.addWidget(buttons)
@@ -344,21 +347,21 @@ class MeasurePanel:
             self.filter.addItem(label, value)
             index = self.filter.count() - 1
             if tip:
-                self.filter.setItemData(index, tip, QtCore.Qt.ToolTipRole)
+                self.filter.setItemData(index, shown(tip), QtCore.Qt.ToolTipRole)
             if not enabled:
                 item = self.filter.model().item(index)
                 if item is not None:
                     item.setEnabled(False)
         self.filter.currentIndexChanged.connect(self._filter_changed)
-        layout.addRow("Selection Filter", self.filter)
+        layout.addRow(tr("Selection Filter"), self.filter)
         self.precision = QtWidgets.QComboBox()
         self.precision.setObjectName("Fission180Measure_precision")
         for text in measure.PRECISIONS:
             self.precision.addItem(text)
         self.precision.setCurrentIndex(measure.DEFAULT_PRECISION)
         self.precision.currentIndexChanged.connect(self._precision_changed)
-        layout.addRow("Precision", self.precision)
-        self.snap = QtWidgets.QCheckBox("Show Snap Points")
+        layout.addRow(tr("Precision"), self.precision)
+        self.snap = QtWidgets.QCheckBox(tr("Show Snap Points"))
         self.snap.setObjectName("Fission180Measure_snap")
         self.snap.toggled.connect(self._snap_toggled)
         layout.addRow(self.snap)
@@ -369,10 +372,10 @@ class MeasurePanel:
         self.tree.setHeaderHidden(True)
         self.tree.setRootIsDecorated(False)
         self.tree.setMinimumHeight(260)
-        self.tree.setToolTip("Click a value to copy it")
+        self.tree.setToolTip(tr("Click a value to copy it"))
         self.tree.itemClicked.connect(self._copy)
         layout.addRow(self.tree)
-        self.restart = QtWidgets.QPushButton("Restart Selection")
+        self.restart = QtWidgets.QPushButton(tr("Restart Selection"))
         self.restart.setObjectName("Fission180Measure_restart")
         self.restart.clicked.connect(self._restart)
         layout.addRow(self.restart)
@@ -405,7 +408,7 @@ class MeasurePanel:
             out[top.text(0)] = rows
         return out
 
-    @busy.says("Measuring")
+    @busy.says(tr("Measuring"))
     def _refresh(self):
         """Fill the results and draw the measured distance."""
         self.tree.clear()
@@ -413,7 +416,7 @@ class MeasurePanel:
         self.relation = None
         try:
             for i, e in enumerate(self.entities):
-                top = QtWidgets.QTreeWidgetItem(["Selection %d" % (i + 1), e.label])
+                top = QtWidgets.QTreeWidgetItem([tr("Selection {number}", number=i + 1), e.label])
                 self.tree.addTopLevelItem(top)
                 for name, value, quantity in _rows(e):
                     QtWidgets.QTreeWidgetItem(top, [name, self.text(value, quantity)])
@@ -422,7 +425,7 @@ class MeasurePanel:
             if len(self.entities) == 2:
                 rows, relation = measure.results(self.entities[0], self.entities[1])
                 self.relation = relation
-                top = QtWidgets.QTreeWidgetItem(["Results", ""])
+                top = QtWidgets.QTreeWidgetItem([tr("Results"), ""])
                 self.tree.addTopLevelItem(top)
                 for name, value, quantity in rows:
                     QtWidgets.QTreeWidgetItem(top, [name, self.text(value, quantity)])
@@ -440,23 +443,23 @@ class MeasurePanel:
             self.tree.expandAll()
             self.tree.resizeColumnToContents(0)
             if not self.entities:
-                self.say("Click a face, an edge, a corner or a body to measure.")
+                self.say(tr("Click a face, an edge, a corner or a body to measure."))
             elif len(self.entities) == 1:
-                self.say("Click a second item to measure between the two.")
+                self.say(tr("Click a second item to measure between the two."))
             else:
                 self.say("")
         except measure.MeasureError as exc:
             self.say(str(exc))
         except Exception as exc:
             warn("Measure: %s" % exc)
-            self.say("⚠ %s" % exc)
+            self.say("⚠ %s" % str(exc))
 
     def _copy(self, item, column):
         try:
             if item.childCount() or not item.text(1):
                 return
             QtWidgets.QApplication.clipboard().setText(item.text(1))
-            commands.tell("Copied %s" % item.text(1))
+            commands.tell(tr("Copied {value}", value=item.text(1)))
         except Exception as exc:
             warn("Measure copy: %s" % exc)
 
@@ -464,7 +467,7 @@ class MeasurePanel:
         try:
             if self.mode() == "component" and self.sketch is not None:
                 hole_common.set_combo(self.filter, "sub")  # a sketch has no components
-                self.say("Inside a sketch Measure picks its curves and points.")
+                self.say(tr("Inside a sketch Measure picks its curves and points."))
                 return
             self._restart()
             self._snap_toggled(self.snap.isChecked())
@@ -532,9 +535,8 @@ class MeasurePanel:
                 component = measure.component_of(obj)
                 if component is None:
                     raise measure.MeasureError(
-                        "%s is not in a component (it is at the top of the design): pick a "
-                        "component's body, or use the Body filter."
-                        % (getattr(measure.body_of(obj), "Label", None) or obj.Label)
+                        tr("{body} is not in a component (it is at the top of the design): pick a "
+                        "component's body, or use the Body filter.", body=getattr(measure.body_of(obj), "Label", None) or obj.Label)
                     )
                 e = measure.component_entity(component)
             else:
@@ -552,7 +554,7 @@ class MeasurePanel:
         return True
 
     def add_snap(self, point):
-        e = measure.snap_entity(point, "Snap point")
+        e = measure.snap_entity(point, tr("Snap point"))
         if len(self.entities) >= 2:
             self.entities = []
         self.entities.append(e)
@@ -943,7 +945,7 @@ def start():
     if not commands.finish_open_dialog():
         return None
     if App.ActiveDocument is None:
-        commands.tell("Open or start a design to measure it.")
+        commands.tell(tr("Open or start a design to measure it."))
         return None
     panel = MeasurePanel(App.ActiveDocument, initial=picks)
     Gui.Control.showDialog(panel)
@@ -954,8 +956,8 @@ def start():
 class MeasureCommand:
     def GetResources(self):
         return {
-            "MenuText": "Measure",
-            "ToolTip": "Measure lengths, areas, volumes, distances and angles (I)",
+            "MenuText": tr("Measure"),
+            "ToolTip": tr("Measure lengths, areas, volumes, distances and angles (I)"),
             "Pixmap": ui_icon_path("measure"),
         }
 

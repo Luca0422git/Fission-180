@@ -24,6 +24,7 @@ from . import simulation_results_core as core
 from . import simulation_results_view as view_mod
 from . import simulation_studies_core as rules
 from .compat import QtCore, QtWidgets
+from .i18n import tfmt, tr, trn
 
 RESULTS_TAB = "sim_results"
 SETUP_TAB = "sim_setup"
@@ -572,7 +573,7 @@ class Session:
     def activate(self):
         study = self.study
         if study is None:
-            raise results_data.SimulationError("The study is gone.")
+            raise results_data.SimulationError(tr("The study is gone."))
         stamp = results_data.stamp(study)
         if self.data is None or self.data.stamp != stamp:
             self._rebuild(study)
@@ -650,7 +651,7 @@ class Session:
             (
                 "mode"
                 if rules.swings(self.kind)
-                else "moment" if cases and rules.is_set(cases[0]) else "load case"
+                else "moment" if cases and rules.is_set(cases[0]) else "load case"  # no-tr (a key)
             ),
         )
 
@@ -1060,13 +1061,13 @@ class Session:
             return ""
         name = core.deformation_name(self.deformation)
         if rules.has_modes(self.kind) and self.deformation != "undeformed":
-            return "Shape: %s (a mode has no true size)" % name
+            return tr("Shape: {scale} (a mode has no true size)", scale=name)
         f = self.factor()
         if self.deformation == "undeformed":
-            return "Deformation: Undeformed"
+            return tr("Deformation: Undeformed")
         if self.deformation == "actual":
-            return "Deformation: Actual (true size)"
-        return "Deformation: %s (%s x)" % (name, core.fmt(f, 3))
+            return tr("Deformation: Actual (true size)")
+        return tr("Deformation: {scale} ({times} x)", scale=name, times=core.fmt(f, 3))
 
     def update_tags(self):
         tags = []
@@ -1084,20 +1085,14 @@ class Session:
                     index, value = extremes[kind]
                     if index is None or index < 0:
                         continue
+                    words = core.with_unit(core.convert(core.quiet(value, most), unit), unit)
                     tags.append(
                         {
                             "kind": kind,
                             "node": int(index),
                             "value": value,
                             "point": tuple(float(c) for c in self.display.node_place(int(index))),
-                            "text": "%s: %s"
-                            % (
-                                "Max" if kind == "max" else "Min",
-                                core.with_unit(
-                                    core.convert(core.quiet(value, most), unit),
-                                    unit,
-                                ),
-                            ),
+                            "text": tr("Max: {value}", value=words) if kind == "max" else tr("Min: {value}", value=words),
                             "colour": core.map_colour(core.position(value, lo, hi, reverse)),
                         }
                     )
@@ -1106,7 +1101,7 @@ class Session:
                 if tag is not None:
                     if self.time_bar is not None or self.kind == rules.SHAKE:
                         # (its name in Heat Curve and Shake Curve)
-                        tag["text"] = "P%d: %s" % (number, tag["text"])
+                        tag["text"] = tfmt("P{number}: {text}", number=number, text=tag["text"])
                     tags.append(tag)
             for number, point in enumerate(self.points, 1):
                 tags.append(self._point_tag(point, "P%d: " % number, unit, (lo, hi, reverse)))
@@ -1216,7 +1211,7 @@ class Session:
         lo, hi, reverse = scale
         value = self.point_value(point)
         if value is None:
-            text, colour = prefix + "outside the part", core.NO_VALUE
+            text, colour = prefix + tr("outside the part"), core.NO_VALUE
         elif value != value:
             text, colour = prefix + "-", core.NO_VALUE
         else:
@@ -1848,7 +1843,7 @@ def _to_setup():
         ribbon = _ribbon()
         if ribbon is not None and _current_tab(ribbon) == RESULTS_TAB:
             ribbon.select_tab(SETUP_TAB)
-            commands.tell("This command works on the model: the results are put away (RESULTS).")
+            commands.tell(tr("This command works on the model: the results are put away (RESULTS)."))
         sync()
     except Exception as exc:
         warn("results: %s" % exc)
@@ -1951,8 +1946,8 @@ def open_range():
             return
         if session.result == "safety":
             commands.tell(
-                "The safety factor's legend always runs from 0 to 15: choose another result to "
-                "set its range."
+                tr("The safety factor's legend always runs from 0 to 15: choose another result to "
+                "set its range.")
             )
             return
         panels.legend_range(session)
@@ -1995,7 +1990,7 @@ def start_compare(studies):
     try:
         studies = [s for s in studies if results_data.has_results(s)][: core.COMPARE_MOST]
         if len(studies) < 2:
-            commands.tell("Compare needs two studies with results: solve another study first.")
+            commands.tell(tr("Compare needs two studies with results: solve another study first."))
             return False
         if not core.common_results([results_data.kind_of(s) for s in studies]):
             commands.tell(core.NOTHING_IN_COMMON)
@@ -2034,7 +2029,7 @@ class CompareSession:
     the studies lie side by side in the one view. No probes or slices meanwhile (Fusion's
     Compare has none either)."""
 
-    LAYOUTS = {2: "Two Views Horizontal", 3: "Multiple Views", 4: "Multiple Views"}
+    LAYOUTS = {2: "Two Views Horizontal", 3: "Multiple Views", 4: "Multiple Views"}  # no-tr (viewports_core's names)
 
     def __init__(self, studies):
         self.doc_name = studies[0].Document.Name
@@ -2169,7 +2164,11 @@ class CompareSession:
             pane["note"] = None
             if self.split and number >= len(self.items) and pane["gl"] is not None:
                 pane["note"] = view_mod.PaneNote(
-                    pane["gl"], "Compare: %d studies (this view stays empty)" % len(self.items)
+                    pane["gl"], trn(
+                        "Compare: {n} study (this view stays empty)",
+                        "Compare: {n} studies (this view stays empty)",
+                        len(self.items),
+                    )
                 )
         self.tags = self.panes[0].get("tags")
         self.active = True
@@ -2192,7 +2191,7 @@ class CompareSession:
         )
 
     def _layout_name(self):
-        return self.LAYOUTS.get(len(self.items), "Multiple Views")
+        return self.LAYOUTS.get(len(self.items), "Multiple Views")  # no-tr
 
     def _split(self, gui):
         """Fusion's Compare splits the canvas: the design's 3D view in panes (Navigation bar >
@@ -2365,10 +2364,9 @@ class CompareSession:
         if self.legend is not None and view_mod._alive(self.legend):
             self.legend.fill(
                 info,
-                "Compare: %d studies, one colour scale" % len(self.items),
+                trn("Compare: {n} study, one colour scale", "Compare: {n} studies, one colour scale", len(self.items)),
                 False,
-                "Deformation: %s, the same for every study"
-                % core.deformation_name(self.deformation),
+                tr("Deformation: {scale}, the same for every study", scale=core.deformation_name(self.deformation)),
             )
             self.legend.compare_button.show()
         self.update_tags()
@@ -2398,15 +2396,13 @@ class CompareSession:
                 study = item["study"]
                 said = simulation.case_label(study, simulation.shown_case(study))
             else:
-                said = "min %s   max %s" % (
-                    core.with_unit(core.convert(st.get("min"), unit), unit),
-                    core.with_unit(core.convert(st.get("max"), unit), unit),
+                said = tr("min {low}   max {high}",
+                    low=core.with_unit(core.convert(st.get("min"), unit), unit),
+                    high=core.with_unit(core.convert(st.get("max"), unit), unit),
                 )
-            text = "%s   %s%s" % (
-                item["study"].Label,
-                said,
-                "   (out of date)" if item.get("stale") else "",
-            )
+            text = tfmt("{study}   {said}", study=item["study"].Label, said=said)
+            if item.get("stale"):
+                text = tr("{study}   {said}   (out of date)", study=item["study"].Label, said=said)
             tags.append(
                 {
                     "kind": "max",
@@ -2603,7 +2599,7 @@ class _ResultsCommand:
                 if self.in_compare:
                     self.run(COMPARE["session"])
                 else:
-                    commands.tell("Finish Compare first (the button under the legend).")
+                    commands.tell(tr("Finish Compare first (the button under the legend)."))
                 return
             session = current()
             if session is None:
@@ -2630,21 +2626,21 @@ def _deform_command(key, icon):
 
     DeformCommand.icon = icon
     DeformCommand.tip = {
-        "undeformed": "Show the results on the shape the part has without the loads",
-        "actual": "Show the bend at its true size",
-        "adjusted_half": "Exaggerate the bend half as much as Adjusted",
-        "adjusted": "Exaggerate the bend so the largest movement is 5 % of the model size",
-        "adjusted_2": "Exaggerate the bend twice as much as Adjusted",
-        "adjusted_5": "Exaggerate the bend five times as much as Adjusted",
+        "undeformed": tr("Show the results on the shape the part has without the loads"),
+        "actual": tr("Show the bend at its true size"),
+        "adjusted_half": tr("Exaggerate the bend half as much as Adjusted"),
+        "adjusted": tr("Exaggerate the bend so the largest movement is 5 % of the model size"),
+        "adjusted_2": tr("Exaggerate the bend twice as much as Adjusted"),
+        "adjusted_5": tr("Exaggerate the bend five times as much as Adjusted"),
     }[key]
     return DeformCommand
 
 
 class AnimateCommand(_ResultsCommand):
-    menu = "Animate"
+    menu = tr("Animate")
     tip = (
-        "Play the part bending from its unloaded shape to its loaded one, a mode swinging, heat over "
-        "time or a load coming on step by step (again to stop)"
+        tr("Play the part bending from its unloaded shape to its loaded one, a mode swinging, heat over "
+        "time or a load coming on step by step (again to stop)")
     )
     icon = "simr_animate"
 
@@ -2662,10 +2658,10 @@ class AnimateCommand(_ResultsCommand):
 
 
 class DetailsCommand(_ResultsCommand):
-    menu = "Results Details"
+    menu = tr("Results Details")
     tip = (
-        "What the results mean: the lowest safety factor against your target, the list of modes, "
-        "the temperatures, per body"
+        tr("What the results mean: the lowest safety factor against your target, the list of modes, "
+        "the temperatures, per body")
     )
     icon = "simr_details"
 
@@ -2674,8 +2670,8 @@ class DetailsCommand(_ResultsCommand):
 
 
 class RangeCommand(_ResultsCommand):
-    menu = "Legend Min/Max"
-    tip = "Set the values the legend's colours run between (not for the safety factor)"
+    menu = tr("Legend Min/Max")
+    tip = tr("Set the values the legend's colours run between (not for the safety factor)")
     icon = "simr_range"
 
     def IsActive(self):
@@ -2687,8 +2683,8 @@ class RangeCommand(_ResultsCommand):
 
 
 class CompareCommand(_ResultsCommand):
-    menu = "Compare"
-    tip = "Two to four studies of this design in split views, on one colour scale (again to finish)"
+    menu = tr("Compare")
+    tip = tr("Two to four studies of this design in split views, on one colour scale (again to finish)")
     icon = "simr_compare"
     in_compare = True
 
@@ -2708,8 +2704,8 @@ class CompareCommand(_ResultsCommand):
 
 
 class ReportCommand(_ResultsCommand):
-    menu = "Report"
-    tip = "Write the study's setup, results and pictures to an HTML report"
+    menu = tr("Report")
+    tip = tr("Write the study's setup, results and pictures to an HTML report")
     icon = "simr_report"
 
     def run(self, session):
@@ -2727,24 +2723,24 @@ class _ToggleCommand(_ResultsCommand):
 
 
 class MeshCommand(_ToggleCommand):
-    menu = "Show Mesh"
-    tip = "Show the mesh's element edges on the result"
+    menu = tr("Show Mesh")
+    tip = tr("Show the mesh's element edges on the result")
     icon = "simr_mesh"
     option = "mesh"
     in_compare = True
 
 
 class WireframeCommand(_ToggleCommand):
-    menu = "Wireframe"
-    tip = "Draw the result as the coloured edges of its mesh, to see through the part"
+    menu = tr("Wireframe")
+    tip = tr("Draw the result as the coloured edges of its mesh, to see through the part")
     icon = "simr_wireframe"
     option = "wire"
     in_compare = True
 
 
 class UndeformedCommand(_ToggleCommand):
-    menu = "Undeformed Model"
-    tip = "Show the part's unloaded shape, see-through, around the bent result"
+    menu = tr("Undeformed Model")
+    tip = tr("Show the part's unloaded shape, see-through, around the bent result")
     icon = "simr_ghost"
     option = "ghost"
 
@@ -2753,8 +2749,8 @@ class UndeformedCommand(_ToggleCommand):
 
 
 class LoadsCommand(_ToggleCommand):
-    menu = "Loads and Constraints"
-    tip = "Show the loads and constraints on the result"
+    menu = tr("Loads and Constraints")
+    tip = tr("Show the loads and constraints on the result")
     icon = "simr_loads"
     option = "loads"
 
@@ -2763,15 +2759,15 @@ class LoadsCommand(_ToggleCommand):
 
 
 class MinMaxCommand(_ToggleCommand):
-    menu = "Show Min/Max"
-    tip = "Tags at the places of the lowest and the highest value"
+    menu = tr("Show Min/Max")
+    tip = tr("Tags at the places of the lowest and the highest value")
     icon = "simr_minmax"
     option = "minmax"
 
 
 class ProbesCommand(_ResultsCommand):
-    menu = "Surface Probes"
-    tip = "Click on the result to read its value there (as many as you like)"
+    menu = tr("Surface Probes")
+    tip = tr("Click on the result to read its value there (as many as you like)")
     icon = "simr_probe"
 
     def run(self, session):
@@ -2781,10 +2777,10 @@ class ProbesCommand(_ResultsCommand):
 
 
 class PointProbesCommand(_ResultsCommand):
-    menu = "Point Probes"
+    menu = tr("Point Probes")
     tip = (
-        "Values inside the part: click the result, a slice's cut face or the iso-surface, "
-        "then type X, Y, Z to move the probe"
+        tr("Values inside the part: click the result, a slice's cut face or the iso-surface, "
+        "then type X, Y, Z to move the probe")
     )
     icon = "simr_point_probe"
 
@@ -2795,10 +2791,10 @@ class PointProbesCommand(_ResultsCommand):
 
 
 class CurveCommand(_ResultsCommand):
-    menu = "Heat Curve"
+    menu = tr("Heat Curve")
     tip = (
-        "The temperature of points you click drawn over the time, and when they reach a temperature "
-        "(a Thermal study solved with Heat over Time)"
+        tr("The temperature of points you click drawn over the time, and when they reach a temperature "
+        "(a Thermal study solved with Heat over Time)")
     )
     icon = "simr_heat_curve"
 
@@ -2817,10 +2813,10 @@ class CurveCommand(_ResultsCommand):
 
 
 class StepCurveCommand(_ResultsCommand):
-    menu = "Step Curve"
+    menu = tr("Step Curve")
     tip = (
-        "The result shown at points you click, or the force that holds a constraint, drawn over the "
-        "steps (a study solved step by step, such as Nonlinear Static Stress)"
+        tr("The result shown at points you click, or the force that holds a constraint, drawn over the "
+        "steps (a study solved step by step, such as Nonlinear Static Stress)")
     )
     icon = "simr_step_curve"
 
@@ -2839,10 +2835,10 @@ class StepCurveCommand(_ResultsCommand):
 
 
 class ShakeCurveCommand(_ResultsCommand):
-    menu = "Shake Curve"
+    menu = tr("Shake Curve")
     tip = (
-        "How far points you click swing at every frequency (a Modal Frequencies study solved with "
-        "Shake at a Frequency)"
+        tr("How far points you click swing at every frequency (a Modal Frequencies study solved with "
+        "Shake at a Frequency)")
     )
     icon = "simr_shake_curve"
 
@@ -2858,8 +2854,8 @@ class ShakeCurveCommand(_ResultsCommand):
 
 
 class IsoCommand(_ResultsCommand):
-    menu = "Iso-surface"
-    tip = "The surface inside the part where the result shown has one value"
+    menu = tr("Iso-surface")
+    tip = tr("The surface inside the part where the result shown has one value")
     icon = "simr_iso"
 
     def run(self, session):
@@ -2869,8 +2865,8 @@ class IsoCommand(_ResultsCommand):
 
 
 class SolverDataCommand(_ResultsCommand):
-    menu = "Solver Data"
-    tip = "How the study was solved: time taken, the mesh and its quality, the solver's messages"
+    menu = tr("Solver Data")
+    tip = tr("How the study was solved: time taken, the mesh and its quality, the solver's messages")
     icon = "simr_solver_data"
 
     def run(self, session):
@@ -2880,10 +2876,10 @@ class SolverDataCommand(_ResultsCommand):
 
 
 class ConvergenceCommand(_ResultsCommand):
-    menu = "Convergence Plot"
+    menu = tr("Convergence Plot")
     tip = (
-        "How the result settled solve after solve while adaptive mesh refinement made the mesh "
-        "finer"
+        tr("How the result settled solve after solve while adaptive mesh refinement made the mesh "
+        "finer")
     )
     icon = "simr_convergence"
 
@@ -2906,8 +2902,8 @@ class ConvergenceCommand(_ResultsCommand):
 
 
 class SliceCommand(_ResultsCommand):
-    menu = "Slice Plane"
-    tip = "Cut the result with a plane to see inside it"
+    menu = tr("Slice Plane")
+    tip = tr("Cut the result with a plane to see inside it")
     icon = "simr_slice"
 
     def run(self, session):
@@ -2917,8 +2913,8 @@ class SliceCommand(_ResultsCommand):
 
 
 class ReactionsCommand(_ResultsCommand):
-    menu = "Reaction Force"
-    tip = "The force each constraint takes to hold the part"
+    menu = tr("Reaction Force")
+    tip = tr("The force each constraint takes to hold the part")
     icon = "simr_reaction"
 
     def IsActive(self):
@@ -2932,8 +2928,8 @@ class ReactionsCommand(_ResultsCommand):
 
 
 class FinishCommand(_ResultsCommand):
-    menu = "Finish Results"
-    tip = "Back to the study's setup (the bodies show again)"
+    menu = tr("Finish Results")
+    tip = tr("Back to the study's setup (the bodies show again)")
     icon = "simr_finish"
     in_compare = True  # (it ends Compare too: SETUP puts the results away)
 

@@ -67,6 +67,7 @@ from . import busy, log, warn
 from . import vr_app_core, vr_home_core, vr_input, vr_look, vr_scene, vr_settings, vr_settings_core, vr_speed
 from . import vr_math as m
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 # Tests: the module that drives the headset (None: the real one, Fission180XR). A pretend
 # headset (Fission180Tests/gui/fake_xr.py) runs the whole VR app without one.
@@ -96,7 +97,7 @@ FOLLOW_EVERY_S = vr_home_core.FOLLOW_EVERY_S  # how often VR looks which design 
 PASSTHROUGH_CHECK_FRAMES = 36
 STATUS_EVERY_S = 10.0  # how often the report view gets a status line (frames per second...)
 
-PAGE_WORDS = {"home": "the Home page", "page": "the drawing, circuit or other flat page in front"}  # (the log's)
+PAGE_WORDS = {"home": "the Home page", "page": "the drawing, circuit or other flat page in front"}  # (the log's)  # no-tr
 
 STATE = {
     "timer": None,
@@ -185,7 +186,7 @@ class _Context:
         if share is not None:
             self.context.setShareContext(share)
         if not self.context.create():
-            raise RuntimeError("could not make an OpenGL context")
+            raise RuntimeError("could not make an OpenGL context")  # no-tr
         self.surface = QtGui.QOffscreenSurface()
         self.surface.setFormat(self.context.format())
         self.surface.create()
@@ -201,7 +202,7 @@ class _Context:
             return
         if not self.context.makeCurrent(self.surface):
             self._let_go()
-            raise RuntimeError("could not make VR's OpenGL context current")
+            raise RuntimeError("could not make VR's OpenGL context current")  # no-tr
 
     def doneCurrent(self):
         try:
@@ -506,7 +507,7 @@ class Context:
             del self.buzzes[:-50]
             return bool(_call("haptic", int(hand), float(seconds), float(amplitude)))
         except Exception as exc:
-            self.once("haptic", "VR: a buzz: %s" % exc)
+            self.once("haptic", "VR: a buzz: %s" % exc)  # no-tr
             return False
 
     def close_vr(self):
@@ -519,7 +520,7 @@ class Context:
             try:
                 self.screen.reset(self.frame.head if self.frame is not None else None)
             except Exception as exc:
-                self.once("reset", "VR: the screen in front of you again: %s" % exc)
+                self.once("reset", "VR: the screen in front of you again: %s" % exc)  # no-tr
             return
         self.place_world()
 
@@ -532,7 +533,7 @@ class Context:
                 return
             self.room.place(head)
         except Exception as exc:
-            self.once("reset", "VR: back to true size: %s" % exc)
+            self.once("reset", "VR: back to true size: %s" % exc)  # no-tr
 
     def fit_world(self, box):
         """Fit in VR: this box of the design ((x, y, z) least, most; mm) in front of you, at a size
@@ -554,14 +555,14 @@ class Context:
                 vr_settings.set_background_rgb(colour)
                 vr_settings.set_keying(True)
         except Exception as exc:
-            self.once("background", "VR: the green-screen colour: %s" % exc)
+            self.once("background", "VR: the green-screen colour: %s" % exc)  # no-tr
         self.apply_settings()
 
     def set_passthrough(self, on):
         try:
             vr_settings.set_passthrough(bool(on))
         except Exception as exc:
-            self.once("passthrough", "VR: the passthrough setting: %s" % exc)
+            self.once("passthrough", "VR: the passthrough setting: %s" % exc)  # no-tr
         self.apply_settings()
 
     def follow_headset(self):
@@ -594,7 +595,7 @@ class Context:
             else:
                 log("VR: the headset %s show the real room now" % ("can" if now else "cannot"))
         except Exception as exc:
-            self.once("follow headset", "VR: what the headset offers: %s" % exc)
+            self.once("follow headset", "VR: what the headset offers: %s" % exc)  # no-tr
 
     def follow_keep_moving(self):
         """The VR page's "Keep the picture moving while Fission computes" changed: off at once; on at
@@ -615,7 +616,7 @@ class Context:
         try:
             self.follow_keep_moving()
         except Exception as exc:
-            self.once("keep moving", "VR: keeping the picture moving: %s" % exc)
+            self.once("keep moving", "VR: keeping the picture moving: %s" % exc)  # no-tr
         try:
             self.keying = bool(vr_settings.keying())
             key = vr_settings.background_rgb()
@@ -627,18 +628,18 @@ class Context:
             r, g, b = vr_settings_core.rgb01(rgb)
             _call("set_background", float(r), float(g), float(b), float(alpha))
         except Exception as exc:
-            self.once("background", "VR: the green-screen colour: %s" % exc)
+            self.once("background", "VR: the green-screen colour: %s" % exc)  # no-tr
         try:
             self.skybox = vr_settings.skybox()
             self.smoothing = vr_settings.smoothing()
             self.room.apply_settings(self.keying, self.skybox, self.passthrough)
         except Exception as exc:
-            self.once("settings", "VR: the skybox and smoothing settings: %s" % exc)
+            self.once("settings", "VR: the skybox and smoothing settings: %s" % exc)  # no-tr
         try:  # where the drawn controllers sit (the runtime's own fix + the VR page's nudges)
             vr_input.FIT = vr_settings_core.controller_fit_m((self.info or {}).get("runtime"),
                                                              vr_settings.controller_fit())
         except Exception as exc:
-            self.once("controller fit", "VR: the controller position setting: %s" % exc)
+            self.once("controller fit", "VR: the controller position setting: %s" % exc)  # no-tr
 
 
 def _add_slot(ctx, name, layer):
@@ -695,47 +696,47 @@ def _frame(ctx, frame_dict):
     try:
         _follow_view(ctx)
     except Exception as exc:
-        ctx.once("follow", "VR: the design in front: %s" % exc)
+        ctx.once("follow", "VR: the design in front: %s" % exc)  # no-tr
     try:
         laser_weight = vr_settings_core.smoothing_weights(ctx.smoothing)[1]
         trigger = getattr(ctx.frame.hands[1], "trigger", 0.0)
         ctx.laser.aim(vr_app_core.laser_pose(ctx.frame), ctx.frame.dt, laser_weight, trigger)  # (the right one only)
     except Exception as exc:
         ctx.laser.aim(None)
-        ctx.once("laser", "VR: the laser: %s" % exc)
+        ctx.once("laser", "VR: the laser: %s" % exc)  # no-tr
     try:
         ctx.room.update(ctx)
     except Exception as exc:
-        ctx.once("room", "VR: the room: %s" % exc)
+        ctx.once("room", "VR: the room: %s" % exc)  # no-tr
     try:  # (before the panel buttons: a pull that backs out of an open panel is never Shift)
         ctx.shift = vr_app_core.shift_held(ctx.shift, bool(ctx.open_panel), ctx.frame.hands[0])
     except Exception as exc:
         ctx.shift = False
-        ctx.once("shift", "VR: the left trigger as Shift: %s" % exc)
+        ctx.once("shift", "VR: the left trigger as Shift: %s" % exc)  # no-tr
     try:  # (the pointer's and the panels' events carry it from this frame on: pointer.modifiers())
         from . import pointer
 
         pointer.set_vr_shift(ctx.shift)
     except Exception as exc:
-        ctx.once("shift on", "VR: the left trigger as Shift: %s" % exc)
+        ctx.once("shift on", "VR: the left trigger as Shift: %s" % exc)  # no-tr
     try:
         ctx.open_panel.name = vr_app_core.next_panel(ctx.open_panel.name, ctx.frame.hands[0],
                                                      back=ctx.open_panel.back)
     except Exception as exc:
-        ctx.once("panels", "VR: the left hand's buttons: %s" % exc)
+        ctx.once("panels", "VR: the left hand's buttons: %s" % exc)  # no-tr
     try:  # (before the pointer: the laser snaps to the sketch grid's lines as they are drawn)
         from . import vr_grid
 
         vr_grid.update(ctx)
     except Exception as exc:
-        ctx.once("grid", "VR: the sketch's grid: %s" % exc)
+        ctx.once("grid", "VR: the sketch's grid: %s" % exc)  # no-tr
     vr_app_core.update_layers(ctx.slots, ctx, _switched_off, alive=lambda: STATE["ctx"] is ctx)
     if STATE["ctx"] is not ctx:  # (VR was closed meanwhile: nothing more to draw)
         return
     try:
         ctx.room.after(ctx)
     except Exception as exc:
-        ctx.once("room after", "VR: the room: %s" % exc)
+        ctx.once("room after", "VR: the room: %s" % exc)  # no-tr
 
 
 def _status(ctx):
@@ -752,7 +753,7 @@ def _status(ctx):
         status = ""
     from . import vr_room_core
 
-    line = "VR: %.0f frames per second, world %s; %s" % (
+    line = "VR: %.0f frames per second, world %s; %s" % (  # no-tr
         rate.per_second() if rate is not None else 0.0,
         vr_room_core.scale_text(ctx.world.scale),
         status,
@@ -813,7 +814,7 @@ def _tick():
             STATE["in_frame"] = max(STATE["in_frame"] - 1, 0)
 
     def failed(exc):
-        ctx.once("frame", "VR: a frame: %s" % exc)
+        ctx.once("frame", "VR: a frame: %s" % exc)  # no-tr
 
     mine = [None]  # the frame this tick began (_Begun)
 
@@ -845,7 +846,7 @@ def _tick():
         elif alive and timer.interval() != IDLE_MS:  # no frame yet (the headset wakes up)
             timer.setInterval(IDLE_MS)
     except Exception as exc:
-        ctx.once("status", "VR: the status line: %s" % exc)
+        ctx.once("status", "VR: the status line: %s" % exc)  # no-tr
     if not alive:
         log("VR ended: %s" % (message or "the headset left"))
     if not alive or ctx.closing:
@@ -881,7 +882,7 @@ def show_now(prepare=None):
             STATE["in_frame"] = max(STATE["in_frame"] - 1, 0)
 
     def failed(exc):
-        ctx.once("show now", "VR: a frame shown at once: %s" % exc)
+        ctx.once("show now", "VR: a frame shown at once: %s" % exc)  # no-tr
 
     try:
         alive, begun, message = vr_app_core.frame_step(_counted_call, work, failed)
@@ -895,7 +896,7 @@ def show_now(prepare=None):
             ctx.closing = True  # (the timer's next frame ends VR)
         return bool(begun and alive)
     except Exception as exc:
-        ctx.once("show now", "VR: a frame shown at once: %s" % exc)
+        ctx.once("show now", "VR: a frame shown at once: %s" % exc)  # no-tr
         return False
     finally:
         STATE["showing"] = False
@@ -910,16 +911,16 @@ def _show_begun(ctx, begun, prepare):
             try:
                 prepare(begun.frame)
             except Exception as exc:
-                ctx.once("show now", "VR: a frame shown at once: %s" % exc)
+                ctx.once("show now", "VR: a frame shown at once: %s" % exc)  # no-tr
         begun.done = "shown"  # (from here on _tick never ends it again, whatever render() does)
         try:
             begun.result = _counted_call("render")
         except Exception as exc:  # (the module never raises: _tick ends VR, as for its own render)
-            begun.result = (False, "render: %s" % exc)
+            begun.result = (False, "render: %s" % exc)  # no-tr
         STATE["shown_now"] += 1
         return bool(begun.result[0])
     except Exception as exc:
-        ctx.once("show now", "VR: a frame shown at once: %s" % exc)
+        ctx.once("show now", "VR: a frame shown at once: %s" % exc)  # no-tr
         return False
     finally:
         STATE["showing"] = False
@@ -966,7 +967,7 @@ def _tell(text):
     warn("VR: %s" % text)
     try:
         box = QtWidgets.QMessageBox(Gui.getMainWindow())
-        box.setWindowTitle("VR")
+        box.setWindowTitle(tr("VR"))
         box.setIcon(QtWidgets.QMessageBox.Information)
         box.setText(text)
         box.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
@@ -1038,7 +1039,7 @@ def show_view(ctx, view, page=None):
         again = kept is not None and _put_back(ctx, kept)
         if not again:
             ctx.place_world()
-    shown = STATE["doc"] or PAGE_WORDS.get(page[0] if page is not None else None, "nothing (no design in front)")
+    shown = STATE["doc"] or PAGE_WORDS.get(page[0] if page is not None else None, "nothing (no design in front)")  # no-tr
     log("VR: now showing %s%s" % (shown, " (where it was before)" if again else ""))
 
 
@@ -1049,7 +1050,7 @@ def _put_back(ctx, kept):
         ctx.room.put_back(kept)
         return True
     except Exception as exc:
-        ctx.once("put back", "VR: the design where it was before the page: %s" % exc)
+        ctx.once("put back", "VR: the design where it was before the page: %s" % exc)  # no-tr
         return False
 
 
@@ -1125,18 +1126,18 @@ def start(view=None):
             return False
         xr = _module()
         if xr is None:
-            _tell("This build of Fission 180 has no VR support.")
+            _tell(tr("This build of Fission 180 has no VR support."))
             return False
         if view is None:
             view = active_view()
         page = page_in_front()
         if view is None and not EMPTY_START and page is None:  # (QUEST HOOK: see EMPTY_START)
-            _tell("Open a design first: VR shows the design in front.")
+            _tell(tr("Open a design first: VR shows the design in front."))
             return False
         try:
             gl = _Context()
         except Exception as exc:
-            _tell("VR could not get OpenGL: %s" % exc)
+            _tell(tr("VR could not get OpenGL: {error}", error=exc))
             return False
         from . import vr_room
 
@@ -1155,7 +1156,8 @@ def start(view=None):
             room.close()
             gl.destroy()
             # (EMPTY_START: the Quest itself, which reads the module's own words: quest_android_core)
-            _tell("VR did not start: %s" % (message if EMPTY_START else vr_app_core.start_problem(message)))
+            reason = message if EMPTY_START else vr_app_core.start_problem(message)
+            _tell(tr("VR did not start: {reason}", reason=reason))
             return False
         log("VR: %s" % message)
         _follow_keeping(xr)
@@ -1345,7 +1347,7 @@ def snapshot(path):
         if STATE["xr"] is None:
             xr = _module()
             if xr is None:
-                return False, "no VR module"
+                return False, "no VR module"  # no-tr
             return xr.snapshot(path)
         return _call("snapshot", path)
     except Exception as exc:

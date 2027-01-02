@@ -28,6 +28,7 @@ from . import drag_snap, marker_core, ui_icon_path
 from .compat import QtCore, QtWidgets
 from .taskui import DistanceField, ValueBoxes
 from .neon_scene_core import Live
+from .i18n import tfmt, tjoin, tr
 
 ICONS = {
     "OffsetPlane": "offset_plane",
@@ -46,7 +47,7 @@ ICONS = {
     "UCS": "ucs",
 }
 ORIGIN_DOT = Live((0.95, 0.85, 0.35), "marker")
-DISTANCE_TYPES = [("Proportional", "proportional"), ("Physical", "physical")]
+DISTANCE_TYPES = [(tr("Proportional"), "proportional"), (tr("Physical", about="a distance in mm, not a share of the length"), "physical")]
 
 
 def _safe(method):
@@ -388,7 +389,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
         self.spec = construct.SPECS[key]
         self.title = self.spec["label"]
         self.icon = ICONS.get(key, "point")
-        name = ("Edit %s" % datum.Label) if datum is not None else self.title
+        name = tr("Edit {title}", title=datum.Label) if datum is not None else self.title
         super().__init__(doc, name)
         ConstructPanel.last = self
         self.datum = datum
@@ -461,11 +462,11 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
                 self.extent = pickpanel.combo(self.spec["extents"], self.values["extent"])
                 self.extent.setObjectName("Fission180Construct_extent")
                 self.extent.currentIndexChanged.connect(self._extent_changed)
-                self.layout.addRow("Extent", self.extent)
-            empty = "Select" if not spec["optional"] or spec.get("when") else "Select (optional)"
+                self.layout.addRow(tr("Extent"), self.extent)
+            empty = tr("Select") if not spec["optional"] or spec.get("when") else tr("Select (optional)")
             box = hole_common.SelectionField(self, i, empty)
             box.button.setObjectName("Fission180Construct_input%d" % i)
-            box.button.setToolTip("Click %s in the design" % spec["hint"])
+            box.button.setToolTip(tr("Click {what} in the design", what=spec["hint"]))
             box.clear.setObjectName("Fission180Construct_clear%d" % i)
             self.boxes.append(box)
             self.layout.addRow(spec["name"], box.widget)
@@ -476,7 +477,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
         if kind == "distance":
             self.distance = DistanceField(self.values["distance"], on_change=self._typed_distance)
             self.distance.widget.setObjectName("Fission180Construct_distance")
-            self.layout.addRow("Distance", self.distance.widget)
+            self.layout.addRow(tr("Distance"), self.distance.widget)
             self._formula_inputs.append(preview.FormulaInput(self, "distance", self.distance))
             if self.formulas.get("distance"):
                 self._show_formula(self.distance, self.formulas["distance"])
@@ -485,7 +486,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
                 self.values["angle"], unit="deg", on_change=self._typed_angle
             )
             self.angle.widget.setObjectName("Fission180Construct_angle")
-            self.layout.addRow("Angle", self.angle.widget)
+            self.layout.addRow(tr("Angle"), self.angle.widget)
             self._formula_inputs.append(preview.FormulaInput(self, "angle", self.angle))
             if self.formulas.get("angle"):
                 self._show_formula(self.angle, self.formulas["angle"])
@@ -493,7 +494,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             self.path_type = pickpanel.combo(DISTANCE_TYPES, self.values["distance_type"])
             self.path_type.setObjectName("Fission180Construct_distance_type")
             self.path_type.currentIndexChanged.connect(self._type_changed)
-            self.layout.addRow("Distance Type", self.path_type)
+            self.layout.addRow(tr("Distance Type"), self.path_type)
             # (a parameter or a formula too: "share / 2")
             self.fraction = curve_pick.RatioBox(self.values["fraction"], formulas=True)
             self.fraction.setObjectName("Fission180Construct_fraction")
@@ -507,7 +508,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
                 self.fraction.sizeHint().height(), self.distance.widget.sizeHint().height()
             )
             self.distance_stack.setFixedHeight(height)
-            self.layout.addRow("Distance", self.distance_stack)
+            self.layout.addRow(tr("Distance"), self.distance_stack)
             self._formula_inputs += [
                 preview.FormulaInput(self, "distance", self.distance),
                 preview.FormulaInput(self, "fraction", curve_pick.RatioField(self.fraction)),
@@ -543,11 +544,11 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
 
             edit = field.widget.findChild(W.QLineEdit)
             if edit is not None:
-                edit.setToolTip("Formula: %s" % text)
+                edit.setToolTip(tr("Formula: {formula}", formula=text))
         except Exception:
             pass
 
-    FORMULA_NAMES = {"distance": "Distance", "angle": "Angle", "fraction": "Distance"}
+    FORMULA_NAMES = {"distance": tr("Distance"), "angle": tr("Angle"), "fraction": tr("Distance")}
     FORMULA_NAMES.update({name: label for name, label, _p, _k in construct.FRAME_VALUES})
 
     def _show_formulas(self):
@@ -556,11 +557,11 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
         if label is None:
             return
         rows = [
-            "%s = %s" % (self.FORMULA_NAMES.get(k, k), v)
+            tfmt("{name} = {formula}", name=self.FORMULA_NAMES.get(k, k), formula=v)
             for k, v in sorted(self.formulas.items())
             if v
         ]
-        label.setText("\n".join(rows))
+        label.setText(tjoin("\n", rows))
         label.setVisible(bool(rows))
 
     def _show_path_type(self):
@@ -640,7 +641,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
         if not self._complete():
             spec = self.inputs[self.active] if self.active is not None else None
             if spec is not None:
-                self.hint("Click %s." % spec["hint"])
+                self.hint(tr("Click {what}.", what=spec["hint"]))
             return
         self.hint(self.snap.words(self.values["distance"]) if self.snap is not None else "")
 
@@ -790,12 +791,12 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             self.active = following if following is not None else i
             return True
         if not initial:
-            commands.tell("That does not fit %s: pick %s." % (self.title, self._wanted()))
+            commands.tell(tr("That does not fit {command}: pick {what}.", command=self.title, what=self._wanted()))
         return False
 
     def _wanted(self):
         if self.active is None:
-            return "something else"
+            return tr("something else")
         return self.inputs[self.active]["hint"]
 
     @_safe
@@ -1277,7 +1278,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
                 self._prompt()
                 return False
             if self.error or self.datum is None:
-                self.say(self.error or "Select %s." % self._wanted())
+                self.say(self.error or tr("Select {what}.", what=self._wanted()))
                 return False
             problem = construct.failure(self.datum)
             if problem:
@@ -1357,7 +1358,7 @@ def _command_class(key):
         def GetResources(self):
             return {
                 "MenuText": label,
-                "ToolTip": label + " (select geometry before or after)",
+                "ToolTip": tr("{command} (select geometry before or after)", command=label),
                 "Pixmap": ui_icon_path(ICONS.get(key, "point")),
             }
 

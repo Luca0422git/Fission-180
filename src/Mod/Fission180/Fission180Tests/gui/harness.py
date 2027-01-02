@@ -279,7 +279,7 @@ def dialog_origin(widget):
     frame = sys._getframe(1)
     while frame is not None:
         path = os.path.normcase(os.path.abspath(frame.f_code.co_filename))
-        if path != here:
+        if path != here and os.path.basename(path) != "i18n_qt.py":  # (that hands a dialog's texts on to Qt)
             break
         frame = frame.f_back
     if frame is None:
@@ -1778,6 +1778,29 @@ def ribbon_buttons():
     return [b for b in ribbon.findChildren(QtWidgets.QToolButton) if b.isVisible()]
 
 
+def english(text):
+    """What a delegate draws, or a file written for people says: in English also where the window is in the language for tests."""
+    from fission180 import i18n
+
+    return i18n.unpseudo(text) if i18n.is_pseudo() and text else text
+
+
+def read_file(path):
+    """A text file written for people (a report), in English."""
+    with open(path, encoding="utf-8") as handle:
+        return english(handle.read())
+
+
+def _for_lack_of_room(name):
+    """In a language with longer words fewer big buttons fit: this one stands in its group's menu only."""
+    from fission180 import i18n, shell
+
+    ribbon = shell.ribbon()
+    if ribbon is None or i18n.language() == "en":
+        return []
+    return [b for b in ribbon.findChildren(QtWidgets.QToolButton, name) if b.parentWidget().isVisible()]
+
+
 def document_tabs():
     """The document tabs a person sees: Fission 180's at the top (FreeCAD's own bar under the 3D
     view is hidden while Fission 180 is on), or FreeCAD's when Fission 180 is off."""
@@ -1798,7 +1821,7 @@ def document_tabs():
 def ribbon(label):
     """Click the big ribbon button with this label (as the user would)."""
     name = "Fission180Big_" + label.replace(" ", "_")
-    for button in ribbon_buttons():
+    for button in ribbon_buttons() + _for_lack_of_room(name):
         if button.objectName() == name:
             button.click()
             QtWidgets.QApplication.processEvents()
@@ -2023,6 +2046,24 @@ def write_result():
         )
 
 
+def _keep_designs():
+    """FISSION180_KEEP_DESIGNS=FOLDER: the designs as the scenario leaves them, saved there, for the check that
+    the same clicks in another language make the same files (languages_check.py)."""
+    folder = os.environ.get("FISSION180_KEEP_DESIGNS")
+    if not folder:
+        return
+    from Fission180Tests import saved_design
+
+    place = os.path.join(folder, state["name"])
+    os.makedirs(place, exist_ok=True)
+    for number, doc in enumerate(App.listDocuments().values()):
+        try:
+            if not doc.Temporary:
+                saved_design.keep(doc, os.path.join(place, "%d.FCStd" % number))
+        except Exception as exc:
+            App.Console.PrintWarning("[Fission 180] keeping %s: %s\n" % (doc.Name, exc))
+
+
 def _finish():
     write_result()
     try:
@@ -2031,6 +2072,7 @@ def _finish():
         commands.leave_edit()
     except Exception:
         pass
+    _keep_designs()
     for doc in list(App.listDocuments()):
         App.closeDocument(doc)
     # quit once what closing the designs set going has run (at most 10 s: the result is
@@ -2191,6 +2233,11 @@ def run(name, steps, check_errors_each_step=True, start_ms=2500, paced_by="timer
     and for the app to settle again. paced_by="timer" (not converted yet): a fixed
     `wait_ms` (default STEP_MS) after each step, then until nothing is recomputing, as
     before; a step of such a scenario that declares `done` is paced by state already."""
+    if os.environ.get("FISSION180_UNSHOWN"):  # (a list of what is not translated)
+        from fission180 import i18n_qt
+        from . import unshown
+
+        i18n_qt.watch(unshown.noticed)
     global _tap
     state["name"] = name
     # FISSION180_PACED_BY=state tries a scenario not converted yet without its fixed waits
@@ -2396,6 +2443,10 @@ def run(name, steps, check_errors_each_step=True, start_ms=2500, paced_by="timer
             try:
                 _native_after(step)
                 _undo_after(step)
+                if os.environ.get("FISSION180_UNSHOWN"):
+                    from . import unshown
+
+                    unshown.look()
             except Exception as exc:
                 print("[Fission 180] the harness's own look failed: %s" % exc, flush=True)
         if check_errors_each_step:

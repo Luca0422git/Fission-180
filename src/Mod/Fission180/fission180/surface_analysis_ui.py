@@ -31,6 +31,7 @@ from . import ui_icon_path
 from .compat import QtCore, QtWidgets
 from .taskui import DistanceField
 from .number_box import NumberBox, WholeBox
+from .i18n import english, known_text, tjoin, tr, trn
 
 STRIPE_TEXELS = 64
 
@@ -1071,7 +1072,7 @@ def _safe(method):
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
             try:
-                self.say("⚠ %s" % exc)
+                self.say("⚠ " + str(exc))
             except Exception:
                 pass
         return None
@@ -1080,29 +1081,29 @@ def _safe(method):
 
 
 LABELS = {
-    "Direction": "Direction",
-    "Repeats": "Repeats",
-    "Opacity": "Opacity",
-    "LockStripes": "Lock Stripes",
-    "HighQuality": "High Quality",
-    "DraftStart": "Draft Angle start",
-    "DraftStop": "Draft Angle stop",
-    "ToleranceZone": "Tolerance Zone",
-    "Density": "Density",
-    "CombScale": "Scale",
-    "MapType": "Type",
-    "MapDisplay": "Display",
-    "MapScale": "Scale",
-    "LimitRadius": "Maximum Limit",
-    "IsoType": "Type",
-    "IsoCount": "Isocurves",
-    "ShowCombs": "Curvature Combs",
-    "AccessMode": "Access",
-    "MinimumRadius": "Minimum Radius",
-    "ToolRadius": "Maximum Tool Radius",
-    "IncludeSharpCurves": "Include Sharp Curves",
-    "Environment": "Environment",
-    "ReflectionStrength": "Reflection Strength",
+    "Direction": tr("Direction"),
+    "Repeats": tr("Repeats"),
+    "Opacity": tr("Opacity"),
+    "LockStripes": tr("Lock Stripes"),
+    "HighQuality": tr("High Quality"),
+    "DraftStart": tr("Draft Angle start"),
+    "DraftStop": tr("Draft Angle stop"),
+    "ToleranceZone": tr("Tolerance Zone"),
+    "Density": tr("Density", about="how close the lines of a comb stand"),
+    "CombScale": tr("Scale", about="how long the lines or how strong the colours are"),
+    "MapType": tr("Type"),
+    "MapDisplay": tr("Display", about="how the colours are shown: smooth or in bands"),
+    "MapScale": tr("Scale", about="how long the lines or how strong the colours are"),
+    "LimitRadius": tr("Maximum Limit"),
+    "IsoType": tr("Type"),
+    "IsoCount": tr("Isocurves"),
+    "ShowCombs": tr("Curvature Combs"),
+    "AccessMode": tr("Access"),
+    "MinimumRadius": tr("Minimum Radius"),
+    "ToolRadius": tr("Maximum Tool Radius"),
+    "IncludeSharpCurves": tr("Include Sharp Curves"),
+    "Environment": tr("Environment"),
+    "ReflectionStrength": tr("Reflection Strength"),
 }
 # (property, kind of widget, extra) in the dialog's order, after the selection boxes
 FIELDS = {
@@ -1166,12 +1167,12 @@ for _kind, _props in sa.PROPS.items():
             _default = sa.ENUMS[_name][0]
         DEFAULTS[_kind][_name] = _default
 WAITING = {
-    "bodies": "Click the bodies to analyse.",
-    "faces": "Click the faces to analyse.",
-    "edges": "Click the edges of a body to analyse.",
+    "bodies": tr("Click the bodies to analyse."),
+    "faces": tr("Click the faces to analyse."),
+    "edges": tr("Click the edges of a body to analyse."),
 }
-EMPTY = {"bodies": "Select", "faces": "Select", "edges": "Select"}
-BOX = {"bodies": "Bodies", "faces": "Faces", "edges": "Edges"}
+EMPTY = {"bodies": tr("Select"), "faces": tr("Select"), "edges": tr("Select")}
+BOX = {"bodies": tr("Bodies"), "faces": tr("Faces"), "edges": tr("Edges")}
 
 
 def _solid_feature(obj):
@@ -1274,7 +1275,7 @@ class AnalysisPanel(bodypick.Tones, pickpanel.PickPanel):
         self.kind = kind
         self.title = sa.title(kind)
         self.icon = sa.icon(kind)
-        name = ("Edit %s" % analysis.Label) if analysis is not None else self.title
+        name = (tr("Edit {analysis}", analysis=analysis.Label)) if analysis is not None else self.title
         super().__init__(doc, name)
         AnalysisPanel.last = self
         self.analysis = analysis
@@ -1313,14 +1314,14 @@ class AnalysisPanel(bodypick.Tones, pickpanel.PickPanel):
         self.layout.addRow(BOX[self.what], self.box.widget)
         self.dir_box = None
         if sa.has_direction(self.kind):
-            self.dir_box = hole_common.SelectionField(self, "direction", "Z axis")
+            self.dir_box = hole_common.SelectionField(self, "direction", tr("Z axis"))
             self.dir_box.button.setObjectName("Fission180Analysis_direction")
             self.dir_box.button.setToolTip(
-                "Click a plane, a flat face, a straight edge or an axis (none: the Z axis)"
+                tr("Click a plane, a flat face, a straight edge or an axis (none: the Z axis)")
             )
             self.dir_box.clear.setObjectName("Fission180Analysis_direction_clear")
-            self.layout.addRow("Direction", self.dir_box.widget)
-            self.flip = QtWidgets.QPushButton("Flip")
+            self.layout.addRow(tr("Direction"), self.dir_box.widget)
+            self.flip = QtWidgets.QPushButton(tr("Flip"))
             self.flip.setObjectName("Fission180Analysis_flip")
             self.flip.setCheckable(True)
             self.flip.setChecked(bool(self.values.get("Flip")))
@@ -1343,7 +1344,7 @@ class AnalysisPanel(bodypick.Tones, pickpanel.PickPanel):
         if widget_kind == "combo":
             box = QtWidgets.QComboBox()
             for item in extra:
-                box.addItem(item, item)
+                box.addItem(item, english(item))
             index = box.findData(value)
             box.setCurrentIndex(max(0, index))
             box.currentIndexChanged.connect(
@@ -1405,9 +1406,9 @@ class AnalysisPanel(bodypick.Tones, pickpanel.PickPanel):
                 ("LimitRadius", not gaussian),
             ):
                 self._show_row(prop, show)
-            name = "Maximum Limit"
+            name = tr("Maximum Limit")
             if self.values.get("MapType") == "Principal Maximum":
-                name = "Minimum Limit"
+                name = tr("Minimum Limit")
             self._label(prop="LimitRadius", text=name)
         elif self.kind == sa.ISOCURVE:
             combs = bool(self.values.get("ShowCombs"))
@@ -1451,16 +1452,17 @@ class AnalysisPanel(bodypick.Tones, pickpanel.PickPanel):
         if self.what == "bodies":
             if len(self.entries) == 1:
                 return self.entries[0][0].Label
-            return "%d bodies" % len(self.entries)
+            return trn("{n} body", "{n} bodies", len(self.entries))
         count = sum(len(n) for _o, n in self.entries)
-        word = "face" if self.what == "faces" else "edge"
-        return "%d %s%s" % (count, word, "" if count == 1 else "s")
+        if self.what == "faces":
+            return trn("{n} face", "{n} faces", count)
+        return trn("{n} edge", "{n} edges", count)
 
     def activate(self, name):
         self.active = name
         self._show_boxes()
         if name == "direction":
-            self.hint("Click a plane, a flat face, a straight edge or an axis for the direction.")
+            self.hint(tr("Click a plane, a flat face, a straight edge or an axis for the direction."))
         else:
             self.hint(WAITING[self.what])
 
@@ -1611,7 +1613,7 @@ class AnalysisPanel(bodypick.Tones, pickpanel.PickPanel):
             self.say(str(exc))
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
-            self.say("⚠ %s" % exc)
+            self.say("⚠ " + str(exc))
 
     def _apply(self):
         self.entries = [(o, n) for o, n in self.entries if sa.alive(o)]
@@ -1663,14 +1665,13 @@ class AnalysisPanel(bodypick.Tones, pickpanel.PickPanel):
         schedule(self.doc, 0)
         self._show_boxes()
         if obj.Problem:
-            self.say(obj.Problem)
+            self.say(known_text(obj.Problem))
         elif self.kind == sa.MIN_RADIUS and self.values.get("IncludeSharpCurves"):
             count = sum(len(sa.sharp_concave_edges(o)) for o, _n in sa.targets(obj))
             self.hint(
-                "%d sharp inner edge%s (radius 0, red): no round tool reaches into %s."
-                % (count, "" if count == 1 else "s", "it" if count == 1 else "them")
+                trn("{n} sharp inner edge (radius 0, red): no round tool reaches into it.", "{n} sharp inner edges (radius 0, red): no round tool reaches into them.", count)
                 if count
-                else "No sharp inner edges."
+                else tr("No sharp inner edges.")
             )
         else:
             self.hint("")
@@ -1688,7 +1689,7 @@ class AnalysisPanel(bodypick.Tones, pickpanel.PickPanel):
                 self.say(WAITING[self.what])
                 return False
             if self.analysis.Problem:
-                self.say(self.analysis.Problem)
+                self.say(known_text(self.analysis.Problem))
                 return False
             label = self.analysis.Label
             done = self.finish_ok()
@@ -1697,7 +1698,7 @@ class AnalysisPanel(bodypick.Tones, pickpanel.PickPanel):
             return done
         except Exception as exc:
             warn("%s OK: %s" % (self.title, exc))
-            self.say("⚠ %s" % exc)
+            self.say("⚠ " + str(exc))
             return False
 
     def reject(self):
@@ -1726,7 +1727,7 @@ def start(kind):
     if not commands.finish_open_dialog():
         return None
     if App.ActiveDocument is None:
-        commands.tell("Open or start a design first.")
+        commands.tell(tr("Open or start a design first."))
         return None
     if chosen is not None:
         return edit(chosen)
@@ -1739,7 +1740,7 @@ def start(kind):
             return None
         picks = [p for p in picks if not sa.is_mesh_owner(p[0])]
     if not owners or commands.nothing_there():  # (a new design's empty body is nothing to click)
-        commands.tell("There is no body to analyse yet: make one first (Create Sketch, then Extrude).")
+        commands.tell(tr("There is no body to analyse yet: make one first (Create Sketch, then Extrude)."))
         return None
     panel = AnalysisPanel(App.ActiveDocument, kind, initial=picks)
     Gui.Control.showDialog(panel)
@@ -1765,14 +1766,14 @@ def edit(obj):
 
 
 TIPS = {
-    sa.ZEBRA: "Stripes reflected on the bodies: smooth stripes, smooth surfaces",
-    sa.DRAFT: "Colours by draft angle against a pull direction",
-    sa.COMB: "Curvature combs along the edges you pick",
-    sa.CURVATURE_MAP: "Colours by how strongly the surfaces curve",
-    sa.ISOCURVE: "Lines of constant U and V on the faces, with combs",
-    sa.ACCESSIBILITY: "Where a tool from a direction can reach the bodies",
-    sa.MIN_RADIUS: "Concave rounds coloured by whether a tool fits",
-    sa.ENVIRONMENT: "A studio reflected in the surfaces: smooth reflections, smooth surfaces",
+    sa.ZEBRA: tr("Stripes reflected on the bodies: smooth stripes, smooth surfaces"),
+    sa.DRAFT: tr("Colours by draft angle against a pull direction"),
+    sa.COMB: tr("Curvature combs along the edges you pick"),
+    sa.CURVATURE_MAP: tr("Colours by how strongly the surfaces curve"),
+    sa.ISOCURVE: tr("Lines of constant U and V on the faces, with combs"),
+    sa.ACCESSIBILITY: tr("Where a tool from a direction can reach the bodies"),
+    sa.MIN_RADIUS: tr("Concave rounds coloured by whether a tool fits"),
+    sa.ENVIRONMENT: tr("A studio reflected in the surfaces: smooth reflections, smooth surfaces"),
 }
 
 
@@ -1781,7 +1782,7 @@ def _command(kind):
         def GetResources(self):
             return {
                 "MenuText": sa.title(kind),
-                "ToolTip": TIPS[kind] + " (select an analysis first to edit it)",
+                "ToolTip": tjoin(" ", [TIPS[kind], tr("(select an analysis first to edit it)")]),
                 "Pixmap": ui_icon_path(sa.icon(kind)),
             }
 

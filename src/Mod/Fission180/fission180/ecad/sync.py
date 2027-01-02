@@ -7,12 +7,14 @@ person did on the board stays: places, turns, sides, locks, tracks.
 
 follow(design) is what happens after an edit of the schematic: the same, and the copper of nets that are gone goes too."""
 
+import functools
 import math
 from collections import Counter
 from dataclasses import dataclass, field
 
 from . import annotate, board_ops, netlist, parts, place
 from . import model as m
+from ..i18n import tfmt, tjoin, tr, trn
 
 GAP = 1_000_000  # between parts that wait
 AWAY = 5_000_000  # from the outline
@@ -107,33 +109,33 @@ def board_from_schematic(design, footprints=None, nets=None, remove=True, replac
         if not part.on_board:
             continue
         if not annotate.is_numbered(reference) and ("?" in reference or reference not in matched):  # (an EAGLE part may be called "PWR")
-            out._add("problem", reference, "%s has no number yet: number the parts first." % reference)
+            out._add("problem", reference, tr("{part} has no number yet: number the parts first.", part=reference))
             continue
         old = matched.get(reference)
         if not part.footprint:
             if old is None:
-                out._add("problem", reference, "%s has no footprint: it cannot go on the board." % reference)
+                out._add("problem", reference, tr("{part} has no footprint: it cannot go on the board.", part=reference))
             else:
                 _values(out, nets, part, old)
             continue
         if old is None:
             found = find(part.footprint)
             if found is None:
-                out._add("problem", reference, "%s: the footprint %s is in no library here." % (reference, part.footprint))
+                out._add("problem", reference, tr("{part}: the footprint {footprint} is in no library here.", part=reference, footprint=part.footprint))
                 continue
             new = _made(found, part)
             waiting.append((part, new))
-            out._add("add", reference, "Add %s (%s, %s)" % (reference, part.value, found.name), _adder(out, board, new), new.uid)
+            out._add("add", reference, tr("Add {part} ({part_value}, {footprint})", part=reference, part_value=part.value, footprint=found.name), _adder(out, board, new), new.uid)
             _values(out, nets, part, new, quiet=True)
         elif replace and old.id != part.footprint and old.name != part.footprint:
             found = find(part.footprint)
             if found is None:
-                text = "%s: the footprint %s is in no library here: %s stays." % (reference, part.footprint, old.name)
+                text = tr("{part}: the footprint {footprint} is in no library here: {old} stays.", part=reference, footprint=part.footprint, old=old.name)
                 out._add("problem", reference, text)
                 _values(out, nets, part, old)
                 continue
             new = _swapped(found, part, old, board.copper)
-            text = "%s: %s instead of %s" % (reference, found.name, old.name)
+            text = tr("{part}: {new} instead of {old}", part=reference, new=found.name, old=old.name)
             out._add("replace", reference, text, _swapper(out, board, old, new), old.uid)
             _values(out, nets, part, new, quiet=True)
         else:
@@ -142,7 +144,7 @@ def board_from_schematic(design, footprints=None, nets=None, remove=True, replac
         for one in board.footprints:
             if id(one) in taken_ or one.board_only or not one.path:
                 continue
-            out._add("remove", one.reference, "Remove %s" % (one.reference or one.name), _remover(out, board, one), one.uid)
+            out._add("remove", one.reference, tr("Remove {part}", part=one.reference or one.name), _remover(out, board, one), one.uid)
     _set_waiting(design, waiting)
     _classes(out, nets, design, _nets(out, nets, board, matched))
     return out
@@ -194,7 +196,7 @@ def differences(design, nets=None):
     together are compared, not what the nets are called; a part is on the board, and in the package that the parts list buys."""
     nets = nets or netlist.build(design.schematic)
     out, matched = [], matches(nets, design.board)
-    out += ["Two parts of the schematic are called %s: only one of them can be on the board." % reference for reference in twice(nets)]
+    out += [tr("Two parts of the schematic are called {part}: only one of them can be on the board.", part=reference) for reference in twice(nets)]
     pins = {name: len(many) for name, many in nets.nets.items()}
     there = {}  # {the board's net: Counter of the schematic's}
     pads = []
@@ -203,11 +205,11 @@ def differences(design, nets=None):
             continue
         one = matched.get(reference)
         if one is None:
-            out.append("%s (%s) is in the schematic, but not on the board." % (reference, part.value or "no value"))
+            out.append(tr("{part} ({part_value}) is in the schematic, but not on the board.", part=reference, part_value=part.value or tr("no value")))
             continue
         wanted = part.footprint.rsplit(":", 1)[-1]
         if wanted and wanted != one.name.rsplit(":", 1)[-1]:
-            out.append("%s is a %s on the board; the schematic asks for %s." % (reference, one.name, wanted))
+            out.append(tr("{part} is a {footprint} on the board; the schematic asks for {wanted}.", part=reference, footprint=one.name, wanted=wanted))
         mine = {}
         for pad in one.pads:
             if pad.number:
@@ -216,7 +218,7 @@ def differences(design, nets=None):
             net = nets.pads.get((reference, number), "")
             if number not in mine:
                 if pins.get(net, 0) > 1:
-                    out.append("%s has no pad %s, which the schematic joins to %s." % (reference, number, net))
+                    out.append(tr("{part} has no pad {number}, which the schematic joins to {net}.", part=reference, number=number, net=net))
                 continue
             for name in dict.fromkeys(mine[number]):
                 if net and (name or pins.get(net, 0) > 1):
@@ -227,12 +229,12 @@ def differences(design, nets=None):
     parts_of = {}
     for reference, number, name, net in pads:
         if not name:
-            out.append("Pad %s of %s is on no net; the schematic joins it to %s." % (number, reference, net))
+            out.append(tr("Pad {number} of {part} is on no net; the schematic joins it to {net}.", number=number, part=reference, net=net))
         elif main[name] != net:
-            out.append("Pad %s of %s is on %s; the schematic joins it to %s." % (number, reference, name, net))
+            out.append(tr("Pad {number} of {part} is on {other}; the schematic joins it to {net}.", number=number, part=reference, other=name, net=net))
         elif pins.get(net, 0) > 1:
             parts_of.setdefault(net, {})[name] = True
-    out += ["%s is one net in the schematic and %d on the board: %s." % (net, len(names), ", ".join(names))
+    out += [tr("{net} is one net in the schematic and {count} on the board: {names}.", net=net, count=len(names), names=", ".join(names))
             for net, names in parts_of.items() if len(names) > 1]
     return out
 
@@ -327,12 +329,12 @@ def _values(out, nets, part, one, quiet=False):
             out._add(kind, reference, text, _then(out, one, do), one.uid)
 
     if one.reference != reference:
-        change("rename", "%s is called %s now" % (one.reference, reference), lambda: m.set_field(one, "Reference", reference))
+        change("rename", tr("{old} is called {new} now", old=one.reference, new=reference), lambda: m.set_field(one, "Reference", reference))
     if one.value != part.value:
-        change("value", "%s: value %s instead of %s" % (reference, part.value or "(none)", one.value or "(none)"),
+        change("value", tr("{part}: value {new} instead of {old}", part=reference, new=part.value or tr("(none)"), old=one.value or tr("(none)")),
                lambda: m.set_field(one, "Value", part.value))
     if one.path != part.path:
-        change("fields", "%s: joined with its symbol" % reference, lambda: setattr(one, "path", part.path))
+        change("fields", tr("{part}: joined with its symbol", part=reference), lambda: setattr(one, "path", part.path))
     wanted = {"sheet_name": part.sheet_name, "sheet_file": part.sheet_file, "fitted": part.fitted, "in_bom": part.in_bom,
               "in_positions": part.in_positions}
     other = {key: value for key, value in wanted.items() if getattr(one, key) != value}
@@ -347,11 +349,11 @@ def _values(out, nets, part, one, quiet=False):
                 made.layer = made.layer or ("F.Fab" if one.side == "front" else "B.Fab")
 
         words = [_WORDS[key] for key in other] + sorted(texts)
-        change("fields", "%s: %s" % (reference, ", ".join(words)), more)
+        change("fields", tfmt("{part}: {fields}", part=reference, fields=tjoin(", ", words)), more)
 
 
-_WORDS = {"sheet_name": "its sheet's name", "sheet_file": "its sheet's file", "fitted": "fitted or not", "in_bom": "in the parts list or not",
-          "in_positions": "in the placing file or not"}
+_WORDS = {"sheet_name": tr("its sheet's name"), "sheet_file": tr("its sheet's file"), "fitted": tr("fitted or not"), "in_bom": tr("in the parts list or not"),
+          "in_positions": tr("in the placing file or not")}
 
 
 def _then(out, one, do):
@@ -385,9 +387,12 @@ def _nets(out, nets, board, matched):
                 for pad, want, kind, name in todo:
                     pad.net, pad.pin_kind, pad.pin_name = want, kind, name
 
-            shown = ["%s to %s" % (pad.number, want or "nothing") for pad, want in nets_differ[:4]]
-            more = " and %d more" % (len(nets_differ) - 4) if len(nets_differ) > 4 else ""
-            text = "%s: pad %s%s" % (reference, ", ".join(shown), more) if shown else "%s: what its pins do" % reference
+            # (the pads that change their nets: "R1: pad 1 to GND, 2 to nothing and 3 more")
+            pads = tjoin(", ", [tr("{pad} to {net}", pad=pad.number, net=want) if want else tr("{pad} to nothing", pad=pad.number) for pad, want in nets_differ[:4]])
+            if len(nets_differ) > 4:
+                text = tr("{part}: pad {pads} and {count} more", part=reference, pads=pads, count=len(nets_differ) - 4)
+            else:
+                text = tr("{part}: pad {pads}", part=reference, pads=pads) if nets_differ else tr("{part}: what its pins do", part=reference)
             out._add("nets", reference, text, _then(out, one, do), one.uid)
 
     def new_ones():
@@ -415,7 +420,7 @@ def _nets(out, nets, board, matched):
                         one.net = best
                         out.changed.append(one)
 
-            out._add("nets", "", "The net %s is called %s now" % (net, best), rename)
+            out._add("nets", "", tr("The net {old} is called {new} now", old=net, new=best), rename)
         else:
             gone.append(net)
     out.gone = gone
@@ -451,10 +456,10 @@ def _classes(out, nets, design, renamed):
     for net in sorted(set(wanted) | set(rules.assignments)):
         old, new = rules.assignments.get(net, []), wanted.get(net, [])
         if old != new and net not in renamed:
-            out._add("nets", "", "The net %s is in the net class %s" % (net, " and ".join(new) or rules.classes[0].name))
+            out._add("nets", "", tr("The net {net} is in the net class {name}", net=net, name=functools.reduce(lambda one, two: tr("{one} and {two}", one=one, two=two), new or [rules.classes[0].name])))
         for name in new:
             if name not in known and name not in old:
-                out._add("problem", "", "The net %s is flagged with the net class %s, which is not among the rules." % (net, name))
+                out._add("problem", "", tr("The net {net} is flagged with the net class {name}, which is not among the rules.", net=net, name=name))
 
     def do():
         rules.assignments = wanted
@@ -485,12 +490,12 @@ def follow(design, footprints=None, nets=None):
     parts = [one.reference or one.name for one in out.removed if isinstance(one, m.BoardFootprint)]
     tracks = sum(1 for one in out.removed if isinstance(one, m.Track))
     vias = sum(1 for one in out.removed if isinstance(one, m.Via))
-    went = parts[:6] + (["%d more parts" % (len(parts) - 6)] if len(parts) > 6 else [])
-    went += ["%d trace%s" % (tracks, "" if tracks == 1 else "s")] if tracks else []
-    went += ["%d via%s" % (vias, "" if vias == 1 else "s")] if vias else []
+    went = parts[:6] + ([trn("{n} more part", "{n} more parts", len(parts) - 6)] if len(parts) > 6 else [])
+    went += [trn("{n} trace", "{n} traces", tracks)] if tracks else []
+    went += [trn("{n} via", "{n} vias", vias)] if vias else []
     if went:
-        text = went[0] if len(went) == 1 else ", ".join(went[:-1]) + " and " + went[-1]
-        out.notes.append(m.Fact("%s removed from the board." % text))
+        text = went[0] if len(went) == 1 else tr("{names} and {last}", names=tjoin(", ", went[:-1]), last=went[-1])
+        out.notes.append(m.Fact(tr("{things} removed from the board.", things=text)))
     return out
 
 
@@ -598,25 +603,25 @@ def schematic_from_board(design, nets=None):
         if one.reference and one.reference != reference:
             other = matched.get(one.reference)
             if names[one.reference.lower()] > 1 or (one.reference in nets.parts and (other is None or other.reference == one.reference)):
-                out._add("problem", reference, "%s cannot be called %s: that name is taken." % (reference, one.reference))
+                out._add("problem", reference, tr("{part} cannot be called {name}: that name is taken.", part=reference, name=one.reference))
             elif not annotate.is_numbered(one.reference):
-                out._add("problem", reference, "%s is no name with a number: %s stays." % (one.reference, reference))
+                out._add("problem", reference, tr("{name} is no name with a number: {part} stays.", name=one.reference, part=reference))
             else:
                 def rename(new=one.reference, placed=placed):
                     for use, symbol, unit in placed:
                         annotate.set_reference(design.schematic, symbol, use.path, new, unit)
                         out.changed.append(symbol)
 
-                out._add("reference", reference, "%s is called %s now" % (reference, one.reference), rename, one.uid)
+                out._add("reference", reference, tr("{old} is called {new} now", old=reference, new=one.reference), rename, one.uid)
         if one.value != part.value:
-            text = "%s: value %s instead of %s" % (reference, one.value or "(none)", part.value or "(none)")
+            text = tr("{part}: value {new} instead of {old}", part=reference, new=one.value or tr("(none)"), old=part.value or tr("(none)"))
             out._add("value", reference, text, lambda v=one.value, w=write: w("Value", v), one.uid)
         if one.id != part.footprint and one.name != part.footprint:
-            text = "%s: footprint %s instead of %s" % (reference, one.id, part.footprint or "(none)")
+            text = tr("{part}: footprint {new} instead of {old}", part=reference, new=one.id, old=part.footprint or tr("(none)"))
             out._add("footprint", reference, text, lambda v=one.id, w=write: w("Footprint", v), one.uid)
         wrong = [pad.number for pad in one.pads if pad.number and _other_net(pad.net, nets.pads.get((reference, pad.number), ""))]
         if wrong:
-            text = "%s: pad %s is on another net on the board; nets are changed in the schematic." % (reference, ", ".join(sorted(set(wrong))[:5]))
+            text = tr("{part}: pad {pads} is on another net on the board; nets are changed in the schematic.", part=reference, pads=", ".join(sorted(set(wrong))[:5]))
             out._add("problem", reference, text)
     return out
 

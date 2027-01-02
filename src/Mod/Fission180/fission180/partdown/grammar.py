@@ -7,23 +7,26 @@ Trouble in `error`, and the next line is read as if nothing had happened."""
 
 from . import text as text_
 from . import units
-from .text import FIRST_LINE, OWN_UNITS, UNITS, VERSIONS, Trouble, clean, unknown, words
+from .text import FIRST_LINE, OWN_UNITS, UNITS, VERSIONS, Trouble, clean, together, unknown, words
+from ..i18n import tr
 
 MAX_DEPTH = 60  # brackets, signs and calls inside each other
 MAX_STATEMENTS = 20000
 
 # What a line of a part can begin with, besides `name = feature(...)`.
+# no-tr: begin
 PART_WORDS = (
     "material color mass com bought made or designation param let sketch frame use check datum tolerance"
 ).split()
 ASSEMBLY_WORDS = (
     "use joint close pose physics fit arm frame param let check material color mass designation made or bought"
 ).split()
+# no-tr: end
 SKETCH_WORDS = ["keep", "let"]
 # `word name = ...`
 NAMED = {"frame", "use", "joint", "close", "pose", "physics", "fit", "arm", "datum", "tolerance"}
 # Words that no statement may take as its name.
-RESERVED = set("part assembly sketch param let use on in mass volume area min_wall".split())
+RESERVED = set("part assembly sketch param let use on in mass volume area min_wall".split())  # no-tr
 
 
 class Node:
@@ -91,7 +94,7 @@ def parse(name, source):
         out.error = trouble.at(1)
         out.error.level = "refused"
     except RecursionError:
-        out.error = Trouble("Its formulas are nested too deeply.", 1, "refused")
+        out.error = Trouble(tr("Its formulas are nested too deeply."), 1, "refused")
     return out
 
 
@@ -100,7 +103,7 @@ def expression(source):
     parser = _Parser(clean(source), File(""))
     node = parser.expression()
     if parser.now.kind not in ("line", "end"):
-        raise parser.surprised("the end of the formula")
+        raise parser.surprised(tr("the end of the formula"))
     return node
 
 
@@ -111,8 +114,8 @@ def tidy(value):
 
 def _version_words(said):
     if said is None:
-        return "This is not a Partdown file: its first line has to be %s." % FIRST_LINE
-    return "This file is written in Partdown %s. Fission 180 reads Partdown %s." % (said, " and ".join(VERSIONS))
+        return tr("This is not a Partdown file: its first line has to be {first_line}.", first_line=FIRST_LINE)
+    return tr("This file is written in Partdown {version}. Fission 180 reads Partdown {versions}.", version=said, versions=together(VERSIONS))
 
 
 class _Parser:
@@ -142,9 +145,9 @@ class _Parser:
     def after(self):
         return self.words[min(self.index + 1, len(self.words) - 1)]
 
-    def take(self, op, where=""):
+    def take(self, op, wanted=None):
         if not self.sees(op):
-            raise self.surprised('"%s"%s' % (op, where))
+            raise self.surprised(wanted or '"%s"' % op)
         return self.step()
 
     def name(self, what):
@@ -155,16 +158,19 @@ class _Parser:
     def surprised(self, wanted):
         word = self.now
         if word.kind == "line" and word.value == "open":
-            return Trouble("A bracket is opened here and never closed.", word.line)
+            return Trouble(tr("A bracket is opened here and never closed."), word.line)
         if word.kind in ("line", "end"):
-            return Trouble("The line ends where %s should be." % wanted, word.line)
-        said = {"num": "the number %g", "str": 'the text "%s"'}.get(word.kind, '"%s"') % (
-            word.value if word.kind == "num" else str(word.value)[:40]
-        )
+            return Trouble(tr("The line ends where {wanted} should be.", wanted=wanted), word.line)
         before = self.words[self.index - 1] if self.index else None
         if word.kind == "name" and before is not None and before.kind == "num" and before.line == word.line:
-            return unknown("unit", word.value, units.names() if self.strict else UNITS, word.line)
-        return Trouble("There is %s where %s should be." % (said, wanted), word.line)
+            return unknown(tr('Unknown unit "{word}".'), word.value, units.names() if self.strict else UNITS, word.line)
+        if word.kind == "num":
+            said = tr("There is the number {number} where {wanted} should be.", number="%g" % word.value, wanted=wanted)
+        elif word.kind == "str":
+            said = tr('There is the text "{text}" where {wanted} should be.', text=str(word.value)[:40], wanted=wanted)
+        else:
+            said = tr('There is "{word}" where {wanted} should be.', word=str(word.value)[:40], wanted=wanted)
+        return Trouble(said, word.line)
 
     # ---- the file
 
@@ -174,18 +180,18 @@ class _Parser:
         self.step(), self.step()  # (partdown 2)
         self.empty_lines()
         note = self.note_above(self.now.line)
-        word = self.name('"part" or "assembly"')
+        word = self.name(tr('"part" or "assembly"'))
         if word.value not in ("part", "assembly"):
-            raise unknown("kind of file", word.value, ("part", "assembly"), word.line, "refused")
+            raise unknown(tr('Unknown kind of file "{word}".'), word.value, ("part", "assembly"), word.line, "refused")
         out.kind, out.line, out.note = word.value, word.line, note
         if self.now.kind != "str":
-            raise self.surprised("its title in quotes")
+            raise self.surprised(tr("its title in quotes"))
         out.title = self.step().value
-        self.take("{", " (what the %s is made of)" % out.kind)
+        self.take("{", tr('"{" (what the assembly is made of)') if out.kind == "assembly" else tr('"{" (what the part is made of)'))
         out.statements = self.block(PART_WORDS if out.kind == "part" else ASSEMBLY_WORDS, self.statement)
         self.empty_lines()
         if self.now.kind != "end":
-            trouble = Trouble("Something stands behind the last }. It is not read.", self.now.line, "note")
+            trouble = Trouble(tr("Something stands behind the last }. It is not read."), self.now.line, "note")
             extra = Statement("", self.now.line)
             extra.error, extra.text = trouble, self.row(self.now.line)
             out.statements.append(extra)
@@ -228,12 +234,12 @@ class _Parser:
                 return out
             self.count += 1
             if self.count > MAX_STATEMENTS:
-                raise Trouble("There are more than %d lines." % MAX_STATEMENTS, self.now.line, "refused")
+                raise Trouble(tr("There are more than {count} lines.", count=MAX_STATEMENTS), self.now.line, "refused")
             out.append(self.one(known, read))
 
     def missing_brace(self, out):
         last = Statement("", self.now.line)
-        last.error = Trouble("A closing } is missing at the end.", self.now.line, "note")
+        last.error = Trouble(tr("A closing } is missing at the end."), self.now.line, "note")
         out.append(last)
 
     def one(self, known, read):
@@ -247,7 +253,7 @@ class _Parser:
         try:
             read(out, known)
             if self.now.kind not in ("line", "end") and not self.sees("}"):
-                raise self.surprised("the end of the line")
+                raise self.surprised(tr("the end of the line"))
             if self.now.kind == "line" and self.now.value == "open":
                 raise self.surprised("")
         except Trouble as trouble:
@@ -281,7 +287,7 @@ class _Parser:
     # ---- statements
 
     def statement(self, out, known):
-        word = self.name("a name or a word such as %s" % ", ".join(known[-3:]))
+        word = self.name(tr("a name or a word such as {words}", words=", ".join(known[-3:])))
         if self.sees("="):
             self.step()
             out.word, out.name = "define", self.free_name(word)
@@ -289,14 +295,14 @@ class _Parser:
             return
         if word.value not in known:
             if self.sees_name() and self.after().value == "=":
-                raise unknown("word", word.value, known, word.line)
-            raise unknown("word at the beginning of a line:", word.value, known, word.line)
+                raise unknown(tr('Unknown word "{word}".'), word.value, known, word.line)
+            raise unknown(tr('Unknown word at the beginning of a line: "{word}".'), word.value, known, word.line)
         out.word = word.value
         reader = getattr(self, "read_" + word.value, None)
         if reader is not None:
             reader(out)
         elif word.value in NAMED:
-            out.name = self.free_name(self.name("a name"))
+            out.name = self.free_name(self.name(tr("a name")))
             self.take("=")
             out.value = self.expression()
         else:
@@ -304,14 +310,14 @@ class _Parser:
 
     def free_name(self, word):
         if word.value in RESERVED:
-            raise Trouble('"%s" is a word of the language and cannot be a name.' % word.value, word.line)
+            raise Trouble(tr('"{word}" is a word of the language and cannot be a name.', word=word.value), word.line)
         return word.value
 
     def read_param(self, out):
-        out.name = self.free_name(self.name("the param's name"))
+        out.name = self.free_name(self.name(tr("the param's name")))
         if self.sees(":") or not self.strict:
-            self.take(":", " and the kind of the param")
-            out.more["kind"] = self.name("the kind of the param (length, angle, count ...)").value
+            self.take(":", tr('":" and the kind of the param'))
+            out.more["kind"] = self.name(tr("the kind of the param (length, angle, count ...)")).value
         self.take("=")
         out.value = self.expression()
         if self.sees_name("in"):
@@ -321,40 +327,40 @@ class _Parser:
             out.more["label"] = self.step().value
 
     def read_let(self, out):
-        out.name = self.free_name(self.name("a name"))
+        out.name = self.free_name(self.name(tr("a name")))
         self.take("=")
         out.value = self.expression()
 
     def read_sketch(self, out):
-        out.name = self.free_name(self.name("the sketch's name"))
+        out.name = self.free_name(self.name(tr("the sketch's name")))
         if not self.sees_name("on"):
-            raise self.surprised('"on" and a plane or a face')
+            raise self.surprised(tr('"on" and a plane or a face'))
         self.step()
         out.more["on"] = self.expression()
         if self.sees_name("at"):
             self.step()
             out.more["at"] = self.expression()
-        self.take("{", " (the sketch's shapes)")
+        self.take("{", tr('"{" (the sketch\'s shapes)'))
         out.body = self.block(SKETCH_WORDS, self.statement)
 
     def read_color(self, out):
         if self.now.kind != "str":
             out.more["face"] = self.expression()
-        out.value = self.string("a color such as #8a8f98 in quotes")
+        out.value = self.string(tr("a color such as #8a8f98 in quotes"))
 
     def read_material(self, out):
-        out.value = self.string("the material's name in quotes")
+        out.value = self.string(tr("the material's name in quotes"))
         if self.sees("("):
             self.step()
             word = self.name("density")
             if word.value != "density":
-                raise unknown("word", word.value, ["density"], word.line)
+                raise unknown(tr('Unknown word "{word}".'), word.value, ["density"], word.line)
             self.take(":")
             out.more["density"] = self.expression()
             self.take(")")
 
     def read_designation(self, out):
-        out.value = self.string("the text in quotes")
+        out.value = self.string(tr("the text in quotes"))
 
     def read_bought(self, out):
         if self.now.kind == "str":
@@ -371,28 +377,28 @@ class _Parser:
         out.value = steps
         if self.sees_name("as"):
             self.step()
-            out.more["label"] = self.string("the method's name in quotes")
+            out.more["label"] = self.string(tr("the method's name in quotes"))
         while self.sees(","):
             self.step()
-            word = self.name('"material" or "warning"')
+            word = self.name(tr('"material" or "warning"'))
             if word.value == "material":
-                out.more["material"] = self.string("a material in quotes")
+                out.more["material"] = self.string(tr("a material in quotes"))
                 if self.sees("("):
                     self.options_of(out)
             elif word.value == "warning":
-                self.string("the warning in quotes")
+                self.string(tr("the warning in quotes"))
                 out.more["with"] = True
             else:
-                raise unknown("word", word.value, ["material", "warning"], word.line)
+                raise unknown(tr('Unknown word "{word}".'), word.value, ["material", "warning"], word.line)
 
     def read_or(self, out):
         if not self.sees_name("made"):
-            raise self.surprised('"made by"')
+            raise self.surprised(tr('"made by"'))
         self.step()
         self.read_made(out)
 
     def operation(self, out):
-        found = self.step().value if self.now.kind == "str" else self.name("how it is made").value
+        found = self.step().value if self.now.kind == "str" else self.name(tr("how it is made")).value
         if self.sees("("):
             self.options_of(out)
         return found
@@ -401,7 +407,7 @@ class _Parser:
         """(walls: 4, infill: 60) behind a way to make something: read, and kept as text."""
         self.step()
         while True:
-            self.name("a word")
+            self.name(tr("a word"))
             self.take(":")
             self.expression()
             if not self.sees(","):
@@ -434,7 +440,7 @@ class _Parser:
         """The loosest binding: a..b, then & and + -, then * /, then signs."""
         self.depth += 1
         if self.depth > MAX_DEPTH:
-            raise Trouble("This is nested too deeply.", self.now.line)
+            raise Trouble(tr("This is nested too deeply."), self.now.line)
         left = self.joined()
         if self.sees(".."):
             word = self.step()
@@ -451,7 +457,7 @@ class _Parser:
             word = self.step()
             items.append(self.product())
         if self.sees("+", "-") or (first.kind == "sum" and not first.value):
-            raise Trouble("Put brackets round one of them: + or - stands beside &.", word.line)
+            raise Trouble(tr("Put brackets round one of them: + or - stands beside &."), word.line)
         return Node("both", word.line, first.start, None, items)
 
     def sum(self):
@@ -500,7 +506,7 @@ class _Parser:
             word = self.step()
             self.depth += 1
             if self.depth > MAX_DEPTH:
-                raise Trouble("This is nested too deeply.", word.line)
+                raise Trouble(tr("This is nested too deeply."), word.line)
             inner = self.signed()
             self.depth -= 1
             if word.value == "+":
@@ -516,7 +522,7 @@ class _Parser:
         while True:
             if self.sees("."):
                 self.step()
-                word = self.name("a word behind the dot")
+                word = self.name(tr("a word behind the dot"))
                 out = Node("attr", word.line, out.start, word.value, [out])
             elif self.sees("(") and out.kind in ("name", "attr"):
                 out = self.call(out)
@@ -553,7 +559,7 @@ class _Parser:
             return inner
         if self.sees("["):
             return self.list()
-        raise self.surprised("a value")
+        raise self.surprised(tr("a value"))
 
     def list(self):
         word = self.take("[")
@@ -568,7 +574,7 @@ class _Parser:
             if not self.sees(","):
                 break
             self.step()
-        self.take("]", " or a comma")
+        self.take("]", tr('"]" or a comma'))
         return out
 
     def call(self, called):
@@ -580,18 +586,18 @@ class _Parser:
                 key = self.step()
                 self.step()
                 if key.value in seen:
-                    raise Trouble('"%s:" stands twice in one line.' % key.value, key.line)
+                    raise Trouble(tr('"{word}:" stands twice in one line.', word=key.value), key.line)
                 seen.add(key.value)
                 out.named.append((key.value, self.compare()))
             else:
                 if out.named:
                     raise Trouble(
-                        "This value has no name: behind the first ones, every value needs its name.",
+                        tr("This value has no name: behind the first ones, every value needs its name."),
                         self.now.line,
                     )
                 out.items.append(self.compare())
             if not self.sees(","):
                 break
             self.step()
-        self.take(")", " or a comma")
+        self.take(")", tr('")" or a comma'))
         return out

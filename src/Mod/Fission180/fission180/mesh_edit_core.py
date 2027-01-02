@@ -27,13 +27,14 @@ import math
 from . import mesh_core as core
 from .design_units_core import number_in
 from .mesh_core import MeshError
+from .i18n import known_text, tjoin, tr, trn
 
 # ----------------------------------------------------------------------------- choices
 # The Mesh Selection Palette: Fusion's selection types; Direct Edit opens it on Paint.
-SELECTION_TYPES = ["Paint", "Window", "Free Form"]
+SELECTION_TYPES = [tr("Paint", about="verb: select by painting over faces"), tr("Window", about="selection type: drag a box"), tr("Free Form")]
 DEFAULT_SELECTION = "Paint"
 # What a pick takes: single faces or whole face groups (the palette's filter).
-SELECT_FILTERS = ["Faces", "Face Groups"]
+SELECT_FILTERS = [tr("Faces"), tr("Face Groups")]
 DEFAULT_FILTER = "Faces"
 # Brush Size: the brush scales with the body (Fusion's slider); Fission 180's slider runs from
 # 0.5 % to 50 % of the body's size, 5 % at first (the Erase and Fill brush).
@@ -41,22 +42,22 @@ BRUSH_FRACTION = 0.05
 BRUSH_RANGE = (0.005, 0.5)
 # Move: Fusion's Move/Copy triad (three arrows, three turn handles) on the picked faces, or one
 # arrow along the faces' mean normal (Fission 180's own) or a design axis.
-FREE_MOVE = "Free Move"
-MOVE_DIRECTIONS = [FREE_MOVE, "Normal", "X", "Y", "Z"]
+FREE_MOVE = tr("Free Move")
+MOVE_DIRECTIONS = [FREE_MOVE, tr("Normal", about="direction: at right angles to a face"), "X", "Y", "Z"]
 DEFAULT_SMOOTHNESS = core.DEFAULT_SMOOTHNESS  # Fusion's Smooth: 0 .. 1, 0.02
 
 OPS = ("delete", "erase_fill", "group", "reverse", "move", "smooth")
 OP_NAMES = {
-    "delete": "Delete",
-    "erase_fill": "Erase and Fill",
-    "group": "Create Face Group",
-    "reverse": "Reverse Normal",
-    "move": "Move",
-    "smooth": "Smooth",
+    "delete": tr("Delete"),
+    "erase_fill": tr("Erase and Fill"),
+    "group": tr("Create Face Group"),
+    "reverse": tr("Reverse Normal"),
+    "move": tr("Move"),
+    "smooth": tr("Smooth"),
 }
-NOTHING_LEFT = "That is every face of the body: there is nothing left to fill from."
-NO_FILL = "The erased area could not be filled: pick a smaller area."
-NO_INNER = "The picked area has no inner corners to smooth: pick a bigger area (Grow)."
+NOTHING_LEFT = tr("That is every face of the body: there is nothing left to fill from.")
+NO_FILL = tr("The erased area could not be filled: pick a smaller area.")
+NO_INNER = tr("The picked area has no inner corners to smooth: pick a bigger area (Grow).")
 LAPLACE = (0.5,)  # one move half-way to the neighbours' middle per round (the rim is fixed)
 
 
@@ -152,7 +153,7 @@ def _rounded(values, digits=9):
 def make_edit(op, picks, **params):
     """One edit as a dict: the operation, the picked faces' centres and its values."""
     if op not in OPS:
-        raise MeshError("Unknown edit: %s" % op)
+        raise MeshError(tr("Unknown edit: {op}", op=op))
     edit = {"op": op, "picks": _picks(picks)}
     if op == "move":
         edit["vector"] = _rounded(params.get("vector", (0.0, 0.0, 0.0)))
@@ -228,24 +229,20 @@ def one_turn(x, y, z):
 def describe(edit, unit="mm"):
     """'Move: 12 faces, 0, 0, 2 mm' for the dialog's list of edits, in the design's `unit`."""
     count = len(edit.get("picks") or [])
-    text = "%s: %d face%s" % (
-        OP_NAMES.get(edit["op"], edit["op"]),
-        count,
-        "" if count == 1 else "s",
-    )
+    said = [trn("{edit}: {n} face", "{edit}: {n} faces", count, edit=OP_NAMES.get(edit["op"], edit["op"]))]
     if edit["op"] == "move":
         x, y, z = edit.get("vector", (0.0, 0.0, 0.0))
         if unit == "mm":
-            text += ", %s mm" % ", ".join(_short(v) for v in (x, y, z))
+            said.append("%s mm" % ", ".join(_short(v) for v in (x, y, z)))
         else:
-            text += ", %s %s" % (", ".join(number_in(v, unit) for v in (x, y, z)), unit)
+            said.append("%s %s" % (", ".join(number_in(v, unit) for v in (x, y, z)), unit))
         if "turn" in edit:
-            text += ", turned %s deg" % _short(core.length(edit["turn"]))
+            said.append(tr("turned {angle} deg", angle=_short(core.length(edit["turn"]))))
     elif edit["op"] == "smooth":
-        text += ", smoothness %s" % _short(edit.get("smoothness", DEFAULT_SMOOTHNESS))
+        said.append(tr("smoothness {amount}", amount=_short(edit.get("smoothness", DEFAULT_SMOOTHNESS))))
     elif edit["op"] == "erase_fill":
-        text += ", %s" % edit.get("fill", "Uniform")
-    return text
+        said.append(known_text(edit.get("fill", "Uniform")))
+    return tjoin(", ", said)
 
 
 def _short(value):
@@ -304,13 +301,13 @@ def delete_facets(state, which):
     if state.many():
         kept = _others(state, which)
         if not kept.any():
-            raise MeshError("That is every face of the body: delete the body instead.")
+            raise MeshError(tr("That is every face of the body: delete the body instead."))
         state.facets, state.groups = state.facets[kept], state.groups[kept]
         state.compact()
         return
     gone = set(which)
     if len(gone) >= len(state.facets):
-        raise MeshError("That is every face of the body: delete the body instead.")
+        raise MeshError(tr("That is every face of the body: delete the body instead."))
     state.facets = [f for i, f in enumerate(state.facets) if i not in gone]
     state.groups = [g for i, g in enumerate(state.groups) if i not in gone]
     state.compact()
@@ -733,7 +730,7 @@ def move_vector(direction, distance, normal=None):
     if direction == "Z":
         return (0.0, 0.0, distance)
     if normal is None:
-        raise MeshError("The picked faces have no common direction: move them along X, Y or Z.")
+        raise MeshError(tr("The picked faces have no common direction: move them along X, Y or Z."))
     return core.scale(core.unit(normal), distance)
 
 
@@ -773,12 +770,12 @@ def combine_groups(facets, groups, chosen):
     another one of them, all joined) become one, numbered as the first of them."""
     chosen = list(dict.fromkeys(int(g) for g in chosen))
     if len(chosen) < 2:
-        raise MeshError("Pick two or more face groups that touch (click them on the body).")
+        raise MeshError(tr("Pick two or more face groups that touch (click them on the body)."))
     many = hasattr(groups, "dtype")
     present = set(core.group_numbers(groups))
     missing = [g for g in chosen if g not in present]
     if missing:
-        raise MeshError("Some picked face groups are no longer on the body: pick them again.")
+        raise MeshError(tr("Some picked face groups are no longer on the body: pick them again."))
     near = group_adjacency(facets, groups)
     reached = {chosen[0]}
     todo = [chosen[0]]
@@ -791,8 +788,8 @@ def combine_groups(facets, groups, chosen):
                 todo.append(h)
     if reached != wanted:
         raise MeshError(
-            "These face groups do not touch: Combine Face Groups joins face groups that "
-            "share an edge. Pick groups next to each other."
+            tr("These face groups do not touch: Combine Face Groups joins face groups that "
+            "share an edge. Pick groups next to each other.")
         )
     into = chosen[0]
     if many:

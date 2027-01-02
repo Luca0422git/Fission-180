@@ -54,6 +54,7 @@ import FreeCAD as App
 
 from . import change_log, curves, doc_epoch, failed_steps, in_pieces, lineage, log, params_recompute, pattern_copies
 from . import coil_touch, projected_curves, revolve_guard, sketch_kept, sketch_lies, sketch_sides, some_picks, turned_faces
+from .i18n import tr
 
 PICKS = "Fission180Picks"
 BINDER = "PartDesign::SubShapeBinder"
@@ -488,12 +489,12 @@ def lost_projected(sketch):
                 refs = {r: key for key, rows in saved.items() if key != CROSSING for r in rows}
             except Exception:
                 refs = {}
-        name = "a projected curve"
+        name = tr("a projected curve")
         key = refs.get(ref)
         if key and "." in key:
             owner, plain = key.split(".", 1)
             linked = sketch.Document.getObject(owner)
-            name = "%s of %s" % (plain, linked.Label if linked is not None else owner)
+            name = tr("{element} of {name}", element=plain, name=linked.Label if linked is not None else owner)
         if name not in names:
             names.append(name)
     return names
@@ -1747,7 +1748,7 @@ class Keeper:
         except Exception as exc:
             from . import _remember
 
-            _remember("info", "picks: %s" % exc)
+            _remember("info", "picks: %s" % exc)  # no-tr
 
     def has_shape(self, obj):
         """`obj` was computed, or got the shape of the step before it because it failed

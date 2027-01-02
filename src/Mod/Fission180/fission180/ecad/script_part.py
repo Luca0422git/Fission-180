@@ -6,6 +6,9 @@ test, a macro). The steps are lib_ops.py's. Without FreeCAD.
 
 `models(design, name, op)` puts a file's or a body's shape on a part (electronics_library: it needs FreeCAD) and returns a Did."""
 
+# Only the AI's tools and tests read what this file says (ai/actions/electronics_*actions.py): it stays English.
+# no-tr: begin
+
 from . import lib_ops, model as m, script
 from .script import Refused, nm
 
@@ -213,3 +216,4 @@ def run(design, ops, models=None, loans=None):
     one = Script(design, models, loans)
     script.run(one.steps, ops)
     return one
+# no-tr: end

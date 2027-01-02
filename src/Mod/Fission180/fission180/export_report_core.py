@@ -43,6 +43,7 @@ components are not kept (facts "flat").
 
 import re
 import xml.etree.ElementTree as ElementTree
+from .i18n import tfmt, tjoin, tr, trn
 
 # -- formats ---------------------------------------------------------------------------------
 FORMAT_NAMES = {
@@ -97,6 +98,7 @@ PRINT_KEYS = (
 
 # items in the order they are listed
 ORDER = (
+    "boxes",
     "hidden",
     "hidden_components",
     "surfaces",
@@ -152,7 +154,7 @@ def format_key(fmt):
     text = _ALIASES.get(text, text)
     if text in FORMAT_NAMES:
         return text
-    raise ReportError("Unknown export type: %s" % fmt)
+    raise ReportError(tr("Unknown export type: {type}", type=fmt))
 
 
 def format_name(fmt):
@@ -160,21 +162,6 @@ def format_name(fmt):
 
 
 # -- words -----------------------------------------------------------------------------------
-def plural(count, one, many=None):
-    """'1 sketch', '3 sketches' (many: the plural when it is not one + 's')."""
-    if count == 1:
-        return "1 %s" % one
-    return "%d %s" % (count, many or one + "s")
-
-
-def _bodies(count):
-    return plural(count, "body", "bodies")
-
-
-def _them(count):
-    return "it" if count == 1 else "them"
-
-
 def _item(key, count, text):
     return {"key": key, "count": int(count), "text": text}
 
@@ -185,12 +172,12 @@ def _mm(value):
 
 
 UNIT_WORDS = {
-    "Micrometer": "micrometres",
-    "Millimeter": "millimetres",
-    "Centimeter": "centimetres",
-    "Meter": "metres",
-    "Inch": "inches",
-    "Foot": "feet",
+    "Micrometer": tr("micrometres"),
+    "Millimeter": tr("millimetres"),
+    "Centimeter": tr("centimetres"),
+    "Meter": tr("metres"),
+    "Inch": tr("inches"),
+    "Foot": tr("feet"),
 }
 MM_PER_UNIT = {
     "Micrometer": 0.001,
@@ -218,143 +205,146 @@ def _left_out(facts, fmt, out):
     format cannot hold that kind of body)."""
     if _n(facts, "hidden"):
         n = _n(facts, "hidden")
-        out.append(_item("hidden", n, "%s hidden (only shown bodies are exported)" % _bodies(n)))
+        text = trn(
+            "{n} body hidden (only shown bodies are exported)",
+            "{n} bodies hidden (only shown bodies are exported)",
+            n,
+        )
+        out.append(_item("hidden", n, text))
     if _n(facts, "hidden_components"):
         n = _n(facts, "hidden_components")
-        out.append(
-            _item(
-                "hidden_components",
-                n,
-                "%s hidden, with %s bodies" % (plural(n, "component"), "its" if n == 1 else "their"),
-            )
+        text = trn(
+            "{n} component hidden, with its bodies", "{n} components hidden, with their bodies", n
         )
+        out.append(_item("hidden_components", n, text))
     if _n(facts, "surfaces"):
         n = _n(facts, "surfaces")
-        out.append(
-            _item(
-                "surfaces",
-                n,
-                "%s (only solid bodies are exported)" % plural(n, "surface body", "surface bodies"),
-            )
+        text = trn(
+            "{n} surface body (only solid bodies are exported)",
+            "{n} surface bodies (only solid bodies are exported)",
+            n,
         )
+        out.append(_item("surfaces", n, text))
     if fmt in EXACT_FORMATS and _n(facts, "meshes"):
         n = _n(facts, "meshes")
-        out.append(
-            _item(
-                "meshes",
-                n,
-                "%s (%s holds exact solids only: export %s as STL, 3MF or OBJ)"
-                % (plural(n, "mesh body", "mesh bodies"), FORMAT_NAMES[fmt], _them(n)),
-            )
+        text = trn(
+            "{n} mesh body ({format} holds exact solids only: export it as STL, 3MF or OBJ)",
+            "{n} mesh bodies ({format} holds exact solids only: export them as STL, 3MF or OBJ)",
+            n,
+            format=FORMAT_NAMES[fmt],
         )
+        out.append(_item("meshes", n, text))
 
 
 def _mesh_gaps(facts, out):
     """What the design seems to have and the mesh bodies in the file do not."""
     undone = list(facts.get("undone") or [])
     if undone:
-        out.append(
-            _item(
-                "undone",
-                len(undone),
-                "%s that could not be done, so the body is written without %s: %s"
-                % (plural(len(undone), "step"), _them(len(undone)), "; ".join(undone)),
-            )
+        text = trn(
+            "{n} step that could not be done, so the body is written without it: {steps}",
+            "{n} steps that could not be done, so the body is written without them: {steps}",
+            len(undone),
+            steps=tjoin("; ", undone),
         )
+        out.append(_item("undone", len(undone), text))
     n = _n(facts, "copies_without")
     if n:
-        out.append(
-            _item(
-                "copies_without",
-                n,
-                "%s of the originals that linked copies of components lack (Paste New copies them)" % plural(n, "mesh body", "mesh bodies"),
-            )
+        text = trn(
+            "{n} mesh body of the originals that linked copies of components lack (Paste New copies them)",
+            "{n} mesh bodies of the originals that linked copies of components lack (Paste New copies them)",
+            n,
         )
+        out.append(_item("copies_without", n, text))
 
 
 def _solid_gaps(gaps, out):
     """[(a body, where)]: solids whose triangles are not closed, a fault of the program that makes them."""
     if not gaps:
         return
-    n, told = len(gaps), [" ".join(part for part in row if part) for row in gaps]
-    if n == 1:
-        text = "the closed surface of %s: a small gap in its triangles %s" % gaps[0]
+    n, told = len(gaps), [tjoin(" ", [part for part in row if part]) for row in gaps]
+    if n == 1 and gaps[0][1]:
+        text = tr(
+            "the closed surface of {body}: a small gap in its triangles {where}.", body=gaps[0][0], where=gaps[0][1]
+        )
+    elif n == 1:
+        text = tr("the closed surface of {body}: a small gap in its triangles.", body=gaps[0][0])
     else:
-        text = "the closed surface of %d bodies: small gaps in their triangles (%s)" % (n, "; ".join(told[:3] + (["..."] if n > 3 else [])))
-    out.append(_item("gaps", n, text.rstrip() + ". A slicer may complain; a finer refinement may close %s" % _them(n)))
+        text = tr(
+            "the closed surface of {count} bodies: small gaps in their triangles ({bodies}).",
+            count=n,
+            bodies=tjoin("; ", told[:3] + (["..."] if n > 3 else [])),
+        )
+    advice = trn(
+        "A slicer may complain; a finer refinement may close it",
+        "A slicer may complain; a finer refinement may close them",
+        n,
+    )
+    out.append(_item("gaps", n, tjoin(" ", [text, advice])))
 
 
 def _history(facts, out, design_wide=True):
     """What no 3D exchange file holds: how the design was made."""
     n = _n(facts, "timeline")
     if n:
-        out.append(
-            _item(
-                "timeline",
-                n,
-                "the timeline (%s): the file holds the finished shapes only" % plural(n, "step"),
-            )
+        text = trn(
+            "the timeline ({n} step): the file holds the finished shapes only",
+            "the timeline ({n} steps): the file holds the finished shapes only",
+            n,
         )
+        out.append(_item("timeline", n, text))
     n = _n(facts, "sketches")
     if n:
-        out.append(_item("sketches", n, plural(n, "sketch", "sketches")))
+        out.append(_item("sketches", n, trn("{n} sketch", "{n} sketches", n)))
     n = _n(facts, "construction")
     if n:
-        out.append(
-            _item(
-                "construction",
-                n,
-                "%s (planes, axes, points)" % plural(n, "construction feature"),
-            )
+        text = trn(
+            "{n} construction feature (planes, axes, points)",
+            "{n} construction features (planes, axes, points)",
+            n,
         )
+        out.append(_item("construction", n, text))
     n = _n(facts, "parameters")
     if n:
-        out.append(
-            _item(
-                "parameters",
-                n,
-                "%s (%s built in)"
-                % (plural(n, "parameter"), "its value is" if n == 1 else "their values are"),
-            )
+        text = trn(
+            "{n} parameter (its value is built in)", "{n} parameters (their values are built in)", n
         )
+        out.append(_item("parameters", n, text))
     n = _n(facts, "joints")
     if n and design_wide:
-        out.append(
-            _item("joints", n, "%s (the parts stay where they are now)" % plural(n, "joint"))
+        text = trn(
+            "{n} joint (the parts stay where they are now)", "{n} joints (the parts stay where they are now)", n
         )
+        out.append(_item("joints", n, text))
 
 
 def _material_lines(facts, out):
     n = _n(facts, "materials")
     if n:
-        out.append(
-            _item(
-                "materials",
-                n,
-                "the physical material of %s (mass and density)" % _bodies(n),
-            )
+        text = trn(
+            "the physical material of {n} body (mass and density)",
+            "the physical material of {n} bodies (mass and density)",
+            n,
         )
+        out.append(_item("materials", n, text))
     n = _n(facts, "threads")
     if n:
-        out.append(
-            _item(
-                "threads",
-                n,
-                "%s (only Modeled threads are real shape)" % plural(n, "cosmetic thread"),
-            )
+        text = trn(
+            "{n} cosmetic thread (only Modeled threads are real shape)",
+            "{n} cosmetic threads (only Modeled threads are real shape)",
+            n,
         )
+        out.append(_item("threads", n, text))
     n = _n(facts, "pictures")
     if n:
-        out.append(_item("pictures", n, plural(n, "decal or canvas", "decals and canvases")))
+        out.append(_item("pictures", n, trn("{n} decal or canvas", "{n} decals and canvases", n)))
     n = _n(facts, "print")
     if n:
-        out.append(
-            _item(
-                "print",
-                n,
-                "what is printed on %s (traces, pads, names): a picture, which only USDZ takes along" % plural(n, "circuit board"),
-            )
+        text = trn(
+            "what is printed on {n} circuit board (traces, pads, names): a picture, which only USDZ takes along",
+            "what is printed on {n} circuit boards (traces, pads, names): a picture, which only USDZ takes along",
+            n,
         )
+        out.append(_item("print", n, text))
 
 
 def items(fmt, facts, purpose="file"):
@@ -375,7 +365,7 @@ def items(fmt, facts, purpose="file"):
                 _item(
                     "components",
                     comps,
-                    "the components (%d): every body is written on its own, flat" % comps,
+                    tr("the components ({count}): every body is written on its own, flat", count=comps),
                 )
             )
         solids = _n(facts, "solids")
@@ -386,7 +376,11 @@ def items(fmt, facts, purpose="file"):
                 _item(
                     "merged",
                     together,
-                    "%d bodies become one mesh: no names, no separate parts" % together,
+                    trn(
+                        "{n} body becomes one mesh: no names, no separate parts",
+                        "{n} bodies become one mesh: no names, no separate parts",
+                        together,
+                    ),
                 )
             )
         if fmt == "step":
@@ -396,7 +390,11 @@ def items(fmt, facts, purpose="file"):
                     _item(
                         "names",
                         n,
-                        "the names of %s (they come back as Body1, Body2 ...)" % _bodies(n),
+                        trn(
+                            "the names of {n} body (they come back as Body1, Body2 ...)",
+                            "the names of {n} bodies (they come back as Body1, Body2 ...)",
+                            n,
+                        ),
                     )
                 )
         elif fmt in ("iges", "brep", "sat") and _n(facts, "names_lost"):
@@ -405,12 +403,22 @@ def items(fmt, facts, purpose="file"):
                 _item(
                     "names",
                     n,
-                    "the names of %s (%s holds unnamed shapes)" % (_bodies(n), FORMAT_NAMES[fmt])
+                    trn(
+                        "the names of {n} body ({format} holds unnamed shapes)",
+                        "the names of {n} bodies ({format} holds unnamed shapes)",
+                        n,
+                        format=FORMAT_NAMES[fmt],
+                    )
                     if fmt in ("brep", "sat")
                     # the IGES file has them (other programs read them): Fission 180's reader
                     # does not bring them back
-                    else "the names of %s when Fission 180 opens the file (they come back as "
-                    "Body1, Body2 ...; other programs read the names IGES keeps)" % _bodies(n),
+                    else trn(
+                        "the names of {n} body when Fission 180 opens the file (they come back as "
+                        "Body1, Body2 ...; other programs read the names IGES keeps)",
+                        "the names of {n} bodies when Fission 180 opens the file (they come back as "
+                        "Body1, Body2 ...; other programs read the names IGES keeps)",
+                        n,
+                    ),
                 )
             )
         looks = _n(facts, "looks")
@@ -418,19 +426,31 @@ def items(fmt, facts, purpose="file"):
         if fmt in ("usdz", "usda", "fbx"):
             looks = 0  # they keep each body's colour and how see-through it is
         if looks and not colours_kept:
-            reason = (
-                "FreeCAD writes STEP colours only with the window open"
+            text = (
+                trn(
+                    "the colours of {n} body (FreeCAD writes STEP colours only with the window open)",
+                    "the colours of {n} bodies (FreeCAD writes STEP colours only with the window open)",
+                    looks,
+                )
                 if fmt == "step"
-                else "the file is written without colours"
+                else trn(
+                    "the colours of {n} body (the file is written without colours)",
+                    "the colours of {n} bodies (the file is written without colours)",
+                    looks,
+                )
             )
-            out.append(_item("looks", looks, "the colours of %s (%s)" % (_bodies(looks), reason)))
+            out.append(_item("looks", looks, text))
         n = _n(facts, "see_through") if fmt == "step" else 0  # (a 3MF says how see-through)
         if n and colours_kept:
             out.append(
                 _item(
                     "see_through",
                     n,
-                    "see-through looks on %s (written as solid colours)" % _bodies(n),
+                    trn(
+                        "see-through looks on {n} body (written as solid colours)",
+                        "see-through looks on {n} bodies (written as solid colours)",
+                        n,
+                    ),
                 )
             )
         _material_lines(facts, out)
@@ -441,65 +461,74 @@ def items(fmt, facts, purpose="file"):
                     _item(
                         "open_meshes",
                         n,
-                        "%s not closed (holes): a slicer may complain"
-                        % plural(n, "mesh body", "mesh bodies"),
+                        trn(
+                            "{n} mesh body not closed (holes): a slicer may complain",
+                            "{n} mesh bodies not closed (holes): a slicer may complain",
+                            n,
+                        ),
                     )
                 )
             _solid_gaps(facts.get("gaps") or [], out)
             n = _n(facts, "curved")
             if n:
                 dev = facts.get("deviation")
-                within = (" (within %s mm)" % _mm(dev)) if dev else ""
-                out.append(
-                    _item(
-                        "curved",
+                if dev:
+                    text = trn(
+                        "exact curves: {n} curved face becomes small flat triangles (within {deviation} mm)",
+                        "exact curves: {n} curved faces become small flat triangles (within {deviation} mm)",
                         n,
-                        "exact curves: %s small flat triangles%s"
-                        % (
-                            plural(n, "curved face")
-                            + (" becomes" if n == 1 else " become"),
-                            within,
-                        ),
+                        deviation=_mm(dev),
                     )
-                )
+                else:
+                    text = trn(
+                        "exact curves: {n} curved face becomes small flat triangles",
+                        "exact curves: {n} curved faces become small flat triangles",
+                        n,
+                    )
+                out.append(_item("curved", n, text))
             unit = facts.get("unit") or "Millimeter"
             if fmt != "3mf" and unit != "Millimeter":
                 out.append(
                     _item(
                         "unit",
                         1,
-                        "the unit: the numbers are in %s, but the file cannot say so (most "
-                        "programs read millimetres)" % UNIT_WORDS.get(unit, unit.lower()),
+                        tr(
+                            "the unit: the numbers are in {unit}, but the file cannot say so (most "
+                            "programs read millimetres)",
+                            unit=UNIT_WORDS.get(unit, unit.lower()),
+                        ),
                     )
                 )
     elif fmt in FLAT_FORMATS:
         n = _n(facts, "dimensions")
         if n:
-            out.append(_item("dimensions", n, plural(n, "dimension")))
+            out.append(_item("dimensions", n, trn("{n} dimension", "{n} dimensions", n)))
         n = _n(facts, "constraints")
         if n:
-            out.append(_item("constraints", n, plural(n, "constraint")))
+            out.append(_item("constraints", n, trn("{n} constraint", "{n} constraints", n)))
         n = _n(facts, "construction_curves")
         if n:
             out.append(
                 _item(
                     "construction_curves",
                     n,
-                    "%s (construction)" % plural(n, "construction curve"),
+                    trn(
+                        "{n} construction curve (construction)", "{n} construction curves (construction)", n
+                    ),
                 )
             )
         n = _n(facts, "points")
         if n:
-            out.append(_item("points", n, plural(n, "sketch point")))
+            out.append(_item("points", n, trn("{n} sketch point", "{n} sketch points", n)))
         n = _n(facts, "projected")
         if n:
-            out.append(_item("projected", n, plural(n, "projected curve")))
+            out.append(_item("projected", n, trn("{n} projected curve", "{n} projected curves", n)))
         if facts.get("off_plane"):
             out.append(
                 _item(
                     "off_plane",
                     1,
-                    "where the sketch sits in 3D (the file is flat, in the sketch's own X and Y)",
+                    tr("where the sketch sits in 3D (the file is flat, in the sketch's own X and Y)"),
                 )
             )
     else:  # drawings
@@ -509,12 +538,30 @@ def items(fmt, facts, purpose="file"):
                 _item(
                     "sheets_left",
                     n,
-                    "%s (only the current sheet was exported)" % plural(n, "other sheet"),
+                    trn(
+                        "{n} other sheet (only the current sheet was exported)",
+                        "{n} other sheets (only the current sheet was exported)",
+                        n,
+                    ),
                 )
             )
         n = _n(facts, "hidden_views")
         if n:
-            out.append(_item("hidden_views", n, plural(n, "hidden view")))
+            out.append(_item("hidden_views", n, trn("{n} hidden view", "{n} hidden views", n)))
+        boxes = facts.get("boxes") or []
+        if boxes and fmt == "drawing_pdf":
+            out.append(
+                _item(
+                    "boxes",
+                    len(boxes),
+                    tr(
+                        'the letters of "{text}": this computer has no font for them, so they are boxes in the PDF. '
+                        "Install a font for that language (Linux: the package {package}), then export again",
+                        text=boxes[0][:30],
+                        package=facts.get("package") or "fonts-noto-cjk",  # no-tr
+                    ),
+                )
+            )
         if fmt == "drawing_dxf":
             n = _n(facts, "drawing_dimensions")
             if n:
@@ -522,12 +569,10 @@ def items(fmt, facts, purpose="file"):
                     _item(
                         "drawing_dimensions",
                         n,
-                        "%s as plain lines and text: %s"
-                        % (
-                            plural(n, "dimension"),
-                            "it no longer measures the view"
-                            if n == 1
-                            else "they no longer measure the views",
+                        trn(
+                            "{n} dimension as plain lines and text: it no longer measures the view",
+                            "{n} dimensions as plain lines and text: they no longer measure the views",
+                            n,
                         ),
                     )
                 )
@@ -537,14 +582,23 @@ def items(fmt, facts, purpose="file"):
                     _item(
                         "symbols",
                         n,
-                        "%s (GD&T, datums, surface finish, notes) as plain lines and text"
-                        % plural(n, "symbol"),
+                        trn(
+                            "{n} symbol (GD&T, datums, surface finish, notes) as plain lines and text",
+                            "{n} symbols (GD&T, datums, surface finish, notes) as plain lines and text",
+                            n,
+                        ),
                     )
                 )
             n = _n(facts, "tables")
             if n:
                 out.append(
-                    _item("tables", n, "%s as plain lines and text" % plural(n, "parts list"))
+                    _item(
+                        "tables",
+                        n,
+                        trn(
+                            "{n} parts list as plain lines and text", "{n} parts lists as plain lines and text", n
+                        ),
+                    )
                 )
             n = _n(facts, "curves")
             if n:
@@ -552,20 +606,26 @@ def items(fmt, facts, purpose="file"):
                     _item(
                         "curves",
                         n,
-                        "%s that are not circles or arcs, as short straight lines"
-                        % plural(n, "curved edge"),
+                        trn(
+                            "{n} curved edge that is not a circle or an arc, as short straight lines",
+                            "{n} curved edges that are not circles or arcs, as short straight lines",
+                            n,
+                        ),
                     )
                 )
             if _n(facts, "logo"):
-                out.append(_item("logo", 1, "the logo in the title block (the PDF has it)"))
+                out.append(_item("logo", 1, tr("the logo in the title block (the PDF has it)")))
             n = _n(facts, "hatching")
             if n:
                 out.append(
                     _item(
                         "hatching",
                         n,
-                        "the hatching of %s as separate lines (no hatch area)"
-                        % plural(n, "section view"),
+                        trn(
+                            "the hatching of {n} section view as separate lines (no hatch area)",
+                            "the hatching of {n} section views as separate lines (no hatch area)",
+                            n,
+                        ),
                     )
                 )
             if _n(facts, "texts"):
@@ -573,7 +633,7 @@ def items(fmt, facts, purpose="file"):
                     _item(
                         "fonts",
                         _n(facts, "texts"),
-                        "the font of the text (the DXF names none: other programs use their own)",
+                        tr("the font of the text (the DXF names none: other programs use their own)"),
                     )
                 )
     if purpose == "print":
@@ -607,21 +667,24 @@ def combine(reports):
         if len(entry["formats"]) < len(set(names)):
             if entry["key"] == "meshes":
                 others = [n for n in names if n not in entry["formats"]]
-                entry["text"] = "%s not in the %s (exact solids only): %s in the %s" % (
-                    plural(entry["count"], "mesh body", "mesh bodies"),
-                    ", ".join(entry["formats"]),
-                    "it is" if entry["count"] == 1 else "they are",
-                    ", ".join(others),
+                entry["text"] = trn(
+                    "{n} mesh body not in the {formats} (exact solids only): it is in the {others}",
+                    "{n} mesh bodies not in the {formats} (exact solids only): they are in the {others}",
+                    entry["count"],
+                    formats=", ".join(entry["formats"]),
+                    others=", ".join(others),
                 )
             else:
-                entry["text"] = "%s: %s" % (", ".join(entry["formats"]), entry["text"])
+                entry["text"] = tfmt(
+                    "{formats}: {text}", formats=", ".join(entry["formats"]), text=entry["text"]
+                )
         out.append(entry)
     rank = {key: n for n, key in enumerate(ORDER)}
     out.sort(key=lambda i: rank.get(i["key"], len(ORDER)))
     return out
 
 
-def summary(file_name, entries, verb="Not in"):
+def summary(file_name, entries, verb="Not in"):  # no-tr
     """One line for the log and the AI: "Not in two.stl: the timeline (6 steps); 2
     sketches." Empty when nothing is lost."""
     if not entries:
@@ -643,8 +706,11 @@ def mesh_items(facts):
             _item(
                 "open_edges",
                 n,
-                "the mesh is not closed: %s (holes); it is not a watertight solid"
-                % plural(n, "open edge"),
+                trn(
+                    "the mesh is not closed: {n} open edge (holes); it is not a watertight solid",
+                    "the mesh is not closed: {n} open edges (holes); it is not a watertight solid",
+                    n,
+                ),
             )
         )
     n = _n(facts, "non_manifold")
@@ -653,26 +719,37 @@ def mesh_items(facts):
             _item(
                 "non_manifold",
                 n,
-                "%s shared by more than two triangles" % plural(n, "edge"),
+                trn(
+                    "{n} edge shared by more than two triangles", "{n} edges shared by more than two triangles", n
+                ),
             )
         )
     n = _n(facts, "flipped")
     if n:
-        out.append(_item("flipped", n, "%s facing the wrong way" % plural(n, "triangle")))
+        text = trn("{n} triangle facing the wrong way", "{n} triangles facing the wrong way", n)
+        out.append(_item("flipped", n, text))
     n = _n(facts, "objects")
     if n > 1:
         out.append(
             _item(
                 "objects",
                 n,
-                "the file's %d objects came in as one mesh body (their names are not kept)" % n,
+                trn(
+                    "the file's {n} object came in as one mesh body (its name is not kept)",
+                    "the file's {n} objects came in as one mesh body (their names are not kept)",
+                    n,
+                ),
             )
         )
     elif _n(facts, "pieces") > 1:
         n = _n(facts, "pieces")
-        out.append(_item("pieces", n, "the mesh is %d separate pieces in one body" % n))
+        out.append(_item("pieces", n, trn(
+            "the mesh is {n} separate piece in one body",
+            "the mesh is {n} separate pieces in one body",
+            n,
+        )))
     if facts.get("colours"):
-        out.append(_item("colours", 1, "the file's colours (Insert Mesh takes the shape only)"))
+        out.append(_item("colours", 1, tr("the file's colours (Insert Mesh takes the shape only)")))
     file_unit, unit = facts.get("file_unit"), facts.get("unit")
     if file_unit and unit and file_unit != unit and file_unit not in MESH_UNIT_TYPES:
         # Unit Type has no such unit (a 3MF in microns): only a scale puts it right
@@ -681,13 +758,12 @@ def mesh_items(facts):
             _item(
                 "unit",
                 1,
-                "the file says its numbers are in %s; it came in as %s: scale it by %s "
-                "if the size is wrong (Unit Type has no %s)"
-                % (
-                    UNIT_WORDS.get(file_unit, file_unit),
-                    UNIT_WORDS.get(unit, unit),
-                    ("%.6f" % factor).rstrip("0").rstrip("."),
-                    UNIT_WORDS.get(file_unit, file_unit),
+                tr(
+                    "the file says its numbers are in {file_unit}; it came in as {unit}: scale it by {factor} "
+                    "if the size is wrong (Unit Type has no {file_unit})",
+                    file_unit=UNIT_WORDS.get(file_unit, file_unit),
+                    unit=UNIT_WORDS.get(unit, unit),
+                    factor=("%.6f" % factor).rstrip("0").rstrip("."),
                 ),
             )
         )
@@ -696,9 +772,12 @@ def mesh_items(facts):
             _item(
                 "unit",
                 1,
-                "the file says its numbers are in %s; it came in as %s: change Unit Type "
-                "if the size is wrong"
-                % (UNIT_WORDS.get(file_unit, file_unit), UNIT_WORDS.get(unit, unit)),
+                tr(
+                    "the file says its numbers are in {file_unit}; it came in as {unit}: change Unit Type "
+                    "if the size is wrong",
+                    file_unit=UNIT_WORDS.get(file_unit, file_unit),
+                    unit=UNIT_WORDS.get(unit, unit),
+                ),
             )
         )
     return out
@@ -717,8 +796,11 @@ def cad_items(facts):
             _item(
                 "loose_faces",
                 n,
-                "%s that %s not part of a solid (only the solids of those parts came in)"
-                % (plural(n, "loose face"), "is" if n == 1 else "are"),
+                trn(
+                    "{n} loose face that is not part of a solid (only the solids of those parts came in)",
+                    "{n} loose faces that are not part of a solid (only the solids of those parts came in)",
+                    n,
+                ),
             )
         )
     n = _n(facts, "loose_curves")
@@ -727,8 +809,11 @@ def cad_items(facts):
             _item(
                 "loose_curves",
                 n,
-                "%s (only solids and surfaces are brought in)"
-                % plural(n, "curve or point", "curves and points"),
+                trn(
+                    "{n} curve or point (only solids and surfaces are brought in)",
+                    "{n} curves and points (only solids and surfaces are brought in)",
+                    n,
+                ),
             )
         )
     n = _n(facts, "sewn")
@@ -737,8 +822,11 @@ def cad_items(facts):
             _item(
                 "sewn",
                 n,
-                "%s of loose faces became surface bodies (they do not close into a solid)"
-                % plural(n, "set"),
+                trn(
+                    "{n} set of loose faces became surface bodies (they do not close into a solid)",
+                    "{n} sets of loose faces became surface bodies (they do not close into a solid)",
+                    n,
+                ),
             )
         )
     n = _n(facts, "invalid")
@@ -747,7 +835,11 @@ def cad_items(facts):
             _item(
                 "invalid",
                 n,
-                "%s with geometry errors from the file: later steps on them may fail" % _bodies(n),
+                trn(
+                    "{n} body with geometry errors from the file: later steps on them may fail",
+                    "{n} bodies with geometry errors from the file: later steps on them may fail",
+                    n,
+                ),
             )
         )
     return out
@@ -798,15 +890,15 @@ def svg_facts(text):
 
 
 DXF_NAMES = {
-    "HATCH": ("hatch", "hatches"),
-    "SOLID": ("filled area", "filled areas"),
-    "3DFACE": ("3D face", "3D faces"),
-    "IMAGE": ("picture", "pictures"),
-    "WIPEOUT": ("wipeout", "wipeouts"),
-    "MESH": ("mesh", "meshes"),
-    "3DSOLID": ("3D solid", "3D solids"),
-    "REGION": ("region", "regions"),
-    "BODY": ("3D body", "3D bodies"),
+    "HATCH": lambda n: trn("{n} hatch", "{n} hatches", n),
+    "SOLID": lambda n: trn("{n} filled area", "{n} filled areas", n),
+    "3DFACE": lambda n: trn("{n} 3D face", "{n} 3D faces", n),
+    "IMAGE": lambda n: trn("{n} picture", "{n} pictures", n),
+    "WIPEOUT": lambda n: trn("{n} wipeout", "{n} wipeouts", n),
+    "MESH": lambda n: trn("{n} mesh", "{n} meshes", n),
+    "3DSOLID": lambda n: trn("{n} 3D solid", "{n} 3D solids", n),
+    "REGION": lambda n: trn("{n} region", "{n} regions", n),
+    "BODY": lambda n: trn("{n} 3D body", "{n} 3D bodies", n),
 }
 
 
@@ -820,35 +912,47 @@ def curve_items(facts, kind="dxf"):
     for name, n in sorted((facts.get("unsupported") or {}).items()):
         if not n:
             continue
-        one, many = DXF_NAMES.get(name, ("%s entity" % name, "%s entities" % name))
-        out.append(
-            _item("unsupported", n, "%s (FreeCAD cannot read %s)" % (plural(n, one, many), _them(n)))
-        )
+        if name in DXF_NAMES:
+            what = DXF_NAMES[name](n)
+        else:
+            what = trn("{n} {entity} entity", "{n} {entity} entities", n, entity=name)
+        text = trn("{what} (FreeCAD cannot read it)", "{what} (FreeCAD cannot read them)", n, what=what)
+        out.append(_item("unsupported", n, text))
     n = _n(facts, "texts")
     if n:
-        what = "text or dimension" if kind == "dxf" else "text"
-        whats = "texts and dimensions" if kind == "dxf" else "texts"
-        out.append(
-            _item("texts", n, "%s (only curves go into the sketch)" % plural(n, what, whats))
-        )
-    n = _n(facts, "points")
-    if n:
-        out.append(_item("points", n, "%s (only curves go into the sketch)" % plural(n, "point")))
-    n = _n(facts, "images")
-    if n:
-        out.append(_item("images", n, plural(n, "picture")))
-    n = _n(facts, "skipped")
-    if n:
-        out.append(_item("skipped", n, "%s a sketch cannot hold" % plural(n, "curve")))
-    n = _n(facts, "flattened")
-    if n:
-        out.append(
-            _item(
-                "flattened",
+        text = (
+            trn(
+                "{n} text or dimension (only curves go into the sketch)",
+                "{n} texts and dimensions (only curves go into the sketch)",
                 n,
-                "%s not flat in the file, laid flat on the sketch" % plural(n, "curve"),
+            )
+            if kind == "dxf"
+            else trn(
+                "{n} text (only curves go into the sketch)", "{n} texts (only curves go into the sketch)", n
             )
         )
+        out.append(_item("texts", n, text))
+    n = _n(facts, "points")
+    if n:
+        text = trn(
+            "{n} point (only curves go into the sketch)", "{n} points (only curves go into the sketch)", n
+        )
+        out.append(_item("points", n, text))
+    n = _n(facts, "images")
+    if n:
+        out.append(_item("images", n, trn("{n} picture", "{n} pictures", n)))
+    n = _n(facts, "skipped")
+    if n:
+        text = trn("{n} curve a sketch cannot hold", "{n} curves a sketch cannot hold", n)
+        out.append(_item("skipped", n, text))
+    n = _n(facts, "flattened")
+    if n:
+        text = trn(
+            "{n} curve not flat in the file, laid flat on the sketch",
+            "{n} curves not flat in the file, laid flat on the sketch",
+            n,
+        )
+        out.append(_item("flattened", n, text))
     return out
 
 
@@ -916,5 +1020,5 @@ def notice_lines(entries, limit=8):
     """The lines a notice shows: the first `limit` items, then "... and N more"."""
     lines = [e["text"] for e in entries[:limit]]
     if len(entries) > limit:
-        lines.append("... and %d more (see the Report view)" % (len(entries) - limit))
+        lines.append(tr("... and {count} more (see the Report view)", count=len(entries) - limit))
     return lines

@@ -18,13 +18,14 @@ from .compat import QtCore, QtGui, QtWidgets
 from .ecad import bom, fab, fab_view, positions, together
 from .electronics_canvas import Canvas, Grid, length_text
 from .electronics_fab_drawing import drawing_pdf
+from .i18n import tfmt, tjoin, tr, trn
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"  # no-tr
 KINDS = (
-    ("gerber", "Gerber and drill files", "A picture of every layer and the list of the holes: what the board is made from"),
-    ("bom", "Bill of materials", "Which parts to buy, and how many"),
-    ("positions", "Pick-and-place list", "Where each part sits and how it is turned: for a maker who also solders"),
-    ("drawing", "Drawing in real size (PDF)", "Both sides at 1:1, to print and lay the parts on before you order"),
+    ("gerber", tr("Gerber and drill files"), tr("A picture of every layer and the list of the holes: what the board is made from")),
+    ("bom", tr("Bill of materials"), tr("Which parts to buy, and how many")),
+    ("positions", tr("Pick-and-place list"), tr("Where each part sits and how it is turned: for a maker who also solders")),
+    ("drawing", tr("Drawing in real size (PDF)"), tr("Both sides at 1:1, to print and lay the parts on before you order")),
 )
 FOLDERS = {}  # object name in its document -> the folder the person chose
 _OPEN = []  # the windows that are open (kept from being thrown away)
@@ -46,8 +47,14 @@ def _plain(text):
     return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def _count(number, one, more=None):
-    return "%d %s" % (number, one if number == 1 else more or one + "s")
+
+def _head(words, colour=""):
+    """A line in bold for the words on the left."""
+    return tfmt("<p><b{look}>{words}</b></p>", look=" style='color:%s'" % colour if colour else "", words=_plain(words))  # no-tr
+
+
+def _points(lines):
+    return "<ul>%s</ul>" % tjoin("", ["<li>%s</li>" % _plain(one) for one in lines])
 
 
 # ------------------------------------------------------------------------------------------------- parts of the windows
@@ -113,12 +120,12 @@ def _guarded(call):
         try:
             return call(self, *args)
         except OSError as exc:
-            self.say_wrong("The files could not be written: %s" % (exc.strerror or exc))
+            self.say_wrong(tr("The files could not be written: {error}", error=exc.strerror or str(exc)))
         except ValueError as exc:
             self.say_wrong(str(exc))
         except Exception as exc:
             warn("electronics, %s: %s" % (self.windowTitle(), exc))
-            self.say_wrong("That did not go: %s" % exc)
+            self.say_wrong(tr("That did not go: {error}", error=str(exc)))
         return None
 
     run.__name__ = call.__name__
@@ -133,7 +140,7 @@ class FabricationWindow(QtWidgets.QDialog):
         super().__init__(parent)
         self.order, self.key = order, key
         self.setObjectName("Fission180ElecFabrication")
-        self.setWindowTitle("Files for the Board Maker: %s" % order.name)
+        self.setWindowTitle(tr("Files for the Board Maker: {design}", design=order.name))
         self.made, self.report, self.sheets, self.views = {}, fab.Report(), [], []
         self._pdf = pdf  # the drawing: None: not made yet
         self._ready = False
@@ -155,15 +162,15 @@ class FabricationWindow(QtWidgets.QDialog):
         side.setFixedWidth(310)
         rows = QtWidgets.QVBoxLayout(side)
         rows.setContentsMargins(0, 0, 0, 0)
-        rows.addWidget(QtWidgets.QLabel("Board maker"))
+        rows.addWidget(QtWidgets.QLabel(tr("Board maker")))
         self.maker = QtWidgets.QComboBox()
         self.maker.setObjectName("Fission180ElecFabMaker")
         for name, house in fab.HOUSES.items():
             self.maker.addItem(house.title, name)
-        self.maker.setToolTip("Sets how the columns of the two lists are called. The Gerber and drill files are the same for all.")
+        self.maker.setToolTip(tr("Sets how the columns of the two lists are called. The Gerber and drill files are the same for all."))
         rows.addWidget(self.maker)
         rows.addSpacing(6)
-        rows.addWidget(QtWidgets.QLabel("Files"))
+        rows.addWidget(QtWidgets.QLabel(tr("Files")))
         self.wants = {}
         for kind, words, tip in KINDS:
             box = QtWidgets.QCheckBox(words)
@@ -188,7 +195,7 @@ class FabricationWindow(QtWidgets.QDialog):
         self.list.setFixedWidth(210)
         self.list.setSpacing(2)
         self.list.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
-        self.list.setToolTip("Ctrl+click shows several layers over each other")
+        self.list.setToolTip(tr("Ctrl+click shows several layers over each other"))
         self.list.itemSelectionChanged.connect(self.show_chosen)
         right.addWidget(self.list)
         column = QtWidgets.QVBoxLayout()
@@ -215,19 +222,19 @@ class FabricationWindow(QtWidgets.QDialog):
     def _below(self, start_folder):
         rows = QtWidgets.QVBoxLayout()
         line = QtWidgets.QHBoxLayout()
-        line.addWidget(QtWidgets.QLabel("Folder"))
+        line.addWidget(QtWidgets.QLabel(tr("Folder")))
         self.folder = QtWidgets.QLineEdit(start_folder)
         self.folder.setObjectName("Fission180ElecFabFolder")
         self.folder.textChanged.connect(self._folder_words)
         line.addWidget(self.folder, 1)
-        self.browse = QtWidgets.QPushButton("Browse...")
+        self.browse = QtWidgets.QPushButton(tr("Browse..."))
         self.browse.setAutoDefault(False)
         self.browse.clicked.connect(self._browse)
         line.addWidget(self.browse)
         self.together = QtWidgets.QComboBox()
         self.together.setObjectName("Fission180ElecFabTogether")
-        self.together.addItem("Separate files, and a zip to upload", False)
-        self.together.addItem("One zip with everything", True)
+        self.together.addItem(tr("Separate files, and a zip to upload"), False)
+        self.together.addItem(tr("One zip with everything"), True)
         self.together.currentIndexChanged.connect(self._folder_words)
         line.addWidget(self.together)
         layout_items.add_layout(rows, line)
@@ -237,19 +244,19 @@ class FabricationWindow(QtWidgets.QDialog):
         self.said.setWordWrap(True)
         self.said.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
         line.addWidget(self.said, 1)
-        self.show_folder = QtWidgets.QPushButton("Open Folder")
+        self.show_folder = QtWidgets.QPushButton(tr("Open Folder"))
         self.show_folder.setObjectName("Fission180ElecFabOpen")
         self.show_folder.setAutoDefault(False)
         self.show_folder.clicked.connect(lambda: export_ui.open_folder(self.report.folder))
         self.show_folder.hide()
         line.addWidget(self.show_folder)
-        self.write = QtWidgets.QPushButton("Save Files")
+        self.write = QtWidgets.QPushButton(tr("Save Files"))
         self.write.setObjectName("Fission180ElecFabSave")
         self.write.setDefault(True)
         self.write.setMinimumWidth(110)  # (bold in Neon Lights)
         self.write.clicked.connect(self.save)
         line.addWidget(self.write)
-        self.shut = QtWidgets.QPushButton("Close")
+        self.shut = QtWidgets.QPushButton(tr("Close"))
         self.shut.setObjectName("Fission180ElecFabClose")
         self.shut.setAutoDefault(False)
         self.shut.clicked.connect(self.reject)
@@ -299,10 +306,10 @@ class FabricationWindow(QtWidgets.QDialog):
                 if self._pdf:
                     self.made["%s-drawing.pdf" % fab.gerber.safe_name(self.order.name)] = self._pdf
                 else:
-                    self.report.notes.append("No drawing: it needs a closed outline of the board.")
+                    self.report.notes.append(tr("No drawing: it needs a closed outline of the board."))
             for sheet in self.sheets:
                 if sheet.problems:
-                    self.report.notes.append("Reading %s back: %s." % (sheet.name, sheet.problems[0]))
+                    self.report.notes.append(tr("Reading {file} back: {problem}.", file=sheet.name, problem=sheet.problems[0]))
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
         self._fill_list()
@@ -327,8 +334,8 @@ class FabricationWindow(QtWidgets.QDialog):
 
         if self.sheets and self.order.as_made("top", self.maker.currentData() or ""):
             mask = QtGui.QColor(fab_view.look(self.order.design)[0])
-            add("The board from above", ("board", "top"), mask, "Put together from the files below")
-            add("The board from below", ("board", "bottom"), mask, "Put together from the files below")
+            add(tr("The board from above"), ("board", "top"), mask, tr("Put together from the files below"))
+            add(tr("The board from below"), ("board", "bottom"), mask, tr("Put together from the files below"))
         for number, sheet in enumerate(self.sheets):
             add(sheet.title, ("file", number), palette.colour(sheet.role), sheet.name)
         for kind, words, tip in KINDS[1:3]:
@@ -344,21 +351,20 @@ class FabricationWindow(QtWidgets.QDialog):
         """What is wrong first, then what to know, then what the maker's form asks."""
         parts = []
         if self.report.problems:
-            parts.append("<p><b style='color:%s'>Not ready to be made</b></p><ul>%s</ul>" % (
-                _red(), "".join("<li>%s</li>" % _plain(one) for one in self.report.problems)))
+            parts += [_head(tr("Not ready to be made"), _red()), _points(self.report.problems)]
             if self.report.rule_errors > 1:
-                parts.append("<p>RULES &gt; DRC in the 2D PCB lists every error and shows where it is.</p>")
+                parts.append("<p>%s</p>" % _plain(tr("RULES > DRC in the 2D PCB lists every error and shows where it is.")))
         elif self.order.check_stopped:
-            parts.append("<p><b style='color:%s'>The rule check was stopped</b></p>" % _amber())
+            parts.append(_head(tr("The rule check was stopped"), _amber()))
         elif self.report.schematic_errors:
-            parts.append("<p><b style='color:%s'>The board keeps its rules; look at the schematic</b></p>" % _amber())
+            parts.append(_head(tr("The board keeps its rules; look at the schematic"), _amber()))
         else:
-            parts.append("<p><b>The checks found nothing wrong.</b></p>")
+            parts.append(_head(tr("The checks found nothing wrong.")))
         if self.report.notes:
-            parts.append("<p><b>Good to know</b></p><ul>%s</ul>" % "".join("<li>%s</li>" % _plain(one) for one in self.report.notes))
-        parts.append("<p><b>What the maker's form asks</b></p><table cellspacing='4'>%s</table>" % "".join(
-            "<tr><td>%s</td><td>%s</td></tr>" % (_plain(what), _plain(value)) for what, value in self.report.summary))
-        self.words.setHtml("".join(parts))
+            parts += [_head(tr("Good to know")), _points(self.report.notes)]
+        parts += [_head(tr("What the maker's form asks")), "<table cellspacing='4'>"]
+        parts += [tfmt("<tr><td>{what}</td><td>{value}</td></tr>", what=_plain(what), value=_plain(value)) for what, value in self.report.summary]
+        self.words.setHtml(tjoin("", parts + ["</table>"]))
 
     # -- the picture
     @_guarded
@@ -367,7 +373,7 @@ class FabricationWindow(QtWidgets.QDialog):
         if not what:
             self.stack.setCurrentWidget(self.canvas)
             self.canvas.changed(draw.Scene(paper="paper"))
-            self.caption.setText("Nothing to show: tick what you want on the left." if not self.kinds() else "")
+            self.caption.setText(tr("Nothing to show: tick what you want on the left.") if not self.kinds() else "")
             return
         kind, which = what[0]
         self.place.setText("")
@@ -381,7 +387,7 @@ class FabricationWindow(QtWidgets.QDialog):
             for name, colour, prims in self.order.as_made(which, self.maker.currentData() or ""):
                 layers.append(draw.Layer(name, colour, pickable=False))
                 items.append(draw.Item(None, name, prims))
-            self.caption.setText("As it comes back from the maker, seen from %s" % ("below" if below else "above"))
+            self.caption.setText(tr("As it comes back from the maker, seen from below") if below else tr("As it comes back from the maker, seen from above"))
         else:
             chosen = [self.sheets[number] for one, number in what if one == "file"]
             sides = {one.side for one in chosen if one.side}
@@ -391,8 +397,10 @@ class FabricationWindow(QtWidgets.QDialog):
                 layers.append(draw.Layer(sheet.name, sheet.role, 1.0 if len(chosen) == 1 else 0.7, pickable=False))
                 items.append(draw.Item(None, sheet.name, sheet.prims()))
             names = ", ".join(one.name for one in chosen)
-            empty = " (empty)" if not any(one.layer.items for one in chosen) else ""
-            self.caption.setText("%s%s%s" % (names, empty, ", seen from below" if below else ""))
+            if any(one.layer.items for one in chosen):
+                self.caption.setText(tr("{files}, seen from below", files=names) if below else names)
+            else:
+                self.caption.setText(tr("{files} (empty), seen from below", files=names) if below else tr("{files} (empty)", files=names))
         self.canvas.changed(draw.Scene(layers, items, paper="paper"))
         turned = below != self.canvas.view.flip
         self.canvas.turn_over(below)
@@ -411,7 +419,7 @@ class FabricationWindow(QtWidgets.QDialog):
 
     # -- writing them
     def _browse(self):
-        chosen = export_ui._folder_dialog("Folder for the files", self.folder.text())
+        chosen = export_ui._folder_dialog(tr("Folder for the files"), self.folder.text())
         if chosen:
             self.folder.setText(chosen)
 
@@ -425,7 +433,7 @@ class FabricationWindow(QtWidgets.QDialog):
             names = list(self.made) + (["%s-gerbers.zip" % fab.gerber.safe_name(self.order.name)] if self.report.upload else [])
         there = sum(os.path.exists(os.path.join(folder, one)) for one in names) if folder else 0
         self.said.setStyleSheet("")
-        self.said.setText("%s of an earlier export there will be replaced." % _count(there, "file") if there else "")
+        self.said.setText(trn("{n} file of an earlier export there will be replaced.", "{n} files of an earlier export there will be replaced.", there) if there else "")
 
     def _stale_said(self):
         self.show_folder.hide()
@@ -434,20 +442,19 @@ class FabricationWindow(QtWidgets.QDialog):
     def save(self, *_args):
         folder = os.path.expanduser(self.folder.text().strip())
         if not folder:
-            raise ValueError("Choose a folder first.")
+            raise ValueError(tr("Choose a folder first."))
         if not os.path.isabs(folder):
-            raise ValueError("Give the whole path of the folder, from the drive or / on.")
+            raise ValueError(tr("Give the whole path of the folder, from the drive or / on."))
         report = fab.Report(problems=self.report.problems, summary=self.report.summary, upload=self.report.upload)
         fab.save(self.made, report, folder, self.order.name, together=bool(self.together.currentData()))
         self.report.folder, self.report.files, self.report.zip = report.folder, report.files, report.zip
         self._remember()
-        words = "%s in %s." % (_count(len(report.files), "file"), folder)
+        words = [trn("{n} file in {folder}.", "{n} files in {folder}.", len(report.files), folder=folder)]
         if report.zip and not self.together.currentData():
-            words += " Upload %s." % report.zip
+            words.append(tr("Upload {file}.", file=report.zip))
         if self.report.problems:
-            words += " Not ready to be made: see the list on the left."
-        if report.notes:
-            words += " " + " ".join(report.notes)
+            words.append(tr("Not ready to be made: see the list on the left."))
+        words = tjoin(" ", words + list(report.notes))
         self.said.setStyleSheet("color: %s;" % _amber() if self.report.problems or report.notes else "")
         self.said.setText(words)
         self.show_folder.setVisible(export_ui.DESKTOP)
@@ -465,16 +472,16 @@ def table_of(design, kind, house):
 class ListWindow(QtWidgets.QDialog):
     """The bill of materials or the pick-and-place list: a table to look at, how it is made, Save and Copy."""
 
-    TITLES = {"bom": "Bill of Materials", "positions": "Pick-and-Place List"}
+    TITLES = {"bom": tr("Bill of Materials"), "positions": tr("Pick-and-Place List")}
 
     def __init__(self, design, kind, start_folder, parent=None, name=""):
         super().__init__(parent)
         self.design, self.kind, self.start, self.name = design, kind, start_folder, name or design.name
         self.setObjectName("Fission180ElecList_" + kind)
-        self.setWindowTitle("%s: %s" % (self.TITLES[kind], self.name))
+        self.setWindowTitle(tfmt("{title}: {name}", title=self.TITLES[kind], name=self.name))
         over = QtWidgets.QVBoxLayout(self)
         line = QtWidgets.QHBoxLayout()
-        line.addWidget(QtWidgets.QLabel("Columns for"))
+        line.addWidget(QtWidgets.QLabel(tr("Columns for")))
         self.preset = QtWidgets.QComboBox()
         self.preset.setObjectName("Fission180ElecListPreset")
         for key, one in (bom if kind == "bom" else positions).PRESETS.items():
@@ -491,12 +498,12 @@ class ListWindow(QtWidgets.QDialog):
             self.boxes[name] = made
 
         if kind == "bom":
-            box("each", "A line for every part", "Else equal parts share a line")
-            box("fitted", "Only parts that are fitted", "Leaves out what is marked as not to be fitted (DNP)")
+            box("each", tr("A line for every part"), tr("Else equal parts share a line"))
+            box("fitted", tr("Only parts that are fitted"), tr("Leaves out what is marked as not to be fitted (DNP)"))
         else:
-            box("inch", "Inches", "Else millimetres")
-            box("smd", "Without through-hole parts", "Most machines place only parts that sit on the surface")
-            box("fitted", "Only parts that are fitted", "Leaves out what is marked as not to be fitted (DNP)")
+            box("inch", tr("Inches"), tr("Else millimetres"))
+            box("smd", tr("Without through-hole parts"), tr("Most machines place only parts that sit on the surface"))
+            box("fitted", tr("Only parts that are fitted"), tr("Leaves out what is marked as not to be fitted (DNP)"))
         line.addStretch(1)
         layout_items.add_layout(over, line)
         self.table = _table("Fission180ElecListTable", [["", ""]])
@@ -510,7 +517,7 @@ class ListWindow(QtWidgets.QDialog):
         self.said.setObjectName("Fission180ElecListSaid")
         self.said.setWordWrap(True)
         line.addWidget(self.said, 1)
-        for name, words, call in (("Copy", "Copy", self.copy), ("Save", "Save...", self.save), ("Close", "Close", self.reject)):
+        for name, words, call in (("Copy", tr("Copy"), self.copy), ("Save", tr("Save..."), self.save), ("Close", tr("Close"), self.reject)):
             button = QtWidgets.QPushButton(words)
             button.setObjectName("Fission180ElecList" + name)
             button.setAutoDefault(False)
@@ -532,7 +539,7 @@ class ListWindow(QtWidgets.QDialog):
             if on["each"]:
                 made.group = ()
             if on["fitted"]:
-                made.unfitted = "leave out"
+                made.unfitted = "leave out"  # no-tr
             return made
         made = positions.Options(preset=self.preset.currentData(), unit="inch" if on["inch"] else "mm")
         made.without_through_hole = on["smd"]
@@ -553,14 +560,21 @@ class ListWindow(QtWidgets.QDialog):
             found = bom.rows(self.design, options)
             parts = sum(one.quantity for one in found if one.fitted)
             left = sum(one.quantity for one in found if not one.fitted)
-            words.append("%s, %s to buy%s." % (_count(len(found), "line"), _count(parts, "part"), ", %d not fitted" % left if left else ""))
+            lines, buy = trn("{n} line", "{n} lines", len(found)), trn("{n} part", "{n} parts", parts)
+            if left:
+                words.append(tr("{lines}, {parts} to buy, {count} not fitted.", lines=lines, parts=buy, count=left))
+            else:
+                words.append(tr("{lines}, {parts} to buy.", lines=lines, parts=buy))
         else:
-            words.append("%s. Measured from the page's corner in %s, seen from above; turned counterclockwise." % (
-                _count(len(self.rows) - 1, "part"), "inches" if options.unit == "inch" else "millimetres"))
+            parts = trn("{n} part", "{n} parts", len(self.rows) - 1)
+            if options.unit == "inch":
+                words.append(tr("{parts}. Measured from the page's corner in inches, seen from above; turned counterclockwise.", parts=parts))
+            else:
+                words.append(tr("{parts}. Measured from the page's corner in millimetres, seen from above; turned counterclockwise.", parts=parts))
         preset = self._what().PRESETS[options.preset]
         if not preset.sure:
-            words.append("The columns' names for %s are our best guess: compare them with the sample on its website." % preset.title)
-        self.note.setText(" ".join(words))
+            words.append(tr("The columns' names for {maker} are our best guess: compare them with the sample on its website.", maker=preset.title))
+        self.note.setText(tjoin(" ", words))
         self.said.setText("")
 
     @_guarded
@@ -570,13 +584,13 @@ class ListWindow(QtWidgets.QDialog):
         lines = [[bom.safe_cell(clean(cell)) for cell in line] if number else line for number, line in enumerate(self.rows)]
         QtWidgets.QApplication.clipboard().setText("\n".join("\t".join(str(cell) for cell in line) for line in lines))
         self.said.setStyleSheet("")
-        self.said.setText("Copied: paste it into a spreadsheet.")
+        self.said.setText(tr("Copied: paste it into a spreadsheet."))
 
     @_guarded
     def save(self, *_args):
         last = "bom" if self.kind == "bom" else "pick-and-place"
         start = os.path.join(self.start, "%s-%s.csv" % (fab.gerber.safe_name(self.name), last))
-        path = export_ui._save_dialog("Save " + self.TITLES[self.kind], start, "Table (*.csv);;Text (*.txt)")
+        path = export_ui._save_dialog(tr("Save Bill of Materials") if self.kind == "bom" else tr("Save Pick-and-Place List"), start, tr("Table (*.csv);;Text (*.txt)"))
         if not path:
             return
         if not os.path.splitext(path)[1]:
@@ -587,7 +601,7 @@ class ListWindow(QtWidgets.QDialog):
         text = self._what().text(self.design, options)
         together.write({path: text.encode("utf-8", "replace")})
         self.said.setStyleSheet("")
-        self.said.setText("Saved: %s" % path)
+        self.said.setText(tr("Saved: {file}", file=path))
 
 
 # ------------------------------------------------------------------------------------------------- opening them
@@ -616,7 +630,7 @@ def open_fabrication(obj):
     from .progress_window import ProgressWindow
 
     design = _settle(obj)
-    waiting = ProgressWindow("Making the files and checking the board...", cancel="Skip the Check", name="Fission180ElecChecking", after_ms=400)
+    waiting = ProgressWindow(tr("Making the files and checking the board..."), cancel=tr("Skip the Check"), name="Fission180ElecChecking", after_ms=400)
 
     def tell(done, *_what):
         waiting.set(0.4 + 0.6 * done)
@@ -668,8 +682,8 @@ class _Command(electronics_ui.Command):
 
 
 class FabricationCommand(_Command):
-    label = "Export Gerber, NC Drill, Assembly and Drawing Outputs"
-    tip = "The files a board maker needs, each shown as the maker will see it, before they are saved"
+    label = tr("Export Gerber, NC Drill, Assembly and Drawing Outputs")
+    tip = tr("The files a board maker needs, each shown as the maker will see it, before they are saved")
     icon = "elec_gerber"
 
     def open(self, obj):
@@ -677,14 +691,14 @@ class FabricationCommand(_Command):
 
 
 class PreviewCommand(FabricationCommand):
-    label = "CAM Preview"
-    tip = "Every layer and the finished board as the maker will see them, read back from the files"
+    label = tr("CAM Preview")
+    tip = tr("Every layer and the finished board as the maker will see them, read back from the files")
     icon = "elec_cam_preview"
 
 
 class BomCommand(_Command):
-    label = "Bill of Materials"
-    tip = "Which parts to buy and how many: a table to look at, then a file for a spreadsheet or a maker"
+    label = tr("Bill of Materials")
+    tip = tr("Which parts to buy and how many: a table to look at, then a file for a spreadsheet or a maker")
     icon = "elec_bom"
 
     def open(self, obj):
@@ -692,8 +706,8 @@ class BomCommand(_Command):
 
 
 class PositionsCommand(_Command):
-    label = "Pick-and-Place List"
-    tip = "Where each part sits and how it is turned, for a maker who also solders the parts on"
+    label = tr("Pick-and-Place List")
+    tip = tr("Where each part sits and how it is turned, for a maker who also solders the parts on")
     icon = "elec_positions"
 
     def open(self, obj):

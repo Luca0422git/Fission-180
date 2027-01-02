@@ -20,6 +20,7 @@ import math
 
 from . import drawing, drawing_settings, log
 from . import drawing_core as core
+from .i18n import tr
 
 TYPE = "HoleTable"
 COLUMNS = core.HOLE_COLUMNS
@@ -215,8 +216,8 @@ def add_hole_table(page, view, origin_anchor, corner):
     rows, marks, anchor = work_out(view, origin_anchor)
     if not rows:
         raise HoleTableError(
-            "This view shows no hole end on: use a view that looks straight into the holes "
-            "(the Top view of a plate)."
+            tr("This view shows no hole end on: use a view that looks straight into the holes "
+            "(the Top view of a plate).")
         )
     doc = page.Document
     table = doc.addObject(drawing.SYMBOL, "HoleTable")

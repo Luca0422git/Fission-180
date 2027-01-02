@@ -27,8 +27,10 @@ from . import configurations as conf
 from . import configurations_core
 from . import simulation as sim
 from . import simulation_configurations_core as core
+from .simulation_core import after_colon
 from . import simulation_meeting_core as meets
 from . import simulation_nonlinear_core as nl
+from .i18n import tfmt, tr
 
 PROP = "Fission180SimConfigurations"  # on the study, JSON (saved in designs: keep the name)
 _FRESH = {}  # (design, study) -> (doc_epoch's counter, {row id: whether its results are true})
@@ -94,8 +96,8 @@ def problem(doc):
     except configurations_core.ConfigurationError as exc:
         return str(exc)
     return (
-        "This design has no configurations. DESIGN > SOLID > CONFIGURE > Create Configured Design makes "
-        "a table of its sizes; then the study can be solved for each of them."
+        tr("This design has no configurations. DESIGN > SOLID > CONFIGURE > Create Configured Design makes "
+        "a table of its sizes; then the study can be solved for each of them.")
     )
 
 
@@ -149,7 +151,7 @@ class Run:
         self.number = self.done = 0  # the one it is at (1 is the first), how many are finished
         self.row = self.name = None
         self.state = "running"
-        self.message = "Making a copy of the design"
+        self.message = tr("Making a copy of the design")
         self.fresh = dict(_known(study))
         self.solved, self.failed = [], []  # names
         self.job = None
@@ -166,9 +168,9 @@ class Run:
         front = App.ActiveDocument.Name if App.ActiveDocument else None
         try:
             if not bodies.alive(self.study):
-                self._end("failed", "The study was deleted (or its design closed): the solve stopped.")
+                self._end("failed", tr("The study was deleted (or its design closed): the solve stopped."))
             elif self._cancel and self.job is None:
-                self._end("cancelled", "Cancelled.")
+                self._end("cancelled", tr("Cancelled."))
             else:
                 self._step()
         except Exception as exc:
@@ -187,7 +189,7 @@ class Run:
                 self.cancel()
                 while self.poll() == "running":
                     pass
-                self.message = "It took longer than %d s: stopped at %s." % (timeout, self.name)
+                self.message = tr("It took longer than {seconds} s: stopped at {name}.", seconds="%d" % timeout, name=self.name)
                 break
             if idle is not None:
                 idle()
@@ -218,7 +220,7 @@ class Run:
 
     def _step(self):
         if not self.todo and self.job is None:
-            return self._end("done", "Done")
+            return self._end("done", tr("Done"))
         if self._variants is None:
             variants = conf.Variants(doc=self.doc)
             variants.__enter__()
@@ -230,10 +232,10 @@ class Run:
         self.name = self.names[self.row]
         self.number += 1
         self._since = time.time()
-        self.message = "%s: making it" % self.name
+        self.message = tr("{name}: making it", name=self.name)
         study = self._variants.doc.getObject(self.study.Name)
         if study is None:
-            raise sim.SimulationError("The study is not in the copy of the design.")
+            raise sim.SimulationError(tr("The study is not in the copy of the design."))
         try:
             self._variants.use(self.row)
         except configurations_core.ConfigurationError as exc:
@@ -260,12 +262,12 @@ class Run:
     def _solving(self):
         job = self.job
         state = job.poll()
-        self.message = "%s: %s" % (self.name, job.message[:1].lower() + job.message[1:])
+        self.message = tfmt("{name}: {doing}", name=self.name, doing=after_colon(job.message))
         if state == "running":
             return None
         self.job = None
         if state == "cancelled":
-            return self._end("cancelled", "Cancelled.")
+            return self._end("cancelled", tr("Cancelled."))
         signature = job._fingerprints[0] if job._fingerprints else None
         if state != "done":
             return self._took({"state": "failed", "why": job.message, "signature": signature})
@@ -485,5 +487,5 @@ def write_csv(study, path, found=None):
             handle.write(text)
         os_files.move_path(part, path)
     except OSError as exc:
-        raise sim.SimulationError("%s could not be written: %s" % (path, os_files.problem(exc)))
+        raise sim.SimulationError(tr("{path} could not be written: {error}", path=path, error=os_files.problem(exc)))
     return path

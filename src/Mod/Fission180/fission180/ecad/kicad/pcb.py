@@ -16,6 +16,7 @@ from ..units import mm_text
 from . import mod, sexpr
 from .mod import BoardFileError, BoardFileError as Error, length, number, number_text  # noqa: F401
 from .sexpr import Quoted
+from ...i18n import tr
 
 OLDEST = 20171130  # KiCad 5
 Loaded = namedtuple("Loaded", "board notes rules")
@@ -30,25 +31,24 @@ _COUNTS = {"host", "links", "no_connects", "drawings", "tracks", "zones", "modul
 def load(text):
     """Loaded(board, notes, rules) of a .kicad_pcb file's text; BoardFileError or SexprError (both ValueErrors)."""
     if not isinstance(text, str) or not text.strip():
-        raise BoardFileError("The board file is empty.")
+        raise BoardFileError(tr("The board file is empty."))
     text = text.replace(")filter_ratio ", ")(filter_ratio ")  # (some releases of KiCad 9 forgot this bracket)
     if not text.lstrip("\ufeff \t\r\n").startswith("("):
-        raise BoardFileError("This is no board file of KiCad (it does not begin with a bracket).")
+        raise BoardFileError(tr("This is no board file of KiCad (it does not begin with a bracket)."))
     node = sexpr.parse(text)
     if sexpr.name(node) != "kicad_pcb":
-        raise BoardFileError("This is no board file of KiCad: it begins with (%s" % sexpr.name(node))
+        raise BoardFileError(tr("This is no board file of KiCad: it begins with ({word}", word=sexpr.name(node)))
     version = mod._version(node)
     if version < OLDEST:
         raise BoardFileError(
-            "This board was made with KiCad 4 or older (format %d). Open it in KiCad 5 or newer and save it there first."
-            % version
+            tr("This board was made with KiCad 4 or older (format {version}). Open it in KiCad 5 or newer and save it there first.", version="%d" % (version),)
         )
     rd = mod.Reading(version, text)
     del text
     try:
         return _Board(rd, node).result()
     except (IndexError, TypeError, AttributeError, KeyError) as error:
-        raise BoardFileError("The board file is damaged: a piece of it is not whole.") from error
+        raise BoardFileError(tr("The board file is damaged: a piece of it is not whole.")) from error
 
 
 def read(text):
@@ -71,7 +71,7 @@ class _Board:
             for one in sexpr.children(node, key):
                 self._guard(key, one, 0)
         if not board.layers:
-            raise BoardFileError("The board file has no list of layers.")
+            raise BoardFileError(tr("The board file has no list of layers."))
         self.copper = board.copper
         named = [str(name) for name in rd.nets.values() if name]
         self.nets_from_table = bool(rd.nets)
@@ -90,11 +90,14 @@ class _Board:
         try:
             self._one(key, one)
         except (BoardFileError, IndexError, TypeError, AttributeError, KeyError, ValueError) as error:
-            what = str(error) if isinstance(error, BoardFileError) else "it is not whole"
-            where = "" if key in ("layers", "net", "setup", "general") else " number %d" % count
+            what = str(error) if isinstance(error, BoardFileError) else tr("it is not whole")
             if key in ("footprint", "module") and len(one) > 1 and not isinstance(one[1], list):
-                where = " %s%s" % (one[1], _reference(one))
-            raise BoardFileError("The board file is damaged in (%s ...)%s: %s" % (key, where, what)) from error
+                said = tr("The board file is damaged in ({key} ...) {footprint}: {problem}", key=key, footprint="%s%s" % (one[1], _reference(one)), problem=what)
+            elif key in ("layers", "net", "setup", "general"):
+                said = tr("The board file is damaged in ({key} ...): {problem}", key=key, problem=what)
+            else:
+                said = tr("The board file is damaged in ({key} ...) number {number}: {problem}", key=key, number="%d" % count, problem=what)
+            raise BoardFileError(said) from error
 
     def _one(self, key, one):
         rd, board = self.rd, self.board
@@ -138,7 +141,7 @@ class _Board:
                 elif part[0] == "legacy_teardrops" and not mod._flag(part):  # (what we write without being told)
                     pass
                 elif part[0] not in _COUNTS and rd.version > OLDEST:
-                    board.extra.append("(general %s)" % rd.raw(part))
+                    board.extra.append("(general %s)" % rd.raw(part))  # no-tr
         elif key == "paper" or key == "page":
             words = [str(x) for x in one[1:]]
             board.paper = " ".join(words)
@@ -167,7 +170,7 @@ class _Board:
             proper = mod._KNOWN_LAYERS.get(name)
             if proper is None:
                 if not old or not 0 <= number_ < len(mod.OLD_NAMES):
-                    raise BoardFileError("there is no layer %s" % mod._short(name))
+                    raise BoardFileError(tr("there is no layer {name}", name=mod._short(name)))
                 proper, title = mod.OLD_NAMES[number_], title or name  # (KiCad 5: the copper layers' own names)
             rd.layers[name] = proper
             if title:
@@ -229,7 +232,7 @@ class _Board:
             if one[0] == "copper_finish":
                 board.finish = str(one[1])
             elif one[0] != "layer":
-                board.setup_extra.append("(stackup %s)" % rd.raw(one))
+                board.setup_extra.append("(stackup %s)" % rd.raw(one))  # no-tr
             else:
                 layer = model.StackLayer(name=str(one[1]))
                 board.stack.append(layer)
@@ -246,7 +249,7 @@ class _Board:
                     elif key == "thickness":
                         layer.thickness = length(part[1])
                         if "locked" in part[2:]:
-                            layer.extra.append("(thickness locked)")
+                            layer.extra.append("(thickness locked)")  # no-tr
                     elif key == "material":
                         layer.material = str(part[1])
                     elif key in ("epsilon_r", "loss_tangent"):
@@ -292,11 +295,11 @@ class _Board:
             else:
                 out.extra.append(rd.raw(one))
         if sexpr.child(node, "start") is None or sexpr.child(node, "end") is None or (arc and out.mid is None):
-            raise BoardFileError("a track without its ends")
+            raise BoardFileError(tr("a track without its ends"))
         if not out.layer.endswith(".Cu"):
-            raise BoardFileError("a track on %s, which is no copper" % out.layer)
+            raise BoardFileError(tr("a track on {layer}, which is no copper", layer=out.layer))
         if out.width < 0:
-            raise BoardFileError("a track with a width below zero")
+            raise BoardFileError(tr("a track with a width below zero"))
         out.uid = out.uid or rd.new_uid()
         return out
 
@@ -317,7 +320,7 @@ class _Board:
                 elif one == "locked":
                     out.locked = True
                 elif one != "through":
-                    raise BoardFileError("a via of the kind %s is not known" % mod._short(one))
+                    raise BoardFileError(tr("a via of the kind {kind} is not known", kind=mod._short(one)))
                 continue
             key = one[0]
             if key == "at":
@@ -359,17 +362,17 @@ class _Board:
                                 layer.extra.append(rd.raw(piece))
                         out.stack.append(layer)
                     else:
-                        out.extra.append("(padstack %s)" % rd.raw(part))
+                        out.extra.append("(padstack %s)" % rd.raw(part))  # no-tr
             elif key == "status":
                 pass
             else:
                 out.extra.append(rd.raw(one))
         if not placed:
-            raise BoardFileError("a via without its place")
+            raise BoardFileError(tr("a via without its place"))
         if len(out.layers) != 2 or not all(x.endswith(".Cu") for x in out.layers):
-            raise BoardFileError("a via that does not go from one copper layer to another")
+            raise BoardFileError(tr("a via that does not go from one copper layer to another"))
         if out.size < 0 or out.drill < 0:
-            raise BoardFileError("a via with a size below zero")
+            raise BoardFileError(tr("a via with a size below zero"))
         if out.kind == "blind" and "F.Cu" not in out.layers and "B.Cu" not in out.layers:
             out.kind = "buried"  # (up to KiCad 9 both are called blind)
         if not out.drill:
@@ -388,7 +391,7 @@ class _Board:
             more.update(one.net for one in board.graphics)
             board.nets = list(self.seen) + sorted(more - set(self.seen) - {""})
         if OLDEST < rd.version < 20231000 and any("(teardrop " in x for one in board.zones for x in one.extra):
-            board.extra.insert(0, "(general (legacy_teardrops yes))")  # (KiCad 7's, which later ones make in another way)
+            board.extra.insert(0, "(general (legacy_teardrops yes))")  # no-tr (KiCad 7's, which later ones make in another way)
         _sort_copper(board, _used_nets(board))
         rules = None
         if rd.version <= OLDEST:
@@ -402,9 +405,9 @@ class _Board:
 
 
 _TOLD = {
-    "generated": "The board has length-tuned tracks: their copper is kept, the tuning itself can only be changed in KiCad.",
-    "barcode": "The board has barcodes: they are kept for KiCad, but not drawn here.",
-    "variants": "The board has variants of its parts list: they are kept, but not shown here.",
+    "generated": tr("The board has length-tuned tracks: their copper is kept, the tuning itself can only be changed in KiCad."),
+    "barcode": tr("The board has barcodes: they are kept for KiCad, but not drawn here."),
+    "variants": tr("The board has variants of its parts list: they are kept, but not shown here."),
 }
 
 
@@ -592,7 +595,7 @@ def _layers_node(board):
     node = ["layers"]
     for one in board.layers or model.default_layers(2):
         if one.name not in mod.NUMBERS:
-            raise BoardFileError("there is no layer %s in KiCad" % mod._short(one.name))
+            raise BoardFileError(tr("there is no layer {name} in KiCad", name=mod._short(one.name)))
         line = [str(mod.NUMBERS[one.name]), Quoted(one.name), one.kind or "user"]
         node.append(line + ([Quoted(one.title)] if one.title else []))
     return node
@@ -675,6 +678,7 @@ def _copper(wr, board):
 
 
 def _track_text(wr, one, uid):
+    # no-tr: begin
     mid = "\t\t(mid %s %s)\n" % (mm_text(one.mid[0]), mm_text(one.mid[1])) if one.mid is not None else ""
     layer = '(layers "%s" "%s.Mask")' % (one.layer, one.layer[0]) if one.mask else '(layer "%s")' % one.layer
     return "\t(%s\n\t\t(start %s %s)\n%s\t\t(end %s %s)\n\t\t(width %s)\n%s\t\t%s\n%s\t\t%s\n\t\t(uuid %s)\n\t)\n" % (
@@ -682,6 +686,7 @@ def _track_text(wr, one, uid):
         mm_text(one.width), "\t\t(locked yes)\n" if one.locked else "", layer,
         "".join("\t\t%s\n" % x for x in one.extra if wr.knows(x)), sexpr.one_line(wr.net(one.net)), sexpr.quote(uid),
     )
+    # no-tr: end
 
 
 def _via_text(wr, board, one, uid):

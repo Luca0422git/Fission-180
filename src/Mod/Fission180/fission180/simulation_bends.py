@@ -248,5 +248,5 @@ def checks(study):
     if rows and not rows[0][3]:
         seconds = _lasts(study, rows)
         if seconds > rules.LONG:
-            out.append(("warning", rules.TAKES_LONG % rules.lasts_text(seconds)))
+            out.append(("warning", rules.takes_long(seconds)))
     return out

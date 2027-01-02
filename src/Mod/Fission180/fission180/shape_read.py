@@ -10,6 +10,7 @@ its element names. Asked through the type the same answer comes without that:
 
 For loops over all faces of a part; a single question may go on being asked the plain way. No GUI code."""
 
+
 _FOUND = {}
 
 
@@ -27,7 +28,7 @@ def of(name, kind="Shape"):
             if name in one.__dict__:
                 break
         else:
-            raise AttributeError("A %s has no %s." % (kind, name))
+            raise AttributeError("A %s has no %s." % (kind, name))  # no-tr
         held = one.__dict__[name]
         found = _FOUND[(kind, name)] = held if callable(held) else held.__get__
     return found

@@ -29,6 +29,7 @@ import time
 
 from .. import os_files
 from . import bridge_core
+from ..i18n import tr
 
 ENVIRONMENT = "FISSION180_AI_SESSIONS"  # where the folders are (tests)
 FILE = "journal.jsonl"
@@ -45,7 +46,7 @@ def root():
         folder = os.path.join(tempfile.gettempdir(), "fission180-ai-" + who)
     os.makedirs(folder, mode=0o700, exist_ok=True)
     if hasattr(os, "getuid") and os.stat(folder).st_uid != os.getuid():
-        raise OSError("%s belongs to somebody else" % folder)
+        raise OSError("%s belongs to somebody else" % folder)  # no-tr
     return folder
 
 
@@ -159,17 +160,17 @@ def plan(found, limit=REPLAY):
     return choice, rest, everything
 
 
-NO_COPIES = "opening the designs"  # restore's stopped_at when there is nothing to start from
+NO_COPIES = "opening the designs"  # no-tr: restore's stopped_at when there is nothing to start from
 
 
 def not_back_text(stopped_at):
     """What did not come back of the designs, for the AI and the person."""
     if stopped_at == NO_COPIES:
-        return (
+        return tr(
             "The open designs did not come back: there are no whole copies of them from before "
             "that step. Look what is open now before going on."
         )
-    return "Not everything came back: it stopped at %s." % stopped_at
+    return tr("Not everything came back: it stopped at {step}.", step=stopped_at)
 
 
 def _whole(base):

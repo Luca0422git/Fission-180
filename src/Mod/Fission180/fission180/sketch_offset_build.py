@@ -36,6 +36,7 @@ from . import log
 from . import sketch_helpers, sketch_solved
 from . import sketch_offset_core as core
 from .sketch_offset_free import Free
+from .i18n import tr
 
 LINE_T = "Part::GeomLineSegment"
 ARC_T = "Part::GeomArcOfCircle"
@@ -153,7 +154,7 @@ def fitted(shape):
         if len(us) + len(more) > MOST_POINTS:
             if worst <= FIT_AT_MOST:
                 return curve
-            raise core.OffsetError("this curve is too detailed to offset by that distance.")
+            raise core.OffsetError(tr("this curve is too detailed to offset by that distance."))
         us = sorted(us + more)
 
 

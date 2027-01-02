@@ -17,6 +17,7 @@ exp(log_factor) times as big: above 0 when the fingers spread), ("click", x, y),
 """
 
 import math
+from .i18n import tr
 
 DRAG_PX = 8.0  # a finger has to move this far before a drag starts (a tap never orbits)
 LONG_PRESS_S = 0.5  # held still this long: a right click
@@ -36,7 +37,7 @@ IDLE, ONE, DRAG, TWO, LIFTING, SPENT = range(6)
 # Preferences > General > Navigation > Touchscreen
 ON, OFF = "on", "off"
 DEFAULT_MODE = ON
-CHOICES = [(ON, "On"), (OFF, "Off")]
+CHOICES = [(ON, tr("On")), (OFF, tr("Off"))]
 
 # The limits above as a Tracker reads them; a Tracker made with others (touch_input_core: a
 # phone or tablet in flat mode, in millimetres of its screen) uses those instead.

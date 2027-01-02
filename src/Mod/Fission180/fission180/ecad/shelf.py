@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import model as m
+from ..i18n import tjoin, tr
 
 FORMAT = 2  # of the cache: another number and it is made again
 _TOP = re.compile(rb'\n(?:\t|  )\(symbol "((?:[^"\\]|\\.)*)"')
@@ -174,7 +175,7 @@ class Place:
             pretty = path.with_suffix(".pretty")
             return {path.stem: path}, {path.stem: pretty} if pretty.is_dir() else {}
         if not path.is_dir():
-            raise ShelfError("%s is not there." % path)
+            raise ShelfError(tr("{path} is not there.", path=path))
         if low == ".pretty":
             return {}, {path.stem: path}
         symbols, prints = {}, {}
@@ -194,7 +195,7 @@ class Place:
         try:
             symbols, prints = self._listing()
         except (ShelfError, OSError) as exc:
-            said = str(exc) if isinstance(exc, ShelfError) else "%s cannot be read (%s)." % (self.path, exc.strerror)
+            said = str(exc) if isinstance(exc, ShelfError) else tr("{path} cannot be read ({error}).", path=self.path, error=exc.strerror)
             changed = self.missing != said or not self.ready
             self.missing, self.rows, self.files, self.prints, self.ready = said, [], {}, {}, True
             return changed
@@ -289,13 +290,13 @@ class Place:
             library = self._library(row.file)
             found = next((one for one in library.symbols if one.name == row.name), None)
             if found is None:
-                raise ShelfError("%s is not in the library %s any more." % (row.name, row.library))
+                raise ShelfError(tr("{symbol} is not in the library {library} any more.", symbol=row.name, library=row.library))
             made = sym.resolved(library.symbols, found).copy()
         else:
             rows, chain, name = {one["name"]: one for one in here["rows"]}, [], row.name
             while name and len(chain) < 50:
                 if name not in rows:
-                    raise ShelfError("it is drawn as %s, which is not in the library %s" % (name, row.library))
+                    raise ShelfError(tr("it is drawn as {name}, which is not in the library {library}", name=name, library=row.library))
                 chain.append(self._cut(row, rows[name]))
                 name = chain[-1].extends
             if here["version"] < sym.EMPTY:
@@ -475,7 +476,7 @@ class Shelves:
             symbol = place.symbol(row)
             given = next((one for one in place._library(row.file).parts if one.name == row.part), None) if row.part else None
         except (ValueError, OSError, KeyError) as exc:
-            raise ShelfError("%s cannot be read: %s" % (row.title, exc)) from None
+            raise ShelfError(tr("{name} cannot be read: {error}", name=row.title, error=str(exc))) from None
         mine = m.Library(name=row.library, symbols=[symbol])
         lib_ops.state_origin(symbol)
         if symbol.power:
@@ -487,13 +488,13 @@ class Shelves:
             try:
                 found, where = self.footprint(wanted, place)
             except (ValueError, OSError) as exc:
-                raise ShelfError("The footprint %s of %s cannot be read: %s" % (wanted, row.title, exc)) from None
+                raise ShelfError(tr("The footprint {footprint} of {part} cannot be read: {error}", footprint=wanted, part=row.title, error=str(exc))) from None
             if found is None:
-                notes.append("%s: its footprint %s is in no library that is switched on: choose one." % (part.name, wanted))
+                notes.append(tr("{part}: its footprint {footprint} is in no library that is switched on: choose one.", part=part.name, footprint=wanted))
             else:
                 bad = [text for serious, text in lib_ops._pad_gaps(part, symbol, found) if serious]
                 if bad:  # (as KiCad's own PZT3904: the footprint its library names has not all of its pins)
-                    notes.append("%s: its footprint %s does not fit (%s): choose another one." % (part.name, wanted, " ".join(bad).rstrip(".")))
+                    notes.append(tr("{part}: its footprint {footprint} does not fit ({reason}): choose another one.", part=part.name, footprint=wanted, reason=tjoin(" ", bad).rstrip(".")))
                 else:
                     lib_ops.state_origin(found)
                     models = where.find_models(found)
@@ -534,7 +535,7 @@ def installed_kicads(folders=None):
         except OSError:
             continue
         seen.add(real)
-        out.append(("KiCad %s" % said.group(1).decode() if said else "KiCad", str(folder)))
+        out.append(("KiCad %s" % said.group(1).decode() if said else "KiCad", str(folder)))  # no-tr
     out.sort(key=lambda one: [-float(n) for n in re.findall(r"\d+(?:\.\d+)?", one[0])] or [0])
     return out
 

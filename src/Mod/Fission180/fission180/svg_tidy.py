@@ -203,7 +203,7 @@ class _Tidy:
             return
         self.count += 1
         if self.count > MOST or depth > DEEPEST:
-            raise TooMuch("the file uses parts of itself without end")
+            raise TooMuch("the file uses parts of itself without end")  # no-tr
         if name in NEVER_DRAWN:
             self.changed = self.changed or name in MISTAKEN
             if name == "foreignObject":
@@ -309,7 +309,7 @@ def _box(text):
 
 def fit(view, size, keep=None):
     """(scale x, scale y, move x, move y) that puts the viewBox into a piece of the sheet."""
-    words = (keep or "xMidYMid meet").split()
+    words = (keep or "xMidYMid meet").split()  # no-tr
     sx, sy = size[0] / view[2], size[1] / view[3]
     if words and words[0] == "none":
         return sx, sy, -view[0] * sx, -view[1] * sy

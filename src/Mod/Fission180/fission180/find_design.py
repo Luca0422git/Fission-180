@@ -19,6 +19,7 @@ where it is now, and that is what this does:
 import os
 
 from . import derive_core, design_insert, log, versions
+from .i18n import tr
 
 LOOK_FOR_BYTES = 200e6  # bytes read at most to find a design that was renamed
 
@@ -124,9 +125,9 @@ def connect(doc, entry, path, undo=True):
 
     path = os.path.abspath(path)
     if not versions.is_design(path) or not os.path.isfile(path):
-        raise ValueError("%s is no design file." % os.path.basename(path))
+        raise ValueError(tr("{file} is no design file.", file=os.path.basename(path)))
     if doc.FileName and versions.same_path(path, doc.FileName):
-        raise ValueError("A design cannot use itself.")
+        raise ValueError(tr("A design cannot use itself."))
     comps = [doc.getObject(name) for name in entry["links"]]
     masters = [doc.getObject(name) for name in entry["derives"]]
     active = design_insert.App.ActiveDocument
@@ -141,8 +142,7 @@ def connect(doc, entry, path, undo=True):
             data = derive.read_source(path)
             if not any(key in data["items"] for key in master.Items):
                 raise ValueError(
-                    "%s has nothing that %s took: it is another design."
-                    % (versions.design_name(path), master.Label)
+                    tr("{design} has nothing that {body} took: it is another design.", design=versions.design_name(path), body=master.Label)
                 )
             master.SourceFile = path
             derive.set_relative(master)
@@ -155,7 +155,7 @@ def connect(doc, entry, path, undo=True):
 
     try:
         if undo:
-            transactions.step(doc, "Find Design", work)
+            transactions.step(doc, tr("Find Design"), work)
         else:
             work()
     finally:
@@ -173,7 +173,6 @@ def _connect_copies(doc, comp, path):
         known = [design_insert.connect_copy(doc, comp, feature, other) for feature in features]
         if features and not any(known):
             raise ValueError(
-                "%s has none of the bodies of %s: it is another design."
-                % (versions.design_name(path), comp.Label)
+                tr("{design} has none of the bodies of {component}: it is another design.", design=versions.design_name(path), component=comp.Label)
             )
     design_insert.get_latest(comp, undo=False)

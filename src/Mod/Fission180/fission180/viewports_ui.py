@@ -17,10 +17,11 @@ import FreeCADGui as Gui
 from . import commands, front, log, nav_core, warn
 from . import ui_icon_path
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 GAP = 2
 _STATE = {
-    "layout": "Single View",
+    "layout": "Single View",  # no-tr
     "doc": None,  # name of the design that is split
     "base": None,  # the sub-window of the view that was there first
     "extra": [],  # sub-windows of the views made for the layout
@@ -117,7 +118,7 @@ class _Watch:
 def back_to_single(activate=None):
     """Single View again (the split design was closed, another one opened)."""
     try:
-        set_layout("Single View", quiet=True)
+        set_layout("Single View", quiet=True)  # no-tr
         if activate is not None and _alive(activate):
             area().setActiveSubWindow(activate)
     except Exception as exc:
@@ -195,11 +196,11 @@ def set_layout(name, quiet=False):
         return True
     gui = Gui.ActiveDocument
     if gui is None or App.ActiveDocument is None:
-        commands.tell("Open or start a design first.")
+        commands.tell(tr("Open or start a design first."))
         return False
     base = mdi.activeSubWindow()
     if base is None or not _is_3d(base):
-        commands.tell("Click in the design's 3D view first.")
+        commands.tell(tr("Click in the design's 3D view first."))
         return False
     count = len(nav_core.views_of(name))
     before = list(mdi.subWindowList())
@@ -266,7 +267,7 @@ def _single(mdi):
             mdi.setActiveSubWindow(base)
     except RuntimeError:
         pass
-    _STATE.update(layout="Single View", doc=None, base=None, extra=[], hidden=[], flags=None)
+    _STATE.update(layout="Single View", doc=None, base=None, extra=[], hidden=[], flags=None)  # no-tr
     _after_change()
 
 
@@ -283,7 +284,7 @@ def _after_change():
 
 def toggle_multiple():
     """Shift+1: Multiple Views, or back to a single view."""
-    return set_layout("Single View" if not is_single() else "Multiple Views")
+    return set_layout("Single View" if not is_single() else "Multiple Views")  # no-tr
 
 
 def _command(name, tip, icon):
@@ -306,8 +307,8 @@ def _command(name, tip, icon):
 class ToggleCommand:
     def GetResources(self):
         return {
-            "MenuText": "Multiple Views on / off",
-            "ToolTip": "Show the design in four views (Top, Front, Right, 3D), or one again",
+            "MenuText": tr("Multiple Views on / off"),
+            "ToolTip": tr("Show the design in four views (Top, Front, Right, 3D), or one again"),
             "Pixmap": ui_icon_path("nav_viewports"),
         }
 
@@ -322,15 +323,15 @@ class ToggleCommand:
 
 
 COMMANDS = {
-    "Fission180_ViewportSingle": _command("Single View", "One 3D view", "view_single"),
+    "Fission180_ViewportSingle": _command(tr("Single View"), tr("One 3D view"), "view_single"),
     "Fission180_ViewportTwoHorizontal": _command(
-        "Two Views Horizontal", "Two 3D views side by side", "view_two_h"
+        tr("Two Views Horizontal"), tr("Two 3D views side by side"), "view_two_h"
     ),
     "Fission180_ViewportTwoVertical": _command(
-        "Two Views Vertical", "Two 3D views one above the other", "view_two_v"
+        tr("Two Views Vertical"), tr("Two 3D views one above the other"), "view_two_v"
     ),
     "Fission180_ViewportMultiple": _command(
-        "Multiple Views", "Four views: Top, Front, Right and 3D", "nav_viewports"
+        tr("Multiple Views"), tr("Four views: Top, Front, Right and 3D"), "nav_viewports"
     ),
     "Fission180_ViewportsToggle": ToggleCommand,
 }

@@ -17,8 +17,9 @@ the new plane."""
 import FreeCAD as App
 
 from . import log, transactions, warn
+from .i18n import tr
 
-TITLE = "Redefine Sketch Plane"
+TITLE = tr("Redefine Sketch Plane")
 
 
 class PlaneRefused(ValueError):
@@ -30,13 +31,13 @@ def why_not(sketch):
     from . import components, timeline_ops
 
     if sketch is None or sketch.TypeId != "Sketcher::SketchObject":
-        return "Select a sketch first: its row in the browser, or its step in the timeline."
+        return tr("Select a sketch first: its row in the browser, or its step in the timeline.")
     if timeline_ops.is_helper(sketch):
-        return "This sketch belongs to another step: edit that step instead."
+        return tr("This sketch belongs to another step: edit that step instead.")
     if not _attached(sketch):
         return (
-            "%s does not lie on a plane or face of this design (it came from another design), "
-            "so there is no plane to change." % timeline_ops.shown_label(sketch)
+            tr("{sketch} does not lie on a plane or face of this design (it came from another design), "
+            "so there is no plane to change.", sketch=timeline_ops.shown_label(sketch))
         )
     body = timeline_ops.body_of(sketch)
     return components.why_not_moved(body) if body is not None else ""
@@ -78,9 +79,8 @@ def _place_for(sketch, target):
     hang, shown = sketch_ui._earliest_both(target, point)
     if not _comes_before(sketch, hang[0]):
         raise PlaneRefused(
-            "%s comes after %s in the timeline. Pick a plane or face that is there before the "
-            "sketch, or drag its step to the left of the sketch first."
-            % (timeline_ops.shown_label(hang[0]), timeline_ops.shown_label(sketch))
+            tr("{plane} comes after {sketch} in the timeline. Pick a plane or face that is there before the "
+            "sketch, or drag its step to the left of the sketch first.", plane=timeline_ops.shown_label(hang[0]), sketch=timeline_ops.shown_label(sketch))
         )
     if not _comes_before(sketch, shown[0]):
         shown = hang  # (a later step reshaped the face: the sketch shows it as it was before)
@@ -119,7 +119,7 @@ def _through_reference(body, sketch, target):
         ref = components.reference_binder(body, obj, [name], before=sketch)
         body.Document.recompute()
         if ref.Shape.isNull() or not ref.Shape.Faces:
-            raise PlaneRefused("This face of %s could not be used. Try another one." % obj.Label)
+            raise PlaneRefused(tr("This face of {step} could not be used. Try another one.", step=obj.Label))
         return ref, "Face1"
     plane = construct.make(body, "OffsetPlane", [(obj, "")], {"distance": 0.0})
     plane.Label = "Reference to %s" % obj.Label

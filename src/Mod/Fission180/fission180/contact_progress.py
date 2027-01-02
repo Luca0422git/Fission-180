@@ -17,12 +17,13 @@ import time
 import FreeCAD as App
 
 from . import body_gap
+from .i18n import tfmt, tr
 
-TEXT = "Looking at which parts touch..."
-STOPPED = "Stopped before every part was looked at"
+TEXT = tr("Looking at which parts touch...")
+STOPPED = tr("Stopped before every part was looked at")
 AFTER_MS = 1000
 EVERY_S = 0.15
-MOVING = "Moving the parts"
+MOVING = tr("Moving the parts")
 MOVING_WINDOW = "Fission180MovingProgress"
 FIRST_S = 0.3  # s of work before the window lives for the first time in a move (most take less)
 
@@ -99,7 +100,7 @@ class _MovingWindow(_Moving):
             after = max(0, AFTER_MS - int(FIRST_S * 1000))
             self.shown = ProgressWindow(MOVING, name=MOVING_WINDOW, after_ms=after, width=420)
         self.shown.set(done / max(whole, 1))
-        self.shown.tell("%s: %s" % (MOVING, progress.doing_words(what, done, whole)))
+        self.shown.tell(tfmt("{title}: {doing}", title=MOVING, doing=progress.doing_words(what, done, whole)))
         self.shown.pump()
         if self.shown.cancelled():
             raise contact.CalledOff(what, done, whole)

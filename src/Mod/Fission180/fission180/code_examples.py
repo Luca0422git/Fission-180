@@ -3,6 +3,8 @@
 Fission 180: each makes a part someone could print or mill today, and shows a few words of the language.
 Pure Python. (title, what it is, text); all in mm, as every example says its unit itself."""
 
+from .i18n import tr
+
 BLANK = '''# A part as a short program. Change a number and look.
 width = param("width", 60, "mm")
 depth = param("depth", 40, "mm")
@@ -276,18 +278,18 @@ make(part - hole.extrude(thick + 6))
 '''
 
 EXAMPLES = [
-    ("Block with a hole", "The shortest one: three numbers, a block, a hole", BLANK),
-    ("Box with a lid", "A box and its slip-on lid, with one tick between them", BOX),
-    ("Shelf bracket", "Two legs, a rib and countersunk screw holes", BRACKET),
-    ("Knob for a bolt", "A knob to turn by hand, round a hexagon bolt", KNOB),
-    ("Honeycomb plate", "A light plate full of hexagon holes", HONEYCOMB),
-    ("Twisted vase", "A vase for vase mode, or with a wall", VASE),
-    ("Jar with a lid", "A round jar, its lid pushed on", JAR),
-    ("Pulley", "Turned like on a lathe, with a keyway", PULLEY),
-    ("Pipe bend", "A swept pipe with two flanges", ELBOW),
-    ("Name tag", "Raised letters on a tag for a key ring", TAG),
-    ("Bolt and nut", "Real threads, with room for printing; a tick gives the nut", BOLT),
-    ("Gear wheel", "A gear with a hub, for a shaft with a flat side", GEAR),
+    (tr("Block with a hole"), tr("The shortest one: three numbers, a block, a hole"), BLANK),
+    (tr("Box with a lid"), tr("A box and its slip-on lid, with one tick between them"), BOX),
+    (tr("Shelf bracket"), tr("Two legs, a rib and countersunk screw holes"), BRACKET),
+    (tr("Knob for a bolt"), tr("A knob to turn by hand, round a hexagon bolt"), KNOB),
+    (tr("Honeycomb plate"), tr("A light plate full of hexagon holes"), HONEYCOMB),
+    (tr("Twisted vase"), tr("A vase for vase mode, or with a wall"), VASE),
+    (tr("Jar with a lid"), tr("A round jar, its lid pushed on"), JAR),
+    (tr("Pulley"), tr("Turned like on a lathe, with a keyway"), PULLEY),
+    (tr("Pipe bend"), tr("A swept pipe with two flanges"), ELBOW),
+    (tr("Name tag"), tr("Raised letters on a tag for a key ring"), TAG),
+    (tr("Bolt and nut"), tr("Real threads, with room for printing; a tick gives the nut"), BOLT),
+    (tr("Gear wheel"), tr("A gear with a hub, for a shaft with a flat side"), GEAR),
 ]
 
 

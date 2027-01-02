@@ -13,6 +13,7 @@ from ..units import angle as tidy
 from ..units import mm_text
 from . import sexpr
 from .sexpr import Quoted, word
+from ...i18n import tjoin, tr
 
 KICAD_9 = 20250114  # the version a schematic is written in, unless it came from a newer one
 KICAD_9_LIBRARY = 20241209
@@ -37,7 +38,9 @@ def reading(node, what=""):
         except (RecursionError, TypeError):
             shown = str(sexpr.name(node))
         shown = shown if len(shown) <= 120 else shown[:120] + "..."
-        raise KiCadFileError("cannot read this%s: %s (%s)" % (" in " + what if what else "", shown, problem)) from problem
+        if what:
+            raise KiCadFileError(tr("cannot read this in {place}: {found} ({problem})", place=what, found=shown, problem=str(problem))) from problem
+        raise KiCadFileError(tr("cannot read this: {found} ({problem})", found=shown, problem=str(problem))) from problem
 
 
 class Notation:
@@ -64,7 +67,7 @@ class Notation:
 
 
 _FIRST_WORD = re.compile(r"^\t*\(([^\s()]+)", re.M)
-KNOWN_TO_9 = frozenset(
+KNOWN_TO_9 = frozenset(  # no-tr: begin
     "alternate angles arc at bezier bold border bottom_right bus bus_alias bus_entry cells center checksum circle col_widths color"
     " cols column_count column_widths columns comment company convert data date default_instance descr diameter dnp"
     " do_not_autoplace effects embedded_files embedded_fonts end exclude_from_sim extends external face fields_autoplaced"
@@ -74,11 +77,11 @@ KNOWN_TO_9 = frozenset(
     " polyline power project property pts radius rectangle reference rev row_heights rows rule_area scale separators shape"
     " sheet sheet_instances show_name size span start stroke symbol symbol_instances table table_cell text text_box thickness"
     " title title_block type unit unit_name uuid value version width wire xy".split()
-)
+)  # no-tr: end
 _NEWER = {
-    "group": "groups", "variant": "variants of the design", "body_styles": "body styles with names of their own",
-    "duplicate_pin_numbers_are_jumpers": "pins of one number that are joined inside the part",
-    "jumper_pin_groups": "pins that are joined inside the part",
+    "group": tr("groups", about="drawings that belong together"), "variant": tr("variants of the design"), "body_styles": tr("body styles with names of their own"),
+    "duplicate_pin_numbers_are_jumpers": tr("pins of one number that are joined inside the part"),
+    "jumper_pin_groups": tr("pins that are joined inside the part"),
 }  # fmt: skip
 
 
@@ -97,11 +100,11 @@ def written(build, version, name, notes):
     text = how.text(tree)
     if not how.newer:
         return text
-    things = ", ".join(how.newer)
+    things = tjoin(", ", how.newer)
     if wish:
-        notes.append("%s: KiCad 9 does not know %s. That is left out or changed." % (name, things))
+        notes.append(tr("{file}: KiCad 9 does not know {things}. That is left out or changed.", file=name, things=things))
         return sexpr.write(without_newer(tree)) + "\n"
-    notes.append("%s is written for KiCad 10: KiCad 9 does not know %s." % (name, things))
+    notes.append(tr("{file} is written for KiCad 10: KiCad 9 does not know {things}.", file=name, things=things))
     how = Notation(KICAD_10)
     return how.text(build(how))
 
@@ -215,7 +218,7 @@ def read_fill(node, one):
 
 def fill(one, how):
     if one.fill not in _FILL_WORDS and one.fill not in ("background", "color"):
-        how.needs_10("hatched areas")
+        how.needs_10(tr("hatched areas"))
         if not how.ten:
             return ["fill", ["type", "none"]]
     out = ["fill", ["type", _FILL_WORDS.get(one.fill, one.fill)]]
@@ -476,7 +479,7 @@ def graphic(one, how, symbol=False):
     if one.kind == "rect":
         out = ["rectangle"] + private + [_xy("start", points[0]), _xy("end", points[1])]
         if one.radius:
-            how.needs_10("rectangles with rounded corners")
+            how.needs_10(tr("rectangles with rounded corners"))
         out += [["radius", mm_text(one.radius)]] if one.radius and how.ten else []
         return out + [stroke(one), fill(one, how)] + uid + rest
     if one.kind == "circle":
@@ -502,7 +505,7 @@ def graphic(one, how, symbol=False):
         out = ["text_box"] + private + [q(one.text)] + simulated + [at(x, y, one.angle), _xy("size", (ex - x, ey - y))]
         margins = [["margins"] + [mm_text(value) for value in one.margins]] if one.margins else []
         return out + margins + [stroke(one), fill(one, how), effects(style, one.hidden)] + uid + rest
-    raise ValueError("a drawing of the kind %r has no place in a schematic" % one.kind)
+    raise ValueError(tr("a drawing of the kind {kind} has no place in a schematic", kind="%r" % (one.kind),))
 
 
 def _xy(name, point):

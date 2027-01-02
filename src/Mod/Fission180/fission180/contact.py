@@ -17,6 +17,7 @@ import weakref
 import FreeCAD as App
 
 from . import busy, contact_boxes, joints, warn
+from .i18n import tr, trn
 
 TOUCH = 1e-3  # mm: nearer than this is touching, and touching is allowed
 NEAR_BOX = 0.05  # mm: faces whose boxes are further apart than this never touch
@@ -27,8 +28,8 @@ MANY = [4000]
 FEW = 12  # pairs of faces the kernel is asked about right away: with more, their turned boxes come first
 ON_THE_WAY = 0.1  # mm two parts may go against each other before they are looked at again (Bumpers.rough)
 NEAR_NET = 0.3  # mm: how near triangles are asked about (wide faces side by side have very many)
-READING = "reading the shapes of the parts"
-LOOKING = "finding out which parts are in the way"
+READING = tr("reading the shapes of the parts")
+LOOKING = tr("finding out which parts are in the way")
 LOOKED = 4  # of how many places two parts keep what was found there, for the next moves and drags
 CLOCK = [time.perf_counter]  # (it says when to give the hand back, never what is in the way)
 
@@ -38,7 +39,7 @@ class NotYet(Exception):
     busy.step (what is done, how much, of how much)."""
 
     def __init__(self, *said):
-        super().__init__("%s: %d of %d" % said)
+        super().__init__("%s: %d of %d" % said)  # no-tr
         self.said = said
 
 
@@ -46,7 +47,7 @@ class CalledOff(NotYet):
     """... and it is not wanted any more (Esc, Cancel): nothing moved."""
 
     def __str__(self):
-        return "Stopped: the parts stay where they were."
+        return tr("Stopped: the parts stay where they were.")
 
 
 class _Solid:
@@ -593,11 +594,13 @@ def ignored_text(watch):
         return ""
     a, b = watch.ignored[0]
     more = len(watch.ignored) - 1
-    return "%s and %s already overlap%s, so contact does not count between them." % (
-        a.Label,
-        b.Label,
-        " (and %d more pair%s)" % (more, "" if more == 1 else "s") if more else "",
-    )
+    if more:
+        return trn(
+            "{one} and {other} already overlap (and {n} more pair), so contact does not count between them.",
+            "{one} and {other} already overlap (and {n} more pairs), so contact does not count between them.",
+            more, one=a.Label, other=b.Label,
+        )
+    return tr("{one} and {other} already overlap, so contact does not count between them.", one=a.Label, other=b.Label)
 
 
 NEAR = 1.0  # mm: faces nearer than this are followed point by point
@@ -1473,7 +1476,7 @@ class StudyRun:
     before it, also when the playhead is dragged past, and a joint held back goes on once its
     line leads away again."""
 
-    @busy.says("Looking which parts can run into each other")
+    @busy.says(tr("Looking which parts can run into each other"))
     def __init__(self, doc, data, start):
         self.doc = doc
         self.data = data

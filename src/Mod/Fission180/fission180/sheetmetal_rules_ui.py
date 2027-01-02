@@ -14,53 +14,54 @@ The whole visit is one undo step (library changes are kept in the user's prefere
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import log, sheetmetal, ui_icon, ui_icon_path, warn
+from . import log, sheetmetal, typed_number, ui_icon, ui_icon_path, warn
 from . import sheetmetal_core as core
 from . import sheetmetal_formulas as formulas
 from . import sheetmetal_rules as rules
 from .compat import QtCore, QtWidgets
 from . import layout_items
+from .i18n import tfmt, tr
 
 LABELS = {
-    "thickness": "Thickness",
-    "miter_gap": "Miter/Rip/Seam Gap",
-    "bend_radius": "Bend Radius",
-    "k_factor": "K Factor",
-    "bend_relief_shape": "Relief Shape",
-    "bend_relief_width": "Relief Width",
-    "bend_relief_depth": "Relief Depth",
-    "bend_relief_remnant": "Relief Remnant",
-    "corner_relief_2bend_shape": "Relief Shape",
-    "corner_relief_2bend_placement": "Relief Placement",
-    "corner_relief_2bend_size": "Relief Size",
-    "corner_relief_3bend_shape": "Relief Shape",
-    "corner_relief_3bend_radius": "Relief Radius",
+    "thickness": tr("Thickness"),
+    "miter_gap": tr("Miter/Rip/Seam Gap"),
+    "bend_radius": tr("Bend Radius"),
+    "k_factor": tr("K Factor"),
+    "bend_relief_shape": tr("Relief Shape"),
+    "bend_relief_width": tr("Relief Width"),
+    "bend_relief_depth": tr("Relief Depth"),
+    "bend_relief_remnant": tr("Relief Remnant"),
+    "corner_relief_2bend_shape": tr("Relief Shape"),
+    "corner_relief_2bend_placement": tr("Relief Placement"),
+    "corner_relief_2bend_size": tr("Relief Size"),
+    "corner_relief_3bend_shape": tr("Relief Shape"),
+    "corner_relief_3bend_radius": tr("Relief Radius"),
 }
 GROUPS = [
     ("", ("thickness", "miter_gap")),
-    ("Bend", ("bend_radius", "k_factor")),
-    ("Bend Relief", ("bend_relief_shape", "bend_relief_width", "bend_relief_depth")),
+    (tr("Bend"), ("bend_radius", "k_factor")),
+    (tr("Bend Relief"), ("bend_relief_shape", "bend_relief_width", "bend_relief_depth")),
     ("", ("bend_relief_remnant",)),
     (
-        "Corner Relief (2 bends)",
+        tr("Corner Relief (2 bends)"),
         ("corner_relief_2bend_shape", "corner_relief_2bend_placement", "corner_relief_2bend_size"),
     ),
-    ("Corner Relief (3 bends)", ("corner_relief_3bend_shape", "corner_relief_3bend_radius")),
+    (tr("Corner Relief (3 bends)"), ("corner_relief_3bend_shape", "corner_relief_3bend_radius")),
 ]
 CHOICE_TEXT = {
-    "straight": "Straight",
-    "tear": "Tear",
-    "round": "Round",
-    "square": "Square",
-    "trim_to_bend": "Trim To Bend",
-    "linear_weld": "Linear Weld",
-    "arc_weld": "Arc Weld",
-    "laser_weld": "Laser Weld",
-    "intersection": "Intersection",
-    "tangent": "Tangent",
-    "no_replacement": "No Replacement",
-    "full_round": "Full Round",
-    "round_with_radius": "Round With Radius",
+    "straight": tr("Straight", about="shape of a cut-out at a bend"),
+    "tear": tr("Tear", about="relief shape: no cut, the sheet tears"),
+    "round": tr("Round", about="shape of a cut-out at a bend"),
+    "square": tr("Square", about="shape of a cut-out at a bend"),
+    "trim_to_bend": tr("Trim To Bend"),
+    "linear_weld": tr("Linear Weld"),
+    "arc_weld": tr("Arc Weld"),
+    "laser_weld": tr("Laser Weld"),
+    "intersection": tr("Intersection"),
+    "tangent": tr("Tangent"),
+    "no_replacement": tr("No Replacement"),
+    "full_round": tr("Full Round"),
+    "round_with_radius": tr("Round With Radius"),
     "mm": "mm",
     "in": "in",
 }
@@ -74,7 +75,7 @@ class RulesDialog(QtWidgets.QDialog):
         RulesDialog.last = self
         self.doc = doc
         self.setObjectName("Fission180SheetMetalRules")
-        self.setWindowTitle("Sheet Metal Rules")
+        self.setWindowTitle(tr("Sheet Metal Rules"))
         self.setWindowIcon(ui_icon("sm_rules"))
         self.resize(460, 560)
         # the undo step opens at the first change (one opened here was closed, empty, by
@@ -92,7 +93,7 @@ class RulesDialog(QtWidgets.QDialog):
         self.message.setWordWrap(True)
         self.message.setStyleSheet("color: #ff8a80;")
         layout.addWidget(self.message)
-        self.close_button = QtWidgets.QPushButton("Close")
+        self.close_button = QtWidgets.QPushButton(tr("Close"))
         self.close_button.setObjectName("Fission180SheetMetalRules_close")
         self.close_button.clicked.connect(self.accept)
         row = QtWidgets.QHBoxLayout()
@@ -124,24 +125,24 @@ class RulesDialog(QtWidgets.QDialog):
         layout.setContentsMargins(0, 0, 0, 0)
         box, self.design = self._list(
             "design",
-            "In This Design",
+            tr("In This Design"),
             [
-                ("New", self.new_rule),
-                ("Edit", self.edit_rule),
-                ("Copy to Library", self.copy_rule),
-                ("Delete", self.delete_rule),
-                ("Set Active", self.set_active),
+                (tr("New", about="a new rule"), self.new_rule),
+                (tr("Edit"), self.edit_rule),
+                (tr("Copy to Library"), self.copy_rule),
+                (tr("Delete"), self.delete_rule),
+                (tr("Set Active"), self.set_active),
             ],
         )
         layout.addWidget(box, 1)
         box, self.library = self._list(
             "library",
-            "Library",
+            tr("Library"),
             [
-                ("New", self.new_rule),
-                ("Edit", self.edit_rule),
-                ("Copy to Design", self.copy_rule),
-                ("Delete", self.delete_rule),
+                (tr("New", about="a new rule"), self.new_rule),
+                (tr("Edit"), self.edit_rule),
+                (tr("Copy to Design"), self.copy_rule),
+                (tr("Delete"), self.delete_rule),
             ],
         )
         layout.addWidget(box, 1)
@@ -149,25 +150,33 @@ class RulesDialog(QtWidgets.QDialog):
 
     def reload(self):
         active = sheetmetal.active_rule_name(self.doc, self._component())
-        self._fill(self.design, sheetmetal.design_rules(self.doc), active, "active")
         self._fill(
-            self.library, rules.library_rules(), sheetmetal.default_rule_name(self.doc), "Default"
+            self.design,
+            sheetmetal.design_rules(self.doc),
+            active,
+            lambda name: tr("{name} (active)", name=name),
+        )
+        self._fill(
+            self.library,
+            rules.library_rules(),
+            sheetmetal.default_rule_name(self.doc),
+            lambda name: tr("{name} (Default)", name=name),
         )
 
-    def _fill(self, widget, items, marked, word):
+    def _fill(self, widget, items, marked, with_mark):
         current = widget.currentItem().data(QtCore.Qt.UserRole) if widget.currentItem() else None
         widget.clear()
         for rule in items:
             name = rule["name"]
-            text = "%s (%s)" % (name, word) if name == marked else name
+            label = core.rule_label(name)
+            text = with_mark(label) if name == marked else label
             item = QtWidgets.QListWidgetItem(text)
             item.setData(QtCore.Qt.UserRole, name)
             item.setToolTip(
-                "Thickness %s, bend radius %s, K %s"
-                % (
-                    core.display_value(rule, "thickness"),
-                    core.display_value(rule, "bend_radius"),
-                    rule.get("k_factor"),
+                tr("Thickness {thickness}, bend radius {radius}, K {factor}",
+                    thickness=core.display_value(rule, "thickness"),
+                    radius=core.display_value(rule, "bend_radius"),
+                    factor=rule.get("k_factor"),
                 )
             )
             widget.addItem(item)
@@ -187,7 +196,7 @@ class RulesDialog(QtWidgets.QDialog):
         widget = self.design if key == "design" else self.library
         item = widget.currentItem()
         if item is None:
-            raise ValueError("Click a rule in the list first.")
+            raise ValueError(tr("Click a rule in the list first."))
         return item.data(QtCore.Qt.UserRole)
 
     def _rule(self, key, name):
@@ -199,7 +208,7 @@ class RulesDialog(QtWidgets.QDialog):
         """Open the visit's undo step before the design changes (once)."""
         try:
             if App.getActiveTransaction() is None:
-                self.doc.openTransaction("Sheet Metal Rules")
+                self.doc.openTransaction("Sheet Metal Rules")  # no-tr (_commit compares it)
                 self._opened = True
         except Exception as exc:
             warn("Sheet Metal Rules: %s" % exc)
@@ -209,10 +218,10 @@ class RulesDialog(QtWidgets.QDialog):
             self.message.setText("")
             fn(key)
         except ValueError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
         except Exception as exc:
             warn("Sheet Metal Rules: %s" % exc)
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
 
     # -- actions ----------------------------------------------------------------------------------
     def new_rule(self, key):
@@ -234,7 +243,7 @@ class RulesDialog(QtWidgets.QDialog):
         name = self._picked(key)
         if key == "library" and rules.is_builtin(name):
             raise ValueError(
-                "'%s' is one of Fission 180's built-in rules: use New to make your own copy." % name
+                tr("'{name}' is one of Fission 180's built-in rules: use New to make your own copy.", name=core.rule_label(name))
             )
         self._open_editor(key, name, self._rule(key, name), new=False)
 
@@ -242,12 +251,12 @@ class RulesDialog(QtWidgets.QDialog):
         name = self._picked(key)
         if key == "design":
             got = rules.copy_to_library(self.doc, name)
-            self.message.setText("'%s' copied to the library as '%s'." % (name, got))
+            self.message.setText(tr("'{name}' copied to the library as '{new_name}'.", name=core.rule_label(name), new_name=core.rule_label(got)))
         else:
             self._begin()
             got = rules.copy_to_design(self.doc, name)
             self._changed = True
-            self.message.setText("'%s' copied into this design as '%s'." % (name, got))
+            self.message.setText(tr("'{name}' copied into this design as '{new_name}'.", name=core.rule_label(name), new_name=core.rule_label(got)))
         self.reload()
 
     def delete_rule(self, key):
@@ -280,13 +289,13 @@ class RulesDialog(QtWidgets.QDialog):
         self.fields = {}
         self.name_field = QtWidgets.QLineEdit()
         self.name_field.setObjectName("Fission180SheetMetalRules_field_name")
-        form.addRow("Name", self.name_field)
+        form.addRow(tr("Name"), self.name_field)
         self.units_field = QtWidgets.QComboBox()
         self.units_field.setObjectName("Fission180SheetMetalRules_field_units")
         for unit in core.UNITS:
             self.units_field.addItem(unit, unit)
-        self.units_field.setToolTip("A rule's units are fixed when it is made")
-        form.addRow("Units", self.units_field)
+        self.units_field.setToolTip(tr("A rule's units are fixed when it is made"))
+        form.addRow(tr("Units"), self.units_field)
         self._units_shown = "mm"
         self.units_field.currentIndexChanged.connect(self._units_changed)
         for title, keys in GROUPS:
@@ -305,15 +314,15 @@ class RulesDialog(QtWidgets.QDialog):
                     widget = QtWidgets.QLineEdit()
                     if kind == "length":
                         widget.setToolTip(
-                            "A number in the rule's units, a formula in Thickness "
-                            "(Thickness * 2), or a parameter of the design"
+                            tr("A number in the rule's units, a formula in Thickness "
+                            "(Thickness * 2), or a parameter of the design")
                         )
                 if key == "k_factor":
-                    widget.setToolTip("K = where the neutral layer lies: its offset ÷ thickness")
+                    widget.setToolTip(tr("K = where the neutral layer lies: its offset ÷ thickness"))
                 if key == "corner_relief_2bend_size":
                     widget.setToolTip(
-                        "Measured on the flat pattern; for Round, the relief's diameter "
-                        "(Fission 180's choice)"
+                        tr("Measured on the flat pattern; for Round, the relief's diameter "
+                        "(Fission 180's choice)")
                     )
                 widget.setObjectName("Fission180SheetMetalRules_field_" + key)
                 form.addRow(LABELS[key], widget)
@@ -331,10 +340,10 @@ class RulesDialog(QtWidgets.QDialog):
         outer.addWidget(scroll, 1)
         row = QtWidgets.QHBoxLayout()
         row.addStretch(1)
-        self.save_button = QtWidgets.QPushButton("Save")
+        self.save_button = QtWidgets.QPushButton(tr("Save"))
         self.save_button.setObjectName("Fission180SheetMetalRules_save")
         self.save_button.clicked.connect(lambda: self._safe(lambda _k: self.save_editor(), ""))
-        self.back_button = QtWidgets.QPushButton("Cancel")
+        self.back_button = QtWidgets.QPushButton(tr("Cancel"))
         self.back_button.setObjectName("Fission180SheetMetalRules_back")
         self.back_button.clicked.connect(self.close_editor)
         row.addWidget(self.save_button)
@@ -369,7 +378,7 @@ class RulesDialog(QtWidgets.QDialog):
                 if text.endswith(old):
                     text = text[: -len(old)].strip()
                 try:
-                    value = float(text)
+                    value = typed_number.plain(text)
                 except ValueError:
                     continue  # an expression (Thickness * 2): the same in any unit
                 value = value * core.MM_PER_UNIT[old] / core.MM_PER_UNIT[units]
@@ -382,7 +391,7 @@ class RulesDialog(QtWidgets.QDialog):
 
     def _open_editor(self, key, old, rule, new):
         self.editing = (key, old)
-        self.name_field.setText(rule["name"])
+        self.name_field.setText(core.rule_label(rule["name"]))
         self._units_shown = None  # no conversion while the rule's own values are put in
         self.units_field.setCurrentIndex(self.units_field.findData(rule.get("units", "mm")))
         self._units_shown = rule.get("units", "mm")
@@ -396,7 +405,11 @@ class RulesDialog(QtWidgets.QDialog):
             else:
                 widget.setText(str(value))
         self._placement_rule()
-        self.setWindowTitle("Sheet Metal Rules - %s" % ("New Rule" if new else rule["name"]))
+        self.setWindowTitle(
+            tr("Sheet Metal Rules - New Rule")
+            if new
+            else tr("Sheet Metal Rules - {name}", name=core.rule_label(rule["name"]))
+        )
         self.pages.setCurrentIndex(1)
         # only Save / Cancel while a rule is edited: Close there dropped the typed values
         # without a word (QA)
@@ -404,7 +417,7 @@ class RulesDialog(QtWidgets.QDialog):
 
     def close_editor(self, *_):
         self.editing = None
-        self.setWindowTitle("Sheet Metal Rules")
+        self.setWindowTitle(tr("Sheet Metal Rules"))
         self.pages.setCurrentIndex(0)
         self.close_button.setVisible(True)
 
@@ -424,7 +437,7 @@ class RulesDialog(QtWidgets.QDialog):
                         continue  # (a parameter of the design: the rule follows it)
                     rule[field] = core.parse_length(widget.text(), units)
                 except ValueError as exc:
-                    raise ValueError("%s: %s" % (LABELS[field], exc))
+                    raise ValueError(tfmt("{field}: {error}", field=LABELS[field], error=str(exc)))
             else:
                 rule[field] = widget.text().strip()
         problems = core.validate(rule)
@@ -489,9 +502,9 @@ class RulesDialog(QtWidgets.QDialog):
 class RulesCommand:
     def GetResources(self):
         return {
-            "MenuText": "Sheet Metal Rules",
-            "ToolTip": "The sheet metal rules of this design and of your library: thickness, "
-            "bend radius, K factor, reliefs",
+            "MenuText": tr("Sheet Metal Rules"),
+            "ToolTip": tr("The sheet metal rules of this design and of your library: thickness, "
+            "bend radius, K factor, reliefs"),
             "Pixmap": ui_icon_path("sm_rules"),
         }
 

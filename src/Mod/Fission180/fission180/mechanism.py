@@ -16,6 +16,7 @@ import time
 import FreeCAD as App
 
 from . import joints, joints_reach, tangent, warn
+from .i18n import tr
 
 try:
     import numpy as np
@@ -98,7 +99,7 @@ class Mechanism:
         self, part, held=(), loose=False, still=None, push=False, open_=(), without=(), flipped=()
     ):
         if core is None:
-            raise joints.JointError("numpy is missing: no whole mechanism can be moved.")
+            raise joints.JointError(tr("numpy is missing: no whole mechanism can be moved."))
         doc = part.Document
         self.doc = doc
         self.part = part
@@ -341,7 +342,7 @@ class Mechanism:
             if root not in poses or root == WORLD:
                 root = body
             kind = "float" if root == self.body else "rigid"
-            made.append(core.Joint("(hold %s)" % root, kind, root, WORLD, np.eye(4), poses[root]))
+            made.append(core.Joint("(hold %s)" % root, kind, root, WORLD, np.eye(4), poses[root]))  # no-tr
         return made
 
     def _touching(self, relation, one, other):

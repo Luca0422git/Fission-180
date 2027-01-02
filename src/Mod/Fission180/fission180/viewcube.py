@@ -18,6 +18,8 @@ camera looks along ``rotate(q, (0, 0, -1))``.
 import json
 import math
 
+from .i18n import tr
+
 # -- small vector and quaternion helpers -------------------------------------------------
 
 
@@ -136,12 +138,12 @@ FACE_NAMES = {
     (-1, 0, 0): "left",
 }
 FACE_LABELS = {
-    "top": "TOP",
-    "bottom": "BOTTOM",
-    "front": "FRONT",
-    "back": "BACK",
-    "right": "RIGHT",
-    "left": "LEFT",
+    "top": tr("TOP", about="face of the ViewCube"),
+    "bottom": tr("BOTTOM", about="face of the ViewCube"),
+    "front": tr("FRONT", about="face of the ViewCube"),
+    "back": tr("BACK", about="face of the ViewCube"),
+    "right": tr("RIGHT", about="face of the ViewCube"),
+    "left": tr("LEFT", about="face of the ViewCube"),
 }
 # How far in from the cube's outline the flat face stops: the bevels (edge strips and
 # corner triangles) take the rest. The cube is 2 wide (from -1 to 1).

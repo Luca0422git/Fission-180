@@ -13,12 +13,14 @@ description; where a part's pins were checked: Part.source."""
 from functools import lru_cache
 
 from .. import model as m
+from ... import find_words
+from ...i18n import tr
 
 LIBRARY = "Fission180"
-LICENSE = "LGPL-2.1-or-later, free to use in your own designs"  # (the permission's words: docs/fission180/parts-license.md)
+LICENSE = tr("LGPL-2.1-or-later, free to use in your own designs")  # (the permission's words: docs/fission180/parts-license.md)
 SOURCE = (
-    "Fission 180's own work: drawn and worked out by its code (fission180/ecad/parts) from the sizes in the standards"
-    " (IPC-7351B, JEDEC, IEC) and the makers' data sheets that each entry names"
+    tr("Fission 180's own work: drawn and worked out by its code (fission180/ecad/parts) from the sizes in the standards"
+    " (IPC-7351B, JEDEC, IEC) and the makers' data sheets that each entry names")
 )
 
 
@@ -63,7 +65,7 @@ def library():
     from .parts import PARTS
 
     return m.Library(
-        name=LIBRARY, description="The parts Fission 180 brings", license=LICENSE, source=SOURCE,
+        name=LIBRARY, description=tr("The parts Fission 180 brings"), license=LICENSE, source=SOURCE,
         symbols=[symbols.make(name) for name in symbols.MAKERS],
         footprints=[packages.make(name) for name in packages.NAMED],
         parts=PARTS,
@@ -75,14 +77,14 @@ def _index():
     from .parts import PARTS
 
     return [
-        (one, one.name.lower(), " ".join([one.name, one.value, one.category, one.description, one.symbol, one.footprint] + list(one.fields.values())).lower())
+        (one, one.name.lower(), find_words.hay(one.name, one.value, one.category, one.description, one.symbol, one.footprint, *one.fields.values()))
         for one in PARTS
     ]
 
 
 def find(text="", category=None):
     """The parts in which every word of `text` is found, the closest names first."""
-    words = text.lower().split()
+    words = find_words.words(text)
     whole = " ".join(words)
     found = []
     for place, (one, name, everything) in enumerate(_index()):

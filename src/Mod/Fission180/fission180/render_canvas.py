@@ -23,6 +23,7 @@ import FreeCADGui as Gui
 from . import commands, doc_epoch, log, os_files, render, render_live, warn
 from . import render_core as core
 from .compat import QtCore, QtGui, QtWidgets
+from .i18n import tjoin, tr
 
 TICK_MS = 50
 VIEW_REST = 0.15  # seconds the view stands still before its picture is begun
@@ -56,9 +57,9 @@ def start(doc):
     view = render_panels.view_of(doc)
     gl = _gl_of(view)
     if view is None or gl is None:
-        raise core.RenderError("The design's 3D view is not open.")
+        raise core.RenderError(tr("The design's 3D view is not open."))
     if render.box_of(render.visible(doc)) is None:
-        raise core.RenderError("There is nothing to render: no body of the design is visible.")
+        raise core.RenderError(tr("There is nothing to render: no body of the design is visible."))
     _NOW[0] = Canvas(doc, view, gl)
     log("render in the 3D view: on")
     return _NOW[0]
@@ -167,9 +168,9 @@ class Bar(QtWidgets.QFrame):
         row.addWidget(self.progress)
         self.buttons = {}
         for key, text, tip in (
-            ("pause", "Pause", "The processor is free; Resume goes on with the same picture"),
-            ("save", "Save Picture...", "Save what the 3D view shows now as a file"),
-            ("stop", "Stop", "Back to the ordinary 3D view"),
+            ("pause", tr("Pause"), tr("The processor is free; Resume goes on with the same picture")),
+            ("save", tr("Save Picture..."), tr("Save what the 3D view shows now as a file")),
+            ("stop", tr("Stop"), tr("Back to the ordinary 3D view")),
         ):
             button = QtWidgets.QToolButton()
             button.setObjectName(BAR_NAME + "_" + key)
@@ -189,7 +190,7 @@ class Bar(QtWidgets.QFrame):
         self.said = now
         self.words.setText(text)
         self.progress.setValue(now[1])
-        self.buttons["pause"].setText("Resume" if paused else "Pause")
+        self.buttons["pause"].setText(tr("Resume") if paused else tr("Pause"))
         self.buttons["save"].setEnabled(can_save)
         if longer:
             self.place()
@@ -253,7 +254,7 @@ class Canvas:
             else:
                 chosen = render_panels.ask_where(start)
             if chosen:
-                commands.tell("Picture saved: %s" % write(pixels, chosen))
+                commands.tell(tr("Picture saved: {path}", path=write(pixels, chosen)))
         except core.RenderError as exc:
             commands.tell(str(exc))
         except OSError as exc:
@@ -264,7 +265,7 @@ class Canvas:
     def save(self, path):
         """What shows now as a PNG or JPEG file; its path. RenderError: there is no picture yet."""
         if self.live.pixels is None or not self.current:
-            raise core.RenderError("There is no picture in the 3D view yet.")
+            raise core.RenderError(tr("There is no picture in the 3D view yet."))
         return write(self.live.pixels, path)
 
     def _asked(self, doc):
@@ -304,27 +305,27 @@ class Canvas:
         try:
             self.tick()
         except RuntimeError:
-            stop("the 3D view closed")
+            stop("the 3D view closed")  # no-tr
         except Exception as exc:
             warn("render in the 3D view: %s" % exc)
-            stop("an error")
+            stop("an error")  # no-tr
 
     def _why_wait(self, doc):
         """Why there is no picture now ("" when there is), and whether the last one stays."""
         from . import render_panels, taskui
 
         if App.ActiveDocument is not doc or not self.gl.isVisible():
-            return "another design shows", False
+            return tr("another design shows"), False
         dialog = taskui.current()
         if isinstance(dialog, render_panels.RenderPanel):
             if getattr(dialog, "timing", None) is not None:  # (Turntable's: both at once would be slow)
-                return "the time of a turntable is being measured", True
-            return ("a picture is being made", True) if dialog.job is not None else ("", True)
+                return tr("the time of a turntable is being measured"), True
+            return (tr("a picture is being made"), True) if dialog.job is not None else ("", True)
         if dialog is None and not Gui.Control.activeDialog():
             return "", True
         if getattr(dialog, "render_dialog", False) or getattr(dialog, "title", "") == "Appearance":
             return "", True
-        return "a dialog is open", False
+        return tr("a dialog is open"), False
 
     def scene(self, doc):
         """The Scene Settings: those of the open dialog, as they are on it now."""
@@ -347,12 +348,12 @@ class Canvas:
         if self is not _NOW[0] and _NOW[0] is not None:
             return
         if App.listDocuments().get(self.live.doc_name) is not self.live.made_of:
-            return stop("the design was closed")
+            return stop("the design was closed")  # no-tr
         doc = App.getDocument(self.live.doc_name)
         if not render_ui.in_workspace(doc):
-            return stop("the workspace was left")
+            return stop("the workspace was left")  # no-tr
         if self.live.finished:
-            return stop("the renderer was stopped")
+            return stop("the renderer was stopped")  # no-tr
         if getattr(doc, "Recomputing", False):
             return  # (a long recompute lets timers run: the bodies are half made)
         now = time.monotonic()
@@ -405,22 +406,27 @@ class Canvas:
     def words(self):
         live = self.live
         if self.waits:
-            return "In-canvas Render waits: %s" % self.waits
+            return tr("In-canvas Render waits: {reason}", reason=self.waits)
         if live.state == "failed":
             return live.message
         if self._seen != self._shown:
-            return "In-canvas Render: waits until the view rests"
+            return tr("In-canvas Render: waits until the view rests")
         if not live.passes:
-            return "In-canvas Render paused" if live.paused else "Starting... %s" % clock(live.seconds)
-        head = {"done": "Finished", "paused": "Paused"}.get(live.state, "Rendering")
-        less = ""
+            return tr("In-canvas Render paused") if live.paused else tr("Starting... {time}", time=clock(live.seconds))
+        so_far = {"time": clock(live.seconds), "paths": "%d" % live.paths, "limit": "%d" % live.limit}
+        if live.state == "done":
+            said = tr("Finished  {time}   {paths} of {limit} light paths", **so_far)
+        elif live.state == "paused":
+            said = tr("Paused  {time}   {paths} of {limit} light paths", **so_far)
+        else:
+            said = tr("Rendering  {time}   {paths} of {limit} light paths", **so_far)
+        parts = [said, core.fineness(live.paths)]
         if live.pixels is not None and not live.small:
             full = int(self.gl.width() * self.gl.devicePixelRatioF())
             if live.pixels.shape[1] < full - 1:
-                less = ", made at %d x %d pixels" % (live.pixels.shape[1], live.pixels.shape[0])
-        return "%s  %s   %d of %d light paths, %s%s" % (
-            head, clock(live.seconds), live.paths, live.limit, core.fineness(live.paths), less,
-        )  # fmt: skip
+                high, wide = live.pixels.shape[:2]
+                parts.append(tr("made at {width} x {height} pixels", width="%d" % wide, height="%d" % high))
+        return tjoin(", ", parts)
 
     def _say(self):
         self.bar.say(self.words(), self.live.progress, self.live.paused and not self.waits, self.current)

@@ -16,6 +16,7 @@ The plan, and who builds what: docs/fission180/dev/briefs/form.md."""
 import json
 
 import numpy as np
+from .i18n import tr, trn
 
 FORMAT = 1  # of the saved text; a higher number is a newer Fission's: refused, never guessed
 
@@ -147,12 +148,12 @@ class Cage:
         every cage a tool returns."""
         out, count = [], len(self.points)
         if not np.isfinite(self.points).all():
-            out.append("A point of the form has no place.")
+            out.append(tr("A point of the form has no place."))
         for number, face in enumerate(self.faces):
             if len(face) < 3 or len(set(face)) != len(face):
-                out.append("Face %d has fewer than three different corners." % number)
+                out.append(tr("Face {number} has fewer than three different corners.", number=number))
             if any(i < 0 or i >= count for i in face):
-                out.append("Face %d names a point that is not there." % number)
+                out.append(tr("Face {number} names a point that is not there.", number=number))
                 return out
         ways = {}
         for face in self.faces:
@@ -160,16 +161,16 @@ class Cage:
                 way = (a, face[(i + 1) % len(face)])
                 ways[way] = ways.get(way, 0) + 1
         if any(n > 1 for n in ways.values()):
-            out.append("Two faces run the same way along an edge: one is inside out, or more than "
-                       "two faces meet there.")  # fmt: skip
+            out.append(tr("Two faces run the same way along an edge: one is inside out, or more than "
+                       "two faces meet there."))  # fmt: skip
         used = {i for face in self.faces for i in face}
         if len(used) != count:
-            out.append("%d points belong to no face." % (count - len(used)))
+            out.append(trn("{n} point belongs to no face.", "{n} points belong to no face.", count - len(used)))
         edges = self.edges()
         if any(e not in edges for e in self.creases):
-            out.append("A crease lies on an edge that is not there.")
+            out.append(tr("A crease lies on an edge that is not there."))
         if any(side not in edges for side in self.tees.values()):
-            out.append("A T point lies on an edge that is not there.")
+            out.append(tr("A T point lies on an edge that is not there."))
         return out
 
     # ---------------------------------------------------------------- saving
@@ -195,7 +196,7 @@ class Cage:
             data = json.loads(text)
             if int(data.get("format", 0)) > FORMAT:
                 raise FormError(
-                    "This form was made with a newer Fission 180. Update Fission 180 to edit it."
+                    tr("This form was made with a newer Fission 180. Update Fission 180 to edit it.")
                 )
             return cls(data["points"], data["faces"], data.get("creases", ()), data.get("corners", ()),
                        {t[0]: (t[1], t[2]) for t in data.get("tees", ())}, data.get("frozen", ()),
@@ -203,7 +204,7 @@ class Cage:
         except FormError:
             raise
         except Exception as err:
-            raise FormError("The form's data cannot be read: %s" % err) from err
+            raise FormError(tr("The form's data cannot be read: {error}", error=str(err))) from err
 
 
 def compact(cage):
@@ -228,7 +229,7 @@ def box(length, width, height, faces=(2, 2, 2), centre=(0.0, 0.0, 0.0)):
     """The cage of a box, `faces` of them along each side: the shape tests start from."""
     nx, ny, nz = (int(n) for n in faces)
     if min(nx, ny, nz) < 1 or min(length, width, height) <= 0:
-        raise FormError("A box needs sizes above 0 and at least one face along each side.")
+        raise FormError(tr("A box needs sizes above 0 and at least one face along each side."))
     counts, sizes = (nx, ny, nz), (length, width, height)
     numbers, points = {}, []
 

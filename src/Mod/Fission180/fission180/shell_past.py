@@ -167,9 +167,9 @@ class _Side:
             self.knots, self.many = line.getKnots(), line.getMultiplicities()
             return
         if type(surface).__name__ != "BSplineSurface" or surface.isURational() or surface.isVRational():
-            raise ValueError("a face of another kind")
+            raise ValueError("a face of another kind")  # no-tr
         if surface.isUPeriodic() or surface.isVPeriodic():
-            raise ValueError("a face that closes in itself")
+            raise ValueError("a face that closes in itself")  # no-tr
         line, t0, t1 = face.curveOnSurface(edge)
         ends = [(p.x, p.y) for p in (line.value(t0), line.value(t1))]
         bounds, poles = surface.bounds(), surface.getPoles()
@@ -193,7 +193,7 @@ class _Side:
             if high - low < self.knots[-1] - self.knots[0] - 1e-9:
                 self.part = low, high
             return
-        raise ValueError("an edge across a face")
+        raise ValueError("an edge across a face")  # no-tr
 
     def ends(self):
         """[(corner, how the face goes on there)] of a face that is not flat."""
@@ -218,13 +218,13 @@ def _strips(opening, kept, wall):
     for edge in opening.Edges:
         beside = [f for f in kept if any(e.isSame(edge) for e in f.Edges)]
         if len(beside) != 1:
-            raise ValueError("no one face beside the opening")
+            raise ValueError("no one face beside the opening")  # no-tr
         sides.append(_Side(beside[0], edge))
     slopes = [s for side in sides for s in side.slopes or ()]
     if not slopes:
-        raise ValueError("only flat faces")
+        raise ValueError("only flat faces")  # no-tr
     if any(s.dot(away) < LEAN * s.Length for s in slopes):
-        raise ValueError("a face runs along the opening")
+        raise ValueError("a face runs along the opening")  # no-tr
     # one length for all, in the patches' own measure, so that two strips end in one corner
     far = (PAST * wall + MORE) / min(s.dot(away) for s in slopes)
     corners = {_key(p): slope for side in sides if side.slopes for p, slope in side.ends()}
@@ -232,7 +232,7 @@ def _strips(opening, kept, wall):
         if side.slopes is None:  # a flat neighbour: from the slope at one end to the one at the other
             a, b = (corners.get(_key(p)) for p in (side.poles[0], side.poles[-1]))
             if a is None or b is None:
-                raise ValueError("a flat face beside another one")
+                raise ValueError("a flat face beside another one")  # no-tr
             last = float(len(side.poles) - 1)
             side.slopes = [a * (1.0 - i / last) + b * (i / last) for i in range(len(side.poles))]
     return [side.strip(far) for side in sides]

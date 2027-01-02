@@ -24,6 +24,7 @@ from . import ui_icon_path
 from .compat import QtCore, QtWidgets
 from .neon_scene_core import Live
 from .number_box import WholeBox
+from .i18n import tr
 
 PARAMS = increments.PARAMS
 DEFAULTS = {
@@ -396,8 +397,8 @@ def _tick():
 
 
 # -- sketches ------------------------------------------------------------------------------------
-SUBDIVISIONS = "User parameter:BaseApp/Preferences/Mod/Sketcher/General"
-BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/GridBackup"
+SUBDIVISIONS = "User parameter:BaseApp/Preferences/Mod/Sketcher/General"  # no-tr
+BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/GridBackup"  # no-tr
 
 
 def apply_to_sketch(sketch):
@@ -539,28 +540,28 @@ class GridSettingsDialog(QtWidgets.QDialog):
         from .taskui import DistanceField
 
         self.setObjectName("Fission180GridSettings")
-        self.setWindowTitle("Grid Settings")
+        self.setWindowTitle(tr("Grid Settings"))
         form = QtWidgets.QFormLayout(self)
-        self.adaptive = QtWidgets.QRadioButton("Adaptive")
+        self.adaptive = QtWidgets.QRadioButton(tr("Adaptive", about="a grid whose lines follow the zoom"))
         self.adaptive.setObjectName("Fission180Grid_adaptive")
-        self.fixed = QtWidgets.QRadioButton("Fixed")
+        self.fixed = QtWidgets.QRadioButton(tr("Fixed", about="a grid whose lines keep their distance"))
         self.fixed.setObjectName("Fission180Grid_fixed")
         row = QtWidgets.QHBoxLayout()
         row.addWidget(self.adaptive)
         row.addWidget(self.fixed)
-        form.addRow("Grid", row)
+        form.addRow(tr("Grid"), row)
         self.major = DistanceField(major_spacing())
         self.major.widget.setObjectName("Fission180Grid_major")
-        form.addRow("Major Grid Spacing", self.major.widget)
+        form.addRow(tr("Major Grid Spacing"), self.major.widget)
         self.minor = WholeBox()
         self.minor.setObjectName("Fission180Grid_minor")
         self.minor.setRange(1, 100)
         self.minor.setValue(int(get("Subdivisions")))
-        form.addRow("Minor Subdivisions", self.minor)
+        form.addRow(tr("Minor Subdivisions"), self.minor)
         # Fusion's Reference Numbers: the distances written along the layout grid's axes
-        self.numbers = QtWidgets.QCheckBox("Reference Numbers")
+        self.numbers = QtWidgets.QCheckBox(tr("Reference Numbers"))
         self.numbers.setObjectName("Fission180Grid_numbers")
-        self.numbers.setToolTip("Write the distance from the origin at the layout grid's lines")
+        self.numbers.setToolTip(tr("Write the distance from the origin at the layout grid's lines"))
         self.numbers.setChecked(bool(get("ReferenceNumbers")))
         form.addRow("", self.numbers)
         (self.adaptive if get("Adaptive") else self.fixed).setChecked(True)
@@ -582,7 +583,7 @@ class GridSettingsDialog(QtWidgets.QDialog):
             if spacing <= 0:
                 QtWidgets.QToolTip.showText(
                     self.major.widget.mapToGlobal(QtCore.QPoint(0, 0)),
-                    "The spacing must be more than 0.",
+                    tr("The spacing must be more than 0."),
                 )
                 return
             put("Adaptive", self.adaptive.isChecked())
@@ -614,14 +615,14 @@ class IncrementsDialog(QtWidgets.QDialog):
         from .taskui import DistanceField
 
         self.setObjectName("Fission180Increments")
-        self.setWindowTitle("Set Increments")
+        self.setWindowTitle(tr("Set Increments"))
         form = QtWidgets.QFormLayout(self)
         self.linear = DistanceField(increments.linear_step())
         self.linear.widget.setObjectName("Fission180Increments_linear")
-        form.addRow("Linear Increment", self.linear.widget)
+        form.addRow(tr("Linear Increment"), self.linear.widget)
         self.angular = DistanceField(increments.angular_step(), unit="deg")
         self.angular.widget.setObjectName("Fission180Increments_angular")
-        form.addRow("Angular Increment", self.angular.widget)
+        form.addRow(tr("Angular Increment"), self.angular.widget)
         buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
         )
@@ -635,7 +636,7 @@ class IncrementsDialog(QtWidgets.QDialog):
             if linear <= 0 or angular <= 0:
                 QtWidgets.QToolTip.showText(
                     self.linear.widget.mapToGlobal(QtCore.QPoint(0, 0)),
-                    "An increment must be more than 0.",
+                    tr("An increment must be more than 0."),
                 )
                 return
             if abs(linear - increments.linear_step()) <= 1e-9:
@@ -713,35 +714,35 @@ def _toggle_incremental():
 
 COMMANDS = {
     "Fission180_LayoutGrid": _command(
-        "Layout Grid", "Show the grid on the ground", "nav_grid", _toggle_layout
+        tr("Layout Grid"), tr("Show the grid on the ground"), "nav_grid", _toggle_layout
     ),
     "Fission180_LayoutGridLock": _command(
-        "Layout Grid Lock",
-        "Keep the grid's spacing while you zoom",
+        tr("Layout Grid Lock"),
+        tr("Keep the grid's spacing while you zoom"),
         "nav_grid",
         _toggle_lock,
     ),
     "Fission180_SnapToGrid": _command(
-        "Snap to Grid",
-        "New sketch points snap to the grid",
+        tr("Snap to Grid"),
+        tr("New sketch points snap to the grid"),
         "grid_snap",
         lambda: set_snap(not snap_on()),
     ),
     "Fission180_GridSettings": _command(
-        "Grid Settings",
-        "Adaptive or fixed grid, its spacing and subdivisions",
+        tr("Grid Settings"),
+        tr("Adaptive or fixed grid, its spacing and subdivisions"),
         "nav_grid",
         lambda: open_dialog(GridSettingsDialog),
     ),
     "Fission180_IncrementalMove": _command(
-        "Incremental Move",
-        "Handles move in steps of the increments",
+        tr("Incremental Move"),
+        tr("Handles move in steps of the increments"),
         "increment",
         _toggle_incremental,
     ),
     "Fission180_SetIncrements": _command(
-        "Set Increments",
-        "The steps of Incremental Move",
+        tr("Set Increments"),
+        tr("The steps of Incremental Move"),
         "increment",
         lambda: open_dialog(IncrementsDialog),
     ),

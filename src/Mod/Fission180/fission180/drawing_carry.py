@@ -60,7 +60,7 @@ def span_of(view, axis):
             reach = [info["center"][axis] + s * info["radius"] for s in (-1, 1)]
             found += reach if info["kind"] == "circle" else []
     if not found:
-        raise ValueError("the view has no lines yet")
+        raise ValueError("the view has no lines yet")  # no-tr
     return min(found), max(found)
 
 

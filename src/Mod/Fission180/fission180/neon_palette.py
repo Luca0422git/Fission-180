@@ -11,6 +11,7 @@ only: no logos, artwork, fonts or quotes from the works they are named after.
 import hashlib
 import json
 import re
+from .i18n import tr
 
 ROLES = ("primary", "secondary", "alert", "background", "text", "outline")
 
@@ -25,39 +26,39 @@ _P = lambda name, after, primary, secondary, alert, background, text: {  # noqa:
 }
 
 PRESETS = {
-    "johnny": _P("Johnny", "yellow and electric blue, after Johnny of Cyberpunk 2077",
+    "johnny": _P("Johnny", tr("yellow and electric blue, after Johnny of Cyberpunk 2077"),
                  "#fcee0a", "#00c2ff", "#ff3b3b", "#0b0d14", "#f3f1d8"),
-    "v": _P("V", "neon red and cyan-blue, after V of Cyberpunk 2077",
+    "v": _P("V", tr("neon red and cyan-blue, after V of Cyberpunk 2077"),
             "#ff003c", "#00e5ff", "#ffb000", "#0a0b12", "#f2f4ff"),
-    "night_city": _P("Night City", "hot pink and cyan, the classic cyberpunk pair",
+    "night_city": _P(tr("Night City"), tr("hot pink and cyan, the classic cyberpunk pair"),
                      "#ff2a6d", "#05d9e8", "#ffd319", "#0b0a1f", "#d1f7ff"),
-    "judy": _P("Judy", "magenta and teal, after Judy of Cyberpunk 2077",
+    "judy": _P("Judy", tr("magenta and teal, after Judy of Cyberpunk 2077"),
                "#ff4fd8", "#2df5c8", "#ffb000", "#0d0a16", "#f6eefc"),
-    "arasaka": _P("Arasaka", "blood red and steel, after Cyberpunk 2077's corporation",
+    "arasaka": _P("Arasaka", tr("blood red and steel, after Cyberpunk 2077's corporation"),
                   "#ff1e1e", "#e6e8eb", "#ffb000", "#0a0a0a", "#ececec"),
-    "the_grid": _P("The Grid", "cyan and orange, after Tron: Legacy",
+    "the_grid": _P(tr("The Grid"), tr("cyan and orange, after Tron: Legacy"),
                    "#6ff3ff", "#ff9a1f", "#ff3b3b", "#050a10", "#e6fbff"),
-    "replicant": _P("Replicant", "orange haze and teal, after Blade Runner 2049",
+    "replicant": _P("Replicant", tr("orange haze and teal, after Blade Runner 2049"),
                     "#ff7a18", "#19c3b3", "#ff3b3b", "#0d0906", "#fbe9d9"),
-    "red_pill": _P("Red Pill", "falling-code green, after The Matrix",
+    "red_pill": _P(tr("Red Pill"), tr("falling-code green, after The Matrix"),
                    "#00ff41", "#00b32c", "#ffcc00", "#000000", "#d6ffe0"),
-    "kaneda": _P("Kaneda", "red and sky blue, after Akira",
+    "kaneda": _P("Kaneda", tr("red and sky blue, after Akira"),
                  "#ff2340", "#42c8ff", "#ffc400", "#0b0a10", "#fff2e6"),
-    "section_9": _P("Section 9", "aqua and violet, after Ghost in the Shell",
+    "section_9": _P("Section 9", tr("aqua and violet, after Ghost in the Shell"),
                     "#00ffc8", "#9b5cff", "#ff4d6d", "#050b0d", "#e0fff8"),
-    "outrun": _P("Outrun", "magenta and sunset orange, synthwave",
+    "outrun": _P("Outrun", tr("magenta and sunset orange, synthwave"),
                  "#ff2bd6", "#ffb000", "#ff3b3b", "#120326", "#fbe6ff"),
-    "vaporwave": _P("Vaporwave", "pink and cyan, vaporwave",
+    "vaporwave": _P("Vaporwave", tr("pink and cyan, vaporwave"),
                     "#ff71ce", "#01cdfe", "#fffb96", "#1a1033", "#f5e9ff"),
-    "miami": _P("Miami", "pink and aqua, after Hotline Miami",
+    "miami": _P("Miami", tr("pink and aqua, after Hotline Miami"),
                 "#ff3ea5", "#00f6ff", "#ffd23f", "#0e0614", "#ffeaf6"),
-    "pip_boy": _P("Pip-Boy", "phosphor green, after Fallout",
+    "pip_boy": _P("Pip-Boy", tr("phosphor green, after Fallout"),
                   "#18ff6d", "#a8ffc8", "#ffcc33", "#000000", "#c9ffdb"),
-    "mainframe": _P("Mainframe", "amber, after old amber terminals",
+    "mainframe": _P("Mainframe", tr("amber, after old amber terminals"),
                     "#ffb000", "#ffe0a0", "#ff5a36", "#0a0700", "#ffe9bf"),
-    "augmented": _P("Augmented", "gold and orange, after Deus Ex",
+    "augmented": _P("Augmented", tr("gold and orange, after Deus Ex"),
                     "#f7b500", "#ff7a00", "#ff3b30", "#0a0805", "#fff3d6"),
-    "upside_down": _P("Upside Down", "red and blue, after Stranger Things",
+    "upside_down": _P(tr("Upside Down"), tr("red and blue, after Stranger Things"),
                       "#ff1e1e", "#3d6bff", "#ffcc00", "#07070d", "#f0eef5"),
 }
 ORDER = (

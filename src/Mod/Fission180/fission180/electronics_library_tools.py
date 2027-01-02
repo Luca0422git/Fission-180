@@ -6,15 +6,16 @@ from . import electronics_library_draw as lib_draw
 from .ecad import lib_ops
 from .electronics_canvas import SHIFT
 from .electronics_sch_tools import PageTool
+from .i18n import tr
 
 
 class MoveTool(PageTool):
     """Moves what is chosen; a drag, or M and a click. R turns it, Y turns it over. In the 3D views it moves the model."""
 
-    name = "Move"
+    name = tr("Move")
     keys = ("R", "Space", "Y")
-    WAIT = "Move: click what to move"
-    GO = "Click to put it down; R or a right click turns it, Y turns it over, Esc leaves it"
+    WAIT = tr("Move: click what to move")
+    GO = tr("Click to put it down; R or a right click turns it, Y turns it over, Esc leaves it")
 
     def __init__(self, page, keys=(), drag=False, view=""):
         super().__init__(page)
@@ -116,7 +117,7 @@ class MoveTool(PageTool):
         if moved and self.page.view == "model":
             self.page.move_model(held[2], held[1][0] - held[0][0], held[1][1] - held[0][1])
         elif moved:
-            self.page.do("Move", lib_ops.move, self.page.side, keys, **how)
+            self.page.do(tr("Move"), lib_ops.move, self.page.side, keys, **how)
 
     def _drop(self):
         self.held_at = self.at = self.shown = None
@@ -172,7 +173,7 @@ class PutTool(PageTool):
 class ConnectTool(PageTool):
     """Connect: the pin that is marked in the table goes to the pad that is clicked; then the next open pin is marked."""
 
-    name = "Connect"
+    name = tr("Connect")
 
     def __init__(self, page):
         super().__init__(page)

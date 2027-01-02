@@ -24,11 +24,12 @@ from . import animation_video_core as video_core
 from .compat import QtCore, QtWidgets
 from . import pointer
 from .number_box import NumberBox, WholeBox
+from .i18n import tfmt, tr, trn
 
 V = App.Vector
 PREFIX = "Fission180Anim_"
 HINT_STYLE = "color: #b8c4d0;"
-SEQUENCES = [("One-Step Explosion", False), ("Sequential Explosion", True)]
+SEQUENCES = [(tr("One-Step Explosion"), False), (tr("Sequential Explosion"), True)]
 AXIS_COLOURS = {"X": (0.94, 0.33, 0.31), "Y": (0.30, 0.78, 0.36), "Z": (0.30, 0.62, 0.95)}
 
 
@@ -124,12 +125,13 @@ class AnimPanel(taskui.Panel):
     def where_text(self):
         if core.in_scratch(self.at):
             return (
-                "The playhead is in the scratch zone: this sets how %s starts, nothing is "
-                "recorded as an action." % self.name
+                tr("The playhead is in the scratch zone: this sets how {name} starts, nothing is "
+                "recorded as an action.", name=self.name)
             )
-        return "Recorded on %s as an action that ends at the playhead (%s)." % (
-            self.name,
-            core.time_text(self.at),
+        return tr(
+            "Recorded on {name} as an action that ends at the playhead ({time}).",
+            name=self.name,
+            time=core.time_text(self.at),
         )
 
     def named(self, widget, key):
@@ -218,9 +220,16 @@ class AnimPanel(taskui.Panel):
                     continue
                 if comp is None:
                     self.message.setText(
-                        "%s is not in a component: an animation moves components (in Design: "
-                        "right-click the body > Create Components from Bodies)."
-                        % (obj.Label if obj is not None else "That")
+                        tr(
+                            "{body} is not in a component: an animation moves components (in Design: "
+                            "right-click the body > Create Components from Bodies).",
+                            body=obj.Label,
+                        )
+                        if obj is not None
+                        else tr(
+                            "That is not in a component: an animation moves components (in Design: "
+                            "right-click the body > Create Components from Bodies)."
+                        )
                     )
                     continue
                 self.click_hint = ""
@@ -259,8 +268,12 @@ class AnimPanel(taskui.Panel):
         self.component_clicked(by_name[add])
         if deeper is not None and by_name[add] in self.picks:
             self.click_hint = (
-                "%s is picked (with everything in it). Click the same part again for %s, "
-                "the component inside it." % (by_name[add].Label, by_name[deeper].Label)
+                tr(
+                    "{component} is picked (with everything in it). Click the same part again for {inner}, "
+                    "the component inside it.",
+                    component=by_name[add].Label,
+                    inner=by_name[deeper].Label,
+                )
             )
             self.message.setText(self.click_hint)
 
@@ -295,10 +308,10 @@ class AnimPanel(taskui.Panel):
 
     def picks_text(self):
         if not self.picks:
-            return "Select components"
+            return tr("Select components")
         if len(self.picks) == 1:
             return self.picks[0].Label
-        return "%d components" % len(self.picks)
+        return trn("{n} component", "{n} components", len(self.picks))
 
     # -- OK / Cancel --------------------------------------------------------------------------
     def commit(self):
@@ -308,10 +321,10 @@ class AnimPanel(taskui.Panel):
         try:
             self.commit()
         except core.AnimationError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             warn("%s: %s" % (self.title, exc))
             return False
         done = super().accept()
@@ -374,28 +387,28 @@ def current_panel(kind=None):
 
 # -- New Storyboard ------------------------------------------------------------------------------
 class NewStoryboardPanel(AnimPanel):
-    title = "New Storyboard"
+    title = tr("New Storyboard")
     icon = "anim_storyboard"
     animation_preview = False
 
     def __init__(self, doc):
-        super().__init__(doc, "New Storyboard")
+        super().__init__(doc, tr("New Storyboard"))
         # (a design without storyboards shows an empty "Storyboard1": the new one comes
         # after it, and both are made in the design)
         names = ui.storyboard_names(doc)
         self.field = self.named(QtWidgets.QLineEdit(core.unique_name(names)), "name")
-        self.layout.addRow("Name", self.field)
+        self.layout.addRow(tr("Name"), self.field)
         self.kind = self.named(QtWidgets.QComboBox(), "type")
-        self.kind.addItem("Clean", True)
-        self.kind.addItem("Start from end of previous", False)
+        self.kind.addItem(tr("Clean"), True)
+        self.kind.addItem(tr("Start from end of previous"), False)
         self.kind.setToolTip(
-            "Clean: the components where the design has them. Start from end of previous: "
-            "where the storyboard shown now leaves them."
+            tr("Clean: the components where the design has them. Start from end of previous: "
+            "where the storyboard shown now leaves them.")
         )
-        self.layout.addRow("Storyboard Type", self.kind)
+        self.layout.addRow(tr("Storyboard Type"), self.kind)
         self.hint(
-            "A storyboard is one animation. A design can have several: each has its own tab "
-            "under the timeline."
+            tr("A storyboard is one animation. A design can have several: each has its own tab "
+            "under the timeline.")
         )
         self.finish_layout()
 
@@ -403,7 +416,7 @@ class NewStoryboardPanel(AnimPanel):
         clean = bool(self.kind.currentData())
         name = self.field.text().strip()
         if not name:
-            raise core.AnimationError("A storyboard needs a name.")
+            raise core.AnimationError(tr("A storyboard needs a name."))
         doc = self.doc
         previous = self.name
 
@@ -423,7 +436,7 @@ class NewStoryboardPanel(AnimPanel):
 
         self.name = animation.change(doc, None, run)
         ui.STATE["playheads"][(doc.Name, self.name)] = 0.0
-        ui.note("%s made." % self.name)
+        ui.note(tr("{name} made.", name=self.name))
 
 
 def open_new_storyboard(doc):
@@ -432,13 +445,13 @@ def open_new_storyboard(doc):
 
 # -- Transform Components ------------------------------------------------------------------------
 class TransformPanel(AnimPanel):
-    title = "Transform Components"
+    title = tr("Transform Components")
     icon = "anim_transform"
     picks_components = True
     _kept = None  # what centre() and the preview worked out, for one storyboard and picks
 
     def __init__(self, doc):
-        super().__init__(doc, "Transform Components")
+        super().__init__(doc, tr("Transform Components"))
         self.view = animation_view.view_of(doc)
         self.triad = None
         self.pivot = None  # design coordinates; None: the middle of the picked components
@@ -446,23 +459,23 @@ class TransformPanel(AnimPanel):
         self._drag_start = None
         self._box_handle = None
         self.value_boxes = taskui.ValueBoxes(self, default="move2")
-        self.pick_label = self.named(QtWidgets.QLabel("Select components"), "components")
-        self.layout.addRow("Components", self.pick_label)
-        self.pivot_button = self.named(QtWidgets.QPushButton("Set Pivot"), "set_pivot")
+        self.pick_label = self.named(QtWidgets.QLabel(tr("Select components")), "components")
+        self.layout.addRow(tr("Components"), self.pick_label)
+        self.pivot_button = self.named(QtWidgets.QPushButton(tr("Set Pivot")), "set_pivot")
         self.pivot_button.setCheckable(True)
         self.pivot_button.setToolTip(
-            "Then click a point on the model: the manipulator moves there and turns go " "about it"
+            tr("Then click a point on the model: the manipulator moves there and turns go about it")
         )
         self.pivot_button.toggled.connect(self._pivot_toggled)
-        self.layout.addRow("Pivot", self.pivot_button)
+        self.layout.addRow(tr("Pivot"), self.pivot_button)
         self.distance_fields = []
-        for index, label in enumerate(("X Distance", "Y Distance", "Z Distance")):
+        for index, label in enumerate((tr("X Distance"), tr("Y Distance"), tr("Z Distance"))):
             field = taskui.DistanceField(0.0, on_change=lambda _v: self.values_changed())
             self.named(field.widget, "d" + "xyz"[index])
             self.layout.addRow(label, field.widget)
             self.distance_fields.append(field)
         self.angle_fields = []
-        for index, label in enumerate(("X Angle", "Y Angle", "Z Angle")):
+        for index, label in enumerate((tr("X Angle"), tr("Y Angle"), tr("Z Angle"))):
             field = taskui.DistanceField(
                 0.0, unit="deg", on_change=lambda _v: self.values_changed()
             )
@@ -470,9 +483,9 @@ class TransformPanel(AnimPanel):
             self.layout.addRow(label, field.widget)
             self.angle_fields.append(field)
         self.trails = self.named(QtWidgets.QCheckBox(), "trails")
-        self.trails.setToolTip("Draw the path of the components as a line")
+        self.trails.setToolTip(tr("Draw the path of the components as a line"))
         self.trails.toggled.connect(lambda *_a: self.changed())
-        self.layout.addRow("Trail Line Visibility", self.trails)
+        self.layout.addRow(tr("Trail Line Visibility"), self.trails)
         self.hint(self.where_text())
         self.finish_layout()
         self.start_picking()
@@ -606,7 +619,7 @@ class TransformPanel(AnimPanel):
     def _pivot_toggled(self, on):
         self.setting_pivot = bool(on)
         self.message.setText(
-            "Click the point on the model the manipulator should stand on." if on else ""
+            tr("Click the point on the model the manipulator should stand on.") if on else ""
         )
 
     def _triad_centre(self):
@@ -668,7 +681,7 @@ class TransformPanel(AnimPanel):
         try:
             value = field.parse(text.strip().lstrip("="))
         except ValueError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return
         self.message.setText("")
         field.take(value)
@@ -696,13 +709,13 @@ class TransformPanel(AnimPanel):
     def commit(self):
         if not self.picks:
             raise core.AnimationError(
-                "Pick the components to transform first: click them in the view or in the "
-                "browser."
+                tr("Pick the components to transform first: click them in the view or in the "
+                "browser.")
             )
         if not self.moved() and self.trails.isChecked() == self._trails_before:
             raise core.AnimationError(
-                "Nothing moved yet: drag an arrow or a turn handle, or type a distance or an "
-                "angle."
+                tr("Nothing moved yet: drag an arrow or a turn handle, or type a distance or an "
+                "angle.")
             )
         made = {}
 
@@ -715,11 +728,15 @@ class TransformPanel(AnimPanel):
         animation.change(self.doc, None, run)
         count = len(made.get("actions") or [])
         if core.in_scratch(self.at):
-            ui.note("In the scratch zone: %s starts with that." % self.name)
+            ui.note(tr("In the scratch zone: {name} starts with that.", name=self.name))
         else:
             ui.note(
-                "%d action%s recorded, ending at %s."
-                % (count, "" if count == 1 else "s", core.time_text(self.at))
+                trn(
+                    "{n} action recorded, ending at {time}.",
+                    "{n} actions recorded, ending at {time}.",
+                    count,
+                    time=core.time_text(self.at),
+                )
             )
 
     def cleanup(self):
@@ -737,34 +754,34 @@ def open_transform(doc):
 
 # -- Auto Explode --------------------------------------------------------------------------------
 class ExplodePanel(AnimPanel):
-    title = "Auto Explode"
+    title = tr("Auto Explode")
     icon = "anim_explode_one"
     _kept_boxes = None  # (what they were measured for, the storyboard, explode_boxes)
 
     def __init__(self, doc, levels):
         self.levels = levels
-        self.title = "Auto Explode: %s" % ("All Levels" if levels == "all" else "One Level")
+        self.title = tr("Auto Explode: All Levels") if levels == "all" else tr("Auto Explode: One Level")
         super().__init__(doc, self.title)
         self.roots = list(ui.selected_components(doc))
-        what = ", ".join(c.Label for c in self.roots) if self.roots else "The whole design"
-        self.layout.addRow("Explode", self.named(QtWidgets.QLabel(what), "what"))
+        what = ", ".join(c.Label for c in self.roots) if self.roots else tr("The whole design")
+        self.layout.addRow(tr("Explode"), self.named(QtWidgets.QLabel(what), "what"))
         box, self.scale, self.scale_text = self.slider("scale", core.slider_from_scale(1.0))
-        self.scale.setToolTip("Left: closer together. Right: further apart.")
+        self.scale.setToolTip(tr("Left: closer together. Right: further apart."))
         self.scale.valueChanged.connect(lambda *_a: self._scale_changed())
-        self.layout.addRow("Explosion Scale", box)
+        self.layout.addRow(tr("Explosion Scale"), box)
         self.sequence = self.named(QtWidgets.QComboBox(), "sequence")
         for text, value in SEQUENCES:
             self.sequence.addItem(text, value)
         self.sequence.setToolTip(
-            "One-Step: every component moves at the same time. Sequential: one after "
-            "another, the outermost first."
+            tr("One-Step: every component moves at the same time. Sequential: one after "
+            "another, the outermost first.")
         )
         self.sequence.currentIndexChanged.connect(lambda *_a: self.changed())
-        self.layout.addRow("Sequence", self.sequence)
+        self.layout.addRow(tr("Sequence"), self.sequence)
         self.trails = self.named(QtWidgets.QCheckBox(), "trails")
-        self.trails.setToolTip("Draw the path of each component as a line")
+        self.trails.setToolTip(tr("Draw the path of each component as a line"))
         self.trails.toggled.connect(lambda *_a: self.changed())
-        self.layout.addRow("Trail Line Visibility", self.trails)
+        self.layout.addRow(tr("Trail Line Visibility"), self.trails)
         self.count = self.named(QtWidgets.QLabel(""), "count")
         self.count.setStyleSheet(HINT_STYLE)
         self.layout.addRow(self.count)
@@ -804,9 +821,9 @@ class ExplodePanel(AnimPanel):
         temp = copy.deepcopy(source)
         plan = animation.plan_from(self._boxes(source, temp), self.scale_value())
         self.count.setText(
-            "%d component%s move." % (len(plan), "" if len(plan) == 1 else "s")
+            trn("{n} component move.", "{n} components move.", len(plan))
             if plan
-            else "Nothing moves at this scale."
+            else tr("Nothing moves at this scale.")
         )
         animation.apply_moves(
             temp, plan, self.at, bool(self.sequence.currentData()), self.trails.isChecked()
@@ -826,11 +843,15 @@ class ExplodePanel(AnimPanel):
             step=None,
         )
         if core.in_scratch(self.at):
-            ui.note("In the scratch zone: %s starts exploded." % self.name)
+            ui.note(tr("In the scratch zone: {name} starts exploded.", name=self.name))
         else:
             ui.note(
-                "%d move action%s recorded, ending at %s."
-                % (len(plan), "" if len(plan) == 1 else "s", core.time_text(self.at))
+                trn(
+                    "{n} move action recorded, ending at {time}.",
+                    "{n} move actions recorded, ending at {time}.",
+                    len(plan),
+                    time=core.time_text(self.at),
+                )
             )
 
 
@@ -844,8 +865,8 @@ def open_explode(doc, levels):
         return None
     if not plan:
         commands.tell(
-            "Nothing to explode here: there is only one component, or they sit on the same "
-            "spot. Pick an assembly with several parts, or use Manual Explode."
+            tr("Nothing to explode here: there is only one component, or they sit on the same "
+            "spot. Pick an assembly with several parts, or use Manual Explode.")
         )
         return None
     return _open(ExplodePanel, doc, levels)
@@ -853,12 +874,12 @@ def open_explode(doc, levels):
 
 # -- Manual Explode ------------------------------------------------------------------------------
 class ManualExplodePanel(AnimPanel):
-    title = "Manual Explode"
+    title = tr("Manual Explode")
     icon = "anim_explode_manual"
     picks_components = True
 
     def __init__(self, doc):
-        super().__init__(doc, "Manual Explode")
+        super().__init__(doc, tr("Manual Explode"))
         self.view = animation_view.view_of(doc)
         self.axes = {}  # component name -> "X+" ... "Z-"
         self.current = None  # the component whose axis is being picked
@@ -867,34 +888,34 @@ class ManualExplodePanel(AnimPanel):
         self.list = self.named(QtWidgets.QListWidget(), "list")
         self.list.setMaximumHeight(96)
         self.list.currentRowChanged.connect(self._row_changed)
-        self.layout.addRow("Components", self.list)
+        self.layout.addRow(tr("Components"), self.list)
         self.axis = self.named(QtWidgets.QComboBox(), "axis")
-        self.axis.addItem("Pick an axis", "")
+        self.axis.addItem(tr("Pick an axis"), "")
         for key in ("X+", "X-", "Y+", "Y-", "Z+", "Z-"):
             self.axis.addItem(key[1] + key[0], key)
         self.axis.setToolTip(
-            "The direction the component picked in the list goes (or click one of the six "
-            "arrows on it in the view)"
+            tr("The direction the component picked in the list goes (or click one of the six "
+            "arrows on it in the view)")
         )
         self.axis.currentIndexChanged.connect(lambda *_a: self._axis_chosen())
-        self.layout.addRow("Axis", self.axis)
+        self.layout.addRow(tr("Axis"), self.axis)
         self.distance = taskui.DistanceField(self._default_distance(), on_change=self._typed)
         self.named(self.distance.widget, "distance")
-        self.layout.addRow("Distance", self.distance.widget)
+        self.layout.addRow(tr("Distance"), self.distance.widget)
         box, self.scale, self.scale_text = self.slider("scale", core.slider_from_scale(1.0))
         self.scale.valueChanged.connect(lambda *_a: self._scale_changed())
-        self.layout.addRow("Explosion Scale", box)
+        self.layout.addRow(tr("Explosion Scale"), box)
         self.sequence = self.named(QtWidgets.QComboBox(), "sequence")
         for text, value in SEQUENCES:
             self.sequence.addItem(text, value)
         self.sequence.currentIndexChanged.connect(lambda *_a: self.changed())
-        self.layout.addRow("Sequence", self.sequence)
+        self.layout.addRow(tr("Sequence"), self.sequence)
         self.trails = self.named(QtWidgets.QCheckBox(), "trails")
         self.trails.toggled.connect(lambda *_a: self.changed())
-        self.layout.addRow("Trail Line Visibility", self.trails)
+        self.layout.addRow(tr("Trail Line Visibility"), self.trails)
         self.hint(
-            "Click a component, then the axis it goes along (an arrow on it, or the Axis "
-            "list). Repeat for each component."
+            tr("Click a component, then the axis it goes along (an arrow on it, or the Axis "
+            "list). Repeat for each component.")
         )
         self.hint(self.where_text())
         self.finish_layout()
@@ -963,7 +984,7 @@ class ManualExplodePanel(AnimPanel):
             for comp in self.picks:
                 axis = self.axes.get(comp.Name)
                 self.list.addItem(
-                    "%s: %s" % (comp.Label, (axis[1] + axis[0]) if axis else "pick its axis")
+                    comp.Label + ": " + ((axis[1] + axis[0]) if axis else tr("pick its axis"))
                 )
             if self.current in self.picks:
                 self.list.setCurrentRow(self.picks.index(self.current))
@@ -1081,16 +1102,19 @@ class ManualExplodePanel(AnimPanel):
     def commit(self):
         if not self.picks:
             raise core.AnimationError(
-                "Pick a component first: click it in the view or in the browser."
+                tr("Pick a component first: click it in the view or in the browser.")
             )
         missing = [c.Label for c in self.picks if not self.axes.get(c.Name)]
         if missing:
             raise core.AnimationError(
-                "Pick the axis %s explodes along: click one of its arrows, or choose it in "
-                "the Axis list." % missing[0]
+                tr(
+                    "Pick the axis {component} explodes along: click one of its arrows, or choose it in "
+                    "the Axis list.",
+                    component=missing[0],
+                )
             )
         if abs(self.distance.value() * self.scale_value()) < 1e-9:
-            raise core.AnimationError("The distance is 0: type a distance, or move the scale.")
+            raise core.AnimationError(tr("The distance is 0: type a distance, or move the scale."))
         sequential = bool(self.sequence.currentData())
         trails = self.trails.isChecked()
         made = {}
@@ -1106,15 +1130,17 @@ class ManualExplodePanel(AnimPanel):
         animation.change(self.doc, None, run)
         count = len(made.get("plan") or [])
         ui.note(
-            "%d component%s exploded%s."
-            % (
+            trn(
+                "{n} component exploded (scratch zone: the storyboard starts that way).",
+                "{n} components exploded (scratch zone: the storyboard starts that way).",
                 count,
-                "" if count == 1 else "s",
-                (
-                    " (scratch zone: the storyboard starts that way)"
-                    if core.in_scratch(self.at)
-                    else ", ending at %s" % core.time_text(self.at)
-                ),
+            )
+            if core.in_scratch(self.at)
+            else trn(
+                "{n} component exploded, ending at {time}.",
+                "{n} components exploded, ending at {time}.",
+                count,
+                time=core.time_text(self.at),
             )
         )
 
@@ -1138,25 +1164,33 @@ def _pinned(doc, board, comp, point, at):
 
 
 class CalloutPanel(AnimPanel):
-    title = "Create Callout"
+    title = tr("Create Callout")
     icon = "anim_callout"
     picks_components = True
 
     def __init__(self, doc):
-        super().__init__(doc, "Create Callout")
+        super().__init__(doc, tr("Create Callout"))
         self.point = None  # design coordinates
         self.comp = None
-        self.where = self.named(QtWidgets.QLabel("Click a point on the model"), "where")
-        self.layout.addRow("Point", self.where)
+        self.where = self.named(QtWidgets.QLabel(tr("Click a point on the model")), "where")
+        self.layout.addRow(tr("Point"), self.where)
         self.text = self.named(QtWidgets.QLineEdit(), "text")
-        self.text.setPlaceholderText("What the callout says")
+        self.text.setPlaceholderText(tr("What the callout says"))
         self.text.textChanged.connect(lambda *_a: self.changed())
-        self.layout.addRow("Text", self.text)
+        self.layout.addRow(tr("Text"), self.text)
         self.hint(
-            "Click where the callout points to, then type its text. On a component the pin "
-            "is green and follows it; elsewhere it is red and stays in space. It shows from "
-            "the playhead (%s) on; drag its bar in the timeline to change that."
-            % ("the start" if core.in_scratch(self.at) else core.time_text(self.at))
+            tr(
+                "Click where the callout points to, then type its text. On a component the pin "
+                "is green and follows it; elsewhere it is red and stays in space. It shows from "
+                "the playhead (the start) on; drag its bar in the timeline to change that."
+            )
+            if core.in_scratch(self.at)
+            else tr(
+                "Click where the callout points to, then type its text. On a component the pin "
+                "is green and follows it; elsewhere it is red and stays in space. It shows from "
+                "the playhead ({time}) on; drag its bar in the timeline to change that.",
+                time=core.time_text(self.at),
+            )
         )
         self.finish_layout()
         self.observer = _Observer(self)
@@ -1166,7 +1200,9 @@ class CalloutPanel(AnimPanel):
     def point_clicked(self, comp, point):
         self.point, self.comp = V(point), comp
         self.where.setText(
-            "On %s" % comp.Label if comp is not None else "In space (not on a component)"
+            tr("On {component}", component=comp.Label)
+            if comp is not None
+            else tr("In space (not on a component)")
         )
         self.message.setText("")
         self.changed()
@@ -1203,10 +1239,10 @@ class CalloutPanel(AnimPanel):
 
     def commit(self):
         if self.point is None:
-            raise core.AnimationError("Click the point on the model the callout points to.")
+            raise core.AnimationError(tr("Click the point on the model the callout points to."))
         text = self.text.text().strip()
         if not text:
-            raise core.AnimationError("Type the callout's text first.")
+            raise core.AnimationError(tr("Type the callout's text first."))
 
         def run(data):
             board = animation._board(data, self.name)
@@ -1215,7 +1251,7 @@ class CalloutPanel(AnimPanel):
             data["active"] = board["name"]
 
         animation.change(self.doc, None, run)
-        ui.note('Callout "%s" added.' % text)
+        ui.note(tr('Callout "{text}" added.', text=text))
 
 
 def open_callout(doc):
@@ -1227,24 +1263,24 @@ class EditActionPanel(AnimPanel):
     """When an action starts and ends and how long it takes, and what it does: how far a
     component moves and turns, how a light bulb switches, a callout's text and point."""
 
-    title = "Edit Action"
+    title = tr("Edit Action")
     icon = "anim_storyboard"
 
     def __init__(self, doc, action_id):
         act = core.action(ui.board(doc), action_id)
         if act is None:
-            raise core.AnimationError("That action is gone.")
+            raise core.AnimationError(tr("That action is gone."))
         self.action_id = action_id
         self.kind = act["kind"]
         self._linking = False
         self._given = (float(act["start"]), act.get("end"))
-        self.title = "Edit Action" if self.kind == "visibility" else "Edit Start/End"
+        self.title = tr("Edit Action") if self.kind == "visibility" else tr("Edit Start/End")
         super().__init__(doc, self.title)
         what = core.title(act)
         self.comp = animation.component(doc, act.get("target"))
         if self.kind in ("transform", "visibility"):
-            what += " of %s" % animation.label(doc, act["target"])
-        self.layout.addRow("Action", self.named(QtWidgets.QLabel(what), "what"))
+            what = tr("{action} of {component}", action=what, component=animation.label(doc, act["target"]))
+        self.layout.addRow(tr("Action"), self.named(QtWidgets.QLabel(what), "what"))
         self.transition = self.text = self.to_end = self.where = None
         self.point = None  # a callout's new point (design coordinates) and what it is on
         self.point_on = None
@@ -1255,31 +1291,31 @@ class EditActionPanel(AnimPanel):
         if self.kind == "transform" and self.comp is not None:
             self._move_rows(act)
         self.start = self._time("start", float(act["start"]), self._start_changed)
-        self.layout.addRow("Start", self.start)
+        self.layout.addRow(tr("Start"), self.start)
         end = act.get("end")
         instant = end is not None and float(end) - float(act["start"]) < 1e-9
         if self.kind == "visibility":
             self.transition = self.named(QtWidgets.QComboBox(), "transition")
-            self.transition.addItem("Instant", "instant")
-            self.transition.addItem("Duration", "duration")
+            self.transition.addItem(tr("Instant"), "instant")
+            self.transition.addItem(tr("Duration"), "duration")
             self.transition.setCurrentIndex(0 if instant else 1)
             self.transition.setToolTip(
-                "Instant: shown or hidden at once. Duration: it fades between Start and End."
+                tr("Instant: shown or hidden at once. Duration: it fades between Start and End.")
             )
             self.transition.currentIndexChanged.connect(lambda *_a: self._transition_changed())
-            self.layout.addRow("Transition", self.transition)
+            self.layout.addRow(tr("Transition"), self.transition)
         if self.kind == "callout":
             self.to_end = self.named(QtWidgets.QCheckBox(), "to_end")
             self.to_end.setChecked(end is None)
-            self.to_end.setToolTip("Shown until the storyboard ends")
+            self.to_end.setToolTip(tr("Shown until the storyboard ends"))
             self.to_end.toggled.connect(lambda *_a: self._transition_changed())
-            self.layout.addRow("To the end", self.to_end)
+            self.layout.addRow(tr("To the end"), self.to_end)
         shown_end = float(act["start"]) + 1.0 if end is None else float(end)
         self.end = self._time("end", shown_end, self._end_changed)
-        self.layout.addRow("End", self.end)
+        self.layout.addRow(tr("End"), self.end)
         self.length = self._time("duration", shown_end - float(act["start"]), self._length_changed)
-        self.length.setToolTip("How long it takes: another duration moves the end")
-        self.layout.addRow("Duration", self.length)
+        self.length.setToolTip(tr("How long it takes: another duration moves the end"))
+        self.layout.addRow(tr("Duration"), self.length)
         self.finish_layout()
         self._transition_changed()
         self._trail_arrow()
@@ -1290,11 +1326,11 @@ class EditActionPanel(AnimPanel):
     def _callout_rows(self, act):
         self.text = self.named(QtWidgets.QLineEdit(act.get("text", "")), "text")
         self.text.textChanged.connect(lambda *_a: self.changed())
-        self.layout.addRow("Text", self.text)
-        on = "On %s" % self.comp.Label if self.comp is not None else "In space"
+        self.layout.addRow(tr("Text"), self.text)
+        on = tr("On {component}", component=self.comp.Label) if self.comp is not None else tr("In space")
         self.where = self.named(QtWidgets.QLabel(on), "where")
-        self.where.setToolTip("Click another point on the model to move the callout there")
-        self.layout.addRow("Point", self.where)
+        self.where.setToolTip(tr("Click another point on the model to move the callout there"))
+        self.layout.addRow(tr("Point"), self.where)
 
     def _world(self, board, t):
         return animation.global_of(self.doc, animation.placements_of(self.doc, board, t))
@@ -1308,7 +1344,7 @@ class EditActionPanel(AnimPanel):
         if parent is not None:
             world = self._world(ui.board(self.doc), float(act["start"]))
             shown = world[parent.Name].Rotation.multVec(shown)
-        for index, label in enumerate(("X Distance", "Y Distance", "Z Distance")):
+        for index, label in enumerate((tr("X Distance"), tr("Y Distance"), tr("Z Distance"))):
             field = taskui.DistanceField(shown[index], on_change=lambda _v: self.changed())
             self.named(field.widget, "d" + "xyz"[index])
             self.layout.addRow(label, field.widget)
@@ -1319,8 +1355,8 @@ class EditActionPanel(AnimPanel):
                 float(act["angle"]), unit="deg", on_change=lambda _v: self.changed()
             )
             self.named(self.angle.widget, "angle")
-            self.angle.widget.setToolTip("How far it turns, about the axis it was given")
-            self.layout.addRow("Angle", self.angle.widget)
+            self.angle.widget.setToolTip(tr("How far it turns, about the axis it was given"))
+            self.layout.addRow(tr("Angle"), self.angle.widget)
             self._shown.append(self.angle.value())
         if core.trail_shown(ui.board(self.doc), act):
             self.trail = taskui.DistanceField(
@@ -1328,9 +1364,9 @@ class EditActionPanel(AnimPanel):
             )
             self.named(self.trail.widget, "trail")
             self.trail.widget.setToolTip(
-                "How far the trail line runs on past the component (drag its blue arrow)"
+                tr("How far the trail line runs on past the component (drag its blue arrow)")
             )
-            self.layout.addRow("Longer Trail Line", self.trail.widget)
+            self.layout.addRow(tr("Longer Trail Line"), self.trail.widget)
 
     def _trail_typed(self):
         self._trail_arrow()
@@ -1432,7 +1468,9 @@ class EditActionPanel(AnimPanel):
         if self.kind != "callout":
             return False
         self.point, self.point_on = V(point), comp
-        self.where.setText("On %s" % comp.Label if comp is not None else "In space")
+        self.where.setText(
+            tr("On {component}", component=comp.Label) if comp is not None else tr("In space")
+        )
         self.message.setText("")
         self.changed()
         return True
@@ -1467,7 +1505,7 @@ class EditActionPanel(AnimPanel):
         if self.text is not None:
             text = self.text.text().strip()
             if not text:
-                raise core.AnimationError("Type the callout's text first.")
+                raise core.AnimationError(tr("Type the callout's text first."))
             act["text"] = text
         if self.point is not None:
             act["target"], act["point"] = _pinned(self.doc, board, self.point_on, self.point, self.at)
@@ -1496,8 +1534,9 @@ class EditActionPanel(AnimPanel):
         )
         start, end = self.span()
         ui.note(
-            "Action: %s to %s."
-            % (core.time_text(start), "the end" if end is None else core.time_text(end))
+            tr("Action: {start} to the end.", start=core.time_text(start))
+            if end is None
+            else tr("Action: {start} to {end}.", start=core.time_text(start), end=core.time_text(end))
         )
 
 
@@ -1509,12 +1548,12 @@ def open_edit_action(doc, action_id):
 
 # -- Publish Video -------------------------------------------------------------------------------
 SIZES = [
-    ("Current Document Window Size", None),
+    (tr("Current Document Window Size"), None),
     ("1280 x 720 (HD)", (1280, 720)),
     ("1920 x 1080 (Full HD)", (1920, 1080)),
     ("3840 x 2160 (4K)", (3840, 2160)),
     ("640 x 360", (640, 360)),
-    ("Custom", "custom"),
+    (tr("Custom"), "custom"),
 ]
 # A stand-in for the system's save dialog (the scenarios set it): fn(suggested path) -> path
 SAVE_PICKER = [None]
@@ -1540,43 +1579,43 @@ class _Lengths:
 
 
 class PublishPanel(AnimPanel):
-    title = "Publish Video"
+    title = tr("Publish Video")
     icon = "anim_publish"
     animation_preview = False
 
     def __init__(self, doc):
         from . import animation_video
 
-        super().__init__(doc, "Publish Video")
+        super().__init__(doc, tr("Publish Video"))
         self.video = animation_video
         self.job = None
         self.scope = self.named(QtWidgets.QComboBox(), "scope")
-        self.scope.addItem("Current Storyboard", "current")
-        self.scope.addItem("All Storyboards", "all")
+        self.scope.addItem(tr("Current Storyboard"), "current")
+        self.scope.addItem(tr("All Storyboards"), "all")
         self.scope.currentIndexChanged.connect(lambda *_a: self._changed())
-        self.layout.addRow("Video Scope", self.scope)
+        self.layout.addRow(tr("Video Scope"), self.scope)
         self.size = self.named(QtWidgets.QComboBox(), "size")
         for text, value in SIZES:
             self.size.addItem(text, value)
         self.size.currentIndexChanged.connect(lambda *_a: self._size_changed())
-        self.layout.addRow("Video Resolution", self.size)
+        self.layout.addRow(tr("Video Resolution"), self.size)
         w, h = animation_video.window_size(doc)
         self._ratio = w / float(max(h, 1))
         self.width = self._pixels("width", w)
         self.height = self._pixels("height", h)
-        self.layout.addRow("Width", self.width)
-        self.layout.addRow("Height", self.height)
+        self.layout.addRow(tr("Width"), self.width)
+        self.layout.addRow(tr("Height"), self.height)
         self.lock = self.named(QtWidgets.QCheckBox(), "lock")
         self.lock.setChecked(True)
-        self.layout.addRow("Lock Aspect Ratio", self.lock)
+        self.layout.addRow(tr("Lock Aspect Ratio"), self.lock)
         self.width.valueChanged.connect(lambda *_a: self._side_changed("width"))
         self.height.valueChanged.connect(lambda *_a: self._side_changed("height"))
         self.fps = self.named(QtWidgets.QComboBox(), "fps")
         for value in animation_video.FRAME_RATES:
-            self.fps.addItem("%d frames a second" % value, value)
+            self.fps.addItem(trn("{n} frame a second", "{n} frames a second", value), value)
         self.fps.setCurrentIndex(animation_video.FRAME_RATES.index(24))
         self.fps.currentIndexChanged.connect(lambda *_a: self._changed())
-        self.layout.addRow("Frame Rate", self.fps)
+        self.layout.addRow(tr("Frame Rate"), self.fps)
         self.format = self.named(QtWidgets.QComboBox(), "format")
         for key, text, enabled, tip in animation_video.formats():
             self.format.addItem(text, key)
@@ -1586,21 +1625,21 @@ class PublishPanel(AnimPanel):
         first = self.format.findData(animation_video.default_format())
         self.format.setCurrentIndex(max(0, first))
         self.format.currentIndexChanged.connect(lambda *_a: self._format_changed())
-        self.layout.addRow("File Type", self.format)
+        self.layout.addRow(tr("File Type"), self.format)
         self.path = self.named(
             QtWidgets.QLineEdit(
                 self._default_path(animation_video.EXTENSIONS[animation_video.default_format()])
             ),
             "path",
         )
-        browse = self.named(QtWidgets.QPushButton("Browse..."), "browse")
+        browse = self.named(QtWidgets.QPushButton(tr("Browse...")), "browse")
         browse.clicked.connect(lambda *_a: self._browse())
         row = QtWidgets.QWidget()
         box = QtWidgets.QHBoxLayout(row)
         box.setContentsMargins(0, 0, 0, 0)
         box.addWidget(self.path, 1)
         box.addWidget(browse)
-        self.layout.addRow("Save As", row)
+        self.layout.addRow(tr("Save As"), row)
         self.info = self.named(QtWidgets.QLabel(""), "info")
         self.info.setWordWrap(True)
         self.info.setStyleSheet(HINT_STYLE)
@@ -1675,9 +1714,9 @@ class PublishPanel(AnimPanel):
         else:
             chosen, _filter = QtWidgets.QFileDialog.getSaveFileName(
                 Gui.getMainWindow(),
-                "Publish Video",
+                tr("Publish Video"),
                 start,
-                "%s (*.%s)" % (self.format.currentText(), extension),
+                tfmt("{kind} (*.{ending})", kind=self.format.currentText(), ending=extension),
             )
         if chosen:
             if os.path.splitext(chosen)[1].lower() not in video_core.VIDEO_ENDINGS:
@@ -1716,13 +1755,14 @@ class PublishPanel(AnimPanel):
                 if n in boards
             )
             self.info.setText(
-                "%s, %d frames, %d x %d. %s"
-                % (
-                    core.time_text(total),
+                trn(
+                    "{time}, {n} frames, {width} x {height}. {note}",
+                    "{time}, {n} frames, {width} x {height}. {note}",
                     frames,
-                    s["width"],
-                    s["height"],
-                    self.video.encoder_note(),
+                    time=core.time_text(total),
+                    width=s["width"],
+                    height=s["height"],
+                    note=self.video.encoder_note(),
                 )
             )
         except Exception as exc:
@@ -1739,11 +1779,11 @@ class PublishPanel(AnimPanel):
         try:
             self.job = self.video.start(self.doc, self.settings(), self._progress, self._finished)
         except core.AnimationError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             self.job = None
             return False
         self.progress.setVisible(True)
-        self.message.setText("Rendering... (Cancel stops it)")
+        self.message.setText(tr("Rendering... (Cancel stops it)"))
         for widget in (
             self.scope,
             self.size,
@@ -1776,8 +1816,8 @@ class PublishPanel(AnimPanel):
             self._size_changed()
             return
         AnimPanel.reject(self)  # (nothing of the design changed: the undo step is dropped)
-        ui.note("Video saved: %s" % path)
-        commands.tell("Video saved: %s" % path)
+        ui.note(tr("Video saved: {path}", path=path))
+        commands.tell(tr("Video saved: {path}", path=path))
         log("video published: %s" % path)
 
     def reject(self):
@@ -1797,7 +1837,7 @@ class PublishPanel(AnimPanel):
         job.on_finished = _written_in_background
         self.job = None
         AnimPanel.reject(self)
-        commands.tell("The video goes on being written; you are told when it is saved.")
+        commands.tell(tr("The video goes on being written; you are told when it is saved."))
         return True
 
     def finish(self):
@@ -1809,10 +1849,10 @@ def _written_in_background(path, error):
     try:
         if error:
             if error != "cancelled":
-                commands.tell("The video was not saved: %s" % error)
+                commands.tell(tr("The video was not saved: {error}", error=error))
             return
-        ui.note("Video saved: %s" % path)
-        commands.tell("Video saved: %s" % path)
+        ui.note(tr("Video saved: {path}", path=path))
+        commands.tell(tr("Video saved: {path}", path=path))
         log("video published: %s" % path)
     except Exception as exc:
         warn("publish video: %s" % exc)
@@ -1822,8 +1862,8 @@ def open_publish(doc):
     names = [n for n in animation.storyboards(doc) if animation.duration(doc, n) > 0]
     if not names:
         commands.tell(
-            "There is nothing to publish yet: no storyboard has an action. Move the playhead "
-            "past 0 and transform or explode a component first."
+            tr("There is nothing to publish yet: no storyboard has an action. Move the playhead "
+            "past 0 and transform or explode a component first.")
         )
         return None
     return _open(PublishPanel, doc)

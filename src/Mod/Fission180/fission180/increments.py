@@ -9,7 +9,7 @@ Kept in the preferences (Mod/Fission180/Grid), like Fusion remembers them.
 
 from . import nav_core
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Grid"
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Grid"  # no-tr
 
 
 def _group():

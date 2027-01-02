@@ -34,6 +34,7 @@ from . import (
     warn,
 )
 from .compat import QtCore, QtWidgets
+from .i18n import tr
 
 ICON = "insert_component"
 
@@ -59,15 +60,15 @@ def _save_version(other):
     """The other design saved as its next version (versions_ui: recorded at once)."""
     from . import versions_ui
 
-    if not versions_ui.save_version_now(other, "Edited in place"):
-        raise ValueError("%s could not be saved." % design_insert.design_name(other.FileName))
+    if not versions_ui.save_version_now(other, tr("Edited in place")):
+        raise ValueError(tr("{design} could not be saved.", design=design_insert.design_name(other.FileName)))
 
 
 def start(component=None):
     """Right-click a linked component > Edit In Place. One undo step. True when it started."""
     component = component or _selected_component()
     if component is None or not design_insert.is_linked(component):
-        commands.tell("Right-click a component inserted from another design > Edit In Place.")
+        commands.tell(tr("Right-click a component inserted from another design > Edit In Place."))
         return False
     if design_insert.in_place(component):
         _activate(component)
@@ -75,7 +76,7 @@ def start(component=None):
     if not commands.finish_open_dialog():
         return False
     doc = component.Document
-    doc.openTransaction("Edit In Place")
+    doc.openTransaction("Edit In Place")  # no-tr
     try:
         made = design_insert.start_in_place(component)
     except ValueError as exc:
@@ -85,13 +86,13 @@ def start(component=None):
     except Exception as exc:
         transactions.close(doc, abort=True)
         warn("Edit In Place failed: %s" % exc)
-        commands.tell("%s could not be edited in place: %s" % (component.Label, exc))
+        commands.tell(tr("{component} could not be edited in place: {error}", component=component.Label, error=str(exc)))
         return False
     transactions.close(doc)
     _activate(component, made)
     commands.tell(
-        "Editing %s in place: its steps are in the timeline. Finish Edit In Place (over the "
-        "view) saves them to %s." % (component.Label, getattr(component, "Fission180LinkedFile"))
+        tr("Editing {component} in place: its steps are in the timeline. Finish Edit In Place (over the "
+        "view) saves them to {file}.", component=component.Label, file=getattr(component, "Fission180LinkedFile"))
     )
     _refresh()
     return True
@@ -117,7 +118,7 @@ def save_to_design(component):
     if not design_insert.in_place_changed(component):
         return True
     doc = component.Document
-    doc.openTransaction("Save to %s" % component.Label)
+    doc.openTransaction("Save to %s" % component.Label)  # no-tr
     try:
         both = design_insert.write_back(component, _save_version)
     except ValueError as exc:
@@ -127,7 +128,7 @@ def save_to_design(component):
     except Exception as exc:
         transactions.close(doc, abort=True)
         warn("Edit In Place: writing %s failed: %s" % (component.Label, exc))
-        commands.tell("%s could not be saved to its design: %s" % (component.Label, exc))
+        commands.tell(tr("{component} could not be saved to its design: {error}", component=component.Label, error=str(exc)))
         return False
     transactions.close(doc)
     if both:
@@ -138,8 +139,8 @@ def save_to_design(component):
 def _said_both(component, both):
     """What to say when the other design was changed too, in the same place."""
     return (
-        "%s was also changed in its own design meanwhile (%s): the change made here was kept, "
-        "the other one is in its earlier version." % (component.Label, ", ".join(both))
+        tr("{component} was also changed in its own design meanwhile ({changed}): the change made here was kept, "
+        "the other one is in its earlier version.", component=component.Label, changed=", ".join(both))
     )
 
 
@@ -156,7 +157,7 @@ def finish(component=None, keep=True):
     for comp in found:
         d = comp.Document
         written, both = keep and design_insert.in_place_changed(comp), []
-        d.openTransaction("Finish Edit In Place" if keep else "Discard Changes")
+        d.openTransaction("Finish Edit In Place" if keep else "Discard Changes")  # no-tr
         try:
             if written:
                 both = design_insert.write_back(comp, _save_version)
@@ -168,7 +169,7 @@ def finish(component=None, keep=True):
         except Exception as exc:
             transactions.close(d, abort=True)
             warn("Edit In Place: %s" % exc)
-            commands.tell("%s could not be saved to its design: %s" % (comp.Label, exc))
+            commands.tell(tr("{component} could not be saved to its design: {error}", component=comp.Label, error=str(exc)))
             return False
         transactions.close(d)
         try:
@@ -176,13 +177,13 @@ def finish(component=None, keep=True):
         except Exception:
             pass
         if not keep:
-            said = "Edit In Place of %s ended: its design stays as it was." % comp.Label
+            said = tr("Edit In Place of {component} ended: its design stays as it was.", component=comp.Label)
         elif both:
             said = _said_both(comp, both)
         elif written:
-            said = "%s saved to its design: every copy of it here shows the change." % comp.Label
+            said = tr("{component} saved to its design: every copy of it here shows the change.", component=comp.Label)
         else:
-            said = "%s was not changed: its design stays as it was." % comp.Label
+            said = tr("{component} was not changed: its design stays as it was.", component=comp.Label)
         commands.tell(said)
         log("%s: Edit In Place %s" % (comp.Label, "finished" if keep else "discarded"))
     _refresh()
@@ -231,21 +232,20 @@ class EditInPlaceBar(theme.OwnBackground, QtWidgets.QFrame):
         row.setSpacing(10)
         self.label = QtWidgets.QLabel("")
         row.addWidget(self.label)
-        self.finish = QtWidgets.QPushButton(ui_icon("finish_sketch"), "Finish Edit In Place")
+        self.finish = QtWidgets.QPushButton(ui_icon("finish_sketch"), tr("Finish Edit In Place"))
         self.finish.setObjectName("Fission180FinishEditInPlace")
         self.finish.clicked.connect(lambda: QtCore.QTimer.singleShot(0, _finish_clicked))
         row.addWidget(self.finish)
-        self.discard = QtWidgets.QPushButton("Discard Changes")
+        self.discard = QtWidgets.QPushButton(tr("Discard Changes"))
         self.discard.setObjectName("Fission180DiscardEditInPlace")
         self.discard.clicked.connect(lambda: QtCore.QTimer.singleShot(0, _discard_clicked))
         row.addWidget(self.discard)
 
     def update_for(self, found):
         self.label.setText(
-            "Editing in place: %s (%s)"
-            % (
-                ", ".join(c.Label for c in found),
-                ", ".join(getattr(c, "Fission180LinkedFile", "") for c in found),
+            tr("Editing in place: {components} ({files})",
+                components=", ".join(c.Label for c in found),
+                files=", ".join(getattr(c, "Fission180LinkedFile", "") for c in found),
             )
         )
         self.adjustSize()
@@ -326,9 +326,9 @@ def install():
 class EditInPlaceCommand:
     def GetResources(self):
         return {
-            "MenuText": "Edit In Place",
-            "ToolTip": "Change a component inserted from another design here, with the rest "
-            "of this design around it; Finish Edit In Place saves it to its design",
+            "MenuText": tr("Edit In Place"),
+            "ToolTip": tr("Change a component inserted from another design here, with the rest "
+            "of this design around it; Finish Edit In Place saves it to its design"),
             "Pixmap": ui_icon_path(ICON),
         }
 
@@ -345,9 +345,9 @@ class EditInPlaceCommand:
 class FinishEditInPlaceCommand:
     def GetResources(self):
         return {
-            "MenuText": "Finish Edit In Place",
-            "ToolTip": "Save the changes made in place to the component's own design, then "
-            "go back to this design",
+            "MenuText": tr("Finish Edit In Place"),
+            "ToolTip": tr("Save the changes made in place to the component's own design, then "
+            "go back to this design"),
             "Pixmap": ui_icon_path("finish_sketch"),
         }
 

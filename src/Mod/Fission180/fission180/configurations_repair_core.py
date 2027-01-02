@@ -12,6 +12,7 @@ import json
 import re
 
 from . import configurations_core as core
+from .i18n import tr
 
 
 class Newer(ValueError):
@@ -44,7 +45,7 @@ def salvage(text):
     if isinstance(data, dict) and data.get("rows"):
         _refuse_newer(data)
     else:
-        found.lost.append("The text of the table is damaged: only its whole pieces are read.")
+        found.lost.append(tr("The text of the table is damaged: only its whole pieces are read."))
         data = _pieces(text, found)
     found.table = _table(data, found)
     return found
@@ -53,14 +54,14 @@ def salvage(text):
 def _refuse_newer(data):
     version = data.get("version", core.VERSION)
     if isinstance(version, int) and version > core.VERSION:
-        raise Newer("a newer Fission 180 made it")
+        raise Newer(tr("a newer Fission 180 made it"))
     columns = [c for c in _dicts(data.get("columns"))]
     for theme in _dicts(data.get("themes")):
         columns += _dicts(theme.get("columns"))
     for column in columns:
         kind = column.get("kind")
         if isinstance(kind, str) and kind and kind not in core.ASPECTS + (core.THEME,):
-            raise Newer("a newer Fission 180 made it: it has columns this one does not know (%s)" % kind)
+            raise Newer(tr("a newer Fission 180 made it: it has columns this one does not know ({kind})", kind=kind))
 
 
 def _dicts(items):
@@ -92,7 +93,7 @@ def _pieces(text, found):
         whole, broken = _objects(text[columns_at:end], ("id", "kind"))
         data["columns"] = whole
         if any('"kind"' in piece or '"id"' in piece for _at, piece in broken):
-            found.lost.append("One or more columns cannot be read.")
+            found.lost.append(tr("One or more columns cannot be read."))
     if rows_at is not None:
         whole, broken = _objects(text[rows_at:before], ("id", "cells"))
         data["rows"] = whole
@@ -109,8 +110,11 @@ def _pieces(text, found):
         for _at, piece in broken:
             name = re.search(r'"name":\s*"((?:[^"\\]|\\.)*)"', piece)
             if '"columns"' in piece or '"rows"' in piece:
-                found.lost.append("A theme table cannot be read%s." % (
-                    " (it has the name %s)" % name.group(1) if name else ""))  # fmt: skip
+                found.lost.append(
+                    tr("A theme table cannot be read (it has the name {name}).", name=name.group(1))
+                    if name
+                    else tr("A theme table cannot be read.")
+                )
     active = re.search(r'"active":\s*"(r\d+)"', text)
     if active:
         data["active"] = active.group(1)
@@ -196,11 +200,11 @@ def _table(data, found):
     table = {"version": core.VERSION, "columns": [], "rows": [], "themes": []}
     themes = {}
     for item in _dicts(data.get("themes")):
-        name = _word(item.get("name")) or "Theme Table"
+        name = _word(item.get("name")) or "Theme Table"  # no-tr
         columns = _columns(item.get("columns"), ids, found, name, False)
         rows = _rows(item.get("rows"), ids, found, "Theme", name)
         if not columns or not rows:
-            found.lost.append("The theme table %s has nothing whole in it." % name)
+            found.lost.append(tr("The theme table {name} has nothing whole in it.", name=name))
             continue
         kind = item.get("kind") if item.get("kind") in core.OWN_THEMES else core.CUSTOM
         made = {
@@ -212,14 +216,14 @@ def _table(data, found):
         }
         table["themes"].append(made)
         themes[made["id"]] = made
-    table["rows"] = _rows(data.get("rows"), ids, found, "Configuration", "the table")
-    table["columns"] = _columns(data.get("columns"), ids, found, "the table", True)
+    table["rows"] = _rows(data.get("rows"), ids, found, "Configuration", tr("the table", about="the main configuration table, in: a column of the table"))
+    table["columns"] = _columns(data.get("columns"), ids, found, tr("the table", about="the main configuration table, in: a column of the table"), True)
     _join_themes(table, themes, ids, found)
     _same_only_once(table, found)
     if not table["rows"]:
         if not core.places(table):
             return None
-        found.lost.append("No configuration can be read: only the columns are left.")
+        found.lost.append(tr("No configuration can be read: only the columns are left."))
         table["rows"] = [{"id": ids.of({}, "r"), "name": "Configuration 1", "cells": {}}]
     active = data.get("active")
     found.active = any(r["id"] == active for r in table["rows"])
@@ -242,7 +246,11 @@ def _columns(items, ids, found, where, top):
         needs = core.NEEDS.get(kind, ("object",)) if whole else ()
         if not whole or any(not _word(item.get(k)) for k in needs):
             found.lost.append(
-                "A column of %s cannot be read (%s)." % (where, _word(item.get("label")) or _word(kind) or "no name")
+                tr(
+                    "A column of {table} cannot be read ({column}).",
+                    table=where,
+                    column=_word(item.get("label")) or _word(kind) or tr("no name"),
+                )
             )
             continue
         old = item.get("id")
@@ -250,7 +258,7 @@ def _columns(items, ids, found, where, top):
         if kind != core.THEME:
             column["label"] = _word(item.get("label")) or _word(item.get("name")) or kind
         if column["id"] != old:
-            found.lost.append("The values of the column %s cannot be told." % column.get("label", kind))
+            found.lost.append(tr("The values of the column {column} cannot be told.", column=column.get("label", kind)))
         columns.append(column)
     return columns
 
@@ -262,7 +270,7 @@ def _rows(items, ids, found, word, where):
         name = _word(item.get("name"))
         if not name:
             name = "%s %d" % (word, len(rows) + 1)
-            found.lost.append("The name of a line of %s is lost: it is called %s." % (where, name))
+            found.lost.append(tr("The name of a line of {table} is lost: it is called {name}.", table=where, name=name))
         rows.append({"id": ids.of(item, "r"), "name": core.free_name(rows, name), "cells": dict(cells)})
     return rows
 
@@ -273,14 +281,14 @@ def _join_themes(table, themes, ids, found):
     for column in table["columns"]:
         if column["kind"] == core.THEME:
             if column["theme"] not in themes or column["theme"] in heads:
-                found.lost.append("A theme table is lost, with its columns.")
+                found.lost.append(tr("A theme table is lost, with its columns."))
                 continue
             heads.add(column["theme"])
         kept.append(column)
     for theme_id, theme in themes.items():
         if theme_id not in heads:
             kept.append({"id": ids.of({}, "c"), "kind": core.THEME, "theme": theme_id})
-            found.lost.append("Which theme of %s each configuration uses is lost." % theme["name"])
+            found.lost.append(tr("Which theme of {table} each configuration uses is lost.", table=theme["name"]))
     table["columns"] = kept
 
 
@@ -293,7 +301,7 @@ def _same_only_once(table, found):
             key = core.key_of(column)
             if key in seen:
                 holder["columns"].remove(column)
-                found.lost.append("The column %s was there twice." % column["label"])
+                found.lost.append(tr("The column {column} was there twice.", column=column["label"]))
             seen.add(key)
     for theme in [t for t in table["themes"] if not t["columns"]]:
         table["themes"].remove(theme)
@@ -314,8 +322,12 @@ def _cells(table, holder, found):
                 good = any(r["id"] == value for r in rows)
                 if not good:
                     found.lost.append(
-                        "%s: its theme of %s is lost, it has %s now."
-                        % (row["name"], themes[column["theme"]]["name"], rows[0]["name"])
+                        tr(
+                            "{configuration}: its theme of {table} is lost, it has {theme} now.",
+                            configuration=row["name"],
+                            table=themes[column["theme"]]["name"],
+                            theme=rows[0]["name"],
+                        )
                     )
                     value = rows[0]["id"]
             else:

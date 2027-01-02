@@ -472,7 +472,7 @@ class Pointer:
         vp = self.viewport(gl)
         if vp is None or self.busy:
             # (the layer's blind watch reads why the laser found nothing: Layer._watch_blind)
-            self.blind = "busy" if self.busy else "no view"
+            self.blind = "busy" if self.busy else "no view"  # no-tr
             return None
         self.blind = None
         origin = tuple(float(c) for c in origin_mm)
@@ -519,7 +519,7 @@ class Pointer:
     def button(self, name, down):
         """Mouse button `name` ("left" or "right") goes down / up where the laser last was."""
         if name not in BUTTONS:
-            raise ValueError("no mouse button %r" % name)
+            raise ValueError("no mouse button %r" % name)  # no-tr
         if not down:
             if name not in self.held:
                 return
@@ -842,9 +842,9 @@ def _off_screen_popup():
 
 BLIND_S = 2.0  # seconds of a laser on the design that finds nothing before it is said
 BLIND_WHY = {
-    "busy": "the 3D view is still handling a click: something it opened waits",
-    "no view": "the pointer lost the 3D view's drawing widget",
-    None: "the view's pick finds nothing there",
+    "busy": "the 3D view is still handling a click: something it opened waits",  # no-tr
+    "no view": "the pointer lost the 3D view's drawing widget",  # no-tr
+    None: "the view's pick finds nothing there",  # no-tr
 }
 
 
@@ -927,12 +927,12 @@ def blind_report(pointer, popup=None):
         app = QtWidgets.QApplication.instance()
         if app is not None:
             modal = app.activeModalWidget()
-            parts.append("modal: %s" % (_widget_name(modal) if modal is not None else "none"))
+            parts.append("modal: %s" % (_widget_name(modal) if modal is not None else "none"))  # no-tr
             try:
                 open_one = (popup or open_popup)()
             except Exception:
                 open_one = None
-            parts.append("pop-up: %s" % (_widget_name(open_one) if open_one is not None else "none"))
+            parts.append("pop-up: %s" % (_widget_name(open_one) if open_one is not None else "none"))  # no-tr
             main = None
             try:
                 import FreeCADGui as Gui
@@ -942,24 +942,24 @@ def blind_report(pointer, popup=None):
                 pass
             shown = [_widget_name(w) for w in app.topLevelWidgets()
                      if w is not main and w.isVisible() and not w.objectName().startswith("Fission180VR")]
-            parts.append("windows: %s" % (", ".join(shown[:8]) or "none"))
+            parts.append("windows: %s" % (", ".join(shown[:8]) or "none"))  # no-tr
             focus = app.focusWidget()
-            parts.append("keyboard: %s" % (_widget_name(focus) if focus is not None else "none"))
+            parts.append("keyboard: %s" % (_widget_name(focus) if focus is not None else "none"))  # no-tr
     except Exception as exc:
-        parts.append("windows: %s" % exc)
+        parts.append("windows: %s" % exc)  # no-tr
     try:
         import FreeCADGui as Gui
 
         gdoc = Gui.ActiveDocument
         edit = gdoc.getInEdit() if gdoc is not None else None
-        parts.append("in edit: %s" % (getattr(getattr(edit, "Object", None), "Name", None) or "nothing"))
+        parts.append("in edit: %s" % (getattr(getattr(edit, "Object", None), "Name", None) or "nothing"))  # no-tr
     except Exception:
         pass
     if pointer is not None and getattr(pointer, "busy", False):
         import traceback
 
         frames = traceback.extract_stack(limit=14)[:-3]
-        parts.append("under the click: %s" % " < ".join(
+        parts.append("under the click: %s" % " < ".join(  # no-tr
             "%s:%d %s" % (f.filename.rsplit("/", 1)[-1], f.lineno, f.name) for f in reversed(frames)))
     return "; ".join(parts)
 
@@ -1025,7 +1025,7 @@ class Layer:
         try:
             self._update(ctx)
         except Exception as exc:
-            text = "VR pointer: %s" % exc
+            text = "VR pointer: %s" % exc  # no-tr
             if text != self._error:  # once, not once a frame
                 self._error = text
                 warn(text)
@@ -1273,7 +1273,7 @@ class Layer:
         try:
             popup.close()
         except Exception as exc:
-            text = "VR pointer: closing the open menu: %s" % exc
+            text = "VR pointer: closing the open menu: %s" % exc  # no-tr
             if text != self._error:
                 self._error = text
                 warn(text)

@@ -7,13 +7,14 @@ Cancel."""
 from . import design_units, length_spin, log, sketch_draw as draw, sketch_spun, transactions, warn
 from .compat import QtWidgets
 from .sketch_project_tool import ProjectBox, ProjectToSurface
+from .i18n import tr
 
 
 class SpunProfile(ProjectToSurface):
-    title = "Spun Profile"
+    title = tr("Spun Profile")
     command = "Fission180_SketchSpunProfile"
     box_name = "Fission180SpunProfile"
-    captions = ("Bodies", "Axis")
+    captions = (tr("Bodies"), tr("Axis"))
 
     def __init__(self, session):
         super().__init__(session)
@@ -23,10 +24,10 @@ class SpunProfile(ProjectToSurface):
     # (self.faces: the bodies' steps; self.curves: the one axis)
     def prompt(self):
         if self.step == 0:
-            return "click the bodies that are spun, then Next (or Enter)."
+            return tr("click the bodies that are spun, then Next (or Enter).")
         return (
-            "click the axis: an axis of the sketch, a straight edge or a round face, then OK (or "
-            "Enter)."
+            tr("click the axis: an axis of the sketch, a straight edge or a round face, then OK (or "
+            "Enter).")
         )
 
     def make_box(self):
@@ -56,16 +57,16 @@ class SpunProfile(ProjectToSurface):
         if self.step == 0:
             part = self._part_at(pos)
             if part is None:
-                self.say("click a body.")
+                self.say(tr("click a body."))
                 return
             self._toggle(self.faces, part, "")
         else:
             axis = self._axis_at(pos, press_snap)
             if axis is None or axis[1] == "Edge":
                 self.say(
-                    "a line of this sketch itself cannot be the axis: click one of its two axes, "
-                    "an edge or a round face." if axis is not None
-                    else "click an axis of the sketch, a straight edge or a round face."
+                    tr("a line of this sketch itself cannot be the axis: click one of its two axes, "
+                    "an edge or a round face.") if axis is not None
+                    else tr("click an axis of the sketch, a straight edge or a round face.")
                 )
                 return
             self.curves = [] if self.curves == [axis] else [axis]
@@ -73,7 +74,7 @@ class SpunProfile(ProjectToSurface):
 
     def go_on(self):
         if not self.faces:
-            self.say("click the body that is spun first.")
+            self.say(tr("click the body that is spun first."))
             return
         super().go_on()
 
@@ -89,7 +90,7 @@ class SpunProfile(ProjectToSurface):
 
     def accept_box(self, stop=True):
         if not self.faces or not self.curves:
-            self.say("click the body first, then the axis.")
+            self.say(tr("click the body first, then the axis."))
             return
 
         def work():
@@ -120,9 +121,9 @@ class SpunProfile(ProjectToSurface):
 
 class SpunBox(ProjectBox):
     def options(self, layout):
-        self.flip = QtWidgets.QCheckBox("Flip")
+        self.flip = QtWidgets.QCheckBox(tr("Flip"))
         self.flip.setObjectName("Fission180SpunFlip")
-        self.flip.setToolTip("Draw the profile on the other side of the axis")
+        self.flip.setToolTip(tr("Draw the profile on the other side of the axis"))
         self.flip.toggled.connect(lambda on: self._set("flip", bool(on)))
         layout.addRow("", self.flip)
         self.tolerance = length_spin.LengthSpin()
@@ -131,9 +132,9 @@ class SpunBox(ProjectBox):
         self.tolerance.setSingleStep(design_units.start_length(0.01))
         self.tolerance.setValue(self.tool.tolerance)
         self.tolerance.setKeyboardTracking(False)
-        self.tolerance.setToolTip("How far the profile may lie from the part")
+        self.tolerance.setToolTip(tr("How far the profile may lie from the part"))
         self.tolerance.valueChanged.connect(lambda v: self._set("tolerance", float(v)))
-        layout.addRow("Tolerance", self.tolerance)
+        layout.addRow(tr("Tolerance"), self.tolerance)
 
     def refresh_options(self):
         pass

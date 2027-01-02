@@ -14,10 +14,11 @@ import FreeCADGui as Gui
 
 from . import commands, components, curve_pick, curves, extrude, log, plastic, plastic_rest as pr
 from . import design_units
-from . import preview, profile_pick, ui_icon_path, value_limits, warn
+from . import plastic_core, preview, profile_pick, ui_icon_path, value_limits, warn
 from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
+from .i18n import tr, trn
 
 MIN_DRAG = 0.1  # mm: the thinnest wall the arrow gives
 
@@ -25,7 +26,7 @@ safe = curve_pick.safe("rest")
 
 
 class RestPanel(Panel):
-    title = "Rest"
+    title = tr("Rest")
     icon = "pl_rest"
     last = None
 
@@ -34,7 +35,7 @@ class RestPanel(Panel):
         return getattr(self, "active_box", None) == "body"
 
     def __init__(self, doc, feature=None):
-        super().__init__(doc, "Rest" if feature is None else "Edit Rest")
+        super().__init__(doc, "Rest" if feature is None else "Edit Rest")  # no-tr (the undo step)
         RestPanel.last = self
         self.escape = preview.EscapeCancels(self)
         self.undo_guard = preview.UndoCancels(self)
@@ -78,33 +79,33 @@ class RestPanel(Panel):
 
     def _build_form(self):
         form = self.layout
-        self.field = SelectionField(self, "profile", "Select profile")
+        self.field = SelectionField(self, "profile", tr("Select profile"))
         self.field.button.setObjectName("Fission180Rest_profile")
         self.field.clear.setObjectName("Fission180Rest_clear_profile")
         self.field.set_active(True)
-        form.addRow("Profile", self.field.widget)
+        form.addRow(tr("Profile"), self.field.widget)
         # Fusion's Rest takes a body too: found by itself (the body the profile lies over),
         # or picked (click the box, then the body)
-        self.body_field = SelectionField(self, "body", "Auto")
+        self.body_field = SelectionField(self, "body", tr("Auto"))
         self.body_field.button.setObjectName("Fission180Rest_pick_body")
         self.body_field.clear.setObjectName("Fission180Rest_clear_body")
-        form.addRow("Body", self.body_field.widget)
+        form.addRow(tr("Body"), self.body_field.widget)
         self.body_label = QtWidgets.QLabel("")
         self.body_label.setObjectName("Fission180Rest_body")
-        form.addRow("Builds in", self.body_label)
+        form.addRow(tr("Builds in"), self.body_label)
         self.thickness = DistanceField(
             self.options["thickness"], on_change=lambda v: self._typed("thickness")
         )
         self.thickness.widget.setObjectName("Fission180Rest_thickness")
-        form.addRow("Thickness", self.thickness.widget)
+        form.addRow(tr("Thickness"), self.thickness.widget)
         self.draft = DistanceField(
             self.options["draft"], unit="deg", on_change=lambda v: self._typed("draft")
         )
         self.draft.widget.setObjectName("Fission180Rest_draft")
-        form.addRow("Draft Angle", self.draft.widget)
-        self.flip = curve_pick.checkbox("Flip", self.options.get("flip", False))
+        form.addRow(tr("Draft Angle"), self.draft.widget)
+        self.flip = curve_pick.checkbox(tr("Flip"), self.options.get("flip", False))
         self.flip.setObjectName("Fission180Rest_flip")
-        self.flip.setToolTip("The other side of the sketch plane is the inside of the part")
+        self.flip.setToolTip(tr("The other side of the sketch plane is the inside of the part"))
         self.flip.toggled.connect(lambda *_a: self._typed("flip"))
         form.addRow("", self.flip)
         self.rule_label = QtWidgets.QLabel("")
@@ -136,8 +137,10 @@ class RestPanel(Panel):
         try:
             component = plastic.components.container_of(self.rule_body) if self.rule_body else None
             name = plastic.assigned_rule_name(self.doc, component)
-            rule = name or ("%s (default; no rule assigned)" % plastic.default_rule_name(self.doc))
-            self.rule_label.setText("Plastic rule: %s" % rule)
+            rule = plastic_core.rule_label(name or plastic.default_rule_name(self.doc))
+            if not name:
+                rule = tr("{rule} (default; no rule assigned)", rule=rule)
+            self.rule_label.setText(tr("Plastic rule: {rule}", rule=rule))
         except Exception:
             self.rule_label.setText("")
 
@@ -179,7 +182,7 @@ class RestPanel(Panel):
         if self.picker is not None:
             self.picker.paused = name != "profile"
         if name == "body":
-            self.message.setText("Click the body the rest goes on.")
+            self.message.setText(tr("Click the body the rest goes on."))
 
     def clear_field(self, name):
         if name == "body":
@@ -258,7 +261,7 @@ class RestPanel(Panel):
                 obj = picks[0][0]
                 body = obj if pr.bodies.is_body(obj) else pr.bodies.body_of(obj)
                 if body is None or not pr.bodies.has_solid(body):
-                    self.message.setText("⚠ Click a solid body for the rest.")
+                    self.message.setText(tr("⚠ Click a solid body for the rest."))
                     return
                 self.picked_body = body
                 self.body_field.set_text(body.Label)
@@ -279,11 +282,11 @@ class RestPanel(Panel):
         if self.arrow is not None and _dragging(self.arrow):
             return
         if not extrude.is_sketch(obj):
-            self.message.setText("⚠ A rest needs a closed sketch profile.")
+            self.message.setText(tr("⚠ A rest needs a closed sketch profile."))
             return
         if self.refs and self.refs[0][0] is not obj:
             self.message.setText(
-                "⚠ The profiles must be in one sketch. Clear the box to start with another one."
+                tr("⚠ The profiles must be in one sketch. Clear the box to start with another one.")
             )
             return
         key = (obj.Name, sub)
@@ -295,7 +298,7 @@ class RestPanel(Panel):
 
     def _refresh_picks(self):
         n = len(self.refs)
-        self.field.set_text("%d profile%s" % (n, "" if n == 1 else "s") if n else "")
+        self.field.set_text(trn("{n} profile", "{n} profiles", n) if n else "")
         if self.picker is not None:
             try:
                 self.picker.set_selected({(o.Name, s) for o, s in self.refs})
@@ -310,7 +313,7 @@ class RestPanel(Panel):
                 self.target = None
                 self.schedule()
             self._remove_arrow()
-            self.error = "Pick the rest's profile." if self.editing else ""
+            self.error = tr("Pick the rest's profile.") if self.editing else ""
             self.message.setText(("⚠ " + self.error) if self.error else "")
             return
         self._changed(arrow=True)
@@ -331,7 +334,7 @@ class RestPanel(Panel):
                 self._arrow_due = False
                 self._make_arrow()
         except Exception as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
 
     def _apply(self):
         if not self.refs:
@@ -347,28 +350,30 @@ class RestPanel(Panel):
                     body = None
                 else:
                     raise pr.RestError(
-                        "An existing rest stays in its body: clear the Body box, or make a "
-                        "new rest."
+                        tr("An existing rest stays in its body: clear the Body box, or make a "
+                        "new rest.")
                     )
             if body is None:
                 body = self.picked_body or pr.body_under(self.doc, self.refs) or self.body
             if body is None:
-                raise pr.RestError("The profile does not lie over a body.")
+                raise pr.RestError(tr("The profile does not lie over a body."))
             self.body_label.setText(components.home_text(body, self.doc))
-            self.elsewhere = components.outside_note(body, "rest", self.doc)
+            self.elsewhere = components.outside_note(
+                body, tr("rest", about="the step the Rest tool makes, inside a sentence"), self.doc
+            )
             self._follow_body_rule(body)
             self.target = pr.make(body, self.refs, self.options, feature=self.target)
             self.error = ""
         except pr.RestError as exc:
             self.error = str(exc)
         except Exception as exc:
-            self.error = "This rest cannot be built: %s" % exc
+            self.error = tr("This rest cannot be built: {error}", error=str(exc))
 
     def feature(self):
         return self.target
 
     # -- a thickness past what the profile takes stops at the largest that fits -----------------
-    TOO_THICK = "too small for this thickness"
+    TOO_THICK = "too small for this thickness"  # no-tr (looked for in the English of a refusal)
 
     def _thickness_limit(self):
         """The largest thickness (mm) whose walls still leave room inside the profile (the
@@ -523,13 +528,13 @@ class RestPanel(Panel):
             return self._accept()
         except Exception as exc:
             warn("Rest OK: %s" % exc)
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText("⚠ %s" % str(exc))
             return False
 
     def _accept(self):
         self.limit_shower.show_now()  # (a number typed and held: the box shows the value used)
         if not self.refs:
-            self.message.setText("⚠ Pick a closed sketch profile first.")
+            self.message.setText(tr("⚠ Pick a closed sketch profile first."))
             return False
         self._timer.stop()
         if self.dirty or self.target is None:
@@ -635,10 +640,10 @@ def _start():
         if not commands.finish_open_dialog():
             return
         if App.ActiveDocument is None:
-            commands.tell("Open or create a design first.")
+            commands.tell(tr("Open or create a design first."))
             return
         if not pr.bodies.solid_bodies(App.ActiveDocument):
-            commands.tell("Rest needs a part: make the part first, then sketch the profile.")
+            commands.tell(tr("Rest needs a part: make the part first, then sketch the profile."))
             return
         Gui.Control.showDialog(RestPanel(App.ActiveDocument))
         log("rest started")
@@ -649,9 +654,9 @@ def _start():
 class RestCommand:
     def GetResources(self):
         return {
-            "MenuText": "Rest",
-            "ToolTip": "A flat landing on a curved wall from a closed sketch profile: cuts "
-            "where the part bulges past the plane, fills where it lies below",
+            "MenuText": tr("Rest"),
+            "ToolTip": tr("A flat landing on a curved wall from a closed sketch profile: cuts "
+            "where the part bulges past the plane, fills where it lies below"),
             "Pixmap": ui_icon_path("pl_rest"),
         }
 

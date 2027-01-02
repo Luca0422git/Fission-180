@@ -30,9 +30,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from ...i18n import Text, english, pair, shown, tr
+
 DEFAULT_TIMEOUT = 300  # seconds: a thinking model can take minutes for one answer
 LIST_TIMEOUT = 15
-NO_IMAGE_NOTE = "(a picture was taken; this model cannot see images)"
+NO_IMAGE_NOTE = "(a picture was taken; this model cannot see images)"  # no-tr: (told to the model)
 
 _LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1", "0.0.0.0")
 _KEY_SHAPES = re.compile(
@@ -49,10 +51,17 @@ def redact(text, *secrets):
     """text with every given secret and anything shaped like an API key hidden."""
     if not isinstance(text, str):
         text = str(text)
+    hidden = tr("[key hidden]")
+    if isinstance(text, Text):  # (the English and its translation, each by itself)
+        return pair(_redact(english(text), secrets, english(hidden)), _redact(shown(text), secrets, shown(hidden)))
+    return _redact(text, secrets, english(hidden))
+
+
+def _redact(text, secrets, hidden):
     for secret in secrets:
         if isinstance(secret, str) and len(secret) >= 4:
-            text = text.replace(secret, "[key hidden]")
-    return _KEY_SHAPES.sub("[key hidden]", text)
+            text = text.replace(secret, hidden)
+    return _KEY_SHAPES.sub(hidden, text)
 
 
 def is_local(url):
@@ -93,7 +102,7 @@ def _problem(exc):
         exc, (socket.timeout, TimeoutError)
     ):
         return "timeout"
-    return "network: %s" % reason
+    return "network: %s" % reason  # no-tr: (chat_core.describe_error reads it)
 
 
 def request_json(method, url, headers=None, body=None, timeout=DEFAULT_TIMEOUT):
@@ -124,7 +133,7 @@ def request_json(method, url, headers=None, body=None, timeout=DEFAULT_TIMEOUT):
         data, problem = decode_answer(status, raw)
         return status, data, problem
     except Exception as exc:  # a broken URL or anything else: still an answer
-        return 0, None, "network: %s" % exc
+        return 0, None, "network: %s" % exc  # no-tr
 
 
 def decode_answer(status, raw):
@@ -164,9 +173,9 @@ def parse_args(text):
     try:
         value = json.loads(text)
     except (TypeError, ValueError):
-        return None, "the arguments were not valid JSON"
+        return None, "the arguments were not valid JSON"  # no-tr: (told to the model)
     if not isinstance(value, dict):
-        return None, "the arguments must be a JSON object"
+        return None, "the arguments must be a JSON object"  # no-tr
     return value, None
 
 
@@ -181,7 +190,7 @@ def tool_list(tools):
 
 def result_text(result):
     text = result.get("text") if isinstance(result, dict) else None
-    return text if isinstance(text, str) and text else "(no text)"
+    return text if isinstance(text, str) and text else "(no text)"  # no-tr
 
 
 def neutral_turn(text="", tool_calls=None, stop="end", usage=None, progress=None, raw=None):

@@ -43,6 +43,7 @@ def _air(ohms):
     return round(100 / ohms, 2)
 
 
+# no-tr: begin (the sources stand in the documentation's table, the window does not show them)
 _DOUBT = " (makers differ: the lower number counts)"
 _LED = "Lite-On's data sheet LTST-C170KRKT; Kingbright's WP7113 and WP813 (5 and 10 mm) say the same 30 mA"
 _AOS = "Alpha & Omega's data sheet %s"
@@ -119,6 +120,8 @@ MELF = {"0102": 0.2, "0204": 0.25, "0207": 0.4}
 LEADS_SOURCE = "the part's own name in the library"
 LEADS = {"0204": 0.125, "0207": 0.25, "0309": 0.5, "0414": 1.0}
 
+# no-tr: end
+
 
 def of(*names):
     """The Limits of the first name that is known, whole or by its beginning; None."""
@@ -143,6 +146,7 @@ def resistor_watts(footprint):
     return (LEADS if kind == "Axial" else MELF if kind else SIZES).get(size)
 
 
+# no-tr: begin
 def table():
     """The list as the lines of a table for the documentation."""
     from ..sim_setup import words
@@ -159,3 +163,4 @@ def table():
     for what, sizes, source in (("Chip resistors", SIZES, SIZES_SOURCE), ("MELF resistors", MELF, MELF_SOURCE), ("Resistors with leads", LEADS, LEADS_SOURCE)):
         rows.append("| %s | %s | %s |" % (what, "; ".join("%s: %.3g W" % (size, watts) for size, watts in sizes.items()), source))
     return "\n".join(rows)
+# no-tr: end

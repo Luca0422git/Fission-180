@@ -16,6 +16,7 @@ the design is closed. Nothing is written into the design.
 there: no copies, FreeCAD shares them), `computed(doc)` after each recompute."""
 
 from . import shape_box, shape_print
+from .i18n import tr, trn
 
 # what a compute writes itself, and what is only seen
 OWN = ("Placement", "Axis", "Base", "Fission180Warning")
@@ -197,7 +198,7 @@ def opened(doc):
     except Exception as exc:
         from . import _remember
 
-        _remember("info", "the steps as they were saved: %s" % exc)
+        _remember("info", "the steps as they were saved: %s" % exc)  # no-tr
 
 
 def computed(doc):
@@ -247,12 +248,19 @@ def _say(doc, step, shape):
     used, own = _parts(step)
     if not used:
         return
-    many = "%s and %d other parts" % (used[0], len(used) - 1) if len(used) > 3 else " and ".join(used)
+    if len(used) > 3:
+        parts = trn("{part} and {n} other part", "{part} and {n} other parts", len(used) - 1, part=used[0])
+    else:
+        parts = used[0]
+        for name in used[1:]:
+            parts = tr("{names} and {name}", names=parts, name=name)
+    either = (used[:3] + own)[0]
+    for name in (used[:3] + own)[1:]:
+        either = tr("{names} or {name}", names=either, name=name)
     text = (
-        "This step came out other than it was saved, though nothing it is made from has changed. It uses %s. If %s was "
+        tr("This step came out other than it was saved, though nothing it is made from has changed. It uses {parts}. If {either} was "
         "moved after the step was made, that is why: the step takes the parts from where they stand now. To have it as "
-        "it was, move the part back, edit the step, click Use where it stands now, and move the part again."
-        % (many, " or ".join(used[:3] + own))
+        "it was, move the part back, edit the step, click Use where it stands now, and move the part again.", parts=parts, either=either)
     )
     shown = _shown(step)
     _said.setdefault(doc.Name, {})[step.Name] = (shape, text, shown.Name)
@@ -314,7 +322,7 @@ def on_purpose(step):
     except Exception as exc:
         from . import _remember
 
-        _remember("info", "a step of an older version, made anew: %s" % exc)
+        _remember("info", "a step of an older version, made anew: %s" % exc)  # no-tr
 
 
 def gone(doc, name=None):

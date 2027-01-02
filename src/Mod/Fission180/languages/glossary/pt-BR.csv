@@ -1,0 +1,1450 @@
+english,translation,meaning,note
+body,corpo,general,masc.
+component,componente,general,masc.
+assembly,montagem,general,"fem. FreeCAD's ""Assemblagem"" is European Portuguese; Brazilian CAD says ""montagem"""
+occurrence,ocorrência,general,fem.; one placed copy of a component
+sketch,esboço,general,"masc. Never ""desenho"" (= drawing)"
+profile,perfil,general,masc.
+feature,recurso,general,"masc. (as FreeCAD); a result in the design; ""etapa"" is its entry in the timeline"
+timeline,linha do tempo,general,fem.
+step,etapa,in the timeline,"fem. Not ""passo"" (= thread pitch)"
+browser,navegador,the tree on the left,"masc.; the tree of the design, not a web browser: write ""navegador da web"" for that"
+ribbon,faixa de opções,general,fem.; as in Office
+workspace,espaço de trabalho,general,"masc. Not ""ambiente"" (= render environment)"
+tab,guia,general,"fem.; FreeCAD leaves ""tab""; the Tab key is ""tecla Tab"""
+face,face,general,fem.
+edge,aresta,general,fem.
+vertex,vértice,general,masc.
+loop,loop,general,"masc.; a closed chain of edges round a face. Not ""contorno"" (= contour)"
+tangent chain,cadeia tangente,general,fem.
+solid body,corpo sólido,general,masc.
+surface body,corpo de superfície,general,masc.
+mesh body,corpo de malha,general,masc.
+construction plane,plano de construção,general,masc.
+construction axis,eixo de construção,general,masc.
+construction point,ponto de construção,general,masc.
+origin,origem,general,fem.
+axis,eixo,general,masc.
+plane,plano,general,masc.
+normal,normal,general,fem. as a noun (a normal)
+radius,raio,general,masc.
+diameter,diâmetro,general,masc.
+angle,ângulo,general,masc.
+taper angle,ângulo de conicidade,general,"masc.; the angle of an extrusion, a thread or a tool; see draft angle"
+draft angle,ângulo de inclinação,general,"masc. FreeCAD's ""Ângulo de projeto"" is a mistranslation. Mould makers also say ""ângulo de saída"" (may stand once in a tooltip)"
+distance,distância,general,fem.
+offset,offset,general,"masc.; established in Brazil. FreeCAD's ""Deslocamento"" is kept for displacement"
+thickness,espessura,general,fem.
+height,altura,general,fem.
+width,largura,general,fem.
+depth,profundidade,general,fem.
+length,comprimento,general,masc.
+pitch,passo,thread,"masc.; FreeCAD's ""Passo do dente"" is for gears only; also the distance between the pins of a part"
+thread,rosca,general,fem.
+tapped hole,furo roscado,general,masc.
+clearance hole,furo com folga,general,"masc. Not ""furo passante"" (= a hole that goes through)"
+counterbore,rebaixo,general,masc.; cylindrical seat for a screw head. Not contrassaída (= undercut)
+countersink,escareado,general,"masc.; noun, as the other hole types; FreeCAD has the verb ""Escarear"""
+through all,através de tudo,general,"FreeCAD's ""Atravessando tudo"" is a gerund; not used for options"
+symmetric,simétrico,general,agrees with its noun: simétrico/simétrica
+one side,um lado,general,
+two sides,dois lados,general,
+To object,Até o objeto,general,
+start,início,general,"masc.; the place where a feature starts; as a verb: ""iniciar"""
+extent,extensão,general,fem.
+direction,direção,general,fem.
+operation,operação,general,fem.
+New Body,Novo corpo,general,
+Join,Unir,general,"FreeCAD's ""Juntar"" is too close to ""junta"" (= joint). Unir = add to a body; Combine = Combinar, Merge = Mesclar, Stitch = Costurar"
+Cut,Cortar,general,"FreeCAD's ""Recortar"" is the clipboard's Cut (use it only there). Not Trim (Aparar), Split (Dividir)"
+Intersect,Interseccionar,general,
+New Component,Novo componente,general,
+constraint,restrição,general,fem.; sketch and simulation alike
+dimension,cota,sketch,"fem.; the ABNT word (cotagem) and shorter; FreeCAD has ""Dimensão"". ""Dimensões"" only for the sizes of a thing"
+driven dimension,cota de referência,general,fem.; it shows the size and does not drive it
+fully constrained,totalmente restrito,general,agrees with its noun
+over-constrained,com restrições em excesso,general,does not change with gender
+coincident,coincidente,general,
+collinear,colinear,general,
+concentric,concêntrico,general,agrees with its noun
+parallel,paralelo,general,agrees with its noun
+perpendicular,perpendicular,general,
+tangent,tangente,general,
+equal,igual,general,"plural ""iguais"""
+symmetry,simetria,general,fem.
+horizontal,horizontal,general,
+vertical,vertical,general,
+midpoint,ponto médio,general,masc.
+fix / unfix,fixar / liberar,general,same command as Fix/Unfix. Not Ground (Ancorar)
+curvature,curvatura,G2,fem.
+spline,spline,general,fem.
+control point,ponto de controle,general,masc.
+fit point,ponto de ajuste,general,masc.
+arc,arco,general,masc.
+circle,círculo,general,masc.
+ellipse,elipse,general,fem.
+slot,ranhura,general,"fem.; see groove (sulco), rip (rasgo)"
+polygon,polígono,general,masc.
+construction line,linha de construção,general,fem.
+centerline,linha de centro,general,"fem.; the ABNT word; FreeCAD has ""Linha central"""
+trim,aparar,general,"same word for sketches and surfaces. Not cortar (Cut), dividir (Split)"
+extend,estender,general,"with s, although the noun is ""extensão"""
+break,quebrar,general,a sketch curve into two; see Split (dividir)
+project,projetar,geometry into a sketch,"verb. FreeCAD's ""Projeto"" is the noun (= design)"
+parameter,parâmetro,general,masc.
+user parameter,parâmetro do usuário,general,masc.
+formula / expression,fórmula / expressão,general,fem.
+unit,unidade,general,fem.
+value,valor,general,masc.
+selection,seleção,general,fem.
+selection filter,filtro de seleção,general,masc.
+preview,pré-visualização,general,fem.
+suppress,suprimir,general,state: suprimido/suprimida
+unsuppress,cancelar supressão,general,
+rollback,retroceder,general,the history marker goes back; Undo is Desfazer
+roll history marker here,mover o marcador do histórico para cá,general,
+recompute,recalcular,general,
+joint,junta,general,fem.; the movable connection of two components. Never for Join (Unir)
+rigid,rígido,general,"with ""junta"": rígida"
+revolute,rotativo,general,"with ""junta"": rotativa. FreeCAD's ""Revolução"" is kept for Revolve"
+slider,deslizante,joint,"a slider in a dialog (control) is ""controle deslizante"""
+cylindrical,cilíndrico,joint,"with ""junta"": cilíndrica"
+pin-slot,pino-ranhura,general,invariable
+planar,planar,joint,"plural ""planares""; a flat face is ""face plana"""
+ball,esférico,joint,"with ""junta"": esférica (rótula); FreeCAD's ""Bola"" is the toy. A ball end mill is ""fresa esférica"""
+as-built joint,junta na posição atual,general,fem.; joins components where they stand now
+motion,movimento,general,masc.
+drive joints,acionar juntas,general,
+contact,contato,general,masc.
+interference,interferência,general,fem.
+ground,ancorar,a component,"state: ancorado. Not Fix (fixar); never ""aterrar"" (electrical)"
+gusset,reforço angular,general,masc.; the triangular stiffener in a corner or round a boss; see rib
+rib,nervura,general,fem.; one stiffening wall
+web,rede de nervuras,general,"fem.; crossing ribs from several lines; ""alma"" is only the web of an I-beam"
+boss,ressalto,general,masc.; the post for a screw; see Emboss (relevo)
+snap fit,encaixe rápido,general,masc.
+lip,lábio,general,"masc.; pair ""lábio e sulco"""
+groove,sulco,general,"masc.; FreeCAD's ""Ranhura"" is kept for slot"
+rest,assento,plastic,"masc.; a flat landing on a curved wall; ""apoio"" is a support in a simulation"
+flange,flange,general,"masc. (o flange); ""aba"" may explain it in a tooltip"
+bend,dobra,general,fem.
+bend radius,raio de dobra,general,masc.
+bend relief,alívio de dobra,general,masc.
+corner relief,alívio de canto,general,masc.
+hem,bainha,general,fem.
+unfold,desdobrar,general,a bend of the part; the whole flat part is the planificação
+refold,redobrar,general,
+flat pattern,planificação,general,"fem.; the sheet metal trade's word; never ""padrão"" (= pattern)"
+rip,rasgo,general,masc.; a cut that opens a closed sheet metal shape; see slot (ranhura)
+sheet metal rule,regra de chapa metálica,general,fem.
+K factor,fator K,general,masc.
+patch,remendo,general,masc.; a surface that closes an open boundary; see Boundary Fill
+stitch,costurar,general,surfaces into one body; Join is Unir
+unstitch,descosturar,general,
+thicken,espessar,general,
+ruled surface,superfície regrada,general,fem.
+trim,aparar,surface,"same word for sketches and surfaces. Not cortar (Cut), dividir (Split)"
+extrude,extrusão,general,"fem.; noun, as all commands that make a shape"
+revolve,revolução,general,"fem.; FreeCAD's ""Girar"" would clash with Rotate (Rotacionar)"
+sweep,varredura,general,fem.
+loft,loft,general,masc.; as FreeCAD and SolidWorks
+fillet,filete,general,"masc.; the rounding; a weld fillet is ""filete de solda"""
+chamfer,chanfro,general,"masc.; see Bevel Edge (Biselar aresta), Miter (Chanfrar canto)"
+shell,casca,general,"fem.; FreeCAD's ""Casco"" is a ship's hull"
+draft,inclinação,general,"fem.; FreeCAD's ""Projeto"" is wrong (it read ""draft"" as a drawing); see taper angle"
+scale,escalar,general,"the ratio itself is ""escala"" (fem.)"
+combine,combinar,general,bodies with bodies; see Join (Unir)
+mirror,espelhar,general,
+pattern,padrão,general,"masc., plural ""padrões"". ""Default"" is also ""padrão"": write ""valor padrão"", ""layout padrão""; ""Array"" is ""matriz"""
+split,dividir,general,"FreeCAD's ""Separar"" is kept for Separate"
+press pull,pressionar/puxar,general,
+move/copy,mover/copiar,general,
+align,alinhar,general,
+emboss,relevo,general,"masc.; see boss (ressalto), Engrave (gravação)"
+coil,hélice,general,"fem.; a wire wound round an axis; FreeCAD's word for helix. Not rosca (thread), espiral (CAM)"
+torus,toro,general,masc.
+knurl,recartilhado,general,masc.
+gear,engrenagem,general,fem.
+lattice,treliça,general,fem.
+gyroid,giroide,general,masc.
+strut,haste,general,fem.; one bar of a lattice
+infill,preenchimento,general,masc.; inside a 3D print
+form,forma livre,sculpted body,"fem.; a sculpted body. FreeCAD's ""Formulário"" is a paper form; ""forma"" alone = shape"
+crease,vinco,general,masc.
+edge loop,loop de arestas,general,masc.
+subdivide,subdividir,general,
+appearance,aparência,general,fem.
+material,material,general,masc.
+physical material,material físico,general,masc.
+render,renderizar,general,noun: renderização (fem.)
+environment,ambiente,general,masc.
+scene,cena,general,fem.
+ray tracing,traçado de raios,general,masc.
+denoise,redução de ruído,general,fem.
+camera,câmera,general,fem.
+exploded view,vista explodida,general,fem.
+storyboard,storyboard,general,masc.
+transform,transformar,animation,
+trail line,linha de explosão,general,fem.; from a component to where it came from; see toolpath
+drawing,desenho,general,"masc.; the technical drawing on paper. Never ""esboço"" (= sketch)"
+drawing sheet,folha de desenho,general,fem.
+title block,bloco de título,general,"masc.; ABNT says ""legenda"", which is the legend of the results here"
+border,moldura,general,fem.; of the sheet
+base view,vista base,general,"fem.; FreeCAD has ""Vista de base"""
+projected view,vista projetada,general,fem.
+section view,vista de seção,general,fem.
+detail view,vista de detalhe,general,"fem.; FreeCAD's ""Visão Detalhada"": views are ""vistas"" here"
+break view,vista interrompida,general,fem.; the middle of a long part left out
+hidden lines,linhas ocultas,general,fem.
+center mark,marca de centro,general,fem.
+bill of materials,lista de materiais,BOM,fem.; short: BOM
+balloon,balão,general,"masc., plural ""balões"""
+parts list,lista de peças,general,fem.
+tolerance,tolerância,general,fem.
+surface finish,acabamento superficial,general,masc.
+datum,datum,general,"masc.; used by GD&T people in Brazil; ""referência"" would clash with reference dimension"
+leader,linha de chamada,general,fem.
+annotation,anotação,general,fem.
+simulation,simulação,general,fem.
+study,estudo,general,masc.
+static stress,tensão estática,general,fem.
+modal frequencies,frequências modais,general,fem.
+buckling,flambagem,general,fem.
+thermal,térmico,general,agrees with its noun
+nonlinear,não linear,general,no hyphen
+event simulation,simulação de eventos,general,fem.
+injection molding,moldagem por injeção,general,fem.
+load,carga,general,"fem.; FreeCAD's ""Carregar"" is to load a file"
+force,força,general,fem.
+pressure,pressão,general,fem.
+moment,momento,general,masc.
+bearing load,carga de mancal,general,fem.
+gravity,gravidade,general,fem.
+support / constraint,apoio / restrição,simulation,masc. / fem.
+pinned,pinado,general,agrees with its noun; a round face held on a pin
+frictionless,sem atrito,general,
+mesh,malha,simulation,fem.
+element,elemento,general,masc.
+node,nó,general,"masc., plural ""nós"""
+stress,tensão,general,"fem.; never ""estresse""; see strain"
+von Mises stress,tensão de von Mises,general,fem.
+strain,deformação específica,general,"fem.; ""deformação"" alone is the group DEFORMATION"
+displacement,deslocamento,general,"masc.; only here, never for offset"
+safety factor,fator de segurança,general,masc.
+reaction force,força de reação,general,fem.
+yield strength,limite de escoamento,general,masc.
+tensile strength,limite de resistência à tração,general,masc.
+Young's modulus,módulo de Young,general,masc.
+Poisson's ratio,coeficiente de Poisson,general,masc.
+density,densidade,general,fem.
+shape optimization,otimização de forma,general,fem.
+generative design,design generativo,general,masc.; the established name; elsewhere design = projeto
+preserve geometry,geometria a preservar,general,fem.
+obstacle geometry,geometria de obstáculo,general,fem.
+manufacture,manufatura,general,fem.; the workspace; the electronics group MANUFACTURING is FABRICAÇÃO
+setup,setup,general,"masc.; the machinist's word. FreeCAD's ""Configurar"" would clash with Settings (Configurações). Only in machining; the SETUP of simulation, plastic and render is PREPARAÇÃO"
+stock,material bruto,general,"masc.; FreeCAD has ""Bruto"", and ""Padrão"" by mistake"
+toolpath,trajetória da ferramenta,general,"fem.; see path (caminho), trail line"
+tool library,biblioteca de ferramentas,general,fem.
+end mill,fresa de topo,general,fem.
+feed rate,velocidade de avanço,general,"fem.; FreeCAD's ""Taxa de alimentação"" is not a machining term"
+spindle speed,rotação do fuso,general,"fem.; FreeCAD's ""Velocidade do eixo"" could be any axis"
+stepover,passo lateral,general,masc.
+stepdown,passo vertical,general,masc.
+roughing,desbaste,general,masc.
+finishing,acabamento,general,masc.
+facing,faceamento,general,masc.
+contour,contorno,general,masc.
+pocket,bolsão,general,"masc., plural ""bolsões""; FreeCAD's ""Perfuração"" is drilling"
+drilling,furação,general,"fem.; FreeCAD's ""Perfuração"" is for rock and wells"
+post processor,pós-processador,general,masc.
+G-code,código G,general,"masc.; what machinists in Brazil say; FreeCAD's ""G-Código"" is not used"
+electronics,eletrônica,general,fem.
+schematic,esquemático,general,masc.
+PCB / board,PCB / placa,general,"fem. (a PCB, a placa)"
+netlist / net,netlist / rede,general,"fem.; net = rede; ""malha"" is a mesh"
+footprint,footprint,general,masc.; as KiCad users say
+symbol,símbolo,schematic,masc.
+pad,pad,general,"masc.; FreeCAD's ""Preencher"" is the PartDesign command. ""Ilha"" is an older word"
+via,via,general,fem.
+trace / track,trilha,general,fem.; one word for both
+copper pour,preenchimento de cobre,general,masc.
+airwire,fio aéreo,general,masc.; the line of a net not yet routed
+silkscreen,serigrafia,general,fem.
+solder mask,máscara de solda,general,fem.
+design rule check,verificação de regras de projeto,DRC,fem.; short: DRC
+electrical rule check,verificação de regras elétricas,ERC,fem.; short: ERC
+bolt,parafuso passante,general,masc.; goes through and takes a nut; Portuguese has one word for bolt and screw
+screw,parafuso,general,masc.
+nut,porca,general,fem.
+washer,arruela,general,fem.
+insert,inserto roscado,threaded,"masc.; FreeCAD's ""Inserir"" is the verb"
+nozzle,bico,general,masc.; of a 3D printer
+layer height,altura de camada,general,fem.
+slicer,fatiador,general,masc.
+3D print,impressão 3D,general,fem.; verb: imprimir em 3D
+export,exportar,general,"verb, for the command"
+import,importar,general,
+design,projeto,a file,"masc.; the user's file; see drawing (desenho), generative design"
+version,versão,general,"fem., plural ""versões"""
+save,salvar,general,"never ""guardar"" (European)"
+recover,recuperar,general,
+autosave,salvamento automático,general,masc.
+recent designs,projetos recentes,general,masc.
+project folder,pasta de projetos,general,fem.; the folder that holds the designs (Portuguese has one word for design and project)
+cloud place,local na nuvem,general,masc.
+preferences,preferências,general,fem.
+shortcut,atalho,general,masc.
+command,comando,general,masc.
+search,pesquisar,general,noun: pesquisa; see Find (Localizar)
+tooltip,dica de ferramenta,general,"fem.; FreeCAD's ""Aresta da ferramenta"" is wrong"
+dialog,caixa de diálogo,general,fem.
+OK,OK,general,
+Cancel,Cancelar,general,
+Apply,Aplicar,general,
+Close,Fechar,general,
+Delete,Excluir,general,"gone for good; Remove = Remover, Erase = Apagar"
+Rename,Renomear,general,
+Undo,Desfazer,general,
+Redo,Refazer,general,
+Edit,Editar,general,
+Show,Mostrar,general,see DISPLAY (Exibição)
+Hide,Ocultar,general,
+isolate,isolar,general,
+opacity,opacidade,general,fem.
+section analysis,análise de seção,general,fem.
+measure,medir,general,
+center of mass,centro de massa,general,masc.
+zebra analysis,análise de zebra,general,fem.
+curvature comb,pente de curvatura,general,masc.
+draft analysis,análise de inclinação,general,fem.
+undercut,contrassaída,general,"fem.; a place that catches in the mould; ""rebaixo"" is the counterbore"
+view cube,cubo de vistas,general,masc.
+orbit,orbitar,general,noun: órbita (fem.)
+pan,panorâmica,general,"fem.; FreeCAD's ""Arrastar vista (pan)"" is an explanation"
+zoom,zoom,general,"masc.; FreeCAD's ""Ampliar"" only means larger"
+fit,enquadrar,general,"everything into the window; FreeCAD's ""Ajustar"" is too vague"
+grid,grade,general,fem.
+snap,atração,general,"fem.; verb: atrair. Not snap fit (encaixe rápido), Align (alinhar)"
+laser pointer,ponteiro laser,VR,masc.
+headset,óculos de VR,general,"masc. plural (os óculos); ""headset"" in Brazil is a headphone with a microphone"
+controller,controle,VR,masc.
+AI connector,conector de IA,general,masc.; AI = IA
+chat,chat,general,masc.
+update,atualizar,general,noun: atualização (fem.)
+installer,instalador,general,masc.
+error,erro,general,masc.
+warning,aviso,general,masc.
+could not be computed,não foi possível calcular,general,"goes before the thing: ""Não foi possível calcular {name}."""
+self-intersecting,com autointerseção,general,does not change with gender; noun: autointerseção
+watertight,estanque,general,a mesh without holes
+boundary edge,aresta de contorno,general,fem.; an edge with a face on one side only
+triangle,triângulo,general,masc.
+Create Callout,Criar texto explicativo,menu ANNOTATION,"a note pinned to a component; ""linha de chamada"" is the leader"
+Auto Explode: All Levels,Explosão automática: todos os níveis,ANIM_MARKING_LIST,
+Manual Explode,Explosão manual,ANIM_MARKING_LIST,
+New Storyboard,Novo storyboard,ANIM_MARKING_LIST,
+Look At,Ver de frente,turn the view straight onto a face,"turns the view straight onto a face; ""Olhar para"" says too little"
+Set Orbit Center,Definir centro de órbita,ANIM_MARKING_LIST,
+Reset Orbit Center,Redefinir centro de órbita,ANIM_MARKING_LIST,back to the default
+Repeat,Repetir,ANIM_MARKING_MENU,
+Transform Components,Transformar componentes,ANIM_MARKING_MENU,
+Show/Hide,Mostrar/Ocultar,ANIM_MARKING_MENU,
+Auto Explode: One Level,Explosão automática: um nível,ANIM_MARKING_MENU,
+Restore Home,Restaurar posição inicial,ANIM_MARKING_MENU,of components in an animation; see Home (Início)
+Publish Video,Publicar vídeo,ANIM_MARKING_MENU,
+PUBLISH,PUBLICAR,ribbon group,
+VIEW,VISTA,ribbon group,
+ASSEMBLE,MONTAR,ribbon group,
+Joint Origin,Origem de junta,menu ASSEMBLE,
+Rigid Group,Grupo rígido,menu ASSEMBLE,
+Tangent Relationship,Relação de tangência,menu ASSEMBLE,
+Duplicate With Joints,Duplicar com juntas,menu ASSEMBLE,
+Motion Link,Vínculo de movimento,menu ASSEMBLE,
+Enable Contact Sets,Ativar conjuntos de contatos,menu ASSEMBLE,
+Enable All Contact,Ativar todos os contatos,menu ASSEMBLE,
+Disable Contact,Desativar contatos,menu ASSEMBLE,
+New Contact Set,Novo conjunto de contatos,menu ASSEMBLE,
+Motion Study,Estudo de movimento,menu ASSEMBLE,
+Capture Position,Capturar posição,menu ASSEMBLE,
+Revert Position,Reverter posição,menu ASSEMBLE,
+2D,2D,ribbon group,
+2D Adaptive Clearing,Desbaste adaptativo 2D,menu 2D,"FreeCAD's ""Adaptável"" (adaptable) is not the machining word"
+2D Pocket,Bolsão 2D,menu 2D,
+2D Contour,Contorno 2D,menu 2D,
+Trace,Traçado,machining: the tool follows a curve,"masc.; the tool follows a curve; an electronics trace is ""trilha"""
+Bore,Fresamento helicoidal,machining: widen a hole with a helix,"masc.; an end mill going down in a helix. ""Mandrilamento"" is work with a boring bar: the drilling cycle Boring"
+Circular,Circular,machining: mill round a hole,
+Engrave,Gravação,machining: cut lettering or lines,fem.; see Emboss (Relevo)
+2D Chamfer,Chanfro 2D,menu 2D,
+3D,3D,ribbon group,
+Adaptive Clearing,Desbaste adaptativo,menu 3D,
+Pocket Clearing,Desbaste de bolsão,menu 3D,
+Scallop,Crista constante,machining: finishing with an even ridge height,passes with an even ridge height between them
+Pencil,Limpeza de cantos,machining: one pass along inner corners,"one pass along inner corners; the literal ""lápis"" would be read as a drawing pencil"
+Spiral,Espiral,machining: finishing passes in a spiral,
+Radial,Radial,machining: passes out from a centre (also: across the axis of a pin),
+ACTIONS,AÇÕES,ribbon group,
+Generate,Gerar,machining: make the toolpaths,
+Simulate,Simular,menu ACTIONS,
+Post Process,Pós-processar,menu ACTIONS,
+NC Program,Programa NC,menu ACTIONS,
+Setup Sheet,Folha de setup,menu ACTIONS,"FreeCAD's ""Planilha de Configuração"": see setup"
+Drill,Furação,machining: the drilling operation,"fem.; a noun, as the other operations; same word as drilling. The tool is a ""broca"""
+MANAGE,GERENCIAR,ribbon group,"FreeCAD also has ""Administrar"""
+New Setup,Novo setup,CAM_MARKING_MENU,
+CONFIGURE,VARIANTES,ribbon group,"""CONFIGURAR"" would be read as changing settings; see Configuration Table"
+Create Configured Design,Criar projeto com variantes,menu CONFIGURE,see Configuration Table
+Configuration Table,Tabela de variantes,menu CONFIGURE,"A configuration is a variant of the design; ""configurações do projeto"" would be read as design settings. Settings = Configurações"
+Export Configurations,Exportar variantes,menu CONFIGURE,see Configuration Table
+CONSTRUCT,CONSTRUIR,ribbon group,
+User Coordinate System,Sistema de coordenadas do usuário,menu CONSTRUCT,
+Offset Plane,Plano de offset,menu CONSTRUCT,
+Plane at Angle,Plano em ângulo,menu CONSTRUCT,
+Tangent Plane,Plano tangente,menu CONSTRUCT,
+Midplane,Plano médio,menu CONSTRUCT,
+Plane Tangent to Face at Point,Plano tangente à face em um ponto,menu CONSTRUCT,
+Plane Through Two Edges,Plano por duas arestas,menu CONSTRUCT,
+Plane Through Three Points,Plano por três pontos,menu CONSTRUCT,
+Plane Along Path,Plano ao longo do caminho,menu CONSTRUCT,
+Axis Through Cylinder/Cone/Torus,Eixo por cilindro/cone/toro,menu CONSTRUCT,
+Axis Perpendicular to Face at Point,Eixo perpendicular à face em um ponto,menu CONSTRUCT,
+Axis Through Two Planes,Eixo por dois planos,menu CONSTRUCT,
+Axis Through Two Points,Eixo por dois pontos,menu CONSTRUCT,
+Axis Through Edge,Eixo pela aresta,menu CONSTRUCT,
+Point at Vertex,Ponto no vértice,menu CONSTRUCT,
+Point Through Two Edges,Ponto por duas arestas,menu CONSTRUCT,
+Point Through Three Planes,Ponto por três planos,menu CONSTRUCT,
+Point at Center of Circle/Sphere/Torus,Ponto no centro de círculo/esfera/toro,menu CONSTRUCT,
+Point at Edge and Plane,Ponto na aresta e no plano,menu CONSTRUCT,
+Point Along Path,Ponto ao longo do caminho,menu CONSTRUCT,
+CREATE,CRIAR,ribbon group,
+Auxiliary View,Vista auxiliar,menu CREATE,
+Create Sketch,Criar esboço,menu CREATE,
+Breakout Section View,Vista de corte parcial,menu CREATE,"""corte parcial"" is the ABNT term"
+DIMENSIONS,COTAS,ribbon group,see dimension
+Linear Dimension,Cota linear,menu DIMENSIONS,
+Aligned Dimension,Cota alinhada,menu DIMENSIONS,
+Angular Dimension,Cota angular,menu DIMENSIONS,
+Radius Dimension,Cota de raio,menu DIMENSIONS,
+Diameter Dimension,Cota de diâmetro,menu DIMENSIONS,
+Arc Length Dimension,Cota de comprimento de arco,menu DIMENSIONS,
+Ordinate Dimension,Cota por coordenadas,menu DIMENSIONS,all from one origin
+Baseline Dimension,Cota em paralelo,menu DIMENSIONS,the ABNT name: all from one line
+Chain Dimension,Cota em cadeia,menu DIMENSIONS,
+Arrange Dimensions,Organizar cotas,menu DIMENSIONS,
+Edit Dimension,Editar cota,menu DIMENSIONS,
+Print,Imprimir,menu EXPORT,on paper; see 3D print
+Export PDF,Exportar PDF,menu EXPORT,
+Export DXF,Exportar DXF,menu EXPORT,
+Export DWG,Exportar DWG,menu EXPORT,
+Export CSV,Exportar CSV,menu EXPORT,
+GEOMETRY,GEOMETRIA,ribbon group,
+Center Mark Pattern,Padrão de marcas de centro,menu GEOMETRY,
+Edge Extension,Extensão de arestas,menu GEOMETRY,
+Move,Mover,DRAWING_MARKING_LIST,
+Text,Texto,DRAWING_MARKING_MENU,
+MODIFY,MODIFICAR,ribbon group,
+Edit View,Editar vista,menu MODIFY,
+Title Block Layout,Layout do bloco de título,menu MODIFY,
+Document Settings,Configurações do documento,menu MODIFY,
+Rotate,Rotacionar,menu MODIFY,"see Revolve (Revolução), Flip (Virar)"
+SYMBOLS,SÍMBOLOS,ribbon group,
+Surface Texture,Rugosidade superficial,menu SYMBOLS,"the roughness symbol; ""textura"" is a picture on a face"
+Feature Control Frame,Quadro de tolerância geométrica,menu SYMBOLS,
+Datum Identifier,Identificador de datum,menu SYMBOLS,
+Welding Symbol,Símbolo de solda,menu SYMBOLS,
+Revision Marker,Marcador de revisão,menu SYMBOLS,
+Revision Cloud,Nuvem de revisão,menu SYMBOLS,
+TABLES,TABELAS,ribbon group,
+Table,Tabela,menu TABLES,
+Bend Table,Tabela de dobras,menu TABLES,
+Hole Table,Tabela de furos,menu TABLES,
+Revision Table,Tabela de revisões,menu TABLES,
+Renumber,Renumerar,menu TABLES,
+Align Balloons,Alinhar balões,menu TABLES,
+Hole and Thread Note,Nota de furo e rosca,menu TEXT,
+Bend Note,Nota de dobra,menu TEXT,
+PCB Hole,Furo da PCB,menu CREATE,
+Create Enclosure from Board,Criar gabinete a partir da placa,menu CREATE,
+Move Component,Mover componente,menu MODIFY,
+Flip Component,Virar componente,menu MODIFY,to the other side of the board
+PCB,PCB,ribbon group,fem. (a PCB)
+New Electronics Design,Novo projeto eletrônico,menu PCB,
+Import Electronics,Importar eletrônica,menu PCB,
+Export KiCad Project,Exportar projeto do KiCad,menu PCB,
+2D PCB,PCB 2D,menu PCB,
+Push to 2D PCB,Enviar para a PCB 2D,menu PCB,
+Link to 2D PCB,Vincular à PCB 2D,menu PCB,
+3D PCB Settings,Configurações da PCB 3D,menu PCB,
+Re-associate Derived Outline,Reassociar contorno derivado,menu PCB,
+CONNECT,CONECTAR,ribbon group,"FreeCAD's ""Connectar"" is a spelling error"
+Add Part,Adicionar peça,menu CONNECT,
+New Variant,Nova variante de montagem,menu CONNECT,"electronics: which parts are fitted on the board; ""variante"" alone is a configuration of a design"
+Prefix,Prefixo,menu CONNECT,
+Attribute,Atributo,electronics: further fields of a part,
+Create New Component,Criar novo componente,menu CREATE,in an electronics library; see New Component
+Create New Symbol,Criar novo símbolo,menu CREATE,
+Create New Footprint,Criar novo footprint,menu CREATE,
+Create New Package,Criar novo encapsulamento,menu CREATE,
+Package Generator,Gerador de encapsulamentos,menu CREATE,
+SMD Pad,Pad SMD,menu FOOTPRINT,
+SMD Pad Array,Matriz de pads SMD,menu FOOTPRINT,
+PTH Pad,Pad PTH,menu FOOTPRINT,
+PTH Pad Array,Matriz de pads PTH,menu FOOTPRINT,
+Hole,Furo,electronics: a hole in the board; also the solid feature,"never ""buraco"""
+PACKAGE,ENCAPSULAMENTO,ribbon group: an electronic part's case,the case of an electronic part
+Align Package,Alinhar encapsulamento,menu PACKAGE,
+Finish,Concluir,leave the editing mode,"leaves an edit mode; machining's finishing is ""acabamento"""
+Pin,Pino,of an electronic part; also the simulation constraint,
+Pin Array,Matriz de pinos,menu SYMBOL,
+DOCUMENT,DOCUMENTO,ribbon group,
+Line,Linha,menu DOCUMENT,
+Rectangle,Retângulo,menu DOCUMENT,
+Polygon Shape,Forma poligonal,menu DOCUMENT,"a filled area; the sketch polygon is ""polígono"""
+LIBRARY,BIBLIOTECA,ribbon group,
+Open Library Manager,Abrir gerenciador de bibliotecas,menu LIBRARY,
+Update Design from All Libraries,Atualizar projeto com todas as bibliotecas,menu LIBRARY,
+MANUFACTURING,FABRICAÇÃO,ribbon group,the board's production files; the workspace is Manufatura
+CAM Preview,Pré-visualização CAM,menu MANUFACTURING,
+CAM Processor,Processador CAM,menu MANUFACTURING,
+"Export Gerber, NC Drill, Assembly and Drawing Outputs","Exportar arquivos Gerber, de furação NC, de montagem e de desenho",menu MANUFACTURING,
+Export ODB++,Exportar ODB++,menu MANUFACTURING,
+Pick-and-Place List,Lista de pick-and-place,menu MANUFACTURING,the machine's usual name in Brazil too
+Flip,Virar,electronics: to the other side,"FreeCAD's ""Girar"" would clash with Rotate; Invert is Inverter"
+Align Left,Alinhar à esquerda,menu MODIFY,
+Align Right,Alinhar à direita,menu MODIFY,
+Align Top,Alinhar ao topo,menu MODIFY,"""alinhar acima"" would mean to place it above"
+Align Bottom,Alinhar à base,menu MODIFY,"""alinhar abaixo"" would mean to place it below"
+Align in a Column,Alinhar em coluna,menu MODIFY,
+Align in a Row,Alinhar em linha,menu MODIFY,
+Distribute Across,Distribuir na horizontal,menu MODIFY,
+Distribute Down,Distribuir na vertical,menu MODIFY,
+Array,Matriz,electronics: copies in rows or round a point,copies on a board; in 3D and sketches: Pattern (Padrão)
+Name,Nome,electronics: the name of a part or net,
+Replace,Substituir,menu MODIFY,
+Miter,Chanfrar canto,electronics: cut or round the corner of a trace or wire,cuts or rounds the corner of a wire or trace; the solid's chamfer is Chanfro
+Optimize,Otimizar,menu MODIFY,
+Slice,Seccionar,electronics: cut traces in two,"cuts traces in two; see Cut (Cortar), Split (Dividir)"
+PLACE,POSICIONAR,ribbon group: put parts on the board,
+Board Shape,Forma da placa,menu PLACE,"the command; ""contorno da placa"" is Board Outline, the line itself"
+Lock,Bloquear,electronics: a part cannot be moved,
+Lock All,Bloquear tudo,menu PLACE,
+Copper Pour from Outline,Preenchimento de cobre pelo contorno,menu COPPER POUR,
+Copper Pour Cutout,Recorte do preenchimento de cobre,menu COPPER POUR,
+QUICK ROUTE,ROTEAMENTO RÁPIDO,ribbon group,
+QuickRoute Airwire,Roteamento rápido: fio aéreo,menu QUICK ROUTE,
+QuickRoute Signal,Roteamento rápido: sinal,menu QUICK ROUTE,
+QuickRoute Multiple,Roteamento rápido: vários,menu QUICK ROUTE,
+QuickRoute Guided,Roteamento rápido: guiado,menu QUICK ROUTE,
+QuickRoute Smooth,Roteamento rápido: suavizar,menu QUICK ROUTE,
+Autorouter,Roteador automático,menu QUICK ROUTE,
+ROUTE,ROTEAR,ribbon group,
+Route Manual,Rotear manualmente,menu ROUTE,
+Route Differential Pair,Rotear par diferencial,menu ROUTE,
+Route Multiple,Rotear vários,menu ROUTE,
+Via Stitching,Costura de vias,menu ROUTE,
+Fanout Device,Fanout do componente,menu ROUTE,
+Fanout Signal,Fanout do sinal,menu ROUTE,
+Meander,Meandro,menu ROUTE,
+Ratsnest,Fios aéreos (ratsnest),menu ROUTE,"all airwires worked out anew; one of them is a ""fio aéreo"""
+RULES,REGRAS,ribbon group,
+Design Rules,Regras de projeto,menu RULES,
+DRC,DRC,menu RULES,
+Errors,Erros,menu RULES,
+Net Classes,Classes de rede,menu RULES,
+Layer Stack Manager,Gerenciador de empilhamento de camadas,menu RULES,
+Design Preferences,Preferências de projeto,menu RULES,
+SELECT,SELECIONAR,ribbon group,"FreeCAD has the imperative ""Selecione"""
+Info,Informações,electronics: what is chosen,
+Grid Settings,Configurações da grade,menu SELECT,
+Display Layers,Exibir camadas,menu SELECT,
+View from Below,Ver por baixo,menu SELECT,
+SWITCH,ALTERNAR,ribbon group: go to the other document,
+Switch to Schematic Document,Alternar para o esquemático,menu SWITCH,
+Push to 3D PCB,Enviar para a PCB 3D,menu SWITCH,
+Push to 3D PCB with Options,Enviar para a PCB 3D com opções,menu SWITCH,
+Update from Schematic,Atualizar a partir do esquemático,menu SWITCH,
+Reference a PCB,Referenciar uma PCB,menu SWITCH,
+UNROUTE,DESROTEAR,ribbon group: take traces away,
+Ripup,Remover trilhas,menu UNROUTE,takes routed traces away; the airwires come back
+Ripup Connected,Remover trilhas conectadas,menu UNROUTE,
+Ripup Part to Part,Remover trilhas entre peças,menu UNROUTE,
+Ripup All,Remover todas as trilhas,menu UNROUTE,
+AUTOMATE,AUTOMATIZAR,ribbon group,
+Run ULP,Executar ULP,menu AUTOMATE,
+Run Script,Executar script,menu AUTOMATE,
+Net,Rede,electronics,fem.
+Label,Rótulo,electronics: shows a net's name,
+Junction,Junção,menu CONNECT,electrical; see joint (junta)
+No Connect,Sem conexão,menu CONNECT,
+Net Breakout,Derivar redes,menu CONNECT,short named nets on the open pins of a part
+Bus,Barramento,menu CONNECT,
+Bus Breakout,Derivar barramento,menu CONNECT,
+Module,Módulo,electronics: a box with its own page; also of a gear,also of a gear
+Port,Porta,electronics: leads a net out of a module,
+Pin Swap,Trocar pinos,menu MODIFY,
+Gate Swap,Trocar portas lógicas,menu MODIFY,"""lógicas"" keeps gate apart from Port (Porta)"
+Renumber Designators,Renumerar designadores,menu MODIFY,
+Place Component,Posicionar componente,menu PLACE,
+Insert Electronic Design,Inserir projeto eletrônico,menu PLACE,
+Add Model,Adicionar modelo,menu SIMULATE,
+Voltage Probe,Ponta de prova de tensão,menu SIMULATE,"voltage is ""tensão elétrica"" where stress could be meant"
+Phase Probe,Ponta de prova de fase,menu SIMULATE,
+Source Setup,Definir fonte,menu SIMULATE,a signal or power source
+Switch to PCB Document,Alternar para a PCB,menu SWITCH,
+3D PCB,PCB 3D,menu SWITCH,
+Reference a Schematic,Referenciar um esquemático,menu SWITCH,
+VALIDATE,VALIDAR,ribbon group,
+ERC,ERC,menu VALIDATE,
+Class,Classe,electronics: puts a net into a net class,
+Home,Início,the start screen,"the start screen; ""start"" of a feature is also ""início"", never side by side"
+New Design,Novo projeto,FILE_MENU,
+New Drawing,Novo desenho,FILE_MENU,
+New Drawing From Animation,Novo desenho a partir da animação,FILE_MENU,
+New Drawing Template,Novo modelo de desenho,FILE_MENU,template = modelo de ...
+Open,Abrir,FILE_MENU,
+Upload,Enviar arquivos,FILE_MENU,copies files into the folder shown
+Recover Documents,Recuperar documentos,FILE_MENU,
+Save As,Salvar como,FILE_MENU,
+Save As Latest,Salvar como versão mais recente,FILE_MENU,"the older version that is open becomes the newest; ""versão"" must be said"
+Version History,Histórico de versões,FILE_MENU,
+Export Everything,Exportar tudo,FILE_MENU,
+Capture Image,Capturar imagem,FILE_MENU,
+Insert Mesh,Inserir malha,FILE_MENU,
+Insert STEP,Inserir STEP,FILE_MENU,
+Insert SVG,Inserir SVG,FILE_MENU,
+Insert DXF,Inserir DXF,FILE_MENU,
+Canvas,Imagem de referência,a reference picture on a plane,a picture on a plane to draw over; see Decal (Decalque)
+Insert Design,Inserir projeto,FILE_MENU,
+Project and Recovery Settings,Configurações de pastas e recuperação,FILE_MENU,"here ""project"" is the project folder"
+Connect a Cloud or NAS,Conectar uma nuvem ou um NAS,FILE_MENU,
+AI Panel,Painel de IA,FILE_MENU,
+Add an AI App,Adicionar um aplicativo de IA,FILE_MENU,
+AI Activity,Atividade da IA,FILE_MENU,
+AI Chat,Chat com a IA,FILE_MENU,
+FreeCAD Tools,Ferramentas do FreeCAD,FILE_MENU,
+Show Data Panel,Mostrar painel de dados,FILE_VIEW_MENU,
+Show Browser,Mostrar navegador,FILE_VIEW_MENU,
+Show Text Commands,Mostrar comandos de texto,FILE_VIEW_MENU,
+Show Navigation Bar,Mostrar barra de navegação,FILE_VIEW_MENU,
+Show ViewCube,Mostrar cubo de vistas,FILE_VIEW_MENU,
+Show Timeline,Mostrar linha do tempo,FILE_VIEW_MENU,
+Reset to Default Layout,Restaurar layout padrão,FILE_VIEW_MENU,
+FINISH FLAT PATTERN,CONCLUIR PLANIFICAÇÃO,ribbon group,
+FINISH SKETCH,CONCLUIR ESBOÇO,ribbon group,
+Finish with AutoConstrain,Concluir com restrições automáticas,menu FINISH SKETCH,
+Toggle Construction,Alternar construção,menu FINISH SKETCH,
+Export STEP,Exportar STEP,menu EXPORT,
+Edit Flat Pattern,Editar planificação,menu MODIFY,
+Box,Caixa,menu CREATE,
+Cylinder,Cilindro,menu CREATE,
+Sphere,Esfera,menu CREATE,
+Quadball,Esfera de quadriláteros,menu CREATE,a ball of four-sided faces; see Sphere
+Pipe,Tubo,menu CREATE,"FreeCAD's ""Tubulação"" is a piping system"
+Wrap Mesh,Envolver malha,menu CREATE,
+FINISH FORM,CONCLUIR FORMA LIVRE,ribbon group,
+Cancel Form,Cancelar forma livre,menu FINISH FORM,
+Bridge,Ponte,form: faces between two openings,
+Fill Hole,Preencher furo,FORM_MARKING_LIST,"FreeCAD has ""Preencher o buraco""; hole = furo"
+Show as Box,Mostrar como caixa,FORM_MARKING_LIST,
+Show Control Frame,Mostrar gaiola de controle,FORM_MARKING_LIST,
+Show Smooth,Mostrar suavizado,FORM_MARKING_LIST,"the smooth form instead of its box; ""mostrar suave"" is not grammatical"
+Insert Edge,Inserir aresta,FORM_MARKING_MENU,
+Edit Form,Editar forma livre,FORM_MARKING_MENU,
+Sculpt,Esculpir,menu MODIFY,
+Insert Point,Inserir ponto,menu MODIFY,
+Merge Edge,Mesclar arestas,menu MODIFY,
+Erase And Fill,Apagar e preencher,menu MODIFY,
+Weld Vertices,Soldar vértices,menu MODIFY,
+UnWeld Edges,Dessoldar arestas,menu MODIFY,
+UnCrease,Remover vinco,menu MODIFY,
+Bevel Edge,Biselar aresta,menu MODIFY,splits an edge of a form into two; see Chamfer (Chanfro)
+Slide Edge,Deslizar aresta,menu MODIFY,
+Smooth,Suavizar,even out points or faces,
+Cylindrify,Tornar cilíndrico,menu MODIFY,
+Pull,Puxar,form: move onto a target,"FreeCAD leaves ""Pull"""
+Flatten,Achatar,menu MODIFY,"FreeCAD's ""Nivelar"" means to level; not Unfold (Desdobrar)"
+Straighten,Endireitar,menu MODIFY,
+Match,Corresponder,form: an open rim onto a curve,an open rim onto a curve; not Coincident
+Interpolate,Interpolar,menu MODIFY,
+Freeze,Congelar,menu MODIFY,
+UnFreeze,Descongelar,menu MODIFY,
+Mirror - Internal,Espelhar - Simetria interna,menu SYMMETRY,the adjective needs its noun; Interna alone does not agree with Espelhar
+Circular - Internal,Circular - Simetria interna,menu SYMMETRY,as Mirror - Internal
+Mirror - Duplicate,Espelhar - Duplicar,menu SYMMETRY,
+Circular - Duplicate,Circular - Duplicar,menu SYMMETRY,
+Clear Symmetry,Limpar simetria,menu SYMMETRY,
+Isolate Symmetry,Isolar simetria,menu SYMMETRY,
+UTILITIES,UTILITÁRIOS,ribbon group,
+Display Mode,Modo de exibição,menu UTILITIES,"FreeCAD has ""Modo de visualização""; Display = exibição everywhere"
+Control Frame,Gaiola de controle,form: the cage round the smooth body,the cage round a form; the GD&T one is Quadro de tolerância geométrica
+Clay Analysis,Análise em argila,menu UTILITIES,the form shown like clay
+Repair Body,Reparar corpo,menu UTILITIES,
+Make Uniform,Uniformizar,menu UTILITIES,
+Convert,Converter,menu UTILITIES,
+Enable Better Performance,Ativar melhor desempenho,menu UTILITIES,
+CONDITIONS,CONDIÇÕES,ribbon group,
+Structural Constraints,Restrições estruturais,menu CONDITIONS,
+Structural Loads,Cargas estruturais,menu CONDITIONS,
+New Load Case,Novo caso de carga,menu CONDITIONS,
+CRITERIA,CRITÉRIOS,ribbon group,
+Objective,Objetivo,menu CRITERIA,
+Ways of Making,Métodos de fabricação,menu CRITERIA,
+EXPLORE,EXPLORAR,ribbon group,
+Pre-check,Verificação prévia,menu GENERATE,
+Study Materials,Materiais do estudo,GEN_MARKING_LIST,
+Preview Space,Pré-visualizar espaço,GEN_MARKING_LIST,
+Keep,Manter,generative design: must stay,see Preserve (preservar)
+Avoid,Evitar,generative design: must stay free,
+MATERIALS,MATERIAIS,ribbon group,
+Manage Physical Materials,Gerenciar materiais físicos,menu MATERIALS,
+DESIGN SPACE,ESPAÇO DE PROJETO,ribbon group,
+Starting Shape,Forma inicial,menu DESIGN SPACE,
+New Study,Novo estudo,menu STUDY,
+Study Settings,Configurações do estudo,menu STUDY,
+Decal,Decalque,a picture on a face,
+Insert Component,Inserir componente,menu INSERT,
+Insert Derive,Inserir derivado,menu INSERT,
+Hardware...,Peças padronizadas...,menu INSERT,"screws, bearings, O-rings; ""ferragens"" is for doors and furniture"
+Insert Catalogue Part...,Inserir peça de catálogo...,menu INSERT,
+My Library...,Minha biblioteca...,menu INSERT,
+INSPECT,INSPECIONAR,ribbon group,
+Curvature Comb Analysis,Análise de pente de curvatura,menu INSPECT,
+Curvature Map Analysis,Análise de mapa de curvatura,menu INSPECT,
+Isocurve Analysis,Análise de isocurvas,menu INSPECT,
+Accessibility Analysis,Análise de acessibilidade,menu INSPECT,
+Minimum Radius Analysis,Análise de raio mínimo,menu INSPECT,
+Environmental Map Analysis,Análise de mapa de ambiente,menu INSPECT,
+Display Component Colors,Exibir cores dos componentes,menu INSPECT,
+Component Color Swatch,Amostras de cores dos componentes,menu INSPECT,
+Display Mesh Face Groups,Exibir grupos de faces da malha,menu INSPECT,
+Properties,Propriedades,menu INSPECT,
+Show All,Mostrar tudo,MARKING_LIST,
+Find in Browser,Localizar no navegador,MARKING_LIST,
+Find in Window,Localizar na janela,MARKING_LIST,
+Select Other,Selecionar outro,MARKING_LIST,
+Convert Mesh,Converter malha,menu CONVERT,
+Tessellate,Tesselar,menu CREATE,
+Create Mesh Section Sketch,Criar esboço de seção da malha,menu CREATE,
+FINISH DIRECT EDITING,CONCLUIR EDIÇÃO DIRETA,ribbon group,
+Reverse Normal,Inverter normal,menu MODIFY,
+PREPARE,PREPARAR,ribbon group: prepare a mesh,
+Create Face Group,Criar grupo de faces,menu PREPARE,
+Grow,Ampliar,mesh: a larger selection,the selection by one ring of faces; not Zoom
+Shrink,Encolher,mesh: a smaller selection,the selection by one ring; Reduce is Reduzir
+Invert,Inverter,menu SELECT,
+Expand To Face Group,Expandir até o grupo de faces,menu SELECT,
+Expand To Connected,Expandir até as faces conectadas,menu SELECT,
+Clear Selection,Limpar seleção,menu SELECT,
+Remesh,Recriar malha,menu MODIFY,"not ""refazer"" (= Redo)"
+Reduce,Reduzir,mesh: fewer triangles,fewer triangles
+Plane Cut,Corte por plano,menu MODIFY,
+Scale Mesh,Escalar malha,menu MODIFY,
+Separate,Separar,mesh: into its loose pieces,a mesh into its loose pieces; Split is Dividir
+Direct Edit,Edição direta,menu MODIFY,
+Delete Faces,Excluir faces,menu MODIFY,
+Make Closed Mesh,Fechar malha,menu MODIFY,
+Generate Face Groups,Gerar grupos de faces,menu PREPARE,
+Combine Face Groups,Combinar grupos de faces,menu PREPARE,
+Repair,Reparar,menu PREPARE,"FreeCAD's ""Consertar"" is for household things"
+Constrained Orbit,Órbita restrita,NAV_BAR,
+Free Orbit,Órbita livre,NAV_BAR,
+Zoom Window,Zoom em janela,NAV_BAR,
+Display Settings,Configurações de exibição,NAV_BAR,
+Visual Style,Estilo visual,NAV_BAR,
+Shaded,Sombreado,NAV_BAR,
+Shaded with Hidden Edges,Sombreado com arestas ocultas,NAV_BAR,
+Shaded with Visible Edges Only,Sombreado só com arestas visíveis,NAV_BAR,
+Wireframe,Estrutura de arame,NAV_BAR,"FreeCAD's ""Arame"" is only the wire"
+Wireframe with Hidden Edges,Estrutura de arame com arestas ocultas,NAV_BAR,
+Wireframe with Visible Edges Only,Estrutura de arame só com arestas visíveis,NAV_BAR,
+Theme,Tema,NAV_BAR,
+Photo Booth,Cabine fotográfica,NAV_BAR,
+River Rubicon,River Rubicon,NAV_BAR,name of a picture; stays
+Dark Sky,Céu escuro,NAV_BAR,
+Infinity Pool,Piscina infinita,NAV_BAR,
+Grey Room,Sala cinza,NAV_BAR,
+Tranquility Blue,Azul tranquilo,NAV_BAR,
+Cool Light,Luz fria,NAV_BAR,
+Rim Highlights,Realces de contorno,NAV_BAR,
+Soft Light,Luz suave,NAV_BAR,
+Sharp Highlights,Realces nítidos,NAV_BAR,
+Warm Light,Luz quente,NAV_BAR,
+Effects,Efeitos,NAV_BAR,
+Ground Plane,Plano do chão,NAV_BAR,the floor under the design; ground (a component) is Ancorar
+Ground Shadow,Sombra no chão,NAV_BAR,
+Ground Reflection,Reflexo no chão,NAV_BAR,
+Object Shadow,Sombra do objeto,NAV_BAR,
+Ambient Occlusion,Oclusão de ambiente,NAV_BAR,
+Anti-Aliasing,Suavização de serrilhado,NAV_BAR,
+Object Visibility,Visibilidade dos objetos,NAV_BAR,
+Origins,Origens,NAV_BAR,
+Analysis,Análise,NAV_BAR,
+Joints,Juntas,NAV_BAR,
+Joint Origins,Origens de junta,NAV_BAR,
+Sketches,Esboços,NAV_BAR,
+Construction Planes,Planos de construção,NAV_BAR,
+Construction Axes,Eixos de construção,NAV_BAR,
+Construction Points,Pontos de construção,NAV_BAR,
+Canvases,Imagens de referência,NAV_BAR,
+Mesh Bodies,Corpos de malha,NAV_BAR,
+Orthographic,Ortográfica,NAV_BAR,"agrees with ""projeção/câmera"""
+Perspective,Perspectiva,NAV_BAR,
+Perspective with Ortho Faces,Perspectiva com faces ortográficas,NAV_BAR,
+Ground Plane Offset,Offset do plano do chão,NAV_BAR,
+Enter Full Screen,Entrar em tela cheia,NAV_BAR,
+Grid and Snaps,Grade e atração,NAV_BAR,
+Layout Grid,Grade de layout,NAV_BAR,
+Layout Grid Lock,Bloqueio da grade de layout,NAV_BAR,
+Snap to Grid,Atrair à grade,NAV_BAR,"FreeCAD's ""Alinhar à grade"" would clash with Align"
+Incremental Move,Movimento incremental,NAV_BAR,
+Set Increments,Definir incrementos,NAV_BAR,
+Viewports,Janelas de visualização,NAV_BAR,
+Single View,Vista única,NAV_BAR,
+Two Views Horizontal,Duas vistas na horizontal,NAV_BAR,
+Two Views Vertical,Duas vistas na vertical,NAV_BAR,
+Multiple Views,Várias vistas,NAV_BAR,
+Rectangular Pattern,Padrão retangular,menu CREATE,
+Circular Pattern,Padrão circular,menu CREATE,
+Pattern on Path,Padrão no caminho,menu CREATE,
+Design Advice,Recomendações de projeto,menu INSPECT,
+Rule Fillet,Filete por regra,menu MODIFY,
+Offset Face,Offset de face,menu MODIFY,
+Replace Face,Substituir face,menu MODIFY,
+Split Face,Dividir face,menu MODIFY,
+Split Body,Dividir corpo,menu MODIFY,
+Silhouette Split,Dividir pela silhueta,menu MODIFY,
+Manage Materials,Gerenciar materiais,menu MODIFY,
+Change Parameters,Alterar parâmetros,menu MODIFY,
+Compute All,Recalcular tudo,menu MODIFY,
+Assign Plastic Rule,Atribuir regra de plástico,menu SETUP,
+Manage Plastic Rules,Gerenciar regras de plástico,menu SETUP,
+Data Panel,Painel de dados,QUICK_ACCESS,
+Menu,Menu,QUICK_ACCESS,
+New,Novo,new design,agrees with its noun: Novo/Nova
+IN-CANVAS RENDER,RENDERIZAR NA TELA,ribbon group,"this canvas is the 3D view, not Canvas (Imagem de referência)"
+Lamps,Luminárias,render: lights placed round the design,
+Turntable,Plataforma giratória,render: the design turning once round,"FreeCAD has only ""Plataforma"""
+Texture Map Controls,Controles do mapa de textura,RENDER_MARKING_LIST,
+Scene Settings,Configurações da cena,RENDER_MARKING_MENU,
+Window Selection,Seleção por janela,menu SELECT,
+Freeform Selection,Seleção à mão livre,menu SELECT,"not ""forma livre"" (= form)"
+Paint Selection,Seleção por pincel,menu SELECT,
+Selection Filters,Filtros de seleção,menu SELECT,
+Select Through,Selecionar através,menu SELECT,also takes what is hidden behind
+Bodies,Corpos,menu SELECT,
+Body Faces,Faces de corpos,menu SELECT,
+Body Edges,Arestas de corpos,menu SELECT,
+Body Vertices,Vértices de corpos,menu SELECT,
+Sketch Curves,Curvas de esboço,menu SELECT,
+Sketch Points,Pontos de esboço,menu SELECT,
+Work Geometry,Geometria de construção,menu SELECT,"construction planes, axes and points"
+Components,Componentes,menu SELECT,
+Decals,Decalques,menu SELECT,
+Selection Priority,Prioridade de seleção,menu SELECT,
+Select Body Priority,Prioridade para corpos,menu SELECT,
+Select Face Priority,Prioridade para faces,menu SELECT,
+Select Edge Priority,Prioridade para arestas,menu SELECT,
+Select Component Priority,Prioridade para componentes,menu SELECT,
+Selection Tools,Ferramentas de seleção,menu SELECT,
+Invert Selection,Inverter seleção,menu SELECT,
+Select By Size,Selecionar por tamanho,menu SELECT,
+Select By Boundary,Selecionar por limite,menu SELECT,"inside or outside a box, cylinder or sphere"
+Select All,Selecionar tudo,menu SELECT,
+Component Drag,Arrastar componente,menu SELECT,
+Lofted Flange,Flange com loft,menu CREATE,
+Join by Bend,Unir por dobra,menu CREATE,
+Create Flat Pattern,Criar planificação,menu CREATE,
+Derive,Derivar,bring parts of another design in,
+Corner Closure,Fechamento de canto,menu MODIFY,
+Convert to Sheet Metal,Converter em chapa metálica,menu MODIFY,
+Sheet Metal Rules,Regras de chapa metálica,menu MODIFY,
+COOLING,RESFRIAMENTO,ribbon group,
+Cooling Results,Resultados do resfriamento,menu COOLING,
+DEFORMATION,DEFORMAÇÃO,ribbon group,"how much the bent shape is exaggerated; strain is ""deformação específica"""
+Undeformed,Não deformado,menu DEFORMATION,
+Actual,Real,"result: the real deformation, not exaggerated","FreeCAD's ""Atual"" means current: a false friend"
+Adjusted x 0.5,"Ajustado x 0,5",menu DEFORMATION,decimal comma
+Adjusted,Ajustado,menu DEFORMATION,
+Adjusted x 2,Ajustado x 2,menu DEFORMATION,
+Adjusted x 5,Ajustado x 5,menu DEFORMATION,
+DISPLAY,EXIBIÇÃO,ribbon group: what is shown,"FreeCAD's ""Tela"" is the screen"
+Show Mesh,Mostrar malha,menu DISPLAY,
+Undeformed Model,Modelo não deformado,menu DISPLAY,
+Loads and Constraints,Cargas e restrições,menu DISPLAY,
+FINISH RESULTS,CONCLUIR RESULTADOS,ribbon group,
+Surface Probes,Sondas de superfície,menu INSPECT,
+Show Min/Max,Mostrar mín./máx.,menu INSPECT,
+Slice Plane,Plano de seção,menu INSPECT,shows the inside of a result; Plane Cut is Corte por plano
+Point Probes,Sondas de ponto,menu INSPECT,
+Iso-surface,Isossuperfície,menu INSPECT,
+Heat Curve,Curva de temperatura,menu INSPECT,temperature over the time
+Shake Curve,Curva de vibração,menu INSPECT,
+Step Curve,Curva por etapas,menu INSPECT,
+Solver Data,Dados do solver,menu INSPECT,"""solver"" is what simulation people say"
+Animate,Animar,SIMR_MARKING_MENU,
+Results Details,Detalhes dos resultados,SIMR_MARKING_MENU,
+Report,Relatório,SIMR_MARKING_MENU,
+Create Body,Criar corpo,menu SHAPE OPTIMIZATION,
+Create Mesh Body,Criar corpo de malha,menu SHAPE OPTIMIZATION,
+Shape Criteria,Critérios de forma,menu SHAPE OPTIMIZATION,
+RESULT TOOLS,FERRAMENTAS DE RESULTADO,ribbon group,
+Convergence Plot,Gráfico de convergência,menu RESULT TOOLS,
+Legend Min/Max,Mín./máx. da legenda,menu RESULT TOOLS,
+Compare,Comparar,menu RESULT TOOLS,
+CONSTRAINTS,RESTRIÇÕES,ribbon group,
+Bolt Connector,Conector de parafuso,menu CONSTRAINTS,the short form is clear here
+Rigid Body Connector,Conector de corpo rígido,menu CONSTRAINTS,
+Rigid Bodies,Corpos rígidos,menu CONSTRAINTS,
+Prescribed Translation,Translação prescrita,menu CONSTRAINTS,
+Prescribed Rotation,Rotação prescrita,menu CONSTRAINTS,
+CONTACTS,CONTATOS,ribbon group,
+Automatic Contacts,Contatos automáticos,menu CONTACTS,
+Manual Contacts,Contatos manuais,menu CONTACTS,
+Contact Manager,Gerenciador de contatos,menu CONTACTS,
+Airflow Settings,Configurações do fluxo de ar,menu COOLING,
+DOF View,Vista de graus de liberdade,menu DISPLAY,
+LOADS,CARGAS,ribbon group,"FreeCAD's ""Carregar"" is to load a file"
+Thermal Loads,Cargas térmicas,menu LOADS,
+Injection Locations,Pontos de injeção,menu LOADS,
+Toggle Gravity On/Off,Ativar/desativar gravidade,menu LOADS,
+Linear Global Load,Carga global linear,menu LOADS,
+Angular Global Load,Carga global angular,menu LOADS,
+Point Mass (Auto),Massa pontual (automática),menu LOADS,
+Point Mass (Manual),Massa pontual (manual),menu LOADS,
+Initial Linear Velocity,Velocidade linear inicial,menu LOADS,
+Initial Angular Velocity,Velocidade angular inicial,menu LOADS,
+Drop Test,Teste de queda,menu LOADS,
+Settings,Configurações,simulation: of the study; also in general,"see Preferences, setup; a design's configurations are ""variantes"""
+Local Mesh Control,Controle local de malha,menu MANAGE,
+Load Case Attributes,Atributos do caso de carga,menu MANAGE,
+Process Settings,Configurações do processo,menu MANAGE,
+Generate Mesh,Gerar malha,SIM_MARKING_LIST,
+Solve,Resolver,SIM_MARKING_MENU,
+Preserve Region,Preservar região,menu SHAPE OPTIMIZATION,
+SIMPLIFY,SIMPLIFICAR,ribbon group,
+Replace with Primitives,Substituir por primitivas,menu SIMPLIFY,
+Setup Summary,Resumo da preparação,menu SOLVE,"simulation: what the study holds before it is solved; ""setup"" is only the machining one"
+Solve Configurations,Resolver variantes,menu SOLVE,see Configuration Table
+Job Status,Status das tarefas,menu SOLVE,
+New Simulation Study,Novo estudo de simulação,menu STUDY,
+Fix/Unfix,Fixar/Liberar,menu CONSTRAINTS,same command as fix / unfix
+Horizontal/Vertical,Horizontal/Vertical,menu CONSTRAINTS,
+AutoConstrain,Restrições automáticas,menu CONSTRAINTS,
+Midpoint Line,Linha pelo ponto médio,menu CREATE,
+2-Point Rectangle,Retângulo por 2 pontos,menu CREATE,
+3-Point Rectangle,Retângulo por 3 pontos,menu CREATE,
+Center Rectangle,Retângulo pelo centro,menu CREATE,
+Center Diameter Circle,Círculo por centro e diâmetro,menu CREATE,
+2-Point Circle,Círculo por 2 pontos,menu CREATE,
+3-Point Circle,Círculo por 3 pontos,menu CREATE,
+2-Tangent Circle,Círculo por 2 tangentes,menu CREATE,
+3-Tangent Circle,Círculo por 3 tangentes,menu CREATE,
+3-Point Arc,Arco por 3 pontos,menu CREATE,
+Center Point Arc,Arco pelo centro,menu CREATE,
+Tangent Arc,Arco tangente,menu CREATE,
+Circumscribed Polygon,Polígono circunscrito,menu CREATE,
+Inscribed Polygon,Polígono inscrito,menu CREATE,
+Edge Polygon,Polígono pela aresta,menu CREATE,
+Center to Center Slot,Ranhura de centro a centro,menu CREATE,
+Overall Slot,Ranhura pelo comprimento total,menu CREATE,
+Center Point Slot,Ranhura pelo ponto central,menu CREATE,
+Three Point Arc Slot,Ranhura em arco por três pontos,menu CREATE,
+Center Point Arc Slot,Ranhura em arco pelo ponto central,menu CREATE,
+Fit Point Spline,Spline por pontos de ajuste,menu CREATE,
+Control Point Spline,Spline por pontos de controle,menu CREATE,
+Conic Curve,Curva cônica,menu CREATE,
+Point,Ponto,sketch point,
+Project / Include,Projetar / Incluir,menu CREATE,
+Include 3D Geometry,Incluir geometria 3D,menu CREATE,
+Project to Surface,Projetar na superfície,menu CREATE,
+Spun Profile,Perfil de rotação,menu CREATE,the outline a part sweeps when it spins; not Revolve (Revolução)
+Isoparametric Curve,Curva isoparamétrica,menu CREATE,
+Intersection Curve,Curva de interseção,menu CREATE,
+Fit Curves to Mesh Section,Ajustar curvas à seção da malha,menu CREATE,
+Sketch Dimension,Cota de esboço,menu CREATE,
+Sketch Scale,Escalar esboço,menu MODIFY,
+Create Form,Criar forma livre,menu CREATE,
+Code,Código,a part written as a short program,
+Boundary Fill,Preenchimento de contorno,menu CREATE,a solid in the space closed off by surfaces; see patch (remendo)
+Create Base Feature,Criar recurso base,menu CREATE,
+Finish Base Feature,Concluir recurso base,menu CREATE,
+Create PCB,Criar PCB,menu CREATE,
+Create Associative PCB,Criar PCB associativa,menu CREATE,
+Create Independent PCB,Criar PCB independente,menu CREATE,
+Volumetric Lattice,Treliça volumétrica,menu MODIFY,
+Remove,Remover,menu MODIFY,"taken out here, not destroyed; Delete is Excluir"
+Ruled,Regrada,a ruled surface,"short for ""superfície regrada"""
+Untrim,Desaparar,menu MODIFY,
+Merge,Mesclar,faces of a surface into one,"FreeCAD's ""Fundir"" is to melt; see Join (Unir), Combine (Combinar)"
+SOLID,SÓLIDO,ribbon group,
+SURFACE,SUPERFÍCIE,ribbon group,
+SHEET METAL,CHAPA METÁLICA,ribbon group,
+PLASTIC,PLÁSTICO,ribbon group,
+MAKE,PRODUZIR,ribbon group: 3D print,
+ADD-INS,SUPLEMENTOS,ribbon group,
+Scripts and Add-Ins,Scripts e suplementos,menu ADD-INS,
+Add-on Manager,Gerenciador de extensões,menu ADD-INS,"FreeCAD's add-ons; add-ins of the program are ""suplementos"""
+AI,IA,ribbon group,
+Rebuild with Timeline (AI)...,Reconstruir com linha do tempo (IA)...,menu AI,
+Compare with Reference,Comparar com a referência,menu AI,
+Finish Rebuild,Concluir reconstrução,menu AI,
+Stop Rebuild...,Interromper reconstrução...,menu AI,
+FREECAD,FREECAD,ribbon group,
+UTILITY,UTILITÁRIO,ribbon group,
+Find Design,Localizar projeto,menu UTILITY,
+Fission 180 Diagnostics,Diagnóstico do Fission 180,menu UTILITY,
+Report a Problem,Relatar um problema,menu UTILITY,
+Command Search,Pesquisa de comandos,menu UTILITY,
+VR (beta),VR (beta),menu UTILITY,
+DIRECT MESH EDITING,EDIÇÃO DIRETA DE MALHA,ribbon group,
+RESULTS,RESULTADOS,ribbon group,
+MILLING,FRESAGEM,ribbon group,
+ANIMATION,ANIMAÇÃO,ribbon group,
+SETUP,SETUP,ribbon group in Manufacture,context: machining; as setup
+SETUP,PREPARAÇÃO,tab in Simulation; ribbon group in Plastic and Render,"context: getting the study, the rules or the scene ready; no machining setup"
+CONSTRAINTS,RESTRIÇÕES,ribbon group in Simulation,"context: the same word as in a sketch; the single support is ""apoio"""
+Draft,Rascunho,quality of a quick study or render,context: Generative Design and Render; the command on solids is Inclinação
+Face,Faceamento,machining operation,context: Manufacture; elsewhere Face
+Thread,Rosqueamento,machining operation,context: Manufacture; the thread itself is Rosca
+Boring,Mandrilamento,drilling cycle with a boring bar,context: Manufacture; Bore is Fresamento helicoidal
+Rest,Material restante,machining: what an earlier tool left,context: Manufacture (Rest Machining = Usinagem do material restante); in Plastic it is Assento
+Fit,Ajuste,"how tight a screw, hole or shaft fits","context: tolerances (H7, close, loose); the view command is Enquadrar"
+Slice,Fatia,depth of a section view in a drawing,context: the list Full / Slice / Distance; the electronics command is Seccionar
+Scale,Escala,a value or a field,context: the number; the command is Escalar
+Open,Aberto,a state or a type,context: agrees with its noun; the command is Abrir
+Clear,Limpar,button that empties a field or the picks,"context: a button; never ""Apagar"", which could be read as deleting parts"
+Light,Claro,colour theme,context: theme; opposite of Escuro
+Light,Leve,weight,"context: opposite of pesado; a light in a scene is ""luz"""
+Post,Pós-processar,button in Post Process,context: the verb; the field with the post is Pós-processador
+Miter,Meia-esquadria,sheet metal: the corner where two flanges meet,context: Sheet Metal (Miter Corners = Cantos em meia-esquadria); in electronics it is Chanfrar canto
+Type,Tipo,label of a list,"context: the noun; the instruction ""Type a value"" is ""Digite um valor"""
+key,tecla,on the keyboard,"context: keyboard; an API key is ""chave de API"""
+current,corrente,electricity,"context: electronics, fem.; ""the current sheet"" is ""a folha atual"""
+power,alimentação,the supply of a circuit,"context: electronics, fem.; power in watts is ""potência"""
+pass,passe,machining: one run of the tool,"context: Manufacture, masc.; a check that passes is ""aprovado"""
+load,carregar,to load a file or a page,"context: files; a load on a part is ""carga"""
+clearance,folga,the gap between two parts,"context: solids, plastic, fasteners; fem."
+clearance,distância de isolamento,electronics: the least gap between copper,context: design rules; fem.
+Clearance Height,Altura de segurança,machining: the height for moves between cuts,context: Manufacture; fem.
+Configuration,Variante,one row of the Configuration Table,"A configuration is a variant of the design; ""configurações do projeto"" would be read as design settings. Settings = Configurações"
+Stock to Leave,Sobremetal,machining: left for a later pass,masc.; the workshop's word (radial / axial)
+Lead-In,Entrada,machining: how the tool enters the cut,fem.; Lead-Out = Saída
+Ramp,Rampa,machining: the tool goes down on a slope,fem.
+Plunge Feedrate,Avanço de mergulho,machining,Cutting Feedrate = Avanço de corte
+Flute Length,Comprimento de corte,of a cutter,"flute = ""canal""; number of flutes = ""número de arestas de corte"""
+drill bit,broca,tool,fem.; the operation is Furação
+tap,macho de roscar,tool,masc.; verb: roscar com macho
+cutter compensation,compensação de raio,G41 / G42,fem.
+board outline,contorno da placa,electronics,masc.; the line itself; see Board Shape
+snap point,ponto de atração,joints,"masc.; see snap. ""Ponto de encaixe"" would be read as a snap fit"
+plated,metalizado,holes in a PCB,not plated: não metalizado
+Target Body,Corpo de destino,Combine and others,the body that is changed
+Tool Bodies,Corpos de ferramenta,Combine,the bodies that cut or join it
+Pull Direction,Direção de desmoldagem,"Draft, plastic",fem.; the way the part leaves the mold
+Parting Line,Linha de partição,mold,fem.; parting plane = plano de partição
+mold,molde,injection molding,"masc.; never ""mofo"""
+melt,massa fundida,injection molding,fem.; the molten plastic; melt temperature = temperatura da massa fundida
+weld line,linha de solda,injection molding,"fem.; where two fronts of plastic meet; a welded bead is ""cordão de solda"""
+Guide Rail,Trilho guia,"loft, sweep","masc., plural ""trilhos guia""; not trilha (trace)"
+Flip Direction,Inverter direção,button in many dialogs,not Virar (turn a part over)
+Chain Selection,Seleção em cadeia,check box in many dialogs,fem.
+Face Group,Grupo de faces,mesh,masc.
+Bounding Box,Caixa delimitadora,the size of a body,fem.
+To Next,Até o próximo,extent of an extrude,as Até o objeto
+Break Link,Quebrar vínculo,linked component or PCB,link = vínculo
+Quantity,Quantidade,"patterns, parts list",fem.
+spacing,espaçamento,"patterns, grid",masc.; see pitch (passo)
+tick,marcar,a check box,in a sentence: Marque ...; untick = desmarcar
+playhead,indicador de reprodução,animation timeline,masc.
+Milestone,Marco,version history,masc.
+Fit,Ajustar à página,button when printing a drawing,context: printing; makes the sheet as small as the paper
+bonded,colado,simulation contact,agrees with its noun: contato colado
+heat flux,fluxo de calor,thermal study,masc.; heat per area
+DESIGN,PROJETO,workspace name,
+RENDER,RENDERIZAÇÃO,workspace name; tab,context: the workspace; the command Render is Renderizar
+GENERATIVE,GENERATIVO,workspace tab,
+SIMULATION,SIMULAÇÃO,workspace name,
+MANUFACTURE,MANUFATURA,workspace name,
+ELECTRONICS,ELETRÔNICA,workspace name,
+DRAWING,DESENHO,workspace name,never Projeto
+FORM,FORMA LIVRE,workspace tab,
+MESH,MALHA,workspace tab,
+FLAT PATTERN,PLANIFICAÇÃO,workspace tab,
+SKETCH PALETTE,PALETA DO ESBOÇO,panel title,
+workbench,bancada de trabalho,a part of FreeCAD,
+layer,camada,"electronics, drawing, 3D print",
+handle,alça,what you drag in the view,"not manipulador; the handle of a thing (a tool, a mug) = cabo"
+Flip,Inverter,option in dialogs: the other side,context: every dialog but the board's; as Inverter direção
+Flip Side,Inverter lado,option,
+Reverse,Inverter,option,
+scan,digitalização,a 3D scan of a thing,"scanned = digitalizado; never escaneamento, escaneado"
+data sheet,datasheet,electronics,masculine: o datasheet
+clay,argila,the picture for a form's surface,
+sheet of clay,placa de argila,a flat form,
+sheet,folha,a page of a drawing or schematic,context: paper; sheet metal = chapa
+plate,placa,a flat part,
+rim,borda,the edge round an opening,
+gap,folga,"between two bodies in contact, sheet metal, play",context: a distance that is wanted or measured
+gap,abertura,"a hole in a mesh, form or surface that gets closed",context: something missing in a surface
+gap,fresta,"a thin crack between two faces, lip and groove","context: Stitch, Reveal Height"
+Gap,Espaço,break view of a drawing; between two traces,context: room left free
+cage,gaiola,form,
+brush,pincel,"form, mesh",
+Brush Size,Tamanho do pincel,field,
+colour scale,escala de cores,results,
+pane,painel,split view,
+tag,etiqueta,a value pinned on the model; hole table,
+Reveal Height,Altura da fresta,lip and groove,
+Sharp Offset,Offset com cantos vivos,surface offset,
+Rounded Offset,Offset arredondado,surface offset,
+Deboss,Baixo-relevo,emboss,
+Lip Height,Altura do lábio,field,
+Lip Width,Largura do lábio,field,
+Lip And Groove,Lábio e sulco,command,
+Nominal Radius,Raio nominal,snap fit,
+Beam Length,Comprimento da haste,snap fit,
+Thickness at Root,Espessura na raiz,snap fit,
+Catch Depth,Profundidade de engate,snap fit,
+Hook and Loop,Gancho e alça,snap fit type,
+Parallel Hook and Groove,Gancho e sulco paralelos,snap fit type,
+Perpendicular Hook and Groove,Gancho e sulco perpendiculares,snap fit type,
+Miter/Rip/Seam Gap,Folga de meia-esquadria/rasgo/emenda,sheet metal rule,
+Miter Corners,Cantos em meia-esquadria,option,
+Rule Gap,Folga da regra,option,
+Gap Distance,Distância da folga,field,
+Symmetric Gap,Folga simétrica,corner type,
+Overlap,Sobreposição,corner type,
+Relief Shape,Forma do alívio,sheet metal,
+Dominant Edge,Aresta dominante,"lofted, corner",
+Submissive Edge,Aresta subordinada,"lofted, corner",
+First Edge,Primeira aresta,field,
+Second Edge,Segunda aresta,field,
+Stationary Entity,Entidade fixa,sheet metal,
+Stationary Face,Face fixa,sheet metal,
+Stationary Side,Lado fixo,sheet metal,
+Bend Line,Linha de dobra,sheet metal,
+Bend Position,Posição da dobra,sheet metal,
+Brake Form,Conformação em dobradeira,lofted flange,
+Die Form,Conformação em matriz,lofted flange,
+Forming Type,Tipo de conformação,lofted flange,
+Facet Control,Controle de facetas,lofted flange,
+Use Rule Bend Radius,Usar raio de dobra da regra,option,
+Unfold All Bends,Desdobrar todas as dobras,option,
+Template Rule,Regra modelo,sheet metal rules,
+Flat,Plana,hem type,"context: hem (bainha, feminine); a flat face = plana"
+Rolled,Enrolada,hem type,
+Teardrop,Gota,hem type,
+Rope,Corda,hem type,
+Double,Dupla,hem type,
+Remesh Type,Tipo de recriação,mesh,
+Adaptive,Adaptativo,"mesh, toolpath",
+Uniform,Uniforme,mesh,
+Fill Type,Tipo de preenchimento,mesh,
+Minimal,Mínimo,fill type,
+Repair Type,Tipo de reparo,mesh,
+Close Holes,Fechar furos,repair type,
+Stitch and Remove,Costurar e remover,repair type,
+Wrap,Envolver,repair type,
+Rebuild,Reconstruir,repair type; timeline,
+Accurate,Preciso,mesh option,
+Fast,Rápido,mesh option,the Fast grid = grade Rápida
+Angle Threshold,Limiar de ângulo,mesh groups,
+Reduce Target,Alvo da redução,mesh,
+Proportion,Proporção,reduce by,
+Face Count,Número de faces,reduce to,
+Prismatic,Prismático,convert mesh,
+Faceted,Facetado,convert mesh,
+Parametric,Paramétrico,convert mesh,
+Base Feature,Recurso base,option,
+Mesh Shells,Cascas da malha,separate,
+Separate Type,Tipo de separação,mesh,
+Keep Body,Manter corpo,option,
+Keep Tools,Manter ferramentas,option,
+Preserve Sharp Edges,Preservar arestas vivas,option,
+Smoothness,Suavidade,mesh,
+Stays in Place,Fica no lugar,option,
+Non Uniform,Não uniforme,scale type,
+Scale Factor,Fator de escala,field,
+Unit Type,Tipo de unidade,field,
+Move to Ground,Mover para o chão,mesh move,
+Center,Centralizar,a button that moves something to the middle,context: action
+Center,Centro,a position,"context: noun, beside Start and End"
+Flat Face,Face plana,field,
+Side Face,Face lateral,field,
+Low,Baixo,refinement,
+Medium,Médio,refinement,
+High,Alto,refinement,
+Custom,Personalizado,refinement,
+Maximum Edge Length,Comprimento máximo da aresta,field,
+Grab,Agarrar,form brush,
+Inflate,Inflar,form brush,
+Pinch,Pinçar,form brush,
+Soft Modification,Modificação suave,form,
+Weld to Tolerance,Soldar pela tolerância,form,
+Refine Here,Refinar aqui,form,
+Optimal Load,Carga ideal,machining,
+Cusp Height,Altura da crista,machining,
+Angular Step,Passo angular,machining,
+Inner Limit,Limite interno,machining,
+Maximum Stepover,Passo lateral máximo,machining,
+Multiple Depths,Várias profundidades,machining,
+Overthickness,Sobre-espessura,machining,
+Select Same Diameter,Selecionar mesmo diâmetro,option,
+Machine the Other Side,Usinar o outro lado,machining,
+Output Folder,Pasta de saída,post process,
+WCS Orientation,Orientação do WCS,setup,
+holding tab,aba de fixação,holds the part while it is cut free,not guia
+Relative size box,Caixa de tamanho relativo,stock,
+Fixed size box,Caixa de tamanho fixo,stock,
+Cutting Data,Dados de corte,machining,
+Next Move,Próximo movimento,toolpath simulation,
+To End,Até o fim,toolpath simulation,
+Electronics Cooling,Resfriamento de eletrônicos,study,
+Fan,Ventoinha,electronics cooling,never ventilador
+Vent,Abertura de ventilação,electronics cooling,
+Heat Source,Fonte de calor,load,
+Internal Heat,Calor interno,load,
+Applied Temperature,Temperatura aplicada,load,
+Convection,Convecção,load,
+Radiation,Radiação,load,
+Air Speed,Velocidade do ar,results,
+Air Temperature,Temperatura do ar,results,
+Airflow Lines,Linhas de fluxo de ar,results,
+Average Element Size,Tamanho médio dos elementos,mesh settings,
+Adaptive Mesh Refinement,Refinamento adaptativo da malha,study settings,
+Coarse,Grosseiro,mesh; grid: Grosseira,agrees with its noun
+Fine,Fino,mesh; grid: Fina,agrees with its noun
+Contact Type,Tipo de contato,simulation,
+Separation,Separação,contact type,
+Sliding,Deslizante,contact type,
+Rough,Rugoso,contact type,
+No Contact,Sem contato,contact type,
+Offset Bonded,Colado com offset,contact type,
+Prescribed Displacement,Deslocamento prescrito,constraint,
+Fixed,Fixo,constraint,
+Remote Force,Força remota,load,
+Force Per Entity,Força por entidade,option,
+Preload,Pré-carga,bolt,
+Anchor Point,Ponto de ancoragem,"point mass, remote force",
+Magnitude,Magnitude,field,
+Multiplier Curve,Curva multiplicadora,loads over time,the table to type stays as in English
+Own Table,Tabela própria,option,
+Study Material,Material do estudo,simulation,
+Model Material,Material do modelo,simulation,
+Same as Model,Igual ao modelo,option,
+Thermal Stress,Tensão térmica,study,
+Structural Buckling,Flambagem estrutural,study,
+Nonlinear Static Stress,Tensão estática não linear,study,
+Quasi-Static,Quase estático,study,
+out of date,desatualizado,"results, derived copies",
+Clone Study,Clonar estudo,simulation,
+Clone Load Case,Clonar caso de carga,simulation,
+Clear All,Limpar tudo,button,
+Remove Slice,Remover seção,results,
+Full,Completo,angle of a revolve or pattern,a full turn in running text = uma volta inteira
+Partial,Parcial,angle of a revolve,
+All,Tudo,extent: through everything,context: extent
+Both,Ambos,direction,
+Inside,Dentro,"direction, selection",
+Outside,Fora,"direction, selection",
+Inside Thickness,Espessura interna,shell,
+Outside Thickness,Espessura externa,shell,
+Hole Type,Tipo de furo,field,
+Hole Tap Type,Tipo de rosca do furo,field,
+Thread Type,Tipo de rosca,field,
+Designation,Designação,thread,
+Modeled,Modelada,thread,
+Full Length,Comprimento total,thread,
+Thread Length,Comprimento da rosca,field,
+Depth Options,Opções de profundidade,"rib, web",
+Extend Curves,Estender curvas,option,
+Thin Extrude,Extrusão fina,extrude type,
+Twist Angle,Ângulo de torção,field,
+Twist,Torção,field,
+Rails,Trilhos,loft,
+Path + Guide Rail,Caminho + trilho guia,sweep type,
+Path + Guide Surface,Caminho + superfície guia,sweep type,
+Revolutions,Voltas,coil,
+Section Size,Tamanho da seção,"coil, pipe",
+Section Thickness,Espessura da seção,pipe,
+Hollow,Oco,pipe,
+Spur,Dentes retos,gear,
+Rack,Cremalheira,gear,
+Pressure Angle,Ângulo de pressão,gear,
+Diametral Pitch,Passo diametral,gear,
+Pitch Diameter,Diâmetro primitivo,gear,
+Backlash,Folga entre dentes,gear,
+Number of Teeth,Número de dentes,gear,
+Root Fillet Radius,Raio do filete da raiz,gear,
+Pattern Type,Tipo de padrão,field,
+Direction Type,Tipo de direção,field,
+Total Angle,Ângulo total,pattern,
+Create Copy,Criar cópia,move,
+Point to Point,Ponto a ponto,move type,
+Move Type,Tipo de movimento,field,
+Equal Distance,Distância igual,chamfer,
+Two Distances,Duas distâncias,chamfer,
+Distance and Angle,Distância e ângulo,chamfer,
+Full Round Fillet,Filete completo,fillet type,
+Chord Length,Comprimento da corda,fillet,
+Variable,Variável,fillet,
+Between Faces/Features,Entre faces/recursos,fillet rule,
+All Edges,Todas as arestas,fillet rule,
+Splitting Tool,Ferramenta de divisão,split,
+Extend Splitting Tool,Estender ferramenta de divisão,split,
+Split Type,Tipo de divisão,split,
+View Direction,Direção da vista,field,
+Source Faces,Faces de origem,replace face,
+Target Faces,Faces de destino,replace face,
+Cells,Células,boundary fill,
+Remove Tools,Remover ferramentas,option,
+Cell Shape,Forma da célula,lattice,
+Cell Size,Tamanho da célula,lattice,
+skin,pele,the closed outside of a lattice,
+Solidity,Solidez,lattice,
+Blend Distance,Distância de concordância,lattice,
+Drain Holes,Furos de drenagem,lattice,
+Update Derive,Atualizar derivado,command,
+Include Coincident Faces,Incluir faces coincidentes,option,
+Chain Faces,Encadear faces,option,
+Calibrate,Calibrar,canvas,
+Canvas Opacity,Opacidade da imagem,canvas,
+Insert Mode,Modo de inserção,option,
+Connected,Conectada,continuity,
+Extend Type,Tipo de extensão,extend a surface,
+Keep Copy,Manter cópia,option,
+Projection,Projeção,field,
+Assign to Selection,Atribuir à seleção,material,
+New Material,Novo material,button,
+Add Configurations,Adicionar variantes,button,
+Check All,Verificar todas,button,
+Activate,Ativar,component,
+Map Type,Tipo de mapa,curvature map,
+Comb Scale,Escala do pente,curvature comb,
+Repeats,Repetições,zebra,
+Lock Stripes,Bloquear listras,zebra,
+Reflection Strength,Intensidade do reflexo,zebra,
+Chamfer Type,Tipo de chanfro,sketch,
+Linetype,Tipo de linha,"sketch, drawing",
+Text On Path,Texto no caminho,sketch text,
+From Sketch,A partir do esboço,option,
+Fit Tolerance,Tolerância de ajuste,fit curves,
+Max Deviation,Desvio máximo,fit curves,
+Mirror Line,Linha de espelhamento,field,
+Mirror Plane,Plano de espelhamento,field,
+Trail Line Visibility,Visibilidade da linha de explosão,animation,
+Explosion Scale,Escala de explosão,animation,
+Video Scope,Escopo do vídeo,animation,
+Video Resolution,Resolução do vídeo,animation,
+Frame Rate,Taxa de quadros,animation,
+Edit Action,Editar ação,animation,
+Set Pivot,Definir pivô,move,
+Section Depth,Profundidade da seção,drawing,
+Hatch,Hachura,drawing,
+Location,Local,drawing,
+Save as Template,Salvar como modelo,drawing,
+Add Field,Adicionar campo,title block,
+Add Revision,Adicionar revisão,drawing,
+Stack,Empilhar,dimensions,
+Characteristic,Característica,feature control frame,
+Roughness,Rugosidade,drawing,
+Soft Box,Softbox,render light,
+Spot,Spot,render light,
+Brightness,Brilho,render,
+Background,Fundo,render,
+Transparent Background,Fundo transparente,render,
+Focal Length,Distância focal,render,
+Generate Preview,Gerar pré-visualização,generative,
+Save Picture,Salvar imagem,render,
+Dark Studio,Estúdio escuro,render,
+Pin to Toolbar,Fixar na barra de ferramentas,menu,
+Pin to Shortcuts,Fixar nos atalhos,menu,
+Unpin,Desafixar,menu,
+Change Keyboard Shortcut,Alterar atalho de teclado,menu,
+Get Latest,Obter a versão mais recente,menu,
+Mark as Milestone,Definir como marco,versions,milestone = marco
+Promote,Promover,versions: make an old version the newest,
+Back to Fission 180,Voltar ao Fission 180,button,
+Run on Startup,Executar na inicialização,scripts,
+Get Add-Ons,Obter extensões,command,FreeCAD's add-ons = extensões; scripts' add-ins = suplementos
+Default Units,Unidades padrão,preferences,
+Browse...,Procurar...,button,
+Next,Avançar,button of a wizard,
+Reset,Redefinir,button,
+Reset to Default,Restaurar padrão,button,
+Play,Reproduzir,animation,
+Play Once,Reproduzir uma vez,animation,
+Loop,Repetir,animation: play again and again,context: playing; a loop of edges = loop
+Mirror Loop,Ida e volta,animation: there and back,
+problem report,relato de problema,what is sent to the makers,context: help; a results Report = Relatório
+crash,falha,the program ended by itself,
+box,campo,in a dialog: where a selection or value goes,context: the Axis box = o campo Eixo; a shape = caixa; a check box = caixa
+window,janela,a box dragged to select; a window,"also for ""drag a box"": arraste uma janela"
+hover,passar o mouse sobre,mouse,
+light up,destacar-se,"model, edges",
+round face,face curva,"cylinder, cone, sphere",round edge = aresta circular
+full size,tamanho real,scale 1:1,"also true size, real size"
+New Class,Nova classe,electronics,
+Add Power Flag,Adicionar marca de alimentação,electronics,
+Mark as Unused,Marcar como não usado,electronics,
+Approve,Aprovar,electronics: accept a finding,
+Disapprove,Desaprovar,electronics: accept a finding no longer,
+supply,alimentação,"electronics: GND, +5V",
+Inspector,Inspetor,electronics panel,
+finding,problema,electronics: what a check found,
+part number,número da peça,"solid part, drawing",context: mechanical
+part number,código da peça,electronics (MPN),context: electronics
+step,passo,of a grid or motion,context: a distance; in instructions and the timeline = etapa
+Program Name/Number,Nome/número do programa,post process,
+Bottom,Inferior,a height in machining,agrees with altura; align Bottom in electronics = Alinhar à base
+Interior Rails / Points,Trilhos/pontos internos,patch,
+Revolution and Height,Voltas e altura,coil type,
+Revolution and Pitch,Voltas e passo,coil type,
+One-Step,Explosão em uma etapa,animation: explosion type,
+Sequential,Explosão sequencial,animation: explosion type,
+search box,campo de pesquisa,program,
+value box,campo de valor,in the view,
+Paste New,Colar novo,browser menu,
+Along Vector,Ao longo do vetor,Project to Surface,
+Update from Partdown,Atualizar a partir do Partdown,command,
+courtyard,courtyard,electronics,masc.
+keep-out area,área de exclusão,electronics,fem.
+thermal spoke,raio térmico,electronics,masc.
+thermals,alívios térmicos,electronics,masc. plural
+My Library,Minha biblioteca,program,"no article in front: em Minha biblioteca, a Minha biblioteca"
+Add to My Library,Adicionar a Minha biblioteca,browser menu,
+double-click,clicar duas vezes,mouse,
+held,preso,simulation,context: a part in a study that cannot move; agrees with its noun
+held,fixado,"generative design, shape optimization",context: what the solver has to keep; agrees with its noun
+target mass,massa-alvo,generative design,fem.
+overhang angle,ângulo de balanço,3D print,masc.
+gate,ponto de injeção,injection molding,"context: plastic; a logic gate is ""porta lógica"""
+sprue,canal de injeção,injection molding,masc.
+runner,canal de distribuição,injection molding,masc.
+packing,recalque,injection molding,masc.
+star point,ponto em estrela,form,masc.
+T point,ponto em T,form,masc.
+Adaptive,Adaptativa,"the grid of the view, beside Fixa",context: agrees with grade
+Rim,Aro,primitives,
+Auto Timeline,Linha do tempo automática,option,
+line width,espessura de linha,"drawing, electronics, view",context: the width of a drawn line
+line width,largura de linha,"3D print, slicer",context: the width of the printed strand
+New Project,Nova pasta principal,data panel,"a top folder for designs; ""projeto"" is the design"
+Unsuppress Features,Cancelar supressão de recursos,timeline menu,
+Highest Frequency,Frequência máxima,study settings,
+Compute Preloaded Modes,Calcular modos com pré-carga,study settings,
+Even,Homogênea,lattice,
+Relief Remnant,Remanescente do alívio,sheet metal,
+manipulator,manipulador,in the view,masc.
+Close,Justo,screw fit,"context: how tight a screw sits; the button is ""Fechar"""
+Loose,Folgado,screw fit,context: how tight a screw sits
+Stop,Interromper,button,
+scratch zone,zona de rascunho,animation,fem.
+Cycle Component Color,Alternar cor do componente,browser menu,
+Pin,Fixar,a component or a design in a list,context: hold it where it is
+Compare Again,Comparar novamente,button,
+Insert,Inserir,button,context: the verb
+Start from,Começar com,code examples,
+Number of Threads,Número de entradas da rosca,thread milling,

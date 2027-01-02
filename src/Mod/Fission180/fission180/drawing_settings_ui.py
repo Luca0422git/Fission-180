@@ -7,15 +7,15 @@ from . import commands, drawing, drawing_settings, drawing_ui, warn
 from . import drawing_dims_core as dc
 from .drawing_ui import DrawingPanel, QtWidgets, _combo
 from .number_box import NumberBox
+from .i18n import tr
 
-SIZE_NAMES = {2.5: "Small (2.5 mm)", 3.5: "Medium (3.5 mm)", 5.0: "Large (5 mm)"}
-OWN = "Custom"
-BY_STANDARD = "By the standard (%s)"
+SIZE_NAMES = {2.5: tr("Small (2.5 mm)"), 3.5: tr("Medium (3.5 mm)"), 5.0: tr("Large (5 mm)")}
+OWN = tr("Custom")
 
 
 def precision_names(units):
     """The Precision list: "Default" says what it means in the drawing's units."""
-    return ["Default (up to %d decimals)" % (3 if units == "in" else 2)] + list(dc.PRECISIONS[1:])
+    return [tr("Default (up to {count} decimals)", count="%d" % (3 if units == "in" else 2))] + list(dc.PRECISIONS[1:])
 
 
 def _box(text, name, on):
@@ -26,7 +26,7 @@ def _box(text, name, on):
 
 
 class DocumentSettingsPanel(DrawingPanel):
-    title = "Document Settings"
+    title = tr("Document Settings")
     icon = "dw_title_block"
 
     def __init__(self, page):
@@ -37,16 +37,19 @@ class DocumentSettingsPanel(DrawingPanel):
         shown = QtWidgets.QLabel("%s, %s" % (drawing.standard_of(page), units))
         shown.setObjectName("Fission180SettingsStandard")
         shown.setToolTip(
-            "Chosen when the drawing was made. A sheet's standard and size: right-click the "
-            "sheet's tab > Sheet Settings."
+            tr("Chosen when the drawing was made. A sheet's standard and size: right-click the "
+            "sheet's tab > Sheet Settings.")
         )
-        self.layout.addRow("Standard, units", shown)
-        by_standard = BY_STANDARD % drawing.core.projection_of(drawing.standard_of(page)).lower()
+        self.layout.addRow(tr("Standard, units"), shown)
+        if drawing.core.projection_of(drawing.standard_of(page)) == drawing_settings.PROJECTIONS[0]:
+            by_standard = tr("By the standard (first angle)")
+        else:
+            by_standard = tr("By the standard (third angle)")
         self.projection = _combo(
             [by_standard] + list(drawing_settings.PROJECTIONS), now["projection"] or None
         )
         self.projection.setObjectName("Fission180SettingsProjection")
-        self.layout.addRow("Projection", self.projection)
+        self.layout.addRow(tr("Projection"), self.projection)
         height = now["text"] or drawing_settings.DEFAULTS["text"]
         self.size = _combo(list(SIZE_NAMES.values()) + [OWN], SIZE_NAMES.get(height, OWN))
         self.size.setObjectName("Fission180SettingsTextSize")
@@ -57,35 +60,36 @@ class DocumentSettingsPanel(DrawingPanel):
         self.height.setSingleStep(0.5)
         self.height.setSuffix(" mm")
         self.height.setValue(height)
-        self.layout.addRow("Text height", self.size)
-        self.layout.addRow("Height", self.height)
-        by_standard = "By the standard (%s)" % (
-            "level" if drawing.standard_of(page) == "ASME" else "aligned"
-        )
-        self.lay = _combo([by_standard, "Aligned with the line (ISO)", "Level, in the line (ASME)"])
+        self.layout.addRow(tr("Text height"), self.size)
+        self.layout.addRow(tr("Height"), self.height)
+        if drawing.standard_of(page) == "ASME":
+            by_standard = tr("By the standard (level)")
+        else:
+            by_standard = tr("By the standard (aligned)")
+        self.lay = _combo([by_standard, tr("Aligned with the line (ISO)"), tr("Level, in the line (ASME)")])
         self.lay.setObjectName("Fission180SettingsLayout")
         self.lay.setCurrentIndex(drawing_settings.LAYOUTS.index(now["layout"]))
-        self.layout.addRow("Dimension text", self.lay)
-        self.fraction = _combo(["Decimal"] + ["Fractions to %s" % f for f in dc.FRACTIONS[1:]])
+        self.layout.addRow(tr("Dimension text"), self.lay)
+        self.fraction = _combo([tr("Decimal")] + [tr("Fractions to {fraction}", fraction=f) for f in dc.FRACTIONS[1:]])
         self.fraction.setObjectName("Fission180SettingsFraction")
         self.fraction.setCurrentIndex(dc.FRACTIONS.index(now["fraction"]))
-        self.fraction.setToolTip("1 3/8 instead of 1.375. A dimension's own precision goes first.")
-        self.layout.addRow("Inches", self.fraction)
+        self.fraction.setToolTip(tr("1 3/8 instead of 1.375. A dimension's own precision goes first."))
+        self.layout.addRow(tr("Inches"), self.fraction)
         self.inches = units == "in"
         names = precision_names(units)
         self.linear = _combo(names, now["linear"])
         self.linear.setObjectName("Fission180SettingsLinear")
-        self.layout.addRow("Linear precision", self.linear)
+        self.layout.addRow(tr("Linear precision"), self.linear)
         self.angular = _combo(precision_names("mm"), now["angular"])
         self.angular.setObjectName("Fission180SettingsAngular")
-        self.layout.addRow("Angular precision", self.angular)
-        self.leading = _box("Leading zeros (0.5)", "Fission180SettingsLeading", now["leading"])
-        self.trailing = _box("Trailing zeros (2.50)", "Fission180SettingsTrailing", now["trailing"])
+        self.layout.addRow(tr("Angular precision"), self.angular)
+        self.leading = _box(tr("Leading zeros (0.5)"), "Fission180SettingsLeading", now["leading"])
+        self.trailing = _box(tr("Trailing zeros (2.50)"), "Fission180SettingsTrailing", now["trailing"])
         self.units_shown = _box(
-            "Units after the value (12 %s)" % units, "Fission180SettingsUnits", now["units_shown"]
+            tr("Units after the value (12 {units})", units=units), "Fission180SettingsUnits", now["units_shown"]
         )
         self.alternate = _box(
-            "Alternate units in brackets (%s)" % other,
+            tr("Alternate units in brackets ({other})", other=other),
             "Fission180SettingsAlternate",
             now["alternate"],
         )
@@ -93,14 +97,14 @@ class DocumentSettingsPanel(DrawingPanel):
             self.layout.addRow(box)
         self.alt_precision = _combo(precision_names(other), now["alt_precision"])
         self.alt_precision.setObjectName("Fission180SettingsAltPrecision")
-        self.layout.addRow("Alternate precision", self.alt_precision)
+        self.layout.addRow(tr("Alternate precision"), self.alt_precision)
         widths = ["%g mm" % w for w in drawing_settings.LINE_WIDTHS]
         width = now["line"] or drawing_settings.DEFAULTS["line"]
         self.line = _combo(widths, "%g mm" % width)
         self.line.setObjectName("Fission180SettingsLine")
-        self.line.setToolTip("Of visible edges; hidden and other thin lines are half as wide.")
-        self.layout.addRow("Line width", self.line)
-        self.keep = _box("Use these for new drawings too", "Fission180SettingsKeep", False)
+        self.line.setToolTip(tr("Of visible edges; hidden and other thin lines are half as wide."))
+        self.layout.addRow(tr("Line width"), self.line)
+        self.keep = _box(tr("Use these for new drawings too"), "Fission180SettingsKeep", False)
         self.layout.addRow(self.keep)
         lists = (self.projection, self.size, self.linear, self.angular, self.alt_precision)
         for combo in lists + (self.lay, self.fraction):
@@ -111,7 +115,7 @@ class DocumentSettingsPanel(DrawingPanel):
         self.height.valueChanged.connect(self.changed)
         self._rows()
         self.finish_layout()
-        self.say("For every sheet of this drawing. A dimension's own settings go first.")
+        self.say(tr("For every sheet of this drawing. A dimension's own settings go first."))
 
     def _rows(self):
         for widget, on in (
@@ -185,12 +189,12 @@ def start(page):
         return None
     if not drawing.same(drawing_ui.active_page(), page):
         drawing_ui.open_drawing(page)
-    return drawing_ui._open_panel(lambda: DocumentSettingsPanel(page), "document settings")
+    return drawing_ui._open_panel(lambda: DocumentSettingsPanel(page), "document settings")  # no-tr
 
 
 class DocumentSettingsCommand(drawing_ui._Base):
-    title = "Document Settings"
-    tip = "Text height, decimals, units and line widths of the whole drawing"
+    title = tr("Document Settings")
+    tip = tr("Text height, decimals, units and line widths of the whole drawing")
     icon = "dw_title_block"
 
     def run(self):

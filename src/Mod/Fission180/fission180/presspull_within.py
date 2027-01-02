@@ -7,6 +7,7 @@ import FreeCAD as App
 
 from . import merge_faces
 from . import presspull_core as core
+from .i18n import tr
 
 NEAR = 1e-6
 
@@ -81,14 +82,14 @@ def material(base, faces, distance, inside):
     slab = slabs[0] if len(slabs) == 1 else slabs[0].multiFuse(slabs[1:])
     piece = slab.common(inside)
     if not _holds_something(piece):
-        raise core.PressPullError("The sketch does not lie on those faces.")
+        raise core.PressPullError(tr("The sketch does not lie on those faces."))
     if _at_a_wall(slab, faces, distance, piece):
         # it reaches the edge of the faces, where their neighbours have to grow or shrink with them: the
         # faces moved as a whole say how
         whole = core.press_pull(base, faces, distance, False)
         piece = (whole.cut(base) if distance > 0 else base.cut(whole)).common(inside)
         if piece.isNull() or not piece.Solids:
-            raise core.PressPullError("The sketch does not lie on those faces.")
+            raise core.PressPullError(tr("The sketch does not lie on those faces."))
     return piece
 
 
@@ -108,7 +109,7 @@ def offset_within(base, faces, distance, inside, refine=True, pieces=None):
         except Exception:
             pass
     if result.isNull() or not result.Solids or not result.isValid():
-        raise core.PressPullError("The faces cannot be moved by %g mm inside this sketch." % distance)
+        raise core.PressPullError(tr("The faces cannot be moved by {distance} mm inside this sketch.", distance="%g" % (distance),))
     return result
 
 

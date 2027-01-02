@@ -10,7 +10,7 @@ It stays inside the 3D view's area. The next dialogs open where the last one was
 Fusion does so is not confirmed) until the program is closed; let go near its usual place, or
 Reset to Default Layout, puts it back there."""
 
-from . import dialog_place_core as core, warn
+from . import dialog_place_core as core, mirror, warn
 from .compat import QtCore, QtWidgets
 
 _state = {"at": None, "watch": None, "overlay": None}
@@ -42,14 +42,46 @@ class _Watch(QtCore.QObject):
         corner = mdi.mapTo(overlay.parentWidget(), QtCore.QPoint(0, 0))
         return corner.x(), corner.y(), mdi.width(), mdi.height()
 
+    def need(self, overlay):
+        """The width the dialog in the panel asks for (FreeCAD's panel does not ask it, and tells it 0.1 s later and a few
+        pixels short: so the place the dialog lies in is asked too, which wide_lists.whole() keeps wide enough)."""
+        found = [0]
+
+        def ask(widget, width):
+            x = widget.mapTo(overlay, QtCore.QPoint(0, 0)).x()
+            found.append((max(0, overlay.width() - x - widget.width()) if mirror.on() else x) + width)
+
+        for dock in overlay.findChildren(QtWidgets.QDockWidget):
+            if dock.isVisible():
+                ask(dock, dock.minimumSizeHint().width())
+                for area in dock.findChildren(QtWidgets.QScrollArea):
+                    if area.isVisible() and area.widget() is not None and area.widget().property("fission180Whole"):
+                        ask(area, area.minimumWidth())
+        return max(found)
+
+    def usual(self, overlay):
+        """Where the panel stands by itself: where FreeCAD puts it, at the right, as wide as its dialog asks; in a
+        window from right to left at the other side of the 3D view (the browser is at the right there)."""
+        area = self.area(overlay)
+        x, y, w, h = core.wide_enough(self.home, area, self.need(overlay))
+        if mirror.on():
+            x = 2 * area[0] + area[2] - x - w
+        return x, y, w, h
+
     def apply(self):
         overlay = _state["overlay"]
         if overlay is None or self.home is None:
             return
-        rect = core.place(self.home, self.area(overlay), _state["at"])
+        rect = core.place(self.usual(overlay), self.area(overlay), _state["at"])
         self.mine = rect
         if overlay.geometry().getRect() != rect:
             overlay.setGeometry(*rect)
+
+    def again(self):
+        try:
+            self.apply()
+        except (AttributeError, RuntimeError):
+            pass  # (the window closes)
 
     def eventFilter(self, obj, event):
         try:
@@ -57,13 +89,17 @@ class _Watch(QtCore.QObject):
                 return False
             kind = event.type()
             E = QtCore.QEvent
+            if kind == E.LayoutRequest:  # (a longer text, another tab: the dialog asks for another width)
+                QtCore.QTimer.singleShot(0, self.again)
+                return False
+            if isinstance(obj, QtWidgets.QDockWidget):
+                return False
             if obj is _state["overlay"]:
                 rect = obj.geometry().getRect() if kind in (E.Move, E.Resize) else self.mine
                 if rect != self.mine:
                     self.home = rect
                     self.mine = None
-                    if _state["at"] is not None:
-                        self.apply()
+                    self.apply()
                 return False
             if kind == E.MouseButtonPress and event.button() == QtCore.Qt.LeftButton:
                 self.moved = False
@@ -84,7 +120,7 @@ class _Watch(QtCore.QObject):
                 self.grab = None
                 if self.moved:  # (a click on the title folds the dialog; the end of a drag does not)
                     self.moved = False
-                    if _state["overlay"].geometry().getRect() == self.home:
+                    if _state["overlay"].geometry().getRect() == self.usual(_state["overlay"]):
                         _state["at"] = None
                     if isinstance(obj, QtWidgets.QAbstractButton):
                         obj.setDown(False)
@@ -105,6 +141,11 @@ def watch(overlay, titles):
         _state["overlay"] = overlay
         keeper.home = overlay.geometry().getRect()
         overlay.installEventFilter(keeper)
+    keeper.apply()  # (the dialog may ask for more width by now)
+    for dock in overlay.findChildren(QtWidgets.QDockWidget):
+        if not dock.property("fission180Moves"):
+            dock.setProperty("fission180Moves", True)
+            dock.installEventFilter(keeper)
     for title in titles:
         if not title.property("fission180Moves"):
             title.setProperty("fission180Moves", True)

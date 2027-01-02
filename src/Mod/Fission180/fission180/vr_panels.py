@@ -93,8 +93,8 @@ def _note(panel, what, spot, widget=None):
         name = ""
         if widget is not None:
             text = getattr(widget, "text", None)
-            name = " on %s %r" % (type(widget).__name__, str(text())[:20] if callable(text) else widget.objectName())
-        STATE["presses"].append("%.2f s, %s at %.0f, %.0f%s: %s" % (
+            name = " on %s %r" % (type(widget).__name__, str(text())[:20] if callable(text) else widget.objectName())  # no-tr
+        STATE["presses"].append("%.2f s, %s at %.0f, %.0f%s: %s" % (  # no-tr
             panel._now, panel.name, spot.x(), spot.y(), name, what))
     except Exception:
         pass
@@ -341,14 +341,14 @@ class Panel:
                 vr_paint.clear(painter, w, h)
             fn(painter, w, h)
         except Exception as exc:
-            _warn_once("painting %s" % self.name, exc)
+            _warn_once("painting %s" % self.name, exc)  # no-tr
             return False
         finally:
             painter.end()
         try:
             done = self._upload(image, clip)
         except Exception as exc:
-            _warn_once("picture of %s" % self.name, exc)
+            _warn_once("picture of %s" % self.name, exc)  # no-tr
             return False
         if done:
             self.image = image
@@ -362,7 +362,7 @@ class Panel:
         try:
             return self._upload(qimage)
         except Exception as exc:
-            _warn_once("picture of %s" % self.name, exc)
+            _warn_once("picture of %s" % self.name, exc)  # no-tr
             return False
 
     def _upload(self, image, changed=None):
@@ -435,7 +435,7 @@ class Panel:
                 if index >= 0:
                     self.parent.removeChild(index)
         except Exception as exc:
-            _warn_once("removing %s" % self.name, exc)
+            _warn_once("removing %s" % self.name, exc)  # no-tr
         try:
             _PANELS.remove(self)
         except ValueError:
@@ -507,7 +507,7 @@ def _deliver():
             except RuntimeError:
                 pass  # (the widget went meanwhile)
             except Exception as exc:
-                _warn_once("a step between events", exc)
+                _warn_once("a step between events", exc)  # no-tr
             continue
         if not alive(target):
             continue
@@ -517,7 +517,7 @@ def _deliver():
         except RuntimeError:
             pass  # (the widget went while it handled it)
         except Exception as exc:
-            _warn_once("handing an event to %s" % type(target).__name__, exc)
+            _warn_once("handing an event to %s" % type(target).__name__, exc)  # no-tr
 
 
 def pending_events():
@@ -622,7 +622,7 @@ def _close_popup():
     except RuntimeError:
         return False  # (deleted meanwhile)
     except Exception as exc:
-        _warn_once("closing the open menu", exc)
+        _warn_once("closing the open menu", exc)  # no-tr
         return False
 
 
@@ -787,7 +787,7 @@ class MirrorPanel(Panel):
                 if rect.width() > 0 and rect.height() > 0:
                     return rect
             except Exception as exc:
-                _warn_once("the shown part of %s" % self.name, exc)
+                _warn_once("the shown part of %s" % self.name, exc)  # no-tr
         return QtCore.QRect(0, 0, max(full.width(), 1), max(full.height(), 1))
 
     def region_size(self):
@@ -879,7 +879,7 @@ class MirrorPanel(Panel):
         except RuntimeError:
             return False  # (the widget went while it was drawn)
         except Exception as exc:
-            _warn_once("picture of %s" % self.name, exc)
+            _warn_once("picture of %s" % self.name, exc)  # no-tr
             return False
 
     def _note_cost(self, seconds):
@@ -1046,7 +1046,7 @@ class MirrorPanel(Panel):
             except RuntimeError:
                 pass
             except Exception as exc:
-                _warn_once("events of %s" % self.name, exc)
+                _warn_once("events of %s" % self.name, exc)  # no-tr
 
     def _mouse(self, kind, target, local, button, buttons=None):
         inside, scene, world = self._positions(target, local)
@@ -1143,7 +1143,7 @@ class MirrorPanel(Panel):
         except RuntimeError:
             pass  # (a widget went meanwhile)
         except Exception as exc:
-            _warn_once("hover on %s" % self.name, exc)
+            _warn_once("hover on %s" % self.name, exc)  # no-tr
 
     def _still(self, local):
         """A press on a big screen that is still a click (`steady`): the widget is told of no move yet."""
@@ -1201,7 +1201,7 @@ class MirrorPanel(Panel):
         if last is not None and 0.0 <= self._now - last[0] <= QtWidgets.QApplication.doubleClickInterval() / 1000.0:
             return still
         if self._digest is None and (self._tile_px is None or self._alpha is None):
-            self._old_because = "no picture yet"
+            self._old_because = "no picture yet"  # no-tr
             return None
         if self._rescan:
             self._watch_tree_new()
@@ -1209,14 +1209,14 @@ class MirrorPanel(Panel):
             return still
         pictured = self._pictured(local.toPoint())
         if pictured is None or not alive(pictured[0]) or not pictured[0].isVisible():
-            self._old_because = "what the picture shows there is gone"
+            self._old_because = "what the picture shows there is gone"  # no-tr
             return None
         widget, place = pictured
         by = QtCore.QPointF(self._place(widget).topLeft() - place.topLeft())
         target = self._target_at(local + by)
         new = [w for w in self._chain(target) if _cpp(w) in self._unseen]
         if new or target is not widget:
-            self._old_because = "%s is there now, the picture shows %s" % (
+            self._old_because = "%s is there now, the picture shows %s" % (  # no-tr
                 type(new[0] if new else target).__name__, type(widget).__name__)
             return None
         return by
@@ -1245,7 +1245,7 @@ class MirrorPanel(Panel):
             local = self._local(x, y)
             self._last_local = local
             if self._blocked():
-                _note(self, "not taken: a dialog blocks this window", local)
+                _note(self, "not taken: a dialog blocks this window", local)  # no-tr
                 QtWidgets.QApplication.beep()
                 return False
             popup = open_popup()
@@ -1258,14 +1258,14 @@ class MirrorPanel(Panel):
                 # (as on the desktop: a click outside an open menu, or on the see-through part
                 # round the marking menu's ring, closes it and goes no further)
                 popup.close()
-                _note(self, "closed the open pop-up", local)
+                _note(self, "closed the open pop-up", local)  # no-tr
                 return
             if not self._held:
                 by = self._seen_at(local)
                 if by is None:
                     # the new picture at once, no click (a press on the last dialog's OK clicked the
                     # next one's button there), and it does not feel like one
-                    _note(self, "not taken: %s" % self._old_because, local)
+                    _note(self, "not taken: %s" % self._old_because, local)  # no-tr
                     self.refresh(self._now)
                     return False
                 self._ride, self._ride_from = by, None
@@ -1301,13 +1301,13 @@ class MirrorPanel(Panel):
                     self._mouse(kind, target, local, qt_button, buttons)
 
             self._run(deliver)
-            _note(self, "pressed %s" % button, local, target)
+            _note(self, "pressed %s" % button, local, target)  # no-tr
             STATE["press_widget"] = target
             STATE["press_serial"] = STATE.get("press_serial", 0) + 1
         except RuntimeError:
             pass
         except Exception as exc:
-            _warn_once("press on %s" % self.name, exc)
+            _warn_once("press on %s" % self.name, exc)  # no-tr
 
     def _release(self, button, x, y, away=False):
         try:
@@ -1326,7 +1326,7 @@ class MirrorPanel(Panel):
                 self._ride = QtCore.QPointF(0.0, 0.0)
                 self._dirty = True  # (what changed meanwhile: _presses_button)
             inside, world = self._mouse(QtCore.QEvent.MouseButtonRelease, target, local, qt_button)
-            _note(self, "let go %s%s" % (button, "" if target.rect().contains(inside.toPoint()) else ", off it"),
+            _note(self, "let go %s%s" % (button, "" if target.rect().contains(inside.toPoint()) else ", off it"),  # no-tr
                   local, target)
             if qt_button == QtCore.Qt.RightButton and not away:
                 # (Windows opens context menus on the release; Qt sends this event after it)
@@ -1336,7 +1336,7 @@ class MirrorPanel(Panel):
         except RuntimeError:
             pass
         except Exception as exc:
-            _warn_once("release on %s" % self.name, exc)
+            _warn_once("release on %s" % self.name, exc)  # no-tr
 
     def _leave(self):
         try:
@@ -1345,7 +1345,7 @@ class MirrorPanel(Panel):
         except RuntimeError:
             pass
         except Exception as exc:
-            _warn_once("leave %s" % self.name, exc)
+            _warn_once("leave %s" % self.name, exc)  # no-tr
 
     def _wheel(self, steps):
         try:
@@ -1358,7 +1358,7 @@ class MirrorPanel(Panel):
         except RuntimeError:
             pass
         except Exception as exc:
-            _warn_once("wheel on %s" % self.name, exc)
+            _warn_once("wheel on %s" % self.name, exc)  # no-tr
 
     def _turn_wheel(self, widget, local, turn, buttons, keys):
         """The wheel for `widget`, then for what it is in until one of them uses it: Qt does that for a real mouse's
@@ -1394,7 +1394,7 @@ class MirrorPanel(Panel):
         except RuntimeError:
             pass
         except Exception as exc:
-            _warn_once("letting go of %s" % self.name, exc)
+            _warn_once("letting go of %s" % self.name, exc)  # no-tr
 
     def held(self):
         """The buttons held on this panel's widget now (tests)."""
@@ -1403,8 +1403,8 @@ class MirrorPanel(Panel):
 
 # -- FreeCAD's file dialogs while VR runs ---------------------------------------------------------
 
-DIALOG_PARAMS = "User parameter:BaseApp/Preferences/Dialog"
-KEEP_PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/VR"
+DIALOG_PARAMS = "User parameter:BaseApp/Preferences/Dialog"  # no-tr
+KEEP_PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/VR"  # no-tr
 NO_VALUE = "none"
 
 
@@ -1457,7 +1457,7 @@ def native_dialogs_off():
                 app.aboutToQuit.connect(native_dialogs_back)
                 STATE["quit_hooked"] = True
     except Exception as exc:
-        _warn_once("Qt's own file dialog", exc)
+        _warn_once("Qt's own file dialog", exc)  # no-tr
 
 
 def native_dialogs_back():
@@ -1480,7 +1480,7 @@ def native_dialogs_back():
         keep.RemBool("DialogKept")
         return True
     except Exception as exc:
-        _warn_once("putting the file dialog setting back", exc)
+        _warn_once("putting the file dialog setting back", exc)  # no-tr
         return False
 
 
@@ -1494,7 +1494,7 @@ def _call(panel, name, *args):
     try:
         return fn(*args)
     except Exception as exc:
-        _warn_once("%s of %s" % (name, panel.name), exc)
+        _warn_once("%s of %s" % (name, panel.name), exc)  # no-tr
 
 
 def laser_ray(ctx):
@@ -1567,7 +1567,7 @@ class Layer:
             try:
                 panel.tick(now)
             except Exception as exc:
-                _warn_once("refreshing %s" % panel.name, exc)
+                _warn_once("refreshing %s" % panel.name, exc)  # no-tr
         if not self.picture_first.put_off(time.perf_counter()):
             self._grab_one(panels, now)
         self.picture_first.ended(time.perf_counter())
@@ -1629,7 +1629,7 @@ class Layer:
                 owner = self._by_key.get(self.router.owner() or self.router.hovered)
                 laser.panel = owner.name if owner is not None else None  # (vr_pointer's watch says it)
             except Exception as exc:
-                _warn_once("claiming the laser", exc)
+                _warn_once("claiming the laser", exc)  # no-tr
         # the right thumbstick: the wheel of the panel under the laser (or holding a press)
         target = self.router.owner() or self.router.hovered
         if target is not None and right is not None and target in self._by_key:
@@ -1641,7 +1641,7 @@ class Layer:
         try:
             self.windows.screens.sticks(ctx, frame)  # (the left one: the page in front moves in its screen)
         except Exception as exc:
-            _warn_once("moving the page", exc)
+            _warn_once("moving the page", exc)  # no-tr
         # a press that was not on a panel: where it was (a pop-up it opens goes there)
         if not pressed and right is not None and origin is not None and (
                 right.pressed("trigger") or right.pressed(RIGHT_CLICK)):
@@ -1662,7 +1662,7 @@ class Layer:
                 try:
                     panel.refresh(now)
                 except Exception as exc:
-                    _warn_once("picture of %s" % panel.name, exc)
+                    _warn_once("picture of %s" % panel.name, exc)  # no-tr
                 return
 
     def _dispatch(self, event, ctx, origin, direction, now):

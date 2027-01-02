@@ -14,6 +14,7 @@ from . import browser_core as core
 from . import commands, electronics, ui_icon, warn
 from .compat import QtWidgets
 from .ecad import netlist, textvars
+from .i18n import tr
 
 RENAMABLE = ("elec_design",)
 OPENS = {"elec_schematic": "elec_schematic", "elec_sheet": "elec_schematic", "elec_pcb": "elec_pcb"}
@@ -61,30 +62,30 @@ def rows(obj):
     sheets = []
     if len(design.schematic.sheets) > 1:
         sheets = [node("sheet:" + file, name, "elec_schematic", "elec_sheet", sheet=file,
-                       tip="Double-click opens this sheet")
+                       tip=tr("Double-click opens this sheet"))
                   for file, name in _sheets(design).items()]  # fmt: skip
     parts = _parts(design)
     unplaced = [p[0] for p in parts if p[2]]
-    tip = "Double-click opens the circuit board"
+    tip = tr("Double-click opens the circuit board")
     if unplaced:
-        tip += ". Not on the board yet: %s" % ", ".join(unplaced[:12] + (["..."] if len(unplaced) > 12 else []))
+        tip = tr("Double-click opens the circuit board. Not on the board yet: {parts}", parts=", ".join(unplaced[:12] + (["..."] if len(unplaced) > 12 else [])))
     children = [
-        node("schematic", "Schematic", "elec_schematic", "elec_schematic", children=sheets,
-             tip="Double-click opens the schematic"),
-        node("pcb", "2D PCB", "elec_pcb", "elec_pcb", tip=tip),
-        node("pcb3d", "3D PCB", "elec_pcb3d", "elec_pcb3d", tip="Double-click shows the board with its parts in 3D"),
+        node("schematic", tr("Schematic"), "elec_schematic", "elec_schematic", children=sheets,
+             tip=tr("Double-click opens the schematic")),
+        node("pcb", tr("2D PCB"), "elec_pcb", "elec_pcb", tip=tip),
+        node("pcb3d", tr("3D PCB"), "elec_pcb3d", "elec_pcb3d", tip=tr("Double-click shows the board with its parts in 3D")),
     ]  # fmt: skip
     if parts:
         below = [node("part:" + ref, "%s  %s" % (ref, value) if value else ref, "elec_place", "elec_part", ref=ref,
-                      tip="Not on the board yet" if waits else "Double-click shows it on the board")
+                      tip=tr("Not on the board yet") if waits else tr("Double-click shows it on the board"))
                  for ref, value, waits in parts]  # fmt: skip
-        children.append(node("parts", "Parts (%d)" % len(parts), "folder", "elec_folder", children=below))
+        children.append(node("parts", tr("Parts ({count})", count=len(parts)), "folder", "elec_folder", children=below))
     libraries = _libraries(design)
     if libraries:
-        children.append(node("libraries", "Libraries", "folder", "elec_folder",
+        children.append(node("libraries", tr("Libraries"), "folder", "elec_folder",
                              children=[node("library:" + n, n, "elec_library", "elec_library") for n in libraries]))  # fmt: skip
     return core._node(base, obj.Label, "workspace_electronics", "elec_design", name, children=children,
-                      tip="An electronics design: schematic and circuit board, linked")  # fmt: skip
+                      tip=tr("An electronics design: schematic and circuit board, linked"))  # fmt: skip
 
 
 def _damaged_row(obj, why):
@@ -183,7 +184,7 @@ def delete(widget, nodes):
         return
     chosen = [n for n in nodes if n["kind"] == "elec_design"]
     if not chosen:
-        commands.tell("Delete a part in the schematic or on the board; Delete on the electronics design removes all of it.")
+        commands.tell(tr("Delete a part in the schematic or on the board; Delete on the electronics design removes all of it."))
         return
     for node in chosen:
         obj = widget._doc.getObject(node["object"])
@@ -206,14 +207,14 @@ def build_menu(widget, item, node):
             action.setFont(font)
 
     if kind == "elec_design":
-        for text, other in (("Open Schematic", "elec_schematic"), ("Open 2D PCB", "elec_pcb"),
-                            ("Show 3D PCB", "elec_pcb3d")):  # fmt: skip
+        for text, other in ((tr("Open Schematic"), "elec_schematic"), (tr("Open 2D PCB"), "elec_pcb"),
+                            (tr("Show 3D PCB"), "elec_pcb3d")):  # fmt: skip
             add(text, lambda o=other: _open(widget, dict(node, kind=o)), other, other == "elec_schematic")
         menu.addSeparator()
-        add("Rename", lambda: widget.rename(item))
-        add("Delete", lambda: widget.delete([node]), "delete")
+        add(tr("Rename"), lambda: widget.rename(item))
+        add(tr("Delete"), lambda: widget.delete([node]), "delete")
     elif kind == "elec_folder":
         return None
     else:
-        add("Show on the Board" if kind == "elec_part" and "Not on" not in node["tip"] else "Open", lambda: _open(widget, node), node["icon"], True)
+        add(tr("Show on the Board") if kind == "elec_part" and "Not on" not in node["tip"] else tr("Open"), lambda: _open(widget, node), node["icon"], True)
     return menu

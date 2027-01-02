@@ -7,10 +7,11 @@ import os
 
 from . import commands, find_design, layout_items, warn
 from .compat import QtCore, QtWidgets
+from .i18n import tjoin, tr, trn
 
 PICKER = None  # tests: a function returning the design file chosen
-LEAVE = "Leave it for now"
-CHOOSE = "Choose a file..."
+LEAVE = tr("Leave it for now")
+CHOOSE = tr("Choose a file...")
 
 
 class FindDesignDialog(QtWidgets.QDialog):
@@ -24,20 +25,17 @@ class FindDesignDialog(QtWidgets.QDialog):
         self.doc_name = doc.Name
         self.entries = entries
         self.setObjectName("Fission180FindDesignDialog")
-        self.setWindowTitle("Designs not found")
+        self.setWindowTitle(tr("Designs not found"))
         self.setMinimumWidth(560)
         column = QtWidgets.QVBoxLayout(self)
-        one = len(entries) == 1
         words = QtWidgets.QLabel(
-            "%s uses %s that %s not where %s. The parts keep their last shape. Say where %s now, "
-            "and %s followed again."
-            % (
-                doc.Label,
-                "a design" if one else "%d designs" % len(entries),
-                "is" if one else "are",
-                "it was" if one else "they were",
-                "it is" if one else "they are",
-                "it is" if one else "they are",
+            trn(
+                "{design} uses a design that is not where it was. The parts keep their last shape. Say where it is now, "
+                "and it is followed again.",
+                "{design} uses {n} designs that are not where they were. The parts keep their last shape. Say where they "
+                "are now, and they are followed again.",
+                len(entries),
+                design=doc.Label,
             )
         )
         words.setWordWrap(True)
@@ -45,7 +43,7 @@ class FindDesignDialog(QtWidgets.QDialog):
         self.boxes = []
         for entry, places in zip(entries, found):
             label = QtWidgets.QLabel(
-                "%s   (it was %s)" % (entry["name"], entry["path"])
+                tr("{design}   (it was {path})", design=entry["name"], path=entry["path"])
             )
             label.setWordWrap(True)
             label.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
@@ -53,7 +51,7 @@ class FindDesignDialog(QtWidgets.QDialog):
             box = QtWidgets.QComboBox()
             box.setObjectName("Fission180FindDesign_%s" % entry["name"])
             for path, same in places:
-                box.addItem("%s%s" % (path, "   (the same file)" if same else ""), path)
+                box.addItem(tr("{path}   (the same file)", path=path) if same else path, path)
             box.addItem(LEAVE, "")
             box.addItem(CHOOSE, None)
             sure = [path for path, same in places if same]
@@ -68,11 +66,11 @@ class FindDesignDialog(QtWidgets.QDialog):
         self.message.setWordWrap(True)
         column.addWidget(self.message)
         buttons = QtWidgets.QDialogButtonBox()
-        self.connect_button = buttons.addButton("Connect", QtWidgets.QDialogButtonBox.AcceptRole)
+        self.connect_button = buttons.addButton(tr("Connect", about="to a server"), QtWidgets.QDialogButtonBox.AcceptRole)
         self.connect_button.setObjectName("Fission180FindDesignConnect")
         self.connect_button.setDefault(True)
         self.connect_button.clicked.connect(lambda _=False: self._connect())
-        later = buttons.addButton("Not Now", QtWidgets.QDialogButtonBox.RejectRole)
+        later = buttons.addButton(tr("Not Now"), QtWidgets.QDialogButtonBox.RejectRole)
         later.setObjectName("Fission180FindDesignLater")
         later.setAutoDefault(False)
         buttons.rejected.connect(self.reject)
@@ -126,11 +124,10 @@ class FindDesignDialog(QtWidgets.QDialog):
             _refresh(doc)
             if done:
                 commands.tell(
-                    "%s found again and followed. Save %s to keep it so."
-                    % (", ".join(done), doc.Label)
+                    tr("{designs} found again and followed. Save {design} to keep it so.", designs=", ".join(done), design=doc.Label)
                 )
             if refused:
-                self.message.setText("\n".join(refused))
+                self.message.setText(tjoin("\n", refused))
                 return
             self.accept()
         except Exception as exc:
@@ -144,7 +141,7 @@ def pick_file():
     if PICKER is not None:
         return PICKER()
     path, _filter = QtWidgets.QFileDialog.getOpenFileName(
-        versions_ui._main(), "Find Design", versions_ui.project_folder(), "Designs (*.FCStd *.fcstd)"
+        versions_ui._main(), tr("Find Design"), versions_ui.project_folder(), tr("Designs (*.FCStd *.fcstd)")
     )
     return os.path.normpath(path) if path else None
 
@@ -170,7 +167,7 @@ def offer(doc, always=False, only=None):
         entries = [e for e in entries if only.Name in e["links"] + e["derives"]]
     if not entries:
         if always:
-            commands.tell("Nothing is missing: every design %s uses is found." % doc.Label)
+            commands.tell(tr("Nothing is missing: every design {design} uses is found.", design=doc.Label))
         return None
     folders = find_design.folders(doc)
     found = [find_design.candidates(e, folders, doc.FileName) for e in entries]

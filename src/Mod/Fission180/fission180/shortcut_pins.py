@@ -19,12 +19,13 @@ tested: test_shortcut_pins); load() / save() talk to FreeCAD.
 """
 
 import json
+from .i18n import tr
 
-PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Search"
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Search"  # no-tr
 KEY = "Shortcuts"
 
-PIN = "Pin to Shortcuts"
-UNPIN = "Unpin from Shortcuts"
+PIN = tr("Pin to Shortcuts")
+UNPIN = tr("Unpin from Shortcuts")
 
 
 def pinned(store, workspace):

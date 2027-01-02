@@ -104,7 +104,7 @@ class _LineThread:
         self.should_stop = should_stop
         self.lines = queue.Queue()
         self.left = False  # nobody listens any more
-        threading.Thread(target=self._read, name="Fission 180 AI answer", daemon=True).start()
+        threading.Thread(target=self._read, name="Fission 180 AI answer", daemon=True).start()  # no-tr
 
     def _read(self):
         try:
@@ -151,7 +151,7 @@ def read_events(answer, on_event, should_stop=None):
         except Exception as exc:
             if should_stop is not None and should_stop():
                 return "stopped"  # (Stop closed the connection under the reading)
-            return "cut: %s" % _common._problem(exc)
+            return "cut: %s" % _common._problem(exc)  # no-tr: (chat_core.describe_error reads it)
         if not line:
             break
         text = line.decode("utf-8", "replace").rstrip("\r\n")
@@ -230,7 +230,7 @@ def post_stream(
                 lines.leave()
                 _aborter(answer)()  # (the connection ends now; the thread as soon as it sees it)
     except Exception as exc:  # a broken URL or anything else: still an answer
-        return 0, None, "network: %s" % exc, False
+        return 0, None, "network: %s" % exc, False  # no-tr
 
 
 class StreamReader:

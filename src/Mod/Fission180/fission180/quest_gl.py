@@ -46,8 +46,9 @@ import sys
 
 from . import log, warn
 from . import quest_mode_core as core
+from .i18n import tr
 
-THUMBNAIL = ("User parameter:BaseApp/Preferences/Document", "SaveThumbnail")
+THUMBNAIL = ("User parameter:BaseApp/Preferences/Document", "SaveThumbnail")  # no-tr
 # FLAT HOOK (fission180/flat_mode.py sets it on a phone or tablet): a function() -> the one
 # QOpenGLContext Coin may draw in (the flat screen's); None: VR's (the Quest)
 ALLOWED_CONTEXT = None
@@ -163,7 +164,7 @@ def _guard_capture(module):
             """Quest mode: Capture Image says why it is not there, before its dialog: in a
             message box, which VR shows as a panel (Fission's usual short message is a tooltip,
             and VR shows no tooltips yet: vr-only-gaps.md gap 2)."""
-            _message("Capture Image", _refused("capture"))
+            _message(tr("Capture Image"), _refused("capture"))
             return None
 
         return show
@@ -290,7 +291,7 @@ def _guard_neon_selfcheck(module):
         def run(progress=None):
             """Quest mode: not run (it measures the desktop 3D view)."""
             text = _refused("neon_self_check")
-            return "\n".join(["Neon self-check (paste this back to Claude)", "=" * 44, text + "."])
+            return "\n".join(["Neon self-check (paste this back to Claude)", "=" * 44, text + "."])  # no-tr  # stays-english
 
         return run
 
@@ -332,7 +333,7 @@ def _guard_report(module):
                 pass
             text = vr_gl_strings(getattr(module, "_gl_strings", _strings))
             if text is None:
-                return "the Quest's (read through VR's OpenGL once VR runs)"
+                return "the Quest's (read through VR's OpenGL once VR runs)"  # no-tr
             if isinstance(state, dict):
                 state["gl"] = text or "unknown"
             return text or "unknown"
@@ -362,7 +363,7 @@ def _safely(guard, name):
         try:
             guard(module)
         except Exception as exc:
-            _warn_once("guarding %s" % name, exc)
+            _warn_once("guarding %s" % name, exc)  # no-tr
 
     return call
 
@@ -426,7 +427,7 @@ def vr_gl_strings(read):
         STATE["vr_reads"] += 1
         return text
     except Exception as exc:
-        _warn_once("reading OpenGL through VR's context", exc)
+        _warn_once("reading OpenGL through VR's context", exc)  # no-tr
         return None
 
 
@@ -466,7 +467,7 @@ def _seen(data, action):
         if STATE["watch"].render(current, vr):
             log(core.coin_outside_vr("0x%x" % current if current else None, "0x%x" % vr if vr else None))
     except Exception as exc:
-        _warn_once("the OpenGL guard", exc)
+        _warn_once("the OpenGL guard", exc)  # no-tr
 
 
 def _scenes():
@@ -506,7 +507,7 @@ def guard_views():
         STATE["scenes"] = kept
         return len(kept)
     except Exception as exc:
-        _warn_once("guarding the designs' scenes", exc)
+        _warn_once("guarding the designs' scenes", exc)  # no-tr
         return len(STATE["scenes"])
 
 

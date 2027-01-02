@@ -14,6 +14,7 @@ elements of radius / 5: 5.3 MPa at radius 1, 9.5 at radius 25; there 38 with ele
 import math
 
 from . import simulation_core as core
+from .i18n import tr, trn
 
 ROUND_PARTS = 5.0  # elements of a round Sliding face: its radius / this
 WHOLE_ROUND = 1500.0  # its area / the size squared: above it only the part that touches gets small elements
@@ -34,37 +35,37 @@ OWN_COARSE = 4.5  # a size of the person's own over the radius / this is said to
 SLID = math.radians(5.0)  # of the radius: how far one slides before it matters
 
 FINER = (
-    "%s and %s slide on a round face: Fission 180 made the elements there %s mm (its radius is %s mm), so that the "
-    "parts can turn. A Local Mesh Control on that face sets another size."
+    tr("%s and %s slide on a round face: Fission 180 made the elements there %s mm (its radius is %s mm), so that the "
+    "parts can turn. A Local Mesh Control on that face sets another size.")
 )
 LONG = (
-    "%s and %s slide on a round face, which needs small elements (%s mm). If they turn there, this solve takes "
+    tr("%s and %s slide on a round face, which needs small elements (%s mm). If they turn there, this solve takes "
     "roughly %s. Quicker: a shorter fit, or half its length with Frictionless on the cut faces (where the parts and "
-    "the loads are the same on both sides of the cut)."
+    "the loads are the same on both sides of the cut).")
 )
 MANY = (
-    "%s and %s slide on a round face. To let them turn there, its elements should be %s mm, and that is too many "
+    tr("%s and %s slide on a round face. To let them turn there, its elements should be %s mm, and that is too many "
     "elements for one study. If they turn by more than about 5 degrees there will be no result: make the fit "
     "shorter, or model half its length with Frictionless on the cut faces (where the parts and the loads are the same "
-    "on both sides of the cut)."
+    "on both sides of the cut).")
 )
 OWN = (
-    "%s and %s slide on a round face, and its Local Mesh Control asks for elements of %s mm: too large to follow the "
+    tr("%s and %s slide on a round face, and its Local Mesh Control asks for elements of %s mm: too large to follow the "
     "curve. If they turn by more than about 5 degrees there will be no result: make it %s mm or less, or suppress it "
-    "(Fission 180 then chooses the size)."
+    "(Fission 180 then chooses the size).")
 )
 STRAIGHT = (
-    "%s and %s slide on a round face, and the study's mesh has Linear elements, which cannot follow the curve. If they "
-    "turn by more than about 5 degrees there will be no result: set Element Order to Parabolic (Settings > Mesh)."
+    tr("%s and %s slide on a round face, and the study's mesh has Linear elements, which cannot follow the curve. If they "
+    "turn by more than about 5 degrees there will be no result: set Element Order to Parabolic (Settings > Mesh).")
 )
 NOT_REAL = (
-    "%s: a round face slid %s mm along the other. The elements follow its curve only roughly, so up to about %s MPa "
-    "of the stress there is not real. A Local Mesh Control of %s mm on that face makes it less."
+    tr("%s: a round face slid %s mm along the other. The elements follow its curve only roughly, so up to about %s MPa "
+    "of the stress there is not real. A Local Mesh Control of %s mm on that face makes it less.")
 )
 TOO_COARSE = (
-    "%s: a round face with a Sliding contact slid %s mm along the other, and its elements are too large to follow the "
+    tr("%s: a round face with a Sliding contact slid %s mm along the other, and its elements are too large to follow the "
     "curve: about %s MPa of the stress would not be real, so there is no result. Give that face a Local "
-    "Mesh Control of %s mm or less, or make the contact Separation."
+    "Mesh Control of %s mm or less, or make the contact Separation.")
 )
 
 
@@ -180,9 +181,9 @@ def how_long(work):
     beyond 628 it grows far faster, and no such solve has been followed to its end."""
     minutes = 2.1 * (work / 126.0) ** 1.6 if work <= 628.0 else 27.5 * (work / 628.0) ** 2.8  # (rounded up)
     if minutes <= 55:
-        return "%d minutes" % (5 * math.ceil(minutes / 5.0))
+        return trn("{n} minute", "{n} minutes", 5 * math.ceil(minutes / 5.0))
     hours = math.ceil(minutes / 60.0)
-    return "%d hour%s" % (hours, "" if hours == 1 else "s")
+    return trn("{n} hour", "{n} hours", hours)
 
 
 def smaller(off, nodes=0):
@@ -233,12 +234,12 @@ def slid(row, far):
 INSIDE = 0.3  # of the size of the element face it went through: right results had at most 0.003
 # (a round hole's elements, seen as flat ones, stand into it by up to 0.13 of their size at size = radius)
 WENT_IN = (
-    "The results stop at %s: after it the solver put %s inside %s, which no parts do, so what it found from there on "
-    "is left out. Smaller elements where the two meet (a Local Mesh Control on those faces) can help it over."
+    tr("The results stop at %s: after it the solver put %s inside %s, which no parts do, so what it found from there on "
+    "is left out. Smaller elements where the two meet (a Local Mesh Control on those faces) can help it over.")
 )
 WENT_IN_AT_ONCE = (
-    "Right at the start the solver put %s inside %s, which no parts do: there is no result. Smaller elements where the "
-    "two meet (a Local Mesh Control on those faces) can help."
+    tr("Right at the start the solver put %s inside %s, which no parts do: there is no result. Smaller elements where the "
+    "two meet (a Local Mesh Control on those faces) can help.")
 )
 
 
@@ -301,7 +302,7 @@ STRAY = 0.08  # of the largest force
 # belongs (nose of 0.3 mm elements, the way out). It is 17 % off every line through them; in five good runs
 # of four hooks no moment was by more than 8 %.
 OFF_LINE = 0.12  # of the largest force
-STRAYS = "At %s the force of %s jumps and comes back: do not trust that moment, nor those right beside it."
+STRAYS = tr("At %s the force of %s jumps and comes back: do not trust that moment, nor those right beside it.")
 
 
 def _stands_out(times, row, k):
@@ -360,31 +361,31 @@ SPENT = 1e-9  # mJ in the contacts: less is rounding
 
 MISSED = {
     True: {  # an event
-        NEVER: "Nothing was hit in this event: %s never touched. So these results do not say whether a part "
-        "survives a hit.",
-        APART: "%s never touched in this event: what is shown does not say what that hit would do.",
-        BETWEEN: "%s hit each other between two of the moments this event keeps: the hit was over too quickly "
-        "for them, and how hard it was is not known.",
-        ALONE: "Nothing was hit in this event: %s meets nothing and nothing pushes on it. So these results do "
-        "not say whether it survives a hit.",
+        NEVER: tr("Nothing was hit in this event: %s never touched. So these results do not say whether a part "
+        "survives a hit."),
+        APART: tr("%s never touched in this event: what is shown does not say what that hit would do."),
+        BETWEEN: tr("%s hit each other between two of the moments this event keeps: the hit was over too quickly "
+        "for them, and how hard it was is not known."),
+        ALONE: tr("Nothing was hit in this event: %s meets nothing and nothing pushes on it. So these results do "
+        "not say whether it survives a hit."),
     },
     False: {
-        NEVER: "Nothing touched in this study: %s never met. So these results do not say what happens when they "
-        "push on each other.",
-        APART: "%s never touched in this study: what is shown does not say what happens when they do.",
+        NEVER: tr("Nothing touched in this study: %s never met. So these results do not say what happens when they "
+        "push on each other."),
+        APART: tr("%s never touched in this study: what is shown does not say what happens when they do."),
     },
 }
 MISSED_ANY = {
-    OFF: "The contacts between the bodies are off: %s feel nothing of each other and would pass through. So "
-    "these results do not say what happens when they meet.",
-    RIGID: "%s are rigid: rigid bodies do not feel each other and pass through. So these results do not say "
-    "what happens when they meet. Let one of them bend.",
+    OFF: tr("The contacts between the bodies are off: %s feel nothing of each other and would pass through. So "
+    "these results do not say what happens when they meet."),
+    RIGID: tr("%s are rigid: rigid bodies do not feel each other and pass through. So these results do not say "
+    "what happens when they meet. Let one of them bend."),
 }
 MISSED_SHORT = {
-    True: {BETWEEN: "The hit was not caught", NEVER: "Nothing was hit", APART: "Some parts never touched", ALONE: "Nothing was hit"},
-    False: {NEVER: "Nothing touched", APART: "Some parts never touched"},
+    True: {BETWEEN: tr("The hit was not caught"), NEVER: tr("Nothing was hit"), APART: tr("Some parts never touched"), ALONE: tr("Nothing was hit")},
+    False: {NEVER: tr("Nothing touched"), APART: tr("Some parts never touched")},
 }
-MISSED_SHORT_ANY = {OFF: "The contacts are off", RIGID: "Rigid parts do not touch"}
+MISSED_SHORT_ANY = {OFF: tr("The contacts are off"), RIGID: tr("Rigid parts do not touch")}
 
 
 def groups(names, joined):
@@ -429,7 +430,7 @@ def missed(names, pairs, touched, rigid=()):
 def _listed(rows):
     """[["Lid", "Box"], ["Floor"]] as "Lid, Box and Floor"."""
     rows = [", ".join(row) for row in rows]
-    return rows[0] if len(rows) < 2 else "%s and %s" % (", ".join(rows[:-1]), rows[-1])
+    return rows[0] if len(rows) < 2 else tr("{first} and {second}", first=", ".join(rows[:-1]), second=rows[-1])
 
 
 def missed_sentence(found, event):

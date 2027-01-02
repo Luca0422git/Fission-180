@@ -22,6 +22,7 @@ from .vocabulary import (
     OTHER_WORDS,
     SOURCE,
 )
+from ..i18n import tjoin, tr, trn
 
 FORMAT = 1
 MAX_FILES = 300
@@ -42,7 +43,7 @@ def make(source, main=None):
         design = _Design(source["files"], source.get("steps"))
         for left in source.get("left_out", ()):
             if not left["file"].lower().endswith((".mesh", ".mesh.txt")):  # (those are never needed)
-                said = "This file was left out: %s" % left["reason"]
+                said = tr("This file was left out: {reason}", reason=left["reason"])
                 design.findings.append(finding(left["file"], 0, said, level="note"))
         return design.make(main or source.get("main"))
     return _Design(source).make(main)
@@ -95,11 +96,15 @@ class _Design:
         out = {"format": FORMAT, "main": None, "title": "", "parts": [], "assemblies": [], "findings": []}
         try:
             if len(self.texts) > MAX_FILES:
-                raise Trouble("These are %d files; %d are the most." % (len(self.texts), MAX_FILES), 0, "refused")
+                raise Trouble(trn(
+                    "This is {n} file; {most} are the most.",
+                    "These are {n} files; {most} are the most.",
+                    len(self.texts), most=MAX_FILES,
+                ), 0, "refused")
             for name in self.texts:
                 self.files[name] = grammar.parse(name, self.texts[name])
                 if sum(file.size for file in self.files.values()) > MAX_WORDS:
-                    raise Trouble("These files have more than %d words and numbers." % MAX_WORDS, 0, "refused")
+                    raise Trouble(tr("These files have more than {count} words and numbers.", count=MAX_WORDS), 0, "refused")
             out["main"] = name = self.main_file(main)
             done = self.get(name, {}, None, 0)
             out["title"] = done["title"]
@@ -111,7 +116,7 @@ class _Design:
                 self.findings.append(found_by(name, file.error, level="refused"))
             elif out["main"] and name not in self.reached and file.error is None:
                 self.findings.append(
-                    finding(name, 1, "%s does not use this file: it was not brought in." % out["main"], level="note")
+                    finding(name, 1, tr("{file} does not use this file: it was not brought in.", file=out["main"]), level="note")
                 )
         out["parts"], out["assemblies"], out["findings"] = self.parts, self.assemblies, self.findings
         out["drawings"] = sorted(self.drawn)
@@ -126,12 +131,12 @@ class _Design:
         """The file that is the design: the one asked for, or the one that no other uses."""
         names = list(self.files)
         if not names:
-            raise Trouble("There is no Partdown file here.", 0, "refused")
+            raise Trouble(tr("There is no Partdown file here."), 0, "refused")
         if main is not None:
             for name in (main, main + ".asm", main + ".part", re.sub(r"\.txt$", "", main)):
                 if name in self.files:
                     return name
-            raise Trouble("There is no file %s among these: %s." % (main, ", ".join(names[:12])), 0, "refused")
+            raise Trouble(tr("There is no file {file} among these: {files}.", file=main, files=", ".join(names[:12])), 0, "refused")
         used = set()
         for name in names:
             for other in re.findall(r'"([^"\n]+\.(?:part|asm))(?:\.txt)?"', self.texts[name]):
@@ -144,13 +149,13 @@ class _Design:
                 return tops[0]
             if len(tops) > 1:
                 raise Trouble(
-                    "Which of these is the design? No other file uses them: %s." % ", ".join(tops[:12]),
+                    tr("Which of these is the design? No other file uses them: {files}.", files=", ".join(tops[:12])),
                     0,
                     "refused",
                 )
         if len(names) == 1:
             return names[0]
-        raise Trouble("These files all use each other, so none of them is the design.", 0, "refused")
+        raise Trouble(tr("These files all use each other, so none of them is the design."), 0, "refused")
 
     def resolve(self, name, user):
         """The file that is meant by a name in the file `user` (beside it, or from the top)."""
@@ -166,28 +171,28 @@ class _Design:
                 self.drawn.add(wanted)
                 return files.bytes_of(self.drawings[wanted])
         if files.leads_out(name):
-            raise Trouble('"%s" is outside the folder of this design, and nothing is read from there.' % name, line)
-        raise Trouble('The file "%s" is not among the files that came along.' % name, line)
+            raise Trouble(tr('"{name}" is outside the folder of this design, and nothing is read from there.', name=name), line)
+        raise Trouble(tr('The file "{name}" is not among the files that came along.', name=name), line)
 
     def get(self, name, given, use, line, user=""):
         """The PART or ASSEMBLY of a file with these values (made once for equal values)."""
         name = self.resolve(name, user)
         file = self.files.get(name)
         if file is None:
-            raise Trouble('The file "%s" is not among the files that came along.' % name, line)
+            raise Trouble(tr('The file "{name}" is not among the files that came along.', name=name), line)
         self.reached.add(name)
         if file.error is not None:
-            raise Trouble('"%s" could not be read (line %d: %s)' % (name, file.error.line, file.error.reason), line)
+            raise Trouble(tr('"{name}" could not be read (line {line}: {reason})', name=name, line=file.error.line, reason=file.error.reason), line)
         if name in self.chain:
             circle = self.chain[self.chain.index(name) :] + [name]
-            raise Trouble("These files use each other in a circle: %s." % " > ".join(circle), line)
+            raise Trouble(tr("These files use each other in a circle: {files}.", files=" > ".join(circle)), line)
         if len(self.chain) >= MAX_CHAIN:
-            raise Trouble("Files use each other more than %d deep." % MAX_CHAIN, line)
+            raise Trouble(tr("Files use each other more than {count} deep.", count=MAX_CHAIN), line)
         asked = (name, tuple(sorted((k, q.value) for k, q in given.items())))
         if asked in self.made:
             return self.made[asked]
         if len(self.made) >= MAX_PARTS:
-            raise Trouble("This design has more than %d different parts." % MAX_PARTS, line)
+            raise Trouble(tr("This design has more than {count} different parts.", count=MAX_PARTS), line)
         self.chain.append(name)
         try:
             maker = (_Assembly if file.kind == "assembly" else _Part)(self, file, self.free_id(name, given, use))
@@ -210,8 +215,8 @@ class _Design:
         for wanted in [folder + plain, plain] + own:
             if wanted in self.steps:
                 return {"step": wanted, "stamp": files.stamp(self.steps[wanted])}
-        raise Trouble("%s did not come along. Put that STEP file beside this one, in the same folder or zip, and import "
-                      "the design again (an AI app gives its path as step_path)." % plain, line)  # fmt: skip
+        raise Trouble(tr("{file} did not come along. Put that STEP file beside this one, in the same folder or zip, and import "
+                      "the design again (an AI app gives its path as step_path).", file=plain), line)  # fmt: skip
 
     def free_id(self, name, given, use):
         """lid.part, or lid.part@tall_lid for the values that the use tall_lid gives."""
@@ -273,9 +278,9 @@ class _Maker:
         params = [s.name for s in self.file.statements if s.word == "param"]
         for name in given:
             if name not in params:
-                known = "It has %s." % ", ".join(params) if params else "It has none."
-                trouble = unknown("param of %s:" % self.file.name, name, params)
-                trouble.reason += " " + known
+                known = tr("It has {params}.", params=", ".join(params)) if params else tr("It has none.")
+                trouble = unknown(tr('Unknown param of {file}: "{word}".', file=self.file.name), name, params)
+                trouble.reason = tjoin(" ", [trouble.reason, known])
                 raise trouble
         for statement in self.file.statements:
             self.one(statement)
@@ -288,10 +293,10 @@ class _Maker:
             if statement.error is not None:
                 raise statement.error
             if statement.off and statement.word not in ("define", "sketch", "frame"):
-                self.tell(statement, "This line is switched off in the file.")
+                self.tell(statement, tr("This line is switched off in the file."))
                 return
             if statement.name and statement.word not in SAYINGS and statement.name in self.reader.names:
-                raise Trouble('The name "%s" is given a second time.' % statement.name, statement.line)
+                raise Trouble(tr('The name "{name}" is given a second time.', name=statement.name), statement.line)
             word = statement.word
             if word in SAYINGS:
                 saying = {"word": word, "id": statement.name, "text": statement.text, "line": statement.line}
@@ -302,18 +307,18 @@ class _Maker:
         except Trouble as trouble:
             self.failed(statement, trouble.at(statement.line))
         except RecursionError:
-            self.failed(statement, Trouble("This is nested too deeply.", statement.line))
+            self.failed(statement, Trouble(tr("This is nested too deeply."), statement.line))
 
     def do(self, statement):
         handler = getattr(self, "do_" + statement.word, None)
         if handler is None:
-            raise Trouble('"%s" does not belong in this file.' % (statement.word or statement.text), statement.line)
+            raise Trouble(tr('"{word}" does not belong in this file.', word=(statement.word or statement.text)), statement.line)
         handler(statement)
 
     def failed(self, statement, trouble):
         """A line that could not be read or converted."""
         if statement.off:
-            self.tell(statement, "This line is switched off in the file, and cannot be read: " + trouble.reason)
+            self.tell(statement, tr("This line is switched off in the file, and cannot be read: {reason}", reason=trouble.reason))
             return
         level = "note" if statement.word in LOOKS else None
         self.out["findings"].append(found_by(self.file.name, trouble, statement, level, statement.name))
@@ -334,7 +339,7 @@ class _Maker:
                 finding(
                     self.file.name,
                     self.out["sayings"][0]["line"],
-                    "These lines change no shape and are kept as text only: %s." % ", ".join(words),
+                    tr("These lines change no shape and are kept as text only: {words}.", words=", ".join(words)),
                     level="note",
                 )
             )
@@ -354,7 +359,7 @@ class _Maker:
         for k, place in enumerate(self.reader.placed, start=1):
             out = self.step(statement, "frame")
             out["id"] = self.reader.no_name % (statement.name, k)
-            out.update(key="%s#%s" % (self.id, out["id"]), title="Place of " + out["title"], note=None, **place)
+            out.update(key="%s#%s" % (self.id, out["id"]), title="Place of " + out["title"], note=None, **place)  # no-tr
             self.out["steps"].append(out)
 
     def keep(self, statement, kind, value=None, op=None):
@@ -370,7 +375,7 @@ class _Maker:
             return
         name, kind = statement.name, statement.more["kind"]
         if kind not in KINDS:
-            raise unknown("kind of param", kind, KINDS, statement.line)
+            raise unknown(tr('Unknown kind of param "{word}".'), kind, KINDS, statement.line)
         unit, deg, gram = KINDS[kind]
         out = {"id": name, "key": "%s#%s" % (self.id, name), "line": statement.line, "note": statement.note}
         out.update(kind=kind, unit=unit, let=False, given=name in self.given, label=statement.more.get("label"))
@@ -380,7 +385,7 @@ class _Maker:
             found = Quantity(found.value, found.deg, found.gram)
         found = self.in_kind(found, deg, gram, statement)
         if kind == "count" and found.value != int(found.value):
-            raise Trouble("A count is a whole number, not %g." % found.value, statement.line)
+            raise Trouble(tr("A count is a whole number, not {found}.", found="%g" % (found.value),), statement.line)
         made = num(found)
         out["value"], out["formula"] = number(made), values.formula(made)
         out["min"] = out["max"] = None
@@ -389,8 +394,7 @@ class _Maker:
             if not number(out["min"]) <= found.value <= number(out["max"]):
                 self.tell(
                     statement,
-                    "%s is %g, outside its own range %g to %g."
-                    % (name, found.value, number(out["min"]), number(out["max"])),
+                    tr("{name} is {found}, outside its own range {least} to {most}.", name=name, found="%g" % (found.value,), least="%g" % (number(out["min"]),), most="%g" % (number(out["max"]),)),
                 )
         self.out["params"].append(out)
         self.keep(statement, "number", values.named(name, found.value, kind))
@@ -401,12 +405,12 @@ class _Maker:
         found, dims = self.reader.number(statement.value), None
         kind = more.get("kind")
         if kind is not None and kind not in KINDS:
-            raise unknown("kind of param", kind, KINDS, statement.line)
+            raise unknown(tr('Unknown kind of param "{word}".'), kind, KINDS, statement.line)
         if kind is not None:
             dims = units.dims_of_kind(kind, KINDS[kind][0])
         dims = found.dims if dims is None else dims
         if not found.nothing and found.dims not in (None, dims):
-            raise Trouble("%s is a %s, and this is %s." % (name, kind, values.unit_words(found)), statement.line)
+            raise Trouble(tr("{name} is a {kind}, and this is {found}.", name=name, kind=kind, found=values.unit_words(found)), statement.line)
         kind = kind or units.KINDS.get(dims, "ratio")
         if kind == "temperatureChange" and statement.value.kind == "num" and statement.value.named:
             told = units.unit(statement.value.named)  # (18 degF warmer is 10 K, not -7.8 degC)
@@ -415,15 +419,15 @@ class _Maker:
         if name in self.given:
             found = self.given[name]
             if not found.nothing and found.dims not in (None, dims):
-                raise Trouble("%s is %s here, and %s where %s is used." % (
-                    name, units.words(dims), values.unit_words(found), self.file.name), line)  # fmt: skip
+                raise Trouble(tr("{name} is {wanted} here, and {found} where {file} is used.", 
+                    name=name, wanted=units.words(dims), found=values.unit_words(found), file=self.file.name), line)  # fmt: skip
         found = values.Quantity(found.value, *units.old(dims)[:2], found.tree, found.guess, found.size, dims)
         if kind == "temperature" and _in_kelvin(statement.value) and name not in self.given:
             found = values.total([("+", found), ("+", values.Quantity(units.ZERO_K, dims=dims))])
             if found.fixed:
                 found = Quantity(float("%.12g" % found.value), found.deg, found.gram, dims=found.dims)
         if kind == "count" and found.value != int(found.value):
-            raise Trouble("A count is a whole number, not %g." % found.value, line)
+            raise Trouble(tr("A count is a whole number, not {found}.", found="%g" % (found.value),), line)
         out = {"id": name, "key": "%s#%s" % (self.id, name), "line": line, "note": statement.note}
         out.update(kind=kind, unit=KINDS[kind][0], let=False, given=name in self.given, label=more.get("label"))
         if name in self.given:
@@ -433,11 +437,9 @@ class _Maker:
         if "range" in more:
             out["min"], out["max"] = self.reader.read_range(more["range"], bool(units.old(dims)[0] == 1 and kind == "angle"))
             if not number(out["min"]) <= found.value <= number(out["max"]):
-                self.tell(statement, "%s is %g, outside its own range %g to %g."
-                          % (name, found.value, number(out["min"]), number(out["max"])))  # fmt: skip
+                self.tell(statement, tr("{name} is {found}, outside its own range {least} to {most}.", name=name, found="%g" % (found.value,), least="%g" % (number(out["min"]),), most="%g" % (number(out["max"]),)))  # fmt: skip
         if kind == "ratio" and dims != units.NONE:
-            self.tell(statement, "%s is %s. Fission has no such unit: it is kept as the bare number %g."
-                      % (name, units.words(dims), found.value))  # fmt: skip
+            self.tell(statement, tr("{name} is {kind}. Fission has no such unit: it is kept as the bare number {number}.", name=name, kind=units.words(dims), number="%g" % (found.value,)))  # fmt: skip
         self.out["params"].append(out)
         self.design.dims[self.id, name] = dims
         self.keep(statement, "number", values.named(name, found.value, kind, dims))
@@ -448,7 +450,7 @@ class _Maker:
             return found
         if found.deg or found.gram:
             raise Trouble(
-                "%s is a %s, and this is %s." % (statement.name, statement.more["kind"], values.unit_words(found)),
+                tr("{name} is a {kind}, and this is {found}.", name=statement.name, kind=statement.more["kind"], found=values.unit_words(found)),
                 statement.line,
             )
         return Quantity(found.value, deg, gram, found.tree)
@@ -459,14 +461,14 @@ class _Maker:
         if name == "formula":
             body = dict(node.named)
             if list(body) != ["is"]:
-                raise Trouble("formula() needs is: and what it is.", statement.line)
+                raise Trouble(tr("formula() needs is: and what it is."), statement.line)
             names = [word_of(n) for n in node.items[1:]]
             if None in names or len(set(names)) != len(names):
-                raise Trouble("formula() takes the names of its values, then is:.", statement.line)
+                raise Trouble(tr("formula() takes the names of its values, then is:."), statement.line)
             self.keep(statement, "formula", (names, body["is"]))
             return
         if name in ("ball", "limb", "slab", "group"):
-            raise Trouble("Shapes for sculpt make a mesh and cannot be converted.", statement.line, mesh=True)
+            raise Trouble(tr("Shapes for sculpt make a mesh and cannot be converted."), statement.line, mesh=True)
         found = reader.value(node)
         if isinstance(found, str):
             self.keep(statement, "text", found)
@@ -517,18 +519,18 @@ class _Maker:
             return {"part": done["id"]}
         if ending in ("stl", "obj", "3mf"):
             raise Trouble(
-                "%s is a triangle mesh. Meshes cannot be converted yet." % name, node.line, mesh=True
+                tr("{name} is a triangle mesh. Meshes cannot be converted yet.", name=name), node.line, mesh=True
             )
         if ending in ("step", "stp"):
             return self.design.step_file(name, self.file.name, node.line)
-        raise Trouble("import() takes a .part or a .step file, not %s." % name, node.line)
+        raise Trouble(tr("import() takes a .part or a .step file, not {name}.", name=name), node.line)
 
     def whole(self, part, node):
         """A part that is not finished cannot shape another one."""
         if part.get("stop_at") is not None:
             step = part["steps"][part["stop_at"]]
             raise Trouble(
-                "It needs %s, which stops at its line %d: %s" % (part["file"], step["line"], step["cannot"]),
+                tr("It needs {file}, which stops at its line {line}: {reason}", file=part["file"], line=step["line"], reason=step["cannot"]),
                 node.line,
             )
 
@@ -541,13 +543,13 @@ class _Maker:
                 dims = self.design.dims.get((part["id"], name))
                 return Quantity(float(param["value"]), deg, gram, ("name", "%s.%s" % (use, name)), dims=dims)
         known = [p["id"] for p in part["params"]]
-        raise unknown("param of %s:" % part["file"], name, known, line)
+        raise unknown(tr('Unknown param of {file}: "{word}".', file=part["file"]), name, known, line)
 
     def do_use(self, statement):
         node, reader = statement.value, self.reader
         kind = called_name(node)
         if kind not in ("part", "assembly"):
-            raise Trouble('use needs part("...") or assembly("...").', statement.line)
+            raise Trouble(tr('use needs part("...") or assembly("...").'), statement.line)
         out, given = self.step(statement, "use"), {}
         out["mirror"], out["copies"] = None, 1
         for key, part in node.named:
@@ -556,7 +558,7 @@ class _Maker:
             elif key == "copies":
                 out["copies"] = number(reader.read_count(part))
                 if out["copies"] < 1:
-                    raise Trouble("copies: has to be 1 or more.", part.line)
+                    raise Trouble(tr("copies: has to be 1 or more."), part.line)
             else:
                 given[key] = part
         if kind == "assembly" and self.file_of(node, kind).lower().endswith((".step", ".stp")):
@@ -568,7 +570,7 @@ class _Maker:
         out.setdefault("given", {})
         self.placed += out["copies"] * self.design.many(done)
         if self.placed > MAX_PLACED:
-            raise Trouble("More than %d parts would stand in this design." % MAX_PLACED, statement.line)
+            raise Trouble(tr("More than {count} parts would stand in this design.", count=MAX_PLACED), statement.line)
         out[kind] = done["id"]
         self.out["uses"].append(out)
         self.keep(statement, kind, {kind: done["id"]})
@@ -576,7 +578,7 @@ class _Maker:
     def file_of(self, node, kind):
         """The name of the file in part("...") or assembly("...")."""
         if len(node.items) != 2:
-            raise Trouble("%s() needs the name of one file." % kind, node.line)
+            raise Trouble(tr("{kind}() needs the name of one file.", kind=kind), node.line)
         return re.sub(r"\.txt$", "", self.reader.read_string(node.items[1]), flags=re.IGNORECASE)
 
     def used_file(self, node, kind, use, given=None):
@@ -585,8 +587,8 @@ class _Maker:
         ending = name.lower().rsplit(".", 1)[-1]
         if ending != ("part" if kind == "part" else "asm"):
             if ending in ("step", "stp"):
-                raise Trouble('%s is a STEP file: use it with assembly("%s"), or import it in a part.' % (name, name), node.line)
-            said = "%s cannot be used part by part: only .part, .asm and STEP files can." % name
+                raise Trouble(tr('{name} is a STEP file: use it with assembly("{name}"), or import it in a part.', name=name), node.line)
+            said = tr("{name} cannot be used part by part: only .part, .asm and STEP files can.", name=name)
             raise Trouble(said, node.line, mesh=ending in ("stl", "obj", "3mf"))
         if given is None:
             given = {key: self.reader.number(part) for key, part in node.named}
@@ -601,7 +603,7 @@ class _Maker:
         name = self.file_of(statement.value, "assembly")
         for key in options:
             if key not in step_parts.OPTIONS:
-                raise unknown("option of a STEP file", key, step_parts.OPTIONS + ("mirror", "copies"), statement.line)
+                raise unknown(tr('Unknown option of a STEP file "{word}".'), key, step_parts.OPTIONS + ("mirror", "copies"), statement.line)
         told = self.design.step_file(name, self.file.name, statement.line)
         known = step_parts.tree(self.design.steps[told["step"]], statement.line)
         return step_parts.Line(self, statement, told, known).thing(options)
@@ -620,8 +622,8 @@ class _Maker:
             index = self.reader.number(node.items[1])
             choices = node.items[0].items
             if index.value != int(index.value) or not 0 <= index.value < len(choices):
-                raise Trouble("This list has no [%g]." % index.value, node.line)
-            self.reader.remark(node.line, "Whether this part is mirrored depends on a param: it is decided once.")
+                raise Trouble(tr("This list has no [{index}].", index="%g" % (index.value),), node.line)
+            self.reader.remark(node.line, tr("Whether this part is mirrored depends on a param: it is decided once."))
             node = choices[int(index.value)]
         word = self.reader.read_word(node, ("none", "xy", "xz", "yz"))
         return None if word == "none" else word
@@ -672,7 +674,7 @@ class _Part(_Maker):
 
     def do_color(self, statement):
         if not re.match(r"#[0-9a-fA-F]{6}$", statement.value):
-            raise Trouble("A color is written like #8a8f98, not %s." % statement.value[:40], statement.line)
+            raise Trouble(tr("A color is written like #8a8f98, not {text}.", text=statement.value[:40]), statement.line)
         if "face" in statement.more:
             faces = self.reader.read("faces", statement.more["face"])
             self.out["face_colors"].append({"face": faces, "color": statement.value, "line": statement.line})
@@ -693,7 +695,7 @@ class _Part(_Maker):
         out["material"] = statement.more.get("material")
         if "with" in statement.more:  # (how it is printed, what to look out for)
             self.out["sayings"].append(
-                {"word": "made by", "id": statement.name, "text": statement.text, "line": statement.line}
+                {"word": "made by", "id": statement.name, "text": statement.text, "line": statement.line}  # no-tr
             )
         self.out["made"].append(out)
 
@@ -715,7 +717,7 @@ class _Part(_Maker):
             name, _colon, unit = match.group(1).partition(":")
             found = self.reader.entry(name.strip(), statement.line)
             if found.kind != "number":
-                raise Trouble('"%s" is no number.' % name, statement.line)
+                raise Trouble(tr('"{name}" is no number.', name=name), statement.line)
             told = units.unit(unit.strip()) if self.reader.strict and unit.strip() else None
             times = told.times if told else 25.4 if unit.strip() == "inch" else 1.0
             value = found.value.value / times + (told.zero if told else 0.0)
@@ -730,7 +732,7 @@ class _Part(_Maker):
         plane = self.reader.read_plane(statement.more["on"])
         if "at" in statement.more:
             if plane["on"] != "face":
-                raise Trouble("at moves the zero point of a sketch on a face only.", statement.line)
+                raise Trouble(tr("at moves the zero point of a sketch on a face only."), statement.line)
             plane["origin"] = self.reader.read_point(statement.more["at"])
         elif plane["on"] == "face":
             plane["origin"] = None
@@ -738,7 +740,7 @@ class _Part(_Maker):
         out.update(Sketch(self.reader, statement).read())
         if plane["on"] != "face" and rims.asked(out):
             line = next(shape["line"] for shape in out["shapes"] if shape["kind"] == "outline")
-            raise Trouble("outline() is the edge of a face: this sketch is not on a face.", line)
+            raise Trouble(tr("outline() is the edge of a face: this sketch is not on a face."), line)
         self.own_frames(statement)
         self.out["steps"].append(out)
         if not statement.off:
@@ -748,18 +750,18 @@ class _Part(_Maker):
         node = statement.value
         name = called_name(node)
         if name is None:
-            raise Trouble("A line that begins with a name makes a feature, such as extrude(...).", statement.line)
+            raise Trouble(tr("A line that begins with a name makes a feature, such as extrude(...)."), statement.line)
         if name in MESH_FEATURES:
             raise Trouble(
-                "%s cannot be converted yet. %s." % (name, MESH_FEATURES[name]), statement.line, mesh=True
+                tjoin(" ", [tr("{name} cannot be converted yet.", name=name), MESH_FEATURES[name]]), statement.line, mesh=True
             )
         if name not in FEATURES:
             if name in OTHER_WORDS:
                 meant = OTHER_WORDS[name]
                 raise Trouble(
-                    'Unknown feature "%s". Did you mean "%s"?' % (name, meant), statement.line, meant=meant
+                    tjoin(" ", [tr('Unknown feature "{word}".', word=name), tr('Did you mean "{word}"?', word=meant)]), statement.line, meant=meant
                 )
-            raise unknown("feature", name, list(FEATURES) + list(MESH_FEATURES), statement.line)
+            raise unknown(tr('Unknown feature "{word}".'), name, list(FEATURES) + list(MESH_FEATURES), statement.line)
         out = self.step(statement, name)
         out.update(self.options(name, node))
         check = getattr(self, "check_" + name, None)
@@ -780,7 +782,7 @@ class _Part(_Maker):
             kinds = dict(kinds, **FEATURES["loft"][2])  # (cut(loft: ..., to: a point))
         if "where" in options:
             raise Trouble(
-                "cut(where: ...) cannot be converted yet: it makes a triangle mesh by a formula.",
+                tr("cut(where: ...) cannot be converted yet: it makes a triangle mesh by a formula."),
                 node.line,
                 mesh=True,
             )
@@ -796,7 +798,7 @@ class _Part(_Maker):
             if word in options:
                 read(word, kind)
             elif not may:
-                raise Trouble("%s() needs its %s." % (name, word), node.line)
+                raise Trouble(tr("{name}() needs its {option}.", name=name, option=word), node.line)
         for word in more:
             if word not in options:
                 continue
@@ -812,11 +814,11 @@ class _Part(_Maker):
     def above(self, out, statement, *words):
         for word in words:
             if word in out and number(out[word]) <= 0:
-                raise Trouble("%s has to be larger than 0." % title_of(word), statement.line)
+                raise Trouble(tr("{name} has to be larger than 0.", name=title_of(word)), statement.line)
 
     def check_extrude(self, out, statement):
         if ("height" in out) == ("to" in out):
-            raise Trouble("An extrude needs its height, or to: the face it ends at.", statement.line)
+            raise Trouble(tr("An extrude needs its height, or to: the face it ends at."), statement.line)
         self.above(out, statement, "height")
 
     def check_cut(self, out, statement):
@@ -824,13 +826,13 @@ class _Part(_Maker):
         found = [w for w in ways + ["sketch"] if w in out]
         if len(found) != 1:
             raise Trouble(
-                "A cut needs a sketch, or one of import:, loft:, along:, above:, below:.", statement.line
+                tr("A cut needs a sketch, or one of import:, loft:, along:, above:, below:."), statement.line
             )
         self.above(out, statement, "depth")
         if out.get("outside") and "depth" in out:
-            raise Trouble("outside: true keeps what is inside the outline; depth: does not go with it.", statement.line)
+            raise Trouble(tr("outside: true keeps what is inside the outline; depth: does not go with it."), statement.line)
         if "axis" in out and out["axis"] not in ("x", "y"):
-            raise Trouble("A sketch turns around its own axis x or y.", statement.line)
+            raise Trouble(tr("A sketch turns around its own axis x or y."), statement.line)
 
     def check_import(self, out, statement):
         return None
@@ -838,32 +840,32 @@ class _Part(_Maker):
     def check_hole(self, out, statement):
         out.update(out.pop("on"))
         if "at" not in out:
-            raise Trouble("A hole needs at: where it is.", statement.line)
+            raise Trouble(tr("A hole needs at: where it is."), statement.line)
         if ("d" in out) == ("thread" in out):
-            raise Trouble("A hole needs d: (how wide it is) or thread:.", statement.line)
+            raise Trouble(tr("A hole needs d: (how wide it is) or thread:."), statement.line)
         self.above(out, statement, "d", "depth", "counterbore_d", "counterbore_depth", "countersink_d")
         if "counterbore_d" in out and "counterbore_depth" not in out:
-            raise Trouble("counterbore_d needs its counterbore_depth.", statement.line)
+            raise Trouble(tr("counterbore_d needs its counterbore_depth."), statement.line)
 
     def check_fillet(self, out, statement):
         if "between" in out:
             if ("r" in out) == ("full" in out):
-                raise Trouble("A fillet between two faces needs r: or full:.", statement.line)
+                raise Trouble(tr("A fillet between two faces needs r: or full:."), statement.line)
         elif "edges" not in out or "size" not in out:
-            raise Trouble("A fillet needs its edges and its radius.", statement.line)
+            raise Trouble(tr("A fillet needs its edges and its radius."), statement.line)
         elif isinstance(out["size"], list) and len(out["size"]) != len(out.get("at", [])):
-            raise Trouble("A fillet with several radii needs at: a point for each.", statement.line)
+            raise Trouble(tr("A fillet with several radii needs at: a point for each."), statement.line)
         self.sizes(out, statement)
 
     def check_chamfer(self, out, statement):
         if isinstance(out["size"], list) and (len(out["size"]) != 2 or "along" not in out):
-            raise Trouble("Two sizes need along: with the faces that the first one is measured on.", statement.line)
+            raise Trouble(tr("Two sizes need along: with the faces that the first one is measured on."), statement.line)
         self.sizes(out, statement)
 
     def sizes(self, out, statement):
         size = out.get("size", out.get("r", 1))
         if any(number(v) <= 0 for v in (size if isinstance(size, list) else [size])):
-            raise Trouble("Its size has to be larger than 0.", statement.line)
+            raise Trouble(tr("Its size has to be larger than 0."), statement.line)
 
     def check_offset(self, out, statement):
         self.need(out, statement, "by")
@@ -875,12 +877,12 @@ class _Part(_Maker):
     def need(self, out, statement, *words):
         for word in words:
             if word not in out:
-                raise Trouble("%s() needs %s:." % (out["op"], word), statement.line)
+                raise Trouble(tr("{name}() needs {option}:.", name=out["op"], option=word), statement.line)
 
     def check_revolve(self, out, statement):
         self.need(out, statement, "axis")
         if out["axis"] not in ("x", "y"):
-            raise Trouble("A sketch turns around its own axis x or y.", statement.line)
+            raise Trouble(tr("A sketch turns around its own axis x or y."), statement.line)
 
     def check_repeat(self, out, statement):
         if "at" not in out:
@@ -894,17 +896,17 @@ class _Part(_Maker):
 
     def check_move(self, out, statement):
         if ("faces" in out) == ("between" in out) or ("by" in out) == ("to" in out):
-            raise Trouble("move() needs its faces or between:, and by: or to:.", statement.line)
+            raise Trouble(tr("move() needs its faces or between:, and by: or to:."), statement.line)
 
     def check_split(self, out, statement):
         self.need(out, statement, "half")
         if ("by" in out) == ("surface" in out):
-            raise Trouble("split() needs by: a plane.", statement.line)
+            raise Trouble(tr("split() needs by: a plane."), statement.line)
 
     def check_flange(self, out, statement):
         flat = out.get("flat")
         if ("length" in out) == (flat is not None and not isinstance(flat, bool)):
-            raise Trouble("flange() needs its length: as its second value, or as flat: that of its flat part.", statement.line)
+            raise Trouble(tr("flange() needs its length: as its second value, or as flat: that of its flat part."), statement.line)
 
     def check_lip(self, out, statement):
         self.need(out, statement, "along", "width", "height")
@@ -937,12 +939,12 @@ class _Assembly(_Maker):
         self.out["frames"].append(out)
 
     def do_material(self, statement):
-        self.tell(statement, "An assembly has no material of its own; its parts have theirs.")
+        self.tell(statement, tr("An assembly has no material of its own; its parts have theirs."))
 
     do_color = do_mass = do_bought = do_made = do_or = do_designation = do_material
 
     def do_define(self, statement):
-        raise Trouble("Features stand in a part's file, not in an assembly.", statement.line)
+        raise Trouble(tr("Features stand in a part's file, not in an assembly."), statement.line)
 
     def do_close(self, statement):
         self.do_joint(statement)
@@ -952,8 +954,8 @@ class _Assembly(_Maker):
         kind = called_name(node)
         if kind not in JOINTS:
             if kind == "rides":
-                raise Trouble("rides() (a roller on a cam) is not converted yet.", statement.line)
-            raise unknown("joint", kind or statement.text, JOINTS, statement.line)
+                raise Trouble(tr("rides() (a roller on a cam) is not converted yet."), statement.line)
+            raise unknown(tr('Unknown joint "{word}".'), kind or statement.text, JOINTS, statement.line)
         out = self.step(statement, "joint")
         options = reader.options(node, ["a", "b"], list(JOINT_OPTIONS))
         out.update(kind=kind, a=self.end_of(reader.need(options, "a", node)))
@@ -974,7 +976,7 @@ class _Assembly(_Maker):
         if base in ("limit", "at") and (which in ("x", "y", "z") or not which):
             motion = which or (motions[0] if motions else None)
             if motion not in motions:
-                raise Trouble("A %s joint has no %s:." % (out["kind"], word), node.line)
+                raise Trouble(tr("A {kind} joint has no {option}:.", kind=out["kind"], option=word), node.line)
             turns = motion in ("turn", "lean")
             if base == "at":
                 out["at"][motion] = reader.read("angle" if turns else "num", node)
@@ -986,7 +988,7 @@ class _Assembly(_Maker):
             if node.kind == "list":  # ([[2, place(...)]]: for single frames of a set)
                 rows = [row.items if row.kind == "list" and len(row.items) == 2 else None for row in node.items]
                 if None in rows:
-                    raise Trouble("%s: takes a place, or a list of [which one, place]." % word, node.line)
+                    raise Trouble(tr("{option}: takes a place, or a list of [which one, place].", option=word), node.line)
                 out[word] = [[number(reader.read_count(which)), reader.read_place(place)] for which, place in rows]
             else:
                 out[word] = reader.read_place(node)
@@ -1002,7 +1004,7 @@ class _Assembly(_Maker):
             elif found.dims == units.dims_of("deg/mm"):
                 out["per_turn"] = num(values.product([("*", turn), ("/", found)]))
             else:
-                out[word] = num(reader.is_plain(found, node, "A ratio"))
+                out[word] = num(reader.is_plain(found, node, "ratio"))
         else:
             out[word] = reader.read(kind, node)
 
@@ -1010,7 +1012,7 @@ class _Assembly(_Maker):
         """box.seat, hand.palm.wrist, a frame of the assembly, or world."""
         said = _dotted(node)
         if said is None:
-            raise Trouble("Here a frame such as box.seat should stand.", node.line)
+            raise Trouble(tr("Here a frame such as box.seat should stand."), node.line)
         names = said.split(".")
         if names == ["world"]:
             return {"world": True}
@@ -1018,27 +1020,26 @@ class _Assembly(_Maker):
         if first.kind == "frame" and len(names) == 1:
             return {"frame": names[0]}
         if first.kind not in ("part", "assembly") or len(names) < 2:
-            raise Trouble('"%s" is not a frame; write the part, a dot and its frame.' % said, node.line)
+            raise Trouble(tr('"{name}" is not a frame; write the part, a dot and its frame.', name=said), node.line)
         thing = self.design.by_id(first.value[first.kind])
         for name in names[1:-1]:
             uses = {u["id"]: u for u in thing.get("uses", [])}
             if name not in uses or "joints" not in thing:
-                raise unknown("part of %s:" % thing["file"], name, uses, node.line)
+                raise unknown(tr('Unknown part of {file}: "{word}".', file=thing["file"]), name, uses, node.line)
             thing = self.design.by_id(uses[name].get("part") or uses[name].get("assembly"))
         if step_parts.frame_in(thing, names[-1], self.out["frames"]):
             return dict({"use": names[0], "frame": names[-1]}, **({"path": names[1:-1]} if len(names) > 2 else {}))
         frames = [s["id"] for s in thing.get("steps", thing.get("frames", [])) if s["op"] == "frame"]
         broken = [s["id"] for s in thing.get("steps", []) if s.get("cannot")]
         if names[-1] in broken:
-            raise Trouble("The frame %s could not be read in %s." % (names[-1], thing["file"]), node.line)
+            raise Trouble(tr("The frame {name} could not be read in {file}.", name=names[-1], file=thing["file"]), node.line)
         if "step" in thing:
             uses = [use["id"] for use in thing["uses"]]
             if names[-1] in uses:
-                raise Trouble('"%s" is a part and not a frame: write a frame in this assembly, and name it here as %s.<frame>.'
-                              % (said, names[0]), node.line)  # fmt: skip
+                raise Trouble(tr('"{name}" is a part and not a frame: write a frame in this assembly, and name it here as {part}.<frame>.', name=said, part=names[0]), node.line)  # fmt: skip
             frames = ["world"] + [frame["id"] for frame in self.out["frames"]]
         if names[-1] not in frames:
-            raise unknown("frame of %s:" % thing["file"], names[-1], frames, node.line)
+            raise unknown(tr('Unknown frame of {file}: "{word}".', file=thing["file"]), names[-1], frames, node.line)
         out = {"use": names[0], "frame": names[-1]}
         if len(names) > 2:
             out["path"] = names[1:-1]

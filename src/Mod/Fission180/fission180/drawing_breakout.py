@@ -27,6 +27,7 @@ import FreeCAD as App
 from . import drawing, drawing_added
 from . import drawing_core as core
 from . import log, warn
+from .i18n import tr
 
 V = App.Vector
 FRONT_MARGIN = 1.0  # mm in front of the parts the cut starts
@@ -158,11 +159,11 @@ class BreakoutCut:
             if name not in obj.PropertiesList:
                 obj.addProperty(kind, name, "Breakout", doc, 4)
 
-        add("App::PropertyLinkListGlobal", "Parts", "The parts the view shows")
-        add("App::PropertyVector", "ViewDirection", "The view's direction")
-        add("App::PropertyVector", "ViewXDirection", "The view's X direction")
-        add("App::PropertyString", "Boundary", "[[u, v]...] in the view's coordinates")
-        add("App::PropertyFloat", "Depth", "mm from the front (0: through all)")
+        add("App::PropertyLinkListGlobal", "Parts", "The parts the view shows")  # no-tr
+        add("App::PropertyVector", "ViewDirection", "The view's direction")  # no-tr
+        add("App::PropertyVector", "ViewXDirection", "The view's X direction")  # no-tr
+        add("App::PropertyString", "Boundary", "[[u, v]...] in the view's coordinates")  # no-tr
+        add("App::PropertyFloat", "Depth", "mm from the front (0: through all)")  # no-tr
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
@@ -231,31 +232,31 @@ def add_breakout(view, points, depth=None):
     through all)."""
     if view.TypeId not in (drawing.PART_VIEW, drawing.ITEM):
         raise drawing.DrawingError(
-            "A breakout goes on a base or projected view (not on a section, detail or "
-            "broken view)."
+            tr("A breakout goes on a base or projected view (not on a section, detail or "
+            "broken view).")
         )
     if drawing.is_isometric(view):
         raise drawing.DrawingError(
-            "A breakout needs a view seen square on (front, top, side), not an isometric one."
+            tr("A breakout needs a view seen square on (front, top, side), not an isometric one.")
         )
     points = [tuple(p) for p in points]
     if len(points) < 3 or abs(core.polygon_area(points)) < 1e-6:
-        raise drawing.DrawingError("Click at least three points around the area to break out.")
+        raise drawing.DrawingError(tr("Click at least three points around the area to break out."))
     if depth is not None and depth <= 0:
-        raise drawing.DrawingError("Type how deep the breakout goes (more than 0).")
+        raise drawing.DrawingError(tr("Type how deep the breakout goes (more than 0)."))
     if has_breakout(view):
         raise drawing.DrawingError(
-            "This view has a breakout already: double-click it to change or remove it."
+            tr("This view has a breakout already: double-click it to change or remove it.")
         )
     if drawing.alive(drawing._get(view, "Fission180Exploded", None)):
         raise drawing.DrawingError(
-            "An exploded view takes no breakout: make the breakout on a view of the "
-            "design as it is (Representation: Model)."
+            tr("An exploded view takes no breakout: make the breakout on a view of the "
+            "design as it is (Representation: Model).")
         )
     doc = view.Document
     sources = real_sources(view)
     if not sources:
-        raise drawing.DrawingError("The view shows no parts.")
+        raise drawing.DrawingError(tr("The view shows no parts."))
     drawing._add(view, "App::PropertyLinkListGlobal", "Fission180CutSources", sources)
     clip = doc.addObject("Part::FeaturePython", "BreakoutCut")
     BreakoutCut(clip)
@@ -280,7 +281,7 @@ def set_depth(view, depth):
     if data is None or not drawing.alive(clip):
         return False
     if depth is not None and depth <= 0:
-        raise drawing.DrawingError("Type how deep the breakout goes (more than 0).")
+        raise drawing.DrawingError(tr("Type how deep the breakout goes (more than 0)."))
     _write(view, clip, data["points"], depth)
     return True
 

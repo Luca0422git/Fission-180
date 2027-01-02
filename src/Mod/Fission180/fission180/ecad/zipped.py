@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 from . import model as m
+from ..i18n import tjoin, tr, trn
 
 SYMBOLS, PRINTS, EAGLE, STEPS = ".kicad_sym", ".kicad_mod", ".lbr", (".step", ".stp")
 WANTED = (SYMBOLS, PRINTS, EAGLE) + STEPS
@@ -62,13 +63,13 @@ def _open(path):
     try:
         box = zipfile.ZipFile(path)
     except FileNotFoundError:
-        raise ZipError("%s is not there." % path) from None
+        raise ZipError(tr("{path} is not there.", path=path)) from None
     except (zipfile.BadZipFile, OSError, ValueError, NotImplementedError) as exc:
-        raise ZipError("%s is no zip file that can be read (%s)." % (name, exc)) from None
+        raise ZipError(tr("{name} is no zip file that can be read ({error}).", name=name, error=str(exc))) from None
     if len(box.infolist()) > MOST_FILES:
         count = len(box.infolist())
         box.close()
-        raise ZipError("%s holds %d files: that is no part from a website." % (name, count))
+        raise ZipError(trn("{name} holds {n} file: that is no part from a website.", "{name} holds {n} files: that is no part from a website.", count, name=name))
     return box
 
 
@@ -113,15 +114,15 @@ def unpack(path, folder):
                 continue
             parts = _safe(one.filename)
             if parts is None:
-                notes.append("Left out, because its path leads out of the zip: %s." % one.filename[:80])
+                notes.append(tr("Left out, because its path leads out of the zip: {file}.", file=one.filename[:80]))
                 continue
             if _hidden(parts):
                 continue
             if stat.S_ISLNK(one.external_attr >> 16):
-                notes.append("Left out, because it is only a link: %s." % parts[-1])
+                notes.append(tr("Left out, because it is only a link: {file}.", file=parts[-1]))
                 continue
             if one.flag_bits & 1:
-                raise ZipError("%s is locked with a password: unpack it yourself first." % name)
+                raise ZipError(tr("{name} is locked with a password: unpack it yourself first.", name=name))
             place = folder.joinpath(*parts)
             if place.exists():
                 continue
@@ -136,10 +137,10 @@ def unpack(path, folder):
                         size += len(block)
                         total += len(block)
                         if size > MOST_ONE or total > MOST_ALL:  # (what comes out counts, not what the zip says of itself)
-                            raise ZipError("%s is too big when unpacked (over %d MB)." % (name, (MOST_ONE if size > MOST_ONE else MOST_ALL) >> 20))
+                            raise ZipError(tr("{name} is too big when unpacked (over {size} MB).", name=name, size=(MOST_ONE if size > MOST_ONE else MOST_ALL) >> 20))
                         go.write(block)
             except (zipfile.BadZipFile, OSError, EOFError, NotImplementedError, RuntimeError, zlib.error) as exc:
-                raise ZipError("%s is damaged: %s cannot be unpacked (%s)." % (name, parts[-1], exc)) from None
+                raise ZipError(tr("{name} is damaged: {file} cannot be unpacked ({error}).", name=name, file=parts[-1], error=str(exc))) from None
             out.append(place)
     return out, notes
 
@@ -155,16 +156,16 @@ def read(path, folder):
     steps = [one for one in paths if one.suffix.lower() in STEPS]
     if not kicad and not eagle:
         if found.old:
-            raise ZipError("%s has only files of KiCad 5 and older. Download the part for KiCad 6 or newer, or for EAGLE." % name)
-        raise ZipError("%s holds no KiCad or EAGLE part%s." % (name, ", only a 3D model" if steps else ""))
+            raise ZipError(tr("{name} has only files of KiCad 5 and older. Download the part for KiCad 6 or newer, or for EAGLE.", name=name))
+        raise ZipError(tr("{name} holds no KiCad or EAGLE part, only a 3D model.", name=name) if steps else tr("{name} holds no KiCad or EAGLE part.", name=name))
     library = m.Library(name=Path(path).stem, source=name)
     broken = []
     _kicad(library, kicad, folder, broken)
     if eagle and not (library.symbols and library.footprints):
         _eagle(library, eagle, broken, notes)
     if not library.symbols and not library.footprints:
-        raise ZipError("%s cannot be read: %s" % (name, "; ".join(broken) or "its files are empty"))
-    notes += ["Left out: %s" % one for one in broken]
+        raise ZipError(tr("{name} cannot be read: {error}", name=name, error=tjoin("; ", broken) or tr("its files are empty")))
+    notes += [tr("Left out: {what}", what=one) for one in broken]
     opened = Opened(library, notes)
     _join(opened)
     _models(opened, steps)
@@ -180,7 +181,7 @@ def read_library(path):
         opened = read(path, folder)
     for one in opened.library.footprints:
         if one.models:
-            opened.notes.append("%s: its 3D model is not taken along here." % one.name)
+            opened.notes.append(tr("{name}: its 3D model is not taken along here.", name=one.name))
         one.models = []
     return opened.library, SimpleNamespace(notes=opened.notes)
 
@@ -248,11 +249,11 @@ def _join(opened):
             pins = {pin.number for pin in one.pins}
             fits = [f for f in prints if pins and pins <= {pad.number for pad in f.pads}]
             if len(fits) > 1:
-                opened.notes.append("%s: %d footprints fit; it has %s now, the others come along." % (one.name, len(fits), fits[0].name))
+                opened.notes.append(trn("{part}: {n} footprint fits; it has {footprint} now, the others come along.", "{part}: {n} footprints fit; it has {footprint} now, the others come along.", len(fits), part=one.name, footprint=fits[0].name))
         if fits:
             m.set_field(one, "Footprint", fits[0].id)
         elif prints:
-            opened.notes.append("%s: none of the zip's footprints has all of its pins." % one.name)
+            opened.notes.append(tr("{part}: none of the zip's footprints has all of its pins.", part=one.name))
 
 
 def _stem(text):
@@ -278,6 +279,6 @@ def _models(opened, steps):
         said.path = str(step)
         one.models = [said]
     if library.footprints and not steps:
-        opened.notes.append("There is no STEP file in it: the part has no 3D model.")
+        opened.notes.append(tr("There is no STEP file in it: the part has no 3D model."))
     elif lost:
-        opened.notes.append("%d footprint%s no 3D model: which of the %d STEP files belongs to it is not stated." % (lost, " has" if lost == 1 else "s have", len(steps)))
+        opened.notes.append(trn("{n} footprint has no 3D model: which of the {count} STEP files belongs to it is not stated.", "{n} footprints have no 3D model: which of the {count} STEP files belongs to it is not stated.", lost, count=len(steps)))

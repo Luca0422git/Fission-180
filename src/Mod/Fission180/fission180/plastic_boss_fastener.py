@@ -22,6 +22,7 @@ import FreeCAD as App
 
 from . import bodies, curves, stood, warn
 from . import merge_faces, plastic_walls
+from .i18n import tr
 
 FP_TYPE = "PartDesign::FeaturePython"
 TYPE = "BossFastener"
@@ -37,10 +38,10 @@ def options_of(options):
     out = dict(DEFAULTS)
     out.update(options.get("fastener") or {})
     if out["head"] not in HEADS:
-        raise FastenerError("unknown head type %r" % out["head"])
+        raise FastenerError("unknown head type %r" % (out["head"],))  # no-tr
     out["length"] = float(out["length"])
     if out["length"] < 0:
-        raise FastenerError("The fastener length cannot be negative (0 = auto).")
+        raise FastenerError(tr("The fastener length cannot be negative (0 = auto)."))
     return out
 
 
@@ -60,11 +61,11 @@ def screw_shapes(pb, options, head_frames, head_base, thread_frames, thread_base
     s2 = dict(options["side2"], side=2)
     solids = []
     for i, frame in enumerate(head_frames):
-        info1 = _side_info(pb, head_base, frame, s1, "Side 1")
+        info1 = _side_info(pb, head_base, frame, s1, tr("Side {side}", side=1))
         tip1, s_out1 = info1["tip"], info1["s_out"]
         hole = s1["hole"]
         if s1["shape"] == "blank":
-            raise FastenerError("Side 1 is blank (no hole): there is no screw to place.")
+            raise FastenerError(tr("Side 1 is blank (no hole): there is no screw to place."))
         if hole == "counterbore":
             seat = tip1 + float(s1["major_depth"])
         else:
@@ -77,7 +78,7 @@ def screw_shapes(pb, options, head_frames, head_base, thread_frames, thread_base
         # how far the shank reaches from the parting plane into the thread side
         reach = None
         if thread_frames is not None and i < len(thread_frames) and thread_base is not None:
-            info2 = _side_info(pb, thread_base, thread_frames[i], s2, "Side 2")
+            info2 = _side_info(pb, thread_base, thread_frames[i], s2, tr("Side {side}", side=2))
             if s2["shape"] != "blank":
                 if s2["extent"] == "through":
                     end = info2["s_out"]
@@ -88,7 +89,7 @@ def screw_shapes(pb, options, head_frames, head_base, thread_frames, thread_base
                 reach = end - 0.5
         length = f["length"] if f["length"] > 1e-9 else (seat + reach if reach else 2.5 * d)
         if length <= 1e-3:
-            raise FastenerError("The fastener has no length: type a Length.")
+            raise FastenerError(tr("The fastener has no length: type a Length."))
         up = frame.d  # towards the head side's outside
         down = up * -1.0
         seat_point = frame.at(seat)
@@ -98,7 +99,7 @@ def screw_shapes(pb, options, head_frames, head_base, thread_frames, thread_base
             r_top = float(s1["major_diameter"]) / 2.0 - 0.1 if hole != "simple" else 1.0 * d
             h = max(0.05, (r_top - d / 2.0) / math.tan(math.radians(angle / 2.0)))
             if length <= h + 1e-3:
-                raise FastenerError("The fastener is shorter than its head: make it longer.")
+                raise FastenerError(tr("The fastener is shorter than its head: make it longer."))
             head = Part.makeCone(d / 2.0, r_top, h, seat_point + down * h, up)
             # a countersunk screw's length is overall: its shank is the length less the head
             shank = Part.makeCylinder(d / 2.0, length - h, seat_point + down * h, down)
@@ -207,7 +208,7 @@ def compute(obj):
 
     steps = [s for s in obj.Bosses if pb.is_boss(s)]
     if not steps:
-        raise FastenerError("The boss of this fastener is gone.")
+        raise FastenerError(tr("The boss of this fastener is gone."))
     options = pb.check_options(pb.resolved_options(steps[0]))
     refs = pb._refs(steps[0])
     sketch = pb.check_refs(refs)
@@ -221,7 +222,7 @@ def compute(obj):
         else:
             thread = (step, toward)
     if head is None:
-        raise FastenerError("A fastener needs the head side (Side 1) of the boss.")
+        raise FastenerError(tr("A fastener needs the head side (Side 1) of the boss."))
     # each side's values as its own body's rule gives them
     head_options = pb.check_options(pb.resolved_options(head[0]))
     if thread is not None:

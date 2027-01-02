@@ -63,6 +63,7 @@ from .plastic_boss_core import (  # noqa: F401  (the Boss's settings, re-exporte
     rib_angles,
     summary,
 )
+from .i18n import tr, trn
 
 FP_TYPE = "PartDesign::FeaturePython"
 META = "Fission180Boss"
@@ -160,8 +161,8 @@ def side_shapes(base, frame, s, label="Side", quick=False):
     hits = segments(base, frame.a, frame.d, reach)
     if not hits:
         raise BossError(
-            "%s: no body found for the boss point at (%.1f, %.1f, %.1f): put the sketch on "
-            "the parting plane between the two halves." % (label, frame.a.x, frame.a.y, frame.a.z)
+            tr("{label}: no body found for the boss point at ({x}, {y}, {z}): put the sketch on "
+            "the parting plane between the two halves.", label=label, x="%.1f" % (frame.a.x,), y="%.1f" % (frame.a.y,), z="%.1f" % (frame.a.z,))
         )
     s_in, s_out = hits[0]
     wall = s_out - s_in
@@ -195,8 +196,7 @@ def side_shapes(base, frame, s, label="Side", quick=False):
         adds.append(shank)
     elif tip > s_in + 1e-4 and tip >= s_out - 1e-4:
         raise BossError(
-            "%s: the clearance pulls the boss tip out of the body. Make the clearance smaller."
-            % label
+            tr("{label}: the clearance pulls the boss tip out of the body. Make the clearance smaller.", label=label)
         )
     # the alignment step on the tip
     spigot = 0.0
@@ -208,48 +208,48 @@ def side_shapes(base, frame, s, label="Side", quick=False):
         r_round = float(s.get("step_tip_radius", 0.0))
         if r_round > TOL:
             if r_round >= min(r_top, h) - 1e-3:
-                raise BossError("%s: the alignment tip radius is too big for the step." % label)
+                raise BossError(tr("{label}: the alignment tip radius is too big for the step.", label=label))
             step_solid = _fillet_circle_at(
-                step_solid, frame.at(tip - h), r_top, r_round, label, "alignment tip"
+                step_solid, frame.at(tip - h), r_top, r_round, label, "alignment tip"  # no-tr
             )
         r_foot = float(s.get("step_root_radius", 0.0))
         if r_foot > TOL:
             if not adds or r_base >= od / 2.0 - 1e-3:
                 raise BossError(
-                    "%s: the alignment root radius needs a spigot narrower than the boss's "
-                    "tip: set it to 0." % label
+                    tr("{label}: the alignment root radius needs a spigot narrower than the boss's "
+                    "tip: set it to 0.", label=label)
                 )
             if r_foot >= min(od / 2.0 - r_base, h) - 1e-3:
-                raise BossError("%s: the alignment root radius is too big for the step." % label)
+                raise BossError(tr("{label}: the alignment root radius is too big for the step.", label=label))
             joined = adds.pop().fuse(step_solid)
             try:
                 joined = merge_faces.refined(joined)
             except Exception:
                 pass
             step_solid = _fillet_circle_at(
-                joined, frame.at(tip), r_base, r_foot, label, "alignment root"
+                joined, frame.at(tip), r_base, r_foot, label, "alignment root"  # no-tr
             )
         adds.append(step_solid)
         spigot = h
     elif s["step"] == "in":
         h = float(s["step_depth"])
         if tip + h >= s_out - 1e-4:
-            raise BossError("%s: the alignment recess is deeper than the boss." % label)
+            raise BossError(tr("{label}: the alignment recess is deeper than the boss.", label=label))
         r_top = s["step_diameter"] / 2.0
         r_bottom = max(0.05, r_top - h * _tan(s["step_draft"]))
         recess = _cone(r_top, r_bottom, h + 0.02, frame.at(tip - 0.02), frame.d)
         r_foot = float(s.get("step_root_radius", 0.0))
         if r_foot > TOL:
             if r_foot >= min(r_bottom, h) - 1e-3:
-                raise BossError("%s: the alignment root radius is too big for the step." % label)
+                raise BossError(tr("{label}: the alignment root radius is too big for the step.", label=label))
             recess = _fillet_circle_at(
-                recess, frame.at(tip + h), r_bottom, r_foot, label, "alignment root"
+                recess, frame.at(tip + h), r_bottom, r_foot, label, "alignment root"  # no-tr
             )
         cuts.append(recess)
         r_round = float(s.get("step_tip_radius", 0.0))
         if r_round > TOL:
             if r_round >= min(od / 2.0 - r_top, h) - 1e-3:
-                raise BossError("%s: the alignment tip radius is too big for the step." % label)
+                raise BossError(tr("{label}: the alignment tip radius is too big for the step.", label=label))
             cuts.append(_mouth_round(frame, r_top, tip, r_round))
     # ribs
     rib_info = []
@@ -257,7 +257,7 @@ def side_shapes(base, frame, s, label="Side", quick=False):
         s_top = tip + float(s["rib_offset"])
         if s_top >= root - 1e-3:
             raise BossError(
-                "%s: the ribs' step offset is taller than the boss. Lower the step offset." % label
+                tr("{label}: the ribs' step offset is taller than the boss. Lower the step offset.", label=label)
             )
         angles = rib_angles(s["rib_count"], s["rib_total_angle"], s["rib_rotation"])
         for angle, extent in zip(angles, rib_extents(s)):
@@ -271,8 +271,7 @@ def side_shapes(base, frame, s, label="Side", quick=False):
                 found = segments(base, start, e, reach)
                 if not found:
                     raise BossError(
-                        "%s: the rib at %.0f degrees finds no wall to run to: use a length."
-                        % (label, angle)
+                        tr("{label}: the rib at {angle} degrees finds no wall to run to: use a length.", label=label, angle="%.0f" % (angle,))
                     )
                 a0, a1 = found[0]
                 length = od / 2.0 + 1e-3 + a0 + (a1 - a0) / 2.0
@@ -320,38 +319,40 @@ def side_shapes(base, frame, s, label="Side", quick=False):
             end = tip + float(s["hole_depth"])
             if end >= skin(r_h)[0] - 1e-4:
                 raise BossError(
-                    "%s: the hole depth (%.2f mm) reaches through the part: use Through or a "
-                    "smaller depth." % (label, s["hole_depth"])
+                    tr("{label}: the hole depth ({depth} mm) reaches through the part: use Through or a "
+                    "smaller depth.", label=label, depth="%.2f" % (s["hole_depth"],))
                 )
         else:
             # (the floor is that thick at its thinnest, under a sloped or curved outside too)
             end = skin(r_h)[0] - float(s["hole_depth"])
             if end <= tip + 1e-3:
                 raise BossError(
-                    "%s: the floor (%.2f mm) leaves no hole: make it thinner."
-                    % (label, s["hole_depth"])
+                    tr("{label}: the floor ({floor} mm) leaves no hole: make it thinner.", label=label, floor="%.2f" % (s["hole_depth"],))
                 )
         hole_end = end
         length = end - start
         r_end = r_h - length * _tan(s["hole_draft"])
         if r_end <= 0.05:
-            raise BossError("%s: the hole draft closes the hole. Use a smaller angle." % label)
+            raise BossError(tr("{label}: the hole draft closes the hole. Use a smaller angle.", label=label))
         bore = _cone(r_h, r_end, length, frame.at(start), frame.d)
         blind = not (s["side"] == 1 or s["extent"] == "through")
         r_bottom = float(s.get("hole_end_radius", 0.0))
         if blind and r_bottom > TOL:
             if r_bottom >= min(r_end, length) - 1e-3:
                 raise BossError(
-                    "%s: the hole end radius must be smaller than the hole's radius." % label
+                    tr("{label}: the hole end radius must be smaller than the hole's radius.", label=label)
                 )
-            bore = _fillet_circle_at(bore, frame.at(end), r_end, r_bottom, label, "hole end")
+            bore = _fillet_circle_at(bore, frame.at(end), r_end, r_bottom, label, "hole end")  # no-tr
         cuts.append(bore)
         r_mouth = float(s.get("hole_start_radius", 0.0))
         if r_mouth > TOL:
             if s["side"] == 2 and s["hole"] != "simple":
                 raise BossError(
-                    "%s: the hole start radius rounds a simple hole's mouth: this side's hole "
-                    "starts with its %s. Set the radius to 0." % (label, s["hole"])
+                    tr("{label}: the hole start radius rounds a simple hole's mouth: this side's hole "
+                       "starts with its counterbore. Set the radius to 0.", label=label)
+                    if s["hole"] == "counterbore"
+                    else tr("{label}: the hole start radius rounds a simple hole's mouth: this side's hole "
+                            "starts with its countersink. Set the radius to 0.", label=label)
                 )
             mouth = tip - spigot
             if s["step"] == "in":
@@ -359,8 +360,8 @@ def side_shapes(base, frame, s, label="Side", quick=False):
             room = (od / 2.0 - r_h) if s["step"] != "in" else (s["step_diameter"] / 2.0 - r_h)
             if r_mouth >= room - 1e-3:
                 raise BossError(
-                    "%s: the hole start radius (%.2f mm) is wider than the wall around the "
-                    "hole." % (label, r_mouth)
+                    tr("{label}: the hole start radius ({radius} mm) is wider than the wall around the "
+                    "hole.", label=label, radius="%.2f" % (r_mouth,))
                 )
             cuts.append(_mouth_round(frame, r_h, mouth, r_mouth))
         r_m = s["major_diameter"] / 2.0
@@ -368,44 +369,42 @@ def side_shapes(base, frame, s, label="Side", quick=False):
         r_mroot = float(s.get("major_root_radius", 0.0))
         if s["hole"] == "simple" and (r_mtip > TOL or r_mroot > TOL):
             raise BossError(
-                "%s: the counterbore radii need a counterbore (the hole is simple). Set them "
-                "to 0." % label
+                tr("{label}: the counterbore radii need a counterbore (the hole is simple). Set them "
+                "to 0.", label=label)
             )
         if s["hole"] == "countersink" and r_mroot > TOL:
             raise BossError(
-                "%s: a countersink has no floor to round: set the counterbore root radius "
-                "to 0." % label
+                tr("{label}: a countersink has no floor to round: set the counterbore root radius "
+                "to 0.", label=label)
             )
         md = _tan(s.get("major_draft", 0.0))  # the counterbore wall widens to its mouth
         if s["hole"] == "counterbore" and md > 0.0 and r_mtip > TOL:
             raise BossError(
-                "%s: the counterbore tip radius rounds a counterbore without draft: set the "
-                "Major Draft Angle or the Major Tip Radius to 0." % label
+                tr("{label}: the counterbore tip radius rounds a counterbore without draft: set the "
+                "Major Draft Angle or the Major Tip Radius to 0.", label=label)
             )
         if r_mtip > TOL and r_mtip >= max(0.0, od / 2.0 - r_m) - 1e-3:
             raise BossError(
-                "%s: the counterbore tip radius (%.2f mm) is wider than the wall around it."
-                % (label, r_mtip)
+                tr("{label}: the counterbore tip radius ({radius} mm) is wider than the wall around it.", label=label, radius="%.2f" % (r_mtip,))
             )
         if r_mroot > TOL and r_mroot >= r_m - r_h - 1e-3:
             raise BossError(
-                "%s: the counterbore root radius (%.2f mm) is wider than its floor."
-                % (label, r_mroot)
+                tr("{label}: the counterbore root radius ({radius} mm) is wider than its floor.", label=label, radius="%.2f" % (r_mroot,))
             )
         if s["hole"] == "counterbore":
             if s["side"] == 1:
                 floor = tip + float(s["major_depth"])
                 if floor >= s_out - 1e-4:
                     raise BossError(
-                        "%s: the counterbore leaves no material under the screw head: make "
-                        "its Major Depth smaller than %.2f mm." % (label, s_out - tip)
+                        tr("{label}: the counterbore leaves no material under the screw head: make "
+                        "its Major Depth smaller than {depth} mm.", label=label, depth="%.2f" % (s_out - tip,))
                     )
                 least, most = skin(r_m + (s_out - floor) * md)
                 deep = most + 0.05 - floor
                 bore = _cone(r_m, r_m + deep * md, deep, frame.at(floor), frame.d)
                 if r_mroot > TOL:
                     bore = _fillet_circle_at(
-                        bore, frame.at(floor), r_m, r_mroot, label, "counterbore root"
+                        bore, frame.at(floor), r_m, r_mroot, label, "counterbore root"  # no-tr
                     )
                 cuts.append(bore)
                 if r_mtip > TOL and most - least < 1e-6:
@@ -415,12 +414,12 @@ def side_shapes(base, frame, s, label="Side", quick=False):
             else:
                 depth = float(s["major_depth"])
                 if tip + depth >= end - 1e-4:
-                    raise BossError("%s: the counterbore is deeper than the hole." % label)
+                    raise BossError(tr("{label}: the counterbore is deeper than the hole.", label=label))
                 deep = depth + spigot + 0.05
                 bore = _cone(r_m + deep * md, r_m, deep, frame.at(start), frame.d)
                 if r_mroot > TOL:
                     bore = _fillet_circle_at(
-                        bore, frame.at(tip + depth), r_m, r_mroot, label, "counterbore root"
+                        bore, frame.at(tip + depth), r_m, r_mroot, label, "counterbore root"  # no-tr
                     )
                 cuts.append(bore)
                 if r_mtip > TOL:
@@ -429,25 +428,25 @@ def side_shapes(base, frame, s, label="Side", quick=False):
             sink = (r_m - r_h) / math.tan(math.radians(s["countersink_angle"] / 2.0))
             if s["side"] == 1:
                 if s_out - sink <= tip + 1e-4:
-                    raise BossError("%s: the countersink is deeper than the boss." % label)
+                    raise BossError(tr("{label}: the countersink is deeper than the boss.", label=label))
                 cuts.append(_cone(r_m, r_h, sink, frame.at(s_out), frame.d * -1.0))
                 clear = skin(r_m)[1] - s_out + 0.05
                 cuts.append(_cone(r_m, r_m, clear, frame.at(s_out), frame.d))
                 if r_mtip > TOL:
                     raise BossError(
-                        "%s: the countersink's mouth is not rounded here: set the counterbore "
-                        "tip radius to 0." % label
+                        tr("{label}: the countersink's mouth is not rounded here: set the counterbore "
+                        "tip radius to 0.", label=label)
                     )
             else:
                 top = tip - spigot
                 if top + sink >= end - 1e-4:
-                    raise BossError("%s: the countersink is deeper than the hole." % label)
+                    raise BossError(tr("{label}: the countersink is deeper than the hole.", label=label))
                 cuts.append(_cone(r_m, r_h, sink, frame.at(top), frame.d))
                 cuts.append(_cone(r_m, r_m, 0.05, frame.at(top - 0.05), frame.d))
                 if r_mtip > TOL:
                     raise BossError(
-                        "%s: the countersink's mouth is not rounded here: set the counterbore "
-                        "tip radius to 0." % label
+                        tr("{label}: the countersink's mouth is not rounded here: set the counterbore "
+                        "tip radius to 0.", label=label)
                     )
     info = {
         "s_in": s_in,
@@ -503,11 +502,32 @@ def _fillet_circle_at(solid, centre, radius, fillet, label, where):
             ) < 1e-5:
                 return solid.makeFillet(fillet, [edge])
         except Exception as exc:
-            raise BossError(
-                "%s: the %s radius (%.2f mm) could not be made: %s. Use a smaller radius."
-                % (label, where, fillet, exc)
-            )
+            raise BossError(_no_round(where, label=label, radius="%.2f" % fillet, error=str(exc)))
     return solid
+
+
+def _no_round(where, **values):
+    """Why a circle could not be rounded: a whole sentence for each radius of the dialog."""
+    if where == "alignment tip":
+        return tr(
+            "{label}: the alignment tip radius ({radius} mm) could not be made: {error}. Use a smaller radius.",
+            **values,
+        )
+    if where == "alignment root":
+        return tr(
+            "{label}: the alignment root radius ({radius} mm) could not be made: {error}. Use a smaller radius.",
+            **values,
+        )
+    if where == "hole end":
+        return tr(
+            "{label}: the hole end radius ({radius} mm) could not be made: {error}. Use a smaller radius.", **values
+        )
+    if where == "counterbore root":
+        return tr(
+            "{label}: the counterbore root radius ({radius} mm) could not be made: {error}. Use a smaller radius.",
+            **values,
+        )
+    return tr("{label}: the tip radius ({radius} mm) could not be made: {error}. Use a smaller radius.", **values)
 
 
 def _rib(frame, e, s, s_top, s_bottom, length, od, label):
@@ -579,7 +599,7 @@ def _rib(frame, e, s, s_top, s_bottom, length, od, label):
         prism = trap.translated(e * -1.0).extrude(e * (outer + 2.0))
         slab = slab.common(prism)
     if slab.isNull() or not slab.Solids:
-        raise BossError("%s: a rib could not be made; check its sizes." % label)
+        raise BossError(tr("{label}: a rib could not be made; check its sizes.", label=label))
     return slab.Solids[0]
 
 
@@ -670,7 +690,7 @@ def build_shape(base, frames, side_settings, label="Side", notes=None):
             for mouth in info["mouths"]:
                 result = _round_mouth(result, frame, mouth, label)
     if result.isNull() or not result.Solids or not result.isValid():
-        raise BossError("%s: the boss could not be joined to the body." % label)
+        raise BossError(tr("{label}: the boss could not be joined to the body.", label=label))
     return result
 
 
@@ -694,15 +714,15 @@ def _round_mouth(result, frame, mouth, label):
     except Exception as exc:
         log("boss: %s: the counterbore's mouth was not rounded: %s" % (label, exc))
         raise BossError(
-            "%s: the counterbore tip radius (%.2f mm) could not be made on this sloped or "
-            "curved wall: make it smaller or 0." % (label, radius)
+            tr("{label}: the counterbore tip radius ({radius} mm) could not be made on this sloped or "
+            "curved wall: make it smaller or 0.", label=label, radius="%.2f" % (radius,))
         )
 
 
 def _fillet(result, radius, edges):
     filleted = result.makeFillet(radius, edges)
     if filleted.isNull() or not filleted.isValid():
-        raise ValueError("the fillet is not a valid solid")
+        raise ValueError("the fillet is not a valid solid")  # no-tr
     return filleted
 
 
@@ -805,11 +825,14 @@ def _root_fillet(result, base, roots, radius, s, label, notes=None):
         keep = [e for e in edges if not any(e.isSame(x) for x in sharp)]
         try:
             filleted = _fillet(result, radius, keep)
-            many = len(sharp) > 1
-            text = (
-                "%s: %d rib end%s next to a wall %s left square: the %.2f mm root radius does "
-                "not fit there (shorten the ribs, turn them, or run them To Next to round them)"
-                % (label, len(sharp), "s" if many else "", "are" if many else "is", radius)
+            text = trn(
+                "{label}: {n} rib end next to a wall is left square: the {radius} mm root radius does "
+                "not fit there (shorten the ribs, turn them, or run them To Next to round them)",
+                "{label}: {n} rib ends next to a wall are left square: the {radius} mm root radius does "
+                "not fit there (shorten the ribs, turn them, or run them To Next to round them)",
+                len(sharp),
+                label=label,
+                radius="%.2f" % radius,
             )
             log("boss: " + text)
             if notes is not None:
@@ -819,9 +842,9 @@ def _root_fillet(result, base, roots, radius, s, label, notes=None):
             pass
     log("boss: %s: the root radius was refused: %s" % (label, first))
     raise BossError(
-        "%s: the root radius (%.2f mm) could not be made where the boss meets the body. Make "
+        tr("{label}: the root radius ({radius} mm) could not be made where the boss meets the body. Make "
         "the root radius smaller or 0, move the boss away from the wall, or keep the ribs "
-        "clear of the walls (rib length, rotation, or To Next)." % (label, radius)
+        "clear of the walls (rib length, rotation, or To Next).", label=label, radius="%.2f" % (radius,))
     )
 
 
@@ -862,7 +885,7 @@ def global_points(refs):
             vertex = obj.Shape.getElement(sub)
         except Exception:
             raise BossError(
-                "The boss point %s.%s is gone: pick the points again." % (obj.Label, sub)
+                tr("The boss point {sketch}.{point} is gone: pick the points again.", sketch=obj.Label, point=sub)
             )
         found.append(curves.to_global(vertex, obj).Vertexes[0].Point)
     return found
@@ -870,16 +893,16 @@ def global_points(refs):
 
 def check_refs(refs):
     if not refs:
-        raise BossError("Select sketch points: one boss at each point.")
+        raise BossError(tr("Select sketch points: one boss at each point."))
     sketches = {obj.Name for obj, _ in refs}
     if len(sketches) != 1:
-        raise BossError("The boss points must all be in one sketch.")
+        raise BossError(tr("The boss points must all be in one sketch."))
     obj = refs[0][0]
     if not curves.is_sketch(obj):
-        raise BossError("Pick points of a sketch drawn on the parting plane.")
+        raise BossError(tr("Pick points of a sketch drawn on the parting plane."))
     for _obj, sub in refs:
         if not sub.startswith("Vertex"):
-            raise BossError("Pick sketch points (not lines or faces).")
+            raise BossError(tr("Pick sketch points (not lines or faces)."))
     return obj
 
 
@@ -960,7 +983,7 @@ def resolved_options(obj, body=None):
     meta = load_meta(obj)
     options = meta.get("options") or {}
     if not options:
-        raise BossError("The boss lost its settings: edit it and press OK.")
+        raise BossError(tr("The boss lost its settings: edit it and press OK."))
     body = body or curves.owner_body(obj)
     try:
         from . import plastic
@@ -1002,11 +1025,13 @@ class BossFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkSubListGlobal", "Points", "The sketch points")
         if add("App::PropertyInteger", "Toward", "+1: the body lies along the sketch normal"):
             obj.Toward = 1
         add("App::PropertyString", "BossGroup", "The boss both sides belong to")
         if add("App::PropertyBool", "Refine", "Merge coplanar faces, like Fusion"):
+        # no-tr: end
             obj.Refine = True
         bodies.mark(obj, TYPE)
 
@@ -1046,7 +1071,7 @@ def compute(obj):
     set_notes(obj, notes)
     base_feature = obj.BaseFeature
     if base_feature is None or base_feature.Shape.isNull() or not base_feature.Shape.Solids:
-        raise BossError("A boss needs a body to join: make the part first.")
+        raise BossError(tr("A boss needs a body to join: make the part first."))
     base = curves.to_global(base_feature.Shape, base_feature)
     body = curves.owner_body(obj)
     options = check_options(resolved_options(obj, body))
@@ -1061,7 +1086,7 @@ def compute(obj):
     else:
         points = global_points(refs)
         frames = frames_for(sketch, points, toward, float(options.get("offset", 0.0)))
-        result = build_shape(base, frames, settings, "Side %d" % side, notes)
+        result = build_shape(base, frames, settings, tr("Side {side}", side="%d" % (side),), notes)
     if body is not None:
         result = bodies.to_local(result, body)
     if obj.Refine:
@@ -1151,8 +1176,8 @@ def make(refs, options, participants=None, name="Boss", steps=None):
         participants = find_participants(doc, points, normal, offset)
     if participants.get(1) is None and participants.get(-1) is None:
         raise BossError(
-            "No body found on either side of the sketch: draw the boss points on the parting "
-            "plane between the two halves (or on a face of the part)."
+            tr("No body found on either side of the sketch: draw the boss points on the parting "
+            "plane between the two halves (or on a face of the part).")
         )
     group = steps[0].BossGroup if steps else _new_group_id(doc)
     kept = []

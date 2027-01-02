@@ -27,6 +27,7 @@ Pure Python (vr_math, vr_panels_core): unit tested in Fission180Tests/unit/test_
 
 from . import vr_math as m
 from . import vr_panels_core as panels
+from .i18n import tr
 
 AI_PX_PER_M = panels.BROWSER_PX_PER_M  # like the X panel's browser: readable at arm's length
 AI_MAX_H = 0.34  # the dock is as tall as the window: shown at most this tall (more px per metre)
@@ -37,7 +38,7 @@ NOTE_FONT = 0.42  # its text's pixel size, a part of its height (bold)
 NOTE_GAP = 0.006  # between the panel's top edge and the note
 NOTE_LIFT = 0.002  # the note a little in front of the panel's plane
 NOTES = {
-    "text": "Type it on the keyboard",  # (a text box neither the pad nor VR's keyboard serves)
+    "text": tr("Type it on the keyboard"),  # (a text box neither the pad nor VR's keyboard serves)
 }
 
 

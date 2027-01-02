@@ -22,10 +22,10 @@ AI measure it with mass_exact.py.
 import FreeCAD as App
 
 from . import log, stood, warn
+from .i18n import tr
 
 TYPE = "PartDesign::FeaturePython"
 KIND = "Scale"
-NO_LONGER = "The scale point %s no longer exists (an earlier step changed the part). Pick the point again."
 MIN_FACTOR = 1e-3
 MAX_FACTOR = 1e4
 
@@ -53,20 +53,25 @@ def factors_of(options):
         return f, f, f
     values = list(options.get("factors", [1.0, 1.0, 1.0]))
     if len(values) != 3:
-        raise ScaleError("A non uniform scale needs three factors (X, Y, Z).")
+        raise ScaleError(tr("A non uniform scale needs three factors (X, Y, Z)."))
     return tuple(float(v) for v in values)
 
 
 def check_factors(factors, uniform=True):
-    names = ("Scale factor",) if uniform else ("X scale", "Y scale", "Z scale")
+    names = (tr("Scale factor"),) if uniform else [tr("{axis} scale", axis=axis) for axis in "XYZ"]
     values = factors[:1] if uniform else factors
     for name, value in zip(names, values):
         if value <= 0:
-            raise ScaleError("%s must be more than 0." % name)
+            raise ScaleError(tr("{name} must be more than 0.", name=name))
         if value < MIN_FACTOR or value > MAX_FACTOR:
             raise ScaleError(
-                "%s %g is out of range: use a value between %g and %g."
-                % (name, value, MIN_FACTOR, MAX_FACTOR)
+                tr(
+                    "{name} {value} is out of range: use a value between {least} and {most}.",
+                    name=name,
+                    value="%g" % value,
+                    least="%g" % MIN_FACTOR,
+                    most="%g" % MAX_FACTOR,
+                )
             )
 
 
@@ -113,7 +118,7 @@ def scaled(shape, point, factors):
     """A scaled copy of `shape` about `point` (body coordinates). Raises ScaleError."""
     sx, sy, sz = factors
     if shape is None or shape.isNull() or _no_faces(shape):
-        raise ScaleError("Make a solid or a surface first (Create Sketch, then Extrude).")
+        raise ScaleError(tr("Make a solid or a surface first (Create Sketch, then Extrude)."))
     open_body = not shape.Solids  # a surface body scales too (SURFACE > MODIFY, surface-4)
     try:
         if abs(sx - sy) < 1e-12 and abs(sx - sz) < 1e-12:
@@ -123,13 +128,13 @@ def scaled(shape, point, factors):
             result = shape.transformGeometry(matrix(point, factors))
         _keep_names(shape, result)
     except Exception as exc:
-        raise ScaleError("The part could not be scaled: %s" % exc)
+        raise ScaleError(tr("The part could not be scaled: {error}", error=str(exc)))
     if (
         result.isNull()
         or not result.isValid()
         or not (result.Faces if open_body else result.Solids)
     ):
-        raise ScaleError("Scaling made an invalid part. Try other factors.")
+        raise ScaleError(tr("Scaling made an invalid part. Try other factors."))
     return result
 
 
@@ -156,9 +161,9 @@ def point_of(ref):
         try:
             vertex = obj.Shape.getElement(sub)
         except Exception:
-            raise ScaleError(NO_LONGER % sub)
+            raise ScaleError(_no_longer(sub))
         if not sub.startswith("Vertex"):
-            raise ScaleError("The scale point must be a corner (vertex) or a point.")
+            raise ScaleError(tr("The scale point must be a corner (vertex) or a point."))
         return App.Vector(vertex.Point)
     if obj.TypeId == "App::Point":
         return App.Vector(obj.Placement.Base)
@@ -167,7 +172,14 @@ def point_of(ref):
             return App.Vector(obj.Shape.Vertexes[0].Point)
         except Exception:
             return App.Vector(obj.Placement.Base)
-    raise ScaleError("The scale point must be a corner (vertex) or a point.")
+    raise ScaleError(tr("The scale point must be a corner (vertex) or a point."))
+
+
+def _no_longer(point):
+    return tr(
+        "The scale point {point} no longer exists (an earlier step changed the part). Pick the point again.",
+        point=point,
+    )
 
 
 def _still_there(obj):
@@ -176,7 +188,7 @@ def _still_there(obj):
 
     gone = some_picks.lost_pick(obj, "Point")
     if gone:
-        raise ScaleError(NO_LONGER % gone)
+        raise ScaleError(_no_longer(gone))
 
 
 def plain_name(sub):
@@ -188,12 +200,12 @@ def plain_name(sub):
 
 def point_label(ref):
     if ref is None or ref[0] is None:
-        return "Origin"
+        return tr("Origin")
     obj, sub = ref
     if sub:
         return plain_name(sub)
     if obj.TypeId == "App::Point":
-        return "Origin"
+        return tr("Origin")
     return obj.Label
 
 
@@ -215,6 +227,7 @@ class ScaleFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         if add("App::PropertyEnumeration", "ScaleType", "One factor, or one per direction"):
             obj.ScaleType = ["Uniform", "NonUniform"]
         if add("App::PropertyFloat", "Factor", "Scale factor (Uniform)"):
@@ -229,6 +242,7 @@ class ScaleFeature:
         )
         if add("App::PropertyBool", "Refine", "Merge faces that end up in one plane, like Fusion"):
             obj.Refine = True
+        # no-tr: end
         if "Fission180Type" not in obj.PropertiesList:
             obj.addProperty("App::PropertyString", "Fission180Type", "Base", "", 4)  # hidden
             obj.Fission180Type = KIND
@@ -256,7 +270,7 @@ class ScaleFeature:
     def execute(self, obj):
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or _no_faces(base.Shape):
-            raise ScaleError("Scale needs a solid or a surface before it in the timeline.")
+            raise ScaleError(tr("Scale needs a solid or a surface before it in the timeline."))
         options = read_options(obj)
         factors = factors_of(options)
         check_factors(factors, options["uniform"])
@@ -348,7 +362,7 @@ def apply(feature, base, point_ref, options, formulas=None):
 def make(body, base, point_ref, options, name="Scale", formulas=None):
     """A new Scale at the end of `body`, on `base` (normally body.Tip). Not recomputed."""
     if base is None or base.Shape.isNull() or _no_faces(base.Shape):
-        raise ScaleError("Make a solid or a surface first (Create Sketch, then Extrude).")
+        raise ScaleError(tr("Make a solid or a surface first (Create Sketch, then Extrude)."))
     obj = body.newObject(TYPE, name)
     ScaleFeature(obj)
     _attach_view_provider(obj)
@@ -572,8 +586,8 @@ def sync_bodies(lead, others):
 # every design, as one step: every body in the component, the nested ones too, scaled about one
 # point, so the whole assembly grows as it stands. A component's own origin stays where it is.
 COMPONENT_UNIFORM = (
-    "Components scale the same way in every direction (Uniform), as in Fusion. For one factor "
-    "per direction pick the bodies themselves."
+    tr("Components scale the same way in every direction (Uniform), as in Fusion. For one factor "
+    "per direction pick the bodies themselves.")
 )
 
 
@@ -601,7 +615,7 @@ def bodies_of_component(component, also=()):
         if bodies.has_solid(b)
     ]
     if not found:
-        raise ScaleError("%s has no solid body to scale." % component.Label)
+        raise ScaleError(tr("{component} has no solid body to scale.", component=component.Label))
     for body in found:
         reason = design_insert.locked_reason(body)
         if reason:
@@ -613,14 +627,12 @@ def bodies_of_component(component, also=()):
             holder = components.component_of(body)
             original = components.component_of(source)
             raise ScaleError(
-                "%s in %s is a linked copy of %s, which is not in %s: a copy is as big as its "
-                "original, so pick %s before it (or the component that holds both)."
-                % (
-                    holder.Label,
-                    component.Label,
-                    original.Label if original is not None else source.Label,
-                    component.Label,
-                    original.Label if original is not None else source.Label,
+                tr(
+                    "{copy} in {component} is a linked copy of {original}, which is not in {component}: a copy is as "
+                    "big as its original, so pick {original} before it (or the component that holds both).",
+                    copy=holder.Label,
+                    component=component.Label,
+                    original=original.Label if original is not None else source.Label,
                 )
             )
 
@@ -748,6 +760,7 @@ class SketchScaleFeature:
                 return True
             return False
 
+        # no-tr: begin (property descriptions stay English)
         add("App::PropertyLinkList", "Sketches", "The sketches scaled")
         if add("App::PropertyFloat", "Factor", "Scale factor"):
             obj.Factor = 1.0
@@ -758,9 +771,10 @@ class SketchScaleFeature:
             obj.AtOrigin = True
         add("App::PropertyString", "PointLabel", "What the point is (shown in the dialog)")
         # each sketch's curves before and after the scale (kept_curves / put_back)
-        add("Part::PropertyGeometryList", "Before", "The sketches' curves before the scale", 4)
-        add("Part::PropertyGeometryList", "After", "The sketches' curves after the scale", 4)
+        add("Part::PropertyGeometryList", "Before", tr("The sketches' curves before the scale"), 4)
+        add("Part::PropertyGeometryList", "After", tr("The sketches' curves after the scale"), 4)
         add("App::PropertyIntegerList", "Counts", "How many curves each sketch has", 4)
+        # no-tr: end
         if "Fission180Type" not in obj.PropertiesList:
             obj.addProperty("App::PropertyString", "Fission180Type", "Base", "", 4)
             obj.Fission180Type = SKETCH_KIND
@@ -862,7 +876,7 @@ def make_sketch_scale(doc, sketches, factor, point=None, label="", name="Scale")
     origin) and record it as a Scale step. Returns (step, dimensions that kept their value)."""
     sketches = [s for s in sketches if is_sketch(s)]
     if not sketches:
-        raise ScaleError("Pick the sketches to scale.")
+        raise ScaleError(tr("Pick the sketches to scale."))
     factor = float(factor)
     check_factors((factor, factor, factor), True)
     record = doc.addObject(SKETCH_TYPE, name)

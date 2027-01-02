@@ -1,0 +1,4412 @@
+# Fission 180 in Indonesian (Bahasa Indonesia): manufacture.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "(FreeCAD says: {messages})"
+msgstr "(Pesan FreeCAD: {messages})"
+
+#: fission180/manufacture.py
+msgid "(no tool)"
+msgstr "(tanpa pahat)"
+
+#: fission180/manufacture.py
+msgid "2D Chamfer cannot follow {edges}: that is an inside corner (where a floor meets a wall), and a chamfer mill there would cut into the wall. Pick the top edge of the pocket or the outside edge you want chamfered."
+msgid_plural "2D Chamfer cannot follow {edges}: those are an inside corner (where a floor meets a wall), and a chamfer mill there would cut into the wall. Pick the top edge of the pocket or the outside edge you want chamfered."
+msgstr[0] "Chamfer 2D tidak dapat mengikuti {edges}: itu sudut dalam (tempat lantai bertemu dinding), dan chamfer mill di sana akan memotong dinding. Pilih tepi atas kantong atau tepi luar yang ingin Anda beri chamfer."
+
+#: fission180/manufacture.py
+msgid "A spot drill only marks where a hole begins: pick a drill for a hole {depth} mm deep (Tool tab), or raise the Bottom Height."
+msgstr "Spot drill hanya menandai awal lubang: pilih mata bor untuk lubang sedalam {depth} mm (tab Pahat), atau naikkan Ketinggian Bawah."
+
+#: fission180/manufacture.py
+msgid "A thread mill cuts only the thread: make the hole (Drill, Bore), or clear round the boss, with an operation before this one."
+msgstr "Thread mill hanya memotong ulirnya: buat lubangnya (Bor, Boring), atau bersihkan sekeliling boss, dengan operasi sebelum yang ini."
+
+#: fission180/manufacture.py
+msgid "A {before} mm tool leaves nothing there that this tool could take: there is no rest to machine."
+msgstr "Pahat {before} mm tidak menyisakan apa pun yang dapat diambil pahat ini: tidak ada sisa untuk dikerjakan."
+
+#: fission180/manufacture.py
+msgid "Custom thread"
+msgstr "Ulir kustom"
+
+#: fission180/manufacture.py
+msgid "Entry position {number} is not on the picked contour (it is {distance} mm away): click on the contour's edge, or take the positions away with the X of Entry Positions."
+msgstr "Posisi masuk {number} tidak berada pada kontur yang dipilih (jaraknya {distance} mm): klik pada tepi kontur, atau buang posisinya dengan X di Posisi Masuk."
+
+#: fission180/manufacture.py
+msgid "Fission 180 could not find its command-line program (FreeCADCmd), which makes the toolpaths. Reinstall Fission 180."
+msgstr "Fission 180 tidak dapat menemukan program baris perintahnya (FreeCADCmd), yang membuat lintasan pahat. Instal ulang Fission 180."
+
+#: fission180/manufacture.py
+msgid "FreeCAD's toolpath engine failed: {reason}"
+msgstr "Mesin lintasan pahat FreeCAD gagal: {reason}"
+
+#: fission180/manufacture.py
+msgid "FreeCAD's toolpath engine stopped without a result (it may have crashed on this shape)."
+msgstr "Mesin lintasan pahat FreeCAD berhenti tanpa hasil (mungkin mengalami crash pada bentuk ini)."
+
+#: fission180/manufacture.py
+msgid "Generating"
+msgstr "Menghasilkan"
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "Generating the toolpath..."
+msgstr "Menghasilkan lintasan pahat..."
+
+#: fission180/manufacture.py
+msgid "G{number}, origin: {origin}"
+msgstr "G{number}, titik asal: {origin}"
+
+#: fission180/manufacture.py
+msgid "Machine the Other Side puts the tool on the part's side of the picked loop: it would cut into the part. Fission 180 already keeps the tool on the waste side (outside an outline, inside a hole or pocket): untick Machine the Other Side."
+msgstr "Kerjakan Sisi Lain menempatkan pahat di sisi part dari loop yang dipilih: pahat akan memotong part. Fission 180 sudah menjaga pahat di sisi buangan (di luar garis luar, di dalam lubang atau kantong): hapus centang Kerjakan Sisi Lain."
+
+#: fission180/manufacture.py
+msgid "Needs regenerating"
+msgstr "Perlu dihasilkan ulang"
+
+#: fission180/manufacture.py
+msgid "No cut of this operation lies inside its Machining Boundary: make it bigger, or look at the Bottom Height."
+msgstr "Tidak ada potongan operasi ini yang berada di dalam Batas Pengerjaannya: perbesar batasnya, atau periksa Ketinggian Bawah."
+
+#: fission180/manufacture.py
+#: fission180/simulation.py
+#: fission180/surfmod.py
+msgid "no reason given"
+msgstr "alasan tidak disebutkan"
+
+#: fission180/manufacture.py
+msgid "No room for this tool inside the Machining Boundary: make the boundary bigger (Additional Offset), let the tool stand outside it, or take a smaller tool."
+msgstr "Tidak ada ruang untuk pahat ini di dalam Batas Pengerjaan: perbesar batasnya (Offset Tambahan), biarkan pahat berada di luarnya, atau gunakan pahat yang lebih kecil."
+
+#: fission180/manufacture.py
+msgid "No toolpath yet"
+msgstr "Belum ada lintasan pahat"
+
+#: fission180/manufacture.py
+msgid "Nothing is left there that this tool could take: there is no rest to machine."
+msgstr "Tidak ada yang tersisa di sana untuk diambil pahat ini: tidak ada sisa untuk dikerjakan."
+
+#: fission180/manufacture.py
+msgid "Nothing of the part lies below the Top Height: raise it (Heights tab)."
+msgstr "Tidak ada bagian part di bawah Ketinggian Atas: naikkan ketinggian itu (tab Ketinggian)."
+
+#: fission180/manufacture.py
+msgid "Nothing usable is selected."
+msgstr "Tidak ada yang dapat digunakan dalam pilihan."
+
+#: fission180/manufacture.py
+msgid "Origin Selected point: click a corner, an edge or a face for the origin."
+msgstr "Titik asal \"Titik yang dipilih\": klik titik sudut, tepi, atau muka untuk titik asal."
+
+#: fission180/manufacture.py
+msgid "Pick a face or a straight edge for the direction."
+msgstr "Pilih muka atau tepi lurus untuk arahnya."
+
+#: fission180/manufacture.py
+msgid "Preparing"
+msgstr "Menyiapkan"
+
+#: fission180/manufacture.py
+msgid "Rest Machining From Operations Before: there is no operation before this one. Pick From Tool (Geometry tab), or move it down in the browser."
+msgstr "Pengerjaan Sisa Dari Operasi Sebelumnya: tidak ada operasi sebelum yang ini. Pilih Dari Pahat (tab Geometri), atau pindahkan operasi ini ke bawah di penjelajah."
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "Rest Machining is for a smaller tool than the one before: that was {before} mm and this one is {now} mm (Geometry tab)."
+msgstr "Pengerjaan Sisa hanya untuk pahat yang lebih kecil daripada pahat sebelumnya: pahat sebelumnya {before} mm dan yang ini {now} mm (tab Geometri)."
+
+#: fission180/manufacture.py
+msgid "Some strokes are wider than this tool cuts at the Bottom Height: their sides are carved and the middle is left standing. Clear it with a 2D Pocket, lower the Bottom Height or take a bigger chamfer mill."
+msgstr "Beberapa goresan lebih lebar daripada yang dapat dipotong pahat ini pada Ketinggian Bawah: sisinya diukir dan bagian tengahnya tersisa. Bersihkan dengan Kantong 2D, turunkan Ketinggian Bawah, atau gunakan chamfer mill yang lebih besar."
+
+#: fission180/manufacture.py
+msgid "Stock From preceding setup: the setups take their stock in a circle."
+msgstr "Bahan baku \"Dari setup sebelumnya\": setup-setup ini saling mengambil bahan bakunya secara berputar."
+
+#: fission180/manufacture.py
+msgid "Stock From preceding setup: this is the first setup, there is none before it. Pick another stock mode, or make the first setup first."
+msgstr "Bahan baku \"Dari setup sebelumnya\": ini setup pertama, tidak ada setup sebelumnya. Pilih mode bahan baku lain, atau buat setup pertama dahulu."
+
+#: fission180/manufacture.py
+msgid "Stock From preceding setup: {note}"
+msgstr "Bahan baku \"Dari setup sebelumnya\": {note}"
+
+#: fission180/manufacture.py
+msgid "Stock From solid: pick the body that is the stock."
+msgstr "Bahan baku \"Dari solid\": pilih bodi yang menjadi bahan baku."
+
+#: fission180/manufacture.py
+msgid "suppressed"
+msgstr "dinonaktifkan"
+
+#: fission180/manufacture.py
+msgid "Tab position {number} is not on the picked contour (it is {distance} mm away): click on the contour's edge, or take the positions away with the X of Tab Positions."
+msgstr "Posisi tab penahan {number} tidak berada pada kontur yang dipilih (jaraknya {distance} mm): klik pada tepi kontur, atau buang posisinya dengan X di Posisi Tab Penahan."
+
+#: fission180/manufacture.py
+msgid "The Bottom Height is {depth} mm below the stock: the tool would cut into what the stock lies on."
+msgstr "Ketinggian Bawah berada {depth} mm di bawah bahan baku: pahat akan memotong alas bahan baku."
+
+#: fission180/manufacture.py
+msgid "The cut is {depth} mm deep but the tool's flutes are {length} mm long."
+msgstr "Potongannya sedalam {depth} mm, tetapi panjang flute pahat hanya {length} mm."
+
+#: fission180/manufacture.py
+msgid "The drill ({drill} mm) is wider than the {hole} mm hole: it would make the hole {drill} mm wide. Pick a drill of {hole} mm or less."
+msgstr "Mata bor ({drill} mm) lebih besar daripada lubang {hole} mm: lubangnya akan menjadi {drill} mm. Pilih mata bor {hole} mm atau kurang."
+
+#: fission180/manufacture.py
+msgid "The drill goes {depth} mm deep into material but its flutes are {length} mm long: chips cannot get out and its shank rubs the hole. Pick a longer drill."
+msgstr "Mata bor masuk sedalam {depth} mm ke dalam material, tetapi panjang flute-nya {length} mm: serpihan tidak dapat keluar dan tangkainya menggesek lubang. Pilih mata bor yang lebih panjang."
+
+#: fission180/manufacture.py
+msgid "the edges of {face}"
+msgstr "tepi {face}"
+
+#: fission180/manufacture.py
+msgid "The engine's result could not be read: {error}"
+msgstr "Hasil mesin lintasan pahat tidak dapat dibaca: {error}"
+
+#: fission180/manufacture.py
+msgid "The Feed Height ({height} mm) is inside the stock (its top is at {top} mm): each hole is drilled from {start} mm, so the drill does not go down into material at rapid speed. Face the stock first and lower the Feed Height to drill faster."
+msgstr "Ketinggian Pemakanan ({height} mm) berada di dalam bahan baku (bagian atasnya pada {top} mm): setiap lubang dibor mulai dari {start} mm, agar mata bor tidak masuk ke material dengan gerak cepat. Lakukan frais muka pada bahan baku dahulu dan turunkan Ketinggian Pemakanan agar pengeboran lebih cepat."
+
+#: fission180/manufacture.py
+msgid "The Machining Boundary has no room for this tool: make it bigger, or set the Tool Containment to Tool Center On It."
+msgstr "Batas Pengerjaan tidak memberi ruang untuk pahat ini: perbesar batasnya, atau atur Pembatasan Pahat ke \"Pusat Pahat pada Batas\"."
+
+#: fission180/manufacture.py
+msgid "The model reaches into the tube's bore ({volume} mm3 of it): make the Inner Diameter smaller."
+msgstr "Model masuk ke dalam lubang tabung (sebanyak {volume} mm3): perkecil Diameter Dalam."
+
+#: fission180/manufacture.py
+msgid "The model touches the tube's bore: nothing is left there to machine. Make the Inner Diameter a little smaller."
+msgstr "Model menyentuh lubang tabung: tidak ada yang tersisa di sana untuk dikerjakan. Perkecil sedikit Diameter Dalam."
+
+#: fission180/manufacture.py
+msgid "The operation has no setup any more."
+msgstr "Operasi ini sudah tidak memiliki setup."
+
+#: fission180/manufacture.py
+msgid "The output folder does not exist: {folder}"
+msgstr "Folder keluaran tidak ada: {folder}"
+
+#: fission180/manufacture.py
+msgid "The output folder of {program} does not exist: choose one."
+msgstr "Folder keluaran {program} tidak ada: pilih satu."
+
+#: fission180/manufacture.py
+msgid "The part is wider just above the {diameter} mm boss ({face}): the tool cannot reach it from this side. Machine it in a setup from the other side (Setup > Flip Z)."
+msgstr "Part melebar tepat di atas boss {diameter} mm ({face}): pahat tidak dapat mencapainya dari sisi ini. Kerjakan dalam setup dari sisi lain (Setup > Balik Z)."
+
+#: fission180/manufacture.py
+msgid "The picked edges are not a whole loop, and FreeCAD's 2D Contour follows an open edge only down from it: set the Bottom Height lower than the edge (Heights tab: Selected contour(s) with an offset of, say, -2 mm), or pick the whole loop (one click on an edge takes its loop)."
+msgstr "Tepi yang dipilih bukan loop utuh, dan Kontur 2D FreeCAD mengikuti tepi terbuka hanya dari tepi itu ke bawah: atur Ketinggian Bawah lebih rendah daripada tepi (tab Ketinggian: \"Kontur yang dipilih\" dengan offset, misalnya, -2 mm), atau pilih seluruh loop (satu klik pada tepi memilih loop-nya)."
+
+#: fission180/manufacture.py
+msgid "The post processor gave nothing back."
+msgstr "Post processor tidak mengembalikan apa pun."
+
+#: fission180/manufacture.py
+msgid "The setup could not be prepared: {error}"
+msgstr "Setup tidak dapat disiapkan: {error}"
+
+#: fission180/manufacture.py
+msgid "The spot drill ({drill} mm) is wider than the {hole} mm hole and goes {depth} mm into it: past its {point} mm point it cuts the hole {drill} mm wide. A spot drill only marks where the hole starts: set the Bottom Height from the Hole top, about {down} mm down (Heights tab), or pick a narrower spot drill."
+msgstr "Spot drill ({drill} mm) lebih besar daripada lubang {hole} mm dan masuk sedalam {depth} mm: melewati ujungnya yang {point} mm, lubang terpotong selebar {drill} mm. Spot drill hanya menandai awal lubang: atur Ketinggian Bawah dari \"Bagian atas lubang\", sekitar {down} mm ke bawah (tab Ketinggian), atau pilih spot drill yang lebih kecil."
+
+#: fission180/manufacture.py
+msgid "The tap goes {depth} mm deep into material but its flutes are {length} mm long: chips cannot get out and its shank rubs the hole. Pick a longer tap."
+msgstr "Tap masuk sedalam {depth} mm ke dalam material, tetapi panjang flute-nya {length} mm: serpihan tidak dapat keluar dan tangkainya menggesek lubang. Pilih tap yang lebih panjang."
+
+#: fission180/manufacture.py
+msgid "The tool ({tool} mm) does not fit into the {hole} mm hole: pick a smaller tool."
+msgstr "Pahat ({tool} mm) tidak muat ke dalam lubang {hole} mm: pilih pahat yang lebih kecil."
+
+#: fission180/manufacture.py
+msgid "The tool does not fit beside a picked curve on this side: use the other side or a smaller tool."
+msgstr "Pahat tidak muat di samping kurva yang dipilih pada sisi ini: gunakan sisi lain atau pahat yang lebih kecil."
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "The toolpath could not be made"
+msgstr "Lintasan pahat tidak dapat dibuat"
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "The toolpath could not be made: {reason}"
+msgstr "Lintasan pahat tidak dapat dibuat: {reason}"
+
+#: fission180/manufacture.py
+msgid "The toolpath engine could not start: {error}"
+msgstr "Mesin lintasan pahat tidak dapat dimulai: {error}"
+
+#: fission180/manufacture.py
+msgid "The toolpath engine did not finish in {minutes} minutes and was stopped."
+msgstr "Mesin lintasan pahat tidak selesai dalam {minutes} menit dan dihentikan."
+
+#: fission180/manufacture.py
+msgid "The {diameter} mm hole ({face}) opens on the other side of the part: from this setup's side the tool would go through the part to reach it. Machine it in a setup from that side (Setup > Flip Z)."
+msgstr "Lubang {diameter} mm ({face}) terbuka di sisi lain part: dari sisi setup ini, pahat harus menembus part untuk mencapainya. Kerjakan dalam setup dari sisi itu (Setup > Balik Z)."
+
+#: fission180/manufacture.py
+msgid "The {post} post processor failed: {reason}"
+msgstr "Post processor {post} gagal: {reason}"
+
+#: fission180/manufacture.py
+msgid "There is no operation to post: add one to {setup} first (or unsuppress them)."
+msgstr "Tidak ada operasi untuk di-post: tambahkan satu ke {setup} dahulu (atau aktifkan kembali operasinya)."
+
+#: fission180/manufacture.py
+msgid "There is no operation to post: pick at least one."
+msgstr "Tidak ada operasi untuk di-post: pilih setidaknya satu."
+
+#: fission180/manufacture.py
+msgid "There is no operation to simulate in {setup}."
+msgstr "Tidak ada operasi untuk disimulasikan di {setup}."
+
+#: fission180/manufacture.py
+msgid "There is no solid body to machine: model the part first."
+msgstr "Tidak ada bodi solid untuk dikerjakan: buat model part dahulu."
+
+#: fission180/manufacture.py
+msgid "Unknown operation."
+msgstr "Operasi tidak dikenal."
+
+#: fission180/manufacture.py
+#: fission180/manufacture_core.py
+msgid "Unknown post processor {name}."
+msgstr "Post processor {name} tidak dikenal."
+
+#: fission180/manufacture.py
+msgid "V-Carve needs closed outlines, and the picked curves close none: close them in the sketch, or untick V-Carve (Passes tab) to follow the lines as they are."
+msgstr "V-Carve memerlukan garis luar tertutup, dan kurva yang dipilih tidak ada yang tertutup: tutup kurvanya di sketsa, atau hapus centang V-Carve (tab Pass) untuk mengikuti garisnya apa adanya."
+
+#: fission180/manufacture.py
+msgid "What was picked for the setup's orientation is gone (the design changed): edit the setup and pick it again."
+msgstr "Yang dipilih untuk orientasi setup sudah tidak ada (desain berubah): edit setup dan pilih lagi."
+
+#: fission180/manufacture.py
+msgid "What was picked for the setup's origin is gone (the design changed): edit the setup and pick it again."
+msgstr "Yang dipilih untuk titik asal setup sudah tidak ada (desain berubah): edit setup dan pilih lagi."
+
+#: fission180/manufacture.py
+msgid "What was picked for this operation is gone (the design changed): pick again on the Geometry tab."
+msgstr "Yang dipilih untuk operasi ini sudah tidak ada (desain berubah): pilih lagi di tab Geometri."
+
+#: fission180/manufacture.py
+msgid "{edges} is no closed loop: click the pocket's floor, or one edge of its outline (the click takes the whole loop)."
+msgid_plural "{edges} are no closed loop: click the pocket's floor, or one edge of its outline (the click takes the whole loop)."
+msgstr[0] "{edges} bukan loop tertutup: klik lantai kantong, atau satu tepi garis luarnya (klik memilih seluruh loop)."
+
+#: fission180/manufacture.py
+msgid "{face} faces away from the tool (it is seen from below in this setup): {operation} cannot reach it from this side. Pick a floor that faces up, or machine it in a setup from the other side (Setup > Flip Z)."
+msgstr "{face} menghadap menjauhi pahat (dalam setup ini terlihat dari bawah): {operation} tidak dapat mencapainya dari sisi ini. Pilih lantai yang menghadap ke atas, atau kerjakan dalam setup dari sisi lain (Setup > Balik Z)."
+
+#: fission180/manufacture.py
+msgid "{face} is not a flat face at right angles to the tool: for a contour pick a flat face or the edges to follow."
+msgstr "{face} bukan muka datar yang tegak lurus terhadap pahat: untuk kontur, pilih muka datar atau tepi yang akan diikuti."
+
+#: fission180/manufacture.py
+msgid "{face} is not a flat face at right angles to the tool: pick the pocket's floor or its top edge."
+msgstr "{face} bukan muka datar yang tegak lurus terhadap pahat: pilih lantai kantong atau tepi atasnya."
+
+#: fission180/manufacture.py
+msgid "{n} of the picked sketch curves is gone (the sketch changed): pick again on the Geometry tab."
+msgid_plural "{n} of the picked sketch curves are gone (the sketch changed): pick again on the Geometry tab."
+msgstr[0] "{n} dari kurva sketsa yang dipilih sudah tidak ada (sketsa berubah): pilih lagi di tab Geometri."
+
+#: fission180/manufacture.py
+msgid "{n} of the picks is gone (the design changed): pick again on the Geometry tab."
+msgid_plural "{n} of the picks are gone (the design changed): pick again on the Geometry tab."
+msgstr[0] "{n} dari yang dipilih sudah tidak ada (desain berubah): pilih lagi di tab Geometri."
+
+#: fission180/manufacture.py
+msgid "{n} of the picks is no round hole along the tool axis and is left out."
+msgid_plural "{n} of the picks are no round hole along the tool axis and are left out."
+msgstr[0] "{n} dari yang dipilih bukan lubang bulat searah sumbu pahat dan dilewatkan."
+
+#: fission180/manufacture.py
+msgid "{n} thread side by side, custom"
+msgid_plural "{n} threads side by side, custom"
+msgstr[0] "{n} ulir berdampingan, kustom"
+
+#: fission180/manufacture.py
+msgid "{n} thread side by side, {thread}"
+msgid_plural "{n} threads side by side, {thread}"
+msgstr[0] "{n} ulir berdampingan, {thread}"
+
+#: fission180/manufacture.py
+msgid "{operations} has no up-to-date toolpath: generate it first."
+msgid_plural "{operations} have no up-to-date toolpath: generate them first."
+msgstr[0] "{operations} tidak memiliki lintasan pahat yang terkini: hasilkan dahulu."
+
+#: fission180/manufacture.py
+msgid "{operations} taps, but {reason}. Post it with Fanuc, Centroid or LinuxCNC (which taps with G33.1)."
+msgid_plural "{operations} tap, but {reason}. Post it with Fanuc, Centroid or LinuxCNC (which taps with G33.1)."
+msgstr[0] "{operations} melakukan pengetapan, tetapi {reason}. Lakukan post dengan Fanuc, Centroid, atau LinuxCNC (yang melakukan pengetapan dengan G33.1)."
+
+#: fission180/manufacture.py
+msgid "{operations} uses cutter compensation in the control (G41 / G42), but {reason}. Post it with LinuxCNC, Mach3 / Mach4 or Fanuc, or set its Compensation Type to In computer."
+msgid_plural "{operations} use cutter compensation in the control (G41 / G42), but {reason}. Post it with LinuxCNC, Mach3 / Mach4 or Fanuc, or set its Compensation Type to In computer."
+msgstr[0] "{operations} menggunakan kompensasi pahat di pengontrol (G41 / G42), tetapi {reason}. Lakukan post dengan LinuxCNC, Mach3 / Mach4, atau Fanuc, atau atur Jenis Kompensasi ke \"Di komputer\"."
+
+#: fission180/manufacture.py
+msgid "{operation} does not take sketch curves: pick faces of the part."
+msgstr "{operation} tidak menerima kurva sketsa: pilih muka pada part."
+
+#: fission180/manufacture.py
+msgid "{operation} does not take sketch curves: pick holes of the part."
+msgstr "{operation} tidak menerima kurva sketsa: pilih lubang pada part."
+
+#: fission180/manufacture.py
+msgid "{operation} has no toolpath: {reason}"
+msgstr "{operation} tidak memiliki lintasan pahat: {reason}"
+
+#: fission180/manufacture.py
+#: fission180/manufacture_templates.py
+msgid "{operation} is not available. {reason}"
+msgstr "{operation} tidak tersedia. {reason}"
+
+#: fission180/manufacture.py
+msgid "{pick} is not level (at right angles to the tool): V-Carve needs a flat area."
+msgstr "{pick} tidak mendatar (tegak lurus terhadap pahat): V-Carve memerlukan area datar."
+
+#: fission180/manufacture.py
+msgid "{program} has no operation to post: pick some in its Operations tab (suppressed ones are left out)."
+msgstr "{program} tidak memiliki operasi untuk di-post: pilih beberapa di tab Operasi (yang dinonaktifkan dilewatkan)."
+
+#: fission180/manufacture.py
+msgid "{setup} cuts its whole stock away, so its whole stock is used."
+msgstr "{setup} memotong habis seluruh bahan bakunya, jadi seluruh bahan bakunya digunakan."
+
+#: fission180/manufacture.py
+msgid "{setup} has no operation yet, so its whole stock is used."
+msgstr "{setup} belum memiliki operasi, jadi seluruh bahan bakunya digunakan."
+
+#: fission180/manufacture.py
+msgid "{setup}'s toolpaths are not all up to date ({operations}), so its whole stock is used: generate them to start from what they leave."
+msgstr "Lintasan pahat {setup} belum semuanya terkini ({operations}), jadi seluruh bahan bakunya digunakan: hasilkan lintasan itu untuk memulai dari bahan yang disisakannya."
+
+#: fission180/manufacture.py
+msgid "{thread}: pitch {pitch} mm, left hand, {depth} mm deep, {length} mm long."
+msgstr "{thread}: kisar {pitch} mm, ulir kiri, kedalaman {depth} mm, panjang {length} mm."
+
+#: fission180/manufacture.py
+msgid "{thread}: pitch {pitch} mm, right hand, {depth} mm deep, {length} mm long."
+msgstr "{thread}: kisar {pitch} mm, ulir kanan, kedalaman {depth} mm, panjang {length} mm."
+
+#: fission180/manufacture_browser.py
+msgid "Double-click to edit the setup"
+msgstr "Klik ganda untuk mengedit setup"
+
+#: fission180/manufacture_browser.py
+msgid "Duplicate {name}"
+msgstr "Gandakan {name}"
+
+#: fission180/manufacture_browser.py
+msgid "Every toolpath is up to date."
+msgstr "Semua lintasan pahat sudah terkini."
+
+#: fission180/manufacture_browser.py
+msgid "Move {name} Down"
+msgstr "Pindahkan {name} ke Bawah"
+
+#: fission180/manufacture_browser.py
+msgid "Move {name} Up"
+msgstr "Pindahkan {name} ke Atas"
+
+#: fission180/manufacture_browser.py
+msgid "Suppress {name}"
+msgstr "Nonaktifkan {name}"
+
+#: fission180/manufacture_browser.py
+msgid "The active setup: new operations go into it."
+msgstr "Setup aktif: operasi baru masuk ke sini."
+
+#: fission180/manufacture_browser.py
+msgid "There is nothing to generate: every operation here is suppressed."
+msgstr "Tidak ada yang dapat dihasilkan: semua operasi di sini dinonaktifkan."
+
+#: fission180/manufacture_browser.py
+msgid "Unsuppress {name}"
+msgstr "Aktifkan Kembali {name}"
+
+#: fission180/manufacture_browser.py
+msgid "{file}, {post}: {n} operation. Double-click to edit, right-click to post"
+msgid_plural "{file}, {post}: {n} operations. Double-click to edit, right-click to post"
+msgstr[0] "{file}, {post}: {n} operasi. Klik ganda untuk mengedit, klik kanan untuk melakukan post"
+
+#: fission180/manufacture_browser.py
+msgid "{name} (generating...)"
+msgstr "{name} (menghasilkan...)"
+
+#: fission180/manufacture_browser.py
+msgid "{name} is already first."
+msgstr "{name} sudah yang pertama."
+
+#: fission180/manufacture_browser.py
+msgid "{name} is already last."
+msgstr "{name} sudah yang terakhir."
+
+#: fission180/manufacture_browser.py
+msgid "{operation}. Machining time {time}, cutting distance {distance} mm"
+msgstr "{operation}. Waktu pengerjaan {time}, jarak pemotongan {distance} mm"
+
+#: fission180/manufacture_check.py
+msgid "Check its picks, heights, tool and stock to leave."
+msgstr "Periksa pilihan, ketinggian, pahat, dan sisa bahannya."
+
+#: fission180/manufacture_check.py
+msgid "Right only if that mark is meant and is not drawn in the model; else raise its Bottom Height or pick a smaller tool."
+msgstr "Ini benar hanya jika bekas itu disengaja dan tidak digambar pada model; jika tidak, naikkan Ketinggian Bawah atau pilih pahat yang lebih kecil."
+
+#: fission180/manufacture_check.py
+msgid "simulating {operation}"
+msgstr "menyimulasikan {operation}"
+
+#: fission180/manufacture_check.py
+msgid "up to {deepest} mm deep over {area} mm2, the deepest at ({point})"
+msgstr "sampai sedalam {deepest} mm pada area seluas {area} mm2, paling dalam di ({point})"
+
+#: fission180/manufacture_check.py
+msgid "{operation} cuts into the part: {how}."
+msgstr "{operation} memotong part: {how}."
+
+#: fission180/manufacture_check.py
+msgid "{operation} cuts {depth} mm deep and {width} mm wide in one pass at ({point}), and its tool is {diameter} mm wide: it may break. Take the material away first (Face, 2D or 3D Adaptive Clearing) or cut in steps."
+msgstr "{operation} memotong sedalam {depth} mm dan selebar {width} mm dalam satu pass di ({point}), sedangkan lebar pahatnya {diameter} mm: pahat dapat patah. Buang materialnya dahulu (Frais Muka, Frais Adaptif 2D atau 3D), atau potong bertahap."
+
+#: fission180/manufacture_check.py
+msgid "{operation} cuts {depth} mm deep in one pass and its tool's stepdown is {step} mm: Multiple Depths (Passes tab) takes it in steps."
+msgstr "{operation} memotong sedalam {depth} mm dalam satu pass, sedangkan stepdown pahatnya {step} mm: Kedalaman Bertahap (tab Pass) membaginya dalam beberapa langkah."
+
+#: fission180/manufacture_check.py
+msgid "{operation} goes straight down {depth} mm into solid material, and its tool is {diameter} mm wide: an end mill cuts badly downwards and breaks. Take the stock above away first (Face), use Multiple Depths, or a Helix ramp."
+msgstr "{operation} turun lurus sedalam {depth} mm ke material padat, sedangkan lebar pahatnya {diameter} mm: end mill tidak baik memotong ke bawah dan akan patah. Buang bahan di atasnya dahulu (Frais Muka), gunakan Kedalaman Bertahap, atau ramp Heliks."
+
+#: fission180/manufacture_check.py
+msgid "{operation} goes {depth} mm below the stock: keep that clear (a board under it, no vise parallels there)."
+msgstr "{operation} turun {depth} mm di bawah bahan baku: kosongkan tempat itu (beri papan di bawahnya, jangan ada paralel ragum di sana)."
+
+#: fission180/manufacture_check.py
+msgid "{operation} moves into the stock at rapid speed ({depth} mm deep at {point}): raise its Retract / Feed Height or change the order."
+msgstr "{operation} masuk ke bahan baku dengan gerak cepat (sedalam {depth} mm di {point}): naikkan Ketinggian Tarik / Pemakanan atau ubah urutannya."
+
+#: fission180/manufacture_check.py
+msgid "{operation} runs into solid material: its hole is not drilled as wide or as deep before it (a tap breaks). Drill it first, deeper than the tap goes."
+msgstr "{operation} menabrak material padat: lubangnya belum dibor selebar atau sedalam itu sebelumnya (tap akan patah). Bor lubangnya dahulu, lebih dalam daripada tap."
+
+#: fission180/manufacture_check.py
+msgid "{operation}: the tool's holder runs into the stock, {depth} mm deep at {point} (only the flutes cut): use a longer tool, or clear the stock above first."
+msgstr "{operation}: pemegang pahat menabrak bahan baku, sedalam {depth} mm di {point} (hanya flute yang memotong): gunakan pahat yang lebih panjang, atau bersihkan bahan di atasnya dahulu."
+
+#: fission180/manufacture_check.py
+msgid "{operation}: the tool's shaft runs into the stock, {depth} mm deep at {point} (only the flutes cut): use a longer tool, or clear the stock above first."
+msgstr "{operation}: tangkai pahat menabrak bahan baku, sedalam {depth} mm di {point} (hanya flute yang memotong): gunakan pahat yang lebih panjang, atau bersihkan bahan di atasnya dahulu."
+
+#: fission180/manufacture_check.py
+msgid "{operation}: the tool's shoulder runs into the stock, {depth} mm deep at {point} (only the flutes cut): use a longer tool, or clear the stock above first."
+msgstr "{operation}: bahu pahat menabrak bahan baku, sedalam {depth} mm di {point} (hanya flute yang memotong): gunakan pahat yang lebih panjang, atau bersihkan bahan di atasnya dahulu."
+
+#: fission180/manufacture_check.py
+msgid "{setup} was not compared with the part: Simulate does that."
+msgstr "{setup} tidak dibandingkan dengan part: Simulasikan melakukannya."
+
+#: fission180/manufacture_core.py
+msgid "(Keep Tool Down is on: it crosses what is already cut.)"
+msgstr "(Pertahankan Pahat di Bawah aktif: pahat melintasi bagian yang sudah dipotong.)"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "2D Adaptive Clearing"
+msgstr "Frais Adaptif 2D"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "2D Chamfer"
+msgstr "Chamfer 2D"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "2D Contour"
+msgstr "Kontur 2D"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "2D Pocket"
+msgstr "Kantong 2D"
+
+#: fission180/manufacture_core.py
+msgid "3D Adaptive Clearing is made by a FreeCAD feature that FreeCAD itself calls experimental: run Simulate (ACTIONS > Simulate) and check for rapid moves into the stock and cuts into the part before you machine it."
+msgstr "Frais Adaptif 3D dibuat dengan fitur FreeCAD yang disebut eksperimental oleh FreeCAD sendiri: jalankan Simulasikan (TINDAKAN > Simulasikan) dan periksa apakah ada gerak cepat ke dalam bahan baku dan potongan ke dalam part sebelum pengerjaan."
+
+#: fission180/manufacture_core.py
+msgid "3D printing goes through File > 3D Print (your slicer)."
+msgstr "Pencetakan 3D dilakukan melalui Berkas > Cetak 3D (slicer Anda)."
+
+#: fission180/manufacture_core.py
+msgid "3D-printer boards used as routers (Marlin firmware)"
+msgstr "Papan printer 3D yang digunakan sebagai router (firmware Marlin)"
+
+#: fission180/manufacture_core.py
+msgid "A box needs six numbers."
+msgstr "Kotak memerlukan enam angka."
+
+#: fission180/manufacture_core.py
+msgid "A feedrate ({feed} mm/min) is more than the setup's machine reaches ({most} mm/min)."
+msgstr "Laju pemakanan ({feed} mm/min) melebihi kemampuan mesin setup ini ({most} mm/min)."
+
+#: fission180/manufacture_core.py
+msgid "A Fusion extension; FreeCAD's engine has none."
+msgstr "Ekstensi Fusion; mesin lintasan pahat FreeCAD tidak memilikinya."
+
+#: fission180/manufacture_core.py
+msgid "A tab position is a point [x, y, z]."
+msgstr "Posisi tab penahan adalah titik [x, y, z]."
+
+#: fission180/manufacture_core.py
+msgid "A tab's width and height must be more than 0."
+msgstr "Lebar dan tinggi tab penahan harus lebih dari 0."
+
+#: fission180/manufacture_core.py
+msgid "A tap does not go through the bottom: untick Drill Tip Through Bottom."
+msgstr "Tap tidak menembus bagian bawah: hapus centang Ujung Bor Tembus Bawah."
+
+#: fission180/manufacture_core.py
+msgid "A tap is right hand or left hand."
+msgstr "Tap berulir kanan atau kiri."
+
+#: fission180/manufacture_core.py
+msgid "A tap needs its pitch (mm a turn), more than 0 and at most half its diameter."
+msgstr "Tap memerlukan kisarnya (mm per putaran), lebih dari 0 dan paling besar setengah diameternya."
+
+#: fission180/manufacture_core.py
+msgid "A tap only taps: set the Cycle Type to Tapping (Passes tab)."
+msgstr "Tap hanya dapat mengetap: atur Jenis Siklus ke Pengetapan (tab Pass)."
+
+#: fission180/manufacture_core.py
+msgid "A tool has at least one flute."
+msgstr "Pahat memiliki setidaknya satu flute."
+
+#: fission180/manufacture_core.py
+msgid "A tube's inner diameter is more than 0 and less than its diameter."
+msgstr "Diameter dalam tabung harus lebih dari 0 dan kurang dari diameternya."
+
+#: fission180/manufacture_core.py
+msgid "Acrylic and plastics"
+msgstr "Akrilik dan plastik"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Adaptive Clearing"
+msgstr "Frais Adaptif"
+
+#: fission180/manufacture_core.py
+msgid "Add stock to all sides"
+msgstr "Tambah bahan di semua sisi"
+
+#: fission180/manufacture_core.py
+msgid "Add stock to sides and top-bottom"
+msgstr "Tambah bahan di samping dan atas-bawah"
+
+#: fission180/manufacture_core.py
+msgid "Additive"
+msgstr "Aditif"
+
+#: fission180/manufacture_core.py
+#: fission180/simulation_core.py
+msgid "Aluminum"
+msgstr "Aluminium"
+
+#: fission180/manufacture_core.py
+msgid "At least one tab."
+msgstr "Paling sedikit satu tab penahan."
+
+#: fission180/manufacture_core.py
+msgid "At points"
+msgstr "Pada titik"
+
+#: fission180/manufacture_core.py
+msgid "Ball end mill"
+msgstr "Ball end mill"
+
+#: fission180/manufacture_core.py
+msgid "body length"
+msgstr "panjang bodi"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Bore"
+msgstr "Boring"
+
+#: fission180/manufacture_core.py
+msgid "Boring - dwell and feed out"
+msgstr "Boring - jeda dan keluar dengan pemakanan"
+
+#: fission180/manufacture_core.py
+msgid "Bottom Height"
+msgstr "Ketinggian Bawah"
+
+#: fission180/manufacture_core.py
+msgid "Bottom height"
+msgstr "Ketinggian bawah"
+
+#: fission180/manufacture_core.py
+msgid "Bottom Height ({bottom} mm) is above Top Height ({top} mm): there is nothing to cut."
+msgstr "Ketinggian Bawah ({bottom} mm) berada di atas Ketinggian Atas ({top} mm): tidak ada yang dapat dipotong."
+
+#: fission180/manufacture_core.py
+#: fission180/properties_core.py
+msgid "Bounding Box"
+msgstr "Kotak Pembatas"
+
+#: fission180/manufacture_core.py
+msgid "Bull nose end mill"
+msgstr "Bull nose end mill"
+
+#: fission180/manufacture_core.py
+msgid "By distance"
+msgstr "Menurut jarak"
+
+#: fission180/manufacture_core.py
+msgid "Carbide"
+msgstr "Karbida"
+
+#: fission180/manufacture_core.py
+msgid "Centroid CNC controls"
+msgstr "Pengontrol CNC Centroid"
+
+#: fission180/manufacture_core.py
+msgid "Chamfer mill"
+msgstr "Chamfer mill"
+
+#: fission180/manufacture_core.py
+msgid "Check every program before it runs on a machine: simulate it, read the G-code, and make the first run above the part with a hand on the stop button. Fission 180 cannot know your machine, clamps or tool lengths."
+msgstr "Periksa setiap program sebelum dijalankan di mesin: simulasikan, baca G-code-nya, dan lakukan percobaan pertama di atas part dengan tangan pada tombol berhenti. Fission 180 tidak dapat mengetahui mesin, klem, atau panjang pahat Anda."
+
+#: fission180/manufacture_core.py
+msgid "Chip breaking - partial retract"
+msgstr "Pemutusan serpihan - tarik sebagian"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Circular"
+msgstr "Melingkar"
+
+#: fission180/manufacture_core.py
+msgid "Circular Face Selection"
+msgstr "Pilihan Muka Bundar"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post.py
+msgid "Clearance Height"
+msgstr "Ketinggian Aman"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_tools_ui.py
+#: fission180/parameters_ui.py
+msgid "Comment"
+msgstr "Komentar"
+
+#: fission180/manufacture_core.py
+msgid "Compensation In control needs a Lead Radius larger than the tool's radius ({radius} mm): the machine's own arc is that much smaller."
+msgstr "Kompensasi \"Di pengontrol\" memerlukan Jari-jari Gerak Masuk/Keluar yang lebih besar dari jari-jari pahat ({radius} mm): busur yang dibuat mesin lebih kecil sebesar itu."
+
+#: fission180/manufacture_core.py
+msgid "Compensation {type} is for 2D Contour; pick In computer or Off."
+msgstr "Kompensasi {type} adalah untuk Kontur 2D; pilih \"Di komputer\" atau Nonaktif."
+
+#: fission180/manufacture_core.py
+msgid "Compensation {type} needs a Linear Lead-In Distance of at least the tool's radius ({radius} mm): the machine moves the tool out along it."
+msgstr "Kompensasi {type} memerlukan Jarak Linear Gerak Masuk yang paling sedikit sama dengan jari-jari pahat ({radius} mm): mesin menggeser pahat ke luar sepanjang jarak itu."
+
+#: fission180/manufacture_core.py
+msgid "Compensation {type} needs Lead-In and Lead-Out on (Linking tab): the machine turns its compensation on along the lead-in and off along the lead-out."
+msgstr "Kompensasi {type} memerlukan Gerak Masuk dan Gerak Keluar aktif (tab Penghubung): mesin mengaktifkan kompensasinya sepanjang gerak masuk dan menonaktifkannya sepanjang gerak keluar."
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Contour"
+msgstr "Kontur"
+
+#: fission180/manufacture_core.py
+msgid "Contour Selection"
+msgstr "Pilihan Kontur"
+
+#: fission180/manufacture_core.py
+msgid "corner radius"
+msgstr "jari-jari sudut"
+
+#: fission180/manufacture_core.py
+msgid "Counterboring - dwell and rapid out"
+msgstr "Counterboring - jeda dan keluar cepat"
+
+#: fission180/manufacture_core.py
+msgid "Curve Selection"
+msgstr "Pilihan Kurva"
+
+#: fission180/manufacture_core.py
+msgid "Cusp Height needs a ball or bull nose end mill: a flat one leaves steps. Set the Stepover instead."
+msgstr "Tinggi Cusp memerlukan ball end mill atau bull nose end mill: yang datar meninggalkan undakan. Atur Stepover saja."
+
+#: fission180/manufacture_core.py
+msgid "Cutting distance"
+msgstr "Jarak pemotongan"
+
+#: fission180/manufacture_core.py
+msgid "Deep drilling - full retract"
+msgstr "Pengeboran dalam - tarik penuh"
+
+#: fission180/manufacture_core.py
+#: fission180/partdown/merge.py
+#: fission180/sketch_explain_core.py
+msgid "diameter"
+msgstr "diameter"
+
+#: fission180/manufacture_core.py
+#: fission180/simulation_results_core.py
+msgid "Diameter (mm)"
+msgstr "Diameter (mm)"
+
+#: fission180/manufacture_core.py
+msgctxt "coolant"
+msgid "Disabled"
+msgstr "Nonaktif"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Drill"
+msgstr "Bor"
+
+#: fission180/manufacture_core.py
+msgctxt "the cutting tool"
+msgid "Drill"
+msgstr "Mata Bor"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "DRILLING"
+msgstr "PENGEBORAN"
+
+#: fission180/manufacture_core.py
+msgid "Drilling - rapid out"
+msgstr "Pengeboran - keluar cepat"
+
+#: fission180/manufacture_core.py
+msgid "Duet boards running RepRapFirmware"
+msgstr "Papan Duet yang menjalankan RepRapFirmware"
+
+#: fission180/manufacture_core.py
+msgid "Each NC program posts the operations it holds into one file"
+msgstr "Setiap program NC menulis operasi di dalamnya ke satu berkas"
+
+#: fission180/manufacture_core.py
+msgid "Each setup holds the part one way on the machine; its operations run in order"
+msgstr "Setiap setup menahan part dengan satu cara pada mesin; operasinya berjalan berurutan"
+
+#: fission180/manufacture_core.py
+msgid "ends FreeCAD without writing a program"
+msgstr "menutup FreeCAD tanpa menulis program"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Engrave"
+msgstr "Gravir"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Face"
+msgstr "Frais Muka"
+
+#: fission180/manufacture_core.py
+msgid "Face mill"
+msgstr "Face mill"
+
+#: fission180/manufacture_core.py
+msgid "fails in FreeCAD 1.1.4 itself (it looks for an operation type that is gone)"
+msgstr "gagal di FreeCAD 1.1.4 sendiri (mencari jenis operasi yang sudah tidak ada)"
+
+#: fission180/manufacture_core.py
+msgid "Fanuc-style industrial controls (also Haas-like dialects)"
+msgstr "Pengontrol industri bergaya Fanuc (juga dialek mirip Haas)"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "Feed (mm/min)"
+msgstr "Pemakanan (mm/min)"
+
+#: fission180/manufacture_core.py
+msgid "Feed Height"
+msgstr "Ketinggian Pemakanan"
+
+#: fission180/manufacture_core.py
+msgid "Feed height"
+msgstr "Ketinggian pemakanan"
+
+#: fission180/manufacture_core.py
+msgid "Fission 180 has no tool type for FreeCAD's {name}."
+msgstr "Fission 180 tidak memiliki jenis pahat untuk {name} dari FreeCAD."
+
+#: fission180/manufacture_core.py
+msgid "Fixed size box"
+msgstr "Kotak ukuran tetap"
+
+#: fission180/manufacture_core.py
+msgid "Fixed size cylinder"
+msgstr "Silinder ukuran tetap"
+
+#: fission180/manufacture_core.py
+msgid "Fixed size tube"
+msgstr "Tabung ukuran tetap"
+
+#: fission180/manufacture_core.py
+msgid "Flat end mill"
+msgstr "Flat end mill"
+
+#: fission180/manufacture_core.py
+msgctxt "coolant"
+msgid "Flood"
+msgstr "Siram"
+
+#: fission180/manufacture_core.py
+msgid "flute length"
+msgstr "panjang flute"
+
+#: fission180/manufacture_core.py
+msgid "Flute length (mm)"
+msgstr "Panjang flute (mm)"
+
+#: fission180/manufacture_core.py
+msgid "flutes"
+msgstr "flute"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "Flutes"
+msgstr "Flute"
+
+#: fission180/manufacture_core.py
+msgid "Foam and wax"
+msgstr "Busa dan lilin"
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's drilling has no dwell before feeding out (G89)."
+msgstr "Pengeboran FreeCAD tidak memiliki jeda sebelum keluar dengan pemakanan (G89)."
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's drilling has no such cycle."
+msgstr "Pengeboran FreeCAD tidak memiliki siklus seperti itu."
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's Mach3 / Mach4 post has no tapping of its own and Mach3 / Mach4's G84 depends on how the machine is set up"
+msgstr "post Mach3 / Mach4 FreeCAD tidak memiliki pengetapan sendiri, dan G84 di Mach3 / Mach4 bergantung pada pengaturan mesin"
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's Masso G3 post has no tapping of its own and Masso's G84 could not be confirmed"
+msgstr "post Masso G3 FreeCAD tidak memiliki pengetapan sendiri, dan G84 di Masso tidak dapat dipastikan"
+
+#: fission180/manufacture_core.py
+msgid "FreeCAD's {post} post writes millimetres only (G21): pick Millimeters, or another post for inches."
+msgstr "Post {post} FreeCAD hanya menulis milimeter (G21): pilih Milimeter, atau post lain untuk inci."
+
+#: fission180/manufacture_core.py
+msgid "From Operations Before"
+msgstr "Dari Operasi Sebelumnya"
+
+#: fission180/manufacture_core.py
+msgid "From preceding setup"
+msgstr "Dari setup sebelumnya"
+
+#: fission180/manufacture_core.py
+msgid "From solid"
+msgstr "Dari solid"
+
+#: fission180/manufacture_core.py
+msgid "From Tool"
+msgstr "Dari Pahat"
+
+#: fission180/manufacture_core.py
+msgid "Generate All"
+msgstr "Hasilkan Semua"
+
+#: fission180/manufacture_core.py
+msgid "Give the NC program a name or number."
+msgstr "Beri program NC nama atau nomor."
+
+#: fission180/manufacture_core.py
+msgid "Give the preset a name, for example the material you cut."
+msgstr "Beri nama prasetel, misalnya material yang Anda potong."
+
+#: fission180/manufacture_core.py
+msgid "Grbl cannot tap (no spindle-synchronised feed)"
+msgstr "Grbl tidak dapat melakukan pengetapan (tidak ada pemakanan yang sinkron dengan spindel)"
+
+#: fission180/manufacture_core.py
+msgctxt "right or left hand thread"
+msgid "hand"
+msgstr "arah ulir"
+
+#: fission180/manufacture_core.py
+msgid "Hardwood"
+msgstr "Kayu keras"
+
+#: fission180/manufacture_core.py
+msgid "Helix"
+msgstr "Heliks"
+
+#: fission180/manufacture_core.py
+msgid "Hobby router"
+msgstr "Router hobi"
+
+#: fission180/manufacture_core.py
+msgid "Hobby routers and mills running Grbl (Shapeoko, X-Carve, 3018...)"
+msgstr "Router dan mesin frais hobi yang menjalankan Grbl (Shapeoko, X-Carve, 3018...)"
+
+#: fission180/manufacture_core.py
+msgid "Hole bottom"
+msgstr "Bagian bawah lubang"
+
+#: fission180/manufacture_core.py
+msgid "Hole Faces"
+msgstr "Muka Lubang"
+
+#: fission180/manufacture_core.py
+msgid "Hole top"
+msgstr "Bagian atas lubang"
+
+#: fission180/manufacture_core.py
+msgid "Ignore Less Than (Rest Machining, Geometry tab) cannot be less than 0."
+msgstr "Abaikan Kurang Dari (Pengerjaan Sisa, tab Geometri) tidak dapat kurang dari 0."
+
+#: fission180/manufacture_core.py
+msgid "In computer"
+msgstr "Di komputer"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_leads.py
+msgid "In control"
+msgstr "Di pengontrol"
+
+#: fission180/manufacture_core.py
+msgid "Inches (G20)"
+msgstr "Inci (G20)"
+
+#: fission180/manufacture_core.py
+msgid "Inside Out"
+msgstr "Dalam ke Luar"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_leads.py
+msgid "Inverse wear"
+msgstr "Keausan terbalik"
+
+#: fission180/manufacture_core.py
+msgid "Laser, plasma and waterjet cutting are not built yet."
+msgstr "Pemotongan laser, plasma, dan waterjet belum dibuat."
+
+#: fission180/manufacture_core.py
+msgctxt "right or left hand thread"
+msgid "left"
+msgstr "kiri"
+
+#: fission180/manufacture_core.py
+msgid "Left (climb milling)"
+msgstr "Kiri (climb milling)"
+
+#: fission180/manufacture_core.py
+msgid "Line {line} cuts before a feedrate (F) is set."
+msgstr "Baris {line} memotong sebelum laju pemakanan (F) diatur."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} cuts before the spindle is turned on (M3 with a speed)."
+msgstr "Baris {line} memotong sebelum spindel dinyalakan (M3 dengan putaran)."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} moves before the units are set (G20 or G21)."
+msgstr "Baris {line} bergerak sebelum satuan diatur (G20 atau G21)."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} moves sideways at rapid speed at Z {z}, below the top of the stock ({top})."
+msgstr "Baris {line} bergerak ke samping dengan gerak cepat di Z {z}, di bawah sisi atas bahan baku ({top})."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps (G33.1) without the thread's pitch (K)."
+msgstr "Baris {line} mengetap (G33.1) tanpa kisar ulir (K)."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps at F{feed} with the spindle at {speed} rpm: {turn} a turn is no tap's pitch (the feed must be the pitch times the spindle speed)."
+msgstr "Baris {line} mengetap pada F{feed} dengan spindel {speed} rpm: {turn} per putaran bukan kisar tap mana pun (pemakanan harus sama dengan kisar dikali putaran spindel)."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps before the spindle is turned on (M3 with a speed)."
+msgstr "Baris {line} mengetap sebelum spindel dinyalakan (M3 dengan putaran)."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps left hand (G74) with the spindle turning forward (M3): the tap would be driven the wrong way."
+msgstr "Baris {line} mengetap ulir kiri (G74) saat spindel berputar maju (M3): tap akan terdorong ke arah yang salah."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} taps right hand (G84) with the spindle turning reverse (M4): the tap would be driven the wrong way."
+msgstr "Baris {line} mengetap ulir kanan (G84) saat spindel berputar mundur (M4): tap akan terdorong ke arah yang salah."
+
+#: fission180/manufacture_core.py
+msgid "Line {line} turns the spindle on without a speed (S)."
+msgstr "Baris {line} menyalakan spindel tanpa putaran (S)."
+
+#: fission180/manufacture_core.py
+msgid "Lowest Z (mm)"
+msgstr "Z terendah (mm)"
+
+#: fission180/manufacture_core.py
+msgid "Mach3 / Mach4 Mill"
+msgstr "Mach3 / Mach4 Mill"
+
+#: fission180/manufacture_core.py
+msgid "Machines controlled by LinuxCNC"
+msgstr "Mesin yang dikendalikan LinuxCNC"
+
+#: fission180/manufacture_core.py
+msgid "Machines controlled by Mach3 or Mach4"
+msgstr "Mesin yang dikendalikan Mach3 atau Mach4"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_op_ui.py
+msgid "Machining Boundary"
+msgstr "Batas Pengerjaan"
+
+#: fission180/manufacture_core.py
+msgid "Machining center"
+msgstr "Machining center"
+
+#: fission180/manufacture_core.py
+msgid "Machining time"
+msgstr "Waktu pengerjaan"
+
+#: fission180/manufacture_core.py
+msgid "Marlin cannot tap (no spindle-synchronised feed)"
+msgstr "Marlin tidak dapat melakukan pengetapan (tidak ada pemakanan yang sinkron dengan spindel)"
+
+#: fission180/manufacture_core.py
+msgid "Masso G3 controllers"
+msgstr "Pengontrol Masso G3"
+
+#: fission180/manufacture_core.py
+msgid "Mild steel"
+msgstr "Baja lunak"
+
+#: fission180/manufacture_core.py
+msgid "Millimeters (G21)"
+msgstr "Milimeter (G21)"
+
+#: fission180/manufacture_core.py
+msgctxt "coolant"
+msgid "Mist"
+msgstr "Kabut"
+
+#: fission180/manufacture_core.py
+msgid "Model bottom"
+msgstr "Bagian bawah model"
+
+#: fission180/manufacture_core.py
+msgid "Model box point"
+msgstr "Titik kotak model"
+
+#: fission180/manufacture_core.py
+msgid "Model orientation"
+msgstr "Orientasi model"
+
+#: fission180/manufacture_core.py
+msgid "Model origin"
+msgstr "Titik asal model"
+
+#: fission180/manufacture_core.py
+msgid "Model top"
+msgstr "Bagian atas model"
+
+#: fission180/manufacture_core.py
+msgid "Models"
+msgstr "Model"
+
+#: fission180/manufacture_core.py
+msgid "NC Programs"
+msgstr "Program NC"
+
+#: fission180/manufacture_core.py
+msgid "neck diameter"
+msgstr "diameter leher"
+
+#: fission180/manufacture_core.py
+msgid "Needs regenerating: the design, the setup or the operation changed (right-click: Generate)"
+msgstr "Perlu dihasilkan ulang: desain, setup, atau operasi berubah (klik kanan: Hasilkan)"
+
+#: fission180/manufacture_core.py
+msgid "never states the units (G20 / G21)"
+msgstr "tidak pernah menyebutkan satuan (G20 / G21)"
+
+#: fission180/manufacture_core.py
+msgid "New from Template..."
+msgstr "Baru dari Templat..."
+
+#: fission180/manufacture_core.py
+msgid "New NC Program"
+msgstr "Program NC Baru"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_setup_ui.py
+#: fission180/manufacture_ui.py
+#: fission180/ribbon_config.py
+msgid "New Setup"
+msgstr "Setup Baru"
+
+#: fission180/manufacture_core.py
+msgid "No additional stock"
+msgstr "Tanpa bahan tambahan"
+
+#: fission180/manufacture_core.py
+msgid "No tab position yet: click on the contour where each tab goes (Geometry tab > Tab Positions)."
+msgstr "Belum ada posisi tab penahan: klik pada kontur di tempat setiap tab penahan (tab Geometri > Posisi Tab Penahan)."
+
+#: fission180/manufacture_core.py
+msgid "No toolpath yet (right-click: Generate)"
+msgstr "Belum ada lintasan pahat (klik kanan: Hasilkan)"
+
+#: fission180/manufacture_core.py
+msgid "Not set"
+msgstr "Tidak diatur"
+
+#: fission180/manufacture_core.py
+msgid "Not used here: this operation follows the picked edges and circles exactly."
+msgstr "Tidak digunakan di sini: operasi ini mengikuti tepi dan lingkaran yang dipilih dengan tepat."
+
+#: fission180/manufacture_core.py
+msgid "Not used here: this operation has no lead-in."
+msgstr "Tidak digunakan di sini: operasi ini tidak memiliki gerak masuk."
+
+#: fission180/manufacture_core.py
+msgid "Not used here: this operation has no ramp, the tool goes down at the Plunge Feedrate."
+msgstr "Tidak digunakan di sini: operasi ini tidak memiliki ramp, pahat turun dengan Laju Pemakanan Plunge."
+
+#: fission180/manufacture_core.py
+msgid "Not used: Lead-In is off (Linking tab)."
+msgstr "Tidak digunakan: Gerak Masuk nonaktif (tab Penghubung)."
+
+#: fission180/manufacture_core.py
+msgid "Not used: Ramp Type is Plunge (Linking tab), the tool goes straight down at the Plunge Feedrate."
+msgstr "Tidak digunakan: Jenis Ramp adalah Plunge (tab Penghubung), pahat turun lurus dengan Laju Pemakanan Plunge."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected for the Machining Boundary: click a flat face, the edges round an area or a closed sketch curve (Geometry tab)."
+msgstr "Tidak ada yang dipilih untuk Batas Pengerjaan: klik muka datar, tepi di sekeliling area, atau kurva sketsa tertutup (tab Geometri)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click a face (Geometry tab)."
+msgstr "Tidak ada yang dipilih: klik sebuah muka (tab Geometri)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click a face or an edge of the contour (Geometry tab)."
+msgstr "Tidak ada yang dipilih: klik muka atau tepi kontur (tab Geometri)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click an edge of the contour (Geometry tab)."
+msgstr "Tidak ada yang dipilih: klik satu tepi kontur (tab Geometri)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click an edge of the contour or a face (Geometry tab)."
+msgstr "Tidak ada yang dipilih: klik tepi kontur atau sebuah muka (tab Geometri)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click the floor of the pocket (Geometry tab)."
+msgstr "Tidak ada yang dipilih: klik lantai kantong (tab Geometri)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click the floor of the pocket or its edge (Geometry tab)."
+msgstr "Tidak ada yang dipilih: klik lantai kantong atau tepinya (tab Geometri)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click the round face of a hole or a boss (Geometry tab)."
+msgstr "Tidak ada yang dipilih: klik muka bundar lubang atau boss (tab Geometri)."
+
+#: fission180/manufacture_core.py
+msgid "Nothing is selected: click the round faces of the holes (Geometry tab)."
+msgstr "Tidak ada yang dipilih: klik muka bundar lubang (tab Geometri)."
+
+#: fission180/manufacture_core.py
+msgid "Number of tabs"
+msgstr "Jumlah tab penahan"
+
+#: fission180/manufacture_core.py
+msgid "Offset from the + side"
+msgstr "Offset dari sisi +"
+
+#: fission180/manufacture_core.py
+msgid "Offset from the - side"
+msgstr "Offset dari sisi -"
+
+#: fission180/manufacture_core.py
+msgid "Only milling setups are in Fission 180."
+msgstr "Hanya setup frais yang tersedia di Fission 180."
+
+#: fission180/manufacture_core.py
+msgctxt "one step of machining"
+msgid "Operation"
+msgstr "Operasi"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+msgid "Operations"
+msgstr "Operasi"
+
+#: fission180/manufacture_core.py
+msgid "Order is outside_in or inside_out."
+msgstr "Urutan adalah outside_in atau inside_out."
+
+#: fission180/manufacture_core.py
+msgid "Origin (absolute)"
+msgstr "Titik asal (absolut)"
+
+#: fission180/manufacture_core.py
+msgid "Outside In"
+msgstr "Luar ke Dalam"
+
+#: fission180/manufacture_core.py
+msgid "overall length"
+msgstr "panjang total"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Parallel"
+msgstr "Sejajar"
+
+#: fission180/manufacture_core.py
+msgid "Part (X x Y x Z)"
+msgstr "Part (X x Y x Z)"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Pencil"
+msgstr "Pensil"
+
+#: fission180/manufacture_core.py
+msgid "Pick a preset of your own first."
+msgstr "Pilih prasetel Anda sendiri dahulu."
+
+#: fission180/manufacture_core.py
+msgid "Pick a tool first (Tool tab > Select)."
+msgstr "Pilih pahat dahulu (tab Pahat > Pilih)."
+
+#: fission180/manufacture_core.py
+msgid "Pick a tool: Tool tab > Select."
+msgstr "Pilih pahat: tab Pahat > Pilih."
+
+#: fission180/manufacture_core.py
+#: fission180/partdown/merge.py
+msgid "pitch"
+msgstr "kisar"
+
+#: fission180/manufacture_core.py
+msgid "Plunge"
+msgstr "Plunge"
+
+#: fission180/manufacture_core.py
+msgid "Plunge (mm/min)"
+msgstr "Plunge (mm/min)"
+
+#: fission180/manufacture_core.py
+msgid "Plywood and MDF"
+msgstr "Kayu lapis dan MDF"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Pocket Clearing"
+msgstr "Frais Kantong"
+
+#: fission180/manufacture_core.py
+msgid "Pocket Faces"
+msgstr "Muka Kantong"
+
+#: fission180/manufacture_core.py
+msgid "Pocket Selection"
+msgstr "Pilihan Kantong"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+msgctxt "write the program for the machine"
+msgid "Post"
+msgstr "Post"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_setup_ui.py
+#: fission180/manufacture_ui.py
+msgid "Post Process"
+msgstr "Post-Process"
+
+#: fission180/manufacture_core.py
+msgctxt "ramp type: down along the contour"
+msgid "Profile"
+msgstr "Profil"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Radial"
+msgstr "Radial"
+
+#: fission180/manufacture_core.py
+msgid "Reaming - feed out"
+msgstr "Reaming - keluar dengan pemakanan"
+
+#: fission180/manufacture_core.py
+msgid "Rectangular"
+msgstr "Persegi panjang"
+
+#: fission180/manufacture_core.py
+msgid "refuses any program with more than one tool"
+msgstr "menolak program apa pun dengan lebih dari satu pahat"
+
+#: fission180/manufacture_core.py
+msgid "Relative size box"
+msgstr "Kotak ukuran relatif"
+
+#: fission180/manufacture_core.py
+msgid "Relative size cylinder"
+msgstr "Silinder ukuran relatif"
+
+#: fission180/manufacture_core.py
+msgid "RepRapFirmware (Duet)"
+msgstr "RepRapFirmware (Duet)"
+
+#: fission180/manufacture_core.py
+msgid "RepRapFirmware cannot tap (no spindle-synchronised feed)"
+msgstr "RepRapFirmware tidak dapat melakukan pengetapan (tidak ada pemakanan yang sinkron dengan spindel)"
+
+#: fission180/manufacture_core.py
+msgid "Rest Machining source"
+msgstr "Sumber Pengerjaan Sisa"
+
+#: fission180/manufacture_core.py
+msgid "Retract Height"
+msgstr "Ketinggian Tarik"
+
+#: fission180/manufacture_core.py
+msgid "Retract height"
+msgstr "Ketinggian tarik"
+
+#: fission180/manufacture_core.py
+msgctxt "right or left hand thread"
+msgid "right"
+msgstr "kanan"
+
+#: fission180/manufacture_core.py
+msgid "Right (conventional milling)"
+msgstr "Kanan (conventional milling)"
+
+#: fission180/manufacture_core.py
+msgid "Round stock lies along X, Y or Z."
+msgstr "Bahan baku bulat terletak sepanjang X, Y, atau Z."
+
+#: fission180/manufacture_core.py
+msgid "Router with a spindle"
+msgstr "Router dengan spindel"
+
+#: fission180/manufacture_core.py
+msgid "Save as Template..."
+msgstr "Simpan sebagai Templat..."
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgid "Scallop"
+msgstr "Scallop"
+
+#: fission180/manufacture_core.py
+msgid "Select X & Y axes"
+msgstr "Pilih sumbu X & Y"
+
+#: fission180/manufacture_core.py
+msgid "Select Z axis/plane & X axis"
+msgstr "Pilih sumbu/bidang Z & sumbu X"
+
+#: fission180/manufacture_core.py
+msgid "Select Z axis/plane & Y axis"
+msgstr "Pilih sumbu/bidang Z & sumbu Y"
+
+#: fission180/manufacture_core.py
+msgid "Selected contour(s)"
+msgstr "Kontur yang dipilih"
+
+#: fission180/manufacture_core.py
+msgid "Selected point"
+msgstr "Titik yang dipilih"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_ui.py
+#: fission180/ribbon_config.py
+msgid "Setup Sheet"
+msgstr "Lembar Setup"
+
+#: fission180/manufacture_core.py
+msgid "Setup Sheet - {setup}"
+msgstr "Lembar Setup - {setup}"
+
+#: fission180/manufacture_core.py
+msgid "Setup Sheet: {setup}"
+msgstr "Lembar Setup: {setup}"
+
+#: fission180/manufacture_core.py
+msgid "Setups"
+msgstr "Setup"
+
+#: fission180/manufacture_core.py
+msgid "shaft diameter"
+msgstr "diameter tangkai"
+
+#: fission180/manufacture_core.py
+msgid "shoulder length"
+msgstr "panjang bahu"
+
+#: fission180/manufacture_core.py
+msgid "Sideways Compensation is center, left or right."
+msgstr "Kompensasi Samping harus Tengah, Kiri, atau Kanan."
+
+#: fission180/manufacture_core.py
+msgid "Silhouette"
+msgstr "Siluet"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Slot"
+msgstr "Slot"
+
+#: fission180/manufacture_core.py
+msgid "Slot Selection"
+msgstr "Pilihan Slot"
+
+#: fission180/manufacture_core.py
+msgid "Small engraver"
+msgstr "Mesin gravir kecil"
+
+#: fission180/manufacture_core.py
+msgid "Small milling machine"
+msgstr "Mesin frais kecil"
+
+#: fission180/manufacture_core.py
+msgid "Smoothieboard controllers"
+msgstr "Pengontrol Smoothieboard"
+
+#: fission180/manufacture_core.py
+msgid "Smoothieware cannot tap (no spindle-synchronised feed)"
+msgstr "Smoothieware tidak dapat melakukan pengetapan (tidak ada pemakanan yang sinkron dengan spindel)"
+
+#: fission180/manufacture_core.py
+msgid "Softwood"
+msgstr "Kayu lunak"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "Spindle (rpm)"
+msgstr "Spindel (rpm)"
+
+#: fission180/manufacture_core.py
+msgid "Split File is none or tool."
+msgstr "Pisah Berkas hanya dapat berupa none atau tool."
+
+#: fission180/manufacture_core.py
+msgid "Spot drill"
+msgstr "Spot drill"
+
+#: fission180/manufacture_core.py
+msgid "State"
+msgstr "Status"
+
+#: fission180/manufacture_core.py
+msgid "Steep and Shallow"
+msgstr "Curam dan Landai"
+
+#: fission180/manufacture_core.py
+msgid "Stepdown (mm)"
+msgstr "Stepdown (mm)"
+
+#: fission180/manufacture_core.py
+msgid "Stepover (mm)"
+msgstr "Stepover (mm)"
+
+#: fission180/manufacture_core.py
+msgid "Stock (X x Y x Z)"
+msgstr "Bahan baku (X x Y x Z)"
+
+#: fission180/manufacture_core.py
+msgid "Stock bottom"
+msgstr "Bagian bawah bahan baku"
+
+#: fission180/manufacture_core.py
+msgid "Stock box point"
+msgstr "Titik kotak bahan baku"
+
+#: fission180/manufacture_core.py
+msgid "Stock Contours"
+msgstr "Kontur Bahan Baku"
+
+#: fission180/manufacture_core.py
+msgid "Stock top"
+msgstr "Bagian atas bahan baku"
+
+#: fission180/manufacture_core.py
+msgid "Strategy"
+msgstr "Strategi"
+
+#: fission180/manufacture_core.py
+msgid "Suppressed: left out of Generate, Simulate and Post Process"
+msgstr "Dinonaktifkan: dilewatkan oleh Hasilkan, Simulasikan, dan Post-Process"
+
+#: fission180/manufacture_core.py
+msgid "Tab positions are a list of points [x, y, z]."
+msgstr "Posisi tab penahan harus berupa daftar titik [x, y, z]."
+
+#: fission180/manufacture_core.py
+msgid "Tabs hold a part that is cut free all the way round: untick Tabs, a picked sketch curve does not close."
+msgstr "Tab penahan menahan part yang dipotong lepas di sekelilingnya: hapus centang Tab Penahan, ada kurva sketsa pilihan yang tidak tertutup."
+
+#: fission180/manufacture_core.py
+msgctxt "the cutting tool that makes threads"
+msgid "Tap"
+msgstr "Tap"
+
+#: fission180/manufacture_core.py
+msgid "taper angle"
+msgstr "sudut tirus"
+
+#: fission180/manufacture_core.py
+msgid "Tapping"
+msgstr "Pengetapan"
+
+#: fission180/manufacture_core.py
+msgid "Tapping needs a tap: pick one in the Tool tab (a Tool Library tap)."
+msgstr "Pengetapan memerlukan tap: pilih satu di tab Pahat (tap dari Pustaka Pahat)."
+
+#: fission180/manufacture_core.py
+msgid "That is not a tool file."
+msgstr "Itu bukan berkas pahat."
+
+#: fission180/manufacture_core.py
+msgid "That stock mode has no box of its own."
+msgstr "Mode bahan baku itu tidak memiliki kotaknya sendiri."
+
+#: fission180/manufacture_core.py
+msgid "That stock mode is not in Fission 180. {reason}"
+msgstr "Mode bahan baku itu tidak tersedia di Fission 180. {reason}"
+
+#: fission180/manufacture_core.py
+msgid "That tool file's parameters are not readable."
+msgstr "Parameter berkas pahat itu tidak dapat dibaca."
+
+#: fission180/manufacture_core.py
+msgid "The Angular Step is between 0.05 and 90 degrees (Passes tab)."
+msgstr "Langkah Sudut harus antara 0,05 dan 90 derajat (tab Pass)."
+
+#: fission180/manufacture_core.py
+msgid "The Bitangency Angle is between 1 and 90 degrees (Passes tab)."
+msgstr "Sudut Bitangensi harus antara 1 dan 90 derajat (tab Pass)."
+
+#: fission180/manufacture_core.py
+msgid "The Break-Through Depth cannot be less than 0."
+msgstr "Kedalaman Tembus Bawah tidak boleh kurang dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The center is one point [x, y, z]."
+msgstr "Pusatnya adalah satu titik [x, y, z]."
+
+#: fission180/manufacture_core.py
+msgid "The Chamfer Tip Offset cannot be less than 0."
+msgstr "Offset Ujung Chamfer tidak boleh kurang dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The Chamfer Width must be more than 0."
+msgstr "Lebar Chamfer harus lebih dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The corner radius must be between 0 and half the diameter."
+msgstr "Jari-jari sudut harus antara 0 dan setengah diameter."
+
+#: fission180/manufacture_core.py
+msgid "The Corner Radius of the tool before is between 0 and half its diameter ({radius} mm; a ball end mill's)."
+msgstr "Jari-jari Sudut pahat sebelumnya harus antara 0 dan setengah diameternya ({radius} mm; seperti pada ball end mill)."
+
+#: fission180/manufacture_core.py
+msgid "The Cusp Height is between 0 and the tool's corner radius ({radius} mm)."
+msgstr "Tinggi Cusp harus antara 0 dan jari-jari sudut pahat ({radius} mm)."
+
+#: fission180/manufacture_core.py
+msgid "The cut direction is climb or conventional."
+msgstr "Arah potong adalah climb atau conventional."
+
+#: fission180/manufacture_core.py
+msgid "The cutting and plunge feedrates must be more than 0."
+msgstr "Laju pemakanan potong dan plunge harus lebih dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The design: click an eye to show a body, or a sketch whose curves you want to machine"
+msgstr "Desain: klik ikon mata untuk menampilkan bodi, atau sketsa yang kurvanya ingin Anda kerjakan"
+
+#: fission180/manufacture_core.py
+msgid "The distance between tabs must be more than a tab's width."
+msgstr "Jarak antara tab penahan harus lebih dari lebar satu tab."
+
+#: fission180/manufacture_core.py
+msgid "The Dwelling Period cannot be less than 0 seconds."
+msgstr "Lama Diam tidak boleh kurang dari 0 detik."
+
+#: fission180/manufacture_core.py
+msgid "The Finishing Stepover is between 0 and the tool's diameter ({diameter} mm)."
+msgstr "Stepover Pengerjaan Akhir harus antara 0 dan diameter pahat ({diameter} mm)."
+
+#: fission180/manufacture_core.py
+msgid "The flute length must be more than 0."
+msgstr "Panjang flute harus lebih dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The Helical Ramp Diameter cannot be less than 0 (0: no limit)."
+msgstr "Diameter Ramp Heliks tidak boleh kurang dari 0 (0: tanpa batas)."
+
+#: fission180/manufacture_core.py
+msgid "The Helical Ramp Diameter must be more than 0 (Linking tab)."
+msgstr "Diameter Ramp Heliks harus lebih dari 0 (tab Penghubung)."
+
+#: fission180/manufacture_core.py
+msgid "The Inner and the Outer Limit cannot be less than 0 (Passes tab)."
+msgstr "Batas Dalam dan Batas Luar tidak boleh kurang dari 0 (tab Pass)."
+
+#: fission180/manufacture_core.py
+msgid "The Lead Radius must be more than 0."
+msgstr "Jari-jari Gerak Masuk/Keluar harus lebih dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The Lead Sweep is between 1 and 180 degrees."
+msgstr "Sudut Busur Gerak Masuk/Keluar harus antara 1 dan 180 derajat."
+
+#: fission180/manufacture_core.py
+msgid "The Lead-In Feedrate must be more than 0."
+msgstr "Laju Pemakanan Gerak Masuk harus lebih dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The Linear Lead-In Distance cannot be less than 0."
+msgstr "Jarak Linear Gerak Masuk tidak boleh kurang dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The machine's fastest spindle speed is less than its slowest."
+msgstr "Putaran spindel tertinggi mesin lebih rendah daripada putaran terendahnya."
+
+#: fission180/manufacture_core.py
+msgid "The maximum stepdown must be more than 0."
+msgstr "Stepdown maksimum harus lebih dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The model sticks out of the stock by {over} mm at the bottom."
+msgstr "Model menonjol {over} mm dari bahan baku di bagian bawah."
+
+#: fission180/manufacture_core.py
+msgid "The model sticks out of the stock by {over} mm at the top."
+msgstr "Model menonjol {over} mm dari bahan baku di bagian atas."
+
+#: fission180/manufacture_core.py
+msgid "The model sticks out of the stock by {over} mm at {side}."
+msgstr "Model menonjol {over} mm dari bahan baku di {side}."
+
+#: fission180/manufacture_core.py
+msgid "The neck of a thread mill must be thinner than its diameter."
+msgstr "Leher thread mill harus lebih kecil dari diameternya."
+
+#: fission180/manufacture_core.py
+msgid "The number of finishing passes cannot be less than 0."
+msgstr "Jumlah pass pengerjaan akhir tidak boleh kurang dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The Number of Passes is between 1 and {most}."
+msgstr "Jumlah Pass harus antara 1 dan {most}."
+
+#: fission180/manufacture_core.py
+msgid "The Number of Stepovers is between 0 and 20 (Passes tab)."
+msgstr "Jumlah Stepover harus antara 0 dan 20 (tab Pass)."
+
+#: fission180/manufacture_core.py
+msgid "The Number of Threads is between 2 and {most}."
+msgstr "Jumlah Ulir harus antara 2 dan {most}."
+
+#: fission180/manufacture_core.py
+msgid "The Optimal Load is between 0 and the tool's diameter ({diameter} mm)."
+msgstr "Beban Optimal harus antara 0 dan diameter pahat ({diameter} mm)."
+
+#: fission180/manufacture_core.py
+msgid "The Outer Limit must be bigger than the Inner Limit (Passes tab)."
+msgstr "Batas Luar harus lebih besar dari Batas Dalam (tab Pass)."
+
+#: fission180/manufacture_core.py
+msgid "The overall length is shorter than the flute length."
+msgstr "Panjang total lebih pendek daripada panjang flute."
+
+#: fission180/manufacture_core.py
+msgid "The Overthickness is between 0 and {most} mm (Passes tab)."
+msgstr "Ketebalan Ekstra harus antara 0 dan {most} mm (tab Pass)."
+
+#: fission180/manufacture_core.py
+msgid "The Pass Extension cannot be less than 0: the stock's edge would be left."
+msgstr "Perpanjangan Pass tidak dapat kurang dari 0: tepi bahan baku akan tersisa."
+
+#: fission180/manufacture_core.py
+msgid "The Pecking Depth must be more than 0."
+msgstr "Kedalaman Pecking harus lebih dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The Pitch (how far down each turn) must be more than 0."
+msgstr "Kisar (seberapa jauh turun setiap putaran) harus lebih dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The pitch and the tip width cannot be less than 0."
+msgstr "Kisar dan lebar ujung tidak boleh kurang dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The program goes down to Z {z}, below the lowest height asked for ({lowest})."
+msgstr "Program turun hingga Z {z}, di bawah ketinggian terendah yang diminta ({lowest})."
+
+#: fission180/manufacture_core.py
+msgid "The program has no end word (M2 or M30); some controllers want one."
+msgstr "Program tidak memiliki kode akhir (M2 atau M30); beberapa pengontrol memerlukannya."
+
+#: fission180/manufacture_core.py
+msgid "The program has no moves."
+msgstr "Program tidak memiliki gerakan."
+
+#: fission180/manufacture_core.py
+msgid "The program is in {units} but {wanted} was asked for."
+msgstr "Program menggunakan {units}, padahal yang diminta {wanted}."
+
+#: fission180/manufacture_core.py
+msgid "The program moves outside the area asked for: X {x_from} to {x_to}, Y {y_from} to {y_to}."
+msgstr "Program bergerak di luar area yang diminta: X {x_from} hingga {x_to}, Y {y_from} hingga {y_to}."
+
+#: fission180/manufacture_core.py
+msgid "The Ramp Feedrate must be more than 0."
+msgstr "Laju Pemakanan Ramp harus lebih dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The Ramping Angle is between 0.5 and 89 degrees (Linking tab)."
+msgstr "Sudut Ramp harus antara 0,5 dan 89 derajat (tab Penghubung)."
+
+#: fission180/manufacture_core.py
+msgid "The spindle is never stopped (M5) at the end."
+msgstr "Spindel tidak pernah dihentikan (M5) di akhir."
+
+#: fission180/manufacture_core.py
+msgid "The spindle speed ({speed} rpm) is less than the setup's machine can run ({least} rpm)."
+msgstr "Putaran spindel ({speed} rpm) lebih rendah daripada yang dapat dijalankan mesin setup ini ({least} rpm)."
+
+#: fission180/manufacture_core.py
+msgid "The spindle speed ({speed} rpm) is more than the setup's machine reaches ({most} rpm)."
+msgstr "Putaran spindel ({speed} rpm) melebihi kemampuan mesin setup ini ({most} rpm)."
+
+#: fission180/manufacture_core.py
+msgid "The spindle speed and the feedrates must be more than 0."
+msgstr "Putaran spindel dan laju pemakanan harus lebih dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The spindle speed must be more than 0."
+msgstr "Putaran spindel harus lebih dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The Stepover cannot be less than 0."
+msgstr "Stepover tidak dapat kurang dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The Stepover is between 0 and the tool's diameter ({diameter} mm)."
+msgstr "Stepover harus antara 0 dan diameter pahat ({diameter} mm)."
+
+#: fission180/manufacture_core.py
+msgid "The stepover is between 0 and the tool's diameter ({diameter} mm)."
+msgstr "Stepover harus antara 0 dan diameter pahat ({diameter} mm)."
+
+#: fission180/manufacture_core.py
+msgid "The stock offsets leave no stock: make them less negative."
+msgstr "Offset bahan baku tidak menyisakan bahan: kurangi nilai negatifnya."
+
+#: fission180/manufacture_core.py
+msgid "The stock's depth must be more than 0."
+msgstr "Kedalaman bahan baku harus lebih dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The stock's diameter must be more than 0."
+msgstr "Diameter bahan baku harus lebih dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The stock's height must be more than 0."
+msgstr "Tinggi bahan baku harus lebih dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The stock's width must be more than 0."
+msgstr "Lebar bahan baku harus lebih dari 0."
+
+#: fission180/manufacture_core.py
+msgid "The tap has no pitch: give it one in the Tool Library (Cutter tab)."
+msgstr "Tap tidak memiliki kisar: isi di Pustaka Pahat (tab Pemotong)."
+
+#: fission180/manufacture_core.py
+msgid "The taper angle is between 5 and 85 degrees."
+msgstr "Sudut tirus harus antara 5 dan 85 derajat."
+
+#: fission180/manufacture_core.py
+msgid "The tip angle is between 30 and 180 degrees."
+msgstr "Sudut ujung harus antara 30 dan 180 derajat."
+
+#: fission180/manufacture_core.py
+msgid "The tip diameter must be smaller than the diameter."
+msgstr "Diameter ujung harus lebih kecil daripada diameter."
+
+#: fission180/manufacture_core.py
+msgid "The Tolerance is between {least} and {most} mm."
+msgstr "Toleransi harus antara {least} dan {most} mm."
+
+#: fission180/manufacture_core.py
+msgid "The tool number and the number of flutes are whole numbers."
+msgstr "Nomor pahat dan jumlah flute harus berupa bilangan bulat."
+
+#: fission180/manufacture_core.py
+msgid "The tool number is between 0 and 9999."
+msgstr "Nomor pahat harus antara 0 dan 9999."
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "The tool's own"
+msgstr "Milik pahat sendiri"
+
+#: fission180/manufacture_core.py
+msgid "The toolpath is up to date"
+msgstr "Lintasan pahat sudah terkini"
+
+#: fission180/manufacture_core.py
+msgid "The unit is mm or in."
+msgstr "Satuannya mm atau in."
+
+#: fission180/manufacture_core.py
+msgid "The units (line {line}) are set after the first move (line {first})."
+msgstr "Satuan (baris {line}) diatur setelah gerakan pertama (baris {first})."
+
+#: fission180/manufacture_core.py
+msgid "The X and Y picks point the same way: pick two different directions."
+msgstr "Pilihan X dan Y menunjuk ke arah yang sama: pilih dua arah yang berbeda."
+
+#: fission180/manufacture_core.py
+msgid "The X direction is along Z: pick another edge."
+msgstr "Arah X searah dengan Z: pilih tepi lain."
+
+#: fission180/manufacture_core.py
+msgid "The X pick is along Z: pick an edge across it."
+msgstr "Pilihan X searah Z: pilih tepi yang melintang terhadapnya."
+
+#: fission180/manufacture_core.py
+msgid "The Y pick is along Z: pick an edge across it."
+msgstr "Pilihan Y searah Z: pilih tepi yang melintang terhadapnya."
+
+#: fission180/manufacture_core.py
+msgid "The Z pick has no direction."
+msgstr "Pilihan Z tidak memiliki arah."
+
+#: fission180/manufacture_core.py
+msgid "The {heights} is inside the stock (its top is at {top} mm): the tool goes there at rapid speed and can break, unless an operation before took that material away. Raise it over the stock (Heights tab)."
+msgid_plural "The {heights} are inside the stock (its top is at {top} mm): the tool goes there at rapid speed and can break, unless an operation before took that material away. Raise them over the stock (Heights tab)."
+msgstr[0] "{heights} berada di dalam bahan baku (bagian atasnya pada {top} mm): pahat ke sana dengan gerak cepat dan dapat patah, kecuali jika operasi sebelumnya sudah membuang material itu. Naikkan melewati bahan baku (tab Ketinggian)."
+
+#: fission180/manufacture_core.py
+msgid "the {tool} ({operations})"
+msgstr "{tool} ({operations})"
+
+#: fission180/manufacture_core.py
+msgid "this post processor was not checked with tapping"
+msgstr "post processor ini belum diperiksa dengan pengetapan"
+
+#: fission180/manufacture_core.py
+msgid "This strategy needs the OpenCAMLib library, which this FreeCAD build does not include."
+msgstr "Strategi ini memerlukan pustaka OpenCAMLib, yang tidak disertakan dalam build FreeCAD ini."
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_tools_ui.py
+msgid "This tool has a preset called {name} already."
+msgstr "Pahat ini sudah memiliki prasetel bernama {name}."
+
+#: fission180/manufacture_core.py
+msgid "This tool has no preset {name}."
+msgstr "Pahat ini tidak memiliki prasetel {name}."
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Thread"
+msgstr "Ulir"
+
+#: fission180/manufacture_core.py
+msgid "Thread mill"
+msgstr "Thread mill"
+
+#: fission180/manufacture_core.py
+msgid "tip angle"
+msgstr "sudut ujung"
+
+#: fission180/manufacture_core.py
+msgid "tip diameter"
+msgstr "diameter ujung"
+
+#: fission180/manufacture_core.py
+msgid "tip width"
+msgstr "lebar ujung"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_op_ui.py
+msgid "Tool"
+msgstr "Pahat"
+
+#: fission180/manufacture_core.py
+msgid "Tool Center On It"
+msgstr "Pusat Pahat pada Batas"
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_op_ui.py
+msgid "Tool Containment"
+msgstr "Pembatasan Pahat"
+
+#: fission180/manufacture_core.py
+msgid "Tool Inside"
+msgstr "Pahat di Dalam"
+
+#: fission180/manufacture_core.py
+msgid "Tool Outside"
+msgstr "Pahat di Luar"
+
+#: fission180/manufacture_core.py
+msgid "Tools"
+msgstr "Alat"
+
+#: fission180/manufacture_core.py
+msgid "Top Height"
+msgstr "Ketinggian Atas"
+
+#: fission180/manufacture_core.py
+msgid "Top height"
+msgstr "Ketinggian atas"
+
+#: fission180/manufacture_core.py
+#: fission180/ribbon_config.py
+msgctxt "machining operation"
+msgid "Trace"
+msgstr "Telusur"
+
+#: fission180/manufacture_core.py
+msgid "Triangular"
+msgstr "Segitiga"
+
+#: fission180/manufacture_core.py
+msgid "Turning is not in Fission 180: FreeCAD has no lathe engine."
+msgstr "Pembubutan tidak tersedia di Fission 180: FreeCAD tidak memiliki mesin lintasan pahat untuk bubut."
+
+#: fission180/manufacture_core.py
+msgid "Turning or mill/turn"
+msgstr "Bubut atau bubut/frais"
+
+#: fission180/manufacture_core.py
+msgid "type"
+msgstr "jenis"
+
+#: fission180/manufacture_core.py
+msgid "T{number} is {tools}: give each its own number (Tool Library > Edit > Post Processor)."
+msgstr "T{number} dipakai oleh {tools}: beri masing-masing nomornya sendiri (Pustaka Pahat > Edit > Post Processor)."
+
+#: fission180/manufacture_core.py
+msgid "Unknown compensation type {name}."
+msgstr "Jenis kompensasi {name} tidak dikenal."
+
+#: fission180/manufacture_core.py
+msgid "Unknown drilling cycle {name}."
+msgstr "Siklus pengeboran {name} tidak dikenal."
+
+#: fission180/manufacture_core.py
+msgid "Unknown machine {name}."
+msgstr "Mesin {name} tidak dikenal."
+
+#: fission180/manufacture_core.py
+msgid "Unknown operation {name}."
+msgstr "Operasi {name} tidak dikenal."
+
+#: fission180/manufacture_core.py
+msgid "Unknown orientation {name}."
+msgstr "Orientasi {name} tidak dikenal."
+
+#: fission180/manufacture_core.py
+msgid "Unknown origin {name}."
+msgstr "Titik asal {name} tidak dikenal."
+
+#: fission180/manufacture_core.py
+msgid "Unknown preset {name}."
+msgstr "Prasetel {name} tidak dikenal."
+
+#: fission180/manufacture_core.py
+msgid "Unknown ramp type {name}."
+msgstr "Jenis ramp {name} tidak dikenal."
+
+#: fission180/manufacture_core.py
+msgid "Unknown stock mode {name}."
+msgstr "Mode bahan baku {name} tidak dikenal."
+
+#: fission180/manufacture_core.py
+msgid "Unknown tab positioning {name}."
+msgstr "Penempatan tab penahan {name} tidak dikenal."
+
+#: fission180/manufacture_core.py
+msgid "Unknown tool type {name}."
+msgstr "Jenis pahat {name} tidak dikenal."
+
+#: fission180/manufacture_core.py
+msgid "Unknown {option} {name}: {choices}."
+msgstr "{option} {name} tidak dikenal: {choices}."
+
+#: fission180/manufacture_core.py
+msgid "V-Carve needs a chamfer mill (a V bit): pick one on the Tool tab, or untick V-Carve (Passes tab) to follow the lines with this tool."
+msgstr "V-Carve memerlukan chamfer mill (mata V): pilih satu di tab Pahat, atau hapus centang V-Carve (tab Pass) untuk mengikuti garis dengan pahat ini."
+
+#: fission180/manufacture_core.py
+#: fission180/manufacture_leads.py
+msgctxt "cutter compensation type"
+msgid "Wear"
+msgstr "Keausan"
+
+#: fission180/manufacture_core.py
+msgid "Work coordinate system"
+msgstr "Sistem koordinat kerja"
+
+#: fission180/manufacture_core.py
+msgid "writes an empty program"
+msgstr "menulis program kosong"
+
+#: fission180/manufacture_core.py
+msgid "Zig-zag"
+msgstr "Zig-zag"
+
+#: fission180/manufacture_core.py
+msgid "{cycle} is not in Fission 180 yet: {reason}"
+msgstr "{cycle} belum ada di Fission 180: {reason}"
+
+#: fission180/manufacture_core.py
+msgid "{field} is a whole number."
+msgstr "{field} harus berupa bilangan bulat."
+
+#: fission180/manufacture_core.py
+msgid "{field} needs a number."
+msgstr "{field} memerlukan angka."
+
+#: fission180/manufacture_core.py
+msgid "{group} is a group of options."
+msgstr "{group} adalah grup opsi."
+
+#: fission180/manufacture_core.py
+msgid "{heights} are measured from each other in a circle: measure one from the stock or the model."
+msgstr "{heights} saling diukur satu sama lain secara berputar: ukur salah satunya dari bahan baku atau model."
+
+#: fission180/manufacture_core.py
+msgid "{height} cannot be measured from itself."
+msgstr "{height} tidak dapat diukur dari dirinya sendiri."
+
+#: fission180/manufacture_core.py
+msgid "{height} cannot be measured from {name}."
+msgstr "{height} tidak dapat diukur dari {name}."
+
+#: fission180/manufacture_core.py
+msgid "{height}: unknown reference {name}."
+msgstr "{height}: referensi {name} tidak dikenal."
+
+#: fission180/manufacture_core.py
+msgid "{name} is one of Fission 180's own presets: choose another name."
+msgstr "{name} adalah salah satu prasetel Fission 180 sendiri: pilih nama lain."
+
+#: fission180/manufacture_core.py
+msgid "{operation} cannot cut with a {tool}: pick a {tools}."
+msgstr "{operation} tidak dapat memotong dengan {tool}: pilih {tools}."
+
+#: fission180/manufacture_core.py
+msgid "{operation} has no engine yet."
+msgstr "{operation} belum memiliki mesin lintasan pahat."
+
+#: fission180/manufacture_core.py
+msgid "{operation} is not in Fission 180. {reason}"
+msgstr "{operation} tidak tersedia di Fission 180. {reason}"
+
+#: fission180/manufacture_core.py
+msgid "{operation} with {tool}, {speed} rpm, {feed} mm/min"
+msgstr "{operation} dengan {tool}, {speed} rpm, {feed} mm/min"
+
+#: fission180/manufacture_core.py
+msgid "{operation}: no tool yet"
+msgstr "{operation}: belum ada pahat"
+
+#: fission180/manufacture_core.py
+msgid "{thread} tap"
+msgstr "Tap {thread}"
+
+#: fission180/manufacture_core.py
+msgid "{upper} ({upper_z} mm) is below {lower} ({lower_z} mm): raise it."
+msgstr "{upper} ({upper_z} mm) berada di bawah {lower} ({lower_z} mm): naikkan."
+
+#: fission180/manufacture_curves.py
+msgid "One of the picked curves makes no closed loop, and {operation} needs the area inside one: close it in the sketch, or follow it with Trace."
+msgid_plural "{n} of the picked curves make no closed loop, and {operation} needs the area inside one: close it in the sketch, or follow it with Trace."
+msgstr[0] "{n} kurva yang dipilih tidak membentuk loop tertutup, padahal {operation} memerlukan area di dalamnya: tutup kurva itu di sketsa, atau ikuti dengan Telusur."
+
+#: fission180/manufacture_curves.py
+msgid "{operation} goes up or down along the picked edges, and Sideways Compensation is for level ones: set it to Center (Passes tab), or pick edges at one height."
+msgstr "{operation} naik atau turun sepanjang tepi yang dipilih, sedangkan Kompensasi Samping hanya untuk tepi yang rata: atur ke Tengah (tab Pass), atau pilih tepi yang sama tinggi."
+
+#: fission180/manufacture_curves.py
+msgid "{sketch} does not lie level in this setup (at right angles to the tool), so {operation} cannot follow it: turn the setup (Setup > Orientation), or draw the curves on a level plane."
+msgstr "{sketch} tidak terletak rata di setup ini (tegak lurus terhadap pahat), sehingga {operation} tidak dapat mengikutinya: putar setup (Setup > Orientasi), atau gambar kurva pada bidang yang rata."
+
+#: fission180/manufacture_engine.py
+msgid "FreeCAD has no post processor named {post}"
+msgstr "FreeCAD tidak memiliki post processor bernama {post}"
+
+#: fission180/manufacture_engine.py
+msgid "FreeCAD's CAM could not compute it"
+msgstr "CAM FreeCAD tidak dapat menghitungnya"
+
+#: fission180/manufacture_engine.py
+msgid "FreeCAD's {post} post processor refused its options ({options})."
+msgstr "Post processor {post} dari FreeCAD menolak opsinya ({options})."
+
+#: fission180/manufacture_engine.py
+msgid "no tab position was given"
+msgstr "tidak ada posisi tab penahan yang diberikan"
+
+#: fission180/manufacture_engine.py
+msgid "no toolpath came out for this selection"
+msgstr "tidak ada lintasan pahat yang dihasilkan untuk pilihan ini"
+
+#: fission180/manufacture_engine.py
+msgid "tab position {number} is not on this contour (it is {distance} mm from the toolpath): click on the contour's edge"
+msgstr "posisi tab penahan {number} tidak berada pada kontur ini (berjarak {distance} mm dari lintasan pahat): klik pada tepi kontur"
+
+#: fission180/manufacture_engine.py
+msgid "the post processor wrote nothing"
+msgstr "post processor tidak menulis apa pun"
+
+#: fission180/manufacture_engine.py
+msgid "the tabs could not be placed on this contour ({error})"
+msgstr "tab penahan tidak dapat ditempatkan pada kontur ini ({error})"
+
+#: fission180/manufacture_engine.py
+msgid "{count} of the tabs overlap another tab or the start of the cut: put them further apart"
+msgstr "{count} tab penahan tumpang tindih dengan tab penahan lain atau dengan awal pemotongan: beri jarak yang lebih jauh"
+
+#: fission180/manufacture_engine.py
+msgid "{pick} is not on the model any more"
+msgstr "{pick} sudah tidak ada pada model"
+
+#: fission180/manufacture_leads.py
+msgid "a corner of the contour could not be found again"
+msgstr "satu sudut kontur tidak dapat ditemukan kembali"
+
+#: fission180/manufacture_leads.py
+msgid "a curve of the contour is tighter than the tool: In control cannot be written for it"
+msgstr "ada kurva kontur yang lebih kecil daripada pahat: \"Di pengontrol\" tidak dapat ditulis untuk itu"
+
+#: fission180/manufacture_leads.py
+msgid "A pass that does not close has no lead-in or lead-out."
+msgstr "Pass yang tidak tertutup tidak memiliki gerak masuk atau gerak keluar."
+
+#: fission180/manufacture_leads.py
+msgid "compensation {type} needs a Linear Lead-In Distance (Linking tab): the machine turns it on along a straight move"
+msgstr "kompensasi {type} memerlukan Jarak Linear Gerak Masuk (tab Penghubung): mesin menyalakannya sepanjang gerakan lurus"
+
+#: fission180/manufacture_leads.py
+msgid "compensation {type} needs both the Lead-In and the Lead-Out (Linking tab): the machine turns it on along the lead-in and off along the lead-out"
+msgstr "kompensasi {type} memerlukan Gerak Masuk dan Gerak Keluar (tab Penghubung): mesin menyalakannya sepanjang gerak masuk dan mematikannya sepanjang gerak keluar"
+
+#: fission180/manufacture_leads.py
+msgid "Cutter compensation turned on at line {line} is never turned off (G40)."
+msgstr "Kompensasi pahat yang dinyalakan di baris {line} tidak pernah dimatikan (G40)."
+
+#: fission180/manufacture_leads.py
+msgid "FreeCAD's Centroid post processor leaves out the D register of G41 / G42"
+msgstr "post processor Centroid dari FreeCAD tidak menulis register D pada G41 / G42"
+
+#: fission180/manufacture_leads.py
+msgid "FreeCAD's Masso G3 post processor leaves out the D register of G41 / G42"
+msgstr "post processor Masso G3 dari FreeCAD tidak menulis register D pada G41 / G42"
+
+#: fission180/manufacture_leads.py
+msgid "Grbl has no cutter compensation (G41 / G42)"
+msgstr "Grbl tidak memiliki kompensasi pahat (G41 / G42)"
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} changes the tool or ends the program with cutter compensation on."
+msgstr "Baris {line} mengganti pahat atau mengakhiri program dengan kompensasi pahat menyala."
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} drills with cutter compensation on."
+msgstr "Baris {line} mengebor dengan kompensasi pahat menyala."
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} moves at rapid speed with cutter compensation on."
+msgstr "Baris {line} melakukan gerak cepat dengan kompensasi pahat menyala."
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} turns cutter compensation off without a straight move (G1) in X or Y."
+msgstr "Baris {line} mematikan kompensasi pahat tanpa gerakan lurus (G1) di X atau Y."
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} turns cutter compensation on ({command}) without a D register."
+msgstr "Baris {line} menyalakan kompensasi pahat ({command}) tanpa register D."
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} turns cutter compensation on again before it was turned off (G40)."
+msgstr "Baris {line} menyalakan lagi kompensasi pahat sebelum dimatikan (G40)."
+
+#: fission180/manufacture_leads.py
+msgid "Line {line} turns cutter compensation on without a straight move (G1) in X or Y."
+msgstr "Baris {line} menyalakan kompensasi pahat tanpa gerakan lurus (G1) di X atau Y."
+
+#: fission180/manufacture_leads.py
+msgid "Marlin has no cutter compensation (G41 / G42)"
+msgstr "Marlin tidak memiliki kompensasi pahat (G41 / G42)"
+
+#: fission180/manufacture_leads.py
+msgid "no contour pass was found to put the compensation on"
+msgstr "tidak ditemukan pass kontur untuk diberi kompensasi"
+
+#: fission180/manufacture_leads.py
+msgid "RepRapFirmware has no cutter compensation (G41 / G42)"
+msgstr "RepRapFirmware tidak memiliki kompensasi pahat (G41 / G42)"
+
+#: fission180/manufacture_leads.py
+msgid "Smoothieware has no cutter compensation (G41 / G42)"
+msgstr "Smoothieware tidak memiliki kompensasi pahat (G41 / G42)"
+
+#: fission180/manufacture_leads.py
+msgid "the contour does not close, and compensation {type} is for a closed one: use Compensation Type In computer (Passes tab)"
+msgstr "kontur tidak tertutup, sedangkan kompensasi {type} hanya untuk kontur tertutup: gunakan Jenis Kompensasi \"Di komputer\" (tab Pass)"
+
+#: fission180/manufacture_leads.py
+msgid "the contour for the machine's compensation could not be checked against the toolpath; use compensation In computer"
+msgstr "kontur untuk kompensasi mesin tidak dapat dicocokkan dengan lintasan pahat; gunakan kompensasi \"Di komputer\""
+
+#: fission180/manufacture_leads.py
+msgid "the contour has a sharp corner beside a curve, which In control cannot be written for yet"
+msgstr "kontur memiliki sudut tajam di samping kurva, dan \"Di pengontrol\" belum dapat ditulis untuk itu"
+
+#: fission180/manufacture_leads.py
+msgid "The lead-in and lead-out do not fit beside this contour: they were left out."
+msgstr "Gerak masuk dan gerak keluar tidak muat di samping kontur ini: keduanya ditiadakan."
+
+#: fission180/manufacture_leads.py
+msgid "the lead-in or lead-out does not fit beside this contour (Lead Radius {radius} mm, Linear {linear} mm): make them smaller, or use compensation In computer"
+msgstr "gerak masuk atau gerak keluar tidak muat di samping kontur ini (Jari-jari Gerak Masuk/Keluar {radius} mm, Linear {linear} mm): perkecil, atau gunakan kompensasi \"Di komputer\""
+
+#: fission180/manufacture_leads.py
+msgid "The leads were made smaller (radius {radius} mm) to fit beside this contour."
+msgstr "Gerak masuk dan keluar diperkecil (jari-jari {radius} mm) agar muat di samping kontur ini."
+
+#: fission180/manufacture_leads.py
+msgid "The leads were made smaller to fit beside this contour."
+msgstr "Gerak masuk dan keluar diperkecil agar muat di samping kontur ini."
+
+#: fission180/manufacture_leads.py
+msgid "The ramp does not fit beside this contour: the tool goes straight down there."
+msgstr "Ramp tidak muat di samping kontur ini: pahat turun lurus di sana."
+
+#: fission180/manufacture_leads.py
+msgid "this post processor was not checked with cutter compensation"
+msgstr "post processor ini belum diperiksa dengan kompensasi pahat"
+
+#: fission180/manufacture_leads.py
+msgid "two straight moves of the contour do not meet"
+msgstr "dua gerakan lurus pada kontur tidak bertemu"
+
+#: fission180/manufacture_ocl.py
+msgid "3D Parallel and 3D Contour cut with a flat, bull nose or ball end mill"
+msgstr "Sejajar 3D dan Kontur 3D memotong dengan flat end mill, bull nose end mill, atau ball end mill"
+
+#: fission180/manufacture_op_ui.py
+msgid "A straight move before the lead-in arc and after the lead-out arc (with compensation in the control the machine moves the tool out along it: at least the tool's radius)"
+msgstr "Gerakan lurus sebelum busur gerak masuk dan setelah busur gerak keluar (dengan kompensasi di pengontrol, mesin menggeser pahat ke luar sepanjang gerakan ini: paling sedikit sama dengan jari-jari pahat)"
+
+#: fission180/manufacture_op_ui.py
+msgid "Additional Offset"
+msgstr "Offset Tambahan"
+
+#: fission180/manufacture_op_ui.py
+msgid "Angular Step"
+msgstr "Langkah Sudut"
+
+#: fission180/manufacture_op_ui.py
+msgid "Axial Stock to Leave"
+msgstr "Sisa Bahan Aksial"
+
+#: fission180/manufacture_op_ui.py
+msgid "Bitangency Angle"
+msgstr "Sudut Bitangensi"
+
+#: fission180/manufacture_op_ui.py
+msgid "Both Ways"
+msgstr "Dua Arah"
+
+#: fission180/manufacture_op_ui.py
+msgid "Boundary Selection"
+msgstr "Pemilihan Batas"
+
+#: fission180/manufacture_op_ui.py
+msgid "Break-Through Depth"
+msgstr "Kedalaman Tembus Bawah"
+
+#: fission180/manufacture_op_ui.py
+msgid "Carve the areas inside the picked outlines with a chamfer mill: deep where they are wide, up to the surface in sharp corners. Off: the tip follows the lines at the Bottom Height"
+msgstr "Gravir area di dalam garis luar yang dipilih dengan chamfer mill: dalam di bagian yang lebar, naik hingga permukaan di sudut tajam. Nonaktif: ujung pahat mengikuti garis pada Ketinggian Bawah"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/sketch_pattern_tool.py
+msgid "Center Point"
+msgstr "Titik Pusat"
+
+#: fission180/manufacture_op_ui.py
+msgid "Center: the tool's middle runs on the curve. Left or Right: the tool runs beside it, touching it, seen along the cut"
+msgstr "Tengah: bagian tengah pahat berjalan pada kurva. Kiri atau Kanan: pahat berjalan di sampingnya dan menyentuhnya, dilihat searah pemotongan"
+
+#: fission180/manufacture_op_ui.py
+msgid "Chamfer Tip Offset"
+msgstr "Offset Ujung Chamfer"
+
+#: fission180/manufacture_op_ui.py
+msgid "Chamfer Width"
+msgstr "Lebar Chamfer"
+
+#: fission180/manufacture_op_ui.py
+msgid "Click on the contour"
+msgstr "Klik pada kontur"
+
+#: fission180/manufacture_op_ui.py
+msgid "Click on the picked contour where each tab goes; the X takes them all away"
+msgstr "Klik pada kontur yang dipilih di tempat setiap tab penahan; X membuang semuanya"
+
+#: fission180/manufacture_op_ui.py
+msgid "Click on the picked contour where the tool comes onto it (one place a contour); the X takes them all away. Without one, each pass starts in the middle of its longest straight side"
+msgstr "Klik pada kontur yang dipilih di tempat pahat masuk (satu tempat per kontur); X membuang semuanya. Tanpa posisi, setiap pass mulai di tengah sisi lurus terpanjangnya"
+
+#: fission180/manufacture_op_ui.py
+msgid "Click where the middle of the passes is. On a circle or a round face: its center. The X goes back to the middle of the part"
+msgstr "Klik tempat pusat pass. Pada lingkaran atau muka bundar: pusatnya. X mengembalikannya ke tengah part"
+
+#: fission180/manufacture_op_ui.py
+msgid "Climb milling is the usual choice on a CNC machine"
+msgstr "Climb milling adalah pilihan yang umum pada mesin CNC"
+
+#: fission180/manufacture_op_ui.py
+msgid "Come onto the contour along an arc"
+msgstr "Masuk ke kontur sepanjang busur"
+
+#: fission180/manufacture_op_ui.py
+msgid "Compensation Type"
+msgstr "Jenis Kompensasi"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Coolant"
+msgstr "Cairan Pendingin"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Corner Radius"
+msgstr "Jari-jari Sudut"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cross what is already cut without retracting (faster; watch the first run)"
+msgstr "Lintasi bagian yang sudah dipotong tanpa mengangkat pahat (lebih cepat; awasi saat pertama kali dijalankan)"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cusp Height"
+msgstr "Tinggi Cusp"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cut down in several steps"
+msgstr "Potong ke bawah dalam beberapa langkah"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cut in both directions (zig-zag)"
+msgstr "Potong ke kedua arah (zig-zag)"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cut on the other side of the picked contours"
+msgstr "Potong di sisi lain kontur yang dipilih"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cut on the other side of the picked sketch curves"
+msgstr "Potong di sisi lain kurva sketsa yang dipilih"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Cutting Feedrate"
+msgstr "Laju Pemakanan Potong"
+
+#: fission180/manufacture_op_ui.py
+msgid "Cycle Type"
+msgstr "Jenis Siklus"
+
+#: fission180/manufacture_op_ui.py
+msgid "Do Multiple Threads"
+msgstr "Buat Ulir Ganda"
+
+#: fission180/manufacture_op_ui.py
+msgid "Drill Tip Through Bottom"
+msgstr "Ujung Bor Tembus Bawah"
+
+#: fission180/manufacture_op_ui.py
+msgid "Dwelling Period"
+msgstr "Lama Diam"
+
+#: fission180/manufacture_op_ui.py
+msgid "Edges or sketch curves"
+msgstr "Tepi atau kurva sketsa"
+
+#: fission180/manufacture_op_ui.py
+msgid "Edit {operation}"
+msgstr "Edit {operation}"
+
+#: fission180/manufacture_op_ui.py
+msgid "Entry Positions"
+msgstr "Posisi Masuk"
+
+#: fission180/manufacture_op_ui.py
+msgid "Every hole of the same diameter as a picked one is machined too"
+msgstr "Setiap lubang yang diameternya sama dengan lubang yang dipilih juga dikerjakan"
+
+#: fission180/manufacture_op_ui.py
+msgid "Extra passes along the contour, each closer"
+msgstr "Pass tambahan sepanjang kontur, masing-masing lebih dekat"
+
+#: fission180/manufacture_op_ui.py
+msgid "Faces or sketch curves"
+msgstr "Muka atau kurva sketsa"
+
+#: fission180/manufacture_op_ui.py
+msgid "Faces, edges or sketches"
+msgstr "Muka, tepi, atau sketsa"
+
+#: fission180/manufacture_op_ui.py
+msgid "Feed & Speed"
+msgstr "Pemakanan & Putaran"
+
+#: fission180/manufacture_op_ui.py
+msgid "Finish Only at Final Depth"
+msgstr "Pengerjaan Akhir Hanya di Kedalaman Akhir"
+
+#: fission180/manufacture_op_ui.py
+msgid "Finishing Stepover"
+msgstr "Stepover Pengerjaan Akhir"
+
+#: fission180/manufacture_op_ui.py
+msgid "From one turn of the thread to the next"
+msgstr "Dari satu putaran ulir ke putaran berikutnya"
+
+#: fission180/manufacture_op_ui.py
+msgid "From Tool: what a tool of this size cannot reach. From Operations Before: what the operations before this one in the setup really leave"
+msgstr "Dari Pahat: yang tidak terjangkau pahat berukuran ini. Dari Operasi Sebelumnya: yang benar-benar disisakan operasi sebelum ini di setup"
+
+#: fission180/manufacture_op_ui.py
+msgid "Geometry"
+msgstr "Geometri"
+
+#: fission180/manufacture_op_ui.py
+msgid "Go deep enough for the full diameter to come out"
+msgstr "Bor cukup dalam hingga diameter penuhnya keluar"
+
+#: fission180/manufacture_op_ui.py
+msgid "Go round once more at full depth: takes off what a bending tool left"
+msgstr "Berkeliling sekali lagi pada kedalaman penuh: membuang sisa yang ditinggalkan pahat yang melentur"
+
+#: fission180/manufacture_op_ui.py
+msgid "Heights"
+msgstr "Ketinggian"
+
+#: fission180/manufacture_op_ui.py
+msgid "Helical Ramp Diameter"
+msgstr "Diameter Ramp Heliks"
+
+#: fission180/manufacture_op_ui.py
+msgid "Holes or sketch curves"
+msgstr "Lubang atau kurva sketsa"
+
+#: fission180/manufacture_op_ui.py
+msgid "How closely the toolpath follows the model: curves are cut as short moves that stay within this distance (smaller: smoother, more moves, slower to compute)"
+msgstr "Seberapa rapat lintasan pahat mengikuti model: kurva dipotong sebagai gerakan pendek yang tetap berada dalam jarak ini (lebih kecil: lebih halus, lebih banyak gerakan, lebih lama dihitung)"
+
+#: fission180/manufacture_op_ui.py
+msgid "How deep each peck goes"
+msgstr "Kedalaman setiap pecking"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far past the bottom"
+msgstr "Seberapa jauh melewati sisi bawah"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far round the lead arcs turn (90: a quarter circle)"
+msgstr "Seberapa jauh busur gerak masuk dan keluar berputar (90: seperempat lingkaran)"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the helix goes down in one turn"
+msgstr "Seberapa jauh heliks turun dalam satu putaran"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the passes are apart"
+msgstr "Jarak antarpass"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the passes run past the stock"
+msgstr "Seberapa jauh pass melewati bahan baku"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the roughing passes are apart"
+msgstr "Jarak antarpass pengerjaan kasar"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the tool goes at the boundary: all of it stays inside, its middle goes up to the boundary, or it goes just past it"
+msgstr "Seberapa jauh pahat bergerak di batas: seluruhnya tetap di dalam, bagian tengahnya sampai ke batas, atau pahat sedikit melewatinya"
+
+#: fission180/manufacture_op_ui.py
+msgid "How far the tool's tip goes below the chamfer"
+msgstr "Seberapa jauh ujung pahat turun di bawah chamfer"
+
+#: fission180/manufacture_op_ui.py
+msgid "How high the ridges between the passes may be. It goes with the Maximum Stepover: change one and the other follows"
+msgstr "Seberapa tinggi guratan antarpass boleh tersisa. Nilai ini terkait dengan Stepover Maksimum: ubah salah satu dan yang lain mengikuti"
+
+#: fission180/manufacture_op_ui.py
+msgid "How long the tool waits at the bottom"
+msgstr "Berapa lama pahat menunggu di dasar"
+
+#: fission180/manufacture_op_ui.py
+msgid "How many roughing passes further off"
+msgstr "Jumlah pass pengerjaan kasar yang lebih jauh"
+
+#: fission180/manufacture_op_ui.py
+msgid "How many. Each turn climbs the pitch times this number"
+msgstr "Berapa banyak. Setiap putaran naik sebesar kisar dikali jumlah ini"
+
+#: fission180/manufacture_op_ui.py
+msgid "How much deeper each pass goes than the one before. 0: every pass takes the same amount"
+msgstr "Seberapa lebih dalam setiap pass dibandingkan pass sebelumnya. 0: setiap pass membuang jumlah yang sama"
+
+#: fission180/manufacture_op_ui.py
+msgid "How much further out the tool goes (with Tool Inside: how much further in it stays)"
+msgstr "Seberapa jauh lagi pahat keluar (dengan Pahat di Dalam: seberapa jauh lagi pahat tetap di dalam)"
+
+#: fission180/manufacture_op_ui.py
+msgid "How sharp a corner must be to be cut: the angle between the two sides the tool touches. Smaller: shallower corners too"
+msgstr "Seberapa tajam sudut agar dipotong: sudut di antara kedua sisi yang disentuh pahat. Lebih kecil: sudut yang lebih landai juga"
+
+#: fission180/manufacture_op_ui.py
+msgid "How steep the ramp or helix is"
+msgstr "Seberapa curam ramp atau heliks"
+
+#: fission180/manufacture_op_ui.py
+msgid "How the drill goes in and out"
+msgstr "Cara bor masuk dan keluar"
+
+#: fission180/manufacture_op_ui.py
+msgid "How the tool goes down into the material"
+msgstr "Cara pahat turun ke dalam material"
+
+#: fission180/manufacture_op_ui.py
+msgid "Ignore Less Than"
+msgstr "Abaikan Kurang Dari"
+
+#: fission180/manufacture_op_ui.py
+msgid "In computer: the toolpath is already moved by the tool's radius. In control: the program follows the part's edge and the machine moves the tool out by the radius in its D register (G41 / G42; LinuxCNC, Mach3 / Mach4, Fanuc). Wear / Inverse wear: the toolpath is moved by the radius and the machine takes off only the wear in its D register"
+msgstr "Di komputer: lintasan pahat sudah digeser sejauh jari-jari pahat. Di pengontrol: program mengikuti tepi part dan mesin menggeser pahat ke luar sejauh jari-jari di register D-nya (G41 / G42; LinuxCNC, Mach3 / Mach4, Fanuc). Keausan / Keausan terbalik: lintasan pahat digeser sejauh jari-jari dan mesin hanya mengurangi keausan di register D-nya"
+
+#: fission180/manufacture_op_ui.py
+msgid "Inner Limit"
+msgstr "Batas Dalam"
+
+#: fission180/manufacture_op_ui.py
+msgid "Keep the speeds, feeds, stepdown and stepover of this operation as a preset of the tool, to pick them again"
+msgstr "Simpan putaran, pemakanan, stepdown, dan stepover operasi ini sebagai prasetel pahat agar dapat dipilih lagi"
+
+#: fission180/manufacture_op_ui.py
+msgid "Keep Tool Down"
+msgstr "Pertahankan Pahat di Bawah"
+
+#: fission180/manufacture_op_ui.py
+msgid "Lead Radius"
+msgstr "Jari-jari Gerak Masuk/Keluar"
+
+#: fission180/manufacture_op_ui.py
+msgid "Lead Sweep"
+msgstr "Sudut Busur Gerak Masuk/Keluar"
+
+#: fission180/manufacture_op_ui.py
+msgid "Lead-In (Entry)"
+msgstr "Gerak Masuk"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Lead-In Feedrate"
+msgstr "Laju Pemakanan Gerak Masuk"
+
+#: fission180/manufacture_op_ui.py
+msgid "Lead-Out (Exit)"
+msgstr "Gerak Keluar"
+
+#: fission180/manufacture_op_ui.py
+msgid "Leave material for a finishing operation"
+msgstr "Sisakan bahan untuk operasi pengerjaan akhir"
+
+#: fission180/manufacture_op_ui.py
+msgid "Leave small bridges that hold the part in the stock"
+msgstr "Sisakan jembatan kecil yang menahan part di bahan baku"
+
+#: fission180/manufacture_op_ui.py
+msgid "Leave the contour along an arc"
+msgstr "Keluar dari kontur sepanjang busur"
+
+#: fission180/manufacture_op_ui.py
+msgid "Left on the floor"
+msgstr "Tersisa pada lantai"
+
+#: fission180/manufacture_op_ui.py
+msgid "Left on the walls"
+msgstr "Tersisa pada dinding"
+
+#: fission180/manufacture_op_ui.py
+msgid "Linear Lead-In Distance"
+msgstr "Jarak Linear Gerak Masuk"
+
+#: fission180/manufacture_op_ui.py
+msgid "Linking"
+msgstr "Penghubung"
+
+#: fission180/manufacture_op_ui.py
+msgid "Look for corners with a tool this much thicker: finds the rounded corners the tool just fits into"
+msgstr "Cari sudut dengan pahat yang lebih tebal sebesar ini: menemukan sudut membulat yang pas dengan pahat"
+
+#: fission180/manufacture_op_ui.py
+msgid "Machine the Other Side"
+msgstr "Kerjakan Sisi Lain"
+
+#: fission180/manufacture_op_ui.py
+msgid "Maximum Roughing Stepdown"
+msgstr "Stepdown Pengerjaan Kasar Maksimum"
+
+#: fission180/manufacture_op_ui.py
+msgid "Maximum Stepover"
+msgstr "Stepover Maksimum"
+
+#: fission180/manufacture_op_ui.py
+msgid "Multiple Depths"
+msgstr "Kedalaman Bertahap"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Name of the preset (for example the material)"
+msgstr "Nama prasetel (misalnya materialnya)"
+
+#: fission180/manufacture_op_ui.py
+msgid "No tool yet: click Select to pick one from the Tool Library."
+msgstr "Belum ada pahat: klik Pilih untuk memilih dari Pustaka Pahat."
+
+#: fission180/manufacture_op_ui.py
+msgid "Not in Fission 180: FreeCAD's engine cannot do it"
+msgstr "Tidak ada di Fission 180: mesin lintasan pahat FreeCAD tidak dapat melakukannya"
+
+#: fission180/manufacture_op_ui.py
+msgid "Nothing is cut further from the center than this. 0: as far as the part goes"
+msgstr "Tidak ada yang dipotong lebih jauh dari pusat daripada ini. 0: sejauh ukuran part"
+
+#: fission180/manufacture_op_ui.py
+msgid "Nothing is cut nearer to the center than this. Close to it the passes run into each other"
+msgstr "Tidak ada yang dipotong lebih dekat ke pusat daripada ini. Di dekat pusat, pass saling bertemu"
+
+#: fission180/manufacture_op_ui.py
+msgid "Nothing picked: the whole top of the stock is faced."
+msgstr "Tidak ada yang dipilih: seluruh sisi atas bahan baku diratakan."
+
+#: fission180/manufacture_op_ui.py
+msgid "Number of Finishing Passes"
+msgstr "Jumlah Pass Pengerjaan Akhir"
+
+#: fission180/manufacture_op_ui.py
+msgid "Number of Passes"
+msgstr "Jumlah Pass"
+
+#: fission180/manufacture_op_ui.py
+msgid "Number of Stepovers"
+msgstr "Jumlah Stepover"
+
+#: fission180/manufacture_op_ui.py
+msgid "Number of Threads"
+msgstr "Jumlah Ulir"
+
+#: fission180/manufacture_op_ui.py
+msgid "Only what a bigger tool before this one left: the corners and the narrow places it did not get into"
+msgstr "Hanya yang disisakan pahat lebih besar sebelumnya: sudut dan tempat sempit yang tidak terjangkau"
+
+#: fission180/manufacture_op_ui.py
+msgid "Optimal Load"
+msgstr "Beban Optimal"
+
+#: fission180/manufacture_op_ui.py
+msgid "Order"
+msgstr "Urutan"
+
+#: fission180/manufacture_op_ui.py
+msgid "Outer Limit"
+msgstr "Batas Luar"
+
+#: fission180/manufacture_op_ui.py
+msgid "Outside In: from the edge to the middle. Inside Out: from the middle to the edge"
+msgstr "Luar ke Dalam: dari tepi ke tengah. Dalam ke Luar: dari tengah ke tepi"
+
+#: fission180/manufacture_op_ui.py
+msgid "Overthickness"
+msgstr "Ketebalan Ekstra"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pass Direction"
+msgstr "Arah Pass"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pass Extension"
+msgstr "Perpanjangan Pass"
+
+#: fission180/manufacture_op_ui.py
+msgid "Passes"
+msgstr "Pass"
+
+#: fission180/manufacture_op_ui.py
+msgid "Passes beside the corner on each side, the furthest first"
+msgstr "Pass di samping sudut pada setiap sisi, yang terjauh lebih dahulu"
+
+#: fission180/manufacture_op_ui.py
+msgid "Passes further off the contour, cut first: a wider slot, or more stock taken away"
+msgstr "Pass yang lebih jauh dari kontur, dipotong lebih dahulu: slot lebih lebar, atau lebih banyak bahan baku yang dibuang"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pecking Depth"
+msgstr "Kedalaman Pecking"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pick a tool first (Select...)."
+msgstr "Pilih pahat dahulu (Pilih...)."
+
+#: fission180/manufacture_op_ui.py
+msgid "Pick the tool from the Tool Library"
+msgstr "Pilih pahat dari Pustaka Pahat"
+
+#: fission180/manufacture_op_ui.py
+msgid "Pitch Diameter Offset"
+msgstr "Offset Diameter Pitch"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Plunge Feedrate"
+msgstr "Laju Pemakanan Plunge"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Preset"
+msgstr "Prasetel"
+
+#: fission180/manufacture_op_ui.py
+msgid "Preset {name} kept with the tool, in the Document list of this design."
+msgstr "Prasetel {name} disimpan bersama pahat, di daftar Dokumen desain ini."
+
+#: fission180/manufacture_op_ui.py
+msgid "Preset {name} kept with the tool, in the library {library}."
+msgstr "Prasetel {name} disimpan bersama pahat, di pustaka {library}."
+
+#: fission180/manufacture_op_ui.py
+msgid "Radial Stock to Leave"
+msgstr "Sisa Bahan Radial"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Ramp Feedrate"
+msgstr "Laju Pemakanan Ramp"
+
+#: fission180/manufacture_op_ui.py
+msgid "Ramp Type"
+msgstr "Jenis Ramp"
+
+#: fission180/manufacture_op_ui.py
+msgid "Ramping Angle"
+msgstr "Sudut Ramp"
+
+#: fission180/manufacture_op_ui.py
+msgid "Repeat Finishing Pass"
+msgstr "Jalankan Lagi Pass Pengerjaan Akhir"
+
+#: fission180/manufacture_op_ui.py
+msgid "Rest Machining"
+msgstr "Pengerjaan Sisa"
+
+#: fission180/manufacture_op_ui.py
+msgid "Right hand: the usual thread"
+msgstr "Kanan: ulir yang umum"
+
+#: fission180/manufacture_op_ui.py
+msgid "Roughing Passes"
+msgstr "Pass Pengerjaan Kasar"
+
+#: fission180/manufacture_op_ui.py
+msgid "Save Preset"
+msgstr "Simpan Prasetel"
+
+#: fission180/manufacture_op_ui.py
+msgid "Select holes"
+msgstr "Pilih lubang"
+
+#: fission180/manufacture_op_ui.py
+msgid "Select holes or bosses"
+msgstr "Pilih lubang atau boss"
+
+#: fission180/manufacture_op_ui.py
+msgid "Select Same Diameter"
+msgstr "Pilih Diameter Sama"
+
+#: fission180/manufacture_op_ui.py
+msgid "Select..."
+msgstr "Pilih..."
+
+#: fission180/manufacture_op_ui.py
+msgid "Several threads side by side: a nut moves further with each turn"
+msgstr "Beberapa ulir berdampingan: mur bergerak lebih jauh setiap putaran"
+
+#: fission180/manufacture_op_ui.py
+msgid "Sideways Compensation"
+msgstr "Kompensasi Samping"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Spindle Speed"
+msgstr "Putaran Spindel"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "Stepover"
+msgstr "Stepover"
+
+#: fission180/manufacture_op_ui.py
+msgid "Steps of one depth, none thinner at the end"
+msgstr "Semua langkah berkedalaman sama, tanpa langkah yang lebih tipis di akhir"
+
+#: fission180/manufacture_op_ui.py
+msgid "Stock to Leave"
+msgstr "Sisa Bahan"
+
+#: fission180/manufacture_op_ui.py
+msgid "Surface speed {speed} {unit}, feed per tooth {feed} mm"
+msgstr "Kecepatan potong {speed} {unit}, pemakanan per gigi {feed} mm"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Distance"
+msgstr "Jarak Tab Penahan"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Height"
+msgstr "Tinggi Tab Penahan"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Positioning"
+msgstr "Penempatan Tab Penahan"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Positions"
+msgstr "Posisi Tab Penahan"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tab Shape"
+msgstr "Bentuk Tab Penahan"
+
+#: fission180/manufacture_op_ui.py
+msgctxt "a small bridge that holds the part while it is milled"
+msgid "Tab Width"
+msgstr "Lebar Tab"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tabs"
+msgstr "Tab Penahan"
+
+#: fission180/manufacture_op_ui.py
+msgid "Tabs per Contour"
+msgstr "Tab Penahan per Kontur"
+
+#: fission180/manufacture_op_ui.py
+msgid "That operation has no setup any more."
+msgstr "Operasi itu sudah tidak memiliki setup."
+
+#: fission180/manufacture_op_ui.py
+msgid "That tool's corner radius (a ball end mill: half its diameter)"
+msgstr "Jari-jari sudut pahat itu (ball end mill: setengah diameternya)"
+
+#: fission180/manufacture_op_ui.py
+msgid "The angle from one pass to the next"
+msgstr "Sudut dari satu pass ke pass berikutnya"
+
+#: fission180/manufacture_op_ui.py
+msgid "The angle of the passes from the X axis"
+msgstr "Sudut pass dari sumbu X"
+
+#: fission180/manufacture_op_ui.py
+msgid "The deepest one step goes"
+msgstr "Kedalaman terbesar untuk satu langkah"
+
+#: fission180/manufacture_op_ui.py
+msgid "The diameter of the tool that cut there before"
+msgstr "Diameter pahat yang memotong di sana sebelumnya"
+
+#: fission180/manufacture_op_ui.py
+msgid "The operation is gone (undone or deleted)."
+msgstr "Operasi sudah tidak ada (diurungkan atau dihapus)."
+
+#: fission180/manufacture_op_ui.py
+msgid "The part's middle"
+msgstr "Tengah part"
+
+#: fission180/manufacture_op_ui.py
+msgid "The radius of the lead arcs"
+msgstr "Jari-jari busur gerak masuk dan keluar"
+
+#: fission180/manufacture_op_ui.py
+msgid "The steps leave the Finishing Stepover on the wall; then the finishing pass goes round once at the full depth: no lines on the wall. The tool's flutes must reach that deep"
+msgstr "Setiap langkah menyisakan Stepover Pengerjaan Akhir pada dinding; lalu pass pengerjaan akhir berjalan satu kali pada kedalaman penuh: tanpa garis pada dinding. Flute pahat harus mencapai kedalaman itu"
+
+#: fission180/manufacture_op_ui.py
+msgid "The thread to cut. From the hole or boss: the standard thread whose tap drill the hole is, or whose diameter the boss has"
+msgstr "Ulir yang dipotong. Dari lubang atau boss: ulir standar yang ukuran bor tap-nya sama dengan lubang, atau yang diameternya sama dengan boss"
+
+#: fission180/manufacture_op_ui.py
+msgid "The thread's major diameter less its minor diameter: twice how deep the tool cuts into the picked face"
+msgstr "Diameter mayor ulir dikurangi diameter minornya: dua kali kedalaman potong pahat ke dalam muka yang dipilih"
+
+#: fission180/manufacture_op_ui.py
+msgid "The widest helix the tool may make going down"
+msgstr "Heliks terlebar yang boleh dibuat pahat saat turun"
+
+#: fission180/manufacture_op_ui.py
+msgid "The width of cut the adaptive passes keep"
+msgstr "Lebar pemotongan yang dijaga oleh pass adaptif"
+
+#: fission180/manufacture_op_ui.py
+msgid "The width of the chamfer that is cut"
+msgstr "Lebar chamfer yang dipotong"
+
+#: fission180/manufacture_op_ui.py
+#: fission180/manufacture_setup_ui.py
+msgid "There is no solid body to machine yet: model the part in Design first."
+msgstr "Belum ada bodi solid untuk dikerjakan: buat model part di Desain dahulu."
+
+#: fission180/manufacture_op_ui.py
+msgid "Thinner material than this is left where it is, like the ridges between the passes of a ball end mill. 0: all of it is cut"
+msgstr "Material yang lebih tipis dari ini dibiarkan, seperti guratan antarpass dari ball end mill. 0: semuanya dipotong"
+
+#: fission180/manufacture_op_ui.py
+msgid "This operation links its passes by itself."
+msgstr "Operasi ini menghubungkan pass-nya secara otomatis."
+
+#: fission180/manufacture_op_ui.py
+msgid "Thread Pitch"
+msgstr "Kisar Ulir"
+
+#: fission180/manufacture_op_ui.py
+msgid "Threading Hand"
+msgstr "Arah Ulir"
+
+#: fission180/manufacture_op_ui.py
+msgid "Times round, each a little deeper"
+msgstr "Jumlah keliling, masing-masing sedikit lebih dalam"
+
+#: fission180/manufacture_op_ui.py
+msgid "Use Even Stepdowns"
+msgstr "Gunakan Stepdown Merata"
+
+#: fission180/manufacture_op_ui.py
+msgid "V-Carve"
+msgstr "V-Carve"
+
+#: fission180/manufacture_op_ui.py
+msgid "What each finishing pass takes off"
+msgstr "Yang dibuang oleh setiap pass pengerjaan akhir"
+
+#: fission180/manufacture_op_ui.py
+msgid "What is being cut: fills the speeds, feeds, stepdown and stepover for this tool, as far as the setup's machine reaches. Starting values, on the careful side: listen to the first cut"
+msgstr "Apa yang dipotong: mengisi putaran, pemakanan, stepdown, dan stepover untuk pahat ini, sejauh kemampuan mesin pada setup. Ini nilai awal yang cenderung hati-hati: dengarkan pemotongan pertama"
+
+#: fission180/manufacture_op_ui.py
+msgid "Where this operation cuts. None: everywhere in the stock. Silhouette: inside the part's outline seen from above. Selection: inside the faces, edges or sketch curves you click"
+msgstr "Tempat operasi ini memotong. Tidak Ada: di mana pun pada bahan baku. Siluet: di dalam garis luar part dilihat dari atas. Pilihan: di dalam muka, tepi, atau kurva sketsa yang Anda klik"
+
+#: fission180/manufacture_op_ui.py
+msgid "Z {height} mm"
+msgstr "Z {height} mm"
+
+#: fission180/manufacture_op_ui.py
+msgid "{setup} is suppressed: unsuppress it first (right-click in the browser)."
+msgstr "{setup} dinonaktifkan: aktifkan kembali dahulu (klik kanan di penjelajah)."
+
+#: fission180/manufacture_op_ui.py
+msgid "{type}, {n} flute, {material}; flute length {length}"
+msgid_plural "{type}, {n} flutes, {material}; flute length {length}"
+msgstr[0] "{type}, {n} flute, {material}; panjang flute {length}"
+
+#: fission180/manufacture_panels.py
+#: fission180/simulation_extras_ui.py
+#: fission180/simulation_panels.py
+#: fission180/simulation_results.py
+msgid "{n} corner"
+msgid_plural "{n} corners"
+msgstr[0] "{n} sudut"
+
+#: fission180/manufacture_post.py
+msgid "G28 (the machine's stored position)"
+msgstr "G28 (posisi tersimpan mesin)"
+
+#: fission180/manufacture_post.py
+msgid "G53 (the machine's top)"
+msgstr "G53 (posisi teratas mesin)"
+
+#: fission180/manufacture_post.py
+msgid "Grbl knows mist (M7) only when it was built with it, otherwise it stops there with error 20: then set Coolant to Flood."
+msgstr "Grbl hanya mengenal kabut (M7) jika dikompilasi dengan fitur itu; jika tidak, mesin berhenti di sana dengan kesalahan 20: atur Cairan Pendingin ke Siram."
+
+#: fission180/manufacture_post.py
+msgid "Marlin knows the coolant (M7, M8, M9) only when it was built with it."
+msgstr "Marlin hanya mengenal cairan pendingin (M7, M8, M9) jika dikompilasi dengan fitur itu."
+
+#: fission180/manufacture_post.py
+msgid "One file"
+msgstr "Satu berkas"
+
+#: fission180/manufacture_post.py
+msgid "One file for each tool"
+msgstr "Satu berkas untuk setiap pahat"
+
+#: fission180/manufacture_post.py
+msgid "Safe Retracts is Clearance Height, G28 or G53."
+msgstr "Penarikan Aman hanya dapat berupa Ketinggian Aman, G28, atau G53."
+
+#: fission180/manufacture_post.py
+msgid "The program stops (M0) for each tool, but {post} does not know how long a tool is: the next one must reach exactly as low as the one before. Easier: Split File > One file for each tool, and set Z zero before each file."
+msgstr "Program berhenti (M0) untuk setiap pahat, tetapi {post} tidak mengetahui panjang pahat: pahat berikutnya harus menjangkau tepat serendah pahat sebelumnya. Lebih mudah: Pisah Berkas > Satu berkas untuk setiap pahat, lalu atur Z nol sebelum setiap berkas."
+
+#: fission180/manufacture_post.py
+msgid "{post} goes up to the Clearance Height only (its G28 homes the machine): set Safe Retracts to Clearance Height."
+msgstr "{post} hanya naik hingga Ketinggian Aman (G28-nya menjalankan homing mesin): atur Penarikan Aman ke Ketinggian Aman."
+
+#: fission180/manufacture_post.py
+msgid "{post} goes up to the Clearance Height only: set Safe Retracts to Clearance Height."
+msgstr "{post} hanya naik hingga Ketinggian Aman: atur Penarikan Aman ke Ketinggian Aman."
+
+#: fission180/manufacture_post_ui.py
+msgid "Checked: nothing found."
+msgstr "Diperiksa: tidak ada masalah yang ditemukan."
+
+#: fission180/manufacture_post_ui.py
+msgid "Checked: {problems}"
+msgstr "Diperiksa: {problems}"
+
+#: fission180/manufacture_post_ui.py
+msgid "Choose the folder"
+msgstr "Pilih folder"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/material_ui.py
+#: fission180/materials_ui.py
+#: fission180/scripts_ui.py
+msgid "Create"
+msgstr "Buat"
+
+#: fission180/manufacture_post_ui.py
+msgid "Each setup's operations run in its own work offset (WCS Offset). Where two setups share one, the program stops (M0) between them so the part can be turned."
+msgstr "Operasi setiap setup berjalan pada offset kerjanya sendiri (Offset WCS). Jika dua setup memakai offset yang sama, program berhenti (M0) di antaranya agar part dapat dibalik."
+
+#: fission180/manufacture_post_ui.py
+msgid "File Name"
+msgstr "Nama Berkas"
+
+#: fission180/manufacture_post_ui.py
+msgid "Generating {count} toolpath(s) first..."
+msgstr "Menghasilkan {count} lintasan pahat dahulu..."
+
+#: fission180/manufacture_post_ui.py
+msgid "Generating {n} toolpath first..."
+msgid_plural "Generating {n} toolpaths first..."
+msgstr[0] "Menghasilkan {n} lintasan pahat dahulu..."
+
+#: fission180/manufacture_post_ui.py
+msgid ""
+"How far the tool goes up at the start, before a tool change and at the end.\n"
+"G28 and G53 need a machine that has been homed."
+msgstr ""
+"Seberapa tinggi pahat naik di awal, sebelum pergantian pahat, dan di akhir.\n"
+"G28 dan G53 memerlukan mesin yang sudah menjalani homing."
+
+#: fission180/manufacture_post_ui.py
+#: fission180/shape_study_ui.py
+#: fission180/simulation_extras_ui.py
+#: fission180/simulation_molding_ui.py
+msgid "It could not be kept: {error}"
+msgstr "Tidak dapat disimpan: {error}"
+
+#: fission180/manufacture_post_ui.py
+msgid "It could not be written: {error}"
+msgstr "Tidak dapat ditulis: {error}"
+
+#: fission180/manufacture_post_ui.py
+msgid "Name/Number"
+msgstr "Nama/Nomor"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_ui.py
+#: fission180/ribbon_config.py
+msgid "NC Program"
+msgstr "Program NC"
+
+#: fission180/manufacture_post_ui.py
+msgid "no operations"
+msgstr "tidak ada operasi"
+
+#: fission180/manufacture_post_ui.py
+msgid "Nothing was written. Change the operation, or press Post Anyway if this is what you want."
+msgstr "Tidak ada yang ditulis. Ubah operasinya, atau tekan Tetap Post jika ini memang yang Anda inginkan."
+
+#: fission180/manufacture_post_ui.py
+msgid ""
+"One file for each tool: put the tool in, set Z zero, run its file, then the next one.\n"
+"For machines that cannot measure a tool's length (most hobby routers)."
+msgstr ""
+"Satu berkas untuk setiap pahat: pasang pahat, atur Z nol, jalankan berkasnya, lalu pahat berikutnya.\n"
+"Untuk mesin yang tidak dapat mengukur panjang pahat (kebanyakan router hobi)."
+
+#: fission180/manufacture_post_ui.py
+msgid "Open NC file in editor"
+msgstr "Buka berkas NC di editor"
+
+#: fission180/manufacture_post_ui.py
+msgid "Open the file when done"
+msgstr "Buka berkas setelah selesai"
+
+#: fission180/manufacture_post_ui.py
+msgid "Output Folder"
+msgstr "Folder Keluaran"
+
+#: fission180/manufacture_post_ui.py
+msgid "Post"
+msgstr "Post"
+
+#: fission180/manufacture_post_ui.py
+msgid "Post Anyway"
+msgstr "Tetap Post"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_setup_ui.py
+msgid "Program Comment"
+msgstr "Komentar Program"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_setup_ui.py
+msgid "Program Name/Number"
+msgstr "Nama/Nomor Program"
+
+#: fission180/manufacture_post_ui.py
+msgid "Program {name}"
+msgstr "Program {name}"
+
+#: fission180/manufacture_post_ui.py
+msgid "Safe Retracts"
+msgstr "Penarikan Aman"
+
+#: fission180/manufacture_post_ui.py
+#: fission180/ribbon_config.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Settings"
+msgstr "Setelan"
+
+#: fission180/manufacture_post_ui.py
+msgid "Split File"
+msgstr "Pisah Berkas"
+
+#: fission180/manufacture_post_ui.py
+msgid "The output folder does not exist: choose one with the ... button."
+msgstr "Folder keluaran tidak ada: pilih folder dengan tombol ... ."
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_simulate_ui.py
+msgid "The toolpaths are still being generated: try again in a moment."
+msgstr "Lintasan pahat masih dihasilkan: coba lagi sebentar lagi."
+
+#: fission180/manufacture_post_ui.py
+msgid "There is no operation to post yet: SETUP > New Setup, then add operations."
+msgstr "Belum ada operasi untuk di-post: SETUP > Setup Baru, lalu tambahkan operasi."
+
+#: fission180/manufacture_post_ui.py
+msgid "There is no setup yet: SETUP > New Setup, then add operations."
+msgstr "Belum ada setup: SETUP > Setup Baru, lalu tambahkan operasi."
+
+#: fission180/manufacture_post_ui.py
+msgid "Tick at least one operation (Operations tab)."
+msgstr "Centang paling sedikit satu operasi (tab Operasi)."
+
+#: fission180/manufacture_post_ui.py
+#: fission180/manufacture_tools_ui.py
+#: fission180/parameters_ui.py
+#: fission180/simulation_results_core.py
+msgid "Unit"
+msgstr "Satuan"
+
+#: fission180/manufacture_post_ui.py
+msgid "Writing the machine's program"
+msgstr "Menulis program mesin"
+
+#: fission180/manufacture_post_ui.py
+msgid "Wrote {file} ({n} line, {post})."
+msgid_plural "Wrote {file} ({n} lines, {post})."
+msgstr[0] "{file} ditulis ({n} baris, {post})."
+
+#: fission180/manufacture_post_ui.py
+msgid "Wrote {file}."
+msgstr "{file} ditulis."
+
+#: fission180/manufacture_post_ui.py
+msgid "Wrote {n} file to {folder}: {names} ({lines} lines, {post})."
+msgid_plural "Wrote {n} files to {folder}: {names} ({lines} lines, {post})."
+msgstr[0] "{n} berkas ditulis ke {folder}: {names} ({lines} baris, {post})."
+
+#: fission180/manufacture_post_ui.py
+msgid "{setup} has no operation to list: add one from 2D, 3D or DRILLING first (or unsuppress them)."
+msgstr "{setup} tidak memiliki operasi untuk dicantumkan: tambahkan dari 2D, 3D, atau PENGEBORAN dahulu (atau aktifkan kembali operasinya)."
+
+#: fission180/manufacture_post_ui.py
+msgid "{setup} has no operation to post: add one from 2D, 3D or DRILLING first (or unsuppress them)."
+msgstr "{setup} tidak memiliki operasi untuk di-post: tambahkan dari 2D, 3D, atau PENGEBORAN dahulu (atau aktifkan kembali operasinya)."
+
+#: fission180/manufacture_regions.py
+msgid "A sketch curve picked for the Machining Boundary does not close: close it in the sketch, or pick another."
+msgstr "Kurva sketsa yang dipilih untuk Batas Pengerjaan tidak tertutup: tutup di sketsa, atau pilih kurva lain."
+
+#: fission180/manufacture_regions.py
+msgid "The edges picked for the Machining Boundary do not close: pick the whole way round the area."
+msgstr "Tepi yang dipilih untuk Batas Pengerjaan tidak tertutup: pilih seluruh keliling area."
+
+#: fission180/manufacture_regions.py
+msgid "The picked Machining Boundary has no area seen from above."
+msgstr "Batas Pengerjaan yang dipilih tidak memiliki area jika dilihat dari atas."
+
+#: fission180/manufacture_regions.py
+msgid "{face} stands upright, so it is no area seen from above: click a flat face, or the edges round the area (Machining Boundary)."
+msgstr "{face} berdiri tegak sehingga tidak membentuk area jika dilihat dari atas: klik muka datar, atau tepi di sekeliling area (Batas Pengerjaan)."
+
+#: fission180/manufacture_setup_ui.py
+msgid "0: no limit"
+msgstr "0: tanpa batas"
+
+#: fission180/manufacture_setup_ui.py
+msgid "0: no rounding"
+msgstr "0: tanpa pembulatan"
+
+#: fission180/manufacture_setup_ui.py
+msgid "1 is G54, 2 is G55... 6 is G59"
+msgstr "1 adalah G54, 2 adalah G55... 6 adalah G59"
+
+#: fission180/manufacture_setup_ui.py
+msgid "A round stock's axis is the setup's Z"
+msgstr "Sumbu bahan baku bulat adalah Z pada setup"
+
+#: fission180/manufacture_setup_ui.py
+msgid "All bodies"
+msgstr "Semua bodi"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Back (+Y)"
+msgstr "Belakang (+Y)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Bottom (-Z)"
+msgstr "Bawah (-Z)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Box Point {axis}"
+msgstr "Titik Kotak {axis}"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Click on the model for the box that is blue."
+msgstr "Klik pada model untuk kotak pilihan yang berwarna biru."
+
+#: fission180/manufacture_setup_ui.py
+msgid "Depth (Y)"
+msgstr "Kedalaman (Y)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Edit {setup}"
+msgstr "Edit {setup}"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Fastest Feedrate"
+msgstr "Laju Pemakanan Tertinggi"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Fastest Spindle Speed"
+msgstr "Putaran Spindel Tertinggi"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Flip X Axis"
+msgstr "Balik Sumbu X"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Flip Z Axis"
+msgstr "Balik Sumbu Z"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Front (-Y)"
+msgstr "Depan (-Y)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Height (Z) / Length"
+msgstr "Tinggi (Z) / Panjang"
+
+#: fission180/manufacture_setup_ui.py
+#: fission180/primitive_sizes.py
+#: fission180/primitives_core.py
+#: fission180/primitives_ui.py
+msgid "Inner Diameter"
+msgstr "Diameter Dalam"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Left (-X)"
+msgstr "Kiri (-X)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Machine"
+msgstr "Mesin"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Model Position {axis}"
+msgstr "Posisi Model {axis}"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Offset {axis}"
+msgstr "Offset {axis}"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Operation Type"
+msgstr "Jenis Operasi"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Or click one of the white dots on the box"
+msgstr "Atau klik salah satu titik putih pada kotak"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Origin Point"
+msgstr "Titik Asal"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Right (+X)"
+msgstr "Kanan (+X)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Round Up to Nearest"
+msgstr "Bulatkan ke Atas hingga Kelipatan"
+
+#: fission180/manufacture_setup_ui.py
+#: fission180/mesh_ui.py
+msgid "Select a body"
+msgstr "Pilih bodi"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Select a point"
+msgstr "Pilih titik"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Setup"
+msgstr "Setup"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Slowest Spindle Speed"
+msgstr "Putaran Spindel Terendah"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock"
+msgstr "Bahan Baku"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Bottom Offset"
+msgstr "Offset Bawah Bahan Baku"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Offset Mode"
+msgstr "Mode Offset Bahan Baku"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock round along {axis}, {across} mm across and {length} mm long"
+msgstr "Bahan baku bulat sepanjang {axis}, diameter {across} mm dan panjang {length} mm"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock round, {across} mm across and {height} mm high"
+msgstr "Bahan baku bulat, diameter {across} mm dan tinggi {height} mm"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Side Offset"
+msgstr "Offset Samping Bahan Baku"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Solid"
+msgstr "Solid Bahan Baku"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock Top Offset"
+msgstr "Offset Atas Bahan Baku"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock tube along {axis}, {across} mm across and {length} mm long (bore {bore} mm)"
+msgstr "Bahan baku tabung sepanjang {axis}, diameter {across} mm dan panjang {length} mm (lubang {bore} mm)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock tube, {across} mm across and {height} mm high (bore {bore} mm)"
+msgstr "Bahan baku tabung, diameter {across} mm dan tinggi {height} mm (lubang {bore} mm)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock {side} Offset"
+msgstr "Offset Bahan Baku {side}"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Stock {x} x {y} x {z} mm"
+msgstr "Bahan baku {x} x {y} x {z} mm"
+
+#: fission180/manufacture_setup_ui.py
+msgid "The fastest it moves while cutting; 0: no limit"
+msgstr "Gerakan tercepat saat memotong; 0: tanpa batas"
+
+#: fission180/manufacture_setup_ui.py
+msgid "The machine this setup runs on: the speeds of the tools you pick stay in its reach, and an operation that asks for more says so"
+msgstr "Mesin tempat setup ini berjalan: putaran dan pemakanan pahat yang Anda pilih tetap dalam kemampuannya, dan operasi yang meminta lebih akan memberitahukannya"
+
+#: fission180/manufacture_setup_ui.py
+msgid "The setup is gone (undone or deleted)."
+msgstr "Setup sudah tidak ada (diurungkan atau dihapus)."
+
+#: fission180/manufacture_setup_ui.py
+msgid "The tube's bore"
+msgstr "Lubang tabung"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Top (+Z)"
+msgstr "Atas (+Z)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "WCS Offset"
+msgstr "Offset WCS"
+
+#: fission180/manufacture_setup_ui.py
+msgid "What the setup before this one leaves of its stock, as it lies now (turn the part with the Setup tab's orientation): its simulation, never less material than there is. Until that setup's toolpaths are all generated and up to date, its whole stock is used."
+msgstr "Bahan baku yang disisakan setup sebelumnya, dalam posisinya sekarang (putar part dengan orientasi di tab Setup): hasil simulasinya, tidak pernah kurang dari material yang sebenarnya ada. Selama lintasan pahat setup itu belum semuanya dihasilkan dan terkini, seluruh bahan bakunya digunakan."
+
+#: fission180/manufacture_setup_ui.py
+msgid "Width (X)"
+msgstr "Lebar (X)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "Work Coordinate System (WCS)"
+msgstr "Sistem Koordinat Kerja (WCS)"
+
+#: fission180/manufacture_setup_ui.py
+msgid "{stock}; origin at ({point}) in the design"
+msgstr "{stock}; titik asal di ({point}) pada desain"
+
+#: fission180/manufacture_sim.py
+msgid "Simulate needs numpy, which this FreeCAD does not have."
+msgstr "Simulasikan memerlukan numpy, yang tidak ada di FreeCAD ini."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "(2D Chamfer, Trace and Engrave cut the part's edges on purpose: that much of it is expected.)"
+msgstr "(Chamfer 2D, Telusur, dan Gravir memang sengaja memotong tepi part: sebanyak itu sudah wajar.)"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Back to the start: the whole stock again"
+msgstr "Kembali ke awal: seluruh bahan baku utuh lagi"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Close the player: the see-through stock is back"
+msgstr "Tutup pemutar: bahan baku tembus pandang tampil kembali"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Cut everything at once"
+msgstr "Potong semuanya sekaligus"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "First: {operation}, toolpath line {line}, {depth} mm deep at ({point}) mm."
+msgstr "Pertama: {operation}, baris lintasan pahat {line}, sedalam {depth} mm di ({point}) mm."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "it could not be generated"
+msgstr "tidak dapat dihasilkan"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Left: slow; right: fast"
+msgstr "Kiri: lambat; kanan: cepat"
+
+#: fission180/manufacture_simulate_ui.py
+msgid ""
+"Machining time {time} (played {played}); now: {operation}\n"
+"Cutting distance {cut} mm, rapid distance {rapid} mm\n"
+"Stock removed {removed} cm3 of {whole} cm3"
+msgstr ""
+"Waktu pengerjaan {time} (diputar {played}); sekarang: {operation}\n"
+"Jarak pemotongan {cut} mm, jarak gerak cepat {rapid} mm\n"
+"Bahan baku terbuang {removed} cm3 dari {whole} cm3"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Next Move"
+msgstr "Gerakan Berikutnya"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "No rapid move into the stock, and no shoulder, shaft or holder in it, so far."
+msgstr "Sejauh ini tidak ada gerak cepat ke dalam bahan baku, dan tidak ada bahu, tangkai, atau pemegang yang masuk ke dalamnya."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "No rapid move went into the stock, no shoulder, shaft or holder did, and nothing was cut into the part."
+msgstr "Tidak ada gerak cepat yang masuk ke bahan baku, juga tidak ada bahu, tangkai, atau pemegang, dan part tidak terpotong."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Operations: {operations}"
+msgstr "Operasi: {operations}"
+
+#: fission180/manufacture_simulate_ui.py
+#: fission180/render_canvas.py
+msgid "Pause"
+msgstr "Jeda"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Play one move of the tool"
+msgstr "Putar satu gerakan pahat"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Play or pause"
+msgstr "Putar atau jeda"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Restart"
+msgstr "Mulai Ulang"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Simulate: {setup}"
+msgstr "Simulasikan: {setup}"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "The tool cut into the part: {how}. Check the operations' picks, heights and stock to leave."
+msgstr "Pahat memotong part: {how}. Periksa pilihan, ketinggian, dan sisa bahan pada operasi."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "The tool's holder went into the stock {n} time (only the flutes cut: a crash on a machine)."
+msgid_plural "The tool's holder went into the stock {n} times (only the flutes cut: a crash on a machine)."
+msgstr[0] "Pemegang pahat masuk ke bahan baku {n} kali (hanya flute yang memotong: pada mesin, ini berarti tabrakan)."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "The tool's shaft went into the stock {n} time (only the flutes cut: a crash on a machine)."
+msgid_plural "The tool's shaft went into the stock {n} times (only the flutes cut: a crash on a machine)."
+msgstr[0] "Tangkai pahat masuk ke bahan baku {n} kali (hanya flute yang memotong: pada mesin, ini berarti tabrakan)."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "The tool's shoulder went into the stock {n} time (only the flutes cut: a crash on a machine)."
+msgid_plural "The tool's shoulder went into the stock {n} times (only the flutes cut: a crash on a machine)."
+msgstr[0] "Bahu pahat masuk ke bahan baku {n} kali (hanya flute yang memotong: pada mesin, ini berarti tabrakan)."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "There is nothing to simulate yet: make a setup and an operation first."
+msgstr "Belum ada yang dapat disimulasikan: buat setup dan operasi dahulu."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "These toolpaths have no moves to play."
+msgstr "Lintasan pahat ini tidak memiliki gerakan untuk diputar."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "To End"
+msgstr "Ke Akhir"
+
+#: fission180/manufacture_simulate_ui.py
+msgid "Use a longer tool, Multiple Depths, or a holder that stays above the stock."
+msgstr "Gunakan pahat yang lebih panjang, Kedalaman Bertahap, atau pemegang yang tetap di atas bahan baku."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "{n} rapid move went into the stock (a crash on a machine)."
+msgid_plural "{n} rapid moves went into the stock (a crash on a machine)."
+msgstr[0] "{n} gerak cepat masuk ke bahan baku (tabrakan pada mesin)."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "{operation} has no toolpath ({reason}): fix it first, or suppress it."
+msgstr "{operation} tidak memiliki lintasan pahat ({reason}): perbaiki dahulu, atau nonaktifkan."
+
+#: fission180/manufacture_simulate_ui.py
+msgid "{setup} has no operation to simulate: add one (2D, 3D or DRILLING), or unsuppress them."
+msgstr "{setup} tidak memiliki operasi untuk disimulasikan: tambahkan satu (2D, 3D, atau PENGEBORAN), atau aktifkan kembali operasinya."
+
+#: fission180/manufacture_surface.py
+msgid "The Outer Limit is no bigger than the Inner Limit (Passes tab)."
+msgstr "Batas Luar tidak lebih besar dari Batas Dalam (tab Pass)."
+
+#: fission180/manufacture_surface.py
+msgid "The tool touches nothing of the part there: look at the Machining Boundary (Geometry tab) and at the Bottom Height (Heights tab)."
+msgstr "Pahat tidak menyentuh part sama sekali di sana: periksa Batas Pengerjaan (tab Geometri) dan Ketinggian Bawah (tab Ketinggian)."
+
+#: fission180/manufacture_surface.py
+msgid "This path has too many passes: use a bigger Angular Step."
+msgstr "Lintasan ini memiliki terlalu banyak pass: gunakan Langkah Sudut yang lebih besar."
+
+#: fission180/manufacture_surface.py
+msgid "This path has too many passes: use a bigger Stepover."
+msgstr "Lintasan ini memiliki terlalu banyak pass: gunakan Stepover yang lebih besar."
+
+#: fission180/manufacture_surface.py
+msgid "This strategy needs numpy, which this FreeCAD does not have."
+msgstr "Strategi ini memerlukan numpy, yang tidak ada di FreeCAD ini."
+
+#: fission180/manufacture_surface.py
+msgid "This tool touches the part on two sides nowhere: there is no inner corner for it. Try a bigger tool, more Overthickness or a smaller Bitangency Angle (Passes tab)."
+msgstr "Pahat ini tidak menyentuh part di dua sisi di mana pun: tidak ada sudut dalam untuknya. Coba pahat yang lebih besar, Ketebalan Ekstra yang lebih besar, atau Sudut Bitangensi yang lebih kecil (tab Pass)."
+
+#: fission180/manufacture_templates.py
+msgid "Give the template a name (letters, digits, spaces)."
+msgstr "Beri templat nama (huruf, angka, spasi)."
+
+#: fission180/manufacture_templates.py
+msgid "no tool"
+msgstr "tidak ada pahat"
+
+#: fission180/manufacture_templates.py
+msgid "Pick the operations of the template first."
+msgstr "Pilih operasi untuk templat dahulu."
+
+#: fission180/manufacture_templates.py
+msgid "The template could not be deleted: {error}"
+msgstr "Templat tidak dapat dihapus: {error}"
+
+#: fission180/manufacture_templates.py
+msgid "The template could not be kept: {error}"
+msgstr "Templat tidak dapat disimpan: {error}"
+
+#: fission180/manufacture_templates.py
+msgid "The template could not be renamed: {error}"
+msgstr "Nama templat tidak dapat diganti: {error}"
+
+#: fission180/manufacture_templates.py
+msgid "The template {name} could not be read ({error})."
+msgstr "Templat {name} tidak dapat dibaca ({error})."
+
+#: fission180/manufacture_templates.py
+msgid "The template {name} holds no operation."
+msgstr "Templat {name} tidak berisi operasi."
+
+#: fission180/manufacture_templates.py
+msgid "There is a template called {path} already."
+msgstr "Sudah ada templat bernama {path}."
+
+#: fission180/manufacture_templates_ui.py
+msgid "Add to {setup}"
+msgstr "Tambahkan ke {setup}"
+
+#: fission180/manufacture_templates_ui.py
+msgid "Delete Template"
+msgstr "Hapus Templat"
+
+#: fission180/manufacture_templates_ui.py
+msgid "Delete the template {name}? This cannot be undone."
+msgstr "Hapus templat {name}? Tindakan ini tidak dapat diurungkan."
+
+#: fission180/manufacture_templates_ui.py
+msgid ""
+"Keeps the tool and all settings of this {n} operation, not what was picked.\n"
+"Name of the template:"
+msgid_plural ""
+"Keeps the tool and all settings of these {n} operations, not what was picked.\n"
+"Name of the template:"
+msgstr[0] ""
+"Menyimpan pahat dan semua setelan dari {n} operasi ini, bukan yang dipilih di model.\n"
+"Nama templat:"
+
+#: fission180/manufacture_templates_ui.py
+msgid ""
+"Keeps the tool and all settings of {operation}, not what was picked.\n"
+"Name of the template:"
+msgstr ""
+"Menyimpan pahat dan semua setelan dari {operation}, bukan yang dipilih di model.\n"
+"Nama templat:"
+
+#: fission180/manufacture_templates_ui.py
+msgid "New from Template"
+msgstr "Baru dari Templat"
+
+#: fission180/manufacture_templates_ui.py
+msgid "New from Template {name}"
+msgstr "Baru dari Templat {name}"
+
+#: fission180/manufacture_templates_ui.py
+#: fission180/manufacture_tools_ui.py
+msgid "New name"
+msgstr "Nama baru"
+
+#: fission180/manufacture_templates_ui.py
+msgid "No template yet. Right-click an operation in the browser and pick Save as Template... to keep its tool and settings for another part."
+msgstr "Belum ada templat. Klik kanan operasi di penjelajah dan pilih Simpan sebagai Templat... untuk menyimpan pahat dan setelannya bagi part lain."
+
+#: fission180/manufacture_templates_ui.py
+msgid "Rename Template"
+msgstr "Ganti Nama Templat"
+
+#: fission180/manufacture_templates_ui.py
+msgid "Replace the template {name}?"
+msgstr "Ganti templat {name}?"
+
+#: fission180/manufacture_templates_ui.py
+msgid "Template {name} kept. To use it: right-click a setup in the browser > New from Template..."
+msgstr "Templat {name} disimpan. Untuk memakainya: klik kanan setup di penjelajah > Baru dari Templat..."
+
+#: fission180/manufacture_templates_ui.py
+msgid "Then edit each operation and pick its geometry on this part."
+msgstr "Lalu edit setiap operasi dan pilih geometrinya pada part ini."
+
+#: fission180/manufacture_thread.py
+#: fission180/thread_tables.py
+msgctxt "a thread with its own sizes"
+msgid "Custom"
+msgstr "Kustom"
+
+#: fission180/manufacture_thread.py
+msgid "Fission 180 knows no thread called {name}."
+msgstr "Fission 180 tidak mengenal ulir bernama {name}."
+
+#: fission180/manufacture_thread.py
+msgid "From the hole or boss"
+msgstr "Dari lubang atau boss"
+
+#: fission180/manufacture_thread.py
+msgid "The Pitch Diameter Offset must be more than 0."
+msgstr "Offset Diameter Pitch harus lebih dari 0."
+
+#: fission180/manufacture_thread.py
+msgid "The thread is {depth} mm deep, but the thread mill's teeth stand out only {teeth} mm from its neck: pick one with a thinner neck."
+msgstr "Kedalaman ulir {depth} mm, tetapi gigi thread mill hanya menonjol {teeth} mm dari lehernya: pilih yang lehernya lebih kecil."
+
+#: fission180/manufacture_thread.py
+msgid "The thread is {length} mm long, but the thread mill's neck reaches only {reach} mm: its shank would hit the part."
+msgstr "Panjang ulir {length} mm, tetapi leher thread mill hanya menjangkau {reach} mm: tangkainya akan membentur part."
+
+#: fission180/manufacture_thread.py
+msgid "The thread mill ({size} mm) does not fit into the {diameter} mm hole: pick a smaller one."
+msgstr "Thread mill ({size} mm) tidak muat di lubang {diameter} mm: pilih yang lebih kecil."
+
+#: fission180/manufacture_thread.py
+msgid "The thread mill's tip is wider than the pitch: pick a finer one."
+msgstr "Ujung thread mill lebih lebar daripada kisar: pilih yang lebih halus."
+
+#: fission180/manufacture_thread.py
+msgid "The thread mill's tip is {width} mm wide: {thread} needs one of at most {most} mm."
+msgstr "Ujung thread mill selebar {width} mm: {thread} memerlukan ujung paling besar {most} mm."
+
+#: fission180/manufacture_thread.py
+msgid "The Thread Pitch must be more than 0."
+msgstr "Kisar Ulir harus lebih dari 0."
+
+#: fission180/manufacture_thread.py
+msgid "The {diameter} mm boss is ready for no standard thread: a boss has the thread's own diameter. Or choose the thread, or Custom, on the Passes tab."
+msgstr "Boss {diameter} mm tidak cocok untuk ulir standar mana pun: diameter boss sama dengan diameter ulirnya. Atau pilih ulirnya, atau Kustom, di tab Pass."
+
+#: fission180/manufacture_thread.py
+msgid "The {diameter} mm hole is ready for no standard thread: drill it to a thread's tap drill size. Or choose the thread, or Custom, on the Passes tab."
+msgstr "Lubang {diameter} mm tidak cocok untuk ulir standar mana pun: bor dengan ukuran bor tap untuk ulir. Atau pilih ulirnya, atau Kustom, di tab Pass."
+
+#: fission180/manufacture_thread.py
+msgid "This thread mill cuts a pitch of {pitch} mm only, the thread has {wanted} mm: pick another one."
+msgstr "Thread mill ini hanya memotong kisar {pitch} mm, sedangkan kisar ulirnya {wanted} mm: pilih yang lain."
+
+#: fission180/manufacture_thread.py
+msgid "{n} pass {step} mm apart starts outside the face: the thread is only {depth} mm deep. Use fewer passes or a smaller Stepover."
+msgid_plural "{n} passes {step} mm apart start outside the face: the thread is only {depth} mm deep. Use fewer passes or a smaller Stepover."
+msgstr[0] "{n} pass berjarak {step} mm dimulai di luar muka: kedalaman ulir hanya {depth} mm. Gunakan lebih sedikit pass atau Stepover yang lebih kecil."
+
+#: fission180/manufacture_thread.py
+msgid "{thread} needs a boss of {wanted} mm; the picked one is {diameter} mm."
+msgstr "{thread} memerlukan boss {wanted} mm; boss yang dipilih {diameter} mm."
+
+#: fission180/manufacture_thread.py
+msgid "{thread} needs a hole of {drill} mm (its tap drill); the picked one is {diameter} mm."
+msgstr "{thread} memerlukan lubang {drill} mm (ukuran bor tap-nya); lubang yang dipilih {diameter} mm."
+
+#: fission180/manufacture_tools.py
+msgid "A design's own tools are the ones its operations use: give the operation another tool instead."
+msgstr "Pahat milik desain adalah pahat yang digunakan operasinya: beri operasi pahat lain."
+
+#: fission180/manufacture_tools.py
+msgid "A design's own tools are the ones its operations use: pick the tool in an operation."
+msgstr "Pahat milik desain adalah pahat yang digunakan operasinya: pilih pahat di dalam operasi."
+
+#: fission180/manufacture_tools.py
+msgid "Document"
+msgstr "Dokumen"
+
+#: fission180/manufacture_tools.py
+msgid "Document: {name}"
+msgstr "Dokumen: {name}"
+
+#: fission180/manufacture_tools.py
+msgid "Fission 180 Library"
+msgstr "Pustaka Fission 180"
+
+#: fission180/manufacture_tools.py
+msgid "Fission 180 Samples (Inch)"
+msgstr "Contoh Fission 180 (Inci)"
+
+#: fission180/manufacture_tools.py
+msgid "Fission 180 Samples (Metric)"
+msgstr "Contoh Fission 180 (Metrik)"
+
+#: fission180/manufacture_tools.py
+msgid "Give the library a name (letters, digits, spaces)."
+msgstr "Beri pustaka nama (huruf, angka, spasi)."
+
+#: fission180/manufacture_tools.py
+msgid "Local"
+msgstr "Lokal"
+
+#: fission180/manufacture_tools.py
+msgid "No operation of this design uses that tool."
+msgstr "Tidak ada operasi di desain ini yang menggunakan pahat itu."
+
+#: fission180/manufacture_tools.py
+#: fission180/manufacture_tools_ui.py
+msgid "Only libraries of your own can be deleted."
+msgstr "Hanya pustaka Anda sendiri yang dapat dihapus."
+
+#: fission180/manufacture_tools.py
+#: fission180/manufacture_tools_ui.py
+msgid "Only libraries of your own can be renamed."
+msgstr "Hanya pustaka Anda sendiri yang dapat diganti namanya."
+
+#: fission180/manufacture_tools.py
+msgid "That file could not be read as a FreeCAD tool: {error}"
+msgstr "Berkas itu tidak dapat dibaca sebagai pahat FreeCAD: {error}"
+
+#: fission180/manufacture_tools.py
+msgid "That library has no tool to export."
+msgstr "Pustaka itu tidak memiliki pahat untuk diekspor."
+
+#: fission180/manufacture_tools.py
+msgid "The library could not be written to {file}: {error}"
+msgstr "Pustaka tidak dapat ditulis ke {file}: {error}"
+
+#: fission180/manufacture_tools.py
+msgid "The library file {file} could not be read: {error}"
+msgstr "Berkas pustaka {file} tidak dapat dibaca: {error}"
+
+#: fission180/manufacture_tools.py
+msgid "The sample library cannot be changed."
+msgstr "Pustaka contoh tidak dapat diubah."
+
+#: fission180/manufacture_tools.py
+msgid "The sample library cannot be changed: copy the tool into a library of your own."
+msgstr "Pustaka contoh tidak dapat diubah: salin pahat ke pustaka Anda sendiri."
+
+#: fission180/manufacture_tools.py
+msgid "There is already a library named {name}."
+msgstr "Sudah ada pustaka bernama {name}."
+
+#: fission180/manufacture_tools.py
+msgid "Tools are copied into a library of your own (Local)."
+msgstr "Pahat disalin ke pustaka Anda sendiri (Lokal)."
+
+#: fission180/manufacture_tools.py
+msgid "Unknown tool library {key}."
+msgstr "Pustaka pahat {key} tidak dikenal."
+
+#: fission180/manufacture_tools.py
+msgid "{file} could not be read as a tool library: {error}"
+msgstr "{file} tidak dapat dibaca sebagai pustaka pahat: {error}"
+
+#: fission180/manufacture_tools.py
+msgid "{file} holds no tool Fission 180 can read."
+msgstr "{file} tidak berisi pahat yang dapat dibaca Fission 180."
+
+#: fission180/manufacture_tools_ui.py
+msgid "A new library of your own"
+msgstr "Pustaka baru milik Anda sendiri"
+
+#: fission180/manufacture_tools_ui.py
+msgid "A new library of your own from a file (a Fission 180 library, a FreeCAD .fctl library or .fctb tool)"
+msgstr "Pustaka baru milik Anda dari berkas (pustaka Fission 180, pustaka .fctl atau pahat .fctb FreeCAD)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "A new tool of the type on the left, in your own library"
+msgstr "Pahat baru dari jenis di sebelah kiri, di pustaka Anda sendiri"
+
+#: fission180/manufacture_tools_ui.py
+msgid "All types"
+msgstr "Semua jenis"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Aluminum and hard woods"
+msgstr "Aluminium dan kayu keras"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Change the selected tool"
+msgstr "Ubah pahat yang dipilih"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Copied {tool} to {library}."
+msgstr "{tool} disalin ke {library}."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Copy the selected tool into your own library"
+msgstr "Salin pahat yang dipilih ke pustaka Anda sendiri"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Copy To Local"
+msgstr "Salin ke Lokal"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Cutter"
+msgstr "Pemotong"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Cutting Data"
+msgstr "Data Pemotongan"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Delete Library"
+msgstr "Hapus Pustaka"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Delete the library {library} and its {count} tool(s)? Operations that use them keep their own copy."
+msgstr "Hapus pustaka {library} beserta {count} pahat di dalamnya? Operasi yang menggunakannya menyimpan salinannya sendiri."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Delete the selected library of your own"
+msgstr "Hapus pustaka Anda yang dipilih"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Delete the selected tool from your library"
+msgstr "Hapus pahat yang dipilih dari pustaka Anda"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Deleted the library {library}."
+msgstr "Pustaka {library} dihapus."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Deleted {tool}."
+msgstr "{tool} dihapus."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Edit Tool"
+msgstr "Edit Pahat"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Export Tool Library"
+msgstr "Ekspor Pustaka Pahat"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Exported {count} tool(s) to {file}."
+msgstr "{count} pahat diekspor ke {file}."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Fits this operation"
+msgstr "Cocok untuk operasi ini"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Flute Length"
+msgstr "Panjang Flute"
+
+#: fission180/manufacture_tools_ui.py
+#: fission180/prefs_core.py
+#: fission180/properties_ui.py
+#: fission180/simulation_dialogs.py
+msgid "General"
+msgstr "Umum"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Give the selected library of your own another name"
+msgstr "Beri pustaka Anda yang dipilih nama lain"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Give this preset another name"
+msgstr "Beri prasetel ini nama lain"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Hand"
+msgstr "Arah Ulir"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Holder"
+msgstr "Pemegang"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Holder Diameter"
+msgstr "Diameter Pemegang"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Holder Length"
+msgstr "Panjang Pemegang"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Hole making"
+msgstr "Pembuatan lubang"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Import Tool Library"
+msgstr "Impor Pustaka Pahat"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Import..."
+msgstr "Impor..."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Imported {count} tool(s) as the library {library}."
+msgstr "{count} pahat diimpor sebagai pustaka {library}."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Keep the values below as a preset of its own"
+msgstr "Simpan nilai di bawah ini sebagai prasetel tersendiri"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Left hand (G74, spindle reversed)"
+msgstr "Kiri (G74, spindel mundur)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Length Below Holder"
+msgstr "Panjang di Bawah Pemegang"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Millimeters"
+msgstr "Milimeter"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Name of the library"
+msgstr "Nama pustaka"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Neck Diameter"
+msgstr "Diameter Leher"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New Library"
+msgstr "Pustaka Baru"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New name of the library"
+msgstr "Nama baru pustaka"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New Preset"
+msgstr "Prasetel Baru"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New Tool"
+msgstr "Pahat Baru"
+
+#: fission180/manufacture_tools_ui.py
+msgid "New..."
+msgstr "Baru..."
+
+#: fission180/manufacture_tools_ui.py
+msgid "No tool here fits: pick another library on the left, or All types at the top."
+msgstr "Tidak ada pahat yang cocok di sini: pilih pustaka lain di sebelah kiri, atau Semua jenis di bagian atas."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Number of Flutes"
+msgstr "Jumlah Flute"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Overall Length"
+msgstr "Panjang Total"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Post Processor"
+msgstr "Post Processor"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Product ID"
+msgstr "ID Produk"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Read only: copy a tool into a library of your own to change it"
+msgstr "Hanya baca: salin pahat ke pustaka Anda sendiri untuk mengubahnya"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Rename Library"
+msgstr "Ganti Nama Pustaka"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Rename Preset"
+msgstr "Ganti Nama Prasetel"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Renamed {old} to {new}."
+msgstr "Nama {old} diganti menjadi {new}."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Right hand (G84, spindle forward)"
+msgstr "Kanan (G84, spindel maju)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Search (name, diameter...)"
+msgstr "Cari (nama, diameter...)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Select a tool first."
+msgstr "Pilih pahat dahulu."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Select Tool"
+msgstr "Pilih Pahat"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Shaft Diameter"
+msgstr "Diameter Tangkai"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Shoulder Length"
+msgstr "Panjang Bahu"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Simulate checks that the holder (and the shoulder and shaft above the flutes) never goes into the stock: its diameter and the Length Below Holder (Cutter tab) say where it is. Without a diameter the holder is not checked."
+msgstr "Simulasikan memeriksa agar pemegang (serta bahu dan tangkai di atas flute) tidak pernah masuk ke bahan baku: diameternya dan Panjang di Bawah Pemegang (tab Pemotong) menentukan letaknya. Tanpa diameter, pemegang tidak diperiksa."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Starting values for that material from the tool's size (the usual formulas; check your tool maker's table)"
+msgstr "Nilai awal untuk material itu menurut ukuran pahat (rumus yang umum; periksa tabel dari produsen pahat Anda)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Stepdown"
+msgstr "Stepdown"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Suggest"
+msgstr "Sarankan"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Take this preset away"
+msgstr "Hapus prasetel ini"
+
+#: fission180/manufacture_tools_ui.py
+msgid "The sample library cannot be changed: Copy To Local first, then edit the copy."
+msgstr "Pustaka contoh tidak dapat diubah: Salin ke Lokal dahulu, lalu edit salinannya."
+
+#: fission180/manufacture_tools_ui.py
+msgid "The thread the tap cuts, by name; its Pitch is what the machine follows"
+msgstr "Ulir yang dipotong tap, menurut nama; mesin mengikuti nilai Kisar tap itu"
+
+#: fission180/manufacture_tools_ui.py
+msgid "The tool could not be kept: {error}"
+msgstr "Pahat tidak dapat disimpan: {error}"
+
+#: fission180/manufacture_tools_ui.py
+msgid "The tool number the program calls (T1, T2...)."
+msgstr "Nomor pahat yang dipanggil program (T1, T2...)."
+
+#: fission180/manufacture_tools_ui.py
+msgid "The tools this design uses already. More are in the libraries on the left."
+msgstr "Pahat yang sudah digunakan desain ini. Pahat lain ada di pustaka di sebelah kiri."
+
+#: fission180/manufacture_tools_ui.py
+msgid "The values below belong to this one. Operations pick it on their Tool tab"
+msgstr "Nilai di bawah ini milik prasetel ini. Operasi memilihnya di tab Pahat"
+
+#: fission180/manufacture_tools_ui.py
+msgid "This design uses no tools yet: a tool comes here when an operation uses it."
+msgstr "Desain ini belum menggunakan pahat: pahat muncul di sini saat operasi menggunakannya."
+
+#: fission180/manufacture_tools_ui.py
+msgid "This operation cannot cut with a {tool}: pick a {tools}."
+msgstr "Operasi ini tidak dapat memotong dengan {tool}: pilih {tools}."
+
+#: fission180/manufacture_tools_ui.py
+msgid "Tip Diameter"
+msgstr "Diameter Ujung"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Tip Width"
+msgstr "Lebar Ujung"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Tool libraries (*.json *.fctl *.fctb);;All files (*)"
+msgstr "Pustaka pahat (*.json *.fctl *.fctb);;Semua berkas (*)"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Tool libraries (*.json)"
+msgstr "Pustaka pahat (*.json)"
+
+#: fission180/manufacture_tools_ui.py
+#: fission180/manufacture_ui.py
+#: fission180/ribbon_config.py
+msgid "Tool Library"
+msgstr "Pustaka Pahat"
+
+#: fission180/manufacture_tools_ui.py
+#: fission180/sheetmetal_bend_ui.py
+msgid "Values For"
+msgstr "Nilai untuk"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Vendor"
+msgstr "Vendor"
+
+#: fission180/manufacture_tools_ui.py
+msgid "Write the selected library's tools to a file"
+msgstr "Tulis pahat dari pustaka yang dipilih ke berkas"
+
+#: fission180/manufacture_ui.py
+msgid "A page for the machine: the tools, the operations, their times and the stock"
+msgstr "Halaman untuk operator mesin: pahat, operasi, waktunya, dan bahan baku"
+
+#: fission180/manufacture_ui.py
+msgid "A program of the operations of one or more setups, kept in the browser with its post, folder and file: post it again whenever the toolpaths change"
+msgstr "Program berisi operasi dari satu setup atau lebih, disimpan di penjelajah dengan post, folder, dan berkasnya: lakukan post lagi setiap kali lintasan pahat berubah"
+
+#: fission180/manufacture_ui.py
+msgid "Break edges with a chamfer mill"
+msgstr "Tumpulkan tepi dengan chamfer mill"
+
+#: fission180/manufacture_ui.py
+msgid "Clean the inside corners of a 3D shape with a pass along each one"
+msgstr "Bersihkan sudut dalam bentuk 3D dengan satu pass sepanjang setiap sudut"
+
+#: fission180/manufacture_ui.py
+msgid "Clear 3D pockets level by level"
+msgstr "Kosongkan kantong 3D tingkat demi tingkat"
+
+#: fission180/manufacture_ui.py
+msgid "Clear a pocket with curved passes that keep an even load on the tool"
+msgstr "Kosongkan kantong dengan pass melengkung yang menjaga beban pahat tetap merata"
+
+#: fission180/manufacture_ui.py
+msgid "Clear a pocket with passes that follow its outline"
+msgstr "Kosongkan kantong dengan pass yang mengikuti garis luarnya"
+
+#: fission180/manufacture_ui.py
+msgid "Cut along an outline, with holding tabs if wanted"
+msgstr "Potong sepanjang garis luar, dengan tab penahan jika diinginkan"
+
+#: fission180/manufacture_ui.py
+msgid "Drill holes, with pecking if wanted"
+msgstr "Bor lubang, dengan pecking jika diinginkan"
+
+#: fission180/manufacture_ui.py
+msgid "Engrave along edges with a chamfer mill"
+msgstr "Gravir sepanjang tepi dengan chamfer mill"
+
+#: fission180/manufacture_ui.py
+msgid "Every toolpath of {setup} is up to date."
+msgstr "Semua lintasan pahat {setup} sudah terkini."
+
+#: fission180/manufacture_ui.py
+msgid "Finish a 3D shape with parallel passes"
+msgstr "Kerjakan akhir bentuk 3D dengan pass sejajar"
+
+#: fission180/manufacture_ui.py
+msgid "Finish a 3D shape with passes the same distance apart all over its surface"
+msgstr "Kerjakan akhir bentuk 3D dengan pass berjarak sama di seluruh permukaannya"
+
+#: fission180/manufacture_ui.py
+msgid "Finish a round 3D shape along one spiral, without stops"
+msgstr "Kerjakan akhir bentuk 3D bulat sepanjang satu spiral, tanpa berhenti"
+
+#: fission180/manufacture_ui.py
+msgid "Finish a round 3D shape with passes like the spokes of a wheel"
+msgstr "Kerjakan akhir bentuk 3D bulat dengan pass seperti jari-jari roda"
+
+#: fission180/manufacture_ui.py
+msgid "Finish steep walls with passes at constant heights"
+msgstr "Kerjakan akhir dinding curam dengan pass pada ketinggian tetap"
+
+#: fission180/manufacture_ui.py
+msgid "Follow curves with the tool's centre"
+msgstr "Ikuti kurva dengan pusat pahat"
+
+#: fission180/manufacture_ui.py
+msgid "Make the toolpaths that are missing or out of date (of the picked operations, or the active setup)"
+msgstr "Buat lintasan pahat yang belum ada atau kedaluwarsa (dari operasi yang dipilih, atau setup yang aktif)"
+
+#: fission180/manufacture_ui.py
+msgid "Mill a hole to size with a helix"
+msgstr "Frais lubang ke ukurannya dengan heliks"
+
+#: fission180/manufacture_ui.py
+msgid "Mill a round pocket or hole"
+msgstr "Frais kantong atau lubang bulat"
+
+#: fission180/manufacture_ui.py
+msgid "Mill a thread into a hole or onto a boss"
+msgstr "Frais ulir ke dalam lubang atau pada boss"
+
+#: fission180/manufacture_ui.py
+msgid "Mill along the middle of a slot"
+msgstr "Frais sepanjang tengah slot"
+
+#: fission180/manufacture_ui.py
+msgid "Mill the top of the stock flat, down to the top of the part"
+msgstr "Frais bagian atas bahan baku hingga datar, sampai ke sisi atas part"
+
+#: fission180/manufacture_ui.py
+msgid "Open a design first: the Manufacture workspace works on a design."
+msgstr "Buka desain dahulu: ruang kerja Manufaktur bekerja pada desain."
+
+#: fission180/manufacture_ui.py
+msgid "Rough a 3D shape out of the stock in level steps"
+msgstr "Kerjakan kasar bentuk 3D dari bahan baku dalam tingkat-tingkat mendatar"
+
+#: fission180/manufacture_ui.py
+msgid "Say how the part sits on the machine: the origin, the directions and the stock it is cut from"
+msgstr "Tentukan posisi part pada mesin: titik asal, arah, dan bahan baku yang dipotong menjadi part"
+
+#: fission180/manufacture_ui.py
+msgid "The tools of this design, your own libraries and Fission 180's samples"
+msgstr "Pahat dari desain ini, pustaka Anda sendiri, dan contoh Fission 180"
+
+#: fission180/manufacture_ui.py
+msgid "There is no setup yet: SETUP > New Setup."
+msgstr "Belum ada setup: SETUP > Setup Baru."
+
+#: fission180/manufacture_ui.py
+msgid "Watch the tool cut the stock, with the machining time and any rapid move into material"
+msgstr "Lihat pahat memotong bahan baku, beserta waktu pengerjaan dan setiap gerak cepat ke dalam material"
+
+#: fission180/manufacture_ui.py
+msgid "Write the G-code program for your machine's controller"
+msgstr "Tulis program G-code untuk pengontrol mesin Anda"
+
+#: fission180/manufacture_ui.py
+msgid "{n} toolpath failed. {reason}"
+msgid_plural "{n} toolpaths failed. {reason}"
+msgstr[0] "{n} lintasan pahat gagal. {reason}"
+
+#: fission180/manufacture_ui.py
+msgid "{operation} is not available here. {reason}"
+msgstr "{operation} tidak tersedia di sini. {reason}"
+
+#: fission180/manufacture_ui.py
+msgid "{setup} has no operations yet: add one from 2D, 3D or DRILLING."
+msgstr "{setup} belum memiliki operasi: tambahkan dari 2D, 3D, atau PENGEBORAN."

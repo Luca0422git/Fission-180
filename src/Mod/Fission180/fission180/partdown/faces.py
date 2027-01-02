@@ -9,6 +9,7 @@ import re
 
 import FreeCAD as App
 import Part
+from ..i18n import tr, trn
 
 NEAR = 2e-4  # mm: a face lies on a surface of a step
 ON = 1e-3  # mm: a point lies on an edge
@@ -94,7 +95,7 @@ def _is_straight(surface):
 
 def _trace_of(name, traces):
     if traces.get(name) is None:
-        raise FaceError("%s is not a step before this one." % name)
+        raise FaceError(tr("{name} is not a step before this one.", name=name))
     return traces[name]
 
 
@@ -111,14 +112,14 @@ def _surfaces(term, traces):
         parts = _one_of(trace.each, index, term)
     if piece and piece.get("name"):
         if index is not None:
-            raise FaceError("%s has no number of its own for a piece of its sketch." % term["step"])
+            raise FaceError(tr("{step} has no number of its own for a piece of its sketch.", step=term["step"]))
         surfaces = _pieces(trace, piece)
     elif word is None or word in TOWARD or word == "near":
         surfaces = trace.all() if parts is trace.parts else [f for row in parts.values() for f in row]
     elif word in parts:
         surfaces = parts[word]
     else:
-        raise FaceError("%s has no faces called %s." % (term["step"], word))
+        raise FaceError(tr("{step} has no faces called {face}.", step=term["step"], face=word))
     for move in moves:
         surfaces = [moved(f, move) for f in surfaces]
     return surfaces, moves
@@ -129,7 +130,7 @@ def _one_of(rows, index, term):
 
     k = int(values.number(index))
     if not 0 <= k < len(rows):
-        raise FaceError("%s[%d] is not there: there are %d of them." % (term["step"], k, len(rows)))
+        raise FaceError(tr("{step}[{number}] is not there: there are {count} of them.", step=term["step"], number=k, count="%d" % (len(rows),)))
     return rows[k]
 
 
@@ -139,10 +140,10 @@ def moves_of(term, traces):
     for copy in reversed(term.get("copy") or []):
         trace = _trace_of(copy["step"], traces)
         if not trace.moves:
-            raise FaceError("%s has no copies." % copy["step"])
+            raise FaceError(tr("{step} has no copies.", step=copy["step"]))
         rows = trace.moves()
         if copy.get("index") is None and len(rows) > 1:
-            raise FaceError("%s has %d copies: a number behind it says which one." % (copy["step"], len(rows)))
+            raise FaceError(trn("{step} has {n} copy: a number behind it says which one.", "{step} has {n} copies: a number behind it says which one.", len(rows), step=copy["step"]))
         out.append(_one_of(rows, copy.get("index") or 0, copy))
     return out
 
@@ -171,8 +172,8 @@ def _of_term(term, traces, shape):
     if word in TOWARD:
         way, found = TOWARD[word], []
         if turned(way, moves).dot(way) < 1.0 - 1e-6:
-            raise FaceError("%s of a copy that is turned: the file does not say whether that is the %s of the part or of "
-                            "what was copied." % (word, word))  # fmt: skip
+            raise FaceError(tr("{face} of a copy that is turned: the file does not say whether that is the {face} of the part or of "
+                            "what was copied.", face=word))  # fmt: skip
         for name in names:
             looks = flat_way(shape.getElement(name))
             looks = next((old for one, old in trace.looked if lies_on(shape.getElement(name), [one])), looks)
@@ -186,7 +187,7 @@ def _of_term(term, traces, shape):
         spot = Part.Vertex(App.Vector(*(values.number(c) for c in term["near"])))
         names = sorted(names, key=lambda n: shape.getElement(n).distToShape(spot)[0])[:1]
     if not names:
-        raise FaceError("no face of the part is left that is %s." % said(term))
+        raise FaceError(tr("no face of the part is left that is {face}.", face=said(term)))
     return names
 
 
@@ -198,7 +199,7 @@ def _pieces(trace, piece):
         if piece.get("index") in (None, index):
             found += faces
     if not found:
-        raise FaceError("the piece %s of the sketch is not found." % piece["name"])
+        raise FaceError(tr("the piece {piece} of the sketch is not found.", piece=piece["name"]))
     return found
 
 
@@ -248,12 +249,15 @@ def one_flat(terms, traces, shape):
                 and flat_way(shape.getElement(n)).dot(way) > 1 - 1e-9
                 and abs(shape.getElement(n).CenterOfMass.dot(way) - d) < 1e-6]  # fmt: skip
         if len(same) != len(names):
-            raise FaceError("%s means %d faces, and one flat face is needed." % (
-                " + ".join(said(t) for t in terms), len(names)))  # fmt: skip
+            raise FaceError(trn(
+                "{faces} means {n} face, and one flat face is needed.",
+                "{faces} means {n} faces, and one flat face is needed.",
+                len(names), faces=" + ".join(said(t) for t in terms),
+            ))  # fmt: skip
     face = shape.getElement(names[0])
     way = flat_way(face)
     if way is None:
-        raise FaceError("%s is not flat." % " + ".join(said(t) for t in terms))
+        raise FaceError(tr("{faces} is not flat.", faces=" + ".join(said(t) for t in terms)))
     return names[0], face, way
 
 
@@ -263,7 +267,7 @@ def edges(spec, traces, shape):
     # (with a point, `top` is any step that looks up, not the highest alone)
     between = [set(find([dict(t, any=True) for t in terms] if near else terms, traces, shape)) for terms in spec.get("between") or []]
     if not between and not near:
-        raise FaceError("the edges are not named by faces.")
+        raise FaceError(tr("the edges are not named by faces."))
     beside = {}
     for i, face in enumerate(shape.Faces, start=1):
         for edge in face.Edges:
@@ -280,7 +284,7 @@ def edges(spec, traces, shape):
     for word in spec.get("only") or []:
         found = [row for row in found if _is(word, row, shape)]
     if not found:
-        raise FaceError("no edge of the part is left between those faces.")
+        raise FaceError(tr("no edge of the part is left between those faces."))
     if near:
         found = [_nearest(found, near)]
     return [name for name, _edge, _at in found]
@@ -294,7 +298,12 @@ def _nearest(rows, near):
     spot = Part.Vertex(point)
     on = [row for row in rows if type(row[1].Curve).__name__ in ("Line", "Circle") and row[1].distToShape(spot)[0] < ON]
     if len(on) > 1:
-        raise FaceError("the point [%g, %g, %g] lies on more than one edge: at a corner it does not say which." % tuple(point))
+        raise FaceError(
+            tr(
+                "the point [{point}] lies on more than one edge: at a corner it does not say which.",
+                point="%g, %g, %g" % tuple(point),
+            )
+        )
     return on[0] if on else min(rows, key=lambda row: (_middle(row[1]) - point).Length)
 
 
@@ -315,7 +324,7 @@ def _is(word, row, shape):
         return straight and (abs(along.z) > 1 - 1e-6 if word == "vertical" else abs(along.z) < 1e-6)
     if word in ("convex", "concave"):
         return _bulges(edge, [shape.getElement(n) for n in sorted(at)][:2]) == (word == "convex")
-    raise FaceError("edges that are %s are not converted yet." % word)
+    raise FaceError(tr("edges that are {kind} are not converted yet.", kind=word))
 
 
 def _bulges(edge, two):

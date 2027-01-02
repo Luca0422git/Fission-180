@@ -31,6 +31,8 @@ from .mesh_words import NOT_READ
 from . import recognize_core as core
 from . import merge_faces
 
+# no-tr: begin (an AI model reads these words, no person does)
+
 SOFT = 35.0  # degrees: two faces of a mesh meeting at less than this are one round region
 POSITION_TOL = 0.01  # mm: how far a rounded position may be from the measured one
 # (wave 8) faces of a faceted solid beyond which its facets are not read one by one when the
@@ -893,3 +895,4 @@ def _on_line(feature, m):
     axis = tuple(m["axis"])
     off = core.sub(w, core.mul(axis, core.dot(w, axis)))
     return core.norm(off) < 0.05
+# no-tr: end

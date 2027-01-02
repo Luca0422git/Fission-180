@@ -1,0 +1,4843 @@
+# Fission 180 in Chinese (Simplified) (简体中文): sketch.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: zh-CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/curve_pick.py
+msgid "'{typed}' is not a value. Type a number from 0 to 1."
+msgstr "“{typed}”不是有效值。请输入 0 到 1 之间的数字。"
+
+#: fission180/curve_pick.py
+msgid "The distance is a share of the path: type a number from {least} to 1 (1 is all of it)."
+msgstr "距离以路径的比例表示：请输入 {least} 到 1 之间的数字（1 表示整条路径）。"
+
+#: fission180/sketch3d.py
+#: fission180/sketch3d_ui.py
+msgid "3D Sketch: {reason}"
+msgstr "3D 草图：{reason}"
+
+#: fission180/sketch3d.py
+msgid "there is no 3D point {number}"
+msgstr "没有 3D 点 {number}"
+
+#: fission180/sketch3d_constrain.py
+msgid "3D arc {number}"
+msgstr "3D 圆弧 {number}"
+
+#: fission180/sketch3d_constrain.py
+msgid "3D line {number}"
+msgstr "3D 直线 {number}"
+
+#: fission180/sketch3d_constrain.py
+msgid "3D point {number}"
+msgstr "3D 点 {number}"
+
+#: fission180/sketch3d_constrain.py
+msgid "3D spline {number}"
+msgstr "3D 样条曲线 {number}"
+
+#: fission180/sketch3d_constrain.py
+msgid "a constraint takes flat or round faces, straight edges, planes and corners."
+msgstr "约束可用于平整面或圆柱面、直边、平面和角点。"
+
+#: fission180/sketch3d_constrain.py
+msgid "A driven dimension only shows the size: change the ones that set it."
+msgstr "从动尺寸仅显示大小：请更改决定该大小的尺寸。"
+
+#: fission180/sketch3d_constrain.py
+msgid "a sketch line"
+msgstr "草图直线"
+
+#: fission180/sketch3d_constrain.py
+msgid "a sketch point"
+msgstr "草图点"
+
+#: fission180/sketch3d_constrain.py
+msgid "all of {body}"
+msgstr "整个“{body}”"
+
+#: fission180/sketch3d_constrain.py
+msgid "An angle in space is less than 180 deg."
+msgstr "空间中的角度小于 180°。"
+
+#: fission180/sketch3d_constrain.py
+msgid "Curvature: it takes a 3D spline and the 3D line, arc or spline it joins."
+msgstr "曲率：适用于 3D 样条曲线以及与其相接的 3D 直线、圆弧或样条曲线。"
+
+#: fission180/sketch3d_constrain.py
+msgid "Curvature: the two curves have to share an end."
+msgstr "曲率：两条曲线必须共用一个端点。"
+
+#: fission180/sketch3d_constrain.py
+#: fission180/sketch_dimension_tool.py
+msgid "It stays driven: that size is already set by {constraints}."
+msgstr "它仍为从动尺寸：该大小已由{constraints}确定。"
+
+#: fission180/sketch3d_constrain.py
+msgid "only lines can be rounded in 3D."
+msgstr "在 3D 中只能对直线倒圆角。"
+
+#: fission180/sketch3d_constrain.py
+msgid "pick a corner where exactly two 3D lines meet."
+msgstr "请选择恰好有两条 3D 直线相接的拐角。"
+
+#: fission180/sketch3d_constrain.py
+msgid "tangent handle {number}"
+msgstr "相切控制柄 {number}"
+
+#: fission180/sketch3d_constrain.py
+msgid "That size is set by {constraints} already: the new dimension only shows it."
+msgstr "该大小已由{constraints}确定：新尺寸仅显示该值。"
+
+#: fission180/sketch3d_constrain.py
+msgid "the 3D curves could not be rebuilt."
+msgstr "无法重建 3D 曲线。"
+
+#: fission180/sketch3d_constrain.py
+msgid "the centre of 3D arc {number}"
+msgstr "3D 圆弧 {number} 的圆心"
+
+#: fission180/sketch3d_constrain.py
+msgid "the model"
+msgstr "模型"
+
+#: fission180/sketch3d_constrain.py
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_explain_core.py
+msgid "the origin"
+msgstr "原点"
+
+#: fission180/sketch3d_constrain.py
+msgid "The value must be more than 0. To make two things meet use Coincident."
+msgstr "值必须大于 0。要使两个对象相接，请使用“重合”。"
+
+#: fission180/sketch3d_constrain.py
+msgid "the {axis} axis"
+msgstr "{axis} 轴"
+
+#: fission180/sketch3d_constrain.py
+msgid "the {plane} plane"
+msgstr "{plane} 平面"
+
+#: fission180/sketch3d_constrain.py
+msgid "there is nothing there."
+msgstr "该处没有任何对象。"
+
+#: fission180/sketch3d_constrain.py
+msgid "Unfixed."
+msgstr "已取消固定。"
+
+#: fission180/sketch3d_constrain.py
+msgid "what holds the curves"
+msgstr "固定这些曲线的约束"
+
+#: fission180/sketch3d_constrain.py
+msgid "{body} is built on these 3D curves."
+msgstr "“{body}”是基于这些 3D 曲线创建的。"
+
+#: fission180/sketch3d_constrain.py
+msgid "{body} is made after this sketch."
+msgstr "“{body}”是在此草图之后创建的。"
+
+#: fission180/sketch3d_constrain.py
+msgid "{dimension} cannot have that value with {constraints}."
+msgstr "存在{constraints}时，“{dimension}”不能取该值。"
+
+#: fission180/sketch3d_constrain.py
+msgid "{dimension} must be less than 180 deg"
+msgstr "“{dimension}”必须小于 180°"
+
+#: fission180/sketch3d_constrain.py
+msgid "{dimension} must be less than {most} here: the arc has to fit between its two lines."
+msgstr "“{dimension}”在此处必须小于 {most}：圆弧必须能放在其两条直线之间。"
+
+#: fission180/sketch3d_constrain.py
+msgid "{dimension} must be more than 0"
+msgstr "“{dimension}”必须大于 0"
+
+#: fission180/sketch3d_constrain.py
+msgid "{title}: not added, it cannot be met with {constraints}."
+msgstr "{title}：未添加，无法与{constraints}同时满足。"
+
+#: fission180/sketch3d_constrain.py
+msgid "{title}: not added, {constraints} says so already."
+msgstr "{title}：未添加，{constraints}已具有相同作用。"
+
+#: fission180/sketch3d_marks.py
+msgid "Move Dimension"
+msgstr "移动尺寸"
+
+#: fission180/sketch3d_marks.py
+#: fission180/sketch_mode.py
+msgid "Not a value: {typed}"
+msgstr "不是有效值：{typed}"
+
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_explain_core.py
+msgctxt "constraint"
+msgid "Fix"
+msgstr "固定"
+
+#: fission180/sketch3d_solve_core.py
+msgid "held points are in the way"
+msgstr "固定的点造成阻碍"
+
+#: fission180/sketch3d_solve_core.py
+msgid "one of the lines has no length."
+msgstr "其中一条直线没有长度。"
+
+#: fission180/sketch3d_solve_core.py
+msgid "the constraints cannot all be met"
+msgstr "无法同时满足所有约束"
+
+#: fission180/sketch3d_solve_core.py
+msgid "the radius must be less than {most} mm here."
+msgstr "此处的半径必须小于 {most} mm。"
+
+#: fission180/sketch3d_solve_core.py
+msgid "the radius must be more than 0."
+msgstr "半径必须大于 0。"
+
+#: fission180/sketch3d_solve_core.py
+msgid "the two lines run in one line: there is no corner to round."
+msgstr "两条直线位于同一直线上：没有可倒圆的拐角。"
+
+#: fission180/sketch3d_solve_core.py
+msgid "the value of a {dimension} is gone"
+msgstr "“{dimension}”的值已丢失"
+
+#: fission180/sketch3d_solve_core.py
+msgid "{constraint} does not fit what it is on"
+msgstr "“{constraint}”不适用于其所在的对象"
+
+#: fission180/sketch3d_tools.py
+msgid "3D Arc"
+msgstr "3D 圆弧"
+
+#: fission180/sketch3d_tools.py
+msgid "a dimension cannot be 0. To make them meet use Coincident; to line them up, Horizontal/Vertical or Collinear."
+msgstr "尺寸不能为 0。要使它们相接，请使用“重合”；要使它们对齐，请使用“水平/竖直”或“共线”。"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_dimension_tool.py
+#: fission180/sketch_marking.py
+#: fission180/sketch_tools_ui.py
+msgid "Aligned"
+msgstr "对齐"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_tools_ui.py
+msgid "Along X"
+msgstr "沿 X"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_tools_ui.py
+msgid "Along Y"
+msgstr "沿 Y"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_tools_ui.py
+msgid "Along Z"
+msgstr "沿 Z"
+
+#: fission180/sketch3d_tools.py
+msgid "click a line and an arc, two arcs, or a spline and the curve it joins."
+msgstr "单击一条直线和一条圆弧、两条圆弧，或一条样条曲线及与其相接的曲线。"
+
+#: fission180/sketch3d_tools.py
+msgid "click a line, arc or point to dimension."
+msgstr "单击要标注尺寸的直线、圆弧或点。"
+
+#: fission180/sketch3d_tools.py
+msgid "click a line."
+msgstr "单击一条直线。"
+
+#: fission180/sketch3d_tools.py
+msgid "click a point and a 3D line or arc."
+msgstr "单击一个点和一条 3D 直线或圆弧。"
+
+#: fission180/sketch3d_tools.py
+msgid "click a point and a point, curve, plane or face; or a line and a plane or flat face."
+msgstr "单击一个点和另一个点、曲线、平面或面；或者一条直线和一个平面或平整面。"
+
+#: fission180/sketch3d_tools.py
+msgid "click a point or a curve."
+msgstr "单击一个点或一条曲线。"
+
+#: fission180/sketch3d_tools.py
+msgid "click a point the arc goes through, or type its radius."
+msgstr "单击圆弧通过的点，或输入其半径。"
+
+#: fission180/sketch3d_tools.py
+msgid "click a spline and the line, arc or spline it joins."
+msgstr "单击一条样条曲线及与其相接的直线、圆弧或样条曲线。"
+
+#: fission180/sketch3d_tools.py
+msgid "click the corner where two lines meet."
+msgstr "单击两条直线相接的拐角。"
+
+#: fission180/sketch3d_tools.py
+msgid "click the end of the arc (on the {plane})."
+msgstr "单击圆弧的终点（在{plane}上）。"
+
+#: fission180/sketch3d_tools.py
+msgid "click the first point, line or arc."
+msgstr "单击第一个点、直线或圆弧。"
+
+#: fission180/sketch3d_tools.py
+msgid "click the line or plane between them."
+msgstr "单击它们之间的直线或平面。"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "click the one that mirrors it."
+msgstr "单击与其对称的对象。"
+
+#: fission180/sketch3d_tools.py
+msgid "click the second one."
+msgstr "单击第二个对象。"
+
+#: fission180/sketch3d_tools.py
+msgid "click the second point, line, plane or face."
+msgstr "单击第二个点、直线、平面或面。"
+
+#: fission180/sketch3d_tools.py
+msgid "click the start of the arc (on the {plane}, or a point or curve)."
+msgstr "单击圆弧的起点（在{plane}上，或某个点或曲线上）。"
+
+#: fission180/sketch3d_tools.py
+msgid "click two 3D lines, or two arcs or circles."
+msgstr "单击两条 3D 直线，或两个圆弧或圆。"
+
+#: fission180/sketch3d_tools.py
+msgid "click two arcs or circles."
+msgstr "单击两个圆弧或圆。"
+
+#: fission180/sketch3d_tools.py
+msgid "click two curves."
+msgstr "单击两条曲线。"
+
+#: fission180/sketch3d_tools.py
+msgid "click two lines, or a line and a plane or flat face."
+msgstr "单击两条直线，或一条直线和一个平面或平整面。"
+
+#: fission180/sketch3d_tools.py
+msgid "click two lines."
+msgstr "单击两条直线。"
+
+#: fission180/sketch3d_tools.py
+msgid "Coincident: that is one and the same point."
+msgstr "重合：这是同一个点。"
+
+#: fission180/sketch3d_tools.py
+msgid "Equal: both have to be 3D curves (dimension it to match a flat one)."
+msgstr "相等：两者都必须是 3D 曲线（要与平面曲线一致，请标注尺寸）。"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on a line"
+msgstr "适用于一条直线"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on a line and an arc, two arcs, or a spline and the curve it joins"
+msgstr "适用于一条直线和一条圆弧、两条圆弧，或一条样条曲线及与其相接的曲线"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on a point and a 3D line or arc"
+msgstr "适用于一个点和一条 3D 直线或圆弧"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on a point and a point, curve, plane or face; or a line and a plane or flat face"
+msgstr "适用于一个点和另一个点、曲线、平面或面；或者一条直线和一个平面或平整面"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on a point or a curve"
+msgstr "适用于一个点或一条曲线"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "it works on a spline and the line, arc or spline it joins"
+msgstr "适用于一条样条曲线及与其相接的直线、圆弧或样条曲线"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on two 3D lines, or two arcs or circles"
+msgstr "适用于两条 3D 直线，或两个圆弧或圆"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on two arcs or circles"
+msgstr "适用于两个圆弧或圆"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two curves"
+msgstr "适用于两条曲线"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two lines"
+msgstr "适用于两条直线"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on two lines, or a line and a plane or flat face"
+msgstr "适用于两条直线，或一条直线和一个平面或平整面"
+
+#: fission180/sketch3d_tools.py
+msgid "it works on two points, lines or arcs, then the line or plane between them"
+msgstr "适用于两个点、两条直线或两条圆弧，然后是它们之间的直线或平面"
+
+#: fission180/sketch3d_tools.py
+msgid "Midpoint: the line has to be a 3D line."
+msgstr "中点：直线必须是 3D 直线。"
+
+#: fission180/sketch3d_tools.py
+msgid "move to size it or type the radius; click or Enter makes it."
+msgstr "移动以调整大小，或输入半径；单击或按 Enter 创建。"
+
+#: fission180/sketch3d_tools.py
+msgid "one of the two has to be a 3D curve."
+msgstr "两者之一必须是 3D 曲线。"
+
+#: fission180/sketch3d_tools.py
+msgid "pick a point to measure to a round face."
+msgstr "要测量到圆柱面，请选择一个点。"
+
+#: fission180/sketch3d_tools.py
+msgid "Right-click: Aligned or along X, Y, Z."
+msgstr "右键单击：对齐或沿 X、Y、Z。"
+
+#: fission180/sketch3d_tools.py
+msgid "Symmetry: both lines have to be 3D lines."
+msgstr "对称：两条直线都必须是 3D 直线。"
+
+#: fission180/sketch3d_tools.py
+msgid "Symmetry: one of the two has to be a 3D curve or point."
+msgstr "对称：两者之一必须是 3D 曲线或点。"
+
+#: fission180/sketch3d_tools.py
+msgid "Tangent: a spline can be tangent where it starts or ends on the curve."
+msgstr "相切：样条曲线只能在其位于曲线上的起点或终点处相切。"
+
+#: fission180/sketch3d_tools.py
+msgid "Tangent: two arcs can be tangent where they share an end."
+msgstr "相切：两条圆弧可在其共用端点处相切。"
+
+#: fission180/sketch3d_tools.py
+msgid "that could not be done. Nothing was changed."
+msgstr "无法完成该操作。未做任何更改。"
+
+#: fission180/sketch3d_tools.py
+msgid "that is a face"
+msgstr "这是一个面"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "that is a line"
+msgstr "这是一条直线"
+
+#: fission180/sketch3d_tools.py
+msgid "that is a plane"
+msgstr "这是一个平面"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "that is a point"
+msgstr "这是一个点"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "that is a spline"
+msgstr "这是一条样条曲线"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "that is an arc"
+msgstr "这是一条圆弧"
+
+#: fission180/sketch3d_tools.py
+msgid "the arc could not be made. Nothing was added."
+msgstr "无法创建圆弧。未添加任何对象。"
+
+#: fission180/sketch3d_tools.py
+msgid "the radius must be at least {least} mm here."
+msgstr "此处的半径必须至少为 {least} mm。"
+
+#: fission180/sketch3d_tools.py
+msgid "these three points are on one line: click beside it."
+msgstr "这三个点位于同一直线上：请单击直线以外的位置。"
+
+#: fission180/sketch3d_tools.py
+msgid "{direction}: pick a 3D line or two points first."
+msgstr "{direction}：请先选择一条 3D 直线或两个点。"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_dimension_tool.py
+msgid "{size}: click to place it, or click a second thing."
+msgstr "{size}：单击以放置，或单击第二个对象。"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_dimension_tool.py
+msgid "{size}: click to place it."
+msgstr "{size}：单击以放置。"
+
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_dimension_tool.py
+#: fission180/sketch_explain_core.py
+msgid "{value} deg"
+msgstr "{value}°"
+
+#: fission180/sketch3d_ui.py
+msgid "3D Line"
+msgstr "3D 直线"
+
+#: fission180/sketch3d_ui.py
+msgid "3D Sketch off: the sketch tools draw on the sketch plane."
+msgstr "3D 草图已关闭：草图工具在草图平面上绘制。"
+
+#: fission180/sketch3d_ui.py
+msgid "3D Sketch: Line, Fit Point Spline and 3-Point Arc now draw in 3D (click the manipulator's planes to draw on another plane; click a 3D point to move it with the arrows; Sketch Dimension, the constraints and Fillet work on 3D curves; Delete deletes what is picked)."
+msgstr "3D 草图：“直线”、“拟合点样条曲线”和“三点圆弧”现在以 3D 方式绘制（单击操纵器的平面可在其他平面上绘制；单击 3D 点可用箭头移动它；“草图尺寸”、约束和“圆角”可用于 3D 曲线；按 Del 删除所选对象）。"
+
+#: fission180/sketch3d_ui.py
+msgid "3D Sketch: the constraints and dimensions hold this point where it is (delete one, or change a dimension, to move it)."
+msgstr "3D 草图：约束和尺寸将此点固定在当前位置（要移动它，请删除其中一个约束或更改尺寸）。"
+
+#: fission180/sketch3d_ui.py
+msgid "3D Spline"
+msgstr "3D 样条曲线"
+
+#: fission180/sketch3d_ui.py
+#: fission180/sketch_mode.py
+msgid "A driven dimension only shows the size: change the dimensions that set it."
+msgstr "从动尺寸仅显示大小：请更改决定该大小的尺寸。"
+
+#: fission180/sketch3d_ui.py
+msgid "A smooth curve through the points you click (in 3D while 3D Sketch is on in the palette); Enter makes it"
+msgstr "通过所单击各点的平滑曲线（选项板中的“3D 草图”打开时为 3D）；按 Enter 创建"
+
+#: fission180/sketch3d_ui.py
+msgid "An arc through three points: click its two ends, then a point it goes through (in 3D while 3D Sketch is on in the palette)"
+msgstr "通过三个点的圆弧：单击其两个端点，然后单击它通过的点（选项板中的“3D 草图”打开时为 3D）"
+
+#: fission180/sketch3d_ui.py
+msgid "click more points, Enter to make the spline, Esc to drop it."
+msgstr "单击更多点，按 Enter 创建样条曲线，按 Esc 放弃。"
+
+#: fission180/sketch3d_ui.py
+msgid "click the next point (on the {plane}); Enter or Esc ends."
+msgstr "单击下一个点（在{plane}上）；按 Enter 或 Esc 结束。"
+
+#: fission180/sketch3d_ui.py
+msgid "click the spline's points (on the {plane}, or corners); Enter makes it."
+msgstr "单击样条曲线的点（在{plane}上，或角点）；按 Enter 创建。"
+
+#: fission180/sketch3d_ui.py
+msgid "click the start point (on the {plane}, or a point or curve); the manipulator's planes change the plane, its balls turn it."
+msgstr "单击起点（在{plane}上，或某个点或曲线上）；操纵器的平面用于更改平面，圆球用于转动平面。"
+
+#: fission180/sketch3d_ui.py
+msgid "Delete 3D Arc"
+msgstr "删除 3D 圆弧"
+
+#: fission180/sketch3d_ui.py
+msgid "Delete 3D Line"
+msgstr "删除 3D 直线"
+
+#: fission180/sketch3d_ui.py
+msgid "Delete 3D Point"
+msgstr "删除 3D 点"
+
+#: fission180/sketch3d_ui.py
+msgid "Delete 3D Spline"
+msgstr "删除 3D 样条曲线"
+
+#: fission180/sketch3d_ui.py
+msgid "Delete Constraint"
+msgstr "删除约束"
+
+#: fission180/sketch3d_ui.py
+msgid "Delete Dimension"
+msgstr "删除尺寸"
+
+#: fission180/sketch3d_ui.py
+msgid "Delete Tangent Handle"
+msgstr "删除相切控制柄"
+
+#: fission180/sketch3d_ui.py
+msgid "Move 3D Point"
+msgstr "移动 3D 点"
+
+#: fission180/sketch3d_ui.py
+#: fission180/sketch_spline_handle_ui.py
+msgid "Tangent Handle"
+msgstr "相切控制柄"
+
+#: fission180/sketch3d_ui.py
+msgid "turned XY plane"
+msgstr "转动后的 XY 平面"
+
+#: fission180/sketch3d_ui.py
+msgid "turned YZ plane"
+msgstr "转动后的 YZ 平面"
+
+#: fission180/sketch3d_ui.py
+msgid "turned ZX plane"
+msgstr "转动后的 ZX 平面"
+
+#: fission180/sketch3d_ui.py
+msgid "ZX plane"
+msgstr "ZX 平面"
+
+#: fission180/sketch_arc_middle.py
+msgid "Update midpoints"
+msgstr "更新中点"
+
+#: fission180/sketch_auto_project.py
+msgid "A size or tie went with an edge of the part that is gone: what was placed by it stays where it was. Edit the sketch and give the size again."
+msgid_plural "{n} sizes or ties went with an edge of the part that is gone: what was placed by them stays where it was. Edit the sketch and give the size again."
+msgstr[0] "有 {n} 个尺寸或约束因零件上的参照边不存在而随之消失：由其定位的对象保持原位。请编辑草图并重新标注尺寸。"
+
+#: fission180/sketch_autoconstrain.py
+#: fission180/sketch_constrain_tools.py
+msgid "a curve"
+msgstr "曲线"
+
+#: fission180/sketch_autoconstrain.py
+msgid "nothing was found to add"
+msgstr "未找到可添加的内容"
+
+#: fission180/sketch_autoconstrain.py
+msgid "the datum is a point of the sketch or its origin"
+msgstr "基准是草图中的一个点或其原点"
+
+#: fission180/sketch_autoconstrain.py
+msgid "the sketch does not solve with this result"
+msgstr "使用此结果时草图无法求解"
+
+#: fission180/sketch_autoconstrain.py
+msgid "the sketch is empty: draw something first"
+msgstr "草图为空：请先绘制内容"
+
+#: fission180/sketch_autoconstrain.py
+msgid "the sketch is fully constrained already: nothing is missing"
+msgstr "草图已完全约束：没有缺少的内容"
+
+#: fission180/sketch_autoconstrain.py
+msgid "the sketch's own constraints do not fit together: fix those shown in red first"
+msgstr "草图自身的约束相互冲突：请先修正以红色显示的约束"
+
+#: fission180/sketch_autoconstrain.py
+msgid "the tolerance goes from 0 to {most} mm"
+msgstr "公差范围为 0 到 {most} mm"
+
+#: fission180/sketch_autoconstrain_core.py
+msgid "Fully constrained."
+msgstr "已完全约束。"
+
+#: fission180/sketch_autoconstrain_core.py
+msgid "Measured from the datum"
+msgstr "从基准测量"
+
+#: fission180/sketch_autoconstrain_core.py
+msgid "Sizes, then places"
+msgstr "先大小，后位置"
+
+#: fission180/sketch_autoconstrain_core.py
+msgid "{n} way to move left."
+msgid_plural "{n} ways to move left."
+msgstr[0] "剩余 {n} 个自由度。"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "AUTOCONSTRAIN"
+msgstr "自动约束"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "AutoConstrain: {constraints} added."
+msgstr "自动约束：已添加{constraints}。"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "click a point of the sketch to measure from it."
+msgstr "单击草图中的一个点作为测量基准。"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Curves may move by up to the tolerance: nearly level lines become level, ends that nearly meet are joined"
+msgstr "曲线可在公差范围内移动：接近水平的直线变为水平，几乎相接的端点会连接起来"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Find the constraints and dimensions a sketch still misses: choose a result, see it drawn, OK"
+msgstr "查找草图仍缺少的约束和尺寸：选择结果，查看绘制效果，然后单击“确定”"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Fix splines and ellipses in place"
+msgstr "将样条曲线和椭圆固定在原位"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "a curve that cannot move"
+msgid "fixed"
+msgstr "固定"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Give it a size, or Fix it."
+msgstr "请为其标注尺寸，或将其固定。"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Give the sketch the constraints and dimensions it misses, then close it"
+msgstr "为草图添加缺少的约束和尺寸，然后将其关闭"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "a line that is horizontal"
+msgid "level"
+msgstr "水平"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Modify Geometry"
+msgstr "修改几何"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "no result could be worked out ({reason})"
+msgstr "无法计算出结果（{reason}）"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Nothing is in the sketch until OK."
+msgstr "单击“确定”之前，不会向草图添加任何内容。"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "nothing to add"
+msgstr "没有可添加的内容"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "nothing to add."
+msgstr "没有可添加的内容。"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "OK (or Enter) adds the lit result; a click on a point makes it the datum."
+msgstr "单击“确定”（或按 Enter）添加亮显的结果；单击一个点可将其设为基准。"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Origin (click a point to change it)"
+msgstr "原点（单击一个点可更改）"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "a line"
+msgid "parallel"
+msgstr "平行"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Point at {x}, {y}"
+msgstr "位于 {x}, {y} 的点"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Sizes hold a spline's ends, not its middle, and nothing of an imported ellipse without axes. Ticked, such a curve is fixed where it is; Fix/Unfix frees it again"
+msgstr "尺寸只能固定样条曲线的端点，不能固定其中间部分，对导入的无轴椭圆则完全不起作用。勾选后，此类曲线会固定在原位；使用“固定/取消固定”可将其解除"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "two lines at a right angle"
+msgid "square"
+msgstr "垂直"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Still free: {curves}."
+msgstr "仍可自由移动：{curves}。"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "short for symmetric"
+msgid "sym"
+msgstr "对称"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "a curve"
+msgid "tangent"
+msgstr "相切"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "the sketch changed meanwhile: these are the results for it now."
+msgstr "草图在此期间已更改：以下是针对当前草图的结果。"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "The sketch is finished: {reason}."
+msgstr "草图已完成：{reason}。"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "The sketch is fully constrained."
+msgstr "草图已完全约束。"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "This is a big sketch: the search stopped before the end."
+msgstr "此草图较大：搜索在完成前已停止。"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgctxt "a line that is vertical"
+msgid "upright"
+msgstr "竖直"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Where places are measured from. Click a point of the sketch to change it."
+msgstr "测量位置所用的基准。单击草图中的点可更改。"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "{n} curve moves a little (drawn blue)."
+msgid_plural "{n} curves move a little (drawn blue)."
+msgstr[0] "{n} 条曲线会稍微移动（以蓝色绘制）。"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "{n} end nearly meets"
+msgid_plural "{n} ends nearly meet"
+msgstr[0] "{n} 个端点几乎相接"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "{n} line is nearly level or upright"
+msgid_plural "{n} lines are nearly level or upright"
+msgstr[0] "{n} 条直线接近水平或竖直"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "{problem}: tick Modify Geometry to put that right."
+msgstr "{problem}：勾选“修改几何”可进行修正。"
+
+#: fission180/sketch_autoconstrain_ui.py
+msgid "{reason}. The sketch is as it was."
+msgstr "{reason}。草图保持不变。"
+
+#: fission180/sketch_build.py
+msgid "the conic's control points could not be shown"
+msgstr "无法显示圆锥曲线的控制点"
+
+#: fission180/sketch_build.py
+msgid "the edge has no length"
+msgstr "该边没有长度"
+
+#: fission180/sketch_build.py
+msgid "the slot is too short for its width"
+msgstr "槽口对于其宽度过短"
+
+#: fission180/sketch_chamfer_core.py
+msgid "A line has no length."
+msgstr "有一条直线没有长度。"
+
+#: fission180/sketch_chamfer_core.py
+msgid "At that angle the chamfer misses the arc: change the angle."
+msgstr "使用该角度时，倒角不会与圆弧相交：请更改角度。"
+
+#: fission180/sketch_chamfer_core.py
+msgid "Click the line on the side that stays."
+msgstr "请单击直线上要保留的一侧。"
+
+#: fission180/sketch_chamfer_core.py
+msgid "Click the lines on the side that stays."
+msgstr "请单击直线上要保留的一侧。"
+
+#: fission180/sketch_chamfer_core.py
+msgid "Distance and angle"
+msgstr "距离和角度"
+
+#: fission180/sketch_chamfer_core.py
+msgid "Equal distance"
+msgstr "等距离"
+
+#: fission180/sketch_chamfer_core.py
+msgid "That line and arc make no corner: they do not meet."
+msgstr "该直线与圆弧不构成拐角：它们不相接。"
+
+#: fission180/sketch_chamfer_core.py
+#: fission180/sketch_chamfer_tool.py
+msgid "The angle must be between 0 and 180 degrees."
+msgstr "角度必须在 0° 到 180° 之间。"
+
+#: fission180/sketch_chamfer_core.py
+msgid "The angle must be between 0 and {most} degrees here."
+msgstr "此处的角度必须在 0° 到 {most}° 之间。"
+
+#: fission180/sketch_chamfer_core.py
+msgid "The arc has no size."
+msgstr "圆弧没有大小。"
+
+#: fission180/sketch_chamfer_core.py
+msgid "The chamfer is longer than the arc: make it smaller."
+msgstr "倒角比圆弧长：请将其减小。"
+
+#: fission180/sketch_chamfer_core.py
+msgid "The chamfer is longer than the first line: make it smaller."
+msgstr "倒角比第一条直线长：请将其减小。"
+
+#: fission180/sketch_chamfer_core.py
+msgid "The chamfer is longer than the line: make it smaller."
+msgstr "倒角比直线长：请将其减小。"
+
+#: fission180/sketch_chamfer_core.py
+msgid "The chamfer is longer than the second line: make it smaller."
+msgstr "倒角比第二条直线长：请将其减小。"
+
+#: fission180/sketch_chamfer_core.py
+msgid "The distance on the arc is more than the arc's diameter."
+msgstr "圆弧上的距离大于圆弧的直径。"
+
+#: fission180/sketch_chamfer_core.py
+msgid "The line and the arc run on smoothly there: there is no corner."
+msgstr "直线与圆弧在该处平滑相接：没有拐角。"
+
+#: fission180/sketch_chamfer_core.py
+msgid "The second distance must be more than 0."
+msgstr "第二个距离必须大于 0。"
+
+#: fission180/sketch_chamfer_core.py
+msgid "Those lines are parallel: they make no corner."
+msgstr "这些直线相互平行：不构成拐角。"
+
+#: fission180/sketch_chamfer_core.py
+msgid "Those lines make no corner."
+msgstr "这些直线不构成拐角。"
+
+#: fission180/sketch_chamfer_core.py
+msgid "Two distances"
+msgstr "两个距离"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "a chamfer needs a line: pick a line and an arc."
+msgstr "倒角需要直线：请选择一条直线和一条圆弧。"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "CHAMFER"
+msgstr "倒角"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "Chamfer: {notes}."
+msgstr "倒角：{notes}。"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "Click a corner (or its two lines) in the sketch; a click on the picked one drops it"
+msgstr "在草图中单击一个拐角（或其两条直线）；单击已选的拐角可取消选择"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "click a corner where two lines meet, or a line."
+msgstr "单击两条直线相接的拐角，或单击一条直线。"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "click the corner to cut first."
+msgstr "请先单击要倒角的拐角。"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "Corner"
+msgstr "拐角"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "Equal distance: one distance on both curves. Distance and angle: a distance and the angle to the first curve. Two distances: one on each curve."
+msgstr "等距离：两条曲线使用同一距离。距离和角度：一个距离以及与第一条曲线的夹角。两个距离：每条曲线各一个。"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "How far it cuts back the second curve (or drag its arrow)"
+msgstr "在第二条曲线上切去的距离（或拖动其箭头）"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "How far the chamfer cuts back (or drag the arrow)"
+msgstr "倒角切去的距离（或拖动箭头）"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "more than two lines meet there: click the two lines."
+msgstr "该处相接的直线超过两条：请单击其中两条直线。"
+
+#: fission180/sketch_chamfer_tool.py
+#: fission180/sketch_fillet_tool.py
+msgid "Next: the second curve of the corner."
+msgstr "下一步：拐角的第二条曲线。"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "The angle between the first curve and the chamfer"
+msgstr "第一条曲线与倒角之间的角度"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "the chamfer does not fit."
+msgstr "此处放不下该倒角。"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "the sketch did not take the chamfer (the report says why)."
+msgstr "草图未接受此倒角（原因见报告）。"
+
+#: fission180/sketch_chamfer_tool.py
+#: fission180/sketch_draw.py
+#: fission180/sketch_field_names.py
+msgid "The value must be more than 0."
+msgstr "值必须大于 0。"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "{kind}: click a corner, or its two lines; OK when it is right."
+msgstr "{kind}：单击一个拐角，或其两条直线；无误后单击“确定”。"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "{kind}: click the second line (or arc)."
+msgstr "{kind}：单击第二条直线（或圆弧）。"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "{kind}: drag the arrow or type the distance, Tab, the angle; OK or Enter."
+msgstr "{kind}：拖动箭头，或依次输入距离、Tab、角度；单击“确定”或按 Enter。"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "{kind}: drag the arrow or type the distance; OK or Enter makes it."
+msgstr "{kind}：拖动箭头或输入距离；单击“确定”或按 Enter 创建。"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "{kind}: drag the arrows or type the distances (Tab: the next); OK or Enter."
+msgstr "{kind}：拖动箭头或输入距离（Tab：下一个）；单击“确定”或按 Enter。"
+
+#: fission180/sketch_chamfer_tool.py
+msgid "{kind}: {note} (OK or Enter makes it)."
+msgstr "{kind}：{note}（单击“确定”或按 Enter 创建）。"
+
+#: fission180/sketch_chamfer_ui.py
+msgid "Cut a corner off with a straight line: pick the Chamfer Type, click the corner (or its two lines), then drag the arrows or type the values; OK"
+msgstr "用直线切去拐角：选择“倒角类型”，单击拐角（或其两条直线），然后拖动箭头或输入值；单击“确定”"
+
+#: fission180/sketch_check.py
+msgid "Finish this chain of lines (the Line tool stays on)"
+msgstr "完成这条直线链（“直线”工具保持打开）"
+
+#: fission180/sketch_check.py
+msgid "Finish this spline (the tool stays on)"
+msgstr "完成这条样条曲线（工具保持打开）"
+
+#: fission180/sketch_constrain_tools.py
+msgid "({added} of {count} added.)"
+msgstr "（已添加 {added} 个，共 {count} 个。）"
+
+#: fission180/sketch_constrain_tools.py
+msgid "({n} fixed.)"
+msgid_plural "({n} fixed.)"
+msgstr[0] "（已固定 {n} 个。）"
+
+#: fission180/sketch_constrain_tools.py
+msgid "a circle"
+msgstr "一个圆"
+
+#: fission180/sketch_constrain_tools.py
+msgid "a conic curve"
+msgstr "一条圆锥曲线"
+
+#: fission180/sketch_constrain_tools.py
+msgid "a line"
+msgstr "一条直线"
+
+#: fission180/sketch_constrain_tools.py
+msgid "a line and a circle have no size to share: click another circle or arc."
+msgstr "直线和圆没有可共用的大小：请单击另一个圆或圆弧。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "a line and a circle have no size to share: click another line."
+msgstr "直线和圆没有可共用的大小：请单击另一条直线。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "a point"
+msgstr "一个点"
+
+#: fission180/sketch_constrain_tools.py
+msgid "a point is picked: click the second point to line up with it."
+msgstr "已选择一个点：请单击要与其对齐的第二个点。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "a projected line follows the part and cannot be turned. Click a sketch line."
+msgstr "投影的直线跟随零件，无法转动。请单击草图直线。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "a spline"
+msgstr "一条样条曲线"
+
+#: fission180/sketch_constrain_tools.py
+msgid "an ellipse"
+msgstr "一个椭圆"
+
+#: fission180/sketch_constrain_tools.py
+msgid "an elliptical arc"
+msgstr "一条椭圆弧"
+
+#: fission180/sketch_constrain_tools.py
+msgid "both are fixed (an axis, the origin or projected geometry): neither can move"
+msgstr "两者均已固定（轴、原点或投影的几何）：都无法移动"
+
+#: fission180/sketch_constrain_tools.py
+msgid "both points belong to {curve}: it would shrink to nothing."
+msgstr "两个点都属于{curve}：该曲线会缩小至消失。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a circle, arc or ellipse."
+msgstr "单击一个圆、圆弧或椭圆。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a curve or point to fix it where it is (a fixed one: to free it)."
+msgstr "单击曲线或点以将其固定在原位（单击已固定的对象可取消固定）。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a line, circle or arc."
+msgstr "单击一条直线、圆或圆弧。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a line, or a point and then a second point."
+msgstr "单击一条直线，或单击一个点，然后单击第二个点。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a point, then the line or arc whose middle it goes to."
+msgstr "单击一个点，然后单击直线或圆弧，该点将置于其中点。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a point, then the point or curve it goes onto."
+msgstr "单击一个点，然后单击它要重合到的点或曲线。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click a spline, then the curve it joins."
+msgstr "单击一条样条曲线，然后单击与其相接的曲线。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the curve joined to it."
+msgstr "单击与其相接的曲线。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the curve to touch it."
+msgstr "单击要与其相切的曲线。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the first curve."
+msgstr "单击第一条曲线。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the first line or curve."
+msgstr "单击第一条直线或曲线。"
+
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_draw_tools.py
+msgid "click the first line."
+msgstr "单击第一条直线。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the first point, line, circle or arc."
+msgstr "单击第一个点、直线、圆或圆弧。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the line or arc whose middle the point goes to."
+msgstr "单击直线或圆弧，该点将置于其中点。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the line to bring onto it."
+msgstr "单击要与其共线的直线。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the LINE to mirror about (a construction line or an axis)."
+msgstr "单击作为对称轴的直线（构造线或坐标轴）。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the line to mirror about."
+msgstr "单击作为对称轴的直线。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the line to turn."
+msgstr "单击要转动的直线。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the one to make the same size."
+msgstr "单击要设为相同大小的对象。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the one to share its centre."
+msgstr "单击要与其共用中心的对象。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the other one."
+msgstr "单击另一个对象。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the point or curve it goes onto."
+msgstr "单击该点要重合到的点或曲线。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the point to line up with it."
+msgstr "单击要与其对齐的点。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the point to put at its middle."
+msgstr "单击要放到其中点的点。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the point to put on that curve."
+msgstr "单击要放到该曲线上的点。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "click the spline joined to it."
+msgstr "单击与其相接的样条曲线。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Coincident works on a point and another point or a curve: what was selected does not fit."
+msgstr "“重合”适用于一个点和另一个点或曲线：所选对象不符合要求。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Collinear works on two lines: what was selected does not fit."
+msgstr "“共线”适用于两条直线：所选对象不符合要求。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Concentric works on two circles, arcs or ellipses: what was selected does not fit."
+msgstr "“同心”适用于两个圆、圆弧或椭圆：所选对象不符合要求。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Curvature works on a spline and the line, arc or spline it joins: what was selected does not fit."
+msgstr "“曲率”适用于一条样条曲线及与其相接的直线、圆弧或样条曲线：所选对象不符合要求。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Curvature: FreeCAD's sketch solver has no curvature (G2) constraint for a spline and a line (a spline of three control points cannot flatten at its end), so the two are made tangent (G1). A spline and a line join with matching curvature."
+msgstr "曲率：FreeCAD 的草图求解器没有适用于样条曲线与直线的曲率（G2）约束（只有三个控制点的样条曲线无法在端部变平），因此将两者设为相切（G1）。样条曲线与直线相接时可达到曲率匹配。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Curvature: FreeCAD's sketch solver has no curvature (G2) constraint for a spline and an arc, so the two are made tangent (G1). A spline and a line join with matching curvature."
+msgstr "曲率：FreeCAD 的草图求解器没有适用于样条曲线与圆弧的曲率（G2）约束，因此将两者设为相切（G1）。样条曲线与直线相接时可达到曲率匹配。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Curvature: FreeCAD's sketch solver has no curvature (G2) constraint for a spline and another spline, so the two are made tangent (G1). A spline and a line join with matching curvature."
+msgstr "曲率：FreeCAD 的草图求解器没有适用于两条样条曲线的曲率（G2）约束，因此将两者设为相切（G1）。样条曲线与直线相接时可达到曲率匹配。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Equal works on two lines, or two circles or arcs: what was selected does not fit."
+msgstr "“相等”适用于两条直线，或两个圆或圆弧：所选对象不符合要求。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Fix/Unfix works on curves and points of this sketch: what was selected does not fit."
+msgstr "“固定/取消固定”适用于此草图的曲线和点：所选对象不符合要求。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Fix/Unfix: {curve} cannot be fixed: {reason}"
+msgstr "固定/取消固定：无法固定{curve}：{reason}"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Fix/Unfix: {curve} freed (no longer fixed)."
+msgstr "固定/取消固定：已取消固定{curve}。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Fix/Unfix: {fixed} fixed ({n} was fixed already)."
+msgid_plural "Fix/Unfix: {fixed} fixed ({n} were fixed already)."
+msgstr[0] "固定/取消固定：已固定 {fixed} 个（另有 {n} 个此前已固定）。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Fix/Unfix: {n} thing freed (no longer fixed)."
+msgid_plural "Fix/Unfix: {n} things freed (no longer fixed)."
+msgstr[0] "固定/取消固定：已取消固定 {n} 个对象。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Horizontal/Vertical works on a line, or two points: what was selected does not fit."
+msgstr "“水平/竖直”适用于一条直线，或两个点：所选对象不符合要求。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Horizontal/Vertical: the points are nearer to horizontal, but that does not fit (it conflicts with {culprits}): made vertical instead. Undo if that is not what you want."
+msgstr "水平/竖直：两点更接近水平，但无法设为水平（与{culprits}冲突）：已改为竖直。如果这不是所需的结果，请撤销。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Horizontal/Vertical: the points are nearer to horizontal, but that does not fit: made vertical instead. Undo if that is not what you want."
+msgstr "水平/竖直：两点更接近水平，但无法设为水平：已改为竖直。如果这不是所需的结果，请撤销。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Horizontal/Vertical: the points are nearer to vertical, but that does not fit (it conflicts with {culprits}): made horizontal instead. Undo if that is not what you want."
+msgstr "水平/竖直：两点更接近竖直，但无法设为竖直（与{culprits}冲突）：已改为水平。如果这不是所需的结果，请撤销。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Horizontal/Vertical: the points are nearer to vertical, but that does not fit: made horizontal instead. Undo if that is not what you want."
+msgstr "水平/竖直：两点更接近竖直，但无法设为竖直：已改为水平。如果这不是所需的结果，请撤销。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on a line, or two points"
+msgstr "适用于一条直线，或两个点"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on a point and a line or arc"
+msgstr "适用于一个点和一条直线或圆弧"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on a point and another point or a curve"
+msgstr "适用于一个点和另一个点或曲线"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on curves and points of this sketch"
+msgstr "适用于此草图的曲线和点"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two circles, arcs or ellipses"
+msgstr "适用于两个圆、圆弧或椭圆"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two curves (at least one of them a circle, arc, ellipse or spline)"
+msgstr "适用于两条曲线（至少一条为圆、圆弧、椭圆或样条曲线）"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two lines, or a line and a curve"
+msgstr "适用于两条直线，或一条直线和一条曲线"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two lines, or two circles or arcs"
+msgstr "适用于两条直线，或两个圆或圆弧"
+
+#: fission180/sketch_constrain_tools.py
+msgid "it works on two points, two lines, two circles or two arcs, then the line to mirror about"
+msgstr "适用于两个点、两条直线、两个圆或两条圆弧，然后是作为对称轴的直线"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Midpoint works on a point and a line or arc: what was selected does not fit."
+msgstr "“中点”适用于一个点和一条直线或圆弧：所选对象不符合要求。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "nothing there."
+msgstr "该处没有任何对象。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Parallel works on two lines: what was selected does not fit."
+msgstr "“平行”适用于两条直线：所选对象不符合要求。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Perpendicular works on two lines, or a line and a curve: what was selected does not fit."
+msgstr "“垂直”适用于两条直线，或一条直线和一条曲线：所选对象不符合要求。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Symmetry works on two points, two lines, two circles or two arcs, then the line to mirror about: what was selected does not fit."
+msgstr "“对称”适用于两个点、两条直线、两个圆或两条圆弧，然后是作为对称轴的直线：所选对象不符合要求。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Tangent works on two curves (at least one of them a circle, arc, ellipse or spline): what was selected does not fit."
+msgstr "“相切”适用于两条曲线（至少一条为圆、圆弧、椭圆或样条曲线）：所选对象不符合要求。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "Tangent: a spline can only be made tangent at one of its ends (FreeCAD's sketch solver has no tangency along a spline): its nearest end was joined to {curve} and made tangent there."
+msgstr "相切：样条曲线只能在其端点处相切（FreeCAD 的草图求解器不支持在样条曲线中间相切）：已将其最近的端点连接到{curve}，并在该处设为相切。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "that is a circle"
+msgstr "这是一个圆"
+
+#: fission180/sketch_constrain_tools.py
+msgid "that is a conic curve"
+msgstr "这是一条圆锥曲线"
+
+#: fission180/sketch_constrain_tools.py
+msgid "that is a curve"
+msgstr "这是一条曲线"
+
+#: fission180/sketch_constrain_tools.py
+msgid "that is an ellipse"
+msgstr "这是一个椭圆"
+
+#: fission180/sketch_constrain_tools.py
+msgid "that is an elliptical arc"
+msgstr "这是一条椭圆弧"
+
+#: fission180/sketch_constrain_tools.py
+msgid "that one is picked already."
+msgstr "该对象已被选择。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "that point belongs to the curve itself."
+msgstr "该点属于曲线本身。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "that spline has no end to make tangent."
+msgstr "该样条曲线没有可设为相切的端点。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "the axes are horizontal and vertical already. Click a line or a point."
+msgstr "坐标轴本身已是水平和竖直的。请单击直线或点。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "the axes, the origin and projected geometry are always fixed."
+msgstr "坐标轴、原点和投影的几何始终是固定的。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "the centre of {curve}"
+msgstr "{curve}的中心"
+
+#: fission180/sketch_constrain_tools.py
+msgid "The constraint works on two curves: what was selected does not fit."
+msgstr "此约束适用于两条曲线：所选对象不符合要求。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "the end of {curve}"
+msgstr "{curve}的终点"
+
+#: fission180/sketch_constrain_tools.py
+msgid "the line to mirror about cannot be one of the two mirrored."
+msgstr "作为对称轴的直线不能是两个对称对象之一。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "the point cannot reach the arc's middle"
+msgstr "该点无法到达圆弧的中点"
+
+#: fission180/sketch_constrain_tools.py
+msgid "the point of {curve}"
+msgstr "{curve}的点"
+
+#: fission180/sketch_constrain_tools.py
+msgid "the second must be the same kind of thing as the first ({kind})."
+msgstr "第二个对象必须与第一个对象类型相同（{kind}）。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "the spline's control points are not shown"
+msgstr "样条曲线的控制点未显示"
+
+#: fission180/sketch_constrain_tools.py
+msgid "the start of {curve}"
+msgstr "{curve}的起点"
+
+#: fission180/sketch_constrain_tools.py
+msgid "two curves cannot be made coincident: click a point to put on the curve."
+msgstr "两条曲线不能设为重合：请单击要放到曲线上的点。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "two lines cannot be tangent (Collinear puts them on one line). Click a circle, arc or spline."
+msgstr "两条直线不能相切（“共线”可将其置于同一直线上）。请单击圆、圆弧或样条曲线。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "{curves} would shrink to nothing"
+msgid_plural "{curves} would shrink to nothing"
+msgstr[0] "{curves}会缩小至消失"
+
+#: fission180/sketch_constrain_tools.py
+msgid "{curve} and {other} must share an end point to be perpendicular there: join them first (Coincident)."
+msgstr "{curve}与{other}必须共用一个端点，才能在该处垂直：请先将其连接（“重合”）。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "{point} lies on the line to mirror about, so it is its own mirror image. To make two points meet use Coincident."
+msgstr "{point}位于作为对称轴的直线上，因此其镜像就是自身。要使两点相接，请使用“重合”。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "{title}: could not be added ({error})."
+msgstr "{title}：无法添加（{error}）。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "{title}: could not be added here."
+msgstr "{title}：无法在此处添加。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "{title}: not added, both points would come to lie on one spot of the line to mirror about. To make two points meet use Coincident."
+msgstr "{title}：未添加，两个点会落在作为对称轴的直线上的同一位置。要使两点相接，请使用“重合”。"
+
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, it is so already."
+msgstr "{title}：未添加，已满足该条件。"
+
+#: fission180/sketch_constrain_tools.py
+msgid "{title}: not added, {reason}"
+msgstr "{title}：未添加，{reason}"
+
+#: fission180/sketch_constrain_tools.py
+msgid "{title}: not added, {reason}."
+msgstr "{title}：未添加，{reason}。"
+
+#: fission180/sketch_curvature_ui.py
+msgid "CURVATURE DISPLAY"
+msgstr "曲率显示"
+
+#: fission180/sketch_curvature_ui.py
+#: fission180/surface_analysis_ui.py
+msgctxt "how close the lines of a comb stand"
+msgid "Density"
+msgstr "密度"
+
+#: fission180/sketch_curvature_ui.py
+#: fission180/surface_analysis_ui.py
+msgctxt "how long the lines or how strong the colours are"
+msgid "Scale"
+msgstr "比例"
+
+#: fission180/sketch_curvature_ui.py
+msgid "Show or hide the curvature comb of the spline (right-click it in the sketch)"
+msgstr "显示或隐藏样条曲线的曲率梳（在草图中右键单击样条曲线）"
+
+#: fission180/sketch_curvature_ui.py
+msgid "Toggle Curvature Display"
+msgstr "切换曲率显示"
+
+#: fission180/sketch_curvature_ui.py
+msgid "Toggle Curvature Display: right-click a spline in the sketch."
+msgstr "切换曲率显示：在草图中右键单击一条样条曲线。"
+
+#: fission180/sketch_curve_picks.py
+msgid "Delete Sketch Curves"
+msgstr "删除草图曲线"
+
+#: fission180/sketch_dimension_tool.py
+msgid "a conic curve has no dimension of its own here"
+msgstr "圆锥曲线在此处没有自身的尺寸"
+
+#: fission180/sketch_dimension_tool.py
+msgid "a dimension cannot be 0 (Fusion refuses it too). To make them meet use Coincident; to line them up Horizontal/Vertical or Collinear."
+msgstr "尺寸不能为 0（Fusion 也不允许）。要使它们相接，请使用“重合”；要使它们对齐，请使用“水平/竖直”或“共线”。"
+
+#: fission180/sketch_dimension_tool.py
+msgid "a spline has no dimension of its own here"
+msgstr "样条曲线在此处没有自身的尺寸"
+
+#: fission180/sketch_dimension_tool.py
+msgid "a {curve} has no dimension of its own here"
+msgstr "{curve}在此处没有自身的尺寸"
+
+#: fission180/sketch_dimension_tool.py
+msgid "Aligned: pick a line or two points first; the dimension that follows the pointer can then be made aligned."
+msgstr "对齐：请先选择一条直线或两个点；之后可将跟随指针的尺寸设为对齐。"
+
+#: fission180/sketch_dimension_tool.py
+msgid "an ellipse has no dimension of its own here"
+msgstr "椭圆在此处没有自身的尺寸"
+
+#: fission180/sketch_dimension_tool.py
+msgid "an elliptical arc has no dimension of its own here"
+msgstr "椭圆弧在此处没有自身的尺寸"
+
+#: fission180/sketch_dimension_tool.py
+msgid "both lines are axes: pick a sketch line or a projected edge."
+msgstr "两条直线都是坐标轴：请选择草图直线或投影的边。"
+
+#: fission180/sketch_dimension_tool.py
+msgid "click a line, circle, arc or point to dimension."
+msgstr "单击要标注尺寸的直线、圆、圆弧或点。"
+
+#: fission180/sketch_dimension_tool.py
+msgid "click the point or line to measure from the axis."
+msgstr "单击要从坐标轴测量到的点或直线。"
+
+#: fission180/sketch_dimension_tool.py
+msgid "click the point or line to measure to."
+msgstr "单击要测量到的点或直线。"
+
+#: fission180/sketch_dimension_tool.py
+msgid "click the second point or line (or an empty spot: from the origin)."
+msgstr "单击第二个点或直线（或单击空白处：从原点测量）。"
+
+#: fission180/sketch_dimension_tool.py
+msgid "click to place the dimension."
+msgstr "单击以放置尺寸。"
+
+#: fission180/sketch_dimension_tool.py
+msgid "curve"
+msgstr "曲线"
+
+#: fission180/sketch_dimension_tool.py
+msgid "diameter {size}"
+msgstr "直径 {size}"
+
+#: fission180/sketch_dimension_tool.py
+msgid "diameter {size} (to the centerline)"
+msgstr "直径 {size}（到中心线）"
+
+#: fission180/sketch_dimension_tool.py
+msgid "Horizontal: pick a line or two points first; the dimension that follows the pointer can then be made horizontal."
+msgstr "水平：请先选择一条直线或两个点；之后可将跟随指针的尺寸设为水平。"
+
+#: fission180/sketch_dimension_tool.py
+msgid "not added: {reason}. The sketch is as it was."
+msgstr "未添加：{reason}。草图保持不变。"
+
+#: fission180/sketch_dimension_tool.py
+msgid "other dimensions and constraints"
+msgstr "其他尺寸和约束"
+
+#: fission180/sketch_dimension_tool.py
+msgid "radius {size}"
+msgstr "半径 {size}"
+
+#: fission180/sketch_dimension_tool.py
+msgid "Right-click: Aligned, Horizontal or Vertical."
+msgstr "右键单击：对齐、水平或竖直。"
+
+#: fission180/sketch_dimension_tool.py
+msgid "that cannot be dimensioned."
+msgstr "无法为其标注尺寸。"
+
+#: fission180/sketch_dimension_tool.py
+msgid "that point is on the line"
+msgstr "该点位于直线上"
+
+#: fission180/sketch_dimension_tool.py
+msgid "the lines run the same way"
+msgstr "两条直线方向相同"
+
+#: fission180/sketch_dimension_tool.py
+msgid "the point is on the centerline"
+msgstr "该点位于中心线上"
+
+#: fission180/sketch_dimension_tool.py
+msgid "the sketch does not solve with it"
+msgstr "添加后草图无法求解"
+
+#: fission180/sketch_dimension_tool.py
+msgid "the two circles are the same size"
+msgstr "两个圆大小相同"
+
+#: fission180/sketch_dimension_tool.py
+msgid "these lines cannot be dimensioned to each other."
+msgstr "无法在这些直线之间标注尺寸。"
+
+#: fission180/sketch_dimension_tool.py
+msgid "these two are at the same place"
+msgstr "这两个对象位于同一位置"
+
+#: fission180/sketch_dimension_tool.py
+msgid "these two cannot be dimensioned to each other."
+msgstr "无法在这两个对象之间标注尺寸。"
+
+#: fission180/sketch_dimension_tool.py
+msgid "they are lined up that way already"
+msgstr "它们已按该方向对齐"
+
+#: fission180/sketch_dimension_tool.py
+#: fission180/sketch_marking.py
+#: fission180/sketch_tools_ui.py
+msgid "Toggle Driven"
+msgstr "切换从动"
+
+#: fission180/sketch_dimension_tool.py
+msgid "Toggle Driven: could not be changed ({reason})."
+msgstr "切换从动：无法更改（{reason}）。"
+
+#: fission180/sketch_dimension_tool.py
+msgid "Vertical: pick a line or two points first; the dimension that follows the pointer can then be made vertical."
+msgstr "竖直：请先选择一条直线或两个点；之后可将跟随指针的尺寸设为竖直。"
+
+#: fission180/sketch_dimension_tool.py
+msgid "{direction}: pick a line or two points first; the dimension that follows the pointer can then be made {direction_word}."
+msgstr "{direction}：请先选择一条直线或两个点；之后可将跟随指针的尺寸设为{direction_word}。"
+
+#: fission180/sketch_dimension_tool.py
+msgid "{direction}: the two points are lined up that way already (it would be 0)."
+msgstr "{direction}：两个点已按该方向对齐（尺寸会为 0）。"
+
+#: fission180/sketch_dimension_tool.py
+msgid "{edge} of the part was projected into the sketch (purple): click it to dimension to it."
+msgstr "已将零件的 {edge} 投影到草图中（紫色）：单击它可标注到该边的尺寸。"
+
+#: fission180/sketch_dimension_tool.py
+msgid "{size} (between the circles)"
+msgstr "{size}（两圆之间）"
+
+#: fission180/sketch_dimension_tool.py
+msgid "{size} (horizontal)"
+msgstr "{size}（水平）"
+
+#: fission180/sketch_dimension_tool.py
+msgid "{size} (vertical)"
+msgstr "{size}（竖直）"
+
+#: fission180/sketch_draw.py
+msgid "Not a number: {typed}"
+msgstr "不是数字：{typed}"
+
+#: fission180/sketch_draw.py
+msgid "That cannot be used."
+msgstr "无法使用该对象。"
+
+#: fission180/sketch_draw.py
+msgid "that shape could not be made. Nothing was added: try other points."
+msgstr "无法创建该形状。未添加任何对象：请尝试其他点。"
+
+#: fission180/sketch_draw.py
+msgid "The value must be at least {least}."
+msgstr "值必须至少为 {least}。"
+
+#: fission180/sketch_draw.py
+msgid "The value must be at most {most}."
+msgstr "值不能超过 {most}。"
+
+#: fission180/sketch_draw.py
+msgid "{tool} works inside a sketch: click Create Sketch (or edit a sketch) first."
+msgstr "“{tool}”需要在草图中使用：请先单击“创建草图”（或编辑一个草图）。"
+
+#: fission180/sketch_draw.py
+msgid "{tool}: the sketch is not ready yet, try again."
+msgstr "{tool}：草图尚未就绪，请重试。"
+
+#: fission180/sketch_draw_core.py
+msgid "a line of no length"
+msgstr "长度为零的直线"
+
+#: fission180/sketch_draw_core.py
+#: fission180/sketch_polygon.py
+msgid "a polygon needs at least 3 sides"
+msgstr "多边形至少需要 3 条边"
+
+#: fission180/sketch_draw_core.py
+msgid "rho must be between 0 and 1"
+msgstr "rho 必须介于 0 和 1 之间"
+
+#: fission180/sketch_draw_tools.py
+msgid "click a point the slot's centre arc passes through."
+msgstr "单击槽口中心圆弧通过的点。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click its end."
+msgstr "单击其终点。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click near the circle you want (each gap between the lines has one)."
+msgstr "在所需的圆附近单击（直线之间的每个空隙中都有一个）。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click on the side the circle goes (or type the radius, Enter)."
+msgstr "单击圆所在的一侧（或输入半径，按 Enter）。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click one end of an edge."
+msgstr "单击边的一端。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click one end of the diameter."
+msgstr "单击直径的一端。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click one end of the slot."
+msgstr "单击槽口的一端。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click the apex (where the curve's end directions meet)."
+msgstr "单击顶点（曲线两端方向的交点）。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click the arc's end (or type the radius, Enter)."
+msgstr "单击圆弧的终点（或输入半径，按 Enter）。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click the centre of one end (or type the length, Tab, the angle, Enter)."
+msgstr "单击一端的圆心（或依次输入长度、Tab、角度、Enter）。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click the centre of one end."
+msgstr "单击一端的圆心。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click the centre of the other end (or type the length, Tab, the angle, Enter)."
+msgstr "单击另一端的圆心（或依次输入长度、Tab、角度、Enter）。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click the centre of the other end."
+msgstr "单击另一端的圆心。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click the end (or type the length, Tab, the angle, Enter)."
+msgstr "单击终点（或依次输入长度、Tab、角度、Enter）。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click the end of a line or arc to start from."
+msgstr "单击作为起点的直线或圆弧端点。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click the first corner."
+msgstr "单击第一个角点。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click the middle of the line."
+msgstr "单击直线的中点。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click the middle of the slot."
+msgstr "单击槽口的中点。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click the other end (or type the diameter, Enter)."
+msgstr "单击另一端（或输入直径，按 Enter）。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click the other end (or type the length, Tab, the angle, Enter)."
+msgstr "单击另一端（或依次输入长度、Tab、角度、Enter）。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click the second corner (or type the length, Tab, the angle, Enter)."
+msgstr "单击第二个角点（或依次输入长度、Tab、角度、Enter）。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click the second line."
+msgstr "单击第二条直线。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click the side the polygon goes to (U / J or type the number of sides)."
+msgstr "单击多边形所在的一侧（按 U / J 或输入边数）。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click the start of the curve."
+msgstr "单击曲线的起点。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click the third line."
+msgstr "单击第三条直线。"
+
+#: fission180/sketch_draw_tools.py
+msgid "click to set the width (or type it, Enter)."
+msgstr "单击以设置宽度（或输入宽度，按 Enter）。"
+
+#: fission180/sketch_draw_tools.py
+msgid "Conic Curve: the apex must be off the line from start to end."
+msgstr "圆锥曲线：顶点不能位于起点与终点的连线上。"
+
+#: fission180/sketch_draw_tools.py
+msgid "move the pointer off the line it goes on from: that is the arc's side."
+msgstr "将指针移离圆弧所接续的直线：移向的一侧即为圆弧所在的一侧。"
+
+#: fission180/sketch_draw_tools.py
+msgid "move the pointer the way it should go, then press Enter or click."
+msgstr "将指针移向所需方向，然后按 Enter 或单击。"
+
+#: fission180/sketch_draw_tools.py
+msgid "move to shape it (rho), click or press Enter (or type rho between 0 and 1)."
+msgstr "移动以调整形状（rho），然后单击或按 Enter（或输入介于 0 和 1 之间的 rho）。"
+
+#: fission180/sketch_draw_tools.py
+msgid "no arc there"
+msgstr "该处没有圆弧"
+
+#: fission180/sketch_draw_tools.py
+msgid "Rho"
+msgstr "Rho"
+
+#: fission180/sketch_draw_tools.py
+msgid "Sides"
+msgstr "边数"
+
+#: fission180/sketch_draw_tools.py
+msgid "Tangent Arc: click the end point of a line or an arc."
+msgstr "相切圆弧：单击直线或圆弧的端点。"
+
+#: fission180/sketch_draw_tools.py
+msgid "that polygon is there already."
+msgstr "该多边形已存在。"
+
+#: fission180/sketch_draw_tools.py
+msgid "Three Point Arc Slot: the slot is too wide for its arc."
+msgstr "三点圆弧槽口：槽口对于其圆弧过宽。"
+
+#: fission180/sketch_draw_tools.py
+msgid "Three Point Arc Slot: the three points are in a line; click off it."
+msgstr "三点圆弧槽口：三个点位于同一直线上；请单击直线以外的位置。"
+
+#: fission180/sketch_draw_tools.py
+msgid "{tool}: click a line."
+msgstr "{tool}：单击一条直线。"
+
+#: fission180/sketch_draw_tools.py
+msgid "{tool}: no circle touches those lines there."
+msgstr "{tool}：该处没有与这些直线相切的圆。"
+
+#: fission180/sketch_draw_tools.py
+msgid "{tool}: that line is picked already; click another one."
+msgstr "{tool}：该直线已被选择；请单击另一条。"
+
+#: fission180/sketch_draw_tools.py
+msgid "{tool}: the slot is too short for that width."
+msgstr "{tool}：槽口对于该宽度过短。"
+
+#: fission180/sketch_draw_ui.py
+msgid "A circle across two points: click both ends of the diameter"
+msgstr "通过两点的圆：单击直径的两端"
+
+#: fission180/sketch_draw_ui.py
+msgid "A circle touching three lines: click them, then click near the circle you want"
+msgstr "与三条直线相切的圆：单击三条直线，然后在所需的圆附近单击"
+
+#: fission180/sketch_draw_ui.py
+msgid "A circle touching two lines: click the lines, then the side (or type the radius)"
+msgstr "与两条直线相切的圆：单击两条直线，然后单击所在的一侧（或输入半径）"
+
+#: fission180/sketch_draw_ui.py
+msgid "A conic curve: click the start, the end and the apex, then shape it with rho"
+msgstr "圆锥曲线：单击起点、终点和顶点，然后用 rho 调整形状"
+
+#: fission180/sketch_draw_ui.py
+msgid "A curved slot: click both end centres, a point on its centre arc, then the width"
+msgstr "弯曲槽口：单击两端的圆心、中心圆弧上的一个点，然后单击以设置宽度"
+
+#: fission180/sketch_draw_ui.py
+msgid "A line drawn out both ways from its middle: click the middle, then an end (or type the length and angle)"
+msgstr "从中点向两侧绘制直线：单击中点，然后单击一个端点（或输入长度和角度）"
+
+#: fission180/sketch_draw_ui.py
+msgid "A polygon from one edge: click the edge's two ends, then the side it goes to"
+msgstr "由一条边绘制多边形：单击边的两端，然后单击多边形所在的一侧"
+
+#: fission180/sketch_draw_ui.py
+msgid "A rectangle at any angle: click two corners (one side), then the width (or type the length, angle and width)"
+msgstr "任意角度的矩形：单击两个角点（一条边），然后单击以设置宽度（或输入长度、角度和宽度）"
+
+#: fission180/sketch_draw_ui.py
+msgid "A slot around its middle: click the middle, then one end's centre, then the width"
+msgstr "以中点为中心绘制槽口：单击中点，再单击一端的圆心，然后单击以设置宽度"
+
+#: fission180/sketch_draw_ui.py
+msgid "A slot from its overall length: click both ends, then the width"
+msgstr "由总长绘制槽口：单击两端，然后单击以设置宽度"
+
+#: fission180/sketch_draw_ui.py
+msgid "A slot from the centres of its ends: click both centres, then the width"
+msgstr "由两端的圆心绘制槽口：单击两个圆心，然后单击以设置宽度"
+
+#: fission180/sketch_draw_ui.py
+msgid "An arc that continues a line or arc smoothly: click its end, then the arc's end"
+msgstr "平滑接续直线或圆弧的圆弧：单击其端点，然后单击圆弧的终点"
+
+#: fission180/sketch_draw_ui.py
+msgid "Break a curve where other curves cross it: click it"
+msgstr "在与其他曲线相交处打断曲线：单击该曲线"
+
+#: fission180/sketch_draw_ui.py
+msgid "Extend a line or arc to the next curve it meets: click near its end"
+msgstr "将直线或圆弧延伸到其遇到的下一条曲线：在其端部附近单击"
+
+#: fission180/sketch_draw_ui.py
+msgid "Give two circles, arcs or ellipses the same centre: click them"
+msgstr "使两个圆、圆弧或椭圆具有相同的中心：单击它们"
+
+#: fission180/sketch_draw_ui.py
+msgid "Join a spline smoothly to a curve (curvature): click the spline, then the curve"
+msgstr "将样条曲线平滑地连接到曲线（曲率）：先单击样条曲线，再单击曲线"
+
+#: fission180/sketch_draw_ui.py
+msgid "Project sketch curves or edges onto faces of the part (as 3D curves)"
+msgstr "将草图曲线或边投影到零件的面上（成为 3D 曲线）"
+
+#: fission180/sketch_draw_ui.py
+msgid "Put a point at the middle of a line or arc: click the point, then the line"
+msgstr "将点放在直线或圆弧的中点：先单击点，再单击线"
+
+#: fission180/sketch_draw_ui.py
+msgid "Put two lines on one line: click them"
+msgstr "使两条直线位于同一直线上：单击它们"
+
+#: fission180/sketch_draw_ui.py
+msgid "Remove the piece of a curve between the curves crossing it: click it, or press and drag across several (T)"
+msgstr "移除曲线在相交曲线之间的部分：单击该部分，或按住并拖过多条曲线（T）"
+
+#: fission180/sketch_draw_ui.py
+msgid "The outline a body sweeps when it is spun about an axis, as curves of the sketch"
+msgstr "实体绕轴旋转时扫过的轮廓，作为草图的曲线"
+
+#: fission180/sketch_explain_core.py
+msgid "Broken constraint {numbers}"
+msgid_plural "Broken constraints {numbers}"
+msgstr[0] "损坏的约束 {numbers}"
+
+#: fission180/sketch_explain_core.py
+msgid "Broken constraints"
+msgstr "损坏的约束"
+
+#: fission180/sketch_explain_core.py
+msgid "Conflicting constraint {numbers}"
+msgid_plural "Conflicting constraints {numbers}"
+msgstr[0] "冲突的约束 {numbers}"
+
+#: fission180/sketch_explain_core.py
+msgid "Conflicting constraints"
+msgstr "冲突的约束"
+
+#: fission180/sketch_explain_core.py
+#: fission180/surface_ui.py
+msgid "Curve {number}"
+msgstr "曲线 {number}"
+
+#: fission180/sketch_explain_core.py
+msgid "dimension"
+msgstr "尺寸"
+
+#: fission180/sketch_explain_core.py
+msgid "Elliptical Arc"
+msgstr "椭圆弧"
+
+#: fission180/sketch_explain_core.py
+#: fission180/timeline_core.py
+msgid "Fully constrained"
+msgstr "完全约束"
+
+#: fission180/sketch_explain_core.py
+msgid "its diameter {name} of {curve} would be {value} mm, and a size must be more than 0"
+msgstr "{curve} 的直径“{name}”将为 {value} mm，而大小必须大于 0"
+
+#: fission180/sketch_explain_core.py
+msgid "its dimension {name} of {curve} would be {value} mm, and a size must be more than 0"
+msgstr "{curve} 的尺寸“{name}”将为 {value} mm，而大小必须大于 0"
+
+#: fission180/sketch_explain_core.py
+msgid "its radius {name} of {curve} would be {value} mm, and a size must be more than 0"
+msgstr "{curve} 的半径“{name}”将为 {value} mm，而大小必须大于 0"
+
+#: fission180/sketch_explain_core.py
+msgid "its {size} would be {value} mm, and a size must be more than 0"
+msgstr "其 {size} 将为 {value} mm，而大小必须大于 0"
+
+#: fission180/sketch_explain_core.py
+msgid "Not changed: with {change}, {step} would break: {reason}."
+msgstr "未更改：采用 {change} 时，“{step}”会出错：{reason}。"
+
+#: fission180/sketch_explain_core.py
+msgid "Partly redundant constraint {numbers}"
+msgid_plural "Partly redundant constraints {numbers}"
+msgstr[0] "部分冗余的约束 {numbers}"
+
+#: fission180/sketch_explain_core.py
+msgid "Partly redundant constraints"
+msgstr "部分冗余的约束"
+
+#: fission180/sketch_explain_core.py
+msgid "Projected Curve {number}"
+msgstr "投影曲线 {number}"
+
+#: fission180/sketch_explain_core.py
+msgid "Redundant constraint {numbers}"
+msgid_plural "Redundant constraints {numbers}"
+msgstr[0] "冗余的约束 {numbers}"
+
+#: fission180/sketch_explain_core.py
+msgid "Redundant constraints"
+msgstr "冗余的约束"
+
+#: fission180/sketch_explain_core.py
+msgid "Refraction"
+msgstr "折射"
+
+#: fission180/sketch_explain_core.py
+msgid "That size is already set by other dimensions: added as a driven dimension (it shows the size, it does not change it)."
+msgstr "该大小已由其他尺寸确定：已添加为从动尺寸（仅显示大小，不会更改大小）。"
+
+#: fission180/sketch_explain_core.py
+msgid "That size is already set by {culprits} (highlighted in the sketch): added as a driven dimension (it shows the size, it does not change it)."
+msgstr "该大小已由 {culprits} 确定（已在草图中亮显）：已添加为从动尺寸（仅显示大小，不会更改大小）。"
+
+#: fission180/sketch_explain_core.py
+msgid "That size is already set by {culprits}, among others, (highlighted in the sketch): added as a driven dimension (it shows the size, it does not change it)."
+msgstr "该大小已由 {culprits} 等确定（已在草图中亮显）：已添加为从动尺寸（仅显示大小，不会更改大小）。"
+
+#: fission180/sketch_explain_core.py
+#: fission180/sketch_mode.py
+msgid "That value does not fit the other dimensions and constraints of the sketch."
+msgstr "该值与草图的其他尺寸和约束不相容。"
+
+#: fission180/sketch_explain_core.py
+msgid "That value does not fit: it conflicts with {culprits} (highlighted in the sketch)."
+msgstr "该值不相容：与 {culprits} 冲突（已在草图中亮显）。"
+
+#: fission180/sketch_explain_core.py
+msgid "the shape of a curve"
+msgstr "曲线的形状"
+
+#: fission180/sketch_explain_core.py
+msgid "the shape of {curve}"
+msgstr "{curve} 的形状"
+
+#: fission180/sketch_explain_core.py
+msgid "The solver found no solution"
+msgstr "求解器未找到解"
+
+#: fission180/sketch_explain_core.py
+msgid "the Symmetry about a line"
+msgstr "关于直线的“对称”约束"
+
+#: fission180/sketch_explain_core.py
+msgid "the Symmetry about {line}"
+msgstr "关于 {line} 的“对称”约束"
+
+#: fission180/sketch_explain_core.py
+msgid "the X axis"
+msgstr "X 轴"
+
+#: fission180/sketch_explain_core.py
+msgid "the Y axis"
+msgstr "Y 轴"
+
+#: fission180/sketch_explain_core.py
+msgid "the {constraint}"
+msgstr "“{constraint}”约束"
+
+#: fission180/sketch_explain_core.py
+msgid "the {constraint} between {curves} and {last}"
+msgstr "{curves} 和 {last} 之间的“{constraint}”约束"
+
+#: fission180/sketch_explain_core.py
+msgid "the {constraint} on {curve}"
+msgstr "{curve} 上的“{constraint}”约束"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} angle"
+msgstr "角度 {value}"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} angle '{name}'"
+msgstr "角度“{name}”（{value}）"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} diameter"
+msgstr "直径 {value}"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} diameter '{name}'"
+msgstr "直径“{name}”（{value}）"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} dimension"
+msgstr "尺寸 {value}"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} dimension '{name}'"
+msgstr "尺寸“{name}”（{value}）"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} radius"
+msgstr "半径 {value}"
+
+#: fission180/sketch_explain_core.py
+msgid "the {value} radius '{name}'"
+msgstr "半径“{name}”（{value}）"
+
+#: fission180/sketch_explain_core.py
+msgctxt "of a spline's control point"
+msgid "Weight"
+msgstr "权重"
+
+#: fission180/sketch_explain_core.py
+msgid "what holds a pattern's, an offset's or a text frame's curves in place"
+msgstr "固定阵列、偏移或文本框曲线位置的约束"
+
+#: fission180/sketch_explain_core.py
+msgid "{names} and {n} Coincident"
+msgid_plural "{names} and {n} Coincidents"
+msgstr[0] "{names} 和 {n} 个“重合”约束"
+
+#: fission180/sketch_explain_core.py
+msgid "{names} and {n} more"
+msgid_plural "{names} and {n} more"
+msgstr[0] "{names} 以及另外 {n} 项"
+
+#: fission180/sketch_explain_core.py
+msgid "{n} left to define"
+msgid_plural "{n} left to define"
+msgstr[0] "还有 {n} 项待定义"
+
+#: fission180/sketch_explain_core.py
+msgid "{n} more step would break too."
+msgid_plural "{n} more steps would break too."
+msgstr[0] "另有 {n} 步也会出错。"
+
+#: fission180/sketch_explain_core.py
+msgid "{step} would break too."
+msgstr "“{step}”也会出错。"
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, it cannot be met together with the other constraints on these curves ({constraints}; highlighted in the sketch)."
+msgstr "{title}：未添加，无法与这些曲线上的其他约束同时满足（{constraints}；已在草图中亮显）。"
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, it conflicts with {culprits} (highlighted in the sketch)."
+msgstr "{title}：未添加，与 {culprits} 冲突（已在草图中亮显）。"
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, it does not fit the sketch's other constraints."
+msgstr "{title}：未添加，与草图的其他约束不相容。"
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, it is so already ({culprits}, among others; highlighted in the sketch)."
+msgstr "{title}：未添加，已满足该条件（由 {culprits} 等确定；已在草图中亮显）。"
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, part of it is already said by the sketch's other constraints; the sketch solver cannot take both."
+msgstr "{title}：未添加，其部分内容已由草图的其他约束规定；草图求解器无法同时接受两者。"
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, part of it is already said by {culprits} (highlighted in the sketch). Delete that first, then add {title} again."
+msgstr "{title}：未添加，其部分内容已由 {culprits} 规定（已在草图中亮显）。请先将其删除，然后重新添加“{title}”。"
+
+#: fission180/sketch_explain_core.py
+msgid "{title}: not added, {culprits} already makes it so (highlighted in the sketch)."
+msgid_plural "{title}: not added, {culprits} already make it so (highlighted in the sketch)."
+msgstr[0] "{title}：未添加，{culprits} 已使其满足该条件（已在草图中亮显）。"
+
+#: fission180/sketch_external.py
+msgid "Nothing of {body} exists yet where this sketch is in the timeline."
+msgstr "在时间轴中此草图所处的位置，实体“{body}”尚不存在任何内容。"
+
+#: fission180/sketch_external.py
+msgid "Open a sketch first."
+msgstr "请先打开草图。"
+
+#: fission180/sketch_external.py
+msgid "Project takes faces, edges and corners."
+msgstr "“投影”可用于面、边和角点。"
+
+#: fission180/sketch_external.py
+msgid "This sketch is in no body, so it cannot reference another component."
+msgstr "此草图不属于任何实体，因此无法引用其他零部件。"
+
+#: fission180/sketch_external.py
+#: fission180/sketch_include3d.py
+msgid "{body} has no {element} any more."
+msgstr "实体“{body}”不再有 {element}。"
+
+#: fission180/sketch_external.py
+msgid "{element} of {body} cannot be projected here: {error}"
+msgstr "无法在此处投影实体“{body}”的 {element}：{error}"
+
+#: fission180/sketch_external.py
+msgid "{element} of {body} could not be referenced."
+msgstr "无法引用实体“{body}”的 {element}。"
+
+#: fission180/sketch_external.py
+msgid "{element} of {body} is made or changed after this sketch in the timeline, so it does not exist yet where the sketch is."
+msgstr "实体“{body}”的 {element} 在时间轴中于此草图之后创建或更改，因此在草图所处的位置尚不存在。"
+
+#: fission180/sketch_external.py
+msgid "{feature} is made after this sketch in the timeline (it uses the sketch), so it does not exist yet where the sketch is."
+msgstr "“{feature}”在时间轴中创建于此草图之后（它使用该草图），因此在草图所处的位置尚不存在。"
+
+#: fission180/sketch_external.py
+#: fission180/sketch_include3d.py
+msgid "{feature} is made after this sketch in the timeline, so it does not exist yet where the sketch is."
+msgstr "“{feature}”在时间轴中创建于此草图之后，因此在草图所处的位置尚不存在。"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a rectangle or circle"
+msgid "2-Point"
+msgstr "两点"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a circle"
+msgid "2-Tangent"
+msgstr "两切线"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a rectangle, circle or arc"
+msgid "3-Point"
+msgstr "三点"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a circle"
+msgid "3-Tangent"
+msgstr "三切线"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a rectangle"
+msgid "Center"
+msgstr "中心"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a circle"
+msgid "Center Diameter"
+msgstr "中心直径"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw an arc or slot"
+msgid "Center Point"
+msgstr "中心点"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a slot"
+msgid "Center Point Arc"
+msgstr "中心点圆弧"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a slot"
+msgid "Center to Center"
+msgstr "中心到中心"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a polygon"
+msgid "Circumscribed"
+msgstr "外切"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a spline"
+msgid "Control Point"
+msgstr "控制点"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a polygon"
+msgid "Edge"
+msgstr "边长"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a spline"
+msgid "Fit Point"
+msgstr "拟合点"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a polygon"
+msgid "Inscribed"
+msgstr "内接"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a slot"
+msgid "Overall"
+msgstr "总长"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw an arc"
+msgid "Tangent"
+msgstr "相切"
+
+#: fission180/sketch_feature_options.py
+msgctxt "a way to draw a slot"
+msgid "Three Point Arc"
+msgstr "三点圆弧"
+
+#: fission180/sketch_field_names.py
+msgid "A polygon has 3 to {most} sides: type a whole number."
+msgstr "多边形的边数为 3 到 {most}：输入一个整数。"
+
+#: fission180/sketch_field_names.py
+msgid "Number of sides"
+msgstr "边数"
+
+#: fission180/sketch_field_names.py
+msgid "Press Enter to use '{name}'."
+msgstr "按 Enter 使用“{name}”。"
+
+#: fission180/sketch_field_names.py
+msgid "that cannot be used."
+msgstr "无法使用该对象。"
+
+#: fission180/sketch_field_names.py
+msgid "The shape was drawn with the value typed, but it has no dimension to hold the formula: add the dimension (D) and type the name there."
+msgstr "已按输入的值绘制形状，但没有可保存公式的尺寸：请添加尺寸（D）并在其中输入名称。"
+
+#: fission180/sketch_field_names.py
+msgid "What was typed was left out: {reason}"
+msgstr "已忽略输入的内容：{reason}"
+
+#: fission180/sketch_fillet_core.py
+msgid "A curve has no length."
+msgstr "有一条曲线没有长度。"
+
+#: fission180/sketch_fillet_core.py
+msgid "A fillet between two splines is not built: only a spline and a line or arc."
+msgstr "不支持在两条样条曲线之间创建圆角：只能在一条样条曲线与直线或圆弧之间创建。"
+
+#: fission180/sketch_fillet_core.py
+msgid "No arc of that radius touches both curves: try a smaller radius."
+msgstr "没有该半径的圆弧能与两条曲线都相接：请尝试减小半径。"
+
+#: fission180/sketch_fillet_core.py
+msgid "The fillet is larger than the first curve: make it smaller."
+msgstr "圆角大于第一条曲线：请减小圆角。"
+
+#: fission180/sketch_fillet_core.py
+msgid "The fillet is larger than the second curve: make it smaller."
+msgstr "圆角大于第二条曲线：请减小圆角。"
+
+#: fission180/sketch_fillet_core.py
+msgid "The fillet would be centred on the arc's centre."
+msgstr "圆角的中心会与圆弧的中心重合。"
+
+#: fission180/sketch_fillet_tool.py
+msgid "a fillet between two splines is not built: a spline and a line or arc."
+msgstr "不支持在两条样条曲线之间创建圆角：请选择一条样条曲线和一条直线或圆弧。"
+
+#: fission180/sketch_fillet_tool.py
+msgid "click a corner, or a line, an arc or a circle."
+msgstr "单击一个拐角，或一条直线、一条圆弧、一个圆。"
+
+#: fission180/sketch_fillet_tool.py
+msgid "Click corners (or two curves) in the sketch to add them; a click on a picked corner drops it"
+msgstr "在草图中单击拐角（或两条曲线）以添加；单击已选的拐角可取消选择"
+
+#: fission180/sketch_fillet_tool.py
+msgid "click the corners to round (or two curves); OK when they are all picked."
+msgstr "单击要倒圆的拐角（或两条曲线）；全部选择后单击“确定”。"
+
+#: fission180/sketch_fillet_tool.py
+msgid "click the corners to round first."
+msgstr "请先单击要倒圆的拐角。"
+
+#: fission180/sketch_fillet_tool.py
+msgid "click the second curve (the first one again drops it)."
+msgstr "单击第二条曲线（再次单击第一条曲线可取消选择）。"
+
+#: fission180/sketch_fillet_tool.py
+msgid "Corners"
+msgstr "拐角"
+
+#: fission180/sketch_fillet_tool.py
+msgid "Dimension {dimensions} is now a reference: the radius sets it"
+msgid_plural "Dimensions {dimensions} are now references: the radius sets them"
+msgstr[0] "尺寸 {dimensions} 现在是参考尺寸：由半径确定"
+
+#: fission180/sketch_fillet_tool.py
+msgid "FILLET"
+msgstr "圆角"
+
+#: fission180/sketch_fillet_tool.py
+msgid "Fillet: {notes}."
+msgstr "圆角：{notes}。"
+
+#: fission180/sketch_fillet_tool.py
+msgid "Its formula no longer drives it: {formulas}"
+msgstr "其公式不再驱动它：{formulas}"
+
+#: fission180/sketch_fillet_tool.py
+msgid "more than two curves meet there: click the two curves."
+msgstr "该处有两条以上的曲线相接：请单击其中两条曲线。"
+
+#: fission180/sketch_fillet_tool.py
+msgid "no arc can touch both of those curves."
+msgstr "没有圆弧能与这两条曲线都相接。"
+
+#: fission180/sketch_fillet_tool.py
+msgid "only lines, arcs, circles and open splines can be filleted."
+msgstr "只能对直线、圆弧、圆和开放样条曲线倒圆角。"
+
+#: fission180/sketch_fillet_tool.py
+msgid "The radius of every fillet (or drag the arrow)"
+msgstr "所有圆角的半径（也可拖动箭头）"
+
+#: fission180/sketch_fillet_tool.py
+msgid "the sketch did not take the fillet (the report says why)."
+msgstr "草图未接受该圆角（原因见报告）。"
+
+#: fission180/sketch_fillet_tool.py
+msgid "type the radius."
+msgstr "输入半径。"
+
+#: fission180/sketch_fillet_tool.py
+msgid "{note} (OK or Enter makes it)."
+msgstr "{note}（单击“确定”或按 Enter 创建）。"
+
+#: fission180/sketch_fillet_tool.py
+msgid "{n} corner: drag the arrow or type the radius; click corners to add or drop them; OK or Enter makes it."
+msgid_plural "{n} corners: drag the arrow or type the radius; click corners to add or drop them; OK or Enter makes it."
+msgstr[0] "{n} 个拐角：拖动箭头或输入半径；单击拐角可添加或取消选择；单击“确定”或按 Enter 创建。"
+
+#: fission180/sketch_fillet_ui.py
+msgid "Round corners with arcs: click the corners (or two curves; again to drop one), then drag the arrow or type the Radius; OK"
+msgstr "用圆弧对拐角倒圆：单击拐角（或两条曲线；再次单击可取消选择），然后拖动箭头或输入“半径”；单击“确定”"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "All Sections"
+msgstr "所有截面"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Arc takes two clicks on a section line."
+msgstr "“圆弧”需要在截面线上单击两次。"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click a section line first."
+msgstr "请先单击一条截面线。"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click a section line; OK or Enter makes the curves."
+msgstr "单击一条截面线；单击“确定”或按 Enter 创建曲线。"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click on a section line (the green line where the plane cuts the mesh)."
+msgstr "单击一条截面线（平面与网格相交处的绿线）。"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click on the same section line, or press Esc to start again."
+msgstr "请在同一条截面线上单击，或按 Esc 重新开始。"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Click the green lines where the plane cuts the mesh"
+msgstr "单击平面与网格相交处的绿线"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click where the arc ends."
+msgstr "单击圆弧的终点。"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click where the arc starts on a section line."
+msgstr "在截面线上单击圆弧的起点。"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click where the line ends."
+msgstr "单击直线的终点。"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click where the line starts on a section line."
+msgstr "在截面线上单击直线的起点。"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click where the open spline ends."
+msgstr "单击开放样条曲线的终点。"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "click where the open spline starts on a section line."
+msgstr "在截面线上单击开放样条曲线的起点。"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Drop the last one"
+msgstr "移除最后一个"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Fit Curve Type"
+msgstr "拟合曲线类型"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "FIT CURVES TO MESH SECTION"
+msgstr "将曲线拟合到网格截面"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Fit every section line of the sketch with this type"
+msgstr "用此类型拟合草图的所有截面线"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Fit Tolerance"
+msgstr "拟合公差"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "How far a curve may be from the section line: more gives fewer, smoother curves"
+msgstr "曲线与截面线之间允许的偏差：值越大，曲线越少、越平滑"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Line takes two clicks on a section line."
+msgstr "“直线”需要在截面线上单击两次。"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Lines and Arcs, Closed Spline, Circle and Ellipse: click a section line. Line, Arc and Open Spline: click where the piece starts and where it ends"
+msgstr "“直线和圆弧”、“闭合样条曲线”、“圆”和“椭圆”：单击一条截面线。“直线”、“圆弧”和“开放样条曲线”：单击该段的起点和终点"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Max Deviation"
+msgstr "最大偏差"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Open Spline takes two clicks on a section line."
+msgstr "“开放样条曲线”需要在截面线上单击两次。"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Other Way"
+msgstr "另一方向"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "Section Lines"
+msgstr "截面线"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "The last piece the other way round the section line"
+msgstr "使最后一段改沿截面线的另一方向绕行"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "the sketch did not take the curves (the report says why)."
+msgstr "草图未接受这些曲线（原因见报告）。"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "these curves could not be fitted."
+msgstr "无法拟合这些曲线。"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "this section line is open: there is one way only."
+msgstr "此截面线是开放的：只有一个方向。"
+
+#: fission180/sketch_fit_section_tool.py
+msgid "{n} section line could not be fitted as {curve_type}."
+msgid_plural "{n} section lines could not be fitted as {curve_type}."
+msgstr[0] "{n} 条截面线无法拟合为“{curve_type}”。"
+
+#: fission180/sketch_fit_section_ui.py
+msgid "Fit Curves to Mesh Section: this sketch holds no mesh section. Make one with MESH > CREATE > Create Mesh Section Sketch and edit that sketch."
+msgstr "将曲线拟合到网格截面：此草图不包含网格截面。请使用“网格 > 创建 > 创建网格截面草图”创建一个，然后编辑该草图。"
+
+#: fission180/sketch_fit_section_ui.py
+msgid "Real lines, arcs, circles and splines on the line where a plane cuts a mesh: click the section line; OK"
+msgstr "在平面与网格的相交线上创建真正的直线、圆弧、圆和样条曲线：单击截面线，然后单击“确定”"
+
+#: fission180/sketch_include3d.py
+msgid "it takes edges, corners, faces, points and axes, not planes."
+msgstr "可使用边、角点、面、点和轴，不能使用平面。"
+
+#: fission180/sketch_include3d.py
+msgid "it takes edges, corners, faces, points and axes."
+msgstr "可使用边、角点、面、点和轴。"
+
+#: fission180/sketch_include3d.py
+msgid "that is in this sketch already."
+msgstr "该对象已在此草图中。"
+
+#: fission180/sketch_include3d.py
+msgid "{body} has no shape any more."
+msgstr "实体“{body}”不再有形状。"
+
+#: fission180/sketch_include3d.py
+msgid "{element} of {body} could not be brought in."
+msgstr "无法包含实体“{body}”的 {element}。"
+
+#: fission180/sketch_include3d.py
+msgid "{element} of {body} has no edge to bring in."
+msgstr "实体“{body}”的 {element} 没有可包含的边。"
+
+#: fission180/sketch_infer.py
+msgid "Inferred Constraints"
+msgstr "推断的约束"
+
+#: fission180/sketch_infer.py
+msgid "Line: click the end of the arc to go on from it."
+msgstr "直线：单击圆弧的端点以从该处继续。"
+
+#: fission180/sketch_infer.py
+msgid "Line: click where to start."
+msgstr "直线：单击起点。"
+
+#: fission180/sketch_infer.py
+msgid "Tangent arc"
+msgstr "相切圆弧"
+
+#: fission180/sketch_infer.py
+msgid "That is where the shape starts: click further away for its size."
+msgstr "该处是形状的起点：请在更远处单击以确定大小。"
+
+#: fission180/sketch_intersection.py
+msgid "both curves are in {sketch}: the second must be in another sketch"
+msgstr "两条曲线都在草图“{sketch}”中：第二条必须在另一个草图中"
+
+#: fission180/sketch_intersection.py
+msgid "click a curve of another sketch, or a face, to intersect it with"
+msgstr "单击另一个草图的曲线或一个面，与其相交"
+
+#: fission180/sketch_intersection.py
+msgid "click the curve of a sketch first"
+msgstr "请先单击草图的一条曲线"
+
+#: fission180/sketch_intersection.py
+msgid "the first set takes the curves of a sketch"
+msgstr "第一组用于一个草图的曲线"
+
+#: fission180/sketch_intersection.py
+msgid "the second set takes the curves of another sketch, faces or planes"
+msgstr "第二组用于另一个草图的曲线、面或平面"
+
+#: fission180/sketch_intersection.py
+msgid "they do not cross: no curve"
+msgstr "它们不相交：没有曲线"
+
+#: fission180/sketch_intersection.py
+msgid "{element} of {body} is not there any more: pick it again"
+msgstr "实体“{body}”的 {element} 已不存在：请重新选择"
+
+#: fission180/sketch_intersection.py
+msgid "{sketch} and {other_sketch} face the same way, so their curves never cross in space: use a sketch on a plane at an angle to it"
+msgstr "草图“{sketch}”和“{other_sketch}”朝向相同，因此它们的曲线在空间中永不相交：请使用与其成角度的平面上的草图"
+
+#: fission180/sketch_intersection_ui.py
+msgid "a construction curve cannot be used (make it a normal curve first)."
+msgstr "不能使用构造线（请先将其变为普通曲线）。"
+
+#: fission180/sketch_intersection_ui.py
+msgid "click at least one curve of a sketch first."
+msgstr "请先单击草图的至少一条曲线。"
+
+#: fission180/sketch_intersection_ui.py
+msgid "click the curves of another sketch, or faces, then OK (or Enter)."
+msgstr "单击另一个草图的曲线或面，然后单击“确定”（或按 Enter）。"
+
+#: fission180/sketch_intersection_ui.py
+msgid "click the curves of one sketch, then Next (or Enter)."
+msgstr "单击一个草图的曲线，然后单击“下一步”（或按 Enter）。"
+
+#: fission180/sketch_intersection_ui.py
+msgid "Edit Intersection Curve"
+msgstr "编辑相交曲线"
+
+#: fission180/sketch_intersection_ui.py
+msgid "Intersect With"
+msgstr "相交对象"
+
+#: fission180/sketch_intersection_ui.py
+msgid "INTERSECTION CURVE"
+msgstr "相交曲线"
+
+#: fission180/sketch_intersection_ui.py
+#: fission180/sketch_project_tool.py
+msgid "Next"
+msgstr "下一步"
+
+#: fission180/sketch_intersection_ui.py
+msgid "The 3D curve where a sketch curve meets the curve of another sketch, or a face, each stretched along its sketch's normal"
+msgstr "一条草图曲线与另一个草图的曲线或面相交处的 3D 曲线，各曲线均沿其草图的法向延伸"
+
+#: fission180/sketch_intersection_ui.py
+msgid "The curves of another sketch, or faces, they are intersected with"
+msgstr "与其相交的另一个草图的曲线或面"
+
+#: fission180/sketch_intersection_ui.py
+msgid "The curves of one sketch: click here to pick more, or take one out"
+msgstr "一个草图的曲线：单击此处可选择更多或移除其中一条"
+
+#: fission180/sketch_intersection_ui.py
+msgid "the first set takes the curves of a sketch."
+msgstr "第一组用于一个草图的曲线。"
+
+#: fission180/sketch_intersection_ui.py
+msgid "this curve cannot be made ({reason})"
+msgstr "无法创建此曲线（{reason}）"
+
+#: fission180/sketch_intersection_ui.py
+msgid "{feature} belongs to no sketch."
+msgstr "“{feature}”不属于任何草图。"
+
+#: fission180/sketch_intersection_ui.py
+msgid "{n} curve (drawn purple). OK keeps it in the sketch."
+msgid_plural "{n} curves (drawn purple). OK keeps them in the sketch."
+msgstr[0] "{n} 条曲线（以紫色显示）。单击“确定”将其保留在草图中。"
+
+#: fission180/sketch_kept.py
+msgid "The face it was on is gone; it stays where it was. Right-click it > Redefine Sketch Plane to put it on another face."
+msgstr "它所在的面已不存在；它保留在原来的位置。右键单击它并选择“重新定义草图平面”可将其放到另一个面上。"
+
+#: fission180/sketch_line.py
+msgid "Line: click the end of the last line to go on from it."
+msgstr "直线：单击上一条直线的端点以从该处继续。"
+
+#: fission180/sketch_line.py
+msgid "Line: this chain ends on the geometry it met. Click to start the next line."
+msgstr "直线：此链在所遇到的几何体上结束。单击以开始下一条直线。"
+
+#: fission180/sketch_marking.py
+#: fission180/sketch_pick_ui.py
+msgid "Edit Pattern"
+msgstr "编辑阵列"
+
+#: fission180/sketch_marking.py
+msgid "Normal/Construction"
+msgstr "普通/构造"
+
+#: fission180/sketch_mirror_core.py
+msgid "a {constraints} that would now say the same twice was taken out"
+msgid_plural "{n} constraints ({constraints}) that would now say the same twice were taken out"
+msgstr[0] "已移除 {n} 个会造成重复的约束（{constraints}）"
+
+#: fission180/sketch_mirror_core.py
+msgid "already held symmetric by the sketch's own constraints (nothing to tie)"
+msgstr "已由草图自身的约束保持对称（没有可关联的内容）"
+
+#: fission180/sketch_mirror_core.py
+msgid "could not be tied: every tie would repeat or fight what the sketch says"
+msgstr "无法关联：任何关联都会与草图中的约束重复或冲突"
+
+#: fission180/sketch_mirror_core.py
+#: fission180/sketch_mirror_tool.py
+msgid "nothing to tie"
+msgstr "没有可关联的内容"
+
+#: fission180/sketch_mirror_core.py
+msgid "PointOnObject"
+msgstr "点在对象上"
+
+#: fission180/sketch_mirror_core.py
+msgid "The mirror image of {n} curve was already there"
+msgid_plural "The mirror image of {n} curves was already there"
+msgstr[0] "{n} 条曲线的镜像已存在"
+
+#: fission180/sketch_mirror_core.py
+msgid "tied symmetric"
+msgstr "已关联为对称"
+
+#: fission180/sketch_mirror_core.py
+msgid "tied symmetric ({constraints})"
+msgstr "已关联为对称（{constraints}）"
+
+#: fission180/sketch_mirror_core.py
+msgid "{already_there} and {own_images}, so no copy was made: {ties}."
+msgstr "{already_there}，{own_images}，因此未创建副本：{ties}。"
+
+#: fission180/sketch_mirror_core.py
+msgid "{count} degree(s) of freedom of the mirror could not be tied"
+msgstr "镜像的 {count} 个自由度无法关联"
+
+#: fission180/sketch_mirror_core.py
+msgid "{n} curve is its own mirror image"
+msgid_plural "{n} curves are their own mirror images"
+msgstr[0] "{n} 条曲线的镜像就是其自身"
+
+#: fission180/sketch_mirror_core.py
+msgid "{reason}, so no copy was made: {ties}."
+msgstr "{reason}，因此未创建副本：{ties}。"
+
+#: fission180/sketch_mirror_tool.py
+#: fission180/sketch_move_tool.py
+#: fission180/sketch_pattern_tool.py
+#: fission180/sketch_scale_tool.py
+msgid "1 selected"
+msgstr "已选择 1 个"
+
+#: fission180/sketch_mirror_tool.py
+msgid "click a curve of the sketch to mirror it."
+msgstr "单击要镜像的草图曲线。"
+
+#: fission180/sketch_mirror_tool.py
+msgid "click a line, an axis or a projected line to mirror about."
+msgstr "单击作为镜像轴的直线、坐标轴或投影的直线。"
+
+#: fission180/sketch_mirror_tool.py
+msgid "Click here, then the line to mirror about (a line, an axis or a projected line)"
+msgstr "单击此处，然后单击作为镜像轴的直线（直线、坐标轴或投影的直线）"
+
+#: fission180/sketch_mirror_tool.py
+msgid "click more curves, or Mirror Line's Select in the panel, then the line."
+msgstr "继续单击更多曲线，或单击面板中“镜像线”的“选择”，然后单击直线。"
+
+#: fission180/sketch_mirror_tool.py
+msgid "click the curves to mirror first."
+msgstr "请先单击要镜像的曲线。"
+
+#: fission180/sketch_mirror_tool.py
+msgid "Click the curves to mirror; a click on a picked curve drops it"
+msgstr "单击要镜像的曲线；单击已选的曲线可取消选择"
+
+#: fission180/sketch_mirror_tool.py
+msgid "click the curves to mirror; then Mirror Line in the panel."
+msgstr "单击要镜像的曲线；然后单击面板中的“镜像线”。"
+
+#: fission180/sketch_mirror_tool.py
+msgid "click the line to mirror about (a line, an axis or a projected line)."
+msgstr "单击作为镜像轴的直线（直线、坐标轴或投影的直线）。"
+
+#: fission180/sketch_mirror_tool.py
+#: fission180/sketch_move_tool.py
+#: fission180/sketch_pattern_tool.py
+msgid "Drop the selection"
+msgstr "取消全部选择"
+
+#: fission180/sketch_mirror_tool.py
+msgid "MIRROR"
+msgstr "镜像"
+
+#: fission180/sketch_mirror_tool.py
+msgid "Mirror Line"
+msgstr "镜像线"
+
+#: fission180/sketch_mirror_tool.py
+msgid "Mirror: {note}"
+msgstr "镜像：{note}"
+
+#: fission180/sketch_mirror_tool.py
+msgid "Next: Mirror Line, then click the line to mirror about."
+msgstr "下一步：单击“镜像线”，然后单击作为镜像轴的直线。"
+
+#: fission180/sketch_mirror_tool.py
+msgid "OK or Enter makes the mirror."
+msgstr "单击“确定”或按 Enter 创建镜像。"
+
+#: fission180/sketch_mirror_tool.py
+msgid "OK or Enter makes the mirror; click another line to change it."
+msgstr "单击“确定”或按 Enter 创建镜像；单击另一条直线可更改。"
+
+#: fission180/sketch_mirror_tool.py
+msgid "pick a line to mirror about (a line, an axis or a projected line)."
+msgstr "选择作为镜像轴的直线（直线、坐标轴或投影的直线）。"
+
+#: fission180/sketch_mirror_tool.py
+msgid "pick the mirror line first: Mirror Line's Select in the panel."
+msgstr "请先选择镜像线：单击面板中“镜像线”的“选择”。"
+
+#: fission180/sketch_mirror_tool.py
+msgid "pick the mirror line: Mirror Line's Select in the panel, then the line."
+msgstr "选择镜像线：单击面板中“镜像线”的“选择”，然后单击直线。"
+
+#: fission180/sketch_mirror_tool.py
+msgid "the sketch did not take the mirror (the report says why)."
+msgstr "草图未接受此镜像（原因见报告）。"
+
+#: fission180/sketch_mirror_ui.py
+msgid "Mirror curves about a line: pick the Objects, then Mirror Line's Select and the line; OK. The copies stay symmetric to the originals"
+msgstr "以直线为轴镜像曲线：选择“对象”，然后单击“镜像线”的“选择”并单击直线；单击“确定”。副本与原曲线保持对称"
+
+#: fission180/sketch_mirror_ui.py
+msgid "Mirror works inside a sketch: click Create Sketch (or edit a sketch) first."
+msgstr "“镜像”需要在草图中使用：请先单击“创建草图”（或编辑一个草图）。"
+
+#: fission180/sketch_mirror_ui.py
+msgid "Mirror: draw some curves first."
+msgstr "镜像：请先绘制一些曲线。"
+
+#: fission180/sketch_mode.py
+msgid "A curve's own point goes with its curve: click the curve, then Delete."
+msgstr "曲线自身的点随曲线一起删除：单击该曲线，然后使用“删除”。"
+
+#: fission180/sketch_mode.py
+msgid "Cancel Spline"
+msgstr "取消样条曲线"
+
+#: fission180/sketch_mode.py
+msgid "Delete Projected Curves"
+msgstr "删除投影曲线"
+
+#: fission180/sketch_mode.py
+msgid "Delete: the origin and the axes of a sketch are always there."
+msgstr "删除：草图的原点和坐标轴始终存在。"
+
+#: fission180/sketch_mode.py
+msgid "Delete: {reason}"
+msgstr "删除：{reason}"
+
+#: fission180/sketch_mode.py
+msgid "Driven Dimension"
+msgstr "从动尺寸"
+
+#: fission180/sketch_mode.py
+#: fission180/sketch_put_back.py
+msgid "Finishing the sketch"
+msgstr "正在完成草图"
+
+#: fission180/sketch_mode.py
+msgid "Include"
+msgstr "包含"
+
+#: fission180/sketch_mode.py
+msgid "it would have no height or no width. Nothing was added: click the second corner further up or down, and further to the side."
+msgstr "该形状的高度或宽度为零。未添加任何对象：单击第二个角点时，请在上下方向和左右方向上都离得更远。"
+
+#: fission180/sketch_mode.py
+msgid "New lines are centerlines (dashed: a dimension to one is a diameter, Revolve takes it as its axis). Click Centerline again for normal lines."
+msgstr "新直线为中心线（虚线：标注到中心线的尺寸为直径，“旋转”以其为轴）。再次单击“中心线”可恢复绘制普通直线。"
+
+#: fission180/sketch_mode.py
+msgid "New lines are normal lines again."
+msgstr "新直线恢复为普通直线。"
+
+#: fission180/sketch_mode.py
+msgid "no ellipse comes of that point: it is on the first axis or its middle. Click beside the axis."
+msgstr "无法用该点生成椭圆：它位于第一条轴或其中点上。请在轴的旁边单击。"
+
+#: fission180/sketch_mode.py
+msgid "no ellipse goes through that point. Nothing was added: draw it again and click the third point nearer the middle."
+msgstr "没有椭圆能通过该点。未添加任何对象：请重新绘制，并在更靠近中心处单击第三个点。"
+
+#: fission180/sketch_mode.py
+msgid "Nothing more to undo in this sketch. Finish Sketch first to undo what came before it."
+msgstr "此草图中没有更多可撤销的操作。要撤销此前的操作，请先单击“完成草图”。"
+
+#: fission180/sketch_mode.py
+msgid "Nothing to paste: select sketch curves and press Ctrl+C first."
+msgstr "没有可粘贴的内容：请先选择草图曲线，然后按 Ctrl+C。"
+
+#: fission180/sketch_mode.py
+msgid "Only lines can be centerlines: select a line."
+msgstr "只有直线可以设为中心线：请选择直线。"
+
+#: fission180/sketch_mode.py
+msgid "Pasted: drag the arrows (or type X / Y Distance) to place it, then OK."
+msgstr "已粘贴：拖动箭头（或输入 X / Y 距离）以确定位置，然后单击“确定”。"
+
+#: fission180/sketch_mode.py
+msgid "Project: {edge} is in the sketch already (projected)."
+msgstr "投影：{edge} 已在草图中（已投影）。"
+
+#: fission180/sketch_mode.py
+msgid "Repair Trim"
+msgstr "修复修剪"
+
+#: fission180/sketch_mode.py
+msgid "Select sketch curves first, then {keys}."
+msgstr "请先选择草图曲线，然后按 {keys}。"
+
+#: fission180/sketch_mode.py
+msgid "Spline: click at least two different points."
+msgstr "样条曲线：请至少单击两个不同的点。"
+
+#: fission180/sketch_mode.py
+msgid "that is the spot clicked before: click further away."
+msgstr "该处与上次单击的位置相同：请在更远处单击。"
+
+#: fission180/sketch_mode.py
+msgid "That size is already set by other dimensions."
+msgstr "该大小已由其他尺寸确定。"
+
+#: fission180/sketch_mode.py
+msgid "That value does not fit: {reason}."
+msgstr "该值不适用：{reason}。"
+
+#: fission180/sketch_mode.py
+msgid "That value is not possible here."
+msgstr "此处无法使用该值。"
+
+#: fission180/sketch_mode.py
+msgid "The angle must be less than 360 deg ({reason})."
+msgstr "角度必须小于 360°（{reason}）。"
+
+#: fission180/sketch_mode.py
+msgid "The angle must be less than 360 deg."
+msgstr "角度必须小于 360°。"
+
+#: fission180/sketch_mode.py
+msgid "The angle must be more than 0 ({reason})."
+msgstr "角度必须大于 0（{reason}）。"
+
+#: fission180/sketch_mode.py
+msgid "The dimension was not changed: {reason}"
+msgstr "未更改尺寸：{reason}"
+
+#: fission180/sketch_mode.py
+msgid "the formula gives {value}"
+msgstr "公式的结果为 {value}"
+
+#: fission180/sketch_mode.py
+msgid "the shape you had begun is gone. Click where to start."
+msgstr "已开始绘制的形状已不存在。请单击起点。"
+
+#: fission180/sketch_mode.py
+msgid "The sketch changed while the dimension box was open: the value was not set."
+msgstr "尺寸框打开时草图发生了更改：未设置该值。"
+
+#: fission180/sketch_mode.py
+msgid "the slot is too wide for its arc. Nothing was added: draw it again with a smaller width."
+msgstr "槽口对其圆弧而言过宽。未添加任何对象：请以较小的宽度重新绘制。"
+
+#: fission180/sketch_mode.py
+msgid "The value must be more than 0 ({reason})."
+msgstr "值必须大于 0（{reason}）。"
+
+#: fission180/sketch_mode.py
+msgid "The value must be more than 0. To make two things meet use Coincident; to line them up, Horizontal/Vertical or Collinear."
+msgstr "值必须大于 0。要使两个对象相接，请使用“重合”；要使它们对齐，请使用“水平/竖直”或“共线”。"
+
+#: fission180/sketch_mode.py
+msgid "The whole sketch was scaled to this first dimension (Preferences > Design > Scale entire sketch at first dimension)."
+msgstr "整个草图已按第一个尺寸缩放（首选项 > 设计 > 标注第一个尺寸时缩放整个草图）。"
+
+#: fission180/sketch_mode.py
+msgid "Undo changed the sketch while the dimension box was open: the value was not set."
+msgstr "尺寸框打开时，“撤销”更改了草图：未设置该值。"
+
+#: fission180/sketch_mode.py
+msgid "what you had picked is let go. Click where to start."
+msgstr "已放弃先前选择的内容。请单击起点。"
+
+#: fission180/sketch_mode.py
+msgid "{name} = {value}. This dimension is {name}: type a number to change {name}."
+msgstr "{name} = {value}。此尺寸即为 {name}：输入数字可更改 {name}。"
+
+#: fission180/sketch_mode.py
+msgid "{name} would be {value}"
+msgstr "{name} 将为 {value}"
+
+#: fission180/sketch_mode.py
+msgid "{steps} cannot be rebuilt from {sketch} any more (its profile is open or gone). Edit the sketch again, or press Ctrl+Z."
+msgstr "无法再从草图“{sketch}”重建 {steps}（其截面轮廓未封闭或已不存在）。请重新编辑草图，或按 Ctrl+Z。"
+
+#: fission180/sketch_mode.py
+msgid "{tool}: that face is in the sketch already (projected)."
+msgstr "{tool}：该面已在草图中（已投影）。"
+
+#: fission180/sketch_modify_tools.py
+msgid "BREAK"
+msgstr "打断"
+
+#: fission180/sketch_modify_tools.py
+msgid "Break: click on a curve."
+msgstr "打断：请单击一条曲线。"
+
+#: fission180/sketch_modify_tools.py
+msgid "Break: nothing crosses this curve here, so there is nowhere to break it."
+msgstr "打断：此处没有与此曲线相交的对象，因此没有可打断的位置。"
+
+#: fission180/sketch_modify_tools.py
+msgid "Break: {reason}."
+msgstr "打断：{reason}。"
+
+#: fission180/sketch_modify_tools.py
+msgid "click a curve where it should be broken (at the curves crossing it)."
+msgstr "单击曲线上要打断的位置（与其他曲线的相交处）。"
+
+#: fission180/sketch_modify_tools.py
+msgid "Click a curve where other curves cross it: it is broken there into pieces that stay joined (the piece shows under the pointer)."
+msgstr "在与其他曲线相交处单击曲线：曲线会在该处打断为多段，各段保持相连（指针下方显示该段）。"
+
+#: fission180/sketch_modify_tools.py
+msgid "Click near the end of a line, an arc or a spline: it grows to the next curve it meets (the growth shows under the pointer)."
+msgstr "在直线、圆弧或样条曲线的端部附近单击：它会延伸到遇到的下一条曲线（指针下方显示延伸部分）。"
+
+#: fission180/sketch_modify_tools.py
+msgid "click near the end of a line, arc or spline to extend it to the next curve."
+msgstr "在直线、圆弧或样条曲线的端部附近单击，将其延伸到下一条曲线。"
+
+#: fission180/sketch_modify_tools.py
+msgid "Click the piece of a curve to remove it (it shows red under the pointer), or press and drag across several pieces."
+msgstr "单击要移除的曲线段（指针下方以红色显示），或按住并拖过多段。"
+
+#: fission180/sketch_modify_tools.py
+msgid "click the piece of a curve to remove, or press and drag across several."
+msgstr "单击要移除的曲线段，或按住并拖过多段。"
+
+#: fission180/sketch_modify_tools.py
+msgid "Curves broken: {count}"
+msgstr "已打断的曲线：{count}"
+
+#: fission180/sketch_modify_tools.py
+msgid "Curves extended: {count}"
+msgstr "已延伸的曲线：{count}"
+
+#: fission180/sketch_modify_tools.py
+msgid "EXTEND"
+msgstr "延伸"
+
+#: fission180/sketch_modify_tools.py
+msgid "Extend: click near the end of a line, an arc or a spline."
+msgstr "延伸：请在直线、圆弧或样条曲线的端部附近单击。"
+
+#: fission180/sketch_modify_tools.py
+msgid "Extend: there is no curve for this end to reach."
+msgstr "延伸：此端点没有可延伸到的曲线。"
+
+#: fission180/sketch_modify_tools.py
+msgid "Extend: {reason}."
+msgstr "延伸：{reason}。"
+
+#: fission180/sketch_modify_tools.py
+msgid "extending this curve would move other curves"
+msgstr "延伸此曲线会使其他曲线移动"
+
+#: fission180/sketch_modify_tools.py
+msgid "Finish {tool} (Esc or Enter does too)"
+msgstr "完成“{tool}”（也可按 Esc 或 Enter）"
+
+#: fission180/sketch_modify_tools.py
+msgid "Pieces removed: {count}"
+msgstr "已移除的曲线段：{count}"
+
+#: fission180/sketch_modify_tools.py
+msgid "removing this piece would leave a redundant or conflicting constraint; nothing was changed"
+msgstr "移除此段会留下冗余或冲突的约束；未做任何更改"
+
+#: fission180/sketch_modify_tools.py
+msgid "the constraints on this curve do not let it grow"
+msgstr "此曲线上的约束不允许其延伸"
+
+#: fission180/sketch_modify_tools.py
+msgid "this end is held where it is by a constraint: it cannot grow"
+msgstr "此端点被约束固定在原位：无法延伸"
+
+#: fission180/sketch_modify_tools.py
+msgid "this piece cannot be removed without moving {count} other curve(s); nothing was changed"
+msgstr "移除此段必然会移动其他 {count} 条曲线；未做任何更改"
+
+#: fission180/sketch_modify_tools.py
+msgid "TRIM"
+msgstr "修剪"
+
+#: fission180/sketch_modify_tools.py
+msgid "Trim: click on a curve."
+msgstr "修剪：请单击一条曲线。"
+
+#: fission180/sketch_modify_tools.py
+msgid "Trim: {reason}."
+msgstr "修剪：{reason}。"
+
+#: fission180/sketch_modify_tools.py
+msgid "{reason}; nothing was changed"
+msgstr "{reason}；未做任何更改"
+
+#: fission180/sketch_move_core.py
+msgid "'{typed}' is not a percentage: type for example 150 or 50."
+msgstr "“{typed}”不是百分比：请输入例如 150 或 50。"
+
+#: fission180/sketch_move_core.py
+msgid "'{typed}' is not a scale factor: type for example 2, 0.5 or 50%."
+msgstr "“{typed}”不是缩放系数：请输入例如 2、0.5 或 50%。"
+
+#: fission180/sketch_move_core.py
+msgid "The percentage must be more than 0."
+msgstr "百分比必须大于 0。"
+
+#: fission180/sketch_move_core.py
+#: fission180/sketch_scale_tool.py
+msgid "The scale factor must be more than 0."
+msgstr "缩放系数必须大于 0。"
+
+#: fission180/sketch_move_core.py
+msgid "Type a scale factor, for example 2 or 50%."
+msgstr "请输入缩放系数，例如 2 或 50%。"
+
+#: fission180/sketch_move_tool.py
+msgid "click a curve or a point of the sketch to move it."
+msgstr "单击要移动的草图曲线或点。"
+
+#: fission180/sketch_move_tool.py
+#: fission180/sketch_scale_tool.py
+msgid "click a point of the sketch (an end, a middle, a centre, a point)."
+msgstr "单击草图的一个点（端点、中点、中心或点）。"
+
+#: fission180/sketch_move_tool.py
+msgid "Click here, then the point to move from"
+msgstr "单击此处，然后单击移动的起始点"
+
+#: fission180/sketch_move_tool.py
+msgid "Click here, then the point to move to"
+msgstr "单击此处，然后单击移动的目标点"
+
+#: fission180/sketch_move_tool.py
+msgid "click the curves and points to move first."
+msgstr "请先单击要移动的曲线和点。"
+
+#: fission180/sketch_move_tool.py
+msgid "click the curves and points to move, or drag a box round them."
+msgstr "单击要移动的曲线和点，或在其周围拖出选择框。"
+
+#: fission180/sketch_move_tool.py
+msgid "Click the curves and points to move, or drag a box; a click on a picked one drops it"
+msgstr "单击要移动的曲线和点，或拖出选择框；单击已选的对象可取消选择"
+
+#: fission180/sketch_move_tool.py
+msgid "click the point to move from (From Point in the panel)."
+msgstr "单击移动的起始点（面板中的“起始点”）。"
+
+#: fission180/sketch_move_tool.py
+msgid "click the point to move to."
+msgstr "单击移动的目标点。"
+
+#: fission180/sketch_move_tool.py
+msgid "conflicting constraints {numbers}"
+msgstr "冲突的约束 {numbers}"
+
+#: fission180/sketch_move_tool.py
+msgid "Could not move them: {error}"
+msgstr "无法移动：{error}"
+
+#: fission180/sketch_move_tool.py
+msgid "curve {number} did not stay where it was put"
+msgstr "曲线 {number} 未能保持在放置的位置"
+
+#: fission180/sketch_move_tool.py
+msgid "drag the arrows (or the ball) or type the distances; OK or Enter moves them."
+msgstr "拖动箭头（或圆球）或输入距离；单击“确定”或按 Enter 进行移动。"
+
+#: fission180/sketch_move_tool.py
+msgid "drag the turn handle or type the Angle; OK or Enter moves them."
+msgstr "拖动旋转控制柄或输入“角度”；单击“确定”或按 Enter 进行移动。"
+
+#: fission180/sketch_move_tool.py
+msgid "Free Move: drag the arrows, the turn handle or the ball. Translate: the arrows. Rotate: the turn handle. Point to Point: from one point to another."
+msgstr "自由移动：拖动箭头、旋转控制柄或圆球。平移：拖动箭头。旋转：拖动旋转控制柄。点到点：从一个点移到另一个点。"
+
+#: fission180/sketch_move_tool.py
+msgid "From Point"
+msgstr "起始点"
+
+#: fission180/sketch_move_tool.py
+msgid "How far along the sketch's X (or drag the red arrow)"
+msgstr "沿草图 X 方向移动的距离（或拖动红色箭头）"
+
+#: fission180/sketch_move_tool.py
+msgid "How far along the sketch's Y (or drag the green arrow)"
+msgstr "沿草图 Y 方向移动的距离（或拖动绿色箭头）"
+
+#: fission180/sketch_move_tool.py
+msgid "How far to turn, counter-clockwise, about the manipulator's middle (or drag the turn handle)"
+msgstr "绕操纵器中心逆时针旋转的角度（或拖动旋转控制柄）"
+
+#: fission180/sketch_move_tool.py
+msgid "Keep the originals and move copies"
+msgstr "保留原对象并移动副本"
+
+#: fission180/sketch_move_tool.py
+msgid "MOVE/COPY"
+msgstr "移动/复制"
+
+#: fission180/sketch_move_tool.py
+msgid "Next: From Point, then click the point to move from."
+msgstr "下一步：单击“起始点”，然后单击移动的起始点。"
+
+#: fission180/sketch_move_tool.py
+msgid "OK or Enter moves them (a click on another point changes it)."
+msgstr "单击“确定”或按 Enter 进行移动（单击另一个点可更改）。"
+
+#: fission180/sketch_move_tool.py
+msgid "pick the point to move from and the point to move to first."
+msgstr "请先选择移动的起始点和目标点。"
+
+#: fission180/sketch_move_tool.py
+msgid "redundant constraints {numbers}"
+msgstr "冗余的约束 {numbers}"
+
+#: fission180/sketch_move_tool.py
+msgid "the number of curves changed"
+msgstr "曲线的数量发生了变化"
+
+#: fission180/sketch_move_tool.py
+msgid "the sketch does not solve afterwards (code {code})"
+msgstr "之后草图无法求解（代码 {code}）"
+
+#: fission180/sketch_move_tool.py
+msgid "the sketch does not solve with the copies (code {code})"
+msgstr "添加副本后草图无法求解（代码 {code}）"
+
+#: fission180/sketch_move_tool.py
+msgid "the sketch made no copy"
+msgstr "草图未生成副本"
+
+#: fission180/sketch_move_tool.py
+msgid "To Point"
+msgstr "目标点"
+
+#: fission180/sketch_move_ui.py
+msgid "Move or copy sketch curves: pick them (click, or drag a box), then drag the arrows or the turn handle, or type X / Y Distance and Angle; OK (M)"
+msgstr "移动或复制草图曲线：选择曲线（单击或拖出选择框），然后拖动箭头或旋转控制柄，或输入“X / Y 距离”和“角度”；单击“确定”（M）"
+
+#: fission180/sketch_move_ui.py
+msgid "Turn sketch curves about their middle: Move/Copy on its Rotate type. Drag the turn handle (it snaps to 45-degree steps; hold Ctrl to turn freely) or type the Angle; OK"
+msgstr "绕中心旋转草图曲线：即移动类型为“旋转”的“移动/复制”。拖动旋转控制柄（以 45 度为步距捕捉；按住 Ctrl 可自由旋转）或输入“角度”；单击“确定”"
+
+#: fission180/sketch_move_ui.py
+msgid "{tool} is running: {next}"
+msgstr "“{tool}”正在运行：{next}"
+
+#: fission180/sketch_offset_build.py
+msgid "this curve is too detailed to offset by that distance."
+msgstr "此曲线过于复杂，无法按该距离偏移。"
+
+#: fission180/sketch_offset_core.py
+msgid "a closed curve with a sharp corner cannot be offset. Break it in two first."
+msgstr "含有尖角的封闭曲线无法偏移。请先将其打断为两段。"
+
+#: fission180/sketch_offset_core.py
+msgid "a spline with a sharp corner in it cannot be offset. Break it there."
+msgstr "含有尖角的样条曲线无法偏移。请在尖角处将其打断。"
+
+#: fission180/sketch_offset_core.py
+msgid "the distance must be more than 0."
+msgstr "距离必须大于 0。"
+
+#: fission180/sketch_offset_core.py
+msgid "too far: a circle or arc would shrink to nothing."
+msgstr "距离过大：圆或圆弧会缩小到消失。"
+
+#: fission180/sketch_offset_core.py
+msgid "too far: a curve bends more tightly than that on this side."
+msgstr "距离过大：此侧有曲线的弯曲半径小于该距离。"
+
+#: fission180/sketch_offset_core.py
+msgid "too far: a curve would turn over."
+msgstr "距离过大：曲线会翻转。"
+
+#: fission180/sketch_offset_core.py
+msgid "too far: a line would turn over."
+msgstr "距离过大：直线会翻转。"
+
+#: fission180/sketch_offset_core.py
+msgid "too far: an arc would turn over."
+msgstr "距离过大：圆弧会翻转。"
+
+#: fission180/sketch_offset_core.py
+msgid "too far: neighbouring curves no longer meet."
+msgstr "距离过大：相邻曲线不再相接。"
+
+#: fission180/sketch_offset_core.py
+msgid "too far: the offset would run through itself."
+msgstr "距离过大：偏移会自相交。"
+
+#: fission180/sketch_offset_side.py
+msgid "Other dimensions or constraints hold this offset on its side. Take them out first, or delete the offset and offset the curves again on the other side."
+msgstr "其他尺寸或约束将此偏移固定在当前一侧。请先移除这些尺寸或约束；也可以删除该偏移，然后在另一侧重新偏移曲线。"
+
+#: fission180/sketch_offset_side.py
+msgid "The offset is on the other side now, {length} away. Its dimension shows the size, without a sign."
+msgstr "偏移现已位于另一侧，距离为 {length}。其尺寸显示大小，不带正负号。"
+
+#: fission180/sketch_offset_side.py
+msgid "This offset was changed after it was made, so it cannot change sides here. Delete it and offset the curves again on the other side."
+msgstr "此偏移在创建后已被更改，因此无法在此处换侧。请将其删除，然后在另一侧重新偏移曲线。"
+
+#: fission180/sketch_offset_side.py
+msgid "{length} does not fit on the other side."
+msgstr "另一侧无法偏移 {length}。"
+
+#: fission180/sketch_offset_side.py
+msgid "{length} does not fit on the other side: at most {most} does."
+msgstr "另一侧无法偏移 {length}：最多 {most}。"
+
+#: fission180/sketch_offset_tool.py
+msgid "click a curve of the sketch."
+msgstr "单击草图的一条曲线。"
+
+#: fission180/sketch_offset_tool.py
+msgid "click a curve to offset (the curves joined to it come too)."
+msgstr "单击要偏移的曲线（与其相连的曲线也会一并选取）。"
+
+#: fission180/sketch_offset_tool.py
+msgid "Click curves in the sketch to pick them; a click on a picked curve drops it"
+msgstr "在草图中单击曲线以选择；单击已选的曲线可取消选择"
+
+#: fission180/sketch_offset_tool.py
+msgid "click the curves to offset first."
+msgstr "请先单击要偏移的曲线。"
+
+#: fission180/sketch_offset_tool.py
+msgid "click the curves to offset."
+msgstr "单击要偏移的曲线。"
+
+#: fission180/sketch_offset_tool.py
+msgid "drag the arrow or type the distance, less than 0 for the other side (a click off the curves puts the offset there); OK or Enter makes it."
+msgstr "拖动箭头或输入距离，小于 0 表示另一侧（在曲线以外单击可将偏移放在该处）；单击“确定”或按 Enter 创建。"
+
+#: fission180/sketch_offset_tool.py
+msgid "Drop the picked curves"
+msgstr "取消选择所选曲线"
+
+#: fission180/sketch_offset_tool.py
+msgid "OFFSET"
+msgstr "偏移"
+
+#: fission180/sketch_offset_tool.py
+msgid "Offset: {note}."
+msgstr "偏移：{note}。"
+
+#: fission180/sketch_offset_tool.py
+msgid "On: a click takes the curves joined end to end with the clicked one. Off: each click takes just that curve."
+msgstr "打开：单击一次即可选取与所单击曲线首尾相连的所有曲线。关闭：每次单击仅选取该曲线。"
+
+#: fission180/sketch_offset_tool.py
+msgid "One Side: on the side you choose. Symmetric: on both sides."
+msgstr "单侧：在所选的一侧。对称：在两侧。"
+
+#: fission180/sketch_offset_tool.py
+msgid "only curves can be offset."
+msgstr "只能偏移曲线。"
+
+#: fission180/sketch_offset_tool.py
+msgid "Put the offset on the other side (the distance changes its sign)"
+msgstr "将偏移放到另一侧（距离的正负号随之改变）"
+
+#: fission180/sketch_offset_tool.py
+msgid "Symmetric offsets both sides: Flip changes nothing."
+msgstr "“对称”会向两侧偏移：“翻转”不起作用。"
+
+#: fission180/sketch_offset_tool.py
+msgid "that chain has something in it that cannot be offset. Untick Chain Selection to pick its curves one by one."
+msgstr "该链中包含无法偏移的对象。请取消勾选“链选择”，逐条选择曲线。"
+
+#: fission180/sketch_offset_tool.py
+msgid "That is not a distance."
+msgstr "这不是有效的距离。"
+
+#: fission180/sketch_offset_tool.py
+msgid "the distance is 0, so there is no offset. Type more than 0 for one side, less than 0 for the other"
+msgstr "距离为 0，因此没有偏移。输入大于 0 的值偏移到一侧，小于 0 的值偏移到另一侧"
+
+#: fission180/sketch_offset_tool.py
+msgid "The offset distance (or type it by the arrow). Less than 0 is the other side: inside a closed shape."
+msgstr "偏移距离（或在箭头旁输入）。小于 0 表示另一侧：对于封闭形状即为内侧。"
+
+#: fission180/sketch_offset_tool.py
+msgid "The offset of a spline, an ellipse or a conic stays as it is made: it has no dimension and does not follow when the original changes. Offset again then."
+msgstr "样条曲线、椭圆或圆锥曲线的偏移创建后保持不变：它没有尺寸，也不随原曲线更改。原曲线更改后，请重新偏移。"
+
+#: fission180/sketch_offset_tool.py
+msgid "the sketch did not take the offset (the report says why)."
+msgstr "草图未接受此偏移（原因见报告）。"
+
+#: fission180/sketch_offset_tool.py
+msgid "these curves cannot be offset to that side"
+msgstr "这些曲线无法向该侧偏移"
+
+#: fission180/sketch_offset_tool.py
+msgid "type the distance"
+msgstr "输入距离"
+
+#: fission180/sketch_offset_tool.py
+msgid "{note} (Enter makes it)."
+msgstr "{note}（按 Enter 创建）。"
+
+#: fission180/sketch_offset_ui.py
+msgid "Offset curves: click them (Chain Selection takes the curves joined to the one clicked), then drag or type the distance, less than 0 for the other side; One Side or Symmetric, Flip, OK (O)"
+msgstr "偏移曲线：单击曲线（“链选择”会选取与所单击曲线相连的曲线），然后拖动或输入距离，小于 0 表示另一侧；选择“单侧”或“对称”，可用“翻转”换侧；单击“确定”（O）"
+
+#: fission180/sketch_offset_ui.py
+msgid "Offset: draw some curves first."
+msgstr "偏移：请先绘制一些曲线。"
+
+#: fission180/sketch_open_ends.py
+msgid "(Thin Extrude makes a wall from open lines.)"
+msgstr "（“薄壁拉伸”可用开放的线条生成壁。）"
+
+#: fission180/sketch_open_ends.py
+msgid "It is open at {points}."
+msgstr "其开口位于 {points}。"
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has no closed area to extrude. Close the sketch's outline."
+msgstr "草图“{sketch}”没有可拉伸的封闭区域。请闭合草图的轮廓。"
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has no closed area to loft. Close the sketch's outline."
+msgstr "草图“{sketch}”没有可放样的封闭区域。请闭合草图的轮廓。"
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has no closed area to revolve. Close the sketch's outline."
+msgstr "草图“{sketch}”没有可旋转的封闭区域。请闭合草图的轮廓。"
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has no closed area to sweep. Close the sketch's outline."
+msgstr "草图“{sketch}”没有可扫掠的封闭区域。请闭合草图的轮廓。"
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has no closed area. Edit the sketch and draw a closed outline."
+msgstr "草图“{sketch}”没有封闭区域。请编辑草图并绘制封闭的轮廓。"
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has no closed area: its outline is open at the red ring. Edit the sketch and join the ends there."
+msgid_plural "{sketch} has no closed area: its outline is open at the {n} red rings. Edit the sketch and join the ends there."
+msgstr[0] "草图“{sketch}”没有封闭区域：其轮廓在 {n} 个红色圆环处未闭合。请编辑草图并在这些位置连接端点。"
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} has only construction lines, and they make no area. Edit the sketch, select the lines and press X to make them normal lines."
+msgstr "草图“{sketch}”只有构造线，而构造线不构成区域。请编辑草图，选择这些线并按 X 将其变为普通线。"
+
+#: fission180/sketch_open_ends.py
+msgid "{sketch} is empty. Edit the sketch and draw a closed outline."
+msgstr "草图“{sketch}”为空。请编辑草图并绘制封闭的轮廓。"
+
+#: fission180/sketch_palette.py
+msgid "3D Sketch"
+msgstr "3D 草图"
+
+#: fission180/sketch_palette.py
+msgid "Centerline: turn the selected lines into centerlines (dashed), or (nothing selected) draw new lines as centerlines. A dimension to a centerline is a diameter; Revolve takes a sketch's one centerline as its axis."
+msgstr "中心线：将所选直线变为中心线（虚线）；未选择任何对象时，将新直线绘制为中心线。标注到中心线的尺寸为直径；“旋转”会以草图中唯一的中心线为轴。"
+
+#: fission180/sketch_palette.py
+msgid "Click to see which constraints, highlighted in the sketch. #100 is the constraint's place in the sketch's constraint list, counted from 0, as the AI tools and the timeline number them."
+msgstr "单击可查看是哪些约束（在草图中亮显）。#100 是该约束在草图约束列表中的位置，从 0 开始计数，与 AI 工具和时间轴的编号一致。"
+
+#: fission180/sketch_palette.py
+msgid "Click to select the curves and points that can still move."
+msgstr "单击以选择仍可移动的曲线和点。"
+
+#: fission180/sketch_palette.py
+msgid "Construction (X): turn the selected curves into construction curves, or (nothing selected) draw new curves as construction. Orange while new curves are construction."
+msgstr "构造线（X）：将所选曲线变为构造线；未选择任何对象时，将新曲线绘制为构造线。新曲线为构造线时显示为橙色。"
+
+#: fission180/sketch_palette.py
+msgid "Cut away the part in front of the sketch plane so the sketch is visible"
+msgstr "切去草图平面前方的零件部分，使草图可见"
+
+#: fission180/sketch_palette.py
+msgid "Draw a {shape} (the tool goes on)"
+msgstr "绘制{shape}（工具保持运行）"
+
+#: fission180/sketch_palette.py
+msgid "Draw lines and splines in 3D: the manipulator's planes choose the plane the next point goes on; a click on a 3D point shows arrows to move it"
+msgstr "绘制 3D 直线和样条曲线：操纵器的平面用于选择下一个点所在的平面；单击 3D 点会显示用于移动该点的箭头"
+
+#: fission180/sketch_palette.py
+msgid "How many ways the sketch's curves can still move or change size (degrees of freedom). Add dimensions and constraints until it says Fully constrained."
+msgstr "草图曲线仍可移动或改变大小的方式数（自由度）。请添加尺寸和约束，直到显示“完全约束”。"
+
+#: fission180/sketch_palette.py
+msgid "Linetype"
+msgstr "线型"
+
+#: fission180/sketch_palette.py
+msgid "Look straight at the sketch"
+msgstr "正视草图"
+
+#: fission180/sketch_palette.py
+msgid "New curves are construction curves (orange, no profiles). X again (or Linetype in the palette) for normal curves."
+msgstr "新曲线为构造线（橙色，不生成截面轮廓）。再次按 X（或单击选项板中的“线型”）可恢复绘制普通曲线。"
+
+#: fission180/sketch_palette.py
+msgid "New curves are normal curves again."
+msgstr "新曲线恢复为普通曲线。"
+
+#: fission180/sketch_palette.py
+msgid "Shade closed areas (profiles) light blue"
+msgstr "将封闭区域（截面轮廓）着色为浅蓝色"
+
+#: fission180/sketch_palette.py
+msgid "Show Constraints"
+msgstr "显示约束"
+
+#: fission180/sketch_palette.py
+msgid "Show geometry projected from the part"
+msgstr "显示从零件投影的几何"
+
+#: fission180/sketch_palette.py
+msgid "Show Points"
+msgstr "显示点"
+
+#: fission180/sketch_palette.py
+msgid "Show Projected Geometries"
+msgstr "显示投影的几何"
+
+#: fission180/sketch_palette.py
+msgid "Show the constraint symbols"
+msgstr "显示约束符号"
+
+#: fission180/sketch_palette.py
+msgid "Show the grid on the sketch plane"
+msgstr "在草图平面上显示栅格"
+
+#: fission180/sketch_palette.py
+msgid "Show the sketch dimensions"
+msgstr "显示草图尺寸"
+
+#: fission180/sketch_palette.py
+msgid "Show the sketch points"
+msgstr "显示草图点"
+
+#: fission180/sketch_palette.py
+msgid "Sketch Grid"
+msgstr "草图栅格"
+
+#: fission180/sketch_palette.py
+msgid "SKETCH PALETTE"
+msgstr "草图选项板"
+
+#: fission180/sketch_palette.py
+msgctxt "show a sketch with the part cut open at its plane"
+msgid "Slice"
+msgstr "剖切"
+
+#: fission180/sketch_palette.py
+msgid "Snap"
+msgstr "捕捉"
+
+#: fission180/sketch_palette.py
+msgid "Snap the pointer to the grid"
+msgstr "将指针捕捉到栅格"
+
+#: fission180/sketch_palette.py
+msgid "The curves and points that can still move are selected ({count} left to define)."
+msgstr "已选择仍可移动的曲线和点（还有 {count} 项待定义）。"
+
+#: fission180/sketch_palette.py
+msgid "The sketch has a partly redundant constraint ({names}) {numbers}, highlighted: together they say part of the same thing. Delete one of them."
+msgid_plural "The sketch has partly redundant constraints ({names}) {numbers}, highlighted: together they say part of the same thing. Delete one of them."
+msgstr[0] "草图包含部分冗余的约束（{names}）{numbers}，已亮显：它们共同规定了部分相同的内容。请删除其中一个。"
+
+#: fission180/sketch_palette.py
+msgid "The sketch has a partly redundant constraint {numbers}, highlighted: together they say part of the same thing. Delete one of them."
+msgid_plural "The sketch has partly redundant constraints {numbers}, highlighted: together they say part of the same thing. Delete one of them."
+msgstr[0] "草图包含部分冗余的约束 {numbers}，已亮显：它们共同规定了部分相同的内容。请删除其中一个。"
+
+#: fission180/sketch_palette.py
+msgid "{shape} type"
+msgstr "{shape}类型"
+
+#: fission180/sketch_palette.py
+msgid "▸ Options"
+msgstr "▸ 选项"
+
+#: fission180/sketch_palette.py
+msgid "▾ Feature Options"
+msgstr "▾ 特征选项"
+
+#: fission180/sketch_palette.py
+msgid "▾ Options"
+msgstr "▾ 选项"
+
+#: fission180/sketch_pattern_core.py
+msgid "The direction has no length."
+msgstr "该方向没有长度。"
+
+#: fission180/sketch_pattern_core.py
+msgid "The distance of direction {number} must not be 0."
+msgstr "方向 {number} 的距离不能为 0。"
+
+#: fission180/sketch_pattern_record.py
+msgid "projected curve {number} not found"
+msgstr "未找到投影曲线 {number}"
+
+#: fission180/sketch_pattern_ties.py
+msgid "the pattern's hidden lines are not where they were expected"
+msgstr "阵列的隐藏辅助线不在预期的位置"
+
+#: fission180/sketch_pattern_tool.py
+msgid "At right angles"
+msgstr "垂直"
+
+#: fission180/sketch_pattern_tool.py
+msgid "Back to the sketch's axis"
+msgstr "恢复为草图的坐标轴"
+
+#: fission180/sketch_pattern_tool.py
+msgid "click a copy to leave it out (again to bring it back)."
+msgstr "单击一个副本可将其排除（再次单击可恢复）。"
+
+#: fission180/sketch_pattern_tool.py
+msgid "click a curve of the sketch to repeat it."
+msgstr "单击要重复的草图曲线。"
+
+#: fission180/sketch_pattern_tool.py
+msgid "click a line for the direction (a line, an axis or a projected line)."
+msgstr "单击一条直线以确定方向（直线、坐标轴或投影的直线）。"
+
+#: fission180/sketch_pattern_tool.py
+msgid "click a line, an axis or a projected line for the direction."
+msgstr "单击直线、坐标轴或投影的直线以确定方向。"
+
+#: fission180/sketch_pattern_tool.py
+msgid "click a point: an end, a centre, a sketch point or the origin."
+msgstr "单击一个点：端点、中心、草图点或原点。"
+
+#: fission180/sketch_pattern_tool.py
+msgid "click Center Point's Select in the panel, then the centre point."
+msgstr "单击面板中“中心点”的“选择”，然后单击中心点。"
+
+#: fission180/sketch_pattern_tool.py
+msgid "Click here, then a line for the first direction (the sketch's X until then)"
+msgstr "单击此处，然后单击第一方向的直线（未选择时为草图的 X）"
+
+#: fission180/sketch_pattern_tool.py
+msgid "Click here, then a line for the second direction (the sketch's Y until then)"
+msgstr "单击此处，然后单击第二方向的直线（未选择时为草图的 Y）"
+
+#: fission180/sketch_pattern_tool.py
+msgid "Click here, then the point to turn about (an end, a centre, a sketch point or the origin)"
+msgstr "单击此处，然后单击旋转所绕的点（端点、中心、草图点或原点）"
+
+#: fission180/sketch_pattern_tool.py
+msgid "click the centre point (an end, a centre, a sketch point or the origin)."
+msgstr "单击中心点（端点、中心、草图点或原点）。"
+
+#: fission180/sketch_pattern_tool.py
+msgid "Click the curves to repeat (a click on a picked one drops it), or drag a box round them"
+msgstr "单击要重复的曲线（单击已选的曲线可取消选择），或在其周围拖出选择框"
+
+#: fission180/sketch_pattern_tool.py
+msgid "click the curves to repeat (or drag a box round them)."
+msgstr "单击要重复的曲线（或在其周围拖出选择框）。"
+
+#: fission180/sketch_pattern_tool.py
+msgid "click the curves to repeat first."
+msgstr "请先单击要重复的曲线。"
+
+#: fission180/sketch_pattern_tool.py
+msgid "drag the arrows or type the values; OK or Enter makes the pattern."
+msgstr "拖动箭头或输入值；单击“确定”或按 Enter 创建阵列。"
+
+#: fission180/sketch_pattern_tool.py
+msgid "drag the disc round or type the values; OK or Enter makes the pattern."
+msgstr "转动圆盘或输入值；单击“确定”或按 Enter 创建阵列。"
+
+#: fission180/sketch_pattern_tool.py
+msgid "every copy is left out (Suppression): bring one back."
+msgstr "所有副本均已排除（抑制）：请恢复一个。"
+
+#: fission180/sketch_pattern_tool.py
+msgid "Leave copies out: tick this, then click the copies to leave out (a click on one left out brings it back)"
+msgstr "排除副本：勾选此项，然后单击要排除的副本（单击已排除的副本可恢复）"
+
+#: fission180/sketch_pattern_tool.py
+msgid "Next: Center Point, then click the point to turn about."
+msgstr "下一步：单击“中心点”，然后单击旋转所绕的点。"
+
+#: fission180/sketch_pattern_tool.py
+msgid "pick a line for the direction (a line, an axis or a projected line)."
+msgstr "选择一条直线以确定方向（直线、坐标轴或投影的直线）。"
+
+#: fission180/sketch_pattern_tool.py
+msgid "Suppression: click a copy to leave it out (again to bring it back)."
+msgstr "抑制：单击一个副本可将其排除（再次单击可恢复）。"
+
+#: fission180/sketch_pattern_tool.py
+msgid "Suppression: {out} of {n} copy left out (shown red). Click a copy."
+msgid_plural "Suppression: {out} of {n} copies left out (shown red). Click a copy."
+msgstr[0] "抑制：{n} 个副本中已排除 {out} 个（以红色显示）。单击一个副本。"
+
+#: fission180/sketch_pattern_tool.py
+msgid "the sketch did not take the pattern (the report says why)."
+msgstr "草图未接受此阵列（原因见报告）。"
+
+#: fission180/sketch_pattern_tool.py
+msgid "The two directions run the same way: pick another line."
+msgstr "两个方向相同：请选择其他直线。"
+
+#: fission180/sketch_pattern_tool.py
+msgid "the two directions run the same way: pick another line."
+msgstr "两个方向相同：请选择其他直线。"
+
+#: fission180/sketch_pattern_tool.py
+msgid "This pattern cannot be made: {error}"
+msgstr "无法创建此阵列：{error}"
+
+#: fission180/sketch_pattern_tool.py
+msgid "{tool}: {n} copy of a curve the pattern cannot tie to its original keep their shape and stay where they are; dimension them if they must not move."
+msgid_plural "{tool}: {n} copies of a curve the pattern cannot tie to its original keep their shape and stay where they are; dimension them if they must not move."
+msgstr[0] "{tool}：有 {n} 个曲线副本无法与其原曲线关联，它们会保持形状和当前位置；如果不希望它们移动，请为其标注尺寸。"
+
+#: fission180/sketch_pick_ui.py
+msgid "Change a sketch pattern or mirror (its glyph right-clicked, or a copy selected): its objects, quantity, distances or angle, the copies left out"
+msgstr "更改草图阵列或镜像（右键单击其符号，或选择一个副本）：其对象、数量、距离或角度，以及排除的副本"
+
+#: fission180/sketch_pick_ui.py
+msgid "Copy curves around a centre point: pick the Objects, Center Point's Select and the point; Full, Angle or Symmetric, Quantity, Total Angle; drag the disc to turn it"
+msgstr "绕中心点复制曲线：选择“对象”，单击“中心点”的“选择”并单击该点；设置“整周”、“角度”或“对称”以及“数量”和“总角度”；拖动圆盘可旋转"
+
+#: fission180/sketch_pick_ui.py
+msgid "Copy curves in rows and columns: pick the Objects; Directions (the sketch's X and Y, or lines), Quantity and Distance of each; drag the arrows to space them"
+msgstr "按行和列复制曲线：选择“对象”；设置方向（草图的 X 和 Y，或直线）以及各方向的“数量”和“距离”；拖动箭头可调整间距"
+
+#: fission180/sketch_pick_ui.py
+msgid "Edit Pattern works inside a sketch: open the sketch first."
+msgstr "“编辑阵列”需要在草图中使用：请先打开草图。"
+
+#: fission180/sketch_pick_ui.py
+msgid "Edit Pattern: right-click a pattern's glyph, or select one of its copies first (Rectangular / Circular Pattern, Mirror)."
+msgstr "编辑阵列：请先右键单击阵列的符号，或选择其中一个副本（矩形阵列、环形阵列、镜像）。"
+
+#: fission180/sketch_pick_ui.py
+msgid "{tool}: click at least one curve first."
+msgstr "{tool}：请先单击至少一条曲线。"
+
+#: fission180/sketch_pick_ui.py
+msgid "{tool}: click the curves, then press Enter."
+msgstr "{tool}：单击曲线，然后按 Enter。"
+
+#: fission180/sketch_pick_ui.py
+msgid "{tool}: draw some curves first."
+msgstr "{tool}：请先绘制一些曲线。"
+
+#: fission180/sketch_plane.py
+msgid "Select a sketch first: its row in the browser, or its step in the timeline."
+msgstr "请先选择一个草图：在浏览器中选择其所在行，或在时间轴中选择其步骤。"
+
+#: fission180/sketch_plane.py
+msgid "This face of {step} could not be used. Try another one."
+msgstr "无法使用“{step}”的此面。请尝试其他面。"
+
+#: fission180/sketch_plane.py
+msgid "This sketch belongs to another step: edit that step instead."
+msgstr "此草图属于另一个步骤：请改为编辑该步骤。"
+
+#: fission180/sketch_plane.py
+msgid "{plane} comes after {sketch} in the timeline. Pick a plane or face that is there before the sketch, or drag its step to the left of the sketch first."
+msgstr "“{plane}”在时间轴中位于草图“{sketch}”之后。请选择在该草图之前已存在的平面或面，或先将其步骤拖到草图左侧。"
+
+#: fission180/sketch_plane.py
+msgid "{sketch} does not lie on a plane or face of this design (it came from another design), so there is no plane to change."
+msgstr "草图“{sketch}”不在此设计的任何平面或面上（它来自另一个设计），因此没有可更改的平面。"
+
+#: fission180/sketch_plane_ui.py
+msgid "Click the new plane or flat face for {sketch}."
+msgstr "单击草图“{sketch}”的新平面或平整面。"
+
+#: fission180/sketch_plane_ui.py
+msgid "Move the selected sketch to another plane or flat face; what was made from it follows"
+msgstr "将所选草图移到另一个平面或平整面；由其创建的内容会随之移动"
+
+#: fission180/sketch_plane_ui.py
+msgid "The sketch could not go there: {error}. Try another face or plane."
+msgstr "草图无法移到该处：{error}。请尝试其他面或平面。"
+
+#: fission180/sketch_plane_ui.py
+msgid "This sketch is in no body, so its plane cannot be changed."
+msgstr "此草图不属于任何实体，因此无法更改其平面。"
+
+#: fission180/sketch_plane_ui.py
+msgid "{sketch} moved, but {steps} cannot be made there. Edit it, or press Ctrl+Z to go back."
+msgid_plural "{sketch} moved, but {steps} cannot be made there. Edit them, or press Ctrl+Z to go back."
+msgstr[0] "草图“{sketch}”已移动，但无法在该处创建 {steps}。请编辑这些步骤，或按 Ctrl+Z 撤销移动。"
+
+#: fission180/sketch_polygon.py
+msgid "the polygon has no size"
+msgstr "多边形没有大小"
+
+#: fission180/sketch_profile_keep.py
+msgid "Its sketch is gone. Edit it and pick a new profile."
+msgstr "其草图已不存在。请编辑它并选择新的截面轮廓。"
+
+#: fission180/sketch_profile_keep.py
+msgid "Sub shape not found: {sketch}.{name}"
+msgstr "未找到子形状：{sketch}.{name}"
+
+#: fission180/sketch_project.py
+msgid "pick a straight edge, an axis or a flat face for the direction"
+msgstr "选择直边、轴或平整面以确定方向"
+
+#: fission180/sketch_project.py
+msgid "pick at least one face to project onto"
+msgstr "请至少选择一个要投影到的面"
+
+#: fission180/sketch_project.py
+msgid "pick the curves to project"
+msgstr "选择要投影的曲线"
+
+#: fission180/sketch_project.py
+msgid "the curves do not land on the faces"
+msgstr "曲线未落在面上"
+
+#: fission180/sketch_project.py
+msgid "the faces these curves lie on are gone. Delete the curves and project again"
+msgstr "这些曲线所在的面已不存在。请删除曲线并重新投影"
+
+#: fission180/sketch_project.py
+msgid "the projection direction has no length"
+msgstr "投影方向没有长度"
+
+#: fission180/sketch_project.py
+msgid "what gave the projection direction is gone"
+msgstr "用于确定投影方向的对象已不存在"
+
+#: fission180/sketch_project_across.py
+msgid "{tool}: that is projected already."
+msgstr "{tool}：该对象已投影。"
+
+#: fission180/sketch_project_across.py
+msgid "{tool}: {n} curve from {source}. Click more, or Done."
+msgid_plural "{tool}: {n} curves from {source}. Click more, or Done."
+msgstr[0] "{tool}：来自“{source}”的 {n} 条曲线。继续单击更多对象，或单击“完成”。"
+
+#: fission180/sketch_project_tool.py
+#: fission180/split_face.py
+msgid "Along Vector"
+msgstr "沿矢量"
+
+#: fission180/sketch_project_tool.py
+msgid "click a straight edge, an axis, a sketch line, a flat face or a plane."
+msgstr "单击直边、轴、草图直线、平整面或平面。"
+
+#: fission180/sketch_project_tool.py
+msgid "Click it in the view"
+msgstr "在视图中单击它"
+
+#: fission180/sketch_project_tool.py
+msgid "click the faces to project onto, then Next (or Enter)."
+msgstr "单击要投影到的面，然后单击“下一步”（或按 Enter）。"
+
+#: fission180/sketch_project_tool.py
+msgid "click the sketch curves or edges to project, then OK (or Enter)."
+msgstr "单击要投影的草图曲线或边，然后单击“确定”（或按 Enter）。"
+
+#: fission180/sketch_project_tool.py
+#: fission180/split_face.py
+msgid "Closest Point"
+msgstr "最近点"
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: a construction curve cannot be projected (make it a normal curve first)."
+msgstr "投影到曲面：无法投影构造线（请先将其变为普通曲线）。"
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: click a face of the part."
+msgstr "投影到曲面：单击零件的一个面。"
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: click a sketch curve or an edge of the part."
+msgstr "投影到曲面：单击草图曲线或零件的边。"
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: click at least one face first."
+msgstr "投影到曲面：请先单击至少一个面。"
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: click the curves to project."
+msgstr "投影到曲面：请单击要投影的曲线。"
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: that gives no direction: click a straight edge, an axis, a sketch line, a flat face or a plane."
+msgstr "投影到曲面：该对象无法确定方向：请单击直边、轴、草图直线、平整面或平面。"
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: the picked curves are not in the sketch's shape."
+msgstr "投影到曲面：所选曲线不在草图的形状中。"
+
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface: {error}."
+msgstr "投影到曲面：{error}。"
+
+#: fission180/sketch_project_tool.py
+msgid "Projection Type"
+msgstr "投影类型"
+
+#: fission180/sketch_project_tool.py
+msgid "Square to the sketch"
+msgstr "垂直于草图"
+
+#: fission180/sketch_project_tool.py
+msgid "this cannot be worked out"
+msgstr "无法计算"
+
+#: fission180/sketch_reference.py
+msgid "error"
+msgstr "错误"
+
+#: fission180/sketch_reference.py
+msgid "{tool}: that corner of {step} could not be projected into the sketch ({error}). Try SKETCH > CREATE > Project (P)."
+msgstr "{tool}：无法将“{step}”的该角点投影到草图中（{error}）。请尝试“草图 > 创建 > 投影”（P）。"
+
+#: fission180/sketch_reference.py
+msgid "{tool}: that edge of {step} could not be projected into the sketch ({error}). Try SKETCH > CREATE > Project (P)."
+msgstr "{tool}：无法将“{step}”的该边投影到草图中（{error}）。请尝试“草图 > 创建 > 投影”（P）。"
+
+#: fission180/sketch_scale_tool.py
+msgid "2 doubles the size, 0.5 halves it (50% or x2 can be typed too), or drag the arrow"
+msgstr "2 为放大一倍，0.5 为缩小一半（也可输入 50% 或 x2），或拖动箭头"
+
+#: fission180/sketch_scale_tool.py
+msgid "Base point: pick the objects first"
+msgstr "基点：请先选择对象"
+
+#: fission180/sketch_scale_tool.py
+msgid "Base point: {point}"
+msgstr "基点：{point}"
+
+#: fission180/sketch_scale_tool.py
+msgid "click a curve or a point of the sketch to scale it."
+msgstr "单击要缩放的草图曲线或点。"
+
+#: fission180/sketch_scale_tool.py
+msgid "Click here, then the point that stays where it is (the base point)"
+msgstr "单击此处，然后单击保持原位的点（基点）"
+
+#: fission180/sketch_scale_tool.py
+msgid "click the curves and points to scale first."
+msgstr "请先单击要缩放的曲线和点。"
+
+#: fission180/sketch_scale_tool.py
+msgid "click the curves and points to scale, or drag a box round them."
+msgstr "单击要缩放的曲线和点，或在其周围拖出选择框。"
+
+#: fission180/sketch_scale_tool.py
+msgid "Click the curves and points to scale, or drag a box; a click on a picked one drops it"
+msgstr "单击要缩放的曲线和点，或拖出选择框；单击已选的对象可取消选择"
+
+#: fission180/sketch_scale_tool.py
+msgid "click the point that stays (the base point)."
+msgstr "单击保持原位的点（基点）。"
+
+#: fission180/sketch_scale_tool.py
+msgid "Could not scale them: {error}"
+msgstr "无法缩放：{error}"
+
+#: fission180/sketch_scale_tool.py
+msgid "drag the arrow or type the Scale Factor; OK or Enter scales them."
+msgstr "拖动箭头或输入“缩放系数”；单击“确定”或按 Enter 进行缩放。"
+
+#: fission180/sketch_scale_tool.py
+msgid "Percent"
+msgstr "百分比"
+
+#: fission180/sketch_scale_tool.py
+msgid "SKETCH SCALE"
+msgstr "草图缩放"
+
+#: fission180/sketch_scale_tool.py
+msgid "the middle of the objects"
+msgstr "对象的中心"
+
+#: fission180/sketch_scale_tool.py
+msgid "the point picked"
+msgstr "所选的点"
+
+#: fission180/sketch_scale_tool.py
+msgid "The same as a percentage: 150 is half as big again, 50 half"
+msgstr "以百分比表示的同一数值：150 为放大到 1.5 倍，50 为缩小一半"
+
+#: fission180/sketch_scale_tool.py
+msgid "the sketch's origin"
+msgstr "草图的原点"
+
+#: fission180/sketch_scale_ui.py
+msgid "Scale sketch curves about a point: pick them (click, or drag a box), the base point, then drag the arrow or type the Scale Factor (2, 0.5 or 50%); OK"
+msgstr "绕一个点缩放草图曲线：选择曲线（单击或拖出选择框），选择基点，然后拖动箭头或输入“缩放系数”（2、0.5 或 50%）；单击“确定”"
+
+#: fission180/sketch_spline_edit.py
+msgid "extending the spline would move other curves"
+msgstr "延伸此样条曲线会使其他曲线移动"
+
+#: fission180/sketch_spline_edit.py
+msgid "only a spline and a line or arc are filleted together"
+msgstr "只能在一条样条曲线与一条直线或圆弧之间一起倒圆角"
+
+#: fission180/sketch_spline_edit.py
+msgid "the arc would not stay where it touches both curves ({distance} mm off)"
+msgstr "圆弧无法保持在与两条曲线相切的位置（偏离 {distance} mm）"
+
+#: fission180/sketch_spline_edit.py
+msgid "the curves make no corner"
+msgstr "这些曲线不构成拐角"
+
+#: fission180/sketch_spline_edit.py
+msgid "the fillet would move other curves"
+msgstr "圆角会使其他曲线移动"
+
+#: fission180/sketch_spline_edit.py
+msgid "the fillet would use a curve up: make it smaller"
+msgstr "圆角会用尽一条曲线：请减小圆角"
+
+#: fission180/sketch_spline_edit.py
+msgid "the spline cannot be continued that far"
+msgstr "样条曲线无法延伸到那么远"
+
+#: fission180/sketch_spline_edit.py
+msgid "the spline would need another number of points ({before} -> {after})"
+msgstr "样条曲线需要不同的点数（{before} -> {after}）"
+
+#: fission180/sketch_spline_edit.py
+msgid "the spline's end does not stay on the curve it meets"
+msgstr "样条曲线的端点未保持在与其相接的曲线上"
+
+#: fission180/sketch_spline_edit.py
+msgid "this end of the spline is held where it is (a constraint on it): it cannot grow"
+msgstr "样条曲线的此端点固定在原位（有约束）：无法延伸"
+
+#: fission180/sketch_spline_handle.py
+msgid "no handle can be made at this fit point"
+msgstr "无法在此拟合点处创建控制柄"
+
+#: fission180/sketch_spline_handle.py
+msgid "the spline could not be changed for a handle"
+msgstr "无法为添加控制柄而更改样条曲线"
+
+#: fission180/sketch_spline_handle.py
+msgid "this is not a spline"
+msgstr "这不是样条曲线"
+
+#: fission180/sketch_spline_handle.py
+msgid "this point is not a fit point of the spline"
+msgstr "此点不是样条曲线的拟合点"
+
+#: fission180/sketch_spline_handle_ui.py
+msgid "Give a fit point of a spline a tangent handle: drag its ends to turn and stretch the curve there, or dimension and constrain it like a line"
+msgstr "为样条曲线的拟合点添加相切控制柄：拖动其端点可转动和拉伸该处的曲线，也可像直线一样为其标注尺寸和添加约束"
+
+#: fission180/sketch_spline_handle_ui.py
+msgid "Tangent Handle works inside a sketch: open the sketch first."
+msgstr "“相切控制柄”需要在草图中使用：请先打开草图。"
+
+#: fission180/sketch_spline_handle_ui.py
+msgid "Tangent Handle: right-click a fit point of a spline."
+msgstr "相切控制柄：右键单击样条曲线的一个拟合点。"
+
+#: fission180/sketch_spline_handle_ui.py
+msgid "Tangent Handle: {error}."
+msgstr "相切控制柄：{error}。"
+
+#: fission180/sketch_spun.py
+msgid "it has no solid to spin"
+msgstr "其中没有可回转的实心体"
+
+#: fission180/sketch_spun.py
+msgid "Its spun profile was made with an earlier version, which drew it away from its axis. It stays there, for what was made on it since. To put it right, delete the profile's curves and make it again."
+msgstr "其回转轮廓使用较早的版本创建，该版本绘制的轮廓偏离了轴。由于之后在其上进行了其他操作，它会保留在该处。要更正，请删除该轮廓的曲线并重新创建。"
+
+#: fission180/sketch_spun.py
+msgid "nothing is swept"
+msgstr "未扫过任何区域"
+
+#: fission180/sketch_spun.py
+msgid "pick the axis it is spun about"
+msgstr "选择回转所绕的轴"
+
+#: fission180/sketch_spun.py
+msgid "pick the body that is spun"
+msgstr "选择回转的实体"
+
+#: fission180/sketch_spun.py
+msgid "Spun Profile: {error}."
+msgstr "回转轮廓：{error}。"
+
+#: fission180/sketch_spun.py
+msgid "the axis cannot be a line of this sketch itself. Pick one of its two axes, an edge, a round face or a line of another sketch"
+msgstr "轴不能是此草图自身的直线。请选择草图的两个轴之一、边、圆柱面或另一个草图的直线"
+
+#: fission180/sketch_spun.py
+msgid "the axis does not run along the sketch plane"
+msgstr "轴不在草图平面上"
+
+#: fission180/sketch_spun.py
+msgid "the axis has to be a straight edge, a round face or an axis"
+msgstr "轴必须是直边、圆柱面或轴"
+
+#: fission180/sketch_spun.py
+msgid "the profile cannot be projected here: {error}"
+msgstr "无法将轮廓投影到此处：{error}"
+
+#: fission180/sketch_spun.py
+msgid "the profile could not be made"
+msgstr "无法创建轮廓"
+
+#: fission180/sketch_spun.py
+msgid "{step} is made after this sketch in the timeline, so it does not exist yet where the sketch is"
+msgstr "“{step}”在时间轴中创建于此草图之后，因此在草图所处的位置尚不存在"
+
+#: fission180/sketch_spun_ui.py
+msgid "a line of this sketch itself cannot be the axis: click one of its two axes, an edge or a round face."
+msgstr "此草图自身的直线不能作为轴：请单击草图的两个轴之一、边或圆柱面。"
+
+#: fission180/sketch_spun_ui.py
+msgid "click a body."
+msgstr "单击一个实体。"
+
+#: fission180/sketch_spun_ui.py
+msgid "click an axis of the sketch, a straight edge or a round face."
+msgstr "单击草图的轴、直边或圆柱面。"
+
+#: fission180/sketch_spun_ui.py
+msgid "click the axis: an axis of the sketch, a straight edge or a round face, then OK (or Enter)."
+msgstr "单击轴：草图的轴、直边或圆柱面，然后单击“确定”（或按 Enter）。"
+
+#: fission180/sketch_spun_ui.py
+msgid "click the bodies that are spun, then Next (or Enter)."
+msgstr "单击回转的实体，然后单击“下一步”（或按 Enter）。"
+
+#: fission180/sketch_spun_ui.py
+msgid "click the body first, then the axis."
+msgstr "请先单击实体，然后单击轴。"
+
+#: fission180/sketch_spun_ui.py
+msgid "click the body that is spun first."
+msgstr "请先单击回转的实体。"
+
+#: fission180/sketch_spun_ui.py
+msgid "Draw the profile on the other side of the axis"
+msgstr "在轴的另一侧绘制轮廓"
+
+#: fission180/sketch_spun_ui.py
+msgid "How far the profile may lie from the part"
+msgstr "轮廓与零件之间允许的偏差"
+
+#: fission180/sketch_tools_ui.py
+msgid "Along X Dimension"
+msgstr "沿 X 尺寸"
+
+#: fission180/sketch_tools_ui.py
+msgid "Along Y Dimension"
+msgstr "沿 Y 尺寸"
+
+#: fission180/sketch_tools_ui.py
+msgid "Along Z Dimension"
+msgstr "沿 Z 尺寸"
+
+#: fission180/sketch_tools_ui.py
+msgid "Break Link: select projected or included (purple) curves of the sketch first, then Break Link."
+msgstr "断开链接：请先选择草图中投影或包含的曲线（紫色），然后单击“断开链接”。"
+
+#: fission180/sketch_tools_ui.py
+msgid "Break Link: {n} curve is now the sketch's own: it stays where it is and no longer follows the part."
+msgid_plural "Break Link: {n} curves are now the sketch's own: they stay where they are and no longer follow the part."
+msgstr[0] "断开链接：{n} 条曲线现在是草图自身的曲线：它们保持在原位，不再跟随零件。"
+
+#: fission180/sketch_tools_ui.py
+msgid "Bring edges, corners or faces of the part into the sketch as reference curves, where they are in space (they follow the part and make no profiles). With 3D Sketch on, 3D lines and splines snap to their points"
+msgstr "将零件的边、角点或面按其空间位置带入草图，作为参考曲线（它们跟随零件，不生成截面轮廓）。打开“3D 草图”后，3D 直线和样条曲线会捕捉到其点"
+
+#: fission180/sketch_tools_ui.py
+msgid "Bring in the curves where the sketch's plane cuts faces of the part: click them"
+msgstr "带入草图平面与零件的面相交处的曲线：单击这些面"
+
+#: fission180/sketch_tools_ui.py
+msgid "Click edges or faces of the part: they are projected onto the sketch (purple, they follow the part)."
+msgstr "单击零件的边或面：它们会投影到草图上（紫色，跟随零件）。"
+
+#: fission180/sketch_tools_ui.py
+msgid "Click edges, corners or faces of the part: they come into the sketch as reference curves, where they are in space (purple, they follow the part)."
+msgstr "单击零件的边、角点或面：它们会按其空间位置带入草图，作为参考曲线（紫色，跟随零件）。"
+
+#: fission180/sketch_tools_ui.py
+msgid "Click faces or edges of the part: where the sketch's plane cuts them comes into the sketch."
+msgstr "单击零件的面或边：草图平面与其相交处会带入草图。"
+
+#: fission180/sketch_tools_ui.py
+msgid "Close the sketch and go back to the 3D model (also with a drawing tool running)"
+msgstr "关闭草图并返回 3D 模型（绘图工具运行时也可使用）"
+
+#: fission180/sketch_tools_ui.py
+msgid "Dimension the sketch: click a line, circle or arc, or two points or lines, then click where the dimension goes and type its value (D)"
+msgstr "为草图标注尺寸：单击直线、圆或圆弧，或两个点或两条直线，然后单击放置尺寸的位置并输入值（D）"
+
+#: fission180/sketch_tools_ui.py
+msgid "Fix curves or points where they are: click them (or select them first). A click on a fixed one frees it"
+msgstr "将曲线或点固定在当前位置：单击它们（或先选择它们）。单击已固定的对象可将其释放"
+
+#: fission180/sketch_tools_ui.py
+msgid "INCLUDE 3D GEOMETRY"
+msgstr "包含 3D 几何"
+
+#: fission180/sketch_tools_ui.py
+msgid "Include 3D Geometry: click edges, corners or faces of the part. Done (or Esc) when finished."
+msgstr "包含 3D 几何：单击零件的边、角点或面。完成后单击“完成”（或按 Esc）。"
+
+#: fission180/sketch_tools_ui.py
+msgid "INTERSECT"
+msgstr "相交"
+
+#: fission180/sketch_tools_ui.py
+msgid "Intersect: click faces or edges of the part. Done (or Esc) when finished."
+msgstr "相交：单击零件的面或边。完成后单击“完成”（或按 Esc）。"
+
+#: fission180/sketch_tools_ui.py
+msgid "Intersect: the line where {plane} cuts the sketch's plane."
+msgstr "相交：“{plane}”与草图平面相交的直线。"
+
+#: fission180/sketch_tools_ui.py
+msgid "Intersect: {plane} does not stand square to the sketch, so its line cannot be brought in. Click a face or an edge of the part."
+msgstr "相交：“{plane}”不垂直于草图，因此无法带入其直线。请单击零件的面或边。"
+
+#: fission180/sketch_tools_ui.py
+msgid "Lines joined end to end: click point after point, or type the length, Tab, the angle, Enter. A click on the first point closes the shape; Esc stops (L)"
+msgstr "首尾相连的直线：依次单击各点，或依次输入长度、Tab、角度、Enter。单击第一个点可封闭形状；按 Esc 停止（L）"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make a line, or two points, horizontal or vertical, whichever is nearest: click the line, or one point and then the other"
+msgstr "使直线或两个点水平或竖直，取较接近的一种：单击直线，或依次单击两个点"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make lines parallel: click them (or select them first)"
+msgstr "使直线平行：单击它们（或先选择它们）"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make lines the same length, or circles and arcs the same size: click them"
+msgstr "使直线长度相同，或使圆和圆弧大小相同：单击它们"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make the selected dimension driven (it only shows the size, in brackets) or driving again"
+msgstr "将所选尺寸设为从动（仅显示大小，位于括号中）或重新设为驱动"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make the selected projected or included curves the sketch's own: they stay where they are and no longer follow the part"
+msgstr "将所选的投影曲线或包含的曲线变为草图自身的曲线：它们保持在原位，不再跟随零件"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make two curves tangent: click them (or select them first)"
+msgstr "使两条曲线相切：单击它们（或先选择它们）"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make two lines, or a line and a curve, perpendicular: click them"
+msgstr "使两条直线，或一条直线和一条曲线垂直：单击它们"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make two points meet, or put a point on a curve: click them (or select them first)"
+msgstr "使两个点重合，或将点放到曲线上：单击它们（或先选择它们）"
+
+#: fission180/sketch_tools_ui.py
+msgid "Make two points, lines, circles or arcs mirror each other: click the two, then the line to mirror about"
+msgstr "使两个点、直线、圆或圆弧彼此对称：单击这两个对象，然后单击作为对称轴的直线"
+
+#: fission180/sketch_tools_ui.py
+msgid "No sketch is open."
+msgstr "没有打开的草图。"
+
+#: fission180/sketch_tools_ui.py
+msgid "Polygon around a circle: click the centre, then the middle of an edge. 6 sides; change the number in the panel on the right or with U / J"
+msgstr "圆外的多边形：单击中心，然后单击边的中点。共 6 条边；可在右侧面板中或按 U / J 更改边数"
+
+#: fission180/sketch_tools_ui.py
+msgid "Polygon inside a circle: click the centre, then a corner. 6 sides; change the number in the panel on the right or with U / J"
+msgstr "圆内的多边形：单击中心，然后单击角点。共 6 条边；可在右侧面板中或按 U / J 更改边数"
+
+#: fission180/sketch_tools_ui.py
+msgctxt "sketch: project geometry"
+msgid "PROJECT"
+msgstr "投影"
+
+#: fission180/sketch_tools_ui.py
+msgid "Project edges or faces of the part onto the sketch: click them (P)"
+msgstr "将零件的边或面投影到草图上：单击它们（P）"
+
+#: fission180/sketch_tools_ui.py
+msgid "Project: click edges or faces of the part. Done (or Esc) when finished."
+msgstr "投影：单击零件的边或面。完成后单击“完成”（或按 Esc）。"
+
+#: fission180/sketch_tools_ui.py
+msgid "Project: {edge} could not be projected onto the sketch."
+msgstr "投影：无法将 {edge} 投影到草图上。"
+
+#: fission180/sketch_tools_ui.py
+msgid "Toggle Driven: click a dimension first (its value), then choose it."
+msgstr "切换从动：请先单击一个尺寸（其数值），然后选择此命令。"
+
+#: fission180/sketch_tools_ui.py
+msgid "While a sketch dimension follows the pointer: make it aligned, wherever you then click to place it"
+msgstr "草图尺寸跟随指针时：无论随后单击何处放置，均将其设为对齐"
+
+#: fission180/sketch_tools_ui.py
+msgid "While a sketch dimension follows the pointer: make it along X, wherever you then click to place it"
+msgstr "草图尺寸跟随指针时：无论随后单击何处放置，均将其设为沿 X"
+
+#: fission180/sketch_tools_ui.py
+msgid "While a sketch dimension follows the pointer: make it along Y, wherever you then click to place it"
+msgstr "草图尺寸跟随指针时：无论随后单击何处放置，均将其设为沿 Y"
+
+#: fission180/sketch_tools_ui.py
+msgid "While a sketch dimension follows the pointer: make it along Z, wherever you then click to place it"
+msgstr "草图尺寸跟随指针时：无论随后单击何处放置，均将其设为沿 Z"
+
+#: fission180/sketch_tools_ui.py
+msgid "While a sketch dimension follows the pointer: make it horizontal, wherever you then click to place it"
+msgstr "草图尺寸跟随指针时：无论随后单击何处放置，均将其设为水平"
+
+#: fission180/sketch_tools_ui.py
+msgid "While a sketch dimension follows the pointer: make it vertical, wherever you then click to place it"
+msgstr "草图尺寸跟随指针时：无论随后单击何处放置，均将其设为竖直"
+
+#: fission180/sketch_tools_ui.py
+msgid "{command}: start Sketch Dimension (D) and pick a line or two points first; then right-click and choose it before you click to place the dimension."
+msgstr "{command}：请先启动“草图尺寸”（D）并选择一条直线或两个点；然后在单击放置尺寸之前，右键单击并选择此命令。"
+
+#: fission180/sketch_tools_ui.py
+msgid "{part} is made after this sketch in the timeline, so it does not exist yet where the sketch is."
+msgstr "“{part}”在时间轴中创建于此草图之后，因此在草图所处的位置尚不存在。"
+
+#: fission180/sketch_tools_ui.py
+msgid "{tool}: that is in the sketch already."
+msgstr "{tool}：该对象已在草图中。"
+
+#: fission180/sketch_tools_ui.py
+msgid "{tool}: {n} axis of {part}, where it is in space. Click more, or Done."
+msgid_plural "{tool}: {n} axes of {part}, where they are in space. Click more, or Done."
+msgstr[0] "{tool}：“{part}”的 {n} 条轴，保持其空间位置。继续单击更多对象，或单击“完成”。"
+
+#: fission180/sketch_tools_ui.py
+msgid "{tool}: {n} corner of {part}, where it is in space. Click more, or Done."
+msgid_plural "{tool}: {n} corners of {part}, where they are in space. Click more, or Done."
+msgstr[0] "{tool}：“{part}”的 {n} 个角点，保持其空间位置。继续单击更多对象，或单击“完成”。"
+
+#: fission180/sketch_tools_ui.py
+msgid "{tool}: {n} curve of {part}, where it is in space. Click more, or Done."
+msgid_plural "{tool}: {n} curves of {part}, where they are in space. Click more, or Done."
+msgstr[0] "{tool}：“{part}”的 {n} 条曲线，保持其空间位置。继续单击更多对象，或单击“完成”。"
+
+#: fission180/sketch_tools_ui.py
+msgid "{tool}: {n} point of {part}, where it is in space. Click more, or Done."
+msgid_plural "{tool}: {n} points of {part}, where they are in space. Click more, or Done."
+msgstr[0] "{tool}：“{part}”的 {n} 个点，保持其空间位置。继续单击更多对象，或单击“完成”。"
+
+#: fission180/sketch_twice.py
+msgid "that shape is already there, on the very same place. Nothing was added."
+msgstr "完全相同的位置上已有该形状。未添加任何对象。"
+
+#: fission180/sketch_ui.py
+msgid "A sketch goes on a flat face or a plane: click one of those."
+msgstr "草图应放在平整面或平面上：请单击其中一种。"
+
+#: fission180/sketch_ui.py
+msgid "Click a plane or a flat face to sketch on."
+msgstr "单击要绘制草图的平面或平整面。"
+
+#: fission180/sketch_ui.py
+msgid "Creating the sketch"
+msgstr "正在创建草图"
+
+#: fission180/sketch_ui.py
+msgid "Opening {sketch}"
+msgstr "正在打开草图“{sketch}”"
+
+#: fission180/sketch_ui.py
+msgid "the face of {step} could not be referenced"
+msgstr "无法引用“{step}”的面"
+
+#: fission180/sketch_ui.py
+msgid "The sketch could not be made here: {error}. Try another face or plane."
+msgstr "无法在此处创建草图：{error}。请尝试其他面或平面。"
+
+#: fission180/sketch_used_up.py
+msgid "a constraint holds an end of it that nothing else is joined to"
+msgstr "有约束固定了它的一个端点，而该端点未与其他对象相连"
+
+#: fission180/sketch_used_up.py
+msgid "a dimension measures from it"
+msgstr "有尺寸从它开始测量"
+
+#: fission180/sketch_used_up.py
+msgid "a dimension measures from its end at an old corner point that only it keeps in line"
+msgstr "有尺寸从其位于旧角点的端点开始测量，而该角点只靠它保持对齐"
+
+#: fission180/sketch_used_up.py
+msgid "a distance is measured to it"
+msgstr "有距离测量到它"
+
+#: fission180/sketch_used_up.py
+msgid "a point lies on it"
+msgstr "有一个点位于它上面"
+
+#: fission180/sketch_used_up.py
+msgid "an angle to curve {curve} is measured from it"
+msgstr "与曲线 {curve} 的角度从它开始测量"
+
+#: fission180/sketch_used_up.py
+msgid "an old corner point it holds in line is joined to another curve"
+msgstr "它保持对齐的一个旧角点与另一条曲线相连"
+
+#: fission180/sketch_used_up.py
+msgid "curve {curve} is tangent to it"
+msgstr "曲线 {curve} 与它相切"
+
+#: fission180/sketch_used_up.py
+msgid "curve {number} is joined to it"
+msgstr "曲线 {number} 与它相连"
+
+#: fission180/sketch_used_up.py
+msgid "it is blocked"
+msgstr "它已被固定"
+
+#: fission180/sketch_used_up.py
+msgid "it is equal to curve {curve}"
+msgstr "它与曲线 {curve} 相等"
+
+#: fission180/sketch_used_up.py
+msgid "it is not one of Fission's own corner points"
+msgstr "它不是 Fission 自身的角点"
+
+#: fission180/sketch_used_up.py
+msgid "it is parallel to curve {curve}"
+msgstr "它与曲线 {curve} 平行"
+
+#: fission180/sketch_used_up.py
+msgid "it is part of a shape (an axis of an ellipse or a spline's frame)"
+msgstr "它是某个形状的一部分（椭圆的轴或样条曲线的框架）"
+
+#: fission180/sketch_used_up.py
+msgid "it is perpendicular to curve {curve}"
+msgstr "它与曲线 {curve} 垂直"
+
+#: fission180/sketch_used_up.py
+msgid "it is tangent to itself"
+msgstr "它与自身相切"
+
+#: fission180/sketch_used_up.py
+msgid "it lies on curves {first} and {second}"
+msgstr "它位于曲线 {first} 和 {second} 上"
+
+#: fission180/sketch_used_up.py
+msgid "its length is measured from an end nothing else is joined to"
+msgstr "其长度从未与其他对象相连的端点开始测量"
+
+#: fission180/sketch_used_up.py
+msgid "its {kind} constraint holds it"
+msgstr "其“{kind}”约束固定了它"
+
+#: fission180/sketch_used_up.py
+msgid "its {kind} constraint needs it"
+msgstr "其“{kind}”约束需要它"
+
+#: fission180/sketch_used_up.py
+msgid "line {number} runs on from it in line (collinear)"
+msgstr "直线 {number} 沿它的方向延续（共线）"
+
+#: fission180/sketch_used_up.py
+msgid "Line {number} stays as a construction line: {reason}."
+msgstr "直线 {number} 保留为构造线：{reason}。"
+
+#: fission180/sketch_used_up.py
+msgid "only it keeps the end of curve {number} in line with it"
+msgstr "只有它使曲线 {number} 的端点与其保持对齐"
+
+#: fission180/sketch_used_up.py
+msgid "only it keeps the old corner point {number} where its sides met, and {reason}"
+msgstr "只有它使旧角点 {number} 保持在其两条边的相接处，并且{reason}"
+
+#: fission180/sketch_used_up.py
+msgid "points are symmetric about it"
+msgstr "有些点关于它对称"
+
+#: fission180/sketch_used_up.py
+msgid "the arcs at both its ends run along it (only the line keeps them in line)"
+msgstr "其两端的圆弧都沿它延伸（只有该直线使它们保持对齐）"
+
+#: fission180/sketch_used_up.py
+msgid "The line from {start} to {end} stays as a construction line: {reason}."
+msgstr "从 {start} 到 {end} 的直线保留为构造线：{reason}。"
+
+#: fission180/text.py
+msgid "'{font}' has no {letters}: shown as the font's empty box."
+msgstr "“{font}”不包含 {letters}：显示为该字体的空方框。"
+
+#: fission180/text.py
+msgid "No font was found on this computer. Install a TrueType font (for example DejaVu Sans) and try again."
+msgstr "在此电脑上未找到字体。请安装一种 TrueType 字体（例如 DejaVu Sans），然后重试。"
+
+#: fission180/text.py
+msgid "Select the path: click a curve of the sketch for the text to follow."
+msgstr "选择路径：单击文本要跟随的草图曲线。"
+
+#: fission180/text.py
+msgid "The font '{family}' is not installed on this computer: the text uses '{fallback}'. Pick a font to keep it that way."
+msgstr "此电脑上未安装字体“{family}”：文本使用“{fallback}”。选择一种字体可保持该效果。"
+
+#: fission180/text.py
+msgid "The font '{font}' cannot be read."
+msgstr "无法读取字体“{font}”。"
+
+#: fission180/text.py
+msgid "The text is longer than the path ({width} mm of {length} mm): it runs past its end."
+msgstr "文本比路径长（{width} mm，路径为 {length} mm）：超出了路径的末端。"
+
+#: fission180/text.py
+msgid "The words need {n} line in this frame and run past its edge: make the frame taller or the letters smaller."
+msgid_plural "The words need {n} lines in this frame and run past its edge: make the frame taller or the letters smaller."
+msgstr[0] "文字在此框中需要 {n} 行，超出了框的边缘：请增大框的高度或减小文字。"
+
+#: fission180/text.py
+#: fission180/text_core.py
+#: fission180/text_ui.py
+msgid "Type some text first: an empty text makes no profile."
+msgstr "请先输入文本：空文本无法生成截面轮廓。"
+
+#: fission180/text.py
+msgid "Underline is not drawn for text on a path."
+msgstr "路径上的文本不绘制下划线。"
+
+#: fission180/text.py
+msgid "{text} has lost its sketch."
+msgstr "“{text}”已失去其草图。"
+
+#: fission180/text.py
+msgid "{text} has nothing to explode."
+msgstr "“{text}”没有可分解的内容。"
+
+#: fission180/text.py
+msgid "{text} uses the font '{family}', which this computer does not have. It keeps its saved letters until it is rebuilt, then it uses '{other}'. Double-click the text to pick another font."
+msgstr "“{text}”使用字体“{family}”，而此电脑没有该字体。在重建之前，它会保留已保存的文字外形，之后将使用“{other}”。双击该文本可选择其他字体。"
+
+#: fission180/text_core.py
+msgid "'{letter}' cannot be read here."
+msgstr "无法在此处识别“{letter}”。"
+
+#: fission180/text_core.py
+msgid "'{name}' is not a parameter."
+msgstr "“{name}”不是参数。"
+
+#: fission180/text_core.py
+msgid "'{name}' is not a parameter. Put text in single quotes: '{name}'."
+msgstr "“{name}”不是参数。请将文本放在单引号中：'{name}'。"
+
+#: fission180/text_core.py
+msgid "A + needs text or a parameter on both sides."
+msgstr "+ 的两侧都需要有文本或参数。"
+
+#: fission180/text_core.py
+msgid "A bracket is not closed: if(Width > 30 mm; 'wide'; 'narrow')."
+msgstr "括号未闭合：if(Width > 30 mm; 'wide'; 'narrow')。"
+
+#: fission180/text_core.py
+msgid "A condition compares two things, for example Material == 'Steel'."
+msgstr "条件用于比较两个对象，例如 Material == 'Steel'。"
+
+#: fission180/text_core.py
+msgid "A quote is not closed: end the text with ' (a single quote)."
+msgstr "引号未闭合：请以 '（单引号）结束文本。"
+
+#: fission180/text_core.py
+msgid "Character Spacing must be between {least} % and {most} %."
+msgstr "“字符间距”必须在 {least}% 到 {most}% 之间。"
+
+#: fission180/text_core.py
+msgid "if is written like this: if(Width > 30 mm; 'wide'; 'narrow')."
+msgstr "if 的写法如下：if(Width > 30 mm; 'wide'; 'narrow')。"
+
+#: fission180/text_core.py
+msgid "Join text and parameters with +, e.g. 'Rev ' + version."
+msgstr "请用 + 连接文本和参数，例如 'Rev ' + version。"
+
+#: fission180/text_core.py
+msgid "That is too much text ({n} character, at most {most})."
+msgid_plural "That is too much text ({n} characters, at most {most})."
+msgstr[0] "文本过长（{n} 个字符，最多 {most} 个）。"
+
+#: fission180/text_core.py
+msgid "The condition '{condition}' cannot be worked out here."
+msgstr "无法在此处计算条件“{condition}”。"
+
+#: fission180/text_core.py
+msgid "The height must be between {least} and {most} mm."
+msgstr "高度必须在 {least} 到 {most} mm 之间。"
+
+#: fission180/text_ui.py
+msgid "1 curve"
+msgstr "1 条曲线"
+
+#: fission180/text_ui.py
+msgid "A text follows a curve, not a point."
+msgstr "文本跟随曲线，而不是点。"
+
+#: fission180/text_ui.py
+msgid "A text on a path follows its path: move the path instead."
+msgstr "路径上的文本跟随其路径：请改为移动路径。"
+
+#: fission180/text_ui.py
+msgid "Above"
+msgstr "上方"
+
+#: fission180/text_ui.py
+msgid "Align in the middle"
+msgstr "居中对齐"
+
+#: fission180/text_ui.py
+msgid "Align left"
+msgstr "左对齐"
+
+#: fission180/text_ui.py
+msgid "Align right"
+msgstr "右对齐"
+
+#: fission180/text_ui.py
+msgid "Align to the frame's bottom"
+msgstr "与文本框底部对齐"
+
+#: fission180/text_ui.py
+msgid "Align to the frame's top"
+msgstr "与文本框顶部对齐"
+
+#: fission180/text_ui.py
+msgid "Angle: {error}"
+msgstr "角度：{error}"
+
+#: fission180/text_ui.py
+msgid "Below"
+msgstr "下方"
+
+#: fission180/text_ui.py
+msgid "Bold"
+msgstr "粗体"
+
+#: fission180/text_ui.py
+msgid "Change the picked text (or double-click it)"
+msgstr "更改所选文本（或双击它）"
+
+#: fission180/text_ui.py
+msgid "Character Spacing = {formula}"
+msgstr "字符间距 = {formula}"
+
+#: fission180/text_ui.py
+msgid "Click a curve of the sketch (a line, an arc, a circle or a spline)."
+msgstr "单击草图的一条曲线（直线、圆弧、圆或样条曲线）。"
+
+#: fission180/text_ui.py
+msgid "Click the curve of the sketch the text follows."
+msgstr "单击文本要跟随的草图曲线。"
+
+#: fission180/text_ui.py
+msgid "Click the first corner of the text frame."
+msgstr "单击文本框的第一个角点。"
+
+#: fission180/text_ui.py
+msgid "Click the opposite corner of the frame."
+msgstr "单击文本框的对角点。"
+
+#: fission180/text_ui.py
+msgid "Delete Text"
+msgstr "删除文本"
+
+#: fission180/text_ui.py
+msgid "Delete texts of a deleted sketch"
+msgstr "删除已删除草图的文本"
+
+#: fission180/text_ui.py
+msgid "Edit Text: click a text first (or double-click it)."
+msgstr "编辑文本：请先单击一个文本（或双击它）。"
+
+#: fission180/text_ui.py
+msgid "Explode Text"
+msgstr "分解文本"
+
+#: fission180/text_ui.py
+msgid "Explode Text: pick a text in the sketch first."
+msgstr "分解文本：请先在草图中选择一个文本。"
+
+#: fission180/text_ui.py
+msgid "Fit to Path"
+msgstr "布满路径"
+
+#: fission180/text_ui.py
+msgid "Font"
+msgstr "字体"
+
+#: fission180/text_ui.py
+msgid "Height of the letters' em box (a capital is about 0.7 of it)"
+msgstr "文字 em 框的高度（大写字母约为其 0.7 倍）"
+
+#: fission180/text_ui.py
+msgid "Height: {error}"
+msgstr "高度：{error}"
+
+#: fission180/text_ui.py
+msgid "Italic"
+msgstr "斜体"
+
+#: fission180/text_ui.py
+msgid "Letters above the path"
+msgstr "文字位于路径上方"
+
+#: fission180/text_ui.py
+msgid "Letters below the path"
+msgstr "文字位于路径下方"
+
+#: fission180/text_ui.py
+msgid "Middle of the frame"
+msgstr "在文本框内竖直居中"
+
+#: fission180/text_ui.py
+msgid "Mirror the text left to right"
+msgstr "左右镜像文本"
+
+#: fission180/text_ui.py
+msgid "Mirror the text top to bottom"
+msgstr "上下镜像文本"
+
+#: fission180/text_ui.py
+msgid "Move Text"
+msgstr "移动文本"
+
+#: fission180/text_ui.py
+msgid "Percent of the font's own spacing (0 keeps it)"
+msgstr "相对于字体自身间距的百分比（0 为保持不变）"
+
+#: fission180/text_ui.py
+msgid "Place the frame first: click two corners in the sketch."
+msgstr "请先放置文本框：在草图中单击两个角点。"
+
+#: fission180/text_ui.py
+msgid "Resize Text Frame"
+msgstr "调整文本框大小"
+
+#: fission180/text_ui.py
+msgid "Select the path: click a curve of the sketch."
+msgstr "选择路径：单击草图的一条曲线。"
+
+#: fission180/text_ui.py
+msgid "Spread the letters over the whole path"
+msgstr "将文字分布在整条路径上"
+
+#: fission180/text_ui.py
+msgid "Text in the sketch: click two corners of its frame (or pick a curve for Text On Path), type, pick the font and height; extrude or emboss it"
+msgstr "在草图中添加文本：单击文本框的两个角点（或为“路径文本”选择一条曲线），输入文字，选择字体和高度；然后进行拉伸或凸雕"
+
+#: fission180/text_ui.py
+msgid "Text on a face: click a flat face or a plane, then type; Finish Sketch and Extrude (E) or Emboss it into the part"
+msgstr "在面上添加文本：单击平整面或平面，然后输入文字；单击“完成草图”，再用“拉伸”（E）或“凸雕”将其加到零件上"
+
+#: fission180/text_ui.py
+msgid "Text On Path"
+msgstr "路径文本"
+
+#: fission180/text_ui.py
+msgid "Text works inside a sketch: click Create Sketch (or edit a sketch) first."
+msgstr "“文本”需要在草图中使用：请先单击“创建草图”（或编辑一个草图）。"
+
+#: fission180/text_ui.py
+msgid "Text: pick a face"
+msgstr "文本：选择一个面"
+
+#: fission180/text_ui.py
+msgid "That is the text's own frame: pick another curve."
+msgstr "这是文本自身的框：请选择其他曲线。"
+
+#: fission180/text_ui.py
+msgid "The frame's dimensions hold it: it stayed where they put it."
+msgstr "文本框由其尺寸固定：它保持在尺寸确定的位置。"
+
+#: fission180/text_ui.py
+msgid "The frame's dimensions hold its size: change them (double-click one) to resize the text frame."
+msgstr "文本框的大小由其尺寸决定：更改这些尺寸（双击其中一个）可调整文本框大小。"
+
+#: fission180/text_ui.py
+msgid "The text could not be exploded: {error}"
+msgstr "无法分解文本：{error}"
+
+#: fission180/text_ui.py
+msgid "The text. Fusion's form works too: 'Rev ' + version (text in single quotes, parameters by name, joined with +)."
+msgstr "文本内容。也支持 Fusion 的写法：'Rev ' + version（文本放在单引号中，参数直接写名称，用 + 连接）。"
+
+#: fission180/text_ui.py
+msgid "Turn the frame (or drag the round handle next to it)"
+msgstr "转动文本框（或拖动其旁边的圆形控制柄）"
+
+#: fission180/text_ui.py
+msgid "Turn the picked text into ordinary sketch curves (it is no longer editable as text)"
+msgstr "将所选文本变为普通的草图曲线（之后无法再作为文本编辑）"
+
+#: fission180/text_ui.py
+msgid "type a value"
+msgstr "输入值"
+
+#: fission180/text_ui.py
+msgid "Typeface"
+msgstr "字形"
+
+#: fission180/text_ui.py
+msgid "Underline"
+msgstr "下划线"
+
+#: fission180/text_ui.py
+msgid "{steps} used the text; it now has no profile. Ctrl+Z brings the text back."
+msgstr "{steps} 使用了该文本；现在没有截面轮廓。按 Ctrl+Z 可恢复该文本。"

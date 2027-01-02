@@ -5,6 +5,7 @@ and the card with the numbers (original, target, new part; the verdict in red wh
 Nothing here changes the design: the shapes are Coin nodes of this module, the design's own bodies are switched off in the
 view only, as on the RESULTS tab of the other studies (simulation_results_ui.Session)."""
 
+import re
 import time
 
 import FreeCAD as App
@@ -15,6 +16,8 @@ from . import shape_study_core as score
 from . import simulation_results_ui as results_ui
 from . import simulation_results_view as view_mod
 from .compat import QtCore, QtWidgets
+from .i18n import pair, shown, tjoin, tr
+from .saved_words import known_words
 
 STEEL = (0.45, 0.62, 0.82)
 KEPT = (0.36, 0.78, 0.50)
@@ -213,10 +216,10 @@ def _stamp(study):
 
 WIDTH = 344
 CARD_STYLE = view_mod.LEGEND_STYLE.replace("Fission180SimLegend", "Fission180ShapeCard")
-ROWS = {"weight": "Weight", "share": "Of the original", "safety": "Safety factor", "movement": "Moves"}
+ROWS = {"weight": tr("Weight"), "share": tr("Of the original"), "safety": tr("Safety factor"), "movement": tr("Moves")}
 GOOD_COLOUR, BAD_COLOUR = ("#7ee0a0", "#1b7f3f"), ("#ff8a80", "#c62828")
 AMBER = ("#ffd666", "#9a6b00")  # (strong enough, but a poor shape; or out of date)
-STALE = "Out of date, solve again. As it was solved: "
+STALE = tr("Out of date, solve again. As it was solved: %s")
 
 
 class Card(QtWidgets.QFrame):
@@ -242,15 +245,15 @@ class Card(QtWidgets.QFrame):
         view_mod.layout_items.add_layout(box, self.table)
         self.colours = self._label(box, "", "dim")
         self.notes = self._label(box, "", "dim")
-        self.warning = self._label(box, "The design or the study changed after the solve.", "warning")
-        self.original = QtWidgets.QCheckBox("Show the original")
+        self.warning = self._label(box, tr("The design or the study changed after the solve."), "warning")
+        self.original = QtWidgets.QCheckBox(tr("Show the original"))
         self.original.setChecked(True)
         self.original.setStyleSheet("QCheckBox { color: #f5f5f5; background: transparent; }")
         self.original.toggled.connect(self.overlay.show_original)
         box.addWidget(self.original)
         self.again = self._button(box, "Fission180ShapeAgain", "", self._again)
-        self.create = self._button(box, "Fission180ShapeCreate", "Create Body", lambda: _command("Fission180_SimShapeCreate"))
-        self.create.setToolTip("Put the new shape in the design, with the Static Stress study that checked it")
+        self.create = self._button(box, "Fission180ShapeCreate", tr("Create Body"), lambda: _command("Fission180_SimShapeCreate"))
+        self.create.setToolTip(tr("Put the new shape in the design, with the Static Stress study that checked it"))
         self.setFixedWidth(WIDTH)
         self.fill()
         self.show()
@@ -285,7 +288,7 @@ class Card(QtWidgets.QFrame):
         self.said = (done["text"], colour)
         while self.table.count():
             self.table.takeAt(0).widget().deleteLater()
-        for column, text in enumerate(("Original", "Target", "New part"), 1):
+        for column, text in enumerate((tr("Original"), tr("Target", about="what a study aims at"), tr("New part")), 1):
             self._cell(0, column, text, "dim")
         for row, (name, *values) in enumerate(table_rows(study), 1):
             self._cell(row, 0, name, "dim")
@@ -293,23 +296,23 @@ class Card(QtWidgets.QFrame):
                 bad = column == 3 and not good and name in ("Safety factor", "Moves") and _misses(done, name)
                 self._cell(row, column, text, colour=colour if bad else None, bold=column == 3)
         self.colours.setText(
-            "Colours: how hard each place works, blue (little) to red (%s). An estimate from the cubes." % _stress(study, self.overlay.highest))
+            tr("Colours: how hard each place works, blue (little) to red ({stress}). An estimate from the cubes.", stress=_stress(study, self.overlay.highest)))
         self.colours.setVisible(self.overlay.highest > 0)
         from . import simulation
 
         self.doubt.setText(done.get("doubt") or "")
         self.doubt.setVisible(bool(done.get("doubt")))
-        notes = [n for n in simulation.summary(study).get("notes") or [] if n != done.get("doubt")]
+        notes = [known_words(n) for n in simulation.summary(study).get("notes") or [] if n != done.get("doubt")]
         self.advice = done.get("advice") or {}
-        offered, _colon, why = self.advice.get("text", "").rstrip(".").partition(": ")
-        notes += ["%s: %s." % (offered, why)] if why else []  # (the button has room for the offer only)
-        self.notes.setText("\n".join(notes))
+        offered, why = _offer(self.advice.get("text", ""))
+        notes += [self.advice["text"]] if why else []  # (the button has room for the offer only)
+        self.notes.setText(tjoin("\n", notes))
         self.notes.setVisible(bool(notes))
         offer = self.advice.get("percent") or self.advice.get("detail")
         self.again.setText(offered if offer else "")
         self.again.setVisible(bool(offer))
         if self.advice and not offer:
-            self.said = ("%s %s" % (done["text"], self.advice["text"]), colour)
+            self.said = (tjoin(" ", [done["text"], self.advice["text"]]), colour)
         self.refresh()
 
     def _cell(self, row, column, text, role=None, colour=None, bold=False):
@@ -329,7 +332,7 @@ class Card(QtWidgets.QFrame):
             stale = simulation.out_of_date(study)
             text, colour = self.said
             # (a green sentence about a part that is another one by now is read before the warning under it)
-            self.verdict.setText(STALE + text if stale else text)
+            self.verdict.setText(STALE % text if stale else text)
             self.verdict.setStyleSheet("QLabel { color: %s; font-weight: bold; }" % (AMBER[_light()] if stale else colour))
             self.warning.setVisible(stale)
             self.place()
@@ -354,6 +357,17 @@ class Card(QtWidgets.QFrame):
             pass
 
 
+def _offer(text):
+    """An advice ("Try 40 % of the weight: ...") as (what its button offers, why), in both languages."""
+    offered, _colon, why = str(text).rstrip(".").partition(": ")
+    there = re.split(r": |\uff1a", shown(text), maxsplit=1)
+    return pair(offered, there[0]) if len(there) > 1 else offered, why
+
+
+def _safety_text(number, value):
+    return tr("{number} or more", number=number) if value == 15 else number
+
+
 def _misses(done, name):
     if name == "Safety factor":
         safety = done["new"].get("safety")
@@ -371,7 +385,7 @@ def table_rows(study):
     show = {
         "weight": lambda v: score.weight_text(v, imperial),
         "share": lambda v: "%s %%" % score.fmt(v, 3),
-        "safety": lambda v: score.shown(v, done.get("wanted")) + (" or more" if v == 15 else ""),
+        "safety": lambda v: _safety_text(score.shown(v, done.get("wanted")), v),
         "movement": lambda v: setup_core.format_quantity(v, "length", 3, units["length"]),
     }
     return [(ROWS[key],) + tuple("-" if v is None else show[key](v) for v in values)
@@ -419,7 +433,7 @@ def show(study):
     if not shape_study.is_shape(study):
         return False
     if not shape_study.found(study):
-        commands.tell("%s has no result yet: Solve it first." % study.Label)
+        commands.tell(tr("{study} has no result yet: Solve it first.", study=study.Label))
         return True
     results_ui._select_results_tab()
     results_ui.sync()

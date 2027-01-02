@@ -20,6 +20,7 @@ import FreeCADGui as Gui
 from . import bodies, commands, design_units, log, ui_icon, warn
 from . import manufacture_core as core
 from .compat import QtCore, QtWidgets
+from .i18n import shown, tfmt, tjoin, tr, trn
 
 RENAMABLE = ("sim_cam_setup", "sim_cam_op", "sim_cam_document")
 
@@ -90,25 +91,27 @@ def rows(doc):
             if op.Name in running:
                 state, tip = "running", core.STATE_TEXT["running"]
             elif state == "error":
-                tip = res.get("error") or tip
+                tip = core.kept_text(res.get("error")) or tip
             elif state == "valid":
                 stats = res.get("stats") or {}
-                tip = "%s. Machining time %s, cutting distance %s mm" % (
-                    core.describe_op(data["kind"], data["options"]),
-                    core.time_text(stats.get("time_s")),
-                    core.fmt(stats.get("cut_length"), 0),
+                tip = tr(
+                    "{operation}. Machining time {time}, cutting distance {distance} mm",
+                    operation=core.describe_op(data["kind"], data["options"]),
+                    time=core.time_text(stats.get("time_s")),
+                    distance=core.fmt(stats.get("cut_length"), 0),
                 )
                 if res.get("warnings"):
-                    tip += ". " + " ".join(res["warnings"])
+                    said = [core.kept_text(text) for text in res["warnings"]]
+                    tip = tfmt("{text}. {more}", text=tip, more=tjoin(" ", said))
             states.append(state)
-            label = op.Label + (" (generating...)" if state == "running" else "")
+            label = op.Label if state != "running" else tr("{name} (generating...)", name=op.Label)
             ops.append(
                 {
                     "name": op.Name,
                     "label": label,
                     "kind": data["kind"],
                     "state": state,
-                    "tip": design_units.in_design_units(tip, op.Document),
+                    "tip": design_units.in_design_units(shown(tip), op.Document),
                     "tool_number": tool["number"] if tool else None,
                 }
             )
@@ -120,9 +123,9 @@ def rows(doc):
             state = "stale"
         else:
             state = "valid"
-        tip = "Double-click to edit the setup"
+        tip = tr("Double-click to edit the setup")
         if setup is active:
-            tip = "The active setup: new operations go into it. " + tip
+            tip = tjoin(" ", [tr("The active setup: new operations go into it."), tip])
         out.append(
             {
                 "name": setup.Name,
@@ -196,11 +199,12 @@ def program_rows(doc):
         try:
             opts = cam.nc_options(obj)
             count = len(cam.nc_operations(obj))
-            tip = "%s, %s: %d operation%s. Double-click to edit, right-click to post" % (
-                core.nc_file_name(opts),
-                core.post_title(opts["post"]),
+            tip = trn(
+                "{file}, {post}: {n} operation. Double-click to edit, right-click to post",
+                "{file}, {post}: {n} operations. Double-click to edit, right-click to post",
                 count,
-                "" if count == 1 else "s",
+                file=core.nc_file_name(opts),
+                post=core.post_title(opts["post"]),
             )
         except Exception as exc:
             warn("manufacture browser: %s: %s" % (obj.Label, exc))
@@ -318,7 +322,7 @@ def generate(doc, obj):
     ops = cam.operations(obj) if cam.is_setup(obj) else [obj]
     ops = [o for o in ops if cam.state(o) != "suppressed"]
     if not ops:
-        commands.tell("There is nothing to generate: every operation here is suppressed.")
+        commands.tell(tr("There is nothing to generate: every operation here is suppressed."))
         return
     _ui().generate(ops)
 
@@ -329,7 +333,7 @@ def generate_all(doc):
     for setup in cam.setups(doc):
         todo += cam.needing(setup)
     if not todo:
-        commands.tell("Every toolpath is up to date.")
+        commands.tell(tr("Every toolpath is up to date."))
         return
     if commands.finish_open_dialog():
         _ui().generate(todo)
@@ -339,7 +343,10 @@ def suppress(doc, obj):
     if obj is None or not commands.finish_open_dialog():
         return
     on = not bool(obj.Suppressed)
-    name = "%s %s" % ("Suppress" if on else "Unsuppress", obj.Label)
+    if on:
+        name = tr("Suppress {name}", name=obj.Label)
+    else:
+        name = tr("Unsuppress {name}", name=obj.Label)
     _transaction(doc, name, lambda: _cam().set_suppressed(obj, on))
     log(name.lower())
     _ui().refresh()
@@ -356,7 +363,7 @@ def duplicate(doc, obj):
             cam.duplicate_setup(obj) if cam.is_setup(obj) else cam.duplicate_operation(obj)
         )
 
-    _transaction(doc, "Duplicate %s" % obj.Label, change)
+    _transaction(doc, tr("Duplicate {name}", name=obj.Label), change)
     log("duplicated %s as %s" % (obj.Label, made["new"].Label))
     _ui().refresh()
     select_row(doc, made["new"])
@@ -368,11 +375,19 @@ def move(doc, obj, delta):
     moved = {}
     _transaction(
         doc,
-        "Move %s %s" % (obj.Label, "Up" if delta < 0 else "Down"),
+        (
+            tr("Move {name} Up", name=obj.Label)
+            if delta < 0
+            else tr("Move {name} Down", name=obj.Label)
+        ),
         lambda: moved.setdefault("ok", _cam().move_operation(obj, delta)),
     )
     if not moved.get("ok"):
-        commands.tell("%s is already %s." % (obj.Label, "first" if delta < 0 else "last"))
+        commands.tell(
+            tr("{name} is already first.", name=obj.Label)
+            if delta < 0
+            else tr("{name} is already last.", name=obj.Label)
+        )
     _ui().refresh()
     select_row(doc, obj)
 
@@ -404,7 +419,7 @@ def delete(widget, nodes):
                 cam.delete_nc_program(obj)
 
     Gui.Selection.clearSelection()
-    _transaction(doc, "Delete %s" % names, change)
+    _transaction(doc, tr("Delete {names}", names=names), change)
     log("deleted %s" % names)
     _ui().refresh()
 
@@ -417,7 +432,7 @@ def rename(widget, node, text):
     obj = _object(doc, node)
     if obj is None or text == obj.Label:
         return
-    _transaction(doc, "Rename", lambda: setattr(obj, "Label", text))
+    _transaction(doc, tr("Rename"), lambda: setattr(obj, "Label", text))
     _ui().refresh()
 
 
@@ -536,7 +551,7 @@ def build_menu(widget, item, node):
         if entry == "Show/Hide":
             if node.get("visible") is None:
                 continue
-            text = "Hide" if node["visible"] else "Show"
+            text = tr("Hide") if node["visible"] else tr("Show")
         action = (
             menu.addAction(ui_icon("delete"), text) if entry == "Delete" else menu.addAction(text)
         )

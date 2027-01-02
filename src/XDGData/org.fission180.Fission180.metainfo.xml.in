@@ -8,6 +8,18 @@
   <launchable type="desktop-id">org.fission180.Fission180.desktop</launchable>
   <name>Fission 180</name>
   <summary>Parametric 3D CAD with the Fusion workflow, based on FreeCAD</summary>
+  <summary xml:lang="es">CAD paramétrico con el flujo de trabajo de Fusion, basado en FreeCAD</summary>
+  <summary xml:lang="pt-BR">CAD paramétrico com o fluxo de trabalho do Fusion, baseado no FreeCAD</summary>
+  <summary xml:lang="fr">CAO paramétrique avec la façon de travailler de Fusion, basée sur FreeCAD</summary>
+  <summary xml:lang="de">Parametrisches CAD mit der Arbeitsweise von Fusion, auf Basis von FreeCAD</summary>
+  <summary xml:lang="it">CAD parametrico con il flusso di lavoro di Fusion, basato su FreeCAD</summary>
+  <summary xml:lang="zh-CN">采用 Fusion 工作流程的参数化 CAD，基于 FreeCAD</summary>
+  <summary xml:lang="ja">Fusionの操作の流れで使えるパラメトリックCAD（FreeCADベース）</summary>
+  <summary xml:lang="ko">Fusion 작업 방식의 파라메트릭 CAD, FreeCAD 기반</summary>
+  <summary xml:lang="ru">Параметрическая САПР с порядком работы как в Fusion, на основе FreeCAD</summary>
+  <summary xml:lang="hi">Fusion जैसे वर्कफ़्लो वाला पैरामीट्रिक CAD, FreeCAD पर आधारित</summary>
+  <summary xml:lang="id">CAD parametrik dengan alur kerja Fusion, berbasis FreeCAD</summary>
+  <summary xml:lang="ar">تصميم بارامتري بأسلوب عمل Fusion، مبني على FreeCAD</summary>
   <description>
     <p>
       Fission 180 is a fork of FreeCAD, the open-source parametric 3D modeler, reshaped so that
@@ -15,11 +27,35 @@
       Modify tools, Press Pull, a timeline of every step that can be edited later, and the same
       keys and mouse habits. It is meant for 3D printing, mechanisms and robotics hardware.
     </p>
+    <p xml:lang="es">Fission 180 es un derivado de FreeCAD, el modelador 3D paramétrico de código abierto, transformado para diseñar piezas como en Autodesk Fusion: una cinta de opciones con herramientas de diseño, croquis y modificación, una línea de tiempo con todos los pasos, que se pueden editar después, y los mismos hábitos de teclado y ratón. Está pensado para impresión 3D, mecanismos y robótica.</p>
+    <p xml:lang="pt-BR">O Fission 180 é um derivado do FreeCAD, o modelador 3D paramétrico de código aberto, adaptado para projetar peças como no Autodesk Fusion: uma faixa de opções com ferramentas de projeto, esboço e modificação, uma linha do tempo com todas as etapas, que podem ser editadas depois, e os mesmos hábitos de teclado e mouse. Foi pensado para impressão 3D, mecanismos e robótica.</p>
+    <p xml:lang="fr">Fission 180 est un dérivé de FreeCAD, le modeleur 3D paramétrique libre, remanié pour concevoir des pièces comme dans Autodesk Fusion : un ruban avec des outils de conception, d'esquisse et de modification, une chronologie de toutes les étapes, modifiables après coup, et les mêmes habitudes au clavier et à la souris. Il est destiné à l'impression 3D, aux mécanismes et à la robotique.</p>
+    <p xml:lang="de">Fission 180 ist ein Ableger von FreeCAD, dem quelloffenen parametrischen 3D-Modellierer, umgestaltet, um Teile wie in Autodesk Fusion zu konstruieren: eine Multifunktionsleiste mit Werkzeugen zum Konstruieren, Skizzieren und Ändern, eine Zeitachse mit allen Schritten, die sich später bearbeiten lassen, und dieselben Gewohnheiten bei Tastatur und Maus. Gedacht ist es für 3D-Druck, Mechanik und Robotik.</p>
+    <p xml:lang="it">Fission 180 è un derivato di FreeCAD, il modellatore 3D parametrico open source, ripensato per progettare parti come in Autodesk Fusion: una barra multifunzione con strumenti di progettazione, schizzo e modifica, una cronologia di tutti i passaggi, modificabili in seguito, e le stesse abitudini con tastiera e mouse. È pensato per la stampa 3D, i meccanismi e la robotica.</p>
+    <p xml:lang="zh-CN">Fission 180 是开源参数化三维建模软件 FreeCAD 的衍生版本，经过重新设计，可以像在 Autodesk Fusion 中那样设计零件：功能区提供设计、草图和修改工具，时间轴记录每个步骤并可随时编辑，键盘和鼠标的使用习惯也相同。适用于 3D 打印、机构和机器人硬件。</p>
+    <p xml:lang="ja">Fission 180は、オープンソースのパラメトリック3DモデラーFreeCADから派生したソフトウェアです。Autodesk Fusionと同じ感覚で部品を設計できるように作り直されています。デザイン、スケッチ、修正のツールを並べたリボン、後から編集できる全手順のタイムライン、同じキー操作とマウス操作を備えています。3Dプリント、機構、ロボットの設計に向いています。</p>
+    <p xml:lang="ko">Fission 180은 오픈 소스 파라메트릭 3D 모델러인 FreeCAD에서 파생된 프로그램으로, Autodesk Fusion에서처럼 부품을 설계할 수 있도록 새로 구성했습니다. 디자인, 스케치, 수정 도구가 있는 리본, 나중에 편집할 수 있는 모든 단계의 타임라인, 같은 키보드와 마우스 사용 방식을 제공합니다. 3D 프린팅, 기구, 로봇 하드웨어에 적합합니다.</p>
+    <p xml:lang="ru">Fission 180 — ответвление FreeCAD, параметрического 3D-редактора с открытым исходным кодом, переработанное так, чтобы детали проектировались как в Autodesk Fusion: лента с инструментами проектирования, эскиза и изменения, история построения со всеми шагами, которые можно изменить позже, и те же привычные клавиши и действия мышью. Программа предназначена для 3D-печати, механизмов и робототехники.</p>
+    <p xml:lang="hi">Fission 180 ओपन-सोर्स पैरामीट्रिक 3D मॉडलर FreeCAD से बना प्रोग्राम है, जिसे इस तरह ढाला गया है कि पार्ट Autodesk Fusion की तरह डिज़ाइन किए जा सकें: डिज़ाइन, स्केच और बदलाव के टूल वाला रिबन, हर चरण की टाइमलाइन जिसे बाद में बदला जा सकता है, और कीबोर्ड व माउस की वही आदतें। यह 3D प्रिंटिंग, मैकेनिज़्म और रोबोटिक्स के लिए है।</p>
+    <p xml:lang="id">Fission 180 adalah turunan FreeCAD, pemodel 3D parametrik sumber terbuka, yang ditata ulang agar komponen dapat dirancang seperti di Autodesk Fusion: pita dengan alat desain, sketsa, dan modifikasi, linimasa semua langkah yang dapat diedit kemudian, serta kebiasaan papan ketik dan mouse yang sama. Program ini ditujukan untuk pencetakan 3D, mekanisme, dan robotika.</p>
+    <p xml:lang="ar">‏Fission 180 برنامج متفرع من FreeCAD، برنامج النمذجة البارامترية ثلاثية الأبعاد مفتوح المصدر، أعيد تشكيله لتصميم القطع كما في Autodesk Fusion: شريط أوامر بأدوات التصميم والاسكتش والتعديل، وخط زمني لكل الخطوات التي يمكن تحريرها لاحقًا، والعادات نفسها في لوحة المفاتيح والفأرة. وهو مخصص للطباعة ثلاثية الأبعاد والآليات والروبوتات.</p>
     <p>
       Fission 180 opens and saves FreeCAD documents (.FCStd) and imports and exports the usual
       open formats (STEP, STL, 3MF, OBJ, DXF, SVG). It installs next to FreeCAD without
       touching it: its own program, menu entry and settings folder.
     </p>
+    <p xml:lang="es">Fission 180 abre y guarda documentos de FreeCAD (.FCStd) e importa y exporta los formatos abiertos habituales (STEP, STL, 3MF, OBJ, DXF, SVG). Se instala junto a FreeCAD sin tocarlo: tiene su propio programa, entrada de menú y carpeta de ajustes.</p>
+    <p xml:lang="pt-BR">O Fission 180 abre e salva documentos do FreeCAD (.FCStd) e importa e exporta os formatos abertos comuns (STEP, STL, 3MF, OBJ, DXF, SVG). Ele é instalado ao lado do FreeCAD sem alterá-lo: tem programa, item de menu e pasta de configurações próprios.</p>
+    <p xml:lang="fr">Fission 180 ouvre et enregistre les documents FreeCAD (.FCStd), et importe et exporte les formats ouverts courants (STEP, STL, 3MF, OBJ, DXF, SVG). Il s'installe à côté de FreeCAD sans y toucher : il a son propre programme, son entrée de menu et son dossier de réglages.</p>
+    <p xml:lang="de">Fission 180 öffnet und speichert FreeCAD-Dokumente (.FCStd) und importiert und exportiert die üblichen offenen Formate (STEP, STL, 3MF, OBJ, DXF, SVG). Es wird neben FreeCAD installiert, ohne es zu verändern: mit eigenem Programm, eigenem Menüeintrag und eigenem Einstellungsordner.</p>
+    <p xml:lang="it">Fission 180 apre e salva documenti FreeCAD (.FCStd) e importa ed esporta i formati aperti più comuni (STEP, STL, 3MF, OBJ, DXF, SVG). Si installa accanto a FreeCAD senza modificarlo: ha un programma, una voce di menu e una cartella delle impostazioni propri.</p>
+    <p xml:lang="zh-CN">Fission 180 可以打开和保存 FreeCAD 文档 (.FCStd)，并导入和导出常用的开放格式（STEP、STL、3MF、OBJ、DXF、SVG）。它与 FreeCAD 并存安装，不会改动 FreeCAD：拥有自己的程序、菜单项和设置文件夹。</p>
+    <p xml:lang="ja">Fission 180はFreeCADドキュメント（.FCStd）を開いて保存でき、一般的なオープン形式（STEP、STL、3MF、OBJ、DXF、SVG）の読み込みと書き出しに対応しています。FreeCADに手を加えることなく並べてインストールでき、プログラム、メニュー項目、設定フォルダーは専用のものを使います。</p>
+    <p xml:lang="ko">Fission 180은 FreeCAD 문서(.FCStd)를 열고 저장하며, 널리 쓰이는 개방형 형식(STEP, STL, 3MF, OBJ, DXF, SVG)을 가져오고 내보냅니다. FreeCAD를 건드리지 않고 나란히 설치되며, 프로그램, 메뉴 항목, 설정 폴더를 따로 사용합니다.</p>
+    <p xml:lang="ru">Fission 180 открывает и сохраняет документы FreeCAD (.FCStd), а также импортирует и экспортирует распространённые открытые форматы (STEP, STL, 3MF, OBJ, DXF, SVG). Устанавливается рядом с FreeCAD, не затрагивая его: у неё своя программа, свой пункт меню и своя папка настроек.</p>
+    <p xml:lang="hi">Fission 180 FreeCAD डॉक्यूमेंट (.FCStd) खोलता और सेव करता है और आम ओपन फ़ॉर्मैट (STEP, STL, 3MF, OBJ, DXF, SVG) इंपोर्ट और एक्सपोर्ट करता है। यह FreeCAD को छुए बिना उसके साथ इंस्टॉल होता है: इसका अपना प्रोग्राम, मेन्यू आइटम और सेटिंग फ़ोल्डर है।</p>
+    <p xml:lang="id">Fission 180 membuka dan menyimpan dokumen FreeCAD (.FCStd) serta mengimpor dan mengekspor format terbuka yang umum (STEP, STL, 3MF, OBJ, DXF, SVG). Program ini dipasang berdampingan dengan FreeCAD tanpa mengubahnya: dengan program, entri menu, dan folder pengaturannya sendiri.</p>
+    <p xml:lang="ar">يفتح Fission 180 مستندات FreeCAD ‏(.FCStd) ويحفظها، ويستورد الصيغ المفتوحة الشائعة ويصدّرها (STEP وSTL و3MF وOBJ وDXF وSVG). ويُثبَّت إلى جانب FreeCAD دون المساس به: له برنامجه وعنصر قائمته ومجلد إعداداته.</p>
   </description>
   <keywords>
     <keyword>engineering</keyword>

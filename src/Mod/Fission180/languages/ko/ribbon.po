@@ -1,0 +1,3579 @@
+# Fission 180 in Korean (한국어): ribbon.
+# How to correct a translation, without knowing how to code: docs/fission180/languages.md
+msgid ""
+msgstr ""
+"Project-Id-Version: Fission 180\n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Translation-State: translated by AI, not yet checked by a native speaker\n"
+
+#: fission180/command_options.py
+msgid "Change Keyboard Shortcut"
+msgstr "단축키 변경"
+
+#: fission180/command_options.py
+msgid "Change Keyboard Shortcut..."
+msgstr "단축키 변경..."
+
+#: fission180/command_options.py
+msgctxt "empty a field"
+msgid "Clear"
+msgstr "지우기"
+
+#: fission180/command_options.py
+msgid "Current: none"
+msgstr "현재: 없음"
+
+#: fission180/command_options.py
+msgid "Current: {key}"
+msgstr "현재: {key}"
+
+#: fission180/command_options.py
+msgid "Give the command its default key back"
+msgstr "명령의 기본 단축키로 되돌리기"
+
+#: fission180/command_options.py
+msgid "No key for this command"
+msgstr "이 명령에 단축키 없음"
+
+#: fission180/command_options.py
+msgid "No key: the command runs from the menus."
+msgstr "단축키 없음: 메뉴에서 명령을 실행합니다."
+
+#: fission180/command_options.py
+msgid "One key please, with Shift, Ctrl or Alt if you like."
+msgstr "키를 하나만 누르세요. Shift, Ctrl, Alt와 함께 눌러도 됩니다."
+
+#: fission180/command_options.py
+msgid "Override"
+msgstr "재정의"
+
+#: fission180/command_options.py
+msgid "Press the new key for <b>{command}</b> (with Shift, Ctrl or Alt if you like)."
+msgstr "<b>{command}</b> 명령에 쓸 새 키를 누르세요(Shift, Ctrl, Alt와 함께 눌러도 됩니다)."
+
+#: fission180/command_options.py
+msgid "Put the toolbar back as it came: every group's own commands, nothing pinned?"
+msgstr "도구 모음을 처음 상태로 되돌릴까요? 각 그룹에는 원래 명령만 남고 고정한 명령은 없어집니다."
+
+#: fission180/command_options.py
+#: fission180/ribbon_ui.py
+msgid "Reset All Toolbar Customization"
+msgstr "도구 모음 사용자 지정 모두 재설정"
+
+#: fission180/command_options.py
+msgid "{key} is the key of {others}. Override gives it to {command} and takes it away from {others}."
+msgstr "{key} 키는 이미 다음 명령의 단축키입니다: {others}. 재정의를 클릭하면 “{command}” 명령의 단축키가 되고 다음 명령에서는 없어집니다: {others}."
+
+#: fission180/commands.py
+msgid "Create a sketch: click an origin plane or a flat face (creates a body if needed)"
+msgstr "스케치 만들기: 원점 평면이나 평평한 면을 클릭하세요(필요하면 바디를 만듭니다)"
+
+#: fission180/commands.py
+#: fission180/prefs_core.py
+msgid "Diagnostics"
+msgstr "진단"
+
+#: fission180/commands.py
+msgid "Find and run any command by name"
+msgstr "이름으로 명령을 찾아 실행"
+
+#: fission180/commands.py
+msgid "Finish the open command first (OK or Cancel in the panel on the right)."
+msgstr "먼저 열려 있는 명령을 완료하세요(오른쪽 패널의 확인 또는 취소)."
+
+#: fission180/commands.py
+#: fission180/derive_ui.py
+#: fission180/home_ui.py
+#: fission180/ribbon_config.py
+msgid "New Design"
+msgstr "새 디자인"
+
+#: fission180/commands.py
+msgid "Nothing to redo while a command is open: finish or cancel it first."
+msgstr "명령이 열려 있는 동안에는 다시 실행할 항목이 없습니다. 먼저 명령을 완료하거나 취소하세요."
+
+#: fission180/commands.py
+msgid "Nothing to redo."
+msgstr "다시 실행할 항목이 없습니다."
+
+#: fission180/commands.py
+msgid "Nothing to undo."
+msgstr "실행 취소할 항목이 없습니다."
+
+#: fission180/commands.py
+msgid "Restore Original Shortcuts"
+msgstr "원래 단축키 복원"
+
+#: fission180/commands.py
+msgid "Search Commands"
+msgstr "명령 검색"
+
+#: fission180/commands.py
+msgid "Show or hide the feature timeline"
+msgstr "피처 타임라인 표시 또는 숨기기"
+
+#: fission180/commands.py
+msgid "Show versions and any commands Fission 180 could not find"
+msgstr "버전과 Fission 180에서 찾지 못한 명령 표시"
+
+#: fission180/commands.py
+msgid "Start a design: creates a document and a body if needed"
+msgstr "디자인 시작: 필요하면 문서와 바디를 만듭니다"
+
+#: fission180/commands.py
+msgid "The body here is a lattice, which is a mesh and no solid. Do this before the lattice: drag the marker in the timeline to just before the Volumetric Lattice step."
+msgstr "이 바디는 래티스입니다. 래티스는 메시이며 솔리드가 아닙니다. 이 작업은 래티스 전에 하세요. 타임라인의 마커를 체적 래티스 단계 바로 앞으로 끌어 놓으세요."
+
+#: fission180/commands.py
+msgid "The body here is a mesh and no solid. Use the tools of the MESH tab, or make a solid of it with MESH > Convert Mesh."
+msgstr "이 바디는 메시이며 솔리드가 아닙니다. 메시 탭의 도구를 사용하거나 메시 > 메시 변환으로 솔리드를 만드세요."
+
+#: fission180/commands.py
+msgid "Toggle Timeline"
+msgstr "타임라인 전환"
+
+#: fission180/commands.py
+msgid "Undo the Fusion-style shortcut map"
+msgstr "Fusion 방식 단축키 배치 취소"
+
+#: fission180/commands.py
+msgid "{command} cannot start now. {why}"
+msgstr "“{command}” 명령을 지금 시작할 수 없습니다. {why}"
+
+#: fission180/commands.py
+msgid "{command} is a FreeCAD command that cannot run in Fission 180."
+msgstr "“{command}” 명령은 FreeCAD 명령이며 Fission 180에서 실행할 수 없습니다."
+
+#: fission180/commands.py
+msgid "{command} is not part of this copy of Fission 180."
+msgstr "“{command}” 명령은 이 Fission 180에 들어 있지 않습니다."
+
+#: fission180/commands.py
+msgid "{command} works in a design: open one, or click New design."
+msgstr "“{command}” 명령은 디자인에서 사용할 수 있습니다. 디자인을 열거나 새 디자인을 클릭하세요."
+
+#: fission180/commands.py
+#: fission180/sketch_move_ui.py
+#: fission180/sketch_pick_ui.py
+#: fission180/sketch_tools_ui.py
+msgid "{command} works inside a sketch: click Create Sketch (or edit a sketch) first."
+msgstr "“{command}” 명령은 스케치 안에서 사용할 수 있습니다. 먼저 스케치 만들기를 클릭하거나 스케치를 편집하세요."
+
+#: fission180/freecad_tools_ui.py
+msgid "All of FreeCAD's tools: switch to one of its workbenches (Part Design, Part, TechDraw, FEM...). Your designs stay open; Back to Fission 180 returns."
+msgstr "FreeCAD의 모든 도구: FreeCAD 워크벤치(Part Design, Part, TechDraw, FEM...) 중 하나로 전환합니다. 디자인은 열린 채로 있으며, Fission 180으로 돌아가기를 클릭하면 돌아옵니다."
+
+#: fission180/freecad_tools_ui.py
+msgid "Back to Fission 180"
+msgstr "Fission 180으로 돌아가기"
+
+#: fission180/freecad_tools_ui.py
+#: fission180/ribbon_config.py
+msgid "FreeCAD Tools"
+msgstr "FreeCAD 도구"
+
+#: fission180/freecad_tools_ui.py
+msgid "FreeCAD's {workbench} could not be opened: {error}"
+msgstr "FreeCAD의 “{workbench}” 워크벤치를 열지 못했습니다. {error}"
+
+#: fission180/freecad_tools_ui.py
+msgid "FreeCAD's {workbench} with its own menus and toolbars"
+msgstr "FreeCAD의 {workbench}, 자체 메뉴와 도구 모음 포함"
+
+#: fission180/freecad_tools_ui.py
+msgid "Leave FreeCAD's interface: Fission 180's ribbon, browser and timeline"
+msgstr "FreeCAD 인터페이스에서 나가 Fission 180의 리본, 브라우저, 타임라인으로 돌아가기"
+
+#: fission180/freecad_tools_ui.py
+msgid "Switch to FreeCAD's interface:"
+msgstr "FreeCAD 인터페이스로 전환:"
+
+#: fission180/freecad_tools_ui.py
+msgid "This is FreeCAD's own interface: all of its menus and tools. Your designs stay open. Back to Fission 180: the button at the top left."
+msgstr "FreeCAD 자체 인터페이스입니다. FreeCAD의 모든 메뉴와 도구가 있습니다. 디자인은 열린 채로 있습니다. Fission 180으로 돌아가려면 왼쪽 위의 버튼을 클릭하세요."
+
+#: fission180/marking_menu.py
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+msgid "Repeat"
+msgstr "반복"
+
+#: fission180/marking_menu.py
+msgid "Repeat {command}"
+msgstr "{command} 반복"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "2-Point Circle"
+msgstr "2점 원"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+msgid "2-Point Rectangle"
+msgstr "2점 직사각형"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "2-Tangent Circle"
+msgstr "2접선 원"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_ui.py
+msgid "3-Point Arc"
+msgstr "3점 호"
+
+#: fission180/ribbon_config.py
+msgid "3-Point Circle"
+msgstr "3점 원"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "3-Point Rectangle"
+msgstr "3점 직사각형"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "3-Tangent Circle"
+msgstr "3접선 원"
+
+#: fission180/ribbon_config.py
+msgid "A ball of clay made of four-cornered faces only."
+msgstr "사각형 면으로만 된 클레이 구를 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "A ball of clay with two poles."
+msgstr "극이 두 개인 클레이 구를 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "A box also takes what is hidden behind other faces"
+msgstr "상자로 선택할 때 다른 면 뒤에 숨은 항목도 선택"
+
+#: fission180/ribbon_config.py
+msgid "A box and a lid whose cut-outs follow the board (Fission 180's own)"
+msgstr "컷아웃이 보드에 맞춰지는 상자와 뚜껑(Fission 180 고유 기능)"
+
+#: fission180/ribbon_config.py
+msgid "A box of clay: a rectangle on a plane, its height, faces along each side."
+msgstr "클레이 상자를 만듭니다. 평면 위의 직사각형, 높이, 각 변의 면 수를 설정합니다."
+
+#: fission180/ribbon_config.py
+msgid "A box: left to right takes what is fully inside, right to left what it touches"
+msgstr "상자: 왼쪽에서 오른쪽은 완전히 안에 있는 항목, 오른쪽에서 왼쪽은 닿은 항목 선택"
+
+#: fission180/ribbon_config.py
+msgid "A cylinder of clay, without its ends."
+msgstr "양 끝이 없는 클레이 원통을 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "A design holds its board itself. Import Electronics brings one in from a file."
+msgstr "디자인에는 자체 보드가 들어 있습니다. 파일에서 가져오려면 전자회로 가져오기를 사용하세요."
+
+#: fission180/ribbon_config.py
+msgid "A design holds its schematic itself. Import Electronics brings one in from a file."
+msgstr "디자인에는 자체 회로도가 들어 있습니다. 파일에서 가져오려면 전자회로 가져오기를 사용하세요."
+
+#: fission180/ribbon_config.py
+msgid "A drawing's sheets"
+msgstr "도면의 시트"
+
+#: fission180/ribbon_config.py
+msgid "A flat sheet of clay on a plane."
+msgstr "평면 위에 평평한 클레이 판을 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "A free shape drawn around things; the direction works like the box"
+msgstr "항목 둘레에 자유롭게 그리는 모양. 방향은 상자와 같습니다"
+
+#: fission180/ribbon_config.py
+msgid "A KiCad or EAGLE design or library into this design"
+msgstr "KiCad 또는 EAGLE 디자인이나 라이브러리를 이 디자인으로 가져오기"
+
+#: fission180/ribbon_config.py
+msgid "A mesh body bigger or smaller by a factor, the same all round or per direction."
+msgstr "메시 바디를 비율에 따라 키우거나 줄입니다. 모든 방향을 같게 하거나 방향별로 지정합니다."
+
+#: fission180/ribbon_config.py
+msgid "A mesh body into a solid body: faceted, or prismatic (flat faces merged)."
+msgstr "메시 바디를 패싯 또는 프리즘형(평평한 면 병합) 솔리드 바디로 바꿉니다."
+
+#: fission180/ribbon_config.py
+msgid "A mirrored copy that moves alike."
+msgstr "똑같이 움직이는 대칭 복사본을 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "A new edge beside the picked ones."
+msgstr "선택한 모서리 옆에 새 모서리를 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "A part has one symbol here. One with several units can be taken in from a KiCad library."
+msgstr "여기에서는 부품 하나에 심볼이 하나입니다. 유닛이 여러 개인 부품은 KiCad 라이브러리에서 가져올 수 있습니다."
+
+#: fission180/ribbon_config.py
+msgid "A part written as a short program: its numbers can be changed, later steps go on from it."
+msgstr "짧은 프로그램으로 작성한 부품입니다. 숫자를 변경할 수 있고 이후 단계가 이어집니다."
+
+#: fission180/ribbon_config.py
+msgid "A parts list of the components a view shows, with balloons."
+msgstr "뷰에 보이는 구성요소의 부품 목록과 품번 기호를 추가합니다."
+
+#: fission180/ribbon_config.py
+msgid "A picture on a face, flat or curved."
+msgstr "평평하거나 굽은 면에 이미지를 붙입니다."
+
+#: fission180/ribbon_config.py
+msgid "A reference image on a plane."
+msgstr "평면에 참조 이미지를 놓습니다."
+
+#: fission180/ribbon_config.py
+msgid "a result or a reaction force over the steps of a nonlinear study"
+msgstr "비선형 스터디의 단계별 결과 또는 반력"
+
+#: fission180/ribbon_config.py
+msgid "A ring of clay."
+msgstr "클레이 고리를 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "A row for each configuration, with the columns you pick (a tabulated drawing)."
+msgstr "구성마다 행 하나, 열은 직접 선택합니다(표 형식 도면)."
+
+#: fission180/ribbon_config.py
+msgid "A sheet of clay given a thickness."
+msgstr "클레이 판에 두께를 줍니다."
+
+#: fission180/ribbon_config.py
+msgid "A sketch of where a plane cuts a mesh body."
+msgstr "평면이 메시 바디를 자르는 위치의 스케치를 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "A solid body into a mesh body, at a refinement; its faces become face groups."
+msgstr "솔리드 바디를 지정한 세밀도의 메시 바디로 바꿉니다. 바디의 면은 면 그룹이 됩니다."
+
+#: fission180/ribbon_config.py
+msgid "A standard part (screws, O-rings, bearings ... metric or inch) and its hole."
+msgstr "표준 부품(나사, O링, 베어링 ... 미터 또는 인치)과 그 구멍을 삽입합니다."
+
+#: fission180/ribbon_config.py
+msgid "A STEP or IGES file as a component: its parts, copies, names, colours."
+msgstr "STEP 또는 IGES 파일을 구성요소로 삽입합니다. 부품, 복사본, 이름, 색상도 그대로 들어옵니다."
+
+#: fission180/ribbon_config.py
+msgid "A supplier's website in your browser; the STEP you download comes in."
+msgstr "공급업체 웹사이트를 웹 브라우저에서 엽니다. 다운로드한 STEP 파일이 삽입됩니다."
+
+#: fission180/ribbon_config.py
+msgid "A title block of your own, offered to every new drawing"
+msgstr "새 도면을 만들 때마다 고를 수 있는 나만의 표제란"
+
+#: fission180/ribbon_config.py
+msgid "A view of an animation storyboard's end: the design taken apart."
+msgstr "애니메이션 스토리보드 끝 장면의 뷰를 놓습니다. 분해된 디자인이 표시됩니다."
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Accessibility Analysis"
+msgstr "접근성 분석"
+
+#: fission180/ribbon_config.py
+msgid "ACTIONS"
+msgstr "실행"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Actual"
+msgstr "실제"
+
+#: fission180/ribbon_config.py
+msgid "Add Part"
+msgstr "부품 추가"
+
+#: fission180/ribbon_config.py
+msgid "ADD-INS"
+msgstr "애드인"
+
+#: fission180/ribbon_config.py
+#: fission180/scripts_ui.py
+msgid "Add-on Manager"
+msgstr "애드온 관리자"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Adjusted"
+msgstr "조정됨"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Adjusted x 0.5"
+msgstr "조정됨 x 0.5"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Adjusted x 2"
+msgstr "조정됨 x 2"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Adjusted x 5"
+msgstr "조정됨 x 5"
+
+#: fission180/ribbon_config.py
+msgid "AI Panel"
+msgstr "AI 패널"
+
+#: fission180/ribbon_config.py
+msgid "All FreeCAD menus"
+msgstr "모든 FreeCAD 메뉴"
+
+#: fission180/ribbon_config.py
+msgid "An AI rebuilds the selected body (an imported STEP, a mesh) as timeline steps, checked against the original"
+msgstr "AI가 선택한 바디(가져온 STEP, 메시)를 타임라인 단계로 재구성하고 원본과 대조합니다"
+
+#: fission180/ribbon_config.py
+msgid "An edge moved along the faces beside it."
+msgstr "모서리를 옆에 있는 면을 따라 이동합니다."
+
+#: fission180/ribbon_config.py
+msgid "An edge replaced by two, with faces between them."
+msgstr "모서리 하나를 둘로 변경하고 그 사이에 면을 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "An exploded drawing of one of the design's animation storyboards"
+msgstr "디자인의 애니메이션 스토리보드 하나로 만드는 분해 도면"
+
+#: fission180/ribbon_config.py
+msgid "An older version, opened from Version History, becomes the newest"
+msgstr "버전 이력에서 연 이전 버전이 최신 버전이 됩니다"
+
+#: fission180/ribbon_config.py
+msgid "An open rim closed with faces."
+msgstr "열린 테두리를 면으로 닫습니다."
+
+#: fission180/ribbon_config.py
+msgid "An open rim onto a sketch curve or an edge."
+msgstr "열린 테두리를 스케치 곡선이나 모서리에 맞춥니다."
+
+#: fission180/ribbon_config.py
+msgid "An STL, OBJ, 3MF or PLY file as a mesh body."
+msgstr "STL, OBJ, 3MF 또는 PLY 파일을 메시 바디로 가져옵니다."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Angular Global Load"
+msgstr "전역 회전 하중"
+
+#: fission180/ribbon_config.py
+msgid "ANIMATION"
+msgstr "애니메이션"
+
+#: fission180/ribbon_config.py
+msgid "ANNOTATION"
+msgstr "주석"
+
+#: fission180/ribbon_config.py
+msgid "Another design as a component linked to its file (Break Link: a copy)"
+msgstr "다른 디자인을 파일에 링크된 구성요소로 삽입(링크 끊기: 복사본)"
+
+#: fission180/ribbon_config.py
+msgid "ASSEMBLE"
+msgstr "조립"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_autoconstrain_ui.py
+msgid "AutoConstrain"
+msgstr "자동 구속"
+
+#: fission180/ribbon_config.py
+msgid "AUTOMATE"
+msgstr "자동화"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Automatic Contacts"
+msgstr "자동 접촉"
+
+#: fission180/ribbon_config.py
+msgid "Back to the folded part."
+msgstr "접힌 부품으로 돌아갑니다."
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_bend_ui.py
+#: fission180/sheetmetal_rules_ui.py
+msgid "Bend"
+msgstr "굽힘"
+
+#: fission180/ribbon_config.py
+msgid "Bodies, sketches, planes and parameters into another design, linked."
+msgstr "바디, 스케치, 평면, 매개변수를 다른 디자인에 링크로 넣습니다."
+
+#: fission180/ribbon_config.py
+msgid "Bodies, sketches, planes and parameters of a saved design, linked."
+msgstr "저장된 디자인의 바디, 스케치, 평면, 매개변수를 링크로 가져옵니다."
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Body Edges"
+msgstr "바디 모서리"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Body Faces"
+msgstr "바디 면"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Body Vertices"
+msgstr "바디 꼭짓점"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_extras.py
+#: fission180/simulation_ui.py
+msgid "Bolt Connector"
+msgstr "볼트 커넥터"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Boundary Fill"
+msgstr "경계 채우기"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_modify_tools.py
+msgid "Break"
+msgstr "끊기"
+
+#: fission180/ribbon_config.py
+msgid "Brushes for the clay: grab, inflate, smooth, flatten, pinch."
+msgstr "클레이용 브러시로 모양을 만듭니다: 잡기, 부풀리기, 매끄럽게, 평면화, 꼬집기."
+
+#: fission180/ribbon_config.py
+msgid "CAM Processor"
+msgstr "CAM 프로세서"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+msgid "Center Diameter Circle"
+msgstr "중심 지름 원"
+
+#: fission180/ribbon_config.py
+msgid "Center Point Arc"
+msgstr "중심점 호"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_mode.py
+msgid "Center Point Arc Slot"
+msgstr "중심점 호 슬롯"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Center Point Slot"
+msgstr "중심점 슬롯"
+
+#: fission180/ribbon_config.py
+msgid "Center Rectangle"
+msgstr "중심 직사각형"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Center to Center Slot"
+msgstr "중심 간 슬롯"
+
+#: fission180/ribbon_config.py
+msgid "Chat with an AI that builds here"
+msgstr "여기에서 모델을 만드는 AI와 채팅"
+
+#: fission180/ribbon_config.py
+msgid "Chat, your AIs, AI control on / off"
+msgstr "채팅, 연결된 AI, AI 제어 켜기/끄기"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_tools_ui.py
+msgid "Circumscribed Polygon"
+msgstr "외접 다각형"
+
+#: fission180/ribbon_config.py
+msgid "Claude Desktop, Gemini CLI, others"
+msgstr "Claude Desktop, Gemini CLI 등"
+
+#: fission180/ribbon_config.py
+msgid "Clay along sketch lines, joined where they meet."
+msgstr "스케치 선을 따라 클레이를 만들고 만나는 곳에서 잇습니다."
+
+#: fission180/ribbon_config.py
+msgid "Clay from a sketch curve along a path."
+msgstr "스케치 곡선을 경로를 따라 움직여 클레이를 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "Clay from a sketch curve turned about an axis."
+msgstr "스케치 곡선을 축을 중심으로 회전하여 클레이를 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "Clay from a sketch curve, straight along a distance."
+msgstr "스케치 곡선을 일정한 거리만큼 곧게 늘여 클레이를 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "Clay laid around a scan and pulled onto it."
+msgstr "스캔 둘레에 클레이를 씌우고 스캔 위로 당겨 붙입니다."
+
+#: fission180/ribbon_config.py
+msgid "Clay through two or more sketch curves."
+msgstr "두 개 이상의 스케치 곡선을 지나는 클레이를 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "Click a component on a view, then where the balloon goes."
+msgstr "뷰의 구성요소를 클릭한 다음 품번 기호를 놓을 위치를 클릭하세요."
+
+#: fission180/ribbon_config.py
+msgid "Click a dimension, then more points: each one from the point before."
+msgstr "치수를 클릭한 다음 점을 더 클릭하세요. 각각 바로 앞의 점에서 잽니다."
+
+#: fission180/ribbon_config.py
+msgid "Click a dimension, then more points: each one from the same start."
+msgstr "치수를 클릭한 다음 점을 더 클릭하세요. 모두 같은 시작점에서 잽니다."
+
+#: fission180/ribbon_config.py
+msgid "Click a face or plane and type; Finish Sketch, then Extrude or Emboss it."
+msgstr "면이나 평면을 클릭하고 입력하세요. 스케치를 완료한 다음 돌출하거나 엠보스하세요."
+
+#: fission180/ribbon_config.py
+msgid "Click a hole's edge, then where the note goes: size, depth, thread, count."
+msgstr "구멍의 모서리를 클릭한 다음 노트를 놓을 위치를 클릭하세요: 크기, 깊이, 나사산, 개수."
+
+#: fission180/ribbon_config.py
+msgid "Click a long view, then the two ends of the part to leave out."
+msgstr "긴 뷰를 클릭한 다음 생략할 부분의 양 끝을 클릭하세요."
+
+#: fission180/ribbon_config.py
+msgid "Click a slanted edge of a view, then place a view square to it."
+msgstr "뷰의 기울어진 모서리를 클릭한 다음 그 모서리에 직각인 뷰를 배치하세요."
+
+#: fission180/ribbon_config.py
+msgid "Click a snap point on each component; component 1 moves onto component 2."
+msgstr "각 구성요소의 스냅점을 클릭하세요. 구성요소 1이 구성요소 2로 이동합니다."
+
+#: fission180/ribbon_config.py
+msgid "Click a view, draw the cut line with two clicks, then place the section."
+msgstr "뷰를 클릭하고, 두 번 클릭하여 절단선을 그린 다음 단면을 배치하세요."
+
+#: fission180/ribbon_config.py
+msgid "Click a view, the origin, then the place: every hole with a tag, X, Y, size."
+msgstr "뷰, 원점, 놓을 위치를 차례로 클릭하세요. 모든 구멍의 태그, X, Y, 크기가 표시됩니다."
+
+#: fission180/ribbon_config.py
+msgid "Click a view, then a closed boundary around what should show inside."
+msgstr "뷰를 클릭한 다음 안쪽을 보여 줄 부분 둘레에 닫힌 경계를 그리세요."
+
+#: fission180/ribbon_config.py
+msgid "Click an edge, then where the text goes; type the text."
+msgstr "모서리를 클릭하고 텍스트를 놓을 위치를 클릭한 다음 텍스트를 입력하세요."
+
+#: fission180/ribbon_config.py
+msgid "Click balloons, Enter, click where their line goes."
+msgstr "품번 기호를 클릭하고 Enter 키를 누른 다음 정렬할 선의 위치를 클릭하세요."
+
+#: fission180/ribbon_config.py
+msgid "Click bend centre lines of a flat pattern view: direction, angle and radius."
+msgstr "전개도 뷰의 굽힘 중심선을 클릭하세요: 방향, 각도, 반지름."
+
+#: fission180/ribbon_config.py
+msgid "Click next to what changed: a triangle with the revision's letter."
+msgstr "변경된 곳 옆을 클릭하세요. 리비전 문자가 든 삼각형이 놓입니다."
+
+#: fission180/ribbon_config.py
+msgid "Click the centre and the size of a circle on a view, then place it larger."
+msgstr "뷰에서 원의 중심과 크기를 클릭한 다음 크게 확대하여 배치하세요."
+
+#: fission180/ribbon_config.py
+msgid "Click the dimension that stays, then the ones to space evenly from it."
+msgstr "그대로 둘 치수를 클릭한 다음 그 치수에서 고르게 띄울 치수를 클릭하세요."
+
+#: fission180/ribbon_config.py
+msgid "Click the holes of a pattern, Enter: marks and the line or circle through them."
+msgstr "패턴의 구멍을 클릭하고 Enter 키를 누르세요. 중심 표시와 중심을 지나는 선 또는 원이 그려집니다."
+
+#: fission180/ribbon_config.py
+msgid "Click the joint's edge, then the line's start: type, side, size, length."
+msgstr "이음의 모서리와 선의 시작점을 차례로 클릭하세요: 유형, 쪽, 크기, 길이."
+
+#: fission180/ribbon_config.py
+msgid "Click the origin, then each point and where its value goes."
+msgstr "원점을 클릭한 다음 각 점과 값을 놓을 위치를 클릭하세요."
+
+#: fission180/ribbon_config.py
+msgid "Click to select; drag a box (left to right: fully inside, right to left: touched); hold the button on the model for Select Other"
+msgstr "클릭하여 선택하거나 끌어서 상자를 그리세요(왼쪽에서 오른쪽: 완전히 안에 있는 항목, 오른쪽에서 왼쪽: 닿은 항목). 모델 위에서 버튼을 누르고 있으면 다른 항목 선택이 열립니다"
+
+#: fission180/ribbon_config.py
+msgid "Click two corners round what changed: a cloud with the revision's letter."
+msgstr "변경된 곳을 둘러싸는 두 꼭짓점을 클릭하세요. 리비전 문자가 붙은 구름이 그려집니다."
+
+#: fission180/ribbon_config.py
+msgid "Click two corners, then type."
+msgstr "두 꼭짓점을 클릭한 다음 입력하세요."
+
+#: fission180/ribbon_config.py
+msgid "Click two edges: they reach to where they would meet (a rounded corner)."
+msgstr "두 모서리를 클릭하세요. 서로 만나는 곳까지 연장됩니다(둥근 코너)."
+
+#: fission180/ribbon_config.py
+msgid "Close holes, turn flipped faces round, stitch cracks, or rebuild it closed."
+msgstr "구멍을 닫고, 뒤집힌 면을 돌리고, 갈라진 틈을 잇거나, 닫힌 메시로 다시 만듭니다."
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Coincident"
+msgstr "일치"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Collinear"
+msgstr "동일선상"
+
+#: fission180/ribbon_config.py
+msgid "Command Search"
+msgstr "명령 검색"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+#: fission180/versions_ui.py
+msgid "Compare"
+msgstr "비교"
+
+#: fission180/ribbon_config.py
+msgid "CONDITIONS"
+msgstr "조건"
+
+#: fission180/ribbon_config.py
+msgid "CONFIGURE"
+msgstr "구성"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+#: fission180/sketch_explain_core.py
+msgid "Conic Curve"
+msgstr "원추 곡선"
+
+#: fission180/ribbon_config.py
+msgid "CONNECT"
+msgstr "연결"
+
+#: fission180/ribbon_config.py
+msgid "CONSTRAINTS"
+msgstr "구속조건"
+
+#: fission180/ribbon_config.py
+msgctxt "simulation: what holds the part"
+msgid "CONSTRAINTS"
+msgstr "구속조건"
+
+#: fission180/ribbon_config.py
+msgid "CONSTRUCT"
+msgstr "보조 형상"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_motion_ui.py
+#: fission180/simulation_setup_core.py
+msgid "Contact Manager"
+msgstr "접촉 관리자"
+
+#: fission180/ribbon_config.py
+msgid "CONTACTS"
+msgstr "접촉"
+
+#: fission180/ribbon_config.py
+msgid "Control Point Spline"
+msgstr "제어점 스플라인"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Convergence Plot"
+msgstr "수렴 그래프"
+
+#: fission180/ribbon_config.py
+msgid "CONVERT"
+msgstr "변환"
+
+#: fission180/ribbon_config.py
+#: fission180/sm_convert_ui.py
+#: fission180/unfold_ui.py
+msgid "Convert to Sheet Metal"
+msgstr "판금으로 변환"
+
+#: fission180/ribbon_config.py
+msgid "COOLING"
+msgstr "냉각"
+
+#: fission180/ribbon_config.py
+msgid "Copies about an axis that move alike."
+msgstr "축 둘레에 똑같이 움직이는 복사본을 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "COPPER POUR"
+msgstr "동박 채우기"
+
+#: fission180/ribbon_config.py
+msgid "Copy a jointed component (a screw and its nut) to new places, joined there."
+msgstr "조인트로 연결된 구성요소(예: 나사와 너트)를 새 위치에 복사하고 그곳에 연결합니다."
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_corner_ui.py
+msgid "Corner Closure"
+msgstr "코너 닫기"
+
+#: fission180/ribbon_config.py
+msgid "CREATE"
+msgstr "만들기"
+
+#: fission180/ribbon_config.py
+#: fission180/shape_study_ui.py
+msgid "Create Mesh Body"
+msgstr "메시 바디 만들기"
+
+#: fission180/ribbon_config.py
+msgid "CRITERIA"
+msgstr "기준"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Curvature Comb Analysis"
+msgstr "곡률 콤 분석"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Curvature Map Analysis"
+msgstr "곡률 맵 분석"
+
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Data Panel"
+msgstr "데이터 패널"
+
+#: fission180/ribbon_config.py
+msgid "DEFORMATION"
+msgstr "변형"
+
+#: fission180/ribbon_config.py
+msgid "Design Preferences"
+msgstr "디자인 환경설정"
+
+#: fission180/ribbon_config.py
+msgid "DESIGN SPACE"
+msgstr "설계 공간"
+
+#: fission180/ribbon_config.py
+msgid "DIMENSIONS"
+msgstr "치수"
+
+#: fission180/ribbon_config.py
+msgid "Direct edits kept as one base feature per body, not as single steps."
+msgstr "직접 편집한 내용을 단계별로 남기지 않고 바디마다 기준 피처 하나로 보관합니다."
+
+#: fission180/ribbon_config.py
+msgid "DIRECT MESH EDITING"
+msgstr "메시 직접 편집"
+
+#: fission180/ribbon_config.py
+msgid "DISPLAY"
+msgstr "화면 표시"
+
+#: fission180/ribbon_config.py
+msgid "Display Settings"
+msgstr "표시 설정"
+
+#: fission180/ribbon_config.py
+msgid "DOCUMENT"
+msgstr "문서"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_ui.py
+msgid "DOF View"
+msgstr "자유도 뷰"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Draft Analysis"
+msgstr "구배 분석"
+
+#: fission180/ribbon_config.py
+msgid "Drag over things: everything the pointer passes is selected"
+msgstr "항목 위로 끌기: 포인터가 지나간 항목을 모두 선택합니다"
+
+#: fission180/ribbon_config.py
+msgid "Drag to move the view (or the middle button)"
+msgstr "끌어서 뷰 이동(또는 마우스 가운데 버튼)"
+
+#: fission180/ribbon_config.py
+msgid "Drag up or down (or the wheel)"
+msgstr "위나 아래로 끌기(또는 휠)"
+
+#: fission180/ribbon_config.py
+msgid "Dragging a component moves it along its joints (untick: a drag draws a box)"
+msgstr "구성요소를 끌면 조인트를 따라 이동합니다(체크 해제: 끌면 상자를 그립니다)"
+
+#: fission180/ribbon_config.py
+msgid "DRAWING"
+msgstr "도면"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_event.py
+#: fission180/simulation_event_ui.py
+#: fission180/simulation_studies_core.py
+msgid "Drop Test"
+msgstr "낙하 시험"
+
+#: fission180/ribbon_config.py
+msgid "DXF curves into a sketch."
+msgstr "DXF 곡선을 스케치로 가져옵니다."
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Edge Polygon"
+msgstr "변 다각형"
+
+#: fission180/ribbon_config.py
+msgid "Effects"
+msgstr "효과"
+
+#: fission180/ribbon_config.py
+msgid "Electronics Cooling: every part against its limit, fans, vents, the air on a cut"
+msgstr "전자회로 냉각: 모든 부품의 한계 대비 온도, 팬, 통풍구, 단면의 공기"
+
+#: fission180/ribbon_config.py
+msgid "Electronics Cooling: heat sources, fans, vents, circuit boards"
+msgstr "전자회로 냉각: 열원, 팬, 통풍구, 회로 기판"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Environmental Map Analysis"
+msgstr "환경 맵 분석"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Equal"
+msgstr "동일"
+
+#: fission180/ribbon_config.py
+msgid "Equal parts about an axis move alike."
+msgstr "축 둘레의 같은 부분이 똑같이 움직입니다."
+
+#: fission180/ribbon_config.py
+msgid "Every face the same share of the surface."
+msgstr "모든 면이 표면을 고르게 나누어 갖게 합니다."
+
+#: fission180/ribbon_config.py
+msgid "Every parameter and step computed again; the steps that fail are listed."
+msgstr "모든 매개변수와 단계를 다시 계산하고 실패한 단계를 목록으로 표시합니다."
+
+#: fission180/ribbon_config.py
+msgid "Every save is a version: v1, v2, ... with a description"
+msgstr "저장할 때마다 버전이 생깁니다. v1, v2, ... 각각 설명을 붙일 수 있습니다"
+
+#: fission180/ribbon_config.py
+msgid "Every step is in the design at once: there is nothing to finish."
+msgstr "모든 단계가 바로 디자인에 반영됩니다. 따로 완료할 필요가 없습니다."
+
+#: fission180/ribbon_config.py
+msgid "Everything of the same kind that is not selected, instead of what is"
+msgstr "현재 선택 항목 대신 같은 종류의 선택되지 않은 모든 항목 선택"
+
+#: fission180/ribbon_config.py
+msgid "Everything under the pointer, front to back (or hold the left button there)"
+msgstr "포인터 아래의 모든 항목을 앞에서 뒤 순서로 표시(또는 왼쪽 버튼을 누르고 있기)"
+
+#: fission180/ribbon_config.py
+msgid "EXPLORE"
+msgstr "탐색"
+
+#: fission180/ribbon_config.py
+msgid "EXPORT"
+msgstr "내보내기"
+
+#: fission180/ribbon_config.py
+msgid "Export ODB++"
+msgstr "ODB++ 내보내기"
+
+#: fission180/ribbon_config.py
+msgid "Face groups that touch become one."
+msgstr "서로 닿은 면 그룹을 하나로 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "Faces from one opening to another, or through a body."
+msgstr "한 개구부에서 다른 개구부까지, 또는 바디를 관통하여 면을 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "Faces or edges taken out and the gap closed."
+msgstr "면이나 모서리를 없애고 틈을 닫습니다."
+
+#: fission180/ribbon_config.py
+msgid "Faces or meshes into clay, clay into a body."
+msgstr "면이나 메시를 클레이로, 클레이를 바디로 바꿉니다."
+
+#: fission180/ribbon_config.py
+msgid "Faces you paint over become one face group."
+msgstr "칠하듯 지나간 면이 면 그룹 하나가 됩니다."
+
+#: fission180/ribbon_config.py
+msgid "Faces: push/pull. Edges: fillet. A fillet face: change its radius."
+msgstr "면은 밀기/당기기, 모서리는 모깎기, 모깎기 면은 반지름 변경입니다."
+
+#: fission180/ribbon_config.py
+msgid "Fills a body with a lattice inside a solid skin: a mesh body, for 3D printing."
+msgstr "바디의 솔리드 외피 안을 래티스로 채웁니다. 3D 프린트용 메시 바디가 됩니다."
+
+#: fission180/ribbon_config.py
+msgid "FINISH DIRECT EDITING"
+msgstr "직접 편집 완료"
+
+#: fission180/ribbon_config.py
+msgid "FINISH FLAT PATTERN"
+msgstr "전개도 완료"
+
+#: fission180/ribbon_config.py
+msgid "FINISH FORM"
+msgstr "폼 완료"
+
+#: fission180/ribbon_config.py
+msgid "FINISH RESULTS"
+msgstr "결과 완료"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Finish Results"
+msgstr "결과 완료"
+
+#: fission180/ribbon_config.py
+msgid "FINISH SKETCH"
+msgstr "스케치 완료"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+#: fission180/sketch_palette.py
+#: fission180/sketch_tools_ui.py
+msgid "Finish Sketch"
+msgstr "스케치 완료"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_autoconstrain_ui.py
+msgid "Finish with AutoConstrain"
+msgstr "자동 구속 후 완료"
+
+#: fission180/ribbon_config.py
+msgid "Finished traces are not laid anew yet. Ripup Connected and then QuickRoute Signal finds a fresh way."
+msgstr "완성된 트랙을 다시 배선하는 기능은 아직 없습니다. 연결된 배선 제거를 실행한 다음 신호 빠른 배선을 사용하면 새 경로를 찾습니다."
+
+#: fission180/ribbon_config.py
+msgid "Fission 180's own: Fusion's Thermal study has no time"
+msgstr "Fission 180 고유 기능: Fusion의 열 스터디에는 시간이 없습니다"
+
+#: fission180/ribbon_config.py
+msgid "Fission 180's own: how far points swing at every frequency"
+msgstr "Fission 180 고유 기능: 주파수별로 점이 흔들리는 크기"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_fit_section_tool.py
+#: fission180/sketch_fit_section_ui.py
+msgid "Fit Curves to Mesh Section"
+msgstr "메시 단면에 곡선 맞춤"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_ui.py
+msgid "Fit Point Spline"
+msgstr "맞춤점 스플라인"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_marking.py
+msgid "Fix/Unfix"
+msgstr "고정/고정 해제"
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_flange_ui.py
+msgid "Flange"
+msgstr "플랜지"
+
+#: fission180/ribbon_config.py
+msgid "FLAT PATTERN"
+msgstr "전개도"
+
+#: fission180/ribbon_config.py
+msgid "Flip Component"
+msgstr "부품 뒤집기"
+
+#: fission180/ribbon_config.py
+msgid "Fold the unfolded bends back."
+msgstr "펼친 굽힘을 다시 접습니다."
+
+#: fission180/ribbon_config.py
+msgid "FOOTPRINT"
+msgstr "풋프린트"
+
+#: fission180/ribbon_config.py
+msgid "FORM"
+msgstr "폼"
+
+#: fission180/ribbon_config.py
+msgid "FreeCAD's own workbenches; your designs stay open."
+msgstr "FreeCAD 자체 워크벤치를 엽니다. 디자인은 열린 채로 있습니다."
+
+#: fission180/ribbon_config.py
+msgid "FreeCAD's workbenches"
+msgstr "FreeCAD의 워크벤치"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Freeform Selection"
+msgstr "자유형 선택"
+
+#: fission180/ribbon_config.py
+msgid "From Design: views of this design on a sheet"
+msgstr "디자인에서: 이 디자인의 뷰를 시트에 배치"
+
+#: fission180/ribbon_config.py
+msgid "GD&T: characteristic, tolerance and datums; click an edge, then the place."
+msgstr "GD&T: 특성, 공차, 데이텀을 설정하고 모서리와 놓을 위치를 차례로 클릭하세요."
+
+#: fission180/ribbon_config.py
+msgid "GENERATE"
+msgstr "생성"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Generate Mesh"
+msgstr "메시 생성"
+
+#: fission180/ribbon_config.py
+msgid "GENERATIVE DESIGN"
+msgstr "제너레이티브 디자인"
+
+#: fission180/ribbon_config.py
+msgid "GEOMETRY"
+msgstr "형상"
+
+#: fission180/ribbon_config.py
+msgid "Give the rebuild up: the original is shown again"
+msgstr "재구성을 포기하고 원본을 다시 표시합니다"
+
+#: fission180/ribbon_config.py
+msgid "Grid and Snaps"
+msgstr "격자 및 스냅"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/simulation_time_ui.py
+msgid "Heat Curve"
+msgstr "온도 곡선"
+
+#: fission180/ribbon_config.py
+msgid "Held edges and faces free again."
+msgstr "고정한 모서리와 면을 다시 풀어 줍니다."
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_hem_ui.py
+msgid "Hem"
+msgstr "헴"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+#: fission180/sketch_explain_core.py
+msgid "Horizontal/Vertical"
+msgstr "수평/수직"
+
+#: fission180/ribbon_config.py
+msgid "How a textured look's pattern lies on a body: projection, turn, size."
+msgstr "텍스처가 있는 외관의 무늬를 바디에 입히는 방식(투영, 회전, 크기)을 설정합니다."
+
+#: fission180/ribbon_config.py
+msgid "How far the rebuild is: missing material red, extra green"
+msgstr "재구성 진행 상황: 모자란 부분은 빨간색, 남는 부분은 녹색"
+
+#: fission180/ribbon_config.py
+msgid "IN-CANVAS RENDER"
+msgstr "화면 내 렌더링"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_include3d.py
+#: fission180/sketch_tools_ui.py
+msgid "Include 3D Geometry"
+msgstr "3D 형상 포함"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Initial Angular Velocity"
+msgstr "초기 각속도"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Initial Linear Velocity"
+msgstr "초기 선속도"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_molding_ui.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Injection Locations"
+msgstr "사출 위치"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_tools_ui.py
+msgid "Inscribed Polygon"
+msgstr "내접 다각형"
+
+#: fission180/ribbon_config.py
+msgid "INSERT"
+msgstr "삽입"
+
+#: fission180/ribbon_config.py
+msgid "Insert Component"
+msgstr "구성요소 삽입"
+
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Insert Design"
+msgstr "디자인 삽입"
+
+#: fission180/ribbon_config.py
+msgid "Insert Electronic Design"
+msgstr "전자회로 디자인 삽입"
+
+#: fission180/ribbon_config.py
+msgid "Inserted or derived designs whose file is not where it was"
+msgstr "삽입하거나 파생한 디자인 중 파일이 원래 위치에 없는 디자인"
+
+#: fission180/ribbon_config.py
+msgid "INSPECT"
+msgstr "검사"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_mode.py
+#: fission180/sketch_tools_ui.py
+msgctxt "sketch: the curves where the sketch plane cuts the part"
+msgid "Intersect"
+msgstr "교차"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_intersection_ui.py
+msgid "Intersection Curve"
+msgstr "교차 곡선"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Iso-surface"
+msgstr "등치면"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Isocurve Analysis"
+msgstr "아이소커브 분석"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_iso_ui.py
+msgid "Isoparametric Curve"
+msgstr "등매개변수 곡선"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_solve_dialog.py
+#: fission180/simulation_ui.py
+msgid "Job Status"
+msgstr "작업 상태"
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_bend_join.py
+#: fission180/sheetmetal_bend_join_ui.py
+msgid "Join by Bend"
+msgstr "굽힘으로 합치기"
+
+#: fission180/ribbon_config.py
+msgid "Join, cut or new body in one dialog; drag into the part to cut."
+msgstr "합치기, 잘라내기, 새 바디를 대화상자 하나에서 선택합니다. 부품 안쪽으로 끌면 잘라냅니다."
+
+#: fission180/ribbon_config.py
+msgid "Joint values at steps 0 to 100, played back."
+msgstr "0~100 단계의 조인트 값을 재생합니다."
+
+#: fission180/ribbon_config.py
+msgid "Keep a face of one component touching a face of another (a cam's follower)."
+msgstr "한 구성요소의 면이 다른 구성요소의 면에 계속 닿아 있게 합니다(예: 캠의 팔로워)."
+
+#: fission180/ribbon_config.py
+msgid "Keep the edits as one step in the timeline."
+msgstr "편집한 내용을 타임라인의 단계 하나로 유지합니다."
+
+#: fission180/ribbon_config.py
+msgid "Lay bends flat to cut across them."
+msgstr "굽힘을 펼쳐 그 위를 가로질러 잘라낼 수 있게 합니다."
+
+#: fission180/ribbon_config.py
+msgid "Lay it from another top or bottom face of the part."
+msgstr "부품의 다른 윗면이나 아랫면을 기준으로 폅니다."
+
+#: fission180/ribbon_config.py
+msgid "Lay the sheet metal part flat from a top or bottom face (FLAT PATTERN tab)."
+msgstr "윗면이나 아랫면을 기준으로 판금 부품을 평평하게 폅니다(전개도 탭)."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Legend Min/Max"
+msgstr "범례 최소/최대"
+
+#: fission180/ribbon_config.py
+msgid "LIBRARY"
+msgstr "라이브러리"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Linear Global Load"
+msgstr "전역 선형 하중"
+
+#: fission180/ribbon_config.py
+msgid "Lines, rectangles, circles and texts of your own on the sheet or on a view."
+msgstr "시트나 뷰에 선, 직사각형, 원, 텍스트를 직접 그립니다."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Load Case Attributes"
+msgstr "하중 케이스 특성"
+
+#: fission180/ribbon_config.py
+msgid "LOADS"
+msgstr "하중"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Loads and Constraints"
+msgstr "하중 및 구속조건"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_panels.py
+#: fission180/simulation_setup_core.py
+msgid "Local Mesh Control"
+msgstr "국부 메시 제어"
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_lofted_ui.py
+msgid "Lofted Flange"
+msgstr "로프트 플랜지"
+
+#: fission180/ribbon_config.py
+msgid "MAKE"
+msgstr "제작"
+
+#: fission180/ribbon_config.py
+msgid "Make a solid of even thickness sheet metal."
+msgstr "두께가 일정한 솔리드를 판금으로 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "MANAGE"
+msgstr "관리"
+
+#: fission180/ribbon_config.py
+msgid "Manage Physical Materials"
+msgstr "물리 재질 관리"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_contact_ui.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Manual Contacts"
+msgstr "수동 접촉"
+
+#: fission180/ribbon_config.py
+msgid "MANUFACTURING"
+msgstr "제조 출력"
+
+#: fission180/ribbon_config.py
+msgid "Mass, volume, area, centre of mass and size of what is selected."
+msgstr "선택한 항목의 질량, 부피, 면적, 무게중심, 크기를 표시합니다."
+
+#: fission180/ribbon_config.py
+msgid "MATERIALS"
+msgstr "재질"
+
+#: fission180/ribbon_config.py
+msgid "Meander"
+msgstr "미앤더"
+
+#: fission180/ribbon_config.py
+msgid "Menu"
+msgstr "메뉴"
+
+#: fission180/ribbon_config.py
+msgid "MESH"
+msgstr "메시"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Midpoint"
+msgstr "중간점"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Midpoint Line"
+msgstr "중간점 선"
+
+#: fission180/ribbon_config.py
+msgid "MILLING"
+msgstr "밀링"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Minimum Radius Analysis"
+msgstr "최소 반지름 분석"
+
+#: fission180/ribbon_config.py
+msgid "MODIFY"
+msgstr "수정"
+
+#: fission180/ribbon_config.py
+msgid "Move Component"
+msgstr "부품 이동"
+
+#: fission180/ribbon_config.py
+msgid "Move or turn the picked faces with arrows and turn handles."
+msgstr "화살표와 회전 핸들로 선택한 면을 이동하거나 돌립니다."
+
+#: fission180/ribbon_config.py
+msgid "Move round the base view and click: top, side and isometric views."
+msgstr "기준 뷰 둘레로 포인터를 옮겨 클릭하세요: 윗면, 옆면, 등각 뷰."
+
+#: fission180/ribbon_config.py
+#: fission180/viewports_ui.py
+msgid "Multiple Views"
+msgstr "다중 뷰"
+
+#: fission180/ribbon_config.py
+msgid "Navigation, units of new designs, design history, materials, graphics."
+msgstr "탐색, 새 디자인의 단위, 디자인 이력, 재질, 그래픽을 설정합니다."
+
+#: fission180/ribbon_config.py
+msgid "Needs a DWG converter program on this computer; a DXF otherwise."
+msgstr "이 컴퓨터에 DWG 변환 프로그램이 필요합니다. 없으면 DXF로 저장합니다."
+
+#: fission180/ribbon_config.py
+#: fission180/vr_menus_core.py
+msgid "New"
+msgstr "새로 만들기"
+
+#: fission180/ribbon_config.py
+msgid "New points on edges, joined across the faces."
+msgstr "모서리에 새 점을 넣고 면을 가로질러 잇습니다."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_ui.py
+msgid "New Simulation Study"
+msgstr "새 시뮬레이션 스터디"
+
+#: fission180/ribbon_config.py
+msgid "Object Visibility"
+msgstr "객체 가시성"
+
+#: fission180/ribbon_config.py
+msgid "On: orbiting, panning and zooming with the playhead past the scratch zone is recorded as a View action. Off: the view is yours."
+msgstr "켜짐: 재생 헤드가 스크래치 영역을 지난 상태에서 궤도 회전, 화면 이동, 확대/축소를 하면 보기 동작으로 기록됩니다. 꺼짐: 기록하지 않고 뷰를 자유롭게 움직입니다."
+
+#: fission180/ribbon_config.py
+msgid "One design in several variants, kept in a table."
+msgstr "한 디자인의 여러 배리언트를 표 하나로 관리합니다."
+
+#: fission180/ribbon_config.py
+msgid "One electronics design cannot stand inside another yet. Copy and Paste takes parts and wires over."
+msgstr "전자회로 디자인 안에 다른 전자회로 디자인을 넣는 기능은 아직 없습니다. 복사와 붙여넣기로 부품과 와이어를 옮기세요."
+
+#: fission180/ribbon_config.py
+msgid "One face, corner by corner."
+msgstr "꼭짓점을 하나씩 찍어 면 하나를 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "Only edges of bodies"
+msgstr "바디의 모서리만 선택"
+
+#: fission180/ribbon_config.py
+msgid "Only faces of bodies"
+msgstr "바디의 면만 선택"
+
+#: fission180/ribbon_config.py
+msgid "Only for a study solved with adaptive mesh refinement (Settings)"
+msgstr "적응형 메시 세밀화(설정)로 해석한 스터디에서만"
+
+#: fission180/ribbon_config.py
+msgid "Only whole bodies; the active priority clicked again clears the filter"
+msgstr "바디 전체만 선택. 활성 우선순위를 다시 클릭하면 필터가 해제됩니다"
+
+#: fission180/ribbon_config.py
+msgid "Only whole components: a click on a body selects its component"
+msgstr "구성요소 전체만 선택. 바디를 클릭하면 바디가 속한 구성요소가 선택됩니다"
+
+#: fission180/ribbon_config.py
+msgid "Open a closed sheet: a face, an edge or a line."
+msgstr "닫힌 판재를 면, 모서리 또는 선에서 엽니다."
+
+#: fission180/ribbon_config.py
+msgid "Or double-click a dimension: text, tolerance, fits, basic, reference."
+msgstr "또는 치수를 더블클릭하세요: 텍스트, 공차, 끼워맞춤, 기본, 참조."
+
+#: fission180/ribbon_config.py
+msgid "Or double-click a view"
+msgstr "또는 뷰를 더블클릭"
+
+#: fission180/ribbon_config.py
+msgid "Or double-click the title block"
+msgstr "또는 표제란을 더블클릭"
+
+#: fission180/ribbon_config.py
+msgid "Or right-click a sheet's tab, or the drawing in the browser"
+msgstr "또는 시트 탭이나 브라우저의 도면을 마우스 오른쪽 버튼으로 클릭"
+
+#: fission180/ribbon_config.py
+msgid "Orbit"
+msgstr "궤도 회전"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Overall Slot"
+msgstr "전체 길이 슬롯"
+
+#: fission180/ribbon_config.py
+msgid "PACKAGE"
+msgstr "패키지"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Paint Selection"
+msgstr "페인트 선택"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Parallel"
+msgstr "평행"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Patch"
+msgstr "패치"
+
+#: fission180/ribbon_config.py
+#: fission180/timeline_core.py
+msgid "Pattern"
+msgstr "패턴"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_solve_core.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_constrain_tools.py
+msgid "Perpendicular"
+msgstr "직각"
+
+#: fission180/ribbon_config.py
+msgid "Pick an edge, a circle or two things; the right kind of dimension follows."
+msgstr "모서리, 원 또는 항목 두 개를 선택하면 알맞은 종류의 치수가 그려집니다."
+
+#: fission180/ribbon_config.py
+msgid "Pick single faces of a mesh body: delete, fill, group, turn, move, smooth."
+msgstr "메시 바디의 면을 하나씩 선택합니다: 삭제, 채우기, 그룹, 돌리기, 이동, 매끄럽게."
+
+#: fission180/ribbon_config.py
+msgid "Pick views, tables, text or balloons, then two points (or drag a view)."
+msgstr "뷰, 표, 텍스트, 품번 기호를 선택한 다음 점 두 개를 찍으세요(또는 뷰를 끌어서 옮기세요)."
+
+#: fission180/ribbon_config.py
+msgid "Pick views, then type the angle."
+msgstr "뷰를 선택한 다음 각도를 입력하세요."
+
+#: fission180/ribbon_config.py
+msgid "PLACE"
+msgstr "배치"
+
+#: fission180/ribbon_config.py
+msgid "PLASTIC"
+msgstr "플라스틱"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_extras.py
+#: fission180/simulation_ui.py
+msgid "Point Mass (Auto)"
+msgstr "점 질량(자동)"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Point Mass (Manual)"
+msgstr "점 질량(수동)"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Point Probes"
+msgstr "점 프로브"
+
+#: fission180/ribbon_config.py
+msgid "PREPARE"
+msgstr "준비"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Prescribed Rotation"
+msgstr "강제 회전"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Prescribed Translation"
+msgstr "강제 이동"
+
+#: fission180/ribbon_config.py
+#: fission180/shape_study_ui.py
+#: fission180/simulation_core.py
+#: fission180/simulation_setup_core.py
+msgid "Preserve Region"
+msgstr "보존 영역"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_molding_ui.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Process Settings"
+msgstr "공정 설정"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+#: fission180/sketch_mode.py
+#: fission180/sketch_tools_ui.py
+msgctxt "sketch: project geometry"
+msgid "Project"
+msgstr "투영"
+
+#: fission180/ribbon_config.py
+msgid "Project / Include"
+msgstr "투영 / 포함"
+
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Project and Recovery Settings"
+msgstr "프로젝트 및 복구 설정"
+
+#: fission180/ribbon_config.py
+msgid "Project folder, recovery copies, version descriptions, git"
+msgstr "프로젝트 폴더, 복구 사본, 버전 설명, git"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_project_tool.py
+msgid "Project to Surface"
+msgstr "곡면에 투영"
+
+#: fission180/ribbon_config.py
+msgid "PUBLISH"
+msgstr "게시"
+
+#: fission180/ribbon_config.py
+msgid "Push and pull a body like clay, then turn it into an ordinary body."
+msgstr "바디를 클레이처럼 밀고 당겨 만든 다음 일반 바디로 바꿉니다."
+
+#: fission180/ribbon_config.py
+msgid "Push to 3D PCB"
+msgstr "3D PCB로 보내기"
+
+#: fission180/ribbon_config.py
+msgid "Push, pull, turn and scale faces, edges and points."
+msgstr "면, 모서리, 점을 밀고 당기고 돌리고 크기를 조정합니다."
+
+#: fission180/ribbon_config.py
+msgid "QUICK ROUTE"
+msgstr "빠른 배선"
+
+#: fission180/ribbon_config.py
+msgid "Quicker, less exact drawing."
+msgstr "더 빠르지만 덜 정확하게 그립니다."
+
+#: fission180/ribbon_config.py
+msgid "QuickRoute Guided"
+msgstr "안내형 빠른 배선"
+
+#: fission180/ribbon_config.py
+msgid "QuickRoute Smooth"
+msgstr "매끄러운 빠른 배선"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Reaction Force"
+msgstr "반력"
+
+#: fission180/ribbon_config.py
+msgid "Rebuild a closed (watertight) body from a broken mesh (Repair > Rebuild)."
+msgstr "깨진 메시에서 빈틈없이 닫힌 바디를 다시 만듭니다(수리 > 재구성)."
+
+#: fission180/ribbon_config.py
+msgid "Recent designs, New design, Open"
+msgstr "최근 디자인, 새 디자인, 열기"
+
+#: fission180/ribbon_config.py
+msgid "Recent designs, New design, Open (Fusion's Home icon, at the far left)"
+msgstr "최근 디자인, 새 디자인, 열기(맨 왼쪽에 있는 Fusion의 홈 아이콘)"
+
+#: fission180/ribbon_config.py
+#: fission180/versions_ui.py
+msgid "Recover Documents"
+msgstr "문서 복구"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+#: fission180/vr_menus_core.py
+msgid "Redo"
+msgstr "다시 실행"
+
+#: fission180/ribbon_config.py
+msgid "Reference a PCB"
+msgstr "PCB 참조"
+
+#: fission180/ribbon_config.py
+msgid "Reference a Schematic"
+msgstr "회로도 참조"
+
+#: fission180/ribbon_config.py
+#: fission180/unfold_ui.py
+msgid "Refold"
+msgstr "다시 접기"
+
+#: fission180/ribbon_config.py
+msgid "RENDER"
+msgstr "렌더링"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_primitives_ui.py
+#: fission180/simulation_ui.py
+msgid "Replace with Primitives"
+msgstr "기본 도형으로 교체"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Report"
+msgstr "보고서"
+
+#: fission180/ribbon_config.py
+msgid "RESULT TOOLS"
+msgstr "결과 도구"
+
+#: fission180/ribbon_config.py
+msgid "RESULTS"
+msgstr "결과"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Results Details"
+msgstr "결과 세부 정보"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_motion.py
+#: fission180/simulation_motion_ui.py
+#: fission180/simulation_setup_core.py
+msgid "Rigid Bodies"
+msgstr "강체 바디"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_ui.py
+msgid "Rigid Body Connector"
+msgstr "강체 커넥터"
+
+#: fission180/ribbon_config.py
+#: fission180/rip_ui.py
+#: fission180/unfold_ui.py
+msgid "Rip"
+msgstr "절개"
+
+#: fission180/ribbon_config.py
+msgid "ROUTE"
+msgstr "배선"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Ruled"
+msgstr "룰드"
+
+#: fission180/ribbon_config.py
+msgid "RULES"
+msgstr "규칙"
+
+#: fission180/ribbon_config.py
+msgid "Run ULP"
+msgstr "ULP 실행"
+
+#: fission180/ribbon_config.py
+msgid "Run, create and edit scripts and add-ins; Run on Startup."
+msgstr "스크립트와 애드인을 실행하고, 만들고, 편집합니다. 시작할 때 실행도 설정합니다."
+
+#: fission180/ribbon_config.py
+#: fission180/save_copy_ui.py
+#: fission180/versions_ui.py
+msgid "Save As Latest"
+msgstr "최신 버전으로 저장"
+
+#: fission180/ribbon_config.py
+msgid "SCHEMATIC"
+msgstr "회로도"
+
+#: fission180/ribbon_config.py
+#: fission180/section_ui.py
+msgid "Section Analysis"
+msgstr "단면 분석"
+
+#: fission180/ribbon_config.py
+msgid "SELECT"
+msgstr "선택"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Select Body Priority"
+msgstr "바디 우선 선택"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_tools_ui.py
+msgid "Select By Boundary"
+msgstr "경계로 선택"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_tools_ui.py
+msgid "Select By Size"
+msgstr "크기로 선택"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Select Component Priority"
+msgstr "구성요소 우선 선택"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Select Edge Priority"
+msgstr "모서리 우선 선택"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Select Face Priority"
+msgstr "면 우선 선택"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_ui.py
+msgid "Select Other"
+msgstr "다른 항목 선택"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_ui.py
+msgid "Select Through"
+msgstr "관통 선택"
+
+#: fission180/ribbon_config.py
+msgid "Selection Filters"
+msgstr "선택 필터"
+
+#: fission180/ribbon_config.py
+msgid "Selection Priority"
+msgstr "선택 우선순위"
+
+#: fission180/ribbon_config.py
+msgid "Selection Tools"
+msgstr "선택 도구"
+
+#: fission180/ribbon_config.py
+msgid "Send the bodies straight to your slicer (or save a 3MF / STL file)."
+msgstr "바디를 슬라이서로 바로 보냅니다(또는 3MF / STL 파일로 저장)."
+
+#: fission180/ribbon_config.py
+msgid "SETUP"
+msgstr "설정"
+
+#: fission180/ribbon_config.py
+msgctxt "group with rules, looks and scene"
+msgid "SETUP"
+msgstr "설정"
+
+#: fission180/ribbon_config.py
+msgctxt "machining: how the part lies on the machine"
+msgid "SETUP"
+msgstr "셋업"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_molding_ui.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Setup Summary"
+msgstr "설정 요약"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/simulation_shake_ui.py
+msgid "Shake Curve"
+msgstr "진동 곡선"
+
+#: fission180/ribbon_config.py
+#: fission180/shape_study_ui.py
+#: fission180/simulation_setup_core.py
+msgid "Shape Criteria"
+msgstr "형상 기준"
+
+#: fission180/ribbon_config.py
+msgid "SHAPE OPTIMIZATION"
+msgstr "형상 최적화"
+
+#: fission180/ribbon_config.py
+msgid "SHEET METAL"
+msgstr "판금"
+
+#: fission180/ribbon_config.py
+msgid "Shift + middle mouse button"
+msgstr "Shift + 마우스 가운데 버튼"
+
+#: fission180/ribbon_config.py
+msgid "Show as Box"
+msgstr "상자로 표시"
+
+#: fission180/ribbon_config.py
+msgid "Show Browser"
+msgstr "브라우저 표시"
+
+#: fission180/ribbon_config.py
+msgid "Show Control Frame"
+msgstr "제어 프레임 표시"
+
+#: fission180/ribbon_config.py
+msgid "Show Data Panel"
+msgstr "데이터 패널 표시"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/simulation_ui.py
+msgid "Show Mesh"
+msgstr "메시 표시"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Show Min/Max"
+msgstr "최소/최대 표시"
+
+#: fission180/ribbon_config.py
+msgid "Show Navigation Bar"
+msgstr "탐색 막대 표시"
+
+#: fission180/ribbon_config.py
+msgid "Show Smooth"
+msgstr "매끄럽게 표시"
+
+#: fission180/ribbon_config.py
+msgid "Show Text Commands"
+msgstr "텍스트 명령 표시"
+
+#: fission180/ribbon_config.py
+msgid "Show Timeline"
+msgstr "타임라인 표시"
+
+#: fission180/ribbon_config.py
+msgid "Show ViewCube"
+msgstr "뷰 큐브 표시"
+
+#: fission180/ribbon_config.py
+#: fission180/silhouette_ui.py
+#: fission180/timeline_core.py
+msgid "Silhouette Split"
+msgstr "실루엣 분할"
+
+#: fission180/ribbon_config.py
+msgid "SIMPLIFY"
+msgstr "단순화"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+#: fission180/simulation_results.py
+#: fission180/simulation_simplify_ui.py
+msgid "Simplify"
+msgstr "단순화"
+
+#: fission180/ribbon_config.py
+msgid "SIMULATE"
+msgstr "시뮬레이션"
+
+#: fission180/ribbon_config.py
+#: fission180/viewports_ui.py
+msgid "Single View"
+msgstr "단일 뷰"
+
+#: fission180/ribbon_config.py
+msgid "SKETCH"
+msgstr "스케치"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+#: fission180/sketch_intersection_ui.py
+msgid "Sketch Curves"
+msgstr "스케치 곡선"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch3d_tools.py
+#: fission180/sketch_dimension_tool.py
+#: fission180/sketch_marking.py
+msgid "Sketch Dimension"
+msgstr "스케치 치수"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_scale_tool.py
+#: fission180/sketch_scale_ui.py
+msgid "Sketch Scale"
+msgstr "스케치 배율"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Slice Plane"
+msgstr "절단 평면"
+
+#: fission180/ribbon_config.py
+msgid "SOLID"
+msgstr "솔리드"
+
+#: fission180/ribbon_config.py
+msgid "SOLVE"
+msgstr "해석 실행"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_configurations_ui.py
+#: fission180/simulation_dialogs.py
+#: fission180/simulation_molding_ui.py
+msgid "Solve"
+msgstr "해석 실행"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_ui.py
+msgid "Solve Configurations"
+msgstr "구성별 해석 실행"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Solver Data"
+msgstr "솔버 데이터"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_explain_core.py
+msgid "Spline"
+msgstr "스플라인"
+
+#: fission180/ribbon_config.py
+#: fission180/split_face_ui.py
+#: fission180/timeline_core.py
+msgid "Split Face"
+msgstr "면 분할"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_spun_ui.py
+msgid "Spun Profile"
+msgstr "회전 프로파일"
+
+#: fission180/ribbon_config.py
+msgid "Star points, T points and crossings found and put right."
+msgstr "별 점, T 점, 교차된 곳을 찾아 바로잡습니다."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+#: fission180/simulation_steps_ui.py
+msgid "Step Curve"
+msgstr "단계 곡선"
+
+#: fission180/ribbon_config.py
+msgid "STEP with components, IGES, STL, 3MF, OBJ; a sketch as DXF."
+msgstr "구성요소가 있는 STEP, IGES, STL, 3MF, OBJ로 저장합니다. 스케치는 DXF로 저장합니다."
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Stitch"
+msgstr "스티치"
+
+#: fission180/ribbon_config.py
+msgid "STORYBOARD"
+msgstr "스토리보드"
+
+#: fission180/ribbon_config.py
+msgid "STUDY"
+msgstr "스터디"
+
+#: fission180/ribbon_config.py
+msgid "SURFACE"
+msgstr "곡면"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_panels.py
+#: fission180/simulation_results_ui.py
+msgid "Surface Probes"
+msgstr "표면 프로브"
+
+#: fission180/ribbon_config.py
+msgid "SVG curves into a sketch."
+msgstr "SVG 곡선을 스케치로 가져옵니다."
+
+#: fission180/ribbon_config.py
+msgid "SWITCH"
+msgstr "전환"
+
+#: fission180/ribbon_config.py
+msgid "SYMBOL"
+msgstr "심볼"
+
+#: fission180/ribbon_config.py
+msgid "SYMBOLS"
+msgstr "기호"
+
+#: fission180/ribbon_config.py
+msgid "SYMMETRY"
+msgstr "대칭"
+
+#: fission180/ribbon_config.py
+msgid "TABLES"
+msgstr "표"
+
+#: fission180/ribbon_config.py
+#: fission180/sheetmetal_bend_core.py
+#: fission180/sheetmetal_corner_ui.py
+#: fission180/sheetmetal_flange.py
+msgid "Tangent"
+msgstr "접선"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Tangent Arc"
+msgstr "접선 호"
+
+#: fission180/ribbon_config.py
+#: fission180/tangent.py
+#: fission180/tangent_ui.py
+#: fission180/timeline_core.py
+msgid "Tangent Relationship"
+msgstr "접선 관계"
+
+#: fission180/ribbon_config.py
+msgid "Tell us what went wrong; you see the whole report before anything is sent"
+msgstr "무엇이 잘못되었는지 알려 주세요. 보내기 전에 보고서 전체를 볼 수 있습니다"
+
+#: fission180/ribbon_config.py
+#: fission180/text_ui.py
+msgid "TEXT"
+msgstr "텍스트"
+
+#: fission180/ribbon_config.py
+msgid "The 2D board has followed already: this shows it"
+msgstr "2D 보드에는 이미 반영되었습니다. 이 명령은 보드를 표시합니다"
+
+#: fission180/ribbon_config.py
+msgid "The 3D board follows by itself: this shows it"
+msgstr "3D 보드는 자동으로 따라갑니다. 이 명령은 보드를 표시합니다"
+
+#: fission180/ribbon_config.py
+msgid "The bends of a flat pattern view, with their identifiers."
+msgstr "전개도 뷰의 굽힘 목록을 식별 기호와 함께 추가합니다."
+
+#: fission180/ribbon_config.py
+msgid "The board with its parts, in the design's 3D view"
+msgstr "디자인의 3D 뷰에 부품과 함께 표시되는 보드"
+
+#: fission180/ribbon_config.py
+msgid "The bodies between a smallest and a largest size"
+msgstr "최소 크기와 최대 크기 사이의 바디"
+
+#: fission180/ribbon_config.py
+msgid "The bodies inside or outside a box, a cylinder or a sphere"
+msgstr "상자, 원통 또는 구의 안쪽이나 바깥쪽에 있는 바디"
+
+#: fission180/ribbon_config.py
+msgid "The cage itself."
+msgstr "틀 자체를 표시합니다."
+
+#: fission180/ribbon_config.py
+msgid "The clay becomes ordinary bodies, one step in the timeline."
+msgstr "클레이가 일반 바디가 되고 타임라인에 단계 하나로 남습니다."
+
+#: fission180/ribbon_config.py
+msgid "The components a view shows, numbered, with a balloon on each."
+msgstr "뷰에 보이는 구성요소에 번호를 매기고 각각 품번 기호를 붙입니다."
+
+#: fission180/ribbon_config.py
+msgid "The design as it was before this form was opened."
+msgstr "이 폼을 열기 전의 디자인으로 되돌립니다."
+
+#: fission180/ribbon_config.py
+msgid "The design in your VR headset at true size; again to end VR. A beta: tested with a Meta Quest 3 through Virtual Desktop on Windows"
+msgstr "VR 헤드셋에서 디자인을 실제 크기로 봅니다. 다시 누르면 VR을 끝냅니다. 베타 기능이며 Windows에서 Virtual Desktop을 통해 Meta Quest 3으로 시험했습니다"
+
+#: fission180/ribbon_config.py
+msgid "The electronics design for KiCad 9 or 10"
+msgstr "KiCad 9 또는 10용 전자회로 디자인"
+
+#: fission180/ribbon_config.py
+msgid "The face groups of mesh bodies in colours of their own, or not."
+msgstr "메시 바디의 면 그룹을 각각 다른 색으로 표시하거나 표시하지 않습니다."
+
+#: fission180/ribbon_config.py
+msgid "The faces on both sides of an edge taken apart."
+msgstr "모서리 양쪽의 면을 서로 떼어 냅니다."
+
+#: fission180/ribbon_config.py
+msgid "The first view of the design: orientation, style and scale; click to place it."
+msgstr "디자인의 첫 뷰: 방향, 스타일, 척도를 설정하고 클릭하여 배치합니다."
+
+#: fission180/ribbon_config.py
+msgid "The flat pattern as a STEP solid at full size, for CAM or another CAD."
+msgstr "CAM이나 다른 CAD에서 사용할 수 있도록 전개도를 실제 크기의 STEP 솔리드로 저장합니다."
+
+#: fission180/ribbon_config.py
+msgid "The flat pattern as DXF for a laser or water-jet cutter, bend lines on layers."
+msgstr "레이저 또는 워터젯 절단기용으로 전개도를 DXF로 저장합니다. 굽힘 선은 별도의 레이어에 들어갑니다."
+
+#: fission180/ribbon_config.py
+msgid "The force each constraint takes (when the solve worked them out)"
+msgstr "각 구속조건이 받는 힘(해석에서 계산한 경우)"
+
+#: fission180/ribbon_config.py
+msgid "The loads and constraints drawn on the results (with the SETUP tab's glyphs)"
+msgstr "결과 위에 하중과 구속조건 표시(설정 탭의 기호 사용)"
+
+#: fission180/ribbon_config.py
+msgid "The material libraries: Physical and Appearance, favourites, your own."
+msgstr "재질 라이브러리(물리 및 외관, 즐겨찾기, 내 재질)를 엽니다."
+
+#: fission180/ribbon_config.py
+msgid "The parts list (or a bend table) as a file for a spreadsheet."
+msgstr "부품 목록(또는 굽힘 표)을 스프레드시트용 파일로 저장합니다."
+
+#: fission180/ribbon_config.py
+msgid "The picked edges and faces held where they are."
+msgstr "선택한 모서리와 면을 지금 위치에 고정합니다."
+
+#: fission180/ribbon_config.py
+msgid "The picked edges made sharp."
+msgstr "선택한 모서리를 날카롭게 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "The picked edges made smooth again."
+msgstr "선택한 모서리를 다시 매끄럽게 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces become one face group."
+msgstr "선택한 면이 면 그룹 하나가 됩니다."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces cut into smaller ones."
+msgstr "선택한 면을 더 작은 면으로 나눕니다."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces go and the gap is closed."
+msgstr "선택한 면을 없애고 틈을 닫습니다."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces go, the hole stays open."
+msgstr "선택한 면을 없애고 구멍은 열어 둡니다."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces leave the symmetry."
+msgstr "선택한 면을 대칭에서 뺍니다."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces made round about an axis."
+msgstr "선택한 면을 축 둘레로 둥글게 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces smoothed; their rim stays."
+msgstr "선택한 면을 매끄럽게 하고 테두리는 그대로 둡니다."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces turned over."
+msgstr "선택한 면을 뒤집습니다."
+
+#: fission180/ribbon_config.py
+msgid "The picked faces, edges or points taken out (Del)."
+msgstr "선택한 면, 모서리, 점을 없앱니다(Del)."
+
+#: fission180/ribbon_config.py
+msgid "The picked points evened out."
+msgstr "선택한 점을 고르게 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "The picked points into one line."
+msgstr "선택한 점을 한 직선으로 모읍니다."
+
+#: fission180/ribbon_config.py
+msgid "The picked points into one plane."
+msgstr "선택한 점을 한 평면으로 모읍니다."
+
+#: fission180/ribbon_config.py
+msgid "The picked points onto another body's surface."
+msgstr "선택한 점을 다른 바디의 표면으로 옮깁니다."
+
+#: fission180/ribbon_config.py
+msgid "The project folder's designs with thumbnails (Fusion's Data Panel)"
+msgstr "프로젝트 폴더의 디자인을 미리보기 그림으로 표시(Fusion의 데이터 패널)"
+
+#: fission180/ribbon_config.py
+msgid "The rebuild takes the original's name and place"
+msgstr "재구성한 바디가 원본의 이름과 자리를 이어받습니다"
+
+#: fission180/ribbon_config.py
+msgid "The router cannot follow a sketched path yet. Route Manual goes where you click and round what is in its way."
+msgstr "자동 배선이 스케치한 경로를 따라가는 기능은 아직 없습니다. 수동 배선은 클릭한 곳으로 가며 장애물을 돌아갑니다."
+
+#: fission180/ribbon_config.py
+msgid "The sheet's revisions in its top right corner: type what changed, when, by whom."
+msgstr "시트 오른쪽 위의 리비전 표: 무엇을, 언제, 누가 변경했는지 입력하세요."
+
+#: fission180/ribbon_config.py
+msgid "The smooth body with the cage round it."
+msgstr "매끄러운 바디와 이를 둘러싼 틀을 표시합니다."
+
+#: fission180/ribbon_config.py
+msgid "The smooth body with the cage's lines on it."
+msgstr "매끄러운 바디 위에 틀의 선을 표시합니다."
+
+#: fission180/ribbon_config.py
+msgid "The surface through the points, or the points on it."
+msgstr "표면이 점을 지나게 하거나 점을 표면 위에 놓습니다."
+
+#: fission180/ribbon_config.py
+msgid "The title block's fields: where they are, how big; save it as a template."
+msgstr "표제란의 필드 위치와 크기를 설정하고 템플릿으로 저장합니다."
+
+#: fission180/ribbon_config.py
+msgid "The values the legend's colours run between (not for the safety factor)"
+msgstr "범례 색상의 최솟값과 최댓값(안전율 제외)"
+
+#: fission180/ribbon_config.py
+msgid "The whole design as STEP + STL + 3MF + a picture, in a folder beside it."
+msgstr "디자인 전체를 옆 폴더에 STEP + STL + 3MF + 이미지로 저장합니다."
+
+#: fission180/ribbon_config.py
+msgid "The window with all files for the board maker"
+msgstr "보드 제조업체용 파일이 모두 있는 창"
+
+#: fission180/ribbon_config.py
+msgid "There is no window of that name: see Grid Settings, Display Layers and Design Rules."
+msgstr "이 이름의 창은 없습니다. 격자 설정, 레이어 표시, 설계 규칙을 참조하세요."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_panels.py
+#: fission180/simulation_setup_core.py
+#: fission180/simulation_ui.py
+msgid "Thermal Loads"
+msgstr "열 하중"
+
+#: fission180/ribbon_config.py
+msgid "Thin walls, tight bends or the distance from a mesh in colours, while you shape."
+msgstr "형상을 만드는 동안 얇은 벽, 급한 굽힘 또는 메시와의 거리를 색으로 표시합니다."
+
+#: fission180/ribbon_config.py
+msgid "This format is not written yet. Board makers take the Gerber and drill files as well."
+msgstr "이 형식으로 저장하는 기능은 아직 없습니다. 보드 제조업체는 Gerber와 드릴 파일도 받습니다."
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_draw_tools.py
+msgid "Three Point Arc Slot"
+msgstr "3점 호 슬롯"
+
+#: fission180/ribbon_config.py
+msgid "Tie two joints: when one moves, the other follows by a ratio (gear and rack)."
+msgstr "두 조인트를 연결합니다. 하나가 움직이면 다른 하나가 비율에 따라 움직입니다(기어와 랙)."
+
+#: fission180/ribbon_config.py
+msgid "Toggle Construction"
+msgstr "보조선 전환"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_ui.py
+msgid "Toggle Gravity On/Off"
+msgstr "중력 켜기/끄기"
+
+#: fission180/ribbon_config.py
+msgid "Traces are not lengthened by themselves yet. Route Differential Pair shows the lengths; draw the bends with Route Manual."
+msgstr "트랙 길이를 자동으로 늘리는 기능은 아직 없습니다. 차동 쌍 배선에서 길이를 볼 수 있습니다. 굽은 부분은 수동 배선으로 그리세요."
+
+#: fission180/ribbon_config.py
+msgid "TRANSFORM"
+msgstr "위치 변환"
+
+#: fission180/ribbon_config.py
+msgid "Trim or split a mesh body with a plane, the cut closed."
+msgstr "메시 바디를 평면으로 자르거나 분할하고 절단면을 닫습니다."
+
+#: fission180/ribbon_config.py
+msgid "Tumbles in any direction, rolling included"
+msgstr "구르기를 포함하여 어느 방향으로든 자유롭게 회전"
+
+#: fission180/ribbon_config.py
+msgid "Turns about the up axis and tilts; never rolls"
+msgstr "위쪽 축을 중심으로 돌고 위아래로 기울어지며, 옆으로 구르지 않음"
+
+#: fission180/ribbon_config.py
+msgid "Two open rims joined into one edge."
+msgstr "열린 테두리 두 개를 모서리 하나로 합칩니다."
+
+#: fission180/ribbon_config.py
+msgid "Two or more points made one."
+msgstr "두 개 이상의 점을 하나로 만듭니다."
+
+#: fission180/ribbon_config.py
+msgid "Two sides of one body move alike."
+msgstr "한 바디의 양쪽이 똑같이 움직입니다."
+
+#: fission180/ribbon_config.py
+msgid "Two to four studies in split views on one colour scale"
+msgstr "스터디 2~4개를 같은 색상 범위로 나누어 표시"
+
+#: fission180/ribbon_config.py
+#: fission180/viewports_ui.py
+msgid "Two Views Horizontal"
+msgstr "가로로 뷰 2개"
+
+#: fission180/ribbon_config.py
+#: fission180/viewports_ui.py
+msgid "Two Views Vertical"
+msgstr "세로로 뷰 2개"
+
+#: fission180/ribbon_config.py
+msgid "Type the number, click the balloon that gets it; the parts list sorts."
+msgstr "번호를 입력하고 그 번호를 붙일 품번 기호를 클릭하세요. 부품 목록이 정렬됩니다."
+
+#: fission180/ribbon_config.py
+msgid "ULP is EAGLE's own script language. Run Script runs Python here."
+msgstr "ULP는 EAGLE의 자체 스크립트 언어입니다. 여기에서는 스크립트 실행으로 Python을 실행합니다."
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_core.py
+msgid "Undeformed"
+msgstr "변형 전"
+
+#: fission180/ribbon_config.py
+#: fission180/simulation_results_ui.py
+msgid "Undeformed Model"
+msgstr "변형 전 모델"
+
+#: fission180/ribbon_config.py
+#: fission180/sketch_marking.py
+#: fission180/vr_menus_core.py
+msgid "Undo"
+msgstr "실행 취소"
+
+#: fission180/ribbon_config.py
+#: fission180/unfold_ui.py
+msgid "Unfold"
+msgstr "펼치기"
+
+#: fission180/ribbon_config.py
+msgid "UNROUTE"
+msgstr "배선 해제"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Unstitch"
+msgstr "스티치 해제"
+
+#: fission180/ribbon_config.py
+#: fission180/surface_core.py
+msgid "Untrim"
+msgstr "자르기 해제"
+
+#: fission180/ribbon_config.py
+msgid "UTILITIES"
+msgstr "유틸리티"
+
+#: fission180/ribbon_config.py
+msgid "UTILITY"
+msgstr "유틸리티"
+
+#: fission180/ribbon_config.py
+msgid "VALIDATE"
+msgstr "검증"
+
+#: fission180/ribbon_config.py
+msgid "VIEW"
+msgstr "보기"
+
+#: fission180/ribbon_config.py
+msgid "View"
+msgstr "보기"
+
+#: fission180/ribbon_config.py
+msgid "Viewports"
+msgstr "뷰포트"
+
+#: fission180/ribbon_config.py
+msgid "Visual Style"
+msgstr "비주얼 스타일"
+
+#: fission180/ribbon_config.py
+#: fission180/vr_beta.py
+msgid "VR (beta)"
+msgstr "VR(베타)"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Window Selection"
+msgstr "창 선택"
+
+#: fission180/ribbon_config.py
+#: fission180/selection_core.py
+#: fission180/selection_ui.py
+msgid "Work Geometry"
+msgstr "작업 형상"
+
+#: fission180/ribbon_config.py
+msgid "Your own parts, for every design: found by name, size or part number."
+msgstr "모든 디자인에서 사용할 수 있는 내 부품을 이름, 크기, 부품 번호로 찾습니다."
+
+#: fission180/ribbon_config.py
+#: fission180/surface_analysis.py
+msgid "Zebra Analysis"
+msgstr "제브라 분석"
+
+#: fission180/ribbon_pins.py
+msgid "Pin to Toolbar"
+msgstr "도구 모음에 고정"
+
+#: fission180/ribbon_pins.py
+msgid "Unpin from Toolbar"
+msgstr "도구 모음에서 고정 해제"
+
+#: fission180/ribbon_ui.py
+msgid "ANIMATION ▾"
+msgstr "애니메이션 ▾"
+
+#: fission180/ribbon_ui.py
+msgid "DESIGN ▾"
+msgstr "디자인 ▾"
+
+#: fission180/ribbon_ui.py
+msgid "DRAWING ▾"
+msgstr "도면 ▾"
+
+#: fission180/ribbon_ui.py
+msgid "Electronics"
+msgstr "전자회로"
+
+#: fission180/ribbon_ui.py
+msgid "ELECTRONICS ▾"
+msgstr "전자회로 ▾"
+
+#: fission180/ribbon_ui.py
+msgid "Generative"
+msgstr "제너레이티브"
+
+#: fission180/ribbon_ui.py
+#: fission180/timeline_core.py
+msgid "Generative Design"
+msgstr "제너레이티브 디자인"
+
+#: fission180/ribbon_ui.py
+msgid "GENERATIVE ▾"
+msgstr "제너레이티브 ▾"
+
+#: fission180/ribbon_ui.py
+msgid "It could not be loaded."
+msgstr "불러오지 못했습니다."
+
+#: fission180/ribbon_ui.py
+msgid "Manufacture"
+msgstr "제조"
+
+#: fission180/ribbon_ui.py
+msgid "MANUFACTURE ▾"
+msgstr "제조 ▾"
+
+#: fission180/ribbon_ui.py
+msgid "New Design  (Ctrl+N)"
+msgstr "새 디자인  (Ctrl+N)"
+
+#: fission180/ribbon_ui.py
+#: fission180/tips_ui.py
+msgid "Not available in Fission 180 yet"
+msgstr "Fission 180에서 아직 사용할 수 없음"
+
+#: fission180/ribbon_ui.py
+msgid "Opening {workspace}"
+msgstr "여는 중: {workspace}"
+
+#: fission180/ribbon_ui.py
+msgid "Options: Pin to Toolbar, Change Keyboard Shortcut"
+msgstr "옵션: 도구 모음에 고정, 단축키 변경"
+
+#: fission180/ribbon_ui.py
+msgid "Out of date: a newer version exists. Click for Get Latest"
+msgstr "최신이 아님: 새 버전이 있습니다. 최신 버전을 가져오려면 클릭하세요"
+
+#: fission180/ribbon_ui.py
+msgid "Out of date: {changes}. Click for Get Latest."
+msgstr "최신이 아님: {changes}. 최신 버전을 가져오려면 클릭하세요."
+
+#: fission180/ribbon_ui.py
+msgid "Parts worked out from what they must hold and carry"
+msgstr "지지할 것과 견딜 하중에서 계산해 낸 부품"
+
+#: fission180/ribbon_ui.py
+msgctxt "the workspace"
+msgid "Render"
+msgstr "렌더링"
+
+#: fission180/ribbon_ui.py
+msgid "RENDER ▾"
+msgstr "렌더링 ▾"
+
+#: fission180/ribbon_ui.py
+msgid "Search commands  (S)"
+msgstr "명령 검색  (S)"
+
+#: fission180/ribbon_ui.py
+msgid "SIMULATION ▾"
+msgstr "시뮬레이션 ▾"
+
+#: fission180/ribbon_ui.py
+msgctxt "the workspace"
+msgid "View"
+msgstr "보기"
+
+#: fission180/ribbon_ui.py
+msgid "{version} is available"
+msgstr "{version} 버전을 사용할 수 있습니다"
+
+#: fission180/ribbon_ui.py
+msgid "{version} is available. Click to update."
+msgstr "{version} 버전을 사용할 수 있습니다. 업데이트하려면 클릭하세요."
+
+#: fission180/search_core.py
+msgid "A form is open already: FINISH FORM first, or Cancel Form."
+msgstr "폼이 이미 열려 있습니다. 먼저 폼 완료 또는 폼 취소를 클릭하세요."
+
+#: fission180/search_core.py
+msgid "Make a body first (Create Sketch, then Extrude)."
+msgstr "먼저 바디를 만드세요(스케치 만들기, 돌출 순서)."
+
+#: fission180/search_core.py
+msgid "Make a surface first (SURFACE > Create)."
+msgstr "먼저 곡면을 만드세요(곡면 > 만들기)."
+
+#: fission180/search_core.py
+msgid "Make two bodies first (Create Sketch, then Extrude)."
+msgstr "먼저 바디를 두 개 만드세요(스케치 만들기, 돌출 순서)."
+
+#: fission180/search_core.py
+msgid "Needs a body or component in the design to put it on."
+msgstr "이 항목을 놓을 바디나 구성요소가 디자인에 있어야 합니다."
+
+#: fission180/search_core.py
+msgid "Needs a configured design: start one with CONFIGURE > Create Configured Design."
+msgstr "구성 디자인이 필요합니다. 구성 > 구성 디자인 만들기로 시작하세요."
+
+#: fission180/search_core.py
+msgid "Needs a joint that moves (not Rigid): add one with ASSEMBLE > Joint."
+msgstr "움직이는 조인트가 필요합니다(강체 제외). 조립 > 조인트로 추가하세요."
+
+#: fission180/search_core.py
+msgid "Needs two bodies or components in the design."
+msgstr "디자인에 바디나 구성요소가 두 개 필요합니다."
+
+#: fission180/search_core.py
+msgid "Needs two joints that move (not Rigid): add them with ASSEMBLE > Joint."
+msgstr "움직이는 조인트가 두 개 필요합니다(강체 제외). 조립 > 조인트로 추가하세요."
+
+#: fission180/search_core.py
+msgid "Not available here now: it needs something selected first, or another kind of design."
+msgstr "지금은 여기에서 쓸 수 없습니다. 먼저 항목을 선택해야 하거나 다른 종류의 디자인이 필요합니다."
+
+#: fission180/search_core.py
+msgid "Nothing has moved since the last position (or there are no joints yet)."
+msgstr "마지막 위치에서 움직인 것이 없습니다(또는 아직 조인트가 없습니다)."
+
+#: fission180/search_core.py
+msgid "Only while a base feature is open (Create Base Feature)."
+msgstr "기준 피처가 열려 있는 동안에만 쓸 수 있습니다(기준 피처 만들기)."
+
+#: fission180/search_core.py
+msgid "Only while a design is being rebuilt (UTILITIES > AI > Rebuild with Timeline (AI)...)."
+msgstr "디자인을 재구성하는 동안에만 쓸 수 있습니다(유틸리티 > AI > 타임라인으로 재구성(AI)...)."
+
+#: fission180/search_core.py
+msgid "Open a design or start a new one first."
+msgstr "먼저 디자인을 열거나 새로 시작하세요."
+
+#: fission180/search_core.py
+msgid "This copy of Fission 180 was built without VR."
+msgstr "이 Fission 180은 VR 없이 빌드되었습니다."
+
+#: fission180/search_core.py
+msgid "Works in a drawing: open one, or make one with File > New Drawing."
+msgstr "도면에서 쓸 수 있습니다. 도면을 열거나 파일 > 새 도면으로 만드세요."
+
+#: fission180/search_core.py
+msgid "Works in SIMULATION: choose it in the workspace list, left of the toolbar."
+msgstr "시뮬레이션에서 쓸 수 있습니다. 도구 모음 왼쪽의 작업공간 목록에서 선택하세요."
+
+#: fission180/search_core.py
+msgid "Works inside a sketch: open a sketch, or start one with Create Sketch."
+msgstr "스케치 안에서 쓸 수 있습니다. 스케치를 열거나 스케치 만들기로 시작하세요."
+
+#: fission180/search_core.py
+msgid "Works on a form: SOLID > CREATE > Create Form first (or double-click a form in the timeline)."
+msgstr "폼에서 쓸 수 있습니다. 먼저 솔리드 > 만들기 > 폼 만들기를 클릭하세요(또는 타임라인에서 폼을 더블클릭하세요)."
+
+#: fission180/search_core.py
+msgid "Works on a solved study: Solve it first (SOLVE > Solve), then its results show."
+msgstr "해석한 스터디에서 쓸 수 있습니다. 먼저 해석을 실행하면(해석 실행 > 해석 실행) 결과가 표시됩니다."
+
+#: fission180/search_core.py
+msgid "Works on the study's setup: click Finish Results first."
+msgstr "스터디 설정에서 쓸 수 있습니다. 먼저 결과 완료를 클릭하세요."
+
+#: fission180/search_core.py
+msgid "Works while a mesh is edited: MESH > Direct Edit first."
+msgstr "메시를 편집하는 동안 쓸 수 있습니다. 먼저 메시 > 직접 편집을 클릭하세요."
+
+#: fission180/search_ui.py
+msgid "Add-Ins"
+msgstr "애드인"
+
+#: fission180/search_ui.py
+#: fission180/viewcube_ui.py
+msgid "Fit to View"
+msgstr "화면 맞춤"
+
+#: fission180/search_ui.py
+#: fission180/sketch_move_ui.py
+msgid "Rotate (Move/Copy)"
+msgstr "돌리기(이동/복사)"
+
+#: fission180/search_ui.py
+msgid "Search commands..."
+msgstr "명령 검색..."
+
+#: fission180/search_ui.py
+msgid "Spur Gear"
+msgstr "평기어"
+
+#: fission180/search_ui.py
+msgid "{command} cannot run now. {reason}"
+msgstr "“{command}” 명령을 지금 실행할 수 없습니다. {reason}"
+
+#: fission180/search_words.py
+msgid "along a path, follow a curve, tube"
+msgstr "경로 따라가기, 곡선 따라가기, 튜브, 관"
+
+#: fission180/search_words.py
+msgid "animate, move over time, motor"
+msgstr "애니메이션, 시간에 따른 움직임, 모터"
+
+#: fission180/search_words.py
+msgid "animation, movie, exploded view"
+msgstr "애니메이션, 동영상, 분해도"
+
+#: fission180/search_words.py
+msgid "array, repeat, copies along a curve, duplicate"
+msgstr "배열, 반복, 곡선 따라 복사, 복제"
+
+#: fission180/search_words.py
+msgid "array, repeat, copies, around, polar, radial, duplicate"
+msgstr "배열, 반복, 복사본, 둘레, 원형 배열, 방사형, 복제"
+
+#: fission180/search_words.py
+msgid "array, repeat, copies, rows, columns, grid of, duplicate, linear pattern"
+msgstr "배열, 반복, 복사본, 행, 열, 격자 배열, 복제, 선형 패턴"
+
+#: fission180/search_words.py
+msgid "background lines"
+msgstr "배경 선, 그리드, 모눈"
+
+#: fission180/search_words.py
+msgid "backup, zip, whole project"
+msgstr "백업, zip, 압축, 프로젝트 전체"
+
+#: fission180/search_words.py
+msgid "ball, globe"
+msgstr "공, 볼, 지구본"
+
+#: fission180/search_words.py
+msgid "bend up an edge, sheet metal wall, tab"
+msgstr "모서리 접어 올리기, 판금 벽, 탭, 절곡"
+
+#: fission180/search_words.py
+msgid "bevel, cut a corner"
+msgstr "베벨, 챔퍼, 코너 자르기"
+
+#: fission180/search_words.py
+msgid "bevel, slanted edge, cut a corner, angled edge"
+msgstr "베벨, 경사 모서리, 챔퍼, 면취, 코너 자르기, 비스듬한 모서리"
+
+#: fission180/search_words.py
+msgid "blend between shapes, transition, morph"
+msgstr "형상 사이 연결, 블렌드, 전환, 모핑"
+
+#: fission180/search_words.py
+msgid "box selection, rectangle selection"
+msgstr "상자 선택, 직사각형 선택"
+
+#: fission180/search_words.py
+msgid "bug, feedback, help, crash"
+msgstr "버그, 의견, 도움말, 비정상 종료"
+
+#: fission180/search_words.py
+msgid "cam, roll, touch, follow"
+msgstr "캠, 구르기, 닿기, 따라가기"
+
+#: fission180/search_words.py
+msgid "centre line, center line, centreline"
+msgstr "중심선, 센터라인"
+
+#: fission180/search_words.py
+msgid "centre of gravity, center of gravity, balance, weight"
+msgstr "중심, 균형, 무게, 질량 중심"
+
+#: fission180/search_words.py
+msgid "chat, assistant, claude, chatgpt, help"
+msgstr "채팅, 도우미, claude, chatgpt, 도움말"
+
+#: fission180/search_words.py
+msgid "clay, sculpt, sculpting, organic shape, freeform, free form, smooth shape, t-spline, subdivision, push and pull, mold like clay, ergonomic, mouse shape"
+msgstr "점토, 클레이, 조각, 스컬프팅, 유기적 형상, 자유형, 자유 곡면, 매끄러운 형상, t-spline, 서브디비전, 밀고 당기기, 찰흙처럼 빚기, 인체공학, 마우스 모양"
+
+#: fission180/search_words.py
+msgid "clip, latch, hook, click together"
+msgstr "클립, 걸쇠, 래치, 후크, 딸깍 끼우기"
+
+#: fission180/search_words.py
+msgid "close, cap"
+msgstr "닫기, 막기"
+
+#: fission180/search_words.py
+msgid "cnc, milling, machining, toolpath, stock"
+msgstr "cnc, 밀링, 기계 가공, 절삭, 공구경로, 소재"
+
+#: fission180/search_words.py
+msgid "cog, teeth, sprocket"
+msgstr "톱니바퀴, 톱니, 이, 스프로킷"
+
+#: fission180/search_words.py
+msgid "collision, clash, overlap, do parts touch"
+msgstr "충돌, 부딪힘, 겹침, 부품이 닿는지"
+
+#: fission180/search_words.py
+msgid "collision, touch, stop against"
+msgstr "충돌, 닿기, 부딪혀 멈추기"
+
+#: fission180/search_words.py
+msgid "colour, color, paint, texture, look, finish"
+msgstr "색상, 색, 칠하기, 페인트, 텍스처, 모양새, 마감"
+
+#: fission180/search_words.py
+msgid "connect, join, handle, hole through"
+msgstr "연결, 잇기, 손잡이, 관통 구멍"
+
+#: fission180/search_words.py
+msgid "copy an edge, reference geometry, use edges, convert entities"
+msgstr "모서리 복사, 참조 형상, 모서리 사용, 요소 변환"
+
+#: fission180/search_words.py
+msgid "copy of the design, another name, duplicate"
+msgstr "디자인 사본, 다른 이름, 복제"
+
+#: fission180/search_words.py
+msgid "crash, lost work, unsaved"
+msgstr "충돌, 비정상 종료, 잃어버린 작업, 저장 안 함"
+
+#: fission180/search_words.py
+msgid "cross section, cut view, look inside, clipping, cutaway, cut away"
+msgstr "단면, 단면 보기, 내부 보기, 클리핑, 절단 보기, 컷어웨이"
+
+#: fission180/search_words.py
+msgid "cube, block, cuboid"
+msgstr "정육면체, 직육면체, 육면체, 박스, 블록"
+
+#: fission180/search_words.py
+msgid "curve, freehand, smooth line"
+msgstr "곡선, 자유 곡선, 매끄러운 선"
+
+#: fission180/search_words.py
+msgid "cut in two, divide, slice, halve, saw"
+msgstr "둘로 자르기, 나누기, 슬라이스, 반으로 자르기, 톱질"
+
+#: fission180/search_words.py
+msgid "cut off, scissors, clean up, erase part"
+msgstr "잘라내기, 가위, 정리, 지우기, 일부 지우기"
+
+#: fission180/search_words.py
+msgid "delete, erase, take away"
+msgstr "삭제, 지우기, 없애기"
+
+#: fission180/search_words.py
+msgid "distance, length, angle, ruler, how far, how long, area, volume, dimension"
+msgstr "거리, 길이, 각도, 자, 얼마나 먼지, 얼마나 긴지, 면적, 부피, 치수"
+
+#: fission180/search_words.py
+msgid "divide a face, imprint"
+msgstr "면 나누기, 임프린트"
+
+#: fission180/search_words.py
+msgid "done, solid, make a body, exit, leave, close"
+msgstr "끝, 솔리드, 바디 만들기, 나가기, 종료, 닫기"
+
+#: fission180/search_words.py
+msgid "donut, doughnut, ring, tyre"
+msgstr "도넛, 고리, 링, 타이어"
+
+#: fission180/search_words.py
+msgid "draw, drawing, profile"
+msgstr "그리기, 드로잉, 윤곽, 단면"
+
+#: fission180/search_words.py
+msgid "drill, bore, screw, bolt, counterbore, countersink, tapped"
+msgstr "드릴, 구멍 뚫기, 보링, 나사, 볼트, 카운터보어, 카운터싱크, 탭"
+
+#: fission180/search_words.py
+msgid "electronics, chip, fan, vent, grille, airflow, heat sink, overheating, pcb, circuit board, enclosure"
+msgstr "전자회로, 칩, 팬, 통풍구, 그릴, 기류, 방열판, 과열, pcb, 회로 기판, 케이스"
+
+#: fission180/search_words.py
+msgid "engrave, letters, raised text, logo, wrap, deboss"
+msgstr "각인, 새기기, 글자, 양각, 음각, 로고, 감싸기"
+
+#: fission180/search_words.py
+msgid "even triangles"
+msgstr "고른 삼각형"
+
+#: fission180/search_words.py
+msgid "explode, take surfaces apart"
+msgstr "분해, 곡면 떼어 내기"
+
+#: fission180/search_words.py
+msgid "exploded view, take apart"
+msgstr "분해도, 분해하기"
+
+#: fission180/search_words.py
+msgid "export all sizes, all variants, every size as a file"
+msgstr "모든 크기 내보내기, 모든 배리언트, 크기마다 파일 하나"
+
+#: fission180/search_words.py
+msgid "face the sketch, straight on, view normal to"
+msgstr "스케치 정면, 똑바로 보기, 면에 직각으로 보기"
+
+#: fission180/search_words.py
+msgid "file, empty, start"
+msgstr "파일, 빈 문서, 시작"
+
+#: fission180/search_words.py
+msgid "fill a hole, cap, close a surface"
+msgstr "구멍 채우기, 막기, 곡면 닫기"
+
+#: fission180/search_words.py
+msgid "fill, enclose, volume between"
+msgstr "채우기, 둘러싸기, 사이 부피"
+
+#: fission180/search_words.py
+msgid "first view, front view, sheet"
+msgstr "첫 뷰, 정면 뷰, 정면도, 시트"
+
+#: fission180/search_words.py
+msgid "fix, heal, close holes"
+msgstr "고치기, 복구, 구멍 닫기"
+
+#: fission180/search_words.py
+msgid "fixed, held, support"
+msgstr "고정, 붙잡기, 지지"
+
+#: fission180/search_words.py
+msgid "flatten, unroll"
+msgstr "평평하게, 펴기, 전개"
+
+#: fission180/search_words.py
+msgid "flip, reflect, symmetric copy, other side"
+msgstr "뒤집기, 반사, 미러, 대칭 복사, 반대쪽"
+
+#: fission180/search_words.py
+msgid "fold back"
+msgstr "다시 접기, 되접기"
+
+#: fission180/search_words.py
+msgid "folder, backup, recovery, git"
+msgstr "폴더, 백업, 복구, git"
+
+#: fission180/search_words.py
+msgid "force, pressure, weight, push"
+msgstr "힘, 압력, 무게, 밀기"
+
+#: fission180/search_words.py
+msgid "g-code, gcode, nc file, cnc"
+msgstr "g코드, g-code, gcode, nc 파일, cnc"
+
+#: fission180/search_words.py
+msgid "gate, sprue, plastic, melt, mold, mould, injection molding"
+msgstr "게이트, 스프루, 플라스틱, 용융, 금형, 몰드, 사출 성형"
+
+#: fission180/search_words.py
+msgid "gear ratio, couple, linked joints"
+msgstr "기어비, 커플링, 연결된 조인트"
+
+#: fission180/search_words.py
+msgid "groove, box lid, edge of a lid"
+msgstr "홈, 상자 뚜껑, 뚜껑 테두리"
+
+#: fission180/search_words.py
+msgid "gyroid, infill, honeycomb, lightweight, lighter, foam, sponge, truss, octet, tpms, implicit, sparse, hollow, fill a body, 3d print, drain hole, blend"
+msgstr "자이로이드, 내부 채움, 벌집, 허니콤, 경량화, 가볍게, 폼, 스펀지, 트러스, octet, tpms, implicit, 성긴, 속이 빈, 바디 채우기, 3d 프린트, 배출 구멍, 블렌드"
+
+#: fission180/search_words.py
+msgid "heat, temperature, hot, cold, cooling, convection, radiation, watt"
+msgstr "열, 온도, 뜨거운, 차가운, 냉각, 대류, 열복사, 와트"
+
+#: fission180/search_words.py
+msgid "helper line, dashed, guide line"
+msgstr "보조선, 도움선, 점선, 안내선"
+
+#: fission180/search_words.py
+msgid "hexagon, pentagon, octagon, triangle"
+msgstr "육각형, 오각형, 팔각형, 삼각형"
+
+#: fission180/search_words.py
+msgid "hollow, wall thickness, empty inside, make a box thin"
+msgstr "속 비우기, 벽 두께, 속이 빈, 얇은 상자 만들기, 셸"
+
+#: fission180/search_words.py
+msgid "import, add a part, insert a file, link"
+msgstr "가져오기, 부품 추가, 파일 삽입, 링크"
+
+#: fission180/search_words.py
+msgid "import, autocad, laser, dwg"
+msgstr "가져오기, autocad, 레이저, dwg"
+
+#: fission180/search_words.py
+msgid "import, stl, obj, 3mf, scan"
+msgstr "가져오기, stl, obj, 3mf, 스캔"
+
+#: fission180/search_words.py
+msgid "import, stp"
+msgstr "가져오기, stp"
+
+#: fission180/search_words.py
+msgid "import, vector, logo, inkscape, illustrator"
+msgstr "가져오기, 벡터, 로고, inkscape, illustrator"
+
+#: fission180/search_words.py
+msgid "injection molding, checklist, missing"
+msgstr "사출 성형, 점검 목록, 누락"
+
+#: fission180/search_words.py
+msgid "invisible, switch off, eye"
+msgstr "보이지 않게, 끄기, 눈"
+
+#: fission180/search_words.py
+msgid "join points, attach, connect"
+msgstr "점 잇기, 붙이기, 연결"
+
+#: fission180/search_words.py
+msgid "join, combine faces"
+msgstr "합치기, 면 결합"
+
+#: fission180/search_words.py
+msgid "join, union, merge bodies, add, subtract, cut, difference, intersect, boolean, weld, glue"
+msgstr "합치기, 합집합, 바디 병합, 더하기, 빼기, 잘라내기, 차집합, 교집합, 불리언, 용접, 붙이기"
+
+#: fission180/search_words.py
+msgid "join, union, merge, subtract, boolean"
+msgstr "합치기, 합집합, 병합, 빼기, 불리언"
+
+#: fission180/search_words.py
+msgid "keep, topology optimization, shape optimization"
+msgstr "유지, 위상 최적화, 형상 최적화"
+
+#: fission180/search_words.py
+msgid "letters, words, font, write"
+msgstr "글자, 문자, 단어, 글꼴, 폰트, 쓰기"
+
+#: fission180/search_words.py
+msgid "letters, words, font, write, label, engrave"
+msgstr "글자, 문자, 단어, 글꼴, 폰트, 쓰기, 레이블, 각인"
+
+#: fission180/search_words.py
+msgid "light, lighting, shadow, background, environment, camera, sun, studio, ground"
+msgstr "빛, 조명, 그림자, 배경, 환경, 카메라, 태양, 스튜디오, 바닥"
+
+#: fission180/search_words.py
+msgid "line up, snap to, position, place on, centre, center"
+msgstr "줄 맞추기, 스냅, 위치, 위에 놓기, 가운데, 중심"
+
+#: fission180/search_words.py
+msgid "load, file, step, import"
+msgstr "불러오기, 파일, step, 가져오기"
+
+#: fission180/search_words.py
+msgid "lock together, group, fix together, weld"
+msgstr "함께 잠그기, 그룹, 함께 고정, 용접"
+
+#: fission180/search_words.py
+msgid "lock, unlock, anchor, ground, pin"
+msgstr "잠금, 잠금 해제, 앵커, 위치 고정, 핀"
+
+#: fission180/search_words.py
+msgid "loop cut, add edge, more detail, more faces"
+msgstr "루프 컷, 모서리 추가, 더 세밀하게, 면 늘리기"
+
+#: fission180/search_words.py
+msgid "make a mesh, stl, triangles"
+msgstr "메시 만들기, stl, 삼각형"
+
+#: fission180/search_words.py
+msgid "make bendable, solid to sheet"
+msgstr "굽힐 수 있게, 솔리드를 판금으로"
+
+#: fission180/search_words.py
+msgid "mate point, connection point"
+msgstr "메이트 점, 연결점"
+
+#: fission180/search_words.py
+msgid "mate, connect in place, hinge, slider"
+msgstr "메이트, 현재 위치에서 연결, 힌지, 경첩, 슬라이더"
+
+#: fission180/search_words.py
+msgid "mate, connect, hinge, slider, attach, constrain parts, motion, ball"
+msgstr "메이트, 연결, 힌지, 경첩, 슬라이더, 부착, 부품 구속, 모션, 볼"
+
+#: fission180/search_words.py
+msgid "maximize, bigger window"
+msgstr "최대화, 창 크게"
+
+#: fission180/search_words.py
+msgid "melt temperature, mold temperature, injection time, pressure, machine"
+msgstr "수지 온도, 금형 온도, 사출 시간, 압력, 사출기"
+
+#: fission180/search_words.py
+msgid "middle, centre plane, center plane, halfway"
+msgstr "가운데, 중심 평면, 중앙 평면, 중간"
+
+#: fission180/search_words.py
+msgid "mirror, shape optimization, topology optimization"
+msgstr "미러, 대칭, 형상 최적화, 위상 최적화"
+
+#: fission180/search_words.py
+msgid "more detail, more faces, split"
+msgstr "더 세밀하게, 면 늘리기, 나누기"
+
+#: fission180/search_words.py
+msgid "move a texture, turn a texture"
+msgstr "텍스처 이동, 텍스처 돌리기"
+
+#: fission180/search_words.py
+msgid "move, turn a joint, animate a joint, motor"
+msgstr "움직이기, 조인트 돌리기, 조인트 애니메이션, 모터"
+
+#: fission180/search_words.py
+msgid "movie, mp4, record"
+msgstr "동영상, 영화, mp4, 녹화"
+
+#: fission180/search_words.py
+msgid "old versions, go back, restore, backup, milestones"
+msgstr "이전 버전, 되돌아가기, 복원, 백업, 마일스톤"
+
+#: fission180/search_words.py
+msgid "own parts, favourites, collection, mcmaster, supplier, step, reuse, component library"
+msgstr "내 부품, 즐겨찾기, 모음, mcmaster, 공급업체, step, 재사용, 부품 라이브러리"
+
+#: fission180/search_words.py
+msgid "parallel copy, outline, border"
+msgstr "평행 복사, 간격띄우기, 외곽선, 테두리"
+
+#: fission180/search_words.py
+msgid "parallel plane, plane at a distance, workplane, work plane"
+msgstr "평행 평면, 일정 거리의 평면, 작업 평면"
+
+#: fission180/search_words.py
+msgid "part, subassembly"
+msgstr "부품, 하위 조립품"
+
+#: fission180/search_words.py
+msgid "parting line, mould, mold, divide"
+msgstr "파팅 라인, 금형, 몰드, 나누기"
+
+#: fission180/search_words.py
+msgid "photo, picture, realistic, photo-like, product picture, light, shadow, background, environment, cycles, ray tracing"
+msgstr "사진, 그림, 사실적, 사진처럼, 제품 사진, 빛, 그림자, 배경, 환경, cycles, 레이 트레이싱"
+
+#: fission180/search_words.py
+msgid "photo, realistic, save a picture, image, ray tracing, cycles"
+msgstr "사진, 사실적, 그림 저장, 이미지, 레이 트레이싱, cycles"
+
+#: fission180/search_words.py
+msgid "picture, photo, image, trace, blueprint, reference image, background image"
+msgstr "그림, 사진, 이미지, 따라 그리기, 청사진, 참조 이미지, 배경 이미지"
+
+#: fission180/search_words.py
+msgid "platform, support"
+msgstr "받침대, 지지대, 받침"
+
+#: fission180/search_words.py
+msgid "preview the toolpath, cnc"
+msgstr "공구경로 미리보기, cnc"
+
+#: fission180/search_words.py
+msgid "print, paper"
+msgstr "인쇄, 종이, 프린트"
+
+#: fission180/search_words.py
+msgid "program, script, python, openscad, cadquery, parametric, write a part, formula"
+msgstr "프로그램, 스크립트, python, 파이썬, openscad, cadquery, 파라메트릭, 부품 작성, 수식"
+
+#: fission180/search_words.py
+msgid "pull up, height, solid, thicken a sketch, cut, pocket, pad, boss, raise"
+msgstr "끌어올리기, 높이, 솔리드, 스케치에 두께 주기, 잘라내기, 포켓, 패드, 보스, 올리기"
+
+#: fission180/search_words.py
+msgid "push pull, move a face, resize a face"
+msgstr "밀기 당기기, 면 이동, 면 크기 변경"
+
+#: fission180/search_words.py
+msgid "push pull, pushpull, resize a face, move a face, drag a face"
+msgstr "밀기 당기기, 밀고 당기기, 면 크기 변경, 면 이동, 면 끌기"
+
+#: fission180/search_words.py
+msgid "push, pull, move, drag, sculpt, shape, stretch"
+msgstr "밀기, 당기기, 이동, 끌기, 조각, 모양 만들기, 늘이기"
+
+#: fission180/search_words.py
+msgid "python, macro, plugin, plug-in, extension"
+msgstr "python, 파이썬, 매크로, 플러그인, 확장"
+
+#: fission180/search_words.py
+msgid "rebuild, recalculate, update, regenerate, refresh"
+msgstr "다시 만들기, 재계산, 업데이트, 재생성, 새로 고침"
+
+#: fission180/search_words.py
+msgid "remove, erase, take away"
+msgstr "제거, 지우기, 없애기"
+
+#: fission180/search_words.py
+msgid "resize, bigger, smaller, enlarge, shrink, size, inches to millimetres"
+msgstr "크기 변경, 크게, 작게, 확대, 축소, 크기, 스케일, 인치를 밀리미터로"
+
+#: fission180/search_words.py
+msgid "reuse, copy from another design, linked"
+msgstr "재사용, 다른 디자인에서 복사, 링크"
+
+#: fission180/search_words.py
+msgid "right angle, 90 degrees, square to"
+msgstr "직각, 90도, 수직으로 만나기"
+
+#: fission180/search_words.py
+msgid "rod, disc, disk, round bar"
+msgstr "봉, 막대, 원판, 디스크, 환봉, 원기둥, 실린더"
+
+#: fission180/search_words.py
+msgid "room temperature, natural convection, gravity, altitude, radiation"
+msgstr "실내 온도, 자연 대류, 중력, 고도, 열복사"
+
+#: fission180/search_words.py
+msgid "rotate the view, turn the view, spin"
+msgstr "뷰 회전, 뷰 돌리기, 돌려 보기"
+
+#: fission180/search_words.py
+msgid "round a corner, radius"
+msgstr "코너 둥글게, 라운드, 필렛, 반지름"
+
+#: fission180/search_words.py
+msgid "round, disc"
+msgstr "동그라미, 둥근, 원판"
+
+#: fission180/search_words.py
+msgid "round, round edge, radius, smooth an edge, soften, blend"
+msgstr "라운드, 둥근 모서리, 필렛, 반지름, 모서리 둥글게, 부드럽게, 블렌드"
+
+#: fission180/search_words.py
+msgid "run, calculate, start"
+msgstr "실행, 계산, 시작"
+
+#: fission180/search_words.py
+msgid "same centre, same center"
+msgstr "같은 중심, 중심 맞추기"
+
+#: fission180/search_words.py
+msgid "same size, same length"
+msgstr "같은 크기, 같은 길이"
+
+#: fission180/search_words.py
+msgid "screw post, standoff, stand-off"
+msgstr "나사 기둥, 스탠드오프, 지지 기둥"
+
+#: fission180/search_words.py
+msgid "screw, bolt, nut, washer, bearing, fastener"
+msgstr "나사, 볼트, 너트, 와셔, 베어링, 체결 부품"
+
+#: fission180/search_words.py
+msgid "screw, bolt, nut, washer, bearing, fastener, mcmaster"
+msgstr "나사, 볼트, 너트, 와셔, 베어링, 체결 부품, mcmaster"
+
+#: fission180/search_words.py
+msgid "screw, bolt, tap, helix"
+msgstr "나사, 볼트, 탭, 헬릭스"
+
+#: fission180/search_words.py
+msgid "see through, x-ray"
+msgstr "투명하게, 투시, 엑스레이, x-ray"
+
+#: fission180/search_words.py
+msgid "segment, straight"
+msgstr "선분, 직선"
+
+#: fission180/search_words.py
+msgid "settings, options, units, inch, millimetre, language, theme, dark, light, mouse, keyboard shortcuts"
+msgstr "설정, 옵션, 단위, 인치, 밀리미터, 언어, 테마, 어둡게, 밝게, 마우스, 단축키"
+
+#: fission180/search_words.py
+msgid "sew, join surfaces, close, make solid"
+msgstr "꿰매기, 곡면 잇기, 닫기, 솔리드 만들기"
+
+#: fission180/search_words.py
+msgid "sharp edge, hard edge, corner"
+msgstr "날카로운 모서리, 각진 모서리, 코너"
+
+#: fission180/search_words.py
+msgid "simplify, fewer triangles, decimate, smaller file"
+msgstr "단순화, 삼각형 줄이기, 데시메이트, 작은 파일"
+
+#: fission180/search_words.py
+msgid "simulate, stress, strength, load, force, fea, fem, will it break, analysis, vibration, frequency, resonance, buckling, heat, temperature, hot, cooling"
+msgstr "시뮬레이션, 응력, 강도, 하중, 힘, fea, fem, 부러지는지, 해석, 진동, 주파수, 공진, 좌굴, 열, 온도, 뜨거운, 냉각"
+
+#: fission180/search_words.py
+msgid "size, length, distance, angle, radius, measure"
+msgstr "크기, 길이, 거리, 각도, 반지름, 측정"
+
+#: fission180/search_words.py
+msgid "slice, split a mesh, saw"
+msgstr "슬라이스, 메시 분할, 톱질"
+
+#: fission180/search_words.py
+msgid "slicer, stl, 3mf, cura, prusa, bambu, printer"
+msgstr "슬라이서, stl, 3mf, cura, prusa, bambu, 프린터"
+
+#: fission180/search_words.py
+msgid "soften, relax"
+msgstr "부드럽게, 완화"
+
+#: fission180/search_words.py
+msgid "soften, round, smooth edge"
+msgstr "부드럽게, 둥글게, 매끄러운 모서리"
+
+#: fission180/search_words.py
+msgid "split a line, divide"
+msgstr "선 분할, 나누기"
+
+#: fission180/search_words.py
+msgid "spring, helix, spiral"
+msgstr "스프링, 용수철, 헬릭스, 나선"
+
+#: fission180/search_words.py
+msgid "square, box"
+msgstr "정사각형, 사각형, 박스"
+
+#: fission180/search_words.py
+msgid "start page, recent files"
+msgstr "시작 페이지, 최근 파일"
+
+#: fission180/search_words.py
+msgid "stationary face, flip the flat, other side up, turn over"
+msgstr "고정 면, 전개도 뒤집기, 반대쪽 위로, 뒤집기"
+
+#: fission180/search_words.py
+msgid "steel, aluminium, aluminum, plastic, wood, weight, mass, density"
+msgstr "강철, 스틸, 알루미늄, 플라스틱, 나무, 목재, 무게, 질량, 밀도"
+
+#: fission180/search_words.py
+msgid "sticker, picture on a face, image, logo"
+msgstr "스티커, 면에 그림 붙이기, 이미지, 로고"
+
+#: fission180/search_words.py
+msgid "stiffener, brace, support, strengthen"
+msgstr "보강재, 보강, 버팀대, 지지대, 강화"
+
+#: fission180/search_words.py
+msgid "stl to solid, mesh to brep, make solid, reverse engineer"
+msgstr "stl을 솔리드로, 메시를 brep으로, 솔리드 만들기, 역설계, 리버스 엔지니어링"
+
+#: fission180/search_words.py
+msgid "stl, step, stp, 3mf, obj, dxf, save as another type, convert, share"
+msgstr "stl, step, stp, 3mf, obj, dxf, 다른 형식으로 저장, 변환, 공유"
+
+#: fission180/search_words.py
+msgid "stop, done, exit, leave, close the sketch"
+msgstr "중지, 끝, 나가기, 종료, 스케치 닫기"
+
+#: fission180/search_words.py
+msgid "store, version"
+msgstr "보관, 버전"
+
+#: fission180/search_words.py
+msgid "straight, level, upright"
+msgstr "똑바로, 수평, 수직, 세우기"
+
+#: fission180/search_words.py
+msgid "stress, strength, load, force, fea, fem, will it break, analysis, vibration, frequency, resonance, buckling, heat, temperature"
+msgstr "응력, 강도, 하중, 힘, fea, fem, 부러지는지, 해석, 진동, 주파수, 공진, 좌굴, 열, 온도"
+
+#: fission180/search_words.py
+msgid "stripes, smoothness"
+msgstr "줄무늬, 매끄러움"
+
+#: fission180/search_words.py
+msgid "swap a face, extend to a surface"
+msgstr "면 바꾸기, 곡면까지 연장"
+
+#: fission180/search_words.py
+msgid "symmetric, mirror constraint"
+msgstr "대칭, 대칭 구속"
+
+#: fission180/search_words.py
+msgid "symmetry, symmetric, around, radial"
+msgstr "대칭, 둘레, 방사형"
+
+#: fission180/search_words.py
+msgid "symmetry, symmetric, both sides, left and right"
+msgstr "대칭, 양쪽, 왼쪽과 오른쪽, 좌우"
+
+#: fission180/search_words.py
+msgid "taper, mould, mold, undercut"
+msgstr "테이퍼, 금형, 몰드, 언더컷"
+
+#: fission180/search_words.py
+msgid "taper, slant faces, mould, mold, angle a face"
+msgstr "테이퍼, 면 기울이기, 금형, 몰드, 면 각도"
+
+#: fission180/search_words.py
+msgid "tear, open a corner"
+msgstr "찢기, 코너 열기"
+
+#: fission180/search_words.py
+msgid "thickness, give a surface thickness, wall"
+msgstr "두께, 곡면에 두께 주기, 벽"
+
+#: fission180/search_words.py
+msgid "thickness, k factor, bend radius, gauge"
+msgstr "두께, k 팩터, 굽힘 반지름, 게이지"
+
+#: fission180/search_words.py
+msgid "tilted plane, slanted plane, workplane, work plane"
+msgstr "기울어진 평면, 경사 평면, 작업 평면"
+
+#: fission180/search_words.py
+msgid "topology optimization, lighter, light weight, generative, target mass, remove material"
+msgstr "위상 최적화, 가볍게, 경량, 제너레이티브, 목표 질량, 재료 제거"
+
+#: fission180/search_words.py
+msgid "topology optimization, promote mesh, shape optimization, result to body"
+msgstr "위상 최적화, 메시 승격, 형상 최적화, 결과를 바디로"
+
+#: fission180/search_words.py
+msgid "translate, rotate, copy, duplicate, shift"
+msgstr "이동, 회전, 돌리기, 복사, 복제, 옮기기"
+
+#: fission180/search_words.py
+msgid "translate, rotate, turn, copy, duplicate, shift, position, place"
+msgstr "이동, 회전, 돌리기, 복사, 복제, 옮기기, 위치, 배치"
+
+#: fission180/search_words.py
+msgid "tube, hose, hollow"
+msgstr "튜브, 호스, 관, 속이 빈"
+
+#: fission180/search_words.py
+msgid "turn, spin, lathe, round part, ring, rotate a sketch"
+msgstr "돌리기, 회전체, 선반, 둥근 부품, 고리, 링, 스케치 회전"
+
+#: fission180/search_words.py
+msgid "unfold, flatten, unroll, laser, dxf, cut out"
+msgstr "펼치기, 평평하게, 전개, 레이저, dxf, 오려내기"
+
+#: fission180/search_words.py
+msgid "unhide, bring back, invisible, hidden"
+msgstr "숨기기 해제, 다시 보이기, 보이지 않는, 숨은"
+
+#: fission180/search_words.py
+msgid "variables, equations, formula, fx, values, user parameter, expressions"
+msgstr "변수, 방정식, 공식, 수식, fx, 값, 사용자 매개변수, 파라미터, 표현식"
+
+#: fission180/search_words.py
+msgid "variants, sizes, versions of a part"
+msgstr "배리언트, 크기 종류, 부품의 여러 버전"
+
+#: fission180/search_words.py
+msgid "wall, thickness, hollow"
+msgstr "벽, 두께, 속이 빈"
+
+#: fission180/search_words.py
+msgid "weight, mass, volume, area, density"
+msgstr "무게, 질량, 부피, 면적, 밀도"
+
+#: fission180/search_words.py
+msgid "which size is strong enough, compare variants, lightest, strength of every size"
+msgstr "어떤 크기가 충분히 강한지, 배리언트 비교, 가장 가벼운, 크기별 강도"
+
+#: fission180/search_words.py
+msgid "zoom to all, see everything, centre the view, reset the view"
+msgstr "전체 보기, 모두 보기, 뷰 가운데로, 뷰 재설정"
+
+#: fission180/shortcut_pins.py
+msgid "Pin to Shortcuts"
+msgstr "바로 가기에 고정"
+
+#: fission180/shortcut_pins.py
+msgid "Unpin from Shortcuts"
+msgstr "바로 가기에서 고정 해제"
+
+#: fission180/shortcuts_core.py
+msgid "One key, with Shift, Ctrl or Alt if you like (not {key})"
+msgstr "키는 하나만 쓸 수 있습니다. Shift, Ctrl, Alt와 함께 써도 됩니다(사용할 수 없음: {key})"
+
+#: fission180/shortcuts_core.py
+msgid "{key} is already the key of {commands}"
+msgstr "{key} 키는 이미 다음 명령의 단축키입니다: {commands}"
+
+#: fission180/workspace_switch.py
+msgid "Nothing more of the drawing to undo. The next step back is the design's (\"{step}\"): go to the design's tab to undo it."
+msgstr "도면에는 더 이상 실행 취소할 항목이 없습니다. 그 이전 단계는 디자인의 단계(“{step}”)입니다. 실행 취소하려면 디자인 탭으로 이동하세요."
+
+#: fission180/workspace_switch.py
+msgid "Nothing more of this workspace to undo. The next step back is the design's (\"{step}\"): go to the Design workspace to undo it."
+msgstr "이 작업공간에는 더 이상 실행 취소할 항목이 없습니다. 그 이전 단계는 디자인의 단계(“{step}”)입니다. 실행 취소하려면 디자인 작업공간으로 이동하세요."

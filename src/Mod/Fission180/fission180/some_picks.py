@@ -26,12 +26,15 @@ those are red, as before.
 import json
 
 from . import curves, log
+from .i18n import tjoin, tr, trn
 
 MISSING = "Fission180MissingPicks"
 WHOLE = "Fission180WholePicks"  # the records of all its picks before the first one went
 WARNING = "Fission180Warning"  # (timeline_ops.WARNING)
-SAID = "no longer there"
-CUT = "is cut in pieces by an earlier step"
+# (what the warnings of _goes_on and CUT_EDGE are known by; a design keeps their English)
+SAID = "no longer there"  # no-tr
+CUT = "is cut in pieces by an earlier step"  # no-tr
+CUT_START = "An edge of its"  # no-tr
 STEPS = {
     "PartDesign::Fillet": "edge",
     "PartDesign::Chamfer": "edge",
@@ -174,28 +177,46 @@ def _note(obj, rows, now, whole=None):
             if not rows:
                 continue
             # hidden, output, no recompute (as picks' own memory: curves.remember)
-            obj.addProperty("App::PropertyString", name, "Fission180", "Picks that are gone", 28)
+            obj.addProperty("App::PropertyString", name, "Fission180", "Picks that are gone", 28)  # no-tr
         if text is None:
             was = getattr(obj, WARNING)
             if not rows and SAID not in was:
                 continue  # (another warning)
-            text = was[was.rfind("An edge of its") :] if CUT in was else ""
+            text = was[was.rfind(CUT_START) :] if CUT in was else ""
             if rows:
-                what = "face" if prop(obj) == "Faces" else STEPS.get(obj.TypeId, "edge")
-                what += "s" if len(rows) + now > 1 else ""
-                text = "%d of its %d %s %s %s%s: it goes on with the others. Edit it to pick again.%s" % (
-                    len(rows), len(rows) + now, what, "is" if len(rows) == 1 else "are", SAID,
-                    _last_at(rows), text and " " + text,
-                )  # fmt: skip
+                faces = prop(obj) == "Faces" or STEPS.get(obj.TypeId) == "face"
+                said = _goes_on(faces, len(rows), len(rows) + now, _last_at(rows))
+                text = tjoin(" ", [said, text]) if text else said
         if getattr(obj, name) != text:
             setattr(obj, name, text)
 
 
+def _goes_on(faces, n, count, places):
+    """The warning of a step that misses `n` of its `count` faces or edges (one is there at least)."""
+    # fmt: off
+    if faces and places:
+        return trn("{n} of its {count} faces is no longer there (last at {places}): it goes on with the others. Edit it to pick again.",
+                   "{n} of its {count} faces are no longer there (last at {places}): it goes on with the others. Edit it to pick again.",
+                   n, count=count, places=places)
+    if faces:
+        return trn("{n} of its {count} faces is no longer there: it goes on with the others. Edit it to pick again.",
+                   "{n} of its {count} faces are no longer there: it goes on with the others. Edit it to pick again.",
+                   n, count=count)
+    if places:
+        return trn("{n} of its {count} edges is no longer there (last at {places}): it goes on with the others. Edit it to pick again.",
+                   "{n} of its {count} edges are no longer there (last at {places}): it goes on with the others. Edit it to pick again.",
+                   n, count=count, places=places)
+    return trn("{n} of its {count} edges is no longer there: it goes on with the others. Edit it to pick again.",
+               "{n} of its {count} edges are no longer there: it goes on with the others. Edit it to pick again.",
+               n, count=count)
+    # fmt: on
+
+
 def _last_at(rows):
-    """ " (last at (0, 50, 5))": where the missing picks were, up to three."""
+    """ "(0, 50, 5)": where the missing picks were, up to three."""
     try:
         spots = ["(%s)" % ", ".join("%.6g" % (round(v, 3) + 0.0) for v in r[1]["c"]) for r in rows]
-        return " (last at %s)" % " and ".join(spots[:3])
+        return tjoin(tr(" and ", about="between the names of a list"), spots[:3])
     except Exception:
         return ""
 
@@ -540,16 +561,16 @@ def say_cut(obj, records):
             cut = cut or bool(new and (had_all or CUT in was))
     if cut == (CUT in was) or (was and SAID not in was and CUT not in was):
         return  # (nothing new, or another warning is there)
-    text = was[: was.rfind("An edge of its")].strip() if not cut else was
+    text = was[: was.rfind(CUT_START)].strip() if not cut else was
     if cut:
-        told = (
-            "An edge of its Variable set %s: only one piece of it is round, with the radii " % CUT
+        told = tr(
+            "An edge of its Variable set is cut in pieces by an earlier step: only one piece of it is round, with "
+            "the radii of the whole edge along that piece. Edit it to pick the other pieces too."
         )
-        told += "of the whole edge along that piece. Edit it to pick the other pieces too."
         text = (was + " " + told).strip()
         log("%s: %s" % (obj.Label, told))
     if WARNING not in obj.PropertiesList:
-        obj.addProperty("App::PropertyString", WARNING, "Fission180", "Picks that are gone", 28)
+        obj.addProperty("App::PropertyString", WARNING, "Fission180", "Picks that are gone", 28)  # no-tr
     setattr(obj, WARNING, text)
 
 

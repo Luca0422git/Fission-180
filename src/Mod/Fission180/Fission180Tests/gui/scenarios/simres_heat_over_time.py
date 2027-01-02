@@ -242,8 +242,7 @@ def e_report():
     from fission180 import simulation_results_panels as panels
 
     panels.write(s.session(), PATH)
-    with open(PATH, encoding="utf-8") as handle:
-        text = handle.read()
+    text = h.read_file(PATH)
     for what in ("<th>Moment</th>", "Start temperature", "The model itself", "over the time"):
         h.check("the report has %s" % what, what in text)
     h.check("pictures of one moment and the curve", 3 <= text.count("<img ") <= 5)

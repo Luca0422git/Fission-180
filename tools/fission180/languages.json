@@ -1,0 +1,171 @@
+{
+  "not_for_people": [
+    "fission180/i18n",
+    "fission180/legacy.py",
+    "fission180/ai/ops/",
+    "fission180/ai/catalog/",
+    "fission180/ai/actions/",
+    "fission180/ai/approach_core.py",
+    "fission180/ai/docs_core.py",
+    "fission180/ai/tool_docs.py",
+    "fission180/ai/tools_core.py",
+    "fission180/ai/mcp_core.py",
+    "fission180/ai/mcp_resources.py",
+    "fission180/ai/fission180_mcp.py",
+    "fission180/ai/cli.py",
+    "fission180/ai/executor.py",
+    "fission180/ai/headless",
+    "fission180/ai/outline",
+    "fission180/ai/render_core.py",
+    "fission180/ai/geometry_facts.py",
+    "fission180/ai/assembly_facts.py",
+    "fission180/ai/overlap_facts.py",
+    "fission180/ai/stress_facts.py",
+    "fission180/ai/print_facts.py",
+    "fission180/ai/thread_facts.py",
+    "fission180/ai/impact_core.py",
+    "fission180/ai/compute.py",
+    "fission180/ai/worker.py",
+    "fission180/ai/spline",
+    "fission180/ai/everyday.py",
+    "fission180/ai/out_of_date.py",
+    "fission180/ai/workspaces_core.py",
+    "fission180/ai/naming.py",
+    "fission180/ai/person_units.py",
+    "fission180/ai/value_fit.py",
+    "fission180/ai/where_words.py",
+    "fission180/ai/study_kinds.py",
+    "fission180/ai/drawing"
+  ],
+  "fine_names": [
+    ".index: the list has no {value}.",
+    "Below the safety factor target: the lowest safety factor is {value} (target {lower}).",
+    "Below the safety factor target: the lowest safety factor is {value}, in {body} (target {lower}).",
+    "Copied {value}",
+    "Distances {d1} and {d2} are too big here: the round does not fit on the faces next to it.",
+    "Here a word should stand: {words}.",
+    "Lowest {value}: above {upper}, very strong",
+    "Lowest {value}: below 1, the part breaks",
+    "Lowest {value}: below 1, the part yields",
+    "Lowest {value}: below the target {lower}",
+    "Lowest {value}: meets the target {lower} to {upper}",
+    "Max: {value}",
+    "Meets the safety factor target with room to spare: the lowest safety factor is {value} (more than {upper}).",
+    "Meets the safety factor target with room to spare: the lowest safety factor is {value}, in {body} (more than {upper}).",
+    "Meets the safety factor target: the lowest safety factor is {value} (target {lower} to {upper}).",
+    "Meets the safety factor target: the lowest safety factor is {value}, in {body} (target {lower} to {upper}).",
+    "Min {value}",
+    "Min: {value}",
+    "The Static Stress study said: {words}",
+    "The design changed, so Fission 180 found again the faces of {list} by their shape.",
+    "The supplier's web address. Put {} where a part number or search words go",
+    "These lines change no shape and are kept as text only: {words}.",
+    "a name or a word such as {words}",
+    "it is shifted {amount} mm along {axis} ({n0} to {n1}; the original {r0} to {r1})",
+    "it is {amount} mm deeper along {axis} ({n0} to {n1}; the original {r0} to {r1})",
+    "it is {amount} mm longer along {axis} ({n0} to {n1}; the original {r0} to {r1})",
+    "it is {amount} mm lower along {axis} ({n0} to {n1}; the original {r0} to {r1})",
+    "it is {amount} mm shallower along {axis} ({n0} to {n1}; the original {r0} to {r1})",
+    "it is {amount} mm shorter along {axis} ({n0} to {n1}; the original {r0} to {r1})",
+    "it is {amount} mm taller along {axis} ({n0} to {n1}; the original {r0} to {r1})",
+    "param: {value} is not one of the choices.",
+    "sqrt of a negative number ({value}).",
+    "tan of {value} degrees is endless.",
+    "the formula gives {value}",
+    "the {value} angle",
+    "the {value} angle '{name}'",
+    "the {value} diameter",
+    "the {value} diameter '{name}'",
+    "the {value} dimension",
+    "the {value} dimension '{name}'",
+    "the {value} radius",
+    "the {value} radius '{name}'",
+    "{configuration}, {column} ('{old}'): lost, it has {value} now, as the design.",
+    "{configuration}, {column}: lost, it has {value} now, as the design.",
+    "{connector} (preload {value})",
+    "{connector} (tightened with {value})",
+    "{list} and {last}",
+    "{list} lost what it was on: edit and pick again.",
+    "{name} = {value}. This dimension is {name}: type a number to change {name}.",
+    "{name} is {value}; it must be at least {least} and at most {most}.",
+    "{name} is {value}; it must be at least {least}.",
+    "{name} is {value}; it must be at most {most}.",
+    "{name} needs whole numbers, and {value} is none. round(...) or int(...) makes one.",
+    "{name} takes a number from -1 to 1, and this is {value}.",
+    "{name} would be {value}",
+    "{name} {value} is out of range: use a value between {least} and {most}.",
+    "{name}: your {what} {value} stays.",
+    "{nodes} nodes, {elements} elements; {result} {value}",
+    "{option}: {value} is not one of its choices.",
+    "{setting} can be {value} at most.",
+    "{setting} has to be at least {value}.",
+    "{setting} has to be more than {value}.",
+    "{where} must be a whole number from 1 to 10,000, and it is {value}.",
+    "{where} must be larger than 0, and it is {value}.",
+    "{where}: a point is (x, y) or (x, y, z), and this is {value}.",
+    "{word}: no edge fits \"{words}\".",
+    "{word}: no face fits \"{words}\"."
+  ],
+  "areas": [
+    [
+      "tips/",
+      "tips"
+    ],
+    [
+      "(ribbon|search|shortcut|command|marking|toolbar|menu|workspace|workbench|nav_|navigation|freecad_tools)",
+      "ribbon"
+    ],
+    [
+      "(ecad/|electronics)",
+      "electronics"
+    ],
+    [
+      "(simulation|sim_|cooling|air_|molding|shape_study|shape_|generative|stress|contact)",
+      "simulation"
+    ],
+    [
+      "(manufacture|cam_|toolpath|nc_)",
+      "manufacture"
+    ],
+    [
+      "(sketch|constraint|curve_|spline|text_|text)",
+      "sketch"
+    ],
+    [
+      "(partdown/|code_|code\\.|configur|script|parameters)",
+      "code"
+    ],
+    [
+      "(drawing|techdraw|sheet_|print_)",
+      "drawing"
+    ],
+    [
+      "(form|surface|surf|mesh|patch|stitch|voxel|lattice|direct|recogn|rebuild|recorder|thicken|ruled)",
+      "surface-mesh"
+    ],
+    [
+      "(sheetmetal|flatpattern|flat_|plastic|unfold|refold|rip|bend)",
+      "sheetmetal-plastic"
+    ],
+    [
+      "(joint|component|assembl|instance|hardware|my_library|motion|interference|explod|animation|align|ground)",
+      "assembly"
+    ],
+    [
+      "(ai/|ai_)",
+      "ai"
+    ],
+    [
+      "(vr_|quest|android|neon|touch|xr)",
+      "vr"
+    ],
+    [
+      "(render|appearance|material|decal|scene|section|measure|display|view|visual)",
+      "looks"
+    ],
+    [
+      "(home|version|location|update|pref|save|recover|open|export|insert|import|exchange|design|data_panel|project|sat|file|clipboard|welcome|new_|report|about)",
+      "files"
+    ]
+  ]
+}

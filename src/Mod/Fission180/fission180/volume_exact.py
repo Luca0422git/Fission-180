@@ -497,7 +497,7 @@ class _Round:
         self.middle = middle - base * self.z - origin
         told = self.middle + radius * self.x + high * self.z
         if np.abs(told - (at(0.0, v1) - origin)).max() > 1e-7 * (1.0 + np.abs(told).max()):
-            raise ValueError("another frame than expected")
+            raise ValueError("another frame than expected")  # no-tr
         turn = np.arange(self.AROUND) * 2.0 * math.pi / self.AROUND
         self.round = np.cos(turn)[:, None] * self.x + np.sin(turn)[:, None] * self.y
         self.across = np.cos(turn)[:, None] * self.y - np.sin(turn)[:, None] * self.x
@@ -551,7 +551,7 @@ class _Patch:
         if type(surface).__name__ == "OffsetSurface":
             self.moved, surface = float(surface.OffsetValue), surface.BasisSurface
             if type(surface).__name__ != "BSplineSurface" or surface.isURational() or surface.isVRational():
-                raise ValueError("moved off another kind of surface")
+                raise ValueError("moved off another kind of surface")  # no-tr
         if type(surface).__name__ == "Plane":
             self.turns = [None, None]
             self.ends = u0, u1, v0, v1 = face.ParameterRange

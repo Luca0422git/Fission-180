@@ -32,6 +32,7 @@ import FreeCAD as App
 from . import stood, thread_core as core
 from . import thread_tables as tables
 from . import merge_faces
+from .i18n import tr
 
 TYPE = "PartDesign::FeaturePython"
 KIND = "Thread"
@@ -77,7 +78,7 @@ class Cylinder:
     def __init__(self, face):
         surface = face.Surface
         if surface.TypeId != "Part::GeomCylinder":
-            raise ThreadError("Pick a cylindrical face: the side of a shaft or the wall of a hole.")
+            raise ThreadError(tr("Pick a cylindrical face: the side of a shaft or the wall of a hole."))
         axis = App.Vector(surface.Axis)
         axis.normalize()
         self.axis = axis
@@ -89,7 +90,7 @@ class Cylinder:
             for p in edge.discretize(16):
                 zs.append((p - self.base).dot(axis))
         if not zs:
-            raise ThreadError("That face has no length to thread.")
+            raise ThreadError(tr("That face has no length to thread."))
         self.z0, self.z1 = min(zs), max(zs)
         # Fusion: a shaft gets an outside thread, a hole an inside one. The face's normal
         # points out of the material: towards the axis for a hole.
@@ -138,8 +139,8 @@ def cylinder_of(shape, face_name):
         face = shape.getElement(face_name)
     except Exception:
         raise ThreadError(
-            "The face %s is gone (an earlier step changed the part). Edit the thread and pick "
-            "the face again." % face_name
+            tr("The face {face} is gone (an earlier step changed the part). Edit the thread and pick "
+            "the face again.", face=face_name)
         )
     return Cylinder(face)
 
@@ -199,23 +200,23 @@ def resolve(options, cylinder):
     if d is None:
         d = size_for(cylinder, o["standard"])
     if d is None:
-        raise ThreadError("No standard thread fits this face.")
+        raise ThreadError(tr("No standard thread fits this face."))
     return d
 
 
 def _custom(o, cylinder):
     pitch, depth, angle, root = (float(o[key]) for key in CUSTOM_PROPS)
     if pitch <= 0:
-        raise ThreadError("The pitch must be more than 0.")
+        raise ThreadError(tr("The pitch must be more than 0."))
     if min(depth, angle, root) < 0:
-        raise ThreadError("The groove's depth, angle and root cannot be negative.")
+        raise ThreadError(tr("The groove's depth, angle and root cannot be negative."))
     d = tables.custom(cylinder.diameter, pitch, depth, angle, root, cylinder.internal)
     try:
         core.groove(d.diameter / 2.0, pitch, cylinder.internal, d.form)
     except ValueError as exc:
         raise ThreadError(str(exc))
     if not cylinder.internal and d.minor(False) <= TOL:
-        raise ThreadError("The groove is as deep as the shaft is thick.")
+        raise ThreadError(tr("The groove is as deep as the shaft is thick."))
     return d
 
 
@@ -434,12 +435,12 @@ def _screw_groove(corners, pitch, turns, grow, left_hand):
     shell.sewShape(1e-7)
     shells = [shell] if shell.ShapeType == "Shell" else shell.Shells
     if len(shells) != 1 or not shells[0].isClosed():
-        raise ThreadError("the screwed groove did not close")
+        raise ThreadError("the screwed groove did not close")  # no-tr
     solid = Part.Solid(shells[0])
     if solid.Volume < 0:
         solid.reverse()
     if not solid.isValid():
-        raise ThreadError("the screwed groove is not a valid solid")
+        raise ThreadError("the screwed groove is not a valid solid")  # no-tr
     return solid
 
 
@@ -573,11 +574,11 @@ def _per_turn_groove(corners, shift, pitch, height, start_major, designation, le
     try:
         helix = Part.makeLongHelix(pitch, height, start_major, designation.taper, bool(left_hand))
     except Exception as exc:
-        raise ThreadError("This thread could not be built (%s). Try another size." % exc)
+        raise ThreadError(tr("This thread could not be built ({error}). Try another size.", error=str(exc)))
     profile = Part.makePolygon([App.Vector(r + shift, 0, z) for r, z in corners + [corners[0]]])
     sweep = _sweep(Part.Wire(helix), profile)
     if sweep.isNull() or not sweep.Solids:
-        raise ThreadError("This thread could not be built. Try another size or untick Modeled.")
+        raise ThreadError(tr("This thread could not be built. Try another size or untick Modeled."))
     return sweep
 
 
@@ -598,7 +599,7 @@ def _one_face_tool(corners, pitch, length, grow, left_hand, reach):
     solid.translate(App.Vector(0, 0, -pitch))
     tool = solid.common(Part.makeCylinder(reach, length))
     if tool.isNull() or len(tool.Solids) != 1 or not tool.isValid():
-        raise ThreadError("the trimmed grooves are not one valid solid")
+        raise ThreadError("the trimmed grooves are not one valid solid")  # no-tr
     return tool.Solids[0]
 
 
@@ -635,8 +636,8 @@ def _profile(corners, pitch, internal, limit, face_offset):
         return core.moved_profile(corners, pitch, internal, limit, face_offset)
     except ValueError:
         raise ThreadError(
-            "The thread's faces cannot be moved this far: nothing would be left of the thread. "
-            "Use a smaller distance."
+            tr("The thread's faces cannot be moved this far: nothing would be left of the thread. "
+            "Use a smaller distance.")
         )
 
 
@@ -674,7 +675,7 @@ def layout(
 ):
     """The Layout of the thread _parts() makes of these."""
     if z1 - z0 <= TOL:
-        raise ThreadError("The thread length must be more than 0.")
+        raise ThreadError(tr("The thread length must be more than 0."))
     pitch = designation.pitch
     internal = cylinder.internal
     form = designation.form
@@ -690,7 +691,7 @@ def layout(
         if internal:  # the start (the opening) is its large end
             major, minor = major - grow * length, minor - grow * length
             if minor <= TOL:
-                raise ThreadError("This taper thread is too long for its size. Make it shorter.")
+                raise ThreadError(tr("This taper thread is too long for its size. Make it shorter."))
         limit = minor if internal else major
         # the thread runs from z0 up, or from z1 down (`from_end`); a hole's small end is
         # where the thread ends, a pipe's where it starts
@@ -707,7 +708,7 @@ def layout(
         # negative offset, a hole's out
         corners, limit = _profile(corners, pitch, internal, limit, face_offset)
         if limit <= TOL:
-            raise ThreadError("Nothing is left of the thread at this offset. Use a smaller one.")
+            raise ThreadError(tr("Nothing is left of the thread at this offset. Use a smaller one."))
     # into place: the small end at z_small of the cylinder's frame, running up or down (a
     # half turn about an axis across the thread keeps its hand)
     if upward:
@@ -1005,9 +1006,9 @@ def build(
             pass
     solids = result.Solids
     if not solids:
-        raise ThreadError("Nothing is left of the part here.")
+        raise ThreadError(tr("Nothing is left of the part here."))
     if len(solids) > 1:
-        raise ThreadError("This thread cuts the part into pieces. Make it shorter or smaller.")
+        raise ThreadError(tr("This thread cuts the part into pieces. Make it shorter or smaller."))
     return solids[0]
 
 
@@ -1029,26 +1030,26 @@ class ThreadFeature:
                 return True
             return False
 
-        add("App::PropertyLinkSub", "Faces", "The cylindrical faces that are threaded")
-        add("App::PropertyString", "Standard", "iso (ISO Metric profile) or ansi (Unified)")
-        add("App::PropertyString", "Designation", "The thread, e.g. M6x1 or 1/4-20 UNC")
-        add("App::PropertyString", "ThreadClass", "Tolerance class, e.g. 6g / 6H, 2A / 2B")
-        if add("App::PropertyBool", "LeftHanded", "Left-hand thread"):
+        add("App::PropertyLinkSub", "Faces", "The cylindrical faces that are threaded")  # no-tr
+        add("App::PropertyString", "Standard", "iso (ISO Metric profile) or ansi (Unified)")  # no-tr
+        add("App::PropertyString", "Designation", "The thread, e.g. M6x1 or 1/4-20 UNC")  # no-tr
+        add("App::PropertyString", "ThreadClass", "Tolerance class, e.g. 6g / 6H, 2A / 2B")  # no-tr
+        if add("App::PropertyBool", "LeftHanded", "Left-hand thread"):  # no-tr
             obj.LeftHanded = False
-        if add("App::PropertyBool", "Modeled", "Cut the real thread (off: cosmetic only)"):
+        if add("App::PropertyBool", "Modeled", "Cut the real thread (off: cosmetic only)"):  # no-tr
             obj.Modeled = False
-        if add("App::PropertyBool", "FullLength", "Thread the whole face"):
+        if add("App::PropertyBool", "FullLength", "Thread the whole face"):  # no-tr
             obj.FullLength = True
-        add("App::PropertyDistance", "Length", "Thread length when not full length")
-        add("App::PropertyDistance", "Offset", "Distance from the face's end to the thread")
-        add("App::PropertyDistance", "Pitch", "Custom thread: how far one turn climbs")
-        add("App::PropertyDistance", "GrooveDepth", "Custom thread: depth of the groove (0: metric)")
-        add("App::PropertyAngle", "GrooveAngle", "Custom thread: angle between the flanks (0: 60)")
-        add("App::PropertyDistance", "GrooveRoot", "Custom thread: width of the groove's root (0: metric)")
+        add("App::PropertyDistance", "Length", "Thread length when not full length")  # no-tr
+        add("App::PropertyDistance", "Offset", "Distance from the face's end to the thread")  # no-tr
+        add("App::PropertyDistance", "Pitch", "Custom thread: how far one turn climbs")  # no-tr
+        add("App::PropertyDistance", "GrooveDepth", "Custom thread: depth of the groove (0: metric)")  # no-tr
+        add("App::PropertyAngle", "GrooveAngle", "Custom thread: angle between the flanks (0: 60)")  # no-tr
+        add("App::PropertyDistance", "GrooveRoot", "Custom thread: width of the groove's root (0: metric)")  # no-tr
         add(
             "App::PropertyDistance",
             "FaceOffset",
-            "How far every face of the modeled thread is moved, square to itself (Offset Face "
+            "How far every face of the modeled thread is moved, square to itself (Offset Face "  # no-tr
             "or Press Pull on the thread; negative: into the material, a looser thread)",
         )
         # which faces that is ("": all of them, else e.g. "lower,upper": the flanks), and how
@@ -1056,21 +1057,21 @@ class ThreadFeature:
         for name in ("OffsetSides", "SideOffsets"):
             if name not in obj.PropertiesList:
                 obj.addProperty("App::PropertyString", name, "Thread", "", 4)  # hidden
-        if add("App::PropertyBool", "FromEnd", "Measure from the face's other end"):
+        if add("App::PropertyBool", "FromEnd", "Measure from the face's other end"):  # no-tr
             obj.FromEnd = False
-        if add("App::PropertyBool", "Refine", "Merge faces that end up coplanar, like Fusion"):
+        if add("App::PropertyBool", "Refine", "Merge faces that end up coplanar, like Fusion"):  # no-tr
             obj.Refine = True
         # Off for threads saved before 0.1.0-beta.4.5.1: they keep their faces (one per turn),
         # so that the steps after them still find the faces they were made on.
         if add(
             "App::PropertyBool",
             "OneFacePerSide",
-            "A modeled thread with one face per flank, root and crest (off: one per turn, as "
+            "A modeled thread with one face per flank, root and crest (off: one per turn, as "  # no-tr
             "threads saved before 0.1.0-beta.4.5.1)",
         ):
             obj.OneFacePerSide = False
         # What execute() found (read by the dialog and the cosmetic drawing; not user input).
-        add("App::PropertyString", "Computed", "Where the threads are (JSON)", "Thread (result)")
+        add("App::PropertyString", "Computed", "Where the threads are (JSON)", "Thread (result)")  # no-tr
         obj.setEditorMode("Computed", 1)
         if "Fission180Type" not in obj.PropertiesList:
             obj.addProperty("App::PropertyString", "Fission180Type", "Base", "", 4)  # hidden
@@ -1082,7 +1083,7 @@ class ThreadFeature:
     def execute(self, obj):
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
-            raise ThreadError("A thread needs a solid before it in the timeline.")
+            raise ThreadError(tr("A thread needs a solid before it in the timeline."))
         link = obj.Faces
         before = computed(obj).get("threads", [])
         # The faces are faces of the step right before the thread. The link can point
@@ -1093,7 +1094,7 @@ class ThreadFeature:
         names = list(link[1]) if link and link[1] else []
         moved = source is not base
         if not names and not before:
-            raise ThreadError("Pick a cylindrical face to thread.")
+            raise ThreadError(tr("Pick a cylindrical face to thread."))
         shape = base.Shape
         cylinders, found_names = [], []
         for i in range(max(len(names), len(before)) if moved else len(names)):
@@ -1112,13 +1113,13 @@ class ThreadFeature:
                     found = refind(shape, record)
             if found is None:
                 raise ThreadError(
-                    "The face of this thread is gone (an earlier step changed the part). "
-                    "Edit the thread and pick the face again."
+                    tr("The face of this thread is gone (an earlier step changed the part). "
+                    "Edit the thread and pick the face again.")
                 )
             cylinders.append(found[0])
             found_names.append(found[1])
         if not cylinders:
-            raise ThreadError("Pick a cylindrical face to thread.")
+            raise ThreadError(tr("Pick a cylindrical face to thread."))
         if moved or found_names != names:
             # Point the link at the face found, so FreeCAD stops reporting the lost name on
             # every recompute (changes made inside execute() are not a new change).
@@ -1139,12 +1140,12 @@ class ThreadFeature:
         for z0, z1 in spans:
             if z1 - z0 <= TOL:
                 raise ThreadError(
-                    "The thread is 0 long here: make it longer or the offset smaller."
+                    tr("The thread is 0 long here: make it longer or the offset smaller.")
                 )
         spans_found = []
         for c, (z0, z1) in zip(cylinders, spans):
             if not c.full:
-                raise ThreadError("Pick a full cylinder (not part of one) to thread.")
+                raise ThreadError(tr("Pick a full cylinder (not part of one) to thread."))
             spans_found.append(
                 {
                     "base": list(c.base),
@@ -1229,12 +1230,18 @@ def through_words(shape, lays):
                 middle = (solid + gone) / 2.0
                 solid, gone = (middle, gone) if thin[0](middle) else (solid, middle)
             if solid <= depth:
-                what = "it comes out on the other side"
-            else:
-                what = "only %.2g mm of it is left" % (solid - depth)
-            return (
-                "The thread is %.2f mm deep and the wall it is cut into %.2f mm thick: %s. Choose a finer "
-                "thread, or make the wall thicker." % (depth, solid, what)
+                return tr(
+                    "The thread is {depth} mm deep and the wall it is cut into {wall} mm thick: it comes out on the "
+                    "other side. Choose a finer thread, or make the wall thicker.",
+                    depth="%.2f" % depth,
+                    wall="%.2f" % solid,
+                )
+            return tr(
+                "The thread is {depth} mm deep and the wall it is cut into {wall} mm thick: only {left} mm of it is "
+                "left. Choose a finer thread, or make the wall thicker.",
+                depth="%.2f" % depth,
+                wall="%.2f" % solid,
+                left="%.2g" % (solid - depth),
             )
         except Exception:
             continue
@@ -1297,12 +1304,12 @@ def _recorded(obj, shape):
     record = computed(obj)
     designation = tables.find(obj.Standard or "iso", record.get("designation", ""))
     if designation is None or not record.get("threads"):
-        raise ThreadError("This thread has not been computed yet.")
+        raise ThreadError(tr("This thread has not been computed yet."))
     cylinders, spans = [], []
     for one in record["threads"]:
         found = refind(shape, one)
         if found is None:
-            raise ThreadError("The face of this thread is gone.")
+            raise ThreadError(tr("The face of this thread is gone."))
         cylinders.append(found[0])
         spans.append((one["z0"], one["z1"]))
     return designation, cylinders, spans
@@ -1554,9 +1561,9 @@ def apply(obj, faces, options):
 
         drawing_light.prepare(owner_body(obj), axes_in_design(obj))
     if not o["full_length"] and float(o["length"]) <= 0:
-        raise ThreadError("The thread length must be more than 0.")
+        raise ThreadError(tr("The thread length must be more than 0."))
     if float(o["offset"]) < 0:
-        raise ThreadError("The offset cannot be negative.")
+        raise ThreadError(tr("The offset cannot be negative."))
 
 
 def axes_in_design(obj):
@@ -1583,7 +1590,7 @@ def clearance(obj):
 
 def _set_clearance(obj, value):
     if value < 0:
-        raise ThreadError("The clearance cannot be negative: it is room between the two parts.")
+        raise ThreadError(tr("The clearance cannot be negative: it is room between the two parts."))
     if clearance(obj) == value and obj.Modeled:
         return  # (a formula it follows stays)
     if not obj.Modeled and value == 0:
@@ -1658,7 +1665,7 @@ def make(body, base, face_names, options=None, name="Thread"):
     """A Thread after `base` (normally body.Tip) on faces `face_names` of `base`. The
     designation is filled in from the face when the options leave it open."""
     if base is None or base.Shape.isNull() or not base.Shape.Solids:
-        raise ThreadError("A thread needs a solid. Extrude a sketch first.")
+        raise ThreadError(tr("A thread needs a solid. Extrude a sketch first."))
     o = options_with_defaults(options)
     cylinders = [cylinder_of(base.Shape, n) for n in face_names]
     check_faces(cylinders)
@@ -1691,17 +1698,17 @@ def attach_view(obj):
 def check_faces(cylinders):
     """All faces of one thread take the same size (Fusion threads them alike)."""
     if not cylinders:
-        raise ThreadError("Pick a cylindrical face to thread.")
+        raise ThreadError(tr("Pick a cylindrical face to thread."))
     first = cylinders[0]
     for c in cylinders[1:]:
         if abs(c.radius - first.radius) > 1e-6 or c.internal != first.internal:
             raise ThreadError(
-                "All faces of one thread need the same diameter and side (all shafts or all "
-                "holes). Make a second thread for the others."
+                tr("All faces of one thread need the same diameter and side (all shafts or all "
+                "holes). Make a second thread for the others.")
             )
     for c in cylinders:
         if not c.full:
-            raise ThreadError("Pick a full cylinder (not part of one) to thread.")
+            raise ThreadError(tr("Pick a full cylinder (not part of one) to thread."))
 
 
 def remove(obj):

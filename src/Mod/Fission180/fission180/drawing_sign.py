@@ -10,6 +10,7 @@ It is put into the file that was written (design_save.pack), never into the open
 
 import re
 
+# no-tr: begin (written in the design's file, looked for there)
 SIGN = "Not up to date: open this design in Fission 180"
 BETWEEN = " | "  # (then what the caption said)
 NOTE = "; Fission 180, views with a sign: "  # at the end of the file (design_save.add_note): the names of the views
@@ -58,3 +59,4 @@ def put(document, names):
 
 
 _CAPTION = re.compile(rb'<Property name="Caption"[^>]*>(\s*<String value=")([^"]*)"')
+# no-tr: end

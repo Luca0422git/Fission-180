@@ -28,6 +28,7 @@ somebody opened its dialog and said OK (random parts, 2026-12-31).
 
 from . import in_pieces, log, picks, warn
 from . import transactions
+from .i18n import tr
 
 _busy = set()  # document names being repaired (a repair recomputes)
 
@@ -38,10 +39,19 @@ _COMPUTED = {}
 COMPUTED_KEPT = 6  # of each step: Undo and Redo go back to them
 # (not shelling.too_thick: with the boss at the side of the box no wall fits, as thin as it may be. To find
 # out takes up to three more tries; the dialog makes them.)
-BROKEN_WALL = (
-    "The shell is broken: something before it changed, and its %g mm %s wall no longer fits the part. "
-    "Edit it: the dialog says what fits, or why no wall does."
-)
+def broken_wall(wall, inside):
+    wall = "%g" % wall
+    if inside:
+        return tr(
+            "The shell is broken: something before it changed, and its {wall} mm inside wall no longer fits the part. "
+            "Edit it: the dialog says what fits, or why no wall does.",
+            wall=wall,
+        )
+    return tr(
+        "The shell is broken: something before it changed, and its {wall} mm outside wall no longer fits the part. "
+        "Edit it: the dialog says what fits, or why no wall does.",
+        wall=wall,
+    )
 
 
 def computed(obj):
@@ -91,7 +101,7 @@ def _wrong_wall(obj):
     wall = obj.Value.Value
     if shelling._sound(obj.Shape, base.Shape, 0.0 if obj.Reversed else wall) or not base.Shape.isValid():
         return ""  # (the part before it is broken already: this step did not do it)
-    return BROKEN_WALL % (wall, "inside" if obj.Reversed else "outside")
+    return broken_wall(wall, bool(obj.Reversed))
 
 
 def broken_native(doc):
